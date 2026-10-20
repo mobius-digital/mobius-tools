@@ -1,0 +1,2229 @@
+{
+ "what": "Triple Whale + UTM url_tags added to live Meta ads missing tw_adid. To undo one ad: POST /{ad id} creative={creative_id: old}.",
+ "tags": "utm_source=facebook&utm_medium=paid&utm_campaign={{campaign.name}}&utm_term={{adset.name}}&utm_content={{ad.name}}&tw_source={{site_source_name}}&tw_adid={{ad.id}}",
+ "ads": [
+  {
+   "brand": "Bonk Golf",
+   "ad": "6981950651409",
+   "name": "220 | Video | 2",
+   "done": true,
+   "old_creative": "1117822500532647",
+   "new_creative": "2545826259218896",
+   "kept_post": false
+  },
+  {
+   "brand": "Bonk Golf",
+   "ad": "52637460790413",
+   "name": "274 - 6 | Still",
+   "done": true,
+   "old_creative": "1003713219131411",
+   "new_creative": "1420308020282112",
+   "kept_post": true
+  },
+  {
+   "brand": "Bonk Golf",
+   "ad": "52637445221213",
+   "name": "274 - 1 | Still",
+   "done": true,
+   "old_creative": "2468758186973865",
+   "new_creative": "4031591400311659",
+   "kept_post": true
+  },
+  {
+   "brand": "Bonk Golf",
+   "ad": "52637452380813",
+   "name": "274 - 5 | Still",
+   "done": true,
+   "old_creative": "1021757190368479",
+   "new_creative": "1285528437035071",
+   "kept_post": true
+  },
+  {
+   "brand": "Bonk Golf",
+   "ad": "52637450044613",
+   "name": "274 - 2 | Still",
+   "done": true,
+   "old_creative": "1000496422696313",
+   "new_creative": "2984257085241278",
+   "kept_post": true
+  },
+  {
+   "brand": "Bonk Golf",
+   "ad": "6976747457209",
+   "name": "213 | Still | 3",
+   "done": false,
+   "old_creative": null,
+   "new_creative": null,
+   "kept_post": false,
+   "why_not": "Invalid parameter"
+  },
+  {
+   "brand": "Bonk Golf",
+   "ad": "6981950651809",
+   "name": "220 | Video | 3",
+   "done": true,
+   "old_creative": "814113510975974",
+   "new_creative": "1648219860300482",
+   "kept_post": false
+  },
+  {
+   "brand": "Bonk Golf",
+   "ad": "6977888574809",
+   "name": "214 | Video | 1",
+   "done": true,
+   "old_creative": "1035894028607107",
+   "new_creative": "1598969921701799",
+   "kept_post": true
+  },
+  {
+   "brand": "Bonk Golf",
+   "ad": "6977893187209",
+   "name": "214 | Video | 3",
+   "done": true,
+   "old_creative": "1792822858288373",
+   "new_creative": "1353200446784487",
+   "kept_post": true
+  },
+  {
+   "brand": "Bonk Golf",
+   "ad": "6977893187009",
+   "name": "214 | Video | 2",
+   "done": true,
+   "old_creative": "816704014166671",
+   "new_creative": "2029206291286187",
+   "kept_post": true
+  },
+  {
+   "brand": "Bonk Golf",
+   "ad": "6976747456809",
+   "name": "213 | Still | 4",
+   "done": false,
+   "old_creative": null,
+   "new_creative": null,
+   "kept_post": false,
+   "why_not": "Invalid parameter"
+  },
+  {
+   "brand": "Bonk Golf",
+   "ad": "6976748813409",
+   "name": "213 | Still | 2",
+   "done": false,
+   "old_creative": null,
+   "new_creative": null,
+   "kept_post": false,
+   "why_not": "Invalid parameter"
+  },
+  {
+   "brand": "Bonk Golf",
+   "ad": "6976747456609",
+   "name": "213 | Still | 2",
+   "done": false,
+   "old_creative": null,
+   "new_creative": null,
+   "kept_post": false,
+   "why_not": "Invalid parameter"
+  },
+  {
+   "brand": "Bonk Golf",
+   "ad": "6962325482409",
+   "name": "207 | Video A",
+   "done": false,
+   "old_creative": null,
+   "new_creative": null,
+   "kept_post": false,
+   "why_not": "Invalid parameter"
+  },
+  {
+   "brand": "Lucky Golf",
+   "ad": "120255295563570221",
+   "name": "FrankYepez_LuckyGolfLGW02Gold_20260828_trybe=e5cb4ae8",
+   "done": true,
+   "old_creative": "1353583596757743",
+   "new_creative": "1659950789246874",
+   "kept_post": true
+  },
+  {
+   "brand": "Lucky Golf",
+   "ad": "120255777190890221",
+   "name": "SwingSum Golf _LuckyGolfLGP02Gold_20260925_trybe=44f4b40d",
+   "done": true,
+   "old_creative": "2011845486200180",
+   "new_creative": "1662439951920618",
+   "kept_post": true
+  },
+  {
+   "brand": "Lucky Golf",
+   "ad": "120255777192380221",
+   "name": "JesseStinnett_LuckyGolfLGP02Gold_20260925_trybe=6bbc3df0",
+   "done": false,
+   "old_creative": null,
+   "new_creative": null,
+   "kept_post": false,
+   "why_not": "You don't have required permission to access this profile"
+  },
+  {
+   "brand": "Lucky Golf",
+   "ad": "120255777191740221",
+   "name": "PatrickBottinelli_LuckyGolfLGW02Gold_20260925_trybe=78fb406a",
+   "done": true,
+   "old_creative": "2081924116024637",
+   "new_creative": "1650110060000468",
+   "kept_post": true
+  },
+  {
+   "brand": "Lucky Golf",
+   "ad": "120255777183410221",
+   "name": "SwingSum Golf _LuckyGolfLGP02Gold_20260925_trybe=8dc46493",
+   "done": true,
+   "old_creative": "1128302513204456",
+   "new_creative": "1146922157767212",
+   "kept_post": true
+  },
+  {
+   "brand": "Lucky Golf",
+   "ad": "120255777169770221",
+   "name": "JesseStinnett_LuckyGolfLGW02Gold_20260925_trybe=4682cf78",
+   "done": false,
+   "old_creative": null,
+   "new_creative": null,
+   "kept_post": false,
+   "why_not": "You don't have required permission to access this profile"
+  },
+  {
+   "brand": "Lucky Golf",
+   "ad": "120255777158840221",
+   "name": "AllieBalog_Black\"IT'SBETTERTOBELUCKY\"PatchHat_20260925_trybe=cc87b8f4",
+   "done": true,
+   "old_creative": "1859505352150588",
+   "new_creative": "2505244959962974",
+   "kept_post": true
+  },
+  {
+   "brand": "Lucky Golf",
+   "ad": "120255777118820221",
+   "name": "PatrickBottinelli_LuckyGolfLGW01Gold_LuckyGolfLGW02Gold_20260925_trybe=e1b8b817",
+   "done": true,
+   "old_creative": "1631971185009178",
+   "new_creative": "1073552108843914",
+   "kept_post": true
+  },
+  {
+   "brand": "Lucky Golf",
+   "ad": "120255777112450221",
+   "name": "PatrickBottinelli_LuckyGolfLGW01Gold_20260925_trybe=283c019b",
+   "done": true,
+   "old_creative": "1632422271858160",
+   "new_creative": "1794746021644592",
+   "kept_post": true
+  },
+  {
+   "brand": "Lucky Golf",
+   "ad": "120255420331800221",
+   "name": "MichaelNoe_BlackoutBladePolo_20260905_trybe=ece1669f",
+   "done": false,
+   "old_creative": null,
+   "new_creative": null,
+   "kept_post": false,
+   "why_not": "Michael Noe hasn't enabled ad creation for this post || To create posts for Page 260536714483419, contact an admin to get permission for Advertiser role or higher. Page roles: https://developers.facebook.com/docs/business-management-apis/business-asset-management/guides/pages#pages-add-people"
+  },
+  {
+   "brand": "Lucky Golf",
+   "ad": "120255295645390221",
+   "name": "FrankYepez_LuckyGolfLGW02Gold_20260828_trybe=cc8f441b",
+   "done": true,
+   "old_creative": "3563056253871936",
+   "new_creative": "1438833801693565",
+   "kept_post": true
+  },
+  {
+   "brand": "Lucky Golf",
+   "ad": "120255295601590221",
+   "name": "ryannuccio_LuckyGolfLGW02Gold_20260828_trybe=5edb5514",
+   "done": false,
+   "old_creative": null,
+   "new_creative": null,
+   "kept_post": false,
+   "why_not": "You don't have required permission to access this profile"
+  },
+  {
+   "brand": "Lucky Golf",
+   "ad": "120255295574290221",
+   "name": "JamesGraham_LuckyGolfLGW02Gold_20260828_trybe=b6c9747c",
+   "done": true,
+   "old_creative": "1660282882494547",
+   "new_creative": "1098647886086770",
+   "kept_post": true
+  },
+  {
+   "brand": "Dartee Golf",
+   "ad": "120247173528150741",
+   "name": "NoahAngeles_DesertStormTan_20261015_trybe=f8a4c761",
+   "done": false,
+   "old_creative": null,
+   "new_creative": null,
+   "kept_post": false,
+   "why_not": "You don't have required permission to access this profile"
+  },
+  {
+   "brand": "Dartee Golf",
+   "ad": "120247173524060741",
+   "name": "NoahAngeles_DesertStormTan_20261015_trybe=55db8e1e",
+   "done": false,
+   "old_creative": null,
+   "new_creative": null,
+   "kept_post": false,
+   "why_not": "You don't have required permission to access this profile"
+  },
+  {
+   "brand": "Dartee Golf",
+   "ad": "120247173520880741",
+   "name": "NoahAngeles_DesertStormTan_20261015_trybe=0fdf0dbb",
+   "done": false,
+   "old_creative": null,
+   "new_creative": null,
+   "kept_post": false,
+   "why_not": "You don't have required permission to access this profile"
+  },
+  {
+   "brand": "Dartee Golf",
+   "ad": "120247173529020741",
+   "name": "NoahAngeles_DesertStormTan_20261015_trybe=d50e2190",
+   "done": false,
+   "old_creative": null,
+   "new_creative": null,
+   "kept_post": false,
+   "why_not": "You don't have required permission to access this profile"
+  },
+  {
+   "brand": "Dartee Golf",
+   "ad": "120247173527010741",
+   "name": "NoahAngeles_DesertStormTan_20261015_trybe=fc2d4872",
+   "done": false,
+   "old_creative": null,
+   "new_creative": null,
+   "kept_post": false,
+   "why_not": "You don't have required permission to access this profile"
+  },
+  {
+   "brand": "Dartee Golf",
+   "ad": "120247173522950741",
+   "name": "NoahAngeles_DesertStormTan_20261015_trybe=60b0275c",
+   "done": false,
+   "old_creative": null,
+   "new_creative": null,
+   "kept_post": false,
+   "why_not": "You don't have required permission to access this profile"
+  },
+  {
+   "brand": "Dartee Golf",
+   "ad": "120246516088580741",
+   "name": "AnthonyKaminski_VolcanicAsh_20260904_trybe=ebc8f8a4",
+   "done": false,
+   "old_creative": null,
+   "new_creative": null,
+   "kept_post": false,
+   "why_not": "You don't have required permission to access this profile"
+  },
+  {
+   "brand": "Dartee Golf",
+   "ad": "120246517594520741",
+   "name": "RyanReeve_VolcanicAsh_20260904_trybe=ae8b4488",
+   "done": false,
+   "old_creative": null,
+   "new_creative": null,
+   "kept_post": false,
+   "why_not": "You don't have required permission to access this profile"
+  },
+  {
+   "brand": "Dartee Golf",
+   "ad": "120246517644070741",
+   "name": "RyanReeve_VolcanicAsh_20260904_trybe=d7f75575",
+   "done": false,
+   "old_creative": null,
+   "new_creative": null,
+   "kept_post": false,
+   "why_not": "You don't have required permission to access this profile"
+  },
+  {
+   "brand": "Dartee Golf",
+   "ad": "120246517338760741",
+   "name": "JettSlepak_Product_20260904_trybe=a4cac66a",
+   "done": true,
+   "old_creative": "3149450298599457",
+   "new_creative": "2235171484549003",
+   "kept_post": true
+  },
+  {
+   "brand": "Dartee Golf",
+   "ad": "120246517303200741",
+   "name": "JettSlepak_Product_20260904_trybe=5d7071bb",
+   "done": true,
+   "old_creative": "4204961679778924",
+   "new_creative": "1254183323574520",
+   "kept_post": true
+  },
+  {
+   "brand": "Dartee Golf",
+   "ad": "120246517322140741",
+   "name": "JettSlepak_Product_20260904_trybe=ae783156",
+   "done": true,
+   "old_creative": "2519078505244344",
+   "new_creative": "1133148026330427",
+   "kept_post": true
+  },
+  {
+   "brand": "Dartee Golf",
+   "ad": "120246517279950741",
+   "name": "JesseStinnett_SaharaSunset_MidnightBlackCaiman_BayouBrownGator_VolcanicAsh_20260904_trybe=6cadeb98",
+   "done": false,
+   "old_creative": null,
+   "new_creative": null,
+   "kept_post": false,
+   "why_not": "You don't have required permission to access this profile"
+  },
+  {
+   "brand": "Dartee Golf",
+   "ad": "120246516158820741",
+   "name": "CarlosMelendez_StormTrooperWhite_20260904_trybe=3f59fffa",
+   "done": true,
+   "old_creative": "1648797856664775",
+   "new_creative": "2946732869024467",
+   "kept_post": true
+  },
+  {
+   "brand": "Dartee Golf",
+   "ad": "120246516153300741",
+   "name": "BransonHuelsing_BayouBrownGator_20260904_trybe=6caacda1",
+   "done": true,
+   "old_creative": "806954162506051",
+   "new_creative": "2216485655581102",
+   "kept_post": true
+  },
+  {
+   "brand": "Dartee Golf",
+   "ad": "120246516106260741",
+   "name": "CarlosMelendez_StormTrooperWhite_20260904_trybe=5407bf28",
+   "done": true,
+   "old_creative": "900228012910161",
+   "new_creative": "1726345358472580",
+   "kept_post": true
+  },
+  {
+   "brand": "Dartee Golf",
+   "ad": "120246516100500741",
+   "name": "CalebSchroeder_SaharaSunset_20260904_trybe=e7d4f5a3",
+   "done": false,
+   "old_creative": null,
+   "new_creative": null,
+   "kept_post": false,
+   "why_not": "You don't have required permission to access this profile"
+  },
+  {
+   "brand": "Dartee Golf",
+   "ad": "120246516093850741",
+   "name": "CollinJohnson_StormTrooperWhite_20260904_trybe=01411c61",
+   "done": true,
+   "old_creative": "2207881823123327",
+   "new_creative": "1459485746279105",
+   "kept_post": true
+  },
+  {
+   "brand": "Dartee Golf",
+   "ad": "120246413802550741",
+   "name": "NicoleBecker_BackNineBlack_20260828_trybe=022fea7c",
+   "done": true,
+   "old_creative": "2292888774858563",
+   "new_creative": "1992148461456500",
+   "kept_post": true
+  },
+  {
+   "brand": "Dartee Golf",
+   "ad": "120246413766630741",
+   "name": "Tylergauthier_MidnightBlackCaiman_20260828_trybe=aa9fce4d",
+   "done": false,
+   "old_creative": null,
+   "new_creative": null,
+   "kept_post": false,
+   "why_not": "You don't have required permission to access this profile"
+  },
+  {
+   "brand": "Dartee Golf",
+   "ad": "120246413796870741",
+   "name": "KyleHefkin_CrimsonDune_20260828_trybe=66ed2c01",
+   "done": true,
+   "old_creative": "1622975512654932",
+   "new_creative": "1105785428487435",
+   "kept_post": true
+  },
+  {
+   "brand": "Dartee Golf",
+   "ad": "120246413748320741",
+   "name": "RyanReeve_VolcanicAsh_20260828_trybe=e1d553b8",
+   "done": false,
+   "old_creative": null,
+   "new_creative": null,
+   "kept_post": false,
+   "why_not": "You don't have required permission to access this profile"
+  },
+  {
+   "brand": "Dartee Golf",
+   "ad": "120246413736480741",
+   "name": "ChaseWatkins_SaharaSunset_20260828_trybe=d7e68bc6",
+   "done": true,
+   "old_creative": "1746574169724847",
+   "new_creative": "2366683564120091",
+   "kept_post": true
+  },
+  {
+   "brand": "Dartee Golf",
+   "ad": "120246354211210741",
+   "name": "JettSlepak_Product_20260825_trybe=c74e5674",
+   "done": true,
+   "old_creative": "1104265508841667",
+   "new_creative": "1395142699311032",
+   "kept_post": true
+  },
+  {
+   "brand": "Dartee Golf",
+   "ad": "120246354201730741",
+   "name": "JettSlepak_Product_20260825_trybe=a844fa84",
+   "done": true,
+   "old_creative": "1522943332931461",
+   "new_creative": "1136684198857607",
+   "kept_post": true
+  },
+  {
+   "brand": "Dartee Golf",
+   "ad": "120246162187340741",
+   "name": "JesseStinnett_VolcanicAsh_20260815_trybe=e3293e94",
+   "done": true,
+   "old_creative": "1047625234304325",
+   "new_creative": "1397913005756244",
+   "kept_post": true
+  },
+  {
+   "brand": "Dartee Golf",
+   "ad": "120246162166360741",
+   "name": "CollinJohnson_MidnightBlackCaiman_20260815_trybe=1378c483",
+   "done": true,
+   "old_creative": "1263322175821419",
+   "new_creative": "2975182539519245",
+   "kept_post": true
+  },
+  {
+   "brand": "Dartee Golf",
+   "ad": "120246162147690741",
+   "name": "SeanStavert_Product_20260815_trybe=165f2aba",
+   "done": true,
+   "old_creative": "1387834506646130",
+   "new_creative": "913947534986763",
+   "kept_post": true
+  },
+  {
+   "brand": "Dartee Golf",
+   "ad": "120246162126850741",
+   "name": "AnthonyKaminski_VolcanicAsh_20260815_trybe=bef1c9fd",
+   "done": false,
+   "old_creative": null,
+   "new_creative": null,
+   "kept_post": false,
+   "why_not": "You don't have required permission to access this profile"
+  },
+  {
+   "brand": "Dartee Golf",
+   "ad": "120246162113070741",
+   "name": "CollinJohnson_MidnightBlackCaiman_20260815_trybe=1cf6cea0",
+   "done": true,
+   "old_creative": "862187906824751",
+   "new_creative": "3538520786326927",
+   "kept_post": true
+  },
+  {
+   "brand": "Dartee Golf",
+   "ad": "120246162098680741",
+   "name": "JesseStinnett_CrimsonDune_20260815_trybe=a8820ae8",
+   "done": true,
+   "old_creative": "2314856872676127",
+   "new_creative": "1431642569155677",
+   "kept_post": true
+  },
+  {
+   "brand": "Dartee Golf",
+   "ad": "120246162106550741",
+   "name": "JesseStinnett_MidnightBlackCaiman_20260815_trybe=a04d5be9",
+   "done": true,
+   "old_creative": "1820815619331076",
+   "new_creative": "1136538215467486",
+   "kept_post": true
+  },
+  {
+   "brand": "Dartee Golf",
+   "ad": "120246161829660741",
+   "name": "JettSlepak_Product_20260815_trybe=5f9cd82e",
+   "done": true,
+   "old_creative": "1580365316956903",
+   "new_creative": "1126402576655628",
+   "kept_post": true
+  },
+  {
+   "brand": "Dartee Golf",
+   "ad": "23851404767910740",
+   "name": "Post: \"The Dartee Golf Belt “The Perfect Gift”\"",
+   "done": true,
+   "old_creative": "23851404768690740",
+   "new_creative": "1139636535417293",
+   "kept_post": true
+  },
+  {
+   "brand": "Dartee Golf",
+   "ad": "23851390543320740",
+   "name": "Post: \"If you hadn’t heard…\"",
+   "done": true,
+   "old_creative": "23851390542070740",
+   "new_creative": "1770247504232120",
+   "kept_post": true
+  },
+  {
+   "brand": "Dartee Golf",
+   "ad": "23851382004780740",
+   "name": "Post: \"BUY 3 get one FREE! Go knock out all your...\"",
+   "done": true,
+   "old_creative": "23851382004400740",
+   "new_creative": "1110119698491625",
+   "kept_post": true
+  },
+  {
+   "brand": "Dartee Golf",
+   "ad": "23851370630810740",
+   "name": "Post: \"Don’t Miss out!\"",
+   "done": true,
+   "old_creative": "23851370634090740",
+   "new_creative": "1078944304756513",
+   "kept_post": true
+  },
+  {
+   "brand": "Dartee Golf",
+   "ad": "23851258859360740",
+   "name": "Post: \"If you hadn’t heard…\"",
+   "done": true,
+   "old_creative": "23851258924480740",
+   "new_creative": "1125066909904765",
+   "kept_post": true
+  },
+  {
+   "brand": "Dartee Golf",
+   "ad": "23851251026200740",
+   "name": "Post: \"Limited quantity available for the Holidays. Get...\"",
+   "done": true,
+   "old_creative": "23851251030650740",
+   "new_creative": "1610470323880518",
+   "kept_post": true
+  },
+  {
+   "brand": "Dartee Golf",
+   "ad": "23851251005730740",
+   "name": "Post: \"Limited quantity available for the Holidays. Get...\"",
+   "done": true,
+   "old_creative": "23851251015030740",
+   "new_creative": "1610470323880518",
+   "kept_post": true
+  },
+  {
+   "brand": "Dartee Golf",
+   "ad": "23851128303490740",
+   "name": "Post: \"If you hadn’t heard…\"",
+   "done": true,
+   "old_creative": "23851128303200740",
+   "new_creative": "1160987233267561",
+   "kept_post": true
+  },
+  {
+   "brand": "Grunk Dolfer",
+   "ad": "120250423956810115",
+   "name": "343 A | Still",
+   "done": true,
+   "old_creative": "2216440275587349",
+   "new_creative": "1660618928794352",
+   "kept_post": true
+  },
+  {
+   "brand": "Grunk Dolfer",
+   "ad": "120249603318160115",
+   "name": "336 A | Still",
+   "done": true,
+   "old_creative": "1404717918390981",
+   "new_creative": "1175948338437946",
+   "kept_post": true
+  },
+  {
+   "brand": "Grunk Dolfer",
+   "ad": "120250762894710115",
+   "name": "355 A | Still",
+   "done": true,
+   "old_creative": "2996253050719955",
+   "new_creative": "4535407650109264",
+   "kept_post": true
+  },
+  {
+   "brand": "Grunk Dolfer",
+   "ad": "120250763021490115",
+   "name": "355 B | Still",
+   "done": true,
+   "old_creative": "2718520525217925",
+   "new_creative": "2965382320299154",
+   "kept_post": true
+  },
+  {
+   "brand": "Grunk Dolfer",
+   "ad": "120250708409040115",
+   "name": "TysonHeller_BlueChunkManPolo_DesertGamo_RedChunkManPolo_TheBlackDrinko_20261012_trybe=8fded74e",
+   "done": true,
+   "old_creative": "2018244748844397",
+   "new_creative": "1753019862666932",
+   "kept_post": true
+  },
+  {
+   "brand": "Grunk Dolfer",
+   "ad": "120250708409580115",
+   "name": "TysonHeller_BlueChunkManPolo_DesertGamo_RedChunkManPolo_TheBlackDrinko_20261012_trybe=55801337",
+   "done": true,
+   "old_creative": "1635978558032148",
+   "new_creative": "1103019439099494",
+   "kept_post": true
+  },
+  {
+   "brand": "Grunk Dolfer",
+   "ad": "120250708408010115",
+   "name": "TysonHeller_BlueChunkManPolo_DesertGamo_RedChunkManPolo_TheBlackDrinko_20261012_trybe=e363d8b4",
+   "done": true,
+   "old_creative": "27923299520682362",
+   "new_creative": "1512615100677988",
+   "kept_post": true
+  },
+  {
+   "brand": "Grunk Dolfer",
+   "ad": "120250708410170115",
+   "name": "TysonHeller_BlueChunkManPolo_DesertGamo_RedChunkManPolo_TheBlackDrinko_20261012_trybe=549c595f",
+   "done": true,
+   "old_creative": "1641821767656827",
+   "new_creative": "3164465297083192",
+   "kept_post": true
+  },
+  {
+   "brand": "Grunk Dolfer",
+   "ad": "120250423909110115",
+   "name": "340 A | Still",
+   "done": true,
+   "old_creative": "2308192749934060",
+   "new_creative": "1845635269773066",
+   "kept_post": true
+  },
+  {
+   "brand": "Grunk Dolfer",
+   "ad": "120249603573330115",
+   "name": "338 B | Still",
+   "done": true,
+   "old_creative": "2483895998803595",
+   "new_creative": "1498644788827212",
+   "kept_post": true
+  },
+  {
+   "brand": "Grunk Dolfer",
+   "ad": "120250453460950115",
+   "name": "JustinHolum_BlueChunkManPolo_20260924_trybe=1795e2ce",
+   "done": false,
+   "old_creative": null,
+   "new_creative": null,
+   "kept_post": false,
+   "why_not": "You don't have required permission to access this profile"
+  },
+  {
+   "brand": "Grunk Dolfer",
+   "ad": "120250453453820115",
+   "name": "JustinHolum_BlueChunkManPolo_20260924_trybe=f10aaa10",
+   "done": false,
+   "old_creative": null,
+   "new_creative": null,
+   "kept_post": false,
+   "why_not": "You don't have required permission to access this profile"
+  },
+  {
+   "brand": "Grunk Dolfer",
+   "ad": "120250453441090115",
+   "name": "JustinHolum_BlueChunkManPolo_20260924_trybe=7f956d9c",
+   "done": false,
+   "old_creative": null,
+   "new_creative": null,
+   "kept_post": false,
+   "why_not": "You don't have required permission to access this profile"
+  },
+  {
+   "brand": "Grunk Dolfer",
+   "ad": "120250453447460115",
+   "name": "JustinHolum_BlueChunkManPolo_20260924_trybe=2caaa2ed",
+   "done": false,
+   "old_creative": null,
+   "new_creative": null,
+   "kept_post": false,
+   "why_not": "You don't have required permission to access this profile"
+  },
+  {
+   "brand": "Grunk Dolfer",
+   "ad": "120250453433840115",
+   "name": "JustinHolum_BlueChunkManPolo_20260924_trybe=746a1497",
+   "done": false,
+   "old_creative": null,
+   "new_creative": null,
+   "kept_post": false,
+   "why_not": "You don't have required permission to access this profile"
+  },
+  {
+   "brand": "Grunk Dolfer",
+   "ad": "120250452368940115",
+   "name": "MattDavenport_RedChunkManPolo_20260924_trybe=743ac8df",
+   "done": false,
+   "old_creative": null,
+   "new_creative": null,
+   "kept_post": false,
+   "why_not": "You don't have required permission to access this profile"
+  },
+  {
+   "brand": "Grunk Dolfer",
+   "ad": "120250452358720115",
+   "name": "MattDavenport_RedChunkManPolo_20260924_trybe=0f4debd0",
+   "done": false,
+   "old_creative": null,
+   "new_creative": null,
+   "kept_post": false,
+   "why_not": "You don't have required permission to access this profile"
+  },
+  {
+   "brand": "Grunk Dolfer",
+   "ad": "120250452341380115",
+   "name": "MattDavenport_RedChunkManPolo_20260924_trybe=79bb0cc9",
+   "done": false,
+   "old_creative": null,
+   "new_creative": null,
+   "kept_post": false,
+   "why_not": "You don't have required permission to access this profile"
+  },
+  {
+   "brand": "Grunk Dolfer",
+   "ad": "120250452305110115",
+   "name": "MattDavenport_RedChunkManPolo_20260924_trybe=b6d73f97",
+   "done": false,
+   "old_creative": null,
+   "new_creative": null,
+   "kept_post": false,
+   "why_not": "You don't have required permission to access this profile"
+  },
+  {
+   "brand": "Grunk Dolfer",
+   "ad": "120250452337020115",
+   "name": "MattDavenport_RedChunkManPolo_20260924_trybe=ecda5fd4",
+   "done": false,
+   "old_creative": null,
+   "new_creative": null,
+   "kept_post": false,
+   "why_not": "You don't have required permission to access this profile"
+  },
+  {
+   "brand": "Grunk Dolfer",
+   "ad": "120250452348950115",
+   "name": "MattDavenport_RedChunkManPolo_20260924_trybe=35b60894",
+   "done": false,
+   "old_creative": null,
+   "new_creative": null,
+   "kept_post": false,
+   "why_not": "You don't have required permission to access this profile"
+  },
+  {
+   "brand": "Grunk Dolfer",
+   "ad": "120250452327450115",
+   "name": "MattDavenport_RedChunkManPolo_20260924_trybe=1edd0944",
+   "done": false,
+   "old_creative": null,
+   "new_creative": null,
+   "kept_post": false,
+   "why_not": "You don't have required permission to access this profile"
+  },
+  {
+   "brand": "Grunk Dolfer",
+   "ad": "120250424011490115",
+   "name": "343 B | Still",
+   "done": true,
+   "old_creative": "1333853928656362",
+   "new_creative": "873109865828400",
+   "kept_post": true
+  },
+  {
+   "brand": "Grunk Dolfer",
+   "ad": "120250423965760115",
+   "name": "340 C | Still",
+   "done": true,
+   "old_creative": "931729472893496",
+   "new_creative": "1416764137293069",
+   "kept_post": true
+  },
+  {
+   "brand": "Grunk Dolfer",
+   "ad": "120250423959900115",
+   "name": "340 B | Still",
+   "done": true,
+   "old_creative": "1068321669313856",
+   "new_creative": "4406245299640886",
+   "kept_post": true
+  },
+  {
+   "brand": "Grunk Dolfer",
+   "ad": "120250424018350115",
+   "name": "343 C | Still",
+   "done": true,
+   "old_creative": "1708520876878863",
+   "new_creative": "2094546978095617",
+   "kept_post": true
+  },
+  {
+   "brand": "Grunk Dolfer",
+   "ad": "120250165549300115",
+   "name": "TysonHeller_DesertGamo_RedChunkManPolo_TheBlackDrinko_20260905_trybe=b6484539",
+   "done": true,
+   "old_creative": "38177195048593093",
+   "new_creative": "1880549859596862",
+   "kept_post": true
+  },
+  {
+   "brand": "Grunk Dolfer",
+   "ad": "120250165543250115",
+   "name": "TysonHeller_DesertGamo_RedChunkManPolo_TheBlackDrinko_20260905_trybe=ebd375de",
+   "done": true,
+   "old_creative": "2576151449497473",
+   "new_creative": "1143695508124036",
+   "kept_post": true
+  },
+  {
+   "brand": "Grunk Dolfer",
+   "ad": "120250165538730115",
+   "name": "TysonHeller_DesertGamo_RedChunkManPolo_TheBlackDrinko_20260905_trybe=fe206a76",
+   "done": true,
+   "old_creative": "1569911264886114",
+   "new_creative": "2140598973228046",
+   "kept_post": true
+  },
+  {
+   "brand": "Grunk Dolfer",
+   "ad": "120250165534860115",
+   "name": "TysonHeller_DesertGamo_RedChunkManPolo_TheBlackDrinko_20260905_trybe=6aea54c6",
+   "done": true,
+   "old_creative": "2089417038327516",
+   "new_creative": "1432088668320569",
+   "kept_post": true
+  },
+  {
+   "brand": "Grunk Dolfer",
+   "ad": "120250165537170115",
+   "name": "TysonHeller_DesertGamo_RedChunkManPolo_TheBlackDrinko_20260905_trybe=84acee5e",
+   "done": true,
+   "old_creative": "2012975472735351",
+   "new_creative": "1625784569030259",
+   "kept_post": true
+  },
+  {
+   "brand": "Grunk Dolfer",
+   "ad": "120250165531070115",
+   "name": "TysonHeller_DesertGamo_RedChunkManPolo_TheBlackDrinko_20260905_trybe=db291300",
+   "done": true,
+   "old_creative": "1072271348845320",
+   "new_creative": "931697599803820",
+   "kept_post": true
+  },
+  {
+   "brand": "Grunk Dolfer",
+   "ad": "120250165546570115",
+   "name": "TysonHeller_DesertGamo_RedChunkManPolo_TheBlackDrinko_20260905_trybe=9a9f950c",
+   "done": true,
+   "old_creative": "1587151119580170",
+   "new_creative": "3070584823137154",
+   "kept_post": true
+  },
+  {
+   "brand": "Grunk Dolfer",
+   "ad": "120250165554000115",
+   "name": "TysonHeller_DesertGamo_RedChunkManPolo_TheBlackDrinko_20260905_trybe=6539c5de",
+   "done": true,
+   "old_creative": "1612269067114314",
+   "new_creative": "1985156818847695",
+   "kept_post": true
+  },
+  {
+   "brand": "Grunk Dolfer",
+   "ad": "120250165540560115",
+   "name": "TysonHeller_DesertGamo_RedChunkManPolo_TheBlackDrinko_20260905_trybe=d50f815a",
+   "done": true,
+   "old_creative": "1386195933026103",
+   "new_creative": "1123782140128420",
+   "kept_post": true
+  },
+  {
+   "brand": "Grunk Dolfer",
+   "ad": "120250165528250115",
+   "name": "TysonHeller_DesertGamo_RedChunkManPolo_TheBlackDrinko_20260905_trybe=c97c0d02",
+   "done": true,
+   "old_creative": "1258357119716366",
+   "new_creative": "28670446162615184",
+   "kept_post": true
+  },
+  {
+   "brand": "Grunk Dolfer",
+   "ad": "120250152685670115",
+   "name": "339 A | Still",
+   "done": true,
+   "old_creative": "1532478295560147",
+   "new_creative": "29140370542247293",
+   "kept_post": true
+  },
+  {
+   "brand": "Grunk Dolfer",
+   "ad": "120250152866990115",
+   "name": "344 B | Still",
+   "done": true,
+   "old_creative": "1564760314778069",
+   "new_creative": "1458879302832579",
+   "kept_post": true
+  },
+  {
+   "brand": "Grunk Dolfer",
+   "ad": "120250152970840115",
+   "name": "345 C | Still",
+   "done": true,
+   "old_creative": "1067680602659362",
+   "new_creative": "1812675639924066",
+   "kept_post": true
+  },
+  {
+   "brand": "Grunk Dolfer",
+   "ad": "120250152879360115",
+   "name": "344 C | Still",
+   "done": true,
+   "old_creative": "920387121138837",
+   "new_creative": "1296088445964843",
+   "kept_post": true
+  },
+  {
+   "brand": "Grunk Dolfer",
+   "ad": "120250152704730115",
+   "name": "344 A | Still",
+   "done": true,
+   "old_creative": "1732007111250765",
+   "new_creative": "1041898115573057",
+   "kept_post": true
+  },
+  {
+   "brand": "Grunk Dolfer",
+   "ad": "120250152785570115",
+   "name": "339 B | Still",
+   "done": true,
+   "old_creative": "1632170121789594",
+   "new_creative": "1653206366455173",
+   "kept_post": true
+  },
+  {
+   "brand": "Grunk Dolfer",
+   "ad": "120250152792220115",
+   "name": "339 C | Still",
+   "done": true,
+   "old_creative": "1298201932278887",
+   "new_creative": "1077501398429762",
+   "kept_post": true
+  },
+  {
+   "brand": "Grunk Dolfer",
+   "ad": "120250152944360115",
+   "name": "345 B | Still",
+   "done": true,
+   "old_creative": "2911510515880927",
+   "new_creative": "1265906592392688",
+   "kept_post": true
+  },
+  {
+   "brand": "Grunk Dolfer",
+   "ad": "120250152712780115",
+   "name": "345 A | Still",
+   "done": true,
+   "old_creative": "1662588462058314",
+   "new_creative": "1097880066494735",
+   "kept_post": true
+  },
+  {
+   "brand": "Grunk Dolfer",
+   "ad": "120250136730630115",
+   "name": "338 C | Still",
+   "done": true,
+   "old_creative": "1098836359180962",
+   "new_creative": "1685136966532721",
+   "kept_post": true
+  },
+  {
+   "brand": "Grunk Dolfer",
+   "ad": "120250136625500115",
+   "name": "338 A | Still",
+   "done": true,
+   "old_creative": "1494540392439121",
+   "new_creative": "1748225896258998",
+   "kept_post": true
+  },
+  {
+   "brand": "Grunk Dolfer",
+   "ad": "120250136705550115",
+   "name": "338 B | Still",
+   "done": true,
+   "old_creative": "2211657509377319",
+   "new_creative": "4086747044960432",
+   "kept_post": true
+  },
+  {
+   "brand": "Grunk Dolfer",
+   "ad": "120250136697110115",
+   "name": "341 A | Still",
+   "done": true,
+   "old_creative": "1083327200811424",
+   "new_creative": "1369755525006065",
+   "kept_post": true
+  },
+  {
+   "brand": "Grunk Dolfer",
+   "ad": "120250136808750115",
+   "name": "341 B | Still",
+   "done": true,
+   "old_creative": "1050789224235767",
+   "new_creative": "1143119695133901",
+   "kept_post": true
+  },
+  {
+   "brand": "Grunk Dolfer",
+   "ad": "120250136824950115",
+   "name": "341 C | Still",
+   "done": false,
+   "old_creative": "1403107071148906",
+   "new_creative": "1110326355067253",
+   "kept_post": true,
+   "why_not": "disapproved after swap, original creative put back"
+  },
+  {
+   "brand": "Grunk Dolfer",
+   "ad": "120249603692670115",
+   "name": "336 C | Still",
+   "done": true,
+   "old_creative": "1069862862156456",
+   "new_creative": "1848445453067616",
+   "kept_post": true
+  },
+  {
+   "brand": "Grunk Dolfer",
+   "ad": "120249603609520115",
+   "name": "338 C | Still",
+   "done": true,
+   "old_creative": "890537533711394",
+   "new_creative": "1886687612286940",
+   "kept_post": true
+  },
+  {
+   "brand": "Grunk Dolfer",
+   "ad": "120249603296670115",
+   "name": "338 A | Still",
+   "done": true,
+   "old_creative": "1549240563367072",
+   "new_creative": "2128129101127615",
+   "kept_post": true
+  },
+  {
+   "brand": "Grunk Dolfer",
+   "ad": "120249603676690115",
+   "name": "336 B | Still",
+   "done": true,
+   "old_creative": "2159758331266311",
+   "new_creative": "1639177171235377",
+   "kept_post": true
+  },
+  {
+   "brand": "VetriPaws",
+   "ad": "52606126316049",
+   "name": "118 - 2",
+   "done": false,
+   "old_creative": null,
+   "new_creative": null,
+   "kept_post": false,
+   "why_not": "swap: The viewer must have the advertiser permission on the page to create an ad"
+  },
+  {
+   "brand": "VetriPaws",
+   "ad": "52606125555849",
+   "name": "117 - 4",
+   "done": false,
+   "old_creative": null,
+   "new_creative": null,
+   "kept_post": false,
+   "why_not": "swap: The viewer must have the advertiser permission on the page to create an ad"
+  },
+  {
+   "brand": "VetriPaws",
+   "ad": "52606124906649",
+   "name": "115 - 5",
+   "done": false,
+   "old_creative": null,
+   "new_creative": null,
+   "kept_post": false,
+   "why_not": "swap: The viewer must have the advertiser permission on the page to create an ad"
+  },
+  {
+   "brand": "VetriPaws",
+   "ad": "52606124858649",
+   "name": "115 - 4",
+   "done": false,
+   "old_creative": null,
+   "new_creative": null,
+   "kept_post": false,
+   "why_not": "swap: The viewer must have the advertiser permission on the page to create an ad"
+  },
+  {
+   "brand": "VetriPaws",
+   "ad": "52606126461449",
+   "name": "118 - 3",
+   "done": false,
+   "old_creative": null,
+   "new_creative": null,
+   "kept_post": false,
+   "why_not": "swap: The viewer must have the advertiser permission on the page to create an ad"
+  },
+  {
+   "brand": "VetriPaws",
+   "ad": "52606125067049",
+   "name": "117 - 2",
+   "done": false,
+   "old_creative": null,
+   "new_creative": null,
+   "kept_post": false,
+   "why_not": "swap: The viewer must have the advertiser permission on the page to create an ad"
+  },
+  {
+   "brand": "VetriPaws",
+   "ad": "52606124653249",
+   "name": "115 - 2",
+   "done": false,
+   "old_creative": null,
+   "new_creative": null,
+   "kept_post": false,
+   "why_not": "swap: The viewer must have the advertiser permission on the page to create an ad"
+  },
+  {
+   "brand": "VetriPaws",
+   "ad": "52606126644249",
+   "name": "118 - 5",
+   "done": false,
+   "old_creative": null,
+   "new_creative": null,
+   "kept_post": false,
+   "why_not": "swap: The viewer must have the advertiser permission on the page to create an ad"
+  },
+  {
+   "brand": "VetriPaws",
+   "ad": "52606125174449",
+   "name": "117 - 3",
+   "done": false,
+   "old_creative": null,
+   "new_creative": null,
+   "kept_post": false,
+   "why_not": "swap: The viewer must have the advertiser permission on the page to create an ad"
+  },
+  {
+   "brand": "VetriPaws",
+   "ad": "52606124821049",
+   "name": "115 - 3",
+   "done": false,
+   "old_creative": null,
+   "new_creative": null,
+   "kept_post": false,
+   "why_not": "swap: The viewer must have the advertiser permission on the page to create an ad"
+  },
+  {
+   "brand": "VetriPaws",
+   "ad": "52606124245849",
+   "name": "118 - 1",
+   "done": false,
+   "old_creative": null,
+   "new_creative": null,
+   "kept_post": false,
+   "why_not": "swap: The viewer must have the advertiser permission on the page to create an ad"
+  },
+  {
+   "brand": "VetriPaws",
+   "ad": "52606125778849",
+   "name": "117 - 5",
+   "done": false,
+   "old_creative": null,
+   "new_creative": null,
+   "kept_post": false,
+   "why_not": "swap: The viewer must have the advertiser permission on the page to create an ad"
+  },
+  {
+   "brand": "VetriPaws",
+   "ad": "52606123704849",
+   "name": "115 - 1",
+   "done": false,
+   "old_creative": null,
+   "new_creative": null,
+   "kept_post": false,
+   "why_not": "swap: The viewer must have the advertiser permission on the page to create an ad"
+  },
+  {
+   "brand": "VetriPaws",
+   "ad": "52606126553449",
+   "name": "118 - 4",
+   "done": false,
+   "old_creative": null,
+   "new_creative": null,
+   "kept_post": false,
+   "why_not": "swap: The viewer must have the advertiser permission on the page to create an ad"
+  },
+  {
+   "brand": "VetriPaws",
+   "ad": "52606124200249",
+   "name": "117 - 1",
+   "done": false,
+   "old_creative": null,
+   "new_creative": null,
+   "kept_post": false,
+   "why_not": "swap: The viewer must have the advertiser permission on the page to create an ad"
+  },
+  {
+   "brand": "VetriPaws",
+   "ad": "52604629563249",
+   "name": "122 - 3",
+   "done": false,
+   "old_creative": null,
+   "new_creative": null,
+   "kept_post": false,
+   "why_not": "swap: The viewer must have the advertiser permission on the page to create an ad"
+  },
+  {
+   "brand": "VetriPaws",
+   "ad": "52604629424849",
+   "name": "122 - 2",
+   "done": false,
+   "old_creative": null,
+   "new_creative": null,
+   "kept_post": false,
+   "why_not": "swap: The viewer must have the advertiser permission on the page to create an ad"
+  },
+  {
+   "brand": "VetriPaws",
+   "ad": "52604623512649",
+   "name": "119 - 5",
+   "done": false,
+   "old_creative": null,
+   "new_creative": null,
+   "kept_post": false,
+   "why_not": "swap: The viewer must have the advertiser permission on the page to create an ad"
+  },
+  {
+   "brand": "VetriPaws",
+   "ad": "52604623346049",
+   "name": "119 - 4",
+   "done": false,
+   "old_creative": null,
+   "new_creative": null,
+   "kept_post": false,
+   "why_not": "swap: The viewer must have the advertiser permission on the page to create an ad"
+  },
+  {
+   "brand": "VetriPaws",
+   "ad": "52604622842649",
+   "name": "119 - 3",
+   "done": false,
+   "old_creative": null,
+   "new_creative": null,
+   "kept_post": false,
+   "why_not": "swap: The viewer must have the advertiser permission on the page to create an ad"
+  },
+  {
+   "brand": "VetriPaws",
+   "ad": "52604622633449",
+   "name": "119 - 2",
+   "done": false,
+   "old_creative": null,
+   "new_creative": null,
+   "kept_post": false,
+   "why_not": "swap: The viewer must have the advertiser permission on the page to create an ad"
+  },
+  {
+   "brand": "VetriPaws",
+   "ad": "52604621529849",
+   "name": "119 - 1",
+   "done": false,
+   "old_creative": null,
+   "new_creative": null,
+   "kept_post": false,
+   "why_not": "swap: The viewer must have the advertiser permission on the page to create an ad"
+  },
+  {
+   "brand": "VetriPaws",
+   "ad": "52604625854049",
+   "name": "120 - 5",
+   "done": false,
+   "old_creative": null,
+   "new_creative": null,
+   "kept_post": false,
+   "why_not": "swap: The viewer must have the advertiser permission on the page to create an ad"
+  },
+  {
+   "brand": "VetriPaws",
+   "ad": "52604629713449",
+   "name": "122 - 4",
+   "done": false,
+   "old_creative": null,
+   "new_creative": null,
+   "kept_post": false,
+   "why_not": "swap: The viewer must have the advertiser permission on the page to create an ad"
+  },
+  {
+   "brand": "VetriPaws",
+   "ad": "52604621493449",
+   "name": "120 - 1",
+   "done": false,
+   "old_creative": null,
+   "new_creative": null,
+   "kept_post": false,
+   "why_not": "swap: The viewer must have the advertiser permission on the page to create an ad"
+  },
+  {
+   "brand": "VetriPaws",
+   "ad": "52604625616049",
+   "name": "120 - 4",
+   "done": false,
+   "old_creative": null,
+   "new_creative": null,
+   "kept_post": false,
+   "why_not": "swap: The viewer must have the advertiser permission on the page to create an ad"
+  },
+  {
+   "brand": "VetriPaws",
+   "ad": "52604625147649",
+   "name": "120 - 3",
+   "done": false,
+   "old_creative": null,
+   "new_creative": null,
+   "kept_post": false,
+   "why_not": "swap: The viewer must have the advertiser permission on the page to create an ad"
+  },
+  {
+   "brand": "VetriPaws",
+   "ad": "52604628651649",
+   "name": "121 - 3",
+   "done": false,
+   "old_creative": null,
+   "new_creative": null,
+   "kept_post": false,
+   "why_not": "swap: The viewer must have the advertiser permission on the page to create an ad"
+  },
+  {
+   "brand": "VetriPaws",
+   "ad": "52604628494449",
+   "name": "121 - 2",
+   "done": false,
+   "old_creative": null,
+   "new_creative": null,
+   "kept_post": false,
+   "why_not": "swap: The viewer must have the advertiser permission on the page to create an ad"
+  },
+  {
+   "brand": "VetriPaws",
+   "ad": "52604624926849",
+   "name": "120 - 2",
+   "done": false,
+   "old_creative": null,
+   "new_creative": null,
+   "kept_post": false,
+   "why_not": "swap: The viewer must have the advertiser permission on the page to create an ad"
+  },
+  {
+   "brand": "VetriPaws",
+   "ad": "52604628782049",
+   "name": "121 - 4",
+   "done": false,
+   "old_creative": null,
+   "new_creative": null,
+   "kept_post": false,
+   "why_not": "swap: The viewer must have the advertiser permission on the page to create an ad"
+  },
+  {
+   "brand": "VetriPaws",
+   "ad": "52604626047449",
+   "name": "121 - 1",
+   "done": false,
+   "old_creative": null,
+   "new_creative": null,
+   "kept_post": false,
+   "why_not": "swap: The viewer must have the advertiser permission on the page to create an ad"
+  },
+  {
+   "brand": "VetriPaws",
+   "ad": "52604628934849",
+   "name": "122 - 1",
+   "done": false,
+   "old_creative": null,
+   "new_creative": null,
+   "kept_post": false,
+   "why_not": "swap: The viewer must have the advertiser permission on the page to create an ad"
+  },
+  {
+   "brand": "VetriPaws",
+   "ad": "52603409817849",
+   "name": "103 - 2",
+   "done": false,
+   "old_creative": null,
+   "new_creative": null,
+   "kept_post": false,
+   "why_not": "The ad of an existing post should have the flag \"use_existing_post\" (default rule in \"asset_feed_spec:target_rules\") set to true.This is part of the POST request to the server, not something that can be done through the UI. || To create posts for Page 994329070441005, contact an admin to get permission for Advertiser role or higher. Page roles: https://developers.facebook.com/docs/business-management-apis/business-asset-management/guides/pages#pages-add-people"
+  },
+  {
+   "brand": "VetriPaws",
+   "ad": "52603412861649",
+   "name": "104  - 3",
+   "done": false,
+   "old_creative": null,
+   "new_creative": null,
+   "kept_post": false,
+   "why_not": "The ad of an existing post should have the flag \"use_existing_post\" (default rule in \"asset_feed_spec:target_rules\") set to true.This is part of the POST request to the server, not something that can be done through the UI. || To create posts for Page 994329070441005, contact an admin to get permission for Advertiser role or higher. Page roles: https://developers.facebook.com/docs/business-management-apis/business-asset-management/guides/pages#pages-add-people"
+  },
+  {
+   "brand": "VetriPaws",
+   "ad": "52603411538849",
+   "name": "104  - 1",
+   "done": false,
+   "old_creative": null,
+   "new_creative": null,
+   "kept_post": false,
+   "why_not": "The ad of an existing post should have the flag \"use_existing_post\" (default rule in \"asset_feed_spec:target_rules\") set to true.This is part of the POST request to the server, not something that can be done through the UI. || To create posts for Page 994329070441005, contact an admin to get permission for Advertiser role or higher. Page roles: https://developers.facebook.com/docs/business-management-apis/business-asset-management/guides/pages#pages-add-people"
+  },
+  {
+   "brand": "VetriPaws",
+   "ad": "52603412385449",
+   "name": "104  - 2",
+   "done": false,
+   "old_creative": null,
+   "new_creative": null,
+   "kept_post": false,
+   "why_not": "The ad of an existing post should have the flag \"use_existing_post\" (default rule in \"asset_feed_spec:target_rules\") set to true.This is part of the POST request to the server, not something that can be done through the UI. || To create posts for Page 994329070441005, contact an admin to get permission for Advertiser role or higher. Page roles: https://developers.facebook.com/docs/business-management-apis/business-asset-management/guides/pages#pages-add-people"
+  },
+  {
+   "brand": "VetriPaws",
+   "ad": "52603413788849",
+   "name": "105 - 1",
+   "done": false,
+   "old_creative": null,
+   "new_creative": null,
+   "kept_post": false,
+   "why_not": "The ad of an existing post should have the flag \"use_existing_post\" (default rule in \"asset_feed_spec:target_rules\") set to true.This is part of the POST request to the server, not something that can be done through the UI. || To create posts for Page 994329070441005, contact an admin to get permission for Advertiser role or higher. Page roles: https://developers.facebook.com/docs/business-management-apis/business-asset-management/guides/pages#pages-add-people"
+  },
+  {
+   "brand": "VetriPaws",
+   "ad": "52603410043049",
+   "name": "103 - 3",
+   "done": false,
+   "old_creative": null,
+   "new_creative": null,
+   "kept_post": false,
+   "why_not": "The ad of an existing post should have the flag \"use_existing_post\" (default rule in \"asset_feed_spec:target_rules\") set to true.This is part of the POST request to the server, not something that can be done through the UI. || To create posts for Page 994329070441005, contact an admin to get permission for Advertiser role or higher. Page roles: https://developers.facebook.com/docs/business-management-apis/business-asset-management/guides/pages#pages-add-people"
+  },
+  {
+   "brand": "VetriPaws",
+   "ad": "52603409184449",
+   "name": "103 - 1",
+   "done": false,
+   "old_creative": null,
+   "new_creative": null,
+   "kept_post": false,
+   "why_not": "The ad of an existing post should have the flag \"use_existing_post\" (default rule in \"asset_feed_spec:target_rules\") set to true.This is part of the POST request to the server, not something that can be done through the UI. || To create posts for Page 994329070441005, contact an admin to get permission for Advertiser role or higher. Page roles: https://developers.facebook.com/docs/business-management-apis/business-asset-management/guides/pages#pages-add-people"
+  },
+  {
+   "brand": "VetriPaws",
+   "ad": "52603410579849",
+   "name": "103 - 4",
+   "done": false,
+   "old_creative": null,
+   "new_creative": null,
+   "kept_post": false,
+   "why_not": "The ad of an existing post should have the flag \"use_existing_post\" (default rule in \"asset_feed_spec:target_rules\") set to true.This is part of the POST request to the server, not something that can be done through the UI. || To create posts for Page 994329070441005, contact an admin to get permission for Advertiser role or higher. Page roles: https://developers.facebook.com/docs/business-management-apis/business-asset-management/guides/pages#pages-add-people"
+  },
+  {
+   "brand": "Ice & Gold",
+   "ad": "120247629841670658",
+   "name": "BriannaWeaver _Men'sGoldCrossPendantwithChain_GoldTwistedHerringboneNecklace_20261020_trybe=d580a739",
+   "done": true,
+   "old_creative": "28717544984572240",
+   "new_creative": "957397680772379",
+   "kept_post": true
+  },
+  {
+   "brand": "Ice & Gold",
+   "ad": "120247629840720658",
+   "name": "BrandiAnn Williams_Men'sGoldCompassPendantwithChain_20261020_trybe=7a43953c",
+   "done": true,
+   "old_creative": "29331824839735681",
+   "new_creative": "1463032575930227",
+   "kept_post": true
+  },
+  {
+   "brand": "Ice & Gold",
+   "ad": "120247629837570658",
+   "name": "RaghdaTela_Screw-OnGemBracelet_20261020_trybe=36a4f2cc",
+   "done": false,
+   "old_creative": null,
+   "new_creative": null,
+   "kept_post": false,
+   "why_not": "You don't have required permission to access this profile"
+  },
+  {
+   "brand": "Ice & Gold",
+   "ad": "120247629836150658",
+   "name": "AlexandraGriffiths_Women'sGoldLetterPendantNecklace_20261020_trybe=1f11eae3",
+   "done": true,
+   "old_creative": "1150553540980923",
+   "new_creative": "1642529350790269",
+   "kept_post": true
+  },
+  {
+   "brand": "Ice & Gold",
+   "ad": "120247629769700658",
+   "name": "KylinMeyer_Screw-OnGemBracelet_20261020_trybe=4c0ff355",
+   "done": false,
+   "old_creative": null,
+   "new_creative": null,
+   "kept_post": false,
+   "why_not": "You don't have required permission to access this profile"
+  },
+  {
+   "brand": "Ice & Gold",
+   "ad": "120247629771490658",
+   "name": "KylinMeyer_MixedMetalLinkEarrings_20261020_trybe=674bcc75",
+   "done": false,
+   "old_creative": null,
+   "new_creative": null,
+   "kept_post": false,
+   "why_not": "You don't have required permission to access this profile"
+  },
+  {
+   "brand": "Ice & Gold",
+   "ad": "120247629768290658",
+   "name": "KylinMeyer_Women'sGoldLetterPendantNecklace_20261020_trybe=f2a663ab",
+   "done": false,
+   "old_creative": null,
+   "new_creative": null,
+   "kept_post": false,
+   "why_not": "You don't have required permission to access this profile"
+  },
+  {
+   "brand": "Ice & Gold",
+   "ad": "120247629764130658",
+   "name": "KylinMeyer_Women'sGoldLetterPendantNecklace_20261020_trybe=f0b21363",
+   "done": false,
+   "old_creative": null,
+   "new_creative": null,
+   "kept_post": false,
+   "why_not": "You don't have required permission to access this profile"
+  },
+  {
+   "brand": "Ice & Gold",
+   "ad": "120247629765150658",
+   "name": "KylinMeyer_Screw-OnGemBracelet_20261020_trybe=826c049a",
+   "done": false,
+   "old_creative": null,
+   "new_creative": null,
+   "kept_post": false,
+   "why_not": "You don't have required permission to access this profile"
+  },
+  {
+   "brand": "Ice & Gold",
+   "ad": "120247629839070658",
+   "name": "JuliaPandolfo Messas _GoldTwistedHerringboneNecklace_20261020_trybe=ee11a7d7",
+   "done": true,
+   "old_creative": "1128991042805997",
+   "new_creative": "2138894789996529",
+   "kept_post": true
+  },
+  {
+   "brand": "Ice & Gold",
+   "ad": "120247564495940658",
+   "name": "04 - 3",
+   "done": true,
+   "old_creative": "1459590106043094",
+   "new_creative": "2251966715535629",
+   "kept_post": true
+  },
+  {
+   "brand": "Ice & Gold",
+   "ad": "120247564317720658",
+   "name": "05 - 1",
+   "done": true,
+   "old_creative": "960258773358512",
+   "new_creative": "1431866935007907",
+   "kept_post": true
+  },
+  {
+   "brand": "Ice & Gold",
+   "ad": "120247581129670658",
+   "name": "TalieV_WaterDropEarringandNecklaceSet_GoldRingwithTwoLayerStones_BlackOnyxLongPendantwithChain_DoubleMixedMetalRing_20261016_trybe=dd7098f9",
+   "done": true,
+   "old_creative": "1762392781506233",
+   "new_creative": "1637655594475951",
+   "kept_post": true
+  },
+  {
+   "brand": "Ice & Gold",
+   "ad": "120247581126530658",
+   "name": "MickellDoxey_Screw-OnGemBracelet_20261016_trybe=f41d9f2d",
+   "done": true,
+   "old_creative": "4654780778140305",
+   "new_creative": "1051574021242124",
+   "kept_post": true
+  },
+  {
+   "brand": "Ice & Gold",
+   "ad": "120247581122740658",
+   "name": "MickellDoxey_Screw-OnGemBracelet_20261016_trybe=ad820be0",
+   "done": true,
+   "old_creative": "1402524131951680",
+   "new_creative": "1434912862165461",
+   "kept_post": true
+  },
+  {
+   "brand": "Ice & Gold",
+   "ad": "120247581124700658",
+   "name": "HazelHernandez_MixedMetalLinkEarrings_GoldLetterPendantwithCubanChain_20261016_trybe=4ccca280",
+   "done": false,
+   "old_creative": null,
+   "new_creative": null,
+   "kept_post": false,
+   "why_not": "You don't have required permission to access this profile"
+  },
+  {
+   "brand": "Ice & Gold",
+   "ad": "120247581132140658",
+   "name": "RaghdaTela_MixedMetalLinkEarrings_20261016_trybe=6413a484",
+   "done": false,
+   "old_creative": null,
+   "new_creative": null,
+   "kept_post": false,
+   "why_not": "You don't have required permission to access this profile"
+  },
+  {
+   "brand": "Ice & Gold",
+   "ad": "120247576752270658",
+   "name": "03 - 4 v3",
+   "done": true,
+   "old_creative": "1653891963062893",
+   "new_creative": "2177528326135464",
+   "kept_post": true
+  },
+  {
+   "brand": "Ice & Gold",
+   "ad": "120247565005740658",
+   "name": "05 - 5",
+   "done": true,
+   "old_creative": "3528045250687246",
+   "new_creative": "4622753264638898",
+   "kept_post": false
+  },
+  {
+   "brand": "Ice & Gold",
+   "ad": "120247564608290658",
+   "name": "04 - 2",
+   "done": true,
+   "old_creative": "1138421719132141",
+   "new_creative": "1127547446405871",
+   "kept_post": true
+  },
+  {
+   "brand": "Ice & Gold",
+   "ad": "120247563736290658",
+   "name": "03 - 1",
+   "done": true,
+   "old_creative": "1426778372991697",
+   "new_creative": "1128620473087397",
+   "kept_post": true
+  },
+  {
+   "brand": "Ice & Gold",
+   "ad": "120247564902920658",
+   "name": "05 - 3",
+   "done": true,
+   "old_creative": "1671678808307345",
+   "new_creative": "1414504137562643",
+   "kept_post": true
+  },
+  {
+   "brand": "Ice & Gold",
+   "ad": "120247564642740658",
+   "name": "04 - 5",
+   "done": true,
+   "old_creative": "1693714215603671",
+   "new_creative": "1096660929637251",
+   "kept_post": true
+  },
+  {
+   "brand": "Ice & Gold",
+   "ad": "120247563868000658",
+   "name": "03 - 3",
+   "done": true,
+   "old_creative": "29105184325780102",
+   "new_creative": "2602607803580052",
+   "kept_post": true
+  },
+  {
+   "brand": "Ice & Gold",
+   "ad": "120247564816470658",
+   "name": "05 - 2",
+   "done": true,
+   "old_creative": "1094846209918543",
+   "new_creative": "1097370036398985",
+   "kept_post": true
+  },
+  {
+   "brand": "Ice & Gold",
+   "ad": "120247564157920658",
+   "name": "03 - 5",
+   "done": true,
+   "old_creative": "852965331211315",
+   "new_creative": "4647477308906648",
+   "kept_post": false
+  },
+  {
+   "brand": "Ice & Gold",
+   "ad": "120247563824730658",
+   "name": "03 - 2",
+   "done": true,
+   "old_creative": "4036734673289256",
+   "new_creative": "1835380544159355",
+   "kept_post": false
+  },
+  {
+   "brand": "Ice & Gold",
+   "ad": "120247564567870658",
+   "name": "04 - 4",
+   "done": true,
+   "old_creative": "1413174781013152",
+   "new_creative": "1854620788996218",
+   "kept_post": true
+  },
+  {
+   "brand": "Ice & Gold",
+   "ad": "120247564940150658",
+   "name": "05 - 4",
+   "done": true,
+   "old_creative": "1099491822804640",
+   "new_creative": "1547786644039626",
+   "kept_post": true
+  },
+  {
+   "brand": "Ice & Gold",
+   "ad": "120247564311980658",
+   "name": "04 - 1",
+   "done": true,
+   "old_creative": "1052264187837847",
+   "new_creative": "1131297249869116",
+   "kept_post": true
+  },
+  {
+   "brand": "Ice & Gold",
+   "ad": "120247259863420658",
+   "name": "Me showing Cuban (office) - Copy 2",
+   "done": true,
+   "old_creative": "2602747166868496",
+   "new_creative": "1426975555688750",
+   "kept_post": true
+  },
+  {
+   "brand": "Ice & Gold",
+   "ad": "120247189336620658",
+   "name": "ZulyBarrera _MixedMetalLinkEarrings_GoldLetterPendantwithCubanChain_20260905_trybe=edab5c54 - Copy",
+   "done": true,
+   "old_creative": "1816107369541136",
+   "new_creative": "1090046117247747",
+   "kept_post": true
+  },
+  {
+   "brand": "Ice & Gold",
+   "ad": "120247225791730658",
+   "name": "9/22 The one engagement ring - New",
+   "done": false,
+   "old_creative": null,
+   "new_creative": null,
+   "kept_post": false,
+   "why_not": "(#3) Application does not have the capability to make this API call. || (#3) Application does not have the capability to make this API call."
+  },
+  {
+   "brand": "Ice & Gold",
+   "ad": "120247211799640658",
+   "name": "9/21 video of me showing necklace",
+   "done": true,
+   "old_creative": "2551423775284466",
+   "new_creative": "1578858073531496",
+   "kept_post": true
+  },
+  {
+   "brand": "Ice & Gold",
+   "ad": "120247211568630658",
+   "name": "9/21 Pack an order video",
+   "done": true,
+   "old_creative": "1123033273447482",
+   "new_creative": "1435835555189459",
+   "kept_post": true
+  },
+  {
+   "brand": "Ice & Gold",
+   "ad": "120247116143910658",
+   "name": "IG Gold Link Set - Copy",
+   "done": false,
+   "old_creative": null,
+   "new_creative": null,
+   "kept_post": false,
+   "why_not": "(#3) Application does not have the capability to make this API call. || (#3) Application does not have the capability to make this API call."
+  },
+  {
+   "brand": "Ice & Gold",
+   "ad": "120247111110360658",
+   "name": "Adeola New July - Copy 2",
+   "done": true,
+   "old_creative": "4623598941293832",
+   "new_creative": "4631926613716808",
+   "kept_post": true
+  },
+  {
+   "brand": "Ice & Gold",
+   "ad": "120247111110370658",
+   "name": "Adeola - Aug - Copy",
+   "done": false,
+   "old_creative": null,
+   "new_creative": null,
+   "kept_post": false,
+   "why_not": "You don't have required permission to access this profile || You don't have required permission to access this profile"
+  },
+  {
+   "brand": "Ice & Gold",
+   "ad": "120247111110380658",
+   "name": "Stretchable Bracelet (Product page) - Copy",
+   "done": true,
+   "old_creative": "1409395637836539",
+   "new_creative": "1319324183548382",
+   "kept_post": false
+  },
+  {
+   "brand": "Ice & Gold",
+   "ad": "120247045519320658",
+   "name": "GabrielleCalderon_MixedMetalLinkEarrings_20260827_trybe=ce5c4432 - Copy",
+   "done": false,
+   "old_creative": null,
+   "new_creative": null,
+   "kept_post": false,
+   "why_not": "You don't have required permission to access this profile"
+  },
+  {
+   "brand": "Ice & Gold",
+   "ad": "120247045519330658",
+   "name": "TiffanyOzieh_GoldLinkEarrings_GoldLetterPendantwithCubanChain_20260827_trybe=c78e8a9a - Copy",
+   "done": true,
+   "old_creative": "2210335346203311",
+   "new_creative": "40363286339925151",
+   "kept_post": true
+  },
+  {
+   "brand": "Ice & Gold",
+   "ad": "120247045519340658",
+   "name": "SavanahMaitlen _GoldLinkEarrings_20260827_trybe=df57fa99 - Copy",
+   "done": false,
+   "old_creative": null,
+   "new_creative": null,
+   "kept_post": false,
+   "why_not": "You don't have required permission to access this profile"
+  },
+  {
+   "brand": "Ice & Gold",
+   "ad": "120247045519300658",
+   "name": "kellystarling_GoldLionCoinPendant(MiniPendant)_20260827_trybe=69564166 - Copy",
+   "done": true,
+   "old_creative": "1612512790618665",
+   "new_creative": "1647773940124252",
+   "kept_post": true
+  },
+  {
+   "brand": "Ice & Gold",
+   "ad": "120246848010330658",
+   "name": "MickellDoxey_Screw-OnGemBracelet_GoldLinkEarrings_20260827_trybe=8a837ef7",
+   "done": true,
+   "old_creative": "1382567966662670",
+   "new_creative": "2106217109998089",
+   "kept_post": true
+  },
+  {
+   "brand": "Ice & Gold",
+   "ad": "120246848020200658",
+   "name": "AlexandraGriffiths_MixedMetalLinkEarrings_20260827_trybe=d3a4aec2",
+   "done": true,
+   "old_creative": "2137592403540646",
+   "new_creative": "1429481172641794",
+   "kept_post": true
+  },
+  {
+   "brand": "Ice & Gold",
+   "ad": "120246848014290658",
+   "name": "MickellDoxey_GoldLinkEarrings_20260827_trybe=f118cf89",
+   "done": true,
+   "old_creative": "1610631553737925",
+   "new_creative": "1134496515957973",
+   "kept_post": true
+  },
+  {
+   "brand": "Ice & Gold",
+   "ad": "120246848002160658",
+   "name": "MickellDoxey_GoldLinkEarrings_20260827_trybe=5cfabef5",
+   "done": true,
+   "old_creative": "1386993466208689",
+   "new_creative": "1093753609950952",
+   "kept_post": true
+  },
+  {
+   "brand": "Ice & Gold",
+   "ad": "120246847986530658",
+   "name": "TiffanyOzieh_GoldLinkEarrings_GoldLetterPendantwithCubanChain_20260827_trybe=c78e8a9a",
+   "done": true,
+   "old_creative": "1557416795387504",
+   "new_creative": "3592720667575601",
+   "kept_post": true
+  },
+  {
+   "brand": "Ice & Gold",
+   "ad": "120246847963400658",
+   "name": "KylinMeyer_Screw-OnGemBracelet_20260827_trybe=70a1cbbf",
+   "done": false,
+   "old_creative": null,
+   "new_creative": null,
+   "kept_post": false,
+   "why_not": "You don't have required permission to access this profile"
+  },
+  {
+   "brand": "Ice & Gold",
+   "ad": "120246847955350658",
+   "name": "TerricaThomas_MixedMetalLinkEarrings_20260827_trybe=574d10fb",
+   "done": true,
+   "old_creative": "1755012625588362",
+   "new_creative": "1112520108180253",
+   "kept_post": true
+  },
+  {
+   "brand": "Ice & Gold",
+   "ad": "120246847990980658",
+   "name": "KylinMeyer_Screw-OnGemBracelet_20260827_trybe=7edc6be8",
+   "done": false,
+   "old_creative": null,
+   "new_creative": null,
+   "kept_post": false,
+   "why_not": "You don't have required permission to access this profile"
+  },
+  {
+   "brand": "Ice & Gold",
+   "ad": "120246847964970658",
+   "name": "kellystarling_Ice&GoldCompassPendantNecklace_20260827_trybe=ae95a2a5",
+   "done": true,
+   "old_creative": "1367546582163151",
+   "new_creative": "1481127043828610",
+   "kept_post": true
+  },
+  {
+   "brand": "Ice & Gold",
+   "ad": "120246847982500658",
+   "name": "AliyaJohnson_GoldCompassPendantNecklace(MiniPendant)_20260827_trybe=e6bb6ba7",
+   "done": false,
+   "old_creative": null,
+   "new_creative": null,
+   "kept_post": false,
+   "why_not": "You don't have required permission to access this profile"
+  },
+  {
+   "brand": "Ice & Gold",
+   "ad": "120246847942220658",
+   "name": "beccas._GoldLinkEarrings_20260827_trybe=5780e7a7",
+   "done": true,
+   "old_creative": "1577514440583034",
+   "new_creative": "967148089275852",
+   "kept_post": true
+  },
+  {
+   "brand": "Ice & Gold",
+   "ad": "120246847937420658",
+   "name": "HazelHernandez_GoldLinkEarrings_20260827_trybe=9d191ef0",
+   "done": false,
+   "old_creative": null,
+   "new_creative": null,
+   "kept_post": false,
+   "why_not": "You don't have required permission to access this profile"
+  },
+  {
+   "brand": "Ice & Gold",
+   "ad": "120246847931200658",
+   "name": "KylinMeyer_GoldLetterPendantwithCubanChain_20260827_trybe=7310747f",
+   "done": false,
+   "old_creative": null,
+   "new_creative": null,
+   "kept_post": false,
+   "why_not": "You don't have required permission to access this profile"
+  },
+  {
+   "brand": "Ice & Gold",
+   "ad": "120246847951530658",
+   "name": "beccas._Screw-OnGemBracelet_GoldLinkEarrings_20260827_trybe=d0fffae5",
+   "done": true,
+   "old_creative": "1058475156777015",
+   "new_creative": "1654341046413935",
+   "kept_post": true
+  },
+  {
+   "brand": "Ice & Gold",
+   "ad": "120246847947510658",
+   "name": "TiffanyOzieh_GoldLinkEarrings_GoldLetterPendantwithCubanChain_20260827_trybe=0148f03a",
+   "done": true,
+   "old_creative": "1484120076812981",
+   "new_creative": "1668939638273025",
+   "kept_post": true
+  },
+  {
+   "brand": "Ice & Gold",
+   "ad": "120246847923870658",
+   "name": "beccas._GoldLinkEarrings_20260827_trybe=d0ab3755",
+   "done": true,
+   "old_creative": "844683131970140",
+   "new_creative": "1521169539850195",
+   "kept_post": true
+  },
+  {
+   "brand": "Ice & Gold",
+   "ad": "120246847914470658",
+   "name": "beccas._Screw-OnGemBracelet_GoldLinkEarrings_20260827_trybe=eb8ab51e",
+   "done": true,
+   "old_creative": "2235681170621288",
+   "new_creative": "1462678579356720",
+   "kept_post": true
+  },
+  {
+   "brand": "Ice & Gold",
+   "ad": "120246847917810658",
+   "name": "kellystarling_GoldLionCoinPendant(MiniPendant)_20260827_trybe=69564166",
+   "done": true,
+   "old_creative": "1053627660910138",
+   "new_creative": "1625528985714476",
+   "kept_post": true
+  },
+  {
+   "brand": "Ice & Gold",
+   "ad": "120246847912210658",
+   "name": "HazelHernandez_GoldLinkEarrings_GoldLetterPendantwithCubanChain_20260827_trybe=8fa40dfb",
+   "done": false,
+   "old_creative": null,
+   "new_creative": null,
+   "kept_post": false,
+   "why_not": "You don't have required permission to access this profile"
+  },
+  {
+   "brand": "Ice & Gold",
+   "ad": "120246847907850658",
+   "name": "KylinMeyer_MixedMetalLinkEarrings_20260827_trybe=7e7e1ab8",
+   "done": false,
+   "old_creative": null,
+   "new_creative": null,
+   "kept_post": false,
+   "why_not": "You don't have required permission to access this profile"
+  },
+  {
+   "brand": "Ice & Gold",
+   "ad": "120246847904660658",
+   "name": "MickellDoxey_Screw-OnGemBracelet_GoldLinkEarrings_20260827_trybe=ca6cc159",
+   "done": true,
+   "old_creative": "1713549253241988",
+   "new_creative": "1064082469965626",
+   "kept_post": true
+  },
+  {
+   "brand": "Ice & Gold",
+   "ad": "120246847906220658",
+   "name": "MickellDoxey_Screw-OnGemBracelet_GoldLinkEarrings_20260827_trybe=67167993",
+   "done": true,
+   "old_creative": "2876133756081541",
+   "new_creative": "1144610061242203",
+   "kept_post": true
+  },
+  {
+   "brand": "Ice & Gold",
+   "ad": "120246847908240658",
+   "name": "beccas._Screw-OnGemBracelet_GoldLinkEarrings_20260827_trybe=fd76b875",
+   "done": true,
+   "old_creative": "4595830267356078",
+   "new_creative": "2339283246612653",
+   "kept_post": true
+  },
+  {
+   "brand": "Ice & Gold",
+   "ad": "120246847900330658",
+   "name": "KylinMeyer_MixedMetalLinkEarrings_20260827_trybe=e4e63900",
+   "done": false,
+   "old_creative": null,
+   "new_creative": null,
+   "kept_post": false,
+   "why_not": "You don't have required permission to access this profile"
+  },
+  {
+   "brand": "Ice & Gold",
+   "ad": "120246847896060658",
+   "name": "NikkiPolk_GoldLetterPendantwithCubanChain_20260827_trybe=714d67f2",
+   "done": true,
+   "old_creative": "2139563096996713",
+   "new_creative": "1632354655283932",
+   "kept_post": true
+  },
+  {
+   "brand": "Ice & Gold",
+   "ad": "120246329340620658",
+   "name": "Adeola - Aug",
+   "done": false,
+   "old_creative": null,
+   "new_creative": null,
+   "kept_post": false,
+   "why_not": "You don't have required permission to access this profile || You don't have required permission to access this profile"
+  },
+  {
+   "brand": "Ice & Gold",
+   "ad": "120246355542210658",
+   "name": "Stretchable Bracelet (Product page)",
+   "done": true,
+   "old_creative": "1057665910010778",
+   "new_creative": "2038773236842576",
+   "kept_post": false
+  },
+  {
+   "brand": "Ice & Gold",
+   "ad": "120246176241740658",
+   "name": "Adeola Lariat Heart Set - Partnership - Copy 3",
+   "done": true,
+   "old_creative": "1471744811384883",
+   "new_creative": "1785427929180214",
+   "kept_post": true
+  },
+  {
+   "brand": "Ice & Gold",
+   "ad": "120245139285630658",
+   "name": "Tiktok6",
+   "done": true,
+   "old_creative": "1758474641978803",
+   "new_creative": "1822368682228380",
+   "kept_post": false
+  }
+ ]
+}
