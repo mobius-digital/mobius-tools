@@ -2225,5 +2225,3240 @@
    "new_creative": "1822368682228380",
    "kept_post": false
   }
- ]
+ ],
+ "second_pass": [
+  {
+   "brand": "Bonk Golf",
+   "ad": "52561900259813",
+   "name": "251 A | UGC",
+   "done": true,
+   "old_creative": "1653963399720005",
+   "new_creative": "2637188166704928",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Bonk Golf",
+   "ad": "52679947308813",
+   "name": "317 - 2 | Still",
+   "done": true,
+   "old_creative": "1668576784606829",
+   "new_creative": "1353935939969683",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Bonk Golf",
+   "ad": "52679940532413",
+   "name": "315 - 2 | Still",
+   "done": true,
+   "old_creative": "1402876658043710",
+   "new_creative": "1434326175491611",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Bonk Golf",
+   "ad": "52679940651013",
+   "name": "315 - 3 | Still",
+   "done": true,
+   "old_creative": "2158835931695363",
+   "new_creative": "2215774922652268",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Bonk Golf",
+   "ad": "52679939876213",
+   "name": "315 - 1 | Still",
+   "done": true,
+   "old_creative": "2498237204003736",
+   "new_creative": "1105828158704759",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Bonk Golf",
+   "ad": "52679942988413",
+   "name": "317 - 1 | Still",
+   "done": true,
+   "old_creative": "1415599254024504",
+   "new_creative": "1910936276951201",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Bonk Golf",
+   "ad": "52679949907813",
+   "name": "318 - 3 | Still",
+   "done": true,
+   "old_creative": "1875222923445715",
+   "new_creative": "1621990355973057",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Bonk Golf",
+   "ad": "52679949292213",
+   "name": "318 - 2 | Still",
+   "done": true,
+   "old_creative": "1532282868936656",
+   "new_creative": "1558847836046237",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Bonk Golf",
+   "ad": "52679948565413",
+   "name": "318 - 1 | Still",
+   "done": true,
+   "old_creative": "2425498357976120",
+   "new_creative": "1676524960553710",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Bonk Golf",
+   "ad": "52679939910213",
+   "name": "312 - 2 | UGC",
+   "done": true,
+   "old_creative": "1988857275117978",
+   "new_creative": "1838619964225531",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Bonk Golf",
+   "ad": "52679939068413",
+   "name": "312 - 1 | UGC",
+   "done": true,
+   "old_creative": "1794761755185175",
+   "new_creative": "1110549975238786",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Bonk Golf",
+   "ad": "52679947681213",
+   "name": "317 - 3 | Still",
+   "done": true,
+   "old_creative": "2943718305992586",
+   "new_creative": "1128340463024109",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Bonk Golf",
+   "ad": "52678196610213",
+   "name": "309 - 3 | UGC",
+   "done": true,
+   "old_creative": "1543508687549013",
+   "new_creative": "964140776256815",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Bonk Golf",
+   "ad": "52678195964613",
+   "name": "309 - 2 | UGC",
+   "done": true,
+   "old_creative": "1016020914788520",
+   "new_creative": "2095890771066497",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Bonk Golf",
+   "ad": "52678195017013",
+   "name": "309 - 1 | UGC",
+   "done": true,
+   "old_creative": "28541892778796637",
+   "new_creative": "1476824504351541",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Bonk Golf",
+   "ad": "52675396747413",
+   "name": "304 - 2 | Still",
+   "done": true,
+   "old_creative": "2316311805573209",
+   "new_creative": "1107080391939225",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Bonk Golf",
+   "ad": "52675395770613",
+   "name": "304 - 1 | Still",
+   "done": true,
+   "old_creative": "28022535557415593",
+   "new_creative": "1858168552281689",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Bonk Golf",
+   "ad": "52675397003213",
+   "name": "304 - 3 | Still",
+   "done": true,
+   "old_creative": "2064085511163444",
+   "new_creative": "1089224963990389",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Bonk Golf",
+   "ad": "52674058141213",
+   "name": "300 - 1 | Still",
+   "done": true,
+   "old_creative": "2152043745732897",
+   "new_creative": "1899036994153880",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Bonk Golf",
+   "ad": "52674086672013",
+   "name": "300 - 2 | Still",
+   "done": true,
+   "old_creative": "1048649558047931",
+   "new_creative": "1422961057561170",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Bonk Golf",
+   "ad": "52674057445813",
+   "name": "299 - 1 | Still",
+   "done": true,
+   "old_creative": "2125009694721686",
+   "new_creative": "1404466454707810",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Bonk Golf",
+   "ad": "52674090830213",
+   "name": "299 - 5 | Still",
+   "done": true,
+   "old_creative": "2132371757632734",
+   "new_creative": "1668787024585276",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Bonk Golf",
+   "ad": "52674090202813",
+   "name": "299 - 4 | Still",
+   "done": true,
+   "old_creative": "2568913870250113",
+   "new_creative": "858162817355201",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Bonk Golf",
+   "ad": "52674088994813",
+   "name": "299 - 2 | Still",
+   "done": true,
+   "old_creative": "1603466511241916",
+   "new_creative": "1596423761567161",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Bonk Golf",
+   "ad": "52674087674613",
+   "name": "301 - 2 | Still",
+   "done": true,
+   "old_creative": "1428941032476795",
+   "new_creative": "1105624058750018",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Bonk Golf",
+   "ad": "52674089694613",
+   "name": "299 - 3 | Still",
+   "done": true,
+   "old_creative": "1064038446231942",
+   "new_creative": "2282365756024690",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Bonk Golf",
+   "ad": "52674092833413",
+   "name": "299 - 8 | Still",
+   "done": true,
+   "old_creative": "1819371405890206",
+   "new_creative": "971035312722989",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Bonk Golf",
+   "ad": "52674091611213",
+   "name": "299 - 7 | Still",
+   "done": true,
+   "old_creative": "28062007573455969",
+   "new_creative": "4419988011646350",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Bonk Golf",
+   "ad": "52674058697613",
+   "name": "301 - 1 | Still",
+   "done": true,
+   "old_creative": "1633357894824873",
+   "new_creative": "28729548236677471",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Bonk Golf",
+   "ad": "52674087956013",
+   "name": "301 - 3 | Still",
+   "done": true,
+   "old_creative": "2920741434947663",
+   "new_creative": "1419621959684673",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Bonk Golf",
+   "ad": "52674091074813",
+   "name": "299 - 6 | Still",
+   "done": true,
+   "old_creative": "1077505731441122",
+   "new_creative": "1013969021102555",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Bonk Golf",
+   "ad": "52674093482813",
+   "name": "299 - 9 | Still",
+   "done": true,
+   "old_creative": "1350215460516566",
+   "new_creative": "3660453240771963",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Bonk Golf",
+   "ad": "52674086921213",
+   "name": "300 - 3 | Still",
+   "done": true,
+   "old_creative": "27815715138099228",
+   "new_creative": "1759411016187709",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Bonk Golf",
+   "ad": "52674114435013",
+   "name": "303 - 1 | Still",
+   "done": true,
+   "old_creative": "3427737477407895",
+   "new_creative": "1815867012836647",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Bonk Golf",
+   "ad": "52674115007013",
+   "name": "303 - 2 | Still",
+   "done": true,
+   "old_creative": "2136311144435542",
+   "new_creative": "1868370101200512",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Bonk Golf",
+   "ad": "52673078731613",
+   "name": "302 - 3 | UGC",
+   "done": true,
+   "old_creative": "1517950083680474",
+   "new_creative": "1010790308704850",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Bonk Golf",
+   "ad": "52673076609413",
+   "name": "302 - 1 | UGC",
+   "done": true,
+   "old_creative": "1385563453553131",
+   "new_creative": "1096469229653010",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Bonk Golf",
+   "ad": "52674057072613",
+   "name": "304 - 1 | UGC",
+   "done": true,
+   "old_creative": "1398048515727053",
+   "new_creative": "988429226911647",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Bonk Golf",
+   "ad": "52674062134213",
+   "name": "304 - 3 | UGC",
+   "done": true,
+   "old_creative": "1429689455771452",
+   "new_creative": "1079131458272887",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Bonk Golf",
+   "ad": "52674061525213",
+   "name": "304 - 2 | UGC",
+   "done": true,
+   "old_creative": "28503592229272603",
+   "new_creative": "1430662821812389",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Bonk Golf",
+   "ad": "52673647228213",
+   "name": "300 - 2 | UGC",
+   "done": true,
+   "old_creative": "846594948443551",
+   "new_creative": "1087735890535456",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Bonk Golf",
+   "ad": "52673646369413",
+   "name": "300 - 1 | UGC",
+   "done": true,
+   "old_creative": "2224608614984088",
+   "new_creative": "1046527675075160",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Bonk Golf",
+   "ad": "52673647403413",
+   "name": "300 - 3 | UGC",
+   "done": true,
+   "old_creative": "1372307548383508",
+   "new_creative": "2237010123536259",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Bonk Golf",
+   "ad": "52673078558613",
+   "name": "302 - 2 | UGC",
+   "done": true,
+   "old_creative": "1828314758527228",
+   "new_creative": "1751449102627735",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Bonk Golf",
+   "ad": "52673076420013",
+   "name": "294 - 3 | Still",
+   "done": true,
+   "old_creative": "944539804685464",
+   "new_creative": "2201364200727373",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Bonk Golf",
+   "ad": "52673074809813",
+   "name": "294 - 1 | Still",
+   "done": true,
+   "old_creative": "2094809801116615",
+   "new_creative": "1005573049224867",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Bonk Golf",
+   "ad": "52673076206013",
+   "name": "294 - 2 | Still",
+   "done": true,
+   "old_creative": "3346453438867843",
+   "new_creative": "3902052976629009",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Bonk Golf",
+   "ad": "52670382018613",
+   "name": "297 - 5 | Still",
+   "done": true,
+   "old_creative": "1762116695072091",
+   "new_creative": "1684135889912073",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Bonk Golf",
+   "ad": "52670381832213",
+   "name": "297 - 4 | Still",
+   "done": true,
+   "old_creative": "27739154779087255",
+   "new_creative": "2171713636881989",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Bonk Golf",
+   "ad": "52670379678613",
+   "name": "297 - 1 | Still",
+   "done": true,
+   "old_creative": "1773225643925615",
+   "new_creative": "1578430837303994",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Bonk Golf",
+   "ad": "52670381106613",
+   "name": "297 - 2 | Still",
+   "done": true,
+   "old_creative": "3708887849289121",
+   "new_creative": "1016797588088517",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Bonk Golf",
+   "ad": "52670381536413",
+   "name": "297 - 3 | Still",
+   "done": true,
+   "old_creative": "1022088483984712",
+   "new_creative": "1051913377907112",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Bonk Golf",
+   "ad": "52668651565013",
+   "name": "292 - 1 | UGC",
+   "done": true,
+   "old_creative": "1786801749236735",
+   "new_creative": "1140793995157328",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Bonk Golf",
+   "ad": "52668655818413",
+   "name": "292 - 3 | UGC",
+   "done": true,
+   "old_creative": "2103801030528646",
+   "new_creative": "2248967742630994",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Bonk Golf",
+   "ad": "52668655662813",
+   "name": "292 - 2 | UGC",
+   "done": true,
+   "old_creative": "1917340982272817",
+   "new_creative": "930667446575406",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Bonk Golf",
+   "ad": "52666956759013",
+   "name": "293 - 3 | UGC",
+   "done": true,
+   "old_creative": "2827156970989191",
+   "new_creative": "29368659262731867",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Bonk Golf",
+   "ad": "52666954896413",
+   "name": "293 - 1 | UGC",
+   "done": true,
+   "old_creative": "1307668744554157",
+   "new_creative": "1239352085193920",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Bonk Golf",
+   "ad": "52666956574013",
+   "name": "293 - 2 | UGC",
+   "done": true,
+   "old_creative": "1978967986150392",
+   "new_creative": "1047555118327327",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Bonk Golf",
+   "ad": "52663668930213",
+   "name": "290 - 1 | UGC",
+   "done": true,
+   "old_creative": "1587387126313959",
+   "new_creative": "1088439500640727",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Bonk Golf",
+   "ad": "52663669576613",
+   "name": "290 - 2 | UGC",
+   "done": true,
+   "old_creative": "1024183637172168",
+   "new_creative": "1832492341279013",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Bonk Golf",
+   "ad": "52663669675213",
+   "name": "290 - 3 | UGC",
+   "done": true,
+   "old_creative": "1075433635011597",
+   "new_creative": "1674036410980238",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Bonk Golf",
+   "ad": "52655932246213",
+   "name": "283 - 1 | UGC",
+   "done": true,
+   "old_creative": "1023576420256544",
+   "new_creative": "2798033587319938",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Bonk Golf",
+   "ad": "52644810591613",
+   "name": "278 C | UGC",
+   "done": true,
+   "old_creative": "1538496017983151",
+   "new_creative": "1753655425927781",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Bonk Golf",
+   "ad": "52644807115213",
+   "name": "278 A | UGC",
+   "done": true,
+   "old_creative": "2047784579436973",
+   "new_creative": "1942114216751855",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Bonk Golf",
+   "ad": "52644810319613",
+   "name": "278 B | UGC",
+   "done": true,
+   "old_creative": "1574343754312196",
+   "new_creative": "1783909815985647",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Bonk Golf",
+   "ad": "52586773345013",
+   "name": "259 A | Still",
+   "done": true,
+   "old_creative": "3606054252904751",
+   "new_creative": "1848066099680093",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Bonk Golf",
+   "ad": "52561900259613",
+   "name": "251 C | UGC",
+   "done": true,
+   "old_creative": "1383527633862946",
+   "new_creative": "1459714139427366",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Bonk Golf",
+   "ad": "52561879430813",
+   "name": "244 D | Still",
+   "done": true,
+   "old_creative": "3924774077658919",
+   "new_creative": "1149699107612625",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Bonk Golf",
+   "ad": "52534779196213",
+   "name": "219 A | Still",
+   "done": true,
+   "old_creative": "2405014906668251",
+   "new_creative": "2045467309504459",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Bonk Golf",
+   "ad": "52534779196413",
+   "name": "219 B | Still",
+   "done": true,
+   "old_creative": "3042068396002946",
+   "new_creative": "1099243899562780",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Bonk Golf",
+   "ad": "52570549404613",
+   "name": "257-2 | Still",
+   "done": true,
+   "old_creative": "1470123331567190",
+   "new_creative": "1439692708284559",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Bonk Golf",
+   "ad": "52570551109413",
+   "name": "257-3 | Still",
+   "done": true,
+   "old_creative": "972905778575071",
+   "new_creative": "1586917112742093",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Bonk Golf",
+   "ad": "52570557143813",
+   "name": "262-2 | UGC",
+   "done": true,
+   "old_creative": "1821396725204174",
+   "new_creative": "1796447141668694",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Bonk Golf",
+   "ad": "52570553285813",
+   "name": "259-1 | Still",
+   "done": true,
+   "old_creative": "917057937874784",
+   "new_creative": "2011951246875395",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Bonk Golf",
+   "ad": "52570557143613",
+   "name": "261-3 | UGC",
+   "done": true,
+   "old_creative": "1677152986606518",
+   "new_creative": "1132867359177765",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Bonk Golf",
+   "ad": "52570553469213",
+   "name": "259-3 | Still",
+   "done": true,
+   "old_creative": "1172622268265737",
+   "new_creative": "1848510959928926",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Bonk Golf",
+   "ad": "52570557143413",
+   "name": "260-3 | UGC",
+   "done": true,
+   "old_creative": "792919030558124",
+   "new_creative": "1786928542457160",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Bonk Golf",
+   "ad": "52570551513013",
+   "name": "258-1 | Still",
+   "done": true,
+   "old_creative": "2354042528440880",
+   "new_creative": "1101785846010713",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Bonk Golf",
+   "ad": "52570557144213",
+   "name": "260-2 | UGC",
+   "done": true,
+   "old_creative": "1602375827543288",
+   "new_creative": "1453168200109853",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Bonk Golf",
+   "ad": "52570557142613",
+   "name": "262-1 | UGC",
+   "done": true,
+   "old_creative": "931608603110145",
+   "new_creative": "1471103681555754",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Bonk Golf",
+   "ad": "52570557144613",
+   "name": "261-2 | UGC",
+   "done": true,
+   "old_creative": "1248747284041479",
+   "new_creative": "1150176034197975",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Bonk Golf",
+   "ad": "52570557144013",
+   "name": "260-1 | UGC",
+   "done": true,
+   "old_creative": "1470390304497823",
+   "new_creative": "1111787248409050",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Bonk Golf",
+   "ad": "52570553436213",
+   "name": "259-2 | Still",
+   "done": true,
+   "old_creative": "3025675510960637",
+   "new_creative": "916747111519671",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Bonk Golf",
+   "ad": "52570557142413",
+   "name": "261-1 | UGC",
+   "done": true,
+   "old_creative": "25958996743796813",
+   "new_creative": "1881209913041241",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Bonk Golf",
+   "ad": "52570551745413",
+   "name": "258-2 | Still",
+   "done": true,
+   "old_creative": "4313635902228128",
+   "new_creative": "1053772801050771",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Bonk Golf",
+   "ad": "52570546597213",
+   "name": "257-1 | Still",
+   "done": true,
+   "old_creative": "1430891118217481",
+   "new_creative": "1357563246281060",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Bonk Golf",
+   "ad": "52570557142813",
+   "name": "262-3 | UGC",
+   "done": true,
+   "old_creative": "26449107058103654",
+   "new_creative": "1636938987790470",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Bonk Golf",
+   "ad": "52570551783013",
+   "name": "258-3 | Still",
+   "done": true,
+   "old_creative": "1368661671970581",
+   "new_creative": "3220752824786061",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Bonk Golf",
+   "ad": "52555960295413",
+   "name": "246 A | UGC",
+   "done": true,
+   "old_creative": "782225224546763",
+   "new_creative": "2840180236364174",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Bonk Golf",
+   "ad": "52555960295213",
+   "name": "246 C | UGC",
+   "done": true,
+   "old_creative": "1450278603216432",
+   "new_creative": "1807678310559605",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Bonk Golf",
+   "ad": "52555960295613",
+   "name": "246 B | UGC",
+   "done": true,
+   "old_creative": "1648999962958562",
+   "new_creative": "1457845412978489",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Bonk Golf",
+   "ad": "52517557197413",
+   "name": "221 C | UGC",
+   "done": true,
+   "old_creative": "3267742546730542",
+   "new_creative": "28414678224900242",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Bonk Golf",
+   "ad": "52517557197213",
+   "name": "221 B | UGC",
+   "done": true,
+   "old_creative": "927466376333158",
+   "new_creative": "1110353578408363",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Bonk Golf",
+   "ad": "52517557197813",
+   "name": "212 A | UGC",
+   "done": true,
+   "old_creative": "1310384587569212",
+   "new_creative": "1088412310701932",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Bonk Golf",
+   "ad": "52540667496413",
+   "name": "237 A | UGC",
+   "done": true,
+   "old_creative": "2134640623957862",
+   "new_creative": "4580731865516793",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Bonk Golf",
+   "ad": "52540667495813",
+   "name": "237 C | UGC",
+   "done": true,
+   "old_creative": "1583422032716917",
+   "new_creative": "28367891452906585",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Bonk Golf",
+   "ad": "52540667496213",
+   "name": "237 B | UGC",
+   "done": true,
+   "old_creative": "4380880112187268",
+   "new_creative": "1440552124843998",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Lucky Golf",
+   "ad": "120256159510290221",
+   "name": "440 | UGC",
+   "done": true,
+   "old_creative": "1651927753233365",
+   "new_creative": "1683765223310558",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Lucky Golf",
+   "ad": "120256158468180221",
+   "name": "Black Wedges - 9",
+   "done": true,
+   "old_creative": "1810281420010645",
+   "new_creative": "1410909451024170",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Lucky Golf",
+   "ad": "120256158701360221",
+   "name": "Black Wedges - 7",
+   "done": true,
+   "old_creative": "961908370327542",
+   "new_creative": "1491680642782551",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Lucky Golf",
+   "ad": "120256122955480221",
+   "name": "437 A | UGC",
+   "done": true,
+   "old_creative": "1127446933006085",
+   "new_creative": "3297769203945754",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Lucky Golf",
+   "ad": "120256023442250221",
+   "name": "415 A | UGC",
+   "done": true,
+   "old_creative": "1667028751667114",
+   "new_creative": "1790884848883281",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Lucky Golf",
+   "ad": "120256023491760221",
+   "name": "415 B | UGC",
+   "done": true,
+   "old_creative": "1041312692302028",
+   "new_creative": "2008947996441040",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Lucky Golf",
+   "ad": "120256023505910221",
+   "name": "415 C | UGC",
+   "done": true,
+   "old_creative": "2108299333381760",
+   "new_creative": "2874514269601123",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Lucky Golf",
+   "ad": "120256084549870221",
+   "name": "420 B | Still",
+   "done": true,
+   "old_creative": "2474289899646504",
+   "new_creative": "1159345350083822",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Lucky Golf",
+   "ad": "120256084366620221",
+   "name": "420 A | Still",
+   "done": true,
+   "old_creative": "1209188885004043",
+   "new_creative": "1388534309711799",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Lucky Golf",
+   "ad": "120256084496700221",
+   "name": "412 C | Still",
+   "done": true,
+   "old_creative": "3631839993658307",
+   "new_creative": "1104920402258917",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Lucky Golf",
+   "ad": "120256084513660221",
+   "name": "412 D | Still",
+   "done": true,
+   "old_creative": "2002029454055438",
+   "new_creative": "1134806385753116",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Lucky Golf",
+   "ad": "120256084363160221",
+   "name": "412 A | Still",
+   "done": true,
+   "old_creative": "955030717669616",
+   "new_creative": "1099903226161573",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Lucky Golf",
+   "ad": "120256084334580221",
+   "name": "395 A | Still",
+   "done": true,
+   "old_creative": "1426936845526777",
+   "new_creative": "1461713499159599",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Lucky Golf",
+   "ad": "120256084408750221",
+   "name": "395 B | Still",
+   "done": true,
+   "old_creative": "1845630296761136",
+   "new_creative": "2697571047340683",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Lucky Golf",
+   "ad": "120256084561820221",
+   "name": "420 C | Still",
+   "done": true,
+   "old_creative": "1992914618067426",
+   "new_creative": "1735117650905710",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Lucky Golf",
+   "ad": "120256084485230221",
+   "name": "412 B | Still",
+   "done": true,
+   "old_creative": "2027739384609089",
+   "new_creative": "886582611110686",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Lucky Golf",
+   "ad": "120256084424040221",
+   "name": "395 C | Still",
+   "done": true,
+   "old_creative": "2174948236768369",
+   "new_creative": "1595013505646072",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Lucky Golf",
+   "ad": "120256023340980221",
+   "name": "397 A | Still",
+   "done": true,
+   "old_creative": "2400885710763367",
+   "new_creative": "2679191102499493",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Lucky Golf",
+   "ad": "120256023413780221",
+   "name": "397 B | Still",
+   "done": true,
+   "old_creative": "2550638245405272",
+   "new_creative": "1584163286254131",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Lucky Golf",
+   "ad": "120256023255830221",
+   "name": "396 A | Still",
+   "done": true,
+   "old_creative": "1395671082723849",
+   "new_creative": "1734462990955715",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Lucky Golf",
+   "ad": "120256023432180221",
+   "name": "397 C | Still",
+   "done": true,
+   "old_creative": "962941589643570",
+   "new_creative": "1100282939389278",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Lucky Golf",
+   "ad": "120255735791590221",
+   "name": "413 C | UGC",
+   "done": true,
+   "old_creative": "1101409302333300",
+   "new_creative": "1462522692418644",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Lucky Golf",
+   "ad": "120255735775330221",
+   "name": "413 A | UGC",
+   "done": true,
+   "old_creative": "1069464362651370",
+   "new_creative": "1081338978237318",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Lucky Golf",
+   "ad": "120255735739920221",
+   "name": "413 A | Still",
+   "done": true,
+   "old_creative": "2343475193135702",
+   "new_creative": "1869792797526878",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Lucky Golf",
+   "ad": "120255735771680221",
+   "name": "413 C | Still",
+   "done": true,
+   "old_creative": "1097058559498732",
+   "new_creative": "1442030164738968",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Lucky Golf",
+   "ad": "120255735786830221",
+   "name": "413 B | UGC",
+   "done": true,
+   "old_creative": "1843293613323384",
+   "new_creative": "2627792804316928",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Lucky Golf",
+   "ad": "120255735766730221",
+   "name": "413 B | Still",
+   "done": true,
+   "old_creative": "1759949431930279",
+   "new_creative": "2315508329224228",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Lucky Golf",
+   "ad": "120255657654790221",
+   "name": "397 A | Still",
+   "done": true,
+   "old_creative": "1754221555910135",
+   "new_creative": "2560871891021102",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Lucky Golf",
+   "ad": "120255658329960221",
+   "name": "397 B | Still",
+   "done": true,
+   "old_creative": "1377253601286178",
+   "new_creative": "3495933290566346",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Lucky Golf",
+   "ad": "120255658376650221",
+   "name": "397 C | Still",
+   "done": true,
+   "old_creative": "1723409608763533",
+   "new_creative": "1138506449161082",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Lucky Golf",
+   "ad": "120255658449120221",
+   "name": "398 B | Still",
+   "done": true,
+   "old_creative": "1803222987370067",
+   "new_creative": "1836214794483096",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Lucky Golf",
+   "ad": "120255658472580221",
+   "name": "398 C | Still",
+   "done": true,
+   "old_creative": "1524406539714418",
+   "new_creative": "1779780073274633",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Lucky Golf",
+   "ad": "120255658323010221",
+   "name": "398 A | Still",
+   "done": true,
+   "old_creative": "932963159462460",
+   "new_creative": "5011591812401212",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Lucky Golf",
+   "ad": "120255601782890221",
+   "name": "396 A | Still",
+   "done": true,
+   "old_creative": "955130270417625",
+   "new_creative": "1554441949783874",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Lucky Golf",
+   "ad": "120255601856100221",
+   "name": "396 C | Still",
+   "done": true,
+   "old_creative": "1780571779761715",
+   "new_creative": "1755259832428666",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Lucky Golf",
+   "ad": "120255601836540221",
+   "name": "396 B | Still",
+   "done": true,
+   "old_creative": "1358355432868542",
+   "new_creative": "4468632380044546",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Lucky Golf",
+   "ad": "120255601050100221",
+   "name": "Michael - 2",
+   "done": true,
+   "old_creative": "1496469032526052",
+   "new_creative": "1416386550580246",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Lucky Golf",
+   "ad": "120255601079940221",
+   "name": "Michael - 3",
+   "done": true,
+   "old_creative": "1090889703435444",
+   "new_creative": "1146477461611883",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Lucky Golf",
+   "ad": "120255601101740221",
+   "name": "Michael - 4",
+   "done": true,
+   "old_creative": "1454352753172886",
+   "new_creative": "1102211715993763",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Lucky Golf",
+   "ad": "120255601131160221",
+   "name": "Michael - 5",
+   "done": true,
+   "old_creative": "1377797791188858",
+   "new_creative": "1658134109337059",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Lucky Golf",
+   "ad": "120255571084780221",
+   "name": "414 B | UGC",
+   "done": true,
+   "old_creative": "3404645159742904",
+   "new_creative": "1315411980631700",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Lucky Golf",
+   "ad": "120255571096140221",
+   "name": "414 C | UGC",
+   "done": true,
+   "old_creative": "918221194697980",
+   "new_creative": "28731106243195231",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Lucky Golf",
+   "ad": "120255571025240221",
+   "name": "414 A | UGC",
+   "done": true,
+   "old_creative": "2156116595309472",
+   "new_creative": "1745513073171283",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Lucky Golf",
+   "ad": "120255391751200221",
+   "name": "Josh - 3",
+   "done": true,
+   "old_creative": "1737488197516828",
+   "new_creative": "1464281498955923",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Lucky Golf",
+   "ad": "120255392322590221",
+   "name": "Josh - 16",
+   "done": true,
+   "old_creative": "1837726210726657",
+   "new_creative": "1365060436694837",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Lucky Golf",
+   "ad": "120255392046320221",
+   "name": "Josh - 7",
+   "done": true,
+   "old_creative": "987869107647921",
+   "new_creative": "39921287290788281",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Lucky Golf",
+   "ad": "120255392005200221",
+   "name": "Josh - 5",
+   "done": true,
+   "old_creative": "1775395680314512",
+   "new_creative": "1453014843430545",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Lucky Golf",
+   "ad": "120255392176840221",
+   "name": "Josh - 12",
+   "done": true,
+   "old_creative": "2010534279655804",
+   "new_creative": "1441248948139866",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Lucky Golf",
+   "ad": "120255392027480221",
+   "name": "Josh - 6",
+   "done": true,
+   "old_creative": "952034627941246",
+   "new_creative": "1468482288521346",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Lucky Golf",
+   "ad": "120255392153000221",
+   "name": "Josh - 10",
+   "done": true,
+   "old_creative": "1614894856666016",
+   "new_creative": "1099304189362976",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Lucky Golf",
+   "ad": "120255392215010221",
+   "name": "Josh - 13",
+   "done": true,
+   "old_creative": "1362759956910597",
+   "new_creative": "4152112791758989",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Lucky Golf",
+   "ad": "120255392161800221",
+   "name": "Josh - 11",
+   "done": true,
+   "old_creative": "1100262845787877",
+   "new_creative": "916762028034035",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Lucky Golf",
+   "ad": "120255392131040221",
+   "name": "Josh - 9",
+   "done": true,
+   "old_creative": "2494703667681210",
+   "new_creative": "4713971302213111",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Lucky Golf",
+   "ad": "120255392118670221",
+   "name": "Josh - 8",
+   "done": true,
+   "old_creative": "1751436589398641",
+   "new_creative": "981815091637236",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Lucky Golf",
+   "ad": "120255392235790221",
+   "name": "Josh - 14",
+   "done": true,
+   "old_creative": "892979943666003",
+   "new_creative": "1491488299536333",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Lucky Golf",
+   "ad": "120255391751190221",
+   "name": "Josh - 1",
+   "done": true,
+   "old_creative": "1867870270849890",
+   "new_creative": "1430236329312171",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Lucky Golf",
+   "ad": "120255391988490221",
+   "name": "Josh - 4",
+   "done": true,
+   "old_creative": "1098394112896766",
+   "new_creative": "29054753957495703",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Lucky Golf",
+   "ad": "120255392279620221",
+   "name": "Josh - 15",
+   "done": true,
+   "old_creative": "1548363590421524",
+   "new_creative": "2031145710890604",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Lucky Golf",
+   "ad": "120255391932770221",
+   "name": "Josh - 2",
+   "done": true,
+   "old_creative": "2860535927659352",
+   "new_creative": "1069745885882712",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Lucky Golf",
+   "ad": "120255296615530221",
+   "name": "SwingSum Golf _LuckyGolfLGP02Gold_20260828_trybe=ff5e6c83",
+   "done": true,
+   "old_creative": "1816405842866127",
+   "new_creative": "1024270410682633",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Lucky Golf",
+   "ad": "120255296430760221",
+   "name": "mikecain_MarbleClassicPolo_20260828_trybe=58f69241",
+   "done": true,
+   "old_creative": "1026565867046700",
+   "new_creative": "1669825267808422",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Lucky Golf",
+   "ad": "120255296607150221",
+   "name": "SwingSum Golf _LuckyGolfLGP02Gold_20260828_trybe=008b4952",
+   "done": true,
+   "old_creative": "1519827773160219",
+   "new_creative": "1476802374356016",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Lucky Golf",
+   "ad": "120255296628470221",
+   "name": "SwingSum Golf _LuckyGolfLGP02Gold_20260828_trybe=e625b0e4",
+   "done": true,
+   "old_creative": "1631461145064612",
+   "new_creative": "1354594713246746",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Lucky Golf",
+   "ad": "120255296622300221",
+   "name": "SwingSum Golf _LuckyGolfLGP02Gold_20260828_trybe=0698b759",
+   "done": true,
+   "old_creative": "2223751614853160",
+   "new_creative": "1408451044667394",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Lucky Golf",
+   "ad": "120255296720050221",
+   "name": "MarcHaight_CreamUpsideDownHat_TanCursiveHat_NightshadeClassicPolo_GoldDustClassicPolo_20260828_trybe=fd9687de",
+   "done": false,
+   "old_creative": null,
+   "new_creative": null,
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}",
+   "why_not": "You don't have required permission to access this profile"
+  },
+  {
+   "brand": "Lucky Golf",
+   "ad": "120254837532830221",
+   "name": "Michael - 6",
+   "done": true,
+   "old_creative": "2130954251638548",
+   "new_creative": "1436689868654775",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Lucky Golf",
+   "ad": "120254837449420221",
+   "name": "Michael - 2",
+   "done": true,
+   "old_creative": "1779791226341776",
+   "new_creative": "1070257326050560",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Lucky Golf",
+   "ad": "120254837473090221",
+   "name": "Michael - 3",
+   "done": true,
+   "old_creative": "1369980345241896",
+   "new_creative": "1838157987228860",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Lucky Golf",
+   "ad": "120254837484080221",
+   "name": "Michael - 4",
+   "done": true,
+   "old_creative": "1080445174312630",
+   "new_creative": "2445913639500043",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Lucky Golf",
+   "ad": "120254837344490221",
+   "name": "Michael - 1",
+   "done": true,
+   "old_creative": "917009090836552",
+   "new_creative": "1084450501022510",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Lucky Golf",
+   "ad": "120254837501090221",
+   "name": "Michael - 5",
+   "done": true,
+   "old_creative": "1566118885310777",
+   "new_creative": "1146908584495790",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Lucky Golf",
+   "ad": "120254679105260221",
+   "name": "Cole - 2 | UGC",
+   "done": true,
+   "old_creative": "1001451109386977",
+   "new_creative": "1806122247179112",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Lucky Golf",
+   "ad": "120254679055570221",
+   "name": "Cole - 1 | UGC",
+   "done": true,
+   "old_creative": "1363091595268842",
+   "new_creative": "28640837492251380",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Lucky Golf",
+   "ad": "120254679115920221",
+   "name": "Cole - 3 | UGC",
+   "done": true,
+   "old_creative": "3568530129953173",
+   "new_creative": "1421739146696824",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Lucky Golf",
+   "ad": "120254666842530221",
+   "name": "Jett - 2",
+   "done": true,
+   "old_creative": "1600380675027687",
+   "new_creative": "2491940381216669",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Lucky Golf",
+   "ad": "120254666733190221",
+   "name": "Jett - 1",
+   "done": true,
+   "old_creative": "1017773050857494",
+   "new_creative": "1155202586830052",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Lucky Golf",
+   "ad": "120254622667390221",
+   "name": "Jett - 1",
+   "done": true,
+   "old_creative": "1428229875994361",
+   "new_creative": "3626896734134406",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Lucky Golf",
+   "ad": "120254622703210221",
+   "name": "Jett - 2",
+   "done": true,
+   "old_creative": "1052224280732112",
+   "new_creative": "1823767515599931",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Lucky Golf",
+   "ad": "120254383269500221",
+   "name": "373 B | Still",
+   "done": true,
+   "old_creative": "1344625664426994",
+   "new_creative": "1813219546354601",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Lucky Golf",
+   "ad": "120254278532140221",
+   "name": "381 C | UGC",
+   "done": true,
+   "old_creative": "1016411911089207",
+   "new_creative": "1100416829464573",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Lucky Golf",
+   "ad": "120254278524610221",
+   "name": "381 B | UGC",
+   "done": true,
+   "old_creative": "1067206775879089",
+   "new_creative": "1528827322347108",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Lucky Golf",
+   "ad": "120254278417110221",
+   "name": "381 A | UGC",
+   "done": true,
+   "old_creative": "1678894840081283",
+   "new_creative": "4534595533420186",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Lucky Golf",
+   "ad": "120254166568810221",
+   "name": "386 B | Still",
+   "done": true,
+   "old_creative": "1573714344229062",
+   "new_creative": "1434118905515015",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Lucky Golf",
+   "ad": "120254166591890221",
+   "name": "386 C | Still",
+   "done": true,
+   "old_creative": "1670597194011342",
+   "new_creative": "4504199506507167",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Lucky Golf",
+   "ad": "120254166289250221",
+   "name": "386 A | Still",
+   "done": true,
+   "old_creative": "2226208094902664",
+   "new_creative": "1845735403548151",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Lucky Golf",
+   "ad": "120254110523300221",
+   "name": "387 C | Still",
+   "done": true,
+   "old_creative": "1041445015084584",
+   "new_creative": "1736019927462724",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Lucky Golf",
+   "ad": "120254110516510221",
+   "name": "387 B | Still",
+   "done": true,
+   "old_creative": "1881430492815766",
+   "new_creative": "990401066703920",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Lucky Golf",
+   "ad": "120254110471540221",
+   "name": "387 A | Still",
+   "done": true,
+   "old_creative": "4554657878153217",
+   "new_creative": "1838466480501291",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Lucky Golf",
+   "ad": "120253423355510221",
+   "name": "Cole - 4 | UGC",
+   "done": true,
+   "old_creative": "1486804752708605",
+   "new_creative": "1037323272661461",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Lucky Golf",
+   "ad": "120253422910520221",
+   "name": "Cole - 1 | UGC",
+   "done": true,
+   "old_creative": "1685831552715124",
+   "new_creative": "1109208621964288",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Lucky Golf",
+   "ad": "120253423299250221",
+   "name": "Cole -2 | UGC",
+   "done": true,
+   "old_creative": "2234903457325270",
+   "new_creative": "1431249945027654",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Lucky Golf",
+   "ad": "120253346113390221",
+   "name": "341 B | Still",
+   "done": true,
+   "old_creative": "2342089479534602",
+   "new_creative": "2215970668959318",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Lucky Golf",
+   "ad": "120253346209010221",
+   "name": "341 C | Still",
+   "done": true,
+   "old_creative": "1118331334706985",
+   "new_creative": "1133247019165885",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Lucky Golf",
+   "ad": "120252766200970221",
+   "name": "Michael-3",
+   "done": true,
+   "old_creative": "2812155012461438",
+   "new_creative": "1463729819045554",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Lucky Golf",
+   "ad": "120252766091950221",
+   "name": "Michael-2",
+   "done": true,
+   "old_creative": "27619646117640662",
+   "new_creative": "954614387271507",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Lucky Golf",
+   "ad": "120252765434530221",
+   "name": "Michael-1",
+   "done": true,
+   "old_creative": "2339910886536053",
+   "new_creative": "2105025506821529",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Lucky Golf",
+   "ad": "120250922263740221",
+   "name": "362 A | Still",
+   "done": true,
+   "old_creative": "2014874782560454",
+   "new_creative": "1450000590653981",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Lucky Golf",
+   "ad": "120250922365720221",
+   "name": "362 C | Still",
+   "done": true,
+   "old_creative": "1661797641756687",
+   "new_creative": "1714512830036274",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Lucky Golf",
+   "ad": "120250922341420221",
+   "name": "362 B | Still",
+   "done": true,
+   "old_creative": "1307214617628531",
+   "new_creative": "3778528268953253",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Lucky Golf",
+   "ad": "120249746602470221",
+   "name": "357 A | UGC",
+   "done": true,
+   "old_creative": "27374045685536850",
+   "new_creative": "1832765967860942",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Lucky Golf",
+   "ad": "120249747095340221",
+   "name": "357 C | UGC",
+   "done": true,
+   "old_creative": "2321542355036836",
+   "new_creative": "1266660948978804",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Lucky Golf",
+   "ad": "120249747020880221",
+   "name": "357 B | UGC",
+   "done": true,
+   "old_creative": "807692485522618",
+   "new_creative": "1598108751361018",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Lucky Golf",
+   "ad": "120250132943410221",
+   "name": "Jett Slepak - 1",
+   "done": true,
+   "old_creative": "3505165259623552",
+   "new_creative": "1638074648330009",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Lucky Golf",
+   "ad": "120250135299280221",
+   "name": "Jett Slepak - 2",
+   "done": true,
+   "old_creative": "1480720030201589",
+   "new_creative": "1854031592622367",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Lucky Golf",
+   "ad": "120245226146970221",
+   "name": "327 B | Still",
+   "done": true,
+   "old_creative": "948677684174450",
+   "new_creative": "1140242978450800",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Lucky Golf",
+   "ad": "120245226711780221",
+   "name": "331 C | UGC",
+   "done": true,
+   "old_creative": "2340967086397170",
+   "new_creative": "2255736424994631",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Lucky Golf",
+   "ad": "120245226133390221",
+   "name": "322 A | Still",
+   "done": true,
+   "old_creative": "1452349386264818",
+   "new_creative": "2110892046185107",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Lucky Golf",
+   "ad": "120245226711810221",
+   "name": "331 B | UGC",
+   "done": true,
+   "old_creative": "1549403343856831",
+   "new_creative": "1058306737229765",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Lucky Golf",
+   "ad": "120245226711790221",
+   "name": "331 A | UGC",
+   "done": true,
+   "old_creative": "1780497552926321",
+   "new_creative": "4068636853443903",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Lucky Golf",
+   "ad": "120245226133400221",
+   "name": "322 C | Still",
+   "done": true,
+   "old_creative": "1297931545515815",
+   "new_creative": "900616766352703",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Lucky Golf",
+   "ad": "120245226133420221",
+   "name": "322 B | Still",
+   "done": true,
+   "old_creative": "1577242640204692",
+   "new_creative": "960785959982876",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Lucky Golf",
+   "ad": "120245226146990221",
+   "name": "327 C | Still",
+   "done": true,
+   "old_creative": "2037915010401186",
+   "new_creative": "2634859103606086",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Lucky Golf",
+   "ad": "120245226146980221",
+   "name": "327 A | Still",
+   "done": true,
+   "old_creative": "897731646569971",
+   "new_creative": "1119059127163204",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Lucky Golf",
+   "ad": "120245225924860221",
+   "name": "324 C | Still",
+   "done": true,
+   "old_creative": "2344500576060428",
+   "new_creative": "1110209224726849",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Lucky Golf",
+   "ad": "120245225924870221",
+   "name": "324 B | Still",
+   "done": true,
+   "old_creative": "798735122755343",
+   "new_creative": "2183850715864289",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Lucky Golf",
+   "ad": "120245225486900221",
+   "name": "330 C | UGC",
+   "done": true,
+   "old_creative": "914273198044615",
+   "new_creative": "993287909699942",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Lucky Golf",
+   "ad": "120245225486890221",
+   "name": "330 B | UGC",
+   "done": true,
+   "old_creative": "1284432570280564",
+   "new_creative": "2413822169024924",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Lucky Golf",
+   "ad": "120244399045450221",
+   "name": "320 B | Still",
+   "done": true,
+   "old_creative": "922798196790275",
+   "new_creative": "1820712128938864",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Lucky Golf",
+   "ad": "120244399045420221",
+   "name": "320 C | Still",
+   "done": true,
+   "old_creative": "693638977109747",
+   "new_creative": "2412250456271562",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Lucky Golf",
+   "ad": "120244399045410221",
+   "name": "320 A | Still",
+   "done": true,
+   "old_creative": "907606112006867",
+   "new_creative": "1511077694176129",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Dartee Golf",
+   "ad": "120247216828250741",
+   "name": "376 - 2",
+   "done": true,
+   "old_creative": "1155307977435386",
+   "new_creative": "1134510319076039",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Dartee Golf",
+   "ad": "120247216602420741",
+   "name": "376 - 1",
+   "done": true,
+   "old_creative": "2618022365287140",
+   "new_creative": "1082493521332780",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Dartee Golf",
+   "ad": "120247216854720741",
+   "name": "376 - 3",
+   "done": true,
+   "old_creative": "1408685184761576",
+   "new_creative": "1783262782939663",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Dartee Golf",
+   "ad": "120247215227710741",
+   "name": "372 - 1",
+   "done": true,
+   "old_creative": "1104787982287639",
+   "new_creative": "1160733493359317",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Dartee Golf",
+   "ad": "120247216075610741",
+   "name": "372 - 2",
+   "done": true,
+   "old_creative": "901865766224834",
+   "new_creative": "4681957488745027",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Dartee Golf",
+   "ad": "120247216702640741",
+   "name": "372 - 3",
+   "done": true,
+   "old_creative": "1592793362592137",
+   "new_creative": "2307702043385851",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Dartee Golf",
+   "ad": "120247216201580741",
+   "name": "372 - 3",
+   "done": true,
+   "old_creative": "1533988088486935",
+   "new_creative": "1131702179514166",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Dartee Golf",
+   "ad": "120247215267200741",
+   "name": "372 - 1",
+   "done": true,
+   "old_creative": "1449415847146386",
+   "new_creative": "1796472101478120",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Dartee Golf",
+   "ad": "120247216682680741",
+   "name": "372 - 2",
+   "done": true,
+   "old_creative": "1416574720540281",
+   "new_creative": "4503202063329976",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Dartee Golf",
+   "ad": "120247215289980741",
+   "name": "368 - 3",
+   "done": true,
+   "old_creative": "29102518602711546",
+   "new_creative": "3201222180071532",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Dartee Golf",
+   "ad": "120247215321180741",
+   "name": "368 - 5",
+   "done": true,
+   "old_creative": "950281647741087",
+   "new_creative": "1872191766997659",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Dartee Golf",
+   "ad": "120247215277390741",
+   "name": "368 - 2",
+   "done": true,
+   "old_creative": "1080756524836981",
+   "new_creative": "976953652117143",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Dartee Golf",
+   "ad": "120247215303380741",
+   "name": "368 - 4",
+   "done": true,
+   "old_creative": "1680711303420647",
+   "new_creative": "2152499375355037",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Dartee Golf",
+   "ad": "120247215273620741",
+   "name": "368 - 1",
+   "done": true,
+   "old_creative": "1406204521628325",
+   "new_creative": "1841087220651205",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Dartee Golf",
+   "ad": "120247179192890741",
+   "name": "371 - 2",
+   "done": true,
+   "old_creative": "1782719789633400",
+   "new_creative": "1837015671084155",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Dartee Golf",
+   "ad": "120247179199630741",
+   "name": "371 - 3",
+   "done": true,
+   "old_creative": "1820496015972135",
+   "new_creative": "1119889020621601",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Dartee Golf",
+   "ad": "120247179158730741",
+   "name": "371 - 1",
+   "done": true,
+   "old_creative": "1726062338487537",
+   "new_creative": "3169021829954986",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Dartee Golf",
+   "ad": "120247179176440741",
+   "name": "371 - 2",
+   "done": true,
+   "old_creative": "1406846564943492",
+   "new_creative": "2198146187775945",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Dartee Golf",
+   "ad": "120247179185550741",
+   "name": "371 - 3",
+   "done": true,
+   "old_creative": "3086617248357782",
+   "new_creative": "1840322670433004",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Dartee Golf",
+   "ad": "120247179117650741",
+   "name": "371 - 1",
+   "done": true,
+   "old_creative": "3203524803171318",
+   "new_creative": "988991743513985",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Dartee Golf",
+   "ad": "120247179072450741",
+   "name": "371 - 3",
+   "done": true,
+   "old_creative": "854299964405931",
+   "new_creative": "1397645199118492",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Dartee Golf",
+   "ad": "120247178424100741",
+   "name": "371 - 1",
+   "done": true,
+   "old_creative": "1636098851440124",
+   "new_creative": "4912716838955221",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Dartee Golf",
+   "ad": "120247179045530741",
+   "name": "371 - 2",
+   "done": true,
+   "old_creative": "4715526292106403",
+   "new_creative": "28748448508137517",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Dartee Golf",
+   "ad": "120246981611250741",
+   "name": "380 - 3",
+   "done": true,
+   "old_creative": "1449575173705464",
+   "new_creative": "1475951424590221",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Dartee Golf",
+   "ad": "120246981678560741",
+   "name": "380 - 7",
+   "done": true,
+   "old_creative": "941188398604921",
+   "new_creative": "1081375984886545",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Dartee Golf",
+   "ad": "120246981656960741",
+   "name": "380 - 5",
+   "done": true,
+   "old_creative": "1075734441969848",
+   "new_creative": "1827003818730496",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Dartee Golf",
+   "ad": "120246981953920741",
+   "name": "380 - 13",
+   "done": true,
+   "old_creative": "1881428989524098",
+   "new_creative": "1147196438263573",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Dartee Golf",
+   "ad": "120246981922990741",
+   "name": "380 - 11",
+   "done": true,
+   "old_creative": "1625917832543637",
+   "new_creative": "1905849694159750",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Dartee Golf",
+   "ad": "120246981570450741",
+   "name": "380 - 2",
+   "done": true,
+   "old_creative": "1068294509246103",
+   "new_creative": "1841847876818460",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Dartee Golf",
+   "ad": "120246981729120741",
+   "name": "380 - 10",
+   "done": true,
+   "old_creative": "1094056939901802",
+   "new_creative": "991827303201514",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Dartee Golf",
+   "ad": "120246981742870741",
+   "name": "380 - 4",
+   "done": true,
+   "old_creative": "1068943929385673",
+   "new_creative": "28578378478497229",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Dartee Golf",
+   "ad": "120246981717370741",
+   "name": "380 - 9",
+   "done": true,
+   "old_creative": "2049829479068564",
+   "new_creative": "1313430200847628",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Dartee Golf",
+   "ad": "120246981587320741",
+   "name": "380 - 12",
+   "done": true,
+   "old_creative": "2343266989782334",
+   "new_creative": "4321826581440560",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Dartee Golf",
+   "ad": "120246981555340741",
+   "name": "380 - 1",
+   "done": true,
+   "old_creative": "2283135402523368",
+   "new_creative": "940214138867481",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Dartee Golf",
+   "ad": "120246981844460741",
+   "name": "380 - 7",
+   "done": true,
+   "old_creative": "2254586498729823",
+   "new_creative": "1886360926141599",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Dartee Golf",
+   "ad": "120246981757990741",
+   "name": "380 - 6",
+   "done": true,
+   "old_creative": "1064928496311422",
+   "new_creative": "1110213344710751",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Dartee Golf",
+   "ad": "120246981706250741",
+   "name": "380 - 8",
+   "done": true,
+   "old_creative": "1764632711428721",
+   "new_creative": "1072015952490904",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Dartee Golf",
+   "ad": "120246981467130741",
+   "name": "379 - 3",
+   "done": true,
+   "old_creative": "936077985824043",
+   "new_creative": "1441081920691317",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Dartee Golf",
+   "ad": "120246981457140741",
+   "name": "379 - 2",
+   "done": true,
+   "old_creative": "2200876950825659",
+   "new_creative": "3016026622085613",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Dartee Golf",
+   "ad": "120246981390890741",
+   "name": "379 - 1",
+   "done": true,
+   "old_creative": "1611582593144385",
+   "new_creative": "4825615154431120",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Dartee Golf",
+   "ad": "120246981488460741",
+   "name": "379 - 4",
+   "done": true,
+   "old_creative": "1140947838682598",
+   "new_creative": "1624672859144531",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Dartee Golf",
+   "ad": "120246972598660741",
+   "name": "378 - 1",
+   "done": true,
+   "old_creative": "1538353504989557",
+   "new_creative": "1093323626793982",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Dartee Golf",
+   "ad": "120246972772320741",
+   "name": "378 - 3",
+   "done": true,
+   "old_creative": "1125349216539969",
+   "new_creative": "1659631915739649",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Dartee Golf",
+   "ad": "120246972787460741",
+   "name": "378 - 4",
+   "done": true,
+   "old_creative": "28510081205323079",
+   "new_creative": "2617610578710362",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Dartee Golf",
+   "ad": "120246972689440741",
+   "name": "378 - 2",
+   "done": true,
+   "old_creative": "1837846804238566",
+   "new_creative": "1770539060839347",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Dartee Golf",
+   "ad": "120246951745230741",
+   "name": "373 - 16",
+   "done": true,
+   "old_creative": "2278309986078769",
+   "new_creative": "2658710711255180",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Dartee Golf",
+   "ad": "120246951434370741",
+   "name": "373 - 4",
+   "done": true,
+   "old_creative": "1073509459010332",
+   "new_creative": "1589546069587467",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Dartee Golf",
+   "ad": "120246951542040741",
+   "name": "373 - 8",
+   "done": true,
+   "old_creative": "1815584603095047",
+   "new_creative": "1099519272706501",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Dartee Golf",
+   "ad": "120246951689220741",
+   "name": "373 - 15",
+   "done": true,
+   "old_creative": "2159446545009929",
+   "new_creative": "1727633265360059",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Dartee Golf",
+   "ad": "120246951589240741",
+   "name": "373 - 10",
+   "done": true,
+   "old_creative": "1146124797748669",
+   "new_creative": "2348361702234616",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Dartee Golf",
+   "ad": "120246951612290741",
+   "name": "373 - 11",
+   "done": true,
+   "old_creative": "2258951491616858",
+   "new_creative": "3473840786133274",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Dartee Golf",
+   "ad": "120246951384010741",
+   "name": "373 - 2",
+   "done": true,
+   "old_creative": "1437402615189209",
+   "new_creative": "1591796542125323",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Dartee Golf",
+   "ad": "120246951631140741",
+   "name": "373 - 12",
+   "done": true,
+   "old_creative": "2929259024121999",
+   "new_creative": "1475630621092718",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Dartee Golf",
+   "ad": "120246951562340741",
+   "name": "373 - 9",
+   "done": true,
+   "old_creative": "2046274192690075",
+   "new_creative": "2421137791990015",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Dartee Golf",
+   "ad": "120246951671790741",
+   "name": "373 - 14",
+   "done": true,
+   "old_creative": "1727455645005472",
+   "new_creative": "1440408598183170",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Dartee Golf",
+   "ad": "120246951650240741",
+   "name": "373 - 13",
+   "done": true,
+   "old_creative": "1087866794109429",
+   "new_creative": "4552766698270834",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Dartee Golf",
+   "ad": "120246951450770741",
+   "name": "373 - 5",
+   "done": true,
+   "old_creative": "2238823937032083",
+   "new_creative": "1813483926444576",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Dartee Golf",
+   "ad": "120246951522070741",
+   "name": "373 - 7",
+   "done": true,
+   "old_creative": "4579749965606684",
+   "new_creative": "2055469598441880",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Dartee Golf",
+   "ad": "120246951466810741",
+   "name": "373 - 6",
+   "done": true,
+   "old_creative": "28558058330523345",
+   "new_creative": "1091500957024095",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Dartee Golf",
+   "ad": "120246951411500741",
+   "name": "373 - 3",
+   "done": true,
+   "old_creative": "1274624668131326",
+   "new_creative": "1448900620510368",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Dartee Golf",
+   "ad": "120246951066380741",
+   "name": "373 - 1",
+   "done": true,
+   "old_creative": "2175558016479486",
+   "new_creative": "1515819927116194",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Dartee Golf",
+   "ad": "120246950510170741",
+   "name": "369 - 2",
+   "done": true,
+   "old_creative": "1721596578939958",
+   "new_creative": "1783236276299483",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Dartee Golf",
+   "ad": "120246950768440741",
+   "name": "369 - 3",
+   "done": true,
+   "old_creative": "4165011953791009",
+   "new_creative": "1639114687663122",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Dartee Golf",
+   "ad": "120246949714510741",
+   "name": "369 - 1",
+   "done": true,
+   "old_creative": "957212950186114",
+   "new_creative": "1619643289709854",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Dartee Golf",
+   "ad": "120246879121860741",
+   "name": "368 - 2",
+   "done": true,
+   "old_creative": "27992691717080683",
+   "new_creative": "941392718743877",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Dartee Golf",
+   "ad": "120246879062340741",
+   "name": "368 - 1",
+   "done": true,
+   "old_creative": "1986393198691259",
+   "new_creative": "3290523984467899",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Dartee Golf",
+   "ad": "120246836607580741",
+   "name": "366 - 1",
+   "done": true,
+   "old_creative": "1717188999350399",
+   "new_creative": "1807963253845896",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Dartee Golf",
+   "ad": "120246836653290741",
+   "name": "366 - 2",
+   "done": true,
+   "old_creative": "1570249207440567",
+   "new_creative": "1097722929842571",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Dartee Golf",
+   "ad": "120246836740360741",
+   "name": "366 - 3",
+   "done": true,
+   "old_creative": "1127004959988365",
+   "new_creative": "1086606574153641",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Dartee Golf",
+   "ad": "120245772838440741",
+   "name": "347 - 1",
+   "done": true,
+   "old_creative": "28714283548202281",
+   "new_creative": "1678865093821483",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Dartee Golf",
+   "ad": "120245773505630741",
+   "name": "347 - 3",
+   "done": true,
+   "old_creative": "1697977371888153",
+   "new_creative": "1987429608605183",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Dartee Golf",
+   "ad": "120245773425490741",
+   "name": "347 - 2",
+   "done": true,
+   "old_creative": "939122742048658",
+   "new_creative": "2186648868907227",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Dartee Golf",
+   "ad": "120246336510420741",
+   "name": "Cartpathbandit and jett - 2",
+   "done": true,
+   "old_creative": "1084471307604264",
+   "new_creative": "2294040954715181",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Dartee Golf",
+   "ad": "120246336543990741",
+   "name": "Cartpathbandit and jett - 4",
+   "done": true,
+   "old_creative": "878758835315702",
+   "new_creative": "1582987303153854",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Dartee Golf",
+   "ad": "120246336697610741",
+   "name": "Cartpathbandit and jett - 9",
+   "done": true,
+   "old_creative": "1648178623537030",
+   "new_creative": "959992963857956",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Dartee Golf",
+   "ad": "120246336536620741",
+   "name": "Cartpathbandit and jett - 3",
+   "done": true,
+   "old_creative": "998594953204560",
+   "new_creative": "1441032214886719",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Dartee Golf",
+   "ad": "120246336569410741",
+   "name": "Cartpathbandit and jett - 5",
+   "done": true,
+   "old_creative": "1708401186934653",
+   "new_creative": "1439776011647133",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Dartee Golf",
+   "ad": "120246336677310741",
+   "name": "Cartpathbandit and jett - 8",
+   "done": true,
+   "old_creative": "28342134195476806",
+   "new_creative": "1851509142833374",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Dartee Golf",
+   "ad": "120246336614060741",
+   "name": "Cartpathbandit and jett - 6",
+   "done": true,
+   "old_creative": "2014802592541597",
+   "new_creative": "1756929928697091",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Dartee Golf",
+   "ad": "120246336403110741",
+   "name": "Cartpathbandit and jett - 1",
+   "done": true,
+   "old_creative": "1584552609891031",
+   "new_creative": "2136555457252791",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Dartee Golf",
+   "ad": "120246336646950741",
+   "name": "Cartpathbandit and jett - 7",
+   "done": true,
+   "old_creative": "1702117830885395",
+   "new_creative": "1578312141004852",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Dartee Golf",
+   "ad": "120245780804460741",
+   "name": "3005-1 | Hozzle and Hack",
+   "done": true,
+   "old_creative": "1807820273782832",
+   "new_creative": "1408114964724630",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Dartee Golf",
+   "ad": "120245780804450741",
+   "name": "3005-4 | Hozzle and Hack",
+   "done": true,
+   "old_creative": "2117826749145035",
+   "new_creative": "1446383127454406",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Dartee Golf",
+   "ad": "120245780804430741",
+   "name": "3005-3 | Hozzle and Hack",
+   "done": true,
+   "old_creative": "1662990968122278",
+   "new_creative": "2313530052551164",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Dartee Golf",
+   "ad": "120245780804420741",
+   "name": "3005-2 | Hozzle and Hack",
+   "done": true,
+   "old_creative": "1323321333205353",
+   "new_creative": "2213609525865812",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Dartee Golf",
+   "ad": "120245780804440741",
+   "name": "3005-5 | Hozzle and Hack",
+   "done": true,
+   "old_creative": "1059360689774529",
+   "new_creative": "1117569527557586",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Dartee Golf",
+   "ad": "120245780706680741",
+   "name": "3105-3 | Hozzle and Hack",
+   "done": true,
+   "old_creative": "1081653104328005",
+   "new_creative": "1125098020036917",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Dartee Golf",
+   "ad": "120245780706670741",
+   "name": "3105-4 | Hozzle and Hack",
+   "done": true,
+   "old_creative": "1584698309988135",
+   "new_creative": "1880215706278857",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Dartee Golf",
+   "ad": "120245780706660741",
+   "name": "3105-5 | Hozzle and Hack",
+   "done": true,
+   "old_creative": "1590235002722945",
+   "new_creative": "1154904386998438",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Dartee Golf",
+   "ad": "120245780665100741",
+   "name": "3105-2 | Hozzle and Hack",
+   "done": true,
+   "old_creative": "2409764106222696",
+   "new_creative": "1646171337007024",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Dartee Golf",
+   "ad": "120245780339170741",
+   "name": "3105-1 | Hozzle and Hack",
+   "done": true,
+   "old_creative": "1629839922007924",
+   "new_creative": "913926888321739",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Dartee Golf",
+   "ad": "120245502734010741",
+   "name": "1007-2 | James and Justin",
+   "done": true,
+   "old_creative": "1018015031046064",
+   "new_creative": "1621864536013628",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Dartee Golf",
+   "ad": "120245502696050741",
+   "name": "1007-1 | James and Justin",
+   "done": true,
+   "old_creative": "2269479073457126",
+   "new_creative": "1719468879517008",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Dartee Golf",
+   "ad": "120245502768140741",
+   "name": "1007-3 | James and Justin",
+   "done": true,
+   "old_creative": "1026375023106102",
+   "new_creative": "1514004830779677",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Dartee Golf",
+   "ad": "120245501801680741",
+   "name": "2005-4 | James and Justin",
+   "done": true,
+   "old_creative": "4219458711699342",
+   "new_creative": "1489906289646890",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Dartee Golf",
+   "ad": "120245501689730741",
+   "name": "2005-1 | James and Justin",
+   "done": true,
+   "old_creative": "2152468365533032",
+   "new_creative": "4044488415854354",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Dartee Golf",
+   "ad": "120245501769060741",
+   "name": "2005-3 | James and Justin",
+   "done": true,
+   "old_creative": "1699732644605999",
+   "new_creative": "1887389349296525",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Dartee Golf",
+   "ad": "120245501747810741",
+   "name": "2005-2 | James and Justin",
+   "done": true,
+   "old_creative": "1511076833561991",
+   "new_creative": "28882339581385858",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Dartee Golf",
+   "ad": "120241055553430741",
+   "name": "2804 - 1",
+   "done": true,
+   "old_creative": "1282856390492017",
+   "new_creative": "2980311259005998",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Dartee Golf",
+   "ad": "120241055553420741",
+   "name": "2804 - 3",
+   "done": true,
+   "old_creative": "1151254040463529",
+   "new_creative": "1124563160045935",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Dartee Golf",
+   "ad": "120241055553410741",
+   "name": "2804 - 2",
+   "done": true,
+   "old_creative": "27169133556013430",
+   "new_creative": "4742422892652718",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Grunk Dolfer",
+   "ad": "120250810488900115",
+   "name": "359 C | Still",
+   "done": true,
+   "old_creative": "1585366410030347",
+   "new_creative": "28028612613479100",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Grunk Dolfer",
+   "ad": "120250810283430115",
+   "name": "359 A | Still",
+   "done": true,
+   "old_creative": "28614159788243849",
+   "new_creative": "971026712722407",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Grunk Dolfer",
+   "ad": "120250810413760115",
+   "name": "359 B | Still",
+   "done": true,
+   "old_creative": "1095194263328634",
+   "new_creative": "1844145676619877",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Grunk Dolfer",
+   "ad": "120250763040410115",
+   "name": "356 A | Still",
+   "done": true,
+   "old_creative": "1751032997028104",
+   "new_creative": "1001645969639951",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Grunk Dolfer",
+   "ad": "120250763042090115",
+   "name": "355 C | Still",
+   "done": true,
+   "old_creative": "1055899337427572",
+   "new_creative": "1566892582147804",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Grunk Dolfer",
+   "ad": "120250672225100115",
+   "name": "365 - 1",
+   "done": true,
+   "old_creative": "2004418346912240",
+   "new_creative": "1616146013286863",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Grunk Dolfer",
+   "ad": "120250707562130115",
+   "name": "354 - 6",
+   "done": true,
+   "old_creative": "1801821150970156",
+   "new_creative": "2307612750015177",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Grunk Dolfer",
+   "ad": "120250707616070115",
+   "name": "354 - 8",
+   "done": true,
+   "old_creative": "1582804603592434",
+   "new_creative": "1088229270491790",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Grunk Dolfer",
+   "ad": "120250707711160115",
+   "name": "354 -  9",
+   "done": true,
+   "old_creative": "1111247547935403",
+   "new_creative": "1131249959372215",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Grunk Dolfer",
+   "ad": "120250707578390115",
+   "name": "354 - 7",
+   "done": true,
+   "old_creative": "1747404573190870",
+   "new_creative": "4482939588688683",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Grunk Dolfer",
+   "ad": "120250707552260115",
+   "name": "354 - 5",
+   "done": true,
+   "old_creative": "2182202999029269",
+   "new_creative": "983047184167787",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Grunk Dolfer",
+   "ad": "120250707489920115",
+   "name": "354 - 2",
+   "done": true,
+   "old_creative": "1024584753976677",
+   "new_creative": "1422667376687302",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Grunk Dolfer",
+   "ad": "120250707419180115",
+   "name": "354 - 1",
+   "done": true,
+   "old_creative": "3105678426304849",
+   "new_creative": "1469054838659771",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Grunk Dolfer",
+   "ad": "120250707502570115",
+   "name": "354 - 3",
+   "done": true,
+   "old_creative": "28856581710647636",
+   "new_creative": "1701831327967140",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Grunk Dolfer",
+   "ad": "120250707528470115",
+   "name": "354 - 4",
+   "done": true,
+   "old_creative": "1682754283548391",
+   "new_creative": "1587921359741643",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Grunk Dolfer",
+   "ad": "120250671956350115",
+   "name": "364 - 1",
+   "done": true,
+   "old_creative": "1619405126340885",
+   "new_creative": "1645560213774646",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Grunk Dolfer",
+   "ad": "120250672408190115",
+   "name": "367 - 1",
+   "done": true,
+   "old_creative": "1434601275273146",
+   "new_creative": "1465388022121196",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Grunk Dolfer",
+   "ad": "120250672364050115",
+   "name": "366 - 4",
+   "done": true,
+   "old_creative": "2161427138079335",
+   "new_creative": "2300952760746811",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Grunk Dolfer",
+   "ad": "120250672188890115",
+   "name": "364 - 2",
+   "done": true,
+   "old_creative": "1425212583126128",
+   "new_creative": "2683266942089432",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Grunk Dolfer",
+   "ad": "120250672217040115",
+   "name": "364 - 4",
+   "done": true,
+   "old_creative": "4001655643309182",
+   "new_creative": "2372747920199063",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Grunk Dolfer",
+   "ad": "120250672127430115",
+   "name": "363 - 2",
+   "done": true,
+   "old_creative": "1485538253676988",
+   "new_creative": "1087137860610553",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Grunk Dolfer",
+   "ad": "120250672283370115",
+   "name": "365 - 4",
+   "done": true,
+   "old_creative": "1078916481609761",
+   "new_creative": "1126304053385160",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Grunk Dolfer",
+   "ad": "120250672146550115",
+   "name": "363 - 4",
+   "done": true,
+   "old_creative": "1461816362489275",
+   "new_creative": "1281704484094135",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Grunk Dolfer",
+   "ad": "120250672134070115",
+   "name": "363 - 3",
+   "done": true,
+   "old_creative": "2316129845877177",
+   "new_creative": "1112221461394147",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Grunk Dolfer",
+   "ad": "120250672854000115",
+   "name": "365 - 2",
+   "done": true,
+   "old_creative": "1625745472620233",
+   "new_creative": "2048467365851076",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Grunk Dolfer",
+   "ad": "120250672157390115",
+   "name": "363 - 5",
+   "done": true,
+   "old_creative": "1627355042232807",
+   "new_creative": "1752496579140800",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Grunk Dolfer",
+   "ad": "120250672327730115",
+   "name": "366 - 3",
+   "done": true,
+   "old_creative": "3686671508137607",
+   "new_creative": "1666412968167864",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Grunk Dolfer",
+   "ad": "120250672206630115",
+   "name": "364 - 3",
+   "done": true,
+   "old_creative": "1424155939055170",
+   "new_creative": "1727518868343072",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Grunk Dolfer",
+   "ad": "120250672858230115",
+   "name": "366 - 2",
+   "done": true,
+   "old_creative": "1458805269447069",
+   "new_creative": "1100016796117326",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Grunk Dolfer",
+   "ad": "120250672679470115",
+   "name": "367 - 4",
+   "done": true,
+   "old_creative": "1255655636750526",
+   "new_creative": "1142463231628322",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Grunk Dolfer",
+   "ad": "120250672270960115",
+   "name": "365 - 3",
+   "done": true,
+   "old_creative": "1488800979734379",
+   "new_creative": "3209719209224334",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Grunk Dolfer",
+   "ad": "120250672167790115",
+   "name": "366 - 1",
+   "done": true,
+   "old_creative": "1677897473721557",
+   "new_creative": "2210842959503069",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Grunk Dolfer",
+   "ad": "120250672773050115",
+   "name": "369 - 1",
+   "done": true,
+   "old_creative": "1594131485777069",
+   "new_creative": "1112340944830507",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Grunk Dolfer",
+   "ad": "120250672617270115",
+   "name": "367 - 3",
+   "done": true,
+   "old_creative": "1759191041863168",
+   "new_creative": "1763045174807598",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Grunk Dolfer",
+   "ad": "120250672706770115",
+   "name": "367 - 5",
+   "done": true,
+   "old_creative": "1569545825218021",
+   "new_creative": "1655002242643043",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Grunk Dolfer",
+   "ad": "120250672793940115",
+   "name": "369 - 3",
+   "done": true,
+   "old_creative": "970555458787242",
+   "new_creative": "1139613048513463",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Grunk Dolfer",
+   "ad": "120250672814870115",
+   "name": "369 - 5",
+   "done": true,
+   "old_creative": "1146905241237356",
+   "new_creative": "975433272286009",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Grunk Dolfer",
+   "ad": "120250672505820115",
+   "name": "367 - 2",
+   "done": true,
+   "old_creative": "1407903811448215",
+   "new_creative": "4178943882402445",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Grunk Dolfer",
+   "ad": "120250672788320115",
+   "name": "369 - 2",
+   "done": true,
+   "old_creative": "1823486622179125",
+   "new_creative": "1909885090390362",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Grunk Dolfer",
+   "ad": "120250672901340115",
+   "name": "363 - 1",
+   "done": true,
+   "old_creative": "2909763819386400",
+   "new_creative": "4547658102125620",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  },
+  {
+   "brand": "Grunk Dolfer",
+   "ad": "120250672803660115",
+   "name": "369 - 4",
+   "done": true,
+   "old_creative": "1104172928864192",
+   "new_creative": "1671877297936683",
+   "old_tags": "tw_source={{site_source_name}}&tw_adid={{ad.id}}"
+  }
+ ],
+ "by_hand_ads_manager": "2026-10-20: VetriPaws 41 ads and Lucky ad 120255420331800221 set by hand in Ads Manager (no creative swap)."
 }
