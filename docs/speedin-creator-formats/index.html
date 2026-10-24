@@ -1,0 +1,263 @@
+<title>Speedin Creator Formats</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;700;800&family=Source+Sans+3:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: one reading column. What the board already shows, then 12 format cards, then the exact clips to add. Black and white like the Speedin pack, one signal color for the strip. */
+:root{
+  --bg:#F4F4F2; --surface:#FFFFFF; --ink:#111111; --muted:#5E5E5A; --line:#DCDCD7;
+  --signal:#2347D6; --signal-soft:#E4E9FB; --warn:#9A5B00; --warn-soft:#FBEFD9; --good:#1F7A4D;
+  --display:"Archivo", "Arial Narrow", system-ui, sans-serif;
+  --body:"Source Sans 3", "Segoe UI", system-ui, sans-serif;
+  --mono:"IBM Plex Mono", ui-monospace, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#0F0F10; --surface:#19191B; --ink:#EDEDEA; --muted:#A3A39E; --line:#2D2D30;
+  --signal:#8EA6FF; --signal-soft:#1D2440; --warn:#F2B35C; --warn-soft:#33270F; --good:#5BC28D; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0F0F10; --surface:#19191B; --ink:#EDEDEA; --muted:#A3A39E; --line:#2D2D30;
+  --signal:#8EA6FF; --signal-soft:#1D2440; --warn:#F2B35C; --warn-soft:#33270F; --good:#5BC28D; color-scheme:dark}
+body{background:var(--bg);color:var(--ink);font:17px/1.55 var(--body)}
+.wrap{max-width:1080px;margin:0 auto;padding-block:40px 72px;padding-left:max(16px, env(safe-area-inset-left, 0px));padding-right:max(16px, env(safe-area-inset-right, 0px));display:grid;gap:48px}
+h1,h2,h3{font-family:var(--display);text-wrap:balance;margin:0;line-height:1.1}
+h1{font-size:clamp(32px,5.4vw,50px);font-weight:800;letter-spacing:-.01em}
+h2{font-size:27px;font-weight:700}
+h3{font-size:19px;font-weight:700}
+p{margin:0;max-width:68ch}
+.eyebrow{font:500 12px/1 var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--signal)}
+header{display:grid;gap:14px}
+.lede{font-size:19px;color:var(--muted)}
+section{display:grid;gap:18px}
+.note{font-size:15px;color:var(--muted)}
+.over{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px}
+.over div{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:14px 16px;display:grid;gap:4px;align-content:start}
+.over b{font-family:var(--display);font-size:17px}
+.over span{font-size:15px;color:var(--muted)}
+.over .count{font:500 13px var(--mono);color:var(--signal)}
+.tbl{overflow-x:auto;background:var(--surface);border:1px solid var(--line);border-radius:8px}
+table{border-collapse:collapse;width:100%;min-width:680px;font-size:15px}
+th,td{text-align:left;padding:10px 14px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font:500 12px var(--mono);letter-spacing:.05em;text-transform:uppercase;color:var(--muted)}
+tr:last-child td{border-bottom:0}
+td.n{font-family:var(--mono);font-variant-numeric:tabular-nums;white-space:nowrap}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(310px,1fr));gap:16px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:18px 18px 16px;display:grid;gap:10px;align-content:start;min-width:0}
+.card .top{display:flex;justify-content:space-between;align-items:baseline;gap:10px}
+.num{font:500 13px var(--mono);color:var(--signal)}
+.tag{font:500 11px var(--mono);letter-spacing:.04em;text-transform:uppercase;background:var(--signal-soft);color:var(--signal);padding:3px 8px;border-radius:99px;white-space:nowrap}
+.frame{font-size:15px;border-left:3px solid var(--ink);padding-left:10px}
+.frame em{font-style:normal;font:500 11px var(--mono);letter-spacing:.05em;text-transform:uppercase;color:var(--muted);display:block}
+dl{margin:0;display:grid;gap:8px;font-size:15.5px}
+dt{font:500 11px var(--mono);letter-spacing:.05em;text-transform:uppercase;color:var(--muted)}
+dd{margin:0}
+.flag{font-size:14px;background:var(--warn-soft);color:var(--warn);border-radius:6px;padding:6px 10px}
+a{color:var(--signal);text-underline-offset:2px}
+a:focus-visible{outline:2px solid var(--signal);outline-offset:2px;border-radius:2px}
+.board td:first-child{font-family:var(--mono);color:var(--signal)}
+.no{color:var(--warn)}
+.foot{font-size:14px;color:var(--muted);display:grid;gap:6px}
+</style>
+
+<div class="wrap">
+<header>
+  <div class="eyebrow">Speedin · TRYBE creator board · BFCM 2026</div>
+  <h1>12 new ways to film Speedin</h1>
+  <p class="lede">The Speedin board has 25 videos, and most of them are one person talking to the phone. Meta treats look-alike videos as one ad. These 12 formats each look different from the first frame, they all fit gifting season, and one person with a phone can film every one of them.</p>
+</header>
+
+<section>
+  <div class="eyebrow">This week</div>
+  <h2>Film one of these 3 first</h2>
+  <div class="over">
+    <div><b>07 · The 10 second stocking stuffer</b><span>Hand your buddy a strip on the first tee or the job site at 6am. He puts it on his tongue. Done.</span></div>
+    <div><b>06 · Backyard game, phone on the fence</b><span>Thanksgiving football from one wide, still shot. The strip comes out at halftime.</span></div>
+    <div><b>04 · Black Friday POV</b><span>Look straight down at your hands on the sidewalk, pull the pack out of your bag, strip on the tongue.</span></div>
+  </div>
+  <p class="note">Why these three: a men's gift, a family holiday scene and a no-face shot. None of them is a person talking to the camera, and each looks different from the other two.</p>
+</section>
+
+<section>
+  <div class="eyebrow">1 · What works in our own account</div>
+  <h2>Nothing to read yet: Speedin has no ads running</h2>
+  <p class="note">Speedin has no Meta ad account linked in Locus (checked Oct 24), so there are no winners or spend to rank. The TRYBE link is still switched off. The closest thing we have is the board itself: 25 clips from other brands, picked Oct 17. Here is how they look.</p>
+  <div class="over">
+    <div><span class="count">~10 of 25</span><b>One person, talking to the phone</b><span>Car selfie, desk, kitchen, bed, bathroom mirror. Same framing, different room.</span></div>
+    <div><span class="count">~5 of 25</span><b>Voiceover over my routine</b><span>Night routine, day montage, sports Saturday, run with me, shift vlog.</span></div>
+    <div><span class="count">~4 of 25</span><b>Hands only, product close</b><span>Bag swap, comment reply, nails in the sun, nightstand.</span></div>
+    <div><span class="count">0 of 25</span><b>Missing: gifts, games, groups</b><span>No gift moment, no guessing game, nothing with 3+ people except the festival clip. It is gifting season.</span></div>
+  </div>
+  <p class="note">Overused, stop adding more: the solo talking head (in any room), the voiceover routine, and anything with a bag. Every format below avoids all three.</p>
+</section>
+
+<section>
+  <div class="eyebrow">2 · The 12 formats</div>
+  <h2>Film these for gifting season</h2>
+  <p class="note">Every example is a real ad in the Meta Ad Library, most still running after months (brands keep paying for what sells). Each one was checked frame by frame. Not our product, but the shot works: copy the shot, not the claim.</p>
+
+  <div class="grid">
+
+  <article class="card">
+    <div class="top"><span class="num">01</span><span class="tag">Energy</span></div>
+    <h3>Blind test with friends</h3>
+    <p class="frame"><em>First frame</em>Three friends outside, eyes shut, one person holding two closed hands out.</p>
+    <dl>
+      <dt>How to film</dt><dd>Prop the phone wide. Friends close their eyes and get a Speedin strip or a mint on the tongue. They guess which was which, then you show the pack.</dd>
+      <dt>Example</dt><dd><a href="https://www.facebook.com/ads/library/?id=1539494144586380">Better Than, running since Jul 28</a></dd>
+      <dt>Why Speedin</dt><dd>Three tongues and three strips in one video. Friendsgiving is the perfect set.</dd>
+    </dl>
+    <p class="flag">Example opens with 2 seconds of can stickers. Format only, not a board clip.</p>
+  </article>
+
+  <article class="card">
+    <div class="top"><span class="num">02</span><span class="tag">Energy</span></div>
+    <h3>Street guessing game</h3>
+    <p class="frame"><em>First frame</em>You and one stranger on a busy sidewalk, you holding the pack up between you.</p>
+    <dl>
+      <dt>How to film</dt><dd>Ask "What do you think this is?" Breath strip, gum, tape? Let them guess, then tell them. They try one only if they want to.</dd>
+      <dt>Example</dt><dd><a href="https://www.facebook.com/ads/library/?id=2193287511506914">Preply, ran Jun 12 to Aug 19</a></dd>
+      <dt>Why Speedin</dt><dd>Nobody knows what an energy strip is. The guess makes people watch to the answer, and the answer is the pitch.</dd>
+    </dl>
+  </article>
+
+  <article class="card">
+    <div class="top"><span class="num">03</span><span class="tag">Energy</span></div>
+    <h3>The crew on the move</h3>
+    <p class="frame"><em>First frame</em>Handheld selfie, mid-walk, three friends right behind you at 5am.</p>
+    <dl>
+      <dt>How to film</dt><dd>Black Friday shopping crew or a Turkey Trot. Pass the pack down the line in the parking lot, then quick clips of the day and everyone wiped out at the end.</dd>
+      <dt>Example</dt><dd><a href="https://www.facebook.com/ads/library/?id=1662393438308993">ZALT, running since Jun 25</a></dd>
+      <dt>Why Speedin</dt><dd>The longest day of the season, shot with a group. The board's run video is one person alone.</dd>
+    </dl>
+  </article>
+
+  <article class="card">
+    <div class="top"><span class="num">04</span><span class="tag">Hair Skin &amp; Nails</span></div>
+    <h3>Black Friday POV</h3>
+    <p class="frame"><em>First frame</em>Looking straight down at your own hands and shoes on the sidewalk. No face.</p>
+    <dl>
+      <dt>How to film</dt><dd>One shot, walking. Caption "POV: you found the stocking stuffer for the friend who has everything." Pull the pack out, peel a strip, onto the tongue.</dd>
+      <dt>Example</dt><dd><a href="https://www.facebook.com/ads/library/?id=1837530513800101">Pomme, running since Nov 7, 2025</a></dd>
+      <dt>Why Speedin</dt><dd>This exact hook ran through all of last BFCM and is still going. Small gift, easy to show in one hand.</dd>
+    </dl>
+  </article>
+
+  <article class="card">
+    <div class="top"><span class="num">05</span><span class="tag">Energy</span></div>
+    <h3>Guess where I work today</h3>
+    <p class="frame"><em>First frame</em>You in your work uniform, phone at arm's length, the workplace behind you.</p>
+    <dl>
+      <dt>How to film</dt><dd>"Guess my shift today." Three hints, then walk us through it: coworkers, the back room, the rush. Strip before doors open. Retail, barista, flight crew, teacher.</dd>
+      <dt>Example</dt><dd><a href="https://www.facebook.com/ads/library/?id=703372018895410">SWISS, ran Nov 14 to 22, 2025</a></dd>
+      <dt>Why Speedin</dt><dd>Black Friday shifts are the hardest day of the year for retail workers. The guess is the hook, the job is the proof.</dd>
+    </dl>
+    <p class="flag">Example ran one week, so it is not a proven winner. In here for the look.</p>
+  </article>
+
+  <article class="card">
+    <div class="top"><span class="num">06</span><span class="tag">Energy</span></div>
+    <h3>Backyard game, phone on the fence</h3>
+    <p class="frame"><em>First frame</em>A wide, still shot of the whole yard. People mid-game, nobody looking at the camera.</p>
+    <dl>
+      <dt>How to film</dt><dd>Thanksgiving football or cornhole. Phone propped on a fence post the whole time. One player takes a strip at halftime. Captions do the talking.</dd>
+      <dt>Example</dt><dd><a href="https://www.facebook.com/ads/library/?id=1374197284886699">X-Shot, running since Sep 12</a></dd>
+      <dt>Why Speedin</dt><dd>"After the turkey" is the slump everyone knows. Family, motion, outdoors: the opposite of the board today.</dd>
+    </dl>
+  </article>
+
+  <article class="card">
+    <div class="top"><span class="num">07</span><span class="tag">Energy</span></div>
+    <h3>The 10 second stocking stuffer</h3>
+    <p class="frame"><em>First frame</em>A hand holding the pack out on a golf course, job site or deer stand.</p>
+    <dl>
+      <dt>How to film</dt><dd>Give your buddy the pack as his stocking stuffer, early, wherever you two actually are. He puts one on his tongue. Under 12 seconds, no talking needed.</dd>
+      <dt>Example</dt><dd><a href="https://www.facebook.com/ads/library/?id=965219773067413">Big Beer Sports, running since May 15</a></dd>
+      <dt>Why Speedin</dt><dd>A men's gift under $40 that fits a stocking. Short videos like this run for months.</dd>
+    </dl>
+  </article>
+
+  <article class="card">
+    <div class="top"><span class="num">08</span><span class="tag">Sleep + Energy</span></div>
+    <h3>Build the gift, hands only</h3>
+    <p class="frame"><em>First frame</em>Straight down on a white table: an open gift box, a card, two hands.</p>
+    <dl>
+      <dt>How to film</dt><dd>Build a "night shift survival kit" or "teacher kit": Energy strips for the shift, Sleep strips for after, socks, a note. No face, no voice, captions only.</dd>
+      <dt>Example</dt><dd><a href="https://www.facebook.com/ads/library/?id=1033414806193496">Shannon Foster, running since Aug 18</a></dd>
+      <dt>Why Speedin</dt><dd>Shows both packs and who they're for in one gift. The viewer copies the kit.</dd>
+    </dl>
+  </article>
+
+  <article class="card">
+    <div class="top"><span class="num">09</span><span class="tag">Sleep</span></div>
+    <h3>Pack for home, top down</h3>
+    <p class="frame"><em>First frame</em>An empty suitcase open on the floor, shot from above.</p>
+    <dl>
+      <dt>How to film</dt><dd>Sped up: pack for going home for the holidays. Sleep strips go in last, with the caption "for the air mattress at my parents'."</dd>
+      <dt>Example</dt><dd><a href="https://www.facebook.com/ads/library/?id=1630987475209103">Monos, running since Jul 31</a></dd>
+      <dt>Why Speedin</dt><dd>Holiday travel and bad guest beds. No liquids, nothing to rattle in the bag.</dd>
+    </dl>
+  </article>
+
+  <article class="card">
+    <div class="top"><span class="num">10</span><span class="tag">Sleep</span></div>
+    <h3>Set up the guest room, no talking</h3>
+    <p class="frame"><em>First frame</em>Standing over a counter, everything for the guests spread out, real room sounds.</p>
+    <dl>
+      <dt>How to film</dt><dd>Before family arrives: towels, water, a phone charger, and a Sleep strip pack with a sticky note "for the time change." Only sounds, a few captions.</dd>
+      <dt>Example</dt><dd><a href="https://www.facebook.com/ads/library/?id=1475169461065431">Hungryroot, running since Apr 28</a></dd>
+      <dt>Why Speedin</dt><dd>Hosting season. It shows Sleep as something you give, not something you need.</dd>
+    </dl>
+  </article>
+
+  <article class="card">
+    <div class="top"><span class="num">11</span><span class="tag">Energy</span></div>
+    <h3>The gift that took over dinner</h3>
+    <p class="frame"><em>First frame</em>Caption over a busy family table: "This stocking stuffer took over Christmas dinner."</p>
+    <dl>
+      <dt>How to film</dt><dd>Handheld around the table: the pack goes from person to person, each tries one, someone asks for a second pack. Adults only.</dd>
+      <dt>Example</dt><dd><a href="https://www.facebook.com/ads/library/?id=1383752246627695">Slivor, ran Nov 26, 2025 to Apr 14, 2026</a></dd>
+      <dt>Why Speedin</dt><dd>That hook ran 4.5 months straight through last season. A table full of people is a look the board doesn't have.</dd>
+    </dl>
+    <p class="flag">Example cuts to 3D animation. Format only, not a board clip.</p>
+  </article>
+
+  <article class="card">
+    <div class="top"><span class="num">12</span><span class="tag">Hair Skin &amp; Nails</span></div>
+    <h3>12 days to Christmas</h3>
+    <p class="frame"><em>First frame</em>A homemade countdown box, 12 little doors, one hand opening Day 1.</p>
+    <dl>
+      <dt>How to film</dt><dd>Make a countdown for your partner or best friend. One door has the Hair Skin &amp; Nails pack in it. Film the opening, then their face.</dd>
+      <dt>Example</dt><dd><a href="https://www.facebook.com/ads/library/?id=1601886528152860">Emma Rae, running since Sep 18</a></dd>
+      <dt>Why Speedin</dt><dd>Countdowns are this season's gift trend, and a daily strip fits a daily door.</dd>
+    </dl>
+    <p class="flag">Example is new (5 weeks). A seasonal trend, not a proven winner yet.</p>
+  </article>
+
+  </div>
+</section>
+
+<section>
+  <div class="eyebrow">3 · Waiting on your yes</div>
+  <h2>The 10 clips I would add to the board</h2>
+  <p class="note">Nothing is on the live board yet. These go in under the product sections that already exist. Each clip is all phone footage with plain captions only. Two formats (01 and 11) stay off the board because their example clips have graphics.</p>
+  <div class="tbl board"><table>
+    <thead><tr><th>#</th><th>Section</th><th>Video</th><th>Caption on the board</th></tr></thead>
+    <tbody>
+      <tr><td>1</td><td>Energy</td><td><a href="https://www.facebook.com/ads/library/?id=965219773067413">Big Beer Sports 965219773067413</a></td><td>The 10 second stocking stuffer</td></tr>
+      <tr><td>2</td><td>Energy</td><td><a href="https://www.facebook.com/ads/library/?id=1374197284886699">X-Shot 1374197284886699</a></td><td>Backyard game, phone on the fence</td></tr>
+      <tr><td>3</td><td>Hair Skin &amp; Nails</td><td><a href="https://www.facebook.com/ads/library/?id=1837530513800101">Pomme 1837530513800101</a></td><td>Black Friday POV</td></tr>
+      <tr><td>4</td><td>Energy</td><td><a href="https://www.facebook.com/ads/library/?id=2193287511506914">Preply 2193287511506914</a></td><td>Street guessing game</td></tr>
+      <tr><td>5</td><td>Energy</td><td><a href="https://www.facebook.com/ads/library/?id=1662393438308993">ZALT 1662393438308993</a></td><td>The crew on the move</td></tr>
+      <tr><td>6</td><td>Energy</td><td><a href="https://www.facebook.com/ads/library/?id=703372018895410">SWISS 703372018895410</a></td><td>Guess where I work today</td></tr>
+      <tr><td>7</td><td>Sleep</td><td><a href="https://www.facebook.com/ads/library/?id=1033414806193496">Shannon Foster 1033414806193496</a></td><td>Build the gift, hands only</td></tr>
+      <tr><td>8</td><td>Sleep</td><td><a href="https://www.facebook.com/ads/library/?id=1630987475209103">Monos 1630987475209103</a></td><td>Pack for home, top down</td></tr>
+      <tr><td>9</td><td>Sleep</td><td><a href="https://www.facebook.com/ads/library/?id=1475169461065431">Hungryroot 1475169461065431</a></td><td>Set up the guest room, no talking</td></tr>
+      <tr><td>10</td><td>Hair Skin &amp; Nails</td><td><a href="https://www.facebook.com/ads/library/?id=1601886528152860">Emma Rae 1601886528152860</a></td><td>12 days to Christmas</td></tr>
+    </tbody>
+  </table></div>
+  <p class="note">If the board has to stay at 25, these 10 replace 10 of the solo talking heads. X-Shot has one red X sticker for a second; say no to it and it drops off.</p>
+</section>
+
+<footer class="foot">
+  <p>Say it right: how it felt to you, never what it does for everyone. Sleep strips never with a drink or before driving. Adults only, no pregnancy or kids. Prices and offers only if they are live on speedinusa.com that day. No other brand's logo in shot.</p>
+  <p>Sources: Locus (Speedin brand and accounts, board clips), pulled Oct 24. Outside examples: public Meta Ad Library, US video ads, each checked on a contact sheet (one frame every 3 seconds). Atria (out of credits today) and TikTok trend pulls were skipped.</p>
+</footer>
+</div>
