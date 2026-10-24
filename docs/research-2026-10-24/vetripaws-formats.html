@@ -1,0 +1,295 @@
+<title>VetriPaws New Formats</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Familjen+Grotesk:wght@500;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: one reading column; a numbers strip, then format cards in a 2-col grid, then the board list as a table. */
+:root{
+  --bg:#f5f8f7; --panel:#ffffff; --fg:#13211f; --muted:#5b6b68; --line:#d7e1df;
+  --accent:#005666; --accent-soft:#e1efef; --warn:#a14b14; --warn-soft:#fbeee3;
+  --display:"Familjen Grotesk","Segoe UI",system-ui,sans-serif;
+  --body:"IBM Plex Sans","Segoe UI",system-ui,sans-serif;
+  --mono:"IBM Plex Mono",ui-monospace,Consolas,monospace;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#0f1716; --panel:#162221; --fg:#e4eeec; --muted:#93a6a2; --line:#2a3a38;
+  --accent:#5cc3c9; --accent-soft:#17383a; --warn:#f0a26a; --warn-soft:#3a2617; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0f1716; --panel:#162221; --fg:#e4eeec; --muted:#93a6a2; --line:#2a3a38;
+  --accent:#5cc3c9; --accent-soft:#17383a; --warn:#f0a26a; --warn-soft:#3a2617; color-scheme:dark}
+body{background:var(--bg);color:var(--fg);font:15px/1.55 var(--body)}
+.wrap{max-width:1040px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:32px 64px;display:flex;flex-direction:column;gap:40px}
+h1,h2,h3{font-family:var(--display);text-wrap:balance;margin:0;line-height:1.15}
+h1{font-size:clamp(28px,5vw,40px)}
+h2{font-size:22px}
+h3{font-size:18px}
+p{margin:0;max-width:68ch}
+a{color:var(--accent)}
+.eyebrow{font:500 12px/1 var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--accent)}
+.lede{color:var(--muted);font-size:16px}
+header{display:flex;flex-direction:column;gap:12px}
+section{display:flex;flex-direction:column;gap:16px}
+.nums{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px}
+.num{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px 16px;display:flex;flex-direction:column;gap:4px}
+.num b{font:700 26px/1.1 var(--display);font-variant-numeric:tabular-nums}
+.num span{color:var(--muted);font-size:13px}
+.flag{background:var(--warn-soft);border-left:3px solid var(--warn);padding:12px 16px;border-radius:0 8px 8px 0;display:flex;flex-direction:column;gap:6px}
+.flag b{color:var(--warn)}
+ul.tight{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:4px;max-width:72ch}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:14px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px;display:flex;flex-direction:column;gap:10px;min-width:0}
+.card .top{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.n{font:500 12px/1 var(--mono);color:var(--muted)}
+.chip{font:500 11px/1 var(--mono);letter-spacing:.04em;text-transform:uppercase;background:var(--accent-soft);color:var(--accent);padding:5px 8px;border-radius:99px;white-space:nowrap}
+.frame{font-size:13px;color:var(--muted);border-left:2px solid var(--line);padding-left:10px}
+.frame em{font-style:normal;color:var(--fg);font-weight:500}
+dl{margin:0;display:grid;grid-template-columns:auto 1fr;gap:6px 10px;font-size:14px}
+dt{font:500 11px/1.9 var(--mono);text-transform:uppercase;letter-spacing:.05em;color:var(--muted)}
+dd{margin:0;min-width:0}
+.ex{font-size:13px}
+.ex .src{color:var(--muted)}
+.tbl{overflow-x:auto;border:1px solid var(--line);border-radius:10px;background:var(--panel)}
+table{border-collapse:collapse;width:100%;min-width:720px;font-size:14px}
+th,td{text-align:left;padding:10px 12px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font:500 11px/1.4 var(--mono);text-transform:uppercase;letter-spacing:.05em;color:var(--muted)}
+tr:last-child td{border-bottom:0}
+td.mono{font-family:var(--mono);font-size:12px;font-variant-numeric:tabular-nums}
+.note{font-size:13px;color:var(--muted)}
+</style>
+
+<div class="wrap">
+<header>
+  <div class="eyebrow">VetriPaws · TRYBE creator board · Oct 24, 2026</div>
+  <h1>14 new ways to film a VetriPaws video</h1>
+  <p class="lede">Each one looks different on screen from the others and from the 25 videos already on the board. Every one is filmable start to finish by one person with a phone and their dog. Nothing has been added to the live board yet; the list at the bottom is what I would add if you say yes.</p>
+</header>
+
+<section>
+  <div class="eyebrow">1 · What runs in VetriPaws' own Meta account</div>
+  <h2>There is no winning video to copy yet</h2>
+  <div class="nums">
+    <div class="num"><b>$1,338</b><span>Meta spend, last 60 days (all of it Oct 2 to 23)</span></div>
+    <div class="num"><b>1</b><span>purchase Meta counted ($34, on a static)</span></div>
+    <div class="num"><b>57 / 4</b><span>static ads / video ads that spent</span></div>
+    <div class="num"><b>$47</b><span>spent on video, 0 orders</span></div>
+  </div>
+  <ul class="tight">
+    <li>The 4 videos (ad 101, versions 1 to 4) are animated or stock-style scenes of a girl and a golden retriever. None is a creator video, so the account has no proof yet for any creator format.</li>
+    <li>The only order came from static 104-3: a hand holding a green strip next to the tin.</li>
+    <li>Numbers are Meta's own count. VetriPaws is not in Triple Whale, so there is no TW credit to check against.</li>
+  </ul>
+  <div class="flag">
+    <b>Overused right now</b>
+    <p>In ads: the hand holding a strip next to the tin. 17 ads, $828, 62% of spend. In creator videos: one person talking to camera indoors while holding the dog (round 3 already cut 13 of these). None of the 14 formats below opens on either.</p>
+  </div>
+</section>
+
+<section>
+  <div class="eyebrow">2 · Where the formats come from</div>
+  <h2>Long-running ads in Meta's Ad Library</h2>
+  <p>Atria was out of credits today, so I searched Meta's public Ad Library directly. A long-running ad is the stand-in for a winner: still live and started before September, or a holiday ad that ran the whole season. For each one I watched frames from the start, the middle and the end, so the format is judged on how it looks and not on the copy.</p>
+  <p class="note">Searched: dog supplements, BarkBox, The Farmer's Dog, Petcube, FluentPet, Furbo, lint and fur removal, gifts for dog owners, stocking stuffers, guessing games, expectation vs reality, pet cams, treat bags, taste tests. Two formats (13 and 14) are TikTok trends with no paid version I could find, so they link to a TikTok search instead of an ad.</p>
+</section>
+
+<section>
+  <div class="eyebrow">3 · The formats</div>
+  <h2>What the camera sees in second one is different for every card</h2>
+  <div class="grid">
+
+    <article class="card">
+      <div class="top"><span class="n">01</span><span class="chip">Film these first</span></div>
+      <h3>The dog opens his own present</h3>
+      <p class="frame">First frame: <em>a wrapped box on the floor, the dog's nose on it, shot from dog height.</em></p>
+      <dl>
+        <dt>Film</dt><dd>Wrap the tin loosely, put it on the rug, lie on the floor and film while the dog tears the paper. End on the strip going on his tongue.</dd>
+        <dt>Why now</dt><dd>It is the gifting-season picture: the dog gets a present too. Works for the Complete Bundle as a stocking for the dog.</dd>
+      </dl>
+      <p class="ex"><a href="https://www.facebook.com/ads/library/?id=1441700077125413">Example: pet opens the box on the floor</a> <span class="src">· catbox, live since Apr 14, 2026</span></p>
+    </article>
+
+    <article class="card">
+      <div class="top"><span class="n">02</span><span class="chip">Film these first</span></div>
+      <h3>Gift reaction</h3>
+      <p class="frame">First frame: <em>a friend or parent's face, mid-unwrap, at a kitchen table or on the couch.</em></p>
+      <dl>
+        <dt>Film</dt><dd>Give a VetriPaws tin to two or three dog owners you know. Film each face as they open it and read the lid. Cut the reactions together.</dd>
+        <dt>Why now</dt><dd>Sells VetriPaws as the gift for the dog person on your list, which is exactly what people shop for in November.</dd>
+      </dl>
+      <p class="ex"><a href="https://www.facebook.com/ads/library/?id=1824029285146276">Example: stocking stuffer reaction cuts</a> <span class="src">· Otherno, holiday 2025 (from Dec 1)</span></p>
+    </article>
+
+    <article class="card">
+      <div class="top"><span class="n">03</span><span class="chip">Bone &amp; Joint</span></div>
+      <h3>Pet cam check-in</h3>
+      <p class="frame">First frame: <em>the phone screen showing the home camera app, grainy wide view of the dog on the couch.</em></p>
+      <dl>
+        <dt>Film</dt><dd>Screen-record your pet cam app while you are out. Cut to you walking in, the dog getting up to meet you, and the strip.</dd>
+        <dt>Why now</dt><dd>Holiday travel and long shopping days mean more hours away. "Checking on him" is the feeling every owner has in December.</dd>
+      </dl>
+      <p class="ex"><a href="https://www.facebook.com/ads/library/?id=937362172566018">Example: pet cam on the phone screen</a> <span class="src">· Yukibunnycat, from Mar 14, 2026</span></p>
+    </article>
+
+    <article class="card">
+      <div class="top"><span class="n">04</span><span class="chip">Bone &amp; Joint</span></div>
+      <h3>Guess his age</h3>
+      <p class="frame">First frame: <em>outdoors, the dog trotting across the yard, caption "guess how old he is".</em></p>
+      <dl>
+        <dt>Film</dt><dd>One clip of your older dog moving in the yard or on a walk. Hold the reveal (his age on fingers, or his birthday card) to the end, then the strip.</dd>
+        <dt>Why now</dt><dd>A guessing game gets watched to the end. Older dogs are the Bone &amp; Joint buyer, and their owners buy them gifts.</dd>
+      </dl>
+      <p class="ex"><a href="https://www.facebook.com/ads/library/?id=1370559044405753">Example: guess my age with a late reveal</a> <span class="src">· Asuna, from Jul 22, 2026. Copy the reveal, not the street interview.</span></p>
+    </article>
+
+    <article class="card">
+      <div class="top"><span class="n">05</span><span class="chip">Bone &amp; Joint</span></div>
+      <h3>Fridge calendar streak</h3>
+      <p class="frame">First frame: <em>a paper calendar on the fridge and a marker making an X.</em></p>
+      <dl>
+        <dt>Film</dt><dd>Same spot every morning for 10 to 30 days: X on the calendar, strip on the tongue, 2 seconds each. Last shot is the full page of Xs.</dd>
+        <dt>Why now</dt><dd>Shows a routine that sticks, which is the real fear with supplements. Not a before and after: the proof is the full calendar.</dd>
+      </dl>
+      <p class="ex"><a href="https://www.facebook.com/ads/library/?id=1016911480811074">Example: "we followed 3 dogs for 90 days"</a> <span class="src">· Jope, live since Jun 4, 2026</span></p>
+    </article>
+
+    <article class="card">
+      <div class="top"><span class="n">06</span><span class="chip">Bone &amp; Joint</span></div>
+      <h3>Holiday card photo shoot</h3>
+      <p class="frame">First frame: <em>the dog in front of the Christmas tree, owner off camera saying "say cheese".</em></p>
+      <dl>
+        <dt>Film</dt><dd>Try to take this year's holiday card photo. The dog won't sit still. Pay him with a strip, get the shot, show the final photo.</dd>
+        <dt>Why now</dt><dd>Everyone with a dog does this in late November. The tree and the sweater make the first frame look nothing like the rest of the board.</dd>
+      </dl>
+      <p class="ex"><a href="https://www.facebook.com/ads/library/?id=1298492968904808">Example: "Say cheese" by the fireplace</a> <span class="src">· Three Dog Bakery, from Apr 28, 2026</span></p>
+    </article>
+
+    <article class="card">
+      <div class="top"><span class="n">07</span><span class="chip">Fresh Breath</span></div>
+      <h3>Text thread screen recording</h3>
+      <p class="frame">First frame: <em>a real text thread on the phone screen, no faces.</em></p>
+      <dl>
+        <dt>Film</dt><dd>Screen-record a real thread with your partner ("why does the bed smell like dog breath"). Scroll, then cut to one clip of the strip going on.</dd>
+        <dt>Why now</dt><dd>A screen of texts is the most different first frame we can add. Family and couple jokes land before holiday visits.</dd>
+      </dl>
+      <p class="ex"><a href="https://www.facebook.com/ads/library/?id=1611021180133300">Example: screen recording with a caption on top</a> <span class="src">· from Apr 14, 2026, run again from May 8. Copy the screen recording, not the topic.</span></p>
+    </article>
+
+    <article class="card">
+      <div class="top"><span class="n">08</span><span class="chip">Fresh Breath</span></div>
+      <h3>Expectation vs reality</h3>
+      <p class="frame">First frame: <em>caption "Expectation", a calm dog sitting politely for his supplement.</em></p>
+      <dl>
+        <dt>Film</dt><dd>Two shots in the same room. Expectation: calm dog. Reality: the dog dodging a pill or a toothbrush. Then the strip, done in one go.</dd>
+        <dt>Why now</dt><dd>A known meme, quick to film, and it lands the "your dog will actually take it" point without saying it.</dd>
+      </dl>
+      <p class="ex"><a href="https://www.facebook.com/ads/library/?id=915150424657345">Example: "the dog you expected"</a> <span class="src">· pumsky, from Mar 27, 2026</span></p>
+    </article>
+
+    <article class="card">
+      <div class="top"><span class="n">09</span><span class="chip">Fresh Breath</span></div>
+      <h3>Shake the tin</h3>
+      <p class="frame">First frame: <em>an empty hallway, phone on the floor, wide and low.</em></p>
+      <dl>
+        <dt>Film</dt><dd>Phone on the floor at one end of the house. Shake the tin out of frame. The dog sprints into shot. Strip, then a kiss.</dd>
+        <dt>Why now</dt><dd>A sound test is a top dog trend, and it proves the dog wants it, which a talking head can't.</dd>
+      </dl>
+      <p class="ex"><a href="https://www.tiktok.com/search?q=dog%20hears%20treat%20bag">Example: TikTok "dog hears treat bag" trend</a> <span class="src">· trend search, no paid version found</span></p>
+    </article>
+
+    <article class="card">
+      <div class="top"><span class="n">10</span><span class="chip">Fresh Breath</span></div>
+      <h3>Interview your dog</h3>
+      <p class="frame">First frame: <em>a tiny clip-on mic held right in front of the dog's face.</em></p>
+      <dl>
+        <dt>Film</dt><dd>Ask the dog three questions. His "answers" go on as captions. Last question: "favorite part of the morning?" Cut to the strip.</dd>
+        <dt>Why now</dt><dd>Funny, close-up, and nothing on the board frames the dog's face like this. Easy to make in a holiday sweater.</dd>
+      </dl>
+      <p class="ex"><a href="https://www.tiktok.com/search?q=interviewing%20my%20dog">Example: TikTok "interviewing my dog" trend</a> <span class="src">· trend search, no paid version found</span></p>
+    </article>
+
+    <article class="card">
+      <div class="top"><span class="n">11</span><span class="chip">Skin &amp; Coat</span></div>
+      <h3>Lint roller close-up</h3>
+      <p class="frame">First frame: <em>extreme close-up of a lint roller full of fur on black leggings.</em></p>
+      <dl>
+        <dt>Film</dt><dd>Macro shot of rolling your pants after a couch cuddle. Peel the sheet, show it to camera, then the strip. Say "supports skin and coat", no result promises.</dd>
+        <dt>Why now</dt><dd>Dark clothes and guests over for the holidays. Satisfying close-ups get watched, and it is a texture shot, not a face.</dd>
+      </dl>
+      <p class="ex"><a href="https://www.facebook.com/ads/library/?id=2172727743296843">Example: fur close-up, top down</a> <span class="src">· Uproot Clean, from Jun 29, 2026</span></p>
+    </article>
+
+    <article class="card">
+      <div class="top"><span class="n">12</span><span class="chip">Skin &amp; Coat</span></div>
+      <h3>Side by side race</h3>
+      <p class="frame">First frame: <em>a split screen. Left: pill in cheese. Right: strip on the tongue. A phone stopwatch in each shot.</em></p>
+      <dl>
+        <dt>Film</dt><dd>Two takes in the same spot and angle, stopwatch held in shot. Put them side by side in CapCut. The strip half finishes first.</dd>
+        <dt>Why now</dt><dd>The busiest weeks of the year need the easiest routine. A split screen reads in one second with the sound off.</dd>
+      </dl>
+      <p class="ex"><a href="https://www.facebook.com/ads/library/?id=1629947181593982">Example: two dogs side by side</a> <span class="src">· Ultimate Dog Parent Guide, live since May 6, 2026</span></p>
+    </article>
+
+    <article class="card">
+      <div class="top"><span class="n">13</span><span class="chip">Skin &amp; Coat</span></div>
+      <h3>Talking buttons</h3>
+      <p class="frame">First frame: <em>top-down on the floor, a paw pressing a big round button.</em></p>
+      <dl>
+        <dt>Film</dt><dd>Record "strip" on a recordable button (about $10). Phone overhead. The dog presses it, you hand over the strip. Only for dogs that already use buttons, or will.</dd>
+        <dt>Why now</dt><dd>"He asks for it himself" is the strongest taste proof there is, and the overhead floor shot is new to the board.</dd>
+      </dl>
+      <p class="ex"><a href="https://www.facebook.com/ads/library/?id=1092120836635347">Example: dog on a button board</a> <span class="src">· FluentPet, from Sep 23, 2026</span></p>
+    </article>
+
+    <article class="card">
+      <div class="top"><span class="n">14</span><span class="chip">Skin &amp; Coat</span></div>
+      <h3>Overhead morning counter</h3>
+      <p class="frame">First frame: <em>straight down on the kitchen counter: coffee, the tin, a bowl.</em></p>
+      <dl>
+        <dt>Film</dt><dd>Phone on a shelf pointing down. 15 seconds of the morning: coffee poured, tin opened, strip out, and the dog's nose comes into frame for it.</dd>
+        <dt>Why now</dt><dd>Calm and satisfying next to the loud holiday ads. Keep the dog's nose in shot so it is not the hand-and-tin look we already overuse.</dd>
+      </dl>
+      <p class="ex"><a href="https://www.facebook.com/ads/library/?id=1590375722671958">Example: overhead bowl prep with a picky dog</a> <span class="src">· So Yummy (The Farmer's Dog), live since Aug 25, 2026</span></p>
+    </article>
+
+  </div>
+</section>
+
+<section>
+  <div class="eyebrow">4 · Waiting on your yes</div>
+  <h2>What I would add to the board</h2>
+  <p>One video per format, under the product it fits. Nothing is on the live board yet. Formats 9 and 10 need a TikTok clip picked and checked first, since no paid ad shows them.</p>
+  <div class="tbl">
+    <table>
+      <thead><tr><th>#</th><th>Section</th><th>Format</th><th>Clip to add</th><th>Caption for creators</th></tr></thead>
+      <tbody>
+        <tr><td>01</td><td>Film these first</td><td>Dog opens his present</td><td class="mono">Meta 1441700077125413</td><td>Wrap the tin, let your dog open it.</td></tr>
+        <tr><td>02</td><td>Film these first</td><td>Gift reaction</td><td class="mono">Meta 1824029285146276</td><td>Give a tin to a dog friend, film their face.</td></tr>
+        <tr><td>03</td><td>Bone &amp; Joint</td><td>Pet cam check-in</td><td class="mono">Meta 937362172566018</td><td>Start on your pet cam, end at home with the strip.</td></tr>
+        <tr><td>04</td><td>Bone &amp; Joint</td><td>Guess his age</td><td class="mono">Meta 1370559044405753</td><td>Show him moving, make them guess, reveal at the end.</td></tr>
+        <tr><td>05</td><td>Bone &amp; Joint</td><td>Fridge calendar streak</td><td class="mono">Meta 1016911480811074</td><td>An X every morning. Show the full page.</td></tr>
+        <tr><td>06</td><td>Bone &amp; Joint</td><td>Holiday card photo shoot</td><td class="mono">Meta 1298492968904808</td><td>Try for the holiday card photo. Pay him in strips.</td></tr>
+        <tr><td>07</td><td>Fresh Breath</td><td>Text thread</td><td class="mono">Meta 1611021180133300</td><td>Screen-record a real text about his breath.</td></tr>
+        <tr><td>08</td><td>Fresh Breath</td><td>Expectation vs reality</td><td class="mono">Meta 915150424657345</td><td>The calm dog you pictured, then the real one.</td></tr>
+        <tr><td>09</td><td>Fresh Breath</td><td>Shake the tin</td><td class="mono">TikTok, to pick</td><td>Phone on the floor. Shake the tin. Wait.</td></tr>
+        <tr><td>10</td><td>Fresh Breath</td><td>Interview your dog</td><td class="mono">TikTok, to pick</td><td>Mic to his face. Three questions.</td></tr>
+        <tr><td>11</td><td>Skin &amp; Coat</td><td>Lint roller close-up</td><td class="mono">Meta 2172727743296843</td><td>Get close on the fur after a cuddle.</td></tr>
+        <tr><td>12</td><td>Skin &amp; Coat</td><td>Side by side race</td><td class="mono">Meta 1629947181593982</td><td>Pill vs strip, side by side, stopwatch in shot.</td></tr>
+        <tr><td>13</td><td>Skin &amp; Coat</td><td>Talking buttons</td><td class="mono">Meta 1092120836635347</td><td>He presses the button, he gets the strip.</td></tr>
+        <tr><td>14</td><td>Skin &amp; Coat</td><td>Overhead morning counter</td><td class="mono">Meta 1590375722671958</td><td>Phone overhead, morning routine, his nose in frame.</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p class="note">Before upload, each clip gets the phone check frame by frame (no studio shots, graphics or AI). Two on the list carry risk: 03 uses screen footage, and 05's example is a 90-day follow, so the creator version must stay a streak and never a before and after.</p>
+</section>
+
+<section>
+  <div class="eyebrow">Skipped</div>
+  <h2>Looked at and left out</h2>
+  <ul class="tight">
+    <li>Petcube dog ads: AI-made people and dogs.</li>
+    <li>Long vet and parasite advertorials (Tratez, Dr. Lena Kovač, Smart Dog Health): a doctor talking over b-roll, the look we are cutting.</li>
+    <li>Uproot Clean grooming glove clips: too close to "groom with me", already on the board.</li>
+    <li>PupGum by the Christmas tree with a dog kiss: too close to the kiss recoil already on the board.</li>
+    <li>Personalized mugs, ornaments and pajamas for dog owners: product close-ups, not a format a strip can copy.</li>
+  </ul>
+</section>
+</div>
