@@ -1,0 +1,285 @@
+<title>Ice &amp; Gold Creator Formats</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=Figtree:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: one reading column, a numbers table up top, then a grid of format cards, then the board list. */
+:root{
+  --bg:#F3F4F6; --surface:#FFFFFF; --ink:#15171C; --muted:#5B6170; --line:#DDE0E6;
+  --gold:#946616; --gold-soft:#F4E9D3; --good:#1F7A4D; --bad:#B23A2E;
+  --display:"Bricolage Grotesque", "Segoe UI", system-ui, sans-serif;
+  --body:"Figtree", "Segoe UI", system-ui, sans-serif;
+  --mono:"JetBrains Mono", ui-monospace, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#111318; --surface:#1A1D24; --ink:#ECEDF0; --muted:#A2A7B3; --line:#2C303A;
+  --gold:#E3B65A; --gold-soft:#2E2618; --good:#5BC28D; --bad:#F08A7E; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#111318; --surface:#1A1D24; --ink:#ECEDF0; --muted:#A2A7B3; --line:#2C303A;
+  --gold:#E3B65A; --gold-soft:#2E2618; --good:#5BC28D; --bad:#F08A7E; color-scheme:dark}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 var(--body)}
+.wrap{max-width:1080px;margin:0 auto;padding-block:40px 72px;padding-left:max(16px, env(safe-area-inset-left, 0px));padding-right:max(16px, env(safe-area-inset-right, 0px));display:grid;gap:48px}
+h1,h2,h3{font-family:var(--display);text-wrap:balance;margin:0;line-height:1.15}
+h1{font-size:clamp(30px,5vw,46px);font-weight:700}
+h2{font-size:26px;font-weight:700}
+h3{font-size:19px;font-weight:700}
+p{margin:0;max-width:68ch}
+.eyebrow{font:500 12px/1 var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--gold)}
+header{display:grid;gap:14px}
+.lede{font-size:18px;color:var(--muted)}
+section{display:grid;gap:18px}
+.note{font-size:14px;color:var(--muted)}
+.tbl{overflow-x:auto;background:var(--surface);border:1px solid var(--line);border-radius:10px}
+table{border-collapse:collapse;width:100%;min-width:640px;font-size:15px}
+th,td{text-align:left;padding:10px 14px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font:500 12px var(--mono);letter-spacing:.05em;text-transform:uppercase;color:var(--muted)}
+tr:last-child td{border-bottom:0}
+td.n{font-family:var(--mono);font-variant-numeric:tabular-nums;white-space:nowrap}
+.pos{color:var(--good)} .neg{color:var(--bad)}
+.over{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}
+.over div{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:14px 16px;display:grid;gap:4px}
+.over b{font-family:var(--display);font-size:17px}
+.over span{font-size:14px;color:var(--muted)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(310px,1fr));gap:16px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:18px 18px 16px;display:grid;gap:10px;align-content:start;min-width:0}
+.card .top{display:flex;justify-content:space-between;align-items:baseline;gap:10px}
+.num{font:500 13px var(--mono);color:var(--gold)}
+.tag{font:500 11px var(--mono);letter-spacing:.04em;text-transform:uppercase;background:var(--gold-soft);color:var(--gold);padding:3px 8px;border-radius:99px;white-space:nowrap}
+.frame{font-size:14px;border-left:3px solid var(--gold);padding-left:10px;color:var(--ink)}
+.frame em{font-style:normal;font:500 11px var(--mono);letter-spacing:.05em;text-transform:uppercase;color:var(--muted);display:block}
+dl{margin:0;display:grid;gap:8px;font-size:14.5px}
+dt{font:500 11px var(--mono);letter-spacing:.05em;text-transform:uppercase;color:var(--muted)}
+dd{margin:0}
+a{color:var(--gold);text-underline-offset:2px}
+a:focus-visible{outline:2px solid var(--gold);outline-offset:2px;border-radius:2px}
+.board td:first-child{font-family:var(--mono);color:var(--gold)}
+.foot{font-size:13px;color:var(--muted);display:grid;gap:6px}
+</style>
+
+<div class="wrap">
+<header>
+  <div class="eyebrow">Ice &amp; Gold · TRYBE creator board · BFCM 2026</div>
+  <h1>13 new ways to film Ice &amp; Gold</h1>
+  <p class="lede">Our creator videos all look the same: a face talking to the phone, or a hand holding a chain up to the lens. Meta counts those as one ad. These 13 formats each look different from the first frame, and one person with a phone can film every one of them.</p>
+</header>
+
+<section>
+  <div class="eyebrow">1 · Our own account, last 60 days (Aug 25 to Oct 23)</div>
+  <h2>What sold, and what didn't</h2>
+  <p class="note">Meta spend. Orders and sales from Triple Whale (last platform click). Video ads only.</p>
+  <div class="tbl"><table>
+    <thead><tr><th>Group</th><th>Videos</th><th>Spend</th><th>Orders</th><th>Sales</th><th>Sales ÷ spend</th></tr></thead>
+    <tbody>
+      <tr><td>TRYBE creators</td><td class="n">119</td><td class="n">$4,461</td><td class="n">6</td><td class="n">$702</td><td class="n neg">0.16x</td></tr>
+      <tr><td>Adeola (partnership videos)</td><td class="n">21</td><td class="n">$2,539</td><td class="n">15</td><td class="n">$2,322</td><td class="n">0.91x</td></tr>
+      <tr><td>"How to buy gold jewelry" explainer</td><td class="n">3</td><td class="n">$748</td><td class="n">5</td><td class="n">$687</td><td class="n">0.92x</td></tr>
+      <tr><td>Everything else (founder, packing, product page)</td><td class="n">21</td><td class="n">$1,393</td><td class="n">1</td><td class="n">$483</td><td class="n neg">0.35x</td></tr>
+    </tbody>
+  </table></div>
+
+  <h3>The five winners and what they look like</h3>
+  <div class="tbl"><table>
+    <thead><tr><th>Ad</th><th>Format</th><th>Spend</th><th>Orders</th><th>Sales</th><th>Stops the scroll</th></tr></thead>
+    <tbody>
+      <tr><td>Adeola Gold Link Set (partnership, copy)</td><td>Real woman wearing the full set, selfie, talking to camera</td><td class="n">$151</td><td class="n">7</td><td class="n pos">$1,235</td><td class="n">32%</td></tr>
+      <tr><td>How to buy gold jewelry (copy)</td><td>Buyer's guide explainer (best hook in the account)</td><td class="n">$202</td><td class="n">5</td><td class="n pos">$687</td><td class="n pos">48%</td></tr>
+      <tr><td>Adeola New July (copy)</td><td>Selfie talking head, set on</td><td class="n">$726</td><td class="n">2</td><td class="n">$229</td><td class="n">28%</td></tr>
+      <tr><td>Terrica Thomas, Mixed Metal Link Earrings</td><td>TRYBE earring try-on, ear close-up</td><td class="n">$111</td><td class="n">2</td><td class="n">$295</td><td class="n">42%</td></tr>
+      <tr><td>Me showing Cuban (office, copy)</td><td>Hand shows the chain at a desk</td><td class="n">$70</td><td class="n">1</td><td class="n">$483</td><td class="n">23%</td></tr>
+    </tbody>
+  </table></div>
+  <p class="note">"Stops the scroll" = 3-second views ÷ impressions. The 30 new videos launched Oct 20 to 21 use the same four looks below.</p>
+
+  <h3>Overused: stop filming these four looks</h3>
+  <div class="over">
+    <div><b>Face selfie, talking</b><span>Adeola and most TRYBE videos. Close on the face, chain barely in frame.</span></div>
+    <div><b>Chain held up to the lens</b><span>A hand dangles the piece in front of the camera. In almost every batch.</span></div>
+    <div><b>Ear close-up</b><span>Earring try-ons, all shot from the same side angle.</span></div>
+    <div><b>Product on a prop</b><span>On a car hood, a plant, tomatoes, a box. No person, no story.</span></div>
+  </div>
+  <p class="note">Missing completely: men. One men's chain video in 60 days (6mm rope chain, $134, 0 orders), and no gift moment at all, even though BFCM is a gifting season.</p>
+</section>
+
+<section>
+  <div class="eyebrow">2 · The 13 formats</div>
+  <h2>Film these for gifting season</h2>
+  <p class="note">Every example is a real ad from the Meta Ad Library, still running after months (brands keep paying for what sells). Not our brand, but the shot works. Take the idea and film it with Ice &amp; Gold.</p>
+
+  <div class="grid">
+
+  <article class="card">
+    <div class="top"><span class="num">01</span><span class="tag">Any piece</span></div>
+    <h3>Reply to the comment</h3>
+    <p class="frame"><em>First frame</em>A comment bubble on screen, creator outside in bright daylight, chest up.</p>
+    <dl>
+      <dt>How to film</dt><dd>Use the app's reply-to-comment sticker ("Does it turn your neck green?"), step outside, and show the clasp and back of a piece you've worn for weeks.</dd>
+      <dt>Example</dt><dd><a href="https://www.facebook.com/ads/library/?id=2172851686901748">LCJ Shop, running since May 28</a> · also <a href="https://www.facebook.com/ads/library/?id=968141449463248">ZERNO Cuban</a></dd>
+      <dt>Why Ice &amp; Gold</dt><dd>"Will it turn green" is the buyer's first fear. Fela's "won't turn my skin green" search ad already won the argument in stills.</dd>
+    </dl>
+  </article>
+
+  <article class="card">
+    <div class="top"><span class="num">02</span><span class="tag">Gold Link Set</span></div>
+    <h3>Everywhere I wore it</h3>
+    <p class="frame"><em>First frame</em>A woman 45+ at a real event with one big word on screen: CHURCH.</p>
+    <dl>
+      <dt>How to film</dt><dd>Five 2-second clips in five places (church, work, dinner, the gym, holding the grandbaby), one word label each, same set in every clip.</dd>
+      <dt>Example</dt><dd><a href="https://www.facebook.com/ads/library/?id=1764742414884087">MyLove MyTreasure, running since Jul 22</a></dd>
+      <dt>Why Ice &amp; Gold</dt><dd>Women 45+ are over half our spend. It shows "every day" without saying waterproof, which Fela doesn't want pushed.</dd>
+    </dl>
+  </article>
+
+  <article class="card">
+    <div class="top"><span class="num">03</span><span class="tag">6mm Cuban</span></div>
+    <h3>Hidden camera gift</h3>
+    <p class="frame"><em>First frame</em>A wide, still living room shot from a shelf. Nobody looks at the camera.</p>
+    <dl>
+      <dt>How to film</dt><dd>Prop the phone on a shelf, press record, and hand your husband or dad the box. Keep the real reaction, add one line of text.</dd>
+      <dt>Example</dt><dd><a href="https://www.facebook.com/ads/library/?id=1827871331450675">PrayerSong, running since Dec 2025</a> · <a href="https://www.facebook.com/ads/library/?id=515059118018253">Cherish These, since Oct 2024</a></dd>
+      <dt>Why Ice &amp; Gold</dt><dd>Puts men's chains in front of the women who buy them. The reaction is the proof.</dd>
+    </dl>
+  </article>
+
+  <article class="card">
+    <div class="top"><span class="num">04</span><span class="tag">Lariat Heart Set</span></div>
+    <h3>Two-person skit</h3>
+    <p class="frame"><em>First frame</em>Two people in one shot, a caption bubble over their heads.</p>
+    <dl>
+      <dt>How to film</dt><dd>Phone on a tripod, two family members act out "Mom said she doesn't want anything this year", ending with her opening the box.</dd>
+      <dt>Example</dt><dd><a href="https://www.facebook.com/ads/library/?id=1335186535479801">Cherish These, running since Jun 17</a></dd>
+      <dt>Why Ice &amp; Gold</dt><dd>A gift story told by two people, not one face. Fits daughters buying for mom.</dd>
+    </dl>
+  </article>
+
+  <article class="card">
+    <div class="top"><span class="num">05</span><span class="tag">Rope chain</span></div>
+    <h3>Dad puts it on his son</h3>
+    <p class="frame"><em>First frame</em>A quiet hallway or mirror, dad behind his son, hands at the clasp.</p>
+    <dl>
+      <dt>How to film</dt><dd>Phone on a shelf, no talking to camera. Dad fastens his son's first chain before a big day. One caption: "His first real chain."</dd>
+      <dt>Example</dt><dd><a href="https://www.facebook.com/ads/library/?id=1536020871566376">Cherish These, running since May 15</a></dd>
+      <dt>Why Ice &amp; Gold</dt><dd>Men's chains as a family moment, a gift a parent can picture giving.</dd>
+    </dl>
+  </article>
+
+  <article class="card">
+    <div class="top"><span class="num">06</span><span class="tag">Gold Letter Pendant</span></div>
+    <h3>Neck shot, no face</h3>
+    <p class="frame"><em>First frame</em>Tight on a man's collar and chest, the pendant in the middle. Face out of frame.</p>
+    <dl>
+      <dt>How to film</dt><dd>She films his neck while he talks off camera about the initial she picked (his, or a kid's). The chain is the star, not his face.</dd>
+      <dt>Example</dt><dd><a href="https://www.facebook.com/ads/library/?id=1350786648885182">Ethan T, running since Dec 2023</a></dd>
+      <dt>Why Ice &amp; Gold</dt><dd>The $89 letter pendant on a man, a personal gift without a name engraving we can't offer.</dd>
+    </dl>
+  </article>
+
+  <article class="card">
+    <div class="top"><span class="num">07</span><span class="tag">Cuban + rope</span></div>
+    <h3>Podcast table: rate the chains</h3>
+    <p class="frame"><em>First frame</em>Two people at a table with a mic, chains laid out between them.</p>
+    <dl>
+      <dt>How to film</dt><dd>Phone on a tripod facing a table, two friends rate four pieces 1 to 10 and argue about which one they'd gift.</dd>
+      <dt>Example</dt><dd><a href="https://www.facebook.com/ads/library/?id=1950661502255165">JAXXON, running since Jun 27</a></dd>
+      <dt>Why Ice &amp; Gold</dt><dd>A men's format that shows several pieces at once and sounds like talk, not an ad.</dd>
+    </dl>
+  </article>
+
+  <article class="card">
+    <div class="top"><span class="num">08</span><span class="tag">Any chain</span></div>
+    <h3>Walk up and ask</h3>
+    <p class="frame"><em>First frame</em>A stranger in a busy public place, handheld, the question on screen.</p>
+    <dl>
+      <dt>How to film</dt><dd>Ask people at a mall or a game "What would you pay for this?" Film their guesses, then show the real price.</dd>
+      <dt>Example</dt><dd><a href="https://www.facebook.com/ads/library/?id=1073914602481069">Craftd, running since Jun 3</a></dd>
+      <dt>Why Ice &amp; Gold</dt><dd>Real people guessing high is price proof. Nothing on the account looks like a street.</dd>
+    </dl>
+  </article>
+
+  <article class="card">
+    <div class="top"><span class="num">09</span><span class="tag">Pick Any 4 · $150</span></div>
+    <h3>Pick 4 for my people</h3>
+    <p class="frame"><em>First frame</em>Straight down on a tray of gold pieces and four open boxes.</p>
+    <dl>
+      <dt>How to film</dt><dd>Phone overhead, hands only. Pick one piece each for mom, sister, best friend and "one for me", and say who each is for.</dd>
+      <dt>Example</dt><dd><a href="https://www.facebook.com/ads/library/?id=1002059234191272">Fran &amp; Co., running since May 2024</a></dd>
+      <dt>Why Ice &amp; Gold</dt><dd>Turns the Pick Any 4 for $150 offer (live to Dec 31) into a gift list in one shot.</dd>
+    </dl>
+  </article>
+
+  <article class="card">
+    <div class="top"><span class="num">10</span><span class="tag">Compass Pendant</span></div>
+    <h3>Writing the card</h3>
+    <p class="frame"><em>First frame</em>Over the shoulder at a kitchen table, a pen mid-word on a gift card.</p>
+    <dl>
+      <dt>How to film</dt><dd>Film from behind your shoulder as you write the note that goes in the box, read it out in your own voice, then close the lid.</dd>
+      <dt>Example</dt><dd><a href="https://www.facebook.com/ads/library/?id=1133078088824179">Worthy Always, running since Sep 2025</a></dd>
+      <dt>Why Ice &amp; Gold</dt><dd>Adds the feeling a gift needs, with no face on camera and no talking head.</dd>
+    </dl>
+  </article>
+
+  <article class="card">
+    <div class="top"><span class="num">11</span><span class="tag">Any piece</span></div>
+    <h3>Old chain vs this one</h3>
+    <p class="frame"><em>First frame</em>Two chains side by side on a white plate, extreme close-up on both clasps.</p>
+    <dl>
+      <dt>How to film</dt><dd>Put a faded plated chain you already own next to your Ice &amp; Gold piece, macro on the clasps, then the backs.</dd>
+      <dt>Example</dt><dd><a href="https://www.facebook.com/ads/library/?id=951082907505494">Different Drips, running since Apr 2</a> (same hook, film it as the side-by-side)</dd>
+      <dt>Why Ice &amp; Gold</dt><dd>Our new "plated goes at the clasp first" line, shown instead of said. Say "18K gold over stainless steel".</dd>
+    </dl>
+  </article>
+
+  <article class="card">
+    <div class="top"><span class="num">12</span><span class="tag">Gold Link Set</span></div>
+    <h3>Unboxing in the dark</h3>
+    <p class="frame"><em>First frame</em>A black box on a dark table, one lamp, hands only, 45 degree angle.</p>
+    <dl>
+      <dt>How to film</dt><dd>Lights off except one lamp, no talking. Slow lid lift, lift the piece so it catches the light, real sound only.</dd>
+      <dt>Example</dt><dd><a href="https://www.facebook.com/ads/library/?id=1159152065747014">Diamond club miami, since Nov 2025</a> · <a href="https://www.facebook.com/ads/library/?id=1705799437296652">Buckley Belts, since Jul 10</a></dd>
+      <dt>Why Ice &amp; Gold</dt><dd>Shows the box they'll get to give, and the gold looks expensive in low light.</dd>
+    </dl>
+  </article>
+
+  <article class="card">
+    <div class="top"><span class="num">13</span><span class="tag">Water Drop</span></div>
+    <h3>Grandma's jewelry box</h3>
+    <p class="frame"><em>First frame</em>An old jewelry box open on a dresser, a family photo beside it.</p>
+    <dl>
+      <dt>How to film</dt><dd>Open the box of pieces passed down to you, tell one short story, then add the new piece you're giving your daughter.</dd>
+      <dt>Example</dt><dd><a href="https://www.facebook.com/ads/library/?id=1343745834537563">Jordan Roth, running since Jun 25</a></dd>
+      <dt>Why Ice &amp; Gold</dt><dd>Speaks to women 55 to 65+, our best buyers, and frames gold as something to pass on.</dd>
+    </dl>
+  </article>
+
+  </div>
+</section>
+
+<section>
+  <div class="eyebrow">3 · Waiting on your yes</div>
+  <h2>Exactly what I would add to the board</h2>
+  <p class="note">Nothing is on the live board yet. On a yes, these 15 go on the Ice &amp; Gold board in this order, each under its product, with the caption shown. Atria is out of credits, so the outside videos go in as uploads.</p>
+  <div class="tbl board"><table>
+    <thead><tr><th>#</th><th>Product</th><th>Video</th><th>Caption on the board</th></tr></thead>
+    <tbody>
+      <tr><td>1</td><td>Gold Link Set</td><td>Our ad: Adeola Gold Link Set (partnership, copy)</td><td>Our best seller. Wear the whole set, then try a new format below.</td></tr>
+      <tr><td>2</td><td>Any piece</td><td>Our ad: How to buy gold jewelry (copy)</td><td>Our best hook. Teach first, sell second.</td></tr>
+      <tr><td>3</td><td>6mm Cuban</td><td><a href="https://www.facebook.com/ads/library/?id=1827871331450675">PrayerSong 1827871331450675</a></td><td>Hidden camera gift</td></tr>
+      <tr><td>4</td><td>Pick Any 4</td><td><a href="https://www.facebook.com/ads/library/?id=1002059234191272">Fran &amp; Co. 1002059234191272</a></td><td>Pick 4 for my people</td></tr>
+      <tr><td>5</td><td>Any piece</td><td><a href="https://www.facebook.com/ads/library/?id=2172851686901748">LCJ Shop 2172851686901748</a></td><td>Reply to the comment</td></tr>
+      <tr><td>6</td><td>Gold Link Set</td><td><a href="https://www.facebook.com/ads/library/?id=1764742414884087">MyLove MyTreasure 1764742414884087</a></td><td>Everywhere I wore it</td></tr>
+      <tr><td>7</td><td>Gold Letter Pendant</td><td><a href="https://www.facebook.com/ads/library/?id=1350786648885182">Ethan T 1350786648885182</a></td><td>Neck shot, no face</td></tr>
+      <tr><td>8</td><td>Lariat Heart Set</td><td><a href="https://www.facebook.com/ads/library/?id=1335186535479801">Cherish These 1335186535479801</a></td><td>Two-person skit</td></tr>
+      <tr><td>9</td><td>Cuban + rope</td><td><a href="https://www.facebook.com/ads/library/?id=1950661502255165">JAXXON 1950661502255165</a></td><td>Podcast table: rate the chains</td></tr>
+      <tr><td>10</td><td>Rope chain</td><td><a href="https://www.facebook.com/ads/library/?id=1536020871566376">Cherish These 1536020871566376</a></td><td>Dad puts it on his son</td></tr>
+      <tr><td>11</td><td>Any chain</td><td><a href="https://www.facebook.com/ads/library/?id=1073914602481069">Craftd 1073914602481069</a></td><td>Walk up and ask</td></tr>
+      <tr><td>12</td><td>Compass Pendant</td><td><a href="https://www.facebook.com/ads/library/?id=1133078088824179">Worthy Always 1133078088824179</a></td><td>Writing the card</td></tr>
+      <tr><td>13</td><td>Any piece</td><td><a href="https://www.facebook.com/ads/library/?id=951082907505494">Different Drips 951082907505494</a></td><td>Old chain vs this one</td></tr>
+      <tr><td>14</td><td>Gold Link Set</td><td><a href="https://www.facebook.com/ads/library/?id=1159152065747014">Diamond club miami 1159152065747014</a></td><td>Unboxing in the dark</td></tr>
+      <tr><td>15</td><td>Water Drop</td><td><a href="https://www.facebook.com/ads/library/?id=1343745834537563">Jordan Roth 1343745834537563</a></td><td>Grandma's jewelry box</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<footer class="foot">
+  <p>Say it right: "18K gold over stainless steel" (never "plated" for us). Offer = Pick Any 4 for $150 or the free gift over $250, named as "a free gift". Gift wrap is a $19.99 add-on with no name card. Returns are 14 days. No discount codes.</p>
+  <p>Sources: Locus (Meta spend + Triple Whale orders, pulled Oct 24). Outside examples: public Meta Ad Library, US, active video ads that started before mid July. Atria and TikTok trend pulls were skipped today (Atria out of credits).</p>
+</footer>
+</div>
