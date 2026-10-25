@@ -1,0 +1,421 @@
+<title>Q5 Command Center</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;700;800&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: one sticky bar (title, countdown, brand tabs), then a wide single column. Overview = one row per brand. Brand tab = deal strip, phase board with a season timeline, then asks / angles / KPIs / check-in. */
+:root{
+  --bg:#eef1f4; --panel:#ffffff; --ink:#152033; --muted:#5d6878; --line:#d9dee6; --soft:#f5f7fa;
+  --accent:#1d6b4f; --accent-soft:#e1f0e9;
+  --ok:#1d7a4c; --ok-soft:#ddf2e6; --warn:#a86300; --warn-soft:#fbefd9; --bad:#b4312a; --bad-soft:#f8e1df; --idle:#7a8494; --idle-soft:#eceff3;
+  --display:"Archivo","Helvetica Neue",Arial,sans-serif; --body:"IBM Plex Sans","Segoe UI",system-ui,sans-serif; --mono:"IBM Plex Mono",ui-monospace,Consolas,monospace;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#0f141c; --panel:#171e29; --ink:#e6ebf2; --muted:#9aa5b4; --line:#2a3443; --soft:#1c2430;
+  --accent:#4fbf8f; --accent-soft:#183428;
+  --ok:#5fcf93; --ok-soft:#173326; --warn:#f0b04d; --warn-soft:#3a2b12; --bad:#f07a71; --bad-soft:#3d1b19; --idle:#8a94a3; --idle-soft:#232b37; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0f141c; --panel:#171e29; --ink:#e6ebf2; --muted:#9aa5b4; --line:#2a3443; --soft:#1c2430;
+  --accent:#4fbf8f; --accent-soft:#183428;
+  --ok:#5fcf93; --ok-soft:#173326; --warn:#f0b04d; --warn-soft:#3a2b12; --bad:#f07a71; --bad-soft:#3d1b19; --idle:#8a94a3; --idle-soft:#232b37; color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--ink);font-family:var(--body);font-size:14px;line-height:1.45}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--panel)}
+.wrap{max-width:1180px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+header{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--panel);border-bottom:1px solid var(--line)}
+.top{display:flex;align-items:center;justify-content:space-between;gap:12px;padding-block:12px 8px;flex-wrap:wrap}
+h1{font-family:var(--display);font-weight:800;font-size:22px;letter-spacing:-.01em;margin:0}
+h1 small{font-family:var(--body);font-weight:500;font-size:13px;color:var(--muted);margin-left:8px;letter-spacing:0}
+.count{display:flex;gap:14px;font-family:var(--mono);font-size:12px;color:var(--muted);flex-wrap:wrap}
+.count b{font-family:var(--display);font-size:18px;color:var(--ink);font-weight:700;margin-right:4px}
+.tabs{display:flex;gap:2px;overflow-x:auto;scrollbar-width:none;padding-bottom:0}
+.tabs::-webkit-scrollbar{display:none}
+.tab{appearance:none;border:0;background:none;color:var(--muted);font:600 13px var(--body);padding:9px 12px;border-bottom:3px solid transparent;cursor:pointer;white-space:nowrap;display:flex;align-items:center;gap:6px}
+.tab:hover{color:var(--ink)}
+.tab[aria-selected="true"]{color:var(--ink);border-bottom-color:var(--accent)}
+.tab:focus-visible,.btn:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--idle)}
+.dot.ok{background:var(--ok)}.dot.warn{background:var(--warn)}.dot.bad{background:var(--bad)}
+main{padding-block:18px 60px;display:grid;gap:18px}
+section.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:16px;min-width:0}
+h2{font-family:var(--display);font-size:16px;font-weight:700;margin:0 0 10px;text-wrap:balance}
+h3{font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin:0 0 8px}
+.muted{color:var(--muted)}
+.chip{display:inline-flex;align-items:center;gap:5px;font-size:12px;font-weight:600;padding:2px 8px;border-radius:99px;white-space:nowrap}
+.chip.ok{background:var(--ok-soft);color:var(--ok)}.chip.warn{background:var(--warn-soft);color:var(--warn)}.chip.bad{background:var(--bad-soft);color:var(--bad)}.chip.idle{background:var(--idle-soft);color:var(--idle)}
+.bar{height:8px;background:var(--idle-soft);border-radius:99px;overflow:hidden;display:flex}
+.bar i{display:block;height:100%}
+.bar .made{background:var(--accent)}.bar .appr{background:var(--ok)}
+.num{font-family:var(--mono);font-variant-numeric:tabular-nums}
+.btn{appearance:none;border:1px solid var(--line);background:var(--panel);color:var(--ink);font:600 13px var(--body);padding:6px 12px;border-radius:7px;cursor:pointer}
+.btn:hover{background:var(--soft)}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--panel)}
+.btn.small{padding:3px 9px;font-size:12px}
+a{color:var(--accent)}
+
+/* overview */
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;color:var(--muted);margin-bottom:10px}
+.legend span{display:flex;align-items:center;gap:6px}
+.legend i{width:14px;height:8px;border-radius:3px;display:inline-block}
+.brandrow{display:grid;grid-template-columns:170px 1fr 230px 120px;gap:14px;align-items:center;padding:12px 4px;border-top:1px solid var(--line);cursor:pointer}
+.brandrow:first-of-type{border-top:0}
+.brandrow:hover{background:var(--soft)}
+.brandrow .name{font-family:var(--display);font-weight:700;font-size:15px}
+.brandrow .who{font-size:12px;color:var(--muted)}
+.brandrow .next{font-size:13px;min-width:0}
+.brandrow .next b{display:block;font-weight:600}
+.pcount{font-size:12px;color:var(--muted);margin-top:4px}
+.headline{font-size:13px;margin-top:4px;color:var(--ink)}
+.totals{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+.tot{padding:4px 0}
+.tot .v{font-family:var(--display);font-size:26px;font-weight:800}
+.tot .l{font-size:12px;color:var(--muted)}
+
+/* brand page */
+.bhead{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;align-items:flex-start}
+.bhead .title{font-family:var(--display);font-size:26px;font-weight:800;margin:0}
+.bhead p{margin:4px 0 0;max-width:70ch}
+.facts{display:flex;gap:18px;flex-wrap:wrap;font-size:13px;margin-top:10px}
+.facts div span{display:block;font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em}
+.phases{display:grid;gap:0}
+.ph{display:grid;grid-template-columns:minmax(150px,1.2fr) minmax(220px,2fr) 150px 120px 60px;gap:12px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}
+.ph:first-child{border-top:0}
+.ph .pn{font-weight:600}
+.ph .pd{font-family:var(--mono);font-size:12px;color:var(--muted)}
+.ph .offer{font-size:13px;min-width:0}
+.lock{font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.05em;margin-right:6px}
+.lock.yes{color:var(--ok)}.lock.no{color:var(--warn)}
+.ph .nums{font-size:12px}
+.ph .nums .num{font-size:13px}
+.note{font-size:12px;color:var(--muted);grid-column:1/-1;margin-top:-4px}
+.links{display:flex;flex-wrap:wrap;gap:6px 12px;font-size:12px}
+
+/* timeline */
+.tl{position:relative;margin-top:6px;overflow-x:auto}
+.tlin{position:relative;min-width:720px;padding-top:22px}
+.tlrow{position:relative;height:22px;margin:3px 0}
+.tlbar{position:absolute;top:3px;height:16px;border-radius:4px;font-size:11px;line-height:16px;padding:0 6px;white-space:nowrap;overflow:hidden;color:var(--panel);cursor:default}
+.tlbar.ok{background:var(--ok)}.tlbar.warn{background:var(--warn)}.tlbar.bad{background:var(--bad)}.tlbar.idle{background:var(--idle)}
+.tlm{position:absolute;top:0;font-size:11px;color:var(--muted);font-family:var(--mono);border-left:1px solid var(--line);height:100%;padding-left:4px}
+.tltoday{position:absolute;top:0;bottom:0;border-left:2px solid var(--bad);z-index:2}
+.tltoday span{position:absolute;top:0;left:4px;font-size:11px;color:var(--bad);font-weight:600}
+.tip{position:fixed;z-index:30;background:var(--ink);color:var(--panel);font-size:12px;padding:8px 10px;border-radius:7px;max-width:280px;pointer-events:none}
+
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+.asks{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.asks li{display:flex;gap:10px;align-items:flex-start;font-size:13px}
+.asks input{margin-top:3px;width:16px;height:16px;accent-color:var(--accent)}
+.asks .who{font-weight:600}
+.asks .due{font-family:var(--mono);font-size:11px;color:var(--muted);margin-left:4px}
+.asks li.done span{text-decoration:line-through;color:var(--muted)}
+.angles{display:grid;gap:10px}
+.angle{padding-left:10px;border-left:3px solid var(--accent-soft)}
+.angle b{display:block;font-size:13px}
+.angle span{font-size:13px;color:var(--muted)}
+.kpis{width:100%;border-collapse:collapse;font-size:13px}
+.kpis th{text-align:left;font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);font-weight:600;padding:6px 8px 6px 0;border-bottom:1px solid var(--line)}
+.kpis td{padding:7px 8px 7px 0;border-bottom:1px solid var(--line);vertical-align:top}
+.tablewrap{overflow-x:auto}
+.msg{white-space:pre-wrap;font-size:13px;background:var(--soft);border:1px solid var(--line);border-radius:8px;padding:12px;max-height:420px;overflow:auto}
+textarea,input[type=text],input[type=number],input[type=date],select{width:100%;font:13px var(--body);color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:7px;padding:7px 9px}
+textarea{min-height:120px;resize:vertical}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.status{font-size:12px;color:var(--muted)}
+.empty{padding:30px;text-align:center;color:var(--muted)}
+
+/* modal (bottom sheet on phones) */
+.scrim{position:fixed;inset:0;background:rgba(10,15,25,.45);z-index:40;display:flex;align-items:center;justify-content:center;padding:16px}
+.sheet{background:var(--panel);border-radius:12px;width:min(520px,100%);max-height:90vh;overflow:auto;padding:18px;display:grid;gap:12px}
+.sheet label{display:grid;gap:4px;font-size:12px;color:var(--muted);font-weight:600}
+.f4{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--ink);color:var(--panel);padding:8px 14px;border-radius:8px;font-size:13px;z-index:50}
+
+@media (max-width:820px){
+  header{position:static}
+  h1{font-size:19px}
+  h1 small{display:block;margin:2px 0 0}
+  .count{gap:4px 12px;font-size:11px}
+  .count b{font-size:15px}
+  .brandrow{grid-template-columns:1fr;gap:6px}
+  .ph{grid-template-columns:1fr auto;gap:6px 12px}
+  .ph .nums{grid-column:1/-1}
+  .ph .offer{grid-column:1/-1}
+  .grid2{grid-template-columns:1fr}
+  .totals{grid-template-columns:repeat(2,1fr)}
+  .scrim{align-items:flex-end;padding:0}
+  .sheet{border-radius:14px 14px 0 0;padding-bottom:calc(18px + env(safe-area-inset-bottom,0px))}
+}
+@media (prefers-reduced-motion:no-preference){.tab,.btn,.brandrow{transition:background .12s,color .12s}}
+</style>
+
+<header>
+  <div class="wrap">
+    <div class="top">
+      <h1>Q5 Command Center <small id="today"></small></h1>
+      <div class="count" id="count"></div>
+    </div>
+    <nav class="tabs" id="tabs" role="tablist" aria-label="Brands"></nav>
+  </div>
+</header>
+<main class="wrap" id="main">
+  <section class="card empty" id="loading">Loading the season plan. Every brand, every phase, every ad count shows here once it loads.</section>
+</main>
+
+<script>
+(() => {
+const TODAY = new Date(); TODAY.setHours(0,0,0,0);
+const BF = new Date(2026,10,27);
+const S = { db:null, brands:{}, phases:[], asks:[], tab:"overview", canWrite:true };
+const $ = (s, el=document) => el.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const d = s => { if(!s) return null; const [y,m,dd] = s.split("-").map(Number); return new Date(y,m-1,dd); };
+const fmt = s => { const x = d(s); return x ? x.toLocaleDateString("en-US",{month:"short",day:"numeric"}) : ""; };
+const days = (a,b) => Math.round((b-a)/86400000);
+
+function tabsFromHash(){ const h = (location.hash||"").slice(1); return h || "overview"; }
+S.tab = tabsFromHash();
+try { const t = localStorage.getItem("q5tab"); if(!location.hash && t) S.tab = t; } catch(e){}
+
+$("#today").textContent = TODAY.toLocaleDateString("en-US",{weekday:"short",month:"short",day:"numeric"});
+
+// ---------- status logic ----------
+function phaseState(p){
+  const planned = +p.planned||0, made = +p.made||0, appr = +p.approved||0;
+  const live = d(p.live), done = d(p.doneBy), end = d(p.end) || live;
+  if (p.skip) return {k:"idle", t:"Not running"};
+  if (end && TODAY > end) return {k:"idle", t:"Over"};
+  if (planned === 0) return {k:"idle", t:"No ads planned"};
+  const lnch = +p.launched||0;
+  if (live && TODAY >= live) return lnch >= planned ? {k:"ok", t:"Live"} : {k:"bad", t:"Should be live"};
+  if (appr >= planned && planned) return {k:"ok", t:"Ready"};
+  if (done && TODAY > done && made < planned) return {k:"bad", t:"Late"};
+  if (done && TODAY > done && appr < planned) return {k:"bad", t:"Approval late"};
+  if (!p.locked && done && days(TODAY,done) <= 7) return {k:"bad", t:"Offer not locked"};
+  if (made >= planned) return {k:"warn", t:"Needs approval"};
+  if (done && days(TODAY,done) <= 7) return {k:"warn", t:"Due in "+Math.max(0,days(TODAY,done))+"d"};
+  if (!p.locked) return {k:"warn", t:"Offer not locked"};
+  return {k:"ok", t:"On track"};
+}
+function brandPhases(id){ return S.phases.filter(p => p.brand === id).sort((a,b)=>(a.order||0)-(b.order||0)); }
+function brandState(id){
+  const b = S.brands[id]; if (b && b.paused) return {k:"idle", t:"Paused"};
+  const ps = brandPhases(id).map(phaseState);
+  if (ps.some(s=>s.k==="bad")) return {k:"bad", t:"Behind"};
+  if (ps.some(s=>s.k==="warn")) return {k:"warn", t:"Watch"};
+  if (!ps.length) return {k:"idle", t:"No plan yet"};
+  return {k:"ok", t:"On track"};
+}
+function sums(list){ return list.filter(p=>!p.skip).reduce((a,p)=>({planned:a.planned+(+p.planned||0),made:a.made+(+p.made||0),approved:a.approved+(+p.approved||0),launched:a.launched+(+p.launched||0)}),{planned:0,made:0,approved:0,launched:0}); }
+function nextDue(id){
+  const open = brandPhases(id).filter(p => !p.skip && (+p.approved||0) < (+p.planned||0) && d(p.doneBy));
+  open.sort((a,b)=>d(a.doneBy)-d(b.doneBy));
+  return open[0];
+}
+function bar(s){ const pl = Math.max(1,s.planned); return `<div class="bar" title="${s.approved} approved, ${s.made} made, ${s.planned} planned"><i class="appr" style="width:${Math.min(100,s.approved/pl*100)}%"></i><i class="made" style="width:${Math.max(0,Math.min(100,(s.made-s.approved)/pl*100))}%"></i></div>`; }
+
+// ---------- render ----------
+function brandIds(){ return Object.keys(S.brands).sort((a,b)=>(S.brands[a].order||0)-(S.brands[b].order||0)); }
+function renderTabs(){
+  const ids = brandIds();
+  const t = [["overview","All brands",null], ...ids.map(id=>[id,S.brands[id].name,brandState(id).k]), ["checkins","Check-in messages",null]];
+  $("#tabs").innerHTML = t.map(([id,label,k]) => `<button class="tab" role="tab" data-tab="${id}" aria-selected="${S.tab===id}">${k?`<span class="dot ${k}"></span>`:""}${esc(label)}</button>`).join("");
+  const all = sums(S.phases.filter(p => !(S.brands[p.brand]||{}).paused));
+  const toBF = days(TODAY,BF);
+  $("#count").innerHTML = `<span><b>${toBF>0?toBF:0}</b>days to Black Friday</span><span><b>${all.made}</b>of ${all.planned} ads made</span><span><b>${all.approved}</b>approved</span>`;
+}
+function render(){
+  renderTabs();
+  const m = $("#main");
+  if (S.tab === "overview") m.innerHTML = overview();
+  else if (S.tab === "checkins") m.innerHTML = checkins();
+  else if (S.brands[S.tab]) m.innerHTML = brandPage(S.tab);
+  else { S.tab = "overview"; m.innerHTML = overview(); }
+}
+
+function overview(){
+  const ids = brandIds();
+  if (!ids.length) return `<section class="card empty">No brands yet. Claude fills this in from the season plan.</section>`;
+  const act = ids.filter(id=>!S.brands[id].paused);
+  const all = sums(S.phases.filter(p=>act.includes(p.brand)));
+  const late = S.phases.filter(p=>act.includes(p.brand) && phaseState(p).k==="bad").length;
+  const openAsks = S.asks.filter(a=>!a.done && act.includes(a.brand)).length;
+  const rows = ids.map(id => {
+    const b = S.brands[id], st = brandState(id), s = sums(brandPhases(id)), n = nextDue(id);
+    return `<div class="brandrow" data-go="${id}" role="button" tabindex="0">
+      <div><div class="name">${esc(b.name)}</div><div class="who">${esc(b.strategist||"No strategist set")}</div></div>
+      <div style="min-width:0">${bar(s)}<div class="pcount"><span class="num">${s.made}</span> of <span class="num">${s.planned}</span> made, <span class="num">${s.approved}</span> approved, <span class="num">${s.launched}</span> live</div><div class="headline">${esc(b.headline||"")}</div></div>
+      <div class="next">${n?`<b>Next: ${esc(n.name)}</b><span class="muted">done by ${fmt(n.doneBy)}, live ${fmt(n.live)}</span>`:`<span class="muted">${b.paused?"Paused":"Nothing due"}</span>`}</div>
+      <div><span class="chip ${st.k}">${st.t}</span></div>
+    </div>`;
+  }).join("");
+  return `<section class="card"><div class="totals">
+      <div class="tot"><div class="v num">${all.planned}</div><div class="l">ads planned, active brands</div></div>
+      <div class="tot"><div class="v num">${all.made}</div><div class="l">made</div></div>
+      <div class="tot"><div class="v num">${late}</div><div class="l">phases late or blocked</div></div>
+      <div class="tot"><div class="v num">${openAsks}</div><div class="l">open asks</div></div></div></section>
+    <section class="card"><h2>Every brand</h2>
+      <div class="legend"><span><i style="background:var(--ok)"></i>approved</span><span><i style="background:var(--accent)"></i>made, not approved</span><span><i style="background:var(--idle-soft)"></i>still to make</span><span>Click a brand to open it</span></div>
+      ${rows}</section>
+    ${seasonCard()}`;
+}
+
+function seasonCard(){
+  const g = S.brands._season; // optional
+  return `<section class="card"><h2>The season in order</h2><div class="tablewrap"><table class="kpis"><thead><tr><th>Window</th><th>What it is</th><th>Rule of thumb</th></tr></thead><tbody>
+  <tr><td class="num">Now to Nov 16</td><td>Giveaways and list build</td><td>Grow the email/SMS list. Leads are the KPI, not sales.</td></tr>
+  <tr><td class="num">Nov 1 to 25</td><td>Early Black Friday / Early Bird</td><td>Small offer or gift with purchase. Never the real BF deal.</td></tr>
+  <tr><td class="num">Nov 24 to 26</td><td>Early access</td><td>List only, email + SMS. 0 to 4 ads.</td></tr>
+  <tr><td class="num">Nov 27 to 29</td><td>Black Friday weekend</td><td>Biggest batch. Deal named in big type on every ad.</td></tr>
+  <tr><td class="num">Nov 30</td><td>Cyber Monday</td><td>About a quarter of the BF batch. Last call.</td></tr>
+  <tr><td class="num">Dec 1 to 18</td><td>Gifting and order by Christmas</td><td>Gift angle plus the ship cutoff date.</td></tr>
+  <tr><td class="num">Dec 17 to 24</td><td>Gift cards</td><td>Only if the store sells gift cards.</td></tr>
+  <tr><td class="num">Dec 26 to 31</td><td>Run-back / after Christmas</td><td>Gift money, returns, self-gift.</td></tr>
+  <tr><td class="num">Jan</td><td>New Year</td><td>New gear, new season, launches.</td></tr>
+  <tr><td class="num">Feb 1 to 14</td><td>Valentine's</td><td>Only for brands that sell gifts for partners.</td></tr>
+  </tbody></table></div><p class="muted" style="margin:10px 0 0">Done by = live date minus 10 days. Ads must be approved by then so they can be loaded.</p></section>`;
+}
+
+function timeline(list){
+  const start = new Date(2026,9,15), end = new Date(2027,1,20), span = days(start,end);
+  const pos = x => Math.max(0,Math.min(100, days(start,x)/span*100));
+  const months = [];
+  for (let m = new Date(2026,10,1); m <= end; m = new Date(m.getFullYear(), m.getMonth()+1, 1)) months.push(m);
+  const rows = list.filter(p=>d(p.live)).map(p => {
+    const a = d(p.live), b = d(p.end) || a, st = phaseState(p);
+    const left = pos(a), w = Math.max(1.2, pos(new Date(b.getTime()+86400000)) - left);
+    const tip = `${p.name}: live ${fmt(p.live)}${p.end&&p.end!==p.live?" to "+fmt(p.end):""}. ${p.offer||"Offer not set"}. ${+p.made||0} of ${+p.planned||0} made. ${st.t}.`;
+    return `<div class="tlrow"><div class="tlbar ${st.k}" style="left:${left}%;width:${w}%" data-tip="${esc(tip)}">${esc(p.name)}</div></div>`;
+  }).join("");
+  return `<div class="tl"><div class="tlin">${months.map(m=>`<div class="tlm" style="left:${pos(m)}%">${m.toLocaleDateString("en-US",{month:"short"})}</div>`).join("")}<div class="tltoday" style="left:${pos(TODAY)}%"><span>Today</span></div>${rows}</div></div>`;
+}
+
+function brandPage(id){
+  const b = S.brands[id], list = brandPhases(id), s = sums(list), st = brandState(id);
+  const asks = S.asks.filter(a=>a.brand===id).sort((x,y)=>(x.done-y.done)||String(x.due||"9").localeCompare(String(y.due||"9")));
+  const ph = list.map(p => {
+    const k = phaseState(p);
+    const links = (p.links||[]).map(l=>`<a href="${esc(l.url)}" target="_blank" rel="noopener">${esc(l.label)}</a>`).join("");
+    return `<div class="ph">
+      <div><div class="pn">${esc(p.name)}</div><div class="pd">live ${fmt(p.live)}${p.end&&p.end!==p.live?" to "+fmt(p.end):""}${p.doneBy?` · done by ${fmt(p.doneBy)}`:""}</div></div>
+      <div class="offer"><span class="lock ${p.locked?"yes":"no"}">${p.locked?"Locked":"Not locked"}</span>${esc(p.offer||"No offer set")}</div>
+      <div class="nums">${bar({planned:+p.planned||0,made:+p.made||0,approved:+p.approved||0})}<div style="margin-top:4px"><span class="num">${+p.made||0}</span>/<span class="num">${+p.planned||0}</span> made · <span class="num">${+p.approved||0}</span> ok · <span class="num">${+p.launched||0}</span> live</div></div>
+      <div><span class="chip ${k.k}">${k.t}</span></div>
+      <div>${S.canWrite?`<button class="btn small" data-edit="${esc(p._id)}">Edit</button>`:""}</div>
+      ${(p.note||links)?`<div class="note">${esc(p.note||"")} ${links?`<span class="links">${links}</span>`:""}</div>`:""}
+    </div>`;
+  }).join("");
+  const kp = (b.kpis||[]).map(k=>`<tr><td>${esc(k.what)}</td><td class="num">${esc(k.count??"")}</td><td class="num">${esc(k.due?fmt(k.due):"")}</td></tr>`).join("");
+  const ang = (b.angles||[]).map(a=>`<div class="angle"><b>${esc(a.name)}</b><span>${esc(a.line||"")}</span>${a.example?` <a href="${esc(a.example)}" target="_blank" rel="noopener">See examples</a>`:""}</div>`).join("");
+  const blinks = (b.links||[]).map(l=>`<a href="${esc(l.url)}" target="_blank" rel="noopener">${esc(l.label)}</a>`).join("");
+  return `<section class="card"><div class="bhead"><div style="min-width:0"><p class="title">${esc(b.name)}</p><p>${esc(b.headline||"")}</p>
+      <div class="facts"><div><span>Strategist</span>${esc(b.strategist||"Not set")}</div><div><span>Team chat</span>${esc(b.channel||"")}</div><div><span>Ad goal</span>${esc(b.goal||"")}</div><div><span>Ads</span><span class="num" style="display:inline;font-size:13px;color:var(--ink);text-transform:none;letter-spacing:0">${s.made}/${s.planned} made, ${s.approved} approved</span></div></div></div>
+      <div><span class="chip ${st.k}">${st.t}</span></div></div>
+      ${blinks?`<div class="links" style="margin-top:12px">${blinks}</div>`:""}</section>
+    <section class="card"><h2>Every phase, every deal</h2>${timeline(list)}<div class="phases" style="margin-top:12px">${ph||`<div class="empty">No phases yet.</div>`}</div></section>
+    <div class="grid2">
+      <section class="card"><h2>Waiting on</h2>${asks.length?`<ul class="asks">${asks.map(a=>`<li class="${a.done?"done":""}"><input type="checkbox" id="ask-${esc(a._id)}" data-ask="${esc(a._id)}" ${a.done?"checked":""} ${S.canWrite?"":"disabled"} aria-label="Done"><span><span class="who">${esc(a.who)}:</span> ${esc(a.text)}${a.due?`<span class="due">by ${fmt(a.due)}</span>`:""}</span></li>`).join("")}</ul>`:`<p class="muted">Nothing waiting.</p>`}
+        ${S.canWrite?`<div class="row" style="margin-top:12px"><button class="btn small" data-addask="${id}">Add an ask</button></div>`:""}</section>
+      <section class="card"><h2>Angles we are running</h2><div class="angles">${ang||`<p class="muted">No angles set.</p>`}</div></section>
+    </div>
+    <section class="card"><h2>Targets for ${esc(b.strategist||"the strategist")}</h2>${kp?`<div class="tablewrap"><table class="kpis"><thead><tr><th>Deliver</th><th>How many</th><th>By</th></tr></thead><tbody>${kp}</tbody></table></div>`:`<p class="muted">No targets yet.</p>`}</section>
+    <section class="card"><h2>Check-in message for ${esc(b.channel||"the team chat")}</h2>${b.checkin?`<div class="msg" id="msg-${id}">${esc(b.checkin)}</div><div class="row" style="margin-top:10px"><button class="btn primary" data-copy="${id}">Copy message</button><span class="status">${b.sent?"Sent "+esc(b.sent):"Not sent yet"}</span></div>`:`<p class="muted">No message yet.</p>`}
+      <h3 style="margin-top:16px">Their answers</h3>
+      <textarea id="reply-${id}" data-reply="${id}" placeholder="Paste the strategist's reply here so everyone sees it" ${S.canWrite?"":"disabled"}>${esc(b.reply||"")}</textarea>
+      <div class="status" id="replystat-${id}">${b.replyAt?"Saved "+esc(b.replyAt):""}</div></section>`;
+}
+
+function checkins(){
+  const ids = brandIds().filter(id=>S.brands[id].checkin);
+  if (!ids.length) return `<section class="card empty">No check-in messages yet.</section>`;
+  return ids.map(id => { const b = S.brands[id]; return `<section class="card"><div class="row" style="justify-content:space-between"><h2 style="margin:0">${esc(b.name)} <span class="muted" style="font-weight:500;font-size:13px">${esc(b.channel||"")} · ${esc(b.strategist||"")}</span></h2><span class="chip ${b.reply?"ok":(b.sent?"warn":"idle")}">${b.reply?"Answered":(b.sent?"Waiting on answer":"Not sent")}</span></div><div class="msg" style="margin-top:10px" id="msg-${id}">${esc(b.checkin)}</div><div class="row" style="margin-top:10px"><button class="btn primary" data-copy="${id}">Copy message</button><button class="btn" data-go="${id}">Open ${esc(b.name)}</button></div></section>`; }).join("");
+}
+
+// ---------- interactions ----------
+function toast(t){ const el = document.createElement("div"); el.className="toast"; el.textContent=t; document.body.appendChild(el); setTimeout(()=>el.remove(),2200); }
+function go(id){ S.tab = id; try{localStorage.setItem("q5tab",id)}catch(e){} if (/^[A-Za-z0-9._~-]+$/.test(id)) history.replaceState(null,"","#"+id); render(); window.scrollTo(0,0); }
+document.addEventListener("click", async e => {
+  const t = e.target.closest("[data-tab],[data-go],[data-copy],[data-edit],[data-addask]");
+  if (!t) return;
+  if (t.dataset.tab) return go(t.dataset.tab);
+  if (t.dataset.go) return go(t.dataset.go);
+  if (t.dataset.copy) {
+    const txt = S.brands[t.dataset.copy].checkin;
+    try { await navigator.clipboard.writeText(txt); toast("Copied. Paste it in "+(S.brands[t.dataset.copy].channel||"Slack")); }
+    catch(err){ const r = document.createRange(); r.selectNodeContents($("#msg-"+t.dataset.copy)); const s = getSelection(); s.removeAllRanges(); s.addRange(r); toast("Selected. Press Ctrl+C to copy"); }
+    return;
+  }
+  if (t.dataset.edit) return editPhase(t.dataset.edit);
+  if (t.dataset.addask) return addAsk(t.dataset.addask);
+});
+document.addEventListener("keydown", e => { if (e.key==="Enter" && e.target.matches(".brandrow")) go(e.target.dataset.go); if (e.key==="Escape") closeSheet(); });
+document.addEventListener("change", async e => {
+  if (e.target.dataset.ask && S.db) {
+    const id = e.target.dataset.ask;
+    try { await S.db.doc("asks/"+id).update({done:e.target.checked, doneAt:new Date().toISOString().slice(0,10)}); }
+    catch(err){ toast("Could not save. You may have view-only access."); e.target.checked=!e.target.checked; }
+  }
+});
+let replyTimer = null;
+document.addEventListener("input", e => {
+  if (!e.target.dataset.reply || !S.db) return;
+  const id = e.target.dataset.reply, val = e.target.value;
+  clearTimeout(replyTimer);
+  replyTimer = setTimeout(async () => {
+    try { await S.db.doc("brands/"+id).update({reply:val, replyAt:new Date().toLocaleString("en-US",{month:"short",day:"numeric",hour:"numeric",minute:"2-digit"})}); const st = $("#replystat-"+id); if (st) st.textContent = "Saved"; }
+    catch(err){ toast("Could not save the reply."); }
+  }, 900);
+});
+
+let sheetEl = null;
+function closeSheet(){ if (sheetEl) { sheetEl.remove(); sheetEl = null; } }
+function sheet(html, onSave){
+  closeSheet();
+  sheetEl = document.createElement("div"); sheetEl.className = "scrim";
+  sheetEl.innerHTML = `<form class="sheet" id="sheetform">${html}<div class="row" style="justify-content:flex-end"><button type="button" class="btn" id="sheetcancel">Cancel</button><button type="submit" class="btn primary">Save</button></div></form>`;
+  document.body.appendChild(sheetEl);
+  sheetEl.addEventListener("click", e => { if (e.target === sheetEl || e.target.id === "sheetcancel") closeSheet(); });
+  $("#sheetform").addEventListener("submit", async e => { e.preventDefault(); const f = new FormData(e.target); try { await onSave(f); closeSheet(); toast("Saved"); } catch(err){ toast("Could not save. You may have view-only access."); } });
+  const first = sheetEl.querySelector("input,textarea"); if (first) first.focus();
+}
+function editPhase(pid){
+  const p = S.phases.find(x=>x._id===pid); if (!p) return;
+  sheet(`<h2 style="margin:0">${esc(S.brands[p.brand].name)}: ${esc(p.name)}</h2>
+    <div class="f4"><label>Planned<input type="number" min="0" name="planned" id="f-planned" value="${+p.planned||0}"></label><label>Made<input type="number" min="0" name="made" id="f-made" value="${+p.made||0}"></label><label>Approved<input type="number" min="0" name="approved" id="f-approved" value="${+p.approved||0}"></label><label>Live<input type="number" min="0" name="launched" id="f-launched" value="${+p.launched||0}"></label></div>
+    <label>Offer<input type="text" name="offer" id="f-offer" value="${esc(p.offer||"")}"></label>
+    <label style="display:flex;gap:8px;align-items:center;font-size:13px;color:var(--ink)"><input type="checkbox" name="locked" id="f-locked" ${p.locked?"checked":""} style="width:16px;height:16px"> Offer is locked (it is on the client's website or the client confirmed it)</label>
+    <div class="f4" style="grid-template-columns:1fr 1fr 1fr"><label>Live from<input type="date" name="live" id="f-live" value="${esc(p.live||"")}"></label><label>Live to<input type="date" name="end" id="f-end" value="${esc(p.end||"")}"></label><label>Done by<input type="date" name="doneBy" id="f-doneby" value="${esc(p.doneBy||"")}"></label></div>
+    <label>Note<textarea name="note" id="f-note" style="min-height:70px">${esc(p.note||"")}</textarea></label>`,
+  async f => {
+    await S.db.doc("phases/"+pid).update({planned:+f.get("planned")||0, made:+f.get("made")||0, approved:+f.get("approved")||0, launched:+f.get("launched")||0, offer:f.get("offer"), locked:f.get("locked")==="on", live:f.get("live"), end:f.get("end"), doneBy:f.get("doneBy"), note:f.get("note"), updated:new Date().toISOString().slice(0,10)});
+  });
+}
+function addAsk(bid){
+  sheet(`<h2 style="margin:0">New ask for ${esc(S.brands[bid].name)}</h2>
+    <label>Who has to do it<input type="text" name="who" id="f-who" placeholder="Ahsan, Noma, the client, Cole"></label>
+    <label>What<input type="text" name="text" id="f-text"></label>
+    <label>By<input type="date" name="due" id="f-due"></label>`,
+  async f => { if (!f.get("text")) throw new Error("empty"); await S.db.collection("asks").add({brand:bid, who:f.get("who")||"Team", text:f.get("text"), due:f.get("due")||"", done:false}); });
+}
+
+// tooltips
+let tipEl = null;
+document.addEventListener("mouseover", e => { const t = e.target.closest("[data-tip]"); if (!t) return; tipEl = tipEl || Object.assign(document.createElement("div"),{className:"tip"}); tipEl.textContent = t.dataset.tip; document.body.appendChild(tipEl); });
+document.addEventListener("mousemove", e => { if (tipEl && tipEl.isConnected) { tipEl.style.left = Math.min(innerWidth-300, e.clientX+12)+"px"; tipEl.style.top = (e.clientY+14)+"px"; } });
+document.addEventListener("mouseout", e => { if (e.target.closest("[data-tip]") && tipEl) tipEl.remove(); });
+window.addEventListener("hashchange", () => { S.tab = tabsFromHash(); render(); });
+
+// ---------- data ----------
+(async () => {
+  const db = await window.claude?.use?.("db");
+  if (!db) { $("#main").innerHTML = `<section class="card empty">Sign in to claude.ai to see the season plan.</section>`; return; }
+  S.db = db;
+  try { const user = await window.claude.use("user"); const w = user?.can ? await user.can("data.write") : null; if (w === false) S.canWrite = false; } catch(e){}
+  let got = 0;
+  const done = () => { if (++got >= 3) render(); else if (got > 3) render(); };
+  const firstOrRender = (() => { const seen = new Set(); return k => { if (seen.has(k)) render(); else { seen.add(k); if (seen.size === 3) render(); } }; })();
+  db.collection("brands").onSnapshot(s => { S.brands = {}; s.docs.forEach(x => { if (x.id !== "_season") S.brands[x.id] = x.data(); }); firstOrRender("b"); }, () => {});
+  db.collection("phases").onSnapshot(s => { S.phases = s.docs.map(x => ({...x.data(), _id:x.id})); firstOrRender("p"); }, () => {});
+  db.collection("asks").onSnapshot(s => { S.asks = s.docs.map(x => ({...x.data(), _id:x.id})); firstOrRender("a"); }, () => {});
+})();
+})();
+</script>
