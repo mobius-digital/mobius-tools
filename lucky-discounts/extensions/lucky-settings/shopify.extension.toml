@@ -1,0 +1,17 @@
+api_version = "2026-07"
+
+[[extensions]]
+name = "t:name"
+description = "t:description"
+handle = "lucky-settings"
+uid = "2e0b431b-70f1-6b78-0b6c-0278112a3f2c687668a5"
+type = "ui_extension"
+
+  # The settings block on Shopify's own discount page for "Lucky club ladder"
+  [[extensions.targeting]]
+  module = "./src/Settings.jsx"
+  target = "admin.discount-details.function-settings.render"
+
+  [[extensions.metafields]]
+  namespace = "$app"
+  key = "function-configuration"
