@@ -1,0 +1,26 @@
+# Lucky Discounts: holds the BFCM 2026 club ladder discount function for
+# Lucky Golf (lucky-wedges). Custom distribution, one store. See
+# extensions/lucky-tiers/src/cart_lines_discounts_generate_run.js.
+
+client_id = "9de1d6279963de29c2cfd8ae31855b4a"
+name = "lucky-discounts"
+application_url = "https://shopify.dev/apps/default-app-home"
+embedded = true
+
+[build]
+automatically_update_urls_on_dev = true
+
+[webhooks]
+api_version = "2026-07"
+
+[access_scopes]
+scopes = "write_discounts"
+
+[auth]
+redirect_urls = [ "https://shopify.dev/apps/default-app-home/api/auth" ]
+
+[discount.metafields.app.function-configuration]
+type = "json"
+name = "Club ladder"
+access.admin = "merchant_read_write"
+access.storefront = "none"
