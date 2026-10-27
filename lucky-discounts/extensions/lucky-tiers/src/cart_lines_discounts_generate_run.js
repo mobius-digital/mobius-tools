@@ -13,7 +13,7 @@ import {DiscountClass, ProductDiscountSelectionStrategy} from '../generated/api'
  *
  * Clubs = products tagged "club" (Carver 02, Eclipse Blade/Mallet, Stryker).
  * Products tagged "bf-gift" (towel, divot tool) go to $0 when the cart holds
- * at least one club, so a gift line can never count toward a tier.
+ * giftMinClubs clubs; a gift line never counts toward a tier.
  */
 
 const DEFAULT_CONFIG = {
@@ -22,6 +22,8 @@ const DEFAULT_CONFIG = {
     {minClubs: 3, amountOff: 100},
   ],
   freeGifts: true,
+  // LUCKYMAIL keeps 1 (gift with any club); list, BF and CM discounts set 2 (Cole 2026-10-26: stock is 600/400, no reorder)
+  giftMinClubs: 1,
 };
 
 /**
@@ -68,7 +70,7 @@ export function cartLinesDiscountsGenerateRun(input) {
     });
   }
 
-  if (config.freeGifts && giftLines.length) {
+  if (config.freeGifts && giftLines.length && clubs >= config.giftMinClubs) {
     candidates.push({
       message: 'Free with your club',
       targets: giftLines.map((line) => ({cartLine: {id: line.id}})),
