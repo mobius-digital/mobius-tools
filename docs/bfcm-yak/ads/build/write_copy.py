@@ -1,69 +1,89 @@
-"""copy.json beside each phase's PNGs: headline, primary, description, format, lane. Yak voice: a hockey guy talking."""
+"""copy.json beside each phase's PNGs. Rule (Oct 29): headline <= 32 chars and IS the deal; primary line 1 = deal + dates,
+then one line in Yak's voice (a hockey guy talking). Also marks each ad NEW / CHANGED for the review page."""
 import json, os
 HERE = os.path.dirname(os.path.abspath(__file__)); OUT = os.path.join(HERE, "..", "out")
+EB1 = "Early Black Friday: free $30 Player Beanie with any $79 hoodie, Nov 5 to 25."
+BF1 = "Black Friday: any 2 hoodies or joggers $129, any 3 for $179, Nov 27 to 30."
+CO1 = "Black Friday Locker Room Clean-Out: outlet pieces up to 80% off, Nov 27 to 30."
+XM1 = "Order by Dec 17 for Christmas: Yak hoodies $79, joggers $99, standard shipping."
+TZ1 = "Join the list for the first look at the 2027 lids on Jan 5, before the stores."
 
-EB = {  # Early Black Friday, Nov 5 to 25. Any hoodie $79, free $30 Player Beanie.
- "E01": ("AI scene", "Rink at 6am", "Free $30 beanie with any hoodie", "6am ice time. The barn is colder than the ice and the coffee's from a machine. Grab any Playmaker or Breakaway hoodie before Black Friday and the Player Beanie's on us.", "Early Black Friday, Nov 5 to 25"),
- "E02": ("AI scene", "Pond at golden hour", "Pond's open. Beanie's free.", "First weekend the pond holds is the best weekend of the year. Any Yak hoodie, $79, and we throw in the $30 Player Beanie. Get it before Black Friday.", "Early Black Friday, Nov 5 to 25"),
- "E03": ("AI scene", "Locker stall tape", "Free beanie with any hoodie", "Every stall gets a strip of tape with a name on it. This one says free beanie. Any hoodie, $79, Player Beanie rides along. Ends Nov 25.", "Hoodies $79. Beanie free."),
- "E04": ("AI scene", "Frost type, the stands", "Colder in the stands", "Whoever built the stands at your rink never sat in them. Hoodie $79, and the double-knit Player Beanie comes free through Nov 25.", "Early Black Friday deal"),
- "E05": ("AI scene", "Kids outside the arena", "Youth is $79 too", "Youth hoodies cost the same as adult, so the free beanie works for the whole bench. Any Playmaker or Breakaway, Nov 5 to 25.", "Free beanie, kid sizes too"),
- "E06": ("Personality", "FREE spelled in hockey tape", "Free beanie. Any hoodie.", "That's the deal. Buy any Yak hoodie before Black Friday and the $30 Player Beanie is free. No code, it just shows up in the box.", "Early Black Friday, Nov 5 to 25"),
- "E07": ("Personality", "Scoreboard", "Hoodie 79. Beanie 0.", "Final score. Any hoodie is $79 and the Player Beanie costs you nothing through Nov 25.", "Early Black Friday"),
- "E08": ("Personality", "Official game sheet", "Paying for your own lid: 5 minutes", "Penalties on the sheet this month: hoodie without a beanie, waiting till Black Friday. Any hoodie, $79, free Player Beanie through Nov 25.", "Ref: the yak"),
- "E09": ("Personality", "Group chat: Safety Meeting", "Yak's doing free lids", "The boys found out. Any hoodie, $79, and the $30 Player Beanie is free till Nov 25. Don't tell Steph.", "Early Black Friday"),
- "E10": ("Personality", "Terrible teeth, amazing flow", "Terrible teeth. Amazing flow.", "Yaks are tough, relentless and never cold. Neither are you in a Yak hoodie and a free Player Beanie. Any hoodie, $79, through Nov 25.", "Can't stop the yak"),
- "E11": ("Clean deal", "Product pair on warm grey", "Any hoodie. Free beanie.", "Playmaker or Breakaway, $79. The Player Beanie, $30, free with it until Nov 25.", "Early Black Friday"),
- "E12": ("Clean deal", "The color rack", "13 colors. 1 free beanie.", "Pick your color from 13 Playmakers. The Player Beanie comes free with any hoodie through Nov 25.", "Hoodies $79"),
- "E13": ("Clean deal", "Beanie on maroon", "$30 beanie. On us.", "Double-layer rib knit, grey or white, made in Minnesota. Free with any $79 hoodie through Nov 25.", "Early Black Friday"),
- "E14": ("Clean deal", "Playmaker vs Breakaway", "Pick one. Beanie either way.", "Playmaker: 3-piece hood, zip phone pocket, 13 colors. Breakaway: soft face fleece, UPF 50. Both $79, both come with a free Player Beanie through Nov 25.", "Early Black Friday"),
- "E15": ("Clean deal", "Swing tag", "$79 + a free $30 beanie", "That's $109 of gear for $79. Any hoodie, Nov 5 to 25.", "Early Black Friday"),
+# id: (lane, format, headline, voice line, description, status)   status: "" kept as is / "changed" / "new"
+EB = {
+ "E01": ("AI scene", "Rink at 6am", "Free $30 beanie with any hoodie", "6am ice. The barn's colder than the ice and the coffee's from a machine.", "Early Black Friday", "changed"),
+ "E02": ("AI scene", "Pond at golden hour", "Any hoodie $79 + a free beanie", "First weekend the pond holds is the best weekend of the year.", "Nov 5 to 25", "changed"),
+ "E04": ("AI scene", "Frost type, the stands", "Free $30 beanie with any hoodie", "Whoever built the stands at your rink never sat in them.", "Early Black Friday", "changed"),
+ "E05": ("AI scene", "Kids outside the arena", "Free beanie, kid sizes too", "Youth hoodies are the same $79 as adult, so the whole bench gets one.", "Youth or adult, Nov 5 to 25", "changed"),
+ "E06": ("Personality", "FREE in hockey tape", "Free $30 beanie. Any hoodie.", "That's the deal. No code, it just shows up in the box.", "Early Black Friday", "changed"),
+ "E07": ("Personality", "Scoreboard", "Hoodie 79. Beanie 0.", "Final score. The beanie costs you nothing.", "Early Black Friday", ""),
+ "E08": ("Personality", "Game sheet", "Free beanie with any hoodie", "Penalties this month: hoodie without a beanie, waiting till Black Friday.", "Ref: the yak", "changed"),
+ "E11": ("Clean deal", "Product pair on warm grey", "Any hoodie. Free $30 beanie.", "Playmaker or Breakaway, your pick.", "Early Black Friday", "changed"),
+ "E12": ("Clean deal", "The color rack", "13 colors. 1 free $30 beanie.", "Pick your color. The beanie rides along.", "Nov 5 to 25", "changed"),
+ "E13": ("Clean deal", "Beanie on maroon", "$30 beanie. On us.", "Double-layer rib knit, made in Minnesota, grey or white.", "Early Black Friday", "changed"),
+ "E15": ("Clean deal", "Swing tag", "$109 of gear for $79", "Hoodie plus the $30 Player Beanie, one price.", "Early Black Friday", "changed"),
+ "E16": ("Personality", "FREE knitted from the beanie's rib", "Free $30 beanie. Any hoodie.", "3x1 rib, double layer, made in Minnesota. Free with any hoodie.", "Early Black Friday", "new"),
+ "E17": ("Clean deal", "$109 taped over, $79 in marker", "$109 of gear. You pay $79.", "Hoodie $79 plus the $30 Player Beanie. Tape says what it says.", "Early Black Friday", "new"),
+ "E18": ("Personality", "FREE BEANIE carved in ice", "Free beanie with any hoodie", "Carved it in the ice so nobody misses it.", "Nov 5 to 25", "new"),
+ "E19": ("Personality", "Tackle-twill jersey lettering", "Free beanie with any $79 hoodie", "Stitched it like a jersey number. That's how serious we are.", "Early Black Friday", "new"),
+ "E20": ("Personality", "The early yak", "The early yak gets the beanie", "Order before Black Friday and the lid's on us.", "Free with any hoodie", "new"),
+ "E21": ("Clean deal", "Last call", "Free beanie ends Nov 25", "Last call. After Wednesday night it's just a hoodie.", "Early Black Friday", "new"),
+ "E22": ("Personality", "Order confirmation email", "Player Beanie $30. Yours: FREE.", "This is what your order email looks like this month.", "Early Black Friday", "new"),
+ "E23": ("Personality", "Lock screen notification", "Free $30 beanie with any hoodie", "Even Mom knows about it.", "Early Black Friday", "new"),
+ "E24": ("AI scene", "Night rink, fire pit", "Free $30 beanie with any hoodie", "Neighborhood rink, string lights, somebody's dad running the fire.", "Early Black Friday", "new"),
+ "E25": ("AI scene", "Arena lot at dawn", "Free beanie with any $79 hoodie", "Truck's warm, bags are in the bed, ice is at 6.", "Early Black Friday", "new"),
+ "E26": ("Personality", "Protect the flow", "Free $30 beanie. Save the flow.", "Yaks have terrible teeth and amazing flow. Cover it.", "Early Black Friday", "new"),
 }
-BF = {  # Black Friday, Nov 27 to 30. Any 2 for $129, any 3 for $179, clean-out up to 80% off outlet.
- "B01": ("AI scene", "Kids in the arena lobby", "One for each kid. 2 for $129.", "Youth and adult are the same price, so the Pair covers both kids. Any 2 hoodies or joggers, $129, Black Friday weekend.", "Black Friday, Nov 27 to 30"),
- "B02": ("AI scene", "Tournament hotel hallway", "The Pair: 2 for $129", "Saturday and Sunday at the barn, one hoodie each. Any 2 hoodies or joggers, $129, youth or adult.", "Black Friday weekend"),
- "B03": ("AI scene", "Main Street, Black Friday night", "2 for $129. 3 for $179.", "Black Friday at Yak. Any 2 hoodies or joggers for $129, any 3 for $179. Mix colors, sizes, youth and adult.", "Nov 27 to 30"),
- "B04": ("AI scene", "Frozen lake, pond tournament", "Hat Trick: any 3 for $179", "Three pieces, one price. Hoodies, joggers, any mix. $179 this weekend only.", "Black Friday, Nov 27 to 30"),
- "B05": ("AI scene", "Garage at 5am", "Any 3 for $179", "Both kids and whoever drives. Three hoodies or joggers for $179 this weekend.", "Black Friday weekend"),
- "B06": ("AI scene", "Outdoor rink, snowstorm", "Black Friday: 2 for $129", "Any 2 hoodies or joggers $129, any 3 $179. Built for nights like this one.", "Nov 27 to 30"),
- "B07": ("AI scene", "Early Bird pond, Black Friday stamp", "Pond's open. 2 for $129.", "The Early Black Friday pond ad with the weekend price on it. Any 2 for $129, any 3 for $179.", "Black Friday weekend"),
- "B08": ("Personality", "Penalty clock", "2 minutes for paying full price", "Don't take the penalty. Any 2 hoodies or joggers $129, any 3 $179, youth or adult.", "Black Friday, Nov 27 to 30"),
- "B09": ("Personality", "TV score bug", "The Herd 3, Full Price 0", "Hat Trick: any 3 hoodies or joggers for $179. Or take the Pair, 2 for $129.", "Black Friday weekend"),
- "B10": ("Personality", "Shopify cart", "$237 of hoodies for $179", "Three $79 hoodies come to $237. This weekend they're $179, and they don't have to match.", "Hat Trick pricing"),
- "B11": ("Personality", "Kid's text", "The navy AND the red", "When they want two colors, the answer just got easier. Any 2 for $129, any 3 for $179.", "Black Friday weekend"),
- "B12": ("Personality", "Coach's whiteboard", "Locker Room Clean-Out: up to 80% off", "Outlet hoodies $14, fleece joggers $10, snapbacks $6, tees $5, swim trunks $20. When it's gone it's gone.", "Black Friday weekend, outlet only"),
- "B13": ("Personality", "Email from Rob", "Who approved 2 hoodies for $129??", "Rob saw the Black Friday page. He's leaving it. Any 2 hoodies or joggers $129, any 3 $179.", "Nov 27 to 30"),
- "B14": ("Personality", "Garage-sale stickers", "Clean-out prices from $5", "Old designs, real prices: $14 hoodies, $10 joggers, $6 snapbacks, $5 tees, $20 swim trunks. Up to 80% off, outlet pieces only.", "Locker Room Clean-Out"),
- "B15": ("Clean deal", "BLACK FRIDAY over two hoodies", "2 for $129. 3 for $179.", "Black Friday at Yak. Any hoodies or joggers, youth or adult, mix anything.", "Nov 27 to 30"),
- "B16": ("Clean deal", "Price ladder", "1 for $79. 2 for $129. 3 for $179.", "The more you grab the better it gets. Hoodies or joggers, mix any.", "Black Friday weekend"),
- "B17": ("Clean deal", "Hoodie + jogger math", "The full Breakaway fit, $129", "Breakaway hoodie $79 plus Breakaway jogger $99 is $178. This weekend the pair is $129.", "Black Friday weekend"),
- "B18": ("Clean deal", "Clean-out grid", "Locker Room Clean-Out", "Five outlet pieces, up to 80% off. Hoodies $14, joggers $10, snapbacks $6, tees $5, swim trunks $20.", "Outlet only, while it lasts"),
- "B19": ("Clean deal", "The rack, three circled", "Pick any 3. $179.", "13 colors, youth and adult, hoodies or joggers. Three for $179 this weekend.", "Black Friday, Nov 27 to 30"),
- "B20": ("Clean deal", "Last call", "Black Friday ends Monday", "Last call: 2 for $129, 3 for $179 until midnight Nov 30. Free shipping on everything Monday.", "Ends Monday night"),
+BF = {
+ "B01": ("AI scene", "Kids in the arena lobby", "Any 2 hoodies $129", "One for each kid. Youth and adult are the same price.", "Black Friday", ""),
+ "B02": ("AI scene", "Tournament hotel hallway", "The Pair: any 2 for $129", "Tournament weekend, one hoodie each.", "Black Friday", "changed"),
+ "B03": ("AI scene", "Main Street, Black Friday night", "2 for $129. 3 for $179.", "Mix colors, sizes, youth and adult.", "Nov 27 to 30", ""),
+ "B04": ("AI scene", "Frozen lake", "Hat Trick: any 3 for $179", "Three pieces, one price, any mix.", "Black Friday", "changed"),
+ "B05": ("AI scene", "Garage at 5am", "Any 3 for $179", "Both kids and whoever drives.", "Black Friday", ""),
+ "B06": ("AI scene", "Outdoor rink, snowstorm", "2 for $129. 3 for $179.", "Built for nights like this one.", "Nov 27 to 30", ""),
+ "B08": ("Personality", "Penalty clock", "Any 2 for $129. Don't pay full.", "Two minutes for paying full price. Don't take the penalty.", "Black Friday", ""),
+ "B09": ("Personality", "TV score bug", "Hat Trick: any 3 for $179", "The Herd 3, Full Price 0.", "Black Friday", "changed"),
+ "B10": ("Personality", "Shopify cart", "$237 of hoodies for $179", "Three hoodies, they don't have to match.", "Black Friday", "changed"),
+ "B12": ("Personality", "Coach's whiteboard", "Clean-out: up to 80% off", "Hoodies $14, joggers $10, snapbacks $6, tees $5, trunks $20. When it's gone it's gone.", "Outlet only", ""),
+ "B13": ("Personality", "Email from Rob", "2 hoodies for $129. Rob saw.", "Rob saw the Black Friday page. He's leaving it.", "Black Friday", "changed"),
+ "B14": ("Personality", "Garage-sale stickers", "Clean-out prices from $5", "Old designs, real prices, outlet only.", "Locker Room Clean-Out", ""),
+ "B15": ("Clean deal", "BLACK FRIDAY over two hoodies", "2 for $129. 3 for $179.", "Any hoodies or joggers, mix anything.", "Black Friday", ""),
+ "B16": ("Clean deal", "Price ladder", "1 for $79. 2 for $129. 3 $179.", "The more you grab the better it gets.", "Black Friday", "changed"),
+ "B17": ("Clean deal", "Hoodie + jogger math", "Hoodie + jogger: $129", "Breakaway hoodie $79 + jogger $99 is $178. Not this weekend.", "Black Friday", "changed"),
+ "B18": ("Clean deal", "Clean-out grid", "Locker Room Clean-Out: 80% off", "Five outlet pieces, real prices, while they last.", "Outlet only", "changed"),
+ "B19": ("Clean deal", "The rack, three circled", "Pick any 3. $179.", "13 colors, youth and adult.", "Black Friday", "changed"),
+ "B20": ("Clean deal", "Last call", "Ends Monday: 2 for $129", "Last call till midnight Nov 30. Free shipping on everything Monday.", "Ends Monday night", ""),
+ "B21": ("Personality", "$129 built from hockey tape", "Any 2 hoodies or joggers: $129", "Taped it up like a stick knob.", "Black Friday", "new"),
+ "B22": ("Personality", "$129 cut from real Playmaker fleece", "2 for $129. Feel that?", "Those numbers are the actual Playmaker fleece.", "Black Friday", "new"),
+ "B23": ("Personality", "BLACK FRIDAY carved in ice", "2 for $129. 3 for $179.", "Carved it in the ice so nobody misses it.", "Nov 27 to 30", "new"),
+ "B24": ("Personality", "Thermal receipt", "3 for $179. You save $78.", "Two hoodies and a Breakaway jogger, $257 any other week.", "Black Friday", "new"),
 }
-XM = {  # Order by Christmas, Dec 7 to 16, full price, order by Dec 17.
- "X01": ("AI scene", "Christmas morning", "Under the tree. Order by Dec 17.", "Order any Yak hoodie by Dec 17 and standard shipping gets it there for Christmas morning. $79, youth and adult.", "Order by Dec 17"),
- "X02": ("AI scene", "Christmas Eve cabin", "The gift he actually wears", "To the rink, to school, to bed. The Playmaker, $79. Order by Dec 17 and it ships in time for the 25th.", "Order by Dec 17"),
- "X03": ("AI scene", "Main Street in December", "Order by Dec 17", "Standard shipping still makes it under the tree if you order by Dec 17. Hoodies $79, joggers $99.", "Christmas cutoff"),
- "X04": ("AI scene", "Kids in the snow", "They grew again", "New size by Christmas. Youth hoodies $79. Order by Dec 17 for standard shipping.", "Order by Dec 17"),
- "X05": ("Personality", "Kid's Christmas list", "His whole list is Yak", "Number 1, the navy hoodie. Number 2, the red one. Order by Dec 17 and they're under the tree.", "Hoodies $79, joggers $99"),
- "X06": ("Personality", "Dad's text", "He's said it 40 times", "The navy Yak hoodie, youth L. Order by Dec 17 and it ships standard in time for Christmas.", "Order by Dec 17"),
- "X07": ("Personality", "Gift tag on wrapping paper", "From: Santa (it's Mom)", "To the kid who lives at the rink. Yak hoodies $79, order by Dec 17 for Christmas.", "Order by Dec 17"),
- "X08": ("Clean deal", "Gift guide", "The Yak gift guide", "The player, the rink dad, the kid, the beer leaguer. One piece each. Order by Dec 17.", "Order by Dec 17"),
- "X09": ("Clean deal", "Last day: DEC 17", "Last day to order: Dec 17", "Dec 17 is the last day for standard shipping before Christmas. Hoodies $79, joggers $99.", "Christmas cutoff"),
- "X10": ("Clean deal", "The hockey gift, $79", "The hockey gift. $79.", "The Playmaker hoodie. Order by Dec 17 for Christmas.", "Order by Dec 17"),
+XM = {
+ "X01": ("AI scene", "Christmas morning", "Order by Dec 17 for Christmas", "Standard shipping gets it under the tree.", "Hoodies $79", ""),
+ "X02": ("AI scene", "Christmas Eve cabin", "Playmaker $79. Order by Dec 17.", "The gift he actually wears. Rink, school, bed.", "Order by Dec 17", ""),
+ "X03": ("AI scene", "Main Street in December", "Order by Dec 17 for Christmas", "Standard shipping still makes it.", "Hoodies $79", ""),
+ "X04": ("AI scene", "Kids in the snow", "New size by Christmas: Dec 17", "They grew again. Youth hoodies $79.", "Order by Dec 17", ""),
+ "X05": ("Personality", "Kid's Christmas list", "His list is all Yak. Dec 17.", "Number 1 the navy hoodie, number 2 the red one.", "Order by Dec 17", ""),
+ "X07": ("Personality", "Gift tag on wrapping paper", "Order by Dec 17. Love, Santa.", "To the kid who lives at the rink. From Santa (it's Mom).", "Order by Dec 17", ""),
+ "X08": ("Clean deal", "Gift guide", "The Yak gift guide. By Dec 17.", "The player, the rink dad, the kid, the beer leaguer.", "Order by Dec 17", ""),
+ "X09": ("Clean deal", "Last day: DEC 17", "Last day for Christmas: Dec 17", "After that it's a New Year's present.", "Christmas cutoff", ""),
+ "X10": ("Clean deal", "The hockey gift, $79", "The hockey gift: $79", "The Playmaker hoodie, 13 colors.", "Order by Dec 17", ""),
 }
-TZ = {  # 2027 lids tease, Dec 29 to Jan 5. List signup, nothing sold.
- "T01": ("Clean deal", "2027 over a blurred lid", "See the 2027 lids first", "New lids for 2027. The list sees them Jan 5, before any store does.", "Join the list"),
- "T02": ("Clean deal", "The herd gets it first", "The herd gets it first", "New 2027 lids go to the list on Jan 5. Everyone else waits for the stores.", "Join the list"),
- "T03": ("Personality", "Text from Rob", "The 2027 samples just landed", "List gets them Jan 5. Stores get them in the spring.", "Join the list"),
- "T04": ("Personality", "Story poll", "Pick the next lid", "Two 2027 lids, one spot. The list votes. Join it for the first look Jan 5.", "Join the list"),
- "T05": ("AI scene", "Locker stall tape", "2027 lids: list only", "The list sees the new lids Jan 5, before the stores. Join the herd.", "First look Jan 5"),
+TZ = {
+ "T01": ("Clean deal", "2027 over a blurred lid", "See the 2027 lids first", "The list sees them Jan 5. Stores get them in the spring.", "Join the list", ""),
+ "T02": ("Clean deal", "The herd gets it first", "The herd sees 2027 first", "Everyone else waits for the stores.", "Join the list", ""),
+ "T03": ("Personality", "Text from Rob", "2027 lids: list gets Jan 5", "The samples just landed.", "Join the list", ""),
+ "T04": ("Personality", "Story poll", "Pick the next Yak lid", "Two 2027 lids, one spot. The list votes.", "Join the list", ""),
+ "T05": ("AI scene", "Locker stall tape", "2027 lids: list only, Jan 5", "New lids before the stores get them.", "Join the list", ""),
 }
-for phase, rows in (("early-bird", EB), ("black-friday", BF), ("christmas", XM), ("tease-2027", TZ)):
+FIRST = {"eb": EB1, "bf": BF1, "xm": XM1, "tz": TZ1}
+for phase, key, rows in (("early-bird", "eb", EB), ("black-friday", "bf", BF), ("christmas", "xm", XM), ("tease-2027", "tz", TZ)):
     have = {f[:-4] for f in os.listdir(os.path.join(OUT, phase)) if f.endswith(".png")}
-    assert have == set(rows), (phase, have ^ set(rows))
-    data = {k: {"lane": v[0], "format": v[1], "headline": v[2], "primary": v[3], "description": v[4]} for k, v in sorted(rows.items())}
-    for r in data.values():
-        for t in r.values(): assert "—" not in t and "–" not in t, t
-    json.dump(data, open(os.path.join(OUT, phase, "copy.json"), "w", encoding="utf-8"), indent=1, ensure_ascii=False); print(phase, len(data))
+    assert have == set(rows), (phase, sorted(have ^ set(rows)))
+    data = {}
+    for k, (lane, fmt, head, voice, desc, st) in sorted(rows.items()):
+        assert len(head) <= 32, (k, head, len(head))
+        first = CO1 if k in ("B12", "B14", "B18") else FIRST[key]
+        data[k] = {"lane": lane, "format": fmt, "headline": head, "primary": first + " " + voice, "description": desc, "status": st}
+        for t in data[k].values(): assert "—" not in t and "–" not in t, t
+    json.dump(data, open(os.path.join(OUT, phase, "copy.json"), "w", encoding="utf-8"), indent=1, ensure_ascii=False)
+    print(phase, len(data), "new", sum(1 for r in data.values() if r["status"] == "new"), "changed", sum(1 for r in data.values() if r["status"] == "changed"))

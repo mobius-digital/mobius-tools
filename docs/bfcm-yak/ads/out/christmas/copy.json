@@ -2,71 +2,73 @@
  "X01": {
   "lane": "AI scene",
   "format": "Christmas morning",
-  "headline": "Under the tree. Order by Dec 17.",
-  "primary": "Order any Yak hoodie by Dec 17 and standard shipping gets it there for Christmas morning. $79, youth and adult.",
-  "description": "Order by Dec 17"
+  "headline": "Order by Dec 17 for Christmas",
+  "primary": "Order by Dec 17 for Christmas: Yak hoodies $79, joggers $99, standard shipping. Standard shipping gets it under the tree.",
+  "description": "Hoodies $79",
+  "status": ""
  },
  "X02": {
   "lane": "AI scene",
   "format": "Christmas Eve cabin",
-  "headline": "The gift he actually wears",
-  "primary": "To the rink, to school, to bed. The Playmaker, $79. Order by Dec 17 and it ships in time for the 25th.",
-  "description": "Order by Dec 17"
+  "headline": "Playmaker $79. Order by Dec 17.",
+  "primary": "Order by Dec 17 for Christmas: Yak hoodies $79, joggers $99, standard shipping. The gift he actually wears. Rink, school, bed.",
+  "description": "Order by Dec 17",
+  "status": ""
  },
  "X03": {
   "lane": "AI scene",
   "format": "Main Street in December",
-  "headline": "Order by Dec 17",
-  "primary": "Standard shipping still makes it under the tree if you order by Dec 17. Hoodies $79, joggers $99.",
-  "description": "Christmas cutoff"
+  "headline": "Order by Dec 17 for Christmas",
+  "primary": "Order by Dec 17 for Christmas: Yak hoodies $79, joggers $99, standard shipping. Standard shipping still makes it.",
+  "description": "Hoodies $79",
+  "status": ""
  },
  "X04": {
   "lane": "AI scene",
   "format": "Kids in the snow",
-  "headline": "They grew again",
-  "primary": "New size by Christmas. Youth hoodies $79. Order by Dec 17 for standard shipping.",
-  "description": "Order by Dec 17"
+  "headline": "New size by Christmas: Dec 17",
+  "primary": "Order by Dec 17 for Christmas: Yak hoodies $79, joggers $99, standard shipping. They grew again. Youth hoodies $79.",
+  "description": "Order by Dec 17",
+  "status": ""
  },
  "X05": {
   "lane": "Personality",
   "format": "Kid's Christmas list",
-  "headline": "His whole list is Yak",
-  "primary": "Number 1, the navy hoodie. Number 2, the red one. Order by Dec 17 and they're under the tree.",
-  "description": "Hoodies $79, joggers $99"
- },
- "X06": {
-  "lane": "Personality",
-  "format": "Dad's text",
-  "headline": "He's said it 40 times",
-  "primary": "The navy Yak hoodie, youth L. Order by Dec 17 and it ships standard in time for Christmas.",
-  "description": "Order by Dec 17"
+  "headline": "His list is all Yak. Dec 17.",
+  "primary": "Order by Dec 17 for Christmas: Yak hoodies $79, joggers $99, standard shipping. Number 1 the navy hoodie, number 2 the red one.",
+  "description": "Order by Dec 17",
+  "status": ""
  },
  "X07": {
   "lane": "Personality",
   "format": "Gift tag on wrapping paper",
-  "headline": "From: Santa (it's Mom)",
-  "primary": "To the kid who lives at the rink. Yak hoodies $79, order by Dec 17 for Christmas.",
-  "description": "Order by Dec 17"
+  "headline": "Order by Dec 17. Love, Santa.",
+  "primary": "Order by Dec 17 for Christmas: Yak hoodies $79, joggers $99, standard shipping. To the kid who lives at the rink. From Santa (it's Mom).",
+  "description": "Order by Dec 17",
+  "status": ""
  },
  "X08": {
   "lane": "Clean deal",
   "format": "Gift guide",
-  "headline": "The Yak gift guide",
-  "primary": "The player, the rink dad, the kid, the beer leaguer. One piece each. Order by Dec 17.",
-  "description": "Order by Dec 17"
+  "headline": "The Yak gift guide. By Dec 17.",
+  "primary": "Order by Dec 17 for Christmas: Yak hoodies $79, joggers $99, standard shipping. The player, the rink dad, the kid, the beer leaguer.",
+  "description": "Order by Dec 17",
+  "status": ""
  },
  "X09": {
   "lane": "Clean deal",
   "format": "Last day: DEC 17",
-  "headline": "Last day to order: Dec 17",
-  "primary": "Dec 17 is the last day for standard shipping before Christmas. Hoodies $79, joggers $99.",
-  "description": "Christmas cutoff"
+  "headline": "Last day for Christmas: Dec 17",
+  "primary": "Order by Dec 17 for Christmas: Yak hoodies $79, joggers $99, standard shipping. After that it's a New Year's present.",
+  "description": "Christmas cutoff",
+  "status": ""
  },
  "X10": {
   "lane": "Clean deal",
   "format": "The hockey gift, $79",
-  "headline": "The hockey gift. $79.",
-  "primary": "The Playmaker hoodie. Order by Dec 17 for Christmas.",
-  "description": "Order by Dec 17"
+  "headline": "The hockey gift: $79",
+  "primary": "Order by Dec 17 for Christmas: Yak hoodies $79, joggers $99, standard shipping. The Playmaker hoodie, 13 colors.",
+  "description": "Order by Dec 17",
+  "status": ""
  }
 }

@@ -9,6 +9,10 @@ random.seed(7)
 OUT = os.path.join(ROOT, "ads", "out", "early-bird")
 EBF = "EARLY BLACK FRIDAY"
 
+def phase(a, xy, color=WHITE, anchor="la", size=92):
+    """the phase, BIG"""
+    return a.text(xy, EBF, F("anton", size), color, anchor=anchor)
+
 def kicker(a, xy, color=WHITE, anchor="la", size=30):
     """the phase, said out loud, as a tracked mono label"""
     return a.text(xy, EBF, F("mono1", size), color, anchor=anchor)
@@ -21,11 +25,10 @@ def e01():
     gradient(a.im, 0, 520, color=(10, 16, 26), a0=150, a1=0)
     big = solid_text("6AM", F("anton", 560), (232, 240, 248))
     behind(a, big, (40, 70), plate, mask)
-    gradient(a.im, 900, H, color=(8, 10, 14), a0=0, a1=235)
-    kicker(a, (64, 960), (200, 222, 240), size=26)
-    a.text((64, 1000), "FREE $30 BEANIE", F("barlow", 96), WHITE)
-    a.text((64, 1090), "WITH ANY HOODIE.", F("barlow", 96), (200, 222, 240))
-    a.text((64, 1182), "Hoodies $79. Get it before Black Friday. Nov 5 to 25.", F("barlow-sb", 28), (190, 200, 210))
+    gradient(a.im, 800, H, color=(8, 10, 14), a0=0, a1=240)
+    phase(a, (64, 880), (200, 222, 240), size=100)
+    a.text((64, 1010), "FREE $30 BEANIE WITH ANY HOODIE", F("barlow", 70), WHITE)
+    a.text((64, 1100), "Hoodies $79. Nov 5 to 25.", F("barlow-sb", 32), (190, 200, 210))
     a.grain(5); return a
 
 def e02():
@@ -36,10 +39,10 @@ def e02():
     glow = big.filter(ImageFilter.GaussianBlur(26)); a.paste(glow, (30, 70))
     behind(a, big, (30, 70), plate, mask)
     t = solid_text("is open.", F("marker", 110), (255, 205, 120)); a.paste(rotate(t, -4), (640, 600))
-    kicker(a, (64, 150), (70, 40, 20))
-    gradient(a.im, 980, H, color=(20, 14, 10), a0=0, a1=220)
-    a.text((64, 1060), "FREE BEANIE WITH ANY HOODIE.", F("barlow", 76), (255, 238, 205))
-    a.text((64, 1150), "Get it before Black Friday. Hoodies $79, Nov 5 to 25.", F("barlow-sb", 30), (230, 210, 180))
+    gradient(a.im, 820, H, color=(20, 14, 10), a0=0, a1=235)
+    phase(a, (64, 890), (255, 205, 120), size=100)
+    a.text((64, 1020), "FREE $30 BEANIE WITH ANY HOODIE", F("barlow", 70), (255, 238, 205))
+    a.text((64, 1110), "Hoodies $79. Nov 5 to 25.", F("barlow-sb", 32), (230, 210, 180))
     a.grain(5); return a
 
 def e03():
@@ -64,9 +67,10 @@ def e04():
     gradient(a.im, 0, 600, color=(8, 14, 24), a0=170, a1=0)
     l1 = frost_text("COLDER IN", F("anton", 150)); l2 = frost_text("THE STANDS.", F("anton", 150))
     behind(a, l1, ((W - l1.width) // 2, 80), plate, mask, feather=2); behind(a, l2, ((W - l2.width) // 2, 235), plate, mask, feather=2)
-    gradient(a.im, 1000, H, color=(6, 10, 18), a0=0, a1=230)
-    a.text((64, 1060), "BEANIE'S FREE WITH ANY HOODIE.", F("barlow", 72), WHITE)
-    a.text((64, 1148), EBF + ". Hoodies $79, Nov 5 to 25.", F("barlow-sb", 32), (180, 205, 230))
+    gradient(a.im, 860, H, color=(6, 10, 18), a0=0, a1=240)
+    phase(a, (64, 920), (190, 220, 245), size=100)
+    a.text((64, 1050), "FREE $30 BEANIE WITH ANY HOODIE", F("barlow", 70), WHITE)
+    a.text((64, 1140), "Hoodies $79. Nov 5 to 25.", F("barlow-sb", 32), (180, 205, 230))
     a.grain(5); return a
 
 def e05():
@@ -82,9 +86,10 @@ def e05():
         x, y, r = random.randint(0, W), random.randint(0, H), random.choice([2, 2, 3, 4])
         sd.ellipse((x - r, y - r, x + r, y + r), fill=(255, 255, 255, random.randint(80, 200)))
     a.paste(sn.filter(ImageFilter.GaussianBlur(1)))
-    gradient(a.im, 1010, H, color=(6, 8, 18), a0=0, a1=230)
-    a.text((64, 1070), "SAME FREE BEANIE. KID SIZES TOO.", F("barlow", 66), WHITE)
-    a.text((64, 1150), EBF + ". Any hoodie, youth or adult, Nov 5 to 25.", F("barlow-sb", 30), (200, 210, 230))
+    gradient(a.im, 860, H, color=(6, 8, 18), a0=0, a1=240)
+    phase(a, (64, 920), (255, 205, 110), size=100)
+    a.text((64, 1050), "FREE $30 BEANIE. KID SIZES TOO.", F("barlow", 70), WHITE)
+    a.text((64, 1140), "Youth or adult hoodies $79. Nov 5 to 25.", F("barlow-sb", 32), (200, 210, 230))
     a.grain(5); return a
 
 # ================================================================ PERSONALITY LANE
@@ -95,9 +100,9 @@ def e06():
     a.im = ImageChops.multiply(a.im, Image.merge("RGB", (n, n, n)))
     word = rotate(tape_word("FREE", letter_h=250, stroke_w=58), -3)
     a.paste(word, ((W - word.width) // 2, 120))
-    a.text((W / 2, 460), "beanie. any hoodie. that's the deal.", F("marker", 46), CREAM, anchor="ma")
-    kicker(a, (W / 2, 540), CREAM, anchor="ma", size=26)
-    bean = cut("beanie_grey"); place(a, bean, 540, H, h=720, blur=40, alpha=170, feet=False)
+    a.text((W / 2, 450), "$30 beanie. any hoodie. that's the deal.", F("marker", 46), CREAM, anchor="ma")
+    phase(a, (W / 2, 530), CREAM, anchor="ma", size=90)
+    bean = cut("beanie_grey"); place(a, bean, 540, H, h=660, blur=40, alpha=170, feet=False)
     return a
 
 def e07():
@@ -119,8 +124,8 @@ def e08():
     """The game sheet. Penalty box, Early Black Friday edition."""
     a = Ad("E08", (238, 236, 228)); d = a.d
     paper = (250, 249, 244); d.rectangle((60, 120, W - 60, 1230), fill=paper, outline=(40, 40, 40), width=3)
-    a.text((W / 2, 150), "OFFICIAL GAME SHEET", F("bahn", 44), INK, anchor="ma")
-    a.text((W / 2, 205), "HOME: THE HERD    VISITOR: FULL PRICE", F("mono-b", 26), (60, 60, 60), anchor="ma")
+    phase(a, (W / 2, 132), INK, anchor="ma", size=80)
+
     d.line((60, 250, W - 60, 250), fill=(40, 40, 40), width=3)
     cols = [(80, "PER"), (170, "NO."), (260, "OFFENCE"), (790, "MIN")]
     for x, t in cols: a.text((x, 270), t, F("mono-b", 24), (90, 90, 90))
@@ -137,7 +142,7 @@ def e08():
     n = Image.effect_noise(stamp.size, 80).convert("L").point(lambda v: 255 if v > 70 else 0)
     stamp.putalpha(ImageChops.multiply(stamp.split()[3], n)); stamp = rotate(stamp, -8)
     a.paste(stamp, ((W - stamp.width) // 2, 700)); a.boxes.append(("stamp", (180, 700, 900, 1060)))
-    a.text((W / 2, 1110), EBF + "  |  HOODIES $79  |  NOV 5 TO 25", F("mono-b", 26), INK, anchor="ma")
+    a.text((W / 2, 1100), "HOODIES $79  |  $30 BEANIE FREE  |  NOV 5 TO 25", F("mono-b", 28), INK, anchor="ma")
     a.text((W / 2, 1160), "Referee: the yak", F("caveat", 40, 700), (20, 30, 120), anchor="ma")
     return a
 
@@ -185,28 +190,28 @@ def e11():
     a = Ad("E11", (224, 221, 215))
     hood = cut("pm_Playmaker_Hoodie_Red"); place(a, hood, 330, H, h=880, blur=40, alpha=110, feet=False)
     bean = cut("beanie_grey"); place(a, bean, 820, H, h=600, blur=30, alpha=110, feet=False)
-    kicker(a, (64, 140), (110, 30, 40), size=24)
-    a.text((64, 180), "ANY HOODIE.", F("barlow", 132), INK)
-    a.text((64, 300), "FREE BEANIE.", F("barlow", 132), YRED)
-    a.text((64, 450), "PLAYMAKER OR BREAKAWAY $79  /  PLAYER BEANIE $0", F("mono-b", 24), (70, 70, 70))
+    phase(a, (64, 130), (110, 30, 40), size=84)
+    a.text((64, 245), "ANY HOODIE.", F("barlow", 124), INK)
+    a.text((64, 360), "FREE $30 BEANIE.", F("barlow", 124), YRED)
+    a.text((64, 505), "PLAYMAKER OR BREAKAWAY $79  /  NOV 5 TO 25", F("mono-b", 24), (70, 70, 70))
     return a
 
 def e12():
     """The rack. 13 colors, 1 free beanie."""
-    a = Ad("E12"); a.im.paste(cover(photo("88_"), W, 960, 0.5, 0.5))
-    a.d.rectangle((0, 960, W, H), fill=(246, 245, 242))
-    kicker(a, (64, 995), (140, 40, 50), size=24)
-    a.text((64, 1030), "13 COLORS. 1 FREE BEANIE.", F("barlow", 88), INK)
-    a.text((64, 1135), "Any hoodie, $79. The $30 Player Beanie rides along free. Nov 5 to 25.", F("barlow-sb", 28), (90, 90, 90))
+    a = Ad("E12"); a.im.paste(cover(photo("88_"), W, 900, 0.5, 0.5))
+    a.d.rectangle((0, 900, W, H), fill=(246, 245, 242))
+    phase(a, (64, 930), YRED, size=84)
+    a.text((64, 1045), "13 COLORS. 1 FREE $30 BEANIE.", F("barlow", 80), INK)
+    a.text((64, 1145), "Any hoodie $79. Nov 5 to 25.", F("barlow-sb", 32), (90, 90, 90))
     return a
 
 def e13():
     """ON US. The white Player Beanie, enormous, on maroon."""
     a = Ad("E13", MAROON)
-    a.text((W / 2, 140), "ON US.", F("barlow", 230), WHITE, anchor="ma")
-    a.text((W / 2, 380), "$30 BEANIE. FREE WITH ANY HOODIE.", F("barlow", 60), WHITE, anchor="ma")
-    a.text((W / 2, 460), EBF + "  |  NOV 5 TO 25", F("mono1", 24), (235, 200, 205), anchor="ma")
-    bean = cut("beanie_white"); place(a, bean, 540, H, h=800, blur=50, alpha=150, feet=False)
+    phase(a, (W / 2, 130), (240, 205, 210), anchor="ma", size=88)
+    a.text((W / 2, 235), "ON US.", F("barlow", 210), WHITE, anchor="ma")
+    a.text((W / 2, 465), "$30 BEANIE. FREE WITH ANY HOODIE.", F("barlow", 58), WHITE, anchor="ma")
+    bean = cut("beanie_white"); place(a, bean, 540, H, h=760, blur=50, alpha=150, feet=False)
     return a
 
 def e14():
@@ -230,7 +235,7 @@ def e15():
     tag = Image.new("RGBA", (500, 660), (0, 0, 0, 0)); td = ImageDraw.Draw(tag)
     td.polygon([(0, 70), (70, 0), (500, 0), (500, 660), (0, 660)], fill=(214, 186, 150, 255))
     td.ellipse((30, 100, 70, 140), fill=(120, 95, 70, 255)); td.ellipse((36, 106, 64, 134), fill=(250, 249, 246, 255))
-    td.text((250, 120), "EARLY BLACK FRIDAY", font=F("mono-b", 26), fill=(80, 60, 40), anchor="mm")
+    td.text((270, 120), "EARLY BLACK FRIDAY", font=F("anton", 50), fill=YRED, anchor="mm")
     td.text((250, 250), "$79", font=F("barlow", 190), fill=INK, anchor="mm")
     td.text((250, 390), "+ FREE $30", font=F("barlow", 70), fill=YRED, anchor="mm")
     td.text((250, 460), "BEANIE", font=F("barlow", 70), fill=YRED, anchor="mm")

@@ -37,11 +37,11 @@ def b02():
     plate, mask = scene("366_hotel", zoom=1.0, fx=0.5, fy=0.4)
     a = Ad("B02"); a.im.paste(plate)
     gradient(a.im, 0, 560, color=(20, 12, 6), a0=200, a1=0)
-    a.text((64, 140), BF, F("mono1", 30), (255, 214, 150))
-    t = solid_text("THE PAIR.", F("anton", 230), (255, 238, 210)); behind(a, t, (40, 170), plate, mask)
-    gradient(a.im, 1000, H, color=(14, 10, 6), a0=0, a1=235)
-    a.text((64, 1060), "2 HOODIES OR JOGGERS. $129.", F("barlow", 76), WHITE)
-    a.text((64, 1150), "Tournament weekend, sorted. " + DATES + ".", F("barlow-sb", 32), (230, 210, 180))
+    t = solid_text("THE PAIR.", F("anton", 230), (255, 238, 210)); behind(a, t, (40, 150), plate, mask)
+    gradient(a.im, 860, H, color=(14, 10, 6), a0=0, a1=240)
+    a.text((64, 910), BF, F("anton", 110), (255, 214, 150))
+    a.text((64, 1045), "ANY 2 HOODIES OR JOGGERS $129", F("barlow", 70), WHITE)
+    a.text((64, 1135), "Tournament weekend, sorted. " + DATES + ".", F("barlow-sb", 32), (230, 210, 180))
     a.grain(5); return a
 
 def b03():
@@ -64,10 +64,10 @@ def b04():
     a = Ad("B04"); a.im.paste(plate)
     t = solid_text("HAT", F("anton", 330), (22, 40, 70)); behind(a, t, (40, 110), plate, mask)
     t2 = solid_text("TRICK.", F("anton", 330), (22, 40, 70)); behind(a, t2, (40, 400), plate, mask)
-    a.text((W - 64, 150), BF, F("mono1", 28), (22, 40, 70), anchor="ra")
-    gradient(a.im, 1000, H, color=(14, 20, 32), a0=0, a1=220)
-    a.text((64, 1060), "ANY 3 FOR $179.", F("barlow", 108), WHITE)
-    a.text((64, 1170), "Hoodies or joggers, mix colors and sizes. " + DATES + ".", F("barlow-sb", 30), (210, 220, 235))
+    gradient(a.im, 840, H, color=(14, 20, 32), a0=0, a1=235)
+    a.text((64, 900), BF, F("anton", 110), WHITE)
+    a.text((64, 1040), "ANY 3 FOR $179.", F("barlow", 100), (200, 220, 245))
+    a.text((64, 1150), "Hoodies or joggers, mix colors and sizes. " + DATES + ".", F("barlow-sb", 30), (210, 220, 235))
     a.grain(4); return a
 
 def b05():
@@ -136,13 +136,15 @@ def b09():
     flag = Image.new("RGBA", (560, 120), YRED + (255,)); fd = ImageDraw.Draw(flag)
     fd.text((280, 60), "HAT TRICK: ANY 3 $179", font=F("anton", 64), fill=WHITE, anchor="mm")
     a.paste(flag, (x0, y0 - 140)); a.boxes.append(("flag", (x0, y0 - 140, x0 + 560, y0 - 20)))
-    a.text((W - 64, 150), "ANY 2 FOR $129", F("anton", 70), WHITE, anchor="ra")
+    gradient(a.im, 0, 420, color=(6, 8, 12), a0=170, a1=0)
+    a.text((64, 130), BF, F("anton", 110), WHITE)
+    a.text((64, 260), "ANY 2 FOR $129", F("anton", 64), (255, 205, 80))
     a.grain(4); return a
 
 def b10():
     """Shopify cart. Three hoodies, $237, Hat Trick applied, $179."""
     a = Ad("B10", (255, 255, 255)); d = a.d
-    a.text((64, 140), "Your cart", sf("Bold", 58), INK); a.text((64, 212), "3 items", sf("Regular", 30), (130, 130, 135))
+    a.text((64, 128), BF, F("anton", 84), YRED); a.text((64, 228), "Your cart  /  3 items", sf("Semibold", 30), (100, 100, 105))
     d.line((64, 270, W - 64, 270), fill=(230, 230, 232), width=2)
     items = [("pm_Playmaker_Hoodie_Red", "Playmaker Hoodie", "Red / M", "$79.00"), ("pm_Playmaker_Hoodie_GlacierBlue", "Youth Playmaker Hoodie", "Glacier Blue / YL", "$79.00"), ("ba_Breakaway_Hoodie_Sand", "Breakaway Hoodie", "Sand / L", "$79.00")]
     y = 290
@@ -200,8 +202,8 @@ def b12():
 def b13():
     """Gmail. The owner finds out about the bundle price."""
     a = Ad("B13", (255, 255, 255)); d = a.d
-    a.text((64, 150), "Who approved 2 hoodies for $129??", sf("Semibold", 46), INK)
-    a.chip((64, 220), "Inbox", sf("Regular", 24), (60, 60, 64), (234, 234, 236), pad=(14, 6), r=6)
+    a.text((64, 128), BF, F("anton", 84), YRED)
+    a.text((64, 228), "Who approved 2 hoodies for $129??", sf("Semibold", 40), INK)
     d.ellipse((64, 300, 140, 376), fill=(200, 16, 46)); a.text((102, 338), "R", sf("Semibold", 40), WHITE, anchor="mm")
     a.text((164, 300), "Rob", sf("Semibold", 34), INK); a.text((256, 306), "<rob@yaksports.com>", sf("Regular", 26), (130, 130, 135))
     a.text((164, 345), "to team", sf("Regular", 26), (130, 130, 135)); a.text((W - 64, 306), "Nov 26", sf("Regular", 26), (130, 130, 135), anchor="ra")
@@ -248,15 +250,15 @@ def b15():
 def b16():
     """Price ladder. 1, 2, 3."""
     a = Ad("B16", (242, 240, 235)); d = a.d
-    a.text((64, 140), BF, F("mono1", 30), YRED)
+    a.text((64, 115), BF, F("anton", 100), YRED)
     rows = [("1 HOODIE", "$79", (120, 120, 120)), ("THE PAIR  /  2", "$129", INK), ("HAT TRICK  /  3", "$179", YRED)]
-    y = 230
+    y = 252
     for label, price, col in rows:
         d.line((64, y, W - 64, y), fill=(200, 196, 188), width=3)
         a.text((64, y + 40), label, F("barlow", 64), col); a.text((W - 64, y + 10), price, F("anton", 150), col, anchor="ra"); y += 230
     d.line((64, y, W - 64, y), fill=(200, 196, 188), width=3)
     for i, ph in enumerate(["pm_Playmaker_Hoodie_RoyalBlue", "pm_Playmaker_Hoodie_Red", "ba_Breakaway_Hoodie_Sand"]):
-        place(a, cut(ph), 220 + i * 320, H, h=380, blur=30, alpha=90, feet=False)
+        place(a, cut(ph), 220 + i * 320, H, h=320, blur=30, alpha=90, feet=False)
     a.text((W - 64, y + 30), "Hoodies or joggers. Mix any. " + DATES + ".", F("barlow-sb", 28), (90, 90, 90), anchor="ra")
     return a
 
@@ -270,18 +272,18 @@ def b17():
         if it.width > 350: it = it.resize((350, int(it.height * 350 / it.width)))
         a.paste(it, (828 - it.width // 2, y + h - it.height))
     a.text((828, 1240), "BREAKAWAY", F("mono1", 22), (110, 110, 110), anchor="ma")
-    a.text((64, 140), BF, F("mono1", 28), YRED)
-    a.text((64, 190), "HOODIE", F("anton", 140), INK); a.text((64, 340), "+ JOGGER", F("anton", 140), INK)
-    a.text((64, 520), "$129.", F("anton", 220), YRED)
-    a.text((64, 780), "Breakaway hoodie $79", F("barlow-sb", 34), (80, 80, 80)); a.text((64, 826), "Breakaway jogger $99", F("barlow-sb", 34), (80, 80, 80))
-    bb = a.text((64, 880), "$178", F("barlow", 50), (120, 120, 120)); a.d.line((bb[0] - 4, (bb[1] + bb[3]) / 2, bb[2] + 4, (bb[1] + bb[3]) / 2), fill=YRED, width=5)
+    a.text((64, 125), "BLACK", F("anton", 110), YRED); a.text((64, 245), "FRIDAY", F("anton", 110), YRED)
+    a.text((64, 390), "HOODIE", F("anton", 120), INK); a.text((64, 520), "+ JOGGER", F("anton", 120), INK)
+    a.text((64, 670), "$129.", F("anton", 200), YRED)
+    a.text((64, 910), "Breakaway hoodie $79", F("barlow-sb", 34), (80, 80, 80)); a.text((64, 956), "Breakaway jogger $99", F("barlow-sb", 34), (80, 80, 80))
+    bb = a.text((64, 1010), "$178", F("barlow", 50), (120, 120, 120)); a.d.line((bb[0] - 4, (bb[1] + bb[3]) / 2, bb[2] + 4, (bb[1] + bb[3]) / 2), fill=YRED, width=5)
     a.text((64, 1150), "The Pair, " + DATES + ".", F("barlow-sb", 30), (80, 80, 80))
     return a
 
 def b18():
     """Clean-out, clean. Five pieces on white, real prices."""
     a = Ad("B18", (250, 250, 248)); d = a.d
-    a.text((64, 130), "LOCKER ROOM", F("anton", 120), INK); a.text((64, 255), "CLEAN-OUT.", F("anton", 120), YRED)
+    a.text((64, 130), "BLACK FRIDAY", F("anton", 120), INK); a.text((64, 255), "CLEAN-OUT.", F("anton", 120), YRED)
     a.text((W - 64, 150), "UP TO", F("barlow", 40), INK, anchor="ra"); a.text((W - 64, 190), "80% OFF", F("anton", 90), INK, anchor="ra")
     cells = [(64, 430), (382, 430), (700, 430), (223, 820), (541, 820)]
     for (name, now, was, ph), (x, y) in zip(CLEAN, cells):
@@ -292,7 +294,7 @@ def b18():
         a.text((x, y + 316), name, F("barlow-sb", 28), (90, 90, 90))
         bb = a.text((x + 300, y + 312), now, F("anton", 40), YRED, anchor="ra")
         wb = a.text((bb[0] - 14, y + 318), was, F("barlow-sb", 26), (150, 150, 150), anchor="ra"); d.line((wb[0], (wb[1] + wb[3]) / 2, wb[2], (wb[1] + wb[3]) / 2), fill=(150, 150, 150), width=2)
-    a.text((64, 1190), BF + " weekend. Outlet pieces only.", F("barlow-sb", 26), (110, 110, 110))
+
     return a
 
 def b19():
@@ -300,8 +302,8 @@ def b19():
     a = Ad("B19"); a.im.paste(cover(photo("18_"), W, H, 0.5, 0.5))
     a.im = ImageEnhance.Brightness(a.im).enhance(0.8)
     gradient(a.im, 0, 480, color=(8, 8, 10), a0=210, a1=0)
-    a.text((64, 140), BF, F("mono1", 30), (255, 205, 80))
-    a.text((64, 190), "PICK ANY 3.", F("anton", 170), WHITE); a.text((64, 380), "$179.", F("anton", 170), (255, 205, 80))
+    a.text((64, 125), BF, F("anton", 110), (255, 205, 80))
+    a.text((64, 255), "PICK ANY 3.", F("anton", 150), WHITE); a.text((64, 420), "$179.", F("anton", 150), (255, 205, 80))
     d = a.d
     for cx, cy in ((300, 860), (560, 900), (820, 860)):
         for k in range(7): d.ellipse((cx - 120 + k, cy - 150 + k, cx + 120 - k, cy + 150 - k), outline=(255, 205, 80))
