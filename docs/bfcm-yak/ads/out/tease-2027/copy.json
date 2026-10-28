@@ -1,0 +1,32 @@
+{
+ "T01": {
+  "headline": "See the 2027 lids first",
+  "primary": "New lids for 2027. The list sees them Jan 5, before any store does. Join it and get the first look.",
+  "description": "First look Jan 5",
+  "format": "Blurred lid hero"
+ },
+ "T02": {
+  "headline": "The herd gets it first",
+  "primary": "New lids are coming for 2027. The herd sees them Jan 5. Everyone else waits for the stores.",
+  "description": "Join the list",
+  "format": "Big type over rack"
+ },
+ "T03": {
+  "headline": "The 2027 samples just landed",
+  "primary": "The 2027 lids are off the sample table. The list gets the first look Jan 5, stores get them in spring.",
+  "description": "Join the list",
+  "format": "Text thread from Rob"
+ },
+ "T04": {
+  "headline": "Pick the next lid",
+  "primary": "Two 2027 lids, one spot. The list votes Jan 5. Join it and pick the one that ships.",
+  "description": "Join the list",
+  "format": "Story poll"
+ },
+ "T05": {
+  "headline": "Headed to stores this spring",
+  "primary": "Thousands of 2027 lids are headed to stores this spring. The list sees them Jan 5. Join it for the first look.",
+  "description": "First look Jan 5",
+  "format": "Blurred hero, big type"
+ }
+}
