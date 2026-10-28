@@ -1,0 +1,62 @@
+{
+ "X01": {
+  "headline": "Under the tree by Christmas",
+  "primary": "Order any Playmaker or Breakaway hoodie by Dec 17 and it ships standard in time for the 25th. $79, youth and adult.",
+  "description": "Order by Dec 17",
+  "format": "Gift tag on photo"
+ },
+ "X02": {
+  "headline": "Ships in time for Christmas",
+  "primary": "Order by Dec 17 and the box is under the tree by Christmas. Hoodies $79, Breakaway joggers $99.",
+  "description": "Standard shipping",
+  "format": "Shipping label"
+ },
+ "X03": {
+  "headline": "The Yak gift guide",
+  "primary": "One for the player, one for the rink dad, one for the kid, one for the beer leaguer. Order by Dec 17 and every one of them is wrapped by Christmas.",
+  "description": "Order by Dec 17",
+  "format": "Gift guide grid"
+ },
+ "X04": {
+  "headline": "One order, everyone's covered",
+  "primary": "Hoodies for the whole house, youth and adult the same $79. Order by Dec 17 for Christmas.",
+  "description": "Playmaker or Breakaway",
+  "format": "Couple hero"
+ },
+ "X05": {
+  "headline": "Still time. Barely.",
+  "primary": "Dec 17 is the last day to order and still have it under the tree. Hoodies $79, youth and adult.",
+  "description": "Order by Dec 17",
+  "format": "Sticker on photo"
+ },
+ "X06": {
+  "headline": "Your Yak order is on its way",
+  "primary": "Order by Dec 17 and the hoodie lands before the 25th. Hide it somewhere good.",
+  "description": "Standard shipping",
+  "format": "Gmail shipping email"
+ },
+ "X07": {
+  "headline": "He already knows what he wants",
+  "primary": "The hockey kid's list is short: the Yak hoodie, his color, his size. Order by Dec 17 and it's there for Christmas.",
+  "description": "Youth and adult $79",
+  "format": "Text thread"
+ },
+ "X08": {
+  "headline": "The bag he'll carry all season",
+  "primary": "The YAKSAK, with a patch for his number. Order by Dec 17 and it's under the tree.",
+  "description": "Order by Dec 17",
+  "format": "Bag hero"
+ },
+ "X09": {
+  "headline": "Pick a color. We'll do the rest.",
+  "primary": "13 Playmaker colors, $79. Order by Dec 17 and it ships standard in time for Christmas.",
+  "description": "Order by Dec 17",
+  "format": "Color rack hero"
+ },
+ "X10": {
+  "headline": "Last day to order for Christmas",
+  "primary": "Dec 17 is the cutoff for standard shipping before Christmas. Hoodies $79, joggers $99, youth and adult.",
+  "description": "Dec 17",
+  "format": "Last call banner"
+ }
+}

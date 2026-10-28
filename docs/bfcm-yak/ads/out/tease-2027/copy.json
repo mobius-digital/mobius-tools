@@ -1,32 +1,37 @@
 {
  "T01": {
+  "lane": "Clean deal",
+  "format": "2027 over a blurred lid",
   "headline": "See the 2027 lids first",
-  "primary": "New lids for 2027. The list sees them Jan 5, before any store does. Join it and get the first look.",
-  "description": "First look Jan 5",
-  "format": "Blurred lid hero"
+  "primary": "New lids for 2027. The list sees them Jan 5, before any store does.",
+  "description": "Join the list"
  },
  "T02": {
+  "lane": "Clean deal",
+  "format": "The herd gets it first",
   "headline": "The herd gets it first",
-  "primary": "New lids are coming for 2027. The herd sees them Jan 5. Everyone else waits for the stores.",
-  "description": "Join the list",
-  "format": "Big type over rack"
+  "primary": "New 2027 lids go to the list on Jan 5. Everyone else waits for the stores.",
+  "description": "Join the list"
  },
  "T03": {
+  "lane": "Personality",
+  "format": "Text from Rob",
   "headline": "The 2027 samples just landed",
-  "primary": "The 2027 lids are off the sample table. The list gets the first look Jan 5, stores get them in spring.",
-  "description": "Join the list",
-  "format": "Text thread from Rob"
+  "primary": "List gets them Jan 5. Stores get them in the spring.",
+  "description": "Join the list"
  },
  "T04": {
+  "lane": "Personality",
+  "format": "Story poll",
   "headline": "Pick the next lid",
-  "primary": "Two 2027 lids, one spot. The list votes Jan 5. Join it and pick the one that ships.",
-  "description": "Join the list",
-  "format": "Story poll"
+  "primary": "Two 2027 lids, one spot. The list votes. Join it for the first look Jan 5.",
+  "description": "Join the list"
  },
  "T05": {
-  "headline": "Headed to stores this spring",
-  "primary": "Thousands of 2027 lids are headed to stores this spring. The list sees them Jan 5. Join it for the first look.",
-  "description": "First look Jan 5",
-  "format": "Blurred hero, big type"
+  "lane": "AI scene",
+  "format": "Locker stall tape",
+  "headline": "2027 lids: list only",
+  "primary": "The list sees the new lids Jan 5, before the stores. Join the herd.",
+  "description": "First look Jan 5"
  }
 }

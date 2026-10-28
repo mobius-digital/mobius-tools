@@ -1,122 +1,142 @@
 {
- "BF-F1": {
-  "headline": "Up to 80% off: the Locker Room Clean-Out",
-  "primary": "We're cleaning out the locker room. Old hoodies $14, joggers $10, snapbacks $6, tees $5. Up to 80% off this weekend while they last.",
-  "description": "Black Friday weekend",
-  "format": "Price-tag grid"
+ "B01": {
+  "lane": "AI scene",
+  "format": "Kids in the arena lobby",
+  "headline": "One for each kid. 2 for $129.",
+  "primary": "Youth and adult are the same price, so the Pair covers both kids. Any 2 hoodies or joggers, $129, Black Friday weekend.",
+  "description": "Black Friday, Nov 27 to 30"
  },
- "BF-F2": {
-  "headline": "Swim trunks, $20",
-  "primary": "Playmaker swim trunks were $50. This weekend they're $20. Lake season is only seven months away.",
-  "description": "Youth and adult",
-  "format": "Off-season joke"
+ "B02": {
+  "lane": "AI scene",
+  "format": "Tournament hotel hallway",
+  "headline": "The Pair: 2 for $129",
+  "primary": "Saturday and Sunday at the barn, one hoodie each. Any 2 hoodies or joggers, $129, youth or adult.",
+  "description": "Black Friday weekend"
  },
- "BF-F3": {
-  "headline": "Retired designs, $14 hoodies",
-  "primary": "The Yak Head, Canada, Sweden and Olympic hoodies are retiring. They're $14 this weekend, down from $70. When they're gone, they're gone.",
-  "description": "Up to 80% off",
-  "format": "Rafter banner"
+ "B03": {
+  "lane": "AI scene",
+  "format": "Main Street, Black Friday night",
+  "headline": "2 for $129. 3 for $179.",
+  "primary": "Black Friday at Yak. Any 2 hoodies or joggers for $129, any 3 for $179. Mix colors, sizes, youth and adult.",
+  "description": "Nov 27 to 30"
  },
- "BF-F5": {
-  "headline": "$5 tees",
-  "primary": "Legacy tees were $22. This weekend they're $5, which is less than getting your skates sharpened.",
-  "description": "Locker Room Clean-Out",
-  "format": "Single product, giant price"
+ "B04": {
+  "lane": "AI scene",
+  "format": "Frozen lake, pond tournament",
+  "headline": "Hat Trick: any 3 for $179",
+  "primary": "Three pieces, one price. Hoodies, joggers, any mix. $179 this weekend only.",
+  "description": "Black Friday, Nov 27 to 30"
  },
- "BF-G1": {
-  "headline": "Hat trick: 3 for $179",
-  "primary": "Any 3 hoodies or joggers for $179. Youth or adult, Playmaker or Breakaway, any colors.",
-  "description": "Black Friday weekend",
-  "format": "Scoreboard"
+ "B05": {
+  "lane": "AI scene",
+  "format": "Garage at 5am",
+  "headline": "Any 3 for $179",
+  "primary": "Both kids and whoever drives. Three hoodies or joggers for $179 this weekend.",
+  "description": "Black Friday weekend"
  },
- "BF-G2": {
+ "B06": {
+  "lane": "AI scene",
+  "format": "Outdoor rink, snowstorm",
+  "headline": "Black Friday: 2 for $129",
+  "primary": "Any 2 hoodies or joggers $129, any 3 $179. Built for nights like this one.",
+  "description": "Nov 27 to 30"
+ },
+ "B07": {
+  "lane": "AI scene",
+  "format": "Early Bird pond, Black Friday stamp",
+  "headline": "Pond's open. 2 for $129.",
+  "primary": "The Early Black Friday pond ad with the weekend price on it. Any 2 for $129, any 3 for $179.",
+  "description": "Black Friday weekend"
+ },
+ "B08": {
+  "lane": "Personality",
+  "format": "Penalty clock",
+  "headline": "2 minutes for paying full price",
+  "primary": "Don't take the penalty. Any 2 hoodies or joggers $129, any 3 $179, youth or adult.",
+  "description": "Black Friday, Nov 27 to 30"
+ },
+ "B09": {
+  "lane": "Personality",
+  "format": "TV score bug",
+  "headline": "The Herd 3, Full Price 0",
+  "primary": "Hat Trick: any 3 hoodies or joggers for $179. Or take the Pair, 2 for $129.",
+  "description": "Black Friday weekend"
+ },
+ "B10": {
+  "lane": "Personality",
+  "format": "Shopify cart",
   "headline": "$237 of hoodies for $179",
   "primary": "Three $79 hoodies come to $237. This weekend they're $179, and they don't have to match.",
-  "description": "Any 3 hoodies or joggers",
-  "format": "Price math"
+  "description": "Hat Trick pricing"
  },
- "BF-G3": {
-  "headline": "Any 3 for $179",
-  "primary": "One for the rink, one for school, one that lives in the car. Any 3 hoodies or joggers, $179.",
-  "description": "Mix youth and adult",
-  "format": "Numbered triptych"
+ "B11": {
+  "lane": "Personality",
+  "format": "Kid's text",
+  "headline": "The navy AND the red",
+  "primary": "When they want two colors, the answer just got easier. Any 2 for $129, any 3 for $179.",
+  "description": "Black Friday weekend"
  },
- "BF-G4": {
-  "headline": "Build your Hat Trick",
-  "primary": "Pick any 3. A Playmaker hoodie, a youth Playmaker and a Breakaway jogger come to $257. Hat Trick price: $179.",
-  "description": "Any 3, $179",
-  "format": "Bundle builder UI"
+ "B12": {
+  "lane": "Personality",
+  "format": "Coach's whiteboard",
+  "headline": "Locker Room Clean-Out: up to 80% off",
+  "primary": "Outlet hoodies $14, fleece joggers $10, snapbacks $6, tees $5, swim trunks $20. When it's gone it's gone.",
+  "description": "Black Friday weekend, outlet only"
  },
- "BF-H1": {
-  "headline": "2 for $129",
-  "primary": "Black Friday at Yak: any 2 hoodies or joggers for $129. Youth and adult, any color.",
-  "description": "Black Friday weekend",
-  "format": "Penalty clock"
+ "B13": {
+  "lane": "Personality",
+  "format": "Email from Rob",
+  "headline": "Who approved 2 hoodies for $129??",
+  "primary": "Rob saw the Black Friday page. He's leaving it. Any 2 hoodies or joggers $129, any 3 $179.",
+  "description": "Nov 27 to 30"
  },
- "BF-H2": {
-  "headline": "The Pair: 2 for $129",
-  "primary": "Two Breakaway hoodies, or one each of whatever you want. $129 for the pair this weekend.",
-  "description": "Hoodies or joggers",
-  "format": "Couple portrait"
+ "B14": {
+  "lane": "Personality",
+  "format": "Garage-sale stickers",
+  "headline": "Clean-out prices from $5",
+  "primary": "Old designs, real prices: $14 hoodies, $10 joggers, $6 snapbacks, $5 tees, $20 swim trunks. Up to 80% off, outlet pieces only.",
+  "description": "Locker Room Clean-Out"
  },
- "BF-H3": {
-  "headline": "2 hoodies, $129",
-  "primary": "13 Playmaker colors and you're supposed to pick one? This weekend take two for $129.",
-  "description": "Any colors, any sizes",
-  "format": "Color rack"
+ "B15": {
+  "lane": "Clean deal",
+  "format": "BLACK FRIDAY over two hoodies",
+  "headline": "2 for $129. 3 for $179.",
+  "primary": "Black Friday at Yak. Any hoodies or joggers, youth or adult, mix anything.",
+  "description": "Nov 27 to 30"
  },
- "BF-H4": {
-  "headline": "$158 of hoodies for $129",
-  "primary": "Two hoodies are $158 at full price. This weekend they're $129.",
-  "description": "Any 2 hoodies or joggers",
-  "format": "Shopping cart"
+ "B16": {
+  "lane": "Clean deal",
+  "format": "Price ladder",
+  "headline": "1 for $79. 2 for $129. 3 for $179.",
+  "primary": "The more you grab the better it gets. Hoodies or joggers, mix any.",
+  "description": "Black Friday weekend"
  },
- "BF-H5": {
-  "headline": "2 for $129, youth too",
-  "primary": "When they want two colors, the answer just got easier. Any 2 hoodies or joggers, $129, youth or adult.",
-  "description": "Black Friday weekend",
-  "format": "Kid's text"
- },
- "BF-I1": {
+ "B17": {
+  "lane": "Clean deal",
+  "format": "Hoodie + jogger math",
   "headline": "The full Breakaway fit, $129",
-  "primary": "Breakaway hoodie $79 plus Breakaway jogger $99 is $178. Put them together this weekend and it's $129.",
-  "description": "Hoodie + jogger",
-  "format": "Full-fit hero + math"
+  "primary": "Breakaway hoodie $79 plus Breakaway jogger $99 is $178. This weekend the pair is $129.",
+  "description": "Black Friday weekend"
  },
- "BF-I2": {
-  "headline": "Hoodie + jogger, $129",
-  "primary": "Soft face fleece top and bottom, UPF 50, and $49 less than full price this weekend.",
-  "description": "The Breakaway fit",
-  "format": "Product pair with tag"
+ "B18": {
+  "lane": "Clean deal",
+  "format": "Clean-out grid",
+  "headline": "Locker Room Clean-Out",
+  "primary": "Five outlet pieces, up to 80% off. Hoodies $14, joggers $10, snapbacks $6, tees $5, swim trunks $20.",
+  "description": "Outlet only, while it lasts"
  },
- "BF-I3": {
-  "headline": "Fit check: $129",
-  "primary": "Fit check: Breakaway hoodie in sand, Breakaway jogger in black. $178 any other week. $129 this one.",
-  "description": "Black Friday weekend",
-  "format": "Fit check labels"
+ "B19": {
+  "lane": "Clean deal",
+  "format": "The rack, three circled",
+  "headline": "Pick any 3. $179.",
+  "primary": "13 colors, youth and adult, hoodies or joggers. Three for $179 this weekend.",
+  "description": "Black Friday, Nov 27 to 30"
  },
- "BF-J1": {
-  "headline": "2 kids, $129",
-  "primary": "Youth hoodies are the same $79 as adult, so the Pair covers both kids for $129.",
-  "description": "Youth and adult",
-  "format": "Kids hero"
- },
- "BF-J3": {
-  "headline": "The whole family, $179",
-  "primary": "Dad's maroon, Jack's navy, Ella's glacier blue. Three hoodies for $179, adult and youth mixed.",
-  "description": "Black Friday weekend",
-  "format": "Family collage"
- },
- "BF-J4": {
-  "headline": "His whole list, $179",
-  "primary": "His list has 3 Yak things on it. This weekend that's $179.",
-  "description": "Any 3 hoodies or joggers",
-  "format": "Handwritten list"
- },
- "BF-J5": {
-  "headline": "Every size, 3 for $179",
-  "primary": "Youth small to adult 3XL, Playmaker or Breakaway, hoodies or joggers. Pick any 3 for $179.",
-  "description": "Mix youth and adult",
-  "format": "Size chips"
+ "B20": {
+  "lane": "Clean deal",
+  "format": "Last call",
+  "headline": "Black Friday ends Monday",
+  "primary": "Last call: 2 for $129, 3 for $179 until midnight Nov 30. Free shipping on everything Monday.",
+  "description": "Ends Monday night"
  }
 }

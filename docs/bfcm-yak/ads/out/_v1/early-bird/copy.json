@@ -1,0 +1,92 @@
+{
+ "EB-A1": {
+  "headline": "Free beanie with any hoodie",
+  "primary": "Buy any Playmaker or Breakaway hoodie before Nov 25 and we'll throw in a Player Beanie. That's a $30 beanie for showing up early.",
+  "description": "Ends Nov 25",
+  "format": "Product pair"
+ },
+ "EB-A2": {
+  "headline": "$109 of gear for $79",
+  "primary": "A $79 hoodie and a $30 beanie, and you pay $79. Every Playmaker or Breakaway order gets the beanie free through Nov 25.",
+  "description": "Early bird ends Nov 25",
+  "format": "Receipt"
+ },
+ "EB-A3": {
+  "headline": "Pick a hoodie. The beanie's free.",
+  "primary": "Double-layer knit, made in Minnesota, and free with any Yak hoodie until Nov 25. Pick the hoodie. We'll grab the beanie.",
+  "description": "Playmaker or Breakaway, $79",
+  "format": "Hang tag"
+ },
+ "EB-B1": {
+  "headline": "Dress for the 6 a.m. rink",
+  "primary": "6 a.m. practice, 31 degrees in the stands. Any Yak hoodie comes with a free Player Beanie through Nov 25.",
+  "description": "Hoodie $79, beanie free",
+  "format": "Weather widget"
+ },
+ "EB-B2": {
+  "headline": "Don't forget the beanie",
+  "primary": "The bag's packed. The parent isn't. Free Player Beanie with any Playmaker or Breakaway hoodie through Nov 25.",
+  "description": "Ends Nov 25",
+  "format": "Notes app checklist"
+ },
+ "EB-B3": {
+  "headline": "Colder in the stands",
+  "primary": "Whoever built the stands at your rink never sat in them. Playmaker hoodie + free Player Beanie, $79 through Nov 25.",
+  "description": "Free beanie, ends Nov 25",
+  "format": "Phone video captions"
+ },
+ "EB-C1": {
+  "headline": "Hoodie for the tree. Beanie for the stocking.",
+  "primary": "Get the hockey gift done before Thanksgiving. Any hoodie comes with a free Player Beanie through Nov 25. Hoodie for under the tree, beanie for the stocking.",
+  "description": "Free beanie ends Nov 25",
+  "format": "Gift tag"
+ },
+ "EB-C2": {
+  "headline": "Shop early, get the beanie",
+  "primary": "Christmas shopping before Thanksgiving gets you a free Player Beanie. After Nov 25 it doesn't.",
+  "description": "Any hoodie $79",
+  "format": "Calendar"
+ },
+ "EB-C3": {
+  "headline": "The hockey gift he'll actually wear",
+  "primary": "Skip the stick tape in the stocking. Get the hoodie he'll wear to the rink, to school and to bed. Free Player Beanie with it through Nov 25.",
+  "description": "$79 + free beanie",
+  "format": "Polaroid"
+ },
+ "EB-D1": {
+  "headline": "Playmaker or Breakaway? Beanie either way.",
+  "primary": "Playmaker has the 3-piece hood and a hidden zip phone pocket, in 13 colors. Breakaway is soft face fleece with UPF 50. Both $79, both come with a free Player Beanie through Nov 25.",
+  "description": "Ends Nov 25",
+  "format": "Split screen"
+ },
+ "EB-D2": {
+  "headline": "A zip pocket for your phone",
+  "primary": "Inside the Playmaker's kangaroo pocket there's a second pocket that zips, sized for your phone. $79, and a Player Beanie comes free through Nov 25.",
+  "description": "Free beanie ends Nov 25",
+  "format": "Spec callouts"
+ },
+ "EB-D3": {
+  "headline": "Which one are you?",
+  "primary": "Playmaker if you live at the rink. Breakaway if you want the soft one you wear everywhere. Same $79, same free Player Beanie through Nov 25.",
+  "description": "Free beanie with either",
+  "format": "Story poll"
+ },
+ "EB-E1": {
+  "headline": "Youth sizes, same deal",
+  "primary": "Youth hoodies cost the same as adult, so the free beanie deal works for the whole bench. Any Playmaker or Breakaway, $79, through Nov 25.",
+  "description": "Free beanie ends Nov 25",
+  "format": "Big type over photo"
+ },
+ "EB-E2": {
+  "headline": "Youth and adult, $79",
+  "primary": "Youth or adult, every Yak hoodie is $79. Order before Nov 25 and a Player Beanie comes free.",
+  "description": "Free beanie ends Nov 25",
+  "format": "Instagram comment reply"
+ },
+ "EB-E3": {
+  "headline": "Fill out the bench",
+  "primary": "Sizes for the kid, the parent and whoever drives everyone to 6 a.m. practice. Any hoodie $79, free Player Beanie through Nov 25.",
+  "description": "Youth and adult",
+  "format": "Lineup card"
+ }
+}

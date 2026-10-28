@@ -10,10 +10,14 @@ def thumb(path):
     return "data:image/jpeg;base64," + base64.b64encode(b.getvalue()).decode()
 
 PHASES = [
- ("eb", "early-bird", "Early Bird", "Thu Nov 5 to Tue Nov 25", "Any hoodie $79, free Player Beanie with it", "Loads Wed night for Thu Nov 5. Needs your yes by Tue Nov 3."),
- ("bf", "black-friday", "Black Friday", "Fri Nov 27 to Mon Nov 30", "Any 2 hoodies or joggers $129, any 3 for $179, clean-out up to 80% off", "20 of the 27 built. Needs your yes by Fri Nov 13."),
- ("xmas", "christmas", "Order by Christmas", "Mon Dec 7 to Wed Dec 16", "Full price, order by Dec 17 for standard shipping", "Needs your yes by Fri Nov 27. X08 shows the YAKSAK, Rob has not OK'd bags in the Christmas plan."),
- ("tease", "tease-2027", "2027 lids tease", "Tue Dec 29 to Tue Jan 5", "No sale. Join the list for the first look Jan 5", "Needs your yes by Dec 15. Built on blurred current lids until Rob sends the 2027 samples, and T05 needs his OK to say stores."),
+ ("eb", "early-bird", "Early Black Friday", "Thu Nov 5 to Wed Nov 25", "Any hoodie $79 + a free $30 Player Beanie",
+  "Split: 5 AI scenes (rink, pond, locker room, stands, arena), 5 personality (hockey-tape FREE, scoreboard, game sheet, group chat, terrible teeth), 5 clean deal. Every ad says Early Black Friday. Loads Wed Nov 4 night. Needs your yes by Tue Nov 3."),
+ ("bf", "black-friday", "Black Friday", "Fri Nov 27 to Mon Nov 30", "Any 2 hoodies or joggers $129, any 3 $179, clean-out up to 80% off outlet",
+  "Split: 7 AI scenes, 7 personality (penalty clock, TV score bug, cart, kid's text, whiteboard, Rob's email, garage-sale stickers), 6 clean deal. B07 is the Early Black Friday pond ad with a Black Friday stamp. Needs your yes by Fri Nov 13."),
+ ("xmas", "christmas", "Order by Christmas", "Mon Dec 7 to Wed Dec 16", "Full price, order by Dec 17 for standard shipping",
+  "Split: 4 AI scenes (Christmas morning, cabin, Main Street, snow), 3 personality (kid's list, dad's text, gift tag), 3 clean deal. Needs your yes by Fri Nov 27."),
+ ("tease", "tease-2027", "2027 lids tease", "Tue Dec 29 to Tue Jan 5", "No sale. Join the list for the first look Jan 5",
+  "Split: 1 AI scene, 2 personality, 2 clean. Current lids are blurred until Rob sends the 2027 samples. Needs a signup form from J.C. Your yes by Dec 15."),
 ]
 data = []
 for key, folder, title, when, offer, note in PHASES:
@@ -22,6 +26,7 @@ for key, folder, title, when, offer, note in PHASES:
     ads = [{"id": "yak-%s-%s" % (key, os.path.splitext(os.path.basename(f))[0].replace("-", "")),
             "n": os.path.splitext(os.path.basename(f))[0], "img": thumb(f),
             "h": copy[os.path.splitext(os.path.basename(f))[0]]["headline"],
+            "l": copy[os.path.splitext(os.path.basename(f))[0]]["lane"],
             "f": copy[os.path.splitext(os.path.basename(f))[0]]["format"]} for f in fs]
     data.append({"phase": key, "title": title, "when": when, "offer": offer, "note": note, "ads": ads})
     print(title, len(ads), file=sys.stderr)
@@ -60,6 +65,8 @@ h1{font-family:var(--disp);font-size:40px;font-weight:700;letter-spacing:.01em;m
 .ad .tag{position:absolute;top:6px;left:6px;font-size:10px;font-weight:700;letter-spacing:.05em;padding:2px 6px;border-radius:4px;color:#fff;display:none}
 .ad.yes .tag{display:block;background:var(--ok)}.ad.kill .tag{display:block;background:var(--kill)}
 .ad.yes .tag::after{content:"YES"}.ad.kill .tag::after{content:"KILL"}
+.ad .lane{position:absolute;top:6px;right:6px;font-size:9px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;padding:2px 5px;border-radius:4px;background:rgba(0,0,0,.6);color:#fff}
+.ad.big .lane{display:none}
 .ad.big{position:fixed;inset:0;z-index:50;background:rgba(0,0,0,.92);border:0;border-radius:0;display:flex;align-items:center;justify-content:center}
 .ad.big img{width:auto;max-width:96vw;max-height:84vh;aspect-ratio:auto;object-fit:contain;opacity:1}
 .ad.big p{position:absolute;bottom:max(14px,env(safe-area-inset-bottom,0px));left:0;right:0;text-align:center;color:#fff;font-size:14px;white-space:normal}
@@ -70,7 +77,7 @@ h1{font-family:var(--disp);font-size:40px;font-weight:700;letter-spacing:.01em;m
 </style>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&display=swap">
 <h1>Yak Season Ads</h1>
-<p class="sub">Tap once = YES (green). Tap again = KILL (red). Third tap clears it. Hold to see it big. Your taps save on their own and I read them back. Every ad is built on Yak's real shoot and site photos, offer as Rob locked it on Oct 23.</p>
+<p class="sub">Tap once = YES (green). Tap again = KILL (red). Third tap clears it. Hold to see it big. Your taps save on their own and I read them back. Round 2, rebuilt from scratch after your Oct 28 notes: AI scenes keep the real hoodie, face and logo pixels and only the world around them is AI; personality ads put the idea in the lettering (tape, scoreboards, game sheets, texts); clean deal ads say the offer in one line. Offer as Rob locked it on Oct 23.</p>
 <div class="next"><h2>What's next</h2><p id="next"></p></div>
 <div class="tabs" id="tabs"></div>
 <div id="phases"></div>
@@ -82,7 +89,7 @@ function pending(p){ return p.ads.filter(a => !calls[a.id]).length; }
 function renderNext(){
   const parts = DATA.map(p => ({p, n: pending(p)})).filter(x => x.n > 0);
   document.getElementById('next').textContent = parts.length
-    ? 'Early Bird first (loads Wed Nov 4 night). Still waiting on you: ' + parts.map(x => x.p.title + ' (' + x.n + ')').join(', ') + '.'
+    ? 'Early Black Friday first: tap it by Tue Nov 3 so it loads Wed night for Thu Nov 5. Still waiting on you: ' + parts.map(x => x.p.title + ' (' + x.n + ')').join(', ') + '.'
     : 'Every ad has a call. I load the YES ads and schedule them.';
   DATA.forEach(p => { const el = document.querySelector('#tabs a[data-p="' + p.phase + '"] small'); if (el) el.textContent = pending(p) || '✓'; });
 }
@@ -94,7 +101,7 @@ function build(){
     d.innerHTML = '<div class="ph"><h3>' + p.title + '</h3><span class="when">' + p.when + '</span></div><p class="offer">' + p.offer + '</p><p class="note">' + p.ads.length + ' ads. ' + p.note + '</p>'
       + '<div class="acts"><button data-all="yes">Yes to all ' + p.ads.length + '</button><button data-all="clear">Clear my taps</button></div><div class="grid"></div>';
     const g = d.querySelector('.grid');
-    p.ads.forEach(a => { const el = document.createElement('div'); el.className = 'ad'; el.tabIndex = 0; el.dataset.id = a.id; el.innerHTML = '<span class="tag"></span><img loading="lazy" src="' + a.img + '" alt=""><p><b>' + a.n + '</b> ' + a.h + '</p>'; g.appendChild(el); });
+    p.ads.forEach(a => { const el = document.createElement('div'); el.className = 'ad'; el.tabIndex = 0; el.dataset.id = a.id; el.innerHTML = '<span class="tag"></span><span class="lane">' + a.l + '</span><img loading="lazy" src="' + a.img + '" alt=""><p><b>' + a.n + '</b> ' + a.h + '</p>'; g.appendChild(el); });
     d.querySelector('[data-all="yes"]').onclick = () => p.ads.forEach(a => setCall(a.id, 'yes'));
     d.querySelector('[data-all="clear"]').onclick = () => p.ads.forEach(a => setCall(a.id, null));
     host.appendChild(d);

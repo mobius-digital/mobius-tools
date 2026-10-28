@@ -1,92 +1,107 @@
 {
- "EB-A1": {
+ "E01": {
+  "lane": "AI scene",
+  "format": "Rink at 6am",
+  "headline": "Free $30 beanie with any hoodie",
+  "primary": "6am ice time. The barn is colder than the ice and the coffee's from a machine. Grab any Playmaker or Breakaway hoodie before Black Friday and the Player Beanie's on us.",
+  "description": "Early Black Friday, Nov 5 to 25"
+ },
+ "E02": {
+  "lane": "AI scene",
+  "format": "Pond at golden hour",
+  "headline": "Pond's open. Beanie's free.",
+  "primary": "First weekend the pond holds is the best weekend of the year. Any Yak hoodie, $79, and we throw in the $30 Player Beanie. Get it before Black Friday.",
+  "description": "Early Black Friday, Nov 5 to 25"
+ },
+ "E03": {
+  "lane": "AI scene",
+  "format": "Locker stall tape",
   "headline": "Free beanie with any hoodie",
-  "primary": "Buy any Playmaker or Breakaway hoodie before Nov 25 and we'll throw in a Player Beanie. That's a $30 beanie for showing up early.",
-  "description": "Ends Nov 25",
-  "format": "Product pair"
+  "primary": "Every stall gets a strip of tape with a name on it. This one says free beanie. Any hoodie, $79, Player Beanie rides along. Ends Nov 25.",
+  "description": "Hoodies $79. Beanie free."
  },
- "EB-A2": {
-  "headline": "$109 of gear for $79",
-  "primary": "A $79 hoodie and a $30 beanie, and you pay $79. Every Playmaker or Breakaway order gets the beanie free through Nov 25.",
-  "description": "Early bird ends Nov 25",
-  "format": "Receipt"
- },
- "EB-A3": {
-  "headline": "Pick a hoodie. The beanie's free.",
-  "primary": "Double-layer knit, made in Minnesota, and free with any Yak hoodie until Nov 25. Pick the hoodie. We'll grab the beanie.",
-  "description": "Playmaker or Breakaway, $79",
-  "format": "Hang tag"
- },
- "EB-B1": {
-  "headline": "Dress for the 6 a.m. rink",
-  "primary": "6 a.m. practice, 31 degrees in the stands. Any Yak hoodie comes with a free Player Beanie through Nov 25.",
-  "description": "Hoodie $79, beanie free",
-  "format": "Weather widget"
- },
- "EB-B2": {
-  "headline": "Don't forget the beanie",
-  "primary": "The bag's packed. The parent isn't. Free Player Beanie with any Playmaker or Breakaway hoodie through Nov 25.",
-  "description": "Ends Nov 25",
-  "format": "Notes app checklist"
- },
- "EB-B3": {
+ "E04": {
+  "lane": "AI scene",
+  "format": "Frost type, the stands",
   "headline": "Colder in the stands",
-  "primary": "Whoever built the stands at your rink never sat in them. Playmaker hoodie + free Player Beanie, $79 through Nov 25.",
-  "description": "Free beanie, ends Nov 25",
-  "format": "Phone video captions"
+  "primary": "Whoever built the stands at your rink never sat in them. Hoodie $79, and the double-knit Player Beanie comes free through Nov 25.",
+  "description": "Early Black Friday deal"
  },
- "EB-C1": {
-  "headline": "Hoodie for the tree. Beanie for the stocking.",
-  "primary": "Get the hockey gift done before Thanksgiving. Any hoodie comes with a free Player Beanie through Nov 25. Hoodie for under the tree, beanie for the stocking.",
-  "description": "Free beanie ends Nov 25",
-  "format": "Gift tag"
+ "E05": {
+  "lane": "AI scene",
+  "format": "Kids outside the arena",
+  "headline": "Youth is $79 too",
+  "primary": "Youth hoodies cost the same as adult, so the free beanie works for the whole bench. Any Playmaker or Breakaway, Nov 5 to 25.",
+  "description": "Free beanie, kid sizes too"
  },
- "EB-C2": {
-  "headline": "Shop early, get the beanie",
-  "primary": "Christmas shopping before Thanksgiving gets you a free Player Beanie. After Nov 25 it doesn't.",
-  "description": "Any hoodie $79",
-  "format": "Calendar"
+ "E06": {
+  "lane": "Personality",
+  "format": "FREE spelled in hockey tape",
+  "headline": "Free beanie. Any hoodie.",
+  "primary": "That's the deal. Buy any Yak hoodie before Black Friday and the $30 Player Beanie is free. No code, it just shows up in the box.",
+  "description": "Early Black Friday, Nov 5 to 25"
  },
- "EB-C3": {
-  "headline": "The hockey gift he'll actually wear",
-  "primary": "Skip the stick tape in the stocking. Get the hoodie he'll wear to the rink, to school and to bed. Free Player Beanie with it through Nov 25.",
-  "description": "$79 + free beanie",
-  "format": "Polaroid"
+ "E07": {
+  "lane": "Personality",
+  "format": "Scoreboard",
+  "headline": "Hoodie 79. Beanie 0.",
+  "primary": "Final score. Any hoodie is $79 and the Player Beanie costs you nothing through Nov 25.",
+  "description": "Early Black Friday"
  },
- "EB-D1": {
-  "headline": "Playmaker or Breakaway? Beanie either way.",
-  "primary": "Playmaker has the 3-piece hood and a hidden zip phone pocket, in 13 colors. Breakaway is soft face fleece with UPF 50. Both $79, both come with a free Player Beanie through Nov 25.",
-  "description": "Ends Nov 25",
-  "format": "Split screen"
+ "E08": {
+  "lane": "Personality",
+  "format": "Official game sheet",
+  "headline": "Paying for your own lid: 5 minutes",
+  "primary": "Penalties on the sheet this month: hoodie without a beanie, waiting till Black Friday. Any hoodie, $79, free Player Beanie through Nov 25.",
+  "description": "Ref: the yak"
  },
- "EB-D2": {
-  "headline": "A zip pocket for your phone",
-  "primary": "Inside the Playmaker's kangaroo pocket there's a second pocket that zips, sized for your phone. $79, and a Player Beanie comes free through Nov 25.",
-  "description": "Free beanie ends Nov 25",
-  "format": "Spec callouts"
+ "E09": {
+  "lane": "Personality",
+  "format": "Group chat: Safety Meeting",
+  "headline": "Yak's doing free lids",
+  "primary": "The boys found out. Any hoodie, $79, and the $30 Player Beanie is free till Nov 25. Don't tell Steph.",
+  "description": "Early Black Friday"
  },
- "EB-D3": {
-  "headline": "Which one are you?",
-  "primary": "Playmaker if you live at the rink. Breakaway if you want the soft one you wear everywhere. Same $79, same free Player Beanie through Nov 25.",
-  "description": "Free beanie with either",
-  "format": "Story poll"
+ "E10": {
+  "lane": "Personality",
+  "format": "Terrible teeth, amazing flow",
+  "headline": "Terrible teeth. Amazing flow.",
+  "primary": "Yaks are tough, relentless and never cold. Neither are you in a Yak hoodie and a free Player Beanie. Any hoodie, $79, through Nov 25.",
+  "description": "Can't stop the yak"
  },
- "EB-E1": {
-  "headline": "Youth sizes, same deal",
-  "primary": "Youth hoodies cost the same as adult, so the free beanie deal works for the whole bench. Any Playmaker or Breakaway, $79, through Nov 25.",
-  "description": "Free beanie ends Nov 25",
-  "format": "Big type over photo"
+ "E11": {
+  "lane": "Clean deal",
+  "format": "Product pair on warm grey",
+  "headline": "Any hoodie. Free beanie.",
+  "primary": "Playmaker or Breakaway, $79. The Player Beanie, $30, free with it until Nov 25.",
+  "description": "Early Black Friday"
  },
- "EB-E2": {
-  "headline": "Youth and adult, $79",
-  "primary": "Youth or adult, every Yak hoodie is $79. Order before Nov 25 and a Player Beanie comes free.",
-  "description": "Free beanie ends Nov 25",
-  "format": "Instagram comment reply"
+ "E12": {
+  "lane": "Clean deal",
+  "format": "The color rack",
+  "headline": "13 colors. 1 free beanie.",
+  "primary": "Pick your color from 13 Playmakers. The Player Beanie comes free with any hoodie through Nov 25.",
+  "description": "Hoodies $79"
  },
- "EB-E3": {
-  "headline": "Fill out the bench",
-  "primary": "Sizes for the kid, the parent and whoever drives everyone to 6 a.m. practice. Any hoodie $79, free Player Beanie through Nov 25.",
-  "description": "Youth and adult",
-  "format": "Lineup card"
+ "E13": {
+  "lane": "Clean deal",
+  "format": "Beanie on maroon",
+  "headline": "$30 beanie. On us.",
+  "primary": "Double-layer rib knit, grey or white, made in Minnesota. Free with any $79 hoodie through Nov 25.",
+  "description": "Early Black Friday"
+ },
+ "E14": {
+  "lane": "Clean deal",
+  "format": "Playmaker vs Breakaway",
+  "headline": "Pick one. Beanie either way.",
+  "primary": "Playmaker: 3-piece hood, zip phone pocket, 13 colors. Breakaway: soft face fleece, UPF 50. Both $79, both come with a free Player Beanie through Nov 25.",
+  "description": "Early Black Friday"
+ },
+ "E15": {
+  "lane": "Clean deal",
+  "format": "Swing tag",
+  "headline": "$79 + a free $30 beanie",
+  "primary": "That's $109 of gear for $79. Any hoodie, Nov 5 to 25.",
+  "description": "Early Black Friday"
  }
 }
