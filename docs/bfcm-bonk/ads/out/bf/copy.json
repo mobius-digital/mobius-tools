@@ -178,5 +178,77 @@
   "primary": "What three hats on Black Friday looks like: the BONK Vault free, shipping free.",
   "description": "Black Friday",
   "kind": "code"
+ },
+ "bf-31": {
+  "headline": "Up to 44% off on Black Friday",
+  "primary": "A hat and a divot tool is $62.90 of gear. On Black Friday you pay $34.95 for the hat and BONK adds a free gift. With the divot tool, that is 44% off.",
+  "description": "Up to 44% off",
+  "kind": "ai"
+ },
+ "bf-32": {
+  "headline": "Buy a hat, get a gift worth up to $19.95",
+  "primary": "Buy one hat on Black Friday and BONK adds a free gift: a $19.95 divot tool or a $12.95 premium tee pack. The hat is $34.95.",
+  "description": "Free gift with a hat",
+  "kind": "ai"
+ },
+ "bf-33": {
+  "headline": "Two hats, $45.95 off",
+  "primary": "Two hats and the magnetic towel is $115.85 of gear. On Black Friday you pay $69.90 and the towel is free. $45.95 off.",
+  "description": "Two hats",
+  "kind": "ai"
+ },
+ "bf-34": {
+  "headline": "40% off two hats and a towel",
+  "primary": "Two hats and the free magnetic towel: $115.85 of gear for $69.90. That is 40% off on Black Friday.",
+  "description": "40% off",
+  "kind": "ai"
+ },
+ "bf-35": {
+  "headline": "A $29.95 towel, free with two hats",
+  "primary": "Two hats on Black Friday and the $29.95 magnetic towel drops into the cart free. Hats are $34.95 each.",
+  "description": "Free towel",
+  "kind": "ai"
+ },
+ "bf-36": {
+  "headline": "Three hats: $24 off, plus the Vault",
+  "primary": "Three hats at $34.95 instead of $42.95 is $24 off. On Black Friday the BONK Vault comes free with them, and so does shipping. 750 Vaults, while they last.",
+  "description": "Three hats",
+  "kind": "ai"
+ },
+ "bf-37": {
+  "headline": "You saved $27.95",
+  "primary": "One hat at $34.95 and the $19.95 divot tool free. A $62.90 setup for $34.95.",
+  "description": "Black Friday",
+  "kind": "code"
+ },
+ "bf-38": {
+  "headline": "$115.85 of gear for $69.90",
+  "primary": "Two hats in the cart, the $29.95 towel drops to $0.00 and shipping is free. You saved $45.95.",
+  "description": "Black Friday",
+  "kind": "code"
+ },
+ "bf-39": {
+  "headline": "How much do you actually save?",
+  "primary": "One hat and a free divot tool is $62.90 of gear for $34.95. Two hats and the free towel is $115.85 for $69.90. Black Friday.",
+  "description": "Black Friday",
+  "kind": "code"
+ },
+ "bf-40": {
+  "headline": "Up to 44% off",
+  "primary": "One hat plus the free divot tool is up to 44% off. Two hats plus the free towel is 40% off. Black Friday.",
+  "description": "Up to 44% off",
+  "kind": "code"
+ },
+ "bf-41": {
+  "headline": "The Black Friday math",
+  "primary": "One hat: up to $62.90 of gear for $34.95. Two hats: $115.85 of gear for $69.90. Three hats: $24 off plus the Vault and free shipping.",
+  "description": "Black Friday",
+  "kind": "code"
+ },
+ "bf-42": {
+  "headline": "The Black Friday math",
+  "primary": "One hat, up to $62.90 of gear for $34.95. Two hats, $115.85 for $69.90. Three hats, the Vault free.",
+  "description": "Black Friday",
+  "kind": "code"
  }
 }

@@ -21,24 +21,25 @@ body{font-family:Inter,Arial,sans-serif;color:#111;position:relative}
 .shadow{position:absolute;border-radius:50%;filter:blur(20px)}
 .hat{position:absolute;object-fit:contain;object-position:50% 100%}
 .ant{font-family:Anton,Impact,sans-serif;font-weight:400;text-transform:uppercase}
-/* offer pieces */
-.tag{position:absolute;width:250px;padding:26px 18px 22px;background:#fff;color:#111;border-radius:14px;text-align:center;box-shadow:0 14px 30px rgba(0,0,0,.45);transform:rotate(9deg)}
+/* offer pieces: an eyebrow naming the phase, then the offer as ONE line */
+.pc{position:absolute;text-align:center;white-space:nowrap}
+.pc .eb{font-family:Inter,Arial,sans-serif;font-weight:900;font-size:24px;letter-spacing:5px;text-transform:uppercase;margin-bottom:6px}
+.pc .of{font-family:Anton,Impact,sans-serif;line-height:1.05;text-transform:uppercase;letter-spacing:.5px}
+.pc .of s{opacity:.55;font-size:.62em;margin-left:.25em;text-decoration-thickness:3px}
+.tag{padding:24px 30px 20px;background:#fff;color:var(--ink,#111);border-radius:14px;box-shadow:0 14px 30px rgba(0,0,0,.45);transform:rotate(6deg)}
 .tag:before{content:'';position:absolute;left:50%;top:-14px;width:22px;height:22px;margin-left:-11px;border-radius:50%;background:#111;box-shadow:inset 0 0 0 5px #fff}
-.tag .big{font-family:Anton,Impact,sans-serif;font-size:74px;line-height:1}
-.tag .was{font-size:22px;font-weight:700;color:#777;margin-top:8px}
-.tag .was s{color:#999}
+.tag .eb{color:var(--ink,#111);opacity:.7}
 .string{position:absolute;width:3px;background:rgba(255,255,255,.85);transform-origin:top left}
-.stamp{position:absolute;padding:14px 26px;border:7px solid #e3342f;color:#e3342f;border-radius:14px;text-align:center;transform:rotate(-8deg);background:rgba(255,255,255,.08);backdrop-filter:blur(2px)}
-.stamp .big{font-family:Anton,Impact,sans-serif;font-size:66px;line-height:1;letter-spacing:1px}
-.stamp .was{font-size:24px;font-weight:800;margin-top:6px;letter-spacing:1px;text-transform:uppercase}
-.sticker{position:absolute;width:250px;height:250px;border-radius:50%;background:#c8f031;color:#111;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;transform:rotate(10deg);box-shadow:0 12px 28px rgba(0,0,0,.4)}
-.sticker .big{font-family:Anton,Impact,sans-serif;font-size:62px;line-height:1}
-.sticker .sm{font-size:24px;font-weight:800;margin-top:6px;line-height:1.1}
+.stamp{padding:12px 26px 14px;border:7px solid var(--stampc,#111);color:var(--stampc,#111);border-radius:14px;transform:rotate(-6deg);background:var(--stampbg,rgba(255,255,255,.08));backdrop-filter:blur(3px)}
+.sticker{padding:16px 34px 18px;border-radius:22px;background:var(--acc,#111);color:var(--accfg,#fff);transform:rotate(-4deg);box-shadow:0 14px 34px rgba(0,0,0,.4)}
+.sticker .eb{opacity:.8}
 .line{position:absolute;left:70px;right:70px;top:1118px;display:flex;align-items:center;gap:22px;color:#fff;font-weight:800;font-size:34px;letter-spacing:.2px;text-shadow:0 2px 12px rgba(0,0,0,.6)}
-.line .pill{flex:none;background:#c8f031;color:#111;font-family:Anton,Impact,sans-serif;font-weight:400;font-size:28px;letter-spacing:1px;padding:10px 18px;border-radius:999px;text-transform:uppercase}
+.line .pill{flex:none;background:var(--acc,#111);color:var(--accfg,#fff);font-family:Anton,Impact,sans-serif;font-weight:400;font-size:28px;letter-spacing:1px;padding:10px 18px;border-radius:999px;text-transform:uppercase;text-shadow:none}
+.line s{opacity:.6;margin-left:10px}
+.phase{position:absolute;left:70px;top:1000px;font-family:Inter,Arial,sans-serif;font-weight:900;font-size:22px;letter-spacing:5px;color:#fff;text-transform:uppercase;text-shadow:0 2px 10px rgba(0,0,0,.7)}
 .ladder{position:absolute;left:70px;right:70px;top:1035px;display:flex;gap:14px}
 .ladder div{flex:1;background:rgba(0,0,0,.72);border:1.5px solid rgba(255,255,255,.35);border-radius:16px;padding:16px 14px 14px;color:#fff;text-align:center;backdrop-filter:blur(6px)}
-.ladder b{display:block;font-family:Anton,Impact,sans-serif;font-weight:400;font-size:34px;line-height:1;color:#c8f031;text-transform:uppercase}
+.ladder b{display:block;font-family:Anton,Impact,sans-serif;font-weight:400;font-size:34px;line-height:1;color:var(--acclt,#c8f031);text-transform:uppercase}
 .ladder i{display:block;font-style:normal;font-size:23px;font-weight:700;line-height:1.15;margin-top:8px}
 .ladder small{display:block;font-size:18px;font-weight:600;opacity:.8;margin-top:6px}
 .mini{position:absolute;object-fit:contain;object-position:50% 100%;filter:drop-shadow(0 10px 14px rgba(0,0,0,.5))}
@@ -89,11 +90,11 @@ h1.ant{font-size:96px;letter-spacing:.5px}
 .flap.dim{color:#666}
 .flap.dot{width:60px;font-size:120px}
 .flaps.long .flap{width:112px;font-size:120px}
-.flap.lime{color:#c8f031}
+.flap.lime{color:#fff}
 .q{font-size:54px;font-weight:800;line-height:1.18;letter-spacing:-.5px;text-align:center}
 .stars{font-size:44px;letter-spacing:8px;color:#111;text-align:center}
 .who{font-size:26px;font-weight:600;color:#666;text-align:center;margin-top:16px}
-.stampw{position:absolute;padding:14px 26px;border:7px solid #e3342f;color:#e3342f;border-radius:14px;text-align:center;transform:rotate(-8deg);background:#fff}
+.stampw{position:absolute;padding:14px 26px;border:7px solid #111;color:#111;border-radius:14px;text-align:center;transform:rotate(-8deg);background:#fff}
 .stampw .big{font-family:Anton,Impact,sans-serif;font-size:60px;line-height:1}
 .stampw .was{font-size:22px;font-weight:800;margin-top:4px;text-transform:uppercase}
 .tiers{position:absolute;left:60px;right:60px;top:470px;display:flex;gap:20px}
@@ -103,13 +104,13 @@ h1.ant{font-size:96px;letter-spacing:.5px}
 .tiers .pic{height:250px;display:flex;align-items:flex-end;justify-content:center;gap:8px;margin:18px 0 12px}
 .tiers .pic img{max-height:240px;max-width:150px;object-fit:contain}
 .tiers .g{font-size:26px;font-weight:800;line-height:1.15}
-.tiers .g em{display:inline-block;font-style:normal;background:#c8f031;padding:4px 12px;border-radius:8px;margin-bottom:8px;font-family:Anton,Impact,sans-serif;font-weight:400;font-size:30px;letter-spacing:1px}
-.tiers .vault{width:150px;height:150px;border:5px solid #111;border-radius:16px;display:flex;align-items:center;justify-content:center;font-family:Anton,Impact,sans-serif;font-size:40px;letter-spacing:2px;background:#111;color:#c8f031}
+.tiers .g em{display:inline-block;font-style:normal;background:#111;color:#fff;padding:4px 12px;border-radius:8px;margin-bottom:8px;font-family:Anton,Impact,sans-serif;font-weight:400;font-size:30px;letter-spacing:1px}
+.tiers .vault{width:150px;height:150px;border:5px solid #111;border-radius:16px;display:flex;align-items:center;justify-content:center;font-family:Anton,Impact,sans-serif;font-size:40px;letter-spacing:2px;background:#111;color:#fff}
 .mail{position:absolute;left:70px;top:300px;width:940px;background:#fff;border-radius:22px;box-shadow:0 30px 80px rgba(0,0,0,.3);overflow:hidden}
 .mail .hd{padding:30px 40px 20px;border-bottom:1px solid #eee}
 .mail .sub{font-size:40px;font-weight:800;line-height:1.15}
 .mail .fr{display:flex;align-items:center;gap:18px;margin-top:22px;font-size:24px;color:#444}
-.mail .fr .av{width:64px;height:64px;border-radius:50%;background:#111;color:#c8f031;display:flex;align-items:center;justify-content:center;font-weight:900;font-size:26px}
+.mail .fr .av{width:64px;height:64px;border-radius:50%;background:#111;color:#fff;display:flex;align-items:center;justify-content:center;font-weight:900;font-size:26px}
 .mail .fr b{color:#111;font-size:26px}
 .mail .bd{padding:30px 40px 40px;font-size:33px;line-height:1.4;color:#222}
 .mail .bd img{display:block;width:100%;max-height:330px;object-fit:contain;background:#f6f6f6;border-radius:14px;margin-top:6px}
@@ -134,7 +135,7 @@ h1.ant{font-size:96px;letter-spacing:.5px}
 .gs .q span{flex:1;background:#f1f3f4;border-radius:999px;padding:16px 28px;font-size:28px;font-weight:500;color:#202124}
 .gs .res{padding:26px 30px}
 .gs .site{display:flex;align-items:center;gap:14px;font-size:22px;color:#202124}
-.gs .site i{width:40px;height:40px;border-radius:50%;background:#111;color:#c8f031;display:flex;align-items:center;justify-content:center;font-style:normal;font-weight:900;font-size:18px}
+.gs .site i{width:40px;height:40px;border-radius:50%;background:#111;color:#fff;display:flex;align-items:center;justify-content:center;font-style:normal;font-weight:900;font-size:18px}
 .gs .site small{display:block;color:#5f6368;font-size:18px}
 .gs h3{color:#1a0dab;font-size:32px;font-weight:500;margin:14px 0 8px;line-height:1.25}
 .gs p{font-size:24px;color:#4d5156;line-height:1.4}
@@ -145,7 +146,7 @@ h1.ant{font-size:96px;letter-spacing:.5px}
 .lock .time{font-size:150px;font-weight:300;margin-top:110px;letter-spacing:-4px;line-height:1}
 .lock .date{font-size:28px;font-weight:500;margin-top:6px;opacity:.9}
 .lock .n{margin-top:70px;width:680px;background:rgba(255,255,255,.18);backdrop-filter:blur(20px);border-radius:28px;padding:22px 26px;display:flex;gap:20px;align-items:flex-start}
-.lock .n .ic{width:76px;height:76px;border-radius:18px;background:#111;color:#c8f031;display:flex;align-items:center;justify-content:center;font-weight:900;font-size:28px;flex:none}
+.lock .n .ic{width:76px;height:76px;border-radius:18px;background:#111;color:#fff;display:flex;align-items:center;justify-content:center;font-weight:900;font-size:28px;flex:none}
 .lock .n b{display:block;font-size:26px}
 .lock .n span{display:block;font-size:26px;line-height:1.3;margin-top:4px}
 .lock .n small{position:absolute;right:30px;top:24px;font-size:20px;opacity:.7}
@@ -158,7 +159,7 @@ h1.ant{font-size:96px;letter-spacing:.5px}
 .ladder25 img{width:150px;height:150px;object-fit:contain}
 .ladder25 b{flex:1;font-size:36px;font-weight:800}
 .ladder25 s{font-size:30px;color:#999;font-weight:600;margin-right:20px}
-.ladder25 em{font-style:normal;font-family:Anton,Impact,sans-serif;font-size:58px;background:#c8f031;padding:0 16px;border-radius:10px}
+.ladder25 em{font-style:normal;font-family:Anton,Impact,sans-serif;font-size:58px;background:#111;color:#fff;padding:0 16px;border-radius:10px}
 """
 
 
@@ -166,6 +167,63 @@ def write(name, css, body, bg=''):
     html = f'<!doctype html><html><head><meta charset="utf-8"><title>{name}</title><style>{css}</style></head><body style="{bg}">{body}</body></html>'
     with open(os.path.join(OUT, name + '.html'), 'w', encoding='utf-8') as f:
         f.write(html)
+
+
+def scene_palette(path):
+    """The badge colours come from the ad's own scene: the strongest colour in the headline area (top 45%) is the
+    accent; scenes with no real colour (chrome, sand, white studio) get Bonk black or white by brightness."""
+    import numpy as np, cv2, colorsys
+    im = cv2.imread(path); im = cv2.resize(im, (128, 128), interpolation=cv2.INTER_AREA)
+    hsv = cv2.cvtColor(im, cv2.COLOR_BGR2HSV).astype(float); top = hsv[:58]
+    h, sat, v = top[..., 0] / 179.0, top[..., 1] / 255.0, top[..., 2] / 255.0
+    m = (sat > 0.42) & (v > 0.38)
+    bright = hsv[..., 2].mean() / 255.0 > 0.55
+    if m.sum() > 180:
+        hist, edges = np.histogram(h[m], bins=24, range=(0, 1), weights=sat[m] * v[m])
+        b = int(hist.argmax()); lo, hi = edges[b], edges[b + 1]
+        sel = m & (h >= lo) & (h < hi)
+        hue = float(np.median(h[sel])); s_ = float(np.median(sat[sel])); v_ = float(np.median(v[sel]))
+        def hexof(hh, ss, vv): return '#%02x%02x%02x' % tuple(int(round(c * 255)) for c in colorsys.hsv_to_rgb(hh, ss, vv))
+        acc = hexof(hue, min(1, max(s_, 0.7)), max(v_, 0.82))
+        lum = 0.2126 * colorsys.hsv_to_rgb(hue, min(1, max(s_, 0.7)), max(v_, 0.82))[0] + 0.7152 * colorsys.hsv_to_rgb(hue, min(1, max(s_, 0.7)), max(v_, 0.82))[1] + 0.0722 * colorsys.hsv_to_rgb(hue, min(1, max(s_, 0.7)), max(v_, 0.82))[2]
+        accfg = '#111' if lum > 0.52 else '#fff'
+        ink = hexof(hue, min(1, max(s_, 0.75)), 0.42)
+        stampc = hexof(hue, min(1, max(s_, 0.8)), 0.55 if bright else 0.95)
+        acclt = hexof(hue, min(1, max(s_, 0.6)), 0.95)
+        return dict(acc=acc, accfg=accfg, ink=ink, stampc=stampc, acclt=acclt, stampbg='rgba(255,255,255,.9)' if bright else 'rgba(10,10,10,.72)')
+    if bright:
+        return dict(acc='#111', accfg='#fff', ink='#111', stampc='#111', acclt='#fff', stampbg='rgba(255,255,255,.9)')
+    return dict(acc='#fff', accfg='#111', ink='#111', stampc='#fff', acclt='#fff', stampbg='rgba(10,10,10,.72)')
+
+
+PHASE_LABEL = {'ebf': 'Early Black Friday', 'bf': 'Black Friday', 'cm': 'Cyber Monday'}
+
+
+def phase_label(a):
+    """The phase name for the eyebrow, unless the headline already says it."""
+    lab = PHASE_LABEL.get(a['phase'], '')
+    head = ' '.join(a.get('head') or []).upper()
+    if not lab or 'BLACK FRIDAY' in head or 'CYBER MONDAY' in head:
+        return ''
+    return lab
+
+
+def one_line(big, small):
+    big = big.strip(); small = (small or '').strip()
+    if small.lower().startswith('was '):
+        return f'{big}<s>{small[4:]}</s>', len(big) + len(small) - 4
+    txt = f'{big} {small}'.strip()
+    return txt, len(txt)
+
+
+def piece(style, big, small, eyebrow, left, top, extra=''):
+    txt, n = one_line(big, small)
+    fs = 88 if n <= 9 else 74 if n <= 13 else 62 if n <= 18 else 52 if n <= 24 else 44
+    w = n * fs * 0.44 + 70 + (60 if style != 'stamp' else 0)
+    w = max(w, len(eyebrow) * 15 + 70)
+    left = max(60, min(left, 1020 - w))
+    eb = f'<div class="eb">{eyebrow}</div>' if eyebrow else ''
+    return f'<div class="pc {style}" style="left:{left:.0f}px;top:{top:.0f}px;{extra}">{eb}<div class="of" style="font-size:{fs}px">{txt}</div></div>', left, w
 
 
 def cut(n): return f'../assets/cut/{n}.png'
@@ -193,22 +251,30 @@ def ai_page(a):
     for i, it in enumerate(a.get('extra2') or []):
         parts.append(f'<img class="mini" src="{cut(it)}" style="left:{820 - i * 190:.0f}px;top:860px;width:180px;height:220px">')
     style, big, small = a['offer']
+    eb = phase_label(a)
     hx, hy = L + W, T  # hat box top-right
-    if style == 'tag':
-        parts.append(f'<div class="string" style="left:{hx - 40:.0f}px;top:{hy - 120:.0f}px;height:150px;transform:rotate(-14deg)"></div>')
-        parts.append(f'<div class="tag" style="left:{min(hx - 110, 790):.0f}px;top:{hy + 10:.0f}px"><div class="big">{big}</div><div class="was">{small}</div></div>')
-    elif style == 'stamp':
-        parts.append(f'<div class="stamp" style="left:{min(hx - 170, 700):.0f}px;top:{hy - 40:.0f}px"><div class="big">{big}</div><div class="was">{small}</div></div>')
-    elif style == 'sticker':
-        parts.append(f'<div class="sticker" style="left:{min(hx - 120, 790):.0f}px;top:{hy - 10:.0f}px"><div class="big">{big}</div><div class="sm">{small}</div></div>')
+    if style in ('tag', 'stamp', 'sticker'):
+        # below the hat, on the floor, so the badge never covers the hat or its logo
+        top = min(T + H + 22, 1120)
+        _, _, pw = piece(style, big, small, eb, 0, 0)
+        left = 80 if a.get('extra2') else 540 - pw / 2
+        html, pl, pw = piece(style, big, small, eb, left, top)
+        parts.append(html)
     elif style == 'line':
-        pill = f'<span class="pill">{small}</span>' if small else ''
-        parts.append(f'<div class="line">{pill}<span>{big}</span></div>')
+        lab = eb or (small if small and not small.lower().startswith('was ') else '')
+        txt = big + (f'<s>{small[4:]}</s>' if small.lower().startswith('was ') else '')
+        pill = f'<span class="pill">{lab}</span>' if lab else ''
+        parts.append(f'<div class="line">{pill}<span>{txt}</span></div>')
     elif style == 'ladder':
+        if eb: parts.append(f'<div class="phase" style="top:985px">{eb}</div>')
         parts.append('<div class="ladder"><div><b>1 hat</b><i>Free tee pack or divot tool</i><small>BONK picks</small></div>'
                      '<div><b>2 hats</b><i>Free magnetic towel</i><small>&nbsp;</small></div>'
                      '<div><b>3 hats</b><i>Free BONK Vault</i><small>750, while they last</small></div></div>')
-    write(id, BASE, ''.join(parts))
+    elif eb:
+        parts.append(f'<div class="phase" style="top:1130px">{eb}</div>')
+    pal = a.get('pal') or scene_palette(os.path.join(HERE, 'scenes', f'{id}.png'))
+    css = BASE + ':root{' + ';'.join(f'--{k}:{v}' for k, v in pal.items()) + '}'
+    write(id, css, ''.join(parts))
     return True
 
 
@@ -250,9 +316,10 @@ def flipboard(top_lbl, top, bot_lbl, bot, hat, big, lime=True):
 
 def review(a):
     stamp = a.get('stamp')
-    st = f'<div class="stampw" style="left:640px;top:560px"><div class="big">{stamp[0]}</div><div class="was">{stamp[1]}</div></div>' if stamp else ''
+    st = piece('stamp', stamp[0], stamp[1], PHASE_LABEL.get(a['phase'], '') if 'BLACK FRIDAY' not in stamp[0] else '', 600, 560, '--stampc:#111;--stampbg:#fff')[0] if stamp else ''
     body = (f'<img class="logo" src="../assets/logo.png" style="left:50%;transform:translateX(-50%);top:160px">'
             f'<div style="position:absolute;left:90px;right:90px;top:250px"><div class="stars">&#9733;&#9733;&#9733;&#9733;&#9733;</div><div class="q" style="margin-top:20px">"{a["quote"]}"</div><div class="who">{a["who"]}</div></div>'
+            '<div class="shadow" style="left:260px;top:1120px;width:560px;height:60px;background:rgba(0,0,0,.28)"></div>'
             f'<img src="{cut(a["hat"])}" style="position:absolute;left:140px;top:600px;width:800px;height:560px;object-fit:contain;object-position:50% 100%">' + st)
     return body, '--bg:#fff'
 
@@ -295,6 +362,56 @@ def search():
 def lock(lines):
     inner = ('<div class="lock"><div class="time">11:58</div><div class="date">Monday, November 30</div>'
              f'<div class="n" style="position:relative"><div class="ic">B</div><div><b>BONK Golf</b><span>{lines}</span></div><small>now</small></div></div>')
+    return phone(inner, True), '--bg:#000'
+
+EXTRA_CSS = """
+.shadow{position:absolute;border-radius:50%;filter:blur(20px)}
+.hero h1{position:absolute;left:50px;right:50px;top:150px;text-align:center;font-family:Anton,Impact,sans-serif;font-weight:400;color:#fff;font-size:150px;line-height:.95;letter-spacing:1px}
+.hero .of{position:absolute;left:0;right:0;top:1150px;text-align:center}
+.hero .of span{display:inline-block;background:#fff;color:#111;font-family:Anton,Impact,sans-serif;font-size:56px;padding:12px 34px;border-radius:14px;letter-spacing:1px}
+.hero .of s{opacity:.5;font-size:.6em;margin-left:.3em}
+.math h1{position:absolute;left:60px;right:60px;top:150px;text-align:center;font-family:Anton,Impact,sans-serif;font-weight:400;font-size:96px;line-height:1}
+.math .rows{position:absolute;left:60px;right:60px;top:330px;display:flex;flex-direction:column;gap:22px}
+.math .r{display:flex;align-items:center;gap:24px;background:#f3f3f1;border-radius:24px;padding:20px 26px}
+.math .pics{width:300px;height:170px;display:flex;align-items:flex-end;justify-content:center;gap:4px;flex:none}
+.math .pics img{max-height:165px;max-width:96px;min-width:0;object-fit:contain}
+.math .pics .v{flex:none;width:92px;height:92px;border-radius:14px;background:#111;color:#fff;font-family:Anton,Impact,sans-serif;font-size:30px;display:flex;align-items:center;justify-content:center;letter-spacing:1px}
+.math .t{flex:1}
+.math .t{min-width:0}
+.math .t b{display:block;font-size:32px;font-weight:900;line-height:1.1}
+.math .t span{display:block;font-size:26px;font-weight:600;color:#555;margin-top:6px}
+.math .t span s{color:#999}
+.math .pct{flex:none;font-family:Anton,Impact,sans-serif;font-size:62px;background:#111;color:#fff;border-radius:16px;padding:6px 18px;line-height:1.1;text-align:center}
+.math .pct small{display:block;font-family:Inter,Arial,sans-serif;font-weight:800;font-size:16px;letter-spacing:2px}
+.math .ft{position:absolute;left:0;right:0;top:1140px;text-align:center;font-size:26px;font-weight:700;color:#444}
+"""
+
+
+def hero(a):
+    h = '<br>'.join(a['head'])
+    body = (f'<div class="hero"><h1>{h}</h1>'
+            '<div class="shadow" style="left:250px;top:1050px;width:580px;height:70px;background:rgba(0,0,0,.8)"></div>'
+            f'<img src="{cut(a["hat"])}" style="position:absolute;left:150px;top:520px;width:780px;height:560px;object-fit:contain;object-position:50% 100%">'
+            f'<div class="of"><span>{a["sub"]}<s>$42.95</s></span></div></div>')
+    return body, '--bg:#0b0b0b'
+
+
+def math():
+    rows = [
+        ([cut('smoke-show-0'), cut('hole-out-divot-tool-0')], '', '1 hat + free divot tool', 'Worth <s>$62.90</s>, you pay $34.95', '44%', 'off'),
+        ([cut('twilight-1'), cut('viper-0'), cut('bonk-magnetic-golf-towel-0')], '', '2 hats + free towel', 'Worth <s>$115.85</s>, you pay $69.90', '40%', 'off'),
+        ([cut('pin-raider-0'), cut('dunes-day-0')], '<div class="v">VAULT</div>', '3 hats + free BONK Vault', '$24 off the hats, shipping free', '$24', 'off + vault'),
+    ]
+    r = ''.join(f'<div class="r"><div class="pics">' + ''.join(f'<img src="{p}">' for p in pics) + v + f'</div><div class="t"><b>{t}</b><span>{sub}</span></div><div class="pct">{pct}<small>{lab}</small></div></div>'
+                for pics, v, t, sub, pct, lab in rows)
+    body = (f'<div class="math"><h1>THE BLACK FRIDAY MATH</h1><div class="rows">{r}</div>'
+            '<div class="ft">Hats $34.95. One gift per order, the biggest one you earn.<br>BONK picks the 1-hat gift: a divot tool or a tee pack.</div></div>')
+    return body, '--bg:#fff'
+
+
+def lockx(a):
+    inner = (f'<div class="lock"><div class="time">{a["time"]}</div><div class="date">{a["date"]}</div>'
+             f'<div class="n" style="position:relative"><div class="ic">B</div><div><b>BONK Golf</b><span>{a["lines"]}</span></div><small>now</small></div></div>')
     return phone(inner, True), '--bg:#000'
 
 
@@ -356,9 +473,27 @@ def code_page(a):
         body = (f'<img src="{cut(a["hat"])}" style="position:absolute;left:140px;top:420px;width:800px;height:560px;object-fit:contain;object-position:50% 100%;filter:drop-shadow(0 30px 50px rgba(0,0,0,.8))">'
                 f'<h1 class="ant" style="position:absolute;left:0;right:0;top:170px;text-align:center;color:#fff;font-size:120px">{a["when"]}</h1>'
                 '<div class="ladder" style="top:1000px"><div><b>1 hat</b><i>Free tee pack or divot tool</i><small>BONK picks</small></div><div><b>2 hats</b><i>Free magnetic towel</i><small>&nbsp;</small></div><div><b>3 hats</b><i>Free BONK Vault</i><small>750, while they last</small></div></div>'); bg = '--bg:#0a0a0a'
+    elif f == 'imsgx':
+        body, bg = imsg(a['name'], a['initial'], [(k, flat(v)) if k == 'img' else (k, v) for k, v in a['msgs']])
+    elif f == 'flipx':
+        body, bg = flipboard(*a['flip'])
+    elif f == 'notesx':
+        body, bg = notes(a['title'], a['items'], a['summary'], a['date'])
+    elif f == 'gmailx':
+        body, bg = gmail(a['subject'], 'BONK Golf', 'you', a['paras'], img=flat(a['img']) if a.get('img') else '')
+    elif f == 'lockx':
+        body, bg = lockx(a)
+    elif f == 'hero':
+        body, bg = hero(a)
+    elif f == 'receiptx':
+        body, bg = receipt(a['rows'], a['total'], a['title'], a['sub'])
+    elif f == 'cartx':
+        body, bg = cart([(flat(i), n, sub, p, w) for i, n, sub, p, w in a['rows']], a['subtotal'], a['ship'], a['title'])
+    elif f == 'math':
+        body, bg = math()
     else:
         return False
-    write(id, CODE + BASE.split('/* offer pieces */')[1], body, bg)
+    write(id, CODE + '/*' + BASE.split('/* offer pieces')[1] + EXTRA_CSS, body, bg)
     return True
 
 

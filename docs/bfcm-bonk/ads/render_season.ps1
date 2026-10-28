@@ -2,7 +2,7 @@
 # Usage: .\render_season.ps1 [id ...]   (no ids = every html in season\)
 $dir = Split-Path -Parent $MyInvocation.MyCommand.Path
 $chrome = 'C:\Program Files\Google\Chrome\Application\chrome.exe'
-$prof = Join-Path $env:TEMP 'bonk-season-render'
+$prof = Join-Path $env:TEMP 'bonk-season-render-r2'
 $ids = $args
 $files = if ($ids) { $ids | ForEach-Object { Get-Item (Join-Path $dir "season\$_.html") } } else { Get-ChildItem -Path (Join-Path $dir 'season') -Filter '*.html' }
 foreach ($f in $files) {
