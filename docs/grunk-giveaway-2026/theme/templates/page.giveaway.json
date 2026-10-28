@@ -1,0 +1,14 @@
+{
+  "sections": {
+    "main": {
+      "type": "gd-giveaway",
+      "settings": {
+        "list": "",
+        "ends": "2026-11-16T23:59:59-08:00"
+      }
+    }
+  },
+  "order": [
+    "main"
+  ]
+}

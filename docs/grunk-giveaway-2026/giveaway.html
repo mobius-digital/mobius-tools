@@ -1,0 +1,473 @@
+<title>Grunk Den Caddy Giveaway</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Barlow:wght@400;500;600&family=IBM+Plex+Mono:wght@500&display=swap">
+<style>
+/* GD-GIVEAWAY-CSS-START */
+/* Layout: one phone column. Poster hero (GIVEAWAY huge, the man hauling caddies, the form right under), then
+   prize, prints, what entering gets you, photo band, steps, questions, rules. Grunk's ad kit: paper, ink, Grunk red. */
+.gdg{
+  --paper:#FBF7EE; --white:#FFFFFF; --ink:#17120F; --red:#C8102E; --red-deep:#9E0C24; --muted:#6B625A; --line:#E6DED0;
+  --display:'Barlow Condensed','Arial Narrow',Impact,sans-serif;
+  --body:'Barlow','Helvetica Neue',Arial,sans-serif;
+  --mono:'IBM Plex Mono',ui-monospace,Menlo,monospace;
+  color-scheme:light;
+  background:var(--paper); color:var(--ink); font-family:var(--body); font-size:17px; line-height:1.5;
+  -webkit-font-smoothing:antialiased; overflow-x:clip;
+}
+.gdg *{box-sizing:border-box}
+.gdg img{max-width:100%; display:block}
+.gdg-wrap{max-width:1120px; margin:0 auto; padding-left:max(16px, env(safe-area-inset-left, 0px)); padding-right:max(16px, env(safe-area-inset-right, 0px))}
+.gdg-big{font-family:var(--display); font-weight:800; text-transform:uppercase; line-height:.86; letter-spacing:-.01em; margin:0; text-wrap:balance}
+.gdg-kick{font-family:var(--display); font-weight:600; font-size:15px; letter-spacing:.2em; text-transform:uppercase; margin:0}
+.gdg-mono{font-family:var(--mono); font-size:12px; letter-spacing:.12em; text-transform:uppercase}
+.gdg-red{color:var(--red)}
+.gdg h2.gdg-big{font-size:clamp(44px, 11vw, 88px)}
+.gdg-sec{padding-block:64px}
+
+/* ticker */
+.gdg-tick{background:var(--red); color:var(--white); overflow:hidden; white-space:nowrap}
+.gdg-tick-in{display:inline-flex; gap:28px; padding-block:9px; animation:gdg-run 28s linear infinite; font-family:var(--display); font-weight:700; font-size:15px; letter-spacing:.14em; text-transform:uppercase}
+.gdg-tick-in span::after{content:"\2605"; margin-left:28px; opacity:.7}
+@keyframes gdg-run{to{transform:translateX(-50%)}}
+
+/* hero */
+.gdg-hero{padding-block:22px 40px; position:relative}
+.gdg-hero-grid{display:grid; gap:18px}
+.gdg-hero-grid > *{min-width:0}
+.gdg-brand{display:flex; justify-content:space-between; align-items:baseline; gap:12px}
+.gdg-brand b{font-family:var(--display); font-weight:800; font-size:20px; letter-spacing:.06em; text-transform:uppercase}
+.gdg-left{font-family:var(--mono); font-size:12px; letter-spacing:.1em; text-transform:uppercase; background:var(--ink); color:var(--paper); padding:5px 9px}
+.gdg-giant{font-size:clamp(60px, 22vw, 200px); margin-top:6px; white-space:nowrap}
+.gdg-giant .gdg-dot{color:var(--red)}
+.gdg-win{font-family:var(--display); font-weight:800; font-size:clamp(26px, 7.4vw, 60px); line-height:.95; text-transform:uppercase; margin:6px 0 0; color:var(--red); text-wrap:balance}
+.gdg-plus{font-family:var(--display); font-weight:700; font-size:clamp(18px, 4.9vw, 30px); line-height:1.05; text-transform:uppercase; margin:8px 0 0}
+.gdg-hero-art{position:relative; margin:4px auto 0; width:min(100%, 440px)}
+.gdg-hero-art img{width:auto; max-width:100%; height:auto; max-height:min(44vh, 360px); margin:0 auto; filter:drop-shadow(0 18px 18px rgba(23,18,15,.18))}
+.gdg-stamp{position:absolute; right:-4px; top:6%; width:112px; height:112px; border-radius:50%; background:var(--red); color:var(--white); display:grid; place-content:center; text-align:center; transform:rotate(9deg); box-shadow:0 6px 0 var(--red-deep)}
+.gdg-stamp b{font-family:var(--display); font-weight:800; font-size:40px; line-height:.85; display:block}
+.gdg-stamp span{font-family:var(--display); font-weight:700; font-size:13px; letter-spacing:.1em; text-transform:uppercase; line-height:1.1}
+
+/* form card */
+.gdg-card{background:var(--white); border:3px solid var(--ink); box-shadow:8px 8px 0 var(--ink); padding:22px 20px 20px; position:relative; scroll-margin-top:24px}
+.gdg-card h3{font-family:var(--display); font-weight:800; font-size:34px; line-height:.95; text-transform:uppercase; margin:0}
+.gdg-card .gdg-sub{margin:6px 0 16px; color:var(--muted); font-size:15px}
+.gdg-field{display:grid; gap:10px}
+.gdg-input{width:100%; font:500 18px/1.2 var(--body); color:var(--ink); background:var(--paper); border:2px solid var(--ink); border-radius:0; padding:15px 14px; -webkit-appearance:none; appearance:none}
+.gdg-input:focus{outline:3px solid var(--red); outline-offset:2px}
+.gdg-btn{display:flex; align-items:center; justify-content:center; gap:10px; width:100%; min-height:58px; border:0; border-radius:0; background:var(--red); color:var(--white); font-family:var(--display); font-weight:800; font-size:24px; letter-spacing:.06em; text-transform:uppercase; cursor:pointer; text-decoration:none; box-shadow:0 5px 0 var(--red-deep); transition:transform .08s, box-shadow .08s}
+.gdg-btn:active{transform:translateY(4px); box-shadow:0 1px 0 var(--red-deep)}
+.gdg-btn:focus-visible{outline:3px solid var(--ink); outline-offset:3px}
+.gdg-btn[disabled]{opacity:.6; cursor:progress}
+.gdg-btn-ink{background:var(--ink); box-shadow:0 5px 0 #000}
+.gdg-fine{font-size:12.5px; line-height:1.45; color:var(--muted); margin:12px 0 0}
+.gdg-fine a{color:inherit}
+.gdg-err{color:var(--red); font-weight:600; font-size:15px; margin:10px 0 0}
+.gdg-perks{display:flex; flex-wrap:wrap; gap:6px 14px; margin:14px 0 0; padding:0; list-style:none; font-family:var(--display); font-weight:700; font-size:16px; letter-spacing:.04em; text-transform:uppercase}
+.gdg-perks li::before{content:"\2713"; color:var(--red); margin-right:6px}
+
+/* done state */
+.gdg-done h3{color:var(--red); font-size:52px}
+.gdg-done p{margin:8px 0 0}
+.gdg-share{display:grid; gap:10px; margin-top:18px}
+.gdg-link{display:flex; border:2px solid var(--ink)}
+.gdg-link input{flex:1; min-width:0; border:0; background:var(--paper); font:500 14px/1 var(--mono); padding:12px; color:var(--ink)}
+.gdg-link button{border:0; background:var(--ink); color:var(--paper); font-family:var(--display); font-weight:800; font-size:16px; letter-spacing:.08em; text-transform:uppercase; padding:0 16px; cursor:pointer}
+.gdg-demo{margin-top:14px; font-family:var(--mono); font-size:11px; letter-spacing:.06em; color:var(--muted); border-top:1px dashed var(--line); padding-top:10px}
+
+/* prize */
+.gdg-prize{background:var(--white); border-block:3px solid var(--ink)}
+.gdg-prize-head{display:grid; gap:10px}
+.gdg-value{font-family:var(--display); font-weight:800; font-size:clamp(70px, 22vw, 150px); line-height:.8; color:var(--red); margin:0}
+.gdg-value small{font-size:.32em; color:var(--ink); letter-spacing:.04em; display:block; margin-top:10px; line-height:1}
+.gdg-boxes{display:grid; gap:16px; margin-top:28px}
+.gdg-box{min-width:0; border:2px solid var(--ink); background:var(--paper); display:grid; grid-template-columns:42% 1fr; align-items:center; gap:12px; padding:14px; min-width:0}
+.gdg-box img{width:100%; height:190px; object-fit:contain}
+.gdg-box h3{font-family:var(--display); font-weight:800; font-size:30px; line-height:.92; text-transform:uppercase; margin:0}
+.gdg-box p{margin:8px 0 0; font-size:15px; line-height:1.4}
+.gdg-tag{display:inline-block; margin-top:10px; font-family:var(--mono); font-size:12px; background:var(--ink); color:var(--paper); padding:4px 8px}
+.gdg-gear{display:grid; grid-template-columns:1fr 1fr; gap:6px; height:190px}
+.gdg-gear img{height:92px}
+.gdg-x{font-family:var(--display); font-weight:800; font-size:44px; line-height:1; text-align:center; margin:-6px 0}
+
+/* prints */
+.gdg-prints-row{display:flex; gap:12px; overflow-x:auto; scroll-snap-type:x mandatory; padding:6px 2px 18px; margin-top:22px; scrollbar-width:thin}
+.gdg-print{flex:0 0 150px; scroll-snap-align:start; background:var(--white); border:2px solid var(--ink); padding:10px 10px 8px; display:grid; gap:8px}
+.gdg-print img{height:170px; width:100%; object-fit:contain}
+.gdg-print span{font-family:var(--display); font-weight:700; font-size:16px; text-transform:uppercase; letter-spacing:.04em; text-align:center}
+.gdg-note{color:var(--muted); font-size:15px; margin:10px 0 0}
+
+/* tickets */
+.gdg-ink{background:var(--ink); color:var(--paper)}
+.gdg-ink .gdg-kick{color:#CFC6B8}
+.gdg-tickets{display:grid; gap:16px; margin-top:28px}
+.gdg-ticket{background:var(--paper); color:var(--ink); padding:22px 20px; position:relative; display:grid; gap:6px;
+  -webkit-mask:radial-gradient(circle 12px at 0 50%, #0000 98%, #000) left/51% 100% no-repeat, radial-gradient(circle 12px at 100% 50%, #0000 98%, #000) right/51% 100% no-repeat;
+  mask:radial-gradient(circle 12px at 0 50%, #0000 98%, #000) left/51% 100% no-repeat, radial-gradient(circle 12px at 100% 50%, #0000 98%, #000) right/51% 100% no-repeat}
+.gdg-ticket b{font-family:var(--display); font-weight:800; font-size:clamp(54px, 16vw, 84px); line-height:.82; color:var(--red); text-transform:uppercase}
+.gdg-ticket h3{font-family:var(--display); font-weight:800; font-size:26px; line-height:1; text-transform:uppercase; margin:6px 0 0}
+.gdg-ticket p{margin:0; font-size:15px; line-height:1.45}
+.gdg-ticket .gdg-mono{color:var(--muted); border-top:2px dashed var(--line); padding-top:10px; margin-top:6px}
+
+/* band */
+.gdg-band{position:relative; min-height:420px; display:flex; align-items:flex-end; color:var(--white); overflow:hidden}
+.gdg-band img{position:absolute; inset:0; width:100%; height:100%; object-fit:cover; object-position:50% 40%}
+.gdg-band::after{content:""; position:absolute; inset:0; background:linear-gradient(180deg, rgba(23,18,15,0) 35%, rgba(23,18,15,.82))}
+.gdg-band .gdg-wrap{position:relative; z-index:1; padding-block:28px; width:100%}
+.gdg-band .gdg-big{font-size:clamp(46px, 12vw, 96px)}
+
+/* steps */
+.gdg-steps{list-style:none; margin:28px 0 0; padding:0; display:grid; gap:0; counter-reset:s}
+.gdg-steps li{display:grid; grid-template-columns:64px 1fr; gap:14px; padding-block:18px; border-top:2px solid var(--ink)}
+.gdg-steps li:last-child{border-bottom:2px solid var(--ink)}
+.gdg-steps li::before{counter-increment:s; content:counter(s); font-family:var(--display); font-weight:800; font-size:64px; line-height:.8; color:var(--red)}
+.gdg-steps h3{font-family:var(--display); font-weight:800; font-size:26px; line-height:1; text-transform:uppercase; margin:0}
+.gdg-steps p{margin:6px 0 0; font-size:16px}
+
+/* faq + rules */
+.gdg-faq{margin-top:24px; border-top:2px solid var(--ink)}
+.gdg-faq details{border-bottom:2px solid var(--ink)}
+.gdg-faq summary{list-style:none; cursor:pointer; display:flex; justify-content:space-between; gap:16px; padding-block:16px; font-family:var(--display); font-weight:700; font-size:22px; line-height:1.1; text-transform:uppercase}
+.gdg-faq summary::-webkit-details-marker{display:none}
+.gdg-faq summary::after{content:"+"; color:var(--red); font-weight:800; font-size:28px; line-height:.8}
+.gdg-faq details[open] summary::after{content:"\2212"}
+.gdg-faq summary:focus-visible{outline:3px solid var(--red); outline-offset:2px}
+.gdg-faq .gdg-a{padding-bottom:18px; font-size:16px; max-width:65ch}
+.gdg-faq .gdg-a p{margin:0 0 10px}
+.gdg-rules{font-size:14px; line-height:1.55; color:var(--ink); max-width:72ch}
+.gdg-rules h4{font-family:var(--display); font-weight:700; font-size:17px; letter-spacing:.06em; text-transform:uppercase; margin:16px 0 4px}
+.gdg-rules p{margin:0 0 8px}
+
+/* signoff */
+.gdg-end{background:var(--red); color:var(--white); text-align:left}
+.gdg-end .gdg-big{font-size:clamp(56px, 15vw, 120px)}
+.gdg-end p{font-size:18px; margin:12px 0 22px; max-width:40ch}
+.gdg-end .gdg-btn{background:var(--white); color:var(--red); box-shadow:0 5px 0 var(--red-deep); max-width:420px}
+
+/* sticky enter bar (phones, after the hero) */
+.gdg-bar{position:fixed; left:0; right:0; bottom:0; z-index:20; background:var(--ink); padding:10px max(16px, env(safe-area-inset-right, 0px)) calc(10px + env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px)); transform:translateY(110%); transition:transform .25s ease}
+.gdg-bar.on{transform:none}
+.gdg-bar .gdg-btn{min-height:50px; font-size:21px}
+
+@media (min-width:860px){
+  .gdg-hero{padding-block:36px 64px}
+  .gdg-hero-grid{grid-template-columns:1.1fr .9fr; grid-template-areas:"copy copy" "form art"; column-gap:48px; align-items:start}
+  .gdg-copy{grid-area:copy} .gdg-hero-art{grid-area:art; width:100%; max-width:480px; margin:-40px auto 0} .gdg-card{grid-area:form; max-width:520px}
+  .gdg-giant{font-size:clamp(150px, 17vw, 200px)}
+  .gdg-hero-art img{max-height:none; width:100%}
+  .gdg-stamp{width:150px; height:150px} .gdg-stamp b{font-size:54px} .gdg-stamp span{font-size:15px}
+  .gdg-prize-head{grid-template-columns:1fr auto; align-items:end}
+  .gdg-boxes{grid-template-columns:1fr auto 1fr; align-items:center}
+  .gdg-x{margin:0}
+  .gdg-tickets{grid-template-columns:1fr 1fr}
+  .gdg-band{min-height:560px}
+  .gdg-two{display:grid; grid-template-columns:1fr 1.3fr; gap:56px; align-items:start}
+  .gdg-bar{display:none}
+}
+@media (prefers-reduced-motion:reduce){ .gdg-tick-in{animation:none} .gdg-bar{transition:none} }
+/* GD-GIVEAWAY-CSS-END */
+body{margin:0; background:#FBF7EE}
+</style>
+
+<div style="background:#17120F;color:#FBF7EE;font:500 12px/1.4 'IBM Plex Mono',monospace;letter-spacing:.06em;padding:8px max(16px, env(safe-area-inset-right, 0px)) 8px max(16px, env(safe-area-inset-left, 0px));text-align:center">REVIEW COPY, NOT LIVE. Will live at grunkdolfer.com/pages/giveaway inside Grunk's own header and footer.</div>
+<!-- GD-GIVEAWAY-HTML-START -->
+<div class="gdg" data-gdg data-company="VJ3i73" data-list="" data-ends="2026-11-16T23:59:59-08:00" data-source="Den Caddy Giveaway 2026">
+
+  <div class="gdg-tick" aria-hidden="true"><div class="gdg-tick-in">
+    <span>Free to enter</span><span>20 winners</span><span>$10,000 in prizes</span><span>No purchase needed</span><span>Ends Nov 16</span>
+    <span>Free to enter</span><span>20 winners</span><span>$10,000 in prizes</span><span>No purchase needed</span><span>Ends Nov 16</span>
+  </div></div>
+
+  <section class="gdg-hero">
+    <div class="gdg-wrap gdg-hero-grid">
+      <div class="gdg-copy">
+        <div class="gdg-brand"><b>Grunk Dolfer</b><span class="gdg-left" data-gdg-left>Ends Nov 16</span></div>
+        <h1 class="gdg-big gdg-giant">Giveaway<span class="gdg-dot">.</span></h1>
+        <p class="gdg-win">Win 1 of 20 Den Caddies.</p>
+        <p class="gdg-plus">Plus $200 of Grunk gear each.<br>$10,000 in prizes. Free to enter.</p>
+      </div>
+
+      <div class="gdg-hero-art">
+        <img src="img/hero.webp" width="900" height="900" alt="A Grunk guy hauling an armful of Den Caddies across the course" fetchpriority="high">
+        <div class="gdg-stamp" aria-hidden="true"><div><b>20</b><span>Winners</span></div></div>
+      </div>
+
+      <div class="gdg-card" id="enter">
+        <form data-gdg-form novalidate>
+          <h3>Enter free</h3>
+          <p class="gdg-sub">Ten seconds. Your email, one tap, you're in the draw.</p>
+          <div class="gdg-field">
+            <label class="gdg-mono" for="gdg-email">Email</label>
+            <input class="gdg-input" id="gdg-email" name="email" type="email" inputmode="email" autocomplete="email" placeholder="you@email.com" required>
+            <button class="gdg-btn" type="submit">Enter the giveaway</button>
+          </div>
+          <p class="gdg-err" data-gdg-err hidden></p>
+          <ul class="gdg-perks"><li>$15 store credit</li><li>BOGO early access</li></ul>
+          <p class="gdg-fine">No purchase needed. US, 18+. By entering you agree to the <a href="#rules">official rules</a> and to get emails from Grunk Dolfer. Unsubscribe anytime.</p>
+        </form>
+
+        <div class="gdg-done" data-gdg-done hidden>
+          <h3>You're in.</h3>
+          <p><strong>Check your inbox.</strong> Your $15 store credit is on its way, and you're on the list for BOGO early access Nov 24 to 25.</p>
+          <p>We draw 20 winners on Nov 17. Now send it to the guys who'll be mad they missed it.</p>
+          <div class="gdg-share">
+            <div class="gdg-link"><input type="text" readonly data-gdg-link aria-label="Your giveaway link" id="gdg-link"><button type="button" data-gdg-copy>Copy</button></div>
+            <a class="gdg-btn gdg-btn-ink" data-gdg-text href="#">Text it to the group chat</a>
+          </div>
+          <p class="gdg-demo" data-gdg-demo hidden>Review copy: this page is not connected to Klaviyo yet, so nothing was sent.</p>
+        </div>
+
+        <div data-gdg-closed hidden>
+          <h3>Entries are closed.</h3>
+          <p class="gdg-sub">The draw is done and the 20 winners have been emailed. Thanks for playing.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="gdg-prize gdg-sec">
+    <div class="gdg-wrap">
+      <div class="gdg-prize-head">
+        <div>
+          <p class="gdg-kick gdg-red">What each winner gets</p>
+          <h2 class="gdg-big">The bag that's also a cooler. Plus the fit.</h2>
+        </div>
+        <p class="gdg-value">$500<small>a winner, about</small></p>
+      </div>
+      <div class="gdg-boxes">
+        <div class="gdg-box">
+          <img src="img/c-burgundy.webp" width="560" height="560" alt="Burgundy Den Caddy with the cooler top" loading="lazy">
+          <div>
+            <h3>A Den Caddy</h3>
+            <p>A golf bag with a 24-can cooler built in. Your clubs on one side, your beers on ice in the other.</p>
+            <span class="gdg-tag">$299.95 &middot; pick your print</span>
+          </div>
+        </div>
+        <div class="gdg-x gdg-red" aria-hidden="true">+</div>
+        <div class="gdg-box">
+          <div class="gdg-gear">
+            <img src="img/g-polo.webp" width="560" height="560" alt="Grunk polo" loading="lazy">
+            <img src="img/g-hat.webp" width="560" height="560" alt="Grunk hat" loading="lazy">
+            <img src="img/g-towel.webp" width="560" height="560" alt="Grunk towel" loading="lazy">
+            <img src="img/g-koozie.webp" width="560" height="560" alt="Grunk koozie" loading="lazy">
+          </div>
+          <div>
+            <h3>$200 of Grunk gear</h3>
+            <p>Polos, hats, covers, whatever you'd buy anyway. You pick it.</p>
+            <span class="gdg-tag">$200 to spend</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="gdg-sec">
+    <div class="gdg-wrap">
+      <p class="gdg-kick gdg-red">If you win</p>
+      <h2 class="gdg-big">Pick your print.</h2>
+      <div class="gdg-prints-row" tabindex="0" aria-label="Den Caddy prints">
+        <figure class="gdg-print"><img src="img/c-burgundy.webp" width="560" height="560" alt="" loading="lazy"><span>Burgundy</span></figure>
+        <figure class="gdg-print"><img src="img/c-racing.webp" width="560" height="560" alt="" loading="lazy"><span>Racing</span></figure>
+        <figure class="gdg-print"><img src="img/c-splatter.webp" width="560" height="560" alt="" loading="lazy"><span>Splatter</span></figure>
+        <figure class="gdg-print"><img src="img/c-cartgirl.webp" width="560" height="560" alt="" loading="lazy"><span>Cart Girl</span></figure>
+        <figure class="gdg-print"><img src="img/c-club.webp" width="560" height="560" alt="" loading="lazy"><span>Drinking Club</span></figure>
+        <figure class="gdg-print"><img src="img/c-purple.webp" width="560" height="560" alt="" loading="lazy"><span>Purple</span></figure>
+        <figure class="gdg-print"><img src="img/c-ripit.webp" width="560" height="560" alt="" loading="lazy"><span>Rip It</span></figure>
+        <figure class="gdg-print"><img src="img/c-black.webp" width="560" height="560" alt="" loading="lazy"><span>Blackout</span></figure>
+      </div>
+      <p class="gdg-note">Whatever's in stock when we draw. Swipe for more.</p>
+    </div>
+  </section>
+
+  <section class="gdg-ink gdg-sec">
+    <div class="gdg-wrap">
+      <p class="gdg-kick">Just for entering</p>
+      <h2 class="gdg-big">Nobody leaves empty handed.</h2>
+      <div class="gdg-tickets">
+        <div class="gdg-ticket">
+          <b>$15</b>
+          <h3>Store credit</h3>
+          <p>Lands in your inbox right after you enter. Use it on anything on the site.</p>
+          <span class="gdg-mono">Every entrant</span>
+        </div>
+        <div class="gdg-ticket">
+          <b>BOGO</b>
+          <h3>Early access, Nov 24 to 25</h3>
+          <p>Buy one, get one free, two days before everybody else. We send you the way in.</p>
+          <span class="gdg-mono">Every entrant</span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="gdg-band">
+    <img src="img/p-crew.webp" width="1400" height="933" alt="The Grunk crew lined up on the course in Grunk polos" loading="lazy">
+    <div class="gdg-wrap">
+      <p class="gdg-kick">20 winners</p>
+      <h2 class="gdg-big">That's your whole foursome. Five times.</h2>
+    </div>
+  </section>
+
+  <section class="gdg-sec">
+    <div class="gdg-wrap gdg-two">
+      <div>
+        <p class="gdg-kick gdg-red">How it works</p>
+        <h2 class="gdg-big">Three steps. One of them is waiting.</h2>
+      </div>
+      <ol class="gdg-steps">
+        <li><div><h3>Enter free</h3><p>Drop your email up top. One entry per person, no purchase needed.</p></div></li>
+        <li><div><h3>Grab your perks</h3><p>Your $15 credit lands in your inbox, and you're on the list for BOGO early access Nov 24 to 25.</p></div></li>
+        <li><div><h3>We draw Nov 17</h3><p>20 winners, picked at random, emailed from Grunk Dolfer. Pick your print and your $200 of gear.</p></div></li>
+      </ol>
+    </div>
+  </section>
+
+  <section class="gdg-sec" style="padding-top:0">
+    <div class="gdg-wrap">
+      <p class="gdg-kick gdg-red">Questions</p>
+      <h2 class="gdg-big">The fine print. Bigger.</h2>
+      <div class="gdg-faq">
+        <details><summary>Does it cost anything?</summary><div class="gdg-a"><p>No. It's free to enter and you don't have to buy anything. Buying won't help your odds either.</p></div></details>
+        <details><summary>Who can enter?</summary><div class="gdg-a"><p>Anyone 18 or older who lives in the US. One entry per person.</p></div></details>
+        <details><summary>I bought something. Can I still win?</summary><div class="gdg-a"><p>Yes. And if you win, we refund that order. So go ahead and buy the polo.</p></div></details>
+        <details><summary>When's the draw?</summary><div class="gdg-a"><p>Entries close Nov 16 at 11:59 pm Pacific. We draw 20 winners on Nov 17.</p></div></details>
+        <details><summary>How will I know if I won?</summary><div class="gdg-a"><p>We email you from Grunk Dolfer after the draw. You get 72 hours to answer and pick your print and gear. We will never ask for a card number or a fee. If an account DMs you saying you won, it isn't us.</p></div></details>
+        <details><summary>When do I get the $15?</summary><div class="gdg-a"><p>Right after you enter, by email. It's yours whether you win or not.</p></div></details>
+        <details><summary>How does BOGO early access work?</summary><div class="gdg-a"><p>On Nov 24 we email every entrant the way in. Buy one, get one free for two days before it opens to everyone.</p></div></details>
+        <details id="rules"><summary>Official rules</summary><div class="gdg-a gdg-rules">
+          <h4>No purchase necessary</h4>
+          <p>A purchase will not increase your chances of winning. Void where prohibited.</p>
+          <h4>Who can enter</h4>
+          <p>Open to legal residents of the 50 United States and DC who are 18 or older at the time of entry. Employees of Grunk Dolfer and their immediate families are not eligible.</p>
+          <h4>Dates</h4>
+          <p>The giveaway starts when this page goes live and ends November 16, 2026 at 11:59 pm Pacific Time. Entries after that are not counted.</p>
+          <h4>How to enter</h4>
+          <p>Submit your email address on this page. Limit one entry per person and per email address. Entries made with scripts, bots or multiple addresses will be removed.</p>
+          <h4>Prizes</h4>
+          <p>20 prizes. Each prize is one Den Caddy (print of the winner's choice, subject to stock) and $200 of Grunk Dolfer merchandise, approximate retail value $500. Total approximate retail value of all prizes: $10,000. Prizes cannot be transferred or exchanged for cash. If a winner bought from grunkdolfer.com during the giveaway, Grunk Dolfer will refund that order.</p>
+          <h4>Drawing and notice</h4>
+          <p>Winners are drawn at random from all eligible entries on or about November 17, 2026 and notified by email. A winner who does not reply within 72 hours forfeits the prize and an alternate winner is drawn. Odds depend on the number of eligible entries.</p>
+          <h4>Entry perks</h4>
+          <p>Every eligible entrant receives a $15 store credit by email and early access to the Buy One Get One sale on November 24 and 25, 2026. Terms of the credit are stated in the email.</p>
+          <h4>The rest</h4>
+          <p>Winners are responsible for any taxes. By entering you agree to these rules and to receive marketing email from Grunk Dolfer, which you can stop at any time. This giveaway is not sponsored, endorsed or run by Meta, Instagram or Facebook. Sponsor: Grunk Dolfer.</p>
+        </div></details>
+      </div>
+    </div>
+  </section>
+
+  <section class="gdg-end gdg-sec">
+    <div class="gdg-wrap">
+      <p class="gdg-kick">Ends Nov 16</p>
+      <h2 class="gdg-big">Be the guy who entered.</h2>
+      <p>Your buddy is going to. Do you really want to hear about it all winter?</p>
+      <a class="gdg-btn" href="#enter">Enter free</a>
+    </div>
+  </section>
+
+  <div class="gdg-bar" data-gdg-bar><a class="gdg-btn" href="#enter">Enter free &middot; win a Den Caddy</a></div>
+</div>
+<!-- GD-GIVEAWAY-HTML-END -->
+
+<script>
+/* GD-GIVEAWAY-JS-START */
+/* The Den Caddy giveaway page. Entering subscribes the email to the giveaway list in Klaviyo (client API,
+   public company id only), stamps the profile with a share code (gdg_code) and, when they came in on a
+   friend's link, that friend's code (gdg_ref), and tracks a "Giveaway Entered" event, which starts the
+   $15 credit email. With no list id set (the review copy), the form shows the done state and sends nothing. */
+(function () {
+  var root = document.querySelector('[data-gdg]'); if (!root) return;
+  var $ = function (s) { return root.querySelector(s); };
+  var CO = root.getAttribute('data-company'), LIST = root.getAttribute('data-list'), SRC = root.getAttribute('data-source');
+  var REV = '2025-07-15', KEY = 'gdg_v1';
+  var form = $('[data-gdg-form]'), done = $('[data-gdg-done]'), closed = $('[data-gdg-closed]'), err = $('[data-gdg-err]');
+
+  function load() { try { return JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (e) { return {}; } }
+  function save(o) { try { localStorage.setItem(KEY, JSON.stringify(o)); } catch (e) {} }
+  var st = load();
+
+  /* a short, stable code per email, so the same person always gets the same link */
+  function codeFor(str) {
+    str = str.trim().toLowerCase();
+    var h1 = 0xdeadbeef, h2 = 0x41c6ce57;
+    for (var i = 0, ch; i < str.length; i++) { ch = str.charCodeAt(i); h1 = Math.imul(h1 ^ ch, 2654435761); h2 = Math.imul(h2 ^ ch, 1597334677); }
+    h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+    h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+    return ('00000000' + (4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(36)).slice(-8);
+  }
+  var q = null;
+  try { q = new URLSearchParams(location.search).get('ref'); } catch (e) {}
+  if (q && /^[a-z0-9]{6,10}$/i.test(q) && !st.code) { st.ref = q.toLowerCase(); save(st); }
+
+  /* days left, and the closed state */
+  var ends = Date.parse(root.getAttribute('data-ends') || ''), lf = $('[data-gdg-left]');
+  if (!isNaN(ends)) {
+    var left = ends - Date.now();
+    if (left <= 0) { form.hidden = true; done.hidden = true; closed.hidden = false; }
+    else if (lf) { var d = Math.ceil(left / 864e5); lf.textContent = d <= 1 ? 'Last day' : d + ' days left'; }
+  }
+
+  function kl(path, body) {
+    return fetch('https://a.klaviyo.com/client/' + path + '/?company_id=' + encodeURIComponent(CO), {
+      method: 'POST', headers: { 'Content-Type': 'application/vnd.api+json', 'revision': REV }, body: JSON.stringify(body) })
+      .then(function (r) { if (!r.ok && r.status !== 202) throw r; });
+  }
+  var okEmail = function (v) { return /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v || ''); };
+  function showErr(m) { err.textContent = m; err.hidden = !m; }
+
+  form.addEventListener('submit', function (e) {
+    e.preventDefault(); showErr('');
+    var em = form.querySelector('[name=email]'), email = em.value.trim();
+    if (!okEmail(email)) { showErr('That email looks off. Try it again?'); em.focus(); return; }
+    var code = codeFor(email), ref = st.ref && st.ref !== code ? st.ref : null;
+    var btn = form.querySelector('[type=submit]'); btn.disabled = true;
+    var props = { gdg_code: code, gdg_entered: new Date().toISOString() };
+    if (ref) props.gdg_ref = ref;
+    var finish = function (demo) { st = { code: code, email: email, ref: ref }; save(st); showDone(demo); btn.disabled = false; };
+    if (!CO || !LIST) { finish(true); return; }
+    kl('subscriptions', { data: { type: 'subscription', attributes: { custom_source: SRC,
+      profile: { data: { type: 'profile', attributes: { email: email, subscriptions: { email: { marketing: { consent: 'SUBSCRIBED' } } } } } } },
+      relationships: { list: { data: { type: 'list', id: LIST } } } } })
+    .then(function () {
+      return Promise.all([
+        kl('profiles', { data: { type: 'profile', attributes: { email: email, properties: props } } }).catch(function () {}),
+        kl('events', { data: { type: 'event', attributes: { properties: props,
+          metric: { data: { type: 'metric', attributes: { name: 'Giveaway Entered' } } },
+          profile: { data: { type: 'profile', attributes: { email: email } } } } } }).catch(function () {})
+      ]);
+    })
+    .then(function () {
+      try { if (window.fbq) window.fbq('track', 'Lead', { content_name: 'Den Caddy Giveaway' }); } catch (x) {}
+      finish(false);
+    })
+    .catch(function () { btn.disabled = false; showErr("That didn't go through. Try again?"); });
+  });
+
+  function showDone(demo) {
+    var url = location.origin + location.pathname + '?ref=' + st.code;
+    var msg = "Grunk is giving away 20 Den Caddies, free to enter. Get in before Nov 16: " + url;
+    $('[data-gdg-link]').value = url;
+    var ios = /iP(hone|ad|od)/.test(navigator.userAgent);
+    $('[data-gdg-text]').href = 'sms:' + (ios ? '&' : '?') + 'body=' + encodeURIComponent(msg);
+    $('[data-gdg-demo]').hidden = !demo;
+    form.hidden = true; done.hidden = false;
+  }
+  $('[data-gdg-copy]').addEventListener('click', function () {
+    var inp = $('[data-gdg-link]'), b = this;
+    var ok = function () { b.textContent = 'Copied'; setTimeout(function () { b.textContent = 'Copy'; }, 1600); };
+    try { navigator.clipboard.writeText(inp.value).then(ok, function () { inp.select(); }); } catch (x) { inp.select(); }
+  });
+  if (st.code && !isNaN(ends) && ends > Date.now()) showDone(!LIST);
+
+  /* phones: an Enter bar once the form has scrolled away, hidden again near the bottom button */
+  var bar = $('[data-gdg-bar]'), card = $('#enter'), end = root.querySelector('.gdg-end');
+  if (bar && 'IntersectionObserver' in window) {
+    var cardOut = false, endIn = false;
+    var set = function () { bar.classList.toggle('on', cardOut && !endIn && !form.hidden); };
+    new IntersectionObserver(function (es) { cardOut = !es[0].isIntersecting && es[0].boundingClientRect.top < 0; set(); }).observe(card);
+    new IntersectionObserver(function (es) { endIn = es[0].isIntersecting; set(); }).observe(end);
+  }
+})();
+/* GD-GIVEAWAY-JS-END */
+</script>
