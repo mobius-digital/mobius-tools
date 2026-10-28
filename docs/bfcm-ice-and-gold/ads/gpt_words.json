@@ -1,0 +1,346 @@
+{
+ "bf-13": {
+  "head": "The Gold Link Set",
+  "sub": "$249. This weekend $189, plus free studs.",
+  "pins": [
+   [
+    "Pave centre link",
+    "left:640px;top:560px"
+   ],
+   [
+    "18K gold over stainless steel",
+    "left:70px;top:470px"
+   ],
+   [
+    "Lobster clasp",
+    "left:660px;top:760px"
+   ],
+   [
+    "1-year warranty",
+    "left:700px;top:1000px"
+   ]
+  ],
+  "opts": {
+   "align": "center",
+   "box": [
+    200,
+    200
+   ],
+   "head_px": 80,
+   "bar": "none"
+  }
+ },
+ "bf-14": {
+  "head": "$248. You pay $188.",
+  "sub": "Lariat Heart Set $169 + Gold Link Earrings $79. Free studs on top.",
+  "opts": {
+   "tone": "light",
+   "head_px": 96,
+   "bar": "Black Friday · Nov 27 to 30 · Spend $200 save $60 + free studs"
+  }
+ },
+ "bf-16": {
+  "head": "The Water Drop Set. $129.",
+  "sub": "This weekend, $104.",
+  "opts": {
+   "tone": "light",
+   "box": [
+    470,
+    60
+   ],
+   "head_px": 84,
+   "bar": "Black Friday · Nov 27 to 30 · Spend $100 save $25"
+  }
+ },
+ "bf-19": {
+  "head": "Why it stays gold",
+  "sub": "18K gold over stainless steel. Steel never turns green, and the gold is bonded to it.",
+  "extra": "<svg style=\"position:absolute;left:70px;top:560px\" width=\"440\" height=\"460\" viewBox=\"0 0 440 460\" font-family=\"IBM Plex Mono,monospace\"><defs><linearGradient id=\"g\" x1=\"0\" y1=\"0\" x2=\"1\" y2=\"1\"><stop offset=\"0\" stop-color=\"#F0D080\"/><stop offset=\".5\" stop-color=\"#C8962E\"/><stop offset=\"1\" stop-color=\"#8C5E12\"/></linearGradient><linearGradient id=\"s\" x1=\"0\" y1=\"0\" x2=\"1\" y2=\"1\"><stop offset=\"0\" stop-color=\"#D9DCDF\"/><stop offset=\"1\" stop-color=\"#8C9196\"/></linearGradient></defs><circle cx=\"190\" cy=\"200\" r=\"150\" fill=\"url(#g)\"/><circle cx=\"190\" cy=\"200\" r=\"132\" fill=\"url(#s)\"/><line x1=\"320\" y1=\"120\" x2=\"420\" y2=\"60\" stroke=\"#1C1712\" stroke-width=\"2\"/><circle cx=\"320\" cy=\"120\" r=\"5\" fill=\"#1C1712\"/><text x=\"300\" y=\"45\" font-size=\"20\" font-weight=\"600\" fill=\"#1C1712\">18K GOLD</text><line x1=\"190\" y1=\"230\" x2=\"190\" y2=\"400\" stroke=\"#1C1712\" stroke-width=\"2\"/><circle cx=\"190\" cy=\"230\" r=\"5\" fill=\"#1C1712\"/><text x=\"80\" y=\"430\" font-size=\"20\" font-weight=\"600\" fill=\"#1C1712\">STAINLESS STEEL CORE</text><text x=\"40\" y=\"30\" font-size=\"18\" fill=\"#4A3F33\">ONE LINK, CUT IN HALF</text></svg>",
+  "opts": {
+   "tone": "light",
+   "box": [
+    80,
+    420
+   ],
+   "head_px": 84,
+   "bar": "Black Friday · Nov 27 to 30 · Spend $100 save $25"
+  }
+ },
+ "bf-20": {
+  "head": "Mom. Sis. Me.",
+  "sub": "Three gifts, $100 off, and the free studs are for you.",
+  "opts": {
+   "tone": "dark",
+   "bar": "Black Friday · Nov 27 to 30 · Spend $300 save $100 + free studs"
+  }
+ },
+ "bf-21": {
+  "head": "",
+  "sub": "",
+  "extra": "<div class=\"serif\" style=\"position:absolute;left:0;right:0;top:120px;text-align:center;font-size:300px;font-weight:700;letter-spacing:30px;line-height:1;color:#F6F0E6;opacity:.96\">GOLD</div><div style=\"position:absolute;left:730px;top:470px;width:300px;color:#fff;font-family:Inter,sans-serif;text-shadow:0 2px 10px rgba(0,0,0,.45)\"><div style=\"font-size:26px;font-weight:800;letter-spacing:3px;text-transform:uppercase\">The Black Friday issue</div><div style=\"width:60px;height:3px;background:#F0D080;margin:18px 0\"></div><div style=\"font-size:28px;font-weight:600;line-height:1.3\">The set everyone asks about</div><div style=\"font-size:28px;font-weight:600;line-height:1.3;margin-top:16px\">Up to $100 off, four days</div><div style=\"font-size:28px;font-weight:600;line-height:1.3;margin-top:16px\">Free studs inside</div></div><div style=\"position:absolute;right:70px;top:1030px;background:#fff;padding:10px 14px;font-family:IBM Plex Mono,monospace;font-size:18px;color:#111\">NOV 27 TO 30<div style=\"height:40px;width:170px;margin-top:6px;background:repeating-linear-gradient(90deg,#111 0 3px,transparent 3px 6px,#111 6px 8px,transparent 8px 12px)\"></div></div>",
+  "opts": {
+   "tone": "dark",
+   "bar": "Black Friday · Gold Link Set $189 + free studs"
+  }
+ },
+ "bf-22": {
+  "head": "You are invited.",
+  "sub": "Every wedding in December. One set. $189 this weekend.",
+  "opts": {
+   "tone": "light",
+   "box": [
+    80,
+    420
+   ],
+   "head_px": 84,
+   "bar": "Black Friday · Gold Link Set $189 + free studs"
+  }
+ },
+ "bf-25": {
+  "head": "December is weddings, church and parties.",
+  "sub": "Pack the gold. Up to $100 off this weekend.",
+  "opts": {
+   "tone": "dark",
+   "head_px": 76,
+   "bar": "Black Friday · Nov 27 to 30 · up to $100 off + free studs"
+  }
+ },
+ "bf-17": {
+  "head": "His is sorted.",
+  "sub": "Men's 12mm Diamond Clasp Cuban Set, $249. $189 this weekend. The free studs are yours.",
+  "opts": {
+   "tone": "dark",
+   "bar": "Black Friday · Nov 27 to 30 · Spend $200 save $60 + free studs"
+  }
+ },
+ "bf-18": {
+  "head": "Two sets. $218.",
+  "sub": "Spiral Set $149 + Studded Herringbone & Hoop Set $129 = $278. Save $60, studs free.",
+  "opts": {
+   "tone": "dark",
+   "bar": "Black Friday · Nov 27 to 30 · Spend $200 save $60 + free studs"
+  }
+ },
+ "bf-23": {
+  "head": "",
+  "sub": "",
+  "extra": "<div style=\"position:absolute;left:372px;top:262px;width:300px;height:300px;font-family:Caveat,cursive;color:#1a1a1a;transform:rotate(-2deg);display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center\"><div style=\"font-size:66px;font-weight:700;line-height:.95\">$100 off<br>at $300.<br>Friday.</div><div style=\"font-size:30px;font-weight:500;margin-top:10px\">+ free studs ♡</div></div><div style=\"position:absolute;left:80px;top:150px;color:#F0D080;font-family:Inter,sans-serif;font-weight:900;letter-spacing:6px;font-size:34px;text-shadow:0 2px 12px rgba(0,0,0,.6)\">BLACK FRIDAY</div>",
+  "opts": {
+   "tone": "dark",
+   "bar": "Black Friday · Nov 27 to 30 · Spend $300 save $100 + free studs"
+  }
+ },
+ "bf-24": {
+  "head": "This year the tree wears gold.",
+  "sub": "Studded Herringbone & Hoop Set $129. Spiral Set $149. $60 off at $200, studs free.",
+  "opts": {
+   "tone": "dark",
+   "head_px": 82,
+   "bar": "Black Friday · Nov 27 to 30 · Spend $200 save $60 + free studs"
+  }
+ },
+ "cm-04": {
+  "head": "Same deal. Last day.",
+  "sub": "Gold Link Set $249, $189 today. Free studs.",
+  "eyebrow": "Cyber Monday",
+  "opts": {
+   "tone": "dark",
+   "bar": "Cyber Monday · ends 11:59 PM",
+   "style": "note"
+  }
+ },
+ "cm-05": {
+  "head": "Closing tonight.",
+  "sub": "Up to $100 off. Free studs at $200. Open until midnight.",
+  "eyebrow": "Cyber Monday",
+  "opts": {
+   "tone": "dark",
+   "bar": "Cyber Monday, Nov 30 only. Ends 11:59 PM.",
+   "style": "poster"
+  }
+ },
+ "g-04": {
+  "head": "Her letter.",
+  "sub": "Gold Letter Pendant with Cuban Chain, $89. A to Z.",
+  "eyebrow": "Christmas gifts",
+  "opts": {
+   "tone": "dark",
+   "bar": "Order by Dec 18 for Christmas. Gift wrap at checkout.",
+   "style": "note"
+  }
+ },
+ "g-05": {
+  "head": "Arrives ready to give.",
+  "sub": "Boxed, ribboned, tagged. Gift wrap at checkout.",
+  "eyebrow": "Christmas gifts",
+  "opts": {
+   "tone": "dark",
+   "bar": "Order by Dec 18 for Christmas",
+   "style": "classic"
+  }
+ },
+ "g-06": {
+  "head": "For the chapter she just closed.",
+  "sub": "Compass Pendant $89. Letter Pendant $89.",
+  "eyebrow": "Christmas gifts",
+  "opts": {
+   "tone": "dark",
+   "bar": "Order by Dec 18 for Christmas. Gift wrap at checkout.",
+   "style": "caption"
+  }
+ },
+ "g-07": {
+  "head": "He won't buy it himself.",
+  "sub": "6mm Gold Cuban Link Chain, $89. The length guide is on the page.",
+  "eyebrow": "Christmas gifts",
+  "opts": {
+   "tone": "dark",
+   "bar": "Order by Dec 18 for Christmas. Gift wrap at checkout.",
+   "style": "poster"
+  }
+ },
+ "g-15": {
+  "head": "No wrapping needed.",
+  "sub": "Arrives in its box, ribboned and tagged.",
+  "eyebrow": "Christmas gifts",
+  "opts": {
+   "tone": "dark",
+   "bar": "Order by Dec 18 for Christmas. Gift wrap at checkout.",
+   "style": "sticker"
+  },
+  "sticker": "Ready to give"
+ },
+ "g-16": {
+  "head": "The one thing in the stocking he'll actually wear.",
+  "sub": "6mm Gold Cuban Link Chain, $89.",
+  "eyebrow": "Christmas gifts",
+  "opts": {
+   "tone": "dark",
+   "bar": "Order by Dec 18 for Christmas. Gift wrap at checkout.",
+   "style": "caption"
+  }
+ },
+ "g-17": {
+  "head": "Christmas dinner.<br>Gold on.",
+  "sub": "Gold Link Set, $249.",
+  "eyebrow": "Christmas gifts",
+  "opts": {
+   "tone": "dark",
+   "bar": "Order by Dec 18 for Christmas. Gift wrap at checkout.",
+   "style": "classic"
+  }
+ },
+ "g-18": {
+  "head": "Her letter, in a snow globe.",
+  "sub": "Gold Letter Pendant with Cuban Chain, $89.",
+  "eyebrow": "Christmas gifts",
+  "opts": {
+   "tone": "dark",
+   "bar": "Order by Dec 18 for Christmas. Gift wrap at checkout.",
+   "style": "note"
+  }
+ },
+ "g-19": {
+  "head": "Day 18. Last day to order.",
+  "sub": "Order by Dec 18 for Christmas.",
+  "eyebrow": "Christmas gifts",
+  "opts": {
+   "tone": "dark",
+   "bar": "Water Drop Set, $129",
+   "style": "sticker"
+  },
+  "sticker": "Order by<br>Dec 18"
+ },
+ "g-20": {
+  "head": "The friend who shows up gets gold.",
+  "sub": "Spiral Set, $149.",
+  "eyebrow": "Christmas gifts",
+  "opts": {
+   "tone": "dark",
+   "bar": "Order by Dec 18 for Christmas. Gift wrap at checkout.",
+   "style": "poster"
+  }
+ },
+ "gc-04": {
+  "head": "Missed the cutoff? This arrives in minutes.",
+  "sub": "An Ice & Gold gift card, sent by email.",
+  "eyebrow": "Gift cards",
+  "opts": {
+   "tone": "dark",
+   "bar": "Dec 19 to 24",
+   "style": "classic"
+  }
+ },
+ "gc-05": {
+  "head": "It's Dec 24. Still time.",
+  "sub": "An Ice & Gold gift card, in her inbox tonight.",
+  "eyebrow": "Gift cards",
+  "opts": {
+   "tone": "dark",
+   "bar": "Ice & Gold gift card · in her inbox in minutes",
+   "style": "caption"
+  }
+ },
+ "v-01": {
+  "head": "This is the hint.",
+  "sub": "Lariat Heart Set, $169.",
+  "eyebrow": "Valentine's",
+  "opts": {
+   "tone": "dark",
+   "bar": "Order by Feb 9 for Valentine's. Gift wrap at checkout.",
+   "style": "note"
+  }
+ },
+ "v-02": {
+  "head": "His letter. Her letter.",
+  "sub": "Letter Pendant with Cuban Chain, $89 each. A to Z.",
+  "eyebrow": "Valentine's",
+  "opts": {
+   "tone": "dark",
+   "bar": "Order by Feb 9 for Valentine's. Gift wrap at checkout.",
+   "style": "classic"
+  }
+ },
+ "v-04": {
+  "head": "Buy him the chain he won't buy himself.",
+  "sub": "12mm Diamond Clasp Cuban Chain, $179.",
+  "eyebrow": "Valentine's",
+  "opts": {
+   "tone": "dark",
+   "bar": "Order by Feb 9 for Valentine's. Gift wrap at checkout.",
+   "style": "sticker"
+  },
+  "sticker": "$179"
+ },
+ "v-08": {
+  "head": "He got it right.",
+  "sub": "Lariat Heart Set, $169.",
+  "eyebrow": "Valentine's",
+  "opts": {
+   "tone": "dark",
+   "bar": "Order by Feb 9 for Valentine's. Gift wrap at checkout.",
+   "style": "caption"
+  }
+ },
+ "v-09": {
+  "head": "Matching for the girls.",
+  "sub": "I Heart You Bracelet, $69 each.",
+  "eyebrow": "Valentine's",
+  "opts": {
+   "tone": "dark",
+   "bar": "Order by Feb 9 for Valentine's. Gift wrap at checkout.",
+   "style": "sticker"
+  },
+  "sticker": "$69 each"
+ },
+ "v-10": {
+  "head": "Her initial, in writing.",
+  "sub": "Gold Letter Pendant with Cuban Chain, $89.",
+  "eyebrow": "Valentine's",
+  "opts": {
+   "tone": "dark",
+   "bar": "Order by Feb 9 for Valentine's. Gift wrap at checkout.",
+   "style": "note"
+  }
+ }
+}
