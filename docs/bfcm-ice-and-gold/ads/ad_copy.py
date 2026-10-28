@@ -25,6 +25,15 @@ c('eb-12', 'Buy the set. Keep the studs.', 'Lariat Heart Set $169, and the 6mm s
 c('eb-13', 'Your free studs are in the box', 'Order over $125 before Nov 25 and a pair of 6mm gold studs ships in the same box. No code, nothing to add.', EB_D)
 c('eb-14', 'Three pairs. $158.', 'Gold Link Earrings $79, Mixed Metal Link Earrings $79, and the 6mm studs free. The earrings you never take off, plus a pair you do not have to.', EB_D)
 c('eb-15', 'A free pair of studs showed up with my order', 'Any order over $125 gets 6mm gold studs free until Nov 25. 18K gold over stainless steel.', EB_D)
+c('eb-16', 'Do the free studs turn your ears green? No.', 'Early Bird: 6mm gold studs free on any order over $125, Nov 2 to 25. No code, added at checkout. 18K gold over stainless steel.', EB_D)
+c('eb-17', '"The 6mm ones?? Those are the ones I wear every day"', 'Any order over $125 until Nov 25 and the studs come in the box. Sisters, sort your orders.', EB_D)
+c('eb-18', 'Studs: free', 'Water Drop Set $129, 6mm Gold Studs $0.00. Any order over $125 gets the studs free until Nov 25.', EB_D)
+c('eb-19', 'Any other day vs this month', 'Same prices, plus a free pair of 6mm gold studs on any order over $125. Nov 2 to 25, no code.', EB_D)
+c('eb-20', 'The earrings people ask about', 'Gold Link Earrings $79. Will not turn your ears green, 18K gold over stainless steel. Add a second pair and the 6mm studs come free. Nov 2 to 25.', EB_D)
+c('eb-21', '6mm Gold Studs. $0.', 'Usually $39. Free on any order over $125 until Nov 25, added at checkout. Four prongs, push back, 18K gold over stainless steel.', EB_D)
+c('eb-22', 'Your free studs are waiting', 'Early Bird is on: 6mm gold studs free on any order over $125 until Nov 25.', EB_D)
+c('eb-23', "Won't turn your ears green", 'Mixed Metal Link Earrings, $79. 18K gold over stainless steel, hypoallergenic. Add anything else and the 6mm studs come free. Nov 2 to 25.', EB_D)
+c('eb-24', '"Wait, where are the studs from?"', 'They come free with any Ice & Gold order over $125 until Nov 25. No code.', EB_D)
 
 # ---- Black Friday weekend (Nov 27 to 30): spend $100 save $25, $200 save $60 + studs, $300 save $100 + studs ----
 BF = 'Spend $100 save $25. Spend $200 save $60 + free studs. Spend $300 save $100 + free studs. Nov 27 to 30, no code.'

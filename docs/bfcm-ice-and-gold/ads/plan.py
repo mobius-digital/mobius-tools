@@ -78,7 +78,7 @@ PHASES.append(dict(key='cm', name='Cyber Monday last call', runs='Mon Nov 30', d
         ('cm-05', 'P', 'Closing sign', 'returning', 'Closing tonight.', 'Up to $100 off. Free studs at $200. Open until midnight.', 'A brass "OPEN until midnight" shop sign on a glass door, the Water Drop Set in the window.'),
     ]))
 
-PHASES.append(dict(key='eb', name='Early Bird (the last 6, studs pictured)', runs='Mon Nov 2 to Wed Nov 25', done='The day the studs listing is live (tracker need i1)', target=6, split=(1, 0, 5),
+PHASES.append(dict(key='eb', name='Early Bird (studs pictured, 15 built in code)', runs='Mon Nov 2 to Wed Nov 25', done='The day the studs listing is live (tracker need i1)', target=15, split=(4, 0, 11),
     personas=['lola_event', 'monique', 'denise'],
     read='Nine Takomo-style stills are approved (Studio, Oct 14). The last six were built 2026-10-28 in code on the real studs photos (eb_build2.py), offer first and each with its own treatment, so no two share the black pill the first nine use. The three planned AI scenes became Code formats because no AI route was available that day.',
     lines=[
@@ -88,6 +88,15 @@ PHASES.append(dict(key='eb', name='Early Bird (the last 6, studs pictured)', run
         ('eb-13', 'C', 'Order email', 'lola_event', 'Order #41902 confirmed. Your free studs are in it.', 'Water Drop Set $129 · 6mm Gold Studs $0.00 · Early Bird gift, orders over $125', 'BUILT 2026-10-28 as a real Gmail order confirmation on real photos (the church-pew AI scene was dropped: no AI route that day, and the studs now have real Shopify photos).'),
         ('eb-14', 'C', 'Three pairs stack', 'monique', 'Three pairs. $158.', 'Gold Link Earrings $79 · Mixed Metal Link Earrings $79 · 6mm Gold Studs free', 'BUILT 2026-10-28 as a value stack on black with the three real photos (the vanity AI scene was dropped).'),
         ('eb-15', 'C', 'Caption on photo', 'denise', 'a free pair of studs showed up with my order', 'Ice & Gold Early Bird · 6mm gold studs free on any order over $125 · Nov 2 to 25', 'BUILT 2026-10-28 as a TikTok-style caption on the real three-ears studs photo (the ring-dish AI scene was dropped).'),
+        ('eb-16', 'C', 'Google search', 'rachel', 'Early Bird: free 6mm gold studs on any order over $125', 'People also ask: do the free studs turn your ears green? No.', 'NEW 2026-10-28, eb_build3.py, real Google chrome.'),
+        ('eb-17', 'C', 'iMessage sisters', 'lola_list', '"Ice & Gold is giving free studs with any order over $125"', '"the 6mm ones?? those are the ones I wear every day"', 'NEW 2026-10-28, group chat with the eb-11 screenshot.'),
+        ('eb-18', 'C', 'Receipt', 'returning', 'Water Drop Set $129 · 6mm Gold Studs $0.00', 'STUDS: FREE · Nov 2 to 25', 'NEW 2026-10-28, thermal receipt with the real studs photo.'),
+        ('eb-19', 'C', 'Any day vs this month', 'rachel', 'Any other day vs this month.', 'Gold Link Set $249 + studs · Lariat $169 + studs · Water Drop $129 + studs · studs $39 -> free', 'NEW 2026-10-28, comparison table on cream.'),
+        ('eb-20', 'T', 'Real woman + callouts', 'denise', 'The earrings people ask about', 'Gold Link Earrings $79 · will not turn your ears green · 18K gold over stainless steel · + free studs', 'NEW 2026-10-28, the 3.2x shape on the real gle-3 photo.'),
+        ('eb-21', 'T', 'Spec sheet, the studs', 'monique', '6mm Gold Studs. $0.', '6mm round stone, four prongs · 18K gold over stainless steel · push back · usually $39', 'NEW 2026-10-28, pointers on the real studs cut-out.'),
+        ('eb-22', 'C', 'Lock screen', 'returning', 'Your free studs are waiting.', 'Early Bird is on: 6mm gold studs free on any order over $125, until Nov 25.', 'NEW 2026-10-28, two notifications over the real wds-3 photo.'),
+        ('eb-23', 'T', 'Proof poster', 'monique', 'Will not turn your ears green.', 'Mixed Metal Link Earrings $79, hypoallergenic. Add anything else and the studs come free.', 'NEW 2026-10-28, the annotated ear photo from the listing.'),
+        ('eb-24', 'C', 'Instagram DM', 'denise', '"wait where are the studs from?"', '"Ice & Gold. They came free with my order, anything over $125 until the 25th"', 'NEW 2026-10-28, dark IG DM on the three-ears photo.'),
     ]))
 
 PHASES.append(dict(key='gifting', name='Gifting', runs='Fri Dec 4 to Fri Dec 18', done='Nov 24 (words final once Fela names the three sets)', target=20, split=(7, 6, 7),
