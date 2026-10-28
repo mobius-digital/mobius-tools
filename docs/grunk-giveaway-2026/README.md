@@ -9,3 +9,16 @@
 Cole: "cool, but not on brand... more modern, take inspo from Bogey Bros."
 What makes bogeybros.co feel modern: one brand colour per field (mint, coral) with a faint tonal pattern; a giant OUTLINED word behind a cut-out person (their BUNDLES banner); one heavy geometric sans (Red Hat Display 900, uppercase, tight); rounded product tiles on soft colour fields in swipe rows; pill/box buttons with 2-3 word labels; almost no copy per section (Mulli Club hero = headline, one line, two buttons). Their real giveaway (6th anniversary, Oct 17-19) was text-to-enter POLO with no landing page, just a rules page.
 What is Grunk's own: orange #E05A25 (site bar), the script GrunkDolfer logo, Jost (site font), splatter-print colours (pink, teal, yellow), real crew photos. Round 1 used the ad kit (red, Barlow Condensed), which is not the site.
+
+## Print names (round 6, verified 2026-10-28)
+| Card | Photo | Name source |
+|---|---|---|
+| Burgundy Drinko | dc-34988b88 | Store: "Burgundy Drinko Mini Den Caddy" (in stock, $249.99); front pocket matches store photo 374 |
+| Grunk Racing | dc-5cf30e61 | Store: "Grunk Racing Mini Den Caddy" (in stock, $249.99, not in catalog listing); matches store photo 379 |
+| Splatter | dc-4741d9df | Photo library: "SPLATTER Cooler Caddy" (no store page) |
+| Blue Drinko | dc-96aa5e82 | Photo library: "Blue Drinko Cooler Caddy" (no store page) |
+| Happy Hour | dc-5ccf5a41 | Photo library: "Happy Hour Cooler Caddy" (no store page) |
+| Blue | dc-44380f08 | Photo library: "Blue Cooler Caddy" (no store page; looks purple) |
+| Whiskey | dc-33e4292a | Photo library: "Whiskey Cooler Caddy" (no store page) |
+| Black | dc-3ebe83df | Photo library: "Black Cooler Caddy" (no store page) |
+Photo library names come from _build/dc_index.json (Grunk's Den Caddy photo folders). Store also lists Grunk Fathers, Chunkman, Smashters Den Caddy, all sold out, no straight-on photo.
