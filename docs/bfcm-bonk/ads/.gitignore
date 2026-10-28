@@ -1,0 +1,5 @@
+# Studio scenes are re-fetchable from scenes/results.json (fetch_scenes.py); the html composites are rebuilt by season_build.py
+scenes/*.png
+season/
+_*.jpg
+page.html

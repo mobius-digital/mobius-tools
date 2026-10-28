@@ -1,0 +1,1124 @@
+[
+{
+"id": "ebf-01",
+"phase": "ebf",
+"kind": "ai",
+"hats": [
+"smoke-show-0"
+],
+"box": [
+212,
+430,
+600,
+420
+],
+"reuse": "91a13e3f739776188627137a",
+"look": "Late autumn dusk on an empty golf course, the sun just set, long blue shadows, a few fallen leaves on the tee box, an old brass pocket watch and a vintage alarm clock lying in the short grass to the sides, their hands turned back. Moody, premium, high contrast.",
+"head": [
+"CLOCKS BACK.",
+"PRICES DOWN."
+],
+"mat": "aged brass clock metal with real clock faces and gears set into some of the letters"
+},
+{
+"id": "ebf-02",
+"phase": "ebf",
+"kind": "ai",
+"hats": [
+"dunes-day-0"
+],
+"box": [
+212,
+430,
+600,
+420
+],
+"look": "A wide sand bunker on a links course at golden hour, raked sand ripples, dune grass behind, warm low sun, a soft clean patch of sand in the centre.",
+"head": [
+"RETIRE HIS",
+"OLD CAP."
+],
+"mat": "packed golden sand, grainy and sun-lit, a little sand trickling off the edges"
+},
+{
+"id": "ebf-03",
+"phase": "ebf",
+"kind": "ai",
+"hats": [
+"breakfast-ball-snapback-0"
+],
+"box": [
+212,
+430,
+600,
+420
+],
+"look": "A pastel pink 1950s diner counter, chrome stools, a glass dome of doughnuts, a milkshake, scattered rainbow sprinkles on a white marble counter, morning light through the window. A clean spot on the counter in the centre.",
+"head": [
+"EVERYBODY",
+"GETS ONE."
+],
+"mat": "thick pink doughnut icing with rainbow sprinkles, glossy and dripping"
+},
+{
+"id": "ebf-04",
+"phase": "ebf",
+"kind": "ai",
+"hats": [
+"viper-0"
+],
+"box": [
+212,
+430,
+600,
+420
+],
+"look": "A black studio set filled with slow drifting white smoke, a single hard spotlight from above, a dark reflective floor, cinematic and premium.",
+"head": [
+"HEADS ARE",
+"GONNA TURN."
+],
+"mat": "mirror-polished chrome with sharp highlights and smoke curling around them"
+},
+{
+"id": "ebf-05",
+"phase": "ebf",
+"kind": "ai",
+"hats": [
+"twilight-1"
+],
+"box": [
+212,
+430,
+600,
+420
+],
+"look": "A tee box at night under stadium floodlights, wet grass glistening, a white tee marker, deep blue sky, light haze in the beams. A clean lit patch of turf in the centre.",
+"head": [
+"STOP FUMBLING.",
+"START PLAYING."
+],
+"mat": "glowing white neon tubes on a black steel frame, with a soft blue halo"
+},
+{
+"id": "ebf-06",
+"phase": "ebf",
+"kind": "ai",
+"hats": [
+"deep-focus-0"
+],
+"box": [
+212,
+430,
+600,
+420
+],
+"look": "A dark wood clubhouse bar at closing time, green banker lamps, leather stools, a whisky glass, warm amber light, polished walnut bar top with a clean spot in the centre.",
+"head": [
+"$34.95."
+],
+"mat": "carved and varnished walnut wood with brass inlay, matching the bar"
+},
+{
+"id": "ebf-07",
+"phase": "ebf",
+"kind": "ai",
+"hats": [
+"pin-raider-0"
+],
+"box": [
+212,
+430,
+600,
+420
+],
+"look": "A putting green at sunrise, the flagstick and a red flag close on the right, dew on the green, long shadows, a mown stripe pattern, a clean spot on the green in the centre.",
+"head": [
+"PIN RAIDER."
+],
+"mat": "red flag fabric stretched over thick letters, rippling in the wind"
+},
+{
+"id": "ebf-08",
+"phase": "ebf",
+"kind": "ai",
+"hats": [
+"youth-smoke-show-0"
+],
+"box": [
+212,
+430,
+600,
+420
+],
+"look": "A junior golf locker room bench, wooden lockers, a small golf bag leaning, a scorecard and pencil, soft window light, a clean spot on the bench in the centre.",
+"head": [
+"YOUTH SIZE."
+],
+"mat": "white athletic tape wrapped thickly around block letters"
+},
+{
+"id": "ebf-09",
+"phase": "ebf",
+"kind": "ai",
+"hats": [
+"smoke-show-southpaw-0"
+],
+"box": [
+212,
+430,
+600,
+420
+],
+"look": "A golf bag stand on a practice range at dawn, a left-handed driver headcover beside it, dew on the grass, soft fog in the distance, a clean turf spot in the centre.",
+"head": [
+"BUILT FOR",
+"LEFTIES."
+],
+"mat": "brushed steel letters with one letter slightly turned"
+},
+{
+"id": "ebf-10",
+"phase": "ebf",
+"kind": "ai",
+"hats": [
+"fairway-finder-0"
+],
+"box": [
+212,
+430,
+600,
+420
+],
+"look": "An autumn fairway cut through tall pines, orange and yellow leaves on the ground, low mist, late light through the trees, a clean mown spot in the centre.",
+"head": [
+"FAIRWAY",
+"FINDER."
+],
+"mat": "thick green moss and bark grown over heavy letters"
+},
+{
+"id": "ebf-14",
+"phase": "ebf",
+"kind": "ai",
+"hats": [
+"smoke-show-golf-gift-set-0"
+],
+"box": [
+232,
+330,
+560,
+500
+],
+"look": "A dark studio with black velvet, a single soft spotlight from above, fine floating dust in the beam, a dark polished surface with a clean lit spot in the centre.",
+"head": [
+"THE WHOLE",
+"SETUP."
+],
+"mat": "polished chrome with sharp spotlight highlights"
+},
+{
+"id": "ebf-15",
+"phase": "ebf",
+"kind": "ai",
+"hats": [
+"blue-clutch-0"
+],
+"box": [
+212,
+430,
+600,
+420
+],
+"look": "The edge of a clear turquoise swimming pool at a resort, water lapping, sun sparkles, a white towel folded on the wet stone edge, a clean dry stone spot in the centre.",
+"head": [
+"BLUE CLUTCH."
+],
+"mat": "clear water, each letter a standing wave with droplets flying off"
+},
+{
+"id": "ebf-16",
+"phase": "ebf",
+"kind": "ai",
+"hats": [
+"redline-0"
+],
+"box": [
+212,
+430,
+600,
+420
+],
+"look": "A dark garage lit only by red neon strips, a workbench with tools, a wet concrete floor reflecting the red light, a clean spot on the bench in the centre.",
+"head": [
+"REDLINE."
+],
+"mat": "red glowing neon tube letters with a black metal backing"
+},
+{
+"id": "ebf-19",
+"phase": "ebf",
+"kind": "ai",
+"hats": [
+"pandorg-snapback-0"
+],
+"box": [
+212,
+430,
+600,
+420
+],
+"look": "A dense bamboo forest with soft green light, a mossy stone in the foreground with a clean flat top in the centre, mist between the stalks.",
+"head": [
+"PANDORG."
+],
+"mat": "thick green bamboo stalks lashed together into letters"
+},
+{
+"id": "ebf-20",
+"phase": "ebf",
+"kind": "ai",
+"hats": [
+"twilight-1",
+"viper-0",
+"pin-raider-0"
+],
+"box": [
+40,
+500,
+944,
+380
+],
+"look": "A black marble surface with faint gold veins, a dark studio, one soft light from the top left, a wide clean area in the lower half.",
+"head": [
+"BLACK GOES WITH",
+"EVERY BAG."
+],
+"mat": "black polished stone letters with gold veins, edge-lit"
+},
+{
+"id": "bf-01",
+"phase": "bf",
+"kind": "ai",
+"hats": [
+"smoke-show-0"
+],
+"box": [
+212,
+430,
+600,
+420
+],
+"look": "Inside an old bank vault, a huge round steel vault door open behind, rows of safe deposit boxes, warm gold light, a dark steel table with a clean lit spot in the centre.",
+"head": [
+"BUY HATS.",
+"GET REWARDED."
+],
+"mat": "heavy polished steel like a vault door, with rivets and gold trim"
+},
+{
+"id": "bf-02",
+"phase": "bf",
+"kind": "ai",
+"hats": [
+"breakfast-ball-snapback-0"
+],
+"box": [
+212,
+430,
+600,
+420
+],
+"look": "A pink diner counter at night, neon in the window, a stack of gift boxes with ribbons, sprinkles on the counter, a clean spot in the centre.",
+"head": [
+"FREE GIFT",
+"WITH EVERY HAT."
+],
+"mat": "pink doughnut icing with sprinkles, glossy"
+},
+{
+"id": "bf-04",
+"phase": "bf",
+"kind": "ai",
+"hats": [
+"dunes-day-0"
+],
+"box": [
+212,
+430,
+600,
+420
+],
+"look": "Desert dunes at sunset, a heavy black steel safe half buried in the sand with its door open, warm light, a clean flat patch of sand in the centre.",
+"head": [
+"THREE HATS.",
+"ONE VAULT."
+],
+"mat": "packed golden sand with a steel edge"
+},
+{
+"id": "bf-05",
+"phase": "bf",
+"kind": "ai",
+"hats": [
+"twilight-1",
+"viper-0"
+],
+"box": [
+110,
+480,
+804,
+390
+],
+"look": "A black marble surface in a dark studio, a soft top light, a wide clean area in the lower half.",
+"head": [
+"BUY 2.",
+"TOWEL'S ON US."
+],
+"mat": "fluffy white terry towel cloth wrapped around thick letters"
+},
+{
+"id": "bf-08",
+"phase": "bf",
+"kind": "ai",
+"hats": [
+"pin-raider-0"
+],
+"box": [
+212,
+430,
+600,
+420
+],
+"look": "A putting green at dusk, the flagstick close, a small open gift box on the green beside the spot, warm low light, a clean spot on the green in the centre.",
+"head": [
+"FREE",
+"BONUS GIFT."
+],
+"mat": "red flag fabric over thick letters"
+},
+{
+"id": "bf-09",
+"phase": "bf",
+"kind": "ai",
+"hats": [
+"smoke-show-0",
+"viper-0",
+"youth-smoke-show-0"
+],
+"box": [
+40,
+500,
+944,
+380
+],
+"look": "A wooden porch rail at a lake house in the evening, string lights, a golf bag leaning, warm light, a wide clean area along the rail in the lower half.",
+"head": [
+"DAD. SON. YOU."
+],
+"mat": "warm carved oak letters"
+},
+{
+"id": "bf-10",
+"phase": "bf",
+"kind": "ai",
+"hats": [
+"smoke-show-southpaw-0"
+],
+"box": [
+212,
+430,
+600,
+420
+],
+"look": "A practice range at dawn, a left-handed driver headcover on a bag stand, fog, a clean turf spot in the centre.",
+"head": [
+"LEFTIES GET",
+"GIFTS TOO."
+],
+"mat": "brushed steel letters"
+},
+{
+"id": "bf-11",
+"phase": "bf",
+"kind": "ai",
+"hats": [
+"deep-focus-0"
+],
+"box": [
+212,
+430,
+600,
+420
+],
+"look": "A pitch black studio, a single hard top light, black polished floor, faint smoke, a clean lit spot in the centre.",
+"head": [
+"BLACK",
+"FRIDAY."
+],
+"mat": "matte black stone, edge-lit in white"
+},
+{
+"id": "bf-13",
+"phase": "bf",
+"kind": "ai",
+"hats": [
+"smoke-show-golf-gift-set-0"
+],
+"box": [
+232,
+330,
+560,
+500
+],
+"look": "A dark studio with black velvet and a soft spotlight, fine dust in the beam, a clean lit spot in the centre.",
+"head": [
+"EVERYTHING A",
+"GOLFER NEEDS."
+],
+"mat": "polished chrome"
+},
+{
+"id": "bf-15",
+"phase": "bf",
+"kind": "ai",
+"hats": [
+"redline-0"
+],
+"box": [
+212,
+430,
+600,
+420
+],
+"look": "A dark garage with red neon strips, a workbench, a small open gift box on it, wet concrete floor, a clean spot on the bench in the centre.",
+"head": [
+"ONE HAT.",
+"ONE GIFT."
+],
+"mat": "red neon tubes on black metal"
+},
+{
+"id": "bf-16",
+"phase": "bf",
+"kind": "ai",
+"hats": [
+"blue-clutch-0",
+"cool-clutch-0"
+],
+"box": [
+110,
+480,
+804,
+390
+],
+"look": "A poolside stone deck at a resort, turquoise water behind, sun sparkles, a wide clean dry stone area in the lower half.",
+"head": [
+"2 HATS.",
+"FREE TOWEL."
+],
+"mat": "fluffy white terry towel cloth wrapped around thick letters"
+},
+{
+"id": "bf-17",
+"phase": "bf",
+"kind": "ai",
+"hats": [
+"fairway-finder-0"
+],
+"box": [
+212,
+430,
+600,
+420
+],
+"look": "A living room on a winter evening, a wrapped gift under a lamp, a fireplace glowing, a wool blanket, a clean spot on the coffee table in the centre.",
+"head": [
+"FOR HIM.",
+"FROM YOU."
+],
+"mat": "warm brushed brass"
+},
+{
+"id": "bf-19",
+"phase": "bf",
+"kind": "ai",
+"hats": [
+"pandorg-snapback-0"
+],
+"box": [
+212,
+430,
+600,
+420
+],
+"look": "A bamboo forest at dusk with paper lanterns, a mossy stone with a clean flat top in the centre.",
+"head": [
+"GET",
+"REWARDED."
+],
+"mat": "bamboo stalks lashed into letters"
+},
+{
+"id": "bf-20",
+"phase": "bf",
+"kind": "ai",
+"hats": [
+"bonk-visor-smoke-show-0"
+],
+"box": [
+212,
+500,
+600,
+330
+],
+"look": "A sunny tee box at midday, hard shadows, a white tee marker, a golf cart parked behind, a clean turf spot in the centre.",
+"head": [
+"VISORS",
+"COUNT."
+],
+"mat": "white sun-bleached painted wood"
+},
+{
+"id": "bf-21",
+"phase": "bf",
+"kind": "ai",
+"hats": [
+"pure-0"
+],
+"box": [
+212,
+430,
+600,
+420
+],
+"look": "A bank vault full of safe deposit boxes, one box pulled out and open and empty, warm gold light, a steel table with a clean spot in the centre.",
+"head": [
+"ONLY 750",
+"VAULTS."
+],
+"mat": "heavy riveted steel"
+},
+{
+"id": "bf-23",
+"phase": "bf",
+"kind": "ai",
+"hats": [
+"smoke-show-1"
+],
+"box": [
+212,
+430,
+600,
+420
+],
+"look": "A sand bunker on a links course at golden hour, dune grass, a clean patch of sand in the centre.",
+"head": [
+"RETIRE HIS",
+"OLD CAP."
+],
+"mat": "packed golden sand"
+},
+{
+"id": "bf-25",
+"phase": "bf",
+"kind": "ai",
+"hats": [
+"cool-clutch-0"
+],
+"box": [
+212,
+430,
+600,
+420
+],
+"look": "A black steel vault door, slightly open, light spilling out, a dark steel floor with a clean lit spot in the centre.",
+"head": [
+"BUY 3.",
+"GET THE VAULT."
+],
+"mat": "heavy polished steel with gold trim"
+},
+{
+"id": "bf-26",
+"phase": "bf",
+"kind": "ai",
+"hats": [
+"pure-copy-0"
+],
+"box": [
+212,
+430,
+600,
+420
+],
+"look": "A clean white studio cyclorama with soft light and a faint shadow, a clean spot in the centre.",
+"head": [
+"FREE GIFT.",
+"EVERY HAT."
+],
+"mat": "matte black rubber letters with a soft shadow on the white"
+},
+{
+"id": "bf-28",
+"phase": "bf",
+"kind": "ai",
+"hats": [
+"bonk-magnetic-golf-towel-0"
+],
+"box": [
+300,
+330,
+424,
+560
+],
+"look": "A golf bag on a stand on a fairway at sunset, warm light, a clean area in the centre of the frame beside the bag.",
+"head": [
+"THE TOWEL'S",
+"FREE."
+],
+"mat": "fluffy pink terry towel cloth"
+},
+{
+"id": "bf-29",
+"phase": "bf",
+"kind": "ai",
+"hats": [
+"250-snapback-0"
+],
+"box": [
+212,
+430,
+600,
+420
+],
+"look": "A dark table with black gift boxes and ribbon, a torn open gift card envelope, moody warm light, a clean spot in the centre.",
+"head": [
+"SKIP THE",
+"GIFT CARD."
+],
+"mat": "polished chrome"
+},
+{
+"id": "cm-01",
+"phase": "cm",
+"kind": "ai",
+"hats": [
+"smoke-show-0"
+],
+"box": [
+212,
+430,
+600,
+420
+],
+"look": "A black studio lit red, slow smoke, a dark reflective floor, a clean lit spot in the centre.",
+"head": [
+"LAST DAY."
+],
+"mat": "red hot glowing steel"
+},
+{
+"id": "cm-03",
+"phase": "cm",
+"kind": "ai",
+"hats": [
+"viper-0"
+],
+"box": [
+212,
+430,
+600,
+420
+],
+"look": "A dark studio, a single spotlight, a wall clock in the background reading five to midnight, a clean lit spot in the centre.",
+"head": [
+"ENDS",
+"TONIGHT."
+],
+"mat": "polished chrome"
+},
+{
+"id": "cm-05",
+"phase": "cm",
+"kind": "ai",
+"hats": [
+"dunes-day-0"
+],
+"box": [
+212,
+430,
+600,
+420
+],
+"look": "A sand bunker at blue hour after sunset, cool light, a clean patch of sand in the centre.",
+"head": [
+"CYBER",
+"MONDAY."
+],
+"mat": "packed sand with a cool blue edge light"
+},
+{
+"id": "g-01",
+"phase": "gift",
+"kind": "ai",
+"hats": [
+"smoke-show-0"
+],
+"box": [
+212,
+430,
+600,
+420
+],
+"look": "A snowy golf course at dusk, fresh snow on a tee box, a wooden bench with snow on it, warm lights of a clubhouse far behind, a clean cleared spot on the bench in the centre.",
+"head": [
+"RETIRE HIS",
+"OLD CAP."
+],
+"mat": "fresh packed snow with a little drifting off the tops"
+},
+{
+"id": "g-02",
+"phase": "gift",
+"kind": "ai",
+"hats": [
+"breakfast-ball-snapback-0"
+],
+"box": [
+212,
+430,
+600,
+420
+],
+"look": "A warm kitchen at Christmas, a gingerbread house, icing bags, a plate of iced doughnuts, fairy lights, a clean spot on the counter in the centre.",
+"head": [
+"EVERYBODY",
+"GETS ONE."
+],
+"mat": "white royal icing with red and green sprinkles"
+},
+{
+"id": "g-03",
+"phase": "gift",
+"kind": "ai",
+"hats": [
+"smoke-show-ball-marker-0"
+],
+"box": [
+362,
+400,
+300,
+420
+],
+"look": "A fireplace mantel with stockings hung, a fire glowing, pine garland, a clean spot on the mantel in the centre.",
+"head": [
+"STOCKING",
+"STUFFER."
+],
+"mat": "red knitted wool"
+},
+{
+"id": "g-04",
+"phase": "gift",
+"kind": "ai",
+"hats": [
+"pin-raider-0"
+],
+"box": [
+212,
+430,
+600,
+420
+],
+"look": "A walk-in closet shelf lined with many plain golf caps in a row, all slightly faded, warm light, a clean empty spot in the centre of the shelf.",
+"head": [
+"HE HAS EVERY HAT.",
+"NOT THIS ONE."
+],
+"mat": "brushed black steel"
+},
+{
+"id": "g-05",
+"phase": "gift",
+"kind": "ai",
+"hats": [
+"youth-smoke-show-0"
+],
+"box": [
+212,
+430,
+600,
+420
+],
+"look": "Under a Christmas tree on Christmas morning, wrapped presents, warm lights, a clean spot on the rug in the centre.",
+"head": [
+"FOR THE",
+"JUNIOR GOLFER."
+],
+"mat": "red and white candy cane stripes"
+},
+{
+"id": "g-06",
+"phase": "gift",
+"kind": "ai",
+"hats": [
+"smoke-show-golf-gift-set-0"
+],
+"box": [
+232,
+330,
+560,
+500
+],
+"look": "A dark table with wrapped gifts, pine branches and candles, warm Christmas light, a clean spot in the centre.",
+"head": [
+"THE WHOLE SETUP.",
+"WRAPPED."
+],
+"mat": "polished chrome with a red ribbon tied around one letter"
+},
+{
+"id": "g-09",
+"phase": "gift",
+"kind": "ai",
+"hats": [
+"dunes-day-0"
+],
+"box": [
+212,
+430,
+600,
+420
+],
+"look": "A winter links course at golden hour, frost on the dune grass, low sun, a clean patch of sand in the centre.",
+"head": [
+"A GIFT HE'LL",
+"ACTUALLY WEAR."
+],
+"mat": "packed golden sand"
+},
+{
+"id": "g-10",
+"phase": "gift",
+"kind": "ai",
+"hats": [
+"smoke-show-southpaw-0"
+],
+"box": [
+212,
+430,
+600,
+420
+],
+"look": "A practice range at dawn in winter, frost, a left-handed driver headcover on a bag stand, a clean turf spot in the centre.",
+"head": [
+"FOR THE",
+"LEFTY."
+],
+"mat": "brushed steel"
+},
+{
+"id": "g-11",
+"phase": "gift",
+"kind": "ai",
+"hats": [
+"twilight-1"
+],
+"box": [
+212,
+430,
+600,
+420
+],
+"look": "A tee box at night in winter under floodlights, frost glistening, a clean lit patch of turf in the centre.",
+"head": [
+"ORDER BY",
+"DEC 16."
+],
+"mat": "clear ice with frost on the edges"
+},
+{
+"id": "g-12",
+"phase": "gift",
+"kind": "ai",
+"hats": [
+"deep-focus-0"
+],
+"box": [
+212,
+430,
+600,
+420
+],
+"look": "A dark wood clubhouse bar at Christmas, a small tree with lights, a whisky glass, warm light, a clean spot on the bar in the centre.",
+"head": [
+"FOR THE GOLFER",
+"WHO HAS EVERYTHING."
+],
+"mat": "carved walnut with brass inlay"
+},
+{
+"id": "g-14",
+"phase": "gift",
+"kind": "ai",
+"hats": [
+"twilight-1",
+"smoke-show-0",
+"dunes-day-0"
+],
+"box": [
+40,
+500,
+944,
+380
+],
+"look": "A long wooden table at a winter clubhouse, four place settings, candles, pine branches, a wide clean area in the lower half.",
+"head": [
+"GIFTS FOR THE",
+"WHOLE FOURSOME."
+],
+"mat": "warm carved oak"
+},
+{
+"id": "g-15",
+"phase": "gift",
+"kind": "ai",
+"hats": [
+"smoke-show-ball-marker-0",
+"250-divot-tool-0",
+"bonk-performance-tees-4"
+],
+"box": [
+60,
+440,
+904,
+420
+],
+"look": "A kitchen counter at Christmas with a stocking laid flat, candy canes, a clean wide area in the lower half.",
+"head": [
+"STOCKING",
+"STUFFERS."
+],
+"mat": "red knitted wool"
+},
+{
+"id": "gc-01",
+"phase": "gc",
+"kind": "ai",
+"hats": [
+"smoke-show-0"
+],
+"box": [
+212,
+430,
+600,
+420
+],
+"look": "A phone on a kitchen table at night with a glowing blank screen, a cup of coffee, a clean spot on the table in the centre.",
+"head": [
+"TOO LATE TO SHIP?",
+"NOT TOO LATE."
+],
+"mat": "polished chrome"
+},
+{
+"id": "gc-03",
+"phase": "gc",
+"kind": "ai",
+"hats": [
+"viper-0"
+],
+"box": [
+212,
+430,
+600,
+420
+],
+"look": "Christmas morning, a tree with lights, a small envelope on the rug, warm light, a clean spot on the rug in the centre.",
+"head": [
+"CHRISTMAS MORNING,",
+"SORTED."
+],
+"mat": "red velvet ribbon letters"
+},
+{
+"id": "rb-01",
+"phase": "rb",
+"kind": "ai",
+"hats": [
+"smoke-show-0"
+],
+"box": [
+212,
+430,
+600,
+420
+],
+"look": "A golf course at midnight on New Year, fireworks in the sky over the fairway, a clean lit patch of turf in the centre.",
+"head": [
+"NEW YEAR.",
+"NEW LID."
+],
+"mat": "gold sparkler fireworks"
+},
+{
+"id": "rb-02",
+"phase": "rb",
+"kind": "ai",
+"hats": [
+"viper-0"
+],
+"box": [
+212,
+430,
+600,
+420
+],
+"look": "A dark table with a gift card envelope torn open and cash, warm light, a clean spot in the centre.",
+"head": [
+"GOT A GIFT CARD?"
+],
+"mat": "polished chrome"
+},
+{
+"id": "rb-04",
+"phase": "rb",
+"kind": "ai",
+"hats": [
+"dunes-day-0"
+],
+"box": [
+212,
+430,
+600,
+420
+],
+"look": "A links course at sunrise on a crisp January morning, frost, a clean patch of sand in the centre.",
+"head": [
+"2027 STARTS",
+"ON THE TEE."
+],
+"mat": "packed golden sand with frost"
+},
+{
+"id": "rb-06",
+"phase": "rb",
+"kind": "ai",
+"hats": [
+"breakfast-ball-snapback-0"
+],
+"box": [
+212,
+430,
+600,
+420
+],
+"look": "A pink diner counter on New Year morning, confetti, a coffee and a doughnut, a clean spot on the counter in the centre.",
+"head": [
+"ROUND ONE",
+"OF 2027."
+],
+"mat": "pink doughnut icing with gold sprinkles"
+}
+]

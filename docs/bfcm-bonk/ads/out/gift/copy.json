@@ -1,0 +1,99 @@
+{
+ "g-01": {
+  "headline": "Retire his old golf cap this Christmas",
+  "primary": "He has worn the same faded cap for years. This one holds his marker and his tees.",
+  "description": "A gift he will wear",
+  "kind": "ai"
+ },
+ "g-02": {
+  "headline": "Everybody gets one",
+  "primary": "The Breakfast Ball under the tree. Marker on the bill, tees in the side.",
+  "description": "Christmas gift",
+  "kind": "ai"
+ },
+ "g-03": {
+  "headline": "The stocking stuffer",
+  "primary": "A ball marker that sticks to the bill of his hat. Small box, big grin.",
+  "description": "Ball markers",
+  "kind": "ai"
+ },
+ "g-04": {
+  "headline": "He has every hat. Not this one.",
+  "primary": "The one with the marker in the bill and the tees in the side. For the golfer who has everything.",
+  "description": "Christmas gift",
+  "kind": "ai"
+ },
+ "g-05": {
+  "headline": "For the junior golfer",
+  "primary": "Youth size, same built-in marker and tee slots. \"Bought it for my son for Christmas! He loved it!\"",
+  "description": "Youth hats",
+  "kind": "ai"
+ },
+ "g-06": {
+  "headline": "The whole setup, wrapped",
+  "primary": "Hat, divot tool, towel and tees in one box. One gift that covers the whole bag.",
+  "description": "Performer Bundle",
+  "kind": "ai"
+ },
+ "g-07": {
+  "headline": "The Christmas list",
+  "primary": "Dad, brother, him. A BONK hat each. Done.",
+  "description": "Christmas gifts",
+  "kind": "code"
+ },
+ "g-08": {
+  "headline": "What does he want?",
+  "primary": "A BONK hat. The one with the ball marker on the bill.",
+  "description": "Christmas gifts",
+  "kind": "code"
+ },
+ "g-09": {
+  "headline": "A gift he'll actually wear",
+  "primary": "Skip the golf-themed novelty. This is the hat he wears every round.",
+  "description": "Christmas gift",
+  "kind": "ai"
+ },
+ "g-10": {
+  "headline": "For the lefty",
+  "primary": "Tee slots on the side a left-hander reaches for. Finally.",
+  "description": "Southpaw",
+  "kind": "ai"
+ },
+ "g-11": {
+  "headline": "Order by Dec 16 for Christmas",
+  "primary": "Order by December 16 and it lands before Christmas.",
+  "description": "Order by Dec 16",
+  "kind": "ai",
+  "flag": "Order-by date is a placeholder until Floyd confirms"
+ },
+ "g-12": {
+  "headline": "For the golfer who has everything",
+  "primary": "He does not have a hat that holds his marker and his tees. Now he does.",
+  "description": "Christmas gift",
+  "kind": "ai"
+ },
+ "g-13": {
+  "headline": "He loved it",
+  "primary": "\"Bought it for my son for Christmas! He loved it!\" A real review.",
+  "description": "Youth hats",
+  "kind": "code"
+ },
+ "g-14": {
+  "headline": "Gifts for the whole foursome",
+  "primary": "Buddies, coworkers, the Saturday group. A hat each, one order.",
+  "description": "Christmas gifts",
+  "kind": "ai"
+ },
+ "g-15": {
+  "headline": "Stocking stuffers for the golfer",
+  "primary": "Ball marker, divot tool, tees. Small boxes that fit a stocking.",
+  "description": "Accessories",
+  "kind": "ai"
+ },
+ "g-16": {
+  "headline": "Shipped, and before Christmas",
+  "primary": "What it looks like when it is on the way. Order in time and it lands before the 25th.",
+  "description": "Christmas gifts",
+  "kind": "code"
+ }
+}

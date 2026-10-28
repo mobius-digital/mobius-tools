@@ -1,0 +1,38 @@
+{
+ "rb-01": {
+  "headline": "New year, new lid",
+  "primary": "Start the season with the hat that holds your marker and your tees.",
+  "description": "New year",
+  "kind": "ai"
+ },
+ "rb-02": {
+  "headline": "Got a gift card?",
+  "primary": "Spend it on the hat you actually wanted.",
+  "description": "Gift card spend",
+  "kind": "ai"
+ },
+ "rb-03": {
+  "headline": "What everyone bought",
+  "primary": "The three hats that sold most this Black Friday.",
+  "description": "Best sellers",
+  "kind": "code"
+ },
+ "rb-04": {
+  "headline": "2027 starts on the tee",
+  "primary": "New year. Same magnet in the bill, same tees in the side.",
+  "description": "New year",
+  "kind": "ai"
+ },
+ "rb-05": {
+  "headline": "Got cash for Christmas",
+  "primary": "Got cash for Christmas. Bought the hat.",
+  "description": "New year",
+  "kind": "code"
+ },
+ "rb-06": {
+  "headline": "Round one of 2027",
+  "primary": "Everybody gets a breakfast ball. Start the year with the hat.",
+  "description": "New year",
+  "kind": "ai"
+ }
+}

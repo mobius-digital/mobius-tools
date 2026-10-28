@@ -1,0 +1,30 @@
+{
+ "gc-01": {
+  "headline": "Too late to ship? Not too late.",
+  "primary": "A BONK e-gift card lands in his inbox in a minute. He picks the hat.",
+  "description": "E-gift cards",
+  "kind": "ai",
+  "flag": "Gift cards on the site: Floyd to confirm"
+ },
+ "gc-02": {
+  "headline": "A gift card, in a minute",
+  "primary": "The e-gift card email. Sent in a minute, no shipping.",
+  "description": "E-gift cards",
+  "kind": "code",
+  "flag": "Gift cards on the site: Floyd to confirm"
+ },
+ "gc-03": {
+  "headline": "Christmas morning, sorted",
+  "primary": "An e-gift card, sent in a minute. He picks the hat he wants.",
+  "description": "E-gift cards",
+  "kind": "ai",
+  "flag": "Gift cards on the site: Floyd to confirm"
+ },
+ "gc-04": {
+  "headline": "Sent",
+  "primary": "The e-gift card, sent at 11pm on Christmas Eve. Still counts.",
+  "description": "E-gift cards",
+  "kind": "code",
+  "flag": "Gift cards on the site: Floyd to confirm"
+ }
+}
