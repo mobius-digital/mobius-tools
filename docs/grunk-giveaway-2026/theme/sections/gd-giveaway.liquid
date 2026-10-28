@@ -35,7 +35,7 @@
 .gdg-stage{position:relative; margin-top:6px}
 .gdg-ghost{position:absolute; left:50%; top:4px; transform:translateX(-50%); z-index:0; margin:0; white-space:nowrap; font-weight:900; font-size:clamp(96px, 31vw, 260px); line-height:.82; letter-spacing:-.03em; text-transform:uppercase; color:transparent; -webkit-text-stroke:2px rgba(255,255,255,.75); pointer-events:none}
 .gdg-ghost span{display:block}
-.gdg-guy{position:relative; z-index:1; width:auto; height:min(64vw, 300px); margin:44px auto 0; filter:drop-shadow(0 22px 24px rgba(0,0,0,.28)); -webkit-mask:linear-gradient(#000 78%, transparent); mask:linear-gradient(#000 78%, transparent)}
+.gdg-guy{position:relative; z-index:1; width:auto; height:min(56vw, 280px); margin:36px auto 0; filter:drop-shadow(0 22px 24px rgba(0,0,0,.28)); -webkit-mask:linear-gradient(#000 78%, transparent); mask:linear-gradient(#000 78%, transparent)}
 .gdg-claim{position:relative; z-index:2; text-align:center; margin-top:-34px}
 .gdg-claim h1{font-size:clamp(40px, 12vw, 96px); text-shadow:0 3px 0 var(--orange-deep)}
 .gdg-claim p{margin:8px 0 0; font-weight:600; font-size:clamp(17px, 4.6vw, 24px); line-height:1.2}
@@ -65,11 +65,12 @@
 .gdg-worth{font-weight:900; font-size:clamp(56px, 17vw, 120px); line-height:.8; letter-spacing:-.04em; color:var(--orange); margin:0}
 .gdg-worth small{display:block; font-size:13px; letter-spacing:.16em; color:var(--ink); margin-top:10px; line-height:1; font-weight:700}
 .gdg-row{display:flex; gap:12px; overflow-x:auto; scroll-snap-type:x mandatory; margin:26px calc(-1 * max(16px, env(safe-area-inset-left, 0px))) 0; padding:0 max(16px, env(safe-area-inset-left, 0px)) 10px; scrollbar-width:none}
+.gdg-row{scroll-padding-inline:max(16px, env(safe-area-inset-left, 0px))}
 .gdg-row::-webkit-scrollbar{display:none}
-.gdg-tile{flex:0 0 66%; max-width:260px; scroll-snap-align:start; border-radius:20px; padding:16px 14px 14px; display:grid; gap:10px; margin:0; background:var(--t, var(--cream))}
-.gdg-tile img{height:220px; width:100%; object-fit:contain; transition:transform .25s ease}
-.gdg-tile:hover img{transform:translateY(-4px) rotate(-2deg)}
-.gdg-tile figcaption{font-weight:800; font-size:15px; letter-spacing:.08em; text-transform:uppercase; text-align:center}
+.gdg-tile{flex:0 0 62%; max-width:240px; scroll-snap-align:start; border-radius:20px; padding:12px 12px 14px; display:grid; gap:10px; margin:0; background:var(--white); border:1px solid #ECE7E0}
+.gdg-tile img{width:100%; height:auto; aspect-ratio:7/8; object-fit:contain; transition:transform .25s ease}
+.gdg-tile:hover img{transform:translateY(-4px)}
+.gdg-tile figcaption{justify-self:center; font-weight:800; font-size:13px; letter-spacing:.1em; text-transform:uppercase; background:var(--t, var(--cream)); color:var(--ink); border-radius:999px; padding:6px 12px}
 .gdg-plus{display:grid; grid-template-columns:auto 1fr; align-items:center; gap:14px; margin-top:18px; background:var(--cream); border-radius:20px; padding:14px 16px}
 .gdg-gear{display:flex}
 .gdg-gear img{width:58px; height:58px; object-fit:contain; margin-right:-10px}
@@ -77,13 +78,18 @@
 .gdg-plus b{font-weight:900; font-size:22px; display:block; text-transform:uppercase; letter-spacing:-.01em}
 
 /* perks: two loud colour blocks */
-.gdg-perks{display:grid; gap:12px; margin-top:24px}
-.gdg-perk{border-radius:22px; padding:22px 20px; min-height:170px; display:flex; flex-direction:column; justify-content:space-between; gap:18px}
-.gdg-perk b{font-weight:900; font-size:clamp(64px, 19vw, 104px); line-height:.78; letter-spacing:-.04em; text-transform:uppercase}
-.gdg-perk span{font-weight:700; font-size:17px; line-height:1.2}
-.gdg-perk-1{background:var(--yellow); color:var(--ink)}
-.gdg-perk-2{background:var(--ink); color:var(--white)}
-.gdg-perk-2 b{color:var(--teal)}
+.gdg-ea{background:var(--ink) url({{ 'gd-gw-splat.webp' | asset_url }}) center/520px repeat; color:var(--white); border-radius:26px; padding:28px 20px 22px}
+.gdg-ea .gdg-eye{color:var(--yellow)}
+.gdg-ea-sub{margin:12px 0 0; font-size:17px; line-height:1.4; color:#D9D4CE; max-width:46ch}
+.gdg-ea-date{display:flex; align-items:baseline; gap:10px; margin:22px 0 0}
+.gdg-ea-date b{font-weight:900; font-size:clamp(44px, 13vw, 84px); line-height:.85; letter-spacing:-.03em; text-transform:uppercase; color:var(--teal)}
+.gdg-ea-date span{font-weight:600; font-size:15px; text-transform:uppercase; letter-spacing:.14em; color:#D9D4CE}
+.gdg-ea-list{list-style:none; margin:22px 0 0; padding:0; display:grid; gap:10px}
+.gdg-ea-list li{background:rgba(255,255,255,.08); border-radius:16px; padding:14px 16px; font-size:15px; line-height:1.35; color:#D9D4CE}
+.gdg-ea-list b{display:block; color:var(--white); font-weight:800; font-size:17px; margin-bottom:2px}
+.gdg-second{display:flex; align-items:center; gap:16px; margin-top:12px; background:var(--yellow); color:var(--ink); border-radius:22px; padding:16px 18px; font-size:15px; line-height:1.35}
+.gdg-second > b{font-weight:900; font-size:52px; line-height:.8; letter-spacing:-.04em}
+.gdg-second strong{display:block; font-size:17px; margin-bottom:2px}
 
 /* photo band with the outlined word */
 .gdg-band{position:relative; overflow:hidden; color:var(--white); min-height:440px; display:flex; align-items:flex-end}
@@ -136,7 +142,8 @@
   .gdg-card{margin:22px 0 0}
   .gdg-tile{flex-basis:23%}
   .gdg-row{margin-inline:0; padding-inline:0}
-  .gdg-perks{grid-template-columns:1fr 1fr}
+  .gdg-ea{padding:44px 44px 36px}
+  .gdg-ea-list{grid-template-columns:repeat(3, 1fr)}
   .gdg-band{min-height:580px}
   .gdg-two{display:grid; grid-template-columns:1fr 1.25fr; gap:56px; align-items:start}
   .gdg-bar{display:none}
@@ -167,15 +174,17 @@
               <div class="gdg-field">
                 <label class="gdg-sr" for="gdg-email">Email</label>
                 <input class="gdg-input" id="gdg-email" name="email" type="email" inputmode="email" autocomplete="email" placeholder="Your email" required>
+                <label class="gdg-sr" for="gdg-phone">Phone number</label>
+                <input class="gdg-input" id="gdg-phone" name="phone" type="tel" inputmode="tel" autocomplete="tel-national" placeholder="Phone number">
                 <button class="gdg-btn" type="submit">I'm in</button>
               </div>
               <p class="gdg-err" data-gdg-err hidden></p>
-              <p class="gdg-fine">Plus $15 store credit and BOGO early access. US, 18+. <a href="#rules">Rules</a>. You'll get Grunk emails, unsubscribe anytime.</p>
+              <p class="gdg-fine">US, 18+. <a href="#rules">Rules</a>. You'll get Grunk emails, unsubscribe anytime. By adding your number you agree to get recurring marketing texts from Grunk Dolfer at that number. Consent isn't a condition of entry or purchase. Msg and data rates may apply. Reply STOP to cancel, HELP for help.</p>
             </form>
 
             <div class="gdg-done" data-gdg-done hidden>
               <h2>You're in.</h2>
-              <p>Your $15 credit is headed to your inbox. Draw is Nov 17.</p>
+              <p>You've got early access to our biggest deal of the year, and we draw 20 winners Nov 17.</p>
               <p><strong>Now send it to the boys.</strong></p>
               <div class="gdg-share">
                 <div class="gdg-link"><input type="text" readonly data-gdg-link aria-label="Your giveaway link" id="gdg-link"><button type="button" data-gdg-copy>Copy</button></div>
@@ -204,14 +213,14 @@
         <p class="gdg-worth">$500<small>Each. About.</small></p>
       </div>
       <div class="gdg-row" tabindex="0" aria-label="Den Caddy prints">
-        <figure class="gdg-tile" style="--t:#FFE3D6"><img src="{{ 'gd-gw-c-burgundy.webp' | asset_url }}" width="560" height="560" alt="" loading="lazy"><figcaption>Burgundy</figcaption></figure>
-        <figure class="gdg-tile" style="--t:#D6F4F7"><img src="{{ 'gd-gw-c-splatter.webp' | asset_url }}" width="560" height="560" alt="" loading="lazy"><figcaption>Splatter</figcaption></figure>
-        <figure class="gdg-tile" style="--t:#FFF3B8"><img src="{{ 'gd-gw-c-racing.webp' | asset_url }}" width="560" height="560" alt="" loading="lazy"><figcaption>Racing</figcaption></figure>
-        <figure class="gdg-tile" style="--t:#FFDDEE"><img src="{{ 'gd-gw-c-cartgirl.webp' | asset_url }}" width="560" height="560" alt="" loading="lazy"><figcaption>Cart Girl</figcaption></figure>
-        <figure class="gdg-tile" style="--t:#EDE6DA"><img src="{{ 'gd-gw-c-club.webp' | asset_url }}" width="560" height="560" alt="" loading="lazy"><figcaption>Drinking Club</figcaption></figure>
-        <figure class="gdg-tile" style="--t:#E4E0F7"><img src="{{ 'gd-gw-c-purple.webp' | asset_url }}" width="560" height="560" alt="" loading="lazy"><figcaption>Purple</figcaption></figure>
-        <figure class="gdg-tile" style="--t:#FFE3D6"><img src="{{ 'gd-gw-c-ripit.webp' | asset_url }}" width="560" height="560" alt="" loading="lazy"><figcaption>Rip It</figcaption></figure>
-        <figure class="gdg-tile" style="--t:#E9E9E9"><img src="{{ 'gd-gw-c-black.webp' | asset_url }}" width="560" height="560" alt="" loading="lazy"><figcaption>Blackout</figcaption></figure>
+        <figure class="gdg-tile" style="--t:#FFD9D2"><img src="{{ 'gd-gw-f-red.webp' | asset_url }}" width="560" height="640" alt="Red Den Caddy, front" loading="lazy"><figcaption>Red</figcaption></figure>
+        <figure class="gdg-tile" style="--t:#D6F4F7"><img src="{{ 'gd-gw-f-splatter.webp' | asset_url }}" width="560" height="640" alt="Splatter Den Caddy, front" loading="lazy"><figcaption>Splatter</figcaption></figure>
+        <figure class="gdg-tile" style="--t:#FFDDEE"><img src="{{ 'gd-gw-f-blue.webp' | asset_url }}" width="560" height="640" alt="Blue + Pink Den Caddy, front" loading="lazy"><figcaption>Blue + Pink</figcaption></figure>
+        <figure class="gdg-tile" style="--t:#E4E0F7"><img src="{{ 'gd-gw-f-purple.webp' | asset_url }}" width="560" height="640" alt="Purple Den Caddy, front" loading="lazy"><figcaption>Purple</figcaption></figure>
+        <figure class="gdg-tile" style="--t:#DDF3D6"><img src="{{ 'gd-gw-f-green.webp' | asset_url }}" width="560" height="640" alt="Green Den Caddy, front" loading="lazy"><figcaption>Green</figcaption></figure>
+        <figure class="gdg-tile" style="--t:#FFE3D6"><img src="{{ 'gd-gw-f-ripit.webp' | asset_url }}" width="560" height="640" alt="Rip It Den Caddy, front" loading="lazy"><figcaption>Rip It</figcaption></figure>
+        <figure class="gdg-tile" style="--t:#EDE2CF"><img src="{{ 'gd-gw-f-black.webp' | asset_url }}" width="560" height="640" alt="Black + Tan Den Caddy, front" loading="lazy"><figcaption>Black + Tan</figcaption></figure>
+        <figure class="gdg-tile" style="--t:#E6E6E6"><img src="{{ 'gd-gw-f-blackout.webp' | asset_url }}" width="560" height="640" alt="Blackout Den Caddy, front" loading="lazy"><figcaption>Blackout</figcaption></figure>
       </div>
       <div class="gdg-plus">
         <div class="gdg-gear" aria-hidden="true">
@@ -226,11 +235,20 @@
 
   <section class="gdg-sec" style="padding-top:0">
     <div class="gdg-wrap">
-      <p class="gdg-eye">Just for entering</p>
-      <h2 class="gdg-h gdg-h2">Everybody wins something.</h2>
-      <div class="gdg-perks">
-        <div class="gdg-perk gdg-perk-1"><b>$15</b><span>Store credit, straight to your inbox.</span></div>
-        <div class="gdg-perk gdg-perk-2"><b>BOGO</b><span>Early access, Nov 24 to 25. Before everyone else.</span></div>
+      <div class="gdg-ea">
+        <p class="gdg-eye">Just for entering</p>
+        <h2 class="gdg-h gdg-h2">Early access to our biggest deal of the year.</h2>
+        <p class="gdg-ea-sub">We can't say what it is yet. It's the best one we've ever run, and entrants get in two days before everyone else.</p>
+        <div class="gdg-ea-date"><b>Nov 24</b><span>to</span><b>Nov 25</b></div>
+        <ul class="gdg-ea-list">
+          <li><b>First pick of every print and size</b>before the good ones sell out.</li>
+          <li><b>The private link</b>by email, and by text if you add your number.</li>
+          <li><b>Two full days</b>with the deal to yourself before it goes public.</li>
+        </ul>
+      </div>
+      <div class="gdg-second">
+        <b>$15</b>
+        <div><strong>Didn't win? Second place still pays.</strong> Everyone who doesn't win gets $15 store credit after the Nov 17 draw, good for 72 hours.</div>
       </div>
     </div>
   </section>
@@ -250,8 +268,8 @@
         <h2 class="gdg-h gdg-h2">Easy as a gimme.</h2>
         <ol class="gdg-steps">
           <li>Drop your email. Free, one entry each.</li>
-          <li>Get your $15 credit and BOGO early access.</li>
-          <li>We draw 20 winners on Nov 17.</li>
+          <li>You're in for early access, Nov 24 to 25.</li>
+          <li>We draw 20 winners Nov 17. Everyone else gets $15.</li>
         </ol>
       </div>
       <div>
@@ -259,6 +277,7 @@
         <div class="gdg-faq">
           <details><summary>Does it cost anything?</summary><div class="gdg-a"><p>No. Free to enter, nothing to buy. Buying doesn't help your odds.</p></div></details>
           <details><summary>I bought something. Can I still win?</summary><div class="gdg-a"><p>Yes. If you win, we refund that order.</p></div></details>
+          <details><summary>Didn't win. Do I get anything?</summary><div class="gdg-a"><p>Yes. Everyone who doesn't win gets $15 store credit by email after the Nov 17 draw. Use it within 72 hours.</p></div></details>
           <details><summary>Who can enter?</summary><div class="gdg-a"><p>Anyone 18 or older in the US. One entry per person.</p></div></details>
           <details><summary>How will I know I won?</summary><div class="gdg-a"><p>We email you after the Nov 17 draw. You get 72 hours to reply and pick your print and gear. We'll never ask for a card or a fee, and we don't DM winners.</p></div></details>
           <details id="rules"><summary>Official rules</summary><div class="gdg-a gdg-rules">
@@ -268,15 +287,15 @@
             <h4>Entry period</h4>
             <p>Starts when this page goes live and ends November 16, 2026 at 11:59 pm Pacific Time.</p>
             <h4>How to enter</h4>
-            <p>Submit your email address on this page. One entry per person and per email address. Entries made by script, bot or multiple addresses are void.</p>
+            <p>Submit your email address on this page (phone number optional). One entry per person and per email address. Entries made by script, bot or multiple addresses are void.</p>
             <h4>Prizes</h4>
             <p>20 prizes, each one Den Caddy (print of the winner's choice, subject to stock) and $200 of Grunk Dolfer merchandise, approximate retail value $500. Total approximate retail value $10,000. No cash or transfer. If a winner bought from grunkdolfer.com during the giveaway, that order is refunded.</p>
             <h4>Drawing</h4>
             <p>Winners are drawn at random from eligible entries on or about November 17, 2026 and notified by email. A winner who does not reply within 72 hours forfeits and an alternate is drawn. Odds depend on the number of eligible entries.</p>
             <h4>Entry perks</h4>
-            <p>Every eligible entrant receives a $15 store credit by email and early access to the Buy One Get One sale on November 24 and 25, 2026. Credit terms are in the email.</p>
+            <p>Every eligible entrant gets early access to Grunk Dolfer's Black Friday sale on November 24 and 25, 2026. After the drawing, every eligible entrant who does not win receives a $15 store credit by email, valid for 72 hours from when it is sent.</p>
             <h4>General</h4>
-            <p>Winners are responsible for taxes. Entering means agreeing to these rules and to marketing email from Grunk Dolfer, which you can stop anytime. Not sponsored, endorsed or administered by Meta, Instagram or Facebook. Sponsor: Grunk Dolfer.</p>
+            <p>Winners are responsible for taxes. Entering means agreeing to these rules and to marketing email from Grunk Dolfer, which you can stop anytime. A phone number is optional; adding one means agreeing to recurring marketing texts, which you can stop by replying STOP. Consent is not a condition of entry or purchase. Not sponsored, endorsed or administered by Meta, Instagram or Facebook. Sponsor: Grunk Dolfer.</p>
           </div></details>
         </div>
       </div>
@@ -335,22 +354,37 @@
       .then(function (r) { if (!r.ok && r.status !== 202) throw r; });
   }
   var okEmail = function (v) { return /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v || ''); };
+  function phoneE164(v) {
+    var n = (v || '').replace(/\D/g, '');
+    if (n.length === 11 && n[0] === '1') n = n.slice(1);
+    return n.length === 10 ? '+1' + n : null;
+  }
+  function subscribe(email, phone) {
+    var subs = { email: { marketing: { consent: 'SUBSCRIBED' } } }, a = { email: email, subscriptions: subs };
+    if (phone) { a.phone_number = phone; subs.sms = { marketing: { consent: 'SUBSCRIBED' } }; }
+    return kl('subscriptions', { data: { type: 'subscription', attributes: { custom_source: SRC,
+      profile: { data: { type: 'profile', attributes: a } } }, relationships: { list: { data: { type: 'list', id: LIST } } } } });
+  }
   function showErr(m) { err.textContent = m; err.hidden = !m; }
 
   form.addEventListener('submit', function (e) {
     e.preventDefault(); showErr('');
     var em = form.querySelector('[name=email]'), email = em.value.trim();
     if (!okEmail(email)) { showErr('That email looks off. Try it again?'); em.focus(); return; }
+    var ph = form.querySelector('[name=phone]'), phone = null;
+    if (ph.value.trim()) { phone = phoneE164(ph.value); if (!phone) { showErr('Phone needs to be a 10-digit US number, or leave it empty.'); ph.focus(); return; } }
     var code = codeFor(email), ref = st.ref && st.ref !== code ? st.ref : null;
     var btn = form.querySelector('[type=submit]'); btn.disabled = true;
     var props = { gdg_code: code, gdg_entered: new Date().toISOString() };
     if (ref) props.gdg_ref = ref;
     var finish = function (demo) { st = { code: code, email: email, ref: ref }; save(st); showDone(demo); btn.disabled = false; };
     if (!CO || !LIST) { finish(true); return; }
-    kl('subscriptions', { data: { type: 'subscription', attributes: { custom_source: SRC,
-      profile: { data: { type: 'profile', attributes: { email: email, subscriptions: { email: { marketing: { consent: 'SUBSCRIBED' } } } } } } },
-      relationships: { list: { data: { type: 'list', id: LIST } } } } })
-    .then(function () {
+    /* text consent can fail on its own (bad number, texts not set up): fall back to email only */
+    subscribe(email, phone).then(function () { return !!phone; }, function () {
+      if (!phone) throw 0; return subscribe(email, null).then(function () { return false; });
+    })
+    .then(function (withPhone) {
+      props.gdg_sms = withPhone;
       return Promise.all([
         kl('profiles', { data: { type: 'profile', attributes: { email: email, properties: props } } }).catch(function () {}),
         kl('events', { data: { type: 'event', attributes: { properties: props,
