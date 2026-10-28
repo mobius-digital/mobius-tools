@@ -1,27 +1,27 @@
 {
  "gc-01": {
-  "headline": "\"Merry Christmas. Pick your gold\"",
-  "primary": "An Ice & Gold gift card, by email in minutes. Missed the cutoff? This still makes it.",
+  "headline": "Gift card by email in minutes",
+  "primary": "Missed the Dec 18 cutoff? An Ice & Gold gift card lands by email in minutes, Dec 19 to 24.\nAn Ice & Gold gift card, by email in minutes. Missed the cutoff? This still makes it.",
   "description": "Ice & Gold gift card. In their inbox in minutes."
  },
  "gc-02": {
-  "headline": "You've received an Ice & Gold gift card",
-  "primary": "Sent by email, lands in minutes, spends on any piece. Dec 19 to 24.",
+  "headline": "Missed the cutoff? Gift card.",
+  "primary": "Missed the Dec 18 cutoff? An Ice & Gold gift card lands by email in minutes, Dec 19 to 24.\nSent by email, lands in minutes, spends on any piece. Dec 19 to 24.",
   "description": "Ice & Gold gift card. In their inbox in minutes."
  },
  "gc-03": {
-  "headline": "Let her pick.",
-  "primary": "$100 covers the Gold Link Earrings. $150 the Water Drop Set. $250 the Gold Link Set. By email in minutes.",
+  "headline": "A gift card in her inbox tonight",
+  "primary": "Missed the Dec 18 cutoff? An Ice & Gold gift card lands by email in minutes, Dec 19 to 24.\n$100 covers the Gold Link Earrings. $150 the Water Drop Set. $250 the Gold Link Set. By email in minutes.",
   "description": "Ice & Gold gift card. In their inbox in minutes."
  },
  "gc-04": {
-  "headline": "Missed the cutoff? This arrives in minutes.",
-  "primary": "An Ice & Gold gift card, any amount, sent by email. Dec 19 to 24.",
+  "headline": "Gift card by email in minutes",
+  "primary": "Missed the Dec 18 cutoff? An Ice & Gold gift card lands by email in minutes, Dec 19 to 24.\nAn Ice & Gold gift card, any amount, sent by email. Dec 19 to 24.",
   "description": "Ice & Gold gift card. In their inbox in minutes."
  },
  "gc-05": {
-  "headline": "It's Dec 24. Still time.",
-  "primary": "An Ice & Gold gift card, in her inbox tonight.",
+  "headline": "Missed the cutoff? Gift card.",
+  "primary": "Missed the Dec 18 cutoff? An Ice & Gold gift card lands by email in minutes, Dec 19 to 24.\nAn Ice & Gold gift card, in her inbox tonight.",
   "description": "Ice & Gold gift card. In their inbox in minutes."
  }
 }

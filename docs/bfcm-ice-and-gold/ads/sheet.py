@@ -24,7 +24,7 @@ def files_for(key):
 
 def sheet(key, cols=5, tw=432):
     ph, rows = files_for(key); th = int(tw * 1.25); lab = 44
-    made = [r for r in rows if r[3]]; n = len(made); tgt = ph['target'] + (9 if key == 'eb' else 0); r_n = (n + cols - 1) // cols
+    made = [r for r in rows if r[3]]; n = len(made); tgt = ph['target']; r_n = (n + cols - 1) // cols
     W = cols * tw + (cols + 1) * 16; H = 90 + r_n * (th + lab + 16) + 16
     im = Image.new('RGB', (W, H), '#F4F0E8'); d = ImageDraw.Draw(im)
     d.text((16, 18), f"Ice & Gold · {ph['name']} · {n} of {tgt} built · {ph['runs']}", fill='#1C1712', font=FB)

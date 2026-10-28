@@ -34,6 +34,10 @@ c('eb-21', '6mm Gold Studs. $0.', 'Usually $39. Free on any order over $125 unti
 c('eb-22', 'Your free studs are waiting', 'Early Bird is on: 6mm gold studs free on any order over $125 until Nov 25.', EB_D)
 c('eb-23', "Won't turn your ears green", 'Mixed Metal Link Earrings, $79. 18K gold over stainless steel, hypoallergenic. Add anything else and the 6mm studs come free. Nov 2 to 25.', EB_D)
 c('eb-24', '"Wait, where are the studs from?"', 'They come free with any Ice & Gold order over $125 until Nov 25. No code.', EB_D)
+c('eb-25', 'Free studs.', 'The lettering says it: 6mm gold studs, usually $39, free on any order over $125 until Nov 25.', EB_D)
+c('eb-26', 'Early Black Friday starts Nov 2', 'Free studs on any order over $125 until Nov 25. No code, added at checkout.', EB_D)
+c('eb-27', '$39 studs, now $0', 'With any order over $125, Nov 2 to 25. 18K gold over stainless steel, never green.', EB_D)
+c('eb-28', 'Free studs over $125', 'Early Black Friday at Ice & Gold, Nov 2 to 25. Order anything over $125 and the 6mm studs ship in the box.', EB_D)
 
 # ---- Black Friday weekend (Nov 27 to 30): spend $100 save $25, $200 save $60 + studs, $300 save $100 + studs ----
 BF = 'Spend $100 save $25. Spend $200 save $60 + free studs. Spend $300 save $100 + free studs. Nov 27 to 30, no code.'
@@ -120,10 +124,35 @@ c('v-09', 'Matching for the girls', 'I Heart You Bracelet $69 each. ' + V, V_D)
 c('v-10', 'Her initial, in writing', 'Gold Letter Pendant $89. ' + V, V_D)
 
 
+# ---- Cole's rule 2026-10-28: headline <= 32 chars and IS the deal; primary line 1 = deal + dates ----
+DEAL = {
+ 'eb': (['Free studs on orders over $125', 'Early Black Friday: free studs', 'Free $39 studs, orders over $125', 'Early Black Friday is on'],
+        'Early Black Friday: free 6mm gold studs ($39) on any order over $125, Nov 2 to 25.'),
+ 'bf': (['Black Friday: up to $100 off', 'Spend $300, save $100 + studs', 'Spend $200, save $60 + studs', 'Up to $100 off + free studs'],
+        'Black Friday: spend $100 save $25, $200 save $60 + free studs, $300 save $100 + free studs. Nov 27 to 30.'),
+ 'cm': (['Cyber Monday: up to $100 off', 'Last day: up to $100 off', 'Ends 11:59 PM: up to $100 off'],
+        'Cyber Monday, last day: spend $100 save $25, $200 save $60 + free studs, $300 save $100 + free studs. Ends 11:59 PM Nov 30.'),
+ 'gifting': (['Order by Dec 18 for Christmas', 'Christmas gifts, order by Dec 18', 'Under the tree by Dec 24'],
+        'Christmas gifts: order by Dec 18 and it is under the tree by Dec 24. Gift wrap $19.99 at checkout.'),
+ 'gc': (['Gift card by email in minutes', 'Missed the cutoff? Gift card.', 'A gift card in her inbox tonight'],
+        'Missed the Dec 18 cutoff? An Ice & Gold gift card lands by email in minutes, Dec 19 to 24.'),
+ 'vday': (["Order by Feb 9 for Valentine's", "Valentine's: order by Feb 9", 'Gift wrapped, there by Feb 14'],
+        "Valentine's: order by Feb 9 and it is there, gift wrapped, before the 14th."),
+}
+def apply_rule(key, ids):
+    heads, line1 = DEAL[key]
+    for n, i in enumerate(ids):
+        r = C[i]; h = heads[n % len(heads)]; assert len(h) <= 32, h
+        old = r['primary']
+        r['headline'] = h
+        r['primary'] = line1 + ('\n' + old if not old.startswith(line1) else '')
+
+
 def main():
     for p in PHASES:
         ids = [l[0] for l in p['lines']]
         if p['key'] == 'eb': ids = [f'eb-{i:02d}' for i in range(1, 10)] + ids
+        apply_rule(p['key'], ids)
         rows = {i: C[i] for i in ids}
         for r in rows.values():
             assert '—' not in json.dumps(r, ensure_ascii=False)

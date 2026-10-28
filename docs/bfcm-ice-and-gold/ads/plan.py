@@ -78,7 +78,7 @@ PHASES.append(dict(key='cm', name='Cyber Monday last call', runs='Mon Nov 30', d
         ('cm-05', 'P', 'Closing sign', 'returning', 'Closing tonight.', 'Up to $100 off. Free studs at $200. Open until midnight.', 'A brass "OPEN until midnight" shop sign on a glass door, the Water Drop Set in the window.'),
     ]))
 
-PHASES.append(dict(key='eb', name='Early Bird (studs pictured, 15 built in code)', runs='Mon Nov 2 to Wed Nov 25', done='The day the studs listing is live (tracker need i1)', target=15, split=(4, 0, 11),
+PHASES.append(dict(key='eb', name='Early Black Friday (Early Bird)', runs='Mon Nov 2 to Wed Nov 25', done='The day the studs listing is live (tracker need i1)', target=28, split=(13, 4, 11),
     personas=['lola_event', 'monique', 'denise'],
     read='Nine Takomo-style stills are approved (Studio, Oct 14). The last six were built 2026-10-28 in code on the real studs photos (eb_build2.py), offer first and each with its own treatment, so no two share the black pill the first nine use. The three planned AI scenes became Code formats because no AI route was available that day.',
     lines=[
@@ -97,6 +97,10 @@ PHASES.append(dict(key='eb', name='Early Bird (studs pictured, 15 built in code)
         ('eb-22', 'C', 'Lock screen', 'returning', 'Your free studs are waiting.', 'Early Bird is on: 6mm gold studs free on any order over $125, until Nov 25.', 'NEW 2026-10-28, two notifications over the real wds-3 photo.'),
         ('eb-23', 'T', 'Proof poster', 'monique', 'Will not turn your ears green.', 'Mixed Metal Link Earrings $79, hypoallergenic. Add anything else and the studs come free.', 'NEW 2026-10-28, the annotated ear photo from the listing.'),
         ('eb-24', 'C', 'Instagram DM', 'denise', '"wait where are the studs from?"', '"Ice & Gold. They came free with my order, anything over $125 until the 25th"', 'NEW 2026-10-28, dark IG DM on the three-ears photo.'),
+        ('eb-25', 'P', 'Type: FREE', 'monique', 'FREE studs.', '6mm gold studs, usually $39, free on any order over $125, Nov 2 to 25', 'NEW 2026-10-28 typography, foil FREE on black, real studs in the corner.'),
+        ('eb-26', 'P', 'Type: EARLY BLACK FRIDAY', 'lola_list', 'EARLY BLACK FRIDAY', 'Starts Mon Nov 2. Free studs on any order over $125.', 'NEW 2026-10-28 typography, the three words stacked on cream.'),
+        ('eb-27', 'P', 'Type: $0', 'denise', '$39 struck, $0.', 'with any order over $125, Nov 2 to 25', 'NEW 2026-10-28 typography, the price drop as the picture.'),
+        ('eb-28', 'P', 'Type: marquee', 'returning', 'Free studs over $125.', 'Early Black Friday, Nov 2 to 25', 'NEW 2026-10-28 typography, outlined FREE STUDS texture with a black deal block.'),
     ]))
 
 PHASES.append(dict(key='gifting', name='Gifting', runs='Fri Dec 4 to Fri Dec 18', done='Nov 24 (words final once Fela names the three sets)', target=20, split=(7, 6, 7),
@@ -113,10 +117,10 @@ PHASES.append(dict(key='gifting', name='Gifting', runs='Fri Dec 4 to Fri Dec 18'
         ('g-08', 'C', 'Order-by calendar', 'lola_list', 'Order by Dec 18.', 'Under the tree by Christmas. After the 18th it is a gift card.', 'A December calendar page, the 18th circled in gold pen, the Lariat Heart Set on the page. BUILT.'),
         ('g-09', 'C', 'Gift guide by budget', 'lola_list', 'Gifts under $100', 'Twisted Herringbone $69 · Gold Link Earrings $79 · Pave Letter Pendant $79 · Letter Pendant with Cuban $89', 'Four cut-outs with prices, cream, the "under $100" header. BUILT.'),
         ('g-10', 'C', 'Gift guide by person', 'lola_list', 'One order. Everyone covered.', 'Mom: Water Drop Set $129 · Sis: Gold Link Earrings $79 · Him: 6mm Cuban $89 · You: Spiral Set $149', 'Four rows, name tag + piece + price, gift wrap line at the foot. BUILT.'),
-        ('g-11', 'C', 'Gift wrap page', 'tasha', 'No wrapping needed.', 'Gift Wrapping $19.99. Boxed, ribboned, tagged. Order by Dec 18.', 'The real gift-wrap product page (site checked 2026-10-18: $19.99, no name field, so no name/free claims). BUILT.'),
+        # CUT 2026-10-28 (see out/cut/WHY.txt): ('g-11', 'C', 'Gift wrap page', 'tasha', 'No wrapping needed.', 'Gift Wrapping $19.99. Boxed, ribboned, tagged. Order by Dec 18.', 'The real gift-wrap product page (site checked 2026-10-18: $19.99, no name field, so no name/free claims). BUILT.'),
         ('g-12', 'C', 'iMessage hint', 'tasha', '"this is the hint"', 'A link preview of the Lariat Heart Set, $169. "Order by Dec 18 btw"', 'Her text to him with the product link preview. The Stop Hinting idea in the Code lane. BUILT.'),
         ('g-13', 'C', 'Review card', 'tasha', '"Feels really high quality... And the packaging is so chic!"', 'Kelly S., verified · Compass Pendant $89 · Order by Dec 18', 'Verified homepage review (the 6mm chain has no reviews on the site; the husband quote could not be verified). BUILT.'),
-        ('g-14', 'C', 'Tracking screen', 'lola_list', 'Delivered. Dec 16.', 'Ordered Dec 12, under the tree Dec 16. Order by Dec 18.', 'A Shopify order-tracking page on a phone, the map pin in Atlanta. BUILT.'),
+        # CUT 2026-10-28 (see out/cut/WHY.txt): ('g-14', 'C', 'Tracking screen', 'lola_list', 'Delivered. Dec 16.', 'Ordered Dec 12, under the tree Dec 16. Order by Dec 18.', 'A Shopify order-tracking page on a phone, the map pin in Atlanta. BUILT.'),
         ('g-15', 'P', 'Under the tree', 'lola_list', 'No wrapping needed.', 'Arrives in its box with their name. Order by Dec 18.', 'The Ice & Gold box under a tree, lights, a name tag.'),
         ('g-16', 'P', 'Stocking', 'dee', 'The one thing in the stocking he\'ll actually wear.', '6mm Gold Cuban $89. Order by Dec 18.', 'A chain spilling out of a knit stocking on a mantel.'),
         ('g-17', 'P', 'Dinner table', 'lola_event', 'Christmas dinner. Gold on.', 'Gold Link Set $249. Order by Dec 18.', 'A set table, candles, the set on a real woman mid-laugh (real model photo if one exists, else AI with the check).'),
@@ -145,8 +149,8 @@ PHASES.append(dict(key='vday', name="Valentine's (proposal to Fela)", runs='Thu 
         ('v-03', 'T', 'Pair still', 'dee', 'The pair.', '[pair set]. One box. Gift wrap at checkout.', 'The pair set on two hands. Waits on Fela naming the pair set.'),
         ('v-04', 'T', 'Chain still', 'dee', 'Buy him the chain he won\'t buy himself.', '12mm Diamond Clasp Cuban $179.', 'Chain coiled on dark stone, clasp forward.'),
         ('v-05', 'C', 'iMessage (his phone)', 'tasha', '"just leaving this here"', 'Link preview: I Heart You Tennis Necklace, $99. "order by feb 9. no pressure"', 'Dark-mode thread on his phone (the gifting hint was hers, light mode, Lariat). BUILT.'),
-        ('v-06', 'C', 'Shipping label', 'lola_list', 'Order by Feb 9.', 'Gold Mini Heart Necklace $59. Here before the 14th. Gift wrap at checkout.', 'A shipping label, DELIVER BY FRI FEB 12 (not a calendar: gifting used one). BUILT.'),
-        ('v-07', 'C', 'Quote poster', 'kelly', '"So unique and feels very meaningful to me at this time in my life."', 'Kelly S., verified buyer · Compass Pendant $89 · order by Feb 9', 'Verified homepage review on a burgundy poster. BUILT.'),
+        # CUT 2026-10-28 (see out/cut/WHY.txt): ('v-06', 'C', 'Shipping label', 'lola_list', 'Order by Feb 9.', 'Gold Mini Heart Necklace $59. Here before the 14th. Gift wrap at checkout.', 'A shipping label, DELIVER BY FRI FEB 12 (not a calendar: gifting used one). BUILT.'),
+        # CUT 2026-10-28 (see out/cut/WHY.txt): ('v-07', 'C', 'Quote poster', 'kelly', '"So unique and feels very meaningful to me at this time in my life."', 'Kelly S., verified buyer · Compass Pendant $89 · order by Feb 9', 'Verified homepage review on a burgundy poster. BUILT.'),
         ('v-08', 'P', 'Dinner', 'dee', 'He got it right.', 'Lariat Heart Set $169.', 'A restaurant table, the box open between two place settings.'),
         ('v-09', 'P', "Galentine's", 'denise', 'Matching for the girls.', 'I Heart You Bracelet $69 each.', 'Three wrists, three I Heart You bracelets, a brunch table (the Spiral Set has no bracelet). In Studio.'),
         ('v-10', 'P', 'Love letter', 'tasha', 'Her initial, in writing.', 'Gold Letter Pendant $89.', 'A handwritten letter on a desk, the pendant resting on the signature.'),
