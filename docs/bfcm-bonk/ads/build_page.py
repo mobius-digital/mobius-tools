@@ -27,14 +27,15 @@ for ph in ORDER:
     copy = json.load(open(os.path.join(folder, 'copy.json'), encoding='utf-8')) if os.path.exists(os.path.join(folder, 'copy.json')) else {}
     ads = []
     for a in A:
-        if a['phase'] != ph: continue
+        if a['phase'] != ph or a.get('cut'): continue
         f = os.path.join(folder, a['id'] + '.png')
         if not os.path.exists(f): continue
         c = copy.get(a['id'], {})
         ads.append({'id': a['id'], 'n': a['id'] + (' (' + a['kind'] + ')' if a['kind'] == 'code' else ''), 'img': thumb(f),
-                    'h': c.get('headline', ''), 'p': c.get('primary', ''), 'flag': a.get('flag', ''), 'new': bool(a.get('new'))})
-    planned = sum(1 for a in A if a['phase'] == ph)
-    data.append({'phase': ph, 'title': title, 'when': when, 'offer': offer, 'deadline': DEADLINE[ph], 'ads': ads, 'planned': planned})
+                    'h': c.get('headline', ''), 'p': c.get('primary', ''), 'flag': a.get('flag', ''), 'new': a.get('new') == 'r3', 'chg': a['kind'] == 'ai' and a.get('new') != 'r3' and a.get('offer', ('none',))[0] != 'none'})
+    planned = sum(1 for a in A if a['phase'] == ph and not a.get('cut'))
+    ncut = sum(1 for a in A if a['phase'] == ph and a.get('cut'))
+    data.append({'phase': ph, 'title': title, 'when': when, 'offer': offer, 'deadline': DEADLINE[ph], 'ads': ads, 'planned': planned, 'cut': ncut})
     print(ph, len(ads), 'of', planned, file=sys.stderr)
 
 page = r'''<title>Bonk Season Ads</title>
@@ -71,11 +72,12 @@ h1{font-size:26px;margin:0 0 4px;text-wrap:balance}.sub{color:var(--mute);margin
 .ad.big img{width:auto;max-width:96vw;max-height:72vh;aspect-ratio:auto;object-fit:contain;opacity:1}
 .ad.big p{white-space:normal;color:#fff;font-size:14px;text-align:center;max-width:60ch}
 .ad .nw{position:absolute;bottom:22px;right:6px;font-size:10px;font-weight:800;letter-spacing:.06em;padding:2px 6px;border-radius:4px;background:var(--fg);color:var(--bg)}
+.ad .nw.ch{background:var(--mute)}
 .ad.big .fl,.ad.big .nw{display:none}.ad.big .copy{display:block}.copy{display:none;color:#ddd;font-size:13px;max-width:60ch;text-align:center}
 .save{position:fixed;bottom:max(12px,env(safe-area-inset-bottom,0px));right:max(16px,env(safe-area-inset-right,0px));background:var(--fg);color:var(--bg);padding:8px 12px;border-radius:999px;font-size:13px;display:none;z-index:9}
 </style>
 <h1>Bonk Season Ads</h1>
-<p class="sub">Tap an ad once = YES. Tap again = KILL. Tap a third time clears it. Hold to see it big with its copy. Taps save on their own and I read them back. Every hat is the real product photo, cut out and placed on the scene. A red dot means the ad carries something Floyd still has to confirm. NEW marks the 27 added after your first look: 15 that say Early Black Friday out loud and 12 that show what the Black Friday gifts are worth. Every badge now takes its colour from its own scene.</p>
+<p class="sub">Tap an ad once = YES. Tap again = KILL. Tap a third time clears it. Hold to see it big with its copy. Taps save on their own and I read them back. Every hat is the real product photo, cut out and placed on the scene. A red dot means the ad carries something Floyd still has to confirm. Round 3: every badge names the phase big and every headline is the deal. NEW marks the 12 personality ads (the lettering is the idea). CHANGED marks scene ads whose badge was rebuilt. 28 weak ads were cut (kept on disk, reasons in the folder).</p>
 <div class="next"><h2>What's next</h2><ol id="next"></ol></div>
 <div class="tabs" id="tabs"></div>
 <div id="phases"></div>
@@ -95,10 +97,10 @@ function build(){
   DATA.forEach(p => {
     const bt = document.createElement('button'); bt.dataset.p = p.phase; bt.innerHTML = p.title.split(':')[0] + ' <small></small>'; bt.onclick = () => go(p.phase); tabs.appendChild(bt);
     const d = document.createElement('div'); d.className = 'phase'; d.id = 'p-' + p.phase;
-    d.innerHTML = '<div class="ph"><h3>' + p.title + '</h3><span class="when">' + p.when + '</span><span class="pill">your yes</span></div><p class="offer">' + p.offer + '</p><p class="note">' + p.ads.length + (p.ads.length < p.planned ? ' of ' + p.planned + ' planned' : '') + ' ads' + (p.ads.some(a=>a.new) ? ', ' + p.ads.filter(a=>a.new).length + ' new' : '') + '. ' + p.deadline + '.</p>'
+    d.innerHTML = '<div class="ph"><h3>' + p.title + '</h3><span class="when">' + p.when + '</span><span class="pill">your yes</span></div><p class="offer">' + p.offer + '</p><p class="note">' + p.ads.length + (p.ads.length < p.planned ? ' of ' + p.planned + ' planned' : '') + ' ads' + (p.ads.some(a=>a.new) ? ', ' + p.ads.filter(a=>a.new).length + ' new' : '') + (p.cut ? ', ' + p.cut + ' cut' : '') + '. ' + p.deadline + '.</p>'
       + '<div class="acts"><button data-all="yes">Yes to all ' + p.ads.length + '</button><button data-all="clear">Clear my taps</button></div><div class="grid"></div>';
     const g = d.querySelector('.grid');
-    p.ads.forEach(a => { const el = document.createElement('div'); el.className = 'ad'; el.dataset.id = a.id; if (a.flag) el.dataset.flag = a.flag; el.innerHTML = '<span class="tag"></span><span class="fl"></span>' + (a.new ? '<span class="nw">NEW</span>' : '') + '<img loading="lazy" src="' + a.img + '" alt=""><p>' + a.n + '</p><span class="copy"></span>'; el.querySelector('.copy').textContent = (a.h ? a.h + ' / ' : '') + a.p + (a.flag ? ' [' + a.flag + ']' : ''); g.appendChild(el); });
+    p.ads.forEach(a => { const el = document.createElement('div'); el.className = 'ad'; el.dataset.id = a.id; if (a.flag) el.dataset.flag = a.flag; el.innerHTML = '<span class="tag"></span><span class="fl"></span>' + (a.new ? '<span class="nw">NEW</span>' : a.chg ? '<span class="nw ch">CHANGED</span>' : '') + '<img loading="lazy" src="' + a.img + '" alt=""><p>' + a.n + '</p><span class="copy"></span>'; el.querySelector('.copy').textContent = (a.h ? a.h + ' / ' : '') + a.p + (a.flag ? ' [' + a.flag + ']' : ''); g.appendChild(el); });
     d.querySelector('[data-all="yes"]').onclick = () => p.ads.forEach(a => setCall(a.id, 'yes'));
     d.querySelector('[data-all="clear"]').onclick = () => p.ads.forEach(a => setCall(a.id, null));
     host.appendChild(d);

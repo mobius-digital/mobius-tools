@@ -371,6 +371,7 @@ ad('rb-06', 'rb', 'ai', hats=['breakfast-ball-snapback-0'], box=HAT,
 
 import os as _os
 exec(open(_os.path.join(_os.path.dirname(_os.path.abspath(__file__)), 'season_r2.py'), encoding='utf-8').read())
+exec(open(_os.path.join(_os.path.dirname(_os.path.abspath(__file__)), 'season_r3.py'), encoding='utf-8').read())
 
 ADS = A
 BY_ID = {a['id']: a for a in A}

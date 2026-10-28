@@ -23,20 +23,20 @@ body{font-family:Inter,Arial,sans-serif;color:#111;position:relative}
 .ant{font-family:Anton,Impact,sans-serif;font-weight:400;text-transform:uppercase}
 /* offer pieces: an eyebrow naming the phase, then the offer as ONE line */
 .pc{position:absolute;text-align:center;white-space:nowrap}
-.pc .eb{font-family:Inter,Arial,sans-serif;font-weight:900;font-size:24px;letter-spacing:5px;text-transform:uppercase;margin-bottom:6px}
+.pc .eb{font-family:Anton,Impact,sans-serif;font-weight:400;letter-spacing:3px;text-transform:uppercase;line-height:1;margin-bottom:6px}
 .pc .of{font-family:Anton,Impact,sans-serif;line-height:1.05;text-transform:uppercase;letter-spacing:.5px}
 .pc .of s{opacity:.55;font-size:.62em;margin-left:.25em;text-decoration-thickness:3px}
 .tag{padding:24px 30px 20px;background:#fff;color:var(--ink,#111);border-radius:14px;box-shadow:0 14px 30px rgba(0,0,0,.45);transform:rotate(6deg)}
 .tag:before{content:'';position:absolute;left:50%;top:-14px;width:22px;height:22px;margin-left:-11px;border-radius:50%;background:#111;box-shadow:inset 0 0 0 5px #fff}
-.tag .eb{color:var(--ink,#111);opacity:.7}
+.tag .eb{color:var(--ink,#111)}
 .string{position:absolute;width:3px;background:rgba(255,255,255,.85);transform-origin:top left}
 .stamp{padding:12px 26px 14px;border:7px solid var(--stampc,#111);color:var(--stampc,#111);border-radius:14px;transform:rotate(-6deg);background:var(--stampbg,rgba(255,255,255,.08));backdrop-filter:blur(3px)}
 .sticker{padding:16px 34px 18px;border-radius:22px;background:var(--acc,#111);color:var(--accfg,#fff);transform:rotate(-4deg);box-shadow:0 14px 34px rgba(0,0,0,.4)}
-.sticker .eb{opacity:.8}
+.sticker .eb{opacity:.9}
 .line{position:absolute;left:70px;right:70px;top:1118px;display:flex;align-items:center;gap:22px;color:#fff;font-weight:800;font-size:34px;letter-spacing:.2px;text-shadow:0 2px 12px rgba(0,0,0,.6)}
-.line .pill{flex:none;background:var(--acc,#111);color:var(--accfg,#fff);font-family:Anton,Impact,sans-serif;font-weight:400;font-size:28px;letter-spacing:1px;padding:10px 18px;border-radius:999px;text-transform:uppercase;text-shadow:none}
+.line .pill{flex:none;background:var(--acc,#111);color:var(--accfg,#fff);font-family:Anton,Impact,sans-serif;font-weight:400;font-size:38px;letter-spacing:1px;padding:10px 18px;border-radius:999px;text-transform:uppercase;text-shadow:none}
 .line s{opacity:.6;margin-left:10px}
-.phase{position:absolute;left:70px;top:1000px;font-family:Inter,Arial,sans-serif;font-weight:900;font-size:22px;letter-spacing:5px;color:#fff;text-transform:uppercase;text-shadow:0 2px 10px rgba(0,0,0,.7)}
+.phase{position:absolute;left:70px;top:1000px;font-family:Anton,Impact,sans-serif;font-weight:400;font-size:46px;letter-spacing:3px;color:#fff;text-transform:uppercase;text-shadow:0 2px 10px rgba(0,0,0,.7)}
 .ladder{position:absolute;left:70px;right:70px;top:1035px;display:flex;gap:14px}
 .ladder div{flex:1;background:rgba(0,0,0,.72);border:1.5px solid rgba(255,255,255,.35);border-radius:16px;padding:16px 14px 14px;color:#fff;text-align:center;backdrop-filter:blur(6px)}
 .ladder b{display:block;font-family:Anton,Impact,sans-serif;font-weight:400;font-size:34px;line-height:1;color:var(--acclt,#c8f031);text-transform:uppercase}
@@ -220,9 +220,10 @@ def piece(style, big, small, eyebrow, left, top, extra=''):
     txt, n = one_line(big, small)
     fs = 88 if n <= 9 else 74 if n <= 13 else 62 if n <= 18 else 52 if n <= 24 else 44
     w = n * fs * 0.44 + 70 + (60 if style != 'stamp' else 0)
-    w = max(w, len(eyebrow) * 15 + 70)
+    efs = max(40, int(fs * 0.62))
+    w = max(w, len(eyebrow) * efs * 0.5 + 70)
     left = max(60, min(left, 1020 - w))
-    eb = f'<div class="eb">{eyebrow}</div>' if eyebrow else ''
+    eb = f'<div class="eb" style="font-size:{efs}px">{eyebrow}</div>' if eyebrow else ''
     return f'<div class="pc {style}" style="left:{left:.0f}px;top:{top:.0f}px;{extra}">{eb}<div class="of" style="font-size:{fs}px">{txt}</div></div>', left, w
 
 
@@ -266,12 +267,12 @@ def ai_page(a):
         pill = f'<span class="pill">{lab}</span>' if lab else ''
         parts.append(f'<div class="line">{pill}<span>{txt}</span></div>')
     elif style == 'ladder':
-        if eb: parts.append(f'<div class="phase" style="top:985px">{eb}</div>')
+        if eb: parts.append(f'<div class="phase" style="top:962px">{eb}</div>')
         parts.append('<div class="ladder"><div><b>1 hat</b><i>Free tee pack or divot tool</i><small>BONK picks</small></div>'
                      '<div><b>2 hats</b><i>Free magnetic towel</i><small>&nbsp;</small></div>'
                      '<div><b>3 hats</b><i>Free BONK Vault</i><small>750, while they last</small></div></div>')
     elif eb:
-        parts.append(f'<div class="phase" style="top:1130px">{eb}</div>')
+        parts.append(f'<div class="phase" style="top:1120px">{eb}</div>')
     pal = a.get('pal') or scene_palette(os.path.join(HERE, 'scenes', f'{id}.png'))
     css = BASE + ':root{' + ';'.join(f'--{k}:{v}' for k, v in pal.items()) + '}'
     write(id, css, ''.join(parts))
@@ -500,6 +501,7 @@ def code_page(a):
 def copy_json():
     by = {}
     for a in ADS:
+        if a.get('cut'): continue
         h, p, d = a['copy']
         by.setdefault(a['phase'], {})[a['id']] = {'headline': h, 'primary': p, 'description': d, 'kind': a['kind'], **({'flag': a['flag']} if a.get('flag') else {})}
     for ph, d in by.items():
@@ -508,7 +510,7 @@ def copy_json():
 
 
 if __name__ == '__main__':
-    ids = sys.argv[1:] or [a['id'] for a in ADS]
+    ids = sys.argv[1:] or [a['id'] for a in ADS if not a.get('cut')]
     made, skipped = [], []
     for id in ids:
         a = BY_ID[id]

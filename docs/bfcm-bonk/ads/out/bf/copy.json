@@ -1,254 +1,212 @@
 {
  "bf-01": {
-  "headline": "Buy hats. Get rewarded.",
-  "primary": "Black Friday at BONK. One hat gets a free bonus gift, a premium tee pack or divot tool. Two hats get a free magnetic towel. Three hats get the BONK Vault, while they last. Hats stay $34.95.",
+  "headline": "Buy hats, get free gear",
+  "primary": "Black Friday, Nov 27 to Nov 30: buy a hat, get a free gift. 2 hats, a free towel. 3 hats, a free BONK Vault.\n\nBlack Friday at BONK. One hat gets a free bonus gift, a premium tee pack or divot tool. Two hats get a free magnetic towel. Three hats get the BONK Vault, while they last. Hats stay $34.95.",
   "description": "Black Friday gifts",
   "kind": "ai"
  },
  "bf-02": {
-  "headline": "A free gift with every hat",
-  "primary": "Buy a hat, get a free bonus gift: a premium tee pack or divot tool, picked by BONK while supplies last. Black Friday only.",
+  "headline": "Free gift with every hat",
+  "primary": "Black Friday, Nov 27 to Nov 30: buy a hat, get a free gift. 2 hats, a free towel. 3 hats, a free BONK Vault.\n\nBuy a hat, get a free bonus gift: a premium tee pack or divot tool, picked by BONK while supplies last. Black Friday only.",
   "description": "Black Friday",
   "kind": "ai"
  },
  "bf-03": {
-  "headline": "The more hats, the bigger the gift",
-  "primary": "One hat: a free tee pack or divot tool. Two hats: a free magnetic towel. Three hats: a free BONK Vault. One gift per order, the biggest one you earn.",
+  "headline": "1, 2 or 3 hats: free gifts",
+  "primary": "Black Friday, Nov 27 to Nov 30: buy a hat, get a free gift. 2 hats, a free towel. 3 hats, a free BONK Vault.\n\nOne hat: a free tee pack or divot tool. Two hats: a free magnetic towel. Three hats: a free BONK Vault. One gift per order, the biggest one you earn.",
   "description": "Black Friday",
   "kind": "code"
  },
  "bf-04": {
-  "headline": "Three hats. One Vault.",
-  "primary": "Buy three hats on Black Friday and the BONK Vault comes free. Only 750 of them. Three hats is $104.85 and ships free.",
+  "headline": "3 hats = a free BONK Vault",
+  "primary": "Black Friday, Nov 27 to Nov 30: buy a hat, get a free gift. 2 hats, a free towel. 3 hats, a free BONK Vault.\n\nBuy three hats on Black Friday and the BONK Vault comes free. Only 750 of them. Three hats is $104.85 and ships free.",
   "description": "Free Vault with 3 hats",
   "kind": "ai"
  },
  "bf-05": {
-  "headline": "Two hats, free towel",
-  "primary": "Buy two hats on Black Friday and the magnetic towel is free. It clips to the bag and the magnet grabs it back.",
+  "headline": "2 hats = free $29.95 towel",
+  "primary": "Black Friday, Nov 27 to Nov 30: buy a hat, get a free gift. 2 hats, a free towel. 3 hats, a free BONK Vault.\n\nBuy two hats on Black Friday and the magnetic towel is free. It clips to the bag and the magnet grabs it back.",
   "description": "Free towel with 2 hats",
   "kind": "ai"
  },
- "bf-06": {
-  "headline": "The towel shows up free in the cart",
-  "primary": "Two hats in the cart and the magnetic towel drops in at $0.00. Black Friday only.",
-  "description": "Black Friday",
-  "kind": "code"
- },
- "bf-07": {
-  "headline": "750 Vaults, then they are gone",
-  "primary": "Three hats on Black Friday gets the BONK Vault free. There are 750. When they are gone, they are gone.",
-  "description": "Black Friday",
-  "kind": "code"
- },
  "bf-08": {
-  "headline": "Buy a hat, get a bonus gift",
-  "primary": "Every hat on Black Friday comes with a free bonus gift, a premium tee pack or a divot tool, picked by BONK while supplies last.",
+  "headline": "Buy a hat, get a free gift",
+  "primary": "Black Friday, Nov 27 to Nov 30: buy a hat, get a free gift. 2 hats, a free towel. 3 hats, a free BONK Vault.\n\nEvery hat on Black Friday comes with a free bonus gift, a premium tee pack or a divot tool, picked by BONK while supplies last.",
   "description": "Black Friday",
   "kind": "ai"
  },
  "bf-09": {
-  "headline": "Dad, son, you. Three hats, one Vault.",
-  "primary": "Three hats on Black Friday gets the BONK Vault free. Youth hats count. Ships free at three.",
+  "headline": "3 hats, free Vault + shipping",
+  "primary": "Black Friday, Nov 27 to Nov 30: buy a hat, get a free gift. 2 hats, a free towel. 3 hats, a free BONK Vault.\n\nThree hats on Black Friday gets the BONK Vault free. Youth hats count. Ships free at three.",
   "description": "Free Vault with 3 hats",
   "kind": "ai"
  },
  "bf-10": {
-  "headline": "Lefties get gifts too",
-  "primary": "The Southpaw counts. Buy one on Black Friday and a bonus gift comes with it, a tee pack or divot tool picked by BONK.",
+  "headline": "Lefty hat + a free gift",
+  "primary": "Black Friday, Nov 27 to Nov 30: buy a hat, get a free gift. 2 hats, a free towel. 3 hats, a free BONK Vault.\n\nThe Southpaw counts. Buy one on Black Friday and a bonus gift comes with it, a tee pack or divot tool picked by BONK.",
   "description": "Black Friday",
   "kind": "ai"
  },
  "bf-11": {
-  "headline": "Black Friday at BONK",
-  "primary": "One hat: a free tee pack or divot tool. Two: a free towel. Three: the BONK Vault. Hats are $34.95.",
+  "headline": "Black Friday: free gift per hat",
+  "primary": "Black Friday, Nov 27 to Nov 30: buy a hat, get a free gift. 2 hats, a free towel. 3 hats, a free BONK Vault.\n\nOne hat: a free tee pack or divot tool. Two: a free towel. Three: the BONK Vault. Hats are $34.95.",
   "description": "Black Friday",
   "kind": "ai"
  },
- "bf-12": {
-  "headline": "Which gift do I get?",
-  "primary": "One hat, a tee pack or divot tool. Two hats, the towel. Three hats, the Vault. One gift per order.",
-  "description": "Black Friday",
-  "kind": "code"
- },
  "bf-13": {
-  "headline": "Everything a golfer needs",
-  "primary": "Hat, divot tool, magnetic towel and premium tees. $82.08 for the Performer Bundle, and the hat in it counts toward the Black Friday gift.",
+  "headline": "Performer Bundle $82.08",
+  "primary": "Black Friday, Nov 27 to Nov 30: buy a hat, get a free gift. 2 hats, a free towel. 3 hats, a free BONK Vault.\n\nHat, divot tool, magnetic towel and premium tees. $82.08 for the Performer Bundle, and the hat in it counts toward the Black Friday gift.",
   "description": "Performer Bundle",
   "kind": "ai"
  },
- "bf-14": {
-  "headline": "Three hats, the Vault, free shipping",
-  "primary": "Three hats is $104.85. The BONK Vault comes free and so does shipping. Black Friday only, 750 Vaults.",
-  "description": "Black Friday",
-  "kind": "code"
- },
  "bf-15": {
-  "headline": "One hat, one gift",
-  "primary": "Buy one hat on Black Friday and a bonus gift comes with it: a premium tee pack or divot tool, picked by BONK.",
+  "headline": "One hat, one free gift",
+  "primary": "Black Friday, Nov 27 to Nov 30: buy a hat, get a free gift. 2 hats, a free towel. 3 hats, a free BONK Vault.\n\nBuy one hat on Black Friday and a bonus gift comes with it: a premium tee pack or divot tool, picked by BONK.",
   "description": "Black Friday",
   "kind": "ai"
  },
  "bf-16": {
-  "headline": "Two hats, free towel",
-  "primary": "Buy two hats on Black Friday and the magnetic towel is yours.",
+  "headline": "2 hats, free magnetic towel",
+  "primary": "Black Friday, Nov 27 to Nov 30: buy a hat, get a free gift. 2 hats, a free towel. 3 hats, a free BONK Vault.\n\nBuy two hats on Black Friday and the magnetic towel is yours.",
   "description": "Free towel with 2 hats",
   "kind": "ai"
  },
  "bf-17": {
-  "headline": "For him. From you.",
-  "primary": "A hat he will wear every round, and Black Friday adds a bonus gift to it. You do not need to know golf.",
+  "headline": "Gift a hat, get a free gift",
+  "primary": "Black Friday, Nov 27 to Nov 30: buy a hat, get a free gift. 2 hats, a free towel. 3 hats, a free BONK Vault.\n\nA hat he will wear every round, and Black Friday adds a bonus gift to it. You do not need to know golf.",
   "description": "Black Friday",
   "kind": "ai"
  },
  "bf-18": {
-  "headline": "A place for his tees other than his ears",
-  "primary": "Real review. Black Friday adds a free bonus gift to every hat.",
+  "headline": "$34.95 hat + a free gift",
+  "primary": "Black Friday, Nov 27 to Nov 30: buy a hat, get a free gift. 2 hats, a free towel. 3 hats, a free BONK Vault.\n\nReal review. Black Friday adds a free bonus gift to every hat.",
   "description": "Black Friday",
   "kind": "code"
  },
  "bf-19": {
-  "headline": "Get rewarded",
-  "primary": "Black Friday at BONK. One hat, a free tee pack or divot tool. Two hats, a free towel. Three hats, the Vault.",
-  "description": "Black Friday",
-  "kind": "ai"
- },
- "bf-20": {
-  "headline": "Visors count",
-  "primary": "Every hat counts toward the Black Friday gift, visors included. One hat gets a bonus gift. Visors are $34.95.",
+  "headline": "Free gift, towel or Vault",
+  "primary": "Black Friday, Nov 27 to Nov 30: buy a hat, get a free gift. 2 hats, a free towel. 3 hats, a free BONK Vault.\n\nBlack Friday at BONK. One hat, a free tee pack or divot tool. Two hats, a free towel. Three hats, the Vault.",
   "description": "Black Friday",
   "kind": "ai"
  },
  "bf-21": {
-  "headline": "Only 750 Vaults",
-  "primary": "Three hats on Black Friday gets the BONK Vault free. There are 750. Then it is over.",
+  "headline": "3 hats = free Vault (750 only)",
+  "primary": "Black Friday, Nov 27 to Nov 30: buy a hat, get a free gift. 2 hats, a free towel. 3 hats, a free BONK Vault.\n\nThree hats on Black Friday gets the BONK Vault free. There are 750. Then it is over.",
   "description": "Free Vault with 3 hats",
   "kind": "ai"
  },
  "bf-22": {
-  "headline": "Ends Monday night",
-  "primary": "The Black Friday gifts end Monday night. One hat, a bonus gift. Two, the towel. Three, the Vault.",
+  "headline": "Free gifts end Monday night",
+  "primary": "Black Friday, Nov 27 to Nov 30: buy a hat, get a free gift. 2 hats, a free towel. 3 hats, a free BONK Vault.\n\nThe Black Friday gifts end Monday night. One hat, a bonus gift. Two, the towel. Three, the Vault.",
   "description": "Ends Monday",
   "kind": "code"
  },
  "bf-23": {
-  "headline": "It's time to retire his old golf cap",
-  "primary": "And Black Friday adds a bonus gift to the new one. $34.95.",
+  "headline": "New cap + a free gift",
+  "primary": "Black Friday, Nov 27 to Nov 30: buy a hat, get a free gift. 2 hats, a free towel. 3 hats, a free BONK Vault.\n\nAnd Black Friday adds a bonus gift to the new one. $34.95.",
   "description": "Black Friday",
   "kind": "ai"
  },
- "bf-24": {
-  "headline": "The list writes itself",
-  "primary": "Dad, brother, you. Three hats, one Vault, free shipping. Black Friday.",
-  "description": "Black Friday",
-  "kind": "code"
- },
  "bf-25": {
-  "headline": "Buy 3, get the Vault",
-  "primary": "Three hats on Black Friday, the BONK Vault free. 750 only.",
+  "headline": "Buy 3 hats, get the Vault free",
+  "primary": "Black Friday, Nov 27 to Nov 30: buy a hat, get a free gift. 2 hats, a free towel. 3 hats, a free BONK Vault.\n\nThree hats on Black Friday, the BONK Vault free. 750 only.",
   "description": "Free Vault with 3 hats",
   "kind": "ai"
  },
  "bf-26": {
-  "headline": "A free gift with every hat",
-  "primary": "Buy a hat on Black Friday and a bonus gift comes with it, a tee pack or divot tool picked by BONK.",
+  "headline": "Free gift. Every hat.",
+  "primary": "Black Friday, Nov 27 to Nov 30: buy a hat, get a free gift. 2 hats, a free towel. 3 hats, a free BONK Vault.\n\nBuy a hat on Black Friday and a bonus gift comes with it, a tee pack or divot tool picked by BONK.",
   "description": "Black Friday",
   "kind": "ai"
  },
- "bf-27": {
-  "headline": "bonk golf black friday",
-  "primary": "One hat, a bonus gift. Two hats, a towel. Three hats, the Vault. Hats $34.95.",
-  "description": "Black Friday",
-  "kind": "code"
- },
  "bf-28": {
-  "headline": "The towel's free",
-  "primary": "Two hats on Black Friday and the magnetic towel comes free. It snaps to the bag.",
+  "headline": "Buy 2 hats, the towel's free",
+  "primary": "Black Friday, Nov 27 to Nov 30: buy a hat, get a free gift. 2 hats, a free towel. 3 hats, a free BONK Vault.\n\nTwo hats on Black Friday and the magnetic towel comes free. It snaps to the bag.",
   "description": "Free towel with 2 hats",
   "kind": "ai"
  },
  "bf-29": {
-  "headline": "Skip the gift card",
-  "primary": "Give him a hat he will wear every round, and Black Friday adds a bonus gift to it.",
+  "headline": "Skip the gift card: free gift",
+  "primary": "Black Friday, Nov 27 to Nov 30: buy a hat, get a free gift. 2 hats, a free towel. 3 hats, a free BONK Vault.\n\nGive him a hat he will wear every round, and Black Friday adds a bonus gift to it.",
   "description": "Black Friday",
   "kind": "ai"
  },
- "bf-30": {
-  "headline": "Your Vault is on the way",
-  "primary": "What three hats on Black Friday looks like: the BONK Vault free, shipping free.",
-  "description": "Black Friday",
-  "kind": "code"
- },
  "bf-31": {
-  "headline": "Up to 44% off on Black Friday",
-  "primary": "A hat and a divot tool is $62.90 of gear. On Black Friday you pay $34.95 for the hat and BONK adds a free gift. With the divot tool, that is 44% off.",
+  "headline": "Up to 44% off: hat + free tool",
+  "primary": "Black Friday, Nov 27 to Nov 30: buy a hat, get a free gift. 2 hats, a free towel. 3 hats, a free BONK Vault.\n\nA hat and a divot tool is $62.90 of gear. On Black Friday you pay $34.95 for the hat and BONK adds a free gift. With the divot tool, that is 44% off.",
   "description": "Up to 44% off",
   "kind": "ai"
  },
  "bf-32": {
-  "headline": "Buy a hat, get a gift worth up to $19.95",
-  "primary": "Buy one hat on Black Friday and BONK adds a free gift: a $19.95 divot tool or a $12.95 premium tee pack. The hat is $34.95.",
+  "headline": "Buy a hat, get up to $19.95 free",
+  "primary": "Black Friday, Nov 27 to Nov 30: buy a hat, get a free gift. 2 hats, a free towel. 3 hats, a free BONK Vault.\n\nBuy one hat on Black Friday and BONK adds a free gift: a $19.95 divot tool or a $12.95 premium tee pack. The hat is $34.95.",
   "description": "Free gift with a hat",
   "kind": "ai"
  },
  "bf-33": {
-  "headline": "Two hats, $45.95 off",
-  "primary": "Two hats and the magnetic towel is $115.85 of gear. On Black Friday you pay $69.90 and the towel is free. $45.95 off.",
+  "headline": "2 hats: $45.95 off",
+  "primary": "Black Friday, Nov 27 to Nov 30: buy a hat, get a free gift. 2 hats, a free towel. 3 hats, a free BONK Vault.\n\nTwo hats and the magnetic towel is $115.85 of gear. On Black Friday you pay $69.90 and the towel is free. $45.95 off.",
   "description": "Two hats",
   "kind": "ai"
  },
  "bf-34": {
-  "headline": "40% off two hats and a towel",
-  "primary": "Two hats and the free magnetic towel: $115.85 of gear for $69.90. That is 40% off on Black Friday.",
+  "headline": "40% off: 2 hats + free towel",
+  "primary": "Black Friday, Nov 27 to Nov 30: buy a hat, get a free gift. 2 hats, a free towel. 3 hats, a free BONK Vault.\n\nTwo hats and the free magnetic towel: $115.85 of gear for $69.90. That is 40% off on Black Friday.",
   "description": "40% off",
   "kind": "ai"
  },
  "bf-35": {
-  "headline": "A $29.95 towel, free with two hats",
-  "primary": "Two hats on Black Friday and the $29.95 magnetic towel drops into the cart free. Hats are $34.95 each.",
+  "headline": "$29.95 towel free with 2 hats",
+  "primary": "Black Friday, Nov 27 to Nov 30: buy a hat, get a free gift. 2 hats, a free towel. 3 hats, a free BONK Vault.\n\nTwo hats on Black Friday and the $29.95 magnetic towel drops into the cart free. Hats are $34.95 each.",
   "description": "Free towel",
   "kind": "ai"
  },
  "bf-36": {
-  "headline": "Three hats: $24 off, plus the Vault",
-  "primary": "Three hats at $34.95 instead of $42.95 is $24 off. On Black Friday the BONK Vault comes free with them, and so does shipping. 750 Vaults, while they last.",
+  "headline": "3 hats: $24 off + free Vault",
+  "primary": "Black Friday, Nov 27 to Nov 30: buy a hat, get a free gift. 2 hats, a free towel. 3 hats, a free BONK Vault.\n\nThree hats at $34.95 instead of $42.95 is $24 off. On Black Friday the BONK Vault comes free with them, and so does shipping. 750 Vaults, while they last.",
   "description": "Three hats",
   "kind": "ai"
  },
  "bf-37": {
-  "headline": "You saved $27.95",
-  "primary": "One hat at $34.95 and the $19.95 divot tool free. A $62.90 setup for $34.95.",
+  "headline": "Hat + free tool: save $27.95",
+  "primary": "Black Friday, Nov 27 to Nov 30: buy a hat, get a free gift. 2 hats, a free towel. 3 hats, a free BONK Vault.\n\nOne hat at $34.95 and the $19.95 divot tool free. A $62.90 setup for $34.95.",
   "description": "Black Friday",
   "kind": "code"
  },
  "bf-38": {
   "headline": "$115.85 of gear for $69.90",
-  "primary": "Two hats in the cart, the $29.95 towel drops to $0.00 and shipping is free. You saved $45.95.",
-  "description": "Black Friday",
-  "kind": "code"
- },
- "bf-39": {
-  "headline": "How much do you actually save?",
-  "primary": "One hat and a free divot tool is $62.90 of gear for $34.95. Two hats and the free towel is $115.85 for $69.90. Black Friday.",
+  "primary": "Black Friday, Nov 27 to Nov 30: buy a hat, get a free gift. 2 hats, a free towel. 3 hats, a free BONK Vault.\n\nTwo hats in the cart, the $29.95 towel drops to $0.00 and shipping is free. You saved $45.95.",
   "description": "Black Friday",
   "kind": "code"
  },
  "bf-40": {
-  "headline": "Up to 44% off",
-  "primary": "One hat plus the free divot tool is up to 44% off. Two hats plus the free towel is 40% off. Black Friday.",
+  "headline": "Up to 44% off Black Friday",
+  "primary": "Black Friday, Nov 27 to Nov 30: buy a hat, get a free gift. 2 hats, a free towel. 3 hats, a free BONK Vault.\n\nOne hat plus the free divot tool is up to 44% off. Two hats plus the free towel is 40% off. Black Friday.",
   "description": "Up to 44% off",
   "kind": "code"
  },
  "bf-41": {
-  "headline": "The Black Friday math",
-  "primary": "One hat: up to $62.90 of gear for $34.95. Two hats: $115.85 of gear for $69.90. Three hats: $24 off plus the Vault and free shipping.",
+  "headline": "Up to 44% off, the math",
+  "primary": "Black Friday, Nov 27 to Nov 30: buy a hat, get a free gift. 2 hats, a free towel. 3 hats, a free BONK Vault.\n\nOne hat: up to $62.90 of gear for $34.95. Two hats: $115.85 of gear for $69.90. Three hats: $24 off plus the Vault and free shipping.",
   "description": "Black Friday",
   "kind": "code"
  },
- "bf-42": {
-  "headline": "The Black Friday math",
-  "primary": "One hat, up to $62.90 of gear for $34.95. Two hats, $115.85 for $69.90. Three hats, the Vault free.",
+ "bf-43": {
+  "headline": "Black Friday: free gift per hat",
+  "primary": "Black Friday, Nov 27 to Nov 30: buy a hat, get a free gift. 2 hats, a free towel. 3 hats, a free BONK Vault.\n\nBlack Friday at BONK. Every hat comes with a free gift. Two hats, a free towel. Three, a free Vault.",
   "description": "Black Friday",
-  "kind": "code"
+  "kind": "ai"
+ },
+ "bf-44": {
+  "headline": "Hat trick: 3 hats, free Vault",
+  "primary": "Black Friday, Nov 27 to Nov 30: buy a hat, get a free gift. 2 hats, a free towel. 3 hats, a free BONK Vault.\n\nThree hats on Black Friday and the BONK Vault is yours, free, with free shipping. 750 Vaults, while they last.",
+  "description": "Hat trick",
+  "kind": "ai"
+ },
+ "bf-45": {
+  "headline": "Free gear with every hat",
+  "primary": "Black Friday, Nov 27 to Nov 30: buy a hat, get a free gift. 2 hats, a free towel. 3 hats, a free BONK Vault.\n\nBuy a hat on Black Friday and BONK adds free gear: a divot tool or a tee pack. Two hats, a towel. Three, the Vault.",
+  "description": "Free gear",
+  "kind": "ai"
  }
 }

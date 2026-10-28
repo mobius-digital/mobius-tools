@@ -1,38 +1,44 @@
 {
  "cm-01": {
-  "headline": "Last day",
-  "primary": "Cyber Monday is the last day for the free gifts and the $34.95 hats. Tonight it ends.",
+  "headline": "Last day: free gift per hat",
+  "primary": "Cyber Monday, Nov 30, last day: a free gift with every hat, hats $34.95, ends midnight.\n\nCyber Monday is the last day for the free gifts and the $34.95 hats. Tonight it ends.",
   "description": "Ends tonight",
   "kind": "ai"
  },
- "cm-02": {
-  "headline": "Ends tonight",
-  "primary": "Last day for the Black Friday gifts and the $34.95 hats.",
-  "description": "Cyber Monday",
-  "kind": "code"
- },
  "cm-03": {
-  "headline": "Ends tonight",
-  "primary": "The free gifts and the $34.95 hats end tonight. Cyber Monday is the last day.",
+  "headline": "Free gifts end tonight",
+  "primary": "Cyber Monday, Nov 30, last day: a free gift with every hat, hats $34.95, ends midnight.\n\nThe free gifts and the $34.95 hats end tonight. Cyber Monday is the last day.",
   "description": "Ends tonight",
   "kind": "ai"
  },
  "cm-04": {
-  "headline": "23:59 tonight",
-  "primary": "The gifts and the $34.95 hats end at midnight.",
+  "headline": "$34.95 hats end at midnight",
+  "primary": "Cyber Monday, Nov 30, last day: a free gift with every hat, hats $34.95, ends midnight.\n\nThe gifts and the $34.95 hats end at midnight.",
   "description": "Cyber Monday",
   "kind": "code"
  },
  "cm-05": {
-  "headline": "Cyber Monday, last day",
-  "primary": "Last day for $34.95 hats and the free gifts.",
+  "headline": "Cyber Monday: last free gifts",
+  "primary": "Cyber Monday, Nov 30, last day: a free gift with every hat, hats $34.95, ends midnight.\n\nLast day for $34.95 hats and the free gifts.",
   "description": "Cyber Monday",
   "kind": "ai"
  },
- "cm-06": {
-  "headline": "It ends tonight",
-  "primary": "Last call for the free gifts and the $34.95 hats.",
+ "cm-07": {
+  "headline": "Cyber Monday: last free gifts",
+  "primary": "Cyber Monday, Nov 30, last day: a free gift with every hat, hats $34.95, ends midnight.\n\nLast day. Free gift with every hat, a free towel with two, the Vault with three. Hats $34.95. Ends midnight.",
   "description": "Cyber Monday",
-  "kind": "code"
+  "kind": "ai"
+ },
+ "cm-08": {
+  "headline": "Last call: free gift per hat",
+  "primary": "Cyber Monday, Nov 30, last day: a free gift with every hat, hats $34.95, ends midnight.\n\nCyber Monday is last call. Free gift with every hat, hats $34.95, until midnight.",
+  "description": "Last call",
+  "kind": "ai"
+ },
+ "cm-09": {
+  "headline": "$34.95 hats gone at midnight",
+  "primary": "Cyber Monday, Nov 30, last day: a free gift with every hat, hats $34.95, ends midnight.\n\nCyber Monday is the last day. $34.95 hats and the free gifts end at midnight.",
+  "description": "Ends midnight",
+  "kind": "ai"
  }
 }
