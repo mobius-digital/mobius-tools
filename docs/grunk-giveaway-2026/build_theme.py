@@ -7,7 +7,8 @@ cut = lambda a, b: s.split(a, 1)[1].split(b, 1)[0]
 css = cut('/* GD-GIVEAWAY-CSS-START */', '/* GD-GIVEAWAY-CSS-END */')
 html = cut('<!-- GD-GIVEAWAY-HTML-START -->', '<!-- GD-GIVEAWAY-HTML-END -->')
 js = cut('/* GD-GIVEAWAY-JS-START */', '/* GD-GIVEAWAY-JS-END */')
-html = re.sub(r'img/([a-z0-9-]+)\.webp', lambda m: "{{ 'gd-gw-%s.webp' | asset_url }}" % m.group(1), html)
+asset = lambda t: re.sub(r'img/([a-z0-9-]+)\.webp', lambda m: "{{ 'gd-gw-%s.webp' | asset_url }}" % m.group(1), t)
+html, css = asset(html), asset(css)
 html = html.replace('data-list=""', 'data-list="{{ section.settings.list | escape }}"')
 html = re.sub(r'data-ends="[^"]*"', 'data-ends="{{ section.settings.ends | escape }}"', html)
 schema = {"name": "Den Caddy giveaway", "tag": "section", "settings": [
@@ -16,7 +17,7 @@ schema = {"name": "Den Caddy giveaway", "tag": "section", "settings": [
   "presets": [{"name": "Den Caddy giveaway"}]}
 liquid = ("{%- comment -%} Den Caddy giveaway page, built from docs/grunk-giveaway-2026/giveaway.html by build_theme.py. Edit there, rebuild, re-upload. {%- endcomment -%}\n"
   '<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>\n'
-  '<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Barlow:wght@400;500;600&family=IBM+Plex+Mono:wght@500&display=swap">\n'
+  '<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jost:wght@400;500;600;800;900&display=swap">\n'
   '<style>' + css + '</style>\n' + html.strip() + '\n<script>' + js + '</script>\n'
   '{% schema %}\n' + json.dumps(schema, indent=2) + '\n{% endschema %}\n')
 T = os.path.join(H, 'theme')
