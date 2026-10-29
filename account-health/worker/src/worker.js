@@ -5909,8 +5909,9 @@ async function slackPost(env, channel, text, blocks, opts = {}) {
     // place later instead of a second message piling up underneath it.
     return { ts: j.ts, channel: j.channel };
   }
-  /* Locus's own notes carry the Mobius mark, not the old chart emoji. */
-  const face = opts.username === 'Locus' ? { icon_url: 'https://tools.go-mobius-digital.com/favicon.png' } : { icon_emoji: opts.icon || ':bar_chart:' };
+  /* Locus's own notes carry the Mobius mark, not the old chart emoji. 2026-10-29: a post with no username (minoff.js
+     test minimum line, other teamPost callers) is still Locus, so it gets the mark too, not the chart emoji. */
+  const face = (opts.username || 'Locus') === 'Locus' ?{ icon_url: 'https://tools.go-mobius-digital.com/favicon.png' } : { icon_emoji: opts.icon || ':bar_chart:' };
   let j = await send({ ...base, username: opts.username || 'Locus', ...face });
   if (!j.ok && /missing_scope|invalid_arg/i.test(j.error || '')) j = await send(base);
   if (!j.ok && j.error === 'not_in_channel') {
