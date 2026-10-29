@@ -29,3 +29,8 @@ Photo library names come from _build/dc_index.json (Grunk's Den Caddy photo fold
 - Page "Den Caddy Giveaway" (id 164975935681), handle giveaway, HIDDEN, template still Default (the picker only lists the live theme's templates).
 - Preview: https://grunkdolfer.com/pages/contact-us?view=giveaway&preview_theme_id=180957151425
 - The live theme is GitHub-connected (grunk-dolfer/main) and Grunk's developer works in branches there.
+
+## LIVE 2026-10-29
+- Cole chose "add to live theme": section, template and 10 gd-gw-* assets pushed to the live theme #174641217729 with --only + --nodelete + --allow-live (live theme still 72 sections / 58 templates after). These files will show up in Grunk's GitHub (grunk-dolfer/main) as new files.
+- Page 164975935681 set to template "giveaway" and Visible. https://grunkdolfer.com/pages/giveaway returns 200 with list XJZRZB.
+- Test entry removed from the list (0 entrants at launch). The theme copy #180957151425 is unused and can be deleted.
