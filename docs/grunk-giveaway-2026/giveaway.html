@@ -142,14 +142,20 @@
 .gdg-guy{animation:gdg-in .6s .05s ease-out both}
 
 @media (min-width:860px){
-  .gdg-hero{padding-block:24px 56px}
-  .gdg-stage{display:grid; grid-template-columns:1fr 1fr; align-items:center; gap:24px; margin-top:12px}
-  .gdg-ghost{top:-6px}
-  .gdg-guy{grid-column:2; grid-row:1; height:auto; width:100%; max-width:520px; margin:90px auto 0}
-  .gdg-side{grid-column:1; grid-row:1; position:relative; z-index:2; padding-top:150px}
+  .gdg-hero{padding-block:20px 40px}
+  .gdg-stage{display:grid; grid-template-columns:1.1fr .9fr; align-items:start; gap:32px}
+  .gdg-ghost{top:0; font-size:clamp(120px, 12.5vw, 190px)}
+  .gdg-ghost span{display:inline}
+  .gdg-guy{grid-column:2; grid-row:1; height:auto; width:100%; max-width:440px; margin:70px auto 0}
+  .gdg-side{grid-column:1; grid-row:1; position:relative; z-index:2; padding-top:clamp(84px, 9vw, 130px)}
   .gdg-claim{text-align:left; margin-top:0}
+  .gdg-claim h1{font-size:clamp(48px, 5vw, 72px)}
+  .gdg-claim p{font-size:20px}
   .gdg-chips{justify-content:flex-start}
-  .gdg-card{margin:22px 0 0}
+  .gdg-card{margin:18px 0 0; padding:18px}
+  .gdg-card h2{font-size:22px; margin-bottom:10px}
+  .gdg-field{grid-template-columns:1fr 1fr}
+  .gdg-field .gdg-btn{grid-column:1 / -1}
   .gdg-tile{flex-basis:32%; max-width:none}
   .gdg-row{margin-inline:0; padding-inline:0}
   .gdg-ea{padding:44px 44px 36px}
@@ -205,6 +211,7 @@ body{margin:0; background:#fff}
                 <div class="gdg-link"><input type="text" readonly data-gdg-link aria-label="Your giveaway link" id="gdg-link"><button type="button" data-gdg-copy>Copy</button></div>
                 <a class="gdg-btn" data-gdg-text href="#">Text the group chat</a>
               </div>
+              <p class="gdg-fine"><a href="#enter" data-gdg-again>Not you? Enter a different email</a></p>
               <p class="gdg-demo" data-gdg-demo hidden>Review copy: not connected to Klaviyo yet, nothing was sent.</p>
             </div>
 
@@ -416,6 +423,10 @@ body{margin:0; background:#fff}
     $('[data-gdg-demo]').hidden = !demo;
     form.hidden = true; done.hidden = false;
   }
+  $('[data-gdg-again]').addEventListener('click', function (e) {
+    e.preventDefault(); st = st.ref ? { ref: st.ref } : {}; save(st);
+    form.reset(); done.hidden = true; form.hidden = false; form.querySelector('[name=email]').focus();
+  });
   $('[data-gdg-copy]').addEventListener('click', function () {
     var inp = $('[data-gdg-link]'), b = this;
     var ok = function () { b.textContent = 'Copied'; setTimeout(function () { b.textContent = 'Copy'; }, 1600); };
