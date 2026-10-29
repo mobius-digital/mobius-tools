@@ -1,0 +1,558 @@
+{
+ "brand": "Ice & Gold",
+ "page": "https://claude.ai/artifact/C8eai5AziVKTEtEDHjtATk",
+ "phases": [
+  {
+   "phase": "Early Bird",
+   "dates": "Mon Nov 2 to Wed Nov 25",
+   "approved": true,
+   "ads": [
+    {
+     "id": "eb-01",
+     "feed": "C:\\Users\\wetzl\\OneDrive\\Apps\\Desktop\\Mobius Digital\\Mobius Digital Tools\\.claude\\worktrees\\multi-brand-bfcm-ads-plan-41209a\\docs\\bfcm-ice-and-gold\\ads\\out\\eb-01.png",
+     "story": null,
+     "headline": "Free studs on orders over $125"
+    },
+    {
+     "id": "eb-02",
+     "feed": "C:\\Users\\wetzl\\OneDrive\\Apps\\Desktop\\Mobius Digital\\Mobius Digital Tools\\.claude\\worktrees\\multi-brand-bfcm-ads-plan-41209a\\docs\\bfcm-ice-and-gold\\ads\\out\\eb-02.png",
+     "story": null,
+     "headline": "Early Black Friday: free studs"
+    },
+    {
+     "id": "eb-03",
+     "feed": "C:\\Users\\wetzl\\OneDrive\\Apps\\Desktop\\Mobius Digital\\Mobius Digital Tools\\.claude\\worktrees\\multi-brand-bfcm-ads-plan-41209a\\docs\\bfcm-ice-and-gold\\ads\\out\\eb-03.png",
+     "story": null,
+     "headline": "Free $39 studs, orders over $125"
+    },
+    {
+     "id": "eb-04",
+     "feed": "C:\\Users\\wetzl\\OneDrive\\Apps\\Desktop\\Mobius Digital\\Mobius Digital Tools\\.claude\\worktrees\\multi-brand-bfcm-ads-plan-41209a\\docs\\bfcm-ice-and-gold\\ads\\out\\eb-04.png",
+     "story": null,
+     "headline": "Early Black Friday is on"
+    },
+    {
+     "id": "eb-05",
+     "feed": "C:\\Users\\wetzl\\OneDrive\\Apps\\Desktop\\Mobius Digital\\Mobius Digital Tools\\.claude\\worktrees\\multi-brand-bfcm-ads-plan-41209a\\docs\\bfcm-ice-and-gold\\ads\\out\\eb-05.png",
+     "story": null,
+     "headline": "Free studs on orders over $125"
+    },
+    {
+     "id": "eb-06",
+     "feed": "C:\\Users\\wetzl\\OneDrive\\Apps\\Desktop\\Mobius Digital\\Mobius Digital Tools\\.claude\\worktrees\\multi-brand-bfcm-ads-plan-41209a\\docs\\bfcm-ice-and-gold\\ads\\out\\eb-06.png",
+     "story": null,
+     "headline": "Early Black Friday: free studs"
+    },
+    {
+     "id": "eb-07",
+     "feed": "C:\\Users\\wetzl\\OneDrive\\Apps\\Desktop\\Mobius Digital\\Mobius Digital Tools\\.claude\\worktrees\\multi-brand-bfcm-ads-plan-41209a\\docs\\bfcm-ice-and-gold\\ads\\out\\eb-07.png",
+     "story": null,
+     "headline": "Free $39 studs, orders over $125"
+    },
+    {
+     "id": "eb-08",
+     "feed": "C:\\Users\\wetzl\\OneDrive\\Apps\\Desktop\\Mobius Digital\\Mobius Digital Tools\\.claude\\worktrees\\multi-brand-bfcm-ads-plan-41209a\\docs\\bfcm-ice-and-gold\\ads\\out\\eb-08.png",
+     "story": null,
+     "headline": "Early Black Friday is on"
+    },
+    {
+     "id": "eb-09",
+     "feed": "C:\\Users\\wetzl\\OneDrive\\Apps\\Desktop\\Mobius Digital\\Mobius Digital Tools\\.claude\\worktrees\\multi-brand-bfcm-ads-plan-41209a\\docs\\bfcm-ice-and-gold\\ads\\out\\eb-09.png",
+     "story": null,
+     "headline": "Free studs on orders over $125"
+    },
+    {
+     "id": "eb-10",
+     "feed": "C:\\Users\\wetzl\\OneDrive\\Apps\\Desktop\\Mobius Digital\\Mobius Digital Tools\\.claude\\worktrees\\multi-brand-bfcm-ads-plan-41209a\\docs\\bfcm-ice-and-gold\\ads\\out\\eb-10.png",
+     "story": null,
+     "headline": "Early Black Friday: free studs"
+    },
+    {
+     "id": "eb-11",
+     "feed": "C:\\Users\\wetzl\\OneDrive\\Apps\\Desktop\\Mobius Digital\\Mobius Digital Tools\\.claude\\worktrees\\multi-brand-bfcm-ads-plan-41209a\\docs\\bfcm-ice-and-gold\\ads\\out\\eb-11.png",
+     "story": null,
+     "headline": "Free $39 studs, orders over $125"
+    },
+    {
+     "id": "eb-12",
+     "feed": "C:\\Users\\wetzl\\OneDrive\\Apps\\Desktop\\Mobius Digital\\Mobius Digital Tools\\.claude\\worktrees\\multi-brand-bfcm-ads-plan-41209a\\docs\\bfcm-ice-and-gold\\ads\\out\\eb-12.png",
+     "story": null,
+     "headline": "Early Black Friday is on"
+    },
+    {
+     "id": "eb-13",
+     "feed": "C:\\Users\\wetzl\\OneDrive\\Apps\\Desktop\\Mobius Digital\\Mobius Digital Tools\\.claude\\worktrees\\multi-brand-bfcm-ads-plan-41209a\\docs\\bfcm-ice-and-gold\\ads\\out\\eb-13.png",
+     "story": null,
+     "headline": "Free studs on orders over $125"
+    },
+    {
+     "id": "eb-14",
+     "feed": "C:\\Users\\wetzl\\OneDrive\\Apps\\Desktop\\Mobius Digital\\Mobius Digital Tools\\.claude\\worktrees\\multi-brand-bfcm-ads-plan-41209a\\docs\\bfcm-ice-and-gold\\ads\\out\\eb-14.png",
+     "story": null,
+     "headline": "Early Black Friday: free studs"
+    },
+    {
+     "id": "eb-15",
+     "feed": "C:\\Users\\wetzl\\OneDrive\\Apps\\Desktop\\Mobius Digital\\Mobius Digital Tools\\.claude\\worktrees\\multi-brand-bfcm-ads-plan-41209a\\docs\\bfcm-ice-and-gold\\ads\\out\\eb-15.png",
+     "story": null,
+     "headline": "Free $39 studs, orders over $125"
+    },
+    {
+     "id": "eb-16",
+     "feed": "C:\\Users\\wetzl\\OneDrive\\Apps\\Desktop\\Mobius Digital\\Mobius Digital Tools\\.claude\\worktrees\\multi-brand-bfcm-ads-plan-41209a\\docs\\bfcm-ice-and-gold\\ads\\out\\eb-16.png",
+     "story": null,
+     "headline": "Early Black Friday is on"
+    },
+    {
+     "id": "eb-17",
+     "feed": "C:\\Users\\wetzl\\OneDrive\\Apps\\Desktop\\Mobius Digital\\Mobius Digital Tools\\.claude\\worktrees\\multi-brand-bfcm-ads-plan-41209a\\docs\\bfcm-ice-and-gold\\ads\\out\\eb-17.png",
+     "story": null,
+     "headline": "Free studs on orders over $125"
+    },
+    {
+     "id": "eb-18",
+     "feed": "C:\\Users\\wetzl\\OneDrive\\Apps\\Desktop\\Mobius Digital\\Mobius Digital Tools\\.claude\\worktrees\\multi-brand-bfcm-ads-plan-41209a\\docs\\bfcm-ice-and-gold\\ads\\out\\eb-18.png",
+     "story": null,
+     "headline": "Early Black Friday: free studs"
+    },
+    {
+     "id": "eb-19",
+     "feed": "C:\\Users\\wetzl\\OneDrive\\Apps\\Desktop\\Mobius Digital\\Mobius Digital Tools\\.claude\\worktrees\\multi-brand-bfcm-ads-plan-41209a\\docs\\bfcm-ice-and-gold\\ads\\out\\eb-19.png",
+     "story": null,
+     "headline": "Free $39 studs, orders over $125"
+    },
+    {
+     "id": "eb-20",
+     "feed": "C:\\Users\\wetzl\\OneDrive\\Apps\\Desktop\\Mobius Digital\\Mobius Digital Tools\\.claude\\worktrees\\multi-brand-bfcm-ads-plan-41209a\\docs\\bfcm-ice-and-gold\\ads\\out\\eb-20.png",
+     "story": null,
+     "headline": "Early Black Friday is on"
+    },
+    {
+     "id": "eb-21",
+     "feed": "C:\\Users\\wetzl\\OneDrive\\Apps\\Desktop\\Mobius Digital\\Mobius Digital Tools\\.claude\\worktrees\\multi-brand-bfcm-ads-plan-41209a\\docs\\bfcm-ice-and-gold\\ads\\out\\eb-21.png",
+     "story": null,
+     "headline": "Free studs on orders over $125"
+    },
+    {
+     "id": "eb-22",
+     "feed": "C:\\Users\\wetzl\\OneDrive\\Apps\\Desktop\\Mobius Digital\\Mobius Digital Tools\\.claude\\worktrees\\multi-brand-bfcm-ads-plan-41209a\\docs\\bfcm-ice-and-gold\\ads\\out\\eb-22.png",
+     "story": null,
+     "headline": "Early Black Friday: free studs"
+    },
+    {
+     "id": "eb-23",
+     "feed": "C:\\Users\\wetzl\\OneDrive\\Apps\\Desktop\\Mobius Digital\\Mobius Digital Tools\\.claude\\worktrees\\multi-brand-bfcm-ads-plan-41209a\\docs\\bfcm-ice-and-gold\\ads\\out\\eb-23.png",
+     "story": null,
+     "headline": "Free $39 studs, orders over $125"
+    },
+    {
+     "id": "eb-24",
+     "feed": "C:\\Users\\wetzl\\OneDrive\\Apps\\Desktop\\Mobius Digital\\Mobius Digital Tools\\.claude\\worktrees\\multi-brand-bfcm-ads-plan-41209a\\docs\\bfcm-ice-and-gold\\ads\\out\\eb-24.png",
+     "story": null,
+     "headline": "Early Black Friday is on"
+    },
+    {
+     "id": "eb-25",
+     "feed": "C:\\Users\\wetzl\\OneDrive\\Apps\\Desktop\\Mobius Digital\\Mobius Digital Tools\\.claude\\worktrees\\multi-brand-bfcm-ads-plan-41209a\\docs\\bfcm-ice-and-gold\\ads\\out\\eb-25.png",
+     "story": null,
+     "headline": "Free studs on orders over $125"
+    },
+    {
+     "id": "eb-26",
+     "feed": "C:\\Users\\wetzl\\OneDrive\\Apps\\Desktop\\Mobius Digital\\Mobius Digital Tools\\.claude\\worktrees\\multi-brand-bfcm-ads-plan-41209a\\docs\\bfcm-ice-and-gold\\ads\\out\\eb-26.png",
+     "story": null,
+     "headline": "Early Black Friday: free studs"
+    },
+    {
+     "id": "eb-27",
+     "feed": "C:\\Users\\wetzl\\OneDrive\\Apps\\Desktop\\Mobius Digital\\Mobius Digital Tools\\.claude\\worktrees\\multi-brand-bfcm-ads-plan-41209a\\docs\\bfcm-ice-and-gold\\ads\\out\\eb-27.png",
+     "story": null,
+     "headline": "Free $39 studs, orders over $125"
+    },
+    {
+     "id": "eb-28",
+     "feed": "C:\\Users\\wetzl\\OneDrive\\Apps\\Desktop\\Mobius Digital\\Mobius Digital Tools\\.claude\\worktrees\\multi-brand-bfcm-ads-plan-41209a\\docs\\bfcm-ice-and-gold\\ads\\out\\eb-28.png",
+     "story": null,
+     "headline": "Early Black Friday is on"
+    }
+   ]
+  },
+  {
+   "phase": "Black Friday weekend",
+   "dates": "Fri Nov 27 to Mon Nov 30",
+   "approved": true,
+   "ads": [
+    {
+     "id": "bf-01",
+     "feed": "C:\\Users\\wetzl\\OneDrive\\Apps\\Desktop\\Mobius Digital\\Mobius Digital Tools\\.claude\\worktrees\\multi-brand-bfcm-ads-plan-41209a\\docs\\bfcm-ice-and-gold\\ads\\out\\card\\12-1 The ladder (bf-01).png",
+     "story": null,
+     "headline": "Black Friday: up to $100 off"
+    },
+    {
+     "id": "bf-02",
+     "feed": "C:\\Users\\wetzl\\OneDrive\\Apps\\Desktop\\Mobius Digital\\Mobius Digital Tools\\.claude\\worktrees\\multi-brand-bfcm-ads-plan-41209a\\docs\\bfcm-ice-and-gold\\ads\\out\\card\\12-2 Shopify cart (bf-02).png",
+     "story": null,
+     "headline": "Spend $300, save $100 + studs"
+    },
+    {
+     "id": "bf-03",
+     "feed": "C:\\Users\\wetzl\\OneDrive\\Apps\\Desktop\\Mobius Digital\\Mobius Digital Tools\\.claude\\worktrees\\multi-brand-bfcm-ads-plan-41209a\\docs\\bfcm-ice-and-gold\\ads\\out\\card\\12-3 iMessage (bf-03).png",
+     "story": null,
+     "headline": "Spend $200, save $60 + studs"
+    },
+    {
+     "id": "bf-04",
+     "feed": "C:\\Users\\wetzl\\OneDrive\\Apps\\Desktop\\Mobius Digital\\Mobius Digital Tools\\.claude\\worktrees\\multi-brand-bfcm-ads-plan-41209a\\docs\\bfcm-ice-and-gold\\ads\\out\\card\\12-4 Real DM reply (bf-04).png",
+     "story": null,
+     "headline": "Up to $100 off + free studs"
+    },
+    {
+     "id": "bf-05",
+     "feed": "C:\\Users\\wetzl\\OneDrive\\Apps\\Desktop\\Mobius Digital\\Mobius Digital Tools\\.claude\\worktrees\\multi-brand-bfcm-ads-plan-41209a\\docs\\bfcm-ice-and-gold\\ads\\out\\card\\12-5 Notes app (bf-05).png",
+     "story": null,
+     "headline": "Black Friday: up to $100 off"
+    },
+    {
+     "id": "bf-06",
+     "feed": "C:\\Users\\wetzl\\OneDrive\\Apps\\Desktop\\Mobius Digital\\Mobius Digital Tools\\.claude\\worktrees\\multi-brand-bfcm-ads-plan-41209a\\docs\\bfcm-ice-and-gold\\ads\\out\\card\\12-6 Receipt (bf-06).png",
+     "story": null,
+     "headline": "Spend $300, save $100 + studs"
+    },
+    {
+     "id": "bf-07",
+     "feed": "C:\\Users\\wetzl\\OneDrive\\Apps\\Desktop\\Mobius Digital\\Mobius Digital Tools\\.claude\\worktrees\\multi-brand-bfcm-ads-plan-41209a\\docs\\bfcm-ice-and-gold\\ads\\out\\card\\12-7 Google search (bf-07).png",
+     "story": null,
+     "headline": "Spend $200, save $60 + studs"
+    },
+    {
+     "id": "bf-08",
+     "feed": "C:\\Users\\wetzl\\OneDrive\\Apps\\Desktop\\Mobius Digital\\Mobius Digital Tools\\.claude\\worktrees\\multi-brand-bfcm-ads-plan-41209a\\docs\\bfcm-ice-and-gold\\ads\\out\\card\\12-8 Comparison chart (bf-08).png",
+     "story": null,
+     "headline": "Up to $100 off + free studs"
+    },
+    {
+     "id": "bf-09",
+     "feed": "C:\\Users\\wetzl\\OneDrive\\Apps\\Desktop\\Mobius Digital\\Mobius Digital Tools\\.claude\\worktrees\\multi-brand-bfcm-ads-plan-41209a\\docs\\bfcm-ice-and-gold\\ads\\out\\card\\12-9 Internal email (bf-09).png",
+     "story": null,
+     "headline": "Black Friday: up to $100 off"
+    },
+    {
+     "id": "bf-10",
+     "feed": "C:\\Users\\wetzl\\OneDrive\\Apps\\Desktop\\Mobius Digital\\Mobius Digital Tools\\.claude\\worktrees\\multi-brand-bfcm-ads-plan-41209a\\docs\\bfcm-ice-and-gold\\ads\\out\\card\\12-10 Review card (bf-10).png",
+     "story": null,
+     "headline": "Spend $300, save $100 + studs"
+    },
+    {
+     "id": "bf-11",
+     "feed": "C:\\Users\\wetzl\\OneDrive\\Apps\\Desktop\\Mobius Digital\\Mobius Digital Tools\\.claude\\worktrees\\multi-brand-bfcm-ads-plan-41209a\\docs\\bfcm-ice-and-gold\\ads\\out\\card\\12-11 Pick your rung (bf-11).png",
+     "story": null,
+     "headline": "Spend $200, save $60 + studs"
+    },
+    {
+     "id": "bf-12",
+     "feed": "C:\\Users\\wetzl\\OneDrive\\Apps\\Desktop\\Mobius Digital\\Mobius Digital Tools\\.claude\\worktrees\\multi-brand-bfcm-ads-plan-41209a\\docs\\bfcm-ice-and-gold\\ads\\out\\card\\12-12 Value stack (bf-12).png",
+     "story": null,
+     "headline": "Up to $100 off + free studs"
+    },
+    {
+     "id": "bf-13",
+     "feed": "C:\\Users\\wetzl\\OneDrive\\Apps\\Desktop\\Mobius Digital\\Mobius Digital Tools\\.claude\\worktrees\\multi-brand-bfcm-ads-plan-41209a\\docs\\bfcm-ice-and-gold\\ads\\out\\card\\12-14 Spec sheet (bf-13).png",
+     "story": null,
+     "headline": "Black Friday: up to $100 off"
+    },
+    {
+     "id": "bf-14",
+     "feed": "C:\\Users\\wetzl\\OneDrive\\Apps\\Desktop\\Mobius Digital\\Mobius Digital Tools\\.claude\\worktrees\\multi-brand-bfcm-ads-plan-41209a\\docs\\bfcm-ice-and-gold\\ads\\out\\card\\12-15 Tray still (bf-14).png",
+     "story": null,
+     "headline": "Spend $300, save $100 + studs"
+    },
+    {
+     "id": "bf-15",
+     "feed": "C:\\Users\\wetzl\\OneDrive\\Apps\\Desktop\\Mobius Digital\\Mobius Digital Tools\\.claude\\worktrees\\multi-brand-bfcm-ads-plan-41209a\\docs\\bfcm-ice-and-gold\\ads\\out\\card\\12-13 Real woman + 3 callouts (bf-15).png",
+     "story": null,
+     "headline": "Spend $200, save $60 + studs"
+    },
+    {
+     "id": "bf-16",
+     "feed": "C:\\Users\\wetzl\\OneDrive\\Apps\\Desktop\\Mobius Digital\\Mobius Digital Tools\\.claude\\worktrees\\multi-brand-bfcm-ads-plan-41209a\\docs\\bfcm-ice-and-gold\\ads\\out\\card\\12-16 Macro (bf-16).png",
+     "story": null,
+     "headline": "Up to $100 off + free studs"
+    },
+    {
+     "id": "bf-17",
+     "feed": "C:\\Users\\wetzl\\OneDrive\\Apps\\Desktop\\Mobius Digital\\Mobius Digital Tools\\.claude\\worktrees\\multi-brand-bfcm-ads-plan-41209a\\docs\\bfcm-ice-and-gold\\ads\\out\\card\\12-17 Collar still (bf-17).png",
+     "story": null,
+     "headline": "Black Friday: up to $100 off"
+    },
+    {
+     "id": "bf-18",
+     "feed": "C:\\Users\\wetzl\\OneDrive\\Apps\\Desktop\\Mobius Digital\\Mobius Digital Tools\\.claude\\worktrees\\multi-brand-bfcm-ads-plan-41209a\\docs\\bfcm-ice-and-gold\\ads\\out\\card\\12-18 Two sets (bf-18).png",
+     "story": null,
+     "headline": "Spend $300, save $100 + studs"
+    },
+    {
+     "id": "bf-19",
+     "feed": "C:\\Users\\wetzl\\OneDrive\\Apps\\Desktop\\Mobius Digital\\Mobius Digital Tools\\.claude\\worktrees\\multi-brand-bfcm-ads-plan-41209a\\docs\\bfcm-ice-and-gold\\ads\\out\\card\\12-19 Clasp cut-away (bf-19).png",
+     "story": null,
+     "headline": "Spend $200, save $60 + studs"
+    },
+    {
+     "id": "bf-20",
+     "feed": "C:\\Users\\wetzl\\OneDrive\\Apps\\Desktop\\Mobius Digital\\Mobius Digital Tools\\.claude\\worktrees\\multi-brand-bfcm-ads-plan-41209a\\docs\\bfcm-ice-and-gold\\ads\\out\\card\\12-20 Gift tags (bf-20).png",
+     "story": null,
+     "headline": "Up to $100 off + free studs"
+    },
+    {
+     "id": "bf-21",
+     "feed": "C:\\Users\\wetzl\\OneDrive\\Apps\\Desktop\\Mobius Digital\\Mobius Digital Tools\\.claude\\worktrees\\multi-brand-bfcm-ads-plan-41209a\\docs\\bfcm-ice-and-gold\\ads\\out\\card\\12-21 Magazine cover (bf-21).png",
+     "story": null,
+     "headline": "Black Friday: up to $100 off"
+    },
+    {
+     "id": "bf-22",
+     "feed": "C:\\Users\\wetzl\\OneDrive\\Apps\\Desktop\\Mobius Digital\\Mobius Digital Tools\\.claude\\worktrees\\multi-brand-bfcm-ads-plan-41209a\\docs\\bfcm-ice-and-gold\\ads\\out\\card\\12-22 Wedding invitation (bf-22).png",
+     "story": null,
+     "headline": "Spend $300, save $100 + studs"
+    },
+    {
+     "id": "bf-23",
+     "feed": "C:\\Users\\wetzl\\OneDrive\\Apps\\Desktop\\Mobius Digital\\Mobius Digital Tools\\.claude\\worktrees\\multi-brand-bfcm-ads-plan-41209a\\docs\\bfcm-ice-and-gold\\ads\\out\\card\\12-23 Vanity mirror (bf-23).png",
+     "story": null,
+     "headline": "Spend $200, save $60 + studs"
+    },
+    {
+     "id": "bf-24",
+     "feed": "C:\\Users\\wetzl\\OneDrive\\Apps\\Desktop\\Mobius Digital\\Mobius Digital Tools\\.claude\\worktrees\\multi-brand-bfcm-ads-plan-41209a\\docs\\bfcm-ice-and-gold\\ads\\out\\card\\12-24 Tree ornaments (bf-24).png",
+     "story": null,
+     "headline": "Up to $100 off + free studs"
+    },
+    {
+     "id": "bf-25",
+     "feed": "C:\\Users\\wetzl\\OneDrive\\Apps\\Desktop\\Mobius Digital\\Mobius Digital Tools\\.claude\\worktrees\\multi-brand-bfcm-ads-plan-41209a\\docs\\bfcm-ice-and-gold\\ads\\out\\card\\12-25 Packed suitcase (bf-25).png",
+     "story": null,
+     "headline": "Black Friday: up to $100 off"
+    }
+   ]
+  },
+  {
+   "phase": "Cyber Monday",
+   "dates": "Mon Nov 30",
+   "approved": true,
+   "ads": [
+    {
+     "id": "cm-01",
+     "feed": "C:\\Users\\wetzl\\OneDrive\\Apps\\Desktop\\Mobius Digital\\Mobius Digital Tools\\.claude\\worktrees\\multi-brand-bfcm-ads-plan-41209a\\docs\\bfcm-ice-and-gold\\ads\\out\\cm-01.png",
+     "story": null,
+     "headline": "Cyber Monday: up to $100 off"
+    },
+    {
+     "id": "cm-02",
+     "feed": "C:\\Users\\wetzl\\OneDrive\\Apps\\Desktop\\Mobius Digital\\Mobius Digital Tools\\.claude\\worktrees\\multi-brand-bfcm-ads-plan-41209a\\docs\\bfcm-ice-and-gold\\ads\\out\\cm-02.png",
+     "story": null,
+     "headline": "Last day: up to $100 off"
+    },
+    {
+     "id": "cm-03",
+     "feed": "C:\\Users\\wetzl\\OneDrive\\Apps\\Desktop\\Mobius Digital\\Mobius Digital Tools\\.claude\\worktrees\\multi-brand-bfcm-ads-plan-41209a\\docs\\bfcm-ice-and-gold\\ads\\out\\cm-03.png",
+     "story": null,
+     "headline": "Ends 11:59 PM: up to $100 off"
+    },
+    {
+     "id": "cm-04",
+     "feed": "C:\\Users\\wetzl\\OneDrive\\Apps\\Desktop\\Mobius Digital\\Mobius Digital Tools\\.claude\\worktrees\\multi-brand-bfcm-ads-plan-41209a\\docs\\bfcm-ice-and-gold\\ads\\out\\cm-04.png",
+     "story": null,
+     "headline": "Cyber Monday: up to $100 off"
+    },
+    {
+     "id": "cm-05",
+     "feed": "C:\\Users\\wetzl\\OneDrive\\Apps\\Desktop\\Mobius Digital\\Mobius Digital Tools\\.claude\\worktrees\\multi-brand-bfcm-ads-plan-41209a\\docs\\bfcm-ice-and-gold\\ads\\out\\cm-05.png",
+     "story": null,
+     "headline": "Last day: up to $100 off"
+    }
+   ]
+  },
+  {
+   "phase": "Gifting",
+   "dates": "Fri Dec 4 to Fri Dec 18",
+   "approved": true,
+   "ads": [
+    {
+     "id": "g-04",
+     "feed": "C:\\Users\\wetzl\\OneDrive\\Apps\\Desktop\\Mobius Digital\\Mobius Digital Tools\\.claude\\worktrees\\multi-brand-bfcm-ads-plan-41209a\\docs\\bfcm-ice-and-gold\\ads\\out\\g-04.png",
+     "story": null,
+     "headline": "Order by Dec 18 for Christmas"
+    },
+    {
+     "id": "g-05",
+     "feed": "C:\\Users\\wetzl\\OneDrive\\Apps\\Desktop\\Mobius Digital\\Mobius Digital Tools\\.claude\\worktrees\\multi-brand-bfcm-ads-plan-41209a\\docs\\bfcm-ice-and-gold\\ads\\out\\g-05.png",
+     "story": null,
+     "headline": "Christmas gifts, order by Dec 18"
+    },
+    {
+     "id": "g-06",
+     "feed": "C:\\Users\\wetzl\\OneDrive\\Apps\\Desktop\\Mobius Digital\\Mobius Digital Tools\\.claude\\worktrees\\multi-brand-bfcm-ads-plan-41209a\\docs\\bfcm-ice-and-gold\\ads\\out\\g-06.png",
+     "story": null,
+     "headline": "Under the tree by Dec 24"
+    },
+    {
+     "id": "g-07",
+     "feed": "C:\\Users\\wetzl\\OneDrive\\Apps\\Desktop\\Mobius Digital\\Mobius Digital Tools\\.claude\\worktrees\\multi-brand-bfcm-ads-plan-41209a\\docs\\bfcm-ice-and-gold\\ads\\out\\g-07.png",
+     "story": null,
+     "headline": "Order by Dec 18 for Christmas"
+    },
+    {
+     "id": "g-08",
+     "feed": "C:\\Users\\wetzl\\OneDrive\\Apps\\Desktop\\Mobius Digital\\Mobius Digital Tools\\.claude\\worktrees\\multi-brand-bfcm-ads-plan-41209a\\docs\\bfcm-ice-and-gold\\ads\\out\\g-08.png",
+     "story": null,
+     "headline": "Christmas gifts, order by Dec 18"
+    },
+    {
+     "id": "g-09",
+     "feed": "C:\\Users\\wetzl\\OneDrive\\Apps\\Desktop\\Mobius Digital\\Mobius Digital Tools\\.claude\\worktrees\\multi-brand-bfcm-ads-plan-41209a\\docs\\bfcm-ice-and-gold\\ads\\out\\g-09.png",
+     "story": null,
+     "headline": "Under the tree by Dec 24"
+    },
+    {
+     "id": "g-10",
+     "feed": "C:\\Users\\wetzl\\OneDrive\\Apps\\Desktop\\Mobius Digital\\Mobius Digital Tools\\.claude\\worktrees\\multi-brand-bfcm-ads-plan-41209a\\docs\\bfcm-ice-and-gold\\ads\\out\\g-10.png",
+     "story": null,
+     "headline": "Order by Dec 18 for Christmas"
+    },
+    {
+     "id": "g-12",
+     "feed": "C:\\Users\\wetzl\\OneDrive\\Apps\\Desktop\\Mobius Digital\\Mobius Digital Tools\\.claude\\worktrees\\multi-brand-bfcm-ads-plan-41209a\\docs\\bfcm-ice-and-gold\\ads\\out\\g-12.png",
+     "story": null,
+     "headline": "Christmas gifts, order by Dec 18"
+    },
+    {
+     "id": "g-13",
+     "feed": "C:\\Users\\wetzl\\OneDrive\\Apps\\Desktop\\Mobius Digital\\Mobius Digital Tools\\.claude\\worktrees\\multi-brand-bfcm-ads-plan-41209a\\docs\\bfcm-ice-and-gold\\ads\\out\\g-13.png",
+     "story": null,
+     "headline": "Under the tree by Dec 24"
+    },
+    {
+     "id": "g-15",
+     "feed": "C:\\Users\\wetzl\\OneDrive\\Apps\\Desktop\\Mobius Digital\\Mobius Digital Tools\\.claude\\worktrees\\multi-brand-bfcm-ads-plan-41209a\\docs\\bfcm-ice-and-gold\\ads\\out\\g-15.png",
+     "story": null,
+     "headline": "Order by Dec 18 for Christmas"
+    },
+    {
+     "id": "g-16",
+     "feed": "C:\\Users\\wetzl\\OneDrive\\Apps\\Desktop\\Mobius Digital\\Mobius Digital Tools\\.claude\\worktrees\\multi-brand-bfcm-ads-plan-41209a\\docs\\bfcm-ice-and-gold\\ads\\out\\g-16.png",
+     "story": null,
+     "headline": "Christmas gifts, order by Dec 18"
+    },
+    {
+     "id": "g-17",
+     "feed": "C:\\Users\\wetzl\\OneDrive\\Apps\\Desktop\\Mobius Digital\\Mobius Digital Tools\\.claude\\worktrees\\multi-brand-bfcm-ads-plan-41209a\\docs\\bfcm-ice-and-gold\\ads\\out\\g-17.png",
+     "story": null,
+     "headline": "Under the tree by Dec 24"
+    },
+    {
+     "id": "g-18",
+     "feed": "C:\\Users\\wetzl\\OneDrive\\Apps\\Desktop\\Mobius Digital\\Mobius Digital Tools\\.claude\\worktrees\\multi-brand-bfcm-ads-plan-41209a\\docs\\bfcm-ice-and-gold\\ads\\out\\g-18.png",
+     "story": null,
+     "headline": "Order by Dec 18 for Christmas"
+    },
+    {
+     "id": "g-19",
+     "feed": "C:\\Users\\wetzl\\OneDrive\\Apps\\Desktop\\Mobius Digital\\Mobius Digital Tools\\.claude\\worktrees\\multi-brand-bfcm-ads-plan-41209a\\docs\\bfcm-ice-and-gold\\ads\\out\\g-19.png",
+     "story": null,
+     "headline": "Christmas gifts, order by Dec 18"
+    },
+    {
+     "id": "g-20",
+     "feed": "C:\\Users\\wetzl\\OneDrive\\Apps\\Desktop\\Mobius Digital\\Mobius Digital Tools\\.claude\\worktrees\\multi-brand-bfcm-ads-plan-41209a\\docs\\bfcm-ice-and-gold\\ads\\out\\g-20.png",
+     "story": null,
+     "headline": "Under the tree by Dec 24"
+    }
+   ]
+  },
+  {
+   "phase": "Gift cards",
+   "dates": "Sat Dec 19 to Thu Dec 24",
+   "approved": true,
+   "ads": [
+    {
+     "id": "gc-01",
+     "feed": "C:\\Users\\wetzl\\OneDrive\\Apps\\Desktop\\Mobius Digital\\Mobius Digital Tools\\.claude\\worktrees\\multi-brand-bfcm-ads-plan-41209a\\docs\\bfcm-ice-and-gold\\ads\\out\\gc-01.png",
+     "story": null,
+     "headline": "Gift card by email in minutes"
+    },
+    {
+     "id": "gc-02",
+     "feed": "C:\\Users\\wetzl\\OneDrive\\Apps\\Desktop\\Mobius Digital\\Mobius Digital Tools\\.claude\\worktrees\\multi-brand-bfcm-ads-plan-41209a\\docs\\bfcm-ice-and-gold\\ads\\out\\gc-02.png",
+     "story": null,
+     "headline": "Missed the cutoff? Gift card."
+    },
+    {
+     "id": "gc-03",
+     "feed": "C:\\Users\\wetzl\\OneDrive\\Apps\\Desktop\\Mobius Digital\\Mobius Digital Tools\\.claude\\worktrees\\multi-brand-bfcm-ads-plan-41209a\\docs\\bfcm-ice-and-gold\\ads\\out\\gc-03.png",
+     "story": null,
+     "headline": "A gift card in her inbox tonight"
+    },
+    {
+     "id": "gc-04",
+     "feed": "C:\\Users\\wetzl\\OneDrive\\Apps\\Desktop\\Mobius Digital\\Mobius Digital Tools\\.claude\\worktrees\\multi-brand-bfcm-ads-plan-41209a\\docs\\bfcm-ice-and-gold\\ads\\out\\gc-04.png",
+     "story": null,
+     "headline": "Gift card by email in minutes"
+    },
+    {
+     "id": "gc-05",
+     "feed": "C:\\Users\\wetzl\\OneDrive\\Apps\\Desktop\\Mobius Digital\\Mobius Digital Tools\\.claude\\worktrees\\multi-brand-bfcm-ads-plan-41209a\\docs\\bfcm-ice-and-gold\\ads\\out\\gc-05.png",
+     "story": null,
+     "headline": "Missed the cutoff? Gift card."
+    }
+   ]
+  },
+  {
+   "phase": "Valentine's",
+   "dates": "Thu Jan 14 to Sun Feb 7",
+   "approved": true,
+   "ads": [
+    {
+     "id": "v-01",
+     "feed": "C:\\Users\\wetzl\\OneDrive\\Apps\\Desktop\\Mobius Digital\\Mobius Digital Tools\\.claude\\worktrees\\multi-brand-bfcm-ads-plan-41209a\\docs\\bfcm-ice-and-gold\\ads\\out\\v-01.png",
+     "story": null,
+     "headline": "Order by Feb 9 for Valentine's"
+    },
+    {
+     "id": "v-02",
+     "feed": "C:\\Users\\wetzl\\OneDrive\\Apps\\Desktop\\Mobius Digital\\Mobius Digital Tools\\.claude\\worktrees\\multi-brand-bfcm-ads-plan-41209a\\docs\\bfcm-ice-and-gold\\ads\\out\\v-02.png",
+     "story": null,
+     "headline": "Valentine's: order by Feb 9"
+    },
+    {
+     "id": "v-04",
+     "feed": "C:\\Users\\wetzl\\OneDrive\\Apps\\Desktop\\Mobius Digital\\Mobius Digital Tools\\.claude\\worktrees\\multi-brand-bfcm-ads-plan-41209a\\docs\\bfcm-ice-and-gold\\ads\\out\\v-04.png",
+     "story": null,
+     "headline": "Order by Feb 9 for Valentine's"
+    },
+    {
+     "id": "v-05",
+     "feed": "C:\\Users\\wetzl\\OneDrive\\Apps\\Desktop\\Mobius Digital\\Mobius Digital Tools\\.claude\\worktrees\\multi-brand-bfcm-ads-plan-41209a\\docs\\bfcm-ice-and-gold\\ads\\out\\v-05.png",
+     "story": null,
+     "headline": "Valentine's: order by Feb 9"
+    },
+    {
+     "id": "v-08",
+     "feed": "C:\\Users\\wetzl\\OneDrive\\Apps\\Desktop\\Mobius Digital\\Mobius Digital Tools\\.claude\\worktrees\\multi-brand-bfcm-ads-plan-41209a\\docs\\bfcm-ice-and-gold\\ads\\out\\v-08.png",
+     "story": null,
+     "headline": "Gift wrapped, there by Feb 14"
+    },
+    {
+     "id": "v-09",
+     "feed": "C:\\Users\\wetzl\\OneDrive\\Apps\\Desktop\\Mobius Digital\\Mobius Digital Tools\\.claude\\worktrees\\multi-brand-bfcm-ads-plan-41209a\\docs\\bfcm-ice-and-gold\\ads\\out\\v-09.png",
+     "story": null,
+     "headline": "Order by Feb 9 for Valentine's"
+    },
+    {
+     "id": "v-10",
+     "feed": "C:\\Users\\wetzl\\OneDrive\\Apps\\Desktop\\Mobius Digital\\Mobius Digital Tools\\.claude\\worktrees\\multi-brand-bfcm-ads-plan-41209a\\docs\\bfcm-ice-and-gold\\ads\\out\\v-10.png",
+     "story": null,
+     "headline": "Valentine's: order by Feb 9"
+    }
+   ]
+  }
+ ]
+}

@@ -44,17 +44,17 @@ def built(key):
 
 
 PH = [
-    ('eb', 'Early Black Friday (Early Bird)', 'Mon Nov 2 to Wed Nov 25', 'Free 6mm studs ($39) on any order over $125', 'you',
+    ('eb', 'Early Black Friday (Early Bird)', 'Mon Nov 2 to Wed Nov 25', 'Free 6mm studs ($39) on any order over $125', 'ok',
      'Loads for Mon Nov 2. All 24 re-dressed today: the nine Studio ads lost the shared black pill and each got its own EARLY BLACK FRIDAY lettering and deal line; the 15 code ads now say EARLY BLACK FRIDAY big. Four typography ads added (NEW): the lettering is the idea. 28 total for 3.5 weeks. Nothing cut here.', eb),
     ('bf', 'Black Friday weekend', 'Thu Nov 26 password page, Fri Nov 27 to Mon Nov 30', 'Spend $100 save $25, $200 save $60 + free studs, $300 save $100 + free studs', 'ok',
      'You approved all 25 on Oct 19. Untouched. bf-04 still carries placeholder DM words until Fela sends a real one.', bf),
-    ('cm', 'Cyber Monday last call', 'Mon Nov 30', 'Same tiers, ends 11:59 PM', 'you',
+    ('cm', 'Cyber Monday last call', 'Mon Nov 30', 'Same tiers, ends 11:59 PM', 'ok',
      'Checked at full size, nothing changed, nothing killed.', built('cm')),
-    ('gifting', 'Gifting', 'Fri Dec 4 to Fri Dec 18', 'Full price, order by Dec 18, gift wrap $19.99 at checkout', 'you',
+    ('gifting', 'Gifting', 'Fri Dec 4 to Fri Dec 18', 'Full price, order by Dec 18, gift wrap $19.99 at checkout', 'ok',
      '15 left of 20. Cut today: g-11 gift wrap page (an ad for a $19.99 add-on, no gold) and g-14 tracking screen (a map pin, no product). g-01 to g-03 wait on Fela naming the her, him and pair sets.', built('gifting')),
-    ('gc', 'Gift cards', 'Sat Dec 19 to Thu Dec 24', 'Gift card by email in minutes', 'you',
+    ('gc', 'Gift cards', 'Sat Dec 19 to Thu Dec 24', 'Gift card by email in minutes', 'ok',
      'Drafts. The site sells no gift card yet, Fela has to switch it on. Amounts $100, $150, $250 are my guess.', built('gc')),
-    ('vday', "Valentine's", 'Thu Jan 14 to Sun Feb 7', 'Full price, order by Feb 9 (proposal to Fela)', 'you',
+    ('vday', "Valentine's", 'Thu Jan 14 to Sun Feb 7', 'Full price, order by Feb 9 (proposal to Fela)', 'ok',
      '7 left of 10. Cut today: v-06 shipping label (the product is a sliver) and v-07 quote poster (no product, no offer). v-03 waits on the pair set.', built('vday')),
 ]
 data = [dict(key=k, title=t, when=w, offer=o, st=s, note=n, ads=a) for k, t, w, o, s, n, a in PH]
@@ -108,7 +108,7 @@ h1{font-family:var(--display);font-size:40px;line-height:1;margin:4px 0 6px;text
 <main>
 <div class="eyebrow">Ice &amp; Gold · BFCM 2026</div>
 <h1>Ice &amp; Gold Season Ads</h1>
-<p class="sub">Gold NEW = built today. Blue CHANGED = re-dressed today on your bar (EARLY BLACK FRIDAY big, deal first). Four weak ads were cut, named in the phase notes. Tap an ad once = YES. Tap again = KILL. A third tap clears it. Hold to see it big. Your taps save on their own and I read them back. Early Bird first: it loads for Mon Nov 2.</p>
+<p class="sub">Every phase approved by Cole on Oct 29 (BF on Oct 19). Gold NEW = built Oct 28, blue CHANGED = re-dressed Oct 28. Fela's open items (set names g-01 to g-03 and v-03, gift cards on site, real DM for bf-04) stay open. Tap an ad once = YES. Tap again = KILL. A third tap clears it. Hold to see it big. Your taps save on their own and I read them back. Early Bird first: it loads for Mon Nov 2.</p>
 <div class="next" id="next"></div>
 <div id="phases"></div>
 </main>
