@@ -19,6 +19,12 @@
 /* the store theme styles headings, lists and fields: take them back inside the page */
 .gdg h1,.gdg h2,.gdg h3,.gdg h4,.gdg p,.gdg li,.gdg figcaption{color:inherit; font-family:var(--sans)}
 .gdg ul,.gdg ol{margin-left:0}
+.gdg p.gdg-ghost{color:transparent}
+.gdg img.gdg-logo{display:none}
+.gdg img{background:none; border-radius:0}
+.gdg input.gdg-input{min-height:56px; font:500 18px/1.2 var(--sans); color:var(--ink); background:var(--cream); border:2px solid transparent; border-radius:14px; padding:0 16px; box-shadow:none; margin:0}
+.gdg input.gdg-input:focus{outline:none; border-color:var(--orange); background:var(--white)}
+.gdg .gdg-link input{border:0; border-radius:0; box-shadow:none; margin:0; min-height:0}
 .gdg figure{margin:0}
 .gdg img{max-width:100%; display:block}
 .gdg-wrap{max-width:1120px; margin:0 auto; padding-left:max(16px, env(safe-area-inset-left, 0px)); padding-right:max(16px, env(safe-area-inset-right, 0px))}
@@ -36,10 +42,10 @@
 
 /* hero */
 .gdg-hero{position:relative; background:var(--orange) url(img/splat.webp) center/520px repeat; color:var(--white); overflow:hidden; padding-block:18px 28px}
-.gdg-top{display:flex; justify-content:space-between; align-items:center; gap:12px; position:relative; z-index:3}
-.gdg-logo{width:132px; height:auto}
+.gdg-top{position:absolute; top:14px; right:max(16px, env(safe-area-inset-right, 0px)); z-index:3}
+.gdg-logo{display:none}
 .gdg-left{font-weight:700; font-size:12px; letter-spacing:.14em; text-transform:uppercase; background:var(--ink); color:var(--white); border-radius:999px; padding:7px 12px; white-space:nowrap}
-.gdg-stage{position:relative; margin-top:6px}
+.gdg-stage{position:relative; margin-top:0}
 .gdg-ghost{position:absolute; left:50%; top:4px; transform:translateX(-50%); z-index:0; margin:0; white-space:nowrap; font-weight:900; font-size:clamp(96px, 31vw, 260px); line-height:.82; letter-spacing:-.03em; text-transform:uppercase; color:transparent; -webkit-text-stroke:2px rgba(255,255,255,.75); pointer-events:none}
 .gdg-ghost span{display:block}
 .gdg-guy{position:relative; z-index:1; width:auto; height:min(56vw, 280px); margin:36px auto 0; filter:drop-shadow(0 22px 24px rgba(0,0,0,.28)); -webkit-mask:linear-gradient(#000 78%, transparent); mask:linear-gradient(#000 78%, transparent)}

@@ -26,5 +26,5 @@ open(os.path.join(T, 'sections', 'gd-giveaway.liquid'), 'w', encoding='utf-8', n
 json.dump({"sections": {"main": {"type": "gd-giveaway", "settings": {"list": "XJZRZB", "ends": "2026-11-16T23:59:59-08:00"}}}, "order": ["main"]},
           open(os.path.join(T, 'templates', 'page.giveaway.json'), 'w', encoding='utf-8', newline='\n'), indent=2)
 for f in os.listdir(os.path.join(H, 'img')):
-  if f.endswith('.webp'): shutil.copy(os.path.join(H, 'img', f), os.path.join(T, 'assets', 'gd-gw-' + f))
+  if f.endswith(('.webp', '.jpg')): shutil.copy(os.path.join(H, 'img', f), os.path.join(T, 'assets', 'gd-gw-' + f))
 print('ok', len(liquid), 'chars')

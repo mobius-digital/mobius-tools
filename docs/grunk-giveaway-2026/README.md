@@ -34,3 +34,8 @@ Photo library names come from _build/dc_index.json (Grunk's Den Caddy photo fold
 - Cole chose "add to live theme": section, template and 10 gd-gw-* assets pushed to the live theme #174641217729 with --only + --nodelete + --allow-live (live theme still 72 sections / 58 templates after). These files will show up in Grunk's GitHub (grunk-dolfer/main) as new files.
 - Page 164975935681 set to template "giveaway" and Visible. https://grunkdolfer.com/pages/giveaway returns 200 with list XJZRZB.
 - Test entry removed from the list (0 entrants at launch). The theme copy #180957151425 is unused and can be deleted.
+
+## Live check 2026-10-29 (fixes pushed to live theme, section file only + share image asset)
+- Store CSS fights: outlined GIVE/AWAY went solid white, in-hero logo showed huge, fields lost their rounded style. All scoped back inside the section.
+- Phone (375x812): "I'm in" now ends at 808px, on the first screen under Grunk's 111px header (days-left pill floats, duplicate logo hidden).
+- Share preview still shows the store default (Favcon.webp): snippets/doc-head-social.liquid uses page_image, which pages don't get from content. Fixing it means editing that existing theme file (not done). assets/gd-gw-share.jpg (1200x630) is ready; the page content holds an <img> of it (not rendered by the giveaway template).
