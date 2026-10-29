@@ -22,3 +22,10 @@ What is Grunk's own: orange #E05A25 (site bar), the script GrunkDolfer logo, Jos
 | Whiskey | dc-33e4292a | Photo library: "Whiskey Cooler Caddy" (no store page) |
 | Black | dc-3ebe83df | Photo library: "Black Cooler Caddy" (no store page) |
 Photo library names come from _build/dc_index.json (Grunk's Den Caddy photo folders). Store also lists Grunk Fathers, Chunkman, Smashters Den Caddy, all sold out, no straight-on photo.
+
+## Store status (2026-10-29)
+- Klaviyo list "Den Caddy Giveaway 2026" = XJZRZB, single opt-in. Test entry cole+gdtest@ landed SUBSCRIBED with gdg_code.
+- Theme copy "Copy of grunk-dolfer/main [symmetry]" #180957151425 holds the section, template and 10 gd-gw-* assets (pushed with --only + --nodelete; copy still has 72 sections / 58 templates).
+- Page "Den Caddy Giveaway" (id 164975935681), handle giveaway, HIDDEN, template still Default (the picker only lists the live theme's templates).
+- Preview: https://grunkdolfer.com/pages/contact-us?view=giveaway&preview_theme_id=180957151425
+- The live theme is GitHub-connected (grunk-dolfer/main) and Grunk's developer works in branches there.

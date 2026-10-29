@@ -13,6 +13,10 @@
   font-family:var(--sans); font-size:17px; line-height:1.45; -webkit-font-smoothing:antialiased; overflow-x:clip;
 }
 .gdg *{box-sizing:border-box}
+/* the store theme styles headings, lists and fields: take them back inside the page */
+.gdg h1,.gdg h2,.gdg h3,.gdg h4,.gdg p,.gdg li,.gdg figcaption{color:inherit; font-family:var(--sans)}
+.gdg ul,.gdg ol{margin-left:0}
+.gdg figure{margin:0}
 .gdg img{max-width:100%; display:block}
 .gdg-wrap{max-width:1120px; margin:0 auto; padding-left:max(16px, env(safe-area-inset-left, 0px)); padding-right:max(16px, env(safe-area-inset-right, 0px))}
 .gdg-h{font-weight:900; text-transform:uppercase; line-height:.92; letter-spacing:-.02em; margin:0; text-wrap:balance}
