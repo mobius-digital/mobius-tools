@@ -9,7 +9,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.join(HERE, 'out')
 FOLDER = {'gift': 'gift'}
 ORDER = ['ebf', 'bf', 'cm', 'gift', 'gc', 'rb']
-DEADLINE = {'ebf': 'Needs your yes by Sat Oct 31 (loads Sun night, live Mon Nov 2)', 'bf': 'Needs your yes by Fri Nov 13',
+DEADLINE = {'ebf': 'Needs your yes by Sat Oct 31 (live Sun Nov 1)', 'bf': 'Needs your yes by Fri Nov 13',
             'cm': 'Needs your yes by Fri Nov 13', 'gift': 'Needs your yes by Fri Nov 27', 'gc': 'Needs your yes by Thu Dec 10',
             'rb': 'Needs your yes by Tue Dec 15'}
 
@@ -89,7 +89,7 @@ function pending(p){ return p.ads.filter(a => !calls[a.id]).length; }
 function renderNext(){
   const ol = document.getElementById('next'); ol.innerHTML = '';
   DATA.forEach(p => { const n = pending(p); if (!n) return; const li = document.createElement('li'); li.innerHTML = '<strong>' + p.title.split(':')[0] + '</strong> (' + n + ' to call): ' + p.deadline; ol.appendChild(li); });
-  if (!ol.children.length) ol.innerHTML = '<li>Nothing waiting on you. Early Black Friday loads Sun night Nov 1 and the rest on their dates.</li>';
+  if (!ol.children.length) ol.innerHTML = '<li>Nothing waiting on you. Early Black Friday goes live Sun Nov 1 and the rest on their dates.</li>';
   DATA.forEach(p => { const el = document.querySelector('#tabs button[data-p="' + p.phase + '"] small'); if (el) el.textContent = pending(p) || '✓'; });
 }
 function build(){

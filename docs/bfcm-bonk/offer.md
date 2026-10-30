@@ -10,7 +10,7 @@ Floyd's rules say "No additional multi-hat discount or free hats" and "Remove ob
 
 ## November campaign ("Early Black Friday" in our calendar)
 - Runs Sun Nov 1 to Mon Nov 30, including Black Friday and Cyber Monday.
-- Paid ads begin Mon Nov 2 (Floyd's calendar; our Season says Nov 1).
+- Paid ads begin Sun Nov 1. Cole, Oct 30 (via the hub): Early Black Friday runs Nov 1 to Nov 26, Black Friday Nov 27 to 30, same as every brand.
 - All hats except PF 2.0: $34.95 (was $42.95). Includes snapbacks, youth, Southpaw, visors, ladies' open backs.
 - PF 2.0 fitted hats: $42.95.
 - Accessories and apparel: 25% off (divot tool $14.96, magnetic towel $22.46, premium tee pack $9.71,
@@ -28,7 +28,7 @@ Floyd's rules say "No additional multi-hat discount or free hats" and "Remove ob
 
 ## Black Friday tiered gifts ("BUY HATS. GET REWARDED.")
 - Start date: "BF date - to confirm" in Floyd's brief. Cole's plan page says Nov 25 to 30; Season says the
-  Black Friday phase is Nov 27 to 30. Ads say "Black Friday" without a start date until Floyd confirms.
+  Black Friday phase is Nov 27 to 30. Cole set Black Friday as Nov 27 to 30 on Oct 30.
 - Ends Mon Nov 30 (Cyber Monday is the last day of both the pricing and the gifts).
 - Buy 1 hat ($34.95): one FREE premium tee pack OR divot tool, selected by BONK (customer does not choose).
 - Buy 2 hats ($69.90): one FREE magnetic towel.

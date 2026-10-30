@@ -11,8 +11,8 @@ WIDE = (40, 500, 944, 380)      # three hats in a row
 PAIR = (110, 480, 804, 390)
 
 PHASES = {
-    'ebf': ('Early Black Friday: Clocks back, prices down', 'Mon Nov 2 to Wed Nov 25', 'Every hat $34.95 (was $42.95), PF 2.0 $42.95, accessories and apparel 25% off, free shipping over $80. Floyd: live Nov 1, ads Nov 2.'),
-    'bf': ('Black Friday: Buy hats, get rewarded', 'Fri Nov 27 to Mon Nov 30 (start date: Floyd to confirm)', '1 hat: a free premium tee pack or divot tool (BONK picks). 2 hats: a free magnetic towel. 3 hats: a free BONK Vault (750, while supplies last). One gift per order, the highest tier only. Hats stay $34.95, accessories 25% off.'),
+    'ebf': ('Early Black Friday: Clocks back, prices down', 'Sun Nov 1 to Thu Nov 26', 'Every hat $34.95 (was $42.95), PF 2.0 $42.95, accessories and apparel 25% off, free shipping over $80. Floyd: live Nov 1, ads Nov 2.'),
+    'bf': ('Black Friday: Buy hats, get rewarded', 'Fri Nov 27 to Mon Nov 30', '1 hat: a free premium tee pack or divot tool (BONK picks). 2 hats: a free magnetic towel. 3 hats: a free BONK Vault (750, while supplies last). One gift per order, the highest tier only. Hats stay $34.95, accessories 25% off.'),
     'cm': ('Cyber Monday: last day', 'Mon Nov 30', 'Last day of the free gifts and the $34.95 hats.'),
     'gift': ('Gifting', 'Tue Dec 1 to Fri Dec 18', 'No offer confirmed for December. Gift framing only, no prices. Order-by date is a placeholder (Dec 16) until Floyd confirms.'),
     'gc': ('Gift cards', 'Sat Dec 19 to Thu Dec 24', 'E-gift cards for the last-minute buyer. Floyd to confirm gift cards are on the site.'),

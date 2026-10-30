@@ -103,7 +103,7 @@ CUT = {
 }
 
 DEAL = {
-    'ebf': 'Early Black Friday, Nov 2 to Nov 25: every BONK hat $34.95 (was $42.95), accessories 25% off.',
+    'ebf': 'Early Black Friday, Nov 1 to Nov 26: every BONK hat $34.95 (was $42.95), accessories 25% off.',
     'bf': 'Black Friday, Nov 27 to Nov 30: buy a hat, get a free gift. 2 hats, a free towel. 3 hats, a free BONK Vault.',
     'cm': 'Cyber Monday, Nov 30, last day: a free gift with every hat, hats $34.95, ends midnight.',
     'gift': 'Order by Dec 16 and it lands before Christmas.',
