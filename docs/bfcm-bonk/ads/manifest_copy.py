@@ -10,7 +10,7 @@ L1 = {
     'bf': f'Black Friday, Nov 27 to Nov 30: free gift with every hat.',
     'cm': 'Cyber Monday, Nov 30, last day: free gift with every hat. Ends midnight.',
     'gift': f'Order by Dec 16 {F} and it lands before Christmas.',
-    'gc': f'BONK e-gift cards {F}, Dec 19 to Dec 24: in his inbox in a minute.',
+    'gc': 'A BONK gift card, any amount, Dec 19 to Dec 24: in his inbox in a minute.',
     'rb': 'Got a BONK gift card? Spend it Dec 26 to Dec 31.',
 }
 BODY = {
@@ -62,14 +62,14 @@ TIER = {  # which BF value line an ad leads with
 }
 DESC = {
     'ebf': 'Every hat $34.95, on now.', 'bf': 'Free gift with every hat.', 'cm': 'Last day. Ends midnight.',
-    'gift': f'Order by Dec 16 {F}', 'gc': f'E-gift card, instant {F}', 'rb': 'Spend your gift card.',
+    'gift': f'Order by Dec 16 {F}', 'gc': 'A BONK gift card, any amount.', 'rb': 'Spend your gift card.',
 }
 LINK = {
     'ebf': 'https://bonkgolf.com/collections/headwear',
-    'bf': f'https://bonkgolf.com/pages/holidaysavings {F} page returns 404 on Oct 30, must be live before Nov 27',
-    'cm': f'https://bonkgolf.com/pages/holidaysavings {F} page returns 404 on Oct 30, must be live before Nov 27',
+    'bf': 'https://bonkgolf.com/collections/headwear',
+    'cm': 'https://bonkgolf.com/collections/headwear',
     'gift': 'https://bonkgolf.com/collections/headwear',
-    'gc': f'{F} gift card product URL (no gift card found on bonkgolf.com)',
+    'gc': 'https://bonkgolf.com/',
     'rb': 'https://bonkgolf.com/collections/headwear',
 }
 LINK_OWN = {'ebf-17': 'https://bonkgolf.com/', 'ebf-14': 'https://bonkgolf.com/products/performer-bundle'}

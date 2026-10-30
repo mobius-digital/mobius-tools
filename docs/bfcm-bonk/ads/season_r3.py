@@ -6,7 +6,7 @@
 #   HEAD   every headline <= 32 characters and IS the deal.  DEAL = primary text line 1, deal + dates.
 
 R = dict(new='r3')
-GCF3 = 'Gift cards on the site: Floyd to confirm'
+GCF3 = None  # Cole Oct 30: generic gift card ads
 DRIP = 'bright white golf-ball skin with dimples and a honeycomb pattern, glossy black paint dripping off the bottom of every letter'
 DRIP_B = 'glossy black golf-ball skin with deep dimples, thick black paint dripping off the bottom of every letter'
 

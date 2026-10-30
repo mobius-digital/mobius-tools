@@ -15,7 +15,7 @@ PHASES = {
     'bf': ('Black Friday: Buy hats, get rewarded', 'Fri Nov 27 to Mon Nov 30', '1 hat: a free premium tee pack or divot tool (BONK picks). 2 hats: a free magnetic towel. 3 hats: a free BONK Vault (750, while supplies last). One gift per order, the highest tier only. Hats stay $34.95, accessories 25% off.'),
     'cm': ('Cyber Monday: last day', 'Mon Nov 30', 'Last day of the free gifts and the $34.95 hats.'),
     'gift': ('Gifting', 'Tue Dec 1 to Fri Dec 18', 'No offer confirmed for December. Gift framing only, no prices. Order-by date is a placeholder (Dec 16) until Floyd confirms.'),
-    'gc': ('Gift cards', 'Sat Dec 19 to Thu Dec 24', 'E-gift cards for the last-minute buyer. Floyd to confirm gift cards are on the site.'),
+    'gc': ('Gift cards', 'Sat Dec 19 to Thu Dec 24', 'A BONK gift card, any amount, for the last-minute buyer.'),
     'rb': ('Run-back', 'Sat Dec 26 to Thu Dec 31', 'No offer confirmed. Gift-card spend and new-year framing, no prices.'),
 }
 
@@ -327,7 +327,7 @@ ad('g-16', 'gift', 'code', fmt='shipped',
    copy=('Shipped, and before Christmas', 'What it looks like when it is on the way. Order in time and it lands before the 25th.', 'Christmas gifts'))
 
 # ---------------- Gift cards (4) ----------------
-GCF = 'Gift cards on the site: Floyd to confirm'
+GCF = None  # Cole Oct 30: gift card ads stay generic, no Floyd flag
 ad('gc-01', 'gc', 'ai', hats=['smoke-show-0'], box=HAT, flag=GCF,
    look='A phone on a kitchen table at night with a glowing blank screen, a cup of coffee, a clean spot on the table in the centre.',
    head=['TOO LATE TO SHIP?', 'NOT TOO LATE.'], mat='polished chrome',

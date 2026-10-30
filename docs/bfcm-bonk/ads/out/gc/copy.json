@@ -3,21 +3,18 @@
   "headline": "E-gift card, lands in a minute",
   "primary": "BONK e-gift cards, Dec 19 to Dec 24: in his inbox in a minute.\n\nA BONK e-gift card lands in his inbox in a minute. He picks the hat.",
   "description": "E-gift cards",
-  "kind": "ai",
-  "flag": "Gift cards on the site: Floyd to confirm"
+  "kind": "ai"
  },
  "gc-03": {
   "headline": "Christmas sorted: e-gift card",
   "primary": "BONK e-gift cards, Dec 19 to Dec 24: in his inbox in a minute.\n\nAn e-gift card, sent in a minute. He picks the hat he wants.",
   "description": "E-gift cards",
-  "kind": "ai",
-  "flag": "Gift cards on the site: Floyd to confirm"
+  "kind": "ai"
  },
  "gc-05": {
   "headline": "E-gift card, in a minute",
   "primary": "BONK e-gift cards, Dec 19 to Dec 24: in his inbox in a minute.\n\nForgot him? A BONK e-gift card lands in his inbox in a minute. He picks the hat.",
   "description": "E-gift card",
-  "kind": "ai",
-  "flag": "Gift cards on the site: Floyd to confirm"
+  "kind": "ai"
  }
 }
