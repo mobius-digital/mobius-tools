@@ -16,8 +16,6 @@ PHASES = [
   "22 ads (was 20): 4 new, 9 changed, 2 cut. Split: 6 AI scenes, 10 personality ($129 in hockey tape and in real Playmaker fleece, BLACK FRIDAY carved in ice, receipt), 6 clean deal. Cut: B07 repeated the pond ad, B11 deal buried in chat. Needs your yes by Fri Nov 13."),
  ("xmas", "christmas", "Order by Christmas", "Mon Dec 7 to Wed Dec 16", "Full price, order by Dec 17 for standard shipping",
   "9 ads (was 10): 1 cut (X06, cutoff buried in a chat). Split: 4 AI scenes, 2 personality (kid's list, gift tag), 3 clean deal. Needs your yes by Fri Nov 27."),
- ("tease", "tease-2027", "2027 lids tease", "Tue Dec 29 to Tue Jan 5", "No sale. Join the list for the first look Jan 5",
-  "Split: 1 AI scene, 2 personality, 2 clean. Current lids are blurred until Rob sends the 2027 samples. Needs a signup form from J.C. Your yes by Dec 15."),
 ]
 data = []
 for key, folder, title, when, offer, note in PHASES:
