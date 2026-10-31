@@ -6,7 +6,7 @@ import json, sys, season
 
 F = '[FLOYD]'
 L1 = {
-    'ebf': 'Early Black Friday, Nov 1 to Nov 26: every hat $34.95 (was up to $45.95).',
+    'ebf': 'Early Black Friday, Nov 1 to Nov 26: every hat $34.95 (was up to $45.95), except the PF 2.0 fitted.',
     'bf': f'Black Friday, Nov 27 to Nov 30: free gift with every hat.',
     'cm': 'Cyber Monday, Nov 30, last day: free gift with every hat. Ends midnight.',
     'gift': 'Order by Dec 16 and it lands before Christmas.',
@@ -66,7 +66,7 @@ TIER = {  # which BF value line an ad leads with
     'bf-04': 3, 'bf-09': 3, 'bf-21': 3, 'bf-25': 3, 'bf-36': 3, 'bf-44': 3,
 }
 DESC = {
-    'ebf': 'Every hat $34.95, on now.', 'bf': 'Free gift with every hat.', 'cm': 'Last day. Ends midnight.',
+    'ebf': 'Hats $34.95, on now.', 'bf': 'Free gift with every hat.', 'cm': 'Last day. Ends midnight.',
     'gift': 'Order by Dec 16.', 'gc': 'A BONK gift card, any amount.', 'rb': 'Spend your gift card.',
 }
 LINK = {
