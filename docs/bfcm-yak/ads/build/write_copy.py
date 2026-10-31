@@ -5,7 +5,7 @@ HERE = os.path.dirname(os.path.abspath(__file__)); OUT = os.path.join(HERE, ".."
 EB1 = "Early Black Friday: free $30 Player Beanie with any $79 hoodie, Nov 5 to 25."
 BF1 = "Black Friday: any 2 hoodies or joggers $129, any 3 for $179, Nov 27 to 30."
 CO1 = "Black Friday Locker Room Clean-Out: outlet pieces up to 80% off, Nov 27 to 30."
-XM1 = "Order by Dec 17 for Christmas: Yak hoodies $79, joggers $99, standard shipping."
+XM1 = "Order by Dec 17 for Christmas: Yak hoodies $79, joggers from $78, standard shipping."
 TZ1 = "Join the list for the first look at the 2027 lids on Jan 5, before the stores."
 
 # id: (lane, format, headline, voice line, description, status)   status: "" kept as is / "changed" / "new"
@@ -19,9 +19,9 @@ EB = {
  "E08": ("Personality", "Game sheet", "Free beanie with any hoodie", "Penalties this month: hoodie without a beanie, waiting till Black Friday.", "Ref: the yak", "changed"),
  "E11": ("Clean deal", "Product pair on warm grey", "Any hoodie. Free $30 beanie.", "Playmaker or Breakaway, your pick.", "Early Black Friday", "changed"),
  "E12": ("Clean deal", "The color rack", "13 colors. 1 free $30 beanie.", "Pick your color. The beanie rides along.", "Nov 5 to 25", "changed"),
- "E13": ("Clean deal", "Beanie on maroon", "$30 beanie. On us.", "Double-layer rib knit, made in Minnesota, grey or white.", "Early Black Friday", "changed"),
+ "E13": ("Clean deal", "Beanie on maroon", "$30 beanie. On us.", "Double-layer rib knit, grey or white.", "Early Black Friday", "changed"),
  "E15": ("Clean deal", "Swing tag", "$109 of gear for $79", "Hoodie plus the $30 Player Beanie, one price.", "Early Black Friday", "changed"),
- "E16": ("Personality", "FREE knitted from the beanie's rib", "Free $30 beanie. Any hoodie.", "3x1 rib, double layer, made in Minnesota. Free with any hoodie.", "Early Black Friday", "new"),
+ "E16": ("Personality", "FREE knitted from the beanie's rib", "Free $30 beanie. Any hoodie.", "3x1 rib, double layer. Free with any hoodie.", "Early Black Friday", "new"),
  "E17": ("Clean deal", "$109 taped over, $79 in marker", "$109 of gear. You pay $79.", "Hoodie $79 plus the $30 Player Beanie. Tape says what it says.", "Early Black Friday", "new"),
  "E18": ("Personality", "FREE BEANIE carved in ice", "Free beanie with any hoodie", "Carved it in the ice so nobody misses it.", "Nov 5 to 25", "new"),
  "E19": ("Personality", "Tackle-twill jersey lettering", "Free beanie with any $79 hoodie", "Stitched it like a jersey number. That's how serious we are.", "Early Black Friday", "new"),
@@ -44,18 +44,18 @@ BF = {
  "B09": ("Personality", "TV score bug", "Hat Trick: any 3 for $179", "The Herd 3, Full Price 0.", "Black Friday", "changed"),
  "B10": ("Personality", "Shopify cart", "$237 of hoodies for $179", "Three hoodies, they don't have to match.", "Black Friday", "changed"),
  "B12": ("Personality", "Coach's whiteboard", "Clean-out: up to 80% off", "Hoodies $14, joggers $10, snapbacks $6, tees $5, trunks $20. When it's gone it's gone.", "Outlet only", ""),
- "B13": ("Personality", "Email from Rob", "2 hoodies for $129. Rob saw.", "Rob saw the Black Friday page. He's leaving it.", "Black Friday", "changed"),
+ "B13": ("Personality", "Email from Rob", "2 hoodies for $129. Any colors.", "Any 2 hoodies or joggers, youth or adult, any colors.", "Black Friday", "changed"),
  "B14": ("Personality", "Garage-sale stickers", "Clean-out prices from $5", "Old designs, real prices, outlet only.", "Locker Room Clean-Out", ""),
  "B15": ("Clean deal", "BLACK FRIDAY over two hoodies", "2 for $129. 3 for $179.", "Any hoodies or joggers, mix anything.", "Black Friday", ""),
- "B16": ("Clean deal", "Price ladder", "1 for $79. 2 for $129. 3 $179.", "The more you grab the better it gets.", "Black Friday", "changed"),
+ "B16": ("Clean deal", "Price ladder", "Any 2 for $129. Any 3 for $179.", "The more you grab the better it gets.", "Black Friday", "changed"),
  "B17": ("Clean deal", "Hoodie + jogger math", "Hoodie + jogger: $129", "Breakaway hoodie $79 + jogger $99 is $178. Not this weekend.", "Black Friday", "changed"),
- "B18": ("Clean deal", "Clean-out grid", "Locker Room Clean-Out: 80% off", "Five outlet pieces, real prices, while they last.", "Outlet only", "changed"),
+ "B18": ("Clean deal", "Clean-out grid", "Clean-Out: up to 80% off", "Five outlet pieces, real prices, while they last.", "Outlet only", "changed"),
  "B19": ("Clean deal", "The rack, three circled", "Pick any 3. $179.", "13 colors, youth and adult.", "Black Friday", "changed"),
  "B20": ("Clean deal", "Last call", "Ends Monday: 2 for $129", "Last call till midnight Nov 30. Free shipping on everything Monday.", "Ends Monday night", ""),
  "B21": ("Personality", "$129 built from hockey tape", "Any 2 hoodies or joggers: $129", "Taped it up like a stick knob.", "Black Friday", "new"),
  "B22": ("Personality", "$129 cut from real Playmaker fleece", "2 for $129. Feel that?", "Those numbers are the actual Playmaker fleece.", "Black Friday", "new"),
  "B23": ("Personality", "BLACK FRIDAY carved in ice", "2 for $129. 3 for $179.", "Carved it in the ice so nobody misses it.", "Nov 27 to 30", "new"),
- "B24": ("Personality", "Thermal receipt", "3 for $179. You save $78.", "Two hoodies and a Breakaway jogger, $257 any other week.", "Black Friday", "new"),
+ "B24": ("Personality", "Thermal receipt", "3 for $179. This one saved $78", "Two hoodies and a Breakaway jogger, $257 any other week.", "Black Friday", "new"),
 }
 XM = {
  "X01": ("AI scene", "Christmas morning", "Order by Dec 17 for Christmas", "Standard shipping gets it under the tree.", "Hoodies $79", ""),
@@ -76,7 +76,7 @@ TZ = {
  "T05": ("AI scene", "Locker stall tape", "2027 lids: list only, Jan 5", "New lids before the stores get them.", "Join the list", ""),
 }
 FIRST = {"eb": EB1, "bf": BF1, "xm": XM1, "tz": TZ1}
-for phase, key, rows in (("early-bird", "eb", EB), ("black-friday", "bf", BF), ("christmas", "xm", XM), ("tease-2027", "tz", TZ)):
+for phase, key, rows in (("early-bird", "eb", EB), ("black-friday", "bf", BF), ("christmas", "xm", XM)):  # tease cut Oct 30
     have = {f[:-4] for f in os.listdir(os.path.join(OUT, phase)) if f.endswith(".png")}
     assert have == set(rows), (phase, sorted(have ^ set(rows)))
     data = {}

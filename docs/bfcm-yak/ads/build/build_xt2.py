@@ -45,7 +45,7 @@ def x03():
         a.paste(L.filter(ImageFilter.GaussianBlur(20)), ((W - L.width) // 2, y)); behind(a, L, ((W - L.width) // 2, y), plate, mask)
     gradient(a.im, 1010, H, color=(6, 8, 16), a0=0, a1=235)
     a.text((64, 1060), "UNDER THE TREE BY CHRISTMAS.", F("barlow", 72), WHITE)
-    a.text((64, 1150), "Hoodies $79, joggers $99. Standard shipping.", F("barlow-sb", 32), (210, 210, 225))
+    a.text((64, 1150), "Hoodies $79, joggers from $78. Standard shipping.", F("barlow-sb", 32), (210, 210, 225))
     a.grain(5); return a
 
 def x04():
@@ -74,7 +74,7 @@ def x05():
     note = Image.new("RGBA", (420, 260), (0, 0, 0, 0)); nd = ImageDraw.Draw(note)
     nd.rectangle((0, 0, 419, 259), fill=(255, 236, 120, 255))
     nd.text((24, 24), "ORDER BY DEC 17!!", font=F("marker", 40), fill=(170, 20, 30))
-    nd.text((24, 96), "hoodies $79", font=F("caveat", 48, 700), fill=(40, 40, 40)); nd.text((24, 160), "joggers $99", font=F("caveat", 48, 700), fill=(40, 40, 40))
+    nd.text((24, 96), "hoodies $79", font=F("caveat", 48, 700), fill=(40, 40, 40)); nd.text((24, 160), "joggers from $78", font=F("caveat", 48, 700), fill=(40, 40, 40))
     note = rotate(note, 6); sh, dx, dy = shadow_of(note, blur=14, alpha=110, dx=6, dy=10)
     a.paste(sh, (590 + dx, 900 + dy)); a.paste(note, (590, 900)); a.boxes.append(("note", (600, 910, 1010, 1180)))
     return a
@@ -140,7 +140,7 @@ def x09():
     a.text((W / 2, 200), "DEC 17", F("anton", 260), (240, 200, 120), anchor="ma")
     h1 = cut("pm_Playmaker_Hoodie_Red"); place(a, h1, 300, H, h=640, blur=30, alpha=120, feet=False)
     h2 = cut("pm_Playmaker_Hoodie_GlacierBlue"); place(a, h2, 780, H, h=640, blur=30, alpha=120, feet=False)
-    a.text((W / 2, 520), "Hoodies $79. Joggers $99. Standard shipping.", F("barlow-sb", 34), (230, 220, 190), anchor="ma")
+    a.text((W / 2, 520), "Hoodies $79. Joggers from $78. Standard shipping.", F("barlow-sb", 34), (230, 220, 190), anchor="ma")
     return a
 
 def x10():

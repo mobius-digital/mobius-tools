@@ -82,8 +82,8 @@
  "B13": {
   "lane": "Personality",
   "format": "Email from Rob",
-  "headline": "2 hoodies for $129. Rob saw.",
-  "primary": "Black Friday: any 2 hoodies or joggers $129, any 3 for $179, Nov 27 to 30. Rob saw the Black Friday page. He's leaving it.",
+  "headline": "2 hoodies for $129. Any colors.",
+  "primary": "Black Friday: any 2 hoodies or joggers $129, any 3 for $179, Nov 27 to 30. Any 2 hoodies or joggers, youth or adult, any colors.",
   "description": "Black Friday",
   "status": "changed"
  },
@@ -106,7 +106,7 @@
  "B16": {
   "lane": "Clean deal",
   "format": "Price ladder",
-  "headline": "1 for $79. 2 for $129. 3 $179.",
+  "headline": "Any 2 for $129. Any 3 for $179.",
   "primary": "Black Friday: any 2 hoodies or joggers $129, any 3 for $179, Nov 27 to 30. The more you grab the better it gets.",
   "description": "Black Friday",
   "status": "changed"
@@ -122,7 +122,7 @@
  "B18": {
   "lane": "Clean deal",
   "format": "Clean-out grid",
-  "headline": "Locker Room Clean-Out: 80% off",
+  "headline": "Clean-Out: up to 80% off",
   "primary": "Black Friday Locker Room Clean-Out: outlet pieces up to 80% off, Nov 27 to 30. Five outlet pieces, real prices, while they last.",
   "description": "Outlet only",
   "status": "changed"
@@ -170,7 +170,7 @@
  "B24": {
   "lane": "Personality",
   "format": "Thermal receipt",
-  "headline": "3 for $179. You save $78.",
+  "headline": "3 for $179. This one saved $78",
   "primary": "Black Friday: any 2 hoodies or joggers $129, any 3 for $179, Nov 27 to 30. Two hoodies and a Breakaway jogger, $257 any other week.",
   "description": "Black Friday",
   "status": "new"
