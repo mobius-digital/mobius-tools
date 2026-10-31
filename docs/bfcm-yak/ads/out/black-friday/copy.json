@@ -5,26 +5,23 @@
   "headline": "Any 2 hoodies $129",
   "primary": "Black Friday: any 2 hoodies or joggers $129, any 3 for $179, Nov 27 to 30. One for each kid. Youth and adult are the same price.",
   "description": "Black Friday",
-  "status": "",
-  "sport": "hockey"
+  "status": ""
  },
  "B02": {
   "lane": "AI scene",
   "format": "Tournament hotel hallway",
   "headline": "The Pair: any 2 for $129",
-  "primary": "Black Friday: any 2 hoodies or joggers $129, any 3 for $179, Nov 27 to 30. Tournament weekend, any sport, one hoodie each.",
+  "primary": "Black Friday: any 2 hoodies or joggers $129, any 3 for $179, Nov 27 to 30. Tournament weekend, one hoodie each.",
   "description": "Black Friday",
-  "status": "changed",
-  "sport": "any"
+  "status": "changed"
  },
  "B03": {
   "lane": "AI scene",
   "format": "Main Street, Black Friday night",
   "headline": "2 for $129. 3 for $179.",
-  "primary": "Black Friday: any 2 hoodies or joggers $129, any 3 for $179, Nov 27 to 30. Mix colors, sizes, youth and adult. Whatever they play.",
+  "primary": "Black Friday: any 2 hoodies or joggers $129, any 3 for $179, Nov 27 to 30. Mix colors, sizes, youth and adult.",
   "description": "Nov 27 to 30",
-  "status": "changed",
-  "sport": "any"
+  "status": ""
  },
  "B04": {
   "lane": "AI scene",
@@ -32,17 +29,15 @@
   "headline": "Hat Trick: any 3 for $179",
   "primary": "Black Friday: any 2 hoodies or joggers $129, any 3 for $179, Nov 27 to 30. Three pieces, one price, any mix.",
   "description": "Black Friday",
-  "status": "",
-  "sport": "hockey"
+  "status": "changed"
  },
  "B05": {
   "lane": "AI scene",
   "format": "Garage at 5am",
   "headline": "Any 3 for $179",
-  "primary": "Black Friday: any 2 hoodies or joggers $129, any 3 for $179, Nov 27 to 30. Both kids and whoever drives to practice.",
+  "primary": "Black Friday: any 2 hoodies or joggers $129, any 3 for $179, Nov 27 to 30. Both kids and whoever drives.",
   "description": "Black Friday",
-  "status": "changed",
-  "sport": "any"
+  "status": ""
  },
  "B06": {
   "lane": "AI scene",
@@ -50,8 +45,7 @@
   "headline": "2 for $129. 3 for $179.",
   "primary": "Black Friday: any 2 hoodies or joggers $129, any 3 for $179, Nov 27 to 30. Built for nights like this one.",
   "description": "Nov 27 to 30",
-  "status": "",
-  "sport": "hockey"
+  "status": ""
  },
  "B08": {
   "lane": "Personality",
@@ -59,8 +53,7 @@
   "headline": "Any 2 for $129. Don't pay full.",
   "primary": "Black Friday: any 2 hoodies or joggers $129, any 3 for $179, Nov 27 to 30. Two minutes for paying full price. Don't take the penalty.",
   "description": "Black Friday",
-  "status": "",
-  "sport": "hockey"
+  "status": ""
  },
  "B09": {
   "lane": "Personality",
@@ -68,8 +61,7 @@
   "headline": "Hat Trick: any 3 for $179",
   "primary": "Black Friday: any 2 hoodies or joggers $129, any 3 for $179, Nov 27 to 30. The Herd 3, Full Price 0.",
   "description": "Black Friday",
-  "status": "",
-  "sport": "hockey"
+  "status": "changed"
  },
  "B10": {
   "lane": "Personality",
@@ -77,8 +69,7 @@
   "headline": "$237 of hoodies for $179",
   "primary": "Black Friday: any 2 hoodies or joggers $129, any 3 for $179, Nov 27 to 30. Three hoodies, they don't have to match.",
   "description": "Black Friday",
-  "status": "",
-  "sport": "any"
+  "status": "changed"
  },
  "B12": {
   "lane": "Personality",
@@ -86,8 +77,7 @@
   "headline": "Clean-out: up to 80% off",
   "primary": "Black Friday Locker Room Clean-Out: outlet pieces up to 80% off, Nov 27 to 30. Hoodies $14, joggers $10, snapbacks $6, tees $5, trunks $20. When it's gone it's gone.",
   "description": "Outlet only",
-  "status": "",
-  "sport": "any"
+  "status": ""
  },
  "B13": {
   "lane": "Personality",
@@ -95,8 +85,7 @@
   "headline": "2 hoodies for $129. Rob saw.",
   "primary": "Black Friday: any 2 hoodies or joggers $129, any 3 for $179, Nov 27 to 30. Rob saw the Black Friday page. He's leaving it.",
   "description": "Black Friday",
-  "status": "",
-  "sport": "any"
+  "status": "changed"
  },
  "B14": {
   "lane": "Personality",
@@ -104,17 +93,15 @@
   "headline": "Clean-out prices from $5",
   "primary": "Black Friday Locker Room Clean-Out: outlet pieces up to 80% off, Nov 27 to 30. Old designs, real prices, outlet only.",
   "description": "Locker Room Clean-Out",
-  "status": "",
-  "sport": "any"
+  "status": ""
  },
  "B15": {
   "lane": "Clean deal",
   "format": "BLACK FRIDAY over two hoodies",
   "headline": "2 for $129. 3 for $179.",
-  "primary": "Black Friday: any 2 hoodies or joggers $129, any 3 for $179, Nov 27 to 30. Any hoodies or joggers, mix anything. Field, gym, rink, couch.",
+  "primary": "Black Friday: any 2 hoodies or joggers $129, any 3 for $179, Nov 27 to 30. Any hoodies or joggers, mix anything.",
   "description": "Black Friday",
-  "status": "changed",
-  "sport": "any"
+  "status": ""
  },
  "B16": {
   "lane": "Clean deal",
@@ -122,8 +109,7 @@
   "headline": "1 for $79. 2 for $129. 3 $179.",
   "primary": "Black Friday: any 2 hoodies or joggers $129, any 3 for $179, Nov 27 to 30. The more you grab the better it gets.",
   "description": "Black Friday",
-  "status": "",
-  "sport": "any"
+  "status": "changed"
  },
  "B17": {
   "lane": "Clean deal",
@@ -131,8 +117,7 @@
   "headline": "Hoodie + jogger: $129",
   "primary": "Black Friday: any 2 hoodies or joggers $129, any 3 for $179, Nov 27 to 30. Breakaway hoodie $79 + jogger $99 is $178. Not this weekend.",
   "description": "Black Friday",
-  "status": "",
-  "sport": "any"
+  "status": "changed"
  },
  "B18": {
   "lane": "Clean deal",
@@ -140,17 +125,15 @@
   "headline": "Locker Room Clean-Out: 80% off",
   "primary": "Black Friday Locker Room Clean-Out: outlet pieces up to 80% off, Nov 27 to 30. Five outlet pieces, real prices, while they last.",
   "description": "Outlet only",
-  "status": "",
-  "sport": "any"
+  "status": "changed"
  },
  "B19": {
   "lane": "Clean deal",
   "format": "The rack, three circled",
   "headline": "Pick any 3. $179.",
-  "primary": "Black Friday: any 2 hoodies or joggers $129, any 3 for $179, Nov 27 to 30. 13 colors, youth and adult. Match the team colors.",
+  "primary": "Black Friday: any 2 hoodies or joggers $129, any 3 for $179, Nov 27 to 30. 13 colors, youth and adult.",
   "description": "Black Friday",
-  "status": "changed",
-  "sport": "any"
+  "status": "changed"
  },
  "B20": {
   "lane": "Clean deal",
@@ -158,8 +141,7 @@
   "headline": "Ends Monday: 2 for $129",
   "primary": "Black Friday: any 2 hoodies or joggers $129, any 3 for $179, Nov 27 to 30. Last call till midnight Nov 30. Free shipping on everything Monday.",
   "description": "Ends Monday night",
-  "status": "",
-  "sport": "any"
+  "status": ""
  },
  "B21": {
   "lane": "Personality",
@@ -167,8 +149,7 @@
   "headline": "Any 2 hoodies or joggers: $129",
   "primary": "Black Friday: any 2 hoodies or joggers $129, any 3 for $179, Nov 27 to 30. Taped it up like a stick knob.",
   "description": "Black Friday",
-  "status": "",
-  "sport": "hockey"
+  "status": "new"
  },
  "B22": {
   "lane": "Personality",
@@ -176,8 +157,7 @@
   "headline": "2 for $129. Feel that?",
   "primary": "Black Friday: any 2 hoodies or joggers $129, any 3 for $179, Nov 27 to 30. Those numbers are the actual Playmaker fleece.",
   "description": "Black Friday",
-  "status": "",
-  "sport": "any"
+  "status": "new"
  },
  "B23": {
   "lane": "Personality",
@@ -185,8 +165,7 @@
   "headline": "2 for $129. 3 for $179.",
   "primary": "Black Friday: any 2 hoodies or joggers $129, any 3 for $179, Nov 27 to 30. Carved it in the ice so nobody misses it.",
   "description": "Nov 27 to 30",
-  "status": "",
-  "sport": "hockey"
+  "status": "new"
  },
  "B24": {
   "lane": "Personality",
@@ -194,7 +173,6 @@
   "headline": "3 for $179. You save $78.",
   "primary": "Black Friday: any 2 hoodies or joggers $129, any 3 for $179, Nov 27 to 30. Two hoodies and a Breakaway jogger, $257 any other week.",
   "description": "Black Friday",
-  "status": "",
-  "sport": "any"
+  "status": "new"
  }
 }

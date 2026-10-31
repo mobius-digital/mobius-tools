@@ -32,7 +32,7 @@ def x02():
     behind(a, l1, ((W - l1.width) // 2, 90), plate, mask); behind(a, l2, ((W - l2.width) // 2, 230), plate, mask)
     gradient(a.im, 1000, H, color=(16, 8, 4), a0=0, a1=235)
     a.text((64, 1060), "PLAYMAKER $79. ORDER BY DEC 17.", F("barlow", 72), WHITE)
-    a.text((64, 1150), "To practice, to school, to bed. Ships standard in time for the 25th.", F("barlow-sb", 30), (240, 215, 180))
+    a.text((64, 1150), "To the rink, to school, to bed. Ships standard in time for the 25th.", F("barlow-sb", 30), (240, 215, 180))
     a.grain(5); return a
 
 def x03():
@@ -68,7 +68,7 @@ def x05():
     for y in range(240, 1220, 64): d.line((90, y, W - 90, y), fill=(170, 200, 230), width=2)
     d.line((200, 110, 200, 1240), fill=(230, 140, 150), width=3)
     a.text((230, 150), "Jack's Christmas list", F("caveat", 76, 700), (30, 40, 120))
-    items = ["1. yak hoodie (NAVY)", "2. another yak hoodie (red)", "3. joggers like dad's", "4. new cleats", "5. a dog", "6. ok fine no dog"]
+    items = ["1. yak hoodie (NAVY)", "2. another yak hoodie (red)", "3. joggers like dad's", "4. new tape", "5. a dog", "6. ok fine no dog"]
     y = 266
     for it in items: a.text((230, y), it, F("caveat", 60, 600), (30, 40, 120)); y += 128
     note = Image.new("RGBA", (420, 260), (0, 0, 0, 0)); nd = ImageDraw.Draw(note)
@@ -121,8 +121,8 @@ def x08():
     """The Yak gift guide. Four people, four pieces."""
     a = Ad("X08", (244, 241, 234)); d = a.d
     a.text((64, 130), "THE GIFT GUIDE.", F("anton", 120), INK); a.text((64, 270), "Order by Dec 17 for Christmas.", F("barlow-sb", 34), CRANBERRY)
-    tiles = [("The player", "Playmaker hoodie $79", "pm_Playmaker_Hoodie_RoyalBlue"), ("Sideline dad", "Breakaway hoodie $79", "ba_Breakaway_Hoodie_Sand"),
-             ("The kid", "Youth Playmaker $79", "pm_Playmaker_Hoodie_GlacierBlue"), ("Weekend warrior", "Breakaway jogger $99", "breakaway-jogger_3")]
+    tiles = [("The player", "Playmaker hoodie $79", "pm_Playmaker_Hoodie_RoyalBlue"), ("Rink dad", "Breakaway hoodie $79", "ba_Breakaway_Hoodie_Sand"),
+             ("The kid", "Youth Playmaker $79", "pm_Playmaker_Hoodie_GlacierBlue"), ("Beer leaguer", "Breakaway jogger $99", "breakaway-jogger_3")]
     for i, (who, what, ph) in enumerate(tiles):
         x, y = 64 + (i % 2) * 486, 350 + (i // 2) * 420
         d.rounded_rectangle((x, y, x + 466, y + 300), 16, fill=(232, 228, 220))

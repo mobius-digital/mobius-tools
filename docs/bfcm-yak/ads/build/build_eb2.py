@@ -121,19 +121,19 @@ def e07():
     return a
 
 def e08():
-    """The team fines list. Any sport has one; Early Black Friday edition."""
+    """The game sheet. Penalty box, Early Black Friday edition."""
     a = Ad("E08", (238, 236, 228)); d = a.d
     paper = (250, 249, 244); d.rectangle((60, 120, W - 60, 1230), fill=paper, outline=(40, 40, 40), width=3)
     phase(a, (W / 2, 132), INK, anchor="ma", size=80)
 
     d.line((60, 250, W - 60, 250), fill=(40, 40, 40), width=3)
-    cols = [(80, "NO."), (200, "TEAM FINE"), (790, "FINE")]
+    cols = [(80, "PER"), (170, "NO."), (260, "OFFENCE"), (790, "MIN")]
     for x, t in cols: a.text((x, 270), t, F("mono-b", 24), (90, 90, 90))
     d.line((60, 308, W - 60, 308), fill=(40, 40, 40), width=2)
-    rows = [("12", "too many sweaters in the cart", "$2"), ("4", "hoodie without a beanie", "$2"), ("79", "paying for your own lid", "$5"), ("--", "waiting till Black Friday", "$10")]
+    rows = [("1", "12", "too many sweaters in the cart", "2"), ("1", "4", "hoodie without a beanie", "2"), ("2", "79", "paying for your own lid", "5"), ("3", "--", "waiting till Black Friday", "10")]
     y = 330
-    for n, o, m in rows:
-        for x, t in ((95, n), (210, o), (790, m)): a.text((x, y), t, F("caveat", 48, 700), (20, 30, 120))
+    for p, n, o, m in rows:
+        for x, t in ((95, p), (180, n), (270, o), (800, m)): a.text((x, y), t, F("caveat", 48, 700), (20, 30, 120))
         d.line((60, y + 66, W - 60, y + 66), fill=(200, 200, 196), width=2); y += 84
     stamp = Image.new("RGBA", (760, 300), (0, 0, 0, 0)); sd = ImageDraw.Draw(stamp)
     sd.rounded_rectangle((10, 10, 750, 290), 22, outline=YRED + (230,), width=10)
@@ -143,7 +143,7 @@ def e08():
     stamp.putalpha(ImageChops.multiply(stamp.split()[3], n)); stamp = rotate(stamp, -8)
     a.paste(stamp, ((W - stamp.width) // 2, 700)); a.boxes.append(("stamp", (180, 700, 900, 1060)))
     a.text((W / 2, 1100), "HOODIES $79  |  $30 BEANIE FREE  |  NOV 5 TO 25", F("mono-b", 28), INK, anchor="ma")
-    a.text((W / 2, 1160), "Collected by: the yak", F("caveat", 40, 700), (20, 30, 120), anchor="ma")
+    a.text((W / 2, 1160), "Referee: the yak", F("caveat", 40, 700), (20, 30, 120), anchor="ma")
     return a
 
 def e09():
