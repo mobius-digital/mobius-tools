@@ -92,6 +92,7 @@ CUT = {
     'bf-42': 'Email: a wall of text, bf-41 shows the same math as a picture',
     'cm-02': 'Lock screen: almost empty frame',
     'cm-06': 'Text thread: mostly empty phone',
+    'ebf-26': '"$8 off every hat" is lettered into the image and is only true for the $42.95 hats (Oct 31 fact check)',
     'g-04': 'The shelf of caps behind the hat is AI-made, never show AI hats',
     'g-07': 'Notes app: plain list, no excitement',
     'g-08': 'Text thread: empty grey bubble',
@@ -103,7 +104,7 @@ CUT = {
 }
 
 DEAL = {
-    'ebf': 'Early Black Friday, Nov 1 to Nov 26: every BONK hat $34.95 (was $42.95), accessories 25% off.',
+    'ebf': 'Early Black Friday, Nov 1 to Nov 26: every BONK hat $34.95 (was up to $45.95), accessories 25% off.',
     'bf': 'Black Friday, Nov 27 to Nov 30: buy a hat, get a free gift. 2 hats, a free towel. 3 hats, a free BONK Vault.',
     'cm': 'Cyber Monday, Nov 30, last day: a free gift with every hat, hats $34.95, ends midnight.',
     'gift': 'Order by Dec 16 and it lands before Christmas.',
@@ -112,20 +113,20 @@ DEAL = {
 }
 
 HEAD = {
-    'ebf-01': 'Every hat $34.95. Was $42.95.', 'ebf-02': 'Retire his cap: hats $34.95', 'ebf-03': 'Breakfast Ball now $34.95',
+    'ebf-01': 'Every hat now $34.95', 'ebf-02': 'Retire his cap: hats $34.95', 'ebf-03': 'Breakfast Ball now $34.95',
     'ebf-05': 'Twilight now $34.95, was $42.95', 'ebf-06': '$34.95 hats. Early Black Friday', 'ebf-07': 'Pin Raider now $34.95',
-    'ebf-08': 'Youth hats $34.95 too', 'ebf-09': 'Lefty hats $34.95, was $42.95', 'ebf-11': 'Hats $34.95, free ship over $80',
+    'ebf-08': 'Youth hats $34.95 too', 'ebf-09': 'Lefty hats now $34.95', 'ebf-11': 'Hats $34.95, free ship over $80',
     'ebf-13': '$42.95 hats are now $34.95', 'ebf-14': 'Performer Bundle $82.08', 'ebf-15': 'Blue Clutch now $34.95',
     'ebf-16': 'Redline now $34.95', 'ebf-17': 'Accessories 25% off', 'ebf-18': 'Viper now $34.95, was $42.95',
     'ebf-19': 'Pandorg now $34.95', 'ebf-21': 'Early Black Friday: hats $34.95', 'ebf-22': 'New BONK prices: hats $34.95',
     'ebf-23': 'Beat the rush: hats $34.95', 'ebf-24': '$34.95 hats before Black Friday', 'ebf-25': 'We cut every hat to $34.95',
     'ebf-26': '$8 off every hat, on now', 'ebf-27': 'Black Friday came early: $34.95', 'ebf-28': 'Why wait? Hats $34.95 now',
-    'ebf-30': 'Early Black Friday: $34.95 hats', 'ebf-31': 'Smoke Show now $34.95', 'ebf-35': 'Every hat $34.95. On now.',
+    'ebf-30': 'Early Black Friday: $34.95 hats', 'ebf-37': 'Every hat $34.95, Nov 1 to 26', 'ebf-31': 'Smoke Show now $34.95', 'ebf-35': 'Every hat $34.95. On now.',
     'bf-01': 'Buy hats, get free gear', 'bf-02': 'Free gift with every hat', 'bf-03': '1, 2 or 3 hats: free gifts',
     'bf-04': '3 hats = a free BONK Vault', 'bf-05': '2 hats = free $29.95 towel', 'bf-08': 'Buy a hat, get a free gift',
     'bf-09': '3 hats, free Vault + shipping', 'bf-10': 'Lefty hat + a free gift', 'bf-11': 'Black Friday: free gift per hat',
     'bf-13': 'Performer Bundle $82.08', 'bf-15': 'One hat, one free gift', 'bf-16': '2 hats, free magnetic towel',
-    'bf-17': 'Gift a hat, get a free gift', 'bf-18': '$34.95 hat + a free gift', 'bf-19': 'Free gift, towel or Vault',
+    'bf-17': 'Gift a hat, get a free gift', 'bf-18': '$34.95 hat + a free gift', 'bf-19': '2 hats, free towel. 3, a Vault',
     'bf-21': '3 hats = free Vault (750 only)', 'bf-22': 'Free gifts end Monday night', 'bf-23': 'New cap + a free gift',
     'bf-25': 'Buy 3 hats, get the Vault free', 'bf-26': 'Free gift. Every hat.', 'bf-28': "Buy 2 hats, the towel's free",
     'bf-29': 'Skip the gift card: free gift', 'bf-31': 'Up to 44% off: hat + free tool', 'bf-32': 'Buy a hat, get up to $19.95 free',

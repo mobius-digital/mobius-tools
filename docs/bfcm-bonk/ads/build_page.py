@@ -77,7 +77,7 @@ h1{font-size:26px;margin:0 0 4px;text-wrap:balance}.sub{color:var(--mute);margin
 .save{position:fixed;bottom:max(12px,env(safe-area-inset-bottom,0px));right:max(16px,env(safe-area-inset-right,0px));background:var(--fg);color:var(--bg);padding:8px 12px;border-radius:999px;font-size:13px;display:none;z-index:9}
 </style>
 <h1>Bonk Season Ads</h1>
-<p class="sub">Tap an ad once = YES. Tap again = KILL. Tap a third time clears it. Hold to see it big with its copy. Taps save on their own and I read them back. Every hat is the real product photo, cut out and placed on the scene. A red dot means the ad carries something Floyd still has to confirm. Round 3: every badge names the phase big and every headline is the deal. NEW marks the 12 personality ads (the lettering is the idea). CHANGED marks scene ads whose badge was rebuilt. 28 weak ads were cut (kept on disk, reasons in the folder).</p>
+<p class="sub">Tap an ad once = YES. Tap again = KILL. Tap a third time clears it. Hold to see it big with its copy. Taps save on their own and I read them back. Every hat is the real product photo, cut out and placed on the scene. A red dot means the ad carries something Floyd still has to confirm. Round 3: every badge names the phase big and every headline is the deal. NEW marks the 12 personality ads (the lettering is the idea). CHANGED marks scene ads whose badge was rebuilt. 29 ads were cut (kept on disk, reasons in the folder).</p>
 <div class="next"><h2>What's next</h2><ol id="next"></ol></div>
 <div class="tabs" id="tabs"></div>
 <div id="phases"></div>

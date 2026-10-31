@@ -6,10 +6,10 @@ import json, sys, season
 
 F = '[FLOYD]'
 L1 = {
-    'ebf': 'Early Black Friday, Nov 1 to Nov 26: every hat $34.95 (was $42.95).',
+    'ebf': 'Early Black Friday, Nov 1 to Nov 26: every hat $34.95 (was up to $45.95).',
     'bf': f'Black Friday, Nov 27 to Nov 30: free gift with every hat.',
     'cm': 'Cyber Monday, Nov 30, last day: free gift with every hat. Ends midnight.',
-    'gift': f'Order by Dec 16 {F} and it lands before Christmas.',
+    'gift': 'Order by Dec 16 and it lands before Christmas.',
     'gc': 'A BONK gift card, any amount, Dec 19 to Dec 24: in his inbox in a minute.',
     'rb': 'Got a BONK gift card? Spend it Dec 26 to Dec 31.',
 }
@@ -17,8 +17,8 @@ BODY = {
     'ebf': [
         'We lowered our prices for the holiday season, for every customer, new and old. No code, nothing to unlock.',
         'Why wait for Friday? Get it before the rush. Accessories and apparel are 25% off too.',
-        'Clocks back, prices down. Same BONK hat, $8 less. Three hats ship free.',
-        'The ball marker sticks to the bill. The tees slide into the side. Now it costs $8 less.',
+        'Clocks back, prices down. Same BONK hat, now $34.95. Three hats ship free.',
+        'The ball marker sticks to the bill. The tees slide into the side. Now it is $34.95.',
     ],
     'bf': [
         '1 hat, a free tee pack or divot tool (BONK picks). 2 hats, a free magnetic towel. 3 hats, a free BONK Vault. Hats stay $34.95.',
@@ -54,6 +54,11 @@ OWN = {
     'ebf-17': 'Magnetic towel $22.46, divot tool $14.96, premium tees $9.71. All November.',
     'ebf-08': 'Youth hats are $34.95 too. Same marker, same tee slots.',
     'bf-13': 'The Performer Bundle, $82.08, and a free gift on top. One gift per order.',
+    'g-03': 'Stocking stuffers too: ball markers, divot tools and tees.',
+    'g-15': 'Stocking stuffers too: ball markers, divot tools and tees.',
+    'g-05': 'Youth sizes for the junior golfer. Same marker, same tee slots.',
+    'g-10': 'Built for lefties. Marker in the bill, tees in the side.',
+    'g-14': 'One for every golfer in the group. Marker in the bill, tees in the side.',
 }
 TIER = {  # which BF value line an ad leads with
     'bf-31': 1, 'bf-32': 1, 'bf-37': 1, 'bf-40': 1, 'bf-08': 1, 'bf-45': 1,
@@ -62,7 +67,7 @@ TIER = {  # which BF value line an ad leads with
 }
 DESC = {
     'ebf': 'Every hat $34.95, on now.', 'bf': 'Free gift with every hat.', 'cm': 'Last day. Ends midnight.',
-    'gift': f'Order by Dec 16 {F}', 'gc': 'A BONK gift card, any amount.', 'rb': 'Spend your gift card.',
+    'gift': 'Order by Dec 16.', 'gc': 'A BONK gift card, any amount.', 'rb': 'Spend your gift card.',
 }
 LINK = {
     'ebf': 'https://bonkgolf.com/collections/headwear',
