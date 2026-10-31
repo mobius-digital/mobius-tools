@@ -5,7 +5,8 @@
   "headline": "Free $30 beanie with any hoodie",
   "primary": "Early Black Friday: free $30 Player Beanie with any $79 hoodie, Nov 5 to 25. 6am ice. The barn's colder than the ice and the coffee's from a machine.",
   "description": "Early Black Friday",
-  "status": "changed"
+  "status": "",
+  "sport": "hockey"
  },
  "E02": {
   "lane": "AI scene",
@@ -13,7 +14,8 @@
   "headline": "Any hoodie $79 + a free beanie",
   "primary": "Early Black Friday: free $30 Player Beanie with any $79 hoodie, Nov 5 to 25. First weekend the pond holds is the best weekend of the year.",
   "description": "Nov 5 to 25",
-  "status": "changed"
+  "status": "",
+  "sport": "hockey"
  },
  "E04": {
   "lane": "AI scene",
@@ -21,15 +23,17 @@
   "headline": "Free $30 beanie with any hoodie",
   "primary": "Early Black Friday: free $30 Player Beanie with any $79 hoodie, Nov 5 to 25. Whoever built the stands at your rink never sat in them.",
   "description": "Early Black Friday",
-  "status": "changed"
+  "status": "",
+  "sport": "hockey"
  },
  "E05": {
   "lane": "AI scene",
-  "format": "Kids outside the arena",
+  "format": "Kids outside, game night",
   "headline": "Free beanie, kid sizes too",
-  "primary": "Early Black Friday: free $30 Player Beanie with any $79 hoodie, Nov 5 to 25. Youth hoodies are the same $79 as adult, so the whole bench gets one.",
+  "primary": "Early Black Friday: free $30 Player Beanie with any $79 hoodie, Nov 5 to 25. Youth hoodies are the same $79 as adult, so the whole team gets one.",
   "description": "Youth or adult, Nov 5 to 25",
-  "status": "changed"
+  "status": "changed",
+  "sport": "any"
  },
  "E06": {
   "lane": "Personality",
@@ -37,7 +41,8 @@
   "headline": "Free $30 beanie. Any hoodie.",
   "primary": "Early Black Friday: free $30 Player Beanie with any $79 hoodie, Nov 5 to 25. That's the deal. No code, it just shows up in the box.",
   "description": "Early Black Friday",
-  "status": "changed"
+  "status": "",
+  "sport": "hockey"
  },
  "E07": {
   "lane": "Personality",
@@ -45,47 +50,53 @@
   "headline": "Hoodie 79. Beanie 0.",
   "primary": "Early Black Friday: free $30 Player Beanie with any $79 hoodie, Nov 5 to 25. Final score. The beanie costs you nothing.",
   "description": "Early Black Friday",
-  "status": ""
+  "status": "",
+  "sport": "hockey"
  },
  "E08": {
   "lane": "Personality",
-  "format": "Game sheet",
+  "format": "Team fines list",
   "headline": "Free beanie with any hoodie",
-  "primary": "Early Black Friday: free $30 Player Beanie with any $79 hoodie, Nov 5 to 25. Penalties this month: hoodie without a beanie, waiting till Black Friday.",
+  "primary": "Early Black Friday: free $30 Player Beanie with any $79 hoodie, Nov 5 to 25. Team fines this month: hoodie without a beanie, waiting till Black Friday.",
   "description": "Ref: the yak",
-  "status": "changed"
+  "status": "changed",
+  "sport": "any"
  },
  "E11": {
   "lane": "Clean deal",
   "format": "Product pair on warm grey",
   "headline": "Any hoodie. Free $30 beanie.",
-  "primary": "Early Black Friday: free $30 Player Beanie with any $79 hoodie, Nov 5 to 25. Playmaker or Breakaway, your pick.",
+  "primary": "Early Black Friday: free $30 Player Beanie with any $79 hoodie, Nov 5 to 25. Playmaker or Breakaway. Practice, the gym, the couch.",
   "description": "Early Black Friday",
-  "status": "changed"
+  "status": "changed",
+  "sport": "any"
  },
  "E12": {
   "lane": "Clean deal",
   "format": "The color rack",
   "headline": "13 colors. 1 free $30 beanie.",
-  "primary": "Early Black Friday: free $30 Player Beanie with any $79 hoodie, Nov 5 to 25. Pick your color. The beanie rides along.",
+  "primary": "Early Black Friday: free $30 Player Beanie with any $79 hoodie, Nov 5 to 25. Pick your team color. The beanie rides along.",
   "description": "Nov 5 to 25",
-  "status": "changed"
+  "status": "changed",
+  "sport": "any"
  },
  "E13": {
   "lane": "Clean deal",
   "format": "Beanie on maroon",
   "headline": "$30 beanie. On us.",
-  "primary": "Early Black Friday: free $30 Player Beanie with any $79 hoodie, Nov 5 to 25. Double-layer rib knit, made in Minnesota, grey or white.",
+  "primary": "Early Black Friday: free $30 Player Beanie with any $79 hoodie, Nov 5 to 25. Double-layer rib knit, made in Minnesota. Cold bleachers, early practices.",
   "description": "Early Black Friday",
-  "status": "changed"
+  "status": "changed",
+  "sport": "any"
  },
  "E15": {
   "lane": "Clean deal",
   "format": "Swing tag",
   "headline": "$109 of gear for $79",
-  "primary": "Early Black Friday: free $30 Player Beanie with any $79 hoodie, Nov 5 to 25. Hoodie plus the $30 Player Beanie, one price.",
+  "primary": "Early Black Friday: free $30 Player Beanie with any $79 hoodie, Nov 5 to 25. Hoodie plus the $30 Player Beanie, one price. Gym bag to game day.",
   "description": "Early Black Friday",
-  "status": "changed"
+  "status": "changed",
+  "sport": "any"
  },
  "E16": {
   "lane": "Personality",
@@ -93,7 +104,8 @@
   "headline": "Free $30 beanie. Any hoodie.",
   "primary": "Early Black Friday: free $30 Player Beanie with any $79 hoodie, Nov 5 to 25. 3x1 rib, double layer, made in Minnesota. Free with any hoodie.",
   "description": "Early Black Friday",
-  "status": "new"
+  "status": "",
+  "sport": "any"
  },
  "E17": {
   "lane": "Clean deal",
@@ -101,7 +113,8 @@
   "headline": "$109 of gear. You pay $79.",
   "primary": "Early Black Friday: free $30 Player Beanie with any $79 hoodie, Nov 5 to 25. Hoodie $79 plus the $30 Player Beanie. Tape says what it says.",
   "description": "Early Black Friday",
-  "status": "new"
+  "status": "",
+  "sport": "any"
  },
  "E18": {
   "lane": "Personality",
@@ -109,15 +122,17 @@
   "headline": "Free beanie with any hoodie",
   "primary": "Early Black Friday: free $30 Player Beanie with any $79 hoodie, Nov 5 to 25. Carved it in the ice so nobody misses it.",
   "description": "Nov 5 to 25",
-  "status": "new"
+  "status": "",
+  "sport": "hockey"
  },
  "E19": {
   "lane": "Personality",
   "format": "Tackle-twill jersey lettering",
   "headline": "Free beanie with any $79 hoodie",
-  "primary": "Early Black Friday: free $30 Player Beanie with any $79 hoodie, Nov 5 to 25. Stitched it like a jersey number. That's how serious we are.",
+  "primary": "Early Black Friday: free $30 Player Beanie with any $79 hoodie, Nov 5 to 25. Stitched it like a jersey number. Any sport, any number.",
   "description": "Early Black Friday",
-  "status": "new"
+  "status": "changed",
+  "sport": "any"
  },
  "E20": {
   "lane": "Personality",
@@ -125,7 +140,8 @@
   "headline": "The early yak gets the beanie",
   "primary": "Early Black Friday: free $30 Player Beanie with any $79 hoodie, Nov 5 to 25. Order before Black Friday and the lid's on us.",
   "description": "Free with any hoodie",
-  "status": "new"
+  "status": "",
+  "sport": "any"
  },
  "E21": {
   "lane": "Clean deal",
@@ -133,7 +149,8 @@
   "headline": "Free beanie ends Nov 25",
   "primary": "Early Black Friday: free $30 Player Beanie with any $79 hoodie, Nov 5 to 25. Last call. After Wednesday night it's just a hoodie.",
   "description": "Early Black Friday",
-  "status": "new"
+  "status": "",
+  "sport": "any"
  },
  "E22": {
   "lane": "Personality",
@@ -141,7 +158,8 @@
   "headline": "Player Beanie $30. Yours: FREE.",
   "primary": "Early Black Friday: free $30 Player Beanie with any $79 hoodie, Nov 5 to 25. This is what your order email looks like this month.",
   "description": "Early Black Friday",
-  "status": "new"
+  "status": "",
+  "sport": "any"
  },
  "E23": {
   "lane": "Personality",
@@ -149,7 +167,8 @@
   "headline": "Free $30 beanie with any hoodie",
   "primary": "Early Black Friday: free $30 Player Beanie with any $79 hoodie, Nov 5 to 25. Even Mom knows about it.",
   "description": "Early Black Friday",
-  "status": "new"
+  "status": "",
+  "sport": "any"
  },
  "E24": {
   "lane": "AI scene",
@@ -157,7 +176,8 @@
   "headline": "Free $30 beanie with any hoodie",
   "primary": "Early Black Friday: free $30 Player Beanie with any $79 hoodie, Nov 5 to 25. Neighborhood rink, string lights, somebody's dad running the fire.",
   "description": "Early Black Friday",
-  "status": "new"
+  "status": "",
+  "sport": "hockey"
  },
  "E25": {
   "lane": "AI scene",
@@ -165,7 +185,8 @@
   "headline": "Free beanie with any $79 hoodie",
   "primary": "Early Black Friday: free $30 Player Beanie with any $79 hoodie, Nov 5 to 25. Truck's warm, bags are in the bed, ice is at 6.",
   "description": "Early Black Friday",
-  "status": "new"
+  "status": "",
+  "sport": "hockey"
  },
  "E26": {
   "lane": "Personality",
@@ -173,6 +194,7 @@
   "headline": "Free $30 beanie. Save the flow.",
   "primary": "Early Black Friday: free $30 Player Beanie with any $79 hoodie, Nov 5 to 25. Yaks have terrible teeth and amazing flow. Cover it.",
   "description": "Early Black Friday",
-  "status": "new"
+  "status": "",
+  "sport": "hockey"
  }
 }

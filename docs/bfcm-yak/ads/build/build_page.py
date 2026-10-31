@@ -11,11 +11,11 @@ def thumb(path):
 
 PHASES = [
  ("eb", "early-bird", "Early Black Friday", "Thu Nov 5 to Wed Nov 25", "Any hoodie $79 + a free $30 Player Beanie",
-  "22 ads (was 15): 11 new, 10 changed, 4 cut. Split: 6 AI scenes, 10 personality (knit, ice, jersey twill, hockey tape, scoreboard, game sheet, order email, lock screen), 6 clean deal. EARLY BLACK FRIDAY is now big on every ad. Cut: E03 tape too small, E09 deal buried in chat, E10 joke beat the offer, E14 spec chart. Loads Wed Nov 4 night. Needs your yes by Tue Nov 3."),
+  "9 hockey, 13 any sport. Approved Oct 29; Oct 31 pass rewrote 6 copy lines and turned the game sheet into a team fines list."),
  ("bf", "black-friday", "Black Friday", "Fri Nov 27 to Mon Nov 30", "Any 2 hoodies or joggers $129, any 3 $179, clean-out up to 80% off outlet",
-  "22 ads (was 20): 4 new, 9 changed, 2 cut. Split: 6 AI scenes, 10 personality ($129 in hockey tape and in real Playmaker fleece, BLACK FRIDAY carved in ice, receipt), 6 clean deal. Cut: B07 repeated the pond ad, B11 deal buried in chat. Needs your yes by Fri Nov 13."),
+  "7 hockey, 15 any sport. Approved Oct 29; Oct 31 pass rewrote 5 copy lines."),
  ("xmas", "christmas", "Order by Christmas", "Mon Dec 7 to Wed Dec 16", "Full price, order by Dec 17 for standard shipping",
-  "9 ads (was 10): 1 cut (X06, cutoff buried in a chat). Split: 4 AI scenes, 2 personality (kid's list, gift tag), 3 clean deal. Needs your yes by Fri Nov 27."),
+  "2 hockey, 7 any sport. Approved Oct 29; Oct 31 pass: gift guide labels, kid's list and the X02 line no longer hockey-only."),
 ]
 data = []
 for key, folder, title, when, offer, note in PHASES:
@@ -26,6 +26,7 @@ for key, folder, title, when, offer, note in PHASES:
             "h": copy[os.path.splitext(os.path.basename(f))[0]]["headline"],
             "l": copy[os.path.splitext(os.path.basename(f))[0]]["lane"],
             "s": copy[os.path.splitext(os.path.basename(f))[0]].get("status", ""),
+            "k": copy[os.path.splitext(os.path.basename(f))[0]].get("sport", "any"),
             "f": copy[os.path.splitext(os.path.basename(f))[0]]["format"]} for f in fs]
     data.append({"phase": key, "title": title, "when": when, "offer": offer, "note": note, "ads": ads})
     print(title, len(ads), file=sys.stderr)
@@ -79,7 +80,7 @@ h1{font-family:var(--disp);font-size:40px;font-weight:700;letter-spacing:.01em;m
 </style>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&display=swap">
 <h1>Yak Season Ads</h1>
-<p class="sub">Tap once = YES (green). Tap again = KILL (red). Third tap clears it. Hold to see it big. Your taps save on their own and I read them back. Round 3 (Oct 29 re-audit): yellow NEW and blue CHANGED tags mark what moved since round 2; cut ads are listed in each phase note. The phase is now said big on every ad and each headline is the deal. AI scenes keep the real hoodie, face and logo pixels and only the world around them is AI; personality ads put the idea in the lettering (tape, scoreboards, game sheets, texts); clean deal ads say the offer in one line. Offer as Rob locked it on Oct 23.</p>
+<p class="sub">Tap once = YES (green). Tap again = KILL (red). Third tap clears it. Hold to see it big. Your taps save on their own and I read them back. Oct 31 sport balance: Yak reads as a sports apparel brand. 18 ads stay hockey because hockey is the idea (corner tag says Hockey); the other 35 work for any athlete or sports family. Blue CHANGED marks what this pass touched. Every offer, price and date is as locked.</p>
 <div class="next"><h2>What's next</h2><p id="next"></p></div>
 <div class="tabs" id="tabs"></div>
 <div id="phases"></div>
@@ -103,7 +104,7 @@ function build(){
     d.innerHTML = '<div class="ph"><h3>' + p.title + '</h3><span class="when">' + p.when + '</span></div><p class="offer">' + p.offer + '</p><p class="note">' + p.ads.length + ' ads. ' + p.note + '</p>'
       + '<div class="acts"><button data-all="yes">Yes to all ' + p.ads.length + '</button><button data-all="clear">Clear my taps</button></div><div class="grid"></div>';
     const g = d.querySelector('.grid');
-    p.ads.forEach(a => { const el = document.createElement('div'); el.className = 'ad'; el.tabIndex = 0; el.dataset.id = a.id; el.innerHTML = '<span class="tag"></span><span class="lane">' + a.l + '</span>' + (a.s ? '<span class="st ' + a.s + '">' + a.s.toUpperCase() + '</span>' : '') + '<img loading="lazy" src="' + a.img + '" alt=""><p><b>' + a.n + '</b> ' + a.h + '</p>'; g.appendChild(el); });
+    p.ads.forEach(a => { const el = document.createElement('div'); el.className = 'ad'; el.tabIndex = 0; el.dataset.id = a.id; el.innerHTML = '<span class="tag"></span><span class="lane">' + a.l + (a.k === 'hockey' ? ' · Hockey' : '') + '</span>' + (a.s ? '<span class="st ' + a.s + '">' + a.s.toUpperCase() + '</span>' : '') + '<img loading="lazy" src="' + a.img + '" alt=""><p><b>' + a.n + '</b> ' + a.h + '</p>'; g.appendChild(el); });
     d.querySelector('[data-all="yes"]').onclick = () => p.ads.forEach(a => setCall(a.id, 'yes'));
     d.querySelector('[data-all="clear"]').onclick = () => p.ads.forEach(a => setCall(a.id, null));
     host.appendChild(d);
