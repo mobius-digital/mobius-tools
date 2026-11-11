@@ -4078,10 +4078,19 @@ async function adThumbnails(env, adIds, { maxBytes = 190_000, budget = 1_100_000
   for (const id of adIds.slice(0, 10)) {
     try {
       const r = await meta(env, `${id}/adcreatives`, {
-        fields: 'id,thumbnail_url,image_url,image_hash,object_type,video_id,object_story_spec,asset_feed_spec,body,title',
+        fields: 'id,thumbnail_url,image_url,image_hash,object_type,video_id,object_story_spec,asset_feed_spec,body,title,link_url,effective_object_story_id',
         thumbnail_width: 1080, thumbnail_height: 1080, limit: 1,
       });
       const c = r?.data?.[0];
+      /* Ads built from an existing post keep no spec on the creative: the link sits on the post itself
+         (2026-11-10, I&G "where do our ads go": ~160 spending ads had no landing page). Ask the post. */
+      let postLink = null;
+      if (c && !c.object_story_spec?.link_data?.link && !c.object_story_spec?.video_data?.call_to_action?.value?.link
+          && !c.asset_feed_spec?.link_urls?.[0]?.website_url && !c.link_url && c.effective_object_story_id) {
+        const p = await meta(env, c.effective_object_story_id, { fields: 'call_to_action,attachments{unshimmed_url,url,target}' }).catch(() => null);
+        const att = p?.attachments?.data?.[0];
+        postLink = p?.call_to_action?.value?.link || att?.unshimmed_url || att?.target?.url || null;
+      }
       const m = metaById[id] || {};
       // The words in the ad. Page-post ads keep them in object_story_spec (link_data
       // for a static, video_data for a video); Advantage+ ads keep several of each
@@ -4095,7 +4104,7 @@ async function adThumbnails(env, adIds, { maxBytes = 190_000, budget = 1_100_000
         cta: vd?.call_to_action?.type || ld?.call_to_action?.type || afs.call_to_action_types?.[0] || null,
         // Where the ad sends people (2026-10-13, the Landing page line in the ad sheet): link_data.link on a static,
         // the call to action's link on a video, link_urls on an Advantage+ creative. null when Meta has none.
-        link: ld?.link || vd?.call_to_action?.value?.link || afs.link_urls?.[0]?.website_url || c?.object_story_spec?.template_data?.link || null,
+        link: ld?.link || vd?.call_to_action?.value?.link || afs.link_urls?.[0]?.website_url || c?.object_story_spec?.template_data?.link || c?.link_url || postLink || null,
         status: m.effective_status || null,
         created: m.created_time ? String(m.created_time).slice(0, 10) : null,
         campaign: m.campaign?.name || null,
