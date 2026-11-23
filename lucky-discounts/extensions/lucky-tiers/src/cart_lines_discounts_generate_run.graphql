@@ -1,9 +1,15 @@
 query CartInput {
   cart {
+    vip: attribute(key: "lg_vip") {
+      value
+    }
     lines {
       id
       quantity
       cost {
+        amountPerQuantity {
+          amount
+        }
         subtotalAmount {
           amount
         }
@@ -11,12 +17,22 @@ query CartInput {
       merchandise {
         __typename
         ... on ProductVariant {
+          id
+          title
           product {
+            id
             isClub: hasAnyTag(tags: ["club"])
             isGift: hasAnyTag(tags: ["bf-gift"])
+            isBogo: inAnyCollection(ids: ["gid://shopify/Collection/166842466375", "gid://shopify/Collection/493568557333"])
+            isGear: inAnyCollection(ids: ["gid://shopify/Collection/435863257365", "gid://shopify/Collection/488999387413", "gid://shopify/Collection/495866085653", "gid://shopify/Collection/500896563477", "gid://shopify/Collection/500896596245"])
           }
         }
       }
+    }
+  }
+  shop {
+    localTime {
+      vipOver: dateTimeAfter(dateTime: "2026-11-25T00:00:00")
     }
   }
   discount {

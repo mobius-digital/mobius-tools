@@ -1,0 +1,104 @@
+{
+  "payload": {
+    "export": "cart-lines-discounts-generate-run",
+    "target": "cart.lines.discounts.generate.run",
+    "input": {
+      "cart": {
+        "vip": {
+          "value": "1"
+        },
+        "lines": [
+          {
+            "id": "gid://shopify/CartLine/0",
+            "quantity": 1,
+            "cost": {
+              "amountPerQuantity": {
+                "amount": "219"
+              },
+              "subtotalAmount": {
+                "amount": "219"
+              }
+            },
+            "merchandise": {
+              "__typename": "ProductVariant",
+              "id": "gid://shopify/ProductVariant/101",
+              "title": "Right",
+              "product": {
+                "id": "gid://shopify/Product/9226792304917",
+                "isClub": true,
+                "isGift": false,
+                "isBogo": false,
+                "isGear": false
+              }
+            }
+          }
+        ]
+      },
+      "shop": {
+        "localTime": {
+          "vipOver": false
+        }
+      },
+      "discount": {
+        "discountClasses": [
+          "PRODUCT"
+        ],
+        "metafield": {
+          "jsonValue": {
+            "giftMinClubs": 2,
+            "freeGifts": false,
+            "requireAttribute": "lg_vip",
+            "bogo": true,
+            "gearPercent": 25,
+            "priceTo": [
+              {
+                "product": "gid://shopify/Product/8882491162901",
+                "to": 169
+              },
+              {
+                "product": "gid://shopify/Product/8973333496085",
+                "to": 169
+              },
+              {
+                "product": "gid://shopify/Product/9226792304917",
+                "to": 169
+              },
+              {
+                "product": "gid://shopify/Product/9583978905877",
+                "titleHas": "Black",
+                "to": 99
+              }
+            ]
+          }
+        }
+      }
+    },
+    "output": {
+      "operations": [
+        {
+          "productDiscountsAdd": {
+            "candidates": [
+              {
+                "message": "Black Friday price",
+                "targets": [
+                  {
+                    "cartLine": {
+                      "id": "gid://shopify/CartLine/0"
+                    }
+                  }
+                ],
+                "value": {
+                  "fixedAmount": {
+                    "amount": 50,
+                    "appliesToEachItem": false
+                  }
+                }
+              }
+            ],
+            "selectionStrategy": "ALL"
+          }
+        }
+      ]
+    }
+  }
+}

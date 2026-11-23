@@ -4,24 +4,38 @@
     "target": "cart.lines.discounts.generate.run",
     "input": {
       "cart": {
+        "vip": null,
         "lines": [
           {
             "id": "gid://shopify/CartLine/0",
             "quantity": 1,
             "cost": {
+              "amountPerQuantity": {
+                "amount": "24.99"
+              },
               "subtotalAmount": {
                 "amount": "24.99"
               }
             },
             "merchandise": {
               "__typename": "ProductVariant",
+              "id": "gid://shopify/ProductVariant/1",
+              "title": "Gold / 56 / Right",
               "product": {
+                "id": "gid://shopify/Product/1",
                 "isClub": false,
-                "isGift": true
+                "isGift": true,
+                "isBogo": false,
+                "isGear": false
               }
             }
           }
         ]
+      },
+      "shop": {
+        "localTime": {
+          "vipOver": false
+        }
       },
       "discount": {
         "discountClasses": [

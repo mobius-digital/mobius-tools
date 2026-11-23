@@ -1,0 +1,184 @@
+{
+  "payload": {
+    "export": "cart-lines-discounts-generate-run",
+    "target": "cart.lines.discounts.generate.run",
+    "input": {
+      "cart": {
+        "vip": {
+          "value": "1"
+        },
+        "lines": [
+          {
+            "id": "gid://shopify/CartLine/0",
+            "quantity": 1,
+            "cost": {
+              "amountPerQuantity": {
+                "amount": "99"
+              },
+              "subtotalAmount": {
+                "amount": "99"
+              }
+            },
+            "merchandise": {
+              "__typename": "ProductVariant",
+              "id": "gid://shopify/ProductVariant/101",
+              "title": "Gold / 56 / Right",
+              "product": {
+                "id": "gid://shopify/Product/9583978905877",
+                "isClub": true,
+                "isGift": false,
+                "isBogo": false,
+                "isGear": false
+              }
+            }
+          },
+          {
+            "id": "gid://shopify/CartLine/1",
+            "quantity": 1,
+            "cost": {
+              "amountPerQuantity": {
+                "amount": "119"
+              },
+              "subtotalAmount": {
+                "amount": "119"
+              }
+            },
+            "merchandise": {
+              "__typename": "ProductVariant",
+              "id": "gid://shopify/ProductVariant/102",
+              "title": "Black / 60 / Right",
+              "product": {
+                "id": "gid://shopify/Product/9583978905877",
+                "isClub": true,
+                "isGift": false,
+                "isBogo": false,
+                "isGear": false
+              }
+            }
+          },
+          {
+            "id": "gid://shopify/CartLine/2",
+            "quantity": 1,
+            "cost": {
+              "amountPerQuantity": {
+                "amount": "209"
+              },
+              "subtotalAmount": {
+                "amount": "209"
+              }
+            },
+            "merchandise": {
+              "__typename": "ProductVariant",
+              "id": "gid://shopify/ProductVariant/103",
+              "title": "Right",
+              "product": {
+                "id": "gid://shopify/Product/8973333496085",
+                "isClub": true,
+                "isGift": false,
+                "isBogo": false,
+                "isGear": false
+              }
+            }
+          }
+        ]
+      },
+      "shop": {
+        "localTime": {
+          "vipOver": false
+        }
+      },
+      "discount": {
+        "discountClasses": [
+          "PRODUCT"
+        ],
+        "metafield": {
+          "jsonValue": {
+            "giftMinClubs": 2,
+            "freeGifts": false,
+            "requireAttribute": "lg_vip",
+            "bogo": true,
+            "gearPercent": 25,
+            "priceTo": [
+              {
+                "product": "gid://shopify/Product/8882491162901",
+                "to": 169
+              },
+              {
+                "product": "gid://shopify/Product/8973333496085",
+                "to": 169
+              },
+              {
+                "product": "gid://shopify/Product/9226792304917",
+                "to": 169
+              },
+              {
+                "product": "gid://shopify/Product/9583978905877",
+                "titleHas": "Black",
+                "to": 99
+              }
+            ]
+          }
+        }
+      }
+    },
+    "output": {
+      "operations": [
+        {
+          "productDiscountsAdd": {
+            "candidates": [
+              {
+                "message": "$100 off 3+ clubs",
+                "targets": [
+                  {
+                    "cartLine": {
+                      "id": "gid://shopify/CartLine/0"
+                    }
+                  }
+                ],
+                "value": {
+                  "fixedAmount": {
+                    "amount": 26.98,
+                    "appliesToEachItem": false
+                  }
+                }
+              },
+              {
+                "message": "$100 off 3+ clubs",
+                "targets": [
+                  {
+                    "cartLine": {
+                      "id": "gid://shopify/CartLine/1"
+                    }
+                  }
+                ],
+                "value": {
+                  "fixedAmount": {
+                    "amount": 46.98,
+                    "appliesToEachItem": false
+                  }
+                }
+              },
+              {
+                "message": "$100 off 3+ clubs",
+                "targets": [
+                  {
+                    "cartLine": {
+                      "id": "gid://shopify/CartLine/2"
+                    }
+                  }
+                ],
+                "value": {
+                  "fixedAmount": {
+                    "amount": 86.04,
+                    "appliesToEachItem": false
+                  }
+                }
+              }
+            ],
+            "selectionStrategy": "ALL"
+          }
+        }
+      ]
+    }
+  }
+}
