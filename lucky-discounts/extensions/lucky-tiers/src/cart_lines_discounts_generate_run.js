@@ -72,12 +72,20 @@ export function cartLinesDiscountsGenerateRun(input) {
 
   const clubLines = [];
   const giftLines = [];
+  const coverLines = [];
+  let putters = 0;
   const bogoUnits = [];
   const gearLines = [];
   let clubs = 0;
   for (const line of input.cart.lines) {
     if (line.merchandise.__typename !== 'ProductVariant') continue;
-    const {isClub, isGift, isBogo, isGear} = line.merchandise.product;
+    const {isClub, isGift, isBogo, isGear, isPutter} = line.merchandise.product;
+    if (isPutter && line.gift?.value !== 'cover') putters += line.quantity;
+    if (line.gift?.value === 'cover') {
+      // Nov 24: the theme's auto-added putter cover; free here so it stays free whatever deal is on the putter.
+      coverLines.push(line);
+      continue;
+    }
     if (isClub) {
       clubLines.push(line);
       clubs += line.quantity;
@@ -141,6 +149,20 @@ export function cartLinesDiscountsGenerateRun(input) {
       targets: giftLines.map((line) => ({cartLine: {id: line.id}})),
       value: {percentage: {value: 100}},
     });
+  }
+
+  if (putters > 0 && coverLines.length) {
+    let left = putters;
+    for (const line of coverLines) {
+      const q = Math.min(line.quantity, left);
+      if (q <= 0) break;
+      left -= q;
+      candidates.push({
+        message: 'Free head cover with every putter',
+        targets: [{cartLine: {id: line.id, quantity: q}}],
+        value: {percentage: {value: 100}},
+      });
+    }
   }
 
   if (bogoUnits.length >= 2) {

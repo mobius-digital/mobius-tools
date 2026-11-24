@@ -9,6 +9,7 @@
           {
             "id": "gid://shopify/CartLine/0",
             "quantity": 3,
+            "gift": null,
             "cost": {
               "amountPerQuantity": {
                 "amount": "99"
@@ -24,6 +25,7 @@
               "product": {
                 "id": "gid://shopify/Product/1",
                 "isClub": true,
+                "isPutter": false,
                 "isGift": false,
                 "isBogo": false,
                 "isGear": false

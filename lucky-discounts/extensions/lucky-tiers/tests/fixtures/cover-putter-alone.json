@@ -1,0 +1,132 @@
+{
+  "payload": {
+    "export": "cart-lines-discounts-generate-run",
+    "target": "cart.lines.discounts.generate.run",
+    "input": {
+      "cart": {
+        "vip": null,
+        "lines": [
+          {
+            "id": "gid://shopify/CartLine/0",
+            "quantity": 1,
+            "gift": null,
+            "cost": {
+              "amountPerQuantity": {
+                "amount": "169"
+              },
+              "subtotalAmount": {
+                "amount": "169"
+              }
+            },
+            "merchandise": {
+              "__typename": "ProductVariant",
+              "id": "gid://shopify/ProductVariant/300",
+              "title": "Right",
+              "product": {
+                "id": "gid://shopify/Product/8973333496085",
+                "isClub": true,
+                "isPutter": true,
+                "isGift": false,
+                "isBogo": false,
+                "isGear": false
+              }
+            }
+          },
+          {
+            "id": "gid://shopify/CartLine/1",
+            "quantity": 1,
+            "gift": {
+              "value": "cover"
+            },
+            "cost": {
+              "amountPerQuantity": {
+                "amount": "29.95"
+              },
+              "subtotalAmount": {
+                "amount": "29.95"
+              }
+            },
+            "merchandise": {
+              "__typename": "ProductVariant",
+              "id": "gid://shopify/ProductVariant/301",
+              "title": "Right",
+              "product": {
+                "id": "gid://shopify/Product/9153692795157",
+                "isClub": false,
+                "isPutter": false,
+                "isGift": false,
+                "isBogo": false,
+                "isGear": true
+              }
+            }
+          }
+        ]
+      },
+      "shop": {
+        "localTime": {
+          "vipOver": true
+        }
+      },
+      "discount": {
+        "discountClasses": [
+          "PRODUCT"
+        ],
+        "metafield": {
+          "jsonValue": {
+            "giftMinClubs": 2,
+            "vipFirstDay": true,
+            "freeGifts": false,
+            "bogo": true,
+            "gearPercent": 25,
+            "priceTo": [
+              {
+                "product": "gid://shopify/Product/8882491162901",
+                "to": 169
+              },
+              {
+                "product": "gid://shopify/Product/8973333496085",
+                "to": 169
+              },
+              {
+                "product": "gid://shopify/Product/9226792304917",
+                "to": 169
+              },
+              {
+                "product": "gid://shopify/Product/9583978905877",
+                "titleHas": "Black",
+                "to": 99
+              }
+            ]
+          }
+        }
+      }
+    },
+    "output": {
+      "operations": [
+        {
+          "productDiscountsAdd": {
+            "selectionStrategy": "ALL",
+            "candidates": [
+              {
+                "message": "Free head cover with every putter",
+                "targets": [
+                  {
+                    "cartLine": {
+                      "id": "gid://shopify/CartLine/1",
+                      "quantity": 1
+                    }
+                  }
+                ],
+                "value": {
+                  "percentage": {
+                    "value": 100
+                  }
+                }
+              }
+            ]
+          }
+        }
+      ]
+    }
+  }
+}

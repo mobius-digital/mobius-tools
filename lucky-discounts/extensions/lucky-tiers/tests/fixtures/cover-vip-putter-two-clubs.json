@@ -1,0 +1,192 @@
+{
+  "payload": {
+    "export": "cart-lines-discounts-generate-run",
+    "target": "cart.lines.discounts.generate.run",
+    "input": {
+      "cart": {
+        "vip": {
+          "value": "1"
+        },
+        "lines": [
+          {
+            "id": "gid://shopify/CartLine/0",
+            "quantity": 1,
+            "gift": null,
+            "cost": {
+              "amountPerQuantity": {
+                "amount": "209"
+              },
+              "subtotalAmount": {
+                "amount": "209"
+              }
+            },
+            "merchandise": {
+              "__typename": "ProductVariant",
+              "id": "gid://shopify/ProductVariant/300",
+              "title": "Right",
+              "product": {
+                "id": "gid://shopify/Product/8973333496085",
+                "isClub": true,
+                "isPutter": true,
+                "isGift": false,
+                "isBogo": false,
+                "isGear": false
+              }
+            }
+          },
+          {
+            "id": "gid://shopify/CartLine/1",
+            "quantity": 2,
+            "gift": null,
+            "cost": {
+              "amountPerQuantity": {
+                "amount": "99"
+              },
+              "subtotalAmount": {
+                "amount": "198"
+              }
+            },
+            "merchandise": {
+              "__typename": "ProductVariant",
+              "id": "gid://shopify/ProductVariant/301",
+              "title": "Gold / 56 / Right",
+              "product": {
+                "id": "gid://shopify/Product/9583978905877",
+                "isClub": true,
+                "isPutter": false,
+                "isGift": false,
+                "isBogo": false,
+                "isGear": false
+              }
+            }
+          },
+          {
+            "id": "gid://shopify/CartLine/2",
+            "quantity": 1,
+            "gift": {
+              "value": "cover"
+            },
+            "cost": {
+              "amountPerQuantity": {
+                "amount": "29.95"
+              },
+              "subtotalAmount": {
+                "amount": "29.95"
+              }
+            },
+            "merchandise": {
+              "__typename": "ProductVariant",
+              "id": "gid://shopify/ProductVariant/302",
+              "title": "Right",
+              "product": {
+                "id": "gid://shopify/Product/9153692795157",
+                "isClub": false,
+                "isPutter": false,
+                "isGift": false,
+                "isBogo": false,
+                "isGear": true
+              }
+            }
+          }
+        ]
+      },
+      "shop": {
+        "localTime": {
+          "vipOver": false
+        }
+      },
+      "discount": {
+        "discountClasses": [
+          "PRODUCT"
+        ],
+        "metafield": {
+          "jsonValue": {
+            "giftMinClubs": 2,
+            "vipFirstDay": true,
+            "freeGifts": false,
+            "bogo": true,
+            "gearPercent": 25,
+            "priceTo": [
+              {
+                "product": "gid://shopify/Product/8882491162901",
+                "to": 169
+              },
+              {
+                "product": "gid://shopify/Product/8973333496085",
+                "to": 169
+              },
+              {
+                "product": "gid://shopify/Product/9226792304917",
+                "to": 169
+              },
+              {
+                "product": "gid://shopify/Product/9583978905877",
+                "titleHas": "Black",
+                "to": 99
+              }
+            ]
+          }
+        }
+      }
+    },
+    "output": {
+      "operations": [
+        {
+          "productDiscountsAdd": {
+            "selectionStrategy": "ALL",
+            "candidates": [
+              {
+                "message": "$100 off 3+ clubs",
+                "targets": [
+                  {
+                    "cartLine": {
+                      "id": "gid://shopify/CartLine/0"
+                    }
+                  }
+                ],
+                "value": {
+                  "fixedAmount": {
+                    "amount": 86.05,
+                    "appliesToEachItem": false
+                  }
+                }
+              },
+              {
+                "message": "$100 off 3+ clubs",
+                "targets": [
+                  {
+                    "cartLine": {
+                      "id": "gid://shopify/CartLine/1"
+                    }
+                  }
+                ],
+                "value": {
+                  "fixedAmount": {
+                    "amount": 53.95,
+                    "appliesToEachItem": false
+                  }
+                }
+              },
+              {
+                "message": "Free head cover with every putter",
+                "targets": [
+                  {
+                    "cartLine": {
+                      "id": "gid://shopify/CartLine/2",
+                      "quantity": 1
+                    }
+                  }
+                ],
+                "value": {
+                  "percentage": {
+                    "value": 100
+                  }
+                }
+              }
+            ]
+          }
+        }
+      ]
+    }
+  }
+}

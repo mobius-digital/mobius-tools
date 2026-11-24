@@ -1,0 +1,82 @@
+{
+  "payload": {
+    "export": "cart-lines-discounts-generate-run",
+    "target": "cart.lines.discounts.generate.run",
+    "input": {
+      "cart": {
+        "vip": null,
+        "lines": [
+          {
+            "id": "gid://shopify/CartLine/0",
+            "quantity": 1,
+            "gift": {
+              "value": "cover"
+            },
+            "cost": {
+              "amountPerQuantity": {
+                "amount": "29.95"
+              },
+              "subtotalAmount": {
+                "amount": "29.95"
+              }
+            },
+            "merchandise": {
+              "__typename": "ProductVariant",
+              "id": "gid://shopify/ProductVariant/300",
+              "title": "Right",
+              "product": {
+                "id": "gid://shopify/Product/9153692795157",
+                "isClub": false,
+                "isPutter": false,
+                "isGift": false,
+                "isBogo": false,
+                "isGear": true
+              }
+            }
+          }
+        ]
+      },
+      "shop": {
+        "localTime": {
+          "vipOver": true
+        }
+      },
+      "discount": {
+        "discountClasses": [
+          "PRODUCT"
+        ],
+        "metafield": {
+          "jsonValue": {
+            "giftMinClubs": 2,
+            "vipFirstDay": true,
+            "freeGifts": false,
+            "bogo": true,
+            "gearPercent": 25,
+            "priceTo": [
+              {
+                "product": "gid://shopify/Product/8882491162901",
+                "to": 169
+              },
+              {
+                "product": "gid://shopify/Product/8973333496085",
+                "to": 169
+              },
+              {
+                "product": "gid://shopify/Product/9226792304917",
+                "to": 169
+              },
+              {
+                "product": "gid://shopify/Product/9583978905877",
+                "titleHas": "Black",
+                "to": 99
+              }
+            ]
+          }
+        }
+      }
+    },
+    "output": {
+      "operations": []
+    }
+  }
+}

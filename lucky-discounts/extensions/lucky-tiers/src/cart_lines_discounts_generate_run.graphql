@@ -6,6 +6,9 @@ query CartInput {
     lines {
       id
       quantity
+      gift: attribute(key: "_lucky_gift") {
+        value
+      }
       cost {
         amountPerQuantity {
           amount
@@ -22,6 +25,7 @@ query CartInput {
           product {
             id
             isClub: hasAnyTag(tags: ["club"])
+            isPutter: hasAnyTag(tags: ["putter"])
             isGift: hasAnyTag(tags: ["bf-gift"])
             isBogo: inAnyCollection(ids: ["gid://shopify/Collection/166842466375", "gid://shopify/Collection/493568557333"])
             isGear: inAnyCollection(ids: ["gid://shopify/Collection/435863257365", "gid://shopify/Collection/488999387413", "gid://shopify/Collection/495866085653", "gid://shopify/Collection/500896563477", "gid://shopify/Collection/500896596245"])

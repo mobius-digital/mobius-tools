@@ -11,6 +11,7 @@
           {
             "id": "gid://shopify/CartLine/0",
             "quantity": 2,
+            "gift": null,
             "cost": {
               "amountPerQuantity": {
                 "amount": "59"
@@ -26,6 +27,7 @@
               "product": {
                 "id": "gid://shopify/Product/1",
                 "isClub": false,
+                "isPutter": false,
                 "isGift": false,
                 "isBogo": true,
                 "isGear": false
@@ -35,6 +37,7 @@
           {
             "id": "gid://shopify/CartLine/1",
             "quantity": 1,
+            "gift": null,
             "cost": {
               "amountPerQuantity": {
                 "amount": "35"
@@ -50,6 +53,7 @@
               "product": {
                 "id": "gid://shopify/Product/2",
                 "isClub": false,
+                "isPutter": false,
                 "isGift": false,
                 "isBogo": true,
                 "isGear": false
@@ -59,6 +63,7 @@
           {
             "id": "gid://shopify/CartLine/2",
             "quantity": 1,
+            "gift": null,
             "cost": {
               "amountPerQuantity": {
                 "amount": "25"
@@ -74,6 +79,7 @@
               "product": {
                 "id": "gid://shopify/Product/3",
                 "isClub": false,
+                "isPutter": false,
                 "isGift": false,
                 "isBogo": false,
                 "isGear": true
