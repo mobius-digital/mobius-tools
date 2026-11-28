@@ -10,7 +10,7 @@
 
 import { APP_NAME, LS6, SAMPLE } from './config.js';
 import { session, setSession, brandBySlug } from './session.js';
-import { lineOf, canOpen, menuFor, TOP } from './menu.js';
+import { lineOf, canOpen, menuFor, TOP, HIDDEN_IDS } from './menu.js';
 import { windowFor, choice } from './window.js';
 import { attribution } from './sources.js';
 import { modeFor } from './modes.js';
@@ -39,13 +39,16 @@ export function normalise(r) {
     const line = lineOf(r.top);
     if (canOpen(line, role) || (SAMPLE && r.top === 'design')) return { top: r.top, view: 'brand', brand: brand ? brand.slug : null, line: r.top, tab: 'index' };
   }
+  /* an agency line (All brands, Team, Money, Clients, Approvals) always opens the agency view */
+  const asked = lineOf(r.line, brand);
+  if (asked && asked.view === 'agency' && role !== 'client') { view = 'agency'; brand = null; }
   if (view === 'brand' && !brand) {
     if (r.brand === 'all' && role !== 'client') view = 'agency';
     else brand = s.brands[0] || null;
   }
-  const menu = menuFor(view, role).flatMap(g => g.lines);
-  let line = lineOf(r.line);
-  if (!line || !canOpen(line, role) || (!menu.some(l => l.id === line.id) && line.id !== 'more')) line = menu[0];
+  const menu = menuFor(view, role, { brand }).flatMap(g => g.lines);
+  let line = lineOf(r.line, brand);
+  if (!line || !canOpen(line, role) || (!menu.some(l => l.id === line.id) && !HIDDEN_IDS.includes(line.id))) line = menu[0];
   const tab = (line.tabs.find(x => x.id === r.tab) || line.tabs[0]).id;
   return { view, brand: view === 'agency' ? 'all' : brand ? brand.slug : 'all', line: line.id, tab };
 }
@@ -56,6 +59,8 @@ export function go(route, { replace = false } = {}) {
   const next = href(normalise(r));
   if (replace) { history.replaceState(null, '', next); onHash(); } else location.hash = next;
 }
+/** The menu changed (a sale peak began or ended): make the address valid again without a reload. */
+export function refreshMenu() { if (current && !current.top) { const r = normalise(current); if (href(r) !== href(current)) go(r, { replace: true }); } }
 /** Draw the page on screen again (load and render). */
 export function refresh() { if (current) show(current, { soft: true }); }
 
@@ -99,7 +104,7 @@ async function show(route, { soft = false } = {}) {
   const my = ++ticket;
   if (mod && mod.cleanup) { try { mod.cleanup(); } catch {} }
   mod = null;
-  const line = lineOf(route.line), tabDef = line.tabs.find(t => t.id === route.tab) || line.tabs[0];
+  const line = lineOf(route.line, brandBySlug(route.brand)), tabDef = line.tabs.find(t => t.id === route.tab) || line.tabs[0];
   const m = await importPage(line.id, tabDef.id);
   if (my !== ticket) return;
   const controls = (m && m.controls) || [];

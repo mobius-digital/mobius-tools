@@ -34,6 +34,8 @@ export function brandOf(b) {
     id, slug: b.slug || slugOf(b.name), name: b.name || id, color: b.color || null, tz: b.tz || DEFAULT_TZ, currency: b.currency || 'USD',
     status: b.status || 'active', handsOff: flag != null ? !!flag : !!settingNow('handsOff:' + id, false),
     connections: connectionsOf(b.connections),
+    /* ad accounts per platform, { meta: [{ id, name }] }, when the record carries them (the Ads account picker) */
+    accounts: b.accounts && typeof b.accounts === 'object' ? b.accounts : null,
     target_roas: b.target_roas ?? null, target_cpa: b.target_cpa ?? null, client_channel: b.client_channel ?? null,
   };
 }

@@ -76,7 +76,7 @@ export default {
     root.append(style, el('div', { class: 'dp' }, head,
       table('Metrics', ['Key', 'Label', 'Value', 'Source', 'Source note', 'Window', 'As of', 'State', 'State note', 'Compare', 'Goal', 'Attribution', 'Includes', 'Adds up', 'Orders'], mrows),
       table('Goals and break-even', ['Measure', 'Name', 'Value', 'Rung', 'From'], grows),
-      table(`Calls (${d.decide.count} to decide)`, ['Level', 'Object', 'Chip', 'Kind', 'Origin', 'Reason', 'Rule', 'Facts', 'Goal', 'Action', 'Expired', 'Hands off', 'AI note'], crows.length ? crows : [el('tr', {}, cell(d.calls.mode === 'data' ? 'Data only mode: no calls' : 'No calls'))]),
+      table(`Suggestions (${d.decide.count} to decide)`, ['Level', 'Object', 'Chip', 'Kind', 'Origin', 'Reason', 'Rule', 'Facts', 'Goal', 'Action', 'Expired', 'Hands off', 'AI note'], crows.length ? crows : [el('tr', {}, cell(d.calls.mode === 'data' ? 'Data only mode: no suggestions' : 'No suggestions'))]),
       table('Today by the hour', ['Hour', 'Sales', 'Spend', 'MER'], hrows),
       table(`Changes (${d.ch.counts.total}, ${d.ch.counts.folded} folded)`, ['At', 'Brand', 'Who', 'Category', 'Object', 'Summary', 'Echo'], chrows)));
     ctx.setHead({ title: 'Data', sub: name + ', every number with its source' });

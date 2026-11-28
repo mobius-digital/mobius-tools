@@ -1,4 +1,5 @@
-/* Where a number came from, and the attribution models. ids are the keys for the logos in icons.js. */
+/* Where a number came from, and the attribution models. ids are the keys for the logos in icons.js (official
+   brand marks, ICONS.md). */
 
 import { APP_NAME } from './config.js';
 import { settingNow, saveSetting } from './data.js';
@@ -11,6 +12,14 @@ export const SOURCES = {
   tiktok: { id: 'tiktok', name: 'TikTok' },
   amazon: { id: 'amazon', name: 'Amazon' },
   klaviyo: { id: 'klaviyo', name: 'Klaviyo' },
+  attentive: { id: 'attentive', name: 'Attentive' },
+  pinterest: { id: 'pinterest', name: 'Pinterest' },
+  snapchat: { id: 'snapchat', name: 'Snapchat' },
+  google_analytics: { id: 'google_analytics', name: 'Google Analytics' },
+  facebook: { id: 'facebook', name: 'Facebook' },
+  instagram: { id: 'instagram', name: 'Instagram' },
+  youtube: { id: 'youtube', name: 'YouTube' },
+  x: { id: 'x', name: 'X' },
   app: { id: 'app', name: APP_NAME },
   mixed: { id: 'mixed', name: 'All ad platforms' },
 };

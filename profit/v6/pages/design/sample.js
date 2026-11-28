@@ -251,10 +251,10 @@ export const CHANNELS = [
 export const CHANNEL_TOTAL = { name: 'All channels', spend: 25000, revenue: 64200, purchases: 722, roas: null, cpa: null, share: 1 };
 
 export const MENU = [
-  { group: null, lines: [{ id: 'home', label: 'Home', icon: 'home' }, { id: 'war-room', label: 'War Room', icon: 'flame', count: 2 }, { id: 'my-day', label: 'My day', icon: 'day', count: 4 }] },
-  { group: 'Numbers', lines: [{ id: 'store', label: 'Store', icon: 'store' }, { id: 'meta', label: 'Meta', icon: 'chart', count: 6 }, { id: 'google', label: 'Google', icon: 'line' }, { id: 'reports', label: 'Reports', icon: 'report' }] },
-  { group: 'Making ads', lines: [{ id: 'production', label: 'Production', icon: 'board' }, { id: 'what-works', label: 'What works', icon: 'sparkle' }] },
-  { group: 'Setup', lines: [{ id: 'design', label: 'Design sheet', icon: 'grid' }, { id: 'settings', label: 'Brand settings', icon: 'gear' }] },
+  { group: null, lines: [{ id: 'sale-day', label: 'Sale day', icon: 'flame' }, { id: 'home', label: 'Home', icon: 'home' }, { id: 'ads', label: 'Ads', icon: 'chart' },
+    { id: 'creative', label: 'Creative', icon: 'image' }, { id: 'store', label: 'Store', icon: 'store' }, { id: 'customers', label: 'Customers', icon: 'users' },
+    { id: 'plan', label: 'Plan', icon: 'target' }, { id: 'reports', label: 'Reports', icon: 'report' }, { id: 'changes', label: 'Changes', icon: 'undo' }] },
+  { group: 'Agency', lines: [{ id: 'all-brands', label: 'All brands', icon: 'grid' }, { id: 'team', label: 'Team', icon: 'users' }, { id: 'approvals', label: 'Approvals', icon: 'check', count: 4 }] },
 ];
 
 export const AI_TEXT = 'Store MER held at **3.62x** while spend rose **11%**. Black Friday | New people carries the volume: the bundle static sells at **$32.91**. Driver drop | UGC is the one to cut.';

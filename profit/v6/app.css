@@ -654,3 +654,15 @@ button.mcard:active { transform: scale(.985); }
   .tabs [role=tab][aria-selected="true"]::after { top: auto; height: 2px; transform: none; }
   .tree-t::after, .mg-handle::after { left: 50%; width: var(--hit); transform: translate(-50%, -50%); }
 }
+
+/* Line tabs in the page head (shell tabRow): links styled as the kit tabs; Ads carries the platform logos */
+.ptabs { margin-top: var(--sp-3); }
+.ptabs .ptab { position: relative; height: 40px; display: inline-flex; align-items: center; gap: var(--sp-2); color: var(--muted); font-weight: 500; white-space: nowrap; text-decoration: none; }
+.ptabs .ptab[aria-current="page"] { color: var(--ink); font-weight: 600; }
+.ptabs .ptab[aria-current="page"]::after { content: ''; position: absolute; left: 0; right: 0; bottom: -1px; height: 2px; border-radius: var(--r-pill); background: var(--grad-h); }
+@media (hover: hover) { .ptabs .ptab:hover { color: var(--ink); text-decoration: none; } }
+/* Sale day, pinned on top on a peak day */
+.rail-l.rail-sale .ic { color: var(--brand-ink); }
+.rail-f { display: flex; align-items: center; gap: var(--sp-2); }
+.rail-f .rail-me { flex: 1; min-width: 0; }
+.rail-min .rail-f .icon-btn, .rail-min .rail-f > button { display: none; }

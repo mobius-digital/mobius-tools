@@ -6,7 +6,7 @@
 import { APP_NAME, SAMPLE, SAMPLE_ROLE, LS, LS6, V5, token } from './config.js';
 import { read, fixture, setUser, wipeSaved } from './data.js';
 import { setSession, session, onSession } from './session.js';
-import { menuFor } from './menu.js';
+import { menuFor, checkPeak } from './menu.js';
 import * as router from './router.js';
 
 const app = document.getElementById('app');
@@ -64,6 +64,15 @@ async function boot() {
     shell.mount(app, { session: session(), menuFor, onNavigate: () => {}, onSignOut: signOut });
     onSession(s => shell.update(s));
   }
+  /* Sale day pins on top only on the brand's peak days: read the sale when the brand on screen changes */
+  let peakFor = null;
+  const peak = s => {
+    const b = s.brand;
+    if (!b || b.id === peakFor) return;
+    peakFor = b.id;
+    checkPeak(b).then(changed => { if (changed) { if (shell) shell.update(session()); router.refreshMenu(); } }).catch(() => {});
+  };
+  onSession(peak);
   router.start(shell);
 }
 

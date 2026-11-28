@@ -172,7 +172,7 @@ export const stepTo = (daily, pct) => Math.max(MIN_BUDGET, Math.round(daily * (1
     Returns { light, why, note, tie }: note is the week's context line when the week reads differently from the now. */
 export function storeLight(W, goal, be) {
   const { since: S, today: T, week: K } = W;
-  if (!ok(goal)) return { light: null, why: 'No goal set, so no calls.' };
+  if (!ok(goal)) return { light: null, why: 'No goal set, so no suggestions.' };
   const tRead = T.readable && ok(T.mer), sRead = !!(S && S.readable && ok(S.mer)), kRead = !!(K && K.readable && ok(K.mer));
   const fx = v => v.toFixed(2) + 'x';
   const band = v => (v >= goal ? 'over' : v >= be ? 'mid' : 'under');
@@ -339,7 +339,7 @@ export function brandCalls(o) {
     for (const c of camps) {
       if (!ok(rGoal)) {
         c.call = 'hold'; c.no_goal = true;
-        c.why = rl.unread ? 'The goal ROAS could not be read, so no campaign calls. Tap Refresh to read it again.' : 'No goal ROAS set for this brand (Brand settings > Goals), so no campaign calls.';
+        c.why = rl.unread ? 'The goal ROAS could not be read, so no campaign suggestions. Tap Refresh to read it again.' : 'No goal ROAS set for this brand (Brand settings > Goals), so no campaign calls.';
         continue;
       }
       const own = ownCall(c.w, rGoal, rBe);

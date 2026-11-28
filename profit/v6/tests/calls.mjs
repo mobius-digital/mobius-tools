@@ -1,11 +1,14 @@
-// node tests/calls.mjs (from profit/v6). The call engine wrapper on buyer-list.json and standing.json.
+// node tests/calls.mjs (from profit/v6). The suggestion engine wrapper on buyer-list.json and standing.json.
 import assert from 'node:assert/strict';
 import { useFixtures, ok, done, NL, SS } from './_fixtures.mjs';
 import { callsFor, callFor, toDecide, warRoomCall } from '../calls.js';
 import { session } from '../session.js';
 import { saveSetting } from '../data.js';
+import { setMode } from '../modes.js';
 
 await useFixtures();
+/* the default is Data only (no suggestions); these checks read the rule suggestions, so this person picks My rules */
+setMode('rules');
 const nl = () => session().brands.find(b => b.id === NL);
 const ss = () => session().brands.find(b => b.id === SS);
 const byId = (calls, id) => calls.find(c => c.id === id);
@@ -79,7 +82,7 @@ await ok('AI rows and AI notes', async () => {
   const ai = (await callsFor(nl())).calls;
   assert.equal(byId(ai, 'bl_nl_6').origin, 'ai');
   assert.match(byId(ai, 'bl_nl_3').aiNote, /Past buyers/);
-  saveSetting('suggest.mode', null);
+  saveSetting('suggest.mode', 'rules');
 });
 
 await ok('an AI-changed row: rules mode shows the rule, AI mode the AI', async () => {
@@ -91,7 +94,7 @@ await ok('an AI-changed row: rules mode shows the rule, AI mode the AI', async (
   saveSetting('suggest.mode', 'ai');
   const a = byId((await callsFor(nl())).calls, 'bl_chg');
   assert.equal(a.kind, 'keep'); assert.equal(a.action, null); assert.equal(a.aiNote, 'It opens the funnel.');
-  saveSetting('suggest.mode', null);
+  saveSetting('suggest.mode', 'rules');
   await useFixtures();
 });
 await ok('a row decided today is not counted to decide', async () => {

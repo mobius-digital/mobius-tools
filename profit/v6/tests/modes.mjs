@@ -1,4 +1,4 @@
-// node tests/modes.mjs (from profit/v6). Suggestion modes: defaults per role, the client per brand override, filtering.
+// node tests/modes.mjs (from profit/v6). Suggestion modes: Data only by default for every role, brand overrides, filtering.
 import assert from 'node:assert/strict';
 import { useFixtures, ok, done, NL } from './_fixtures.mjs';
 import { MODES, modeFor, setMode, filterCalls } from '../modes.js';
@@ -10,19 +10,18 @@ const nl = () => session().brands.find(b => b.id === NL);
 const as = role => setSession({ me: { ...session().me, role } });
 
 await ok('three modes', () => assert.deepEqual(MODES.map(m => m.id), ['data', 'rules', 'ai']));
-await ok('defaults: rules for owner and team, data for a client', () => {
-  as('owner'); assert.equal(modeFor(nl()), 'rules');
-  as('team'); assert.equal(modeFor(nl()), 'rules');
+await ok('defaults: Data only for every role', () => {
+  as('owner'); assert.equal(modeFor(nl()), 'data');
+  as('team'); assert.equal(modeFor(nl()), 'data');
   as('client'); assert.equal(modeFor(nl()), 'data');
 });
-await ok('a client: the brand value wins; with none, data', () => {
+await ok('a client picks the same way as the team: the brand value wins, then their own', () => {
   as('client');
-  setMode('ai');                                     // their own choice does not lift a client out of data
-  assert.equal(modeFor(nl()), 'data');
-  setMode('rules', { brandId: NL });
-  assert.equal(modeFor(nl()), 'rules');
-  assert.equal(modeFor({ id: 'brand_harbor_and_pine' }), 'data');
+  setMode('ai'); assert.equal(modeFor(nl()), 'ai');
+  setMode('rules', { brandId: NL }); assert.equal(modeFor(nl()), 'rules');
+  assert.equal(modeFor({ id: 'brand_harbor_and_pine' }), 'ai');
   setMode(null, { brandId: NL }); setMode(null);
+  assert.equal(modeFor(nl()), 'data');
 });
 await ok('the team: a brand override wins over their own default', () => {
   as('team');
@@ -46,6 +45,7 @@ await ok('filtering: data none, rules no AI and no AI notes, ai everything', () 
 });
 await ok('callsFor and toDecide follow the mode', async () => {
   as('owner');
+  setMode('rules');
   const rules = await callsFor(nl());
   setMode('data');
   const data = await callsFor(nl());

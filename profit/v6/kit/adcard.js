@@ -43,9 +43,9 @@ export function callChip(call, { onOpen } = {}) {
   const expired = call.expired;
   const tone = expired ? 'quiet' : call.tone || 'quiet';
   const el = h(onOpen ? 'button' : 'span', { class: 'call ' + tone + (call.origin === 'ai' ? ' ai' : ''), type: onOpen ? 'button' : null, tabindex: onOpen ? null : '0' },
-    call.origin === 'ai' && h('span', { class: 'call-ai', 'aria-label': 'AI call' }, ic('ai')),
+    call.origin === 'ai' && h('span', { class: 'call-ai', 'aria-label': 'AI suggestion' }, ic('ai')),
     h('span', null, expired ? 'Old read' : call.label),
-    h('span', { class: 'sr' }, expired ? ', this call is past its window' : ', ' + (call.reason || '')));
+    h('span', { class: 'sr' }, expired ? ', this suggestion is past its window' : ', ' + (call.reason || '')));
   tooltip(el, () => [h('b', null, (expired ? 'Old read: ' : '') + call.label), call.reason && h('span', null, call.reason), call.rule && h('span', { class: 'tip-f' }, 'Rule: ' + call.rule), call.goal && call.goal.name && h('span', { class: 'tip-m' }, 'Judged against ' + call.goal.name)].filter(Boolean));
   if (onOpen) el.addEventListener('click', e => { e.stopPropagation(); onOpen(call); });
   return el;
@@ -110,7 +110,7 @@ export function adDetail(ad, { loadDays, loadOrders, siblings, goal, mode = 'rul
       h('p', { class: 'muted' }, [ad.campaign, ad.adsetName].filter(Boolean).join(' › ')),
       ad.landingUrl && h('a', { class: 'linkish', href: ad.landingUrl, target: '_blank', rel: 'noopener noreferrer' }, ic('external'), 'Landing page')));
   const call = mode !== 'data' && ad.call ? h('section', { class: 'add-call ' + (ad.call.expired ? 'quiet' : ad.call.tone) },
-    h('div', { class: 'add-ch' }, callChip(ad.call), h('span', { class: 'muted' }, ad.call.origin === 'ai' ? 'AI call' : ad.call.origin === 'war_room' ? 'War Room' : 'Your rules'), h('span', { class: 'sp' }), ad.call.asOf && h('span', { class: 'muted' }, relativeTime(ad.call.asOf))),
+    h('div', { class: 'add-ch' }, callChip(ad.call), h('span', { class: 'muted' }, ad.call.origin === 'ai' ? 'AI suggestion' : ad.call.origin === 'war_room' ? 'Sale day' : 'Your rules'), h('span', { class: 'sp' }), ad.call.asOf && h('span', { class: 'muted' }, relativeTime(ad.call.asOf))),
     h('p', null, ad.call.reason),
     ad.call.rule && h('p', { class: 'muted' }, 'Rule: ' + ad.call.rule + (ad.call.goal ? '. Goal used: ' + ad.call.goal.name : '')),
     ad.call.facts && h('dl', { class: 'facts' }, ad.call.facts.map(f => h('div', { class: f.tone || '' }, h('dt', null, f.label), h('dd', { class: 'num' }, f.value)))),

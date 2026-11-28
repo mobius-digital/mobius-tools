@@ -13,7 +13,7 @@ import {
   adCard, adDetail, openAd, callChip,
   empty, skeleton, errorState, staleStamp, aiNote,
 } from '../../kit.js';
-import { ICON_NAMES, SOURCE_IDS, sourceLogo, sourceName, mark } from '../../icons.js';
+import { ICON_NAMES, SOURCE_IDS, CHIP_IDS, sourceLogo, sourceName, mark } from '../../icons.js';
 import { DUR, EASE, HOVER, reduced, enter, leave } from '../../motion.js';
 import { phoneMock } from '../../shell.js';
 import { fmtValue, money, x, pct, num, datesLabel } from '../../fmt.js';
@@ -155,7 +155,8 @@ function iconsSec() {
   return sec('icons',
     h('div', { class: 'ic-grid' }, ICON_NAMES.map(n => h('div', { class: 'ic-i' }, ic(n), h('span', null, n)))),
     h('h3', { class: 'ds-sub' }, 'Source logos at 14 and 20, light and dark'),
-    h('div', { class: 'ds-grid2' }, ['theme-light', 'theme-dark'].map(t => h('div', { class: 'logos ' + t }, SOURCE_IDS.map(id => h('div', { class: 'logo-i' }, svgNode(sourceLogo(id, 14)), svgNode(sourceLogo(id, 20)), h('span', null, sourceName(id)), h('span', { class: 'muted mono' }, id)))))),
+    h('p', { class: 'muted' }, 'Official marks from Simple Icons (CC0). A lettered chip means the official file is not in the repo yet (ICONS.md).'),
+    h('div', { class: 'ds-grid2' }, ['theme-light', 'theme-dark'].map(t => h('div', { class: 'logos ' + t }, SOURCE_IDS.map(id => h('div', { class: 'logo-i' }, svgNode(sourceLogo(id, 14)), svgNode(sourceLogo(id, 20)), h('span', null, sourceName(id)), h('span', { class: 'muted mono' }, CHIP_IDS.includes(id) ? id + ', needs official file' : id)))))),
     h('div', { class: 'ds-row' }, sourceBadge(D.SRC.shopify, { label: true }), sourceBadge(D.SRC.meta, { label: true }), sourceBadge(D.SRC.google), sourceLine(D.M.meta_roas), h('code', { class: 'ds-code' }, 'sourceBadge / sourceLine')));
 }
 
@@ -253,12 +254,12 @@ function metaColumns() {
     { id: 'roas', label: 'ROAS', format: 'ratio', get source() { return resSrc(); }, value: r => MODEL === 'platform' ? Math.round(r.platformRevenue / r.spend * 100) / 100 : r.roas },
     { id: 'cpa', label: 'CPA', format: 'money_precise', get source() { return resSrc(); }, value: r => MODEL === 'platform' ? Math.round(r.spend / r.platformPurchases * 100) / 100 : r.cpa },
     { id: 'pp', label: 'Meta sales', format: 'count', source: 'meta', value: r => r.platformPurchases, defaultShown: true },
-    { id: 'call', label: 'Call', format: 'text', sortable: false, cell: r => r.call ? callChip(r.call) : '', value: r => r.call ? r.call.label : null },
+    { id: 'call', label: 'Suggestion', format: 'text', sortable: false, cell: r => r.call ? callChip(r.call) : '', value: r => r.call ? r.call.label : null },
     { id: 'freq', label: 'Frequency', format: 'ratio', source: 'meta', value: r => r.frequency ?? null, defaultShown: false },
   ];
 }
 const PRESETS = [
-  { id: 'default', label: 'Default', text: 'Spend, results and the call', columns: ['status', 'budget', 'spend', 'impressions', 'cpm', 'ctr', 'clicks', 'purchases', 'revenue', 'roas', 'cpa', 'pp', 'call'] },
+  { id: 'default', label: 'Default', text: 'Spend, results and the suggestion', columns: ['status', 'budget', 'spend', 'impressions', 'cpm', 'ctr', 'clicks', 'purchases', 'revenue', 'roas', 'cpa', 'pp', 'call'] },
   { id: 'delivery', label: 'Delivery', text: 'What Meta delivered', columns: ['spend', 'impressions', 'cpm', 'ctr', 'clicks', 'freq'] },
   { id: 'results', label: 'Results', text: 'Credited results by the model in use', columns: ['spend', 'purchases', 'revenue', 'roas', 'cpa', 'pp'] },
   { id: 'creative', label: 'Creative', text: 'Hook, hold and clicks', columns: ['spend', 'ctr', 'clicks', 'atc', 'call'] },
@@ -306,9 +307,9 @@ function adsSec() {
     h('div', { class: 'adgrid' }, eight.map(a => adCard(withVideo(a), { goal: D.GOALS.cpa, mode: 'ai', detail: detailOpts(a) }))),
     h('div', { class: 'ds-grid2' },
       card({ title: 'Small rows', note: "adCard(ad, { size: 'sm' })" }, h('div', { class: 'sibs' }, D.ADS.slice(4, 9).map(a => adCard(withVideo(a), { size: 'sm', goal: D.GOALS.cpa, mode: 'rules', detail: detailOpts(a) })))),
-      card({ title: 'Every call', note: 'Hover for the reason and the rule' },
+      card({ title: 'Every suggestion', note: 'Hover for the reason and the rule' },
         h('div', { class: 'ds-row wrap' }, ['scale', 'cut', 'trim', 'refresh', 'hold', 'keep', 'wait'].map(k => callChip({ ...D.ADS[0].call, kind: k, label: { scale: 'Scale', cut: 'Cut', trim: 'Trim', refresh: 'Refresh', hold: 'Hold', keep: 'Keep', wait: 'Wait' }[k], tone: { scale: 'good', cut: 'bad', trim: 'warn', refresh: 'warn' }[k] || 'quiet', reason: 'Sample reason with the numbers.' }))),
-        h('div', { class: 'ds-row wrap' }, callChip(D.ADS[5].call), h('span', { class: 'muted' }, 'expired'), callChip(D.ADS[7].call), h('span', { class: 'muted' }, 'AI call'), callChip({ ...D.ADS[0].call, kind: 'mixed', label: 'Mixed', tone: 'warn', reason: 'Last 7 days says raise, today says hold.' }), h('span', { class: 'muted' }, 'mixed')),
+        h('div', { class: 'ds-row wrap' }, callChip(D.ADS[5].call), h('span', { class: 'muted' }, 'expired'), callChip(D.ADS[7].call), h('span', { class: 'muted' }, 'AI suggestion'), callChip({ ...D.ADS[0].call, kind: 'mixed', label: 'Mixed', tone: 'warn', reason: 'Last 7 days says raise, today says hold.' }), h('span', { class: 'muted' }, 'mixed')),
         h('div', { class: 'ds-row wrap' },
           button('Open ad detail', { icon: 'arrow', onClick: () => openAd(withVideo(D.ADS[0]), { goal: D.GOALS.cpa, mode: 'ai', ...detailOpts(D.ADS[0]) }) }),
           button('Lightbox: image', { icon: 'image', onClick: () => lightbox([{ kind: 'image', url: D.THUMBS.wedge, name: D.ADS[0].name }, { kind: 'image', url: D.THUMBS.gift, name: D.ADS[3].name }]) }),
@@ -366,9 +367,9 @@ function statesSec() {
 
 /* ---------- 15. shell ---------- */
 function shellSec() {
-  const items = [{ id: 'home', label: 'Home', icon: 'home' }, { id: 'meta', label: 'Meta', icon: 'chart' }, { id: 'war', label: 'War Room', icon: 'flame' }, { id: 'day', label: 'My day', icon: 'day' }, { id: 'more', label: 'More', icon: 'menu' }];
+  const items = [{ id: 'home', label: 'Home', icon: 'home' }, { id: 'ads', label: 'Ads', icon: 'chart' }, { id: 'store', label: 'Store', icon: 'store' }, { id: 'creative', label: 'Creative', icon: 'image' }, { id: 'more', label: 'More', icon: 'menu' }];
   const ctls = [dateButton({ value: { ...D.WIN }, today: TODAY }), compareButton({ value: 'previous', window: D.WIN }), attributionPicker({ value: 'tw_pixel', models: MODELS })];
-  const body = [h('div', { class: 'mgrid phone-grid' }, metricCard(D.M.store_mer, { hero: true }), ['store_sales', 'ad_spend', 'orders', 'aov'].map(k => metricCard(D.M[k]))), button('Review 2 calls', { kind: 'primary', cls: 'phone-act' })];
+  const body = [h('div', { class: 'mgrid phone-grid' }, metricCard(D.M.store_mer, { hero: true }), ['store_sales', 'ad_spend', 'orders', 'aov'].map(k => metricCard(D.M[k]))), button('Review 2 suggestions', { kind: 'primary', cls: 'phone-act' })];
   return sec('shell', h('div', { class: 'ds-grid2 shell-demo' },
     h('div', { class: 'ds-col' }, h('p', { class: 'muted' }, 'The rail and top bar around this page are the real shell. On a phone the rail goes away, the head controls scroll sideways with a fade at both edges, and five tabs sit at the foot.'),
       h('dl', { class: 'facts' }, [['Rail', '232, collapses to 56'], ['Top bar', '52, opaque'], ['Tab bar', '56 + safe area'], ['Ask', 'Ember pill, dark ink']].map(([a, b]) => h('div', null, h('dt', null, a), h('dd', null, b))))),

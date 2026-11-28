@@ -16,7 +16,25 @@
    ],
    "status": "active",
    "currency": "USD",
-   "client_channel": "northlake-golf"
+   "client_channel": "northlake-golf",
+   "accounts": {
+    "meta": [
+     {
+      "id": "meta_nl_us",
+      "name": "Northlake Golf US"
+     },
+     {
+      "id": "meta_nl_ca",
+      "name": "Northlake Golf Canada"
+     }
+    ],
+    "google": [
+     {
+      "id": "google_nl",
+      "name": "Northlake Golf"
+     }
+    ]
+   }
   },
   {
    "id": "brand_harbor_and_pine",
