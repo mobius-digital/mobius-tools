@@ -38,6 +38,7 @@
  *   POST /api/calls/kickoff/done {id, card, note, count, format, due, owner}
  *   GET  /api/calls/history                                   the last 30 finished calls
  */
+import { dayIn, TEAM_TZ } from '../../../engine/worker/src/platform/time.js';
 import { markDone, parseQuick, ROSTER } from './actions.js';
 import { mondayScreen, confirm as confirmMeeting, ensureMeetings } from './meetings.js';
 import { listRequests } from './requests.js';
@@ -62,7 +63,7 @@ const clean = (s, n) => String(s ?? '').replace(/\s+/g, ' ').trim().slice(0, n);
 const keep = (s, n) => String(s ?? '').replace(/\r/g, '').trim().slice(0, n);
 const ymdOk = s => /^\d{4}-\d{2}-\d{2}$/.test(s || '');
 const noDash = s => String(s ?? '').replace(/\s*[—–]\s*/g, ', ');
-const centralToday = () => new Date(new Date().toLocaleString('en-US', { timeZone: 'America/Chicago' })).toISOString().slice(0, 10);
+const centralToday = () => dayIn(TEAM_TZ);
 const addDays = (ymd, n) => { const d = new Date(ymd + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
 const mondayOf = ymd => { const d = new Date(ymd + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() - ((d.getUTCDay() + 6) % 7)); return d.toISOString().slice(0, 10); };
 const nameOfEmail = e => { const w = String(e || '').split('@')[0].split(/[._-]/)[0]; return w ? w[0].toUpperCase() + w.slice(1) : 'the team'; };

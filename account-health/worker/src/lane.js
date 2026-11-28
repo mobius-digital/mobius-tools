@@ -31,6 +31,7 @@
  *
  * Copy: plain words, short, no em dashes (noDash strips them), never "Locus says", never a number the message did not
  * already have. Client channels never come through here (client sends, Pulse "send to all clients", the welcome). */
+import { dayIn, clockIn, TEAM_TZ } from '../../../engine/worker/src/platform/time.js';
 import { tagOf, teamPost } from './morningcard.js';
 import { houseMessage, LIMITS, clip, noEmoji, plainOf } from './house.js';
 import { jobOn } from './jobflags.js';
@@ -217,8 +218,8 @@ export async function lanePost(env, d, channel, msg, opts = {}) {
 }
 
 /* ---------- the FYI roundup ---------- */
-const centralDay = (t = new Date()) => new Date(t.toLocaleString('en-US', { timeZone: 'America/Chicago' })).toISOString().slice(0, 10);
-const centralHourNow = () => +new Date().toLocaleString('en-US', { timeZone: 'America/Chicago', hour: 'numeric', hour12: false }) % 24;
+const centralDay = (t = new Date()) => dayIn(TEAM_TZ, t);
+const centralHourNow = () => clockIn(TEAM_TZ).hour;
 export const FYI_SQL = [
   `CREATE TABLE IF NOT EXISTS slack_fyi (id INTEGER PRIMARY KEY AUTOINCREMENT, act_id TEXT NOT NULL DEFAULT '', lane TEXT NOT NULL, line TEXT NOT NULL,
     day TEXT NOT NULL, created_at TEXT NOT NULL DEFAULT (datetime('now')), posted_at TEXT, UNIQUE (act_id, day, lane, line))`,

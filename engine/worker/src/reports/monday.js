@@ -3,10 +3,10 @@
    The old code asked the database once per brand. Here each kind of row is read once for every brand. */
 // from account-health/worker/src/meetings.js (mondayScreen) and morningcard.js (cardKey, loadCard)
 import { safeJson } from '../platform/text.js';
-import { dayIn } from '../platform/time.js';
+import { dayIn, TEAM_TZ } from '../platform/time.js';
 import { openGroups, itemsOf, appBaseFrom, mondayOf, ymd } from './actions.js';
 
-const CENTRAL = 'America/Chicago';
+const CENTRAL = TEAM_TZ;   // the team's work clock
 const DAY_MS = 864e5;
 const CHUNK = 40;                 // a statement takes 100 values at most
 const noon = day => Date.parse(`${day}T12:00:00Z`);

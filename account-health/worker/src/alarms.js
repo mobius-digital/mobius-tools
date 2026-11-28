@@ -35,6 +35,7 @@
  *   soldOut        true = run the sold out check (default false: see soldOutHits for why)
  *   off            a list of alarm types this brand never raises
  * settings alarmDm = 'off' stops the Slack DMs that bridge until Dec 5. Nothing here writes to Meta or a client. */
+import { TEAM_TZ } from '../../../engine/worker/src/platform/time.js';
 import { metaOf } from './brands.js';
 
 export const ALARM_TYPES = ['account_blocked', 'ad_rejected', 'campaign_stalled', 'over_budget', 'no_orders', 'tracking_lost', 'sold_out'];
@@ -185,7 +186,7 @@ function localHour(ms, tz) {
 }
 /** The waking hours (8am to 11pm in tz) between two instants, in 15 minute steps, over at most 3 days. A store is
  *  quiet overnight, so only these hours count toward "no order for N hours". */
-export function wakingHours(fromMs, toMs, tz = 'America/Chicago') {
+export function wakingHours(fromMs, toMs, tz = TEAM_TZ) {
   if (!(toMs > fromMs)) return 0;
   const step = 15 * 60e3, start = Math.max(fromMs, toMs - 72 * 36e5);
   let n = 0;
@@ -446,7 +447,7 @@ export async function alarmsPass(env, d) {
         /* The median day, not the mean: five sale days at 8x a normal day must not shrink the window after them. */
         const perDay = days.length >= 7 ? medianOf(days.map(([, x]) => x.v)) : null;
         const hours = cfg.noOrdersHours || noOrdersHours(perDay);
-        const step = storeStep(st.store || null, { day: today, orders: ob.v, syncedMs: ob.at, spendDay: ((spend[b.act_id] || {})[today] || {}).s || 0 }, { nowMs, hours, tz: b.tz || 'America/Chicago' });
+        const step = storeStep(st.store || null, { day: today, orders: ob.v, syncedMs: ob.at, spendDay: ((spend[b.act_id] || {})[today] || {}).s || 0 }, { nowMs, hours, tz: b.tz || TEAM_TZ });
         st.store = step.next;
         if (step.judged) {
           if (step.down && hour >= 10) await raise('no_orders', b.act_id, noOrdersText(b.name, step.down, cur));

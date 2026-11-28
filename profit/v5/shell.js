@@ -9,8 +9,11 @@ import { h, svgNode, tabs as tabsKit, avatar, count, asOf as asOfChip, sheet, em
 import { href, normalise, prefetch, currentRoute, currentContext, refresh } from './router.js';
 import { heldHere } from './gate.js';
 import { RANGES, rangeOf, settingNow, saveSetting } from './data.js';
+import { TEAM_TZ } from './clock.js';
 
-const S = { me: null, brands: [], role: 'team', realRole: 'team', asClient: false, lastBrand: null, range: rangeOf(null), rangeSaved: null, counts: {} };
+const S = { me: null, brands: [], role: 'team', realRole: 'team', asClient: false, lastBrand: null, range: rangeOf(null), rangeSaved: null, rangeTz: TEAM_TZ, counts: {} };
+/* The one clock: a brand page counts days in the brand's own zone, every other page in the team's. */
+const tzOfRoute = route => (route && route.view === 'brand' && (brandBySlug(route.brand) || {}).tz) || TEAM_TZ;
 let root, rail, top, headTitle, headEyebrow, headAsOf, headRange, headEl, tabsHost, viewEl, tabbar, asBar, onSignOut;
 const PALETTE = ['#14532D', '#1E3A8A', '#7C2D12', '#581C87', '#0F766E', '#9F1239', '#3F3A34', '#854D0E', '#155E75', '#4C1D95'];
 
@@ -36,7 +39,7 @@ export function setData({ me, brands, counts }) {
   S.counts = { ...(S.me.counts || {}), ...(counts || {}) };
   S.lastBrand = ls(LS5.brand) || (S.brands[0] && S.brands[0].slug);
   S.rangeSaved = settingNow('range', null);          // the person's own choice, kept on this device
-  S.range = rangeOf(S.rangeSaved);
+  S.range = rangeOf(S.rangeSaved, new Date(), S.rangeTz);
 }
 /** New counts for the bell, My day or a menu line: setCounts({ bell: 6, myDay: 3 }). Only what changed is redrawn. */
 export function setCounts(next) {
@@ -103,6 +106,8 @@ function askHere() {
 /* ---------- the page frame: called by the router on every route ---------- */
 export function frame(route, line, tab) {
   if (route.view === 'brand' && route.brand !== 'none') { S.lastBrand = route.brand; ls(LS5.brand, route.brand); }
+  S.rangeTz = tzOfRoute(route);
+  S.range = rangeOf(S.rangeSaved, new Date(), S.rangeTz);
   ls(LS5.view, route.view);
   drawRail(route);
   drawTop(route);
@@ -137,14 +142,14 @@ function rangeButton() {
     onclick: e => rangeMenu(e.currentTarget) }, svgNode(icon('month')), h('span', null, S.range.label), svgNode(icon('chevron')));
 }
 function setRange(saved) {
-  S.rangeSaved = saved; S.range = rangeOf(saved);
+  S.rangeSaved = saved; S.range = rangeOf(saved, new Date(), S.rangeTz);
   saveSetting('range', saved).catch(() => {});       // a local key: kept per person on this device
   refresh();
 }
 function rangeMenu(anchor) {
   const now = S.range;
   const items = RANGES.map(r => {
-    const d = r.id === 'custom' ? null : rangeOf({ preset: r.id });
+    const d = r.id === 'custom' ? null : rangeOf({ preset: r.id }, new Date(), S.rangeTz);
     return h('button', { class: 'lx-item' + (now.preset === r.id ? ' on' : ''), role: 'menuitemradio', 'aria-checked': String(now.preset === r.id), type: 'button', 'data-close': r.id === 'custom' ? null : '1',
       onclick: () => { if (r.id === 'custom') customDates(anchor); else setRange({ preset: r.id }); } },
       r.label, h('small', null, d ? d.dates : now.preset === 'custom' ? now.dates : 'pick on a calendar'));
@@ -153,7 +158,7 @@ function rangeMenu(anchor) {
 }
 /* Custom: the Locus calendar in the same spot (two months on a desktop, one on a phone). Never a native date input. */
 function customDates(anchor) {
-  const now = S.range, latest = rangeOf({ preset: 'today' }).to;
+  const now = S.range, latest = rangeOf({ preset: 'today' }, new Date(), S.rangeTz).to;
   const pick = rangePicker({
     from: now.preset === 'custom' ? now.from : null, to: now.preset === 'custom' ? now.to : null, max: latest,
     onApply: v => { closePop(); setRange({ preset: 'custom', from: v.from, to: v.to }); },

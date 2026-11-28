@@ -62,6 +62,7 @@
  * app's `creative` bucket so it plays on the angle page). Undo takes all of it back. Without
  * LUCKY_SUPABASE_URL + LUCKY_SUPABASE_SERVICE_KEY the button says so and stores nothing.
  */
+import { dayIn, TEAM_TZ } from '../../../engine/worker/src/platform/time.js';
 import { claude, jsonOf, clip, safeJson } from './research.js';
 import { brandBrain, brainBlock, SPECIFICITY } from './brain.js';
 import { asana, numOf, googleToken, BRIEF_READERS, readDoc } from './asana-brand.js';
@@ -1948,7 +1949,7 @@ export const APP = 'app';
    Slack still unfurls it (plain text, no blocks, exactly as before). */
 async function makeRoot(env, acct, ask, why, link) {
   const team = ((await teamOf(env, [acct.act_id]).catch(() => ({})))[acct.act_id]) || {};
-  const who = await laneWho(env, { slackApi: (e, m, b) => slack(e, m, b, /^users\./.test(m)), centralDate: () => new Date().toLocaleDateString('en-CA', { timeZone: 'America/Chicago' }) }, laneOwner('CREATIVE', team));
+  const who = await laneWho(env, { slackApi: (e, m, b) => slack(e, m, b, /^users\./.test(m)), centralDate: () => dayIn(TEAM_TZ) }, laneOwner('CREATIVE', team));
   const m = laneBlocks({ lane: 'CREATIVE', brand: acct.name, who, ask, why });
   return `${m.mrkdwn}${link ? `\n${link}` : ''}`;
 }

@@ -8,7 +8,9 @@ const ENGINE = fileURLToPath(new URL('../../', import.meta.url));
 const SRC = join(ENGINE, 'worker', 'src');
 const MAX_FILE = 400, MAX_FUNCTION = 80;
 const GROUPS = ['orgs', 'brands', 'metrics', 'store', 'ads', 'production', 'reports', 'automations', 'ai'];
-const GROUP_MAY_IMPORT = /^\.\.\/platform\/(errors|text|time|log|settings|brands)\.js$|^\.\.\/numbers\/defs\.js$|^\.\.\/platform\/testkit\/index\.mjs$|^node:(test|assert|assert\/strict|fs|url|path)$/;
+/* numbers/goals.js and numbers/spend.js are the shared rules (pure, also imported by the old workers);
+   platform/goals.js and platform/spend.js are their kernel loaders. */
+const GROUP_MAY_IMPORT = /^\.\.\/platform\/(errors|text|time|log|settings|brands|goals|spend)\.js$|^\.\.\/numbers\/(defs|goals|spend)\.js$|^\.\.\/platform\/testkit\/index\.mjs$|^node:(test|assert|assert\/strict|fs|url|path)$/;
 const KERNEL_IN_GROUP = new Set(['metrics/definitions.js']);
 const SKIP_DIRS = new Set(['node_modules', '.bundle', '.wrangler']);
 const TEXT = /\.(js|mjs|md|sql|toml|json)$/;

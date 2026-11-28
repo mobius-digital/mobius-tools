@@ -15,6 +15,7 @@
  *   GET  /api/standing?slot=            the stored check-in (latest when no slot)
  *   POST /api/standing/run {send}       build one now (send: 1 also DMs Cole); for a dry run before Thursday
  *   POST /api/standing/approve {slot, act}   apply that brand's suggested budget */
+import { clockIn, dayBoundsUtc, dayIn, TEAM_TZ } from '../../../engine/worker/src/platform/time.js';
 import { metaLive, locusWrite, gget, metaActs } from './metawrite.js';
 import { dmPerson } from './morning.js';
 import { adNumbers, metaActsOf, sumAds, withCovers } from './buyerai.js';
@@ -58,10 +59,8 @@ async function savedLimits(env, md) {
 }
 const SALE_RE =/bfcm|black friday|\bbf\b|cyber|holiday 20\d\d/i;
 
-const central = (d = new Date()) => {
-  const p = Object.fromEntries(new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Chicago', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', hourCycle: 'h23' }).formatToParts(d).map(x => [x.type, x.value]));
-  return { date: `${p.year}-${p.month}-${p.day}`, hour: +p.hour };
-};
+/* The team's clock, from the one clock (engine platform/time.js). */
+const central = (d = new Date()) => { const c = clockIn(TEAM_TZ, d); return { date: c.today, hour: c.hour }; };
 export const slotOf = (d = new Date()) => { const c = central(d); return `${c.date}T${String(c.hour).padStart(2, '0')}`; };
 const money = v => v == null ? 'n/a' : `$${Math.round(v).toLocaleString('en-US')}`;
 const kmoney = v => v == null ? 'n/a' : Math.abs(v) >= 1000 ? `$${(v / 1000).toFixed(v >= 10000 ? 0 : 1)}k` : `$${Math.round(v)}`;
@@ -106,22 +105,17 @@ export function budgetsOn(ml, now = Date.now(), { dayEnd = now, keep = null } = 
   for (const s of S) { const c = C[s.campaign]; if (setRunning(s, now, dayEnd) && s.daily && c && c.status === 'ACTIVE' && !c.daily) t += s.daily; }
   return t;
 }
-/** The end of today (ms) in a timezone: the next local midnight. */
-const dtf = tz => new Intl.DateTimeFormat('en-CA', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' });
+/** The end of today (ms) in a timezone: the next local midnight (the one clock, engine platform/time.js). A zone that
+ *  is not real is the team's. */
 export function dayEndIn(tz, now = Date.now()) {
-  let f; try { f = dtf(tz || 'America/Chicago'); } catch { f = dtf('America/Chicago'); }
-  const wall = ms => { const p = Object.fromEntries(f.formatToParts(new Date(ms)).map(x => [x.type, x.value])); return Date.UTC(+p.year, +p.month - 1, +p.day, +p.hour, +p.minute, +p.second); };
-  const w = wall(now), d = new Date(w), mid = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() + 1);
-  let t = mid - (w - now);
-  t += mid - wall(t);   // one correction for a clock change before midnight
-  return t;
+  return dayBoundsUtc(tz, dayIn(tz, now)).end;
 }
 /** The latest end of today across a brand's Meta ad accounts (D1 accounts.tz; Central when unknown). */
 async function brandDayEnd(env, act, now = Date.now()) {
   const r = await env.DB.prepare(`SELECT a.tz AS tz FROM connections c LEFT JOIN accounts a ON a.act_id = c.external_id WHERE c.brand_id = ?1 AND c.kind = 'meta'`)
     .bind(act).all().catch(() => ({ results: [] }));
   const tzs = [...new Set(((r && r.results) || []).map(x => x.tz).filter(Boolean))];
-  return Math.max(...(tzs.length ? tzs : ['America/Chicago']).map(tz => dayEndIn(tz, now)));
+  return Math.max(...(tzs.length ? tzs : [TEAM_TZ]).map(tz => dayEndIn(tz, now)));
 }
 /** The new budget for a suggestion, kept under the Meta daily limit. Returns {to, note} or {to: null, note}. */
 export function budgetFor(sug, from, limit, on) {

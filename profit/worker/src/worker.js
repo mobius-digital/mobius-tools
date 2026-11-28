@@ -1,3 +1,4 @@
+import { dayIn, addDays, monthOf } from '../../../engine/worker/src/platform/time.js';
 import { guardBrands, clientScope, brandsFor } from './brandguard.js';
 import { memo, bumpMemo } from './memo.js';
 import { metaOf, isBrandId, resolveBrandId } from './brandids.js';
@@ -77,14 +78,8 @@ const PROXY_PATHS = new Set([
 ]);
 
 /* ---------------- dates ---------------- */
-const localDate = (tz, d = new Date()) =>
-  new Intl.DateTimeFormat('en-CA', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit' }).format(d);
-function addDays(ymd, n) {
-  const d = new Date(`${ymd}T12:00:00Z`);
-  d.setUTCDate(d.getUTCDate() + n);
-  return d.toISOString().slice(0, 10);
-}
-const monthOf = ymd => ymd.slice(0, 7);
+/* One clock (engine/worker/src/platform/time.js): a day is a day in the brand's own zone. */
+const localDate = (tz, d = new Date()) => dayIn(tz, d);
 const safeJson = (s, fb) => { try { return s ? JSON.parse(s) : fb; } catch { return fb; } };
 
 /* The public report archive (GET /api/report-view/:token) is forwarded around, so its frozen data goes out with the

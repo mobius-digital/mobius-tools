@@ -26,6 +26,7 @@
  *   lookupSlack(env, ev, screen, d)           in front of the assistant's Slack answer
  *   lookupWhyTap(env, ctx, payload, d)        the "Ask why" button on a Slack lookup answer
  */
+import { dayIn, TEAM_TZ } from '../../../engine/worker/src/platform/time.js';
 import { brandsFor, clientScope } from './brandguard.js';
 import { whoIs } from './slackaccess.js';
 import { ensureStratTables } from './stratmem.js';
@@ -68,8 +69,7 @@ export function windowLabel(from, to) {
 }
 /** Today's date in a time zone (the brand's own day, not the server's). */
 export function todayIn(tz, now = new Date()) {
-  try { return new Intl.DateTimeFormat('en-CA', { timeZone: tz || 'America/Chicago', year: 'numeric', month: '2-digit', day: '2-digit' }).format(now); }
-  catch { return new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Chicago', year: 'numeric', month: '2-digit', day: '2-digit' }).format(now); }
+  return dayIn(tz, now);   // the one clock: a zone that is not real is the team's
 }
 
 /* ------------------------------------------------------------------------------------------ */
@@ -325,7 +325,7 @@ export async function loadBrands(env) {
     const core = words.filter(w => !GENERIC.has(w)).join(' ');
     if (core.length >= 3) names.add(core);
     if (words[0] && words[0].length >= 4 && firsts[words[0]] === 1 && !GENERIC.has(words[0])) names.add(words[0]);
-    return { ...b, tz: b.tz || 'America/Chicago', currency: b.currency || 'USD', names: [...names].filter(Boolean), meta: conns.filter(c => c.brand_id === b.id).map(c => c.external_id) };
+    return { ...b, tz: b.tz || TEAM_TZ, currency: b.currency || 'USD', names: [...names].filter(Boolean), meta: conns.filter(c => c.brand_id === b.id).map(c => c.external_id) };
   });
 }
 /** The brands a question names (whole words; a trailing possessive s is fine). */

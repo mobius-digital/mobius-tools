@@ -23,6 +23,7 @@
  *    Switch: settings `buyerAI` ('off' stops it). Cost: settings `aiSpend:buyer:<YYYY-MM>` = {calls, in, out, usd, by}
  *    and `aiSpend:buyer:day:<YYYY-MM-DD>` = usd; hard cap DAY_CAP dollars a day (a brand past it is marked 'capped').
  * No em dashes anywhere: every model answer is cleaned (`noDash`). */
+import { dayIn, TEAM_TZ } from '../../../engine/worker/src/platform/time.js';
 import { brandBrain } from './brain.js';
 import { factsFor, factsBlock } from './stratmem.js';
 import { coverUrl } from './creative.js';
@@ -45,7 +46,7 @@ const clip = (s, n = 300) => String(s ?? '').replace(/\s+/g, ' ').trim().slice(0
 /** Cole's standing rule: no em dashes (or en dashes used as one) in anything Locus writes. */
 export const noDash = s => String(s ?? '').replace(/\s*[\u2014\u2013]\s*/g, ', ').replace(/,\s*,/g, ',');
 const addDays = (ymd, n) => { const d = new Date(ymd + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
-const centralToday = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Chicago' }).format(new Date());
+const centralToday = () => dayIn(TEAM_TZ);
 const ID = /^\d{3,25}$/;          // a Meta object id (an id the model invents in another shape is dropped)
 const r2 = x =>x == null || !isFinite(x) ? null : Math.round(x * 100) / 100;
 const div = (a, b) => (b ? a / b : null);

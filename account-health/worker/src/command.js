@@ -17,6 +17,7 @@
  * PENDING = p_newclient rows (90 days old at most) with a step that is not done / skipped (the list that
  * used to sit in the New client modal as "Already started").
  * ALERTS = p_alert rows whose last_fired is in the last 48 hours, in words (alerts.js `ruleText`). */
+import { dayIn, TEAM_TZ } from '../../../engine/worker/src/platform/time.js';
 import { asanaAll } from './asana-brand.js';
 import { ruleText, ensureAlerts } from './alerts.js';
 import { STEPS as NC_STEPS } from './newclient.js';
@@ -32,7 +33,7 @@ const OVERDUE_DAYS = 60;
 const STAGE_LOOKUPS = 12;   // stories reads per brand per refresh (each is one Asana call)   // due longer ago than this = abandoned, not overdue
 const NC_LABEL = { asana: 'Asana project', onboard: 'Onboarding link', drive: 'Drive folder', slack: 'Slack channels', frame: 'Frame project', stripe: 'First invoice', contract: 'Agreement', email: 'Welcome email', summary: 'Team summary' };
 const safeJson = (s, fb) => { try { return s ? JSON.parse(s) : fb; } catch { return fb; } };
-const central = (d = new Date()) => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Chicago', year: 'numeric', month: '2-digit', day: '2-digit' }).format(d);
+const central = (d = new Date()) => dayIn(TEAM_TZ, d);
 const daysSince = (iso, today) => Math.max(0, Math.round((Date.parse(today + 'T12:00:00Z') - Date.parse(String(iso).slice(0, 10) + 'T12:00:00Z')) / 864e5));
 
 async function getSetting(env, key) { const r = await env.DB.prepare(`SELECT value FROM settings WHERE key = ?1`).bind(key).first().catch(() => null); return safeJson(r?.value, null); }

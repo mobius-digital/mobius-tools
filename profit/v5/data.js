@@ -7,6 +7,7 @@
 
 import { workers, token, SAMPLE, LS, LS5 } from './config.js';
 import { tryEngine, shadow } from './engine.js';
+import { windowOf, TEAM_TZ } from './clock.js';
 
 export { SAMPLE };
 
@@ -246,7 +247,6 @@ export const RANGES = [
   { id: '90d', label: 'Last 90 days' },
   { id: 'custom', label: 'Custom' },
 ];
-const ymd = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
 const dayOf = str => new Date(str + 'T12:00:00');
 const short = str => dayOf(str).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
 /** "Nov 1 to 22", "Oct 25 to Nov 23", "Nov 22" */
@@ -259,18 +259,13 @@ export function datesLabel(from, to) {
 /** rangeOf({ preset, from, to }) : the saved choice as real dates, worked out now.
     Returns { preset, label, from, to, days, dates }. Whole days only: the "Last N days" presets end yesterday,
     Today is today, Yesterday is yesterday, and "This month" ends yesterday except on the 1st (today alone). label is the choice ("This month");
-    dates is the plain span ("Nov 1 to 23"). */
-export function rangeOf(saved, now = new Date()) {
+    dates is the plain span ("Nov 1 to 23").
+    The dates are worked out in `tz` (the brand's own zone on a brand page, the team's elsewhere) by the one clock
+    (clock.js, a copy of the engine's platform/time.js), never from the laptop's clock. */
+export function rangeOf(saved, now = new Date(), tz = TEAM_TZ) {
   const custom = !!(saved && saved.preset === 'custom' && saved.from && saved.to && saved.from <= saved.to);
   const preset = custom ? 'custom' : saved && RANGES.some(r => r.id === saved.preset && r.id !== 'custom') ? saved.preset : 'month';
-  const y = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1);
-  let from, to;
-  if (custom) { from = saved.from; to = saved.to; }
-  else if (preset === 'today') { from = to = ymd(now); }
-  else if (preset === 'yesterday') { from = to = ymd(y); }
-  else if (/^\d+d$/.test(preset)) { const n = parseInt(preset, 10); to = ymd(y); from = ymd(new Date(y.getFullYear(), y.getMonth(), y.getDate() - n + 1)); }
-  else if (preset === 'last-month') { from = ymd(new Date(now.getFullYear(), now.getMonth() - 1, 1)); to = ymd(new Date(now.getFullYear(), now.getMonth(), 0)); }
-  else { from = ymd(new Date(now.getFullYear(), now.getMonth(), 1)); to = now.getDate() > 1 ? ymd(y) : ymd(now); }
-  const days = Math.round((dayOf(to) - dayOf(from)) / 864e5) + 1;
-  return { preset, label: custom ? datesLabel(from, to) : RANGES.find(r => r.id === preset).label, from, to, days, dates: datesLabel(from, to) };
+  const w = windowOf(tz, custom ? { from: saved.from, to: saved.to } : preset, now);
+  return { preset, label: custom ? datesLabel(w.from, w.to) : RANGES.find(r => r.id === preset).label, from: w.from, to: w.to, days: w.days,
+    dates: datesLabel(w.from, w.to), tz: w.tz, partial: w.partial };
 }

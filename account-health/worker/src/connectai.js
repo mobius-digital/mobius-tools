@@ -51,6 +51,7 @@
  *
  * Tables are additive and made on first use (p_ai_key, p_ai_call, p_ai_proposal). Nothing here runs on a schedule.
  */
+import { dayIn, TEAM_TZ } from '../../../engine/worker/src/platform/time.js';
 import { brandsFor, openIdsFor, clientOf, GATED } from './brandguard.js';
 
 const VERSION = '1.0.0';
@@ -245,7 +246,7 @@ export function pickBrand(scope, want) {
   return hit;
 }
 
-const centralToday = () => new Date().toLocaleDateString('en-CA', { timeZone: 'America/Chicago' });
+const centralToday = () => dayIn(TEAM_TZ);
 const addDays = (ymd, n) => { const t = new Date(ymd + 'T12:00:00Z'); t.setUTCDate(t.getUTCDate() + n); return t.toISOString().slice(0, 10); };
 /** The window a call covers: from and to, or the last N whole days ending yesterday (7 by default). */
 export function windowOf(args = {}, { fallbackDays = 7 } = {}) {

@@ -21,6 +21,7 @@
  * The Strategist (registered in strategist.js with one import and two spreads): tools check_now, list_alerts,
  * ask_ledger; actions create_alert, pause_alert, delete_alert, schedule_task. Every action is an Apply card.
  * Locus: Reports > Dashboards > Alerts (profit/askextra.js), the Day check "Right now" card (profit/desk.js). */
+import { TEAM_TZ } from '../../../engine/worker/src/platform/time.js';
 import { checkNow, brandNow, moneyOf } from './checknow.js';
 import { allowedChannels } from './askschedule.js';
 import { brandsFor } from './brandguard.js';
@@ -125,7 +126,7 @@ export function ruleText(r, brandName) {
 
 /* ---------------- evaluating ---------------- */
 async function periodData(env, d, acct, window) {
-  const today = d.localDate(acct.tz || 'America/Chicago'), end = d.addDays(today, -1), len = window === 'last7' ? 7 : 1;
+  const today = d.localDate(acct.tz || TEAM_TZ), end = d.addDays(today, -1), len = window === 'last7' ? 7 : 1;
   const start = d.addDays(end, -(len - 1)), bStart = d.addDays(start, -28), bEnd = d.addDays(start, -1);
   const M = ['netSales', 'totalSales', 'totalNetTaxes', 'totalOrders', 'newCustomersOrders', 'blendedAds'];
   const { results } = await env.DB.prepare(`SELECT date, metric, value FROM tw_daily WHERE act_id = ?1 AND date >= ?2 AND date <= ?3 AND metric IN (${M.map((_, i) => `?${i + 4}`).join(',')})`)
@@ -155,7 +156,7 @@ async function periodData(env, d, acct, window) {
 }
 
 function goalFor(d, acct, metric, days, share) {
-  const ym = d.localDate(acct.tz || 'America/Chicago').slice(0, 7);
+  const ym = d.localDate(acct.tz || TEAM_TZ).slice(0, 7);
   const g = d.goalsFor ? d.goalsFor(acct, ym) : null;
   const dim = d.daysInMonth ? d.daysInMonth(ym + '-01') : 30;
   if (metric === 'revenue' && g?.sales) return g.sales / dim * days * share;

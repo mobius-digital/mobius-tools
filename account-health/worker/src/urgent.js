@@ -11,6 +11,7 @@
  * The row is written BEFORE any existing Slack post in the same function and whether or not that post goes. Slack
  * and email COPIES go only on a new episode, only when settings notifyCopies is 'on' (off until Dec 5), and only on
  * the channels each person chose (notify.js personWants). The existing Slack posts are not touched here. */
+import { dayIn, TEAM_TZ } from '../../../engine/worker/src/platform/time.js';
 import { ensure as ensureAutomations, rolesOf, slackDm } from './automations.js';
 import { personWants, typeOf } from './notify.js';
 import { ALARM_TYPES, ALARM_PAGE } from './alarms.js';
@@ -31,7 +32,7 @@ const rid = () => 'ntc_' + crypto.randomUUID().replace(/-/g, '').slice(0, 14);
 const noDash = s => String(s ?? '').replace(/\s*[\u2014\u2013]\s*/g, ', ');
 const iso = t => (t instanceof Date ? t : new Date(t || Date.now())).toISOString();
 /** The Central calendar date of a time. "Hidden for today" means today in Central. */
-export const centralDay = t => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Chicago', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(t));
+export const centralDay = t => dayIn(TEAM_TZ, new Date(t));
 
 let ready = false;
 /** The three alert columns and the one row per (person, thing) index. Each ALTER on its own: one already there is fine. */

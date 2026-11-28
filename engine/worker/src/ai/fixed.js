@@ -1,4 +1,5 @@
 /* Group ai: the fixed lists the old routes answer with. Nothing here is worked out. */
+import { TEAM_TZ } from '../platform/time.js';
 // from account-health/worker/src/connectai.js (limits, TOOL_NAMES), lookups.js (LOOKUPS, SETTING, REVENUE_DEF), strattools.js (PRESETS)
 
 export const DEFAULT_DAYS = 90, MAX_DAYS = 365, MAX_LIVE_KEYS = 5;
@@ -52,4 +53,4 @@ export const PRESETS = {
 export const ASK_KEYS = { model: 'strategistModel', instructions: 'strategistInstructions', indexChannels: 'strategistIndexChannels',
   channel: 'strategistChannel', brief: 'strategistBrief', playbook: 'strategistPlaybook', notes: 'strategistNotes',
   watches: 'strategistWatches', muted: 'strategistMuted', pending: 'strategistPending', lastBriefing: 'strategistLastBriefing' };
-export const ASK_TZ = 'America/Chicago';
+export const ASK_TZ = TEAM_TZ;

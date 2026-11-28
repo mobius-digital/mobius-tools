@@ -12,6 +12,7 @@
  * Why here and not the Q4 Playbook: that app was a sixth place to look and died
  * (last edit Aug 25, nothing launched). Locus is open all day. See CLAUDE.md.
  */
+import { dayIn, TEAM_TZ } from '../../../engine/worker/src/platform/time.js';
 import { handsOff, HANDS_OFF_WHY } from './handsoff.js';
 
 export const SEASON = '2026';
@@ -139,7 +140,7 @@ export function tasksFor(phases, answers, stored, today, goals) {
 }
 
 export function todayCentral() {
-  return new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Chicago', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+  return dayIn(TEAM_TZ, new Date());   // the one clock (engine platform/time.js)
 }
 
 /* Which revenue goal a phase is judged against. */

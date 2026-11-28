@@ -33,6 +33,7 @@
  * that line marks every item in it done (handleReaction, from the reaction_added event).
  */
 
+import { dayIn, TEAM_TZ } from '../../../engine/worker/src/platform/time.js';
 import { laneBlocks, laneOfArea } from './lane.js';
 import { jobOn } from './jobflags.js';
 const LOCUS = 'https://locus.go-mobius-digital.com/profit/';
@@ -114,7 +115,7 @@ export function splitTitle(raw, detail) {
 const newId = () => 'ac_' + Array.from(crypto.getRandomValues(new Uint8Array(6))).map(b => b.toString(16).padStart(2, '0')).join('');
 const ownerName = s => { const w = clean(s, 40).toLowerCase(); const r = ROSTER.find(x => x.name.toLowerCase() === w); return r ? r.name : clean(s, 40); };
 const emailOf = name => (ROSTER.find(x => x.name.toLowerCase() === String(name || '').toLowerCase()) || {}).email || null;
-const centralToday = () => new Date(new Date().toLocaleString('en-US', { timeZone: 'America/Chicago' })).toISOString().slice(0, 10);
+const centralToday = () => dayIn(TEAM_TZ);
 const md = s => ymdOk(s) ? new Date(s + 'T12:00:00Z').toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'UTC' }) : '';
 async function getSetting(env, k) { const r = await env.DB.prepare(`SELECT value FROM settings WHERE key = ?1`).bind(k).first().catch(() => null); return r?.value ?? null; }
 async function putSetting(env, k, v) { await env.DB.prepare(`INSERT INTO settings (key, value) VALUES (?1, ?2) ON CONFLICT(key) DO UPDATE SET value = excluded.value`).bind(k, String(v)).run(); }

@@ -59,6 +59,17 @@ jobs:
             if git diff --name-only "$before" HEAD | grep -qE '^profit/worker/src/(costs|expenses)\.js$'; then
               case " $dirs " in *" account-health/worker "*) ;; *) dirs="${dirs}account-health/worker " ;; esac
             fi
+            # account-health imports profit/worker/src/goals.js the same way.
+            if git diff --name-only "$before" HEAD | grep -qE '^profit/worker/src/goals\.js$'; then
+              case " $dirs " in *" account-health/worker "*) ;; *) dirs="${dirs}account-health/worker " ;; esac
+            fi
+            # The shared rules (the clock, goals, spend) live in the engine and both old workers import them by path,
+            # so a change there ships all three.
+            if git diff --name-only "$before" HEAD | grep -qE '^engine/worker/src/(numbers/(goals|spend)|platform/time)\.js$'; then
+              for w in account-health/worker profit/worker; do
+                case " $dirs " in *" $w "*) ;; *) dirs="${dirs}$w " ;; esac
+              done
+            fi
           fi
           echo "dirs=$dirs" >> "$GITHUB_OUTPUT"
           echo "Diff base: ${before:-<none>}"
