@@ -1,0 +1,14 @@
+{
+ "email": "sam@example.com",
+ "name": "Sam Rivera",
+ "role": "owner",
+ "photo": null,
+ "client": null,
+ "counts": {
+  "meta": 4,
+  "google": 2,
+  "requests": 2,
+  "myDay": 4,
+  "bell": 6
+ }
+}

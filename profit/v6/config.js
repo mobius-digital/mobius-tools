@@ -1,0 +1,83 @@
+/* The one place for names, storage keys and where the workers live.
+   THE PRODUCT NAME IS TYPED ON THE NEXT LINE AND NOWHERE ELSE IN v6. Every screen, tab title and message
+   imports APP_NAME, APP_WORD or AI_NAME from here. tests/public.mjs fails when the word shows up in any other file. */
+
+export const APP_NAME = 'Locus';
+export const APP_WORD = APP_NAME.toLowerCase();       // the wordmark beside the mark
+export const AI_NAME = APP_NAME + ' AI';
+/* The agency. Typed here only. */
+export const ORG_NAME = 'Mobius Digital';
+export const ORG_SHORT = ORG_NAME.split(' ')[0];
+/* The agency owner's first name, for the few client lines that name the person they talk to. */
+export const OWNER_FIRST = 'Cole';
+const ORG_KEY = ORG_SHORT.toLowerCase();
+const ORG_HOST = ORG_NAME.toLowerCase().replace(/\s+/g, '-');
+
+/* The live app's session keys. SHARED with v5 and the live app on purpose: a person signed in there is signed in
+   here. v6 only reads them (and clears them on sign out, as v5 does). Do not rename. */
+export const LS = {
+  tok: 'pf_token',
+  shared: ORG_KEY + '_session',
+  sharedExp: ORG_KEY + '_session_exp',
+  email: ORG_KEY + '_session_email',
+  role: ORG_KEY + '_session_role',
+  url: 'pf_worker',
+  ah: 'pf_ah',
+};
+
+/* v6's own keys. Every one starts with lx6_ so v5 (lx5_) and v6 never read each other's saved copies. */
+export const LS6 = {
+  set: 'lx6_set',              // the per person settings store, one JSON object per person (data.js settingNow / saveSetting)
+  last: 'lx6_last',            // the last route
+  engine: 'lx6_engine',        // 'new' (default) or 'old' for this browser
+  asClient: 'lx6_as_client',   // "See as client" (sessionStorage)
+  db: 'lx6',                   // IndexedDB name
+  channel: 'lx6',              // BroadcastChannel name
+};
+
+/* Who writes changes for the app (the Change Log actor). The echo fold in metrics.changes() uses it. */
+export const APP_WRITERS = [ORG_SHORT + ' Tools', APP_NAME + ' engine', 'App writer'];
+
+export const DEFAULT_PROFIT_URL = `https://${ORG_KEY}-profit.${ORG_HOST}.workers.dev`;
+export const DEFAULT_AH_URL = `https://${ORG_KEY}-account-health.${ORG_HOST}.workers.dev`;
+export const ENGINE_URL = `https://${APP_WORD}-engine.${ORG_HOST}.workers.dev`;
+/* 'new': ported reads go to the new engine and fall back to the old worker when it fails. 'old': old workers only. */
+export const ENGINE_DEFAULT = 'new';
+
+const hasWin = typeof window !== 'undefined' && typeof location !== 'undefined';
+const get = k => { try { return localStorage.getItem(k); } catch { return null; } };
+const isLocal = () => hasWin && /^(localhost|127\.0\.0\.1|\[::1\]|::1|[a-z0-9.-]+\.localhost)$/i.test(location.hostname);
+/* A worker override (?worker=, ?ah=, ?engine= or the pf_ keys) is read ONLY on localhost, as in v5. */
+function override(param, key) {
+  if (!isLocal()) return '';
+  let v = ''; try { v = new URLSearchParams(location.search).get(param) || ''; } catch {}
+  v = v || get(key) || '';
+  return /^https?:\/\/\S+$/i.test(v) ? v : '';
+}
+
+/** Where the workers live. */
+export function workers() {
+  return {
+    profit: (override('worker', LS.url) || DEFAULT_PROFIT_URL).replace(/\/+$/, ''),
+    ah: (override('ah', LS.ah) || DEFAULT_AH_URL).replace(/\/+$/, ''),
+    engine: (override('engine', 'pf_engine') || ENGINE_URL).replace(/\/+$/, ''),
+  };
+}
+
+/** The stored session token, or '' when nobody is signed in. */
+export function token() {
+  const own = get(LS.tok);
+  if (own) return own;
+  const t = get(LS.shared);
+  const exp = +get(LS.sharedExp) || 0;
+  return t && (exp === 0 || exp > Date.now() + 60e3) ? t : '';
+}
+
+export const QS = new URLSearchParams(typeof location !== 'undefined' ? location.search : '');
+/** Sample mode (?sample=1): every read is a fixture file and no API is called. */
+export const SAMPLE = QS.get('sample') === '1';
+/** The sample role: ?sample=1&as=team or &as=client. The owner otherwise. */
+export const SAMPLE_ROLE = ['team', 'client'].includes(QS.get('as')) ? QS.get('as') : 'owner';
+
+/* v5, one folder over: the live app this weekend. v6 links to it for sign in and for anyone but the owner. */
+export const V5 = '../v5/';

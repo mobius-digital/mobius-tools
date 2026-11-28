@@ -1,0 +1,132 @@
+/* v6 tokens: "Paper and Ember", turned back up. Every color, size, shadow and curve in the app.
+   app.css and every component read these and nothing else. Light first, dark below.
+   The ember orange (#FF7A1A) is locked: it is the stroke of the mark.
+   Fonts: Geist and Geist Mono (OFL). They load from Google Fonts through <link> tags in index.html (no render
+   blocking @import). Self-hosting is still open: the files are not in the repo yet.
+
+/* When fonts/geist-var.woff2, fonts/geist-mono-var.woff2 and fonts/OFL.txt ship, drop the <link> tags and add:
+   @font-face { font-family: 'Geist'; src: url('fonts/geist-var.woff2') format('woff2'); font-weight: 100 900; font-display: swap; }
+   @font-face { font-family: 'Geist Mono'; src: url('fonts/geist-mono-var.woff2') format('woff2'); font-weight: 100 900; font-display: swap; } */
+
+:root, .theme-light {
+  color-scheme: light;
+
+  /* ember ramp */
+  --ember-50: #FFF6ED; --ember-100: #FFE9D2; --ember-200: #FFD0A3; --ember-300: #FFA62B;
+  --ember-400: #FF8F2E; --ember-500: #FF7A1A; --ember-600: #EC5E0C; --ember-700: #FF5226;
+  --ember-800: #B8400A; --ember-900: #7A2B07;
+  --brand: var(--ember-500);
+  --brand-ink: #B8400A;            /* orange text on white, 5.6:1 */
+  --on-brand: #1A0E05;             /* text on an ember fill: dark ink, never white */
+
+  --grad: linear-gradient(135deg, #FFA62B 0%, #FF7A1A 45%, #FF5226 100%);
+  --grad-h: linear-gradient(90deg, #FFA62B, #FF5226);
+  --grad-chart: linear-gradient(180deg, rgba(255,122,26,.30), rgba(255,122,26,0));
+  --grad-bar: linear-gradient(180deg, #FF7A1A, #FFA62B);
+  --wash: radial-gradient(70% 130% at 100% 0%, rgba(255,138,31,.14), rgba(255,122,26,.04) 48%, rgba(255,122,26,0) 72%);
+
+  /* neutrals, warm */
+  --bg: #FFFFFF; --bg-sunk: #F4F2EE; --surface: #FFFFFF; --surface-2: #FAF8F5; --rail: #FBFAF8;
+  --ink: #16130F; --ink-2: #3F3A34; --muted: #6B655D; --faint: #8A847B;
+  --line: rgba(28,20,10,.08); --line-strong: rgba(28,20,10,.14);
+  --row-hover: #F6F3EE; --selected: #FFF1E2;
+  --scrim: rgba(22,19,15,.36);
+  --tip-bg: #1E1A16; --tip-fg: #FBF8F3; --tip-muted: rgba(251,248,243,.72);
+  --sk-a: var(--bg-sunk); --sk-b: var(--row-hover);
+
+  /* status: its own set, always with a word or icon */
+  --good: #0B7D55; --good-bg: #E4F5ED;
+  --warn: #7A5A00; --warn-dot: #E8B500; --warn-bg: #FBF3CC;
+  --bad: #C9184A; --bad-bg: #FCE7ED;
+
+  /* data */
+  --slate: #5B6B8C;
+  --c-meta: #2F6FED; --c-google: #0F9D94; --c-tiktok: var(--ink); --c-amazon: #232F3E; --c-email: #7C5CE0; --c-other: var(--faint);
+  --c-shopify: #5E8E3E; --c-tw: #2B3A55; --c-klaviyo: #232426;
+
+  /* type */
+  --sans: 'Geist', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --mono: 'Geist Mono', ui-monospace, 'Cascadia Mono', Consolas, monospace;
+  --fs-11: 11px; --lh-11: 16px;
+  --fs-12: 12px; --lh-12: 16px;
+  --fs-13: 13px; --lh-13: 20px;
+  --fs-14: 14px; --lh-14: 20px;
+  --fs-16: 16px; --lh-16: 24px;
+  --fs-20: 20px; --lh-20: 24px;
+  --fs-24: 24px; --lh-24: 28px;
+  --fs-32: 32px; --lh-32: 36px;
+
+  /* space: 4px grid */
+  --sp-1: 4px; --sp-2: 8px; --sp-3: 12px; --sp-4: 16px; --sp-5: 20px; --sp-6: 24px; --sp-8: 32px; --sp-10: 40px;
+
+  /* sizes */
+  --ctl-md: 36px; --ctl-sm: 28px; --hit: 44px;
+  --row-dense: 32px; --row-roomy: 40px; --head-row: 32px;
+  --rail-w: 232px; --rail-w-min: 56px; --top-h: 52px; --tabbar-h: 56px;
+  --sheet-w: 560px; --sheet-w-ad: 720px; --content-max: 1680px;
+  --pad-page: 24px;
+
+  /* radius: four values */
+  --r-chip: 6px; --r-ctl: 10px; --r-card: 16px; --r-pill: 999px;
+
+  /* elevation */
+  --sh-1: 0 0 0 1px rgba(28,20,10,.05), 0 1px 2px rgba(28,20,10,.04), 0 8px 24px -12px rgba(28,20,10,.10);
+  --sh-2: 0 0 0 1px rgba(28,20,10,.06), 0 2px 4px rgba(28,20,10,.04), 0 16px 40px -14px rgba(28,20,10,.18);
+  --sh-3: 0 0 0 1px rgba(28,20,10,.07), 0 4px 8px rgba(28,20,10,.05), 0 28px 64px -16px rgba(28,20,10,.28);
+  --sh-ember: 0 1px 2px rgba(190,70,10,.20), 0 8px 20px -8px rgba(255,100,30,.45);
+  --lit: inset 0 0 0 0 transparent;
+
+  /* motion */
+  --dur-1: 120ms; --dur-2: 180ms; --dur-3: 240ms;
+  --ease-out: cubic-bezier(.23, 1, .32, 1);
+  --ease-in-out: cubic-bezier(.77, 0, .175, 1);
+
+  --focus: 0 0 0 2px var(--bg), 0 0 0 4px var(--ember-500);
+}
+
+/* dark: follows the system unless the person picked light */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --brand-ink: #FFB37A; --ember-50: #2A1A0E; --ember-100: #3A2416;
+    --bg: #14110E; --bg-sunk: #0E0C0A; --surface: #1C1814; --surface-2: #241F1A; --rail: #181410;
+    --ink: #F5F1EA; --ink-2: #D8D1C6; --muted: #A39C92; --faint: #7D766C;
+    --line: rgba(255,240,220,.08); --line-strong: rgba(255,240,220,.16);
+    --row-hover: #2A2520; --selected: #3A2416;
+    --scrim: rgba(6,5,4,.6);
+    --tip-bg: #2E2822; --tip-fg: #F5F1EA; --tip-muted: rgba(245,241,234,.72);
+    --sk-a: rgba(255,240,220,.08); --sk-b: rgba(255,240,220,.14);
+    --good: #4CC79A; --good-bg: #12301F; --warn: #F0CC4A; --warn-dot: #F0CC4A; --warn-bg: #332A08; --bad: #FF6B8E; --bad-bg: #3A1220;
+    --slate: #9AA8C7; --c-amazon: #C9D1DB; --c-tw: #9DB0D6; --c-klaviyo: #D8D1C6; --c-shopify: #8DBF6A;
+    --sh-1: inset 0 1px 0 rgba(255,240,220,.06), 0 0 0 1px rgba(0,0,0,.5), 0 8px 24px -12px rgba(0,0,0,.6);
+    --sh-2: inset 0 1px 0 rgba(255,240,220,.06), 0 0 0 1px rgba(0,0,0,.55), 0 16px 40px -14px rgba(0,0,0,.65);
+    --sh-3: inset 0 1px 0 rgba(255,240,220,.06), 0 0 0 1px rgba(0,0,0,.6), 0 28px 64px -16px rgba(0,0,0,.7);
+    --sh-ember: 0 1px 2px rgba(0,0,0,.5), 0 8px 20px -8px rgba(255,100,30,.40);
+  }
+}
+:root[data-theme="dark"], .theme-dark {
+  color-scheme: dark;
+  --brand-ink: #FFB37A; --ember-50: #2A1A0E; --ember-100: #3A2416;
+  --bg: #14110E; --bg-sunk: #0E0C0A; --surface: #1C1814; --surface-2: #241F1A; --rail: #181410;
+  --ink: #F5F1EA; --ink-2: #D8D1C6; --muted: #A39C92; --faint: #7D766C;
+  --line: rgba(255,240,220,.08); --line-strong: rgba(255,240,220,.16);
+  --row-hover: #2A2520; --selected: #3A2416;
+  --scrim: rgba(6,5,4,.6);
+  --tip-bg: #2E2822; --tip-fg: #F5F1EA; --tip-muted: rgba(245,241,234,.72);
+  --sk-a: rgba(255,240,220,.08); --sk-b: rgba(255,240,220,.14);
+  --good: #4CC79A; --good-bg: #12301F; --warn: #F0CC4A; --warn-dot: #F0CC4A; --warn-bg: #332A08; --bad: #FF6B8E; --bad-bg: #3A1220;
+  --slate: #9AA8C7; --c-amazon: #C9D1DB; --c-tw: #9DB0D6; --c-klaviyo: #D8D1C6; --c-shopify: #8DBF6A;
+  --sh-1: inset 0 1px 0 rgba(255,240,220,.06), 0 0 0 1px rgba(0,0,0,.5), 0 8px 24px -12px rgba(0,0,0,.6);
+  --sh-2: inset 0 1px 0 rgba(255,240,220,.06), 0 0 0 1px rgba(0,0,0,.55), 0 16px 40px -14px rgba(0,0,0,.65);
+  --sh-3: inset 0 1px 0 rgba(255,240,220,.06), 0 0 0 1px rgba(0,0,0,.6), 0 28px 64px -16px rgba(0,0,0,.7);
+  --sh-ember: 0 1px 2px rgba(0,0,0,.5), 0 8px 20px -8px rgba(255,100,30,.40);
+}
+:root[data-theme="light"] { color-scheme: light; }
+
+@media (max-width: 767px) { :root { --pad-page: 16px; } }
+
+/* reduced motion: transforms go, fades stay short. [data-motion="reduced"] forces it (the design sheet switch). */
+@media (prefers-reduced-motion: reduce) { :root { --dur-2: 120ms; --dur-3: 120ms; } }
+:root[data-motion="reduced"] { --dur-2: 120ms; --dur-3: 120ms; }
+
+.theme-light, .theme-dark { background: var(--bg); color: var(--ink); }

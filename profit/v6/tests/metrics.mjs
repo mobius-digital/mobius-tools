@@ -1,0 +1,166 @@
+// node tests/metrics.mjs (from profit/v6). The metrics layer on the sample fixtures.
+import assert from 'node:assert/strict';
+import { useFixtures, ok, done, NL, CK, NOW } from './_fixtures.mjs';
+import * as M from '../metrics.js';
+import { windowFor } from '../window.js';
+import { session } from '../session.js';
+import { CATALOG } from '../defs.js';
+
+await useFixtures();
+const nl = () => session().brands.find(b => b.id === NL);
+const ck = () => session().brands.find(b => b.id === CK);
+const W = () => windowFor(nl(), { preset: '7d' }, NOW);
+const close = (a, b, msg) => assert.ok(Math.abs(a - b) < 0.011, `${msg}: ${a} vs ${b}`);
+const sumRows = bd => bd.rows.reduce((t, r) => t + (r.negative ? -r.value : r.value), 0);
+
+await ok('the window is Nov 21 to 27', () => { const w = W(); assert.equal(w.from, '2026-11-21'); assert.equal(w.to, '2026-11-27'); assert.equal(w.dates, 'Nov 21 to 27'); });
+
+await ok('every catalog metric returns source, window and (asOf or a non-ok state)', async () => {
+  for (const b of session().brands) {
+    const list = await M.metrics(Object.keys(CATALOG), b, W(), { compare: 'previous' });
+    for (const m of list) {
+      assert.ok(m.source && m.source.id && m.source.name, `${b.name} ${m.key} has a source`);
+      assert.ok(m.window && m.window.from && m.window.to && m.window.label, `${b.name} ${m.key} has a window`);
+      assert.ok(m.asOf || m.state !== 'ok', `${b.name} ${m.key} has asOf or a state (${m.state})`);
+      assert.ok(m.definition && 'text' in m.definition, `${m.key} has a definition`);
+      assert.ok(m.value === null || typeof m.value === 'number', `${m.key} value is a number or null`);
+      if (m.value === null) assert.notEqual(m.state, 'ok', `${b.name} ${m.key} null value has a state`);
+    }
+  }
+});
+
+await ok('spend is never Triple Whale', async () => {
+  for (const b of session().brands) {
+    for (const k of ['ad_spend', 'meta_spend', 'google_spend', 'tiktok_spend']) {
+      const m = await M.metric(k, b, W());
+      assert.notEqual(m.source && m.source.id, 'triple_whale', `${b.name} ${k}`);
+      for (const r of (m.breakdown && m.breakdown.rows) || []) {
+        if (['meta', 'google', 'tiktok'].includes(r.id)) assert.equal(r.source.id, r.id, `${b.name} ${k} row ${r.id} is its platform`);
+      }
+    }
+  }
+});
+
+await ok('platform rows sum to ad spend (Northlake: 25,000)', async () => {
+  const m = await M.adSpend(nl(), W());
+  assert.equal(m.value, 25000);
+  assert.equal(m.breakdown.kind, 'sum');
+  close(sumRows(m.breakdown), m.value, 'rows');
+  assert.deepEqual(m.breakdown.rows.map(r => r.id), ['meta', 'google', 'extra']);
+  const meta = m.breakdown.rows.find(r => r.id === 'meta');
+  close(meta.children.reduce((t, r) => t + r.value, 0), meta.value, 'Meta children');
+  assert.equal(m.stateNote, null, 'store spend agrees with the platforms');
+});
+
+await ok('campaign rows sum to credited sales, with the remainder row', async () => {
+  const m = await M.creditedSales(nl(), 'meta', W(), { model: 'tw_pixel' });
+  assert.equal(m.value, 48800);
+  assert.equal(m.source.id, 'triple_whale');
+  close(sumRows(m.breakdown), m.value, 'rows');
+  assert.ok(m.breakdown.rows.some(r => r.label === 'Ads now off or not matched'));
+  assert.deepEqual(m.ordersRoute, { brandId: NL, from: '2026-11-21', to: '2026-11-27', model: 'lastPlatformClick', by: 'platform', id: 'meta' });
+});
+
+await ok('store MER equals sales over spend', async () => {
+  const [s, a, mer] = await Promise.all([M.storeSales(nl(), W()), M.adSpend(nl(), W()), M.storeMer(nl(), W())]);
+  assert.equal(s.value, 90500);
+  close(mer.value, s.value / a.value, 'MER');
+  assert.equal(mer.source.id, 'app');
+  assert.equal(mer.breakdown.kind, 'formula');
+  assert.deepEqual(mer.breakdown.rows.map(r => r.source.id), ['shopify', 'mixed']);
+  assert.equal(s.source.id, 'shopify');
+});
+
+await ok('the attribution picker changes ROAS and not spend', async () => {
+  const [r1, r2, s1, s2] = await Promise.all([
+    M.roas(nl(), 'meta', W(), { model: 'tw_pixel' }), M.roas(nl(), 'meta', W(), { model: 'platform' }),
+    M.platformSpend(nl(), 'meta', W(), { model: 'tw_pixel' }), M.platformSpend(nl(), 'meta', W(), { model: 'platform' }),
+  ]);
+  assert.notEqual(r1.value, r2.value);
+  close(r1.value, 48800 / 18000, 'TW ROAS, sales campaigns only'); close(r2.value, 56200 / 18000, 'platform ROAS');
+  assert.equal(r1.attribution, 'tw_pixel'); assert.equal(r2.attribution, 'platform');
+  assert.equal(s1.value, s2.value); assert.equal(s1.source.id, 'meta');
+  assert.equal(r1.breakdown.rows[0].source.id, 'triple_whale'); assert.equal(r2.breakdown.rows[0].source.id, 'meta');
+  assert.equal(r1.breakdown.rows[1].source.id, 'meta');
+});
+
+await ok('the orders behind one ad add up to its credited sales', async () => {
+  const t = await M.adsTable(nl(), 'meta', W(), { model: 'tw_pixel' });
+  const ad = t.campaigns[0].children[0].children.find(a => a.id === 'ad_nl_101');
+  const o = await M.ordersBehind(ad.ordersRoute);
+  close(o.orders.reduce((s, x) => s + x.total, 0), ad.revenue, 'orders');
+  close(t.campaigns.reduce((s, c) => s + c.spend, 0), t.total.spend, 'campaigns sum to the platform total');
+});
+
+await ok('a brand with no Triple Whale: TW models are not connected, the platform model answers', async () => {
+  const a = await M.roas(ck(), 'meta', W(), { model: 'tw_pixel' });
+  assert.equal(a.state, 'not_connected'); assert.equal(a.value, null);
+  const b = await M.roas(ck(), 'meta', W(), { model: 'platform' });
+  assert.ok(b.value > 0);
+  const s = await M.storeSales(ck(), W());
+  assert.equal(s.state, 'pending'); assert.match(s.stateNote, /2 of 7 days/);
+  const g = await M.platformSpend(ck(), 'google', W());
+  assert.equal(g.state, 'not_connected');
+});
+
+await ok('compare is the same length, from the prev block', async () => {
+  const m = await M.storeSales(nl(), W(), { compare: 'previous' });
+  assert.equal(m.compare.window.days, 7); assert.equal(m.compare.window.to, '2026-11-20');
+  assert.equal(m.compare.value, 81200); assert.equal(m.compare.better, true);
+  const sp = await M.adSpend(nl(), W(), { compare: 'previous' });
+  assert.equal(sp.compare.better, null, 'spend up is not good or bad');
+});
+
+await ok('all brands sums the overview, rows are the brands', async () => {
+  const m = await M.storeSales('all', W());
+  assert.equal(m.brandId, 'all');
+  assert.equal(m.breakdown.rows.length, 7);
+  close(sumRows(m.breakdown), m.value, 'brands');
+});
+
+await ok('changes fold the echo', async () => {
+  const c = await M.changes(nl(), { ...W(), from: '2026-11-20', to: '2026-11-28' });
+  assert.equal(c.counts.total, 3); assert.equal(c.counts.folded, 1);
+  const b = c.rows.find(r => r.objectId === 'cmp_nl_bfcm');
+  assert.equal(b.actor, 'Sam Rivera'); assert.equal(b.folded, 1);
+});
+
+await ok('a failed read is an error state, never a number', async () => {
+  await useFixtures({ client: new Error('worker down') });
+  const m = await M.storeSales(nl(), W());
+  assert.equal(m.state, 'error'); assert.equal(m.value, null); assert.match(m.stateNote, /worker down/);
+  await useFixtures();
+});
+
+await ok('real /api/brands shape: connection objects, google_ads, disconnected rows', async () => {
+  const { setSession, brandOf } = await import('../session.js');
+  const real = { id: 'brand_x', slug: 'x', name: 'X', status: 'active', tz: 'America/Chicago', currency: 'USD', target_roas: 2.5,
+    connections: [{ id: 'meta:act_1', brand_id: 'brand_x', kind: 'meta', status: 'connected' }, { id: 'g:1', brand_id: 'brand_x', kind: 'google_ads', status: 'connected' },
+      { id: 'tw:1', brand_id: 'brand_x', kind: 'triple_whale', status: 'connected' }, { id: 't:1', brand_id: 'brand_x', kind: 'tiktok', status: 'disconnected' }, { id: 'a:1', brand_id: 'brand_x', kind: 'asana', status: 'connected' }] };
+  assert.deepEqual(brandOf(real).connections, ['meta', 'google', 'triple_whale']);
+  const before = session().brands;
+  setSession({ brands: [real] });
+  assert.deepEqual(session().brands[0].connections, ['meta', 'google', 'triple_whale']);
+  setSession({ brands: before });
+});
+await ok('a day absent from rows is a missing day (pending), today excluded', async () => {
+  await useFixtures({ client: j => ({ ...j, rows: j.rows.filter(r => r.date !== '2026-11-24') }) });
+  const m = await M.storeSales(nl(), W());
+  assert.equal(m.state, 'pending'); assert.match(m.stateNote, /1 of 7 days/);
+  await useFixtures();
+});
+await ok('lead campaigns split out by obj, not Meta\u2019s raw objective', async () => {
+  const m = await M.platformSpend(nl(), 'meta', W());
+  const leads = m.breakdown.rows.find(r => r.id === 'lead_ads');
+  assert.ok(leads.children.some(c => c.id === 'cmp_nl_lead'), 'the lead campaign sits under Lead ads');
+  assert.ok(!leads.children.some(c => c.id === 'other'));
+});
+await ok('the platform model sends model=platform; ad set names read from the adset object', async () => {
+  const { calls: log } = await import('./_fixtures.mjs');
+  await M.roas(nl(), 'meta', W(), { model: 'platform' });
+  assert.ok(log.some(x => /hub\/paid.*model=platform/.test(x)));
+  const ads = await M.ads(nl(), W());
+  assert.equal(typeof ads[0].adsetName, 'string');
+});
+
+done('metrics');

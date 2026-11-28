@@ -1,0 +1,68 @@
+{
+ "metrics": [
+  {
+   "id": "store_sales",
+   "name": "Store sales",
+   "unit": "money",
+   "meaning": "Revenue after discounts and returns, shipping in, tax out.",
+   "formula": "total_sales - taxes",
+   "source": "shopify"
+  },
+  {
+   "id": "orders",
+   "name": "Orders",
+   "unit": "count",
+   "meaning": "Paid orders.",
+   "formula": "count(paid orders)",
+   "source": "shopify"
+  },
+  {
+   "id": "aov",
+   "name": "AOV",
+   "unit": "money",
+   "meaning": "Average order value.",
+   "formula": "store_sales / orders",
+   "source": "shopify"
+  },
+  {
+   "id": "ad_spend",
+   "name": "Ad spend",
+   "unit": "money",
+   "meaning": "Spend on every ad platform.",
+   "formula": "sum(platform spend) + ad_expense",
+   "source": "mixed"
+  },
+  {
+   "id": "store_mer",
+   "name": "Store MER",
+   "unit": "ratio",
+   "meaning": "Store sales for each dollar of ad spend.",
+   "formula": "store_sales / ad_spend",
+   "source": "app"
+  },
+  {
+   "id": "new_customer_mer",
+   "name": "New customer MER",
+   "unit": "ratio",
+   "meaning": "First order sales for each dollar of ad spend.",
+   "formula": "new_rev / ad_spend",
+   "source": "app"
+  },
+  {
+   "id": "cac",
+   "name": "CAC",
+   "unit": "money",
+   "meaning": "Ad spend for each new customer.",
+   "formula": "ad_spend / new_customers",
+   "source": "app"
+  },
+  {
+   "id": "roas",
+   "name": "ROAS",
+   "unit": "ratio",
+   "meaning": "Credited sales for each dollar of platform spend.",
+   "formula": "credited_sales / platform_spend",
+   "source": "app"
+  }
+ ]
+}

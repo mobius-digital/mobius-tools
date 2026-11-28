@@ -1,0 +1,117 @@
+// node tests/calls.mjs (from profit/v6). The call engine wrapper on buyer-list.json and standing.json.
+import assert from 'node:assert/strict';
+import { useFixtures, ok, done, NL, SS } from './_fixtures.mjs';
+import { callsFor, callFor, toDecide, warRoomCall } from '../calls.js';
+import { session } from '../session.js';
+import { saveSetting } from '../data.js';
+
+await useFixtures();
+const nl = () => session().brands.find(b => b.id === NL);
+const ss = () => session().brands.find(b => b.id === SS);
+const byId = (calls, id) => calls.find(c => c.id === id);
+
+await ok('buyer list rows map to Calls', async () => {
+  const { calls, asOf, mode } = await callsFor(nl());
+  assert.equal(mode, 'rules');
+  assert.ok(asOf);
+  const c = byId(calls, 'bl_nl_1');
+  assert.equal(c.kind, 'cut'); assert.equal(c.label, 'Cut'); assert.equal(c.tone, 'bad'); assert.equal(c.level, 'ad');
+  assert.equal(c.objectId, 'ad_nl_103'); assert.equal(c.parentName, 'Black Friday | New people'); assert.equal(c.origin, 'rules');
+  assert.match(c.reason, /\$1,400/); assert.ok(c.rule); assert.equal(c.goal.name, 'Meta goal 2.2x');
+  assert.deepEqual(c.action, { kind: 'cut', summary: 'Turn off', before: 'On', after: 'Off' });
+  for (const k of ['id', 'brandId', 'level', 'objectId', 'objectName', 'kind', 'label', 'tone', 'reason', 'rule', 'facts', 'goal', 'window', 'origin', 'aiNote', 'asOf', 'expiresAt', 'expired', 'handsOff', 'action']) assert.ok(k in c, k);
+});
+await ok('two goals: the call says what it was judged on', async () => {
+  const c = byId((await callsFor(nl())).calls, 'bl_nl_1');
+  const f = c.facts.find(x => x.label === 'Goal used');
+  assert.equal(f.value, 'Judged on 2.5x, goal is 2.2x'); assert.equal(f.tone, 'warn');
+});
+await ok('hard rule: a New people set is never cut for weak ROAS', async () => {
+  const c = byId((await callsFor(nl())).calls, 'bl_nl_2');
+  assert.equal(c.kind, 'refresh'); assert.equal(c.label, 'Needs new ads'); assert.equal(c.action, null);
+});
+await ok('hard rule: never a spend minimum', async () => {
+  assert.equal(byId((await callsFor(nl())).calls, 'bl_nl_5'), undefined);
+});
+await ok('hard rule: nothing inside its wait window is cut', async () => {
+  const c = byId((await callsFor(nl())).calls, 'bl_nl_4');
+  assert.equal(c.kind, 'wait'); assert.equal(c.label, 'Wait'); assert.equal(c.action, null);
+});
+await ok('hard rules apply to a CPA brand too (thin spend under 2x goal cost)', async () => {
+  await useFixtures({ 'buyer-list': j => ({ ...j, rows: [{ ...j.rows[0], key: 'bl_cpa', metric: 'cpa', goal: 35, roas: null, goal_roas: null, spend: 50 }] }) });
+  const c = byId((await callsFor(nl())).calls, 'bl_cpa');
+  assert.equal(c.kind, 'wait'); assert.equal(c.label, 'Wait');
+  await useFixtures();
+});
+await ok('expiry: a rules call ends with its Central day, the action goes', async () => {
+  const later = Date.now() + 2 * 864e5;
+  const { calls } = await callsFor(nl(), { now: later });
+  const c = byId(calls, 'bl_nl_3');
+  assert.equal(c.expired, true); assert.equal(c.label, 'Old read'); assert.equal(c.action, null);
+  assert.equal((await toDecide(nl(), { now: later })).count, 0);
+});
+await ok('hands off: the call shows, no action', async () => {
+  const { calls } = await callsFor(ss());
+  const c = byId(calls, 'bl_ss_1');
+  assert.equal(c.handsOff, true); assert.equal(c.action, null); assert.equal(c.kind, 'raise');
+  assert.equal((await toDecide(ss())).count, 0);
+});
+await ok('toDecide equals the filtered list length', async () => {
+  const { calls } = await callsFor(nl());
+  const open = calls.filter(c => !c.expired && !c.handsOff && c.action);
+  const t = await toDecide(nl());
+  assert.equal(t.count, open.length); assert.equal(t.count, 2);
+});
+await ok('a buyer list raise and a War Room hold become one mixed call', async () => {
+  const c = await callFor(nl(), 'campaign', 'cmp_nl_bfcm');
+  assert.equal(c.kind, 'mixed'); assert.equal(c.reason, 'Last 7 days says raise, today says hold'); assert.equal(c.action, null);
+});
+await ok('the War Room brand call', async () => {
+  const c = await warRoomCall(nl());
+  assert.equal(c.origin, 'war_room'); assert.equal(c.level, 'brand'); assert.equal(c.kind, 'raise');
+  assert.match(c.reason, /over the 2.60x goal/);
+});
+await ok('AI rows and AI notes', async () => {
+  const { calls } = await callsFor(nl());
+  assert.equal(byId(calls, 'bl_nl_6'), undefined, 'rules mode drops the AI call');
+  assert.equal(byId(calls, 'bl_nl_3').aiNote, null, 'rules mode blanks the AI note');
+  saveSetting('suggest.mode', 'ai');
+  const ai = (await callsFor(nl())).calls;
+  assert.equal(byId(ai, 'bl_nl_6').origin, 'ai');
+  assert.match(byId(ai, 'bl_nl_3').aiNote, /Past buyers/);
+  saveSetting('suggest.mode', null);
+});
+
+await ok('an AI-changed row: rules mode shows the rule, AI mode the AI', async () => {
+  await useFixtures({ 'buyer-list': j => ({ ...j, rows: [{ ...j.rows[0], key: 'bl_chg', changed: true, kind: 'cut', action: 'Keep it on', why: 'The AI says it feeds the set.',
+    rule: { action: 'Turn off', why: 'Spent 3x the goal cost at under the goal ROAS', do: 'pause' }, ai: { verdict: 'change', why: 'It opens the funnel.' },
+    card: { ...j.rows[0].card, kind: 'keep', do: 'Keep it on', because: 'The AI says it feeds the set.' } }] }) });
+  const r = byId((await callsFor(nl())).calls, 'bl_chg');
+  assert.equal(r.kind, 'cut'); assert.equal(r.action.summary, 'Turn off'); assert.equal(typeof r.rule, 'string'); assert.equal(r.reason, 'Spent 3x the goal cost at under the goal ROAS');
+  saveSetting('suggest.mode', 'ai');
+  const a = byId((await callsFor(nl())).calls, 'bl_chg');
+  assert.equal(a.kind, 'keep'); assert.equal(a.action, null); assert.equal(a.aiNote, 'It opens the funnel.');
+  saveSetting('suggest.mode', null);
+  await useFixtures();
+});
+await ok('a row decided today is not counted to decide', async () => {
+  await useFixtures({ 'buyer-list': j => ({ ...j, rows: j.rows.map(r => (r.key === 'bl_nl_1' ? { ...r, decided: { decision: 'yes', by: 'owner', at: '2026-11-28T14:00:00Z' } } : r)) }) });
+  const c = byId((await callsFor(nl())).calls, 'bl_nl_1');
+  assert.equal(c.action, null); assert.equal(c.decided.decision, 'yes');
+  assert.equal((await toDecide(nl())).count, 1);
+  await useFixtures();
+});
+await ok('minoff is a hold in its own words, never dropped', async () => {
+  await useFixtures({ 'buyer-list': j => ({ ...j, rows: [{ ...j.rows[0], key: 'bl_minoff', kind: 'minoff', card: { kind: 'trim', do: 'Take the $50 minimum off', because: 'The set spends without it.' } }] }) });
+  const c = byId((await callsFor(nl())).calls, 'bl_minoff');
+  assert.equal(c.kind, 'hold'); assert.equal(c.label, 'Take the minimum off'); assert.equal(c.action, null);
+  await useFixtures();
+});
+await ok('the War Room reads activities with from= only', async () => {
+  const { calls: log } = await import('./_fixtures.mjs');
+  await warRoomCall(nl());
+  const a = log.filter(x => x.includes('/api/activities'));
+  assert.ok(a.length); assert.ok(a.every(x => !/&to=/.test(x)), a.join(' | '));
+});
+
+done('calls');
