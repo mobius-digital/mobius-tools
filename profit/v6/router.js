@@ -20,7 +20,7 @@ let current = null, currentCtx = null, ticket = 0, mod = null;
 const MODS = new Map();
 
 export const parse = hash => {
-  const p = String(hash || '').replace(/^#\/?/, '').split('/').filter(Boolean).map(s => { try { return decodeURIComponent(s); } catch { return s; } });
+  const p = String(hash || '').split('?')[0].replace(/^#\/?/, '').split('/').filter(Boolean).map(s => { try { return decodeURIComponent(s); } catch { return s; } });
   if (TOP.includes(p[0])) return { top: p[0], view: 'brand', brand: p[1] || null, line: p[0], tab: 'index' };
   return { view: p[0], brand: p[1], line: p[2], tab: p[3] };
 };
@@ -66,7 +66,7 @@ export function refresh() { if (current) show(current, { soft: true }); }
 
 /* The page modules that exist in this build. Any other line opens the shared workshop placeholder without
    trying the import (a missing module is a 404 and a console error). Add a page here when its file lands. */
-export const BUILT = new Set(['design/index', 'data/index']);
+export const BUILT = new Set(['home/index', 'design/index', 'data/index', 'reports/weekly', 'reports/monthly', 'reports/recaps', 'ads/meta', 'ads/google', 'ads/tiktok', 'ads/amazon']);
 
 function importPage(line, tab) {
   const key = line + '/' + tab;
@@ -145,8 +145,11 @@ function scrollTop() { try { window.scrollTo(0, 0); } catch {} }
 function onHash() {
   const raw = parse(location.hash);
   const route = normalise(raw);
-  const want = href(route);
-  if (location.hash !== want) history.replaceState(null, '', want);
+  /* a page's own state rides after '?' in the hash (breakdown, compare, an open panel): kept on a valid route */
+  const q = String(location.hash).split('?')[1];
+  const want = href(route), full = want + (q ? '?' + q : '');
+  lastQ = q || '';
+  if (location.hash !== full) history.replaceState(null, '', full);
   const same = current && href(current) === want;
   current = route;
   show(route, { soft: same });
@@ -154,10 +157,14 @@ function onHash() {
 /* a control the page lists changed: load and render again, in place */
 const rerun = what => () => { if (current && mod && (mod.controls || []).includes(what)) show(current, { soft: true }); };
 
+/* a change after '?' only (kit/query.js setQuery uses replaceState, but a typed link may not): the page reads it itself */
+let lastQ = '';
+function sameQueryOnly() { const q = String(location.hash).split('?')[1] || ''; if (q !== lastQ) { lastQ = q; try { window.dispatchEvent(new CustomEvent('lx:query', { detail: q })); } catch {} } return true; }
+
 /** Start routing. shell: the shell.js module, or null for the plain frame. */
 export function start(shell) {
   SHELL = shell || null;
-  window.addEventListener('hashchange', onHash);
+  window.addEventListener('hashchange', () => { if (current && href(normalise(parse(location.hash))) === href(current) && sameQueryOnly()) return; onHash(); });
   window.addEventListener('lx:range', e => { if (current && mod && ((mod.controls || []).includes('range') || (mod.controls || []).includes('compare'))) show(current, { soft: true }); });
   window.addEventListener('lx:attribution', rerun('attribution'));
   window.addEventListener('lx:mode', rerun('mode'));

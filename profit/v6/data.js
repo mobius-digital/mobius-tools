@@ -123,12 +123,132 @@ export async function fixture(name) {
   return structuredClone(await FIXTURE_MEM.get(name));
 }
 
+
+/* ---------- the sample world follows the window ----------
+   The fixtures hold one week (Nov 21 to 27). A read for any other window is answered from that week so the numbers
+   agree with each other: the window's days take the fixture days in turn (re-dated), today takes the live hourly
+   read (store sales today = the sum of the hours), and every total is the sum of those days, scaled from the week by
+   the same factor (ratios are left alone: both parts scale together). A fixture's own `_windows` block wins. Sample
+   only; the worker never sees this. */
+const SCALE_FIXTURES = /^(client|overview|hub-store|hub-paid-(all|meta|google)|google-ads|hub-creative)$/;
+const RATIO_KEYS = /^(mer|amer|aov|new_aov|cac|roas|cpa|ctr|cpm|cpc|frequency|hook|hold|conversion|cvr|rate|share|pct|margin|ncpa|cpl|target_cpa|target_roas|budget|age|hour|span|days|daily_budget|min_spend|cap)$|_(rate|pct|share|roas|cpa|ctr|mer)$/;
+const SKIP_KEYS = new Set(['goals', 'goal', 'goals_list', 'goals_saved', 'plan', 'hours', 'account', 'tags', '_windows', 'window', 'prev_window', 'mtd']);
+const dayList = (from, to) => { const out = []; for (let d = from; d && d <= to && out.length < 400; d = nextDayISO(d)) out.push(d); return out; };
+function nextDayISO(d) { const t = new Date(d + 'T12:00:00Z'); t.setUTCDate(t.getUTCDate() + 1); return t.toISOString().slice(0, 10); }
+function backDays(d, n) { const t = new Date(d + 'T12:00:00Z'); t.setUTCDate(t.getUTCDate() - n); return t.toISOString().slice(0, 10); }
+/** The local date in a time zone at `now` (no window.js import: window.js reads settings from this file). */
+export function sampleToday(tz = 'America/Chicago', now = Date.now()) {
+  const p = new Intl.DateTimeFormat('en-CA', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(new Date(now));
+  const g = t => p.find(x => x.type === t).value;
+  return g('year') + '-' + g('month') + '-' + g('day');
+}
+/** The plan for a window: per day which fixture day it takes and by how much, and the factor for totals.
+    week: [{ date, sales }] (the client fixture's rows), liveSales: today's hourly sum, today: the sample's today. */
+export function samplePlan({ from, to, week, liveSales, today }) {
+  if (!from || !to || !Array.isArray(week) || !week.length) return null;
+  const f0 = week[0].date, f1 = week[week.length - 1].date;
+  if (from === f0 && to === f1) return null;
+  const dates = dayList(from, to);
+  if (!dates.length) return null;
+  const weekSales = week.reduce((t, r) => t + (+r.sales || 0), 0);
+  const days = dates.map((date, i) => {
+    /* a date inside the fixture week keeps its own day; any other date takes the week's days in turn */
+    const own = week.findIndex(r => r.date === date);
+    const pick = own >= 0 ? own : i % week.length;
+    const base = +week[pick].sales || 0;
+    const k = date === today && liveSales != null && base > 0 ? liveSales / base : 1;
+    return { date, pick, k, sales: base * k };
+  });
+  const sales = days.reduce((t, d) => t + d.sales, 0);
+  const n = dates.length;
+  return { from, to, days, total: weekSales > 0 ? sales / weekSales : 1, pf: backDays(from, n), pt: backDays(from, 1), f0, f1, n };
+}
+const round = (v, like) => (Number.isInteger(like) ? Math.round(v) : Math.round(v * 100) / 100);
+function scaleObj(v, k, key) {
+  if (Array.isArray(v)) return v.map(x => scaleObj(x, k, key));
+  if (v && typeof v === 'object') { const o = {}; for (const [kk, x] of Object.entries(v)) o[kk] = SKIP_KEYS.has(kk) ? x : scaleObj(x, k, kk); return o; }
+  if (typeof v === 'number' && isFinite(v) && !RATIO_KEYS.test(String(key || ''))) return round(v * k, v);
+  return v;
+}
+/** One fixture answer moved to the plan's window. */
+export function applySamplePlan(json, plan, name) {
+  if (!plan || !json || typeof json !== 'object' || !SCALE_FIXTURES.test(name)) return json;
+  const prevDates = dayList(plan.pf, plan.pt);
+  const reDate = (arr, dates) => {
+    const src = arr.filter(r => r && r.date);
+    if (!src.length) return arr;
+    const at = d => src.find(r => r.date === d);
+    return dates.map((date, i) => {
+      const p = plan.days[i] || { pick: i % src.length, k: 1 };
+      const row = at(date) || src[Math.min(p.pick, src.length - 1)];
+      return { ...scaleObj(row, p.k), date };
+    });
+  };
+  const walk = (v, key) => {
+    if (Array.isArray(v)) {
+      if (v.length && v.every(r => r && typeof r === 'object' && typeof r.date === 'string')) {
+        const prev = /prev/.test(String(key || ''));
+        return prev ? reDate(v, prevDates).map(r => scaleObj(r, 1)) : reDate(v, plan.days.map(d => d.date));
+      }
+      return v.map(x => walk(x, key));
+    }
+    if (v && typeof v === 'object') {
+      const o = {};
+      for (const [kk, x] of Object.entries(v)) {
+        if (SKIP_KEYS.has(kk)) { o[kk] = x; continue; }
+        if (x && typeof x === 'object') o[kk] = walk(x, kk);
+        else if (typeof x === 'number' && isFinite(x) && !RATIO_KEYS.test(kk)) o[kk] = round(x * plan.total, x);
+        else o[kk] = x;
+      }
+      return o;
+    }
+    return v;
+  };
+  const out = walk(json, '');
+  /* the window it answers for */
+  if (out.from) out.from = plan.from;
+  if (out.to) out.to = plan.to;
+  if (json.window && typeof json.window === 'object') out.window = { ...json.window, from: plan.from, to: plan.to, pf: plan.pf, pt: plan.pt, span: plan.n };
+  /* totals that rows carry are the sum of the rows, so a total always adds up to its days */
+  if (out.totals && Array.isArray(out.rows) && out.rows.length) {
+    for (const k of Object.keys(out.totals)) if (out.rows.some(r => typeof r[k] === 'number')) out.totals[k] = Math.round(out.rows.reduce((t, r) => t + (+r[k] || 0), 0) * 100) / 100;
+    const t = out.totals;
+    if (t.spend > 0) { t.mer = Math.round((t.sales / t.spend) * 100) / 100; if (t.new_rev != null) t.amer = Math.round((t.new_rev / t.spend) * 100) / 100; }
+    if (t.orders > 0) t.aov = Math.round((t.sales / t.orders) * 100) / 100;
+    if (t.new_orders > 0) { t.cac = Math.round((t.spend / t.new_orders) * 100) / 100; if (t.new_rev != null) t.new_aov = Math.round((t.new_rev / t.new_orders) * 100) / 100; }
+  }
+  return out;
+}
+
 const wait = ms => new Promise(r => setTimeout(r, ms));
-async function sampleRead(path, worker) {
+/** A sample answer for a path, moved to the window it asks for (see samplePlan). now: the sample clock (tests). */
+export async function sampleAnswer(path, worker = 'profit', { now = Date.now() } = {}) {
   const f = fixtureFor(path, worker);
   if (!f) throw new ApiError('No sample fixture for ' + worker + ' ' + path, 0);
+  const j = await fixture(f.name);
+  const own = j && j._windows && f.from && f.to && j._windows[f.from + '..' + f.to];
+  const out = shapeSample(j, f);
+  if (own || !SCALE_FIXTURES.test(f.name) || !f.from || !f.to) return out;
+  const [client, war] = await Promise.all([fixture('client'), fixture('season-war').catch(() => null)]);
+  const live = war && war.live && Array.isArray(war.live.hours) ? war.live.hours.reduce((t, h) => t + (+h.sales || 0), 0) : null;
+  const plan = samplePlan({ from: f.from, to: f.to, week: client.rows || [], liveSales: live, today: sampleToday((client.account && client.account.tz) || 'America/Chicago', now) });
+  const moved = applySamplePlan(out, plan, f.name);
+  /* one day of the store read: its hours, so the hourly chart and the day total agree. Today is the live read's hours;
+     a closed day takes the live morning's shape mirrored through the evening, scaled to that day's sales and spend. */
+  if (f.name === 'client' && plan && plan.n === 1 && moved && Array.isArray(moved.rows) && moved.rows[0] && war && war.live && Array.isArray(war.live.hours)) {
+    const L = war.live.hours, day = moved.rows[0];
+    const isToday = plan.days[0].date === sampleToday((client.account && client.account.tz) || 'America/Chicago', now);
+    const shape = isToday ? L : Array.from({ length: 24 }, (_, h) => L[Math.min(L.length - 1, Math.min(h, 23 - h))] || L[L.length - 1]);
+    const tot = k => shape.reduce((t, x) => t + (+x[k] || 0), 0);
+    const fit = (k, want) => { const s = tot(k); return x => (s > 0 && want != null ? Math.round(((+x[k] || 0) * want / s) * 100) / 100 : +x[k] || 0); };
+    const fs = fit('sales', day.sales), fp = fit('spend', day.spend);
+    moved.hours = shape.map((x, h) => ({ hour: isToday ? x.hour : h, sales: fs(x), spend: fp(x), orders: x.orders || 0 }));
+  }
+  return moved;
+}
+async function sampleRead(path, worker) {
   await wait(150);
-  return shapeSample(await fixture(f.name), f);
+  return sampleAnswer(path, worker);
 }
 
 /** The one network door. GET only. */

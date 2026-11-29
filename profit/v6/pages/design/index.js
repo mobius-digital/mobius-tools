@@ -20,6 +20,7 @@ import { fmtValue, money, x, pct, num, datesLabel } from '../../fmt.js';
 import { PRESETS as RANGE_PRESETS } from '../../window.js';
 import { APP_NAME, AI_NAME } from '../../config.js';
 import * as D from './sample.js';
+import { emberSec, promoView, EMBER_CSS } from './ember.js';
 
 const TODAY = '2026-11-28';
 const wait = (v, ms = 450) => new Promise(r => setTimeout(() => r(v), ms));
@@ -49,7 +50,7 @@ function bar(state, rerender) {
 }
 
 /* ---------- section frame ---------- */
-const SECTIONS = [['color', 'Color'], ['type', 'Type'], ['space', 'Spacing, radius, elevation'], ['motion', 'Motion'], ['icons', 'Icons and source logos'], ['controls', 'Buttons and controls'],
+const SECTIONS = [['ember', 'Ember kit'], ['color', 'Color'], ['type', 'Type'], ['space', 'Spacing, radius, elevation'], ['motion', 'Motion'], ['icons', 'Icons and source logos'], ['controls', 'Buttons and controls'],
   ['metrics', 'Metric cards'], ['msheet', 'Metric sheet'], ['dates', 'Date picker and compare'], ['table', 'Data table'], ['ads', 'Ad cards'], ['charts', 'Charts'], ['overlays', 'Overlays'],
   ['states', 'States'], ['shell', 'Shell'], ['store', 'Composed: Store']];
 const code = t => h('code', { class: 'ds-code' }, t);
@@ -478,8 +479,9 @@ const page = {
   controls: [],
   async load() { return null; },
   render(el) {
-    addStyles('ds-css', CSS);
+    addStyles('ds-css', CSS + EMBER_CSS);
     const q = qs();
+    if (q.get('promo') === '1') { if (q.get('theme')) applyTheme(q.get('theme')); swap(el, promoView()); return; }
     const state = { theme: q.get('theme') || (document.documentElement.dataset.theme) || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'), w: ['1024', '390'].includes(q.get('w')) && q.get('frame') !== '1' ? q.get('w') : '1440', reduced: q.get('motion') === 'reduced' || document.documentElement.dataset.motion === 'reduced' };
     applyTheme(state.theme); applyMotion(state.reduced);
     const host = h('div', { class: 'ds-body' });
@@ -489,7 +491,7 @@ const page = {
         swap(host, h('div', { class: 'ds-frame' }, h('iframe', { title: 'Design sheet at ' + state.w + ' wide', src: location.pathname + '?' + p.toString() + location.hash, style: { width: state.w + 'px' } })));
         return;
       }
-      swap(host, colorSec(), typeSec(), spaceSec(), motionSec(), iconsSec(), controlsSec(), metricsSec(), msheetSec(), datesSec(), tableSec(), adsSec(), chartsSec(), overlaysSec(), statesSec(), shellSec(), storeSec());
+      swap(host, emberSec(), colorSec(), typeSec(), spaceSec(), motionSec(), iconsSec(), controlsSec(), metricsSec(), msheetSec(), datesSec(), tableSec(), adsSec(), chartsSec(), overlaysSec(), statesSec(), shellSec(), storeSec());
     };
     const barBox = h('div');
     const rerender = what => { if (what === 'width' || what === 'theme') draw(); swap(barBox, bar(state, rerender)); };

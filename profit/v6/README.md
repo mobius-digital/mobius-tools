@@ -42,7 +42,11 @@ for f in tests/[a-z]*.mjs; do node "$f"; done
 | `modes.mjs` | defaults per role, the client per brand override, filtering |
 | `window.mjs` | every preset in a Central and a Pacific brand, late at night, on the 1st, across a clock change |
 | `readonly.mjs` | `read()` refuses a method or a body; only `data.js` and `engine.js` open the network |
+| `kit.mjs` | the address state (breakdown, compare, panel) round trips; compare windows; tile layouts move, resize, add, remove and save per person and brand; saved table views; the totals check; chart scale helpers |
+| `theme.mjs` | the theme pick resolves and saves per person; small text tokens pass 4.5:1 on every surface in light and dark; every source has its own color and none is the app orange |
 | `public.mjs` | sample world only, no ids or keys, no dashes, the product name in `config.js` only |
+| `layer.mjs` | Meta sales campaign spend by day, the ads list state, the last year table compare, the running MER, the sample world by window, the bullet scale, the running estimate, the week compare |
+| `home.mjs` | Home's sums (now in `metrics.js`); sample store sales today equal the hourly sum |
 
 ## The rules
 
@@ -69,8 +73,8 @@ for f in tests/[a-z]*.mjs; do node "$f"; done
 | Calls | `calls.js`, `calls-war.js` (copied from v5), `modes.js` | foundation |
 | Routing and menu | `router.js`, `menu.js`, `app.js` | shell |
 | Shell | `shell.js`, `index.html` | shell |
-| Look | `tokens.css`, `app.css`, `icons.js`, `motion.js` | kit |
-| Components | `kit.js`, `kit/metric.js`, `kit/table.js`, `kit/charts.js`, `kit/dates.js`, `kit/overlay.js`, `kit/adcard.js`, `kit/states.js` | kit |
+| Look | `tokens.css`, `app.css`, `kit/kit.css`, `theme.js`, `icons.js`, `motion.js` | kit |
+| Components | `kit.js`, `kit/ember.js`, `kit/blocks.js`, `kit/tiles.js`, `kit/layout.js`, `kit/panel.js`, `kit/share.js`, `kit/export.js`, `kit/query.js`, `kit/metric.js`, `kit/table.js`, `kit/charts.js`, `kit/dates.js`, `kit/overlay.js`, `kit/adcard.js`, `kit/states.js` | kit |
 | Pages | `pages/data/index.js`, `pages/design/index.js` + `pages/design/sample.js` | pages |
 | Sample world | `pages/_sample/*.json` | foundation (fixtures follow the real worker shapes) |
 | Tests | `tests/*.mjs` | everyone |
@@ -87,7 +91,9 @@ Pages print what these return; they never work a number out.
   `{ key, label, value, format, currency, source, window, asOf, state, stateNote, compare, goal, series,
   compareSeries, breakdown, includes, attribution, ordersRoute, definition, brandId }`. `state` is one of ok, pending,
   stale, partial_day, not_connected, error. `opts`: `{ compare: 'none'|'previous'|'year', series, breakdown, model,
-  fresh, goal }`. Lists: `adsTable`, `ads`, `adDays`, `ordersBehind`, `todayByHour`, `changes`, `storeSourceFor`.
+  fresh, goal }`. Lists: `adsTable`, `ads` (the list carries `state`), `adsState`, `adDays`, `ordersBehind`, `todayByHour`, `changes`,
+  `storeSourceFor`, `metaDaily`, `adCreatives`. A day: `dayHours`, `sameHoursCompare`, `runningEstimate`; plain sums
+  `sourceRows`, `monthPace`, `paceScale`, `rebaseMer`, `foldChanges`, `salesSpendByDay`. `opts.compare` also takes `week`.
 - `goals.js`: `goalFor(brand, measure, { platform, date, from, preset })` returns
   `{ measure, value, format, name, rung, source, setBy, setAt }`, rung sale, platform, brand, month or none.
   `breakEvenFor(brand, measure)`.
@@ -129,8 +135,9 @@ and two days Shopify has not synced (absent from its rows, as the worker sends t
 `client.json` carries a fixture-only `_windows` block so a compare read for the previous period or year answers
 with its own numbers.
 
-## Fonts
+## Look and fonts
 
-Geist and Geist Mono load from Google Fonts through `<link>` tags in `index.html`. Self hosting is open: when
-`fonts/geist-var.woff2`, `fonts/geist-mono-var.woff2` and `fonts/OFL.txt` are in the repo, swap the links for the
-`@font-face` rules noted at the top of `tokens.css`.
+The look is Ember Night (mockup D, approved): `tokens.css` (light and dark, the system setting or the person's pick
+from the profile menu, `theme.js`), `app.css` (base and shell), `kit/kit.css` (the Ember parts). The kit is
+documented in `kit/README.md`. Onest (text) and Bricolage Grotesque (big numbers) load from Google Fonts through a
+`<link crossorigin>` in `index.html` (crossorigin so the share picture can embed them). Self hosting is open.

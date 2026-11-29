@@ -71,6 +71,7 @@ function mk(key, b, win, f) {
     source: f.source || null, window: win, asOf, state, stateNote: note, compare: f.compare || null, goal: f.goal || null,
     series: f.series || null, compareSeries: f.compareSeries || null, breakdown: f.breakdown || null, includes: f.includes || null,
     attribution: f.attribution || null, ordersRoute: f.ordersRoute || null, definition: { text: d.definition || null, formula: d.formula || null },
+    compareNote: f.compareNote || null, seriesNote: f.seriesNote || null,
     brandId: b === 'all' ? 'all' : b.id,
   };
 }
@@ -167,6 +168,12 @@ async function storeMetric(key, brand, win, opts = {}) {
     const pt = p.data && p.data.totals;
     f.compare = compareOf(key, value, pt ? num(key === 'aov' ? (pt.aov ?? div(pt.sales, pt.orders)) : pt[field]) : null, kind, cw);
     if (p.data && opts.series !== false) f.compareSeries = seriesOf(p.data.rows, r => (key === 'aov' ? div(r.sales, r.orders) : num(r[field])));
+  }
+  /* Today: the same completed hours on the compare day, from the hourly read. Only sales and spend are read by the
+     hour, so orders, AOV and new customers say so instead of comparing a part day with a whole one. */
+  if (kind && win.preset === 'today') {
+    if (key === 'store_sales') f.compare = await sameHoursCompare(key, b, win, kind, 'sales');
+    else f.compareNote = 'Same hours: not read by the hour yet';
   }
   if (key === 'store_sales' || key === 'orders') {
     const s = await loadStore(b, win, opts);
@@ -323,9 +330,10 @@ export async function adSpend(brand, win, opts = {}) {
     const addS = (date, v) => { if (date && okNum(v)) by.set(date, (by.get(date) || 0) + +v); };
     plats.forEach(m => (m.series || []).forEach(p => addS(p.date, p.value)));
     ((client.data && client.data.rows) || []).forEach(r => addS(r.date, r.ad_expense));
-    if (by.size > 1) f.series = [...by.keys()].sort().map(d => ({ date: d, value: r2(by.get(d)) }));
+    if (by.size >= 1) f.series = [...by.keys()].sort().map(d => ({ date: d, value: r2(by.get(d)) }));
   }
   const kind = compareKind(opts), cw = kind && win.preset !== 'today' ? compareWindow(win, kind) : null;
+  if (kind && win.preset === 'today') f.compare = await sameHoursCompare(key, b, win, kind, 'spend');
   if (cw) {
     const thenPlats = plats.map(m => (m.compare ? m.compare.value : null));
     const pc = await loadClient(b, cw, opts);
@@ -358,7 +366,11 @@ async function storeRatio(key, brand, win, opts, topFn, bottomFn) {
   if (opts.series !== false && n.series && d.series && n.series.length === d.series.length) {
     f.series = n.series.map((p, i) => ({ date: p.date, value: div(p.value, d.series[i].value) }));
   }
-  if (n.compare && d.compare) f.compare = compareOf(key, value, div(n.compare.value, d.compare.value), n.compare.kind, n.compare.window);
+  if (n.compare && d.compare && n.compare.sameHours && d.compare.sameHours) {
+    const now = div(n.compare.sameHours.now, d.compare.sameHours.now), then = div(n.compare.value, d.compare.value);
+    f.compare = { ...compareOf(key, now, then, n.compare.kind, n.compare.window), sameHours: { hours: n.compare.sameHours.hours, now: r2(now) } };
+  } else if (n.compare && d.compare && !n.compare.sameHours && !d.compare.sameHours) f.compare = compareOf(key, value, div(n.compare.value, d.compare.value), n.compare.kind, n.compare.window);
+  else if (win.preset === 'today' && compareKind(opts)) f.compareNote = n.compareNote || d.compareNote || 'Same hours: not read by the hour yet';
   if (opts.goal !== false && key === 'store_mer') f.goal = await goalFor(b, 'store_mer', { date: win.to, from: win.from, preset: win.preset });
   if (opts.goal !== false && key === 'cac') f.goal = await goalFor(b, 'ncpa', {});
   if (f.goal && f.goal.value == null && key === 'cac') f.goal = null;
@@ -456,7 +468,13 @@ async function platformRatio(kind, brand, platform, win, opts = {}) {
       : { id: 'purchases', label: 'Credited purchases', value: num(row.cur[m.purchases]), format: 'count', source: credit };
     f.breakdown = formula(kind === 'roas' ? [{ ...credPart, op: null }, { ...spendPart, op: '÷' }] : [{ ...spendPart, op: null }, { ...credPart, op: '÷' }], value);
   }
-  if (opts.series !== false) f.series = seriesOf(row.series, pick);
+  if (opts.series !== false) {
+    /* the daily rows carry total spend only; Meta's sales campaign spend per day comes from series[].camps and the
+       campaigns' objectives. With lead campaigns and no camps in the read, the day by day ratio is not drawn. */
+    const daySales = platform === 'meta' ? salesSpendByDay(row) : null;
+    if (daySales === false) { f.series = null; f.seriesNote = 'Day by day: lead ad spend by day is not in the read'; }
+    else f.series = seriesOf(row.series, r => { const sp = daySales ? daySales.get(r.date) : num(r.spend); return kind === 'roas' ? div(r[m.revenue], sp) : div(sp, r[m.purchases]); });
+  }
   if (m.tw) f.ordersRoute = { brandId: b.id, from: win.from, to: win.to, model: m.send, by: 'platform', id: platform };
   const ck = compareKind(opts), cw = ck && win.preset !== 'today' ? compareWindow(win, ck) : null;
   if (cw) {
@@ -467,6 +485,33 @@ async function platformRatio(kind, brand, platform, win, opts = {}) {
   return mk(key, b, win, f);
 }
 export const roas = (b, p, w, o) => platformRatio('roas', b, p, w, o);
+/** Sales campaign spend by day for one Meta hub/paid brand row: Map(date -> spend), from series[].camps (spend per
+    campaign id) less the lead campaigns. No lead campaigns: the day's spend. false: there are lead campaigns but the
+    read has no camps, so the split cannot be made. */
+export function salesSpendByDay(row) {
+  const series = (row && row.series) || [];
+  const lead = new Set(((row && row.campaigns) || []).filter(c => c && c.obj === 'leads').map(c => String(c.id)));
+  if (!series.length) return new Map();
+  if (!lead.size) return new Map(series.map(d => [d.date, num(d.spend)]));
+  if (!series.every(d => d.camps && typeof d.camps === 'object')) return false;
+  return new Map(series.map(d => [d.date, r2(Object.entries(d.camps).reduce((t, [id, v]) => t + (lead.has(String(id)) || !okNum(v) ? 0 : +v), 0))]));
+}
+/** Meta's paid read by day for a window, for the pages that chart it: { series (with camps), salesSpend
+    ([{ date, value }] or null), prev (the previous block, purchases included), purchasesCompare, window, asOf, state }.
+    The same cached read as roas(), creditedSales() and adsTable(). */
+export async function metaDaily(brand, win, opts = {}) {
+  const b = full(brand); win = winOf(b, win);
+  const m = modelFor(opts);
+  const paid = await loadPaid(b, 'meta', win, m.send, opts);
+  const row = brandRow(paid.data, b);
+  if (!row) return { series: [], salesSpend: null, prev: null, purchasesCompare: null, window: (paid.data && paid.data.window) || null, asOf: null, state: paid.error ? 'error' : 'pending',
+    stateNote: paid.error ? String(paid.error.message || paid.error) : null };
+  const ss = salesSpendByDay(row);
+  const cw = compareKind(opts) ? compareWindow(win, opts.compare) : null;
+  const pc = cw && row.prev && paidPrevOk(paid.data, cw) && row.cur ? compareOf('orders', num(row.cur[m.purchases]), num(row.prev[m.purchases]), opts.compare, cw) : null;
+  return { series: row.series || [], salesSpend: ss ? [...ss.entries()].map(([date, value]) => ({ date, value })) : null, prev: row.prev || null, purchasesCompare: pc,
+    window: (paid.data && paid.data.window) || null, asOf: paid.asOf ? new Date(paid.asOf).toISOString() : null, state: 'ok', stateNote: null };
+}
 export const cpa = (b, p, w, o) => platformRatio('cpa', b, p, w, o);
 
 /* ======================= by key ======================= */
@@ -496,6 +541,17 @@ export async function adsTable(brand, platform, win, opts = {}) {
   const row = brandRow(paid.data, b);
   const on = !!compareKind(opts);
   const cw = on ? compareWindow(win, opts.compare) : null;
+  /* x.prev is the previous period only (hub/paid cmp=prev). Any other compare (last year) is a second read of the
+     compare window, matched by id; a row with no match has no compare. */
+  let prevOf = x => x.prev || null;
+  if (on && row && !(paid.data && paidPrevOk(paid.data, cw))) {
+    const pp = await loadPaid(b, platform, cw, m.send, opts);
+    const pr = brandRow(pp.data, b);
+    const byId = new Map();
+    const walk = (list = []) => list.forEach(c => { byId.set(String(c.id), c); walk(c.adsets); walk(c.ads); });
+    if (pr) walk(pr.campaigns || []);
+    prevOf = x => (x.id === 'total' ? (pr && pr.cur) || null : byId.get(String(x.id)) || null);
+  }
   const shape = (x, level) => {
     const spend = num(x.spend), purchases = num(x[m.purchases]), revenue = num(x[m.revenue]);
     const out = {
@@ -505,7 +561,12 @@ export async function adsTable(brand, platform, win, opts = {}) {
       purchases, revenue, roas: div(revenue, spend), cpa: div(spend, purchases), platformPurchases: num(x.platform_purchases), platformRevenue: num(x.platform_revenue),
       compare: null, ordersRoute: m.tw ? { brandId: b.id, from: win.from, to: win.to, model: m.send, by: level, id: String(x.id) } : null, children: null,
     };
-    if (on && x.prev) out.compare = { spend: compareOf('meta_spend', spend, num(x.prev.spend), opts.compare, cw), purchases: compareOf('orders', purchases, num(x.prev.purchases), opts.compare, cw), cpa: compareOf('meta_cpa', out.cpa, num(x.prev.cpa), opts.compare, cw) };
+    const pv = on ? prevOf(x) : null;
+    if (pv) {
+      const pSpend = num(pv.spend), pPurch = num(pv[m.purchases] ?? pv.purchases), pRev = num(pv[m.revenue] ?? pv.revenue);
+      out.compare = { spend: compareOf('meta_spend', spend, pSpend, opts.compare, cw), purchases: compareOf('orders', purchases, pPurch, opts.compare, cw),
+        cpa: compareOf('meta_cpa', out.cpa, div(pSpend, pPurch), opts.compare, cw), roas: compareOf('meta_roas', out.roas, div(pRev, pSpend), opts.compare, cw), revenue: compareOf('meta_sales', revenue, pRev, opts.compare, cw) };
+    }
     return out;
   };
   const campaigns = row ? (row.campaigns || []).map(c => {
@@ -516,7 +577,7 @@ export async function adsTable(brand, platform, win, opts = {}) {
   }) : [];
   return { campaigns, asOf: paid.asOf ? new Date(paid.asOf).toISOString() : null, source: src(platform), attribution: m.id,
     resultsSource: m.tw ? src('triple_whale', m.label) : src(platform, `${PNAME[platform]}’s own count`),
-    total: row && row.cur ? { ...shape({ ...row.cur, id: 'total', name: 'Total' }, 'total'), compare: on && row.prev ? { spend: compareOf('meta_spend', num(row.cur.spend), num(row.prev.spend), opts.compare, cw) } : null } : null,
+    total: row && row.cur ? shape({ ...row.cur, id: 'total', name: 'Total', prev: row.prev }, 'total') : null,
     state: row ? 'ok' : paid.error ? 'error' : 'pending', stateNote: paid.error ? String(paid.error.message || paid.error) : null };
 }
 
@@ -527,7 +588,7 @@ export async function ads(brand, win, opts = {}) {
   const r = await load(`/api/hub/creative?${qs(b, win)}&model=${m.send}`, 'profit', { maxAge: age(win), fresh: opts.fresh });
   const list = (r.data && r.data.ads) || [];
   const asOf = r.asOf ? new Date(r.asOf).toISOString() : null;
-  return list.map(a => {
+  const out = list.map(a => {
     const spend = num(a.spend), purchases = num(a[m.purchases]), revenue = num(a[m.revenue]);
     return {
       id: String(a.id), name: a.name, status: a.status || null, mediaType: a.media_type || null, thumb: a.thumb || null, videoUrl: a.video_url || null, landingUrl: a.landing_url || null,
@@ -541,6 +602,28 @@ export async function ads(brand, win, opts = {}) {
       call: null, attribution: m.id, window: win, source: src('meta'), asOf,
     };
   });
+  /* the list says whether the read answered: [] with state 'error' is a failed read, never "no ad spent" */
+  Object.defineProperties(out, { state: { value: r.data ? 'ok' : 'error' }, stateNote: { value: r.error ? String(r.error.message || r.error) : null }, asOf: { value: asOf } });
+  return out;
+}
+/** ads() as an envelope: { rows, state, stateNote, asOf }, the way changes() answers. */
+export async function adsState(brand, win, opts = {}) {
+  try { const rows = await ads(brand, win, opts); return { rows, state: rows.state || 'ok', stateNote: rows.stateNote || null, asOf: rows.asOf || null }; }
+  catch (e) { return { rows: [], state: 'error', stateNote: String((e && e.message) || e), asOf: null }; }
+}
+/** Thumbnails, copy and link for Meta ads, from the ad creative read (account health worker, GET). Chunks of 40 ids; a
+    failed chunk leaves those ads without a thumbnail. Sample world: none (cards show the placeholder).
+    -> Map(id -> { thumb, headline, body, link, cta }) */
+export async function adCreatives(ids = []) {
+  const out = new Map();
+  if (isSample() || !ids.length) return out;
+  const parts = [];
+  for (let i = 0; i < ids.length; i += 40) parts.push(ids.slice(i, i + 40));
+  await Promise.all(parts.map(async p => {
+    const r = await load(`/api/ad-creatives?ads=${enc(p.join(','))}`, 'ah', { maxAge: 6 * 3600e3 });
+    Object.entries((r.data && r.data.assets) || {}).forEach(([id, v]) => { if (v) out.set(String(id), { thumb: v.thumb || v.image || v.cover || null, headline: v.headline || null, body: v.body || null, link: v.link || null, cta: v.cta || null }); });
+  }));
+  return out;
 }
 
 /** One ad day by day: [{ date, spend, revenue, purchases }]. */
@@ -569,16 +652,32 @@ export async function ordersBehind(q) {
   };
 }
 
-/** Today by the hour: { hours: [{ hour, sales, spend, mer }], asOf, source, state, stateNote }. */
-export async function todayByHour(brand) {
+/** Today by the hour: { hours: [{ hour, sales, spend, mer, running }], asOf, source, state, stateNote }. mer is the
+    hour's own sales over its spend; running is the running MER at the end of the hour (cumulative sales over
+    cumulative spend, null while the day's spend is too small to mean anything). With { yesterday: true } the answer
+    also carries yesterday: { date, sales[24], spend[24], running[24] } for the same hours compare line. */
+export async function todayByHour(brand, o = {}) {
   const b = full(brand);
-  const out = h => ({ hours: h.map(x => ({ hour: +x.hour, sales: num(x.sales), spend: num(x.spend), mer: div(x.sales, x.spend) })), state: 'partial_day', stateNote: 'Today so far' });
+  const out = h => {
+    const rows = h.map(x => ({ hour: +x.hour, sales: num(x.sales), spend: num(x.spend), mer: div(x.sales, x.spend) })).sort((p, q) => p.hour - q.hour);
+    let cs = 0, cp = 0;
+    const total = rows.reduce((t, x) => t + (x.spend || 0), 0), min = Math.max(20, 0.03 * total);
+    rows.forEach(x => { cs += x.sales || 0; cp += x.spend || 0; x.running = cp > 0 && cp >= min ? r2(cs / cp) : null; });
+    return { hours: rows, state: 'partial_day', stateNote: 'Today so far' };
+  };
+  const withY = async res => {
+    if (!o.yesterday) return res;
+    const day = addDays(localDate(b.tz), -1);
+    const y = await dayHours(b, day).catch(() => null);
+    res.yesterday = y && y.sales ? { date: day, sales: y.sales, spend: y.spend, running: y.mer, source: y.source } : null;
+    return res;
+  };
   const war = await load(`/api/season/war?act=${enc(b.id)}&live=1`, 'profit', { maxAge: 60e3 });
   const L = war.data && war.data.live;
-  if (L && Array.isArray(L.hours) && L.hours.length) return { ...out(L.hours), asOf: isSample() ? new Date(war.asOf).toISOString() : L.as_of || null, source: src('triple_whale', 'Live') };
+  if (L && Array.isArray(L.hours) && L.hours.length) return withY({ ...out(L.hours), asOf: isSample() ? new Date(war.asOf).toISOString() : L.as_of || null, source: src('triple_whale', 'Live') });
   const w = windowFor(b, { preset: 'today' });
   const c = await loadClient(b, w);
-  if (c.data && Array.isArray(c.data.hours) && c.data.hours.length) return { ...out(c.data.hours), asOf: c.data.live_as_of || (c.asOf ? new Date(c.asOf).toISOString() : null), source: storeSourceOf(c.data) };
+  if (c.data && Array.isArray(c.data.hours) && c.data.hours.length) return withY({ ...out(c.data.hours), asOf: c.data.live_as_of || (c.asOf ? new Date(c.asOf).toISOString() : null), source: storeSourceOf(c.data) });
   return { hours: [], asOf: null, source: src('triple_whale'), state: c.error ? 'error' : 'pending', stateNote: c.error ? String(c.error.message || c.error) : 'No hourly read for today yet' };
 }
 
@@ -624,4 +723,272 @@ export async function storeSourceFor(brand, win) {
   if (b === 'all') { const o = await loadOverview(win); const s = new Set(((o.data && o.data.accounts) || []).map(a => a.store_source)); return s.size === 1 ? storeSourceOf({ store_source: [...s][0] }) : src('shopify', 'Each brand from its own store source'); }
   const c = await loadClient(b, win);
   return storeSourceOf(c.data, win);
+}
+
+/* ======================= a day by the hour, sources, pace, changes =======================
+   Moved here from pages/home/homedata.js (2026-11-29): the hourly read and the plain sums behind Home, Sale day and
+   the metric panel. Nothing here touches the DOM. */
+const sumA = a => a.reduce((t, v) => t + (+v || 0), 0);
+const sum = sumA;
+
+/** 24 slots from [{ hour, sales, spend }]. Today: hours after the last one reported are null (not reached).
+    A closed day: an hour the read left out sold nothing (0). */
+export function hoursArray(rows, { closed = true } = {}) {
+  const sales = Array(24).fill(null), spend = Array(24).fill(null);
+  const list = (rows || []).filter(r => r && okNum(r.hour) && +r.hour >= 0 && +r.hour < 24);
+  const last = list.length ? Math.max(...list.map(r => +r.hour)) : -1;
+  for (let i = 0; i < 24; i++) if (closed || i <= last) { sales[i] = 0; spend[i] = 0; }
+  for (const r of list) { sales[+r.hour] = num(r.sales) ?? 0; spend[+r.hour] = num(r.spend) ?? 0; }
+  return { sales, spend, last: closed ? 23 : last };
+}
+
+/** Running MER by the end of each hour: cumulative sales over cumulative spend. null before any spend, where the
+    hour was not reached, and while the day's spend is under minSpend (a handful of orders on $3 of spend says
+    nothing). */
+export function runningMer(sales, spend, { minSpend = 0 } = {}) {
+  let s = 0, p = 0;
+  return sales.map((v, i) => {
+    if (v == null || spend[i] == null) return null;
+    s += +v || 0; p += +spend[i] || 0;
+    return p > 0 && p >= minSpend ? r2(s / p) : null;
+  });
+}
+
+/** The same hours on two days: completed hours only (0 to through-1), so a part hour never meets a whole one.
+    through: the current hour on today, 24 on a closed day. */
+export function sameHours(day, other, through) {
+  if (!Array.isArray(day) || !Array.isArray(other)) return null;
+  const n = Math.max(0, Math.min(24, through == null ? 24 : through));
+  if (!n) return null;
+  if (other.slice(0, n).some(v => v == null)) return null;
+  return { now: r2(sum(day.slice(0, n))), then: r2(sum(other.slice(0, n))), hours: n };
+}
+
+/** Spend and sales by source. spend: [{ id, label, value }] (adSpend's breakdown: each platform's own spend);
+    credit: [{ id, label, revenue, nc, platformRevenue }] (credited sales on the picked model); store: store sales.
+    Returns rows that add up: spend sums to ad spend, sales sums to store sales through a remainder row
+    ("Direct, organic and not credited"). When platforms claim more than the store sold, no negative remainder:
+    over = the extra claimed. */
+export function sourceRows({ spend = [], credit = [], store = null, newCustomers = null, outside = [] } = {}) {
+  const ORDER = ['meta', 'google', 'tiktok', 'pinterest', 'snapchat', 'amazon', 'email', 'extra'];
+  const byId = new Map();
+  const get = (id, label) => { if (!byId.has(id)) byId.set(id, { id, label, spend: null, sales: null, nc: null, platform: null }); return byId.get(id); };
+  for (const s of spend) if (s && s.value != null) { const r = get(s.id, s.label); r.spend = r2((r.spend || 0) + s.value); }
+  for (const c of credit) {
+    if (!c || c.id === 'rest') continue;
+    const r = get(c.id, c.label || c.id);
+    if (c.revenue != null) r.sales = r2((r.sales || 0) + +c.revenue);
+    if (c.nc != null) r.nc = (r.nc || 0) + +c.nc;
+    if (c.platformRevenue != null) r.platform = r2(+c.platformRevenue);
+  }
+  const rows = [...byId.values()].sort((a, b) => (ORDER.indexOf(a.id) + 1 || 99) - (ORDER.indexOf(b.id) + 1 || 99));
+  const spendTotal = r2(sum(rows.map(r => r.spend)));
+  /* outside: sources whose sales are not in store sales (Amazon marketplace when the store total is website only).
+     They keep their row and ROAS, but never take from the remainder and carry no share of store sales. */
+  rows.forEach(r => { r.outside = outside.includes(r.id); });
+  const credited = r2(sum(rows.filter(r => !r.outside).map(r => r.sales)));
+  let rest = null, over = null;
+  if (okNum(store)) {
+    const gap = r2(store - credited);
+    if (gap >= 0) rest = gap; else over = r2(-gap);
+  }
+  const ncCredited = sum(rows.filter(r => !r.outside).map(r => r.nc));
+  const ncRest = okNum(newCustomers) && newCustomers >= ncCredited ? newCustomers - ncCredited : null;
+  rows.forEach(r => {
+    r.spendShare = spendTotal > 0 && r.spend != null ? r.spend / spendTotal : null;
+    r.salesShare = !r.outside && okNum(store) && store > 0 && r.sales != null ? r.sales / store : null;
+    r.roas = r.spend > 0 && r.sales != null ? r.sales / r.spend : null;
+    r.cpn = r.spend > 0 && r.nc > 0 ? r.spend / r.nc : null;
+  });
+  if (rest != null) rows.push({ id: 'direct', label: 'Direct, organic and not credited', remainder: true, spend: null, sales: rest, nc: ncRest,
+    spendShare: null, salesShare: store > 0 ? rest / store : null, roas: null, cpn: null });
+  const total = { spend: spendTotal, sales: okNum(store) ? r2(store) : null, nc: okNum(newCustomers) ? newCustomers : null,
+    mer: spendTotal > 0 && okNum(store) ? store / spendTotal : null, cpn: spendTotal > 0 && newCustomers > 0 ? spendTotal / newCustomers : null };
+  return { rows, total, credited, over };
+}
+
+/** Month pace. mtd: month to date sales (today so far included); plan: the full month goal; day: today's date;
+    last7: the last 7 closed days' sales total. Plain sums, the estimate is named as one on screen. */
+export function monthPace({ mtd, plan, day, last7 = null }) {
+  if (!okNum(mtd) || !day) return null;
+  const dim = new Date(Date.UTC(+day.slice(0, 4), +day.slice(5, 7), 0)).getUTCDate();
+  const d = +day.slice(8, 10);
+  const left = dim - d;                                 /* whole days after today */
+  const daysIn = d - 1;                                 /* closed days before today */
+  const paceToDate = okNum(plan) ? plan * (daysIn / dim) : null;   /* the plan through yesterday, even per day */
+  const perDay = okNum(plan) ? plan / dim : null;
+  const runRate = okNum(last7) ? last7 / 7 : null;
+  return {
+    mtd: r2(mtd), plan: okNum(plan) ? +plan : null, share: okNum(plan) && plan > 0 ? mtd / plan : null, daysInMonth: dim, day: d, left,
+    perDay: r2(perDay), paceToDate: r2(paceToDate), runRate: r2(runRate),
+    need: okNum(plan) && left > 0 ? r2(Math.max(0, plan - mtd) / left) : null,
+    projected: runRate != null ? r2(mtd + runRate * left) : null,
+  };
+}
+
+/** Is a source connected on this brand? A brand with no connection list counts as connected (the read then says). */
+export const connected = (brand, ...kinds) => !brand || !Array.isArray(brand.connections) || kinds.some(k => brand.connections.includes(k));
+
+/** One day by the hour: { date, today, sales[24], spend[24], mer[24], now, total, spendTotal, orders, asOf, source,
+    state, stateNote }. Any day: /api/client for that one day carries `hours` (Triple Whale live by the hour). Today
+    falls back to metrics.todayByHour (the sale war room's live read) when the client read has none. A past day with
+    no stored hours says so; no hours are invented. */
+export async function dayHours(brand, date) {
+  const today = localDate(brand.tz);
+  const isToday = date === today;
+  if (!connected(brand, 'shopify', 'triple_whale')) return { date, today: isToday, sales: null, spend: null, mer: null, now: null, total: null, orders: null, spendTotal: null, asOf: null,
+    source: src('shopify'), state: 'not_connected', stateNote: 'The store is not connected' };
+  const r = await load(`/api/client?act=${enc(brand.id)}&from=${date}&to=${date}`, 'profit', { maxAge: isToday ? 60e3 : 30 * 60e3 });
+  const d = r.data;
+  const matches = d && d.from === date && d.to === date;
+  let rows = matches && Array.isArray(d.hours) && d.hours.length ? d.hours : null;
+  let source = null, asOf = d && (d.live_as_of || null) || (r.asOf ? new Date(r.asOf).toISOString() : null), total = null, orders = null, spendTotal = null;
+  if (matches && d.totals) { total = num(d.totals.sales); orders = num(d.totals.orders); spendTotal = num(d.totals.spend); }
+  if (rows) source = await storeSourceFor(brand, { from: date, to: date, partial: isToday, days: 1, preset: 'custom', tz: brand.tz });
+  if (rows && isToday) source = liveSource();
+  if (!rows && isToday) {
+    const t = await todayByHour(brand);
+    if (t.hours && t.hours.length) { rows = t.hours; source = liveSource(); asOf = t.asOf || asOf; if (total == null) total = r2(sum(t.hours.map(x => x.sales))); }
+  }
+  if (!rows) {
+    return { date, today: isToday, sales: null, spend: null, mer: null, now: null, total, orders, spendTotal, asOf, source: source || src('triple_whale'),
+      state: r.error && !d ? 'error' : 'pending', stateNote: r.error && !d ? String(r.error.message || r.error) : 'Hourly sales are not stored for this day' };
+  }
+  const a = hoursArray(rows, { closed: !isToday });
+  const minSpend = Math.max(20, 0.03 * (sum(a.spend) || 0));
+  const mer = runningMer(a.sales, a.spend, { minSpend });
+  if (total == null) total = r2(sum(a.sales));
+  if (spendTotal == null) spendTotal = r2(sum(a.spend));
+  return { date, today: isToday, sales: a.sales, spend: a.spend, mer, now: isToday ? a.last : null, total, orders, spendTotal, asOf,
+    source, spendSource: src('triple_whale', 'Spend by hour as Triple Whale reads it'), state: isToday ? 'partial_day' : 'ok', stateNote: isToday ? 'Today so far' : null };
+}
+
+/** Today's hourly row is Triple Whale's live read, whatever the store source is for closed days: one name, one note. */
+export const liveSource = () => src('triple_whale', 'Live, Shopify takes over after midnight', 'Triple Whale live');
+
+/** Rebase the running MER so its last point equals the day's Store MER (store sales over each platform's own spend).
+    The hourly line is Triple Whale's sales and spend by hour; its shape stays, its level matches the block.
+    -> { mer, factor } (factor null when there is nothing to rebase to). */
+export function rebaseMer(mer, target) {
+  if (!Array.isArray(mer)) return { mer, factor: null };
+  const last = lastPoint(mer);
+  if (!okNum(target) || !okNum(last) || last <= 0) return { mer, factor: null };
+  const f = target / last;
+  return { mer: mer.map(v => (v == null ? null : r2(v * f))), factor: f };
+}
+
+/** The last non-empty point of a line (the value at Now). */
+export function lastPoint(a) { if (!Array.isArray(a)) return null; for (let i = a.length - 1; i >= 0; i--) if (a[i] != null) return a[i]; return null; }
+
+/** Running total by hour (null stays null). */
+export function cumulative(a) {
+  if (!Array.isArray(a)) return null;
+  let t = 0;
+  return a.map(v => (v == null ? null : r2((t += +v || 0))));
+}
+
+/** The day the hero compares with, from the compare picker: previous = the day before (on today: the same hours
+    yesterday), year = 364 days back (the same weekday), none = no compare. */
+export function compareDay(day, kind) {
+  if (!day || !kind || kind === 'none') return null;
+  return kind === 'year' ? addDays(day, -364) : kind === 'week' ? addDays(day, -7) : addDays(day, -1);
+}
+
+/** Same hours change for a tile on a part day: { now, then, deltaPct, hours } from two hourly lines; with den and
+    denThen, the ratio of the sums (MER). null when the compare day lacks any of those hours. */
+export function sameHoursChange({ now, then, through, den = null, denThen = null }) {
+  const a = sameHours(now, then, through);
+  if (!a) return null;
+  if (den || denThen) {
+    const b = sameHours(den, denThen, through);
+    if (!b || !(b.now > 0) || !(b.then > 0)) return null;
+    const rn = a.now / b.now, rt = a.then / b.then;
+    return { now: rn, then: rt, deltaPct: rt ? (rn - rt) / Math.abs(rt) : null, hours: a.hours };
+  }
+  return { ...a, deltaPct: a.then ? (a.now - a.then) / Math.abs(a.then) : null };
+}
+
+/** What Top ads does with a read: 'fallback' (a part day with nothing credited yet, or an empty list while Meta
+    spent: read the last 7 days), 'empty_read' (a closed window whose list is empty although Meta spent: say the read
+    came back empty, never "no ad spent"), 'none' (Meta truly spent nothing), 'ok'. */
+export function adsDecision({ list, partial, metaSpend }) {
+  const rows = (list || []).filter(a => a && a.spend > 0);
+  const spent = okNum(metaSpend) && metaSpend > 0;
+  if (partial && !rows.some(a => a.revenue > 0) && (rows.length || spent || !list || !list.length)) return 'fallback';
+  if (!rows.length) return spent ? 'empty_read' : 'none';
+  return 'ok';
+}
+
+/** Month pace drawn on one scale: the scale runs to the larger of plan, month to date and the estimate (+5%), so a
+    month past its plan shows the fill passing the plan tick. Fractions of the bar 0..1. */
+export function paceScale({ mtd, plan, paceToDate, projected }) {
+  if (!okNum(plan) || plan <= 0 || !okNum(mtd)) return null;
+  const max = Math.max(plan, mtd, okNum(projected) ? projected : 0) * 1.05;
+  const f = v => (okNum(v) ? Math.max(0, Math.min(1, v / max)) : null);
+  return { max, fill: f(mtd), plan: f(plan), notch: f(paceToDate), proj: f(projected), reached: mtd >= plan, over: mtd >= plan ? r2(mtd - plan) : null };
+}
+
+/** Under or at goal: 'under' | 'met' | null. better: 'up' (MER, ROAS) or 'down' (cost per). */
+export function goalStatus(value, goal, better = 'up') {
+  if (!okNum(value) || !okNum(goal) || goal <= 0) return null;
+  return (better === 'down' ? value <= goal : value >= goal) ? 'met' : 'under';
+}
+
+/** Changes with the echoes folded: rows for the same object within 2 minutes are one change (the manual app row is
+    kept, the others count as echoes), and pure status echoes (Meta's "Pending Process") are dropped. Rows arrive
+    newest first. -> { rows, echoes } */
+export function foldChanges(rows, { within = 2 * 60e3 } = {}) {
+  const out = [];
+  let echoes = 0;
+  const status = r => /pending process|in process|pending review/i.test(String(r.summary || ''));
+  for (const r of rows || []) {
+    if (!r) continue;
+    if (status(r)) { echoes++; continue; }
+    const t = Date.parse(r.at);
+    const twin = r.objectId ? out.find(k => k.objectId === r.objectId && Math.abs(Date.parse(k.at) - t) <= within) : null;
+    if (twin) {
+      echoes++;
+      twin.echoes += 1;
+      if (r.manual && !twin.manual) { const keep = twin.echoes; Object.assign(twin, r, { echoes: keep }); }
+      continue;
+    }
+    out.push({ ...r, echoes: 0 });
+  }
+  return { rows: out, echoes };
+}
+
+const HOUR = hr => (hr % 12 || 12) + (hr < 12 ? ' AM' : ' PM');
+/** The same completed hours on the compare day (Today only): { kind, window, value, delta, deltaPct, better,
+    sameHours: { hours, now } }. value is the compare day's sum over those hours and sameHours.now today's, both
+    from the hourly read (Triple Whale live), so a part day never meets a whole one. null when either day has no
+    hourly numbers or no hour has finished yet. */
+export async function sameHoursCompare(key, brand, win, kind, field) {
+  const b = full(brand);
+  const today = localDate(b.tz);
+  const cd = compareDay(today, kind);
+  if (!cd) return null;
+  const [d, c] = await Promise.all([dayHours(b, today), dayHours(b, cd)]);
+  if (!d || !c || !d[field] || !c[field]) return null;
+  const x = sameHoursChange({ now: d[field], then: c[field], through: d.now });
+  if (!x) return null;
+  const cw0 = compareWindow(win, kind) || {};
+  const cw = { ...cw0, from: cd, to: cd, kind, sameHours: true, label: kind === 'year' ? 'Same hours a year back' : kind === 'week' ? cw0.label || 'Same hours last week' : 'Same hours yesterday',
+    dates: '12 AM to ' + HOUR(x.hours) + ', ' + ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][+cd.slice(5, 7) - 1] + ' ' + (+cd.slice(8, 10)) };
+  return { ...compareOf(key, x.now, x.then, kind, cw), sameHours: { hours: x.hours, now: x.now }, source: d.source || null };
+}
+
+/** The running total estimate for a part day: today's total so far, then each hour still to come at the reference
+    day's sales for that hour scaled by how today runs against it over the same completed hours. -> 24 values, null
+    for the hours already done (the real line covers them) except the last done hour (so the lines meet). null when
+    there is no reference, no completed hour, or the reference sold nothing in those hours. */
+export function runningEstimate(today, ref, through) {
+  if (!Array.isArray(today) || !Array.isArray(ref) || through == null || through < 1 || through > 23) return null;
+  const a = sameHours(today, ref, through);
+  if (!a || !(a.then > 0)) return null;
+  const k = a.now / a.then;
+  const out = Array(24).fill(null);
+  let t = a.now;
+  out[through - 1] = r2(t);
+  for (let i = through; i < 24; i++) { t += (+ref[i] || 0) * k; out[i] = r2(t); }
+  return out;
 }

@@ -41,6 +41,7 @@ const ICON = {
   filter: p('M3 5h18l-7 8v6l-4 2v-8z'),
   refresh: p('M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7'),
   undo: p('M9 14L4 9l5-5M4 9h11a5 5 0 0 1 0 10h-3'),
+  edit: p('M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4'),
   play: p('M7 4.5v15l12-7.5z'),
   image: p('M4 5h16v14H4zM4 15l5-5 4 4 3-3 4 4') + '<circle cx="15.5" cy="9" r="1.5"/>',
   video: p('M4 6h11v12H4zM15 10l5-3v10l-5-3z'),

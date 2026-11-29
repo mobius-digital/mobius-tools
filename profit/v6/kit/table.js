@@ -9,6 +9,7 @@ import { skeleton, empty, errorState } from './states.js';
 import { sourceLogo, sourceName } from '../icons.js';
 import { fmtValue, NONE } from '../fmt.js';
 import { settingNow, saveSetting } from '../data.js';
+import { listViews, saveView, deleteView } from './layout.js';
 
 const logo = (id, size = 12) => id ? svgNode(sourceLogo(id, size)) : null;
 const get = (k, f) => { try { return settingNow(k, f); } catch { return f; } };
@@ -16,7 +17,7 @@ const save = (k, v) => { try { saveSetting(k, v); } catch {} };
 
 /** attributionPicker({ value, models: [{ id, label, logo, use }], onChange }): logo plus model name. */
 export function attributionPicker({ value, models = [], onChange, size = 'md' } = {}) {
-  return select({ value, label: 'Attribution', showLabel: true, size, onChange,
+  return select({ value, label: 'Attribution', showLabel: false, size, onChange,
     options: models.map(m => ({ value: m.id, label: m.label, logo: m.logo, note: m.use, disabled: m.disabled })) });
 }
 
@@ -95,10 +96,29 @@ export function dataTable(spec) {
   const chooser = spec.chooser === false ? null : columnChooser({ columns: cols, shown, presets: spec.presets || [], custom: customCols,
     onChange: (ids, { custom }) => { shown = ids; customCols = custom; save(`table:${id}:cols`, ids); draw(); } });
 
-  const tools = h('div', { class: 'tbl-tools' }, ...(spec.toolbar || []), h('span', { class: 'sp' }), chooser);
+  /* saved views (name, save, switch, delete), per person per table: { name, cols, sort } */
+  const viewsBtn = spec.views === false || !spec.id ? null : h('button', { type: 'button', class: 'sel md tbl-views', 'aria-haspopup': 'menu', 'aria-expanded': 'false' }, ic('columns'), h('span', { class: 'sel-v' }, 'Views'), ic('chevron', 'sel-chev'));
+  if (viewsBtn) viewsBtn.addEventListener('click', () => {
+    let pop = null;
+    const name = h('input', { type: 'text', placeholder: 'Name this view', 'aria-label': 'View name', maxlength: '40', class: 'cat-q' });
+    const list = h('div', { class: 'menu-list' });
+    const fill = () => {
+      const vs = listViews(id);
+      list.replaceChildren(h('div', { class: 'menu-h' }, vs.length ? 'Saved views' : 'No saved views yet'), ...vs.map(v => h('div', { class: 'view-row' },
+        (() => { const b = h('button', { type: 'button', class: 'menu-i' }, h('span', null, v.name), h('small', null, v.cols.length + ' columns')); b.addEventListener('click', () => { shown = v.cols.filter(c => cols.some(x => x.id === c)); sort = v.sort; save(`table:${id}:cols`, shown); save(`table:${id}:sort`, sort); chooser && chooser.setShown(shown); draw(); live.textContent = 'View ' + v.name + ' on'; pop && pop.close(true); }); return b; })(),
+        (() => { const b = h('button', { type: 'button', class: 't-tool', 'aria-label': 'Delete view ' + v.name }, ic('close')); b.addEventListener('click', () => { deleteView(id, v.name); fill(); }); return b; })())));
+    };
+    const saveB = h('button', { type: 'button', class: 'btn primary sm' }, 'Save view');
+    const doSave = () => { const n = name.value.trim(); if (!n) return name.focus(); saveView(id, { name: n, cols: shown, sort }); name.value = ''; fill(); live.textContent = 'View ' + n + ' saved'; };
+    saveB.addEventListener('click', doSave); name.addEventListener('keydown', e => { if (e.key === 'Enter') doSave(); });
+    fill();
+    pop = popover(viewsBtn, h('div', { class: 'views-pop' }, list, h('div', { class: 'view-save' }, name, saveB)), { label: 'Saved views', placement: 'bottom-end', sheetOnPhone: true, onClose: () => viewsBtn.setAttribute('aria-expanded', 'false') });
+    viewsBtn.setAttribute('aria-expanded', 'true');
+  });
+  const tools = h('div', { class: 'tbl-tools' }, ...(spec.toolbar || []), h('span', { class: 'sp' }), viewsBtn, chooser);
   const note = spec.note ? h('p', { class: 'tbl-note' }, spec.note) : null;
-  const wrap = h('div', { class: 'tbl-wrap' + (spec.virtual && rows.length > 200 ? ' tall' : ''), tabindex: '-1' });
-  const el = h('div', { class: 'dtable' }, tools, note, wrap);
+  const wrap = h('div', { class: 'tbl-wrap' + (spec.virtual && rows.length > 200 ? ' tall' : ''), tabindex: '-1', role: 'region', 'aria-label': (spec.label || 'Table') + ', scrolls sideways' });
+  const el = h('div', { class: 'dtable' }, tools, note, wrap, h('div', { class: 'tbl-hint', 'aria-hidden': 'true' }, 'Scroll for more', ic('chevron-right')));
   const live = h('div', { class: 'sr', 'aria-live': 'polite' });
   el.append(live);
 
@@ -128,7 +148,8 @@ export function dataTable(spec) {
       main = b;
     }
     const kids = [main];
-    if (compareOn && c.compare) { const cp = c.compare(r); if (cp) kids.push(h('span', { class: 'cell-cmp' }, h('span', { class: 'num' }, cp.value == null ? '' : fmtValue(cp.value, c.format || 'count', { compact: true })), delta(cp, { format: c.format }))); }
+    /* the compare under a cell: labeled ("prev" or "last year"), in the column's format and the brand's currency */
+    if (compareOn && c.compare) { const cp = c.compare(r); if (cp) { const word = spec.compareWord || (cp.kind === 'year' ? 'last year' : 'prev'); kids.push(h('span', { class: 'cell-cmp' }, h('span', { class: 'num' }, cp.value == null ? '' : word + ' ' + fmtValue(cp.value, c.format || 'count', { cur: spec.currency, compact: (c.format || 'count') === 'money' })), delta(cp, { format: c.format }))); } }
     return kids;
   };
   const thumbBtn = r => {
@@ -198,6 +219,7 @@ export function dataTable(spec) {
     wrap.scrollTop = st; wrap.scrollLeft = sl;
     wrap.classList.toggle('tall', virtual);
     setFocusable();
+    hint();
   };
   const toggle = k => { open.has(k) ? open.delete(k) : open.add(k); draw(); const tr = wrap.querySelector(`tr[data-k="${CSS.escape(k)}"]`); tr?.querySelector('th')?.focus(); };
 
@@ -227,6 +249,9 @@ export function dataTable(spec) {
     const t = g[nr][nc]; t.tabIndex = 0; t.focus();
   });
   wrap.addEventListener('focusin', e => { const cell = e.target.closest('th, td'); if (!cell) return; const g = cells(); const r = g.findIndex(row => row.includes(cell)); if (r >= 0) focusCell = [r, g[r].indexOf(cell)]; });
+  /* phone: a quiet 'scroll sideways' hint while there is more table to the right */
+  const hint = () => requestAnimationFrame(() => { const more = wrap.scrollWidth > wrap.clientWidth + 4; el.classList.toggle('more-x', more && wrap.scrollLeft < 8); el.classList.toggle('scrolled-x', wrap.scrollLeft > 4); });
+  wrap.addEventListener('scroll', hint, { passive: true });
   let raf = 0;
   wrap.addEventListener('scroll', () => { if (!wrap.classList.contains('tall')) return; cancelAnimationFrame(raf); raf = requestAnimationFrame(draw); }, { passive: true });
 

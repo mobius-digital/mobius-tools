@@ -1,0 +1,57 @@
+/* Ads page: local reads the metrics layer does not have yet (listed in the page's open items to move into
+   metrics.js). GET only, through reads.js load() and so data.js read(). Each answer is an envelope like a
+   Metric's: { rows, source, window, asOf, state, stateNote }. A failed read is a state, never a sample number. */
+
+import { load, enc } from '../../reads.js';
+import { isSample } from '../../data.js';
+import { src } from '../../sources.js';
+
+const iso = t => (t ? new Date(t).toISOString() : null);
+const age = win => (win && win.partial ? 60e3 : 6 * 3600e3);
+const qs = (b, w) => `act=${enc(b.id)}&from=${w.from}&to=${w.to}`;
+function envelope(r, rows, source, win, what) {
+  if (r.data) return { rows, source, window: win, asOf: iso(r.asOf), state: 'ok', stateNote: null };
+  const note = isSample() ? `${what} are not in the sample world` : String((r.error && r.error.message) || 'Could not read');
+  return { rows: [], source, window: win, asOf: null, state: isSample() ? 'not_connected' : 'error', stateNote: note };
+}
+
+/** Google campaigns with Google's own conversions and value (the read platformSpend already makes, so cached). */
+export async function googleCampaigns(brand, win) {
+  const r = await load(`/api/google/ads?${qs(brand, win)}`, 'ah', { maxAge: age(win) });
+  const rows = (r.data && r.data.campaigns) || [];
+  const days = (r.data && r.data.days) || [];
+  return { ...envelope(r, rows, src('google', 'Google Ads, its own conversions'), win, 'Google campaigns'), days };
+}
+/** Google search terms. */
+export async function googleTerms(brand, win) {
+  const r = await load(`/api/google/ads-terms?${qs(brand, win)}`, 'ah', { maxAge: age(win) });
+  return envelope(r, (r.data && r.data.terms) || [], src('google', 'Google Ads search terms'), win, 'Search terms');
+}
+/** Google ads (responsive search ads) and Performance Max asset groups. */
+export async function googleAds(brand, win) {
+  const r = await load(`/api/google/ads-ads?${qs(brand, win)}`, 'ah', { maxAge: age(win) });
+  const e = envelope(r, (r.data && r.data.ads) || [], src('google', 'Google Ads'), win, 'Google ads');
+  return { ...e, groups: (r.data && r.data.asset_groups) || [], groupsError: (r.data && r.data.asset_groups_error) || null };
+}
+/** The Google Ads change history. */
+export async function googleChanges(brand, win) {
+  const r = await load(`/api/google/ads-changes?${qs(brand, win)}`, 'ah', { maxAge: age(win) });
+  return { ...envelope(r, (r.data && r.data.changes) || [], src('google', 'Google Ads change history'), win, 'Google changes'), truncated: !!(r.data && r.data.truncated) };
+}
+/** TikTok campaigns from TikTok's own report, when a brand has TikTok. */
+export async function tiktokCampaigns(brand, win) {
+  const r = await load(`/api/tiktok/report?${qs(brand, win)}`, 'ah', { maxAge: age(win) });
+  return envelope(r, (r.data && r.data.campaigns) || [], src('tiktok', 'TikTok Ads report'), win, 'TikTok campaigns');
+}
+
+/* Moved into metrics.js (2026-11-29): metaDaily (the Meta paid read by day: series with camps, sales campaign spend
+   by day, prev, purchases compare) and adCreatives (thumbnails and copy). Kept here under the page's old names. */
+import { metaDaily, adCreatives } from '../../metrics.js';
+import { ATTRIBUTION_MODELS } from '../../sources.js';
+export { adCreatives };
+/** metaPaidRow(brand, win, send): the same answer as before ({ series, prev, window, state }) plus salesSpend and
+    purchasesCompare, from metrics.metaDaily. send: the model's send value. */
+export function metaPaidRow(brand, win, send = 'lastPlatformClick', opts = {}) {
+  const m = ATTRIBUTION_MODELS.find(x => x.send === send) || ATTRIBUTION_MODELS[0];
+  return metaDaily(brand, win, { ...opts, model: m.id });
+}

@@ -15,6 +15,12 @@ export * from './kit/metric.js';
 export * from './kit/dates.js';
 export * from './kit/table.js';
 export * from './kit/adcard.js';
+export * from './kit/ember.js';
+export * from './kit/blocks.js';
+export * from './kit/tiles.js';
+export * from './kit/panel.js';
+export * from './kit/share.js';
+export * from './kit/query.js';
 
 /* ---------- DOM helpers ---------- */
 const SVG_NS = 'http://www.w3.org/2000/svg';

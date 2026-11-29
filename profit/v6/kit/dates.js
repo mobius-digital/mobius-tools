@@ -191,6 +191,8 @@ export function compareButton({ value = 'none', window: win, onChange, resolveCo
   const opts = [
     { value: 'none', label: 'No compare', note: 'Numbers only' },
     { value: 'previous', label: today ? 'Same hours yesterday' : 'Previous period', note: win && (r('previous') || {}).dates },
+    { value: 'week', label: (win && (r('week') || {}).label) || 'A week back', note: win && (r('week') || {}).dates },
     { value: 'year', label: 'Previous year', note: win && (r('year') || {}).dates }];
-  return select({ value, options: opts, label: 'Compare', showLabel: true, onChange });
+  /* no "Compare:" prefix on the button (the top bar ran out of room at 1440); the name stays for screen readers */
+  return select({ value, options: opts, label: 'Compare', showLabel: false, onChange });
 }

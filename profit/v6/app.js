@@ -74,6 +74,8 @@ async function boot() {
   };
   onSession(peak);
   router.start(shell);
+  /* the shared metric panel: click any number on any page, or open ?panel=<key> from a link */
+  import('./pages/metric/index.js').catch(e => console.warn('The metric panel did not load.', e && e.message));
 }
 
 /** Anyone but the owner, in real mode. */

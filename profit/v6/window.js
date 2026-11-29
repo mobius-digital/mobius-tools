@@ -16,7 +16,7 @@ export const PRESETS = [
   { id: 'last-month', label: 'Last month' },
   { id: 'custom', label: 'Custom' },
 ];
-export const COMPARES = ['none', 'previous', 'year'];
+export const COMPARES = ['none', 'previous', 'week', 'year'];
 export const DEFAULT_TZ = 'America/Chicago';
 const KEY = 'range';
 const DEFAULT = { preset: '7d', from: null, to: null, compare: 'previous' };
@@ -95,6 +95,15 @@ export function compareWindow(win, kind) {
     const to = addDays(win.from, -1), from = addDays(to, -(win.days - 1));
     const w = make('custom', from, to, win.tz, today, win.preset === 'today' ? 'Same hours yesterday' : 'Previous period');
     w.partial = false; w.kind = 'previous';
+    if (win.preset === 'today') w.sameHours = true;
+    return w;
+  }
+  if (kind === 'week') {
+    /* the same days one week back (on Today: the same hours last <weekday>, the hero's last week line) */
+    const from = addDays(win.from, -7), to = addDays(win.to, -7);
+    const wd = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'][new Date(from + 'T12:00:00Z').getUTCDay()];
+    const w = make('custom', from, to, win.tz, today, win.days === 1 ? (win.preset === 'today' ? 'Same hours last ' + wd : 'Last ' + wd) : 'A week back');
+    w.partial = false; w.kind = 'week';
     if (win.preset === 'today') w.sameHours = true;
     return w;
   }
