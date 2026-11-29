@@ -7,7 +7,7 @@
 import { DatabaseSync } from 'node:sqlite';
 import assert from 'node:assert/strict';
 import { adNumbers, withCovers, disagree, decide, lessonsFor, lessonsText, readBrand, readAI, buyerAITick, aiPassDone, meter, spentToday, noDash, roleOf, DAY_CAP,
-  shortLine, trackVerdict, trackingCheck } from './src/buyerai.js';
+  shortLine, trackVerdict, trackingCheck, metaGoalOf, passUser } from './src/buyerai.js';
 import { buildBuyerList, buyerMessage, buyerPostTick, readState } from './src/buyerlist.js';
 
 const db = new DatabaseSync(':memory:');
@@ -234,6 +234,17 @@ test('the list shows ONE final call per row: the read\'s change replaces the rul
   assert.ok(!/UTM|check|morning read|Owner/i.test(m)); assert.ok(!/[\u2014\u2013]/.test(m));
 });
 
+test('the morning read is told the one goal (the Meta goal in the main measure first) with where it came from', async () => {
+  db.exec(`CREATE TABLE IF NOT EXISTS p_br_doc (act_id TEXT, line_id TEXT DEFAULT '', key TEXT, data_json TEXT, updated_at TEXT, updated_by TEXT)`);
+  db.prepare(`INSERT INTO p_br_doc VALUES ('brand_north_kites', '', 'rules', ?, '2026-11-01 09:00:00', 'team@example.com')`).run(JSON.stringify({ goal_metric: 'roas', goal_meta: 2.2 }));
+  const g = await metaGoalOf(env, 'brand_north_kites', { act_id: 'brand_north_kites', target_roas: 2.5, target_cpa: 40 });
+  assert.deepEqual(g, { metric: 'roas', platform: 'meta', cpa: { value: 40, from: 'Brand goal cost per sale' }, roas: { value: 2.2, from: 'Meta goal' } });
+  const base = { plan: [], ruleRows: [], banners: [], sets: [], camps: [], lessons: [], facts: [], to: '2026-11-27' };
+  const line = passUser({ name: 'North Kites' }, { ...base, goal: g, acct: { target_roas: 2.5 } }).split('\n')[0];
+  assert.match(line, /"value":2\.2,"from":"Meta goal"/);
+  assert.doesNotMatch(line, /target_roas/, 'the brand goal ROAS is not told beside the Meta goal');
+  assert.match(passUser({ name: 'North Kites' }, { ...base, goal: null, acct: null }), /Goal: not set/);
+});
 test('the tick: off switch, hours (an hour before the post to noon), one brand per paused brand skipped, the $5 cap, the lock', async () => {
   const fresh = '2026-10-27';
   today = fresh; hour = 3;

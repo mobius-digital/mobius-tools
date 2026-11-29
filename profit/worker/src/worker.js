@@ -1,4 +1,5 @@
 import { goalsForAccounts } from './goals.js';
+import { monthGoalsOf, monthPlanned, defaultCovers, DEFAULT_LAST_MONTH } from '../../../engine/worker/src/numbers/goals.js';
 import { dayIn, addDays, monthOf } from '../../../engine/worker/src/platform/time.js';
 import { guardBrands, clientScope, brandsFor } from './brandguard.js';
 import { memo, bumpMemo } from './memo.js';
@@ -484,19 +485,9 @@ async function listAccounts(env, activeOnly = true, demoMode = false) {
    its own plan. `default` is overwritten by every save, so saving November made October
    inherit November's goal; it is now only the fallback when no dated month exists at all.
    The margin override (cm_pct) still carries forward from wherever it was last set. */
-function inheritedGoals(g, ym) {
-  const months = Object.keys(g).filter(k => /^\d{4}-\d{2}$/.test(k)).sort();
-  const prior = months.filter(k => k < ym).pop();
-  if (prior) return g[prior] || {};
-  const d = g.default || {};
-  if (months.some(k => k > ym)) return d.cm_pct != null ? { cm_pct: d.cm_pct } : {};
-  return d;
-}
 function goalsFor(acct, ym) {
-  const g = safeJson(acct.goals_json, {});
-  // When default is what plans this month (defaultCovers), its numbers are the month's numbers: planned and the goal
-  // shown always come from the same place.
-  return { ...inheritedGoals(g, ym), ...(defaultCovers(g, ym) ? g.default : {}), ...(g[ym] || {}) };
+  // The month plan rule lives once, in the one goal resolver (engine/worker/src/numbers/goals.js monthGoalsOf).
+  return monthGoalsOf(acct.goals_json, ym);
 }
 const marginOverride = (acct, ym) => goalsFor(acct, ym).cm_pct ?? null;
 /* NO GOAL SET (2026-11-26): is a month PLANNED (somebody typed its sales goal) or only carrying an earlier month's?
@@ -507,19 +498,7 @@ const marginOverride = (acct, ym) => goalsFor(acct, ym).cm_pct ?? null;
    After DEFAULT_LAST_MONTH a month needs its own key. Before a save rewrites default, keepDefaultMonth writes the
    legacy goal into DEFAULT_LAST_MONTH's own key so the save cannot unplan that month or change its number.
    The one helper for this worker; the same rule as account-health goalplan.js and engine series.js. */
-export const DEFAULT_LAST_MONTH = '2026-11';
-export function defaultCovers(g, ym) {
-  if (!g || typeof g !== 'object' || !(ym <= DEFAULT_LAST_MONTH)) return false;
-  const d = g.default;
-  if (!(d && typeof d === 'object' && d.sales != null)) return false;
-  return !Object.keys(g).some(k => /^\d{4}-\d{2}$/.test(k) && k > ym);
-}
-export function monthPlanned(g, ym) {
-  if (!g || typeof g !== 'object') return false;
-  const own = g[ym];
-  if (own && typeof own === 'object' && own.sales != null) return true;
-  return defaultCovers(g, ym);
-}
+export { DEFAULT_LAST_MONTH, defaultCovers, monthPlanned };
 /* Mutates `goals` before a save for `ym`: when default is what plans DEFAULT_LAST_MONTH, that goal moves into the
    month's own key first. Nothing to do when the save is for that month or default does not plan it. */
 export function keepDefaultMonth(goals, ym) {

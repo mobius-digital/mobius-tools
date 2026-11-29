@@ -484,7 +484,7 @@ export async function passInput(env, d, a, list, { today = centralToday() } = {}
 }
 /* The goal the morning read is told: the one goal resolver (profit goals.js) on Meta, so the card and the rule rows judge
    on the same number (the Meta goal in the brand's main measure first, then the brand's own), each with where it came from. */
-async function metaGoalOf(env, act, acct) {
+export async function metaGoalOf(env, act, acct) {
   const src = (await goalSources(env, [{ ...acct, act_id: act }]))[act];
   const one = m => { const g = resolveGoal(src, m, { platform: 'meta' }); return g.value == null ? null : { value: g.value, from: g.source }; };
   return { metric: (src.rules && src.rules.goal_metric) || 'cpa', platform: 'meta', cpa: one('cpa'), roas: one('roas') };
