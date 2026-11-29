@@ -1,5 +1,47 @@
 # v6 status
 
+## 2026-11-29: Batch 1b, three decided fixes (store sales scope, mark names, tile grain)
+
+Fixed:
+- Store sales source. Store sales and Store MER are meant to be the ONLINE STORE only (Shopify orders with
+  source_name 'web'). Checked the real reads: /api/client `totals.sales`, `rows[].sales` and `hours[].sales` are
+  Shopify sales minus tax over EVERY channel (on one brand the Amazon orders a sync app writes into Shopify are inside
+  it); `total_sales` is the same plus tax. /api/hub/store `cur.revenue` is the same figure; its `amazon` and
+  `tiktok_shop` blocks are Triple Whale's separate marketplace numbers (empty on that brand). No read carries a web
+  only split (the only orders source_name query in the workers is account-health `amazonOrdersByDay`, used by the
+  client daily and frozen reports, not served as a route). So: metrics.js `STORE_SCOPE` / `storeRead` / `scopeOf`.
+  Every /api/client answer goes through `storeRead` (metrics loadClient, dayHours, the gallery's 90 day read). When a
+  read sends `web_sales` (or `sales_web`, or `by_source.web`) on the totals, every row and every hour, that figure is
+  store sales everywhere (hero, tiles, panel, Store MER, pace, Reports, sources total, gallery; `web_orders` too for
+  AOV) and the label reads "Online store only" / "Online store sales, minus tax". Until then every place says one
+  thing: chip and note "All channels, online store split not read yet", panel subtitle "Sales minus tax, every
+  Shopify channel" (the catalog formula). Shown on the Home heroes, the Store MER card, the pace card, the sources
+  total, the panel chip and note, the Reports hero and Store block, the gallery hero and tile tooltips. "Website only"
+  and "Total sales minus tax" are gone. Test: tests/scope.mjs.
+- Mark names on bar and line charts sit at the RIGHT end of their line, inside the plot, right aligned (kit
+  `markSpots`): above the line, else below, else further out, never on the last bar, the last point, a value label or
+  the other name; left of the last bar when the right end is blocked. barsChart, lineArea and the panel's day bars
+  (its pills now step around the value labels instead of dropping them; the last bar's value always shows). The
+  panel's `marksLeft` override is gone. hourlyChart keeps the left (ticks outside the plot, MER line ends right).
+- Home tiles on a week or month grain draw weekly or monthly points: sums by bucket, ratios from their parts
+  (`parts` on ratio metrics: store MER, new customer MER, CAC, AOV, ROAS, CPA; `homedata.tileBuckets`, kit
+  bucketize / bucketRatio). The compare is bucketed on its own dates. A ratio with no parts stays by day and says so.
+  Test: tests/grainmarks.mjs.
+
+Verified: all tests (public.mjs and readonly.mjs only their known mockups/a-d failure; scope.mjs and grainmarks.mjs
+new, all pass); real data on one brand (Yesterday, 7 days, 90 days; Home, Store sales and Store MER panels, gallery),
+sample mode 90 days light, 1440 dark and light and 390 light; no page errors (only the proxy's known 502/500 on
+reads past its size cut); no sideways scroll. Screens retaken in screens/v6/batch1b/final/: home-1440-dark.jpg,
+home-90d-1440-dark.jpg, metric-1440-dark.jpg.
+
+Still open:
+- No online store split in any read. Needs a worker change (Shopify orders by source_name, or a web_sales column in
+  p_shop_daily / the client read, and by hour for the live day). Then the app switches by itself.
+- Orders, new customers and AOV are every channel too (no web_orders in the reads).
+- The Home sources table still treats Amazon credited sales as outside store sales; on a brand whose Amazon orders
+  sit inside Shopify that is not quite right until the split exists.
+- In sample mode the weekly ghost's first point is a cut week (the compare window starts midweek), so it reads low.
+
 ## 2026-11-29: Batch 1b last fix pass
 
 Fixed:
@@ -39,7 +81,7 @@ Verified: all tests (public.mjs and readonly.mjs fail only their known mockups/a
 screens/v6/batch1b/final/ with the same names.
 
 Still open:
-- Home tiles on 90 days draw a 90 point day spark (the tile spark does not follow the week grain yet).
+- (Fixed in the next pass) Home tiles on 90 days drew a 90 point day spark.
 - Ads phone hourly bars on a closed day are all the muted color (kit barsChart lights none on a closed day).
 - Orders, AOV and new customers still have no same hours compare on Today (no hourly read of them).
 - The Top ads and Changes reads past the preview cut are still the top of the list in the preview (closed after the
@@ -326,7 +368,7 @@ last-week line stays as Cole asked; tiles show a same hours change with words an
 ad spend and Store MER; month pace scales past its plan ("Plan reached", "+$X over plan"); under goal is a word and
 a muted fill on the MER bullet and every ROAS cell (small bullet with the goal tick); Store MER by day always draws
 the last 7 days plus today; Sources has Platform says, inline share bars, rows that open the platform's Ads page,
-and Amazon kept out of the remainder (store sales are website only); Changes folds echoes within 2 minutes and drops
+and Amazon kept out of the remainder (store sales are meant to be online store only; see STORE_SCOPE); Changes folds echoes within 2 minutes and drops
 "Pending Process"; not-connected states are one quiet line with Connect; By hour / Running total toggle; a click (or
 Enter) on an hour opens the panel on that hour; "No break-even set" when there is none; layout follows the width
 live; 44px hit areas on a phone.

@@ -296,9 +296,18 @@ class HomePage {
         }
       }
       if (!x.series && m.series && m.series.length > 1 && !oneDay) {
-        x.series = m.series;
-        x.ghost = m.compareSeries && m.compareSeries.length ? m.compareSeries.map(p => p.value) : null;
-        x.chartNote = 'By day' + (x.ghost && m.compare ? ', dashed: ' + m.compare.window.label.toLowerCase() : '');
+        /* the tile follows the page grain: a week or month of a sum is the bucket's sum, of a ratio its parts' sums
+           (bucketRatio), never a mean of daily ratios; a ratio with no parts by day stays by day and says so */
+        const g = this.grainInfo().grain, cw = m.compare && m.compare.window;
+        const wk = (g === 'week' || g === 'month') ? HD.tileBuckets(m, g, this.win, cw) : null;
+        if (wk && wk.series.length > 1) {
+          x.series = wk.series; x.ghost = wk.ghost;
+          x.chartNote = grainLabel(g).replace(/^b/, 'B') + (x.ghost && m.compare ? ', dashed: ' + m.compare.window.label.toLowerCase() : '');
+        } else {
+          x.series = m.series;
+          x.ghost = m.compareSeries && m.compareSeries.length ? m.compareSeries.map(p => p.value) : null;
+          x.chartNote = 'By day' + (x.ghost && m.compare ? ', dashed: ' + m.compare.window.label.toLowerCase() : '');
+        }
       }
       if (!x.series && oneDay) {
         const end = this.win.to === this.today ? addDays(this.today, -1) : this.win.to;
@@ -359,7 +368,7 @@ class HomePage {
     const cmp = x.cmp != null ? x.cmp : live && m.compare && m.compare.value != null ? `${m.compare.window.label} ${shownNum(m.compare.value, m.format, m.currency)}` : live && m.compareNote ? m.compareNote : '';
     const series = (x.series || []).filter(p => p && p.value != null);
     const chart = live && series.length > 1 ? h('div', { class: 'ht-c' }, spark(series.map(p => p.value), {
-      labels: series.map(p => (/^\d{4}-\d{2}-\d{2}$/.test(p.date) ? HD.weekday(p.date) + ', ' + HD.monthDay(p.date) : p.date)), ghost: x.ghost || null, ghostLabel: x.ghostLabel || (m.compare ? m.compare.window.label : 'Compare'),
+      labels: series.map(p => (p.tip ? p.tip : /^\d{4}-\d{2}-\d{2}$/.test(p.date) ? HD.weekday(p.date) + ', ' + HD.monthDay(p.date) : p.date)), ghost: x.ghost || null, ghostLabel: x.ghostLabel || (m.compare ? m.compare.window.label : 'Compare'),
       ...(goal != null && m.format !== 'money' ? { goal, goalLabel: 'Goal ' + shownNum(goal, m.format) } : x.be != null ? { goal: x.be, goalLabel: 'Break-even ' + shownNum(x.be, m.format) } : {}),
       format: m.format, width: 280, height: 52, label: m.label + (x.chartNote ? ', ' + x.chartNote.toLowerCase() : '') })) : null;
     const foot = x.foot || [srcText(m.source), x.chartNote || (m.window && m.window.dates)].filter(Boolean).join(' · ');
@@ -512,7 +521,7 @@ class HomePage {
     next.addEventListener('click', () => go(1));
     const partial = cur && cur.to === this.today;
     const hero = storeOff ? h('div', { class: 'hero' }, h('span', { class: 'hero-l' }, 'Store sales'), notConnected('The store is not connected. Connect Shopify or Triple Whale in brand settings.'))
-      : heroNumber({ value: cur ? cur.value : null, format: 'money', label: partial ? 'Store sales · today so far included' : 'Store sales', sub: cur && cur.value != null ? [datesLabel(cur.from, cur.to), srcText(ss)].filter(Boolean).join(' · ') : null });
+      : heroNumber({ value: cur ? cur.value : null, format: 'money', label: partial ? 'Store sales · today so far included' : 'Store sales', sub: cur && cur.value != null ? [datesLabel(cur.from, cur.to), srcText(ss), M.scopeOf(sales).label].filter(Boolean).join(' · ') : null });
     fitHero(hero, cur && cur.value);
     const cmpName = cw ? (then ? datesLabel(then.from, then.to) : cw.label) : null;
     const asked = this.opts.compare && this.opts.compare !== 'none';
@@ -607,7 +616,7 @@ class HomePage {
           h('span', null, isToday ? `${cmpName} to ${hourLabel(same.hours)} ${cents(same.then)}` : `${cmpName} ${cents(same.then)}`))
         : h('div', { class: 'hm-cmp muted' }, d.sales && cd && cd.state === 'pending' ? `No hourly numbers stored for ${cmpName}` : '');
     const hero = storeOff ? h('div', { class: 'hero' }, h('span', { class: 'hero-l' }, 'Store sales'), notConnected('The store is not connected. Connect Shopify or Triple Whale in brand settings.'))
-      : heroNumber({ value: d.total, format: 'money', label: isToday ? 'Store sales · live' : 'Store sales', live: isToday, sub: d.total != null ? [rangeT, srcText(d.source)].filter(Boolean).join(' · ') : null });
+      : heroNumber({ value: d.total, format: 'money', label: isToday ? 'Store sales · live' : 'Store sales', live: isToday, sub: d.total != null ? [rangeT, srcText(d.source), M.scopeOf(d).label].filter(Boolean).join(' · ') : null });
     fitHero(hero, d.total);
     const off = v => (storeOff ? 'Not connected' : v);
     const statsEl = h('div', { class: 'hm-stats' },
@@ -730,7 +739,8 @@ class HomePage {
             status ? h('span', { class: 'hm-gs ' + status }, ic(status === 'under' ? 'arrow-down' : 'check'), status === 'under' ? 'Under goal' : 'At or above goal') : null) : notConnected(HD.cleanError(m.stateNote) || 'No MER for this window'),
           /* the sum behind the number only when both halves are whole: a spend total missing a platform is not printed */
           parts.length === 2 && !s0.length && parts[0].value != null && parts[1].value != null ? h('p', { class: 'hm-formula' }, `${money(parts[0].value)} store sales / ${money(parts[1].value)} ad spend`) : null,
-          h('p', { class: 'hm-fn' }, m.goal ? goalName(m.goal.name) : 'No goal set', beV ? ' · Break-even ' + ratio(beV) + ' from the sale plan' : '')];
+          h('p', { class: 'hm-fn' }, m.goal ? goalName(m.goal.name) : 'No goal set', beV ? ' · Break-even ' + ratio(beV) + ' from the sale plan' : ''),
+          h('p', { class: 'hm-fn muted' }, 'Store sales: ' + M.scopeOf(m).label)];
         if (m.stateNote && m.state !== 'ok' && m.state !== 'partial_day') kids.push(h('p', { class: 'hm-fn warn' }, HD.cleanError(m.stateNote)));
         /* by day: the window's own days, or on a one-day window the last 7 days plus this day */
         /* the grain follows the range: by day up to 31 days (or the toggle), by week or month past it; a week's MER is its
@@ -787,6 +797,7 @@ class HomePage {
           h('span', { class: 'hm-stat-l' }, 'Month to date'),
           h('div', null, bigNumber({ value: p.mtd, format: 'money', size: 'panel', label: 'Month to date' })),
           h('p', { class: 'hm-fn' }, plan ? h('b', null, pct(p.share)) : null, plan ? ` of the ${money(plan)} plan` : (gS ? goalName(gS.name) : 'No goal set'), sc && sc.reached ? h('b', { class: 'hm-over' }, ` · +${money(sc.over)} over plan`) : null, plan ? ` · ${p.left} day${p.left === 1 ? '' : 's'} left after today` : ''),
+          h('p', { class: 'hm-fn muted' }, 'Store sales: ' + M.scopeOf(sales).label),
           bar, legend);
         const chart = series.length > 1 ? h('div', { class: 'hm-pace-ch' }, h('div', { class: 'ch-legend' }, h('span', { class: 'lg-i' }, h('i', { class: 'lg-sw sq', style: { background: 'var(--hm-bar)' } }), h('span', null, 'Store sales by day')), p.perDay ? h('span', { class: 'lg-i' }, h('i', { class: 'lg-sw goal' }), h('span', null, 'Plan pace ' + fmtValue(p.perDay, 'money', { compact: true }) + ' a day')) : null),
           barsChart({ series, format: 'money', goal: p.perDay, goalLabel: p.perDay ? 'Plan pace' : null, height: 120, width: 640, title: 'Store sales by day this month' })) : null;
@@ -825,14 +836,13 @@ class HomePage {
         const sFails = await this.spendFail(win);
         const spendRows = spend.breakdown ? spend.breakdown.rows.map(r => ({ id: r.id, label: r.label, value: r.value })) : [];
         const storeOff = !HD.connected(b, 'shopify', 'triple_whale') || store.state === 'not_connected';
-        /* store sales are the website (metrics marks them "Website only"): Amazon marketplace sales sit outside the total */
-        const amazonIn = store.includes && /amazon/i.test(store.includes) && !/only/i.test(store.includes);
-        const t = HD.sourceRows({ spend: spendRows, credit: storeOff ? [] : credit.rows, store: storeOff ? null : store.value, newCustomers: storeOff ? null : nc.value, outside: amazonIn ? [] : ['amazon'] });
+        /* Amazon marketplace sales (Triple Whale's Amazon channel) are never store sales: they sit outside the total */
+        const t = HD.sourceRows({ spend: spendRows, credit: storeOff ? [] : credit.rows, store: storeOff ? null : store.value, newCustomers: storeOff ? null : nc.value, outside: ['amazon'] });
         if (!t.rows.length) return h('div', { class: 'hm-src-empty' }, notConnected(store.state === 'not_connected' ? 'No store and no ad platform to read yet. Connect them in brand settings.' : 'No spend and no credited sales in this window.'));
         const check = addsUp(t.rows.filter(r => !r.outside), { ...t.total, spend: r2s(t.rows.filter(r => !r.outside).reduce((a, r) => a + (r.spend || 0), 0)) }, ['sales']);
         const checkSpend = addsUp(t.rows, t.total, ['spend']);
         const spendOk = spend.value == null || Math.abs((t.total.spend || 0) - spend.value) < 0.02;
-        const NOTE = { meta: 'Facebook and Instagram', google: 'Search and Shopping', tiktok: 'TikTok ads', amazon: 'Not in store sales', email: 'No ad spend', extra: 'Typed in settings', direct: null };
+        const NOTE = { meta: 'Facebook and Instagram', google: 'Search and Shopping', tiktok: 'TikTok ads', amazon: M.scopeOf(store).webOnly ? 'Not in store sales' : 'Kept outside the total', email: 'No ad spend', extra: 'Typed in settings', direct: null };
         const LOGO_ID = { direct: 'shopify', extra: 'app', email: 'klaviyo' };
         const colorId = id => (id === 'extra' || id === 'pinterest' || id === 'snapchat' ? 'other' : id);
         const roasCell = r => {
@@ -874,11 +884,12 @@ class HomePage {
         if (check.ok && checkSpend.ok && spendOk && t.total.sales != null && !t.over && !sFails.length) notes.push(h('span', { class: 'hm-ok' }, ic('check'), 'Adds up: spend to ad spend, sales to store sales'));
         if (t.over) notes.push(h('span', { class: 'hm-warn' }, `Platforms claim ${money(t.credited)}, the store sold ${money(t.total.sales)}: ${money(t.over)} is claimed by more than one platform`));
         if (!spendOk) notes.push(h('span', { class: 'hm-warn' }, `Spend rows ${money(t.total.spend)} do not match ad spend ${money(spend.value)}`));
-        if (t.rows.some(r => r.outside && r.sales > 0)) notes.push(h('span', { class: 'muted' }, 'Amazon sales are not in store sales, so they sit outside the total'));
+        if (t.rows.some(r => r.outside && r.sales > 0)) notes.push(h('span', { class: 'muted' }, M.scopeOf(store).webOnly ? 'Amazon sales are not in store sales, so they sit outside the total' : 'Amazon sales sit outside the total, so they are never counted twice'));
         if (credit.pending && HD.connected(b, 'triple_whale')) notes.push(h('span', { class: 'muted' }, 'Credited sales so far: Triple Whale is still crediting today'));
         if (sFails.length) notes.push(h('span', { class: 'hm-warn' }, `${sFails.join(' and ')} spend did not load: the spend column leaves it out`));
         else if (spend.stateNote && spend.state !== 'partial_day') notes.push(h('span', { class: 'muted' }, HD.cleanError(spend.stateNote)));
         if (store.state === 'error') notes.push(h('span', { class: 'hm-warn' }, 'Store sales could not load, so there is no remainder row'));
+        if (!storeOff && store.state !== 'error') notes.push(h('span', { class: 'muted' }, 'Store sales: ' + M.scopeOf(store).label));
         [spend, store].forEach(m => m.source && this.noteSource(m.source.id === 'mixed' ? 'mixed' : m.source.id, m.source.id === 'mixed' ? 'Ad platforms' : m.source.name, m.asOf, m.state));
         /* phone: one list, sales big on the right */
         const list = h('ul', { class: 'hm-srclist' }, [...t.rows.map(r => h('li', null, logo(LOGO_ID[r.id] || r.id, 22), h('div', { class: 'hm-sl-n' }, h('b', null, r.label), h('small', null, r.spend != null ? `${money(r.spend)} spend${r.roas != null ? ' · ' + ratio(r.roas) : ''}` : NOTE[r.id] || '')),

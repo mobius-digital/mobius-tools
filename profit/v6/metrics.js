@@ -41,8 +41,60 @@ const winOf = (b, win) => win || windowFor(b === 'all' ? null : b, choice());
 const age = win => (win && win.partial ? 60e3 : 5 * 60e3);
 const qs = (b, w) => `act=${enc(b.id)}&from=${w.from}&to=${w.to}`;
 
+/* ---------- store sales scope (Cole 2026-11-29) ----------
+   Store sales and Store MER are the ONLINE STORE only: Shopify orders with source_name 'web', never Amazon, TikTok
+   Shop or Whatnot. The store read (/api/client: totals, rows and hours) sends `sales` = Shopify sales minus tax over
+   EVERY sales channel (Amazon orders a sync app writes into Shopify are in it). No read the app has today carries an
+   online store split. When a read carries one (web_sales or sales_web, or by_source.web, on the totals, each row and
+   each hour) it is the store sales figure everywhere and the label reads "Online store only". Until then every store
+   sales and Store MER number carries the one label STORE_SCOPE.all.label. */
+export const WEB_FIELDS = ['web_sales', 'sales_web'];
+export const STORE_SCOPE = {
+  web: { id: 'web', webOnly: true, formula: 'Online store sales, minus tax', label: 'Online store only' },
+  all: { id: 'all', webOnly: false, formula: 'Sales minus tax, every Shopify channel', label: 'All channels, online store split not read yet' },
+};
+/** The online store figure on one row (totals, a day or an hour), or null when the read has none. */
+export function webSales(r) {
+  if (!r || typeof r !== 'object') return null;
+  for (const k of WEB_FIELDS) if (okNum(r[k])) return +r[k];
+  const bs = r.by_source;
+  if (bs && typeof bs === 'object') {
+    const w = Array.isArray(bs) ? bs.find(x => x && (x.source === 'web' || x.source_name === 'web' || x.id === 'web')) : bs.web;
+    const v = w && typeof w === 'object' ? w.sales : w;
+    if (okNum(v)) return +v;
+  }
+  return null;
+}
+/** The scope of one store read: web only when the totals, every row with sales and every hour carry the web figure
+    (never a window half web and half every channel). */
+export function storeScope(d) {
+  if (!d || typeof d !== 'object') return STORE_SCOPE.all;
+  const rows = (Array.isArray(d.rows) ? d.rows : []).filter(r => r && r.sales != null);
+  const hours = Array.isArray(d.hours) ? d.hours : [];
+  const tOk = d.totals ? webSales(d.totals) != null : rows.length > 0;
+  return tOk && rows.every(r => webSales(r) != null) && hours.every(x => webSales(x) != null) ? STORE_SCOPE.web : STORE_SCOPE.all;
+}
+/** A store read with every sales figure (totals, rows, hours, mtd) set to its scope's, and `scope` on it. The one
+    door for /api/client answers: metrics, goals, dayHours and the gallery read store sales through it. */
+export function storeRead(d) {
+  if (!d || typeof d !== 'object' || d.scope) return d;
+  const scope = storeScope(d);
+  if (!scope.webOnly) return { ...d, scope };
+  /* web orders ride along when the read sends them (web_orders), so AOV stays web sales over web orders */
+  const fix = r => {
+    if (!r || typeof r !== 'object') return r;
+    const o = { ...r, all_sales: r.sales, sales: webSales(r) };
+    if (okNum(r.web_orders)) { o.all_orders = r.orders; o.orders = +r.web_orders; o.aov = div(o.sales, o.orders); }
+    return o;
+  };
+  return { ...d, scope, totals: d.totals ? fix(d.totals) : d.totals, rows: Array.isArray(d.rows) ? d.rows.map(fix) : d.rows,
+    hours: Array.isArray(d.hours) ? d.hours.map(fix) : d.hours, mtd: d.mtd && webSales(d.mtd) != null ? fix(d.mtd) : d.mtd };
+}
+/** The store sales scope a metric's read used (the label every surface prints). */
+export const scopeOf = m => (m && m.scope && (STORE_SCOPE[m.scope] || STORE_SCOPE[m.scope.id])) || STORE_SCOPE.all;
+
 /* ---------- loaders (shared, cached, deduped) ---------- */
-const loadClient = (b, w, o = {}) => load(`/api/client?${qs(b, w)}`, 'profit', { maxAge: age(w), fresh: o.fresh });
+const loadClient = (b, w, o = {}) => load(`/api/client?${qs(b, w)}`, 'profit', { maxAge: age(w), fresh: o.fresh }).then(r => (r.data ? { ...r, data: storeRead(r.data) } : r));
 const loadOverview = (w, o = {}) => load(`/api/overview?from=${w.from}&to=${w.to}&cmp=prev`, 'profit', { maxAge: age(w), fresh: o.fresh });
 const loadStore = (b, w, o = {}) => load(`/api/hub/store?${qs(b, w)}`, 'profit', { maxAge: age(w), fresh: o.fresh });
 const loadPaid = (b, platform, w, send = 'lastPlatformClick', o = {}) => load(`/api/hub/paid?platform=${platform}&${qs(b, w)}&cmp=prev&model=${send}`, 'profit', { maxAge: age(w), fresh: o.fresh });
@@ -70,7 +122,7 @@ function mk(key, b, win, f) {
     key, label: f.label || d.label || key, value: f.value == null || !isFinite(f.value) ? null : f.value, format: f.format || d.format || 'count', currency: cur(b),
     source: f.source || null, window: win, asOf, state, stateNote: note, compare: f.compare || null, goal: f.goal || null,
     series: f.series || null, compareSeries: f.compareSeries || null, breakdown: f.breakdown || null, includes: f.includes || null,
-    attribution: f.attribution || null, ordersRoute: f.ordersRoute || null, definition: { text: d.definition || null, formula: d.formula || null },
+    attribution: f.attribution || null, ordersRoute: f.ordersRoute || null, definition: { text: f.definitionText || d.definition || null, formula: f.formula || d.formula || null }, scope: f.scope || null, parts: f.parts || null,
     compareNote: f.compareNote || null, seriesNote: f.seriesNote || null,
     brandId: b === 'all' ? 'all' : b.id,
   };
@@ -145,7 +197,8 @@ async function storeMetric(key, brand, win, opts = {}) {
     const s = await overviewSum(key, win, opts, w => ({ value: num(w[field === 'aov' ? 'sales' : field]), orders: num(w.orders) }));
     if (s.fail) return s.fail;
     const value = key === 'aov' ? div(s.total, s.rows.reduce((t, r) => t + (r.orders || 0), 0)) : s.total;
-    return mk(key, b, win, { value, source: src('shopify', 'Each brand from its own store source'), asOf: s.o.asOf,
+    const sc = STORE_SCOPE.all;
+    return mk(key, b, win, { value, source: src('shopify', 'Each brand from its own store source'), asOf: s.o.asOf, scope: sc.id, includes: sc.label, formula: key === 'store_sales' ? sc.formula : null,
       breakdown: key === 'aov' ? null : sumBreakdown(s.rows.map(r => ({ ...r, source: storeSourceOf(s.accts.find(a => a.act_id === r.id)) })), s.total, CATALOG[key].format),
       compare: s.cw && key !== 'aov' ? compareOf(key, value, s.then, opts.compare, s.cw) : null });
   }
@@ -158,7 +211,8 @@ async function storeMetric(key, brand, win, opts = {}) {
   const missing = d.empty ? [] : missingDays(d.rows, win);
   if (missing.length) { state = 'pending'; stateNote = `${source.name} has not synced ${missing.length} of ${win.days} days yet`; }
   if (d.empty) value = null;
-  const f = { value, source, asOf: d.live_as_of || c.asOf, state, stateNote };
+  const scp = d.scope || STORE_SCOPE.all;
+  const f = { value, source, asOf: d.live_as_of || c.asOf, state, stateNote, scope: scp.id, includes: scp.label, formula: key === 'store_sales' ? scp.formula : null };
   if (opts.series !== false) f.series = seriesOf(d.rows, r => (key === 'aov' ? div(r.sales, r.orders) : num(r[field])));
   /* compare: the overview's prev block when it covers the window, else a second read */
   const kind = compareKind(opts), cw = kind && win.preset !== 'today' ? compareWindow(win, kind) : null;
@@ -180,20 +234,24 @@ async function storeMetric(key, brand, win, opts = {}) {
     const st = brandRow(s.data, b), sc = st && st.cur;
     if (sc) {
       const amazon = num(sc.amazon && sc.amazon.sales), tts = num(sc.tiktok_shop && sc.tiktok_shop.sales);
-      f.includes = 'Website only';
       if (opts.breakdown !== false && key === 'store_sales' && okNum(sc.gross)) {
         f.breakdown = sumBreakdown([
           { id: 'gross', label: 'Gross sales', value: num(sc.gross), source: src('shopify') },
           { id: 'discounts', label: 'Discounts', value: num(sc.discounts), negative: true, source: src('shopify') },
           { id: 'returns', label: 'Returns', value: num(sc.returns), negative: true, source: src('shopify') },
           { id: 'shipping', label: 'Shipping charged', value: num(sc.shipping), source: src('shopify') },
-        ], value, 'money', { other: 'Not matched' });
+        ], value, 'money', { other: scp.webOnly ? 'Other channels and not matched' : 'Not matched' });
         if (amazon > 0 || tts > 0) f.breakdown.note = `Not included: ${amazon > 0 ? 'Amazon' : ''}${amazon > 0 && tts > 0 ? ' and ' : ''}${tts > 0 ? 'TikTok Shop' : ''}`;
       }
       if (opts.breakdown !== false && key === 'orders' && okNum(sc.new_orders)) {
         f.breakdown = sumBreakdown([{ id: 'new', label: 'New customers', value: num(sc.new_orders), source }, { id: 'returning', label: 'Returning customers', value: num(sc.returning_orders), source }], value, 'count');
       }
     }
+  }
+  /* AOV's parts by day (sales over orders), so a week or a month is sum over sum */
+  if (key === 'aov' && opts.series !== false && Array.isArray(d.rows)) {
+    const pr = f.compareSeries && cw ? ((await loadClient(b, cw, opts)).data || {}).rows : null;
+    f.parts = { num: seriesOf(d.rows, r => num(r.sales)), den: seriesOf(d.rows, r => num(r.orders)), numC: pr ? seriesOf(pr, r => num(r.sales)) : null, denC: pr ? seriesOf(pr, r => num(r.orders)) : null };
   }
   if (key === 'aov' && opts.breakdown !== false && t) {
     f.breakdown = formula([{ id: 'sales', label: 'Store sales', value: num(t.sales), format: 'money', source, op: null }, { id: 'orders', label: 'Orders', value: num(t.orders), format: 'count', source, op: '÷' }], value);
@@ -401,12 +459,16 @@ async function storeRatio(key, brand, win, opts, topFn, bottomFn) {
   else if (n.state === 'pending' || d.state === 'pending') { f.state = 'pending'; f.stateNote = (n.state === 'pending' ? n : d).stateNote; }
   if (bottom.value === 0) { f.state = 'pending'; f.stateNote = `No ${bottom.label.toLowerCase()} in this window`; }
   if (key === 'new_customer_mer') f.includes = 'Email first orders included';
+  /* Store MER (and CAC beside it) carries its store sales scope, so the label is the same one store sales prints */
+  if (key === 'store_mer') { f.scope = n.scope || STORE_SCOPE.all.id; f.includes = STORE_SCOPE[f.scope].label; }
   if (opts.breakdown !== false) f.breakdown = formula([
     { id: top.key, label: top.label, value: top.value, format: top.format, source: top.source, op: null },
     { id: bottom.key, label: bottom.label, value: bottom.value, format: bottom.format, source: bottom.source, op: '÷' }], value);
   if (opts.series !== false && n.series && d.series && n.series.length === d.series.length) {
     f.series = n.series.map((p, i) => ({ date: p.date, value: div(p.value, d.series[i].value) }));
   }
+  /* the two parts by day, so a week or a month is sum over sum (kit bucketRatio), never a mean of daily ratios */
+  if (opts.series !== false && n.series && d.series) f.parts = { num: n.series, den: d.series, numC: n.compareSeries || null, denC: d.compareSeries || null };
   if (n.compare && d.compare && n.compare.sameHours && d.compare.sameHours) {
     const now = div(n.compare.sameHours.now, d.compare.sameHours.now), then = div(n.compare.value, d.compare.value);
     f.compare = { ...compareOf(key, now, then, n.compare.kind, n.compare.window), sameHours: { hours: n.compare.sameHours.hours, now: r2(now) } };
@@ -513,7 +575,13 @@ async function platformRatio(kind, brand, platform, win, opts = {}) {
        campaigns' objectives. With lead campaigns and no camps in the read, the day by day ratio is not drawn. */
     const daySales = platform === 'meta' ? salesSpendByDay(row) : null;
     if (daySales === false) { f.series = null; f.seriesNote = 'Day by day: lead ad spend by day is not in the read'; }
-    else f.series = seriesOf(row.series, r => { const sp = daySales ? daySales.get(r.date) : num(r.spend); return kind === 'roas' ? div(r[m.revenue], sp) : div(sp, r[m.purchases]); });
+    else {
+      f.series = seriesOf(row.series, r => { const sp = daySales ? daySales.get(r.date) : num(r.spend); return kind === 'roas' ? div(r[m.revenue], sp) : div(sp, r[m.purchases]); });
+      /* the parts by day (credited sales or spend over spend or purchases), for weeks and months as sum over sum */
+      const spS = seriesOf(row.series, r => (daySales ? daySales.get(r.date) ?? null : num(r.spend)));
+      const crS = seriesOf(row.series, r => num(kind === 'roas' ? r[m.revenue] : r[m.purchases]));
+      if (spS && crS) f.parts = kind === 'roas' ? { num: crS, den: spS } : { num: spS, den: crS };
+    }
   }
   if (m.tw) f.ordersRoute = { brandId: b.id, from: win.from, to: win.to, model: m.send, by: 'platform', id: platform };
   const ck = compareKind(opts), cw = ck && win.preset !== 'today' ? compareWindow(win, ck) : null;
@@ -824,7 +892,7 @@ export function sourceRows({ spend = [], credit = [], store = null, newCustomers
   }
   const rows = [...byId.values()].sort((a, b) => (ORDER.indexOf(a.id) + 1 || 99) - (ORDER.indexOf(b.id) + 1 || 99));
   const spendTotal = r2(sum(rows.map(r => r.spend)));
-  /* outside: sources whose sales are not in store sales (Amazon marketplace when the store total is website only).
+  /* outside: sources whose sales are not in store sales (Triple Whale's Amazon marketplace channel; see STORE_SCOPE).
      They keep their row and ROAS, but never take from the remainder and carry no share of store sales. */
   rows.forEach(r => { r.outside = outside.includes(r.id); });
   const credited = r2(sum(rows.filter(r => !r.outside).map(r => r.sales)));
@@ -880,7 +948,8 @@ export async function dayHours(brand, date) {
   if (!connected(brand, 'shopify', 'triple_whale')) return { date, today: isToday, sales: null, spend: null, mer: null, now: null, total: null, orders: null, spendTotal: null, asOf: null,
     source: src('shopify'), state: 'not_connected', stateNote: 'The store is not connected' };
   const r = await load(`/api/client?act=${enc(brand.id)}&from=${date}&to=${date}`, 'profit', { maxAge: isToday ? 60e3 : 30 * 60e3 });
-  const d = r.data;
+  const d = storeRead(r.data);
+  let scope = (d && d.scope) || STORE_SCOPE.all;
   const matches = d && d.from === date && d.to === date;
   let rows = matches && Array.isArray(d.hours) && d.hours.length ? d.hours : null;
   let source = null, asOf = d && (d.live_as_of || null) || (r.asOf ? new Date(r.asOf).toISOString() : null), total = null, orders = null, spendTotal = null;
@@ -889,10 +958,10 @@ export async function dayHours(brand, date) {
   if (rows && isToday) source = liveSource();
   if (!rows && isToday) {
     const t = await todayByHour(brand);
-    if (t.hours && t.hours.length) { rows = t.hours; source = liveSource(); asOf = t.asOf || asOf; if (total == null) total = r2(sum(t.hours.map(x => x.sales))); }
+    if (t.hours && t.hours.length) { rows = t.hours; source = liveSource(); scope = STORE_SCOPE.all; asOf = t.asOf || asOf; if (total == null) total = r2(sum(t.hours.map(x => x.sales))); }
   }
   if (!rows) {
-    return { date, today: isToday, sales: null, spend: null, mer: null, now: null, total, orders, spendTotal, asOf, source: source || src('triple_whale'),
+    return { date, today: isToday, sales: null, spend: null, mer: null, now: null, total, orders, spendTotal, asOf, source: source || src('triple_whale'), scope: scope.id, scopeLabel: scope.label,
       state: r.error && !d ? 'error' : 'pending', stateNote: r.error && !d ? String(r.error.message || r.error) : 'Hourly sales are not stored for this day' };
   }
   const a = hoursArray(rows, { closed: !isToday });
@@ -900,7 +969,7 @@ export async function dayHours(brand, date) {
   const mer = runningMer(a.sales, a.spend, { minSpend });
   if (total == null) total = r2(sum(a.sales));
   if (spendTotal == null) spendTotal = r2(sum(a.spend));
-  return { date, today: isToday, sales: a.sales, spend: a.spend, mer, now: isToday ? a.last : null, total, orders, spendTotal, asOf,
+  return { date, today: isToday, sales: a.sales, spend: a.spend, mer, now: isToday ? a.last : null, total, orders, spendTotal, asOf, scope: scope.id, scopeLabel: scope.label,
     source, spendSource: src('triple_whale', 'Spend by hour as Triple Whale reads it'), state: isToday ? 'partial_day' : 'ok', stateNote: isToday ? 'Today so far' : null };
 }
 

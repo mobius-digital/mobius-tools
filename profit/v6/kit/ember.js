@@ -22,11 +22,33 @@ const r1 = n => Math.round(n * 10) / 10;
 const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const fmt = (v, f, compact) => (compact ? fmtValue(v, f || 'money', { compact: true }) : numText(v, f || 'money'));
 const rx = v => numText(+v, 'ratio');
-/* mark labels that would sit on top of each other move apart (about 12px) */
-function spreadMarks(list, gap = 12) {
-  const o = list.slice().sort((a, b) => a.y - b.y);
-  for (let i = 1; i < o.length; i++) { const prev = o[i - 1].ty != null ? o[i - 1].ty : o[i - 1].y; if (o[i].y - prev < gap) o[i].ty = prev + gap; }
-  return list;
+/** Where each fact line's name goes (Cole 11-29): at the RIGHT end of its line, inside the plot, right aligned, so it
+    never meets a y tick on the left. Each name tries just above its line, then just below, then a step further out;
+    a spot that would touch an avoid box (the last bar, its value, the last point) or a name already placed is skipped,
+    and when no spot at the right end is clear it tries each `alt` right edge (left of the last bar or point).
+    marks: [{ y, label }] -> each gets tx (right edge), ty (text baseline) and box. Returns marks.
+      opts: { right, top, bottom, avoid: [[x0, y0, x1, y1]], alt: [right edges], charW, h, pad } */
+export function markSpots(marks, { right, top = 0, bottom = Infinity, avoid = [], alt = [], charW = 6, h = 12, pad = 4 } = {}) {
+  const hit = (a, b) => a[0] < b[2] + 1 && b[0] < a[2] + 1 && a[1] < b[3] + 1 && b[1] < a[3] + 1;
+  const placed = [];
+  marks.slice().sort((a, b) => a.y - b.y).forEach(m => {
+    const w = String(m.label || '').length * charW + pad;
+    const cs = [m.y - h / 2 - 2, m.y + h / 2 + 3, m.y - h * 1.5 - 3, m.y + h * 1.5 + 4, m.y - h * 2.5 - 4, m.y + h * 2.5 + 5];
+    let pick = null;
+    for (const r of [right, ...alt]) {
+      for (const c of cs) {
+        const box = [r - w, c - h / 2, r, c + h / 2];
+        if (box[1] < top || box[3] > bottom) continue;
+        if (avoid.some(a => hit(a, box)) || placed.some(p => hit(p, box))) continue;
+        pick = { r, c, box }; break;
+      }
+      if (pick) break;
+    }
+    if (!pick) { const c = Math.max(top + h / 2, Math.min(bottom - h / 2, m.y - h / 2 - 2)); pick = { r: right, c, box: [right - w, c - h / 2, right, c + h / 2] }; }
+    placed.push(pick.box);
+    m.tx = pick.r; m.ty = pick.c + h / 2 - 2.5; m.box = pick.box;
+  });
+  return marks;
 }
 const hourName = hr => (hr % 12 || 12) + (hr < 12 ? ' AM' : ' PM');
 const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -228,9 +250,12 @@ export function lineArea(o = {}) {
   const lab = (p, i) => (o.tick ? o.tick(p, i) : pointName(p.label || p.date));
   let s = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(o.title || 'Line chart')}">`;
   for (let v = Math.ceil(lo / step) * step; v <= hi; v += step) { const y = r1(Y(v)); s += `<line class="ch-gl" x1="${padL}" x2="${W - padR}" y1="${y}" y2="${y}"/><text class="ch-ax" x="${padL - 6}" y="${y + 3.5}" text-anchor="end">${esc(fmt(v, o.format, true))}</text>`; }
-  /* a mark's name sits at the left end (the line ends on the right, on its last point); close names spread */
-  spreadMarks(marks.map(m => Object.assign(m, { y: Y(m.value), ty: null }))).forEach(m => { const y = r1(m.y); s += `<g class="hc-mk ${m.kind}"><line x1="${padL}" x2="${W - padR}" y1="${y}" y2="${y}"/><text x="${padL + 4}" y="${r1((m.ty != null ? m.ty : m.y) - 5)}" text-anchor="start">${esc(m.label)}</text></g>`; });
   const pts = S.map((p, i) => (p.value == null ? null : [X(i), Y(p.value)])).filter(Boolean);
+  /* a mark's name sits at the RIGHT end of its line, inside the plot (clear of the y ticks on the left); it steps
+     above or below to stay off the last point, and close names move apart (markSpots) */
+  { const e = pts[pts.length - 1]; const av = e ? [[e[0] - 7, e[1] - 7, e[0] + 7, e[1] + 7]] : [];
+    markSpots(marks.map(m => Object.assign(m, { y: Y(m.value) })), { right: W - padR - 2, top: padT - 10, bottom: H - padB - 2, avoid: av, alt: e ? [e[0] - 10] : [] })
+      .forEach(m => { const y = r1(m.y); s += `<g class="hc-mk ${m.kind}"><line x1="${padL}" x2="${W - padR}" y1="${y}" y2="${y}"/><text x="${r1(m.tx)}" y="${r1(m.ty)}" text-anchor="end">${esc(m.label)}</text></g>`; }); }
   if (C) { const cp = C.map((p, i) => (p.value == null ? null : [X(i), Y(p.value)])).filter(Boolean); if (cp.length) s += `<path class="la-ghost" d="${smooth(cp, 0.16)}"/>`; }
   E.forEach(x => { const ep = x.series.map((p, i) => (p.value == null ? null : [X(i), Y(p.value)])).filter(Boolean); if (ep.length > 1) s += `<path class="la-est" d="${smooth(ep, 0.16)}"/>`; });
   if (pts.length) {
@@ -289,8 +314,12 @@ export function barsChart(o = {}) {
   for (let v = step; v <= topTick + 1e-9; v += step) { const y = r1(Y(v)); s += `<line class="ch-gl" x1="0" x2="${W}" y1="${y}" y2="${y}"/>`; axText += `<text class="ch-ax ch-ax-in" x="2" y="${y - 4}">${esc(fmt(v, o.format, true))}</text>`; }
   S.forEach((p, i) => { if (p.value == null) return; const y = Y(Math.max(0, p.value)); s += `<rect class="bc-b${i === lit ? ' lit' : ''}" data-i="${i}" x="${r1(i * (bw + gap))}" y="${r1(y)}" width="${r1(bw)}" height="${r1(Math.max(0, base - y))}" rx="${Math.min(3, bw / 2)}"/>`; });
   if (C) { let d = ''; C.forEach((v, i) => { if (v == null) return; const y = r1(Y(v)), x0 = r1(i * (bw + gap)), x1 = r1(i * (bw + gap) + bw); d += (d ? ` L${x0},${y}` : `M${x0},${y}`) + ` L${x1},${y}`; }); if (d) s += `<path class="bc-cmp" d="${d}"/>`; }
-  /* mark names at the left (clear of the last, lit bar), spread when close; tick labels go on after the bars with a knockout */
-  spreadMarks(marks.map(m => Object.assign(m, { y: Y(m.value), ty: null }))).forEach(m => { const y = r1(m.y); s += `<g class="hc-mk ${m.kind}"><line x1="0" x2="${W}" y1="${y}" y2="${y}"/><text class="ch-ax-in" x="52" y="${r1((m.ty != null ? m.ty : m.y) - 5)}" text-anchor="start">${esc(m.label)}</text></g>`; });
+  /* mark names at the RIGHT end of their lines (the y ticks sit at the left, so a name there ran into "2.00x"), right
+     aligned, stepped above or below to stay off the last bar and its top, spread when close (markSpots); when the
+     last bar stands in every spot at the right end, the name moves left of it. Tick labels go on after the bars. */
+  { const li = S.length - 1, lb = li >= 0 && S[li] && S[li].value != null ? [li * (bw + gap) - 2, Y(Math.max(0, S[li].value)) - 4, W, base] : null;
+    markSpots(marks.map(m => Object.assign(m, { y: Y(m.value) })), { right: W - 2, top: 0, bottom: base - 1, avoid: lb ? [lb] : [], alt: lb ? [lb[0] - 4] : [] })
+      .forEach(m => { const y = r1(m.y); s += `<g class="hc-mk ${m.kind}"><line x1="0" x2="${W}" y1="${y}" y2="${y}"/><text class="ch-ax-in" x="${r1(m.tx)}" y="${r1(m.ty)}" text-anchor="end">${esc(m.label)}</text></g>`; }); }
   s += axText;
   const tk = o.ticks || (S.length <= 8 ? [...S.keys()] : [0, Math.floor(S.length / 2), S.length - 1]);
   tk.forEach(i => { if (S[i]) s += `<text class="ch-ax${i === lit ? ' hc-now' : ''}" x="${r1(i * (bw + gap) + (S.length > 1 && i === S.length - 1 ? bw : S.length > 1 && i === 0 ? 0 : bw / 2))}" y="${H - 4}" text-anchor="${S.length > 1 && i === 0 ? 'start' : S.length > 1 && i === S.length - 1 ? 'end' : 'middle'}">${esc(lab(S[i], i))}</text>`; });

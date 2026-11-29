@@ -469,12 +469,7 @@ async function buckets(m, g) {
 const hourName = i => (i === 0 ? '12am' : i < 12 ? i + 'am' : i === 12 ? '12pm' : (i - 12) + 'pm');
 const stateLine = m => (m.includes ? h('p', { class: 'mx-note' }, m.includes + '.') : null);
 
-/* The kit's lineArea writes a mark's name at the right end, on top of the last point (the end dot). Here it sits
-   at the left end instead, like hourlyChart does (asked of the kit in needs_shared; harmless once the kit moves it). */
-function marksLeft(el) {
-  el && el.querySelectorAll('.hc-mk').forEach(g => { const t = g.querySelector('text'), l = g.querySelector('line'); if (!t || !l) return; t.setAttribute('x', String((+l.getAttribute('x1') || 0) + 4)); t.setAttribute('text-anchor', 'start'); t.classList.add('mx-mkl'); });
-  return el;
-}
+/* lineArea puts a mark's name at the right end of its line, stepped off the last point (kit markSpots) */
 
 /* ---------- Comparison ---------- */
 async function viewComparison(m) {
@@ -492,7 +487,7 @@ async function viewComparison(m) {
   }
   const byB = grain !== 'day';
   const bName = r => { const p = series.find(x => x.date === r.date); return p ? bucketLabel(p, grain) + (p.full === false ? ' (' + p.days + ' days)' : '') : ''; };
-  if (series.length > 1) out.push(h('div', { class: 'mx-sec' }, marksLeft(lineArea({ marks: S.be != null && f === 'ratio' ? [{ value: S.be, label: 'Break-even ' + F(S.be), kind: 'be' }] : null, series: series.map(p => ({ label: p.date, value: p.value })), compare: compare ? compare.map(p => ({ label: p.date, value: p.value })) : null, format: f, width: viewW(), height: 210, title: m.label + ' ' + grainLabel(grain), seriesLabel: S.win.dates, compareLabel: cmpLabel(m), goal: m.goal && m.goal.value != null && PERDAY_GOAL.has(f) ? m.goal.value : null, goalLabel: m.goal && m.goal.value != null ? 'Goal ' + F(m.goal.value) : null }))));
+  if (series.length > 1) out.push(h('div', { class: 'mx-sec' }, (lineArea({ marks: S.be != null && f === 'ratio' ? [{ value: S.be, label: 'Break-even ' + F(S.be), kind: 'be' }] : null, series: series.map(p => ({ label: p.date, value: p.value })), compare: compare ? compare.map(p => ({ label: p.date, value: p.value })) : null, format: f, width: viewW(), height: 210, title: m.label + ' ' + grainLabel(grain), seriesLabel: S.win.dates, compareLabel: cmpLabel(m), goal: m.goal && m.goal.value != null && PERDAY_GOAL.has(f) ? m.goal.value : null, goalLabel: m.goal && m.goal.value != null ? 'Goal ' + F(m.goal.value) : null }))));
   const rows = comparisonRows(series, compare);
   const mx = maxAbs(rows);
   const good = goodFlag(m.key);

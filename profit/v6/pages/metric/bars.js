@@ -6,14 +6,14 @@
      dayBars({ series, compare, goal, goalLabel, breakEven, beLabel, format, partialLast, changes: { 'YYYY-MM-DD': [Change] },
                title, compareLabel, height, small, tick(p, i), tipLabel(p, i), noWeekend })
    A week or month grain passes its buckets as series (date = the bucket start) with tick / tipLabel naming them
-   and noWeekend. The goal and break-even names sit at the LEFT end of their lines (never on the last bar), over a
+   and noWeekend. The goal and break-even names sit at the RIGHT end of their lines, stepped off the last bar, over a
    halo so they read across a bar; every number in the tooltip is exact (the one number rule).
    Returns the element. Nothing here works a number out: it places what the metrics layer returned. */
 
 import { h, svgNode } from '../../kit.js';
 import { fmtValue } from '../../fmt.js';
 import { showNum } from './logic.js';
-import { pointName, niceStep } from '../../kit/ember.js';
+import { pointName, niceStep, markSpots } from '../../kit/ember.js';
 import { labelIndexes, bulletScale, axisStep, barLabeler, nudgeMarks, boxesHit } from './logic.js';
 
 const r1 = n => Math.round(n * 10) / 10;
@@ -73,29 +73,36 @@ export function dayBars(o = {}) {
     S.forEach((p, i) => { const last = i === n - 1; if (!last && (i % step || n - 1 - i < step * 0.75)) return; s += `<text class="mx-dl${last ? ' now' : ''}" x="${r1(last ? W : i === 0 ? 0 : x(i))}" y="${H - 2}" text-anchor="${last ? 'end' : i === 0 ? 'start' : 'middle'}">${esc(o.tick(p, i))}</text>`; });
   }
   else if (dayLbl) S.forEach((p, i) => { const d = dow(p && p.date); if (d == null) return; s += `<text class="mx-dl${i === n - 1 ? ' now' : ''}" x="${r1(x(i))}" y="${H - 2}" text-anchor="middle">${DOW[d].slice(0, 2)}</text>`; });
-  /* fact lines: goal and break-even. Each name is a small pill on its line at the left end, over a surface
-     backing; lines close together have their pills nudged apart, and a value label that would touch a pill is
-     left out (the line and the tooltip still give the exact number) */
+  /* fact lines: goal and break-even. Each name is a small pill at the RIGHT end of its line (Cole 11-29: on the left
+     it ran into the y ticks), over a surface backing. The value labels go first; each pill then steps above or below
+     its line to stay off them and off the last bar (kit markSpots), and close pills move apart. A value label a pill
+     still touches is left out, never the last bar's (the line and the tooltip still give the exact number). */
   const marks = [[o.goal, o.goalLabel, 'mx-goal'], [o.breakEven, o.beLabel, 'mx-be']].filter(t => t[0] != null && !small)
     .map(([v, label, cls]) => ({ v, label, cls, y: Y(v) }));
-  nudgeMarks(marks, { gap: 17, top: padT + 2, bottom: base - 9 });
-  const pills = [];
-  let tags = '';
-  marks.forEach(mk => {
-    s += `<g class="${mk.cls}"><line x1="${padL}" x2="${W - padR}" y1="${r1(mk.y)}" y2="${r1(mk.y)}"/></g>`;
-    if (!mk.label) return;
-    const w = mk.label.length * 6.2 + 12, x0 = padL + 4, y0 = mk.ty - 7.5;
-    pills.push([x0, y0, x0 + w, y0 + 15]);
-    tags += `<g class="${mk.cls}"><rect class="mx-pill" x="${r1(x0)}" y="${r1(y0)}" width="${r1(w)}" height="15" rx="4"/><text class="mx-gt" x="${r1(x0 + 6)}" y="${r1(mk.ty + 3.8)}">${esc(mk.label)}</text></g>`;
-  });
+  const vlabels = [];
   if (!small) {
     /* value labels on the highest, lowest and last bar; one too close to a kept label is dropped (the last wins) */
     const keep = [];
     labelIndexes(S).sort((a, b) => b - a).forEach(i => { if (!keep.some(k => Math.abs(x(k) - x(i)) < 38)) keep.push(i); });
-    keep.forEach(i => {
-      const p = S[i], y = Y(p.value), ty = Math.max(padT + 2, y - 6), t = String(lbl(p.value)), w = t.length * 6.2;
-      if (pills.some(b => boxesHit(b, [x(i) - w / 2, ty - 10, x(i) + w / 2, ty + 2]))) return;
-      s += `<text class="mx-lbl" x="${r1(x(i))}" y="${r1(ty)}" text-anchor="middle">${esc(t)}</text>`;
+    keep.forEach(i => { const p = S[i], y = Y(p.value), ty = Math.max(padT + 2, y - 6), t = String(lbl(p.value)), w = t.length * 6.2; vlabels.push({ i, t, ty, box: [x(i) - w / 2, ty - 10, x(i) + w / 2, ty + 2] }); });
+  }
+  const lastBar = n && S[n - 1] && S[n - 1].value != null ? [x(n - 1) - bw / 2 - 2, Y(S[n - 1].value) - 2, x(n - 1) + bw / 2 + 2, base] : null;
+  const lastLbl = vlabels.find(v => v.i === n - 1);
+  markSpots(marks.filter(mk => mk.label), { right: W - padR - 4, top: padT - 12, bottom: base - 1, h: 15, charW: 6.2, pad: 12,
+    avoid: [...vlabels.map(v => v.box), ...(lastBar ? [lastBar] : [])], alt: lastBar ? [Math.min(lastBar[0], lastLbl ? lastLbl.box[0] : Infinity) - 4] : [] });
+  const pills = [];
+  let tags = '';
+  marks.forEach(mk => {
+    s += `<g class="${mk.cls}"><line x1="${padL}" x2="${W - padR}" y1="${r1(mk.y)}" y2="${r1(mk.y)}"/></g>`;
+    if (!mk.label || !mk.box) return;
+    const [x0, y0, x1] = mk.box;
+    pills.push(mk.box);
+    tags += `<g class="${mk.cls}"><rect class="mx-pill" x="${r1(x0)}" y="${r1(y0)}" width="${r1(x1 - x0)}" height="15" rx="4"/><text class="mx-gt" x="${r1(x0 + 6)}" y="${r1(y0 + 11.3)}">${esc(mk.label)}</text></g>`;
+  });
+  if (!small) {
+    vlabels.forEach(v => {
+      if (v.i !== n - 1 && pills.some(bx => boxesHit(bx, v.box))) return;
+      s += `<text class="mx-lbl" x="${r1(x(v.i))}" y="${r1(v.ty)}" text-anchor="middle">${esc(v.t)}</text>`;
     });
     s += tags;
     /* label spacing by room as well as count: a phone fits fewer names than a desktop */

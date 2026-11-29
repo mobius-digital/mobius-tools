@@ -15,7 +15,7 @@ import { adCard } from '../../kit/adcard.js';
 import { read, isSample } from '../../data.js';
 import { session } from '../../session.js';
 import { localDate, addDays, windowFor } from '../../window.js';
-import { dayHours, adsTable, ads, metaDaily, changes, allBrandsMer, breakEven, adCreatives } from '../../metrics.js';
+import { dayHours, adsTable, ads, metaDaily, changes, allBrandsMer, breakEven, adCreatives, storeRead, scopeOf, STORE_SCOPE } from '../../metrics.js';
 import { goalFor } from '../../goals.js';
 import { pointName, dayTag } from '../../kit/ember.js';
 import { creditBySource, seasonOf, upcoming } from '../home/homedata.js';
@@ -51,7 +51,8 @@ async function loadAll(ctx) {
   const W = (from, to, br = b) => windowFor(br, { preset: 'custom', from, to });
   const id = encodeURIComponent(b.id);
   const [d90, store7, hy, hlw, metaY, ads7, meta7, ch, standing, goal, be, roasGoal, jr] = await Promise.all([
-    settle(read(`/api/client?act=${id}&from=${addDays(y, -89)}&to=${y}`)),
+    /* store sales through storeRead: the online store figure when the read carries one (metrics.js STORE_SCOPE) */
+    settle(read(`/api/client?act=${id}&from=${addDays(y, -89)}&to=${y}`).then(storeRead)),
     settle(read(`/api/hub/store?act=${id}&from=${addDays(y, -6)}&to=${y}&cmp=prev`)),
     settle(dayHours(b, y)), settle(dayHours(b, addDays(y, -7))),
     settle(adsTable(ab, 'meta', W(y, y, ab), {})),
@@ -136,7 +137,7 @@ function build(D) {
   const hours = hy ? hy.sales : sh.sales, lw = hlw ? hlw.sales : sh.last, merH = hy ? hy.mer : sh.mer;
   const hReal = !!hy && realBrand;
   const hourTotal = hy ? hy.total : sh.sales.reduce((t, v) => t + v, 0);
-  const heroFor = () => h('div', { class: 'gx-hero' }, h('div', { class: 'gx-hero-n' }, heroNumber({ value: hourTotal, format: 'money', label: 'Store sales' }), hlw ? deltaChip({ value: hourTotal, prev: hlw.total }) : null),
+  const heroFor = () => h('div', { class: 'gx-hero' }, h('div', { class: 'gx-hero-n' }, heroNumber({ value: hourTotal, format: 'money', label: 'Store sales', sub: scopeOf(hy).label }), hlw ? deltaChip({ value: hourTotal, prev: hlw.total }) : null),
     grainChart({ grain: 'hour', hours, lastWeek: lw, mer: merH, goal: goalMer, breakEven: beMer, now: null, dayLabel: hy ? dayTag(hy.date) : 'Sat, Nov 28', lastLabel: 'Same day last week', title: 'Sales by hour', format: 'money' }).el);
   const dayName = hy ? dayTag(hy.date) : 'Sat, Nov 28';
 
@@ -292,10 +293,10 @@ function build(D) {
   const firstProducts = ((J0.buy_next_product && J0.buy_next_product.top_by_column && J0.buy_next_product.top_by_column.order_1) || []).slice(0, 8);
   const ehr = S.sampleWeekHours();
   const store = [
-    item({ title: 'Sales, spend and MER by day', range: r30 + ' · by day', source: 'Columns: store sales, dashed the 30 days before · lane: store MER with goal', real: rReal, who: who(r30), brandName: bn, answers: 'How did each day sell, and at what MER?', page: 'Store > Sales hero', wide: true },
+    item({ title: 'Sales, spend and MER by day', range: r30 + ' · by day', source: 'Columns: store sales, dashed the 30 days before · lane: store MER with goal · Store sales: ' + scopeOf(okRows ? D.d90.v : null).label, real: rReal, who: who(r30), brandName: bn, answers: 'How did each day sell, and at what MER?', page: 'Store > Sales hero', wide: true },
       barsChart({ width: WW(920), series: pts(L30, 'sales'), compare: P30.map(r => +r.sales || 0), compareLabel: 'The 30 days before', format: 'money', height: 150, title: 'Store sales by day' }),
       lineArea({ width: WW(920), series: pts2(L30, r => div(r.sales, r.spend)), format: 'ratio', height: 110, goal: goalMer, goalLabel: 'Goal ' + numText(goalMer, 'ratio'), marks: beMer ? [{ value: beMer, label: 'Break-even', kind: 'be' }] : [], title: 'Store MER by day', area: false })),
-    item({ title: 'Money walk', range: r7, source: 'Shopify: gross sales to store sales', real: stReal, who: who(r7), brandName: bn, answers: 'What came off gross sales before it reached the store total?', page: 'Store > Sales, metric panel Breakdown' },
+    item({ title: 'Money walk', range: r7, source: 'Shopify: gross sales to store sales · Store sales: ' + STORE_SCOPE.all.label, real: stReal, who: who(r7), brandName: bn, answers: 'What came off gross sales before it reached the store total?', page: 'Store > Sales, metric panel Breakdown' },
       P.waterfall({ rows: [{ label: 'Gross sales', value: +cur.gross, kind: 'total' }, { label: 'Discounts', value: -cur.discounts }, { label: 'Returns', value: -cur.returns }, { label: 'Shipping charged', value: +cur.shipping }, { label: 'Store sales', value: +cur.revenue, kind: 'total' }], format: 'money', title: 'Money walk' })),
     item({ title: 'New and returning', range: range(NR14[0].date, last) + ' · by day', source: 'Triple Whale new vs returning revenue split', real: rReal, who: who(range(NR14[0].date, last)), brandName: bn, answers: 'How much of each day came from new customers?', page: 'Store > Sales, Customers' },
       P.stackCols({ series: NR14.map(r => ({ label: r.date, parts: [{ id: 'new', value: +r.new_rev || 0 }, { id: 'ret', value: +r.ret_rev || 0 }] })), keys: [{ id: 'new', label: 'New customers', cls: 's0' }, { id: 'ret', label: 'Returning', cls: 's2' }], format: 'money', title: 'New and returning sales' })),

@@ -108,13 +108,13 @@ export const MER_BREAKDOWN = { kind: 'formula', total: 3.62, sumsToValue: true, 
 
 /* ---------- metrics ---------- */
 export const M = {
-  store_sales: base({ key: 'store_sales', label: 'Store sales', value: 90500, format: 'money', source: SRC.shopify, includes: 'Website only',
+  store_sales: base({ key: 'store_sales', label: 'Store sales', value: 90500, format: 'money', source: SRC.shopify, includes: 'All channels, online store split not read yet', scope: 'all',
     compare: cmp('previous', WIN_PREV, 81200, 90500, true), goal: GOALS.sale, series: SALES_SERIES, compareSeries: SALES_PREV_SERIES, breakdown: SALES_BREAKDOWN,
     definition: DEF('Revenue after discounts and returns, plus shipping charged, without tax.', 'Gross sales - Discounts - Returns + Shipping') }),
   ad_spend: base({ key: 'ad_spend', label: 'Ad spend', value: 25000, format: 'money', source: SRC.mixed, compare: cmp('previous', WIN_PREV, 22500, 25000, null),
     series: SPEND_SERIES, compareSeries: ser(PREV, SPEND_PREV), breakdown: SPEND_BREAKDOWN, definition: DEF('Spend from every ad platform, each read from the platform itself.', 'Meta + Google + Extra ad costs') }),
   store_mer: base({ key: 'store_mer', label: 'Store MER', value: 3.62, format: 'ratio', source: SRC.app, compare: cmp('previous', WIN_PREV, 3.6089, 3.62, true), goal: GOALS.store,
-    series: ser(DATES, MER), compareSeries: ser(PREV, MER_PREV), breakdown: MER_BREAKDOWN, definition: DEF('Whole store sales for each dollar of ad spend.', 'Store sales / Ad spend') }),
+    series: ser(DATES, MER), compareSeries: ser(PREV, MER_PREV), breakdown: MER_BREAKDOWN, definition: DEF('Store sales for each dollar of ad spend.', 'Store sales / Ad spend') }),
   new_customer_mer: base({ key: 'new_customer_mer', label: 'New customer MER', value: 2.186, format: 'ratio', source: SRC.app, includes: 'Email first orders included', compare: cmp('previous', WIN_PREV, 2.1467, 2.186, true),
     series: ser(DATES, NEW_REV.map((v, i) => r2(v / SPEND[i]))), definition: DEF('First order sales for each dollar of ad spend.', 'New customer sales / Ad spend') }),
   cac: base({ key: 'cac', label: 'CAC', value: 39.81, format: 'money_precise', source: SRC.app, compare: cmp('previous', WIN_PREV, 40.18, 39.81, true), goal: { ...GOALS.cpa, measure: 'ncpa', name: 'Goal CAC $45', value: 45 },

@@ -9,6 +9,7 @@ import { isSample } from '../../data.js';
 import { src } from '../../sources.js';
 import { localDate, addDays, daysBetween } from '../../window.js';
 import * as M from '../../metrics.js';
+import { bucketize, bucketRatio, bucketLabel } from '../../kit/grain.js';
 /* Moved into metrics.js (the one place a number is worked out); re-exported so the page and tests keep their imports. */
 export { hoursArray, runningMer, sameHours, sourceRows, monthPace, connected, dayHours, liveSource, rebaseMer, lastPoint, cumulative, compareDay, sameHoursChange, adsDecision, paceScale, goalStatus, foldChanges } from '../../metrics.js';
 import { hoursArray, runningMer, sameHours, sourceRows, monthPace, connected, dayHours, liveSource, rebaseMer, lastPoint, cumulative, compareDay, sameHoursChange, adsDecision, paceScale, goalStatus, foldChanges } from '../../metrics.js';
@@ -52,6 +53,30 @@ export function changePlatform(row) {
   if (/tiktok/.test(t)) return 'tiktok';
   if (/klaviyo|email|sms/.test(t)) return 'klaviyo';
   return 'meta';
+}
+
+/** A tile's small chart at the page grain (week or month): a sum metric's buckets are sums of its days; a rate's
+    (MER, ROAS, AOV, CAC, CPA) are its parts' sums divided (bucketRatio), never a mean of daily ratios. The compare
+    period is bucketed the same way on its own dates. -> { series: [{ date, value, tip }], ghost: [values] | null },
+    or null when a rate carries no parts by day (the tile then stays by day). */
+export function tileBuckets(m, grain, win, cw) {
+  if (!m || !win || (grain !== 'week' && grain !== 'month')) return null;
+  const rate = m.format === 'ratio' || m.format === 'money_precise' || m.format === 'pct';
+  const o = { from: win.from, to: win.to }, oc = cw ? { from: cw.from, to: cw.to } : null;
+  let cur, then = null;
+  if (rate) {
+    const P = m.parts;
+    if (!P || !P.num || !P.den) return null;
+    cur = bucketRatio(P.num, P.den, grain, o);
+    if (oc && P.numC && P.denC) then = bucketRatio(P.numC, P.denC, grain, oc);
+  } else {
+    if (!m.series) return null;
+    cur = bucketize(m.series, grain, o);
+    if (oc && m.compareSeries && m.compareSeries.length) then = bucketize(m.compareSeries, grain, oc);
+  }
+  const series = cur.map(b => ({ date: b.key, value: b.value, tip: bucketLabel(b, grain) + (b.full === false ? ` (${b.days} days)` : '') }));
+  const ghost = then && then.length ? series.map((_, i) => (then[i] ? then[i].value : null)) : null;
+  return { series, ghost };
 }
 
 /* ======================= reads ======================= */

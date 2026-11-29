@@ -254,9 +254,20 @@ full name in the kit tooltip; without it names truncate with the tooltip), `zero
   day); null or absent still lights the last. `compare` takes plain values or `{ value, label, partial }`, and the
   tooltip names that bucket's own dates and "(partial)". `compareLoading: true` holds the legend slot ("Compare,
   reading") while the earlier period is read.
-- Mark names (goal, break-even) in `lineArea` and `barsChart` sit at the LEFT end with text-anchor start (clear of the
-  last point or lit bar), and move about 12px apart when two land close (`spreadMarks`). `hourlyChart` does the same
-  for its goal and break-even.
+- Mark names (goal, break-even) in `lineArea` and `barsChart` sit at the RIGHT end of their line, inside the plot,
+  text-anchor end (11-29: at the left they ran into the y ticks, "Goal 2.50x" on "2.00x"). `markSpots(marks, { right,
+  top, bottom, avoid, alt, charW, h, pad })` places them: just above the line, else just below, else a step further
+  out, never on an avoid box (the last bar, the last point, a value label) or another name; when the right end is
+  blocked it tries each `alt` right edge (left of the last bar). The metric panel's day bars use it for their pills.
+  `hourlyChart` keeps its names at the left: its ticks sit outside the plot and its MER line ends on the right.
+- Ratio metrics carry `parts: { num, den, numC, denC }` (the two parts by day: store MER, new customer MER, CAC, AOV,
+  ROAS, CPA), so a week or month is `bucketRatio(num, den)`. Home tiles follow the page grain through
+  `homedata.tileBuckets(m, grain, win, compareWin)`.
+- Store sales scope (metrics.js `STORE_SCOPE`, `storeRead`, `scopeOf`): store sales and Store MER are meant to be the
+  online store only. Today no read has that split, so every store number carries `includes` = "All channels, online
+  store split not read yet" and the formula "Sales minus tax, every Shopify channel". A read that sends `web_sales`
+  (or `sales_web`, or `by_source.web`) on its totals, rows and hours becomes the store sales figure everywhere, labelled
+  "Online store only" / "Online store sales, minus tax".
 - `hourlyChart` prints every ratio through `numText(v, 'ratio')`: the right MER axis (1.00x), the mark names and the
   legend ("MER goal 2.50x", "Break-even 1.50x"), the Running MER tooltip row.
 - `grainChart`: the phone hour branch names the day in its legend (`seriesLabel: o.dayLabel`) and lights no bar on a

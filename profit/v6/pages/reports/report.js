@@ -16,7 +16,7 @@ import { adCard } from '../../kit/adcard.js';
 import { shareButton } from '../../kit/share.js';
 import { openPanel } from '../../kit/panel.js';
 import { empty } from '../../kit/states.js';
-import { storeSales, adSpend, storeMer, newCustomers, cac, aov, orders, creditedSales, roas, changes } from '../../metrics.js';
+import { storeSales, adSpend, storeMer, newCustomers, cac, aov, orders, creditedSales, roas, changes, scopeOf } from '../../metrics.js';
 import { goalFor, breakEvenFor } from '../../goals.js';
 import { windowFor, localDate, setChoice } from '../../window.js';
 import { modelLabel } from '../../sources.js';
@@ -188,7 +188,7 @@ function cover(d, ctx, st, srcLine, busy) {
   const ghostLabel = PREV_WORD[d.p.kind] + (pd && pd.live ? ' (live)' : '');
   const moved = d.useFrozen ? liveMoved(s.value, d.live.store.value) : null;
   const left = h('div', { class: 'rp-cv-l' }, head,
-    heroNumber({ value: s.value, format: 'money', label: 'Store sales', sub: null }),
+    heroNumber({ value: s.value, format: 'money', label: 'Store sales', sub: s.value != null ? scopeOf(s).label : null }),
     h('div', { class: 'rp-vs' }, s.compare ? chip({ value: s.value, prev: s.compare.value }) : null,
       h('span', { class: 'muted' }, s.compare ? `${PREV_WORD[d.p.kind]} ${whole(s.compare.value)}` : 'No earlier period to compare')),
     s.series && s.series.length > 1 ? h('div', { class: 'rp-cv-spark' },
@@ -499,7 +499,7 @@ function storeStrip(d) {
   const nb = d.ord.breakdown && d.ord.breakdown.rows ? d.ord.breakdown.rows : null;
   const ret = nb ? nb.find(r => r.id === 'returning') : null;
   const stat = (label, m, val, sub) => h('div', { class: 'rp-stat' }, h('span', { class: 'rp-tile-l' }, label), h('b', { class: 'num' }, val != null ? val : v(m)), sub ? h('span', { class: 'muted' }, sub) : null);
-  return block({ title: 'Store', range: d.win.dates, source: d.useFrozen ? 'Report as sent' : d.store.source ? d.store.source.name : 'Store', cls: 'rp-store' },
+  return block({ title: 'Store', range: d.win.dates, source: (d.useFrozen ? 'Report as sent' : d.store.source ? d.store.source.name : 'Store') + ' · Store sales: ' + scopeOf(d.store).label, cls: 'rp-store' },
     h('div', { class: 'rp-stats' },
       stat('Orders', d.ord, null, d.ord.compare && d.ord.compare.value != null ? `${PREV_WORD[d.p.kind]} ${fmtValue(d.ord.compare.value, 'count')}` : null),
       stat('Average order', d.avg, d.avg.value != null ? whole(d.avg.value) : null, d.avg.compare && d.avg.compare.value != null ? `${PREV_WORD[d.p.kind]} ${whole(d.avg.compare.value)}` : null),
