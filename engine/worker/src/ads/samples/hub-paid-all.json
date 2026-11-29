@@ -21,6 +21,13 @@
    "prev_revenue": 1680,
    "prev_blended": 420,
    "new_orders": 21,
+   "spend_check": {
+    "tracker_blended": 630,
+    "gap": 0,
+    "state": "ok",
+    "partial_days": 0,
+    "source": "platform"
+   },
    "rows": [
     {
      "id": "meta",

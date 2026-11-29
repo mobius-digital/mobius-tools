@@ -48,6 +48,14 @@ CREATE TABLE IF NOT EXISTS p_season_phase (
   grp TEXT, who TEXT, offer TEXT, detail TEXT, status TEXT NOT NULL DEFAULT 'missing', sort INTEGER,
   updated_at TEXT NOT NULL DEFAULT (datetime('now')), PRIMARY KEY (act_id, season, key));
 
+-- Extra costs, read by the one spend rule's loader (platform/spend.js) for every group. Same columns as metrics/schema.sql.
+CREATE TABLE IF NOT EXISTS p_expense (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, act_id TEXT NOT NULL, name TEXT NOT NULL, category TEXT,
+  kind TEXT NOT NULL DEFAULT 'monthly', amount REAL NOT NULL DEFAULT 0, start_date TEXT NOT NULL, end_date TEXT,
+  is_ad_spend INTEGER NOT NULL DEFAULT 0, notes TEXT, created_by TEXT, created_name TEXT,
+  created_at TEXT DEFAULT (datetime('now')), updated_by TEXT, updated_at TEXT DEFAULT (datetime('now')), legacy_id INTEGER
+);
+
 DROP VIEW IF EXISTS brand_accounts;
 CREATE VIEW brand_accounts AS
 SELECT b.id AS act_id, b.id AS brand_id, b.name, b.currency, b.tz,

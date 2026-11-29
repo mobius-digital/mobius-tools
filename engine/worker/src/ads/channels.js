@@ -5,6 +5,8 @@ import { num, dates, lowDay } from './base.js';
 import { metaMany, creditMany } from './metamany.js';
 import { channelRows } from './allchannels.js';
 import { adGoals } from './goals.js';
+import { spendInputs, spendOfBrand } from '../platform/spend.js';
+import { SPEND_METRICS, SALES_IDS, windowOfDays } from '../numbers/spend.js';
 
 /* The tracker's metric ids for each platform's own numbers. The first id that has a value wins. */
 const PLATFORM_METRICS = {
@@ -14,7 +16,7 @@ const PLATFORM_METRICS = {
 };
 const ALL_METRICS = ['pinterestSpend', 'pinterestAdsSpend', 'pi_adCost', 'amazonAds', 'amazonAdsConversionValue', 'klaviyoPlacedOrderSales',
   'totalKlaviyoPlacedOrderTotalPriceCampaigns', 'totalKlaviyoPlacedOrderTotalPriceFlows', 'blendedAds', 'netSales', 'totalNetTaxes',
-  'newCustomersOrders', 'fb_ads_spend'];
+  'newCustomersOrders', 'fb_ads_spend', 'totalOrders', ...SALES_IDS, ...SPEND_METRICS];
 const idsOf = P => Object.values(P).flat();
 const START = { spend: 0, impressions: 0, clicks: 0, tw_revenue: 0, tw_purchases: 0, pr: 0, po: 0, prAny: false, poAny: false };
 
@@ -100,10 +102,15 @@ export async function allChannelsMany(ctx, brands, w, model) {
   const tiktok = await creditMany(ctx, acts, lo, w.to, creditModel, 'tiktok');
   const fresh = {};
   for (const r of await ctx.db.all('ads.newOrdersBySource', { acts, from: w.from, to: w.to })) (fresh[r.act_id] ??= {})[r.source] = r.n;
+  /* The one spend rule (numbers/spend.js): the rows and the total come from the same days, so they always add up and
+     match the store pages (Home, Reports) on the same dates. */
+  const inputs = await spendInputs(ctx, acts, lo, w.to);
   return brands.map((b, i) => {
     const piv = pivs[b.act_id] || {};
     const g = platformBrand(b, w, model, PLATFORM_METRICS.google, piv, google[b.act_id] || {});
     const t = platformBrand(b, w, model, PLATFORM_METRICS.tiktok, piv, tiktok[b.act_id] || {});
-    return channelRows(b, w, meta[i], g, t, piv, fresh[b.act_id] || {});
+    const days = spendOfBrand(inputs, b.act_id, piv, lo, w.to).byDate;
+    const spend = { byDate: days, cur: windowOfDays(days, w.from, w.to), prev: w.pf ? windowOfDays(days, w.pf, w.pt) : null };
+    return channelRows(b, w, meta[i], g, t, piv, fresh[b.act_id] || {}, spend);
   });
 }

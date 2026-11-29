@@ -2,7 +2,7 @@
 
 Made by `node engine/worker/tools/gen-lists.mjs`. Do not edit by hand.
 
-Every statement the engine can run. 185 in all, 12 of them writes.
+Every statement the engine can run. 188 in all, 12 of them writes.
 
 | Name | Scope | Write | Why no brand | SQL |
 |---|---|---|---|---|
@@ -115,12 +115,13 @@ Every statement the engine can run. 185 in all, 12 of them writes.
 | metrics.planRow | brand |  |  | `SELECT * FROM p_plan WHERE {{brand:act_id}} AND act_id = :act AND month = :month` |
 | metrics.shopDays | brands |  |  | `SELECT act_id, day, sales, total_sales, taxes, shipping, gross_sales, refunds, orders, new_orders, returning_orders, zero_orders, orders_source, synced_at, orders_at FROM p_shop_daily WHERE {{brands:act_id}} AND act_id IN (:acts) AND day BETWEEN :from AND :to` |
 | metrics.storeModes | brands |  |  | `SELECT b.act_id AS act_id, s.value AS value FROM brand_accounts b JOIN settings s ON s.key = 'storeSource:' // b.act_id WHERE {{brands:b.act_id}} AND b.act_id IN (:acts)` |
-| metrics.twDays | brands |  |  | `SELECT act_id, date, metric, value FROM tw_daily WHERE {{brands:act_id}} AND act_id IN (:acts) AND date BETWEEN :from AND :to AND metric IN ('netSales', 'totalSales', 'totalNetTaxes', 'totalShippingPrice', 'totalShippingCosts', 'totalHandlingFees', 'totalOrders', 'ga_adCost', 'blendedAds', 'newCustomerSales', 'rcRevenue', 'totalProductCosts', 'totalPaymentGatewayCosts', 'newCustomersOrders', 'klaviyoPlacedOrderSales', 'tiktokAdsSpend', 'tiktokSpend', 'tk_adCost', 'pinterestAdsSpend', 'pinterestSpend', 'pi_adCost', 'totalKlaviyoPlacedOrderTotalPriceCampaigns', 'totalKlaviyoPlacedOrderTotalPriceFlows')` |
+| metrics.twDays | brands |  |  | `SELECT act_id, date, metric, value FROM tw_daily WHERE {{brands:act_id}} AND act_id IN (:acts) AND date BETWEEN :from AND :to AND metric IN ('netSales', 'totalSales', 'totalNetTaxes', 'totalShippingPrice', 'totalShippingCosts', 'totalHandlingFees', 'totalOrders', 'ga_adCost', 'blendedAds', 'newCustomerSales', 'rcRevenue', 'totalProductCosts', 'totalPaymentGatewayCosts', 'newCustomersOrders', 'klaviyoPlacedOrderSales', 'tiktokAdsSpend', 'tiktokSpend', 'tk_adCost', 'pinterestAdsSpend', 'pinterestSpend', 'pi_adCost', 'totalKlaviyoPlacedOrderTotalPriceCampaigns', 'totalKlaviyoPlacedOrderTotalPriceFlows', 'fb_ads_spend', 'tiktok_spend', 'amazonAds')` |
 | metrics.twMetaDays | brand |  |  | `SELECT t.date AS date, SUM(CASE WHEN (t.platform = 'meta' OR (t.platform IS NULL AND a.ad_id IS NOT NULL)) THEN t.revenue ELSE 0 END) AS rev, SUM(CASE WHEN (t.platform = 'meta' OR (t.platform IS NULL AND a.ad_id IS NOT NULL)) THEN t.orders ELSE 0 END) AS ord FROM tw_ad_attr t LEFT JOIN ads a ON a.ad_id = t.ad_id AND a.act_id IN (SELECT external_id FROM connections WHERE brand_id = :act AND kind = 'meta') WHERE {{brand:t.act_id}} AND t.act_id = :act AND t.model = 'lastPlatformClick' AND t.date >= :from AND t.date <= :to GROUP BY t.date` |
 | orgs.brandNames | none |  | names for brand ids the handler already cut down to the brands of the caller | `SELECT id, name FROM brands WHERE id IN (:ids)` |
 | orgs.prefsGet | none |  | one row per person, held to the caller by :email | `SELECT value FROM settings WHERE key = 'userPrefs:' // :email` |
 | orgs.prefsPut | none | yes | one row per person, held to the caller by :email | `INSERT INTO settings (key, value) VALUES ('userPrefs:' // :email, :value) ON CONFLICT(key) DO UPDATE SET value = excluded.value` |
 | orgs.settingsMany | none |  | agency settings are one row per key, no brand column | `SELECT key, value FROM settings WHERE key IN (:keys)` |
+| platform.adExpenses | brands |  |  | `SELECT * FROM p_expense WHERE {{brands:act_id}} AND act_id IN (:acts) AND is_ad_spend = 1 ORDER BY id` |
 | platform.aliasesOf | none |  | every id a list of brands answers to, used to build the scope | `SELECT alias AS id FROM brand_alias WHERE brand_id IN (:list) UNION SELECT legacy_key FROM brands WHERE id IN (:list) AND legacy_key IS NOT NULL UNION SELECT external_id FROM connections WHERE brand_id IN (:list) AND kind = 'meta'` |
 | platform.brandByAlias | none |  | turns any id into a brand id before a scope exists | `SELECT brand_id AS id FROM brand_alias WHERE alias = :id LIMIT 1` |
 | platform.brandByAnyId | none |  | turns any id into a brand id before a scope exists | `SELECT id FROM brands WHERE id = :id OR slug = :id OR legacy_key = :id LIMIT 1` |
@@ -128,6 +129,7 @@ Every statement the engine can run. 185 in all, 12 of them writes.
 | platform.brandList | brands |  |  | `SELECT * FROM brand_accounts WHERE {{brands:act_id}} AND (demo IS NULL OR demo = 0) AND (:active = 0 OR active = 1) ORDER BY name` |
 | platform.brandOne | brands |  |  | `SELECT * FROM brand_accounts WHERE {{brands:act_id}} AND act_id = :id` |
 | platform.goalDocs | brands |  |  | `SELECT act_id, data_json, updated_at, updated_by FROM p_br_doc WHERE {{brands:act_id}} AND act_id IN (:acts) AND line_id = '' AND key = 'rules'` |
+| platform.metaSpendDays | brands |  |  | `SELECT c.brand_id AS act_id, d.date AS date, SUM(d.spend) AS spend FROM daily_insights d JOIN (SELECT DISTINCT brand_id, external_id FROM connections WHERE kind = 'meta') c ON c.external_id = d.act_id WHERE {{brands:c.brand_id}} AND c.brand_id IN (:acts) AND d.date BETWEEN :from AND :to GROUP BY c.brand_id, d.date` |
 | platform.own_activities_id | none |  | who owns a record named by id, asked by the access check | `SELECT act_id AS b FROM activities WHERE id = :id` |
 | platform.own_p_amb_brand_slug | none |  | who owns a record named by id, asked by the access check | `SELECT act_id AS b FROM p_amb_brand WHERE slug = :id` |
 | platform.own_p_amb_proof_id | none |  | who owns a record named by id, asked by the access check | `SELECT act_id AS b FROM p_amb_proof WHERE id = :id` |
@@ -146,6 +148,7 @@ Every statement the engine can run. 185 in all, 12 of them writes.
 | platform.salePhases | brands |  |  | `SELECT act_id, key, start, "end", status FROM p_season_phase WHERE {{brands:act_id}} AND act_id IN (:acts) AND season = :season AND key IN ('access', 'bf', 'planb', 'cm')` |
 | platform.settingGet | none |  | the old settings table is one row per key, no brand column | `SELECT value FROM settings WHERE key = :key` |
 | platform.settingPut | none | yes | the old settings table is one row per key, no brand column | `INSERT INTO settings (key, value) VALUES (:key, :value) ON CONFLICT(key) DO UPDATE SET value = excluded.value` |
+| platform.spendSource | brands |  |  | `SELECT value FROM settings WHERE key = 'spendSource' AND EXISTS (SELECT 1 FROM brand_accounts WHERE {{brands:act_id}} AND act_id IN (:acts))` |
 | production.assetCounts | brand |  |  | `SELECT status, COUNT(*) n FROM p_asset WHERE act_id = {{brand_id}} GROUP BY status` |
 | production.assetDrive | brand |  |  | `SELECT external_id FROM connections WHERE brand_id = {{brand_id}} AND kind = 'drive' ORDER BY is_primary DESC, added_at LIMIT 1` |
 | production.assetFolders | brand |  |  | `SELECT data_json FROM p_br_doc WHERE act_id = {{brand_id}} AND line_id = '' AND key = 'assets'` |

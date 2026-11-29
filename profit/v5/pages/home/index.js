@@ -143,7 +143,10 @@ export function prevWindow({ from, to }) {
 
 /* ---------- live data: shape the answers into the one object the page draws (the sample fixture has the same shape) ---------- */
 const STATUS = { locked: ['good', 'Ready'], draft: ['warn', 'Draft offer'], missing: ['warn', 'No offer yet'] };
-const PLATS = ['meta', 'google', 'tiktok', 'amazon', 'pinterest', 'email'];
+/* Every spend row of the one spend rule (engine numbers/spend.js) is drawn, Other and Extra included, so the rows under
+   By platform add up to the Whole store spend above them. */
+const PLATS = ['meta', 'google', 'tiktok', 'amazon', 'pinterest', 'other', 'extra', 'email'];
+const ROW_LABEL = { pinterest: 'Pinterest', other: 'Other tracked channels', extra: 'Extra ad costs' };
 const DAYKEYS = ['sales', 'spend', 'orders', 'new_orders', 'new_rev', 'ret_rev', 'gross_profit', 'email_rev'];
 
 /** A platform answer (/api/hub/paid?platform=meta|google|tiktok) as a tile feed: { series, prev, pending }. */
@@ -200,7 +203,7 @@ export function shape({ win, cl, prevCl, paid, ov, buy, season, goals, isClient,
 
   const brand = ((paid && paid.brands) || [])[0];
   const prow = brand ? (brand.rows || []) : [];
-  const platforms = brand ? prow.filter(r => PLATS.includes(r.id)).map(r => ({ id: r.id, spend: r.spend ?? null, sales: r.revenue ?? null })) : null;
+  const platforms = brand ? prow.filter(r => PLATS.includes(r.id)).map(r => ({ id: r.id, spend: r.spend ?? null, sales: r.revenue ?? null, ...(ROW_LABEL[r.id] ? { label: ROW_LABEL[r.id] } : {}) })) : null;
   const amz = prow.find(r => r.id === 'amazon');
 
   /* Suggestions waiting on a yes or a no. The worker counts them itself (n_do). Without that, count the rows that
@@ -406,7 +409,7 @@ function platformCard(data, ctx) {
   const mer = t.spend > 0 && ok(t.sales) ? t.sales / t.spend : null, mg = grade(mer, g.mer);
   const total = { total: true, spend: t.spend, sales: t.sales, roas: mer, paidRow: true, grade: mg && [mg[0] === 'bad' ? 'bad' : mg[0] === 'good' ? 'good' : 'warn', mg[1]], fillTone: '' };
   const bar = r => ok(r.roas) && g.mer ? h('span', { class: 'hm-g' + (r.total ? ' hm-total' : '') }, gauge({ value: r.roas, max: g.mer * 1.2, goal: g.mer, tone: r.fillTone, thin: true })) : '';
-  const name = r => r.total ? 'Whole store' : platformChip(r.id);
+  const name = r => r.total ? 'Whole store' : platformChip(r.id, { label: r.label });
   const spend = r => r.paidRow ? money(r.spend, { cur }) : h('span', { class: 'dim' }, 'no ad spend');
   const roasText = r => r.total ? (ok(r.roas) ? h('span', null, dl('MER', 'mer'), ' ' + x(r.roas)) : 'not tracked yet') : r.paidRow ? x(r.roas) : '';
   const stat = r => r.grade ? statusDot(r.grade[0], r.grade[1]) : '';
@@ -424,7 +427,7 @@ function platformCard(data, ctx) {
   }));
   const cell = (label, v) => h('span', null, h('small', null, label), h('b', null, v));
   const narrow = h('div', { class: 'hm-plats' }, [...rows, total].map(r => h('div', { class: r.total ? 'tot' : '' },
-    h('div', { class: 'top' }, r.total ? h('b', null, 'Whole store') : platformChip(r.id), stat(r) || null),
+    h('div', { class: 'top' }, r.total ? h('b', null, 'Whole store') : platformChip(r.id, { label: r.label }), stat(r) || null),
     h('div', { class: 'nums' }, cell('Spend', spend(r)), cell(r.total ? 'Sales' : 'Sales from its ads', money(r.sales, { cur })), cell(r.total ? 'MER' : 'ROAS', r.total ? x(r.roas) : r.paidRow ? x(r.roas) : h('span', { class: 'dim' }, 'none'))),
     bar(r) ? h('div', { class: r.total ? 'hm-total' : '' }, gauge({ value: r.roas, max: g.mer * 1.2, goal: g.mer, tone: r.fillTone, thin: true })) : null)));
   return card({ title: 'By platform', note: rangeWords(ctx, data.range), flush: true, action: link, class: 'hm-byp' },

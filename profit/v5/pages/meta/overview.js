@@ -224,9 +224,11 @@ async function load(ctx) {
   const pv = b.prev || null, pw = prevOf(w);
   return {
     window: { ...w, label: label(w) }, currency: b.currency || 'USD', connected: true, sales_source: salesSource,
-    prev: pv ? { ...pw, revenue: pv.revenue ?? null, spend: pv.sales_spend ?? pv.spend ?? null } : null,
+    prev: pv ? { ...pw, revenue: pv.revenue ?? null, spend: pv.spend ?? null } : null,
     goals: { metric: goals.metric || null, roas: goals.roas || null, cpa: goals.cpa || null, ncpa: goals.ncpa || null },
-    totals: { spend: cur.sales_spend ?? cur.spend, revenue: cur.revenue, roas: cur.roas, purchases: cur.purchases, cpa: cur.cpa, days: series.length || null, lead_spend: cur.lead_spend || null },
+    /* The headline is the whole account's spend (the one spend rule: leads and giveaways included, the same figure as the
+       Meta row on Home); lead spend is a named part of it and ROAS is over the sales campaigns when it is set. */
+    totals: { spend: cur.spend, sales_spend: cur.lead_spend > 0 ? cur.sales_spend ?? null : null, revenue: cur.revenue, roas: cur.roas, purchases: cur.purchases, cpa: cur.cpa, days: series.length || null, lead_spend: cur.lead_spend || null },
     week: weekOut, new_customers: null, series, note: null,
     live: liveCounts, live_error: live && live.error ? live.error : null,
     campaigns, budget_total: campaigns.some(c => ok(c.budget)) ? sum(campaigns, 'budget') : null,
@@ -250,7 +252,8 @@ function figures(d, ctx) {
   const out = [];
   const sd = chg(t.spend, pv && pv.spend);
   out.push(kpi({ label: 'Spend', value: usd(t.spend, cur), href: ctx.href('meta', 'live-now'),
-    sub: [ok(sd) ? [delta(sd, { plain: true, text: updown(sd) }), ' vs ' + pl] : null, ok(t.spend) && t.days ? h('span', { class: 'mo-aday' }, usd(t.spend / t.days, cur) + ' a day') : null],
+    sub: [ok(sd) ? [delta(sd, { plain: true, text: updown(sd) }), ' vs ' + pl] : null, ok(t.spend) && t.days ? h('span', { class: 'mo-aday' }, usd(t.spend / t.days, cur) + ' a day') : null,
+      t.lead_spend > 0 ? h('span', { class: 'mo-aday' }, 'of which leads and giveaways ' + usd(t.lead_spend, cur)) : null],
     window: wl, source: 'Meta', spark: rows.map(r => r.spend), sparkLabels: dates, sparkFormat: v => usd(v, cur) }));
   const rd = chg(t.revenue, pv && pv.revenue);
   const salesTile = kpi({ label: 'Sales from Meta ads', value: noSales ? none : usd(t.revenue, cur), href: ctx.href('meta', 'top-ads'),
@@ -261,7 +264,7 @@ function figures(d, ctx) {
   const rr = roasRead(t.roas, g.roas);
   /* the dot judges the big number above it, for these dates; the last 7 days sit on their own labeled line */
   const roasTile = kpi({ label: def('ROAS', 'roas'), value: noSales ? none : x(t.roas), href: ctx.href('meta', 'top-ads'),
-    sub: noSales ? '' : rr ? statusDot(rr[0], `${rr[1]}, goal ${x(g.roas)}`) : 'No goal set', window: wl, source: noSales ? null : TWS,
+    sub: noSales ? '' : [rr ? statusDot(rr[0], `${rr[1]}, goal ${x(g.roas)}`) : 'No goal set', t.lead_spend > 0 ? h('span', { class: 'mo-aday' }, 'on sales campaigns') : null], window: wl, source: noSales ? null : TWS,
     /* day by day ROAS, the same sparkline as Spend and Sales, so the four tiles read as one row */
     spark: noSales ? null : rows.map(r => r.spend > 0 && ok(r.revenue) ? r.revenue / r.spend : null), sparkLabels: dates, sparkFormat: v => x(v) });
   if (!noSales && ok(wk.roas)) roasTile.append(wkLine('Last 7 days: ', h('b', null, x(wk.roas))));

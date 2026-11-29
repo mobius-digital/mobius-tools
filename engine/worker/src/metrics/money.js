@@ -7,6 +7,7 @@
 // from profit/worker/src/worker.js (SALES_IDS, pick, dayEconomics, sum, totals)
 import { mer, cpa, aov, pct, sum as sumKey } from '../numbers/defs.js';
 import { ruleCosts } from './costs.js';
+import { spendDay, trackerParts, SPEND_METRICS } from '../numbers/spend.js';
 
 export const SALES_IDS = ['netSales', 'totalSales'];
 
@@ -15,7 +16,7 @@ export const TW_METRICS = ['netSales', 'totalSales', 'totalNetTaxes', 'totalShip
   'totalHandlingFees', 'totalOrders', 'ga_adCost', 'blendedAds', 'newCustomerSales', 'rcRevenue', 'totalProductCosts',
   'totalPaymentGatewayCosts', 'newCustomersOrders', 'klaviyoPlacedOrderSales', 'tiktokAdsSpend', 'tiktokSpend',
   'tk_adCost', 'pinterestAdsSpend', 'pinterestSpend', 'pi_adCost', 'totalKlaviyoPlacedOrderTotalPriceCampaigns',
-  'totalKlaviyoPlacedOrderTotalPriceFlows'];
+  'totalKlaviyoPlacedOrderTotalPriceFlows', ...SPEND_METRICS].filter((m, i, all) => all.indexOf(m) === i);
 
 export const pick = (piv, date, ids) => {
   for (const id of ids) { const v = piv[id]?.[date]; if (v != null) return v; }
@@ -35,8 +36,9 @@ function dayCosts(piv, date, sales, orders, rules) {
 }
 
 /** One day of store numbers, or null when the tracker has no sales figure for the day.
- *  Contribution margin = sales minus every variable cost (product, delivery, handling, payment fees, ad spend). */
-export function dayEconomics(piv, meta, date, marginPct, rules) {
+ *  Contribution margin = sales minus every variable cost (product, delivery, handling, payment fees, ad spend).
+ *  Ad spend is the one spend rule (numbers/spend.js): the sum of the platform rows. `spendSource` = the setting. */
+export function dayEconomics(piv, meta, date, marginPct, rules, { spendSource } = {}) {
   const totalSales = pick(piv, date, SALES_IDS);
   if (totalSales == null) return null;
   // Tax is collected for the state, not earned, so it comes off the top.
@@ -48,7 +50,8 @@ export function dayEconomics(piv, meta, date, marginPct, rules) {
   const c = dayCosts(piv, date, sales, orders, rules);
   const mrow = meta[date];
   const gSpend = piv.ga_adCost?.[date] ?? null;
-  const spend = piv.blendedAds?.[date] ?? (mrow || gSpend != null ? (mrow?.spend ?? 0) + (gSpend ?? 0) : null);
+  const sp = spendDay({ ...trackerParts(piv, date), meta_sync: mrow ? mrow.spend : null }, { source: spendSource });
+  const spend = sp.total;
   const rawNew = piv.newCustomerSales?.[date] ?? null;
   const rawRet = piv.rcRevenue?.[date] ?? null;
   const rawSplit = (rawNew ?? 0) + (rawRet ?? 0);
@@ -63,13 +66,14 @@ export function dayEconomics(piv, meta, date, marginPct, rules) {
     ret_rev: newShare != null ? sales * (1 - newShare) : rawRet,
     new_share: newShare,
     cogs: c.cogs, ship_cost: c.shipCost, handling: c.handling, fees: c.fees, gross_profit: grossProfit,
-    meta_spend: mrow?.spend ?? null, google_spend: gSpend,
+    meta_spend: sp.rows[0].spend, google_spend: gSpend,
     mer: spend ? mer(sales, spend) : null,
     amer: newRev != null && spend ? mer(newRev, spend) : null,
     cm: grossProfit != null && spend != null ? grossProfit - spend : null,
     margin: sales > 0 && grossProfit != null ? pct(grossProfit, sales) : null,
   };
   if (c.ov) row.cost_src = c.ov.src;
+  if (sp.state === 'partial') row.spend_state = 'partial';
   return row;
 }
 

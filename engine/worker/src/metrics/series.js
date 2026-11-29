@@ -80,7 +80,7 @@ export function buildSeries(raw, acct, from, to) {
   }
   const rows = [];
   for (let d = from; d <= to; d = addDays(d, 1)) {
-    const row = dayEconomics(piv, meta, d, marginPct, rules);
+    const row = dayEconomics(piv, meta, d, marginPct, rules, { spendSource: raw.spendSource });
     if (row) rows.push(row);
   }
   /* Extra costs marked "counts as ad spend" join spend here, so every number that rests on spend holds them. */

@@ -1,4 +1,5 @@
 import { goalsForAccounts } from './goals.js';
+import { spendDay, trackerParts, sourceOf as spendSourceOf } from '../../../engine/worker/src/numbers/spend.js';
 import { monthGoalsOf, monthPlanned, defaultCovers, DEFAULT_LAST_MONTH } from '../../../engine/worker/src/numbers/goals.js';
 import { dayIn, addDays, monthOf } from '../../../engine/worker/src/platform/time.js';
 import { guardBrands, clientScope, brandsFor } from './brandguard.js';
@@ -551,7 +552,14 @@ const pick = (piv, date, ids) => { for (const id of ids) { const v = piv[id]?.[d
  *  Revenue is Shopify's TOTAL SALES minus sales tax - which is CTC's reported
  *  "Net Sales + Shipping" line. Shipping charged to customers is already inside
  *  Triple Whale's netSales and must never be added again. */
-function dayEconomics(piv, meta, date, marginPct, rules) {
+/* THE ONE SPEND RULE (2026-11-28, backend one truth item 3, engine/worker/src/numbers/spend.js): a day's ad spend is the
+   sum of its platform rows (Meta from the Meta sync, the tracker's other platforms, every other tracked channel, extra
+   ad costs), the same file the engine uses. Setting spendSource = 'tracker' gives back the tracker's blended total. */
+export async function readSpendSource(env) {
+  const row = await env.DB.prepare(`SELECT value FROM settings WHERE key = 'spendSource'`).first().catch(() => null);
+  return spendSourceOf(row && row.value);
+}
+function dayEconomics(piv, meta, date, marginPct, rules, { spendSource } = {}) {
   const totalSales = pick(piv, date, SALES_IDS);   // Shopify TOTAL SALES (incl. shipping + tax)
   if (totalSales == null) return null;
   // Tax is collected for the state, not earned, so it comes off the top. Defaults
@@ -570,7 +578,8 @@ function dayEconomics(piv, meta, date, marginPct, rules) {
   const shipCost = ov && ov.shipping != null ? ov.shipping : twShip;
   const mrow = meta[date];
   const gSpend = piv.ga_adCost?.[date] ?? null;
-  const spend = piv.blendedAds?.[date] ?? (mrow || gSpend != null ? (mrow?.spend ?? 0) + (gSpend ?? 0) : null);
+  const sp = spendDay({ ...trackerParts(piv, date), meta_sync: mrow ? mrow.spend : null }, { source: spendSource });
+  const spend = sp.total;
   const rawNew = piv.newCustomerSales?.[date] ?? null;
   const rawRet = piv.rcRevenue?.[date] ?? null;
   const rawSplit = (rawNew ?? 0) + (rawRet ?? 0);
@@ -593,13 +602,14 @@ function dayEconomics(piv, meta, date, marginPct, rules) {
     ret_rev: newShare != null ? sales * (1 - newShare) : rawRet,
     new_share: newShare,
     cogs, ship_cost: shipCost, handling, fees, gross_profit: grossProfit,
-    meta_spend: mrow?.spend ?? null, google_spend: gSpend,
+    meta_spend: sp.rows[0].spend, google_spend: gSpend,
     mer: spend ? sales / spend : null,
     amer: newRev != null && spend ? newRev / spend : null,
     cm: grossProfit != null && spend != null ? grossProfit - spend : null,
     margin: sales > 0 && grossProfit != null ? grossProfit / sales : null,
   };
   if (ov) row.cost_src = ov.src;
+  if (sp.state === 'partial') row.spend_state = 'partial';
   return row;
 }
 
@@ -609,6 +619,7 @@ async function seriesFor(env, acct, from, to) {
     `SELECT date, SUM(spend) AS spend FROM daily_insights WHERE act_id IN ${metaOf(1)} AND date BETWEEN ?2 AND ?3 GROUP BY date`,
   ).bind(acct.act_id, from, to).all();
   const meta = Object.fromEntries(metaRows.map(r => [r.date, r]));
+  const spendSource = await readSpendSource(env);
   const marginPct = marginOverride(acct, monthOf(to));
   let ship = shippingMode(piv);              // diagnostic only - see shippingMode()
   const rules = (await loadCostRules(env, [acct.act_id]).catch(() => ({})))[acct.act_id] || [];
@@ -616,7 +627,7 @@ async function seriesFor(env, acct, from, to) {
   if (ship.mode === 'uncosted' && rules.length && shippingRuled(rules, from, to)) ship = { ...ship, mode: 'measured', source: 'locus', note: 'shipping cost comes from the rule set in Locus' };
   const rows = [];
   for (let d = from; d <= to; d = addDays(d, 1)) {
-    const row = dayEconomics(piv, meta, d, marginPct, rules);
+    const row = dayEconomics(piv, meta, d, marginPct, rules, { spendSource });
     if (row) rows.push(row);
   }
   /* Custom expenses marked "counts as ad spend" (expenses.js, 2026-10-10) join blended spend here, so MER, aMER,
@@ -827,9 +838,10 @@ async function seriesRaw(env, acct, from, to) {
   const meta = Object.fromEntries(metaRows.map(r => [r.date, r]));
   /* The cost check grades the costs profit actually uses, so a brand's own rules ride along here too. */
   const rules = (await loadCostRules(env, [acct.act_id]).catch(() => ({})))[acct.act_id] || [];
+  const spendSource = await readSpendSource(env);
   const rows = [];
   for (let d = from; d <= to; d = addDays(d, 1)) {
-    const row = dayEconomics(piv, meta, d, null, rules);
+    const row = dayEconomics(piv, meta, d, null, rules, { spendSource });
     if (row) rows.push(row);
   }
   return rows;

@@ -31,6 +31,8 @@ import { metaOf } from './brandids.js';
 import { rulesFor, goalOf, LEAD_CPL } from './brand.js';
 import { storeSwitchMany, markSource, sourceOf, storeTag, SHOP_METRICS } from './storesource.js';
 import { memo } from './memo.js';
+import { spendInputs, spendOfBrand } from './spend.js';
+import { SPEND_METRICS, SALES_IDS as SPEND_SALES_IDS, windowOfDays, spendCheck } from '../../../engine/worker/src/numbers/spend.js';
 /* Speed (2026-10-26): the buyer's list is built once for a page that asks for /api/hub/kept and /api/hub/today at the
    same moment (in-flight calls share, then 20 seconds), and the Agency view's command answer is kept 3 minutes. Keys
    are the exact brand list asked for, and a write clears both (memo.js). The answers are unchanged. */
@@ -1029,8 +1031,10 @@ async function allChannelsMany(env, ctx, accts, w, model) {
   const acts = accts.map(a => a.act_id);
   const lo = w.pf && w.pf < w.from ? w.pf : w.from;
   const meta = await metaMany(env, accts, w, model, ctx);
-  const ids = [...new Set([...Object.values(TW_PLAT.google).flat(), ...Object.values(TW_PLAT.tiktok).flat(), 'pinterestSpend', 'pinterestAdsSpend', 'pi_adCost', 'amazonAds', 'amazonAdsConversionValue', 'klaviyoPlacedOrderSales', 'totalKlaviyoPlacedOrderTotalPriceCampaigns', 'totalKlaviyoPlacedOrderTotalPriceFlows', 'blendedAds', 'netSales', 'totalNetTaxes', 'newCustomersOrders', 'fb_ads_spend'])];
+  const ids = [...new Set([...Object.values(TW_PLAT.google).flat(), ...Object.values(TW_PLAT.tiktok).flat(), 'pinterestSpend', 'pinterestAdsSpend', 'pi_adCost', 'amazonAds', 'amazonAdsConversionValue', 'klaviyoPlacedOrderSales', 'totalKlaviyoPlacedOrderTotalPriceCampaigns', 'totalKlaviyoPlacedOrderTotalPriceFlows', 'blendedAds', 'netSales', 'totalNetTaxes', 'newCustomersOrders', 'fb_ads_spend', 'totalOrders', ...SPEND_SALES_IDS, ...SPEND_METRICS])];
   const pivs = await twPivotMany(env, acts, lo, w.to, ids);
+  /* The one spend rule (engine numbers/spend.js): rows and total from the same days, the same as the engine. */
+  const inputs = await spendInputs(env, acts, lo, w.to);
   const m = model === 'platform' ? 'lastPlatformClick' : model;
   const atG = await attrMany(env, acts, lo, w.to, m, 'google');
   const atT = await attrMany(env, acts, lo, w.to, m, 'tiktok');
@@ -1041,7 +1045,9 @@ async function allChannelsMany(env, ctx, accts, w, model) {
     const piv = pivs[a.act_id] || {};
     const g = twPlatformFrom(ctx, a, w, model, TW_PLAT.google, piv, atG[a.act_id] || {});
     const t = twPlatformFrom(ctx, a, w, model, TW_PLAT.tiktok, piv, atT[a.act_id] || {});
-    return channelRows(ctx, a, w, meta[i], g, t, piv, ncBy[a.act_id] || {});
+    const days = spendOfBrand(inputs, a.act_id, piv, lo, w.to).byDate;
+    const sp = { byDate: days, cur: windowOfDays(days, w.from, w.to), prev: w.pf ? windowOfDays(days, w.pf, w.pt) : null };
+    return channelRows(ctx, a, w, meta[i], g, t, piv, ncBy[a.act_id] || {}, sp);
   });
 }
 async function storeMany(env, ctx, accts, w) {
@@ -1094,26 +1100,32 @@ function twPlatformFrom(ctx, a, w, model, P, piv, byDate, goal = null) {
 }
 
 /* ---------- Paid > All channels ---------- */
-function channelRows(ctx, a, w, meta, g, t, piv, ncBy) {
+/* Spend on every row is the one spend rule (engine numbers/spend.js, 2026-11-28): Meta from the Meta sync at account level,
+   the tracker's other platforms, every other tracked channel and the extra ad costs, so the rows add up to blended_spend,
+   the same total Home shows. `sp` = { byDate, cur, prev } from spendOfBrand. */
+function channelRows(ctx, a, w, meta, g, t, piv, ncBy, sp) {
+  const sIn = (win, id) => (win ? (win.rows.find(r => r.id === id) || {}).spend ?? null : null);
   const rng = (from, to) => ({
-    pin: sumM(piv, 'pinterestSpend', from, to) ?? sumM(piv, 'pinterestAdsSpend', from, to) ?? sumM(piv, 'pi_adCost', from, to),
-    amzSpend: sumM(piv, 'amazonAds', from, to), amzRev: sumM(piv, 'amazonAdsConversionValue', from, to),
+    amzRev: sumM(piv, 'amazonAdsConversionValue', from, to),
     email: sumM(piv, 'klaviyoPlacedOrderSales', from, to), camp: sumM(piv, 'totalKlaviyoPlacedOrderTotalPriceCampaigns', from, to), flows: sumM(piv, 'totalKlaviyoPlacedOrderTotalPriceFlows', from, to),
-    blended: sumM(piv, 'blendedAds', from, to), revenue: (sumM(piv, 'netSales', from, to) ?? 0) - (sumM(piv, 'totalNetTaxes', from, to) ?? 0), nc: sumM(piv, 'newCustomersOrders', from, to),
+    revenue: (sumM(piv, 'netSales', from, to) ?? 0) - (sumM(piv, 'totalNetTaxes', from, to) ?? 0), nc: sumM(piv, 'newCustomersOrders', from, to),
   });
   const cr = rng(w.from, w.to), pr = w.pf ? rng(w.pf, w.pt) : null;
   const rows = [
-    { id: 'meta', label: 'Meta', spend: meta.cur.spend, revenue: meta.cur.revenue, purchases: meta.cur.purchases, platform_revenue: meta.cur.platform_revenue, prev_revenue: meta.prev?.revenue ?? null, prev_spend: meta.prev?.spend ?? null, nc: ncBy.meta || 0 },
-    { id: 'google', label: 'Google', spend: g.cur.spend, revenue: g.cur.revenue, purchases: g.cur.purchases, platform_revenue: g.cur.platform_revenue, prev_revenue: g.prev?.revenue ?? null, prev_spend: g.prev?.spend ?? null, nc: ncBy.google || 0 },
-    { id: 'tiktok', label: 'TikTok', spend: t.cur.spend, revenue: t.cur.revenue, purchases: t.cur.purchases, platform_revenue: t.cur.platform_revenue, prev_revenue: t.prev?.revenue ?? null, prev_spend: t.prev?.spend ?? null, nc: ncBy.tiktok || 0 },
-    { id: 'pinterest', label: 'Pinterest', spend: cr.pin, revenue: null, purchases: null, platform_revenue: null, prev_revenue: null, prev_spend: pr?.pin ?? null, nc: ncBy.pinterest || 0 },
-    { id: 'amazon', label: 'Amazon ads', spend: cr.amzSpend, revenue: cr.amzRev, purchases: null, platform_revenue: null, prev_revenue: pr?.amzRev ?? null, prev_spend: pr?.amzSpend ?? null, nc: 0 },
+    { id: 'meta', label: 'Meta', spend: sIn(sp.cur, 'meta'), revenue: meta.cur.revenue, purchases: meta.cur.purchases, platform_revenue: meta.cur.platform_revenue, prev_revenue: meta.prev?.revenue ?? null, prev_spend: sIn(sp.prev, 'meta'), nc: ncBy.meta || 0 },
+    { id: 'google', label: 'Google', spend: sIn(sp.cur, 'google'), revenue: g.cur.revenue, purchases: g.cur.purchases, platform_revenue: g.cur.platform_revenue, prev_revenue: g.prev?.revenue ?? null, prev_spend: sIn(sp.prev, 'google'), nc: ncBy.google || 0 },
+    { id: 'tiktok', label: 'TikTok', spend: sIn(sp.cur, 'tiktok'), revenue: t.cur.revenue, purchases: t.cur.purchases, platform_revenue: t.cur.platform_revenue, prev_revenue: t.prev?.revenue ?? null, prev_spend: sIn(sp.prev, 'tiktok'), nc: ncBy.tiktok || 0 },
+    { id: 'pinterest', label: 'Pinterest', spend: sIn(sp.cur, 'pinterest'), revenue: null, purchases: null, platform_revenue: null, prev_revenue: null, prev_spend: sIn(sp.prev, 'pinterest'), nc: ncBy.pinterest || 0 },
+    { id: 'amazon', label: 'Amazon ads', spend: sIn(sp.cur, 'amazon'), revenue: cr.amzRev, purchases: null, platform_revenue: null, prev_revenue: pr?.amzRev ?? null, prev_spend: sIn(sp.prev, 'amazon'), nc: 0 },
+    { id: 'other', label: 'Other tracked channels', spend: sIn(sp.cur, 'other'), revenue: null, purchases: null, platform_revenue: null, prev_revenue: null, prev_spend: sIn(sp.prev, 'other'), nc: 0 },
+    { id: 'extra', label: 'Extra ad costs (added by hand)', spend: sIn(sp.cur, 'extra'), revenue: null, purchases: null, platform_revenue: null, prev_revenue: null, prev_spend: sIn(sp.prev, 'extra'), nc: 0 },
     { id: 'email', label: 'Email and SMS', spend: null, revenue: cr.email, purchases: null, platform_revenue: null, prev_revenue: pr?.email ?? null, prev_spend: null, campaigns: cr.camp, flows: cr.flows, nc: ncBy.klaviyo || 0 },
   ].filter(r => (r.spend || 0) > 0 || (r.revenue || 0) > 0);
   const credited = rows.reduce((s, r) => s + (r.revenue || 0), 0);
   rows.push({ id: 'rest', label: 'Everything else', spend: null, revenue: Math.max(0, cr.revenue - credited), purchases: null, platform_revenue: null, prev_revenue: null, prev_spend: null, nc: ncBy.organic || 0 });
-  /* Daily spend per platform, for the stacked chart (Meta's own spend as Triple Whale carries it). */
-  const mBy = piv.fb_ads_spend || {};
+  /* Daily spend per platform, for the stacked chart (Meta from the spend rule, the same figure as the Meta row). */
+  const mBy = Object.fromEntries(Object.entries(sp.byDate).map(([d, x]) => [d, x.rows[0].spend]));
+  const totalOn = d => (sp.byDate[d] ? sp.byDate[d].total : null);
   const gBy = Object.fromEntries(g.series.map(x => [x.date, x.spend])), tBy = Object.fromEntries(t.series.map(x => [x.date, x.spend]));
   /* Per day, the blended view (2026-10-09, All channels draws the same tiles and chart as Home): store revenue and
      blended spend from Triple Whale, and the paid platforms' credited purchases, spend, impressions and clicks
@@ -1122,11 +1134,12 @@ function channelRows(ctx, a, w, meta, g, t, piv, ncBy) {
   const at = (list) => Object.fromEntries((list || []).map(x => [x.date, x]));
   const mS = at(meta.series), gS = at(g.series), tS = at(t.series), mP = at(meta.prev_series), gP = at(g.prev_series), tP = at(t.prev_series);
   const paidOf = (d, A, B, C) => { const x = [A[d], B[d], C[d]].filter(Boolean); const s = k => x.reduce((y, r) => y + num(r[k]), 0); return { purchases: s('purchases'), paid_spend: s('spend'), impressions: s('impressions'), clicks: s('clicks') }; };
-  const series = dates(w.from, w.to, ctx.addDays).map(d => ({ date: d, meta: num(mBy[d]), google: num(gBy[d]), tiktok: num(tBy[d]), revenue: day(piv, d), spend: piv.blendedAds?.[d] ?? null, ...paidOf(d, mS, gS, tS) }));
-  const prev_series = w.pf ? dates(w.pf, w.pt, ctx.addDays).map(d => ({ date: d, revenue: day(piv, d), spend: piv.blendedAds?.[d] ?? null, ...paidOf(d, mP, gP, tP) })) : [];
+  const series = dates(w.from, w.to, ctx.addDays).map(d => ({ date: d, meta: num(mBy[d]), google: num(gBy[d]), tiktok: num(tBy[d]), revenue: day(piv, d), spend: totalOn(d), ...paidOf(d, mS, gS, tS) }));
+  const prev_series = w.pf ? dates(w.pf, w.pt, ctx.addDays).map(d => ({ date: d, revenue: day(piv, d), spend: totalOn(d), ...paidOf(d, mP, gP, tP) })) : [];
   const paid = (m, gg, tt) => { const x = [m, gg, tt].filter(Boolean); const s = k => x.reduce((y, r) => y + num(r[k]), 0); const pend = x.some(r => r.attr_pending);
     return { spend: s('spend'), purchases: pend ? null : s('purchases'), impressions: s('impressions'), clicks: s('clicks'), attr_pending: pend || undefined }; };
-  return { act_id: a.act_id, name: a.name, currency: a.currency, revenue: cr.revenue, blended_spend: cr.blended, prev_revenue: pr ? pr.revenue : null, prev_blended: pr ? pr.blended : null, new_orders: cr.nc, rows, series, prev_series,
+  return { act_id: a.act_id, name: a.name, currency: a.currency, revenue: cr.revenue, blended_spend: sp.cur.total, prev_revenue: pr ? pr.revenue : null, prev_blended: sp.prev ? sp.prev.total : null, new_orders: cr.nc,
+    spend_check: spendCheck(sp.cur), rows, series, prev_series,
     paid: paid(meta.cur, g.cur, t.cur), prev_paid: w.pf ? paid(meta.prev, g.prev, t.prev) : null };
 }
 

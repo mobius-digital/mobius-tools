@@ -8,7 +8,10 @@
 export const ATTR_MODEL = 'lastPlatformClick';
 /** The paid platforms, in the order the page lists them. Email and Amazon are not ad platforms. */
 export const PAID = ['meta', 'google', 'tiktok', 'pinterest'];
-const NAME = { meta: 'Meta', google: 'Google', tiktok: 'TikTok', pinterest: 'Pinterest' };
+/** Spend rows of the one spend rule (engine numbers/spend.js) that carry no sales: listed after the platforms, spend
+    only, so a report's rows add up to its spend total when the report holds them. */
+export const SPEND_ONLY = ['other', 'extra'];
+const NAME = { meta: 'Meta', google: 'Google', tiktok: 'TikTok', pinterest: 'Pinterest', other: 'Other tracked channels', extra: 'Extra ad costs' };
 
 /** One row per paid platform that spent in the period:
     { id, label, spend, sales, roas, low, waiting, note }
@@ -17,7 +20,12 @@ const NAME = { meta: 'Meta', google: 'Google', tiktok: 'TikTok', pinterest: 'Pin
 export function platformRows(data) {
   const out = [];
   for (const c of (data && data.channels) || []) {
-    if (!PAID.includes(c.id) || !c.cur || !(c.cur.spend > 0)) continue;
+    if (!c || !c.cur || !(c.cur.spend > 0)) continue;
+    if (SPEND_ONLY.includes(c.id)) {
+      out.push({ id: c.id, label: c.label || NAME[c.id], spend: c.cur.spend, sales: null, roas: null, low: false, waiting: true, note: 'spend only' });
+      continue;
+    }
+    if (!PAID.includes(c.id)) continue;
     const cur = c.cur;
     /* Only Meta and Google are re-credited by Triple Whale (source 'Triple Whale'). An older report that kept the
        platform's own figure ('Meta-reported', 'Google-reported') and TikTok / Pinterest (platform figures, no source)
@@ -32,7 +40,8 @@ export function platformRows(data) {
       low: !waiting && !!cur.low_signal, waiting, note: waiting ? note : null,
     });
   }
-  return out.sort((a, b) => PAID.indexOf(a.id) - PAID.indexOf(b.id));
+  const order = [...PAID, ...SPEND_ONLY];
+  return out.sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id));
 }
 
 /** Amazon's line when the report carries one: { sales, orders } or null. */

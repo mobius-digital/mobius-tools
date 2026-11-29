@@ -1,5 +1,6 @@
 import { dayIn, clockIn, addDays, instantRange, TEAM_TZ } from '../../../engine/worker/src/platform/time.js';
 import { useFetch as tiktokFetch, tiktokStatus, tiktokStart, tiktokCallback, tiktokReport, setTiktokLink } from './tiktok.js';
+import { daySpend } from '../../../engine/worker/src/numbers/spend.js';
 import { useFetch as assetsFetch, syncAssets, tagAssets, listAssets, assetsTick, assetFile, removeLook, tagBacklog } from './assets.js';
 import { guardBrands, brandsFor, openIdsFor, clientScope, isClientEmail } from './brandguard.js';
 import { handleCommand } from './command.js';
@@ -2030,7 +2031,7 @@ async function suggestGoals(env, acct) {
   const from = addDays(today, -28);
   const { results } = await env.DB.prepare(
     `SELECT date, metric, value FROM tw_daily WHERE act_id = ?1 AND date >= ?2 AND date < ?3
-     AND metric IN ('netSales','totalSales','newCustomerSales','blendedAds','ga_adCost','grossProfit','totalProductCosts','totalPaymentGatewayCosts','totalNetTaxes')`,
+     AND metric IN ('netSales','totalSales','newCustomerSales','blendedAds','fb_ads_spend','ga_adCost','grossProfit','totalProductCosts','totalPaymentGatewayCosts','totalNetTaxes')`,
   ).bind(acct.act_id, from, today).all();
   const piv = {};
   for (const r of results) (piv[r.metric] ??= {})[r.date] = r.value;
@@ -2047,7 +2048,7 @@ async function suggestGoals(env, acct) {
     // a goal set here is measured against a different number for the rest of the month.
     const s = (piv.netSales?.[d] ?? piv.totalSales?.[d] ?? 0) - (piv.totalNetTaxes?.[d] ?? 0);
     sales += s;
-    spend += piv.blendedAds?.[d] ?? ((metaBy[d] ?? 0) + (piv.ga_adCost?.[d] ?? 0));
+    spend += daySpend(piv, d, metaBy[d] ?? null).total ?? 0;   // the one spend rule (engine numbers/spend.js)
     newRev += piv.newCustomerSales?.[d] ?? 0;
     const gp = piv.grossProfit?.[d] ?? (piv.totalProductCosts?.[d] != null ? s - piv.totalProductCosts[d] - (piv.totalPaymentGatewayCosts?.[d] ?? 0) : null);
     if (gp != null && s > 0) { marginNum += gp; marginDen += s; }
@@ -2161,23 +2162,18 @@ const DROPOUT_FLOOR = 10;
  *  (its blended total minus its own Meta row) and put Meta's real figure back
  *  in place. Verified against 2026-09-03: Lucky rebuilt to $1,277 against
  *  $1,276 actually spent across Meta, Google and Vibe. */
+/*  2026-11-28 (backend one truth item 3): the total is now the ONE SPEND RULE (engine/worker/src/numbers/spend.js),
+    the same file Home and Paid > All channels use: Meta's own sync figure whenever there is one, plus every other
+    platform Triple Whale reports (its blended total minus its own Meta row). The rebuild above is now every day's
+    rule, not only a day Triple Whale's Meta row looks broken. `source` still says which case the day was. */
 function spendFor(piv, date, metaApi) {
   const blended = piv.blendedAds?.[date] ?? null;
   const twMeta = piv.fb_ads_spend?.[date] ?? null;
-  const google = piv.ga_adCost?.[date] ?? null;
   const witnessed = metaApi != null && metaApi > META_WITNESS_FLOOR;
   const metaMissing = witnessed && (twMeta == null || twMeta < metaApi * META_WITNESS_TOL);
-  if (metaMissing) {
-    const others = blended != null
-      ? Math.max(0, blended - (twMeta ?? 0))     // every platform TW still reports
-      : (google ?? 0);
-    return { spend: metaApi + others, source: 'rebuilt', tw_blended: blended, tw_meta: twMeta, meta_api: metaApi };
-  }
-  if (blended != null) return { spend: blended, source: 'triple_whale', tw_blended: blended, tw_meta: twMeta, meta_api: metaApi };
-  // No TW row at all - the pre-existing fallback, kept so a brand mid-backfill
-  // still reports something.
-  const parts = metaApi != null || google != null ? (metaApi ?? 0) + (google ?? 0) : null;
-  return { spend: parts, source: parts == null ? 'none' : 'platforms', tw_blended: null, tw_meta: twMeta, meta_api: metaApi };
+  const spend = daySpend(piv, date, metaApi).total;
+  const source = metaMissing ? 'rebuilt' : blended != null ? 'triple_whale' : spend == null ? 'none' : 'platforms';
+  return { spend, source, tw_blended: blended, tw_meta: twMeta, meta_api: metaApi };
 }
 
 /** Median of a platform's last 14 days, as the baseline a dropout is judged against.
@@ -2457,7 +2453,6 @@ async function briefData(env, acct, upTo) {
     const shipCost = ov && ov.shipping != null ? ov.shipping : (piv.totalShippingCosts?.[date] ?? 0);
     const mrow = meta[date];
     const gSpend = piv.ga_adCost?.[date] ?? null;
-    const blended = piv.blendedAds?.[date] ?? null;
     // TW reports new/returning on the Order-Revenue basis (incl. tax) while our headline
     // Net Sales excludes it, so the raw split doesn't add up to the headline. Keep the
     // measured NEW-CUSTOMER SHARE and rebase it onto Net Sales so the report reconciles.
