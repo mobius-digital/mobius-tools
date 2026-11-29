@@ -1,0 +1,261 @@
+{
+ "as_of": "2026-11-28T13:05:00Z",
+ "today": "2026-11-28",
+ "currency": "USD",
+ "rows": [
+  {
+   "act_id": "brand_northlake_golf",
+   "brand": "Northlake Golf",
+   "currency": "USD",
+   "platform": "meta",
+   "key": "bl_nl_1",
+   "kind": "cut",
+   "level": "ad",
+   "ad_id": "ad_nl_103",
+   "name": "Driver drop | UGC",
+   "adset": "Black Friday | New people",
+   "adset_id": "as_nl_np",
+   "campaign": "BFCM 2026",
+   "campaign_id": "cmp_nl_bfcm",
+   "metric": "roas",
+   "roas": 1.5,
+   "goal_roas": 2.5,
+   "spend": 1400,
+   "results": 24,
+   "rule": "Spent 3x the goal cost at under the goal ROAS",
+   "card": {
+    "kind": "cut",
+    "level": "ad",
+    "do": "Turn off",
+    "object": "Driver drop | UGC",
+    "because": "Spent $1,400 in 7 days at 1.50x, under the 2.5x goal ROAS.",
+    "facts": [
+     {
+      "l": "Spend, 7 days",
+      "v": "$1,400"
+     },
+     {
+      "l": "ROAS",
+      "v": "1.50x",
+      "bad": true
+     },
+     {
+      "l": "Sales",
+      "v": "24"
+     }
+    ]
+   }
+  },
+  {
+   "act_id": "brand_northlake_golf",
+   "brand": "Northlake Golf",
+   "currency": "USD",
+   "platform": "meta",
+   "key": "bl_nl_2",
+   "kind": "cut",
+   "level": "adset",
+   "adset_id": "as_nl_np",
+   "name": "Black Friday | New people",
+   "campaign": "BFCM 2026",
+   "campaign_id": "cmp_nl_bfcm",
+   "metric": "roas",
+   "roas": 2.12,
+   "goal_roas": 2.2,
+   "spend": 9900,
+   "results": 231,
+   "rule": "Ad set ROAS under the goal for 7 days",
+   "card": {
+    "kind": "cut",
+    "level": "adset",
+    "do": "Turn off",
+    "object": "Black Friday | New people",
+    "because": "ROAS 2.12x in 7 days, under the 2.2x Meta goal.",
+    "facts": [
+     {
+      "l": "Spend, 7 days",
+      "v": "$9,900"
+     },
+     {
+      "l": "ROAS",
+      "v": "2.12x",
+      "bad": true
+     }
+    ]
+   }
+  },
+  {
+   "act_id": "brand_northlake_golf",
+   "brand": "Northlake Golf",
+   "currency": "USD",
+   "platform": "meta",
+   "key": "bl_nl_3",
+   "kind": "raise",
+   "level": "campaign",
+   "campaign_id": "cmp_nl_bfcm",
+   "name": "BFCM 2026",
+   "metric": "roas",
+   "roas": 2.67,
+   "goal_roas": 2.2,
+   "spend": 13200,
+   "results": 391,
+   "budget": 1500,
+   "suggested_budget": 1875,
+   "rule": "3+ sales on goal and ROAS over the goal",
+   "ai": {
+    "verdict": "keep",
+    "why": "Past buyers carries this campaign at 4.5x; the raise mostly feeds New people, so watch it tonight.",
+    "checked": null
+   },
+   "card": {
+    "kind": "raise",
+    "level": "campaign",
+    "do": "Raise budget to $1,875/day",
+    "object": "BFCM 2026",
+    "because": "ROAS 2.67x over 7 days, over the 2.2x Meta goal, on 391 sales.",
+    "facts": [
+     {
+      "l": "ROAS",
+      "v": "2.67x",
+      "good": true
+     },
+     {
+      "l": "Budget",
+      "v": "$1,500/day"
+     }
+    ]
+   }
+  },
+  {
+   "act_id": "brand_northlake_golf",
+   "brand": "Northlake Golf",
+   "currency": "USD",
+   "platform": "meta",
+   "key": "bl_nl_4",
+   "kind": "cut",
+   "level": "ad",
+   "ad_id": "ad_nl_122",
+   "name": "Wedge | Carousel",
+   "adset": "Wedges | Broad",
+   "adset_id": "as_nl_wb",
+   "campaign": "Evergreen | CBO",
+   "metric": "roas",
+   "roas": 0.9,
+   "goal_roas": 2.2,
+   "spend": 40,
+   "results": 0,
+   "rule": "No sales yet",
+   "card": {
+    "kind": "cut",
+    "level": "ad",
+    "do": "Turn off",
+    "object": "Wedge | Carousel",
+    "because": "No sales on $40 after 2 days.",
+    "facts": [
+     {
+      "l": "Spend",
+      "v": "$40"
+     },
+     {
+      "l": "Days live",
+      "v": "2"
+     }
+    ]
+   }
+  },
+  {
+   "act_id": "brand_northlake_golf",
+   "brand": "Northlake Golf",
+   "currency": "USD",
+   "platform": "meta",
+   "key": "bl_nl_5",
+   "kind": "min_spend",
+   "level": "adset",
+   "adset_id": "as_nl_pb",
+   "name": "Black Friday | Past buyers",
+   "metric": "roas",
+   "spend": 3300,
+   "results": 160,
+   "rule": "Set not spending",
+   "card": {
+    "kind": "tidy",
+    "level": "adset",
+    "do": "Add a $50 minimum",
+    "object": "Black Friday | Past buyers",
+    "because": "The set spends under its share.",
+    "facts": []
+   }
+  },
+  {
+   "act_id": "brand_northlake_golf",
+   "brand": "Northlake Golf",
+   "currency": "USD",
+   "platform": "meta",
+   "key": "bl_nl_6",
+   "kind": "ai",
+   "level": "ad",
+   "ad_id": "ad_nl_131",
+   "name": "Putter | Static",
+   "adset": "Putters | Broad",
+   "adset_id": "as_nl_pt",
+   "campaign": "Evergreen | CBO",
+   "spend": 1300,
+   "results": 34,
+   "card": {
+    "kind": "refresh",
+    "level": "ad",
+    "do": "Make new ads",
+    "object": "Putter | Static",
+    "because": "Click rate fell from 1.4% to 1.1% while frequency rose to 3.2.",
+    "facts": [
+     {
+      "l": "Click rate",
+      "v": "1.1%",
+      "bad": true
+     },
+     {
+      "l": "Frequency",
+      "v": "3.2"
+     }
+    ]
+   },
+   "ai_type": "other",
+   "from": "morning read",
+   "why": "Click rate fell from 1.4% to 1.1% while frequency rose to 3.2."
+  },
+  {
+   "act_id": "brand_summit_sticks",
+   "brand": "Summit Sticks",
+   "currency": "USD",
+   "platform": "meta",
+   "key": "bl_ss_1",
+   "kind": "raise",
+   "level": "campaign",
+   "campaign_id": "cmp_ss_bf",
+   "name": "Black Friday | Sticks",
+   "metric": "roas",
+   "roas": 3.4,
+   "goal_roas": 3,
+   "spend": 2100,
+   "results": 70,
+   "budget": 300,
+   "suggested_budget": 375,
+   "rule": "3+ sales on goal and ROAS over the goal",
+   "card": {
+    "kind": "raise",
+    "level": "campaign",
+    "do": "Raise budget to $375/day",
+    "object": "Black Friday | Sticks",
+    "because": "ROAS 3.40x over 7 days, over the 3.0x goal.",
+    "facts": [
+     {
+      "l": "ROAS",
+      "v": "3.40x",
+      "good": true
+     }
+    ]
+   }
+  }
+ ],
+ "quiet": [],
+ "notes": []
+}

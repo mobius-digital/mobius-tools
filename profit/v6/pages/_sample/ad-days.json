@@ -1,0 +1,56 @@
+{
+ "act_id": "brand_northlake_golf",
+ "model": "lastPlatformClick",
+ "ad": "ad_nl_101",
+ "days": [
+  {
+   "date": "2026-11-21",
+   "spend": 663,
+   "revenue": 1324.97,
+   "purchases": 15,
+   "attr_pending": false
+  },
+  {
+   "date": "2026-11-22",
+   "spend": 741,
+   "revenue": 1480.85,
+   "purchases": 17,
+   "attr_pending": false
+  },
+  {
+   "date": "2026-11-23",
+   "spend": 639,
+   "revenue": 1278.21,
+   "purchases": 14,
+   "attr_pending": false
+  },
+  {
+   "date": "2026-11-24",
+   "spend": 818,
+   "revenue": 1636.72,
+   "purchases": 17,
+   "attr_pending": false
+  },
+  {
+   "date": "2026-11-25",
+   "spend": 857,
+   "revenue": 1714.66,
+   "purchases": 18,
+   "attr_pending": false
+  },
+  {
+   "date": "2026-11-26",
+   "spend": 974,
+   "revenue": 1948.48,
+   "purchases": 21,
+   "attr_pending": false
+  },
+  {
+   "date": "2026-11-27",
+   "spend": 1208,
+   "revenue": 2416.11,
+   "purchases": 26,
+   "attr_pending": false
+  }
+ ]
+}

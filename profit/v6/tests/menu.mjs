@@ -1,0 +1,94 @@
+// node tests/menu.mjs (from profit/v6). The menu by area: the same brand menu for every role, agency extras for
+// the team, Sale day only on a peak day, Ads tabs per connected platform, the ad account list.
+import assert from 'node:assert/strict';
+import { useFixtures, ok, done, NL, CK, NOW } from './_fixtures.mjs';
+import { menuFor, lineOf, canOpen, checkPeak, peakOn, setPeak, accountsFor, HIDDEN_IDS } from '../menu.js';
+import { session } from '../session.js';
+import { readFileSync } from 'node:fs';
+import { TOP } from '../menu.js';
+
+await useFixtures();
+const nl = () => session().brands.find(b => b.id === NL);
+const ck = () => session().brands.find(b => b.id === CK);
+const ids = (view, role, o) => menuFor(view, role, o).map(g => ({ group: g.group, lines: g.lines.map(l => l.id) }));
+const AREAS = ['home', 'ads', 'creative', 'store', 'customers', 'plan', 'reports', 'changes'];
+
+await ok('the brand menu is the areas, in order', () => {
+  const m = ids('brand', 'owner', { brand: ck() });
+  assert.deepEqual(m[0], { group: null, lines: AREAS });
+});
+await ok('a client gets the same brand menu, and no agency group', () => {
+  const m = ids('brand', 'client', { brand: ck() });
+  assert.deepEqual(m, [{ group: null, lines: AREAS }]);
+});
+await ok('the team and owner add the agency group; Money is the owner only', () => {
+  const team = ids('brand', 'team', { brand: ck() }).find(g => g.group === 'Agency');
+  assert.deepEqual(team.lines, ['all-brands', 'team', 'clients', 'approvals']);
+  const owner = ids('brand', 'owner', { brand: ck() }).find(g => g.group === 'Agency');
+  assert.deepEqual(owner.lines, ['all-brands', 'team', 'money', 'clients', 'approvals']);
+  assert.ok(menuFor('brand', 'owner').flatMap(g => g.lines).filter(l => l.view === 'agency').length === 5);
+});
+await ok('the agency view lists the agency lines; a client never gets it', () => {
+  assert.deepEqual(ids('agency', 'team')[0].lines, ['all-brands', 'team', 'clients', 'approvals']);
+  assert.deepEqual(ids('agency', 'client')[0].lines, AREAS);
+});
+await ok('the preview pages are the owner only', () => {
+  assert.ok(ids('brand', 'owner').some(g => g.group === 'Preview'));
+  assert.ok(!ids('brand', 'team').some(g => g.group === 'Preview'));
+});
+await ok('area tabs', () => {
+  const tabs = id => lineOf(id).tabs.map(t => t.label);
+  assert.deepEqual(tabs('creative'), ['What works', 'Production', 'Library']);
+  assert.deepEqual(tabs('store'), ['Sales', 'Products', 'Website']);
+  assert.deepEqual(tabs('customers'), ['Value', 'Channel overlap']);
+  assert.deepEqual(tabs('plan'), ['Pace', 'Profit', 'Calendar']);
+  assert.deepEqual(tabs('reports'), ['Weekly', 'Monthly', 'Sale recaps']);
+});
+await ok('Ads: a tab per platform with its logo; a brand shows the ones it has connected', () => {
+  assert.deepEqual(lineOf('ads').tabs.map(t => t.id), ['meta', 'google', 'tiktok', 'amazon']);
+  assert.ok(lineOf('ads').tabs.every(t => t.logo === t.id));
+  assert.deepEqual(lineOf('ads', nl()).tabs.map(t => t.id), ['meta', 'google']);
+  const ads = menuFor('brand', 'client', { brand: nl() })[0].lines.find(l => l.id === 'ads');
+  assert.deepEqual(ads.tabs.map(t => t.id), ['meta', 'google']);
+});
+await ok('ad accounts: the picker list per platform', () => {
+  assert.equal(accountsFor(nl(), 'meta').length, 2);
+  assert.equal(accountsFor(nl(), 'google').length, 1);
+  assert.deepEqual(accountsFor(ck(), 'meta'), []);
+});
+await ok('Sale day pins on top only on a peak day', async () => {
+  assert.equal(await checkPeak(nl(), NOW), true);           // Northlake's sale runs Nov 26 to 30 (5 days): a peak
+  assert.equal(peakOn(nl(), NOW), true);
+  assert.equal(ids('brand', 'client', { brand: nl(), now: NOW })[0].lines[0], 'sale-day');
+  assert.equal(peakOn(nl(), NOW + 3 * 864e5), false, 'the next day needs a fresh read');
+  setPeak(NL, false, '2026-11-28');
+  assert.equal(ids('brand', 'owner', { brand: nl(), now: NOW })[0].lines[0], 'home');
+});
+await ok('a long event is not a peak', async () => {
+  await useFixtures({ 'season-war': j => ({ ...j, sale: { start: '2026-11-01', end: '2026-11-30', set: 1 } }) });
+  await checkPeak(nl(), NOW);
+  assert.equal(peakOn(nl(), NOW), false);
+  await useFixtures();
+});
+await ok('lines that open by address: My day, the bell, Profile, Settings, Sale day', () => {
+  for (const id of ['my-day', 'notifications', 'profile', 'settings', 'sale-day']) { assert.ok(HIDDEN_IDS.includes(id), id); assert.ok(canOpen(lineOf(id), 'client'), id); }
+  assert.ok(!canOpen(lineOf('money'), 'team'));
+  assert.ok(!canOpen(lineOf('approvals'), 'client'));
+});
+await ok('the engine word never shows on screen', () => {
+  const all = ['owner', 'team', 'client'].flatMap(r => ['brand', 'agency'].flatMap(v => menuFor(v, r, { brand: nl() })))
+    .flatMap(g => [g.group || '', ...g.lines.flatMap(l => [l.label, l.text, ...l.tabs.map(t => t.label)])]);
+  for (const id of ['sale-day', ...HIDDEN_IDS]) { const l = lineOf(id); all.push(l.label, l.text); }
+  assert.deepEqual(all.filter(t => /\bcalls?\b/i.test(t)), []);
+});
+
+await ok('#/gallery is a top route for the owner and its page is in the router BUILT list', () => {
+  assert.ok(TOP.includes('gallery'));
+  const l = lineOf('gallery');
+  assert.ok(l && canOpen(l, 'owner') && !canOpen(l, 'team') && !canOpen(l, 'client'));
+  assert.ok(ids('brand', 'owner').find(g => g.group === 'Preview').lines.includes('gallery'));
+  const src = readFileSync(new URL('../router.js', import.meta.url), 'utf8');
+  assert.match(src, /'gallery\/index'/);
+});
+
+done('menu');

@@ -1,0 +1,535 @@
+{
+ "from": "2026-11-21",
+ "to": "2026-11-27",
+ "accounts": [
+  {
+   "act_id": "brand_northlake_golf",
+   "name": "Northlake Golf",
+   "currency": "USD",
+   "tz": "America/Chicago",
+   "window": {
+    "sales": 90500,
+    "spend": 25000,
+    "orders": 1039,
+    "new_orders": 628,
+    "aov": 87.1,
+    "new_aov": 87.02,
+    "cac": 39.81,
+    "new_rev": 54650,
+    "ret_rev": 35850,
+    "meta_spend": 19800,
+    "google_spend": 4800,
+    "ad_expense": 400,
+    "base_spend": 24600,
+    "mer": 3.62,
+    "amer": 2.19
+   },
+   "prev": {
+    "sales": 81200,
+    "spend": 22500,
+    "orders": 951,
+    "new_orders": 560,
+    "aov": 85.38,
+    "new_aov": 86.25,
+    "cac": 40.18,
+    "new_rev": 48300,
+    "ret_rev": 32900,
+    "meta_spend": 18100,
+    "google_spend": 4400,
+    "ad_expense": 0,
+    "base_spend": 22500,
+    "mer": 3.61,
+    "amer": 2.15
+   },
+   "prev_window": {
+    "from": "2026-11-14",
+    "to": "2026-11-20",
+    "kind": "previous"
+   },
+   "mtd": null,
+   "series": [
+    {
+     "date": "2026-11-21",
+     "sales": 10200,
+     "spend": 3000,
+     "orders": 118,
+     "new_orders": 70,
+     "new_rev": 6100
+    },
+    {
+     "date": "2026-11-22",
+     "sales": 11450,
+     "spend": 3170,
+     "orders": 131,
+     "new_orders": 80,
+     "new_rev": 6950
+    },
+    {
+     "date": "2026-11-23",
+     "sales": 9800,
+     "spend": 2880,
+     "orders": 112,
+     "new_orders": 66,
+     "new_rev": 5700
+    },
+    {
+     "date": "2026-11-24",
+     "sales": 12650,
+     "spend": 3350,
+     "orders": 145,
+     "new_orders": 88,
+     "new_rev": 7650
+    },
+    {
+     "date": "2026-11-25",
+     "sales": 13100,
+     "spend": 3550,
+     "orders": 150,
+     "new_orders": 90,
+     "new_rev": 7900
+    },
+    {
+     "date": "2026-11-26",
+     "sales": 14900,
+     "spend": 3850,
+     "orders": 171,
+     "new_orders": 104,
+     "new_rev": 9050
+    },
+    {
+     "date": "2026-11-27",
+     "sales": 18400,
+     "spend": 5200,
+     "orders": 212,
+     "new_orders": 130,
+     "new_rev": 11300
+    }
+   ],
+   "prev_series": [],
+   "channels": [
+    {
+     "id": "meta",
+     "label": "Meta",
+     "spend": 19800,
+     "revenue": 48800,
+     "orders": 545,
+     "roas": 2.46,
+     "cpa": 36.33
+    },
+    {
+     "id": "google",
+     "label": "Google",
+     "spend": 4800,
+     "revenue": 15400,
+     "orders": 177,
+     "roas": 3.21,
+     "cpa": 27.12
+    }
+   ],
+   "goals": {
+    "sales": 380000,
+    "spend": 105000,
+    "amer": 1.9
+   },
+   "goals_planned": true,
+   "plan": null,
+   "live_as_of": null,
+   "store_source": "shopify",
+   "store_label": "Store numbers: Shopify",
+   "conn_kinds": [
+    "shopify",
+    "triple_whale",
+    "meta",
+    "google",
+    "klaviyo"
+   ]
+  },
+  {
+   "act_id": "brand_harbor_and_pine",
+   "name": "Harbor & Pine",
+   "currency": "USD",
+   "tz": "America/New_York",
+   "window": {
+    "sales": 42800,
+    "spend": 13900,
+    "orders": 578,
+    "new_orders": 335,
+    "aov": 74.05,
+    "new_aov": 72.82,
+    "cac": 41.49,
+    "new_rev": 24396,
+    "ret_rev": 18404,
+    "meta_spend": 13900,
+    "google_spend": 0,
+    "ad_expense": 0,
+    "base_spend": 13900,
+    "mer": 3.08,
+    "amer": 1.76
+   },
+   "prev": {
+    "sales": 39100,
+    "spend": 12800,
+    "orders": 528,
+    "new_orders": 306,
+    "aov": 74.05,
+    "new_aov": 72.83,
+    "cac": 41.83,
+    "new_rev": 22287,
+    "ret_rev": 16813,
+    "meta_spend": 12800,
+    "google_spend": 0,
+    "ad_expense": 0,
+    "base_spend": 12800,
+    "mer": 3.05,
+    "amer": 1.74
+   },
+   "prev_window": {
+    "from": "2026-11-14",
+    "to": "2026-11-20",
+    "kind": "previous"
+   },
+   "mtd": null,
+   "series": [],
+   "prev_series": [],
+   "channels": [],
+   "goals": {
+    "sales": null,
+    "spend": null,
+    "amer": null
+   },
+   "goals_planned": false,
+   "plan": null,
+   "live_as_of": null,
+   "store_source": "shopify",
+   "store_label": "Store numbers: Shopify",
+   "conn_kinds": [
+    "shopify",
+    "triple_whale",
+    "meta",
+    "klaviyo"
+   ]
+  },
+  {
+   "act_id": "brand_tallgrass_apparel",
+   "name": "Tallgrass Apparel",
+   "currency": "USD",
+   "tz": "America/Denver",
+   "window": {
+    "sales": 27400,
+    "spend": 10000,
+    "orders": 370,
+    "new_orders": 215,
+    "aov": 74.05,
+    "new_aov": 72.64,
+    "cac": 46.51,
+    "new_rev": 15618,
+    "ret_rev": 11782,
+    "meta_spend": 8100,
+    "google_spend": 1900,
+    "ad_expense": 0,
+    "base_spend": 10000,
+    "mer": 2.74,
+    "amer": 1.56
+   },
+   "prev": {
+    "sales": 25900,
+    "spend": 9400,
+    "orders": 350,
+    "new_orders": 203,
+    "aov": 74,
+    "new_aov": 72.72,
+    "cac": 46.31,
+    "new_rev": 14763,
+    "ret_rev": 11137,
+    "meta_spend": 7600,
+    "google_spend": 1800,
+    "ad_expense": 0,
+    "base_spend": 9400,
+    "mer": 2.76,
+    "amer": 1.57
+   },
+   "prev_window": {
+    "from": "2026-11-14",
+    "to": "2026-11-20",
+    "kind": "previous"
+   },
+   "mtd": null,
+   "series": [],
+   "prev_series": [],
+   "channels": [],
+   "goals": {
+    "sales": null,
+    "spend": null,
+    "amer": null
+   },
+   "goals_planned": false,
+   "plan": null,
+   "live_as_of": null,
+   "store_source": "triple_whale",
+   "store_label": "Store numbers: Triple Whale (Shopify not synced for every day yet)",
+   "conn_kinds": [
+    "shopify",
+    "triple_whale",
+    "meta",
+    "google"
+   ]
+  },
+  {
+   "act_id": "brand_copper_kettle_pets",
+   "name": "Copper Kettle Pets",
+   "currency": "USD",
+   "tz": "America/Los_Angeles",
+   "window": {
+    "sales": 11270,
+    "spend": 6500,
+    "orders": 152,
+    "new_orders": 88,
+    "aov": 74.14,
+    "new_aov": 73,
+    "cac": 73.86,
+    "new_rev": null,
+    "ret_rev": null,
+    "meta_spend": 6500,
+    "google_spend": 0,
+    "ad_expense": 0,
+    "base_spend": 6500,
+    "mer": null,
+    "amer": null
+   },
+   "prev": {
+    "sales": 10400,
+    "spend": 6000,
+    "orders": 141,
+    "new_orders": 82,
+    "aov": 73.76,
+    "new_aov": 72.29,
+    "cac": 73.17,
+    "new_rev": 5928,
+    "ret_rev": 4472,
+    "meta_spend": 6000,
+    "google_spend": 0,
+    "ad_expense": 0,
+    "base_spend": 6000,
+    "mer": 1.73,
+    "amer": 0.99
+   },
+   "prev_window": {
+    "from": "2026-11-14",
+    "to": "2026-11-20",
+    "kind": "previous"
+   },
+   "mtd": null,
+   "series": [],
+   "prev_series": [],
+   "channels": [],
+   "goals": {
+    "sales": null,
+    "spend": null,
+    "amer": null
+   },
+   "goals_planned": false,
+   "plan": null,
+   "live_as_of": null,
+   "store_source": "shopify",
+   "store_label": "Store numbers: Shopify (set in brand settings; days Shopify has not synced are missing)",
+   "conn_kinds": [
+    "shopify",
+    "meta"
+   ]
+  },
+  {
+   "act_id": "brand_summit_sticks",
+   "name": "Summit Sticks",
+   "currency": "USD",
+   "tz": "America/Chicago",
+   "window": {
+    "sales": 18900,
+    "spend": 5400,
+    "orders": 255,
+    "new_orders": 148,
+    "aov": 74.12,
+    "new_aov": 72.79,
+    "cac": 36.49,
+    "new_rev": 10773,
+    "ret_rev": 8127,
+    "meta_spend": 5400,
+    "google_spend": 0,
+    "ad_expense": 0,
+    "base_spend": 5400,
+    "mer": 3.5,
+    "amer": 2
+   },
+   "prev": {
+    "sales": 17600,
+    "spend": 5100,
+    "orders": 238,
+    "new_orders": 138,
+    "aov": 73.95,
+    "new_aov": 72.7,
+    "cac": 36.96,
+    "new_rev": 10032,
+    "ret_rev": 7568,
+    "meta_spend": 5100,
+    "google_spend": 0,
+    "ad_expense": 0,
+    "base_spend": 5100,
+    "mer": 3.45,
+    "amer": 1.97
+   },
+   "prev_window": {
+    "from": "2026-11-14",
+    "to": "2026-11-20",
+    "kind": "previous"
+   },
+   "mtd": null,
+   "series": [],
+   "prev_series": [],
+   "channels": [],
+   "goals": {
+    "sales": null,
+    "spend": null,
+    "amer": null
+   },
+   "goals_planned": false,
+   "plan": null,
+   "live_as_of": null,
+   "store_source": "shopify",
+   "store_label": "Store numbers: Shopify",
+   "conn_kinds": [
+    "shopify",
+    "triple_whale",
+    "meta"
+   ]
+  },
+  {
+   "act_id": "brand_brightside_patch",
+   "name": "Brightside Patch",
+   "currency": "USD",
+   "tz": "America/Chicago",
+   "window": {
+    "sales": 15600,
+    "spend": 6400,
+    "orders": 211,
+    "new_orders": 122,
+    "aov": 73.93,
+    "new_aov": 72.89,
+    "cac": 52.46,
+    "new_rev": 8892,
+    "ret_rev": 6708,
+    "meta_spend": 5100,
+    "google_spend": 1300,
+    "ad_expense": 0,
+    "base_spend": 6400,
+    "mer": 2.44,
+    "amer": 1.39
+   },
+   "prev": {
+    "sales": 14800,
+    "spend": 6100,
+    "orders": 200,
+    "new_orders": 116,
+    "aov": 74,
+    "new_aov": 72.72,
+    "cac": 52.59,
+    "new_rev": 8436,
+    "ret_rev": 6364,
+    "meta_spend": 4900,
+    "google_spend": 1200,
+    "ad_expense": 0,
+    "base_spend": 6100,
+    "mer": 2.43,
+    "amer": 1.38
+   },
+   "prev_window": {
+    "from": "2026-11-14",
+    "to": "2026-11-20",
+    "kind": "previous"
+   },
+   "mtd": null,
+   "series": [],
+   "prev_series": [],
+   "channels": [],
+   "goals": {
+    "sales": null,
+    "spend": null,
+    "amer": null
+   },
+   "goals_planned": false,
+   "plan": null,
+   "live_as_of": null,
+   "store_source": "shopify",
+   "store_label": "Store numbers: Shopify",
+   "conn_kinds": [
+    "shopify",
+    "triple_whale",
+    "meta",
+    "google"
+   ]
+  },
+  {
+   "act_id": "brand_fairway_supply",
+   "name": "Fairway Supply",
+   "currency": "USD",
+   "tz": "America/Phoenix",
+   "window": {
+    "sales": 9800,
+    "spend": 4150,
+    "orders": 132,
+    "new_orders": 77,
+    "aov": 74.24,
+    "new_aov": 72.55,
+    "cac": 53.9,
+    "new_rev": 5586,
+    "ret_rev": 4214,
+    "meta_spend": 3900,
+    "google_spend": 0,
+    "ad_expense": 250,
+    "base_spend": 3900,
+    "mer": 2.36,
+    "amer": 1.35
+   },
+   "prev": {
+    "sales": 9100,
+    "spend": 3950,
+    "orders": 123,
+    "new_orders": 71,
+    "aov": 73.98,
+    "new_aov": 73.06,
+    "cac": 55.63,
+    "new_rev": 5187,
+    "ret_rev": 3913,
+    "meta_spend": 3700,
+    "google_spend": 0,
+    "ad_expense": 250,
+    "base_spend": 3700,
+    "mer": 2.3,
+    "amer": 1.31
+   },
+   "prev_window": {
+    "from": "2026-11-14",
+    "to": "2026-11-20",
+    "kind": "previous"
+   },
+   "mtd": null,
+   "series": [],
+   "prev_series": [],
+   "channels": [],
+   "goals": {
+    "sales": null,
+    "spend": null,
+    "amer": null
+   },
+   "goals_planned": false,
+   "plan": null,
+   "live_as_of": null,
+   "store_source": "triple_whale",
+   "store_label": "Store numbers: Triple Whale (Shopify not synced yet)",
+   "conn_kinds": [
+    "shopify",
+    "triple_whale",
+    "meta",
+    "tiktok"
+   ]
+  }
+ ]
+}

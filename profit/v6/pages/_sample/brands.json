@@ -1,0 +1,140 @@
+{
+ "brands": [
+  {
+   "id": "brand_northlake_golf",
+   "name": "Northlake Golf",
+   "color": "#14532D",
+   "tz": "America/Chicago",
+   "target_roas": 2.5,
+   "target_cpa": 35,
+   "connections": [
+    "shopify",
+    "triple_whale",
+    "meta",
+    "google",
+    "klaviyo"
+   ],
+   "status": "active",
+   "currency": "USD",
+   "client_channel": "northlake-golf",
+   "accounts": {
+    "meta": [
+     {
+      "id": "meta_nl_us",
+      "name": "Northlake Golf US"
+     },
+     {
+      "id": "meta_nl_ca",
+      "name": "Northlake Golf Canada"
+     }
+    ],
+    "google": [
+     {
+      "id": "google_nl",
+      "name": "Northlake Golf"
+     }
+    ]
+   }
+  },
+  {
+   "id": "brand_harbor_and_pine",
+   "name": "Harbor & Pine",
+   "color": "#854D0E",
+   "tz": "America/New_York",
+   "target_roas": 2.5,
+   "target_cpa": 40,
+   "connections": [
+    "shopify",
+    "triple_whale",
+    "meta",
+    "klaviyo"
+   ],
+   "status": "active",
+   "currency": "USD",
+   "client_channel": "harbor-and-pine"
+  },
+  {
+   "id": "brand_tallgrass_apparel",
+   "name": "Tallgrass Apparel",
+   "color": "#7C2D12",
+   "tz": "America/Denver",
+   "target_roas": 2.5,
+   "target_cpa": 30,
+   "connections": [
+    "shopify",
+    "triple_whale",
+    "meta",
+    "google"
+   ],
+   "status": "active",
+   "currency": "USD",
+   "client_channel": "tallgrass-apparel"
+  },
+  {
+   "id": "brand_copper_kettle_pets",
+   "name": "Copper Kettle Pets",
+   "color": "#581C87",
+   "tz": "America/Los_Angeles",
+   "target_roas": 2.2,
+   "target_cpa": null,
+   "connections": [
+    "shopify",
+    "meta"
+   ],
+   "status": "active",
+   "currency": "USD",
+   "client_channel": "copper-kettle-pets"
+  },
+  {
+   "id": "brand_summit_sticks",
+   "name": "Summit Sticks",
+   "color": "#155E75",
+   "tz": "America/Chicago",
+   "target_roas": 3,
+   "target_cpa": 32,
+   "hands_off": true,
+   "connections": [
+    "shopify",
+    "triple_whale",
+    "meta"
+   ],
+   "status": "active",
+   "currency": "USD",
+   "client_channel": "summit-sticks"
+  },
+  {
+   "id": "brand_brightside_patch",
+   "name": "Brightside Patch",
+   "color": "#1E3A8A",
+   "tz": "America/Chicago",
+   "target_roas": 2.5,
+   "target_cpa": 21,
+   "connections": [
+    "shopify",
+    "triple_whale",
+    "meta",
+    "google"
+   ],
+   "status": "active",
+   "currency": "USD",
+   "client_channel": "brightside-patch"
+  },
+  {
+   "id": "brand_fairway_supply",
+   "name": "Fairway Supply",
+   "color": "#1F6F43",
+   "tz": "America/Phoenix",
+   "target_roas": null,
+   "target_cpa": null,
+   "connections": [
+    "shopify",
+    "triple_whale",
+    "meta",
+    "tiktok"
+   ],
+   "status": "active",
+   "currency": "USD",
+   "client_channel": "fairway-supply"
+  }
+ ]
+}

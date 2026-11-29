@@ -1,0 +1,13 @@
+{
+ "brands": [
+  {
+   "act_id": "brand_northlake_golf",
+   "name": "Northlake Golf",
+   "currency": "USD",
+   "sales": 9800,
+   "spend": 2700,
+   "orders": 112,
+   "as_of": "2026-11-28T18:02:00Z"
+  }
+ ]
+}

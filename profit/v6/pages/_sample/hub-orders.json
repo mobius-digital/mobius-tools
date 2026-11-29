@@ -1,0 +1,1419 @@
+{
+ "act_id": "brand_northlake_golf",
+ "model_used": "lastPlatformClick",
+ "note": null,
+ "from": "2026-11-21",
+ "to": "2026-11-27",
+ "orders": [
+  {
+   "order_id": "NL-40228",
+   "date": "2026-11-27",
+   "total": 67.11,
+   "customer_id": "cus_nl_7802",
+   "new": false,
+   "ads": [
+    "ad_nl_101"
+   ],
+   "click_date": "2026-11-26"
+  },
+  {
+   "order_id": "NL-40227",
+   "date": "2026-11-27",
+   "total": 58.72,
+   "customer_id": "cus_nl_7749",
+   "new": true,
+   "ads": [
+    "ad_nl_101"
+   ],
+   "click_date": "2026-11-27"
+  },
+  {
+   "order_id": "NL-40226",
+   "date": "2026-11-27",
+   "total": 125.83,
+   "customer_id": "cus_nl_7696",
+   "new": true,
+   "ads": [
+    "ad_nl_101"
+   ],
+   "click_date": "2026-11-26"
+  },
+  {
+   "order_id": "NL-40225",
+   "date": "2026-11-27",
+   "total": 117.44,
+   "customer_id": "cus_nl_7643",
+   "new": true,
+   "ads": [
+    "ad_nl_101"
+   ],
+   "click_date": "2026-11-27"
+  },
+  {
+   "order_id": "NL-40224",
+   "date": "2026-11-27",
+   "total": 109.06,
+   "customer_id": "cus_nl_7590",
+   "new": false,
+   "ads": [
+    "ad_nl_101"
+   ],
+   "click_date": "2026-11-26"
+  },
+  {
+   "order_id": "NL-40223",
+   "date": "2026-11-27",
+   "total": 100.67,
+   "customer_id": "cus_nl_7537",
+   "new": false,
+   "ads": [
+    "ad_nl_101"
+   ],
+   "click_date": "2026-11-27"
+  },
+  {
+   "order_id": "NL-40222",
+   "date": "2026-11-27",
+   "total": 92.28,
+   "customer_id": "cus_nl_7484",
+   "new": true,
+   "ads": [
+    "ad_nl_101"
+   ],
+   "click_date": "2026-11-26"
+  },
+  {
+   "order_id": "NL-40221",
+   "date": "2026-11-27",
+   "total": 83.89,
+   "customer_id": "cus_nl_7431",
+   "new": true,
+   "ads": [
+    "ad_nl_101"
+   ],
+   "click_date": "2026-11-27"
+  },
+  {
+   "order_id": "NL-40220",
+   "date": "2026-11-27",
+   "total": 75.5,
+   "customer_id": "cus_nl_7378",
+   "new": true,
+   "ads": [
+    "ad_nl_101"
+   ],
+   "click_date": "2026-11-26"
+  },
+  {
+   "order_id": "NL-40219",
+   "date": "2026-11-27",
+   "total": 67.11,
+   "customer_id": "cus_nl_7325",
+   "new": false,
+   "ads": [
+    "ad_nl_101"
+   ],
+   "click_date": "2026-11-27"
+  },
+  {
+   "order_id": "NL-40218",
+   "date": "2026-11-27",
+   "total": 58.72,
+   "customer_id": "cus_nl_7272",
+   "new": false,
+   "ads": [
+    "ad_nl_101"
+   ],
+   "click_date": "2026-11-26"
+  },
+  {
+   "order_id": "NL-40217",
+   "date": "2026-11-27",
+   "total": 125.83,
+   "customer_id": "cus_nl_7219",
+   "new": true,
+   "ads": [
+    "ad_nl_101"
+   ],
+   "click_date": "2026-11-27"
+  },
+  {
+   "order_id": "NL-40216",
+   "date": "2026-11-27",
+   "total": 117.44,
+   "customer_id": "cus_nl_7166",
+   "new": true,
+   "ads": [
+    "ad_nl_101"
+   ],
+   "click_date": "2026-11-26"
+  },
+  {
+   "order_id": "NL-40215",
+   "date": "2026-11-27",
+   "total": 109.06,
+   "customer_id": "cus_nl_7113",
+   "new": true,
+   "ads": [
+    "ad_nl_101"
+   ],
+   "click_date": "2026-11-27"
+  },
+  {
+   "order_id": "NL-40214",
+   "date": "2026-11-27",
+   "total": 100.67,
+   "customer_id": "cus_nl_7060",
+   "new": false,
+   "ads": [
+    "ad_nl_101"
+   ],
+   "click_date": "2026-11-26"
+  },
+  {
+   "order_id": "NL-40213",
+   "date": "2026-11-27",
+   "total": 92.29,
+   "customer_id": "cus_nl_7007",
+   "new": false,
+   "ads": [
+    "ad_nl_101"
+   ],
+   "click_date": "2026-11-27"
+  },
+  {
+   "order_id": "NL-40212",
+   "date": "2026-11-27",
+   "total": 83.9,
+   "customer_id": "cus_nl_7951",
+   "new": true,
+   "ads": [
+    "ad_nl_101"
+   ],
+   "click_date": "2026-11-26"
+  },
+  {
+   "order_id": "NL-40211",
+   "date": "2026-11-27",
+   "total": 75.51,
+   "customer_id": "cus_nl_7898",
+   "new": true,
+   "ads": [
+    "ad_nl_101"
+   ],
+   "click_date": "2026-11-27"
+  },
+  {
+   "order_id": "NL-40210",
+   "date": "2026-11-27",
+   "total": 67.12,
+   "customer_id": "cus_nl_7845",
+   "new": true,
+   "ads": [
+    "ad_nl_101"
+   ],
+   "click_date": "2026-11-26"
+  },
+  {
+   "order_id": "NL-40209",
+   "date": "2026-11-27",
+   "total": 58.73,
+   "customer_id": "cus_nl_7792",
+   "new": false,
+   "ads": [
+    "ad_nl_101"
+   ],
+   "click_date": "2026-11-27"
+  },
+  {
+   "order_id": "NL-40208",
+   "date": "2026-11-27",
+   "total": 125.84,
+   "customer_id": "cus_nl_7739",
+   "new": false,
+   "ads": [
+    "ad_nl_101"
+   ],
+   "click_date": "2026-11-26"
+  },
+  {
+   "order_id": "NL-40207",
+   "date": "2026-11-27",
+   "total": 117.45,
+   "customer_id": "cus_nl_7686",
+   "new": true,
+   "ads": [
+    "ad_nl_101"
+   ],
+   "click_date": "2026-11-27"
+  },
+  {
+   "order_id": "NL-40206",
+   "date": "2026-11-27",
+   "total": 109.07,
+   "customer_id": "cus_nl_7633",
+   "new": true,
+   "ads": [
+    "ad_nl_101"
+   ],
+   "click_date": "2026-11-26"
+  },
+  {
+   "order_id": "NL-40205",
+   "date": "2026-11-27",
+   "total": 100.68,
+   "customer_id": "cus_nl_7580",
+   "new": true,
+   "ads": [
+    "ad_nl_101"
+   ],
+   "click_date": "2026-11-27"
+  },
+  {
+   "order_id": "NL-40204",
+   "date": "2026-11-27",
+   "total": 92.29,
+   "customer_id": "cus_nl_7527",
+   "new": false,
+   "ads": [
+    "ad_nl_101"
+   ],
+   "click_date": "2026-11-26"
+  },
+  {
+   "order_id": "NL-40203",
+   "date": "2026-11-27",
+   "total": 83.9,
+   "customer_id": "cus_nl_7474",
+   "new": false,
+   "ads": [
+    "ad_nl_101"
+   ],
+   "click_date": "2026-11-27"
+  },
+  {
+   "order_id": "NL-40202",
+   "date": "2026-11-26",
+   "total": 86.59,
+   "customer_id": "cus_nl_7421",
+   "new": true,
+   "ads": [
+    "ad_nl_101"
+   ],
+   "click_date": "2026-11-26"
+  },
+  {
+   "order_id": "NL-40201",
+   "date": "2026-11-26",
+   "total": 77.93,
+   "customer_id": "cus_nl_7368",
+   "new": true,
+   "ads": [
+    "ad_nl_101"
+   ],
+   "click_date": "2026-11-25"
+  },
+  {
+   "order_id": "NL-40200",
+   "date": "2026-11-26",
+   "total": 69.28,
+   "customer_id": "cus_nl_7315",
+   "new": true,
+   "ads": [
+    "ad_nl_101"
+   ],
+   "click_date": "2026-11-26"
+  },
+  {
+   "order_id": "NL-40199",
+   "date": "2026-11-26",
+   "total": 60.62,
+   "customer_id": "cus_nl_7262",
+   "new": false,
+   "ads": [
+    "ad_nl_101"
+   ],
+   "click_date": "2026-11-25"
+  },
+  {
+   "order_id": "NL-40198",
+   "date": "2026-11-26",
+   "total": 129.9,
+   "customer_id": "cus_nl_7209",
+   "new": false,
+   "ads": [
+    "ad_nl_101"
+   ],
+   "click_date": "2026-11-26"
+  },
+  {
+   "order_id": "NL-40197",
+   "date": "2026-11-26",
+   "total": 121.24,
+   "customer_id": "cus_nl_7156",
+   "new": true,
+   "ads": [
+    "ad_nl_101"
+   ],
+   "click_date": "2026-11-25"
+  },
+  {
+   "order_id": "NL-40196",
+   "date": "2026-11-26",
+   "total": 112.58,
+   "customer_id": "cus_nl_7103",
+   "new": true,
+   "ads": [
+    "ad_nl_101"
+   ],
+   "click_date": "2026-11-26"
+  },
+  {
+   "order_id": "NL-40195",
+   "date": "2026-11-26",
+   "total": 103.92,
+   "customer_id": "cus_nl_7050",
+   "new": true,
+   "ads": [
+    "ad_nl_101"
+   ],
+   "click_date": "2026-11-25"
+  },
+  {
+   "order_id": "NL-40194",
+   "date": "2026-11-26",
+   "total": 95.26,
+   "customer_id": "cus_nl_7994",
+   "new": false,
+   "ads": [
+    "ad_nl_101"
+   ],
+   "click_date": "2026-11-26"
+  },
+  {
+   "order_id": "NL-40193",
+   "date": "2026-11-26",
+   "total": 86.6,
+   "customer_id": "cus_nl_7941",
+   "new": false,
+   "ads": [
+    "ad_nl_101"
+   ],
+   "click_date": "2026-11-25"
+  },
+  {
+   "order_id": "NL-40192",
+   "date": "2026-11-26",
+   "total": 77.94,
+   "customer_id": "cus_nl_7888",
+   "new": true,
+   "ads": [
+    "ad_nl_101"
+   ],
+   "click_date": "2026-11-26"
+  },
+  {
+   "order_id": "NL-40191",
+   "date": "2026-11-26",
+   "total": 69.28,
+   "customer_id": "cus_nl_7835",
+   "new": true,
+   "ads": [
+    "ad_nl_101"
+   ],
+   "click_date": "2026-11-25"
+  },
+  {
+   "order_id": "NL-40190",
+   "date": "2026-11-26",
+   "total": 60.62,
+   "customer_id": "cus_nl_7782",
+   "new": true,
+   "ads": [
+    "ad_nl_101"
+   ],
+   "click_date": "2026-11-26"
+  },
+  {
+   "order_id": "NL-40189",
+   "date": "2026-11-26",
+   "total": 129.9,
+   "customer_id": "cus_nl_7729",
+   "new": false,
+   "ads": [
+    "ad_nl_101"
+   ],
+   "click_date": "2026-11-25"
+  },
+  {
+   "order_id": "NL-40188",
+   "date": "2026-11-26",
+   "total": 121.24,
+   "customer_id": "cus_nl_7676",
+   "new": false,
+   "ads": [
+    "ad_nl_101"
+   ],
+   "click_date": "2026-11-26"
+  },
+  {
+   "order_id": "NL-40187",
+   "date": "2026-11-26",
+   "total": 112.58,
+   "customer_id": "cus_nl_7623",
+   "new": true,
+   "ads": [
+    "ad_nl_101"
+   ],
+   "click_date": "2026-11-25"
+  },
+  {
+   "order_id": "NL-40186",
+   "date": "2026-11-26",
+   "total": 103.92,
+   "customer_id": "cus_nl_7570",
+   "new": true,
+   "ads": [
+    "ad_nl_101"
+   ],
+   "click_date": "2026-11-26"
+  },
+  {
+   "order_id": "NL-40185",
+   "date": "2026-11-26",
+   "total": 95.26,
+   "customer_id": "cus_nl_7517",
+   "new": true,
+   "ads": [
+    "ad_nl_101"
+   ],
+   "click_date": "2026-11-25"
+  },
+  {
+   "order_id": "NL-40184",
+   "date": "2026-11-26",
+   "total": 86.6,
+   "customer_id": "cus_nl_7464",
+   "new": false,
+   "ads": [
+    "ad_nl_101"
+   ],
+   "click_date": "2026-11-26"
+  },
+  {
+   "order_id": "NL-40183",
+   "date": "2026-11-26",
+   "total": 77.94,
+   "customer_id": "cus_nl_7411",
+   "new": false,
+   "ads": [
+    "ad_nl_101"
+   ],
+   "click_date": "2026-11-25"
+  },
+  {
+   "order_id": "NL-40182",
+   "date": "2026-11-26",
+   "total": 69.28,
+   "customer_id": "cus_nl_7358",
+   "new": true,
+   "ads": [
+    "ad_nl_101"
+   ],
+   "click_date": "2026-11-26"
+  },
+  {
+   "order_id": "NL-40181",
+   "date": "2026-11-25",
+   "total": 121.23,
+   "customer_id": "cus_nl_7305",
+   "new": true,
+   "ads": [
+    "ad_nl_101"
+   ],
+   "click_date": "2026-11-24"
+  },
+  {
+   "order_id": "NL-40180",
+   "date": "2026-11-25",
+   "total": 112.57,
+   "customer_id": "cus_nl_7252",
+   "new": true,
+   "ads": [
+    "ad_nl_101"
+   ],
+   "click_date": "2026-11-25"
+  },
+  {
+   "order_id": "NL-40179",
+   "date": "2026-11-25",
+   "total": 103.92,
+   "customer_id": "cus_nl_7199",
+   "new": false,
+   "ads": [
+    "ad_nl_101"
+   ],
+   "click_date": "2026-11-24"
+  },
+  {
+   "order_id": "NL-40178",
+   "date": "2026-11-25",
+   "total": 95.26,
+   "customer_id": "cus_nl_7146",
+   "new": false,
+   "ads": [
+    "ad_nl_101"
+   ],
+   "click_date": "2026-11-25"
+  },
+  {
+   "order_id": "NL-40177",
+   "date": "2026-11-25",
+   "total": 86.6,
+   "customer_id": "cus_nl_7093",
+   "new": true,
+   "ads": [
+    "ad_nl_101"
+   ],
+   "click_date": "2026-11-24"
+  },
+  {
+   "order_id": "NL-40176",
+   "date": "2026-11-25",
+   "total": 77.94,
+   "customer_id": "cus_nl_7040",
+   "new": true,
+   "ads": [
+    "ad_nl_101"
+   ],
+   "click_date": "2026-11-25"
+  },
+  {
+   "order_id": "NL-40175",
+   "date": "2026-11-25",
+   "total": 69.28,
+   "customer_id": "cus_nl_7984",
+   "new": true,
+   "ads": [
+    "ad_nl_101"
+   ],
+   "click_date": "2026-11-24"
+  },
+  {
+   "order_id": "NL-40174",
+   "date": "2026-11-25",
+   "total": 60.62,
+   "customer_id": "cus_nl_7931",
+   "new": false,
+   "ads": [
+    "ad_nl_101"
+   ],
+   "click_date": "2026-11-25"
+  },
+  {
+   "order_id": "NL-40173",
+   "date": "2026-11-25",
+   "total": 129.9,
+   "customer_id": "cus_nl_7878",
+   "new": false,
+   "ads": [
+    "ad_nl_101"
+   ],
+   "click_date": "2026-11-24"
+  },
+  {
+   "order_id": "NL-40172",
+   "date": "2026-11-25",
+   "total": 121.24,
+   "customer_id": "cus_nl_7825",
+   "new": true,
+   "ads": [
+    "ad_nl_101"
+   ],
+   "click_date": "2026-11-25"
+  },
+  {
+   "order_id": "NL-40171",
+   "date": "2026-11-25",
+   "total": 112.58,
+   "customer_id": "cus_nl_7772",
+   "new": true,
+   "ads": [
+    "ad_nl_101"
+   ],
+   "click_date": "2026-11-24"
+  },
+  {
+   "order_id": "NL-40170",
+   "date": "2026-11-25",
+   "total": 103.92,
+   "customer_id": "cus_nl_7719",
+   "new": true,
+   "ads": [
+    "ad_nl_101"
+   ],
+   "click_date": "2026-11-25"
+  },
+  {
+   "order_id": "NL-40169",
+   "date": "2026-11-25",
+   "total": 95.26,
+   "customer_id": "cus_nl_7666",
+   "new": false,
+   "ads": [
+    "ad_nl_101"
+   ],
+   "click_date": "2026-11-24"
+  },
+  {
+   "order_id": "NL-40168",
+   "date": "2026-11-25",
+   "total": 86.6,
+   "customer_id": "cus_nl_7613",
+   "new": false,
+   "ads": [
+    "ad_nl_101"
+   ],
+   "click_date": "2026-11-25"
+  },
+  {
+   "order_id": "NL-40167",
+   "date": "2026-11-25",
+   "total": 77.94,
+   "customer_id": "cus_nl_7560",
+   "new": true,
+   "ads": [
+    "ad_nl_101"
+   ],
+   "click_date": "2026-11-24"
+  },
+  {
+   "order_id": "NL-40166",
+   "date": "2026-11-25",
+   "total": 69.28,
+   "customer_id": "cus_nl_7507",
+   "new": true,
+   "ads": [
+    "ad_nl_101"
+   ],
+   "click_date": "2026-11-25"
+  },
+  {
+   "order_id": "NL-40165",
+   "date": "2026-11-25",
+   "total": 60.62,
+   "customer_id": "cus_nl_7454",
+   "new": true,
+   "ads": [
+    "ad_nl_101"
+   ],
+   "click_date": "2026-11-24"
+  },
+  {
+   "order_id": "NL-40164",
+   "date": "2026-11-25",
+   "total": 129.9,
+   "customer_id": "cus_nl_7401",
+   "new": false,
+   "ads": [
+    "ad_nl_101"
+   ],
+   "click_date": "2026-11-25"
+  },
+  {
+   "order_id": "NL-40163",
+   "date": "2026-11-24",
+   "total": 96.79,
+   "customer_id": "cus_nl_7348",
+   "new": false,
+   "ads": [
+    "ad_nl_101"
+   ],
+   "click_date": "2026-11-24"
+  },
+  {
+   "order_id": "NL-40162",
+   "date": "2026-11-24",
+   "total": 87.99,
+   "customer_id": "cus_nl_7295",
+   "new": true,
+   "ads": [
+    "ad_nl_101"
+   ],
+   "click_date": "2026-11-23"
+  },
+  {
+   "order_id": "NL-40161",
+   "date": "2026-11-24",
+   "total": 79.19,
+   "customer_id": "cus_nl_7242",
+   "new": true,
+   "ads": [
+    "ad_nl_101"
+   ],
+   "click_date": "2026-11-24"
+  },
+  {
+   "order_id": "NL-40160",
+   "date": "2026-11-24",
+   "total": 70.39,
+   "customer_id": "cus_nl_7189",
+   "new": true,
+   "ads": [
+    "ad_nl_101"
+   ],
+   "click_date": "2026-11-23"
+  },
+  {
+   "order_id": "NL-40159",
+   "date": "2026-11-24",
+   "total": 61.59,
+   "customer_id": "cus_nl_7136",
+   "new": false,
+   "ads": [
+    "ad_nl_101"
+   ],
+   "click_date": "2026-11-24"
+  },
+  {
+   "order_id": "NL-40158",
+   "date": "2026-11-24",
+   "total": 131.99,
+   "customer_id": "cus_nl_7083",
+   "new": false,
+   "ads": [
+    "ad_nl_101"
+   ],
+   "click_date": "2026-11-23"
+  },
+  {
+   "order_id": "NL-40157",
+   "date": "2026-11-24",
+   "total": 123.19,
+   "customer_id": "cus_nl_7030",
+   "new": true,
+   "ads": [
+    "ad_nl_101"
+   ],
+   "click_date": "2026-11-24"
+  },
+  {
+   "order_id": "NL-40156",
+   "date": "2026-11-24",
+   "total": 114.39,
+   "customer_id": "cus_nl_7974",
+   "new": true,
+   "ads": [
+    "ad_nl_101"
+   ],
+   "click_date": "2026-11-23"
+  },
+  {
+   "order_id": "NL-40155",
+   "date": "2026-11-24",
+   "total": 105.6,
+   "customer_id": "cus_nl_7921",
+   "new": true,
+   "ads": [
+    "ad_nl_101"
+   ],
+   "click_date": "2026-11-24"
+  },
+  {
+   "order_id": "NL-40154",
+   "date": "2026-11-24",
+   "total": 96.8,
+   "customer_id": "cus_nl_7868",
+   "new": false,
+   "ads": [
+    "ad_nl_101"
+   ],
+   "click_date": "2026-11-23"
+  },
+  {
+   "order_id": "NL-40153",
+   "date": "2026-11-24",
+   "total": 88,
+   "customer_id": "cus_nl_7815",
+   "new": false,
+   "ads": [
+    "ad_nl_101"
+   ],
+   "click_date": "2026-11-24"
+  },
+  {
+   "order_id": "NL-40152",
+   "date": "2026-11-24",
+   "total": 79.2,
+   "customer_id": "cus_nl_7762",
+   "new": true,
+   "ads": [
+    "ad_nl_101"
+   ],
+   "click_date": "2026-11-23"
+  },
+  {
+   "order_id": "NL-40151",
+   "date": "2026-11-24",
+   "total": 70.4,
+   "customer_id": "cus_nl_7709",
+   "new": true,
+   "ads": [
+    "ad_nl_101"
+   ],
+   "click_date": "2026-11-24"
+  },
+  {
+   "order_id": "NL-40150",
+   "date": "2026-11-24",
+   "total": 61.6,
+   "customer_id": "cus_nl_7656",
+   "new": true,
+   "ads": [
+    "ad_nl_101"
+   ],
+   "click_date": "2026-11-23"
+  },
+  {
+   "order_id": "NL-40149",
+   "date": "2026-11-24",
+   "total": 132,
+   "customer_id": "cus_nl_7603",
+   "new": false,
+   "ads": [
+    "ad_nl_101"
+   ],
+   "click_date": "2026-11-24"
+  },
+  {
+   "order_id": "NL-40148",
+   "date": "2026-11-24",
+   "total": 123.2,
+   "customer_id": "cus_nl_7550",
+   "new": false,
+   "ads": [
+    "ad_nl_101"
+   ],
+   "click_date": "2026-11-23"
+  },
+  {
+   "order_id": "NL-40147",
+   "date": "2026-11-24",
+   "total": 114.4,
+   "customer_id": "cus_nl_7497",
+   "new": true,
+   "ads": [
+    "ad_nl_101"
+   ],
+   "click_date": "2026-11-24"
+  },
+  {
+   "order_id": "NL-40146",
+   "date": "2026-11-23",
+   "total": 116.9,
+   "customer_id": "cus_nl_7444",
+   "new": true,
+   "ads": [
+    "ad_nl_101"
+   ],
+   "click_date": "2026-11-22"
+  },
+  {
+   "order_id": "NL-40145",
+   "date": "2026-11-23",
+   "total": 109.11,
+   "customer_id": "cus_nl_7391",
+   "new": true,
+   "ads": [
+    "ad_nl_101"
+   ],
+   "click_date": "2026-11-23"
+  },
+  {
+   "order_id": "NL-40144",
+   "date": "2026-11-23",
+   "total": 101.32,
+   "customer_id": "cus_nl_7338",
+   "new": false,
+   "ads": [
+    "ad_nl_101"
+   ],
+   "click_date": "2026-11-22"
+  },
+  {
+   "order_id": "NL-40143",
+   "date": "2026-11-23",
+   "total": 93.52,
+   "customer_id": "cus_nl_7285",
+   "new": false,
+   "ads": [
+    "ad_nl_101"
+   ],
+   "click_date": "2026-11-23"
+  },
+  {
+   "order_id": "NL-40142",
+   "date": "2026-11-23",
+   "total": 85.73,
+   "customer_id": "cus_nl_7232",
+   "new": true,
+   "ads": [
+    "ad_nl_101"
+   ],
+   "click_date": "2026-11-22"
+  },
+  {
+   "order_id": "NL-40141",
+   "date": "2026-11-23",
+   "total": 77.93,
+   "customer_id": "cus_nl_7179",
+   "new": true,
+   "ads": [
+    "ad_nl_101"
+   ],
+   "click_date": "2026-11-23"
+  },
+  {
+   "order_id": "NL-40140",
+   "date": "2026-11-23",
+   "total": 70.15,
+   "customer_id": "cus_nl_7126",
+   "new": true,
+   "ads": [
+    "ad_nl_101"
+   ],
+   "click_date": "2026-11-22"
+  },
+  {
+   "order_id": "NL-40139",
+   "date": "2026-11-23",
+   "total": 62.36,
+   "customer_id": "cus_nl_7073",
+   "new": false,
+   "ads": [
+    "ad_nl_101"
+   ],
+   "click_date": "2026-11-23"
+  },
+  {
+   "order_id": "NL-40138",
+   "date": "2026-11-23",
+   "total": 54.56,
+   "customer_id": "cus_nl_7020",
+   "new": false,
+   "ads": [
+    "ad_nl_101"
+   ],
+   "click_date": "2026-11-22"
+  },
+  {
+   "order_id": "NL-40137",
+   "date": "2026-11-23",
+   "total": 116.91,
+   "customer_id": "cus_nl_7964",
+   "new": true,
+   "ads": [
+    "ad_nl_101"
+   ],
+   "click_date": "2026-11-23"
+  },
+  {
+   "order_id": "NL-40136",
+   "date": "2026-11-23",
+   "total": 109.12,
+   "customer_id": "cus_nl_7911",
+   "new": true,
+   "ads": [
+    "ad_nl_101"
+   ],
+   "click_date": "2026-11-22"
+  },
+  {
+   "order_id": "NL-40135",
+   "date": "2026-11-23",
+   "total": 101.33,
+   "customer_id": "cus_nl_7858",
+   "new": true,
+   "ads": [
+    "ad_nl_101"
+   ],
+   "click_date": "2026-11-23"
+  },
+  {
+   "order_id": "NL-40134",
+   "date": "2026-11-23",
+   "total": 93.53,
+   "customer_id": "cus_nl_7805",
+   "new": false,
+   "ads": [
+    "ad_nl_101"
+   ],
+   "click_date": "2026-11-22"
+  },
+  {
+   "order_id": "NL-40133",
+   "date": "2026-11-23",
+   "total": 85.74,
+   "customer_id": "cus_nl_7752",
+   "new": false,
+   "ads": [
+    "ad_nl_101"
+   ],
+   "click_date": "2026-11-23"
+  },
+  {
+   "order_id": "NL-40132",
+   "date": "2026-11-22",
+   "total": 54.55,
+   "customer_id": "cus_nl_7699",
+   "new": true,
+   "ads": [
+    "ad_nl_101"
+   ],
+   "click_date": "2026-11-22"
+  },
+  {
+   "order_id": "NL-40131",
+   "date": "2026-11-22",
+   "total": 116.9,
+   "customer_id": "cus_nl_7646",
+   "new": true,
+   "ads": [
+    "ad_nl_101"
+   ],
+   "click_date": "2026-11-21"
+  },
+  {
+   "order_id": "NL-40130",
+   "date": "2026-11-22",
+   "total": 109.11,
+   "customer_id": "cus_nl_7593",
+   "new": true,
+   "ads": [
+    "ad_nl_101"
+   ],
+   "click_date": "2026-11-22"
+  },
+  {
+   "order_id": "NL-40129",
+   "date": "2026-11-22",
+   "total": 101.32,
+   "customer_id": "cus_nl_7540",
+   "new": false,
+   "ads": [
+    "ad_nl_101"
+   ],
+   "click_date": "2026-11-21"
+  },
+  {
+   "order_id": "NL-40128",
+   "date": "2026-11-22",
+   "total": 93.52,
+   "customer_id": "cus_nl_7487",
+   "new": false,
+   "ads": [
+    "ad_nl_101"
+   ],
+   "click_date": "2026-11-22"
+  },
+  {
+   "order_id": "NL-40127",
+   "date": "2026-11-22",
+   "total": 85.73,
+   "customer_id": "cus_nl_7434",
+   "new": true,
+   "ads": [
+    "ad_nl_101"
+   ],
+   "click_date": "2026-11-21"
+  },
+  {
+   "order_id": "NL-40126",
+   "date": "2026-11-22",
+   "total": 77.93,
+   "customer_id": "cus_nl_7381",
+   "new": true,
+   "ads": [
+    "ad_nl_101"
+   ],
+   "click_date": "2026-11-22"
+  },
+  {
+   "order_id": "NL-40125",
+   "date": "2026-11-22",
+   "total": 70.15,
+   "customer_id": "cus_nl_7328",
+   "new": true,
+   "ads": [
+    "ad_nl_101"
+   ],
+   "click_date": "2026-11-21"
+  },
+  {
+   "order_id": "NL-40124",
+   "date": "2026-11-22",
+   "total": 62.36,
+   "customer_id": "cus_nl_7275",
+   "new": false,
+   "ads": [
+    "ad_nl_101"
+   ],
+   "click_date": "2026-11-22"
+  },
+  {
+   "order_id": "NL-40123",
+   "date": "2026-11-22",
+   "total": 54.56,
+   "customer_id": "cus_nl_7222",
+   "new": false,
+   "ads": [
+    "ad_nl_101"
+   ],
+   "click_date": "2026-11-21"
+  },
+  {
+   "order_id": "NL-40122",
+   "date": "2026-11-22",
+   "total": 116.91,
+   "customer_id": "cus_nl_7169",
+   "new": true,
+   "ads": [
+    "ad_nl_101"
+   ],
+   "click_date": "2026-11-22"
+  },
+  {
+   "order_id": "NL-40121",
+   "date": "2026-11-22",
+   "total": 109.12,
+   "customer_id": "cus_nl_7116",
+   "new": true,
+   "ads": [
+    "ad_nl_101"
+   ],
+   "click_date": "2026-11-21"
+  },
+  {
+   "order_id": "NL-40120",
+   "date": "2026-11-22",
+   "total": 101.33,
+   "customer_id": "cus_nl_7063",
+   "new": true,
+   "ads": [
+    "ad_nl_101"
+   ],
+   "click_date": "2026-11-22"
+  },
+  {
+   "order_id": "NL-40119",
+   "date": "2026-11-22",
+   "total": 93.53,
+   "customer_id": "cus_nl_7010",
+   "new": false,
+   "ads": [
+    "ad_nl_101"
+   ],
+   "click_date": "2026-11-21"
+  },
+  {
+   "order_id": "NL-40118",
+   "date": "2026-11-22",
+   "total": 85.74,
+   "customer_id": "cus_nl_7954",
+   "new": false,
+   "ads": [
+    "ad_nl_101"
+   ],
+   "click_date": "2026-11-22"
+  },
+  {
+   "order_id": "NL-40117",
+   "date": "2026-11-22",
+   "total": 77.94,
+   "customer_id": "cus_nl_7901",
+   "new": true,
+   "ads": [
+    "ad_nl_101"
+   ],
+   "click_date": "2026-11-21"
+  },
+  {
+   "order_id": "NL-40116",
+   "date": "2026-11-22",
+   "total": 70.15,
+   "customer_id": "cus_nl_7848",
+   "new": true,
+   "ads": [
+    "ad_nl_101"
+   ],
+   "click_date": "2026-11-22"
+  },
+  {
+   "order_id": "NL-40115",
+   "date": "2026-11-21",
+   "total": 101.92,
+   "customer_id": "cus_nl_7795",
+   "new": true,
+   "ads": [
+    "ad_nl_101"
+   ],
+   "click_date": "2026-11-21"
+  },
+  {
+   "order_id": "NL-40114",
+   "date": "2026-11-21",
+   "total": 93.42,
+   "customer_id": "cus_nl_7742",
+   "new": false,
+   "ads": [
+    "ad_nl_101"
+   ],
+   "click_date": "2026-11-21"
+  },
+  {
+   "order_id": "NL-40113",
+   "date": "2026-11-21",
+   "total": 84.93,
+   "customer_id": "cus_nl_7689",
+   "new": false,
+   "ads": [
+    "ad_nl_101"
+   ],
+   "click_date": "2026-11-21"
+  },
+  {
+   "order_id": "NL-40112",
+   "date": "2026-11-21",
+   "total": 76.44,
+   "customer_id": "cus_nl_7636",
+   "new": true,
+   "ads": [
+    "ad_nl_101"
+   ],
+   "click_date": "2026-11-21"
+  },
+  {
+   "order_id": "NL-40111",
+   "date": "2026-11-21",
+   "total": 67.94,
+   "customer_id": "cus_nl_7583",
+   "new": true,
+   "ads": [
+    "ad_nl_101"
+   ],
+   "click_date": "2026-11-21"
+  },
+  {
+   "order_id": "NL-40110",
+   "date": "2026-11-21",
+   "total": 59.45,
+   "customer_id": "cus_nl_7530",
+   "new": true,
+   "ads": [
+    "ad_nl_101"
+   ],
+   "click_date": "2026-11-21"
+  },
+  {
+   "order_id": "NL-40109",
+   "date": "2026-11-21",
+   "total": 127.4,
+   "customer_id": "cus_nl_7477",
+   "new": false,
+   "ads": [
+    "ad_nl_101"
+   ],
+   "click_date": "2026-11-21"
+  },
+  {
+   "order_id": "NL-40108",
+   "date": "2026-11-21",
+   "total": 118.9,
+   "customer_id": "cus_nl_7424",
+   "new": false,
+   "ads": [
+    "ad_nl_101"
+   ],
+   "click_date": "2026-11-21"
+  },
+  {
+   "order_id": "NL-40107",
+   "date": "2026-11-21",
+   "total": 110.41,
+   "customer_id": "cus_nl_7371",
+   "new": true,
+   "ads": [
+    "ad_nl_101"
+   ],
+   "click_date": "2026-11-21"
+  },
+  {
+   "order_id": "NL-40106",
+   "date": "2026-11-21",
+   "total": 101.93,
+   "customer_id": "cus_nl_7318",
+   "new": true,
+   "ads": [
+    "ad_nl_101"
+   ],
+   "click_date": "2026-11-21"
+  },
+  {
+   "order_id": "NL-40105",
+   "date": "2026-11-21",
+   "total": 93.43,
+   "customer_id": "cus_nl_7265",
+   "new": true,
+   "ads": [
+    "ad_nl_101"
+   ],
+   "click_date": "2026-11-21"
+  },
+  {
+   "order_id": "NL-40104",
+   "date": "2026-11-21",
+   "total": 84.94,
+   "customer_id": "cus_nl_7212",
+   "new": false,
+   "ads": [
+    "ad_nl_101"
+   ],
+   "click_date": "2026-11-21"
+  },
+  {
+   "order_id": "NL-40103",
+   "date": "2026-11-21",
+   "total": 76.45,
+   "customer_id": "cus_nl_7159",
+   "new": false,
+   "ads": [
+    "ad_nl_101"
+   ],
+   "click_date": "2026-11-21"
+  },
+  {
+   "order_id": "NL-40102",
+   "date": "2026-11-21",
+   "total": 67.95,
+   "customer_id": "cus_nl_7106",
+   "new": true,
+   "ads": [
+    "ad_nl_101"
+   ],
+   "click_date": "2026-11-21"
+  },
+  {
+   "order_id": "NL-40101",
+   "date": "2026-11-21",
+   "total": 59.46,
+   "customer_id": "cus_nl_7053",
+   "new": true,
+   "ads": [
+    "ad_nl_101"
+   ],
+   "click_date": "2026-11-21"
+  }
+ ],
+ "total": 11800,
+ "new_customers": 77
+}

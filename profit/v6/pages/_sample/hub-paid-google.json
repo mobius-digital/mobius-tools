@@ -1,0 +1,221 @@
+{
+ "model": "lastPlatformClick",
+ "model_label": "Triple Whale pixel",
+ "window": {
+  "from": "2026-11-21",
+  "to": "2026-11-27",
+  "pf": "2026-11-14",
+  "pt": "2026-11-20",
+  "span": 7,
+  "today": "2026-11-28"
+ },
+ "brands": [
+  {
+   "act_id": "brand_northlake_golf",
+   "name": "Northlake Golf",
+   "goals": {
+    "metric": "roas",
+    "cpa": 35,
+    "roas": null,
+    "ncpa": null,
+    "cpl": null
+   },
+   "cur": {
+    "spend": 4800,
+    "impressions": 300000,
+    "reach": 142857,
+    "clicks": 3300,
+    "ctr": 0.011,
+    "cpm": 16,
+    "cpc": 1.45,
+    "frequency": 2.1,
+    "hook": 0.25,
+    "hold": 0.1,
+    "atc": 297,
+    "checkouts": 165,
+    "purchases": 177,
+    "revenue": 15400,
+    "platform_purchases": 210,
+    "platform_revenue": 18600,
+    "leads": 0,
+    "roas": 3.21,
+    "cpa": 27.12
+   },
+   "prev": {
+    "spend": 4400,
+    "impressions": 258824,
+    "reach": 123250,
+    "clicks": 3106,
+    "ctr": 0.012,
+    "cpm": 17,
+    "cpc": 1.42,
+    "frequency": 2.1,
+    "hook": 0.27,
+    "hold": 0.11,
+    "atc": 280,
+    "checkouts": 155,
+    "purchases": 160,
+    "revenue": 13900,
+    "platform_purchases": 190,
+    "platform_revenue": 16800,
+    "leads": 0,
+    "roas": 3.16,
+    "cpa": 27.5
+   },
+   "campaigns": [
+    {
+     "id": "gc_nl_brand",
+     "name": "Brand Search",
+     "objective": "OUTCOME_SALES",
+     "status": "ENABLED",
+     "budget": 171,
+     "spend": 1200,
+     "impressions": 60000,
+     "reach": 28571,
+     "clicks": 660,
+     "ctr": 0.011,
+     "cpm": 20,
+     "cpc": 1.82,
+     "frequency": 2.1,
+     "hook": 0.29,
+     "hold": 0.08,
+     "atc": 59,
+     "checkouts": 33,
+     "purchases": 70,
+     "revenue": 6100,
+     "platform_purchases": 72,
+     "platform_revenue": 6400,
+     "leads": 0,
+     "roas": 5.08,
+     "cpa": 17.14,
+     "prev": {
+      "spend": 1116,
+      "purchases": 63,
+      "cpa": 17.14
+     },
+     "adsets": [],
+     "obj": "sales"
+    },
+    {
+     "id": "gc_nl_pmax",
+     "name": "PMax | All products",
+     "objective": "OUTCOME_SALES",
+     "status": "ENABLED",
+     "budget": 400,
+     "spend": 2800,
+     "impressions": 200000,
+     "reach": 95238,
+     "clicks": 2400,
+     "ctr": 0.012,
+     "cpm": 14,
+     "cpc": 1.17,
+     "frequency": 2.1,
+     "hook": 0.31,
+     "hold": 0.09,
+     "atc": 216,
+     "checkouts": 120,
+     "purchases": 85,
+     "revenue": 7400,
+     "platform_purchases": 112,
+     "platform_revenue": 9900,
+     "leads": 0,
+     "roas": 2.64,
+     "cpa": 32.94,
+     "prev": {
+      "spend": 2604,
+      "purchases": 77,
+      "cpa": 32.94
+     },
+     "adsets": [],
+     "obj": "sales"
+    },
+    {
+     "id": "gc_nl_shop",
+     "name": "Shopping | Clubs",
+     "objective": "OUTCOME_SALES",
+     "status": "ENABLED",
+     "budget": 114,
+     "spend": 800,
+     "impressions": 53333,
+     "reach": 25397,
+     "clicks": 693,
+     "ctr": 0.012994,
+     "cpm": 15,
+     "cpc": 1.15,
+     "frequency": 2.1,
+     "hook": 0.33,
+     "hold": 0.1,
+     "atc": 62,
+     "checkouts": 35,
+     "purchases": 22,
+     "revenue": 1900,
+     "platform_purchases": 26,
+     "platform_revenue": 2300,
+     "leads": 0,
+     "roas": 2.38,
+     "cpa": 36.36,
+     "prev": {
+      "spend": 744,
+      "purchases": 20,
+      "cpa": 36.36
+     },
+     "adsets": [],
+     "obj": "sales"
+    }
+   ],
+   "series": [
+    {
+     "date": "2026-11-21",
+     "spend": 600,
+     "purchases": 20,
+     "revenue": 1730,
+     "platform_revenue": 2089
+    },
+    {
+     "date": "2026-11-22",
+     "spend": 620,
+     "purchases": 23,
+     "revenue": 1933,
+     "platform_revenue": 2335
+    },
+    {
+     "date": "2026-11-23",
+     "spend": 580,
+     "purchases": 20,
+     "revenue": 1669,
+     "platform_revenue": 2015
+    },
+    {
+     "date": "2026-11-24",
+     "spend": 650,
+     "purchases": 24,
+     "revenue": 2136,
+     "platform_revenue": 2580
+    },
+    {
+     "date": "2026-11-25",
+     "spend": 700,
+     "purchases": 25,
+     "revenue": 2237,
+     "platform_revenue": 2702
+    },
+    {
+     "date": "2026-11-26",
+     "spend": 750,
+     "purchases": 29,
+     "revenue": 2542,
+     "platform_revenue": 3071
+    },
+    {
+     "date": "2026-11-27",
+     "spend": 900,
+     "purchases": 36,
+     "revenue": 3153,
+     "platform_revenue": 3808
+    }
+   ],
+   "prev_series": [],
+   "changes": []
+  }
+ ]
+}

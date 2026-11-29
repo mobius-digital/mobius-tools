@@ -1,0 +1,427 @@
+# v6 status
+
+## 2026-11-29: Batch 1b, dots off and a trend on every tile (decided A and B)
+
+Fixed:
+- A. Dots off in the app. Every single day hourly chart (Home hero, metric panel, Ads one day, gallery hero, the
+  design sheet) draws SOLID BARS: the same ember ramp, a soft glow layer behind the bars, the running MER line, the
+  compare day dashed, the same hover and keys, and a normal $ axis with 2 or 3 round ticks. The legend names the day
+  ("Sat, Nov 28", "Today"); "1 dot = $X" is gone. kit/ember.js: hourlyChart draws bars unless `promo: true`;
+  the dot pillars live only in the promo render (#/design?promo=1). The SVG text comes from the new pure
+  `hourlyMarkup(o)` (node tests read it). grainChart('hour') returns kind 'hour' (was 'dots') and style 'bars' or
+  'dots'. Dead dot code removed: dotUnit, every page's dotValue call (Home, metric panel, Ads Meta today and one day),
+  the design sheet's Dot ladder block (now a sample hourly bar chart). dotValue and DOT_LADDER stay for the promo.
+- B. Every Home KPI tile shows the number, the change against the compare, and a trend line. More than one day: the
+  trend is at the page grain (day, week, month; rates from their parts). One day (Today, Yesterday, any day): store
+  sales, ad spend and Store MER trend BY HOUR (sales and spend as a running total, Store MER as the running MER);
+  Today runs to the hour in progress with the compare day's same hours dashed (yesterday by default, the picker's day
+  when set), a closed day shows all 24 hours with its compare day dashed. Any other metric falls back to the last 7
+  days by day and its caption says "Last 7 days, by day". Large and Wide draw the same trend as a full chart (lineArea:
+  axes, the compare dashed, hover and keys, goal or break-even line). Custom tiles go through the same tile (number
+  and spark as the plain tile, Line as the full chart, Bars as bars of the same points, Split adds the source split).
+  The big designed cards keep their own layouts. Code: homedata `trendKind`, `hourTrend`, `HOURLY_KEYS`,
+  `LAST7_CAPTION`; Home `trendFor`, `trendChart`, `dayPair` (one read per day, shared with the hero). The old
+  `hourlyFor` is gone. Gallery Home group: new "Tiles on one day" item (real hourly reads on Yesterday).
+- Test: tests/tiletrend.mjs (bars not dots outside promo, 2 or 3 money ticks, promo keeps dots, no page picks a dot
+  value, hourly vs last 7 days vs grain, today cut at the current hour with the same hours dashed, a closed day).
+
+Verified: all tests (public.mjs and readonly.mjs only their known mockups/a-d failure; tiletrend.mjs new, 8 pass);
+real data on one brand (Today, Yesterday, 7 days, 90 days), sample mode light, dark and light, 1440 and 390, the promo
+render still dots; no page errors beyond the proxy's known 502/500 on reads past its size cut; no sideways scroll.
+Screens retaken in screens/v6/batch1b/final/: home-1440-dark, home-1440-light, home-7d-1440-dark, home-90d-1440-dark,
+home-390-dark, home-today-1440-dark (new), home-customize-1440-dark (Today, an Ad spend tile at Large: the hourly
+full chart), metric-1440-dark, metric-390-dark, ads-meta-1440-dark, hover-tooltip-1440-dark, and the gallery on real
+data: gallery-<group> for every group, gallery-themes, gallery-customers-light.
+
+Still open:
+- The default Home layout has no Ad spend, Store MER or New customers tile (the hero and the cards carry them), so the
+  hourly tile trend shows only once someone adds one. Adding two small tiles would leave a half row; Cole to say.
+- Orders and New customers on Today have no change chip: no hourly read of them, and a part day against yesterday's
+  whole day would mislead. They show "Yesterday 201" and the last 7 days.
+- The phone hero on a closed day still draws the kit's plain bars (no MER line), muted, as before.
+
+## 2026-11-29: Batch 1b, three decided fixes (store sales scope, mark names, tile grain)
+
+Fixed:
+- Store sales source. Store sales and Store MER are meant to be the ONLINE STORE only (Shopify orders with
+  source_name 'web'). Checked the real reads: /api/client `totals.sales`, `rows[].sales` and `hours[].sales` are
+  Shopify sales minus tax over EVERY channel (on one brand the Amazon orders a sync app writes into Shopify are inside
+  it); `total_sales` is the same plus tax. /api/hub/store `cur.revenue` is the same figure; its `amazon` and
+  `tiktok_shop` blocks are Triple Whale's separate marketplace numbers (empty on that brand). No read carries a web
+  only split (the only orders source_name query in the workers is account-health `amazonOrdersByDay`, used by the
+  client daily and frozen reports, not served as a route). So: metrics.js `STORE_SCOPE` / `storeRead` / `scopeOf`.
+  Every /api/client answer goes through `storeRead` (metrics loadClient, dayHours, the gallery's 90 day read). When a
+  read sends `web_sales` (or `sales_web`, or `by_source.web`) on the totals, every row and every hour, that figure is
+  store sales everywhere (hero, tiles, panel, Store MER, pace, Reports, sources total, gallery; `web_orders` too for
+  AOV) and the label reads "Online store only" / "Online store sales, minus tax". Until then every place says one
+  thing: chip and note "All channels, online store split not read yet", panel subtitle "Sales minus tax, every
+  Shopify channel" (the catalog formula). Shown on the Home heroes, the Store MER card, the pace card, the sources
+  total, the panel chip and note, the Reports hero and Store block, the gallery hero and tile tooltips. "Website only"
+  and "Total sales minus tax" are gone. Test: tests/scope.mjs.
+- Mark names on bar and line charts sit at the RIGHT end of their line, inside the plot, right aligned (kit
+  `markSpots`): above the line, else below, else further out, never on the last bar, the last point, a value label or
+  the other name; left of the last bar when the right end is blocked. barsChart, lineArea and the panel's day bars
+  (its pills now step around the value labels instead of dropping them; the last bar's value always shows). The
+  panel's `marksLeft` override is gone. hourlyChart keeps the left (ticks outside the plot, MER line ends right).
+- Home tiles on a week or month grain draw weekly or monthly points: sums by bucket, ratios from their parts
+  (`parts` on ratio metrics: store MER, new customer MER, CAC, AOV, ROAS, CPA; `homedata.tileBuckets`, kit
+  bucketize / bucketRatio). The compare is bucketed on its own dates. A ratio with no parts stays by day and says so.
+  Test: tests/grainmarks.mjs.
+
+Verified: all tests (public.mjs and readonly.mjs only their known mockups/a-d failure; scope.mjs and grainmarks.mjs
+new, all pass); real data on one brand (Yesterday, 7 days, 90 days; Home, Store sales and Store MER panels, gallery),
+sample mode 90 days light, 1440 dark and light and 390 light; no page errors (only the proxy's known 502/500 on
+reads past its size cut); no sideways scroll. Screens retaken in screens/v6/batch1b/final/: home-1440-dark.jpg,
+home-90d-1440-dark.jpg, metric-1440-dark.jpg.
+
+Still open:
+- No online store split in any read. Needs a worker change (Shopify orders by source_name, or a web_sales column in
+  p_shop_daily / the client read, and by hour for the live day). Then the app switches by itself.
+- Orders, new customers and AOV are every channel too (no web_orders in the reads).
+- The Home sources table still treats Amazon credited sales as outside store sales; on a brand whose Amazon orders
+  sit inside Shopify that is not quite right until the split exists.
+- In sample mode the weekly ghost's first point is a cut week (the compare window starts midweek), so it reads low.
+
+## 2026-11-29: Batch 1b last fix pass
+
+Fixed:
+- Fix 8 (Meta 7 day, month and 90 day spend on Home): proved on the read path. The preview's read tool cuts any answer
+  over 60,000 characters; a one day Meta campaign read is about 51,000, so every longer window failed and adSpend()
+  marked Meta missing. metrics.js now (a) reads a 2 to 31 day Meta window a day at a time and joins the days when the
+  window read fails (`paidRow`: counts and money summed, series and campaigns joined, every day must answer or the
+  window stays failed), used by platformSpend (Meta), roas / cpa and metaDaily; and (b) for longer windows takes
+  Meta's own spend by day from the client read's `meta_spend` (the daily Meta sync) when the campaign read fails. On
+  the live worker neither path runs (the window read answers). Home 7 days and 90 days now show Ad spend, Store MER,
+  CAC, new customer MER, Spend by source and the source table with no Incomplete. The Meta 7 day ROAS sparkline column fills on Today.
+- Fix 7 (empty cards): Store MER and Spend by source draw the last whole day (back 7) with "Nov 28, the last day
+  that loaded" when a window's spend still fails, never a sentence (`lastWhole` on Home).
+- Fix 4 on Ads: a single day on Meta and Google is by hour, like Home and the panel (`dayHourChart` in
+  pages/ads/shared.js). No platform reads spend by hour for a closed day, so the dots are store sales by hour (same
+  dot value as Home), the platform's day spend sits in the subtitle, no goal band. Today on Meta keeps Meta's own
+  spend by hour (pacing read). The two tabs agree. The 7 days to a one day window are no longer read.
+- Ads tiles: the goal read is the table's (kit miniBullet, the small "under" / "over" word beside it).
+- Home tiles on Today: the 7 day spark gets its dashed compare (the 7 days before, read as their own window when
+  the read's prev block has no days). Store MER by day bars are taller so the axis and goal names do not crowd.
+- Legends name a closed day the same everywhere: kit `dayTag` ("Sat, Nov 28") on Home, the panel, Ads and the
+  gallery hero.
+- Client view (See as client): Home Changes shows no Meta events switch, no Undo, no read limit note; the report's
+  What we changed shows no switch, no partial note, no "behind the switch" line; the strip and the Agency button are
+  hidden; no "not connected yet" text (checked by text count, 0 on both pages).
+- Our read: one column at a reading width (80ch), short title lines as small heads, one paragraph per block, the
+  whole text shown.
+- Gallery: real data on Sources that add up (credited sales by source plus the uncredited rest of store sales), Coming
+  up (sale phases and scheduled changes on the 14 day ruler), the sale day by hour (today's sales, spend, running MER
+  under the sale phase; orders by hour are not read yet) and By hour, every brand; the CTR and frequency panel prints
+  ratios with 2 decimals; the hero legend names the day; the Changes table's name column is wide enough to read.
+- Gallery 390 shots were 0 bytes (a dpr 2 phone page of 36,000px is past the screenshot limit): retaken at dpr 1.
+
+Verified: all tests (public.mjs and readonly.mjs fail only their known mockups/a-d check); real data walk on one brand
+(Today, Yesterday, 7 days, 90 days; Home, Ads Meta and Google, panel, Reports week, month and client) and sample mode
+(Ads one day, Home 7 days, Reports); only GET requests; no sideways scroll at 1440 or 390. Screens retaken in
+screens/v6/batch1b/final/ with the same names.
+
+Still open:
+- (Fixed in the next pass) Home tiles on 90 days drew a 90 point day spark.
+- Ads phone hourly bars on a closed day are all the muted color (kit barsChart lights none on a closed day).
+- Orders, AOV and new customers still have no same hours compare on Today (no hourly read of them).
+- The Top ads and Changes reads past the preview cut are still the top of the list in the preview (closed after the
+  last whole row by proxy3); full lists need the live app.
+
+## 2026-11-29: Batch 1b integrated (Cole's decided fixes, judge gaps, the chart gallery)
+
+Built: one number rule (kit/number.js: ratios 2 decimals at full size, same gradient; money with no cents from
+$1,000, cents under; the whole number takes the gradient), no hero underline in either theme, more gutter in the Home
+hero, chart grain follows the range (kit/grain.js: one day by hour as dots, 2 to 31 days by day, 32 to 120 days by day
+with Day / Week (Week at 90), 121 days and up by week with Week / Month (Month past 300), the compare at the same
+grain, the hero's arrows step by the same unit), the dot ladder ($10 to $10K, 15 to 25 dots in the tallest hour, the
+legend says "1 dot = $50", Home and the panel agree), every chart with hover and keyboard tooltips, the Reports hero
+line with day labels, y ticks, the dashed previous week and a tooltip, Customize as one outline, break-even read from
+the brand's data (War Room ladder `be` for store MER, `be_new` for new customer MER), the All brands MER strip for
+owner and team (hidden for a client and under 768px), a visible theme button, sticky name columns with a scroll
+shadow, `wrapNames` and `zeroFlag`, "Show Meta events" on change lists, the five agency icons behind one Agency
+button, and `#/gallery` (every chart by page; owner only, in the profile menu's Preview group, not the rail).
+
+Shared changes in the integration pass: router BUILT has `gallery/index` (sample mode opens it like #/design); menu
+TOP and the Preview line; `tests/menu.mjs` checks the route stays wired. Kit fixes the page agents flagged are listed
+in kit/README.md "Batch 1b integration" (bar ticks and knockout, left mark names that spread, ratio text in the hourly
+chart, phone hour bars, per-bucket compare dates, spark break-even, tooltip clamp and touch tap, deltaChip, goalText
+2 decimals, the table hint above, the light muted number, compare cells, gallery CSS moved in). Metrics: `changes()`
+flags a cut answer as capped; `adSpend()` carries `partial` and `missing`. Reports: the client view hides the frozen
+copy chip and the recaps "not connected" rows. Top bar: the compare picker reads "vs prev period" and the date text
+drops under 1600px, so nothing truncates at 1440. Tests updated for the 2 decimal goal names; tests/reports.mjs no
+longer types the product name.
+
+Verified on real data through the read-only proxies (one brand, Today, Yesterday, 7 days, 90 days, Jan 1 to Nov 28)
+and in sample mode: hero number type and no underline (computed style), grain and toggles (by hour, by day, by week
+with Day / Week at 90 days, by month with Week / Month on the long range), the dot legend reads "1 dot = $50" on Home
+and in the panel for the same day, break-even and goal marks on the hourly chart and Store MER (sample: by day bars,
+bullet and the new customer MER spark), hover on Home, Ads, the panel and Reports (the Reports hero tooltip reads the
+day and the previous week; Left and Right step it), all 77 gallery charts answer hover and arrow keys, Customize
+outline, theme menu open, the strip shown for the owner and hidden for "See as client", the client report shows no
+"not connected" chips, no request other than GET, no sideways scroll at 1440 or 390. Final screens:
+screens/v6/batch1b/final/ in the rebuild folder (plus the gallery screens).
+
+Fix 8 proof (Incomplete Meta 7 day / month spend): the live worker answers `/api/hub/paid` for one brand's 7 days and
+90 days in about 0.7 s and 0.9 s with no error, but the MCP read tool cuts every answer at 60,000 characters, the
+preview proxy cannot parse the cut JSON and returns 502, and the page prints Incomplete. Preview cap, not a live
+failure; no v6 change. The same cap breaks long range store reads (the Jan 1 to Nov 28 view shows "The answer was too
+big to read here").
+
+Not verified or open:
+- 7 day, month and long range Meta numbers, Top ads and Changes past the cut, and the "Show Meta events" toggle on a
+  full real change log: check on the live app.
+- No hourly per-platform read: Ads shows a closed single day as "7 days to <day> by day"; Today has no per-platform
+  same-hours compare (needs a worker read; Cole's OK on the deviation).
+- Customize mode labels say "Month pace" over a card titled "November pace" (cosmetic).
+- Home legend says "Sat" and the panel "Nov 28" for the same day (same dot value; a shared weekday plus date label
+  would make them read the same). Sample hourly totals for Nov 28 do not add up to the sample day series.
+- Pages still carry small workarounds the kit now covers (Home goalName and phone bars, panel ratiosIn and marksLeft,
+  Ads tapToRead and hintAbove, Reports goalName and flatChange); they are harmless and can go in a cleanup.
+- The Ads two panel daily chart still lives in pages/ads/chart.js; Reports keeps its own resize-aware charts
+  (rpcharts.js) and goalBullet; moving them into the kit is open.
+- Keyboard arrows were checked on the gallery and the Reports hero, not on every Home chart one by one.
+
+
+## 2026-11-29: Batch 1 integrated (Home, Ads, metric panel, Reports, foundation)
+
+Built and opening in the app: Home (`home/index` is in `router.js` BUILT), Ads (Meta, Google, TikTok, Amazon tabs),
+the shared metric panel (loaded once by `app.js`; every page and every `?panel=<key>` link opens it; Home tiles open
+it, an hour on Home's chart keeps Home's hour view), Reports (weekly, monthly, sale recaps). Walked on real data, read
+only, on one brand for Yesterday (Nov 28): Home tile, metric panel, Back closes it; Home, Ads tabs, ad row, ad detail
+with its thumbnail; Reports week and month; theme toggle (profile menu, saved per person, Light, Dark, System); tiles
+resize, remove, add, Done, reload keeps the layout, Reset; column picker and a saved view; breakdown to ad set
+(address `?by=adset`); compare last year; block share menu, Download PNG and Download PDF both saved files. No page
+errors and no request other than GET in any walk. Copy as image was not tried headless.
+
+Shared changes made in this pass:
+- Router: `home/index` in BUILT (the ads tabs and reports were already there).
+- Metrics layer (`metrics.js`): Home's sums moved in (`dayHours`, `hoursArray`, `runningMer`, `sameHours`,
+  `sameHoursChange`, `sourceRows` with `outside`, `monthPace`, `paceScale`, `rebaseMer`, `lastPoint`, `cumulative`,
+  `compareDay`, `foldChanges`, `adsDecision`, `goalStatus`, `liveSource`, `connected`; homedata.js re-exports them).
+  Today's compare is the same completed hours (`sameHoursCompare`): store sales, ad spend and Store MER carry it
+  (`compare.sameHours`); orders, AOV and new customers say `compareNote` "Same hours: not read by the hour yet".
+  `todayByHour` gives the running MER per hour and, with `{ yesterday: true }`, yesterday's hours. Meta daily ROAS and
+  cost per sale divide by sales campaign spend from `series[].camps` (`salesSpendByDay`); with lead campaigns and no
+  split the day line is not drawn and `seriesNote` says why. `metaDaily` (series with camps, sales spend by day, prev,
+  purchases compare) and `adCreatives` (thumbnails) moved in from the Ads page. `adsTable` compares last year (or a
+  week back) with a second read matched by id, never the previous period, and the total row carries spend,
+  purchases, cost per sale, ROAS and sales compares. `ads()` says whether its read answered (`list.state`) and
+  `adsState()` answers `{ rows, state, stateNote }`. `runningEstimate` feeds the Running total estimate line. Ad spend
+  has a one day series.
+- Compare: a new "A week back" choice (`week`; on Today "Same hours last week"), in the shell, the metric panel and
+  the Ads pages.
+- Sample world (`data.js sampleAnswer`): the fixture week answers any window. Days inside the week keep their numbers,
+  other days take the week's days in turn, today takes the live hourly read, totals are the sum of the days. Store
+  sales today equal the sum of the hours (test in tests/home.mjs). `hub-paid-meta.json` carries `series[].camps`.
+- Kit: `bullet()` takes a status (under goal mutes the fill), caps near the goal and draws an overflow arrow;
+  `miniBullet()` for table cells; `bulletScale`, `goalStatus`. `lineArea()` takes `extra` lines (the dotted estimate).
+  Table compare cells are labeled ("prev" or "last year") in the column's format and the brand currency. The panel
+  focuses its title on open (no ring on a mouse open). The hourly chart's goal and break-even names sit at the left
+  end (the MER line ends on the right). An `edit` icon (the Reports Edit buttons use it).
+- Shell: no "Compare:" or "Attribution:" prefix on the top bar pickers (they truncated at 1440); the rail column keeps
+  its color down a long page.
+- Pages, small: Home's hero compares the two days' store totals on a closed day (it compared Shopify's day with Triple
+  Whale's hourly sum); Home top ads and Reports best ads show real thumbnails; ad names stay visible on a phone; Meta
+  changes on the Ads page fold echoes and print the brand's time zone (they printed the viewer's); the metric panel's
+  one day view is the hourly dot chart with the compare day's line and, for Store MER, the running MER.
+- Tests: `tests/layer.mjs` added (sales spend by day, Meta ROAS by day, metaDaily, ads state, last year table compare,
+  running MER, sample plan, bullet scale, running estimate, week compare). Every app file passes every test;
+  `public.mjs` and `readonly.mjs` fail one check each on `mockups/a|b|c|d` only (excluding them needs Cole's yes).
+
+Not connected yet (a quiet state on screen, never a number): outbound clicks (CTR outbound, cost per outbound click:
+no field in hub/paid or hub/creative), landing page views, account payment and limit, rejected ads, Conversions API
+match quality, Google bid strategy and impression share, Merchant Center, same hours compare for orders, AOV and new
+customers, Email and SMS as its own live row, spend by type, new customers by platform, report opens, the previous
+period by day on a frozen report, conversion and add to cart rate, open asks.
+
+Open:
+- The preview proxy cuts any app read over 60,000 characters (the MCP `locus_get` cap), so 7 day Meta reads on the
+  big brands fail in the preview (Home's 7 day and month MER, month pace ad spend, the Ads 7 day chart on a one day
+  window). The final screens use Yesterday on one brand; creative and activity reads were closed after their last
+  whole row by the preview proxy (biggest or newest first), so Top ads and Changes show the top of the list. Check the
+  7 day and month views on the live app before sign-off.
+- The address is still `?panel=<key>`; stacked sheets (`sheet=metric:<id>`) are not built. Change lane shapes, before
+  and after shading, a 7 day average past 31 days and weekly bars past 120 days are not built.
+- Not built (should): sortable Comparison table, a day strip per breakdown row, the order path block, the model
+  spread line, change and send pins on the hourly chart, the linked day strip crosshair, before and after on Changes
+  (activity rows do not carry them).
+- Data, not code: on one brand the store read's 7 day ad spend is far above the platforms' (MER about 24x for that
+  window); on another, credited Meta orders match no campaign. Both need a look in the worker.
+- Screenshot scripts in Git Bash need `MSYS_NO_PATHCONV=1`, or an argument like `#/brand/x` is rewritten to a Windows
+  path (that, not the router, was the "one brand opens another" report).
+
+## 2026-11-29: Ember Night foundation
+
+- The approved look (mockup D) is the v6 shell and design system: tokens light and dark (system or the person's pick,
+  saved per person, toggle in the profile menu), slim rail, pill top bar, phone chip and the one phone tab bar,
+  Data only / Suggestions switch (default Data only). Cole's fixes folded in: no hero underline glow in light and a
+  bright orange (never brown), dark glow down to .62, the hourly chart keeps the dots with a lighter last-week line and
+  legend toggles for the MER and last-week lines plus a promo render (`#/design?promo=1`), one color per source
+  (`--src-*`, never orange), small text 4.5:1 in both themes (tests/theme.mjs).
+- New kit parts (kit/README.md): blocks with the share menu, hero number, delta chip, the Ember charts, the tile grid,
+  saved table views and the phone scroll hint, breakdown and compare pickers in the address, share as image / PNG /
+  PDF (the v5 export, ported), the metric panel shell. `#/design` opens with the Ember kit section.
+- Router: page state rides after `?` in the hash and survives; a change there fires `lx:query` and does not redraw.
+- Tests: `kit.mjs` and `theme.mjs` added. `public.mjs` and `readonly.mjs` still fail on the old `mockups/a|b|c` files
+  (product name and network calls in throwaway prototypes); the app files pass. Excluding mockups/ from those scans
+  needs Cole's yes (it changes a safety test).
+- Screens: screens/v6/batch1/ in the rebuild folder.
+
+## 2026-11-29: metric panel, review fixes (pages/metric)
+
+- Fixed: a part click or a second open no longer blanks the panel (one state holder; a closing panel clears only its
+  own state; one run counter across panels; range and model listeners registered once). The "Ads now off or not
+  matched" row is now "Not matched $X (N% of credited sales)", warns with a Why over 2%, and "adds up" shows only when
+  the named rows land on the total alone. Ratio goal text names both numbers ("64.54x against a 2.50x goal (+62.04)")
+  with a check-the-data hint past 3x. The bullet is capped near the goal or break-even with an overflow arrow, and has
+  the break-even tick (store MER, the sale plan's hold line). Today: the header says the same hours are not read yet,
+  and store MER draws its two parts by hour. Ratio compare outlines are built from the parts when the layer has them,
+  else one line says the day by day compare is not read yet. Day bands 0 / 1-7 / 8-30 / 31-90 / 90+ with a line when
+  over a quarter clicked 28+ days before. Retry on every error, Read again when stale, a Set a goal link, a Chart /
+  Table toggle on bars and hourly charts, the change lane hidden when the log errors, a thin-sample chip (under 50 new
+  customers). Look: ember gradient lead number with small cents, warm top edge and glow, D's mini bars, change bars
+  colored per row, waterfall total bar and 3px steps, one minus glyph, no -$0, rounding-aware tolerance, the tab
+  underline slides, a redraw keeps the dimmed view (no skeleton), no focus ring on a mouse open. Phone: value, chip
+  and was on one line, the formula on one scrolling line, compact control chips in one row, sticky name column with
+  ROAS and cost per sale next to it, SVGs drawn at the view's width.
+- Still to build (must): the `sheet=metric:<id>` address grammar with stacked sheets (the panel still writes
+  `?panel=` and a part click replaces the panel; settle this before the app.js import lands); change-lane shapes by
+  type, the 3-day before/after shading on click and the change sheet; a 7-day average line past 31 days and weekly
+  bars past 120 (ratios need weekly parts, not a sum of daily ratios).
+- Still to build (should): a sortable Comparison table with click-a-row narrowing and before/after averages per
+  change; a day strip per breakdown row; the order path block (block 11, from an order row); the model-spread line
+  under the controls ("ROAS runs 2.1x to 2.9x across models"); the running MER by hour and same hours yesterday in
+  metrics.js (todayByHour), then a compare line on the hourly charts; a day by day compareSeries for store ratios and
+  for platform ratios whose prev block matches (metrics.js), so every compare draws outlines.
+
+
+Updated 2026-11-28, after the fixer pass on the design review and the data review.
+
+## Where it stands
+
+- Foundation, kit, shell, `#/data` and `#/design` are built. Every other line is the workshop placeholder.
+- Tests: 7 files, 69 checks, all pass (`for f in tests/[a-z]*.mjs; do node "$f"; done`).
+- Served on 127.0.0.1:8768: no console errors on `#/design` and `#/data` at 1440 and 390, light and dark; no
+  horizontal page scroll at 390. Final screens: `screens/v6/final/` in the rebuild folder.
+- Nothing commits from here; the orchestrator commits.
+
+## Data review: fixed
+
+1. Real `/api/brands`: `brandOf` always runs; connection objects map to source ids, `google_ads` to google,
+   disconnected rows dropped (test on the engine sample shape).
+2. AI rows are `kind: 'ai'`; the AI note reads `ai.why || ai.reason`; an AI-changed row shows the rule's call in
+   My rules and the AI's in Rules + AI; `Call.rule` is always a string.
+3. War Room activities read sends `from=&limit=500` (no `to`).
+4. Decided rows and `card.decide === false` carry no action, so `toDecide` matches v5; `decided` is on the Call.
+5. Google spend on all brands and the Google/TikTok spend part of ROAS say "read through Triple Whale"; all brands
+   TikTok, Pinterest and Amazon ads come from `channels[]`; the per brand ad spend series is built from the platform
+   reads.
+6. Lead campaigns split on `obj` (fixtures carry Meta's raw `objective` plus `obj`).
+7. Meta ROAS and CPA divide by `sales_spend`; the spend part says "sales campaigns only".
+8. The platform model sends `model=platform` and reads `revenue` / `purchases` (sample reader answers the same way).
+9. `adsetName` reads `adset.name` when the adset is an object.
+10. Missing days: a closed day absent from rows is pending (today excluded).
+11. Month goals only for the current month, "(full month)" on Month to date; the sale goal only when the window
+    sits inside the sale.
+12. The `be_*` branch is gone: break-even is the sale plan's hold line only.
+13. A saved copy drawn while a newer answer comes in fires `lx:fresh` and the router redraws; a copy older than
+    6 hours waits for the fresh read.
+14. Ad spend compare adds the other platforms' `prev_spend` when the hub's prev window matches.
+15. Change log: `limit=2000`, `capped` flag, read a day wider and filtered by the brand's local date.
+16. Wait rule: no age check (rows carry none); spend under 2x the goal cost, with a ROAS brand's CPA goal as the cost.
+17. Carried War Room brands use `checked_at`.
+18. Kinds map by `r.kind` first: `minoff` is a hold ("Take the minimum off") and is never dropped, `fix` a quiet note,
+    `stalled` a hold, `creator` a raise.
+19. Orders: `capped` from the touch count; copy says "From the newest 300 touches".
+20. Sample mode compares the prev block's `kind`, so Previous year never shows the previous period.
+21. The platform model has no fake logo; pickers use `modelsOn(platform)`; kit names models through `modelLabel`.
+22. A single brand compare reads `/api/client` for the compare window, never the all brands overview.
+23. A window with today notes "Today is Triple Whale live".
+
+## Design review: fixed
+
+1. `[hidden] { display: none !important }`: sheet tabs switch, tree rows and the empty sheet footer hide.
+2. Date popover opens from the button's start, its own 760px max width, and the bottom clamps on screen.
+3. Phone table: the sticky name column is `min(44vw, 168px)` with truncation and a kit tooltip.
+4. Phone frame: tiles in a 2 column grid, the action a full width row.
+5. Density: value and sparkline share one row; hero spans 2 columns and 1 row; the Store page is 1 hero + 10 tiles,
+   two full rows of six (302px at 1440).
+6. Font preloads removed; Google Fonts via `<link>`, not a render blocking `@import`. No console errors.
+7. Attribution prints in full on its own line in `--muted` ("By Triple Whale pixel"); labels wrap to two lines.
+8. Tooltips open on keyboard focus only (`:focus-visible`), never on programmatic focus or touch.
+9. Bars tab draws a sum goal per day ("Day goal $17,143").
+10. Orders tab: the note wraps, only the table scrolls sideways, one line about the model.
+11. Order cells are ink with a dotted underline; ember only on hover and focus.
+12. Small ad rows are 56px: the call chip sits in the same row as the stats.
+13. Toasts move clear of an open sheet (top on a phone, beside the right sheet on a desktop); dark toasts sit on
+    `--surface-2` with `--sh-3`.
+14. The design sheet is the fixture world: $90,500 sales, $25,000 spend, 3.62x MER, the same Meta tree; CPM and CTR
+    vary per row.
+15. Today offers "Same hours yesterday" in the sheet's compare control and legend.
+16. Previous year prints its year ("Nov 21 to 27, 2025").
+17. Chart goal name sits in a row above the plot; marks carry a short tag; the two series now diverge.
+18. A drawer on a phone opens as the sheet, with a scrim.
+19. Same root cause as 1.
+20. Collapsed rail shows the Meta, Google and TikTok logos.
+21. Hit areas: tree toggles, order cells, toggles and chooser handles grow to 24px on a desktop; segmented items,
+    tabs, drag handles, tree toggles and order cells to 44px on a phone.
+22. Dark skeletons use `--sk-a` / `--sk-b` (8% and 14% warm white).
+23. One h1 (the top bar); rail group labels are not headings; the sticky bar has no label; the page head title
+    shows only on a phone, where the top bar title is visually hidden.
+24. Radii mapped to tokens, `b, strong` at 600, `scrollbar-gutter: stable` on html.
+25. No native `title=`: table names, order ads and share bar segments use the kit tooltip.
+26. Toasts read "Last 30 days, Oct 29 to Nov 27" and "Compare: Previous period"; a row click fires once (clicks on
+    controls inside a row are theirs).
+27. The open AI note shows all its text.
+28. Grids align to the top, the ad grid is 4 across (8 cards, two rows), state names are chips above their cards,
+    the phone frame column is 360px.
+29. Alpha tokens composite over the surface before measuring; surfaces show no ratio.
+30. Theme and width stay in the address; unbuilt lines open the placeholder without a failed import.
+
+## Open (left on purpose, with the reason)
+
+- Fonts are not self hosted yet: downloading the Geist files was not approved in this pass. The `@font-face` rules
+  are written in `tokens.css`, waiting for the files and `OFL.txt`.
+- Off-grid spacing (6px paddings, 2px gaps) was not swept file by file; radii, weights and the gutter were.
+- Tiles with a goal and an attribution line run about 145px, over the 96 to 112 target; tiles without them are
+  about 104px.
+- Toasts stay above modal layers in z-order so an Undo is always reachable; they move position instead.
+- Google Ads is still read per compare window (cached 6 hours for closed windows) because the compare must be the
+  platform's own spend.
+- The orders list cannot prove it adds up to the metric (the platform filter differs from credited sales); the
+  `capped` flag is an estimate from touch counts.
+- The change log echo fold needs the Meta row and the app row to share `summary` text; not checked against real rows.
+- Ad thumbnails, video, landing page and status wait on the `/api/ad-creatives` read.
+
+## Next
+
+- Build the first real pages (Home, Store, Meta) on the interfaces in README.md and add them to `BUILT`.
+- Self host the fonts.
+- Check the echo fold and the orders total against real rows on a read only session.
+
+## Home, round 5 (review fixes)
+
+Done: the running MER line is rebased so it ends on the day's Store MER (test in tests/home.mjs), or says it is
+Triple Whale's own hourly MER and prints the value at Now; today names one source (Triple Whale live) in the chip,
+the sub line, the chart and the panel; the hero follows the compare picker (same hours yesterday on today) and the
+last-week line stays as Cole asked; tiles show a same hours change with words and an hourly line for store sales,
+ad spend and Store MER; month pace scales past its plan ("Plan reached", "+$X over plan"); under goal is a word and
+a muted fill on the MER bullet and every ROAS cell (small bullet with the goal tick); Store MER by day always draws
+the last 7 days plus today; Sources has Platform says, inline share bars, rows that open the platform's Ads page,
+and Amazon kept out of the remainder (store sales are meant to be online store only; see STORE_SCOPE); Changes folds echoes within 2 minutes and drops
+"Pending Process"; not-connected states are one quiet line with Connect; By hour / Running total toggle; a click (or
+Enter) on an hour opens the panel on that hour; "No break-even set" when there is none; layout follows the width
+live; 44px hit areas on a phone.
+
+Still open on Home:
+- Same hours compare for orders, AOV, new customers, new customer MER and CAC: the live hourly read carries sales and
+  spend only. Needs orders and new customers by hour in metrics.js (todayByHour) or the worker.
+- Running total has no estimate line (lineArea draws one series and one compare).
+- No change or send pins on the hourly chart and no linked day-strip crosshair (IMP-02).
+- Changes show no before and after: activity rows do not carry them.
+- Top ads, Store MER for 7 days and month to date, and month pace ad spend are UNVERIFIED on real data: the preview
+  proxy answers 502 on large reads (the MCP cuts the body), so the 7 day creative and Meta paid reads never loaded.
+  Check against the live worker before sign-off.
+- Sample mode fixtures ignore the window (hero today $9,800 vs Store MER block $90,500 for the same day): needs the
+  sample reader in data.js to scale fixtures by window, then a test that sample store_sales today equals the hourly sum.
+- router.js BUILT does not list home/index (screenshots add it at runtime).
