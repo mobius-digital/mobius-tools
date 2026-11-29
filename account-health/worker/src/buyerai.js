@@ -23,6 +23,7 @@
  *    Switch: settings `buyerAI` ('off' stops it). Cost: settings `aiSpend:buyer:<YYYY-MM>` = {calls, in, out, usd, by}
  *    and `aiSpend:buyer:day:<YYYY-MM-DD>` = usd; hard cap DAY_CAP dollars a day (a brand past it is marked 'capped').
  * No em dashes anywhere: every model answer is cleaned (`noDash`). */
+import { goalSources, resolveGoal } from '../../../profit/worker/src/goals.js';
 import { dayIn, TEAM_TZ } from '../../../engine/worker/src/platform/time.js';
 import { brandBrain } from './brain.js';
 import { factsFor, factsBlock } from './stratmem.js';
@@ -478,10 +479,19 @@ export async function passInput(env, d, a, list, { today = centralToday() } = {}
   ]);
   const plan = facts.filter(f => f.scope !== 'agency' && /account|structure|plan|campaign/i.test(`${f.topic} ${f.text}`));
   const locks = (await locksFor(env, new Set([a.act_id])).catch(() => new Map())).get(a.act_id) || null;
-  return { metaActs, to, ruleRows, sets, camps, brain, facts, plan, lessons, acct, locks, banners: (list.banners || []).filter(b => b.act_id === a.act_id && b.kind !== 'trybe') };
+  const goal = acct ? await metaGoalOf(env, a.act_id, acct).catch(() => null) : null;
+  return { metaActs, to, ruleRows, sets, camps, brain, facts, plan, lessons, acct, goal, locks, banners: (list.banners || []).filter(b => b.act_id === a.act_id && b.kind !== 'trybe') };
+}
+/* The goal the morning read is told: the one goal resolver (profit goals.js) on Meta, so the card and the rule rows judge
+   on the same number (the Meta goal in the brand's main measure first, then the brand's own), each with where it came from. */
+async function metaGoalOf(env, act, acct) {
+  const src = (await goalSources(env, [{ ...acct, act_id: act }]))[act];
+  const one = m => { const g = resolveGoal(src, m, { platform: 'meta' }); return g.value == null ? null : { value: g.value, from: g.source }; };
+  return { metric: (src.rules && src.rules.goal_metric) || 'cpa', platform: 'meta', cpa: one('cpa'), roas: one('roas') };
 }
 export function passUser(a, inp) {
-  return [`BRAND: ${a.name} (${a.currency || 'USD'}). Data through ${inp.to || 'unknown'}. Goal: ${inp.acct ? JSON.stringify({ target_cpa: inp.acct.target_cpa, target_roas: inp.acct.target_roas }) : 'not set'}`,
+  const goalLine = inp.goal ? JSON.stringify(inp.goal) : inp.acct ? JSON.stringify({ target_cpa: inp.acct.target_cpa, target_roas: inp.acct.target_roas }) : 'not set';
+  return [`BRAND: ${a.name} (${a.currency || 'USD'}). Data through ${inp.to || 'unknown'}. Goal: ${goalLine}`,
     `THE ACCOUNT PLAN (follow it):\n${inp.plan.length ? inp.plan.map(f => `- ${f.topic}: ${f.text}`).join('\n') : '(none saved)'}`,
     `RULE ROWS (today's calls from the rules; quiet = already done, skipped or changed in Meta in the last 3 days):\n${JSON.stringify(inp.ruleRows)}`,
     `TRACKING BANNERS:\n${inp.banners.map(b => b.text).join('\n') || '(none)'}`,

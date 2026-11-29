@@ -35,6 +35,19 @@ CREATE TABLE IF NOT EXISTS connections (
 CREATE TABLE IF NOT EXISTS brand_alias (
   alias TEXT PRIMARY KEY, brand_id TEXT NOT NULL, kind TEXT NOT NULL, added_at TEXT NOT NULL DEFAULT (datetime('now')));
 
+-- The goal resolver's tables (platform/goals.js), from profit/worker/schema.sql and season.js.
+CREATE TABLE IF NOT EXISTS p_br_doc (
+  act_id TEXT NOT NULL, line_id TEXT NOT NULL DEFAULT '', key TEXT NOT NULL, data_json TEXT NOT NULL DEFAULT '{}',
+  status TEXT NOT NULL DEFAULT 'approved', source TEXT, updated_at TEXT NOT NULL DEFAULT (datetime('now')), updated_by TEXT,
+  PRIMARY KEY (act_id, line_id, key));
+CREATE TABLE IF NOT EXISTS p_season_answer (
+  act_id TEXT NOT NULL, season TEXT NOT NULL DEFAULT '2026', key TEXT NOT NULL, value TEXT,
+  updated_at TEXT NOT NULL DEFAULT (datetime('now')), PRIMARY KEY (act_id, season, key));
+CREATE TABLE IF NOT EXISTS p_season_phase (
+  act_id TEXT NOT NULL, season TEXT NOT NULL DEFAULT '2026', key TEXT NOT NULL, name TEXT NOT NULL, start TEXT, end TEXT,
+  grp TEXT, who TEXT, offer TEXT, detail TEXT, status TEXT NOT NULL DEFAULT 'missing', sort INTEGER,
+  updated_at TEXT NOT NULL DEFAULT (datetime('now')), PRIMARY KEY (act_id, season, key));
+
 DROP VIEW IF EXISTS brand_accounts;
 CREATE VIEW brand_accounts AS
 SELECT b.id AS act_id, b.id AS brand_id, b.name, b.currency, b.tz,

@@ -20,6 +20,7 @@
  * ready for a call. Marking a winner on a few dollars is allowed but flagged.
  */
 
+import { resolveGoal, srcOfRules } from './goals.js';
 import { metaOf, storagePrefix } from './brandids.js';
 
 /* Brand-first phase 3 (2026-10-08): act_id in p_br_* and tw_* is the BRAND id. Meta's ads / ad_daily
@@ -132,11 +133,11 @@ export function rulesFor(acct, doc) {
   r.set = !!(doc && Object.keys(TEST_KEYS).some(k => +doc[k] > 0));
   return r;
 }
-/* The goal for one metric, platform first (goal_meta etc. are in the brand's main metric), then the brand's. */
+/* The goal for one metric, platform first (goal_meta etc. are in the brand's main metric), then the brand's. Asked of
+   the one goal resolver (engine/worker/src/numbers/goals.js through ./goals.js), so every screen gets the same goal. */
 export function goalOf(R, metric = R.goal_metric, platform = 'meta') {
-  const p = +R[`goal_${platform}`] > 0 ? +R[`goal_${platform}`] : null;
-  if (metric === R.goal_metric && p) return p;
-  return metric === 'cpa' ? R.target_cpa : metric === 'roas' ? R.target_roas : metric === 'ncpa' ? (+R.goal_ncpa || null) : metric === 'cpl' ? (+R.goal_cpl || null) : null;
+  if (!GOAL_METRICS.includes(metric)) return null;
+  return resolveGoal(srcOfRules(R), metric, { platform }).value;
 }
 function suggest(st, rules) {
   if (!st || !(st.spend > 0)) return 'not_live';

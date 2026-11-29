@@ -26,6 +26,7 @@
  *   GET /api/hub/drill?act=&model=&cmp=&days|from&to   the data behind every headline tile (drillMany, end of file)
  *   GET /api/hub/command?act=all      the agency command center: why each brand needs attention (team only)
  */
+import { adGoalsFor, resolveGoal } from './goals.js';
 import { metaOf } from './brandids.js';
 import { rulesFor, goalOf, LEAD_CPL } from './brand.js';
 import { storeSwitchMany, markSource, sourceOf, storeTag, SHOP_METRICS } from './storesource.js';
@@ -966,17 +967,10 @@ async function metaBrand(env, a, w, model, detail) {
 /* THE AD GOAL ON THE META SCREENS (2026-10-22, Cole: "I changed it to ROAS but nothing changed"). goals.cpa / goals.roas
    are the numbers a Meta screen colors against: the brand's ad goal in its own measure (the Meta platform goal first,
    goalOf), plus the other one as the guardrail. metric says which one decides. One query for every brand. */
-async function adGoalMap(env, accts) {
-  const acts = accts.map(a => a.act_id); if (!acts.length) return {};
-  const { results } = await env.DB.prepare(`SELECT act_id, data_json FROM p_br_doc WHERE act_id IN (${inList(acts.length, 1)}) AND line_id = '' AND key = 'rules'`).bind(...acts).all().catch(() => ({ results: [] }));
-  const doc = {}; for (const r of results || []) { try { doc[r.act_id] = JSON.parse(r.data_json || '{}'); } catch {} }
-  const out = {};
-  for (const a of accts) {
-    const R = rulesFor(a, doc[a.act_id] || null), m = R.goal_metric;
-    out[a.act_id] = { metric: m, cpa: (m === 'cpa' ? goalOf(R, 'cpa') : R.target_cpa) || null, roas: (m === 'roas' ? goalOf(R, 'roas') : R.target_roas) || null,
-      ncpa: (m === 'ncpa' ? goalOf(R, 'ncpa') : +R.goal_ncpa) || null, cpl: +R.goal_cpl || null, cpl_lo: LEAD_CPL.lo, cpl_auto: !!R.goal_cpl_auto };
-  }
-  return out;
+/* The one goal resolver (./goals.js over engine/worker/src/numbers/goals.js), the same answer as the engine's adGoals. */
+async function adGoalMap(env, accts, platform = 'meta') {
+  if (!accts.length) return {};
+  return adGoalsFor(env, accts, platform);
 }
 
 /** Meta totals for many brands: 2 queries per window, whatever the brand count. */
@@ -1027,7 +1021,9 @@ async function twPlatformMany(env, ctx, accts, w, model, platform) {
   const acts = accts.map(a => a.act_id);
   const pivs = await twPivotMany(env, acts, lo, w.to, ids);
   const ats = await attrMany(env, acts, lo, w.to, model === 'platform' ? 'lastPlatformClick' : model, platform);
-  return accts.map(a => twPlatformFrom(ctx, a, w, model, P, pivs[a.act_id] || {}, ats[a.act_id] || {}));
+  /* The one goal resolver: the platform's own goal (goal_google, goal_tiktok) when it is in the brand's main measure. */
+  const GM = await adGoalMap(env, accts, platform);
+  return accts.map(a => twPlatformFrom(ctx, a, w, model, P, pivs[a.act_id] || {}, ats[a.act_id] || {}, GM[a.act_id]));
 }
 async function allChannelsMany(env, ctx, accts, w, model) {
   const acts = accts.map(a => a.act_id);
@@ -1068,7 +1064,7 @@ const TW_PLAT = {
   google: { spend: ['ga_adCost'], impr: ['totalGoogleAdsImpressions'], clicks: ['totalGoogleAdsClicks'], roas: ['ga_ROAS'], cpa: ['googleAllCpa'] },
   tiktok: { spend: ['tiktok_spend', 'tiktokAdsSpend', 'tk_adCost'], impr: ['tiktokImpressions'], ctr: ['tiktokCtr'], roas: ['tiktok_complete_payment_roas'], purchases: ['tiktokPurchases'], cpm: ['averageTiktokCpm'] },
 };
-function twPlatformFrom(ctx, a, w, model, P, piv, byDate) {
+function twPlatformFrom(ctx, a, w, model, P, piv, byDate, goal = null) {
   const pick = (key, d) => { for (const id of P[key] || []) { const v = piv[id]?.[d]; if (v != null) return v; } return null; };
   const day = d => {
     const spend = num(pick('spend', d)), impr = num(pick('impr', d));
@@ -1093,7 +1089,7 @@ function twPlatformFrom(ctx, a, w, model, P, piv, byDate) {
   const pt = x => { const rev = model === 'platform' ? x.platform_revenue : x.tw_revenue, ord = model === 'platform' ? x.platform_purchases : x.tw_purchases;
     return { date: x.date, spend: x.spend, revenue: rev, purchases: ord, platform_revenue: x.platform_revenue, impressions: x.impressions, clicks: x.clicks,
       roas: rev == null ? null : div(rev, x.spend), cpa: ord ? div(x.spend, ord) : null, cpm: div(x.spend * 1000, x.impressions), ctr: div(x.clicks, x.impressions) }; };
-  return { act_id: a.act_id, name: a.name, currency: a.currency, goals: { cpa: a.target_cpa ?? null, roas: a.target_roas ?? null }, cur: cur.m, prev: prev ? prev.m : null,
+  return { act_id: a.act_id, name: a.name, currency: a.currency, goals: { cpa: goal ? goal.cpa : a.target_cpa ?? null, roas: goal ? goal.roas : a.target_roas ?? null }, cur: cur.m, prev: prev ? prev.m : null,
     series: cur.series.map(pt), prev_series: prev ? prev.series.map(pt) : [], source: 'via Triple Whale' };
 }
 
@@ -1524,8 +1520,10 @@ async function commandMany(env, ctx, accts) {
     const roll = (d, n) => { const r = { rev: 0, sp: 0, o: 0 }; for (let i = 0; i < n; i++) { const x = ctx.addDays(d, -i); r.rev += val('totalSales', x) - val('totalNetTaxes', x); r.sp += val('blendedAds', x); r.o += val('totalOrders', x); } return r; };
     const rules = rulesFor(a, DOC[a.act_id]);
     const mg = monthGoals(a.goals, y.slice(0, 7));
-    const goalCpa = rules.target_cpa || null;
-    const goalMer = mg.sales > 0 && mg.spend > 0 ? mg.sales / mg.spend : a.target_roas > 0 ? +a.target_roas : null;
+    /* The one goal resolver (./goals.js): the brand goal, then the month plan, the same order as every other screen. */
+    const gsrc = { brand: a, rules: DOC[a.act_id] || null };
+    const goalCpa = resolveGoal(gsrc, 'cpa', { date: y }).value;
+    const goalMer = resolveGoal(gsrc, 'mer', { date: y }).value;
     const goal = goalCpa ? { kind: 'cpa', target: goalCpa } : goalMer ? { kind: 'mer', target: goalMer } : null;
     if (goal) {
       const w7 = roll(y, 7);

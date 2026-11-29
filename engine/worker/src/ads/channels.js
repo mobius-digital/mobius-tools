@@ -4,6 +4,7 @@ import { roas, cpa, cpm, ctr, safeDiv } from '../numbers/defs.js';
 import { num, dates, lowDay } from './base.js';
 import { metaMany, creditMany } from './metamany.js';
 import { channelRows } from './allchannels.js';
+import { adGoals } from './goals.js';
 
 /* The tracker's metric ids for each platform's own numbers. The first id that has a value wins. */
 const PLATFORM_METRICS = {
@@ -68,11 +69,11 @@ function point(x, model) {
 }
 
 /** One brand on one platform: this window, the window before and a line per day. */
-function platformBrand(brand, w, model, P, piv, byDate) {
+function platformBrand(brand, w, model, P, piv, byDate, goal = null) {
   const cur = rollUp(P, piv, byDate, w.from, w.to, w, model);
   const prev = w.pf ? rollUp(P, piv, byDate, w.pf, w.pt, w, model) : null;
   return { act_id: brand.act_id, name: brand.name, currency: brand.currency,
-    goals: { cpa: brand.target_cpa ?? null, roas: brand.target_roas ?? null }, cur: cur.m, prev: prev ? prev.m : null,
+    goals: { cpa: goal ? goal.cpa : brand.target_cpa ?? null, roas: goal ? goal.roas : brand.target_roas ?? null }, cur: cur.m, prev: prev ? prev.m : null,
     series: cur.series.map(x => point(x, model)), prev_series: prev ? prev.series.map(x => point(x, model)) : [],
     source: 'via Triple Whale' };
 }
@@ -83,7 +84,9 @@ export async function platformMany(ctx, brands, w, model, platform) {
   const acts = brands.map(b => b.act_id), lo = lowDay(w);
   const pivs = await trackerDays(ctx, acts, lo, w.to, [...new Set(idsOf(P))]);
   const credit = await creditMany(ctx, acts, lo, w.to, model === 'platform' ? 'lastPlatformClick' : model, platform);
-  return brands.map(b => platformBrand(b, w, model, P, pivs[b.act_id] || {}, credit[b.act_id] || {}));
+  /* The one goal resolver: the platform's own goal (goal_google, goal_tiktok) when it is in the brand's main measure. */
+  const goals = await adGoals(ctx, brands, platform);
+  return brands.map(b => platformBrand(b, w, model, P, pivs[b.act_id] || {}, credit[b.act_id] || {}, goals[b.act_id]));
 }
 
 /** Paid > All channels for every brand asked. */

@@ -15,6 +15,7 @@
  *   GET  /api/standing?slot=            the stored check-in (latest when no slot)
  *   POST /api/standing/run {send}       build one now (send: 1 also DMs Cole); for a dry run before Thursday
  *   POST /api/standing/approve {slot, act}   apply that brand's suggested budget */
+import { goalSources, resolveGoal } from '../../../profit/worker/src/goals.js';
 import { clockIn, dayBoundsUtc, dayIn, TEAM_TZ } from '../../../engine/worker/src/platform/time.js';
 import { metaLive, locusWrite, gget, metaActs } from './metawrite.js';
 import { dmPerson } from './morning.js';
@@ -1218,7 +1219,9 @@ export async function brandDetail(env, deps, act) {
   /* Nothing live yet (the days before Black Friday): show the sets that start next, so the page says what is loaded. */
   if (!sets.length && inCamp.length) { const first = Math.min(...inCamp.map(s => Date.parse(s.start) || Infinity)); sets = inCamp.filter(s => Math.abs((Date.parse(s.start) || 0) - first) < 3600e3); }
   const acct = ((await deps.listAccounts(env, true)) || []).find(a => a.act_id === act) || {};
-  const goalCpa = +acct.target_cpa || null, goalRoas = +acct.target_roas || null;
+  /* The one goal resolver (profit goals.js): the Meta goal in the brand's main measure first, then the brand's own. */
+  const gsrc = (acct.act_id && (await goalSources(env, [acct]))[acct.act_id]) || { brand: acct };
+  const goalCpa = resolveGoal(gsrc, 'cpa', { platform: 'meta' }).value, goalRoas = resolveGoal(gsrc, 'roas', { platform: 'meta' }).value;
   let nums = { from: null, to: null, ads: [] }, calls = [], callErr = null;
   if (sets.length) {
     const metaActs = await metaActsOf(env, act);

@@ -257,6 +257,8 @@ export const CLIENT_RULES = [
   R('GET', '/api/hub/find'),
   R('GET', '/api/client'),
   R('GET', '/api/forecast'),
+  /* The one goal store (goals.js): every goal of the client's own brand, with where it came from. */
+  R('GET', '/api/goals'),
   R('GET', '/api/costs'),
   /* Brand costs (2026-11-25, costs.js): a brand's own shipping and product cost rules and its cost sheet. */
   R('PUT', '/api/costs'),

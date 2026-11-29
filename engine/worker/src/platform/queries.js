@@ -20,6 +20,15 @@ export const queries = {
           AND (:active = 0 OR active = 1) ORDER BY name` },
   brandOne: { scope: 'brands',
     sql: `SELECT * FROM brand_accounts WHERE {{brands:act_id}} AND act_id = :id` },
+  /* The rows the one goal resolver reads (platform/goals.js). */
+  goalDocs: { scope: 'brands',
+    sql: `SELECT act_id, data_json, updated_at, updated_by FROM p_br_doc WHERE {{brands:act_id}} AND act_id IN (:acts) AND line_id = '' AND key = 'rules'` },
+  saleAnswers: { scope: 'brands',
+    sql: `SELECT act_id, key, value, updated_at FROM p_season_answer WHERE {{brands:act_id}} AND act_id IN (:acts) AND season = :season
+          AND key IN ('goals', 'war')` },
+  salePhases: { scope: 'brands',
+    sql: `SELECT act_id, key, start, "end", status FROM p_season_phase WHERE {{brands:act_id}} AND act_id IN (:acts) AND season = :season
+          AND key IN ('access', 'bf', 'planb', 'cm')` },
 };
 
 /* Tables a route row may name in access.own: the brand column, then the id columns that may be asked.

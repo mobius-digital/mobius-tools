@@ -12,6 +12,7 @@
  * Why here and not the Q4 Playbook: that app was a sixth place to look and died
  * (last edit Aug 25, nothing launched). Locus is open all day. See CLAUDE.md.
  */
+import { goalSources, resolveGoal } from './goals.js';
 import { dayIn, TEAM_TZ } from '../../../engine/worker/src/platform/time.js';
 import { handsOff, HANDS_OFF_WHY } from './handsoff.js';
 
@@ -535,6 +536,9 @@ async function emailShareNew(env, actId, from, to) {
 }
 async function standingAll(env, accounts, today, deps) {
   const d = await seasonData(env, accounts, {});
+  /* The one goal resolver (goals.js): the sale plan's MER, else the brand goal, else the month plan; the typed list
+     (STAND_BRANDS) is read last, as the old store kept readable during the move. */
+  const GS = await goalSources(env, accounts.filter(a => STAND_BRANDS[a.act_id]), { legacy: STAND_BRANDS });
   /* Each brand counts from its OWN sale start (Cole, 2026-11-22: Lucky from the VIP Tuesday, Grunk's BOGO from Monday,
    * Bonk Thursday), not one Thursday for all: the window is saleOf() (the War Room plan, else its sale phases).
    * Before a brand's sale starts it is a dry run on today; after it ends the total stops at its last day. */
@@ -543,7 +547,10 @@ async function standingAll(env, accounts, today, deps) {
     const sale = saleOf(a.phases, warOf(a.answers));
     if (cfg.start && cfg.start < sale.start) sale.start = cfg.start;
     const mode = today < sale.start ? 'plan' : today > sale.end ? 'after' : 'live';
-    const r = { act_id: a.act_id, name: a.name, currency: acct.currency || 'USD', goal: cfg.goal, kpi: cfg.kpi, hold: g.hold ?? g.be ?? null, sale: { start: sale.start, end: sale.end }, mode };
+    const src = GS[a.act_id] || { brand: acct, legacy: cfg };
+    const kg = resolveGoal(src, 'mer', { date: today }), bg = resolveGoal(src, 'be_new', { date: today });
+    const kpi = kg.value ?? cfg.kpi;
+    const r = { act_id: a.act_id, name: a.name, currency: acct.currency || 'USD', goal: cfg.goal, kpi, kpi_from: { rung: kg.rung, source: kg.source }, hold: g.hold ?? g.be ?? null, sale: { start: sale.start, end: sale.end }, mode };
     let lv = null;
     try { lv = await deps.live({ ...acct, ...a }); } catch (e) { r.error = e.message || 'Triple Whale did not answer'; }
     const noSales = !!(lv && lv.no_sales);
@@ -585,9 +592,9 @@ async function standingAll(env, accounts, today, deps) {
       ws += r.today.sales || 0; wp += r.today.spend || 0;
       r.week = { from: mon, sales: ws, spend: wp, mer: wp > 0 ? ws / wp : null };
     }
-    r.be_new = cfg.be_new || null;
+    r.be_new = bg.value || null;
     r.no_sales = noSales ? 1 : 0; r.as_of = (lv && lv.as_of) || null;
-    r.suggest = r.error ? { call: 'hold', pct: 0, why: `No live numbers: ${r.error}` } : standCall({ soFar: r.so_far, last6: r.last6, kpi: cfg.kpi, hold: r.hold, noSales, beNew: cfg.be_new });
+    r.suggest = r.error ? { call: 'hold', pct: 0, why: `No live numbers: ${r.error}` } : standCall({ soFar: r.so_far, last6: r.last6, kpi, hold: r.hold, noSales, beNew: r.be_new });
     /* hands off (handsoff.js, the brand's own flag): updates only, no raise or cut call, like a client-run brand */
     if (cfg.watch || handsOff({ act_id: a.act_id, goals: acct.goals || {} })) { r.watch = 1; r.suggest = { call: 'hold', pct: 0, why: cfg.watch || HANDS_OFF_WHY }; }
     if (cfg.client_approve) r.client_approve = 1;

@@ -2,7 +2,7 @@
 
 Made by `node engine/worker/tools/gen-lists.mjs`. Do not edit by hand.
 
-130 routes: 65 answered by the engine (ported), 65 forwarded to the old engine.
+131 routes: 66 answered by the engine (ported), 65 forwarded to the old engine.
 
 ## platform
 
@@ -51,6 +51,7 @@ Made by `node engine/worker/tools/gen-lists.mjs`. Do not edit by hand.
 | PUT | `/pw/api/costs` | team, client | need | forwarded | Add one shipping or product cost rule, or change one by id. The old worker answers with the whole Costs page. |
 | GET | `/pw/api/expenses` | team, client | need | forwarded | The fixed cost list of one brand, the choices, and where each cost per order comes from. |
 | PUT | `/pw/api/expenses` | team, client | need | forwarded | Replace the whole fixed cost list of one brand. |
+| GET | `/pw/api/goals` | team, client | need | ported | Every goal of one brand (or all), from the one goal resolver: sale plan, platform, brand, month plan, old list, not set. Each goal names where it came from. |
 
 ## metrics
 

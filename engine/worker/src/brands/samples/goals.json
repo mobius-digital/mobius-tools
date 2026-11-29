@@ -1,0 +1,230 @@
+{
+  "date": "2026-11-28",
+  "accounts": [
+    {
+      "act_id": "brand_north_kites",
+      "name": "North Kites",
+      "currency": "USD",
+      "tz": "America/Chicago",
+      "goals": {
+        "metric": "roas",
+        "date": "2026-11-28",
+        "mer": {
+          "value": 2.6,
+          "rung": "sale",
+          "source": "Sale plan (2026-11-26 to 2026-11-30)",
+          "set_by": null,
+          "set_at": "2026-11-02 09:00:00",
+          "auto": false,
+          "legacy": false
+        },
+        "roas": {
+          "value": 2.5,
+          "rung": "brand",
+          "source": "Brand goal ROAS",
+          "set_by": null,
+          "set_at": null,
+          "auto": false,
+          "legacy": false
+        },
+        "cpa": {
+          "value": 40,
+          "rung": "brand",
+          "source": "Brand goal cost per sale",
+          "set_by": null,
+          "set_at": null,
+          "auto": false,
+          "legacy": false
+        },
+        "ncpa": {
+          "value": null,
+          "rung": "none",
+          "source": "not set",
+          "set_by": null,
+          "set_at": null,
+          "auto": false,
+          "legacy": false
+        },
+        "cpl": {
+          "value": 0.75,
+          "rung": "brand",
+          "source": "The agency lead band (no lead goal set)",
+          "set_by": null,
+          "set_at": null,
+          "auto": true,
+          "legacy": false
+        },
+        "sales": {
+          "value": 90000,
+          "rung": "sale",
+          "source": "Sale plan (2026-11-26 to 2026-11-30)",
+          "set_by": null,
+          "set_at": "2026-11-02 09:00:00",
+          "auto": false,
+          "legacy": false
+        },
+        "spend": {
+          "value": 20000,
+          "rung": "month",
+          "source": "Month plan for 2026-11",
+          "set_by": null,
+          "set_at": null,
+          "auto": false,
+          "legacy": false
+        },
+        "be_mer": {
+          "value": 1.6,
+          "rung": "sale",
+          "source": "Sale plan (2026-11-26 to 2026-11-30)",
+          "set_by": null,
+          "set_at": "2026-11-02 09:00:00",
+          "auto": false,
+          "legacy": false
+        },
+        "be_new": {
+          "value": null,
+          "rung": "none",
+          "source": "not set",
+          "set_by": null,
+          "set_at": null,
+          "auto": false,
+          "legacy": false
+        },
+        "meta": {
+          "cpa": {
+            "value": 40,
+            "rung": "brand",
+            "source": "Brand goal cost per sale",
+            "set_by": null,
+            "set_at": null,
+            "auto": false,
+            "legacy": false
+          },
+          "ncpa": {
+            "value": null,
+            "rung": "none",
+            "source": "not set",
+            "set_by": null,
+            "set_at": null,
+            "auto": false,
+            "legacy": false
+          },
+          "roas": {
+            "value": 2.2,
+            "rung": "platform",
+            "source": "Meta goal",
+            "set_by": "team@example.com",
+            "set_at": "2026-11-01 09:00:00",
+            "auto": false,
+            "legacy": false
+          },
+          "cpl": {
+            "value": 0.75,
+            "rung": "brand",
+            "source": "The agency lead band (no lead goal set)",
+            "set_by": null,
+            "set_at": null,
+            "auto": true,
+            "legacy": false
+          }
+        },
+        "google": {
+          "cpa": {
+            "value": 40,
+            "rung": "brand",
+            "source": "Brand goal cost per sale",
+            "set_by": null,
+            "set_at": null,
+            "auto": false,
+            "legacy": false
+          },
+          "ncpa": {
+            "value": null,
+            "rung": "none",
+            "source": "not set",
+            "set_by": null,
+            "set_at": null,
+            "auto": false,
+            "legacy": false
+          },
+          "roas": {
+            "value": 3,
+            "rung": "platform",
+            "source": "Google goal",
+            "set_by": "team@example.com",
+            "set_at": "2026-11-01 09:00:00",
+            "auto": false,
+            "legacy": false
+          },
+          "cpl": {
+            "value": 0.75,
+            "rung": "brand",
+            "source": "The agency lead band (no lead goal set)",
+            "set_by": null,
+            "set_at": null,
+            "auto": true,
+            "legacy": false
+          }
+        },
+        "tiktok": {
+          "cpa": {
+            "value": 40,
+            "rung": "brand",
+            "source": "Brand goal cost per sale",
+            "set_by": null,
+            "set_at": null,
+            "auto": false,
+            "legacy": false
+          },
+          "ncpa": {
+            "value": null,
+            "rung": "none",
+            "source": "not set",
+            "set_by": null,
+            "set_at": null,
+            "auto": false,
+            "legacy": false
+          },
+          "roas": {
+            "value": 2.5,
+            "rung": "brand",
+            "source": "Brand goal ROAS",
+            "set_by": null,
+            "set_at": null,
+            "auto": false,
+            "legacy": false
+          },
+          "cpl": {
+            "value": 0.75,
+            "rung": "brand",
+            "source": "The agency lead band (no lead goal set)",
+            "set_by": null,
+            "set_at": null,
+            "auto": true,
+            "legacy": false
+          }
+        },
+        "month": {
+          "month": "2026-11",
+          "planned": true,
+          "sales": 60000,
+          "spend": 20000
+        },
+        "sale": {
+          "start": "2026-11-26",
+          "end": "2026-11-30",
+          "set": 0,
+          "mer": 2.6,
+          "sales": 90000,
+          "be": 1.6,
+          "hold": null,
+          "live": true
+        },
+        "lead_band": {
+          "lo": 0.5,
+          "hi": 0.75
+        }
+      }
+    }
+  ]
+}

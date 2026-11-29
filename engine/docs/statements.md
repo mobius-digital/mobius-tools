@@ -2,7 +2,7 @@
 
 Made by `node engine/worker/tools/gen-lists.mjs`. Do not edit by hand.
 
-Every statement the engine can run. 183 in all, 12 of them writes.
+Every statement the engine can run. 185 in all, 12 of them writes.
 
 | Name | Scope | Write | Why no brand | SQL |
 |---|---|---|---|---|
@@ -20,7 +20,6 @@ Every statement the engine can run. 183 in all, 12 of them writes.
 | ads.campaigns | brands |  |  | `SELECT campaign_id, name, objective, status, daily_budget, lifetime_budget, bid_strategy FROM meta_campaigns WHERE act_id IN (SELECT external_id FROM connections WHERE kind = 'meta' AND brand_id = :act AND {{brands:brand_id}})` |
 | ads.chartChanges | brands |  |  | `SELECT substr(event_time,1,10) date, category, summary, actor, object_name FROM activities WHERE act_id IN (SELECT external_id FROM connections WHERE kind = 'meta' AND brand_id = :act AND {{brands:brand_id}}) AND substr(event_time,1,10) BETWEEN :from AND :to AND category IN ('budget','new_campaign','campaign_paused','campaign_relaunched','bid_strategy','new_creative','new_adset','manual') ORDER BY event_time DESC LIMIT 60` |
 | ads.creativeAds | brands |  |  | `SELECT d.ad_id, x.name, x.media_type, x.first_spend_date, x.created_time, x.campaign_id, x.adset_id, x.asset_key, MAX(d.date) last_day, SUM(d.spend) spend, SUM(d.impressions) impr, SUM(d.reach) reach, SUM(d.link_clicks) clicks, SUM(d.clicks_all) clicks_all, SUM(d.add_to_cart) atc, SUM(d.purchases) p_ord, SUM(d.revenue) p_rev, SUM(d.video_3s) v3, SUM(d.video_thruplay) thru, SUM(d.video_plays) plays, SUM(d.video_p25) p25, SUM(d.video_p50) p50, SUM(d.video_p75) p75, SUM(d.video_p100) p100, SUM(d.leads) leads, SUM(d.initiate_checkout) ic FROM ad_daily d LEFT JOIN ads x ON x.ad_id = d.ad_id WHERE d.act_id IN (SELECT external_id FROM connections WHERE kind = 'meta' AND brand_id = :act AND {{brands:brand_id}}) AND d.date BETWEEN :from AND :to GROUP BY d.ad_id HAVING SUM(d.spend) > 0` |
-| ads.goalDocs | brands |  |  | `SELECT act_id, data_json FROM p_br_doc WHERE {{brands:act_id}} AND act_id IN (:acts) AND line_id = '' AND key = 'rules'` |
 | ads.launchesAll | brands |  |  | `SELECT * FROM p_launch WHERE {{brands:act}} ORDER BY at DESC LIMIT 500` |
 | ads.launchesOne | brand |  |  | `SELECT * FROM p_launch WHERE {{brand:act}} AND act = :act ORDER BY at DESC LIMIT 200` |
 | ads.launchesToFile | brand |  |  | `SELECT COUNT(*) n FROM p_launch l JOIN p_br_batch b ON b.id = l.batch_id WHERE {{brand:l.act}} AND l.act = :act AND l.filed_at IS NULL AND b.verdict IN ('winner', 'loser', 'cancelled')` |
@@ -128,6 +127,7 @@ Every statement the engine can run. 183 in all, 12 of them writes.
 | platform.brandIdsOf | none |  | the brand ids behind a list of ids, used to build the scope | `SELECT brand_id AS id FROM brand_alias WHERE alias IN (:list) UNION SELECT id FROM brands WHERE id IN (:list) OR legacy_key IN (:list) OR slug IN (:list)` |
 | platform.brandList | brands |  |  | `SELECT * FROM brand_accounts WHERE {{brands:act_id}} AND (demo IS NULL OR demo = 0) AND (:active = 0 OR active = 1) ORDER BY name` |
 | platform.brandOne | brands |  |  | `SELECT * FROM brand_accounts WHERE {{brands:act_id}} AND act_id = :id` |
+| platform.goalDocs | brands |  |  | `SELECT act_id, data_json, updated_at, updated_by FROM p_br_doc WHERE {{brands:act_id}} AND act_id IN (:acts) AND line_id = '' AND key = 'rules'` |
 | platform.own_activities_id | none |  | who owns a record named by id, asked by the access check | `SELECT act_id AS b FROM activities WHERE id = :id` |
 | platform.own_p_amb_brand_slug | none |  | who owns a record named by id, asked by the access check | `SELECT act_id AS b FROM p_amb_brand WHERE slug = :id` |
 | platform.own_p_amb_proof_id | none |  | who owns a record named by id, asked by the access check | `SELECT act_id AS b FROM p_amb_proof WHERE id = :id` |
@@ -142,6 +142,8 @@ Every statement the engine can run. 183 in all, 12 of them writes.
 | platform.own_social_follow_id | none |  | who owns a record named by id, asked by the access check | `SELECT act_id AS b FROM social_follow WHERE id = :id` |
 | platform.own_social_post_id | none |  | who owns a record named by id, asked by the access check | `SELECT act_id AS b FROM social_post WHERE id = :id` |
 | platform.own_social_post_out_id | none |  | who owns a record named by id, asked by the access check | `SELECT act_id AS b FROM social_post_out WHERE id = :id` |
+| platform.saleAnswers | brands |  |  | `SELECT act_id, key, value, updated_at FROM p_season_answer WHERE {{brands:act_id}} AND act_id IN (:acts) AND season = :season AND key IN ('goals', 'war')` |
+| platform.salePhases | brands |  |  | `SELECT act_id, key, start, "end", status FROM p_season_phase WHERE {{brands:act_id}} AND act_id IN (:acts) AND season = :season AND key IN ('access', 'bf', 'planb', 'cm')` |
 | platform.settingGet | none |  | the old settings table is one row per key, no brand column | `SELECT value FROM settings WHERE key = :key` |
 | platform.settingPut | none | yes | the old settings table is one row per key, no brand column | `INSERT INTO settings (key, value) VALUES (:key, :value) ON CONFLICT(key) DO UPDATE SET value = excluded.value` |
 | production.assetCounts | brand |  |  | `SELECT status, COUNT(*) n FROM p_asset WHERE act_id = {{brand_id}} GROUP BY status` |

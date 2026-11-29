@@ -1,3 +1,4 @@
+import { goalsForAccounts } from './goals.js';
 import { dayIn, addDays, monthOf } from '../../../engine/worker/src/platform/time.js';
 import { guardBrands, clientScope, brandsFor } from './brandguard.js';
 import { memo, bumpMemo } from './memo.js';
@@ -2477,6 +2478,19 @@ export default {
       /* Costs page: is this client's cost data trustworthy, and if not, why? */
       /* The bottom-up forecast: where the month actually lands, and which layer
          explains the gap to the goal. */
+      /* THE ONE GOAL STORE (2026-11-28, backend one truth item 1): every goal of one brand (or all), each with its rung
+         (sale plan, platform, brand, month plan, old typed list, not set) and where it came from. Every screen reads its goal
+         here or through the same resolver (goals.js over engine/worker/src/numbers/goals.js). `date` = the brand day the goal
+         is for (default: the brand's today). The engine answers the same path with the same rule (brands group). */
+      if (path === '/api/goals' && request.method === 'GET') {
+        const act = url.searchParams.get('act') || 'all', d = url.searchParams.get('date') || '';
+        const date = /^\d{4}-\d{2}-\d{2}$/.test(d) ? d : null;
+        const accts = act === 'all' ? await accountsFor(true) : (await accountsFor(false)).filter(a => a.act_id === act);
+        if (act !== 'all' && !accts.length) return json({ error: 'unknown account' }, 404);
+        const G = await goalsForAccounts(env, accts, { date });
+        return json({ date, accounts: accts.map(a => ({ act_id: a.act_id, name: a.name, currency: a.currency, tz: a.tz || null, goals: G[a.act_id] || null })) });
+      }
+
       if (path === '/api/forecast') {
         const act = url.searchParams.get('act');
         const acct = (await accountsFor(false)).find(a => a.act_id === act);
