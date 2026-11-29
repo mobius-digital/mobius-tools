@@ -822,9 +822,13 @@ export async function clientUpdateMsg(env, deps, rec, act, style = 'plain', name
   const sg = b.suggest || {}, camp = b.meta && b.meta.camp;
   if ((b.client_approve || CLIENT_APPROVE.has(act)) && sg.to && camp && camp.daily && !(rec.approved || {})[act]) {
     const up = sg.to > camp.daily;
+    /* A jump over 50% needs the War Room's confirm tick, which a Slack button cannot send: no client button, Cole
+       confirms it with them (approve() would refuse it anyway). */
+    const big = overConfirm(camp.daily, sg.to);
     const sug = [T1('Our suggestion'), md(`${up ? 'Raise' : 'Lower'} the Black Friday budget from *${usd(camp.daily)}* to *${usd(sg.to)}* a day. ${up ? `The store is at ${nx(b.so_far && b.so_far.mer)} return on ad spend for the sale, over your ${nx(b.kpi)} goal.` : `The store is under break-even, so we would protect the return.`}`),
-      { type: 'actions', elements: [{ type: 'button', action_id: 'ws_capprove', style: 'primary', text: { type: 'plain_text', text: `Approve ${usd(sg.to)} a day` }, value: `${rec.slot}|${act}` }] },
-      ctx('Tap Approve and it goes live right away; we will confirm here once it is done. Or just reply with a yes or no.')];
+      ...(big ? [ctx('This is a big jump, so Cole will confirm it with you here before it goes live. Just reply with a yes or no.')]
+        : [{ type: 'actions', elements: [{ type: 'button', action_id: 'ws_capprove', style: 'primary', text: { type: 'plain_text', text: `Approve ${usd(sg.to)} a day` }, value: `${rec.slot}|${act}` }] },
+          ctx('Tap Approve and it goes live right away; we will confirm here once it is done. Or just reply with a yes or no.')])];
     if (layout === 'clean' || layout === 'spaced') blocks.push({ type: 'divider' }, ...sug); else attachments.push({ color: '#2EB67D', blocks: sug });
   }
   if (layout === 'clean' || layout === 'spaced') blocks.push({ type: 'divider' }, ...upd); else attachments.push({ color: BLUE, blocks: upd });
@@ -1423,7 +1427,7 @@ export async function handleStanding(request, env, url, path, json, deps) {
         lbl('2. Markdown block, "#" heading'), { type: 'markdown', text: '# Black Friday Update' }, body1, { type: 'divider' },
         lbl('3. Markdown block, "##" heading'), { type: 'markdown', text: '## Black Friday Update' }, body1, { type: 'divider' },
         lbl('4. Bold text'), { type: 'section', text: { type: 'mrkdwn', text: '*Black Friday Update*' } }, body1] };
-      const r = await dmPerson(env, deps, env.OWNER_EMAIL || 'cole@go-mobius-digital.com', msg);
+      const r = await dmPerson(env, deps, env.OWNER_EMAIL || 'cole@go-mobius-digital.com', msg, { asked: true });
       return json({ ok: !!r.ok, error: r.error || null });
     }
     if (path === '/api/standing/sample' && request.method === 'POST') {

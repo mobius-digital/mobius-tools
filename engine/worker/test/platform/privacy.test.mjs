@@ -4,7 +4,7 @@
    teammate, a view only teammate and a client. Made-up brands and values. */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { PRIVATE, redact, audienceOf, hiddenFor, redactText, askAudience } from '../../src/platform/privacy.js';
+import { PRIVATE, redact, audienceOf, hiddenFor, redactText, askAudience, mentionsPrivate, mayHold } from '../../src/platform/privacy.js';
 import { makeEnv, asCaller, call, useGroup, NORTH } from '../../src/platform/testkit/index.mjs';
 
 const C = { pay: 'CANARY_PAY_11', fee: 'CANARY_FEE_22', note: 'CANARY_NOTE_33', rate: 'CANARY_RATE_44' };
@@ -109,4 +109,30 @@ test('a forwarded answer that is not JSON passes as it is', async () => {
   const e = makeEnv({ old: { 'GET /api/privprobe/fwd': () => new Response('retainer,team_cost', { headers: { 'Content-Type': 'text/csv' } }) } });
   const r = await call(e, 'GET', `/pw/api/privprobe/fwd?act=${NORTH}`, { token: asCaller('team') });
   assert.equal(r.text, 'retainer,team_cost');
+});
+
+test('a Slack question: the owner by Slack id, a client channel is a client, anyone else is a teammate', () => {
+  const S = user => ({ surface: 'slack', ev: { user } });
+  assert.equal(askAudience(S('U_OWNER'), 'owner@example.com', { ownerSlack: 'U_OWNER' }), 'owner');
+  assert.equal(askAudience(S('U_MATE'), 'owner@example.com', { ownerSlack: 'U_OWNER' }), 'team');
+  assert.equal(askAudience(S('U_OWNER'), 'owner@example.com', { ownerSlack: 'U_OWNER', clientChannel: true }), 'client');
+  assert.equal(askAudience(S('U_MATE'), 'owner@example.com', {}), 'team', 'an unknown Slack id is never the owner');
+  assert.equal(askAudience({ who: 'admin' }, 'owner@example.com'), 'owner');
+});
+
+test('a query naming an agency-only field is caught, an alias does not hide it', () => {
+  assert.equal(mentionsPrivate('SELECT retainer AS r FROM brand_accounts', 'team'), true);
+  assert.equal(mentionsPrivate('select RETAINER from x', 'client'), true);
+  assert.equal(mentionsPrivate('SELECT spend, sales FROM tw_daily', 'team'), false);
+  assert.equal(mentionsPrivate('SELECT retainers_seen FROM x', 'team'), false, 'a longer name is not the field');
+  assert.equal(mentionsPrivate('SELECT retainer FROM x', 'owner'), false);
+  assert.equal(mentionsPrivate('SELECT internal_notes FROM x', 'team'), false, 'notes stay with the team');
+  assert.equal(mentionsPrivate('SELECT internal_notes FROM x', 'client'), true);
+});
+
+test('mayHold: only an answer that names a hidden field (or a route with path rules) is parsed', () => {
+  assert.equal(mayHold('{"rows":[{"spend":1}]}', 'team'), false);
+  assert.equal(mayHold('{"retainer":5000}', 'team'), true);
+  assert.equal(mayHold('{"rows":[]}', 'team', '/api/agency/economics'), true);
+  assert.equal(mayHold('{"retainer":5000}', 'owner'), false);
 });

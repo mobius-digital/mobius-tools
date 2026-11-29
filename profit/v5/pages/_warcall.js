@@ -440,7 +440,7 @@ export function brandCalls(o) {
     }
     if (to === c.daily) { c.call = 'hold'; c.why = 'The step rounds to the same budget.'; continue; }
     c.move = { from: c.daily, to, pct: (to - c.daily) / c.daily };
-    /* over MAX_STEP (the 100% rung): Approve needs the "I mean this jump" tick, and the server checks it again */
+    /* over MAX_STEP (the 100% rung): Approve needs the "I mean this jump" tick, POST /api/standing/approve checks it again on the server; a campaign move sent through /api/meta/write is checked here only (metawrite.js marks every budget write big, a Black Friday freeze file) */
     if (c.move.pct > MAX_STEP) { c.move.needs_confirm = true; c.notes.push('Over 50%: tick "I mean this jump" to approve it.'); }
   }
   if (cur.client_approve && !numbersOnly) camps.forEach(c => { if (c.move) c.notes.push('The client approves this in Slack.'); });

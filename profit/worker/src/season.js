@@ -15,7 +15,8 @@
 import { goalSources, resolveGoal } from './goals.js';
 import { dayIn, TEAM_TZ } from '../../../engine/worker/src/platform/time.js';
 import { handsOff, HANDS_OFF_WHY } from './handsoff.js';
-import { ladderFor, rungOf, ladderCall } from '../../../engine/worker/src/numbers/ladder.js';
+import { ladderFor, ladderCall, raiseStep, last6Mer } from '../../../engine/worker/src/numbers/ladder.js';
+import { salePlanOf } from '../../../engine/worker/src/numbers/goals.js';
 
 export const SEASON = '2026';
 export const BF = '2026-11-27';
@@ -148,8 +149,17 @@ export function todayCentral() {
 /* Which revenue goal a phase is judged against. */
 const GOAL_OF = { early: 'early', access: 'bf', bf: 'bf', planb: 'bf', cm: 'bf', drop: 'dec', xmas: 'dec', gift: 'dec', boxing: 'dec' };
 const num = v => { const n = parseFloat(String(v ?? '').replace(/[$,%\s]/g, '')); return Number.isFinite(n) ? n : null; };
-/** The brand's ladder from what was saved on the plan (answer `goals`), never the goal ROAS filled in by goalsOf. */
-const savedLadder = a => ladderFor(safeJson((a && a.answers || {}).goals, {}) || {});
+/** The brand's ladder from what was saved on the plan (answer `goals`), never the goal ROAS filled in by goalsOf, tied
+ *  to the brand's goal MER (the one resolver) so the first raise is never under it. */
+const savedLadder = (a, goal = null) => ladderFor(safeJson((a && a.answers || {}).goals, {}) || {}, { goal });
+/** act_id -> the War Room goal MER for `today`, from the one goal resolver (goals.js), the same read standingAll makes,
+ *  so the page's call and the check-in's call judge on one goal. */
+async function warKpis(env, accts, today) {
+  const GS = await goalSources(env, accts, { legacy: STAND_BRANDS });
+  const out = {};
+  for (const a of accts) if (GS[a.act_id]) out[a.act_id] = resolveGoal(GS[a.act_id], 'mer', { date: today }).value ?? (STAND_BRANDS[a.act_id] || {}).kpi ?? null;
+  return out;
+}
 export function goalsOf(answers, acct) {
   const g = safeJson(answers.goals, {}) || {};
   const out = {};
@@ -217,8 +227,11 @@ export function liveFrom(hours, asOf) {
   for (let i = h.length - 1; i >= 0; i--) if (h[i].sales > 0 || h[i].spend > 0) { last = i; break; }
   const day = sum(h);
   const l3 = last >= 0 ? sum(h.slice(Math.max(0, last - 2), last + 1)) : { sales: 0, spend: 0 };
+  /* The last 6 hours with data: the window the ladder's guard reads (the same slice standingAll takes). */
+  const l6 = last >= 0 ? sum(h.slice(Math.max(0, last - 5), last + 1)) : { sales: 0, spend: 0 };
   const mer = x => x.spend > 0 ? x.sales / x.spend : null;
-  return { today: { ...day, mer: mer(day) }, last3: { ...l3, mer: mer(l3), from: Math.max(0, last - 2), to: last }, as_of: asOf || null, hours_with_data: last + 1 };
+  return { today: { ...day, mer: mer(day) }, last3: { ...l3, mer: mer(l3), from: Math.max(0, last - 2), to: last },
+    last6: { ...l6, mer: mer(l6), hours: last >= 0 ? last - Math.max(0, last - 5) + 1 : 0 }, as_of: asOf || null, hours_with_data: last + 1 };
 }
 
 /* ---------- THE WAR ROOM (2026-10-09, Triple Whale's BFCM Command Center done in Locus) ----------
@@ -241,24 +254,32 @@ export const WAR_STEPS = [['goals', 'Set the goals'], ['ladder', 'Set the scalin
  *  ladder (2026-11-20) is the shape: s100+ double, s50+ +50%, target+ +25%, hold line to target hold, breakeven to hold
  *  cut 25%, under breakeven back to the starting budget. Without a hold line, breakeven to target holds and under
  *  breakeven cuts 25%. No ladder = the goal ROAS (target_roas, else 2.5) as the one line. Too little spend = wait. */
-export function callOf(g, today, acct) {
+export function callOf(g, today, acct, { goal: kpi = null, last6 = null } = {}) {
   g = g || {};
   const mer = today && today.mer != null ? +today.mer : null, spend = today ? +today.spend || 0 : 0;
-  const goal = g.target ?? num(acct && acct.target_roas) ?? 2.5;
+  /* The goal is the one resolver's (warKpis), the same the check-in judges on; the saved target when none is passed. */
+  const goal = num(kpi) ?? g.target ?? num(acct && acct.target_roas) ?? 2.5;
   const has = g.be != null && g.target != null;
-  /* The rungs come from the one ladder (numbers/ladder.js): the brand's saved lines, else 2.5x, 3.0x, 3.5x. */
-  const LD = ladderFor(g);
+  /* The rungs come from the one ladder (numbers/ladder.js): the brand's saved lines, else 2.5x, 3.0x, 3.5x, moved up
+     from the goal when the goal sits higher. */
+  const LD = ladderFor(g, { goal });
   const L = { be: g.be ?? null, hold: g.hold ?? null, target: goal, s50: LD.raise[1].at, s100: LD.raise[2].at, start: g.start ?? null, own: has ? 1 : 0, raise: LD.raise, source: LD.source };
   const floor = 150;   // a day under $150 of ads is too thin to grade (one order swings it)
   /* No Triple Whale store (VetriPaws): Locus sees Meta spend only, so there is no MER to grade. Never call it a $0 day. */
   if (today && today.no_sales) return { call: 'wait', pct: 0, mer: null, ladder: L, why: 'No Triple Whale store for this brand, so Locus sees ad spend only and cannot grade the day.' };
   if (mer == null || spend < floor) return { call: 'wait', pct: 0, mer, ladder: L, why: `Too early to call: $${Math.round(spend)} spent so far today.` };
   const x = v => `${(Math.round(v * 100) / 100).toFixed(2)}x`;
-  const r = mer >= goal ? rungOf(LD, mer) : null;
-  if (r && r.pct >= 1) return { call: 'raise', pct: 1, mer, ladder: L, needs_confirm: true, why: `${x(mer)} today, at or over ${x(r.at)}: double it.` };
-  if (r) return { call: 'raise', pct: r.pct, mer, ladder: L, why: `${x(mer)} today, at or over ${x(r.at)}: raise ${Math.round(r.pct * 100)}%.` };
-  if (mer >= goal) return { call: 'hold', pct: 0, mer, ladder: L, why: `${x(mer)} today, at or over the ${x(goal)} goal but under the first rung (${x(LD.raise[0].at)}): hold.` };
   const hold = L.hold ?? L.be;
+  if (mer >= goal) {
+    /* The same guard as the check-in (ladder.js raiseStep): the lower of today and the last 6 hours picks the rung, and
+       the last 6 hours under break-even hold the raise back. */
+    const l6 = last6 ? last6Mer(last6.mer, last6.spend) : null, s = raiseStep({ mer, l6, ladder: LD, line: hold ?? goal * 0.8 });
+    const r = s.held === 'six' ? null : s.rung, six = l6 != null && l6 < mer ? ` (last 6 hours ${x(l6)})` : '';
+    if (s.held === 'six') return { call: 'hold', pct: 0, mer, ladder: L, why: `${x(mer)} today, over the ${x(goal)} goal, but the last 6 hours (${x(l6)}) fell under break-even: hold for now.` };
+    if (r && r.pct >= 1) return { call: 'raise', pct: 1, mer, ladder: L, needs_confirm: true, why: `${x(mer)} today${six}, at or over ${x(r.at)}: double it.` };
+    if (r) return { call: 'raise', pct: r.pct, mer, ladder: L, why: `${x(mer)} today${six}, at or over ${x(r.at)}: raise ${Math.round(r.pct * 100)}%.` };
+    return { call: 'hold', pct: 0, mer, ladder: L, why: `${x(mer)} today${six}, at or over the ${x(goal)} goal but under the first rung (${x(LD.raise[0].at)}): hold.` };
+  }
   if (hold != null && mer >= hold) return { call: 'hold', pct: 0, mer, ladder: L, why: `${x(mer)} today, under the ${x(goal)} goal but over ${x(hold)}: hold.` };
   if (L.hold != null && L.be != null && mer >= L.be) return { call: 'cut', pct: -0.25, mer, ladder: L, why: `${x(mer)} today, under the ${x(L.hold)} hold line: cut 25%.` };
   if (L.be != null && L.start) return { call: 'reset', pct: null, to: L.start, mer, ladder: L, why: `${x(mer)} today, under breakeven ${x(L.be)}: back to the $${Math.round(L.start).toLocaleString('en-US')} start (cut 25% if already under it).` };
@@ -404,6 +425,7 @@ async function warLive(env, a, { live, series }, plan, today, sale, bud) {
     : { sales, orders, aov: orders > 0 ? sales / orders : null, spend, mer: lf.today.mer, new_orders: row.new_orders ?? null, email_rev: row.email_rev ?? null, spend_src: d.spend_src || null };
   if (d.no_sales) out.last3 = { ...lf.last3, sales: null, mer: null };
   out.last3 = lf.last3;
+  out.last6 = d.no_sales ? { ...lf.last6, sales: null, mer: null } : lf.last6;
   /* Spend by channel today against the day's share of each channel's budget. */
   const meta = row.meta_spend ?? hours.reduce((t, h) => t + (+h.meta || 0), 0), google = row.google_spend ?? hours.reduce((t, h) => t + (+h.google || 0), 0);
   const dayShare = inSale && pd ? pd.spend_share : null;
@@ -431,10 +453,11 @@ async function warBrand(env, a, today, deps, { withLive, client }) {
   const revGoal = goals.list.find(x => x.metric === 'revenue')?.target || a.goals?.bf || null;
   const plan = dayPlan(sale, revGoal, bud.total, base.days);
   const mode = today >= sale.start && today <= sale.end ? 'live' : today > sale.end ? 'after' : 'plan';
+  const kpi = (await warKpis(env, [a], today))[a.act_id] ?? null;
   const out = {
     act_id: a.act_id, name: a.name, currency: a.currency || 'USD', tz: a.tz || null, today, bf: BF, ly_bf: LY_BF, mode, sale, sale_days_to: between(today, sale.start),
     /* The brand edition (2026-10-10): a client sees the whole plan, its ladder and every check-in; only the team's notes stay out. */
-    war: client ? Object.fromEntries(Object.entries(war).filter(([k]) => k !== 'notes')) : war, goals_list: goals.list, goals_saved: goals.saved, ladder: a.goals, ladder_rungs: savedLadder(a),
+    war: client ? Object.fromEntries(Object.entries(war).filter(([k]) => k !== 'notes')) : war, goals_list: goals.list, goals_saved: goals.saved, ladder: a.goals, ladder_rungs: savedLadder(a, kpi), kpi,
     budget: bud, baseline: base, plan, steps: warSteps(a, war),
     phases: (a.phases || []).filter(p => p.status !== 'skip').map(p => ({ key: p.key, name: p.name, start: p.start, end: p.end, grp: p.grp, offer: p.offer, detail: p.detail, status: p.status, who: p.who, tpl: p.tpl, hint: p.hint, swipe: p.swipe })),
     checkins: a.checkins || [],
@@ -444,20 +467,22 @@ async function warBrand(env, a, today, deps, { withLive, client }) {
   if (!client) out.scheduled = scheduledOf(a.answers);   // the client buys its own media (I&G since 2026-11-20): numbers only
   if (withLive && deps.live) {
     out.live = await warLive(env, a, deps, plan, today, sale, bud).catch(e => ({ error: e.message }));
-    if (out.live && !out.live.error) out.call = callOf(a.goals, out.live.today, a);
+    if (out.live && !out.live.error) out.call = callOf(a.goals, out.live.today, a, { goal: kpi, last6: out.live.last6 });
   }
   return out;
 }
 /** Every brand in the season: plan progress before the sale, pacing during it, riskiest first. */
 async function warAll(env, accounts, today, deps) {
   const d = await seasonData(env, accounts, {});
-  const rows = await Promise.all(d.accounts.filter(a => a.in_season && a.phases.some(p => p.status !== 'skip')).map(async a => {
-    const acct = accounts.find(x => x.act_id === a.act_id) || a;
+  const inSeason = d.accounts.filter(a => a.in_season && a.phases.some(p => p.status !== 'skip'));
+  const KPI = await warKpis(env, inSeason.map(a => accounts.find(x => x.act_id === a.act_id) || a), today);
+  const rows = await Promise.all(inSeason.map(async a => {
+    const acct = accounts.find(x => x.act_id === a.act_id) || a, kpi = KPI[a.act_id] ?? null;
     const war = warOf(a.answers), sale = saleOf(a.phases, war), steps = warSteps(a, war);
     const goals = warGoals(war, a.goals || {}), revGoal = goals.list.find(x => x.metric === 'revenue')?.target || a.goals?.bf || null;
     const mode = today >= sale.start && today <= sale.end ? 'live' : today > sale.end ? 'after' : 'plan';
     const r = { act_id: a.act_id, name: a.name, currency: acct.currency || 'USD', tz: acct.tz || a.tz || null, mode, sale, days_to: between(today, sale.start), steps, done: steps.filter(s => s.done).length, goal: revGoal,
-      bf_offer: (a.phases.find(p => p.key === 'bf') || {}).offer || '', ro: a.answers.buying === 'client' ? 1 : 0, ladder: a.goals, ladder_rungs: savedLadder(a), scheduled: scheduledOf(a.answers),
+      bf_offer: (a.phases.find(p => p.key === 'bf') || {}).offer || '', ro: a.answers.buying === 'client' ? 1 : 0, ladder: a.goals, ladder_rungs: savedLadder(a, kpi), kpi, scheduled: scheduledOf(a.answers),
       /* The offers on the calendar, for the phase line when Meta has no dated ad sets. */
       phases: a.phases.filter(p => p.status !== 'skip' && p.start).map(p => ({ key: p.key, name: p.name, start: p.start, end: p.end, offer: p.offer })) };
     /* 2026-11-21: every brand reads TODAY live (Triple Whale), sale or not, because the decision is made every day. */
@@ -470,8 +495,9 @@ async function warAll(env, accounts, today, deps) {
           /* No TW shop: spend from Meta, sales unknown (null, never 0). */
           ? { sales: null, spend: lf.today.spend, mer: null, orders: null, aov: null, meta_spend: row.meta_spend ?? lf.today.spend, google_spend: null, no_sales: 1, spend_src: 'meta' }
           : { ...lf.today, orders, aov: orders > 0 ? lf.today.sales / orders : null, meta_spend: row.meta_spend ?? null, google_spend: row.google_spend ?? null, spend_src: d.spend_src || null };
-        r.live = { date: d.date, as_of: d.as_of, today, last3: d.no_sales ? { ...lf.last3, sales: null, mer: null } : lf.last3 };
-        r.call = callOf(a.goals, r.live.today, acct);
+        r.live = { date: d.date, as_of: d.as_of, today, last3: d.no_sales ? { ...lf.last3, sales: null, mer: null } : lf.last3,
+          last6: d.no_sales ? { ...lf.last6, sales: null, mer: null } : lf.last6 };
+        r.call = callOf(a.goals, r.live.today, acct, { goal: kpi, last6: r.live.last6 });
       } catch (e) { r.live = { error: e.message || 'Triple Whale did not answer' }; }
     }
     /* Order: a call to make first (cut, then raise), then hold, then wait; the client-run brands last. */
@@ -544,7 +570,12 @@ async function standingAll(env, accounts, today, deps) {
     if (cfg.start && cfg.start < sale.start) sale.start = cfg.start;
     const mode = today < sale.start ? 'plan' : today > sale.end ? 'after' : 'live';
     const src = GS[a.act_id] || { brand: acct, legacy: cfg };
-    const kg = resolveGoal(src, 'mer', { date: today }), bg = resolveGoal(src, 'be_new', { date: today });
+    let kg = resolveGoal(src, 'mer', { date: today });
+    /* A brand whose typed start (cfg.start) opens the sale before the plan's own dates is live already: it is judged on
+       the sale plan's goal, not the everyday one. */
+    const sp = mode === 'live' && kg.rung !== 'sale' ? salePlanOf(src.season) : null;
+    if (sp && today < sp.start) { const k2 = resolveGoal(src, 'mer', { date: sp.start }); if (k2.rung === 'sale') kg = k2; }
+    const bg = resolveGoal(src, 'be_new', { date: today });
     const kpi = kg.value ?? cfg.kpi;
     const r = { act_id: a.act_id, name: a.name, currency: acct.currency || 'USD', goal: cfg.goal, kpi, kpi_from: { rung: kg.rung, source: kg.source }, hold: g.hold ?? g.be ?? null, sale: { start: sale.start, end: sale.end }, mode };
     let lv = null;
@@ -590,7 +621,7 @@ async function standingAll(env, accounts, today, deps) {
     }
     r.be_new = bg.value || null;
     r.no_sales = noSales ? 1 : 0; r.as_of = (lv && lv.as_of) || null;
-    r.ladder = savedLadder(a);
+    r.ladder = savedLadder(a, kpi);
     r.suggest = r.error ? { call: 'hold', pct: 0, why: `No live numbers: ${r.error}` } : standCall({ soFar: r.so_far, last6: r.last6, kpi, hold: r.hold, noSales, beNew: r.be_new, ladder: r.ladder });
     /* hands off (handsoff.js, the brand's own flag): updates only, no raise or cut call, like a client-run brand */
     if (cfg.watch || handsOff({ act_id: a.act_id, goals: acct.goals || {} })) { r.watch = 1; r.suggest = { call: 'hold', pct: 0, why: cfg.watch || HANDS_OFF_WHY }; }

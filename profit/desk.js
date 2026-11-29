@@ -1093,7 +1093,9 @@
    * per-day ladder grade ("Today's call") now lives inside the brand's detail as context. Every dot, ring, line and bar
    * explains itself on hover (data-tip), and a key sits above the tiles. A tile opens the sale campaign: ad sets, their
    * ads, and which ads to cut or wait on (GET /api/standing/brand: Locus's own ad calls, Triple Whale last click). */
-  const SW = { scale: 'Raise 50%', raise: 'Raise 25%', hold: 'Hold', cut: 'Cut 25%' }, SORD = { cut: 0, scale: 1, raise: 1, hold: 2 };
+  /* The call words of the one ladder (engine numbers/ladder.js CALL_WORDS); 'double' is the 100% step. */
+  const SW = { double: 'Raise 100%', scale: 'Raise 50%', raise: 'Raise 25%', hold: 'Hold', cut: 'Cut 25%' }, SORD = { cut: 0, double: 1, scale: 1, raise: 1, hold: 2 };
+  const SRAISE = c => c === 'double' || c === 'scale' || c === 'raise';
   const SCOL = ['#4C7AE6', '#1C9A5A', '#C98A1B', '#8B5CF6', '#0E9FB5', '#94A3B8'];
   const tipOf = s => U().tipAttr ? U().tipAttr(esc(s)) : ` title="${esc(s)}"`;
   const merT = (v, kpi) => v == null || !kpi ? '' : v >= kpi ? 'good' : v >= kpi * 0.8 ? 'warn' : 'bad';
@@ -1133,19 +1135,21 @@
   function sbHero(S) {
     const ok = S.brands.filter(b => !b.no_sales && b.so_far && b.so_far.sales != null);
     const s = ok.reduce((a, b) => a + b.so_far.sales, 0), p = ok.reduce((a, b) => a + b.so_far.spend, 0), g = ok.reduce((a, b) => a + (b.goal || 0), 0), mer = p ? s / p : null;
+    /* The KPI is each brand's own (the rows carry kpi): one number when they share it. */
+    const ks = [...new Set(S.brands.map(b => +b.kpi).filter(v => v > 0))], kpi = ks.length === 1 ? ks[0] : 2.5, kpiTxt = ks.length > 1 ? 'the KPI of each brand' : `${U().x2(kpi)} KPI`;
     const segs = S.brands.map((b, i) => b.so_far && b.so_far.sales ? `<i style="width:${Math.max(0.4, b.so_far.sales / (g || 1) * 100).toFixed(2)}%;background:${SCOL[i % SCOL.length]}"${tipOf(`${b.name}: ${U().kmoney(b.so_far.sales)} of its ${U().kmoney(b.goal)} goal`)}></i>` : '').join('');
     return `<section class="sb-hero"><div class="sb-eb">Where we stand · ${esc(S.label)}${S.dry ? ' · dry run on today, the weekend starts Thu Nov 26' : ''}</div>
       <div class="sb-big"><b>${U().kmoney(s)}</b> <span>of ${U().kmoney(g)} weekend goal · ${pctS(s, g)}%</span></div>
       <div class="sb-bar"${tipOf('Weekend sales against the combined weekend goal. Each color is one brand; hover a piece for the brand.')}>${segs}</div>
-      <div class="sb-stats"><span${tipOf('Weekend sales over all ad spend (Triple Whale). Green at or over the 2.50x KPI, yellow up to 20% under, red further under.')}>MER <b class="${merT(mer, 2.5)}">${U().x2(mer)}</b> vs 2.50x KPI</span><span>Ads <b>${U().kmoney(p)}</b></span>${S.next ? `<span>Next check-in <b>${esc(S.next)}</b></span>` : ''}<button type="button" class="v2btn ghost" id="wsRun"${tipOf('Read Triple Whale and Meta now and make a fresh check-in. It does not send a Slack DM.')}>Check now</button></div></section>`;
+      <div class="sb-stats"><span${tipOf('Weekend sales over all ad spend (Triple Whale). Green at or over the KPI, yellow up to 20% under, red further under.')}>MER <b class="${merT(mer, kpi)}">${U().x2(mer)}</b> vs ${kpiTxt}</span><span>Ads <b>${U().kmoney(p)}</b></span>${S.next ? `<span>Next check-in <b>${esc(S.next)}</b></span>` : ''}<button type="button" class="v2btn ghost" id="wsRun"${tipOf('Read Triple Whale and Meta now and make a fresh check-in. It does not send a Slack DM.')}>Check now</button></div></section>`;
   }
   function sbNeeds(S, B) {
     const N = B.filter(b => (b.suggest || {}).to && !(S.approved || {})[b.act_id]);
     const done = B.filter(b => (S.approved || {})[b.act_id]);
     const card = b => { const g = b.suggest, from = ((b.meta || {}).camp || {}).daily || 0;
-      return `<div class="sb-need ${g.call}"><div class="t"><b>${esc(b.name)}</b> ${lchip((g.call === 'scale' || g.call === 'raise') ? 'good' : 'bad', SW[g.call])}<small>${esc(g.why || '')}${g.note ? ` ${esc(g.note)}` : ''}</small></div>
+      return `<div class="sb-need ${g.call}"><div class="t"><b>${esc(b.name)}</b> ${lchip(SRAISE(g.call) ? 'good' : 'bad', SW[g.call] || 'Hold')}<small>${esc(g.why || '')}${g.note ? ` ${esc(g.note)}` : ''}</small></div>
         <span class="sb-move">${U().money(from)} to <b>${U().money(g.to)}</b>/day</span>
-        <button type="button" class="v2btn ${(g.call === 'scale' || g.call === 'raise') ? 'dk-p' : 'sb-cutbtn'}" data-ws="${esc(b.act_id)}" data-label="Approve">Approve</button></div>`; };
+        <button type="button" class="v2btn ${SRAISE(g.call) ? 'dk-p' : 'sb-cutbtn'}" data-ws="${esc(b.act_id)}" data-label="Approve">Approve</button></div>`; };
     return `<section class="sb-needs"><div class="sb-eb">Needs your yes (${N.length})</div>
       ${N.length ? N.map(card).join('') : '<div class="sb-empty">Nothing to approve. Every brand is on Hold.</div>'}
       ${done.map(b => { const ap = S.approved[b.act_id]; return `<div class="sb-empty"><span class="wr-done">${esc(b.name)}: approved by ${esc(ap.by)}, ${U().money(ap.from)} to ${U().money(ap.to)}/day</span></div>`; }).join('')}</section>`;
@@ -1162,7 +1166,7 @@
   }
   function sbTile(S, b, i, on) {
     const s = b.so_far || {}, m = b.meta || {}, g = b.suggest || {}, ap = (S.approved || {})[b.act_id];
-    const call = ap ? lchip('good', 'Approved') : lchip((g.call === 'scale' || g.call === 'raise') ? 'good' : g.call === 'cut' ? 'bad' : '', SW[g.call] || 'Hold');
+    const call = ap ? lchip('good', 'Approved') : lchip(SRAISE(g.call) ? 'good' : g.call === 'cut' ? 'bad' : '', SW[g.call] || 'Hold');
     const room = m.limit ? Math.max(0, Math.min(100, (m.headroom || 0) / m.limit * 100)) : 0;
     return `<button type="button" class="sb-tile${on ? ' on' : ''}" data-sbt="${esc(b.act_id)}" aria-expanded="${on ? 'true' : 'false'}">
       <div class="h"><b>${esc(b.name)}</b>${call}</div>
@@ -1192,9 +1196,11 @@
       sbDetail(el, S, WR.sbOpen);
     });
     el.querySelectorAll('[data-ws]').forEach(btn => btn.onclick = async () => {
-      if (!btn.dataset.arm) { btn.dataset.arm = '1'; btn.textContent = 'Tap again to change Meta'; setTimeout(() => { if (btn.isConnected && btn.dataset.arm && !btn.disabled) { delete btn.dataset.arm; btn.textContent = btn.dataset.label; } }, 5000); return; }
+      /* A jump over 50% (the 100% rung): the second tap is the "I mean this jump" confirm, sent as big: true. */
+      const sb = S.brands.find(x => x.act_id === btn.dataset.ws), big = !!(sb && sb.suggest && sb.suggest.pct > 0.5);
+      if (!btn.dataset.arm) { btn.dataset.arm = '1'; btn.textContent = big ? 'Over 50%: tap again to confirm the jump' : 'Tap again to change Meta'; setTimeout(() => { if (btn.isConnected && btn.dataset.arm && !btn.disabled) { delete btn.dataset.arm; btn.textContent = btn.dataset.label; } }, 5000); return; }
       btn.disabled = true; btn.textContent = 'Writing to Meta…';
-      let r; try { r = await H.apiAH('/api/standing/approve', { method: 'POST', body: JSON.stringify({ slot: S.slot, act: btn.dataset.ws }) }); } catch (e) { r = { error: e.message }; }
+      let r; try { r = await H.apiAH('/api/standing/approve', { method: 'POST', body: JSON.stringify({ slot: S.slot, act: btn.dataset.ws, ...(big ? { big: true } : {}) }) }); } catch (e) { r = { error: e.message }; }
       if (!r || r.error) { btn.disabled = false; delete btn.dataset.arm; btn.textContent = btn.dataset.label; toast((r && r.error) || 'Meta did not answer.', true); return; }
       S.approved = S.approved || {}; S.approved[btn.dataset.ws] = r; delete MS[btn.dataset.ws]; delete DET[btn.dataset.ws];
       drawStanding(el, S, null, focus, one);

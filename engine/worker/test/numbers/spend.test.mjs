@@ -83,3 +83,25 @@ test('from a tracker pivot: a day with no store sales does not count; extras are
 test('the loaders read every measure the rule needs', () => {
   for (const id of ['blendedAds', 'fb_ads_spend', 'ga_adCost', 'amazonAds']) assert.ok(SPEND_METRICS.includes(id), id);
 });
+
+test('a Meta sync that has not caught up uses the tracker figure and is partial', () => {
+  const d = spendDay({ meta_sync: 12, meta_tracker: 900, tracker_blended: 1000 });
+  assert.equal(d.total, 1000);
+  assert.equal(d.state, 'partial');
+  assert.match(d.rows.find(r => r.id === 'meta').source, /behind/);
+  /* within 10%, or a small day, the sync stands */
+  assert.equal(spendDay({ meta_sync: 850, meta_tracker: 900, tracker_blended: 1000 }).total, 950);
+  assert.equal(spendDay({ meta_sync: 5, meta_tracker: 20, tracker_blended: 40 }).state, 'ok');
+});
+
+test('no sync and a tracker Meta figure of 0 is a day with no Meta, not a partial day', () => {
+  assert.equal(spendDay({ meta_sync: null, meta_tracker: 0, tracker_blended: 300, google: 300 }).state, 'ok');
+  assert.equal(spendDay({ meta_sync: null, meta_tracker: 50, tracker_blended: 300 }).state, 'partial');
+});
+
+test("'tracker' gives back the old total exactly: blended plus extra costs", () => {
+  const d = spendDay({ meta_sync: 70, meta_tracker: 80, google: 40, tracker_blended: 100, extras: 10 }, { source: 'tracker' });
+  assert.equal(d.total, 110);
+  assert.equal(d.gap, 0);
+  assert.equal(d.rows.reduce((t, r) => t + (r.spend || 0), 0), d.total, 'the total is still the sum of the rows');
+});

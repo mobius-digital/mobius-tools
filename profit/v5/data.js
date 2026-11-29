@@ -221,6 +221,21 @@ export async function setting(key, fallback) {
   return settingNow(key, fallback);
 }
 /** The same without waiting, from this person's own store only. For a first paint (the date range, a remembered tab). */
+/** One brand's goals from the one goal store (GET /api/goals, engine numbers/goals.js): { roas, cpa, mer, source }.
+    With a platform, the platform goal in the brand's main measure first, then the brand goal. Values are null when not
+    set or not read; `fallback` ({ roas, cpa }) fills a goal the store did not answer. Never throws (an abort does). */
+export async function goalsOf(ctx, { platform = null, date = null, fallback = null } = {}) {
+  const fb = fallback || {}, none = { roas: +fb.roas > 0 ? +fb.roas : null, cpa: +fb.cpa > 0 ? +fb.cpa : null, mer: null, source: fb.roas || fb.cpa ? 'brand row' : null };
+  if (!ctx || !ctx.brand || !ctx.api || ctx.sample) return none;
+  try {
+    const r = await ctx.api(`/api/goals?act=${encodeURIComponent(ctx.brand.id)}${date ? `&date=${encodeURIComponent(date)}` : ''}`, { signal: ctx.signal });
+    const g = r && Array.isArray(r.accounts) && r.accounts[0] ? r.accounts[0].goals : null;
+    if (!g) return none;
+    const p = platform && g[platform] ? g[platform] : null, v = x => (x && +x.value > 0 ? +x.value : null);
+    const roas = v(p ? p.roas : g.roas), cpa = v(p ? p.cpa : g.cpa);
+    return { roas: roas ?? none.roas, cpa: cpa ?? none.cpa, mer: v(g.mer), source: ((p ? p.roas : g.roas) || {}).source || none.source };
+  } catch (e) { if (e && e.name === 'AbortError') throw e; return none; }
+}
 export function settingNow(key, fallback) { const v = localAll()[key]; return v === undefined ? fallback : v; }
 
 /** await saveSetting('agency.morningHour', 6) saves where the setting lives. Throws ApiError when a worker says no.

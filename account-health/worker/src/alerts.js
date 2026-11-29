@@ -23,6 +23,7 @@
  * Locus: Reports > Dashboards > Alerts (profit/askextra.js), the Day check "Right now" card (profit/desk.js). */
 import { TEAM_TZ } from '../../../engine/worker/src/platform/time.js';
 import { spendDay } from '../../../engine/worker/src/numbers/spend.js';
+import { spendSourceNow } from './spendsrc.js';
 import { checkNow, brandNow, moneyOf } from './checknow.js';
 import { allowedChannels } from './askschedule.js';
 import { brandsFor } from './brandguard.js';
@@ -142,7 +143,7 @@ async function periodData(env, d, acct, window) {
     const o = { days: 0, revenue: 0, orders: 0, new_customers: 0, spend: 0, meta_spend: 0, imps: 0, attr: 0, attrDays: 0, metaDays: 0 };
     for (let x = from; x <= to; x = d.addDays(x, 1)) {
       const t = by[x], sales = t ? (t.netSales ?? t.totalSales) : null;
-      if (sales != null) { o.days++; o.revenue += sales - (t.totalNetTaxes || 0); o.orders += t.totalOrders || 0; o.new_customers += t.newCustomersOrders || 0; o.spend += spendDay({ tracker_blended: t.blendedAds, meta_tracker: t.fb_ads_spend, meta_sync: meta[x] ? meta[x].s : null }).total ?? 0; }   // the one spend rule
+      if (sales != null) { o.days++; o.revenue += sales - (t.totalNetTaxes || 0); o.orders += t.totalOrders || 0; o.new_customers += t.newCustomersOrders || 0; o.spend += spendDay({ tracker_blended: t.blendedAds, meta_tracker: t.fb_ads_spend, meta_sync: meta[x] ? meta[x].s : null }, { source: spendSourceNow() }).total ?? 0; }   // the one spend rule
       if (meta[x]) { o.metaDays++; o.meta_spend += meta[x].s || 0; o.imps += meta[x].i || 0; }
       if (tw[x]) { o.attrDays++; o.attr += tw[x].rev || 0; }
     }

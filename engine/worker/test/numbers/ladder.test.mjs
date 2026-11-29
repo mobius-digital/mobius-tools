@@ -55,11 +55,14 @@ test('break-even: the hold line, else break-even, else 80% of the goal', () => {
   assert.equal(at(1.9, { hold: null, be: null }).call, 'cut');
 });
 
-test('a goal 3.0 brand with no saved ladder: a raise only at or over its goal, 50% at 3.0x', () => {
+test('a goal 3.0 brand with no saved ladder: the first raise is 25% at its goal, the rungs move up (3.0, 3.6, 4.2)', () => {
   const g3 = m => at(m, { goal: 3.0, hold: 2.4 });
   assert.equal(g3(2.7).call, 'hold');
-  assert.deepEqual([g3(3.0).call, g3(3.0).pct], ['scale', 0.5]);
-  assert.deepEqual([g3(3.5).call, g3(3.5).pct], ['double', 1]);
+  assert.deepEqual([g3(3.0).call, g3(3.0).pct], ['raise', 0.25]);
+  assert.deepEqual([g3(3.6).call, g3(3.6).pct], ['scale', 0.5]);
+  assert.deepEqual([g3(4.2).call, g3(4.2).pct], ['double', 1]);
+  assert.deepEqual(ladderFor(null, { goal: 3 }).raise.map(r => r.at), [3, 3.6, 4.2]);
+  assert.equal(ladderFor(null, { goal: 3 }).source, 'goal');
 });
 
 test('a goal under the first rung: over the goal but under 2.5x holds', () => {
@@ -68,37 +71,68 @@ test('a goal under the first rung: over the goal but under 2.5x holds', () => {
   assert.match(c.why, /under the first rung/);
 });
 
-test('a saved ladder is the brand setting, typed text read too', () => {
+test('the lower of today and the last 6 hours picks the rung', () => {
+  const c = at(3.6, { mer6: 2.6, spend6: 400 });
+  assert.deepEqual([c.call, c.pct], ['raise', 0.25]);
+  assert.match(c.why, /lower window decides/);
+  assert.deepEqual([at(3.6, { mer6: 3.1, spend6: 400 }).call], ['scale']);
+  assert.equal(at(3.6, { mer6: 4.5, spend6: 400 }).call, 'double', 'a higher 6 hours never lifts the step');
+  const under = at(2.8, { mer6: 2.2, spend6: 400 });
+  assert.equal(under.call, 'hold', 'the last 6 hours under the first rung hold');
+  assert.match(under.why, /under the first rung/);
+});
+
+test('a saved ladder is the brand setting, typed text read too; target is the goal, never a rung', () => {
   const L = ladderFor({ target: 3, s50: '3.3x', s100: 3.8 });
-  assert.equal(L.source, 'saved');
+  assert.equal(L.source, 'saved, rest default');
   assert.deepEqual(L.raise.map(r => r.at), [3, 3.3, 3.8]);
   const c = m => ladderCall({ mer: m, spend: 1000, ladder: L, goal: 3, hold: 2.4 });
   assert.equal(c(3.2).pct, 0.25);
   assert.equal(c(3.3).pct, 0.5);
   assert.equal(c(3.7).pct, 0.5);
   assert.equal(c(3.8).pct, 1);
-  const part = ladderFor({ target: 2.8 });
+  const all = ladderFor({ r25: 2.6, s50: 3.1, s100: 3.9 });
+  assert.equal(all.source, 'saved');
+  assert.deepEqual(all.raise.map(r => r.at), [2.6, 3.1, 3.9]);
+  const part = ladderFor({ r25: 2.8 });
   assert.equal(part.source, 'saved, rest default');
-  assert.deepEqual(part.raise.map(r => r.at), [2.8, 3.0, 3.5]);
+  assert.deepEqual(part.raise.map(r => r.at), [2.8, 3.36, 3.92]);
+  assert.deepEqual(ladderFor({ s50: 3.2 }).raise.map(r => r.at), [2.5, 3.2, 3.73], 'a partial save keeps what was saved');
 });
 
-test('a broken setting falls back to the defaults, flagged', () => {
-  for (const bad of [{ target: 3.5, s50: 3.0, s100: 4 }, { target: 2.5, s50: 3.2, s100: 3.0 }, { target: 4 }]) {
-    const L = ladderFor(bad);
-    assert.equal(L.broken, true, JSON.stringify(bad));
-    assert.deepEqual(L.raise.map(r => r.at), [2.5, 3.0, 3.5]);
-  }
-  for (const junk of [{ target: 'abc', s50: -1, s100: 0 }, 'nope', 7]) assert.equal(ladderFor(junk).source, 'default');
+test('a goal over the saved lines moves the ladder up from the goal, 25% first', () => {
+  const L = ladderFor({ target: 4 });
+  assert.deepEqual(L.raise.map(r => r.at), [4, 4.8, 5.6]);
+  assert.equal(L.broken, undefined);
+  const c = ladderCall({ mer: 4.05, spend: 1000, ladder: L, goal: 4, hold: 3 });
+  assert.deepEqual([c.call, c.pct], ['raise', 0.25]);
+  /* a ladder made without the goal is made again with it */
+  const d = ladderCall({ mer: 4.05, spend: 1000, ladder: ladderFor(null), goal: 4, hold: 3 });
+  assert.deepEqual([d.call, d.pct], ['raise', 0.25]);
 });
 
-test('equal lines: the bigger step wins', () => {
+test('a saved rung that does not rise is set aside, flagged broken, the rest kept', () => {
+  const a = ladderFor({ r25: 2.5, s50: 3.2, s100: 3.0 });
+  assert.equal(a.broken, true);
+  assert.deepEqual(a.raise.map(r => r.at), [2.5, 3.2, 3.73]);
+  const b = ladderFor({ target: 3.5, s50: 3.0, s100: 4 });
+  assert.equal(b.broken, true);
+  assert.deepEqual(b.raise.map(r => r.at), [3.5, 4.2, 4.9]);
+  for (const junk of [{ r25: 'abc', s50: -1, s100: 0 }, 'nope', 7]) assert.equal(ladderFor(junk).source, 'default');
+});
+
+test('equal lines: the 25% step is never skipped', () => {
   const L = ladderFor({ target: 3.0, s50: 3.0, s100: 3.5 });
-  assert.equal(rungOf(L, 3.0).pct, 0.5);
+  assert.equal(L.broken, true);
+  assert.equal(rungOf(L, 3.0).pct, 0.25);
 });
 
 test('the confirm line: over 50% needs it, 50% does not', () => {
   assert.equal(overConfirm(100, 150), false);
   assert.equal(overConfirm(100, 155), true);
+  assert.equal(overConfirm(45, 70), false, 'a 50% step rounded up to the next $5 is still 50%');
+  assert.equal(overConfirm(155, 235), false);
+  assert.equal(overConfirm(45, 75), true);
   assert.equal(overConfirm(100, 200), true);
   assert.equal(overConfirm(100, 75), false);
   assert.equal(overConfirm(0, 200), false);

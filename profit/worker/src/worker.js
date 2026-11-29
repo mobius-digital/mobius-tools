@@ -1,5 +1,6 @@
 import { goalsForAccounts } from './goals.js';
 import { spendDay, trackerParts, sourceOf as spendSourceOf } from '../../../engine/worker/src/numbers/spend.js';
+import { spendInputs } from './spend.js';
 import { monthGoalsOf, monthPlanned, defaultCovers, DEFAULT_LAST_MONTH } from '../../../engine/worker/src/numbers/goals.js';
 import { dayIn, addDays, monthOf } from '../../../engine/worker/src/platform/time.js';
 import { guardBrands, clientScope, brandsFor } from './brandguard.js';
@@ -720,7 +721,7 @@ async function liveDay(env, request, acct) {
   const h = day.hours || {}, hrs = hoursOf(day).map((x, i) => ({ ...x, orders: (h.orders || [])[i] || 0, meta: (h.fb_ads_spend || [])[i] || 0, google: (h.ga_adCost || [])[i] || 0 }));
   /* The brand's own cost rules price today's row too, the way seriesFor prices every stored day. None: unchanged. */
   const rules = (await loadCostRules(env, [acct.act_id]).catch(() => ({})))[acct.act_id] || [];
-  const row = liveRow(acct, day, rules);
+  const row = await liveRow(env, acct, day, rules);
   /* 2026-11-27 (Yak, Black Friday): the fill keyed on TW's TOTAL spend, so Yak's $29 of Google spend blocked it and
      the War Room read $29 against $339 of real Meta spend (client update said $0, MER 21x). Key on TW's META spend:
      when TW has none, Meta's own hours replace the Meta part and every other channel TW has stays. */
@@ -736,14 +737,17 @@ async function liveDay(env, request, acct) {
   return { date, hours: hrs, as_of: day.as_of, row: out, spend_src: 'meta' };
 }
 /** Today so far as ONE synthetic row, through the same dayEconomics as every
- *  stored day, so revenue means exactly what it means everywhere else. */
-function liveRow(acct, day, rules) {
+ *  stored day, so revenue means exactly what it means everywhere else.
+ *  The Meta row is the day's Meta sync (daily_insights) and the spend switch, the same inputs every stored day and
+ *  Paid > All channels read (spend.js spendInputs), so Home's today total is the sum of the rows under it. Before
+ *  2026-11-28 it passed Triple Whale's own Meta figure as the sync, so today alone kept the tracker's total. */
+export async function liveRow(env, acct, day, rules) {
   const piv = {};
   for (const [k, v] of Object.entries(day.map || {})) piv[k] = { [day.date]: v };
-  // Meta's own figure rides along so the strip can still say "Meta x . Google y".
-  const fb = day.map ? day.map.fb_ads_spend : null;
-  const meta = fb != null ? { [day.date]: { spend: fb } } : {};
-  return dayEconomics(piv, meta, day.date, marginOverride(acct, monthOf(day.date)), rules);
+  const inp = await spendInputs(env, [acct.act_id], day.date, day.date).catch(() => null);
+  const sync = inp && inp.byAct[acct.act_id] ? inp.byAct[acct.act_id].meta[day.date] : null;
+  const meta = sync != null ? { [day.date]: { spend: +sync } } : {};
+  return dayEconomics(piv, meta, day.date, marginOverride(acct, monthOf(day.date)), rules, { spendSource: inp ? inp.source : undefined });
 }
 /** Today's live row goes in PLACE of any stored row for the same day, never beside it (2026-11-26).
  *  The hourly Triple Whale sync can land a partial today in tw_daily, so seriesFor may already hold a row for
@@ -2378,7 +2382,7 @@ export default {
           let live = null;
           if (to === today) {
             const day = await twDay(env, request, a, today).catch(() => null);
-            if (day) { const row = liveRow(a, day, rules); if (row) { applyAdSpend([row], spread(exp, today, today, [row]).adByDate); liveReplaces(rows, row); liveReplaces(mtdRows, row); } live = { as_of: day.as_of }; }
+            if (day) { const row = await liveRow(env, a, day, rules); if (row) { applyAdSpend([row], spread(exp, today, today, [row]).adByDate); liveReplaces(rows, row); liveReplaces(mtdRows, row); } live = { as_of: day.as_of }; }
           }
           return {
             ...pubAccount(a),
@@ -2447,7 +2451,7 @@ export default {
           const day = await twDay(env, request, acct, to).catch(() => null);
           if (day) {
             if (from === to) hours = hoursOf(day);
-            if (to === today) { const row = liveRow(acct, day, rules); if (row) { applyAdSpend([row], spread(exp, today, today, [row]).adByDate); liveReplaces(rows, row); liveReplaces(mtdRows, row); } liveAsOf = day.as_of; }
+            if (to === today) { const row = await liveRow(env, acct, day, rules); if (row) { applyAdSpend([row], spread(exp, today, today, [row]).adByDate); liveReplaces(rows, row); liveReplaces(mtdRows, row); } liveAsOf = day.as_of; }
           }
         }
         /* Custom expenses over the window (expenses.js, 2026-10-10). `total`/`items` = the ones under contribution margin

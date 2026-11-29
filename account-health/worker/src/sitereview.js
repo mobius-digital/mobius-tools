@@ -17,6 +17,7 @@
  * Answers are editable until the review is sent; after that every write is refused until the team reopens it. */
 
 import { houseMessage } from './house.js';
+import { personOff } from './notify.js';
 export const SITE_REVIEW_SQL = [
   `CREATE TABLE IF NOT EXISTS p_site_review (
     act_id      TEXT NOT NULL,
@@ -154,6 +155,8 @@ async function send(env, act, slug, b, who, slackPost, slackApi) {
   /* A DM from the Locus bot: open the conversation first (a bare user id does not reliably land). */
   let slack = true, slack_error = null;
   try {
+    /* Notifications Off (notify.js personOff): the request is still filed (and rings the bell); no DM. */
+    if (await personOff(env, env.OWNER_EMAIL || 'cole@go-mobius-digital.com').catch(() => false)) throw new Error('notifications off');
     const o = await slackApi(env, 'conversations.open', { users: COLE_SLACK });
     if (!o?.ok) throw new Error(`conversations.open: ${o?.error || 'failed'}`);
     await slackPost(env, o.channel.id, text, blocks, { username: 'Locus' });

@@ -28,7 +28,22 @@ import { adsReport, websiteReport, searchReport } from './google.js';
  */
 
 import { createAssistant, makeAppView, makeSecretKey, routeAction } from '../../../ask/engine.js';
-import { redactText, askAudience } from '../../../engine/worker/src/platform/privacy.js';
+import { redactText, askAudience, mentionsPrivate } from '../../../engine/worker/src/platform/privacy.js';
+import { OWNER_SLACK } from './slackaccess.js';
+/** Who asked, for the privacy line, worked out once per question: in Slack, a client channel (a brand's
+ *  brief_channel) makes everyone in it a client; the owner's own Slack id is the owner; anyone else is a teammate. */
+async function askerAudience(ctx) {
+  if (ctx && ctx._privacyAud) return ctx._privacyAud;
+  const env = ctx && ctx.env;
+  let clientChannel = false;
+  if (ctx && ctx.channel && env && env.DB && !ctx.client) {
+    const r = await env.DB.prepare(`SELECT 1 AS x FROM brand_accounts WHERE brief_channel = ?1 LIMIT 1`).bind(String(ctx.channel)).first().catch(() => null);
+    clientChannel = !!r;
+  }
+  const a = askAudience(ctx, (env && env.OWNER_EMAIL) || 'cole@go-mobius-digital.com', { ownerSlack: (env && env.OWNER_SLACK) || OWNER_SLACK, clientChannel });
+  if (ctx) ctx._privacyAud = a;
+  return a;
+}
 import { brandBrain, brainBlock, SPECIFICITY } from './brain.js';
 import { asana, asanaAll, numOf } from './asana-brand.js';
 import { nextNumber, ideaStart } from './ideas.js';
@@ -2013,7 +2028,13 @@ export function buildStrategist(d) {
     /* The privacy line (engine platform/privacy.js): a teammate's or client's question never hands the model the
        agency's pay, fees or margin (and a client's, no internal notes or creator rates). Slack questions carry a
        Slack user id, not an email: those are the team's own channels and are read as the owner's. */
-    toolPrivacy: (out, ctx) => { const a = askAudience(ctx, (ctx && ctx.env && ctx.env.OWNER_EMAIL) || 'cole@go-mobius-digital.com'); return a === 'owner' || typeof out.text !== 'string' ? out : { ...out, text: redactText(out.text, a) }; },
+    toolPrivacy: async (out, ctx, call) => {
+      const a = await askerAudience(ctx);
+      if (a === 'owner') return out;
+      /* a query that names an agency-only field is refused outright (an alias would get past the answer check) */
+      if (call && call.name === 'query_locus' && mentionsPrivate(JSON.stringify(call.input || {}), a)) return { is_error: true, text: 'That field is agency only, the owner keeps it. Answer without it.' };
+      return typeof out.text !== 'string' ? out : { ...out, text: redactText(out.text, a) };
+    },
     blobColumns: ['data_json', 'extra_json', 'budgets_json', 'goals_json', 'google_spend_json', 'report_config_json'],
     secretTables: SQL_NO_TABLES, secretColumns: SQL_NO_COLUMNS, safeColumns: SQL_OK_COLUMNS, starTables: SQL_NO_STAR,
     brief: DEFAULT_BRIEF,

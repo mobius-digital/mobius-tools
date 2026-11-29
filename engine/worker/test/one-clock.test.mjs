@@ -98,7 +98,7 @@ account-health/worker/src/metawrite.js account-health/worker/src/newclient.js ac
 account-health/worker/src/pulse.js account-health/worker/src/routes.js account-health/worker/src/slackindex.js account-health/worker/src/slackwrite.js
 account-health/worker/src/smoke.js account-health/worker/src/socialpost.js account-health/worker/src/strategist.js account-health/worker/src/stratmake.js
 account-health/worker/src/stratmem.js account-health/worker/src/survey.js account-health/worker/src/trybe.js account-health/worker/src/worker.js
-profit/worker/src/amb.js profit/worker/src/brand.js profit/worker/src/brandguard.js profit/worker/src/costs.js profit/worker/src/worker.js`.split(/\s+/));
+profit/worker/src/brandguard.js profit/worker/src/worker.js`.split(/\s+/));
 const THE_CLOCK = 'engine/worker/src/platform/time.js';
 const HAND_CLOCK = /['"]America\/Chicago['"]|new Date\(\)\.toISOString\(\)\.slice\(0, ?10\)/;
 

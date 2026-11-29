@@ -5,7 +5,8 @@
 
    One day: rows, and a total DEFINED as the sum of the rows.
      meta       the Locus Meta sync at account level (daily_insights), every campaign, leads and giveaways included.
-                A day with no sync row falls back to the tracker's own Meta figure and is marked partial.
+                A day with no sync row, or a sync well under the tracker's own Meta figure (not caught up), falls back to
+                the tracker's own Meta figure and is marked partial.
      google     the tracker's Google measure. tiktok, pinterest, amazon: the first of their measures with a value.
      other      every other channel the tracker's blended figure holds: blended minus the tracker's own figure for
                 every platform in IN_BLENDED, never under 0. A day the tracker has no Meta figure takes the Meta row
@@ -30,6 +31,10 @@ export const SPEND_IDS = {
 /** The platforms the tracker's blended figure already holds. One list: what is not here would be counted twice. */
 export const IN_BLENDED = ['meta', 'google', 'tiktok', 'pinterest', 'amazon'];
 export const BLENDED_ID = 'blendedAds';
+/** A Meta sync under 90% of the tracker's own Meta figure, on a day the tracker shows over $25 of Meta, has not caught
+ *  up: the tracker's figure is used and the day is partial. Same lines the old account-health check used (worker.js
+ *  META_WITNESS_FLOOR and META_WITNESS_TOL): under $25 the two clocks cut a day differently enough to differ by half. */
+export const META_SYNC_FLOOR = 25, META_SYNC_TOL = 0.9;
 /** The store sales measures: a day counts only when one has a value. Same list as the money model. */
 export const SALES_IDS = ['netSales', 'totalSales'];
 /** Every tracker measure the rule reads (loaders add these to their metric lists). */
@@ -63,13 +68,20 @@ export function spendDay(parts, { source = SPEND_SOURCE_DEFAULT } = {}) {
   const p = parts || {}, src = sourceOf(source);
   const sync = num(p.meta_sync), tw = num(p.meta_tracker);
   let state = 'ok', metaFrom = 'Meta sync';
-  let meta = src === 'tracker' ? (tw ?? sync) : (sync ?? tw);
+  /* A Meta sync well under the tracker's own Meta figure is a sync that has not caught up (a stale or half-run day),
+     not a cheaper day: the tracker's figure is used and the day is marked partial. */
+  const behind = sync != null && tw != null && tw > META_SYNC_FLOOR && sync < tw * META_SYNC_TOL;
+  let meta = src === 'tracker' ? (tw ?? sync) : behind ? tw : (sync ?? tw);
   if (src === 'tracker') metaFrom = tw != null ? 'Triple Whale' : 'Meta sync';
-  else if (sync == null && tw != null) { state = 'partial'; metaFrom = 'Triple Whale (no Meta sync for the day)'; }
+  else if (behind) { state = 'partial'; metaFrom = 'Triple Whale (the Meta sync is behind for the day)'; }
+  /* A tracker Meta figure of 0 with no sync is a brand that spent nothing on Meta, not a missing day. */
+  else if (sync == null && tw != null && tw > 0) { state = 'partial'; metaFrom = 'Triple Whale (no Meta sync for the day)'; }
   const blended = num(p.tracker_blended);
   let inTracker = null;
   for (const id of IN_BLENDED) inTracker = add(inTracker, id === 'meta' ? (tw ?? sync) : num(p[id]));
-  const other = blended == null ? null : Math.max(0, blended - (inTracker ?? 0));
+  /* 'tracker' gives back the old total exactly (blended plus extra costs): its "other" row may go under 0 on a day the
+     tracker's platform figures add up to more than its own blended figure. */
+  const other = blended == null ? null : src === 'tracker' ? blended - (inTracker ?? 0) : Math.max(0, blended - (inTracker ?? 0));
   const rows = [
     { id: 'meta', spend: meta, source: meta == null ? null : metaFrom },
     ...['google', 'tiktok', 'pinterest', 'amazon'].map(id => ({ id, spend: num(p[id]), source: num(p[id]) == null ? null : 'Triple Whale' })),

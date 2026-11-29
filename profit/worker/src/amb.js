@@ -19,6 +19,7 @@
 import { metaOf, storagePrefix } from './brandids.js';
 import { clientScope } from './brandguard.js';
 import { handleDiscord } from './discord.js';
+import { dayIn, TEAM_TZ } from '../../../engine/worker/src/platform/time.js';
 
 /* Brand-first phase 3 (2026-10-08): act_id in p_amb_* is the BRAND id. Meta's ads / ad_daily stay on
    the Meta ad account id: read them with `act_id IN ${metaOf(n)}`. Uploads go under the brand's
@@ -63,7 +64,8 @@ async function ownFileKey(env, request, act, key) {
 }
 const arr = (v, n, m) => (Array.isArray(v) ? v : []).map(x => (typeof x === 'string' ? x.trim().slice(0, m) : x)).filter(Boolean).slice(0, n);
 const addDays = (ymd, n) => { const d = new Date(`${ymd}T12:00:00Z`); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
-const today = () => new Date().toISOString().slice(0, 10);
+/* the team's day (the one clock), not UTC */
+const today = () => dayIn(TEAM_TZ, new Date());
 
 /* ---------------- read models ---------------- */
 

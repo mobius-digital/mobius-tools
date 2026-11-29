@@ -1,4 +1,5 @@
 import { jobOn } from './jobflags.js';
+import { personOff } from './notify.js';
 /* THE MORNING LINE AS A SLACK DM (2026-10-11, docs/two-products.md section 5, session D).
  * "Every morning, 7:02, before coffee, you know exactly where you stand." One sentence per brand, the SAME sentence
  * Home shows until noon (profit worker hub.js keptMany, GET /api/hub/kept: "Grunk kept $1,240 yesterday on $4,100 of
@@ -38,8 +39,12 @@ export function messageFor(kept, lines) {
   return { text: `${head}\n${lines.join('\n')}\n<${LOCUS}?open=overview|Open Locus>`,
     blocks: [{ type: 'section', text: { type: 'mrkdwn', text: `*${head}*\n${lines.join('\n')}` } }, { type: 'context', elements: [{ type: 'mrkdwn', text: `<${LOCUS}?open=overview|Open Locus> · switch this off in Settings > Your profile` }] }] };
 }
-/** DM one person: lookup by email, then post to the user id (Slack opens the DM). */
-export async function dmPerson(env, deps, email, msg) {
+/** DM one person: lookup by email, then post to the user id (Slack opens the DM).
+ *  Notifications Off (Profile > How things reach me, notify.js personOff): nothing is pushed, so every DM Locus starts
+ *  on its own stops here, the War Room check-ins and the morning line included. `asked`: the person (or Cole, for a
+ *  test send) pressed a button for this very message, so it goes. */
+export async function dmPerson(env, deps, email, msg, { asked = false } = {}) {
+  if (!asked && email && (await personOff(env, email).catch(() => false))) return { ok: false, off: true, error: 'notifications off' };
   const u = await deps.slackApi(env, 'users.lookupByEmail', { email });
   if (!u || !u.ok || !u.user || !u.user.id) return { ok: false, error: (u && u.error) || 'no slack user' };
   if (u.user.is_bot || u.user.deleted) return { ok: false, error: 'not a person' };
@@ -106,7 +111,7 @@ export async function handleMorning(request, env, path, url, who, deps, json) {
     if (request.method === 'GET') return json({ email: who, date: m.date, lines: m.lines });
     if (request.method === 'POST') {
       if (!m.message) return json({ error: 'No brand has yesterday\'s numbers yet, so there is nothing to send.' }, 409);
-      const r = await dmPerson(env, deps, who, m.message);
+      const r = await dmPerson(env, deps, who, m.message, { asked: true });
       if (!r.ok) return json({ error: r.error === 'users_not_found' || r.error === 'no slack user' ? `Slack has no member with the email ${who}. The DM goes to the Slack account with that email.` : `Slack said: ${r.error}` }, 502);
       return json({ ok: true, sent_to: who, lines: m.lines });
     }

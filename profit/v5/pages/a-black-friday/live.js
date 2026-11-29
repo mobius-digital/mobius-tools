@@ -321,11 +321,17 @@ async function readActs(ctx, one) {
   return (a && a.rows) || [];
 }
 
-/** Goal ROAS (target_roas) and break-even ROAS per brand from the brand list (team only). Throws when it cannot read. */
+/** Goal ROAS and break-even ROAS per brand (team only). Throws when it cannot read the brand list.
+    The goal ROAS is the one goal store's Meta goal (GET /api/goals, engine numbers/goals.js: the Meta goal in the brand's
+    main measure, else the brand goal ROAS), so campaign calls judge on the goal the Meta pages show. The brand list's
+    target_roas stays the fallback when the goal store does not answer. */
 async function readGoals(ctx) {
-  const bl = await ctx.api('/api/brands', { worker: 'ah', signal: ctx.signal });
+  const [bl, gs] = await Promise.all([ctx.api('/api/brands', { worker: 'ah', signal: ctx.signal }),
+    ctx.api('/api/goals?act=all', { signal: ctx.signal }).catch(() => null)]);
+  const one = {};
+  for (const a of (gs && gs.accounts) || []) { const v = a.goals && a.goals.meta && a.goals.meta.roas && a.goals.meta.roas.value; if (+v > 0) one[a.act_id] = +v; }
   const goals = {};
-  for (const b of (bl && bl.brands) || []) goals[b.id] = { target_roas: +b.target_roas > 0 ? +b.target_roas : null, be_roas: +(b.be_roas ?? b.break_even_roas) > 0 ? +(b.be_roas ?? b.break_even_roas) : null };
+  for (const b of (bl && bl.brands) || []) goals[b.id] = { target_roas: one[b.id] ?? (+b.target_roas > 0 ? +b.target_roas : null), be_roas: +(b.be_roas ?? b.break_even_roas) > 0 ? +(b.be_roas ?? b.break_even_roas) : null };
   return goals;
 }
 
@@ -505,7 +511,8 @@ function warModel(w, at, { team = false } = {}) {
   const L = (w && w.live && !w.live.error) ? w.live : {};
   const so = L.sale_so_far || {}, goals = (w && w.goals_list) || [];
   const goal = (goals.find(g => g.metric === 'revenue') || {}).target || null;
-  const target = (w && w.ladder && w.ladder.target) || (goals.find(g => g.metric === 'mer') || {}).target || null;
+  /* the goal MER is the server's (season.js warKpis, the one goal resolver), the same the check-in judges on */
+  const target = (w && ok(w.kpi) ? w.kpi : null) || (goals.find(g => g.metric === 'mer') || {}).target || (w && w.ladder && w.ladder.target) || null;
   const sales = ok(+so.sales) && so.sales != null ? +so.sales : null, spend = ok(+so.spend) && so.spend != null ? +so.spend : null;
   const start = so.from || (w && w.sale && w.sale.start) || today;
   const readAt = Date.parse(L.at || L.as_of || (w && (w.at || w.as_of)) || '') || at || null;
@@ -521,7 +528,7 @@ function warRow(w, act, name) {
   const goals = (w && w.goals_list) || [];
   const bf = ((w && w.phases) || []).find(p => p.key === 'bf');
   return { act_id: act, name, offer: (w && w.bf_offer) || (bf && bf.offer) || '', sale: w && w.sale, goal: (goals.find(g => g.metric === 'revenue') || {}).target ?? null,
-    target: (w && w.ladder && w.ladder.target) ?? (goals.find(g => g.metric === 'mer') || {}).target ?? null, steps: w && Array.isArray(w.steps) ? w.steps : null };
+    target: (w && ok(w.kpi) ? w.kpi : null) ?? (goals.find(g => g.metric === 'mer') || {}).target ?? (w && w.ladder && w.ladder.target) ?? null, steps: w && Array.isArray(w.steps) ? w.steps : null };
 }
 
 /* ---------- the page ---------- */

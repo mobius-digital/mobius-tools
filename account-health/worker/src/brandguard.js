@@ -31,7 +31,7 @@
  * A request that passed is remembered (clientScope) so the worker's own isAdmin lets it through and a handler can
  * check ownership of a record it loads by id (the calendar and the requests do).
  * `sessionEmail(env, request)` is passed in because each worker verifies its own session. */
-import { redact } from '../../../engine/worker/src/platform/privacy.js';
+import { redact, mayHold } from '../../../engine/worker/src/platform/privacy.js';
 const OWNER = 'cole@go-mobius-digital.com';
 const DOMAIN = 'go-mobius-digital.com';
 const lower = s => String(s || '').trim().toLowerCase();
@@ -908,9 +908,14 @@ export async function guardBrands(request, env, sessionEmail, handle, CORS = {})
   if (!only) {
     const res = await handle(request);
     if (!(res.headers.get('Content-Type') || '').includes('application/json')) return res;
-    let body; try { body = await res.clone().json(); } catch { return res; }
+    /* parse and rewrite only an answer that names an owner-only field (mayHold: a text scan); every other answer goes
+       back as it came, so a big answer costs one scan, not a parse and a rewrite */
+    const route = new URL(request.url).pathname;
+    let text; try { text = await res.clone().text(); } catch { return res; }
+    if (!mayHold(text, 'team', route)) return res;
+    let body; try { body = JSON.parse(text); } catch { return res; }
     const h = new Headers(res.headers); h.delete('Content-Length');
-    return new Response(JSON.stringify(redact(body, 'team', { route: new URL(request.url).pathname })), { status: res.status, headers: h });
+    return new Response(JSON.stringify(redact(body, 'team', { route })), { status: res.status, headers: h });
   }
   const url = new URL(request.url);
   const deny = () => new Response(JSON.stringify({ error: 'You do not have access to that brand. Ask Cole to add it to your brands (Settings > Team).' }), { status: 403, headers: { 'Content-Type': 'application/json', ...CORS } });

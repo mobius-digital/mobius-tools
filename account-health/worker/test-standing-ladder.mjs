@@ -15,6 +15,8 @@ export async function load(url, ctx, next) {
   return next(url, ctx);
 }`));
 const S = await import('./src/standing.js');
+const DM = await import('./src/standingdm.js');
+const IMG = await import('./src/standingimg.js');
 
 let passed = 0, failed = 0;
 async function check(name, fn) {
@@ -88,6 +90,44 @@ await check('the check-in names the 100% step and prints the rows\' KPI', () => 
   assert.match(text, /KPI 2\.50x/);
   rec.brands[1].kpi = 3;
   assert.match(JSON.stringify(S.standingMessage(rec)), /KPI set per brand/);
+});
+
+/* A 100% call through every check-in style and every picture: no crash, no "undefined", the right words, a green
+   (primary) Approve, never "holding" in the client line. */
+const dbl = (kpi = 2.5) => ({ act_id: 'brand_north_kites', name: 'North Kites', goal: 10000, kpi, mode: 'live', so_far: { sales: 3000, spend: 800, mer: 3.75 }, last6: { mer: 3.6, spend: 300, sales: 1080 },
+  meta: { camp: { id: '1', name: 'C', daily: 500 } }, suggest: { call: 'double', pct: 1, to: 1000, why: 'Store return 3.75x so far.' } });
+await check('every check-in style and picture knows the 100% call', () => {
+  const rec = { slot: SLOT, label: '12pm CT', brands: [dbl(), { ...dbl(), act_id: 'brand_river_tea', name: 'River Tea', suggest: { call: 'hold', pct: 0, why: '' } }], approved: {} };
+  for (const style of ['wc', 'board', 'a', 'b', 'c', 'd']) {
+    const m = DM.standingCard(rec, null, style, act => `https://locus.example.com/${act ? "#" + act : ""}`, {});
+    const t = JSON.stringify(m);
+    assert.ok(!/undefined/.test(t), `${style}: no undefined: ${t.slice(Math.max(0, t.indexOf("undefined") - 160), t.indexOf("undefined") + 20)}`);
+    assert.match(t, /Raise 100%|raise 100%/i, `${style}: names the step`);
+    assert.ok(!/"style":"danger"[^}]*North Kites|North Kites[^}]*"style":"danger"/.test(t), `${style}: a raise is not a red button`);
+  }
+  assert.match(DM.planLine(dbl()), /raising the Black Friday budget from \$500 to \$1,000/);
+  for (const svg of [IMG.boardSvg(rec), IMG.opsSvg(rec), IMG.opsBrandSvg(rec, rec.brands[0])]) {
+    assert.match(svg, /RAISE 100%/);
+    assert.ok(!/RAISE 25%/.test(svg), 'never the 25% label on a 100% call');
+  }
+});
+
+await check('the KPI line in every style is the brands\' own, not a typed 2.50x', () => {
+  const rec = { slot: SLOT, label: '12pm CT', brands: [dbl(3)], approved: {} };
+  for (const style of ['wc', 'board', 'a', 'b', 'c', 'd']) {
+    const t = JSON.stringify(DM.standingCard(rec, null, style, () => 'https://locus.example.com/', {}));
+    assert.ok(!/2\.50x/.test(t), `${style}: no typed 2.50x`);
+  }
+});
+
+await check('approve: a 50% step rounded up to the next $5 still goes through without big', async () => {
+  const w = world();
+  const rec = { slot: SLOT, at: new Date().toISOString(), label: '12pm CT', brands: [{ act_id: 'brand_north_kites', name: 'North Kites', checked_at: new Date().toISOString(),
+    meta: { camp: { id: '1200', name: 'Sale campaign', daily: 45 } }, suggest: { call: 'scale', pct: 0.5, to: S.budgetFor({ pct: 0.5 }, 45, null, 45).to, why: '' } }], approved: {} };
+  assert.equal(rec.brands[0].suggest.to, 70, 'the 50% step of $45 rounds to $70');
+  w.settings.set(`standing:${SLOT}`, JSON.stringify(rec));
+  const r = await approve(w, {});
+  assert.notEqual(r.j.error, 'Over 50%: confirm it on the War Room page.');
 });
 
 await check('no em or en dashes in this test', () => {

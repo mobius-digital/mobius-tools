@@ -11,6 +11,7 @@
 
 import { h, button, empty, statusDot, addStyles, kpi, tiles, tipRow, staleStamp } from '../../kit.js';
 import { refresh as reloadPage } from '../../router.js';
+import { goalsOf } from '../../data.js';
 
 /* ---------- shared by every Business page (This month, Full funnel, Customers, Sales, agency Month and Money) ----------
    The batch 1 look: the top figures are tiles (kit tiles(), one card each, never a hero band), every figure says its
@@ -81,7 +82,9 @@ export async function brandGoals(ctx) {
   if (!ctx.brand || ctx.isClient) return { roas: null, cpa: null };
   const k = 'brand:' + ctx.brand.id + '.';
   const [r, c] = await Promise.all([ctx.setting(k + 'target_roas', null), ctx.setting(k + 'target_cpa', null)]);
-  return { roas: +r > 0 ? +r : null, cpa: +c > 0 ? +c : null };
+  /* the one goal store first (GET /api/goals); the brand row settings only fill what it did not answer */
+  const g = await goalsOf(ctx, { fallback: { roas: r, cpa: c } });
+  return { roas: g.roas, cpa: g.cpa };
 }
 /** What the tabs need to know about the brand: its goal ROAS (from brandGoals) and whether the cost numbers
     passed their check (the brand's row in the profit overview answer). */

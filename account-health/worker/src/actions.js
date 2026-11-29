@@ -36,6 +36,7 @@
 import { dayIn, TEAM_TZ } from '../../../engine/worker/src/platform/time.js';
 import { laneBlocks, laneOfArea } from './lane.js';
 import { jobOn } from './jobflags.js';
+import { personOff } from './notify.js';
 const LOCUS = 'https://locus.go-mobius-digital.com/profit/';
 const SQL = [
   `CREATE TABLE IF NOT EXISTS p_action (
@@ -347,6 +348,8 @@ export async function actionTick(env, d) {
     let channel = act ? (brand?.slack_channel && brand.slack_channel !== brand.brief_channel ? brand.slack_channel : null) : (strat || null);
     if (!channel) {
       const email = items[0].owner_email || emailOf(owner);
+      /* Notifications Off (notify.js personOff): no DM; the reminder stays in Locus. */
+      if (email && (await personOff(env, email).catch(() => false))) { out.skipped.push({ act, owner, why: 'notifications off' }); continue; }
       if (email && d.slackApi) { const u = await d.slackApi(env, 'users.lookupByEmail', { email }).catch(() => null); if (u?.ok && u.user?.id && !u.user.is_bot) channel = u.user.id; }
     }
     if (!channel) { out.skipped.push({ act, owner, why: 'no channel' }); continue; }

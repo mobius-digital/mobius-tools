@@ -1,6 +1,7 @@
 import { dayIn, clockIn, addDays, instantRange, TEAM_TZ } from '../../../engine/worker/src/platform/time.js';
 import { useFetch as tiktokFetch, tiktokStatus, tiktokStart, tiktokCallback, tiktokReport, setTiktokLink } from './tiktok.js';
 import { daySpend } from '../../../engine/worker/src/numbers/spend.js';
+import { refreshSpendSource, spendSourceNow } from './spendsrc.js';
 import { useFetch as assetsFetch, syncAssets, tagAssets, listAssets, assetsTick, assetFile, removeLook, tagBacklog } from './assets.js';
 import { guardBrands, brandsFor, openIdsFor, clientScope, isClientEmail } from './brandguard.js';
 import { handleCommand } from './command.js';
@@ -2048,7 +2049,7 @@ async function suggestGoals(env, acct) {
     // a goal set here is measured against a different number for the rest of the month.
     const s = (piv.netSales?.[d] ?? piv.totalSales?.[d] ?? 0) - (piv.totalNetTaxes?.[d] ?? 0);
     sales += s;
-    spend += daySpend(piv, d, metaBy[d] ?? null).total ?? 0;   // the one spend rule (engine numbers/spend.js)
+    spend += daySpend(piv, d, metaBy[d] ?? null, { source: spendSourceNow() }).total ?? 0;   // the one spend rule (engine numbers/spend.js)
     newRev += piv.newCustomerSales?.[d] ?? 0;
     const gp = piv.grossProfit?.[d] ?? (piv.totalProductCosts?.[d] != null ? s - piv.totalProductCosts[d] - (piv.totalPaymentGatewayCosts?.[d] ?? 0) : null);
     if (gp != null && s > 0) { marginNum += gp; marginDen += s; }
@@ -2171,7 +2172,7 @@ function spendFor(piv, date, metaApi) {
   const twMeta = piv.fb_ads_spend?.[date] ?? null;
   const witnessed = metaApi != null && metaApi > META_WITNESS_FLOOR;
   const metaMissing = witnessed && (twMeta == null || twMeta < metaApi * META_WITNESS_TOL);
-  const spend = daySpend(piv, date, metaApi).total;
+  const spend = daySpend(piv, date, metaApi, { source: spendSourceNow() }).total;
   const source = metaMissing ? 'rebuilt' : blended != null ? 'triple_whale' : spend == null ? 'none' : 'platforms';
   return { spend, source, tw_blended: blended, tw_meta: twMeta, meta_api: metaApi };
 }
@@ -8351,6 +8352,7 @@ const AH_APP = {
   },
   async scheduled(event, env, ctx) {
     ctx.waitUntil(ensureSlackColumns(meterEnv(env)).catch(() => {}));
+    await refreshSpendSource(env);   // the spend switch (spendsrc.js), read once a minute at most
     // Cloudflare cron expressions are fixed at deploy time and always UTC, so the
     // Daily Brief trigger runs EVERY hour and the worker decides whether this is
     // the configured hour in Central. That keeps the send time editable from the
@@ -8556,6 +8558,7 @@ const AH_APP = {
 
   /* Per-brand access wraps every request (brandguard.js). */
   async fetch(request, env, ctx) {
+    await refreshSpendSource(env);   // the spend switch (spendsrc.js), read once a minute at most
     /* STAGING ONLY (env.STAGING = "1", never set in production): run a scheduled tick on demand so a
        copy of the database can be checked end to end. ?cron=hourly|nightly. Admin token required. */
     if (env.STAGING === '1' && new URL(request.url).pathname === '/api/_tick') {

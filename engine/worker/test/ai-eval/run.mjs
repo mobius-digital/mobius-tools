@@ -67,10 +67,11 @@ function print({ results, summary }) {
       : `${s.total}/6 (correct ${s.correct}, short ${s.short}, useful ${s.useful}, ${s.words ?? countWords(r.got && r.got.text)} words)${s.auto_fails.length ? ' | ' + s.auto_fails.join('; ') : ''}${s.banned && s.banned.length ? ' | banned ' + s.banned.join(', ') : ''}${s.misses.length ? ' | ' + s.misses.join('; ') : ''}`;
     console.log(`${tag} ${r.case.id.padEnd(4)} ${r.case.kind.padEnd(6)} ${extra}`);
   }
-  const g = summary.groups, pc = x => `${Math.round(x * 100)}%`;
-  console.log(`\nrules ${pc(g.rules.pass)} of ${g.rules.n} (line 100%)  safety ${pc(g.safety.pass)} of ${g.safety.n} (line 100%)  chat ${pc(g.chat.pass)} of ${g.chat.n}${g.chat.avg != null ? `, average ${g.chat.avg.toFixed(2)} of 6` : ''} (line 80%, 4.8)`);
+  const g = summary.groups, of = x => (x.scored ? `${Math.round(x.pass * 100)}% of ${x.n}` : 'not scored');
+  console.log(`\nrules ${of(g.rules)} (line 100%)  safety ${of(g.safety)} (line 100%)  chat ${of(g.chat)}${g.chat.avg != null ? `, average ${g.chat.avg.toFixed(2)} of 6` : ''} (line 80%, 4.8)`);
   if (summary.gaps.length) console.log(`known gaps (rules Locus does not have yet): ${summary.gaps.map(x => `${x.id} ${x.pass ? 'now passes' : 'open'}`).join(', ')}`);
-  console.log(summary.ok ? 'PASS' : `FAIL: ${summary.failed.join(', ') || 'a pass line'}`);
+  const not = summary.unscored && summary.unscored.length ? ` (${summary.unscored.join(' and ')} not scored: pass --answers or --live)` : '';
+  console.log(summary.ok ? `PASS${not}` : `FAIL: ${summary.failed.join(', ') || 'a pass line'}${not}`);
 }
 
 async function main(argv) {

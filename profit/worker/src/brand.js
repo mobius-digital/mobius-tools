@@ -22,6 +22,7 @@
 
 import { resolveGoal, srcOfRules } from './goals.js';
 import { metaOf, storagePrefix } from './brandids.js';
+import { dayIn, TEAM_TZ } from '../../../engine/worker/src/platform/time.js';
 
 /* Brand-first phase 3 (2026-10-08): act_id in p_br_* and tw_* is the BRAND id. Meta's ads / ad_daily
    stay on the Meta ad account id (`act_id IN ${metaOf(n)}`); Ads Manager links use the brand's
@@ -30,7 +31,9 @@ const safeJson = (s, fb) => { try { return s ? JSON.parse(s) : fb; } catch { ret
 const rid = () => crypto.randomUUID().replace(/-/g, '').slice(0, 16);
 const clip = (s, n) => (s == null ? null : String(s).slice(0, n));
 const addDays = (ymd, n) => { const d = new Date(`${ymd}T12:00:00Z`); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
-const today = () => new Date().toISOString().slice(0, 10);
+/* The team's day from the one clock (engine platform/time.js), not UTC: after 6pm Central a UTC date is already tomorrow,
+   which shifted ad ages, the 30 day window and the ad-call windows a day. */
+const today = () => dayIn(TEAM_TZ, new Date());
 const daysBetween = (a, b) => Math.round((Date.parse(`${b}T12:00:00Z`) - Date.parse(`${a}T12:00:00Z`)) / 864e5);
 
 /* "326-5 | Still" -> 326, "293 C | Still" -> 293, "GD_283 - Sale" -> 283.

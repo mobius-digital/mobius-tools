@@ -99,12 +99,41 @@ export function redactText(text, audience) {
   try { v = JSON.parse(text); } catch { return text; }
   return JSON.stringify(redact(v, audience));
 }
-/** The audience of an AI question: a client's login, the owner (or the admin token), else a teammate. */
-export function askAudience(ctx, ownerEmail) {
+/** The audience of an AI question: a client's login, the owner (or the admin token), else a teammate.
+ *  A Slack question carries a Slack user id, not an email: the owner's own Slack id is the owner, anyone asking in a
+ *  client's channel (`clientChannel`, the brand's client channel, Slack Connect included) is a client, and anyone
+ *  else in Slack is a teammate. Unknown is never the owner on Slack. */
+export function askAudience(ctx, ownerEmail, { ownerSlack = null, clientChannel = false } = {}) {
   if (ctx && ctx.client) return 'client';
   const who = String((ctx && ctx.who) || '').trim().toLowerCase();
-  if (!who || who === 'admin' || who === String(ownerEmail || '').trim().toLowerCase()) return 'owner';
-  return /@/.test(who) ? 'team' : 'owner';
+  if (/@/.test(who)) return who === String(ownerEmail || '').trim().toLowerCase() ? 'owner' : 'team';
+  const slackUser = ctx && ctx.ev && ctx.ev.user ? String(ctx.ev.user) : null;
+  if ((ctx && ctx.surface === 'slack') || slackUser) {
+    if (clientChannel) return 'client';
+    return ownerSlack && slackUser === ownerSlack ? 'owner' : 'team';
+  }
+  return 'owner';   // no person at all (the admin token, the app's own runs)
+}
+
+/** True when a query names a field this audience may not have (an alias like `SELECT retainer AS r` would get past
+ *  the key check on the answer, so the query itself is checked). Word match, any case. */
+export function mentionsPrivate(text, audience) {
+  if (audience === 'owner' || typeof text !== 'string') return false;
+  const keys = [...keysFor(AUDIENCES.includes(audience) ? audience : 'client')];
+  if (!keys.length) return false;
+  /* a word edge that treats _ as a letter, so `retainer` is found in "retainer AS r" but not in "retainers_seen" */
+  const words = keys.map(k => k.replace(/[^A-Za-z0-9_]/g, '')).join('|');
+  return new RegExp('(^|[^A-Za-z0-9_])(' + words + ')(?![A-Za-z0-9_])', 'i').test(text);
+}
+
+/** Could this JSON text hold anything this audience may not have? A plain text scan for the quoted key names (and a
+ *  route with path rules), so the guard parses and rewrites only the answers that need it: most answers hold none of
+ *  these names and pass through as they came. */
+export function mayHold(text, audience, route = null) {
+  if (audience === 'owner' || typeof text !== 'string') return false;
+  if (hasRouteRule(route)) return true;
+  for (const k of keysFor(AUDIENCES.includes(audience) ? audience : 'client')) if (text.includes(`"${k}"`)) return true;
+  return false;
 }
 
 /** True when a route has a path entry of its own (the forward path redacts these even for a team caller). */

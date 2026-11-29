@@ -54,7 +54,9 @@ export function addDays(day, n) {
 
 export const monthOf = day => String(day).slice(0, 7);
 
-export const isDay = s => /^\d{4}-\d{2}-\d{2}$/.test(String(s || '')) && !Number.isNaN(Date.parse(`${s}T12:00:00Z`));
+/** A real calendar day ('YYYY-MM-DD'): a date the calendar does not have (Feb 30) is not one, though Date rolls it over. */
+export const isDay = s => { if (!/^\d{4}-\d{2}-\d{2}$/.test(String(s || ''))) return false;
+  const t = Date.parse(`${s}T12:00:00Z`); return !Number.isNaN(t) && new Date(t).toISOString().slice(0, 10) === s; };
 
 /** How many days from a to b, counting neither end twice (a to a is 0). */
 export const dayDiff = (a, b) => Math.round((Date.parse(`${b}T12:00:00Z`) - Date.parse(`${a}T12:00:00Z`)) / 86400e3);

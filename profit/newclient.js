@@ -601,6 +601,13 @@ async function billing(act, name) {
 
   try { st = await ah(`/api/new-client/billing?act=${encodeURIComponent(act)}`); }
   catch (e) { body.innerHTML = `<h3>Could not read Stripe</h3><p class="hint">${esc(e.message)}</p><div class="row" style="justify-content:flex-end;margin:10px 0 0"><button class="btn" data-m="no">Close</button></div>`; body.querySelector('[data-m="no"]').onclick = close; return; }
+  /* The retainer and billing are the agency's own business (engine platform/privacy.js): the server leaves them out of a
+     teammate's answer, so the card says so instead of drawing an empty one. */
+  if (st.known && !st.billing) {
+    body.innerHTML = `<h3>${esc(name)}: retainer billing</h3><p class="hint">Only Cole sees the retainer and the billing day.</p><div class="row" style="justify-content:flex-end;margin:10px 0 0"><button class="btn" data-m="no">Close</button></div>`;
+    body.querySelector('[data-m="no"]').onclick = close;
+    return;
+  }
   if (st.known && st.billing) pick.day = st.billing.billing_day === 15 ? 1 : 15;
   paint();
 }

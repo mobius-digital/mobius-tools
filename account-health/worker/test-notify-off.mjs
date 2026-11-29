@@ -167,6 +167,22 @@ await ok('the automation sends (sendWays) send nothing for an Off person', () =>
   assert.match(body, /personOff\(env, email\)/, 'sendWays asks personOff first');
 });
 
+await ok('every DM Locus starts on its own (dmPerson: the War Room check-ins, the morning line) stops for an Off person; a button press still sends', async () => {
+  fresh(); as('off@agency.example'); await call('GET', '/api/me/delivery');   // makes the table
+  const { dmPerson } = await import('./src/morning.js');
+  await saveNotify(env, 'off@agency.example', cleanNotify({ preset: 'off', channels: ALL_ON }, OWNER));
+  slack.length = 0;
+  const r = await dmPerson(env, d, 'off@agency.example', { text: 'Where we stand' });
+  assert.equal(r.ok, false);
+  assert.equal(r.off, true);
+  assert.ok(!slack.some(([m]) => m === 'chat.postMessage'), 'nothing posted');
+  const a = await dmPerson(env, d, 'off@agency.example', { text: 'the line you asked for' }, { asked: true });
+  assert.equal(a.ok, true, 'a button press still sends');
+  const on = await dmPerson(env, d, 'on@agency.example', { text: 'Where we stand' });
+  assert.equal(on.ok, true, 'a person not on Off still gets it');
+  for (const f of ['./src/actions.js', './src/socialpost.js', './src/sitereview.js']) assert.match(readFileSync(new URL(f, import.meta.url), 'utf8'), /personOff\(env/, f + ' asks personOff');
+});
+
 await ok('no em or en dashes in notify.js or this test', () => {
   const D = new RegExp(`[${String.fromCharCode(8211, 8212)}]`);
   for (const f of ['./src/notify.js', './test-notify-off.mjs']) assert.ok(!D.test(readFileSync(new URL(f, import.meta.url), 'utf8')), f);

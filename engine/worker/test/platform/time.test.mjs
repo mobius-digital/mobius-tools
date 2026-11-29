@@ -2,7 +2,7 @@
    window choice, today marked partial, and the change log's day to instant rule. */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { TEAM_TZ, safeTz, dayIn, clockIn, brandClock, dayBoundsUtc, soFar, windowOf, windowFor, instantRange, clockNote, rangeLabel, CHOICES } from '../../src/platform/time.js';
+import { TEAM_TZ, safeTz, dayIn, clockIn, brandClock, dayBoundsUtc, soFar, windowOf, windowFor, instantRange, clockNote, rangeLabel, CHOICES, isDay } from '../../src/platform/time.js';
 
 const H = 36e5;
 const at = iso => new Date(iso);
@@ -119,4 +119,9 @@ test('a source on another clock is named', () => {
   assert.match(clockNote('America/Chicago', 'America/New_York', 'Meta'), /^Meta counts days in America\/New_York/);
   assert.equal(rangeLabel('2026-10-25', '2026-11-23'), 'Oct 25 to Nov 23');
   assert.equal(rangeLabel('2026-11-22', '2026-11-22'), 'Nov 22');
+});
+
+test('isDay: a real calendar day only', () => {
+  for (const d of ['2026-02-28', '2028-02-29', '2026-11-30']) assert.equal(isDay(d), true, d);
+  for (const d of ['2026-02-30', '2026-02-29', '2026-13-01', '2026-11-31', '2026-1-01', '', null]) assert.equal(isDay(d), false, String(d));
 });

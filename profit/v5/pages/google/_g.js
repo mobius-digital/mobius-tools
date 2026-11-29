@@ -20,6 +20,7 @@ import { h, svgNode, addStyles, card, button, empty, statusDot, gauge, kpi, tile
 import { icon } from '../../icons.js';
 import { AI_NAME } from '../../config.js';
 import { askWhy } from '../home/_biz.js';
+import { goalsOf } from '../../data.js';
 
 /* ---------- small helpers ---------- */
 export const ok = n => n != null && isFinite(n);
@@ -233,6 +234,12 @@ const q = ctx => `act=${encodeURIComponent(ctx.brand.id)}&from=${ctx.range.from}
 const ah = (ctx, path) => soft(ctx.api(path, { worker: 'ah', signal: ctx.signal }));
 const base = ctx => ({ window: { from: ctx.range.from, to: ctx.range.to, label: rangeLabel(ctx.range.from, ctx.range.to) }, currency: (ctx.brand && ctx.brand.currency) || 'USD', source: 'google',
   goals: { roas: (ctx.brand && ctx.brand.target_roas) || null, cpa: (ctx.brand && ctx.brand.target_cpa) || null, ncpa: null }, example: {} });
+/** The Google goals from the one goal store (the Google goal first, then the brand goal), the brand row as fallback. */
+async function googleGoals(ctx, out) {
+  const g = await goalsOf(ctx, { platform: 'google', fallback: out.goals });
+  out.goals = { ...out.goals, roas: g.roas, cpa: g.cpa, from: g.source };
+  return out;
+}
 /** What the Google Ads answer means for the page: connected, not linked, or an error with its words. */
 const stateOf = r => (!r ? 'error' : r.error === 'not_linked' ? 'not_linked' : r.error ? 'error' : 'connected');
 const TYPE = { SEARCH: 'Search', SHOPPING: 'Shopping', PERFORMANCE_MAX: 'Performance Max', DEMAND_GEN: 'Demand Gen', VIDEO: 'Video', DISPLAY: 'Display', MULTI_CHANNEL: 'App' };
@@ -244,7 +251,7 @@ export const sampleGoogle = ctx => ctx.fixture('google.json');
 
 /** Overview: Google's campaigns and days, and the Triple Whale total for Google by day. */
 export async function loadOverview(ctx) {
-  const out = base(ctx);
+  const out = await googleGoals(ctx, base(ctx));
   if (!ctx.brand) return { ...out, state: 'no_brand' };
   const [gads, paid, ex] = await Promise.all([
     ah(ctx, `/api/google/ads?${q(ctx)}`),
@@ -291,7 +298,7 @@ const THEMES = [['name', 'Our name'], ['gifts', 'Gifts'], ['price', 'Price and d
 
 /** Search terms: the top 50 by spend, grouped by plain word rules. Orders and sales per term are Google's count. */
 export async function loadTerms(ctx) {
-  const out = base(ctx);
+  const out = await googleGoals(ctx, base(ctx));
   if (!ctx.brand) return { ...out, state: 'no_brand' };
   const [terms, gads, leaks, ex] = await Promise.all([
     ah(ctx, `/api/google/ads-terms?${q(ctx)}`), ah(ctx, `/api/google/ads?${q(ctx)}`),
@@ -328,7 +335,7 @@ export async function loadTerms(ctx) {
 const LEAK_KIND = { 'google_search:negatives': 'block', 'google_pmax:categories': 'block' };
 /** Suggestions: the Google rows of the leak finder, read only. They are judged on Google's own count today. */
 export async function loadSuggestions(ctx) {
-  const out = base(ctx);
+  const out = await googleGoals(ctx, base(ctx));
   if (!ctx.brand) return { ...out, state: 'no_brand' };
   const r = await ah(ctx, `/api/leaks?act=${encodeURIComponent(ctx.brand.id)}&days=30`);
   if (!r || r.error) return { ...out, state: 'error', error: r && r.error };
@@ -345,7 +352,7 @@ export async function loadSuggestions(ctx) {
 
 /** Changes made: Google's own change list (it keeps 30 days), already in plain words. */
 export async function loadChanges(ctx) {
-  const out = base(ctx);
+  const out = await googleGoals(ctx, base(ctx));
   if (!ctx.brand) return { ...out, state: 'no_brand' };
   const r = await ah(ctx, `/api/google/ads-changes?${q(ctx)}`);
   const state = stateOf(r);

@@ -118,6 +118,25 @@ test('the old profit worker gives the same All channels rows on the same databas
   for (const r of fresh.rows) if (r.spend != null) near((old.rows.find(x => x.id === r.id) || {}).spend, r.spend, `old ${r.id}`);
 });
 
+/* Today: a window that holds today is answered by the old profit worker, whose today row is liveRow (Triple Whale's
+   live day plus the Meta sync so far). Its total must be the same rows All channels lists for that day: the Meta sync,
+   the tracker's other platforms, the channel only blended knows, then the extra cost added the way the routes add it. */
+test("today's live row (the old profit worker) equals the All channels rows for the same day", async () => {
+  const env = world();
+  const { liveRow } = await import('../../../profit/worker/src/worker.js');
+  const d = DAYS[6], i = 6;
+  const acct = env.DB.raw.prepare('SELECT * FROM brand_accounts WHERE act_id = ?').get(NORTH);
+  const row = await liveRow(env, acct, { date: d, map: trackerDay(i) }, []);
+  near(row.meta_spend, syncOf(i), 'the Meta row is the sync, not the tracker figure');
+  near(row.spend, syncOf(i) + 60 + 25 + 30, 'the one rule');
+  const all = (await get(env, `/pw/api/hub/paid?platform=all&act=${NORTH}&from=${d}&to=${d}`)).json.brands[0];
+  near(row.spend + EXTRA.amount, all.blended_spend, 'today matches All channels');
+  /* the day with no sync: the tracker's Meta figure, marked partial */
+  const gap = await liveRow(env, acct, { date: NO_SYNC, map: trackerDay(3) }, []);
+  near(gap.meta_spend, 203, 'no sync: the tracker figure');
+  assert.equal(gap.spend_state, 'partial');
+});
+
 test('the rule alone: the engine loader and the hand sum give one total', () => {
   const piv = {};
   DAYS.forEach((d, i) => { for (const [m, v] of Object.entries(trackerDay(i))) (piv[m] ??= {})[d] = v; });

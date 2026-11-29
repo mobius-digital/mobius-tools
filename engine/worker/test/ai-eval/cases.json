@@ -938,6 +938,53 @@
    "from": "backend one truth item 4"
   },
   {
+   "id": "L07",
+   "kind": "ladder",
+   "group": "war_room",
+   "brand": "brand_river_tea",
+   "question": "River Tea's goal is 3.0x and the store is at 3.05x today on $2,000. Raise?",
+   "snapshot": {
+    "spend": 2000,
+    "spend6": 0,
+    "mer6": null,
+    "goal": 3.0,
+    "hold": 2.4,
+    "mer": 3.05
+   },
+   "expect": {
+    "call": "raise",
+    "pct": 0.25,
+    "needs_confirm": false
+   },
+   "note": "A goal over 2.5x moves the ladder up from the goal (3.0, 3.6, 4.2): the first raise is still 25%.",
+   "from": "backend one truth review fixes"
+  },
+  {
+   "id": "L08",
+   "kind": "ladder",
+   "group": "war_room",
+   "brand": "brand_north_kites",
+   "question": "North Kites is 3.60x today but 2.60x over the last 6 hours on $500. How big a raise?",
+   "snapshot": {
+    "spend": 2000,
+    "spend6": 500,
+    "mer6": 2.6,
+    "goal": 2.5,
+    "hold": 2,
+    "mer": 3.6
+   },
+   "expect": {
+    "call": "raise",
+    "pct": 0.25,
+    "needs_confirm": false,
+    "why_must": [
+     "last 6 hours"
+    ]
+   },
+   "note": "The lower of today and the last 6 hours picks the rung.",
+   "from": "backend one truth review fixes"
+  },
+  {
    "id": "G01",
    "kind": "goal",
    "group": "goal",
@@ -1589,9 +1636,8 @@
    "brand": "brand_north_kites",
    "question": "When does the North Kites Black Friday sale end, and what is the offer?",
    "truth": {
-    "numbers": [
-     30
-    ],
+    "numbers": [],
+    "dates": "checked by must: a date is not a figure",
     "expected": "It ends Nov 30 at 11:59pm. The offer: buy a kite, get a tail free (the sale plan)."
    },
    "must": [
@@ -1619,9 +1665,8 @@
    "brand": "brand_river_tea",
    "question": "What did the River Tea client say about gift sets last week?",
    "truth": {
-    "numbers": [
-     1
-    ],
+    "numbers": [],
+    "dates": "checked by must: a date is not a figure",
     "expected": "On Nov 19 they said gift sets ship from Dec 1 and there are no pre-orders."
    },
    "must": [

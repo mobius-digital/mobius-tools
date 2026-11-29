@@ -42,12 +42,29 @@ await check('callOf uses the same rungs: default, saved, a raise only at or over
   assert.deepEqual([c({}, 2.6).pct, c({}, 3.0).pct, c({}, 3.5).pct], [0.25, 0.5, 1]);
   assert.equal(c({}, 3.5).needs_confirm, true);
   assert.equal(c({ hold: 2.4 }, 2.7, { target_roas: 3 }).call, 'hold', 'a 3.0 goal holds under 3.0');
-  assert.equal(c({}, 3.0, { target_roas: 3 }).pct, 0.5);
+  /* a 3.0 goal moves the ladder up from the goal (3.0, 3.6, 4.2): 25% is still the first step */
+  assert.equal(c({}, 3.0, { target_roas: 3 }).pct, 0.25);
+  assert.equal(c({}, 3.6, { target_roas: 3 }).pct, 0.5);
   const g = { be: 1.6, hold: 2.4, target: 3, s50: 3.3, s100: 3.8 };
   assert.deepEqual([c(g, 3.1).pct, c(g, 3.4).pct, c(g, 3.9).pct], [0.25, 0.5, 1]);
   assert.equal(c(g, 2.5).call, 'hold');
   assert.deepEqual([c(g, 3.9).ladder.s50, c(g, 3.9).ladder.s100, c({}, 3.9).ladder.s100], [3.3, 3.8, 3.5]);
   assert.equal(c({}, 2.6).ladder.source, 'default');
+});
+
+await check('callOf judges on the goal it is given and reads the last 6 hours like the check-in', () => {
+  /* the resolver's goal (the War Room list, 2.6) wins over the saved target (2.5): 2.55x holds, as the record does */
+  const g = { target: 2.5, hold: 2.0 };
+  assert.equal(callOf(g, { mer: 2.55, spend: 800 }, { target_roas: 2.5 }, { goal: 2.6 }).call, 'hold');
+  assert.equal(standCall({ soFar: { mer: 2.55, spend: 800 }, kpi: 2.6, hold: 2.0 }).call, 'hold');
+  /* the lower window picks the rung on both */
+  const six = { mer: 2.6, spend: 400 };
+  assert.equal(callOf(g, { mer: 3.6, spend: 800 }, {}, { goal: 2.5, last6: six }).pct, 0.25);
+  assert.equal(standCall({ soFar: { mer: 3.6, spend: 800 }, last6: six, kpi: 2.5, hold: 2.0 }).pct, 0.25);
+  /* the last 6 hours under break-even hold a raise on both */
+  const low = { mer: 1.5, spend: 400 };
+  assert.equal(callOf(g, { mer: 3.6, spend: 800 }, {}, { goal: 2.5, last6: low }).call, 'hold');
+  assert.equal(standCall({ soFar: { mer: 3.6, spend: 800 }, last6: low, kpi: 2.5, hold: 2.0 }).call, 'hold');
 });
 
 /* The standing route: one brand from the code's own list (a run brand, not a watched one), a made-up live day. */
@@ -76,7 +93,7 @@ await check('the standing route returns the ladder on each row and the call made
   assert.deepEqual(r.ladder.raise.map(x => x.at), [2.5, 3.0, 3.5]);
   assert.equal(r.ladder.source, 'default');
   assert.ok(r.suggest && ['double', 'scale', 'raise', 'hold', 'cut'].includes(r.suggest.call), JSON.stringify(r.suggest));
-  db.prepare(`INSERT INTO p_season_answer (act_id, season, key, value) VALUES (?, '2026', 'goals', ?)`).run(ACT, JSON.stringify({ target: '2.5', s50: '3.4', s100: '4.2', be: '1.8' }));
+  db.prepare(`INSERT INTO p_season_answer (act_id, season, key, value) VALUES (?, '2026', 'goals', ?)`).run(ACT, JSON.stringify({ target: '2.5', r25: '2.5', s50: '3.4', s100: '4.2', be: '1.8' }));
   j = await run();
   const r2 = j.brands.find(b => b.act_id === ACT);
   assert.deepEqual(r2.ladder.raise.map(x => x.at), [2.5, 3.4, 4.2], JSON.stringify(r2.ladder));
