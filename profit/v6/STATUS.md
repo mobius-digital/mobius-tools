@@ -26,7 +26,7 @@ Fixed:
   value, hourly vs last 7 days vs grain, today cut at the current hour with the same hours dashed, a closed day).
 
 Verified: all tests (public.mjs and readonly.mjs only their known mockups/a-d failure; tiletrend.mjs new, 8 pass);
-real data on Bonk Golf (Today, Yesterday, 7 days, 90 days), sample mode light, dark and light, 1440 and 390, the promo
+real data on one brand (Today, Yesterday, 7 days, 90 days), sample mode light, dark and light, 1440 and 390, the promo
 render still dots; no page errors beyond the proxy's known 502/500 on reads past its size cut; no sideways scroll.
 Screens retaken in screens/v6/batch1b/final/: home-1440-dark, home-1440-light, home-7d-1440-dark, home-90d-1440-dark,
 home-390-dark, home-today-1440-dark (new), home-customize-1440-dark (Today, an Ad spend tile at Large: the hourly
