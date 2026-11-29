@@ -828,12 +828,21 @@ export async function clientUpdateMsg(env, deps, rec, act, style = 'plain', name
   if (layout === 'clean' || layout === 'spaced') blocks.push({ type: 'divider' }, ...upd); else attachments.push({ color: BLUE, blocks: upd });
   return { text: `${name || b.name} ${m}, ${t.day} ${t.hour}`, blocks, attachments };
 }
+/** Where a brand's update goes: settings `standingChannel:<act>` when set (a channel id), else the client channel
+    (brief_channel) when it is not the internal one, else null (Cole only). */
+async function updateChannel(env, deps, b, act) {
+  const own = await deps.getSetting(env, `standingChannel:${act}`).catch(() => null);
+  if (own && /^[CG][A-Z0-9]{6,}$/.test(String(own).trim())) return String(own).trim();
+  return !b.brief_channel || b.brief_channel === b.slack_channel ? null : b.brief_channel;
+}
 /** DM Cole one brand's client update (exactly as the client will see it) with Send / Don't send. */
 export async function offerClientUpdate(env, deps, { act, rec = null, style = null, label = null, at = null }) {
   const b = await env.DB.prepare(`SELECT name, brief_channel, slack_channel FROM brand_accounts WHERE act_id = ?1`).bind(act).first().catch(() => null);
   if (!b) return null;
-  /* No client channel (Lucky): Cole still gets the update, for himself, with no Send button. */
-  const forCole = !b.brief_channel || b.brief_channel === b.slack_channel;
+  /* No client channel: Cole still gets the update, for himself, with no Send button. A brand with no client channel
+     can name one in settings `standingChannel:<act>` (Lucky 2026-11-29: its team reads #lucky-ads). */
+  b.brief_channel = await updateChannel(env, deps, b, act);
+  const forCole = !b.brief_channel;
   if (forCole) label = label || `${b.name} · for you (no client channel)`;
   rec = rec || await load(env, deps).catch(() => null);
   if (!rec) return { ok: false, error: 'No check-in yet.' };
@@ -880,7 +889,8 @@ const OWNER = env => env.OWNER_EMAIL || 'cole@go-mobius-digital.com';
 async function draftFor(env, deps, rec, act, batchSlot = null, { card = 'upload' } = {}) {
   const b = await env.DB.prepare(`SELECT name, brief_channel, slack_channel FROM brand_accounts WHERE act_id = ?1`).bind(act).first().catch(() => null);
   if (!b) return null;
-  const forCole = !b.brief_channel || b.brief_channel === b.slack_channel;
+  b.brief_channel = await updateChannel(env, deps, b, act);
+  const forCole = !b.brief_channel;
   const saved = await deps.getSetting(env, 'clientUpdateLayout');
   const layout = ['clean', 'blue', 'bars', 'spaced', 'rowbars', 'winbars', 'wincompact'].includes(saved) ? saved : 'wincompact';
   const up = card === 'upload' ? await cardFor(env, deps, rec, act) : null;
