@@ -17,6 +17,7 @@
  "goals_saved": 1,
  "metrics": { "revenue": "Revenue", "orders": "Orders", "aov": "AOV", "mer": "MER", "new_customers": "New customers", "spend": "Ad spend" },
  "ladder": { "be": 1.6, "hold": 2.4, "target": 3, "s50": 3.3, "s100": 3.8, "start": 2800, "cap": 6000 },
+ "ladder_rungs": { "raise": [{ "at": 3, "pct": 0.25 }, { "at": 3.3, "pct": 0.5 }, { "at": 3.8, "pct": 1 }], "cut_pct": -0.25, "confirm_over": 0.5, "source": "saved" },
  "budget": {
   "total": 19000,
   "allocated": 19000,

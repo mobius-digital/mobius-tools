@@ -17,6 +17,7 @@
  *   POST /api/standing/approve {slot, act}   apply that brand's suggested budget */
 import { goalSources, resolveGoal } from '../../../profit/worker/src/goals.js';
 import { clockIn, dayBoundsUtc, dayIn, TEAM_TZ } from '../../../engine/worker/src/platform/time.js';
+import { CALL_WORDS, LADDER_DEFAULT, overConfirm } from '../../../engine/worker/src/numbers/ladder.js';
 import { metaLive, locusWrite, gget, metaActs } from './metawrite.js';
 import { dmPerson } from './morning.js';
 import { adNumbers, metaActsOf, sumAds, withCovers } from './buyerai.js';
@@ -300,8 +301,11 @@ export function nextLabel(slot, hours = STAND_HOURS) {
   return `${fmt(hours[0])} ${nd.toLocaleDateString('en-US', { weekday: 'short', timeZone: 'UTC' })}`;
 }
 export const dayShort = ymd => ymd ? new Date(ymd + 'T12:00:00Z').toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'UTC' }) : '';
-const W = { scale: 'Raise 50%', raise: 'Raise 25%', hold: 'Hold', cut: 'Cut 25%' };
-const ORDER = { cut: 0, scale: 1, raise: 1, hold: 2 };
+/* The call words come from the one ladder (numbers/ladder.js); 'double' is the 100% step (Cole 2026-11-28). */
+const W = CALL_WORDS;
+const ORDER = { cut: 0, double: 1, scale: 1, raise: 1, hold: 2 };
+/* The weekend KPI line reads the rows' own goals: one number when every brand shares it, else per brand. */
+const kpiLine = rows => { const k = [...new Set(rows.map(b => b.kpi).filter(v => v > 0))]; return k.length > 1 ? 'KPI set per brand' : `KPI ${xx(k.length ? k[0] : LADDER_DEFAULT.raise[0].at)}`; };
 /** The Slack DM, laid out like Well Copy's weekly update (Cole, 2026-11-22): a greeting, one intro line, plain section
  *  labels ending in a colon, bullets, and each brand's numbers as sub-bullets. What needs him comes before the brands.
  *  Rich text blocks so Slack draws real nested bullets; `text` is the plain fallback for notifications. */
@@ -318,7 +322,7 @@ export function standingMessage(rec) {
   const list = (items, indent = 0) => ({ type: 'rich_text_list', style: 'bullet', indent, elements: items.map(x => Array.isArray(x) ? sec(...x) : sec(T(x))) });
   const intro = `Here's where we stand on Black Friday weekend as of ${rec.label.replace(' CT', '')}${rec.dry ? ' (a dry run on today; each brand counts from its own sale start)' : ''}, and what needs you.`;
   const els = [sec(T(`${greet} Cole!\n\n${intro}\n\nWeekend so far:\n`)),
-    list([`${kmoney(S)} of the ${kmoney(G)} goal (${pctOf(S, G)}%) on ${kmoney(P)} of ads`, `MER: ${xx(P ? S / P : null)} (KPI 2.50x)`]),
+    list([`${kmoney(S)} of the ${kmoney(G)} goal (${pctOf(S, G)}%) on ${kmoney(P)} of ads`, `MER: ${xx(P ? S / P : null)} (${kpiLine(ok)})`]),
     sec(T('\nNeeds your attention:\n')),
     list(need.length ? need.map(b => [T(`${b.name}: ${W[b.suggest.call].toLowerCase()}, ${money(b.meta.camp.daily)} to ${money(b.suggest.to)}/day. `), L(link(b.act_id), 'Approve here')])
       : ['Nothing to approve. Every brand is on Hold.']),
@@ -327,7 +331,7 @@ export function standingMessage(rec) {
     ...(need.length ? need.map(b => `- ${b.name}: ${W[b.suggest.call].toLowerCase()}, ${money(b.meta.camp.daily)} to ${money(b.suggest.to)}/day`) : ['- Nothing to approve.']), 'Brand by brand:'];
   for (const b of brands) {
     const s = b.so_far || {}, l6 = b.last6 || {}, m = b.meta || {}, g = b.suggest || {}, ap = (rec.approved || {})[b.act_id];
-    const head = `${b.name}: ${ap ? `approved, ${money(ap.from)} to ${money(ap.to)}/day` : `${W[g.call] || 'Hold'}${g.to ? ` to ${money(g.to)}/day` : ''}`}${(g.call === 'scale' || g.call === 'raise') && !ap ? ' 🎉' : ''}`;
+    const head = `${b.name}: ${ap ? `approved, ${money(ap.from)} to ${money(ap.to)}/day` : `${W[g.call] || 'Hold'}${g.to ? ` to ${money(g.to)}/day` : ''}`}${(g.call === 'double' || g.call === 'scale' || g.call === 'raise') && !ap ? ' 🎉' : ''}`;
     const sub = [b.no_sales ? `Spend: ${kmoney(s.spend)} (no Triple Whale store, so no sales or MER)` : `Sales: ${kmoney(s.sales)} of ${kmoney(b.goal)} (${pctOf(s.sales, b.goal)}%)`];
     if (!b.no_sales && s.new_mer != null) sub.push(`New customers: ${kmoney(s.new_rev)} from ${s.new_orders ?? 'n/a'} first orders${s.email_share_new != null ? ` (${Math.round(s.email_share_new * 100)}% from email left out)` : ''}, new-customer MER ${xx(s.new_mer)} (break-even ${xx(b.be_new)})`);
     if (!b.no_sales) sub.push(`Store MER: ${xx(s.mer)} so far, ${xx(l6.mer)} last 6 hours (KPI ${xx(b.kpi)})`);
@@ -494,13 +498,16 @@ async function scheduledTick(env, deps, now, c, sched) {
 }
 
 /** Apply one brand's suggestion: only the budget the check-in saw, only on the person's tap. */
-async function approve(env, deps, rec, act, who) {
+async function approve(env, deps, rec, act, who, { big = false } = {}) {
   const b = rec.brands.find(x => x.act_id === act);
   if (!b) return { error: 'That brand is not in this check-in.' };
   if (rec.approved && rec.approved[act]) return { error: `Already approved by ${rec.approved[act].by}.`, done: rec.approved[act] };
   const g = b.suggest || {}, camp = b.meta && b.meta.camp;
   if (!g.to || !camp || !camp.daily) return { error: 'Nothing to approve on this brand.' };
   if (Date.now() - Date.parse(b.checked_at || rec.at) > 6 * 3600e3) return { error: 'This check-in is over 6 hours old. Wait for the next one or change it on the War Room.' };
+  /* A step over 50% (the ladder's 100% rung) goes through only with the page's "I mean this jump" tick (big: true).
+     A Slack button cannot send it. */
+  if (overConfirm(camp.daily, g.to) && !big) return { error: 'Over 50%: confirm it on the War Room page.', needs_confirm: true };
   const md = { xfetch: deps.xfetch, listAccounts: deps.listAccounts, getSetting: deps.getSetting, putSetting: deps.putSetting };
   const up = g.to > camp.daily;
   const body = { act, kind: 'budget', level: 'campaign', object: camp.id, amount: g.to, reason: `Where we stand ${rec.label}: ${g.why}`,
@@ -1436,7 +1443,7 @@ export async function handleStanding(request, env, url, path, json, deps) {
       if (only && !only.has(body.act)) return json({ error: 'You do not have access to this brand.' }, 403);
       const rec = await load(env, deps, body.slot);
       if (!rec) return json({ error: 'No check-in by that time.' }, 404);
-      const r = await approve(env, deps, rec, String(body.act || ''), who);
+      const r = await approve(env, deps, rec, String(body.act || ''), who, { big: body.big === true });
       return json(r, r.error ? 409 : 200);
     }
     return json({ error: 'not found' }, 404);

@@ -38,7 +38,7 @@
    on another day in Central; _warcall.js callOutOfDate) has no Approve at all, only "Set budget" typed by hand:
      ah       POST /api/meta/write {act, kind:'budget', level:'campaign', object, amount, reason, client_why, dry:true}
               then the same body without dry, plus expect {daily_budget} from the dry run (and big:true over 50%)
-     ah       POST /api/standing/approve {slot, act}         instead of the write, when the page's move equals the
+     ah       POST /api/standing/approve {slot, act, big?}   instead of the write, when the page's move equals the
                                                              check-in's own (same campaign and amount), so Slack fills in
      ah       POST /api/meta/undo {act, write}               Undo (through the shared confirm sheet)
      profit   PUT  /api/season/answer {act, key:'checkin_hours', value}   the brand's check-in rhythm
@@ -288,8 +288,8 @@ const CSS = `
 const ok = n => n != null && isFinite(n);
 const SAMPLE_MSG = 'Sample: nothing was changed';
 const LIGHT = { green: ['good', 'Store MER over goal'], amber: ['warn', 'Store MER not clear'], red: ['bad', 'Store MER under break-even'] };
-const CALL_TONE = { raise50: 'good', raise25: 'good', cut: 'bad', putback: 'bad', hold: '' };
-const CALL_KEY = { raise50: 'call_raise', raise25: 'call_raise', cut: 'call_cut', putback: 'call_cut', hold: 'call_hold' };
+const CALL_TONE = { raise100: 'good', raise50: 'good', raise25: 'good', cut: 'bad', putback: 'bad', hold: '' };
+const CALL_KEY = { raise100: 'call_raise', raise50: 'call_raise', raise25: 'call_raise', cut: 'call_cut', putback: 'call_cut', hold: 'call_hold' };
 const fx = v => ok(v) ? v.toFixed(2) + 'x' : 'n/a';
 const usd = v => ok(v) ? money(v) : 'n/a';
 const PLATFORM = 'Meta';           // every campaign in the check-in record is a Meta campaign
@@ -312,7 +312,7 @@ export function canWrite(ctx) {
 }
 const oneBrand = ctx => (ctx.view === 'brand' && ctx.brand ? ctx.brand.id : null);
 const errText = e => (e && e.message) || 'The server did not answer.';
-const STEP_PCT = { raise50: 0.5, raise25: 0.25, cut: -0.25 };
+const STEP_PCT = { raise100: 1, raise50: 0.5, raise25: 0.25, cut: -0.25 };
 
 /** The last day of Change Log rows for one brand or all (team only). */
 async function readActs(ctx, one) {
@@ -701,7 +701,7 @@ export function renderWarRoom(el, data, ctx, { one = null } = {}) {
     return CALL_WORD[cp.call] || 'Hold';
   }
   /** An ad set budget campaign the rules would raise (1) or cut (-1): its money sits on the ad sets, so the tap opens them. */
-  const aboMove = (c, cp) => !cp.abo || cp.done || S.probing || c.mode !== 'live' || !c.gate || !c.gate.light ? 0 : cp.call === 'raise50' || cp.call === 'raise25' ? 1 : cp.call === 'cut' ? -1 : 0;
+  const aboMove = (c, cp) => !cp.abo || cp.done || S.probing || c.mode !== 'live' || !c.gate || !c.gate.light ? 0 : cp.call === 'raise100' || cp.call === 'raise50' || cp.call === 'raise25' ? 1 : cp.call === 'cut' ? -1 : 0;
   /** The pill's tone: a move takes its call's tone, an ad set budget campaign the same tone as the move it stands for. */
   const callTone = (c, cp) => cp.done ? 'good' : cp.move && !S.probing ? CALL_TONE[cp.call] : aboMove(c, cp) ? (aboMove(c, cp) > 0 ? 'good' : 'bad') : '';
   /** The definition that goes with the word callWord() shows, so the bubble always explains the word on screen. */
@@ -1318,7 +1318,7 @@ export function renderWarRoom(el, data, ctx, { one = null } = {}) {
       let r;
       if (ctx.sample) r = { ok: true, write: 'sample_' + Date.now().toString(36), summary: '' };   // never sent anywhere; unique so a sample Undo takes off only its own row
       else if (viaCheckin) {
-        try { r = await ctx.api('/api/standing/approve', { worker: 'ah', method: 'POST', body: { slot: R.slot, act: c.act } }); } catch (e) { r = { error: errText(e) }; }
+        try { r = await ctx.api('/api/standing/approve', { worker: 'ah', method: 'POST', body: { slot: R.slot, act: c.act, ...(big ? { big: true } : {}) } }); } catch (e) { r = { error: errText(e) }; }
       } else {
         const expect = dry.d.before && dry.d.before.daily_budget != null ? { daily_budget: dry.d.before.daily_budget } : undefined;
         try { r = await ctx.api('/api/meta/write', { worker: 'ah', method: 'POST', body: { ...bodyOf(to), expect, ...(big ? { big: true } : {}) } }); } catch (e) { r = { error: errText(e) }; }

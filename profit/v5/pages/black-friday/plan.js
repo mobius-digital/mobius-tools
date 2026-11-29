@@ -74,11 +74,16 @@ function draw(el, d, ctx) {
   if (dayTable) { const t = dayTable.querySelector('tr.total td'); if (t) t.textContent = 'The whole sale'; }
 
   /* raise, hold, cut */
-  const hasLadder = [L.be, L.target, L.s50, L.s100].some(v => v != null);
-  const ladder = hasLadder ? h('section', { class: 'cr-sect' }, heading('When to raise, hold or cut', null, 'Store MER over the last few hours of the sale'),
+  /* The raise rungs are the server's resolved ladder (numbers/ladder.js): the brand's saved lines, else the defaults,
+     and the page says which. Never typed here. */
+  const LR = d.ladder_rungs || null, rung = i => LR && LR.raise && LR.raise[i] ? LR.raise[i].at : [L.target, L.s50, L.s100][i];
+  const dflt = LR && LR.source === 'default' ? ' (default)' : LR && LR.source === 'saved, rest default' ? ' (some default)' : '';
+  const hasLadder = !!LR || [L.be, L.target, L.s50, L.s100].some(v => v != null);
+  const ladder = hasLadder ? h('section', { class: 'cr-sect' }, heading('When to raise, hold or cut', null, `Store MER, today and the last 6 hours${dflt ? `. Raise lines${dflt}` : ''}`),
     h('div', { class: 'cr-ladder' },
-      h('div', { class: 'good' }, h('small', null, 'Raise the budget 100%'), h('b', null, L.s100 != null ? x(L.s100) : 'not set'), h('span', null, 'or better')),
-      h('div', { class: 'good' }, h('small', null, 'Raise 50%'), h('b', null, L.s50 != null ? x(L.s50) : 'not set'), h('span', null, 'or better')),
+      h('div', { class: 'good' }, h('small', null, 'Raise the budget 100%'), h('b', null, rung(2) != null ? x(rung(2)) : 'not set'), h('span', null, 'or better, with the jump confirmed')),
+      h('div', { class: 'good' }, h('small', null, 'Raise 50%'), h('b', null, rung(1) != null ? x(rung(1)) : 'not set'), h('span', null, 'or better')),
+      h('div', { class: 'good' }, h('small', null, 'Raise 25%'), h('b', null, rung(0) != null ? x(rung(0)) : 'not set'), h('span', null, 'or better, at or over the goal')),
       h('div', { class: 'warn' }, h('small', null, 'Hold'), h('b', null, L.target != null ? x(L.target) : 'not set'), h('span', null, L.hold != null ? 'down to ' + x(L.hold) : 'the goal')),
       h('div', { class: 'bad' }, h('small', null, 'Cut'), h('b', null, L.be != null ? x(L.be) : 'not set'), h('span', null, 'under break-even')))) : null;
 
