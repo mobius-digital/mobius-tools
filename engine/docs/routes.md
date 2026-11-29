@@ -2,7 +2,7 @@
 
 Made by `node engine/worker/tools/gen-lists.mjs`. Do not edit by hand.
 
-131 routes: 66 answered by the engine (ported), 65 forwarded to the old engine.
+131 routes: 64 answered by the engine (ported), 67 forwarded to the old engine.
 
 ## platform
 
@@ -156,8 +156,8 @@ Made by `node engine/worker/tools/gen-lists.mjs`. Do not edit by hand.
 | DELETE | `/ah/api/automations` | team | none | ported | Delete one automation and the choices people saved for it. |
 | GET | `/ah/api/automations` | team | none | ported | Every automation the caller sees, the template gallery, the last 60 runs and the pick lists. |
 | PUT | `/ah/api/automations` | team | none | ported | Save one automation as a draft or switched off. A save that switches it on, or names a client, is forwarded to the old worker. |
-| GET | `/ah/api/me/delivery` | team, client | none | ported | How things reach the caller, and their choice per automation. |
-| PUT | `/ah/api/me/delivery` | team, client | none | ported | Save the caller's own delivery defaults and their own choice per automation. |
+| GET | `/ah/api/me/delivery` | team, client | none | forwarded | How things reach the caller: the notify choice (Only urgent, + morning brief, Everything, Off, Custom) and the catalog. |
+| PUT | `/ah/api/me/delivery` | team, client | none | forwarded | Save the caller's own notify choice (Off included), delivery defaults and choice per automation. |
 | POST | `/ah/api/notices/done` | team, client | none | forwarded | Answer or tick a row on the bell. A held client message is sent or dropped here. |
 | GET | `/ah/api/notices` | team, client | none | ported | The caller's own home list and bell rows. A client gets only the plain line for its own brands. |
 

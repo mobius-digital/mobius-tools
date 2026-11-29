@@ -30,7 +30,8 @@ export function setEngineMode(mode) {
 
 /* ---------- the ported list ---------- */
 /* Routes held back from the engine by hand (engine-paths.js is made by a tool). Empty: the engine forwards
-   /ah/api/me/delivery, /ah/api/notices and /ah/api/settings to account-health since 2026-11-26. */
+   /ah/api/notices and /ah/api/settings to account-health since 2026-11-26, and /ah/api/me/delivery is a forwarded
+   row in the engine's own table since 2026-11-28 (the notify choice, Off included, is kept by the old worker). */
 export const HELD = new Set([]);
 const LIVE = PORTED.filter(k => !HELD.has(k));
 const EXACT = new Set(LIVE.filter(k => !k.includes(':')));

@@ -23,7 +23,6 @@ export const PORTED = [
   "GET /ah/api/launch/list",
   "GET /ah/api/lookups",
   "GET /ah/api/me",
-  "GET /ah/api/me/delivery",
   "GET /ah/api/me/prefs",
   "GET /ah/api/meetings",
   "GET /ah/api/meetings/monday",
@@ -57,7 +56,6 @@ export const PORTED = [
   "PUT /ah/api/ask/brief",
   "PUT /ah/api/automations",
   "PUT /ah/api/automations/people",
-  "PUT /ah/api/me/delivery",
   "PUT /ah/api/me/prefs",
   "PUT /ah/api/settings"
 ];

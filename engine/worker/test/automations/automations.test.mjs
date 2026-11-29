@@ -244,65 +244,40 @@ test('GET notices: a client reads only the plain line for its own brand', async 
   assert.ok(!none.text.includes('team words') && !none.text.includes(OWNER));
 });
 
-test('GET me/delivery: my defaults and my choice per automation', async () => {
-  const r = await call(env(), 'GET', '/ah/api/me/delivery', { token: asCaller('owner') });
-  assert.equal(r.status, 200);
-  assert.deepEqual(Object.keys(r.json).filter(k => k !== 'meta'), ['ok', 'email', 'delivery', 'per', 'modes', 'ways', 'ways_note']);
-  assert.deepEqual(shapeDiff(r.json, 'delivery'), []);
-  assert.deepEqual(r.json.delivery, { tz: null, read_hour: 6, read_days: ['mon'], quiet_from: null, quiet_to: null, break_quiet: ['tap', 'down'],
-    mode: 'morning_read', ways: { home: true, slack: true, email: false } });
-  assert.deepEqual(r.json.per.map(p => p.automation_id).sort(), ['au_all', 'au_limited_own', 'au_north', 'au_river']);
-  const mine = r.json.per.find(p => p.automation_id === 'au_all');
-  assert.deepEqual({ mode: mine.mode, at_hour: mine.at_hour, own: mine.own }, { mode: 'daily_line', at_hour: 8, own: true });
-  assert.deepEqual(r.json.ways, { home: true, bell: true, slack: true, email: true });
-});
+/* GET and PUT /api/me/delivery are forwarded on purpose (backend one truth item 6): the notify choice, Off included,
+   is kept by the old worker (account-health notify.js), so Off never depends on the runtime engineForward setting. */
+const OFF = { preset: 'off', channels: { slack_dm: true, email: false, push: false }, types: {} };
+const deliveryOld = { ...old,
+  'GET /api/me/delivery': () => ({ ok: true, notify: OFF, catalog: { audience: 'team', presets: [{ id: 'off', name: 'Off' }], types: [] } }),
+  'PUT /api/me/delivery': (req, url, body) => ({ ok: true, notify: { ...OFF, ...(JSON.parse(body || '{}').notify || {}) } }) };
+const denv = () => makeEnv({ ...opts(), old: deliveryOld });
 
-test('GET me/delivery: a client lists only what tells it, with no team words', async () => {
-  const { none } = await assertNoLeak(env(), 'GET', '/ah/api/me/delivery');
-  assert.equal(none.status, 200);
-  assert.deepEqual(none.json.per.map(p => p.automation_id), ['au_north']);
-  assert.equal(none.json.per[0].name, 'A message from your team');
-  assert.equal(none.json.per[0].sentence, 'About: a production card moves to a stage');
-  assert.deepEqual(none.json.ways, { home: false, bell: true, slack: false, email: true });
-  assert.deepEqual(none.json.per[0].ways, { home: false, slack: false, email: false });
-});
+for (const who of ['team', 'client']) {
+  test(`GET me/delivery: forwarded to the old worker for a ${who}, the Off choice comes back whole`, async () => {
+    const e = denv(), token = asCaller(who);
+    const r = await call(e, 'GET', '/ah/api/me/delivery', { token });
+    assert.equal(r.status, 200);
+    assert.ok(r.forwarded && r.engine === 'forward', r.engine);
+    const sent = e.calls.filter(c => c.path === '/api/me/delivery').pop();
+    assert.deepEqual([sent.worker, sent.method, sent.token], ['ah', 'GET', token]);
+    assert.deepEqual(r.json.notify, OFF);
+  });
+  test(`PUT me/delivery: forwarded for a ${who} with notify intact`, async () => {
+    const e = denv(), token = asCaller(who);
+    const body = { notify: { preset: 'off' } };
+    const r = await call(e, 'PUT', '/ah/api/me/delivery', { token, body });
+    assert.equal(r.status, 200, r.text);
+    assert.ok(r.forwarded);
+    const sent = e.calls.filter(c => c.path === '/api/me/delivery' && c.method === 'PUT').pop();
+    assert.deepEqual(JSON.parse(sent.body), body);
+    assert.equal(r.json.notify.preset, 'off');
+    assert.equal(e.DB.rows('p_person_delivery').length, rows().p_person_delivery.length, 'nothing is written by the engine');
+  });
+}
 
-test('PUT me/delivery: only my own rows change', async () => {
-  const e = env();
-  const others = () => [e.DB.rows('p_person_delivery', `person_id != '${TEAM}'`), e.DB.rows('p_automation_sub', `person_id != '${TEAM}'`)];
-  const before = others();
-  const body = { delivery: { read_hour: 9, mode: 'only_if_missing', ways: { slack: true }, tz: 'Not/AZone' },
-    per: [{ automation_id: 'au_all', mode: null }, { automation_id: 'au_north', mode: 'mute', at_hour: 30 }, { automation_id: 'au_nope', mode: 'mute' },
-      { automation_id: 'au_river', mode: 'shout' }] };
-  const r = await call(e, 'PUT', '/ah/api/me/delivery', { token: asCaller('team'), body });
-  assert.equal(r.status, 200);
-  assert.equal(r.engine, 'new');
-  assert.deepEqual(r.json.delivery, { tz: null, read_hour: 9, read_days: ['mon', 'tue', 'wed', 'thu', 'fri'], quiet_from: null, quiet_to: null,
-    break_quiet: ['tap', 'down'], mode: 'only_if_missing', ways: { home: true, slack: true, email: false } });
-  assert.deepEqual(e.DB.rows('p_automation_sub', `person_id = '${TEAM}'`).map(s => [s.automation_id, s.mode, s.at_hour]), [['au_north', 'mute', null]]);
-  assert.deepEqual(others(), before);
-});
-
-test('PUT me/delivery: a client saves its own choice and never the home list or the chat app', async () => {
-  const e = env();
-  const token = asCaller('client');
-  const r = await call(e, 'PUT', '/ah/api/me/delivery', { token, body: { delivery: { ways: { home: true, slack: true, email: true } },
-    per: [{ automation_id: 'au_river', mode: 'mute' }, { automation_id: 'au_north', mode: 'mute' }] } });
-  assert.equal(r.status, 200);
-  assert.deepEqual(r.json.delivery.ways, { home: false, slack: false, email: true });
-  assert.deepEqual(e.DB.rows('p_automation_sub', `person_id = '${CLIENT}'`).map(s => s.automation_id), ['au_north']);
-  for (const id of RIVER_IDS) assert.ok(!r.text.includes(id));
-  const extra = await call(e, 'PUT', '/ah/api/me/delivery', { token, body: { delivery: {}, person: OWNER } });
-  assert.equal(extra.status, 403);
-});
-
-test('PUT me/delivery: a long list of choices goes to the old worker whole', async () => {
-  const e = env();
-  const many = Array.from({ length: 31 }, (_, i) => auto(`au_m${i}`, 'all', TEAM, 'on'));
-  e.DB.insert('p_automation', many);
-  const r = await call(e, 'PUT', '/ah/api/me/delivery', { token: asCaller('team'), body: { per: many.map(a => ({ automation_id: a.id, mode: 'mute' })) } });
-  assert.ok(r.forwarded);
-  assert.equal(e.DB.rows('p_automation_sub', `person_id = '${TEAM}' AND mode = 'mute' AND automation_id LIKE 'au_m%'`).length, 0);
+test('PUT me/delivery: a client still may not name another person', async () => {
+  const r = await call(denv(), 'PUT', '/ah/api/me/delivery', { token: asCaller('client'), body: { notify: { preset: 'off' }, person: OWNER } });
+  assert.equal(r.status, 403);
 });
 
 test('people: a person taken off on the Team screen is not on the team and cannot be given a role, the owner never is', async () => {

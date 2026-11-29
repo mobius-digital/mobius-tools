@@ -341,7 +341,7 @@ export function dmRecipients(names, people, saved, { slackReady = true } = {}) {
   return out.filter(p => {
     const n = p.email ? resolved[p.email] : null;
     if (!n) return true;
-    return !!(n.channels.slack_dm && n.types.morning_brief && n.types.morning_brief.slack_dm);
+    return wants(n, 'morning_brief', 'slack_dm');   // Off, or Slack DM or the brief off, leaves the list
   });
 }
 

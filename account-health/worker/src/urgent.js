@@ -13,7 +13,7 @@
  * the channels each person chose (notify.js personWants). The existing Slack posts are not touched here. */
 import { dayIn, TEAM_TZ } from '../../../engine/worker/src/platform/time.js';
 import { ensure as ensureAutomations, rolesOf, slackDm } from './automations.js';
-import { personWants, typeOf } from './notify.js';
+import { personWants, personOff, typeOf } from './notify.js';
 import { ALARM_TYPES, ALARM_PAGE } from './alarms.js';
 
 export const ALERT_TYPES = ['outage', 'claude_failed', 'meta_sync', 'brief_failed', 'spend_high', 'spend_low', ...ALARM_TYPES];
@@ -98,6 +98,8 @@ async function copies(env, d, email, type, text, { at, lastBridge = null } = {})
   if (String((await rawSetting(env, d, 'notifyCopies')) ?? '').trim().toLowerCase() !== 'on') {
     if (!DM_TONIGHT.includes(type) || String((await rawSetting(env, d, 'alarmDm')) ?? '').trim().toLowerCase() === 'off') return { copies: 'off' };
     if (lastBridge && centralDay(lastBridge) === centralDay(at)) return { copies: 'off', bridge: 'already today', bridgeAt: lastBridge };
+    /* a person on Off gets no bridge DM either; the bell row is already written */
+    if (await personOff(env, email)) return { copies: 'off', bridge: 'person off' };
     return { copies: 'off', slack: (await slackDm(env, d, email, text).catch(e => e.message)) || 'sent', bridge: true, bridgeAt: at };
   }
   const out = {};

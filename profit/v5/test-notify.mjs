@@ -20,7 +20,7 @@ const urgent = types.filter(t => t.group === 'urgent').map(t => t.id).sort();
 ok('the catalog has every group and preset', () => {
   assert.ok(types.length >= 10);
   assert.deepEqual([...new Set(types.map(t => t.group))].sort(), ['brief', 'needs_me', 'urgent']);
-  assert.deepEqual(sample.catalog.presets.map(p => p.id), ['only_urgent', 'urgent_brief', 'everything', 'custom']);
+  assert.deepEqual(sample.catalog.presets.map(p => p.id), ['only_urgent', 'urgent_brief', 'everything', 'off', 'custom']);
 });
 
 ok('the default sends nothing outside Locus', () => {

@@ -352,6 +352,11 @@
     "sub": "Every row in your bell, the moment it lands."
    },
    {
+    "id": "off",
+    "name": "Off",
+    "sub": "Nothing is sent to you. Your bell still keeps everything."
+   },
+   {
     "id": "custom",
     "name": "Custom",
     "sub": "Shown only when it is the state; not tappable."
