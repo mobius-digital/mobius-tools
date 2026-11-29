@@ -31,6 +31,7 @@
  * A request that passed is remembered (clientScope) so the worker's own isAdmin lets it through and a handler can
  * check ownership of a record it loads by id (the calendar and the requests do).
  * `sessionEmail(env, request)` is passed in because each worker verifies its own session. */
+import { redact } from '../../../engine/worker/src/platform/privacy.js';
 const OWNER = 'cole@go-mobius-digital.com';
 const DOMAIN = 'go-mobius-digital.com';
 const lower = s => String(s || '').trim().toLowerCase();
@@ -882,7 +883,8 @@ async function guardClient(request, env, client, handle, CORS) {
   const type = res.headers.get('Content-Type') || '';
   if (!type.includes('application/json')) return res;
   let data; try { data = await res.clone().json(); } catch { return res; }
-  data = scrub(filterActs(data, ids.all));
+  /* the privacy line (engine platform/privacy.js): the agency's pay, fees, margin, internal notes and creator rates */
+  data = redact(scrub(filterActs(data, ids.all)), 'client', { route: path });
   if (rule.post) data = rule.post(data);
   if (rule.postIds) data = rule.postIds(ids.all)(data);
   if (data && data.__deny) return out(data.__deny, data.error);
@@ -899,7 +901,17 @@ export async function guardBrands(request, env, sessionEmail, handle, CORS = {})
   const client = email ? await clientOf(env, email).catch(() => null) : null;
   if (client) return guardClient(request, env, client, handle, CORS);
   const only = await brandsFor(env, email).catch(() => null);
-  if (!only) return handle(request);
+  /* A teammate (any session that is not the owner's) gets every answer held to the privacy line: the agency's pay,
+     fees and margin are the owner's (privacy.js). No session email = the admin token, the owner's. */
+  const teammate = !!email && lower(email) !== lower(env.OWNER_EMAIL || OWNER);
+  if (!only && !teammate) return handle(request);
+  if (!only) {
+    const res = await handle(request);
+    if (!(res.headers.get('Content-Type') || '').includes('application/json')) return res;
+    let body; try { body = await res.clone().json(); } catch { return res; }
+    const h = new Headers(res.headers); h.delete('Content-Length');
+    return new Response(JSON.stringify(redact(body, 'team', { route: new URL(request.url).pathname })), { status: res.status, headers: h });
+  }
   const url = new URL(request.url);
   const deny = () => new Response(JSON.stringify({ error: 'You do not have access to that brand. Ask Cole to add it to your brands (Settings > Team).' }), { status: 403, headers: { 'Content-Type': 'application/json', ...CORS } });
   const q = url.searchParams.get('act');
@@ -911,5 +923,5 @@ export async function guardBrands(request, env, sessionEmail, handle, CORS = {})
   if (!(res.headers.get('Content-Type') || '').includes('application/json')) return res;
   let body; try { body = await res.clone().json(); } catch { return res; }
   const h = new Headers(res.headers); h.delete('Content-Length');
-  return new Response(JSON.stringify(filterActs(body, only)), { status: res.status, headers: h });
+  return new Response(JSON.stringify(redact(filterActs(body, only), teammate ? 'team' : 'owner', { route: url.pathname })), { status: res.status, headers: h });
 }

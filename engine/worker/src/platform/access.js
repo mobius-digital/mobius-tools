@@ -12,6 +12,7 @@ import { OWN_TABLES, ownQueryName } from './queries.js';
 import { resolveBrandId, expandIds } from './brands.js';
 import { splitPath } from './legacy.js';
 import { filterBrands, scrub } from './scrub.js';
+import { audienceOf, redact } from './privacy.js';
 import { isPlainObject } from './text.js';
 
 export const WORDS = {
@@ -227,10 +228,25 @@ export async function check(row, caller, req) {
   return { all: false, brand, ids, brand_ids: caller.brand_ids };
 }
 
-/** The answer on its way out: other brands' rows are dropped, and a client loses the team only keys. */
+/** The answer on its way out: other brands' rows are dropped, a client loses the team only keys, and anyone who is
+ *  not the owner loses what the privacy line (privacy.js) keeps from their audience. */
 export function filterAnswer(row, caller, scope, data) {
   let out = data;
   if (caller.ids && row.access.filter !== false && out && typeof out === 'object') out = filterBrands(out, caller.ids);
   if (caller.kind === 'client' && row.access.scrub !== false) out = scrub(out);
+  const aud = audienceOf(caller);
+  if (aud !== 'owner' && out && typeof out === 'object') out = redact(out, aud, { route: row.path });
   return out;
+}
+
+/** A forwarded answer (the old worker spoke) on its way out to anyone who is not the owner: the same privacy line,
+ *  so a route that moves between the engine and an old worker never changes what a teammate or client receives.
+ *  Anything that is not JSON passes as it is. */
+export async function filterForwarded(row, caller, res) {
+  const aud = audienceOf(caller);
+  if (aud === 'owner' || !res || !(res.headers.get('Content-Type') || '').includes('application/json')) return res;
+  let data;
+  try { data = await res.clone().json(); } catch { return res; }
+  const h = new Headers(res.headers); h.delete('Content-Length');
+  return new Response(JSON.stringify(redact(data, aud, { route: row.path })), { status: res.status, statusText: res.statusText, headers: h });
 }

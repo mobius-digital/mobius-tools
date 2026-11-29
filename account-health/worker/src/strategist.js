@@ -28,6 +28,7 @@ import { adsReport, websiteReport, searchReport } from './google.js';
  */
 
 import { createAssistant, makeAppView, makeSecretKey, routeAction } from '../../../ask/engine.js';
+import { redactText, askAudience } from '../../../engine/worker/src/platform/privacy.js';
 import { brandBrain, brainBlock, SPECIFICITY } from './brain.js';
 import { asana, asanaAll, numOf } from './asana-brand.js';
 import { nextNumber, ideaStart } from './ideas.js';
@@ -2009,6 +2010,10 @@ export function buildStrategist(d) {
        system blocks, so a new Slack message in the digest rewrites all of it on the next question. */
     webHistory: 12, webHistoryChars: 4000,
     who: WHO, schema: SCHEMA, rules: RULES, tables: TABLES, sqlTool: 'query_locus',
+    /* The privacy line (engine platform/privacy.js): a teammate's or client's question never hands the model the
+       agency's pay, fees or margin (and a client's, no internal notes or creator rates). Slack questions carry a
+       Slack user id, not an email: those are the team's own channels and are read as the owner's. */
+    toolPrivacy: (out, ctx) => { const a = askAudience(ctx, (ctx && ctx.env && ctx.env.OWNER_EMAIL) || 'cole@go-mobius-digital.com'); return a === 'owner' || typeof out.text !== 'string' ? out : { ...out, text: redactText(out.text, a) }; },
     blobColumns: ['data_json', 'extra_json', 'budgets_json', 'goals_json', 'google_spend_json', 'report_config_json'],
     secretTables: SQL_NO_TABLES, secretColumns: SQL_NO_COLUMNS, safeColumns: SQL_OK_COLUMNS, starTables: SQL_NO_STAR,
     brief: DEFAULT_BRIEF,

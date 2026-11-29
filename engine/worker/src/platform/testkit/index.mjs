@@ -184,7 +184,27 @@ function shapeOf(row) {
   return { a, url, write: row.method !== 'GET', forward: row.handler === 'forward', key: `${row.method} ${row.path}` };
 }
 
+/* The privacy line (platform/privacy.js) on a forwarded answer: the fake old worker answers with one canary per class. */
+export const PRIVATE_CANARY = Object.freeze({ team_cost: 'CANARY_PAY_501', retainer: 'CANARY_FEE_502', internal_notes: 'CANARY_NOTE_503', payouts_owed: 'CANARY_RATE_504' });
+function privacyForwardTest(row, s, opts) {
+  if (s.a.owner_only || s.a.team === false) return;
+  test(`${s.key}: a forwarded answer is held to the privacy line for a teammate`, async () => {
+    const oldKey = `${row.method} ${new URL(`https://x.test${s.url(NORTH)}`).pathname.slice(3)}`;
+    const env = makeEnv({ ...opts, old: { ...(opts.old || {}), [oldKey]: () => ({ ok: true, act_id: NORTH, ...PRIVATE_CANARY }) } });
+    const own = await call(env, row.method, s.url(NORTH), { token: asCaller('owner'), body: s.write ? {} : undefined });
+    if (!own.forwarded || !own.text.includes(PRIVATE_CANARY.team_cost)) return;    // the route answered on its own
+    const team = await call(env, row.method, s.url(NORTH), { token: asCaller('team'), body: s.write ? {} : undefined });
+    assert.ok(!team.text.includes(PRIVATE_CANARY.team_cost) && !team.text.includes(PRIVATE_CANARY.retainer), 'a teammate got the agency pay or fees');
+    assert.ok(team.text.includes(PRIVATE_CANARY.internal_notes), 'a teammate lost the internal notes');
+    if (s.a.client) {
+      const cl = await call(env, row.method, s.url(NORTH), { token: asCaller('client'), body: s.write ? {} : undefined });
+      for (const v of Object.values(PRIVATE_CANARY)) assert.ok(!cl.text.includes(v), `a client got ${v}`);
+    }
+  });
+}
+
 function forwardTest(row, s, opts) {
+  privacyForwardTest(row, s, opts);
   test(`${s.key}: is forwarded to the old worker as the same person`, async () => {
     const env = makeEnv(opts);
     const token = asCaller('owner');

@@ -59,8 +59,8 @@ jobs:
             if git diff --name-only "$before" HEAD | grep -qE '^profit/worker/src/(costs|expenses)\.js$'; then
               case " $dirs " in *" account-health/worker "*) ;; *) dirs="${dirs}account-health/worker " ;; esac
             fi
-            # account-health imports profit/worker/src/goals.js the same way.
-            if git diff --name-only "$before" HEAD | grep -qE '^profit/worker/src/goals\.js$'; then
+            # account-health imports profit/worker/src/goals.js and the shared ask/engine.js the same way.
+            if git diff --name-only "$before" HEAD | grep -qE '^(profit/worker/src/goals|ask/engine)\.js$'; then
               case " $dirs " in *" account-health/worker "*) ;; *) dirs="${dirs}account-health/worker " ;; esac
             fi
             # The shared rules (the clock, goals, spend, the ladder, the privacy line) live in the engine and both old workers import them by path,
