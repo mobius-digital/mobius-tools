@@ -107,7 +107,7 @@ h3.eb-title { font-size: 13.5px; font-weight: 500; color: var(--ink-2); }
 .chtip .t3 { display: grid; grid-template-columns: 1fr auto; gap: 1px 10px; font-size: 11px; color: var(--tip-muted); }
 .chtip .t3 b { color: var(--tip-fg); font-weight: 500; text-align: right; font-variant-numeric: tabular-nums; }
 
-/* hourly dot chart. Light: a bright orange ramp, never brown (Cole fix 1). */
+/* hourly chart (bars in the app, dots in the promo). Light: a bright orange ramp, never brown (Cole fix 1). */
 .hcbox { --hc-lo: #FF9A4D; --hc-hi: #FF4D00; }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .hcbox { --hc-lo: #9A2E04; --hc-hi: #FFA060; } }
 :root[data-theme="dark"] .hcbox { --hc-lo: #9A2E04; --hc-hi: #FFA060; }
@@ -126,6 +126,14 @@ h3.eb-title { font-size: 13.5px; font-weight: 500; color: var(--ink-2); }
 .hc-mk.be line { stroke: var(--ch-be); } .hc-mk.be text { fill: var(--ch-be); }
 .hc-svg.no-mer .hc-merg, .hc-svg.no-mer .hc-mk, .hc-svg.no-mer .hc-m { display: none; }
 .hc-svg.no-last .hc-last { display: none; }
+/* the app's hourly bars (Cole 11-29: dots only in the promo render): same ramp, a soft glow behind, the hour read lifts */
+.hc-hit { fill: transparent; }
+.hc-b.now { filter: brightness(1.12); }
+.hc-bglow { opacity: calc(var(--glow-a) * .9); }
+.hc-col.on .hc-b { filter: brightness(1.18); }
+.hc-svg.focus .hc-col:not(.on) .hc-b { opacity: .6; }
+.hc-svg.enter .hc-b { animation: hc-grow 460ms var(--ease-out) both; animation-delay: var(--d); transform-origin: bottom; transform-box: fill-box; }
+@keyframes hc-grow { from { transform: scaleY(0.02); } }
 .hc-svg.enter .hc-d { animation: hc-in 420ms var(--ease-out) both; animation-delay: var(--d); }
 @keyframes hc-in { from { opacity: 0; transform: translateY(4px); } }
 .hc-svg .hc-d { transform-box: fill-box; }

@@ -216,4 +216,5 @@ g.gx-on .gx-lane { fill: color-mix(in srgb, var(--ember-500) 40%, var(--surface-
 .gx-rk-v small { font-weight: 400; color: var(--muted); font-size: var(--fs-12); }
 .gx .flbox, .gx .fl-body { min-width: 0; max-width: 100%; }
 .gx .fl-tbl { max-width: 100%; overflow-x: auto; }
+.gx-tcap { display: block; font-size: var(--fs-11); color: var(--muted); line-height: 1.35; }
 `;

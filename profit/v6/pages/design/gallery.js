@@ -1,4 +1,4 @@
-/* #/design, the batch 1b kit section: the one number rule, grain by range, the dot ladder, and the chart gallery's
+/* #/design, the batch 1b kit section: the one number rule, grain by range, the hourly bars, and the chart gallery's
    generic parts (step, histogram with a median, cohort heatmap, overlap matrix, flow with a table, LTV lines, table
    in-cell bars, the zero-result row flag, the last-loaded empty chart). Sample world only (Northlake Golf); every
    number below is made up here, never read. */
@@ -7,7 +7,7 @@ import { h, dataTable } from '../../kit.js';
 import { block } from '../../kit/blocks.js';
 import { bigNumber, numText } from '../../kit/number.js';
 import { grainFor, bucketize, grainLabel } from '../../kit/grain.js';
-import { grainChart, lineArea, bullet, splitBar, spark, dotValue } from '../../kit/ember.js';
+import { grainChart, lineArea, bullet, splitBar, spark } from '../../kit/ember.js';
 import { stepChart, histogram, heatmap, matrix, flowChart, multiLine, cellBar, grainToggle } from '../../kit/gallery.js';
 import { lastLoadedChart } from '../../kit/states.js';
 import { DAY } from './ember.js';
@@ -62,9 +62,8 @@ export function gallerySec() {
       block({ title: 'Grain by range', source: 'kit/grain.js: grainFor', tag: 'h3', share: false },
         h('table', { class: 'gx-grain' }, h('thead', null, h('tr', null, h('th', null, 'Range'), h('th', null, 'Chart'), h('th', null, 'Toggle'))),
           h('tbody', null, [['Today', 1], ['7 days', 7], ['30 days', 30], ['60 days', 60], ['90 days', 90], ['180 days', 180], ['365 days', 365]].map(([l, d]) => { const g = grainFor(d); return h('tr', null, h('th', { scope: 'row' }, l), h('td', null, g.label), h('td', null, g.toggle ? g.toggle.join(' / ') + ', ' + g.default + ' first' : '')); })))),
-      block({ title: 'Dot ladder', source: 'kit/ember.js: dotValue', tag: 'h3', share: false },
-        h('table', { class: 'gx-grain' }, h('thead', null, h('tr', null, h('th', null, 'Tallest hour'), h('th', null, 'One dot'), h('th', null, 'Dots'))),
-          h('tbody', null, [420, 1824, 3100, 7600, 26000].map(m => h('tr', null, h('th', { scope: 'row', class: 'num' }, numText(m, 'money')), h('td', { class: 'num' }, numText(dotValue(m), 'money')), h('td', { class: 'num' }, String(Math.round(m / dotValue(m)))))))))),
+      block({ title: 'Sales by hour', range: 'Sat, Nov 28 · by hour', source: 'kit/ember.js: hourlyChart · solid bars, 2 or 3 round ticks (dots only in the promo render)', tag: 'h3', share: false },
+        grainChart({ grain: 'hour', hours: DAY.hours, lastWeek: DAY.lastWeek, mer: DAY.mer, goal: DAY.goal, breakEven: DAY.breakEven, lastLabel: 'Last Sat', format: 'money', phone: false, width: 520, title: 'Sales by hour', dayLabel: 'Sat, Nov 28' }).el)),
     h('div', { class: 'ds-grid2' },
       block({ title: 'Store sales', range: 'Aug 31 to Nov 29 · ' + grainLabel(g90.grain), source: 'Sample · dashed: Jun 1 to Aug 30', brand: BRAND, actions: [grainToggle({ info: g90, onChange: drawWeek })] }, weekBox),
       block({ title: 'Store sales', range: RANGE7 + ' · by day', source: 'Sample · dashed: Nov 14 to 20', brand: BRAND },

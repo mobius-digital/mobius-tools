@@ -10,7 +10,7 @@
      #/brand/<slug>/home?panel=store_mer&sview=comparison&scmp=year                    (a shared link)
    Importing this module once (app.js) is what makes the event and the address open it on every page. */
 
-import { h, ic, svgNode, addStyles, toast, tooltip, select, deltaChip, lineArea, grainChart, dotValue, dayTag, bigNumber, grainToggle, grainLabel, bucketLabel, bucketTick, notConnected, breakdownPicker, attributionPicker, shareButton, openPanel, panelOpen, queryNow } from '../../kit.js';
+import { h, ic, svgNode, addStyles, toast, tooltip, select, deltaChip, lineArea, grainChart, dayTag, bigNumber, grainToggle, grainLabel, bucketLabel, bucketTick, notConnected, breakdownPicker, attributionPicker, shareButton, openPanel, panelOpen, queryNow } from '../../kit.js';
 import * as M from '../../metrics.js';
 import { callsFor } from '../../calls.js';
 import { modeFor } from '../../modes.js';
@@ -340,7 +340,7 @@ const legend = items => h('div', { class: 'mx-legend', 'aria-hidden': 'true' }, 
 const cmpLabel = m => (m.compare && m.compare.window ? m.compare.window.label + ', ' + m.compare.window.dates : 'Compare');
 
 /* ---------- Bars ---------- */
-/* The grain follows the range (Cole fix 4): one day by the hour (dots on a desktop, bars on a phone), 2 to 31 days by
+/* The grain follows the range (Cole fix 4): one day by the hour (bars with the running MER line on a desktop, plain bars on a phone), 2 to 31 days by
    day, 32 to 120 days by day with a Day/Week switch (Week first from 90), 121 days and up by week with Week/Month.
    A ratio's week is its parts' week (sum over sum), never a mean of the daily ratios. */
 const isPhone = () => typeof matchMedia === 'function' && matchMedia('(max-width: 480px)').matches;
@@ -369,9 +369,7 @@ async function viewBars(m) {
       const mer = m.key === 'store_mer' && d.mer && !phone ? M.rebaseMer(d.mer, m.value).mer : null;
       const title = mer ? 'Store sales and the running MER' : pick === 'spend' ? 'Ad spend' : 'Store sales';
       const goalV = m.key === 'store_mer' && m.goal && m.goal.value != null ? m.goal.value : null;
-      /* one dot: the same answer Home gets for the same day (dotValue of the day's own tallest hour) */
-      const unit = dotValue(Math.max(0, ...(hours || []).map(v => +v || 0)));
-      const chart = grainChart({ grain: 'hour', hours, lastWeek: last, mer, goal: goalV, breakEven: m.key === 'store_mer' ? S.be : null, now, unit, format: 'money', width: W, phone,
+      const chart = grainChart({ grain: 'hour', hours, lastWeek: last, mer, goal: goalV, breakEven: m.key === 'store_mer' ? S.be : null, now, format: 'money', width: W, phone,
         title: title + ' by hour', dayLabel: isToday ? 'Today' : dayTag(day), lastLabel: cmpName ? cmpName + (cd ? ', ' + pointName(cd) : '') : null }).el;
       /* every ratio the chart prints (goal, break-even, the MER axis) at 2 decimals (fix 1; asked of the kit) */
       ratiosIn(chart);

@@ -1,13 +1,13 @@
-/* Home (brand). Mockup D, Ember Night, on live data: the live day hero (one giant number, the dot pillar hourly
+/* Home (brand). Mockup D, Ember Night, on live data: the live day hero (one giant number, the hourly bar
    chart with the running MER and last week's same day, any day by the arrows), Store MER against goal, month pace,
    spend and sales by source that add up, KPI tiles, top ads, changes and what is coming up. Every block is a tile in
    the kit tile grid (move, resize, add, remove, custom tiles; saved per person and brand). A metric tile opens the
    metric panel (?panel=<key>). Read only: nothing here sends anything; Undo is visual and says where it lives.
    Numbers come from metrics.js, plus pages/home/homedata.js (local helper, listed to move into metrics.js). */
 
-import { h, ic, svgNode, metricCard, addStyles, tooltip, toast, dataTable, segmented,
-  bigNumber, numText, grainFor, grainLabel, bucketize, bucketRatio, bucketLabel, bucketStart, stepPoint, grainChart, dotValue, dayTag, lastLoadedChart, grainToggle } from '../../kit.js';
-import { lineArea, barsChart, bullet, splitBar, sourceColor, spark } from '../../kit/ember.js';
+import { h, ic, svgNode, addStyles, tooltip, toast, dataTable, segmented,
+  bigNumber, numText, grainFor, grainLabel, bucketize, bucketRatio, bucketLabel, bucketStart, stepPoint, grainChart, dayTag, lastLoadedChart, grainToggle } from '../../kit.js';
+import { lineArea, barsChart, bullet, splitBar, sourceColor, spark, pointName } from '../../kit/ember.js';
 import { block, heroNumber, deltaChip, platformLabel, notConnected } from '../../kit/blocks.js';
 import { tileGrid } from '../../kit/tiles.js';
 import { openPanel, openFromAddress } from '../../kit/panel.js';
@@ -116,16 +116,6 @@ function shownSource(m) {
 const STORE_DEP = ['store_sales', 'orders', 'new_customers', 'aov', 'store_mer', 'new_customer_mer', 'cac'];
 const SPEND_KEYS = ['ad_spend', 'store_mer', 'new_customer_mer', 'cac'];
 const RATE_KEYS = ['aov', 'store_mer', 'new_customer_mer', 'cac'];
-/** A tile's hourly line and same hours change from the hourly pair (sales and spend by hour are all the live read
-    carries, so orders, AOV and new customers have none yet). */
-function hourlyFor(key, hr, m) {
-  const { d, c, through } = hr;
-  const line = a => (a || []).map((v, i) => (v == null ? null : { date: hourLabel(i), value: v })).filter(Boolean);
-  if (key === 'store_sales') return { series: line(HD.cumulative(d.sales)), change: c && c.sales ? HD.sameHoursChange({ now: d.sales, then: c.sales, through }) : null };
-  if (key === 'ad_spend') return { series: line(HD.cumulative(d.spend)), change: c && c.spend ? HD.sameHoursChange({ now: d.spend, then: c.spend, through }) : null, note: 'by hour from Triple Whale' };
-  if (key === 'store_mer') return { series: line(HD.rebaseMer(d.mer, m.value).mer), change: c && c.sales ? HD.sameHoursChange({ now: d.sales, then: c.sales, den: d.spend, denThen: c.spend, through }) : null, note: 'by hour from Triple Whale' };
-  return null;
-}
 const r2s = n => Math.round(n * 100) / 100;
 /** A ratio against its goal: the value, a small bullet with the goal tick, and the word when under goal. Shape and
     word, never color alone; muted fill under goal, brand fill at or above it. */
@@ -265,91 +255,120 @@ class HomePage {
   }
 
   /* ======================= metric tiles ======================= */
-  metricTile(key, size) {
+  /** One KPI tile (Cole 11-29, like Triple Whale): the number, its change against the compare, and a trend line.
+      More than one day: the trend is at the page grain (day, week, month; a rate from its parts). One day: by the hour
+      for a metric read by the hour (store sales, ad spend, Store MER; today up to the hour in progress with the
+      compare day's same hours dashed), else the last 7 days by day, said in the caption. Large and Wide draw the same
+      trend as a full chart with axes, the compare line and hover. opt: { title, shape } for a custom tile. */
+  metricTile(key, size, opt = {}) {
     return slot('tile', async () => {
-      const m = await this.metric(key);
+      const m0 = await this.metric(key);
+      const m = opt.title ? { ...m0, label: opt.title } : m0;
       const ss = shownSource(m);
       if (ss) this.noteSource(ss.id, ss.name, m.asOf, m.state);
-      const open = () => this.openMetric(key);
       /* the store is not connected: every number built on store sales says so the same way */
       if (STORE_DEP.includes(key) && !HD.connected(this.b, 'shopify', 'triple_whale')) return this.tileView(key, { ...m, source: ss, value: null, compare: null, state: 'not_connected' }, size, { foot: 'The store is not connected' });
-      const fails = ['ad_spend', 'store_mer', 'new_customer_mer', 'cac'].includes(key) ? await this.spendFail() : [];
+      const fails = SPEND_KEYS.includes(key) ? await this.spendFail() : [];
       if (fails.length) return this.tileView(key, { ...m, source: ss, state: 'error' }, size, { foot: `${fails.join(' and ')} spend did not load, so this number would be incomplete` });
       if (m.state === 'error') return this.tileView(key, { ...m, source: ss }, size, { foot: HD.cleanError(m.stateNote) });
       const shown = { ...m, source: ss };
-      const x = { open };
+      if (m.state === 'partial_day') { shown.state = 'ok'; shown.stateNote = null; }
+      const x = { open: () => this.openMetric(key), shape: opt.shape || null };
       /* a ratio tile draws its break-even too (New customer MER reads the brand's be_new from War Room standing) */
       if (key === 'new_customer_mer' || key === 'store_mer') { const be = await breakEvenFor(this.b, key).catch(() => null); if (be && be.value != null) x.be = +be.value; }
-      const oneDay = this.win.from === this.win.to;
-      /* the small chart: a part day reads by the hour (sales, spend, MER); any other one day window reads the last 7
-         days by day; a longer window reads its own days with the compare period as the ghost line */
-      if (m.state === 'partial_day') {
-        shown.state = 'ok'; shown.stateNote = null;
-        const hr = this.oneDay() ? await this.hourPair() : null;
-        const hx = hr ? hourlyFor(key, hr, m) : null;
-        if (hx && hx.series.length > 1) { x.series = hx.series; x.chartNote = 'By hour, today'; }
-        if (hx && hx.change && hx.change.deltaPct != null) {
-          const better = (CATALOG[key] || {}).better;
-          x.chip = deltaChip({ change: hx.change.deltaPct, good: better == null ? null : better !== 'down', label: cmpWord(hr.kind) });
-          const w = cmpWord(hr.kind);
-          x.cmp = `${w[0].toUpperCase() + w.slice(1)} ${shownNum(hx.change.then, m.format)}`;
-        }
-      }
-      if (!x.series && m.series && m.series.length > 1 && !oneDay) {
-        /* the tile follows the page grain: a week or month of a sum is the bucket's sum, of a ratio its parts' sums
-           (bucketRatio), never a mean of daily ratios; a ratio with no parts by day stays by day and says so */
-        const g = this.grainInfo().grain, cw = m.compare && m.compare.window;
-        const wk = (g === 'week' || g === 'month') ? HD.tileBuckets(m, g, this.win, cw) : null;
-        if (wk && wk.series.length > 1) {
-          x.series = wk.series; x.ghost = wk.ghost;
-          x.chartNote = grainLabel(g).replace(/^b/, 'B') + (x.ghost && m.compare ? ', dashed: ' + m.compare.window.label.toLowerCase() : '');
-        } else {
-          x.series = m.series;
-          x.ghost = m.compareSeries && m.compareSeries.length ? m.compareSeries.map(p => p.value) : null;
-          x.chartNote = 'By day' + (x.ghost && m.compare ? ', dashed: ' + m.compare.window.label.toLowerCase() : '');
-        }
-      }
-      if (!x.series && oneDay) {
-        const end = this.win.to === this.today ? addDays(this.today, -1) : this.win.to;
-        const w7 = windowFor(this.b, { preset: 'custom', from: addDays(end, -6), to: end });
-        /* the 7 days with the 7 before them dashed (the compare line a day view has none of by the hour) */
-        const [m7, f7] = await Promise.all([this.metric(key, w7, { compare: 'prev', goal: false, breakdown: false }).catch(() => null), SPEND_KEYS.includes(key) ? this.spendFail(w7) : []]);
-        /* a platform's spend missing from these days would draw false points (a $1.84 CAC): no chart, said in the foot */
-        if (f7.length) x.chartNote = `Last 7 days: ${f7.join(' and ')} spend did not load`;
-        else if (m7 && m7.series && m7.series.length > 1) {
-          x.series = m7.series;
-          x.ghost = m7.compareSeries && m7.compareSeries.length ? m7.compareSeries.map(p => p.value) : null;
-          if (!x.ghost) {
-            /* the read's prev block carries no days: read the 7 days before as their own window (same grain) */
-            const wp = windowFor(this.b, { preset: 'custom', from: addDays(end, -13), to: addDays(end, -7) });
-            const [mp, fp] = await Promise.all([this.metric(key, wp, { compare: 'none', goal: false, breakdown: false }).catch(() => null), SPEND_KEYS.includes(key) ? this.spendFail(wp) : []]);
-            if (!fp.length && mp && mp.series && mp.series.length > 1) x.ghost = mp.series.map(p => p.value);
-          }
-          x.ghostLabel = 'The 7 days before';
-          x.chartNote = 'Last 7 days by day' + (this.win.to === this.today ? ', before today' : '') + (x.ghost ? ', dashed: the 7 days before' : '');
-          /* the day view's compare line and chip: the newest whole day in the 7 (yesterday on today), never a part day
-             against a whole one */
-          const last = [...m7.series].reverse().find(p => p.value != null);
-          if (last && x.cmp == null && this.win.to === this.today) {
-            x.cmp = `Yesterday ${shownNum(last.value, m.format, m.currency)}`;
-            /* a rate (AOV, MER, CAC) can be held against yesterday's whole day; a count so far cannot */
-            if (x.chip === undefined && RATE_KEYS.includes(key) && m.value != null && last.value) {
-              const better = (CATALOG[key] || {}).better;
-              x.chip = deltaChip({ value: m.value, prev: last.value, good: better == null ? null : better !== 'down', label: 'vs yesterday' });
-            }
-          }
-        }
-      }
+      Object.assign(x, await this.trendFor(key, m));
       const el = this.tileView(key, shown, size, x);
-      if (key === 'ad_spend' && m.breakdown && m.breakdown.rows.length > 1) {
+      if (key === 'ad_spend' && m.breakdown && m.breakdown.rows.length > 1 && (!opt.shape || opt.shape === 'split')) {
         el.append(splitBar({ rows: m.breakdown.rows.map(r => ({ id: r.id === 'extra' ? 'other' : r.id, label: r.label, value: r.value })), format: 'money', label: 'Ad spend by source', legend: false }));
       }
       return el;
-    }, (CATALOG[key] || {}).label || key);
+    }, opt.title || (CATALOG[key] || {}).label || key);
   }
-  /** One tile anatomy (mockup D): logo, name, change chip; the whole number; the compare line; a small chart with the
-      compare period dashed and the goal as a hairline (hover and arrows read each point); the source line. A number
-      under its goal says "under goal" in words and drops the brand fill. */
+  /** The tile's trend line and, where the trend sets it, its change chip and compare line:
+      -> { series, ghost, ghostLabel, chartNote, chip?, cmp? } (series empty when there is nothing to draw). */
+  async trendFor(key, m) {
+    const x = {};
+    const oneDay = this.win.from === this.win.to;
+    const day = this.win.to, isToday = day === this.today;
+    const better = (CATALOG[key] || {}).better;
+    const good = better == null ? null : better !== 'down';
+    const kind = HD.trendKind({ key, oneDay, grain: this.grainInfo().grain });
+    if (kind === 'hour') {
+      const pair = await this.dayPair(day);
+      const cmpLabel = pair && pair.c ? (isToday ? cmpWord(pair.kind) : dayName(pair.cd)) : '';
+      const ht = pair ? HD.hourTrend(key, pair, { value: key === 'store_mer' ? m.value : null, isToday, dayLabel: dayName(day), cmpLabel }) : null;
+      if (ht) {
+        x.series = ht.series; x.ghost = ht.ghost; x.ghostLabel = isToday ? cmpLabel.replace(/^s/, 'S') : cmpLabel; x.chartNote = ht.caption; x.hourly = true;
+        /* today: the same completed hours on both days; a closed day keeps the metric's own compare (same read as the number) */
+        if (ht.change && ht.change.deltaPct != null && (isToday || !(m.compare && m.compare.deltaPct != null))) {
+          x.chip = deltaChip({ change: ht.change.deltaPct, good, label: isToday ? cmpLabel : 'vs ' + cmpLabel });
+          const w = isToday ? cmpLabel : cmpLabel;
+          x.cmp = `${w[0].toUpperCase() + w.slice(1)} ${shownNum(ht.change.then, m.format)}`;
+        }
+        return x;
+      }
+    }
+    if (!oneDay && m.series && m.series.length > 1) {
+      /* the tile follows the page grain: a week or month of a sum is the bucket's sum, of a ratio its parts' sums
+         (bucketRatio), never a mean of daily ratios; a ratio with no parts by day stays by day and says so */
+      const g = this.grainInfo().grain, cw = m.compare && m.compare.window;
+      const wk = kind === 'grain' ? HD.tileBuckets(m, g, this.win, cw) : null;
+      if (wk && wk.series.length > 1) {
+        x.series = wk.series; x.ghost = wk.ghost;
+        x.chartNote = grainLabel(g).replace(/^b/, 'B') + (x.ghost && m.compare ? ' · dashed: ' + m.compare.window.label.toLowerCase() : '');
+      } else {
+        x.series = m.series;
+        x.ghost = m.compareSeries && m.compareSeries.length ? m.compareSeries.map(p => p.value) : null;
+        x.chartNote = 'By day' + (x.ghost && m.compare ? ' · dashed: ' + m.compare.window.label.toLowerCase() : '');
+      }
+      /* the read carried no compare days (New customer MER, CAC): read the compare window as its own window, same grain */
+      if (!x.ghost && cw && cw.from && cw.to) {
+        const wc = windowFor(this.b, { preset: 'custom', from: cw.from, to: cw.to });
+        const [mc, fc] = await Promise.all([this.metric(key, wc, { compare: 'none', goal: false, breakdown: false }).catch(() => null), SPEND_KEYS.includes(key) ? this.spendFail(wc) : []]);
+        if (!fc.length && mc && mc.series && mc.series.length > 1) {
+          const cb = wk && wk.series.length > 1 ? HD.tileBuckets(mc, g, wc, null) : null;
+          const vals = cb ? cb.series.map(p => p.value) : mc.series.map(p => p.value);
+          if (vals.some(v => v != null)) {
+            x.ghost = x.series.map((_, i) => (vals[i] != null ? vals[i] : null));
+            x.chartNote += ' · dashed: ' + m.compare.window.label.toLowerCase();
+          }
+        }
+      }
+      return x;
+    }
+    if (oneDay) {
+      /* one day and no hourly read: the last 7 whole days by day, the 7 before them dashed, and the caption says so */
+      const end = isToday ? addDays(this.today, -1) : day;
+      const w7 = windowFor(this.b, { preset: 'custom', from: addDays(end, -6), to: end });
+      const [m7, f7] = await Promise.all([this.metric(key, w7, { compare: 'prev', goal: false, breakdown: false }).catch(() => null), SPEND_KEYS.includes(key) ? this.spendFail(w7) : []]);
+      /* a platform's spend missing from these days would draw false points (a $1.84 CAC): no chart, said in the foot */
+      if (f7.length) { x.chartNote = `${HD.LAST7_CAPTION}: ${f7.join(' and ')} spend did not load`; return x; }
+      if (m7 && m7.series && m7.series.length > 1) {
+        x.series = m7.series;
+        x.ghost = m7.compareSeries && m7.compareSeries.length ? m7.compareSeries.map(p => p.value) : null;
+        if (!x.ghost) {
+          /* the read's prev block carries no days: read the 7 days before as their own window (same grain) */
+          const wp = windowFor(this.b, { preset: 'custom', from: addDays(end, -13), to: addDays(end, -7) });
+          const [mp, fp] = await Promise.all([this.metric(key, wp, { compare: 'none', goal: false, breakdown: false }).catch(() => null), SPEND_KEYS.includes(key) ? this.spendFail(wp) : []]);
+          if (!fp.length && mp && mp.series && mp.series.length > 1) x.ghost = mp.series.map(p => p.value);
+        }
+        x.ghostLabel = 'The 7 days before';
+        x.chartNote = HD.LAST7_CAPTION + (x.ghost ? ' · dashed: the 7 days before' : '');
+        x.last7 = true;
+        /* the day view's compare line and chip on today: the newest whole day in the 7 (yesterday), never a part day
+           against a whole one; a count so far has no honest whole day compare */
+        const last = [...m7.series].reverse().find(p => p.value != null);
+        if (last && isToday) {
+          x.cmp = `Yesterday ${shownNum(last.value, m.format, m.currency)}${RATE_KEYS.includes(key) ? '' : ', whole day'}`;
+          if (RATE_KEYS.includes(key) && m.value != null && last.value) x.chip = deltaChip({ value: m.value, prev: last.value, good, label: 'vs yesterday' });
+        }
+      }
+    }
+    return x;
+  }
+  /** Tile view (mockup D): logo, name, change chip; the whole number; the compare line; the trend (a small line at
+      Small and Medium; at Large and Wide a full chart with axes, the compare line dashed and hover); the source line.
+      A number under its goal says "under goal" in words and drops the brand fill. */
   tileView(key, m, size, x = {}) {
     const st = m.state || 'ok';
     const better = (CATALOG[key] || {}).better;
@@ -367,40 +386,60 @@ class HomePage {
     if (x.cmp == null && m.compareNote && /by the hour/i.test(m.compareNote)) x.cmp = '';
     const cmp = x.cmp != null ? x.cmp : live && m.compare && m.compare.value != null ? `${m.compare.window.label} ${shownNum(m.compare.value, m.format, m.currency)}` : live && m.compareNote ? m.compareNote : '';
     const series = (x.series || []).filter(p => p && p.value != null);
-    const chart = live && series.length > 1 ? h('div', { class: 'ht-c' }, spark(series.map(p => p.value), {
-      labels: series.map(p => (p.tip ? p.tip : /^\d{4}-\d{2}-\d{2}$/.test(p.date) ? HD.weekday(p.date) + ', ' + HD.monthDay(p.date) : p.date)), ghost: x.ghost || null, ghostLabel: x.ghostLabel || (m.compare ? m.compare.window.label : 'Compare'),
-      ...(goal != null && m.format !== 'money' ? { goal, goalLabel: 'Goal ' + shownNum(goal, m.format) } : x.be != null ? { goal: x.be, goalLabel: 'Break-even ' + shownNum(x.be, m.format) } : {}),
-      format: m.format, width: 280, height: 52, label: m.label + (x.chartNote ? ', ' + x.chartNote.toLowerCase() : '') })) : null;
+    const chart = live && series.length > 1 ? h('div', { class: 'ht-c' + (size === 'l' || size === 'wide' ? ' big' : '') }, this.trendChart(m, x, series, size, goal)) : null;
     const foot = x.foot || [srcText(m.source), x.chartNote || (m.window && m.window.dates)].filter(Boolean).join(' · ');
-    return h('div', { class: 'ht' + (status === 'under' ? ' miss' : '') + (st === 'error' ? ' err' : ''), dataset: { key } }, head, val,
-      h('p', { class: 'ht-cmp num', title: cmp || null }, cmp || ' '), chart, h('p', { class: 'ht-f', title: foot }, foot));
+    return h('div', { class: 'ht' + (status === 'under' ? ' miss' : '') + (st === 'error' ? ' err' : '') + (size === 'l' || size === 'wide' ? ' ht-big' : ''), dataset: { key, trend: x.hourly ? 'hour' : x.last7 ? 'last7' : series.length ? 'grain' : 'none' } }, head, val,
+      h('p', { class: 'ht-cmp num', title: cmp || null }, cmp || ' '), chart, h('p', { class: 'ht-f', title: foot }, foot));
+  }
+  /** The trend itself: a small line (Small, Medium), or at Large and Wide the same points as a full chart with axes,
+      the compare dashed and hover; a custom tile's Bars shape draws bars of the same points. */
+  trendChart(m, x, series, size, goal) {
+    const tips = series.map(p => (p.tip ? p.tip : /^\d{4}-\d{2}-\d{2}$/.test(p.date) ? HD.weekday(p.date) + ', ' + HD.monthDay(p.date) : p.date));
+    const mark = goal != null && m.format !== 'money' ? { value: goal, label: 'Goal ' + shownNum(goal, m.format), kind: 'go' } : x.be != null ? { value: x.be, label: 'Break-even ' + shownNum(x.be, m.format), kind: 'be' } : null;
+    const ghostLabel = x.ghostLabel || (m.compare ? m.compare.window.label : 'Compare');
+    const big = size === 'l' || size === 'wide' || x.shape === 'line';
+    const label = m.label + (x.chartNote ? ', ' + x.chartNote.toLowerCase() : '');
+    const tick = (p, i) => (x.hourly ? String(p.label).replace(':00', '').replace(' ', '').replace('AM', 'a').replace('PM', 'p') : pointName(p.date || p.label));
+    if (x.shape === 'bars') {
+      return barsChart({ series: series.map(p => ({ label: p.date, date: p.date, value: p.value })), compare: x.ghost ? x.ghost.slice(0, series.length) : null, compareLabel: ghostLabel, format: m.format, height: big ? 180 : 120, width: size === 'wide' ? 920 : 560,
+        marks: mark ? [mark] : null, tick, tipLabel: (p, i) => tips[i], title: label });
+    }
+    if (big) {
+      const pts = series.map((p, i) => ({ label: p.date, value: p.value, tip: tips[i] }));
+      const cmp = x.ghost ? x.ghost.slice(0, series.length).map((v, i) => ({ label: pts[i] ? pts[i].label : '', value: v })) : null;
+      return lineArea({ series: pts, compare: cmp, format: m.format, height: size === 'wide' ? 220 : 190, width: size === 'wide' ? 1100 : 560, marks: mark ? [mark] : null, yTicks: 2.5,
+        tick: (p, i) => tick(p, i), tipLabel: (p, i) => (pts[i] ? pts[i].tip : p.label), seriesLabel: x.hourly ? (this.win.to === this.today ? 'Today' : dayName(this.win.to)) : x.last7 ? 'Last 7 days' : (m.window && m.window.dates) || 'This period', compareLabel: ghostLabel, title: label });
+    }
+    return spark(series.map(p => p.value), {
+      labels: tips, ghost: x.ghost || null, ghostLabel,
+      ...(mark ? { goal: mark.value, goalLabel: mark.label } : {}),
+      format: m.format, width: 280, height: 52, label });
   }
   oneDay() { return this.win.from === this.win.to && this.win.to === this.today; }
-  /** Today and the compare day by the hour, read once (the hero, the tiles and the panel share it). */
-  hourPair() {
-    if (!this._hp) this._hp = (async () => {
-      const kind = this.opts.compare && this.opts.compare !== 'none' ? this.opts.compare : null;
-      const cd = HD.compareDay(this.today, kind);
-      const [d, c] = await Promise.all([HD.dayHours(this.b, this.today), cd ? HD.dayHours(this.b, cd) : Promise.resolve(null)]);
-      if (!d.sales) return null;
-      return { d, c, kind, through: d.now };
-    })().catch(() => null);
-    return this._hp;
+  /** A day and its compare day by the hour, read once per day (the hero, the tiles and the panel share the reads).
+      The compare day follows the picker; with no compare picked a tile still dashes the day before. */
+  dayPair(day) {
+    this._dp = this._dp || new Map();
+    if (!this._dp.has(day)) this._dp.set(day, (async () => {
+      const kind = this.opts.compare && this.opts.compare !== 'none' ? this.opts.compare : 'previous';
+      const cd = HD.compareDay(day, kind);
+      const [d, c] = await Promise.all([HD.dayHours(this.b, day), cd ? HD.dayHours(this.b, cd) : Promise.resolve(null)]);
+      if (!d || !d.sales) return null;
+      return { d, c: c && c.sales ? c : null, cd, kind, through: day === this.today && d.now != null ? d.now : 24 };
+    })().catch(() => null));
+    return this._dp.get(day);
   }
+  hourPair() { return this.dayPair(this.today); }
   customTile(t, size) {
+    /* a custom tile is a KPI tile with its own name and shape: number, line and bars all carry the number, the change
+       and the trend; split adds the source split under it (spark is the plain tile) */
+    if (t.shape !== 'split' || t.key === 'ad_spend') return this.metricTile(t.key, size, { title: t.title || null, shape: t.shape === 'number' || t.shape === 'spark' ? null : t.shape });
     return slot('tile', async () => {
       const m = await this.metric(t.key);
       const title = t.title || m.label;
-      const headEl = h('div', { class: 'hm-ct-h' }, logo(m.source && m.source.id, 14), h('span', null, title), h('span', { class: 'sp' }), m.compare ? deltaChip({ change: m.compare.deltaPct, good: m.compare.better == null ? null : (CATALOG[t.key] || {}).better !== 'down' }) : null);
-      const big = h('div', { class: 'hm-ct-v' }, m.value != null ? bigNumber({ value: m.value, format: m.format, cur: m.currency, size: 'tile', label: title }) : valueOf(m));
-      const foot = h('p', { class: 'hm-ct-f' }, [srcText(shownSource(m)), m.window && m.window.dates].filter(Boolean).join(' · '));
-      const series = (m.series || []).map(p => ({ label: p.date, value: p.value }));
-      let body = null;
-      if (t.shape === 'spark') return metricCard({ ...m, label: title }, { spark: true, onOpen: () => this.openMetric(t.key) });
-      if (t.shape === 'bars') body = series.length ? barsChart({ series, format: m.format, height: 120, title: title + ' by day' }) : notConnected('No daily numbers for this window');
-      if (t.shape === 'line') body = series.length ? lineArea({ series, compare: m.compareSeries ? m.compareSeries.map(p => ({ label: p.date, value: p.value })) : null, format: m.format, height: 140, title, compareLabel: m.compare ? m.compare.window.dates : 'Compare' }) : notConnected('No daily numbers for this window');
-      if (t.shape === 'split') body = m.breakdown && m.breakdown.kind === 'sum' ? splitBar({ rows: m.breakdown.rows.filter(r => !r.negative).map(r => ({ id: r.id, label: r.label, value: r.value })), format: m.format, label: title }) : notConnected('This data point has no split');
-      return h('div', { class: 'hm-ct' }, headEl, big, body, foot);
+      const inner = await this.metricTile(t.key, size, { title });
+      const split = m.breakdown && m.breakdown.kind === 'sum' ? splitBar({ rows: m.breakdown.rows.filter(r => !r.negative).map(r => ({ id: r.id, label: r.label, value: r.value })), format: m.format, label: title }) : notConnected('This data point has no split');
+      return h('div', { class: 'hm-ct' }, inner, split);
     }, t.title || t.key);
   }
 
@@ -565,7 +604,7 @@ class HomePage {
     inner.replaceChildren(...[left, right, phone ? h('div', { class: 'hm-tail' }, statsEl, chipsEl) : null].filter(Boolean));
   }
 
-  /* ---------- one day: by hour (dots on a desktop, bars on a phone) ---------- */
+  /* ---------- one day: by hour (bars with the running MER line on a desktop, plain bars on a phone) ---------- */
   async drawDay({ quiet = false } = {}) {
     const b = this.b, day = this.day, isToday = day === this.today, inner = this.heroInner, my = (this.heroRun = (this.heroRun || 0) + 1);
     const lastDay = addDays(day, -7);
@@ -636,7 +675,7 @@ class HomePage {
 
     /* right: the chart. The running MER line is rebased so it ends on the day's Store MER (store sales over each
        platform's own spend); when that number is missing the line is Triple Whale's own hourly MER and says so. */
-    /* the dot chart writes its marks as `${v}x`: a number that prints itself with 2 decimals keeps "2.50x" while the
+    /* the hourly chart writes its marks as `${v}x`: a number that prints itself with 2 decimals keeps "2.50x" while the
        chart still does its sums on the value (kit fix listed in needs_shared) */
     const two = v => (v == null ? null : Object.assign(new Number(+(+v).toFixed(2)), { toString() { return (+this).toFixed(2); } }));
     const goalV = two(goal && goal.value != null && goal.measure === 'store_mer' ? goal.value : null);
@@ -653,8 +692,6 @@ class HomePage {
     const viewSeg = d.sales && !this.promo ? segmented([{ id: 'hour', label: 'By hour' }, { id: 'run', label: 'Running total' }], view, id => { saveSetting('home:hourly:view', id); this.drawHero({ quiet: true }); }, { label: 'Chart view', size: 'sm' }) : null;
     if (viewSeg) viewSeg.classList.add('no-export');
     right.append(h('header', { class: 'eb-h' }, h('div', { class: 'eb-t' }, h('h2', { class: 'eb-title' }, title), h('p', { class: 'eb-meta' }, phone && !storeOff ? `by hour · Sales: ${srcText(d.source)}${d.mer ? ' · MER: ' + (rb.factor != null ? 'Store MER' : 'Triple Whale') : ''}` : meta)), h('div', { class: 'eb-r' }, viewSeg, shr)));
-    /* one dot's value comes from the day's own tallest hour, the same answer the metric panel gets for this day */
-    const dotsFor = hrs => dotValue(Math.max(0, ...(hrs || []).map(v => +v || 0)));
     const dayChart = (hrs, dd, o = {}) => {
       const dayLabel = dd === this.today ? 'Today' : dayTag(dd);
       /* phone: bars by hour drawn here so the legend names the day and only the current hour is lit (a closed day
@@ -666,7 +703,7 @@ class HomePage {
           lit: now != null ? now : -1, ticks: [0, 6, 12, 18, 23], tick: p => hourLabel(+p.key).replace(' ', ''), tipLabel: p => hourLabel(+p.key) + (now === +p.key ? ' so far' : '') });
         return { el, kind: 'bars', unit: null, grain: 'hour' };
       }
-      return grainChart({ grain: 'hour', phone, hours: hrs, unit: dotsFor(hrs), format: 'money', title: 'Sales by hour, ' + dayName(dd), dayLabel, width: 920, ...o });
+      return grainChart({ grain: 'hour', phone, hours: hrs, format: 'money', title: 'Sales by hour, ' + dayName(dd), dayLabel, width: 920, ...o });
     };
     if (storeOff) {
       right.append(h('div', { class: 'hm-nohours' }, ic('plug'), h('div', null, h('b', null, 'No store to read hourly sales from'), h('p', { class: 'muted' }, 'Hourly sales come from the store read.'))));
@@ -687,7 +724,7 @@ class HomePage {
     } else {
       const c = dayChart(d.sales, day, { lastWeek: lw.sales || null, mer: rb.mer, goal: goalV, breakEven: beV, now: isToday ? d.now : null, promo: this.promo,
         lastLabel: `${lastName}, ${HD.monthDay(lastDay)}`, showMer: lines.mer !== false, showLast: lines.last !== false, onToggle: s => saveSetting('home:hourly:lines', s) });
-      if (c.kind === 'dots') {
+      if (c.kind === 'hour') {
         if (quiet && c.svg) c.svg.classList.remove('enter');
         /* a click on an hour opens the panel on that hour */
         c.svg.style.cursor = 'pointer';
@@ -695,10 +732,10 @@ class HomePage {
         c.el.querySelector('.chwrap').addEventListener('keydown', e => { if (e.key !== 'Enter') return; const on = c.svg.querySelector('.hc-col.on'); if (on) this.openMetric('store_sales', { hour: +on.dataset.i, day }); });
       }
       right.append(c.el);
-      const foot = [merNow != null && c.kind === 'dots' ? `${merName} at ${isToday ? 'Now' : 'the end of the day'} ${ratio(merNow)}` : null,
-        rb.factor == null && d.mer && c.kind === 'dots' ? 'Store MER is not ready for this day, so the line is Triple Whale’s own' : null,
+      const foot = [merNow != null && c.kind === 'hour' ? `${merName} at ${isToday ? 'Now' : 'the end of the day'} ${ratio(merNow)}` : null,
+        rb.factor == null && d.mer && c.kind === 'hour' ? 'Store MER is not ready for this day, so the line is Triple Whale’s own' : null,
         goal && goal.value != null && goal.rung === 'brand' ? goalName(goal.name) : null,
-        beV || c.kind !== 'dots' ? null : 'No break-even set'].filter(Boolean);
+        beV || c.kind !== 'hour' ? null : 'No break-even set'].filter(Boolean);
       if (foot.length) right.append(h('p', { class: 'hm-fn' }, foot.join(' · ')));
     }
     inner.replaceChildren(...[left, right, phone ? h('div', { class: 'hm-tail' }, statsEl, chipsEl) : null].filter(Boolean));

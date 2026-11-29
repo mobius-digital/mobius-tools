@@ -1,5 +1,45 @@
 # v6 status
 
+## 2026-11-29: Batch 1b, dots off and a trend on every tile (decided A and B)
+
+Fixed:
+- A. Dots off in the app. Every single day hourly chart (Home hero, metric panel, Ads one day, gallery hero, the
+  design sheet) draws SOLID BARS: the same ember ramp, a soft glow layer behind the bars, the running MER line, the
+  compare day dashed, the same hover and keys, and a normal $ axis with 2 or 3 round ticks. The legend names the day
+  ("Sat, Nov 28", "Today"); "1 dot = $X" is gone. kit/ember.js: hourlyChart draws bars unless `promo: true`;
+  the dot pillars live only in the promo render (#/design?promo=1). The SVG text comes from the new pure
+  `hourlyMarkup(o)` (node tests read it). grainChart('hour') returns kind 'hour' (was 'dots') and style 'bars' or
+  'dots'. Dead dot code removed: dotUnit, every page's dotValue call (Home, metric panel, Ads Meta today and one day),
+  the design sheet's Dot ladder block (now a sample hourly bar chart). dotValue and DOT_LADDER stay for the promo.
+- B. Every Home KPI tile shows the number, the change against the compare, and a trend line. More than one day: the
+  trend is at the page grain (day, week, month; rates from their parts). One day (Today, Yesterday, any day): store
+  sales, ad spend and Store MER trend BY HOUR (sales and spend as a running total, Store MER as the running MER);
+  Today runs to the hour in progress with the compare day's same hours dashed (yesterday by default, the picker's day
+  when set), a closed day shows all 24 hours with its compare day dashed. Any other metric falls back to the last 7
+  days by day and its caption says "Last 7 days, by day". Large and Wide draw the same trend as a full chart (lineArea:
+  axes, the compare dashed, hover and keys, goal or break-even line). Custom tiles go through the same tile (number
+  and spark as the plain tile, Line as the full chart, Bars as bars of the same points, Split adds the source split).
+  The big designed cards keep their own layouts. Code: homedata `trendKind`, `hourTrend`, `HOURLY_KEYS`,
+  `LAST7_CAPTION`; Home `trendFor`, `trendChart`, `dayPair` (one read per day, shared with the hero). The old
+  `hourlyFor` is gone. Gallery Home group: new "Tiles on one day" item (real hourly reads on Yesterday).
+- Test: tests/tiletrend.mjs (bars not dots outside promo, 2 or 3 money ticks, promo keeps dots, no page picks a dot
+  value, hourly vs last 7 days vs grain, today cut at the current hour with the same hours dashed, a closed day).
+
+Verified: all tests (public.mjs and readonly.mjs only their known mockups/a-d failure; tiletrend.mjs new, 8 pass);
+real data on Bonk Golf (Today, Yesterday, 7 days, 90 days), sample mode light, dark and light, 1440 and 390, the promo
+render still dots; no page errors beyond the proxy's known 502/500 on reads past its size cut; no sideways scroll.
+Screens retaken in screens/v6/batch1b/final/: home-1440-dark, home-1440-light, home-7d-1440-dark, home-90d-1440-dark,
+home-390-dark, home-today-1440-dark (new), home-customize-1440-dark (Today, an Ad spend tile at Large: the hourly
+full chart), metric-1440-dark, metric-390-dark, ads-meta-1440-dark, hover-tooltip-1440-dark, and the gallery on real
+data: gallery-<group> for every group, gallery-themes, gallery-customers-light.
+
+Still open:
+- The default Home layout has no Ad spend, Store MER or New customers tile (the hero and the cards carry them), so the
+  hourly tile trend shows only once someone adds one. Adding two small tiles would leave a half row; Cole to say.
+- Orders and New customers on Today have no change chip: no hourly read of them, and a part day against yesterday's
+  whole day would mislead. They show "Yesterday 201" and the last 7 days.
+- The phone hero on a closed day still draws the kit's plain bars (no MER line), muted, as before.
+
 ## 2026-11-29: Batch 1b, three decided fixes (store sales scope, mark names, tile grain)
 
 Fixed:

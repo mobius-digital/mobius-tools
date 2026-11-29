@@ -144,3 +144,51 @@ export function sourceText(s) {
   return name + ', ' + (proper ? note : note.charAt(0).toLowerCase() + note.slice(1));
 }
 
+
+/* ======================= tile trends (Cole 11-29, like Triple Whale) ======================= */
+
+/** The metrics with an hourly read: the live and stored day carry store sales and ad spend by hour, so these two
+    and their ratio (Store MER) trend by the hour on a one day range. Every other metric has no hourly read. */
+export const HOURLY_KEYS = ['store_sales', 'ad_spend', 'store_mer'];
+const HOUR_NAME = n => (n === 0 ? '12 AM' : n < 12 ? n + ' AM' : n === 12 ? '12 PM' : (n - 12) + ' PM');
+
+/** What a tile's trend line is: 'hour' (one day, a metric read by the hour), 'last7' (one day, no hourly read: the
+    last 7 days by day, said in the caption), 'grain' (a week or month page grain: buckets), 'day' (by day). */
+export function trendKind({ key, oneDay, grain }) {
+  if (oneDay) return HOURLY_KEYS.includes(key) ? 'hour' : 'last7';
+  return grain === 'week' || grain === 'month' ? 'grain' : 'day';
+}
+
+/** A tile's trend by the hour for one day. pair = { d, c, through, kind } (dayHours of the day and of its compare
+    day; through = the hours to compare, d.now on today, 24 on a closed day). Sums run as a running total by the
+    end of each hour, Store MER as the running MER (rebased onto the day's store MER when `value` is given). The
+    compare day is dashed over the SAME hours (cut at the current hour on today).
+    -> { series: [{ date, value, tip }], ghost: [values] | null, change, caption } or null */
+export function hourTrend(key, pair, { value = null, isToday = false, dayLabel = '', cmpLabel = '' } = {}) {
+  if (!pair || !pair.d || !HOURLY_KEYS.includes(key)) return null;
+  const { d, c } = pair;
+  const through = pair.through != null ? pair.through : isToday && d.now != null ? d.now : 24;
+  const upto = isToday && d.now != null ? d.now + 1 : 24;
+  let cur, then, change = null;
+  if (key === 'store_mer') {
+    cur = d.mer ? (value != null ? rebaseMer(d.mer, value).mer : d.mer) : null;
+    then = c && c.mer ? c.mer : null;
+    change = c && c.sales ? sameHoursChange({ now: d.sales, then: c.sales, den: d.spend, denThen: c.spend, through }) : null;
+  } else {
+    const f = key === 'store_sales' ? 'sales' : 'spend';
+    cur = cumulative(d[f]);
+    then = c && c[f] ? cumulative(c[f]) : null;
+    change = c && c[f] ? sameHoursChange({ now: d[f], then: c[f], through }) : null;
+  }
+  if (!Array.isArray(cur)) return null;
+  const series = cur.slice(0, upto).map((v, i) => (v == null ? null : { date: HOUR_NAME(i), value: v, tip: HOUR_NAME(i) + (isToday && i === d.now ? ' so far' : '') })).filter(Boolean);
+  if (series.length < 2) return null;
+  /* the compare day over the same hours only: today cuts it at the hour in progress */
+  const ghost = then ? then.slice(0, upto).map(v => (v == null ? null : v)) : null;
+  const what = key === 'store_mer' ? 'running MER' : 'running total';
+  const caption = 'By hour, ' + (isToday ? 'today' : dayLabel || 'this day') + ', ' + what + (ghost && cmpLabel ? ' · dashed: ' + cmpLabel : '');
+  return { series, ghost: ghost && ghost.some(v => v != null) ? ghost : null, change, caption };
+}
+
+/** The caption a one day tile with no hourly read carries (it falls back to the last 7 days by day). */
+export const LAST7_CAPTION = 'Last 7 days, by day';

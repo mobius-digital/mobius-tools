@@ -1,5 +1,5 @@
 /* Ads page: parts every platform tab shares (KPI strip, health line, page address, the empty platform state). */
-import { h, svgNode, tooltip, ic, spark, numText, bigNumber, goalStatus, miniBullet, grainChart, dotValue, dayTag, pointName, skeleton, swap, lastLoadedChart } from '../../kit.js';
+import { h, svgNode, tooltip, ic, spark, numText, bigNumber, goalStatus, miniBullet, grainChart, dayTag, pointName, skeleton, swap, lastLoadedChart } from '../../kit.js';
 import { dayHours } from '../../metrics.js';
 import { block, notConnected } from '../../kit.js';
 import { fmtValue, relativeTime, NONE } from '../../fmt.js';
@@ -131,7 +131,7 @@ export function hintAbove(tableEl) {
 }
 
 /** One day on an Ads tab (Cole fix 4): the chart is by hour, like Home and the panel. No platform reads spend by hour
-    for a closed day, so the dots are the store's sales by hour (the same dot value Home draws for the day) and the
+    for a closed day, so the bars are the store's sales by hour (the same chart Home draws for the day) and the
     platform's spend for the day rides in the legend line. No goal band: a day total has no hourly shape to judge.
     -> { el, range } ; range is the subtitle text. onRange(text) fires once the hours load. */
 export function dayHourChart({ brand, date, platform = 'Meta', spend = null, cur, width = 1000, onRange } = {}) {
@@ -142,7 +142,7 @@ export function dayHourChart({ brand, date, platform = 'Meta', spend = null, cur
   const draw = (x, dd) => {
     const hrs = x.sales.slice(0, 24);
     const now = x.now != null ? x.now : null;
-    const c = grainChart({ grain: 'hour', phone: isPhone, hours: hrs, unit: dotValue(Math.max(0, ...hrs.map(v => +v || 0))), now, format: 'money',
+    const c = grainChart({ grain: 'hour', phone: isPhone, hours: hrs, now, format: 'money',
       title: 'Store sales by hour, ' + pointName(dd), dayLabel: x.today ? 'Today' : dayTag(dd), width: isPhone ? Math.max(300, innerWidth - 40) : width });
     return c.el;
   };

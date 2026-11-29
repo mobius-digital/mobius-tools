@@ -286,4 +286,8 @@ export const HOME_CSS = `
 .hm-src-desk .tbl th, .hm-src-desk .tbl td { padding: 0 8px; }
 .hm-src-desk .tbl .stick { padding-left: var(--sp-5); }
 .hm-src-desk .hm-roas { gap: 4px; }
+/* a tile made Large or Wide: the same trend as a full chart (axes, the compare dashed, hover) */
+.ht-c.big { margin-top: 6px; min-width: 0; }
+.ht-c.big .labox, .ht-c.big .chwrap { width: 100%; }
+.ht-c.big .ch-legend { margin-bottom: 6px; }
 `;

@@ -1,7 +1,7 @@
 /* Ember chart primitives (mockup D). Inline SVG, tabular numbers, tooltips on hover AND keyboard focus (the chart
    is one tab stop; Left and Right move through the points). Marks are facts only: goal, break-even, Now.
    Pages hand these the numbers the metrics layer returned; nothing here works a number out beyond placing it.
-     hourlyChart(o)  dot pillars by hour, last-week step line, running MER line, goal / break-even / Now, toggles, promo
+     hourlyChart(o)  solid bars by hour (dot pillars only in the promo render), last-week step line, running MER line, goal / break-even / Now, toggles, promo
      lineArea(o)     line with a soft area and a compare ghost
      barsChart(o)    one bar per point, the last (or a picked one) lit
      spark(values, o)  tiny line, optional ghost and goal
@@ -78,13 +78,7 @@ export function niceStep(v) {
   const p = 10 ** Math.floor(Math.log10(v)), m = v / p;
   return (m <= 1 ? 1 : m <= 2 ? 2 : m <= 2.5 ? 2.5 : m <= 5 ? 5 : 10) * p;
 }
-/** The value one dot stands for so the tallest column fits in `rows` dots: 10, 25, 50, 100, 250, ... */
-export function dotUnit(max, rows = 26) {
-  const steps = [1, 2, 5, 10, 25, 50, 100, 250, 500, 1000, 2500, 5000, 10000, 25000, 50000, 100000];
-  return steps.find(s => max / s <= rows) || steps[steps.length - 1];
-}
-
-/** The dot ladder (Cole fix 5): one dot is $10, 25, 50, 100, 250, 500, 1K, 2.5K, 5K or 10K. */
+/** The dot ladder (the promo render only, #/design?promo=1): one dot is $10, 25, 50, 100, 250, 500, 1K, 2.5K, 5K or 10K. */
 export const DOT_LADDER = [10, 25, 50, 100, 250, 500, 1000, 2500, 5000, 10000];
 /** dotValue(maxHour): the value of one dot so the day's tallest hour is 15 to 25 dots, closest to 20 when several
     fit. When none fits (a very small or very large day) the step whose count is nearest 20 wins. Home and the metric
@@ -139,50 +133,80 @@ const legendItem = (cls, text, toggle) => {
   return b;
 };
 
-/** hourlyChart({ hours, lastWeek, mer, goal, breakEven, now, unit, format, title, lastLabel, showMer, showLast, promo, onToggle })
-    hours: 24 values (null for hours not reached); lastWeek: 24 values for the compare day (step line); mer: 24 running
-    MER values (null where it means nothing, e.g. before the ads ramp); goal / breakEven: MER marks (right axis);
-    now: the current hour (the lit column), or null for a closed day. unit: the value of one dot (auto when absent).
-    The two lines can be switched off from the legend; promo: everything on and the glow up (marketing renders).
-    Returns { el, setLines({ mer, last }) }. */
-export function hourlyChart(o = {}) {
-  const uid = nextId('hc');
+/** hourlyChart({ hours, lastWeek, mer, goal, breakEven, now, format, title, dayLabel, lastLabel, showMer, showLast, promo, onToggle })
+    hours: 24 values (null for hours not reached); lastWeek: 24 values for the compare day (dashed step line); mer: 24
+    running MER values (null where it means nothing, e.g. before the ads ramp); goal / breakEven: MER marks (right
+    axis); now: the current hour (the lit column), or null for a closed day.
+    In the app every hour is a SOLID BAR in the ember color with a soft glow, on a $ axis with 2 or 3 round ticks
+    (Cole 11-29: dots off). promo: true is the marketing render only (#/design?promo=1): dot pillars (one dot =
+    dotValue of the tallest hour, `unit` to force it), every line on, glow up.
+    The two lines can be switched off from the legend.
+    Returns { el, svg, style: 'bars' | 'dots', unit (promo only), setLines({ mer, last }) }. */
+/** hourlyMarkup(o, uid): the SVG text hourlyChart draws (no DOM, so node tests read it): bars in the app, dot pillars
+    only with promo. -> { svg, hours, last, mer, promo, nowH, cx, W, unit } */
+export function hourlyMarkup(o = {}, uid = 'hc0') {
   const hours = (o.hours || []).slice(0, 24); while (hours.length < 24) hours.push(null);
   const last = o.lastWeek || null, mer = o.mer || null;
   const promo = !!o.promo;
-  let showMer = promo || o.showMer !== false, showLast = promo || o.showLast !== false;
-  /* one dot's value comes from the day's own tallest hour (dotValue); the compare line may run taller and is clipped */
   const dayMax = Math.max(0, ...hours.map(v => +v || 0));
-  const unit = o.unit || dotValue(dayMax);
-  const allMax = Math.max(1, dayMax, ...(last || []).map(v => +v || 0));
-  const rows = o.rows || Math.max(16, Math.min(34, Math.ceil(allMax / unit) + 1));
-  /* the plot keeps one height (264px at 24 rows of 11px): more rows make smaller dots, never a taller chart */
-  const pitch = o.pitch || Math.min(16, 264 / rows), r = o.dot || Math.min(3.8, pitch * 0.35);
+  const allMax = Math.max(1e-9, dayMax, ...(last || []).map(v => +v || 0));
   const W = o.width || 920, padL = 44, padR = mer ? 44 : 14, padT = 26, padB = 24;
-  const plotW = W - padL - padR, colW = plotW / 24, plotH = rows * pitch, H = padT + plotH + padB, base = padT + plotH;
+  const plotW = W - padL - padR, colW = plotW / 24;
+  /* promo: dot pillars (the day's own tallest hour picks one dot; the compare line may run taller and is clipped).
+     app: bars on a round $ axis, 2 or 3 ticks, the top tick at or above the tallest hour and the compare line */
+  let unit = null, rows = 0, pitch = 0, r = 0, plotH, top = 0;
+  const ticks = [];
+  if (promo) {
+    unit = o.unit || dotValue(dayMax);
+    rows = o.rows || Math.max(16, Math.min(34, Math.ceil(Math.max(1, allMax) / unit) + 1));
+    pitch = o.pitch || Math.min(16, 264 / rows); r = o.dot || Math.min(3.8, pitch * 0.35);
+    plotH = rows * pitch;
+    const step = niceStep(rows * unit / 4);
+    for (let v = step; v <= rows * unit + 0.001; v += step) ticks.push(v);
+  } else {
+    plotH = o.plotH || 240;
+    let step = niceStep(allMax / 2.5);
+    if (Math.ceil(allMax / step - 1e-9) > 3) step = niceStep(allMax / 2);
+    if (Math.ceil(allMax / step - 1e-9) > 3) step = niceStep(allMax / 1.5);
+    top = Math.max(step, Math.ceil(allMax / step - 1e-9) * step);
+    for (let v = step; v <= top + 1e-9; v += step) ticks.push(v);
+  }
+  const H = padT + plotH + padB, base = padT + plotH;
   const cx = i => padL + colW * (i + 0.5);
-  const yV = v => base - (v / unit) * pitch;
+  const yV = promo ? v => base - (v / unit) * pitch : v => base - (v / (top * 1.04)) * plotH;
   /* the MER axis shares the grid: the top of the plot is merMax */
   const merMax = Math.max(4, Math.ceil(Math.max(o.goal || 0, o.breakEven || 0, ...(mer || []).filter(v => v != null)) + 0.5));
   const yM = m => base - (m / merMax) * plotH;
   const nowH = o.now == null ? -1 : o.now;
-  const step = niceStep(rows * unit / 4);
-  let s = `<svg viewBox="0 0 ${W} ${H}" class="hc-svg${promo ? ' promo' : ''}" role="img" aria-label="${esc(o.title || 'Sales by hour')}, one dot is ${esc(fmtValue(unit, o.format || 'money'))}"><defs>
+  const aria = promo ? `, one dot is ${esc(fmtValue(unit, o.format || 'money'))}` : ', bars by hour';
+  let s = `<svg viewBox="0 0 ${W} ${H}" class="hc-svg${promo ? ' promo' : ' hc-bars'}" role="img" aria-label="${esc(o.title || 'Sales by hour')}${aria}"><defs>
     <linearGradient id="${uid}g" gradientUnits="userSpaceOnUse" x1="0" y1="${base}" x2="0" y2="${padT}"><stop offset="0" style="stop-color:var(--hc-lo)"/><stop offset="1" style="stop-color:var(--hc-hi)"/></linearGradient>
-    <filter id="${uid}f" x="-20%" y="-60%" width="140%" height="220%"><feGaussianBlur stdDeviation="4"/></filter></defs>`;
-  for (let v = step; v <= rows * unit + 0.001; v += step) {
+    <filter id="${uid}f" x="-20%" y="-60%" width="140%" height="220%"><feGaussianBlur stdDeviation="4"/></filter>
+    <filter id="${uid}b" x="-40%" y="-20%" width="180%" height="140%"><feGaussianBlur stdDeviation="3.2"/></filter></defs>`;
+  if (!promo) s += `<line class="ch-base" x1="${padL - 6}" x2="${W - padR}" y1="${base + 0.5}" y2="${base + 0.5}"/>`;
+  ticks.forEach(v => {
     const y = r1(yV(v));
     s += `<line class="ch-gl" x1="${padL - 6}" x2="${W - padR}" y1="${y}" y2="${y}"/><text class="ch-ax" x="${padL - 8}" y="${y + 3.5}" text-anchor="end">${esc(fmt(v, o.format, true))}</text>`;
-  }
+  });
   if (mer) for (let m = 1; m < merMax; m++) s += `<text class="ch-ax ch-ax2 hc-m" x="${W - padR + 8}" y="${r1(yM(m)) + 3.5}">${rx(m)}</text>`;
+  /* bar mode: one soft glow layer behind the bars (the same bars, blurred), then the solid bars */
+  const bw = Math.max(2, colW * 0.64);
+  const barOf = (i, cls, extra = '') => { const v = hours[i]; if (v == null || !(v > 0)) return ''; const y = Math.min(base - 1.5, yV(v)); return `<rect class="${cls}" x="${r1(cx(i) - bw / 2)}" y="${r1(y)}" width="${r1(bw)}" height="${r1(base - y)}" rx="${r1(Math.min(4, bw / 3))}"${extra}/>`; };
+  if (!promo) { let gl = ''; for (let i = 0; i < 24; i++) gl += barOf(i, 'hc-bglow', ` fill="url(#${uid}g)"`); s += `<g class="hc-glowg" filter="url(#${uid}b)" aria-hidden="true">${gl}</g>`; }
   for (let i = 0; i < 24; i++) {
-    const n = hours[i] == null ? 0 : Math.max(hours[i] > 0 ? 1 : 0, Math.round(hours[i] / unit));
     const cur = i === nowH;
     let g = `<g class="hc-col${cur ? ' cur' : ''}" data-i="${i}">`;
     if (cur) g += `<rect class="hc-nowbg" x="${r1(cx(i) - colW / 2 + 1)}" y="${padT - 6}" width="${r1(colW - 2)}" height="${plotH + 10}" rx="8"/>`;
-    for (let k = 0; k < rows; k++) {
-      const y = r1(base - pitch * (k + 0.5));
-      g += k < n ? `<circle class="hc-d${cur ? ' now' : ''}" style="--d:${i * 22 + k * 10}ms" fill="url(#${uid}g)" cx="${r1(cx(i))}" cy="${y}" r="${r}"/>` : `<circle class="hc-off" cx="${r1(cx(i))}" cy="${y}" r="${r1(r * 0.6)}"/>`;
+    if (promo) {
+      const n = hours[i] == null ? 0 : Math.max(hours[i] > 0 ? 1 : 0, Math.round(hours[i] / unit));
+      for (let k = 0; k < rows; k++) {
+        const y = r1(base - pitch * (k + 0.5));
+        g += k < n ? `<circle class="hc-d${cur ? ' now' : ''}" style="--d:${i * 22 + k * 10}ms" fill="url(#${uid}g)" cx="${r1(cx(i))}" cy="${y}" r="${r}"/>` : `<circle class="hc-off" cx="${r1(cx(i))}" cy="${y}" r="${r1(r * 0.6)}"/>`;
+      }
+    } else {
+      /* an invisible column so a click anywhere over the hour lands on it */
+      g += `<rect class="hc-hit" x="${r1(cx(i) - colW / 2)}" y="${padT}" width="${r1(colW)}" height="${plotH}"/>`;
+      g += barOf(i, 'hc-b' + (cur ? ' now' : ''), ` style="--d:${i * 18}ms" fill="url(#${uid}g)"`);
     }
     s += g + '</g>';
   }
@@ -206,7 +230,12 @@ export function hourlyChart(o = {}) {
   for (let i = 0; i < 24; i += 3) if (Math.abs(i - nowH) >= 1) s += `<text class="ch-ax" x="${r1(cx(i))}" y="${H - 6}" text-anchor="middle">${hourTick(i)}</text>`;
   if (nowH >= 0) s += `<text class="ch-ax hc-now" x="${r1(cx(nowH))}" y="${H - 6}" text-anchor="middle">Now</text>`;
   s += '</svg>';
-  const svg = svgNode(s);
+  return { svg: s, hours, last, mer, promo, nowH, cx, W, unit };
+}
+export function hourlyChart(o = {}) {
+  const { svg: markup, hours, last, mer, promo, nowH, cx, W, unit } = hourlyMarkup(o, nextId('hc'));
+  let showMer = promo || o.showMer !== false, showLast = promo || o.showLast !== false;
+  const svg = svgNode(markup);
   const wrap = h('div', { class: 'chwrap hc', tabindex: '0', 'aria-label': (o.title || 'Sales by hour') + '. Use the arrow keys to read each hour.' }, svg);
   const apply = () => { svg.classList.toggle('no-mer', !showMer); svg.classList.toggle('no-last', !showLast); };
   apply();
@@ -221,14 +250,14 @@ export function hourlyChart(o = {}) {
     },
     onMove: i => { svg.querySelectorAll('.hc-col.on').forEach(c => c.classList.remove('on')); if (i >= 0) svg.querySelector(`.hc-col[data-i="${i}"]`)?.classList.add('on'); svg.classList.toggle('focus', i >= 0); } });
   const legend = h('div', { class: 'ch-legend', role: 'group', 'aria-label': 'Chart lines' },
-    legendItem('dot', `${o.dayLabel || 'Today'}, 1 dot = ${fmtValue(unit, o.format || 'money')}`),
+    promo ? legendItem('dot', `${o.dayLabel || 'Today'}, 1 dot = ${fmtValue(unit, o.format || 'money')}`) : legendItem('sq bar', o.dayLabel || 'Today'),
     last ? legendItem('step', o.lastLabel || 'Last week', promo ? null : { on: showLast, onChange: v => { showLast = v; apply(); o.onToggle && o.onToggle({ mer: showMer, last: showLast }); } }) : null,
     mer ? legendItem('line', 'Store MER, right axis', promo ? null : { on: showMer, onChange: v => { showMer = v; apply(); o.onToggle && o.onToggle({ mer: showMer, last: showLast }); } }) : null,
     mer && o.goal ? legendItem('goal', `MER goal ${rx(o.goal)}`) : null,
     mer && o.breakEven ? legendItem('be', `Break-even ${rx(o.breakEven)}`) : null);
   const el = h('div', { class: 'hcbox' + (promo ? ' promo' : '') }, legend, wrap);
   if (!reduced() && !promo) svg.classList.add('enter');
-  return { el, svg, unit, setLines({ mer: m, last: l } = {}) { if (m != null) showMer = !!m; if (l != null) showLast = !!l; apply(); } };
+  return { el, svg, unit, style: promo ? 'dots' : 'bars', setLines({ mer: m, last: l } = {}) { if (m != null) showMer = !!m; if (l != null) showLast = !!l; apply(); } };
 }
 
 /** lineArea({ series: [{ label|date, value }], compare: [{ label|date, value }], extra: [{ series, label }], goal,
@@ -466,26 +495,27 @@ export { wireTip as chartTip, legendItem };
 export const phoneWidth = () => typeof matchMedia === 'function' && matchMedia('(max-width: 480px)').matches;
 
 /** grainChart({ grain, hours, lastWeek, mer, series, compare, format, phone, width, height, ...hourlyChart options })
-    The one chart a date range asks for (Cole fixes 4 and 5): grain 'hour' on a desktop is the dot chart (hourlyChart,
-    its legend says "1 dot = $X"); grain 'hour' on a phone is bars by hour; any other grain is bars by day, week or
-    month (series = bucketize(...) rows or [{ key|date, value }]), compare = the same-length earlier period at the
-    same grain. -> { el, kind: 'dots' | 'bars', unit (dots only), grain } */
+    The one chart a date range asks for (Cole fixes 4 and 5): grain 'hour' on a desktop is hourlyChart (solid bars by
+    hour, the running MER line, the compare day dashed; dot pillars only with promo: true); grain 'hour' on a phone is
+    plain bars by hour; any other grain is bars by day, week or month (series = bucketize(...) rows or
+    [{ key|date, value }]), compare = the same-length earlier period at the same grain.
+    -> { el, kind: 'hour' | 'bars', style: 'bars' | 'dots' (promo only), grain } */
 export function grainChart(o = {}) {
   const grain = o.grain || 'day';
   const phone = o.phone != null ? !!o.phone : phoneWidth();
-  if (grain === 'hour' && !phone) { const c = hourlyChart(o); return { ...c, kind: 'dots', grain }; }
+  if (grain === 'hour' && !phone) { const c = hourlyChart(o); return { ...c, kind: 'hour', grain }; }
   if (grain === 'hour') {
     const hrs = (o.hours || []).slice(0, 24);
     const series = hrs.map((v, i) => ({ key: i, label: String(i), value: v }));
     const el = barsChart({ series, compare: o.lastWeek || null, compareLabel: o.lastLabel || 'Compare', seriesLabel: o.dayLabel || 'Today', compareLoading: o.compareLoading,
       format: o.format || 'money', width: o.width || 360, height: o.height || 160, title: o.title || 'Sales by hour',
       lit: o.now != null ? o.now : -1, ticks: [0, 6, 12, 18, 23], tick: p => bucketTick(+p.key, 'hour'), tipLabel: p => bucketLabel(+p.key, 'hour') + (o.now === +p.key ? ' so far' : '') });
-    return { el, kind: 'bars', unit: null, grain };
+    return { el, kind: 'bars', style: 'bars', unit: null, grain };
   }
   const series = (o.series || []).map(p => ({ ...p, key: p.key || p.date || p.label, value: p.value }));
   /* each compare bucket carries its own dates: a { key, value, days, full } row reads 'Nov 3' or the week's name */
   const cmp = o.compare ? o.compare.map(c => (c != null && typeof c === 'object' ? { value: c.value, label: c.key != null || c.date ? bucketLabel(c.key != null ? c.key : c.date, grain) : c.label, partial: c.full === false } : c)) : null;
   const el = barsChart({ series, compare: cmp, compareLoading: o.compareLoading, seriesLabel: o.seriesLabel, compareLabel: o.compareLabel || 'Compare', format: o.format || 'money', width: o.width || 560, height: o.height || 180, title: o.title,
     goal: o.goal, goalLabel: o.goalLabel, marks: o.marks, lit: o.lit, tick: p => bucketTick(p.key, grain), tipLabel: p => bucketLabel(p.key, grain) + (p.full === false ? ` (${p.days} days)` : '') });
-  return { el, kind: 'bars', unit: null, grain };
+  return { el, kind: 'bars', style: 'bars', unit: null, grain };
 }

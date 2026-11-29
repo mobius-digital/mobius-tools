@@ -1,5 +1,5 @@
 /* Chart grain follows the date range (Cole, batch 1 review, fix 4). Pure: no DOM, no network.
-     1 day (Today, Yesterday, any single day)      by hour   (the dot chart on a desktop, bars on a phone)
+     1 day (Today, Yesterday, any single day)      by hour   (bars and the MER line on a desktop, bars on a phone)
      2 to 31 days (7, 14, 30, MTD, last month)     by day
      32 to 120 days (60, 90)                       by day, Day/Week toggle, Week is the default from 90 days
      121 days and up (YTD, 365, last year)         by week, Week/Month toggle, Month is the default over 300 days

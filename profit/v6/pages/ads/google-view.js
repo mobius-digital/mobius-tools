@@ -100,7 +100,7 @@ export function renderGoogle(el, ctx, d) {
       return fitChart(width => dailyChart({ days: [x], goal, width, goalLabel }), gw()); } });
   const drawChart = () => {
     if (dayHrs) {
-      /* one day: by hour, as on Home and the Meta tab; Google has no hourly read, so the dots are store sales */
+      /* one day: by hour, as on Home and the Meta tab; Google has no hourly read, so the bars are store sales */
       const c = dayHourChart({ brand, date: win.to, platform: 'Google', spend: spend.value, cur, onRange: t => { chartRange = t; if (metaEl) metaEl.textContent = t + ' · ' + chartSource; } });
       chartRange = c.range; swap(chartActs); swap(chartBox, c.el);
       return;

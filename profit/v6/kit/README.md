@@ -62,7 +62,8 @@ All inline SVG; one tab stop per chart, Left and Right read each point, the tool
 ```js
 const c = hourlyChart({ hours, lastWeek, mer, goal: 2.5, breakEven: 1.8, now: 14, lastLabel: 'Last Sun, Nov 22', title: 'Sales by hour' });
 // hours / lastWeek / mer: 24 values each (null where not reached or meaningless). Legend toggles switch the MER and
-// last-week lines; c.setLines({ mer: false }); promo: true = all lines on, glow up (#/design?promo=1)
+// last-week lines; c.setLines({ mer: false }). Solid bars by hour; promo: true = the dot pillars, all lines on, glow
+// up (#/design?promo=1 only)
 lineArea({ series: [{ label: '2026-11-21', value }], compare: [...], goal, goalLabel, format: 'money', compareLabel: 'Nov 14 to 20' })
 barsChart({ series, lit: series.length - 1, goal, goalLabel: 'Plan pace $13.3K a day', format: 'money' })
 spark(values, { ghost, goal, goalLabel, label })
@@ -179,16 +180,18 @@ Put the grain in the chart subtitle (`range: 'Aug 31 to Nov 29 · ' + grainLabel
 ### The chart a range asks for (`ember.js`, fix 5)
 
 ```js
-grainChart({ grain, hours, lastWeek, mer, goal, breakEven, now, unit, series, compare, compareLabel, format, phone, width })
-  // grain 'hour' on a desktop: hourlyChart (dots); 'hour' on a phone (480px and under, or phone: true): bars by hour;
-  // any other grain: bars of bucketize() rows with the compare as a dashed step. -> { el, kind, unit, grain }
+grainChart({ grain, hours, lastWeek, mer, goal, breakEven, now, series, compare, compareLabel, format, phone, width })
+  // grain 'hour' on a desktop: hourlyChart (solid bars, the MER line); 'hour' on a phone (480px and under, or
+  // phone: true): plain bars by hour; any other grain: bars of bucketize() rows with the compare as a dashed step.
+  // -> { el, kind: 'hour' | 'bars', style: 'bars' | 'dots' (promo only), grain }
+hourlyMarkup(o)      // the hourly chart's SVG as text, no DOM (node tests)
 dayTag('2026-11-28') // 'Sat, Nov 28': a closed day's legend name, the same on Home, the panel and Ads
-dotValue(maxHour)   // one dot from DOT_LADDER [10 ... 10000] so the tallest hour is 15-25 dots (nearest 20)
+dotValue(maxHour)   // promo render only: one dot from DOT_LADDER [10 ... 10000], the tallest hour 15-25 dots
 ```
 
-`hourlyChart` now picks its own dot with `dotValue` from the day's hours (pass `unit: dotValue(max)` when two views
-must agree; Home and the panel get the same answer from the same hours), keeps one plot height (more rows draw
-smaller dots), clips a taller compare line, and the legend always reads "1 dot = $50".
+`hourlyChart` draws SOLID BARS in the app (Cole 11-29, dots off): the ember ramp with a soft glow behind, the running
+MER line, the compare day dashed, a $ axis with 2 or 3 round ticks, the legend naming the day. The dot pillars
+("1 dot = $50", one dot from `dotValue`) are the promo render only (`promo: true`, #/design?promo=1).
 
 ### Hover and keys on every chart (fix 6)
 

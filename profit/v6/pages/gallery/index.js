@@ -18,7 +18,7 @@ import { localDate, addDays, windowFor } from '../../window.js';
 import { dayHours, adsTable, ads, metaDaily, changes, allBrandsMer, breakEven, adCreatives, storeRead, scopeOf, STORE_SCOPE } from '../../metrics.js';
 import { goalFor } from '../../goals.js';
 import { pointName, dayTag } from '../../kit/ember.js';
-import { creditBySource, seasonOf, upcoming } from '../home/homedata.js';
+import { creditBySource, seasonOf, upcoming, hourTrend, LAST7_CAPTION } from '../home/homedata.js';
 import * as S from './sample.js';
 import * as P from './parts.js';
 import * as P2 from './parts2.js';
@@ -151,6 +151,20 @@ function build(D) {
   ];
   const tile = t => h('div', { class: 'gx-tile' }, h('span', { class: 'gx-tl' }, t.label), h('div', { class: 'gx-tv' }, bigNumber({ value: t.v(L7), format: t.f, size: 'tile' }), deltaChip({ value: t.v(L7), prev: t.v(P7), good: t.good === false ? false : true })),
     spark(L7.map(r => (t.day ? t.day(r) : +r[t.k] || 0)), { labels: L7.map(r => r.date), format: t.f, label: t.label + ' by day', ghost: P7.map(r => (t.day ? t.day(r) : +r[t.k] || 0)), ghostLabel: 'Previous 7 days' }));
+  /* Tiles on one day (Cole 11-29): store sales, ad spend and Store MER by the hour (running), the same day last week
+     dashed; a metric with no hourly read falls back to the last 7 days by day and says so */
+  const hPair = hy ? { d: hy, c: hlw, through: 24 } : { d: { sales: sh.sales, spend: sh.sales.map(v => (v == null ? null : v / 3)), mer: sh.mer, now: null }, c: { sales: sh.last, spend: sh.last.map(v => (v == null ? null : v / 3)), mer: null }, through: 24 };
+  const dayTile = (label, key, f, good) => {
+    const t = hourTrend(key, hPair, { isToday: false, dayLabel: dayName, cmpLabel: 'same day last week' });
+    const v = key === 'store_mer' ? div(sum(hPair.d.sales.map(x => ({ x })), 'x'), sum(hPair.d.spend.map(x => ({ x })), 'x')) : key === 'store_sales' && hPair.d.total != null ? hPair.d.total : t ? t.series[t.series.length - 1].value : null;
+    return h('div', { class: 'gx-tile' }, h('span', { class: 'gx-tl' }, label), h('div', { class: 'gx-tv' }, bigNumber({ value: v, format: f, size: 'tile' }), t && t.change && t.change.deltaPct != null ? deltaChip({ change: t.change.deltaPct, good }) : null),
+      t ? spark(t.series.map(p => p.value), { labels: t.series.map(p => p.tip), ghost: t.ghost, ghostLabel: 'Same day last week', format: f, label: label + ', ' + t.caption.toLowerCase() }) : null,
+      h('small', { class: 'gx-tcap' }, t ? t.caption : 'No hourly read'));
+  };
+  const day7Tile = (label, k, f, fn, good) => h('div', { class: 'gx-tile' }, h('span', { class: 'gx-tl' }, label), h('div', { class: 'gx-tv' }, bigNumber({ value: fn(L7.slice(-1)[0]), format: f, size: 'tile' }), deltaChip({ value: fn(L7.slice(-1)[0]), prev: fn(L7.slice(-2)[0]), good })),
+    spark(L7.map(fn), { labels: L7.map(r => r.date), ghost: P7.map(fn), ghostLabel: 'The 7 days before', format: f, label: label + ', last 7 days by day' }), h('small', { class: 'gx-tcap' }, LAST7_CAPTION + ' · dashed: the 7 days before'));
+  const oneDayTiles = h('div', { class: 'gx-tiles' }, dayTile('Store sales', 'store_sales', 'money', true), dayTile('Ad spend', 'ad_spend', 'money', null), dayTile('Store MER', 'store_mer', 'ratio', true),
+    day7Tile('Orders', 'orders', 'count', r => +r.orders || 0, true), day7Tile('New customer MER', 'nc', 'ratio', r => div(r.new_rev, r.spend), true), day7Tile('Cost per new customer', 'cac', 'money', r => div(r.spend, r.new_orders), false));
   const metaSp = sum(L7, 'meta_spend'), googSp = sum(L7, 'google_spend'), allSp = sum(L7, 'spend');
   const spendRows = [{ id: 'meta', label: 'Meta', value: metaSp }, { id: 'google', label: 'Google', value: googSp }, { id: 'other', label: 'Other ad costs', value: Math.max(0, allSp - metaSp - googSp) }].filter(r => r.value > 0.5);
   const grain30 = grainChart({ grain: 'day', series: bucketize(pts(L30, 'sales'), 'day'), compare: P30.map(r => +r.sales || 0), compareLabel: range(P30[0].date, P30[P30.length - 1].date), format: 'money', title: 'Store sales by day', width: WW(620) });
@@ -204,8 +218,9 @@ function build(D) {
   const bhReal = bh.length > 1 && realBrand;
 
   const home = [
-    item({ title: 'Store sales by hour', range: dayName + ' · by hour', source: 'Dots: store sales · line: running store MER · step: same day last week', real: hReal, who: who(dayName), brandName: bn, answers: 'How did the day run, hour by hour, against goal and break-even?', page: 'Home, and the metric panel on a one day range', wide: true }, heroFor()),
+    item({ title: 'Store sales by hour', range: dayName + ' · by hour', source: 'Bars: store sales · line: running store MER · dashed: same day last week', real: hReal, who: who(dayName), brandName: bn, answers: 'How did the day run, hour by hour, against goal and break-even?', page: 'Home, and the metric panel on a one day range', wide: true }, heroFor()),
     item({ title: 'Tiles', range: r7 + ' · vs the 7 days before', source: 'Store: Shopify or Triple Whale · spend: each platform', real: rReal, who: who(r7), brandName: bn, answers: 'Is each headline number up or down, and how did it move day by day?', page: 'Home tiles, Reports scoreboard', wide: true }, h('div', { class: 'gx-tiles' }, TILES.map(tile))),
+    item({ title: 'Tiles on one day', range: dayName + ' · by hour, or the last 7 days by day', source: 'By hour: store sales and ad spend as a running total, Store MER as the running MER · dashed: same day last week · no hourly read: the last 7 days', real: hReal, who: who(dayName), brandName: bn, answers: 'On a one day range, how did each headline number run through the day?', page: 'Home tiles on Today, Yesterday or any one day', wide: true }, oneDayTiles),
     item({ title: 'Store MER against goal', range: r7, source: 'Store sales / all ad spend', real: rReal, who: who(r7) + (goalReal ? '' : ', goal is sample'), brandName: bn, answers: 'Is the store MER on goal, and how far over break-even?', page: 'Home MER tile, metric panel header' },
       h('div', { class: 'gx-bul' }, bullet({ value: merOf(L7), goal: goalMer, breakEven: beMer, label: 'Store MER' }))),
     item({ title: 'Ad spend by source', range: r7, source: 'Each platform’s own spend', real: rReal, who: who(r7), brandName: bn, answers: 'Where did the ad money go?', page: 'Home Ad spend tile' }, splitBar({ rows: spendRows, format: 'money', label: 'Ad spend by source' })),

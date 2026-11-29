@@ -5,7 +5,7 @@ import { ok, done } from './_fixtures.mjs';
 import { parseCross, crossToQuery, compareFor, BREAKDOWNS, COMPARES } from '../kit/query.js';
 import { normalise, layoutKey, loadLayout, saveLayout, resetLayout, moveTile, nudgeTile, resizeTile, stepSize, addTile, removeTile, addSection, listViews, saveView, deleteView, addsUp, SPAN } from '../kit/layout.js';
 import { settingNow } from '../data.js';
-import { niceStep, dotUnit, sourceColor } from '../kit/ember.js';
+import { niceStep, sourceColor } from '../kit/ember.js';
 
 const CAT = [{ key: 'store_sales', label: 'Store sales' }, { key: 'ad_spend', label: 'Ad spend' }, { key: 'store_mer', label: 'Store MER' }];
 const DFLT = { items: [{ key: 'store_sales', size: 'l' }, { key: 'ad_spend' }, { key: 'store_mer', size: 's' }] };
@@ -72,9 +72,8 @@ await ok('the totals check catches a row that does not add up', () => {
   const bad = addsUp(rows, { spend: 25100 }, ['spend']);
   assert.equal(bad.ok, false); assert.deepEqual(bad.off, [{ key: 'spend', sum: 25000, total: 25100 }]);
 });
-await ok('chart scales: round steps, one dot per round value, a color per source', () => {
+await ok('chart scales: round steps, a color per source', () => {
   assert.equal(niceStep(430), 500); assert.equal(niceStep(180), 200); assert.equal(niceStep(2.2), 2.5);
-  assert.equal(dotUnit(1968, 26), 100); assert.equal(dotUnit(250, 26), 10); assert.equal(dotUnit(31000, 24), 2500);
   assert.equal(sourceColor('meta'), 'var(--src-meta)'); assert.equal(sourceColor('klaviyo'), 'var(--src-email)'); assert.equal(sourceColor('pinterest'), 'var(--src-other)');
 });
 
@@ -172,7 +171,7 @@ await ok('bucket names', () => {
   assert.equal(G.bucketTick({ key: '2026-11-01' }, 'month'), 'Nov');
   assert.equal(G.grainLabel('week'), 'by week');
 });
-await ok('one dot: from the ladder, the tallest hour 15 to 25 dots, nearest 20', () => {
+await ok('one dot (promo render only): from the ladder, the tallest hour 15 to 25 dots, nearest 20', () => {
   const dots = m => m / E.dotValue(m);
   assert.equal(E.dotValue(1968), 100); assert.ok(dots(1968) >= 15 && dots(1968) <= 25);
   assert.equal(E.dotValue(1000), 50, '20 dots of $50');

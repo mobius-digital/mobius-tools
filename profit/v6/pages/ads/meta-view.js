@@ -3,7 +3,7 @@
    picker (Triple Whale pixel, first click, last click, Meta's own), the health line, the changes, and the ad detail
    in the side panel. Read only: no switch, budget or Undo control is drawn; they open in the live app. */
 
-import { h, ic, tooltip, segmented, swap, delta, numText, miniBullet, goalStatus, grainFor, grainLabel, grainToggle, grainChart, dotValue, pointName, lastLoadedChart } from '../../kit.js';
+import { h, ic, tooltip, segmented, swap, delta, numText, miniBullet, goalStatus, grainFor, grainLabel, grainToggle, grainChart, pointName, lastLoadedChart } from '../../kit.js';
 import { block, dataTable, breakdownPicker, setQuery, crossNow, onQuery, openFromAddress, notConnected, shareButton, empty } from '../../kit.js';
 import { platformSpend, creditedSales, roas, cpa, adsTable, ads, changes, foldChanges } from '../../metrics.js';
 import { callsFor } from '../../calls.js';
@@ -230,12 +230,11 @@ export function renderMeta(el, ctx, d) {
   let metaEl = null, chartRange = win.dates;
   const drawChart = () => {
     if (hoursOk) {
-      /* today: Meta's own spend by hour, the usual day (last 7 days) as the step line; one dot from the ladder */
+      /* today: Meta's own spend by hour, the usual day (last 7 days) as the step line; bars by hour */
       const hrs = hoursFromCum(d.hours.cum), usual = hoursFromCum(d.hours.usual);
       while (hrs.length < 24) hrs.push(null);
       const now = hrs.reduce((a, v, i) => (v != null ? i : a), null);
-      const unit = dotValue(Math.max(0, ...hrs.map(v => +v || 0)));
-      const c = grainChart({ grain: 'hour', hours: hrs, lastWeek: usual.length ? usual : null, now, unit, format: 'money', title: 'Meta spend by hour', dayLabel: 'Today', lastLabel: 'Usual day, last 7 days', width: isPhone() ? Math.max(300, innerWidth - 40) : 1000 });
+      const c = grainChart({ grain: 'hour', hours: hrs, lastWeek: usual.length ? usual : null, now, format: 'money', title: 'Meta spend by hour', dayLabel: 'Today', lastLabel: 'Usual day, last 7 days', width: isPhone() ? Math.max(300, innerWidth - 40) : 1000 });
       chartRange = (d.hours.today ? pointName(d.hours.today) : win.dates) + ' · by hour';
       swap(chartActs); swap(chartBox, tapToRead(c.el));
       return;
