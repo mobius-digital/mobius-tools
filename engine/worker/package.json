@@ -4,6 +4,8 @@
   "type": "module",
   "scripts": {
     "test": "node --test \"test/**/*.test.mjs\" \"src/**/*.test.mjs\"",
+    "eval": "node test/ai-eval/run.mjs",
+    "eval:live": "node test/ai-eval/run.mjs --live",
     "check": "node ../scripts/check.mjs",
     "lists": "node tools/gen-lists.mjs",
     "bundle": "wrangler deploy --dry-run --outdir .bundle"
