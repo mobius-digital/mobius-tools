@@ -7,12 +7,18 @@ import { addDays } from './model.js';
 
 const seed = s => { let x = 0; for (const c of s) x = (x * 31 + c.charCodeAt(0)) >>> 0; return () => ((x = (x * 1103515245 + 12345) >>> 0) / 4294967296); };
 const r2 = n => Math.round(n * 100) / 100;
+/* a month goal a little over the period's pace, rounded to a thousand */
+const goalFor = (t, n, daysIn) => Math.round((t.sales / n) * daysIn * 1.06 / 1000) * 1000;
 
-function days(from, to, rnd, scale) {
+function days(from, to, rnd, scale, live) {
   const out = [];
-  for (let d = from; d <= to; d = addDays(d, 1)) {
-    const spend = r2(520 * scale * (0.85 + rnd() * 0.3));
-    out.push({ date: d, sales: r2(spend * (2.3 + rnd() * 1.1)), spend });
+  const at = (m, i) => (m && m.series && m.series[i] && m.series[i].value != null ? +m.series[i].value : null);
+  for (let d = from, i = 0; d <= to; d = addDays(d, 1), i++) {
+    /* sized to the live sample store when it is given: each day a hair under its live number (late orders and refunds
+       move a live number after a report is sent) */
+    const ls = live ? at(live.store, i) : null, lp = live ? at(live.spend, i) : null;
+    const spend = lp != null ? r2(lp * scale) : r2(520 * scale * (0.85 + rnd() * 0.3));
+    out.push({ date: d, sales: ls != null ? r2(ls * scale * (0.985 + rnd() * 0.01)) : r2(spend * (2.3 + rnd() * 1.1)), spend });
   }
   return out;
 }
@@ -23,11 +29,12 @@ function totals(chart) {
     meta_spend: r2(spend * 0.74), google_spend: r2(spend * 0.21) };
 }
 
-/** The sample frozen report for a period { kind, from, to }, with its previous period. */
-export function sampleFrozen(p, prev) {
+/** The sample frozen report for a period { kind, from, to }, with its previous period. live = { store, spend } (the
+    sample's live metrics placed on the period's days) sizes it to the sample store, so frozen and live agree. */
+export function sampleFrozen(p, prev, live = null) {
   const rnd = seed(p.kind + p.from);
-  const chart = days(p.from, p.to, rnd, 1);
-  const prevChart = prev ? days(prev.from, prev.to, seed(prev.kind + prev.from), 0.94) : null;
+  const chart = days(p.from, p.to, rnd, 1, live);
+  const prevChart = prev ? days(prev.from, prev.to, seed(prev.kind + prev.from), 0.94, live) : null;
   const t = totals(chart), pv = prevChart ? totals(prevChart) : null;
   const metaRev = r2(t.sales * 0.41), googleRev = r2(t.sales * 0.14);
   const ch = (id, label, spend, rev, prevSpend, prevRev) => ({ id, label, cur: { spend, revenue: rev, roas: rev / spend }, prev: prevSpend ? { spend: prevSpend, revenue: prevRev, roas: prevRev / prevSpend } : null });
@@ -40,7 +47,10 @@ export function sampleFrozen(p, prev) {
       { id: 'email', label: 'Email (Klaviyo)', cur: { revenue: r2(t.sales * 0.31) }, prev: null },
     ],
     attr: { channels: { lastPlatformClick: { meta: { revenue: metaRev }, google: { revenue: googleRev } } } },
-    pacing: { month: p.to.slice(0, 7), days_elapsed: +p.to.slice(8, 10), days_in_month: daysIn, goal_sales: 98000, plan_to_date: r2(98000 * +p.to.slice(8, 10) / daysIn), mtd_sales: r2(t.sales * (+p.to.slice(8, 10) / chart.length)) },
+    /* sample only: the previous period by day, so the dashed line shows in the sample (a real data_json keeps the
+       previous totals only, and the page then reads the live earlier days) */
+    previous_chart: prevChart,
+    pacing: { month: p.to.slice(0, 7), days_elapsed: +p.to.slice(8, 10), days_in_month: daysIn, goal_sales: goalFor(t, chart.length, daysIn), plan_to_date: r2(goalFor(t, chart.length, daysIn) * +p.to.slice(8, 10) / daysIn), mtd_sales: r2(t.sales * (+p.to.slice(8, 10) / chart.length)) },
     generated_at: addDays(p.to, 1) + 'T11:04:00Z',
   };
 }

@@ -12,6 +12,7 @@
    only the brand ROAS goal exists it comes back as rung 'brand' named 'Goal ROAS 2.5x (no store goal set)'.
    Goal = { measure, value, format, name, rung, source, setBy, setAt } */
 
+import { numText } from './kit/number.js';
 import { load, brandObj, enc, num } from './reads.js';
 import { localDate } from './window.js';
 import { money } from './fmt.js';
@@ -20,7 +21,8 @@ import { src, SOURCES } from './sources.js';
 const MONTH = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 const FORMAT = { store_mer: 'ratio', roas: 'ratio', cpa: 'money_precise', ncpa: 'money_precise', cpl: 'money_precise', sales: 'money', spend: 'money' };
 /** '2.6x', '2.25x', '$35', '$0.75' */
-export const goalText = (measure, v) => (FORMAT[measure] === 'ratio' ? (+(+v).toFixed(2)) + 'x' : money(v, { cents: +v % 1 !== 0 }));
+/* one number rule: ratio goals always print 2 decimals ('MER goal 2.50x') */
+export const goalText = (measure, v) => (FORMAT[measure] === 'ratio' ? numText(+v, 'ratio') : money(v, { cents: +v % 1 !== 0 }));
 
 const goal = (measure, value, rung, name, source, extra = {}) => ({ measure, value: value == null ? null : +value, format: FORMAT[measure] || 'ratio', name, rung, source, setBy: null, setAt: null, ...extra });
 const none = measure => goal(measure, null, 'none', 'No goal set', null);
@@ -103,15 +105,27 @@ export async function goalFor(brand, measure, { platform, date, from, preset, no
   return none(measure);
 }
 
-/** Break-even for a measure: the sale plan's hold line (pw /api/season/war war.thresholds.hold), store MER only.
-    /api/brand/rules holds no break-even field. rung 'none' otherwise (never goal / 1.25). */
+/** Break-even for a measure, read from the brand data the app already reads:
+     store_mer          the sale plan's ladder (pw /api/season/war ladder.be, the store MER under which the plan backs
+                        off; ladder.hold rides along as holdLine), else the older war.thresholds.hold
+     new_customer_mer   be_new on the brand's War Room row (ah /api/standing: first order pays back what it cost)
+   rung 'none' otherwise (never goal / 1.25). /api/brand/rules holds no break-even field. */
 export async function breakEvenFor(brand, measure) {
   const b = brandObj(brand);
   if (b === 'all') return none(measure);
   if (measure === 'store_mer') {
     const war = await warOf(b);
-    const hold = war && war.war && war.war.thresholds && num(war.war.thresholds.hold);
-    if (hold > 0) return goal(measure, hold, 'sale', 'Break-even ' + goalText(measure, hold), src('app', 'Sale plan'));
+    const L = (war && war.ladder) || {};
+    const be = num(L.be), hold = num(L.hold);
+    const old = war && war.war && war.war.thresholds && num(war.war.thresholds.hold);
+    const v = be > 0 ? be : old > 0 ? old : null;
+    if (v) return goal(measure, v, 'sale', 'Break-even ' + goalText(measure, v), src('app', 'Sale plan'), { holdLine: be > 0 && hold > 0 ? hold : null });
+  }
+  if (measure === 'new_customer_mer') {
+    const r = await load('/api/standing?act=' + enc(b.id), 'ah', { maxAge: 5 * 60e3 });
+    const row = ((r.data && r.data.standing && r.data.standing.brands) || []).find(x => x.act_id === b.id);
+    const v = row && num(row.be_new);
+    if (v > 0) return goal(measure, v, 'brand', 'New customer break-even ' + goalText('store_mer', v), src('app', 'War Room'));
   }
   return { ...none(measure), name: 'No break-even set' };
 }

@@ -31,8 +31,9 @@ export const HOME_CSS = `
 /* ---------- the hero ---------- */
 .hm-hero { padding: 0; }
 .hm-hero-in { position: relative; display: grid; grid-template-columns: minmax(280px, 360px) minmax(0, 1fr); min-height: 420px; }
-.hm-hl { display: grid; align-content: start; gap: var(--sp-4); padding: var(--sp-6); box-shadow: inset -1px 0 0 var(--line); }
-.hm-hr { min-width: 0; padding: var(--sp-5) var(--sp-6) var(--sp-4); }
+.hm-hl { display: grid; align-content: start; gap: var(--sp-4); padding: var(--sp-6) var(--sp-8) var(--sp-6) var(--sp-6); box-shadow: inset -1px 0 0 var(--line); }
+/* the gutter between the day panel and the chart (Cole fix 3): the divider never sits on the chart title */
+.hm-hr { min-width: 0; padding: var(--sp-6) var(--sp-6) var(--sp-4) calc(var(--sp-8) + var(--sp-2)); }
 .hm-hr .eb-h { margin-bottom: var(--sp-2); }
 .hm-dayrow { display: flex; align-items: center; gap: var(--sp-2); }
 .hm-day { font-size: var(--fs-14); font-weight: 600; min-width: 0; flex: 1; text-align: center; }
@@ -60,8 +61,6 @@ export const HOME_CSS = `
   .hm-hl { box-shadow: none; padding-bottom: 0; }
   .hm-hl { padding: var(--sp-4) var(--sp-4) 0; gap: var(--sp-3); }
   .hm-hr { padding: var(--sp-4) var(--sp-3) var(--sp-3); }
-  .hm .hero-n .whole { font-size: 64px; }
-  .hm .hero-n .cur { font-size: 26px; } .hm .hero-n .cents { font-size: 24px; }
   .hm-stats { grid-template-columns: 1fr 1fr; }
   .hm-big { font-size: 40px; }
 }
@@ -98,7 +97,7 @@ export const HOME_CSS = `
 .hm-srcbar b { text-align: right; font-size: var(--fs-13); }
 .hm-srcbar .splitbox { min-width: 0; }
 .hm-src-desk .tbl-tools { display: none; }
-.hm-src-desk .tbl.grid { min-width: 860px; }
+.hm-src-desk .tbl.grid { min-width: 980px; }
 .hm-roas b { font-weight: 600; } .hm-roas small { color: var(--muted); font-size: var(--fs-11); }
 .hm-src-notes { display: flex; flex-wrap: wrap; gap: var(--sp-2) var(--sp-5); padding: var(--sp-3) var(--sp-6) var(--sp-4); font-size: var(--fs-12); box-shadow: inset 0 1px 0 var(--line); }
 .hm-srclist { display: none; list-style: none; margin: 0; padding: 0 var(--sp-4); }
@@ -135,9 +134,10 @@ export const HOME_CSS = `
 
 /* ---------- changes and coming up ---------- */
 .hm-ch, .hm-up { list-style: none; margin: 0; padding: 0; }
-.hm-ch li { display: grid; grid-template-columns: 76px 20px minmax(0, 1fr) auto; gap: var(--sp-3); align-items: center; padding: var(--sp-3) 0; box-shadow: inset 0 -1px 0 var(--line); }
+.hm-ch li { display: grid; grid-template-columns: 108px 20px minmax(0, 1fr) auto; gap: var(--sp-3); align-items: center; padding: var(--sp-3) 0; box-shadow: inset 0 -1px 0 var(--line); }
 .hm-ch li:last-child { box-shadow: none; }
 .hm-ch-t { font-size: var(--fs-12); color: var(--muted); }
+@media (min-width: 768px) { .hm-ch-t { white-space: nowrap; } }
 .hm-ch-b { display: grid; gap: 2px; min-width: 0; }
 .hm-ch-b b { font-weight: 500; font-size: var(--fs-13); overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
 .hm-ch-b small { font-size: var(--fs-12); color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -209,4 +209,81 @@ export const HOME_CSS = `
   .hm-hr .eb-t { flex: 1 1 100%; }
   .hm-hr .eb-r { flex: 1 1 100%; justify-content: space-between; }
 }
+
+/* ---------- batch 1b: tiles (one anatomy), spend and new customer cards, the changes switch ---------- */
+.ht { display: grid; gap: 6px; min-width: 0; }
+.ht-h { display: flex; align-items: center; gap: 6px; min-height: 24px; font-size: var(--fs-13); color: var(--ink-2); font-weight: 500; }
+.ht-h .sp { flex: 1; } .ht-l { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ht-v { display: flex; align-items: baseline; gap: var(--sp-2); flex-wrap: wrap; min-height: 32px; }
+.ht-cmp { margin: 0; font-size: var(--fs-12); color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ht-c { margin-top: 2px; }
+.ht-c .spkw, .ht-c .spk { display: block; width: 100%; }
+.ht-c .spk { height: 52px; }
+.ht-f { margin: 0; padding-top: 6px; font-size: var(--fs-11); color: var(--muted); box-shadow: inset 0 1px 0 var(--line); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ht .hm-under { display: inline-flex; align-items: center; gap: 2px; font-size: var(--fs-12); }
+.ht .hm-under .ic { width: 12px; height: 12px; }
+.ht.miss .ht-c .la-line { stroke: var(--muted); }
+.ht .splitbox { margin-top: 4px; }
+.hm-sc { display: grid; gap: var(--sp-3); }
+.hm-sc-top { display: grid; gap: var(--sp-1); }
+.hm-sc .hm-big { font-size: 32px; }
+.hm-sc .chwrap svg, .hm-sc .labox svg { width: 100%; height: auto; display: block; }
+.hm-sr { list-style: none; margin: 0; padding: 0; display: grid; }
+.hm-sr li { display: grid; grid-template-columns: 16px minmax(0, 1fr) minmax(40px, 72px) auto; align-items: center; gap: var(--sp-2); padding: 6px 0; box-shadow: inset 0 1px 0 var(--line); font-size: var(--fs-12); }
+.hm-sr-n { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink-2); }
+.hm-sr-b { display: block; height: 4px; border-radius: 2px; background: var(--dot-off); overflow: hidden; }
+.hm-sr-b b { display: block; height: 100%; border-radius: 2px; }
+.hm-sr li > b { font-weight: 600; text-align: right; }
+.hm-sr-dot { display: grid; place-items: center; color: var(--muted); } .hm-sr-dot .ic { width: 14px; height: 14px; }
+.hm-tgl { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 10px; border: 0; border-radius: var(--r-pill); background: none; color: var(--muted); font-size: var(--fs-12); }
+.hm-tgl-sw { position: relative; width: 24px; height: 14px; border-radius: 7px; background: var(--dot-off); box-shadow: inset 0 0 0 1px var(--line-strong); flex: none; }
+.hm-tgl-sw::after { content: ''; position: absolute; top: 2px; left: 2px; width: 10px; height: 10px; border-radius: 50%; background: var(--ink-2); transition: transform var(--dur-2) var(--ease-out); }
+.hm-tgl[aria-pressed="true"] { color: var(--ink); } .hm-tgl[aria-pressed="true"] .hm-tgl-sw { background: var(--ember-500); box-shadow: none; }
+.hm-tgl[aria-pressed="true"] .hm-tgl-sw::after { transform: translateX(10px); background: #fff; }
+@media (prefers-reduced-motion: reduce) { .hm-tgl-sw::after { transition: none; } }
+@media (hover: hover) { .hm-tgl:hover { color: var(--ink); background: var(--surface-2); } }
+.hm-ch li.meta .hm-ch-b b { font-weight: 400; color: var(--ink-2); }
+.hm .llc { position: relative; } .hm .llc-chip { position: absolute; top: 0; right: 0; z-index: 1; }
+.hm-hr .chwrap svg { width: 100%; height: auto; display: block; }
+@media (max-width: 767px) {
+  .hm-hl { padding: var(--sp-4) var(--sp-4) 0; }
+  .hm-hr { padding: var(--sp-4) var(--sp-3) var(--sp-3); }
+  .hm-tgl { position: relative; } .hm-tgl::after { content: ''; position: absolute; left: 0; right: 0; top: 50%; height: 44px; transform: translateY(-50%); }
+}
+
+/* ---------- batch 1c: review fixes ---------- */
+/* Fix 7: the last whole day in place of a failed window */
+.hm-ll { display: flex; flex-direction: column; gap: 2px; }
+.hm-thru { font-size: 12px; color: var(--muted); }
+/* "Incomplete" sits at the stat size with its warning chip, never a headline number */
+.hm-inc { display: grid; gap: 4px; justify-items: start; min-width: 0; }
+.hm-inc-chip { display: inline-flex; align-items: center; gap: 4px; padding: 2px 10px; border-radius: var(--r-pill); font-size: var(--fs-13); font-weight: 600; color: var(--warn); box-shadow: inset 0 0 0 1px currentColor; }
+.hm-inc-chip .ic { width: 13px; height: 13px; }
+.hm-inc small { font-size: var(--fs-12); color: var(--muted); }
+/* the hero number fits its panel: capped by the panel width over the number's length (set as --hm-k) */
+.hm-hl { container-type: inline-size; }
+.hm-hl .bn-hero { font-size: min(var(--fs-hero), calc(100cqi * var(--hm-k, 1))); }
+.hm-chfail { position: relative; display: grid; }
+.hm-chfail > .skel, .hm-chfail > :first-child { grid-area: 1 / 1; opacity: .35; }
+.hm-chfail > .errst { grid-area: 1 / 1; align-self: center; justify-self: center; position: relative; z-index: 1; background: var(--surface); border-radius: 12px; padding: var(--sp-4); }
+/* a tile's foot keeps to two lines, the compare line names itself on hover (title) */
+.ht-f { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+/* Changes: the switch and All changes get their own row once the card is narrow, the title and its line keep theirs */
+.hm-chg > .eb-h { flex-wrap: wrap; row-gap: var(--sp-2); }
+.hm-chg > .eb-h > .eb-t { flex: 1 1 260px; min-width: 0; }
+.hm-chg > .eb-h > .eb-r { flex-wrap: wrap; }
+@media (max-width: 767px) {
+  .hm-chg > .eb-h > .eb-t { flex-basis: 100%; }
+  .hm-chg > .eb-h > .eb-r { flex: 1 1 100%; justify-content: space-between; }
+}
+/* the small blocks (Spend by source, New customers) read full width on a phone; the metric tiles stay two up */
+@media (max-width: 480px) { .tgrid .tile.sz-s:has(> .hb-blk), .tgrid .tile.sz-m:has(> .hb-blk) { grid-column: 1 / -1; } }
+/* sources table: the 7 day ROAS column fits at 1440; a cell with no line says so */
+.hm-src-desk .tbl.grid { min-width: 0; }
+.hm-src-desk .hm-share { grid-template-columns: auto 28px; }
+.hm-src-desk .hm-mb { width: 40px; }
+.hm-nod { color: var(--muted); }
+.hm-src-desk .tbl th, .hm-src-desk .tbl td { padding: 0 8px; }
+.hm-src-desk .tbl .stick { padding-left: var(--sp-5); }
+.hm-src-desk .hm-roas { gap: 4px; }
 `;

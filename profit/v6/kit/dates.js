@@ -168,7 +168,8 @@ export function dateButton({ value = {}, onChange, resolve, today, sale } = {}) 
   let cur = value, pop = null;
   const face = h('span', { class: 'db-face' });
   const btn = h('button', { type: 'button', class: 'sel md db', 'aria-haspopup': 'dialog', 'aria-expanded': 'false', 'aria-label': 'Date range' }, ic('calendar'), face, ic('chevron', 'sel-chev'));
-  const draw = () => swap(face, h('b', null, cur.label || 'Custom'), cur.dates && h('span', { class: 'muted' }, cur.dates));
+  /* a custom range names its dates once (the label already is the dates) */
+  const draw = () => swap(face, h('b', null, cur.label || 'Custom'), cur.dates && cur.dates !== cur.label && h('span', { class: 'muted db-dates' }, cur.dates));
   btn.addEventListener('click', () => {
     if (pop) return pop.close(true);
     const body = datePicker({ value: cur, resolve, today, sale,
@@ -190,9 +191,9 @@ export function compareButton({ value = 'none', window: win, onChange, resolveCo
   const r = k => resolveCompare ? resolveCompare(win, k) : today && k === 'previous' ? { dates: 'Same hours yesterday' } : compareRange(win, k);
   const opts = [
     { value: 'none', label: 'No compare', note: 'Numbers only' },
-    { value: 'previous', label: today ? 'Same hours yesterday' : 'Previous period', note: win && (r('previous') || {}).dates },
+    { value: 'previous', label: today ? 'Same hours yesterday' : 'Previous period', face: today ? 'vs yesterday' : 'vs prev period', note: win && (r('previous') || {}).dates },
     { value: 'week', label: (win && (r('week') || {}).label) || 'A week back', note: win && (r('week') || {}).dates },
-    { value: 'year', label: 'Previous year', note: win && (r('year') || {}).dates }];
+    { value: 'year', label: 'Previous year', face: 'vs last year', note: win && (r('year') || {}).dates }];
   /* no "Compare:" prefix on the button (the top bar ran out of room at 1440); the name stays for screen readers */
   return select({ value, options: opts, label: 'Compare', showLabel: false, onChange });
 }

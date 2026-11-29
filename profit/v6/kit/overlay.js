@@ -154,7 +154,7 @@ export function select({ value, options = [], onChange, label = 'Choose', placeh
   const btn = h('button', { type: 'button', class: `sel ${size}${cls ? ' ' + cls : ''}`, role: 'combobox', 'aria-haspopup': 'listbox', 'aria-expanded': 'false', 'aria-controls': listId, 'aria-label': label }, face, ic('chevron', 'sel-chev'));
   const drawFace = () => {
     const o = options.find(x => x.value === cur);
-    swap(face, showLabel ? h('span', { class: 'sel-lab' }, label + ':') : '', o ? optIcon(o) : '', h('span', { class: 'sel-v' + (o ? '' : ' ph') }, o ? o.label : placeholder));
+    swap(face, showLabel ? h('span', { class: 'sel-lab' }, label + ':') : '', o ? optIcon(o) : '', h('span', { class: 'sel-v' + (o ? '' : ' ph') }, o ? (o.face || o.label) : placeholder));
   };
   const useSearch = search || options.length > 10;
   const close = refocus => { if (pop) { const p = pop; pop = null; p.close(refocus); } btn.setAttribute('aria-expanded', 'false'); btn.removeAttribute('aria-activedescendant'); };

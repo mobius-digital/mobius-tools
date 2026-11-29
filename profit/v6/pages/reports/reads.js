@@ -35,9 +35,9 @@ function sampleRows(today) {
    Sample world: made by sample.js (invented, adds up). */
 import { sampleFrozen, SAMPLE_SUMMARY } from './sample.js';
 /** { data, summary, sentAt, asOf, state, stateNote } */
-export async function reportFrozen(brand, p, prev) {
+export async function reportFrozen(brand, p, prev, sampleLive = null) {
   if (!brand || brand === 'all') return { data: null, summary: null, state: 'ok', stateNote: null };
-  if (isSample()) return { data: sampleFrozen(p, prev), summary: SAMPLE_SUMMARY, sentAt: addDays(p.to, 1) + 'T15:02:00Z', asOf: new Date(Date.now() - 4 * 60e3).toISOString(), state: 'ok', stateNote: null };
+  if (isSample()) return { data: sampleFrozen(p, prev, sampleLive), summary: SAMPLE_SUMMARY, sentAt: addDays(p.to, 1) + 'T15:02:00Z', asOf: new Date(Date.now() - 4 * 60e3).toISOString(), state: 'ok', stateNote: null };
   const r = await load(`/api/report?act=${enc(brand.id)}&period=${enc(p.kind)}&start=${enc(p.from)}`, 'ah', { maxAge: 30 * 60e3 });
   if (!r.data || !r.data.data) return { data: null, summary: null, state: 'error', stateNote: r.error ? String(r.error.message || r.error) : 'The report as sent did not come back' };
   return { data: r.data.data, summary: r.data.summary || null, sentAt: r.data.sent_at || null, asOf: r.asOf ? new Date(r.asOf).toISOString() : null, state: 'ok', stateNote: null };

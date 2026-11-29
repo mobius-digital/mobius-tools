@@ -202,6 +202,58 @@ const CSS = `
 .adp-note { font-size: 12px; color: var(--muted); }
 .adp-ro { font-size: 11.5px; color: var(--faint); border-top: 1px solid var(--line); padding-top: 10px; }
 
+/* batch 1b: the folded checks chip, tile miss, table under word, two-line names, grain toggle, change toggle */
+.ads-health .hi.fold { cursor: default; border-radius: var(--r-pill); padding: 2px 10px 2px 8px; box-shadow: inset 0 0 0 1px var(--line); }
+.ads-health .hi.fold b { color: var(--muted); font-weight: 500; }
+.ads-health .hi.fold:focus-visible { outline: none; box-shadow: var(--focus); }
+.hl-tip { display: grid; gap: 3px; font-size: 12px; } .hl-tip small { color: var(--muted); }
+.kpi .mb.under .fl { background: var(--muted); opacity: .55; }
+.kpi .mb.met .fl { background: var(--ember-500); }
+.kpi .mb:focus-visible { outline: none; box-shadow: var(--focus); border-radius: 4px; }
+.kpi .gl { display: flex; flex-wrap: wrap; gap: 2px 8px; align-items: center; }
+.kpi .gl .gw { display: inline-flex; align-items: center; gap: 3px; color: var(--ink-2); font-weight: 600; }
+.kpi .gl .gw .ic { width: 11px; height: 11px; }
+.kpi .kv .bn-tile { font-size: inherit; letter-spacing: inherit; }
+/* the kit's light-theme gradient rule outranks .bn.muted (needs_shared: kit.css); keep the tile number plain ink */
+.kpi .kv .bn.muted { background: none; background-image: none; }
+.kpi .dchip { cursor: default; } .kpi .dchip:focus-visible { outline: none; box-shadow: var(--focus); }
+.kpi .kgl { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-top: 4px; font-size: 11.5px; color: var(--muted); }
+.kpi .kmb { display: inline-flex; border-radius: 4px; }
+.kpi .kmb:focus-visible { outline: none; box-shadow: var(--focus); }
+.c-under { font-size: 10.5px; font-weight: 600; color: var(--muted); letter-spacing: .01em; }
+.c-gb .mbul { flex: none; }
+.ads .tbl .c-nm { display: flex; flex-direction: column; min-width: 0; white-space: normal; }
+.ads .tbl .c-nmt { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; line-height: 17px; }
+.ads .tbl .stick .wrap2 { display: block; -webkit-line-clamp: unset; overflow: visible; min-width: 0; flex: 1 1 auto; }
+.ads-gt { display: inline-flex; }
+.ads-chart { display: grid; gap: 8px; min-width: 0; }
+.ads-chart .ads-daychip { justify-self: start; }
+.tbl.cmp td.num > .c-gb, .tbl.cmp td.num > .c-cmpw .c-gb { display: inline-flex; }
+.chg-bar { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 0 0 8px; font-size: var(--fs-12); color: var(--muted); }
+.chg-tg { display: inline-flex; align-items: center; gap: 7px; height: 28px; padding: 0 10px; border: 0; border-radius: var(--r-pill); background: var(--surface-2); box-shadow: inset 0 0 0 1px var(--line-strong); color: var(--ink-2); font: inherit; font-size: var(--fs-12); cursor: pointer; }
+.chg-tg small { color: var(--muted); font-size: 11px; }
+.chg-tg .chg-box-i { width: 12px; height: 12px; border-radius: 3px; box-shadow: inset 0 0 0 1.5px var(--faint); }
+.chg-tg[aria-pressed="true"] .chg-box-i { background: var(--ember-500); box-shadow: none; }
+.chg-tg:focus-visible { outline: none; box-shadow: var(--focus); }
+.chg tr.ev td { color: var(--muted); }
+.chg-none { margin: 4px 0; }
+.ads .g-body .dtable .tbl-tools { padding-left: 0; padding-right: 0; }
+
+/* batch 1c: phone taps read the charts, goal label knockout, failed tree read, long names, tile fit */
+.ads-chart svg, .adc svg { touch-action: pan-y; -webkit-tap-highlight-color: transparent; }
+.adc .adc-knock { fill: var(--surface); opacity: .92; }
+.ads-tree-fail { padding: var(--sp-4) var(--sp-5) var(--sp-5); }
+.ads-tree-fail .errst { margin: 0; }
+.ads .tbl .stick .wrap2 { overflow-wrap: anywhere; word-break: break-word; }
+.ads .tbl .stick .wrap2:not(:has(.c-nm)) { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.ads .tbl .stick .cell-n { min-width: 0; }
+.ads .tbl .c-nm, .ads .tbl .c-sub { max-width: 100%; }
+.ads .tbl .c-nmt { word-break: break-word; }
+.kpi { container-type: inline-size; }
+.kpi.big .kv { font-size: clamp(16px, 19cqi, 26px); line-height: 1.15; overflow: hidden; text-overflow: ellipsis; }
+.kpi .kv-c { font-family: var(--display); }
+.ads-cnote-t { font-size: var(--fs-12); color: var(--muted); }
+
 @media (max-width: 1180px) { .kpis { grid-template-columns: repeat(5, minmax(0, 1fr)); } .kpi:nth-child(6) { border-left: 0; } .kpi:nth-child(n+6) { border-top: 1px solid var(--line); } .g-row { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 767px) {
   .ads { gap: var(--sp-3); }
@@ -212,16 +264,25 @@ const CSS = `
   .kpi:nth-child(2n) { border-left: 1px solid var(--line); }
   .kpi:nth-child(-n+2) { border-top: 0; }
   .kpi.big .kv { font-size: 21px; line-height: 26px; }
+  .kpi.odd-last { grid-column: 1 / -1; border-left: 0; }
+  .ads-health .hi { white-space: normal; } .ads-health .hi b { overflow: visible; text-overflow: clip; }
+  .ads .dtable .tbl-hint.above { position: static; width: max-content; margin: 0 var(--sp-4) 6px auto; box-shadow: none; }
+  .ads .dtable.scrolled .tbl-hint { display: none !important; }
   .ads-bar, .ads-pdesc, .ads-foot { padding-left: var(--sp-4); padding-right: var(--sp-4); }
   .ads-presets, .g-tabs { padding: 0 var(--sp-4); }
   .ads .dtable .tbl-tools { padding: 0 var(--sp-4) var(--sp-2); }
   .ads-search { width: 100%; }
   .ads-health { font-size: 11.5px; gap: 4px 12px; }
-  .ads-health .hi.unread:not(.ph) { display: none; } .ads-health .hi.ph { display: inline-flex; }
+  
   .ads-credit { display: none !important; }
   .ads-credit-sel { display: inline-block; }
   .ads .tbl .c-nm .trunc { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
   .ads-lvl { display: none; }
+  .chg, .chg tbody { display: block; }
+  .chg tr { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 10px; border-top: 1px solid var(--line); padding: 8px 0; }
+  .chg td { border-top: 0; padding: 0; width: auto !important; }
+  .chg td.w { overflow: hidden; text-overflow: ellipsis; }
+  .chg td:nth-child(3) { grid-column: 1 / -1; margin-top: 3px; }
   .kpi:not(.big) { padding: 8px 12px; } .kpi:not(.big) .ks:empty { display: none; }
   .g-body { padding: var(--sp-3) var(--sp-4); }
   .adp-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }

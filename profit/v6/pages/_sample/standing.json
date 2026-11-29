@@ -9,7 +9,8 @@
     "name": "Northlake Golf",
     "today": {
      "sales": 9800,
-     "spend": 2700
+     "spend": 2700,
+     "mer": 3.6296
     },
     "week": {
      "sales": 61000,
@@ -63,14 +64,16 @@
        "w_ord": 2
       }
      ]
-    }
+    },
+    "be_new": 1.7
    },
    {
     "act_id": "brand_summit_sticks",
     "name": "Summit Sticks",
     "today": {
      "sales": 2600,
-     "spend": 700
+     "spend": 700,
+     "mer": 3.7143
     },
     "week": {
      "sales": 14800,
@@ -100,7 +103,8 @@
        "w_ord": 52
       }
      ]
-    }
+    },
+    "be_new": 1.6
    }
   ]
  }

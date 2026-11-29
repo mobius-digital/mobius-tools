@@ -21,6 +21,7 @@ import { PRESETS as RANGE_PRESETS } from '../../window.js';
 import { APP_NAME, AI_NAME } from '../../config.js';
 import * as D from './sample.js';
 import { emberSec, promoView, EMBER_CSS } from './ember.js';
+import { gallerySec, GALLERY_CSS } from './gallery.js';
 
 const TODAY = '2026-11-28';
 const wait = (v, ms = 450) => new Promise(r => setTimeout(() => r(v), ms));
@@ -479,7 +480,7 @@ const page = {
   controls: [],
   async load() { return null; },
   render(el) {
-    addStyles('ds-css', CSS + EMBER_CSS);
+    addStyles('ds-css', CSS + EMBER_CSS + GALLERY_CSS);
     const q = qs();
     if (q.get('promo') === '1') { if (q.get('theme')) applyTheme(q.get('theme')); swap(el, promoView()); return; }
     const state = { theme: q.get('theme') || (document.documentElement.dataset.theme) || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'), w: ['1024', '390'].includes(q.get('w')) && q.get('frame') !== '1' ? q.get('w') : '1440', reduced: q.get('motion') === 'reduced' || document.documentElement.dataset.motion === 'reduced' };
@@ -491,7 +492,7 @@ const page = {
         swap(host, h('div', { class: 'ds-frame' }, h('iframe', { title: 'Design sheet at ' + state.w + ' wide', src: location.pathname + '?' + p.toString() + location.hash, style: { width: state.w + 'px' } })));
         return;
       }
-      swap(host, emberSec(), colorSec(), typeSec(), spaceSec(), motionSec(), iconsSec(), controlsSec(), metricsSec(), msheetSec(), datesSec(), tableSec(), adsSec(), chartsSec(), overlaysSec(), statesSec(), shellSec(), storeSec());
+      swap(host, emberSec(), gallerySec(), colorSec(), typeSec(), spaceSec(), motionSec(), iconsSec(), controlsSec(), metricsSec(), msheetSec(), datesSec(), tableSec(), adsSec(), chartsSec(), overlaysSec(), statesSec(), shellSec(), storeSec());
     };
     const barBox = h('div');
     const rerender = what => { if (what === 'width' || what === 'theme') draw(); swap(barBox, bar(state, rerender)); };

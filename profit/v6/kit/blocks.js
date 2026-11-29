@@ -1,7 +1,7 @@
 /* Ember blocks every page shares:
      block({ title, range, source, actions, share, hero, glow, cls, tag }, ...kids)  a section card whose head says what
         it is, when and where the numbers came from (so a screenshot reads alone), with its share menu
-     heroNumber({ value, format, label, live })      the one giant number (Home): cents small, the app gradient
+     heroNumber({ value, format, label, live })      the one giant number (Home): kit/number.js rule, gradient on all
      deltaChip({ value, prev, good, label })        +12% chip with an arrow; the word, never color alone
      breakdownPicker({ value, options, onChange })   by platform, campaign, ad set, ad, product, channel, day, week...
      comparePicker({ value, win, onChange })         previous period, same day last week, last year, custom
@@ -15,6 +15,7 @@ import { shareButton } from './share.js';
 import { BREAKDOWNS, COMPARES, crossNow, setQuery, compareFor } from './query.js';
 import { fmtValue, pct, datesLabel } from '../fmt.js';
 import { sourceLogo } from '../icons.js';
+import { bigNumber } from './number.js';
 
 /** block(opts, ...kids): the Ember section card. opts.source is the plain source line ("Spend: each platform ·
     Credited sales: Triple Whale pixel"); opts.range the window label ("Nov 21 to 27"). share defaults to on. */
@@ -31,15 +32,13 @@ export function block(o = {}, ...kids) {
   return el;
 }
 
-/** heroNumber({ value, format, label, sub, live }): the big number. Money shows the cents small. */
+/** heroNumber({ value, format, cur, label, sub, live, tone }): the big number. One rule (kit/number.js): money
+    $1,000 and up without cents, under $1,000 with cents at full size; ratios 2 decimals; the gradient on the whole
+    number; no underline in either theme. */
 export function heroNumber(o = {}) {
   const f = o.format || 'money';
-  let main;
-  if (o.value == null) main = h('div', { class: 'hero-n none' }, 'No data');
-  else if (f === 'money' || f === 'money_precise') {
-    const [w, c] = fmtValue(o.value, 'money_precise').replace('$', '').split('.');
-    main = h('div', { class: 'hero-n num' }, h('span', { class: 'cur' }, '$'), h('span', { class: 'whole' }, w, h('i', { class: 'ul', 'aria-hidden': 'true' })), c ? h('span', { class: 'cents' }, '.' + c) : null);
-  } else main = h('div', { class: 'hero-n num' }, h('span', { class: 'whole' }, fmtValue(o.value, f), h('i', { class: 'ul', 'aria-hidden': 'true' })));
+  const main = o.value == null ? h('div', { class: 'hero-n none' }, 'No data')
+    : h('div', { class: 'hero-n' }, bigNumber({ value: o.value, format: f, cur: o.cur, size: 'hero', label: o.label, tone: o.tone }));
   return h('div', { class: 'hero' }, o.label ? h('span', { class: 'hero-l' }, o.live ? h('i', { class: 'pulse', 'aria-hidden': 'true' }) : null, o.label) : null, main, o.sub ? h('div', { class: 'hero-sub' }, o.sub) : null);
 }
 
@@ -48,8 +47,10 @@ export function heroNumber(o = {}) {
 export function deltaChip({ value, prev, change, good = true, label } = {}) {
   const ch = change != null ? change : value != null && prev ? value / prev - 1 : null;
   if (ch == null || !isFinite(ch)) return null;
-  const up = ch >= 0, tone = good == null || Math.abs(ch) < 0.005 ? 'flat' : (up === good ? 'up' : 'down');
-  return h('span', { class: 'dchip ' + tone, 'aria-label': (up ? 'Up ' : 'Down ') + pct(Math.abs(ch)) + (label ? ' ' + label : '') }, ic(up ? 'arrow-up' : 'arrow-down'), pct(ch, { signed: true }));
+  const up = ch >= 0, flat = Math.abs(ch) < 0.005, tone = good == null || flat ? 'flat' : (up === good ? 'up' : 'down');
+  /* under half a percent: no arrow, no sign ('0%'); every minus is U+2212, never a hyphen */
+  if (flat) return h('span', { class: 'dchip flat', 'aria-label': 'No change' + (label ? ' ' + label : '') }, '0%');
+  return h('span', { class: 'dchip ' + tone, 'aria-label': (up ? 'Up ' : 'Down ') + pct(Math.abs(ch)) + (label ? ' ' + label : '') }, ic(up ? 'arrow-up' : 'arrow-down'), String(pct(ch, { signed: true })).replace(/^-/, '−'));
 }
 
 /** breakdownPicker({ value, options: [ids the page can serve], onChange }): only what the metrics layer supplies. */

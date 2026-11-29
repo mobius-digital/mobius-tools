@@ -9,6 +9,7 @@ import { tileGrid } from '../../kit/tiles.js';
 import { openPanel, openFromAddress } from '../../kit/panel.js';
 import { shareButton } from '../../kit/share.js';
 import { fmtValue } from '../../fmt.js';
+import { bigNumber } from '../../kit/number.js';
 import * as D from './sample.js';
 
 /* Saturday, Nov 28, through 2:14 PM (sample). Hours add up to the day so far: $12,443.62. */
@@ -73,11 +74,11 @@ export function emberSec() {
         barsChart({ series: D.SPEND_SERIES.map(p => ({ label: p.label || p.date, value: p.value })), format: 'money', title: 'Ad spend by day' }))),
     h('div', { class: 'ds-grid3' },
       block({ title: 'Store MER', range: RANGE, source: 'Store sales / all ad spend', tag: 'h3', brand: D.BRAND.name },
-        h('div', { class: 'ds-big num' }, fmtValue(3.62, 'ratio')), bullet({ value: 3.62, goal: 2.5, breakEven: 1.8, max: 4.5, label: 'Store MER' })),
+        h('div', { class: 'ds-big' }, bigNumber({ value: 3.62, format: 'ratio', size: 'panel' })), bullet({ value: 3.62, goal: 2.5, breakEven: 1.8, max: 4.5, label: 'Store MER' })),
       block({ title: 'Ad spend by source', range: RANGE, source: 'Each platform', tag: 'h3', brand: D.BRAND.name },
-        h('div', { class: 'ds-big num' }, fmtValue(25000, 'money')), splitBar({ rows: SPEND_ROWS, format: 'money', label: 'Ad spend by source' })),
+        h('div', { class: 'ds-big' }, bigNumber({ value: 25000, format: 'money', size: 'panel' })), splitBar({ rows: SPEND_ROWS, format: 'money', label: 'Ad spend by source' })),
       block({ title: 'Orders', range: RANGE, source: 'Shopify, paid orders', tag: 'h3', brand: D.BRAND.name },
-        h('div', { class: 'ds-big num' }, fmtValue(1039, 'count')), spark(D.M.orders.series.map(p => p.value), { label: 'Orders by day' }))),
+        h('div', { class: 'ds-big' }, bigNumber({ value: 1039, format: 'count', size: 'panel' })), spark(D.M.orders.series.map(p => p.value), { label: 'Orders by day', labels: D.M.orders.series.map(p => p.date || p.label), format: 'count' }))),
     block({ title: 'Source colors', source: 'One color per source, in light and dark; orange stays the app’s own. Always drawn with its label.', share: false },
       sourceLegend(srcRows), h('div', { class: 'ds-swrow' }, SOURCE_ORDER.map(id => h('i', { class: 'ds-srcsw', style: { background: sourceColor(id) }, title: id })))),
     block({ title: 'Spend and sales by channel', range: RANGE, source: 'Spend: each platform · Credited sales: Triple Whale pixel', brand: D.BRAND.name, flush: true,

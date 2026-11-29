@@ -62,3 +62,31 @@ export function aiNote({ text = '', asOf, onAsk, collapsed = false } = {}) {
   box.classList.toggle('collapsed', collapsed);
   return box;
 }
+
+/* ---------- an empty chart shows the last day that loaded (Cole fix 7), never a sentence ---------- */
+const emptyDefault = d => d == null || (Array.isArray(d) ? !d.some(v => v != null && +v !== 0) : typeof d === 'object' && Array.isArray(d.hours) ? !d.hours.some(v => v != null && +v !== 0) : false);
+const dayBack = (s, n) => { const d = new Date(s + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() - n); return d.toISOString().slice(0, 10); };
+/** findLastLoaded({ date, back, load, isEmpty }): tries date, then each day before it (up to back days, default 7),
+    and answers the first that is not empty. load(date) -> data (async). -> { date, data, tried } or null. */
+export async function findLastLoaded({ date, back = 7, load, isEmpty = emptyDefault } = {}) {
+  for (let i = 0; i <= back; i++) {
+    const d = dayBack(date, i);
+    let data = null; try { data = await load(d); } catch { data = null; }
+    if (!isEmpty(data)) return { date: d, data, tried: i + 1 };
+  }
+  return null;
+}
+/** lastLoadedChart({ date, back, load, isEmpty, render(data, date), dayName(date) }): a skeleton, then the chart of
+    the newest day that has data. When that is not the asked day it carries one chip with the day's name (a fact:
+    "Nov 27"), not a sentence. Nothing loaded in the whole span: the skeleton stays as a flat, quiet empty plot. */
+export function lastLoadedChart(o = {}) {
+  const box = h('div', { class: 'llc' }, skeleton('chart'));
+  findLastLoaded(o).then(found => {
+    if (!found) { box.replaceChildren(h('div', { class: 'llc-flat', 'aria-label': 'No data in the last ' + ((o.back || 7) + 1) + ' days' })); return; }
+    const chart = o.render(found.data, found.date);
+    const name = o.dayName ? o.dayName(found.date) : found.date;
+    box.replaceChildren(...[found.date !== o.date ? h('span', { class: 'pill quiet llc-chip' }, name) : null, chart].filter(Boolean));
+    box.dataset.date = found.date;
+  });
+  return box;
+}

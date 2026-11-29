@@ -4,6 +4,8 @@
    total. The few ratios it forms (cost per lead, the truth check gap, funnel step rates) are listed in the page's
    open items to move into metrics.js; they are plain divisions of numbers the layer already returned. */
 
+import { bucketize } from '../../kit/grain.js';
+
 const ok = v => v != null && isFinite(+v);
 const div = (a, b) => (ok(a) && ok(b) && +b !== 0 ? +a / +b : null);
 const r2 = n => (n == null ? null : Math.round(n * 100) / 100);
@@ -194,12 +196,12 @@ export function termSplit(rows = []) {
 /** Read the page's own keys from a query string: tab, preset, group, status, q. */
 export function parsePageQuery(qs) {
   const q = new URLSearchParams(String(qs || '').replace(/^\?/, ''));
-  return { tab: q.get('tab') || null, preset: q.get('preset') || null, group: q.get('group') === 'ads' ? 'ads' : 'tree', status: ['Live', 'Scheduled', 'Off'].includes(q.get('status')) ? q.get('status') : 'all', q: q.get('q') || '', ad: q.get('ad') || null };
+  return { tab: q.get('tab') || null, grain: ['day', 'week', 'month'].includes(q.get('grain')) ? q.get('grain') : null, chg: q.get('chg') === 'all' ? 'all' : 'team', preset: q.get('preset') || null, group: q.get('group') === 'ads' ? 'ads' : 'tree', status: ['Live', 'Scheduled', 'Off'].includes(q.get('status')) ? q.get('status') : 'all', q: q.get('q') || '', ad: q.get('ad') || null };
 }
 /** Merge a patch of the page's own keys into a query string, dropping defaults. Other keys are kept. */
 export function pageQuery(patch = {}, keep = '') {
   const q = new URLSearchParams(String(keep || '').replace(/^\?/, ''));
-  const dflt = { group: 'tree', status: 'all', q: '', preset: 'performance', tab: null, ad: null };
+  const dflt = { group: 'tree', status: 'all', q: '', preset: 'performance', tab: null, ad: null, grain: null, chg: 'team' };
   Object.entries(patch).forEach(([k, v]) => { if (v == null || v === '' || v === dflt[k]) q.delete(k); else q.set(k, v); });
   return q.toString();
 }
@@ -273,10 +275,50 @@ export function trackingWords(total, twName = 'Triple Whale') {
   if (!total || !ok(total.platformPurchases) || !ok(total.purchases)) return null;
   const m = +total.platformPurchases, t = +total.purchases;
   const ratio = t > 0 ? m / t : null;
-  return { value: `Meta saw ${m} purchases, ${twName} ${t}` + (ratio != null ? ` (Meta ${ratio.toFixed(1)}x)` : ''), tone: null };
+  return { value: `Meta saw ${m.toLocaleString("en-US")} purchases, ${twName} ${t.toLocaleString("en-US")}` + (ratio != null ? ` (Meta ${ratio.toFixed(2)}x)` : ''), tone: null };
 }
 /** Phone column order: the result columns first, delivery and budget after them. */
 export function phoneOrder(cols = []) {
   const back = ['delivery', 'budget'];
   return [...cols.filter(c => !back.includes(c)), ...cols.filter(c => back.includes(c))];
+}
+
+/* ---------- the chart's grain (Cole fix 4): days summed into weeks or months, ratios from their parts ---------- */
+/** grainDays(days, grain, { from, to, weekStart }): the chart's days ({ date, spend, salesSpend, sales, roas,
+    compareSales }) summed per week or month. ROAS per bucket = sales / sales campaign spend of that bucket, never a
+    mean of daily ROAS. compareSales is already aligned day by day to this window (the same-length earlier period),
+    so summing it on this window's buckets keeps the same grain. Day and hour grain return the days as they are,
+    each with full: true. Each bucket carries from, to, days and full (false when the range edge cuts it). */
+export function grainDays(days = [], grain = 'day', o = {}) {
+  if (grain !== 'week' && grain !== 'month') return days.map(d => ({ ...d, full: true, days: 1 }));
+  const pts = k => days.map(d => ({ date: d.date, value: d[k] }));
+  const sp = bucketize(pts('spend'), grain, o), ss = bucketize(pts('salesSpend'), grain, o), sa = bucketize(pts('sales'), grain, o), cs = bucketize(pts('compareSales'), grain, o);
+  const by = list => new Map(list.map(b => [b.key, b.value]));
+  const S = by(ss), A = by(sa), C = by(cs);
+  return sp.map(b => {
+    const sales = A.has(b.key) ? A.get(b.key) : null, base = S.has(b.key) ? S.get(b.key) : null;
+    return { date: b.key, from: b.from, to: b.to, days: b.days, full: b.full, spend: b.value, salesSpend: base, sales, roas: div(sales, base), compareSales: C.has(b.key) ? C.get(b.key) : null };
+  });
+}
+/** Meta spend by hour from the pacing read's running totals (today_cum, l7_cum): each hour's own spend. */
+export function hoursFromCum(cum = []) {
+  if (!Array.isArray(cum)) return [];
+  return cum.map((v, i) => (ok(v) ? r2(+v - (i && ok(cum[i - 1]) ? +cum[i - 1] : 0)) : null));
+}
+
+/* ---------- change lists: team and app actions first, platform events behind a toggle ---------- */
+/** True for an event the platform logged on its own (Meta "Ad delivered", "Account billed"; a Google auto change),
+    false for a change a person or the app made. actor: the row's actor; the platform's own name or none is an event. */
+export function isPlatformEvent(actor, platform = 'Meta') {
+  const a = String(actor || '').trim();
+  if (!a) return true;
+  return new RegExp('^(' + platform + '|facebook|meta|google|google ads|system|automated)$', 'i').test(a);
+}
+
+/* ---------- zero result rows ---------- */
+/** A row that spent and has no result: sales rows with 0 purchases, Google rows with 0 conversions. Lead rows and
+    the remainder row are never flagged. key: the result column. */
+export function zeroResult(r, key = 'purchases') {
+  if (!r || r.level === 'remainder' || r.level === 'total' || r.lead) return false;
+  return ok(r.spend) && +r.spend > 0 && ok(r[key]) && +r[key] === 0;
 }

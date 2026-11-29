@@ -97,6 +97,8 @@ export async function spendFailures(brand, win) {
 export function cleanError(msg) {
   const s = String(msg || '').trim();
   if (!s) return 'The read did not answer.';
+  /* a busy or tired backend reads as plain words, never its own error text (d1_error, 502, rate limits) */
+  if (/d1_error|overloaded|too many resources|rate.?limit|\b(429|502|503|504)\b|bad gateway|gateway time|service unavailable/i.test(s)) return 'Busy right now. Try again in a moment.';
   if (/^[{[]/.test(s) || s.length > 160) return 'The answer was too big to read here.';
   return s;
 }
@@ -111,6 +113,9 @@ export function sourceText(s) {
   const name = String(s.name || '');
   const other = (/triple whale/i.test(note) && !/triple whale/i.test(name)) || (/shopify/i.test(note) && !/shopify/i.test(name) && s.id !== 'triple_whale');
   if (!note || other || / live$/i.test(name)) return name;
-  return name + ', ' + note.charAt(0).toLowerCase() + note.slice(1);
+  if (/^shopify not synced/i.test(note)) return name + ' (Shopify still syncing some days)';
+  /* a note that starts with a name keeps its capital (Shopify, Meta), any other word is lower case after the comma */
+  const proper = /^(Shopify|Triple Whale|Meta|Google|Amazon|TikTok|Klaviyo)\b/.test(note);
+  return name + ', ' + (proper ? note : note.charAt(0).toLowerCase() + note.slice(1));
 }
 

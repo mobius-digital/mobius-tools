@@ -3,12 +3,13 @@
    as the all-channels read carries it (through Triple Whale). Every missing block is a quiet state, never a number. */
 
 import { h } from '../../kit.js';
-import { block, notConnected, shareButton } from '../../kit.js';
+import { block, notConnected, shareButton, dataTable } from '../../kit.js';
 import { platformSpend, creditedSales, roas, adSpend } from '../../metrics.js';
 import { modelLabel } from '../../sources.js';
 import { fmtValue } from '../../fmt.js';
 import { tiktokCampaigns } from './reads.js';
-import { kpiStrip, healthLine, syncedItem, fmtv, platformEmpty } from './shared.js';
+import { kpiStrip, healthLine, syncedItem, fmtv, platformEmpty, pageCompare } from './shared.js';
+import { zeroResult } from './model.js';
 
 export async function loadTiktok(ctx) {
   const b = ctx.brand, win = ctx.win, opts = { compare: ctx.compare, model: ctx.attribution };
@@ -28,19 +29,24 @@ export function renderTiktok(el, ctx, d) {
   ctx.setHead({ asOf: spend.asOf, sources: [{ id: 'tiktok', name: 'TikTok', asOf: spend.asOf ? Date.parse(spend.asOf) : null, state: spend.state }],
     actions: [shareButton({ page: true, title: 'Ads, TikTok', range: win.dates, source: 'Spend: TikTok · Results: ' + mName, brand: brand.name, target: () => el })] });
   const goal = ro.goal && ro.goal.value != null ? +ro.goal.value : null;
+  const pc = pageCompare(ctx, 'TikTok');
   const cells = [
-    { label: 'Spend', value: spend.value, format: 'money', src: 'tiktok', delta: spend.compare, spark: (spend.series || []).map(p => p.value), big: true, def: spend.source && spend.source.note },
-    { label: 'Credited sales', value: sales.value, format: 'money', src: sales.source && sales.source.id, delta: sales.compare, big: true },
-    { label: 'ROAS', value: ro.value, format: 'ratio', delta: ro.compare, goal, goalLabel: 'Goal', big: true },
+    { label: 'Spend', value: spend.value, format: 'money', src: 'tiktok', delta: pc.keep(spend.compare), spark: (spend.series || []).map(p => p.value), sparkLabels: (spend.series || []).map(p => p.date), big: true, def: spend.source && spend.source.note },
+    { label: 'Credited sales', value: sales.value, format: 'money', src: sales.source && sales.source.id, delta: pc.keep(sales.compare), big: true },
+    { label: 'ROAS', value: ro.value, format: 'ratio', delta: pc.keep(ro.compare), goal, goalLabel: 'Goal', big: true },
   ];
-  const rows = (camps.rows || []).slice().sort((a, b) => (b.spend || 0) - (a.spend || 0));
+  const num = v => (v == null || v === '' || !isFinite(+v) ? null : +v);
+  const rows = (camps.rows || []).map((c, i) => ({ id: 'tt' + i, name: c.name || c.campaign_name || 'Campaign', spend: num(c.spend), impressions: num(c.impressions), clicks: num(c.clicks),
+    ctr: c.ctr != null ? num(c.ctr) / (c.ctr > 1 ? 100 : 1) : null, cpm: num(c.cpm), purchases: num(c.complete_payment ?? c.purchases), roas: num(c.complete_payment_roas ?? c.roas) }));
+  const n = (id, label, format) => ({ id, label, format, align: 'right', value: x => x[id], cell: x => (x[id] == null ? '' : fmtv(x[id], format, cur)) });
   const table = camps.state !== 'ok' ? notConnected(camps.stateNote || 'TikTok campaigns: not read') : !rows.length ? h('p', { class: 'muted' }, 'No TikTok campaigns spent from ' + win.dates + '.') :
-    h('div', { class: 'st-wrap' }, h('table', { class: 'st' }, h('thead', null, h('tr', null, ['Campaign', 'Spend', 'Impressions', 'Clicks', 'CTR', 'CPM', 'Purchases', 'TikTok ROAS'].map((x, i) => h('th', { class: i ? 'r' : '' }, x)))),
-      h('tbody', null, rows.map(c => h('tr', null, h('td', null, c.name || c.campaign_name || ''), h('td', { class: 'r' }, fmtv(c.spend, 'money', cur)), h('td', { class: 'r' }, fmtv(c.impressions, 'count')), h('td', { class: 'r' }, fmtv(c.clicks, 'count')),
-        h('td', { class: 'r' }, fmtv(c.ctr != null ? c.ctr / (c.ctr > 1 ? 100 : 1) : null, 'pct')), h('td', { class: 'r' }, fmtv(c.cpm, 'money_precise', cur)), h('td', { class: 'r' }, fmtv(c.complete_payment ?? c.purchases, 'count')), h('td', { class: 'r' }, fmtv(c.complete_payment_roas ?? c.roas, 'ratio')))))));
+    dataTable({ id: 'ads.tiktok.campaigns', label: 'TikTok campaigns', currency: cur, rows, sort: { by: 'spend', dir: 'desc' }, wrapNames: true,
+      zeroFlag: { test: x => zeroResult(x, 'purchases'), label: 'No sales' },
+      columns: [{ id: 'name', label: 'Campaign', pinned: true, format: 'text', width: 260, value: x => x.name },
+        n('spend', 'Spend', 'money'), n('impressions', 'Impressions', 'count'), n('clicks', 'Clicks', 'count'), n('ctr', 'CTR', 'pct'), n('cpm', 'CPM', 'money_precise'), n('purchases', 'Purchases', 'count'), n('roas', 'TikTok ROAS', 'ratio')] }).el;
   el.append(h('div', { class: 'ads' },
     healthLine([syncedItem('TikTok', spend.asOf), { label: 'Ad level report', value: 'not connected yet', tone: 'unread' }]),
-    kpiStrip(cells, cur, [win.dates, 'Results: ' + mName].join(' · ')),
+    kpiStrip(cells, cur, [win.dates, pc.note || pc.word, 'Results: ' + mName].filter(Boolean).join(' · ')),
     block({ title: 'TikTok campaigns', range: win.dates, source: "TikTok's own report", brand: brand.name }, table),
     block({ title: 'Still to connect', source: 'Needs the TikTok ad level report', share: false }, h('div', { class: 'nc-list' }, TIKTOK_HOLDS.map(t => notConnected(t + ': not connected yet'))))));
 }

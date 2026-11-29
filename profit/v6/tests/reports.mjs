@@ -3,10 +3,12 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { ok, done } from './_fixtures.mjs';
-import { latestPeriod, periodFor, stepPeriod, periodName, nextName, mondayOf, startFromQuery, withStart, platformRows, reportRowFor, reportState, bestAds, plainNote,
-  salesSegments, addsUpLine, fromFrozen, liveMoved, merScale, axisTicks, onPeriodDays, everyDayRead, weekBuckets, paceMonth, planToDate, tileMissing, wholeDollars } from '../pages/reports/model.js';
+import { latestPeriod, periodFor, stepPeriod, periodName, nextName, mondayOf, startFromQuery, withStart, platformRows, spendUnread, isPlatformChange, reportRowFor, reportState, bestAds, plainNote,
+  salesSegments, addsUpLine, fromFrozen, liveMoved, merScale, axisTicks, onPeriodDays, everyDayRead, weekBuckets, paceMonth, planToDate, tileMissing, wholeDollars,
+  bulletLayout, goalName, flatChange, splitDates, mergeChanges, storeSpendGap } from '../pages/reports/model.js';
 import { sampleFrozen } from '../pages/reports/sample.js';
 import { datesLabel } from '../fmt.js';
+import { APP_NAME } from '../config.js';
 
 await ok('the latest full week is Monday to Sunday, never the week in progress', () => {
   assert.deepEqual(latestPeriod('weekly', '2026-11-29'), { kind: 'weekly', from: '2026-11-16', to: '2026-11-22' }, 'a Sunday: this week is not over');
@@ -98,7 +100,7 @@ await ok('by platform: Google spent but its credited read failed: no false all c
   assert.equal(rem.label, 'Not from an ad or not read');
   const line = addsUpLine(t, x => '$' + x);
   assert.equal(line.tone, 'warn');
-  assert.equal(line.text, 'Google credited sales not read: Not from an ad includes them.');
+  assert.equal(line.text, "Does not add up by platform yet: Google credited sales not read, so $3000 of the store's $5000 is not split by platform.");
   for (const st of ['pending', 'not_connected']) assert.equal(platformRows({ store: M(10), spend: M(5, { breakdown: { rows: [{ id: 'google', label: 'Google', value: 5, share: 1 }] } }), credited: { google: { value: null, state: st } } }).addsUp.sales, false, st);
 });
 await ok('by platform: spend id other is an Other paid row, never dropped', () => {
@@ -185,6 +187,127 @@ await ok("day bars keep 3:1 against the card in both themes (solid ember, never 
   const light = "#FFFFFF", dark = "#151311";
   for (const t of ["ember-600", "ember-700"]) assert.ok(contrast(tok(t), light) >= 3, t + " on light");
   for (const t of ["ember-600", "ember-400"]) assert.ok(contrast(tok(t), dark) >= 3, t + " on dark");
+});
+
+/* ---------- batch 1b (Cole's review) ---------- */
+import { numText } from '../kit/number.js';
+const NT = x => numText(x, 'money');
+await ok('adds up: a gap that prints as $0 is the green Adds up, never "Rows reach $X of $X"', () => {
+  /* the stored spend total sits 34 cents under its stored platform rows (a real sent report) */
+  const t = platformRows({ store: M(15671.77), spend: M(3544.89, { breakdown: { rows: [{ id: 'meta', label: 'Meta', value: 2754.48, share: 0.78 }, { id: 'google', label: 'Google', value: 790.75, share: 0.22 }] } }),
+    credited: { meta: M(6052.24), google: M(2741.84) } });
+  assert.equal(t.addsUp.spend, false, 'the raw sum is 34 cents over');
+  const line = addsUpLine(t, NT);
+  assert.equal(line.tone, 'ok');
+  assert.equal(line.text, "Adds up: rows reach the store's $15,672. Spend adds up to $3,545.");
+  assert.ok(!/Rows reach \$3,545 of \$3,545/.test(line.text));
+});
+await ok('adds up: a real gap is named with its size', () => {
+  const t = platformRows({ store: M(15000), spend: M(3000, { breakdown: { rows: [{ id: 'meta', label: 'Meta', value: 2500, share: 0.83 }] } }), credited: { meta: M(6000) } });
+  t.addsUp.spend = false; t.spendSum = 2500;
+  const line = addsUpLine(t, NT);
+  assert.equal(line.tone, 'warn');
+  assert.equal(line.text, 'Rows reach $2,500 of $3,000 in spend ($500.00 short).');
+});
+await ok('adds up: a platform whose credited read failed is never a false all clear, and the gap is named', () => {
+  const t = platformRows({ store: M(15671.77), spend: M(3545, { breakdown: { rows: [{ id: 'meta', label: 'Meta', value: 2754, share: 0.78 }, { id: 'google', label: 'Google', value: 791, share: 0.22 }] } }),
+    credited: { meta: { value: null, state: 'error', stateNote: 'cut' }, google: M(2741.84) } });
+  const line = addsUpLine(t, NT);
+  assert.equal(line.tone, 'warn');
+  assert.equal(line.text, "Does not add up by platform yet: Meta credited sales not read, so $12,930 of the store's $15,672 is not split by platform.");
+});
+await ok('a sent report a few cents off its rows gets no Other paid row', () => {
+  const f = fromFrozen({ totals: { sales: 39997, spend: 19992.03 }, channels: [{ id: 'meta', cur: { spend: 15629 } }, { id: 'google', cur: { spend: 4363 } }] });
+  assert.deepEqual(f.spend.breakdown.rows.map(r => r.id), ['meta', 'google']);
+  const g = fromFrozen({ totals: { sales: 39997, spend: 20100 }, channels: [{ id: 'meta', cur: { spend: 15629 } }, { id: 'google', cur: { spend: 4363 } }] });
+  assert.equal(g.spend.breakdown.rows.find(r => r.id === 'other').value, 108);
+});
+await ok('the page prints numbers through the one number rule and hides not connected chips from clients', () => {
+  const src = fs.readFileSync(new URL('../pages/reports/report.js', import.meta.url), 'utf8');
+  assert.ok(!/money\(/.test(src), 'no raw money() on the report page');
+  assert.ok(!/fmtValue\([^)]*'ratio'\)/.test(src), 'ratios go through numText');
+  assert.equal((src.match(/notConnected\(/g) || []).length, 2, 'only nc() and the frozen state line call notConnected');
+  assert.ok(/TEAM = canEdit\(ctx\)/.test(src));
+  const css = fs.readFileSync(new URL('../pages/reports/styles.js', import.meta.url), 'utf8');
+  assert.ok(!/rp-read-t[^}]*max-height/.test(css), 'Our read expands fully');
+});
+await ok('the cover line has day labels, 2 or 3 y ticks, a dashed previous period and a tooltip', () => {
+  const src = fs.readFileSync(new URL('../pages/reports/rpcharts.js', import.meta.url), 'utf8');
+  assert.ok(/export function salesLine/.test(src));
+  const body = src.slice(src.indexOf('export function salesLine'));
+  assert.ok(/axisTicks\(.*phone \? 2 : 3\)/.test(body), 'y ticks');
+  assert.ok(/rpc-ghost/.test(body) && /xLabels\(D, phone\)/.test(body) && /tip: i =>/.test(body));
+  assert.equal(axisTicks(3100, 3).length - 1 <= 3, true);
+});
+
+await ok('a platform whose spend read failed is never a false Adds up; the tiles and the row name it', () => {
+  const spend = M(1204.64, { stateNote: 'Meta: Could not read the Meta spend', breakdown: { rows: [{ id: 'google', label: 'Google', value: 790.75, share: 0.66 }, { id: 'amazon', label: 'Amazon ads', value: 413.89, share: 0.34 }] } });
+  const t = platformRows({ store: M(15786), spend, credited: { meta: M(6100), google: M(2700) } });
+  assert.deepEqual(t.spendGap, ['Meta']);
+  assert.equal(t.addsUp.spend, false);
+  assert.equal(t.rows.find(r => r.id === 'meta').spendNote, 'Not read');
+  const line = addsUpLine(t, NT);
+  assert.equal(line.tone, 'warn');
+  assert.equal(line.text, 'Does not add up yet: Meta spend not read, so the $1,205 of ad spend leaves it out.');
+  const src = fs.readFileSync(new URL('../pages/reports/report.js', import.meta.url), 'utf8');
+  assert.ok(/spendUnread\(d\.spend\)/.test(src) && /rp-tile-gap/.test(src));
+});
+
+await ok('what we changed: team and app actions by default, the platform own events behind the switch', () => {
+  assert.equal(isPlatformChange({ actor: 'Meta' }), true);
+  assert.equal(isPlatformChange({ actor: null }), true);
+  assert.equal(isPlatformChange({ actor: 'Meta', manual: true }), false, 'a manual row is the team');
+  assert.equal(isPlatformChange({ actor: APP_NAME + ' (Sam)' }), false);
+  assert.equal(isPlatformChange({ actor: 'Jordan' }), false);
+  const src = fs.readFileSync(new URL('../pages/reports/report.js', import.meta.url), 'utf8');
+  assert.ok(/'Show Meta events'/.test(src));
+});
+
+await ok('the goal bullet: labels clamp inside, and two close ticks take two rows', () => {
+  const a = bulletLayout({ value: 4.42, goal: 2.5, breakEven: 1.5, max: 6 });
+  assert.equal(a.rows, 2, 'break-even 1.50x and goal 2.50x on a 0 to 6 scale are close: stacked');
+  assert.ok(a.ticks.every(t => t.at >= 0 && t.at <= 1));
+  assert.equal(a.ticks.find(t => t.cls === 'be').row, 0, 'the left tick keeps the top row');
+  const b = bulletLayout({ value: 3, goal: 5, breakEven: 0.5, max: 6 });
+  assert.equal(b.rows, 1, 'far apart: one row');
+  assert.equal(bulletLayout({ value: 9, goal: 2, max: 6 }).fill, 1, 'a value past the top stays inside');
+});
+await ok('goal names follow the one number rule: ratios two decimals, money kept', () => {
+  const f = (x, k) => numText(x, k);
+  assert.equal(goalName({ name: 'November goal 2.5x', value: 2.5, format: 'ratio' }, f), 'November goal 2.50x');
+  assert.equal(goalName({ name: 'Goal ROAS 2.5x (no store goal set)', value: 2.5, format: 'ratio' }, f), 'Goal ROAS 2.50x (no store goal set)');
+  assert.equal(goalName({ name: 'Goal CPA $25', value: 25, format: 'money' }, f), 'Goal CPA $25');
+});
+await ok('a change under half a percent is flat', () => {
+  assert.equal(flatChange(3545, 3555), true, '0.3% down reads flat, no arrow');
+  assert.equal(flatChange(3400, 3555), false);
+  assert.equal(flatChange(5, 0), null);
+});
+await ok('the change log pages by halves and merges newest first', () => {
+  assert.deepEqual(splitDates('2026-10-01', '2026-10-31'), [['2026-10-01', '2026-10-16'], ['2026-10-17', '2026-10-31']]);
+  assert.equal(splitDates('2026-10-05', '2026-10-05'), null, 'one day cannot split');
+  const m = mergeChanges([{ rows: [{ at: '2026-10-02', category: 'budget' }], capped: false, state: 'ok', counts: { folded: 1 } }, { rows: [{ at: '2026-10-20' }, { at: '2026-10-18' }], capped: false, state: 'ok', counts: { folded: 0 } }]);
+  assert.deepEqual(m.rows.map(r => r.at), ['2026-10-20', '2026-10-18', '2026-10-02']);
+  assert.equal(m.capped, false);
+  assert.equal(m.counts.total, 3);
+  assert.equal(mergeChanges([{ rows: [], capped: true, state: 'ok' }, { rows: [], state: 'ok' }]).capped, true, 'a day still full stays capped');
+});
+await ok('the store read spend gap is read from the spend note', () => {
+  assert.deepEqual(storeSpendGap({ stateNote: 'The store read says $22,120 of ad spend; the platforms say $21,621' }), { store: 22120, platforms: 21621 });
+  assert.equal(storeSpendGap({ stateNote: null }), null);
+});
+await ok('the sample frozen report sits on the live sample store, with a previous period by day', () => {
+  const p = { kind: 'monthly', from: '2026-10-01', to: '2026-10-31' };
+  const series = Array.from({ length: 31 }, (_, i) => ({ date: '2026-10-' + String(i + 1).padStart(2, '0'), value: 12000 }));
+  const sp = series.map(x => ({ date: x.date, value: 3000 }));
+  const raw = sampleFrozen(p, { kind: 'monthly', from: '2026-09-01', to: '2026-09-30' }, { store: { value: 372000, series }, spend: { value: 93000, series: sp } });
+  assert.ok(Math.abs(raw.totals.sales / 372000 - 1) < 0.03, 'frozen within a few percent of live');
+  const f = fromFrozen(raw);
+  assert.ok(f.store.compareSeries && f.store.compareSeries.length === 30, 'the previous month by day');
+});
+await ok('the client view in the sample: ?as=client turns team-only parts off', () => {
+  const src = fs.readFileSync(new URL('../pages/reports/report.js', import.meta.url), 'utf8');
+  assert.ok(/as=client/.test(src) && /isSample\(\) && /.test(src), 'sample only, never on real data');
 });
 
 done('reports');

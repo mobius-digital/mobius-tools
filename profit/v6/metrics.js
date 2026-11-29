@@ -14,7 +14,7 @@ import { isSample, setReader } from './data.js';
 import { CATALOG } from './defs.js';
 import { src, SOURCES, attribution, modelOf, modelLabel } from './sources.js';
 import { windowFor, compareWindow, choice, addDays, localDate, DEFAULT_TZ } from './window.js';
-import { goalFor } from './goals.js';
+import { goalFor, breakEvenFor } from './goals.js';
 import { relativeTime } from './fmt.js';
 import { APP_WRITERS } from './config.js';
 import { session } from './session.js';
@@ -206,6 +206,27 @@ export const orders = (b, w, o) => storeMetric('orders', b, w, o);
 export const newCustomers = (b, w, o) => storeMetric('new_customers', b, w, o);
 export const aov = (b, w, o) => storeMetric('aov', b, w, o);
 
+/* A window's paid read can come back too big to read in one answer (the preview's read tool cuts long answers):
+   then read it a day at a time (2 to 31 days) and join the days into one brand row: cur sums the counts and money,
+   series and campaigns join. The prev block is left out (a day's prev is the day before), so compares take their
+   own read. Every day must answer, or the window stays failed: a partial sum is never shown as the whole. */
+const ADD = ['spend', 'impressions', 'reach', 'clicks', 'atc', 'checkouts', 'purchases', 'revenue', 'platform_purchases', 'platform_revenue', 'leads', 'sales_spend', 'lead_spend'];
+async function paidRow(b, platform, win, send, opts = {}) {
+  const paid = await loadPaid(b, platform, win, send, opts);
+  const row = brandRow(paid.data, b);
+  if (row || !paid.error || win.from === win.to || !(win.days > 1 && win.days <= 31)) return { paid, row };
+  const dates = []; for (let d = win.from; d <= win.to && dates.length < 32; d = addDays(d, 1)) dates.push(d);
+  const rows = await Promise.all(dates.map(async d => brandRow((await loadPaid(b, platform, { ...win, from: d, to: d, days: 1, partial: win.partial && d === win.to }, send, opts)).data, b)));
+  if (rows.some(r => !r || !r.cur)) return { paid, row: null };
+  const cur = {}; for (const k of ADD) if (rows.some(r => okNum(r.cur[k]))) cur[k] = r2(rows.reduce((t, r) => t + (num(r.cur[k]) || 0), 0));
+  cur.roas = div(cur.revenue, cur.spend); cur.cpa = div(cur.spend, cur.purchases);
+  const camps = new Map();
+  rows.forEach(r => (r.campaigns || []).forEach(c => { const o = camps.get(String(c.id)); if (!o) camps.set(String(c.id), { ...c }); else for (const k of ADD) if (okNum(c[k])) o[k] = (num(o[k]) || 0) + +c[k]; }));
+  const joined = { ...rows[rows.length - 1], cur, prev: null, prev_series: null, campaigns: [...camps.values()], series: rows.flatMap(r => (r.series || []).filter(p => dates.includes(p.date))), joinedDays: dates.length };
+  const data = { ...(paid.data || {}), window: { from: win.from, to: win.to }, brands: [joined] };
+  return { paid: { ...paid, data, error: null, asOf: paid.asOf || Date.now() }, row: joined };
+}
+
 /* ======================= spend ======================= */
 const SPEND_KEY = { meta: 'meta_spend', google: 'google_spend', tiktok: 'tiktok_spend' };
 function campaignRows(c, field, source) {
@@ -232,8 +253,7 @@ export async function platformSpend(brand, platform, win, opts = {}) {
   }
   if (!has(b, platform)) return notConnected(key, b, win, PNAME[platform] || platform, source);
   const kind = compareKind(opts), cw = kind ? compareWindow(win, kind) : null;
-  const paid = await loadPaid(b, platform, win, 'lastPlatformClick', opts);
-  const row = brandRow(paid.data, b);
+  const { paid, row } = platform === 'meta' ? await paidRow(b, platform, win, 'lastPlatformClick', opts) : await loadPaid(b, platform, win, 'lastPlatformClick', opts).then(p => ({ paid: p, row: brandRow(p.data, b) }));
   const f = { source, asOf: paid.asOf };
   /* Google and TikTok: the platform's own read first; the pass-through (hub/paid) only when it does not answer */
   if (platform === 'google' || platform === 'tiktok') {
@@ -249,6 +269,25 @@ export async function platformSpend(brand, platform, win, opts = {}) {
       f.value = num(row.cur.spend); f.source = src(platform, `${PNAME[platform]} Ads spend, read through Triple Whale`);
     } else return paid.error ? errMetric(key, b, win, paid.error, source) : mk(key, b, win, { value: null, source });
   } else {
+    if (!row && platform === 'meta') {
+      /* the campaign read did not answer (a long window can come back too big to read in one answer): Meta's own
+         spend by day from the app's daily Meta sync (the client read's meta_spend), so the total and the MER still
+         stand. Campaign rows and the compare's campaign split are left out. */
+      const cl = await loadClient(b, win, opts);
+      const rows = (cl.data && Array.isArray(cl.data.rows)) ? cl.data.rows.filter(r => okNum(r.meta_spend)) : [];
+      const tot = cl.data && cl.data.totals && okNum(cl.data.totals.meta_spend) ? num(cl.data.totals.meta_spend) : rows.length ? rows.reduce((s, r) => s + num(r.meta_spend), 0) : null;
+      if (tot != null) {
+        const via = src('meta', 'Meta spend from the daily Meta sync');
+        const g = { value: r2(tot), source: via, asOf: cl.asOf, series: opts.series !== false && rows.length ? rows.map(r => ({ date: r.date, value: num(r.meta_spend) })) : null };
+        if (cw && win.preset !== 'today') {
+          const pc = await loadClient(b, cw, { ...opts, compare: 'none' });
+          const pt = pc.data && pc.data.totals && okNum(pc.data.totals.meta_spend) ? num(pc.data.totals.meta_spend) : null;
+          g.compare = compareOf(key, g.value, pt, kind, cw);
+          g.compareSeries = seriesOf(pc.data && pc.data.rows, r => num(r.meta_spend));
+        }
+        return mk(key, b, win, g);
+      }
+    }
     if (!row) return paid.error ? errMetric(key, b, win, paid.error, source) : mk(key, b, win, { value: null, source });
     f.value = num(row.cur && row.cur.spend);
   }
@@ -302,10 +341,10 @@ export async function adSpend(brand, win, opts = {}) {
     loadPaid(b, 'all', win, 'lastPlatformClick', opts),
   ]);
   const rows = [];
-  const notes = [];
+  const notes = [], missing = [];
   plats.forEach((m, i) => {
     if (m.value != null) rows.push({ id: live[i], label: PNAME[live[i]], value: m.value, source: m.source, children: m.breakdown ? m.breakdown.rows : null });
-    else if (m.state !== 'not_connected') notes.push(`${PNAME[live[i]]}: ${m.stateNote || m.state}`);
+    else if (m.state !== 'not_connected') { notes.push(`${PNAME[live[i]]}: ${m.stateNote || m.state}`); missing.push(live[i]); }
   });
   const allRow = brandRow(all.data, b);
   for (const r of (allRow && allRow.rows) || []) {
@@ -318,7 +357,9 @@ export async function adSpend(brand, win, opts = {}) {
   const value = rows.length ? r2(rows.reduce((s, r) => s + r.value, 0)) : null;
   const stamps = [client.asOf, ...plats.map(m => Date.parse(m.asOf) || null)].filter(Boolean);
   const f = { value, source, asOf: stamps.length ? Math.min(...stamps) : null };
+  /* a connected platform whose read failed is left out of the total: say so (partial + missing ids), never a silent sum */
   if (notes.length) { f.state = value == null ? 'pending' : 'ok'; f.stateNote = notes.join('. '); }
+  if (missing.length) { f.partial = value != null; f.missing = missing; }
   /* a finding, not hidden: the store read's own spend disagrees by more than 1% */
   if (t && okNum(t.spend) && value && Math.abs(t.spend - value) / value > 0.01) {
     f.stateNote = [f.stateNote, `The store read says $${Math.round(t.spend).toLocaleString('en-US')} of ad spend; the platforms say $${Math.round(value).toLocaleString('en-US')}`].filter(Boolean).join('. ');
@@ -451,8 +492,7 @@ async function platformRatio(kind, brand, platform, win, opts = {}) {
   }
   if (!has(b, platform)) return notConnected(key, b, win, PNAME[platform], source);
   if (m.tw && !has(b, 'triple_whale')) return mk(key, b, win, { value: null, source, state: 'not_connected', stateNote: 'No Triple Whale on this brand. Pick the platform model.', attribution: m.id });
-  const paid = await loadPaid(b, platform, win, m.send, opts);
-  const row = brandRow(paid.data, b);
+  const { paid, row } = await paidRow(b, platform, win, m.send, opts);
   if (!row || !row.cur) return paid.error ? errMetric(key, b, win, paid.error, source) : mk(key, b, win, { value: null, source, attribution: m.id });
   /* Meta: sales campaigns only (sales_spend), as the server's own roas / cpa; lead spend buys no sales */
   const spendOf = x => num(platform === 'meta' && okNum(x.sales_spend) ? x.sales_spend : x.spend);
@@ -502,8 +542,7 @@ export function salesSpendByDay(row) {
 export async function metaDaily(brand, win, opts = {}) {
   const b = full(brand); win = winOf(b, win);
   const m = modelFor(opts);
-  const paid = await loadPaid(b, 'meta', win, m.send, opts);
-  const row = brandRow(paid.data, b);
+  const { paid, row } = await paidRow(b, 'meta', win, m.send, opts);
   if (!row) return { series: [], salesSpend: null, prev: null, purchasesCompare: null, window: (paid.data && paid.data.window) || null, asOf: null, state: paid.error ? 'error' : 'pending',
     stateNote: paid.error ? String(paid.error.message || paid.error) : null };
   const ss = salesSpendByDay(row);
@@ -713,7 +752,9 @@ export async function changes(brand, win) {
   kept.reverse();
   const byCategory = {};
   kept.forEach(k => { byCategory[k.category || 'other'] = (byCategory[k.category || 'other'] || 0) + 1; });
-  return { rows: kept, capped: got.length >= LIMIT, counts: { total: kept.length, folded: raw.length - kept.length, byCategory }, asOf: r.asOf ? new Date(r.asOf).toISOString() : null,
+  /* a cut answer (the worker's own limit, or a preview read closed after its last whole row) is a partial list */
+  const cut = !!(r.data && (r.data._preview_cut || r.data.truncated || r.data.capped));
+  return { rows: kept, capped: got.length >= LIMIT || cut, counts: { total: kept.length, folded: raw.length - kept.length, byCategory }, asOf: r.asOf ? new Date(r.asOf).toISOString() : null,
     source: src('meta'), state: r.data ? 'ok' : 'error', stateNote: r.error ? String(r.error.message || r.error) : null };
 }
 
@@ -991,4 +1032,28 @@ export function runningEstimate(today, ref, through) {
   out[through - 1] = r2(t);
   for (let i = through; i < 24; i++) { t += (+ref[i] || 0) * k; out[i] = r2(t); }
   return out;
+}
+
+/* ---------- grain, break-even, all brands MER (batch 1b foundation) ---------- */
+export { grainFor, compareRange, stepUnit, stepPoint, bucketStart, bucketize, bucketRatio, bucketLabel, bucketTick, grainLabel, rangeDays, GRAINS } from './kit/grain.js';
+/** breakEven(brand, measure): the break-even mark for a chart or bullet. store_mer = the sale plan ladder's be
+    (holdLine = its hold line); new_customer_mer = be_new on the War Room row. -> Goal (value null, 'No break-even set'). */
+export const breakEven = (brand, measure = 'store_mer') => breakEvenFor(brand, measure);
+
+/** allBrandsMer(): the strip under the top bar for agency and team logins. ONE read (ah /api/standing, the War Room's
+    stored check-in for every brand): today's store MER so far against the brand's KPI. Hands-off brands are kept and
+    marked. -> { state: 'ok'|'error'|'empty', at, rows: [{ id, name, mer, goal, status, sales, spend, watch }] } */
+export async function allBrandsMer() {
+  const r = await load('/api/standing', 'ah', { maxAge: 2 * 60e3 });
+  if (r.error) return { state: 'error', at: null, rows: [], error: r.error };
+  const S = (r.data && r.data.standing) || {};
+  const rows = (S.brands || []).map(b => {
+    const t = b.today || {};
+    const sales = num(t.sales), spend = num(t.spend);
+    const mer = num(t.mer) ?? (sales != null && spend > 0 ? sales / spend : null);
+    const g = num(b.kpi);
+    return { id: b.act_id, name: b.name, mer, goal: g, breakEven: num(b.hold), sales, spend, watch: !!b.watch,
+      status: mer == null || g == null ? null : mer >= g ? 'met' : 'under' };
+  });
+  return { state: rows.length ? 'ok' : 'empty', at: S.at || null, asOf: r.asOf, rows };
 }

@@ -12,13 +12,13 @@ const noBrand = () => { const b = { ...nl(), target_roas: null, target_cpa: null
 await useFixtures();
 await ok('sale: a date inside a live sale takes the sale plan target', async () => {
   const g = await goalFor(nl(), 'store_mer', { date: IN_SALE });
-  assert.equal(g.rung, 'sale'); assert.equal(g.value, 2.6); assert.equal(g.name, 'Sale goal 2.6x');
+  assert.equal(g.rung, 'sale'); assert.equal(g.value, 2.6); assert.equal(g.name, 'Sale goal 2.60x');
   const s = await goalFor(nl(), 'sales', { date: IN_SALE });
   assert.equal(s.rung, 'sale'); assert.equal(s.name, 'Sale goal $120,000');
 });
 await ok('platform beats brand when a platform is given', async () => {
   const g = await goalFor(nl(), 'roas', { platform: 'meta', date: IN_SALE });
-  assert.equal(g.rung, 'platform'); assert.equal(g.value, 2.2); assert.equal(g.name, 'Meta goal 2.2x');
+  assert.equal(g.rung, 'platform'); assert.equal(g.value, 2.2); assert.equal(g.name, 'Meta goal 2.20x');
 });
 await ok('the platform goal only holds the brand’s own measure', async () => {
   const g = await goalFor(nl(), 'cpa', { platform: 'meta', date: IN_SALE });
@@ -27,7 +27,7 @@ await ok('the platform goal only holds the brand’s own measure', async () => {
 await ok('brand: no platform goal, the brand ROAS goal', async () => {
   await useFixtures({ 'brand-rules': noRules });
   const g = await goalFor(nl(), 'roas', { platform: 'meta', date: IN_SALE });
-  assert.equal(g.rung, 'brand'); assert.equal(g.name, 'Goal ROAS 2.5x');
+  assert.equal(g.rung, 'brand'); assert.equal(g.name, 'Goal ROAS 2.50x');
 });
 await ok('month: after the sale, the store MER goal is the month plan', async () => {
   await useFixtures();
@@ -49,7 +49,7 @@ await ok('sale: a window that only ends in the sale gets no sale goal', async ()
 await ok('store_mer never takes target_roas silently', async () => {
   await useFixtures({ client: j => ({ ...j, goals_planned: false }) });
   const g = await goalFor(nl(), 'store_mer', { date: AFTER, now: DEC });
-  assert.equal(g.rung, 'brand'); assert.equal(g.value, 2.5); assert.equal(g.name, 'Goal ROAS 2.5x (no store goal set)');
+  assert.equal(g.rung, 'brand'); assert.equal(g.value, 2.5); assert.equal(g.name, 'Goal ROAS 2.50x (no store goal set)');
 });
 await ok('none: value null and No goal set, never a default', async () => {
   await useFixtures({ client: j => ({ ...j, goals_planned: false }), 'brand-rules': noRules });

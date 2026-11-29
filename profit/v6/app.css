@@ -386,7 +386,8 @@ button.mcard:active { transform: scale(.985); }
 .cell-cmp { display: flex; justify-content: flex-end; gap: var(--sp-1); font-size: var(--fs-11); line-height: var(--lh-11); color: var(--muted); }
 .cell-cmp .delta { font-size: var(--fs-11); }
 .tbl.cmp td.num { line-height: 16px; }
-.tbl.cmp td.num > * { display: block; }
+/* stack plain value spans only; flex cell content (a bar plus a value, .c-gb) keeps its own layout */
+.tbl.cmp td.num > *:not(.c-gb) { display: block; }
 .tbl.cmp td.num > .cell-cmp { display: flex; }
 .state-cell { height: auto !important; padding: var(--sp-4) !important; white-space: normal !important; }
 .state-cell > * { position: sticky; left: var(--sp-4); box-sizing: border-box; }
@@ -532,7 +533,8 @@ button.mcard:active { transform: scale(.985); }
 .empty-i.bad { background: var(--bad-bg); color: var(--bad); }
 .empty-i .ic { width: 20px; height: 20px; }
 .errst { display: flex; gap: var(--sp-3); align-items: flex-start; padding: var(--sp-4); border-radius: var(--r-ctl); background: var(--bad-bg); }
-.errst > div { flex: 1; display: grid; gap: var(--sp-1); }
+.errst { flex-wrap: wrap; }
+.errst > div { flex: 1 1 140px; min-width: 0; display: grid; gap: var(--sp-1); }
 .errst .empty-i { background: var(--surface); }
 .sk { display: block; height: 12px; border-radius: var(--r-chip); background: linear-gradient(90deg, var(--sk-a) 0%, var(--sk-b) 50%, var(--sk-a) 100%); background-size: 200% 100%; animation: shimmer 1.4s var(--ease-in-out) 12; width: 100%; }
 .sk.h20 { height: 20px; } .sk.h28 { height: 28px; }
@@ -718,7 +720,7 @@ button.mcard:active { transform: scale(.985); }
 @media (hover: hover) { .ptabs .ptab:hover { color: var(--ink); text-decoration: none; } }
 /* Sale day, pinned on top on a peak day */
 .rail-l.rail-sale .ic { color: var(--brand-ink); }
-/* agency lines: icons only, quieter (the tooltip names them); short screens tighten the rail */
-.rail-nav.agency .rail-l span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+/* agency lines: one labeled button that opens their menu; short screens tighten the rail */
+.rail-nav.agency button.rail-l { width: 100%; border: 0; background: none; font: inherit; font-size: 10.5px; cursor: pointer; }
 .rail-nav.agency .rail-l { padding: 7px 0; }
 @media (max-height: 940px) { .rail { padding-top: 12px; } .rail-logo { margin-bottom: 8px; } .rail-l { padding: 6px 0 5px; gap: 3px; } .rail-sep { margin: 6px 0 4px; } .rail-foot { padding-top: 8px; } }

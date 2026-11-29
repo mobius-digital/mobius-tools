@@ -29,7 +29,10 @@ export const CSS = `
 .rp-read-h { display: flex; align-items: baseline; gap: var(--sp-3); margin-bottom: var(--sp-2); }
 .rp-read-h h3 { font-size: var(--fs-14); font-weight: 600; }
 .rp-read-h .muted { font-size: var(--fs-12); flex: 1; }
-.rp-read-t { white-space: pre-line; font-size: var(--fs-14); line-height: var(--lh-20); color: var(--ink); margin: 0; max-height: 22em; overflow: auto; }
+.rp-read-t p { margin: 0 0 var(--sp-2); white-space: pre-line; }
+.rp-read-t .rp-read-k { font-size: var(--fs-12); font-weight: 600; letter-spacing: .02em; color: var(--muted); margin: var(--sp-3) 0 var(--sp-1); }
+.rp-read-t .rp-read-k:first-child { margin-top: 0; }
+.rp-read-t { font-size: var(--fs-14); line-height: var(--lh-20); color: var(--ink); margin: 0; }
 .rp-read-ph { font-size: var(--fs-13); line-height: var(--lh-20); margin: 0; }
 .rp-edit-btn { font: inherit; font-size: var(--fs-12); color: var(--ink-2); background: none; border: 0; box-shadow: inset 0 0 0 1px var(--line); border-radius: var(--r-ctl); padding: 2px 10px; min-height: 28px; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
 .rp-edit-btn svg { width: 14px; height: 14px; }
@@ -72,15 +75,40 @@ export const CSS = `
 .rp-tile { background: var(--surface); padding: var(--sp-4) var(--sp-5); display: flex; flex-direction: column; gap: 4px; min-width: 0; text-align: left; font: inherit; color: inherit; border: 0; border-radius: 0; cursor: pointer; }
 .rp-tile:hover { background: var(--surface-2); }
 .rp-tile:focus-visible { outline: none; box-shadow: inset 0 0 0 2px var(--ember-500); }
-.rp-tile-vr { display: flex; align-items: flex-end; justify-content: space-between; gap: var(--sp-3); }
-.rp-tile-sp svg { width: 72px; height: 24px; display: block; }
+.rp-tile { overflow: hidden; }
+.rp-tile-vr { display: flex; align-items: flex-end; justify-content: space-between; gap: 4px var(--sp-3); flex-wrap: wrap; min-width: 0; }
+.rp-tile-sp { flex: 0 1 72px; min-width: 0; max-width: 100%; }
+.rp-tile-sp svg { width: 100%; max-width: 72px; height: 24px; display: block; }
 .rp-tile-h { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2); }
 .rp-tile-l { font-size: var(--fs-12); line-height: var(--lh-12); color: var(--ink-2); font-weight: 500; }
 .rp-tile-v { font-family: var(--display); font-size: var(--fs-32); line-height: var(--lh-32); font-weight: 500; letter-spacing: -0.02em; }
+.rp-tile-v .bn { font-size: inherit; }
+/* bigNumber tone muted also matches the global .muted text class (gray) and keeps the light gradient box: a tile number is ink */
+:root .rp-tile-v .bn.muted { background: none; color: var(--ink); -webkit-text-fill-color: var(--ink); }
 .rp-tile-s, .rp-tile-f { font-size: var(--fs-12); line-height: var(--lh-12); }
 .rp-tile-f { color: var(--muted); margin-top: auto; padding-top: var(--sp-2); }
+.rp-tile-gap { display: flex; align-items: center; gap: 6px; font-size: var(--fs-12); line-height: var(--lh-12); color: var(--warn); }
+.rp-tile-gap .ic { width: 13px; height: 13px; flex: none; }
 .rp-tile-g { font-size: var(--fs-12); line-height: var(--lh-12); color: var(--ink-2); }
-.rp-tile-x svg { width: 100%; height: auto; display: block; margin-top: 2px; }
+.rp-tile-x { margin-top: 2px; min-width: 0; }
+/* the goal bullet (rpcharts.js goalBullet): HTML labels at 11px, clamped inside the bullet */
+.rpb { position: relative; width: 100%; min-width: 0; outline: none; border-radius: 6px; padding: 2px 0 0; }
+.rpb:focus-visible { box-shadow: var(--focus); }
+.rpb-lbs { position: relative; margin-bottom: 4px; }
+.rpb-lb { position: absolute; white-space: nowrap; font-size: 11px; line-height: 14px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.rpb-lb.go { color: var(--ch-goal); } .rpb-lb.be { color: var(--ch-be); }
+.rpb-tr { position: relative; height: 8px; border-radius: 4px; background: var(--surface-3); margin: 5px 0; }
+.rpb-fill { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 4px; background: var(--ember-500); }
+.rpb-end { position: absolute; top: 50%; width: 11px; height: 11px; margin: -5.5px 0 0 -5.5px; border-radius: 50%; background: var(--surface); box-shadow: inset 0 0 0 2.5px var(--ember-500); }
+.rpb-tk { position: absolute; top: -5px; bottom: -5px; width: 1.5px; margin-left: -0.75px; }
+.rpb-tk.go { background: var(--ch-goal); } .rpb-tk.be { background: var(--ch-be); }
+.rpb.under .rpb-fill { background: var(--muted); opacity: .55; }
+.rpb.under .rpb-end { box-shadow: inset 0 0 0 2.5px var(--muted); }
+.rpb-ax { display: flex; justify-content: space-between; font-size: 11px; line-height: 14px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.rp-pace-b .rpb { max-width: 460px; }
+/* a long sent read: it runs full width under the cover (report.js cover), one column at a reading width */
+.rp-cv-read { margin-top: var(--sp-5); }
+.rp-cv-read .rp-read-t { columns: auto; max-width: 80ch; }  /* one column: a read never flows down then across */
 
 .rp-msplit { margin-top: var(--sp-2); }
 .rp-msplit .split { height: 6px; }
@@ -105,6 +133,9 @@ export const CSS = `
 .rpc-line { fill: none; stroke: var(--ember-line); stroke-width: 2; stroke-linejoin: round; }
 .rpc-dot { fill: var(--surface); stroke: var(--ember-line); stroke-width: 1.6; }
 .rpc-dot.on { fill: var(--ember-line); }
+.rpc-dot.sm { opacity: 0; }
+.rpc-dot.sm.on { opacity: 1; }
+.rpc-area { fill: var(--ember-line); opacity: .07; stroke: none; }
 .rpc-cap path { fill: none; stroke: var(--ember-line); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .rpc-goal line { stroke: var(--ch-goal); stroke-width: 1.25; stroke-dasharray: 4 3; }
 .rpc-goal text { fill: var(--ch-goal); font-size: 11px; font-weight: 600; paint-order: stroke; stroke: var(--surface); stroke-width: 3px; }
@@ -156,6 +187,7 @@ export const CSS = `
 .rp-adds { display: flex; align-items: center; gap: var(--sp-2); font-size: var(--fs-13); margin: 0; }
 .rp-adds .ic { width: 14px; height: 14px; flex: none; }
 .rp-adds.ok .ic { color: var(--good); }
+.rp-adds.ok { color: var(--good); font-weight: 500; }
 .rp-adds.warn { color: var(--warn); }
 
 /* day by day */
@@ -179,6 +211,16 @@ export const CSS = `
 .rp-ch-m b { font-weight: 500; overflow-wrap: anywhere; }
 .rp-ch-m .muted { font-size: var(--fs-12); }
 .rp-ch-why { font-size: var(--fs-12); color: var(--ink-2); }
+.rp-ch li.ev .rp-ch-m b { font-weight: 400; color: var(--ink-2); }
+.rp-ch-bar { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-3); margin: 0 0 var(--sp-2); font-size: var(--fs-12); }
+.rp-tgl { display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 10px; border-radius: 999px; border: 1px solid var(--line); background: transparent; color: var(--ink-2); font: inherit; font-size: var(--fs-12); cursor: pointer; white-space: nowrap; }
+.rp-tgl small { color: var(--muted); font-size: var(--fs-11); }
+.rp-tgl-sw { width: 22px; height: 12px; border-radius: 6px; background: var(--line-2, var(--line)); position: relative; flex: none; transition: background .15s; }
+.rp-tgl-sw::after { content: ''; position: absolute; top: 2px; left: 2px; width: 8px; height: 8px; border-radius: 50%; background: var(--surface); box-shadow: 0 0 0 1px var(--line); transition: transform .15s; }
+.rp-tgl[aria-pressed="true"] .rp-tgl-sw { background: var(--ember-500); }
+.rp-tgl[aria-pressed="true"] .rp-tgl-sw::after { transform: translateX(10px); }
+.rp-tgl:focus-visible { outline: 2px solid var(--ember-500); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) { .rp-tgl-sw, .rp-tgl-sw::after { transition: none; } }
 .rp-more { display: inline-flex; align-items: center; gap: 4px; font-size: var(--fs-13); margin-bottom: var(--sp-3); }
 .rp-more .ic { width: 14px; height: 14px; }
 
@@ -216,6 +258,9 @@ export const CSS = `
   .rp-pname { font-size: var(--fs-24); line-height: var(--lh-24); }
   .rp-tile { padding: var(--sp-3) var(--sp-4); }
   .rp-tile-v { font-size: var(--fs-24); line-height: var(--lh-24); }
+  .rp-tile-vr { flex-direction: column; align-items: flex-start; }
+  .rp-tile-sp { flex: none; width: 100%; }
+  .rp-tile-sp svg { width: 72px; max-width: 100%; }
   .rp-hide-s { display: none; }
   .rp-plat .rp-t { font-size: var(--fs-12); }
   .rp-plat .rp-t th[scope=row] { white-space: normal; min-width: 96px; }

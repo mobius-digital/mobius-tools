@@ -81,7 +81,7 @@ export function tileGrid(o = {}) {
   function tileNode(t, index) {
     const isSec = t.kind === 'section';
     const grip = h('button', { type: 'button', class: 't-grip', 'aria-label': `Move ${labelOf(t)}. Arrow keys move it, plus and minus change its size, Delete removes it.`, 'aria-roledescription': 'movable tile' }, ic('drag'));
-    const tools = editing ? h('div', { class: 't-tools no-export' },
+    const tools = editing ? h('div', { class: 't-tools' },
       isSec ? null : (() => { const b = h('button', { type: 'button', class: 't-tool', 'aria-label': 'Size of ' + labelOf(t), 'aria-haspopup': 'menu' }, SIZE_LABEL[t.size]); b.addEventListener('click', e => { e.stopPropagation(); sizeMenu(t, b); }); return b; })(),
       (() => { const b = h('button', { type: 'button', class: 't-tool', 'aria-label': 'Remove ' + labelOf(t) }, ic('close')); b.addEventListener('click', e => { e.stopPropagation(); commit(removeTile(layout, t.id), labelOf(t) + ' removed'); }); return b; })()) : null;
     let body;
@@ -92,7 +92,10 @@ export function tileGrid(o = {}) {
     } else {
       try { body = o.render ? o.render(t, { size: t.size, editing }) : h('p', null, labelOf(t)); } catch (e) { body = h('p', { class: 'muted' }, 'This tile could not draw.'); }
     }
-    const node = h('div', { class: `tile sz-${t.size}${isSec ? ' t-sec' : ''}${editing ? ' editing' : ''}`, role: 'listitem', dataset: { id: t.id, i: String(index) }, 'aria-label': labelOf(t) }, editing ? grip : null, tools, body);
+    /* customize: ONE outline on the tile and the controls in a strip on top of it (never a box inside a box, never
+       over the content's own share button) */
+    const strip = editing ? h('div', { class: 't-edit no-export' }, grip, h('span', { class: 't-name' }, labelOf(t)), h('span', { class: 'sp' }), tools) : null;
+    const node = h('div', { class: `tile sz-${t.size}${isSec ? ' t-sec' : ''}${editing ? ' editing' : ''}`, role: 'listitem', dataset: { id: t.id, i: String(index) }, 'aria-label': labelOf(t) }, strip, body);
     if (!isSec && o.onOpen && !editing) { node.classList.add('t-open'); node.tabIndex = 0; node.addEventListener('click', e => { if (e.target.closest('button, a, input, select, [contenteditable]')) return; o.onOpen(t); }); node.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target === node) o.onOpen(t); }); }
     if (editing) wireGrip(grip, node, t);
     return node;

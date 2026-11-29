@@ -4,7 +4,9 @@ import assert from 'node:assert/strict';
 import { ok, done, useFixtures, NL } from './_fixtures.mjs';
 import { infoFor, isMetricKey, tabsFor, compareOptions, okCompare, goalText, bulletMax, comparisonRows, withThen, changeAddsUp, signedSum,
   flattenTo, orderStrip, daysToOrder, csvOf, readPanelQuery, writePanelQuery, labelIndexes, plainNote, gapRow, dateWithYear,
-  gapSummary, roundTol, fmtSigned, ratioSeries, thinSample, holder, bulletScale, farFromGoal, goalHref } from '../pages/metric/logic.js';
+  gapSummary, roundTol, fmtSigned, ratioSeries, thinSample, holder, bulletScale, farFromGoal, goalHref, showNum, bucketKind, panelGrain, onDates,
+  partsMatch, grainRows, changesByBucket, ratioText, minusSign, winText, axisStep, barLabeler, nudgeMarks, boxesHit, failedPlatforms } from '../pages/metric/logic.js';
+import { niceStep } from '../kit/ember.js';
 
 await ok('every store and attributed key the panel serves is known; others are not', () => {
   for (const k of ['store_sales', 'orders', 'aov', 'store_mer', 'new_customers', 'cac', 'ad_spend', 'new_customer_mer', 'meta_roas', 'google_roas', 'meta_spend', 'tiktok_spend', 'meta_cpa', 'meta_sales']) assert.ok(isMetricKey(k), k);
@@ -135,8 +137,11 @@ await ok('the gap row says what it is, its share, and warns over 2%; a negative 
   assert.equal(gapSummary(null, tot).level, 'none');
 });
 await ok('signed labels use one minus glyph and never print -$0; the tolerance follows the rounding', () => {
-  assert.equal(fmtSigned(-0, 'money'), '$0'); assert.equal(fmtSigned(-0.001, 'money'), '$0');
-  assert.equal(fmtSigned(-5, 'money'), '\u2212$5'); assert.equal(fmtSigned(5, 'money', {}, { plus: true }), '+$5');
+  /* the one number rule: under $1,000 cents at full size, $1,000 and up no cents, ratios 2 decimals */
+  assert.equal(fmtSigned(-0, 'money'), '$0.00'); assert.equal(fmtSigned(-0.001, 'money'), '$0.00');
+  assert.equal(fmtSigned(-5, 'money'), '\u2212$5.00'); assert.equal(fmtSigned(5, 'money', {}, { plus: true }), '+$5.00');
+  assert.equal(fmtSigned(13149.94, 'money_precise'), '$13,150'); assert.equal(fmtSigned(2.6875, 'ratio'), '2.69x');
+  assert.equal(showNum(35.12, 'money'), '$35.12'); assert.equal(showNum(10714.38, 'money'), '$10,714'); assert.equal(showNum(1039, 'count'), '1,039');
   assert.equal(fmtSigned(null, 'money'), '');
   assert.equal(roundTol(0), 0.01); assert.equal(roundTol(10), 0.06);
 });
@@ -163,6 +168,64 @@ await ok('opening a second panel: the first panel closing never clears the secon
 await ok('"Set a goal" links to the brand settings', () => {
   assert.equal(goalHref('northlake-golf'), '#/brand/northlake-golf/settings/index?section=goals');
   assert.equal(goalHref(null), null);
+});
+
+await ok('the Bars tab grain follows the range: hour, day, day/week, week/month; a key that cannot bucket stays by day', () => {
+  const W = (from, to) => ({ from, to });
+  const mer = infoFor('store_mer');
+  assert.equal(panelGrain(W('2026-11-28', '2026-11-28'), null, mer, { hourly: true }).grain, 'hour');
+  assert.equal(panelGrain(W('2026-11-28', '2026-11-28'), null, infoFor('aov')).grain, 'day');   // no hourly read: one bar
+  assert.equal(panelGrain(W('2026-11-22', '2026-11-28'), null, mer).grain, 'day');
+  const g60 = panelGrain(W('2026-09-30', '2026-11-28'), null, mer);
+  assert.equal(g60.grain, 'day'); assert.deepEqual(g60.toggle, ['day', 'week']);
+  const g90 = panelGrain(W('2026-08-31', '2026-11-28'), null, mer);
+  assert.equal(g90.grain, 'week'); assert.equal(panelGrain(W('2026-08-31', '2026-11-28'), 'day', mer).grain, 'day');
+  assert.equal(panelGrain(W('2025-11-29', '2026-11-28'), null, infoFor('store_sales')).grain, 'month');
+  /* meta_cpa has no purchases part: it cannot be bucketed, so 90 days stay by day with no toggle */
+  const cpa = panelGrain(W('2026-08-31', '2026-11-28'), null, infoFor('meta_cpa'));
+  assert.equal(cpa.grain, 'day'); assert.equal(cpa.toggle, null);
+  assert.equal(bucketKind(infoFor('ad_spend')), 'sum'); assert.equal(bucketKind(infoFor('meta_sales')), 'sum');
+  assert.equal(bucketKind(infoFor('meta_roas')), 'ratio'); assert.equal(bucketKind(infoFor('new_customer_mer')), null);
+});
+await ok('week bars: sums add up, a ratio is its parts per week (never a mean of daily ratios), the compare lands by position', () => {
+  const days = ['2026-11-16', '2026-11-17', '2026-11-18', '2026-11-19', '2026-11-20', '2026-11-21', '2026-11-22', '2026-11-23', '2026-11-24'];
+  const sales = days.map((d, i) => ({ date: d, value: 100 * (i + 1) }));
+  const spend = days.map((d, i) => ({ date: d, value: i === 0 ? 900 : 10 }));
+  const prevDays = days.map((d, i) => '2026-11-0' + (i + 1));
+  const salesC = prevDays.map(d => ({ date: d, value: 50 }));
+  const s = grainRows({ grain: 'week', kind: 'sum', series: sales, compare: salesC, from: days[0], to: days[8] });
+  assert.deepEqual(s.rows.map(r => [r.key, r.value, r.full]), [['2026-11-16', 2800, true], ['2026-11-23', 1700, false]]);
+  assert.deepEqual(s.cmp.map(r => r.value), [350, 100]);
+  const r = grainRows({ grain: 'week', kind: 'ratio', top: sales, bottom: spend, topC: salesC, bottomC: salesC.map(p => ({ ...p, value: 25 })), from: days[0], to: days[8] });
+  assert.equal(r.rows[0].value, 2800 / 960);                          // not the mean of the seven daily ratios
+  assert.deepEqual(r.cmp.map(x => x.value), [2, 2]);
+  assert.equal(grainRows({ grain: 'day', kind: 'sum', series: sales }).rows.length, 9);
+  assert.deepEqual(onDates([{ date: 'x', value: 1 }, { date: 'y', value: 2 }], ['a']), [{ date: 'a', value: 1, then: 'x' }]);
+  assert.equal(partsMatch(sales, spend, 4500 / 980), true); assert.equal(partsMatch(sales, spend, 2), false);
+  assert.deepEqual(Object.keys(changesByBucket({ '2026-11-18': [1], '2026-11-24': [2, 3] }, 'week')), ['2026-11-16', '2026-11-23']);
+});
+
+await ok('review round 2: ratios at 2 decimals, minus glyph, one window line, 2+ ticks, one label precision', () => {
+  assert.equal(ratioText('Sale goal 2.6x'), 'Sale goal 2.60x'); assert.equal(ratioText('4x'), '4.00x'); assert.equal(ratioText('MER goal 2.5x · Break-even 1.5x'), 'MER goal 2.50x · Break-even 1.50x');
+  assert.equal(ratioText('$1,200 and 3 dots'), '$1,200 and 3 dots');
+  assert.equal(minusSign('-47%'), '−47%'); assert.equal(minusSign('Nov-28'), 'Nov-28');
+  assert.equal(winText({ label: 'Last 7 days', dates: 'Nov 22 to Nov 28' }), 'Last 7 days: Nov 22 to Nov 28');
+  assert.equal(winText({ label: 'Dec 1, 2025 to Nov 28, 2026', dates: 'Dec 1, 2025 to Nov 28, 2026' }), 'Dec 1, 2025 to Nov 28, 2026');
+  for (const mx of [2.2, 3.9, 115, 14136, 0.8]) { const st = axisStep(mx, niceStep); assert.ok(Math.floor((mx - 1e-9) / st) >= 2, 'ticks under ' + mx); }
+  const L = barLabeler(408400, 'money'); assert.equal(L(362000), '$362K'); assert.equal(L(408400), '$408K');
+  const L2 = barLabeler(40840, 'money'); assert.equal(L2(36200), '$36.2K'); assert.equal(L2(40840), '$40.8K');
+  assert.equal(barLabeler(5, 'ratio', 'fb'), 'fb');
+});
+await ok('mark names are nudged apart; a value label touching one is caught', () => {
+  const m = nudgeMarks([{ y: 100 }, { y: 104 }], { gap: 15, top: 0, bottom: 200 });
+  assert.ok(Math.abs(m[0].ty - m[1].ty) >= 15);
+  const b = nudgeMarks([{ y: 198 }, { y: 199 }], { gap: 15, top: 0, bottom: 195 });
+  assert.ok(Math.max(b[0].ty, b[1].ty) <= 195 && Math.abs(b[0].ty - b[1].ty) >= 15);
+  assert.equal(boxesHit([0, 0, 10, 10], [5, 5, 20, 20]), true); assert.equal(boxesHit([0, 0, 10, 10], [30, 30, 40, 40]), false);
+});
+await ok('a platform whose spend read failed makes the total Incomplete (Home rule)', () => {
+  assert.deepEqual(failedPlatforms([{ id: 'meta', state: 'error' }, { id: 'google', state: 'ok' }]), ['Meta']);
+  assert.deepEqual(failedPlatforms([{ id: 'meta', state: 'ok' }]), []);
 });
 
 done('metric-panel');

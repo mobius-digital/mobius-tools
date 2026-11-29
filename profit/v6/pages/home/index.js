@@ -5,8 +5,9 @@
    metric panel (?panel=<key>). Read only: nothing here sends anything; Undo is visual and says where it lives.
    Numbers come from metrics.js, plus pages/home/homedata.js (local helper, listed to move into metrics.js). */
 
-import { h, ic, svgNode, metricCard, addStyles, tooltip, toast, dataTable, segmented } from '../../kit.js';
-import { hourlyChart, lineArea, barsChart, bullet, splitBar, sourceColor } from '../../kit/ember.js';
+import { h, ic, svgNode, metricCard, addStyles, tooltip, toast, dataTable, segmented,
+  bigNumber, numText, grainFor, grainLabel, bucketize, bucketRatio, bucketLabel, bucketStart, stepPoint, grainChart, dotValue, dayTag, lastLoadedChart, grainToggle } from '../../kit.js';
+import { lineArea, barsChart, bullet, splitBar, sourceColor, spark } from '../../kit/ember.js';
 import { block, heroNumber, deltaChip, platformLabel, notConnected } from '../../kit/blocks.js';
 import { tileGrid } from '../../kit/tiles.js';
 import { openPanel, openFromAddress } from '../../kit/panel.js';
@@ -22,13 +23,29 @@ import { goalFor, breakEvenFor } from '../../goals.js';
 import { CATALOG } from '../../defs.js';
 import { sourceLogo } from '../../icons.js';
 import * as M from '../../metrics.js';
+import { session } from '../../session.js';
 import * as HD from './homedata.js';
 import { HOME_CSS } from './style.js';
 
-const money = v => fmtValue(v, 'money');
-const cents = v => fmtValue(v, 'money_precise');
-const ratio = v => fmtValue(v, 'ratio');
+/* one number rule (kit/number.js): $1,000 and up without cents, under $1,000 with cents, ratios 2 decimals */
+const money = v => numText(v, 'money');
+const cents = v => numText(v, 'money');
+const ratio = v => numText(v, 'ratio');
 const NONE = 'No data';
+const RULED = ['money', 'money_precise', 'ratio'];
+const shownNum = (v, f, cur) => (RULED.includes(f) ? numText(v, f, { cur }) : fmtValue(v, f, { cur }));
+/** The window as words: a custom range has its dates as its label, so it is said once. */
+const winText = w => (!w ? '' : !w.label || w.label === w.dates ? w.dates || '' : w.label + ', ' + w.dates);
+/** A goal's name with every ratio at 2 decimals ("MER goal 2.5x" reads "MER goal 2.50x"), the one number rule.
+    goals.js goalText strips the zeros; this keeps Home's copy right until it is fixed there. */
+const goalName = s => String(s || '').replace(/(\d+(?:\.\d+)?)x\b/g, (m, n) => numText(+n, 'ratio'));
+/** A number that would leave a platform's spend out: the word at the stat size with the warning chip, never a
+    headline-size "Incomplete". */
+function incomplete(fails, what = 'spend did not load') {
+  const n = h('div', { class: 'hm-inc', tabindex: '0', role: 'note' }, h('span', { class: 'hm-inc-chip' }, ic('alert'), 'Incomplete'), h('small', null, fails.join(' and ') + ' ' + what));
+  tooltip(n, fails.join(' and ') + ' spend did not load for this window, so the number would leave that spend out.');
+  return n;
+}
 
 /* ---------- the address: the hero's day rides after '?' (day, and the window it was picked in) ---------- */
 const qGet = k => new URLSearchParams(queryNow()).get(k);
@@ -42,11 +59,13 @@ function qSet(patch) {
 
 /* ---------- the tile catalog ---------- */
 const BLOCKS = [
-  { key: 'blk_hourly', label: 'Sales by hour', group: 'Blocks' },
+  { key: 'blk_hourly', label: 'Store sales', group: 'Blocks' },
   { key: 'blk_pace', label: 'Month pace', group: 'Blocks' },
   { key: 'blk_mer', label: 'Store MER', group: 'Blocks' },
   { key: 'blk_sources', label: 'Spend and sales by source', group: 'Blocks' },
   { key: 'blk_ads', label: 'Top ads', group: 'Blocks' },
+  { key: 'blk_spendsrc', label: 'Spend by source', group: 'Blocks' },
+  { key: 'blk_newcust', label: 'New customers by source', group: 'Blocks' },
   { key: 'blk_changes', label: 'Changes', group: 'Blocks' },
   { key: 'blk_coming', label: 'Coming up', group: 'Blocks' },
 ];
@@ -58,10 +77,9 @@ const DEFAULTS = { items: [
   { key: 'blk_hourly', size: 'wide' },
   { key: 'blk_pace', size: 'l' }, { key: 'blk_mer', size: 'l' },
   { key: 'blk_sources', size: 'wide' },
-  { key: 'ad_spend', size: 'm' }, { key: 'orders', size: 'm' }, { key: 'aov', size: 'm' },
-  { key: 'new_customers', size: 'm' }, { key: 'new_customer_mer', size: 'm' }, { key: 'cac', size: 'm' },
-  { key: 'blk_ads', size: 'l' }, { key: 'blk_coming', size: 'l' },
-  { key: 'blk_changes', size: 'wide' },
+  { key: 'orders', size: 's' }, { key: 'aov', size: 's' }, { key: 'new_customer_mer', size: 's' }, { key: 'cac', size: 's' },
+  { key: 'blk_ads', size: 'l' }, { key: 'blk_spendsrc', size: 's' }, { key: 'blk_newcust', size: 's' },
+  { key: 'blk_changes', size: 'l' }, { key: 'blk_coming', size: 'l' },
 ] };
 
 /* ---------- small parts ---------- */
@@ -83,7 +101,7 @@ const dayName = d => HD.weekday(d) + ', ' + HD.monthDay(d);
 const stat = (label, value, sub) => (value === 'Not connected'
   ? h('div', { class: 'hm-stat off' }, h('span', { class: 'hm-stat-l' }, label), h('span', { class: 'hm-off' }, ic('plug'), 'Not connected', h('a', { class: 'hm-conn', href: '#/settings/connections' }, 'Connect')))
   : h('div', { class: 'hm-stat' }, h('span', { class: 'hm-stat-l' }, label), h('b', { class: 'num' }, value), sub ? h('small', null, sub) : null));
-const valueOf = m => (m && m.value != null ? fmtValue(m.value, m.format, { cur: m.currency }) : m && m.state === 'not_connected' ? 'Not connected' : NONE);
+const valueOf = m => (m && m.value != null ? shownNum(m.value, m.format, m.currency) : m && m.state === 'not_connected' ? 'Not connected' : NONE);
 const srcText = s => HD.sourceText(s);
 /** The source a metric is shown with: a one-day window on today reads Triple Whale live (the live row), a longer
     window holding today names both, never "Shopify, today is Triple Whale live". */
@@ -96,6 +114,8 @@ function shownSource(m) {
   return s;
 }
 const STORE_DEP = ['store_sales', 'orders', 'new_customers', 'aov', 'store_mer', 'new_customer_mer', 'cac'];
+const SPEND_KEYS = ['ad_spend', 'store_mer', 'new_customer_mer', 'cac'];
+const RATE_KEYS = ['aov', 'store_mer', 'new_customer_mer', 'cac'];
 /** A tile's hourly line and same hours change from the hourly pair (sales and spend by hour are all the live read
     carries, so orders, AOV and new customers have none yet). */
 function hourlyFor(key, hr, m) {
@@ -124,6 +144,23 @@ function roasWithGoal(v, goal, unit = '') {
 /** A share as a number with an inline bar in the source's color. */
 function shareCell(v, colorId) {
   return h('span', { class: 'hm-share' }, h('span', { class: 'num' }, pct(v, { digits: 1 })), h('i', { 'aria-hidden': 'true' }, h('b', { style: { width: Math.max(2, Math.min(100, v * 100)).toFixed(1) + '%', background: colorId ? sourceColor(colorId) : 'var(--ink-3, var(--muted))' } })));
+}
+/** The Store MER bullet with hover and keyboard focus reading value, goal and break-even. The kit bullet carries its
+    own tooltip now; an older kit without one gets it here. */
+function bulletTip(o) {
+  const node = bullet(o);
+  if (!node.hasAttribute('tabindex')) {
+    node.setAttribute('tabindex', '0');
+    tooltip(node, () => [o.label + ' ' + ratio(o.value), o.goal != null ? 'Goal ' + ratio(o.goal) : null, o.breakEven != null ? 'Break-even ' + ratio(o.breakEven) : null].filter(Boolean).join(' · '));
+  }
+  return node;
+}
+/** The hero number fits its panel: the font is capped by the panel width over the number's length (CSS container
+    units), so a 7 or 8 figure month never runs past the divider into the chart. */
+function fitHero(hero, v) {
+  if (!hero || v == null) return;
+  const n = money(v).length;
+  hero.style.setProperty('--hm-k', (1 / (0.6 * Math.max(4, n))).toFixed(4));
 }
 const isPhone = () => { try { return matchMedia('(max-width: 767px)').matches; } catch { return false; } };
 const cmpWord = kind => (kind === 'year' ? 'same hours a year back' : kind === 'week' ? 'same hours last week' : 'same hours yesterday');
@@ -173,6 +210,17 @@ class HomePage {
     return this.failCache.get(k);
   }
   dayWin(d) { return windowFor(this.b, { preset: 'custom', from: d, to: d }); }
+  /** Fix 7: when a window's spend did not load, the newest single day (back 7 from the window's end) whose spend and
+      metric did load: { date, m } or null. A card then draws that day with a small note, never a sentence. */
+  async lastWhole(key, win = this.win, opts = {}) {
+    for (let i = 0; i < 8; i++) {
+      const d = addDays(win.to, -i);
+      const w = this.dayWin(d);
+      const [f, m] = await Promise.all([this.spendFail(w), this.metric(key, w, { compare: 'none', goal: false, ...opts }).catch(() => null)]);
+      if (!f.length && m && m.value != null && m.state !== 'error') return { date: d, m };
+    }
+    return null;
+  }
   noteSource(id, name, asOf, state) {
     const t = typeof asOf === 'number' ? asOf : Date.parse(asOf);
     if (!id || !isFinite(t)) return;
@@ -193,7 +241,7 @@ class HomePage {
     this.head();
     const grid = tileGrid({ id: 'home', brandId: this.b.id, catalog: CATALOG_LIST, defaults: DEFAULTS,
       shapes: ['number', 'spark', 'bars', 'line', 'split'],
-      toolbar: [h('span', { class: 'hm-tb-note' }, this.win.label + ', ' + this.win.dates)],
+      toolbar: [h('span', { class: 'hm-tb-note' }, winText(this.win))],
       render: (t, { size }) => this.tile(t, size),
       onOpen: t => { if (!/^blk_/.test(t.key)) this.openMetric(t.key); } });
     page.append(grid.el);
@@ -208,6 +256,8 @@ class HomePage {
       case 'blk_mer': return this.merBlock();
       case 'blk_sources': return this.sourcesBlock();
       case 'blk_ads': return this.adsBlock();
+      case 'blk_spendsrc': return this.spendSrcBlock();
+      case 'blk_newcust': return this.newCustBlock();
       case 'blk_changes': return this.changesBlock(size);
       case 'blk_coming': return this.comingBlock();
       default: return this.metricTile(t.key, size);
@@ -220,36 +270,101 @@ class HomePage {
       const m = await this.metric(key);
       const ss = shownSource(m);
       if (ss) this.noteSource(ss.id, ss.name, m.asOf, m.state);
-      const card = shown => metricCard(shown, { spark: size !== 's', onOpen: () => this.openMetric(key) });
+      const open = () => this.openMetric(key);
       /* the store is not connected: every number built on store sales says so the same way */
-      if (STORE_DEP.includes(key) && !HD.connected(this.b, 'shopify', 'triple_whale')) return card({ ...m, source: ss, value: null, compare: null, state: 'not_connected', stateNote: 'The store is not connected' });
+      if (STORE_DEP.includes(key) && !HD.connected(this.b, 'shopify', 'triple_whale')) return this.tileView(key, { ...m, source: ss, value: null, compare: null, state: 'not_connected' }, size, { foot: 'The store is not connected' });
       const fails = ['ad_spend', 'store_mer', 'new_customer_mer', 'cac'].includes(key) ? await this.spendFail() : [];
-      if (fails.length) return card({ ...m, source: ss, state: 'error', stateNote: `${fails.join(' and ')} spend did not load, so this number would be incomplete`, onRetry: () => location.reload() });
-      if (m.state === 'error') return card({ ...m, source: ss, stateNote: HD.cleanError(m.stateNote) });
+      if (fails.length) return this.tileView(key, { ...m, source: ss, state: 'error' }, size, { foot: `${fails.join(' and ')} spend did not load, so this number would be incomplete` });
+      if (m.state === 'error') return this.tileView(key, { ...m, source: ss }, size, { foot: HD.cleanError(m.stateNote) });
       const shown = { ...m, source: ss };
-      let words = null;
-      /* a part day: the date pill already says "so far"; the change is the same completed hours on the compare day */
+      const x = { open };
+      /* a ratio tile draws its break-even too (New customer MER reads the brand's be_new from War Room standing) */
+      if (key === 'new_customer_mer' || key === 'store_mer') { const be = await breakEvenFor(this.b, key).catch(() => null); if (be && be.value != null) x.be = +be.value; }
+      const oneDay = this.win.from === this.win.to;
+      /* the small chart: a part day reads by the hour (sales, spend, MER); any other one day window reads the last 7
+         days by day; a longer window reads its own days with the compare period as the ghost line */
       if (m.state === 'partial_day') {
         shown.state = 'ok'; shown.stateNote = null;
         const hr = this.oneDay() ? await this.hourPair() : null;
-        const x = hr ? hourlyFor(key, hr, m) : null;
-        if (x) {
-          shown.series = x.series;
-          if (x.change && x.change.deltaPct != null) {
-            const better = (CATALOG[key] || {}).better;
-            const dp = x.change.deltaPct;
-            shown.compare = { kind: hr.kind, value: x.change.then, delta: null, deltaPct: dp, better: !better || Math.abs(dp) < 0.0005 ? null : better === 'up' ? dp > 0 : dp < 0,
-              window: { label: cmpWord(hr.kind), dates: `12 AM to ${hourLabel(x.change.hours)}, ${dayName(hr.c.date)}` } };
-            words = h('p', { class: 'hm-cmpw' }, `${pct(dp, { signed: true })} vs ${cmpWord(hr.kind)} · ${fmtValue(x.change.then, m.format)} then`, x.note ? h('span', { class: 'muted' }, ' · ' + x.note) : null);
-          } else if (hr.c) words = h('p', { class: 'hm-cmpw muted' }, 'No same hours compare: ' + (hr.c.sales ? 'not enough spend yet' : 'the compare day has no hourly numbers'));
-        } else if (this.oneDay() && this.opts.compare && this.opts.compare !== 'none') words = h('p', { class: 'hm-cmpw muted' }, 'Same hours: not connected yet');
+        const hx = hr ? hourlyFor(key, hr, m) : null;
+        if (hx && hx.series.length > 1) { x.series = hx.series; x.chartNote = 'By hour, today'; }
+        if (hx && hx.change && hx.change.deltaPct != null) {
+          const better = (CATALOG[key] || {}).better;
+          x.chip = deltaChip({ change: hx.change.deltaPct, good: better == null ? null : better !== 'down', label: cmpWord(hr.kind) });
+          const w = cmpWord(hr.kind);
+          x.cmp = `${w[0].toUpperCase() + w.slice(1)} ${shownNum(hx.change.then, m.format)}`;
+        }
       }
-      const c = card(shown);
-      if (key === 'ad_spend' && size !== 's' && m.breakdown && m.breakdown.rows.length > 1) {
-        return h('div', { class: 'hm-mt' }, c, words, splitBar({ rows: m.breakdown.rows.map(r => ({ id: r.id === 'extra' ? 'other' : r.id, label: r.label, value: r.value })), format: 'money', label: 'Ad spend by source', legend: size !== 'm' }));
+      if (!x.series && m.series && m.series.length > 1 && !oneDay) {
+        x.series = m.series;
+        x.ghost = m.compareSeries && m.compareSeries.length ? m.compareSeries.map(p => p.value) : null;
+        x.chartNote = 'By day' + (x.ghost && m.compare ? ', dashed: ' + m.compare.window.label.toLowerCase() : '');
       }
-      return words ? h('div', { class: 'hm-mt' }, c, words) : c;
+      if (!x.series && oneDay) {
+        const end = this.win.to === this.today ? addDays(this.today, -1) : this.win.to;
+        const w7 = windowFor(this.b, { preset: 'custom', from: addDays(end, -6), to: end });
+        /* the 7 days with the 7 before them dashed (the compare line a day view has none of by the hour) */
+        const [m7, f7] = await Promise.all([this.metric(key, w7, { compare: 'prev', goal: false, breakdown: false }).catch(() => null), SPEND_KEYS.includes(key) ? this.spendFail(w7) : []]);
+        /* a platform's spend missing from these days would draw false points (a $1.84 CAC): no chart, said in the foot */
+        if (f7.length) x.chartNote = `Last 7 days: ${f7.join(' and ')} spend did not load`;
+        else if (m7 && m7.series && m7.series.length > 1) {
+          x.series = m7.series;
+          x.ghost = m7.compareSeries && m7.compareSeries.length ? m7.compareSeries.map(p => p.value) : null;
+          if (!x.ghost) {
+            /* the read's prev block carries no days: read the 7 days before as their own window (same grain) */
+            const wp = windowFor(this.b, { preset: 'custom', from: addDays(end, -13), to: addDays(end, -7) });
+            const [mp, fp] = await Promise.all([this.metric(key, wp, { compare: 'none', goal: false, breakdown: false }).catch(() => null), SPEND_KEYS.includes(key) ? this.spendFail(wp) : []]);
+            if (!fp.length && mp && mp.series && mp.series.length > 1) x.ghost = mp.series.map(p => p.value);
+          }
+          x.ghostLabel = 'The 7 days before';
+          x.chartNote = 'Last 7 days by day' + (this.win.to === this.today ? ', before today' : '') + (x.ghost ? ', dashed: the 7 days before' : '');
+          /* the day view's compare line and chip: the newest whole day in the 7 (yesterday on today), never a part day
+             against a whole one */
+          const last = [...m7.series].reverse().find(p => p.value != null);
+          if (last && x.cmp == null && this.win.to === this.today) {
+            x.cmp = `Yesterday ${shownNum(last.value, m.format, m.currency)}`;
+            /* a rate (AOV, MER, CAC) can be held against yesterday's whole day; a count so far cannot */
+            if (x.chip === undefined && RATE_KEYS.includes(key) && m.value != null && last.value) {
+              const better = (CATALOG[key] || {}).better;
+              x.chip = deltaChip({ value: m.value, prev: last.value, good: better == null ? null : better !== 'down', label: 'vs yesterday' });
+            }
+          }
+        }
+      }
+      const el = this.tileView(key, shown, size, x);
+      if (key === 'ad_spend' && m.breakdown && m.breakdown.rows.length > 1) {
+        el.append(splitBar({ rows: m.breakdown.rows.map(r => ({ id: r.id === 'extra' ? 'other' : r.id, label: r.label, value: r.value })), format: 'money', label: 'Ad spend by source', legend: false }));
+      }
+      return el;
     }, (CATALOG[key] || {}).label || key);
+  }
+  /** One tile anatomy (mockup D): logo, name, change chip; the whole number; the compare line; a small chart with the
+      compare period dashed and the goal as a hairline (hover and arrows read each point); the source line. A number
+      under its goal says "under goal" in words and drops the brand fill. */
+  tileView(key, m, size, x = {}) {
+    const st = m.state || 'ok';
+    const better = (CATALOG[key] || {}).better;
+    const live = st === 'ok' || st === 'stale' || st === 'partial_day';
+    const chip = x.chip !== undefined ? x.chip : live && m.compare && m.compare.deltaPct != null ? deltaChip({ change: m.compare.deltaPct, good: better == null ? null : better !== 'down', label: 'vs ' + m.compare.window.label }) : null;
+    const goal = m.goal && m.goal.value != null ? +m.goal.value : null;
+    const status = live && m.value != null && goal != null ? HD.goalStatus(m.value, goal, better === 'down' ? 'down' : 'up') : null;
+    const head = h('div', { class: 'ht-h' }, logo(m.source && m.source.id, 14), h('span', { class: 'ht-l' }, m.label), h('span', { class: 'sp' }), chip);
+    let val;
+    if (st === 'not_connected') val = h('div', { class: 'ht-v' }, h('span', { class: 'hm-off' }, ic('plug'), 'Not connected', h('a', { class: 'hm-conn', href: '#/settings/connections' }, 'Connect')));
+    else if (st === 'error') val = h('div', { class: 'ht-v' }, h('span', { class: 'hm-off' }, ic('alert'), 'Could not load'));
+    else val = h('div', { class: 'ht-v' }, bigNumber({ value: m.value, format: m.format, cur: m.currency, size: 'tile', label: m.label, tone: status === 'under' ? 'muted' : null }),
+      status === 'under' ? h('span', { class: 'hm-under' }, ic('arrow-down'), 'under goal') : null);
+    /* a day view never prints the metrics layer's "not read by the hour" note as its compare line */
+    if (x.cmp == null && m.compareNote && /by the hour/i.test(m.compareNote)) x.cmp = '';
+    const cmp = x.cmp != null ? x.cmp : live && m.compare && m.compare.value != null ? `${m.compare.window.label} ${shownNum(m.compare.value, m.format, m.currency)}` : live && m.compareNote ? m.compareNote : '';
+    const series = (x.series || []).filter(p => p && p.value != null);
+    const chart = live && series.length > 1 ? h('div', { class: 'ht-c' }, spark(series.map(p => p.value), {
+      labels: series.map(p => (/^\d{4}-\d{2}-\d{2}$/.test(p.date) ? HD.weekday(p.date) + ', ' + HD.monthDay(p.date) : p.date)), ghost: x.ghost || null, ghostLabel: x.ghostLabel || (m.compare ? m.compare.window.label : 'Compare'),
+      ...(goal != null && m.format !== 'money' ? { goal, goalLabel: 'Goal ' + shownNum(goal, m.format) } : x.be != null ? { goal: x.be, goalLabel: 'Break-even ' + shownNum(x.be, m.format) } : {}),
+      format: m.format, width: 280, height: 52, label: m.label + (x.chartNote ? ', ' + x.chartNote.toLowerCase() : '') })) : null;
+    const foot = x.foot || [srcText(m.source), x.chartNote || (m.window && m.window.dates)].filter(Boolean).join(' · ');
+    return h('div', { class: 'ht' + (status === 'under' ? ' miss' : '') + (st === 'error' ? ' err' : ''), dataset: { key } }, head, val,
+      h('p', { class: 'ht-cmp num', title: cmp || null }, cmp || ' '), chart, h('p', { class: 'ht-f', title: foot }, foot));
   }
   oneDay() { return this.win.from === this.win.to && this.win.to === this.today; }
   /** Today and the compare day by the hour, read once (the hero, the tiles and the panel share it). */
@@ -268,7 +383,7 @@ class HomePage {
       const m = await this.metric(t.key);
       const title = t.title || m.label;
       const headEl = h('div', { class: 'hm-ct-h' }, logo(m.source && m.source.id, 14), h('span', null, title), h('span', { class: 'sp' }), m.compare ? deltaChip({ change: m.compare.deltaPct, good: m.compare.better == null ? null : (CATALOG[t.key] || {}).better !== 'down' }) : null);
-      const big = h('div', { class: 'hm-ct-v num' }, valueOf(m));
+      const big = h('div', { class: 'hm-ct-v' }, m.value != null ? bigNumber({ value: m.value, format: m.format, cur: m.currency, size: 'tile', label: title }) : valueOf(m));
       const foot = h('p', { class: 'hm-ct-f' }, [srcText(shownSource(m)), m.window && m.window.dates].filter(Boolean).join(' · '));
       const series = (m.series || []).map(p => ({ label: p.date, value: p.value }));
       let body = null;
@@ -291,8 +406,8 @@ class HomePage {
     openPanel({ key, title: m.label, sub: day ? dayName(day) + (hour != null ? ', ' + hourLabel(hour) : '') : m.window ? m.window.label + ', ' + m.window.dates : '', source: srcText(day && day === this.today ? HD.liveSource() : shownSource(m)),
       tabs: [{ id: 'bars', label: 'Bars' }, { id: 'compare', label: 'Comparison' }, { id: 'breakdown', label: 'Breakdown' }, { id: 'orders', label: 'Orders' }],
       render: (body, { tab }) => {
-        body.append(h('div', { class: 'hm-pv' }, h('b', { class: 'num' }, valueOf(m)), m.compare ? deltaChip({ change: m.compare.deltaPct, good: (CATALOG[key] || {}).better == null ? null : (CATALOG[key] || {}).better !== 'down', label: 'vs ' + m.compare.window.label }) : null,
-          m.goal && m.goal.value != null ? h('span', { class: 'muted' }, m.goal.name) : null));
+        body.append(h('div', { class: 'hm-pv' }, m.value != null ? bigNumber({ value: m.value, format: m.format, cur: m.currency, size: 'panel', label: m.label }) : h('b', null, valueOf(m)), m.compare ? deltaChip({ change: m.compare.deltaPct, good: (CATALOG[key] || {}).better == null ? null : (CATALOG[key] || {}).better !== 'down', label: 'vs ' + m.compare.window.label }) : null,
+          m.goal && m.goal.value != null ? h('span', { class: 'muted' }, goalName(m.goal.name)) : null));
         const series = (m.series || []).map(p => ({ label: p.date, value: p.value }));
         if (tab === 'bars' && (day || (series.length < 2 && key === 'store_sales'))) {
           body.append(slot('chart', async () => {
@@ -305,7 +420,7 @@ class HomePage {
           return;
         }
         if (tab === 'bars' && series.length < 2) { body.append(notConnected('A one day window has one bar. Pick a longer range for bars by day.')); return; }
-        if (tab === 'bars') body.append(series.length ? barsChart({ series, format: m.format, goal: m.goal && m.goal.value != null && m.format === 'ratio' ? m.goal.value : null, goalLabel: m.goal ? m.goal.name : null, title: m.label + ' by day' }) : notConnected('No daily numbers for this window'));
+        if (tab === 'bars') body.append(series.length ? barsChart({ series, format: m.format, goal: m.goal && m.goal.value != null && m.format === 'ratio' ? m.goal.value : null, goalLabel: m.goal ? goalName(m.goal.name) : null, title: m.label + ' by day' }) : notConnected('No daily numbers for this window'));
         if (tab === 'compare') body.append(series.length && m.compareSeries ? lineArea({ series, compare: m.compareSeries.map(p => ({ label: p.date, value: p.value })), format: m.format, compareLabel: m.compare ? m.compare.window.dates : 'Compare', seriesLabel: m.window.dates, title: m.label }) : notConnected('Pick a compare period in the top bar to see this'));
         if (tab === 'breakdown') {
           const bd = m.breakdown;
@@ -342,10 +457,107 @@ class HomePage {
   }
   setDay(d) {
     this.day = d;
-    qSet({ day: d === this.win.to ? null : d, dw: d === this.win.to ? null : this.winKey });
+    const dflt = this.grainInfo().grain === 'hour' ? this.win.to : this.lastBucket();
+    qSet({ day: d === dflt ? null : d, dw: d === dflt ? null : this.winKey });
     this.drawHero({ quiet: true });
   }
-  async drawHero({ quiet = false } = {}) {
+  /** The grain the page window asks for (Cole fix 4): one day by hour, 2-31 days by day, 32-120 by day or week, 121+
+      by week or month. The person's pick on the toggle is kept per person. */
+  grainInfo() { return grainFor(this.win, settingNow('home:grain', null)); }
+  lastBucket() { const g = this.grainInfo().grain; const s = bucketStart(this.win.to, g); return s < this.win.from ? this.win.from : s; }
+  drawHero(o = {}) {
+    const info = this.grainInfo();
+    if (info.grain === 'hour') return this.drawDay(o);
+    return this.drawBuckets(info, o);
+  }
+
+  /* ---------- 2+ days: one bar per day, week or month; the left panel steps by the same unit ---------- */
+  async drawBuckets(info, { quiet = false } = {}) {
+    const b = this.b, win = this.win, g = info.grain, inner = this.heroInner, my = (this.heroRun = (this.heroRun || 0) + 1);
+    if (quiet) { inner.setAttribute('aria-busy', 'true'); inner.classList.add('hm-busy'); }
+    let sales, spend, nc, fails;
+    try {
+      const o = { ...this.opts, series: true, goal: false, breakdown: false };
+      [sales, spend, nc, fails] = await Promise.all([this.metric('store_sales', win, o), this.metric('ad_spend', win, { ...o, compare: 'none' }), this.metric('new_customers', win, { ...o, compare: 'none' }), this.spendFail(win)]);
+    } catch (e) {
+      if (my !== this.heroRun) return;
+      inner.removeAttribute('aria-busy'); inner.classList.remove('hm-busy');
+      inner.replaceChildren(errorState({ title: 'Could not load the dates', text: HD.cleanError(e && e.message), onRetry: () => this.drawHero() }));
+      return;
+    }
+    if (my !== this.heroRun) return;
+    inner.removeAttribute('aria-busy'); inner.classList.remove('hm-busy');
+    const phone = isPhone();
+    const storeOff = !HD.connected(b, 'shopify', 'triple_whale') || sales.state === 'not_connected';
+    const ss = shownSource(sales);
+    this.storeName = ss && ss.name;
+    if (ss && !storeOff) this.noteSource(ss.id, ss.name, sales.asOf, sales.state);
+    if (spend && spend.asOf) this.noteSource('mixed', 'Ad platforms', spend.asOf, spend.state);
+    const cw = sales.compare && sales.compare.window && sales.compare.window.from ? sales.compare.window : null;
+    const bk = bucketize(sales.series || [], g, { from: win.from, to: win.to });
+    const cb = cw && sales.compareSeries ? bucketize(sales.compareSeries, g, { from: cw.from, to: cw.to }) : null;
+    const sp = new Map(bucketize(spend.series || [], g, { from: win.from, to: win.to }).map(x => [x.key, x.value]));
+    const nn = new Map(bucketize(nc.series || [], g, { from: win.from, to: win.to }).map(x => [x.key, x.value]));
+    /* the picked bucket: the address day when it sits in this window at this grain, else the newest bucket */
+    const want = bucketStart(this.day && this.day >= win.from && this.day <= win.to ? this.day : win.to, g);
+    let at = bk.findIndex(x => x.key === want);
+    if (at < 0) at = bk.length - 1;
+    const cur = bk[at] || null, then = cb && cb[at] ? cb[at] : null;
+    const unit = { day: 'day', week: 'week', month: 'month' }[g];
+    const name = x => (x ? (g === 'day' ? dayName(x.key) : bucketLabel(x, g)) + (x.full === false ? ` (${x.days} days)` : '') : '');
+    const go = dir => { const n = bk[at + dir]; if (n) this.setDay(n.key); };
+    const prev = h('button', { type: 'button', class: 'hm-daybtn', 'aria-label': `Previous ${unit}${bk[at - 1] ? ', ' + name(bk[at - 1]) : ''}`, disabled: at > 0 ? null : '' }, ic('chevron-left'));
+    const next = h('button', { type: 'button', class: 'hm-daybtn', 'aria-label': `Next ${unit}${bk[at + 1] ? ', ' + name(bk[at + 1]) : ''}`, disabled: at < bk.length - 1 ? null : '' }, ic('chevron-right'));
+    prev.addEventListener('click', () => go(-1));
+    next.addEventListener('click', () => go(1));
+    const partial = cur && cur.to === this.today;
+    const hero = storeOff ? h('div', { class: 'hero' }, h('span', { class: 'hero-l' }, 'Store sales'), notConnected('The store is not connected. Connect Shopify or Triple Whale in brand settings.'))
+      : heroNumber({ value: cur ? cur.value : null, format: 'money', label: partial ? 'Store sales · today so far included' : 'Store sales', sub: cur && cur.value != null ? [datesLabel(cur.from, cur.to), srcText(ss)].filter(Boolean).join(' · ') : null });
+    fitHero(hero, cur && cur.value);
+    const cmpName = cw ? (then ? datesLabel(then.from, then.to) : cw.label) : null;
+    const asked = this.opts.compare && this.opts.compare !== 'none';
+    const cmpLine = !cw ? h('div', { class: 'hm-cmp muted' }, asked ? 'Compare did not load' : 'No compare picked')
+      : cur && then && then.value > 0 && cur.value != null ? h('div', { class: 'hm-cmp' }, deltaChip({ value: cur.value, prev: then.value, label: 'vs ' + cmpName }), h('span', null, `${cmpName} ${money(then.value)}`))
+        : h('div', { class: 'hm-cmp muted' }, '');
+    const bs = cur ? sp.get(cur.key) : null, bn = cur ? nn.get(cur.key) : null;
+    const inc = fails.length ? 'Incomplete' : null;
+    const statsEl = h('div', { class: 'hm-stats' },
+      stat('Ad spend', inc || (bs != null ? money(bs) : NONE), inc ? fails.join(' and ') + ' spend did not load' : null),
+      stat('New customers', storeOff ? 'Not connected' : bn != null ? fmtValue(bn, 'count') : NONE),
+      stat('Cost per new customer', inc || (storeOff ? 'Not connected' : bs != null && bn > 0 ? money(bs / bn) : NONE)),
+      stat('Store MER', inc || (storeOff ? 'Not connected' : cur && cur.value != null && bs > 0 ? ratio(cur.value / bs) : NONE), 'Store sales / ad spend'));
+    const chipsEl = h('div', { class: 'hm-chips' }, [storeOff ? null : ss, spend && spend.source].filter(Boolean).map(s => { const c = h('span', { class: 'hm-chip', tabindex: s.note ? '0' : null }, logo(s.id, 14), s.name); if (s.note) tooltip(c, s.note); return c; }));
+    const left = h('div', { class: 'hm-hl' }, h('div', { class: 'hm-dayrow' }, prev, h('b', { class: 'hm-day' }, name(cur)), next), hero, cmpLine, phone ? null : statsEl, phone ? null : chipsEl);
+
+    const right = h('div', { class: 'hm-hr' });
+    const title = 'Store sales';
+    const meta = `${win.dates} · ${grainLabel(g)} · Sales: ${srcText(ss) || 'store'}${cw ? ' · Dashed: ' + datesLabel(cw.from, cw.to) : ''}`;
+    const shr = shareButton({ target: () => this.heroBox, title: title + ' ' + grainLabel(g), range: win.dates, source: meta, brand: b.name });
+    const tog = grainToggle({ info, onChange: id => { saveSetting('home:grain', id); this.drawHero({ quiet: true }); } });
+    if (tog) tog.classList.add('no-export');
+    right.append(h('header', { class: 'eb-h' }, h('div', { class: 'eb-t' }, h('h2', { class: 'eb-title' }, title), h('p', { class: 'eb-meta' }, meta)), h('div', { class: 'eb-r' }, tog, shr)));
+    if (storeOff) {
+      right.append(h('div', { class: 'hm-nohours' }, ic('plug'), h('div', null, h('b', null, 'No store to read sales from'))));
+    } else if (!bk.length) {
+      /* the dates did not load: a skeleton the chart's size with a retry, never a sentence in place of the chart */
+      right.append(h('div', { class: 'hm-chfail' }, skeleton('chart'), errorState({ title: `Store sales ${grainLabel(g)} did not load`, text: HD.cleanError(sales.stateNote), onRetry: () => { this.metricCache.clear(); this.drawHero(); } })));
+    } else {
+      const c = grainChart({ grain: g, series: bk, compare: cb ? bk.map((x, i) => (cb[i] ? cb[i].value : null)) : null, compareLabel: cw ? datesLabel(cw.from, cw.to) : 'Compare',
+        lit: at, format: 'money', width: phone ? 420 : 920, height: phone ? 200 : 400, title: `Store sales ${grainLabel(g)}, ${win.dates}`, phone });
+      const wrap = c.el.querySelector ? (c.el.matches('.chwrap') ? c.el : c.el.querySelector('.chwrap')) : null;
+      if (wrap) {
+        const svg = wrap.querySelector('svg');
+        svg.style.cursor = 'pointer';
+        svg.addEventListener('click', e => { const r = e.target.closest && e.target.closest('.bc-b'); const i = r ? +r.dataset.i : -1; const on = svg.querySelector('.bc-b.on'); const k = i >= 0 ? i : on ? +on.dataset.i : -1; if (bk[k]) this.setDay(bk[k].key); });
+        wrap.addEventListener('keydown', e => { if (e.key !== 'Enter') return; const on = svg.querySelector('.bc-b.on'); if (on && bk[+on.dataset.i]) this.setDay(bk[+on.dataset.i].key); });
+      }
+      right.append(c.el);
+    }
+    inner.replaceChildren(...[left, right, phone ? h('div', { class: 'hm-tail' }, statsEl, chipsEl) : null].filter(Boolean));
+  }
+
+  /* ---------- one day: by hour (dots on a desktop, bars on a phone) ---------- */
+  async drawDay({ quiet = false } = {}) {
     const b = this.b, day = this.day, isToday = day === this.today, inner = this.heroInner, my = (this.heroRun = (this.heroRun || 0) + 1);
     const lastDay = addDays(day, -7);
     const cmpKind = this.opts.compare && this.opts.compare !== 'none' ? this.opts.compare : null;
@@ -395,7 +607,8 @@ class HomePage {
           h('span', null, isToday ? `${cmpName} to ${hourLabel(same.hours)} ${cents(same.then)}` : `${cmpName} ${cents(same.then)}`))
         : h('div', { class: 'hm-cmp muted' }, d.sales && cd && cd.state === 'pending' ? `No hourly numbers stored for ${cmpName}` : '');
     const hero = storeOff ? h('div', { class: 'hero' }, h('span', { class: 'hero-l' }, 'Store sales'), notConnected('The store is not connected. Connect Shopify or Triple Whale in brand settings.'))
-      : heroNumber({ value: d.total, format: 'money', label: isToday ? 'Store sales · live' : 'Store sales', live: isToday, sub: rangeT + ' · ' + srcText(d.source) });
+      : heroNumber({ value: d.total, format: 'money', label: isToday ? 'Store sales · live' : 'Store sales', live: isToday, sub: d.total != null ? [rangeT, srcText(d.source)].filter(Boolean).join(' · ') : null });
+    fitHero(hero, d.total);
     const off = v => (storeOff ? 'Not connected' : v);
     const statsEl = h('div', { class: 'hm-stats' },
       stat('Ad spend', this.dayFails.length ? 'Incomplete' : valueOf(spend), this.dayFails.length ? this.dayFails.join(' and ') + ' spend did not load' : null),
@@ -414,22 +627,44 @@ class HomePage {
 
     /* right: the chart. The running MER line is rebased so it ends on the day's Store MER (store sales over each
        platform's own spend); when that number is missing the line is Triple Whale's own hourly MER and says so. */
-    const goalV = goal && goal.value != null && goal.measure === 'store_mer' ? +(+goal.value).toFixed(2) : null;
-    const beV = be && be.value != null ? +(+be.value).toFixed(2) : null;
-    const target = !this.dayFails.length && dm && dm.value != null ? dm.value : null;
+    /* the dot chart writes its marks as `${v}x`: a number that prints itself with 2 decimals keeps "2.50x" while the
+       chart still does its sums on the value (kit fix listed in needs_shared) */
+    const two = v => (v == null ? null : Object.assign(new Number(+(+v).toFixed(2)), { toString() { return (+this).toFixed(2); } }));
+    const goalV = two(goal && goal.value != null && goal.measure === 'store_mer' ? goal.value : null);
+    const beV = two(be && be.value != null ? be.value : null);
+    const target =!this.dayFails.length && dm && dm.value != null ? dm.value : null;
     const rb = d.mer ? HD.rebaseMer(d.mer, target) : { mer: null, factor: null };
     const merName = rb.factor != null ? 'Store MER' : 'Triple Whale hourly MER';
     const merNow = HD.lastPoint(rb.mer);
     const right = h('div', { class: 'hm-hr' });
     const title = 'Sales by hour';
     const meta = storeOff ? `${isToday ? 'Today' : dayName(day)} · Sales: the store is not connected`
-      : `${isToday ? 'Today' : dayName(day)}, ${rangeT} · Sales: ${srcText(d.source) || 'store'}${!d.mer ? '' : rb.factor != null ? ' · MER: Store MER, by the hour from Triple Whale' : ' · MER: Triple Whale sales over Triple Whale spend, by hour'}`;
+      : `${isToday ? 'Today' : dayName(day)}, ${rangeT} · by hour · Sales: ${srcText(d.source) || 'store'}${!d.mer ? '' : rb.factor != null ? ' · MER: Store MER, by the hour from Triple Whale' : ' · MER: Triple Whale sales over Triple Whale spend, by hour'}`;
     const shr = shareButton({ target: () => this.heroBox, title, range: dayName(day), source: meta, brand: b.name });
     const viewSeg = d.sales && !this.promo ? segmented([{ id: 'hour', label: 'By hour' }, { id: 'run', label: 'Running total' }], view, id => { saveSetting('home:hourly:view', id); this.drawHero({ quiet: true }); }, { label: 'Chart view', size: 'sm' }) : null;
     if (viewSeg) viewSeg.classList.add('no-export');
-    right.append(h('header', { class: 'eb-h' }, h('div', { class: 'eb-t' }, h('h2', { class: 'eb-title' }, title), h('p', { class: 'eb-meta' }, phone && !storeOff ? `Sales: ${srcText(d.source)}${d.mer ? ' · MER: ' + (rb.factor != null ? 'Store MER' : 'Triple Whale') : ''}` : meta)), h('div', { class: 'eb-r' }, viewSeg, shr)));
-    if (!d.sales) {
-      right.append(h('div', { class: 'hm-nohours' }, ic(storeOff ? 'plug' : 'clock'), h('div', null, h('b', null, storeOff ? 'No store to read hourly sales from' : 'Hourly sales are not stored for this day'), h('p', { class: 'muted' }, storeOff ? 'Hourly sales come from the store read.' : d.total != null ? `The day sold ${cents(d.total)} in total.` : 'Pick another day with the arrows.'))));
+    right.append(h('header', { class: 'eb-h' }, h('div', { class: 'eb-t' }, h('h2', { class: 'eb-title' }, title), h('p', { class: 'eb-meta' }, phone && !storeOff ? `by hour · Sales: ${srcText(d.source)}${d.mer ? ' · MER: ' + (rb.factor != null ? 'Store MER' : 'Triple Whale') : ''}` : meta)), h('div', { class: 'eb-r' }, viewSeg, shr)));
+    /* one dot's value comes from the day's own tallest hour, the same answer the metric panel gets for this day */
+    const dotsFor = hrs => dotValue(Math.max(0, ...(hrs || []).map(v => +v || 0)));
+    const dayChart = (hrs, dd, o = {}) => {
+      const dayLabel = dd === this.today ? 'Today' : dayTag(dd);
+      /* phone: bars by hour drawn here so the legend names the day and only the current hour is lit (a closed day
+         lights none); the kit's phone branch says "This period" and lights 11 PM (listed in needs_shared) */
+      if (phone) {
+        const series = (hrs || []).slice(0, 24).map((v, i) => ({ key: i, label: String(i), value: v }));
+        const now = o.now != null ? o.now : null;
+        const el = barsChart({ series, compare: o.lastWeek || null, compareLabel: o.lastLabel || 'Compare', seriesLabel: dayLabel, format: 'money', width: 420, height: 200, title: 'Sales by hour, ' + dayName(dd),
+          lit: now != null ? now : -1, ticks: [0, 6, 12, 18, 23], tick: p => hourLabel(+p.key).replace(' ', ''), tipLabel: p => hourLabel(+p.key) + (now === +p.key ? ' so far' : '') });
+        return { el, kind: 'bars', unit: null, grain: 'hour' };
+      }
+      return grainChart({ grain: 'hour', phone, hours: hrs, unit: dotsFor(hrs), format: 'money', title: 'Sales by hour, ' + dayName(dd), dayLabel, width: 920, ...o });
+    };
+    if (storeOff) {
+      right.append(h('div', { class: 'hm-nohours' }, ic('plug'), h('div', null, h('b', null, 'No store to read hourly sales from'), h('p', { class: 'muted' }, 'Hourly sales come from the store read.'))));
+    } else if (!d.sales) {
+      /* an empty chart shows the newest day before it that did load (a date chip names it), never a sentence */
+      right.append(lastLoadedChart({ date: day, back: 7, load: dd => HD.dayHours(b, dd).then(x => x && x.sales ? x.sales : null), dayName,
+        render: (hrs, dd) => dayChart(hrs, dd, { promo: this.promo }).el }));
     } else if (view === 'run') {
       const ref = cd && cd.sales ? cd : lw;
       const refName = ref === cd ? cmpName : `${lastName}, ${HD.monthDay(lastDay)}`;
@@ -437,24 +672,24 @@ class HomePage {
       /* today: an estimate line for the hours still to come, at the reference day's shape (named as an estimate) */
       const est = isToday && ref && ref.sales ? M.runningEstimate(d.sales, ref.sales, d.now) : null;
       right.append(lineArea({ series: toPts(HD.cumulative(d.sales)), compare: ref && ref.sales ? toPts(HD.cumulative(ref.sales)) : null, format: 'money', height: phone ? 220 : 300, width: phone ? 420 : 920,
-        extra: est ? [{ series: toPts(est), label: 'Estimate at ' + refName + '’s shape' }] : null,
+        extra: est ? [{ series: toPts(est), label: 'Estimate at ' + refName + '’s shape' }] : null, tick: p => p.label,
         title: 'Store sales running total, ' + dayName(day), seriesLabel: isToday ? 'Today' : HD.weekday(day), compareLabel: refName }));
       right.append(h('p', { class: 'hm-fn' }, 'Running total of store sales by the end of each hour.' + (est ? ' The dotted line is an estimate: the hours still to come at ' + refName + '’s pace, scaled by how today runs against it so far.' : '')));
     } else {
-      const c = hourlyChart({ hours: d.sales, lastWeek: lw.sales || null, mer: rb.mer, goal: goalV, breakEven: beV, now: isToday ? d.now : null, promo: this.promo,
-        title: 'Sales by hour, ' + dayName(day), lastLabel: `${lastName}, ${HD.monthDay(lastDay)}`, dayLabel: isToday ? 'Today' : HD.weekday(day),
-        showMer: lines.mer !== false, showLast: lines.last !== false, ...(phone ? { width: 420, pitch: 10, dot: 3.4 } : { width: 920, pitch: this.promo ? 13 : 12 }),
-        onToggle: s => saveSetting('home:hourly:lines', s) });
-      if (quiet) c.svg.classList.remove('enter');
-      /* a click on an hour opens the panel on that hour */
-      c.svg.style.cursor = 'pointer';
-      c.svg.addEventListener('click', e => { const col = e.target.closest && e.target.closest('.hc-col'); if (col) this.openMetric('store_sales', { hour: +col.dataset.i, day }); });
-      c.el.querySelector('.chwrap').addEventListener('keydown', e => { if (e.key !== 'Enter') return; const on = c.svg.querySelector('.hc-col.on'); if (on) this.openMetric('store_sales', { hour: +on.dataset.i, day }); });
+      const c = dayChart(d.sales, day, { lastWeek: lw.sales || null, mer: rb.mer, goal: goalV, breakEven: beV, now: isToday ? d.now : null, promo: this.promo,
+        lastLabel: `${lastName}, ${HD.monthDay(lastDay)}`, showMer: lines.mer !== false, showLast: lines.last !== false, onToggle: s => saveSetting('home:hourly:lines', s) });
+      if (c.kind === 'dots') {
+        if (quiet && c.svg) c.svg.classList.remove('enter');
+        /* a click on an hour opens the panel on that hour */
+        c.svg.style.cursor = 'pointer';
+        c.svg.addEventListener('click', e => { const col = e.target.closest && e.target.closest('.hc-col'); if (col) this.openMetric('store_sales', { hour: +col.dataset.i, day }); });
+        c.el.querySelector('.chwrap').addEventListener('keydown', e => { if (e.key !== 'Enter') return; const on = c.svg.querySelector('.hc-col.on'); if (on) this.openMetric('store_sales', { hour: +on.dataset.i, day }); });
+      }
       right.append(c.el);
-      const foot = [merNow != null ? `${merName} at ${isToday ? 'Now' : 'the end of the day'} ${(+merNow).toFixed(2)}x` : null,
-        rb.factor == null && d.mer ? 'Store MER is not ready for this day, so the line is Triple Whale’s own' : null,
-        goal && goal.value != null && goal.rung === 'brand' ? goal.name : null,
-        beV ? null : 'No break-even set'].filter(Boolean);
+      const foot = [merNow != null && c.kind === 'dots' ? `${merName} at ${isToday ? 'Now' : 'the end of the day'} ${ratio(merNow)}` : null,
+        rb.factor == null && d.mer && c.kind === 'dots' ? 'Store MER is not ready for this day, so the line is Triple Whale’s own' : null,
+        goal && goal.value != null && goal.rung === 'brand' ? goalName(goal.name) : null,
+        beV || c.kind !== 'dots' ? null : 'No break-even set'].filter(Boolean);
       if (foot.length) right.append(h('p', { class: 'hm-fn' }, foot.join(' · ')));
     }
     inner.replaceChildren(...[left, right, phone ? h('div', { class: 'hm-tail' }, statsEl, chipsEl) : null].filter(Boolean));
@@ -463,7 +698,7 @@ class HomePage {
   /* ======================= Store MER ======================= */
   merBlock() {
     const b = this.b, win = this.win;
-    const el = block({ title: 'Store MER', range: win.label + ', ' + win.dates, source: 'Store sales / all ad spend', brand: b.name },
+    const el = block({ title: 'Store MER', range: winText(win), source: 'Store sales / all ad spend', brand: b.name },
       slot('card', async () => {
         const w7 = windowFor(b, { preset: '7d' });
         const first = this.today.slice(0, 8) + '01';
@@ -481,23 +716,42 @@ class HomePage {
         const beV = be && be.value != null ? +(+be.value).toFixed(2) : null;
         const status = HD.goalStatus(m.value, goal);
         const parts = m.breakdown && m.breakdown.rows || [];
+        /* the window's spend did not load: the last whole day, named, in place of a sentence (Cole fix 7) */
+        const ll0 = s0.length ? await this.lastWhole('store_mer') : null;
         const top = h('div', { class: 'hm-mer-top' },
-          s0.length ? h('div', { class: 'hm-big num muted' }, 'Incomplete') : h('div', { class: 'hm-big num' }, m.value != null ? (+m.value).toFixed(2) : NONE, m.value != null ? h('span', { class: 'u' }, 'x') : null),
-          m.compare ? deltaChip({ change: m.compare.deltaPct, label: 'vs ' + m.compare.window.label }) : null,
-          m.compare && m.compare.value != null ? h('span', { class: 'muted' }, m.compare.window.label + ' ' + ratio(m.compare.value)) : null);
+          s0.length ? (ll0 ? h('div', { class: 'hm-ll' }, bigNumber({ value: ll0.m.value, format: 'ratio', size: 'panel', label: 'Store MER, ' + dayName(ll0.date) }), h('small', { class: 'hm-thru' }, dayName(ll0.date) + ', the last day that loaded'))
+            : incomplete(s0, 'spend did not load, so there is no MER to draw')) : bigNumber({ value: m.value, format: 'ratio', size: 'panel', label: 'Store MER' }),
+          m.compare && !s0.length ? deltaChip({ change: m.compare.deltaPct, label: 'vs ' + m.compare.window.label }) : null,
+          m.compare && m.compare.value != null && !s0.length ? h('span', { class: 'muted' }, m.compare.window.label + ' ' + ratio(m.compare.value)) : null);
         const max = Math.max(4, Math.ceil(Math.max(m.value || 0, goal || 0, beV || 0) * 1.25));
-        if (m.value == null && !s0.length) return h('div', { class: 'hm-mer' }, notConnected(HD.cleanError(m.stateNote) || 'No MER for this window'), h('p', { class: 'hm-fn' }, m.goal ? m.goal.name : 'No goal set'));
+        if (m.value == null && !s0.length) return h('div', { class: 'hm-mer' }, notConnected(HD.cleanError(m.stateNote) || 'No MER for this window'), h('p', { class: 'hm-fn' }, m.goal ? goalName(m.goal.name) : 'No goal set'));
         const kids = [top,
-          s0.length ? notConnected(s0.join(' and ') + ' spend did not load, so there is no MER to draw') : m.value != null ? h('div', { class: 'hm-bulw' + (status === 'under' ? ' under' : '') }, bullet({ value: m.value, goal, breakEven: beV, max, label: 'Store MER' + (status === 'under' ? ', under goal' : ''), width: 420 }),
+          s0.length ? null : m.value != null ? h('div', { class: 'hm-bulw' + (status === 'under' ? ' under' : '') }, bulletTip({ value: m.value, goal, breakEven: beV, max, label: 'Store MER' + (status === 'under' ? ', under goal' : ''), width: 420 }),
             status ? h('span', { class: 'hm-gs ' + status }, ic(status === 'under' ? 'arrow-down' : 'check'), status === 'under' ? 'Under goal' : 'At or above goal') : null) : notConnected(HD.cleanError(m.stateNote) || 'No MER for this window'),
-          parts.length === 2 ? h('p', { class: 'hm-formula' }, `${money(parts[0].value)} store sales / ${money(parts[1].value)} ad spend`) : null,
-          h('p', { class: 'hm-fn' }, m.goal ? m.goal.name : 'No goal set', beV ? ' · Break-even ' + beV + 'x from the sale plan' : '')];
+          /* the sum behind the number only when both halves are whole: a spend total missing a platform is not printed */
+          parts.length === 2 && !s0.length && parts[0].value != null && parts[1].value != null ? h('p', { class: 'hm-formula' }, `${money(parts[0].value)} store sales / ${money(parts[1].value)} ad spend`) : null,
+          h('p', { class: 'hm-fn' }, m.goal ? goalName(m.goal.name) : 'No goal set', beV ? ' · Break-even ' + ratio(beV) + ' from the sale plan' : '')];
         if (m.stateNote && m.state !== 'ok' && m.state !== 'partial_day') kids.push(h('p', { class: 'hm-fn warn' }, HD.cleanError(m.stateNote)));
         /* by day: the window's own days, or on a one-day window the last 7 days plus this day */
-        let byDay = m.series && m.series.length > 1 ? m.series : null, byTitle = 'Store MER by day';
+        /* the grain follows the range: by day up to 31 days (or the toggle), by week or month past it; a week's MER is its
+           sales over its spend, never a mean of daily ratios */
+        const g = this.grainInfo().grain;
+        /* a window whose spend did not load has no MER by day either (each day would leave that spend out) */
+        let byDay = m.series && m.series.length > 1 && !s0.length ? m.series : null, byTitle = 'Store MER by day', tick = null, tipLabel = null;
+        if (byDay && (g === 'week' || g === 'month')) {
+          const o2 = { compare: 'none', series: true, goal: false, breakdown: false };
+          const [ss, sd] = await Promise.all([this.metric('store_sales', win, o2), this.metric('ad_spend', win, o2)]);
+          const br = ss.series && sd.series ? bucketRatio(ss.series, sd.series, g, { from: win.from, to: win.to }) : null;
+          if (br && br.length > 1) { byDay = br.map(x => ({ date: x.key, value: x.value, x })); byTitle = 'Store MER ' + grainLabel(g); tick = p => (g === 'month' ? bucketLabel(p.x, g).slice(0, 3) : HD.monthDay(p.date)); tipLabel = p => bucketLabel(p.x, g) + (p.x.full === false ? ` (${p.x.days} days)` : ''); }
+        }
         if (!byDay && m7.series && m7.series.length && !s7.length) { byDay = [...m7.series.filter(p => p.date < win.from), ...(m.value != null && !s0.length ? [{ date: win.to, value: m.value }] : [])]; byTitle = 'Store MER by day, last 7 days and ' + (win.to === this.today ? 'today' : HD.monthDay(win.to)); }
-        if (byDay && byDay.length > 1) kids.push(h('div', { class: 'hm-byday' }, h('span', { class: 'hm-stat-l' }, byTitle), barsChart({ series: byDay.map(p => ({ label: p.date, value: p.value })), format: 'ratio', goal, goalLabel: goal ? 'Goal ' + goal + 'x' : null, height: 92, title: byTitle })));
-        kids.push(h('div', { class: 'hm-trio' }, merStat(win.label, m, s0), merStat('Last 7 days', m7, s7), merStat('Month to date', mm, sm, 'Today so far included')));
+        if (byDay && byDay.length > 1) {
+          const marks = beV ? [{ value: beV, label: 'Break-even ' + ratio(beV), kind: 'be' }] : [];
+          kids.push(h('div', { class: 'hm-byday' }, h('span', { class: 'hm-stat-l' }, byTitle),
+            barsChart({ series: byDay.map(p => ({ label: p.date, value: p.value, x: p.x })), format: 'ratio', goal, goalLabel: goal ? 'Goal ' + ratio(goal) : null, marks, height: 176, width: 560, title: byTitle,
+              ...(byDay.length <= 8 ? { tick: p => (tick ? tick(p) : HD.weekday(p.label) + ' ' + +p.label.slice(8, 10)) } : tick ? { tick } : {}), ...(tipLabel ? { tipLabel } : { tipLabel: p => dayName(p.label) }) })));
+        }
+        kids.push(h('div', { class: 'hm-trio' }, ...[[win.label, m, s0, null, win.from + win.to], ['Last 7 days', m7, s7, null, w7.from + w7.to], ['Month to date', mm, sm, 'Today so far included', wm.from + wm.to]].filter((x, i, a) => a.findIndex(y => y[4] === x[4]) === i).map(x => merStat(x[0], x[1], x[2], x[3]))));
         return h('div', { class: 'hm-mer' }, ...kids);
       }, 'Store MER'));
     return h('div', { class: 'hb-blk' }, el);
@@ -531,8 +785,8 @@ class HomePage {
         const series = (sales.series || []).map(x => ({ label: x.date, value: x.value }));
         const left = h('div', { class: 'hm-pace-l' },
           h('span', { class: 'hm-stat-l' }, 'Month to date'),
-          h('div', { class: 'hm-big grad num' }, money(p.mtd)),
-          h('p', { class: 'hm-fn' }, plan ? h('b', null, pct(p.share)) : null, plan ? ` of the ${money(plan)} plan` : (gS ? gS.name : 'No goal set'), sc && sc.reached ? h('b', { class: 'hm-over' }, ` · +${money(sc.over)} over plan`) : null, plan ? ` · ${p.left} day${p.left === 1 ? '' : 's'} left after today` : ''),
+          h('div', null, bigNumber({ value: p.mtd, format: 'money', size: 'panel', label: 'Month to date' })),
+          h('p', { class: 'hm-fn' }, plan ? h('b', null, pct(p.share)) : null, plan ? ` of the ${money(plan)} plan` : (gS ? goalName(gS.name) : 'No goal set'), sc && sc.reached ? h('b', { class: 'hm-over' }, ` · +${money(sc.over)} over plan`) : null, plan ? ` · ${p.left} day${p.left === 1 ? '' : 's'} left after today` : ''),
           bar, legend);
         const chart = series.length > 1 ? h('div', { class: 'hm-pace-ch' }, h('div', { class: 'ch-legend' }, h('span', { class: 'lg-i' }, h('i', { class: 'lg-sw sq', style: { background: 'var(--hm-bar)' } }), h('span', null, 'Store sales by day')), p.perDay ? h('span', { class: 'lg-i' }, h('i', { class: 'lg-sw goal' }), h('span', null, 'Plan pace ' + fmtValue(p.perDay, 'money', { compact: true }) + ' a day')) : null),
           barsChart({ series, format: 'money', goal: p.perDay, goalLabel: p.perDay ? 'Plan pace' : null, height: 120, width: 640, title: 'Store sales by day this month' })) : null;
@@ -549,7 +803,7 @@ class HomePage {
   /* ======================= spend and sales by source ======================= */
   sourcesBlock() {
     const b = this.b, win = this.win, model = this.model;
-    const range = win.label + ', ' + win.dates;
+    const range = winText(win);
     const holder = h('div', { class: 'hb-blk' });
     const src = `Spend: each platform · Credited sales: ${modelLabel(model.id, 'meta')} · Total: store sales`;
     const el = block({ title: 'Spend and sales by source', range, source: src, brand: b.name, flush: true,
@@ -559,6 +813,13 @@ class HomePage {
         const [spend, store, nc, credit, gMeta, gGoogle, gTt] = await Promise.all([this.metric('ad_spend', win, o), this.metric('store_sales', win, o), this.metric('new_customers', win, o),
           HD.creditBySource(b, win, model.send), goalFor(b, 'roas', { platform: 'meta' }), goalFor(b, 'roas', { platform: 'google' }), goalFor(b, 'roas', { platform: 'tiktok' })]);
         const GOAL = { meta: gMeta, google: gGoogle, tiktok: gTt };
+        /* ROAS by day over the 7 days that end the window, one small line per platform (hover reads each day) */
+        const w7 = windowFor(b, { preset: 'custom', from: addDays(win.to, -6), to: win.to });
+        const R7 = {};
+        await Promise.all(['meta', 'google', 'tiktok'].filter(p => HD.connected(b, p)).map(async p => {
+          const r = await this.metric(p + '_roas', w7, { compare: 'none', breakdown: false, goal: false }).catch(() => null);
+          if (r && r.series && r.series.filter(x => x.value != null).length > 1) R7[p] = r.series;
+        }));
         const gm = await goalFor(b, 'store_mer', { date: win.to, from: win.from, preset: win.preset }).catch(() => null);
         const merGoal = gm && gm.value != null && gm.measure === 'store_mer' ? +gm.value : null;
         const sFails = await this.spendFail(win);
@@ -588,24 +849,29 @@ class HomePage {
         const table = dataTable({ id: 'home.sources', label: 'Spend and sales by source', chooser: false, views: false, rowHeight: 'roomy',
           columns: [
             { id: 'name', label: 'Source', pinned: true, format: 'text', cell: r => (r.id === 'total' ? 'Total' : nameCell(r)) },
-            { id: 'spend', label: 'Spend', format: 'money' },
+            { id: 'spend', label: 'Spend', format: 'money', align: 'right', cell: r => (r.id === 'total' && sFails.length ? h('span', { class: 'hm-warn', title: sFails.join(' and ') + ' spend did not load' }, 'Incomplete') : r.spend == null && sFails.includes(r.label) ? h('span', { class: 'hm-warn', title: r.label + ' spend did not load' }, 'Did not load') : r.spend == null ? '' : money(r.spend)) },
             { id: 'spendShare', label: 'Share of spend', format: 'pct', cell: r => (r.spendShare == null ? '' : shareCell(r.spendShare, r.id === 'total' ? null : colorId(r.id))) },
             { id: 'sales', label: model.id === 'platform' ? 'Platform says' : 'Credited sales', format: 'money_precise' },
             { id: 'salesShare', label: 'Share of sales', format: 'pct', cell: r => (r.salesShare == null ? '' : shareCell(r.salesShare, r.remainder ? 'direct' : colorId(r.id))) },
             ...(model.id === 'platform' ? [] : [{ id: 'platform', label: 'Platform says', format: 'money', cell: r => (r.platform != null ? h('span', { class: 'num muted' }, money(r.platform)) : '') }]),
-            { id: 'roas', label: 'ROAS / goal', format: 'ratio', cell: r => (r.remainder || r.id === 'total' ? (r.id === 'total' && t.total.mer != null ? roasWithGoal(t.total.mer, merGoal, 'MER') : '') : roasCell(r)) },
+            { id: 'roas', label: 'ROAS / goal', format: 'ratio', cell: r => (r.remainder || r.id === 'total' ? (r.id === 'total' && t.total.mer != null && !sFails.length ? roasWithGoal(t.total.mer, merGoal, 'MER') : '') : roasCell(r)) },
             { id: 'nc', label: 'New customers', format: 'count' },
             { id: 'cpn', label: 'Cost per new', format: 'money_precise' },
+            ...(Object.keys(R7).length ? [{ id: 'r7', label: 'ROAS, last 7 days', format: 'text', sortable: false, width: 100, cell: r => {
+              const sr = R7[r.id]; if (!sr) return r.id === 'total' ? '' : h('span', { class: 'hm-nod', title: 'No ROAS by day for this source' }, 'No data');
+              const g = GOAL[r.id]; const gv = g && g.value != null && g.measure === 'roas' ? +g.value : null;
+              return spark(sr.map(p => p.value), { labels: sr.map(p => dayName(p.date)), format: 'ratio', goal: gv, width: 84, height: 28, label: r.label + ' ROAS by day, last 7 days' });
+            } }] : []),
           ],
-          rows, total: { id: 'total', name: 'Total', label: 'Total', spend: t.total.spend, spendShare: t.total.spend ? 1 : null, sales: t.total.sales, salesShare: t.total.sales ? 1 : null, nc: t.total.nc, cpn: t.total.cpn } });
+          rows, total: { id: 'total', name: 'Total', label: 'Total', spend: t.total.spend, spendShare: t.total.spend ? 1 : null, sales: t.total.sales, salesShare: t.total.sales ? 1 : null, nc: t.total.nc, cpn: sFails.length ? null : t.total.cpn } });
         const barRows = (field, list) => list.filter(r => r[field] > 0).map(r => ({ id: r.remainder ? 'direct' : colorId(r.id), label: r.label, value: r[field] }));
         const bars = h('div', { class: 'hm-srcbars' },
-          h('div', { class: 'hm-srcbar' }, h('span', { class: 'hm-stat-l' }, 'Ad spend'), splitBar({ rows: barRows('spend', t.rows), format: 'money', label: 'Ad spend by source', legend: false }), h('b', { class: 'num' }, money(t.total.spend))),
+          h('div', { class: 'hm-srcbar' }, h('span', { class: 'hm-stat-l' }, 'Ad spend'), splitBar({ rows: barRows('spend', t.rows), format: 'money', label: 'Ad spend by source', legend: false }), h('b', { class: 'num' + (sFails.length ? ' hm-warn' : '') }, sFails.length ? 'Incomplete' : money(t.total.spend))),
           storeOff ? h('div', { class: 'hm-srcbar' }, h('span', { class: 'hm-stat-l' }, 'Store sales'), h('span', { class: 'hm-off' }, ic('plug'), 'Not connected', h('a', { class: 'hm-conn', href: '#/settings/connections' }, 'Connect')))
             : h('div', { class: 'hm-srcbar' }, h('span', { class: 'hm-stat-l' }, 'Store sales'), splitBar({ rows: barRows('sales', t.rows.filter(r => !r.outside)), format: 'money', label: 'Store sales by source', legend: false }), h('b', { class: 'num' }, t.total.sales != null ? cents(t.total.sales) : store.state === 'error' ? 'Could not load' : 'Not synced yet')));
         const legend = h('div', { class: 'ch-legend src-legend' }, t.rows.filter(r => r.spend > 0 || r.sales > 0).map(r => h('span', { class: 'lg-i' }, h('i', { class: 'lg-sw sq', style: { background: sourceColor(r.remainder ? 'direct' : colorId(r.id)) }, 'aria-hidden': 'true' }), h('span', null, r.remainder ? 'Direct, organic' : r.label))));
         const notes = [];
-        if (check.ok && checkSpend.ok && spendOk && t.total.sales != null && !t.over) notes.push(h('span', { class: 'hm-ok' }, ic('check'), 'Adds up: spend to ad spend, sales to store sales'));
+        if (check.ok && checkSpend.ok && spendOk && t.total.sales != null && !t.over && !sFails.length) notes.push(h('span', { class: 'hm-ok' }, ic('check'), 'Adds up: spend to ad spend, sales to store sales'));
         if (t.over) notes.push(h('span', { class: 'hm-warn' }, `Platforms claim ${money(t.credited)}, the store sold ${money(t.total.sales)}: ${money(t.over)} is claimed by more than one platform`));
         if (!spendOk) notes.push(h('span', { class: 'hm-warn' }, `Spend rows ${money(t.total.spend)} do not match ad spend ${money(spend.value)}`));
         if (t.rows.some(r => r.outside && r.sales > 0)) notes.push(h('span', { class: 'muted' }, 'Amazon sales are not in store sales, so they sit outside the total'));
@@ -617,7 +883,7 @@ class HomePage {
         /* phone: one list, sales big on the right */
         const list = h('ul', { class: 'hm-srclist' }, [...t.rows.map(r => h('li', null, logo(LOGO_ID[r.id] || r.id, 22), h('div', { class: 'hm-sl-n' }, h('b', null, r.label), h('small', null, r.spend != null ? `${money(r.spend)} spend${r.roas != null ? ' · ' + ratio(r.roas) : ''}` : NOTE[r.id] || '')),
           h('div', { class: 'hm-sl-v' }, h('b', { class: 'num' }, r.sales != null ? cents(r.sales) : NONE), h('small', { class: 'num' }, r.salesShare != null ? pct(r.salesShare, { digits: 1 }) : '')))),
-          h('li', { class: 'tot' }, h('span'), h('div', { class: 'hm-sl-n' }, h('b', null, 'Total'), check.ok && !t.over ? h('small', { class: 'hm-ok' }, ic('check'), 'Adds up') : null), h('div', { class: 'hm-sl-v' }, h('b', { class: 'num' }, cents(t.total.sales)), h('small', { class: 'num' }, `${money(t.total.spend)} spend${t.total.mer != null ? ' · ' + ratio(t.total.mer) + ' MER' : ''}`)))]);
+          h('li', { class: 'tot' }, h('span'), h('div', { class: 'hm-sl-n' }, h('b', null, 'Total'), check.ok && !t.over && !sFails.length ? h('small', { class: 'hm-ok' }, ic('check'), 'Adds up') : null), h('div', { class: 'hm-sl-v' }, h('b', { class: 'num' }, cents(t.total.sales)), h('small', { class: 'num' }, sFails.length ? 'Spend incomplete' : `${money(t.total.spend)} spend${t.total.mer != null && !sFails.length ? ' · ' + ratio(t.total.mer) + ' MER' : ''}`)))]);
         return h('div', { class: 'hm-src' }, h('div', { class: 'hm-src-top' }, bars, legend), h('div', { class: 'hm-src-desk' }, table.el), list, notes.length ? h('div', { class: 'hm-src-notes' }, notes) : null);
       }, 'the sources'));
     holder.append(el);
@@ -629,7 +895,7 @@ class HomePage {
     const b = this.b, model = this.model;
     const holder = h('div', { class: 'hb-blk' });
     const body = h('div');
-    const el = block({ title: 'Top ads', range: this.win.label + ', ' + this.win.dates, source: 'Spend: Meta · Sales: ' + modelLabel(model.id, 'meta'), brand: b.name,
+    const el = block({ title: 'Top ads', range: winText(this.win), source: 'Spend: Meta · Sales: ' + modelLabel(model.id, 'meta'), brand: b.name,
       actions: [h('a', { class: 'hm-link', href: `#/brand/${encodeURIComponent(b.slug)}/creative/index` }, 'All ads', ic('chevron-right'))] }, body);
     body.append(slot('row', async () => {
       if (!HD.connected(b, 'meta')) return notConnected('Meta is not connected');
@@ -643,11 +909,12 @@ class HomePage {
         const w7 = windowFor(b, { preset: '7d' });
         const l7 = await M.ads(b, w7, { model: model.id });
         const r7 = await HD.creativeRead(b, w7, model.send);
-        /* the 7 day read failed: say so plainly and keep today's list (spend only) rather than an error box */
+        /* the 7 day read failed: nothing to show is the standard error box with a retry (the slot cleans the words);
+           today's spend-only list stays with one plain line, never the backend's own error text */
         if (!r7.ok) {
           const today = list.filter(a => a.spend > 0);
-          const note = h('p', { class: 'hm-fn warn' }, `Today's ads are not credited yet, and the last 7 days could not be read here (${HD.cleanError(r7.error).replace(/\.$/, '').toLowerCase()}).`);
-          if (!today.length) return note;
+          if (!today.length) throw new Error(r7.error || 'The ads read did not answer');
+          const note = h('p', { class: 'hm-fn warn' }, 'Sales for today’s ads are not credited yet, and the last 7 days did not load. ' + HD.cleanError(r7.error));
           list = today; decision = 'ok'; this._adsNote = note;
         } else { win = w7; fell = true; list = l7; decision = HD.adsDecision({ list, partial: false, metaSpend: await metaSpend(win) }); }
       }
@@ -684,30 +951,133 @@ class HomePage {
     const b = this.b, win = this.win;
     const holder = h('div', { class: 'hb-blk' });
     const body = h('div');
-    const el = block({ title: 'Changes', range: win.label + ', ' + win.dates, source: 'The change log: Meta and every change made in the app', brand: b.name,
-      actions: [h('a', { class: 'hm-link', href: `#/brand/${encodeURIComponent(b.slug)}/changes/index` }, 'All changes', ic('chevron-right'))] }, body);
+    /* team and app actions by default; Meta's own events (deliveries, status changes) behind one switch */
+    /* a client sees the team's changes only: no Meta events switch, no Undo, no note about the read's limit */
+    const client = session().role === 'client';
+    let showMeta = client ? false : !!settingNow('home:changes:meta', false);
+    const tgl = h('button', { type: 'button', class: 'hm-tgl no-export', 'aria-pressed': String(showMeta) }, h('i', { class: 'hm-tgl-sw', 'aria-hidden': 'true' }), 'Show Meta events');
+    const el = block({ title: 'Changes', cls: 'hm-chg', range: winText(win), source: 'The change log: every change made in the app, and Meta events when shown', brand: b.name,
+      actions: [client ? null : tgl, h('a', { class: 'hm-link', href: `#/brand/${encodeURIComponent(b.slug)}/changes/index` }, 'All changes', ic('chevron-right'))].filter(Boolean) }, body);
+    let got = null;
+    const box = h('div');
+    const paint = () => {
+      const { rows, echoes, billing, capped } = got;
+      const isMeta = r => !r.manual && (!r.actor || /^meta\b/i.test(String(r.actor)));
+      const team = rows.filter(r => !isMeta(r)), metaN = rows.length - team.length;
+      const list0 = showMeta ? rows : team;
+      const cap = size === 'wide' ? 6 : 5;
+      const multi = win.from !== win.to;
+      el.querySelector('.eb-meta').textContent = `${winText(win)} · ${team.length} team change${team.length === 1 ? '' : 's'} · ${metaN} Meta event${metaN === 1 ? '' : 's'}${showMeta ? ' shown' : ' hidden'}${echoes ? `, ${echoes} echo${echoes === 1 ? '' : 'es'} folded in` : ''} · The change log`;
+      if (!list0.length) { box.replaceChildren(h('p', { class: 'muted hm-empty' }, (showMeta ? 'No changes in this window.' : 'No team changes in this window.') + (billing ? ` ${billing} billing rows are in All changes.` : ''))); return; }
+      const undo = () => { const bt = h('button', { type: 'button', class: 'hm-undo no-export', 'aria-label': 'Undo opens in the live app' }, ic('undo'), 'Undo'); bt.addEventListener('click', () => toast('Undo opens in the live app. This preview only reads.')); tooltip(bt, 'Opens in the live app'); return bt; };
+      const list = h('ul', { class: 'hm-ch' }, list0.slice(0, cap).map(r => h('li', { class: isMeta(r) ? 'meta' : null },
+        h('span', { class: 'hm-ch-t num' }, (multi ? HD.monthDay(localDate(b.tz, Date.parse(r.at))) + ' ' : '') + timeIn(b.tz, r.at)),
+        logo(HD.changePlatform(r), 18),
+        h('div', { class: 'hm-ch-b' }, h('b', null, r.summary || r.category || 'Change'), h('small', null, [r.actor, r.objectType && r.objectType.toLowerCase() !== 'account' ? r.objectName : null, r.echoes ? `${r.echoes + 1} log rows` : null].filter(Boolean).join(' · '))),
+        r.manual && !client ? undo() : h('span'))));
+      box.replaceChildren(list, list0.length > cap ? h('p', { class: 'hm-fn' }, `${list0.length - cap} more in All changes`) : h('span'), capped && !client ? h('p', { class: 'hm-fn warn' }, 'The change log holds more rows than one read brings back.') : h('span'));
+    };
+    tgl.addEventListener('click', () => { showMeta = !showMeta; tgl.setAttribute('aria-pressed', String(showMeta)); saveSetting('home:changes:meta', showMeta); if (got) paint(); });
     body.append(slot('row', async () => {
       const c = await M.changes(b, win);
       if (c.state === 'error') throw new Error(c.stateNote || 'The change log did not answer');
       const all = c.rows.filter(r => r.category !== 'billing');
-      const billing = c.rows.length - all.length;
       /* the app's row and Meta's echo of it are one change; Meta's status echoes ("Pending Process") are not changes */
       const { rows, echoes } = HD.foldChanges(all);
-      const cap = size === 'wide' ? 5 : 4;
-      const multi = win.from !== win.to;
-      el.querySelector('.eb-meta').textContent = `${win.label}, ${win.dates} · ${rows.length} change${rows.length === 1 ? '' : 's'}${echoes ? `, ${echoes} echo${echoes === 1 ? '' : 'es'} folded in` : ''} · The change log`;
-      if (!rows.length) return h('p', { class: 'muted hm-empty' }, 'No changes in this window.' + (billing ? ` ${billing} billing rows are in All changes.` : ''));
-      const undo = () => { const bt = h('button', { type: 'button', class: 'hm-undo no-export', 'aria-label': 'Undo opens in the live app' }, ic('undo'), 'Undo'); bt.addEventListener('click', () => toast('Undo opens in the live app. This preview only reads.')); tooltip(bt, 'Opens in the live app'); return bt; };
-      const list = h('ul', { class: 'hm-ch' }, rows.slice(0, cap).map(r => h('li', null,
-        h('span', { class: 'hm-ch-t num' }, (multi ? HD.monthDay(localDate(b.tz, Date.parse(r.at))) + ' ' : '') + timeIn(b.tz, r.at)),
-        logo(HD.changePlatform(r), 18),
-        h('div', { class: 'hm-ch-b' }, h('b', null, r.summary || r.category || 'Change'), h('small', null, [r.actor, r.objectType && r.objectType.toLowerCase() !== 'account' ? r.objectName : null, r.echoes ? `${r.echoes + 1} log rows` : null].filter(Boolean).join(' · '))),
-        r.manual ? undo() : h('span'))));
-      return h('div', null, list, rows.length > cap ? h('p', { class: 'hm-fn' }, `${rows.length - cap} more in All changes`) : null, c.capped ? h('p', { class: 'hm-fn warn' }, 'The change log holds more rows than one read brings back.') : null);
+      got = { rows, echoes, billing: c.rows.length - all.length, capped: c.capped };
+      paint();
+      return box;
     }, 'the changes'));
     holder.append(el);
     return holder;
   }
+
+  /* ======================= spend by source ======================= */
+  /** Ad spend for the window, its change, a small chart (by hour on one day, at the range's grain on more) and one row
+      per platform with its share. */
+  spendSrcBlock() {
+    const b = this.b, win = this.win;
+    const holder = h('div', { class: 'hb-blk' });
+    const one = win.from === win.to;
+    const info = this.grainInfo();
+    const el = block({ title: 'Spend by source', range: winText(win) + (one ? ' · by hour' : ' · ' + grainLabel(info.grain)), source: 'Spend: each platform', brand: b.name, tag: 'h3' },
+      slot('card', async () => {
+        const [m, fails] = await Promise.all([this.metric('ad_spend', win, { ...this.opts, series: true, goal: false }), this.spendFail(win)]);
+        if (m.state === 'not_connected') return notConnected('No ad platform is connected');
+        if (fails.length) {
+          /* the window's spend did not load: the last whole day by source, named (Cole fix 7), never a sentence */
+          const ll = await this.lastWhole('ad_spend', win, { breakdown: true, series: false });
+          if (!ll) return h('div', { class: 'hm-sc' }, incomplete(fails, 'spend did not load, so the total would leave it out'));
+          const r1 = (ll.m.breakdown && ll.m.breakdown.rows || []).filter(r => !r.negative && r.value > 0).sort((x, y) => y.value - x.value);
+          const mx = Math.max(1, ...r1.map(r => r.value));
+          return h('div', { class: 'hm-sc' }, h('div', { class: 'hm-sc-top' }, bigNumber({ value: ll.m.value, format: 'money', size: 'tile', label: 'Ad spend, ' + dayName(ll.date) }), h('small', { class: 'hm-thru' }, dayName(ll.date) + ', the last day that loaded')),
+            r1.length ? h('ul', { class: 'hm-sr' }, r1.map(r => { const id = r.id === 'extra' ? 'other' : r.id;
+              return h('li', null, logo(r.id === 'extra' ? 'app' : r.id, 14), h('span', { class: 'hm-sr-n' }, r.label), h('i', { class: 'hm-sr-b', 'aria-hidden': 'true' }, h('b', { style: { width: (r.value / mx * 100).toFixed(1) + '%', background: sourceColor(id) } })), h('b', { class: 'num' }, money(r.value))); })) : null);
+        }
+        const top = h('div', { class: 'hm-sc-top' }, bigNumber({ value: m.value, format: 'money', size: 'tile', label: 'Ad spend' }),
+          m.compare && m.compare.deltaPct != null ? h('div', { class: 'hm-cmp' }, deltaChip({ change: m.compare.deltaPct, good: null, label: 'vs ' + m.compare.window.label }), h('span', null, `${m.compare.window.label} ${money(m.compare.value)}`)) : null);
+        let chart = null;
+        if (one) {
+          const d = await HD.dayHours(b, win.to).catch(() => null);
+          if (d && d.spend) {
+            const run = HD.cumulative(d.spend);
+            chart = lineArea({ series: run.map((v, i) => ({ label: hourLabel(i), value: v })), format: 'money', height: 120, width: 320, legend: false, title: 'Ad spend running total by hour', tipLabel: p => 'By ' + p.label });
+          }
+        } else if (m.series && m.series.length > 1) {
+          const g = info.grain, bk = bucketize(m.series, g, { from: win.from, to: win.to });
+          const cw = m.compare && m.compare.window && m.compare.window.from ? m.compare.window : null;
+          const cb = cw && m.compareSeries ? bucketize(m.compareSeries, g, { from: cw.from, to: cw.to }) : null;
+          chart = grainChart({ grain: g, series: bk, compare: cb ? bk.map((x, i) => (cb[i] ? cb[i].value : null)) : null, compareLabel: cw ? datesLabel(cw.from, cw.to) : 'Compare', format: 'money', width: 320, height: 120, title: 'Ad spend ' + grainLabel(g), phone: true }).el;
+        }
+        const rows = (m.breakdown && m.breakdown.rows || []).filter(r => !r.negative && r.value > 0).sort((x, y) => y.value - x.value);
+        const max = Math.max(1, ...rows.map(r => r.value));
+        const list = rows.length ? h('ul', { class: 'hm-sr' }, rows.map(r => {
+          const id = r.id === 'extra' ? 'other' : r.id;
+          return h('li', null, logo(r.id === 'extra' ? 'app' : r.id, 14), h('span', { class: 'hm-sr-n' }, r.label), h('i', { class: 'hm-sr-b', 'aria-hidden': 'true' }, h('b', { style: { width: (r.value / max * 100).toFixed(1) + '%', background: sourceColor(id) } })), h('b', { class: 'num' }, money(r.value)));
+        })) : null;
+        return h('div', { class: 'hm-sc' }, top, chart, list);
+      }, 'spend by source'));
+    holder.append(el);
+    return holder;
+  }
+
+  /* ======================= new customers ======================= */
+  newCustBlock() {
+    const b = this.b, win = this.win, model = this.model;
+    const holder = h('div', { class: 'hb-blk' });
+    const one = win.from === win.to;
+    const info = this.grainInfo();
+    const el = block({ title: 'New customers', range: winText(win) + (one ? '' : ' · ' + grainLabel(info.grain)), source: 'Store · by source: ' + modelLabel(model.id, 'meta'), brand: b.name, tag: 'h3' },
+      slot('card', async () => {
+        if (!HD.connected(b, 'shopify', 'triple_whale')) return notConnected('The store is not connected');
+        const [m, credit] = await Promise.all([this.metric('new_customers', win, { ...this.opts, series: true, goal: false }), HD.creditBySource(b, win, model.send).catch(() => ({ rows: [] }))]);
+        if (m.state === 'error') throw new Error(m.stateNote || 'The store read did not answer');
+        const top = h('div', { class: 'hm-sc-top' }, bigNumber({ value: m.value, format: 'count', size: 'tile', label: 'New customers' }),
+          m.compare && m.compare.deltaPct != null ? h('div', { class: 'hm-cmp' }, deltaChip({ change: m.compare.deltaPct, label: 'vs ' + m.compare.window.label }), h('span', null, `${m.compare.window.label} ${fmtValue(m.compare.value, 'count')}`)) : null);
+        let chart = null;
+        if (!one && m.series && m.series.length > 1) {
+          const g = info.grain, bk = bucketize(m.series, g, { from: win.from, to: win.to });
+          const cw = m.compare && m.compare.window && m.compare.window.from ? m.compare.window : null;
+          const cb = cw && m.compareSeries ? bucketize(m.compareSeries, g, { from: cw.from, to: cw.to }) : null;
+          chart = grainChart({ grain: g, series: bk, compare: cb ? bk.map((x, i) => (cb[i] ? cb[i].value : null)) : null, compareLabel: cw ? datesLabel(cw.from, cw.to) : 'Compare', format: 'count', width: 320, height: 120, title: 'New customers ' + grainLabel(g), phone: true }).el;
+        } else if (one) {
+          /* one day: the last 7 days by day with this day lit (new customers are not read by the hour) */
+          const w7 = windowFor(b, { preset: 'custom', from: addDays(win.to, -6), to: win.to });
+          const m7 = await this.metric('new_customers', w7, { compare: 'none', goal: false, breakdown: false }).catch(() => null);
+          if (m7 && m7.series && m7.series.length > 1) chart = h('div', null, h('span', { class: 'hm-stat-l' }, 'Last 7 days by day'), barsChart({ series: m7.series.map(p => ({ label: p.date, value: p.value })), format: 'count', width: 320, height: 110, title: 'New customers by day, last 7 days', tick: p => HD.weekday(p.label).slice(0, 2), tipLabel: p => dayName(p.label) }));
+        }
+        const rows = (credit.rows || []).filter(r => r.nc > 0 && r.id !== 'rest').sort((x, y) => y.nc - x.nc);
+        const shown = rows.slice(0, 2), rest = m.value != null ? Math.max(0, m.value - shown.reduce((t, r) => t + r.nc, 0)) : null;
+        const max = Math.max(1, ...shown.map(r => r.nc), rest || 0);
+        const LBL = { meta: 'Meta', google: 'Google', tiktok: 'TikTok', email: 'Email and SMS', amazon: 'Amazon' };
+        const line = (id, label, v) => h('li', null, id ? logo(id, 14) : h('span', { class: 'hm-sr-dot', 'aria-hidden': 'true' }, ic('more')), h('span', { class: 'hm-sr-n' }, label), h('i', { class: 'hm-sr-b', 'aria-hidden': 'true' }, h('b', { style: { width: (v / max * 100).toFixed(1) + '%', background: id ? sourceColor(id === 'klaviyo' ? 'email' : id) : 'var(--ink-3, var(--muted))' } })), h('b', { class: 'num' }, fmtValue(v, 'count')));
+        const list = shown.length ? h('ul', { class: 'hm-sr' }, ...shown.map(r => line(r.id === 'email' ? 'klaviyo' : r.id, r.label || LBL[r.id] || r.id, r.nc)), rest != null ? line(null, 'All others', rest) : null) : null;
+        return h('div', { class: 'hm-sc' }, top, chart, list);
+      }, 'new customers'));
+    holder.append(el);
+    return holder;
+  }
+
 
   /* ======================= coming up ======================= */
   comingBlock() {

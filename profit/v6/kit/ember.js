@@ -12,13 +12,22 @@
      sourceColor(id), sourceLegend(rows)
    Colors come from tokens.css: --src-* for sources, --ember-* for the app's own orange. */
 
-import { h, svgNode, nextId } from '../kit.js';
+import { h, svgNode, nextId, tooltip } from '../kit.js';
 import { fmtValue } from '../fmt.js';
+import { numText } from './number.js';
+import { bucketLabel, bucketTick } from './grain.js';
 import { reduced } from '../motion.js';
 
 const r1 = n => Math.round(n * 10) / 10;
 const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-const fmt = (v, f, compact) => fmtValue(v, f || 'money', { compact: !!compact });
+const fmt = (v, f, compact) => (compact ? fmtValue(v, f || 'money', { compact: true }) : numText(v, f || 'money'));
+const rx = v => numText(+v, 'ratio');
+/* mark labels that would sit on top of each other move apart (about 12px) */
+function spreadMarks(list, gap = 12) {
+  const o = list.slice().sort((a, b) => a.y - b.y);
+  for (let i = 1; i < o.length; i++) { const prev = o[i - 1].ty != null ? o[i - 1].ty : o[i - 1].y; if (o[i].y - prev < gap) o[i].ty = prev + gap; }
+  return list;
+}
 const hourName = hr => (hr % 12 || 12) + (hr < 12 ? ' AM' : ' PM');
 const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 /** A point label: an ISO date reads 'Nov 21'; anything else as given. */
@@ -53,6 +62,22 @@ export function dotUnit(max, rows = 26) {
   return steps.find(s => max / s <= rows) || steps[steps.length - 1];
 }
 
+/** The dot ladder (Cole fix 5): one dot is $10, 25, 50, 100, 250, 500, 1K, 2.5K, 5K or 10K. */
+export const DOT_LADDER = [10, 25, 50, 100, 250, 500, 1000, 2500, 5000, 10000];
+/** dotValue(maxHour): the value of one dot so the day's tallest hour is 15 to 25 dots, closest to 20 when several
+    fit. When none fits (a very small or very large day) the step whose count is nearest 20 wins. Home and the metric
+    panel pass the same day's hours, so they always agree. */
+/** A closed day's name in a chart legend, the same on Home, the panel and Ads: "Sat, Nov 28". */
+export const dayTag = l => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(l || '')); if (!m) return String(l == null ? '' : l);
+  return ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][new Date(Date.UTC(+m[1], +m[2] - 1, +m[3])).getUTCDay()] + ', ' + pointName(l); };
+export function dotValue(maxHour) {
+  const m = +maxHour || 0;
+  if (!(m > 0)) return DOT_LADDER[0];
+  const score = v => Math.abs(Math.log((m / v) / 20));
+  const fits = DOT_LADDER.filter(v => m / v >= 15 && m / v <= 25);
+  return (fits.length ? fits : DOT_LADDER).reduce((a, v) => (score(v) < score(a) ? v : a));
+}
+
 /* one tooltip per chart: hover a column, or focus the chart and use Left and Right */
 function wireTip(wrap, svg, { n, xAt, html, start = n - 1, onMove }) {
   const tip = h('div', { class: 'chtip', role: 'status', 'aria-live': 'polite' });
@@ -62,15 +87,20 @@ function wireTip(wrap, svg, { n, xAt, html, start = n - 1, onMove }) {
     at = Math.max(0, Math.min(n - 1, i));
     tip.innerHTML = html(at);
     const W = wrap.clientWidth, x = xAt(at) * (svg.getBoundingClientRect().width || W);
-    const right = x + 16 + 180 < W;
-    tip.style.left = (right ? x + 14 : x - 14) + 'px';
+    const tw = tip.offsetWidth || 180;
+    const right = x + 16 + tw < W;
+    /* clamped so a tooltip never pokes past either edge (a phone page must not scroll sideways) */
+    tip.style.left = (right ? Math.min(x + 14, Math.max(0, W - tw)) : Math.max(tw, x - 14)) + 'px';
     tip.classList.toggle('left', !right);
     tip.classList.add('on');
     onMove && onMove(at);
   };
   const hide = () => { tip.classList.remove('on'); onMove && onMove(-1); };
   svg.addEventListener('pointermove', e => { const r = svg.getBoundingClientRect(); const f = (e.clientX - r.left) / r.width; let best = 0, bd = 9; for (let i = 0; i < n; i++) { const d = Math.abs(xAt(i) - f); if (d < bd) { bd = d; best = i; } } show(best); });
-  svg.addEventListener('pointerleave', () => { if (document.activeElement !== wrap) hide(); });
+  svg.addEventListener('pointerleave', e => { if (e.pointerType === 'touch') return; if (document.activeElement !== wrap) hide(); });
+  /* touch: a tap reads the nearest point and keeps it until the next tap or a tap elsewhere; vertical pans scroll */
+  svg.style.touchAction = 'pan-y';
+  svg.addEventListener('pointerup', e => { if (e.pointerType !== 'touch') return; const r = svg.getBoundingClientRect(); const f = (e.clientX - r.left) / r.width; let best = 0, bd = 9; for (let i = 0; i < n; i++) { const d = Math.abs(xAt(i) - f); if (d < bd) { bd = d; best = i; } } try { wrap.focus({ preventScroll: true }); } catch { /* old browsers */ } show(best); });
   wrap.addEventListener('focus', () => { if (wrap.matches(':focus-visible')) show(at < 0 ? start : at); });
   wrap.addEventListener('blur', hide);
   wrap.addEventListener('keydown', e => {
@@ -99,10 +129,14 @@ export function hourlyChart(o = {}) {
   const last = o.lastWeek || null, mer = o.mer || null;
   const promo = !!o.promo;
   let showMer = promo || o.showMer !== false, showLast = promo || o.showLast !== false;
-  const rows = o.rows || 24;
-  const maxV = Math.max(1, ...hours.map(v => +v || 0), ...(last || []).map(v => +v || 0));
-  const unit = o.unit || dotUnit(maxV, rows);
-  const W = o.width || 920, padL = 44, padR = mer ? 44 : 14, padT = 26, padB = 24, pitch = o.pitch || 11, r = o.dot || 3.8;
+  /* one dot's value comes from the day's own tallest hour (dotValue); the compare line may run taller and is clipped */
+  const dayMax = Math.max(0, ...hours.map(v => +v || 0));
+  const unit = o.unit || dotValue(dayMax);
+  const allMax = Math.max(1, dayMax, ...(last || []).map(v => +v || 0));
+  const rows = o.rows || Math.max(16, Math.min(34, Math.ceil(allMax / unit) + 1));
+  /* the plot keeps one height (264px at 24 rows of 11px): more rows make smaller dots, never a taller chart */
+  const pitch = o.pitch || Math.min(16, 264 / rows), r = o.dot || Math.min(3.8, pitch * 0.35);
+  const W = o.width || 920, padL = 44, padR = mer ? 44 : 14, padT = 26, padB = 24;
   const plotW = W - padL - padR, colW = plotW / 24, plotH = rows * pitch, H = padT + plotH + padB, base = padT + plotH;
   const cx = i => padL + colW * (i + 0.5);
   const yV = v => base - (v / unit) * pitch;
@@ -111,14 +145,14 @@ export function hourlyChart(o = {}) {
   const yM = m => base - (m / merMax) * plotH;
   const nowH = o.now == null ? -1 : o.now;
   const step = niceStep(rows * unit / 4);
-  let s = `<svg viewBox="0 0 ${W} ${H}" class="hc-svg${promo ? ' promo' : ''}" role="img" aria-label="${esc(o.title || 'Sales by hour')}, one dot is ${esc(fmt(unit, o.format))}"><defs>
+  let s = `<svg viewBox="0 0 ${W} ${H}" class="hc-svg${promo ? ' promo' : ''}" role="img" aria-label="${esc(o.title || 'Sales by hour')}, one dot is ${esc(fmtValue(unit, o.format || 'money'))}"><defs>
     <linearGradient id="${uid}g" gradientUnits="userSpaceOnUse" x1="0" y1="${base}" x2="0" y2="${padT}"><stop offset="0" style="stop-color:var(--hc-lo)"/><stop offset="1" style="stop-color:var(--hc-hi)"/></linearGradient>
     <filter id="${uid}f" x="-20%" y="-60%" width="140%" height="220%"><feGaussianBlur stdDeviation="4"/></filter></defs>`;
   for (let v = step; v <= rows * unit + 0.001; v += step) {
     const y = r1(yV(v));
     s += `<line class="ch-gl" x1="${padL - 6}" x2="${W - padR}" y1="${y}" y2="${y}"/><text class="ch-ax" x="${padL - 8}" y="${y + 3.5}" text-anchor="end">${esc(fmt(v, o.format, true))}</text>`;
   }
-  if (mer) for (let m = 1; m < merMax; m++) s += `<text class="ch-ax ch-ax2 hc-m" x="${W - padR + 8}" y="${r1(yM(m)) + 3.5}">${m}x</text>`;
+  if (mer) for (let m = 1; m < merMax; m++) s += `<text class="ch-ax ch-ax2 hc-m" x="${W - padR + 8}" y="${r1(yM(m)) + 3.5}">${rx(m)}</text>`;
   for (let i = 0; i < 24; i++) {
     const n = hours[i] == null ? 0 : Math.max(hours[i] > 0 ? 1 : 0, Math.round(hours[i] / unit));
     const cur = i === nowH;
@@ -131,13 +165,15 @@ export function hourlyChart(o = {}) {
     s += g + '</g>';
   }
   if (last) {
-    let d = ''; last.forEach((v, i) => { if (v == null) return; const y = r1(yV(v)), x0 = r1(cx(i) - colW / 2), x1 = r1(cx(i) + colW / 2); d += (d ? ` L${x0},${y}` : `M${x0},${y}`) + ` L${x1},${y}`; });
+    let d = ''; last.forEach((v, i) => { if (v == null) return; const y = r1(Math.max(padT - 4, yV(v))), x0 = r1(cx(i) - colW / 2), x1 = r1(cx(i) + colW / 2); d += (d ? ` L${x0},${y}` : `M${x0},${y}`) + ` L${x1},${y}`; });
     s += `<path class="hc-last" d="${d}"/>`;
   }
   /* the mark's name sits at the left end: the MER line ends on the right (Now), so a right label sat on its end dot */
   const mark = (m, cls, label, dy) => { const y = r1(yM(m)); return `<g class="hc-mk ${cls}"><line x1="${padL - 6}" x2="${W - padR}" y1="${y}" y2="${y}"/><text x="${padL + 2}" y="${y + dy}" text-anchor="start">${esc(label)}</text></g>`; };
-  if (mer && o.goal) s += mark(o.goal, 'go', `MER goal ${o.goal}x`, -5);
-  if (mer && o.breakEven) s += mark(o.breakEven, 'be', `Break-even ${o.breakEven}x`, 12);
+  /* goal above its line, break-even below; when the two lines sit close the names move apart */
+  const close = mer && o.goal && o.breakEven && Math.abs(yM(+o.goal) - yM(+o.breakEven)) < 18;
+  if (mer && o.goal) s += mark(+o.goal, 'go', `MER goal ${rx(o.goal)}`, close && yM(+o.goal) > yM(+o.breakEven) ? 14 : -5);
+  if (mer && o.breakEven) s += mark(+o.breakEven, 'be', `Break-even ${rx(o.breakEven)}`, close && yM(+o.breakEven) < yM(+o.goal) ? -5 : 12);
   if (mer) {
     const pts = mer.map((m, i) => (m == null ? null : [cx(i), yM(Math.min(m, merMax))])).filter(Boolean);
     if (pts.length > 1) {
@@ -158,96 +194,147 @@ export function hourlyChart(o = {}) {
       const v = hours[i];
       const lines = [];
       if (last && last[i] != null) lines.push(`<span>${esc(o.lastLabel || 'Last week')}</span><b>${esc(fmt(last[i], o.format))}</b>`);
-      if (mer && mer[i] != null) lines.push(`<span>Running MER</span><b>${mer[i].toFixed(2)}x</b>`);
+      if (mer && mer[i] != null) lines.push(`<span>Running MER</span><b>${rx(mer[i])}</b>`);
       return `<div class="t1">${hourName(i)}${i === nowH ? ' so far' : ''}</div><div class="t2">${v == null ? 'Not yet' : esc(fmt(v, o.format === 'money' || !o.format ? 'money_precise' : o.format))}</div><div class="t3">${lines.join('')}</div>`;
     },
     onMove: i => { svg.querySelectorAll('.hc-col.on').forEach(c => c.classList.remove('on')); if (i >= 0) svg.querySelector(`.hc-col[data-i="${i}"]`)?.classList.add('on'); svg.classList.toggle('focus', i >= 0); } });
   const legend = h('div', { class: 'ch-legend', role: 'group', 'aria-label': 'Chart lines' },
-    legendItem('dot', `${o.dayLabel || 'Today'}, 1 dot = ${fmt(unit, o.format)}`),
+    legendItem('dot', `${o.dayLabel || 'Today'}, 1 dot = ${fmtValue(unit, o.format || 'money')}`),
     last ? legendItem('step', o.lastLabel || 'Last week', promo ? null : { on: showLast, onChange: v => { showLast = v; apply(); o.onToggle && o.onToggle({ mer: showMer, last: showLast }); } }) : null,
     mer ? legendItem('line', 'Store MER, right axis', promo ? null : { on: showMer, onChange: v => { showMer = v; apply(); o.onToggle && o.onToggle({ mer: showMer, last: showLast }); } }) : null,
-    mer && o.goal ? legendItem('goal', `MER goal ${o.goal}x`) : null,
-    mer && o.breakEven ? legendItem('be', `Break-even ${o.breakEven}x`) : null);
+    mer && o.goal ? legendItem('goal', `MER goal ${rx(o.goal)}`) : null,
+    mer && o.breakEven ? legendItem('be', `Break-even ${rx(o.breakEven)}`) : null);
   const el = h('div', { class: 'hcbox' + (promo ? ' promo' : '') }, legend, wrap);
   if (!reduced() && !promo) svg.classList.add('enter');
   return { el, svg, unit, setLines({ mer: m, last: l } = {}) { if (m != null) showMer = !!m; if (l != null) showLast = !!l; apply(); } };
 }
 
-/** lineArea({ series: [{ label, value }], compare: [{ label, value }], extra: [{ series, label }], goal, goalLabel, format,
-    height, title, compareLabel, area })
-    A line with a soft area under it and the compare period as a dashed ghost. Goal is a labeled hairline. extra: more
-    lines on the same scale (an estimate), drawn dotted with their own legend name and tooltip row. */
+/** lineArea({ series: [{ label|date, value }], compare: [{ label|date, value }], extra: [{ series, label }], goal,
+    goalLabel, format, height, width, title, seriesLabel, compareLabel, area, yTicks, xLabels, tick, tipLabel, marks })
+    A line with a soft area and the compare period as a DASHED line (same-length earlier period, same grain). Always
+    has x labels (every point when 8 or fewer, else first, middle, last; xLabels: 'all' forces every point), 2 or 3
+    y ticks (yTicks), and the hover / keyboard tooltip with exact values. tick(point, i) -> the x label text;
+    tipLabel(point, i) -> the tooltip's first line. marks: [{ value, label, kind: 'goal'|'be' }] fact lines.
+    extra: more lines on the same scale (an estimate), drawn dotted with their own legend name and tooltip row. */
 export function lineArea(o = {}) {
   const S = o.series || [], C = o.compare || null, E = (o.extra || []).filter(x => x && Array.isArray(x.series) && x.series.length);
-  const W = o.width || 640, H = o.height || 200, padL = 44, padR = 12, padT = 12, padB = 22;
-  const all = [...S, ...(C || []), ...E.flatMap(x => x.series)].map(p => p.value).filter(v => v != null).concat(o.goal != null ? [o.goal] : []);
+  const W = o.width || 640, H = o.height || 200, padL = o.padL || 44, padR = 12, padT = 12, padB = 22;
+  const marks = [...(o.goal != null ? [{ value: o.goal, label: o.goalLabel || 'Goal ' + fmt(o.goal, o.format), kind: 'go' }] : []), ...(o.marks || []).map(m => ({ ...m, kind: m.kind === 'be' ? 'be' : 'go' }))];
+  const all = [...S, ...(C || []), ...E.flatMap(x => x.series)].map(p => p.value).filter(v => v != null).concat(marks.map(m => m.value));
   const lo = Math.min(0, ...all), hi = Math.max(1e-9, ...all) * 1.08;
   const n = Math.max(S.length, C ? C.length : 0, ...E.map(x => x.series.length));
-  const X = i => padL + (n < 2 ? 0 : (i / (n - 1)) * (W - padL - padR)), Y = v => padT + (1 - (v - lo) / (hi - lo || 1)) * (H - padT - padB);
-  const step = niceStep((hi - lo) / 3);
+  const X = i => padL + (n < 2 ? (W - padL - padR) / 2 : (i / (n - 1)) * (W - padL - padR)), Y = v => padT + (1 - (v - lo) / (hi - lo || 1)) * (H - padT - padB);
+  const step = niceStep((hi - lo) / (o.yTicks || 2.5));
+  const lab = (p, i) => (o.tick ? o.tick(p, i) : pointName(p.label || p.date));
   let s = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(o.title || 'Line chart')}">`;
   for (let v = Math.ceil(lo / step) * step; v <= hi; v += step) { const y = r1(Y(v)); s += `<line class="ch-gl" x1="${padL}" x2="${W - padR}" y1="${y}" y2="${y}"/><text class="ch-ax" x="${padL - 6}" y="${y + 3.5}" text-anchor="end">${esc(fmt(v, o.format, true))}</text>`; }
-  if (o.goal != null) { const y = r1(Y(o.goal)); s += `<g class="hc-mk go"><line x1="${padL}" x2="${W - padR}" y1="${y}" y2="${y}"/><text x="${W - padR}" y="${y - 5}" text-anchor="end">${esc(o.goalLabel || 'Goal ' + fmt(o.goal, o.format))}</text></g>`; }
+  /* a mark's name sits at the left end (the line ends on the right, on its last point); close names spread */
+  spreadMarks(marks.map(m => Object.assign(m, { y: Y(m.value), ty: null }))).forEach(m => { const y = r1(m.y); s += `<g class="hc-mk ${m.kind}"><line x1="${padL}" x2="${W - padR}" y1="${y}" y2="${y}"/><text x="${padL + 4}" y="${r1((m.ty != null ? m.ty : m.y) - 5)}" text-anchor="start">${esc(m.label)}</text></g>`; });
   const pts = S.map((p, i) => (p.value == null ? null : [X(i), Y(p.value)])).filter(Boolean);
-  if (C) { const cp = C.map((p, i) => (p.value == null ? null : [X(i), Y(p.value)])).filter(Boolean); s += `<path class="la-ghost" d="${smooth(cp, 0.16)}"/>`; }
+  if (C) { const cp = C.map((p, i) => (p.value == null ? null : [X(i), Y(p.value)])).filter(Boolean); if (cp.length) s += `<path class="la-ghost" d="${smooth(cp, 0.16)}"/>`; }
   E.forEach(x => { const ep = x.series.map((p, i) => (p.value == null ? null : [X(i), Y(p.value)])).filter(Boolean); if (ep.length > 1) s += `<path class="la-est" d="${smooth(ep, 0.16)}"/>`; });
   if (pts.length) {
     const d = smooth(pts, 0.16), e = pts[pts.length - 1];
-    if (o.area !== false) s += `<path class="la-area" d="${d} L${r1(e[0])},${H - padB} L${r1(pts[0][0])},${H - padB} Z"/>`;
+    if (o.area !== false && pts.length > 1) s += `<path class="la-area" d="${d} L${r1(e[0])},${H - padB} L${r1(pts[0][0])},${H - padB} Z"/>`;
     s += `<path class="la-line" d="${d}"/><circle class="la-end" cx="${r1(e[0])}" cy="${r1(e[1])}" r="3.6"/>`;
   }
-  const ticks = n <= 7 && W >= 480 ? [...Array(n).keys()] : [0, Math.floor((n - 1) / 2), n - 1];
-  ticks.forEach(i => { const p = S[i] || (C && C[i]); if (p) s += `<text class="ch-ax" x="${r1(X(i))}" y="${H - 6}" text-anchor="${i === 0 ? 'start' : i === n - 1 ? 'end' : 'middle'}">${esc(pointName(p.label))}</text>`; });
-  s += `<line class="la-cur" x1="0" x2="0" y1="${padT}" y2="${H - padB}"/></svg>`;
+  const every = o.xLabels === 'all' || n <= 8;
+  const ticks = every ? [...Array(n).keys()] : [0, Math.floor((n - 1) / 2), n - 1];
+  ticks.forEach(i => { const p = S[i] || (C && C[i]); if (p) s += `<text class="ch-ax" x="${r1(X(i))}" y="${H - 6}" text-anchor="${n > 1 && i === 0 ? 'start' : n > 1 && i === n - 1 ? 'end' : 'middle'}">${esc(lab(p, i))}</text>`; });
+  s += `<line class="la-cur" x1="0" x2="0" y1="${padT}" y2="${H - padB}"/><circle class="la-dot" r="4" cx="-10" cy="-10"/></svg>`;
   const svg = svgNode(s);
   const wrap = h('div', { class: 'chwrap', tabindex: '0', 'aria-label': (o.title || 'Line chart') + '. Use the arrow keys to read each point.' }, svg);
-  const cur = svg.querySelector('.la-cur');
+  const cur = svg.querySelector('.la-cur'), dot = svg.querySelector('.la-dot');
   wireTip(wrap, svg, { n, xAt: i => X(i) / W, html: i => {
     const p = S[i] || {}, c = C && C[i];
     const ex = E.map(x => (x.series[i] && x.series[i].value != null ? `<span>${esc(x.label || 'Estimate')}</span><b>${esc(fmt(x.series[i].value, o.format))}</b>` : '')).join('');
-    const lab = p.label || (c && c.label) || (E[0] && E[0].series[i] && E[0].series[i].label);
-    return `<div class="t1">${esc(pointName(lab))}</div><div class="t2">${p.value == null ? 'Not yet' : esc(fmt(p.value, o.format))}</div>${c || ex ? `<div class="t3">${c ? `<span>${esc(o.compareLabel || 'Compare')}${c.label && c.label !== p.label ? ', ' + esc(pointName(c.label)) : ''}</span><b>${esc(fmt(c.value, o.format))}</b>` : ''}${ex}</div>` : ''}`;
-  }, onMove: i => { if (i < 0) { cur.style.opacity = 0; return; } cur.setAttribute('x1', X(i)); cur.setAttribute('x2', X(i)); cur.style.opacity = 1; } });
-  const legend = C || E.length ? h('div', { class: 'ch-legend' }, legendItem('line', o.seriesLabel || 'This period'), C ? legendItem('step', o.compareLabel || 'Compare') : null,
+    const src = S[i] || c || (E[0] && E[0].series[i]) || {};
+    const first = o.tipLabel ? o.tipLabel(src, i) : pointName(src.label || src.date);
+    const cl = c && (c.label || c.date) && (c.label || c.date) !== (p.label || p.date) ? ', ' + esc(pointName(c.label || c.date)) : '';
+    return `<div class="t1">${esc(first)}</div><div class="t2">${p.value == null ? 'Not yet' : esc(fmt(p.value, o.format))}</div>${c || ex ? `<div class="t3">${c ? `<span>${esc(o.compareLabel || 'Compare')}${cl}</span><b>${esc(fmt(c.value, o.format))}</b>` : ''}${ex}</div>` : ''}`;
+  }, onMove: i => {
+    if (i < 0) { cur.style.opacity = 0; dot.style.opacity = 0; return; }
+    cur.setAttribute('x1', X(i)); cur.setAttribute('x2', X(i)); cur.style.opacity = 1;
+    const v = S[i] && S[i].value; if (v != null) { dot.setAttribute('cx', X(i)); dot.setAttribute('cy', Y(v)); dot.style.opacity = 1; } else dot.style.opacity = 0;
+  } });
+  const legend = o.legend === false ? null : C || E.length ? h('div', { class: 'ch-legend' }, legendItem('line', o.seriesLabel || 'This period'), C ? legendItem('step', o.compareLabel || 'Compare') : null,
     ...E.map(x => legendItem('est', x.label || 'Estimate'))) : null;
   return h('div', { class: 'labox' }, legend, wrap);
 }
 
-/** barsChart({ series: [{ label, value }], lit (index, default last), goal, goalLabel, format, height, title, ticks }) */
+/** barsChart({ series: [{ label|date, value }], compare: [values or { value }], lit, goal, goalLabel, marks, format,
+    height, width, title, ticks, tick, tipLabel, compareLabel, seriesLabel })
+    One bar per point (a day, a week, a month, or an hour on a phone), the last (or a picked one) lit. compare: the
+    same-length earlier period at the same grain, drawn as a dashed step over the bars. Hover and arrow keys read each
+    bar with exact values. tick(point, i) -> the x label; tipLabel(point, i) -> the tooltip's first line. */
 export function barsChart(o = {}) {
   const S = o.series || [];
+  const CO = o.compare ? o.compare.map(c => (c != null && typeof c === 'object' ? c : { value: c })) : null;
+  const C = CO ? CO.map(c => (c && c.value != null ? c.value : null)) : null;
   const W = o.width || 560, H = o.height || 180, padT = 14, padB = 20, gap = S.length > 40 ? 1 : 3;
-  const max = Math.max(1e-9, ...S.map(p => +p.value || 0), o.goal || 0) * 1.06;
+  const marks = [...(o.goal != null ? [{ value: o.goal, label: o.goalLabel || 'Goal', kind: 'go' }] : []), ...(o.marks || []).map(m => ({ ...m, kind: m.kind === 'be' ? 'be' : 'go' }))];
+  /* 2 or 3 round ticks, the top one at or above the larger of the series, the compare and the marks */
+  const rawMax = Math.max(1e-9, ...S.map(p => +p.value || 0), ...(C || []).map(v => +v || 0), ...marks.map(m => +m.value || 0));
+  let step = niceStep(rawMax / 2.5);
+  if (Math.ceil(rawMax / step - 1e-9) > 3) step = niceStep(rawMax / 2);
+  if (Math.ceil(rawMax / step - 1e-9) > 3) step = niceStep(rawMax / 1.5);
+  const topTick = Math.max(step, Math.ceil(rawMax / step - 1e-9) * step);
+  const max = topTick * 1.04;
   const bw = (W - gap * (S.length - 1)) / Math.max(1, S.length), base = H - padB, Y = v => base - (v / max) * (H - padT - padB);
+  /* lit: null or absent lights the last bar; -1 lights none (a closed day) */
   const lit = o.lit == null ? S.length - 1 : o.lit;
+  const lab = (p, i) => (o.tick ? o.tick(p, i) : pointName(p.label || p.date));
   let s = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(o.title || 'Bar chart')}"><line class="ch-base" x1="0" x2="${W}" y1="${base + 0.5}" y2="${base + 0.5}"/>`;
-  const step = niceStep(max / 2.5);
-  for (let v = step; v < max; v += step) { const y = r1(Y(v)); s += `<line class="ch-gl" x1="0" x2="${W}" y1="${y}" y2="${y}"/><text class="ch-ax ch-ax-in" x="2" y="${y - 4}">${esc(fmt(v, o.format, true))}</text>`; }
-  S.forEach((p, i) => { if (p.value == null) return; const y = Y(p.value); s += `<rect class="bc-b${i === lit ? ' lit' : ''}" data-i="${i}" x="${r1(i * (bw + gap))}" y="${r1(y)}" width="${r1(bw)}" height="${r1(base - y)}" rx="${Math.min(3, bw / 2)}"/>`; });
-  if (o.goal != null) { const y = r1(Y(o.goal)); s += `<g class="hc-mk go"><line x1="0" x2="${W}" y1="${y}" y2="${y}"/><text x="${W}" y="${y - 5}" text-anchor="end">${esc(o.goalLabel || 'Goal')}</text></g>`; }
-  const tk = o.ticks || [0, Math.floor(S.length / 2), S.length - 1];
-  tk.forEach(i => { if (S[i]) s += `<text class="ch-ax${i === lit ? ' hc-now' : ''}" x="${r1(i * (bw + gap) + (i === S.length - 1 ? bw : i === 0 ? 0 : bw / 2))}" y="${H - 4}" text-anchor="${i === 0 ? 'start' : i === S.length - 1 ? 'end' : 'middle'}">${esc(pointName(S[i].label))}</text>`; });
+  let axText = '';
+  for (let v = step; v <= topTick + 1e-9; v += step) { const y = r1(Y(v)); s += `<line class="ch-gl" x1="0" x2="${W}" y1="${y}" y2="${y}"/>`; axText += `<text class="ch-ax ch-ax-in" x="2" y="${y - 4}">${esc(fmt(v, o.format, true))}</text>`; }
+  S.forEach((p, i) => { if (p.value == null) return; const y = Y(Math.max(0, p.value)); s += `<rect class="bc-b${i === lit ? ' lit' : ''}" data-i="${i}" x="${r1(i * (bw + gap))}" y="${r1(y)}" width="${r1(bw)}" height="${r1(Math.max(0, base - y))}" rx="${Math.min(3, bw / 2)}"/>`; });
+  if (C) { let d = ''; C.forEach((v, i) => { if (v == null) return; const y = r1(Y(v)), x0 = r1(i * (bw + gap)), x1 = r1(i * (bw + gap) + bw); d += (d ? ` L${x0},${y}` : `M${x0},${y}`) + ` L${x1},${y}`; }); if (d) s += `<path class="bc-cmp" d="${d}"/>`; }
+  /* mark names at the left (clear of the last, lit bar), spread when close; tick labels go on after the bars with a knockout */
+  spreadMarks(marks.map(m => Object.assign(m, { y: Y(m.value), ty: null }))).forEach(m => { const y = r1(m.y); s += `<g class="hc-mk ${m.kind}"><line x1="0" x2="${W}" y1="${y}" y2="${y}"/><text class="ch-ax-in" x="52" y="${r1((m.ty != null ? m.ty : m.y) - 5)}" text-anchor="start">${esc(m.label)}</text></g>`; });
+  s += axText;
+  const tk = o.ticks || (S.length <= 8 ? [...S.keys()] : [0, Math.floor(S.length / 2), S.length - 1]);
+  tk.forEach(i => { if (S[i]) s += `<text class="ch-ax${i === lit ? ' hc-now' : ''}" x="${r1(i * (bw + gap) + (S.length > 1 && i === S.length - 1 ? bw : S.length > 1 && i === 0 ? 0 : bw / 2))}" y="${H - 4}" text-anchor="${S.length > 1 && i === 0 ? 'start' : S.length > 1 && i === S.length - 1 ? 'end' : 'middle'}">${esc(lab(S[i], i))}</text>`; });
   s += '</svg>';
   const svg = svgNode(s);
   const wrap = h('div', { class: 'chwrap', tabindex: '0', 'aria-label': (o.title || 'Bar chart') + '. Use the arrow keys to read each bar.' }, svg);
-  wireTip(wrap, svg, { n: S.length, xAt: i => (i * (bw + gap) + bw / 2) / W, html: i => `<div class="t1">${esc(pointName(S[i].label))}</div><div class="t2">${esc(fmt(S[i].value, o.format))}</div>`,
-    onMove: i => { svg.querySelectorAll('.bc-b.on').forEach(b => b.classList.remove('on')); if (i >= 0) svg.querySelector(`.bc-b[data-i="${i}"]`)?.classList.add('on'); } });
-  return wrap;
+  wireTip(wrap, svg, { n: S.length, xAt: i => (i * (bw + gap) + bw / 2) / W, html: i => {
+    const p = S[i], first = o.tipLabel ? o.tipLabel(p, i) : pointName(p.label || p.date);
+    const co = CO && CO[i];
+    const cl = (co && co.label ? ', ' + co.label : '') + (co && co.partial ? ' (partial)' : '');
+    const cmp = C && C[i] != null ? `<div class="t3"><span>${esc((o.compareLabel || 'Compare') + cl)}</span><b>${esc(fmt(C[i], o.format))}</b></div>` : '';
+    return `<div class="t1">${esc(first)}</div><div class="t2">${p.value == null ? 'Not yet' : esc(fmt(p.value, o.format))}</div>${cmp}`;
+  }, onMove: i => { svg.querySelectorAll('.bc-b.on').forEach(b => b.classList.remove('on')); if (i >= 0) svg.querySelector(`.bc-b[data-i="${i}"]`)?.classList.add('on'); } });
+  /* compareLoading holds the legend slot while the earlier period is still being read */
+  if (o.legend === false || (!C && !o.compareLoading)) return wrap;
+  return h('div', { class: 'labox' }, h('div', { class: 'ch-legend' }, legendItem('sq bar', o.seriesLabel || 'This period'),
+    C ? legendItem('step', o.compareLabel || 'Compare') : h('span', { class: 'lg-i lg-wait' }, (o.compareLabel || 'Compare') + ', reading')), wrap);
 }
 
-/** spark(values, { ghost, goal, goalLabel, width, height, label }): a tiny line with an end dot. Decorative unless label. */
+/** spark(values, { ghost, goal, goalLabel, width, height, label, labels, format, ghostLabel }): a tiny line with an end
+    dot. With labels (one per value: dates or names) it is a chart: hover and arrow keys read each point exactly
+    (returns a .chwrap); without labels it is decoration (returns the svg, aria-hidden unless label). */
 export function spark(values, o = {}) {
-  const v = (values || []).filter(x => x != null);
+  const raw = values || [];
+  const v = raw.filter(x => x != null);
   const W = o.width || 200, H = o.height || 44;
-  const all = [...v, ...(o.ghost || []).filter(x => x != null), ...(o.goal != null ? [o.goal] : [])];
-  const lo = Math.min(...all), hi = Math.max(...all), n = Math.max(v.length, (o.ghost || []).length);
+  const all = [...v, ...(o.ghost || []).filter(x => x != null), ...(o.goal != null ? [o.goal] : []), ...(o.breakEven != null ? [o.breakEven] : [])];
+  const lo = Math.min(...all), hi = Math.max(...all), n = Math.max(raw.length, (o.ghost || []).length);
   const X = i => (n < 2 ? 0 : (i / (n - 1)) * W), Y = x => H - 4 - ((x - lo) / (hi - lo || 1)) * (H - 10);
+  const live = Array.isArray(o.labels);
   let s = `<svg viewBox="0 0 ${W} ${H}" class="spk" ${o.label ? `role="img" aria-label="${esc(o.label)}"` : 'aria-hidden="true"'}>`;
   if (o.goal != null) s += `<line class="spk-goal" x1="0" x2="${W}" y1="${r1(Y(o.goal))}" y2="${r1(Y(o.goal))}"/>${o.goalLabel ? `<text class="spk-gt" x="0" y="${r1(Y(o.goal)) - 4}">${esc(o.goalLabel)}</text>` : ''}`;
+  if (o.breakEven != null) s += `<line class="spk-goal spk-be" x1="0" x2="${W}" y1="${r1(Y(o.breakEven))}" y2="${r1(Y(o.breakEven))}"/>`;
   if (o.ghost) s += `<path class="la-ghost" d="${smooth(o.ghost.map((x, i) => (x == null ? null : [X(i), Y(x)])).filter(Boolean), 0.16)}"/>`;
-  const pts = v.map((x, i) => [X(i), Y(x)]);
+  const pts = raw.map((x, i) => (x == null ? null : [X(i), Y(x)])).filter(Boolean);
   if (pts.length) { const e = pts[pts.length - 1]; s += `<path class="la-line" d="${smooth(pts, 0.16)}"/><circle class="la-end" cx="${r1(e[0])}" cy="${r1(e[1])}" r="3.2"/>`; }
-  return svgNode(s + '</svg>');
+  if (live) s += `<circle class="la-dot" r="3.4" cx="-10" cy="-10"/>`;
+  const svg = svgNode(s + '</svg>');
+  if (!live) return svg;
+  const wrap = h('div', { class: 'chwrap spkw', tabindex: '0', 'aria-label': (o.label || 'Trend') + '. Use the arrow keys to read each point.' }, svg);
+  const dot = svg.querySelector('.la-dot');
+  wireTip(wrap, svg, { n, xAt: i => X(i) / W, html: i => `<div class="t1">${esc(pointName(o.labels[i]))}</div><div class="t2">${raw[i] == null ? 'No data' : esc(fmt(raw[i], o.format || 'count'))}</div>${o.ghost && o.ghost[i] != null ? `<div class="t3"><span>${esc(o.ghostLabel || 'Compare')}</span><b>${esc(fmt(o.ghost[i], o.format || 'count'))}</b></div>` : ''}`,
+    onMove: i => { if (i < 0 || raw[i] == null) { dot.style.opacity = 0; return; } dot.setAttribute('cx', X(i)); dot.setAttribute('cy', Y(raw[i])); dot.style.opacity = 1; } });
+  return wrap;
 }
 
 /** The bullet's scale: the top runs to 1.2x the larger of the value and its marks, capped at twice the goal (or
@@ -297,7 +384,12 @@ export function bullet(o = {}) {
     s += `<line class="bul-tk ${cls}" x1="${r1(tx)}" x2="${r1(tx)}" y1="${y - 9}" y2="${y + 9}"/><text class="bul-lb ${cls}" x="${r1(tx + (anchor === 'end' ? -3 : 3))}" y="${y - 12}" text-anchor="${anchor}">${l} ${esc(fmt(v, f))}</text>`;
   });
   s += `<text class="ch-ax" x="0" y="${H - 1}">${esc(fmt(0, f))}</text><text class="ch-ax" x="${r1(track)}" y="${H - 1}" text-anchor="end">${esc(fmt(max, f))}</text>`;
-  return svgNode(s + '</svg>');
+  const node = svgNode(s + '</svg>');
+  /* hover and keyboard focus read the exact numbers (the kit tooltip) */
+  node.setAttribute('tabindex', '0');
+  tooltip(node, () => [h('b', null, (o.label || 'Value') + ' ' + fmt(o.value, f)), o.goal != null ? h('span', null, 'Goal ' + fmt(o.goal, f)) : null, o.breakEven != null ? h('span', null, 'Break-even ' + fmt(o.breakEven, f)) : null,
+    status === 'under' ? h('span', null, 'Under goal') : status === 'met' ? h('span', null, 'At or over goal') : null].filter(Boolean));
+  return node;
 }
 /** miniBullet({ value, goal, better, width }): the table cell bullet, 52 x 10, the goal as a tick. Decorative (the
     cell prints the number and the word); under goal mutes the fill, past the scale it ends in a small arrow. */
@@ -310,16 +402,61 @@ export function miniBullet(o = {}) {
   return svgNode(`<svg class="mbul ${status || ''}" viewBox="0 0 ${W} 10" width="${W}" height="10" aria-hidden="true"><rect class="t" x="0" y="3" width="${track}" height="4" rx="2"/><rect class="f" x="0" y="3" width="${x(v)}" height="4" rx="2"/>${over ? `<path class="o" d="M${track} 1 L${W} 5 L${track} 9 Z"/>` : ''}<line class="g" x1="${x(g)}" x2="${x(g)}" y1="0" y2="10"/></svg>`);
 }
 
-/** splitBar({ rows: [{ id, label, value }], format, label, legend }): a 100% bar, one color per source, labeled. */
+/** splitBar({ rows: [{ id, label, value }], format, label, legend }): a 100% bar, one color per source, labeled.
+    Each part shows its exact value and share on hover; the bar is one tab stop and Left / Right read each part. */
 export function splitBar(o = {}) {
   const rows = (o.rows || []).filter(r => r && r.value > 0);
   const total = rows.reduce((a, r) => a + r.value, 0) || 1;
-  const bar = h('div', { class: 'split', role: 'img', 'aria-label': (o.label || 'Split') + ': ' + rows.map(r => `${r.label} ${Math.round((r.value / total) * 100)}%`).join(', ') },
-    rows.map(r => h('i', { style: { flexGrow: String(r.value), background: sourceColor(r.id) } })));
+  const share = r => Math.round((r.value / total) * 100) + '%';
+  const segs = rows.map(r => {
+    const i = h('i', { tabindex: '-1', 'aria-label': `${r.label} ${fmt(r.value, o.format || 'money')}, ${share(r)}`, style: { flexGrow: String(r.value), background: sourceColor(r.id) } });
+    tooltip(i, () => [h('b', null, r.label), h('span', null, fmt(r.value, o.format || 'money') + ' · ' + share(r))], { delay: 0 });
+    return i;
+  });
+  const bar = h('div', { class: 'split', role: 'group', tabindex: rows.length ? '0' : null, 'aria-label': (o.label || 'Split') + ': ' + rows.map(r => `${r.label} ${Math.round((r.value / total) * 100)}%`).join(', ') + '. Use the arrow keys to read each part.' }, segs);
+  let at = -1;
+  bar.addEventListener('keydown', e => {
+    if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft' && e.key !== 'Home' && e.key !== 'End') return;
+    e.preventDefault();
+    at = e.key === 'Home' ? 0 : e.key === 'End' ? segs.length - 1 : Math.max(0, Math.min(segs.length - 1, at + (e.key === 'ArrowRight' ? 1 : -1)));
+    segs[at] && segs[at].focus();
+  });
+  segs.forEach((sg, i) => sg.addEventListener('focus', () => { at = i; }));
   return h('div', { class: 'splitbox' }, bar, o.legend === false ? null : sourceLegend(rows, { format: o.format, total }));
 }
 /** sourceLegend(rows, { format, total }): a swatch, the name and (with format) the value and share for each source. */
 export function sourceLegend(rows, { format, total } = {}) {
   return h('div', { class: 'ch-legend src-legend' }, rows.map(r => h('span', { class: 'lg-i' }, h('i', { class: 'lg-sw sq', style: { background: sourceColor(r.id) }, 'aria-hidden': 'true' }), h('span', null, r.label),
     format && r.value != null ? h('b', { class: 'num' }, fmt(r.value, format) + (total ? ' · ' + Math.round((r.value / total) * 100) + '%' : '')) : null)));
+}
+
+/* shared with kit/gallery.js: the one tooltip wiring and the legend chip */
+export { wireTip as chartTip, legendItem };
+
+/** The phone test the grain charts use: 480px and under draws bars at every grain. */
+export const phoneWidth = () => typeof matchMedia === 'function' && matchMedia('(max-width: 480px)').matches;
+
+/** grainChart({ grain, hours, lastWeek, mer, series, compare, format, phone, width, height, ...hourlyChart options })
+    The one chart a date range asks for (Cole fixes 4 and 5): grain 'hour' on a desktop is the dot chart (hourlyChart,
+    its legend says "1 dot = $X"); grain 'hour' on a phone is bars by hour; any other grain is bars by day, week or
+    month (series = bucketize(...) rows or [{ key|date, value }]), compare = the same-length earlier period at the
+    same grain. -> { el, kind: 'dots' | 'bars', unit (dots only), grain } */
+export function grainChart(o = {}) {
+  const grain = o.grain || 'day';
+  const phone = o.phone != null ? !!o.phone : phoneWidth();
+  if (grain === 'hour' && !phone) { const c = hourlyChart(o); return { ...c, kind: 'dots', grain }; }
+  if (grain === 'hour') {
+    const hrs = (o.hours || []).slice(0, 24);
+    const series = hrs.map((v, i) => ({ key: i, label: String(i), value: v }));
+    const el = barsChart({ series, compare: o.lastWeek || null, compareLabel: o.lastLabel || 'Compare', seriesLabel: o.dayLabel || 'Today', compareLoading: o.compareLoading,
+      format: o.format || 'money', width: o.width || 360, height: o.height || 160, title: o.title || 'Sales by hour',
+      lit: o.now != null ? o.now : -1, ticks: [0, 6, 12, 18, 23], tick: p => bucketTick(+p.key, 'hour'), tipLabel: p => bucketLabel(+p.key, 'hour') + (o.now === +p.key ? ' so far' : '') });
+    return { el, kind: 'bars', unit: null, grain };
+  }
+  const series = (o.series || []).map(p => ({ ...p, key: p.key || p.date || p.label, value: p.value }));
+  /* each compare bucket carries its own dates: a { key, value, days, full } row reads 'Nov 3' or the week's name */
+  const cmp = o.compare ? o.compare.map(c => (c != null && typeof c === 'object' ? { value: c.value, label: c.key != null || c.date ? bucketLabel(c.key != null ? c.key : c.date, grain) : c.label, partial: c.full === false } : c)) : null;
+  const el = barsChart({ series, compare: cmp, compareLoading: o.compareLoading, seriesLabel: o.seriesLabel, compareLabel: o.compareLabel || 'Compare', format: o.format || 'money', width: o.width || 560, height: o.height || 180, title: o.title,
+    goal: o.goal, goalLabel: o.goalLabel, marks: o.marks, lit: o.lit, tick: p => bucketTick(p.key, grain), tipLabel: p => bucketLabel(p.key, grain) + (p.full === false ? ` (${p.days} days)` : '') });
+  return { el, kind: 'bars', unit: null, grain };
 }

@@ -119,6 +119,18 @@ await ok('cut short answers do not promise a retry', () => {
   assert.ok(!/try again/i.test(cleanError('x'.repeat(300))));
 });
 
+await ok('a busy backend reads as plain words, never its own error text', () => {
+  assert.equal(cleanError('d1_error: d1 db is overloaded. too many resources consumed within a 10 second window'), 'Busy right now. Try again in a moment.');
+  assert.equal(cleanError('HTTP 502 Bad Gateway'), 'Busy right now. Try again in a moment.');
+  assert.ok(!/d1_error|overloaded/i.test(cleanError('D1_ERROR: OVERLOADED')));
+  assert.equal(cleanError('Timed out'), 'Timed out');
+});
+
+await ok('source notes read as plain copy: brand names keep their capital, the sync note is spelled out', () => {
+  assert.equal(sourceText({ id: 'triple_whale', name: 'Triple Whale', note: 'Shopify not synced for every day yet' }), 'Triple Whale (Shopify still syncing some days)');
+  assert.equal(sourceText({ id: 'x', name: 'Store', note: 'Meta spend only' }), 'Store, Meta spend only');
+});
+
 await ok('top ads: today with an empty list and Meta spend falls back to 7 days, never "no ad spent"', () => {
   assert.equal(adsDecision({ list: [], partial: true, metaSpend: 910 }), 'fallback');
   assert.equal(adsDecision({ list: [{ spend: 50, revenue: 0 }], partial: true, metaSpend: 910 }), 'fallback');

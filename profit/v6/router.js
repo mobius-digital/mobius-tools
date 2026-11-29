@@ -37,7 +37,7 @@ export function normalise(r) {
   let brand = r.brand && r.brand !== 'all' ? brandBySlug(r.brand) : null;
   if (r.top) {
     const line = lineOf(r.top);
-    if (canOpen(line, role) || (SAMPLE && r.top === 'design')) return { top: r.top, view: 'brand', brand: brand ? brand.slug : null, line: r.top, tab: 'index' };
+    if (canOpen(line, role) || (SAMPLE && (r.top === 'design' || r.top === 'gallery'))) return { top: r.top, view: 'brand', brand: brand ? brand.slug : null, line: r.top, tab: 'index' };
   }
   /* an agency line (All brands, Team, Money, Clients, Approvals) always opens the agency view */
   const asked = lineOf(r.line, brand);
@@ -66,7 +66,7 @@ export function refresh() { if (current) show(current, { soft: true }); }
 
 /* The page modules that exist in this build. Any other line opens the shared workshop placeholder without
    trying the import (a missing module is a 404 and a console error). Add a page here when its file lands. */
-export const BUILT = new Set(['home/index', 'design/index', 'data/index', 'reports/weekly', 'reports/monthly', 'reports/recaps', 'ads/meta', 'ads/google', 'ads/tiktok', 'ads/amazon']);
+export const BUILT = new Set(['home/index', 'design/index', 'gallery/index', 'data/index', 'reports/weekly', 'reports/monthly', 'reports/recaps', 'ads/meta', 'ads/google', 'ads/tiktok', 'ads/amazon']);
 
 function importPage(line, tab) {
   const key = line + '/' + tab;

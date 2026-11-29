@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { ok, done } from './_fixtures.mjs';
 import { deliveryOf, statusCounts, matches, filterTree, flattenAds, remainderRow, sumRows, derive, withShares, roleOf, enoughData,
   META_PRESETS, presetById, googleRows, byType, termRows, termSplit, parsePageQuery, pageQuery, googleType,
-  levelRows, levelCounts, reconcile, salesSpendDays, chartDays, compareFrom, trackingWords, phoneOrder } from '../pages/ads/model.js';
+  levelRows, levelCounts, reconcile, salesSpendDays, chartDays, compareFrom, trackingWords, phoneOrder, grainDays, hoursFromCum, isPlatformEvent, zeroResult } from '../pages/ads/model.js';
 import { readFileSync } from 'node:fs';
 
 const tree = [
@@ -126,9 +126,43 @@ await ok('the needed line leaves lead campaigns out', () => {
 await ok('compare, tracking and phone order facts', () => {
   const c = compareFrom(12, 10); assert.equal(c.value, 10); assert.ok(Math.abs(c.deltaPct - 0.2) < 1e-9); assert.equal(c.better, true);
   assert.equal(compareFrom(5, null), null);
-  assert.equal(trackingWords({ platformPurchases: 10, purchases: 6 }).value, 'Meta saw 10 purchases, Triple Whale 6 (Meta 1.7x)');
+  assert.equal(trackingWords({ platformPurchases: 10, purchases: 6 }).value, 'Meta saw 10 purchases, Triple Whale 6 (Meta 1.67x)');
   assert.equal(trackingWords({ purchases: 6 }), null);
   assert.deepEqual(phoneOrder(['delivery', 'budget', 'spend', 'roas']), ['spend', 'roas', 'delivery', 'budget']);
+});
+
+await ok('the chart grain: weeks sum their days, ROAS per week is its parts, the compare sums on the same weeks', () => {
+  const days = [];
+  for (let i = 0; i < 14; i++) { const d = new Date(Date.UTC(2026, 10, 16 + i)).toISOString().slice(0, 10); days.push({ date: d, spend: 100, salesSpend: i < 7 ? 100 : 50, sales: i < 7 ? 200 : 300, roas: null, compareSales: 10 }); }
+  const w = grainDays(days, 'week', { from: days[0].date, to: days[13].date });
+  assert.equal(w.length, 2); assert.equal(w[0].date, '2026-11-16'); assert.equal(w[0].spend, 700); assert.equal(w[0].sales, 1400);
+  assert.equal(w[0].roas, 2); assert.equal(w[1].roas, 2100 / 350, 'sales over sales campaign spend, not a mean of daily ROAS');
+  assert.equal(w[0].compareSales, 70); assert.ok(w.every(b => b.full));
+  const cut = grainDays(days.slice(2), 'week', { from: days[2].date, to: days[13].date });
+  assert.equal(cut[0].full, false); assert.equal(cut[0].days, 5);
+  assert.equal(grainDays(days, 'day').length, 14);
+  assert.equal(grainDays(days, 'month').length, 1);
+});
+await ok('Meta spend by hour from the running totals', () => {
+  assert.deepEqual(hoursFromCum([10, 25, 25, 60.5]), [10, 15, 0, 35.5]);
+  assert.deepEqual(hoursFromCum(null), []);
+});
+await ok('change lists: the platform logged it vs a person or the app did', () => {
+  assert.equal(isPlatformEvent('Meta', 'Meta'), true); assert.equal(isPlatformEvent(null, 'Meta'), true); assert.equal(isPlatformEvent('', 'Google'), true);
+  assert.equal(isPlatformEvent('Sam Rivera', 'Meta'), false); assert.equal(isPlatformEvent('Claude Code (Cole) in the app', 'Meta'), false);
+  assert.equal(isPlatformEvent('pat', 'Google'), false);
+});
+await ok('zero result rows: spent with no sales or no conversions, never lead or remainder rows', () => {
+  assert.equal(zeroResult({ spend: 10.81, conversions: 0 }, 'conversions'), true);
+  assert.equal(zeroResult({ spend: 0, conversions: 0 }, 'conversions'), false);
+  assert.equal(zeroResult({ spend: 50, purchases: 0, lead: true }), false);
+  assert.equal(zeroResult({ spend: 50, purchases: 0, level: 'remainder' }), false);
+  assert.equal(zeroResult({ spend: 50, purchases: 2 }), false);
+});
+await ok('grain and the change toggle ride in the address', () => {
+  const p = parsePageQuery(pageQuery({ grain: 'day', chg: 'all' }, ''));
+  assert.equal(p.grain, 'day'); assert.equal(p.chg, 'all');
+  assert.equal(parsePageQuery('grain=year').grain, null); assert.equal(parsePageQuery('').chg, 'team');
 });
 
 done('ads');

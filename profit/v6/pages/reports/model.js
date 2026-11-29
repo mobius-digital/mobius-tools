@@ -90,6 +90,14 @@ const r2 = n => Math.round(n * 100) / 100;
  * When a model credits one order to more than one platform the rows can pass the store: no remainder row, and
  * overCredited says by how much (the page names it, never forces the sum).
  */
+/** The connected platforms whose own spend read failed. metrics.adSpend leaves a failed platform out of the total and
+    names it in stateNote ("Meta: ..."), with state still 'ok', so the total is short by that platform. -> ['Meta'] */
+export function spendUnread(spend) {
+  const note = spend && spend.stateNote ? String(spend.stateNote) : '';
+  if (!note) return [];
+  const listed = new Set(((spend.breakdown && spend.breakdown.rows) || []).map(r => r.id));
+  return PLAT.filter(id => !listed.has(id) && note.split('. ').some(part => part.startsWith(PNAME[id] + ':'))).map(id => PNAME[id]);
+}
 export function platformRows({ store, spend, credited = {}, roas = {} } = {}) {
   const sRows = (spend && spend.breakdown && spend.breakdown.rows) || [];
   const byId = Object.fromEntries(sRows.map(r => [r.id, r]));
@@ -111,6 +119,9 @@ export function platformRows({ store, spend, credited = {}, roas = {} } = {}) {
   /* a platform that spent but whose credited sales were not read: its sales sit inside the remainder, so the rows
      cannot be called a match (never a false all clear) */
   const unread = rows.filter(r => r.kind === 'platform' && r.sales == null && (r.spend || 0) > 0).map(r => r.label);
+  /* a platform whose spend read failed: the spend total leaves it out, so spend can never be called a match */
+  const spendGap = spendUnread(spend);
+  spendGap.forEach(label => { const r = rows.find(x => x.kind === 'platform' && x.label === label); if (r) { r.spendNote = 'Not read'; } });
   const storeV = store && store.value != null ? store.value : null;
   const creditedSum = r2(rows.reduce((t, r) => t + (r.kind === 'platform' && r.sales != null ? r.sales : 0), 0));
   let remainder = null, overCredited = null;
@@ -126,9 +137,9 @@ export function platformRows({ store, spend, credited = {}, roas = {} } = {}) {
   const spendSum = r2(rows.reduce((t, r) => t + (r.spend || 0), 0));
   const salesSum = r2(rows.reduce((t, r) => t + (r.sales || 0), 0));
   return {
-    rows, remainder, overCredited, creditedSum, unread,
+    rows, remainder, overCredited, creditedSum, unread, spendGap,
     total: { spend: totalSpend, sales: storeV },
-    addsUp: { spend: totalSpend == null ? null : Math.abs(spendSum - totalSpend) < 0.02, sales: storeV == null ? null : overCredited == null && !unread.length && Math.abs(salesSum - storeV) < 0.02 },
+    addsUp: { spend: totalSpend == null ? null : !spendGap.length && Math.abs(spendSum - totalSpend) < 0.02, sales: storeV == null ? null : overCredited == null && !unread.length && Math.abs(salesSum - storeV) < 0.02 },
     spendSum, salesSum,
   };
 }
@@ -138,12 +149,33 @@ export function salesSegments(t) {
   return t.rows.filter(r => r.sales > 0).map(r => ({ id: r.kind === 'remainder' ? 'direct' : r.kind === 'spend_only' ? 'other' : r.id, label: r.label, value: r.sales, rowId: r.id }));
 }
 /** The footer line under the table: { tone: 'ok'|'warn', text }. money formats a number. */
+/* A gap that prints as no gap is no gap: "Rows reach $3,545 of $3,545" is shown as the green Adds up, never a warning
+   (a stored total and its stored rows can differ by cents). A real gap is named with its size. */
 export function addsUpLine(t, money) {
   const store = money(t.total.sales), spend = money(t.total.spend);
   if (t.overCredited != null) return { tone: 'warn', text: `This model credits some orders to more than one platform: rows reach ${money(t.salesSum)} against the store's ${store}. The bar is left out.` };
-  if (t.unread.length) return { tone: 'warn', text: `${t.unread.join(' and ')} credited sales not read: ${t.rows.some(r => r.kind === 'remainder') ? 'Not from an ad includes them' : 'the rows leave them out'}.` };
-  if (t.addsUp.sales && t.addsUp.spend !== false) return { tone: 'ok', text: `Rows add up to the store: ${store}. Spend adds up to ${spend}.` };
-  return { tone: 'warn', text: `Rows reach ${money(t.salesSum)} of ${store} in sales and ${money(t.spendSum)} of ${spend} in spend.` };
+  if (t.unread.length) {
+    const gap = t.remainder != null ? `, so ${money(t.remainder)} of the store's ${store} is not split by platform` : '';
+    return { tone: 'warn', text: `Does not add up by platform yet: ${t.unread.join(' and ')} credited sales not read${gap}.` };
+  }
+  if (t.spendGap && t.spendGap.length) return { tone: 'warn', text: `Does not add up yet: ${t.spendGap.join(' and ')} spend not read, so the ${spend} of ad spend leaves ${t.spendGap.length > 1 ? 'them' : 'it'} out.` };
+  const salesOk = t.addsUp.sales === true || (t.total.sales != null && money(t.salesSum) === store);
+  const spendOk = t.addsUp.spend !== false || money(t.spendSum) === spend;
+  if (salesOk && spendOk) return { tone: 'ok', text: `Adds up: rows reach the store's ${store}${t.total.spend != null ? `. Spend adds up to ${spend}` : ''}.` };
+  const gapText = (a, b) => { const g = r2(a - b); return g > 0 ? ` (${money(g)} over)` : ` (${money(-g)} short)`; };
+  const parts = [];
+  if (!salesOk) parts.push(`${money(t.salesSum)} of ${store} in sales${t.total.sales != null ? gapText(t.salesSum, t.total.sales) : ''}`);
+  if (!spendOk) parts.push(`${money(t.spendSum)} of ${spend} in spend${t.total.spend != null ? gapText(t.spendSum, t.total.spend) : ''}`);
+  return { tone: 'warn', text: `Rows reach ${parts.join(' and ')}.` };
+}
+
+/* ---------- what we changed ---------- */
+/** A change the platform made itself (Meta delivery and status events, Google's automatic changes), not the team or
+    the app: no actor, or an actor that is the platform. A manual row is always the team's. Same rule as Home. */
+export function isPlatformChange(r) {
+  if (!r || r.manual) return false;
+  const a = String(r.actor || '').trim();
+  return !a || /^(meta|facebook|google|google ads|system|automated)$/i.test(a);
 }
 
 /* ---------- the report as sent (reports.data_json) ---------- */
@@ -168,7 +200,8 @@ export function fromFrozen(data, { sourceName = 'Report as sent' } = {}) {
   const sRows = (data.channels || []).filter(c => c && c.id !== 'email' && c.cur && nn(c.cur.spend) > 0)
     .map(c => ({ id: c.id, label: c.label || PNAME[c.id] || c.id, value: nn(c.cur.spend) }));
   const listed = sRows.reduce((a, r) => a + r.value, 0);
-  if (spendTotal != null && spendTotal - listed >= 0.005) sRows.push({ id: 'other', label: 'Other paid', value: r2(spendTotal - listed) });
+  /* a stored total a few cents off its stored rows is rounding, not an Other paid row: a row needs a dollar or more */
+  if (spendTotal != null && spendTotal - listed >= 1) sRows.push({ id: 'other', label: 'Other paid', value: r2(spendTotal - listed) });
   sRows.forEach(r => { r.share = spendTotal ? r.value / spendTotal : null; r.source = src; });
   const attr = (data.attr && data.attr.channels && data.attr.channels[MODEL_SEND[FROZEN_MODEL]]) || null;
   const credited = {}, roas = {};
@@ -183,7 +216,8 @@ export function fromFrozen(data, { sourceName = 'Report as sent' } = {}) {
   const email = (data.channels || []).find(c => c && c.id === 'email');
   const ret = nn(t.orders) != null && nn(t.new_orders) != null ? nn(t.orders) - nn(t.new_orders) : null;
   return {
-    store: M(t.sales, 'money', pv && pv.sales, { series: series('sales'), label: 'Store sales' }),
+    store: M(t.sales, 'money', pv && pv.sales, { series: series('sales'), label: 'Store sales',
+      compareSeries: Array.isArray(data.previous_chart) ? data.previous_chart.filter(d => d && d.date).map(d => ({ date: d.date, value: nn(d.sales) })) : null }),
     spend: M(t.spend, 'money', pv && pv.spend, { series: series('spend'), breakdown: { rows: sRows } }),
     mer: M(t.mer, 'ratio', pv && pv.mer, { series: chart.map(d => ({ date: d.date, value: ratio(nn(d.sales), nn(d.spend)) })) }),
     nc: M(t.new_orders, 'count', pv && pv.new_orders),
@@ -301,4 +335,59 @@ export function reportState(row, tz = 'America/Chicago') {
 export function bestAds(ads, { n = 4, floor = 50 } = {}) {
   return (ads || []).filter(a => a && a.spend != null && a.spend >= floor && !/lead|giveaway/i.test(String((a.campaign && (a.campaign.obj || a.campaign.name)) || a.campaign || '')))
     .sort((a, b) => b.spend - a.spend).slice(0, n);
+}
+
+/* ---------- the goal bullet (rpcharts.js goalBullet) ---------- */
+/** Where the fill and the ticks sit on a bullet, as fractions of its width, and which label row each tick takes.
+    Labels are HTML and clamp inside the bullet (a label at 0 hangs right, at 1 hangs left); two ticks closer than
+    `near` of the width take two rows, so their labels never sit on each other.
+    -> { fill, ticks: [{ cls, word, value, at, row }], rows } */
+export function bulletLayout({ value, goal, breakEven, max, near = 0.42 } = {}) {
+  const top = +max > 0 ? +max : Math.max(+value || 0, +goal || 0, +breakEven || 0) * 1.2 || 1;
+  const at = v => Math.min(Math.max((+v || 0) / top, 0), 1);
+  const ticks = [[breakEven, 'Break-even', 'be'], [goal, 'Goal', 'go']].filter(t => t[0] != null && isFinite(t[0]))
+    .map(([v, word, cls]) => ({ cls, word, value: +v, at: at(v), row: 0 }));
+  if (ticks.length === 2 && Math.abs(ticks[0].at - ticks[1].at) < near) {
+    /* the left one keeps the top row; the right one drops to the second */
+    const right = ticks[0].at > ticks[1].at ? ticks[0] : ticks[1];
+    right.row = 1;
+  }
+  return { fill: value == null ? null : at(value), ticks, rows: ticks.some(t => t.row === 1) ? 2 : ticks.length ? 1 : 0, max: top };
+}
+
+/** A goal's name with its number in the one number rule ("November goal 2.5x" -> "November goal 2.50x"). */
+export function goalName(g, fmt) {
+  if (!g || !g.name) return null;
+  if (g.format && g.format !== 'ratio') return g.name;
+  return String(g.name).replace(/(\d+(?:\.\d+)?)x\b/g, (_, n) => fmt(+n, 'ratio'));
+}
+
+/** A change smaller than half a percent reads as flat (no arrow); null when there is nothing to compare. */
+export function flatChange(value, prev) {
+  if (value == null || !prev) return null;
+  const ch = value / prev - 1;
+  return isFinite(ch) ? Math.abs(ch) < 0.005 : null;
+}
+
+/** The two halves of a window by local date (for paging a change log that filled its limit). */
+export function splitDates(from, to) {
+  const n = Math.round((Date.parse(to) - Date.parse(from)) / 864e5);
+  if (n < 1) return null;
+  const mid = addDays(from, Math.floor(n / 2));
+  return [[from, mid], [addDays(mid, 1), to]];
+}
+/** One change log answer from its halves, newest first; capped only if a single day still filled the limit. */
+export function mergeChanges(parts) {
+  const rows = parts.slice().reverse().flatMap(p => (p && p.rows) || []);
+  const byCategory = {};
+  rows.forEach(k => { byCategory[k.category || 'other'] = (byCategory[k.category || 'other'] || 0) + 1; });
+  const first = parts.find(Boolean) || {};
+  return { ...first, rows, capped: parts.some(p => p && p.capped), paged: true, counts: { total: rows.length, folded: parts.reduce((a, p) => a + ((p && p.counts && p.counts.folded) || 0), 0), byCategory },
+    state: parts.some(p => p && p.state === 'error') ? 'error' : 'ok', stateNote: parts.map(p => p && p.stateNote).filter(Boolean)[0] || null };
+}
+
+/** The store read's own ad spend when it disagrees with the platforms (metrics.js adSpend stateNote), else null. */
+export function storeSpendGap(spend) {
+  const m = spend && spend.stateNote && String(spend.stateNote).match(/store read says \$([\d,]+) of ad spend; the platforms say \$([\d,]+)/);
+  return m ? { store: +m[1].replace(/,/g, ''), platforms: +m[2].replace(/,/g, '') } : null;
 }

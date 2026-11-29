@@ -20,14 +20,14 @@ await ok('buyer list rows map to Calls', async () => {
   const c = byId(calls, 'bl_nl_1');
   assert.equal(c.kind, 'cut'); assert.equal(c.label, 'Cut'); assert.equal(c.tone, 'bad'); assert.equal(c.level, 'ad');
   assert.equal(c.objectId, 'ad_nl_103'); assert.equal(c.parentName, 'Black Friday | New people'); assert.equal(c.origin, 'rules');
-  assert.match(c.reason, /\$1,400/); assert.ok(c.rule); assert.equal(c.goal.name, 'Meta goal 2.2x');
+  assert.match(c.reason, /\$1,400/); assert.ok(c.rule); assert.equal(c.goal.name, 'Meta goal 2.20x');
   assert.deepEqual(c.action, { kind: 'cut', summary: 'Turn off', before: 'On', after: 'Off' });
   for (const k of ['id', 'brandId', 'level', 'objectId', 'objectName', 'kind', 'label', 'tone', 'reason', 'rule', 'facts', 'goal', 'window', 'origin', 'aiNote', 'asOf', 'expiresAt', 'expired', 'handsOff', 'action']) assert.ok(k in c, k);
 });
 await ok('two goals: the call says what it was judged on', async () => {
   const c = byId((await callsFor(nl())).calls, 'bl_nl_1');
   const f = c.facts.find(x => x.label === 'Goal used');
-  assert.equal(f.value, 'Judged on 2.5x, goal is 2.2x'); assert.equal(f.tone, 'warn');
+  assert.equal(f.value, 'Judged on 2.50x, goal is 2.20x'); assert.equal(f.tone, 'warn');
 });
 await ok('hard rule: a New people set is never cut for weak ROAS', async () => {
   const c = byId((await callsFor(nl())).calls, 'bl_nl_2');

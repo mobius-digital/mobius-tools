@@ -4,6 +4,8 @@ import assert from 'node:assert/strict';
 import { useFixtures, ok, done, NL, CK, NOW } from './_fixtures.mjs';
 import { menuFor, lineOf, canOpen, checkPeak, peakOn, setPeak, accountsFor, HIDDEN_IDS } from '../menu.js';
 import { session } from '../session.js';
+import { readFileSync } from 'node:fs';
+import { TOP } from '../menu.js';
 
 await useFixtures();
 const nl = () => session().brands.find(b => b.id === NL);
@@ -78,6 +80,15 @@ await ok('the engine word never shows on screen', () => {
     .flatMap(g => [g.group || '', ...g.lines.flatMap(l => [l.label, l.text, ...l.tabs.map(t => t.label)])]);
   for (const id of ['sale-day', ...HIDDEN_IDS]) { const l = lineOf(id); all.push(l.label, l.text); }
   assert.deepEqual(all.filter(t => /\bcalls?\b/i.test(t)), []);
+});
+
+await ok('#/gallery is a top route for the owner and its page is in the router BUILT list', () => {
+  assert.ok(TOP.includes('gallery'));
+  const l = lineOf('gallery');
+  assert.ok(l && canOpen(l, 'owner') && !canOpen(l, 'team') && !canOpen(l, 'client'));
+  assert.ok(ids('brand', 'owner').find(g => g.group === 'Preview').lines.includes('gallery'));
+  const src = readFileSync(new URL('../router.js', import.meta.url), 'utf8');
+  assert.match(src, /'gallery\/index'/);
 });
 
 done('menu');

@@ -8,6 +8,9 @@ import { popover, select, lightbox } from './overlay.js';
 import { skeleton, empty, errorState } from './states.js';
 import { sourceLogo, sourceName } from '../icons.js';
 import { fmtValue, NONE } from '../fmt.js';
+import { numText } from './number.js';
+/* money cells follow the one number rule (kit/number.js): $1,000 and up no cents, under $1,000 cents */
+const cellText = (v, f, cur) => (f === 'text' ? String(v) : f === 'money' || f === 'money_precise' ? numText(v, f, { cur }) : fmtValue(v, f || 'count', { cur }));
 import { settingNow, saveSetting } from '../data.js';
 import { listViews, saveView, deleteView } from './layout.js';
 
@@ -90,6 +93,10 @@ export function dataTable(spec) {
   let state = spec.state || 'ready', stateOpts = {};
   const open = new Set(spec.open || []);
   const dense = (spec.rowHeight || 'dense') === 'dense';
+  /* zeroFlag: { test(row) -> bool, label } or a column id: rows with no result get a quiet flag beside the name */
+  const zf = spec.zeroFlag;
+  const zeroTest = !zf ? null : typeof zf === 'string' ? (r => r && r[zf] != null && +r[zf] === 0 && !(r.children && r.children.length)) : typeof zf.test === 'function' ? zf.test : typeof zf.key === 'string' ? (r => r && r[zf.key] != null && +r[zf.key] === 0) : null;
+  const zeroLabel = (zf && zf.label) || 'No results';
   const ROW = () => compareOn ? 40 : dense ? 32 : 40;
 
   const visCols = () => [...pinned, ...shown.map(x => cols.find(c => c.id === x)).filter(Boolean)];
@@ -118,7 +125,8 @@ export function dataTable(spec) {
   const tools = h('div', { class: 'tbl-tools' }, ...(spec.toolbar || []), h('span', { class: 'sp' }), viewsBtn, chooser);
   const note = spec.note ? h('p', { class: 'tbl-note' }, spec.note) : null;
   const wrap = h('div', { class: 'tbl-wrap' + (spec.virtual && rows.length > 200 ? ' tall' : ''), tabindex: '-1', role: 'region', 'aria-label': (spec.label || 'Table') + ', scrolls sideways' });
-  const el = h('div', { class: 'dtable' }, tools, note, wrap, h('div', { class: 'tbl-hint', 'aria-hidden': 'true' }, 'Scroll for more', ic('chevron-right')));
+  /* the phone hint sits above the table, right aligned, so it never covers the total row or a last-column value */
+  const el = h('div', { class: 'dtable' }, tools, note, h('div', { class: 'tbl-hint above', 'aria-hidden': 'true' }, 'Scroll for more', ic('chevron-right')), wrap);
   const live = h('div', { class: 'sr', 'aria-live': 'polite' });
   el.append(live);
 
@@ -141,7 +149,7 @@ export function dataTable(spec) {
     let main;
     if (c.cell) main = c.cell(r);
     else if (raw == null) main = '';
-    else main = fmtValue(raw, c.format || 'count', { cur: spec.currency });
+    else main = cellText(raw, c.format || 'count', spec.currency);
     if (c.orders && c.orders(r) && raw != null && spec.onOrders) {
       const b = h('button', { type: 'button', class: 'cell-link num', 'aria-label': `${typeof main === 'string' ? main : ''}, open the orders behind it` }, main);
       b.addEventListener('click', e => { e.stopPropagation(); spec.onOrders(r, c); });
@@ -192,14 +200,17 @@ export function dataTable(spec) {
     if (padTop) tb.append(h('tr', { class: 'vpad', 'aria-hidden': 'true' }, h('td', { colspan: vc.length, style: { height: padTop + 'px' } })));
     slice.forEach((it, ri) => {
       const { r, depth, k, has } = it;
-      const tr = h('tr', { class: `lvl${depth}${r.muted ? ' muted' : ''}`, 'aria-level': rows.some(x => x.children) ? String(depth + 1) : null, 'aria-expanded': has ? String(open.has(k)) : null, dataset: { k } });
+      const zero = zeroTest && zeroTest(r);
+      const tr = h('tr', { class: `lvl${depth}${r.muted ? ' muted' : ''}${zero ? ' zero' : ''}`, 'aria-level': rows.some(x => x.children) ? String(depth + 1) : null, 'aria-expanded': has ? String(open.has(k)) : null, dataset: { k } });
       vc.forEach((c, ci) => {
         const right = c.align === 'right' || (c.format && c.format !== 'text' && !c.cell);
         if (ci === 0) {
           const tog = has ? h('button', { type: 'button', class: 'tree-t', tabindex: '-1', 'aria-label': (open.has(k) ? 'Collapse ' : 'Expand ') + (r.name || ''), 'aria-expanded': String(open.has(k)) }, ic('chevron-right')) : h('span', { class: 'tree-sp' });
           tog.addEventListener && has && tog.addEventListener('click', e => { e.stopPropagation(); toggle(k); });
           const name = cellOf(c, r, depth, it);
-          tr.append(h('th', { scope: 'row', class: 'stick', style: { '--d': depth } }, h('span', { class: 'cell-n' }, tog, thumbBtn(r), (r.name ? tooltip(h('span', { class: 'trunc' }, name), r.name) : h('span', { class: 'trunc' }, name)))));
+          const nm = h('span', { class: spec.wrapNames ? 'wrap2' : 'trunc' }, name);
+          tr.append(h('th', { scope: 'row', class: 'stick' + (spec.wrapNames ? ' wraps' : ''), style: { '--d': depth } }, h('span', { class: 'cell-n' }, tog, thumbBtn(r), r.name ? tooltip(nm, r.name) : nm,
+            zero ? h('span', { class: 'zflag', 'aria-label': zeroLabel }, zeroLabel) : null)));
         } else {
           const v = c.value ? c.value(r) : r[c.id];
           tr.append(h('td', { class: (right ? 'r num' : '') + (v == null && !c.cell ? ' nil' : ''), 'aria-label': v == null && !c.cell ? NONE : null }, cellOf(c, r, depth, it)));
@@ -212,7 +223,7 @@ export function dataTable(spec) {
     if (padBottom) tb.append(h('tr', { class: 'vpad', 'aria-hidden': 'true' }, h('td', { colspan: vc.length, style: { height: padBottom + 'px' } })));
     const tfoot = spec.total ? h('tfoot', null, h('tr', null, vc.map((c, ci) => ci === 0
       ? h('th', { scope: 'row', class: 'stick' }, h('span', { class: 'cell-n' }, h('span', { class: 'tree-sp' }), spec.total.name || 'Total'))
-      : h('td', { class: (c.align === 'right' || (c.format && c.format !== 'text' && !c.cell)) ? 'r num' : '' }, (() => { const v = c.value ? c.value(spec.total) : spec.total[c.id]; return v == null ? '' : c.cell && c.totalCell !== false ? c.cell(spec.total) : fmtValue(v, c.format || 'count', { cur: spec.currency }); })())))) : null;
+      : h('td', { class: (c.align === 'right' || (c.format && c.format !== 'text' && !c.cell)) ? 'r num' : '' }, (() => { const v = c.value ? c.value(spec.total) : spec.total[c.id]; return v == null ? '' : c.cell && c.totalCell !== false ? c.cell(spec.total) : cellText(v, c.format || 'count', spec.currency); })())))) : null;
     const table = h('table', { class: 'tbl grid' + (dense ? ' dense' : ' roomy') + (compareOn ? ' cmp' : ''), role: 'grid', 'aria-label': spec.label || 'Table', 'aria-rowcount': String(items.length + 1) }, thead, tb, tfoot);
     const st = wrap.scrollTop, sl = wrap.scrollLeft;
     swap(wrap, table);

@@ -51,6 +51,7 @@ const AGENCY = [
 const PREVIEW = { group: 'Preview', lines: [
   L('data', 'Data', 'grid', 'owner', 'Every metric as a plain table, with its source, window and as-of.'),
   L('design', 'Design', 'sparkle', 'owner', 'The visual sheet.'),
+  L('gallery', 'Gallery', 'chart', 'owner', 'Every chart the app uses, by page.'),
 ] };
 /* lines that open by address (the top bar, the account menu) but sit in no menu group */
 const HIDDEN = [
@@ -113,8 +114,8 @@ export const canOpen = (line, role) => !!line && canSee(line.who, role);
 /** Lines that open by address even when they are not in the menu: the top bar and account menu lines, and Sale day
     (a link to it still opens on a day it is not pinned, and shows the sale's last numbers). */
 export const HIDDEN_IDS = [...HIDDEN.map(l => l.id), SALE_DAY.id];
-/** The top routes, with no view or brand: #/design and #/data. */
-export const TOP = ['design', 'data'];
+/** The top routes, with no view or brand: #/design, #/data and #/gallery. */
+export const TOP = ['design', 'data', 'gallery'];
 
 /* ---------- ad accounts ---------- */
 /** The ad accounts a brand has on a platform: brand.accounts[platform] = [{ id, name }]. The Ads head shows a

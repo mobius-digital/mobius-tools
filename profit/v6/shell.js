@@ -17,7 +17,8 @@ import { popover, sheet } from './kit/overlay.js';
 import { dateButton, compareButton } from './kit/dates.js';
 import { attributionPicker } from './kit/table.js';
 import { relativeTime } from './fmt.js';
-import { THEMES, themePick, setTheme, applyTheme, watchSystem } from './theme.js';
+import { numText } from './kit/number.js';
+import { THEMES, themePick, themeNow, setTheme, applyTheme, watchSystem } from './theme.js';
 
 const S = { el: null, session: null, menuFor: null, onNavigate: null, onSignOut: null, route: null, ctlIds: [], head: {} };
 const PLATFORMS = ['meta', 'google', 'tiktok', 'amazon'];
@@ -46,13 +47,14 @@ export function mount(el, opts = {}) {
   S.rail = h('nav', { class: 'rail', 'aria-label': 'Menu' });
   S.top = h('header', { class: 'top' });
   S.viewing = h('div', { class: 'viewing', role: 'status' });
+  S.strip = h('div', { class: 'mstrip', hidden: true });
   S.headEl = h('div', { class: 'phead' });
   S.body = h('div', { class: 'pbody', id: 'content', tabindex: '-1' });
   S.page = h('main', { class: 'page' }, S.headEl, S.body);
   S.tabbar = h('nav', { class: 'tabbar', 'aria-label': 'Main' });
   const shell = h('div', { class: 'shell' },
     h('a', { class: 'skip', href: '#content', onClick: e => { e.preventDefault(); S.body.focus(); } }, 'Skip to content'),
-    S.rail, h('div', { class: 'main' }, S.top, S.viewing, S.page), S.tabbar);
+    S.rail, h('div', { class: 'main' }, S.top, S.strip, S.viewing, S.page), S.tabbar);
   swap(el, shell);
   S.shell = shell;
   drawAll();
@@ -73,7 +75,7 @@ export function mount(el, opts = {}) {
 
 /** update(session): redraw the menu, the bar and the counts after a session change. */
 export function update(session) { if (session) S.session = session; drawAll(); }
-function drawAll() { drawRail(); drawTop(); drawTabbar(); drawViewing(); }
+function drawAll() { drawRail(); drawTop(); drawTabbar(); drawViewing(); drawStrip(); }
 
 /* ---------- brand switcher ---------- */
 function brandButton() {
@@ -172,8 +174,77 @@ function drawRail() {
     h('a', { class: 'rail-logo', href: hrefOf(r.view === 'agency' ? 'agency' : 'brand', r.brand, r.view === 'agency' ? 'all-brands' : 'home'), 'aria-label': APP_NAME + ' home' }, svgNode(LOGO)),
     h('div', { class: 'rail-nav' }, areas.map(l => railLink(r, l))),
     agency.length ? h('span', { class: 'rail-sep', 'aria-hidden': 'true' }) : null,
-    agency.length ? h('div', { class: 'rail-nav agency', 'aria-label': 'Agency' }, agency.map(l => railLink(r, l, true))) : null,
+    agency.length ? h('div', { class: 'rail-nav agency', 'aria-label': 'Agency' }, agencyButton(r, agency)) : null,
     h('div', { class: 'rail-foot' }, bellButton(), meButton()));
+}
+
+/* The agency lines (All brands, Team, Money, Clients, Approvals) sit behind ONE labeled rail button: five bare
+   icons read as noise, and labels for all five did not fit the slim rail. The menu lists each with its name. */
+function agencyButton(r, lines) {
+  const on = lines.some(l => l.id === r.line);
+  const b = h('button', { type: 'button', class: 'rail-l' + (on ? ' on' : ''), 'aria-haspopup': 'menu', 'aria-expanded': 'false', 'aria-current': on ? 'page' : null }, ic('grid'), h('span', null, 'Agency'));
+  b.addEventListener('click', () => {
+    let pop = null;
+    const list = h('div', { class: 'menu-list', role: 'menu' }, h('div', { class: 'menu-h' }, 'Agency'),
+      lines.map(l => h('a', { class: 'menu-i', role: 'menuitem', href: lineHref(r, l), 'aria-current': l.id === r.line ? 'page' : null, onClick: () => pop && pop.close(false) }, ic(l.icon || 'grid'), h('span', null, l.label))));
+    pop = popover(b, list, { label: 'Agency', placement: 'bottom-start', sheetOnPhone: true, onClose: () => b.setAttribute('aria-expanded', 'false') });
+    b.setAttribute('aria-expanded', 'true');
+    list.querySelector('a')?.focus();
+  });
+  return b;
+}
+
+/* ---------- theme: a visible sun / moon in the top bar (the profile menu keeps its own) ---------- */
+const themeName = id => (id === 'system' ? 'System' : id === 'light' ? 'Light' : 'Dark');
+const themeIcon = id => (id === 'light' ? 'sun' : id === 'dark' ? 'moon' : 'grid');
+function themeButton() {
+  const pick = themePick();
+  const shown = pick === 'system' ? (themeNow() === 'dark' ? 'moon' : 'sun') : themeIcon(pick);
+  const b = h('button', { type: 'button', class: 'rbtn thm-btn', 'aria-haspopup': 'menu', 'aria-expanded': 'false', 'aria-label': 'Theme: ' + themeName(pick) }, ic(shown));
+  tooltip(b, 'Theme: ' + themeName(pick));
+  b.addEventListener('click', () => {
+    let pop = null;
+    const list = h('div', { class: 'menu-list', role: 'menu' }, h('div', { class: 'menu-h' }, 'Theme'), THEMES.map(t => {
+      const it = h('button', { type: 'button', class: 'menu-i', role: 'menuitemradio', 'aria-checked': String(themePick() === t.id) }, ic(themeIcon(t.id)), h('span', null, themeName(t.id)));
+      it.addEventListener('click', () => { setTheme(t.id); pop && pop.close(true); drawTop(); });
+      return it;
+    }));
+    pop = popover(b, list, { label: 'Theme', placement: 'bottom-end', sheetOnPhone: true, onClose: () => b.setAttribute('aria-expanded', 'false') });
+    b.setAttribute('aria-expanded', 'true');
+    list.querySelector('[aria-checked="true"]')?.focus();
+  });
+  return b;
+}
+
+/* ---------- the All brands MER strip (agency and team logins only; never a client) ----------
+   One read (metrics.allBrandsMer: the War Room's stored check-in for every brand). Each chip opens that brand. */
+let STRIP_T = 0;
+const merText = v => (v != null && isFinite(v) ? (+v).toFixed(2) + 'x' : 'No data');
+function drawStrip() {
+  if (!S.strip) return;
+  const ss = S.session || {};
+  if (ss.role === 'client' || !ss.me) { S.strip.hidden = true; swap(S.strip); return; }
+  const my = ++STRIP_T;
+  import('./metrics.js').then(M => M.allBrandsMer()).then(res => {
+    if (my !== STRIP_T) return;
+    if (!res || res.state !== 'ok') { S.strip.hidden = true; swap(S.strip); return; }
+    const r = parse(S.route);
+    const at = res.at ? new Date(res.at).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }) : null;
+    const chips = res.rows.map(x => {
+      const cur = r.view === 'brand' && !!ss.brand && ss.brand.id === x.id;
+      const slug = ((ss.brands || []).find(b => b.id === x.id) || {}).slug || x.id;
+      const a = h('a', { class: 'ms-i' + (x.status === 'under' ? ' under' : '') + (cur ? ' on' : ''), href: hrefOf('brand', slug, 'home'), 'aria-current': cur ? 'page' : null,
+        'aria-label': x.name + ': store MER ' + merText(x.mer) + (x.goal != null ? ', goal ' + merText(x.goal) : '') + (x.status === 'under' ? ', under goal' : '') },
+        h('span', { class: 'ms-n' }, x.name), h('b', { class: 'num' }, merText(x.mer)),
+        x.status === 'under' ? h('small', { class: 'ms-u' }, 'under') : null);
+      tooltip(a, [h('b', null, x.name), h('span', null, 'Store MER today ' + merText(x.mer)),
+        x.goal != null ? h('span', null, 'Goal ' + merText(x.goal)) : null,
+        x.sales != null ? h('span', null, 'Store sales ' + numText(x.sales, 'money') + ', ad spend ' + numText(x.spend, 'money')) : null].filter(Boolean));
+      return a;
+    });
+    swap(S.strip, h('span', { class: 'ms-h' }, 'Store MER today'), h('div', { class: 'ms-list', role: 'list', 'aria-label': 'Store MER today, every brand' }, chips.map(c => h('div', { role: 'listitem' }, c))), at ? h('span', { class: 'ms-at' }, 'As of ' + at) : null);
+    S.strip.hidden = false;
+  }).catch(() => { S.strip.hidden = true; });
 }
 
 /* ---------- the top bar ---------- */
@@ -205,8 +276,8 @@ function drawTop() {
   S.ctlRow = h('div', { class: 'ctlrow', role: 'group', 'aria-label': 'Page controls' });
   S.slot = h('div', { class: 'top-slot' }, S.head.actions || null);
   const desk = h('div', { class: 'top-desk' }, brandButton(), h('span', { class: 'tsep', 'aria-hidden': 'true' }), S.ctlRow, h('span', { class: 'sp' }),
-    syncChip(false), r.top ? null : modeSwitch(), S.slot);
-  const phoneRow = h('div', { class: 'top-phone' }, brandButton(), h('span', { class: 'sp' }), S.head.phoneAction || null, bellButton(), meButton());
+    syncChip(false), r.top ? null : modeSwitch(), themeButton(), S.slot);
+  const phoneRow = h('div', { class: 'top-phone' }, brandButton(), h('span', { class: 'sp' }), S.head.phoneAction || null, themeButton(), bellButton(), meButton());
   const chip = h('button', { type: 'button', class: 'pchip', 'aria-haspopup': 'dialog' }, ic('calendar'), h('span', { class: 'pc-t' }, 'Dates and attribution'), ic('chevron'));
   chip.addEventListener('click', () => phoneControls());
   S.chipText = chip.querySelector('.pc-t');
@@ -307,7 +378,7 @@ export function frame(route, { line, tab, controls = [] } = {}) {
   S.ctlIds = controls;
   S.head = {};
   import('./modes.js').then(M => { S.modeNow = () => M.modeFor((S.session || {}).brand); drawTop(); }).catch(() => {});
-  drawRail(); drawTabbar(); drawTop(); drawViewing();
+  drawRail(); drawTabbar(); drawTop(); drawViewing(); drawStrip();
   swap(S.body);
   const head = h('div', { class: 'phead-in' });
   swap(S.headEl, head);

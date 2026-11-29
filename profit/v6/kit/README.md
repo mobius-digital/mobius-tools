@@ -135,3 +135,146 @@ openFromAddress(key => openPanel(specFor(key)))   // on page load: ?panel=store_
 
 Right side on a desktop, bottom sheet on a phone that follows the finger (drag the handle down, or flick). Escape,
 Back, the close button and the scrim close it; focus is trapped and returns to where it came from.
+
+## Batch 1b foundation (Cole's batch 1 review, decided fixes 1 to 8)
+
+Everything below is exported from `kit.js` (and the grain helpers also from `metrics.js`). The section
+"Numbers, grain and the chart gallery" on `#/design` shows each part on the sample world.
+
+### One number rule (`number.js`, fix 1 and 2)
+
+Every number a person reads: hero, tiles, the metric panel, reports, tables, tooltips.
+
+```js
+numText(10714.38, 'money')   // '$10,714'   ($1,000 and up: no cents)
+numText(35.12, 'money')      // '$35.12'    (under $1,000: cents, full size; money_precise follows the same rule)
+numText(2.6875, 'ratio')     // '2.69x'     (always 2 decimals)
+numParts(2.69, 'ratio')      // { text: '2.69x', main: '2.69', suffix: 'x' }  (only a ratio's x may be smaller)
+bigNumber({ value, format, cur, size: 'hero' | 'panel' | 'tile' | 'stat', label, tone: 'muted' })
+heroNumber({ value, format, cur, label, live, sub })   // uses bigNumber; no underline in either theme
+```
+
+`bigNumber` puts the app gradient on the WHOLE number (sign, digits, decimals, x); the x is 70% size in the same
+color. Never split a number into a small cents or a small decimals part again (the metric panel's `leadNumber` in
+`pages/metric/index.js` still does: swap it for `bigNumber({ size: 'panel' })`). `dataTable` money cells and every
+Ember chart tooltip already use `numText`. Compact axis ticks keep `fmtValue(v, f, { compact: true })`.
+
+### Grain follows the range (`grain.js`, fix 4)
+
+```js
+grainFor(range, pick)       // { days, grain: 'hour'|'day'|'week'|'month', toggle: null | ['day','week'] | ['week','month'], default, label: 'by day' }
+                            // 1 day hour; 2-31 day; 32-120 day with Day/Week (Week first from 90); 121+ week with Week/Month (Month first over 300)
+compareRange(range)         // the same number of days just before: draw it at the same grain
+stepUnit(grain)             // 'day' | 'week' | 'month': the hero panel's arrows
+stepPoint(date, dir, grain, { weekStart })   // the bucket start one unit back (-1) or on (+1)
+bucketStart(date, grain, { weekStart })      // weekStart 1 = Monday (default), 0 = Sunday
+bucketize(points, grain, { from, to, weekStart })  // [{ key, from, to, days, full, value }] sums; a cut edge bucket has full false
+bucketRatio(num, den, grain, opts)           // MER per week = sum(sales) / sum(spend), never a mean of daily ratios
+bucketLabel(b, grain), bucketTick(b, grain), grainLabel(grain)
+grainToggle({ info: grainFor(...), onChange })   // the Day/Week or Week/Month switch, null when the range offers none
+```
+
+Put the grain in the chart subtitle (`range: 'Aug 31 to Nov 29 · ' + grainLabel(g.grain)`).
+
+### The chart a range asks for (`ember.js`, fix 5)
+
+```js
+grainChart({ grain, hours, lastWeek, mer, goal, breakEven, now, unit, series, compare, compareLabel, format, phone, width })
+  // grain 'hour' on a desktop: hourlyChart (dots); 'hour' on a phone (480px and under, or phone: true): bars by hour;
+  // any other grain: bars of bucketize() rows with the compare as a dashed step. -> { el, kind, unit, grain }
+dayTag('2026-11-28') // 'Sat, Nov 28': a closed day's legend name, the same on Home, the panel and Ads
+dotValue(maxHour)   // one dot from DOT_LADDER [10 ... 10000] so the tallest hour is 15-25 dots (nearest 20)
+```
+
+`hourlyChart` now picks its own dot with `dotValue` from the day's hours (pass `unit: dotValue(max)` when two views
+must agree; Home and the panel get the same answer from the same hours), keeps one plot height (more rows draw
+smaller dots), clips a taller compare line, and the legend always reads "1 dot = $50".
+
+### Hover and keys on every chart (fix 6)
+
+Every primitive is one tab stop with a hover AND keyboard tooltip of exact values: `hourlyChart`, `lineArea`,
+`barsChart`, `stepChart`, `histogram`, `multiLine` (Left / Right), `heatmap` and `matrix` (arrows by cell),
+`flowChart` (arrows walk the links), `splitBar` (Left / Right per part), `bullet` (focus or hover), `spark` when
+given `labels`. New options:
+
+```js
+lineArea({ series, compare, format, height, xLabels: 'all', yTicks: 2.5, tick: (p, i) => 'Mon', tipLabel: (p, i) => 'Monday, Nov 23',
+           marks: [{ value: 1.8, label: 'Break-even 1.80x', kind: 'be' }], compareLabel: 'Previous week' })
+           // x labels always (every point at 8 or fewer), 2 or 3 y ticks, the previous period DASHED: the Reports hero line
+barsChart({ series, compare: [values], compareLabel, marks, tick, tipLabel })
+spark(values, { labels: dates, format, ghost, ghostLabel, label })   // with labels it returns a .chwrap chart
+```
+
+### Chart gallery parts (`gallery.js`)
+
+```js
+stepChart({ series, compare, format, marks })
+histogram({ values | bins, binCount, format, unit: 'orders', median: true | number })   // Median mark; median(values)
+heatmap({ rows: [{ label, note, cells: [0..1 | null] }], cols, format: 'pct', rowHead })  // cohort retention, a real <table>
+matrix({ labels, values: [[n]], format: 'count' })                                       // channel overlap
+flowChart({ columns: [[{ id, label, value, thumb }]], links: [{ from, to, value }], columnLabels, valueLabel, view })
+                                                                                         // 2-3 columns, thumbnails, Chart / Table switch
+multiLine({ series: [{ label, points: [{ label, value }], strong }], format, xLabel })    // LTV by cohort
+cellBar({ value, max, format, tone: 'under' })                                           // table in-cell bar (the number printed)
+```
+
+### Empty chart, break-even, customize (fix 7)
+
+```js
+lastLoadedChart({ date, back: 7, load: async date => data, render: (data, date) => node, dayName: date => 'Nov 27' })
+findLastLoaded({ date, back, load, isEmpty })   // -> { date, data, tried } | null
+breakEven(brand, 'store_mer')          // metrics.js: the sale ladder's be (war.ladder.be), holdLine = ladder.hold
+breakEven(brand, 'new_customer_mer')   // be_new on the War Room row (ah /api/standing)
+```
+
+`goals.breakEvenFor` reads the same fields, so Home, the panel and Reports draw the line without a change (it read
+`war.war.thresholds.hold`, which the live read never carries; that is why Home said "No break-even set").
+Tile grid customize mode: one dashed outline on the tile, the grip, name, size and remove in a strip on top (never
+over the content's share button); a `.eb` or `.mcard` drawn inside a tile no longer draws a second box.
+
+### Tables (`table.js`)
+
+The name column is sticky with a scroll shadow once scrolled. New: `wrapNames: true` (names wrap to two lines, the
+full name in the kit tooltip; without it names truncate with the tooltip), `zeroFlag: 'purchases'` or
+`{ key | test(row), label: 'No sales' }` (muted row and a flag beside the name).
+
+### Shell
+
+- The five agency lines sit behind ONE labeled rail button, Agency, that opens their menu.
+- A visible theme button (sun or moon) in the top bar and on the phone row opens System / Light / Dark; the profile
+  menu keeps its own.
+- The All brands MER strip under the top bar for owner and team logins (never a client, hidden under 768px):
+  `metrics.allBrandsMer()` = one read of ah `/api/standing` (the War Room's stored check-in), today's store MER per
+  brand against its KPI, "under" when below, each chip opens that brand.
+
+### Batch 1b integration (shared fixes the page agents flagged)
+
+- `barsChart`: always 2 or 3 round y ticks, the top one at or above the larger of the series, the compare and the
+  marks; tick labels are drawn after the bars with a surface knockout (`.ch-ax-in`). `lit: -1` lights no bar (a closed
+  day); null or absent still lights the last. `compare` takes plain values or `{ value, label, partial }`, and the
+  tooltip names that bucket's own dates and "(partial)". `compareLoading: true` holds the legend slot ("Compare,
+  reading") while the earlier period is read.
+- Mark names (goal, break-even) in `lineArea` and `barsChart` sit at the LEFT end with text-anchor start (clear of the
+  last point or lit bar), and move about 12px apart when two land close (`spreadMarks`). `hourlyChart` does the same
+  for its goal and break-even.
+- `hourlyChart` prints every ratio through `numText(v, 'ratio')`: the right MER axis (1.00x), the mark names and the
+  legend ("MER goal 2.50x", "Break-even 1.50x"), the Running MER tooltip row.
+- `grainChart`: the phone hour branch names the day in its legend (`seriesLabel: o.dayLabel`) and lights no bar on a
+  closed day; the day / week / month branch turns bucketize rows in `compare` into per-bucket labels.
+- `spark(values, { goal, breakEven })`: a second hairline for break-even beside the goal.
+- `splitBar`: the tooltip share rounds to whole percents like the legend and the aria label.
+- Every `wireTip` chart (and the gallery's `wireMarks`) clamps the tooltip inside the chart box (no sideways scroll at
+  390) and reads on a touch TAP (pointerup with pointerType touch focuses the chart and shows the nearest point;
+  `touch-action: pan-y` keeps vertical scrolling).
+- `deltaChip`: under half a percent it prints "0%" with no arrow and no sign; a minus is U+2212, never a hyphen.
+- `goals.goalText`: ratio goals print 2 decimals ("MER goal 2.50x", "Goal ROAS 2.50x (no store goal set)").
+- `select` options may carry `face`, a shorter word for the closed button (the compare picker reads "vs prev period"
+  and "vs last year"); the top bar drops the date text under 1600px, and a custom range names its dates once.
+- Tables: the phone "Scroll for more" hint sits ABOVE the table, right aligned (it covered the total row).
+- CSS: a muted or empty `bigNumber` in light theme is plain ink (the light gradient rule outranked `.bn.muted`);
+  `.tbl.cmp td.num > *` stacks every child except `.c-gb`; heatmap cells start at 14% (never near white in light);
+  flow chart bands are darker; the flow chart Table view scrolls inside its own box; an error state wraps its button
+  under the text in a narrow card.
+- Metrics: `changes()` sets `capped` when the answer was cut (`_preview_cut`, `truncated` or `capped` on the
+  answer), so a cut list reads "Partial list"; `adSpend()` carries `partial: true` and `missing: [platform ids]` when
+  a connected platform's spend read failed (state stays 'ok' so no page breaks; read `missing` to say it).

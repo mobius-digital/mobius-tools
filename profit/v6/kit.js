@@ -21,6 +21,9 @@ export * from './kit/tiles.js';
 export * from './kit/panel.js';
 export * from './kit/share.js';
 export * from './kit/query.js';
+export * from './kit/number.js';
+export * from './kit/grain.js';
+export * from './kit/gallery.js';
 
 /* ---------- DOM helpers ---------- */
 const SVG_NS = 'http://www.w3.org/2000/svg';

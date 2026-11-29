@@ -38,6 +38,15 @@ export async function googleChanges(brand, win) {
   const r = await load(`/api/google/ads-changes?${qs(brand, win)}`, 'ah', { maxAge: age(win) });
   return { ...envelope(r, (r.data && r.data.changes) || [], src('google', 'Google Ads change history'), win, 'Google changes'), truncated: !!(r.data && r.data.truncated) };
 }
+/** Meta spend by hour today (ah /api/pacing): running totals today and the last 7 days' usual running total, in the
+    brand's time zone. Today only; a closed day has no Meta hourly read. -> envelope with { today, hour, cum, usual }. */
+export async function metaPacing(brand) {
+  const r = await load(`/api/pacing?act=${enc(brand.id)}`, 'ah', { maxAge: 5 * 60e3 });
+  const d = r.data || {};
+  const ok = Array.isArray(d.today_cum) && d.today_cum.length > 0;
+  const e = envelope(ok ? r : { error: r.error || { message: 'No Meta hours read for today yet' } }, [], src('meta', 'Meta spend by hour'), null, 'Meta hours');
+  return { ...e, asOf: d.pulled_at || e.asOf, today: d.today || null, hour: d.hour ?? null, cum: d.today_cum || [], usual: d.l7_cum || [] };
+}
 /** TikTok campaigns from TikTok's own report, when a brand has TikTok. */
 export async function tiktokCampaigns(brand, win) {
   const r = await load(`/api/tiktok/report?${qs(brand, win)}`, 'ah', { maxAge: age(win) });

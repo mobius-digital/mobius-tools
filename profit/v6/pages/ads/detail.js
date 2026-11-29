@@ -2,7 +2,7 @@
    ?panel=ad-<id> in the address, so a link or Back holds it. Tabs: Overview, Day by day, Orders.
    Numbers come from the metrics layer rows (adsTable, ads, adDays, ordersBehind). Nothing here writes. */
 
-import { h, svgNode, pill, statusDot, swap } from '../../kit.js';
+import { h, svgNode, pill, statusDot, swap, numText } from '../../kit.js';
 import { openPanel, notConnected, skeleton, errorState, empty } from '../../kit.js';
 import { adDays, ordersBehind } from '../../metrics.js';
 import { fmtValue, NONE } from '../../fmt.js';
@@ -11,7 +11,7 @@ import { modelLabel } from '../../sources.js';
 import { dailyChart, fitChart } from './chart.js';
 import { deliveryOf, roleOf, enoughData } from './model.js';
 
-const f = (v, k, cur) => (v == null ? NONE : fmtValue(v, k, { cur }));
+const f = (v, k, cur) => (v == null ? NONE : numText(v, k, { cur }));
 const logo = id => svgNode(sourceLogo(id, 12));
 const FORMAT = { video: 'Video', image: 'Static', carousel: 'Carousel' };
 
@@ -64,7 +64,7 @@ function overview(o, cur, model) {
   const nums = h('dl', { class: 'adp-grid' },
     stat('Spend', f(ad.spend, 'money', cur), 'meta'),
     stat('Credited sales', f(ad.revenue, 'money', cur), o.model === 'platform' ? 'meta' : 'triple_whale'),
-    stat('ROAS', f(ad.roas, 'ratio'), null, goal != null ? 'goal ' + goal + 'x' : null),
+    stat('ROAS', f(ad.roas, 'ratio'), null, goal != null ? 'goal ' + numText(goal, 'ratio') : null),
     stat('Cost per sale', f(ad.cpa, 'money_precise', cur), null, goalCost != null ? 'goal ' + f(goalCost, 'money', cur) : null),
     stat('Purchases', f(ad.purchases, 'count'), o.model === 'platform' ? 'meta' : 'triple_whale'),
     stat("Meta's purchases", f(ad.platformPurchases, 'count'), 'meta', ad.platformRevenue != null ? f(ad.platformRevenue, 'money', cur) : null));
