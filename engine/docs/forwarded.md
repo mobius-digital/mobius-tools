@@ -38,6 +38,8 @@ The to do list for the day the keys move to the engine. Each row is one forward 
 | GET | `/ah/api/klaviyo` | ah | account-health/worker/src/klaviyo.js | reads the email tool live with the brand's own key, which the engine does not hold |
 | GET | `/ah/api/leaks` | ah | account-health/worker/src/worker.js | reads ad platforms live and may call a model |
 | POST | `/ah/api/lookup` | ah | account-health/worker/src/lookups.js | reads the tracker and the ad platform live, may call a small model, and writes a usage row |
+| GET | `/ah/api/me/delivery` | ah | account-health/worker/src/automations.js | the notify choice is kept by the old worker |
+| PUT | `/ah/api/me/delivery` | ah | account-health/worker/src/automations.js | the notify choice is kept by the old worker |
 | GET | `/ah/api/meta/live` | ah | account-health/worker/src/worker.js | reads an ad platform live with a key the old worker holds |
 | GET | `/ah/api/mywork` | ah | account-health/worker/src/mywork.js | who is on the team, who is the owner and who runs each brand are lists kept in old code, and its cards come from the board, which needs signed links |
 | POST | `/ah/api/notices/done` | ah | account-health/worker/src/automations.js | a write that does more than rows: it can send a message to a client by chat or mail |

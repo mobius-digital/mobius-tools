@@ -8,15 +8,18 @@
  * Both say what changed since the previous check-in when there is one, and put what needs Cole first.
  * Buttons are link buttons with action_id `noop_open` (the only link id the Slack router acks): they open that brand on
  * the War Room, where Approve is the two-tap write. Nothing in Slack writes to Meta. */
-import { counted } from './standingimg.js';
+import { counted, kpiOfRec } from './standingimg.js';
+import { CALL_WORDS, isRaise } from '../../../engine/worker/src/numbers/ladder.js';
 const money = v => v == null ? 'n/a' : `$${Math.round(v).toLocaleString('en-US')}`;
 const k = v => v == null ? 'n/a' : Math.abs(v) >= 1000 ? `$${(v / 1000).toFixed(Math.abs(v) >= 10000 ? 0 : 1)}k` : `$${Math.round(v)}`;
 const x = v => v == null ? 'n/a' : `${(Math.round(v * 100) / 100).toFixed(2)}x`;
 const pct = (a, b) => b ? Math.round(a / b * 100) : 0;
-const W = { scale: 'Raise 50%', raise: 'Raise 25%', hold: 'Hold', cut: 'Cut 25%' };
-const ORDER = { cut: 0, scale: 1, hold: 2 };
+/* The call words come from the one ladder (numbers/ladder.js); 'double' is the 100% step (Cole 2026-11-28). */
+const W = CALL_WORDS;
+const ORDER = { cut: 0, double: 1, scale: 1, raise: 1, hold: 2 };
+const KX = rec => { const q = kpiOfRec(rec); return { v: q.v, label: q.per ? 'the KPI of each brand' : `${x(q.v)} KPI` }; };
 const DOT = v => v === 'good' ? '🟢' : v === 'warn' ? '🟡' : v === 'bad' ? '🔴' : '⚪';
-const COLOR = { scale: '#2EB67D', hold: '#ECB22E', cut: '#E01E5A', done: '#868686' };
+const COLOR = { double: '#2EB67D', scale: '#2EB67D', hold: '#ECB22E', cut: '#E01E5A', done: '#868686' };
 const tone = (v, kpi) => v == null || !kpi ? '' : v >= kpi ? 'good' : v >= kpi * 0.8 ? 'warn' : 'bad';
 const hourOf = slot => { const h = +String(slot || '').split('T')[1]; return isNaN(h) ? '' : h === 12 ? '12pm' : h === 0 ? '12am' : h < 12 ? `${h}am` : `${h - 12}pm`; };
 const dayName = slot => new Date(String(slot).split('T')[0] + 'T12:00:00Z').toLocaleDateString('en-US', { weekday: 'long', timeZone: 'UTC' });
@@ -60,18 +63,18 @@ function wcBlocks(rec, prev, link) {
   const md = t => ({ type: 'section', text: { type: 'mrkdwn', text: t } });
   const head = `${rec.dry ? 'Dry run' : `Happy ${dayName(rec.slot)}`}! 👋\nHere is where we stand on Black Friday weekend: _${rec.label}_`;
   const stats = [`*Weekend Sales: ${k(T.s)}*, which is _${pct(T.s, T.g)}% of the ${k(T.g)} goal${d ? ` / +${k(d.sales)} since ${d.label}` : ''}_`,
-    `*MER: ${x(T.mer)}* ${DOT(tone(T.mer, 2.5))}, _vs the 2.50x KPI${d && d.mer != null ? ` / ${x(d.mer)} since ${d.label}` : ''}_`,
+    `*MER: ${x(T.mer)}* ${DOT(tone(T.mer, KX(rec).v))}, _vs the ${KX(rec).label}${d && d.mer != null ? ` / ${x(d.mer)} since ${d.label}` : ''}_`,
     `*Ad Spend: ${k(T.p)}*${d ? `, _+${k(d.spend)} since ${d.label}_` : ''}`].join('\n\n');
   const blocks = [md(head), { type: 'divider' }, md(`*Weekend So Far:*\n\n${stats}`)];
   blocks.push({ type: 'divider' }, md(`*Needs Your Yes* ✅`));
   if (!N.length) blocks.push(md('_Nothing to approve. Every brand is on Hold._'));
-  for (const b of N) blocks.push({ type: 'section', text: { type: 'mrkdwn', text: `\`${b.name}\`\n> *${W[b.suggest.call]}:* ${money(b.meta.camp.daily)} to ${money(b.suggest.to)}/day\n> _${b.suggest.why || ''}_` },
-    accessory: apBtn(rec, b.act_id, (b.suggest.call === 'scale' || b.suggest.call === 'raise') ? 'primary' : 'danger') });
+  for (const b of N) blocks.push({ type: 'section', text: { type: 'mrkdwn', text: `\`${b.name}\`\n> *${W[b.suggest.call] || 'Hold'}:* ${money(b.meta.camp.daily)} to ${money(b.suggest.to)}/day\n> _${b.suggest.why || ''}_` },
+    accessory: apBtn(rec, b.act_id, isRaise(b.suggest.call) ? 'primary' : 'danger') });
   blocks.push({ type: 'divider' }, md('*Brands* 📊'));
   const field = b => {
     const s = b.so_far || {}, l6 = b.last6 || {}, m = b.meta || {}, g = b.suggest || {}, ap = (rec.approved || {})[b.act_id], dd = d && d.per[b.act_id];
     const call = ap ? `approved ${money(ap.to)}/day` : `${W[g.call] || 'Hold'}`;
-    const lines = [`\`${b.name}\` ${DOT(ap ? 'good' : (g.call === 'scale' || g.call === 'raise') ? 'good' : g.call === 'cut' ? 'bad' : 'warn')} ${call}`];
+    const lines = [`\`${b.name}\` ${DOT(ap ? 'good' : isRaise(g.call) ? 'good' : g.call === 'cut' ? 'bad' : 'warn')} ${call}`];
     if (b.no_sales) lines.push(`> *Spend:* ${k(s.spend)}`, '> _No Triple Whale store_');
     else lines.push(`> *Sales:* ${k(s.sales)} of ${k(b.goal)}${dd ? `, _+${k(dd.sales)}_` : ''}`, `> *MER:* ${x(s.mer)}, _${x(l6.mer)} last 6h_`);
     lines.push(`> *Budget:* ${m.camp && m.camp.daily ? `${money(m.camp.daily)}/day` : 'n/a'}${m.headroom != null ? `, _${k(m.headroom)} room_` : ''}`);
@@ -91,7 +94,7 @@ function boardBlocks(rec, prev, link) {
     { type: 'context', elements: [{ type: 'mrkdwn', text: `${rec.label.replace(/,? \d+(am|pm) CT$/, '')} · Black Friday weekend${rec.dry ? ' · dry run on today, each brand counts from its own sale start' : ''}${rec.next ? ` · next check-in ${rec.next}` : ''}` }] },
     { type: 'section', text: { type: 'mrkdwn', text: `*${k(T.s)}* of ${k(T.g)} weekend goal\n\`${bar(pct(T.s, T.g))}\`  *${pct(T.s, T.g)}%*` } },
     { type: 'section', fields: [
-      { type: 'mrkdwn', text: `*MER*\n${DOT(tone(T.mer, 2.5))} ${x(T.mer)} _vs 2.50x_` },
+      { type: 'mrkdwn', text: `*MER*\n${DOT(tone(T.mer, KX(rec).v))} ${x(T.mer)} _vs ${KX(rec).label}_` },
       { type: 'mrkdwn', text: `*Ad spend*\n${k(T.p)}` },
       { type: 'mrkdwn', text: `*Since ${d ? d.label : 'last check-in'}*\n${d ? `+${k(d.sales)} on +${k(d.spend)}${d.mer != null ? ` · ${x(d.mer)}` : ''}` : '_first check-in_'}` },
       { type: 'mrkdwn', text: `*Needs your yes*\n${N.length ? `${N.length} brand${N.length === 1 ? '' : 's'}` : 'Nothing'}` }] },
@@ -106,7 +109,7 @@ function boardBlocks(rec, prev, link) {
     fields.push({ type: 'mrkdwn', text: `*Budget*\n${m.camp && m.camp.daily ? `${money(m.camp.daily)}/day` : m.error ? 'Meta did not answer' : 'n/a'}` },
       { type: 'mrkdwn', text: `*Room under Meta's limit*\n${m.headroom != null ? money(m.headroom) : 'n/a'}` });
     const sec = { type: 'section', text: { type: 'mrkdwn', text: head } };
-    if (g.to && !ap) sec.accessory = apBtn(rec, b.act_id, (g.call === 'scale' || g.call === 'raise') ? 'primary' : 'danger');
+    if (g.to && !ap) sec.accessory = apBtn(rec, b.act_id, isRaise(g.call) ? 'primary' : 'danger');
     const why = `${g.why || ''}${g.note ? ` ${g.note}` : ''}`.trim();
     return { color: ap ? COLOR.done : COLOR[g.call] || COLOR.hold, blocks: [sec, { type: 'section', fields }, ...(why ? [{ type: 'context', elements: [{ type: 'mrkdwn', text: why }] }] : [])] };
   });
@@ -123,7 +126,7 @@ const H = t => ({ type: 'header', text: { type: 'plain_text', text: t, emoji: tr
 const DIV = { type: 'divider' };
 const CTX = t => ({ type: 'context', elements: [{ type: 'mrkdwn', text: t }] });
 const F = (label, value) => ({ type: 'mrkdwn', text: `*${label}*\n${value}` });
-const callDot = (b, ap) => ap ? '✅' : DOT(['scale','raise'].includes((b.suggest || {}).call) ? 'good' : (b.suggest || {}).call === 'cut' ? 'bad' : 'warn');
+const callDot = (b, ap) => ap ? '✅' : DOT(isRaise((b.suggest || {}).call) ? 'good' : (b.suggest || {}).call === 'cut' ? 'bad' : 'warn');
 const callText = (b, ap) => ap ? `Approved, ${money(ap.to)}/day` : `${W[(b.suggest || {}).call] || 'Hold'}${(b.suggest || {}).to ? ` to ${money(b.suggest.to)}/day` : ''}`;
 function topBlocks(rec, prev) {
   const T = totals(rec), d = since(rec, prev), N = needs(rec);
@@ -131,15 +134,15 @@ function topBlocks(rec, prev) {
     CTX(`${rec.label.replace(/,? \d+(am|pm) CT$/, '')} · Black Friday weekend${rec.dry ? ' · dry run on today, each brand counts from its own sale start' : ''}${rec.next ? ` · next check-in ${rec.next}` : ''}`),
     DIV, H('Weekend so far'),
     { type: 'section', fields: [F('Sales', `${k(T.s)}${d ? `  _+${k(d.sales)} since ${d.label}_` : ''}`), F('Of the goal', `${pct(T.s, T.g)}% of ${k(T.g)}`),
-      F('MER', `${DOT(tone(T.mer, 2.5))} ${x(T.mer)}  _KPI 2.50x_`), F('Ad spend', `${k(T.p)}${d ? `  _+${k(d.spend)}_` : ''}`)] },
+      F('MER', `${DOT(tone(T.mer, KX(rec).v))} ${x(T.mer)}  _${KX(rec).label}_`), F('Ad spend', `${k(T.p)}${d ? `  _+${k(d.spend)}_` : ''}`)] },
     { type: 'section', fields: [F('Needs your yes', N.length ? `${N.length} brand${N.length === 1 ? '' : 's'}` : 'Nothing'), F('On hold', `${rec.brands.length - N.length} brand${rec.brands.length - N.length === 1 ? '' : 's'}`)] }];
 }
 function needBlocks(rec, link) {
   const N = needs(rec);
   if (!N.length) return [DIV, H('Needs your yes'), CTX('Nothing to approve. Every brand is on Hold.')];
   return [DIV, H(`Needs your yes (${N.length})`), ...N.flatMap(b => [
-    { type: 'section', text: { type: 'mrkdwn', text: `${callDot(b)} *${b.name}*\n${W[b.suggest.call]}: ${money(b.meta.camp.daily)} to *${money(b.suggest.to)}*/day` },
-      accessory: apBtn(rec, b.act_id, (b.suggest.call === 'scale' || b.suggest.call === 'raise') ? 'primary' : 'danger') },
+    { type: 'section', text: { type: 'mrkdwn', text: `${callDot(b)} *${b.name}*\n${W[b.suggest.call] || 'Hold'}:${money(b.meta.camp.daily)} to *${money(b.suggest.to)}*/day` },
+      accessory: apBtn(rec, b.act_id, isRaise(b.suggest.call) ? 'primary' : 'danger') },
     ...(b.suggest.why ? [CTX(b.suggest.why)] : [])])];
 }
 const foot = (rec, link) => [DIV, CTX(`Sales and MER: ${salesSource(rec)} · Budgets: Meta · Nothing changes until you tap Approve · <${link()}|Open the War Room>`)];
@@ -179,7 +182,7 @@ function cBlocks(rec, prev, link) {
       : [F('Sales', `${k(s.sales)} of ${k(b.goal)}${dd ? `\n_+${k(dd.sales)} since ${d.label}_` : ''}`), F('MER', `${x(s.mer)} so far\n_${x(l6.mer)} last 6h · KPI ${x(b.kpi)}_`)];
     fields.push(F('Budget', m.camp && m.camp.daily ? `${money(m.camp.daily)}/day` : 'n/a'), F('Room under limit', m.headroom != null ? money(m.headroom) : 'n/a'));
     const sec = { type: 'section', text: { type: 'mrkdwn', text: `*${b.name}*\n${callText(b, ap)}` } };
-    if (g.to && !ap) sec.accessory = apBtn(rec, b.act_id, (g.call === 'scale' || g.call === 'raise') ? 'primary' : 'danger');
+    if (g.to && !ap) sec.accessory = apBtn(rec, b.act_id, isRaise(g.call) ? 'primary' : 'danger');
     return { color: ap ? COLOR.done : COLOR[g.call] || COLOR.hold, blocks: [sec, { type: 'section', fields }, ...(g.why ? [CTX(g.why)] : [])] };
   });
   return { blocks: [...topBlocks(rec, prev), DIV, H('Brands'), CTX('Green = scale, yellow = hold, red = cut. Approve here makes the change in Meta.')], attachments: [...attachments, { color: '#4C7AE6', blocks: foot(rec, link).slice(1) }] };
@@ -210,7 +213,7 @@ export function planLine(b) {
   const g = b.suggest || {}, d = b.meta && b.meta.camp ? b.meta.camp.daily : null;
   if (b.mode === 'plan' && b.sale) return `*What we are doing:* the Black Friday ads are loaded and ready. The sale starts ${new Date(b.sale.start + 'T12:00:00Z').toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric', timeZone: 'UTC' })}.`;
   if (b.no_sales) return `*What we are doing:* running the Black Friday ads at ${money(d)}/day. Sales numbers are not connected yet.`;
-  if (g.call === 'scale' || g.call === 'raise') return `*What we are doing:* sales are beating the goal, so we are raising the Black Friday budget from ${money(d)} to ${money(g.to)} a day.`;
+  if (isRaise(g.call)) return `*What we are doing:* sales are beating the goal, so we are raising the Black Friday budget from ${money(d)} to ${money(g.to)} a day.`;
   if (g.call === 'cut') return `*What we are doing:* returns are under goal right now, so we are pulling the budget back from ${money(d)} to ${money(g.to)} a day and moving it to the ads that sell.`;
   return `*What we are doing:* holding the budget at ${money(d)} a day and checking again next hour.`;
 }
@@ -253,7 +256,7 @@ export function clientCard(rec, act, style, prev, opt = {}) {
 /** The DM in a Block Kit style ('wc', 'board', 'a', 'b', 'c', 'd'), plus the plain `text` Slack shows in the notification. */
 export function standingCard(rec, prev, style, link, opt = {}) {
   const T = totals(rec), N = needs(rec);
-  const text = `Where we stand, ${rec.label}: ${k(T.s)} of ${k(T.g)} (${pct(T.s, T.g)}%), MER ${x(T.mer)}.${N.length ? ` ${N.length} to approve: ${N.map(b => `${b.name} ${W[b.suggest.call].toLowerCase()}`).join(', ')}.` : ' Nothing to approve.'}`;
+  const text = `Where we stand, ${rec.label}: ${k(T.s)} of ${k(T.g)} (${pct(T.s, T.g)}%), MER ${x(T.mer)}.${N.length ? ` ${N.length} to approve: ${N.map(b => `${b.name} ${(W[b.suggest.call] || 'Hold').toLowerCase()}`).join(', ')}.` : ' Nothing to approve.'}`;
   const f = { wc: wcBlocks, board: boardBlocks, a: aBlocks, b: bBlocks, c: cBlocks, d: (r, p, l) => dBlocks(r, p, l, opt.img) }[style] || boardBlocks;
   return { text, ...f(rec, prev, link) };
 }

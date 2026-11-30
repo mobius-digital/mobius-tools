@@ -1,7 +1,7 @@
 /* How each person hears about things (2026-11-26, Cole: "like a normal SaaS").
  *
  * Every notification lands in Locus (the bell, Home) for everyone, always. On top of that a person picks ONE preset
- * (Only urgent / Only urgent + morning brief / Everything that needs me) and the channels it may also use (Slack DM,
+ * (Only urgent / Only urgent + morning brief / Everything that needs me / Off) and the channels it may also use (Slack DM,
  * email, phone). The Customize list shows each type with its own Slack / email / phone cells: a preset fills them,
  * and editing one cell turns the state into "custom".
  *
@@ -23,6 +23,10 @@ export const NOTIFY_PRESETS = [
   { id: 'only_urgent', name: 'Only urgent', sub: 'Money at risk or something broken.' },
   { id: 'urgent_brief', name: 'Only urgent + morning brief', sub: 'The same, plus one short morning brief.' },
   { id: 'everything', name: 'Everything that needs me', sub: 'Every row in your bell, the moment it lands.' },
+  /* Off (2026-11-28): nothing is pushed to the person (no Slack DM, no email, no phone, no bridge DM); the bell and
+     Home still record every row. No type lists 'off', so its cells all read false; "Also send to" stays stored, so
+     picking a preset again brings the old channels back. */
+  { id: 'off', name: 'Off', sub: 'Nothing is sent to you. Your bell still keeps everything.' },
   { id: 'custom', name: 'Custom', sub: 'You changed one below. Pick a preset to reset.' },
 ];
 const PRESET_IDS = NOTIFY_PRESETS.map(p => p.id);
@@ -69,6 +73,7 @@ export const CLIENT_PRESETS = [
   { id: 'only_urgent', name: 'Only urgent', sub: 'Only when an approval is due soon.' },
   { id: 'urgent_brief', name: 'Only urgent + morning brief', sub: 'The same, plus your daily update and reports.' },
   { id: 'everything', name: 'Everything that needs me', sub: 'Every approval, reply and update from your team, as it comes in.' },
+  { id: 'off', name: 'Off', sub: 'Nothing is sent to you. Your bell still keeps everything.' },
   { id: 'custom', name: 'Custom', sub: 'You changed one below. Pick a preset to reset.' },
 ];
 const TYPE = Object.fromEntries(NOTIFY_TYPES.map(t => [t.id, t]));
@@ -162,6 +167,7 @@ export function wants(notify, typeId, channel) {
   if (channel === 'in_app') return true;
   if (channel === 'push') return false;
   if (!notify || !CHANNEL_IDS.includes(channel)) return false;
+  if (notify.preset === 'off') return false;
   return !!(notify.channels && notify.channels[channel]) && !!(notify.types && notify.types[typeId] && notify.types[typeId][channel]);
 }
 
@@ -198,6 +204,12 @@ export async function notifyOf(env, email, { client = false, owner = false, slac
   const raw = await savedNotify(env, email);
   if (raw) return cleanNotify(raw, cat, { client });
   return client ? { audience: 'client', ...defaultNotify(cat) } : defaultNotify(cat, { slackDm });
+}
+/** Did this person pick Off? Then nothing is pushed to them by any path, the bridge DM included (the bell still keeps it). */
+export async function personOff(env, email) {
+  if (!email) return false;
+  const raw = await savedNotify(env, email).catch(() => null);
+  return !!raw && raw.preset === 'off';
 }
 /** Save one person's notify (the row is made when missing; the old columns keep their defaults). */
 export async function saveNotify(env, email, n, at = new Date().toISOString()) {

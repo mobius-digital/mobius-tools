@@ -32,6 +32,7 @@
  * days, outside parked sections) across every live brand's Asana project, grouped by assignee. Open tasks are
  * cached 30 minutes per brand in `agencyOpen:<brand>`. Paused and test brands are skipped (Cole's rule, the
  * same list as command.js). */
+import { dayIn, TEAM_TZ } from '../../../engine/worker/src/platform/time.js';
 import { asanaAll, batchStats, rulesOf, getDoc } from './asana-brand.js';
 import { clientScope } from './brandguard.js';
 import { ROSTER, ensureActions } from './actions.js';
@@ -51,7 +52,7 @@ const safeJson = (s, fb) => { try { return s ? JSON.parse(s) : fb; } catch { ret
 const r2 = n => Math.round((Number(n) || 0) * 100) / 100;
 const lower = s => String(s || '').trim().toLowerCase();
 const norm = s => lower(s).replace(/[^a-z0-9]/g, '');
-const central = (d = new Date()) => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Chicago', year: 'numeric', month: '2-digit', day: '2-digit' }).format(d);
+const central = (d = new Date()) => dayIn(TEAM_TZ, d);
 const addDays = (ymd, n) => { const d = new Date(ymd + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
 const nextMonth = m => { const [y, mo] = m.split('-').map(Number); return mo === 12 ? `${y + 1}-01` : `${y}-${String(mo + 1).padStart(2, '0')}`; };
 const prevMonth = m => { const [y, mo] = m.split('-').map(Number); return mo === 1 ? `${y - 1}-12` : `${y}-${String(mo - 1).padStart(2, '0')}`; };

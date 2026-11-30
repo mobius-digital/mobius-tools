@@ -4,6 +4,7 @@
    what profit shows), the rules save, and the outside connections. Each row says why. */
 import * as s from './service.js';
 import { queries } from './queries.js';
+import { listGoals } from './goals.js';
 
 export const name = 'brands';
 export { queries };
@@ -61,6 +62,13 @@ export const routes = [
     handler: s.readRules,
     doc: 'The test and call rules of one brand, with its goal ROAS.',
     source: { old: 'pw', file: `${PW}/brand.js`, engine: 'new' } },
+
+  { method: 'GET', path: '/pw/api/goals',
+    access: ownBrand,
+    input: { query: { act: 'brand?', date: 'day?' } },
+    handler: listGoals,
+    doc: 'Every goal of one brand (or all), from the one goal resolver: sale plan, platform, brand, month plan, old list, not set. Each goal names where it came from.',
+    source: { old: 'pw', file: `${PW}/worker.js`, engine: 'new' } },
 
   forward('PUT', '/pw/api/brand/rules', `${PW}/brand.js`,
     'Save test and call rules for one brand. The old worker merges one name at a time.',

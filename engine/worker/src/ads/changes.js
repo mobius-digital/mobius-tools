@@ -2,6 +2,7 @@
 // from account-health/worker/src/worker.js (GET /api/activities, GET /api/ad-updates) and launch.js (launchList)
 import { fail } from '../platform/errors.js';
 import { safeJson } from '../platform/text.js';
+import { instantRange, TEAM_TZ } from '../platform/time.js';
 
 const WRITE_ID = /\b(mw_[0-9a-f]+)/;
 const writeIdOf = row => (String(row.note || '').match(WRITE_ID) || [])[1];
@@ -11,7 +12,9 @@ const DAY_MS = 864e5;
 /** GET /ah/api/activities: every change on the ad accounts, newest first. Each row is filed under its brand. */
 export async function listActivities(ctx, input) {
   const q = input.query;
-  const from = q.from || '2000-01-01', to = q.to || '2999-12-31T23:59:59';
+  /* One clock: days are the brand's own (the team's for all brands), turned into UTC instants for the change log. */
+  const tz = ctx.scope.brand ? ((await ctx.brands.one(ctx.scope.brand)) || {}).tz || TEAM_TZ : TEAM_TZ;
+  const { from, to } = instantRange(tz, q.from || '2000-01-01', q.to || '2999-12-31T23:59:59');
   const asked = Math.min(q.limit || 500, 2000);
   const limit = asked > 0 ? asked : 500;
   const rows = ctx.scope.brand

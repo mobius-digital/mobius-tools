@@ -7,6 +7,7 @@
 
 import { workers, token, SAMPLE, LS, LS5 } from './config.js';
 import { tryEngine, shadow } from './engine.js';
+import { windowOf, TEAM_TZ } from './clock.js';
 
 export { SAMPLE };
 
@@ -220,6 +221,21 @@ export async function setting(key, fallback) {
   return settingNow(key, fallback);
 }
 /** The same without waiting, from this person's own store only. For a first paint (the date range, a remembered tab). */
+/** One brand's goals from the one goal store (GET /api/goals, engine numbers/goals.js): { roas, cpa, mer, source }.
+    With a platform, the platform goal in the brand's main measure first, then the brand goal. Values are null when not
+    set or not read; `fallback` ({ roas, cpa }) fills a goal the store did not answer. Never throws (an abort does). */
+export async function goalsOf(ctx, { platform = null, date = null, fallback = null } = {}) {
+  const fb = fallback || {}, none = { roas: +fb.roas > 0 ? +fb.roas : null, cpa: +fb.cpa > 0 ? +fb.cpa : null, mer: null, source: fb.roas || fb.cpa ? 'brand row' : null };
+  if (!ctx || !ctx.brand || !ctx.api || ctx.sample) return none;
+  try {
+    const r = await ctx.api(`/api/goals?act=${encodeURIComponent(ctx.brand.id)}${date ? `&date=${encodeURIComponent(date)}` : ''}`, { signal: ctx.signal });
+    const g = r && Array.isArray(r.accounts) && r.accounts[0] ? r.accounts[0].goals : null;
+    if (!g) return none;
+    const p = platform && g[platform] ? g[platform] : null, v = x => (x && +x.value > 0 ? +x.value : null);
+    const roas = v(p ? p.roas : g.roas), cpa = v(p ? p.cpa : g.cpa);
+    return { roas: roas ?? none.roas, cpa: cpa ?? none.cpa, mer: v(g.mer), source: ((p ? p.roas : g.roas) || {}).source || none.source };
+  } catch (e) { if (e && e.name === 'AbortError') throw e; return none; }
+}
 export function settingNow(key, fallback) { const v = localAll()[key]; return v === undefined ? fallback : v; }
 
 /** await saveSetting('agency.morningHour', 6) saves where the setting lives. Throws ApiError when a worker says no.
@@ -246,7 +262,6 @@ export const RANGES = [
   { id: '90d', label: 'Last 90 days' },
   { id: 'custom', label: 'Custom' },
 ];
-const ymd = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
 const dayOf = str => new Date(str + 'T12:00:00');
 const short = str => dayOf(str).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
 /** "Nov 1 to 22", "Oct 25 to Nov 23", "Nov 22" */
@@ -259,18 +274,13 @@ export function datesLabel(from, to) {
 /** rangeOf({ preset, from, to }) : the saved choice as real dates, worked out now.
     Returns { preset, label, from, to, days, dates }. Whole days only: the "Last N days" presets end yesterday,
     Today is today, Yesterday is yesterday, and "This month" ends yesterday except on the 1st (today alone). label is the choice ("This month");
-    dates is the plain span ("Nov 1 to 23"). */
-export function rangeOf(saved, now = new Date()) {
+    dates is the plain span ("Nov 1 to 23").
+    The dates are worked out in `tz` (the brand's own zone on a brand page, the team's elsewhere) by the one clock
+    (clock.js, a copy of the engine's platform/time.js), never from the laptop's clock. */
+export function rangeOf(saved, now = new Date(), tz = TEAM_TZ) {
   const custom = !!(saved && saved.preset === 'custom' && saved.from && saved.to && saved.from <= saved.to);
   const preset = custom ? 'custom' : saved && RANGES.some(r => r.id === saved.preset && r.id !== 'custom') ? saved.preset : 'month';
-  const y = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1);
-  let from, to;
-  if (custom) { from = saved.from; to = saved.to; }
-  else if (preset === 'today') { from = to = ymd(now); }
-  else if (preset === 'yesterday') { from = to = ymd(y); }
-  else if (/^\d+d$/.test(preset)) { const n = parseInt(preset, 10); to = ymd(y); from = ymd(new Date(y.getFullYear(), y.getMonth(), y.getDate() - n + 1)); }
-  else if (preset === 'last-month') { from = ymd(new Date(now.getFullYear(), now.getMonth() - 1, 1)); to = ymd(new Date(now.getFullYear(), now.getMonth(), 0)); }
-  else { from = ymd(new Date(now.getFullYear(), now.getMonth(), 1)); to = now.getDate() > 1 ? ymd(y) : ymd(now); }
-  const days = Math.round((dayOf(to) - dayOf(from)) / 864e5) + 1;
-  return { preset, label: custom ? datesLabel(from, to) : RANGES.find(r => r.id === preset).label, from, to, days, dates: datesLabel(from, to) };
+  const w = windowOf(tz, custom ? { from: saved.from, to: saved.to } : preset, now);
+  return { preset, label: custom ? datesLabel(w.from, w.to) : RANGES.find(r => r.id === preset).label, from: w.from, to: w.to, days: w.days,
+    dates: datesLabel(w.from, w.to), tz: w.tz, partial: w.partial };
 }

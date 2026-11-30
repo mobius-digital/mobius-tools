@@ -10,7 +10,7 @@
      /api/hub/paid?platform=all&cmp=prev  profit worker   spend and Triple Whale credited sales per platform (and Amazon)
      /api/hub/paid?platform=meta|google|tiktok&cmp=prev   profit worker, only when one of that platform's tiles is on
      /api/overview?days=7&series=0        profit worker   the cost check (profit withheld when costs are broken)
-     ctx.setting brand:<id>.target_roas   account-health  goal ROAS and goal cost per customer, from the brand list (team only)
+     /api/goals?act&date                  profit worker   every goal of the brand from the one goal store, each with its source
      /api/buyer-list?act                  account-health  Meta calls waiting (team only): n_do, or the rows that ask for a yes or a no
      /api/season?act                      profit worker   dated phases for Coming up and the chart note
      /api/me/prefs                        account-health  this person's prefs; home_tiles is used once the server keeps it
@@ -143,7 +143,10 @@ export function prevWindow({ from, to }) {
 
 /* ---------- live data: shape the answers into the one object the page draws (the sample fixture has the same shape) ---------- */
 const STATUS = { locked: ['good', 'Ready'], draft: ['warn', 'Draft offer'], missing: ['warn', 'No offer yet'] };
-const PLATS = ['meta', 'google', 'tiktok', 'amazon', 'pinterest', 'email'];
+/* Every spend row of the one spend rule (engine numbers/spend.js) is drawn, Other and Extra included, so the rows under
+   By platform add up to the Whole store spend above them. */
+const PLATS = ['meta', 'google', 'tiktok', 'amazon', 'pinterest', 'other', 'extra', 'email'];
+const ROW_LABEL = { pinterest: 'Pinterest', other: 'Other tracked channels', extra: 'Extra ad costs' };
 const DAYKEYS = ['sales', 'spend', 'orders', 'new_orders', 'new_rev', 'ret_rev', 'gross_profit', 'email_rev'];
 
 /** A platform answer (/api/hub/paid?platform=meta|google|tiktok) as a tile feed: { series, prev, pending }. */
@@ -165,6 +168,11 @@ export function feedOf(r) {
   return { series, prev, pending: !!(b.cur && b.cur.attr_pending) };
 }
 
+/* The Home goal from the goal store's answer for one brand: MER and cost per sale, with where each came from. */
+export function goalOfSet(set) {
+  const m = set && set.mer, c = set && set.cpa;
+  return { mer: (m && m.value) || null, cac: (c && c.value) || null, mer_from: m && m.value ? m.source : null, cac_from: c && c.value ? c.source : null };
+}
 export function shape({ win, cl, prevCl, paid, ov, buy, season, goals, isClient, feeds, prefs }) {
   const rows = (cl.rows || []).filter(r => r.date >= win.from && r.date <= win.to);
   const acct = ((ov && (ov.accounts || ov.brands)) || []).find(a => a.act_id === (cl.account && cl.account.act_id)) || {};
@@ -195,7 +203,7 @@ export function shape({ win, cl, prevCl, paid, ov, buy, season, goals, isClient,
 
   const brand = ((paid && paid.brands) || [])[0];
   const prow = brand ? (brand.rows || []) : [];
-  const platforms = brand ? prow.filter(r => PLATS.includes(r.id)).map(r => ({ id: r.id, spend: r.spend ?? null, sales: r.revenue ?? null })) : null;
+  const platforms = brand ? prow.filter(r => PLATS.includes(r.id)).map(r => ({ id: r.id, spend: r.spend ?? null, sales: r.revenue ?? null, ...(ROW_LABEL[r.id] ? { label: ROW_LABEL[r.id] } : {}) })) : null;
   const amz = prow.find(r => r.id === 'amazon');
 
   /* Suggestions waiting on a yes or a no. The worker counts them itself (n_do). Without that, count the rows that
@@ -220,8 +228,9 @@ export function shape({ win, cl, prevCl, paid, ov, buy, season, goals, isClient,
       ? { sales: p.sales ?? null, spend: p.spend ?? null, month_sales: (p.month && p.month.sales) ?? null, month_spend: (p.month && p.month.spend) ?? null, days: p.days ?? null, days_in_month: p.days_in_month ?? null }
       : null,
     no_goal: win.preset === 'month' ? noGoal : null,
-    /* the brand's own goal first; the month plan (sales over spend) only when no goal ROAS is set */
-    goal: { mer: (goals && goals.roas) || planMer || null, cac: (goals && goals.cpa) || null },
+    /* The one goal store (GET /api/goals, the resolver in engine numbers/goals.js): the sale plan, then the brand goal,
+       then the month plan, each named. Without it (an old answer): the brand's goal, then the month plan. */
+    goal: goals && goals.set ? goalOfSet(goals.set) : { mer: (goals && goals.roas) || planMer || null, cac: (goals && goals.cpa) || null },
     days,
     feeds: {
       ...(feeds || {}),
@@ -400,7 +409,7 @@ function platformCard(data, ctx) {
   const mer = t.spend > 0 && ok(t.sales) ? t.sales / t.spend : null, mg = grade(mer, g.mer);
   const total = { total: true, spend: t.spend, sales: t.sales, roas: mer, paidRow: true, grade: mg && [mg[0] === 'bad' ? 'bad' : mg[0] === 'good' ? 'good' : 'warn', mg[1]], fillTone: '' };
   const bar = r => ok(r.roas) && g.mer ? h('span', { class: 'hm-g' + (r.total ? ' hm-total' : '') }, gauge({ value: r.roas, max: g.mer * 1.2, goal: g.mer, tone: r.fillTone, thin: true })) : '';
-  const name = r => r.total ? 'Whole store' : platformChip(r.id);
+  const name = r => r.total ? 'Whole store' : platformChip(r.id, { label: r.label });
   const spend = r => r.paidRow ? money(r.spend, { cur }) : h('span', { class: 'dim' }, 'no ad spend');
   const roasText = r => r.total ? (ok(r.roas) ? h('span', null, dl('MER', 'mer'), ' ' + x(r.roas)) : 'not tracked yet') : r.paidRow ? x(r.roas) : '';
   const stat = r => r.grade ? statusDot(r.grade[0], r.grade[1]) : '';
@@ -418,7 +427,7 @@ function platformCard(data, ctx) {
   }));
   const cell = (label, v) => h('span', null, h('small', null, label), h('b', null, v));
   const narrow = h('div', { class: 'hm-plats' }, [...rows, total].map(r => h('div', { class: r.total ? 'tot' : '' },
-    h('div', { class: 'top' }, r.total ? h('b', null, 'Whole store') : platformChip(r.id), stat(r) || null),
+    h('div', { class: 'top' }, r.total ? h('b', null, 'Whole store') : platformChip(r.id, { label: r.label }), stat(r) || null),
     h('div', { class: 'nums' }, cell('Spend', spend(r)), cell(r.total ? 'Sales' : 'Sales from its ads', money(r.sales, { cur })), cell(r.total ? 'MER' : 'ROAS', r.total ? x(r.roas) : r.paidRow ? x(r.roas) : h('span', { class: 'dim' }, 'none'))),
     bar(r) ? h('div', { class: r.total ? 'hm-total' : '' }, gauge({ value: r.roas, max: g.mer * 1.2, goal: g.mer, tone: r.fillTone, thin: true })) : null)));
   return card({ title: 'By platform', note: rangeWords(ctx, data.range), flush: true, action: link, class: 'hm-byp' },
@@ -543,17 +552,16 @@ export default {
     /* act is the brand id from the brands endpoint (brand_...). The dates come from the page head. */
     const id = encodeURIComponent(ctx.brand.id), win = { from: ctx.range.from, to: ctx.range.to, preset: ctx.range.preset }, sig = { signal: ctx.signal };
     const pw = prevWindow(win), isClient = ctx.isClient;
-    const goal = async name => { if (isClient) return null; const v = +(await ctx.setting('brand:' + ctx.brand.id + '.' + name, null)); return v > 0 ? v : null; };
     const plat = p => soft(ctx.api(`/api/hub/paid?platform=${p}&act=${id}&from=${win.from}&to=${win.to}&cmp=prev&model=lastPlatformClick`, sig)).then(feedOf);
     const want = new Set(feedsFor(savedTiles(ctx)));
-    const [cl, prevCl, paid, ov, buy, season, roas, cpa, prefs, meta, google, tiktok] = await Promise.all([
+    const [cl, prevCl, paid, ov, buy, season, gl, prefs, meta, google, tiktok] = await Promise.all([
       ctx.api(`/api/client?act=${id}&from=${win.from}&to=${win.to}`, sig),
       soft(ctx.api(`/api/client?act=${id}&from=${pw.from}&to=${pw.to}`, sig)),
       soft(ctx.api(`/api/hub/paid?platform=all&act=${id}&from=${win.from}&to=${win.to}&cmp=prev`, sig)),
       soft(ctx.api('/api/overview?days=7&cmp=none&series=0', sig)),
       isClient ? null : soft(ctx.api(`/api/buyer-list?act=${id}`, { worker: 'ah', ...sig })),
       soft(ctx.api(`/api/season?act=${id}`, sig)),
-      goal('target_roas'), goal('target_cpa'),
+      soft(ctx.api(`/api/goals?act=${id}&date=${win.to}`, sig)),
       soft(ctx.api('/api/me/prefs', { worker: 'ah', ...sig })),
       want.has('meta') ? plat('meta') : undefined, want.has('google') ? plat('google') : undefined, want.has('tiktok') ? plat('tiktok') : undefined,
     ]);
@@ -564,7 +572,8 @@ export default {
       await ctx.saveSetting('home.tiles', server);
       for (const k of feedsFor(server)) if (k !== 'store' && feeds[k] === undefined) feeds[k] = await plat(k);
     }
-    return shape({ win, cl, prevCl, paid, ov, buy, season, goals: { roas, cpa }, isClient, feeds, prefs });
+    const set = gl && Array.isArray(gl.accounts) && gl.accounts[0] ? gl.accounts[0].goals : null;
+    return shape({ win, cl, prevCl, paid, ov, buy, season, goals: set ? { set } : null, isClient, feeds, prefs });
   },
 
   render(el, data, ctx) {

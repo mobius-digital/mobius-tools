@@ -22,6 +22,7 @@
  * Shopify: no Shopify API (the Partner API included) can send a collaborator request. A person on the team sends it from
  * the Partner dashboard; Locus puts it on My day with the store address and the code, and the page says so plainly.
  */
+import { dayIn, TEAM_TZ } from '../../../engine/worker/src/platform/time.js';
 import { sendMail as sendMailAs, testRecipient } from './mail.js';
 /* Onboarding mail comes from the onboarding_email sender (Agency settings > Sending): Cole by default. */
 const sendMail = (env, to, subject, text) => sendMailAs(env, to, subject, text, { kind: 'onboarding_email' });
@@ -746,7 +747,7 @@ const SERVICES = [{ key: 'meta_ads', label: 'Meta ads' }, { key: 'google_ads', l
   { key: 'email', label: 'Email and SMS' }, { key: 'creative', label: 'Creative' }, { key: 'other', label: 'Other' }];
 const MEASURES = [{ key: 'cpa', label: 'Cost per sale' }, { key: 'cpnc', label: 'Cost per new customer' }, { key: 'roas', label: 'Return on ad spend' }, { key: 'cpl', label: 'Cost per lead' }];
 const extrasOn = async env => (await settingStr(env, 'onboardExtras')) !== 'off';
-const centralYmd = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Chicago', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+const centralYmd = () => dayIn(TEAM_TZ);
 
 function formOf(b, extras) {
   const svc = [...new Set((Array.isArray(b.services) ? b.services : []).filter(s => SERVICES.some(x => x.key === s)))];

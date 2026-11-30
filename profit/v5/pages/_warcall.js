@@ -179,8 +179,16 @@ function campSpendRev(c, pc, basis) {
 }
 
 /* ---------- the calls ---------- */
-export const CALL_WORD = { raise50: 'Raise 50%', raise25: 'Raise 25%', hold: 'Hold', cut: 'Cut 25%', putback: 'Put it back' };
-const PCT = { raise50: 0.5, raise25: 0.25, cut: -0.25 };
+export const CALL_WORD = { raise100: 'Raise 100%', raise50: 'Raise 50%', raise25: 'Raise 25%', hold: 'Hold', cut: 'Cut 25%', putback: 'Put it back' };
+const PCT = { raise100: 1, raise50: 0.5, raise25: 0.25, cut: -0.25 };
+const RAISES = new Set(['raise100', 'raise50', 'raise25']);
+/** The store rung from the check-in record (the one ladder, numbers/ladder.js, worked out on the server): the step a
+    campaign raise takes. Never typed here. null when the record does not call a raise. */
+export function storeStep(cur) {
+  const s = (cur && cur.suggest) || {}, p = +s.pct;
+  if (!(p > 0) || !['raise', 'scale', 'double'].includes(s.call)) return null;
+  return p >= 1 ? 'raise100' : p >= 0.5 ? 'raise50' : 'raise25';
+}
 /** The amount for a step: rounded to $5, never under $5. */
 export const stepTo = (daily, pct) => Math.max(MIN_BUDGET, Math.round(daily * (1 + pct) / 5) * 5);
 
@@ -251,7 +259,7 @@ export function ownCall(cw, goal, be) {
   const fx = v => v.toFixed(2) + 'x';
   const note = call => {
     if (!kRead) return '';
-    if ((call === 'raise50' || call === 'raise25') && K.roas < goal) return `This week ${fx(K.roas)} is under the goal ROAS: context only, the now decides.`;
+    if (RAISES.has(call) && K.roas < goal) return `This week ${fx(K.roas)} is under the goal ROAS: context only, the now decides.`;
     if (call === 'cut' && K.roas >= goal) return `This week ${fx(K.roas)} is over the goal ROAS: context only, the now decides.`;
     return '';
   };
@@ -362,7 +370,10 @@ export function brandCalls(o) {
       if (c.no_tw) { own.why = 'No Triple Whale sales on record this week, so its ROAS is not read: hold.'; own.early = false; }
       c.own = own.call; c.call = own.call; c.why = own.why; c.early = !!own.early; c.tie = !!own.tie;
       if (gate.light === 'green' && c.call === 'cut') { c.call = 'hold'; c.why = 'ROAS under break-even, but the store MER is over the goal: hold, it needs new ads.'; c.needs_ads = true; }
-      if (gate.light !== 'green' && (c.call === 'raise50' || c.call === 'raise25')) { c.call = 'hold'; c.why = 'Its own numbers would raise, but ' + gate.why.charAt(0).toLowerCase() + gate.why.slice(1); }
+      if (gate.light !== 'green' && RAISES.has(c.call)) { c.call = 'hold'; c.why = 'Its own numbers would raise, but ' + gate.why.charAt(0).toLowerCase() + gate.why.slice(1); }
+      /* the store rung sets the size of a campaign's raise (Cole 2026-11-28: 25% at 2.5x, 50% at 3.0x, 100% at 3.5x) */
+      const step = storeStep(cur);
+      if (RAISES.has(c.call) && step && step !== c.call) { c.call = step; c.why += ` The store is on the ${CALL_WORD[step].toLowerCase()} rung, so the step is ${CALL_WORD[step].toLowerCase()}.`; }
       /* the week note explains the campaign's own call, so it only shows when the gate left that call standing */
       if (own.note && !c.no_tw && c.call === own.call) c.notes.push(own.note);
     }
@@ -429,6 +440,8 @@ export function brandCalls(o) {
     }
     if (to === c.daily) { c.call = 'hold'; c.why = 'The step rounds to the same budget.'; continue; }
     c.move = { from: c.daily, to, pct: (to - c.daily) / c.daily };
+    /* over MAX_STEP (the 100% rung): Approve needs the "I mean this jump" tick, POST /api/standing/approve checks it again on the server; a campaign move sent through /api/meta/write is checked here only (metawrite.js marks every budget write big, a Black Friday freeze file) */
+    if (c.move.pct > MAX_STEP) { c.move.needs_confirm = true; c.notes.push('Over 50%: tick "I mean this jump" to approve it.'); }
   }
   if (cur.client_approve && !numbersOnly) camps.forEach(c => { if (c.move) c.notes.push('The client approves this in Slack.'); });
 

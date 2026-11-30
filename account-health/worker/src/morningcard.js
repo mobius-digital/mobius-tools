@@ -30,6 +30,7 @@
  * act} so any module finds today's card by channel in one read; `morningCardDone` = {date, acts, tries};
  * `slackIds` = {first name: {id, at}} (roster email -> users.lookupByEmail, else one users.list match). Switch:
  * settings.morningCard ('off' stops it and everything posts top-level again). */
+import { dayIn, TEAM_TZ } from '../../../engine/worker/src/platform/time.js';
 import { SKIP as PAUSED } from './moved.js';
 import { readToday, messageFor } from './todaypost.js';
 import { ensureActions, markDone, reminderMessage, ROSTER } from './actions.js';
@@ -64,13 +65,13 @@ const ago = n => (n <= 0 ? 'asked today' : n === 1 ? '1 day' : `${n} days`);
 const esc = s =>String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 const addDays = (ymd, n) => { const d = new Date(ymd + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
 const daysBetween = (a, b) => Math.round((Date.parse(b + 'T12:00:00Z') - Date.parse(a + 'T12:00:00Z')) / 864e5);
-const centralToday = () => new Date(new Date().toLocaleString('en-US', { timeZone: 'America/Chicago' })).toISOString().slice(0, 10);
+const centralToday = () => dayIn(TEAM_TZ);
 const dayOf = d => (d && d.centralDate ? d.centralDate() : centralToday());
 const dayLabel = ymd => new Date(ymd + 'T12:00:00Z').toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'UTC' }).replace(',', '');
 const sym = c => (!c || c === 'USD' ? '$' : c === 'GBP' ? '£' : c === 'EUR' ? '€' : c === 'CAD' ? 'CA$' : c === 'AUD' ? 'A$' : c + ' ');
 const money = (n, c) => sym(c) + Math.round(n).toLocaleString('en-US');
 const moneyK = (n, c) => Math.abs(n) >= 1000 ? `${sym(c)}${(n / 1000).toFixed(1)}K` : money(n, c);
-const hm = iso => { try { return new Date(iso).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', hour12: true, timeZone: 'America/Chicago' }).replace(/\s?[AP]M$/, ''); } catch { return ''; } };
+const hm = iso => { try { return new Date(iso).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', hour12: true, timeZone: TEAM_TZ }).replace(/\s?[AP]M$/, ''); } catch { return ''; } };
 
 async function getSetting(env, k) { const r = await env.DB.prepare(`SELECT value FROM settings WHERE key = ?1`).bind(k).first().catch(() => null); return r?.value ?? null; }
 async function putSetting(env, k, v) { await env.DB.prepare(`INSERT INTO settings (key, value) VALUES (?1, ?2) ON CONFLICT(key) DO UPDATE SET value = excluded.value`).bind(k, String(v)).run(); }

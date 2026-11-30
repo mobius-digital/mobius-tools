@@ -7,6 +7,7 @@
      GET /api/buyer-list?act=                                        account-health: today's calls from the ad rules, with the ads behind each
      GET /api/hub/creative?act=&from=&to=&model=lastPlatformClick    profit: the last 14 days of ads, for the "too early to judge" list */
 
+import { clockIn } from '../../clock.js';
 import { put } from '../../kit.js';
 import { h, card, button, segmented, gauge, table, empty, skeleton, money, num, sheet } from '../../kit.js';
 import { APP_NAME } from '../../config.js';
@@ -80,7 +81,7 @@ const sampleCall = (r, ctx) => ({ key: r.key, kind: r.kind, act_id: ctx.brand ? 
   campaign_id: r.campaign_id || null, suggested_budget: r.suggested_budget || null, budget: r.budget || null });
 async function load(ctx) {
   const act = encodeURIComponent(ctx.brand.id);
-  const to = new Date(Date.now() - 864e5).toISOString().slice(0, 10), from = addDays(to, -13);
+  const to = clockIn(ctx.brand.tz).yesterday, from = addDays(to, -13);   // the brand's own yesterday, not UTC's
   const [list, cr] = await Promise.all([
     ctx.api(`/api/buyer-list?act=${act}`, { worker: 'ah', signal: ctx.signal }),
     soft(ctx.api(`/api/hub/creative?act=${act}&from=${from}&to=${to}&model=lastPlatformClick`, { worker: 'profit', signal: ctx.signal })),

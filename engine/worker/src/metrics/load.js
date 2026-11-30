@@ -6,6 +6,10 @@ import { isEngineError } from '../platform/errors.js';
 import { swallowed } from '../platform/log.js';
 import { TW_METRICS } from './money.js';
 import { storeMode } from './storesource.js';
+import { sourceOf } from '../numbers/spend.js';
+
+/* The one spend rule's switch (numbers/spend.js, setting spendSource): 'platform' (default) or 'tracker'. */
+const settingOf = rows => (rows && rows[0] ? rows[0].value : null);
 
 const TW_ROWS_A_READ = 25000;
 const TW_MAX_PARTS = 6;
@@ -80,8 +84,9 @@ export async function loadShop(ctx, acts, from, to) {
 export async function loadDays(ctx, acts, from, to) {
   if (!acts.length) return { piv: {}, meta: {} };
   const tw = trackerReads(acts, from, to);
-  const out = await ctx.db.batch([...tw, ['metrics.metaSpendDays', { acts, from, to }]]);
-  return { piv: pivots(out.slice(0, tw.length).flat()), meta: metaByDate(out[tw.length]), shop: await loadShop(ctx, acts, from, to) };
+  const out = await ctx.db.batch([...tw, ['metrics.metaSpendDays', { acts, from, to }], ['platform.spendSource', { acts }]]);
+  return { piv: pivots(out.slice(0, tw.length).flat()), meta: metaByDate(out[tw.length]), spendSource: sourceOf(settingOf(out[tw.length + 1])),
+    shop: await loadShop(ctx, acts, from, to) };
 }
 
 /** Everything the day model needs for some brands over one window: loadDays plus each brand's cost rules
@@ -90,11 +95,13 @@ export async function loadRaw(ctx, acts, from, to, { attr = false } = {}) {
   if (!acts.length) return { piv: {}, meta: {}, rules: {}, exp: {}, attr: {}, shop: null };
   const p = { acts, from, to };
   const tw = trackerReads(acts, from, to);
-  const list = [...tw, ['metrics.metaSpendDays', p], ['metrics.costRulesOn', { acts }], ['metrics.expensesOf', { acts }]];
+  const list = [...tw, ['metrics.metaSpendDays', p], ['metrics.costRulesOn', { acts }], ['metrics.expensesOf', { acts }],
+    ['platform.spendSource', { acts }]];
   if (attr) list.push(['metrics.attrDays', p]);
   const out = await ctx.db.batch(list);
-  const [meta, rules, exp, attrRows] = out.slice(tw.length);
+  const [meta, rules, exp, setting, attrRows] = out.slice(tw.length);
   return { piv: pivots(out.slice(0, tw.length).flat()), meta: metaByDate(meta), rules: group(rules), exp: group(exp),
+    spendSource: sourceOf(settingOf(setting)),
     attr: group(attrRows || []), shop: await loadShop(ctx, acts, from, to) };
 }
 

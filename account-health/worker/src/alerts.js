@@ -21,6 +21,9 @@
  * The Strategist (registered in strategist.js with one import and two spreads): tools check_now, list_alerts,
  * ask_ledger; actions create_alert, pause_alert, delete_alert, schedule_task. Every action is an Apply card.
  * Locus: Reports > Dashboards > Alerts (profit/askextra.js), the Day check "Right now" card (profit/desk.js). */
+import { TEAM_TZ } from '../../../engine/worker/src/platform/time.js';
+import { spendDay } from '../../../engine/worker/src/numbers/spend.js';
+import { spendSourceNow } from './spendsrc.js';
 import { checkNow, brandNow, moneyOf } from './checknow.js';
 import { allowedChannels } from './askschedule.js';
 import { brandsFor } from './brandguard.js';
@@ -125,9 +128,9 @@ export function ruleText(r, brandName) {
 
 /* ---------------- evaluating ---------------- */
 async function periodData(env, d, acct, window) {
-  const today = d.localDate(acct.tz || 'America/Chicago'), end = d.addDays(today, -1), len = window === 'last7' ? 7 : 1;
+  const today = d.localDate(acct.tz || TEAM_TZ), end = d.addDays(today, -1), len = window === 'last7' ? 7 : 1;
   const start = d.addDays(end, -(len - 1)), bStart = d.addDays(start, -28), bEnd = d.addDays(start, -1);
-  const M = ['netSales', 'totalSales', 'totalNetTaxes', 'totalOrders', 'newCustomersOrders', 'blendedAds'];
+  const M = ['netSales', 'totalSales', 'totalNetTaxes', 'totalOrders', 'newCustomersOrders', 'blendedAds', 'fb_ads_spend'];
   const { results } = await env.DB.prepare(`SELECT date, metric, value FROM tw_daily WHERE act_id = ?1 AND date >= ?2 AND date <= ?3 AND metric IN (${M.map((_, i) => `?${i + 4}`).join(',')})`)
     .bind(acct.act_id, bStart, end, ...M).all().catch(() => ({ results: [] }));
   const by = {};
@@ -140,7 +143,7 @@ async function periodData(env, d, acct, window) {
     const o = { days: 0, revenue: 0, orders: 0, new_customers: 0, spend: 0, meta_spend: 0, imps: 0, attr: 0, attrDays: 0, metaDays: 0 };
     for (let x = from; x <= to; x = d.addDays(x, 1)) {
       const t = by[x], sales = t ? (t.netSales ?? t.totalSales) : null;
-      if (sales != null) { o.days++; o.revenue += sales - (t.totalNetTaxes || 0); o.orders += t.totalOrders || 0; o.new_customers += t.newCustomersOrders || 0; o.spend += t.blendedAds ?? (meta[x]?.s || 0); }
+      if (sales != null) { o.days++; o.revenue += sales - (t.totalNetTaxes || 0); o.orders += t.totalOrders || 0; o.new_customers += t.newCustomersOrders || 0; o.spend += spendDay({ tracker_blended: t.blendedAds, meta_tracker: t.fb_ads_spend, meta_sync: meta[x] ? meta[x].s : null }, { source: spendSourceNow() }).total ?? 0; }   // the one spend rule
       if (meta[x]) { o.metaDays++; o.meta_spend += meta[x].s || 0; o.imps += meta[x].i || 0; }
       if (tw[x]) { o.attrDays++; o.attr += tw[x].rev || 0; }
     }
@@ -155,7 +158,7 @@ async function periodData(env, d, acct, window) {
 }
 
 function goalFor(d, acct, metric, days, share) {
-  const ym = d.localDate(acct.tz || 'America/Chicago').slice(0, 7);
+  const ym = d.localDate(acct.tz || TEAM_TZ).slice(0, 7);
   const g = d.goalsFor ? d.goalsFor(acct, ym) : null;
   const dim = d.daysInMonth ? d.daysInMonth(ym + '-01') : 30;
   if (metric === 'revenue' && g?.sales) return g.sales / dim * days * share;

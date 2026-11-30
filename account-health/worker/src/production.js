@@ -15,6 +15,7 @@
  * Production v2 (2026-10-14, prodwork.js): the card's sheet (brief, notes, files), approve / ask for changes, the
  * client's own Production (GET /api/production for a client = Needs you + Coming up), the Asana mirror switch.
  */
+import { dayIn, TEAM_TZ } from '../../../engine/worker/src/platform/time.js';
 import { boardOf, ensureBoard, readDoc, moveTaskTo, sectionFits } from './asana-brand.js';
 import { makeBrief, asanaUserFor } from './meetings.js';
 import { ROSTER } from './actions.js';
@@ -41,7 +42,7 @@ const LIVE_SHOWN = 12;
 const safe = (s, d) => { try { return s == null ? d : JSON.parse(s); } catch { return d; } };
 const clean = (s, n) => String(s ?? '').replace(/\s+/g, ' ').trim().slice(0, n);
 const sEsc = s => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-const centralToday = () => new Date(new Date().toLocaleString('en-US', { timeZone: 'America/Chicago' })).toISOString().slice(0, 10);
+const centralToday = () => dayIn(TEAM_TZ);
 const nameOfEmail = e => ROSTER.find(r => r.email && r.email === String(e || '').toLowerCase())?.name || String(e || 'Someone').split('@')[0];
 
 /* What kind of ad the card is, for the format chip. A display label read from the title and brief; nothing routes on it. */

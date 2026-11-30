@@ -16,6 +16,7 @@
    the other platforms show the day so far against their usual whole day. */
 
 import { put } from '../../kit.js';
+import { goalsOf } from '../../data.js';
 import { h, em, svgNode, card, kpi, kpis, tiles, table, gauge, lineChart, legend, statusDot, platformChip, sheet, button, empty, skeleton, money, num, x, addStyles } from '../../kit.js';
 import { icon, PLATFORM_NAME } from '../../icons.js';
 import { def, headRow } from './_ads.js';
@@ -78,8 +79,8 @@ async function load(ctx) {
   const L = war && war.live && !war.live.error ? war.live : null;
   const today = (pace && pace.today) || (L && L.date) || (war && war.today) || ymd(new Date());
   const paid = (from, to) => get(`/api/hub/paid?platform=all&act=${act}&from=${from}&to=${to}&cmp=none`);
-  /* the goal ROAS lives on the account-health brand row (the brand in the switcher carries only id and name) */
-  const goalRoas = ctx.isClient ? null : ctx.setting('brand:' + ctx.brand.id + '.target_roas', null);
+  /* the goal ROAS from the one goal store (GET /api/goals); the old brand row setting only when it does not answer */
+  const goalRoas = ctx.isClient ? null : ctx.setting('brand:' + ctx.brand.id + '.target_roas', null).then(fb => goalsOf(ctx, { fallback: { roas: fb } })).then(g => g.roas);
   const [td, wk, goal] = await Promise.all([paid(today, today), paid(addDays(today, -7), addDays(today, -1)), goalRoas]);
   const tb = td && td.brands && td.brands[0], wb = wk && wk.brands && wk.brands[0];
   const st = live && live.brands && live.brands[0];

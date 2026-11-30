@@ -26,6 +26,7 @@
  * Central day per brand (settings `movedDone` = {date, acts}). Global switch: settings `movedPost`
  * ('off' stops it; on by default), editable in Locus Settings > Briefs and Slack.
  * Preview without posting: GET /api/moved-preview (admin), with each brand's verdict. */
+import { TEAM_TZ } from '../../../engine/worker/src/platform/time.js';
 import { marketLine, metaDay, chatterFor } from './market.js';
 import { liveOn } from './calendar.js';
 import { fyi } from './lane.js';
@@ -84,7 +85,7 @@ const isBad = r => r.verdict === 'bad' || r.verdict === 'vbad';
 export async function movedAll(env, d) {
   const accts = (await d.listAccounts(env, true)).filter(a => a.slack_channel && !SKIP.test(a.name || ''));
   if (!accts.length) return [];
-  const ys = Object.fromEntries(accts.map(a => [a.act_id, d.addDays(d.localDate(a.tz || 'America/Chicago'), -1)]));
+  const ys = Object.fromEntries(accts.map(a => [a.act_id, d.addDays(d.localDate(a.tz || TEAM_TZ), -1)]));
   const days = Object.values(ys).sort();
   const from = d.addDays(days[0], -56), to = days[days.length - 1];
   const inl = (n, s) => Array.from({ length: n }, (_, i) => `?${i + s}`).join(',');
@@ -99,7 +100,7 @@ export async function movedAll(env, d) {
   const synced = {}; for (const r of syn || []) if (r.date === ys[r.act_id]) synced[r.act_id] = r.synced_at;
   return accts.map(a => {
     const y = ys[a.act_id], s = synced[a.act_id];
-    const fresh = !!s && d.localDate(a.tz || 'America/Chicago', new Date(String(s).replace(' ', 'T') + (/Z$|[+-]\d\d:?\d\d$/.test(s) ? '' : 'Z'))) > y;
+    const fresh = !!s && d.localDate(a.tz || TEAM_TZ, new Date(String(s).replace(' ', 'T') + (/Z$|[+-]\d\d:?\d\d$/.test(s) ? '' : 'Z'))) > y;
     return { a, date: y, fresh, ...movesFor(a, piv[a.act_id] || {}, y, d.addDays) };
   });
 }

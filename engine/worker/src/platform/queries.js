@@ -20,6 +20,27 @@ export const queries = {
           AND (:active = 0 OR active = 1) ORDER BY name` },
   brandOne: { scope: 'brands',
     sql: `SELECT * FROM brand_accounts WHERE {{brands:act_id}} AND act_id = :id` },
+  /* The one spend rule's switch (numbers/spend.js), read with the brand's rows. A setting has no brand, so the read is
+     tied to the brands asked: a client may read it for its own brand and nothing else comes back. */
+  spendSource: { scope: 'brands',
+    sql: `SELECT value FROM settings WHERE key = 'spendSource'
+          AND EXISTS (SELECT 1 FROM brand_accounts WHERE {{brands:act_id}} AND act_id IN (:acts))` },
+  /* The Meta sync at account level and the extra ad costs, for the spend loader (platform/spend.js). */
+  metaSpendDays: { scope: 'brands',
+    sql: `SELECT c.brand_id AS act_id, d.date AS date, SUM(d.spend) AS spend FROM daily_insights d
+          JOIN (SELECT DISTINCT brand_id, external_id FROM connections WHERE kind = 'meta') c ON c.external_id = d.act_id
+          WHERE {{brands:c.brand_id}} AND c.brand_id IN (:acts) AND d.date BETWEEN :from AND :to GROUP BY c.brand_id, d.date` },
+  adExpenses: { scope: 'brands',
+    sql: `SELECT * FROM p_expense WHERE {{brands:act_id}} AND act_id IN (:acts) AND is_ad_spend = 1 ORDER BY id` },
+  /* The rows the one goal resolver reads (platform/goals.js). */
+  goalDocs: { scope: 'brands',
+    sql: `SELECT act_id, data_json, updated_at, updated_by FROM p_br_doc WHERE {{brands:act_id}} AND act_id IN (:acts) AND line_id = '' AND key = 'rules'` },
+  saleAnswers: { scope: 'brands',
+    sql: `SELECT act_id, key, value, updated_at FROM p_season_answer WHERE {{brands:act_id}} AND act_id IN (:acts) AND season = :season
+          AND key IN ('goals', 'war')` },
+  salePhases: { scope: 'brands',
+    sql: `SELECT act_id, key, start, "end", status FROM p_season_phase WHERE {{brands:act_id}} AND act_id IN (:acts) AND season = :season
+          AND key IN ('access', 'bf', 'planb', 'cm')` },
 };
 
 /* Tables a route row may name in access.own: the brand column, then the id columns that may be asked.

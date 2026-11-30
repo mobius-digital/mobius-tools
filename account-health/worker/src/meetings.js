@@ -51,6 +51,7 @@
  * meetingPulled:<id> = [{text, id}] so a second pull never suggests the same task twice. The meeting's own status is
  * not touched (GET /api/meetings is answered by the engine too; its states stay the same).
  */
+import { dayIn, TEAM_TZ } from '../../../engine/worker/src/platform/time.js';
 import { addAction, markDone, openItems as openActionItems, ROSTER, AREAS, AREA_RULE } from './actions.js';
 import { briefFor, ensureBoard, moveTaskTo, sectionFits } from './asana-brand.js';
 import { nextNumber } from './ideas.js';
@@ -545,7 +546,7 @@ export async function openItems(env, d) { return openActionItems(env, d); }
 const mondayOf = ymd => { const d = new Date(ymd + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() - ((d.getUTCDay() + 6) % 7)); return d.toISOString().slice(0, 10); };
 export async function mondayScreen(env, d) {
   const brands = await d.listBrands(env);
-  const today = new Date(new Date().toLocaleString('en-US', { timeZone: 'America/Chicago' })).toISOString().slice(0, 10);
+  const today = dayIn(TEAM_TZ);
   const monday = mondayOf(today);
   const open = await openItems(env, d).catch(() => []);
   const theme = safe(await getSetting(env, 'mondayTheme'), null);
@@ -691,7 +692,7 @@ export async function handleMeetings(request, env, url, path, json, d) {
       const { results } = await env.DB.prepare(`SELECT id, title, date, at, duration, kind, status, error, cost, confirmed_by, confirmed_at, chars, attendees_json, notes_json, result_json FROM p_meeting WHERE date >= ?1 ORDER BY at DESC LIMIT 100`).bind(ymd(Date.now() - 60 * 864e5)).all();
       const meetings = (results || []).map(callRow);
       const open = url.searchParams.get('open') === '0' ? [] : await openItems(env, d).catch(() => []);
-      const today = new Date(new Date().toLocaleString('en-US', { timeZone: 'America/Chicago' })).toISOString().slice(0, 10);
+      const today = dayIn(TEAM_TZ);
       const brands = await d.listBrands(env);
       return json({ meetings, open, today, monday: mondayOf(today), brands: brands.map(b => ({ act_id: b.act_id, name: b.name })), webhook: `${new URL(request.url).origin}/fireflies/webhook`, connected: !!env.FIREFLIES_API_KEY, since: await getSetting(env, 'meetingsSince') });
     }
@@ -709,7 +710,7 @@ export async function handleMeetings(request, env, url, path, json, d) {
     }
     if (path === '/api/meetings/add') return json(await addItem(env, d, body, who));
     if (path === '/api/meetings/theme') {
-      const today = new Date(new Date().toLocaleString('en-US', { timeZone: 'America/Chicago' })).toISOString().slice(0, 10);
+      const today = dayIn(TEAM_TZ);
       await putSetting(env, 'mondayTheme', JSON.stringify({ date: mondayOf(today), text: clean(body.text, 600), by: who }));
       return json({ ok: true });
     }

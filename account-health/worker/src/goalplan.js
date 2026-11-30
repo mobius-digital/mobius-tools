@@ -7,28 +7,17 @@
    The same rule lives in profit/worker/src/worker.js and engine/worker/src/metrics/series.js; goalsFor in each worker
    takes default's numbers for a month default covers, so planned and the goal shown come from the same place.
    `g` = the parsed goals_json object (or its JSON string). Pure. */
-export const DEFAULT_LAST_MONTH = '2026-11';
+import { DEFAULT_LAST_MONTH, defaultCovers as coversOf, monthPlanned as plannedOf } from '../../../engine/worker/src/numbers/goals.js';
+export { DEFAULT_LAST_MONTH };
 
 const parse = g => {
   if (typeof g === 'string') { try { return JSON.parse(g); } catch { return null; } }
   return g;
 };
 
-export function defaultCovers(g, ym) {
-  g = parse(g);
-  if (!g || typeof g !== 'object' || !(ym <= DEFAULT_LAST_MONTH)) return false;
-  const d = g.default;
-  if (!(d && typeof d === 'object' && d.sales != null)) return false;
-  return !Object.keys(g).some(k => /^\d{4}-\d{2}$/.test(k) && k > ym);
-}
-
-export function monthPlanned(g, ym) {
-  g = parse(g);
-  if (!g || typeof g !== 'object') return false;
-  const own = g[ym];
-  if (own && typeof own === 'object' && own.sales != null) return true;
-  return defaultCovers(g, ym);
-}
+/* The rule lives once, in the one goal resolver (engine/worker/src/numbers/goals.js); this file reads the JSON text too. */
+export const defaultCovers = (g, ym) => coversOf(parse(g), ym);
+export const monthPlanned = (g, ym) => plannedOf(parse(g), ym);
 
 /* Mutates `goals` before a write for `month` (a "YYYY-MM" key or "default"): when default is what plans
    DEFAULT_LAST_MONTH, that goal moves into the month's own key first, so the write cannot unplan it or change its

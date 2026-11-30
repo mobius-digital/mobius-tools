@@ -49,23 +49,5 @@ export const queries = {
   noticesMine: { scope: 'none', why: MINE,
     sql: `SELECT * FROM p_notice WHERE person_id = :email ORDER BY created_at DESC LIMIT 200` },
 
-  /* how things reach me */
-  autosLive: { scope: 'brands',
-    sql: `SELECT * FROM p_automation WHERE state != 'draft' AND ({{brands:brand_id}} OR brand_id = 'all' OR owner_person = :email)
-          ORDER BY created_at` },
-  deliveryMine: { scope: 'none', why: MINE, sql: `SELECT * FROM p_person_delivery WHERE person_id = :email` },
-  subsMine: { scope: 'none', why: MINE, sql: `SELECT * FROM p_automation_sub WHERE person_id = :email` },
-  deliverySave: { scope: 'none', write: true, why: MINE,
-    sql: `INSERT INTO p_person_delivery (person_id, org_id, tz, read_hour, read_days, quiet_from, quiet_to, break_quiet_json, mode, ways_json, updated_at)
-          VALUES (:email, :org, :tz, :read_hour, :read_days, :quiet_from, :quiet_to, :break_quiet, :mode, :ways, :now)
-          ON CONFLICT(person_id) DO UPDATE SET tz = excluded.tz, read_hour = excluded.read_hour, read_days = excluded.read_days,
-          quiet_from = excluded.quiet_from, quiet_to = excluded.quiet_to, break_quiet_json = excluded.break_quiet_json,
-          mode = excluded.mode, ways_json = excluded.ways_json, updated_at = excluded.updated_at` },
-  subSave: { scope: 'none', write: true, why: MINE,
-    sql: `INSERT INTO p_automation_sub (automation_id, person_id, mode, ways_json, at_hour, updated_at)
-          VALUES (:automation_id, :email, :mode, :ways, :at_hour, :now)
-          ON CONFLICT(automation_id, person_id) DO UPDATE SET mode = excluded.mode, ways_json = excluded.ways_json,
-          at_hour = excluded.at_hour, updated_at = excluded.updated_at` },
-  subDrop: { scope: 'none', write: true, why: MINE,
-    sql: `DELETE FROM p_automation_sub WHERE automation_id = :automation_id AND person_id = :email` },
+  /* how things reach me: GET and PUT /api/me/delivery are forwarded (routes.js), so no statement here */
 };

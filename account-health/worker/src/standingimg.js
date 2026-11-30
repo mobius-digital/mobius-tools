@@ -7,6 +7,7 @@
  *   toPng(svg)               PNG bytes (Inter from jsDelivr, pinned, fetched once per isolate) */
 import { Resvg, initWasm } from './vendor/resvg.mjs';
 import resvgWasm from './vendor/resvg_bg.wasm';
+import { LADDER_DEFAULT } from '../../../engine/worker/src/numbers/ladder.js';
 
 const FONTS = ['https://cdn.jsdelivr.net/gh/rsms/inter@v3.19/docs/font-files/Inter-Regular.otf',
   'https://cdn.jsdelivr.net/gh/rsms/inter@v3.19/docs/font-files/Inter-Bold.otf'];
@@ -35,14 +36,17 @@ const x = v => v == null ? 'n/a' : v >= 10 ? `${v.toFixed(1)}x` : `${v.toFixed(2
 const T = (px, py, s, o = {}) => `<text x="${px}" y="${py}" font-family="Inter" font-size="${o.size || 16}" font-weight="${o.bold ? 700 : 400}" fill="${o.fill || C.text}"${o.anchor ? ` text-anchor="${o.anchor}"` : ''}${o.ls ? ` letter-spacing="${o.ls}"` : ''}>${esc(s)}</text>`;
 const R = (px, py, w, h, fill, r = 0) => `<rect x="${px}" y="${py}" width="${Math.max(0, w)}" height="${h}" rx="${r}" fill="${fill}"${fill === C.card ? ` stroke="${C.line}" stroke-width="1.5"` : ''}/>`;
 const tone = (v, kpi) => v == null || !kpi ? C.dim : v >= kpi ? C.green : v >= kpi * 0.8 ? C.yellow : C.red;
-const CALL = { scale: ['RAISE 50%', C.green], raise: ['RAISE 25%', C.green], hold: ['HOLD', C.yellow], cut: ['CUT 25%', C.red] };
+const CALL = { double: ['RAISE 100%', C.green], scale: ['RAISE 50%', C.green], raise: ['RAISE 25%', C.green], hold: ['HOLD', C.yellow], cut: ['CUT 25%', C.red] };
 const hourOf = slot => { const h = +String(slot || '').split('T')[1]; return isNaN(h) ? '' : h === 12 ? '12pm' : h === 0 ? '12am' : h < 12 ? `${h}am` : `${h - 12}pm`; };
 const dayOf = slot => new Date(String(slot).split('T')[0] + 'T12:00:00Z').toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'UTC' });
 const bar = (px, py, w, h, p, fill) => R(px, py, w, h, C.track, h / 2) + R(px, py, Math.max(h, w * Math.min(1, Math.max(0, p))), h, fill, h / 2);
 /* Each brand counts from its own sale start; before it starts (once any sale is live) it is shown, not counted. */
 export const counted = (rec, b) => !!rec.dry || !b.mode || b.mode !== 'plan';
 const dayShort = ymd => ymd ? new Date(ymd + 'T12:00:00Z').toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'UTC' }) : '';
-const CALLCOL = { scale: C.green, raise: C.green, hold: C.yellow, cut: C.red };
+/** The check-in's KPI: the one goal every brand shares, else the ladder's first rung (the rows carry their own `kpi`). */
+export const kpiOfRec = rec => { const ks = [...new Set(((rec && rec.brands) || []).map(b => +b.kpi).filter(v => v > 0))];
+  return { v: ks.length === 1 ? ks[0] : LADDER_DEFAULT.raise[0].at, per: ks.length > 1 }; };
+const CALLCOL = { double: C.green, scale: C.green, raise: C.green, hold: C.yellow, cut: C.red };
 const svgWrap = (W, H, body) => `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">${R(0, 0, W, H, C.bg)}${body}</svg>`;
 
 function sums(rec) {
@@ -54,14 +58,14 @@ function sums(rec) {
 
 /** Every brand: totals on top, then one row per brand (sales vs goal bar, MER so far, last 6h, budget, the call). */
 export function boardSvg(rec) {
-  const W = 1200, pad = 40, rowH = 66, B = [...rec.brands].sort((a, b) => ({ cut: 0, scale: 1, raise: 1, hold: 2 }[(a.suggest || {}).call] ?? 2) - ({ cut: 0, scale: 1, raise: 1, hold: 2 }[(b.suggest || {}).call] ?? 2));
+  const W = 1200, pad = 40, rowH = 66, B = [...rec.brands].sort((a, b) => ({ cut: 0, double: 1, scale: 1, raise: 1, hold: 2 }[(a.suggest || {}).call] ?? 2) - ({ cut: 0, double: 1, scale: 1, raise: 1, hold: 2 }[(b.suggest || {}).call] ?? 2));
   const S = sums(rec), top = 210, H = top + 50 + B.length * rowH + 60;
   let o = T(pad, 58, 'WHERE WE STAND', { size: 15, bold: true, fill: C.dim, ls: 2 })
     + T(W - pad, 58, `${dayOf(rec.slot)} · ${hourOf(rec.slot)} CT${rec.dry ? ' · dry run' : ''}`, { size: 15, fill: C.dim, anchor: 'end' })
     + T(pad, 118, k(S.s), { size: 52, bold: true }) + T(pad + 18 + k(S.s).length * 33, 118, `of ${k(S.g)} sale goal, all brands`, { size: 22, fill: C.dim })
     + bar(pad, 140, 640, 14, S.g ? S.s / S.g : 0, C.blue) + T(pad + 656, 153, `${S.g ? Math.round(S.s / S.g * 100) : 0}%`, { size: 16, bold: true });
   const tile = (px, label, val, fill) => R(px, 82, 150, 82, C.card, 12) + T(px + 18, 112, label, { size: 13, fill: C.dim, bold: true, ls: 1 }) + T(px + 18, 150, val, { size: 28, bold: true, fill: fill || C.text });
-  o += tile(W - pad - 310, 'MER', x(S.mer), tone(S.mer, 2.5)) + tile(W - pad - 150, 'AD SPEND', k(S.p));
+  o += tile(W - pad - 310, 'MER', x(S.mer), tone(S.mer, kpiOfRec(rec).v)) + tile(W - pad - 150, 'AD SPEND', k(S.p));
   const cols = [pad + 20, 300, 610, 740, 880, 1010];
   o += R(pad, top - 8, W - 2 * pad, 40 + B.length * rowH + 8, C.card, 14);
   ['BRAND', 'SALES VS GOAL', 'MER', 'LAST 6H', 'BUDGET', 'CALL'].forEach((h, i) => { o += T(cols[i], top + 22, h, { size: 12, bold: true, fill: C.dim, ls: 1.5 }); });

@@ -44,6 +44,7 @@
  * format like callnudge.js: *MY WORK · Today*, the person tagged once, bullets, a link to ?open=mywork. Nothing open =
  * no DM. Switch: settings.myworkDm = 'off' stops it. Metered with subCanAfford (d.canAfford). No em dashes anywhere.
  */
+import { dayIn, TEAM_TZ } from '../../../engine/worker/src/platform/time.js';
 import { houseMessage } from './house.js';
 import { monthPlanned } from './goalplan.js';
 import { listActions, ROSTER } from './actions.js';
@@ -80,7 +81,7 @@ const addDays = (ymd, n) => { const d = new Date(ymd + 'T12:00:00Z'); d.setUTCDa
 const mondayOf = ymd => { const d = new Date(ymd + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() - ((d.getUTCDay() + 6) % 7)); return d.toISOString().slice(0, 10); };
 const dow = ymd => new Date(ymd + 'T12:00:00Z').getUTCDay();
 const dayLabel = ymd => new Date(ymd + 'T12:00:00Z').toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'UTC' }).replace(',', '');
-const tsDay = ts => new Date(Number(String(ts).split('.')[0]) * 1000).toLocaleDateString('en-CA', { timeZone: 'America/Chicago' });
+const tsDay = ts => dayIn(TEAM_TZ, new Date(Number(String(ts).split('.')[0]) * 1000));
 const first = s => String(s || '').trim().split(/[\s@._-]/)[0].toLowerCase();
 /** Is this owner / assignee field the person? Slack and Asana carry full names ("Nomaqhawe Molife"), Locus first names. */
 export const isPerson = (field, name) => { const f = first(field), n = String(name || '').toLowerCase(); return !!f && !!n && (f === n || f.startsWith(n)); };
@@ -340,7 +341,7 @@ export function dmRecipients(names, people, saved, { slackReady = true } = {}) {
   return out.filter(p => {
     const n = p.email ? resolved[p.email] : null;
     if (!n) return true;
-    return !!(n.channels.slack_dm && n.types.morning_brief && n.types.morning_brief.slack_dm);
+    return wants(n, 'morning_brief', 'slack_dm');   // Off, or Slack DM or the brief off, leaves the list
   });
 }
 

@@ -25,6 +25,7 @@
  *
  * ruleCosts / activeRule / APPLIED are pure and are imported by the account-health worker too (brief and reports). */
 import { CATEGORIES, KINDS, spread, activeIn, view as expenseView, nameOf, brandCategories } from './expenses.js';
+import { dayIn, TEAM_TZ } from '../../../engine/worker/src/platform/time.js';
 
 let ready = false;
 export async function ensure(env) {
@@ -270,7 +271,7 @@ export async function costsPage(env, acct, { sources, rows = [] } = {}) {
   await ensure(env);
   const act = acct.act_id, currency = acct.currency || 'USD';
   const src = (sources ? await sources().catch(() => null) : null) || {};
-  const to = YMD.test(src.to || '') ? src.to : shift(new Date().toISOString().slice(0, 10), -1), from = YMD.test(src.from || '') ? src.from : shift(to, -29);
+  const to = YMD.test(src.to || '') ? src.to : shift(dayIn(TEAM_TZ, new Date()), -1), from = YMD.test(src.from || '') ? src.from : shift(to, -29);
   const today = shift(to, 1), monthStart = today.slice(0, 8) + '01';
   const [exp, ruleRows, sheet, skuN, tw] = await Promise.all([
     env.DB.prepare(`SELECT * FROM p_expense WHERE act_id = ?1 ORDER BY start_date DESC, id`).bind(act).all().then(r => r.results || []).catch(() => []),

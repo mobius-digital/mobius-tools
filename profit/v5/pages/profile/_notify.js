@@ -2,7 +2,7 @@
    the page at once and the server answer only confirms it. No imports, no DOM: test-notify.mjs runs it in node.
 
    notify = {
-     preset:   'only_urgent' | 'urgent_brief' | 'everything' | 'custom',
+     preset:   'only_urgent' | 'urgent_brief' | 'everything' | 'off' | 'custom',
      channels: { slack_dm, email, push },                     "Also send to". In Locus is always on and never stored.
      types:    { [typeId]: { slack_dm, email, push } }        one cell per type and channel
    }
@@ -11,10 +11,12 @@
    - Picking a preset (not custom): every cell is refilled from the preset and the channels that are on.
    - Changing the channels while the preset is not custom: refill. While custom: the cells stay as stored (a channel
      switched off reads as off for every type, and switching it back brings the cells back).
-   - Editing one cell: the preset becomes custom. It is never matched back to a preset by itself. */
+   - Editing one cell: the preset becomes custom. It is never matched back to a preset by itself.
+   - Off: nothing is pushed (no type lists it, so every cell is off); "Also send to" stays stored, so picking a preset
+     again brings the channels back. The bell still keeps everything. */
 
 export const CHANNELS = ['slack_dm', 'email', 'push'];
-export const PRESETS = ['only_urgent', 'urgent_brief', 'everything', 'custom'];
+export const PRESETS = ['only_urgent', 'urgent_brief', 'everything', 'off', 'custom'];
 
 const listOf = catalog => (Array.isArray(catalog) ? catalog : (catalog && Array.isArray(catalog.types)) ? catalog.types : []);
 const cleanChannels = ch => Object.fromEntries(CHANNELS.map(c => [c, !!(ch && ch[c])]));
@@ -74,10 +76,12 @@ export function applyCell(notify, catalog, typeId, channel, value) {
 }
 
 export const isCustom = notify => !!notify && notify.preset === 'custom';
+export const isOff = notify => !!notify && notify.preset === 'off';
 
 /** What a cell reads as: in_app is always on; any other channel only while it is on in "Also send to". */
 export function cellOn(notify, typeId, channel) {
   if (channel === 'in_app') return true;
+  if (notify && notify.preset === 'off') return false;
   return !!(notify && notify.channels && notify.channels[channel] && notify.types && notify.types[typeId] && notify.types[typeId][channel]);
 }
 

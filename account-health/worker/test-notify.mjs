@@ -72,7 +72,7 @@ await ok('each preset fills the right cells for the channels on', () => {
   assert.deepEqual(b.ad_calls, { slack_dm: false, email: false, push: false });
   const e = fillPreset(OWNER, 'everything', ch);
   for (const id of ['spend_high', 'ad_calls', 'war_room', 'morning_brief', 'tasks_late']) assert.equal(e[id].slack_dm, true, id);
-  assert.deepEqual(NOTIFY_PRESETS.map(p => p.id), ['only_urgent', 'urgent_brief', 'everything', 'custom']);
+  assert.deepEqual(NOTIFY_PRESETS.map(p => p.id), ['only_urgent', 'urgent_brief', 'everything', 'off', 'custom']);
 });
 await ok('a channel change refills from the preset; custom keeps its cells; a cell edit sets custom', () => {
   let s = defaultNotify(TEAM);

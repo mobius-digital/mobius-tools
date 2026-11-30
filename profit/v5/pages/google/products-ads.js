@@ -10,6 +10,7 @@
    is the example from the sample file, with the chip. */
 
 import { put } from '../../kit.js';
+import { goalsOf } from '../../data.js';
 import { h, em, card, segmented, table, barChart, legend, statusDot, money, num, pct, x, sheet } from '../../kit.js';
 import { def, headRow } from '../platforms/_ads.js';
 import { styles, sampleGoogle, fig, figs, TWS, GADS, say, ok, usd, exampleChip, isEx, rangeLabel } from './_g.js';
@@ -81,8 +82,9 @@ export default {
   async load(ctx) {
     const win = { from: ctx.range.from, to: ctx.range.to, label: rangeLabel(ctx.range.from, ctx.range.to) };
     if (!ctx.brand) return { window: win, state: 'no_brand' };
-    const [av, ex] = await Promise.all([videos.load(ctx), ctx.fixture('google.json').catch(() => null)]);
-    return { window: win, currency: ctx.brand.currency || 'USD', goals: { roas: ctx.brand.target_roas || null }, av,
+    const [av, ex, gg] = await Promise.all([videos.load(ctx), ctx.fixture('google.json').catch(() => null),
+      goalsOf(ctx, { platform: 'google', fallback: { roas: ctx.brand.target_roas } })]);
+    return { window: win, currency: ctx.brand.currency || 'USD', goals: { roas: gg.roas }, av,
       products: ex ? ex.products : null, example: ex ? { products: true } : {}, example_goals: ex ? ex.goals : null };
   },
   async sample(ctx) {

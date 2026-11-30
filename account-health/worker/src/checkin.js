@@ -20,6 +20,7 @@
  *
  * State lives in settings: `checkin:<date>` = the day {channel, ts, people: {U: {plan, wrap, week, out, items, need}},
  * sent}; `checkinNudged:<date>`; `rvPost:<card>` = {channel, ts, at, act, done}; `rvOpen` = [card ids]. */
+import { TEAM_TZ } from '../../../engine/worker/src/platform/time.js';
 import { slackIdOf, morningHour } from './morningcard.js';
 import { adsOf, decide, decideMany, htmlToText, isCarousel } from './prodwork.js';
 import { AUTO_APPROVE_KEY } from './clientchan.js';
@@ -64,7 +65,7 @@ const clean = (s, n = 200) => String(s ?? '').replace(/\s+/g, ' ').trim().slice(
 const esc = s => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 const pt = t => ({ type: 'plain_text', text: String(t).slice(0, 150), emoji: true });
 const md = t => ({ type: 'mrkdwn', text: String(t).slice(0, 2990) });
-const tz = 'America/Chicago';
+const tz = TEAM_TZ;
 const clock = (iso = new Date().toISOString()) => new Date(iso).toLocaleTimeString('en-US', { timeZone: tz, hour: 'numeric', minute: '2-digit' }).replace(' ', '').toLowerCase();
 const dayName = ymd => new Date(ymd + 'T12:00:00Z').toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'UTC' }).replace(',', '');
 const weekday = ymd => new Date(ymd + 'T12:00:00Z').getUTCDay();   // 0 Sun .. 6 Sat

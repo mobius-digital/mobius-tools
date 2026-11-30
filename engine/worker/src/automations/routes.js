@@ -35,10 +35,14 @@ export const routes = [
   { method: 'GET', path: '/ah/api/notices', access: MINE, input: null, handler: mine.listNotices,
     doc: 'The caller\'s own home list and bell rows. A client gets only the plain line for its own brands.',
     source: ported() },
-  { method: 'GET', path: '/ah/api/me/delivery', access: MINE, input: null, handler: mine.getDelivery,
-    doc: 'How things reach the caller, and their choice per automation.', source: ported() },
-  { method: 'PUT', path: '/ah/api/me/delivery', access: { ...MINE, fields: ['delivery', 'per'] }, input: null, handler: mine.putDelivery,
-    doc: 'Save the caller\'s own delivery defaults and their own choice per automation.', source: ported() },
+  /* Forwarded, never by the runtime setting alone (backend one truth item 6): the notify choice (presets, Off) lives
+     in the old worker's notify.js, so Off never depends on engineForward. */
+  { method: 'GET', path: '/ah/api/me/delivery', access: MINE, input: null, handler: 'forward',
+    doc: 'How things reach the caller: the notify choice (Only urgent, + morning brief, Everything, Off, Custom) and the catalog.',
+    source: forwarded('the notify choice is kept by the old worker') },
+  { method: 'PUT', path: '/ah/api/me/delivery', access: { ...MINE, fields: ['delivery', 'per', 'notify'] }, input: null, handler: 'forward',
+    doc: 'Save the caller\'s own notify choice (Off included), delivery defaults and choice per automation.',
+    source: forwarded('the notify choice is kept by the old worker') },
   { method: 'POST', path: '/ah/api/automations/power', access: { ...TEAM, owner_only: true }, input: null, handler: 'forward',
     doc: 'The one switch: automations on or off for the whole workspace. Owner only.',
     source: forwarded('the old timers run automations, so switching them on stays beside them') },

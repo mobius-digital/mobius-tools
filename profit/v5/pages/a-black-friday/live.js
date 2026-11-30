@@ -38,7 +38,7 @@
    on another day in Central; _warcall.js callOutOfDate) has no Approve at all, only "Set budget" typed by hand:
      ah       POST /api/meta/write {act, kind:'budget', level:'campaign', object, amount, reason, client_why, dry:true}
               then the same body without dry, plus expect {daily_budget} from the dry run (and big:true over 50%)
-     ah       POST /api/standing/approve {slot, act}         instead of the write, when the page's move equals the
+     ah       POST /api/standing/approve {slot, act, big?}   instead of the write, when the page's move equals the
                                                              check-in's own (same campaign and amount), so Slack fills in
      ah       POST /api/meta/undo {act, write}               Undo (through the shared confirm sheet)
      profit   PUT  /api/season/answer {act, key:'checkin_hours', value}   the brand's check-in rhythm
@@ -288,8 +288,8 @@ const CSS = `
 const ok = n => n != null && isFinite(n);
 const SAMPLE_MSG = 'Sample: nothing was changed';
 const LIGHT = { green: ['good', 'Store MER over goal'], amber: ['warn', 'Store MER not clear'], red: ['bad', 'Store MER under break-even'] };
-const CALL_TONE = { raise50: 'good', raise25: 'good', cut: 'bad', putback: 'bad', hold: '' };
-const CALL_KEY = { raise50: 'call_raise', raise25: 'call_raise', cut: 'call_cut', putback: 'call_cut', hold: 'call_hold' };
+const CALL_TONE = { raise100: 'good', raise50: 'good', raise25: 'good', cut: 'bad', putback: 'bad', hold: '' };
+const CALL_KEY = { raise100: 'call_raise', raise50: 'call_raise', raise25: 'call_raise', cut: 'call_cut', putback: 'call_cut', hold: 'call_hold' };
 const fx = v => ok(v) ? v.toFixed(2) + 'x' : 'n/a';
 const usd = v => ok(v) ? money(v) : 'n/a';
 const PLATFORM = 'Meta';           // every campaign in the check-in record is a Meta campaign
@@ -312,7 +312,7 @@ export function canWrite(ctx) {
 }
 const oneBrand = ctx => (ctx.view === 'brand' && ctx.brand ? ctx.brand.id : null);
 const errText = e => (e && e.message) || 'The server did not answer.';
-const STEP_PCT = { raise50: 0.5, raise25: 0.25, cut: -0.25 };
+const STEP_PCT = { raise100: 1, raise50: 0.5, raise25: 0.25, cut: -0.25 };
 
 /** The last day of Change Log rows for one brand or all (team only). */
 async function readActs(ctx, one) {
@@ -321,11 +321,17 @@ async function readActs(ctx, one) {
   return (a && a.rows) || [];
 }
 
-/** Goal ROAS (target_roas) and break-even ROAS per brand from the brand list (team only). Throws when it cannot read. */
+/** Goal ROAS and break-even ROAS per brand (team only). Throws when it cannot read the brand list.
+    The goal ROAS is the one goal store's Meta goal (GET /api/goals, engine numbers/goals.js: the Meta goal in the brand's
+    main measure, else the brand goal ROAS), so campaign calls judge on the goal the Meta pages show. The brand list's
+    target_roas stays the fallback when the goal store does not answer. */
 async function readGoals(ctx) {
-  const bl = await ctx.api('/api/brands', { worker: 'ah', signal: ctx.signal });
+  const [bl, gs] = await Promise.all([ctx.api('/api/brands', { worker: 'ah', signal: ctx.signal }),
+    ctx.api('/api/goals?act=all', { signal: ctx.signal }).catch(() => null)]);
+  const one = {};
+  for (const a of (gs && gs.accounts) || []) { const v = a.goals && a.goals.meta && a.goals.meta.roas && a.goals.meta.roas.value; if (+v > 0) one[a.act_id] = +v; }
   const goals = {};
-  for (const b of (bl && bl.brands) || []) goals[b.id] = { target_roas: +b.target_roas > 0 ? +b.target_roas : null, be_roas: +(b.be_roas ?? b.break_even_roas) > 0 ? +(b.be_roas ?? b.break_even_roas) : null };
+  for (const b of (bl && bl.brands) || []) goals[b.id] = { target_roas: one[b.id] ?? (+b.target_roas > 0 ? +b.target_roas : null), be_roas: +(b.be_roas ?? b.break_even_roas) > 0 ? +(b.be_roas ?? b.break_even_roas) : null };
   return goals;
 }
 
@@ -505,7 +511,8 @@ function warModel(w, at, { team = false } = {}) {
   const L = (w && w.live && !w.live.error) ? w.live : {};
   const so = L.sale_so_far || {}, goals = (w && w.goals_list) || [];
   const goal = (goals.find(g => g.metric === 'revenue') || {}).target || null;
-  const target = (w && w.ladder && w.ladder.target) || (goals.find(g => g.metric === 'mer') || {}).target || null;
+  /* the goal MER is the server's (season.js warKpis, the one goal resolver), the same the check-in judges on */
+  const target = (w && ok(w.kpi) ? w.kpi : null) || (goals.find(g => g.metric === 'mer') || {}).target || (w && w.ladder && w.ladder.target) || null;
   const sales = ok(+so.sales) && so.sales != null ? +so.sales : null, spend = ok(+so.spend) && so.spend != null ? +so.spend : null;
   const start = so.from || (w && w.sale && w.sale.start) || today;
   const readAt = Date.parse(L.at || L.as_of || (w && (w.at || w.as_of)) || '') || at || null;
@@ -521,7 +528,7 @@ function warRow(w, act, name) {
   const goals = (w && w.goals_list) || [];
   const bf = ((w && w.phases) || []).find(p => p.key === 'bf');
   return { act_id: act, name, offer: (w && w.bf_offer) || (bf && bf.offer) || '', sale: w && w.sale, goal: (goals.find(g => g.metric === 'revenue') || {}).target ?? null,
-    target: (w && w.ladder && w.ladder.target) ?? (goals.find(g => g.metric === 'mer') || {}).target ?? null, steps: w && Array.isArray(w.steps) ? w.steps : null };
+    target: (w && ok(w.kpi) ? w.kpi : null) ?? (goals.find(g => g.metric === 'mer') || {}).target ?? (w && w.ladder && w.ladder.target) ?? null, steps: w && Array.isArray(w.steps) ? w.steps : null };
 }
 
 /* ---------- the page ---------- */
@@ -701,7 +708,7 @@ export function renderWarRoom(el, data, ctx, { one = null } = {}) {
     return CALL_WORD[cp.call] || 'Hold';
   }
   /** An ad set budget campaign the rules would raise (1) or cut (-1): its money sits on the ad sets, so the tap opens them. */
-  const aboMove = (c, cp) => !cp.abo || cp.done || S.probing || c.mode !== 'live' || !c.gate || !c.gate.light ? 0 : cp.call === 'raise50' || cp.call === 'raise25' ? 1 : cp.call === 'cut' ? -1 : 0;
+  const aboMove = (c, cp) => !cp.abo || cp.done || S.probing || c.mode !== 'live' || !c.gate || !c.gate.light ? 0 : cp.call === 'raise100' || cp.call === 'raise50' || cp.call === 'raise25' ? 1 : cp.call === 'cut' ? -1 : 0;
   /** The pill's tone: a move takes its call's tone, an ad set budget campaign the same tone as the move it stands for. */
   const callTone = (c, cp) => cp.done ? 'good' : cp.move && !S.probing ? CALL_TONE[cp.call] : aboMove(c, cp) ? (aboMove(c, cp) > 0 ? 'good' : 'bad') : '';
   /** The definition that goes with the word callWord() shows, so the bubble always explains the word on screen. */
@@ -1318,7 +1325,7 @@ export function renderWarRoom(el, data, ctx, { one = null } = {}) {
       let r;
       if (ctx.sample) r = { ok: true, write: 'sample_' + Date.now().toString(36), summary: '' };   // never sent anywhere; unique so a sample Undo takes off only its own row
       else if (viaCheckin) {
-        try { r = await ctx.api('/api/standing/approve', { worker: 'ah', method: 'POST', body: { slot: R.slot, act: c.act } }); } catch (e) { r = { error: errText(e) }; }
+        try { r = await ctx.api('/api/standing/approve', { worker: 'ah', method: 'POST', body: { slot: R.slot, act: c.act, ...(big ? { big: true } : {}) } }); } catch (e) { r = { error: errText(e) }; }
       } else {
         const expect = dry.d.before && dry.d.before.daily_budget != null ? { daily_budget: dry.d.before.daily_budget } : undefined;
         try { r = await ctx.api('/api/meta/write', { worker: 'ah', method: 'POST', body: { ...bodyOf(to), expect, ...(big ? { big: true } : {}) } }); } catch (e) { r = { error: errText(e) }; }

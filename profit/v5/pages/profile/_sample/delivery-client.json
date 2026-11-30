@@ -142,6 +142,11 @@
     "sub": "Every approval, reply and update from your team, as it comes in."
    },
    {
+    "id": "off",
+    "name": "Off",
+    "sub": "Nothing is sent to you. Your bell still keeps everything."
+   },
+   {
     "id": "custom",
     "name": "Custom",
     "sub": "You changed one below. Pick a preset to reset."

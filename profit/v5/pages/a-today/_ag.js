@@ -30,7 +30,8 @@ export const world = () => (WORLD ||= fixture('a-today/_sample/world.json'));
 /* ---------- every brand, one reader ----------
    profit worker GET /api/overview?from&to&cmp=prev : one entry per brand with the window totals, the day series,
    the platform split (Triple Whale attribution), the month goals and the plan pro-rated to whole days.
-   account-health GET /api/brands : goal ROAS and goal cost per brand. */
+   account-health GET /api/brands : goal ROAS and goal cost per brand (the fallback).
+   profit worker GET /api/goals?act=all : the one goal store's goal ROAS and cost per sale, read first. */
 export async function readBrands(ctx, { from, to, preset } = ctx.range, { cmp = 'prev' } = {}) {
   const opt = { signal: ctx.signal };
   const [ov, br, behind] = await Promise.all([
@@ -38,7 +39,11 @@ export async function readBrands(ctx, { from, to, preset } = ctx.range, { cmp = 
     soft(ctx.api('/api/brands', { ...opt, worker: 'ah' })),
     ctx.setting('agency.paceAlertPct', 10),
   ]);
-  const goals = Object.fromEntries(((br && br.brands) || []).map(b => [b.id, b]));
+  const gs = await soft(ctx.api(`/api/goals?act=all&date=${encodeURIComponent(to)}`, opt));
+  const one = Object.fromEntries(((gs && gs.accounts) || []).map(a => [a.act_id, a.goals || {}]));
+  const val = x => (x && +x.value > 0 ? +x.value : null);
+  const goals = Object.fromEntries(((br && br.brands) || []).map(b => { const o = one[b.id] || {};
+    return [b.id, { ...b, target_roas: val(o.roas) ?? b.target_roas, target_cpa: val(o.cpa) ?? b.target_cpa }]; }));
   const brands = (ov.accounts || []).map(a => {
     const w = a.window || {}, g = goals[a.act_id] || {};
     const store = !!a.tw_shop && ok(w.sales);

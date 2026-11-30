@@ -63,7 +63,7 @@
  *   GET    /api/me/delivery?as=client[&act=]        the team's "See as client": the client list with its default, read
  *                                                   only (a PUT with as=client is refused, nothing is saved)
  *   GET    /api/notices, POST /api/notices/done */
-import { catalogTypes, catalogView, notifyOf, applyBody, saveNotify, savedNotify, ensureNotify, defaultNotify } from './notify.js';
+import { catalogTypes, catalogView, notifyOf, applyBody, saveNotify, savedNotify, ensureNotify, defaultNotify, personOff } from './notify.js';
 import { featuresNow } from './jobflags.js';
 
 const ORG = 'default';
@@ -413,6 +413,11 @@ export async function slackDm(env, d, email, text) {
 /** Send by the ways a person CHOSE. Never Slack or email for someone who did not pick it. Returns { way: 'sent' | why }. */
 async function sendWays(env, d, email, ways, text) {
   const out = {};
+  /* Off (notify.js): nothing is pushed, whatever ways were picked before; the bell row stands */
+  if (ways.length && (await personOff(env, email).catch(() => false))) {
+    for (const w of ways) out[w] = 'Off: nothing is sent, it is in the bell';
+    return out;
+  }
   for (const w of ways) {
     if (w === 'slack') out.slack = (await slackDm(env, d, email, text)) || 'sent';
     else if (w === 'email') out.email = d.sendEmail ? await d.sendEmail(env, email, text).then(() => 'sent', e => e.message) : 'Email is not set up yet, so it is in the bell';

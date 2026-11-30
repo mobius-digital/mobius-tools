@@ -11,6 +11,7 @@ import { aov, cpa, mer, pct, safeDiv } from '../numbers/defs.js';
 import { safeJson } from '../platform/text.js';
 import { dayIn, addDays, monthOf } from '../platform/time.js';
 import { pubAccount, pivotOf, TRACKER_STORE } from './shared.js';
+import { spendDay, trackerParts, sourceOf } from '../numbers/spend.js';
 
 const prevMonth = ym => {
   const [y, m] = ym.split('-').map(Number);
@@ -34,13 +35,13 @@ export function marginOverride(acct, ym) {
 }
 
 /* One store day. null when the tracker has no sales row for the day. */
-function dayRow(piv, meta, date, marginPct) {
+function dayRow(piv, meta, date, marginPct, spendSource) {
   const totalSales = piv.netSales?.[date] ?? piv.totalSales?.[date] ?? null;
   if (totalSales == null) return null;
   const sales = totalSales - (piv.totalNetTaxes?.[date] ?? 0);
   const metaDay = meta[date];
-  const google = piv.ga_adCost?.[date] ?? null;
-  const spend = piv.blendedAds?.[date] ?? (metaDay || google != null ? (metaDay?.spend ?? 0) + (google ?? 0) : null);
+  /* The one spend rule (numbers/spend.js), the same as the money model's day. */
+  const spend = spendDay({ ...trackerParts(piv, date), meta_sync: metaDay ? metaDay.spend : null }, { source: spendSource }).total;
   const rawNew = piv.newCustomerSales?.[date] ?? null, rawBack = piv.rcRevenue?.[date] ?? null;
   const split = (rawNew ?? 0) + (rawBack ?? 0);
   const newShare = split > 0 && rawNew != null ? rawNew / split : null;
@@ -115,10 +116,12 @@ export async function customerEconomics(ctx, acct, months, days, range) {
   const piv = pivotOf(await ctx.db.all('store.allDays', { act: acct.act_id, from, to }));
   const metaRows = await ctx.db.all('store.metaSpendDays', { act: acct.act_id, from, to });
   const meta = Object.fromEntries(metaRows.map(r => [r.date, r]));
+  const switchRow = (await ctx.db.all('platform.spendSource', { acts: [acct.act_id] }))[0];
+  const spendSource = sourceOf(switchRow && switchRow.value);
   const margin_pct = marginOverride(acct, monthOf(to));
   const rows = [];
   for (let d = from; d <= to; d = addDays(d, 1)) {
-    const row = dayRow(piv, meta, d, margin_pct);
+    const row = dayRow(piv, meta, d, margin_pct, spendSource);
     if (row) rows.push(row);
   }
   const byMonth = {};

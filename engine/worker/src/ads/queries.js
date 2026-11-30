@@ -57,8 +57,6 @@ const many = {
   storeModeAny: { scope: 'brands',
     sql: `SELECT b.act_id AS act_id FROM brand_accounts b JOIN settings s ON s.key = 'storeSource:' || b.act_id
           WHERE {{brands:b.act_id}} AND b.act_id IN (:acts) LIMIT 1` },
-  goalDocs: { scope: 'brands',
-    sql: `SELECT act_id, data_json FROM p_br_doc WHERE {{brands:act_id}} AND act_id IN (:acts) AND line_id = '' AND key = 'rules'` },
 };
 
 const one = {

@@ -98,7 +98,14 @@ test('hub/paid all channels: one row per channel and the rest', async () => {
   const b = (await get(env(), `/pw/api/hub/paid?platform=all&act=${NORTH}&${WINDOW}`)).json.brands[0];
   assert.deepEqual(b.rows.map(r => r.id), ['meta', 'google', 'tiktok', 'amazon', 'email', 'rest']);
   assert.equal(b.revenue, 3 * (900 - 60));
-  assert.equal(b.blended_spend, 630);
+  /* The one spend rule: the rows add up to the total. No Meta sync on these three days, so Meta falls back to the
+     tracker's figure (120 a day) and the days are marked partial; Google 50, TikTok 40, Amazon ads 15. */
+  assert.equal(b.blended_spend, 3 * (120 + 50 + 40 + 15));
+  assert.equal(b.rows.reduce((s, r) => s + (r.spend || 0), 0), b.blended_spend);
+  assert.equal(b.rows.find(r => r.id === 'meta').spend, 360);
+  assert.equal(b.spend_check.tracker_blended, 630);
+  assert.equal(b.spend_check.state, 'partial');
+  assert.equal(b.series.reduce((s, d) => s + (d.spend || 0), 0), b.blended_spend);
   assert.equal(b.rows.find(r => r.id === 'google').revenue, 270);
   assert.equal(b.rows.find(r => r.id === 'meta').nc, 1);
   assert.equal(b.paid.spend, 225 + 150 + 120);

@@ -1421,6 +1421,8 @@ Plain English in American spelling (behavior, color, summarize, canceled), no em
             }
             else out = { is_error: true, text: 'Not available here. Answer from the data instead.' };
           }
+          /* the app's privacy line on what a tool hands the model (Locus: engine platform/privacy.js) */
+          if (C.toolPrivacy && out) { try { out = (await C.toolPrivacy(out, ctx, c)) || out; } catch {} }
           /* A tool may hand back content blocks (text + an image it made, so the model can look at it), and what it
              spent outside the model (an image, a sandbox run), which joins the answer's cost line. */
           if (typeof out?.cost === 'number' && isFinite(out.cost)) cost += out.cost;

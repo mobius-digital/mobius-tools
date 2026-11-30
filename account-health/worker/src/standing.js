@@ -15,6 +15,9 @@
  *   GET  /api/standing?slot=            the stored check-in (latest when no slot)
  *   POST /api/standing/run {send}       build one now (send: 1 also DMs Cole); for a dry run before Thursday
  *   POST /api/standing/approve {slot, act}   apply that brand's suggested budget */
+import { goalSources, resolveGoal } from '../../../profit/worker/src/goals.js';
+import { clockIn, dayBoundsUtc, dayIn, TEAM_TZ } from '../../../engine/worker/src/platform/time.js';
+import { CALL_WORDS, LADDER_DEFAULT, overConfirm } from '../../../engine/worker/src/numbers/ladder.js';
 import { metaLive, locusWrite, gget, metaActs } from './metawrite.js';
 import { dmPerson } from './morning.js';
 import { adNumbers, metaActsOf, sumAds, withCovers } from './buyerai.js';
@@ -58,10 +61,8 @@ async function savedLimits(env, md) {
 }
 const SALE_RE =/bfcm|black friday|\bbf\b|cyber|holiday 20\d\d/i;
 
-const central = (d = new Date()) => {
-  const p = Object.fromEntries(new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Chicago', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', hourCycle: 'h23' }).formatToParts(d).map(x => [x.type, x.value]));
-  return { date: `${p.year}-${p.month}-${p.day}`, hour: +p.hour };
-};
+/* The team's clock, from the one clock (engine platform/time.js). */
+const central = (d = new Date()) => { const c = clockIn(TEAM_TZ, d); return { date: c.today, hour: c.hour }; };
 export const slotOf = (d = new Date()) => { const c = central(d); return `${c.date}T${String(c.hour).padStart(2, '0')}`; };
 const money = v => v == null ? 'n/a' : `$${Math.round(v).toLocaleString('en-US')}`;
 const kmoney = v => v == null ? 'n/a' : Math.abs(v) >= 1000 ? `$${(v / 1000).toFixed(v >= 10000 ? 0 : 1)}k` : `$${Math.round(v)}`;
@@ -106,22 +107,17 @@ export function budgetsOn(ml, now = Date.now(), { dayEnd = now, keep = null } = 
   for (const s of S) { const c = C[s.campaign]; if (setRunning(s, now, dayEnd) && s.daily && c && c.status === 'ACTIVE' && !c.daily) t += s.daily; }
   return t;
 }
-/** The end of today (ms) in a timezone: the next local midnight. */
-const dtf = tz => new Intl.DateTimeFormat('en-CA', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' });
+/** The end of today (ms) in a timezone: the next local midnight (the one clock, engine platform/time.js). A zone that
+ *  is not real is the team's. */
 export function dayEndIn(tz, now = Date.now()) {
-  let f; try { f = dtf(tz || 'America/Chicago'); } catch { f = dtf('America/Chicago'); }
-  const wall = ms => { const p = Object.fromEntries(f.formatToParts(new Date(ms)).map(x => [x.type, x.value])); return Date.UTC(+p.year, +p.month - 1, +p.day, +p.hour, +p.minute, +p.second); };
-  const w = wall(now), d = new Date(w), mid = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() + 1);
-  let t = mid - (w - now);
-  t += mid - wall(t);   // one correction for a clock change before midnight
-  return t;
+  return dayBoundsUtc(tz, dayIn(tz, now)).end;
 }
 /** The latest end of today across a brand's Meta ad accounts (D1 accounts.tz; Central when unknown). */
 async function brandDayEnd(env, act, now = Date.now()) {
   const r = await env.DB.prepare(`SELECT a.tz AS tz FROM connections c LEFT JOIN accounts a ON a.act_id = c.external_id WHERE c.brand_id = ?1 AND c.kind = 'meta'`)
     .bind(act).all().catch(() => ({ results: [] }));
   const tzs = [...new Set(((r && r.results) || []).map(x => x.tz).filter(Boolean))];
-  return Math.max(...(tzs.length ? tzs : ['America/Chicago']).map(tz => dayEndIn(tz, now)));
+  return Math.max(...(tzs.length ? tzs : [TEAM_TZ]).map(tz => dayEndIn(tz, now)));
 }
 /** The new budget for a suggestion, kept under the Meta daily limit. Returns {to, note} or {to: null, note}. */
 export function budgetFor(sug, from, limit, on) {
@@ -305,8 +301,11 @@ export function nextLabel(slot, hours = STAND_HOURS) {
   return `${fmt(hours[0])} ${nd.toLocaleDateString('en-US', { weekday: 'short', timeZone: 'UTC' })}`;
 }
 export const dayShort = ymd => ymd ? new Date(ymd + 'T12:00:00Z').toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'UTC' }) : '';
-const W = { scale: 'Raise 50%', raise: 'Raise 25%', hold: 'Hold', cut: 'Cut 25%' };
-const ORDER = { cut: 0, scale: 1, raise: 1, hold: 2 };
+/* The call words come from the one ladder (numbers/ladder.js); 'double' is the 100% step (Cole 2026-11-28). */
+const W = CALL_WORDS;
+const ORDER = { cut: 0, double: 1, scale: 1, raise: 1, hold: 2 };
+/* The weekend KPI line reads the rows' own goals: one number when every brand shares it, else per brand. */
+const kpiLine = rows => { const k = [...new Set(rows.map(b => b.kpi).filter(v => v > 0))]; return k.length > 1 ? 'KPI set per brand' : `KPI ${xx(k.length ? k[0] : LADDER_DEFAULT.raise[0].at)}`; };
 /** The Slack DM, laid out like Well Copy's weekly update (Cole, 2026-11-22): a greeting, one intro line, plain section
  *  labels ending in a colon, bullets, and each brand's numbers as sub-bullets. What needs him comes before the brands.
  *  Rich text blocks so Slack draws real nested bullets; `text` is the plain fallback for notifications. */
@@ -323,7 +322,7 @@ export function standingMessage(rec) {
   const list = (items, indent = 0) => ({ type: 'rich_text_list', style: 'bullet', indent, elements: items.map(x => Array.isArray(x) ? sec(...x) : sec(T(x))) });
   const intro = `Here's where we stand on Black Friday weekend as of ${rec.label.replace(' CT', '')}${rec.dry ? ' (a dry run on today; each brand counts from its own sale start)' : ''}, and what needs you.`;
   const els = [sec(T(`${greet} Cole!\n\n${intro}\n\nWeekend so far:\n`)),
-    list([`${kmoney(S)} of the ${kmoney(G)} goal (${pctOf(S, G)}%) on ${kmoney(P)} of ads`, `MER: ${xx(P ? S / P : null)} (KPI 2.50x)`]),
+    list([`${kmoney(S)} of the ${kmoney(G)} goal (${pctOf(S, G)}%) on ${kmoney(P)} of ads`, `MER: ${xx(P ? S / P : null)} (${kpiLine(ok)})`]),
     sec(T('\nNeeds your attention:\n')),
     list(need.length ? need.map(b => [T(`${b.name}: ${W[b.suggest.call].toLowerCase()}, ${money(b.meta.camp.daily)} to ${money(b.suggest.to)}/day. `), L(link(b.act_id), 'Approve here')])
       : ['Nothing to approve. Every brand is on Hold.']),
@@ -332,7 +331,7 @@ export function standingMessage(rec) {
     ...(need.length ? need.map(b => `- ${b.name}: ${W[b.suggest.call].toLowerCase()}, ${money(b.meta.camp.daily)} to ${money(b.suggest.to)}/day`) : ['- Nothing to approve.']), 'Brand by brand:'];
   for (const b of brands) {
     const s = b.so_far || {}, l6 = b.last6 || {}, m = b.meta || {}, g = b.suggest || {}, ap = (rec.approved || {})[b.act_id];
-    const head = `${b.name}: ${ap ? `approved, ${money(ap.from)} to ${money(ap.to)}/day` : `${W[g.call] || 'Hold'}${g.to ? ` to ${money(g.to)}/day` : ''}`}${(g.call === 'scale' || g.call === 'raise') && !ap ? ' 🎉' : ''}`;
+    const head = `${b.name}: ${ap ? `approved, ${money(ap.from)} to ${money(ap.to)}/day` : `${W[g.call] || 'Hold'}${g.to ? ` to ${money(g.to)}/day` : ''}`}${(g.call === 'double' || g.call === 'scale' || g.call === 'raise') && !ap ? ' 🎉' : ''}`;
     const sub = [b.no_sales ? `Spend: ${kmoney(s.spend)} (no Triple Whale store, so no sales or MER)` : `Sales: ${kmoney(s.sales)} of ${kmoney(b.goal)} (${pctOf(s.sales, b.goal)}%)`];
     if (!b.no_sales && s.new_mer != null) sub.push(`New customers: ${kmoney(s.new_rev)} from ${s.new_orders ?? 'n/a'} first orders${s.email_share_new != null ? ` (${Math.round(s.email_share_new * 100)}% from email left out)` : ''}, new-customer MER ${xx(s.new_mer)} (break-even ${xx(b.be_new)})`);
     if (!b.no_sales) sub.push(`Store MER: ${xx(s.mer)} so far, ${xx(l6.mer)} last 6 hours (KPI ${xx(b.kpi)})`);
@@ -499,13 +498,16 @@ async function scheduledTick(env, deps, now, c, sched) {
 }
 
 /** Apply one brand's suggestion: only the budget the check-in saw, only on the person's tap. */
-async function approve(env, deps, rec, act, who) {
+async function approve(env, deps, rec, act, who, { big = false } = {}) {
   const b = rec.brands.find(x => x.act_id === act);
   if (!b) return { error: 'That brand is not in this check-in.' };
   if (rec.approved && rec.approved[act]) return { error: `Already approved by ${rec.approved[act].by}.`, done: rec.approved[act] };
   const g = b.suggest || {}, camp = b.meta && b.meta.camp;
   if (!g.to || !camp || !camp.daily) return { error: 'Nothing to approve on this brand.' };
   if (Date.now() - Date.parse(b.checked_at || rec.at) > 6 * 3600e3) return { error: 'This check-in is over 6 hours old. Wait for the next one or change it on the War Room.' };
+  /* A step over 50% (the ladder's 100% rung) goes through only with the page's "I mean this jump" tick (big: true).
+     A Slack button cannot send it. */
+  if (overConfirm(camp.daily, g.to) && !big) return { error: 'Over 50%: confirm it on the War Room page.', needs_confirm: true };
   const md = { xfetch: deps.xfetch, listAccounts: deps.listAccounts, getSetting: deps.getSetting, putSetting: deps.putSetting };
   const up = g.to > camp.daily;
   const body = { act, kind: 'budget', level: 'campaign', object: camp.id, amount: g.to, reason: `Where we stand ${rec.label}: ${g.why}`,
@@ -820,9 +822,13 @@ export async function clientUpdateMsg(env, deps, rec, act, style = 'plain', name
   const sg = b.suggest || {}, camp = b.meta && b.meta.camp;
   if ((b.client_approve || CLIENT_APPROVE.has(act)) && sg.to && camp && camp.daily && !(rec.approved || {})[act]) {
     const up = sg.to > camp.daily;
+    /* A jump over 50% needs the War Room's confirm tick, which a Slack button cannot send: no client button, Cole
+       confirms it with them (approve() would refuse it anyway). */
+    const big = overConfirm(camp.daily, sg.to);
     const sug = [T1('Our suggestion'), md(`${up ? 'Raise' : 'Lower'} the Black Friday budget from *${usd(camp.daily)}* to *${usd(sg.to)}* a day. ${up ? `The store is at ${nx(b.so_far && b.so_far.mer)} return on ad spend for the sale, over your ${nx(b.kpi)} goal.` : `The store is under break-even, so we would protect the return.`}`),
-      { type: 'actions', elements: [{ type: 'button', action_id: 'ws_capprove', style: 'primary', text: { type: 'plain_text', text: `Approve ${usd(sg.to)} a day` }, value: `${rec.slot}|${act}` }] },
-      ctx('Tap Approve and it goes live right away; we will confirm here once it is done. Or just reply with a yes or no.')];
+      ...(big ? [ctx('This is a big jump, so Cole will confirm it with you here before it goes live. Just reply with a yes or no.')]
+        : [{ type: 'actions', elements: [{ type: 'button', action_id: 'ws_capprove', style: 'primary', text: { type: 'plain_text', text: `Approve ${usd(sg.to)} a day` }, value: `${rec.slot}|${act}` }] },
+          ctx('Tap Approve and it goes live right away; we will confirm here once it is done. Or just reply with a yes or no.')])];
     if (layout === 'clean' || layout === 'spaced') blocks.push({ type: 'divider' }, ...sug); else attachments.push({ color: '#2EB67D', blocks: sug });
   }
   if (layout === 'clean' || layout === 'spaced') blocks.push({ type: 'divider' }, ...upd); else attachments.push({ color: BLUE, blocks: upd });
@@ -1224,7 +1230,9 @@ export async function brandDetail(env, deps, act) {
   /* Nothing live yet (the days before Black Friday): show the sets that start next, so the page says what is loaded. */
   if (!sets.length && inCamp.length) { const first = Math.min(...inCamp.map(s => Date.parse(s.start) || Infinity)); sets = inCamp.filter(s => Math.abs((Date.parse(s.start) || 0) - first) < 3600e3); }
   const acct = ((await deps.listAccounts(env, true)) || []).find(a => a.act_id === act) || {};
-  const goalCpa = +acct.target_cpa || null, goalRoas = +acct.target_roas || null;
+  /* The one goal resolver (profit goals.js): the Meta goal in the brand's main measure first, then the brand's own. */
+  const gsrc = (acct.act_id && (await goalSources(env, [acct]))[acct.act_id]) || { brand: acct };
+  const goalCpa = resolveGoal(gsrc, 'cpa', { platform: 'meta' }).value, goalRoas = resolveGoal(gsrc, 'roas', { platform: 'meta' }).value;
   let nums = { from: null, to: null, ads: [] }, calls = [], callErr = null;
   if (sets.length) {
     const metaActs = await metaActsOf(env, act);
@@ -1419,7 +1427,7 @@ export async function handleStanding(request, env, url, path, json, deps) {
         lbl('2. Markdown block, "#" heading'), { type: 'markdown', text: '# Black Friday Update' }, body1, { type: 'divider' },
         lbl('3. Markdown block, "##" heading'), { type: 'markdown', text: '## Black Friday Update' }, body1, { type: 'divider' },
         lbl('4. Bold text'), { type: 'section', text: { type: 'mrkdwn', text: '*Black Friday Update*' } }, body1] };
-      const r = await dmPerson(env, deps, env.OWNER_EMAIL || 'cole@go-mobius-digital.com', msg);
+      const r = await dmPerson(env, deps, env.OWNER_EMAIL || 'cole@go-mobius-digital.com', msg, { asked: true });
       return json({ ok: !!r.ok, error: r.error || null });
     }
     if (path === '/api/standing/sample' && request.method === 'POST') {
@@ -1439,7 +1447,7 @@ export async function handleStanding(request, env, url, path, json, deps) {
       if (only && !only.has(body.act)) return json({ error: 'You do not have access to this brand.' }, 403);
       const rec = await load(env, deps, body.slot);
       if (!rec) return json({ error: 'No check-in by that time.' }, 404);
-      const r = await approve(env, deps, rec, String(body.act || ''), who);
+      const r = await approve(env, deps, rec, String(body.act || ''), who, { big: body.big === true });
       return json(r, r.error ? 409 : 200);
     }
     return json({ error: 'not found' }, 404);

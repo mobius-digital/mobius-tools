@@ -4,7 +4,7 @@
 import { domains } from '../domains.js';
 import { buildTable } from './table.js';
 import { identify } from './auth.js';
-import { check, filterAnswer, GATED_CODE } from './access.js';
+import { check, filterAnswer, filterForwarded, GATED_CODE } from './access.js';
 import { door } from './db.js';
 import { readInput } from './input.js';
 import { read as readFlags } from './flags.js';
@@ -92,7 +92,9 @@ function withMeta(row, out) {
 }
 
 async function runHandler(ctx, row, req, at) {
-  if (row.handler === 'forward') return passOn(await forward(ctx, row.source.why), 'forward');
+  /* every answer an old worker gives back is held to the privacy line too (filterForwarded) */
+  const sent = async why => filterForwarded(row, ctx.caller, await forward(ctx, why));
+  if (row.handler === 'forward') return passOn(await sent(row.source.why), 'forward');
   const input = readInput(row, req);
   let out;
   try {
@@ -103,9 +105,9 @@ async function runHandler(ctx, row, req, at) {
        code and not as a hand off that was meant. A write never falls back: it may have written already. */
     if (isEngineError(e) || req.method !== 'GET' || !at) throw e;
     ctx.log.fell_back = String(e && e.message).slice(0, 300);
-    return passOn(await forward(ctx, 'the engine handler broke'), 'fallback');
+    return passOn(await sent('the engine handler broke'), 'fallback');
   }
-  if (out && out[FORWARD]) return passOn(await forward(ctx, out[FORWARD]), 'forward');
+  if (out && out[FORWARD]) return passOn(await sent(out[FORWARD]), 'forward');
   const { data, meta } = withMeta(row, out);
   let answer = filterAnswer(row, ctx.caller, ctx.scope, data);
   if (isPlainObject(answer) && !('meta' in answer)) answer = { ...answer, meta };

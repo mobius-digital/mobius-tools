@@ -1,7 +1,8 @@
 /* Your profile > How things reach me. Each person's own choice, saved to their account (not this device).
    Three cards, phone first:
-     1. How you hear     three presets (Only urgent, Only urgent + morning brief, Everything that needs me). "Custom"
-                         shows as the current one, not tappable, once a single row below was changed.
+     1. How you hear     four presets (Only urgent, Only urgent + morning brief, Everything that needs me, Off). "Custom"
+                         shows as the current one, not tappable, once a single row below was changed. Off = nothing
+                         is pushed; "Also send to" and Customize dim under one line and keep what was picked.
      2. Also send to     In Locus (always), Slack DM, Email, Phone. A channel the server says is not ready is dimmed.
      3. Customize        one row per kind of notification, grouped Urgent, Needs you, Morning, with a pill per channel.
    Everything drawn comes from the server: account-health GET /api/me/delivery answers `notify` (the choice) and
@@ -22,7 +23,7 @@
 import { h, put, em, card, toast, addStyles, empty } from '../../kit.js';
 import { style, ah } from '../automations/_auto.js';
 import { seenAsClient, clientsOwn, staleHold } from './_own.js';
-import { normalNotify, applyPreset, applyChannels, applyCell, cellOn, isCustom, isClientCatalog, previewPath, groupTitle, brandLine, copyNotes } from './_notify.js';
+import { normalNotify, applyPreset, applyChannels, applyCell, cellOn, isCustom, isOff, isClientCatalog, previewPath, groupTitle, brandLine, copyNotes } from './_notify.js';
 
 const power = ctx => (ctx.isClient ? Promise.resolve({ power: null, can_power: false })
   : ah(ctx, '/api/automations').then(a => ({ power: !!a.power, can_power: !!a.can_power }), e => { if (e && e.name === 'AbortError') throw e; return { power: null, can_power: false }; }));
@@ -63,8 +64,9 @@ const CSS = `
 .nt-row p{margin:0;font-size:13px;color:var(--muted);line-height:1.45}
 .nt-row .nt-pills{gap:6px}
 .nt-row .nt-pill{padding:0 12px;font-size:13.5px}
+.nt-dim{opacity:.5}
 .nt-copy{margin:6px 0 0;padding:10px 12px;border-radius:10px;background:var(--surface-2);font-size:12.5px;color:var(--ink-2);line-height:1.5}
-@media (min-width:760px){.nt-presets{grid-template-columns:repeat(3,minmax(0,1fr))}.nt-presets .custom{grid-column:1/-1}}
+@media (min-width:760px){.nt-presets{grid-template-columns:repeat(2,minmax(0,1fr))}.nt-presets .custom{grid-column:1/-1}}
 `;
 
 const CHAN_SHORT = { in_app: 'In Locus', slack_dm: 'Slack', email: 'Email', push: 'Phone' };
@@ -172,9 +174,15 @@ function render(el, d, ctx) {
     }).filter(Boolean);
     const custom = card({ title: 'Customize', note: offNames.length ? 'Turn on ' + offNames.join(' or ') + ' above to pick it here.' : 'Change one row and the preset becomes Custom.' }, groups);
 
+    /* Off: one line says what it means, and the two cards under it dim (what was picked stays, for coming back) */
+    const off = isOff(st);
+    if (off) { chanCard.classList.add('nt-dim'); custom.classList.add('nt-dim'); }
+    const offLine = off ? h('p', { class: 'nt-copy', role: 'status' }, client
+      ? 'Off: nothing from your team reaches you outside Locus. Your bell still keeps everything. Pick another choice above to turn it back on.'
+      : 'Off: nothing reaches you outside Locus, urgent alarms included. Your bell still keeps everything. Pick another choice above to turn it back on.') : null;
     /* a client reads which brand this is about: its own, and no other (the server's brands list) */
     const about = client ? brandLine(d.brands) : '';
-    put(root, about ? h('p', { class: 'nt-why' }, about) : null, presetCard, chanCard, custom);
+    put(root, about ? h('p', { class: 'nt-why' }, about) : null, presetCard, offLine, chanCard, custom);
   }
   paint();
   put(el, root);

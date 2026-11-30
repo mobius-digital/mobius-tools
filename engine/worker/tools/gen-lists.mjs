@@ -77,6 +77,10 @@ function screenPaths() {
 const files = [[join(DOCS, 'routes.md'), routesMd()], [join(DOCS, 'forwarded.md'), forwardedMd()],
   [join(DOCS, 'statements.md'), statementsMd()], [join(DOCS, 'metrics.md'), metricsMd()]];
 if (existsSync(SCREENS)) files.push([join(SCREENS, 'engine-paths.js'), screenPaths()]);
+/* The screens' clock is a copy of the one clock (platform/time.js), so the screens need no address outside their
+   folder. Same rule as engine-paths.js: made here, stale fails the build. */
+const CLOCK_HEAD = '/* Made by `node engine/worker/tools/gen-lists.mjs` from engine/worker/src/platform/time.js. Do not edit by hand. */\n';
+if (existsSync(SCREENS)) files.push([join(SCREENS, 'clock.js'), CLOCK_HEAD + readFileSync(join(WORKER, 'src', 'platform', 'time.js'), 'utf8').replace(/\r\n/g, '\n')]);
 
 const check = process.argv.includes('--check');
 const stale = [];

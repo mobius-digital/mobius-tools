@@ -4,6 +4,7 @@
 import { mer, roas, cpa, sum as sumKey } from '../numbers/defs.js';
 import { addDays, monthOf } from '../platform/time.js';
 import { safeJson } from '../platform/text.js';
+import { monthGoalsOf, monthPlanned, defaultCovers, DEFAULT_LAST_MONTH } from '../numbers/goals.js';
 import { dayEconomics } from './money.js';
 import { shippingRuled } from './costs.js';
 import { spread, applyAdSpend } from './expenses.js';
@@ -11,43 +12,13 @@ import { switchStore } from './storesource.js';
 
 export const daysInMonth = ym => new Date(Date.UTC(+ym.slice(0, 4), +ym.slice(5, 7), 0)).getUTCDate();
 
-/* What a month with no plan of its own inherits: the most recent month before it that has one.
-   `default` is only the fallback when no dated month exists. The margin override carries forward. */
-function inheritedGoals(g, ym) {
-  const months = Object.keys(g).filter(k => /^\d{4}-\d{2}$/.test(k)).sort();
-  const prior = months.filter(k => k < ym).pop();
-  if (prior) return g[prior] || {};
-  const d = g.default || {};
-  if (months.some(k => k > ym)) return d.cm_pct != null ? { cm_pct: d.cm_pct } : {};
-  return d;
-}
-
-export function goalsFor(acct, ym) {
-  const g = safeJson(acct.goals_json, {});
-  // When default is what plans this month (defaultCovers), its numbers are the month's numbers.
-  return { ...inheritedGoals(g, ym), ...(defaultCovers(g, ym) ? g.default : {}), ...(g[ym] || {}) };
-}
+/* The month plan rule lives once, in the one goal resolver (numbers/goals.js): what an unplanned month inherits, when
+   "default" still plans a month (DEFAULT_LAST_MONTH), and whether a month is planned. */
+export function goalsFor(acct, ym) { return monthGoalsOf(acct.goals_json, ym); }
 
 export const marginOverride = (acct, ym) => goalsFor(acct, ym).cm_pct ?? null;
 
-/* Is a month PLANNED (old goalsPlanned, 2026-11-26)? Planned when its own key has a sales goal, or when defaultCovers
-   says "default" holds this month's goal. Every save writes the month key AND default, so default cannot say which
-   month it was typed for: a sales goal in default with no key for the month is the legacy current-month goal, and it
-   covers months up to DEFAULT_LAST_MONTH only while no LATER month has a key. Same rule as account-health goalplan.js
-   and profit worker.js (which also keeps that goal in its own key on save, keepDefaultMonth). */
-export const DEFAULT_LAST_MONTH = '2026-11';
-export function defaultCovers(g, ym) {
-  if (!g || typeof g !== 'object' || !(ym <= DEFAULT_LAST_MONTH)) return false;
-  const d = g.default;
-  if (!(d && typeof d === 'object' && d.sales != null)) return false;
-  return !Object.keys(g).some(k => /^\d{4}-\d{2}$/.test(k) && k > ym);
-}
-export function monthPlanned(g, ym) {
-  if (!g || typeof g !== 'object') return false;
-  const own = g[ym];
-  if (own && typeof own === 'object' && own.sales != null) return true;
-  return defaultCovers(g, ym);
-}
+export { DEFAULT_LAST_MONTH, defaultCovers, monthPlanned };
 export const goalsPlanned = (acct, ym) => monthPlanned(safeJson(acct.goals_json, {}), ym);
 
 export const pubAccount = a => ({ act_id: a.act_id, name: a.name, currency: a.currency, tz: a.tz, tw_shop: a.tw_shop });
@@ -109,7 +80,7 @@ export function buildSeries(raw, acct, from, to) {
   }
   const rows = [];
   for (let d = from; d <= to; d = addDays(d, 1)) {
-    const row = dayEconomics(piv, meta, d, marginPct, rules);
+    const row = dayEconomics(piv, meta, d, marginPct, rules, { spendSource: raw.spendSource });
     if (row) rows.push(row);
   }
   /* Extra costs marked "counts as ad spend" join spend here, so every number that rests on spend holds them. */

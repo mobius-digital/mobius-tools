@@ -1,4 +1,7 @@
+import { dayIn, clockIn, addDays, instantRange, TEAM_TZ } from '../../../engine/worker/src/platform/time.js';
 import { useFetch as tiktokFetch, tiktokStatus, tiktokStart, tiktokCallback, tiktokReport, setTiktokLink } from './tiktok.js';
+import { daySpend } from '../../../engine/worker/src/numbers/spend.js';
+import { refreshSpendSource, spendSourceNow } from './spendsrc.js';
 import { useFetch as assetsFetch, syncAssets, tagAssets, listAssets, assetsTick, assetFile, removeLook, tagBacklog } from './assets.js';
 import { guardBrands, brandsFor, openIdsFor, clientScope, isClientEmail } from './brandguard.js';
 import { handleCommand } from './command.js';
@@ -302,19 +305,13 @@ creativeFetch(xfetch);
 /*  Date helpers (bucketing is always in the account's own timezone)   */
 /* ------------------------------------------------------------------ */
 
+/* The one clock (engine/worker/src/platform/time.js): dayIn, clockIn, addDays. */
 function localDate(tz, d = new Date()) {
-  return new Intl.DateTimeFormat('en-CA', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit' }).format(d);
+  return dayIn(tz, d);
 }
 function localHourFrac(tz, d = new Date()) {
-  const parts = new Intl.DateTimeFormat('en-US', { timeZone: tz, hour: 'numeric', minute: 'numeric', hour12: false }).formatToParts(d);
-  const h = +(parts.find(p => p.type === 'hour')?.value || 0) % 24;
-  const m = +(parts.find(p => p.type === 'minute')?.value || 0);
-  return h + m / 60;
-}
-function addDays(ymd, n) {
-  const d = new Date(`${ymd}T12:00:00Z`);
-  d.setUTCDate(d.getUTCDate() + n);
-  return d.toISOString().slice(0, 10);
+  const c = clockIn(tz, d);
+  return c.hour + c.minute / 60;
 }
 function daysInMonth(ymd) {
   const [y, m] = ymd.split('-').map(Number);
@@ -656,7 +653,7 @@ async function discoverAccounts(env) {
      VALUES (?1, ?2, ?3, ?4, ?5)
      ON CONFLICT(act_id) DO UPDATE SET currency = excluded.currency, tz = excluded.tz,
        account_status = excluded.account_status`,
-  ).bind(a.id, a.name || a.id, a.currency || 'USD', a.timezone_name || 'America/Chicago', a.account_status ?? null));
+  ).bind(a.id, a.name || a.id, a.currency || 'USD', a.timezone_name || TEAM_TZ, a.account_status ?? null));
   if (stmts.length) await env.DB.batch(stmts);
   const stamp = {
     at: new Date().toISOString(), found: rows.length, direct, viaBusiness,
@@ -1287,7 +1284,7 @@ async function screenRead(env, b) {
 const DASH_POST_HOUR = 8;
 const DASH_URL = 'https://locus.go-mobius-digital.com/profit/?open=dash&id=';
 const DASH_TABLE = `CREATE TABLE IF NOT EXISTS p_dashboard (id TEXT PRIMARY KEY, act_id TEXT, name TEXT NOT NULL, for_who TEXT, spec_json TEXT NOT NULL, schedule TEXT, channel TEXT, pinned INTEGER NOT NULL DEFAULT 1, created_by TEXT, created_at TEXT NOT NULL DEFAULT (datetime('now')), updated_at TEXT NOT NULL DEFAULT (datetime('now')), last_posted TEXT)`;
-const centralDate = (d = new Date()) => new Intl.DateTimeFormat('en-CA', { timeZone: BRIEF_TZ, year: 'numeric', month: '2-digit', day: '2-digit' }).format(d);
+const centralDate = (d = new Date()) => dayIn(BRIEF_TZ, d);
 function dashRange(acct, range, from, to) {
   /* A block's own custom dates (2026-10-10, cleaned by profit dashboard.js cleanDates). */
   if (range === 'custom' && /^\d{4}-\d{2}-\d{2}$/.test(from || '') && /^\d{4}-\d{2}-\d{2}$/.test(to || '') && from <= to) return { from, to, label: `${from} to ${to}` };
@@ -2035,7 +2032,7 @@ async function suggestGoals(env, acct) {
   const from = addDays(today, -28);
   const { results } = await env.DB.prepare(
     `SELECT date, metric, value FROM tw_daily WHERE act_id = ?1 AND date >= ?2 AND date < ?3
-     AND metric IN ('netSales','totalSales','newCustomerSales','blendedAds','ga_adCost','grossProfit','totalProductCosts','totalPaymentGatewayCosts','totalNetTaxes')`,
+     AND metric IN ('netSales','totalSales','newCustomerSales','blendedAds','fb_ads_spend','ga_adCost','grossProfit','totalProductCosts','totalPaymentGatewayCosts','totalNetTaxes')`,
   ).bind(acct.act_id, from, today).all();
   const piv = {};
   for (const r of results) (piv[r.metric] ??= {})[r.date] = r.value;
@@ -2052,7 +2049,7 @@ async function suggestGoals(env, acct) {
     // a goal set here is measured against a different number for the rest of the month.
     const s = (piv.netSales?.[d] ?? piv.totalSales?.[d] ?? 0) - (piv.totalNetTaxes?.[d] ?? 0);
     sales += s;
-    spend += piv.blendedAds?.[d] ?? ((metaBy[d] ?? 0) + (piv.ga_adCost?.[d] ?? 0));
+    spend += daySpend(piv, d, metaBy[d] ?? null, { source: spendSourceNow() }).total ?? 0;   // the one spend rule (engine numbers/spend.js)
     newRev += piv.newCustomerSales?.[d] ?? 0;
     const gp = piv.grossProfit?.[d] ?? (piv.totalProductCosts?.[d] != null ? s - piv.totalProductCosts[d] - (piv.totalPaymentGatewayCosts?.[d] ?? 0) : null);
     if (gp != null && s > 0) { marginNum += gp; marginDen += s; }
@@ -2166,23 +2163,18 @@ const DROPOUT_FLOOR = 10;
  *  (its blended total minus its own Meta row) and put Meta's real figure back
  *  in place. Verified against 2026-09-03: Lucky rebuilt to $1,277 against
  *  $1,276 actually spent across Meta, Google and Vibe. */
+/*  2026-11-28 (backend one truth item 3): the total is now the ONE SPEND RULE (engine/worker/src/numbers/spend.js),
+    the same file Home and Paid > All channels use: Meta's own sync figure whenever there is one, plus every other
+    platform Triple Whale reports (its blended total minus its own Meta row). The rebuild above is now every day's
+    rule, not only a day Triple Whale's Meta row looks broken. `source` still says which case the day was. */
 function spendFor(piv, date, metaApi) {
   const blended = piv.blendedAds?.[date] ?? null;
   const twMeta = piv.fb_ads_spend?.[date] ?? null;
-  const google = piv.ga_adCost?.[date] ?? null;
   const witnessed = metaApi != null && metaApi > META_WITNESS_FLOOR;
   const metaMissing = witnessed && (twMeta == null || twMeta < metaApi * META_WITNESS_TOL);
-  if (metaMissing) {
-    const others = blended != null
-      ? Math.max(0, blended - (twMeta ?? 0))     // every platform TW still reports
-      : (google ?? 0);
-    return { spend: metaApi + others, source: 'rebuilt', tw_blended: blended, tw_meta: twMeta, meta_api: metaApi };
-  }
-  if (blended != null) return { spend: blended, source: 'triple_whale', tw_blended: blended, tw_meta: twMeta, meta_api: metaApi };
-  // No TW row at all - the pre-existing fallback, kept so a brand mid-backfill
-  // still reports something.
-  const parts = metaApi != null || google != null ? (metaApi ?? 0) + (google ?? 0) : null;
-  return { spend: parts, source: parts == null ? 'none' : 'platforms', tw_blended: null, tw_meta: twMeta, meta_api: metaApi };
+  const spend = daySpend(piv, date, metaApi, { source: spendSourceNow() }).total;
+  const source = metaMissing ? 'rebuilt' : blended != null ? 'triple_whale' : spend == null ? 'none' : 'platforms';
+  return { spend, source, tw_blended: blended, tw_meta: twMeta, meta_api: metaApi };
 }
 
 /** Median of a platform's last 14 days, as the baseline a dropout is judged against.
@@ -2462,7 +2454,6 @@ async function briefData(env, acct, upTo) {
     const shipCost = ov && ov.shipping != null ? ov.shipping : (piv.totalShippingCosts?.[date] ?? 0);
     const mrow = meta[date];
     const gSpend = piv.ga_adCost?.[date] ?? null;
-    const blended = piv.blendedAds?.[date] ?? null;
     // TW reports new/returning on the Order-Revenue basis (incl. tax) while our headline
     // Net Sales excludes it, so the raw split doesn't add up to the headline. Keep the
     // measured NEW-CUSTOMER SHARE and rebase it onto Net Sales so the report reconciles.
@@ -3670,7 +3661,7 @@ async function alertBriefFailure(env, acct, date, result) {
     why: `${String(problem).slice(0, 300)} (the client was not messaged)`, buttons: [{ label: 'Open in Locus', url: LOCUS_BRIEF(acct.act_id, date) }] });
 }
 
-const BRIEF_TZ = 'America/Chicago';           // Cole's timezone; the send hour is set in it
+const BRIEF_TZ = TEAM_TZ;           // Cole's timezone; the send hour is set in it
 const DEFAULT_BRIEF_HOUR = DEFAULT_MORNING_HOUR;   // 5am Central since 2026-10-13 (morningcard.js morningHour)
 /* Reports start this many hours after the brief hour. They share a budget with
    the briefs, and a report is the biggest single unit of work in this worker - 
@@ -3730,7 +3721,7 @@ async function briefHour(env) {
 /** Current hour in Central, so the send lands at the same WALL-CLOCK time all year
  *  rather than shifting by one at each daylight-saving boundary. */
 function centralHour(d = new Date()) {
-  return +new Intl.DateTimeFormat('en-US', { timeZone: BRIEF_TZ, hour: 'numeric', hour12: false }).format(d) % 24;
+  return clockIn(BRIEF_TZ, d).hour;
 }
 
 /** The report that covers yesterday on this Central day, if one is on for the brand: 'monthly' on the 1st, 'weekly'
@@ -8361,6 +8352,7 @@ const AH_APP = {
   },
   async scheduled(event, env, ctx) {
     ctx.waitUntil(ensureSlackColumns(meterEnv(env)).catch(() => {}));
+    await refreshSpendSource(env);   // the spend switch (spendsrc.js), read once a minute at most
     // Cloudflare cron expressions are fixed at deploy time and always UTC, so the
     // Daily Brief trigger runs EVERY hour and the worker decides whether this is
     // the configured hour in Central. That keeps the send time editable from the
@@ -8566,6 +8558,7 @@ const AH_APP = {
 
   /* Per-brand access wraps every request (brandguard.js). */
   async fetch(request, env, ctx) {
+    await refreshSpendSource(env);   // the spend switch (spendsrc.js), read once a minute at most
     /* STAGING ONLY (env.STAGING = "1", never set in production): run a scheduled tick on demand so a
        copy of the database can be checked end to end. ?cron=hourly|nightly. Admin token required. */
     if (env.STAGING === '1' && new URL(request.url).pathname === '/api/_tick') {
@@ -10991,10 +10984,12 @@ Fields: ${fields}. Rules: when the person gives a range or says "compare", make 
       if (path === '/api/activities' && request.method === 'GET') {
         await ensureClientWhy(env);
         const act = url.searchParams.get('act');
-        const from = url.searchParams.get('from') || '2000-01-01';
-        const to = url.searchParams.get('to') || '2999-12-31T23:59:59';
         const limit = Math.min(+url.searchParams.get('limit') || 500, 2000);
         const all = !act || act === 'all';
+        /* One clock (engine platform/time.js instantRange): days are the brand's own, the team's for all brands, turned
+           into UTC instants. Same rule as the engine's copy of this route. */
+        const actTz = all ? null : await env.DB.prepare(`SELECT tz FROM brands WHERE id = ?1`).bind(act).first().catch(() => null);
+        const { from, to } = instantRange((actTz && actTz.tz) || TEAM_TZ, url.searchParams.get('from') || '2000-01-01', url.searchParams.get('to') || '2999-12-31T23:59:59');
         /* activities is Meta's (filed by Meta account); each row comes back with act_id = its BRAND and
            meta_act = the Meta account it came from. */
         const COLS = `a.id, b.id AS act_id, a.act_id AS meta_act, a.event_time, a.event_type, a.translated, a.actor, a.object_type, a.object_id,

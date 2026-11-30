@@ -1,3 +1,8 @@
+import { goalsForAccounts } from './goals.js';
+import { spendDay, trackerParts, sourceOf as spendSourceOf } from '../../../engine/worker/src/numbers/spend.js';
+import { spendInputs } from './spend.js';
+import { monthGoalsOf, monthPlanned, defaultCovers, DEFAULT_LAST_MONTH } from '../../../engine/worker/src/numbers/goals.js';
+import { dayIn, addDays, monthOf } from '../../../engine/worker/src/platform/time.js';
 import { guardBrands, clientScope, brandsFor } from './brandguard.js';
 import { memo, bumpMemo } from './memo.js';
 import { metaOf, isBrandId, resolveBrandId } from './brandids.js';
@@ -77,14 +82,8 @@ const PROXY_PATHS = new Set([
 ]);
 
 /* ---------------- dates ---------------- */
-const localDate = (tz, d = new Date()) =>
-  new Intl.DateTimeFormat('en-CA', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit' }).format(d);
-function addDays(ymd, n) {
-  const d = new Date(`${ymd}T12:00:00Z`);
-  d.setUTCDate(d.getUTCDate() + n);
-  return d.toISOString().slice(0, 10);
-}
-const monthOf = ymd => ymd.slice(0, 7);
+/* One clock (engine/worker/src/platform/time.js): a day is a day in the brand's own zone. */
+const localDate = (tz, d = new Date()) => dayIn(tz, d);
 const safeJson = (s, fb) => { try { return s ? JSON.parse(s) : fb; } catch { return fb; } };
 
 /* The public report archive (GET /api/report-view/:token) is forwarded around, so its frozen data goes out with the
@@ -488,19 +487,9 @@ async function listAccounts(env, activeOnly = true, demoMode = false) {
    its own plan. `default` is overwritten by every save, so saving November made October
    inherit November's goal; it is now only the fallback when no dated month exists at all.
    The margin override (cm_pct) still carries forward from wherever it was last set. */
-function inheritedGoals(g, ym) {
-  const months = Object.keys(g).filter(k => /^\d{4}-\d{2}$/.test(k)).sort();
-  const prior = months.filter(k => k < ym).pop();
-  if (prior) return g[prior] || {};
-  const d = g.default || {};
-  if (months.some(k => k > ym)) return d.cm_pct != null ? { cm_pct: d.cm_pct } : {};
-  return d;
-}
 function goalsFor(acct, ym) {
-  const g = safeJson(acct.goals_json, {});
-  // When default is what plans this month (defaultCovers), its numbers are the month's numbers: planned and the goal
-  // shown always come from the same place.
-  return { ...inheritedGoals(g, ym), ...(defaultCovers(g, ym) ? g.default : {}), ...(g[ym] || {}) };
+  // The month plan rule lives once, in the one goal resolver (engine/worker/src/numbers/goals.js monthGoalsOf).
+  return monthGoalsOf(acct.goals_json, ym);
 }
 const marginOverride = (acct, ym) => goalsFor(acct, ym).cm_pct ?? null;
 /* NO GOAL SET (2026-11-26): is a month PLANNED (somebody typed its sales goal) or only carrying an earlier month's?
@@ -511,19 +500,7 @@ const marginOverride = (acct, ym) => goalsFor(acct, ym).cm_pct ?? null;
    After DEFAULT_LAST_MONTH a month needs its own key. Before a save rewrites default, keepDefaultMonth writes the
    legacy goal into DEFAULT_LAST_MONTH's own key so the save cannot unplan that month or change its number.
    The one helper for this worker; the same rule as account-health goalplan.js and engine series.js. */
-export const DEFAULT_LAST_MONTH = '2026-11';
-export function defaultCovers(g, ym) {
-  if (!g || typeof g !== 'object' || !(ym <= DEFAULT_LAST_MONTH)) return false;
-  const d = g.default;
-  if (!(d && typeof d === 'object' && d.sales != null)) return false;
-  return !Object.keys(g).some(k => /^\d{4}-\d{2}$/.test(k) && k > ym);
-}
-export function monthPlanned(g, ym) {
-  if (!g || typeof g !== 'object') return false;
-  const own = g[ym];
-  if (own && typeof own === 'object' && own.sales != null) return true;
-  return defaultCovers(g, ym);
-}
+export { DEFAULT_LAST_MONTH, defaultCovers, monthPlanned };
 /* Mutates `goals` before a save for `ym`: when default is what plans DEFAULT_LAST_MONTH, that goal moves into the
    month's own key first. Nothing to do when the save is for that month or default does not plan it. */
 export function keepDefaultMonth(goals, ym) {
@@ -576,7 +553,14 @@ const pick = (piv, date, ids) => { for (const id of ids) { const v = piv[id]?.[d
  *  Revenue is Shopify's TOTAL SALES minus sales tax - which is CTC's reported
  *  "Net Sales + Shipping" line. Shipping charged to customers is already inside
  *  Triple Whale's netSales and must never be added again. */
-function dayEconomics(piv, meta, date, marginPct, rules) {
+/* THE ONE SPEND RULE (2026-11-28, backend one truth item 3, engine/worker/src/numbers/spend.js): a day's ad spend is the
+   sum of its platform rows (Meta from the Meta sync, the tracker's other platforms, every other tracked channel, extra
+   ad costs), the same file the engine uses. Setting spendSource = 'tracker' gives back the tracker's blended total. */
+export async function readSpendSource(env) {
+  const row = await env.DB.prepare(`SELECT value FROM settings WHERE key = 'spendSource'`).first().catch(() => null);
+  return spendSourceOf(row && row.value);
+}
+function dayEconomics(piv, meta, date, marginPct, rules, { spendSource } = {}) {
   const totalSales = pick(piv, date, SALES_IDS);   // Shopify TOTAL SALES (incl. shipping + tax)
   if (totalSales == null) return null;
   // Tax is collected for the state, not earned, so it comes off the top. Defaults
@@ -595,7 +579,8 @@ function dayEconomics(piv, meta, date, marginPct, rules) {
   const shipCost = ov && ov.shipping != null ? ov.shipping : twShip;
   const mrow = meta[date];
   const gSpend = piv.ga_adCost?.[date] ?? null;
-  const spend = piv.blendedAds?.[date] ?? (mrow || gSpend != null ? (mrow?.spend ?? 0) + (gSpend ?? 0) : null);
+  const sp = spendDay({ ...trackerParts(piv, date), meta_sync: mrow ? mrow.spend : null }, { source: spendSource });
+  const spend = sp.total;
   const rawNew = piv.newCustomerSales?.[date] ?? null;
   const rawRet = piv.rcRevenue?.[date] ?? null;
   const rawSplit = (rawNew ?? 0) + (rawRet ?? 0);
@@ -618,13 +603,14 @@ function dayEconomics(piv, meta, date, marginPct, rules) {
     ret_rev: newShare != null ? sales * (1 - newShare) : rawRet,
     new_share: newShare,
     cogs, ship_cost: shipCost, handling, fees, gross_profit: grossProfit,
-    meta_spend: mrow?.spend ?? null, google_spend: gSpend,
+    meta_spend: sp.rows[0].spend, google_spend: gSpend,
     mer: spend ? sales / spend : null,
     amer: newRev != null && spend ? newRev / spend : null,
     cm: grossProfit != null && spend != null ? grossProfit - spend : null,
     margin: sales > 0 && grossProfit != null ? grossProfit / sales : null,
   };
   if (ov) row.cost_src = ov.src;
+  if (sp.state === 'partial') row.spend_state = 'partial';
   return row;
 }
 
@@ -634,6 +620,7 @@ async function seriesFor(env, acct, from, to) {
     `SELECT date, SUM(spend) AS spend FROM daily_insights WHERE act_id IN ${metaOf(1)} AND date BETWEEN ?2 AND ?3 GROUP BY date`,
   ).bind(acct.act_id, from, to).all();
   const meta = Object.fromEntries(metaRows.map(r => [r.date, r]));
+  const spendSource = await readSpendSource(env);
   const marginPct = marginOverride(acct, monthOf(to));
   let ship = shippingMode(piv);              // diagnostic only - see shippingMode()
   const rules = (await loadCostRules(env, [acct.act_id]).catch(() => ({})))[acct.act_id] || [];
@@ -641,7 +628,7 @@ async function seriesFor(env, acct, from, to) {
   if (ship.mode === 'uncosted' && rules.length && shippingRuled(rules, from, to)) ship = { ...ship, mode: 'measured', source: 'locus', note: 'shipping cost comes from the rule set in Locus' };
   const rows = [];
   for (let d = from; d <= to; d = addDays(d, 1)) {
-    const row = dayEconomics(piv, meta, d, marginPct, rules);
+    const row = dayEconomics(piv, meta, d, marginPct, rules, { spendSource });
     if (row) rows.push(row);
   }
   /* Custom expenses marked "counts as ad spend" (expenses.js, 2026-10-10) join blended spend here, so MER, aMER,
@@ -734,7 +721,7 @@ async function liveDay(env, request, acct) {
   const h = day.hours || {}, hrs = hoursOf(day).map((x, i) => ({ ...x, orders: (h.orders || [])[i] || 0, meta: (h.fb_ads_spend || [])[i] || 0, google: (h.ga_adCost || [])[i] || 0 }));
   /* The brand's own cost rules price today's row too, the way seriesFor prices every stored day. None: unchanged. */
   const rules = (await loadCostRules(env, [acct.act_id]).catch(() => ({})))[acct.act_id] || [];
-  const row = liveRow(acct, day, rules);
+  const row = await liveRow(env, acct, day, rules);
   /* 2026-11-27 (Yak, Black Friday): the fill keyed on TW's TOTAL spend, so Yak's $29 of Google spend blocked it and
      the War Room read $29 against $339 of real Meta spend (client update said $0, MER 21x). Key on TW's META spend:
      when TW has none, Meta's own hours replace the Meta part and every other channel TW has stays. */
@@ -750,14 +737,17 @@ async function liveDay(env, request, acct) {
   return { date, hours: hrs, as_of: day.as_of, row: out, spend_src: 'meta' };
 }
 /** Today so far as ONE synthetic row, through the same dayEconomics as every
- *  stored day, so revenue means exactly what it means everywhere else. */
-function liveRow(acct, day, rules) {
+ *  stored day, so revenue means exactly what it means everywhere else.
+ *  The Meta row is the day's Meta sync (daily_insights) and the spend switch, the same inputs every stored day and
+ *  Paid > All channels read (spend.js spendInputs), so Home's today total is the sum of the rows under it. Before
+ *  2026-11-28 it passed Triple Whale's own Meta figure as the sync, so today alone kept the tracker's total. */
+export async function liveRow(env, acct, day, rules) {
   const piv = {};
   for (const [k, v] of Object.entries(day.map || {})) piv[k] = { [day.date]: v };
-  // Meta's own figure rides along so the strip can still say "Meta x . Google y".
-  const fb = day.map ? day.map.fb_ads_spend : null;
-  const meta = fb != null ? { [day.date]: { spend: fb } } : {};
-  return dayEconomics(piv, meta, day.date, marginOverride(acct, monthOf(day.date)), rules);
+  const inp = await spendInputs(env, [acct.act_id], day.date, day.date).catch(() => null);
+  const sync = inp && inp.byAct[acct.act_id] ? inp.byAct[acct.act_id].meta[day.date] : null;
+  const meta = sync != null ? { [day.date]: { spend: +sync } } : {};
+  return dayEconomics(piv, meta, day.date, marginOverride(acct, monthOf(day.date)), rules, { spendSource: inp ? inp.source : undefined });
 }
 /** Today's live row goes in PLACE of any stored row for the same day, never beside it (2026-11-26).
  *  The hourly Triple Whale sync can land a partial today in tw_daily, so seriesFor may already hold a row for
@@ -852,9 +842,10 @@ async function seriesRaw(env, acct, from, to) {
   const meta = Object.fromEntries(metaRows.map(r => [r.date, r]));
   /* The cost check grades the costs profit actually uses, so a brand's own rules ride along here too. */
   const rules = (await loadCostRules(env, [acct.act_id]).catch(() => ({})))[acct.act_id] || [];
+  const spendSource = await readSpendSource(env);
   const rows = [];
   for (let d = from; d <= to; d = addDays(d, 1)) {
-    const row = dayEconomics(piv, meta, d, null, rules);
+    const row = dayEconomics(piv, meta, d, null, rules, { spendSource });
     if (row) rows.push(row);
   }
   return rows;
@@ -2391,7 +2382,7 @@ export default {
           let live = null;
           if (to === today) {
             const day = await twDay(env, request, a, today).catch(() => null);
-            if (day) { const row = liveRow(a, day, rules); if (row) { applyAdSpend([row], spread(exp, today, today, [row]).adByDate); liveReplaces(rows, row); liveReplaces(mtdRows, row); } live = { as_of: day.as_of }; }
+            if (day) { const row = await liveRow(env, a, day, rules); if (row) { applyAdSpend([row], spread(exp, today, today, [row]).adByDate); liveReplaces(rows, row); liveReplaces(mtdRows, row); } live = { as_of: day.as_of }; }
           }
           return {
             ...pubAccount(a),
@@ -2460,7 +2451,7 @@ export default {
           const day = await twDay(env, request, acct, to).catch(() => null);
           if (day) {
             if (from === to) hours = hoursOf(day);
-            if (to === today) { const row = liveRow(acct, day, rules); if (row) { applyAdSpend([row], spread(exp, today, today, [row]).adByDate); liveReplaces(rows, row); liveReplaces(mtdRows, row); } liveAsOf = day.as_of; }
+            if (to === today) { const row = await liveRow(env, acct, day, rules); if (row) { applyAdSpend([row], spread(exp, today, today, [row]).adByDate); liveReplaces(rows, row); liveReplaces(mtdRows, row); } liveAsOf = day.as_of; }
           }
         }
         /* Custom expenses over the window (expenses.js, 2026-10-10). `total`/`items` = the ones under contribution margin
@@ -2482,6 +2473,19 @@ export default {
       /* Costs page: is this client's cost data trustworthy, and if not, why? */
       /* The bottom-up forecast: where the month actually lands, and which layer
          explains the gap to the goal. */
+      /* THE ONE GOAL STORE (2026-11-28, backend one truth item 1): every goal of one brand (or all), each with its rung
+         (sale plan, platform, brand, month plan, old typed list, not set) and where it came from. Every screen reads its goal
+         here or through the same resolver (goals.js over engine/worker/src/numbers/goals.js). `date` = the brand day the goal
+         is for (default: the brand's today). The engine answers the same path with the same rule (brands group). */
+      if (path === '/api/goals' && request.method === 'GET') {
+        const act = url.searchParams.get('act') || 'all', d = url.searchParams.get('date') || '';
+        const date = /^\d{4}-\d{2}-\d{2}$/.test(d) ? d : null;
+        const accts = act === 'all' ? await accountsFor(true) : (await accountsFor(false)).filter(a => a.act_id === act);
+        if (act !== 'all' && !accts.length) return json({ error: 'unknown account' }, 404);
+        const G = await goalsForAccounts(env, accts, { date });
+        return json({ date, accounts: accts.map(a => ({ act_id: a.act_id, name: a.name, currency: a.currency, tz: a.tz || null, goals: G[a.act_id] || null })) });
+      }
+
       if (path === '/api/forecast') {
         const act = url.searchParams.get('act');
         const acct = (await accountsFor(false)).find(a => a.act_id === act);

@@ -16,6 +16,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
+import { spendDay, trackerParts } from '../../engine/worker/src/numbers/spend.js';
 
 const CAPTURE = process.argv.includes('--capture');
 /* The answers of the commit before this change, for the same seed and the same frozen clock (sha256, first 16). */
@@ -163,7 +164,10 @@ function dayEconomicsV0(piv, meta, date, marginPct) {
   const netSales = sales - shipRev;          // = Shopify net_sales, for the waterfall
   const mrow = meta[date];
   const gSpend = piv.ga_adCost?.[date] ?? null;
-  const spend = piv.blendedAds?.[date] ?? (mrow || gSpend != null ? (mrow?.spend ?? 0) + (gSpend ?? 0) : null);
+  /* 2026-11-28 (backend one truth item 3): the spend line is the one spend rule (engine numbers/spend.js), the only
+     change to the old function on purpose. Everything else below is the old function as pasted. */
+  const sp = spendDay({ ...trackerParts(piv, date), meta_sync: mrow ? mrow.spend : null });
+  const spend = sp.total;
   const rawNew = piv.newCustomerSales?.[date] ?? null;
   const rawRet = piv.rcRevenue?.[date] ?? null;
   const rawSplit = (rawNew ?? 0) + (rawRet ?? 0);
@@ -187,11 +191,12 @@ function dayEconomicsV0(piv, meta, date, marginPct) {
     ret_rev: newShare != null ? sales * (1 - newShare) : rawRet,
     new_share: newShare,
     cogs, ship_cost: shipCost, handling, fees, gross_profit: grossProfit,
-    meta_spend: mrow?.spend ?? null, google_spend: gSpend,
+    meta_spend: sp.rows[0].spend, google_spend: gSpend,
     mer: spend ? sales / spend : null,
     amer: newRev != null && spend ? newRev / spend : null,
     cm: grossProfit != null && spend != null ? grossProfit - spend : null,
     margin: sales > 0 && grossProfit != null ? grossProfit / sales : null,
+    ...(sp.state === 'partial' ? { spend_state: 'partial' } : {}),
   };
 }
 const METRICS = ['netSales', 'totalSales', 'totalNetTaxes', 'totalShippingPrice', 'totalShippingCosts', 'totalHandlingFees', 'ga_adCost', 'blendedAds', 'newCustomerSales', 'rcRevenue',

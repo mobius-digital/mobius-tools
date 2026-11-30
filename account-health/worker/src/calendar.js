@@ -30,6 +30,7 @@
  * calCountdown each morning (movelines.js, the step owner's My day line), whatever Slack does; the countdown POST alone
  * goes quiet with settings jobOn:calendarCountdown = 'off' (jobflags.js); the Monday end-date ask still posts. After the
  * 8am pass the snapshot is redone hourly while it lists open steps, so a finished step leaves the line within the hour. */
+import { dayIn, TEAM_TZ } from '../../../engine/worker/src/platform/time.js';
 import { metaOf } from './brands.js';
 import { keyFor, klaviyo } from './klaviyo.js';
 import { supplyFetch } from './stock.js';
@@ -50,7 +51,7 @@ const safe = (s, d) => { try { return s == null ? d : JSON.parse(s); } catch { r
 const add = (s, n) => { const d = new Date(s + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
 const md = s => new Date(s + 'T12:00:00Z').toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
 const wd = s => new Date(s + 'T12:00:00Z').toLocaleDateString('en-US', { weekday: 'short', timeZone: 'UTC' });
-const centralToday = () => new Date().toLocaleDateString('en-CA', { timeZone: 'America/Chicago' });
+const centralToday = () => dayIn(TEAM_TZ);
 
 /* Lineup's type keys <-> the calendar's five kinds. Writes use Lineup keys so the old app still shows them. */
 const KIND_OF = { product_launch: 'drop', restock: 'drop', promo: 'sale', ad_push: 'adpush', evergreen_push: 'adpush', site_change: 'site', content_moment: 'other', other: 'other' };

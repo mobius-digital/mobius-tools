@@ -130,6 +130,7 @@ function draw(el, data, ctx) {
       outRow(defLabel('Goal MER', 'target_mer'), w.goalMer ? `You want ${cents(w.l)} left after ads. 1 / (${w.k.toFixed(2)} minus ${w.l.toFixed(2)}).` : need('what an order keeps and the stance'), w.goalMer ? x(w.goalMer) : 'not set', 'whole store', roasCell),
       outRow(defLabel('Goal cost per new customer', DEF.goal_cac), w.goalCac != null ? `A first order is ${money(v.first)} and keeps ${cents(w.k)} of each dollar, so break-even is ${money(Math.round(w.beCac))}. Goal: ${money(Math.round(w.beCac))} minus ${cents(w.l)} of ${money(v.first)}.` : need('the first order size from the store'),
         w.goalCac != null ? money(Math.round(w.goalCac)) : 'not set', w.beCac != null ? 'break-even ' + money(Math.round(w.beCac)) : null, cpaCell),
+      ...(use.from ? [h('div', { class: 'lx-gl-out' }, h('div', null, h('div', { class: 'k' }, 'Where the goals in use come from'), h('div', { class: 'w' }, use.from)), h('div', { class: 'v' }), h('div', { class: 'u' }))] : []),
       ...[['meta', use.goal_meta], ['google', use.goal_google], ['tiktok', use.goal_tiktok]].filter(p => ok(p[1])).map(([p, g]) =>
         h('div', { class: 'lx-gl-out' }, h('div', null, h('div', { class: 'k' }, platformChip(p, { label: ' ' }), defLabel('Goal ROAS, ' + ({ meta: 'Meta', google: 'Google', tiktok: 'TikTok' })[p], DEF.platform_goal)), h('div', { class: 'w' }, 'Used instead of the all-ads goal for this platform. Triple Whale credited sales, last click.')),
           h('div', { class: 'v' }, h('b', null, x(g))), h('div', { class: 'u' }, statusDot('warn', 'Set by hand')))));
@@ -242,6 +243,12 @@ function monthDates(now = new Date()) {
   return MON[y.getMonth()] + ' 1' + (y.getDate() > 1 ? ' to ' + y.getDate() : '');
 }
 
+/* Where the goals in use today come from, in one line, from the goal store (each goal names its rung). */
+export function fromLine(set) {
+  const one = (label, g) => (g && g.value != null ? `${label}: ${g.source}.` : `${label}: no goal set.`);
+  return [one('MER', set.mer), one('Cost per sale', set.cpa), one('Goal ROAS', set.roas)].join(' ');
+}
+
 export default {
   title: ['What is this brand ', em('aiming for?')],
   eyebrow: ctx => (ctx.brand ? ctx.brand.name + ', ' : '') + 'brand settings',
@@ -250,22 +257,26 @@ export default {
     if (!ctx.brand) return null;
     const id = encodeURIComponent(ctx.brand.id), soft = p => p.catch(e => { if (e && e.name === 'AbortError') throw e; return null; });
     const now = new Date(), ym = now.getFullYear() + '-' + String(now.getMonth() + 1).padStart(2, '0');
-    const [brands, plan, rules, fx] = await Promise.all([
+    /* The example facts are for sample mode only: a real brand never shows the sample's numbers (one goal store). */
+    const [brands, plan, rules, fx, gl] = await Promise.all([
       soft(ctx.api('/api/brands', { worker: 'ah', signal: ctx.signal })),
       soft(ctx.api(`/api/plan?act=${id}&month=${ym}`, { signal: ctx.signal })),
       soft(ctx.api(`/api/brand/rules?act=${id}`, { signal: ctx.signal })),
-      soft(ctx.fixture('goals.json')),
+      ctx.sample ? soft(ctx.fixture('goals.json')) : null,
+      ctx.sample ? null : soft(ctx.api(`/api/goals?act=${id}`, { signal: ctx.signal })),
     ]);
+    const set = gl && Array.isArray(gl.accounts) && gl.accounts[0] ? gl.accounts[0].goals : null;
     const b = ((brands && brands.brands) || []).find(r => r.id === ctx.brand.id) || {};
     const r = (rules && rules.rules) || {}, g = (plan && plan.goals) || {}, cur = mtdOf(plan) || {};
-    const example = ['facts', 'inputs'];
+    const example = fx ? ['facts', 'inputs'] : [];
     const goal = +g.revenue || +g.sales || +g.revenue_goal || null;
     const sales = cur.sales ?? null, spend = cur.spend ?? null;
     return {
       month: monthName(ctx.range.to), mtd: sales != null && spend ? { sales, spend, source: cur.source, dates: monthDates() } : null,
       inputs: { ...(fx ? fx.inputs : {}), ...(goal ? { sales_goal: goal } : {}), ...(+b.margin_pct > 0 ? { keep_pct: Math.round(b.margin_pct * (b.margin_pct <= 1 ? 100 : 1)) } : {}) },
       facts: fx ? fx.facts : {},
-      in_use: { target_roas: +b.target_roas || +r.target_roas || null, target_cpa: +b.target_cpa || +r.target_cpa || null, goal_meta: +r.goal_meta || null, goal_google: +r.goal_google || null, goal_tiktok: +r.goal_tiktok || null },
+      in_use: { target_roas: +b.target_roas || +r.target_roas || null, target_cpa: +b.target_cpa || +r.target_cpa || null, goal_meta: +r.goal_meta || null, goal_google: +r.goal_google || null, goal_tiktok: +r.goal_tiktok || null,
+        from: set ? fromLine(set) : null },
       rules: rules && rules.rules ? Object.fromEntries(['cr_judge_x', 'cr_min_days', 'cr_scale_buys', 'cr_cut_zero_x', 'cr_cut_spend_x', 'cr_cut_cpa_x', 'judge_days', 'judge_spend'].map(n => [n, isFinite(+r[n]) ? +r[n] : null])) : null,
       own_keep: +b.margin_pct > 0,
       rules_exception: false, saved: null, example: goal ? example : [...example, 'sales_goal'],

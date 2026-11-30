@@ -26,6 +26,7 @@
  * Routes (team, admin): POST /api/production/auto {act?, dry?}  POST /api/production/format {act?, ids?, limit?, dry?}
  *   POST /api/production/frame-pull {act?, ids?, limit?, dry?}  GET /api/production/off?act=&q=  POST /api/production/reuse {id}
  */
+import { dayIn, TEAM_TZ } from '../../../engine/worker/src/platform/time.js';
 import { boardOf, numOf, moveTaskTo, ensureBoard } from './asana-brand.js';
 import { metaOf } from './brands.js';
 import { sanitizeHtml, htmlToText, briefHash, adOf, convertFile } from './prodwork.js';
@@ -38,7 +39,7 @@ const esc = s => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').re
 const rid = () => crypto.randomUUID().replace(/-/g, '').slice(0, 16);
 const addDays = (ymd, n) => { const d = new Date(`${ymd}T12:00:00Z`); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
 const daysBetween = (a, b) => Math.round((Date.parse(`${b}T12:00:00Z`) - Date.parse(`${a}T12:00:00Z`)) / 864e5);
-const centralToday = () => new Date(new Date().toLocaleString('en-US', { timeZone: 'America/Chicago' })).toISOString().slice(0, 10);
+const centralToday = () => dayIn(TEAM_TZ);
 const EMDASH = new RegExp('\\s*' + String.fromCharCode(8212) + '\\s*', 'g');
 
 let tabled = false;

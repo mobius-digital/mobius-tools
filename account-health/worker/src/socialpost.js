@@ -41,6 +41,7 @@ import { markDone } from './actions.js';
 import { lanePost, laneOwner, COLE } from './lane.js';
 import { houseMessage } from './house.js';
 import { teamOf } from './calendar.js';
+import { personOff } from './notify.js';
 
 let F = fetch;
 export function useFetch(f) { F = f; }
@@ -395,7 +396,9 @@ async function slackUserOf(env, d, email) {
 }
 export async function notifyHandoff(env, d, post, plat, media, t, why) {
   const b = await env.DB.prepare(`SELECT name, slack_channel FROM brand_accounts WHERE act_id = ?1`).bind(post.act_id).first().catch(() => null);
-  const to = (await slackUserOf(env, d, post.created_by)) || b?.slack_channel;
+  /* Notifications Off (notify.js personOff): no DM to that person; the brand's internal channel still hears it. */
+  const off = post.created_by ? await personOff(env, post.created_by).catch(() => false) : false;
+  const to = (!off && (await slackUserOf(env, d, post.created_by))) || b?.slack_channel;
   if (!to) return { handoff: true, error: 'Nobody to tell: no Slack channel for the brand.' };
   const sl = s => String(s || '').replace(/[\u2014\u2013]/g, ', ').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
   const cap = capFor(post, t, plat, 2200);

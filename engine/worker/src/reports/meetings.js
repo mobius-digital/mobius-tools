@@ -1,10 +1,10 @@
 /* Meetings: the last 60 days with what is waiting and what each one made, and one meeting with its notes. */
 // from account-health/worker/src/meetings.js (handleMeetings GET, callRow)
 import { fail } from '../platform/errors.js';
-import { dayIn } from '../platform/time.js';
+import { dayIn, TEAM_TZ } from '../platform/time.js';
 import { openGroups, appBaseFrom, mondayOf, ymd } from './actions.js';
 
-const CENTRAL = 'America/Chicago';
+const CENTRAL = TEAM_TZ;   // the team's work clock
 const OLD_LIST = '/api/meetings';
 
 /* The old reader: text that is not there gives the fallback, text that is not JSON gives the fallback. */
