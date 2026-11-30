@@ -1,5 +1,45 @@
 # v6 status
 
+## 2026-11-30: Audit fix pass (Home, Ads, number panel, Reports) on top of Cole's 10 fixes
+
+Read only (GET through data.js read()); no new reads. All 25 test files pass.
+- Home Today: the chip, the number and the line agree. The line prints the completed hours the chip compares
+  ("To 9 AM: $1,033 vs $1,093 Sun, Nov 29"), on the hero and the Store sales, Ad spend and Store MER tiles.
+  Chips show the arrow only, no minus sign.
+- The hero's day arrows set the page range (picker, tiles and panel follow); no mixed-day panel.
+- Top bar 768 to 1099px: the page controls fold into the row 2 chip (opens the same sheet); controls 44px tall.
+  Every as-of time in the top bar is in the brand time zone. The MER strip says "Store MER today ... Checked 9:00 AM"
+  only for a check-in from today, else "Store MER, last check-in ... Last check-in, Sun 8:02 PM".
+- Number-only tiles keep their own height. Hourly hero: scale = today plus the compare up to now, compare line
+  stops at now, MER line thinner and gray (bars lead), goal name at the right end, 14-unit labels, no tick under Now.
+- Sales by channel: empty cells say "Not yet" (a window with today) or "None", no ROAS without credited sales,
+  phone rows are cards, tablet gets a scroll fade. Raw network errors read "Could not reach the server".
+- Reset dialog starts on "Keep my layout". Tap targets: 44px boxes or hit areas under 1100px or a coarse pointer.
+- Lines on charts that are not drawn are not struck through. Part weeks keep the orange, lighter. Sale phases are
+  gradient bars. Reduced motion drops animation delays. Compare picker hides "A week back" when it equals the
+  previous period. Changes sub line drops zero counts; "1 billing row is".
+- Ads: ROAS and CPA show "Could not load" when sales failed; ad sheet tabs keep focus (Escape works after a tab
+  click); orders cell labels carry the number; a failed rules read says "Goal not loaded" (one retry); hyphen and
+  case-insensitive brand slugs, with a toast for an unknown brand; typed TikTok and Amazon tabs open their
+  not-connected page; preset copy reads "Not in <app> yet: ... CTR here is link CTR."; search with no match says
+  so; legend drops Sales when it did not load; no pixel preset or second results item without Triple Whale;
+  "No goal set" only when neither goal exists; health line notes on hover; status words On and Off (metrics
+  plainStatus, also Home and Reports); ad sheet: team-only chips, "Still image" for hook and hold, dates as Nov 29,
+  path once; Rows picker has no "No breakdown".
+- Number panel: a one-day bar is the header number; the days note when Amazon ads spend has no daily split;
+  goal and break-even pills in a right gutter; change counts are 18px pills with names; one change count with Home
+  and Reports (metrics changeSplit), labeled "Team changes (n)"; "Ask in the current <app>" links to the live app;
+  the by-day reason sits above the chart.
+- Reports: "See as client" and "Back to team view" in the profile menu (this tab). Client view: only changes with
+  a client line, said as "Our team", no draft pill, no error boxes ("Best ads arrive with the sent report"), no
+  See all link. The day table says what the days leave out (Amazon ads) and that Store MER by day uses the days.
+- Ad spend = every connected ad platform plus custom ad spend (brand costs marked as ad spend), one number; the
+  row is "Custom ad spend"; the tip says "All connected ad platforms plus custom ad spend, added up by <app>."
+- Screens: the rebuild folder, screens/v6/audit/final/. Summary: screens/v6/audit/audit-summary.md.
+
+Still open: Triple Attribution models (backend), the Top ads and multi-day Meta trees through the preview proxy cap
+(live is fine), the TikTok and Amazon views on live data (no brand has them), markers on lines (Cole to say).
+
 ## 2026-11-30: Live audit fixes 5, 6, 7, 9 (sources, chips, spend, attribution)
 
 Read only (GET through data.js read()); one new read use: the profit hub store read (/api/hub/store) for Reports.
@@ -55,7 +95,7 @@ Read only (GET through data.js read()); no new reads; data.js caching is another
   on a one-day range (unchanged day arrows).
 - 4. Number panel accent: the ::before layer covers the panel with its radius and paints a 2px strip, clip-path
   inset(0 round <radius>) holds it inside the rounded corner (right panel and phone sheet).
-- 8. Month pace: no triangle at the bar end; prints "$91,418 of $49,556 · 184% of plan" (spend past plan adds
+- 8. Month pace: no triangle at the bar end; prints "$92,000 of $50,000 · 184% of plan" (spend past plan adds
   " · Over"); a full bar keeps its rounded end (kit/monthpace.js paceWord). The gallery's Month pace uses the same
   component.
 - 10. Tiles: "Customize" is "Edit layout"; every change saves as it is made (commit saves, then the status line says

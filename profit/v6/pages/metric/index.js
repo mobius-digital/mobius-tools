@@ -17,6 +17,7 @@ import { modeFor } from '../../modes.js';
 import { currentContext } from '../../router.js';
 import { CATALOG } from '../../defs.js';
 import { fmtValue, datesLabel, relativeTime } from '../../fmt.js';
+import { APP_NAME } from '../../config.js';
 import { sourceLogo } from '../../icons.js';
 import { windowFor, choice, compareWindow, localDate } from '../../window.js';
 import { attribution, pickerModels, modelLabel, withModel } from '../../sources.js';
@@ -339,8 +340,10 @@ async function changesByDay() {
     const c = await M.changes(S.brand, S.win);
     const tz = (S.brand && S.brand.tz) || undefined;
     const by = {};
-    (c.rows || []).forEach(r => { const d = localDate(tz, Date.parse(r.at)); (by[d] = by[d] || []).push(r); });
-    return { by, rows: c.rows || [], capped: c.capped, state: c.state };
+    /* the team's changes only, counted the way Home and Reports count them (metrics changeSplit) */
+    const team = M.changeSplit(c.rows || []).team;
+    team.forEach(r => { const d = localDate(tz, Date.parse(r.at)); (by[d] = by[d] || []).push(r); });
+    return { by, rows: team, capped: c.capped, state: c.state };
   } catch { return { by: {}, rows: [], state: 'error' }; }
 }
 /** A wide table: the first column stays put at every width, with a shadow on its edge once the rows scroll under it. */
@@ -418,7 +421,10 @@ async function viewBars(m) {
   const [ch, bk] = await Promise.all([changesByDay(), buckets(m, g)]);
   const { kind, ms, same, isFormula, built, grain, gr } = bk;
   const byB = grain === 'week' || grain === 'month';
-  const rowsB = gr.rows, cmpB = gr.cmp && gr.cmp.some(p => p && p.value != null) ? gr.cmp : null;
+  /* one number rule: a one-day window's single bar IS the header number (a part day's daily spend read can be nearly
+     empty, so the day's own ratio would read 60x against a 2.84x header) */
+  const oneDayB = S.win.from === S.win.to;
+  const rowsB = oneDayB && gr.rows.length === 1 ? [{ ...gr.rows[0], value: m.value }] : gr.rows, cmpB = gr.cmp && gr.cmp.some(p => p && p.value != null) ? gr.cmp : null;
   const partial = !!S.win.partial && rowsB.length > 0 && rowsB[rowsB.length - 1].to >= S.win.to;
   const logOk = ch.state !== 'error';
   const chg = logOk ? changesByBucket(ch.by, grain) : null;
@@ -439,11 +445,14 @@ async function viewBars(m) {
   const shortB = byB && rowsB.some(p => p.full === false && !(partial && p === rowsB[rowsB.length - 1])) ? (grain === 'week' ? 'Part week' : 'Part month') + ' (fewer days)' : null;
   out.push(h('div', { class: 'mx-sec' },
     h('div', { class: 'mx-h3' }, title, h('small', null, S.win.dates)),
-    h('div', { class: 'mx-barhd' }, legend([['sw-b', 'This window'], cmpB ? ['sw-l', 'Dashed: ' + cmpLabel(m)] : null, goal != null ? ['sw-g', 'Goal ' + showNum(goal, f)] : null, be != null ? ['sw-be', 'Break-even ' + showNum(be, f)] : null, partial ? ['sw-h', 'Today so far'] : null, shortB ? ['sw-h', shortB] : null, logOk && ch.rows.length ? ['sw-c', 'Changes (' + ch.rows.length + ')'] : null]), grain === g.grain ? toggle() : null),
+    h('div', { class: 'mx-barhd' }, legend([['sw-b', 'This window'], cmpB ? ['sw-l', 'Dashed: ' + cmpLabel(m)] : null, goal != null ? ['sw-g', 'Goal ' + showNum(goal, f)] : null, be != null ? ['sw-be', 'Break-even ' + showNum(be, f)] : null, partial ? ['sw-h', 'Today so far'] : null, shortB ? ['sw-h', shortB] : null, logOk && ch.rows.length ? ['sw-c', 'Team changes (' + ch.rows.length + ')'] : null]), grain === g.grain ? toggle() : null),
     chartOrTable(bars, { title, columns: tableCols, rows: rowsT })));
-  if (grain !== g.grain) out.push(h('p', { class: 'mx-note' }, 'Shown by day: the day by day parts do not add up to the window total yet, so ' + (g.grain === 'week' ? 'weeks' : 'months') + ' cannot be worked out.'));
+  /* the days leave out a spend row with no daily split (Amazon ads): said next to the chart, so a bar never reads as wrong */
+  if (m.seriesNote && !oneDayB) out.push(h('p', { class: 'mx-note' }, m.seriesNote.charAt(0).toUpperCase() + m.seriesNote.slice(1) + '. The header number includes it.'));
+  /* the reason a ratio stays by day sits ABOVE the chart, where the eye is, not under the fold */
+  if (grain !== g.grain) out.unshift(h('p', { class: 'mx-note' }, 'Shown by day: the day by day parts do not add up to the window total yet, so ' + (g.grain === 'week' ? 'weeks' : 'months') + ' cannot be worked out.'));
   if (!logOk) out.push(h('p', { class: 'mx-note' }, 'The change log could not be read, so the change lane is left out.'));
-  else if (!ch.rows.length) out.push(h('p', { class: 'mx-note' }, 'No changes in this window.'));
+  else if (!ch.rows.length) out.push(h('p', { class: 'mx-note' }, 'No team changes in this window.'));
   if (S.cmp !== 'none' && m.compare && m.compare.value != null && !cmpB) out.push(h('p', { class: 'mx-note' }, 'The day by day compare is not read yet for this number, so there is no dashed compare line. The total compare is in the header.'));
   if (built && !byB) out.push(h('p', { class: 'mx-note' }, 'The dashed line is each compare day worked out from its two parts.'));
   if (isFormula) {
@@ -777,8 +786,9 @@ function footer(foot, m) {
     const a = h('a', { href: URL.createObjectURL(new Blob([text], { type: 'text/csv' })), download: [brandName, m.label, S.view, S.win.from].join(' ').toLowerCase().replace(/[^a-z0-9]+/g, '-') + '.csv' });
     document.body.append(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500);
   });
-  const ask = h('button', { type: 'button', class: 'btn ghost sm' }, ic('mail'), 'Ask about this number');
-  ask.addEventListener('click', () => toast('Opens in the live app'));
+  /* the ask lives in the current app (v6 is read only): a real link there, named like every other door to it */
+  const askAct = S.brand && S.brand !== 'all' ? S.brand.id : 'all';
+  const ask = h('a', { class: 'btn ghost sm', href: '../?open=answers&act=' + encodeURIComponent(askAct), target: '_blank', rel: 'noopener' }, ic('external'), 'Ask in the current ' + APP_NAME);
   const share = shareButton({ target: () => S && S.body.querySelector('.mx'), title: m.label, range: S.win.label + ', ' + S.win.dates, source: sourceLine, brand: brandName });
   const st = stamp(m.asOf);
   foot.replaceChildren(

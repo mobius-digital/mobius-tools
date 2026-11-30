@@ -13,6 +13,8 @@ import { hbar, BAR } from '../../kit/bar.js';
 import { wholeColumn, columnText } from '../../kit/number.js';
 import { pointName } from '../../kit/ember.js';
 import { fmtValue, NONE } from '../../fmt.js';
+import { clientView } from '../../kit/blocks.js';
+import { APP_NAME } from '../../config.js';
 import { retentionPoints, RETENTION_STEPS } from './model.js';
 
 const r1 = n => Math.round(n * 10) / 10;
@@ -61,12 +63,15 @@ export function attrTable({ rows = [], picked, cur } = {}) {
   const maxO = Math.max(1, ...ready.map(r => r.orders || 0));
   const ms = col(ready.map(r => r.sales), cur), mc = col(ready.map(r => r.cpa), cur);
   /* rule 2: the orders bar's track is the largest row, said once under the table */
+  /* a model with no read is a team-only row in the plain words of fix 6; a client sees only the models that have numbers */
+  const client = clientView();
+  rows = client ? rows.filter(r => r.ready) : rows;
   const table = h('div', { class: 'ac-rows ac-attr', role: 'table', 'aria-label': 'Sales by attribution model' },
     h('div', { class: 'ac-r ac-th', role: 'row' }, h('span', { role: 'columnheader' }, 'Model'), h('span', { role: 'columnheader' }, 'Orders'), h('span', { class: 'r', role: 'columnheader' }, 'Sales'), h('span', { class: 'r', role: 'columnheader' }, 'ROAS'), h('span', { class: 'r', role: 'columnheader' }, 'CPA')),
     rows.map(r => h('div', { class: 'ac-r' + (r.id === picked ? ' me' : '') + (r.ready ? '' : ' nc'), role: 'row', 'aria-current': r.id === picked ? 'true' : null },
       h('span', { class: 'ac-n', role: 'cell' }, r.label, r.id === picked ? h('span', { class: 'ac-tag' }, 'Picked') : null),
       r.ready ? h('span', { class: 'ac-b', role: 'cell' }, hbar({ value: r.orders || 0, max: maxO, height: BAR.row, label: r.label + ' orders', format: 'count' }), h('span', { class: 'num' }, r.orders == null ? NONE : fmtValue(r.orders, 'count')))
-        : h('span', { class: 'ac-b muted', role: 'cell' }, 'Not connected'),
+        : h('span', { class: 'ac-b muted', role: 'cell', title: 'Team only: a part with no read yet, not an error' }, 'Not in ' + APP_NAME + ' yet'),
       h('span', { class: 'r num', role: 'cell' }, r.ready ? ms(r.sales) : ''), h('span', { class: 'r num', role: 'cell' }, r.ready ? ratio(r.roas) : ''), h('span', { class: 'r num', role: 'cell' }, r.ready ? mc(r.cpa) : ''))));
   return ready.length > 1 ? h('div', null, table, h('p', { class: 'ac-note' }, 'Order bars to the largest row.')) : table;
 }

@@ -46,7 +46,7 @@ const WHERE = {
   instagram: 'From Instagram.',
   x: 'From X.',
   app: `Calculated by ${APP_NAME} from the numbers it reads.`,
-  mixed: `Each ad platform’s own spend, added up by ${APP_NAME}.`,
+  mixed: `All connected ad platforms plus custom ad spend, added up by ${APP_NAME}.`,
 };
 const PROPER = new Set(['Meta', 'Google', 'TikTok', 'Shopify', 'Amazon', 'Pinterest', 'Snapchat', 'YouTube', 'Klaviyo', 'Triple', 'Whale']);
 /* 'New customer sales / Ad spend' -> 'new customer sales / ad spend'; names and all-caps words (MER, AOV) stay */
@@ -62,7 +62,7 @@ export function sourceTip({ id, formula, note, name } = {}) {
   const how = formula ? String(formula).trim().replace(/\.$/, '') : '';
   let s;
   if (k === 'app' && how) s = `Calculated by ${APP_NAME}: ${lower(how)}.`;
-  else if (k === 'mixed' && how) s = `${where.replace(/\.$/, '')}: ${how}.`;
+  else if (k === 'mixed') s = where;
   else s = how ? `${where} ${how.charAt(0).toUpperCase() + how.slice(1)}.` : where;
   /* a worked-out number's note only restates its formula ('Ad spend over New customers'): the formula says it */
   const n = note && !(k === 'app' && how) ? String(note).trim().replace(/\.$/, '') : '';

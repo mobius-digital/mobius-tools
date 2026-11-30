@@ -155,7 +155,9 @@ export function dataTable(spec) {
     else if (raw == null) main = '';
     else main = cellText(raw, c.format || 'count', spec.currency, WHOLE.has(c.id));
     if (c.orders && c.orders(r) && raw != null && spec.onOrders) {
-      const b = h('button', { type: 'button', class: 'cell-link num', 'aria-label': `${typeof main === 'string' ? main : ''}, open the orders behind it` }, main);
+      /* the label carries the value whatever the cell drew (a string, or a node with a compare): the screen reader hears the number */
+      const said = typeof main === 'string' ? main : cellText(raw, c.format || 'count', spec.currency, WHOLE.has(c.id)) || (main && main.textContent) || '';
+      const b = h('button', { type: 'button', class: 'cell-link num', 'aria-label': `${said}, open the orders behind it` }, main);
       b.addEventListener('click', e => { e.stopPropagation(); spec.onOrders(r, c); });
       main = b;
     }

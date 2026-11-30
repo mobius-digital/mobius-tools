@@ -88,7 +88,8 @@ h3.eb-title { font-size: 13.5px; font-weight: 500; color: var(--ink-2); }
 .lg-i { display: inline-flex; align-items: center; gap: 6px; background: none; border: 0; padding: 0; color: inherit; font: inherit; }
 .lg-i b { color: var(--ink); font-weight: 600; margin-left: 2px; }
 .lg-t { height: 26px; padding: 0 10px; border-radius: var(--r-pill); box-shadow: inset 0 0 0 1px var(--line-strong); cursor: pointer; }
-.lg-t[aria-pressed="false"] { opacity: .55; text-decoration: line-through; text-decoration-color: var(--faint); }
+.lg-t[aria-pressed="false"] { opacity: .6; }
+.lg-t[aria-pressed="false"] .lg-sw { background: none !important; box-shadow: inset 0 0 0 1.5px var(--faint); }
 @media (hover: hover) { .lg-t:hover { color: var(--ink); } }
 .lg-sw { display: inline-block; width: 8px; height: 8px; border-radius: 50%; flex: none; }
 .lg-sw.dot { background: linear-gradient(180deg, var(--data-hi), var(--data-lo)); }
@@ -119,9 +120,12 @@ h3.eb-title { font-size: 13.5px; font-weight: 500; color: var(--ink-2); }
 .hc-svg.focus .hc-col:not(.on) .hc-d { opacity: .55; }
 .hc-last { fill: none; stroke: var(--ch-step); stroke-width: 1.6; stroke-dasharray: 5 3; stroke-linejoin: round; pointer-events: none; }
 .hcbox.promo .hc-last { stroke: var(--ch-ghost); stroke-width: 1.2; stroke-dasharray: 3 3; opacity: .7; }
-.hc-mer { fill: none; stroke: var(--data); stroke-width: 2.2; stroke-linecap: round; }
+.hc-mer { fill: none; stroke: var(--ink-2); stroke-opacity: .75; stroke-width: 1.6; stroke-linecap: round; }
+/* the hourly chart's labels at a size that still reads once the 920-wide picture is scaled into the card (>= 11px) */
+.hc-svg .ch-ax, .hc-svg .hc-mk text { font-size: 14px; }
+.hc-svg .ch-ax { fill: var(--muted); }
 .hc-merglow { fill: none; stroke: var(--ember-500); stroke-width: 6; opacity: calc(var(--glow-a) * .5); }
-.hc-merend { fill: var(--surface); stroke: var(--data); stroke-width: 2; }
+.hc-merend { fill: var(--surface); stroke: var(--ink-2); stroke-width: 1.6; }
 .hc-mk line { stroke-width: 1.2; stroke-dasharray: 5 4; }
 .hc-mk text { font-size: 10.5px; font-weight: 600; font-family: var(--sans); paint-order: stroke; stroke: var(--surface); stroke-width: 4px; }
 .hc-mk.go line { stroke: var(--ch-goal); } .hc-mk.go text { fill: var(--ch-goal); }
@@ -402,3 +406,9 @@ b.bk-miss, .bk-sw.bk-miss { background: transparent; box-shadow: inset 0 0 0 1.5
 .sl-line { fill: none; stroke: var(--data); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
 .sl-dot { fill: var(--surface); stroke: var(--data); stroke-width: 1.8; }
 .sl-dot.on { fill: var(--data); }
+/* the hourly chart's MER line is the quiet second mark (the bars lead): its legend swatch matches */
+.hcbox:not(.promo) .lg-sw.line { background: var(--ink-2); opacity: .75; }
+/* a part week or month keeps the one orange gradient, lighter (audit: no second color beside the orange) */
+svg .ss-part, .lg-sw.ss-part { opacity: .45; }
+/* visually hidden, still read aloud (a table's header row for screen readers) */
+.vh { position: absolute !important; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }

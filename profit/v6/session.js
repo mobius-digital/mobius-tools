@@ -57,4 +57,6 @@ export function setSession(next = {}) {
 }
 /** fn(session) after any change. Returns an unsubscribe. */
 export function onSession(fn) { FNS.add(fn); return () => FNS.delete(fn); }
-export const brandBySlug = slug => S.brands.find(b => b.slug === slug || b.id === slug) || null;
+/* a hand-typed or shared link may spell the slug with hyphens or capitals (ice-and-gold, Ice_And_Gold): one form */
+const slugKey = v => String(v == null ? '' : v).trim().toLowerCase().replace(/[-\s]+/g, '_');
+export const brandBySlug = slug => S.brands.find(b => b.slug === slug || b.id === slug) || S.brands.find(b => slugKey(b.slug) === slugKey(slug) || slugKey(b.id) === slugKey(slug) || slugKey(b.id) === 'brand_' + slugKey(slug)) || null;

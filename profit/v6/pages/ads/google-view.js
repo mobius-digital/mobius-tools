@@ -40,6 +40,8 @@ export function renderGoogle(el, ctx, d) {
   const mName = modelLabel(ctx.attribution, 'google');
   const goal = ro.goal && ro.goal.value != null ? +ro.goal.value : null;
   const goalCost = cp.goal && cp.goal.value != null ? +cp.goal.value : null;
+  /* a goal that did not load says so; "No goal set" only when neither ROAS nor CPA has one (one word, not two rules) */
+  const noGoal = g => (g && g.notLoaded ? 'Goal not loaded' : goal == null && goalCost == null ? 'No goal set' : null);
   const rows = googleRows(camps.rows);
   const t = (tree && tree.total) || {};
   ctx.setHead({
@@ -55,7 +57,7 @@ export function renderGoogle(el, ctx, d) {
     { label: 'Bid strategy and status', value: 'not connected yet', tone: 'unread' },
     { label: 'Impression share', value: 'not connected yet', tone: 'unread' },
     { label: 'Merchant Center feed', value: 'not connected yet', tone: 'unread' },
-    ...([spend, sales].filter(m => m.state === 'error').map(m => ({ label: (m.source ? m.source.name : 'A read') + ' did not answer', value: shortNote(m.stateNote), tone: 'bad', icon: 'alert' }))),
+    ...([spend, sales].filter(m => m.state === 'error').map(m => ({ label: (m.source ? m.source.name : 'A read') + ' did not answer', value: null, tip: shortNote(m.stateNote).replace(/^./, c => c.toUpperCase()), tone: 'bad', icon: 'alert' }))),
   ]);
 
   /* the tiles: the same five as Meta (Ad spend, Sales, ROAS, Orders, CPA), the goal under ROAS and CPA. Orders and CPA
@@ -69,9 +71,9 @@ export function renderGoogle(el, ctx, d) {
     tiles: [
       { key: 'google_spend', label: 'Ad spend', logo: 'google', value: spend.value, format: 'money', compare: pc.keep(spend.compare), trend: ts.spend, state: spend.state === 'error' ? 'error' : 'ok' },
       { key: 'google_sales', label: 'Sales', logo: resultSrcId, value: sales.value, format: 'money', compare: pc.keep(sales.compare), trend: ts.sales, state: sales.state === 'error' ? 'error' : 'ok' },
-      { key: 'google_roas', label: 'ROAS', value: ro.value, format: 'ratio', compare: pc.keep(ro.compare), trend: ts.roas, goal, goalText: ro.state === 'error' ? null : goalUnder(goal, 'ratio', cur) || 'No goal set', state: ro.state === 'error' ? 'error' : 'ok' },
+      { key: 'google_roas', label: 'ROAS', value: ro.value, format: 'ratio', compare: pc.keep(ro.compare), trend: ts.roas, goal, goalText: ro.state === 'error' ? null : goalUnder(goal, 'ratio', cur) || noGoal(ro.goal), state: ro.state === 'error' ? 'error' : 'ok' },
       { key: 'google_orders', label: 'Orders', logo: resultSrcId, value: t.purchases ?? null, format: 'count' },
-      { key: 'google_cpa', label: 'CPA', value: cp.value, format: 'money_precise', compare: pc.keep(cp.compare), goal: goalCost, goalText: cp.state === 'error' ? null : goalUnder(goalCost, 'money', cur) || 'No goal set', state: cp.state === 'error' ? 'error' : 'ok' },
+      { key: 'google_cpa', label: 'CPA', value: cp.value, format: 'money_precise', compare: pc.keep(cp.compare), goal: goalCost, goalText: cp.state === 'error' ? null : goalUnder(goalCost, 'money', cur) || noGoal(cp.goal), state: cp.state === 'error' ? 'error' : 'ok' },
     ] });
 
   /* "Spend and sales by day" (the same chart as Meta). Google has no hourly read: one day is the store's sales by hour. */

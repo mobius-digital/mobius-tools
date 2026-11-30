@@ -76,7 +76,7 @@ export const goalUnder = (g, format, cur) => (g == null ? null : 'Goal ' + numTe
 export function healthLine(items, right) {
   /* a check no read serves yet ("not connected yet") is team only and says so plainly (kit/blocks.js missingText) */
   items = items.filter(i => !(i.value && /not connected yet/i.test(i.value) && clientView()))
-    .map(i => (i.value && /^not connected yet$/i.test(i.value) ? { ...i, value: missingText('not connected yet').text.replace(/\.$/, '').toLowerCase() } : i));
+    .map(i => (i.value && /^not connected yet$/i.test(i.value) ? { ...i, value: (t => t.charAt(0).toLowerCase() + t.slice(1))(missingText('not connected yet').text.replace(/\.$/, '')) } : i));
   const order = items.slice().sort((a, b) => (a.tone === 'bad' ? -1 : 0) - (b.tone === 'bad' ? -1 : 0));
   const unread = order.filter(i => i.tone === 'unread');
   const shown = order.filter(i => i.tone !== 'unread');
@@ -86,8 +86,9 @@ export function healthLine(items, right) {
       ic('clock'), h('b', null, unread.length + (unread.length === 1 ? ' check' : ' checks') + ' not read yet'));
     tooltip(chip, () => h('div', { class: 'hl-tip' }, unread.map(i => h('div', null, h('span', null, i.label), i.value ? h('small', null, ' ' + i.value) : null))));
   }
-  return h('div', { class: 'ads-health', role: 'status', 'aria-label': 'Account health' }, shown.map(i => h('span', { class: 'hi ' + (i.tone || '') },
-    i.icon ? ic(i.icon) : null, h('span', null, i.label), i.value != null ? h('b', null, i.value) : null)), chip, h('span', { class: 'sp' }), right || null);
+  /* an item with a tip (a failed read's note) keeps one phrase on the line and the note on hover and focus */
+  const item = i => { const el = h('span', { class: 'hi ' + (i.tone || ''), tabindex: i.tip ? '0' : null }, i.icon ? ic(i.icon) : null, h('span', null, i.label), i.value != null ? h('b', null, i.value) : null); if (i.tip) tooltip(el, i.tip); return el; };
+  return h('div', { class: 'ads-health', role: 'status', 'aria-label': 'Account health' }, shown.map(item), chip, h('span', { class: 'sp' }), right || null);
 }
 /** A read's failure note made safe for one line: never raw server text (JSON, HTML), never longer than a phrase. */
 export const shortNote = n => { const t = String(n || '').trim(); if (!t || /^[{[<]/.test(t) || t.length > 90) return 'the read failed'; return t; };

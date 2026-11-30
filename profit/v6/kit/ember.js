@@ -167,7 +167,10 @@ export function hourlyMarkup(o = {}, uid = 'hc0') {
      render on #/design */
   const dots = promo;
   const dayMax = Math.max(0, ...hours.map(v => +v || 0));
-  const allMax = Math.max(1e-9, dayMax, ...(last || []).map(v => +v || 0));
+  /* the scale follows the day and the compare day UP TO NOW (audit: a whole compare day set a $2K axis and today's
+     bars were slivers); the compare line past now is clipped at the top */
+  const nowCut = o.now != null && o.now >= 0 ? o.now + 1 : 24;
+  const allMax = Math.max(1e-9, dayMax, ...(last || []).slice(0, nowCut).map(v => +v || 0));
   const W = o.width || 920, padL = o.padL != null ? o.padL : 44, padR = o.padR != null ? o.padR : mer ? 44 : 14, padT = 26, padB = 24;
   const plotW = W - padL - padR, colW = plotW / 24;
   /* dots: the day's own tallest hour picks one dot (the compare line may run taller and is clipped at the top).
@@ -229,9 +232,11 @@ export function hourlyMarkup(o = {}, uid = 'hc0') {
     s += g + '</g>';
   }
   /* the compare day: ONE dashed step line over the columns, each hour's step across its own slot (design note 3) */
-  if (last) s += stepMarkup(last.slice(0, 24).map((v, i) => (v == null || !(v >= 0) ? null : { x0: cx(i) - colW / 2, x1: cx(i) + colW / 2, y: Math.max(padT - 4, dots ? yV(v) : Math.min(base - 0.5, yV(v))) })), { cls: 'hc-last' });
+  /* today: the compare day's line stops at the hour in progress (the same hours the chip compares) */
+  if (last) s += stepMarkup(last.slice(0, 24).map((v, i) => (i >= nowCut ? null : v)).map((v, i) => (v == null || !(v >= 0) ? null : { x0: cx(i) - colW / 2, x1: cx(i) + colW / 2, y: Math.max(padT - 4, dots ? yV(v) : Math.min(base - 0.5, yV(v))) })), { cls: 'hc-last' });
   /* the mark's name sits at the left end: the MER line ends on the right (Now), so a right label sat on its end dot */
-  const mark = (m, cls, label, dy) => { const y = r1(yM(m)); return `<g class="hc-mk ${cls}"><line x1="${padL - 6}" x2="${W - padR}" y1="${y}" y2="${y}"/><text x="${padL + 2}" y="${y + dy}" text-anchor="start">${esc(label)}</text></g>`; };
+  /* the mark's name sits at the RIGHT end inside the plot (as the tiles do), never across the left $ axis */
+  const mark = (m, cls, label, dy) => { const y = r1(yM(m)); return `<g class="hc-mk ${cls}"><line x1="${padL - 6}" x2="${W - padR}" y1="${y}" y2="${y}"/><text x="${W - padR - 4}" y="${y + dy}" text-anchor="end">${esc(label)}</text></g>`; };
   /* goal above its line, break-even below; when the two lines sit close the names move apart */
   const close = mer && o.goal && o.breakEven && Math.abs(yM(+o.goal) - yM(+o.breakEven)) < 18;
   if (mer && o.goal) s += mark(+o.goal, 'go', `Store MER goal ${rx(o.goal)}`, close && yM(+o.goal) > yM(+o.breakEven) ? 14 : -5);
@@ -243,7 +248,7 @@ export function hourlyMarkup(o = {}, uid = 'hc0') {
       s += `<g class="hc-merg">${promo ? `<path class="hc-merglow" d="${d}" filter="url(#${uid}f)"/>` : ''}<path class="hc-mer" d="${d}"/><circle class="hc-merend" cx="${r1(e[0])}" cy="${r1(e[1])}" r="4"/></g>`;
     }
   }
-  for (let i = 0; i < 24; i += 3) if (Math.abs(i - nowH) >= 1) s += `<text class="ch-ax" x="${r1(cx(i))}" y="${H - 6}" text-anchor="middle">${hourTick(i)}</text>`;
+  for (let i = 0; i < 24; i += 3) if (nowH < 0 || Math.abs(i - nowH) >= 2) s += `<text class="ch-ax" x="${r1(cx(i))}" y="${H - 6}" text-anchor="middle">${hourTick(i)}</text>`;
   if (nowH >= 0) s += `<text class="ch-ax hc-now" x="${r1(cx(nowH))}" y="${H - 6}" text-anchor="middle">Now</text>`;
   s += '</svg>';
   return { svg: s, hours, last, mer, promo, dots, nowH, cx, W, unit };

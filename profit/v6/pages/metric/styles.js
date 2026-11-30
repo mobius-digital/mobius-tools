@@ -72,8 +72,8 @@ button.mx-part:focus-visible { box-shadow: var(--focus); outline: none; }
 .mx-bars .mx-lbl { fill: var(--ink-2); font-size: 10.5px; font-weight: 600; font-variant-numeric: tabular-nums; paint-order: stroke; stroke: var(--surface); stroke-width: 3px; stroke-linejoin: round; }
 .mx-bars .mx-last { fill: var(--ch-now); font-weight: 600; }
 .mx-bars .mx-lane { fill: var(--surface-2); }
-.mx-bars .mx-chg circle { fill: var(--ink-2); }
-.mx-bars .mx-chg text { fill: var(--surface); font-size: 9px; font-weight: 700; }
+.mx-bars .mx-chg rect { fill: var(--ink-2); }
+.mx-bars .mx-chg text { fill: var(--surface); font-size: 11px; font-weight: 700; font-family: var(--sans); }
 .mx-bars .mx-cur { stroke: var(--line-strong); opacity: 0; }
 .mx-tchg { flex-direction: column; align-items: flex-start !important; gap: 2px; }
 .mx-chart { position: relative; }

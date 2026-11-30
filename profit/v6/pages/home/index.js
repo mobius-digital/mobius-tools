@@ -285,7 +285,11 @@ class HomePage {
         /* today: the same completed hours on both days; a closed day keeps the metric's own compare (same read as the number) */
         if (ht.change && ht.change.deltaPct != null && (isToday || !(m.compare && m.compare.deltaPct != null))) {
           x.chip = changeChip({ key, change: ht.change.deltaPct, label: 'vs ' + cmpLabel });
-          x.cmp = `${cmpLabel} ${shownNum(ht.change.then, m.format)}`;
+          /* today: the chip compares the completed hours, so the line prints both of those values (audit: the chip,
+             the number and the line must agree); a closed day prints the compare day's value */
+          x.cmp = isToday && ht.change.hours != null
+            ? `To ${hourLabel(ht.change.hours)}: ${shownNum(ht.change.now, m.format)} vs ${shownNum(ht.change.then, m.format)} ${dayName(pair.cd)}`
+            : `${cmpLabel} ${shownNum(ht.change.then, m.format)}`;
         }
         return x;
       }
@@ -592,8 +596,10 @@ class HomePage {
     /* left: the day, the one giant number, the change against the compare picker's day (same hours on today) */
     const prev = h('button', { type: 'button', class: 'hm-daybtn', 'aria-label': 'Previous day, ' + dayName(addDays(day, -1)) }, ic('chevron-left'));
     const next = h('button', { type: 'button', class: 'hm-daybtn', 'aria-label': isToday ? 'Next day (this is today)' : 'Next day, ' + dayName(addDays(day, 1)), disabled: isToday ? '' : null }, ic('chevron-right'));
-    prev.addEventListener('click', () => this.setDay(addDays(day, -1)));
-    next.addEventListener('click', () => { if (!isToday) this.setDay(addDays(day, 1)); });
+    /* a one-day step sets the page's range (the picker, the tiles and the panel all follow), never the hero alone */
+    const toDay = t => setChoice(t === this.today ? { preset: 'today', from: null, to: null } : t === addDays(this.today, -1) ? { preset: 'yesterday', from: null, to: null } : { preset: 'custom', from: t, to: t });
+    prev.addEventListener('click', () => toDay(addDays(day, -1)));
+    next.addEventListener('click', () => { if (!isToday) toDay(addDays(day, 1)); });
     const through = isToday && d.now != null ? d.now : 24;
     /* today: the same completed hours (hourly read on both days); a closed day: the two days' store totals, so the
        number and its compare come from the same read (never Shopify's day against Triple Whale's hourly sum) */
@@ -606,7 +612,7 @@ class HomePage {
     const cmpLine = !cmpDay ? h('div', { class: 'hm-cmp muted' }, 'No compare picked')
       : same && same.then > 0
         ? h('div', { class: 'hm-cmp' }, deltaChip({ value: same.now, prev: same.then, label: 'vs ' + cmpName + (isToday ? ', same hours' : '') }),
-          h('span', null, isToday ? `${cmpName} to ${hourLabel(same.hours)} ${cents(same.then)}` : `${cmpName} ${cents(same.then)}`))
+          h('span', null, isToday ? `To ${hourLabel(same.hours)}: ${cents(same.now)} vs ${cents(same.then)} ${cmpName}` : `${cmpName} ${cents(same.then)}`))
         : h('div', { class: 'hm-cmp muted' }, d.sales && cd && cd.state === 'pending' ? `No hourly numbers stored for ${cmpName}` : '');
     const hero = storeOff ? h('div', { class: 'hero' }, h('span', { class: 'hero-l' }, 'Store sales'), notConnected('The store is not connected. Connect Shopify or Triple Whale in brand settings.'))
       : heroNumber({ value: d.total, format: 'money', label: isToday ? 'Store sales · live' : 'Store sales', live: isToday, sub: d.total != null ? [rangeT, srcText(d.source), M.scopeOf(d).label].filter(Boolean).join(' · ') : null });
@@ -775,7 +781,7 @@ class HomePage {
         if (credit.pending && HD.connected(b, 'triple_whale')) notes.push(h('span', { class: 'muted' }, 'Sales so far: today is still being credited'));
         if (!storeOff && store.state !== 'error') notes.push(h('span', { class: 'muted' }, 'Store sales: ' + M.scopeOf(store).label));
         [spend, store].forEach(m => m.source && this.noteSource(m.source.id === 'mixed' ? 'mixed' : m.source.id, m.source.id === 'mixed' ? 'Ad platforms' : m.source.name, m.asOf, m.state));
-        return h('div', { class: 'hm-src' }, salesByChannel({ t, model: model.id, spendFails: sFails, links, label: 'Sales by channel' }), notes.length ? h('div', { class: 'hm-src-notes' }, notes) : null);
+        return h('div', { class: 'hm-src' }, salesByChannel({ t, model: model.id, spendFails: sFails, links, label: 'Sales by channel', partial: !!win.partial }), notes.length ? h('div', { class: 'hm-src-notes' }, notes) : null);
       }, 'sales by channel'));
     holder.append(el);
     return holder;
@@ -885,7 +891,7 @@ class HomePage {
     const open = r => {
       const ba = HD.beforeAfter(r.summary);
       const dl = (k, v) => (v ? [h('dt', null, k), h('dd', null, v)] : []);
-      drawer({ title: HD.wholeMoney(r.summary || r.category || 'Change'), sub: when(r), width: 460,
+      drawer({ title: M.plainStatus(HD.wholeMoney(r.summary || r.category || 'Change')), sub: when(r), width: 460,
         body: h('div', { class: 'hm-chs' }, h('dl', null, ...dl('Who', r.actor || 'Unknown'), ...dl('When', HD.longWeekday(localDate(b.tz, Date.parse(r.at))) + ', ' + HD.monthDay(localDate(b.tz, Date.parse(r.at))) + ', ' + timeIn(b.tz, r.at)),
           ...dl('On', [r.objectType, r.objectName].filter(Boolean).join(': ')), ...dl('Before', ba && ba.before), ...dl('After', ba && ba.after), ...dl('Why', r.clientWhy || r.reason),
           ...dl('Log rows', r.echoes ? String(r.echoes + 1) + ' folded into one' : null)),
@@ -893,17 +899,18 @@ class HomePage {
     };
     const paint = () => {
       const { rows, billing, capped } = got;
-      const isMeta = r => !r.manual && (!r.actor || /^meta\b/i.test(String(r.actor)));
+      const isMeta = r => !r.manual && (!r.actor || /^(meta|facebook|google|google ads|system|automated)\b/i.test(String(r.actor).trim()));
       const team = rows.filter(r => !isMeta(r)), metaN = rows.length - team.length;
       const list0 = showMeta ? rows : team;
       const cap = size === 'wide' ? 8 : 6;
-      el.querySelector('.eb-meta').textContent = `${winText(win)} · ${team.length} team change${team.length === 1 ? '' : 's'}${client ? '' : ` · ${metaN} Meta event${metaN === 1 ? '' : 's'}${showMeta ? '' : ' hidden'}`} · newest first`;
-      if (!list0.length) { box.replaceChildren(h('p', { class: 'muted hm-empty' }, (showMeta ? 'No changes in this window.' : 'No team changes in this window.') + (billing ? ` ${billing} billing rows are in All changes.` : ''))); return; }
+      /* an empty window carries no zero counts in its sub line */
+      el.querySelector('.eb-meta').textContent = !rows.length ? winText(win) : `${winText(win)} · ${team.length} team change${team.length === 1 ? '' : 's'}${client || !metaN ? '' : ` · ${metaN} Meta event${metaN === 1 ? '' : 's'}${showMeta ? '' : ' hidden'}`} · newest first`;
+      if (!list0.length) { box.replaceChildren(h('p', { class: 'muted hm-empty' }, (showMeta ? 'No changes in this window.' : 'No team changes in this window.') + (billing ? ` ${billing} billing ${billing === 1 ? 'row is' : 'rows are'} in All changes.` : ''))); return; }
       const tr = r => {
         const row = h('tr', { class: isMeta(r) ? 'meta' : null, tabindex: '0', role: 'button', 'aria-label': `${HD.wholeMoney(r.summary || 'Change')}, ${r.actor || ''}, ${when(r)}. Open the details.` },
           h('td', { class: 'hm-ch-t' }, when(r)),
           h('td', { class: 'hm-ch-who' }, r.actor || ''),
-          h('td', { class: 'hm-ch-what' }, h('span', { class: 'hm-ch-wi' }, HD.changePlatform(r) ? srcIcon(HD.changePlatform(r), { size: 14, tip: 'Changed on ' + sourceName(HD.changePlatform(r)) + ', from the change log.' }) : null, HD.wholeMoney(r.summary || r.category || 'Change'))),
+          h('td', { class: 'hm-ch-what' }, h('span', { class: 'hm-ch-wi' }, HD.changePlatform(r) ? srcIcon(HD.changePlatform(r), { size: 14, tip: 'Changed on ' + sourceName(HD.changePlatform(r)) + ', from the change log.' }) : null, M.plainStatus(HD.wholeMoney(r.summary || r.category || 'Change')))),
           h('td', { class: 'hm-ch-on' }, r.objectType && r.objectType.toLowerCase() !== 'account' ? r.objectName || '' : ''));
         row.addEventListener('click', () => open(r));
         row.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(r); } });
@@ -969,7 +976,7 @@ class HomePage {
           const g = info.grain, bk = bucketize(m.series, g, { from: win.from, to: win.to });
           const cw = m.compare && m.compare.window && m.compare.window.from ? m.compare.window : null;
           const cb = cw && m.compareSeries ? bucketize(m.compareSeries, g, { from: cw.from, to: cw.to }) : null;
-          chart = grainChart({ grain: g, series: bk, compare: cb ? bk.map((x, i) => (cb[i] ? cb[i].value : null)) : null, compareLabel: cw ? datesLabel(cw.from, cw.to) : 'Compare', format: 'count', width: 420, height: 130, title: 'New customers ' + grainLabel(g), phone: true }).el;
+          chart = grainChart({ grain: g, series: bk, compare: cb ? bk.map((x, i) => (cb[i] ? cb[i].value : null)) : null, compareLabel: cw ? datesLabel(cw.from, cw.to) : 'Compare', format: 'count', width: isPhone() ? 420 : 720, height: isPhone() ? 160 : 200, lit: -1, title: 'New customers ' + grainLabel(g) }).el;
         }
         const LBL = { meta: 'Meta', google: 'Google', tiktok: 'TikTok', email: 'Email and SMS', amazon: 'Amazon' };
         const rows = (credit.rows || []).filter(r => r.nc > 0 && r.id !== 'rest').sort((x, y) => y.nc - x.nc);

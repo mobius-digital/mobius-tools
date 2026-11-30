@@ -91,7 +91,7 @@ export function gallerySec() {
       block({ title: 'Campaigns', range: RANGE7, source: 'Sample · in-cell bars, long names wrap, zero rows flagged, sticky name with a scroll shadow', brand: BRAND, flush: true }, tbl.el),
       block({ title: 'Hover on small parts', range: RANGE7, source: 'Sample · bullet, split bar and sparkline read exactly on hover and keys', brand: BRAND, tag: 'h3' },
         bullet({ value: 2.69, goal: 2.5, breakEven: 1.8, label: 'Store MER' }),
-        splitBar({ rows: [{ id: 'meta', label: 'Meta', value: 19800 }, { id: 'google', label: 'Google', value: 4800 }, { id: 'other', label: 'Extra ad costs', value: 400 }], format: 'money', label: 'Ad spend by source' }),
+        splitBar({ rows: [{ id: 'meta', label: 'Meta', value: 19800 }, { id: 'google', label: 'Google', value: 4800 }, { id: 'other', label: 'Custom ad spend', value: 400 }], format: 'money', label: 'Ad spend by source' }),
         h('div', { style: { maxWidth: '220px', marginTop: '12px' } }, spark(wk7.map(p => p.value), { labels: wk7.map(p => p.date), format: 'money', label: 'Store sales by day', ghost: wkp.map(p => p.value), ghostLabel: 'Previous week' })))));
 }
 

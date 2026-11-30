@@ -10,7 +10,7 @@
    metrics.js or the frozen copy; the few sums the page needs are in model.js and listed as open. */
 
 import { h, ic, svgNode, pill, addStyles } from '../../kit.js';
-import { block, heroNumber, notConnected } from '../../kit/blocks.js';
+import { block, heroNumber, notConnected, clientView } from '../../kit/blocks.js';
 import { grainChart, phoneWidth } from '../../kit/ember.js';
 import { kpiTile, changeChip } from '../../kit/tile.js';
 import { title } from '../../defs.js';
@@ -33,7 +33,7 @@ import { refresh } from '../../router.js';
 import { periodFor, stepPeriod, latestPeriod, periodName, nextName, startFromQuery, withStart, platformRows, spendUnread, isPlatformChange, addsUpLine, reportRowFor, reportState, bestAds, addDays, plainNote,
   fromFrozen, FROZEN_MODEL, liveMoved, everyDayRead, onPeriodDays, weekBuckets, paceMonth, tileMissing, goalName, splitDates, mergeChanges } from './model.js';
 import { reportList, reportFrozen, adsWithState } from './reads.js';
-import { adCreatives, sourceRows, storeFunnel } from '../../metrics.js';
+import { adCreatives, sourceRows, storeFunnel, changeSplit, plainStatus } from '../../metrics.js';
 import { numText } from '../../kit/number.js';
 import { grainFor } from '../../kit/grain.js';
 import { CSS } from './styles.js';
@@ -67,7 +67,8 @@ const WD = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const dayShort = s => WD[new Date(s + 'T12:00:00Z').getUTCDay()] + ' ' + (+s.slice(8, 10));
 const stamp = (iso, tz) => { try { const p = Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone: tz, weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }).formatToParts(new Date(iso)).map(x => [x.type, x.value])); return `${p.weekday} ${p.month} ${p.day}, ${p.hour}:${p.minute} ${p.dayPeriod}`; } catch { return ''; } };
 /* the sample world can show the client's view (?as=client in the address) to prove what a client never sees */
-const asClient = () => isSample() && /(^|&)as=client(&|$)/.test(query());
+/* a client login, the team's "See as client" (profile menu), or ?as=client in the sample world */
+const asClient = () => clientView() || (isSample() && /(^|&)as=client(&|$)/.test(query()));
 const canEdit = ctx => { if (asClient()) return false; const r = ctx.session && ctx.session.role; return r === 'owner' || r === 'team'; };
 /* a goal's name in the one number rule (ratios two decimals) */
 const gName = g => goalName(g, (x, f) => numText(x, f));
@@ -191,7 +192,7 @@ function cover(d, ctx, st, srcLine, busy) {
   const asOf = d.useFrozen ? d.frozen.generatedAt : s.asOf;
   const head = h('div', { class: 'rp-cv-head' },
     h('p', { class: 'rp-eyebrow' }, KIND_WORD[d.p.kind], ' · ', d.b.name),
-    h('div', { class: 'rp-period' }, step(prev, -1), h('h2', { class: 'rp-pname' }, d.name), step(next, 1), pill(st.tone, st.text)),
+    h('div', { class: 'rp-period' }, step(prev, -1), h('h2', { class: 'rp-pname' }, d.name), step(next, 1), TEAM || d.sent ? pill(st.tone, st.text) : null),
     h('p', { class: 'rp-dates muted' }, asOf ? (d.useFrozen ? 'Numbers as sent, made ' : 'Numbers as of ') + stamp(asOf, d.b.tz) : 'Not read yet'));
   const moved = d.useFrozen ? liveMoved(s.value, d.live.store.value) : null;
   const left = h('div', { class: 'rp-cv-l' }, head,
@@ -384,8 +385,19 @@ function dayByDay(d) {
   return block({ title: titleText, range: d.win.dates + (weekly ? ' · by day' : ' · Monday to Sunday'), source: srcText, flush: true },
     dayTable({ rows, total, goal: goal ? goal.value : null, firstCol: weekly ? 'Date' : 'Week' }),
     h('div', { class: 'rp-plat-f' },
+      spendGapNote(rows, total, d.spend, weekly),
       goal ? h('p', { class: 'rp-note muted' }, `Under: Store MER below ${gName(goal)}.`) : null,
       !rows.some(r => r.orders != null || r.nc != null) ? h('p', { class: 'rp-note muted' }, d.useFrozen ? `Orders and new customers by ${weekly ? 'day' : 'week'} are not kept in the report as sent. The totals are.` : `Orders and new customers by ${weekly ? 'day' : 'week'}: not read for these dates. The totals are.`) : null));
+}
+
+/* the Ad spend column must add up: a spend row with no daily numbers (Amazon ads) is in the total only, so the table
+   says so under itself (the days' Store MER and Under flags use the days' spend) */
+function spendGapNote(rows, total, spend, weekly) {
+  const days = rows.reduce((t, r) => t + (r.spend != null ? +r.spend : 0), 0);
+  const gap = total.spend != null ? total.spend - days : 0;
+  if (!(gap > 1)) return null;
+  const what = (spend && spend.seriesNote ? spend.seriesNote.split(' spend has')[0] : 'Some ad spend') + ' has no ' + (weekly ? 'daily' : 'weekly') + ' split';
+  return h('p', { class: 'rp-note muted' }, `${what}: the ${weekly ? 'days' : 'weeks'} add to ${whole(days)} and the total includes ${whole(gap)} more. Store MER by ${weekly ? 'day' : 'week'} and the Under flags use the ${weekly ? 'days' : 'weeks'}' spend.`);
 }
 
 /* ---------- compact error row ---------- */
@@ -405,7 +417,8 @@ function bestAdsBlock(d) {
   const body = list.length
     ? h('div', { class: 'rp-ads' }, list.map(a => adCard(a, { metrics: useCpa ? ['spend', 'purchases', 'cpa'] : ['spend', 'purchases', 'roas'], goal, mode: 'data', detail: {} })))
     : st.state === 'error'
-      ? errRow('Could not read the Meta ads for these dates.', plainNote(st.stateNote, 'the ads'))
+      ? (TEAM ? errRow('Could not read the Meta ads for these dates.', plainNote(st.stateNote, 'the ads')) : h('p', { class: 'rp-quiet muted' }, ic('image'), 'Best ads arrive with the sent report.'))
+      : metaSpend(d) >= 50 && !TEAM ? h('p', { class: 'rp-quiet muted' }, ic('image'), 'Best ads arrive with the sent report.')
       : metaSpend(d) >= 50
         ? errRow(`Meta spent ${whole(metaSpend(d))} in these dates, but no ads came back.`)
         : h('p', { class: 'rp-quiet muted' }, ic('image'), 'No ads over $50 of spend in these dates.');
@@ -415,9 +428,13 @@ function bestAdsBlock(d) {
 
 /* ---------- 6. what we changed ---------- */
 function changed(d) {
-  const rowsAll = d.ch.rows || [];
+  /* one count with Home and the number panel: billing and delivery notices out, echoes folded (metrics changeSplit) */
+  const split = changeSplit(d.ch.rows || []);
+  const rowsAll = split.all;
   /* team and app actions by default; the platform's own events (Meta deliveries, status changes) behind one switch */
-  const team = rowsAll.filter(r => !isPlatformChange(r)), events = rowsAll.length - team.length;
+  /* a client sees only the team's changes that carry a client line (client_why), said as "Our team"; never the tool
+     names or Meta's own echoes (Pending Process, relaunches) */
+  const team = rowsAll.filter(r => !isPlatformChange(r) && (TEAM || (r.clientWhy && !/pending process|relaunch/i.test(r.summary || '')))), events = rowsAll.length - rowsAll.filter(r => !isPlatformChange(r)).length;
   let showAll = false;
   const tz = d.b.tz;
   const when = at => { try { const p = Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone: tz, weekday: 'short', month: 'short', day: 'numeric' }).formatToParts(new Date(at)).map(x => [x.type, x.value])); return `${p.weekday} ${p.month} ${p.day}`; } catch { return ''; } };
@@ -430,12 +447,12 @@ function changed(d) {
     const list = rows.length ? h('ol', { class: 'rp-ch' }, rows.map(r => h('li', { class: isPlatformChange(r) ? 'ev' : '' },
       h('span', { class: 'rp-ch-d num' }, when(r.at)),
       svgNode(sourceLogo(r.objectType && /google/i.test(r.objectType) ? 'google' : 'meta', 16)),
-      h('div', { class: 'rp-ch-m' }, h('b', null, r.summary || r.category || 'Change'), h('span', { class: 'muted' }, [r.objectName, r.actor].filter(Boolean).join(' · ')), r.clientWhy ? h('span', { class: 'rp-ch-why' }, r.clientWhy) : null))))
-      : d.ch.state === 'error'
+      h('div', { class: 'rp-ch-m' }, h('b', null, plainStatus(r.summary || r.category || 'Change')), h('span', { class: 'muted' }, [r.objectName, TEAM ? r.actor : 'Our team'].filter(Boolean).join(' · ')), r.clientWhy ? h('span', { class: 'rp-ch-why' }, r.clientWhy) : null))))
+      : d.ch.state === 'error' && TEAM
         ? errRow('Could not read the change log for these dates.', plainNote(d.ch.stateNote, 'the change log'))
         : h('p', { class: 'rp-quiet muted' }, ic('undo'), d.ch.capped ? 'No team changes in the events read.' : events && !showAll && TEAM ? `No team changes in these dates. ${events} Meta ${events === 1 ? 'event' : 'events'} behind the switch.` : 'No changes in these dates.');
     const shownTotal = showAll ? rowsAll.length : team.length;
-    const all = shownTotal > rows.length ? h('a', { class: 'rp-more', href: `#/brand/${encodeURIComponent(slug)}/changes/index` }, `See all ${shownTotal} ${showAll ? 'changes' : 'team changes'}`, ic('chevron-right')) : null;
+    const all = TEAM && shownTotal > rows.length ? h('a', { class: 'rp-more', href: `#/brand/${encodeURIComponent(slug)}/changes/index` }, `See all ${shownTotal} ${showAll ? 'changes' : 'team changes'}`, ic('chevron-right')) : null;
     box.replaceChildren(...[list, all].filter(Boolean));
   };
   if (tgl) tgl.addEventListener('click', () => { showAll = !showAll; tgl.setAttribute('aria-pressed', String(showAll)); paint(); });

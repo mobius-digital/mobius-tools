@@ -409,7 +409,7 @@ export function spendGap({ store, platforms, rows = [] } = {}) {
     note: `Triple Whale says ${money(store)} of ad spend; the platforms add up to ${money(platforms)}. ${cause}` };
 }
 
-/** Every connected platform's spend plus extra ad costs. Never Triple Whale blended spend. Rows sum to the value. */
+/** Every connected platform's spend plus custom ad spend. Never Triple Whale blended spend. Rows sum to the value. */
 export async function adSpend(brand, win, opts = {}) {
   const key = 'ad_spend';
   const b = full(brand); win = winOf(b, win);
@@ -426,7 +426,7 @@ export async function adSpend(brand, win, opts = {}) {
       return { value: Object.values(parts).reduce((t, v) => t + (v || 0), 0), parts };
     });
     if (s.fail) return s.fail;
-    const LBL = { meta: 'Meta', google: 'Google', tiktok: 'TikTok', pinterest: 'Pinterest', amazon: 'Amazon ads', extra: 'Extra ad costs' };
+    const LBL = { meta: 'Meta', google: 'Google', tiktok: 'TikTok', pinterest: 'Pinterest', amazon: 'Amazon ads', extra: 'Custom ad spend' };
     const srcOf = k => (k === 'extra' ? src('app', 'Brand costs') : k === 'meta' ? src('meta') : src(k in SOURCES ? k : 'triple_whale', `${LBL[k]} spend, read through Triple Whale`));
     const rows = s.rows.map(r => ({ id: r.id, label: r.label, value: r.value, source,
       children: sumBreakdown(Object.keys(LBL).filter(k => r.parts[k] > 0).map(k => ({ id: k, label: LBL[k], value: r.parts[k], source: srcOf(k) })), r.value, 'money').rows }));
@@ -453,7 +453,7 @@ export async function adSpend(brand, win, opts = {}) {
   }
   const t = client.data && client.data.totals;
   const extra = t ? num(t.ad_expense) : null;
-  if (extra > 0) rows.push({ id: 'extra', label: 'Extra ad costs', value: extra, source: src('app', 'Brand costs') });
+  if (extra > 0) rows.push({ id: 'extra', label: 'Custom ad spend', value: extra, source: src('app', 'Brand costs') });
   const value = rows.length ? r2(rows.reduce((s, r) => s + r.value, 0)) : null;
   const stamps = [client.asOf, ...plats.map(m => Date.parse(m.asOf) || null)].filter(Boolean);
   const f = { value, source, asOf: stamps.length ? Math.min(...stamps) : null };
@@ -464,7 +464,7 @@ export async function adSpend(brand, win, opts = {}) {
      never a visible line: a gap over 5% is a hover note in the panel with its plain cause (spendGap). */
   if (t && okNum(t.spend) && value) f.gap = spendGap({ store: +t.spend, platforms: value, rows });
   if (opts.breakdown !== false) f.breakdown = sumBreakdown(rows, value, 'money');
-  /* the series from the platform reads themselves (the same numbers as the value), plus extra ad costs by day */
+  /* the series from the platform reads themselves (the same numbers as the value), plus custom ad spend by day */
   if (opts.series !== false) {
     const by = new Map();
     const addS = (date, v) => { if (date && okNum(v)) by.set(date, (by.get(date) || 0) + +v); };
@@ -519,6 +519,8 @@ async function storeRatio(key, brand, win, opts, topFn, bottomFn) {
   if (opts.series !== false && n.series && d.series && n.series.length === d.series.length) {
     f.series = n.series.map((p, i) => ({ date: p.date, value: div(p.value, d.series[i].value) }));
   }
+  /* a spend row with no daily numbers (Amazon ads) is in the value but not in the days: the series says so */
+  if (opts.series !== false && f.series && (n.seriesNote || d.seriesNote)) f.seriesNote = n.seriesNote || d.seriesNote;
   /* the two parts by day, so a week or a month is sum over sum (kit bucketRatio), never a mean of daily ratios */
   if (opts.series !== false && n.series && d.series) f.parts = { num: n.series, den: d.series, numC: n.compareSeries || null, denC: d.compareSeries || null };
   if (n.compare && d.compare && n.compare.sameHours && d.compare.sameHours) {
@@ -1201,6 +1203,15 @@ export function foldChanges(rows, { within = 2 * 60e3 } = {}) {
 
 /* ---------- Changes: the tool's echoes and the 'Relaunched' lines fold into one row (Home and All changes) ---------- */
 /** Meta's delivery and billing notices are not changes: dropped from Home's log (they stay in All changes). */
+/** ONE count of changes for every surface (Home card, number panel, reports): billing rows and delivery notices out,
+    echoes folded, then split into the team's changes and the platform's own events. -> { team, platform, all } */
+export function changeSplit(rows) {
+  const clean = (rows || []).filter(r => r && r.category !== 'billing' && !isNoise(r));
+  const all = foldSame(foldChanges(clean).rows);
+  const isPlat = r => !r.manual && (!r.actor || /^(meta|facebook|google|google ads|system|automated)\b/i.test(String(r.actor).trim()));
+  const team = all.filter(r => !isPlat(r));
+  return { team, platform: all.filter(isPlat), all };
+}
 export const isNoise = r => /^(ad delivered|account billed)\b/i.test(String((r && r.summary) || '').trim());
 
 /** Money in a log line under the number rule: no cents from $1,000 up ("$3,000.00/day" reads "$3,000/day"). */
@@ -1293,3 +1304,7 @@ export async function allBrandsMer() {
   });
   return { state: rows.length ? 'ok' : 'empty', at: S.at || null, asOf: r.asOf, rows };
 }
+
+/* Meta's raw status words read as the app's words ("ACTIVE -> PAUSED" is "On -> Off") */
+const STATUS_WORD = { ACTIVE: 'On', PAUSED: 'Off', ARCHIVED: 'Archived', DELETED: 'Deleted', PENDING_REVIEW: 'In review', DISAPPROVED: 'Rejected', IN_PROCESS: 'Processing', PENDING_PROCESS: 'Processing', CAMPAIGN_PAUSED: 'Campaign off', ADSET_PAUSED: 'Ad set off' };
+export const plainStatus = t => String(t).replace(/\b(ACTIVE|PAUSED|ARCHIVED|DELETED|PENDING_REVIEW|DISAPPROVED|IN_PROCESS|PENDING_PROCESS|CAMPAIGN_PAUSED|ADSET_PAUSED)\b/g, w => STATUS_WORD[w]);

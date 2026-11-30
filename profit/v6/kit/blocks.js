@@ -52,15 +52,16 @@ export function deltaChip({ value, prev, change, good = true, label } = {}) {
   const ch = change != null ? change : value != null && prev ? value / prev - 1 : null;
   if (ch == null || !isFinite(ch)) return null;
   const up = ch >= 0, flat = Math.abs(ch) < 0.005, tone = good == null || flat ? 'flat' : (up === good ? 'up' : 'down');
-  /* under half a percent: no arrow, no sign ('0%'); every minus is U+2212, never a hyphen */
+  /* under half a percent: no arrow ('0%'); otherwise the arrow alone says the direction, no sign beside it */
   if (flat) return h('span', { class: 'dchip flat', 'aria-label': 'No change' + (label ? ' ' + label : '') }, '0%');
-  return h('span', { class: 'dchip ' + tone, 'aria-label': (up ? 'Up ' : 'Down ') + pct(Math.abs(ch)) + (label ? ' ' + label : '') }, ic(up ? 'arrow-up' : 'arrow-down'), String(pct(ch, { signed: true })).replace(/^-/, '−'));
+  return h('span', { class: 'dchip ' + tone, 'aria-label': (up ? 'Up ' : 'Down ') + pct(Math.abs(ch)) + (label ? ' ' + label : '') }, ic(up ? 'arrow-up' : 'arrow-down'), String(pct(Math.abs(ch))));
 }
 
 /** breakdownPicker({ value, options: [ids the page can serve], onChange }): only what the metrics layer supplies. */
-export function breakdownPicker({ value = 'none', options, onChange, label = 'Break down by' } = {}) {
-  const list = BREAKDOWNS.filter(b => !options || options.includes(b.id) || b.id === 'none');
-  return select({ value, label, showLabel: true, cls: 'xsel', options: list.map(b => ({ value: b.id, label: b.label, note: b.group === 'Total' ? null : b.group })), onChange });
+export function breakdownPicker({ value = 'none', options, onChange, label = 'Break down by', rowsOnly = false } = {}) {
+  /* a picker of rows only (Ads "Rows": campaign, ad set, ad) offers no "No breakdown", and its options carry no group note */
+  const list = BREAKDOWNS.filter(b => !options || options.includes(b.id) || (b.id === 'none' && !rowsOnly));
+  return select({ value, label, showLabel: true, cls: 'xsel', options: list.map(b => ({ value: b.id, label: b.label, note: rowsOnly || b.group === 'Total' ? null : b.group })), onChange });
 }
 /** comparePicker({ value, custom, win, onChange }): each option prints the dates it would use. Custom opens a calendar. */
 export function comparePicker({ value = 'none', custom = null, win, onChange, label = 'Compare' } = {}) {
@@ -98,7 +99,12 @@ export const platformLabel = ({ id, name, note }) => h('span', { class: 'plabel'
 export function missingText(text) {
   const t = String(text == null ? '' : text).trim();
   const m = /^(.*?):\s*not connected yet\.?\s*(.*)$/i.exec(t);
-  if (m) return { missing: true, text: `Not in ${APP_NAME} yet: ${m[1]}.${m[2] ? ' ' + m[2] : ''}` };
+  if (m) {
+    /* a tail clause (", so CTR here is link CTR") becomes its own sentence */
+    let tail = String(m[2] || '').replace(/^[,;]\s*(so\s+)?/i, '').trim();
+    if (tail) tail = tail.charAt(0).toUpperCase() + tail.slice(1) + (/[.!?]$/.test(tail) ? '' : '.');
+    return { missing: true, text: `Not in ${APP_NAME} yet: ${m[1]}.${tail ? ' ' + tail : ''}` };
+  }
   if (/^not connected yet\.?$/i.test(t)) return { missing: true, text: `Not in ${APP_NAME} yet.` };
   return { missing: false, text: t };
 }

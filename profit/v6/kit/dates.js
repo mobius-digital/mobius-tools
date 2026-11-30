@@ -193,7 +193,9 @@ export function compareButton({ value = 'none', window: win, onChange, resolveCo
     { value: 'none', label: 'No compare', note: 'Numbers only' },
     { value: 'previous', label: today ? 'Same hours yesterday' : 'Previous period', face: today ? 'vs yesterday' : 'vs prev period', note: win && (r('previous') || {}).dates },
     { value: 'week', label: (win && (r('week') || {}).label) || 'A week back', note: win && (r('week') || {}).dates },
-    { value: 'year', label: 'Previous year', face: 'vs last year', note: win && (r('year') || {}).dates }];
+    { value: 'year', label: 'Previous year', face: 'vs last year', note: win && (r('year') || {}).dates }]
+    /* two options that land on the same dates (Previous period and A week back on 7 days) show once */
+    .filter((o, i, all) => o.value !== 'week' || value === 'week' || !o.note || o.note !== (all.find(x => x.value === 'previous') || {}).note);
   /* no "Compare:" prefix on the button (the top bar ran out of room at 1440); the name stays for screen readers */
   return select({ value, options: opts, label: 'Compare', showLabel: false, onChange });
 }

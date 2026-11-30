@@ -32,8 +32,12 @@ async function brandRecord(b) {
   const r = await load('/api/brands', 'ah', { maxAge: 5 * 60e3 });
   return ((r.data && r.data.brands) || []).find(x => x.id === b.id) || b;
 }
+/* the brand's rules, or { failed: true } when the read did not answer after one retry: a failed read is never the
+   same as "no platform goal" (the goal would quietly fall back to another rung and the verdicts would flip) */
 async function rulesOf(b) {
-  const r = await load('/api/brand/rules?act=' + enc(b.id), 'profit', { maxAge: 5 * 60e3 });
+  let r = await load('/api/brand/rules?act=' + enc(b.id), 'profit', { maxAge: 5 * 60e3 });
+  if (!r.data && r.error) r = await load('/api/brand/rules?act=' + enc(b.id), 'profit', { maxAge: 5 * 60e3, fresh: true });
+  if (!r.data && r.error) return { failed: true };
   return r.data ? r.data.rules || r.data : null;
 }
 async function warOf(b) {
@@ -68,6 +72,7 @@ export async function goalFor(brand, measure, { platform, date, from, preset, no
   /* 2. platform */
   if (platform && ['roas', 'cpa', 'ncpa', 'cpl'].includes(measure)) {
     const R = await rulesOf(b);
+    if (R && R.failed) return goal(measure, null, 'none', 'Goal not loaded', null, { notLoaded: true });
     if (R) {
       const p = num(R['goal_' + platform]);
       const main = R.goal_metric || 'cpa';

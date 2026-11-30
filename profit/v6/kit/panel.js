@@ -35,7 +35,13 @@ export function openPanel(o = {}) {
   document.documentElement.classList.add('scroll-lock');
   let tab = o.tab || (o.tabs && o.tabs[0] && o.tabs[0].id) || null;
   const draw = () => { body.replaceChildren(); try { o.render && o.render(body, { tab, key: o.key, setTitle: api.setTitle }); } catch (e) { body.append(h('p', { class: 'muted' }, 'This panel could not draw.')); } };
-  const drawTabs = () => tabs && tabs.replaceChildren(...o.tabs.map(t => { const b = h('button', { type: 'button', role: 'tab', 'aria-selected': String(t.id === tab), tabindex: t.id === tab ? '0' : '-1' }, t.label); b.addEventListener('click', () => api.setTab(t.id)); return b; }));
+  /* the tab buttons are built once and only their state changes, so a click never drops focus to the page (Escape
+     and the focus trap keep working after a tab change) */
+  const drawTabs = () => {
+    if (!tabs) return;
+    if (tabs.children.length !== o.tabs.length) tabs.replaceChildren(...o.tabs.map(t => { const b = h('button', { type: 'button', role: 'tab', dataset: { tab: t.id } }, t.label); b.addEventListener('click', () => api.setTab(t.id)); return b; }));
+    [...tabs.children].forEach(b => { const on = b.dataset.tab === tab; b.setAttribute('aria-selected', String(on)); b.tabIndex = on ? 0 : -1; });
+  };
   if (tabs) tabs.addEventListener('keydown', e => { const ids = o.tabs.map(t => t.id); const i = ids.indexOf(tab); if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') { e.preventDefault(); api.setTab(ids[(i + (e.key === 'ArrowRight' ? 1 : ids.length - 1)) % ids.length]); tabs.querySelector('[aria-selected="true"]').focus(); } });
 
   /* the address: ?panel=<key>, and one history entry so Back closes the panel */
@@ -51,6 +57,9 @@ export function openPanel(o = {}) {
     else if (e.key === 'Tab') { const f = [...panel.querySelectorAll(FOCUSABLE)].filter(x => x.offsetParent); if (!f.length) return; const a = f[0], z = f[f.length - 1]; if (e.shiftKey && document.activeElement === a) { e.preventDefault(); z.focus(); } else if (!e.shiftKey && document.activeElement === z) { e.preventDefault(); a.focus(); } }
   };
   root.addEventListener('keydown', onKey);
+  /* a backstop: Escape still closes when focus has fallen out of the panel (a redraw removed the focused node) */
+  const onDocKey = e => { if (e.key === 'Escape' && OPEN === api && !root.contains(document.activeElement)) { e.preventDefault(); api.close(); } };
+  document.addEventListener('keydown', onDocKey);
   closeBtn.addEventListener('click', () => api.close());
   scrim.addEventListener('click', () => api.close());
 
@@ -77,7 +86,7 @@ export function openPanel(o = {}) {
     close({ silent, keepAddress, fromBack } = {}) {
       if (OPEN !== api) return;
       OPEN = null;
-      removeEventListener('popstate', onPop);
+      removeEventListener('popstate', onPop); document.removeEventListener('keydown', onDocKey);
       document.documentElement.classList.remove('scroll-lock');
       if (!keepAddress && !fromBack) { if (pushed && history.state && history.state.lxPanel) { try { history.back(); } catch { setQuery({ panel: null }); } } else setQuery({ panel: null }); }
       const done = () => root.remove();

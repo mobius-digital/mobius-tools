@@ -10,9 +10,9 @@
    Phone: row 1 brand, bell, profile; row 2 one chip for range, compare, model and as-of that opens one sheet;
    tab bar Home, Ads, Creative, Store, More. Nothing here writes to a worker. */
 
-import { APP_NAME, APP_WORD } from './config.js';
+import { APP_NAME, APP_WORD, LS6 } from './config.js';
 import { icon, sourceLogo } from './icons.js';
-import { swap, h, ic, svgNode, tooltip } from './kit.js';
+import { swap, h, ic, svgNode, tooltip, tip as tipApi } from './kit.js';
 import { popover, sheet } from './kit/overlay.js';
 import { dateButton, compareButton } from './kit/dates.js';
 import { attributionPicker } from './kit/table.js';
@@ -137,6 +137,12 @@ function profileMenu(anchor) {
     link('Profile', 'users', hrefOf(r.view, r.brand, 'profile')),
     r.view === 'brand' ? link('Brand settings', 'gear', hrefOf('brand', r.brand, 'settings')) : null,
     ...(previewLines(r, ss).length ? [h('div', { class: 'menu-sep' }), h('div', { class: 'menu-h' }, 'Preview'), ...previewLines(r, ss).map(l => link(l.id === 'design' ? 'Design sheet' : l.label, l.icon, '#/' + l.id + (r.brand && r.brand !== 'all' ? '/' + r.brand : '')))] : []),
+    /* the team previews what a client sees (this tab only); the switch back sits in the same place */
+    ...(ss.realRole && ss.realRole !== 'client' ? [h('div', { class: 'menu-sep' }), h('button', { type: 'button', class: 'menu-i', onClick: () => {
+      pop && pop.close(false);
+      try { if (ss.asClient) sessionStorage.removeItem(LS6.asClient); else sessionStorage.setItem(LS6.asClient, '1'); } catch {}
+      location.reload();
+    } }, ic(ss.asClient ? 'users' : 'lock'), h('span', null, ss.asClient ? 'Back to team view' : 'See as client'))] : []),
     h('div', { class: 'menu-sep' }),
     h('button', { type: 'button', class: 'menu-i', onClick: () => { pop && pop.close(false); S.onSignOut && S.onSignOut(); } }, ic('signout'), h('span', null, 'Sign out')));
   pop = popover(anchor, body, { label: 'Profile and theme', placement: innerWidth < 768 ? 'bottom-end' : 'top-start', sheetOnPhone: true, onClose: () => { pop = null; anchor.setAttribute('aria-expanded', 'false'); } });
@@ -218,6 +224,13 @@ function themeButton() {
 
 /* ---------- the All brands MER strip (agency and team logins only; never a client) ----------
    One read (metrics.allBrandsMer: the War Room's stored check-in for every brand). Each chip opens that brand. */
+/* every as-of time in the top bar is the brand's own clock (the hero prints the brand's time too), never the browser's */
+const zoneOf = () => ((S.session || {}).brand && (S.session || {}).brand.tz) || 'America/Chicago';
+function zoneTime(ms, o = {}) {
+  try { return new Date(ms).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', timeZone: o.tz || zoneOf(), ...(o.day ? { weekday: 'short' } : {}) }); }
+  catch { return new Date(ms).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }); }
+}
+const zoneDate = (ms, tz) => { try { return new Date(ms).toLocaleDateString('en-CA', { timeZone: tz || zoneOf() }); } catch { return new Date(ms).toISOString().slice(0, 10); } };
 let STRIP_T = 0;
 const merText = v => (v != null && isFinite(v) ? (+v).toFixed(2) + 'x' : 'No data');
 function drawStrip() {
@@ -229,7 +242,12 @@ function drawStrip() {
     if (my !== STRIP_T) return;
     if (!res || res.state !== 'ok') { S.strip.hidden = true; swap(S.strip); return; }
     const r = parse(S.route);
-    const at = res.at ? new Date(res.at).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }) : null;
+    /* the strip is the War Room's last stored check-in: "today" only when that check-in is from today (brand clock),
+       else it says when it was ("Last check-in, Sun 8:02 PM"), so the page and the strip never show two todays */
+    const atMs = res.at ? +new Date(res.at) : null;
+    const fresh = atMs != null && zoneDate(atMs) === zoneDate(Date.now());
+    const at = atMs != null ? zoneTime(atMs, { day: !fresh }) : null;
+    const head = fresh ? 'Store MER today' : 'Store MER, last check-in';
     const chips = res.rows.map(x => {
       const cur = r.view === 'brand' && !!ss.brand && ss.brand.id === x.id;
       const slug = ((ss.brands || []).find(b => b.id === x.id) || {}).slug || x.id;
@@ -237,12 +255,12 @@ function drawStrip() {
         'aria-label': x.name + ': store MER ' + merText(x.mer) + (x.goal != null ? ', goal ' + merText(x.goal) : '') + (x.status === 'under' ? ', under goal' : '') },
         h('span', { class: 'ms-n' }, x.name), h('b', { class: 'num' }, merText(x.mer)),
         x.status === 'under' ? h('small', { class: 'ms-u' }, 'under') : null);
-      tooltip(a, [h('b', null, x.name), h('span', null, 'Store MER today ' + merText(x.mer)),
+      tooltip(a, [h('b', null, x.name), h('span', null, head + ' ' + merText(x.mer)),
         x.goal != null ? h('span', null, 'Goal ' + merText(x.goal)) : null,
         x.sales != null ? h('span', null, 'Store sales ' + numText(x.sales, 'money') + ', ad spend ' + numText(x.spend, 'money')) : null].filter(Boolean));
       return a;
     });
-    swap(S.strip, h('span', { class: 'ms-h' }, 'Store MER today'), h('div', { class: 'ms-list', role: 'list', 'aria-label': 'Store MER today, every brand' }, chips.map(c => h('div', { role: 'listitem' }, c))), at ? h('span', { class: 'ms-at' }, 'As of ' + at) : null);
+    swap(S.strip, h('span', { class: 'ms-h' }, head), h('div', { class: 'ms-list', role: 'list', 'aria-label': head + ', every brand' }, chips.map(c => h('div', { role: 'listitem' }, c))), at ? h('span', { class: 'ms-at' }, (fresh ? 'Checked ' : 'Last check-in, ') + at) : null);
     S.strip.hidden = false;
   }).catch(() => { S.strip.hidden = true; });
 }
@@ -250,12 +268,13 @@ function drawStrip() {
 /* ---------- the top bar ---------- */
 function modeSwitch() {
   const cur = (() => { try { return S.modeNow ? S.modeNow() : 'data'; } catch { return 'data'; } })();
-  const set = id => import('./modes.js').then(M => { M.setMode(id); }).catch(() => {});
+  /* the switch's tip closes on the click (the bar redraws under it and the tip would stay over the strip) */
+  const set = id => { try { tipApi.hide(true); } catch {} return import('./modes.js').then(M => { M.setMode(id); }).catch(() => {}); };
   const b1 = h('button', { type: 'button', 'aria-pressed': String(cur === 'data') }, 'Data only');
   const b2 = h('button', { type: 'button', 'aria-pressed': String(cur !== 'data') }, 'Suggestions');
   b1.addEventListener('click', () => set('data'));
   b2.addEventListener('click', () => set(cur === 'data' ? 'rules' : cur));
-  tooltip(b2, 'Suggestions show inside the pages that have them, below the numbers. Nothing is changed for you.');
+  tooltip(b2, () => (parse(S.route).line === 'home' ? 'Home has no suggestions. They show on the pages that have them, below the numbers. Nothing is changed for you.' : 'Suggestions show inside the pages that have them, below the numbers. Nothing is changed for you.'));
   return h('div', { class: 'tseg', role: 'group', 'aria-label': 'Data only or Suggestions' }, b1, b2);
 }
 /** The as-of chip: one dot and the newest time; hover lists every source the page reads. */
@@ -263,12 +282,12 @@ function syncChip(compact) {
   const head = S.head || {};
   const list = (head.sources || []).filter(x => x && x.id);
   const asOf = head.asOf || (list.length ? Math.max(...list.map(x => +x.asOf || 0)) : null);
-  const t = asOf ? new Date(asOf).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }).replace(/\s?[AP]M$/, '') : null;
+  const t = asOf ? zoneTime(asOf).replace(/\s?[AP]M$/, '') : null;
   if (!asOf && !list.length && !head.checking) return null;   /* a page that registers no sources gets no chip */
   const stale = list.some(x => x.state && x.state !== 'ok');
   const b = h('span', { class: 'sync', tabindex: '0', role: 'status', 'aria-label': asOf ? `Data as of ${relativeTime(asOf)}` : 'Checking sources' },
     h('span', { class: 'st' + (asOf ? '' : ' off'), 'aria-hidden': 'true' }), compact ? null : h('span', { class: 'sync-t' }, asOf ? (stale ? 'Some sources behind' : 'All synced') : 'Checking'), t ? h('b', null, t) : null);
-  if (list.length) tooltip(b, list.map(x => `${(x.name || x.id)} ${x.asOf ? new Date(x.asOf).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }) : 'not read'}${x.state && x.state !== 'ok' ? ', ' + x.state.replace('_', ' ') : ''}`).join('\n'));
+  if (list.length) tooltip(b, list.map(x => `${(x.name || x.id)} ${x.asOf ? zoneTime(x.asOf) : 'not read'}${x.state && x.state !== 'ok' ? ', ' + x.state.replace('_', ' ') : ''}`).join('\n'));
   return b;
 }
 function drawTop() {
@@ -325,7 +344,7 @@ async function drawControls(ids, route) {
   } catch (e) { /* the clock or the source registry is not there yet: no controls rather than a broken bar */ }
   if (S.ctlRow) swap(S.ctlRow, ...nodes);
   const asOf = S.head.asOf;
-  if (asOf) chip.push(new Date(asOf).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }));
+  if (asOf) chip.push(zoneTime(asOf));
   if (S.chipText) S.chipText.textContent = chip.length ? chip.join(' · ') : 'Dates and attribution';
   S.top.querySelector('.pchip-row').hidden = !nodes.length;
 }
@@ -342,7 +361,7 @@ async function phoneControls() {
   if (ids.includes('attribution') && !S.head.ownModel) { const box = h('div', { class: 'chipset' }); set(box, Src.pickerModels(platformOf(S.route), brand), Src.attribution(), id => Src.setAttribution(id)); parts.push(h('section', null, h('h4', null, 'Attribution'), box, h('p', { class: 'muted', style: { marginTop: '8px' } }, 'Changes Sales, ROAS and CPA. Never Ad spend, CPM, CTR or hook rate.'))); }
   { const box = h('div', { class: 'chipset' }); set(box, [{ id: 'data', label: 'Data only' }, { id: 'rules', label: 'Suggestions' }], M.modeFor(brand) === 'data' ? 'data' : 'rules', id => M.setMode(id)); parts.push(h('section', null, h('h4', null, 'Show'), box)); }
   const src = (S.head.sources || []).filter(x => x && x.id);
-  if (src.length) parts.push(h('section', null, h('h4', null, 'Sources'), h('div', { class: 'more-list' }, src.map(x => h('div', { class: 'menu-i' }, svgNode(sourceLogo(x.id, 16)), h('span', null, x.name || x.id), h('small', null, x.asOf ? new Date(x.asOf).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }) : 'not read'))))));
+  if (src.length) parts.push(h('section', null, h('h4', null, 'Sources'), h('div', { class: 'more-list' }, src.map(x => h('div', { class: 'menu-i' }, svgNode(sourceLogo(x.id, 16)), h('span', null, x.name || x.id), h('small', null, x.asOf ? zoneTime(x.asOf) : 'not read'))))));
   sheet({ title: 'Dates and attribution', side: 'bottom', body: h('div', { class: 'psheet' }, parts) });
 }
 
