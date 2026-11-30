@@ -1,0 +1,123 @@
+{
+ "model": "lastPlatformClick",
+ "model_label": "Triple Whale pixel",
+ "window": {
+  "from": "2026-11-21",
+  "to": "2026-11-27",
+  "pf": "2026-11-14",
+  "pt": "2026-11-20",
+  "span": 7,
+  "today": "2026-11-28"
+ },
+ "brands": [
+  {
+   "act_id": "brand_northlake_golf",
+   "revenue": 90500,
+   "blended_spend": 24600,
+   "prev_revenue": 81200,
+   "prev_blended": 22500,
+   "new_orders": 628,
+   "rows": [
+    {
+     "id": "meta",
+     "label": "Meta",
+     "spend": 19800,
+     "revenue": 48800,
+     "purchases": 545,
+     "platform_revenue": 56200,
+     "prev_revenue": 44200,
+     "prev_spend": 18100,
+     "nc": 330
+    },
+    {
+     "id": "google",
+     "label": "Google",
+     "spend": 4800,
+     "revenue": 15400,
+     "purchases": 177,
+     "platform_revenue": 18600,
+     "prev_revenue": 13900,
+     "prev_spend": 4400,
+     "nc": 96
+    },
+    {
+     "id": "email",
+     "label": "Email",
+     "spend": 0,
+     "revenue": 9800,
+     "purchases": 112,
+     "platform_revenue": null,
+     "prev_revenue": 8100,
+     "prev_spend": 0,
+     "nc": 18
+    }
+   ],
+   "series": [
+    {
+     "date": "2026-11-21",
+     "meta": 2400,
+     "google": 600,
+     "tiktok": 0,
+     "revenue": 10200,
+     "spend": 3000,
+     "purchases": 118
+    },
+    {
+     "date": "2026-11-22",
+     "meta": 2550,
+     "google": 620,
+     "tiktok": 0,
+     "revenue": 11450,
+     "spend": 3170,
+     "purchases": 131
+    },
+    {
+     "date": "2026-11-23",
+     "meta": 2300,
+     "google": 580,
+     "tiktok": 0,
+     "revenue": 9800,
+     "spend": 2880,
+     "purchases": 112
+    },
+    {
+     "date": "2026-11-24",
+     "meta": 2700,
+     "google": 650,
+     "tiktok": 0,
+     "revenue": 12650,
+     "spend": 3350,
+     "purchases": 145
+    },
+    {
+     "date": "2026-11-25",
+     "meta": 2850,
+     "google": 700,
+     "tiktok": 0,
+     "revenue": 13100,
+     "spend": 3550,
+     "purchases": 150
+    },
+    {
+     "date": "2026-11-26",
+     "meta": 3100,
+     "google": 750,
+     "tiktok": 0,
+     "revenue": 14900,
+     "spend": 3850,
+     "purchases": 171
+    },
+    {
+     "date": "2026-11-27",
+     "meta": 3900,
+     "google": 900,
+     "tiktok": 0,
+     "revenue": 18400,
+     "spend": 4800,
+     "purchases": 212
+    }
+   ],
+   "prev_series": []
+  }
+ ]
+}

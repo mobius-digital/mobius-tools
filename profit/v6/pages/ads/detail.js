@@ -1,0 +1,219 @@
+/* Ads page: the ad detail in the side panel (Page book: ad-detail.md), read only. Opens from a tree row with
+   ?panel=ad-<id> in the address, so a link or Back holds it. Tabs: Overview, Day by day, Orders.
+   Chart decisions (2026-11-29):
+     Overview     numbers, funnel, delivery, Sales by attribution model, Share of ad set spend, Spend by placement,
+                  Video retention, the copy
+     Day by day   Spend and sales by day, CTR and frequency by day (moved from Creative > What works), Ad timeline
+   Cut: "First click, last click and Meta" (its numbers are rows of Sales by attribution model).
+   Numbers come from the metrics layer rows (adsTable, ads, ordersBehind) and the page's local reads (reads.js:
+   adDaysAll, adCurves, adPlacements; GET only). Nothing here writes. */
+
+import { h, svgNode, pill, statusDot, swap, numText, gateChart } from '../../kit.js';
+import { openPanel, notConnected, skeleton, errorState, empty } from '../../kit.js';
+import { hbar, BAR } from '../../kit/bar.js';
+import { wholeColumn, columnText } from '../../kit/number.js';
+import { pointName } from '../../kit/ember.js';
+import { ordersBehind, changes } from '../../metrics.js';
+import { fmtValue, NONE } from '../../fmt.js';
+import { sourceLogo } from '../../icons.js';
+import { modelLabel, modelOf, withModel } from '../../sources.js';
+import { windowFor } from '../../window.js';
+import { dailyChart, fitChart } from './chart.js';
+import { adDaysAll, adCurves, adPlacements } from './reads.js';
+import { deliveryOf, enoughData, attrRows, sumDays, setShareRows, placementRows, medianCurve, fadeRead, fadeWords, spansFrom, adChanges } from './model.js';
+import { setShare, attrTable, placements, retention, ctrFrequency, timeline } from './adcharts.js';
+
+const f = (v, k, cur) => (v == null ? NONE : numText(v, k, { cur }));
+const logo = id => svgNode(sourceLogo(id, 12));
+const FORMAT = { video: 'Video', image: 'Static', carousel: 'Carousel' };
+const panelWidth = () => (typeof innerWidth !== 'undefined' && innerWidth < 768 ? Math.max(300, innerWidth - 48) : 680);
+
+function stat(label, value, src, sub) {
+  return h('div', null, h('dt', null, src ? logo(src) : null, label), h('dd', { class: 'num' }, value, sub ? h('small', null, sub) : null));
+}
+function funnelRow(label, n, rate, base, nc) {
+  if (nc) return h('div', { class: 'fun-r nc' }, h('span', null, label), h('span', { class: 'n' }, ''), h('span', null, 'Not connected yet'), h('span', { class: 'b' }, ''));
+  return h('div', { class: 'fun-r' }, h('span', null, label), h('span', { class: 'n' }, n == null ? NONE : fmtValue(n, 'count')),
+    h('span', { class: 'bar', role: 'img', 'aria-label': rate == null ? 'No rate' : fmtValue(rate, 'pct') }, rate == null ? null : hbar({ value: rate, max: 1, height: BAR.row - 2 })),
+    h('span', { class: 'b' }, rate == null ? (base || '') : fmtValue(rate, 'pct') + ' ' + base));
+}
+const rate = (a, b) => (a != null && b ? a / b : null);
+/** A titled section of the sheet; null body = nothing drawn (a chart with no data is left out, never a sample). */
+const section = (title, sub, body) => (body ? h('section', null, h('h3', { class: 'adp-s' }, title, sub ? h('small', null, sub) : null), body) : null);
+/** A section that fills when its read answers. load() -> node or null (null hides the whole section). */
+function lazySection(title, sub, load) {
+  const body = h('div', null, skeleton('line', 3));
+  const sec = h('section', null, h('h3', { class: 'adp-s' }, title, sub ? h('small', null, sub) : null), body);
+  Promise.resolve().then(load).then(n => { if (n) swap(body, n); else sec.remove(); }, e => swap(body, errorState({ text: String((e && e.message) || e) })));
+  return sec;
+}
+
+/** openAdPanel({ ad, adset, campaign, siblings, goal, goalCost, brand, win, model, onOpen }) */
+export function openAdPanel(o) {
+  const { ad, brand, win } = o;
+  const cur = brand && brand.currency;
+  const model = modelLabel(o.model, 'meta');
+  return openPanel({
+    key: 'ad-' + ad.id, title: ad.name || 'Ad', sub: [o.campaign && o.campaign.name, o.adset && o.adset.name].filter(Boolean).join(' › '),
+    source: win.dates, width: 760,
+    tabs: [{ id: 'top', label: 'Overview' }, { id: 'days', label: 'Day by day' }, { id: 'orders', label: 'Orders' }],
+    render(body, { tab }) {
+      if (tab === 'days') return body.append(daysTab(o, cur, model));
+      if (tab === 'orders') return body.append(ordersTab(o, cur, model));
+      body.append(overview(o, cur, model));
+    },
+  });
+}
+
+/** openOrdersPanel({ row, brand, win, model }): the orders behind a campaign, ad set or ad cell. */
+export function openOrdersPanel({ row, brand, win, model }) {
+  const cur = brand && brand.currency, name = modelLabel(model, 'meta');
+  return openPanel({ key: 'orders-' + row.id, title: 'Orders behind ' + (row.name || 'this row'), sub: win.dates, source: name, width: 720,
+    render(body) { body.append(ordersTab({ ad: row, win }, cur, name)); } });
+}
+
+function overview(o, cur, model) {
+  const { ad, adset, siblings = [], goal, goalCost } = o;
+  const del = deliveryOf(ad.status);
+  const enough = enoughData({ spend: ad.spend, days: ad.age }, goalCost);
+  const head = h('div', { class: 'adp-h' },
+    h('div', { class: 'adp-media' + (ad.thumb ? '' : ' none') }, ad.thumb ? h('img', { src: ad.thumb, alt: 'The ad: ' + (ad.name || '') }) : h('span', null, FORMAT[ad.mediaType] || 'Ad', h('small', null, 'Thumbnail not read yet'))),
+    h('div', null,
+      h('div', { class: 'adp-tags' }, del ? statusDot(del === 'Live' ? 'good' : 'quiet', del) : null, ad.mediaType ? pill('quiet', FORMAT[ad.mediaType] || ad.mediaType) : null,
+        ad.age != null ? pill('quiet', 'Day ' + Math.round(ad.age)) : null, enough.words ? pill('quiet', enough.words) : null),
+      h('p', { class: 'adp-path' }, [o.campaign && o.campaign.name, adset && adset.name].filter(Boolean).join(' › ')),
+      h('p', { class: 'adp-note' }, 'Sales, ROAS and CPA by ' + model + '. Spend and delivery from Meta.')));
+  const resultSrc = o.model === 'platform' ? 'meta' : 'triple_whale';
+  const nums = h('dl', { class: 'adp-grid' },
+    stat('Ad spend', f(ad.spend, 'money', cur), 'meta'),
+    stat('Sales', f(ad.revenue, 'money', cur), resultSrc),
+    stat(withModel('ROAS', o.model, 'meta'), f(ad.roas, 'ratio'), null, goal != null ? 'goal ' + numText(goal, 'ratio') : null),
+    stat(withModel('CPA', o.model, 'meta'), f(ad.cpa, 'money_precise', cur), null, goalCost != null ? 'goal ' + f(goalCost, 'money', cur) : null),
+    stat('Orders', f(ad.purchases, 'count'), resultSrc),
+    stat('Orders (Meta)', f(ad.platformPurchases, 'count'), 'meta', ad.platformRevenue != null ? f(ad.platformRevenue, 'money', cur) : null));
+  const funnel = h('div', { class: 'fun' },
+    funnelRow('Impressions', ad.impressions, null, ''),
+    funnelRow('Link clicks', ad.clicks, rate(ad.clicks, ad.impressions), 'of impressions'),
+    funnelRow('Landing page views', null, null, '', true),
+    funnelRow('Adds to cart', ad.atc, rate(ad.atc, ad.clicks), 'of link clicks'),
+    funnelRow('Checkouts', ad.checkouts, rate(ad.checkouts, ad.atc), 'of carts'),
+    funnelRow('Orders', ad.purchases, rate(ad.purchases, ad.checkouts), 'of checkouts'));
+  const delivery = h('dl', { class: 'adp-grid' },
+    stat('CPM', f(ad.cpm, 'money_precise', cur), 'meta'), stat('CTR (link)', f(ad.ctr, 'pct'), 'meta'), stat('Frequency', ad.frequency == null ? NONE : ad.frequency.toFixed(2), 'meta'),
+    stat('Hook rate', f(ad.hook, 'pct'), 'meta'), stat('Hold rate', f(ad.hold, 'pct'), 'meta'), stat('Cost per click', f(ad.cpc, 'money_precise', cur), 'meta'));
+
+  /* Sales by attribution model: the ad's days under each model with a read, summed over the page range */
+  const attr = gateChart('ad-detail-sales-by-attribution-model', () => lazySection('Sales by attribution model', o.win.dates, async () => {
+    const reads = [['tw_first', 'fullFirstClick'], ['tw_pixel', 'lastPlatformClick'], ['platform', 'platform']];
+    const noTw = Array.isArray(o.brand.connections) && !o.brand.connections.includes('triple_whale');
+    const got = {};
+    await Promise.all(reads.filter(([id]) => !noTw || id === 'platform').map(async ([id, send]) => {
+      const r = await adDaysAll(o.brand, ad.id, send).catch(() => null);
+      if (r && r.state === 'ok') got[id] = sumDays(r.days.filter(d => d.date >= o.win.from && d.date <= o.win.to));
+    }));
+    if (!Object.keys(got).length) return notConnected('The ad’s days did not load, so the models are not shown');
+    const picked = modelOf(o.model).id === 'tw_last' ? null : modelOf(o.model).id;
+    return attrTable({ rows: attrRows(got), picked, cur });
+  }));
+
+  /* Share of ad set spend: the set's ads in one color, track = 100% of the set's spend */
+  const shareRows = adset && siblings.length ? setShareRows(siblings, adset.spend) : null;
+  const share = shareRows && shareRows.length ? gateChart('ad-detail-share-of-ad-set-spend', () => section('Share of ad set spend', o.win.dates,
+    setShare({ rows: shareRows, adId: ad.id, set: { name: adset.name, spend: adset.spend, roas: adset.roas }, goal, cur, onOpen: s => o.onOpen && o.onOpen(s) }))) : null;
+
+  /* Spend by placement: Meta's split, track = 100% of this ad's spend */
+  const place = gateChart('ad-detail-spend-by-placement', () => lazySection('Spend by placement', o.win.dates + ', Meta', async () => {
+    const r = await adPlacements(ad.id, o.win);
+    if (r.state === 'not_connected') return null;
+    if (r.state !== 'ok') return notConnected('Placements did not load from Meta');
+    const data = placementRows(r.rows);
+    return data.rows.length ? placements({ data, cur }) : h('p', { class: 'ac-note' }, 'No placement spend in ' + o.win.dates + '.');
+  }));
+
+  /* Video retention: this ad against the brand's median video (the curves ride on the creative read) */
+  const isVideo = ad.mediaType === 'video';
+  const ret = gateChart('ad-detail-video-retention', () => (isVideo ? lazySection('Video retention', o.win.dates, async () => {
+    const c = await adCurves(o.brand, o.win, modelOf(o.model).send || 'lastPlatformClick');
+    if (c.state !== 'ok') return notConnected('Watch counts did not load');
+    const curve = c.map.get(String(ad.id));
+    if (!curve) return h('p', { class: 'ac-note' }, 'No watch counts for this ad in ' + o.win.dates + '.');
+    return retention({ curve, median: medianCurve(c.videos), width: panelWidth() });
+  }) : section('Video retention', null, h('p', { class: 'ac-note' }, 'Still image: no video retention.'))));
+
+  return h('div', { class: 'adp' }, head,
+    section('Numbers', o.win.dates, nums),
+    section('Funnel', 'each rate on its own base', funnel),
+    section('Delivery', null, delivery),
+    attr, share, place, ret,
+    copySection(ad.creative),
+    h('section', { class: 'nc-list' }, notConnected('Who saw it (age and gender): not connected yet'), ad.creative ? null : notConnected('The copy and landing page as run: not connected yet'), notConnected("The set's audience and exclusions: not connected yet")),
+    h('p', { class: 'adp-ro' }, 'Read only. Turning an ad off or changing a budget opens in the live app.'));
+}
+
+/** The copy and link as the ad runs, from the ad creative read. */
+function copySection(c) {
+  if (!c || !(c.headline || c.body || c.link)) return null;
+  let host = null;
+  try { host = c.link ? new URL(c.link).host + new URL(c.link).pathname.replace(/\/$/, '') : null; } catch { host = c.link; }
+  return h('section', null, h('h3', { class: 'adp-s' }, 'Copy as it runs', h('small', null, 'Meta')),
+    h('div', { class: 'adp-copy' }, c.headline ? h('b', null, c.headline) : null, c.body ? h('p', null, c.body) : null,
+      host ? h('a', { href: c.link, target: '_blank', rel: 'noopener noreferrer' }, host) : null));
+}
+
+function daysTab(o, cur, model) {
+  const box = h('div', { class: 'adp' }, skeleton('chart'));
+  const send = modelOf(o.model).send || 'lastPlatformClick';
+  adDaysAll(o.brand, o.ad.id, send).then(r => {
+    if (r.state !== 'ok') return swap(box, errorState({ text: r.stateNote || 'The ad’s days did not load' }));
+    const all = r.days;
+    const days = all.filter(d => d.date >= o.win.from && d.date <= o.win.to);
+    const thumb = o.ad.thumb ? h('img', { class: 'adp-th', src: o.ad.thumb, alt: '', width: 28, height: 28 }) : null;
+    /* 1. Spend and sales by day */
+    const rows = days.map(d => ({ date: d.date, spend: d.spend, sales: d.revenue, roas: d.spend ? (d.revenue == null ? null : d.revenue / d.spend) : null }));
+    const chart = rows.length ? section('Spend and sales by day', o.win.dates + ', ' + model,
+      fitChart(width => dailyChart({ days: rows, goal: o.goal, width, partial: !!o.win.partial, salesLabel: 'Sales, ' + model, goalLabel: o.goal != null ? 'Goal ' + numText(o.goal, 'ratio') : null }), panelWidth())) : null;
+    /* 2. CTR and frequency by day: the page range; the fading read is always the last 7 days against the 7 before */
+    const fade = fadeRead(all);
+    const cf = days.map(x => ({ ...x, ctr: x.ctr != null ? x.ctr : x.impressions ? (x.clicks || 0) / x.impressions : null }));
+    const cfOk = cf.some(x => x.ctr != null) && cf.some(x => x.frequency != null);
+    const ctr = gateChart('ad-detail-ctr-and-frequency-by-day', () => (cfOk ? h('section', null,
+      h('h3', { class: 'adp-s adp-sh' }, thumb, h('span', null, 'CTR and frequency by day'), h('small', null, (o.ad.name || 'This ad') + ', ' + o.win.dates)),
+      ctrFrequency({ days: cf, fade, words: fadeWords(fade), width: panelWidth() })) : null));
+    /* 3. Ad timeline since launch: on spans from days with spend, changes from the Change Log */
+    const tl = gateChart('ad-detail-ad-timeline', () => (all.length ? lazySection('Ad timeline', 'Since launch' + (all.length >= 90 ? ', last 90 days' : ''), async () => {
+      const from = all[0].date, to = all[all.length - 1].date;
+      const w = windowFor(o.brand, { preset: 'custom', from, to });
+      const ch = await changes(o.brand, w).catch(() => null);
+      const list = ch && ch.state === 'ok' ? adChanges(ch.rows, { adId: o.ad.id, adsetId: o.adset && o.adset.id }).slice().reverse() : [];
+      return h('div', null, timeline({ spans: spansFrom(all), changes: list.map(c => ({ at: c.at, actor: c.actor, summary: c.summary || c.objectName || '' })), from, to, tz: o.brand.tz, logRead: !!(ch && ch.state === 'ok') }),
+        !ch || ch.state !== 'ok' ? notConnected('The change log did not answer, so changes are not marked') : null);
+    }) : null));
+    /* rule 5: a money column holding $1,000 or more is whole dollars all the way down; days read 'Nov 28' */
+    const wS = wholeColumn(days.map(d => d.spend), 'money'), wR = wholeColumn(days.map(d => d.revenue), 'money');
+    const money = (v, whole) => (v == null ? NONE : columnText(v, 'money', { cur, whole }));
+    const table = days.length ? h('div', { class: 'st-wrap' }, h('table', { class: 'st' }, h('thead', null, h('tr', null, h('th', null, 'Day'), h('th', { class: 'r' }, 'Spend'), h('th', { class: 'r' }, 'Sales, ' + model), h('th', { class: 'r' }, 'Orders'))),
+      h('tbody', null, days.slice().reverse().map(d => h('tr', null, h('td', null, pointName(d.date) + (d.pending ? ' (sales not synced yet)' : '')), h('td', { class: 'r' }, money(d.spend, wS)), h('td', { class: 'r' }, money(d.revenue, wR)), h('td', { class: 'r' }, f(d.purchases, 'count'))))))) : null;
+    swap(box, ...[chart, ctr, tl, table].filter(Boolean));
+    if (!days.length) box.prepend(empty({ title: 'No days with spend in ' + o.win.dates }));
+  }, e => swap(box, errorState({ text: String((e && e.message) || e) })));
+  return box;
+}
+
+function ordersTab(o, cur, model) {
+  const box = h('div', { class: 'adp' });
+  if (!o.ad.ordersRoute) { box.append(h('p', { class: 'adp-note' }, "Meta does not share the orders behind its own count. Pick First click or Last click to see the orders.")); return box; }
+  box.append(skeleton('line', 6));
+  ordersBehind(o.ad.ordersRoute).then(r => {
+    if (r.state === 'error') return swap(box, errorState({ text: r.note || 'Could not read the orders' }));
+    if (!r.orders.length) return swap(box, empty({ title: 'No orders credited to this row in ' + o.win.dates }));
+    const listed = r.orders.reduce((t, x) => t + (x.total || 0), 0);
+    const nNew = r.orders.filter(x => x.isNew).length;
+    swap(box,
+      h('dl', { class: 'adp-grid' }, stat('Orders', fmtValue(r.orders.length, 'count'), 'triple_whale'), stat('New customers', fmtValue(nNew, 'count')), stat('Returning', fmtValue(r.orders.length - nNew, 'count'))),
+      h('p', { class: 'adp-note' }, 'Credited by ' + model + '. ' + (r.capped ? 'From the newest 300 touches. ' : '') +
+        'Listed orders add to ' + f(listed, 'money_precise', cur) + '; the cell says ' + f(o.ad.revenue, 'money_precise', cur) + '.'),
+      h('div', { class: 'st-wrap' }, h('table', { class: 'st' }, h('thead', null, h('tr', null, h('th', null, 'Order'), h('th', null, 'Date'), h('th', { class: 'r' }, 'Total'), h('th', null, 'Customer'), h('th', null, 'Clicked'))),
+        h('tbody', null, r.orders.map(x => h('tr', null, h('td', null, x.id), h('td', null, x.date || ''), h('td', { class: 'r' }, f(x.total, 'money_precise', cur)), h('td', null, x.isNew ? 'New' : 'Returning'), h('td', null, x.clickDate || '')))))));
+  }, e => swap(box, errorState({ text: String((e && e.message) || e) })));
+  return box;
+}

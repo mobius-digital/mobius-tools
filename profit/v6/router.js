@@ -1,0 +1,186 @@
+/* Hash routes and the page life cycle.
+   Address: #/<view>/<brand>/<line>/<tab>   view brand | agency, brand a slug (or all), line from menu.js, tab or index.
+   Top routes: #/design and #/data (no view or brand in the address).
+   A page lives at pages/<line>/<tab>.js and is imported only when visited:
+     export default { title, controls: ['range','compare','attribution','mode'], async load(ctx), render(el, ctx, data), cleanup() }
+     ctx = { route, session, brand, win, compare, attribution, mode, ask(text), setHead({ title, sub, actions }) }
+   The router paints a skeleton while load runs, re-runs load and render when a control the page lists changes,
+   and drops a slow answer once the route moved on (a run ticket). A line with no page module opens the shared
+   empty state with the line's own text. */
+
+import { APP_NAME, LS6, SAMPLE } from './config.js';
+import { session, setSession, brandBySlug } from './session.js';
+import { lineOf, canOpen, menuFor, TOP, HIDDEN_IDS } from './menu.js';
+import { windowFor, choice } from './window.js';
+import { attribution } from './sources.js';
+import { modeFor } from './modes.js';
+
+let SHELL = null;          // shell.js, or null (then a plain frame)
+let current = null, currentCtx = null, ticket = 0, mod = null;
+const MODS = new Map();
+
+export const parse = hash => {
+  const p = String(hash || '').split('?')[0].replace(/^#\/?/, '').split('/').filter(Boolean).map(s => { try { return decodeURIComponent(s); } catch { return s; } });
+  if (TOP.includes(p[0])) return { top: p[0], view: 'brand', brand: p[1] || null, line: p[0], tab: 'index' };
+  return { view: p[0], brand: p[1], line: p[2], tab: p[3] };
+};
+export const href = r => (r.top ? '#/' + r.top + (r.brand && r.brand !== 'all' ? '/' + encodeURIComponent(r.brand) : '')
+  : '#/' + [r.view || 'brand', r.brand || 'all', r.line, r.tab || 'index'].map(encodeURIComponent).join('/'));
+export const currentRoute = () => current;
+export const currentContext = () => currentCtx;
+
+/** Any address made valid for this person: a view they may see, a brand they have, a line they may open. */
+export function normalise(r) {
+  const s = session();
+  const role = s.role;
+  let view = r.view === 'agency' && role !== 'client' ? 'agency' : 'brand';
+  let brand = r.brand && r.brand !== 'all' ? brandBySlug(r.brand) : null;
+  if (r.top) {
+    const line = lineOf(r.top);
+    if (canOpen(line, role) || (SAMPLE && (r.top === 'design' || r.top === 'gallery'))) return { top: r.top, view: 'brand', brand: brand ? brand.slug : null, line: r.top, tab: 'index' };
+  }
+  /* an agency line (All brands, Team, Money, Clients, Approvals) always opens the agency view */
+  const asked = lineOf(r.line, brand);
+  if (asked && asked.view === 'agency' && role !== 'client') { view = 'agency'; brand = null; }
+  if (view === 'brand' && !brand) {
+    if (r.brand === 'all' && role !== 'client') view = 'agency';
+    else brand = s.brands[0] || null;
+  }
+  const menu = menuFor(view, role, { brand }).flatMap(g => g.lines);
+  let line = lineOf(r.line, brand);
+  if (!line || !canOpen(line, role) || (!menu.some(l => l.id === line.id) && !HIDDEN_IDS.includes(line.id))) line = menu[0];
+  const tab = (line.tabs.find(x => x.id === r.tab) || line.tabs[0]).id;
+  return { view, brand: view === 'agency' ? 'all' : brand ? brand.slug : 'all', line: line.id, tab };
+}
+
+/** Go to a route. go({ line: 'meta' }) keeps the view and brand you are in. */
+export function go(route, { replace = false } = {}) {
+  const r = typeof route === 'string' ? parse(route) : normalise({ ...(current || {}), top: undefined, tab: undefined, ...route });
+  const next = href(normalise(r));
+  if (replace) { history.replaceState(null, '', next); onHash(); } else location.hash = next;
+}
+/** The menu changed (a sale peak began or ended): make the address valid again without a reload. */
+export function refreshMenu() { if (current && !current.top) { const r = normalise(current); if (href(r) !== href(current)) go(r, { replace: true }); } }
+/** Draw the page on screen again (load and render). */
+export function refresh() { if (current) show(current, { soft: true }); }
+
+/* The page modules that exist in this build. Any other line opens the shared workshop placeholder without
+   trying the import (a missing module is a 404 and a console error). Add a page here when its file lands. */
+export const BUILT = new Set(['home/index', 'design/index', 'gallery/index', 'data/index', 'reports/weekly', 'reports/monthly', 'reports/recaps', 'ads/meta', 'ads/google', 'ads/tiktok', 'ads/amazon']);
+
+function importPage(line, tab) {
+  const key = line + '/' + tab;
+  if (!BUILT.has(key)) return Promise.resolve(null);
+  if (!MODS.has(key)) MODS.set(key, import(`./pages/${line}/${tab}.js`).then(m => m.default || null, e => { console.warn('No page module at pages/' + key + '.js', e && e.message); return null; }));
+  return MODS.get(key);
+}
+
+/* ---------- the plain frame, when shell.js is not there ---------- */
+function plainFrame(el) {
+  const head = document.createElement('div'), body = document.createElement('div');
+  head.className = 'plain-head'; body.className = 'plain-body'; body.id = 'content';
+  el.replaceChildren(head, body);
+  return { body, setHead: ({ title, sub } = {}) => {
+    head.replaceChildren();
+    const h1 = document.createElement('h1'); h1.textContent = title || ''; head.append(h1);
+    if (sub) { const p = document.createElement('p'); p.textContent = sub; head.append(p); }
+  } };
+}
+/* Lines with no v6 page yet open the matching page of the current app (?open=<id>&act=<brand id|all>). */
+const OLD = { 'sale-day/index': 'warlive', 'creative/what-works': 'tests', 'creative/production': 'production', 'creative/library': 'library', 'store/sales': 'store', 'store/products': 'stock', 'store/website': 'website', 'customers/value': 'customers', 'customers/overlap': 'customers', 'customers/repeat': 'customers', 'plan/pace': 'month', 'plan/profit': 'profit', 'plan/calendar': 'calendar', 'changes/index': 'changes', 'all-brands/index': 'morning', 'team/index': 'workload', 'money/index': 'economics', 'clients/index': 'settings', 'approvals/index': 'buyer', 'my-day/index': 'mywork', 'settings/index': 'settings' };
+function oldLink(line, tab, brand) {
+  const id = OLD[line.id + '/' + tab.id] || OLD[line.id + '/index'];
+  const a = document.createElement('a'); a.className = 'btn primary';
+  a.href = '../?' + (id ? 'open=' + id + '&' : '') + 'act=' + encodeURIComponent(brand ? brand.id : 'all');
+  a.textContent = 'Open in the current ' + APP_NAME; return a;
+}
+async function states() { try { return await import('./kit/states.js'); } catch { return null; } }
+
+function ctxFor(route, frame) {
+  const s = session();
+  const brand = route.brand && route.brand !== 'all' ? brandBySlug(route.brand) : null;
+  if ((s.brand && s.brand.id) !== (brand && brand.id)) setSession({ brand });
+  const c = choice();
+  return {
+    route, session: session(), brand, win: windowFor(brand, c), compare: c.compare, attribution: attribution(), mode: modeFor(brand),
+    ask: text => { try { window.dispatchEvent(new CustomEvent('lx:ask', { detail: { text, route } })); } catch {} },
+    setHead: opts => frame.setHead(opts || {}),
+  };
+}
+
+async function show(route, { soft = false } = {}) {
+  const my = ++ticket;
+  if (mod && mod.cleanup) { try { mod.cleanup(); } catch {} }
+  mod = null;
+  const line = lineOf(route.line, brandBySlug(route.brand)), tabDef = line.tabs.find(t => t.id === route.tab) || line.tabs[0];
+  const m = await importPage(line.id, tabDef.id);
+  if (my !== ticket) return;
+  const controls = (m && m.controls) || [];
+  const frame = SHELL ? SHELL.frame(route, { line, tab: tabDef, controls: controls.filter(c => c !== 'mode') }) : plainFrame(document.getElementById('app'));
+  const ctx = ctxFor(route, frame);
+  currentCtx = ctx;
+  const title = (m && (typeof m.title === 'function' ? m.title(ctx) : m.title)) || line.label;
+  document.title = title + ' · ' + APP_NAME;
+  frame.setHead({ title });
+  const el = frame.body;
+  const S = await states();
+  if (my !== ticket) return;
+  if (!m) {
+    el.replaceChildren(S ? S.empty({ title: line.label, text: line.text, icon: line.icon, action: oldLink(line, tabDef, ctx.brand) }) : textNode(line.text));
+    if (!soft) scrollTop();
+    return;
+  }
+  mod = m;
+  try { localStorage.setItem(LS6.last, href(route)); } catch {}
+  if (m.load) {
+    el.replaceChildren(S ? S.skeleton('tile', 6) : textNode(''));
+    let data;
+    try { data = await m.load(ctx); }
+    catch (e) {
+      if (my !== ticket || (e && e.name === 'AbortError')) return;
+      el.replaceChildren(S ? S.errorState({ title: 'Could not load ' + title, text: (e && e.message) || 'Check the connection and try again.', onRetry: () => show(route, { soft: true }) }) : textNode(String(e && e.message)));
+      return;
+    }
+    if (my !== ticket) return;
+    el.replaceChildren();
+    m.render(el, ctx, data);
+  } else { el.replaceChildren(); m.render(el, ctx, null); }
+  if (!soft) scrollTop();
+}
+const textNode = t => { const p = document.createElement('p'); p.textContent = t || ''; return p; };
+function scrollTop() { try { window.scrollTo(0, 0); } catch {} }
+
+function onHash() {
+  const raw = parse(location.hash);
+  const route = normalise(raw);
+  /* a page's own state rides after '?' in the hash (breakdown, compare, an open panel): kept on a valid route */
+  const q = String(location.hash).split('?')[1];
+  const want = href(route), full = want + (q ? '?' + q : '');
+  lastQ = q || '';
+  if (location.hash !== full) history.replaceState(null, '', full);
+  const same = current && href(current) === want;
+  current = route;
+  show(route, { soft: same });
+}
+/* a control the page lists changed: load and render again, in place */
+const rerun = what => () => { if (current && mod && (mod.controls || []).includes(what)) show(current, { soft: true }); };
+
+/* a change after '?' only (kit/query.js setQuery uses replaceState, but a typed link may not): the page reads it itself */
+let lastQ = '';
+function sameQueryOnly() { const q = String(location.hash).split('?')[1] || ''; if (q !== lastQ) { lastQ = q; try { window.dispatchEvent(new CustomEvent('lx:query', { detail: q })); } catch {} } return true; }
+
+/** Start routing. shell: the shell.js module, or null for the plain frame. */
+export function start(shell) {
+  SHELL = shell || null;
+  window.addEventListener('hashchange', () => { if (current && href(normalise(parse(location.hash))) === href(current) && sameQueryOnly()) return; onHash(); });
+  window.addEventListener('lx:range', e => { if (current && mod && ((mod.controls || []).includes('range') || (mod.controls || []).includes('compare'))) show(current, { soft: true }); });
+  window.addEventListener('lx:attribution', rerun('attribution'));
+  window.addEventListener('lx:mode', rerun('mode'));
+  /* a saved copy was drawn and a newer answer came in (reads.js): draw again, in place */
+  window.addEventListener('lx:fresh', () => { if (current && mod && mod.load) show(current, { soft: true }); });
+  if (!location.hash || location.hash === '#' || location.hash === '#/') {
+    let last = null; try { last = localStorage.getItem(LS6.last); } catch {}
+    history.replaceState(null, '', last && !SAMPLE ? last : href(normalise({})));
+  }
+  onHash();
+}

@@ -1,0 +1,111 @@
+{
+ "standing": {
+  "slot": "2026-11-28T12",
+  "at": "2026-11-28T18:05:00Z",
+  "today": "2026-11-28",
+  "brands": [
+   {
+    "act_id": "brand_northlake_golf",
+    "name": "Northlake Golf",
+    "today": {
+     "sales": 9800,
+     "spend": 2700,
+     "mer": 3.6296
+    },
+    "week": {
+     "sales": 61000,
+     "spend": 17100
+    },
+    "so_far": {
+     "sales": 41200,
+     "spend": 11400
+    },
+    "kpi": 2.6,
+    "hold": 2,
+    "target_roas": 2.5,
+    "meta": {
+     "on": 2450,
+     "limit": 6000,
+     "camps": [
+      {
+       "id": "cmp_nl_bfcm",
+       "name": "BFCM 2026",
+       "kind": "sales",
+       "daily": 1500,
+       "spent": 980,
+       "t_roas": 2.1,
+       "t_ord": 22,
+       "w_spend": 6400,
+       "w_roas": 2.6,
+       "w_ord": 160
+      },
+      {
+       "id": "cmp_nl_ever",
+       "name": "Evergreen | CBO",
+       "kind": "sales",
+       "daily": 700,
+       "spent": 410,
+       "t_roas": 2.9,
+       "t_ord": 12,
+       "w_spend": 3100,
+       "w_roas": 2.7,
+       "w_ord": 70
+      },
+      {
+       "id": "cmp_nl_lead",
+       "name": "Giveaway | Leads",
+       "kind": "leads",
+       "daily": 250,
+       "spent": 120,
+       "t_roas": 0,
+       "t_ord": 0,
+       "w_spend": 1100,
+       "w_roas": 0.1,
+       "w_ord": 2
+      }
+     ]
+    },
+    "be_new": 1.7
+   },
+   {
+    "act_id": "brand_summit_sticks",
+    "name": "Summit Sticks",
+    "today": {
+     "sales": 2600,
+     "spend": 700,
+     "mer": 3.7143
+    },
+    "week": {
+     "sales": 14800,
+     "spend": 4200
+    },
+    "so_far": {
+     "sales": 9100,
+     "spend": 2600
+    },
+    "kpi": 3,
+    "hold": 2.4,
+    "target_roas": 3,
+    "meta": {
+     "on": 300,
+     "limit": 2000,
+     "camps": [
+      {
+       "id": "cmp_ss_bf",
+       "name": "Black Friday | Sticks",
+       "kind": "sales",
+       "daily": 300,
+       "spent": 210,
+       "t_roas": 3.4,
+       "t_ord": 9,
+       "w_spend": 1500,
+       "w_roas": 3.3,
+       "w_ord": 52
+      }
+     ]
+    },
+    "be_new": 1.6
+   }
+  ]
+ }
+}

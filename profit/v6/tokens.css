@@ -1,0 +1,165 @@
+/* v6 tokens: "Ember Night" (mockup D, approved). Every color, size, shadow and curve in the app.
+   app.css, kit/kit.css and every component read these and nothing else.
+   Light and dark both ship. The theme follows the system unless the person picks one in the profile menu
+   (theme.js sets html[data-theme]). Light is written first, dark below (system, then the explicit pick).
+   Orange is the app's own: the app gradient #FF7A1A to #FF4D00. No ad platform is ever drawn in orange.
+   Contrast (measured over the surface they sit on): --ink-2, --muted and --faint are 4.5:1 or better for small
+   text in both themes; tests/theme.mjs checks the pairs.
+   Fonts: Onest (text) and Bricolage Grotesque (big numbers), OFL, from Google Fonts through <link> tags. */
+
+:root, .theme-light {
+  color-scheme: light;
+
+  /* ember ramp (light: a clean bright orange, never brown) */
+  --ember-50: #FFF5EC; --ember-100: #FFE8D4; --ember-200: #FFCFA6; --ember-300: #FFA45C;
+  --ember-400: #FF8A33; --ember-500: #FF7A1A; --ember-600: #FF5F0A; --ember-700: #FF4D00;
+  --ember-800: #C2410C; --ember-900: #8A2E08;
+  --brand: var(--ember-500);
+  --brand-ink: #C2410C;            /* orange text on white, 5.2:1 */
+  --on-brand: #1A0D04;             /* text on an ember fill: dark ink, never white */
+  --ember-line: #FF5F0A;           /* chart lines in orange (MER line, the live dot) */
+
+  --grad: linear-gradient(135deg, #FF7A1A 0%, #FF4D00 100%);
+  --grad-h: linear-gradient(90deg, #FF7A1A, #FF4D00);
+  --grad-chart: linear-gradient(180deg, rgba(255,122,26,.26), rgba(255,122,26,0));
+  --grad-bar: linear-gradient(180deg, #FF7A1A, #FF4D00);
+  --wash: radial-gradient(70% 130% at 100% 0%, rgba(255,122,26,.10), rgba(255,122,26,.03) 48%, rgba(255,122,26,0) 72%);
+  --glow-a: .24;                   /* the ember glow behind the live day */
+  --hero-ul: none;                 /* the underline glow under the hero number: off in light (Cole fix 1) */
+
+  /* surfaces, warm */
+  --bg: #FCFBFA; --bg-sunk: #F4F1ED; --surface: #FFFFFF; --surface-2: #FAF8F6; --surface-3: #F3EEE8; --rail: #F8F6F4;
+  --ink: #1D1915; --ink-2: #4A433C; --muted: #665E56; --faint: #756C63;
+  --line: rgba(60,35,15,.08); --line-strong: rgba(60,35,15,.14); --hi: rgba(255,255,255,.9);
+  --row-hover: #F7F3EF; --selected: #FFF1E4;
+  --scrim: rgba(22,19,15,.36);
+  --glass: rgba(255,253,250,.72);
+  --tip-bg: #1E1A16; --tip-fg: #FBF8F3; --tip-muted: rgba(251,248,243,.78);
+  --sk-a: var(--bg-sunk); --sk-b: var(--row-hover);
+  --dot-off: #ECE5DD;
+
+  /* status: its own set, always with a word or icon */
+  --good: #1F7A47; --good-bg: rgba(46,129,80,.10);
+  --warn: #7A5A00; --warn-dot: #D9A400; --warn-bg: #FBF3CC;
+  --bad: #B83A2B; --bad-bg: rgba(188,68,52,.09);
+
+  /* data marks (section rule 3). --data is THE orange of the data: every bar and every headline number prints in
+     it, one flat color per theme (3:1 or better on the surface in light, so a bar and a big number both read).
+     --data-2 light orange: the second part of a stack or a subtraction. --data-cmp muted gray: the compare or
+     previous period only (and the video median benchmark). Hatched (waiting) uses --data-2 stripes; an outline
+     (missed, double counted, hidden) is a --data stroke with no fill. Red and green stay on chips and words. */
+  --data: #F26411; --data-2: #FFC08A; --data-cmp: #CFC7BE; --data-track: var(--surface-3);
+  --bar-r: 3px; --bar-gap: 2px;
+
+  /* sources: one distinct color each, light and dark, never orange (Cole fix 3). Always drawn with a label. */
+  --src-meta: #2563EB; --src-google: #0D9488; --src-tiktok: #DB2777; --src-amazon: #CA8A04;
+  --src-email: #7C3AED; --src-direct: #16A34A; --src-other: #78716C;
+  --slate: #5B6B8C;
+  --c-meta: var(--src-meta); --c-google: var(--src-google); --c-tiktok: var(--src-tiktok); --c-amazon: var(--src-amazon);
+  --c-email: var(--src-email); --c-other: var(--src-other); --c-direct: var(--src-direct);
+  --c-shopify: #5E8E3E; --c-tw: #2B3A55; --c-klaviyo: #232426;
+
+  /* chart */
+  --ch-grid: rgba(60,35,15,.09); --ch-axis: var(--faint); --ch-ghost: rgba(29,25,21,.34);
+  --ch-goal: #C2410C; --ch-be: #665E56; --ch-now: var(--ember-600);
+
+  /* type */
+  --sans: 'Onest', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --display: 'Bricolage Grotesque', 'Onest', ui-sans-serif, system-ui, sans-serif;
+  --mono: ui-monospace, 'Cascadia Mono', Consolas, monospace;
+  --fs-11: 11px; --lh-11: 16px;
+  --fs-12: 12px; --lh-12: 16px;
+  --fs-13: 13px; --lh-13: 20px;
+  --fs-14: 14px; --lh-14: 20px;
+  --fs-16: 16px; --lh-16: 24px;
+  --fs-20: 20px; --lh-20: 24px;
+  --fs-24: 24px; --lh-24: 28px;
+  --fs-32: 32px; --lh-32: 36px;
+  --fs-hero: 88px;
+
+  /* space: 4px grid */
+  --sp-1: 4px; --sp-2: 8px; --sp-3: 12px; --sp-4: 16px; --sp-5: 20px; --sp-6: 24px; --sp-8: 32px; --sp-10: 40px;
+
+  /* sizes */
+  --ctl-md: 36px; --ctl-sm: 28px; --hit: 44px;
+  --row-dense: 32px; --row-roomy: 40px; --head-row: 32px;
+  --rail-w: 76px; --rail-w-min: 76px; --top-h: 56px; --tabbar-h: 56px;
+  --sheet-w: 560px; --sheet-w-ad: 720px; --panel-w: 520px; --content-max: 1680px;
+  --pad-page: 32px;
+
+  /* radius */
+  --r-chip: 6px; --r-ctl: 10px; --r-card: 18px; --r-pill: 999px;
+
+  /* elevation */
+  --sh-1: inset 0 1px 0 var(--hi), 0 0 0 1px var(--line), 0 1px 2px rgba(0,0,0,.04), 0 8px 24px rgba(0,0,0,.04);
+  --sh-2: inset 0 1px 0 var(--hi), 0 0 0 1px var(--line-strong), 0 1px 2px rgba(0,0,0,.05), 0 14px 32px rgba(0,0,0,.07);
+  --sh-3: 0 0 0 1px var(--line-strong), 0 4px 8px rgba(28,20,10,.05), 0 28px 64px -16px rgba(28,20,10,.28);
+  --sh-ember: inset 0 1px 0 rgba(255,230,205,.5), 0 6px 18px -6px rgba(255,77,0,.55);
+  --lit: inset 0 0 0 0 transparent;
+
+  /* motion */
+  --dur-1: 120ms; --dur-2: 180ms; --dur-3: 240ms;
+  --ease-out: cubic-bezier(.23, 1, .32, 1);
+  --ease-in-out: cubic-bezier(.77, 0, .175, 1);
+
+  --focus: 0 0 0 2px var(--bg), 0 0 0 4px var(--ember-500);
+}
+
+/* dark: Ember Night. Warm graphite that lifts toward you; orange used as light. */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --brand-ink: #FFA45C; --ember-50: #2A1709; --ember-100: #3A200E; --ember-line: #FFB27A;
+    --glow-a: .62; --hero-ul: block;
+    --bg: #0E0C0B; --bg-sunk: #0A0908; --surface: #151311; --surface-2: #1B1816; --surface-3: #24201D; --rail: #0E0C0B;
+    --ink: #F7F1EB; --ink-2: #D9D0C7; --muted: #B3AAA1; --faint: #9C938A;
+    --line: rgba(255,236,218,.07); --line-strong: rgba(255,236,218,.13); --hi: rgba(255,243,230,.07);
+    --row-hover: #1F1B18; --selected: #2A1C12;
+    --scrim: rgba(6,5,4,.6); --glass: rgba(24,21,19,.62);
+    --tip-bg: #26211D; --tip-fg: #F7F1EB; --tip-muted: rgba(247,241,235,.78);
+    --sk-a: rgba(255,240,220,.07); --sk-b: rgba(255,240,220,.13);
+    --dot-off: #28231F;
+    --good: #86C79B; --good-bg: rgba(134,199,155,.12); --warn: #F0CC4A; --warn-dot: #F0CC4A; --warn-bg: #332A08; --bad: #EE9A8C; --bad-bg: rgba(233,145,131,.12);
+    --data: #FF7A1A; --data-2: #9C4A16; --data-cmp: #4F4842;
+    --src-meta: #6EA0FF; --src-google: #2DD4BF; --src-tiktok: #F472B6; --src-amazon: #FACC15;
+    --src-email: #B79CFF; --src-direct: #4ADE80; --src-other: #A8A29E;
+    --slate: #9AA8C7; --c-amazon: var(--src-amazon); --c-tw: #9DB0D6; --c-klaviyo: #D8D1C6; --c-shopify: #8DBF6A;
+    --ch-grid: rgba(255,236,218,.08); --ch-ghost: rgba(255,244,234,.38); --ch-goal: #FFB27A; --ch-be: #B3AAA1; --ch-now: #FF7A1A;
+    --sh-1: inset 0 1px 0 var(--hi), 0 0 0 1px var(--line), 0 1px 1px rgba(0,0,0,.35), 0 10px 24px -10px rgba(0,0,0,.65);
+    --sh-2: inset 0 1px 0 var(--hi), 0 0 0 1px var(--line-strong), 0 1px 1px rgba(0,0,0,.35), 0 16px 32px -12px rgba(0,0,0,.7);
+    --sh-3: inset 0 1px 0 var(--hi), 0 0 0 1px rgba(0,0,0,.6), 0 28px 64px -16px rgba(0,0,0,.7);
+    --sh-ember: inset 0 1px 0 rgba(255,230,205,.4), 0 6px 18px -6px rgba(255,77,0,.6);
+  }
+}
+:root[data-theme="dark"], .theme-dark {
+  color-scheme: dark;
+  --brand-ink: #FFA45C; --ember-50: #2A1709; --ember-100: #3A200E; --ember-line: #FFB27A;
+  --glow-a: .62; --hero-ul: block;
+  --bg: #0E0C0B; --bg-sunk: #0A0908; --surface: #151311; --surface-2: #1B1816; --surface-3: #24201D; --rail: #0E0C0B;
+  --ink: #F7F1EB; --ink-2: #D9D0C7; --muted: #B3AAA1; --faint: #9C938A;
+  --line: rgba(255,236,218,.07); --line-strong: rgba(255,236,218,.13); --hi: rgba(255,243,230,.07);
+  --row-hover: #1F1B18; --selected: #2A1C12;
+  --scrim: rgba(6,5,4,.6); --glass: rgba(24,21,19,.62);
+  --tip-bg: #26211D; --tip-fg: #F7F1EB; --tip-muted: rgba(247,241,235,.78);
+  --sk-a: rgba(255,240,220,.07); --sk-b: rgba(255,240,220,.13);
+  --dot-off: #28231F;
+  --good: #86C79B; --good-bg: rgba(134,199,155,.12); --warn: #F0CC4A; --warn-dot: #F0CC4A; --warn-bg: #332A08; --bad: #EE9A8C; --bad-bg: rgba(233,145,131,.12);
+  --data: #FF7A1A; --data-2: #9C4A16; --data-cmp: #4F4842;
+  --src-meta: #6EA0FF; --src-google: #2DD4BF; --src-tiktok: #F472B6; --src-amazon: #FACC15;
+  --src-email: #B79CFF; --src-direct: #4ADE80; --src-other: #A8A29E;
+  --slate: #9AA8C7; --c-amazon: var(--src-amazon); --c-tw: #9DB0D6; --c-klaviyo: #D8D1C6; --c-shopify: #8DBF6A;
+  --ch-grid: rgba(255,236,218,.08); --ch-ghost: rgba(255,244,234,.38); --ch-goal: #FFB27A; --ch-be: #B3AAA1; --ch-now: #FF7A1A;
+  --sh-1: inset 0 1px 0 var(--hi), 0 0 0 1px var(--line), 0 1px 1px rgba(0,0,0,.35), 0 10px 24px -10px rgba(0,0,0,.65);
+  --sh-2: inset 0 1px 0 var(--hi), 0 0 0 1px var(--line-strong), 0 1px 1px rgba(0,0,0,.35), 0 16px 32px -12px rgba(0,0,0,.7);
+  --sh-3: inset 0 1px 0 var(--hi), 0 0 0 1px rgba(0,0,0,.6), 0 28px 64px -16px rgba(0,0,0,.7);
+  --sh-ember: inset 0 1px 0 rgba(255,230,205,.4), 0 6px 18px -6px rgba(255,77,0,.6);
+}
+:root[data-theme="light"] { color-scheme: light; }
+
+@media (max-width: 767px) { :root { --pad-page: 16px; --fs-hero: 64px; } }
+
+/* reduced motion: transforms go, fades stay short. [data-motion="reduced"] forces it (the design sheet switch). */
+@media (prefers-reduced-motion: reduce) { :root { --dur-2: 120ms; --dur-3: 120ms; } }
+:root[data-motion="reduced"] { --dur-2: 120ms; --dur-3: 120ms; }
+
+.theme-light, .theme-dark { background: var(--bg); color: var(--ink); }

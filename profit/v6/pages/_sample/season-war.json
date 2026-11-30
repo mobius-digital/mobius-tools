@@ -1,0 +1,126 @@
+{
+ "act_id": "brand_northlake_golf",
+ "name": "Northlake Golf",
+ "currency": "USD",
+ "tz": "America/Chicago",
+ "today": "2026-11-28",
+ "mode": "live",
+ "sale": {
+  "start": "2026-11-26",
+  "end": "2026-11-30",
+  "set": 1
+ },
+ "goals_list": [
+  {
+   "metric": "mer",
+   "target": 2.6
+  },
+  {
+   "metric": "revenue",
+   "target": 120000
+  }
+ ],
+ "goals_saved": true,
+ "war": {
+  "thresholds": {
+   "hold": 2
+  }
+ },
+ "live": {
+  "date": "2026-11-28",
+  "as_of": "2026-11-28T18:02:00Z",
+  "today": {
+   "sales": 9800,
+   "spend": 2700,
+   "mer": 3.63,
+   "orders": 112
+  },
+  "hours": [
+   {
+    "hour": 0,
+    "sales": 232,
+    "spend": 208,
+    "orders": 3
+   },
+   {
+    "hour": 1,
+    "sales": 271,
+    "spend": 208,
+    "orders": 4
+   },
+   {
+    "hour": 2,
+    "sales": 309,
+    "spend": 208,
+    "orders": 4
+   },
+   {
+    "hour": 3,
+    "sales": 348,
+    "spend": 208,
+    "orders": 4
+   },
+   {
+    "hour": 4,
+    "sales": 386,
+    "spend": 208,
+    "orders": 5
+   },
+   {
+    "hour": 5,
+    "sales": 425,
+    "spend": 208,
+    "orders": 5
+   },
+   {
+    "hour": 6,
+    "sales": 1003,
+    "spend": 208,
+    "orders": 12
+   },
+   {
+    "hour": 7,
+    "sales": 1041,
+    "spend": 208,
+    "orders": 11
+   },
+   {
+    "hour": 8,
+    "sales": 1080,
+    "spend": 208,
+    "orders": 12
+   },
+   {
+    "hour": 9,
+    "sales": 1118,
+    "spend": 207,
+    "orders": 12
+   },
+   {
+    "hour": 10,
+    "sales": 1157,
+    "spend": 207,
+    "orders": 13
+   },
+   {
+    "hour": 11,
+    "sales": 1196,
+    "spend": 207,
+    "orders": 13
+   },
+   {
+    "hour": 12,
+    "sales": 1234,
+    "spend": 207,
+    "orders": 14
+   }
+  ]
+ },
+ "ladder": {
+  "be": 2.0,
+  "hold": 2.3,
+  "target": 2.6,
+  "s50": 3.2,
+  "s100": 3.8
+ }
+}

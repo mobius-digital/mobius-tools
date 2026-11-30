@@ -1,0 +1,16 @@
+{
+ "act_id": "brand_northlake_golf",
+ "rules": {
+  "goal_metric": "roas",
+  "goal_meta": 2.2,
+  "goal_google": 0,
+  "goal_tiktok": 0,
+  "goal_ncpa": 42,
+  "goal_cpl": 0.75,
+  "goal_cpl_auto": true,
+  "target_roas": 2.5,
+  "target_cpa": 35,
+  "judge_spend": 105,
+  "judge_days": 7
+ }
+}

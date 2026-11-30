@@ -1,0 +1,148 @@
+{
+ "from": "2026-11-21",
+ "to": "2026-11-27",
+ "brands": [
+  {
+   "act_id": "brand_northlake_golf",
+   "name": "Northlake Golf",
+   "cur": {
+    "gross": 104300,
+    "discounts": 14200,
+    "returns": 3700,
+    "shipping": 4100,
+    "taxes": 5430,
+    "revenue": 90500,
+    "orders": 1039,
+    "units": 1612,
+    "aov": 87.1,
+    "new_orders": 628,
+    "returning_orders": 411,
+    "new_revenue": 54650,
+    "returning_revenue": 35850,
+    "sessions": 41200,
+    "carts": 3350,
+    "conversion": 0.025218,
+    "amazon": {
+     "sales": 3200,
+     "orders": 38
+    },
+    "tiktok_shop": {
+     "sales": 0,
+     "orders": 0
+    }
+   },
+   "prev": {
+    "gross": 93600,
+    "discounts": 12400,
+    "returns": 3300,
+    "shipping": 3300,
+    "taxes": 4870,
+    "revenue": 81200,
+    "orders": 951,
+    "units": 1480,
+    "aov": 85.38,
+    "new_orders": 560,
+    "returning_orders": 391,
+    "new_revenue": 48300,
+    "returning_revenue": 32900,
+    "sessions": 38800,
+    "carts": 3010,
+    "conversion": 0.0245,
+    "amazon": {
+     "sales": 2900,
+     "orders": 34
+    },
+    "tiktok_shop": {
+     "sales": 0,
+     "orders": 0
+    }
+   },
+   "series": [
+    {
+     "date": "2026-11-21",
+     "revenue": 10200,
+     "orders": 118,
+     "aov": 86.44,
+     "sessions": 4627,
+     "conversion": 0.025502
+    },
+    {
+     "date": "2026-11-22",
+     "revenue": 11450,
+     "orders": 131,
+     "aov": 87.4,
+     "sessions": 5171,
+     "conversion": 0.025334
+    },
+    {
+     "date": "2026-11-23",
+     "revenue": 9800,
+     "orders": 112,
+     "aov": 87.5,
+     "sessions": 4463,
+     "conversion": 0.025095
+    },
+    {
+     "date": "2026-11-24",
+     "revenue": 12650,
+     "orders": 145,
+     "aov": 87.24,
+     "sessions": 5715,
+     "conversion": 0.025372
+    },
+    {
+     "date": "2026-11-25",
+     "revenue": 13100,
+     "orders": 150,
+     "aov": 87.33,
+     "sessions": 5986,
+     "conversion": 0.025058
+    },
+    {
+     "date": "2026-11-26",
+     "revenue": 14900,
+     "orders": 171,
+     "aov": 87.13,
+     "sessions": 6803,
+     "conversion": 0.025136000000000002
+    },
+    {
+     "date": "2026-11-27",
+     "revenue": 18400,
+     "orders": 212,
+     "aov": 86.79,
+     "sessions": 8435,
+     "conversion": 0.025133000000000003
+    }
+   ],
+   "products": [
+    {
+     "id": "p_nl_1",
+     "title": "Tour Wedge Set",
+     "orders": 212,
+     "revenue": 31800
+    },
+    {
+     "id": "p_nl_2",
+     "title": "Milled Putter",
+     "orders": 140,
+     "revenue": 22400
+    },
+    {
+     "id": "p_nl_3",
+     "title": "Driver",
+     "orders": 61,
+     "revenue": 18300
+    },
+    {
+     "id": "p_nl_4",
+     "title": "Rope Hat",
+     "orders": 410,
+     "revenue": 12300
+    }
+   ],
+   "store_source": "shopify",
+   "store_label": "Store numbers: Shopify"
+  }
+ ]
+}
