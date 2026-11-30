@@ -7,6 +7,7 @@
      timeline()      "Ad timeline"                on spans in orange, a labeled mark per change
    Every bar is the kit's one bar (kit/bar.js hbar); money columns follow the whole-dollar rule (kit/number.js). */
 
+import { monotonePath } from '../../kit/curve.js';
 import { h, svgNode, tooltip, numText } from '../../kit.js';
 import { hbar, BAR } from '../../kit/bar.js';
 import { wholeColumn, columnText } from '../../kit/number.js';
@@ -99,7 +100,7 @@ function lineSvg({ series, labels, W = 640, H = 150, yMax, yTicks = [], yFmt, sh
   s += `<line class="ch-base" x1="${padL}" x2="${W - padR}" y1="${H - bot + 0.5}" y2="${H - bot + 0.5}"/>`;
   series.forEach(sr => {
     const pts = sr.values.map((v, i) => (v == null ? null : [X(i), Y(v)])).filter(Boolean);
-    if (pts.length) s += `<path class="${sr.cls}" d="${pts.map((p, i) => (i ? 'L' : 'M') + r1(p[0]) + ',' + r1(p[1])).join(' ')}"/>`;
+    if (pts.length) s += `<path class="${sr.cls}" d="${monotonePath(pts)}"/>`;
     if (sr.dots) pts.forEach(p => { s += `<circle class="${sr.cls}-dot" cx="${r1(p[0])}" cy="${r1(p[1])}" r="2.6"/>`; });
     if (endLabels) {
       const first = sr.values.findIndex(v => v != null), last = sr.values.length - 1 - [...sr.values].reverse().findIndex(v => v != null);

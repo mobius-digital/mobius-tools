@@ -1,5 +1,5 @@
-// node tests/tiletrend.mjs (from profit/v6). Cole 11-29: single day hourly charts are solid bars (dots only in the
-// promo render), and every Home tile carries a trend: by hour on one day for a metric read by the hour, the last 7
+// node tests/tiletrend.mjs (from profit/v6). Cole 11-29 (design notes, final): the single day hero is DOT columns
+// again (style: 'bars' draws the gradient bars, the compare a dashed step line), and every Home tile carries a trend: by hour on one day for a metric read by the hour, the last 7
 // days by day (said in the caption) for any other metric, the page grain on a longer range.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -14,21 +14,26 @@ const day = Array.from({ length: 24 }, (_, i) => (i < 6 ? 0 : 100 + i * 40));
 const bars = s => (s.match(/class="bk bk-data hc-b[ "]/g) || []).length;
 const dots = s => (s.match(/<circle class="hc-d[ "]/g) || []).length;
 
-await ok('a single day by hour draws solid bars, never dots, outside the promo render', () => {
-  const m = hourlyMarkup({ hours: day, lastWeek: day.map(v => v * 0.9), mer: day.map((v, i) => (i < 8 ? null : 2 + i / 20)), goal: 2.5, breakEven: 1.8 });
-  assert.equal(dots(m.svg), 0, 'no dots in the app');
-  assert.equal(bars(m.svg), 18, 'one bar per hour with sales');
+await ok('a single day by hour draws dot columns; style bars draws gradient bars; the compare is a dashed step', () => {
+  const o = { hours: day, lastWeek: day.map(v => v * 0.9), mer: day.map((v, i) => (i < 8 ? null : 2 + i / 20)), goal: 2.5, breakEven: 1.8 };
+  const m = hourlyMarkup(o);
+  assert.ok(dots(m.svg) > 0, 'dot columns'); assert.equal(bars(m.svg), 0);
+  assert.ok(m.unit > 0, 'a dot value from the ladder'); assert.match(m.svg, /one dot is \$/);
   assert.match(m.svg, /class="hc-mer"/, 'the running MER line stays');
-  assert.doesNotMatch(m.svg, /hc-glowg|hc-bglow|feGaussianBlur|linearGradient/, 'flat bars: no glow, no gradient (rule 2)');
-  assert.equal((m.svg.match(/class="bk bk-cmp hc-cb"/g) || []).length, 18, 'the compare day is a gray bar behind each hour');
-  assert.equal(m.unit, null, 'no dot value in the app');
-  assert.doesNotMatch(m.svg, /one dot is/);
+  assert.doesNotMatch(m.svg, /feGaussianBlur/, 'no glow outside the promo');
+  assert.doesNotMatch(m.svg, /bk-cmp/, 'no gray compare bars');
+  assert.equal((m.svg.match(/<path class="bk-step hc-last"/g) || []).length, 1, 'one dashed step line');
+  const b = hourlyMarkup({ ...o, style: 'bars' });
+  assert.equal(dots(b.svg), 0); assert.equal(bars(b.svg), 18, 'one bar per hour with sales');
+  assert.equal(b.unit, null);
+  assert.equal((b.svg.match(/<path class="bk-step hc-last"/g) || []).length, 1);
+  assert.doesNotMatch(b.svg, /bk-cmp/);
 });
 
 await ok('the bar chart has a normal $ axis with 2 or 3 round ticks', () => {
   for (const top of [230, 1968, 5400, 31000]) {
     const hrs = day.map(v => (v / 1020) * top);
-    const s = hourlyMarkup({ hours: hrs }).svg;
+    const s = hourlyMarkup({ hours: hrs, style: 'bars' }).svg;
     const ticks = [...s.matchAll(/<text class="ch-ax" x="36" y="[\d.]+" text-anchor="end">([^<]+)<\/text>/g)].map(x => x[1]);
     assert.ok(ticks.length >= 2 && ticks.length <= 3, top + ': ' + ticks.join(', '));
     assert.ok(ticks.every(t => /^\$[\d.,]+K?$/.test(t)), 'money ticks: ' + ticks.join(', '));
@@ -40,10 +45,10 @@ await ok('the promo render keeps the dot pillars', () => {
   assert.ok(dots(m.svg) > 0); assert.equal(bars(m.svg), 0); assert.ok(m.unit > 0);
 });
 
-await ok('no page asks for the dot chart (only the design page promo)', () => {
+await ok('no page picks its own dot value (the kit picks it from the ladder)', () => {
   const walk = d => fs.readdirSync(d, { withFileTypes: true }).flatMap(e => (e.isDirectory() ? walk(path.join(d, e.name)) : e.name.endsWith('.js') ? [path.join(d, e.name)] : []));
   const files = walk(path.join(ROOT, 'pages'));
-  const users = files.filter(f => /dotValue|1 dot =/.test(fs.readFileSync(f, 'utf8')));
+  const users = files.filter(f => /dotValue\(/.test(fs.readFileSync(f, 'utf8')));
   assert.deepEqual(users, [], 'pages still pick a dot value');
 });
 

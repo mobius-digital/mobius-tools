@@ -49,8 +49,8 @@ button.mx-part:focus-visible { box-shadow: var(--focus); outline: none; }
 .mx-h3 small { font-weight: 400; color: var(--muted); font-size: var(--fs-12); }
 .mx-legend { display: flex; flex-wrap: wrap; gap: 4px var(--sp-4); font-size: var(--fs-12); color: var(--muted); margin-bottom: 6px; }
 .mx-legend i { display: inline-block; width: 10px; height: 10px; border-radius: var(--bar-r); vertical-align: -1px; margin-right: 6px; }
-.mx-legend .sw-b { background: var(--data); }
-.mx-legend .sw-o { background: var(--data-cmp); }   /* the compare day: the gray bar behind (rule 3) */
+.mx-legend .sw-b { background: linear-gradient(180deg, var(--data-hi), var(--data-lo)); }
+.mx-legend .sw-o { height: 0; width: 16px; border-top: 1.6px dashed var(--ch-step); border-radius: 0; vertical-align: 3px; }   /* the compare period: the dashed step line (note 3) */
 .mx-legend .sw-g { height: 0; border-top: 1.5px dashed var(--ch-goal); border-radius: 0; width: 14px; vertical-align: 3px; }
 .mx-legend .sw-c { border-radius: 50%; background: var(--ink-2); width: 8px; height: 8px; }
 .mx-legend .sw-h { background: repeating-linear-gradient(45deg, var(--data-2) 0 2.4px, transparent 2.4px 6px); box-shadow: inset 0 0 0 1px var(--data-2); }
@@ -107,7 +107,7 @@ button.mx-part:focus-visible { box-shadow: var(--focus); outline: none; }
 .mx-gap { display: inline-grid; grid-template-columns: 40px 40px; width: 80px; height: 8px; vertical-align: middle; position: relative; }
 .mx-gap::after { content: ''; position: absolute; left: 40px; top: -3px; bottom: -3px; width: 1px; background: var(--line-strong); }
 /* change bars: the data orange both ways (rule 3: red and green only on the change words and chips) */
-.mx-gap i { display: block; height: 8px; border-radius: var(--bar-r); background: var(--data); }
+.mx-gap i { display: block; height: 8px; border-radius: var(--bar-r); background: linear-gradient(180deg, var(--data-hi), var(--data-lo)); }
 .mx-gap .l { justify-self: end; } .mx-gap .r { justify-self: start; }
 .mx-chgv { display: inline-block; min-width: 62px; }
 .mx-up { color: var(--good); } .mx-down { color: var(--bad); }
@@ -123,16 +123,16 @@ button.mx-part:focus-visible { box-shadow: var(--focus); outline: none; }
 /* new (data orange) and returning (light orange, the second part of a stack), with the kit's one gap and radius */
 .mx-split2 { display: flex; gap: var(--bar-gap); height: 6px; margin-top: 8px; }
 .mx-split2 i { display: block; min-width: 2px; border-radius: var(--bar-r); }
-.mx-split2 i:first-child { background: var(--data); } .mx-split2 i:last-child { background: var(--data-2); }
+.mx-split2 i:first-child { background: linear-gradient(180deg, var(--data-hi), var(--data-lo)); } .mx-split2 i:last-child { background: var(--data-2); }
 .mx-hist { display: flex; align-items: flex-end; gap: 4px; height: 40px; margin-top: 6px; }
 .mx-hist div { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 3px; min-width: 0; }
-.mx-hist i { display: block; width: 100%; background: var(--data); border-radius: var(--bar-r) var(--bar-r) 0 0; min-height: 1px; }
+.mx-hist i { display: block; width: 100%; background: linear-gradient(180deg, var(--data-hi), var(--data-lo)); border-radius: var(--bar-r) var(--bar-r) 0 0; min-height: 1px; }
 .mx-hist span { font-size: 9.5px; color: var(--muted); white-space: nowrap; }
 .mx-wf { position: relative; display: inline-block; width: 90px; height: 10px; vertical-align: middle; }
 /* waterfall: what adds is the data orange, what takes away (discounts, returns) light orange, the total orange */
-.mx-wf i { position: absolute; top: 0; height: 10px; border-radius: var(--bar-r); background: var(--data); }
+.mx-wf i { position: absolute; top: 0; height: 10px; border-radius: var(--bar-r); background: linear-gradient(180deg, var(--data-hi), var(--data-lo)); }
 .mx-wf i.neg { background: var(--data-2); }
-.mx-wf i.tot { background: var(--data); }
+.mx-wf i.tot { background: linear-gradient(180deg, var(--data-hi), var(--data-lo)); }
 .mx-tbar { display: flex; align-items: center; gap: var(--sp-2); flex-wrap: wrap; margin-bottom: var(--sp-3); }
 .mx-tbar .sp { flex: 1; }
 .mx-tbar .sel { height: var(--ctl-sm); font-size: var(--fs-12); }
@@ -191,8 +191,8 @@ button.mx-part:focus-visible { box-shadow: var(--focus); outline: none; }
 .mx-totnote { display: block; font-weight: 500; color: var(--muted); font-size: var(--fs-11); }
 .mx-bars .mx-pill { fill: var(--surface); stroke-width: 1; opacity: .96; }
 .mx-bars .mx-goal .mx-pill { stroke: var(--ch-goal); } .mx-bars .mx-be .mx-pill { stroke: var(--ch-be); }
-.mx-bars .mx-cl { fill: none; stroke: var(--data-cmp); stroke-width: 1.6; stroke-dasharray: 4 3; }
-.mx-legend .sw-l { height: 0; border-top: 1.6px dashed var(--data-cmp); border-radius: 0; width: 14px; vertical-align: 3px; }
+.mx-bars .mx-cl { fill: none; stroke: var(--ch-step); stroke-width: 1.6; stroke-dasharray: 5 3; }
+.mx-legend .sw-l { height: 0; border-top: 1.6px dashed var(--ch-step); border-radius: 0; width: 16px; vertical-align: 3px; }
 .mx-src-chip { margin-top: 3px; font-weight: 500; color: var(--muted); }
 .mx-part-ch { position: relative; border-radius: 4px; }
 .mx-part-ch:focus-visible { outline: none; box-shadow: var(--focus); }

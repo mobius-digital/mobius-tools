@@ -1,6 +1,6 @@
 /* The metric panel's day bars (a local helper; the kit's barsChart has no change lane or partial
-   day). Every bar is the kit's one bar (kit/bar.js columnMarkup): flat data orange, one radius, and the compare
-   day as the muted gray bar behind it (section rule 3: gray = the compare period only); a dashed named
+   day). Every bar is the kit's one bar (kit/bar.js columnMarkup): the ember gradient with a rounded top, and the
+   compare period as ONE dashed step line over the bars (Cole 11-29, design note 3: never a gray bar); a dashed named
    goal line (only where a per day goal means something: ratios and costs); no weekend tint (a gray band behind a bar
    would read as the compare, rule 3); labels on the
    highest, lowest and last bar; today hatched "so far" (hatched = waiting, nothing else). A change lane under the axis marks the days something was
@@ -13,7 +13,7 @@
    Returns the element. Nothing here works a number out: it places what the metrics layer returned. */
 
 import { h, svgNode } from '../../kit.js';
-import { columnMarkup, barRect, BAR } from '../../kit/bar.js';
+import { columnMarkup, stepMarkup, barRect, BAR } from '../../kit/bar.js';
 import { fmtValue } from '../../fmt.js';
 import { showNum } from './logic.js';
 import { pointName, niceStep, markSpots } from '../../kit/ember.js';
@@ -37,9 +37,8 @@ export function dayBars(o = {}) {
   const max = Math.max(1e-9, ...vals, o.goal != null ? o.goal : 0, o.breakEven != null ? o.breakEven : 0) * 1.08;
   const colW = (W - padL - padR) / Math.max(1, n);
   const bw = Math.max(2, Math.min(36, colW * (n > 40 ? 0.86 : 0.72)));
-  const outline = !!C && n <= 31 && !small;
-  /* past 31 bars the compare is a dashed line at the same grain (outlines would crowd the bars) */
-  const cline = !!C && n > 31 && !small;
+  /* the compare period: one dashed step line over the bars, at any count */
+  const cline = !!C && !small;
   /* one compact precision for every value label in this chart ($362.0K beside $408.4K, never $362K) */
   const lbl = barLabeler(Math.max(0, ...vals.map(Math.abs)), f, v => fmtValue(v, f, { compact: true }));
   const x =i => padL + colW * i + colW / 2;
@@ -53,21 +52,15 @@ export function dayBars(o = {}) {
     for (let v = step; v < max - 1e-9; v += step) { const y = r1(Y(v)); s += `<line class="ch-gl" x1="${padL}" x2="${W - padR}" y1="${y}" y2="${y}"/><text class="ch-ax" x="${padL - 6}" y="${y + 3.5}" text-anchor="end">${esc(f === 'ratio' ? showNum(v, f) : fmtValue(v, f, { compact: true }))}</text>`; }
   }
   s += `<line class="ch-base" x1="${padL}" x2="${W - padR}" y1="${base + 0.5}" y2="${base + 0.5}"/>`;
-  /* up to 31 bars the compare day is the gray bar behind each bar (the kit's column); past that, a dashed gray line */
   S.forEach((p, i) => {
-    const c = outline && C[i] && C[i].value != null ? C[i] : null;
     const has = !!p && p.value != null;
-    if (!has && !c) return;
+    if (!has) return;
     /* hatched: today so far, or a week or month missing days (a shorter bucket, not a drop) */
     const last = i === n - 1, part = has && !small && ((o.partialLast && last) || p.full === false);
     const y = has ? Math.min(base - 1, Y(p.value)) : null;
-    s += columnMarkup({ x: x(i) - bw / 2, w: bw, y, cmpY: c ? Y(c.value) : null, base, kind: part ? 'wait' : 'data', cls: 'mx-b' + (part ? ' part' : ''), attrs: `data-i="${i}"`, cmpCls: 'mx-cb' });
+    s += columnMarkup({ x: x(i) - bw / 2, w: bw, y, base, kind: part ? 'wait' : 'data', cls: 'mx-b' + (part ? ' part' : ''), attrs: `data-i="${i}"` });
   });
-  if (cline) {
-    let d = '', pen = false;
-    C.forEach((p, i) => { if (i >= n || !p || p.value == null) { pen = false; return; } d += (pen ? 'L' : 'M') + r1(x(i)) + ' ' + r1(Y(p.value)); pen = true; });
-    if (d) s += `<path class="mx-cl" d="${d}"/>`;
-  }
+  if (cline) s += stepMarkup(S.map((p, i) => { const c = C[i]; return c && c.value != null ? { x0: x(i) - colW / 2, x1: x(i) + colW / 2, y: Y(c.value) } : null; }), { cls: 'mx-cl' });
   if (small && o.labels && o.tick && n <= 14) {
     /* week or month names: as many as fit (about 52px each), the last always, ending at the right edge */
     const step = Math.max(1, Math.ceil(n / Math.max(2, Math.floor(W / 52))));

@@ -253,7 +253,7 @@ export function renderMeta(el, ctx, d) {
       const hrs = hoursFromCum(d.hours.cum), usual = hoursFromCum(d.hours.usual);
       while (hrs.length < 24) hrs.push(null);
       const now = hrs.reduce((a, v, i) => (v != null ? i : a), null);
-      const c = grainChart({ grain: 'hour', hours: hrs, lastWeek: usual.length ? usual : null, now, format: 'money', title: 'Ad spend by hour', dayLabel: 'Today', lastLabel: 'Usual day, last 7 days', width: isPhone() ? Math.max(300, innerWidth - 40) : 1000 });
+      const c = grainChart({ grain: 'hour', style: 'bars', hours: hrs, lastWeek: usual.length ? usual : null, now, format: 'money', title: 'Ad spend by hour', dayLabel: 'Today', lastLabel: 'Usual day, last 7 days', width: isPhone() ? Math.max(300, innerWidth - 40) : 1000 });
       setRange(d.hours.today ? pointName(d.hours.today) : win.dates);
       swap(chartActs, srcChip(chartSource)); swap(chartBox, tapToRead(c.el));
       return;

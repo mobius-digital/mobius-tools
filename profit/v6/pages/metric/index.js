@@ -352,7 +352,9 @@ async function viewBars(m) {
   const g = panelGrain(S.win, S.grain, S.info, { hourly });
   const toggle = () => { const t = grainToggle({ info: g, onChange: v => { S.grain = v; setView('bars'); } }); if (t) t.classList.add('no-export', 'mx-grain'); return t; };
   /* one day (today or a closed day): by the hour, from the hourly read (metrics.dayHours), with the compare day's
-     same hours as the gray bars behind and, for store MER, Store MER so far, rebased to the day's Store MER */
+     same hours as a dashed step line and, for store MER, Store MER so far, rebased to the day's Store MER. The
+     Store sales (or Ad spend) row is the hero's dot columns (Cole 11-29, design note 1); the spend row under it is
+     the one gradient bar. */
   if (g.grain === 'hour') {
     const day = S.win.to;
     const cd = S.cmp && S.cmp !== 'none' ? M.compareDay(day, S.cmp) : null;
@@ -420,18 +422,18 @@ async function viewBars(m) {
     cmpB ? { label: cmpLabel(m), get: r => showNum(r.then, f, { cur: m.currency, whole: wThen }) } : null,
     logOk ? { label: 'Changes', get: r => ((chg[r.date] || []).length || '') } : null].filter(Boolean);
   const rowsT = rowsB.map((p, i) => ({ ...p, then: cmpB && cmpB[i] ? cmpB[i].value : null }));
-  const outline = cmpB && rowsB.length <= 31;
+
   /* a week or month missing days is hatched and named, so a short bucket never reads as a drop */
   const shortB = byB && rowsB.some(p => p.full === false && !(partial && p === rowsB[rowsB.length - 1])) ? (grain === 'week' ? 'Part week' : 'Part month') + ' (fewer days)' : null;
   out.push(h('div', { class: 'mx-sec' },
     h('div', { class: 'mx-h3' }, title, h('small', null, S.win.dates)),
-    h('div', { class: 'mx-barhd' }, legend([['sw-b', 'This window'], outline ? ['sw-o', cmpLabel(m)] : cmpB ? ['sw-l', cmpLabel(m)] : null, goal != null ? ['sw-g', 'Goal ' + showNum(goal, f)] : null, be != null ? ['sw-be', 'Break-even ' + showNum(be, f)] : null, partial ? ['sw-h', 'Today so far'] : null, shortB ? ['sw-h', shortB] : null, logOk && ch.rows.length ? ['sw-c', 'Changes (' + ch.rows.length + ')'] : null]), grain === g.grain ? toggle() : null),
+    h('div', { class: 'mx-barhd' }, legend([['sw-b', 'This window'], cmpB ? ['sw-l', 'Dashed: ' + cmpLabel(m)] : null, goal != null ? ['sw-g', 'Goal ' + showNum(goal, f)] : null, be != null ? ['sw-be', 'Break-even ' + showNum(be, f)] : null, partial ? ['sw-h', 'Today so far'] : null, shortB ? ['sw-h', shortB] : null, logOk && ch.rows.length ? ['sw-c', 'Changes (' + ch.rows.length + ')'] : null]), grain === g.grain ? toggle() : null),
     chartOrTable(bars, { title, columns: tableCols, rows: rowsT })));
   if (grain !== g.grain) out.push(h('p', { class: 'mx-note' }, 'Shown by day: the day by day parts do not add up to the window total yet, so ' + (g.grain === 'week' ? 'weeks' : 'months') + ' cannot be worked out.'));
   if (!logOk) out.push(h('p', { class: 'mx-note' }, 'The change log could not be read, so the change lane is left out.'));
   else if (!ch.rows.length) out.push(h('p', { class: 'mx-note' }, 'No changes in this window.'));
-  if (S.cmp !== 'none' && m.compare && m.compare.value != null && !cmpB) out.push(h('p', { class: 'mx-note' }, 'The day by day compare is not read yet for this number, so there are no gray compare bars. The total compare is in the header.'));
-  if (built && !byB) out.push(h('p', { class: 'mx-note' }, 'The gray bars are each compare day worked out from its two parts.'));
+  if (S.cmp !== 'none' && m.compare && m.compare.value != null && !cmpB) out.push(h('p', { class: 'mx-note' }, 'The day by day compare is not read yet for this number, so there is no dashed compare line. The total compare is in the header.'));
+  if (built && !byB) out.push(h('p', { class: 'mx-note' }, 'The dashed line is each compare day worked out from its two parts.'));
   if (isFormula) {
     const rows = [];
     ms.forEach((pm, i) => {
@@ -443,7 +445,6 @@ async function viewBars(m) {
     if (rows.length) out.push(h('div', { class: 'mx-sec' }, h('div', { class: 'mx-h3' }, 'The parts, ' + gName), h('div', { class: 'mx-parts' }, rows)));
     out.push(h('p', { class: 'mx-note' }, h('b', null, showNum(m.value, m.format)), ' is the whole window: the total of one part over the total of the other, not the average of the ' + (grain === 'week' ? 'weeks' : grain === 'month' ? 'months' : 'days') + '.'));
   }
-  if (rowsB.length > 31 && cmpB) out.push(h('p', { class: 'mx-note' }, 'Past 31 bars the compare is a dashed gray line instead of gray bars. The table has both.'));
   S.csv = { columns: [{ label: byB ? 'Starts' : 'Date', get: r => r.from || r.date }, ...(byB ? [{ label: 'Ends', get: r => r.to }] : []), { label: m.label, get: r => r.value }, cmpB ? { label: cmpLabel(m), get: r => r.then } : null].filter(Boolean), rows: rowsT };
   return out;
 }
@@ -486,12 +487,12 @@ function merRow(mer, { lim, goal, be, W, isToday, day }) {
   return h('div', { class: 'mx-sec mx-merrow' }, h('div', { class: 'mx-h3' }, 'Store MER so far', h('small', null, (isToday ? 'Today' : pointName(day)) + ', ' + grainLabel('hour'))), el);
 }
 /** Ad spend by the hour: its own row between the sales bars and Store MER so far (Today by hour: Store sales,
-    Ad spend, Store MER so far, one hour axis, each with its own scale). The compare day is the gray bar behind. */
+    Ad spend, Store MER so far, one hour axis, each with its own scale). Gradient bars; the compare day is the dashed step line. */
 function spendRow(d, c, { lim, W, phone, now, isToday, day, cmpName, cd }) {
   const hours = d.spend;
   if (!hours || hours.filter(v => v != null).length < 2) return null;
   const last = c && c.spend ? c.spend : null;
-  const chart = grainChart({ grain: 'hour', hours, lastWeek: last, mer: null, goal: null, breakEven: null, now, format: 'money', width: W, phone, ...HOUR_PAD, height: 150,
+  const chart = grainChart({ grain: 'hour', style: 'bars', hours, lastWeek: last, mer: null, goal: null, breakEven: null, now, format: 'money', width: W, phone, ...HOUR_PAD, height: 150,
     title: 'Ad spend by hour', dayLabel: isToday ? 'Today' : dayTag(day), lastLabel: cmpName ? cmpName + (cd ? ', ' + pointName(cd) : '') : null }).el;
   ratiosIn(chart);
   /* the legend is the Store sales row's, one row up (same day, same compare) */

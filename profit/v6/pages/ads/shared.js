@@ -126,7 +126,7 @@ export function dayHourChart({ brand, date, platform = 'Meta', spend = null, cur
   const draw = (x, dd) => {
     const hrs = x.sales.slice(0, 24);
     const now = x.now != null ? x.now : null;
-    const c = grainChart({ grain: 'hour', phone: isPhone, hours: hrs, now, format: 'money',
+    const c = grainChart({ grain: 'hour', style: 'bars', phone: isPhone, hours: hrs, now, format: 'money',
       title: 'Store sales by hour, ' + pointName(dd), dayLabel: x.today ? 'Today' : dayTag(dd), width: isPhone ? Math.max(300, innerWidth - 40) : width });
     return c.el;
   };

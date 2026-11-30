@@ -81,7 +81,7 @@ export const HOME_CSS = `
 .hm-pace-ch .chwrap svg { width: 100%; height: auto; display: block; }
 .hm-pace-l { display: grid; gap: var(--sp-2); }
 .hm-pbar { position: relative; height: 8px; border-radius: var(--bar-r); background: var(--data-track); margin: var(--sp-3) 0 var(--sp-1); }
-.hm-pbar .f { position: absolute; left: 0; top: 0; bottom: 0; border-radius: var(--bar-r); background: var(--data); }
+.hm-pbar .f { position: absolute; left: 0; top: 0; bottom: 0; border-radius: var(--bar-r); background: linear-gradient(180deg, var(--data-hi), var(--data-lo)); }
 .hm-pbar .n { position: absolute; top: -5px; width: 2px; height: 18px; margin-left: -1px; border-radius: 1px; background: var(--ch-goal); }
 .hm-pbar .o { position: absolute; top: -3px; width: 14px; height: 14px; margin-left: -7px; border-radius: 50%; border: 2px solid var(--ink-2); background: var(--surface); }
 .hm .lg-sw.ring { width: 10px; height: 10px; border-radius: 50%; border: 2px solid var(--ink-2); background: none; }

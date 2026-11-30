@@ -1,12 +1,15 @@
-/* Charts: hand-rolled SVG. The lead series is always ember (gradient line, fading area, gradient bars);
-   the compare series is muted, dashed, no fill; a second real series is slate. Every chart has scales with
+/* Charts: hand-rolled SVG. The lead series is always the one orange (--data line, the ember gradient bar of
+   kit/bar.js); every line is a monotone cubic (kit/curve.js) with no fill (Cole 11-29, design note 5); the compare
+   series is muted and dashed: a dashed line on a line chart, ONE dashed step line over the bars on a bar chart (note
+   3, never a gray bar); a second real series is slate. Every chart has scales with
    tabular numbers, a hover and keyboard readout, and a text summary for screen readers.
    Charts draw at the real width of their box and redraw on resize. First draw fades in once (400ms). */
 
 import { swap, h, s, tip, nextId, tooltip } from '../kit.js';
 import { fmtValue, NONE } from '../fmt.js';
 import { reduced } from '../motion.js';
-import { barNode, stackBar } from './bar.js';
+import { barNode, stackBar, stepMarkup } from './bar.js';
+import { monotonePath } from './curve.js';
 
 const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const DOW = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
@@ -56,9 +59,10 @@ export function sparkline(values, { goal, tone = 'brand', width = 120, height = 
   const g = defs(svg);
   const lo = Math.min(...pts, ok(goal) ? goal : Infinity), hi = Math.max(...pts, ok(goal) ? goal : -Infinity);
   const pad = 3, X = i => pad + (i / (v.length - 1)) * (width - pad * 2), Y = x => height - pad - ((x - lo) / ((hi - lo) || 1)) * (height - pad * 2);
-  let d = '', last = null;
-  v.forEach((x, i) => { if (!ok(x)) return; d += (last == null ? 'M' : 'L') + X(i).toFixed(1) + ' ' + Y(x).toFixed(1); last = i; });
-  const stroke = tone === 'brand' ? g.line : tone === 'slate' ? 'var(--slate)' : 'var(--muted)';
+  let last = null;
+  v.forEach((x, i) => { if (ok(x)) last = i; });
+  const d = monotonePath(v.map((x, i) => (ok(x) ? [X(i), Y(x)] : null)).filter(Boolean));
+  const stroke = tone === 'brand' ? 'var(--data)' : tone === 'slate' ? 'var(--slate)' : 'var(--muted)';
   if (area && tone === 'brand') svg.append(s('path', { d: d + `L${X(last).toFixed(1)} ${height}L${X(v.findIndex(ok)).toFixed(1)} ${height}Z`, fill: g.area }));
   if (ok(goal)) svg.append(s('line', { x1: 0, x2: width, y1: Y(goal), y2: Y(goal), class: 'goal-l' }));
   svg.append(s('path', { d, fill: 'none', stroke, 'stroke-width': 1.75, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }));
@@ -169,7 +173,7 @@ function summaryOf(name, series, fmt) {
 }
 
 /** barChart({ series: [{ date|hour, value }], compareSeries, format, goal, height, marks, name })
-    The one flat bar (kit/bar.js): data orange, the compare as the gray bar behind it, the goal a dashed line. */
+    The one bar (kit/bar.js): the ember gradient, the compare as one dashed step line over the bars, the goal a dashed line. */
 export function barChart({ series = [], compareSeries, format = 'money', goal, height = 240, marks, name = 'Value', compareName = 'Compare' } = {}) {
   const fmtY = fmtOf(format, true), fmtF = fmtOf(format, false);
   const v = vals(series), cv = vals(compareSeries);
@@ -186,13 +190,14 @@ export function barChart({ series = [], compareSeries, format = 'money', goal, h
     const gb = s('g', { class: 'bars' }); bars = [];
     v.forEach((x, i) => {
       const cx = f.X(i);
-      if (ok(cv[i])) { const y = f.Y(cv[i]); gb.append(barNode(cx - bw / 2, Math.min(y, zero), bw, Math.abs(zero - y), { kind: 'cmp', cls: 'bar-c', round: 'top' })); }
       if (!ok(x)) return;
-      const y = f.Y(x), hgt = Math.max(1, Math.abs(zero - y)), dw = cv.length ? bw * 0.62 : bw;
+      const y = f.Y(x), hgt = Math.max(1, Math.abs(zero - y)), dw = bw;
       const r = barNode(cx - dw / 2, Math.min(y, zero), dw, hgt, { kind: x < 0 ? 'loss' : 'data', cls: 'bar', round: x < 0 ? 'all' : 'top' });
       gb.append(r); bars[i] = r;
     });
     f.svg.append(gb);
+    /* the compare period: one dashed step line over the bars, each step across its slot */
+    if (cv.some(ok)) { const st = stepMarkup(v.map((_, i) => (ok(cv[i]) ? { x0: f.X(i) - slot / 2, x1: f.X(i) + slot / 2, y: f.Y(cv[i]) } : null))); if (st) { const t = s('g', { class: 'bar-step' }); t.innerHTML = st; f.svg.append(t); } }
     /* x labels again with the slot mapping */
     f.svg.querySelector('.xax').replaceChildren(...series.map((p, i) => i % Math.max(1, Math.ceil(n / Math.max(2, Math.floor(f.iw / 64)))) === 0 ? s('text', { x: f.X(i), y: height - 6, 'text-anchor': 'middle', class: 'ax' }, pointLabel(p)) : null).filter(Boolean));
     drawGoal(f.svg, f, goal, width, fmtY);
@@ -209,7 +214,7 @@ function markAt(marks, p) {
 }
 
 /** lineChart({ series, compareSeries, format, goal, height, marks, second: { series, name, format }, band })
-    Ember line with a fading area, the compare dashed and muted, an optional slate second series on its own axis.
+    A monotone ember line with no fill, the compare dashed and muted, an optional slate second series on its own axis.
     band: { from, to, name } draws a soft goal band. */
 export function lineChart({ series = [], compareSeries, format = 'money', goal, height = 240, marks, second, band, name = 'Value', compareName = 'Compare' } = {}) {
   const fmtY = fmtOf(format, true), fmtF = fmtOf(format, false);
@@ -221,7 +226,7 @@ export function lineChart({ series = [], compareSeries, format = 'money', goal, 
   const scale = (format === 'ratio' || format === 'pct') && lo0 > 0 ? niceScale(hi0 * 1.05, lo0 * 0.85) : niceScale(Math.max(0, ...all), Math.min(0, ...all));
   const rscale = second && second.ownAxis ? niceScale(Math.max(0, ...sv.filter(ok))) : null;
   let F = null, dot = null, dot2 = null, dotc = null;
-  const path = (arr, X, Y) => { let d = '', pen = false; arr.forEach((x, i) => { if (!ok(x)) { pen = false; return; } d += (pen ? 'L' : 'M') + X(i).toFixed(1) + ' ' + Y(x).toFixed(1); pen = true; }); return d; };
+  const path = (arr, X, Y) => monotonePath(arr.map((x, i) => (ok(x) ? [X(i), Y(x)] : null)));
   const box = chartBox('line', height, width => {
     const n = series.length;
     const f = F = frame({ width, height, n, lo: scale.lo, hi: scale.hi, scale, fmtY, labels: series.map(p => pointLabel(p)), goal, marks, series, rightScale: rscale, fmtR });
@@ -235,8 +240,8 @@ export function lineChart({ series = [], compareSeries, format = 'money', goal, 
     }
     const d = path(v, f.X, f.Y);
     const firstI = v.findIndex(ok), lastI = v.length - 1 - [...v].reverse().findIndex(ok);
-    if (firstI >= 0) f.svg.append(s('path', { d: d + `L${f.X(lastI).toFixed(1)} ${f.top + f.ih}L${f.X(firstI).toFixed(1)} ${f.top + f.ih}Z`, fill: g.area, class: 'area' }));
-    f.svg.append(s('path', { d, class: 'line-1', stroke: g.line }));
+    /* no fill under the line (it is not a total) */
+    f.svg.append(s('path', { d, class: 'line-1', stroke: 'var(--data)' }));
     if (lastI >= 0) f.svg.append(s('circle', { cx: f.X(lastI), cy: f.Y(v[lastI]), r: 3.5, class: 'spark-end' }));
     drawGoal(f.svg, f, goal, width, fmtY);
     drawMarks(f.svg, f, marks, series, height);
