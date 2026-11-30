@@ -152,10 +152,10 @@ await ok('same hours change on a part day: sums and ratios over completed hours 
 });
 
 await ok('month pace past its plan: the scale grows, the fill passes the plan tick, "Plan reached"', () => {
-  const p = paceScale({ mtd: 81340, plan: 49556, paceToDate: 48000, projected: 87000 });
+  const p = paceScale({ mtd: 81340, plan: 50000, paceToDate: 48000, projected: 87000 });
   assert.ok(p.fill > p.plan, 'the fill passes the plan');
   assert.ok(p.plan < 1 && p.proj <= 1);
-  assert.equal(p.reached, true); assert.equal(p.over, 31784);
+  assert.equal(p.reached, true); assert.equal(p.over, 31340);
   const q = paceScale({ mtd: 20000, plan: 50000, paceToDate: 30000, projected: 45000 });
   assert.ok(Math.abs(q.plan - 1 / 1.05) < 1e-9); assert.equal(q.reached, false); assert.equal(q.over, null);
   assert.equal(paceScale({ mtd: 1, plan: null }), null);
@@ -253,9 +253,9 @@ await ok('changes: the tool echo and the Relaunched line fold into the person\'s
 });
 
 await ok('month pace: past the plan the bar stays full and prints the share; one plan read', async () => {
-  const p = MP.paceRow({ value: 78413, plan: 49556 });
-  assert.equal(p.fill, 1); assert.equal(p.over, true); assert.equal(Math.round(p.share * 100), 158);
-  assert.equal(p.text, '$78,413 of $49,556');
+  const p = MP.paceRow({ value: 80000, plan: 50000 });
+  assert.equal(p.fill, 1); assert.equal(p.over, true); assert.equal(Math.round(p.share * 100), 160);
+  assert.equal(p.text, '$80,000 of $50,000');
   assert.equal(MP.paceRow({ value: 100, plan: 400 }).fill, 0.25);
   assert.equal(MP.monthGone('2026-11-15'), 0.5);
   const src = fs.readFileSync(new URL('../pages/home/index.js', import.meta.url), 'utf8');

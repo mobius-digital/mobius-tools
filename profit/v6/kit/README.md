@@ -348,7 +348,7 @@ the phone hour bars) and `lineArea` take `padL` / `padR`, so stacked hour rows s
 ### Month pace and Sales by channel (`kit/monthpace.js`, `kit/channels.js`)
 
 `monthPlan(brand, day)` is the one plan number (Home, Reports, Plan). `monthPaceRows({ rows, day })` prints
-"$78,413 of $49,556 (158%)", plus "Over" only for spend past plan. `salesByChannel({ t: sourceRows(...), model,
+"$80,000 of $50,000 (160%)", plus "Over" only for spend past plan. `salesByChannel({ t: sourceRows(...), model,
 spendFails, links })` is the channel table on Home and Reports; its in-cell bars run to the largest row of each
 column, said once in the table caption. `metrics.creditBySource` is its hub read.
 

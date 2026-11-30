@@ -59,7 +59,7 @@ Done in the kit and metrics (read only, GET through data.js read()):
 - kit/tile.js: a miss on a lower-is-better metric reads "over goal" with an up arrow (Ads' swap removed).
 - kit/table.js: a custom cell gets { whole, cur } (and total: true on the total row); the compare line under a cell
   follows the column's whole-dollar rule.
-- kit/monthpace.js: "$78,413 of $49,556 (158%)", "Over" only for spend past plan. Reports' Month pace reads the one
+- kit/monthpace.js: "$80,000 of $50,000 (160%)", "Over" only for spend past plan. Reports' Month pace reads the one
   month plan (monthPlan) for live and sent copies, so Home and Reports print the same plan.
 - kit/channels.js: the in-cell bars say once, in the table caption, that they run to the largest row.
 - metrics.js: creditBySource, isNoise, wholeMoney, beforeAfter and foldSame moved here (homedata re-exports);

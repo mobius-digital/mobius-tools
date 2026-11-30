@@ -95,7 +95,7 @@ export function monthPaceRows({ rows = [], day, label = 'Month pace' } = {}) {
   const list = rows.map(r => {
     const p = paceRow(r);
     if (!p) return h('div', { class: 'mpc-r' }, h('div', { class: 'mpc-h' }, h('b', null, r.label), h('span', null, r.missing || 'No data')));
-    /* '$78,413 of $49,556 (158%)': the share always prints in brackets; over plan on spend adds "Over" in words, never green */
+    /* '$80,000 of $50,000 (160%)': the share always prints in brackets; over plan on spend adds "Over" in words, never green */
     const word = p.share != null ? `(${Math.round(p.share * 100)}%)` + (p.over && r.kind === 'spend' ? ' · Over' : '') : null;
     const bar = p.fill != null ? h('div', { class: 'mpc-bar' + (p.over ? ' over' : '') },
       hbar({ value: p.fill, max: 1, height: 12, tick: gone, tickLabel: `Day ${+day.slice(8, 10)} of ${dim}`, label: `${r.label}, share of plan`, format: 'pct' }),
