@@ -17,6 +17,8 @@ import { fmtValue } from '../fmt.js';
 import { numText } from './number.js';
 import { chartTip, legendItem, niceStep, pointName } from './ember.js';
 import { GRAIN_NAME } from './grain.js';
+import { columnMarkup } from './bar.js';
+import { monotonePath } from './curve.js';
 
 const r1 = n => Math.round(n * 10) / 10;
 const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -51,7 +53,7 @@ export function stepChart(o = {}) {
     const p = S[i] || {}, c = C && C[i];
     return `<div class="t1">${esc(pointName(p.label || p.date))}</div><div class="t2">${ok(p.value) ? esc(fmt(p.value, o.format)) : 'No data'}</div>${c && ok(c.value) ? `<div class="t3"><span>${esc(o.compareLabel || 'Compare')}</span><b>${esc(fmt(c.value, o.format))}</b></div>` : ''}`;
   }, onMove: i => { if (i < 0) { cur.style.opacity = 0; return; } cur.setAttribute('x', X(i)); cur.style.opacity = 1; } });
-  const legend = C ? h('div', { class: 'ch-legend' }, legendItem('line', o.seriesLabel || 'This period'), legendItem('step', o.compareLabel || 'Compare')) : null;
+  const legend = C ? h('div', { class: 'ch-legend' }, legendItem('line', o.seriesLabel || 'This period'), legendItem('step', 'Dashed: ' + (o.compareLabel || 'Compare'))) : null;
   return h('div', { class: 'labox' }, legend, wrap);
 }
 
@@ -86,7 +88,8 @@ export function histogram(o = {}) {
   const Xv = v => ((v - lo) / (hi - lo || 1)) * W;
   const unit = o.unit || 'count';
   let s = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(o.title || 'Histogram')}${med != null ? ', median ' + esc(fmt(med, o.format)) : ''}"><line class="ch-base" x1="0" x2="${W}" y1="${base + 0.5}" y2="${base + 0.5}"/>`;
-  bins.forEach((b, i) => { const y = Y(b.count); s += `<rect class="bc-b" data-i="${i}" x="${r1(i * (bw + gap))}" y="${r1(y)}" width="${r1(bw)}" height="${r1(base - y)}" rx="2"/>`; });
+  /* the one gradient bar with a rounded top (kit/bar.js) */
+  bins.forEach((b, i) => { s += columnMarkup({ x: i * (bw + gap), w: bw, y: b.count > 0 ? Y(b.count) : null, base, cls: 'bc-b', attrs: `data-i="${i}"` }); });
   if (med != null) { const x = r1(Xv(med)); s += `<g class="hc-mk go hg-med"><line x1="${x}" x2="${x}" y1="${padT - 6}" y2="${base}"/><text x="${x + 4}" y="${padT - 4}">Median ${esc(fmt(med, o.format))}</text></g>`; }
   [0, Math.floor(bins.length / 2), bins.length - 1].forEach((i, k) => { const b = bins[i]; if (b) s += `<text class="ch-ax" x="${r1(k === 0 ? 0 : k === 2 ? W : i * (bw + gap) + bw / 2)}" y="${H - 4}" text-anchor="${k === 0 ? 'start' : k === 2 ? 'end' : 'middle'}">${esc(fmt(k === 2 ? b.to : b.from, o.format, true))}</text>`; });
   const svg = svgNode(s + '</svg>');
@@ -207,6 +210,7 @@ export function flowChart(o = {}) {
 /* ---------- several lines on one scale ---------- */
 /** multiLine({ series: [{ label, points: [{ label|x, value }], strong }], format, title, width, height, xLabel, marks })
     LTV by cohort: one line per cohort, a sequential ember ramp (the first series strongest unless `strong` is set).
+    Each line is a monotone cubic (kit/curve.js: smooth, no overshoot), no fill.
     The tooltip at a point lists every line's value there. */
 export function multiLine(o = {}) {
   const S = o.series || [], f = o.format || 'money';
@@ -223,9 +227,9 @@ export function multiLine(o = {}) {
   marks.forEach(m => { const y = r1(Y(m.value)); s += `<g class="hc-mk ${m.kind === 'be' ? 'be' : 'go'}"><line x1="${padL}" x2="${W - padR}" y1="${y}" y2="${y}"/><text x="${W - padR}" y="${y - 5}" text-anchor="end">${esc(m.label)}</text></g>`; });
   const strongAt = Math.max(0, S.findIndex(x => x.strong));
   S.forEach((x, k) => {
-    const pts = (x.points || []).map((p, i) => (ok(p.value) ? `${r1(X(i))},${r1(Y(p.value))}` : null)).filter(Boolean);
+    const pts = (x.points || []).map((p, i) => (ok(p.value) ? [X(i), Y(p.value)] : null)).filter(Boolean);
     const a = k === strongAt ? 1 : Math.max(0.28, 0.8 - k * 0.12);
-    if (pts.length) s += `<polyline class="ml-l${k === strongAt ? ' strong' : ''}" style="--a:${a.toFixed(2)}" points="${pts.join(' ')}"/>`;
+    if (pts.length) s += `<path class="ml-l${k === strongAt ? ' strong' : ''}" style="--a:${a.toFixed(2)}" d="${monotonePath(pts)}"/>`;
   });
   const tk = n <= 8 ? [...Array(n).keys()] : [0, Math.floor((n - 1) / 2), n - 1];
   tk.forEach(i => { if (xs[i] != null) s += `<text class="ch-ax" x="${r1(X(i))}" y="${H - 6}" text-anchor="${n > 1 && i === 0 ? 'start' : n > 1 && i === n - 1 ? 'end' : 'middle'}">${esc(pointName(xs[i]))}</text>`; });

@@ -43,13 +43,18 @@
   --warn: #7A5A00; --warn-dot: #D9A400; --warn-bg: #FBF3CC;
   --bad: #B83A2B; --bad-bg: rgba(188,68,52,.09);
 
-  /* data marks (section rule 3). --data is THE orange of the data: every bar and every headline number prints in
-     it, one flat color per theme (3:1 or better on the surface in light, so a bar and a big number both read).
-     --data-2 light orange: the second part of a stack or a subtraction. --data-cmp muted gray: the compare or
-     previous period only (and the video median benchmark). Hatched (waiting) uses --data-2 stripes; an outline
+  /* data marks (section rule 3). --data is THE orange of the data: every headline number prints in it and every bar
+     runs its gradient around it (3:1 or better on the light surface, so a bar and a big number both read).
+     --data-2 light orange: the second part of a stack or a subtraction. --data-cmp muted gray: the video median
+     benchmark only; a compare period is the dashed step line (--ch-step), never a gray bar. Hatched (waiting) uses --data-2 stripes; an outline
      (missed, double counted, hidden) is a --data stroke with no fill. Red and green stay on chips and words. */
-  --data: #F26411; --data-2: #FFC08A; --data-cmp: #CFC7BE; --data-track: var(--surface-3);
-  --bar-r: 3px; --bar-gap: 2px;
+  /* ONE ORANGE (Cole 11-29, design note 4): --data, --data-hi and --data-lo are set here only and never again in a
+     dark block, so the bars, the dots and the hero number are the same orange in light and dark. Bars and dots run
+     --data-hi (top) to --data-lo (foot); the hero number prints in --data. Only the glow behind may differ by theme
+     (--glow-a). Small orange text uses --brand-ink (it does change by theme, for contrast). */
+  --data: #F26411; --data-hi: #FF8A3D; --data-lo: #EC5A0B;
+  --data-2: #FFC08A; --data-cmp: #CFC7BE; --data-track: var(--surface-3);
+  --bar-r: 4px; --bar-gap: 2px;
 
   /* sources: one distinct color each, light and dark, never orange (Cole fix 3). Always drawn with a label. */
   --src-meta: #2563EB; --src-google: #0D9488; --src-tiktok: #DB2777; --src-amazon: #CA8A04;
@@ -62,6 +67,7 @@
   /* chart */
   --ch-grid: rgba(60,35,15,.09); --ch-axis: var(--faint); --ch-ghost: rgba(29,25,21,.34);
   --ch-goal: #C2410C; --ch-be: #665E56; --ch-now: var(--ember-600);
+  --ch-step: rgba(29,25,21,.62);   /* the compare period's dashed step line over the bars */
 
   /* type */
   --sans: 'Onest', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
@@ -120,11 +126,11 @@
     --sk-a: rgba(255,240,220,.07); --sk-b: rgba(255,240,220,.13);
     --dot-off: #28231F;
     --good: #86C79B; --good-bg: rgba(134,199,155,.12); --warn: #F0CC4A; --warn-dot: #F0CC4A; --warn-bg: #332A08; --bad: #EE9A8C; --bad-bg: rgba(233,145,131,.12);
-    --data: #FF7A1A; --data-2: #9C4A16; --data-cmp: #4F4842;
+    --data-2: #9C4A16; --data-cmp: #4F4842;
     --src-meta: #6EA0FF; --src-google: #2DD4BF; --src-tiktok: #F472B6; --src-amazon: #FACC15;
     --src-email: #B79CFF; --src-direct: #4ADE80; --src-other: #A8A29E;
     --slate: #9AA8C7; --c-amazon: var(--src-amazon); --c-tw: #9DB0D6; --c-klaviyo: #D8D1C6; --c-shopify: #8DBF6A;
-    --ch-grid: rgba(255,236,218,.08); --ch-ghost: rgba(255,244,234,.38); --ch-goal: #FFB27A; --ch-be: #B3AAA1; --ch-now: #FF7A1A;
+    --ch-grid: rgba(255,236,218,.08); --ch-ghost: rgba(255,244,234,.38); --ch-goal: #FFB27A; --ch-be: #B3AAA1; --ch-now: #FF7A1A; --ch-step: rgba(255,244,234,.66);
     --sh-1: inset 0 1px 0 var(--hi), 0 0 0 1px var(--line), 0 1px 1px rgba(0,0,0,.35), 0 10px 24px -10px rgba(0,0,0,.65);
     --sh-2: inset 0 1px 0 var(--hi), 0 0 0 1px var(--line-strong), 0 1px 1px rgba(0,0,0,.35), 0 16px 32px -12px rgba(0,0,0,.7);
     --sh-3: inset 0 1px 0 var(--hi), 0 0 0 1px rgba(0,0,0,.6), 0 28px 64px -16px rgba(0,0,0,.7);
@@ -144,11 +150,11 @@
   --sk-a: rgba(255,240,220,.07); --sk-b: rgba(255,240,220,.13);
   --dot-off: #28231F;
   --good: #86C79B; --good-bg: rgba(134,199,155,.12); --warn: #F0CC4A; --warn-dot: #F0CC4A; --warn-bg: #332A08; --bad: #EE9A8C; --bad-bg: rgba(233,145,131,.12);
-  --data: #FF7A1A; --data-2: #9C4A16; --data-cmp: #4F4842;
+  --data-2: #9C4A16; --data-cmp: #4F4842;
   --src-meta: #6EA0FF; --src-google: #2DD4BF; --src-tiktok: #F472B6; --src-amazon: #FACC15;
   --src-email: #B79CFF; --src-direct: #4ADE80; --src-other: #A8A29E;
   --slate: #9AA8C7; --c-amazon: var(--src-amazon); --c-tw: #9DB0D6; --c-klaviyo: #D8D1C6; --c-shopify: #8DBF6A;
-  --ch-grid: rgba(255,236,218,.08); --ch-ghost: rgba(255,244,234,.38); --ch-goal: #FFB27A; --ch-be: #B3AAA1; --ch-now: #FF7A1A;
+  --ch-grid: rgba(255,236,218,.08); --ch-ghost: rgba(255,244,234,.38); --ch-goal: #FFB27A; --ch-be: #B3AAA1; --ch-now: #FF7A1A; --ch-step: rgba(255,244,234,.66);
   --sh-1: inset 0 1px 0 var(--hi), 0 0 0 1px var(--line), 0 1px 1px rgba(0,0,0,.35), 0 10px 24px -10px rgba(0,0,0,.65);
   --sh-2: inset 0 1px 0 var(--hi), 0 0 0 1px var(--line-strong), 0 1px 1px rgba(0,0,0,.35), 0 16px 32px -12px rgba(0,0,0,.7);
   --sh-3: inset 0 1px 0 var(--hi), 0 0 0 1px rgba(0,0,0,.6), 0 28px 64px -16px rgba(0,0,0,.7);

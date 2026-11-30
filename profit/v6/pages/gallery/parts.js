@@ -3,6 +3,7 @@
    inline SVG or real HTML, the number is always printed or in the tooltip, every chart is one tab stop with a hover
    AND keyboard tooltip of exact values (Left / Right walk the marks), marks only for facts, no written reads. */
 
+import { monotonePath } from '../../kit/curve.js';
 import { h, svgNode, tooltip } from '../../kit.js';
 import { numText } from '../../kit/number.js';
 import { fmtValue } from '../../fmt.js';
@@ -126,7 +127,7 @@ export function mirrorCols(o = {}) {
   let s = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(o.title || 'Joined and left')}"><line class="ch-base" x1="${padL}" x2="${W}" y1="${mid}" y2="${mid}"/><text class="ch-ax" x="${padL - 6}" y="${mid - half + 8}" text-anchor="end">${esc(ax(max))}</text><text class="ch-ax" x="${padL - 6}" y="${mid + half}" text-anchor="end">${esc(ax(-max))}</text>`;
   const net = [];
   S.forEach((x, i) => { const cx = padL + i * cw; s += `<g data-i="${i}"><rect class="gx-seg s0" x="${r1(cx)}" y="${r1(mid - Y(x.up))}" width="${r1(bw)}" height="${r1(Y(x.up))}"/><rect class="gx-seg s3" x="${r1(cx)}" y="${mid}" width="${r1(bw)}" height="${r1(Y(x.down))}"/><rect class="gx-hit" x="${r1(cx)}" y="${padT}" width="${r1(cw)}" height="${H - padT - padB}"/></g>`; net.push(`${r1(cx + bw / 2)},${r1(mid - Y(x.up - x.down))}`); });
-  s += `<polyline class="gx-net" points="${net.join(' ')}"/>`;
+  s += `<path class="gx-net" d="${monotonePath(net.map(q => q.split(',').map(Number)))}"/>`;
   [0, S.length - 1].forEach(i => { if (S[i]) s += `<text class="ch-ax" x="${r1(padL + i * cw + bw / 2)}" y="${H - 6}" text-anchor="${i ? 'end' : 'start'}">${esc(pointName(S[i].label))}</text>`; });
   const el = chart(s + '</svg>', o.title || 'Joined and left', S.length, i => { const x = S[i]; return `<div class="t1">${esc(pointName(x.label))}</div><div class="t2">${x.up - x.down >= 0 ? '+' : ''}${esc(nt(x.up - x.down))} net</div>${t3([['Joined', nt(x.up)], ['Left', nt(x.down)]])}`; });
   return h('div', { class: 'labox' }, h('div', { class: 'ch-legend' }, h('span', { class: 'lg-i' }, h('i', { class: 'lg-sw sq gx-sw s0' }), 'Joined'), h('span', { class: 'lg-i' }, h('i', { class: 'lg-sw sq gx-sw s3' }), 'Left'), legendItem('line', 'Net')), el);

@@ -2,6 +2,7 @@
    real table, every number printed or in the tooltip, one tab stop per chart with a hover AND keyboard tooltip,
    marks only for facts (goal, break-even, cost, median, Now). Candidates for kit/ once Cole picks. */
 
+import { monotonePath } from '../../kit/curve.js';
 import { h, tooltip } from '../../kit.js';
 import { numText } from '../../kit/number.js';
 import { fmtValue } from '../../fmt.js';
@@ -118,7 +119,7 @@ export function ltvLines(o = {}) {
     const ends = [];
     order.forEach(k => {
       const x = S[k], P = x.points.filter(p => ok(p.value)), on = k === focus;
-      s += `<polyline class="gx-ml${on ? ' on' : ''}" points="${P.map(p => `${r1(X(p.days))},${r1(Y(p.value))}`).join(' ')}"/>`;
+      s += `<path class="gx-ml${on ? ' on' : ''}" d="${monotonePath(P.map(p => `${r1(X(p.days))},${r1(Y(p.value))}`).map(q => q.split(',').map(Number)))}"/>`;
       P.forEach((p, i) => { const hollow = i > 0 && ok(p.n) && ok(P[i - 1].n) && p.n < P[i - 1].n; s += `<circle class="gx-mp${on ? ' on' : ''}${hollow ? ' hollow' : ''}" cx="${r1(X(p.days))}" cy="${r1(Y(p.value))}" r="${on ? 4.5 : 3}"/>`; });
       const last = P[P.length - 1]; ends.push({ y: Y(last.value), x: X(last.days), label: x.label, on });
     });
@@ -215,7 +216,7 @@ export function panelPair(o = {}) {
     const V = p.values.filter(ok), A = axisOf(Math.min(...V), Math.max(...V), 2), Y = v => top + (1 - (v - A.lo) / (A.hi - A.lo)) * pH;
     let s = `<text class="gx-lab b" x="${padL}" y="${top - 6}">${esc(p.label)}</text><text class="gx-val" x="${W - padR}" y="${top - 6}" text-anchor="end">${esc(fmtA(p.values[0], p.format) + ' to ' + fmtA(p.values[n - 1], p.format))}</text>`;
     [A.lo, A.hi].forEach(v => { const y = r1(Y(v)); s += `<line class="ch-gl" x1="${padL}" x2="${W - padR}" y1="${y}" y2="${y}"/><text class="ch-ax" x="${padL - 6}" y="${y + 3.5}" text-anchor="end">${esc(fmtA(v, p.format))}</text>`; });
-    return s + `<polyline class="gx-ml on" points="${p.values.map((v, i) => (ok(v) ? `${r1(X(i))},${r1(Y(v))}` : '')).filter(Boolean).join(' ')}"/>`;
+    return s + `<path class="gx-ml on" d="${monotonePath(p.values.map((v, i) => (ok(v) ? `${r1(X(i))},${r1(Y(v))}` : '')).filter(Boolean).map(q => q.split(',').map(Number)))}"/>`;
   };
   let s = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(o.title || 'Two panels')}">` + panel(o.a, padT) + panel(o.b, padT + pH + gap);
   if (ok(o.divider)) { const x = r1(X(o.divider)); s += `<g class="hc-mk be"><line x1="${x}" x2="${x}" y1="${padT}" y2="${padT + pH * 2 + gap}"/><text x="${r1(+x + 4)}" y="${padT + pH + 14}">${esc(o.dividerLabel || '')}</text></g>`; }
@@ -251,7 +252,7 @@ export function hourPanels(o = {}) {
     const lastI = V.map((v, i) => (ok(v) ? i : -1)).filter(i => i >= 0).pop();
     if (lastI != null) s += `<text class="gx-val b" x="${r1(X(lastI) + cw + 4)}" y="${r1(Math.max(top + 10, Y(V[lastI]) + 4))}">${esc(numText(V[lastI], p.format))}</text>`;
     s += `<text class="gx-lab" x="${padL - 8}" y="${top + pH / 2 + 4}" text-anchor="end">${esc(p.label)}</text><line class="ch-base" x1="${padL}" x2="${W - padR}" y1="${top + pH + 0.5}" y2="${top + pH + 0.5}"/>`;
-    if (p.kind === 'line') s += `<polyline class="gx-ml on" points="${V.map((v, i) => (ok(v) ? `${r1(X(i) + cw / 2)},${r1(Y(v))}` : '')).filter(Boolean).join(' ')}"/>`;
+    if (p.kind === 'line') s += `<path class="gx-ml on" d="${monotonePath(V.map((v, i) => (ok(v) ? `${r1(X(i) + cw / 2)},${r1(Y(v))}` : '')).filter(Boolean).map(q => q.split(',').map(Number)))}"/>`;
     else V.forEach((v, i) => { if (ok(v)) s += `<rect class="gx-seg s0" x="${r1(X(i) + 1)}" y="${r1(Y(v))}" width="${r1(cw - 2)}" height="${r1(top + pH - Y(v))}"/>`; });
   });
   [0, 6, 12, 18, 23].forEach(i => { s += `<text class="ch-ax" x="${r1(X(i) + cw / 2)}" y="${H - 2}" text-anchor="middle">${hourName(i)}</text>`; });

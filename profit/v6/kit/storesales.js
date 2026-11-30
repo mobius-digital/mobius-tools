@@ -1,18 +1,19 @@
-/* The ONE Store sales chart and the straight Store MER line (section notes, merges: one 'Store sales' bar component on
+/* The ONE Store sales chart and the Store MER line (section notes, merges: one 'Store sales' bar component on
    Home, Reports, Store > Sales and Plan). grainChart({ store: true }) draws storeSalesBars for any grain but the hour.
-     storeSalesMarkup(o) / storeSalesBars(o)  Store sales bars by day, week or month: the one flat bar (kit/bar.js), the
-       compare period as the gray bar behind, a partial week or month in the light orange (kind 'part') with
+     storeSalesMarkup(o) / storeSalesBars(o)  Store sales bars by day, week or month: the one gradient bar (kit/bar.js),
+       the compare period as ONE dashed step line over the bars, a partial week or month in the light orange (kind 'part') with
        "(4 of 7 days)" on hover, and an optional Store MER line on a right axis with its goal behind a legend switch.
        series: [{ key, value, full, days, of, tick, tip, cmpTip }]; compare: [values]; mer: [ratios] | null; goal.
        -> { el, svg, wrap }
-     straightLineMarkup(o) / straightLine(o)  a line with straight segments, a dot on every point and no fill (Store
-       MER), the ratio axis at 2 decimals, goal and break-even as thin dashed labeled lines whose names sit at the end
+     straightLineMarkup(o) / straightLine(o)  the Store MER line: a monotone cubic (kit/curve.js, no overshoot; the
+       name stays for the callers), a dot on every point and no fill, the ratio axis at 2 decimals, goal and break-even as thin dashed labeled lines whose names sit at the end
        of the chart farther from the line. series: [{ value, tick, tip }]; marks: [{ value, label, kind: 'go'|'be' }].
    Pure SVG text for the marks (node tests read the *Markup functions), the kit's tooltip (.chtip) for hover and the
    arrow keys. */
 
 import { h, svgNode } from '../kit.js';
-import { columnMarkup } from './bar.js';
+import { columnMarkup, stepMarkup } from './bar.js';
+import { monotonePath } from './curve.js';
 import { niceStep, chartTip, legendItem } from './ember.js';
 import { numText } from './number.js';
 import { fmtValue } from '../fmt.js';
@@ -44,10 +45,12 @@ export function storeSalesMarkup(o = {}) {
   let s = `<svg viewBox="0 0 ${W} ${H}" class="bc-svg ss-svg${o.showMer ? '' : ' no-mer'}" role="img" aria-label="${esc(o.title || 'Store sales')}"><line class="ch-base" x1="${padL - 6}" x2="${W - padR}" y1="${base + 0.5}" y2="${base + 0.5}"/>`;
   ticks.forEach(v => { const y = r1(Y(v)); s += `<line class="ch-gl" x1="${padL - 6}" x2="${W - padR}" y1="${y}" y2="${y}"/><text class="ch-ax" x="${padL - 8}" y="${y + 3.5}" text-anchor="end">${esc(axis(v, o.format))}</text>`; });
   S.forEach((p, i) => {
-    const v = p.value, c = C ? C[i] : null;
-    s += columnMarkup({ x: cx(i) - bw / 2, w: bw, y: v == null || !(v > 0) ? null : Y(v), cmpY: c == null || !(c > 0) ? null : Y(c), base, kind: p.full === false ? 'part' : 'data',
-      cls: 'bc-b' + (i === o.lit ? ' lit' : ''), cmpCls: 'bc-cb', attrs: `data-i="${i}"` });
+    const v = p.value;
+    s += columnMarkup({ x: cx(i) - bw / 2, w: bw, y: v == null || !(v > 0) ? null : Y(v), base, kind: p.full === false ? 'part' : 'data',
+      cls: 'bc-b' + (i === o.lit ? ' lit' : ''), attrs: `data-i="${i}"` });
   });
+  /* the compare period: one dashed step line over the bars, each step across its bar's slot (design note 3) */
+  if (C) s += stepMarkup(S.map((p, i) => (C[i] == null || !(C[i] >= 0) ? null : { x0: cx(i) - slot / 2, x1: cx(i) + slot / 2, y: Y(C[i]) })), { cls: 'bc-cmp' });
   if (mer && mer.some(v => v != null)) {
     const mMax = Math.max(2, Math.ceil(Math.max(o.goal || 0, ...mer.filter(v => v != null)) + 0.5));
     const yM = m => base - (m / mMax) * plotH;
@@ -55,7 +58,7 @@ export function storeSalesMarkup(o = {}) {
     for (let m = 1; m <= mMax; m++) s += `<text class="ch-ax ch-ax2" x="${W - padR + 6}" y="${r1(yM(m)) + 3.5}">${numText(m, 'ratio')}</text>`;
     if (o.goal) { const y = r1(yM(+o.goal)); s += `<g class="hc-mk go"><line x1="${padL - 6}" x2="${W - padR}" y1="${y}" y2="${y}"/><text x="${padL + 2}" y="${y - 5}">${esc('Store MER goal ' + numText(+o.goal, 'ratio'))}</text></g>`; }
     const pts = mer.map((m, i) => (m == null ? null : [r1(cx(i)), r1(yM(Math.min(m, mMax)))])).filter(Boolean);
-    if (pts.length > 1) s += `<path class="hc-mer" d="M${pts.map(p => p.join(',')).join(' L')}"/>`;
+    if (pts.length > 1) s += `<path class="hc-mer" d="${monotonePath(pts)}"/>`;
     pts.forEach(p => { s += `<circle class="hc-merend" cx="${p[0]}" cy="${p[1]}" r="2.6"/>`; });
     s += '</g>';
   }
@@ -84,7 +87,7 @@ export function storeSalesBars(o = {}) {
   const partial = S.some(p => p.full === false);
   const legend = h('div', { class: 'ch-legend', role: 'group', 'aria-label': 'Chart lines' },
     legendItem('sq bar', o.seriesLabel || 'This period'),
-    C ? legendItem('cmpbar', o.compareLabel || 'Compare') : null,
+    C ? legendItem('step', 'Dashed: ' + (o.compareLabel || 'Compare')) : null,
     partial ? h('span', { class: 'lg-i' }, h('i', { class: 'lg-sw bk-sw bk-part', 'aria-hidden': 'true' }), h('span', null, 'Part week or month')) : null,
     mer ? legendItem('line', 'Store MER (right axis)', { on: showMer, onChange: v => { showMer = v; svg.classList.toggle('no-mer', !v); o.onToggle && o.onToggle(v); } }) : null,
     mer && o.goal ? legendItem('goal', 'Store MER goal ' + numText(+o.goal, 'ratio')) : null);
@@ -114,9 +117,8 @@ export function straightLineMarkup(o = {}) {
     const left = first && last ? Math.abs(first[1] - m.y) > Math.abs(last[1] - m.y) : false;
     s += `<g class="hc-mk ${m.kind === 'be' ? 'be' : 'go'}"><line x1="${padL}" x2="${W - padR}" y1="${y}" y2="${y}"/><text x="${left ? padL + 2 : W - padR - 2}" y="${r1(y + (m.dy || -5))}" text-anchor="${left ? 'start' : 'end'}">${esc(m.label)}</text></g>`;
   });
-  /* straight segments; a gap stays a gap */
-  let d = '', pen = false;
-  pts.forEach(p => { if (!p) { pen = false; return; } d += (pen ? ' L' : (d ? ' M' : 'M')) + p.join(','); pen = true; });
+  /* a monotone cubic through the points; a gap stays a gap */
+  const d = monotonePath(pts);
   if (d) s += `<path class="sl-line" d="${d}"/>`;
   pts.forEach((p, i) => { if (p) s += `<circle class="sl-dot" data-i="${i}" cx="${p[0]}" cy="${p[1]}" r="3.2"/>`; });
   const tk = n <= 8 ? [...Array(n).keys()] : [0, Math.floor((n - 1) / 2), n - 1];

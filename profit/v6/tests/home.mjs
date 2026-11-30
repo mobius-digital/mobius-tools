@@ -263,18 +263,22 @@ await ok('month pace: past the plan the bar stays full and prints the share; one
   assert.ok(!/goalFor\(b, 'sales'/.test(src), 'Home never reads a sale goal as the month plan');
 });
 
-await ok('store sales bars: flat bars, compare gray behind, a part week lighter, the MER line off unless switched on', () => {
+await ok('store sales bars: gradient bars, the compare a dashed step line, a part week lighter, the MER line off unless switched on', () => {
   const m = CH.storeSalesMarkup({ series: [{ value: 5, tick: 'a' }, { value: 8, full: false, days: 4, tick: 'b' }], compare: [4, 6], mer: [2, 3], goal: 2.5, showMer: false });
-  assert.ok(m.svg.includes('bk-cmp') && m.svg.includes('bk-data') && m.svg.includes('bk-part'));
-  assert.ok(!/gradient|filter=/i.test(m.svg), 'no gradient or glow');
+  assert.ok(m.svg.includes('bk-data') && m.svg.includes('bk-part'));
+  assert.ok(!m.svg.includes('bk-cmp'), 'no gray compare bars');
+  assert.match(m.svg, /<path class="bk-step bc-cmp" d="M[^"]+H[^"]+"/, 'the compare is one dashed step path');
+  assert.ok(!/filter=/i.test(m.svg), 'no glow');
   assert.ok(m.svg.includes('no-mer'), 'the MER line starts hidden on a longer range');
   assert.ok(m.svg.includes('Store MER goal 2.50x'));
 });
 
-await ok('Store MER line: straight segments, dots, no fill, marks at 2 decimals', () => {
+await ok('Store MER line: monotone, dots, no fill, a gap stays a gap, marks at 2 decimals', () => {
   const m = CH.straightLineMarkup({ series: [{ value: 2.1 }, { value: 3 }, { value: null }, { value: 2.6 }], marks: [{ value: 2.5, label: 'Goal 2.50x', kind: 'go' }, { value: 1.5, label: 'Break-even 1.50x', kind: 'be' }], format: 'ratio' });
   const d = /class="sl-line" d="([^"]+)"/.exec(m.svg)[1];
-  assert.ok(!/C/.test(d), 'no curves'); assert.ok(/M[^M]+M/.test(d), 'a gap stays a gap');
+  assert.ok(/M[^M]+M/.test(d), 'a gap stays a gap');
+  const d3 = /class="sl-line" d="([^"]+)"/.exec(CH.straightLineMarkup({ series: [{ value: 2.1 }, { value: 3 }, { value: 2.4 }, { value: 2.6 }], format: 'ratio' }).svg)[1];
+  assert.match(d3, /C/, 'a run of 3 or more points is a monotone curve');
   assert.ok(!/la-area|fill="url/.test(m.svg));
   assert.equal((m.svg.match(/sl-dot/g) || []).length, 3);
   assert.ok(m.svg.includes('Goal 2.50x') && m.svg.includes('Break-even 1.50x') && /\d\.\d\dx/.test(m.svg));

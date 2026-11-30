@@ -654,18 +654,10 @@ class HomePage {
     right.append(h('header', { class: 'eb-h' }, h('div', { class: 'eb-t' }, h('h2', { class: 'eb-title' }, title), h('p', { class: 'eb-meta' }, meta)), h('div', { class: 'eb-r' }, viewSeg, shr)));
     const dayChart = (hrs, dd, o = {}) => {
       const dayLabel = dd === this.today ? 'Today' : dayTag(dd);
-      /* phone: bars by hour drawn here so the legend names the day and only the current hour is lit (a closed day
-         lights none); the kit's phone branch says "This period" and lights 11 PM (listed in needs_shared) */
-      /* phone with the Store MER line on (review.json: the line is on by default for one day): the same hourly
-         chart as a desktop, drawn at phone width */
-      if (phone && o.mer && o.showMer !== false) return grainChart({ grain: 'hour', phone: false, hours: hrs, format: 'money', title: 'Sales by hour, ' + dayName(dd), dayLabel, ...o, width: 420, plotH: 180, padL: 40, padR: 38 });
-      if (phone) {
-        const series = (hrs || []).slice(0, 24).map((v, i) => ({ key: i, label: String(i), value: v }));
-        const now = o.now != null ? o.now : null;
-        const el = barsChart({ series, compare: o.lastWeek || null, compareLabel: o.lastLabel || 'Compare', seriesLabel: dayLabel, format: 'money', width: 420, height: 200, title: 'Sales by hour, ' + dayName(dd),
-          lit: now != null ? now : -1, ticks: [0, 6, 12, 18, 23], tick: p => hourLabel(+p.key).replace(' ', ''), tipLabel: p => hourLabel(+p.key) + (now === +p.key ? ' so far' : '') });
-        return { el, kind: 'bars', unit: null, grain: 'hour' };
-      }
+      /* the hero is DOT COLUMNS on a desktop and a phone alike (Cole 11-29, design note 1): one dot = the ladder step
+         of the day's tallest hour, "<day>, 1 dot = $X" in the legend, the compare day a dashed step line; a phone
+         draws the same chart at its own width */
+      if (phone) return grainChart({ grain: 'hour', phone: false, hours: hrs, format: 'money', title: 'Sales by hour, ' + dayName(dd), dayLabel, ...o, width: 420, plotH: 180, padL: 40, padR: o.mer ? 38 : 14 });
       return grainChart({ grain: 'hour', phone, hours: hrs, format: 'money', title: 'Sales by hour, ' + dayName(dd), dayLabel, width: 920, ...o });
     };
     if (storeOff) {
@@ -680,12 +672,12 @@ class HomePage {
       const toPts = a => (a || []).map((v, i) => ({ label: hourLabel(i), value: v }));
       /* today: an estimate line for the hours still to come, at the reference day's shape (named as an estimate) */
       const est = isToday && ref && ref.sales ? M.runningEstimate(d.sales, ref.sales, d.now) : null;
-      right.append(lineArea({ series: toPts(HD.cumulative(d.sales)), compare: ref && ref.sales ? toPts(HD.cumulative(ref.sales)) : null, format: 'money', height: phone ? 220 : 300, width: phone ? 420 : 920,
+      right.append(lineArea({ series: toPts(HD.cumulative(d.sales)), compare: ref && ref.sales ? toPts(HD.cumulative(ref.sales)) : null, area: true, format: 'money', height: phone ? 220 : 300, width: phone ? 420 : 920,
         extra: est ? [{ series: toPts(est), label: 'Estimate at ' + refName + '’s shape' }] : null, tick: p => p.label,
         title: 'Store sales running total, ' + dayName(day), seriesLabel: isToday ? 'Today' : HD.weekday(day), compareLabel: refName }));
       right.append(h('p', { class: 'hm-fn' }, 'Running total of store sales by the end of each hour.' + (est ? ' The dotted line is an estimate: the hours still to come at ' + refName + '’s pace, scaled by how today runs against it so far.' : '')));
     } else {
-      /* gray bars behind = the same hours on the compare day the picker names; break-even lives on the Store MER chart only */
+      /* the dashed step line = the same hours on the compare day the picker names; break-even lives on the Store MER chart only */
       const cmpHours = cd && cd.sales ? cd.sales : null;
       const c = dayChart(d.sales, day, { lastWeek: cmpHours, mer: rb.mer, goal: goalV, breakEven: null, now: isToday ? d.now : null, promo: this.promo,
         lastLabel: cmpName || 'Compare', showMer: lines.mer !== false, showLast: lines.last !== false, onToggle: s => saveSetting('home:hourly:lines', s) });

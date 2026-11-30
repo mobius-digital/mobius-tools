@@ -264,7 +264,7 @@ button.mcard:active { transform: scale(.985); }
 .mgoal { display: grid; gap: 2px; font-size: var(--fs-11); line-height: var(--lh-11); color: var(--muted); }
 .mgoal.met { color: var(--good); }
 .meter { height: 4px; border-radius: var(--bar-r); background: var(--data-track); overflow: hidden; }
-.meter i { display: block; height: 100%; background: var(--data); transform-origin: left; border-radius: var(--bar-r); }
+.meter i { display: block; height: 100%; background: linear-gradient(180deg, var(--data-hi), var(--data-lo)); transform-origin: left; border-radius: var(--bar-r); }
 .mg-item { position: relative; min-width: 0; display: grid; }
 .mg-item.lifted .mcard, .mg-item.dragging .mcard { box-shadow: var(--sh-2), 0 0 0 2px var(--ember-500); }
 .mg-item.lifted, .mg-item.dragging { transform: scale(1.02); z-index: 2; }
@@ -298,7 +298,7 @@ button.mcard:active { transform: scale(.985); }
 .share { width: 34%; }
 .share-w { display: flex; align-items: center; gap: var(--sp-2); }
 .share-b { flex: 1; height: 6px; border-radius: var(--bar-r); background: var(--data-track); overflow: hidden; }
-.share-b i { display: block; height: 100%; background: var(--data); transform-origin: left; border-radius: var(--bar-r); }
+.share-b i { display: block; height: 100%; background: linear-gradient(180deg, var(--data-hi), var(--data-lo)); transform-origin: left; border-radius: var(--bar-r); }
 .brk tr.neg th, .brk tr.neg td.num { color: var(--bad); }
 
 /* ---------- charts ---------- */
@@ -310,7 +310,6 @@ button.mcard:active { transform: scale(.985); }
 .ax.slate { fill: var(--slate); }
 .bar { transition: opacity var(--dur-1) var(--ease-out); }
 .bar.dim { opacity: .45; }
-.bar-c { fill: var(--data-cmp); }
 .goal-l { stroke: var(--ink-2); stroke-width: 1.25; stroke-dasharray: 4 4; opacity: .7; }
 .goal-t { fill: var(--ink-2); font-size: 11px; font-weight: 600; font-family: var(--sans); paint-order: stroke; stroke: var(--surface); stroke-width: 4px; stroke-linejoin: round; }
 .line-1 { fill: none; stroke-width: 2.25; stroke-linecap: round; stroke-linejoin: round; }
@@ -331,11 +330,11 @@ button.mcard:active { transform: scale(.985); }
 @keyframes grow { from { opacity: 0; transform: scaleY(.6); } }
 .stack { display: flex; gap: 2px; width: 100%; border-radius: 3px; overflow: hidden; background: var(--bg-sunk); }
 .seg-p { display: block; height: 100%; min-width: 2px; }
-.seg-p.lead { background: var(--data) !important; }
+.seg-p.lead { background: linear-gradient(180deg, var(--data-hi), var(--data-lo)) !important; }
 .legend { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--sp-2) var(--sp-4); font-size: var(--fs-12); color: var(--ink-2); }
 .legend li { display: inline-flex; align-items: center; gap: var(--sp-2); }
 .lg { width: 12px; height: 4px; border-radius: var(--r-pill); background: var(--faint); }
-.lg.brand { background: var(--data); }
+.lg.brand { background: linear-gradient(180deg, var(--data-hi), var(--data-lo)); }
 .lg.cmp { background: repeating-linear-gradient(90deg, var(--muted) 0 3px, transparent 3px 6px); }
 .lg.slate { background: var(--slate); }
 .lg.goal { background: repeating-linear-gradient(90deg, var(--ink-2) 0 3px, transparent 3px 6px); }
@@ -515,7 +514,7 @@ button.mcard:active { transform: scale(.985); }
 .funnel li { display: grid; grid-template-columns: 112px 1fr 72px 200px; gap: var(--sp-3); align-items: center; min-height: 28px; }
 .fn-l { color: var(--ink-2); }
 .fn-bar { height: 8px; border-radius: var(--bar-r); background: var(--data-track); overflow: hidden; }
-.fn-bar i { display: block; height: 100%; background: var(--data); transform-origin: left; border-radius: var(--bar-r); }
+.fn-bar i { display: block; height: 100%; background: linear-gradient(180deg, var(--data-hi), var(--data-lo)); transform-origin: left; border-radius: var(--bar-r); }
 .funnel b { text-align: right; }
 .fn-r { font-size: var(--fs-12); }
 .scorecard { display: flex; gap: var(--sp-3); align-items: center; flex-wrap: wrap; padding: var(--sp-2) var(--sp-3); border-radius: var(--r-ctl); background: var(--bg-sunk); }

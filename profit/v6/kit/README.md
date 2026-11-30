@@ -62,10 +62,13 @@ All inline SVG; one tab stop per chart, Left and Right read each point, the tool
 ```js
 const c = hourlyChart({ hours, lastWeek, mer, goal: 2.5, breakEven: 1.8, now: 14, lastLabel: 'Last Sun, Nov 22', title: 'Sales by hour' });
 // hours / lastWeek / mer: 24 values each (null where not reached or meaningless). Legend toggles switch the MER and
-// last-week lines; c.setLines({ mer: false }). Solid bars by hour; promo: true = the dot pillars, all lines on, glow
-// up (#/design?promo=1 only)
-lineArea({ series: [{ label: '2026-11-21', value }], compare: [...], goal, goalLabel, format: 'money', compareLabel: 'Nov 14 to 20' })
-barsChart({ series, lit: series.length - 1, goal, goalLabel: 'Plan pace $13.3K a day', format: 'money' })
+// compare lines; c.setLines({ mer: false }). DOT COLUMNS by hour ("<day>, 1 dot = $X"), the compare day a dashed step
+// line; style: 'bars' = gradient bars by hour (Ads one day, the panel's spend row); promo: true = the marketing
+// render (its own ramp, all lines on, glow up, #/design?promo=1 only)
+lineArea({ series: [{ label: '2026-11-21', value }], compare: [...], goal, goalLabel, format: 'money', compareLabel: 'Nov 14 to 20', area })
+  // a monotone line; area: true only when the line is a total (a running total); the compare is a dashed line
+barsChart({ series, compare, lit: series.length - 1, goal, goalLabel: 'Plan pace $13.3K a day', format: 'money' })
+  // gradient bars; the compare is ONE dashed step line over the bars
 spark(values, { ghost, goal, goalLabel, label })
 bullet({ value: 2.77, goal: 2.5, breakEven: 1.8, max: 4, label: 'Store MER' })
 splitBar({ rows: [{ id: 'meta', label: 'Meta', value: 3640 }, ...], format: 'money', label: 'Ad spend by source' })
@@ -182,18 +185,31 @@ Put the grain in the chart subtitle (`range: 'Aug 31 to Nov 29 · ' + grainLabel
 ### The chart a range asks for (`ember.js`, fix 5)
 
 ```js
-grainChart({ grain, hours, lastWeek, mer, goal, breakEven, now, series, compare, compareLabel, format, phone, width })
-  // grain 'hour' on a desktop: hourlyChart (solid bars, the MER line); 'hour' on a phone (480px and under, or
-  // phone: true): plain bars by hour; any other grain: bars of bucketize() rows with the compare as a dashed step.
-  // -> { el, kind: 'hour' | 'bars', style: 'bars' | 'dots' (promo only), grain }
+grainChart({ grain, style, hours, lastWeek, mer, goal, breakEven, now, series, compare, compareLabel, format, phone, width })
+  // grain 'hour': hourlyChart on a desktop AND a phone (dot columns, the MER line; a phone draws it at 420 wide, plotH
+  // 180); style: 'bars' gives gradient bars by hour (a phone then draws plain bars); any other grain: bars of
+  // bucketize() rows with the compare as a dashed step line. -> { el, kind: 'hour' | 'bars', style: 'bars' | 'dots', grain }
 hourlyMarkup(o)      // the hourly chart's SVG as text, no DOM (node tests)
 dayTag('2026-11-28') // 'Sat, Nov 28': a closed day's legend name, the same on Home, the panel and Ads
-dotValue(maxHour)   // promo render only: one dot from DOT_LADDER [10 ... 10000], the tallest hour 15-25 dots
+dotValue(maxHour)   // one dot from DOT_LADDER [10 ... 10000], the tallest hour 15-25 dots (the kit picks it; pages never do)
 ```
 
-`hourlyChart` draws SOLID BARS in the app (Cole 11-29, dots off): the ember ramp with a soft glow behind, the running
-MER line, the compare day dashed, a $ axis with 2 or 3 round ticks, the legend naming the day. The dot pillars
-("1 dot = $50", one dot from `dotValue`) are the promo render only (`promo: true`, #/design?promo=1).
+`hourlyChart` is the single day hero (Cole 11-29 design note 1, final; it replaces "dots off"): DOT COLUMNS on Home
+and in the number panel, desktop and phone, one dot from `dotValue` of the day's tallest hour, the legend
+"Sat, Nov 28, 1 dot = $50", the dots in the one orange (`--data-lo` at the foot to `--data-hi` at the top), the
+running MER line, the compare day as ONE dashed step line ("Dashed: Fri, Nov 27"). `style: 'bars'` draws the one
+gradient bar per hour on a $ axis with 2 or 3 round ticks (Ads one day, the panel's Ad spend row). The promo render
+(`promo: true`) is unchanged.
+
+### Lines (`kit/curve.js`, design note 5)
+
+`monotonePath(pts)` is the one line curve: a monotone cubic (Fritsch-Carlson, d3 curveMonotoneX). Between two points
+it never passes their min or max, so it invents no peak or dip; a flat run stays flat, a turn is flat at the turning
+point; a null breaks the line; two points are a straight segment. Every app line uses it: the hourly Store MER line,
+`lineArea` and its compare and estimate, `spark`, `straightLine` (Store MER), `multiLine`, `charts.js` lines and
+sparklines, the Ads daily chart and ad sheet lines, the gallery's lines. No area fill unless the line is a total
+(`lineArea({ area: true })`: Home's running total, the gallery's running sales against the plan). The promo render
+keeps its own curve. `tests/ember.mjs` checks every control point against the two points it joins.
 
 ### Hover and keys on every chart (fix 6)
 
@@ -302,8 +318,11 @@ All of them show on `#/design` (section "Bars, colors and the tile"); `tests/bar
 
 ### The ONE bar (`kit/bar.js`, rule 2)
 
-Flat fill, no gradient, glow or shadow; one radius (`BAR.radius` 3px, `--bar-r`), one gap (`BAR.gap` 2px,
-`--bar-gap`); the track is always 100% (a share of the total, or the largest row: say `SCALE_NOTE.largest`,
+The ember fill (Cole 11-29 design note 2): a soft vertical gradient, `--data-hi` at the top to `--data-lo` at the
+foot, the same stops in light and dark. SVG bars fill `url(#lx-bar-grad) var(--data)` from kit.css (`ensureBarDefs`
+puts the one gradient in the page; a copy taken out of the page falls back to flat `--data`); HTML bars use a CSS
+`linear-gradient` of the same stops. No glow or shadow. Columns have rounded tops and a square foot; one radius
+(`BAR.radius` 4px, `--bar-r`), one gap (`BAR.gap` 2px, `--bar-gap`); the track is always 100% (a share of the total, or the largest row: say `SCALE_NOTE.largest`,
 "Bars to the largest row", once in the subtitle). Every bar chart, ranked list, in-cell bar, split, stack and
 bullet fill goes through it.
 
@@ -311,26 +330,27 @@ bullet fill goes through it.
 BAR, BAR_KINDS                      // kinds: data | part | cmp | wait | miss | loss (classes bk bk-<kind>)
 barRect(x, y, w, h, { kind, cls, attrs, round: 'top'|'all' })   // SVG markup string (every SVG bar)
 barNode(x, y, w, h, opts)           // the same as a node
-columnMarkup({ x, w, y, cmpY, base, kind, cls, attrs, cmpCls })  // a column with its compare gray bar BEHIND it
-hbar({ value, max, kind, height, label, format, tick, tickLabel }) // one horizontal bar, track = 100% of max
+columnMarkup({ x, w, y, base, kind, cls, attrs })   // one column, rounded top (the compare is never a bar)
+stepMarkup(slots, { cls })          // the compare period: ONE dashed step path, slots [{ x0, x1, y } | null] (design note 3)
+hbar({ value, max, kind, height, label, format, tick, tickLabel, prev }) // one horizontal bar, track = 100% of max; prev = dashed tick
 stackBar({ parts: [{ id, label, value, kind }], total, format, label, height, legend, values })  // 100% stack
 barList({ rows: [{ label, logo, thumb, value, prev, kind, note }], format, scale, max, share, label, prevLabel })
                                     // ranked list -> { el, note } (note: the scale sentence for the subtitle)
 cellBar({ value, max, format, tone: 'under', kind, cur, whole })  // table cell: number + thin bar
 barScale(rows, { scale: 'largest'|'total'|n }) -> { max, note }; barShare(value, max) -> 0..1
-barSwatch(kind)                     // legend swatch; ensureBarDefs() puts the one hatch pattern in the page
+barSwatch(kind)                     // legend swatch; ensureBarDefs() puts the hatch pattern and the bar gradient in the page
 ```
 
 Kinds (rule 3): `data` the number, `part` the second part of a stack or a subtraction (returning, costs, no sale),
-`cmp` the compare / previous period only (and the video median benchmark), `wait` hatched: waiting or not enough
+`cmp` the video median benchmark only (a compare period is the dashed step line, never a bar), `wait` hatched: waiting or not enough
 data, `miss` outline: missed (under goal), double counted or hidden, `loss` the same orange below $0 with a minus.
 A stack alternates data / part; never tell platforms apart by color: logo or name in the legend.
 
-Ported onto it: `barsChart` (compare = gray bar behind, losses below the baseline), `hourlyMarkup` bars (flat, no
-glow; the compare day is the gray bar behind; the promo dots keep their ramp), `bullet` / `miniBullet` fills
+Ported onto it: `barsChart` (compare = dashed step line, losses below the baseline), `hourlyMarkup` bars (the
+compare day is the dashed step line; the promo dots keep their ramp), `kit/gallery.js` histogram, `bullet` / `miniBullet` fills
 (under goal = outline), `splitBar` / `stackedBar` (stackBar), `cellBar` (moved here; `kit/gallery.js` re-exports),
 the metric sheet's split and share bars, `barChart` in charts.js, app.css meters / share / funnel bars, the gallery
-parts' fills. Token level only (structure still local, page owners): `pages/metric/bars.js`, Home `.hm-pbar`,
+parts' fills (the gradient by CSS class; their rects keep their own corners). Token level only (structure still local, page owners): `pages/metric/bars.js` (columns and the step line from the kit), Home `.hm-pbar`,
 `.hm-share`, `.hm-sr-b`. `barList` prints whole dollars on every row (and the tooltip) when a money list holds
 $1,000 or more; pass `cur`.
 
@@ -338,9 +358,9 @@ $1,000 or more; pass `cur`.
 
 The ONE Store sales chart (Home, Reports; Store > Sales and Plan next): `grainChart({ store: true, grain, series,
 compare, mer, goal, showMer, onToggle, lit })` draws `storeSalesBars` for day, week or month (hour stays
-`hourlyChart`). A partial bucket is kind `part` with "(N of 7 days)" on hover; the compare period is the gray bar
-behind; the Store MER line sits on a right axis behind a legend switch ("Store MER goal 2.50x").
-`straightLine({ series, marks, format })` is the Store MER line: straight segments, a dot per point, no fill, ratio
+`hourlyChart`). A partial bucket is kind `part` with "(N of 7 days)" on hover; the compare period is ONE dashed step
+line over the bars ("Dashed: Nov 15 to 21"); the Store MER line sits on a right axis behind a legend switch ("Store MER goal 2.50x").
+`straightLine({ series, marks, format })` is the Store MER line (the name stayed): a monotone curve, a dot per point, no fill, ratio
 axis at 2 decimals, mark names at the end farther from the line. `*Markup` variants return SVG text for node tests.
 Chart lines (`.la-line`, `.hc-mer`, `.sl-line`) draw in `--data`, the headline orange. `hourlyChart`, `barsChart` (and
 the phone hour bars) and `lineArea` take `padL` / `padR`, so stacked hour rows share one x axis.
@@ -359,9 +379,12 @@ a chip in the card head.
 
 ### Color tokens (`tokens.css`, rule 3)
 
-`--data` is THE orange: every bar and every headline number (`.bn`, flat, no gradient). Light `#F26411` (3:1 on
-white), dark `#FF7A1A`. `--data-2` light orange (second part), `--data-cmp` muted gray (compare only), `--data-track`
-the empty track. Red and green only on change chips and status words. `sourceColor()` is a shim returning
+ONE ORANGE (design note 4): `--data` `#F26411` (the headline number, `.bn`, flat), `--data-hi` `#FF8A3D` and
+`--data-lo` `#EC5A0B` (the bar and dot gradient) are set once in the light block and never in a dark block, so bars,
+dots and the hero number are the same orange in light and dark (`tests/ember.mjs` parses tokens.css). Only the glow
+behind (`--glow-a`) differs by theme; small orange text stays `--brand-ink` (it changes by theme for contrast).
+`--data-2` light orange (second part), `--data-cmp` muted gray (the video median benchmark only), `--ch-step` the
+compare's dashed step line, `--data-track` the empty track. Red and green only on change chips and status words. `sourceColor()` is a shim returning
 `var(--data)`; the `--src-*` tokens stay for marks that are not bars.
 
 ### Shared tile (`kit/tile.js`)

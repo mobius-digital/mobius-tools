@@ -1,5 +1,5 @@
 // node tests/bars.mjs (from profit/v6). The chart decisions' app-wide rules in the kit: the ONE bar (track = 100%,
-// one radius, flat fill), the color tokens (bars and headline numbers share one orange per theme), the attribution
+// one radius, the ember gradient), the color tokens (bars and headline numbers share one orange in both themes), the attribution
 // picker names, the title names map, the whole-dollar column rule, the shared tile's change colors and the chart
 // registry that hides charts with no source.
 import assert from 'node:assert/strict';
@@ -54,20 +54,24 @@ await ok('the bar track is always 100%: the fill is value / max, clamped, and a 
   assert.deepEqual(segs.map(s => s.attrs.class), ['bk bk-data', 'bk bk-part'], 'first part data, second light orange');
 });
 
-await ok('one bar shape: one radius, flat fill, no gradient, glow or shadow', () => {
+await ok('one bar shape: one radius, rounded tops, the ember gradient from the stylesheet, no glow or shadow', () => {
   const r = B.barRect(0, 0, 20, 40);
-  assert.match(r, /rx="3"/); assert.equal(B.BAR.radius, 3); assert.equal(B.BAR.gap, 2);
+  assert.match(r, /rx="4"/); assert.equal(B.BAR.radius, 4); assert.equal(B.BAR.gap, 2);
   assert.match(B.barRect(0, 0, 4, 40), /rx="2"/, 'never past half the short side');
-  for (const k of B.BAR_KINDS) assert.doesNotMatch(B.barRect(0, 0, 10, 10, { kind: k }), /gradient|filter|url\(|shadow|fill=/i, k);
-  const col = B.columnMarkup({ x: 0, w: 10, y: 20, cmpY: 10, base: 50 });
-  assert.match(col, /bk bk-cmp/); assert.match(col, /bk bk-data/);
-  assert.ok(col.indexOf('bk-cmp') < col.indexOf('bk-data'), 'the compare bar sits behind the data bar');
-  const hr = hourlyMarkup({ hours: Array.from({ length: 24 }, (_, i) => i * 10), lastWeek: Array.from({ length: 24 }, (_, i) => i * 9) }).svg;
-  assert.doesNotMatch(hr, /linearGradient|feGaussianBlur|hc-glowg/, 'hourly bars are flat');
+  /* the fill comes from kit.css by kind, never an inline fill or filter on the mark */
+  for (const k of B.BAR_KINDS) assert.doesNotMatch(B.barRect(0, 0, 10, 10, { kind: k }), /filter|url\(|shadow|fill=/i, k);
+  const col = B.columnMarkup({ x: 0, w: 10, y: 20, base: 50 });
+  assert.match(col, /^<path class="bk bk-data" d="M0 50V24Q0 20 4 20H6Q10 20 10 24V50Z"\/>$/, 'a column has a rounded top and a square foot');
+  assert.doesNotMatch(col, /bk-cmp/, 'no compare bar');
+  const hr = hourlyMarkup({ hours: Array.from({ length: 24 }, (_, i) => i * 10), lastWeek: Array.from({ length: 24 }, (_, i) => i * 9), style: 'bars' }).svg;
+  assert.doesNotMatch(hr, /feGaussianBlur|hc-glowg|bk-cmp/, 'hourly bars: no glow, no gray compare bars');
   const css = fs.readFileSync(path.join(ROOT, 'kit/kit.css'), 'utf8');
+  assert.match(css, /svg \.bk-data, svg \.bk-loss \{ fill: url\(#lx-bar-grad\) var\(--data\); \}/, 'svg bars fill the one gradient, --data when it is missing');
+  assert.match(css, /b\.bk-data[^{]*\{ background: linear-gradient\(180deg, var\(--data-hi\), var\(--data-lo\)\); \}/, 'html bars: the same stops, top to foot');
+  assert.match(css, /\.bk-g-hi \{ stop-color: var\(--data-hi\); \} \.bk-g-lo \{ stop-color: var\(--data-lo\); \}/);
   const barRules = css.split('\n').filter(l => /^(svg )?\.?b?\.?bk-(data|part|cmp|miss|loss)|^svg \.bk-/.test(l.trim()));
   assert.ok(barRules.length >= 4);
-  for (const l of barRules) assert.doesNotMatch(l, /gradient|shadow:\s*0 [1-9]|glow/, l);
+  for (const l of barRules) assert.doesNotMatch(l, /shadow:\s*0 [1-9]|glow/, l);
 });
 
 /* the token blocks: light, the system dark block and the explicit dark block */
@@ -83,14 +87,14 @@ await ok('color tokens: bars use the same orange token as the headline numbers, 
   const bn = kit.slice(kit.indexOf('.bn {'), kit.indexOf('}', kit.indexOf('.bn {')));
   assert.match(bn, /color:\s*var\(--data\)/, 'the headline number prints in --data');
   assert.doesNotMatch(bn, /var\(--grad\)|background-clip:\s*text/, 'no gradient on the number');
-  assert.match(kit, /svg \.bk-data, svg \.bk-loss \{ fill: var\(--data\); \}/, 'svg bars fill --data');
-  assert.match(kit, /b\.bk-data[^{]*\{ background: var\(--data\); \}/, 'html bars fill --data');
+  assert.match(kit, /svg \.bk-data, svg \.bk-loss \{ fill: url\(#lx-bar-grad\) var\(--data\); \}/, 'svg bars fill the gradient around --data');
   for (const [name, t] of [['light', LIGHT], ['dark', DARK]]) {
     for (const k of ['data', 'data-2', 'data-cmp']) assert.ok(t[k], name + ' --' + k);
     assert.ok(contrast(t.data, t.surface) >= 3, `${name} --data on surface ${contrast(t.data, t.surface).toFixed(2)} (a mark and a big number)`);
     assert.notEqual(t.data, t['data-2']); assert.notEqual(t['data-2'], t['data-cmp']);
   }
-  assert.equal(DARK_SYS.data, DARK.data, 'system dark and the dark pick agree');
+  assert.equal(DARK.data, LIGHT.data, 'one orange: --data is the same in light and dark');
+  assert.ok(!('data' in DARK_SYS), 'the system dark block does not set its own --data');
   assert.equal(DARK_SYS['data-2'], DARK['data-2']); assert.equal(DARK_SYS['data-cmp'], DARK['data-cmp']);
   /* compare gray is a gray: its channels sit close together */
   for (const t of [LIGHT, DARK]) { const c = t['data-cmp'].slice(1).match(/../g).map(x => parseInt(x, 16)); assert.ok(Math.max(...c) - Math.min(...c) < 24, 'gray ' + t['data-cmp']); }

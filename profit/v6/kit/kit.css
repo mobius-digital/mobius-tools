@@ -91,10 +91,10 @@ h3.eb-title { font-size: 13.5px; font-weight: 500; color: var(--ink-2); }
 .lg-t[aria-pressed="false"] { opacity: .55; text-decoration: line-through; text-decoration-color: var(--faint); }
 @media (hover: hover) { .lg-t:hover { color: var(--ink); } }
 .lg-sw { display: inline-block; width: 8px; height: 8px; border-radius: 50%; flex: none; }
-.lg-sw.dot { background: var(--ember-500); }
+.lg-sw.dot { background: linear-gradient(180deg, var(--data-hi), var(--data-lo)); }
 .lg-sw.sq { border-radius: 2px; width: 10px; height: 10px; }
 .lg-sw.line { width: 14px; height: 2px; border-radius: 2px; background: var(--data); }
-.lg-sw.step { width: 14px; height: 0; border-top: 1.5px dashed var(--ch-ghost); border-radius: 0; }
+.lg-sw.step { width: 16px; height: 0; border-top: 1.6px dashed var(--ch-step); border-radius: 0; }
 .lg-sw.goal { width: 14px; height: 0; border-top: 1.5px dashed var(--ch-goal); border-radius: 0; }
 .lg-sw.be { width: 14px; height: 0; border-top: 1.5px dashed var(--ch-be); border-radius: 0; }
 .chtip { position: absolute; top: 8px; z-index: 5; width: 180px; padding: 10px 12px; border-radius: 12px; background: var(--tip-bg); color: var(--tip-fg); box-shadow: var(--sh-3); pointer-events: none; opacity: 0; transform: translateY(2px); transition: opacity var(--dur-1) var(--ease-out), transform var(--dur-1) var(--ease-out); }
@@ -106,16 +106,19 @@ h3.eb-title { font-size: 13.5px; font-weight: 500; color: var(--ink-2); }
 .chtip .t3 { display: grid; grid-template-columns: 1fr auto; gap: 1px 10px; font-size: 11px; color: var(--tip-muted); }
 .chtip .t3 b { color: var(--tip-fg); font-weight: 500; text-align: right; font-variant-numeric: tabular-nums; }
 
-/* hourly chart (bars in the app, dots in the promo). Light: a bright orange ramp, never brown (Cole fix 1). */
-.hcbox { --hc-lo: #FF9A4D; --hc-hi: #FF4D00; }
-@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .hcbox { --hc-lo: #9A2E04; --hc-hi: #FFA060; } }
-:root[data-theme="dark"] .hcbox { --hc-lo: #9A2E04; --hc-hi: #FFA060; }
+/* hourly chart: dot columns (Cole 11-29, design note 1). The app's dots run the ONE orange (--data-lo at the foot,
+   --data-hi at the top, the same stops in both themes, note 4); the promo render keeps its own ramp. */
+.hcbox { --hc-lo: var(--data-lo); --hc-hi: var(--data-hi); }
+.hcbox.promo { --hc-lo: #FF9A4D; --hc-hi: #FF4D00; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .hcbox.promo { --hc-lo: #9A2E04; --hc-hi: #FFA060; } }
+:root[data-theme="dark"] .hcbox.promo { --hc-lo: #9A2E04; --hc-hi: #FFA060; }
 .hc-off { fill: var(--dot-off); }
-.hc-d.now { fill: var(--ember-500); }
+.hcbox.promo .hc-d.now { fill: var(--ember-500); }
 .hc-nowbg { fill: var(--ember-500); opacity: .07; }
 .hc-col.on .hc-d { filter: brightness(1.15); }
 .hc-svg.focus .hc-col:not(.on) .hc-d { opacity: .55; }
-.hc-last { fill: none; stroke: var(--ch-ghost); stroke-width: 1.2; stroke-dasharray: 3 3; opacity: .7; }
+.hc-last { fill: none; stroke: var(--ch-step); stroke-width: 1.6; stroke-dasharray: 5 3; stroke-linejoin: round; pointer-events: none; }
+.hcbox.promo .hc-last { stroke: var(--ch-ghost); stroke-width: 1.2; stroke-dasharray: 3 3; opacity: .7; }
 .hc-mer { fill: none; stroke: var(--data); stroke-width: 2.2; stroke-linecap: round; }
 .hc-merglow { fill: none; stroke: var(--ember-500); stroke-width: 6; opacity: calc(var(--glow-a) * .5); }
 .hc-merend { fill: var(--surface); stroke: var(--data); stroke-width: 2; }
@@ -124,10 +127,10 @@ h3.eb-title { font-size: 13.5px; font-weight: 500; color: var(--ink-2); }
 .hc-mk.go line { stroke: var(--ch-goal); } .hc-mk.go text { fill: var(--ch-goal); }
 .hc-mk.be line { stroke: var(--ch-be); } .hc-mk.be text { fill: var(--ch-be); }
 .hc-svg.no-mer .hc-merg, .hc-svg.no-mer .hc-mk, .hc-svg.no-mer .hc-m { display: none; }
-.hc-svg.no-last .hc-last, .hc-svg.no-last .hc-cb { display: none; }
-/* the app's hourly bars (Cole 11-29: dots only in the promo render): same ramp, a soft glow behind, the hour read lifts */
+.hc-svg.no-last .hc-last { display: none; }
+/* the hourly chart as bars (style: 'bars', Ads one day): the one gradient bar, the hour read lifts */
 .hc-hit { fill: transparent; }
-.hc-svg.focus .hc-col:not(.on) .hc-b, .hc-svg.focus .hc-col:not(.on) .hc-cb { opacity: .45; }
+.hc-svg.focus .hc-col:not(.on) .hc-b { opacity: .45; }
 .hc-svg.enter .hc-b { animation: hc-grow 460ms var(--ease-out) both; animation-delay: var(--d); transform-origin: bottom; transform-box: fill-box; }
 @keyframes hc-grow { from { transform: scaleY(0.02); } }
 .hc-svg.enter .hc-d { animation: hc-in 420ms var(--ease-out) both; animation-delay: var(--d); }
@@ -139,11 +142,12 @@ h3.eb-title { font-size: 13.5px; font-weight: 500; color: var(--ink-2); }
 :root[data-theme="light"] .hcbox.promo .hc-d { filter: drop-shadow(0 0 2px rgba(255,90,10,.45)); }
 
 .la-line { fill: none; stroke: var(--data); stroke-width: 2; stroke-linecap: round; }
+/* a soft fill only under a line that is a total (a running total): lineArea({ area: true }) */
 .la-area { fill: var(--ember-500); opacity: .08; }
 .la-ghost { fill: none; stroke: var(--ch-ghost); stroke-width: 1.4; stroke-dasharray: 4 4; }
 .la-end { fill: var(--ember-500); }
 .la-cur { stroke: var(--line-strong); opacity: 0; }
-.bc-svg.focus .bc-b:not(.on), .bc-svg.focus .bc-cb:not(.on) { opacity: .45; }
+.bc-svg.focus .bc-b:not(.on) { opacity: .45; }
 .spk { width: 100%; height: auto; display: block; overflow: visible; }
 .spk-goal { stroke: var(--ch-ghost); stroke-dasharray: 3 3; }
 .spk-gt { fill: var(--faint); font-size: 9.5px; }
@@ -259,8 +263,7 @@ h3.eb-title { font-size: 13.5px; font-weight: 500; color: var(--ink-2); }
 /* ---------- batch 1b: chart parts ---------- */
 .la-dot { fill: var(--surface); stroke: var(--data); stroke-width: 2; opacity: 0; pointer-events: none; }
 .bc-cmp { fill: none; stroke: var(--ch-ghost); stroke-width: 1.5; stroke-dasharray: 4 3; pointer-events: none; }
-.lg-sw.bar { background: var(--data); border-radius: var(--bar-r); }
-.lg-sw.cmpbar { background: var(--data-cmp); border-radius: var(--bar-r); width: 10px; height: 10px; }
+.lg-sw.bar { background: linear-gradient(180deg, var(--data-hi), var(--data-lo)); border-radius: var(--bar-r); }
 .spkw { border-radius: 6px; }
 .bul[tabindex] { outline: none; border-radius: 6px; } .bul[tabindex]:focus-visible { box-shadow: var(--focus); }
 
@@ -322,11 +325,15 @@ h3.eb-title { font-size: 13.5px; font-weight: 500; color: var(--ink-2); }
 @media (max-width: 767px) { .mstrip { display: none; } }
 
 /* ---------- the ONE bar (kit/bar.js, section rules 2 and 3) ----------
-   Flat fill, one radius (--bar-r), one gap (--bar-gap), the track is always 100%. Kinds: data (the headline
-   orange), part (light orange: the second part of a stack, a subtraction), cmp (muted gray: compare only), wait
-   (hatched: waiting / not enough data), miss (outline: missed, double counted, hidden), loss (data below $0). */
+   The ember fill (Cole 11-29, design notes 2 and 4): a soft vertical gradient from --data-hi (top) to --data-lo
+   (foot), the same stops in light and dark; rounded tops (--bar-r); one gap (--bar-gap); the track is always 100%.
+   Kinds: data (the orange), part (light orange: the second part of a stack, a subtraction), cmp (muted gray: the
+   video median benchmark only), wait (hatched: waiting / not enough data), miss (outline: missed, double counted,
+   hidden), loss (data below $0). The compare period is the dashed step line (.bk-step), never a bar (note 3). */
 .bk { box-shadow: none; filter: none; }
-svg .bk-data, svg .bk-loss { fill: var(--data); }
+svg .bk-data, svg .bk-loss { fill: url(#lx-bar-grad) var(--data); }
+.bk-g-hi { stop-color: var(--data-hi); } .bk-g-lo { stop-color: var(--data-lo); }
+.bk-step { fill: none; stroke: var(--ch-step); stroke-width: 1.6; stroke-dasharray: 5 3; stroke-linejoin: round; pointer-events: none; }
 svg .bk-part { fill: var(--data-2); }
 svg .bk-cmp { fill: var(--data-cmp); }
 svg .bk-wait { fill: url(#lx-bar-hatch) var(--data-2); }
@@ -335,7 +342,8 @@ svg .bk-miss { fill: none; stroke: var(--data); stroke-width: 1.5; }
 .bk-h { position: relative; display: block; height: var(--bk-h, 8px); border-radius: var(--bar-r); background: var(--data-track); }
 .bk-h > b { position: absolute; left: 0; top: 0; bottom: 0; display: block; border-radius: var(--bar-r); }
 .bk-h > .bk-tick { position: absolute; top: -2px; bottom: -2px; width: 2px; margin-left: -1px; background: var(--ink); border-radius: 1px; }
-b.bk-data, b.bk-loss, .bk-sw.bk-data, .bk-sw.bk-loss { background: var(--data); }
+.bk-h > .bk-prev { position: absolute; top: -3px; bottom: -3px; width: 0; margin-left: -0.75px; border-left: 1.6px dashed var(--ch-step); }
+b.bk-data, b.bk-loss, .bk-sw.bk-data, .bk-sw.bk-loss { background: linear-gradient(180deg, var(--data-hi), var(--data-lo)); }
 b.bk-part, .bk-sw.bk-part { background: var(--data-2); }
 b.bk-cmp, .bk-sw.bk-cmp { background: var(--data-cmp); }
 b.bk-wait, .bk-sw.bk-wait { background: repeating-linear-gradient(45deg, var(--data-2) 0 2.4px, transparent 2.4px 6px); box-shadow: inset 0 0 0 1px var(--data-2); }

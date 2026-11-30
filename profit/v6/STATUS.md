@@ -1,5 +1,50 @@
 # v6 status
 
+## 2026-11-29: Ember Night look (Cole's design notes, final)
+
+They replace the earlier "flat bars", "gray compare bars", "dots off" and "straight lines" decisions. Read only (GET
+through data.js read()); no new reads.
+- 1. Single day hero = DOT COLUMNS again: Home hero and the number panel's Store sales by hour, desktop and phone
+  (kit/ember.js hourlyChart default; grainChart('hour') draws it on a phone too, 420 wide). One dot from the ladder
+  (dotValue of the day's tallest hour), legend "Sat, Nov 28, 1 dot = $50". Home phone no longer has its own bar
+  chart. style: 'bars' draws gradient bars by hour (Ads one day, the panel's Ad spend row). Promo unchanged.
+- 2. Every other bar is the ember gradient with rounded tops (kit/bar.js + kit.css): SVG fill url(#lx-bar-grad), the
+  one gradient ensureBarDefs puts in the page (flat --data if it is missing, e.g. in a shared picture); HTML bars a CSS
+  gradient of the same stops. BAR.radius 4. Columns, horizontal bars, in-cell bars, ranked lists, stacks, the
+  histogram, charts.js bars and the gallery parts' fills.
+- 3. Compare period = ONE dashed step line over the bars (kit/bar.js stepMarkup): hero, Store sales (Home, Reports),
+  barsChart, the panel's day bars (any count, the 31-bar switch is gone), charts.js barChart, the hourly bars. No gray
+  compare bar anywhere (columnMarkup draws only the data column; .hc-cb, .bc-cb, .lg-sw.cmpbar, .bar-c removed).
+  barList's prev is a dashed tick on the row's track. Legends say "Dashed: <dates>"; the panel's notes and Home's
+  comments no longer say gray bars. Token --ch-step.
+- 4. One orange: --data #F26411, --data-hi #FF8A3D, --data-lo #EC5A0B are set once in the light block of tokens.css and
+  no dark block sets them, so bars, dots and the hero number match in light and dark (dark used to read brighter at
+  #FF7A1A). Only --glow-a differs. --brand-ink still changes by theme for small orange text.
+- 5. Lines are monotone cubics (new kit/curve.js monotonePath, the d3 curveMonotoneX rule): hourly Store MER, lineArea,
+  spark, straightLine, multiLine, charts.js lines and sparklines (now --data, not the old two-color gradient), Ads
+  daily chart and ad sheet lines, the gallery's lines. No area fill unless the line is a total (lineArea area: true:
+  Home's running total and the gallery's running sales vs plan; kit/metric.js sparkline area dropped).
+- Pages: #/design (bar section text, the hourly samples are dots, captions "dashed: ...") and #/gallery match.
+- Tests: tests/ember.mjs (new: dots on the single day hero for Home and the panel, desktop and phone; no gray compare
+  bars and one step path; identical gradient stops in both themes from tokens.css; every monotone control point and
+  sampled curve point inside the two points it joins; no area unless a total). bars, home, lastpass and tiletrend
+  updated to the new decisions. All 22 test files pass.
+
+Verified on real data (one brand): Yesterday, 7 days, 90 days on Home; the panel on one day; the weekly report; Ads
+Meta on sample (the real 7-day campaign read is cut by the proxy); #/design and #/gallery; dark and light, 1440 and
+390; no page errors beyond the proxy's known 502s; no sideways scroll. Screens: screens/v6/ember/ (home-1440-dark,
+home-1440-light, home-7d-1440-dark, home-7d-1440-light, home-390-dark, metric-1440-dark, metric-390-dark,
+ads-meta-7d-1440-dark, reports-week-1440-light, reports-week-1440-dark).
+
+Still open:
+- The gallery parts (pages/gallery/parts.js, parts2.js) and Reports' old .rpc-bar styles draw their own rects: they
+  get the gradient by CSS class but keep their own corners (not barRect). Move them onto barRect when they go to kit.
+- Tile trends that are running totals (Home sales and spend by hour) draw without a fill; the rule allows a soft fill
+  there. Cole to say if he wants it.
+- A part week or month bar stays flat --data-2 (it is the "part" kind, not the orange), and --data-2 still differs by
+  theme.
+- A bar shared as a PNG or PDF falls back to flat --data (the page's gradient def is outside the captured node).
+
 ## 2026-11-29: Chart decisions, last fix pass
 
 Fixed (read only, GET through data.js read()):

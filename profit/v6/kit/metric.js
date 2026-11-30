@@ -25,7 +25,7 @@ const foot = m => [m.window && m.window.label, m.asOf && relativeTime(m.asOf)].f
 function fluidSpark(values, { goal, height }) {
   const box = h('div', { class: 'fspark', style: { height: height + 'px' } });
   let w = 0;
-  const paint = () => { const nw = Math.round(box.clientWidth); if (!nw || nw === w) return; w = nw; swap(box, sparkline(values, { goal, width: nw, height, area: true })); };
+  const paint = () => { const nw = Math.round(box.clientWidth); if (!nw || nw === w) return; w = nw; swap(box, sparkline(values, { goal, width: nw, height })); };
   typeof ResizeObserver === 'function' ? new ResizeObserver(paint).observe(box) : setTimeout(paint);
   return box;
 }
@@ -203,7 +203,7 @@ export function metricSheet(m, { loadSeries, loadBreakdown, loadOrders, onClose,
       h('div', null, h('span', { class: 'ms-k' }, m.window ? m.window.dates : 'Now'), h('b', { class: 'num' }, valueText(m.value, m.format, { cur: m.currency }))),
       cmpKind !== 'none' && h('div', { class: 'ms-then' }, h('span', { class: 'ms-k' }, m.compare && m.compare.window ? m.compare.window.dates : 'Compare'), h('b', { class: 'num muted' }, valueText(cmpValue(), m.format, { cur: m.currency })))),
     barChart({ series, compareSeries: cmpKind !== 'none' ? compareSeries : null, format: m.format, goal: dayGoal(m, series), height: 220, name: m.label, compareName: cmpName(cmpKind, m.window) }),
-    legend([{ label: m.label, kind: 'brand' }, cmpKind !== 'none' && { label: cmpName(cmpKind, m.window), kind: 'cmp' }, dayGoal(m, series) && { label: dayGoal(m, series).name, kind: 'goal' }].filter(Boolean)));
+    legend([{ label: m.label, kind: 'brand' }, cmpKind !== 'none' && { label: 'Dashed: ' + cmpName(cmpKind, m.window), kind: 'cmp' }, dayGoal(m, series) && { label: dayGoal(m, series).name, kind: 'goal' }].filter(Boolean)));
   const cmpTab = () => {
     if (cmpKind === 'none' || !compareSeries) return h('div', null, lineChart({ series, format: m.format, goal: dayGoal(m, series), height: 220, name: m.label }), h('p', { class: 'muted ms-hint' }, 'Pick Previous period or Previous year above to lay the two periods over each other.'));
     const rows = series.map((p, i) => { const then = compareSeries[i] ? compareSeries[i].value : null; return { p, now: p.value, then, ch: ok(p.value) && ok(then) && then !== 0 ? (p.value - then) / Math.abs(then) : null }; });

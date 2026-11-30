@@ -1,6 +1,6 @@
 /* Ads page: "Spend and sales by day" (chart decision, 2026-11-29). Local to the page until the kit takes it.
-   ONE chart on one dollar axis: spend as flat orange bars (the kit's one bar, kit/bar.js), attributed sales as a 2px
-   line, the previous period as the only muted series (a dashed gray line). Under it a thin ROAS by day strip with
+   ONE chart on one dollar axis: spend as the kit's one gradient bar (kit/bar.js), attributed sales as a 2px monotone
+   line (kit/curve.js), the previous period's sales as the only muted series (a dashed line). Under it a thin ROAS by day strip with
    the goal as a dashed line. Today's bar is hatched (waiting, the day is not over). No needed line, no gap fills.
    One tab stop; Left and Right read each day. Numbers come from the metrics layer series; nothing is worked out here. */
 
@@ -9,6 +9,7 @@ import { fmtValue } from '../../fmt.js';
 import { numText } from '../../kit/number.js';
 import { barRect, barSwatch } from '../../kit/bar.js';
 import { niceStep, pointName } from '../../kit/ember.js';
+import { monotonePath } from '../../kit/curve.js';
 import { bucketLabel, bucketTick } from '../../kit/grain.js';
 
 const r1 = n => Math.round(n * 10) / 10;
@@ -47,14 +48,14 @@ export function dailyChart(o = {}) {
   for (let v = step; v < hi; v += step) { const y = r1(Y(v)); s += `<line class="ch-gl" x1="${padL}" x2="${W - padR}" y1="${y}" y2="${y}"/><text class="ch-ax" x="${padL - 6}" y="${y + 3.5}" text-anchor="end">${esc(money(v, true))}</text>`; }
   s += `<line class="ch-base" x1="${padL}" x2="${W - padR}" y1="${top + H1 + 0.5}" y2="${top + H1 + 0.5}"/>`;
   if (hl != null) s += `<rect class="adc-pick" x="${r1(X(hl) - slot / 2)}" y="${top}" width="${r1(slot)}" height="${r1(H1 + gap + H2)}" rx="4"/>`;
-  /* spend: the one bar, flat orange; today's is hatched (waiting) */
+  /* spend: the one gradient bar; today's is hatched (waiting) */
   D.forEach((d, i) => {
     if (d.spend == null || d.spend <= 0) return;
     const y = Y(d.spend), part = o.partial && i === n - 1;
     s += barRect(X(i) - bw / 2, y, bw, top + H1 - y, { kind: part ? 'wait' : 'data', cls: 'adc-bar', attrs: `data-i="${i}"`, round: 'top' });
   });
   /* the previous period (the one muted series), then sales */
-  const line = key => { const pts = D.map((d, i) => (d[key] == null ? null : [X(i), Y(d[key])])).filter(Boolean); return pts.map((p, i) => (i ? 'L' : 'M') + r1(p[0]) + ',' + r1(p[1])).join(' '); };
+  const line = key => monotonePath(D.map((d, i) => (d[key] == null ? null : [X(i), Y(d[key])])).filter(Boolean));
   if (D.some(d => d.compareSales != null)) s += `<path class="la-ghost adc-cmp" d="${line('compareSales')}"/>`;
   const sl = line('sales');
   if (sl) s += `<path class="adc-sales" d="${sl}"/>`;
@@ -67,7 +68,7 @@ export function dailyChart(o = {}) {
     if (goal != null) { const y = r1(R(goal)), gl = goalWords(o.goalLabel, goal), tw = Math.round(gl.length * 6.2) + 8;
       s += `<g class="hc-mk go adc-goal"><line x1="${padL}" x2="${W - padR}" y1="${y}" y2="${y}"/><rect class="adc-knock" x="${r1(W - padR - tw)}" y="${r1(y - 16)}" width="${tw}" height="13" rx="3"/><text x="${W - padR - 4}" y="${y - 5}" text-anchor="end">${esc(gl)}</text></g>`; }
     const rp = D.map((d, i) => (d.roas == null ? null : [X(i), R(d.roas)]));
-    let rd = ''; rp.forEach(p => { if (!p) return; rd += (rd ? ' L' : 'M') + r1(p[0]) + ',' + r1(p[1]); });
+    const rd = monotonePath(rp.filter(Boolean));
     if (rd) s += `<path class="adc-roas" d="${rd}"/>`;
     rp.forEach(p => { if (p) s += `<circle class="adc-rdot" cx="${r1(p[0])}" cy="${r1(p[1])}" r="2.2"/>`; });
     s += `<text class="ch-ax" x="${padL - 6}" y="${r1(y2 + H2) + 3}" text-anchor="end">0.00x</text>`;
@@ -109,7 +110,7 @@ export function dailyChart(o = {}) {
   });
   const lg = (sw, t) => h('span', { class: 'lg-i' }, sw, h('span', null, t));
   const legend = h('div', { class: 'ch-legend' }, lg(barSwatch('data'), 'Ad spend'), lg(h('i', { class: 'lg-sw line adc-sw-sales', 'aria-hidden': 'true' }), o.salesLabel || 'Sales'),
-    D.some(d => d.compareSales != null) ? lg(h('i', { class: 'lg-sw step', 'aria-hidden': 'true' }), o.compareLabel || 'Previous period') : null,
+    D.some(d => d.compareSales != null) ? lg(h('i', { class: 'lg-sw step', 'aria-hidden': 'true' }), 'Dashed: ' + (o.compareLabel || 'Previous period')) : null,
     o.partial ? lg(barSwatch('wait'), 'Today so far') : null,
     strip && goal != null ? lg(h('i', { class: 'lg-sw goal', 'aria-hidden': 'true' }), goalWords(o.goalLabel, goal)) : null);
   return h('div', { class: 'adcbox' }, legend, wrap);

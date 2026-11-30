@@ -1,5 +1,6 @@
-// node tests/lastpass.mjs (from profit/v6). The chart decisions' last fix pass: each month's own plan, straight lines,
-// the 3-day result windows, the phone keeps the Store MER line, and Ads tiles on one day draw a line only by the hour.
+// node tests/lastpass.mjs (from profit/v6). The chart decisions' last fix pass: each month's own plan, monotone lines
+// (Cole 11-29 design note 5 replaced the straight lines), the 3-day result windows, the phone hero is the same dot
+// chart with the Store MER line, and Ads tiles on one day draw a line only by the hour.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -23,14 +24,14 @@ await ok('Month pace: a past month prints its own plan, never the current month'
   assert.ok(/goals_json/.test(src) && /planForMonth\(rec\.goals_json, ym\)/.test(src), 'the brand record answers for any month');
 });
 
-await ok('lines are straight point to point outside the promo render', () => {
+await ok('lines are monotone curves outside the promo render (design note 5)', () => {
   const day = Array.from({ length: 24 }, (_, i) => 100 + i * 30);
   const m = hourlyMarkup({ hours: day, mer: day.map((v, i) => (i < 4 ? null : 2 + Math.sin(i) / 3)), goal: 2.5 });
   const d = (m.svg.match(/class="hc-mer" d="([^"]+)"/) || [])[1];
-  assert.ok(d && !/C/.test(d) && /L/.test(d), 'the hourly MER line has no curves');
+  assert.ok(d && /C/.test(d), 'the hourly MER line is a monotone curve');
+  assert.match(read('kit/ember.js'), /const linePath = pts => monotonePath\(pts\)/, 'every app line goes through kit/curve.js');
   const promo = hourlyMarkup({ hours: day, mer: day.map(() => 2.4), promo: true });
   assert.match((promo.svg.match(/class="hc-mer" d="([^"]+)"/) || [])[1] || '', /C/, 'the promo render keeps its curve');
-  assert.ok(!/smooth\(pts, 0\.16\)[^]*C\$\{/.test(read('kit/ember.js').split('function curvePath')[0]), 'no curve outside curvePath');
   assert.equal(typeof lineArea, 'function');
 });
 
@@ -43,7 +44,7 @@ await ok('the 3-day result compares 3 whole days before with up to 3 whole days 
 });
 
 await ok('the phone hero keeps the Store MER line on one day', () => {
-  assert.ok(/phone && o\.mer && o\.showMer !== false\) return grainChart\(\{ grain: 'hour', phone: false/.test(read('pages/home/index.js')));
+  assert.ok(/if \(phone\) return grainChart\(\{ grain: 'hour', phone: false, hours: hrs[^\n]*\.\.\.o, width: 420/.test(read('pages/home/index.js')), 'the phone draws the desktop hourly chart, with its lines, at phone width');
 });
 
 await ok('Ads tiles on one day: no 7-day fallback, a line only by the hour', () => {

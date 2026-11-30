@@ -224,8 +224,8 @@ function frozenLine(d, ctx, moved) {
   if (!d.useFrozen) return h('p', { class: 'rp-chip-model' }, ic('info'), h('span', null, `Viewing ${modelLabel(ctx.attribution, 'meta')}: live numbers. The report as sent uses ${modelLabel(FROZEN_MODEL, 'meta')}.`));
   return h('p', { class: 'rp-frz muted' }, ic('lock'), h('span', null, 'Frozen as sent.', moved != null ? ` Live now: ${whole(moved)} (late attribution or refunds).` : ''));
 }
-/* Store sales: the Home component (kit grainChart, one flat orange bar per day, the same days of the previous
-   period as the gray bar behind). A week or a month is drawn by day (the grain rule). */
+/* Store sales: the Home component (kit grainChart, one gradient bar per day, the same days of the previous
+   period as ONE dashed step line over the bars). A week or a month is drawn by day (the grain rule). */
 function salesBars(d) {
   const s = d.store;
   if (!s.series || s.series.length < 2) return null;

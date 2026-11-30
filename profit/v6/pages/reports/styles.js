@@ -98,7 +98,7 @@ export const CSS = `
 .rpb-lb { position: absolute; white-space: nowrap; font-size: 11px; line-height: 14px; font-weight: 600; font-variant-numeric: tabular-nums; }
 .rpb-lb.go { color: var(--ch-goal); } .rpb-lb.be { color: var(--ch-be); }
 .rpb-tr { position: relative; height: 8px; border-radius: 4px; background: var(--surface-3); margin: 5px 0; }
-.rpb-fill { position: absolute; left: 0; top: 0; bottom: 0; border-radius: var(--bar-r); background: var(--data); }
+.rpb-fill { position: absolute; left: 0; top: 0; bottom: 0; border-radius: var(--bar-r); background: linear-gradient(180deg, var(--data-hi), var(--data-lo)); }
 .rpb-end { position: absolute; top: 50%; width: 11px; height: 11px; margin: -5.5px 0 0 -5.5px; border-radius: 50%; background: var(--surface); box-shadow: inset 0 0 0 2.5px var(--ember-500); }
 .rpb-tk { position: absolute; top: -5px; bottom: -5px; width: 1.5px; margin-left: -0.75px; }
 .rpb-tk.go { background: var(--ch-goal); } .rpb-tk.be { background: var(--ch-be); }
@@ -124,8 +124,8 @@ export const CSS = `
 .rpc-base { stroke: var(--line-strong); stroke-width: 1; }
 .rpc-ax { fill: var(--muted); font-size: 11px; font-family: var(--sans); font-variant-numeric: tabular-nums; }
 .rpc-ax.now { fill: var(--ink-2); font-weight: 600; }
-.rpc-bar { fill: var(--data); }
-.rpc-bar.lit, .rpc-bar.on { fill: var(--data); }
+.rpc-bar { fill: url(#lx-bar-grad) var(--data); }
+.rpc-bar.lit, .rpc-bar.on { fill: url(#lx-bar-grad) var(--data); }
 .rpc-step { fill: none; stroke: var(--ink-2); stroke-width: 1.5; }
 .rpc-ghost { fill: none; stroke: var(--ch-ghost); stroke-width: 1.5; stroke-dasharray: 3 3; }
 .rpc-mk circle { fill: var(--ink-2); }
