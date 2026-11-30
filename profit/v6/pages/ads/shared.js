@@ -1,13 +1,14 @@
 /* Ads page: parts every platform tab shares (the tile row, the source chip, health line, page address, the empty
    platform state). */
-import { h, svgNode, tooltip, ic, numText, grainChart, dayTag, pointName, skeleton, swap, lastLoadedChart, kpiTile, changeChip } from '../../kit.js';
+import { srcIcon, h, svgNode, tooltip, ic, numText, grainChart, dayTag, pointName, skeleton, swap, lastLoadedChart, kpiTile, changeChip } from '../../kit.js';
 import { dayHours } from '../../metrics.js';
-import { block, notConnected } from '../../kit.js';
+import { block, notConnected, missingText, clientView } from '../../kit.js';
 import { fmtValue, relativeTime, NONE } from '../../fmt.js';
 import { sourceLogo } from '../../icons.js';
 import { pageQuery, parsePageQuery } from './model.js';
 
-export const logo = (id, size = 13) => (id ? svgNode(sourceLogo(id, size)) : null);
+/* the source icon (kit.js srcIcon): focusable, with its where-from tooltip */
+export const logo = (id, size = 13, key) => (id ? srcIcon(id, { size, key }) : null);
 /** The one number rule for every number the page prints (kit numText): $10,714 / $35.12 / 2.69x. */
 export const fmtv = (v, k, cur) => (v == null ? NONE : k === 'freq' ? (+v).toFixed(2) : numText(v, k || 'count', { cur }));
 export const nt = fmtv;
@@ -73,6 +74,9 @@ export const goalUnder = (g, format, cur) => (g == null ? null : 'Goal ' + numTe
 /** items: [{ label, value, tone: 'ok'|'bad'|'unread', icon }]. Problems first; every check not read or not connected
     yet folds into ONE chip, "N checks not read yet", on desktop and phone alike; hover or focus lists them. */
 export function healthLine(items, right) {
+  /* a check no read serves yet ("not connected yet") is team only and says so plainly (kit/blocks.js missingText) */
+  items = items.filter(i => !(i.value && /not connected yet/i.test(i.value) && clientView()))
+    .map(i => (i.value && /^not connected yet$/i.test(i.value) ? { ...i, value: missingText('not connected yet').text.replace(/\.$/, '').toLowerCase() } : i));
   const order = items.slice().sort((a, b) => (a.tone === 'bad' ? -1 : 0) - (b.tone === 'bad' ? -1 : 0));
   const unread = order.filter(i => i.tone === 'unread');
   const shown = order.filter(i => i.tone !== 'unread');

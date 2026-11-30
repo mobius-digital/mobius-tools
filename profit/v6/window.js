@@ -117,3 +117,21 @@ export function compareWindow(win, kind) {
   }
   return null;
 }
+
+/** The hero's arrows on a range of 2+ days (Cole 11-30, fix 2): step the WHOLE range one length back (dir -1) or on
+    (dir +1), e.g. Last 7 days -> the 7 days before it. A step on never runs past yesterday (a closed range stays
+    closed). When the stepped dates are a preset's dates again ("Last 7 days"), the preset comes back, so the label
+    and the default view return. Pure. -> { preset, from, to } for setChoice, or null when there is no step. */
+export function stepRange(win, dir, today) {
+  if (!win || !win.from || !win.to || !(dir === 1 || dir === -1)) return null;
+  const days = daysBetween(win.from, win.to);
+  if (days < 2) return null;
+  const yest = addDays(today, -1);
+  const from = addDays(win.from, dir * days), to = addDays(win.to, dir * days);
+  if (dir === 1 && to > yest) return null;
+  for (const p of ['7d', '14d', '30d', '90d']) {
+    const n = parseInt(p, 10);
+    if (to === yest && n === days && from === addDays(yest, -(n - 1))) return { preset: p, from: null, to: null };
+  }
+  return { preset: 'custom', from, to };
+}

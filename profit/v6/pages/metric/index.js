@@ -10,7 +10,7 @@
      #/brand/<slug>/home?panel=store_mer&sview=comparison&scmp=year                    (a shared link)
    Importing this module once (app.js) is what makes the event and the address open it on every page. */
 
-import { h, ic, svgNode, addStyles, toast, tooltip, select, lineArea, grainChart, dayTag, bigNumber, grainToggle, grainLabel, bucketLabel, bucketTick, breakdownPicker, attributionPicker, shareButton, openPanel, panelOpen, queryNow } from '../../kit.js';
+import { srcIcon, h, ic, svgNode, addStyles, toast, tooltip, select, lineArea, grainChart, dayTag, bigNumber, grainToggle, grainLabel, bucketLabel, bucketTick, breakdownPicker, attributionPicker, shareButton, openPanel, panelOpen, queryNow } from '../../kit.js';
 import * as M from '../../metrics.js';
 import { callsFor } from '../../calls.js';
 import { modeFor } from '../../modes.js';
@@ -32,7 +32,9 @@ import { infoFor, isMetricKey, tabsFor, compareOptions, okCompare, goodFlag, goa
   flattenTo, DEPTH, orderStrip, daysToOrder, csvOf, readPanelQuery, writePanelQuery, PLATFORM_NAME, signedSum, plainNote, gapRow, gapSummary, roundTol,
   fmtSigned, ratioSeries, wholeOf, thinSample, holder, goalHref, dateWithYear, showNum, bucketKind, panelGrain, grainRows, partsMatch, changesByBucket, ratioText, minusSign, winText, failedPlatforms } from './logic.js';
 
-const logo = (id, size = 14) => (id ? svgNode(sourceLogo(id, size)) : null);
+/* the source icon (kit.js srcIcon): an id or a Source; focusable, its tooltip says where the number comes from and how
+   it is worked out (key: the catalog metric for its formula) */
+const logo = (s, size = 14, key) => (s ? srcIcon(s, { size, key }) : null);
 /* one day, today, by the hour: sales and spend draw their own hours; MER draws its two parts stacked */
 const HOURLY = new Set(['store_sales', 'store_mer', 'ad_spend']);
 /** The width the charts are drawn at: the view's own width, so SVG labels keep their size on a phone. */
@@ -189,13 +191,23 @@ function errorBox(text, e) {
   return h('div', { class: 'mx-err', role: 'alert' }, h('p', null, text), e && e.message ? h('small', null, plainNote(e.message)) : null, retry);
 }
 
+/** The Triple Whale vs platforms spend gap (metrics.js spendGap): an info icon whose hover and focus tip says the
+    gap and its plain cause, only when the gap is over 5% (Cole 11-30, fix 7). Never a visible line. */
+function gapIcon(m) {
+  const g = m && m.gap;
+  if (!g || !g.show || !g.note) return null;
+  const el = h('span', { class: 'mx-gapi', tabindex: '0', role: 'img', 'aria-label': 'Spend check: ' + g.note }, ic('info'));
+  tooltip(el, () => [h('b', null, 'Spend check'), h('span', { class: 'tip-m' }, g.note)]);
+  return el;
+}
+
 function header(m) {
   const f = m.format, cur = m.currency;
   const F = v => showNum(v, f, { cur });
   const def = m.definition && (m.definition.formula || m.definition.text);
   const hd = h('div', { class: 'mx-hd' });
   const isFormula = m.breakdown && m.breakdown.kind === 'formula';
-  hd.append(h('div', { class: 'mx-def' }, isFormula ? null : logo(m.source && m.source.id), h('span', null, (isFormula ? [def] : [m.source && m.source.name, def]).filter(Boolean).join(' · '))));
+  hd.append(h('div', { class: 'mx-def' }, isFormula ? null : logo(m.source, 14, m.key), gapIcon(m), h('span', null, (isFormula ? [def] : [m.source && m.source.name, def]).filter(Boolean).join(' · '))));
   const c = m.compare;
   const today = S.win.preset === 'today';
   const short = S.short && S.short.length ? S.short : null;
@@ -238,7 +250,7 @@ function header(m) {
     const fr = h('div', { class: 'mx-frac', role: 'group', 'aria-label': 'How it is worked out' });
     m.breakdown.rows.forEach((r, i) => {
       if (i) fr.append(h('span', { class: 'mx-op', 'aria-hidden': 'true' }, r.op === '÷' ? '/' : r.op || '/'));
-      const inner = [logo(r.source && r.source.id, 12), h('span', null, r.label), short && spendBuilt(r.id) ? h('b', { class: 'mx-inc-t' }, 'Incomplete') : h('b', null, showNum(r.value, r.format, { cur }))];
+      const inner = [logo(r.source, 12, r.id), h('span', null, r.label), short && spendBuilt(r.id) ? h('b', { class: 'mx-inc-t' }, 'Incomplete') : h('b', null, showNum(r.value, r.format, { cur }))];
       if (isMetricKey(r.id)) { const b = h('button', { type: 'button', class: 'mx-part', 'aria-label': 'Open ' + r.label }, ...inner); b.addEventListener('click', () => openMetric(r.id, { brand: S.brand, win: S.win, compare: S.cmp, model: S.model })); fr.append(b); }
       else fr.append(h('span', { class: 'mx-part' }, ...inner));
     });
@@ -353,8 +365,8 @@ async function viewBars(m) {
   const toggle = () => { const t = grainToggle({ info: g, onChange: v => { S.grain = v; setView('bars'); } }); if (t) t.classList.add('no-export', 'mx-grain'); return t; };
   /* one day (today or a closed day): by the hour, from the hourly read (metrics.dayHours), with the compare day's
      same hours as a dashed step line and, for store MER, Store MER so far, rebased to the day's Store MER. The
-     Store sales (or Ad spend) row is the hero's dot columns (Cole 11-29, design note 1); the spend row under it is
-     the one gradient bar. */
+     Store sales (or Ad spend) row is the hero's gradient bars by hour (Cole 11-30, fix 1); the spend row under it
+     is the same bar. */
   if (g.grain === 'hour') {
     const day = S.win.to;
     const cd = S.cmp && S.cmp !== 'none' ? M.compareDay(day, S.cmp) : null;
@@ -439,7 +451,7 @@ async function viewBars(m) {
     ms.forEach((pm, i) => {
       if (!pm || !pm.series || !pm.series.length || !same[i]) return;
       const pr = byB ? grainRows({ grain, kind: 'sum', series: pm.series, from: S.win.from, to: S.win.to }).rows : pm.series;
-      rows.push(h('div', { class: 'mx-prow' }, h('div', { class: 'pl' }, h('span', null, logo(pm.source && pm.source.id, 12), pm.label), h('b', null, showNum(pm.value, pm.format, { cur: m.currency }))),
+      rows.push(h('div', { class: 'mx-prow' }, h('div', { class: 'pl' }, h('span', null, logo(pm.source, 12, pm.key), pm.label), h('b', null, showNum(pm.value, pm.format, { cur: m.currency }))),
         dayBars({ series: pr, format: pm.format, small: true, height: 52, labels: true, title: pm.label + ' ' + gName, unit: byB ? grain : 'day', width: W < 480 ? W : Math.max(200, W - 160), ...(byB ? { tick: p => bucketTick(p, grain), tipLabel: nameOf, noWeekend: true } : {}) })));
     });
     if (rows.length) out.push(h('div', { class: 'mx-sec' }, h('div', { class: 'mx-h3' }, 'The parts, ' + gName), h('div', { class: 'mx-parts' }, rows)));
@@ -778,7 +790,7 @@ function footer(foot, m) {
 /* Where each number came from: a ratio names each part's own source (credited sales: Triple Whale; spend: the
    platform), anything else its one source. */
 function sourceBits(m) {
-  const one = (srcObj, label) => h('span', { class: 'who' }, logo(srcObj && srcObj.id, 14), label ? h('span', null, label + ':') : null, h('b', null, (srcObj && srcObj.name) || 'Source not given'), srcObj && srcObj.note ? h('span', { style: { color: 'var(--muted)' } }, srcObj.note) : null);
+  const one = (srcObj, label) => h('span', { class: 'who' }, logo(srcObj, 14), label ? h('span', null, label + ':') : null, h('b', null, (srcObj && srcObj.name) || 'Source not given'), srcObj && srcObj.note ? h('span', { style: { color: 'var(--muted)' } }, srcObj.note) : null);
   if (m.breakdown && m.breakdown.kind === 'formula') return m.breakdown.rows.map(r => one(r.source, r.label));
   return [one(m.source)];
 }

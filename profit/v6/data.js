@@ -1,6 +1,11 @@
 /* Reading data. v6 is READ ONLY against the live workers.
      read()        the only network door: a GET to a worker with the stored session token. There is no method
                    option; passing method or body throws. Sample mode answers from fixtures and calls nothing.
+                   Every real read goes through the session cache (kit/cache.js): a kept answer comes back at once
+                   and is read again behind when older than maxAge; a changed answer fires one lx:fresh (the router
+                   draws again). Errors are never kept.
+     readRec()     the same, with { data, asOf, cached } (reads.js load()).
+     prefetch()    read ahead, when the browser is idle, the reads the page on screen made, moved to other windows.
      cached()      paint from the last saved copy at once, refresh behind (IndexedDB 'lx6', memory fallback)
      fixture()     a sample file under pages/_sample/
      settingNow / saveSetting   this person's own settings, in this browser only (lx6_set|<email>)
@@ -9,6 +14,7 @@
 
 import { workers, token, SAMPLE, LS6 } from './config.js';
 import { tryEngine } from './engine.js';
+import { createCache, prefetchPlan, runIdle } from './kit/cache.js';
 
 export { SAMPLE };
 const hasWin = typeof window !== 'undefined';
@@ -251,19 +257,19 @@ async function sampleRead(path, worker) {
   return sampleAnswer(path, worker);
 }
 
-/** The one network door. GET only. */
-export async function read(path, opts = {}) {
-  if (opts && typeof opts === 'object' && ('method' in opts || 'body' in opts)) throw new ApiError('v6 is read only', 0);
-  const { worker = 'profit', signal } = opts || {};
+const which = worker => (worker === 'ah' ? 'ah' : worker === 'engine' ? 'engine' : 'profit');
+const refuse = opts => { if (opts && typeof opts === 'object' && ('method' in opts || 'body' in opts)) throw new ApiError('v6 is read only', 0); };
+/** One GET over the network (or the test reader, or the sample world). Never cached here. */
+async function netRead(path, worker, signal) {
   if (READER) return READER(path, { worker });
   if (SAMPLE) return sampleRead(path, worker);
-  const which = worker === 'ah' ? 'ah' : worker === 'engine' ? 'engine' : 'profit';
+  const w = which(worker);
   const init = { signal, headers: { Authorization: 'Bearer ' + token() } };
-  if (which !== 'engine') {
-    const eng = await tryEngine(which, path, init);
+  if (w !== 'engine') {
+    const eng = await tryEngine(w, path, init);
     if (eng && eng.ok) return eng.json;
   }
-  const res = await fetch(workers()[which] + path, init);
+  const res = await fetch(workers()[w] + path, init);
   const j = await res.json().catch(() => ({}));
   if (!res.ok) {
     if (res.status === 401 && hasWin) window.dispatchEvent(new CustomEvent('lx:unauthorized'));
@@ -271,6 +277,71 @@ export async function read(path, opts = {}) {
   }
   return j;
 }
+
+/* ---------- the session cache (kit/cache.js) ---------- */
+const CACHE = createCache({ storage: hasWin ? undefined : null });
+const MAX_STALE = 6 * 3600e3;            // a kept answer older than this is not shown: the page waits for a new one
+const cacheKey = (path, worker) => (isSample() ? 'sample' : USER) + '|' + which(worker) + '|' + path;
+/* the reads asked for lately (cache hits included): what prefetch() moves to other windows */
+const RECENT = [];
+const remember = (path, worker) => { RECENT.push({ worker: which(worker), path, t: Date.now() }); if (RECENT.length > 400) RECENT.splice(0, RECENT.length - 400); };
+/** The reads asked for since a time (ms). */
+export const recentReads = (since = 0) => RECENT.filter(r => r.t >= since);
+/* a newer answer than the one a page drew from: one lx:fresh per burst; the router draws again */
+let freshTimer = null;
+const freshAnswer = () => {
+  if (!hasWin || freshTimer) return;
+  freshTimer = setTimeout(() => { freshTimer = null; try { window.dispatchEvent(new CustomEvent('lx:fresh')); } catch {} }, 250);
+};
+
+/** The one network door. GET only. -> the answer. A real read is kept for the session (see readRec); a test
+    reader or the sample world answers directly. opts: { worker, signal, maxAge, fresh } */
+export async function read(path, opts = {}) {
+  refuse(opts);
+  if (isSample()) return netRead(path, (opts && opts.worker) || 'profit', opts && opts.signal);
+  return (await readRec(path, opts)).data;
+}
+
+/** read() with what the screen needs to say how old it is. -> { data, asOf, cached }
+    maxAge: older than this, the kept answer still comes back at once and is read again behind (default 30s)
+    fresh:  wait for a new answer (a retry, a forced refresh). Sample mode keeps answers in memory only. */
+export async function readRec(path, opts = {}) {
+  refuse(opts);
+  const { worker = 'profit', signal, maxAge = 30e3, fresh = false } = opts || {};
+  remember(path, worker);
+  const sample = isSample();
+  const rec = await CACHE.get(cacheKey(path, worker), async () => {
+    const data = await netRead(path, worker, signal);
+    if (!sample) putSaved('r|' + which(worker) + '|' + path, data).catch(() => {});
+    return data;
+  }, {
+    maxAge, maxStale: MAX_STALE, wait: fresh, persist: !sample, onChange: freshAnswer,
+    /* nothing kept this session: the IndexedDB copy from an earlier visit paints first */
+    seed: sample ? null : () => getSaved('r|' + which(worker) + '|' + path),
+  });
+  return { data: rec.data, asOf: rec.asOf, cached: rec.cached };
+}
+
+/** Read ahead (Cole 11-30): the reads the page on screen made since `since`, moved to other windows (kit/cache.js
+    prefetchPlan), two at a time when the browser is idle, GET only, never in sample mode. Skips what is already
+    kept and fresh. signal: abort (the brand changed). -> Promise<{ planned, done, failed, skipped }> */
+export async function prefetch({ brandId, cur, targets, since = 0, signal = null, concurrency = 2, maxAgeFor = () => 5 * 60e3 } = {}) {
+  if (isSample()) return { planned: 0, done: 0, failed: 0, skipped: 0 };
+  const plan = prefetchPlan({ recent: recentReads(since), brandId, cur, targets });
+  const jobs = plan.map(p => async sig => {
+    const key = cacheKey(p.path, p.worker);
+    if (CACHE.fresh(key, maxAgeFor(p.target))) return 'skip';
+    await CACHE.fetchInto(key, async () => {
+      const data = await netRead(p.path, p.worker, sig);
+      putSaved('r|' + p.worker + '|' + p.path, data).catch(() => {});
+      return data;
+    });
+  });
+  const stats = await runIdle(jobs, { concurrency, signal });
+  return { planned: plan.length, ...stats };
+}
+/** Reads on the way right now (prefetch waits for the page's own reads to finish). */
+export const readsInFlight = () => CACHE.inflightCount();
 
 /* ---------- the saved copy ---------- */
 let dbp = null;
@@ -320,9 +391,9 @@ export async function putSaved(key, data) {
   return rec;
 }
 /** Wipe every saved copy (sign out). */
-export async function wipeSaved() { MEM.clear(); await idb('readwrite', s => s.clear()); }
+export async function wipeSaved() { MEM.clear(); CACHE.clear(); await idb('readwrite', s => s.clear()); }
 /** Forget the memory copies (tests, and a hard refresh). */
-export function resetCache() { MEM.clear(); INFLIGHT.clear(); }
+export function resetCache() { MEM.clear(); INFLIGHT.clear(); CACHE.clear(); RECENT.length = 0; }
 
 const INFLIGHT = new Map();
 /** Stale while revalidate, the same contract as v5:

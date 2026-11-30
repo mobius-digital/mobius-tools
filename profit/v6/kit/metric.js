@@ -2,7 +2,7 @@
    A card takes one Metric and prints what it holds: value, source, window, as-of, compare, goal, state.
    Nothing is worked out here except the share of a breakdown row's bar and a row's change in the sheet's table. */
 
-import { swap, h, ic, svgNode, put, delta, sourceBadge, sourceLine, tooltip, tabs, segmented, iconButton, button, nextId, valueText, modelName, metricModel } from '../kit.js';
+import { srcIcon, swap, h, ic, svgNode, put, delta, sourceBadge, sourceLine, tooltip, tabs, segmented, iconButton, button, nextId, valueText, modelName, metricModel } from '../kit.js';
 import { sheet, popover } from './overlay.js';
 import { sparkline, barChart, lineChart, stackedBar, legend, pointLabel } from './charts.js';
 import { skeleton, empty, errorState } from './states.js';
@@ -12,7 +12,8 @@ import { fmtValue, money, num, pct, relativeTime, NONE } from '../fmt.js';
 import { CATALOG } from '../defs.js';
 
 const ok = v => v != null && isFinite(v);
-const logo = (src, size = 14) => src ? svgNode(sourceLogo(src.id, size)) : null;
+/* the source icon (kit.js srcIcon): focusable, its tooltip says where the number comes from and how it is worked out */
+const logo = (src, size = 14, key) => (src ? srcIcon(src, { size, key }) : null);
 const defText = m => {
   const d = m.definition || (CATALOG && CATALOG[m.key]) || {};
   return [h('b', null, m.label), (d.text || d.definition) && h('span', null, d.text || d.definition), d.formula && h('span', { class: 'tip-f' }, d.formula),
@@ -50,7 +51,7 @@ export function metricCard(m, { size = 'md', spark = true, onOpen, hero = false,
   const tag = openable ? 'button' : 'div';
   const el = h(tag, { class: `mcard ${size}${hero ? ' hero' : ''} st-${st}`, type: openable ? 'button' : null, 'aria-haspopup': openable ? 'dialog' : null, dataset: { key: m.key } });
   /* line 1: logo, the label in full (two lines at most), the change; the attribution model on its own line under it */
-  const head = h('div', { class: 'mc-h' }, logo(m.source), h('span', { class: 'mc-l' }, m.label), h('span', { class: 'sp' }), st === 'ok' || st === 'stale' || st === 'partial_day' ? delta(m.compare, { format: m.format }) : null);
+  const head = h('div', { class: 'mc-h' }, logo(m.source, 14, m.key), h('span', { class: 'mc-l' }, m.label), h('span', { class: 'sp' }), st === 'ok' || st === 'stale' || st === 'partial_day' ? delta(m.compare, { format: m.format }) : null);
   const attr = m.attribution ? h('div', { class: 'mc-attr' }, 'By ' + metricModel(m)) : null;
   let val;
   if (st === 'pending') val = h('div', { class: 'mc-v' }, h('i', { class: 'sk h20 w60', 'aria-hidden': 'true' }), h('span', { class: 'sr' }, 'Pending'));

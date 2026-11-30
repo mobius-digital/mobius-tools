@@ -225,7 +225,7 @@ export const CSS = `
 .rp-more .ic { width: 14px; height: 14px; }
 
 /* store strip */
-.rp-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--sp-4); margin-bottom: var(--sp-3); }
+.rp-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: var(--sp-4); margin-bottom: var(--sp-3); }
 .rp-stat { display: flex; flex-direction: column; gap: 2px; }
 .rp-stat b { font-family: var(--display); font-size: var(--fs-24); line-height: var(--lh-24); font-weight: 500; }
 .rp-stat .muted { font-size: var(--fs-12); }

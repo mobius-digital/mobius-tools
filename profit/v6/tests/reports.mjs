@@ -310,9 +310,10 @@ await ok('the change log pages by halves and merges newest first', () => {
   assert.equal(m.counts.total, 3);
   assert.equal(mergeChanges([{ rows: [], capped: true, state: 'ok' }, { rows: [], state: 'ok' }]).capped, true, 'a day still full stays capped');
 });
-await ok('the store read spend gap is read from the spend note', () => {
-  assert.deepEqual(storeSpendGap({ stateNote: 'The store read says $22,120 of ad spend; the platforms say $21,621' }), { store: 22120, platforms: 21621 });
-  assert.equal(storeSpendGap({ stateNote: null }), null);
+await ok('the spend gap rides on the metric (gap), only over 5%, never in the state note', () => {
+  assert.equal(storeSpendGap({ stateNote: 'The store read says $22,120 of ad spend; the platforms say $21,621' }), null, 'the old note is not read any more');
+  assert.equal(storeSpendGap({ gap: { store: 105, platforms: 100, show: false } }), null, 'under 5%: nothing');
+  assert.deepEqual(storeSpendGap({ gap: { store: 110, platforms: 100, show: true, note: 'n' } }), { store: 110, platforms: 100, note: 'n' });
 });
 await ok('the sample frozen report sits on the live sample store, with a previous period by day', () => {
   const p = { kind: 'monthly', from: '2026-10-01', to: '2026-10-31' };

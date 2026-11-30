@@ -14,6 +14,7 @@ import { lineOf, canOpen, menuFor, TOP, HIDDEN_IDS } from './menu.js';
 import { windowFor, choice } from './window.js';
 import { attribution } from './sources.js';
 import { modeFor } from './modes.js';
+import { afterShow } from './prefetch.js';
 
 let SHELL = null;          // shell.js, or null (then a plain frame)
 let current = null, currentCtx = null, ticket = 0, mod = null;
@@ -109,7 +110,7 @@ function ctxFor(route, frame) {
 }
 
 async function show(route, { soft = false } = {}) {
-  const my = ++ticket;
+  const my = ++ticket, t0 = Date.now();
   if (mod && mod.cleanup) { try { mod.cleanup(); } catch {} }
   mod = null;
   const line = lineOf(route.line, brandBySlug(route.brand)), tabDef = line.tabs.find(t => t.id === route.tab) || line.tabs[0];
@@ -146,6 +147,8 @@ async function show(route, { soft = false } = {}) {
     m.render(el, ctx, data);
   } else { el.replaceChildren(); m.render(el, ctx, null); }
   if (!soft) scrollTop();
+  /* read the other date ranges ahead once this page's own reads are done (prefetch.js) */
+  if (my === ticket) { try { afterShow(ctx, t0); } catch {} }
 }
 const textNode = t => { const p = document.createElement('p'); p.textContent = t || ''; return p; };
 function scrollTop() { try { window.scrollTo(0, 0); } catch {} }

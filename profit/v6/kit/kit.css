@@ -106,8 +106,8 @@ h3.eb-title { font-size: 13.5px; font-weight: 500; color: var(--ink-2); }
 .chtip .t3 { display: grid; grid-template-columns: 1fr auto; gap: 1px 10px; font-size: 11px; color: var(--tip-muted); }
 .chtip .t3 b { color: var(--tip-fg); font-weight: 500; text-align: right; font-variant-numeric: tabular-nums; }
 
-/* hourly chart: dot columns (Cole 11-29, design note 1). The app's dots run the ONE orange (--data-lo at the foot,
-   --data-hi at the top, the same stops in both themes, note 4); the promo render keeps its own ramp. */
+/* hourly chart: the ONE gradient bar by hour in the app (Cole 11-30, fix 1). Dot columns only in the promo render
+   (#/design?promo=1), which keeps its own ramp. */
 .hcbox { --hc-lo: var(--data-lo); --hc-hi: var(--data-hi); }
 .hcbox.promo { --hc-lo: #FF9A4D; --hc-hi: #FF4D00; }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .hcbox.promo { --hc-lo: #9A2E04; --hc-hi: #FFA060; } }
@@ -174,6 +174,8 @@ h3.eb-title { font-size: 13.5px; font-weight: 500; color: var(--ink-2); }
 .tbar .sp { flex: 1; }
 .tb-btn { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px; border: 0; border-radius: var(--r-pill); background: var(--surface); color: var(--ink-2); font-size: var(--fs-12); font-weight: 500; box-shadow: inset 0 0 0 1px var(--line-strong); }
 .tb-btn .ic { width: 14px; height: 14px; }
+.tb-saved { display: inline-flex; align-items: center; gap: 4px; font-size: var(--fs-12); color: var(--muted); }
+.tb-saved .ic { width: 12px; height: 12px; color: var(--good, currentColor); }
 .tb-btn.primary { background: var(--grad); color: var(--on-brand); box-shadow: var(--sh-ember); font-weight: 600; }
 @media (hover: hover) { .tb-btn:not(.primary):hover { color: var(--ink); background: var(--surface-2); } }
 .tgrid { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: var(--sp-4); align-items: stretch; }

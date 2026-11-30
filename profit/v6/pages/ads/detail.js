@@ -8,7 +8,7 @@
    Numbers come from the metrics layer rows (adsTable, ads, ordersBehind) and the page's local reads (reads.js:
    adDaysAll, adCurves, adPlacements; GET only). Nothing here writes. */
 
-import { h, svgNode, pill, statusDot, swap, numText, gateChart } from '../../kit.js';
+import { srcIcon, h, svgNode, pill, statusDot, swap, numText, gateChart } from '../../kit.js';
 import { openPanel, notConnected, skeleton, errorState, empty } from '../../kit.js';
 import { hbar, BAR } from '../../kit/bar.js';
 import { wholeColumn, columnText } from '../../kit/number.js';
@@ -24,7 +24,7 @@ import { deliveryOf, enoughData, attrRows, sumDays, setShareRows, placementRows,
 import { setShare, attrTable, placements, retention, ctrFrequency, timeline } from './adcharts.js';
 
 const f = (v, k, cur) => (v == null ? NONE : numText(v, k, { cur }));
-const logo = id => svgNode(sourceLogo(id, 12));
+const logo = id => srcIcon(id, { size: 12 });
 const FORMAT = { video: 'Video', image: 'Static', carousel: 'Carousel' };
 const panelWidth = () => (typeof innerWidth !== 'undefined' && innerWidth < 768 ? Math.max(300, innerWidth - 48) : 680);
 

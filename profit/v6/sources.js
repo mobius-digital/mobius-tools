@@ -26,6 +26,50 @@ export const SOURCES = {
 /** A Source with its note: src('triple_whale', 'Shopify not synced for every day yet'). */
 export const src = (id, note = null, name) => ({ id, name: name || (SOURCES[id] || SOURCES.app).name, note: note || null });
 
+/* ---------- the source icon's tooltip (Cole 11-30, fix 5) ----------
+   Every source icon says where its number comes from and how it is worked out, on hover and on keyboard focus.
+   WHERE: one line per source. HOW: the metric's formula from the catalog (defs.js), passed in as `formula`. */
+const WHERE = {
+  shopify: 'From Shopify: the store’s own orders.',
+  triple_whale: 'From Triple Whale: its store sync and pixel.',
+  meta: 'From Meta Ads, as Meta reports it.',
+  google: 'From Google Ads, as Google reports it.',
+  tiktok: 'From TikTok Ads, as TikTok reports it.',
+  amazon: 'From Amazon Ads, read through Triple Whale.',
+  pinterest: 'From Pinterest Ads, read through Triple Whale.',
+  snapchat: 'From Snapchat Ads.',
+  youtube: 'From YouTube, through Google Ads.',
+  klaviyo: 'From Klaviyo.',
+  attentive: 'From Attentive.',
+  google_analytics: 'From Google Analytics.',
+  facebook: 'From Facebook.',
+  instagram: 'From Instagram.',
+  x: 'From X.',
+  app: `Calculated by ${APP_NAME} from the numbers it reads.`,
+  mixed: `Each ad platform’s own spend, added up by ${APP_NAME}.`,
+};
+const PROPER = new Set(['Meta', 'Google', 'TikTok', 'Shopify', 'Amazon', 'Pinterest', 'Snapchat', 'YouTube', 'Klaviyo', 'Triple', 'Whale']);
+/* 'New customer sales / Ad spend' -> 'new customer sales / ad spend'; names and all-caps words (MER, AOV) stay */
+const lower = s => String(s).replace(/[A-Za-z]+/g, w => (PROPER.has(w) || w === w.toUpperCase() ? w : w.toLowerCase()));
+/** sourceTip({ id, formula, note, name }): the tooltip text for a source icon.
+      app with a formula: 'Calculated by <app>: new customer sales / ad spend'
+      a vendor with a formula: 'From Shopify: the store’s own orders. Count of paid orders.'
+    note (the source's own note) is added as its own sentence. Never empty. */
+export function sourceTip({ id, formula, note, name } = {}) {
+  const k = id && WHERE[id] ? id : 'app';
+  let where = WHERE[k];
+  if (!WHERE[id] && name) where = `From ${name}.`;
+  const how = formula ? String(formula).trim().replace(/\.$/, '') : '';
+  let s;
+  if (k === 'app' && how) s = `Calculated by ${APP_NAME}: ${lower(how)}.`;
+  else if (k === 'mixed' && how) s = `${where.replace(/\.$/, '')}: ${how}.`;
+  else s = how ? `${where} ${how.charAt(0).toUpperCase() + how.slice(1)}.` : where;
+  /* a worked-out number's note only restates its formula ('Ad spend over New customers'): the formula says it */
+  const n = note && !(k === 'app' && how) ? String(note).trim().replace(/\.$/, '') : '';
+  if (n && !s.toLowerCase().includes(n.toLowerCase())) s += ` ${n.charAt(0).toUpperCase() + n.slice(1)}.`;
+  return s;
+}
+
 /* Attribution (section rule 4). The picker shows the same names whatever vendor sits behind it:
      First click, Last click, Triple Attribution, Triple Attribution + views, then each platform's own number
      (Meta, Google, TikTok, Snapchat, YouTube).

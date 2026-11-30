@@ -8,7 +8,7 @@
      crossControls({ breakdowns, compare, win, onChange })  both, wired to the address (kit/query.js) so links match
    Pages pass numbers from metrics.js; nothing here works one out. */
 
-import { h, ic, svgNode, nextId } from '../kit.js';
+import { h, ic, svgNode, nextId, srcIcon } from '../kit.js';
 import { select, popover } from './overlay.js';
 import { calendar } from './dates.js';
 import { shareButton } from './share.js';
@@ -16,6 +16,8 @@ import { BREAKDOWNS, COMPARES, crossNow, setQuery, compareFor } from './query.js
 import { fmtValue, pct, datesLabel } from '../fmt.js';
 import { sourceLogo } from '../icons.js';
 import { bigNumber } from './number.js';
+import { session } from '../session.js';
+import { APP_NAME } from '../config.js';
 
 /** block(opts, ...kids): the Ember section card. opts.range is the subtitle (dates, items, sort and model, rule 1);
     opts.source is the plain source ("Spend: each platform · Sales: pixel"), drawn as a chip in the card head, never
@@ -88,8 +90,25 @@ export function crossControls({ breakdowns, compare = true, win, defaults = {}, 
 }
 
 /** platformLabel({ id, name, note }): the logo, the name and a quiet note, for table first columns and legends. */
-export const platformLabel = ({ id, name, note }) => h('span', { class: 'plabel' }, id ? svgNode(sourceLogo(id, 16)) : null, h('b', null, name), note ? h('small', null, note) : null);
+export const platformLabel = ({ id, name, note }) => h('span', { class: 'plabel' }, id ? srcIcon(id, { size: 16 }) : null, h('b', null, name), note ? h('small', null, note) : null);
 
+/** missingText(text): a "<thing>: not connected yet" chip in plain words (Cole 11-30, fix 6: he read "Not connected"
+    as broken). -> { missing: true, text: 'Not in <app> yet: <thing>.' } for a part no read serves yet, else
+    { missing: false, text } (a real state: "The store is not connected", "Placements did not load"). */
+export function missingText(text) {
+  const t = String(text == null ? '' : text).trim();
+  const m = /^(.*?):\s*not connected yet\.?\s*(.*)$/i.exec(t);
+  if (m) return { missing: true, text: `Not in ${APP_NAME} yet: ${m[1]}.${m[2] ? ' ' + m[2] : ''}` };
+  if (/^not connected yet\.?$/i.test(t)) return { missing: true, text: `Not in ${APP_NAME} yet.` };
+  return { missing: false, text: t };
+}
+/** The viewer is a client (or the team viewing as one): team-only workings stay hidden. */
+export const clientView = () => { const s = session(); return !!s && (s.role === 'client' || !!s.asClient); };
 /** notConnected(text): the quiet state for a data point that has no source yet (Page book rows marked
-    "needs a data source"). Never a sample number in its place. */
-export const notConnected = (text = 'Not connected yet') => h('p', { class: 'notconn' }, ic('plug'), h('span', null, text));
+    "needs a data source"). Never a sample number in its place. A part no read serves yet ("<thing>: not connected
+    yet") is TEAM ONLY and says it plainly ("Not in <app> yet: <thing>"); a client never sees it (null). */
+export const notConnected = (text = 'Not connected yet') => {
+  const m = missingText(text);
+  if (m.missing && clientView()) return null;
+  return h('p', { class: 'notconn' + (m.missing ? ' team' : ''), title: m.missing ? 'Team only: a part with no read yet, not an error' : null }, ic(m.missing ? 'clock' : 'plug'), h('span', null, m.text));
+};

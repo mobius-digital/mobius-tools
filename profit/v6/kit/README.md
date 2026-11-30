@@ -49,8 +49,16 @@ block({ title: 'Spend and sales by source', range: 'Nov 21 to 27', source: 'Spen
 block({ title: 'Sales by hour', range, source, glow: true, hero: true }, heroNumber({ value: m.value, format: 'money', label: 'Store sales · live', live: true }), chart.el)
 deltaChip({ value: 14443.62, prev: 12896.09 })            // +12% chip, the word and arrow, never color alone; good: null for spend
 platformLabel({ id: 'meta', name: 'Meta', note: 'Facebook and Instagram' })
-notConnected('Sales by region: not connected yet')        // Page book rows marked "needs a data source"; never a fake number
+notConnected('Sales by region: not connected yet')        // prints "Not in <app> yet: Sales by region." TEAM ONLY (null for a client); never a fake number
+notConnected('The store is not connected')                // a real state keeps its words and shows to everyone
+srcIcon(m.source, { key: m.key })                         // THE source icon on a number: focusable, hover + focus tooltip (where from, how worked out)
 ```
+
+Source icons (fix 5, 11-30): every logo that marks where a number comes from is `srcIcon` (kit.js): a span with
+tabindex 0, role img, an aria-label and the shared tooltip, text from sources.js `sourceTip` (the app icon on New
+customer MER reads "Calculated by <app>: new customer sales / ad spend"). kpiTile takes `source` (the metric's Source)
+or `logo` (an id) plus `key` / `formula`. A logo inside a link or a button stays a plain svg (no focusable inside a
+control): channels' linked rows, sortable table heads, picker options.
 
 Every block has the share menu (`share: false` to leave it out). `tag: 'h3'` for small cards. `.ember-bleed` is the
 page-level glow behind the live day (Home only).
@@ -62,9 +70,9 @@ All inline SVG; one tab stop per chart, Left and Right read each point, the tool
 ```js
 const c = hourlyChart({ hours, lastWeek, mer, goal: 2.5, breakEven: 1.8, now: 14, lastLabel: 'Last Sun, Nov 22', title: 'Sales by hour' });
 // hours / lastWeek / mer: 24 values each (null where not reached or meaningless). Legend toggles switch the MER and
-// compare lines; c.setLines({ mer: false }). DOT COLUMNS by hour ("<day>, 1 dot = $X"), the compare day a dashed step
-// line; style: 'bars' = gradient bars by hour (Ads one day, the panel's spend row); promo: true = the marketing
-// render (its own ramp, all lines on, glow up, #/design?promo=1 only)
+// compare lines; c.setLines({ mer: false }). The ONE gradient bar by hour (Cole 11-30, fix 1), the compare day a dashed
+// step line; promo: true = the marketing render (dot columns, its own ramp, all lines on, glow up, #/design?promo=1
+// only). No page draws dots.
 lineArea({ series: [{ label: '2026-11-21', value }], compare: [...], goal, goalLabel, format: 'money', compareLabel: 'Nov 14 to 20', area })
   // a monotone line; area: true only when the line is a total (a running total); the compare is a dashed line
 barsChart({ series, compare, lit: series.length - 1, goal, goalLabel: 'Plan pace $13.3K a day', format: 'money' })
@@ -87,9 +95,10 @@ const grid = tileGrid({ id: 'home', brandId: brand.id, catalog: [{ key: 'store_m
 el.append(grid.el);
 ```
 
-Customize: drag by the handle (follows the pointer 1:1), or focus the handle: arrows move, + and - resize (S, M, L,
+Edit layout: drag by the handle (follows the pointer 1:1), or focus the handle: arrows move, + and - resize (S, M, L,
 wide), Delete removes. Add tile (catalog with search), Custom tile (data point + shape + name), Add section (rename
-in place), Reset. Saved per person and brand under `tiles:<id>:<brand>`. Reduced motion drops the settle slide.
+in place), "Reset to default layout" (asks in the page first). The button is "Edit layout"; every change saves as it
+is made (no Save), Done only leaves. Saved per person and brand under `tiles:<id>:<brand>`. Reduced motion drops the settle slide.
 
 ## Data table (`table.js`)
 
@@ -186,20 +195,18 @@ Put the grain in the chart subtitle (`range: 'Aug 31 to Nov 29 · ' + grainLabel
 
 ```js
 grainChart({ grain, style, hours, lastWeek, mer, goal, breakEven, now, series, compare, compareLabel, format, phone, width })
-  // grain 'hour': hourlyChart on a desktop AND a phone (dot columns, the MER line; a phone draws it at 420 wide, plotH
-  // 180); style: 'bars' gives gradient bars by hour (a phone then draws plain bars); any other grain: bars of
-  // bucketize() rows with the compare as a dashed step line. -> { el, kind: 'hour' | 'bars', style: 'bars' | 'dots', grain }
+  // grain 'hour': hourlyChart on a desktop AND a phone (gradient bars by hour, the MER line; a phone draws it at 420
+  // wide, plotH 180); any other grain: bars of bucketize() rows with the compare as a dashed step line.
+  // -> { el, kind: 'hour' | 'bars', style: 'bars', grain }
 hourlyMarkup(o)      // the hourly chart's SVG as text, no DOM (node tests)
 dayTag('2026-11-28') // 'Sat, Nov 28': a closed day's legend name, the same on Home, the panel and Ads
-dotValue(maxHour)   // one dot from DOT_LADDER [10 ... 10000], the tallest hour 15-25 dots (the kit picks it; pages never do)
+dotValue(maxHour)   // the promo render's dot step only (DOT_LADDER); no page uses it
 ```
 
-`hourlyChart` is the single day hero (Cole 11-29 design note 1, final; it replaces "dots off"): DOT COLUMNS on Home
-and in the number panel, desktop and phone, one dot from `dotValue` of the day's tallest hour, the legend
-"Sat, Nov 28, 1 dot = $50", the dots in the one orange (`--data-lo` at the foot to `--data-hi` at the top), the
-running MER line, the compare day as ONE dashed step line ("Dashed: Fri, Nov 27"). `style: 'bars'` draws the one
-gradient bar per hour on a $ axis with 2 or 3 round ticks (Ads one day, the panel's Ad spend row). The promo render
-(`promo: true`) is unchanged.
+`hourlyChart` is the single day hero (Cole 11-30, fix 1, final; it replaces the 11-29 "dot columns" note): the ONE
+gradient bar per hour on a $ axis with 2 or 3 round ticks, on Home and in the number panel, desktop and phone, the
+legend naming the day ("Sat, Nov 28"), the running MER line, the compare day as ONE dashed step line ("Dashed: Fri,
+Nov 27"). Dot columns are drawn only by the promo render (`promo: true`, #/design?promo=1); `style: 'dots'` is ignored.
 
 ### Lines (`kit/curve.js`, design note 5)
 

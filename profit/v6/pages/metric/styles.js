@@ -154,7 +154,11 @@ button.mx-part:focus-visible { box-shadow: var(--focus); outline: none; }
 .mx-hrow { display: flex; align-items: center; gap: var(--sp-2); }
 /* Ember Night's signature on the panel: a warm top edge and a faint radial glow behind the number */
 .mp.mx-panel { isolation: isolate; }
-.mp.mx-panel::before { content: ''; position: absolute; left: 0; right: 0; top: 0; height: 2px; background: var(--grad-h); opacity: .9; z-index: 2; pointer-events: none; }
+/* the accent sits inside the panel's own rounded corner (Cole 11-30, fix 4): the layer covers the whole panel with the
+   panel's radius and paints a 2px strip at its top, so the corner clips it; clip-path holds it on any browser */
+.mp.mx-panel::before { content: ''; position: absolute; inset: 0; border-radius: inherit; clip-path: inset(0 round var(--mx-r, 0)); background: var(--grad-h) top left / 100% 2px no-repeat; opacity: .9; z-index: 2; pointer-events: none; }
+.mp-right.mx-panel { --mx-r: var(--r-card) 0 0 var(--r-card); }
+.mp-bottom.mx-panel { --mx-r: 20px 20px 0 0; }
 .mp.mx-panel::after { content: ''; position: absolute; left: -10%; right: 20%; top: -120px; height: 380px; pointer-events: none; z-index: -1; opacity: calc(var(--glow-a) * .55); background: radial-gradient(closest-side, rgba(255,92,10,.34), rgba(255,77,0,.10) 55%, transparent 78%); filter: blur(24px); }
 .mp-title:focus { outline: none; }
 .mx-sofar { color: var(--brand-ink); background: var(--ember-50); box-shadow: inset 0 0 0 1px var(--ember-200); }

@@ -31,9 +31,9 @@ import { isSample } from '../../data.js';
 import { fmtValue, datesLabel, relativeTime, NONE } from '../../fmt.js';
 import { refresh } from '../../router.js';
 import { periodFor, stepPeriod, latestPeriod, periodName, nextName, startFromQuery, withStart, platformRows, spendUnread, isPlatformChange, addsUpLine, reportRowFor, reportState, bestAds, addDays, plainNote,
-  fromFrozen, FROZEN_MODEL, liveMoved, everyDayRead, onPeriodDays, weekBuckets, paceMonth, tileMissing, goalName, splitDates, mergeChanges, storeSpendGap } from './model.js';
+  fromFrozen, FROZEN_MODEL, liveMoved, everyDayRead, onPeriodDays, weekBuckets, paceMonth, tileMissing, goalName, splitDates, mergeChanges } from './model.js';
 import { reportList, reportFrozen, adsWithState } from './reads.js';
-import { adCreatives, sourceRows } from '../../metrics.js';
+import { adCreatives, sourceRows, storeFunnel } from '../../metrics.js';
 import { numText } from '../../kit/number.js';
 import { grainFor } from '../../kit/grain.js';
 import { CSS } from './styles.js';
@@ -119,10 +119,12 @@ export function reportPage(kind) {
       ]);
       /* Month pace: ad spend so far and its plan (one plan number per month, the same read Home uses); Sales by
          channel: new customers and each platform's own number per channel (the hub read Home uses) */
-      const [mtdSpend, plan, credit] = await Promise.all([
+      const [mtdSpend, plan, credit, funnel] = await Promise.all([
         mtdWin ? adSpend(b, mtdWin, { compare: 'none', breakdown: false, series: false }) : null,
         monthPlan(b, pm ? pm.to : p.to).catch(() => null),
         modelOf(ctx.attribution).send ? creditBySource(b, win, modelOf(ctx.attribution).send).catch(() => null) : null,
+        /* the store strip's conversion and add to cart rates (the hub store read, GET) */
+        storeFunnel(b, win).catch(() => null),
       ]);
       const by = arr => Object.fromEntries(plat.map((id, i) => [id, arr[i]]));
       /* thumbnails for the ads that spent most (the ad creative read, GET); an ad without one keeps the placeholder */
@@ -143,7 +145,7 @@ export function reportPage(kind) {
       const useFrozen = !!(frozen && ctx.attribution === FROZEN_MODEL);
       /* the goal objects ride on the live metrics (goals.js); the frozen copy keeps them */
       const shown = useFrozen ? { ...frozen, mer: { ...frozen.mer, goal: live.mer.goal }, ncCost: { ...frozen.ncCost, goal: live.ncCost.goal } } : live;
-      return { b, today, p, prevP, name, win, ...shown, live, frozen, frozenRead, useFrozen, sent, row, ads: adList, ch, list, be, mtd, mtdWin, mtdSpend, plan, credit, pm, adGoal, adRoasGoal, attr: ctx.attribution };
+      return { b, today, p, prevP, name, win, ...shown, live, frozen, frozenRead, useFrozen, sent, row, ads: adList, ch, list, be, mtd, mtdWin, mtdSpend, plan, credit, funnel, pm, adGoal, adRoasGoal, attr: ctx.attribution };
     },
     render(root, ctx, d) {
       addStyles('rp-css', CSS);
@@ -260,7 +262,7 @@ function tile(m, d, { key, foot, goal, missing, gap } = {}) {
   return el;
 }
 function stateNote(m) {
-  if (!m || !m.stateNote || (m.state === 'ok' && !/store read says/.test(m.stateNote))) return null;
+  if (!m || !m.stateNote || m.state === 'ok') return null;
   if (/not synced|has not synced/i.test(m.stateNote) && everyDayRead(m.series)) return null;
   return h('p', { class: 'rp-state' }, ic('info'), h('span', null, plainNote(m.stateNote, m.label ? m.label.toLowerCase() : 'this')));
 }
@@ -344,22 +346,11 @@ function salesByChannel(d, ctx, model) {
       : d.spend.value != null && whole(spendSum) !== whole(d.spend.value) ? { tone: 'warn', text: `Rows reach ${whole(spendSum)} of ${whole(d.spend.value)} in spend.` }
       : { tone: 'ok', text: `Adds up: rows reach the store's ${whole(d.store.value)}${d.spend.value != null ? `. Spend adds up to ${whole(d.spend.value)}` : ''}.` }
     : addsUpLine(t, x => whole(x));
-  /* the store read's own spend disagrees with the platforms: never a green check above an amber line, one amber line
-     with the gap instead (and the separate state note is dropped) */
-  const sGap = d.useFrozen ? null : storeSpendGap(d.spend);
-  /* a gap that is exactly the spend of rows outside store sales (Amazon ads): the store read leaves those out by design,
-     so it is said plainly in the adds-up line, never flagged as a mismatch */
-  const outSpend = sr.rows.filter(r => r.outside).reduce((a, r) => a + (r.spend || 0), 0);
-  const outNames = sr.rows.filter(r => r.outside && r.spend).map(r => r.label).join(' and ');
-  const byOutside = sGap && outSpend > 0 && Math.abs(sGap.platforms - sGap.store - outSpend) < 1;
-  const gapAmt = sGap ? Math.round(Math.abs(sGap.store - sGap.platforms)) : 0;
-  const gapText = '$' + gapAmt.toLocaleString('en-US');
-  if (sGap && al.tone === 'ok') al = byOutside
-    ? { tone: 'ok', text: `Adds up: rows reach the store's ${whole(d.store.value)}. Spend adds up to ${whole(d.spend.value)}, with ${gapText} of ${outNames} the store read leaves out.` }
-    : { tone: 'warn', text: `Sales add up to the store's ${whole(d.store.value)}. Spend does not match: the store read says ${whole(sGap.store)}, the platforms say ${whole(sGap.platforms)} (${gapText} ${sGap.store > sGap.platforms ? 'more in the store read' : 'less in the store read'}).` };
+  /* Ad spend is the platforms' sum (Cole 11-30, fix 7): Triple Whale's own blended spend is never a line here; a gap
+     over 5% is a hover note in the number panel (metrics.js spendGap) */
   const line = h('p', { class: 'rp-adds ' + al.tone }, ic(al.tone === 'ok' ? 'check' : 'alert'), al.text);
   const hasNc = sr.rows.some(r => r.nc != null && !r.remainder);
-  const notes = [sGap && (byOutside || /store read says/.test(al.text)) ? null : stateNote(d.spend),
+  const notes = [stateNote(d.spend),
     d.useFrozen && d.frozen.emailOwn ? h('p', { class: 'rp-note muted' }, `${d.frozen.emailOwn.label} by its own count: ${whole(d.frozen.emailOwn.value)}. Its count overlaps the rows above, so it is not added.`) : null,
     email ? null : nc('Email and SMS as their own row: not connected yet. They sit inside Not credited to an ad.'),
     hasNc ? null : nc('New customers and cost per new customer by channel: not connected yet'),
@@ -473,13 +464,20 @@ function learnedPlan(d, ctx) {
 function storeStrip(d) {
   const nb = d.ord.breakdown && d.ord.breakdown.rows ? d.ord.breakdown.rows : null;
   const ret = nb ? nb.find(r => r.id === 'returning') : null;
+  /* a sent copy keeps no sessions: the rates are live, so only the live view shows them */
+  const fun = !d.useFrozen && d.funnel && d.funnel.state === 'ok' ? d.funnel : null;
+  const rate = x => (x == null ? NONE : (x * 100).toFixed(x < 0.1 ? 2 : 1) + '%');
   const stat = (label, m, val, sub) => h('div', { class: 'rp-stat' }, h('span', { class: 'rp-tile-l' }, label), h('b', { class: 'num' }, val != null ? val : v(m)), sub ? h('span', { class: 'muted' }, sub) : null);
   return block({ title: 'Store', range: d.win.dates, source: (d.useFrozen ? 'Report as sent' : d.store.source ? d.store.source.name : 'Store') + ' · Store sales: ' + scopeOf(d.store).label, cls: 'rp-store' },
     h('div', { class: 'rp-stats' },
       stat(title('orders'), d.ord, null, d.ord.compare && d.ord.compare.value != null ? `${PREV_WORD[d.p.kind]} ${fmtValue(d.ord.compare.value, 'count')}` : null),
       stat(title('aov'), d.avg, d.avg.value != null ? whole(d.avg.value) : null, d.avg.compare && d.avg.compare.value != null ? `${PREV_WORD[d.p.kind]} ${whole(d.avg.compare.value)}` : null),
-      stat('Returning customer orders', null, ret ? fmtValue(ret.value, 'count') : NONE, ret && ret.share != null ? Math.round(ret.share * 100) + '% of orders' : null)),
-    nc('Conversion rate and add to cart rate: not connected yet'));
+      stat('Returning customer orders', null, ret ? fmtValue(ret.value, 'count') : NONE, ret && ret.share != null ? Math.round(ret.share * 100) + '% of orders' : null),
+      /* conversion and add to cart rates: the hub store read (Triple Whale pixel sessions and carts over store orders) */
+      ...(fun ? [
+        stat('Conversion rate', null, rate(fun.conversion), fun.prev && fun.prev.conversion != null ? PREV_WORD[d.p.kind] + ' ' + rate(fun.prev.conversion) : fmtValue(fun.sessions, 'count') + ' sessions'),
+        stat('Add to cart rate', null, rate(fun.atcRate), fun.prev && fun.prev.atcRate != null ? PREV_WORD[d.p.kind] + ' ' + rate(fun.prev.atcRate) : null)] : [])),
+    fun ? null : nc('Conversion rate and add to cart rate: no sessions came back for these dates'));
 }
 
 /* ---------- every report (a drawer from the head) ---------- */

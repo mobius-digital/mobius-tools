@@ -180,3 +180,17 @@ export function hourTrend(key, pair, { value = null, isToday = false, dayLabel =
 /* ======================= Changes (review.json "Changes") ======================= */
 
 /* isNoise, wholeMoney, beforeAfter and foldSame live in metrics.js next to foldChanges (re-exported above). */
+
+/** The multi-day hero's numbers for the WHOLE picked range (Cole 11-30, fix 2): the metric's own range total first,
+    else the sum of its day buckets; the compare is the same-length earlier range. Pure.
+    -> { sales, then, spend, nc } (null where nothing loaded) */
+export function rangeTotals({ sales, spend, nc, bk, cb } = {}) {
+  const sum = rows => { const v = (rows || []).filter(x => x && okNum(x.value)); return v.length ? v.reduce((a, x) => a + +x.value, 0) : null; };
+  const val = m => (m && okNum(m.value) ? +m.value : null);
+  return {
+    sales: val(sales) != null ? val(sales) : sum(bk),
+    then: sales && sales.compare && okNum(sales.compare.value) ? +sales.compare.value : sum(cb),
+    spend: val(spend),
+    nc: val(nc),
+  };
+}

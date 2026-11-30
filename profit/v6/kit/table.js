@@ -3,7 +3,7 @@
    down, up, off and does not animate. Tree rows expand in place. Past 200 rows the body is windowed.
    Column choices and sort save per person per table id (data.js settings, this browser). */
 
-import { swap, h, ic, svgNode, button, iconButton, nextId, delta, tooltip, checkbox, defined } from '../kit.js';
+import { srcIcon, swap, h, ic, svgNode, button, iconButton, nextId, delta, tooltip, checkbox, defined } from '../kit.js';
 import { popover, select, lightbox } from './overlay.js';
 import { skeleton, empty, errorState } from './states.js';
 import { sourceLogo, sourceName } from '../icons.js';
@@ -275,7 +275,7 @@ export function dataTable(spec) {
 
   const drawState = (k = state) => {
     const vc = visCols();
-    const thead = h('thead', null, h('tr', null, vc.map((c, ci) => h('th', { scope: 'col', class: ci === 0 ? 'stick' : (c.format && c.format !== 'text' ? 'r' : '') }, h('span', { class: 'th-in' }, c.source && logo(c.source), c.label)))));
+    const thead = h('thead', null, h('tr', null, vc.map((c, ci) => h('th', { scope: 'col', class: ci === 0 ? 'stick' : (c.format && c.format !== 'text' ? 'r' : '') }, h('span', { class: 'th-in' }, c.source && srcIcon(c.source, { size: 12, key: c.key || c.id }), c.label)))));
     let body;
     if (k === 'loading') body = h('tbody', { 'aria-busy': 'true' }, Array.from({ length: 8 }, () => h('tr', null, vc.map((c, ci) => h('td', null, h('i', { class: 'sk' + (ci === 0 ? ' w70' : ' w50') }))))));
     else if (k === 'error') body = h('tbody', null, h('tr', null, h('td', { colspan: vc.length, class: 'state-cell' }, errorState(stateOpts))));

@@ -3,7 +3,7 @@
    kit.js holds the primitives and re-exports every part in kit/. */
 
 import { icon, sourceLogo, sourceName } from './icons.js';
-import { modelLabel } from './sources.js';
+import { modelLabel, sourceTip } from './sources.js';
 import { HOVER } from './motion.js';
 import { pct, fmtValue, relativeTime, NONE } from './fmt.js';
 import { CATALOG } from './defs.js';
@@ -179,13 +179,31 @@ export function delta(compare, { format } = {}) {
   return el;
 }
 
+/** srcIcon(source | id, { size, key, formula, tip }): THE source icon on a number (Cole 11-30, fix 5). A focusable
+    span (tabindex 0, role img, aria-label) holding the logo, with a hover and keyboard focus tooltip that says where
+    the number comes from and how it is worked out (sources.js sourceTip): the app icon on New customer MER reads
+    "Calculated by <app>: new customer sales / ad spend". key: a catalog metric (its formula); tip: the whole text. */
+export function srcIcon(source, { size = 14, key, formula, tip: text } = {}) {
+  const s = typeof source === 'string' ? { id: source } : source;
+  if (!s || !s.id) return null;
+  const name = s.name || sourceName(s.id);
+  const how = formula !== undefined ? formula : key && CATALOG[key] ? CATALOG[key].formula : null;
+  const say = text || sourceTip({ id: s.id, formula: how, note: s.note, name });
+  const el = h('span', { class: 'srci', tabindex: '0', role: 'img', 'aria-label': `Source: ${name}. ${say}`, dataset: { src: s.id } }, svgNode(sourceLogo(s.id, size)));
+  tooltip(el, () => [h('b', null, name), h('span', { class: 'tip-m' }, say)]);
+  /* the icon sits inside clickable tiles and rows: a click or a key on it only shows the tip */
+  el.addEventListener('click', e => e.stopPropagation());
+  el.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); } });
+  return el;
+}
+
 /** sourceBadge(source, { size, label }): the logo, a tooltip with the name and the note. */
 export function sourceBadge(source, { size = 14, label = false } = {}) {
   if (!source) return null;
   const name = source.name || sourceName(source.id);
   const el = h('span', { class: 'srcb' + (label ? ' lab' : ''), tabindex: label ? null : '0', 'aria-label': label ? null : 'Source: ' + name },
     svgNode(sourceLogo(source.id, size)), label && h('span', null, name));
-  tooltip(el, () => [h('b', null, name), source.note && h('span', { class: 'tip-m' }, source.note)].filter(Boolean));
+  tooltip(el, () => [h('b', null, name), h('span', { class: 'tip-m' }, sourceTip({ id: source.id, note: source.note, name }))]);
   return el;
 }
 

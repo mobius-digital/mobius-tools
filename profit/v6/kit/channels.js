@@ -11,7 +11,7 @@
      way down (rule 5). Platforms are named with their logo, never told apart by color.
      channelRows(t) -> the rows as the table prints them (pure; tests read it). */
 
-import { h, svgNode, addStyles } from '../kit.js';
+import { h, svgNode, addStyles, srcIcon } from '../kit.js';
 import { cellBar, SCALE_NOTE } from './bar.js';
 import { numText, wholeColumn, columnText } from './number.js';
 import { sourceLogo } from '../icons.js';
@@ -59,7 +59,8 @@ export function salesByChannel({ t, model = 'tw_pixel', spendFails = [], links =
   const maxS = Math.max(1e-9, ...rows.map(r => +r.spend || 0)), maxR = Math.max(1e-9, ...rows.filter(r => !r.outside).map(r => +r.sales || 0), ...rows.map(r => +r.sales || 0));
   const fails = spendFails || [];
   const nameCell = r => {
-    const kids = [r.logo ? svgNode(sourceLogo(r.logo, 16)) : null, h('b', null, r.label), r.outside ? h('small', null, 'Not in store sales') : null];
+    /* a linked row keeps a plain logo (no focusable inside a link); the link's page names the source */
+    const kids = [r.logo ? (links[r.id] ? svgNode(sourceLogo(r.logo, 16)) : srcIcon(r.logo, { size: 16 })) : null, h('b', null, r.label), r.outside ? h('small', null, 'Not in store sales') : null];
     return links[r.id] ? h('a', { class: 'sbc-ch', href: links[r.id], 'aria-label': `${r.label}, open its page for the same dates` }, ...kids) : h('span', { class: 'sbc-ch' }, ...kids);
   };
   const spendCell = r => (r.spend == null ? (fails.includes(r.label) ? h('span', { class: 'sbc-warn' }, 'Did not load') : '') : cellBar({ value: r.spend, max: maxS, format: 'money', whole: wS }));

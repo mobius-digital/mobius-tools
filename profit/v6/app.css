@@ -84,6 +84,12 @@ img { display: block; max-width: 100%; }
 .delta.good { color: var(--good); } .delta.bad { color: var(--bad); } .delta.flat { color: var(--ink-2); } .delta.none { color: var(--faint); }
 .srcb { display: inline-flex; align-items: center; gap: var(--sp-1); font-size: var(--fs-12); color: var(--muted); border-radius: var(--r-chip); }
 .srcb.lab { font-weight: 500; color: var(--ink-2); }
+/* the source icon on a number (kit.js srcIcon): focusable, its tooltip says where the number comes from */
+.srci { display: inline-flex; align-items: center; justify-content: center; flex: none; cursor: help; border-radius: 4px; line-height: 0; }
+.srci:focus-visible { outline: 2px solid var(--ember-500); outline-offset: 2px; }
+.mx-gapi { display: inline-flex; align-items: center; flex: none; cursor: help; color: var(--muted); border-radius: 4px; }
+.mx-gapi .ic { width: 14px; height: 14px; }
+.mx-gapi:focus-visible { outline: 2px solid var(--ember-500); outline-offset: 2px; }
 .srcline { display: inline-flex; align-items: center; gap: var(--sp-1); font-size: var(--fs-12); color: var(--muted); }
 .srcline.stale { color: var(--warn); }
 

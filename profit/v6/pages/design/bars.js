@@ -56,7 +56,7 @@ export function barsSec() {
 
   return h('section', { class: 'ds-sec', id: 'ds-bars', 'aria-labelledby': 'ds-h-bars' },
     h('header', { class: 'ds-sh' }, h('span', { class: 'ds-n num' }, '00'), h('h2', { id: 'ds-h-bars' }, 'Bars, colors and the tile')),
-    h('p', { class: 'muted ds-p' }, `One bar for every chart, list and cell: the ember gradient (--data-hi to --data-lo), rounded tops, radius ${BAR.radius}px, gap ${BAR.gap}px, the track is always 100%. One orange: the same stops and the same --data headline number in light and dark. A compare period is one dashed step line over the bars. The single day hero is dot columns. Red and green only on change chips and status words. Platforms by logo or name, never by bar color.`),
+    h('p', { class: 'muted ds-p' }, `One bar for every chart, list and cell: the ember gradient (--data-hi to --data-lo), rounded tops, radius ${BAR.radius}px, gap ${BAR.gap}px, the track is always 100%. One orange: the same stops and the same --data headline number in light and dark. A compare period is one dashed step line over the bars. The single day hero is the same gradient bar by hour; dot columns live only in the promo render. Red and green only on change chips and status words. Platforms by logo or name, never by bar color.`),
     block({ title: 'Bar kinds', range: 'kit/bar.js', source: 'Sample', brand: BRAND, share: false }, kinds),
     h('div', { class: 'ds-grid2' },
       block({ title: 'Store sales', range: RANGE + ' · by day', source: 'Sample · dashed: Nov 14 to 20', brand: BRAND, share: false },
