@@ -1,5 +1,133 @@
 # v6 status
 
+## 2026-11-30: Audit fix pass (Home, Ads, number panel, Reports) on top of Cole's 10 fixes
+
+Read only (GET through data.js read()); no new reads. All 25 test files pass.
+- Home Today: the chip, the number and the line agree. The line prints the completed hours the chip compares
+  ("To 9 AM: $1,033 vs $1,093 Sun, Nov 29"), on the hero and the Store sales, Ad spend and Store MER tiles.
+  Chips show the arrow only, no minus sign.
+- The hero's day arrows set the page range (picker, tiles and panel follow); no mixed-day panel.
+- Top bar 768 to 1099px: the page controls fold into the row 2 chip (opens the same sheet); controls 44px tall.
+  Every as-of time in the top bar is in the brand time zone. The MER strip says "Store MER today ... Checked 9:00 AM"
+  only for a check-in from today, else "Store MER, last check-in ... Last check-in, Sun 8:02 PM".
+- Number-only tiles keep their own height. Hourly hero: scale = today plus the compare up to now, compare line
+  stops at now, MER line thinner and gray (bars lead), goal name at the right end, 14-unit labels, no tick under Now.
+- Sales by channel: empty cells say "Not yet" (a window with today) or "None", no ROAS without credited sales,
+  phone rows are cards, tablet gets a scroll fade. Raw network errors read "Could not reach the server".
+- Reset dialog starts on "Keep my layout". Tap targets: 44px boxes or hit areas under 1100px or a coarse pointer.
+- Lines on charts that are not drawn are not struck through. Part weeks keep the orange, lighter. Sale phases are
+  gradient bars. Reduced motion drops animation delays. Compare picker hides "A week back" when it equals the
+  previous period. Changes sub line drops zero counts; "1 billing row is".
+- Ads: ROAS and CPA show "Could not load" when sales failed; ad sheet tabs keep focus (Escape works after a tab
+  click); orders cell labels carry the number; a failed rules read says "Goal not loaded" (one retry); hyphen and
+  case-insensitive brand slugs, with a toast for an unknown brand; typed TikTok and Amazon tabs open their
+  not-connected page; preset copy reads "Not in <app> yet: ... CTR here is link CTR."; search with no match says
+  so; legend drops Sales when it did not load; no pixel preset or second results item without Triple Whale;
+  "No goal set" only when neither goal exists; health line notes on hover; status words On and Off (metrics
+  plainStatus, also Home and Reports); ad sheet: team-only chips, "Still image" for hook and hold, dates as Nov 29,
+  path once; Rows picker has no "No breakdown".
+- Number panel: a one-day bar is the header number; the days note when Amazon ads spend has no daily split;
+  goal and break-even pills in a right gutter; change counts are 18px pills with names; one change count with Home
+  and Reports (metrics changeSplit), labeled "Team changes (n)"; "Ask in the current <app>" links to the live app;
+  the by-day reason sits above the chart.
+- Reports: "See as client" and "Back to team view" in the profile menu (this tab). Client view: only changes with
+  a client line, said as "Our team", no draft pill, no error boxes ("Best ads arrive with the sent report"), no
+  See all link. The day table says what the days leave out (Amazon ads) and that Store MER by day uses the days.
+- Ad spend = every connected ad platform plus custom ad spend (brand costs marked as ad spend), one number; the
+  row is "Custom ad spend"; the tip says "All connected ad platforms plus custom ad spend, added up by <app>."
+- Screens: the rebuild folder, screens/v6/audit/final/. Summary: screens/v6/audit/audit-summary.md.
+
+Still open: Triple Attribution models (backend), the Top ads and multi-day Meta trees through the preview proxy cap
+(live is fine), the TikTok and Amazon views on live data (no brand has them), markers on lines (Cole to say).
+
+## 2026-11-30: Live audit fixes 5, 6, 7, 9 (sources, chips, spend, attribution)
+
+Read only (GET through data.js read()); one new read use: the profit hub store read (/api/hub/store) for Reports.
+- 5. Source icons: kit.js `srcIcon` is THE source icon on a number: focusable (tabindex 0, role img, aria-label) with
+  the shared hover and keyboard focus tooltip from sources.js `sourceTip` (where it comes from and how it is worked
+  out; the app icon on New customer MER: "Calculated by <app>: new customer sales / ad spend", Cost per new customer:
+  "ad spend / new customers"). Used by kpiTile (Home, Ads, Reports tiles), metricCard and its formula rows, the number
+  panel head and rows, Home's hero chips, breakdown rows, ad and change rows, barList, stack and source legends,
+  platformLabel, ad cards, the ad sheet and plain table heads. sourceBadge's tip uses the same text. A logo inside a
+  link or button stays plain.
+- 6. "not connected yet" chips (kit/blocks.js notConnected): plain words "Not in <app> yet: <thing>." with a clock
+  icon, TEAM ONLY (null for a client or the team viewing as a client; the Ads health line drops them for clients).
+  Real states ("The store is not connected") keep their words for everyone. Wired: Reports Store strip Conversion rate
+  and Add to cart rate (metrics.js `storeFunnel`, /api/hub/store sessions and carts over orders, previous period).
+  The full list of chips, routes and what is still missing: the rebuild folder, screens/v6/audit/not-connected-audit.md.
+- 7. Ad spend is the platforms' sum everywhere (it was). The visible "The store read says $X; the platforms say $Y"
+  line is gone (metrics.js and Reports). metrics.js `spendGap` puts `gap` on the Ad spend metric; the number panel
+  shows an info icon beside the source only when the gap is over 5%, and its hover and focus tip gives the plain cause
+  (Triple Whale's blended spend leaves Amazon ads out when its Include Amazon setting is off; or it counts channels no
+  platform read covers: Snapchat, CTV, affiliate payouts, custom costs). Not a time zone (each platform's day matches
+  Triple Whale's to the cent). Proof with numbers: the rebuild folder, screens/v6/audit/spend-gap.md (private).
+- 9. Attribution: First click (fullFirstClick) and Last click are stored and wired; First click is greyed only on a
+  brand with no Triple Whale connection. Triple Attribution and + views are NOT in tw_ad_attr (the journeys API has no
+  such model): still disabled. What the backend needs: screens/v6/audit/attribution-backend-needs.md.
+- Tests: tests/sourcefix.mjs (new: tip texts, srcIcon focusable with tooltip, every tile's icon incl. New customer MER
+  and Cost per new customer, no bare logos on number surfaces, spend = platform sum, gap hover only over 5% and never
+  in the state note, chips plain and hidden for a client, store funnel wired, picker states); reports.mjs gap test
+  updated. All 25 test files pass.
+
+Verified on real data (one brand, 7 days): 21 source icons on Home, all focusable and labeled; keyboard focus and hover
+tips on New customer MER and Cost per new customer; the Ad spend panel shows the gap icon on a window with a 6% gap and
+none on a 4% window; no gap line anywhere; Reports shows the conversion and add to cart rates; dark and light, 1440; no
+sideways scroll; only the proxy's known 502s. Screens: screens/v6/audit/sourcefix/.
+
+Still open:
+- Snapchat, CTV (Vibe) and Impact affiliate spend are in Triple Whale but no hub row sends them, so Ad spend misses
+  them on brands that run them (backend: add them as /api/hub/paid?platform=all rows; v6 adds them with no change).
+- The one-day hourly chart's spend and the agency MER strip are Triple Whale blended (no other hourly read).
+- Triple Attribution models wait on the backend sync.
+
+## 2026-11-30: Live audit fixes 1, 2, 4, 8, 10 (Cole, final; they override the 11-29 "dot columns" note)
+
+Read only (GET through data.js read()); no new reads; data.js caching is another part of this audit.
+- 1. ONE bar style: the single day hero (Home and the number panel, desktop and phone) is the ember gradient bar by
+  hour again (kit/ember.js hourlyMarkup: dots only when promo is true, the #/design?promo=1 render). A page cannot ask
+  for dots (style 'dots' still draws bars). Legends name the day, no "1 dot = $X". Captions on #/design, #/gallery and
+  the panel comments say bars.
+- 2. Home on a range of 2+ days: the big number is the WHOLE range (Last 7 days = 7 days of store sales) and the stats
+  (ad spend, new customers, cost per new customer, Store MER) are the range's too (homedata rangeTotals: the metric's
+  own range total, else the sum of the days). The compare line is the whole earlier range. The arrows step whole
+  ranges (window.js stepRange through setChoice: Last 7 days -> Nov 16 to 22; stepping back on to the latest dates
+  gives the preset back; never past yesterday). The bars no longer pick a bucket. A single day's number only shows
+  on a one-day range (unchanged day arrows).
+- 4. Number panel accent: the ::before layer covers the panel with its radius and paints a 2px strip, clip-path
+  inset(0 round <radius>) holds it inside the rounded corner (right panel and phone sheet).
+- 8. Month pace: no triangle at the bar end; prints "$92,000 of $50,000 · 184% of plan" (spend past plan adds
+  " · Over"); a full bar keeps its rounded end (kit/monthpace.js paceWord). The gallery's Month pace uses the same
+  component.
+- 10. Tiles: "Customize" is "Edit layout"; every change saves as it is made (commit saves, then the status line says
+  "Saved <time>"; "Changes save as you make them" before the first change); Done only leaves; "Reset to default
+  layout" asks in the page (kit confirm dialog, "Keep my layout" / "Reset layout"). Enter finishes a section rename.
+  Triple Whale notes: the rebuild folder, screens/v6/audit/tw-edit-notes.md.
+- Tests: tests/livefix.mjs (new: whole-range steps and totals, accent clipped, pace words and no triangle, Edit layout
+  autosave and in-page reset); ember.mjs and tiletrend.mjs now check bars and no dots outside the promo. All test files pass.
+
+Verified on real data (one brand): Home Yesterday, 7 days (and its previous-7-days arrow), 30 days; the panel on 7
+days (accent follows the corner); Edit layout with a resize and the reset dialog; Reports weekly pace; Ads one day;
+#/design and #/gallery have no dot columns; dark and light, 1440 and 390; no sideways scroll; only the proxy's known
+502s. Screens: the rebuild folder, screens/v6/audit/livefix/.
+
+Still open:
+- Points on lines (the running MER end point, the Ads daily chart points, the Reports line points) are line markers,
+  not dot columns; left as they are. Say if those should go too.
+- The pace bar's day tick on the last day of a month sits on the bar end and reads like a cap.
+
+## 2026-11-30: Speed, the session read cache (Cole fix 3)
+
+- kit/cache.js: every GET answer kept for the session (memory, then sessionStorage up to 1.5M characters each and 3M
+  in all), key = person + worker + whole path. A kept answer paints at once and is read again behind past its maxAge;
+  the page redraws (lx:fresh) only when the answer changed. Errors never kept. Older than 6 hours: wait.
+- data.js read() / readRec() go through it, GET only as before; reads.js load() wraps readRec (one cache). The
+  IndexedDB copy still paints first on a new visit. Sample mode: memory only.
+- prefetch.js + router.js: after a brand page's reads go quiet, its profit reads are made again for Today, Yesterday,
+  7 and 30 days (and their compare windows), two at a time in idle time; never Google Ads or the change log; stops on
+  a brand change.
+- tests/cache.mjs. Before/after numbers: the rebuild folder, screens/v6/audit/speed.md (reload 1.0s -> 0.2s to the hero,
+  Today 6.0s -> 3.6s, 30 days settled 5.4s -> 3.5s; cold first load unchanged at about 8s).
+
 ## 2026-11-29: Ember Night look (Cole's design notes, final)
 
 They replace the earlier "flat bars", "gray compare bars", "dots off" and "straight lines" decisions. Read only (GET

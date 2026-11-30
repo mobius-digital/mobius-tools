@@ -149,6 +149,8 @@ export function renderMeta(el, ctx, d) {
   const mName = modelLabel(d.model, 'meta');
   const goal = ro.goal && ro.goal.value != null ? +ro.goal.value : null;
   const goalCost = cp.goal && cp.goal.value != null ? +cp.goal.value : null;
+  /* a goal that did not load says so; "No goal set" only when neither ROAS nor CPA has one (one word, not two rules) */
+  const noGoal = g => (g && g.notLoaded ? 'Goal not loaded' : goal == null && goalCost == null ? 'No goal set' : null);
   const goalName = (ro.goal && ro.goal.name) || 'Goal';
 
   /* merge the creative read (first and last click, days live, thumbs) onto the tree's ad rows */
@@ -187,7 +189,7 @@ export function renderMeta(el, ctx, d) {
   /* 1. health line */
   const hl = healthLine([
     syncedItem('Meta', spend.asOf),
-    syncedItem(resultsSrc.name, sales.asOf),
+    ...(resultsSrc.id === 'meta' ? [] : [syncedItem(resultsSrc.name, sales.asOf)]),
     { label: 'Account, payment and limit', value: 'not read yet', tone: 'unread' },
     { label: 'Rejected ads', value: 'not connected yet', tone: 'unread' },
     ...(failed ? [{ label: 'Campaign list', value: 'did not load', tone: 'bad', icon: 'alert' }] : []),
@@ -196,7 +198,7 @@ export function renderMeta(el, ctx, d) {
         : [{ label: 'Meta vs pixel', value: model.tw ? 'no orders to compare yet' : 'Meta’s own count in use', tone: 'unread' }]; })(),
     ...(win.partial ? [{ label: 'Pace today', value: 'not read yet', tone: 'unread' }] : []),
     ...(brand.handsOff ? [{ label: 'Hands off', value: 'read only', tone: 'bad', icon: 'lock' }] : []),
-    ...([spend, sales].filter(m => m.state === 'error').map(m => ({ label: m.source ? m.source.name + ' did not answer' : 'A read failed', value: shortNote(m.stateNote), tone: 'bad', icon: 'alert' }))),
+    ...([spend, sales].filter(m => m.state === 'error').map(m => ({ label: m.source ? m.source.name + ' did not answer' : 'A read failed', value: null, tip: shortNote(m.stateNote).replace(/^./, c => c.toUpperCase()), tone: 'bad', icon: 'alert' }))),
   ]);
 
   /* 2. the Meta tiles (chart decision "Meta"): section header 'Meta', subtitle = dates and model; five shared
@@ -222,13 +224,15 @@ export function renderMeta(el, ctx, d) {
     tKind = trendKind({ key: 'meta_spend', oneDay, grain: tGrain });
   }
   const resultSrcId = sales.source && sales.source.id;
+  const salesBad = sales.state === 'error';
   const tiles = tileRow({ name: 'Meta', logo: 'meta', sub: win.dates + ', ' + mName, cur, cmpWord: pc.today ? null : cmpWord, labels: ts.labels, trendKind: tKind, caption: null,
     tiles: [
       { key: 'meta_spend', label: 'Ad spend', logo: 'meta', value: spend.value, format: 'money', compare: pc.keep(spend.compare), trend: ts.spend, state: spend.state === 'error' ? 'error' : 'ok' },
       { key: 'meta_sales', label: 'Sales', logo: resultSrcId, value: sales.value, format: 'money', compare: pc.keep(sales.compare), trend: ts.sales, state: sales.state === 'error' ? 'error' : 'ok' },
-      { key: 'meta_roas', label: 'ROAS', value: ro.value, format: 'ratio', compare: pc.keep(ro.compare), trend: ts.roas, goal, goalText: ro.state === 'error' ? null : goalUnder(goal, 'ratio', cur) || 'No goal set', state: ro.state === 'error' ? 'error' : 'ok' },
+      /* a ratio whose sales did not load never shows a number or a goal verdict (audit) */
+      { key: 'meta_roas', label: 'ROAS', value: salesBad ? null : ro.value, format: 'ratio', compare: salesBad ? null : pc.keep(ro.compare), trend: salesBad ? null : ts.roas, goal, goalText: ro.state === 'error' || salesBad ? null : goalUnder(goal, 'ratio', cur) || noGoal(ro.goal), state: ro.state === 'error' || salesBad ? 'error' : 'ok' },
       { key: 'meta_orders', label: 'Orders', logo: resultSrcId, value: t.purchases ?? null, format: 'count', compare: purchCmp, trend: ts.orders, state: failed && t.purchases == null ? 'error' : 'ok' },
-      { key: 'meta_cpa', label: 'CPA', value: cp.value, format: 'money_precise', compare: pc.keep(cp.compare), trend: ts.cpa, goal: goalCost, goalText: cp.state === 'error' ? null : goalUnder(goalCost, 'money', cur) || 'No goal set', state: cp.state === 'error' ? 'error' : 'ok' },
+      { key: 'meta_cpa', label: 'CPA', value: salesBad ? null : cp.value, format: 'money_precise', compare: salesBad ? null : pc.keep(cp.compare), trend: salesBad ? null : ts.cpa, goal: goalCost, goalText: cp.state === 'error' || salesBad ? null : goalUnder(goalCost, 'money', cur) || noGoal(cp.goal), state: cp.state === 'error' || salesBad ? 'error' : 'ok' },
     ],
     extra: leadSpend ? h('span', { class: 'ads-sec-n' }, 'ROAS and CPA count sales campaigns only') : null });
 
@@ -302,7 +306,7 @@ export function renderMeta(el, ctx, d) {
 
   /* 4. tree */
   const st = pageNow();
-  let preset = presetById(st.preset || 'performance');
+  let preset = presetById(!model.tw && st.preset === 'truth' ? 'performance' : st.preset || 'performance');
   let status = st.status, q = st.q;
   const groupOf = () => { const by = crossNow({ by: 'campaign' }).by; return by === 'ad' ? 'ad' : by === 'adset' ? 'adset' : 'campaign'; };
   const allRows = [...baseRows, ...baseRows.flatMap(c => c.children || []), ...flattenAds(baseRows), ...(total ? [total] : [])];
@@ -324,11 +328,14 @@ export function renderMeta(el, ctx, d) {
     const ad = (s && s.children.find(a => a.id === r.id)) || r;
     openAdPanel({ ad, adset: s, campaign: c, siblings: s ? s.children : [], goal, goalCost, brand, win, model: d.model, onOpen: openAd });
   };
+  /* a brand with no Triple Whale has no pixel to compare: the Meta vs pixel set is not offered */
+  const PRESETS_HERE = META_PRESETS.filter(p => model.tw || p.id !== 'truth');
   const table = dataTable({
     id: 'ads.meta.tree', label: 'Meta campaigns, ad sets and ads', columns: cols, rows: failed ? [] : rowsNow(), total: failed ? null : total, currency: cur, compare: !!tableCmp,
     wrapNames: true, zeroFlag: { test: r => zeroResult(r, 'purchases'), label: 'No sales' },
-    sort: { by: 'spend', dir: 'desc' }, presets: META_PRESETS.map(p => ({ label: p.label, text: p.text, columns: colsFor(p) })),
-    empty: { title: q ? `No ads match "${q}"` : 'No rows on this tab', text: q ? 'Clear the search to see every row.' : 'Pick another tab.' },
+    sort: { by: 'spend', dir: 'desc' }, presets: PRESETS_HERE.map(p => ({ label: p.label, text: p.text, columns: colsFor(p) })),
+    /* read at each draw, so a search with no match says so (q changes after the table is built) */
+    get empty() { return { title: q ? `No ads match "${q}"` : 'No rows on this tab', text: q ? 'Clear the search to see every row.' : 'Pick another tab.' }; },
     onRow: r => { if (r.level === 'ad') openAd(r); },
     onThumb: r => { if (r.level === 'ad') openAd(r); },
     onOrders: r => openOrdersPanel({ row: r, brand, win, model: d.model }),
@@ -336,7 +343,7 @@ export function renderMeta(el, ctx, d) {
   const presetTabs = h('div', { class: 'ads-presets', role: 'tablist', 'aria-label': 'Column sets' });
   const pdesc = h('div', { class: 'ads-pdesc' });
   const drawPresets = () => {
-    swap(presetTabs, ...META_PRESETS.map(p => { const b = h('button', { type: 'button', role: 'tab', 'aria-selected': String(p.id === preset.id) }, p.label); b.addEventListener('click', () => { preset = p; setPage({ preset: p.id }); table.setColumns(colsFor(p)); drawPresets(); }); return b; }));
+    swap(presetTabs, ...PRESETS_HERE.map(p => { const b = h('button', { type: 'button', role: 'tab', 'aria-selected': String(p.id === preset.id) }, p.label); b.addEventListener('click', () => { preset = p; setPage({ preset: p.id }); table.setColumns(colsFor(p)); drawPresets(); }); return b; }));
     swap(pdesc, h('span', null, preset.text), preset.missing ? notConnected(preset.missing) : null);
   };
   drawPresets();
@@ -368,7 +375,7 @@ export function renderMeta(el, ctx, d) {
   const redraw = () => { lastBy = groupOf(); table.update(rowsNow()); drawStatus(); drawFoot(); if (treeEl.set) treeEl.set(groupOf()); };
   let st0 = 0;
   search.addEventListener('input', () => { clearTimeout(st0); st0 = setTimeout(() => { q = search.value.trim(); setPage({ q }); redraw(); }, 160); });
-  const groupCtl = breakdownPicker({ value: groupOf(), options: ['campaign', 'adset', 'ad'], label: 'Rows', onChange: by => { setQuery({ by: by === 'none' ? null : by }); redraw(); } });
+  const groupCtl = breakdownPicker({ value: groupOf(), options: ['campaign', 'adset', 'ad'], label: 'Rows', rowsOnly: true, onChange: by => { setQuery({ by: by === 'none' ? null : by }); redraw(); } });
   const tools = table.el.querySelector('.tbl-tools');
   if (tools) { const sp = tools.querySelector('.sp'); tools.prepend(statusBox, search); if (sp) sp.after(groupCtl); }
   drawStatus();

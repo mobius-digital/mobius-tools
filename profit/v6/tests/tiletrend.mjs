@@ -1,5 +1,5 @@
-// node tests/tiletrend.mjs (from profit/v6). Cole 11-29 (design notes, final): the single day hero is DOT columns
-// again (style: 'bars' draws the gradient bars, the compare a dashed step line), and every Home tile carries a trend: by hour on one day for a metric read by the hour, the last 7
+// node tests/tiletrend.mjs (from profit/v6). Cole 11-30 (fix 1, final): the single day hero is the ONE gradient bar by
+// hour (dots only in the promo render), the compare a dashed step line, and every Home tile carries a trend: by hour on one day for a metric read by the hour, the last 7
 // days by day (said in the caption) for any other metric, the page grain on a longer range.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -14,11 +14,11 @@ const day = Array.from({ length: 24 }, (_, i) => (i < 6 ? 0 : 100 + i * 40));
 const bars = s => (s.match(/class="bk bk-data hc-b[ "]/g) || []).length;
 const dots = s => (s.match(/<circle class="hc-d[ "]/g) || []).length;
 
-await ok('a single day by hour draws dot columns; style bars draws gradient bars; the compare is a dashed step', () => {
+await ok('a single day by hour draws gradient bars (no dots, with or without style); the compare is a dashed step', () => {
   const o = { hours: day, lastWeek: day.map(v => v * 0.9), mer: day.map((v, i) => (i < 8 ? null : 2 + i / 20)), goal: 2.5, breakEven: 1.8 };
   const m = hourlyMarkup(o);
-  assert.ok(dots(m.svg) > 0, 'dot columns'); assert.equal(bars(m.svg), 0);
-  assert.ok(m.unit > 0, 'a dot value from the ladder'); assert.match(m.svg, /one dot is \$/);
+  assert.equal(dots(m.svg), 0, 'no dot columns'); assert.equal(bars(m.svg), 18, 'one gradient bar per hour with sales');
+  assert.equal(m.unit, null, 'no dot value'); assert.doesNotMatch(m.svg, /one dot is/);
   assert.match(m.svg, /class="hc-mer"/, 'the running MER line stays');
   assert.doesNotMatch(m.svg, /feGaussianBlur/, 'no glow outside the promo');
   assert.doesNotMatch(m.svg, /bk-cmp/, 'no gray compare bars');

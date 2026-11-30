@@ -16,7 +16,7 @@ import { h, svgNode } from '../../kit.js';
 import { columnMarkup, stepMarkup, barRect, BAR } from '../../kit/bar.js';
 import { fmtValue } from '../../fmt.js';
 import { showNum } from './logic.js';
-import { pointName, niceStep, markSpots } from '../../kit/ember.js';
+import { pointName, niceStep } from '../../kit/ember.js';
 import { labelIndexes, bulletScale, axisStep, barLabeler, nudgeMarks, boxesHit } from './logic.js';
 
 const r1 = n => Math.round(n * 10) / 10;
@@ -29,9 +29,11 @@ export function dayBars(o = {}) {
   const S = o.series || [], C = o.compare || null, f = o.format || 'money';
   const n = S.length;
   const W = o.width || 700, small = !!o.small, H = o.height || (small ? 64 : 220);
-  const lane = !small && o.changes ? 22 : 0;
+  const lane = !small && o.changes ? 26 : 0;
   const dayLbl = small && o.labels && n <= 14;
-  const padL = small ? 0 : 44, padR = small ? 0 : 8, padT = small ? 4 : 18, padB = small ? (dayLbl ? 15 : 4) : 22;
+  /* goal and break-even names sit in a right gutter OUTSIDE the plot (audit: on the plot they hid the last bar) */
+  const gutter = !small && (o.goal != null || o.breakEven != null) ? Math.max(...[o.goalLabel, o.beLabel].filter(Boolean).map(t => String(t).length * 6.2 + 16), 0) : 0;
+  const padL = small ? 0 : 44, padR = small ? 0 : 8 + gutter, padT = small ? 4 : 18, padB = small ? (dayLbl ? 15 : 4) : 22;
   const plotH = H - padT - padB;
   const vals = [...S, ...(C || [])].map(p => (p ? p.value : null)).filter(v => v != null && isFinite(v));
   const max = Math.max(1e-9, ...vals, o.goal != null ? o.goal : 0, o.breakEven != null ? o.breakEven : 0) * 1.08;
@@ -80,14 +82,18 @@ export function dayBars(o = {}) {
     labelIndexes(S).sort((a, b) => b - a).forEach(i => { if (!keep.some(k => Math.abs(x(k) - x(i)) < 38)) keep.push(i); });
     keep.forEach(i => { const p = S[i], y = Y(p.value), ty = Math.max(padT + 2, y - 6), t = String(lbl(p.value)), w = t.length * 6.2; vlabels.push({ i, t, ty, box: [x(i) - w / 2, ty - 10, x(i) + w / 2, ty + 2] }); });
   }
-  const lastBar = n && S[n - 1] && S[n - 1].value != null ? [x(n - 1) - bw / 2 - 2, Y(S[n - 1].value) - 2, x(n - 1) + bw / 2 + 2, base] : null;
-  const lastLbl = vlabels.find(v => v.i === n - 1);
-  markSpots(marks.filter(mk => mk.label), { right: W - padR - 4, top: padT - 12, bottom: base - 1, h: 15, charW: 6.2, pad: 12,
-    avoid: [...vlabels.map(v => v.box), ...(lastBar ? [lastBar] : [])], alt: lastBar ? [Math.min(lastBar[0], lastLbl ? lastLbl.box[0] : Infinity) - 4] : [] });
+  /* each pill in the gutter at its line's height; two close pills move apart */
+  const gx = W - padR + 6;
+  marks.filter(mk => mk.label).sort((a, b) => a.y - b.y).forEach((mk, k, arr) => {
+    let y0 = mk.y - 7.5;
+    if (k && arr[k - 1].box && y0 < arr[k - 1].box[3] + 2) y0 = arr[k - 1].box[3] + 2;
+    y0 = Math.max(0, Math.min(base - 15, y0));
+    mk.box = [gx, y0, gx + String(mk.label).length * 6.2 + 12, y0 + 15];
+  });
   const pills = [];
   let tags = '';
   marks.forEach(mk => {
-    s += `<g class="${mk.cls}"><line x1="${padL}" x2="${W - padR}" y1="${r1(mk.y)}" y2="${r1(mk.y)}"/></g>`;
+    s += `<g class="${mk.cls}"><line x1="${padL}" x2="${W - padR + 4}" y1="${r1(mk.y)}" y2="${r1(mk.y)}"/></g>`;
     if (!mk.label || !mk.box) return;
     const [x0, y0, x1] = mk.box;
     pills.push(mk.box);
@@ -114,7 +120,10 @@ export function dayBars(o = {}) {
   if (lane) {
     const ly = H + 4;
     s += `<rect class="mx-lane" x="${padL}" y="${ly}" width="${W - padL - padR}" height="14" rx="3"/>`;
-    S.forEach((p, i) => { const c = o.changes[p && p.date]; if (!c || !c.length) return; s += c.length > 1 ? `<g class="mx-chg"><circle cx="${r1(x(i))}" cy="${ly + 7}" r="6"/><text x="${r1(x(i))}" y="${ly + 10}" text-anchor="middle">${c.length}</text></g>` : `<g class="mx-chg one"><circle cx="${r1(x(i))}" cy="${ly + 7}" r="3.5"/></g>`; });
+    /* each day's changes as a small count pill (18px tall, as wide as its digits), never a dot; named for screen readers */
+    S.forEach((p, i) => { const c = o.changes[p && p.date]; if (!c || !c.length) return; const t = String(c.length), w = Math.max(18, t.length * 7 + 10);
+      const name = (o.tipLabel ? o.tipLabel(p, i) : pointName(p.date)) + ': ' + c.length + (c.length === 1 ? ' change' : ' changes');
+      s += `<g class="mx-chg" role="img" aria-label="${esc(name)}"><title>${esc(name)}</title><rect x="${r1(x(i) - w / 2)}" y="${ly - 2}" width="${w}" height="18" rx="9"/><text x="${r1(x(i))}" y="${ly + 11}" text-anchor="middle">${t}</text></g>`; });
   }
   s += `<line class="mx-cur" x1="0" x2="0" y1="${padT}" y2="${base}"/></svg>`;
   const svg = svgNode(s);

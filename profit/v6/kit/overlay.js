@@ -345,14 +345,16 @@ export function confirm({ title = 'Are you sure?', text, yes = 'Confirm', no = '
       resolve(v);
     };
     const yesB = button(yes, { kind: tone === 'bad' ? 'danger' : 'primary', onClick: () => done(true) });
+    const noB = button(no, { kind: 'ghost', onClick: () => done(false) });
     const dlg = h('div', { class: 'confirm', role: 'alertdialog', 'aria-modal': 'true', 'aria-labelledby': tid },
       h('h2', { id: tid }, title), text && h('p', null, text),
-      h('div', { class: 'confirm-a' }, button(no, { kind: 'ghost', onClick: () => done(false) }), yesB));
+      h('div', { class: 'confirm-a' }, noB, yesB));
     const host = h('div', { class: 'confirm-host' }, h('div', { class: 'scrim', onClick: () => done(false) }), dlg);
     const key = e => { if (e.key === 'Escape') { e.stopPropagation(); done(false); } else trap(dlg, e); };
     document.body.append(host); lockScroll(true);
     document.addEventListener('keydown', key, true);
-    enter(dlg, 'popover'); yesB.focus();
+    /* a destructive confirm starts on the safe choice, so Enter right away never wipes anything */
+    enter(dlg, 'popover'); (tone === 'bad' ? noB : yesB).focus();
   });
 }
 

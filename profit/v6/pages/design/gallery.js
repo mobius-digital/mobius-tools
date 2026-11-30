@@ -62,14 +62,14 @@ export function gallerySec() {
       block({ title: 'Grain by range', source: 'kit/grain.js: grainFor', tag: 'h3', share: false },
         h('table', { class: 'gx-grain' }, h('thead', null, h('tr', null, h('th', null, 'Range'), h('th', null, 'Chart'), h('th', null, 'Toggle'))),
           h('tbody', null, [['Today', 1], ['7 days', 7], ['30 days', 30], ['60 days', 60], ['90 days', 90], ['180 days', 180], ['365 days', 365]].map(([l, d]) => { const g = grainFor(d); return h('tr', null, h('th', { scope: 'row' }, l), h('td', null, g.label), h('td', null, g.toggle ? g.toggle.join(' / ') + ', ' + g.default + ' first' : '')); })))),
-      block({ title: 'Sales by hour', range: 'Sat, Nov 28 · by hour', source: 'kit/ember.js: hourlyChart · dot columns, 1 dot = the ladder step · dashed: Last Sat', tag: 'h3', share: false },
+      block({ title: 'Sales by hour', range: 'Sat, Nov 28 · by hour', source: 'kit/ember.js: hourlyChart · gradient bars by hour · dashed: Last Sat', tag: 'h3', share: false },
         grainChart({ grain: 'hour', hours: DAY.hours, lastWeek: DAY.lastWeek, mer: DAY.mer, goal: DAY.goal, breakEven: DAY.breakEven, lastLabel: 'Last Sat', format: 'money', phone: false, width: 520, title: 'Sales by hour', dayLabel: 'Sat, Nov 28' }).el)),
     h('div', { class: 'ds-grid2' },
       block({ title: 'Store sales', range: 'Aug 31 to Nov 29 · ' + grainLabel(g90.grain), source: 'Sample · dashed: Jun 1 to Aug 30', brand: BRAND, actions: [grainToggle({ info: g90, onChange: drawWeek })] }, weekBox),
       block({ title: 'Store sales', range: RANGE7 + ' · by day', source: 'Sample · dashed: Nov 14 to 20', brand: BRAND },
         lineArea({ series: wk7, compare: wkp, format: 'money', height: 150, xLabels: 'all', compareLabel: 'Previous week', seriesLabel: RANGE7, title: 'Store sales by day' }))),
     h('div', { class: 'ds-grid2' },
-      block({ title: 'Sales by hour on a phone', range: 'Sat, Nov 28 · by hour', source: 'Sample · the same dot columns at phone width · dashed: Last Sat', brand: BRAND },
+      block({ title: 'Sales by hour on a phone', range: 'Sat, Nov 28 · by hour', source: 'Sample · the same gradient bars at phone width · dashed: Last Sat', brand: BRAND },
         h('div', { class: 'gx-phone' }, grainChart({ grain: 'hour', hours: DAY.hours, lastWeek: DAY.lastWeek, lastLabel: 'Last Sat', now: DAY.now, format: 'money', phone: true, width: 360 }).el)),
       block({ title: 'Sales by hour', range: 'Sun, Nov 29 · by hour', source: 'Sample · nothing read yet today, so the last day that loaded', brand: BRAND }, last)),
     h('div', { class: 'ds-grid2' },
@@ -91,7 +91,7 @@ export function gallerySec() {
       block({ title: 'Campaigns', range: RANGE7, source: 'Sample · in-cell bars, long names wrap, zero rows flagged, sticky name with a scroll shadow', brand: BRAND, flush: true }, tbl.el),
       block({ title: 'Hover on small parts', range: RANGE7, source: 'Sample · bullet, split bar and sparkline read exactly on hover and keys', brand: BRAND, tag: 'h3' },
         bullet({ value: 2.69, goal: 2.5, breakEven: 1.8, label: 'Store MER' }),
-        splitBar({ rows: [{ id: 'meta', label: 'Meta', value: 19800 }, { id: 'google', label: 'Google', value: 4800 }, { id: 'other', label: 'Extra ad costs', value: 400 }], format: 'money', label: 'Ad spend by source' }),
+        splitBar({ rows: [{ id: 'meta', label: 'Meta', value: 19800 }, { id: 'google', label: 'Google', value: 4800 }, { id: 'other', label: 'Custom ad spend', value: 400 }], format: 'money', label: 'Ad spend by source' }),
         h('div', { style: { maxWidth: '220px', marginTop: '12px' } }, spark(wk7.map(p => p.value), { labels: wk7.map(p => p.date), format: 'money', label: 'Store sales by day', ghost: wkp.map(p => p.value), ghostLabel: 'Previous week' })))));
 }
 

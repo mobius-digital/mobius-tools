@@ -20,7 +20,7 @@ export const DAY = {
   total: 12443.62, now: 14, goal: 2.5, breakEven: 1.8,
 };
 const RANGE = 'Nov 21 to 27';
-const SPEND_ROWS = [{ id: 'meta', label: 'Meta', value: 19800 }, { id: 'google', label: 'Google', value: 4800 }, { id: 'other', label: 'Extra ad costs', value: 400 }];
+const SPEND_ROWS = [{ id: 'meta', label: 'Meta', value: 19800 }, { id: 'google', label: 'Google', value: 4800 }, { id: 'other', label: 'Custom ad spend', value: 400 }];
 const CATALOG = Object.values(D.M).map(m => ({ key: m.key, label: m.label, group: m.source && m.source.id === 'shopify' ? 'Store' : /meta|google/.test(m.key) ? 'Ads' : 'Blended' }));
 const DEFAULT_TILES = { items: [{ kind: 'section', title: 'Store', size: 'wide' }, { key: 'store_sales', size: 'l' }, { key: 'orders', size: 's' }, { key: 'aov', size: 's' },
   { kind: 'section', title: 'Blended', size: 'wide' }, { key: 'store_mer', size: 'm' }, { key: 'ad_spend', size: 'm' }, { key: 'cac', size: 'm' }] };
@@ -83,7 +83,7 @@ export function emberSec() {
       sourceLegend(srcRows), h('div', { class: 'ds-swrow' }, SOURCE_ORDER.map(id => h('i', { class: 'ds-srcsw', style: { background: sourceColor(id) }, title: id })))),
     block({ title: 'Spend and sales by channel', range: RANGE, source: 'Spend: each platform · Sales: pixel', brand: D.BRAND.name, flush: true,
       actions: [crossControls({ breakdowns: ['platform', 'campaign', 'adset', 'ad', 'day', 'week'], win: D.WIN, onChange: (s, c) => toast(`Break down by ${s.by}, compare ${s.cmp}${c ? ' (' + c.from + ' to ' + c.to + ')' : ''}`) })] }, tbl.el),
-    block({ title: 'Home tiles', source: 'Customize: drag a tile by its handle (or focus it and use the arrow keys), resize S, M, L or wide, add data points, sections and custom tiles. Saved per person and brand.', share: false }, tiles.el),
+    block({ title: 'Home tiles', source: 'Edit layout: drag a tile by its handle (or focus it and use the arrow keys), resize S, M, L or wide, add data points, sections and custom tiles. Every change saves as it is made; Done leaves; Reset to default layout asks first. Saved per person and brand.', share: false }, tiles.el),
     block({ title: 'Panel, share and quiet states', share: false },
       h('div', { class: 'ds-row' },
         (() => { const b = h('button', { type: 'button', class: 'btn' }, ic('chart'), 'Open the Store MER panel'); b.addEventListener('click', () => panelFor('store_mer')); return b; })(),

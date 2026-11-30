@@ -33,7 +33,7 @@
      barSwatch(kind)                          -> the legend swatch for a kind
      ensureBarDefs()                          -> puts the hatch pattern and the bar gradient in the page (called on load) */
 
-import { h, svgNode, tooltip } from '../kit.js';
+import { h, svgNode, tooltip, srcIcon } from '../kit.js';
 import { numText, columnText, wholeColumn } from './number.js';
 import { sourceLogo } from '../icons.js';
 
@@ -134,7 +134,7 @@ export function stackBar(o = {}) {
   segs.forEach((sg, i) => sg.addEventListener('focus', () => { at = i; }));
   if (o.legend === false) return h('div', { class: 'bk-stackbox' }, bar);
   const legend = h('div', { class: 'ch-legend bk-legend' }, parts.map((p, i) => h('span', { class: 'lg-i' }, barSwatch(kindOf(p, i)),
-    p.id && p.logo !== false ? svgNode(sourceLogo(p.id, 14)) : null, h('span', null, p.label),
+    p.id && p.logo !== false ? srcIcon(p.id, { size: 14 }) : null, h('span', null, p.label),
     o.values === false ? null : h('b', { class: 'num' }, numText(p.value, f) + ' · ' + share(p)))));
   return h('div', { class: 'bk-stackbox' }, bar, legend);
 }
@@ -152,7 +152,7 @@ export function barList(o = {}) {
   const el = h('ol', { class: 'bk-list', 'aria-label': o.label || 'Ranked list' }, rows.map(r => {
     const neg = ok(r.value) && +r.value < 0;
     const name = h('span', { class: 'bk-n' }, r.thumb ? h('img', { src: r.thumb, alt: '', width: 28, height: 28, loading: 'lazy', class: 'bk-th' }) : null,
-      r.logo ? svgNode(sourceLogo(r.logo, 16)) : null, h('span', { class: 'bk-nm' }, r.label), r.note ? h('small', null, r.note) : null);
+      r.logo ? srcIcon(r.logo, { size: 16 }) : null, h('span', { class: 'bk-nm' }, r.label), r.note ? h('small', null, r.note) : null);
     const bars = h('span', { class: 'bk-bars' }, hbar({ value: r.value, max: sc.max, kind: r.kind || (neg ? 'loss' : 'data'), prev: ok(r.prev) ? r.prev : null }));
     const val = h('span', { class: 'bk-v num' }, (neg ? '−' : '') + txt(Math.abs(+r.value)), o.share && total ? h('small', null, ' ' + Math.round(Math.abs(+r.value) / total * 100) + '%') : null);
     const li = h('li', { tabindex: '0' }, name, bars, val);

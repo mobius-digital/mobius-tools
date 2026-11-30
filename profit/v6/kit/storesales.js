@@ -46,8 +46,8 @@ export function storeSalesMarkup(o = {}) {
   ticks.forEach(v => { const y = r1(Y(v)); s += `<line class="ch-gl" x1="${padL - 6}" x2="${W - padR}" y1="${y}" y2="${y}"/><text class="ch-ax" x="${padL - 8}" y="${y + 3.5}" text-anchor="end">${esc(axis(v, o.format))}</text>`; });
   S.forEach((p, i) => {
     const v = p.value;
-    s += columnMarkup({ x: cx(i) - bw / 2, w: bw, y: v == null || !(v > 0) ? null : Y(v), base, kind: p.full === false ? 'part' : 'data',
-      cls: 'bc-b' + (i === o.lit ? ' lit' : ''), attrs: `data-i="${i}"` });
+    s += columnMarkup({ x: cx(i) - bw / 2, w: bw, y: v == null || !(v > 0) ? null : Y(v), base, kind: 'data',
+      cls: 'bc-b' + (p.full === false ? ' ss-part' : '') + (i === o.lit ? ' lit' : ''), attrs: `data-i="${i}"` });
   });
   /* the compare period: one dashed step line over the bars, each step across its bar's slot (design note 3) */
   if (C) s += stepMarkup(S.map((p, i) => (C[i] == null || !(C[i] >= 0) ? null : { x0: cx(i) - slot / 2, x1: cx(i) + slot / 2, y: Y(C[i]) })), { cls: 'bc-cmp' });
@@ -88,7 +88,7 @@ export function storeSalesBars(o = {}) {
   const legend = h('div', { class: 'ch-legend', role: 'group', 'aria-label': 'Chart lines' },
     legendItem('sq bar', o.seriesLabel || 'This period'),
     C ? legendItem('step', 'Dashed: ' + (o.compareLabel || 'Compare')) : null,
-    partial ? h('span', { class: 'lg-i' }, h('i', { class: 'lg-sw bk-sw bk-part', 'aria-hidden': 'true' }), h('span', null, 'Part week or month')) : null,
+    partial ? h('span', { class: 'lg-i' }, h('i', { class: 'lg-sw bar ss-part', 'aria-hidden': 'true' }), h('span', null, 'Part week or month')) : null,
     mer ? legendItem('line', 'Store MER (right axis)', { on: showMer, onChange: v => { showMer = v; svg.classList.toggle('no-mer', !v); o.onToggle && o.onToggle(v); } }) : null,
     mer && o.goal ? legendItem('goal', 'Store MER goal ' + numText(+o.goal, 'ratio')) : null);
   return { el: h('div', { class: 'labox' }, legend, wrap), svg, wrap };

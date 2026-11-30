@@ -2,7 +2,7 @@
    The thumb opens the lightbox; anything else opens the detail in a sheet. Neither leaves the page.
    v6 never sends an action: the Yes button is drawn disabled with the reason. */
 
-import { swap, h, ic, svgNode, button, tooltip, pill, statusDot, valueText, modelName } from '../kit.js';
+import { srcIcon, swap, h, ic, svgNode, button, tooltip, pill, statusDot, valueText, modelName } from '../kit.js';
 import { sheet, lightbox } from './overlay.js';
 import { lineChart, legend } from './charts.js';
 import { skeleton, errorState, empty } from './states.js';
@@ -10,7 +10,7 @@ import { sourceLogo } from '../icons.js';
 import { fmtValue, money, num, pct, x, relativeTime, NONE } from '../fmt.js';
 
 const ok = v => v != null && isFinite(v);
-const logo = (id, size = 12) => id ? svgNode(sourceLogo(id, size)) : null;
+const logo = (id, size = 12) => (id ? srcIcon(id, { size }) : null);
 const FORMAT = { video: 'Video', image: 'Image', carousel: 'Carousel' };
 
 /* Which way is good for each ad number, for goal coloring. */

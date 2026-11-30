@@ -10,10 +10,11 @@
 
 import { APP_NAME, LS6, SAMPLE } from './config.js';
 import { session, setSession, brandBySlug } from './session.js';
-import { lineOf, canOpen, menuFor, TOP, HIDDEN_IDS } from './menu.js';
+import { lineOf, canOpen, menuFor, TOP, HIDDEN_IDS, AD_PLATFORMS } from './menu.js';
 import { windowFor, choice } from './window.js';
 import { attribution } from './sources.js';
 import { modeFor } from './modes.js';
+import { afterShow } from './prefetch.js';
 
 let SHELL = null;          // shell.js, or null (then a plain frame)
 let current = null, currentCtx = null, ticket = 0, mod = null;
@@ -49,7 +50,8 @@ export function normalise(r) {
   const menu = menuFor(view, role, { brand }).flatMap(g => g.lines);
   let line = lineOf(r.line, brand);
   if (!line || !canOpen(line, role) || (!menu.some(l => l.id === line.id) && !HIDDEN_IDS.includes(line.id))) line = menu[0];
-  const tab = (line.tabs.find(x => x.id === r.tab) || line.tabs[0]).id;
+  /* a typed Ads platform the brand has not connected opens that platform's "not connected" page, never another platform */
+  const tab = line.id === 'ads' && AD_PLATFORMS.some(p => p.id === r.tab) ? r.tab : (line.tabs.find(x => x.id === r.tab) || line.tabs[0]).id;
   return { view, brand: view === 'agency' ? 'all' : brand ? brand.slug : 'all', line: line.id, tab };
 }
 
@@ -109,7 +111,7 @@ function ctxFor(route, frame) {
 }
 
 async function show(route, { soft = false } = {}) {
-  const my = ++ticket;
+  const my = ++ticket, t0 = Date.now();
   if (mod && mod.cleanup) { try { mod.cleanup(); } catch {} }
   mod = null;
   const line = lineOf(route.line, brandBySlug(route.brand)), tabDef = line.tabs.find(t => t.id === route.tab) || line.tabs[0];
@@ -146,6 +148,8 @@ async function show(route, { soft = false } = {}) {
     m.render(el, ctx, data);
   } else { el.replaceChildren(); m.render(el, ctx, null); }
   if (!soft) scrollTop();
+  /* read the other date ranges ahead once this page's own reads are done (prefetch.js) */
+  if (my === ticket) { try { afterShow(ctx, t0); } catch {} }
 }
 const textNode = t => { const p = document.createElement('p'); p.textContent = t || ''; return p; };
 function scrollTop() { try { window.scrollTo(0, 0); } catch {} }
@@ -153,6 +157,10 @@ function scrollTop() { try { window.scrollTo(0, 0); } catch {} }
 function onHash() {
   const raw = parse(location.hash);
   const route = normalise(raw);
+  /* a brand in the address that this person does not have: say so instead of quietly opening another brand */
+  if (raw.brand && raw.brand !== 'all' && !raw.top && !brandBySlug(raw.brand) && route.brand && route.brand !== 'all') {
+    import('./kit/overlay.js').then(O => O.toast(`No brand "${String(raw.brand).slice(0, 40)}" on your account. Showing ${(brandBySlug(route.brand) || {}).name || route.brand}.`, { tone: 'warn', ms: 6000 })).catch(() => {});
+  }
   /* a page's own state rides after '?' in the hash (breakdown, compare, an open panel): kept on a valid route */
   const q = String(location.hash).split('?')[1];
   const want = href(route), full = want + (q ? '?' + q : '');

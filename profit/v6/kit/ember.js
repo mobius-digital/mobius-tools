@@ -1,8 +1,8 @@
 /* Ember chart primitives (mockup D). Inline SVG, tabular numbers, tooltips on hover AND keyboard focus (the chart
    is one tab stop; Left and Right move through the points). Marks are facts only: goal, break-even, Now.
    Pages hand these the numbers the metrics layer returned; nothing here works a number out beyond placing it.
-     hourlyChart(o)  dot columns by hour (one dot = a ladder step, "1 dot = $X"), the compare day as a dashed step line,
-                     running MER line, goal / break-even / Now, toggles; style: 'bars' for gradient bars; promo
+     hourlyChart(o)  gradient bars by hour, the compare day as a dashed step line, running MER line, goal /
+                     break-even / Now, toggles; promo: dot columns (the #/design promo render only)
      lineArea(o)     a monotone line (soft area only for a total: area: true) and the compare dashed
      barsChart(o)    one gradient bar per point, the last (or a picked one) lit, the compare a dashed step line
      spark(values, o)  tiny line, optional ghost and goal
@@ -15,7 +15,7 @@
    step line over the bars (never a gray bar). Every line is a monotone cubic (kit/curve.js: smooth, no overshoot).
    Sources are told apart by logo or name, never by bar color. */
 
-import { h, svgNode, nextId, tooltip } from '../kit.js';
+import { h, svgNode, nextId, tooltip, srcIcon } from '../kit.js';
 import { fmtValue } from '../fmt.js';
 import { numText } from './number.js';
 import { bucketLabel, bucketTick } from './grain.js';
@@ -152,11 +152,9 @@ const legendItem = (cls, text, toggle) => {
     hours: 24 values (null for hours not reached); lastWeek: 24 values for the compare day (dashed step line); mer: 24
     running MER values (null where it means nothing, e.g. before the ads ramp); goal / breakEven: MER marks (right
     axis); now: the current hour (the lit column), or null for a closed day.
-    Every hour is a DOT COLUMN (Cole 11-29, design note 1, desktop and phone alike): one dot = dotValue of the day's
-    tallest hour (`unit` to force it), the legend says "<day>, 1 dot = $X"; the dots run the one orange (--data-lo to
-    --data-hi). The compare day is ONE dashed step line over the columns (note 3). style: 'bars' draws the one
-    gradient bar per hour instead, on a $ axis with 2 or 3 round ticks (Ads one day). promo: true is the marketing
-    render (#/design?promo=1): its own ramp, every line on, glow up. plotH sets the dot area's height.
+    Every hour is the ONE gradient bar (Cole 11-30, fix 1, desktop and phone alike) on a $ axis with 2 or 3 round
+    ticks; the legend names the day. The compare day is ONE dashed step line over the bars. promo: true is the
+    marketing render (#/design?promo=1 only): dot columns, its own ramp, every line on, glow up.
     The two lines can be switched off from the legend.
     Returns { el, svg, style: 'bars' | 'dots', unit (dots only), setLines({ mer, last }) }. */
 /** hourlyMarkup(o, uid): the SVG text hourlyChart draws (no DOM, so node tests read it): dot columns, or bars with
@@ -165,9 +163,14 @@ export function hourlyMarkup(o = {}, uid = 'hc0') {
   const hours = (o.hours || []).slice(0, 24); while (hours.length < 24) hours.push(null);
   const last = o.lastWeek || null, mer = o.mer || null;
   const promo = !!o.promo;
-  const dots = promo || o.style !== 'bars';
+  /* ONE bar style everywhere (Cole 11-30, fix 1): the ember gradient bar by hour; dot columns only in the promo
+     render on #/design */
+  const dots = promo;
   const dayMax = Math.max(0, ...hours.map(v => +v || 0));
-  const allMax = Math.max(1e-9, dayMax, ...(last || []).map(v => +v || 0));
+  /* the scale follows the day and the compare day UP TO NOW (audit: a whole compare day set a $2K axis and today's
+     bars were slivers); the compare line past now is clipped at the top */
+  const nowCut = o.now != null && o.now >= 0 ? o.now + 1 : 24;
+  const allMax = Math.max(1e-9, dayMax, ...(last || []).slice(0, nowCut).map(v => +v || 0));
   const W = o.width || 920, padL = o.padL != null ? o.padL : 44, padR = o.padR != null ? o.padR : mer ? 44 : 14, padT = 26, padB = 24;
   const plotW = W - padL - padR, colW = plotW / 24;
   /* dots: the day's own tallest hour picks one dot (the compare line may run taller and is clipped at the top).
@@ -229,9 +232,11 @@ export function hourlyMarkup(o = {}, uid = 'hc0') {
     s += g + '</g>';
   }
   /* the compare day: ONE dashed step line over the columns, each hour's step across its own slot (design note 3) */
-  if (last) s += stepMarkup(last.slice(0, 24).map((v, i) => (v == null || !(v >= 0) ? null : { x0: cx(i) - colW / 2, x1: cx(i) + colW / 2, y: Math.max(padT - 4, dots ? yV(v) : Math.min(base - 0.5, yV(v))) })), { cls: 'hc-last' });
+  /* today: the compare day's line stops at the hour in progress (the same hours the chip compares) */
+  if (last) s += stepMarkup(last.slice(0, 24).map((v, i) => (i >= nowCut ? null : v)).map((v, i) => (v == null || !(v >= 0) ? null : { x0: cx(i) - colW / 2, x1: cx(i) + colW / 2, y: Math.max(padT - 4, dots ? yV(v) : Math.min(base - 0.5, yV(v))) })), { cls: 'hc-last' });
   /* the mark's name sits at the left end: the MER line ends on the right (Now), so a right label sat on its end dot */
-  const mark = (m, cls, label, dy) => { const y = r1(yM(m)); return `<g class="hc-mk ${cls}"><line x1="${padL - 6}" x2="${W - padR}" y1="${y}" y2="${y}"/><text x="${padL + 2}" y="${y + dy}" text-anchor="start">${esc(label)}</text></g>`; };
+  /* the mark's name sits at the RIGHT end inside the plot (as the tiles do), never across the left $ axis */
+  const mark = (m, cls, label, dy) => { const y = r1(yM(m)); return `<g class="hc-mk ${cls}"><line x1="${padL - 6}" x2="${W - padR}" y1="${y}" y2="${y}"/><text x="${W - padR - 4}" y="${y + dy}" text-anchor="end">${esc(label)}</text></g>`; };
   /* goal above its line, break-even below; when the two lines sit close the names move apart */
   const close = mer && o.goal && o.breakEven && Math.abs(yM(+o.goal) - yM(+o.breakEven)) < 18;
   if (mer && o.goal) s += mark(+o.goal, 'go', `Store MER goal ${rx(o.goal)}`, close && yM(+o.goal) > yM(+o.breakEven) ? 14 : -5);
@@ -243,7 +248,7 @@ export function hourlyMarkup(o = {}, uid = 'hc0') {
       s += `<g class="hc-merg">${promo ? `<path class="hc-merglow" d="${d}" filter="url(#${uid}f)"/>` : ''}<path class="hc-mer" d="${d}"/><circle class="hc-merend" cx="${r1(e[0])}" cy="${r1(e[1])}" r="4"/></g>`;
     }
   }
-  for (let i = 0; i < 24; i += 3) if (Math.abs(i - nowH) >= 1) s += `<text class="ch-ax" x="${r1(cx(i))}" y="${H - 6}" text-anchor="middle">${hourTick(i)}</text>`;
+  for (let i = 0; i < 24; i += 3) if (nowH < 0 || Math.abs(i - nowH) >= 2) s += `<text class="ch-ax" x="${r1(cx(i))}" y="${H - 6}" text-anchor="middle">${hourTick(i)}</text>`;
   if (nowH >= 0) s += `<text class="ch-ax hc-now" x="${r1(cx(nowH))}" y="${H - 6}" text-anchor="middle">Now</text>`;
   s += '</svg>';
   return { svg: s, hours, last, mer, promo, dots, nowH, cx, W, unit };
@@ -500,7 +505,7 @@ export function splitBar(o = {}) {
 }
 /** sourceLegend(rows, { format, total }): the logo, the name and (with format) the value and share for each source. */
 export function sourceLegend(rows, { format, total } = {}) {
-  return h('div', { class: 'ch-legend src-legend' }, rows.map((r, i) => h('span', { class: 'lg-i' }, barSwatch(r.kind || (i % 2 === 0 ? 'data' : 'part')), r.id ? svgNode(sourceLogo(r.id, 14)) : null, h('span', null, r.label),
+  return h('div', { class: 'ch-legend src-legend' }, rows.map((r, i) => h('span', { class: 'lg-i' }, barSwatch(r.kind || (i % 2 === 0 ? 'data' : 'part')), r.id ? srcIcon(r.id, { size: 14 }) : null, h('span', null, r.label),
     format && r.value != null ? h('b', { class: 'num' }, fmt(r.value, format) + (total ? ' · ' + Math.round((r.value / total) * 100) + '%' : '')) : null)));
 }
 
@@ -512,7 +517,7 @@ export const phoneWidth = () => typeof matchMedia === 'function' && matchMedia('
 
 /** grainChart({ grain, hours, lastWeek, mer, series, compare, format, phone, width, height, ...hourlyChart options })
     The one chart a date range asks for (Cole fixes 4 and 5): grain 'hour' is hourlyChart, on a desktop and a phone
-    alike (dot columns, the running MER line, the compare day a dashed step line; style: 'bars' for gradient bars by
+    alike (gradient bars by hour, the running MER line, the compare day a dashed step line; style: 'bars' for plain bars by
     hour, which a phone draws as plain bars); any other grain is bars by day, week or month (series = bucketize(...) rows or
     [{ key|date, value }]), compare = the same-length earlier period at the same grain. store: true draws the ONE
     Store sales chart (kit/storesales.js storeSalesBars: mer, goal, showMer, onToggle pass through) for those grains.
@@ -521,7 +526,7 @@ export function grainChart(o = {}) {
   const grain = o.grain || 'day';
   const phone = o.phone != null ? !!o.phone : phoneWidth();
   if (grain === 'hour' && (!phone || o.style !== 'bars')) {
-    /* a phone draws the same dot columns at its own width (design note 1) */
+    /* a phone draws the same gradient bars at its own width */
     const c = hourlyChart(phone ? { ...o, width: o.width || 420, plotH: o.plotH || 180 } : o);
     return { ...c, kind: 'hour', grain };
   }

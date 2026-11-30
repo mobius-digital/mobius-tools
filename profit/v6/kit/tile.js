@@ -15,12 +15,11 @@
        -> <div class="ht"> ; chart: a node the page drew (its own trend), or trend: { series: [values], labels,
           ghost, ghostLabel, format, goal, goalLabel } for the plain spark */
 
-import { h, ic, svgNode } from '../kit.js';
+import { h, ic, svgNode, srcIcon } from '../kit.js';
 import { bigNumber } from './number.js';
 import { deltaChip } from './blocks.js';
 import { spark } from './ember.js';
 import { goalStatus } from './ember.js';
-import { sourceLogo } from '../icons.js';
 import { CATALOG } from '../defs.js';
 
 /** The metrics with an hourly read: the live and stored day carry store sales and ad spend by hour, so these two
@@ -63,7 +62,9 @@ export function changeChip({ key, better, change, value, prev, label } = {}) {
   return deltaChip({ change, value, prev, good: b == null ? null : b !== 'down', label });
 }
 
-const logoOf = (id, size = 14) => (id ? svgNode(sourceLogo(id, size)) : null);
+/* the source icon: focusable, its tooltip says where the number comes from and how it is worked out (o.source: the
+   metric's Source with its note; o.logo: just the id) */
+const logoOf = (o, size = 14) => (o.logo || o.source ? srcIcon(o.source && o.source.id ? o.source : o.logo, { size, key: o.key, formula: o.formula, tip: o.sourceTip }) : null);
 
 /** kpiTile(o): the one tile. state: 'ok' | 'not_connected' | 'error'. goal: a number; a value on the wrong side of
     it reads "under goal" in words ("over goal" with an up arrow for a lower-is-better metric: CPA, cost per new customer) and the number drops the orange (tone muted). size 'l' | 'wide' draws big. */
@@ -75,7 +76,7 @@ export function kpiTile(o = {}) {
   const goal = o.goal != null && isFinite(+o.goal) ? +o.goal : null;
   const status = o.status !== undefined ? o.status : live && o.value != null && goal != null ? goalStatus(o.value, goal, better === 'down' ? 'down' : 'up') : null;
   const big = o.size === 'l' || o.size === 'wide';
-  const head = h('div', { class: 'ht-h' }, logoOf(o.logo), h('span', { class: 'ht-l' }, o.label), h('span', { class: 'sp' }), chip);
+  const head = h('div', { class: 'ht-h' }, logoOf(o), h('span', { class: 'ht-l' }, o.label), h('span', { class: 'sp' }), chip);
   let val;
   if (st === 'not_connected') val = h('div', { class: 'ht-v' }, h('span', { class: 'hm-off' }, ic('plug'), 'Not connected', o.connectHref !== false ? h('a', { class: 'hm-conn', href: o.connectHref || '#/settings/connections' }, 'Connect') : null));
   else if (st === 'error') val = h('div', { class: 'ht-v' }, h('span', { class: 'hm-off' }, ic('alert'), o.errorText || 'Could not load'));

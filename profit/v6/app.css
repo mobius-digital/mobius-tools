@@ -84,6 +84,12 @@ img { display: block; max-width: 100%; }
 .delta.good { color: var(--good); } .delta.bad { color: var(--bad); } .delta.flat { color: var(--ink-2); } .delta.none { color: var(--faint); }
 .srcb { display: inline-flex; align-items: center; gap: var(--sp-1); font-size: var(--fs-12); color: var(--muted); border-radius: var(--r-chip); }
 .srcb.lab { font-weight: 500; color: var(--ink-2); }
+/* the source icon on a number (kit.js srcIcon): focusable, its tooltip says where the number comes from */
+.srci { display: inline-flex; align-items: center; justify-content: center; flex: none; cursor: help; border-radius: 4px; line-height: 0; }
+.srci:focus-visible { outline: 2px solid var(--ember-500); outline-offset: 2px; }
+.mx-gapi { display: inline-flex; align-items: center; flex: none; cursor: help; color: var(--muted); border-radius: 4px; }
+.mx-gapi .ic { width: 14px; height: 14px; }
+.mx-gapi:focus-visible { outline: 2px solid var(--ember-500); outline-offset: 2px; }
 .srcline { display: inline-flex; align-items: center; gap: var(--sp-1); font-size: var(--fs-12); color: var(--muted); }
 .srcline.stale { color: var(--warn); }
 
@@ -650,6 +656,20 @@ button.mcard:active { transform: scale(.985); }
 .bsw-i small { margin-left: auto; color: var(--muted); font-size: var(--fs-11); }
 
 @media (max-width: 1280px) { .top-desk .tpill .lbl, .top-desk .sync .sync-t { display: none; } }
+/* tablet (768 to 1099): the page controls fold into the row 2 chip the phone uses (it opens the same sheet), so the
+   brand, sync and theme keep their words; every top control is 44px tall */
+@media (min-width: 768px) and (max-width: 1099px) {
+  .top { flex-wrap: wrap; }
+  .top-desk .ctlrow, .top-desk .tsep { display: none; }
+  .top-desk .brand-sw, .top-desk .sync, .top-desk .tseg, .top-desk .tpill { height: var(--hit); }
+  .top-desk .tseg button { height: 36px; }
+  .top-desk .rbtn { width: var(--hit); height: var(--hit); }
+  .pchip-row { display: block; width: 100%; }
+  .pchip-row[hidden] { display: none; }
+  .pchip { display: flex; align-items: center; gap: var(--sp-2); width: 100%; min-height: var(--hit); padding: 0 var(--sp-4); border: 0; border-radius: var(--r-pill); background: var(--glass); color: var(--ink); font-size: var(--fs-13); text-align: left; box-shadow: inset 0 1px 0 var(--hi), 0 0 0 1px var(--line); }
+  .pchip .pc-t { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .pchip .ic { color: var(--muted); }
+}
 @media (max-width: 767px) {
   .shell { grid-template-columns: minmax(0, 1fr); }
   .rail, .top-desk { display: none; }
@@ -698,15 +718,19 @@ button.mcard:active { transform: scale(.985); }
 
 /* reduced motion: no transforms, fades stay short, the chart draws at once */
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { animation-duration: 1ms !important; animation-iteration-count: 1 !important; scroll-behavior: auto !important; }
+  *, *::before, *::after { animation-duration: 1ms !important; animation-delay: 0s !important; animation-iteration-count: 1 !important; scroll-behavior: auto !important; }
   .btn:active, .mcard:active, .adc:active, .ask:active { transform: none !important; }
   .chart svg.first .bars { animation: none; }
 }
-:root[data-motion="reduced"] *, :root[data-motion="reduced"] *::before { animation-duration: 1ms !important; animation-iteration-count: 1 !important; }
+:root[data-motion="reduced"] *, :root[data-motion="reduced"] *::before { animation-duration: 1ms !important; animation-delay: 0s !important; animation-iteration-count: 1 !important; }
 :root[data-motion="reduced"] .btn:active, :root[data-motion="reduced"] .mcard:active, :root[data-motion="reduced"] .adc:active { transform: none !important; }
-@media (max-width: 767px) {
+/* touch and tablet (audit: tap targets under 44px): the small controls get a 44px box or a 44px hit area */
+@media (max-width: 1099px), (pointer: coarse) {
   .tgl, .cbl, .linkish { min-height: var(--hit); }
-  .seg button::after, .tabs [role=tab]::after, .mg-handle::after, .tree-t::after, .cell-link::after { content: ''; position: absolute; left: 0; right: 0; top: 50%; height: var(--hit); transform: translateY(-50%); }
+  .rbtn, .shr-btn, .hm-daybtn, .t-tool { min-width: var(--hit); min-height: var(--hit); }
+  .btn.sm, .tb-btn, .hm-link, .xsel, .sel, .sbc-ch, .mx-link, .tbl-tool, .vw-btn { min-height: var(--hit); }
+  .seg button, .tabs [role=tab], .tree-t, .cell-link, .lg-i, .mg-handle { position: relative; }
+  .seg button::after, .tabs [role=tab]::after, .mg-handle::after, .tree-t::after, .cell-link::after, .lg-i::after { content: ''; position: absolute; left: 0; right: 0; top: 50%; height: var(--hit); transform: translateY(-50%); }
   .tabs [role=tab][aria-selected="true"]::after { top: auto; height: 2px; transform: none; }
   .tree-t::after, .mg-handle::after { left: 50%; width: var(--hit); transform: translate(-50%, -50%); }
 }
@@ -724,3 +748,6 @@ button.mcard:active { transform: scale(.985); }
 .rail-nav.agency .rail-l { padding: 7px 0; }
 @media (max-height: 940px) { .rail { padding-top: 12px; } .rail-logo { margin-bottom: 8px; } .rail-l { padding: 6px 0 5px; gap: 3px; } .rail-sep { margin: 6px 0 4px; } .rail-foot { padding-top: 8px; } }
 .opt[aria-disabled="true"] { opacity: .55; cursor: not-allowed; }
+/* a cell that carries a compare line (value, share bar, "prev $X") gets room to breathe (audit: cramped 40px rows) */
+.tbl.cmp tbody td:has(> .cell-cmp) { padding-top: 10px; padding-bottom: 10px; }
+.tbl.cmp tbody td > .cell-cmp { margin-top: 3px; }

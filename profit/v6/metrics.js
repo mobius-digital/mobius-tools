@@ -123,7 +123,7 @@ function mk(key, b, win, f) {
     source: f.source || null, window: win, asOf, state, stateNote: note, compare: f.compare || null, goal: f.goal || null,
     series: f.series || null, compareSeries: f.compareSeries || null, breakdown: f.breakdown || null, includes: f.includes || null,
     attribution: f.attribution || null, ordersRoute: f.ordersRoute || null, definition: { text: f.definitionText || d.definition || null, formula: f.formula || d.formula || null }, scope: f.scope || null, parts: f.parts || null,
-    compareNote: f.compareNote || null, seriesNote: f.seriesNote || null,
+    compareNote: f.compareNote || null, seriesNote: f.seriesNote || null, gap: f.gap || null,
     brandId: b === 'all' ? 'all' : b.id,
   };
 }
@@ -368,7 +368,48 @@ export async function platformSpend(brand, platform, win, opts = {}) {
   return mk(key, b, win, f);
 }
 
-/** Every connected platform's spend plus extra ad costs. Never Triple Whale blended spend. Rows sum to the value. */
+/** storeFunnel(brand, win): the store's sessions, add to carts and orders (the profit hub's store read, /api/hub/store,
+    Triple Whale pixel sessions and carts over Shopify orders; GET). Wires the Reports "Conversion rate and add to cart
+    rate" row (Cole 11-30, fix 6). -> { state, sessions, carts, orders, conversion, atcRate, prev: { ... } | null, asOf } */
+export async function storeFunnel(brand, win, opts = {}) {
+  const b = full(brand); win = winOf(b, win);
+  if (b === 'all') return { state: 'none' };
+  const s = await loadStore(b, win, opts);
+  const row = brandRow(s.data, b);
+  const pick = c => {
+    if (!c || !okNum(c.sessions) || !(+c.sessions > 0)) return null;
+    const sessions = +c.sessions, carts = okNum(c.carts) ? +c.carts : null, orders = okNum(c.orders) ? +c.orders : null;
+    return { sessions, carts, orders, conversion: orders != null ? orders / sessions : null, atcRate: carts != null ? carts / sessions : null };
+  };
+  const cur = pick(row && row.cur);
+  if (!cur) return { state: s.error ? 'error' : 'none', note: s.error ? String(s.error.message || s.error) : null };
+  const w = (s.data && s.data.window) || {};
+  return { state: 'ok', ...cur, prev: pick(row && row.prev), prevFrom: w.pf || null, prevTo: w.pt || null, asOf: s.asOf || null, source: src('triple_whale', 'Sessions and add to carts from the Triple Whale pixel; orders from the store') };
+}
+
+/** The store read's own spend (Triple Whale blended ad spend) against the platforms' sum, with its plain cause.
+    Proven on the real reads (11-30): blended leaves Amazon ads out on a brand whose "Include Amazon" setting is off,
+    and it adds spend no platform read here covers (Snapchat, CTV, affiliate payouts, custom ad costs). Not a time
+    zone: each platform's day matches Triple Whale's to the cent. show: the gap is over 5% of the platforms' sum
+    (only then the panel's hover note says it). rows: the ad spend rows (an 'amazon' row is Amazon ads). */
+export function spendGap({ store, platforms, rows = [] } = {}) {
+  if (!okNum(store) || !okNum(platforms) || !(platforms > 0)) return null;
+  const diff = r2(store - platforms), pct = Math.abs(diff) / platforms;
+  const money = v => '$' + Math.round(Math.abs(v)).toLocaleString('en-US');
+  const amz = (rows || []).filter(r => r && r.id === 'amazon' && okNum(r.value)).reduce((t, r) => t + +r.value, 0);
+  let cause;
+  /* Amazon ads explain the gap when they are at least half of it; the rest (a platform and Triple Whale not yet
+     agreeing on a recent day) is named when it is over 1% of spend */
+  const rest = r2(-diff - amz);
+  if (diff < 0 && amz > 0 && amz >= -diff * 0.5) cause = `Triple Whale's blended ad spend leaves out Amazon ads (${money(amz)}) on this brand: its "Include Amazon" setting is off. Ad spend here counts them.`
+    + (Math.abs(rest) > platforms * 0.01 ? ` The other ${money(rest)} is a recent day a platform and Triple Whale have not settled on the same number yet.` : '');
+  else if (diff < 0) cause = `Triple Whale's blended ad spend is ${money(diff)} lower than the platforms report, usually a platform Triple Whale has not synced yet for these days.`;
+  else cause = `Triple Whale's blended ad spend is ${money(diff)} higher: it also counts spend no platform read here covers yet, such as Snapchat, CTV or affiliate payouts, and custom ad costs set in Triple Whale.`;
+  return { store: r2(store), platforms: r2(platforms), diff, pct, show: pct > 0.05,
+    note: `Triple Whale says ${money(store)} of ad spend; the platforms add up to ${money(platforms)}. ${cause}` };
+}
+
+/** Every connected platform's spend plus custom ad spend. Never Triple Whale blended spend. Rows sum to the value. */
 export async function adSpend(brand, win, opts = {}) {
   const key = 'ad_spend';
   const b = full(brand); win = winOf(b, win);
@@ -385,7 +426,7 @@ export async function adSpend(brand, win, opts = {}) {
       return { value: Object.values(parts).reduce((t, v) => t + (v || 0), 0), parts };
     });
     if (s.fail) return s.fail;
-    const LBL = { meta: 'Meta', google: 'Google', tiktok: 'TikTok', pinterest: 'Pinterest', amazon: 'Amazon ads', extra: 'Extra ad costs' };
+    const LBL = { meta: 'Meta', google: 'Google', tiktok: 'TikTok', pinterest: 'Pinterest', amazon: 'Amazon ads', extra: 'Custom ad spend' };
     const srcOf = k => (k === 'extra' ? src('app', 'Brand costs') : k === 'meta' ? src('meta') : src(k in SOURCES ? k : 'triple_whale', `${LBL[k]} spend, read through Triple Whale`));
     const rows = s.rows.map(r => ({ id: r.id, label: r.label, value: r.value, source,
       children: sumBreakdown(Object.keys(LBL).filter(k => r.parts[k] > 0).map(k => ({ id: k, label: LBL[k], value: r.parts[k], source: srcOf(k) })), r.value, 'money').rows }));
@@ -412,19 +453,18 @@ export async function adSpend(brand, win, opts = {}) {
   }
   const t = client.data && client.data.totals;
   const extra = t ? num(t.ad_expense) : null;
-  if (extra > 0) rows.push({ id: 'extra', label: 'Extra ad costs', value: extra, source: src('app', 'Brand costs') });
+  if (extra > 0) rows.push({ id: 'extra', label: 'Custom ad spend', value: extra, source: src('app', 'Brand costs') });
   const value = rows.length ? r2(rows.reduce((s, r) => s + r.value, 0)) : null;
   const stamps = [client.asOf, ...plats.map(m => Date.parse(m.asOf) || null)].filter(Boolean);
   const f = { value, source, asOf: stamps.length ? Math.min(...stamps) : null };
   /* a connected platform whose read failed is left out of the total: say so (partial + missing ids), never a silent sum */
   if (notes.length) { f.state = value == null ? 'pending' : 'ok'; f.stateNote = notes.join('. '); }
   if (missing.length) { f.partial = value != null; f.missing = missing; }
-  /* a finding, not hidden: the store read's own spend disagrees by more than 1% */
-  if (t && okNum(t.spend) && value && Math.abs(t.spend - value) / value > 0.01) {
-    f.stateNote = [f.stateNote, `The store read says $${Math.round(t.spend).toLocaleString('en-US')} of ad spend; the platforms say $${Math.round(value).toLocaleString('en-US')}`].filter(Boolean).join('. ');
-  }
+  /* Ad spend is the platforms' sum (Cole 11-30, fix 7). Triple Whale's blended spend (the store read's own spend) is
+     never a visible line: a gap over 5% is a hover note in the panel with its plain cause (spendGap). */
+  if (t && okNum(t.spend) && value) f.gap = spendGap({ store: +t.spend, platforms: value, rows });
   if (opts.breakdown !== false) f.breakdown = sumBreakdown(rows, value, 'money');
-  /* the series from the platform reads themselves (the same numbers as the value), plus extra ad costs by day */
+  /* the series from the platform reads themselves (the same numbers as the value), plus custom ad spend by day */
   if (opts.series !== false) {
     const by = new Map();
     const addS = (date, v) => { if (date && okNum(v)) by.set(date, (by.get(date) || 0) + +v); };
@@ -479,6 +519,8 @@ async function storeRatio(key, brand, win, opts, topFn, bottomFn) {
   if (opts.series !== false && n.series && d.series && n.series.length === d.series.length) {
     f.series = n.series.map((p, i) => ({ date: p.date, value: div(p.value, d.series[i].value) }));
   }
+  /* a spend row with no daily numbers (Amazon ads) is in the value but not in the days: the series says so */
+  if (opts.series !== false && f.series && (n.seriesNote || d.seriesNote)) f.seriesNote = n.seriesNote || d.seriesNote;
   /* the two parts by day, so a week or a month is sum over sum (kit bucketRatio), never a mean of daily ratios */
   if (opts.series !== false && n.series && d.series) f.parts = { num: n.series, den: d.series, numC: n.compareSeries || null, denC: d.compareSeries || null };
   if (n.compare && d.compare && n.compare.sameHours && d.compare.sameHours) {
@@ -1161,6 +1203,15 @@ export function foldChanges(rows, { within = 2 * 60e3 } = {}) {
 
 /* ---------- Changes: the tool's echoes and the 'Relaunched' lines fold into one row (Home and All changes) ---------- */
 /** Meta's delivery and billing notices are not changes: dropped from Home's log (they stay in All changes). */
+/** ONE count of changes for every surface (Home card, number panel, reports): billing rows and delivery notices out,
+    echoes folded, then split into the team's changes and the platform's own events. -> { team, platform, all } */
+export function changeSplit(rows) {
+  const clean = (rows || []).filter(r => r && r.category !== 'billing' && !isNoise(r));
+  const all = foldSame(foldChanges(clean).rows);
+  const isPlat = r => !r.manual && (!r.actor || /^(meta|facebook|google|google ads|system|automated)\b/i.test(String(r.actor).trim()));
+  const team = all.filter(r => !isPlat(r));
+  return { team, platform: all.filter(isPlat), all };
+}
 export const isNoise = r => /^(ad delivered|account billed)\b/i.test(String((r && r.summary) || '').trim());
 
 /** Money in a log line under the number rule: no cents from $1,000 up ("$3,000.00/day" reads "$3,000/day"). */
@@ -1253,3 +1304,7 @@ export async function allBrandsMer() {
   });
   return { state: rows.length ? 'ok' : 'empty', at: S.at || null, asOf: r.asOf, rows };
 }
+
+/* Meta's raw status words read as the app's words ("ACTIVE -> PAUSED" is "On -> Off") */
+const STATUS_WORD = { ACTIVE: 'On', PAUSED: 'Off', ARCHIVED: 'Archived', DELETED: 'Deleted', PENDING_REVIEW: 'In review', DISAPPROVED: 'Rejected', IN_PROCESS: 'Processing', PENDING_PROCESS: 'Processing', CAMPAIGN_PAUSED: 'Campaign off', ADSET_PAUSED: 'Ad set off' };
+export const plainStatus = t => String(t).replace(/\b(ACTIVE|PAUSED|ARCHIVED|DELETED|PENDING_REVIEW|DISAPPROVED|IN_PROCESS|PENDING_PROCESS|CAMPAIGN_PAUSED|ADSET_PAUSED)\b/g, w => STATUS_WORD[w]);

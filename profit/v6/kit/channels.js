@@ -11,13 +11,13 @@
      way down (rule 5). Platforms are named with their logo, never told apart by color.
      channelRows(t) -> the rows as the table prints them (pure; tests read it). */
 
-import { h, svgNode, addStyles } from '../kit.js';
+import { h, svgNode, addStyles, srcIcon } from '../kit.js';
 import { cellBar, SCALE_NOTE } from './bar.js';
 import { numText, wholeColumn, columnText } from './number.js';
 import { sourceLogo } from '../icons.js';
 import { modelLabel } from '../sources.js';
 
-const NAME = { meta: 'Meta', google: 'Google', tiktok: 'TikTok', snapchat: 'Snapchat', pinterest: 'Pinterest', youtube: 'YouTube', amazon: 'Amazon ads', email: 'Email and SMS', extra: 'Other ad costs' };
+const NAME = { meta: 'Meta', google: 'Google', tiktok: 'TikTok', snapchat: 'Snapchat', pinterest: 'Pinterest', youtube: 'YouTube', amazon: 'Amazon ads', email: 'Email and SMS', extra: 'Custom ad spend' };
 const LOGO = { email: 'klaviyo', extra: 'app', direct: null };
 const OWN = ['meta', 'google', 'tiktok', 'snapchat', 'youtube', 'amazon'];
 export const REMAINDER_LABEL = 'Not credited to an ad';
@@ -47,9 +47,28 @@ a.sbc-ch:hover b { text-decoration: underline; }
 .sbc tfoot th, .sbc tfoot td { font-weight: 600; box-shadow: inset 0 1px 0 var(--line); }
 .sbc tfoot th[scope=row] { font-weight: 600; }
 .sbc-warn { color: var(--warn, var(--muted)); font-weight: 500; }
+.sbc-none { color: var(--faint); cursor: help; }
+/* wider than its card (tablet): the channel column stays put and the right edge fades as a scroll hint */
+.sbc-wrap { -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 28px), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 28px), transparent); }
+.sbc-wrap.fit { -webkit-mask-image: none; mask-image: none; }
+/* a phone: each channel is a row card (Spend, Sales, ROAS, then the rest), no sideways scroll */
+@media (max-width: 767px) {
+  .sbc-wrap { -webkit-mask-image: none; mask-image: none; overflow: visible; }
+  .sbc, .sbc tbody, .sbc tfoot { display: block; }
+  .sbc thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .sbc tr { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px 12px; padding: 12px 4px; }
+  .sbc th[scope=row] { grid-column: 1 / -1; position: static; background: none; padding: 0; }
+  .sbc td { padding: 0; white-space: normal; display: grid; gap: 2px; text-align: left; }
+  .sbc td.n { text-align: left; }
+  .sbc td::before { content: attr(data-l); font-size: 11px; color: var(--muted); font-weight: 400; }
+  .sbc td:empty, .sbc td.gray:empty { display: none; }
+  .sbc td.gray { grid-column: 1 / -1; }
+  .sbc .cbar { min-width: 0; justify-items: start; }
+  .sbc-cap { display: block; padding: var(--sp-2) 4px 0; }
+}
 `;
 
-export function salesByChannel({ t, model = 'tw_pixel', spendFails = [], links = {}, label = 'Sales by channel', platform = 'meta' } = {}) {
+export function salesByChannel({ t, model = 'tw_pixel', spendFails = [], links = {}, label = 'Sales by channel', platform = 'meta', partial = false } = {}) {
   addStyles('kit-channels', CSS);
   const rows = channelRows(t);
   const total = (t && t.total) || {};
@@ -59,18 +78,23 @@ export function salesByChannel({ t, model = 'tw_pixel', spendFails = [], links =
   const maxS = Math.max(1e-9, ...rows.map(r => +r.spend || 0)), maxR = Math.max(1e-9, ...rows.filter(r => !r.outside).map(r => +r.sales || 0), ...rows.map(r => +r.sales || 0));
   const fails = spendFails || [];
   const nameCell = r => {
-    const kids = [r.logo ? svgNode(sourceLogo(r.logo, 16)) : null, h('b', null, r.label), r.outside ? h('small', null, 'Not in store sales') : null];
+    /* a linked row keeps a plain logo (no focusable inside a link); the link's page names the source */
+    const kids = [r.logo ? (links[r.id] ? svgNode(sourceLogo(r.logo, 16)) : srcIcon(r.logo, { size: 16 })) : null, h('b', null, r.label), r.outside ? h('small', null, 'Not in store sales') : null];
     return links[r.id] ? h('a', { class: 'sbc-ch', href: links[r.id], 'aria-label': `${r.label}, open its page for the same dates` }, ...kids) : h('span', { class: 'sbc-ch' }, ...kids);
   };
   const spendCell = r => (r.spend == null ? (fails.includes(r.label) ? h('span', { class: 'sbc-warn' }, 'Did not load') : '') : cellBar({ value: r.spend, max: maxS, format: 'money', whole: wS }));
+  /* an empty cell says so in a muted word with a tip ("Not yet" on a window that holds today, else "None"), never a
+     blank that reads as missing; a row with nothing credited shows no ROAS (0.00x on a part day is not a result) */
+  const dash = tip => h('span', { class: 'sbc-none', title: tip }, partial ? 'Not yet' : 'None');
+  const noSales = r => !(+r.sales > 0);
   const tr = r => h('tr', { class: r.remainder ? 'rest' : null },
     h('th', { scope: 'row' }, nameCell(r)),
-    h('td', { class: 'n' }, spendCell(r)),
-    h('td', { class: 'n' }, r.sales == null ? '' : r.remainder ? columnText(r.sales, 'money', { whole: wR }) : cellBar({ value: r.sales, max: maxR, format: 'money', whole: wR })),
-    h('td', { class: 'n' }, r.roas == null ? '' : numText(r.roas, 'ratio')),
-    h('td', { class: 'n' }, r.nc == null ? '' : numText(r.nc, 'count')),
-    h('td', { class: 'n' }, r.cpn == null ? '' : columnText(r.cpn, 'money', { whole: wC })),
-    h('td', { class: 'gray' }, r.platformText ? `${NAME[r.id] || r.label}: ${columnText(r.platform, 'money', { whole: wP })}` : ''));
+    h('td', { class: 'n', 'data-l': 'Spend' }, spendCell(r) || (r.remainder ? '' : dash('No spend in this window'))),
+    h('td', { class: 'n', 'data-l': 'Sales' }, r.sales == null || (noSales(r) && !r.remainder) ? (r.remainder ? '' : dash(partial ? 'Nothing credited yet; today is still being credited' : 'Nothing credited in this window')) : r.remainder ? columnText(r.sales, 'money', { whole: wR }) : cellBar({ value: r.sales, max: maxR, format: 'money', whole: wR })),
+    h('td', { class: 'n', 'data-l': 'ROAS' }, r.roas == null || noSales(r) ? (r.remainder ? '' : dash('No credited sales, so no ROAS')) : numText(r.roas, 'ratio')),
+    h('td', { class: 'n', 'data-l': 'New customers' }, r.nc == null ? (r.remainder ? '' : dash('No new customers credited')) : numText(r.nc, 'count')),
+    h('td', { class: 'n', 'data-l': 'Cost per new customer' }, r.cpn == null ? (r.remainder ? '' : dash('No new customers credited, so no cost per new customer')) : columnText(r.cpn, 'money', { whole: wC })),
+    h('td', { class: 'gray', 'data-l': 'Platform reports' }, r.platformText ? `${NAME[r.id] || r.label}: ${columnText(r.platform, 'money', { whole: wP })}` : ''));
   /* rule 2: the in-cell bars run to the largest row of their column, said once under the table */
   const table = h('table', { class: 'sbc', 'aria-label': label }, h('caption', { class: 'sbc-cap' }, SCALE_NOTE.largest),
     h('thead', null, h('tr', null, h('th', { scope: 'col' }, 'Channel'), h('th', { scope: 'col', class: 'n' }, 'Spend'), h('th', { scope: 'col', class: 'n' }, `Sales, ${mName}`),
@@ -78,9 +102,13 @@ export function salesByChannel({ t, model = 'tw_pixel', spendFails = [], links =
       h('th', { scope: 'col' }, 'Platform reports'))),
     h('tbody', null, rows.map(tr)),
     h('tfoot', null, h('tr', null, h('th', { scope: 'row' }, 'Total'),
-      h('td', { class: 'n' }, fails.length ? h('span', { class: 'sbc-warn', title: fails.join(' and ') + ' spend did not load' }, 'Incomplete') : columnText(total.spend, 'money', { whole: wS })),
-      h('td', { class: 'n' }, total.sales == null ? '' : columnText(total.sales, 'money', { whole: wR })),
-      h('td', { class: 'n' }), h('td', { class: 'n' }, total.nc == null ? '' : numText(total.nc, 'count')),
-      h('td', { class: 'n' }, total.cpn == null || fails.length ? '' : columnText(total.cpn, 'money', { whole: wC })), h('td'))));
-  return h('div', { class: 'sbc-wrap', tabindex: '0', role: 'region', 'aria-label': label }, table);
+      h('td', { class: 'n', 'data-l': 'Spend' }, fails.length ? h('span', { class: 'sbc-warn', title: fails.join(' and ') + ' spend did not load' }, 'Incomplete') : columnText(total.spend, 'money', { whole: wS })),
+      h('td', { class: 'n', 'data-l': 'Sales' }, total.sales == null ? '' : columnText(total.sales, 'money', { whole: wR })),
+      h('td', { class: 'n' }), h('td', { class: 'n', 'data-l': 'New customers' }, total.nc == null ? '' : numText(total.nc, 'count')),
+      h('td', { class: 'n', 'data-l': 'Cost per new customer' }, total.cpn == null || fails.length ? '' : columnText(total.cpn, 'money', { whole: wC })), h('td', { class: 'gray' }))));
+  const wrap = h('div', { class: 'sbc-wrap', tabindex: '0', role: 'region', 'aria-label': label }, table);
+  /* the fade only when the table is wider than its card, and gone once scrolled to the end */
+  const fit = () => { try { wrap.classList.toggle('fit', wrap.scrollWidth <= wrap.clientWidth + 2 || wrap.scrollLeft + wrap.clientWidth >= wrap.scrollWidth - 2); } catch {} };
+  try { requestAnimationFrame(fit); wrap.addEventListener('scroll', fit, { passive: true }); if (typeof ResizeObserver !== 'undefined') new ResizeObserver(fit).observe(wrap); } catch {}
+  return wrap;
 }

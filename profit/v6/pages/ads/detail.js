@@ -8,7 +8,7 @@
    Numbers come from the metrics layer rows (adsTable, ads, ordersBehind) and the page's local reads (reads.js:
    adDaysAll, adCurves, adPlacements; GET only). Nothing here writes. */
 
-import { h, svgNode, pill, statusDot, swap, numText, gateChart } from '../../kit.js';
+import { srcIcon, h, svgNode, pill, statusDot, swap, numText, gateChart } from '../../kit.js';
 import { openPanel, notConnected, skeleton, errorState, empty } from '../../kit.js';
 import { hbar, BAR } from '../../kit/bar.js';
 import { wholeColumn, columnText } from '../../kit/number.js';
@@ -24,7 +24,7 @@ import { deliveryOf, enoughData, attrRows, sumDays, setShareRows, placementRows,
 import { setShare, attrTable, placements, retention, ctrFrequency, timeline } from './adcharts.js';
 
 const f = (v, k, cur) => (v == null ? NONE : numText(v, k, { cur }));
-const logo = id => svgNode(sourceLogo(id, 12));
+const logo = id => srcIcon(id, { size: 12 });
 const FORMAT = { video: 'Video', image: 'Static', carousel: 'Carousel' };
 const panelWidth = () => (typeof innerWidth !== 'undefined' && innerWidth < 768 ? Math.max(300, innerWidth - 48) : 680);
 
@@ -32,7 +32,8 @@ function stat(label, value, src, sub) {
   return h('div', null, h('dt', null, src ? logo(src) : null, label), h('dd', { class: 'num' }, value, sub ? h('small', null, sub) : null));
 }
 function funnelRow(label, n, rate, base, nc) {
-  if (nc) return h('div', { class: 'fun-r nc' }, h('span', null, label), h('span', { class: 'n' }, ''), h('span', null, 'Not connected yet'), h('span', { class: 'b' }, ''));
+  /* a step no read serves yet: the team-only chip (fix 6), and no row at all for a client */
+  if (nc) { const c = notConnected(label + ': not connected yet'); return c ? h('div', { class: 'fun-r nc' }, c) : null; }
   return h('div', { class: 'fun-r' }, h('span', null, label), h('span', { class: 'n' }, n == null ? NONE : fmtValue(n, 'count')),
     h('span', { class: 'bar', role: 'img', 'aria-label': rate == null ? 'No rate' : fmtValue(rate, 'pct') }, rate == null ? null : hbar({ value: rate, max: 1, height: BAR.row - 2 })),
     h('span', { class: 'b' }, rate == null ? (base || '') : fmtValue(rate, 'pct') + ' ' + base));
@@ -81,7 +82,7 @@ function overview(o, cur, model) {
     h('div', null,
       h('div', { class: 'adp-tags' }, del ? statusDot(del === 'Live' ? 'good' : 'quiet', del) : null, ad.mediaType ? pill('quiet', FORMAT[ad.mediaType] || ad.mediaType) : null,
         ad.age != null ? pill('quiet', 'Day ' + Math.round(ad.age)) : null, enough.words ? pill('quiet', enough.words) : null),
-      h('p', { class: 'adp-path' }, [o.campaign && o.campaign.name, adset && adset.name].filter(Boolean).join(' › ')),
+      /* the campaign and ad set path is the sheet's subtitle; not printed twice */
       h('p', { class: 'adp-note' }, 'Sales, ROAS and CPA by ' + model + '. Spend and delivery from Meta.')));
   const resultSrc = o.model === 'platform' ? 'meta' : 'triple_whale';
   const nums = h('dl', { class: 'adp-grid' },
@@ -100,7 +101,7 @@ function overview(o, cur, model) {
     funnelRow('Orders', ad.purchases, rate(ad.purchases, ad.checkouts), 'of checkouts'));
   const delivery = h('dl', { class: 'adp-grid' },
     stat('CPM', f(ad.cpm, 'money_precise', cur), 'meta'), stat('CTR (link)', f(ad.ctr, 'pct'), 'meta'), stat('Frequency', ad.frequency == null ? NONE : ad.frequency.toFixed(2), 'meta'),
-    stat('Hook rate', f(ad.hook, 'pct'), 'meta'), stat('Hold rate', f(ad.hold, 'pct'), 'meta'), stat('Cost per click', f(ad.cpc, 'money_precise', cur), 'meta'));
+    stat('Hook rate', ad.mediaType && ad.mediaType !== 'video' ? 'Still image' : f(ad.hook, 'pct'), 'meta'), stat('Hold rate', ad.mediaType && ad.mediaType !== 'video' ? 'Still image' : f(ad.hold, 'pct'), 'meta'), stat('Cost per click', f(ad.cpc, 'money_precise', cur), 'meta'));
 
   /* Sales by attribution model: the ad's days under each model with a read, summed over the page range */
   const attr = gateChart('ad-detail-sales-by-attribution-model', () => lazySection('Sales by attribution model', o.win.dates, async () => {
@@ -199,6 +200,8 @@ function daysTab(o, cur, model) {
   return box;
 }
 
+/* an order or click date reads 'Nov 29' like every other date in the app (an ISO day from the read) */
+const dayText = d => (!d ? '' : /^\d{4}-\d{2}-\d{2}/.test(String(d)) ? pointName(String(d).slice(0, 10)) : String(d));
 function ordersTab(o, cur, model) {
   const box = h('div', { class: 'adp' });
   if (!o.ad.ordersRoute) { box.append(h('p', { class: 'adp-note' }, "Meta does not share the orders behind its own count. Pick First click or Last click to see the orders.")); return box; }
@@ -213,7 +216,7 @@ function ordersTab(o, cur, model) {
       h('p', { class: 'adp-note' }, 'Credited by ' + model + '. ' + (r.capped ? 'From the newest 300 touches. ' : '') +
         'Listed orders add to ' + f(listed, 'money_precise', cur) + '; the cell says ' + f(o.ad.revenue, 'money_precise', cur) + '.'),
       h('div', { class: 'st-wrap' }, h('table', { class: 'st' }, h('thead', null, h('tr', null, h('th', null, 'Order'), h('th', null, 'Date'), h('th', { class: 'r' }, 'Total'), h('th', null, 'Customer'), h('th', null, 'Clicked'))),
-        h('tbody', null, r.orders.map(x => h('tr', null, h('td', null, x.id), h('td', null, x.date || ''), h('td', { class: 'r' }, f(x.total, 'money_precise', cur)), h('td', null, x.isNew ? 'New' : 'Returning'), h('td', null, x.clickDate || '')))))));
+        h('tbody', null, r.orders.map(x => h('tr', null, h('td', null, x.id), h('td', null, dayText(x.date)), h('td', { class: 'r' }, f(x.total, 'money_precise', cur)), h('td', null, x.isNew ? 'New' : 'Returning'), h('td', null, dayText(x.clickDate))))))));
   }, e => swap(box, errorState({ text: String((e && e.message) || e) })));
   return box;
 }

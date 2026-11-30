@@ -1,5 +1,5 @@
-/* The Home tile grid (Cole rule 11, like Triple Whale Summary): move, resize, add, remove, sections, custom tiles,
-   reset; the layout is saved per person AND brand (kit/layout.js). Drag follows the pointer 1:1; the keyboard does
+/* The Home tile grid (Cole rule 11, like Triple Whale Summary): Edit layout to move, resize, add, remove, sections,
+   custom tiles and "Reset to default layout" (asks in the page first); every change saves as it is made, Done leaves; the layout is saved per person AND brand (kit/layout.js). Drag follows the pointer 1:1; the keyboard does
    all of it too; reduced motion drops the slide.
      tileGrid({ id, brandId, catalog, defaults, render, onOpen, shapes, toolbar })
        catalog: [{ key, label, group, note }]    the data points a tile can show (from defs.js / metrics.js keys)
@@ -10,7 +10,7 @@
      -> { el, layout(), setEditing(on), redraw() } */
 
 import { h, ic } from '../kit.js';
-import { popover, toast } from './overlay.js';
+import { popover, toast, confirm } from './overlay.js';
 import { reduced } from '../motion.js';
 import { SIZES, loadLayout, saveLayout, resetLayout, moveTile, nudgeTile, resizeTile, stepSize, addTile, removeTile, addSection } from './layout.js';
 
@@ -27,18 +27,28 @@ export function tileGrid(o = {}) {
   const bar = h('div', { class: 'tbar' });
   const el = h('div', { class: 'tiles' }, bar, grid, live);
   const say = t => { live.textContent = t; };
-  const commit = (next, msg) => { layout = next; saveLayout(gid, o.brandId, layout); draw(); if (msg) say(msg); };
+  /* Edit layout saves every change the moment it is made (Cole 11-30, fix 10, like Triple Whale's Summary edit mode):
+     no Save button, Done only leaves edit mode. The status line says when the last change was saved. */
+  let savedAt = null;
+  const commit = (next, msg) => { layout = next; saveLayout(gid, o.brandId, layout); savedAt = new Date(); draw(); if (msg) say(msg + '. Saved'); };
   const labelOf = t => (t.kind === 'section' ? t.title : t.custom ? (t.title || (catalog.find(c => c.key === t.key) || {}).label) : (catalog.find(c => c.key === t.key) || {}).label) || 'Tile';
 
   /* ---------- toolbar ---------- */
   const btn = (text, ico, on, extra = {}) => { const b = h('button', { type: 'button', class: 'tb-btn', ...extra }, ico ? ic(ico) : null, h('span', null, text)); b.addEventListener('click', on); return b; };
   function drawBar() {
-    const toggle = btn(editing ? 'Done' : 'Customize', editing ? 'check' : 'grid', () => setEditing(!editing), { 'aria-pressed': String(editing) });
+    const toggle = btn(editing ? 'Done' : 'Edit layout', editing ? 'check' : 'grid', () => setEditing(!editing), { 'aria-pressed': String(editing) });
     if (editing) toggle.classList.add('primary');
+    const status = editing ? h('span', { class: 'tb-saved', role: 'status' }, ic('check'), savedAt ? 'Saved ' + savedAt.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : 'Changes save as you make them') : null;
     bar.replaceChildren(...(o.toolbar || []), h('span', { class: 'sp' }),
       ...(editing ? [btn('Add tile', 'plus', e => openCatalog(e.currentTarget)), btn('Custom tile', 'sparkle', e => openCustom(e.currentTarget)), btn('Add section', 'columns', () => { const r = addSection(layout, 'New section'); commit(r.layout, 'Section added at the end'); }),
-        btn('Reset', 'refresh', () => { layout = resetLayout(gid, o.brandId, o.defaults || { items: [] }, catalog); draw(); say('Layout reset'); toast('Tiles back to the default layout'); })] : []),
+        btn('Reset to default layout', 'refresh', () => askReset()), status] : []),
       toggle);
+  }
+  /* Reset asks first, in the page (the kit's in-app dialog, never the browser's confirm()) */
+  async function askReset() {
+    const yes = await confirm({ title: 'Reset to the default layout?', text: 'Every tile, size and section on this brand goes back to the default. Your changes cannot be brought back.', yes: 'Reset layout', no: 'Keep my layout', tone: 'bad' });
+    if (!yes) { say('Kept your layout'); return; }
+    layout = resetLayout(gid, o.brandId, o.defaults || { items: [] }, catalog); savedAt = new Date(); draw(); say('Layout reset to the default. Saved'); toast('Tiles back to the default layout');
   }
   function openCatalog(anchor) {
     const q = h('input', { type: 'search', placeholder: 'Search data points', 'aria-label': 'Search data points', class: 'cat-q' });
@@ -87,7 +97,10 @@ export function tileGrid(o = {}) {
     let body;
     if (isSec) {
       const title = h('h2', { class: 't-sec-t', contenteditable: editing ? 'plaintext-only' : null, spellcheck: 'false' }, t.title || 'Section');
-      if (editing) title.addEventListener('blur', () => { const v = title.textContent.trim() || 'Section'; if (v !== t.title) commit({ ...layout, items: layout.items.map(x => (x.id === t.id ? { ...x, title: v } : x)) }); });
+      if (editing) {
+        title.addEventListener('blur', () => { const v = title.textContent.trim() || 'Section'; if (v !== t.title) commit({ ...layout, items: layout.items.map(x => (x.id === t.id ? { ...x, title: v } : x)) }, 'Section renamed'); });
+        title.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); title.blur(); } });
+      }
       body = title;
     } else {
       try { body = o.render ? o.render(t, { size: t.size, editing }) : h('p', null, labelOf(t)); } catch (e) { body = h('p', { class: 'muted' }, 'This tile could not draw.'); }
@@ -143,9 +156,9 @@ export function tileGrid(o = {}) {
     drawBar();
     grid.classList.toggle('editing', editing);
     grid.replaceChildren(...layout.items.map((t, i) => tileNode(t, i)));
-    if (!layout.items.length) grid.append(h('div', { class: 'tile sz-wide t-empty' }, h('p', null, 'No tiles. Use Customize to add data points.')));
+    if (!layout.items.length) grid.append(h('div', { class: 'tile sz-wide t-empty' }, h('p', null, 'No tiles. Use Edit layout to add data points.')));
   }
-  function setEditing(on) { editing = !!on; draw(); say(editing ? 'Customizing tiles. Drag a tile by its handle, or focus the handle and use the arrow keys.' : 'Layout saved'); }
+  function setEditing(on) { editing = !!on; if (editing) savedAt = null; draw(); say(editing ? 'Editing the layout. Drag a tile by its handle, or focus the handle and use the arrow keys. Every change saves as you make it.' : 'Done. Layout saved'); }
   draw();
   return { el, layout: () => layout, setEditing, redraw: draw };
 }

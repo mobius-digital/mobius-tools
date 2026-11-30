@@ -8,6 +8,8 @@ import { pageNow, setPage } from './shared.js';
 
 /** changeList({ rows: [{ at, who, what, why }], platform: 'Meta', tz, limit, empty }) -> element.
     rows are already folded (echoes) and newest first. who: the actor as the log names it. */
+import { plainStatus } from '../../metrics.js';
+export { plainStatus };
 export function changeList({ rows = [], platform = 'Meta', tz, limit = 10, empty } = {}) {
   const box = h('div', { class: 'chg-box' });
   let all = pageNow().chg === 'all';
@@ -20,10 +22,10 @@ export function changeList({ rows = [], platform = 'Meta', tz, limit = 10, empty
     if (btn) btn.addEventListener('click', () => { all = !all; setPage({ chg: all ? 'all' : null }); draw(); });
     const body = !list.length
       ? h('p', { class: 'muted chg-none' }, all || !events ? (empty || 'No changes in this window.') : 'No team changes in this window.')
-      : h('div', { class: 'chg-wrap' }, h('table', { class: 'chg' }, h('tbody', null, list.map(r => h('tr', { class: isPlatformEvent(r.who, platform) ? 'ev' : '' },
+      : h('div', { class: 'chg-wrap' }, h('table', { class: 'chg' }, h('thead', { class: 'vh' }, h('tr', null, h('th', { scope: 'col' }, 'When'), h('th', { scope: 'col' }, 'Who'), h('th', { scope: 'col' }, 'What changed'))), h('tbody', null, list.map(r => h('tr', { class: isPlatformEvent(r.who, platform) ? 'ev' : '' },
         h('td', { class: 't' }, when(r.at)),
         h('td', { class: 'w' }, r.who || platform),
-        h('td', null, r.what || '', r.why ? h('span', { class: 'why' }, r.why) : null))))));
+        h('td', null, plainStatus(r.what || ''), r.why ? h('span', { class: 'why' }, r.why) : null))))));
     box.replaceChildren(...[btn ? h('div', { class: 'chg-bar' }, h('span', { class: 'chg-n' }, team.length + (team.length === 1 ? ' team change' : ' team changes')), btn) : null, body].filter(Boolean));
   };
   draw();

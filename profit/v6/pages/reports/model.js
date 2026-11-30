@@ -386,8 +386,9 @@ export function mergeChanges(parts) {
     state: parts.some(p => p && p.state === 'error') ? 'error' : 'ok', stateNote: parts.map(p => p && p.stateNote).filter(Boolean)[0] || null };
 }
 
-/** The store read's own ad spend when it disagrees with the platforms (metrics.js adSpend stateNote), else null. */
+/** Triple Whale blended spend against the platforms when the gap is over 5% (metrics.js adSpend gap), else null. */
 export function storeSpendGap(spend) {
-  const m = spend && spend.stateNote && String(spend.stateNote).match(/store read says \$([\d,]+) of ad spend; the platforms say \$([\d,]+)/);
-  return m ? { store: +m[1].replace(/,/g, ''), platforms: +m[2].replace(/,/g, '') } : null;
+  /* metrics.js adSpend carries it as m.gap (Cole 11-30, fix 7: never a visible line; the panel's hover note says it) */
+  const g = spend && spend.gap;
+  return g && g.show ? { store: g.store, platforms: g.platforms, note: g.note } : null;
 }

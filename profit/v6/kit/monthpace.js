@@ -7,8 +7,8 @@
      monthGone(day)             -> 0..1  the share of the month gone by the end of `day`
      monthPaceRows({ rows: [{ label, value, plan, kind: 'sales'|'spend', format }], day, label })
                                 -> the two progress bars. Each bar: month to date as a share of the plan; the tick is
-                                   how much of the month has gone. A bar past 100% stays full with an overflow mark and
-                                   prints "158% of plan". Ad spend over its plan says "Over", never in green.
+                                   how much of the month has gone. A bar past 100% stays full with a clean end cap and
+                                   prints "158% of plan" (no triangle). Ad spend over its plan says "Over", never in green.
    Read only: GETs through reads.js load (the brands read, the client read as a fallback). */
 
 import { h, addStyles } from '../kit.js';
@@ -73,6 +73,12 @@ export function paceRow({ value, plan, format = 'money' }) {
   return { share, fill: has ? Math.min(1, share) : null, over: has && share > 1, text };
 }
 
+/** The share of plan in words: "158% of plan" (spend past its plan adds " · Over"). Pure. */
+export function paceWord(p, kind) {
+  if (!p || p.share == null) return null;
+  return `${Math.round(p.share * 100)}% of plan` + (p.over && kind === 'spend' ? ' · Over' : '');
+}
+
 const CSS = `
 .mpc { display: grid; gap: var(--sp-4); }
 .mpc-r { display: grid; gap: 6px; }
@@ -82,8 +88,7 @@ const CSS = `
 .mpc-h .mpc-w { font-weight: 600; color: var(--ink); }
 .mpc-bar { position: relative; }
 .mpc-bar .bk-h { width: 100%; }
-.mpc-ov { position: absolute; right: -2px; top: 50%; width: 0; height: 0; transform: translate(100%, -50%); border-left: 7px solid var(--data); border-top: 6px solid transparent; border-bottom: 6px solid transparent; }
-.mpc-bar.over { padding-right: 9px; }
+.mpc-bar .bk-h > .bk { border-radius: var(--bar-r); }
 .mpc-f { margin: 0; font-size: var(--fs-12); color: var(--muted); }
 `;
 
@@ -95,13 +100,13 @@ export function monthPaceRows({ rows = [], day, label = 'Month pace' } = {}) {
   const list = rows.map(r => {
     const p = paceRow(r);
     if (!p) return h('div', { class: 'mpc-r' }, h('div', { class: 'mpc-h' }, h('b', null, r.label), h('span', null, r.missing || 'No data')));
-    /* '$80,000 of $50,000 (160%)': the share always prints in brackets; over plan on spend adds "Over" in words, never green */
-    const word = p.share != null ? `(${Math.round(p.share * 100)}%)` + (p.over && r.kind === 'spend' ? ' · Over' : '') : null;
+    /* '$80,000 of $50,000 · 160% of plan' (Cole 11-30, fix 8): the share is printed in words, no triangle marker at
+       the bar's end; a bar past its plan stays full with a clean rounded end cap. Spend over plan adds "Over", never green */
+    const word = paceWord(p, r.kind);
     const bar = p.fill != null ? h('div', { class: 'mpc-bar' + (p.over ? ' over' : '') },
-      hbar({ value: p.fill, max: 1, height: 12, tick: gone, tickLabel: `Day ${+day.slice(8, 10)} of ${dim}`, label: `${r.label}, share of plan`, format: 'pct' }),
-      p.over ? h('i', { class: 'mpc-ov', 'aria-hidden': 'true', title: 'Past the plan' }) : null) : null;
+      hbar({ value: p.fill, max: 1, height: 12, tick: gone, tickLabel: `Day ${+day.slice(8, 10)} of ${dim}`, label: `${r.label}, share of plan`, format: 'pct' })) : null;
     return h('div', { class: 'mpc-r', role: 'group', 'aria-label': `${r.label}: ${p.text}${word ? ' ' + word : ''}` },
-      h('div', { class: 'mpc-h' }, h('b', null, r.label), h('span', null, p.text, word ? h('span', { class: 'mpc-w' }, ' ' + word) : null)),
+      h('div', { class: 'mpc-h' }, h('b', null, r.label), h('span', null, p.text, word ? h('span', { class: 'mpc-w' }, ' · ' + word) : null)),
       bar || h('p', { class: 'mpc-f' }, 'No plan set'));
   });
   return h('div', { class: 'mpc', role: 'group', 'aria-label': label }, ...list,

@@ -1,5 +1,5 @@
-// node tests/ember.mjs (from profit/v6). Cole's Ember Night design notes (11-29, final): the single day hero is DOT
-// columns on Home and the number panel, desktop and phone; every other bar is the ember gradient; the compare period
+// node tests/ember.mjs (from profit/v6). Cole's Ember Night design notes (11-29) with fix 1 of 11-30: the single day hero
+// is the ONE gradient bar by hour on Home and the number panel, desktop and phone (dots only in the #/design promo); every other bar is the ember gradient; the compare period
 // is ONE dashed step line over the bars (no gray compare bars anywhere); one orange (the same gradient stops in light
 // and dark); every line a monotone cubic that never passes the min or max of the two points it joins.
 import assert from 'node:assert/strict';
@@ -38,33 +38,46 @@ const dots = s => (s.match(/<circle class="hc-d[ "]/g) || []).length;
 const svgOf = c => c.svg.outerHTML || '';
 const textOf = el => (el && el.children ? el.children.map(textOf).join(' ') : el && el.text != null ? el.text : '');
 
-await ok('the single day hero is dot columns, desktop and phone, with "1 dot = $X" naming the day', () => {
+await ok('the single day hero is gradient bars, desktop and phone; the legend names the day; no dots', () => {
   for (const phone of [false, true]) {
     const c = E.grainChart({ grain: 'hour', phone, hours: day, lastWeek: cmp, mer: day.map((v, i) => (i < 8 ? null : 2 + i / 30)), goal: 2.5, format: 'money', dayLabel: 'Sat, Nov 28', lastLabel: 'Sat, Nov 21' });
-    assert.equal(c.kind, 'hour', 'phone ' + phone); assert.equal(c.style, 'dots', 'phone ' + phone);
-    assert.ok(dots(svgOf(c)) > 0, 'dots, phone ' + phone);
-    assert.ok(c.unit > 0 && E.DOT_LADDER.includes(c.unit), 'the dot value comes from the ladder');
-    assert.equal(c.unit, E.dotValue(Math.max(...day)), 'the day’s tallest hour picks it');
+    assert.equal(c.kind, 'hour', 'phone ' + phone); assert.equal(c.style, 'bars', 'phone ' + phone);
+    assert.equal(dots(svgOf(c)), 0, 'no dots, phone ' + phone);
+    assert.match(svgOf(c), /class="bk bk-data hc-b/, 'gradient bars, phone ' + phone);
+    assert.equal(c.unit, null);
     const legend = textOf(c.el);
-    assert.match(legend, /Sat, Nov 28, 1 dot = \$\d/, 'the legend names the day and the dot value');
+    assert.match(legend, /Sat, Nov 28/, 'the legend names the day'); assert.doesNotMatch(legend, /1 dot =/);
     assert.match(legend, /Dashed: Sat, Nov 21/, 'the compare is named as the dashed line');
   }
-  /* the phone hero is drawn at its own width, still dots */
   const ph = E.hourlyMarkup({ hours: day, width: 420, plotH: 180, padL: 40, padR: 38 });
-  assert.ok(dots(ph.svg) > 0); assert.ok(ph.unit > 0);
+  assert.equal(dots(ph.svg), 0); assert.equal(ph.unit, null);
+  /* a page cannot ask for dots: style 'dots' still draws bars; only promo draws them */
+  assert.equal(dots(E.hourlyMarkup({ hours: day, style: 'dots' }).svg), 0);
+  assert.ok(dots(E.hourlyMarkup({ hours: day, promo: true }).svg) > 0, 'the promo keeps its dots');
 });
 
-await ok('Home and the number panel ask for the dot hero; Ads one day asks for bars', () => {
+await ok('no dot drawing outside the #/design promo: no page passes promo, no page asks for dots', () => {
+  const walk = d => fs.readdirSync(d, { withFileTypes: true }).flatMap(e => (e.isDirectory() ? walk(path.join(d, e.name)) : e.name.endsWith('.js') ? [path.join(d, e.name)] : []));
+  const files = walk(path.join(ROOT, 'pages')).map(f => path.relative(ROOT, f).split(path.sep).join('/'));
+  for (const f of files) {
+    const t = read(f);
+    assert.doesNotMatch(t, /style: 'dots'|dotValue\(|1 dot = /, f + ' asks for dots');
+    if (f.startsWith('pages/design/')) continue;
+    /* Home passes this.promo, which is only set by ?promo=1 (the design link); nothing else passes promo: true */
+    assert.doesNotMatch(t, /promo: true/, f + ' draws the promo');
+  }
+  const home = read('pages/home/index.js');
+  assert.match(home, /this\.promo = qGet\('promo'\) === '1'/, 'Home promo only from the ?promo=1 address');
+});
+
+await ok('Home and the number panel draw the hourly hero (bars); the phone draws the same chart', () => {
   const home = read('pages/home/index.js');
   const dc = home.slice(home.indexOf('const dayChart = '), home.indexOf('if (storeOff)', home.indexOf('const dayChart = ')));
-  assert.ok(dc.length > 50 && !/style: 'bars'|barsChart\(/.test(dc), 'Home day chart: no bars style, no phone bar chart');
+  assert.ok(dc.length > 50 && !/barsChart\(/.test(dc), 'Home day chart: no separate phone bar chart');
   assert.match(dc, /if \(phone\) return grainChart\(\{ grain: 'hour', phone: false/, 'the phone draws the same hourly chart');
   const panel = read('pages/metric/index.js');
   const sales = panel.slice(panel.indexOf("if (g.grain === 'hour') {"), panel.indexOf('const series = m.series || [];'));
   assert.match(sales, /const chart = grainChart\(\{ grain: 'hour', hours,/, 'the panel hero row');
-  assert.ok(!/style: 'bars'/.test(sales), 'the panel hero row draws dots');
-  assert.match(panel, /function spendRow[^]*grainChart\(\{ grain: 'hour', style: 'bars'/, 'the spend row under it is bars');
-  for (const f of ['pages/ads/shared.js', 'pages/ads/meta-view.js']) assert.match(read(f), /grainChart\(\{ grain: 'hour', style: 'bars'/, f);
 });
 
 await ok('no gray compare bars anywhere: the compare period is one dashed step path', () => {
@@ -104,15 +117,16 @@ await ok('one orange: the gradient stops and the hero number are identical in li
     const dk = { ...light, ...darkSys }[k], dx = { ...light, ...dark }[k];
     assert.equal(dk, light[k], '--' + k + ' system dark'); assert.equal(dx, light[k], '--' + k + ' dark pick');
   }
-  /* the hourly dots run the same stops in both themes (only the promo keeps its own ramp) */
+  /* the hourly bars are the one gradient; the dot ramp exists only for the promo */
   const kit = read('kit/kit.css');
   assert.match(kit, /\.hcbox \{ --hc-lo: var\(--data-lo\); --hc-hi: var\(--data-hi\); \}/);
   for (const m of kit.matchAll(/([^\n{}]*)\.hcbox([^\n{]*)\{ --hc-lo/g)) assert.ok(m[0].startsWith('.hcbox {') || /\.hcbox\.promo/.test(m[0]), 'only the promo overrides the dot ramp: ' + m[0]);
   /* the hero number prints in --data (the same value in both themes) */
   const bn = kit.slice(kit.indexOf('.bn {'), kit.indexOf('}', kit.indexOf('.bn {')));
   assert.match(bn, /color:\s*var\(--data\)/);
-  /* the dot gradient reads the shared stops */
-  assert.match(E.hourlyMarkup({ hours: day }).svg, /stop-color:var\(--hc-lo\)[^]*stop-color:var\(--hc-hi\)/);
+  /* the hourly bars use the one bar gradient (kit/bar.js), the promo dots read the ramp */
+  assert.match(E.hourlyMarkup({ hours: day }).svg, /class="bk bk-data hc-b/);
+  assert.match(E.hourlyMarkup({ hours: day, promo: true }).svg, /stop-color:var\(--hc-lo\)[^]*stop-color:var\(--hc-hi\)/);
 });
 
 /* monotone cubic: parse the path and check every Bezier against the two points it joins */

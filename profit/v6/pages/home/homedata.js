@@ -114,6 +114,8 @@ export function cleanError(msg) {
   const s = String(msg || '').trim();
   if (!s) return 'The read did not answer.';
   /* a busy or tired backend reads as plain words, never its own error text (d1_error, 502, rate limits) */
+  /* the browser's own network words ("Failed to fetch", "NetworkError", "Load failed") read as plain words */
+  if (/failed to fetch|networkerror|load failed|network request failed|err_/i.test(s)) return 'Could not reach the server. Try again.';
   if (/d1_error|overloaded|too many resources|rate.?limit|\b(429|502|503|504)\b|bad gateway|gateway time|service unavailable/i.test(s)) return 'Busy right now. Try again in a moment.';
   if (/^[{[]/.test(s) || s.length > 160) return 'The answer was too big to read here.';
   return s;
@@ -180,3 +182,17 @@ export function hourTrend(key, pair, { value = null, isToday = false, dayLabel =
 /* ======================= Changes (review.json "Changes") ======================= */
 
 /* isNoise, wholeMoney, beforeAfter and foldSame live in metrics.js next to foldChanges (re-exported above). */
+
+/** The multi-day hero's numbers for the WHOLE picked range (Cole 11-30, fix 2): the metric's own range total first,
+    else the sum of its day buckets; the compare is the same-length earlier range. Pure.
+    -> { sales, then, spend, nc } (null where nothing loaded) */
+export function rangeTotals({ sales, spend, nc, bk, cb } = {}) {
+  const sum = rows => { const v = (rows || []).filter(x => x && okNum(x.value)); return v.length ? v.reduce((a, x) => a + +x.value, 0) : null; };
+  const val = m => (m && okNum(m.value) ? +m.value : null);
+  return {
+    sales: val(sales) != null ? val(sales) : sum(bk),
+    then: sales && sales.compare && okNum(sales.compare.value) ? +sales.compare.value : sum(cb),
+    spend: val(spend),
+    nc: val(nc),
+  };
+}

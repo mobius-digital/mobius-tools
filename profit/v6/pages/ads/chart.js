@@ -109,7 +109,9 @@ export function dailyChart(o = {}) {
     else if (e.key === 'Home') { e.preventDefault(); show(0); } else if (e.key === 'End') { e.preventDefault(); show(n - 1); } else if (e.key === 'Escape') hide();
   });
   const lg = (sw, t) => h('span', { class: 'lg-i' }, sw, h('span', null, t));
-  const legend = h('div', { class: 'ch-legend' }, lg(barSwatch('data'), 'Ad spend'), lg(h('i', { class: 'lg-sw line adc-sw-sales', 'aria-hidden': 'true' }), o.salesLabel || 'Sales'),
+  const legend = h('div', { class: 'ch-legend' }, lg(barSwatch('data'), 'Ad spend'),
+    /* no sales on any day (the sales read failed): the legend never promises a line it does not draw */
+    D.some(d => d.sales != null) ? lg(h('i', { class: 'lg-sw line adc-sw-sales', 'aria-hidden': 'true' }), o.salesLabel || 'Sales') : h('span', { class: 'lg-i muted' }, 'Sales did not load'),
     D.some(d => d.compareSales != null) ? lg(h('i', { class: 'lg-sw step', 'aria-hidden': 'true' }), 'Dashed: ' + (o.compareLabel || 'Previous period')) : null,
     o.partial ? lg(barSwatch('wait'), 'Today so far') : null,
     strip && goal != null ? lg(h('i', { class: 'lg-sw goal', 'aria-hidden': 'true' }), goalWords(o.goalLabel, goal)) : null);

@@ -10,8 +10,11 @@ export const HOME_CSS = `
 .tile.t-open:has(> .hb-blk) { cursor: default; transform: none !important; }
 .tgrid:not(.editing) .tile.t-open:has(> .hb-blk):hover { box-shadow: none; }
 .hb-blk, .hb-blk > .eb { height: 100%; }
+/* a number-only tile (no trend on a one-day range: New customer MER, Cost per new customer, Orders) keeps its own
+   height instead of stretching to the tallest card in its row */
+.tgrid:not(.editing) .tile:has(.ht[data-trend="none"]) { align-self: start; }
 .hm-slot { min-width: 0; }
-.hm-link { display: inline-flex; align-items: center; gap: 2px; height: 32px; padding: 0 8px; border-radius: 8px; font-size: var(--fs-12); color: var(--muted); text-decoration: none; }
+.hm-link { display: inline-flex; align-items: center; gap: 2px; white-space: nowrap; height: 32px; padding: 0 8px; border-radius: 8px; font-size: var(--fs-12); color: var(--muted); text-decoration: none; }
 .hm-link .ic { width: 14px; height: 14px; }
 @media (hover: hover) { .hm-link:hover { color: var(--ink); background: var(--surface-2); } }
 .hm-fn { margin: 0; font-size: var(--fs-12); line-height: var(--lh-12); color: var(--muted); }
@@ -316,7 +319,8 @@ export const HOME_CSS = `
 .hm-tl-row { position: relative; height: 24px; border-radius: 6px; }
 .hm-tl-row:focus-visible { outline: none; box-shadow: var(--focus); }
 .hm-tl-bar { position: absolute; top: 3px; bottom: 3px; border-radius: var(--bar-r); }
-.hm-tl-bar.phase { box-shadow: inset 0 0 0 1.5px var(--data); background: color-mix(in srgb, var(--data) 8%, transparent); }
+.hm-tl-bar.phase { background: linear-gradient(180deg, var(--data-hi), var(--data-lo)); opacity: .9; }
+.hm-tl-bar.phase.past { opacity: .35; }
 .hm-tl-bar.change { background: var(--ink-2); border-radius: 50%; top: 7px; bottom: auto; height: 10px; width: 10px !important; margin-left: -5px; }
 .hm-tl-name { position: absolute; top: 0; line-height: 24px; font-size: var(--fs-12); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--ink); }
 .hm-tl-name.out { max-width: none; }

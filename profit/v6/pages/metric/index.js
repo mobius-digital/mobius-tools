@@ -10,13 +10,14 @@
      #/brand/<slug>/home?panel=store_mer&sview=comparison&scmp=year                    (a shared link)
    Importing this module once (app.js) is what makes the event and the address open it on every page. */
 
-import { h, ic, svgNode, addStyles, toast, tooltip, select, lineArea, grainChart, dayTag, bigNumber, grainToggle, grainLabel, bucketLabel, bucketTick, breakdownPicker, attributionPicker, shareButton, openPanel, panelOpen, queryNow } from '../../kit.js';
+import { srcIcon, h, ic, svgNode, addStyles, toast, tooltip, select, lineArea, grainChart, dayTag, bigNumber, grainToggle, grainLabel, bucketLabel, bucketTick, breakdownPicker, attributionPicker, shareButton, openPanel, panelOpen, queryNow } from '../../kit.js';
 import * as M from '../../metrics.js';
 import { callsFor } from '../../calls.js';
 import { modeFor } from '../../modes.js';
 import { currentContext } from '../../router.js';
 import { CATALOG } from '../../defs.js';
 import { fmtValue, datesLabel, relativeTime } from '../../fmt.js';
+import { APP_NAME } from '../../config.js';
 import { sourceLogo } from '../../icons.js';
 import { windowFor, choice, compareWindow, localDate } from '../../window.js';
 import { attribution, pickerModels, modelLabel, withModel } from '../../sources.js';
@@ -32,7 +33,9 @@ import { infoFor, isMetricKey, tabsFor, compareOptions, okCompare, goodFlag, goa
   flattenTo, DEPTH, orderStrip, daysToOrder, csvOf, readPanelQuery, writePanelQuery, PLATFORM_NAME, signedSum, plainNote, gapRow, gapSummary, roundTol,
   fmtSigned, ratioSeries, wholeOf, thinSample, holder, goalHref, dateWithYear, showNum, bucketKind, panelGrain, grainRows, partsMatch, changesByBucket, ratioText, minusSign, winText, failedPlatforms } from './logic.js';
 
-const logo = (id, size = 14) => (id ? svgNode(sourceLogo(id, size)) : null);
+/* the source icon (kit.js srcIcon): an id or a Source; focusable, its tooltip says where the number comes from and how
+   it is worked out (key: the catalog metric for its formula) */
+const logo = (s, size = 14, key) => (s ? srcIcon(s, { size, key }) : null);
 /* one day, today, by the hour: sales and spend draw their own hours; MER draws its two parts stacked */
 const HOURLY = new Set(['store_sales', 'store_mer', 'ad_spend']);
 /** The width the charts are drawn at: the view's own width, so SVG labels keep their size on a phone. */
@@ -189,13 +192,23 @@ function errorBox(text, e) {
   return h('div', { class: 'mx-err', role: 'alert' }, h('p', null, text), e && e.message ? h('small', null, plainNote(e.message)) : null, retry);
 }
 
+/** The Triple Whale vs platforms spend gap (metrics.js spendGap): an info icon whose hover and focus tip says the
+    gap and its plain cause, only when the gap is over 5% (Cole 11-30, fix 7). Never a visible line. */
+function gapIcon(m) {
+  const g = m && m.gap;
+  if (!g || !g.show || !g.note) return null;
+  const el = h('span', { class: 'mx-gapi', tabindex: '0', role: 'img', 'aria-label': 'Spend check: ' + g.note }, ic('info'));
+  tooltip(el, () => [h('b', null, 'Spend check'), h('span', { class: 'tip-m' }, g.note)]);
+  return el;
+}
+
 function header(m) {
   const f = m.format, cur = m.currency;
   const F = v => showNum(v, f, { cur });
   const def = m.definition && (m.definition.formula || m.definition.text);
   const hd = h('div', { class: 'mx-hd' });
   const isFormula = m.breakdown && m.breakdown.kind === 'formula';
-  hd.append(h('div', { class: 'mx-def' }, isFormula ? null : logo(m.source && m.source.id), h('span', null, (isFormula ? [def] : [m.source && m.source.name, def]).filter(Boolean).join(' · '))));
+  hd.append(h('div', { class: 'mx-def' }, isFormula ? null : logo(m.source, 14, m.key), gapIcon(m), h('span', null, (isFormula ? [def] : [m.source && m.source.name, def]).filter(Boolean).join(' · '))));
   const c = m.compare;
   const today = S.win.preset === 'today';
   const short = S.short && S.short.length ? S.short : null;
@@ -238,7 +251,7 @@ function header(m) {
     const fr = h('div', { class: 'mx-frac', role: 'group', 'aria-label': 'How it is worked out' });
     m.breakdown.rows.forEach((r, i) => {
       if (i) fr.append(h('span', { class: 'mx-op', 'aria-hidden': 'true' }, r.op === '÷' ? '/' : r.op || '/'));
-      const inner = [logo(r.source && r.source.id, 12), h('span', null, r.label), short && spendBuilt(r.id) ? h('b', { class: 'mx-inc-t' }, 'Incomplete') : h('b', null, showNum(r.value, r.format, { cur }))];
+      const inner = [logo(r.source, 12, r.id), h('span', null, r.label), short && spendBuilt(r.id) ? h('b', { class: 'mx-inc-t' }, 'Incomplete') : h('b', null, showNum(r.value, r.format, { cur }))];
       if (isMetricKey(r.id)) { const b = h('button', { type: 'button', class: 'mx-part', 'aria-label': 'Open ' + r.label }, ...inner); b.addEventListener('click', () => openMetric(r.id, { brand: S.brand, win: S.win, compare: S.cmp, model: S.model })); fr.append(b); }
       else fr.append(h('span', { class: 'mx-part' }, ...inner));
     });
@@ -327,8 +340,10 @@ async function changesByDay() {
     const c = await M.changes(S.brand, S.win);
     const tz = (S.brand && S.brand.tz) || undefined;
     const by = {};
-    (c.rows || []).forEach(r => { const d = localDate(tz, Date.parse(r.at)); (by[d] = by[d] || []).push(r); });
-    return { by, rows: c.rows || [], capped: c.capped, state: c.state };
+    /* the team's changes only, counted the way Home and Reports count them (metrics changeSplit) */
+    const team = M.changeSplit(c.rows || []).team;
+    team.forEach(r => { const d = localDate(tz, Date.parse(r.at)); (by[d] = by[d] || []).push(r); });
+    return { by, rows: team, capped: c.capped, state: c.state };
   } catch { return { by: {}, rows: [], state: 'error' }; }
 }
 /** A wide table: the first column stays put at every width, with a shadow on its edge once the rows scroll under it. */
@@ -353,8 +368,8 @@ async function viewBars(m) {
   const toggle = () => { const t = grainToggle({ info: g, onChange: v => { S.grain = v; setView('bars'); } }); if (t) t.classList.add('no-export', 'mx-grain'); return t; };
   /* one day (today or a closed day): by the hour, from the hourly read (metrics.dayHours), with the compare day's
      same hours as a dashed step line and, for store MER, Store MER so far, rebased to the day's Store MER. The
-     Store sales (or Ad spend) row is the hero's dot columns (Cole 11-29, design note 1); the spend row under it is
-     the one gradient bar. */
+     Store sales (or Ad spend) row is the hero's gradient bars by hour (Cole 11-30, fix 1); the spend row under it
+     is the same bar. */
   if (g.grain === 'hour') {
     const day = S.win.to;
     const cd = S.cmp && S.cmp !== 'none' ? M.compareDay(day, S.cmp) : null;
@@ -406,7 +421,10 @@ async function viewBars(m) {
   const [ch, bk] = await Promise.all([changesByDay(), buckets(m, g)]);
   const { kind, ms, same, isFormula, built, grain, gr } = bk;
   const byB = grain === 'week' || grain === 'month';
-  const rowsB = gr.rows, cmpB = gr.cmp && gr.cmp.some(p => p && p.value != null) ? gr.cmp : null;
+  /* one number rule: a one-day window's single bar IS the header number (a part day's daily spend read can be nearly
+     empty, so the day's own ratio would read 60x against a 2.84x header) */
+  const oneDayB = S.win.from === S.win.to;
+  const rowsB = oneDayB && gr.rows.length === 1 ? [{ ...gr.rows[0], value: m.value }] : gr.rows, cmpB = gr.cmp && gr.cmp.some(p => p && p.value != null) ? gr.cmp : null;
   const partial = !!S.win.partial && rowsB.length > 0 && rowsB[rowsB.length - 1].to >= S.win.to;
   const logOk = ch.state !== 'error';
   const chg = logOk ? changesByBucket(ch.by, grain) : null;
@@ -427,11 +445,14 @@ async function viewBars(m) {
   const shortB = byB && rowsB.some(p => p.full === false && !(partial && p === rowsB[rowsB.length - 1])) ? (grain === 'week' ? 'Part week' : 'Part month') + ' (fewer days)' : null;
   out.push(h('div', { class: 'mx-sec' },
     h('div', { class: 'mx-h3' }, title, h('small', null, S.win.dates)),
-    h('div', { class: 'mx-barhd' }, legend([['sw-b', 'This window'], cmpB ? ['sw-l', 'Dashed: ' + cmpLabel(m)] : null, goal != null ? ['sw-g', 'Goal ' + showNum(goal, f)] : null, be != null ? ['sw-be', 'Break-even ' + showNum(be, f)] : null, partial ? ['sw-h', 'Today so far'] : null, shortB ? ['sw-h', shortB] : null, logOk && ch.rows.length ? ['sw-c', 'Changes (' + ch.rows.length + ')'] : null]), grain === g.grain ? toggle() : null),
+    h('div', { class: 'mx-barhd' }, legend([['sw-b', 'This window'], cmpB ? ['sw-l', 'Dashed: ' + cmpLabel(m)] : null, goal != null ? ['sw-g', 'Goal ' + showNum(goal, f)] : null, be != null ? ['sw-be', 'Break-even ' + showNum(be, f)] : null, partial ? ['sw-h', 'Today so far'] : null, shortB ? ['sw-h', shortB] : null, logOk && ch.rows.length ? ['sw-c', 'Team changes (' + ch.rows.length + ')'] : null]), grain === g.grain ? toggle() : null),
     chartOrTable(bars, { title, columns: tableCols, rows: rowsT })));
-  if (grain !== g.grain) out.push(h('p', { class: 'mx-note' }, 'Shown by day: the day by day parts do not add up to the window total yet, so ' + (g.grain === 'week' ? 'weeks' : 'months') + ' cannot be worked out.'));
+  /* the days leave out a spend row with no daily split (Amazon ads): said next to the chart, so a bar never reads as wrong */
+  if (m.seriesNote && !oneDayB) out.push(h('p', { class: 'mx-note' }, m.seriesNote.charAt(0).toUpperCase() + m.seriesNote.slice(1) + '. The header number includes it.'));
+  /* the reason a ratio stays by day sits ABOVE the chart, where the eye is, not under the fold */
+  if (grain !== g.grain) out.unshift(h('p', { class: 'mx-note' }, 'Shown by day: the day by day parts do not add up to the window total yet, so ' + (g.grain === 'week' ? 'weeks' : 'months') + ' cannot be worked out.'));
   if (!logOk) out.push(h('p', { class: 'mx-note' }, 'The change log could not be read, so the change lane is left out.'));
-  else if (!ch.rows.length) out.push(h('p', { class: 'mx-note' }, 'No changes in this window.'));
+  else if (!ch.rows.length) out.push(h('p', { class: 'mx-note' }, 'No team changes in this window.'));
   if (S.cmp !== 'none' && m.compare && m.compare.value != null && !cmpB) out.push(h('p', { class: 'mx-note' }, 'The day by day compare is not read yet for this number, so there is no dashed compare line. The total compare is in the header.'));
   if (built && !byB) out.push(h('p', { class: 'mx-note' }, 'The dashed line is each compare day worked out from its two parts.'));
   if (isFormula) {
@@ -439,7 +460,7 @@ async function viewBars(m) {
     ms.forEach((pm, i) => {
       if (!pm || !pm.series || !pm.series.length || !same[i]) return;
       const pr = byB ? grainRows({ grain, kind: 'sum', series: pm.series, from: S.win.from, to: S.win.to }).rows : pm.series;
-      rows.push(h('div', { class: 'mx-prow' }, h('div', { class: 'pl' }, h('span', null, logo(pm.source && pm.source.id, 12), pm.label), h('b', null, showNum(pm.value, pm.format, { cur: m.currency }))),
+      rows.push(h('div', { class: 'mx-prow' }, h('div', { class: 'pl' }, h('span', null, logo(pm.source, 12, pm.key), pm.label), h('b', null, showNum(pm.value, pm.format, { cur: m.currency }))),
         dayBars({ series: pr, format: pm.format, small: true, height: 52, labels: true, title: pm.label + ' ' + gName, unit: byB ? grain : 'day', width: W < 480 ? W : Math.max(200, W - 160), ...(byB ? { tick: p => bucketTick(p, grain), tipLabel: nameOf, noWeekend: true } : {}) })));
     });
     if (rows.length) out.push(h('div', { class: 'mx-sec' }, h('div', { class: 'mx-h3' }, 'The parts, ' + gName), h('div', { class: 'mx-parts' }, rows)));
@@ -765,8 +786,9 @@ function footer(foot, m) {
     const a = h('a', { href: URL.createObjectURL(new Blob([text], { type: 'text/csv' })), download: [brandName, m.label, S.view, S.win.from].join(' ').toLowerCase().replace(/[^a-z0-9]+/g, '-') + '.csv' });
     document.body.append(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500);
   });
-  const ask = h('button', { type: 'button', class: 'btn ghost sm' }, ic('mail'), 'Ask about this number');
-  ask.addEventListener('click', () => toast('Opens in the live app'));
+  /* the ask lives in the current app (v6 is read only): a real link there, named like every other door to it */
+  const askAct = S.brand && S.brand !== 'all' ? S.brand.id : 'all';
+  const ask = h('a', { class: 'btn ghost sm', href: '../?open=answers&act=' + encodeURIComponent(askAct), target: '_blank', rel: 'noopener' }, ic('external'), 'Ask in the current ' + APP_NAME);
   const share = shareButton({ target: () => S && S.body.querySelector('.mx'), title: m.label, range: S.win.label + ', ' + S.win.dates, source: sourceLine, brand: brandName });
   const st = stamp(m.asOf);
   foot.replaceChildren(
@@ -778,7 +800,7 @@ function footer(foot, m) {
 /* Where each number came from: a ratio names each part's own source (credited sales: Triple Whale; spend: the
    platform), anything else its one source. */
 function sourceBits(m) {
-  const one = (srcObj, label) => h('span', { class: 'who' }, logo(srcObj && srcObj.id, 14), label ? h('span', null, label + ':') : null, h('b', null, (srcObj && srcObj.name) || 'Source not given'), srcObj && srcObj.note ? h('span', { style: { color: 'var(--muted)' } }, srcObj.note) : null);
+  const one = (srcObj, label) => h('span', { class: 'who' }, logo(srcObj, 14), label ? h('span', null, label + ':') : null, h('b', null, (srcObj && srcObj.name) || 'Source not given'), srcObj && srcObj.note ? h('span', { style: { color: 'var(--muted)' } }, srcObj.note) : null);
   if (m.breakdown && m.breakdown.kind === 'formula') return m.breakdown.rows.map(r => one(r.source, r.label));
   return [one(m.source)];
 }

@@ -265,7 +265,7 @@ await ok('month pace: past the plan the bar stays full and prints the share; one
 
 await ok('store sales bars: gradient bars, the compare a dashed step line, a part week lighter, the MER line off unless switched on', () => {
   const m = CH.storeSalesMarkup({ series: [{ value: 5, tick: 'a' }, { value: 8, full: false, days: 4, tick: 'b' }], compare: [4, 6], mer: [2, 3], goal: 2.5, showMer: false });
-  assert.ok(m.svg.includes('bk-data') && m.svg.includes('bk-part'));
+  assert.ok(m.svg.includes('bk-data') && m.svg.includes('ss-part') && !m.svg.includes('bk-part'), 'a part bucket is the same gradient, lighter');
   assert.ok(!m.svg.includes('bk-cmp'), 'no gray compare bars');
   assert.match(m.svg, /<path class="bk-step bc-cmp" d="M[^"]+H[^"]+"/, 'the compare is one dashed step path');
   assert.ok(!/filter=/i.test(m.svg), 'no glow');
