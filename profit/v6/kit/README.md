@@ -44,7 +44,7 @@ Theme (`theme.js`): `themePick()`, `setTheme('system'|'light'|'dark')`, `resolve
 ## Blocks (`blocks.js`)
 
 ```js
-block({ title: 'Spend and sales by source', range: 'Nov 21 to 27', source: 'Spend: each platform · Credited sales: Triple Whale pixel',
+block({ title: 'Spend and sales by source', range: 'Nov 21 to 27', source: 'Spend: each platform · Credited sales: Last click',
         brand: brand.name, actions: [crossControls({ breakdowns: ['platform', 'campaign'], win })], flush: true }, table.el)
 block({ title: 'Sales by hour', range, source, glow: true, hero: true }, heroNumber({ value: m.value, format: 'money', label: 'Store sales · live', live: true }), chart.el)
 deltaChip({ value: 14443.62, prev: 12896.09 })            // +12% chip, the word and arrow, never color alone; good: null for spend
@@ -69,7 +69,7 @@ barsChart({ series, lit: series.length - 1, goal, goalLabel: 'Plan pace $13.3K a
 spark(values, { ghost, goal, goalLabel, label })
 bullet({ value: 2.77, goal: 2.5, breakEven: 1.8, max: 4, label: 'Store MER' })
 splitBar({ rows: [{ id: 'meta', label: 'Meta', value: 3640 }, ...], format: 'money', label: 'Ad spend by source' })
-sourceColor('meta')  // 'var(--src-meta)'; meta, google, tiktok, amazon, email, direct, other; orange is never a source
+sourceColor(id)     // DEPRECATED shim: 'var(--data)' for every id (rule 3: platforms by logo or name, never bar color)
 sourceLegend(rows, { format: 'money', total })
 pointName('2026-11-21')  // 'Nov 21'
 ```
@@ -93,7 +93,9 @@ in place), Reset. Saved per person and brand under `tiles:<id>:<brand>`. Reduced
 `dataTable(spec)` as before (sticky head, sticky first column, sort, column picker per table, tree rows, totals row,
 keyboard grid) plus saved views (`spec.id` set: Views menu to name, save, switch, delete; per person) and a phone
 "Scroll for more" hint. Check a totals row with `addsUp(rows, total, ['spend', 'sales'])` from `layout.js` before you
-draw it; never sum a ratio column.
+draw it; never sum a ratio column. Rule 5 is the table's job: a money column holding $1,000 or more prints whole
+dollars on every row, the total and the compare line under a cell; a custom `c.cell(r, { whole, cur })` gets the
+column's answer as its second argument (the total row also gets `total: true`), so pages never call `wholeColumn`.
 
 ```js
 const t = dataTable({ id: 'ads.meta.campaigns', label: 'Meta campaigns', columns, rows, total, compare: true, toolbar: [crossControls({ breakdowns: ['campaign', 'adset', 'ad'], win })] });
@@ -155,7 +157,7 @@ bigNumber({ value, format, cur, size: 'hero' | 'panel' | 'tile' | 'stat', label,
 heroNumber({ value, format, cur, label, live, sub })   // uses bigNumber; no underline in either theme
 ```
 
-`bigNumber` puts the app gradient on the WHOLE number (sign, digits, decimals, x); the x is 70% size in the same
+`bigNumber` (superseded by the chart decisions: it now prints in flat `--data`, the bar orange) puts the color on the WHOLE number (sign, digits, decimals, x); the x is 70% size in the same
 color. Never split a number into a small cents or a small decimals part again (the metric panel's `leadNumber` in
 `pages/metric/index.js` still does: swap it for `bigNumber({ size: 'panel' })`). `dataTable` money cells and every
 Ember chart tooltip already use `numText`. Compact axis ticks keep `fmtValue(v, f, { compact: true })`.
@@ -292,3 +294,123 @@ full name in the kit tooltip; without it names truncate with the tooltip), `zero
 - Metrics: `changes()` sets `capped` when the answer was cut (`_preview_cut`, `truncated` or `capped` on the
   answer), so a cut list reads "Partial list"; `adSpend()` carries `partial: true` and `missing: [platform ids]` when
   a connected platform's spend read failed (state stays 'ok' so no page breaks; read `missing` to say it).
+
+## Chart decisions: app-wide rules in the kit (step 1)
+
+The 86 chart decisions' section notes are final. These parts carry them; pages use them and never restyle bars.
+All of them show on `#/design` (section "Bars, colors and the tile"); `tests/bars.mjs` checks them.
+
+### The ONE bar (`kit/bar.js`, rule 2)
+
+Flat fill, no gradient, glow or shadow; one radius (`BAR.radius` 3px, `--bar-r`), one gap (`BAR.gap` 2px,
+`--bar-gap`); the track is always 100% (a share of the total, or the largest row: say `SCALE_NOTE.largest`,
+"Bars to the largest row", once in the subtitle). Every bar chart, ranked list, in-cell bar, split, stack and
+bullet fill goes through it.
+
+```js
+BAR, BAR_KINDS                      // kinds: data | part | cmp | wait | miss | loss (classes bk bk-<kind>)
+barRect(x, y, w, h, { kind, cls, attrs, round: 'top'|'all' })   // SVG markup string (every SVG bar)
+barNode(x, y, w, h, opts)           // the same as a node
+columnMarkup({ x, w, y, cmpY, base, kind, cls, attrs, cmpCls })  // a column with its compare gray bar BEHIND it
+hbar({ value, max, kind, height, label, format, tick, tickLabel }) // one horizontal bar, track = 100% of max
+stackBar({ parts: [{ id, label, value, kind }], total, format, label, height, legend, values })  // 100% stack
+barList({ rows: [{ label, logo, thumb, value, prev, kind, note }], format, scale, max, share, label, prevLabel })
+                                    // ranked list -> { el, note } (note: the scale sentence for the subtitle)
+cellBar({ value, max, format, tone: 'under', kind, cur, whole })  // table cell: number + thin bar
+barScale(rows, { scale: 'largest'|'total'|n }) -> { max, note }; barShare(value, max) -> 0..1
+barSwatch(kind)                     // legend swatch; ensureBarDefs() puts the one hatch pattern in the page
+```
+
+Kinds (rule 3): `data` the number, `part` the second part of a stack or a subtraction (returning, costs, no sale),
+`cmp` the compare / previous period only (and the video median benchmark), `wait` hatched: waiting or not enough
+data, `miss` outline: missed (under goal), double counted or hidden, `loss` the same orange below $0 with a minus.
+A stack alternates data / part; never tell platforms apart by color: logo or name in the legend.
+
+Ported onto it: `barsChart` (compare = gray bar behind, losses below the baseline), `hourlyMarkup` bars (flat, no
+glow; the compare day is the gray bar behind; the promo dots keep their ramp), `bullet` / `miniBullet` fills
+(under goal = outline), `splitBar` / `stackedBar` (stackBar), `cellBar` (moved here; `kit/gallery.js` re-exports),
+the metric sheet's split and share bars, `barChart` in charts.js, app.css meters / share / funnel bars, the gallery
+parts' fills. Token level only (structure still local, page owners): `pages/metric/bars.js`, Home `.hm-pbar`,
+`.hm-share`, `.hm-sr-b`. `barList` prints whole dollars on every row (and the tooltip) when a money list holds
+$1,000 or more; pass `cur`.
+
+### Store sales chart and Store MER line (`kit/storesales.js`)
+
+The ONE Store sales chart (Home, Reports; Store > Sales and Plan next): `grainChart({ store: true, grain, series,
+compare, mer, goal, showMer, onToggle, lit })` draws `storeSalesBars` for day, week or month (hour stays
+`hourlyChart`). A partial bucket is kind `part` with "(N of 7 days)" on hover; the compare period is the gray bar
+behind; the Store MER line sits on a right axis behind a legend switch ("Store MER goal 2.50x").
+`straightLine({ series, marks, format })` is the Store MER line: straight segments, a dot per point, no fill, ratio
+axis at 2 decimals, mark names at the end farther from the line. `*Markup` variants return SVG text for node tests.
+Chart lines (`.la-line`, `.hc-mer`, `.sl-line`) draw in `--data`, the headline orange. `hourlyChart`, `barsChart` (and
+the phone hour bars) and `lineArea` take `padL` / `padR`, so stacked hour rows share one x axis.
+
+### Month pace and Sales by channel (`kit/monthpace.js`, `kit/channels.js`)
+
+`monthPlan(brand, day)` is the one plan number (Home, Reports, Plan). `monthPaceRows({ rows, day })` prints
+"$80,000 of $50,000 (160%)", plus "Over" only for spend past plan. `salesByChannel({ t: sourceRows(...), model,
+spendFails, links })` is the channel table on Home and Reports; its in-cell bars run to the largest row of each
+column, said once in the table caption. `metrics.creditBySource` is its hub read.
+
+### Card head (`kit/blocks.js`)
+
+`block({ title, range, source })`: the subtitle is `range` only (dates, items, sort and model, rule 1); `source` is
+a chip in the card head.
+
+### Color tokens (`tokens.css`, rule 3)
+
+`--data` is THE orange: every bar and every headline number (`.bn`, flat, no gradient). Light `#F26411` (3:1 on
+white), dark `#FF7A1A`. `--data-2` light orange (second part), `--data-cmp` muted gray (compare only), `--data-track`
+the empty track. Red and green only on change chips and status words. `sourceColor()` is a shim returning
+`var(--data)`; the `--src-*` tokens stay for marks that are not bars.
+
+### Shared tile (`kit/tile.js`)
+
+```js
+kpiTile({ key, label, logo, value, format, cur, change, changeLabel, chip, cmp, chart, trend, foot, state, goal, size, trendKind })
+changeChip({ key, change, value, prev, label })   // green good, red bad, gray when the metric has no direction
+changeTone(key, change) -> 'good'|'bad'|'flat';  betterOf(key) -> 'up'|'down'|null  (spend: null, CPA / CAC: down)
+trendKind({ key, oneDay, grain }), HOURLY_KEYS, LAST7_CAPTION   // the tile trend rules (homedata re-exports them)
+```
+`chart` is a node the page drew; or pass `trend: { series, labels, ghost, ghostLabel, goal, goalLabel, caption }`
+for the plain spark. Home's, Ads' and Reports' tiles render through it. A miss on a lower-is-better metric (CPA,
+cost per new customer) reads "over goal" with an up arrow; the head wraps on a phone so a long name never pushes
+the chip past the tile edge. Ratios print the x at full size (rule 5).
+
+### Attribution (`sources.js`, rule 4)
+
+```js
+pickerModels(platform, brand)  // rows in order: First click, Last click, Triple Attribution, Triple Attribution + views,
+                               // Meta, Google, TikTok, Snapchat, YouTube. { id, label, logo, use, disabled, note }
+ATTRIBUTION_NAMES, ATTRIBUTION_MODELS, DEFAULT_MODEL ('tw_pixel' = Last click), modelOf(id), modelReady(id)
+withModel('ROAS', modelId, platform)   // 'ROAS, Last click': every ROAS / CPA column names its model
+vsPixel('meta') 'Meta vs pixel'; pixelSees(0.62) 'pixel sees 62% of orders'; attributed(key) (never spend)
+```
+Backing reads: First click = fullFirstClick, Last click = lastPlatformClick (the default), a platform's own number =
+model=platform on that platform's page. Triple Attribution, Triple Attribution + views, Snapchat and YouTube have no
+read: disabled, note "Not connected". On a mixed page a platform row is disabled "On its own page". Legacy ids
+`tw_last` / `tw_linear` still resolve for old links but are never offered; an unknown id is the default.
+`attributionPicker` shows the disabled note. The shell's picker and phone sheet use `pickerModels`.
+
+### Titles and numbers (`defs.js`, `kit/number.js`, rules 1 and 5)
+
+```js
+TITLES, title(key)             // Store sales, Ad spend, Store MER, New customer MER, New customers, Cost per new customer,
+                               // Orders, Sales, ROAS, CPA, AOV, LTV, Repeat rate, Profit after ads, Channel, Sales channel
+RENAMED, plainTitle(text)      // Cost per order / Cost per sale -> CPA; Left after ads / Contribution after ads ->
+                               // Profit after ads; CAC -> Cost per new customer (CATALOG.cac label changed)
+wholeColumn(values, format), columnText(v, format, { whole }), columnFormatter(values, format)
+pointsText(delta)              // '+1.2 pts': rate changes in points
+```
+`dataTable` applies the whole-dollar rule to every money column by itself (rows and total); a custom `cell` that
+prints money passes `whole` (cellBar takes it).
+
+### Hidden charts (`kit/registry.js`, rule 7)
+
+```js
+CHART_REGISTRY (86 rows: id, area, title, was, verdict, source), chartById(id), chartStatus(id)
+showChart(id, { route, sample, data }), gateChart(id, build, opts), sampleAllowed(), HIDDEN_CHARTS
+```
+`needs_source`, `no_source` and `cut` charts are not drawn on live pages. Sample numbers show only with `?sample=1`
+or on `#/gallery` and `#/design`. Pass `data: 'sample'` for a chart built on sample numbers. An id not in the list
+draws (add it).

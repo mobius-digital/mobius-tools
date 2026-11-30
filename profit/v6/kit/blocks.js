@@ -17,14 +17,16 @@ import { fmtValue, pct, datesLabel } from '../fmt.js';
 import { sourceLogo } from '../icons.js';
 import { bigNumber } from './number.js';
 
-/** block(opts, ...kids): the Ember section card. opts.source is the plain source line ("Spend: each platform ·
-    Credited sales: Triple Whale pixel"); opts.range the window label ("Nov 21 to 27"). share defaults to on. */
+/** block(opts, ...kids): the Ember section card. opts.range is the subtitle (dates, items, sort and model, rule 1);
+    opts.source is the plain source ("Spend: each platform · Sales: pixel"), drawn as a chip in the card head, never
+    in the subtitle. share defaults to on. */
 export function block(o = {}, ...kids) {
   const id = o.id || nextId('blk');
   const Tag = o.tag || 'h2';
-  const meta = [o.range, o.source].filter(Boolean).join(' · ');
+  const meta = o.range || '';
   const el = h('section', { class: 'eb' + (o.hero ? ' eb-hero' : '') + (o.glow ? ' eb-glow' : '') + (o.flush ? ' eb-flush' : '') + (o.cls ? ' ' + o.cls : ''), 'aria-labelledby': id + '-t', id });
-  const right = h('div', { class: 'eb-r' }, ...(o.actions || []));
+  const src = o.source ? h('span', { class: 'eb-src', title: 'Source: ' + o.source }, o.source) : null;
+  const right = h('div', { class: 'eb-r' }, src, ...(o.actions || []));
   if (o.share !== false) right.append(shareButton({ target: () => el, title: o.title, range: o.range, source: o.source, brand: o.brand }));
   const head = o.title ? h('header', { class: 'eb-h' }, h('div', { class: 'eb-t' }, h(Tag, { class: 'eb-title', id: id + '-t' }, o.title), meta ? h('p', { class: 'eb-meta' }, meta) : null), right) : null;
   if (o.glow) el.append(h('div', { class: 'eb-glowfx', 'aria-hidden': 'true' }));

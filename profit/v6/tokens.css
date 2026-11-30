@@ -43,6 +43,14 @@
   --warn: #7A5A00; --warn-dot: #D9A400; --warn-bg: #FBF3CC;
   --bad: #B83A2B; --bad-bg: rgba(188,68,52,.09);
 
+  /* data marks (section rule 3). --data is THE orange of the data: every bar and every headline number prints in
+     it, one flat color per theme (3:1 or better on the surface in light, so a bar and a big number both read).
+     --data-2 light orange: the second part of a stack or a subtraction. --data-cmp muted gray: the compare or
+     previous period only (and the video median benchmark). Hatched (waiting) uses --data-2 stripes; an outline
+     (missed, double counted, hidden) is a --data stroke with no fill. Red and green stay on chips and words. */
+  --data: #F26411; --data-2: #FFC08A; --data-cmp: #CFC7BE; --data-track: var(--surface-3);
+  --bar-r: 3px; --bar-gap: 2px;
+
   /* sources: one distinct color each, light and dark, never orange (Cole fix 3). Always drawn with a label. */
   --src-meta: #2563EB; --src-google: #0D9488; --src-tiktok: #DB2777; --src-amazon: #CA8A04;
   --src-email: #7C3AED; --src-direct: #16A34A; --src-other: #78716C;
@@ -112,6 +120,7 @@
     --sk-a: rgba(255,240,220,.07); --sk-b: rgba(255,240,220,.13);
     --dot-off: #28231F;
     --good: #86C79B; --good-bg: rgba(134,199,155,.12); --warn: #F0CC4A; --warn-dot: #F0CC4A; --warn-bg: #332A08; --bad: #EE9A8C; --bad-bg: rgba(233,145,131,.12);
+    --data: #FF7A1A; --data-2: #9C4A16; --data-cmp: #4F4842;
     --src-meta: #6EA0FF; --src-google: #2DD4BF; --src-tiktok: #F472B6; --src-amazon: #FACC15;
     --src-email: #B79CFF; --src-direct: #4ADE80; --src-other: #A8A29E;
     --slate: #9AA8C7; --c-amazon: var(--src-amazon); --c-tw: #9DB0D6; --c-klaviyo: #D8D1C6; --c-shopify: #8DBF6A;
@@ -135,6 +144,7 @@
   --sk-a: rgba(255,240,220,.07); --sk-b: rgba(255,240,220,.13);
   --dot-off: #28231F;
   --good: #86C79B; --good-bg: rgba(134,199,155,.12); --warn: #F0CC4A; --warn-dot: #F0CC4A; --warn-bg: #332A08; --bad: #EE9A8C; --bad-bg: rgba(233,145,131,.12);
+  --data: #FF7A1A; --data-2: #9C4A16; --data-cmp: #4F4842;
   --src-meta: #6EA0FF; --src-google: #2DD4BF; --src-tiktok: #F472B6; --src-amazon: #FACC15;
   --src-email: #B79CFF; --src-direct: #4ADE80; --src-other: #A8A29E;
   --slate: #9AA8C7; --c-amazon: var(--src-amazon); --c-tw: #9DB0D6; --c-klaviyo: #D8D1C6; --c-shopify: #8DBF6A;

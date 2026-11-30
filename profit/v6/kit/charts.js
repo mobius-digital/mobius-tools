@@ -6,6 +6,7 @@
 import { swap, h, s, tip, nextId, tooltip } from '../kit.js';
 import { fmtValue, NONE } from '../fmt.js';
 import { reduced } from '../motion.js';
+import { barNode, stackBar } from './bar.js';
 
 const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const DOW = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
@@ -168,7 +169,7 @@ function summaryOf(name, series, fmt) {
 }
 
 /** barChart({ series: [{ date|hour, value }], compareSeries, format, goal, height, marks, name })
-    Ember gradient bars, compare as muted ghost bars, the goal a dashed line with its name. */
+    The one flat bar (kit/bar.js): data orange, the compare as the gray bar behind it, the goal a dashed line. */
 export function barChart({ series = [], compareSeries, format = 'money', goal, height = 240, marks, name = 'Value', compareName = 'Compare' } = {}) {
   const fmtY = fmtOf(format, true), fmtF = fmtOf(format, false);
   const v = vals(series), cv = vals(compareSeries);
@@ -178,18 +179,17 @@ export function barChart({ series = [], compareSeries, format = 'money', goal, h
   const box = chartBox('bar', height, width => {
     const n = series.length;
     const f = F = frame({ width, height, n, lo: scale.lo, hi: scale.hi, scale, fmtY, labels: series.map(p => pointLabel(p)), goal, marks, series });
-    const g = defs(f.svg);
-    const slot = f.iw / Math.max(1, n), bw = Math.max(2, Math.min(36, slot * (cv.length ? 0.38 : 0.62)));
+    const slot = f.iw / Math.max(1, n), bw = Math.max(2, Math.min(36, slot * 0.62));
     /* bars sit centered on X(i) over the full slot: re-map X for bars */
     f.X = i => f.left + slot * (i + 0.5);
     const zero = f.Y(Math.max(0, scale.lo));
     const gb = s('g', { class: 'bars' }); bars = [];
     v.forEach((x, i) => {
       const cx = f.X(i);
-      if (ok(cv[i])) { const y = f.Y(cv[i]); gb.append(s('rect', { x: cx - bw - 1, y: Math.min(y, zero), width: bw, height: Math.abs(zero - y), class: 'bar-c', rx: 2 })); }
+      if (ok(cv[i])) { const y = f.Y(cv[i]); gb.append(barNode(cx - bw / 2, Math.min(y, zero), bw, Math.abs(zero - y), { kind: 'cmp', cls: 'bar-c', round: 'top' })); }
       if (!ok(x)) return;
-      const y = f.Y(x), hgt = Math.max(1, Math.abs(zero - y));
-      const r = s('rect', { x: cv.length ? cx + 1 : cx - bw / 2, y: Math.min(y, zero), width: bw, height: hgt, fill: bw >= 12 ? g.bar : 'var(--ember-500)', class: 'bar', rx: Math.min(3, bw / 3) });
+      const y = f.Y(x), hgt = Math.max(1, Math.abs(zero - y)), dw = cv.length ? bw * 0.62 : bw;
+      const r = barNode(cx - dw / 2, Math.min(y, zero), dw, hgt, { kind: x < 0 ? 'loss' : 'data', cls: 'bar', round: x < 0 ? 'all' : 'top' });
       gb.append(r); bars[i] = r;
     });
     f.svg.append(gb);
@@ -259,14 +259,10 @@ export function lineChart({ series = [], compareSeries, format = 'money', goal, 
   return box;
 }
 
-/** stackedBar({ rows: [{ label, value, color }], format, height }): one horizontal share bar. The lead row is ember. */
-export function stackedBar({ rows = [], format = 'money', height = 12, label = 'Share' } = {}) {
-  const pos = rows.filter(r => ok(r.value) && r.value > 0);
-  const total = pos.reduce((a, r) => a + r.value, 0) || 1;
-  const fmt = fmtOf(format, false);
-  const bar = h('div', { class: 'stack', style: { height: height + 'px' }, role: 'img', 'aria-label': label + ': ' + pos.map(r => `${r.label} ${fmt(r.value)} (${Math.round(r.value / total * 100)}%)`).join(', ') });
-  pos.forEach((r, i) => bar.append(tooltip(h('i', { class: 'seg-p' + (i === 0 && !r.color ? ' lead' : ''), style: { flexGrow: String(r.value / total), background: r.color || (i === 0 ? null : 'var(--line-strong)') } }), `${r.label}: ${fmt(r.value)}`)));
-  return bar;
+/** stackedBar({ rows: [{ label, value, id, kind }], format, height }): one horizontal share bar, the one stack bar
+    (kit/bar.js stackBar). A row's color is ignored (rule 3: never by color); the legend names each part. */
+export function stackedBar({ rows = [], format = 'money', height = 12, label = 'Share', legend = false } = {}) {
+  return stackBar({ parts: rows.map(r => ({ id: r.id, label: r.label, value: r.value, kind: r.kind })), format, height, label, legend });
 }
 
 /** legend([{ label, kind: 'brand'|'cmp'|'slate'|'goal', color }]) */

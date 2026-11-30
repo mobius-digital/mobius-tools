@@ -1,5 +1,83 @@
 # v6 status
 
+## 2026-11-29: Chart decisions, last fix pass
+
+Fixed (read only, GET through data.js read()):
+- Lines are straight point to point everywhere (kit/ember.js linePath): the hourly Store MER line, tile sparks,
+  lineArea and its compare and estimate lines. The curved path stays only in the promo render (#/design?promo=1).
+- Home phone, one day: the hero draws the same hourly chart as a desktop at phone width, with the Store MER line,
+  right axis and goal line on by default (plain bars only when the legend switch turns the line off).
+- Home Changes: a row's side sheet now has the "3-day result" (metrics.js changeWindows + changeResult): the changed
+  ad, ad set or campaign, 3 whole days before the change day against up to 3 whole days after it (ending yesterday),
+  Spend, Sales, ROAS, Orders and CPA, the model named. An ad reads its own days (hub ad-days); an ad set or campaign
+  reads the campaign tree a day at a time. A change with no whole day after it says when the first one is; an
+  account change says only ad, ad set and campaign changes have a result. The change log read ends at 14:00 UTC the
+  day after the window (covers every zone west of UTC) instead of a whole extra day.
+- Month pace prints the plan of the month it shows (kit/monthpace.js planForMonth, the workers' goalplan rule: the
+  month's own key, else "default" while it still covers that month). A past month never prints the current month's
+  plan (the client read's goals always carry the current month). Home and Reports share it.
+- Ads tiles on one day: the 7-day fallback is gone, as on Home. Today the Meta Ad spend tile is Meta's own spend as a
+  running total by hour (pacing read); every other one-day tile has no line. The 7 days before a one-day window are
+  no longer read on Meta or Google.
+- Source chips never cut their text (kit.css .eb-src and Ads .ads-src wrap inside the chip). Sales by channel's chip
+  is shorter: "Spend: each platform · Total: store sales" (the model is in the subtitle).
+- Test: tests/lastpass.mjs (each month's own plan, straight lines, the 3-day result windows, the phone MER line,
+  no 7-day fallback on Ads).
+
+Preview only (not in the repo): the read-only proxy closes a { rows: [...] } answer the read tool cut at its size
+limit after the last whole row and flags it _preview_cut, so the change log shows on real data (with "The change
+log holds more rows than one read brings back"). The live worker never cuts.
+
+Verified: all 21 test files pass; real data on one brand (Yesterday, 7 days, 14 days, a custom window, September and
+October monthly, the weekly report), sample mode (Home, Ads ad sheet, Reports); dark and light, 1440 and 390; no page
+errors beyond the proxy's 502s on reads past its size cut; no sideways scroll.
+
+Still open:
+- Online store only (Shopify 'web') Store sales: no read sends it; the honest scope label stays on every screen.
+- One-day lines for Orders, New customer MER and Cost per new customer (Home) and every Meta tile but Ad spend
+  today: no read goes by the hour (the live hourly read's orders field is all zeros), so they draw no line.
+- Amazon sales read (Amazon sales, ROAS, TACOS tiles): not wired; no preview brand has an Amazon tab. TikTok tiles are
+  code only (no preview brand has TikTok).
+- Sale day page is still the old app; the Agency "All brands" table (replacing "By hour, every brand") is not built.
+- Through the preview proxy, 2+ day Meta campaign trees (and so Top ads, Best ads and the Meta Sales tile on 7 days)
+  fail on size; the Google tab and the sample world show the multi-day chart. CTR and frequency by day needs 14+ days
+  of one ad, which the preview cannot open on a long window; it is not proven on screen.
+- Reports "What we changed" has no 3-day result (Home's side sheet has it).
+
+## 2026-11-29: Chart decisions integrated (shared kit changes from the page agents)
+
+Done in the kit and metrics (read only, GET through data.js read()):
+- kit/bar.js barList prints whole dollars on every row and tooltip when a money list holds $1,000 or more; Home's
+  own rewrite is gone.
+- kit/storesales.js (new): the ONE Store sales chart (storeSalesBars, moved from pages/home/charts.js) and the straight
+  Store MER line (straightLine). grainChart({ store: true }) draws it for day, week and month; Home and Reports use
+  it. Partial buckets are kind 'part' with "(N of 7 days)". Legends say "Store MER goal".
+- kit/ember.js: wireTip and legendItem shared (chartTip, legendItem); hourlyChart, barsChart, the phone hour bars and
+  lineArea take padL / padR; the metric panel's Today by hour rows share one inset, so the hour axis lines up.
+- kit.css: chart lines draw in --data (the headline orange); the ratio x prints at full size; the tile head wraps on a
+  phone and the chip can shrink; the source is a chip in every card head (kit/blocks.js block), never in the subtitle.
+- kit/tile.js: a miss on a lower-is-better metric reads "over goal" with an up arrow (Ads' swap removed).
+- kit/table.js: a custom cell gets { whole, cur } (and total: true on the total row); the compare line under a cell
+  follows the column's whole-dollar rule.
+- kit/monthpace.js: "$80,000 of $50,000 (160%)", "Over" only for spend past plan. Reports' Month pace reads the one
+  month plan (monthPlan) for live and sent copies, so Home and Reports print the same plan.
+- kit/channels.js: the in-cell bars say once, in the table caption, that they run to the largest row.
+- metrics.js: creditBySource, isNoise, wholeMoney, beforeAfter and foldSame moved here (homedata re-exports);
+  Ads Meta changes fold the same tool echoes. adDays carries impressions, reach, clicks, ctr and frequency; ads()
+  carries curve; adPlacements is a metrics read (pages/ads/reads.js keeps its old names as thin wrappers).
+  adSpend's series adds a non-platform row by day when the hub series carries it, else names it in seriesNote; Home
+  says under the Store sales chart that Store MER by day leaves that spend out.
+- defs.js: "Meta sales" / "Google sales" (rule 1), formulas "Meta sales / Meta spend"; panel parts and gap rows
+  say "Sales".
+
+Not done (open):
+- Amazon sales read for Ads tiles (Triple Whale Amazon sales with the orders fallback): no read wired yet.
+- The hub's daily series has no Amazon ads spend, so a 2+ day range's per-bucket Ad spend and Store MER still leave
+  it out (said on screen). Needs the worker to send it by day.
+- Hourly lines (hero Store MER, tile sparks) are still smoothed; the phone one-day hero has no Store MER line.
+- Pages still compute wholeColumn themselves in a few places (correct, now redundant with the table's cell arg).
+- Online store only (Shopify 'web') Store sales: no read sends it; the honest scope label stays.
+
 ## 2026-11-29: Batch 1b, dots off and a trend on every tile (decided A and B)
 
 Fixed:
@@ -177,8 +255,9 @@ Not verified or open:
   would make them read the same). Sample hourly totals for Nov 28 do not add up to the sample day series.
 - Pages still carry small workarounds the kit now covers (Home goalName and phone bars, panel ratiosIn and marksLeft,
   Ads tapToRead and hintAbove, Reports goalName and flatChange); they are harmless and can go in a cleanup.
-- The Ads two panel daily chart still lives in pages/ads/chart.js; Reports keeps its own resize-aware charts
-  (rpcharts.js) and goalBullet; moving them into the kit is open.
+- The Ads two panel daily chart still lives in pages/ads/chart.js. Reports now uses the kit (grainChart store
+  bars, kpiTile, kit/channels.js, kit/monthpace.js); reports/model.js bulletLayout, merScale and axisTicks are used
+  by tests only.
 - Keyboard arrows were checked on the gallery and the Reports hero, not on every Home chart one by one.
 
 

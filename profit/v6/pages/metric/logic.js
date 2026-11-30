@@ -5,7 +5,7 @@
 
 import { CATALOG } from '../../defs.js';
 import { fmtValue } from '../../fmt.js';
-import { numText } from '../../kit/number.js';
+import { numText, columnText, wholeColumn } from '../../kit/number.js';
 import { bucketize, bucketRatio, bucketStart, grainFor } from '../../kit/grain.js';
 
 const PLAT = { meta: 'Meta', google: 'Google', tiktok: 'TikTok' };
@@ -231,7 +231,7 @@ export function gapRow(rows, total, keys, tol = 0.5) {
   return any ? out : null;
 }
 const MINUS = '−';
-const GAP_WORD = { revenue: 'of credited sales', spend: 'of spend', purchases: 'of orders' };
+const GAP_WORD = { revenue: 'of sales', spend: 'of spend', purchases: 'of orders' };
 /** What the gap row says, never hidden. The key with the largest share of its total leads: "Not matched $1,493
     (100% of credited sales)". level: 'none' (the named rows land on the total by themselves), 'small' (2% or
     under: shown quietly), 'warn' (over 2%: a warning and a Why). why names the likely cause: credited sales with
@@ -272,11 +272,18 @@ export function fmtSigned(v, f, opts = {}, { plus = false } = {}) {
   return (r < 0 ? MINUS : r > 0 && plus ? '+' : '') + showNum(Math.abs(r), f, opts);
 }
 /** The one number rule (kit numText) for money and ratios; every other format as fmtValue prints it. Display only:
-    $1,000 and up has no cents, under $1,000 has cents, a ratio always 2 decimals. */
+    $1,000 and up has no cents, under $1,000 has cents, a ratio always 2 decimals. opts.whole: the cell sits in a
+    money column that holds $1,000 or more somewhere, so it prints whole dollars too (rule 5, kit columnText). */
 export function showNum(v, f, opts = {}) {
   if (v == null || !isFinite(v)) return '';
+  if (opts.whole && (f === 'money' || f === 'money_precise')) return columnText(v, f, { whole: true, cur: opts.cur });
   return f === 'money' || f === 'money_precise' || f === 'ratio' ? numText(v, f, opts) : fmtValue(v, f, opts);
 }
+/** The whole-dollar answer for one table column (rule 5): true when any value in it is $1,000 or more. Signed
+    rows count by their size. */
+export const wholeOf = (values, f) => wholeColumn((values || []).filter(v => v != null && isFinite(v)).map(v => Math.abs(+v)), f);
+/** One cell of a column: colText(v, f, { cur, whole }) = showNum with the column's whole-dollar answer. */
+export const colText = (v, f, { cur, whole = false } = {}) => showNum(v, f, { cur, whole });
 
 /* ---------- grain (Cole fix 4): the Bars tab follows the date range ---------- */
 /** How a key's buckets are made: 'sum' (sales, spend, orders, customers add up), 'ratio' (worked out from its two

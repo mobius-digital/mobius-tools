@@ -48,24 +48,17 @@ button.mx-part:focus-visible { box-shadow: var(--focus); outline: none; }
 .mx-h3 { display: flex; align-items: baseline; justify-content: space-between; gap: var(--sp-3); font-size: var(--fs-13); font-weight: 600; color: var(--ink); margin-bottom: var(--sp-2); }
 .mx-h3 small { font-weight: 400; color: var(--muted); font-size: var(--fs-12); }
 .mx-legend { display: flex; flex-wrap: wrap; gap: 4px var(--sp-4); font-size: var(--fs-12); color: var(--muted); margin-bottom: 6px; }
-.mx-legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; vertical-align: -1px; margin-right: 6px; }
-.mx-legend .sw-b { background: var(--grad-bar); }
-.mx-legend .sw-o { box-shadow: inset 0 0 0 1.5px var(--ch-ghost); }
+.mx-legend i { display: inline-block; width: 10px; height: 10px; border-radius: var(--bar-r); vertical-align: -1px; margin-right: 6px; }
+.mx-legend .sw-b { background: var(--data); }
+.mx-legend .sw-o { background: var(--data-cmp); }   /* the compare day: the gray bar behind (rule 3) */
 .mx-legend .sw-g { height: 0; border-top: 1.5px dashed var(--ch-goal); border-radius: 0; width: 14px; vertical-align: 3px; }
 .mx-legend .sw-c { border-radius: 50%; background: var(--ink-2); width: 8px; height: 8px; }
-.mx-legend .sw-h { background: repeating-linear-gradient(45deg, var(--ember-500) 0 2px, transparent 2px 5px); box-shadow: inset 0 0 0 1px var(--ember-500); }
+.mx-legend .sw-h { background: repeating-linear-gradient(45deg, var(--data-2) 0 2.4px, transparent 2.4px 6px); box-shadow: inset 0 0 0 1px var(--data-2); }
 .mx-bars { width: 100%; height: auto; display: block; overflow: visible; }
-.mx-bars .mx-g0 { stop-color: #FF7A1A; } .mx-bars .mx-g1 { stop-color: #FF4D00; }
-.mx-bars .mx-b { opacity: .94; }
-.mx-bars .mx-b:not([fill]) { fill: var(--ember-500); }
-.mx-bars .mx-b.dim { fill: var(--line-strong); opacity: 1; }
+/* bars: the kit's one bar (kit/bar.js, svg .bk-data / .bk-cmp / .bk-wait in kit.css); nothing here repaints them */
 .mx-bars .mx-dl { fill: var(--muted); font-size: 10px; }
 .mx-bars .mx-dl.now { fill: var(--ch-now); font-weight: 600; }
 .mx-bars .mx-b.on { opacity: 1; stroke: var(--ink); stroke-width: 1.5; }
-.mx-bars .mx-b.part { stroke: var(--ember-500); stroke-width: 1; }
-.mx-bars .mx-hatch-bg { fill: transparent; }
-.mx-bars .mx-hatch { stroke: var(--ember-500); stroke-width: 2.4; }
-.mx-bars .mx-out { fill: none; stroke: var(--ch-ghost); stroke-width: 1.2; }
 .mx-bars .mx-wknd { fill: var(--ink); opacity: .035; }
 .mx-bars .mx-goal line { stroke: var(--ch-goal); stroke-width: 1.4; stroke-dasharray: 5 4; }
 .mx-bars .mx-goal text { fill: var(--ch-goal); font-size: 11px; font-weight: 600; }
@@ -82,7 +75,6 @@ button.mx-part:focus-visible { box-shadow: var(--focus); outline: none; }
 .mx-bars .mx-chg circle { fill: var(--ink-2); }
 .mx-bars .mx-chg text { fill: var(--surface); font-size: 9px; font-weight: 700; }
 .mx-bars .mx-cur { stroke: var(--line-strong); opacity: 0; }
-.mx-bars.sm .mx-b.now { opacity: 1; }
 .mx-tchg { flex-direction: column; align-items: flex-start !important; gap: 2px; }
 .mx-chart { position: relative; }
 .mx-parts { display: grid; gap: var(--sp-2); margin-top: var(--sp-3); }
@@ -111,17 +103,16 @@ button.mx-part:focus-visible { box-shadow: var(--focus); outline: none; }
 .mx-t .tg svg { width: 12px; height: 12px; transition: transform var(--dur-1) var(--ease-out); }
 .mx-t .tg[aria-expanded="true"] svg { transform: rotate(90deg); }
 .mx-t .tg:hover { color: var(--ink); background: var(--row-hover); }
-.mx-share { display: inline-block; width: 64px; height: 6px; border-radius: 3px; background: var(--surface-3); vertical-align: middle; position: relative; overflow: hidden; }
-.mx-share i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 3px; background: var(--ember-500); }
+.mx-share { display: inline-block; width: 64px; vertical-align: middle; }
 .mx-gap { display: inline-grid; grid-template-columns: 40px 40px; width: 80px; height: 8px; vertical-align: middle; position: relative; }
 .mx-gap::after { content: ''; position: absolute; left: 40px; top: -3px; bottom: -3px; width: 1px; background: var(--line-strong); }
-.mx-gap i { display: block; height: 8px; border-radius: 2px; }
-.mx-gap .l { justify-self: end; background: var(--bad); opacity: .75; }
-.mx-gap .r { justify-self: start; background: var(--good); opacity: .75; }
-.mx-gap.flat .l, .mx-gap.flat .r { background: var(--ink-2); opacity: .45; }
-.mx-gap .l.gd { background: var(--good); } .mx-gap .r.bd { background: var(--bad); }
+/* change bars: the data orange both ways (rule 3: red and green only on the change words and chips) */
+.mx-gap i { display: block; height: 8px; border-radius: var(--bar-r); background: var(--data); }
+.mx-gap .l { justify-self: end; } .mx-gap .r { justify-self: start; }
 .mx-chgv { display: inline-block; min-width: 62px; }
 .mx-up { color: var(--good); } .mx-down { color: var(--bad); }
+/* a goal miss in a table cell: the number stays ink, the status word says it (rule 3: red only on status words) */
+.mx-under { margin-left: 6px; font-size: var(--fs-11); font-weight: 600; color: var(--bad); }
 .mx-chip { display: inline-flex; align-items: center; height: 18px; padding: 0 6px; border-radius: var(--r-chip); font-size: var(--fs-11); font-weight: 600; background: var(--surface-2); color: var(--ink-2); box-shadow: inset 0 0 0 1px var(--line); }
 .mx-chip.new { color: var(--good); background: var(--good-bg); box-shadow: none; }
 .mx-strip { display: grid; grid-template-columns: 1fr 1fr 1.3fr; gap: var(--sp-3); margin-bottom: var(--sp-4); }
@@ -129,16 +120,19 @@ button.mx-part:focus-visible { box-shadow: var(--focus); outline: none; }
 .mx-cell .k { font-size: var(--fs-11); color: var(--muted); }
 .mx-cell .v { font-family: var(--display); font-size: var(--fs-20); font-weight: 600; color: var(--ink); margin-top: 2px; font-variant-numeric: tabular-nums; }
 .mx-cell .s { font-size: var(--fs-11); color: var(--muted); margin-top: 2px; }
-.mx-split2 { display: flex; height: 6px; border-radius: 3px; overflow: hidden; margin-top: 8px; background: var(--surface-3); }
-.mx-split2 i:first-child { background: var(--ember-500); } .mx-split2 i:last-child { background: var(--ch-ghost); }
+/* new (data orange) and returning (light orange, the second part of a stack), with the kit's one gap and radius */
+.mx-split2 { display: flex; gap: var(--bar-gap); height: 6px; margin-top: 8px; }
+.mx-split2 i { display: block; min-width: 2px; border-radius: var(--bar-r); }
+.mx-split2 i:first-child { background: var(--data); } .mx-split2 i:last-child { background: var(--data-2); }
 .mx-hist { display: flex; align-items: flex-end; gap: 4px; height: 40px; margin-top: 6px; }
 .mx-hist div { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 3px; min-width: 0; }
-.mx-hist i { display: block; width: 100%; background: var(--ember-500); border-radius: 2px 2px 0 0; opacity: .85; min-height: 1px; }
+.mx-hist i { display: block; width: 100%; background: var(--data); border-radius: var(--bar-r) var(--bar-r) 0 0; min-height: 1px; }
 .mx-hist span { font-size: 9.5px; color: var(--muted); white-space: nowrap; }
 .mx-wf { position: relative; display: inline-block; width: 90px; height: 10px; vertical-align: middle; }
-.mx-wf i { position: absolute; top: 0; height: 10px; border-radius: 2px; background: var(--ember-500); opacity: .85; }
-.mx-wf i.neg { background: var(--bad); opacity: .6; }
-.mx-wf i.tot { background: var(--ink-2); opacity: .7; }
+/* waterfall: what adds is the data orange, what takes away (discounts, returns) light orange, the total orange */
+.mx-wf i { position: absolute; top: 0; height: 10px; border-radius: var(--bar-r); background: var(--data); }
+.mx-wf i.neg { background: var(--data-2); }
+.mx-wf i.tot { background: var(--data); }
 .mx-tbar { display: flex; align-items: center; gap: var(--sp-2); flex-wrap: wrap; margin-bottom: var(--sp-3); }
 .mx-tbar .sp { flex: 1; }
 .mx-tbar .sel { height: var(--ctl-sm); font-size: var(--fs-12); }
@@ -169,7 +163,7 @@ button.mx-part:focus-visible { box-shadow: var(--focus); outline: none; }
 .mx-again { border: 0; background: none; padding: 0; color: var(--brand-ink); font: inherit; font-weight: 600; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
 .mx-link { color: var(--brand-ink); font-weight: 600; text-decoration: underline; text-underline-offset: 2px; }
 .mx-check { color: var(--warn); }
-.mx-bul .mx-over { fill: var(--ember-500); }
+.mx-bul .mx-over { fill: var(--data); } .mx-bul.under .mx-over { fill: none; stroke: var(--data); stroke-width: 1.5; }
 .mx-bul .mx-overv { fill: var(--ink); font-size: 11px; font-weight: 600; }
 .mx-err { padding: var(--sp-6) 0; display: flex; flex-direction: column; align-items: center; gap: var(--sp-2); text-align: center; color: var(--ink-2); font-size: var(--fs-13); }
 .mx-err small { color: var(--muted); font-size: var(--fs-12); max-width: 46ch; }
@@ -197,14 +191,14 @@ button.mx-part:focus-visible { box-shadow: var(--focus); outline: none; }
 .mx-totnote { display: block; font-weight: 500; color: var(--muted); font-size: var(--fs-11); }
 .mx-bars .mx-pill { fill: var(--surface); stroke-width: 1; opacity: .96; }
 .mx-bars .mx-goal .mx-pill { stroke: var(--ch-goal); } .mx-bars .mx-be .mx-pill { stroke: var(--ch-be); }
-.mx-bars .mx-cl { fill: none; stroke: var(--ch-ghost); stroke-width: 1.6; stroke-dasharray: 4 3; }
-.mx-legend .sw-l { height: 0; border-top: 1.6px dashed var(--ch-ghost); border-radius: 0; width: 14px; vertical-align: 3px; }
+.mx-bars .mx-cl { fill: none; stroke: var(--data-cmp); stroke-width: 1.6; stroke-dasharray: 4 3; }
+.mx-legend .sw-l { height: 0; border-top: 1.6px dashed var(--data-cmp); border-radius: 0; width: 14px; vertical-align: 3px; }
+.mx-src-chip { margin-top: 3px; font-weight: 500; color: var(--muted); }
 .mx-part-ch { position: relative; border-radius: 4px; }
 .mx-part-ch:focus-visible { outline: none; box-shadow: var(--focus); }
 .mx-part-ch .chtip { top: -6px; }
 .mx-h3s { flex-direction: column; align-items: flex-start; gap: 1px; padding-right: 128px; }
-.mx-closed .bc-b { fill: var(--ember-500); }
-.mx-closed .bc-b.on { fill: var(--ember-300); }
+/* .mx-closed bars: the kit bar color */
 .mx-closed .hc-now { fill: var(--muted); font-weight: inherit; }
 .mx-inc { display: inline-flex; align-items: center; gap: 5px; height: 22px; padding: 0 8px; border-radius: var(--r-chip); background: var(--warn-bg); color: var(--ink-2); font-size: var(--fs-12); font-weight: 600; }
 .mx-inc svg { width: 12px; height: 12px; color: var(--warn); }

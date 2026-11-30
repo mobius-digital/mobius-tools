@@ -6,6 +6,7 @@ import { swap, h, ic, svgNode, put, delta, sourceBadge, sourceLine, tooltip, tab
 import { sheet, popover } from './overlay.js';
 import { sparkline, barChart, lineChart, stackedBar, legend, pointLabel } from './charts.js';
 import { skeleton, empty, errorState } from './states.js';
+import { hbar } from './bar.js';
 import { sourceLogo, sourceName } from '../icons.js';
 import { fmtValue, money, num, pct, relativeTime, NONE } from '../fmt.js';
 import { CATALOG } from '../defs.js';
@@ -252,7 +253,7 @@ function breakdownTab(m, b) {
     const tr = h('tr', { class: 'd' + depth + (r.negative ? ' neg' : ''), dataset: { key, parent: parentKey }, hidden: parentOpen ? null : true },
       h('th', { scope: 'row', style: { '--d': depth } }, h('span', { class: 'cell-n' }, btn, logo(r.source), h('span', { class: 'trunc' }, r.label))),
       h('td', { class: 'r num' }, r.negative ? '−' + valueText(Math.abs(r.value), r.format || m.format) : valueText(r.value, r.format || m.format)),
-      h('td', { class: 'share' }, ok(r.share) ? h('span', { class: 'share-w' }, h('span', { class: 'share-b' }, h('i', { style: { transform: `scaleX(${Math.max(0, Math.min(1, Math.abs(r.share)))})` } })), h('span', { class: 'num muted' }, pct(Math.abs(r.share)))) : ''));
+      h('td', { class: 'share' }, ok(r.share) ? h('span', { class: 'share-w' }, hbar({ value: Math.abs(r.share), max: 1, height: 6 }), h('span', { class: 'num muted' }, pct(Math.abs(r.share)))) : ''));
     tb.append(tr);
     if (has) {
       btn.addEventListener('click', () => {
@@ -266,17 +267,15 @@ function breakdownTab(m, b) {
   });
   addRows(b.rows, 0);
   return h('div', null,
-    stackedBar({ rows: b.rows.filter(r => !r.negative).map((r, i) => ({ label: r.label, value: r.value, color: i === 0 ? null : barColor(r, i) })), format: m.format, height: 12, label: m.label + ' by part' }),
+    stackedBar({ rows: b.rows.filter(r => !r.negative).map(r => ({ id: r.source && r.source.id, label: r.label, value: r.value })), format: m.format, height: 12, label: m.label + ' by part', legend: true }),
     h('div', { class: 'tscroll' }, h('table', { class: 'tbl dense brk' },
       h('thead', null, h('tr', null, h('th', { scope: 'col' }, 'Part'), h('th', { scope: 'col', class: 'r' }, 'Value'), h('th', { scope: 'col' }, 'Share'))),
       tb,
       h('tfoot', null, h('tr', null, h('th', { scope: 'row' }, 'Total'), h('td', { class: 'r num' }, valueText(b.total != null ? b.total : m.value, m.format)), h('td', null, ''))))));
 }
-const PLAT = { meta: 'var(--c-meta)', google: 'var(--c-google)', tiktok: 'var(--ink-2)', amazon: 'var(--c-amazon)', klaviyo: 'var(--c-email)' };
-const barColor = (r, i) => (r.source && PLAT[r.source.id]) || ['var(--ember-300)', 'var(--slate)', 'var(--faint)'][i % 3];
 
 /* The model= values the orders route answers with (hub.js MODELS). */
-const USED_LABEL = { lastPlatformClick: 'Triple Whale pixel', fullFirstClick: 'First click', fullLastClick: 'Last click', linear: 'Linear', linearAll: 'Linear, all channels', platform: 'the platform count' };
+const USED_LABEL = { lastPlatformClick: 'Last click', fullFirstClick: 'First click', fullLastClick: 'Last click, any channel', linear: 'Linear', linearAll: 'Linear, all channels', platform: 'the platform count' };
 /* Orders: from the newest 300 touches behind the number. */
 function ordersTab(r, m) {
   const list = r.orders || [];

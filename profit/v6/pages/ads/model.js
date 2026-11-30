@@ -137,8 +137,9 @@ export function enoughData({ spend, days } = {}, goalCost) {
 export const META_PRESETS = [
   { id: 'performance', label: 'Performance', text: 'Is each campaign, ad set and ad paying back against the goal?',
     columns: ['delivery', 'budget', 'spend', 'revenue', 'roas', 'cpa', 'purchases', 'ctr', 'cpm', 'frequency'], missing: 'CTR (outbound) and cost per outbound click: not connected yet, so CTR here is link CTR' },
-  { id: 'truth', label: 'Truth check', text: "Meta's own count beside Triple Whale's, and how far apart they are.",
-    columns: ['spend', 'platformPurchases', 'purchases', 'purchaseGap', 'platformRevenue', 'revenue', 'revenueGap'], missing: "Meta's count split by click and view, and each ad set's attribution setting: not connected yet" },
+  /* id 'truth' kept so old links still open it; the name is vendor neutral (rule 4) */
+  { id: 'truth', label: 'Meta vs pixel', text: "Orders Meta claims beside the orders the pixel credits, and how many times higher Meta is.",
+    columns: ['spend', 'platformPurchases', 'pixelPurchases', 'purchaseGap'], missing: "Meta's count split by click and view, and each ad set's attribution setting: not connected yet" },
   { id: 'delivery', label: 'Delivery', text: 'What the money bought: reach, frequency, clicks and cost per click.',
     columns: ['spend', 'impressions', 'cpm', 'clicks', 'ctr', 'cpc', 'frequency'], missing: 'Outbound clicks, and reach and frequency for 7 and 30 days per ad set: not connected yet' },
   { id: 'creative', label: 'Creative', text: 'How each ad holds attention and what it sells.',
@@ -155,7 +156,7 @@ export const META_PRESETS = [
 export const presetById = id => META_PRESETS.find(p => p.id === id) || META_PRESETS[0];
 
 /* ---------- Google ---------- */
-const TYPE_LABEL = { SEARCH: 'Search', PERFORMANCE_MAX: 'Performance Max', SHOPPING: 'Shopping', DISPLAY: 'Display', VIDEO: 'Video', DEMAND_GEN: 'Demand Gen', DISCOVERY: 'Demand Gen', SMART: 'Smart', LOCAL: 'Local', APP: 'App' };
+const TYPE_LABEL = { SEARCH: 'Search', PERFORMANCE_MAX: 'Performance Max', SHOPPING: 'Shopping', DISPLAY: 'Display', VIDEO: 'YouTube', DEMAND_GEN: 'Demand Gen', DISCOVERY: 'Demand Gen', SMART: 'Smart', LOCAL: 'Local', APP: 'App' };
 export const googleType = t => TYPE_LABEL[String(t || '').toUpperCase()] || (t ? String(t).charAt(0) + String(t).slice(1).toLowerCase().replace(/_/g, ' ') : 'Other');
 /** Google campaigns from the Google Ads read, in table shape, with Google's own conversions and value. */
 export function googleRows(campaigns = []) {
@@ -166,11 +167,14 @@ export function googleRows(campaigns = []) {
     ctr: div(c.clicks, c.impressions), cpc: div(c.spend, c.clicks), roas: div(c.value, c.spend), cpa: div(c.spend, c.conversions), children: null,
   }));
 }
+/** The row a campaign lands on in "Google by campaign type": its type, with Search campaigns named for the brand
+    split out as 'Brand search' (Google has no brand type; the campaign name says it). */
+export const typeRowOf = r => (r.type === 'Search' && /\bbrand/i.test(String(r.name || '')) ? 'Brand search' : r.type || 'Other');
 /** Google campaigns summed by type. Rows add up to the campaign rows by construction. */
 export function byType(rows = []) {
   const m = new Map();
   rows.forEach(r => {
-    const k = r.type || 'Other';
+    const k = typeRowOf(r);
     const t = m.get(k) || { id: k, name: k, spend: 0, clicks: 0, impressions: 0, conversions: 0, value: 0, campaigns: 0 };
     ['spend', 'clicks', 'impressions', 'conversions', 'value'].forEach(f => { t[f] += ok(r[f]) ? +r[f] : 0; });
     t.campaigns += 1; m.set(k, t);
@@ -184,6 +188,17 @@ export function termRows(terms = []) {
   return terms.map((t, i) => ({ id: 't' + i, name: t.term, status: t.status || null, campaign: t.campaign || null, adGroup: t.ad_group || null,
     impressions: ok(t.impressions) ? +t.impressions : null, clicks: ok(t.clicks) ? +t.clicks : null, spend: ok(t.spend) ? +t.spend : null,
     conversions: ok(t.conversions) ? +t.conversions : null, value: ok(t.value) ? +t.value : null, cpc: div(t.spend, t.clicks), roas: div(t.value, t.spend), children: null }));
+}
+/** "Search term spend" (one bar, three parts): terms that got a sale, terms that got none, and the search spend
+    Google does not show by term (search campaign spend less the listed terms' spend; never below 0). searchSpend:
+    the Search and Brand search campaigns' spend, null when unknown (then no hidden part). */
+export function searchSplit(rows = [], searchSpend = null) {
+  const t = termSplit(rows);
+  const shown = (t.sold.spend || 0) + (t.none.spend || 0);
+  const hidden = ok(searchSpend) ? Math.max(0, r2(+searchSpend - shown)) : null;
+  const total = shown + (hidden || 0);
+  const share = v => (total > 0 && ok(v) ? v / total : null);
+  return { sold: { ...t.sold, share: share(t.sold.spend) }, none: { ...t.none, share: share(t.none.spend) }, hidden: hidden == null ? null : { spend: hidden, share: share(hidden) }, total: r2(total) };
 }
 /** Spend on terms that converted vs did not. */
 export function termSplit(rows = []) {
@@ -271,11 +286,12 @@ export function compareFrom(now, then, betterUp = true) {
   return { value: +then, delta: r2(delta), deltaPct: delta != null && +then ? delta / Math.abs(+then) : null, better: delta == null || delta === 0 ? null : betterUp ? delta > 0 : delta < 0 };
 }
 /** The tracking line from numbers already on the page: Meta's own purchases beside Triple Whale's. */
-export function trackingWords(total, twName = 'Triple Whale') {
+export function trackingWords(total) {
   if (!total || !ok(total.platformPurchases) || !ok(total.purchases)) return null;
   const m = +total.platformPurchases, t = +total.purchases;
   const ratio = t > 0 ? m / t : null;
-  return { value: `Meta saw ${m.toLocaleString("en-US")} purchases, ${twName} ${t.toLocaleString("en-US")}` + (ratio != null ? ` (Meta ${ratio.toFixed(2)}x)` : ''), tone: null };
+  /* vendor neutral (rule 4): the pixel, not the vendor behind it */
+  return { label: 'Meta vs pixel', value: `Meta ${m.toLocaleString('en-US')} orders, pixel ${t.toLocaleString('en-US')}` + (ratio != null ? `, ${ratio.toFixed(2)}x` : ''), tone: null };
 }
 /** Phone column order: the result columns first, delivery and budget after them. */
 export function phoneOrder(cols = []) {
@@ -321,4 +337,122 @@ export function isPlatformEvent(actor, platform = 'Meta') {
 export function zeroResult(r, key = 'purchases') {
   if (!r || r.level === 'remainder' || r.level === 'total' || r.lead) return false;
   return ok(r.spend) && +r.spend > 0 && ok(r[key]) && +r[key] === 0;
+}
+
+/* ---------- chart decisions (2026-11-29): the tiles, the ad sheet's cards ---------- */
+/** The tile trends at the page grain: days [{ date, spend, salesSpend, sales, purchases }] summed per bucket (week or
+    month past 31 days), each ratio from its parts: ROAS = sales / sales campaign spend, CPA = sales campaign spend /
+    orders. -> { labels, spend, sales, roas, orders, cpa } (arrays of the same length). */
+export function tileSeries(days = [], grain = 'day', o = {}) {
+  const g = grain === 'week' || grain === 'month' ? grain : 'day';
+  const base = d => (d.salesSpend !== undefined && d.salesSpend !== null ? d.salesSpend : d.spend);
+  let rows;
+  if (g === 'day') rows = days.map(d => ({ key: d.date, spend: d.spend, salesSpend: base(d), sales: d.sales, purchases: d.purchases }));
+  else {
+    const pts = k => days.map(d => ({ date: d.date, value: k === 'salesSpend' ? base(d) : d[k] }));
+    const by = list => new Map(list.map(b => [b.key, b.value]));
+    const sp = bucketize(pts('spend'), g, o), S = by(bucketize(pts('salesSpend'), g, o)), A = by(bucketize(pts('sales'), g, o)), P = by(bucketize(pts('purchases'), g, o));
+    rows = sp.map(b => ({ key: b.key, spend: b.value, salesSpend: S.has(b.key) ? S.get(b.key) : null, sales: A.has(b.key) ? A.get(b.key) : null, purchases: P.has(b.key) ? P.get(b.key) : null }));
+  }
+  return { labels: rows.map(r => r.key), spend: rows.map(r => (ok(r.spend) ? +r.spend : null)), sales: rows.map(r => (ok(r.sales) ? +r.sales : null)),
+    orders: rows.map(r => (ok(r.purchases) ? +r.purchases : null)), roas: rows.map(r => div(r.sales, r.salesSpend)), cpa: rows.map(r => div(r.salesSpend, r.purchases)) };
+}
+
+/** "Spend by placement": Meta's placement split for one ad. The track is 100% of the ad's spend (the sum of its
+    placements), so a 47.8% placement fills about half (the old bug scaled to the biggest row). Orders and CPA are
+    Meta's own count (the pixel does not split by placement); showOrders is false under 5 orders in all.
+    -> { rows: [{ name, spend, share, orders, cpa }], total, orders, showOrders } */
+/** A placement name as Meta's two parts read it, said once: 'Audience Network Audience Network' -> 'Audience Network',
+    'Facebook facebook notification' -> 'Facebook notification', 'unknown unknown' -> 'Unknown'. */
+export function placementName(key) {
+  const seen = new Set(), out = [];
+  String(key || '').split(/\s+/).filter(Boolean).forEach(w => { const k = w.toLowerCase(); if (!seen.has(k)) { seen.add(k); out.push(w); } });
+  const t = out.join(' ') || 'Other';
+  return t.charAt(0).toUpperCase() + t.slice(1);
+}
+export function placementRows(list = []) {
+  const rows = (list || []).map(p => ({ name: placementName(p.key || p.name), spend: ok(p.spend) ? +p.spend : 0, orders: ok(p.meta_purchases) ? +p.meta_purchases : ok(p.orders) ? +p.orders : null }))
+    .filter(r => r.spend > 0).sort((a, b) => b.spend - a.spend);
+  const total = r2(rows.reduce((t, r) => t + r.spend, 0));
+  const orders = rows.reduce((t, r) => t + (r.orders || 0), 0);
+  return { rows: rows.map(r => ({ ...r, share: total > 0 ? r.spend / total : null, cpa: div(r.spend, r.orders) })), total, orders, showOrders: orders >= 5 };
+}
+
+/** "Video retention": the points of a curve. curve: the read's share of impressions still watching at 3 seconds, 25%,
+    50%, 75% and the end ([v3, p25, p50, p75, p100]); the drawn line starts at 100% at 0. -> [{ label, value }] */
+export const RETENTION_STEPS = ['Start', '3 sec', '25%', '50%', '75%', 'End'];
+export function retentionPoints(curve) {
+  if (!Array.isArray(curve) || curve.length < 5 || !curve.some(v => ok(v) && +v > 0)) return null;
+  return RETENTION_STEPS.map((label, i) => ({ label, value: i === 0 ? 1 : ok(curve[i - 1]) ? Math.max(0, Math.min(1, +curve[i - 1])) : null }));
+}
+/** The brand's median video, step by step, from every video ad's curve (the gray line). null under 3 videos. */
+export function medianCurve(curves = []) {
+  const ok5 = (curves || []).filter(c => Array.isArray(c) && c.length >= 5 && c.every(v => ok(v)));
+  if (ok5.length < 3) return null;
+  const med = a => { const s = a.slice().sort((x, y) => x - y); const m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; };
+  return [0, 1, 2, 3, 4].map(i => med(ok5.map(c => +c[i])));
+}
+
+const mean = a => { const v = a.filter(x => ok(x)).map(Number); return v.length ? v.reduce((t, x) => t + x, 0) / v.length : null; };
+/** "CTR and frequency by day": the fading read the refresh rule uses, the last 7 days against the 7 before, from the
+    ad's days (whatever the page range). -> { ctr, frequency, from, to } as changes (0.33 = up 33%); null without 14 days. */
+export function fadeRead(days = []) {
+  const d = (days || []).filter(x => x && x.date).slice().sort((a, b) => (a.date < b.date ? -1 : 1));
+  if (d.length < 14) return null;
+  const last = d.slice(-7), prev = d.slice(-14, -7);
+  const avgCtr = list => { const c = list.reduce((t, x) => t + (ok(x.clicks) ? +x.clicks : 0), 0), i = list.reduce((t, x) => t + (ok(x.impressions) ? +x.impressions : 0), 0); return i > 0 ? c / i : mean(list.map(x => x.ctr)); };
+  const avgF = list => mean(list.map(x => x.frequency));
+  const ch = (a, b) => (ok(a) && ok(b) && +b !== 0 ? +a / +b - 1 : null);
+  return { ctr: ch(avgCtr(last), avgCtr(prev)), frequency: ch(avgF(last), avgF(prev)), from: last[0].date, to: last[last.length - 1].date };
+}
+/** The fading words, printed under the chart: 'CTR down 33%, frequency up 154%'. */
+export function fadeWords(f) {
+  if (!f) return null;
+  const w = (name, v) => (v == null ? null : `${name} ${v >= 0 ? 'up' : 'down'} ${Math.round(Math.abs(v) * 100)}%`);
+  return [w('CTR', f.ctr), w('frequency', f.frequency)].filter(Boolean).join(', ') || null;
+}
+
+/** "Ad timeline": the stretches of days the ad was on (days with spend), each { from, to, days }. */
+export function spansFrom(days = []) {
+  const on = (days || []).filter(x => x && x.date && ok(x.spend) && +x.spend > 0).map(x => x.date).sort();
+  const out = [];
+  const next = d => { const t = new Date(d + 'T00:00:00Z'); t.setUTCDate(t.getUTCDate() + 1); return t.toISOString().slice(0, 10); };
+  on.forEach(d => { const last = out[out.length - 1]; if (last && next(last.to) === d) { last.to = d; last.days += 1; } else out.push({ from: d, to: d, days: 1 }); });
+  return out;
+}
+/** The changes that belong on one ad's timeline: the ad's own, and its ad set going on or off. */
+export function adChanges(rows = [], { adId, adsetId } = {}) {
+  const onOff = /(turn|paus|resum|activ|\bon\b|\boff\b)/i;
+  return (rows || []).filter(r => r && (String(r.objectId) === String(adId) || (adsetId && String(r.objectId) === String(adsetId) && onOff.test(r.summary || ''))));
+}
+
+/** "Sales by attribution model": the rows in rule 4 order. got: { [modelId]: { spend, revenue, purchases } } for the
+    models read; a model with no read is a row that says "Not connected". -> [{ id, label, orders, sales, roas, cpa,
+    ready }] */
+export const AD_MODEL_ROWS = [
+  { id: 'tw_first', label: 'First click' }, { id: 'tw_pixel', label: 'Last click' },
+  { id: 'tw_triple', label: 'Triple Attribution' }, { id: 'tw_triple_views', label: 'Triple Attribution + views' },
+  { id: 'platform', label: 'Meta (7 day click, 1 day view)' }, { id: 'platform_1dc', label: 'Meta (1 day click)' },
+];
+export function attrRows(got = {}) {
+  return AD_MODEL_ROWS.map(m => {
+    const g = got[m.id];
+    if (!g) return { ...m, ready: false, orders: null, sales: null, roas: null, cpa: null };
+    return { ...m, ready: true, orders: ok(g.purchases) ? +g.purchases : null, sales: ok(g.revenue) ? +g.revenue : null, roas: div(g.revenue, g.spend), cpa: div(g.spend, g.purchases) };
+  });
+}
+/** Days summed: { spend, revenue, purchases }. */
+export function sumDays(days = []) {
+  const s = k => r2((days || []).reduce((t, d) => t + (ok(d[k]) ? +d[k] : 0), 0));
+  return { spend: s('spend'), revenue: s('revenue'), purchases: s('purchases') };
+}
+
+/** "Share of ad set spend": the set's ads, biggest first, each a share of the set's spend; the anchor (70%+). */
+export const ANCHOR_SHARE = 0.7;
+export function setShareRows(ads = [], setSpend = null) {
+  const total = ok(setSpend) && +setSpend > 0 ? +setSpend : ads.reduce((t, a) => t + (ok(a.spend) ? +a.spend : 0), 0);
+  return ads.slice().sort((a, b) => (b.spend || 0) - (a.spend || 0)).map(a => {
+    const share = total > 0 && ok(a.spend) ? +a.spend / total : null;
+    return { ...a, share, anchor: share != null && share >= ANCHOR_SHARE };
+  });
 }

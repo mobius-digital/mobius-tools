@@ -1,7 +1,9 @@
-/* The metric panel's day bars (a local helper; the kit's barsChart has no compare outline, weekend tint, change
-   lane or partial day). One series of ember bars; behind each a hollow outline of the compare day; a dashed named
-   goal line (only where a per day goal means something: ratios and costs); weekend columns tinted; labels on the
-   highest, lowest and last bar; today hatched "so far". A change lane under the axis marks the days something was
+/* The metric panel's day bars (a local helper; the kit's barsChart has no change lane or partial
+   day). Every bar is the kit's one bar (kit/bar.js columnMarkup): flat data orange, one radius, and the compare
+   day as the muted gray bar behind it (section rule 3: gray = the compare period only); a dashed named
+   goal line (only where a per day goal means something: ratios and costs); no weekend tint (a gray band behind a bar
+   would read as the compare, rule 3); labels on the
+   highest, lowest and last bar; today hatched "so far" (hatched = waiting, nothing else). A change lane under the axis marks the days something was
    changed (a fact, from the change log). One tab stop; Left and Right read each day.
      dayBars({ series, compare, goal, goalLabel, breakEven, beLabel, format, partialLast, changes: { 'YYYY-MM-DD': [Change] },
                title, compareLabel, height, small, tick(p, i), tipLabel(p, i), noWeekend })
@@ -11,6 +13,7 @@
    Returns the element. Nothing here works a number out: it places what the metrics layer returned. */
 
 import { h, svgNode } from '../../kit.js';
+import { columnMarkup, barRect, BAR } from '../../kit/bar.js';
 import { fmtValue } from '../../fmt.js';
 import { showNum } from './logic.js';
 import { pointName, niceStep, markSpots } from '../../kit/ember.js';
@@ -33,7 +36,7 @@ export function dayBars(o = {}) {
   const vals = [...S, ...(C || [])].map(p => (p ? p.value : null)).filter(v => v != null && isFinite(v));
   const max = Math.max(1e-9, ...vals, o.goal != null ? o.goal : 0, o.breakEven != null ? o.breakEven : 0) * 1.08;
   const colW = (W - padL - padR) / Math.max(1, n);
-  const bw = Math.max(2, Math.min(36, colW * (n > 40 ? 0.86 : 0.62)));
+  const bw = Math.max(2, Math.min(36, colW * (n > 40 ? 0.86 : 0.72)));
   const outline = !!C && n <= 31 && !small;
   /* past 31 bars the compare is a dashed line at the same grain (outlines would crowd the bars) */
   const cline = !!C && n > 31 && !small;
@@ -41,26 +44,24 @@ export function dayBars(o = {}) {
   const lbl = barLabeler(Math.max(0, ...vals.map(Math.abs)), f, v => fmtValue(v, f, { compact: true }));
   const x =i => padL + colW * i + colW / 2;
   const base = padT + plotH, Y = v => base - (Math.max(0, v) / max) * plotH;
-  const id = 'db' + (++seq);
-  let s = `<svg viewBox="0 0 ${W} ${H + lane}" class="mx-bars${small ? ' sm' : ''}" role="img" aria-label="${esc(o.title || 'Bars by day')}"><defs>
-    <linearGradient id="${id}g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" class="mx-g0"/><stop offset="1" class="mx-g1"/></linearGradient>
-    <pattern id="${id}h" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="6" height="6" class="mx-hatch-bg"/><line x1="0" y1="0" x2="0" y2="6" class="mx-hatch"/></pattern></defs>`;
+  seq++;
+  let s = `<svg viewBox="0 0 ${W} ${H + lane}" class="mx-bars${small ? ' sm' : ''}" role="img" aria-label="${esc(o.title || 'Bars by day')}">`;
   if (!small) {
-    if (!o.noWeekend) S.forEach((p, i) => { const d = dow(p && p.date); if (d === 0 || d === 6) s += `<rect class="mx-wknd" x="${r1(padL + colW * i)}" y="${padT - 6}" width="${r1(colW)}" height="${plotH + 6}"/>`; });
+    if (o.weekend) S.forEach((p, i) => { const d = dow(p && p.date); if (d === 0 || d === 6) s += `<rect class="mx-wknd" x="${r1(padL + colW * i)}" y="${padT - 6}" width="${r1(colW)}" height="${plotH + 6}"/>`; });
     /* at least two gridlines (Cole: 2-3 y ticks) */
     const step = axisStep(max, niceStep);
     for (let v = step; v < max - 1e-9; v += step) { const y = r1(Y(v)); s += `<line class="ch-gl" x1="${padL}" x2="${W - padR}" y1="${y}" y2="${y}"/><text class="ch-ax" x="${padL - 6}" y="${y + 3.5}" text-anchor="end">${esc(f === 'ratio' ? showNum(v, f) : fmtValue(v, f, { compact: true }))}</text>`; }
   }
   s += `<line class="ch-base" x1="${padL}" x2="${W - padR}" y1="${base + 0.5}" y2="${base + 0.5}"/>`;
-  if (outline) C.forEach((p, i) => { if (!p || p.value == null || i >= n) return; const y = Y(p.value); s += `<rect class="mx-out" x="${r1(x(i) - bw / 2 - 3)}" y="${r1(y)}" width="${r1(bw + 6)}" height="${r1(base - y)}" rx="3"/>`; });
+  /* up to 31 bars the compare day is the gray bar behind each bar (the kit's column); past that, a dashed gray line */
   S.forEach((p, i) => {
-    if (!p || p.value == null) return;
+    const c = outline && C[i] && C[i].value != null ? C[i] : null;
+    const has = !!p && p.value != null;
+    if (!has && !c) return;
     /* hatched: today so far, or a week or month missing days (a shorter bucket, not a drop) */
-    const y = Y(p.value), last = i === n - 1, part = !small && ((o.partialLast && last) || p.full === false);
-    /* main bars: the ember gradient; small part bars: muted past days, the last day in ember (mockup D's mini bars) */
-    const cls = 'mx-b' + (part ? ' part' : '') + (small ? (last ? ' now' : ' dim') : '');
-    const fill = part ? ` fill="url(#${id}h)"` : (!small || last ? ` fill="url(#${id}g)"` : '');
-    s += `<rect class="${cls}" data-i="${i}" x="${r1(x(i) - bw / 2)}" y="${r1(y)}" width="${r1(bw)}" height="${r1(Math.max(1, base - y))}" rx="${Math.min(4, bw / 3)}"${fill}/>`;
+    const last = i === n - 1, part = has && !small && ((o.partialLast && last) || p.full === false);
+    const y = has ? Math.min(base - 1, Y(p.value)) : null;
+    s += columnMarkup({ x: x(i) - bw / 2, w: bw, y, cmpY: c ? Y(c.value) : null, base, kind: part ? 'wait' : 'data', cls: 'mx-b' + (part ? ' part' : ''), attrs: `data-i="${i}"`, cmpCls: 'mx-cb' });
   });
   if (cline) {
     let d = '', pen = false;
@@ -158,20 +159,23 @@ export function dayBars(o = {}) {
 
 /* The goal bullet (a local helper; the kit's bullet clamps a value past its top and has no arrow). The scale is
    capped at about twice the goal or break-even, so the goal tick keeps its place; a value past the top ends the
-   bar in an arrow with the value printed. Ticks: goal, and break-even where the brand has one.
-     goalBullet({ value, goal, breakEven, format, label, width }) */
+   bar in an arrow with the value printed. Ticks: goal, and break-even where the brand has one. Track and fill are
+   the kit's one bar (kit/bar.js barRect); a value on the wrong side of its goal draws as an outline (rule 3:
+   outline = missed), and the sentence beside it says so in words.
+     goalBullet({ value, goal, breakEven, format, label, width, better: 'up' | 'down' }) */
 export function goalBullet(o = {}) {
   const W = o.width || 360, H = 46, y = 24, f = o.format || 'ratio';
   const { max, over } = bulletScale(o.value, o.goal, o.breakEven, f);
   const room = over ? 54 : 0, track = W - room;
   const X = v => (Math.min(Math.max(+v || 0, 0), max) / max) * track;
   const F = v => showNum(v, f);
-  let s = `<svg viewBox="0 0 ${W} ${H}" class="bul mx-bul" role="img" aria-label="${esc(o.label || 'Value')} ${esc(F(o.value))}${o.goal != null ? ', goal ' + esc(F(o.goal)) : ''}${o.breakEven != null ? ', break-even ' + esc(F(o.breakEven)) : ''}${over ? ', past the end of the scale' : ''}">`;
-  s += `<rect class="bul-track" x="0" y="${y - 4}" width="${r1(track)}" height="8" rx="4"/>`;
+  const under = o.value != null && o.goal != null && (o.better === 'down' ? +o.value > +o.goal : +o.value < +o.goal);
+  let s = `<svg viewBox="0 0 ${W} ${H}" class="bul mx-bul${under ? ' under' : ''}" role="img" aria-label="${esc(o.label || 'Value')} ${esc(F(o.value))}${o.goal != null ? ', goal ' + esc(F(o.goal)) : ''}${o.breakEven != null ? ', break-even ' + esc(F(o.breakEven)) : ''}${over ? ', past the end of the scale' : ''}${under ? ', missed the goal' : ''}">`;
+  s += `<rect class="bul-track" x="0" y="${y - 4}" width="${r1(track)}" height="8" rx="${BAR.radius}"/>`;
   if (o.value != null) {
     const end = X(o.value);
-    s += `<rect class="bul-fill" x="0" y="${y - 4}" width="${r1(end)}" height="8" rx="4"/>`;
-    if (over) s += `<path class="mx-over" d="M${r1(track + 2)} ${y - 7} L${r1(track + 12)} ${y} L${r1(track + 2)} ${y + 7} Z"/><text class="mx-overv" x="${r1(track + 16)}" y="${y + 4}">${esc(F(o.value))}</text>`;
+    s += barRect(under ? 0.75 : 0, y - 4 + (under ? 0.75 : 0), Math.max(0, end - (under ? 1.5 : 0)), under ? 6.5 : 8, { kind: under ? 'miss' : 'data', cls: 'bul-fill' });
+    if (over) s += `<path class="mx-over bul-over" d="M${r1(track + 2)} ${y - 7} L${r1(track + 12)} ${y} L${r1(track + 2)} ${y + 7} Z"/><text class="mx-overv" x="${r1(track + 16)}" y="${y + 4}">${esc(F(o.value))}</text>`;
     else s += `<circle class="bul-end" cx="${r1(end)}" cy="${y}" r="5.5"/>`;
   }
   const ticks = [[o.breakEven, 'Break-even', 'be'], [o.goal, 'Goal', 'go']].filter(t => t[0] != null);

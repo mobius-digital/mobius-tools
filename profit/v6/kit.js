@@ -16,6 +16,7 @@ export * from './kit/dates.js';
 export * from './kit/table.js';
 export * from './kit/adcard.js';
 export * from './kit/ember.js';
+export { storeSalesMarkup, storeSalesBars, straightLineMarkup, straightLine } from './kit/storesales.js';
 export * from './kit/blocks.js';
 export * from './kit/tiles.js';
 export * from './kit/panel.js';
@@ -24,6 +25,9 @@ export * from './kit/query.js';
 export * from './kit/number.js';
 export * from './kit/grain.js';
 export * from './kit/gallery.js';
+export * from './kit/bar.js';
+export * from './kit/tile.js';
+export * from './kit/registry.js';
 
 /* ---------- DOM helpers ---------- */
 const SVG_NS = 'http://www.w3.org/2000/svg';

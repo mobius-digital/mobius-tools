@@ -11,7 +11,7 @@ import { localDate, addDays, daysBetween } from '../../window.js';
 import * as M from '../../metrics.js';
 import { bucketize, bucketRatio, bucketLabel } from '../../kit/grain.js';
 /* Moved into metrics.js (the one place a number is worked out); re-exported so the page and tests keep their imports. */
-export { hoursArray, runningMer, sameHours, sourceRows, monthPace, connected, dayHours, liveSource, rebaseMer, lastPoint, cumulative, compareDay, sameHoursChange, adsDecision, paceScale, goalStatus, foldChanges } from '../../metrics.js';
+export { hoursArray, runningMer, sameHours, sourceRows, monthPace, connected, dayHours, liveSource, rebaseMer, lastPoint, cumulative, compareDay, sameHoursChange, adsDecision, paceScale, goalStatus, foldChanges, creditBySource, isNoise, wholeMoney, beforeAfter, foldSame } from '../../metrics.js';
 import { hoursArray, runningMer, sameHours, sourceRows, monthPace, connected, dayHours, liveSource, rebaseMer, lastPoint, cumulative, compareDay, sameHoursChange, adsDecision, paceScale, goalStatus, foldChanges } from '../../metrics.js';
 
 const r2 = n => (n == null ? null : Math.round(n * 100) / 100);
@@ -81,15 +81,6 @@ export function tileBuckets(m, grain, win, cw) {
 
 /* ======================= reads ======================= */
 
-/** Credited sales by source on the picked model: the hub's all-platform answer (the same read metrics.js uses). */
-export async function creditBySource(brand, win, send) {
-  const r = await load(`/api/hub/paid?platform=all&act=${enc(brand.id)}&from=${win.from}&to=${win.to}&cmp=prev&model=${send}`, 'profit', { maxAge: win.partial ? 60e3 : 5 * 60e3 });
-  const row = r.data && Array.isArray(r.data.brands) ? r.data.brands.find(x => !x.act_id || x.act_id === brand.id) : null;
-  if (!row) return { rows: [], asOf: null, state: r.error ? 'error' : 'pending', stateNote: r.error ? String(r.error.message || r.error) : null, pending: false };
-  return { rows: (row.rows || []).map(x => ({ id: x.id, label: x.label, revenue: num(x.revenue), nc: num(x.nc), platformRevenue: num(x.platform_revenue) })),
-    asOf: r.asOf ? new Date(r.asOf).toISOString() : null, state: 'ok', pending: !!(row.paid && row.paid.attr_pending), label: r.data.model_label || null };
-}
-
 /** The sale plan read (phases, scheduled changes) for Coming up. */
 export async function seasonOf(brand) {
   const r = await load('/api/season/war?act=' + enc(brand.id), 'profit', { maxAge: 5 * 60e3 });
@@ -147,17 +138,11 @@ export function sourceText(s) {
 
 /* ======================= tile trends (Cole 11-29, like Triple Whale) ======================= */
 
-/** The metrics with an hourly read: the live and stored day carry store sales and ad spend by hour, so these two
-    and their ratio (Store MER) trend by the hour on a one day range. Every other metric has no hourly read. */
-export const HOURLY_KEYS = ['store_sales', 'ad_spend', 'store_mer'];
+/* The tile trend rules live in the shared tile (kit/tile.js); re-exported so this page and its tests keep their imports. */
+import { HOURLY_KEYS, LAST7_CAPTION, trendKind } from '../../kit/tile.js';
+export { HOURLY_KEYS, LAST7_CAPTION, trendKind };
 const HOUR_NAME = n => (n === 0 ? '12 AM' : n < 12 ? n + ' AM' : n === 12 ? '12 PM' : (n - 12) + ' PM');
 
-/** What a tile's trend line is: 'hour' (one day, a metric read by the hour), 'last7' (one day, no hourly read: the
-    last 7 days by day, said in the caption), 'grain' (a week or month page grain: buckets), 'day' (by day). */
-export function trendKind({ key, oneDay, grain }) {
-  if (oneDay) return HOURLY_KEYS.includes(key) ? 'hour' : 'last7';
-  return grain === 'week' || grain === 'month' ? 'grain' : 'day';
-}
 
 /** A tile's trend by the hour for one day. pair = { d, c, through, kind } (dayHours of the day and of its compare
     day; through = the hours to compare, d.now on today, 24 on a closed day). Sums run as a running total by the
@@ -190,5 +175,8 @@ export function hourTrend(key, pair, { value = null, isToday = false, dayLabel =
   return { series, ghost: ghost && ghost.some(v => v != null) ? ghost : null, change, caption };
 }
 
-/** The caption a one day tile with no hourly read carries (it falls back to the last 7 days by day). */
-export const LAST7_CAPTION = 'Last 7 days, by day';
+
+
+/* ======================= Changes (review.json "Changes") ======================= */
+
+/* isNoise, wholeMoney, beforeAfter and foldSame live in metrics.js next to foldChanges (re-exported above). */

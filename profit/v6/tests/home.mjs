@@ -230,4 +230,81 @@ await ok('sample world: store sales today equal the sum of the hours, and the da
   await useFixtures();
 });
 
+/* ---------- review.json decisions (Home) ---------- */
+const HD2 = await import('../pages/home/homedata.js');
+const CH = await import('../pages/home/charts.js');
+const MP = await import('../kit/monthpace.js');
+const KC = await import('../kit/channels.js');
+const REG = await import('../kit/registry.js');
+
+await ok('changes: the tool echo and the Relaunched line fold into the person\'s row; delivery and billing rows are noise', () => {
+  const rows = [
+    { at: '2026-11-29T10:00:05Z', manual: false, actor: 'Tool', summary: 'Relaunched campaign_group "Sale"' },
+    { at: '2026-11-29T10:00:04Z', manual: true, actor: 'Sam', summary: 'Budget: campaign "Sale" budget $3,000/day → $3,600/day (+20%)' },
+    { at: '2026-11-29T10:00:00Z', manual: false, actor: 'Tool', summary: 'Budget: $3,000.00/day → $3,600.00/day "Sale"' },
+    { at: '2026-11-29T09:00:00Z', manual: true, actor: 'Sam', summary: 'Pause ad "Other": ACTIVE → PAUSED' }];
+  const f = HD2.foldSame(rows);
+  assert.equal(f.length, 2);
+  assert.equal(f[0].actor, 'Sam'); assert.equal(f[0].echoes, 2);
+  assert.deepEqual(HD2.beforeAfter(rows[2].summary), { before: '$3,000/day', after: '$3,600/day' });
+  assert.deepEqual(HD2.beforeAfter(rows[3].summary), { before: 'ACTIVE', after: 'PAUSED' });
+  assert.equal(HD2.wholeMoney('$2,775.00/day, $650.00'), '$2,775/day, $650.00');
+  assert.ok(HD2.isNoise({ summary: 'Ad delivered "x"' }) && HD2.isNoise({ summary: 'Account billed "y"' }) && !HD2.isNoise({ summary: 'Pause ad "x"' }));
+});
+
+await ok('month pace: past the plan the bar stays full and prints the share; one plan read', async () => {
+  const p = MP.paceRow({ value: 80000, plan: 50000 });
+  assert.equal(p.fill, 1); assert.equal(p.over, true); assert.equal(Math.round(p.share * 100), 160);
+  assert.equal(p.text, '$80,000 of $50,000');
+  assert.equal(MP.paceRow({ value: 100, plan: 400 }).fill, 0.25);
+  assert.equal(MP.monthGone('2026-11-15'), 0.5);
+  const src = fs.readFileSync(new URL('../pages/home/index.js', import.meta.url), 'utf8');
+  assert.ok(src.includes('monthPlan(b, today)'), 'Home reads the month plan through kit/monthpace.js');
+  assert.ok(!/goalFor\(b, 'sales'/.test(src), 'Home never reads a sale goal as the month plan');
+});
+
+await ok('store sales bars: flat bars, compare gray behind, a part week lighter, the MER line off unless switched on', () => {
+  const m = CH.storeSalesMarkup({ series: [{ value: 5, tick: 'a' }, { value: 8, full: false, days: 4, tick: 'b' }], compare: [4, 6], mer: [2, 3], goal: 2.5, showMer: false });
+  assert.ok(m.svg.includes('bk-cmp') && m.svg.includes('bk-data') && m.svg.includes('bk-part'));
+  assert.ok(!/gradient|filter=/i.test(m.svg), 'no gradient or glow');
+  assert.ok(m.svg.includes('no-mer'), 'the MER line starts hidden on a longer range');
+  assert.ok(m.svg.includes('Store MER goal 2.50x'));
+});
+
+await ok('Store MER line: straight segments, dots, no fill, marks at 2 decimals', () => {
+  const m = CH.straightLineMarkup({ series: [{ value: 2.1 }, { value: 3 }, { value: null }, { value: 2.6 }], marks: [{ value: 2.5, label: 'Goal 2.50x', kind: 'go' }, { value: 1.5, label: 'Break-even 1.50x', kind: 'be' }], format: 'ratio' });
+  const d = /class="sl-line" d="([^"]+)"/.exec(m.svg)[1];
+  assert.ok(!/C/.test(d), 'no curves'); assert.ok(/M[^M]+M/.test(d), 'a gap stays a gap');
+  assert.ok(!/la-area|fill="url/.test(m.svg));
+  assert.equal((m.svg.match(/sl-dot/g) || []).length, 3);
+  assert.ok(m.svg.includes('Goal 2.50x') && m.svg.includes('Break-even 1.50x') && /\d\.\d\dx/.test(m.svg));
+  /* a line that ends on the goal: the goal's name moves to the left end, never on top of the last point */
+  const e = CH.straightLineMarkup({ series: [{ value: 4.8 }, { value: 3.4 }, { value: 2.5 }], marks: [{ value: 2.5, label: 'Goal 2.50x', kind: 'go' }], format: 'ratio' });
+  assert.ok(/text-anchor="start">Goal 2\.50x/.test(e.svg), 'goal name at the far end from the line');
+});
+
+await ok('coming up: phases clipped to the 14 days, changes on their day, nothing past the range', () => {
+  const L = CH.timelineLanes({ today: '2026-11-29', days: 14,
+    phases: [{ name: 'Black Friday', start: '2026-11-26', end: '2026-11-30' }, { name: 'Gifting', start: '2026-12-01', end: '2026-12-20' }, { name: 'Old', start: '2026-11-01', end: '2026-11-10' }],
+    changes: [{ date: '2026-11-30', title: 'Turn on ads' }, { date: '2027-01-01', title: 'Far' }] });
+  assert.deepEqual(L.phases.map(p => [p.name, p.a, p.b, p.cutL, p.cutR]), [['Black Friday', 0, 2, true, false], ['Gifting', 2, 14, false, true]]);
+  assert.deepEqual(L.changes.map(c => [c.title, c.i]), [['Turn on ads', 1]]);
+});
+
+await ok('sales by channel: the remainder reads "Not credited to an ad", platform numbers named, Amazon outside', () => {
+  const t = sourceRows({ spend: [{ id: 'meta', label: 'Meta', value: 600 }, { id: 'amazon', label: 'Amazon', value: 50 }], credit: [{ id: 'meta', revenue: 1200, nc: 10, platformRevenue: 1500 }, { id: 'amazon', revenue: 300 }], store: 3000, newCustomers: 20, outside: ['amazon'] });
+  const rows = KC.channelRows(t);
+  assert.equal(rows.find(r => r.remainder).label, 'Not credited to an ad');
+  assert.equal(rows.find(r => r.id === 'meta').platformText, 'Meta: $1,500');
+  assert.equal(rows.find(r => r.id === 'amazon').outside, true);
+});
+
+await ok('Home draws one tile set and none of the cut charts', () => {
+  const src = fs.readFileSync(new URL('../pages/home/index.js', import.meta.url), 'utf8');
+  assert.ok(src.includes("SUMMARY_KEYS = ['store_sales', 'orders', 'ad_spend', 'store_mer', 'new_customer_mer', 'cac']"));
+  for (const id of ['home-tiles-on-one-day', 'home-store-mer-against-goal', 'home-store-sales-by-day', 'home-store-sales-by-week']) assert.equal(REG.chartStatus(id), 'cut');
+  assert.ok(!/splitBar|sourceColor|bulletTip|LAST7_CAPTION/.test(src), 'no 100% strips, platform colors, MER bullet card or 7-day tile fallback');
+  assert.ok(!/Store sales by day this month|Spend and sales by source/.test(src));
+});
+
 done('home');

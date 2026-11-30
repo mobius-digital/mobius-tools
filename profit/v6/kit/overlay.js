@@ -191,7 +191,7 @@ export function select({ value, options = [], onChange, label = 'Choose', placeh
     else if (e.key === 'ArrowUp') { e.preventDefault(); setActive(active - 1); }
     else if (e.key === 'Home') { e.preventDefault(); setActive(0); }
     else if (e.key === 'End') { e.preventDefault(); setActive(list.length - 1); }
-    else if (e.key === 'Enter') { e.preventDefault(); if (list[active]) pick(list[active]._v); }
+    else if (e.key === 'Enter') { e.preventDefault(); if (list[active] && list[active].getAttribute('aria-disabled') !== 'true') pick(list[active]._v); }
     else if (e.key === 'Tab') close(false);
     else if (!useSearch && e.key.length === 1 && /\S/.test(e.key)) {
       const i = list.findIndex(n => n.textContent.trim().toLowerCase().startsWith(e.key.toLowerCase()));

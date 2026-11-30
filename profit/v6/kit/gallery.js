@@ -9,7 +9,7 @@
      flowChart(o)      2 or 3 columns of nodes joined by bands (first product -> next product), optional thumbnails,
                        a Chart / Table switch so every number also reads as a table
      multiLine(o)      several lines on one scale (LTV by cohort), one tooltip lists every line at that point
-     cellBar(o)        a number with a thin bar for a table cell
+     cellBar(o)        re-exported from kit/bar.js (the one bar)
      grainToggle(o)    the Day / Week (or Week / Month) switch a range offers (kit/grain.js grainFor().toggle) */
 
 import { h, svgNode, tooltip, segmented } from '../kit.js';
@@ -240,13 +240,8 @@ export function multiLine(o = {}) {
 }
 
 /* ---------- table cell bar ---------- */
-/** cellBar({ value, max, format, tone ('under' mutes), cur }): the number with a thin bar under it, for a table cell.
-    The number is always printed; the bar is decoration. */
-export function cellBar(o = {}) {
-  const v = +o.value || 0, max = +o.max || 0;
-  const w = max > 0 ? Math.max(0, Math.min(1, v / max)) : 0;
-  return h('span', { class: 'cbar' + (o.tone ? ' ' + o.tone : '') }, h('span', { class: 'num' }, numText(o.value, o.format || 'money', { cur: o.cur })), h('i', { 'aria-hidden': 'true' }, h('b', { style: { width: (w * 100).toFixed(1) + '%' } })));
-}
+/* cellBar lives in kit/bar.js now (the one bar); re-exported here so old imports keep working. */
+export { cellBar } from './bar.js';
 
 /* ---------- grain toggle ---------- */
 /** grainToggle({ info: grainFor(range, pick), onChange(grain) }): the Day / Week or Week / Month switch, or null

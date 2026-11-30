@@ -11,7 +11,7 @@ import { trendKind, hourTrend, HOURLY_KEYS, LAST7_CAPTION, tileBuckets } from '.
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const day = Array.from({ length: 24 }, (_, i) => (i < 6 ? 0 : 100 + i * 40));
-const bars = s => (s.match(/<rect class="hc-b[ "]/g) || []).length;
+const bars = s => (s.match(/class="bk bk-data hc-b[ "]/g) || []).length;
 const dots = s => (s.match(/<circle class="hc-d[ "]/g) || []).length;
 
 await ok('a single day by hour draws solid bars, never dots, outside the promo render', () => {
@@ -19,7 +19,8 @@ await ok('a single day by hour draws solid bars, never dots, outside the promo r
   assert.equal(dots(m.svg), 0, 'no dots in the app');
   assert.equal(bars(m.svg), 18, 'one bar per hour with sales');
   assert.match(m.svg, /class="hc-mer"/, 'the running MER line stays');
-  assert.match(m.svg, /hc-glowg/, 'the glow stays');
+  assert.doesNotMatch(m.svg, /hc-glowg|hc-bglow|feGaussianBlur|linearGradient/, 'flat bars: no glow, no gradient (rule 2)');
+  assert.equal((m.svg.match(/class="bk bk-cmp hc-cb"/g) || []).length, 18, 'the compare day is a gray bar behind each hour');
   assert.equal(m.unit, null, 'no dot value in the app');
   assert.doesNotMatch(m.svg, /one dot is/);
 });

@@ -45,24 +45,15 @@ export const GALLERY_CSS = `
 
 /* parts.js marks */
 .gx-ch svg { display: block; width: 100%; height: auto; overflow: visible; }
-.gx-bar { fill: color-mix(in srgb, var(--ember-500) 78%, var(--ink)); opacity: .85; }
-.gx-bar.gx-on, .gx-col.gx-on .gx-seg, g.gx-on .gx-seg { filter: brightness(1.12); }
-.gx-bar.gx-on { opacity: 1; }
-.gx-seg { fill: var(--surface-3); }
-.gx-seg.s0, .gx-sw.s0 { fill: var(--ember-500); background: var(--ember-500); }
-.gx-seg.s1, .gx-sw.s1 { fill: var(--ember-300); background: var(--ember-300); }
-.gx-seg.s2, .gx-sw.s2 { fill: var(--slate); background: var(--slate); }
-.gx-seg.s3, .gx-sw.s3 { fill: color-mix(in srgb, var(--ink) 40%, var(--surface)); background: color-mix(in srgb, var(--ink) 40%, var(--surface)); }
-.gx-seg.neg, .gx-sw.neg { fill: var(--bad); background: var(--bad); opacity: .8; }
-.gx-seg.e1, .gx-sw.e1 { fill: var(--src-email); background: var(--src-email); }
-.gx-seg.e2, .gx-sw.e2 { fill: color-mix(in srgb, var(--src-email) 50%, var(--surface)); background: color-mix(in srgb, var(--src-email) 50%, var(--surface)); }
-.gx-seg.both, .gx-sw.both { fill: var(--src-other); background: repeating-linear-gradient(45deg, var(--src-other) 0 3px, transparent 3px 6px); }
-.gx-seg.g0, .gx-sw.g0 { fill: var(--src-google); background: var(--src-google); }
-.gx-seg.g1, .gx-sw.g1 { fill: color-mix(in srgb, var(--src-google) 75%, var(--surface)); background: color-mix(in srgb, var(--src-google) 75%, var(--surface)); }
-.gx-seg.g2, .gx-sw.g2 { fill: color-mix(in srgb, var(--src-google) 55%, var(--surface)); background: color-mix(in srgb, var(--src-google) 55%, var(--surface)); }
-.gx-seg.g3, .gx-sw.g3 { fill: color-mix(in srgb, var(--src-google) 38%, var(--surface)); background: color-mix(in srgb, var(--src-google) 38%, var(--surface)); }
-.gx-seg.g4, .gx-sw.g4 { fill: var(--slate); background: var(--slate); }
-.gx-seg.g5, .gx-sw.g5 { fill: var(--src-other); background: var(--src-other); }
+/* rule 3 (the chart decisions): every bar is the one data orange; the second part of a stack light orange; compare
+   muted gray; hatched only for waiting; outline for double counted; a loss is the same orange. No source colors. */
+.gx-bar { fill: var(--data); }
+.gx-bar.gx-on, .gx-col.gx-on .gx-seg, g.gx-on .gx-seg { opacity: .8; }
+.gx-seg { fill: var(--data-track); }
+.gx-seg.s0, .gx-sw.s0, .gx-seg.e1, .gx-sw.e1, .gx-seg.g0, .gx-sw.g0, .gx-seg.g2, .gx-sw.g2, .gx-seg.g4, .gx-sw.g4, .gx-seg.neg, .gx-sw.neg { fill: var(--data); background: var(--data); }
+.gx-seg.s1, .gx-sw.s1, .gx-seg.e2, .gx-sw.e2, .gx-seg.g1, .gx-sw.g1, .gx-seg.g3, .gx-sw.g3, .gx-seg.g5, .gx-sw.g5 { fill: var(--data-2); background: var(--data-2); }
+.gx-seg.s2, .gx-sw.s2, .gx-seg.s3, .gx-sw.s3 { fill: var(--data-cmp); background: var(--data-cmp); }
+.gx-seg.both, .gx-sw.both { fill: none; stroke: var(--data); stroke-width: 1.5; background: transparent; box-shadow: inset 0 0 0 1.5px var(--data); }
 .gx-hit { fill: transparent; }
 g.gx-on .gx-hit { fill: var(--row-hover); opacity: .5; }
 .gx-net { fill: none; stroke: var(--ink-2); stroke-width: 1.6; stroke-linejoin: round; }
@@ -99,8 +90,8 @@ g.gx-on .gx-lane { fill: color-mix(in srgb, var(--ember-500) 40%, var(--surface-
 .gx-chain .src-logo { flex: none; }
 .gx-cn { font-size: var(--fs-12); color: var(--ink-2); }
 .gx-arr { color: var(--faint); }
-.gx-rk-bar { position: relative; height: 10px; border-radius: 5px; background: var(--surface-3); }
-.gx-rk-bar b { position: absolute; inset: 0 auto 0 0; border-radius: 5px; background: var(--grad-h); }
+.gx-rk-bar { position: relative; height: 8px; border-radius: var(--bar-r); background: var(--data-track); }
+.gx-rk-bar b { position: absolute; inset: 0 auto 0 0; border-radius: var(--bar-r); background: var(--data); }
 .gx-rk-bar i { position: absolute; top: -3px; bottom: -3px; width: 2px; background: var(--ink-2); }
 .gx-rk-v { font-size: var(--fs-13); font-weight: 600; text-align: right; min-width: 56px; }
 
@@ -109,8 +100,8 @@ g.gx-on .gx-lane { fill: color-mix(in srgb, var(--ember-500) 40%, var(--surface-
 .gx-mt { display: grid; grid-template-columns: 120px minmax(0, 1fr) auto; align-items: center; gap: var(--sp-3); min-height: 36px; padding: 2px 6px; border-radius: 8px; outline: none; font-size: var(--fs-13); }
 .gx-mt:focus-visible { box-shadow: var(--focus); }
 .gx-mt-l { display: flex; align-items: center; gap: 6px; }
-.gx-mt-bar { position: relative; height: 12px; border-radius: 6px; background: var(--surface-3); }
-.gx-mt-bar b { position: absolute; inset: 0 auto 0 0; border-radius: 6px; background: var(--grad-h); }
+.gx-mt-bar { position: relative; height: 8px; border-radius: var(--bar-r); background: var(--data-track); }
+.gx-mt-bar b { position: absolute; inset: 0 auto 0 0; border-radius: var(--bar-r); background: var(--data); }
 .gx-mt-bar i { position: absolute; top: -4px; bottom: -4px; width: 2px; background: var(--ink); }
 .gx-mt-v { font-weight: 600; text-align: right; }
 .gx-mt-v small { font-weight: 400; color: var(--muted); font-size: var(--fs-12); }
@@ -125,7 +116,7 @@ g.gx-on .gx-lane { fill: color-mix(in srgb, var(--ember-500) 40%, var(--surface-
 .gx-cd.sale { box-shadow: inset 0 0 0 1.5px var(--ember-500); }
 .gx-cd:focus-visible { box-shadow: var(--focus); }
 .gx-cd small { position: absolute; top: 4px; left: 6px; font-size: var(--fs-11); color: var(--muted); z-index: 1; }
-.gx-cd i { position: absolute; left: 30%; right: 30%; bottom: 0; border-radius: 3px 3px 0 0; background: var(--grad-bar); opacity: .85; }
+.gx-cd i { position: absolute; left: 30%; right: 30%; bottom: 0; border-radius: var(--bar-r) var(--bar-r) 0 0; background: var(--data); }
 .gx-cd em { position: absolute; top: 4px; right: 5px; font-size: 9px; font-style: normal; font-weight: 600; color: var(--brand-ink); z-index: 1; }
 
 /* light and dark panes */

@@ -70,7 +70,7 @@ await ok('by platform: an unread platform keeps its row with a plain note', () =
     credited: { meta: { value: null, state: 'error', stateNote: '{"model":"lastPlatformClick","window":{' }, google: M(300) } });
   const meta = t.rows.find(r => r.id === 'meta');
   assert.equal(meta.sales, null);
-  assert.equal(meta.note, 'Could not read credited sales right now.');
+  assert.equal(meta.note, 'Could not read sales right now.');
   assert.equal(t.remainder, 700, 'the store is still reached');
 });
 await ok('the state chip', () => {
@@ -100,7 +100,7 @@ await ok('by platform: Google spent but its credited read failed: no false all c
   assert.equal(rem.label, 'Not from an ad or not read');
   const line = addsUpLine(t, x => '$' + x);
   assert.equal(line.tone, 'warn');
-  assert.equal(line.text, "Does not add up by platform yet: Google credited sales not read, so $3000 of the store's $5000 is not split by platform.");
+  assert.equal(line.text, "Does not add up by platform yet: Google sales not read, so $3000 of the store's $5000 is not split by platform.");
   for (const st of ['pending', 'not_connected']) assert.equal(platformRows({ store: M(10), spend: M(5, { breakdown: { rows: [{ id: 'google', label: 'Google', value: 5, share: 1 }] } }), credited: { google: { value: null, state: st } } }).addsUp.sales, false, st);
 });
 await ok('by platform: spend id other is an Other paid row, never dropped', () => {
@@ -214,7 +214,7 @@ await ok('adds up: a platform whose credited read failed is never a false all cl
     credited: { meta: { value: null, state: 'error', stateNote: 'cut' }, google: M(2741.84) } });
   const line = addsUpLine(t, NT);
   assert.equal(line.tone, 'warn');
-  assert.equal(line.text, "Does not add up by platform yet: Meta credited sales not read, so $12,930 of the store's $15,672 is not split by platform.");
+  assert.equal(line.text, "Does not add up by platform yet: Meta sales not read, so $12,930 of the store's $15,672 is not split by platform.");
 });
 await ok('a sent report a few cents off its rows gets no Other paid row', () => {
   const f = fromFrozen({ totals: { sales: 39997, spend: 19992.03 }, channels: [{ id: 'meta', cur: { spend: 15629 } }, { id: 'google', cur: { spend: 4363 } }] });
@@ -231,13 +231,31 @@ await ok('the page prints numbers through the one number rule and hides not conn
   const css = fs.readFileSync(new URL('../pages/reports/styles.js', import.meta.url), 'utf8');
   assert.ok(!/rp-read-t[^}]*max-height/.test(css), 'Our read expands fully');
 });
-await ok('the cover line has day labels, 2 or 3 y ticks, a dashed previous period and a tooltip', () => {
-  const src = fs.readFileSync(new URL('../pages/reports/rpcharts.js', import.meta.url), 'utf8');
-  assert.ok(/export function salesLine/.test(src));
-  const body = src.slice(src.indexOf('export function salesLine'));
-  assert.ok(/axisTicks\(.*phone \? 2 : 3\)/.test(body), 'y ticks');
-  assert.ok(/rpc-ghost/.test(body) && /xLabels\(D, phone\)/.test(body) && /tip: i =>/.test(body));
+await ok('decisions: Store sales uses the Home bar component (grainChart), never a smoothed area line', () => {
+  const src = fs.readFileSync(new URL('../pages/reports/report.js', import.meta.url), 'utf8');
+  assert.ok(/grainChart\(\{ store: true, grain: 'day'/.test(src), 'the one Store sales chart by day');
+  assert.ok(!/salesLine|dayBars|merLine|rpcharts/.test(src), 'the local line and day charts are gone');
+  assert.ok(!/splitBar|sourceColor/.test(src), 'no platform-colored strip');
+  assert.ok(/kpiTile\(/.test(src) && /changeChip\(/.test(src), 'the shared tile and the meaning-colored chip');
+  assert.ok(!fs.existsSync(new URL('../pages/reports/rpcharts.js', import.meta.url)));
   assert.equal(axisTicks(3100, 3).length - 1 <= 3, true);
+});
+await ok('decisions: Month pace and Sales by channel are the kit components Home uses, one plan number', () => {
+  const src = fs.readFileSync(new URL('../pages/reports/report.js', import.meta.url), 'utf8');
+  assert.ok(/from '\.\.\/\.\.\/kit\/monthpace\.js'/.test(src) && /monthPaceRows\(/.test(src) && /monthPlan\(/.test(src));
+  assert.ok(/from '\.\.\/\.\.\/kit\/channels\.js'/.test(src) && /sourceRows\(/.test(src));
+  assert.ok(!/planToDate\(/.test(src), 'never a pro rata plan to date as the plan number');
+  assert.ok(/title: 'Month pace'/.test(src) && /title: 'Sales by channel'/.test(src));
+});
+await ok('decisions: Day by day is a table with in-cell bars, Under below goal, weeks on a monthly', async () => {
+  const { underGoal } = await import('../pages/reports/parts.js');
+  assert.equal(underGoal(2.0, 2.5), true);
+  assert.equal(underGoal(2.5, 2.5), false);
+  assert.equal(underGoal(null, 2.5), false);
+  const parts = fs.readFileSync(new URL('../pages/reports/parts.js', import.meta.url), 'utf8');
+  assert.ok(/cellBar\(/.test(parts) && /columnFormatter\(/.test(parts), 'kit in-cell bars, the whole-dollar column rule');
+  const src = fs.readFileSync(new URL('../pages/reports/report.js', import.meta.url), 'utf8');
+  assert.ok(/'Day by day' : 'Week by week'/.test(src));
 });
 
 await ok('a platform whose spend read failed is never a false Adds up; the tiles and the row name it', () => {

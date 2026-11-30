@@ -98,11 +98,11 @@ export const CSS = `
 .rpb-lb { position: absolute; white-space: nowrap; font-size: 11px; line-height: 14px; font-weight: 600; font-variant-numeric: tabular-nums; }
 .rpb-lb.go { color: var(--ch-goal); } .rpb-lb.be { color: var(--ch-be); }
 .rpb-tr { position: relative; height: 8px; border-radius: 4px; background: var(--surface-3); margin: 5px 0; }
-.rpb-fill { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 4px; background: var(--ember-500); }
+.rpb-fill { position: absolute; left: 0; top: 0; bottom: 0; border-radius: var(--bar-r); background: var(--data); }
 .rpb-end { position: absolute; top: 50%; width: 11px; height: 11px; margin: -5.5px 0 0 -5.5px; border-radius: 50%; background: var(--surface); box-shadow: inset 0 0 0 2.5px var(--ember-500); }
 .rpb-tk { position: absolute; top: -5px; bottom: -5px; width: 1.5px; margin-left: -0.75px; }
 .rpb-tk.go { background: var(--ch-goal); } .rpb-tk.be { background: var(--ch-be); }
-.rpb.under .rpb-fill { background: var(--muted); opacity: .55; }
+.rpb.under .rpb-fill { background: transparent; box-shadow: inset 0 0 0 1.5px var(--data); }
 .rpb.under .rpb-end { box-shadow: inset 0 0 0 2.5px var(--muted); }
 .rpb-ax { display: flex; justify-content: space-between; font-size: 11px; line-height: 14px; color: var(--muted); font-variant-numeric: tabular-nums; }
 .rp-pace-b .rpb { max-width: 460px; }
@@ -124,19 +124,19 @@ export const CSS = `
 .rpc-base { stroke: var(--line-strong); stroke-width: 1; }
 .rpc-ax { fill: var(--muted); font-size: 11px; font-family: var(--sans); font-variant-numeric: tabular-nums; }
 .rpc-ax.now { fill: var(--ink-2); font-weight: 600; }
-.rpc-bar { fill: var(--ember-600); }
-.rpc-bar.lit, .rpc-bar.on { fill: var(--ember-700); }
+.rpc-bar { fill: var(--data); }
+.rpc-bar.lit, .rpc-bar.on { fill: var(--data); }
 .rpc-step { fill: none; stroke: var(--ink-2); stroke-width: 1.5; }
 .rpc-ghost { fill: none; stroke: var(--ch-ghost); stroke-width: 1.5; stroke-dasharray: 3 3; }
 .rpc-mk circle { fill: var(--ink-2); }
 .rpc-mk.on circle { fill: var(--ember-700); }
-.rpc-line { fill: none; stroke: var(--ember-line); stroke-width: 2; stroke-linejoin: round; }
-.rpc-dot { fill: var(--surface); stroke: var(--ember-line); stroke-width: 1.6; }
-.rpc-dot.on { fill: var(--ember-line); }
+.rpc-line { fill: none; stroke: var(--data); stroke-width: 2; stroke-linejoin: round; }
+.rpc-dot { fill: var(--surface); stroke: var(--data); stroke-width: 1.6; }
+.rpc-dot.on { fill: var(--data); }
 .rpc-dot.sm { opacity: 0; }
 .rpc-dot.sm.on { opacity: 1; }
-.rpc-area { fill: var(--ember-line); opacity: .07; stroke: none; }
-.rpc-cap path { fill: none; stroke: var(--ember-line); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.rpc-area { fill: var(--data); opacity: .07; stroke: none; }
+.rpc-cap path { fill: none; stroke: var(--data); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .rpc-goal line { stroke: var(--ch-goal); stroke-width: 1.25; stroke-dasharray: 4 3; }
 .rpc-goal text { fill: var(--ch-goal); font-size: 11px; font-weight: 600; paint-order: stroke; stroke: var(--surface); stroke-width: 3px; }
 .rpc-tip { position: absolute; top: 4px; z-index: 5; min-width: 150px; transform: translateX(-50%); padding: 8px 10px; border-radius: 10px; background: var(--tip-bg); color: var(--tip-fg); box-shadow: var(--sh-3); pointer-events: none; opacity: 0; font-size: 11px; }
@@ -146,8 +146,8 @@ export const CSS = `
 .rpc-tip .t2 span { font-family: var(--sans); font-size: 11px; color: var(--tip-muted); font-weight: 400; }
 .rpc-tip .t3 { display: flex; justify-content: space-between; gap: 10px; color: var(--tip-muted); }
 .rpc-tip .t3 b { color: var(--tip-fg); font-weight: 500; font-variant-numeric: tabular-nums; }
-@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .rpc-bar.lit, :root:not([data-theme="light"]) .rpc-bar.on { fill: var(--ember-400); } }
-:root[data-theme="dark"] .rpc-bar.lit, :root[data-theme="dark"] .rpc-bar.on { fill: var(--ember-400); }
+
+
 .rp-lg { display: flex; flex-wrap: wrap; gap: 2px var(--sp-4); font-size: var(--fs-11); line-height: var(--lh-11); margin-bottom: var(--sp-2); }
 .rp-k.bar { width: 10px; height: 10px; border: 0; border-radius: 2px; background: var(--ember-600); }
 .rp-k.step { border-top: 1.5px solid var(--ink-2); }
@@ -278,5 +278,20 @@ export const CSS = `
   .rp-ads > * { flex: 0 0 72%; scroll-snap-align: start; }
   .rp-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .rp-ch li { grid-template-columns: 64px 18px minmax(0, 1fr); gap: var(--sp-2); }
+}
+
+/* decisions pass: the shared tile inside the cover, the Store sales bars, Day by
+   day tables (kit bar, tokens only: --data, --data-2, --data-cmp, --data-track) */
+.rp-tile .ht { flex: 1; }
+.rp-tile .ht-c .spk { height: 40px; }
+.rp-cv-bars { margin-top: var(--sp-4); min-width: 0; }
+.rp-cv-bars .rp-sub { margin: 0 0 var(--sp-2); }
+.rp-cv-bars .chwrap svg { width: 100%; height: auto; display: block; }
+.rp-dd .cbar { min-width: 88px; }
+.rp-mer.under { color: var(--warn); }
+.rp-mer small { font-size: var(--fs-11); font-weight: 600; }
+.rp-dd tbody th { color: var(--ink-2); }
+@media (max-width: 767px) {
+  .rp-dd .cbar { min-width: 64px; }
 }
 `;

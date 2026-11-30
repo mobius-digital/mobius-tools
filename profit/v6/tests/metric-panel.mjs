@@ -5,7 +5,11 @@ import { ok, done, useFixtures, NL } from './_fixtures.mjs';
 import { infoFor, isMetricKey, tabsFor, compareOptions, okCompare, goalText, bulletMax, comparisonRows, withThen, changeAddsUp, signedSum,
   flattenTo, orderStrip, daysToOrder, csvOf, readPanelQuery, writePanelQuery, labelIndexes, plainNote, gapRow, dateWithYear,
   gapSummary, roundTol, fmtSigned, ratioSeries, thinSample, holder, bulletScale, farFromGoal, goalHref, showNum, bucketKind, panelGrain, onDates,
-  partsMatch, grainRows, changesByBucket, ratioText, minusSign, winText, axisStep, barLabeler, nudgeMarks, boxesHit, failedPlatforms } from '../pages/metric/logic.js';
+  partsMatch, grainRows, changesByBucket, ratioText, minusSign, winText, axisStep, barLabeler, nudgeMarks, boxesHit, failedPlatforms, wholeOf, colText } from '../pages/metric/logic.js';
+import { readFileSync } from 'node:fs';
+import { pickerModels, ATTRIBUTION_NAMES, withModel } from '../sources.js';
+import { title } from '../defs.js';
+import { changeTone } from '../kit/tile.js';
 import { niceStep } from '../kit/ember.js';
 
 await ok('every store and attributed key the panel serves is known; others are not', () => {
@@ -127,10 +131,10 @@ await ok('the gap row says what it is, its share, and warns over 2%; a negative 
   const g = gapRow([{ spend: 23, revenue: 0, purchases: 0 }], tot, ['spend', 'revenue', 'purchases']);
   const s = gapSummary(g, tot, { platform: 'Meta' });
   assert.equal(s.level, 'warn'); assert.equal(s.key, 'revenue');
-  assert.equal(s.text, 'Not matched $1,493 (100% of credited sales)');
+  assert.equal(s.text, 'Not matched $1,493 (100% of sales)');
   assert.ok(/ads now off/.test(s.why));
   const small = gapSummary({ spend: 0, revenue: 10, purchases: 0 }, { spend: 500, revenue: 1000, purchases: 20 });
-  assert.equal(small.level, 'small'); assert.equal(small.text, 'Not matched $10 (1% of credited sales)');
+  assert.equal(small.level, 'small'); assert.equal(small.text, 'Not matched $10 (1% of sales)');
   const neg = gapSummary({ spend: -40, revenue: 0, purchases: 0 }, { spend: 400, revenue: 900, purchases: 9 });
   assert.equal(neg.negative, true); assert.ok(neg.text.startsWith('Rows over the total \u2212$40'));
   assert.ok(!/ads now off/i.test(neg.why));
@@ -226,6 +230,59 @@ await ok('mark names are nudged apart; a value label touching one is caught', ()
 await ok('a platform whose spend read failed makes the total Incomplete (Home rule)', () => {
   assert.deepEqual(failedPlatforms([{ id: 'meta', state: 'error' }, { id: 'google', state: 'ok' }]), ['Meta']);
   assert.deepEqual(failedPlatforms([{ id: 'meta', state: 'ok' }]), []);
+});
+
+/* ---------- the chart decisions applied to the panel (review.json section rules) ---------- */
+const SRC = readFileSync(new URL('../pages/metric/index.js', import.meta.url), 'utf8');
+const BARS = readFileSync(new URL('../pages/metric/bars.js', import.meta.url), 'utf8');
+const CSS = readFileSync(new URL('../pages/metric/styles.js', import.meta.url), 'utf8');
+await ok('rule 5: a money column with $1,000 or more prints whole dollars all the way down', () => {
+  assert.equal(wholeOf([12.5, 2775], 'money'), true);
+  assert.equal(wholeOf([12.5, 999.99], 'money'), false);
+  assert.equal(wholeOf([-1200, 3], 'money_precise'), true);
+  assert.equal(wholeOf([2.5, 4000], 'ratio'), false);
+  assert.equal(colText(676.4, 'money', { whole: true }), '$676');
+  assert.equal(colText(676.4, 'money', { whole: false }), '$676.40');
+  assert.equal(showNum(2775.4, 'money'), '$2,775');
+  assert.ok(/^\u2212\$12$/.test(fmtSigned(-12.4, 'money', { whole: true })));
+});
+await ok('rule 1: the panel uses the one name per metric, never the old ones', () => {
+  assert.equal(title('cac'), 'Cost per new customer');
+  for (const old of ['Cost per sale', "'Credited sales'", 'Running MER', 'running MER']) assert.ok(!SRC.includes(old), old);
+  assert.ok(SRC.includes("withModel('ROAS'") && SRC.includes("withModel('CPA'"), 'ROAS and CPA columns name their model');
+  assert.equal(withModel('CPA', 'tw_pixel', 'meta'), 'CPA, Last click');
+  assert.equal(withModel('ROAS', 'platform', 'meta'), 'ROAS, Meta');
+  assert.ok(SRC.includes("'Store MER so far'"));
+});
+await ok('rule 4: the panel picker lists the rule 4 names, platform rows only on their own page', () => {
+  assert.ok(SRC.includes('pickerModels(S.info.platform'));
+  assert.ok(!/modelsOn\(|modelsFor\(/.test(SRC));
+  const rows = pickerModels('meta', null);
+  assert.deepEqual(rows.map(r => r.label), ATTRIBUTION_NAMES);
+  assert.equal(rows.find(r => r.label === 'Meta').id, 'platform');
+  assert.equal(rows.find(r => r.label === 'Google').disabled, true);
+});
+await ok('rules 2 and 3: every bar is the kit bar; flat, compare gray behind, no red or green bars', () => {
+  assert.ok(BARS.includes("from '../../kit/bar.js'") && BARS.includes('columnMarkup('), 'day bars draw through the kit column');
+  assert.ok(!/linearGradient|url\(#\$\{id\}g\)|mx-out/.test(BARS), 'no gradient, no hollow outline for the compare');
+  assert.ok(/kind: under \? 'miss' : 'data'/.test(BARS), 'a missed goal is an outline');
+  assert.ok(SRC.includes('hbar({') && !SRC.includes("background: 'var(--good)'") && !SRC.includes("background: 'var(--bad)'"));
+  assert.ok(!/ember-500\);? *\}/.test(CSS.replace(/button\.mx-part[^\n]*/g, '')), 'no ember-500 bar fills left');
+  assert.ok(!/\.mx-gap[^\n]*var\(--(good|bad)\)/.test(CSS) && !/\.mx-wf[^\n]*var\(--bad\)/.test(CSS), 'bars are never red or green');
+  assert.ok(SRC.includes('changeChip({ key: m.key'), 'the header chip is the shared tile chip');
+  assert.equal(changeTone('cac', 0.1), 'bad'); assert.equal(changeTone('store_mer', -0.1), 'bad'); assert.equal(changeTone('ad_spend', 0.3), 'flat');
+});
+await ok('rule 7: no placeholder cards for reads that do not exist', () => {
+  assert.ok(!SRC.includes('notConnected('), 'not connected placeholders are hidden until wired');
+  for (const t of ['Sales by region', 'Order value spread', 'New customers by source', 'Age, gender, placement']) assert.ok(!SRC.includes(t), t);
+});
+
+await ok('Today by hour: Store MER one day draws Store sales, Ad spend and Store MER so far as three rows, each with its own scale', () => {
+  assert.ok(SRC.includes("m.key === 'store_mer' ? spendRow(d, c,"), 'an Ad spend row sits between the sales bars and Store MER so far');
+  assert.ok(/function spendRow[\s\S]*?mer: null/.test(SRC), 'the spend row is its own chart, never a second axis');
+  assert.ok(SRC.includes("bucketTick(i, 'hour')"), 'Store MER so far uses the same hour labels as the bars');
+  assert.ok(SRC.includes("m.key === 'ad_spend' ? (d.spendSource || d.source)"), 'the Ad spend hourly chip names the spend source, not the sales source');
+  assert.ok(!SRC.includes('stateLine('), 'the scope is said once, in the footer chip');
 });
 
 done('metric-panel');
