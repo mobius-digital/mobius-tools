@@ -53,6 +53,25 @@ export async function tiktokCampaigns(brand, win) {
   return envelope(r, (r.data && r.data.campaigns) || [], src('tiktok', 'TikTok Ads report'), win, 'TikTok campaigns');
 }
 
+/* ---------- the ad sheet's cards (chart decisions 2026-11-29): the reads live in metrics.js (adDays with every field,
+   ads with curve, adPlacements). Kept here under the page's old names and answer shapes. ---------- */
+import { adDays as mAdDays, ads as mAds, adPlacements } from '../../metrics.js';
+export { adPlacements };
+const modelForSend = send => (ATTRIBUTION_MODELS.find(x => x.send === send) || ATTRIBUTION_MODELS[0]).id;
+/** One ad's last 90 days: { days: [{ date, spend, impressions, reach, clicks, purchases, revenue, ctr, frequency,
+    pending }], state, stateNote, asOf }. send: the model's send value. */
+export async function adDaysAll(brand, adId, send = 'lastPlatformClick') {
+  const days = await mAdDays(brand, adId, null, { model: modelForSend(send) });
+  return { days: days.slice(), state: days.state || 'ok', stateNote: days.stateNote || null, asOf: days.asOf || null };
+}
+/** Every ad's watch curve in the window (metrics.ads curve): Map(id -> curve) and the video curves for the median. */
+export async function adCurves(brand, win, send = 'lastPlatformClick') {
+  const list = await mAds(brand, win, { model: modelForSend(send) });
+  const map = new Map();
+  list.forEach(a => { if (Array.isArray(a.curve)) map.set(String(a.id), a.curve); });
+  return { map, videos: [...map.values()], state: list.state || 'ok' };
+}
+
 /* Moved into metrics.js (2026-11-29): metaDaily (the Meta paid read by day: series with camps, sales campaign spend
    by day, prev, purchases compare) and adCreatives (thumbnails and copy). Kept here under the page's old names. */
 import { metaDaily, adCreatives } from '../../metrics.js';

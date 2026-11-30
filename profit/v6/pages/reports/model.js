@@ -108,7 +108,7 @@ export function platformRows({ store, spend, credited = {}, roas = {} } = {}) {
     if (c && c.state === 'not_connected' && !sp) continue;
     rows.push({ id, kind: 'platform', label: PNAME[id], spend: sp ? sp.value : null, spendShare: sp ? sp.share : null,
       sales: c ? c.value : null, roas: roas[id] ? roas[id].value : null, roasPrev: roas[id] && roas[id].compare ? roas[id].compare.value : null,
-      state: c ? c.state : 'pending', note: c && c.value == null ? plainNote(c.stateNote, 'credited sales') : null, source: sp ? sp.source : null, salesSource: c ? c.source : null });
+      state: c ? c.state : 'pending', note: c && c.value == null ? plainNote(c.stateNote, 'sales') : null, source: sp ? sp.source : null, salesSource: c ? c.source : null });
   }
   for (const sp of sRows) {
     if (PLAT.includes(sp.id)) continue;
@@ -130,7 +130,7 @@ export function platformRows({ store, spend, credited = {}, roas = {} } = {}) {
     if (gap >= 0.005) {
       remainder = gap;
       rows.push({ id: 'direct', kind: 'remainder', label: unread.length ? 'Not from an ad or not read' : 'Not from an ad', spend: null, spendShare: null, sales: gap, roas: null, roasPrev: null, state: 'ok',
-        note: unread.length ? `Email, SMS, direct, organic and ${unread.join(' and ')} credited sales (not read)` : 'Email, SMS, direct, organic and anything the model did not credit' });
+        note: unread.length ? `Email, SMS, direct, organic and ${unread.join(' and ')} sales (not read)` : 'Email, SMS, direct, organic and anything the model did not credit' });
     } else if (gap <= -0.005) overCredited = -gap;
   }
   const totalSpend = spend && spend.value != null ? spend.value : null;
@@ -156,7 +156,7 @@ export function addsUpLine(t, money) {
   if (t.overCredited != null) return { tone: 'warn', text: `This model credits some orders to more than one platform: rows reach ${money(t.salesSum)} against the store's ${store}. The bar is left out.` };
   if (t.unread.length) {
     const gap = t.remainder != null ? `, so ${money(t.remainder)} of the store's ${store} is not split by platform` : '';
-    return { tone: 'warn', text: `Does not add up by platform yet: ${t.unread.join(' and ')} credited sales not read${gap}.` };
+    return { tone: 'warn', text: `Does not add up by platform yet: ${t.unread.join(' and ')} sales not read${gap}.` };
   }
   if (t.spendGap && t.spendGap.length) return { tone: 'warn', text: `Does not add up yet: ${t.spendGap.join(' and ')} spend not read, so the ${spend} of ad spend leaves ${t.spendGap.length > 1 ? 'them' : 'it'} out.` };
   const salesOk = t.addsUp.sales === true || (t.total.sales != null && money(t.salesSum) === store);
@@ -220,10 +220,10 @@ export function fromFrozen(data, { sourceName = 'Report as sent' } = {}) {
       compareSeries: Array.isArray(data.previous_chart) ? data.previous_chart.filter(d => d && d.date).map(d => ({ date: d.date, value: nn(d.sales) })) : null }),
     spend: M(t.spend, 'money', pv && pv.spend, { series: series('spend'), breakdown: { rows: sRows } }),
     mer: M(t.mer, 'ratio', pv && pv.mer, { series: chart.map(d => ({ date: d.date, value: ratio(nn(d.sales), nn(d.spend)) })) }),
-    nc: M(t.new_orders, 'count', pv && pv.new_orders),
+    nc: M(t.new_orders, 'count', pv && pv.new_orders, chart.some(d => nn(d.new_orders) != null) ? { series: series('new_orders') } : {}),
     ncCost: M(t.ncpa, 'money', pv && pv.ncpa),
     avg: M(t.aov, 'money', pv && pv.aov),
-    ord: M(t.orders, 'count', pv && pv.orders, { breakdown: ret != null ? { rows: [{ id: 'returning', value: ret, share: nn(t.orders) ? ret / nn(t.orders) : null }] } : null }),
+    ord: M(t.orders, 'count', pv && pv.orders, { ...(chart.some(d => nn(d.orders) != null) ? { series: series('orders') } : {}), breakdown: ret != null ? { rows: [{ id: 'returning', value: ret, share: nn(t.orders) ? ret / nn(t.orders) : null }] } : null }),
     credited, roas,
     emailOwn: email && email.cur && nn(email.cur.revenue) != null ? { value: nn(email.cur.revenue), label: email.label || 'Email' } : null,
     pacing: data.pacing || null,

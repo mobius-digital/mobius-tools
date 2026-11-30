@@ -319,7 +319,7 @@ async function drawControls(ids, route) {
       const Src = await import('./sources.js');
       const plat = platformOf(route || parse(S.route));
       if (S.head.ownModel) { const p = h('span', { class: 'tpill locked', tabindex: '0' }, ic('lock'), Src.modelLabel(Src.DEFAULT_MODEL, plat)); tooltip(p, 'This page uses the brand’s model'); nodes.push(p); }
-      else nodes.push(attributionPicker({ value: Src.attribution(), models: Src.modelsOn(plat).map(m => ({ id: m.id, label: m.label, logo: m.logo, use: m.use })), onChange: id => Src.setAttribution(id) }));
+      else nodes.push(attributionPicker({ value: Src.attribution(), models: Src.pickerModels(plat, (S.session || {}).brand || null), onChange: id => Src.setAttribution(id) }));
       chip.push(Src.modelLabel(Src.attribution(), plat));
     }
   } catch (e) { /* the clock or the source registry is not there yet: no controls rather than a broken bar */ }
@@ -335,11 +335,11 @@ async function phoneControls() {
   const ids = S.ctlIds || [];
   const W = await import('./window.js'), Src = await import('./sources.js'), M = await import('./modes.js');
   const brand = (S.session || {}).brand || null;
-  const set = (box, items, cur, on) => swap(box, ...items.map(it => { const b = h('button', { type: 'button', 'aria-pressed': String(it.id === cur) }, it.label); b.addEventListener('click', () => { on(it.id); box.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', String(x === b))); }); return b; }));
+  const set = (box, items, cur, on) => swap(box, ...items.map(it => { const b = h('button', { type: 'button', 'aria-pressed': String(it.id === cur), disabled: it.disabled || null, title: it.disabled && it.note ? it.note : null }, it.label, it.disabled && it.note ? h('small', { class: 'muted' }, ' ' + it.note) : null); b.addEventListener('click', () => { on(it.id); box.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', String(x === b))); }); return b; }));
   const parts = [];
   if (ids.includes('range') && !S.head.ownPeriod) { const box = h('div', { class: 'chipset' }); set(box, W.PRESETS.filter(p => p.id !== 'custom'), W.choice().preset, id => W.setChoice({ preset: id })); parts.push(h('section', null, h('h4', null, 'Dates'), box)); }
   if (ids.includes('compare')) { const box = h('div', { class: 'chipset' }); set(box, [{ id: 'none', label: 'No compare' }, { id: 'previous', label: W.choice().preset === 'today' ? 'Same hours yesterday' : 'Previous period' }, { id: 'week', label: W.choice().preset === 'today' ? 'Same hours last week' : 'A week back' }, { id: 'year', label: 'Previous year' }], W.choice().compare, id => W.setChoice({ compare: id })); parts.push(h('section', null, h('h4', null, 'Compare'), box)); }
-  if (ids.includes('attribution') && !S.head.ownModel) { const box = h('div', { class: 'chipset' }); set(box, Src.modelsOn(platformOf(S.route)), Src.attribution(), id => Src.setAttribution(id)); parts.push(h('section', null, h('h4', null, 'Attribution'), box, h('p', { class: 'muted', style: { marginTop: '8px' } }, 'Changes credited sales, ROAS and cost per sale. Never spend, CPM, CTR or hook rate.'))); }
+  if (ids.includes('attribution') && !S.head.ownModel) { const box = h('div', { class: 'chipset' }); set(box, Src.pickerModels(platformOf(S.route), brand), Src.attribution(), id => Src.setAttribution(id)); parts.push(h('section', null, h('h4', null, 'Attribution'), box, h('p', { class: 'muted', style: { marginTop: '8px' } }, 'Changes Sales, ROAS and CPA. Never Ad spend, CPM, CTR or hook rate.'))); }
   { const box = h('div', { class: 'chipset' }); set(box, [{ id: 'data', label: 'Data only' }, { id: 'rules', label: 'Suggestions' }], M.modeFor(brand) === 'data' ? 'data' : 'rules', id => M.setMode(id)); parts.push(h('section', null, h('h4', null, 'Show'), box)); }
   const src = (S.head.sources || []).filter(x => x && x.id);
   if (src.length) parts.push(h('section', null, h('h4', null, 'Sources'), h('div', { class: 'more-list' }, src.map(x => h('div', { class: 'menu-i' }, svgNode(sourceLogo(x.id, 16)), h('span', null, x.name || x.id), h('small', null, x.asOf ? new Date(x.asOf).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }) : 'not read'))))));

@@ -72,9 +72,9 @@ await ok('the totals check catches a row that does not add up', () => {
   const bad = addsUp(rows, { spend: 25100 }, ['spend']);
   assert.equal(bad.ok, false); assert.deepEqual(bad.off, [{ key: 'spend', sum: 25000, total: 25100 }]);
 });
-await ok('chart scales: round steps, a color per source', () => {
+await ok('chart scales: round steps; sources are never told apart by bar color (rule 3)', () => {
   assert.equal(niceStep(430), 500); assert.equal(niceStep(180), 200); assert.equal(niceStep(2.2), 2.5);
-  assert.equal(sourceColor('meta'), 'var(--src-meta)'); assert.equal(sourceColor('klaviyo'), 'var(--src-email)'); assert.equal(sourceColor('pinterest'), 'var(--src-other)');
+  for (const id of ['meta', 'klaviyo', 'pinterest', 'google']) assert.equal(sourceColor(id), 'var(--data)', id);
 });
 
 /* ---------- batch 1b foundation ---------- */
@@ -109,7 +109,7 @@ await ok('the kit hero and the number component draw no cents part, no currency 
   assert.ok(/bigNumber\(/.test(hero));
   const css = (await import('node:fs')).readFileSync(new URL('../kit/kit.css', import.meta.url), 'utf8');
   assert.ok(!/\.hero-n \.ul \{ display: block/.test(css), 'no underline in dark');
-  assert.ok(/\.bn \.bn-x \{ font-size: \.7em/.test(css), 'the x is 70% size');
+  assert.ok(/.bn .bn-x { font-size: 1em/.test(css), 'the x is full size (rule 5)');
   assert.ok(!/\.bn-x[^}]*color: var\(--muted\)/.test(css), 'the x keeps the number color');
 });
 await ok('grain follows the range: hour, day, day/week, week/month', () => {

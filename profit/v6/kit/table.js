@@ -8,9 +8,10 @@ import { popover, select, lightbox } from './overlay.js';
 import { skeleton, empty, errorState } from './states.js';
 import { sourceLogo, sourceName } from '../icons.js';
 import { fmtValue, NONE } from '../fmt.js';
-import { numText } from './number.js';
+import { numText, wholeColumn, columnText } from './number.js';
 /* money cells follow the one number rule (kit/number.js): $1,000 and up no cents, under $1,000 cents */
-const cellText = (v, f, cur) => (f === 'text' ? String(v) : f === 'money' || f === 'money_precise' ? numText(v, f, { cur }) : fmtValue(v, f || 'count', { cur }));
+/* rule 5: a money column holding $1,000 or more is whole dollars on every row (whole comes from the render pass) */
+const cellText = (v, f, cur, whole = false) => (f === 'text' ? String(v) : f === 'money' || f === 'money_precise' ? columnText(v, f, { cur, whole }) : fmtValue(v, f || 'count', { cur }));
 import { settingNow, saveSetting } from '../data.js';
 import { listViews, saveView, deleteView } from './layout.js';
 
@@ -18,10 +19,12 @@ const logo = (id, size = 12) => id ? svgNode(sourceLogo(id, size)) : null;
 const get = (k, f) => { try { return settingNow(k, f); } catch { return f; } };
 const save = (k, v) => { try { saveSetting(k, v); } catch {} };
 
-/** attributionPicker({ value, models: [{ id, label, logo, use }], onChange }): logo plus model name. */
+/** attributionPicker({ value, models: [{ id, label, logo, use, disabled, note }], onChange }): logo plus model name.
+    Pass sources.js pickerModels(platform, brand) for the rule 4 names; a row with no read is disabled and its note
+    says why ("Not connected"). */
 export function attributionPicker({ value, models = [], onChange, size = 'md' } = {}) {
   return select({ value, label: 'Attribution', showLabel: false, size, onChange,
-    options: models.map(m => ({ value: m.id, label: m.label, logo: m.logo, note: m.use, disabled: m.disabled })) });
+    options: models.map(m => ({ value: m.id, label: m.label, logo: m.logo, note: m.disabled && m.note ? m.note : m.use, disabled: m.disabled })) });
 }
 
 /** columnChooser({ columns, shown, presets, onChange, tableId }): a toolbar button opening a two-pane popover.
@@ -89,6 +92,7 @@ export function dataTable(spec) {
   let customCols = !!get(`table:${id}:cols`, null) && !(spec.presets || []).some(p => JSON.stringify(p.columns) === JSON.stringify(shown));
   let sort = get(`table:${id}:sort`, null) || spec.sort || null;
   let rows = spec.rows || [];
+  let WHOLE = new Set();   /* money columns that print whole dollars this render (rule 5) */
   let compareOn = !!spec.compare;
   let state = spec.state || 'ready', stateOpts = {};
   const open = new Set(spec.open || []);
@@ -147,17 +151,18 @@ export function dataTable(spec) {
   const cellOf = (c, r, depth, item) => {
     const raw = c.value ? c.value(r) : r[c.id];
     let main;
-    if (c.cell) main = c.cell(r);
+    if (c.cell) main = c.cell(r, { whole: WHOLE.has(c.id), cur: spec.currency });
     else if (raw == null) main = '';
-    else main = cellText(raw, c.format || 'count', spec.currency);
+    else main = cellText(raw, c.format || 'count', spec.currency, WHOLE.has(c.id));
     if (c.orders && c.orders(r) && raw != null && spec.onOrders) {
       const b = h('button', { type: 'button', class: 'cell-link num', 'aria-label': `${typeof main === 'string' ? main : ''}, open the orders behind it` }, main);
       b.addEventListener('click', e => { e.stopPropagation(); spec.onOrders(r, c); });
       main = b;
     }
     const kids = [main];
-    /* the compare under a cell: labeled ("prev" or "last year"), in the column's format and the brand's currency */
-    if (compareOn && c.compare) { const cp = c.compare(r); if (cp) { const word = spec.compareWord || (cp.kind === 'year' ? 'last year' : 'prev'); kids.push(h('span', { class: 'cell-cmp' }, h('span', { class: 'num' }, cp.value == null ? '' : word + ' ' + fmtValue(cp.value, c.format || 'count', { cur: spec.currency, compact: (c.format || 'count') === 'money' })), delta(cp, { format: c.format }))); } }
+    /* the compare under a cell: labeled ("prev" or "last year"), in the column's format and the brand's currency, under
+       the same whole-dollar rule as the column (rule 5). A custom cell gets { whole, cur } as its second argument. */
+    if (compareOn && c.compare) { const cp = c.compare(r); if (cp) { const word = spec.compareWord || (cp.kind === 'year' ? 'last year' : 'prev'); kids.push(h('span', { class: 'cell-cmp' }, h('span', { class: 'num' }, cp.value == null ? '' : word + ' ' + cellText(cp.value, c.format || 'count', spec.currency, WHOLE.has(c.id))), delta(cp, { format: c.format }))); } }
     return kids;
   };
   const thumbBtn = r => {
@@ -190,6 +195,8 @@ export function dataTable(spec) {
       return th;
     })));
     const virtual = spec.virtual !== false && items.length > 200;
+    /* rule 5: which money columns hold $1,000 or more anywhere (every row and the total) */
+    WHOLE = new Set(vc.filter(c => wholeColumn([...items.map(it => (c.value ? c.value(it.r) : it.r[c.id])), spec.total ? (c.value ? c.value(spec.total) : spec.total[c.id]) : null], c.format || 'count')).map(c => c.id));
     const tb = h('tbody');
     let slice = items, padTop = 0, padBottom = 0;
     if (virtual) {
@@ -223,7 +230,7 @@ export function dataTable(spec) {
     if (padBottom) tb.append(h('tr', { class: 'vpad', 'aria-hidden': 'true' }, h('td', { colspan: vc.length, style: { height: padBottom + 'px' } })));
     const tfoot = spec.total ? h('tfoot', null, h('tr', null, vc.map((c, ci) => ci === 0
       ? h('th', { scope: 'row', class: 'stick' }, h('span', { class: 'cell-n' }, h('span', { class: 'tree-sp' }), spec.total.name || 'Total'))
-      : h('td', { class: (c.align === 'right' || (c.format && c.format !== 'text' && !c.cell)) ? 'r num' : '' }, (() => { const v = c.value ? c.value(spec.total) : spec.total[c.id]; return v == null ? '' : c.cell && c.totalCell !== false ? c.cell(spec.total) : cellText(v, c.format || 'count', spec.currency); })())))) : null;
+      : h('td', { class: (c.align === 'right' || (c.format && c.format !== 'text' && !c.cell)) ? 'r num' : '' }, (() => { const v = c.value ? c.value(spec.total) : spec.total[c.id]; return v == null ? '' : c.cell && c.totalCell !== false ? c.cell(spec.total, { whole: WHOLE.has(c.id), cur: spec.currency, total: true }) : cellText(v, c.format || 'count', spec.currency, WHOLE.has(c.id)); })())))) : null;
     const table = h('table', { class: 'tbl grid' + (dense ? ' dense' : ' roomy') + (compareOn ? ' cmp' : ''), role: 'grid', 'aria-label': spec.label || 'Table', 'aria-rowcount': String(items.length + 1) }, thead, tb, tfoot);
     const st = wrap.scrollTop, sl = wrap.scrollLeft;
     swap(wrap, table);

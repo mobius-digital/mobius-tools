@@ -1,22 +1,25 @@
-/* Ads > Meta: KPI strip, daily chart, the Ads Manager tree (campaign > ad set > ad) in the kit table with column
-   presets, saved views, the column picker, status tabs, search, group by (the kit breakdown control), the credit
-   picker (Triple Whale pixel, first click, last click, Meta's own), the health line, the changes, and the ad detail
-   in the side panel. Read only: no switch, budget or Undo control is drawn; they open in the live app. */
+/* Ads > Meta: the Meta tiles, "Spend and sales by day", "Campaigns" (the Ads Manager tree, campaign > ad set > ad, in
+   the kit table with column presets incl. "Meta vs pixel", saved views, the column picker, status tabs, search, group
+   by), the health line, the changes, and the ad detail in the side panel. Chart decisions 2026-11-29. The attribution
+   picker is the top bar's (rule 4 names); every Sales, ROAS and CPA column names its model. Read only: no switch,
+   budget or Undo control is drawn; they open in the live app. */
 
-import { h, ic, tooltip, segmented, swap, delta, numText, miniBullet, goalStatus, grainFor, grainLabel, grainToggle, grainChart, pointName, lastLoadedChart } from '../../kit.js';
+import { h, ic, tooltip, segmented, swap, delta, numText, miniBullet, goalStatus, grainFor, grainToggle, grainChart, pointName, lastLoadedChart, gateChart, trendKind } from '../../kit.js';
+import { hbar, BAR } from '../../kit/bar.js';
+import { wholeColumn, columnText } from '../../kit/number.js';
 import { block, dataTable, breakdownPicker, setQuery, crossNow, onQuery, openFromAddress, notConnected, shareButton, empty } from '../../kit.js';
-import { platformSpend, creditedSales, roas, cpa, adsTable, ads, changes, foldChanges } from '../../metrics.js';
+import { platformSpend, creditedSales, roas, cpa, adsTable, ads, changes, foldChanges, foldSame } from '../../metrics.js';
 import { callsFor } from '../../calls.js';
-import { setAttribution, modelLabel, modelOf } from '../../sources.js';
+import { modelLabel, modelOf, withModel } from '../../sources.js';
 import { fmtValue, relativeTime, NONE } from '../../fmt.js';
 import { windowFor, compareWindow, addDays } from '../../window.js';
-import { dailyChart, fitChart, tapToRead, goalWords } from './chart.js';
+import { dailyChart, fitChart, tapToRead } from './chart.js';
 import { metaPaidRow, adCreatives, metaPacing } from './reads.js';
 import { openAdPanel, openOrdersPanel } from './detail.js';
-import { kpiStrip, healthLine, syncedItem, shortNote, pageNow, setPage, fmtv, platformEmpty, pageCompare, hintAbove, treeFailed, dayHourChart } from './shared.js';
+import { tileRow, goalUnder, srcChip, healthLine, syncedItem, shortNote, pageNow, setPage, fmtv, platformEmpty, pageCompare, hintAbove, treeFailed, dayHourChart } from './shared.js';
 import { changeList } from './changes.js';
 import { META_PRESETS, presetById, deliveryOf, flattenAds, remainderRow, derive, withShares, roleOf, enoughData,
-  levelRows, levelCounts, LEVEL_WORD, reconcile, salesSpendDays, chartDays, compareFrom, trackingWords, phoneOrder, grainDays, hoursFromCum, zeroResult } from './model.js';
+  levelRows, levelCounts, LEVEL_WORD, reconcile, salesSpendDays, chartDays, compareFrom, trackingWords, phoneOrder, grainDays, hoursFromCum, zeroResult, tileSeries } from './model.js';
 
 let offQuery = null;
 const isPhone = () => typeof innerWidth !== 'undefined' && innerWidth < 768;
@@ -42,15 +45,6 @@ export async function loadMeta(ctx) {
   /* thumbnails and copy for the ads that spent most (the creative read), and for a one-day window the 7 days to
      it, so the chart still shows pace on Today or Yesterday */
   const adIds = flattenAds(tree.campaigns || []).sort((x, y) => (y.spend || 0) - (x.spend || 0)).slice(0, 200).map(a => a.id);
-  let trail = null;
-  const trailRead = async () => {
-    /* one day is drawn by hour now (dayHourChart), so the 7 days to it are no longer read */
-    if (win.days !== 1 || true) return null;
-    const w7 = windowFor(b, { preset: 'custom', from: addDays(win.to, -6), to: win.to });
-    const o7 = { compare: 'none', model, breakdown: false };
-    const [s7, c7, r7, p7] = await Promise.all([platformSpend(b, 'meta', w7, o7), creditedSales(b, 'meta', w7, o7), roas(b, 'meta', w7, { ...o7, goal: false }), metaPaidRow(b, w7, send).catch(() => null)]);
-    return { win: w7, spend: s7, sales: c7, ro: r7, paid: p7 };
-  };
   /* the chart's compare line: the same-length earlier period's credited sales by day, when the sales read did not
      already bring them (it does not when the paid read held the previous period) */
   const cmpRead = async () => {
@@ -61,25 +55,31 @@ export async function loadMeta(ctx) {
     return c && c.state !== 'error' && (c.series || []).length ? c.series : null;
   };
   let creatives, hours = null, cmpSeries = null;
-  [creatives, trail, hours, cmpSeries] = await Promise.all([adCreatives(adIds).catch(() => new Map()), trailRead().catch(() => null),
+  [creatives, hours, cmpSeries] = await Promise.all([adCreatives(adIds).catch(() => new Map()),
     win.days === 1 && win.partial ? metaPacing(b).catch(() => null) : null, cmpRead().catch(() => null)]);
-  return { spend, sales, ro, cp, tree, adList, ch, calls, model, noTw, paid, creatives, trail, hours, cmpSeries: (sales.compareSeries && sales.compareSeries.length ? sales.compareSeries : cmpSeries) };
+  return { spend, sales, ro, cp, tree, adList, ch, calls, model, noTw, paid, creatives, hours, cmpSeries: (sales.compareSeries && sales.compareSeries.length ? sales.compareSeries : cmpSeries) };
 }
 
 /* ---------- columns ---------- */
 /* the compare under a cell: the previous value in the column's own format and the brand currency, labeled, and the
    change (the kit's compare line prints compact money with no label; open item to fix it in the kit) */
-function cmpLine(cp, format, cur, word) {
+function cmpLine(cp, format, cur, word, whole = false) {
   if (!cp) return null;
-  return h('span', { class: 'cell-cmp' }, h('span', { class: 'num' }, cp.value == null ? '' : word + ' ' + fmtv(cp.value, format, cur)), delta(cp, { format }));
+  /* rule 5: the compare under a whole-dollar column is whole dollars too */
+  const prev = cp.value == null ? '' : whole && /^money/.test(format) ? columnText(cp.value, format, { cur, whole: true }) : fmtv(cp.value, format, cur);
+  return h('span', { class: 'cell-cmp' }, h('span', { class: 'num' }, cp.value == null ? '' : word + ' ' + prev), delta(cp, { format }));
 }
 function columns(d, cur, goal, goalCost, callMap, cmpWord) {
   const rem = r => r.level === 'remainder';
-  const withCmp = (main, r, key, format) => (cmpWord && r.compare && r.compare[key] ? h('span', { class: 'c-cmpw' }, main, cmpLine(r.compare[key], format, cur, cmpWord)) : main);
+  /* rule 5: a money column holding $1,000 or more anywhere (every level and the total) prints whole dollars on every row */
+  const W = d.whole || {};
+  const money = (v, format, id) => columnText(v, format, { cur, whole: !!W[id] });
+  const withCmp = (main, r, key, format) => (cmpWord && r.compare && r.compare[key] ? h('span', { class: 'c-cmpw' }, main, cmpLine(r.compare[key], format, cur, cmpWord, !!W[key])) : main);
   const num = (id, label, format, extra = {}) => ({ id, label, format, align: 'right', ...extra,
     value: r => (rem(r) ? null : r[id]),
-    cell: r => (r[id] == null ? (rem(r) ? '' : h('span', { class: 'c-dash' }, NONE)) : fmtv(r[id], format, cur)) });
-  const share = r => (r.share != null && r.level !== 'campaign' && r.level !== 'total' && !rem(r) ? h('span', { class: 'tr' }, h('i', { style: { width: Math.max(2, r.share * 100) + '%' } })) : null);
+    cell: r => (r[id] == null ? (rem(r) ? '' : h('span', { class: 'c-dash' }, NONE)) : money(r[id], format, id)) });
+  /* the share of spend under the number: the kit's one bar, the track = 100% of the parent's spend (a campaign: of all spend) */
+  const share = r => (r.share != null && r.level !== 'total' && !rem(r) ? hbar({ value: r.share, max: 1, height: BAR.cell }) : null);
   /* the table's goal read (the kit's miniBullet: goal tick, muted fill under goal) and the word, never color alone */
   const gbar = (v, g, lowerBetter) => (v == null || g == null ? null : miniBullet({ value: v, goal: g, better: lowerBetter ? 'down' : 'up', width: 44 }));
   const under = (v, g, lowerBetter) => (goalStatus(v, g, lowerBetter ? 'down' : 'up') === 'under' ? h('span', { class: 'c-under' }, lowerBetter ? 'over' : 'under') : null);
@@ -91,15 +91,15 @@ function columns(d, cur, goal, goalCost, callMap, cmpWord) {
   const cols = [
     { id: 'name', label: 'Name', pinned: true, format: 'text', width: isPhone() ? 168 : 300, value: r => r.name, cell: nameCell, totalCell: false },
     { id: 'delivery', label: 'Delivery', sortable: true, width: 92, value: r => deliveryOf(r.status), cell: r => { const dl = deliveryOf(r.status); return dl ? h('span', { class: 'c-tag' + (dl === 'Live' ? ' live' : '') }, h('i'), dl) : ''; } },
-    { id: 'budget', label: 'Budget', align: 'right', width: 96, value: r => (rem(r) ? null : r.budget), cell: r => (r.budget == null ? '' : h('span', { class: 'c-nm' }, fmtv(r.budget, 'money', cur), h('span', { class: 'c-sub' }, r.level === 'campaign' ? 'Campaign' : r.level === 'adset' ? 'Ad set' : ''))), source: 'meta', group: 'Meta delivery' },
+    { id: 'budget', label: 'Budget', align: 'right', width: 96, value: r => (rem(r) ? null : r.budget), cell: r => (r.budget == null ? '' : h('span', { class: 'c-nm' }, money(r.budget, 'money', 'budget'), h('span', { class: 'c-sub' }, r.level === 'campaign' ? 'Campaign' : r.level === 'adset' ? 'Ad set' : ''))), source: 'meta', group: 'Meta delivery' },
     { id: 'spend', label: 'Spend', format: 'money', align: 'right', width: 104, source: 'meta', defKey: 'meta_spend', value: r => (rem(r) ? null : r.spend),
-      cell: r => (r.spend == null ? '' : withCmp(h('span', { class: 'c-sp' }, h('span', null, fmtv(r.spend, 'money', cur)), share(r)), r, 'spend', 'money')) },
-    num('revenue', 'Credited sales', 'money', { source: d.resultsSource.id, group: 'Results', orders: r => !!r.ordersRoute }),
-    { id: 'roas', label: 'ROAS', format: 'ratio', align: 'right', width: 132, value: r => (rem(r) ? null : r.roasShown),
+      cell: r => (r.spend == null ? '' : withCmp(h('span', { class: 'c-sp' }, h('span', null, money(r.spend, 'money', 'spend')), share(r)), r, 'spend', 'money')) },
+    num('revenue', withModel('Sales', d.model, 'meta'), 'money', { source: d.resultsSource.id, group: 'Results', orders: r => !!r.ordersRoute }),
+    { id: 'roas', label: withModel('ROAS', d.model, 'meta'), format: 'ratio', align: 'right', width: 132, value: r => (rem(r) ? null : r.roasShown),
       cell: r => (r.lead ? h('span', { class: 'c-dash' }, 'Lead ads') : r.roasShown == null ? (rem(r) ? '' : h('span', { class: 'c-dash' }, NONE)) : h('span', { class: 'c-gb' }, gbar(r.roasShown, goal, false), h('span', null, numText(r.roasShown, 'ratio')), r.level === 'total' ? null : under(r.roasShown, goal, false))) },
-    { id: 'cpa', label: 'Cost per sale', format: 'money_precise', align: 'right', width: 112, value: r => (rem(r) ? null : r.cpaShown),
-      cell: r => (r.lead || r.cpaShown == null ? (rem(r) ? '' : h('span', { class: 'c-dash' }, NONE)) : withCmp(h('span', { class: 'c-gb' }, gbar(r.cpaShown, goalCost, true), h('span', null, numText(r.cpaShown, 'money', { cur })), r.level === 'total' ? null : under(r.cpaShown, goalCost, true)), r, 'cpa', 'money_precise')) },
-    { ...num('purchases', 'Purchases', 'count', { source: d.resultsSource.id, group: 'Results', orders: r => !!r.ordersRoute }),
+    { id: 'cpa', label: withModel('CPA', d.model, 'meta'), format: 'money_precise', align: 'right', width: 112, value: r => (rem(r) ? null : r.cpaShown),
+      cell: r => (r.lead || r.cpaShown == null ? (rem(r) ? '' : h('span', { class: 'c-dash' }, NONE)) : withCmp(h('span', { class: 'c-gb' }, gbar(r.cpaShown, goalCost, true), h('span', null, money(r.cpaShown, 'money', 'cpa')), r.level === 'total' ? null : under(r.cpaShown, goalCost, true)), r, 'cpa', 'money_precise')) },
+    { ...num('purchases', 'Orders', 'count', { source: d.resultsSource.id, group: 'Results', orders: r => !!r.ordersRoute }),
       cell: r => (r.purchases == null ? (rem(r) ? '' : h('span', { class: 'c-dash' }, NONE)) : withCmp(h('span', null, fmtv(r.purchases, 'count')), r, 'purchases', 'count')) },
     num('impressions', 'Impressions', 'count', { source: 'meta' }),
     num('clicks', 'Link clicks', 'count', { source: 'meta' }),
@@ -113,16 +113,21 @@ function columns(d, cur, goal, goalCost, callMap, cmpWord) {
     num('atcRate', 'Cart rate', 'pct', { group: 'Funnel' }),
     num('checkouts', 'Checkouts', 'count', { source: 'meta' }),
     num('checkoutRate', 'Checkout rate', 'pct', { group: 'Funnel' }),
-    num('buyRate', 'Purchase rate', 'pct', { group: 'Funnel' }),
+    num('buyRate', 'Order rate', 'pct', { group: 'Funnel' }),
     num('leads', 'Leads', 'count', { source: 'meta' }),
     num('cpl', 'Cost per lead', 'money_precise', { group: 'Leads' }),
-    num('platformPurchases', "Meta's purchases", 'count', { source: 'meta', group: 'Truth check' }),
-    num('platformRevenue', "Meta's sales", 'money', { source: 'meta', group: 'Truth check' }),
-    { id: 'purchaseGap', label: 'Gap, purchases', align: 'right', group: 'Truth check', value: r => (rem(r) ? null : r.purchaseGap), cell: r => (r.purchaseGap == null ? '' : 'Meta ' + numText(r.purchaseGap, 'ratio')) },
-    { id: 'revenueGap', label: 'Gap, sales', align: 'right', group: 'Truth check', value: r => (rem(r) ? null : r.revenueGap), cell: r => (r.revenueGap == null ? '' : 'Meta ' + numText(r.revenueGap, 'ratio')) },
-    num('firstClick', 'First click', 'money', { source: 'triple_whale', group: 'Triple Whale results' }),
-    { ...num('lastClick', 'Last click', 'money', { source: 'triple_whale', group: 'Triple Whale results' }) },
-    { id: 'role', label: 'Role', group: 'Triple Whale results', value: r => roleOf(r.firstClick, r.lastClick), cell: r => roleOf(r.firstClick, r.lastClick) || '' },
+    /* Meta vs pixel (rule 4, vendor neutral): Meta's own order count beside the pixel's; the gap is how many times
+       higher Meta is, 'No sales' when the pixel shows none */
+    num('platformPurchases', 'Orders (Meta)', 'count', { source: 'meta', group: 'Meta vs pixel' }),
+    { ...num('pixelPurchases', 'Orders (pixel)', 'count', { source: 'triple_whale', group: 'Meta vs pixel' }), value: r => (rem(r) || !d.pixel ? null : r.purchases),
+      cell: r => (!d.pixel || r.purchases == null ? '' : fmtv(r.purchases, 'count')) },
+    num('platformRevenue', 'Sales (Meta)', 'money', { source: 'meta', group: 'Meta vs pixel' }),
+    { id: 'purchaseGap', label: 'Gap', align: 'right', group: 'Meta vs pixel', def: 'Orders Meta claims over orders the pixel credits: 1.44x means Meta claims 44% more.', value: r => (rem(r) ? null : r.purchaseGap),
+      cell: r => (r.purchaseGap != null ? numText(r.purchaseGap, 'ratio') : !rem(r) && r.purchases === 0 && r.platformPurchases > 0 ? h('span', { class: 'c-dash' }, 'No sales') : '') },
+    { id: 'revenueGap', label: 'Gap, sales', align: 'right', group: 'Meta vs pixel', value: r => (rem(r) ? null : r.revenueGap), cell: r => (r.revenueGap == null ? '' : numText(r.revenueGap, 'ratio')) },
+    num('firstClick', 'Sales, First click', 'money', { source: 'triple_whale', group: 'By attribution model' }),
+    { ...num('lastClick', 'Sales, Last click', 'money', { source: 'triple_whale', group: 'By attribution model' }) },
+    { id: 'role', label: 'Role', group: 'By attribution model', value: r => roleOf(r.firstClick, r.lastClick), cell: r => roleOf(r.firstClick, r.lastClick) || '' },
     { ...num('age', 'Days live', 'count', { group: 'Creative' }), cell: r => (r.age == null ? '' : fmtValue(r.age, 'count')) },
     { id: 'enough', label: 'Enough data', group: 'Rules', value: r => (r.level === 'ad' ? enoughData({ spend: r.spend, days: r.age }, goalCost).words : null),
       cell: r => { if (r.level !== 'ad') return ''; const e = enoughData({ spend: r.spend, days: r.age }, goalCost); if (!e.words) return ''; return h('span', { class: 'c-pips', title: null }, h('i', { class: e.spendPip ? 'on' : '' }), h('i', { class: e.dayPip ? 'on' : '' }), e.words); } },
@@ -136,7 +141,7 @@ function columns(d, cur, goal, goalCost, callMap, cmpWord) {
 export function renderMeta(el, ctx, d) {
   const brand = ctx.brand, win = ctx.win, cur = brand.currency;
   if (d.notConnected) {
-    el.append(platformEmpty({ name: 'Meta', brandName: brand.name, holds: ['Spend, credited sales, ROAS and cost per sale', 'Campaigns, ad sets and ads with saved columns', 'The orders behind every result'] }));
+    el.append(platformEmpty({ name: 'Meta', brandName: brand.name, holds: ['Ad spend, sales, ROAS, orders and CPA', 'Campaigns, ad sets and ads with saved columns', 'The orders behind every result'] }));
     return;
   }
   const { spend, sales, ro, cp, tree } = d;
@@ -186,86 +191,95 @@ export function renderMeta(el, ctx, d) {
     { label: 'Account, payment and limit', value: 'not read yet', tone: 'unread' },
     { label: 'Rejected ads', value: 'not connected yet', tone: 'unread' },
     ...(failed ? [{ label: 'Campaign list', value: 'did not load', tone: 'bad', icon: 'alert' }] : []),
-    ...(() => { const tw = model.tw ? trackingWords(tree.total, 'Triple Whale') : null;
-      return tw ? [{ label: 'Tracking', value: tw.value }, { label: 'Conversions API share, dedup and match quality', value: 'not connected yet', tone: 'unread' }]
-        : [{ label: 'Tracking', value: model.tw ? 'no purchases to compare yet' : 'Meta’s own count in use', tone: 'unread' }]; })(),
+    ...(() => { const tw = model.tw ? trackingWords(tree.total) : null;
+      return tw ? [{ label: tw.label, value: tw.value }, { label: 'Conversions API share, dedup and match quality', value: 'not connected yet', tone: 'unread' }]
+        : [{ label: 'Meta vs pixel', value: model.tw ? 'no orders to compare yet' : 'Meta’s own count in use', tone: 'unread' }]; })(),
     ...(win.partial ? [{ label: 'Pace today', value: 'not read yet', tone: 'unread' }] : []),
     ...(brand.handsOff ? [{ label: 'Hands off', value: 'read only', tone: 'bad', icon: 'lock' }] : []),
     ...([spend, sales].filter(m => m.state === 'error').map(m => ({ label: m.source ? m.source.name + ' did not answer' : 'A read failed', value: shortNote(m.stateNote), tone: 'bad', icon: 'alert' }))),
   ]);
 
-  /* 2. KPI strip */
+  /* 2. the Meta tiles (chart decision "Meta"): section header 'Meta', subtitle = dates and model; five shared
+     tiles, Ad spend, Sales, ROAS, Orders, CPA, the goal under ROAS and CPA and dashed in their lines. The lines
+     follow the page grain; one day draws a line only where a read goes by the hour. */
   const t = tree.total || {};
-  const leadOn = t.leads > 0;
-  const vals = s => (s || []).map(p => p.value);
-  const pser = (d.paid && d.paid.series) || [];
-  const pvals = k => (pser.length > 1 ? pser.map(x => (x[k] == null ? null : +x[k])) : null);
-  const dates = sr => (sr || []).map(p => p.date);
-  const pdates = pser.length > 1 ? pser.map(x => x.date) : null;
-  const cells = [
-    { label: 'Spend', value: spend.value, format: 'money', src: 'meta', delta: pc.keep(spend.compare), spark: vals(spend.series), sparkLabels: dates(spend.series), big: true, def: 'Spend as Meta reports it, every campaign.' },
-    { label: 'Credited sales', value: sales.value, format: 'money', src: sales.source && sales.source.id, delta: pc.keep(sales.compare), spark: vals(sales.series), sparkLabels: dates(sales.series), big: true,
-      sub: t.platformRevenue > 0 && model.tw ? 'Meta says ' + fmtv(t.platformRevenue, 'money', cur) : null, def: 'Sales credited to Meta by ' + mName + '.' },
-    { label: 'ROAS', value: ro.value, format: 'ratio', delta: pc.keep(ro.compare), goal, goalText: goal == null ? null : goalWords(/\d/.test(goalName) ? goalName : goalName + ' ' + numText(goal, 'ratio'), goal), big: true, def: 'Credited sales over spend on sales campaigns. Lead ads are left out.' },
-    { label: 'Cost per sale', value: cp.value, format: 'money_precise', delta: pc.keep(cp.compare), goal: goalCost, goalLabel: 'Goal', lowerIsBetter: true, big: true, def: 'Sales campaign spend over credited purchases.' },
-    { label: 'Purchases', value: t.purchases ?? null, format: 'count', src: sales.source && sales.source.id, delta: purchCmp, spark: pvals('purchases'), sparkLabels: pdates },
-    ...(leadOn ? [{ label: 'Leads', value: t.leads, format: 'count', src: 'meta', sub: total && total.cpl != null ? fmtv(total.cpl, 'money_precise', cur) + ' per lead' : null }] : []),
-    { label: 'CPM', value: t.cpm ?? null, format: 'money_precise', src: 'meta', spark: pvals('cpm'), sparkLabels: pdates },
-    { label: 'CTR (link)', value: t.ctr ?? null, format: 'pct', src: 'meta', spark: pvals('ctr'), sparkLabels: pdates, def: 'Link clicks over impressions. CTR (outbound) is not connected yet, so this is link CTR.' },
-    { label: 'Frequency', value: t.frequency ?? null, format: 'freq', src: 'meta', def: 'Impressions per person reached.' },
-  ];
-  const note = [win.dates, pc.note || cmpWord, 'Results: ' + mName, spend.breakdown && spend.breakdown.rows.some(r => r.id === 'lead_ads') ? 'ROAS and cost per sale count sales campaigns only' : null].filter(Boolean).join(' · ');
-
-  /* 3. the chart: its grain follows the range (Cole fix 4). One day: Meta spend by hour (today; the pacing read) or,
-     on a closed day, the 7 days to it by day (Meta has no hourly read for a closed day). 2 to 31 days by day; 32 to
-     120 days Day / Week; 121+ Week / Month. The compare is the same-length earlier period at the same grain. */
   const leadSpend = !!(spend.breakdown && spend.breakdown.rows.some(r => r.id === 'lead_ads' && r.value > 0));
-  const goalLabel = goal == null ? null : goalWords(/\d/.test(goalName) ? goalName : goalName + ' ' + numText(goal, 'ratio'), goal);
+  /* one day (review.json "Tiles on one day" cut): a line only where a read goes by the hour, as on Home. Today the
+     Ad spend tile is Meta's own spend as a running total by hour; every other tile, and a closed day, has no line. */
+  const oneDay = win.days === 1;
+  const hourCum = oneDay && d.hours && d.hours.state === 'ok' && (d.hours.cum || []).length ? d.hours.cum.map(v => (v == null ? null : +v)) : null;
+  let ts, tKind;
+  if (oneDay) {
+    ts = { labels: hourCum ? hourCum.map((_, i) => (i === 0 ? '12 AM' : i < 12 ? i + ' AM' : i === 12 ? '12 PM' : (i - 12) + ' PM')) : [], spend: hourCum, sales: null, roas: null, orders: null, cpa: null };
+    tKind = 'hour';
+  } else {
+    const tPaid = (d.paid && d.paid.series) || [];
+    const tDays = chartDays({ spend: spend.series || [], sales: sales.series || [], salesSpend: salesSpendDays(tPaid, tree.campaigns || []), leadSpend });
+    const purch = new Map(tPaid.map(x => [x.date, x.purchases == null ? null : +x.purchases]));
+    tDays.forEach(x => { x.purchases = purch.has(x.date) ? purch.get(x.date) : null; });
+    const tGrain = (g0 => (g0 === 'hour' ? 'day' : g0))(grainFor({ from: win.from, to: win.to }, pageNow().grain).grain);
+    ts = tileSeries(tDays, tGrain, { from: win.from, to: win.to });
+    tKind = trendKind({ key: 'meta_spend', oneDay, grain: tGrain });
+  }
+  const resultSrcId = sales.source && sales.source.id;
+  const tiles = tileRow({ name: 'Meta', logo: 'meta', sub: win.dates + ', ' + mName, cur, cmpWord: pc.today ? null : cmpWord, labels: ts.labels, trendKind: tKind, caption: null,
+    tiles: [
+      { key: 'meta_spend', label: 'Ad spend', logo: 'meta', value: spend.value, format: 'money', compare: pc.keep(spend.compare), trend: ts.spend, state: spend.state === 'error' ? 'error' : 'ok' },
+      { key: 'meta_sales', label: 'Sales', logo: resultSrcId, value: sales.value, format: 'money', compare: pc.keep(sales.compare), trend: ts.sales, state: sales.state === 'error' ? 'error' : 'ok' },
+      { key: 'meta_roas', label: 'ROAS', value: ro.value, format: 'ratio', compare: pc.keep(ro.compare), trend: ts.roas, goal, goalText: ro.state === 'error' ? null : goalUnder(goal, 'ratio', cur) || 'No goal set', state: ro.state === 'error' ? 'error' : 'ok' },
+      { key: 'meta_orders', label: 'Orders', logo: resultSrcId, value: t.purchases ?? null, format: 'count', compare: purchCmp, trend: ts.orders, state: failed && t.purchases == null ? 'error' : 'ok' },
+      { key: 'meta_cpa', label: 'CPA', value: cp.value, format: 'money_precise', compare: pc.keep(cp.compare), trend: ts.cpa, goal: goalCost, goalText: cp.state === 'error' ? null : goalUnder(goalCost, 'money', cur) || 'No goal set', state: cp.state === 'error' ? 'error' : 'ok' },
+    ],
+    extra: leadSpend ? h('span', { class: 'ads-sec-n' }, 'ROAS and CPA count sales campaigns only') : null });
+
+  /* 3. "Spend and sales by day" (chart decision): one chart, spend bars and the sales line on one dollar axis, the
+     previous period the only muted series, a thin ROAS strip with the goal dashed. Grain follows the range. One
+     day is by hour: Meta's own spend by hour today, or the store's sales by hour on a closed day (Meta has no hourly
+     read for a closed day). Subtitle: dates and model only; the source is a chip. */
+  const goalLabel = goal == null ? null : 'Goal ' + numText(goal, 'ratio');
   const hoursOk = !!(win.days === 1 && d.hours && d.hours.state === 'ok' && d.hours.cum.length);
-  const one = null;
   const dayHrs = win.days === 1 && !hoursOk;
-  const chartSource = hoursOk ? 'Spend: Meta, brand time zone' : dayHrs ? 'Sales: the store · Spend: Meta' : 'Spend: Meta · Credited sales: ' + mName;
+  const chartSource = hoursOk ? 'Meta' : dayHrs ? 'Store, Meta' : model.tw ? 'Meta, pixel' : 'Meta';
   const chartBox = h('div', { class: 'ads-chart' });
   const chartActs = h('span', { class: 'ads-gt' });
-  let metaEl = null, chartRange = win.dates;
+  let metaEl = null, chartRange = win.dates + ', ' + mName;
+  const setRange = txt => { chartRange = txt; if (metaEl) metaEl.textContent = txt; };
+  /* the title follows the grain (one chart, never a by-day and a by-week copy) */
+  let chartTitle = 'Spend and sales by day';
+  const setTitle = t => { chartTitle = t; const el = metaEl && metaEl.closest('.eb') && metaEl.closest('.eb').querySelector('.eb-title'); if (el) el.textContent = t; };
   const drawChart = () => {
     if (hoursOk) {
       /* today: Meta's own spend by hour, the usual day (last 7 days) as the step line; bars by hour */
       const hrs = hoursFromCum(d.hours.cum), usual = hoursFromCum(d.hours.usual);
       while (hrs.length < 24) hrs.push(null);
       const now = hrs.reduce((a, v, i) => (v != null ? i : a), null);
-      const c = grainChart({ grain: 'hour', hours: hrs, lastWeek: usual.length ? usual : null, now, format: 'money', title: 'Meta spend by hour', dayLabel: 'Today', lastLabel: 'Usual day, last 7 days', width: isPhone() ? Math.max(300, innerWidth - 40) : 1000 });
-      chartRange = (d.hours.today ? pointName(d.hours.today) : win.dates) + ' · by hour';
-      swap(chartActs); swap(chartBox, tapToRead(c.el));
+      const c = grainChart({ grain: 'hour', hours: hrs, lastWeek: usual.length ? usual : null, now, format: 'money', title: 'Ad spend by hour', dayLabel: 'Today', lastLabel: 'Usual day, last 7 days', width: isPhone() ? Math.max(300, innerWidth - 40) : 1000 });
+      setRange(d.hours.today ? pointName(d.hours.today) : win.dates);
+      swap(chartActs, srcChip(chartSource)); swap(chartBox, tapToRead(c.el));
       return;
     }
     if (dayHrs) {
-      /* a closed single day (or today with no Meta pacing read): by hour, as on Home; Meta has no hourly spend for it */
-      const c = dayHourChart({ brand, date: win.to, platform: 'Meta', spend: spend.value, cur, onRange: t => { chartRange = t; if (metaEl) metaEl.textContent = t + ' · ' + chartSource; } });
-      chartRange = c.range; swap(chartActs); swap(chartBox, c.el);
+      const c = dayHourChart({ brand, date: win.to, platform: 'Meta', spend: spend.value, cur, onRange: setRange });
+      setRange(c.range); swap(chartActs, srcChip(chartSource)); swap(chartBox, c.el);
       return;
     }
-    const cs = one || { spend, sales, ro, paid: d.paid, win };
-    const salesSpend = salesSpendDays((cs.paid && cs.paid.series) || [], tree.campaigns || []);
-    let days = chartDays({ spend: cs.spend.series || [], sales: cs.sales.series || [], roas: cs.ro.series || [], salesSpend, compare: one ? null : d.cmpSeries || null, leadSpend });
+    const salesSpend = salesSpendDays((d.paid && d.paid.series) || [], tree.campaigns || []);
+    let days = chartDays({ spend: spend.series || [], sales: sales.series || [], roas: ro.series || [], salesSpend, compare: d.cmpSeries || null, leadSpend });
     let chip = null;
-    /* nothing by day came back (a one-day window whose 7 days did not load): draw the day that did load, named */
     if (days.length < 2 && spend.value != null && spend.state !== 'error') {
       if (!days.length) days = [{ date: win.to, spend: spend.value, salesSpend: leadSpend ? null : spend.value, sales: sales.value, roas: ro.value, compareSales: null }];
       const last = days[days.length - 1].date;
       if (last !== win.to) chip = h('span', { class: 'pill quiet ads-daychip' }, pointName(last));
     }
-    const g = grainFor({ from: cs.win.from, to: cs.win.to }, pageNow().grain);
+    const g = grainFor({ from: win.from, to: win.to }, pageNow().grain);
     const grain = g.grain === 'hour' ? 'day' : g.grain;
-    const rows = grainDays(days, grain, { from: cs.win.from, to: cs.win.to });
-    const needNote = leadSpend && goal != null ? (salesSpend ? 'Needed line counts sales campaigns only' : 'Needed line not drawn: lead ad spend by day is not in the read') : null;
+    const rows = grainDays(days, grain, { from: win.from, to: win.to });
+    setTitle('Spend and sales by ' + (grain === 'week' ? 'week' : grain === 'month' ? 'month' : 'day'));
     const noRows = !rows.length && spend.state === 'error';
-    swap(chartActs, noRows || days.length < 2 ? null : grainToggle({ info: g, onChange: v => { setPage({ grain: v === g.default ? null : v }); drawChart(); } }));
-    /* a closed single day has no Meta hourly read: the 7 days to it, named as such (open item: an hourly source) */
-    chartRange = noRows ? 'Finding the last day that loaded' : days.length < 2 ? pointName(days[0] ? days[0].date : win.to) + ' only' : (one ? '7 days to ' + pointName(win.to) : cs.win.dates) + ' · ' + grainLabel(grain);
-    if (metaEl) metaEl.textContent = chartRange + ' · ' + chartSource;
+    swap(chartActs, noRows || days.length < 2 ? null : grainToggle({ info: g, onChange: v => { setPage({ grain: v === g.default ? null : v }); drawChart(); } }), srcChip(chartSource));
+    setRange(noRows ? 'Finding the last day that loaded' : (days.length < 2 ? pointName(days[0] ? days[0].date : win.to) + ' only' : win.dates) + ', ' + mName);
     swap(chartBox, chip, rows.length
-      ? fitChart(width => dailyChart({ days: rows, grain, goal, width, goalLabel, partial: !!cs.win.partial, highlight: one ? rows.length - 1 : null, needNote, salesLabel: 'Credited sales', compareLabel: !one && cmpWord ? 'Credited sales, ' + cmpWord.replace('vs ', '') : null }), isPhone() ? Math.max(300, innerWidth - 40) : 1000)
+      ? fitChart(width => dailyChart({ days: rows, grain, goal, width, goalLabel, partial: !!win.partial, salesLabel: 'Sales', compareLabel: cmpWord ? 'Sales, ' + cmpWord.replace('vs ', '') : null, roasStrip: !leadSpend || !!salesSpend }), isPhone() ? Math.max(300, innerWidth - 40) : 1000)
       : spend.state === 'error' ? lastDay() : h('p', { class: 'muted' }, 'No Meta spend from ' + win.dates + '.'));
   };
   /* the window's read failed: the newest single day that does load, named by a chip (kit lastLoadedChart) */
@@ -278,19 +292,22 @@ export function renderMeta(el, ctx, d) {
         return s1.state === 'error' || s1.value == null ? null : { date: dt, spend: s1.value, salesSpend: leadSpend ? null : s1.value, sales: c1.value, roas: !leadSpend && c1.value != null && s1.value ? c1.value / s1.value : null, compareSales: null };
       },
       isEmpty: x => !x,
-      render: (x, dt) => { chartRange = 'Showing ' + pointName(dt) + ', the last day that loaded'; if (metaEl) metaEl.textContent = chartRange + ' · ' + chartSource;
-        return fitChart(width => dailyChart({ days: [x], goal, width, goalLabel, salesLabel: 'Credited sales' }), isPhone() ? Math.max(300, innerWidth - 40) : 1000); } });
+      render: (x, dt) => { setRange('Showing ' + pointName(dt) + ', the last day that loaded, ' + mName);
+        return fitChart(width => dailyChart({ days: [x], goal, width, goalLabel, salesLabel: 'Sales' }), isPhone() ? Math.max(300, innerWidth - 40) : 1000); } });
   }
   drawChart();
-  const chartBlock = block({ title: hoursOk ? 'Meta spend by hour' : dayHrs ? 'Store sales by hour' : 'Spend and credited sales', range: chartRange, source: chartSource, brand: brand.name, actions: [chartActs] }, chartBox);
-  metaEl = chartBlock.querySelector('.eb-meta');
+  const chartBlock = gateChart('ads-spend-and-sales-by-day', () => block({ title: hoursOk ? 'Ad spend by hour' : dayHrs ? 'Store sales by hour' : chartTitle, range: chartRange, brand: brand.name, actions: [chartActs] }, chartBox));
+  metaEl = chartBlock && chartBlock.querySelector('.eb-meta');
+  if (metaEl) metaEl.textContent = chartRange;
 
   /* 4. tree */
   const st = pageNow();
   let preset = presetById(st.preset || 'performance');
   let status = st.status, q = st.q;
   const groupOf = () => { const by = crossNow({ by: 'campaign' }).by; return by === 'ad' ? 'ad' : by === 'adset' ? 'adset' : 'campaign'; };
-  const cols = columns({ resultsSource: resultsSrc }, cur, goal, goalCost, callMap, tableCmp ? cmpShort : null);
+  const allRows = [...baseRows, ...baseRows.flatMap(c => c.children || []), ...flattenAds(baseRows), ...(total ? [total] : [])];
+  const whole = Object.fromEntries(['budget', 'spend', 'revenue', 'platformRevenue', 'firstClick', 'lastClick', 'cpa', 'cpm', 'cpc', 'cpl'].map(k => [k, wholeColumn(allRows.map(r => (k === 'cpa' ? r.cpaShown : r[k])), 'money')]));
+  const cols = columns({ resultsSource: resultsSrc, model: d.model, pixel: !!model.tw, whole }, cur, goal, goalCost, callMap, tableCmp ? cmpShort : null);
   const colsFor = p => (isPhone() ? phoneOrder(p.columns) : p.columns);
   /* one walk for the rows and the tab counts: the count on a tab is the number of rows under it */
   const rowsNow = () => {
@@ -333,13 +350,8 @@ export function renderMeta(el, ctx, d) {
     swap(statusBox, seg, h('span', { class: 'ads-lvl' }, w[1]));
   };
   const search = h('input', { class: 'ads-search', type: 'search', placeholder: 'Search name or card number', 'aria-label': 'Search name or card number', value: q, autocomplete: 'off' });
-  const CREDIT = [{ id: 'tw_pixel', label: 'Pixel' }, { id: 'tw_first', label: 'First click' }, { id: 'tw_last', label: 'Last click' }, { id: 'platform', label: 'Meta' }];
-  const curModel = CREDIT.some(c => c.id === d.model) ? d.model : 'tw_pixel';
-  const credit = segmented(CREDIT, curModel, v => setAttribution(v), { label: 'Credit by', size: 'sm' });
-  if (d.noTw) { credit.querySelectorAll('button').forEach(b => { if (b.dataset.id !== 'platform') { b.disabled = true; b.title = NO_TW; } }); tooltip(credit, NO_TW); }
-  /* phones: the same choice as a compact select in the toolbar row */
-  const creditSel = h('select', { class: 'ads-credit-sel', 'aria-label': 'Credit by' }, CREDIT.map(c => h('option', { value: c.id, selected: c.id === curModel, disabled: !!(d.noTw && c.id !== 'platform') }, 'Credit: ' + c.label)));
-  creditSel.addEventListener('change', () => setAttribution(creditSel.value));
+  /* the attribution picker lives in the top bar (rule 4 names, sources.js pickerModels); the table's own copy with
+     the old names ('Pixel', 'Last click' for any channel) is gone, and every Sales, ROAS and CPA column names it */
   const foot = h('div', { class: 'ads-foot' });
   const drawFoot = () => {
     if (failed) { swap(foot, h('span', null, 'Spend in the tiles: Meta. The campaign list is a separate read; it did not answer, so no rows are shown.')); return; }
@@ -348,9 +360,9 @@ export function renderMeta(el, ctx, d) {
     const line = !rc ? h('span', null, 'Filtered: the total row is the whole account')
       : rc.state === 'ok' ? h('span', { class: 'ok' }, ic('check'), 'Rows add up to the total')
       : h('span', { class: rc.state === 'warn' ? 'warn' : '' }, rc.state === 'warn' ? ic('alert') : null,
-        fmtv(rc.rem.spend, 'money', cur) + ' spend and ' + fmtv(rc.rem.revenue, 'money', cur) + ' sales are in ads now off or not matched' + (rc.state === 'warn' && rc.share != null ? ' (' + fmtValue(rc.share, 'pct') + ' of spend)' : ''));
+        columnText(rc.rem.spend, 'money', { cur, whole: whole.spend }) + ' spend and ' + columnText(rc.rem.revenue, 'money', { cur, whole: whole.revenue }) + ' sales are in ads now off or not matched' + (rc.state === 'warn' && rc.share != null ? ' (' + fmtValue(rc.share, 'pct') + ' of spend)' : ''));
     swap(foot, line, rc && rc.state !== 'ok' ? h('span', null, 'The muted last row holds them, so the table still meets the total.') : null,
-      h('span', null, 'Spend and delivery: Meta. Results: ' + mName + '. Status and budgets as Meta held them at the read.'));
+      h('span', null, 'Spend and delivery: Meta. Sales, orders, ROAS and CPA: ' + mName + '. Status and budgets as Meta held them at the read.'));
   };
   const treeEl = { set: null };
   const redraw = () => { lastBy = groupOf(); table.update(rowsNow()); drawStatus(); drawFoot(); if (treeEl.set) treeEl.set(groupOf()); };
@@ -358,32 +370,35 @@ export function renderMeta(el, ctx, d) {
   search.addEventListener('input', () => { clearTimeout(st0); st0 = setTimeout(() => { q = search.value.trim(); setPage({ q }); redraw(); }, 160); });
   const groupCtl = breakdownPicker({ value: groupOf(), options: ['campaign', 'adset', 'ad'], label: 'Rows', onChange: by => { setQuery({ by: by === 'none' ? null : by }); redraw(); } });
   const tools = table.el.querySelector('.tbl-tools');
-  if (tools) { const sp = tools.querySelector('.sp'); tools.prepend(statusBox, search); if (sp) sp.after(h('span', { class: 'g-hl ads-credit' }, 'Credit by'), credit, creditSel, groupCtl); credit.classList.add('ads-credit'); }
+  if (tools) { const sp = tools.querySelector('.sp'); tools.prepend(statusBox, search); if (sp) sp.after(groupCtl); }
   drawStatus();
   drawFoot();
   hintAbove(table.el);
-  if (failed) table.setState('error', { title: 'Campaign list did not load', text: 'Meta spend for ' + win.dates + ' came back' + (spend.value != null ? ' (' + fmtv(spend.value, 'money', cur) + ')' : '') + ', but the campaigns, ad sets and ads did not. An empty list here does not mean an ad is off.' + (tree.stateNote ? ' ' + shortNote(tree.stateNote) + '.' : '') });
+  if (failed) table.setState('error', { title: 'Campaign list did not load', text: 'Meta spend for ' + win.dates + ' came back' + (spend.value != null ? ' (' + fmtv(spend.value, 'money', cur) + ')' : '') + ', but the campaigns, ad sets and ads did not. An empty list here does not mean an ad is off.' + (tree.stateNote ? ' ' + shortNote(tree.stateNote).replace(/^./, c => c.toUpperCase()) + '.' : '') });
   /* Rows changed from the address (Back, a pasted link): redraw the rows, not the page */
   let lastBy = groupOf();
   if (offQuery) offQuery();
   offQuery = onQuery(() => { const g = groupOf(); if (g !== lastBy && table.el.isConnected) { lastBy = g; redraw(); } });
-  const treeBlock = block({ title: 'Campaigns, ad sets and ads', range: win.dates, source: 'Spend: Meta · Results: ' + mName, brand: brand.name, flush: true, cls: 'ads-tree',
-    actions: callMap ? [h('span', { class: 'c-chip' }, (d.calls.calls || []).length + ' suggestions')] : [] }, presetTabs, pdesc, table.el, foot);
+  /* "Campaigns" (chart decision, keep): the goal printed once in the subtitle, every result column names its model */
+  const goalLine = [goal != null ? 'ROAS goal ' + numText(goal, 'ratio') : null, goalCost != null ? 'CPA goal ' + numText(goalCost, 'money', { cur }) : null].filter(Boolean).join(', ');
+  const treeBlock = block({ title: 'Campaigns', range: [win.dates, mName, goalLine].filter(Boolean).join(', '), brand: brand.name, flush: true, cls: 'ads-tree',
+    actions: [callMap ? h('span', { class: 'c-chip' }, (d.calls.calls || []).length + ' suggestions') : null, srcChip(model.tw ? 'Meta, pixel' : 'Meta')].filter(Boolean) }, presetTabs, pdesc, table.el, foot);
   treeEl.set = g => { treeBlock.dataset.rows = g; };
   treeEl.set(groupOf());
 
   /* 5. changes */
-  /* echoes folded the way Home folds them (metrics.foldChanges): one change per object within 2 minutes, no status echoes */
+  /* echoes folded the way Home folds them (metrics.foldChanges + foldSame): one change per object within 2 minutes, no
+     status echoes, and the tool's echo or 'Relaunched' line of the same change within 5 minutes */
   /* team and app actions by default; Meta's own events ("Ad delivered", "Account billed") behind the toggle */
-  const metaRows = d.ch && d.ch.rows ? foldChanges(d.ch.rows.filter(r => !/google|klaviyo|shopify|tiktok/i.test((r.category || '') + ' ' + (r.objectType || '')))).rows : null;
+  const metaRows = d.ch && d.ch.rows ? foldSame(foldChanges(d.ch.rows.filter(r => !/google|klaviyo|shopify|tiktok/i.test((r.category || '') + ' ' + (r.objectType || '')))).rows) : null;
   const chBody = !d.ch || d.ch.state === 'error' ? notConnected('The change log did not answer, so changes are not shown')
     : changeList({ rows: metaRows.map(r => ({ at: r.at, who: r.actor, what: r.summary || r.objectName || '', why: r.clientWhy || r.reason || null })), platform: 'Meta', tz: brand.tz, limit: 10, empty: 'No Meta changes from ' + win.dates + '.' });
   const allLink = h('a', { class: 'ads-more', href: '#/brand/' + encodeURIComponent(brand.slug) + '/changes/index' }, 'All changes', ic('chevron-right'));
-  const chBlock = block({ title: 'Changes on Meta', range: win.dates, source: 'Change log' + (d.ch && d.ch.asOf ? ', read ' + relativeTime(d.ch.asOf) : ''), brand: brand.name, actions: [allLink] }, chBody);
+  const chBlock = block({ title: 'Changes on Meta', range: win.dates, brand: brand.name, actions: [srcChip('Change log' + (d.ch && d.ch.asOf ? ', read ' + relativeTime(d.ch.asOf) : '')), allLink] }, chBody);
 
   const noTwLine = d.noTw ? h('p', { class: 'notconn' }, 'This brand has no Triple Whale, so sales are Meta’s own count.') : null;
   el.append(h('div', { class: 'ads' }, hl, noTwLine,
-    kpiStrip(cells, cur, note),
+    gateChart('ads-meta', () => tiles),
     chartBlock,
     treeBlock, chBlock));
 

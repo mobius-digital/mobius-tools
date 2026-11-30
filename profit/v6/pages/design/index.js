@@ -22,6 +22,8 @@ import { APP_NAME, AI_NAME } from '../../config.js';
 import * as D from './sample.js';
 import { emberSec, promoView, EMBER_CSS } from './ember.js';
 import { gallerySec, GALLERY_CSS } from './gallery.js';
+import { barsSec, BARS_CSS } from './bars.js';
+import { pickerModels } from '../../sources.js';
 
 const TODAY = '2026-11-28';
 const wait = (v, ms = 450) => new Promise(r => setTimeout(() => r(v), ms));
@@ -51,7 +53,7 @@ function bar(state, rerender) {
 }
 
 /* ---------- section frame ---------- */
-const SECTIONS = [['ember', 'Ember kit'], ['color', 'Color'], ['type', 'Type'], ['space', 'Spacing, radius, elevation'], ['motion', 'Motion'], ['icons', 'Icons and source logos'], ['controls', 'Buttons and controls'],
+const SECTIONS = [['bars', 'Bars, colors and the tile'], ['ember', 'Ember kit'], ['color', 'Color'], ['type', 'Type'], ['space', 'Spacing, radius, elevation'], ['motion', 'Motion'], ['icons', 'Icons and source logos'], ['controls', 'Buttons and controls'],
   ['metrics', 'Metric cards'], ['msheet', 'Metric sheet'], ['dates', 'Date picker and compare'], ['table', 'Data table'], ['ads', 'Ad cards'], ['charts', 'Charts'], ['overlays', 'Overlays'],
   ['states', 'States'], ['shell', 'Shell'], ['store', 'Composed: Store']];
 const code = t => h('code', { class: 'ds-code' }, t);
@@ -230,12 +232,8 @@ function datesSec() {
 
 /* ---------- 10. table ---------- */
 let MODEL = 'tw_pixel';
-const MODELS = [
-  { id: 'tw_pixel', label: 'Triple Whale pixel', logo: 'triple_whale', use: 'The default. Last ad clicked on that platform.' },
-  { id: 'tw_first', label: 'First click', logo: 'triple_whale', use: 'Which ads open the door.' },
-  { id: 'tw_last', label: 'Last click', logo: 'triple_whale', use: 'Which ads close, any channel.' },
-  { id: 'tw_linear', label: 'Linear', logo: 'triple_whale', use: 'Credit split across every click.' },
-  { id: 'platform', label: 'Meta', logo: 'meta', use: 'Meta’s own count, as Ads Manager shows it.' }];
+/* the rule 4 picker names (sources.js pickerModels), on the Meta page */
+const MODELS = pickerModels('meta', D.BRAND);
 const resSrc = () => MODEL === 'platform' ? 'meta' : 'triple_whale';
 const rev = r => MODEL === 'platform' ? r.platformRevenue : r.revenue;
 const pur = r => MODEL === 'platform' ? r.platformPurchases : r.purchases;
@@ -328,8 +326,7 @@ function chartsSec() {
       card({ title: 'Two series: sales and spend', note: 'Spend on its own axis, slate' }, lineChart({ series: D.SALES_SERIES, second: { series: D.SPEND_SERIES, name: 'Ad spend', format: 'money', ownAxis: true }, format: 'money', marks: D.MARKS, height: 200, name: 'Store sales' }), legend([{ label: 'Store sales', kind: 'brand' }, { label: 'Ad spend', kind: 'slate' }, { label: 'Chart marks: budget change, email send', color: 'var(--slate)' }]))),
     h('div', { class: 'ds-grid3' },
       card({ title: 'Sparkline' }, h('div', { class: 'ds-row' }, sparkline(D.SALES_SERIES, { width: 140, height: 32 }), sparkline(D.M.store_mer.series, { width: 140, height: 32, goal: 2.6 }), sparkline(D.SPEND_SERIES, { width: 140, height: 32, tone: 'slate' }))),
-      card({ title: 'Share bar', note: 'stackedBar' }, stackedBar({ rows: D.CHANNELS.map(c => ({ label: c.name, value: c.spend, color: c.id === 'meta' ? null : c.id === 'google' ? 'var(--c-google)' : c.id === 'tiktok' ? 'var(--ink-2)' : 'var(--faint)' })), height: 12, label: 'Ad spend by channel' }),
-        legend([{ label: 'Meta $19,800', kind: 'brand' }, { label: 'Google $4,800', color: 'var(--c-google)' }, { label: 'Extra $400', color: 'var(--faint)' }])),
+      card({ title: 'Share bar', note: 'stackedBar: the one stack bar, parts named by logo and name' }, stackedBar({ rows: D.CHANNELS.map(c => ({ id: c.source === 'app' ? null : c.source, label: c.name, value: c.spend })), height: 12, label: 'Ad spend by channel', legend: true })),
       card({ title: 'Hero area', note: 'The hero card draws a 64px area with the goal dashed' }, metricCard(D.M.store_mer, { hero: true }))));
 }
 
@@ -387,7 +384,7 @@ function storeSec() {
     { id: 'name', label: 'Channel', pinned: true, format: 'text', cell: r => h('span', { class: 'cell-n' }, r.source && svgNode(sourceLogo(r.source, 14)), r.name), value: r => r.name, width: 200 },
     { id: 'spend', label: 'Spend', format: 'money', value: r => r.spend },
     { id: 'share', label: 'Share of spend', format: 'pct', value: r => r.share },
-    { id: 'revenue', label: 'Credited sales', format: 'money', source: 'triple_whale', value: r => r.revenue },
+    { id: 'revenue', label: 'Sales', format: 'money', source: 'triple_whale', value: r => r.revenue },
     { id: 'purchases', label: 'Sales', format: 'count', source: 'triple_whale', value: r => r.purchases },
     { id: 'roas', label: 'ROAS', format: 'ratio', source: 'triple_whale', value: r => r.roas },
     { id: 'cpa', label: 'CPA', format: 'money_precise', source: 'triple_whale', value: r => r.cpa }] });
@@ -480,7 +477,7 @@ const page = {
   controls: [],
   async load() { return null; },
   render(el) {
-    addStyles('ds-css', CSS + EMBER_CSS + GALLERY_CSS);
+    addStyles('ds-css', CSS + EMBER_CSS + GALLERY_CSS + BARS_CSS);
     const q = qs();
     if (q.get('promo') === '1') { if (q.get('theme')) applyTheme(q.get('theme')); swap(el, promoView()); return; }
     const state = { theme: q.get('theme') || (document.documentElement.dataset.theme) || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'), w: ['1024', '390'].includes(q.get('w')) && q.get('frame') !== '1' ? q.get('w') : '1440', reduced: q.get('motion') === 'reduced' || document.documentElement.dataset.motion === 'reduced' };
@@ -492,7 +489,7 @@ const page = {
         swap(host, h('div', { class: 'ds-frame' }, h('iframe', { title: 'Design sheet at ' + state.w + ' wide', src: location.pathname + '?' + p.toString() + location.hash, style: { width: state.w + 'px' } })));
         return;
       }
-      swap(host, emberSec(), gallerySec(), colorSec(), typeSec(), spaceSec(), motionSec(), iconsSec(), controlsSec(), metricsSec(), msheetSec(), datesSec(), tableSec(), adsSec(), chartsSec(), overlaysSec(), statesSec(), shellSec(), storeSec());
+      swap(host, barsSec(), emberSec(), gallerySec(), colorSec(), typeSec(), spaceSec(), motionSec(), iconsSec(), controlsSec(), metricsSec(), msheetSec(), datesSec(), tableSec(), adsSec(), chartsSec(), overlaysSec(), statesSec(), shellSec(), storeSec());
     };
     const barBox = h('div');
     const rerender = what => { if (what === 'width' || what === 'theme') draw(); swap(barBox, bar(state, rerender)); };

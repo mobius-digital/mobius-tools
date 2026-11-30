@@ -430,6 +430,17 @@ export async function adSpend(brand, win, opts = {}) {
     const addS = (date, v) => { if (date && okNum(v)) by.set(date, (by.get(date) || 0) + +v); };
     plats.forEach(m => (m.series || []).forEach(p => addS(p.date, p.value)));
     ((client.data && client.data.rows) || []).forEach(r => addS(r.date, r.ad_expense));
+    /* the non-platform rows the value holds (Amazon ads, Pinterest through the hub): by day when the hub's series
+       carries that id; a row with no daily numbers is named in seriesMissing, never spread over the days */
+    const hubDays = (allRow && Array.isArray(allRow.series)) ? allRow.series : [];
+    const others = rows.filter(r => !PLATFORMS.includes(r.id) && r.id !== 'extra');
+    const seriesMissing = [];
+    others.forEach(r => {
+      const daily = hubDays.filter(d => d && okNum(d[r.id]));
+      if (daily.length) daily.forEach(d => addS(d.date, d[r.id]));
+      else seriesMissing.push(r.label || r.id);
+    });
+    if (seriesMissing.length) f.seriesNote = seriesMissing.join(' and ') + ' spend has no daily numbers yet, so the days leave it out';
     if (by.size >= 1) f.series = [...by.keys()].sort().map(d => ({ date: d, value: r2(by.get(d)) }));
   }
   const kind = compareKind(opts), cw = kind && win.preset !== 'today' ? compareWindow(win, kind) : null;
@@ -567,7 +578,7 @@ async function platformRatio(kind, brand, platform, win, opts = {}) {
     const spendPart = { id: 'spend', label: PNAME[platform] + ' spend' + (salesOnly ? ', sales campaigns only' : ''), value: spendOf(row.cur), format: 'money',
       source: platform === 'meta' ? src('meta', salesOnly ? 'Sales campaigns only. Lead ads are left out.' : null) : src(platform, `${PNAME[platform]} Ads spend, read through Triple Whale`) };
     const credPart = kind === 'roas'
-      ? { id: 'credited', label: 'Credited sales', value: num(row.cur[m.revenue]), format: 'money', source: credit }
+      ? { id: 'credited', label: 'Sales', value: num(row.cur[m.revenue]), format: 'money', source: credit }
       : { id: 'purchases', label: 'Credited purchases', value: num(row.cur[m.purchases]), format: 'count', source: credit };
     f.breakdown = formula(kind === 'roas' ? [{ ...credPart, op: null }, { ...spendPart, op: '÷' }] : [{ ...spendPart, op: null }, { ...credPart, op: '÷' }], value);
   }
@@ -705,6 +716,7 @@ export async function ads(brand, win, opts = {}) {
       spend, impressions: num(a.impressions), clicks: num(a.clicks), ctr: num(a.ctr), cpm: num(a.cpm), cpc: num(a.cpc), frequency: num(a.frequency), hook: num(a.hook), hold: num(a.hold),
       atc: num(a.atc), checkouts: num(a.checkouts), purchases, revenue, roas: div(revenue, spend), cpa: div(spend, purchases),
       platformPurchases: num(a.platform_purchases), platformRevenue: num(a.platform_revenue), firstClickRevenue: num(a.fc_rev), lastClickRevenue: num(a.lc_rev),
+      curve: Array.isArray(a.curve) ? a.curve.map(num) : null,
       age: num(a.age), tags: { format: (a.tags && a.tags.format) || a.format || null, angle: a.angle || null, hook: (a.tags && a.tags.hook) || null, person: (a.tags && a.tags.person) || null,
         product: (a.tags && a.tags.product) || null, offer: (a.tags && a.tags.offer) || null },
       call: null, attribution: m.id, window: win, source: src('meta'), asOf,
@@ -734,14 +746,27 @@ export async function adCreatives(ids = []) {
   return out;
 }
 
-/** One ad day by day: [{ date, spend, revenue, purchases }]. */
+/** One ad day by day: [{ date, spend, impressions, reach, clicks, ctr, frequency, revenue, purchases, pending }] (the
+    last 90 days when win is null). The list carries state, stateNote and asOf, the way ads() does. */
 export async function adDays(brand, adId, win, opts = {}) {
   const b = full(brand);
   const m = modelFor(opts);
   const r = await load(`/api/hub/ad-days?act=${enc(b.id)}&ads=${enc(adId)}&model=${m.send}`, 'profit', { maxAge: 5 * 60e3, fresh: opts.fresh });
   const days = (r.data && r.data.days) || [];
   const w = win || null;
-  return days.filter(d => !w || (d.date >= w.from && d.date <= w.to)).map(d => ({ date: d.date, spend: num(d.spend), revenue: num(d.revenue), purchases: num(d.purchases), pending: !!d.attr_pending }));
+  const out = days.filter(d => !w || (d.date >= w.from && d.date <= w.to)).map(d => ({ date: d.date, spend: num(d.spend), impressions: num(d.impressions), reach: num(d.reach),
+    clicks: num(d.clicks), ctr: num(d.ctr), frequency: num(d.frequency), revenue: num(d.revenue), purchases: num(d.purchases), pending: !!d.attr_pending }));
+  Object.defineProperties(out, { state: { value: r.data ? 'ok' : 'error' }, stateNote: { value: r.error ? String(r.error.message || r.error) : null }, asOf: { value: r.asOf ? new Date(r.asOf).toISOString() : null } });
+  return out;
+}
+
+/** Meta's placement split for one ad in the window (account health /api/ad-breakdown, GET, cached a day there).
+    -> { rows: [{ key, spend, impressions, clicks, meta_purchases }], state, stateNote } */
+export async function adPlacements(adId, win) {
+  if (isSample()) return { rows: [], state: 'not_connected', stateNote: 'Placements are not in the sample world' };
+  const r = await load(`/api/ad-breakdown?ad=${enc(adId)}&from=${win.from}&to=${win.to}`, 'ah', { maxAge: 6 * 3600e3 });
+  const err = r.data && r.data.error;
+  return { rows: (r.data && r.data.placements) || [], state: r.data && !err ? 'ok' : 'error', stateNote: err ? String(err) : r.error ? String(r.error.message || r.error) : null };
 }
 
 /** The orders behind a number. OrdersQuery = { brandId, from, to, model, by, id }. */
@@ -794,11 +819,12 @@ export async function todayByHour(brand, o = {}) {
 export async function changes(brand, win) {
   const b = full(brand); win = winOf(b, win);
   const act = b === 'all' ? 'all' : b.id;
-  /* event_time is UTC and from/to are the brand's local dates: read a day wider each side, then keep the rows
+  /* event_time is UTC and from/to are the brand's local dates: read wider each side (to 14:00 UTC the next day covers
+     every zone west of UTC), then keep the rows
      whose local date is in the window. limit=2000; an answer that fills it is flagged capped. */
   const LIMIT = 2000;
   const tz = (b !== 'all' && b.tz) || DEFAULT_TZ;
-  const r = await load(`/api/activities?act=${enc(act)}&from=${addDays(win.from, -1)}&to=${addDays(win.to, 1)}T23:59:59&limit=${LIMIT}`, 'ah', { maxAge: 60e3 });
+  const r = await load(`/api/activities?act=${enc(act)}&from=${addDays(win.from, -1)}&to=${addDays(win.to, 1)}T14:00:00&limit=${LIMIT}`, 'ah', { maxAge: 60e3 });
   const got = (r.data && r.data.rows) || [];
   const raw = got.filter(a => { const d = localDate(tz, Date.parse(a.event_time)); return d >= win.from && d <= win.to; })
     .sort((p, q) => Date.parse(p.event_time) - Date.parse(q.event_time));
@@ -825,6 +851,62 @@ export async function changes(brand, win) {
   const cut = !!(r.data && (r.data._preview_cut || r.data.truncated || r.data.capped));
   return { rows: kept, capped: got.length >= LIMIT || cut, counts: { total: kept.length, folded: raw.length - kept.length, byCategory }, asOf: r.asOf ? new Date(r.asOf).toISOString() : null,
     source: src('meta'), state: r.data ? 'ok' : 'error', stateNote: r.error ? String(r.error.message || r.error) : null };
+}
+
+/** The two windows a change's 3-day result compares (review.json "Changes": "the result since the change"): the 3
+    whole days before the change day and the up to 3 whole days after it, ending yesterday at the latest. after is
+    null when no whole day has passed yet (`firstDay` names when it will). Pure. */
+export function changeWindows(changeDay, today) {
+  const before = { from: addDays(changeDay, -3), to: addDays(changeDay, -1) };
+  const from = addDays(changeDay, 1), last = addDays(today, -1);
+  const to = addDays(changeDay, 3) < last ? addDays(changeDay, 3) : last;
+  return { before, after: from <= to ? { from, to } : null, firstDay: from };
+}
+const daysIn = w => (w ? Math.round((Date.parse(w.to + 'T12:00:00Z') - Date.parse(w.from + 'T12:00:00Z')) / 864e5) + 1 : 0);
+
+/** The 3-day result of one change: { level, before, after, days, firstDay, model, state ('ok' | 'waiting' | 'none' | 'error'), stateNote }, each side
+    { spend, revenue, purchases, roas, cpa } for the changed ad, ad set or campaign (Meta; sales by the model in use).
+    An ad reads its own days (hub ad-days); an ad set or campaign reads the campaign tree a day at a time. Any other
+    object (the account, a pixel) has no result: state 'none'. GET only. */
+export async function changeResult(brand, change, opts = {}) {
+  const b = full(brand);
+  const m = modelFor(opts);
+  const tz = (b && b.tz) || DEFAULT_TZ;
+  const day = localDate(tz, Date.parse(change.at));
+  const w = changeWindows(day, localDate(tz));
+  const type = String(change.objectType || '').toLowerCase().replace(/[^a-z]/g, '');
+  const level = type === 'ad' ? 'ad' : type === 'adset' ? 'adset' : type === 'campaign' ? 'campaign' : null;
+  const base = { level, days: daysIn(w.after), firstDay: w.firstDay, model: m.id, before: null, after: null, windows: w };
+  if (!level || !change.objectId) return { ...base, state: 'none' };
+  if (!w.after) return { ...base, state: 'waiting' };
+  const side = (spend, revenue, purchases) => ({ spend, revenue, purchases, roas: div(revenue, spend), cpa: div(spend, purchases) });
+  if (level === 'ad') {
+    const days = await adDays(b, change.objectId, { from: w.before.from, to: (w.after || w.before).to }, opts);
+    if (days.state !== 'ok') return { ...base, state: 'error', stateNote: days.stateNote };
+    const sumW = win => { if (!win) return null; const d = days.filter(x => x.date >= win.from && x.date <= win.to);
+      return side(sum(d.map(x => x.spend)), sum(d.map(x => x.revenue)), sum(d.map(x => x.purchases))); };
+    return { ...base, before: sumW(w.before), after: sumW(w.after), state: 'ok' };
+  }
+  /* an ad set or campaign: one paid read per day (small answers, cached), the object found in each day's tree */
+  const id = String(change.objectId);
+  const find = list => { for (const c of list || []) { if (String(c.id) === id) return c; const k = find(c.adsets) || find(c.ads); if (k) return k; } return null; };
+  const dayOf = async date => {
+    const paid = await loadPaid(b, 'meta', { ...windowFor(b, { preset: 'custom', from: date, to: date }) }, m.send, opts);
+    const row = brandRow(paid.data, b);
+    if (!row) throw new Error(paid.error ? String(paid.error.message || paid.error) : 'The campaign read did not answer');
+    const x = find(row.campaigns);
+    return x ? { spend: num(x.spend) || 0, revenue: num(x[m.revenue]) || 0, purchases: num(x[m.purchases]) || 0 } : { spend: 0, revenue: 0, purchases: 0 };
+  };
+  const read = async win => {
+    if (!win) return null;
+    const dates = []; for (let d = win.from; d <= win.to; d = addDays(d, 1)) dates.push(d);
+    const rows = await Promise.all(dates.map(dayOf));
+    return side(sum(rows.map(r => r.spend)), sum(rows.map(r => r.revenue)), sum(rows.map(r => r.purchases)));
+  };
+  try {
+    const [before, after] = await Promise.all([read(w.before), read(w.after)]);
+    return { ...base, before, after, state: 'ok' };
+  } catch (e) { return { ...base, state: 'error', stateNote: String(e.message || e) }; }
 }
 
 /** The Source for store numbers in a window: the one place this line is decided on the client. */
@@ -872,6 +954,15 @@ export function sameHours(day, other, through) {
   if (!n) return null;
   if (other.slice(0, n).some(v => v == null)) return null;
   return { now: r2(sum(day.slice(0, n))), then: r2(sum(other.slice(0, n))), hours: n };
+}
+
+/** Credited sales by source on the picked model: the hub's all-platform answer (the same read metrics.js uses). */
+export async function creditBySource(brand, win, send) {
+  const r = await load(`/api/hub/paid?platform=all&act=${enc(brand.id)}&from=${win.from}&to=${win.to}&cmp=prev&model=${send}`, 'profit', { maxAge: win.partial ? 60e3 : 5 * 60e3 });
+  const row = r.data && Array.isArray(r.data.brands) ? r.data.brands.find(x => !x.act_id || x.act_id === brand.id) : null;
+  if (!row) return { rows: [], asOf: null, state: r.error ? 'error' : 'pending', stateNote: r.error ? String(r.error.message || r.error) : null, pending: false };
+  return { rows: (row.rows || []).map(x => ({ id: x.id, label: x.label, revenue: num(x.revenue), nc: num(x.nc), platformRevenue: num(x.platform_revenue) })),
+    asOf: r.asOf ? new Date(r.asOf).toISOString() : null, state: 'ok', pending: !!(row.paid && row.paid.attr_pending), label: r.data.model_label || null };
 }
 
 /** Spend and sales by source. spend: [{ id, label, value }] (adSpend's breakdown: each platform's own spend);
@@ -1066,6 +1157,41 @@ export function foldChanges(rows, { within = 2 * 60e3 } = {}) {
     out.push({ ...r, echoes: 0 });
   }
   return { rows: out, echoes };
+}
+
+/* ---------- Changes: the tool's echoes and the 'Relaunched' lines fold into one row (Home and All changes) ---------- */
+/** Meta's delivery and billing notices are not changes: dropped from Home's log (they stay in All changes). */
+export const isNoise = r => /^(ad delivered|account billed)\b/i.test(String((r && r.summary) || '').trim());
+
+/** Money in a log line under the number rule: no cents from $1,000 up ("$3,000.00/day" reads "$3,000/day"). */
+export const wholeMoney = text => String(text == null ? '' : text).replace(/\$(\d{1,3}(?:,\d{3})+|\d{4,})\.\d{2}\b/g, (m, n) => '$' + n);
+
+/** Before and after from a log line ("budget $3,000/day → $3,600/day (+20%)", "ACTIVE → PAUSED"), or null. */
+export function beforeAfter(summary) {
+  const m = /([^\s"→:]+)\s*(?:→|->)\s*([^\s"(→]+)/.exec(String(summary || ''));
+  return m ? { before: wholeMoney(m[1]), after: wholeMoney(m[2]) } : null;
+}
+
+const quoted = s => { const m = /"([^"]+)"/.exec(String(s || '')); return m ? m[1] : null; };
+const sig = s => { const ba = beforeAfter(s); return ba ? (ba.before + '>' + ba.after).replace(/\.00\b/g, '').toLowerCase() : null; };
+/** One change per action: the tool's echo of a change made in the app ("Budget: $3,000.00/day → $3,600.00/day" next
+    to "budget $3,000/day → $3,600/day"), and the "Relaunched" line that rides with it, fold into the kept row when
+    they name the same campaign or ad within 5 minutes. Rows arrive newest first; the kept row counts its echoes. */
+export function foldSame(rows, { within = 5 * 60e3 } = {}) {
+  const out = [];
+  for (const r of rows || []) {
+    const t = Date.parse(r.at), name = quoted(r.summary) || r.objectName, s = sig(r.summary);
+    const twin = name ? out.find(k => Math.abs(Date.parse(k.at) - t) <= within && (quoted(k.summary) || k.objectName) === name
+      && ((s && s === sig(k.summary)) || /^relaunched\b/i.test(String(r.summary)) || /^relaunched\b/i.test(String(k.summary)))) : null;
+    if (twin) {
+      /* keep the person's row (manual) over the tool's echo */
+      if (r.manual && !twin.manual) { const n = { ...r, echoes: (twin.echoes || 0) + 1 }; out[out.indexOf(twin)] = n; }
+      else twin.echoes = (twin.echoes || 0) + 1;
+      continue;
+    }
+    out.push({ ...r });
+  }
+  return out;
 }
 
 const HOUR = hr => (hr % 12 || 12) + (hr < 12 ? ' AM' : ' PM');

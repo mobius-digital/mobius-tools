@@ -44,7 +44,7 @@ export function segBars(o = {}) {
     b.parts.forEach(p => {
       const w = (p.value / max) * room, k = flat.length; flat.push({ b, p, tot });
       const fill = p.hatch ? hatch : p.src ? sourceColor(p.src) : null;
-      s += `<rect data-i="${k}" class="gx-seg ${p.cls || ''}" x="${r1(x)}" y="${y + 2}" width="${r1(Math.max(0, w - 1))}" height="${rowH - 14}" rx="2"${fill ? ` style="fill:${fill}"` : ''}/>`;
+      s += `<rect data-i="${k}" class="gx-seg ${p.cls || ''}" x="${r1(x)}" y="${y + 2}" width="${r1(Math.max(0, w - 1))}" height="${rowH - 14}" rx="3"${fill ? ` style="fill:${fill}"` : ''}/>`;
       const txt = (p.inline || p.label) + ' ' + nt(p.value, f);
       if (w > txt.length * 6.4 + 12) s += `<text class="gx-in${p.hatch || p.cls === 's3' ? ' dk' : ''}" x="${r1(x + 6)}" y="${y + 15}">${esc(txt)}</text>`;
       x += w;

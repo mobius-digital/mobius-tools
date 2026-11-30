@@ -10,7 +10,7 @@
      #/brand/<slug>/home?panel=store_mer&sview=comparison&scmp=year                    (a shared link)
    Importing this module once (app.js) is what makes the event and the address open it on every page. */
 
-import { h, ic, svgNode, addStyles, toast, tooltip, select, deltaChip, lineArea, grainChart, dayTag, bigNumber, grainToggle, grainLabel, bucketLabel, bucketTick, notConnected, breakdownPicker, attributionPicker, shareButton, openPanel, panelOpen, queryNow } from '../../kit.js';
+import { h, ic, svgNode, addStyles, toast, tooltip, select, lineArea, grainChart, dayTag, bigNumber, grainToggle, grainLabel, bucketLabel, bucketTick, breakdownPicker, attributionPicker, shareButton, openPanel, panelOpen, queryNow } from '../../kit.js';
 import * as M from '../../metrics.js';
 import { callsFor } from '../../calls.js';
 import { modeFor } from '../../modes.js';
@@ -19,15 +19,18 @@ import { CATALOG } from '../../defs.js';
 import { fmtValue, datesLabel, relativeTime } from '../../fmt.js';
 import { sourceLogo } from '../../icons.js';
 import { windowFor, choice, compareWindow, localDate } from '../../window.js';
-import { attribution, modelsOn, modelsFor, modelLabel, modelLogo } from '../../sources.js';
+import { attribution, pickerModels, modelLabel, withModel } from '../../sources.js';
 import { addsUp } from '../../kit/layout.js';
+import { changeChip, betterOf as betterDir } from '../../kit/tile.js';
+import { hbar, BAR } from '../../kit/bar.js';
+import { title as titleOf } from '../../defs.js';
 import { pointName } from '../../kit/ember.js';
 import { CSS } from './styles.js';
 import { dayBars, goalBullet, chartOrTable } from './bars.js';
 import { breakEvenFor } from '../../goals.js';
 import { infoFor, isMetricKey, tabsFor, compareOptions, okCompare, goodFlag, goalText, farFromGoal, comparisonRows, maxAbs, withThen, changeAddsUp,
   flattenTo, DEPTH, orderStrip, daysToOrder, csvOf, readPanelQuery, writePanelQuery, PLATFORM_NAME, signedSum, plainNote, gapRow, gapSummary, roundTol,
-  fmtSigned, ratioSeries, thinSample, holder, goalHref, dateWithYear, showNum, bucketKind, panelGrain, grainRows, partsMatch, changesByBucket, ratioText, minusSign, winText, failedPlatforms } from './logic.js';
+  fmtSigned, ratioSeries, wholeOf, thinSample, holder, goalHref, dateWithYear, showNum, bucketKind, panelGrain, grainRows, partsMatch, changesByBucket, ratioText, minusSign, winText, failedPlatforms } from './logic.js';
 
 const logo = (id, size = 14) => (id ? svgNode(sourceLogo(id, size)) : null);
 /* one day, today, by the hour: sales and spend draw their own hours; MER draws its two parts stacked */
@@ -65,7 +68,7 @@ export function openMetric(key, o = {}) {
     open: new Set(), run: 0, csv: null, m: null, fresh: false, grain: null,
   };
   if (!tabsFor(info).some(t => t.id === st.view)) st.view = 'bars';
-  const label = (CATALOG[key] || {}).label || key;
+  const label = titleOf(key) || (CATALOG[key] || {}).label || key;
   /* openPanel closes the open panel first (its onClose runs) and then draws this one synchronously, so the new
      state is taken before the call and the old onClose finds it is no longer the open one. */
   S = OPEN.take(st);
@@ -197,7 +200,7 @@ function header(m) {
   const today = S.win.preset === 'today';
   const short = S.short && S.short.length ? S.short : null;
   /* the delta chip with the minus glyph (U+2212), the same sign fmtSigned uses */
-  const chip = c && c.value != null && !short ? deltaChip({ change: c.deltaPct, good: goodFlag(m.key), label: 'vs ' + (c.window && c.window.dates) }) : null;
+  const chip = c && c.value != null && !short ? changeChip({ key: m.key, change: c.deltaPct, label: 'vs ' + (c.window && c.window.dates) }) : null;
   if (chip) { const w = document.createTreeWalker(chip, NodeFilter.SHOW_TEXT); while (w.nextNode()) w.currentNode.nodeValue = minusSign(w.currentNode.nodeValue); }
   const val = short
     ? h('div', { class: 'mx-val' }, h('span', { class: 'mx-inc mx-inc-lg', tabindex: '0', title: shortText() + ', so the number would leave that spend out.' }, ic('alert'), 'Incomplete'), h('span', { class: 'mx-was' }, shortText()))
@@ -221,7 +224,7 @@ function header(m) {
   else if (g && m.value != null) {
     const far = farFromGoal(m.value, g.value, m.key);
     hd.append(h('div', { class: 'mx-goalrow' },
-      goalBullet({ value: m.value, goal: g.value, breakEven: S.be, format: f, label: m.label, width: 360 }),
+      goalBullet({ value: m.value, goal: g.value, breakEven: S.be, format: f, label: m.label, width: 360, better: betterDir(m.key) }),
       h('div', { class: 'mx-goaltxt' }, goalText(m.value, g.value, m.key, f),
         far ? h('span', { class: 'mx-check' }, ' This far from goal is worth a check of the data.') : null,
         h('small', null, ratioText([g.name || 'Goal', g.source && (g.source.note || g.source.name)].filter(Boolean).join(' · '))))));
@@ -263,9 +266,8 @@ function controls(m) {
   const opts = compareOptions(S.win).map(o => { const w = o.value === 'none' ? null : compareWindow(S.win, o.value); return { value: o.value, label: o.label, note: w ? w.dates : null }; });
   box.append(select({ value: S.cmp, label: 'Compare', showLabel: true, size: 'sm', options: opts, onChange: v => { S.cmp = v; writeAddress(); redraw(); } }));
   if (S.info.attributed) {
-    const allowed = modelsFor(S.brand === 'all' ? null : S.brand).models.map(x => x.id);
-    const models = modelsOn(S.info.platform).filter(x => allowed.includes(x.id)).map(x => ({ id: x.id, label: x.label, logo: x.logo, use: x.use }));
-    box.append(attributionPicker({ value: S.model, models, size: 'sm', onChange: v => { S.model = v; writeAddress(); redraw(); } }));
+    const models = pickerModels(S.info.platform, S.brand === 'all' ? null : S.brand);
+    box.append(attributionPicker({ value: S.model, models, size: 'sm', onChange: v => { if ((models.find(x => x.id === v) || {}).disabled) return; S.model = v; writeAddress(); redraw(); } }));
   }
   return box;
 }
@@ -340,7 +342,7 @@ const legend = items => h('div', { class: 'mx-legend', 'aria-hidden': 'true' }, 
 const cmpLabel = m => (m.compare && m.compare.window ? m.compare.window.label + ', ' + m.compare.window.dates : 'Compare');
 
 /* ---------- Bars ---------- */
-/* The grain follows the range (Cole fix 4): one day by the hour (bars with the running MER line on a desktop, plain bars on a phone), 2 to 31 days by
+/* The grain follows the range (Cole fix 4): one day by the hour (bars with the Store MER so far line on a desktop, plain bars on a phone), 2 to 31 days by
    day, 32 to 120 days by day with a Day/Week switch (Week first from 90), 121 days and up by week with Week/Month.
    A ratio's week is its parts' week (sum over sum), never a mean of the daily ratios. */
 const isPhone = () => typeof matchMedia === 'function' && matchMedia('(max-width: 480px)').matches;
@@ -350,7 +352,7 @@ async function viewBars(m) {
   const g = panelGrain(S.win, S.grain, S.info, { hourly });
   const toggle = () => { const t = grainToggle({ info: g, onChange: v => { S.grain = v; setView('bars'); } }); if (t) t.classList.add('no-export', 'mx-grain'); return t; };
   /* one day (today or a closed day): by the hour, from the hourly read (metrics.dayHours), with the compare day's
-     same hours as the step line and, for store MER, the running MER rebased to the day's Store MER */
+     same hours as the gray bars behind and, for store MER, Store MER so far, rebased to the day's Store MER */
   if (g.grain === 'hour') {
     const day = S.win.to;
     const cd = S.cmp && S.cmp !== 'none' ? M.compareDay(day, S.cmp) : null;
@@ -359,17 +361,19 @@ async function viewBars(m) {
       const W = viewW();
       const isToday = S.win.preset === 'today' || !!d.today;
       const now = isToday ? d.now : null;
-      const src = [d.source && d.source.name, stamp(d.asOf) && 'read ' + stamp(d.asOf)].filter(Boolean).join(' · ');
+      const pickSrc = m.key === 'ad_spend' ? (d.spendSource || d.source) : d.source;
+      const src = [pickSrc && pickSrc.name, stamp(d.asOf) && 'read ' + stamp(d.asOf)].filter(Boolean).join(' · ');
       const cmpName = cd ? (m.compare && m.compare.window && m.compare.window.label) || pointName(cd) : null;
       const pick = m.key === 'ad_spend' ? 'spend' : 'sales';
       const hours = d[pick];
       const last = c && c[pick] ? c[pick] : null;
       const phone = isPhone();
-      /* a phone draws bars by hour with no MER line, so it is named for what it shows */
-      const mer = m.key === 'store_mer' && d.mer && !phone ? M.rebaseMer(d.mer, m.value).mer : null;
-      const title = mer ? 'Store sales and the running MER' : pick === 'spend' ? 'Ad spend' : 'Store sales';
+      /* Store MER by the hour is its own row under the sales bars, on one hour axis with its own scale (small
+         multiples, never a two-axis chart; the Today by hour decision) */
+      const mer = m.key === 'store_mer' && d.mer ? M.rebaseMer(d.mer, m.value).mer : null;
+      const title = pick === 'spend' ? 'Ad spend' : 'Store sales';
       const goalV = m.key === 'store_mer' && m.goal && m.goal.value != null ? m.goal.value : null;
-      const chart = grainChart({ grain: 'hour', hours, lastWeek: last, mer, goal: goalV, breakEven: m.key === 'store_mer' ? S.be : null, now, format: 'money', width: W, phone,
+      const chart = grainChart({ grain: 'hour', hours, lastWeek: last, mer: null, goal: null, breakEven: null, now, format: 'money', width: W, phone, ...HOUR_PAD,
         title: title + ' by hour', dayLabel: isToday ? 'Today' : dayTag(day), lastLabel: cmpName ? cmpName + (cd ? ', ' + pointName(cd) : '') : null }).el;
       /* every ratio the chart prints (goal, break-even, the MER axis) at 2 decimals (fix 1; asked of the kit) */
       ratiosIn(chart);
@@ -377,19 +381,23 @@ async function viewBars(m) {
          (the kit lights the last bar when now is null; asked of the kit) */
       if (phone && !isToday) chart.classList.add('mx-closed');
       const lim = isToday && now != null ? now : 23;
-      const rows = hours.map((v, i) => ({ hour: i, v, c: last ? last[i] : null, m: mer ? mer[i] : null })).filter(r => r.hour <= lim);
-      S.csv = { columns: [{ label: 'Hour', get: r => r.hour }, { label: pick === 'spend' ? 'Ad spend' : 'Store sales', get: r => r.v }, ...(last ? [{ label: cmpName || 'Compare', get: r => r.c }] : []), ...(mer ? [{ label: 'Running MER', get: r => r.m }] : [])], rows };
+      const spH = m.key === 'store_mer' && d.spend ? d.spend : null;
+      const rows = hours.map((v, i) => ({ hour: i, v, c: last ? last[i] : null, s: spH ? spH[i] : null, m: mer ? mer[i] : null })).filter(r => r.hour <= lim);
+      S.csv = { columns: [{ label: 'Hour', get: r => r.hour }, { label: pick === 'spend' ? 'Ad spend' : 'Store sales', get: r => r.v }, ...(last ? [{ label: cmpName || 'Compare', get: r => r.c }] : []), ...(spH ? [{ label: 'Ad spend', get: r => r.s }] : []), ...(mer ? [{ label: 'Store MER so far', get: r => r.m }] : [])], rows };
       const notes = [];
       if (cd && !last) notes.push('The compare day has no hourly numbers, so there is no compare line.');
-      if (m.key === 'store_mer' && mer) notes.push('The running MER is Triple Whale’s sales and spend by hour, scaled so it ends on the day’s Store MER.');
+      if (m.key === 'store_mer' && mer) notes.push('Store MER so far is the sales and spend by hour, scaled so it ends on the day’s Store MER.');
       /* the subtitle on its own line under the title, clear of the Chart / Table switch */
-      return [h('div', { class: 'mx-sec' }, h('div', { class: 'mx-h3 mx-h3s' }, h('span', null, title), h('small', null, [grainLabel('hour'), src].filter(Boolean).join(' · '))),
-        chartOrTable(chart, { title, columns: [{ label: 'Hour', get: r => hourName(r.hour) }, { label: pick === 'spend' ? 'Ad spend' : 'Store sales', get: r => showNum(r.v, 'money') }, ...(last ? [{ label: cmpName || 'Compare', get: r => showNum(r.c, 'money') }] : []), ...(mer ? [{ label: 'Running MER', get: r => showNum(r.m, 'ratio') }] : [])], rows })),
+      const wv = wholeOf(rows.map(r => r.v), 'money'), wc = wholeOf(rows.map(r => r.c), 'money'), ws = wholeOf(rows.map(r => r.s), 'money');
+      return [h('div', { class: 'mx-sec' }, h('div', { class: 'mx-h3 mx-h3s' }, h('span', null, title), h('small', null, [isToday ? 'Today' : pointName(day), grainLabel('hour')].filter(Boolean).join(', '), src ? h('span', { class: 'mx-chip mx-src-chip' }, src) : null)),
+        chartOrTable(chart, { title, columns: [{ label: 'Hour', get: r => hourName(r.hour) }, { label: pick === 'spend' ? 'Ad spend' : 'Store sales', get: r => showNum(r.v, 'money', { whole: wv }) }, ...(last ? [{ label: cmpName || 'Compare', get: r => showNum(r.c, 'money', { whole: wc }) }] : []), ...(spH ? [{ label: 'Ad spend', get: r => showNum(r.s, 'money', { whole: ws }) }] : []), ...(mer ? [{ label: 'Store MER so far', get: r => showNum(r.m, 'ratio') }] : [])], rows })),
+        m.key === 'store_mer' ? spendRow(d, c, { lim, W, phone, now, isToday, day, cmpName, cd }) : null,
+        mer ? merRow(mer, { lim, goal: goalV, be: S.be, W, isToday, day }) : null,
         notes.length ? h('p', { class: 'mx-note' }, notes.join(' ')) : null];
     }
   }
   const series = m.series || [];
-  if (!series.length) return [h('p', { class: 'mx-empty' }, m.value == null ? 'No days to show for ' + S.win.dates + '.' : 'This number has no day by day read yet.'), stateLine(m)];
+  if (!series.length) return [h('p', { class: 'mx-empty' }, m.value == null ? 'No days to show for ' + S.win.dates + '.' : 'This number has no day by day read yet.')];
   const goal = m.goal && m.goal.value != null && PERDAY_GOAL.has(f) ? m.goal.value : null;
   const be = S.be != null && f === 'ratio' ? S.be : null;
   const W = viewW();
@@ -407,8 +415,9 @@ async function viewBars(m) {
   const bars = dayBars({ series: rowsB, compare: cmpB, goal, goalLabel: goal != null ? 'Goal ' + showNum(goal, f) : null, breakEven: be, beLabel: be != null ? 'Break-even ' + showNum(be, f) : null,
     format: f, partialLast: partial, changes: chg, title, compareLabel: cmpLabel(m), width: W,
     ...(byB ? { tick: p => bucketTick(p, grain), tipLabel: nameOf, noWeekend: true } : {}) });
-  const tableCols = [{ label: byB ? (grain === 'week' ? 'Week' : 'Month') : 'Date', get: r => (byB ? nameOf(r) : pointName(r.date)) }, { label: m.label, get: r => showNum(r.value, f, { cur: m.currency }) },
-    cmpB ? { label: cmpLabel(m), get: r => showNum(r.then, f, { cur: m.currency }) } : null,
+  const wNow = wholeOf(rowsB.map(p => p.value), f), wThen = wholeOf((cmpB || []).map(p => p && p.value), f);
+  const tableCols = [{ label: byB ? (grain === 'week' ? 'Week' : 'Month') : 'Date', get: r => (byB ? nameOf(r) : pointName(r.date)) }, { label: m.label, get: r => showNum(r.value, f, { cur: m.currency, whole: wNow }) },
+    cmpB ? { label: cmpLabel(m), get: r => showNum(r.then, f, { cur: m.currency, whole: wThen }) } : null,
     logOk ? { label: 'Changes', get: r => ((chg[r.date] || []).length || '') } : null].filter(Boolean);
   const rowsT = rowsB.map((p, i) => ({ ...p, then: cmpB && cmpB[i] ? cmpB[i].value : null }));
   const outline = cmpB && rowsB.length <= 31;
@@ -421,8 +430,8 @@ async function viewBars(m) {
   if (grain !== g.grain) out.push(h('p', { class: 'mx-note' }, 'Shown by day: the day by day parts do not add up to the window total yet, so ' + (g.grain === 'week' ? 'weeks' : 'months') + ' cannot be worked out.'));
   if (!logOk) out.push(h('p', { class: 'mx-note' }, 'The change log could not be read, so the change lane is left out.'));
   else if (!ch.rows.length) out.push(h('p', { class: 'mx-note' }, 'No changes in this window.'));
-  if (S.cmp !== 'none' && m.compare && m.compare.value != null && !cmpB) out.push(h('p', { class: 'mx-note' }, 'The day by day compare is not read yet for this number, so the bars have no outlines. The total compare is in the header.'));
-  if (built && !byB) out.push(h('p', { class: 'mx-note' }, 'The outlines are each compare day worked out from its two parts.'));
+  if (S.cmp !== 'none' && m.compare && m.compare.value != null && !cmpB) out.push(h('p', { class: 'mx-note' }, 'The day by day compare is not read yet for this number, so there are no gray compare bars. The total compare is in the header.'));
+  if (built && !byB) out.push(h('p', { class: 'mx-note' }, 'The gray bars are each compare day worked out from its two parts.'));
   if (isFormula) {
     const rows = [];
     ms.forEach((pm, i) => {
@@ -434,8 +443,7 @@ async function viewBars(m) {
     if (rows.length) out.push(h('div', { class: 'mx-sec' }, h('div', { class: 'mx-h3' }, 'The parts, ' + gName), h('div', { class: 'mx-parts' }, rows)));
     out.push(h('p', { class: 'mx-note' }, h('b', null, showNum(m.value, m.format)), ' is the whole window: the total of one part over the total of the other, not the average of the ' + (grain === 'week' ? 'weeks' : grain === 'month' ? 'months' : 'days') + '.'));
   }
-  if (rowsB.length > 31 && cmpB) out.push(h('p', { class: 'mx-note' }, 'Past 31 bars the compare is a dashed line instead of outlines. The table has both.'));
-  out.push(stateLine(m));
+  if (rowsB.length > 31 && cmpB) out.push(h('p', { class: 'mx-note' }, 'Past 31 bars the compare is a dashed gray line instead of gray bars. The table has both.'));
   S.csv = { columns: [{ label: byB ? 'Starts' : 'Date', get: r => r.from || r.date }, ...(byB ? [{ label: 'Ends', get: r => r.to }] : []), { label: m.label, get: r => r.value }, cmpB ? { label: cmpLabel(m), get: r => r.then } : null].filter(Boolean), rows: rowsT };
   return out;
 }
@@ -464,8 +472,36 @@ async function buckets(m, g) {
   const gr = grainRows({ grain, kind, series, compare, top: ms[0] && ms[0].series, bottom: ms[1] && ms[1].series, topC: ms[0] && ms[0].compareSeries, bottomC: ms[1] && ms[1].compareSeries, from: S.win.from, to: S.win.to });
   return { kind, ms, same, isFormula, built, grain, gr, compare };
 }
+/* Today by hour stacks three rows on one hour axis: every row draws its plot inside the same left and right inset */
+const HOUR_PAD = Object.freeze({ padL: 44, padR: 14 });
 const hourName = i => (i === 0 ? '12am' : i < 12 ? i + 'am' : i === 12 ? '12pm' : (i - 12) + 'pm');
-const stateLine = m => (m.includes ? h('p', { class: 'mx-note' }, m.includes + '.') : null);
+/** Store MER so far by the hour: a plain line (no fill) with the goal and break-even lines, under the sales bars. */
+function merRow(mer, { lim, goal, be, W, isToday, day }) {
+  const series = mer.map((v, i) => ({ label: hourName(i), value: i <= lim && v != null && isFinite(v) ? v : null }));
+  if (series.filter(p => p.value != null).length < 2) return null;
+  const el = lineArea({ series, format: 'ratio', width: W, height: 150, area: false, legend: false, title: 'Store MER so far by hour', ...HOUR_PAD,
+    goal, goalLabel: goal != null ? 'Goal ' + showNum(goal, 'ratio') : null, marks: be != null ? [{ value: be, label: 'Break-even ' + showNum(be, 'ratio'), kind: 'be' }] : null,
+    tick: (p, i) => bucketTick(i, 'hour'), tipLabel: p => p.label + (isToday ? ' today' : ', ' + pointName(day)) });
+  ratiosIn(el);
+  return h('div', { class: 'mx-sec mx-merrow' }, h('div', { class: 'mx-h3' }, 'Store MER so far', h('small', null, (isToday ? 'Today' : pointName(day)) + ', ' + grainLabel('hour'))), el);
+}
+/** Ad spend by the hour: its own row between the sales bars and Store MER so far (Today by hour: Store sales,
+    Ad spend, Store MER so far, one hour axis, each with its own scale). The compare day is the gray bar behind. */
+function spendRow(d, c, { lim, W, phone, now, isToday, day, cmpName, cd }) {
+  const hours = d.spend;
+  if (!hours || hours.filter(v => v != null).length < 2) return null;
+  const last = c && c.spend ? c.spend : null;
+  const chart = grainChart({ grain: 'hour', hours, lastWeek: last, mer: null, goal: null, breakEven: null, now, format: 'money', width: W, phone, ...HOUR_PAD, height: 150,
+    title: 'Ad spend by hour', dayLabel: isToday ? 'Today' : dayTag(day), lastLabel: cmpName ? cmpName + (cd ? ', ' + pointName(cd) : '') : null }).el;
+  ratiosIn(chart);
+  /* the legend is the Store sales row's, one row up (same day, same compare) */
+  chart.querySelectorAll('.ch-legend').forEach(x => x.remove());
+  if (phone && !isToday) chart.classList.add('mx-closed');
+  const sn = d.spendSource && d.spendSource.name;
+  return h('div', { class: 'mx-sec mx-spendrow' }, h('div', { class: 'mx-h3 mx-h3s' }, h('span', null, 'Ad spend'),
+    h('small', null, [isToday ? 'Today' : pointName(day), grainLabel('hour')].join(', '), sn ? h('span', { class: 'mx-chip mx-src-chip' }, sn) : null)), chart);
+}
+/* the scope (m.includes) is said once, as the chip in the footer source line */
 
 /* lineArea puts a mark's name at the right end of its line, stepped off the last point (kit markSpots) */
 
@@ -489,16 +525,18 @@ async function viewComparison(m) {
   const rows = comparisonRows(series, compare);
   const mx = maxAbs(rows);
   const good = goodFlag(m.key);
-  const gapBar = c => { if (c == null || !mx) return h('span', { class: 'mx-gap flat' }); const w = Math.max(2, Math.round((Math.abs(c) / mx) * 40)); const up = c > 0; const tone = good == null ? ' flat' : ''; const better = good == null ? null : up === good; return h('span', { class: 'mx-gap' + tone, 'aria-hidden': 'true' }, h('i', { class: 'l', style: { width: (!up ? w : 0) + 'px', ...(better === true ? { background: 'var(--good)' } : {}) } }), h('i', { class: 'r', style: { width: (up ? w : 0) + 'px', ...(better === false ? { background: 'var(--bad)' } : {}) } })); };
+  const gapBar = c => { if (c == null || !mx) return h('span', { class: 'mx-gap' }); const w = Math.max(2, Math.round((Math.abs(c) / mx) * 40)); const up = c > 0; return h('span', { class: 'mx-gap', 'aria-hidden': 'true' }, h('i', { class: 'l', style: { width: (!up ? w : 0) + 'px' } }), h('i', { class: 'r', style: { width: (up ? w : 0) + 'px' } })); };
   const chgCls = c => (c == null || good == null || c === 0 ? '' : (c > 0) === good ? 'mx-up' : 'mx-down');
-  const signed = v => fmtSigned(v, f, { cur }, { plus: true });
+  const wN = wholeOf([...rows.map(r => r.now), m.value], f), wT = wholeOf([...rows.map(r => r.then), m.compare && m.compare.value], f), wC = wholeOf([...rows.map(r => r.change), m.compare && m.compare.delta], f);
+  const Fn = v => showNum(v, f, { cur, whole: wN }), Ft = v => showNum(v, f, { cur, whole: wT });
+  const signed = v => fmtSigned(v, f, { cur, whole: wC }, { plus: true });
   if (rows.length) {
-    const tb = h('tbody', null, rows.map(r => h('tr', null, h('td', null, byB ? bName(r) : r.date ? pointName(r.date) + ' ' + ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][new Date(r.date + 'T12:00:00Z').getUTCDay()] : ''), h('td', null, F(r.now)),
-      compare ? h('td', null, F(r.then), r.thenDate ? h('small', { class: 'mx-hide-sm', style: { color: 'var(--muted)', marginLeft: '6px' } }, pointName(r.thenDate)) : null) : null,
+    const tb = h('tbody', null, rows.map(r => h('tr', null, h('td', null, byB ? bName(r) : r.date ? pointName(r.date) + ' ' + ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][new Date(r.date + 'T12:00:00Z').getUTCDay()] : ''), h('td', null, Fn(r.now)),
+      compare ? h('td', null, Ft(r.then), r.thenDate ? h('small', { class: 'mx-hide-sm', style: { color: 'var(--muted)', marginLeft: '6px' } }, pointName(r.thenDate)) : null) : null,
       compare ? h('td', null, h('span', { class: 'mx-chgv ' + chgCls(r.change) }, signed(r.change))) : null, compare ? h('td', { class: 'mx-hide-sm' }, gapBar(r.change)) : null)));
-    const ft = h('tfoot', null, h('tr', null, h('td', null, 'Whole window'), h('td', null, F(m.value)), compare ? h('td', null, F(m.compare && m.compare.value)) : null,
+    const ft = h('tfoot', null, h('tr', null, h('td', null, 'Whole window'), h('td', null, Fn(m.value)), compare ? h('td', null, Ft(m.compare && m.compare.value)) : null,
       compare ? h('td', null, h('span', { class: 'mx-chgv ' + chgCls(m.compare && m.compare.delta) }, signed(m.compare && m.compare.delta))) : null, compare ? h('td', { class: 'mx-hide-sm' }) : null));
-    out.push(h('div', { class: 'mx-sec' }, h('div', { class: 'mx-h3' }, byB ? (grain === 'week' ? 'Week by week' : 'Month by month') : 'Day by day', h('small', null, 'The last row is the number at the top')),
+    out.push(h('div', { class: 'mx-sec' }, h('div', { class: 'mx-h3' }, byB ? (grain === 'week' ? 'Week by week' : 'Month by month') : 'Day by day', h('small', null, compare && m.compare && m.compare.window ? S.win.dates + ' vs ' + m.compare.window.dates : S.win.dates)),
       h('div', { class: 'mx-tw' }, h('table', { class: 'mx-t' }, h('thead', null, h('tr', null, h('th', null, 'Date'), h('th', null, S.win.dates), compare ? h('th', null, m.compare && m.compare.window ? m.compare.window.dates : 'Then') : null, compare ? h('th', null, 'Change') : null, compare ? h('th', { class: 'mx-hide-sm' }) : null)), tb, ft))));
     S.csv = { columns: [{ label: 'Date', get: r => r.date }, { label: S.win.dates, get: r => r.now }, { label: 'Compare date', get: r => r.thenDate }, { label: 'Compare', get: r => r.then }, { label: 'Change', get: r => r.change }], rows };
   }
@@ -528,16 +566,13 @@ async function viewBreakdown(m) {
   }
   if (bm && bm.breakdown && bm.breakdown.kind === 'sum') out.push(await sumTable(bm));
   else if (!bm || !bm.breakdown) out.push(h('p', { class: 'mx-note' }, 'No rows for this number yet.'));
-  /* data gaps from the Page book, quiet until a source exists */
-  if (m.key === 'store_sales') out.push(h('p', { class: 'mx-note' }, 'Orders behind store sales are not listed yet.'), notConnected('Sales by region: not connected yet'));
-  if (m.key === 'aov') out.push(notConnected('Order value spread and items per order: not connected yet'));
-  if (m.key === 'new_customers' || m.key === 'cac') out.push(notConnected('New customers by source: not connected yet'));
+  /* sales by region, order value distribution and new customers by source have no read yet: hidden until wired
+     (section rule 7), never a placeholder card */
   return out;
 }
 
 async function sumTable(bm) {
   const f = bm.format, cur = bm.currency;
-  const F = v => fmtSigned(v, f, { cur });
   const info = infoFor(bm.key) || S.info;
   const opts = info.breakdowns.length > 1 ? info.breakdowns : null;
   let rows = bm.breakdown.rows;
@@ -552,6 +587,10 @@ async function sumTable(bm) {
   const depth = DEPTH[S.by] || 0;
   if (depth > 0) list = flattenTo(list.map(r => ({ ...r, name: r.label })), depth).map(r => ({ ...r, label: r.label || r.name }));
   const hasThen = !!thenRows;
+  const deep = rs => (rs || []).flatMap(r => [r, ...deep(r.children)]);
+  const all = deep(list);
+  const wV = wholeOf([...all.map(r => r.value), bm.value], f), wT = wholeOf([...all.map(r => r.then), bm.compare && bm.compare.value], f), wC = wholeOf([...all.map(r => r.change), bm.compare && bm.compare.delta], f);
+  const F = v => fmtSigned(v, f, { cur, whole: wV }), Ft = v => fmtSigned(v, f, { cur, whole: wT });
   const headChange = bm.compare && bm.compare.delta != null ? bm.compare.delta : null;
   const sum = signedSum(list);
   /* each row is rounded to the cent, so the tolerance grows with the rows (half a cent each) */
@@ -567,9 +606,9 @@ async function sumTable(bm) {
   const wfTotal = () => h('span', { class: 'mx-wf', 'aria-hidden': 'true' }, h('i', { class: 'tot', style: { left: '0px', width: Math.max(3, ((bm.value || 0) / (gross || 1)) * 90) + 'px' } }));
   /* change bars and text colored per row by good and bad (a row's change is signed: up adds to the total) */
   const better = c => (c == null || !c || good == null ? null : (c > 0) === good);
-  const chgBar = c => { if (c == null) return null; const w = Math.max(c ? 2 : 0, Math.round((Math.abs(c) / mxc) * 40)); const b = better(c); return h('span', { class: 'mx-gap' + (b == null ? ' flat' : ''), 'aria-hidden': 'true' }, h('i', { class: 'l' + (b === true ? ' gd' : ''), style: { width: (c < 0 ? w : 0) + 'px' } }), h('i', { class: 'r' + (b === false ? ' bd' : ''), style: { width: (c > 0 ? w : 0) + 'px' } })); };
+  const chgBar = c => { if (c == null) return null; const w = Math.max(c ? 2 : 0, Math.round((Math.abs(c) / mxc) * 40)); return h('span', { class: 'mx-gap', 'aria-hidden': 'true' }, h('i', { class: 'l', style: { width: (c < 0 ? w : 0) + 'px' } }), h('i', { class: 'r', style: { width: (c > 0 ? w : 0) + 'px' } })); };
   const chgCls = c => { const b = better(c); return b == null ? '' : b ? ' mx-up' : ' mx-down'; };
-  const signed = v => fmtSigned(v, f, { cur }, { plus: true });
+  const signed = v => fmtSigned(v, f, { cur, whole: wC }, { plus: true });
   const tb = h('tbody');
   const drawRows = () => {
     tb.replaceChildren();
@@ -583,8 +622,8 @@ async function sumTable(bm) {
       tb.append(h('tr', { class: 'lv' + lv + (r.negative ? ' neg' : '') },
         h('td', { class: 'nm', title: r.label + (r.parent ? ', in ' + r.parent : '') }, h('span', { class: 'in' }, tg, logo(src, 14), h('span', null, r.label)), r.parent ? h('small', null, r.parent) : (r.source && r.source.note && lv === 0 ? h('small', null, r.source.note) : null)),
         h('td', { class: 'v' }, F(r.negative && r.value != null ? -r.value : r.value)),
-        h('td', { class: 'mx-hide-sm' }, waterfall && lv === 0 ? wf(r) : r.share != null ? h('span', { class: 'mx-share', 'aria-hidden': 'true' }, h('i', { style: { width: Math.min(100, Math.max(0, r.share * 100)) + '%' } })) : null, r.share != null && !waterfall ? h('span', { style: { marginLeft: '6px', color: 'var(--muted)' } }, Math.round(r.share * 1000) / 10 + '%') : null),
-        hasThen ? h('td', { class: 'v' }, F(r.negative && r.then != null ? -r.then : r.then)) : null,
+        h('td', { class: 'mx-hide-sm' }, waterfall && lv === 0 ? wf(r) : r.share != null ? h('span', { class: 'mx-share' }, hbar({ value: Math.max(0, r.share), max: 1, height: BAR.cell + 2 })) : null, r.share != null && !waterfall ? h('span', { style: { marginLeft: '6px', color: 'var(--muted)' } }, Math.round(r.share * 1000) / 10 + '%') : null),
+        hasThen ? h('td', { class: 'v' }, Ft(r.negative && r.then != null ? -r.then : r.then)) : null,
         hasThen ? h('td', null, h('span', { class: 'mx-chgv' + chgCls(r.change) }, signed(r.change))) : null,
         hasThen ? h('td', { class: 'mx-hide-sm' }, chgBar(r.change)) : null));
       if (kids && open) r.children.forEach((c, i) => put(c, Math.min(2, lv + 1), key + '/' + (c.id || i)));
@@ -596,7 +635,7 @@ async function sumTable(bm) {
   const ft = h('tfoot', null, h('tr', null,
     h('td', null, '= ' + bm.label, adds ? h('span', { class: 'ok' }, 'adds up') : h('span', { class: 'off' }, 'off by ' + fmtSigned(Math.abs((bm.value || 0) - sum), f === 'money' ? 'money_precise' : f, { cur }))),
     h('td', null, F(bm.value)), h('td', { class: 'mx-hide-sm' }, waterfall ? wfTotal() : '100%'),
-    hasThen ? h('td', null, F(bm.compare && bm.compare.value)) : null,
+    hasThen ? h('td', null, Ft(bm.compare && bm.compare.value)) : null,
     hasThen ? h('td', null, h('span', { class: chgCls(headChange).trim() }, signed(headChange)), chOk === false ? h('span', { class: 'off' }, 'rows differ') : null) : null, hasThen ? h('td', { class: 'mx-hide-sm' }) : null));
   const head = h('thead', null, h('tr', null, h('th', null, depth === 2 ? 'Ad' : depth === 1 ? 'Campaign' : 'Name'), h('th', null, S.win.dates), h('th', { class: 'mx-hide-sm' }, waterfall ? '' : 'Share'),
     hasThen ? h('th', null, cw ? cw.dates : 'Then') : null, hasThen ? h('th', null, 'Change') : null, hasThen ? h('th', { class: 'mx-hide-sm' }) : null));
@@ -616,7 +655,6 @@ async function attributedBreakdown(m) {
   const depth = DEPTH[S.by] || 0;
   let rows = depth ? flattenTo(t.campaigns, depth) : t.campaigns;
   rows = rows.slice().sort((a, b) => (b.spend || 0) - (a.spend || 0));
-  const money = v => fmtSigned(v, 'money', { cur });
   const goal = m.goal && m.goal.value != null ? m.goal.value : null;
   const kind = S.info.kind;
   const tot = t.total;
@@ -624,11 +662,14 @@ async function attributedBreakdown(m) {
   const gap = tot ? gapRow(rows, tot, ['spend', 'revenue', 'purchases']) : null;
   const gs = gapSummary(gap, tot, { platform: PLATFORM_NAME[p] });
   /* columns: the name, then ROAS and cost per sale (the panel's subject) next to it, then the money */
-  const tick = (v, fmt) => { if (v == null) return ''; const txt = showNum(v, fmt, { cur }); if (goal == null || !((kind === 'roas' && fmt === 'ratio') || (kind === 'cpa' && fmt === 'money_precise'))) return txt; const ok = kind === 'roas' ? v >= goal : v <= goal; return h('span', { class: ok ? 'mx-up' : 'mx-down' }, txt); };
+  const every = [...rows, ...(tot ? [tot] : [])];
+  const wS = wholeOf(every.map(r => r.spend), 'money'), wR = wholeOf(every.map(r => r.revenue), 'money'), wA = wholeOf(every.map(r => r.cpa), 'money_precise');
+  const moneyS = v => fmtSigned(v, 'money', { cur, whole: wS }), moneyR = v => fmtSigned(v, 'money', { cur, whole: wR });
+  const tick = (v, fmt) => { if (v == null) return ''; const txt = showNum(v, fmt, { cur, whole: fmt === 'money_precise' && wA }); if (goal == null || !((kind === 'roas' && fmt === 'ratio') || (kind === 'cpa' && fmt === 'money_precise'))) return txt; const ok = kind === 'roas' ? v >= goal : v <= goal; return ok ? txt : h('span', { class: 'mx-miss' }, txt, h('span', { class: 'mx-under' }, 'Under')); };
   /* the platform's own order count: its own column, left out when the model already is the platform or no row has it */
   const platCol = t.attribution !== 'platform' && [...rows, ...(t.campaigns || [])].some(r => r.platformPurchases != null);
   const leads = (t.campaigns || []).some(r => r.objective === 'leads');
-  const cells = r => [h('td', null, tick(r.roas, 'ratio')), h('td', null, tick(r.cpa, 'money_precise')), h('td', null, money(r.spend)), h('td', null, money(r.revenue)), h('td', null, r.purchases == null ? '' : fmtSigned(r.purchases, 'count')),
+  const cells = r => [h('td', null, tick(r.roas, 'ratio')), h('td', null, tick(r.cpa, 'money_precise')), h('td', null, moneyS(r.spend)), h('td', null, moneyR(r.revenue)), h('td', null, r.purchases == null ? '' : fmtSigned(r.purchases, 'count')),
     platCol ? h('td', { class: 'mx-hide-sm' }, r.platformPurchases == null ? '' : fmtValue(r.platformPurchases, 'count')) : null].filter(Boolean);
   const tb = h('tbody');
   const draw = () => {
@@ -647,7 +688,7 @@ async function attributedBreakdown(m) {
     if (gap) tb.append(h('tr', { class: 'lv0 mx-gaprow' + (gs.level === 'warn' ? ' warn' : '') },
       h('td', { class: 'nm' }, h('span', { class: 'in' }, h('span', { class: 'tg', 'aria-hidden': 'true' }, gs.level === 'warn' ? ic('alert') : null), h('span', null, gs.label || 'Not matched')),
         h('small', null, gs.negative ? 'The rows add to more than the total' : 'Credited, with no row in this list')),
-      h('td'), h('td'), h('td', null, money(gap.spend)), h('td', null, money(gap.revenue)), h('td', null, gap.purchases == null ? '' : fmtSigned(gap.purchases, 'count')), platCol ? h('td', { class: 'mx-hide-sm' }) : null));
+      h('td'), h('td'), h('td', null, moneyS(gap.spend)), h('td', null, moneyR(gap.revenue)), h('td', null, gap.purchases == null ? '' : fmtSigned(gap.purchases, 'count')), platCol ? h('td', { class: 'mx-hide-sm' }) : null));
   };
   draw();
   /* "adds up" only when the named rows land on the total by themselves; the gap is said, never absorbed */
@@ -661,30 +702,30 @@ async function attributedBreakdown(m) {
     status = h('span', { class: 'off' }, ic('alert'), ' ' + gs.text, ' ', why);
   } else if (tot && gs.text) status = h('span', { class: 'mx-gapsm' }, gs.text);
   const ft = tot ? h('tfoot', null, h('tr', null, h('td', null, 'Total', leads ? h('small', { class: 'mx-totnote' }, 'All campaigns, leads included') : null, status),
-    h('td', null, showNum(tot.roas, 'ratio')), h('td', null, showNum(tot.cpa, 'money_precise')), h('td', null, money(tot.spend)), h('td', null, money(tot.revenue)), h('td', null, fmtValue(tot.purchases, 'count')),
+    h('td', null, showNum(tot.roas, 'ratio')), h('td', null, showNum(tot.cpa, 'money_precise', { cur, whole: wA })), h('td', null, moneyS(tot.spend)), h('td', null, moneyR(tot.revenue)), h('td', null, fmtValue(tot.purchases, 'count')),
     platCol ? h('td', { class: 'mx-hide-sm' }, tot.platformPurchases == null ? '' : fmtValue(tot.platformPurchases, 'count')) : null)) : null;
   const tw = modelLabel(t.attribution, p);
-  const head = h('thead', null, h('tr', null, h('th', null, depth === 2 ? 'Ad' : depth === 1 ? 'Ad set' : 'Campaign'), h('th', null, 'ROAS'), h('th', null, 'Cost per sale'), h('th', null, 'Spend'), h('th', null, 'Credited sales'), h('th', null, 'Orders'),
+  const head = h('thead', null, h('tr', null, h('th', null, depth === 2 ? 'Ad' : depth === 1 ? 'Ad set' : 'Campaign'), h('th', null, withModel('ROAS', t.attribution || S.model, p)), h('th', null, withModel('CPA', t.attribution || S.model, p)), h('th', null, 'Spend'), h('th', null, 'Sales'), h('th', null, 'Orders'),
     platCol ? h('th', { class: 'mx-hide-sm' }, PLATFORM_NAME[p] + ' orders') : null));
   out.push(h('div', { class: 'mx-sec' },
     h('div', { class: 'mx-tbar' }, breakdownPicker({ value: S.by, options: S.info.breakdowns, label: 'Group by', onChange: v => { S.by = v; writeAddress(); setView('breakdown'); } }), h('span', { class: 'sp' })),
-    h('p', { class: 'mx-note', style: { marginTop: 0, marginBottom: '8px' } }, 'Results by ' + tw + '. Spend and delivery from ' + PLATFORM_NAME[p] + '.' + (goal != null ? ' Green is at or better than the goal, ' + showNum(goal, m.format, { cur }) + '.' : '')),
+    h('p', { class: 'mx-note', style: { marginTop: 0, marginBottom: '8px' } }, 'Results by ' + tw + '. Spend and delivery from ' + PLATFORM_NAME[p] + '.' + (goal != null ? ' Under marks a row short of the goal, ' + showNum(goal, m.format, { cur }) + '.' : '')),
     stickyTable(h('table', { class: 'mx-t' }, head, tb, ft)), whyBox,
     leads && tot ? h('p', { class: 'mx-note' }, 'The total counts every campaign, lead campaigns included. The number at the top counts sales campaigns only.') : null));
-  if (p === 'meta') out.push(notConnected('Age, gender, placement, region and device splits: not connected yet'));
-  S.csv = { columns: [{ label: 'Name', get: r => r.name }, { label: 'ROAS', get: r => r.roas }, { label: 'Cost per sale', get: r => r.cpa }, { label: 'Spend', get: r => r.spend }, { label: 'Credited sales', get: r => r.revenue }, { label: 'Orders', get: r => r.purchases }, { label: PLATFORM_NAME[p] + ' orders', get: r => r.platformPurchases }],
+  S.csv = { columns: [{ label: 'Name', get: r => r.name }, { label: withModel('ROAS', t.attribution || S.model, p), get: r => r.roas }, { label: withModel('CPA', t.attribution || S.model, p), get: r => r.cpa }, { label: 'Spend', get: r => r.spend }, { label: withModel('Sales', t.attribution || S.model, p), get: r => r.revenue }, { label: 'Orders', get: r => r.purchases }, { label: PLATFORM_NAME[p] + ' orders', get: r => r.platformPurchases }],
     rows: gap ? [...rows, { name: gs.label || 'Not matched', ...gap }] : rows };
   return out;
 }
 
 /* ---------- Orders ---------- */
 async function viewOrders(m) {
-  if (!m.ordersRoute) return [h('p', { class: 'mx-empty' }, S.model === 'platform' ? 'Orders are listed under a Triple Whale model. Pick one above to see them.' : 'No orders list for this number.')];
+  if (!m.ordersRoute) return [h('p', { class: 'mx-empty' }, S.model === 'platform' ? 'Orders are listed under First click or Last click. Pick one above to see them.' : 'No orders list for this number.')];
   const o = await M.ordersBehind(m.ordersRoute);
   if (o.state === 'error') return [errorBox('Could not load the orders.', { message: o.note })];
   const cur = m.currency;
   const st = orderStrip(o.orders);
-  const money = v => showNum(v, 'money_precise', { cur });
+  const wO = wholeOf([...(o.orders || []).map(x => x.total), o.total], 'money');
+  const money = v => showNum(v, 'money_precise', { cur, whole: wO });
   const maxB = Math.max(1, ...st.bands.map(b => b.count));
   const strip = h('div', { class: 'mx-strip' },
     h('div', { class: 'mx-cell' }, h('div', { class: 'k' }, 'Orders'), h('div', { class: 'v' }, fmtValue(st.count, 'count')), h('div', { class: 's' }, o.total != null ? money(o.total) + ' in total' : '')),

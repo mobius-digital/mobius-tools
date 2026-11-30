@@ -1,5 +1,6 @@
-/* Ads page: parts every platform tab shares (KPI strip, health line, page address, the empty platform state). */
-import { h, svgNode, tooltip, ic, spark, numText, bigNumber, goalStatus, miniBullet, grainChart, dayTag, pointName, skeleton, swap, lastLoadedChart } from '../../kit.js';
+/* Ads page: parts every platform tab shares (the tile row, the source chip, health line, page address, the empty
+   platform state). */
+import { h, svgNode, tooltip, ic, numText, grainChart, dayTag, pointName, skeleton, swap, lastLoadedChart, kpiTile, changeChip } from '../../kit.js';
 import { dayHours } from '../../metrics.js';
 import { block, notConnected } from '../../kit.js';
 import { fmtValue, relativeTime, NONE } from '../../fmt.js';
@@ -37,53 +38,36 @@ export function pageCompare(ctx, platform = 'Meta') {
   return { word, short, today, keep, table: !today, note: today ? 'Same hours compare: ' + platform + ' is not read by the hour yet' : null };
 }
 
-/* ---------- KPI strip ---------- */
-/** One cell. m: { label, value, format, src, delta (compare object), spark: [values], sparkLabels: [dates], goal,
-    goalLabel, goalText, lowerIsBetter, sub, big, def }. Numbers follow the one number rule (numText / bigNumber). A
-    cell with a goal reads it like a table cell does: a bar with the goal tick, the fill muted and the word "Under
-    goal" when it misses (never color alone). */
-export function kpiCell(m, cur) {
-  const v = m.value;
-  const show = x => (m.format === 'freq' ? (+x).toFixed(2) : numText(x, m.format || 'count', { cur }));
-  const status = m.goal != null ? goalStatus(v, m.goal, m.lowerIsBetter ? 'down' : 'up') : null;
-  /* a value too long for a tile (a million and up) reads compact; the exact value is in the tooltip */
-  const huge = v != null && /money|count/.test(m.format || 'count') && Math.abs(v) >= 1e6;
-  const value = h('div', { class: 'kv num' + (v == null ? ' none' : '') + (status === 'under' ? ' under' : '') },
-    v == null ? (m.none || 'No data') : huge ? h('span', { class: 'kv-c' }, fmtValue(v, /money/.test(m.format) ? 'money' : 'count', { compact: true, cur }))
-      : m.big && m.format !== 'freq' ? bigNumber({ value: v, format: m.format || 'count', cur, size: 'tile', tone: 'muted', label: m.label }) : show(v));
-  if (huge) tooltip(value, m.label + ' ' + show(v));
-  const missWord = m.lowerIsBetter ? 'Over goal' : 'Under goal';
-  const sub = h('div', { class: 'ks' });
-  if (m.delta && m.delta.deltaPct != null && isFinite(m.delta.deltaPct)) {
-    const d = m.delta.deltaPct, up = d >= 0, tone = m.delta.better == null || Math.abs(d) < 0.005 ? 'flat' : m.delta.better ? 'up' : 'down';
-    const chip = h('span', { class: 'dchip ' + tone, tabindex: '0', 'aria-label': (up ? 'Up ' : 'Down ') + fmtValue(Math.abs(d), 'pct') + ' vs compare' + (m.delta.value != null ? ', was ' + show(m.delta.value) : '') }, ic(up ? 'arrow-up' : 'arrow-down'), fmtValue(Math.abs(d), 'pct'));
-    if (m.delta.value != null) tooltip(chip, 'Was ' + show(m.delta.value) + (m.delta.window && m.delta.window.dates ? ', ' + m.delta.window.dates : ''));
-    sub.append(chip);
-  }
-  if (m.sub) sub.append(h('span', null, m.sub));
-  let mark = null;
-  if (m.goal != null && v != null) {
-    /* the same goal read as the table cells: the kit's miniBullet (goal tick, muted fill under goal) and the same
-       small "under" / "over" word beside it, never color alone */
-    const goalWords = m.goalText || (m.goalLabel || 'Goal') + ' ' + numText(m.goal, m.format, { cur });
-    const bar = h('span', { class: 'kmb', role: 'img', tabindex: '0', 'aria-label': `${m.label} ${show(v)} against ${goalWords}${status === 'under' ? ', ' + missWord.toLowerCase() : status === 'met' ? ', on goal' : ''}` },
-      miniBullet({ value: v, goal: m.goal, better: m.lowerIsBetter ? 'down' : 'up', width: 120 }));
-    tooltip(bar, () => [h('b', null, m.label + ' ' + show(v)), h('span', null, goalWords), status === 'under' ? h('span', null, missWord) : h('span', null, 'On goal')]);
-    mark = h('div', { class: 'kgl' }, bar, status === 'under' ? h('span', { class: 'c-under' }, m.lowerIsBetter ? 'over' : 'under') : null, h('span', { class: 'kgw' }, goalWords));
-  } else if (m.spark && m.spark.filter(x => x != null).length > 1) {
-    mark = Array.isArray(m.sparkLabels) && m.sparkLabels.length === m.spark.length
-      ? spark(m.spark, { width: 160, height: 26, labels: m.sparkLabels, format: m.format === 'freq' ? 'count' : m.format, label: m.label + ' by day' })
-      : spark(m.spark, { width: 160, height: 26 });
-  }
-  const label = h('div', { class: 'kl' }, logo(m.src, 12), h('span', null, m.label));
-  if (m.def) tooltip(label, m.def);
-  return h('div', { class: 'kpi' + (m.big ? ' big' : '') + (status === 'under' ? ' miss' : '') }, label, value, sub, mark);
+/* ---------- the platform tiles (chart decisions "Meta" and "TikTok", 2026-11-29) ---------- */
+/** One row of the shared tile (kit/tile.js kpiTile) under a section header: the platform's name, subtitle = the dates
+    and the attribution model. No card title, no caption. tiles: [{ key, label, logo, value, format, compare, trend:
+    [values], goal, goalText, state, foot, note }]. labels: the trend's bucket keys. trendKind / caption: what the
+    lines are (kit/tile.js trendKind; one day without an hourly read is the last 7 days by day, said in the foot).
+    -> <section class="ads-sec"> */
+export function tileRow({ name, logo: lg, sub, tiles = [], labels = [], trendKind = 'day', caption = null, cur, cmpWord = null, extra = null } = {}) {
+  const tip = (v, format) => (v == null ? null : numText(v, format || 'count', { cur }));
+  const els = tiles.map(t => {
+    const live = !t.state || t.state === 'ok';
+    const ch = live && t.compare && t.compare.deltaPct != null && isFinite(t.compare.deltaPct) ? t.compare : null;
+    const chip = ch ? changeChip({ key: t.key, change: ch.deltaPct, value: null, prev: null, label: cmpWord || 'vs compare' }) : null;
+    if (chip && ch.value != null) tooltip(chip, 'Was ' + tip(ch.value, t.format) + (ch.window && ch.window.dates ? ', ' + ch.window.dates : ''));
+    /* ROAS and CPA print their goal under the number (the compare is in the chip's tooltip); others the compare */
+    const cmp = t.goalText != null ? t.goalText : ch && ch.value != null ? (cmpWord ? cmpWord.replace(/^vs /, '').replace(/^./, c => c.toUpperCase()) + ' ' : 'Was ') + tip(ch.value, t.format) : t.note || '';
+    const series = Array.isArray(t.trend) && t.trend.filter(v => v != null).length > 1 ? t.trend : null;
+    const trend = series ? { series, labels: labels.length === series.length ? labels.map(l => (/^\d{4}-\d{2}-\d{2}$/.test(l) ? pointName(l) : l)) : null, goal: t.goal, goalLabel: null, format: t.format, caption } : null;
+    const el = kpiTile({ key: t.key, label: t.label, logo: t.logo, value: t.value, format: t.format, cur, chip, cmp, trend, foot: t.foot || (caption && series ? caption : ''), state: t.state || 'ok',
+      goal: t.goal, trendKind: series ? trendKind : 'none', errorText: t.errorText, connectHref: t.connectHref });
+    /* a CPA miss reads 'over goal' with an up arrow: the kit tile takes the metric's direction */
+    return el;
+  });
+  return h('section', { class: 'ads-sec', 'aria-label': name },
+    h('div', { class: 'ads-sec-h' }, lg ? logo(lg, 16) : null, h('h2', null, name), sub ? h('span', { class: 'ads-sec-s' }, sub) : null, extra),
+    h('div', { class: 'ads-tiles', style: { '--tc': String(tiles.length) } }, els));
 }
-export function kpiStrip(cells, cur, note) {
-  const el = h('div', { class: 'kpis', role: 'group', 'aria-label': 'Key numbers', style: { '--kc': String(cells.length) } }, cells.map((c, i) => { const k = kpiCell(c, cur); if (i === cells.length - 1 && cells.length % 2) k.classList.add('odd-last'); return k; }));
-  if (note) el.append(h('div', { class: 'kpi-note' }, note));
-  return el;
-}
+/** The source of a card as a chip in its head (rule 1: the subtitle holds dates and the model; the source is a chip). */
+export const srcChip = text => (text ? h('span', { class: 'ads-src', title: 'Source: ' + text }, text) : null);
+/** The goal words under a tile: 'Goal 2.50x', 'Goal $32'. */
+export const goalUnder = (g, format, cur) => (g == null ? null : 'Goal ' + numText(g, format === 'money_precise' ? 'money' : format, { cur }));
 
 /* ---------- health line ---------- */
 /** items: [{ label, value, tone: 'ok'|'bad'|'unread', icon }]. Problems first; every check not read or not connected
@@ -132,13 +116,13 @@ export function hintAbove(tableEl) {
 
 /** One day on an Ads tab (Cole fix 4): the chart is by hour, like Home and the panel. No platform reads spend by hour
     for a closed day, so the bars are the store's sales by hour (the same chart Home draws for the day) and the
-    platform's spend for the day rides in the legend line. No goal band: a day total has no hourly shape to judge.
+    platform spend for the day is the Ad spend tile above. No goal band: a day total has no hourly shape to judge.
     -> { el, range } ; range is the subtitle text. onRange(text) fires once the hours load. */
 export function dayHourChart({ brand, date, platform = 'Meta', spend = null, cur, width = 1000, onRange } = {}) {
   const isPhone = typeof innerWidth !== 'undefined' && innerWidth < 768;
   const box = h('div', { class: 'ads-hours' }, skeleton('chart'));
-  const spendText = spend != null ? ` · ${platform} spend ${numText(spend, 'money', { cur })} that day` : '';
-  const range = pointName(date) + ' · by hour' + spendText;
+  /* rule 1: the subtitle is dates only; the platform's spend for the day is the Ad spend tile above */
+  const range = pointName(date) + ', by hour';
   const draw = (x, dd) => {
     const hrs = x.sales.slice(0, 24);
     const now = x.now != null ? x.now : null;
@@ -150,7 +134,7 @@ export function dayHourChart({ brand, date, platform = 'Meta', spend = null, cur
     if (x && x.sales) { swap(box, draw(x, date)); if (onRange) onRange(range); return; }
     /* the day's hours did not load: the newest day before it that did, named by the kit's date chip */
     swap(box, lastLoadedChart({ date, back: 7, dayName: pointName, load: dd => dayHours(brand, dd).then(y => (y && y.sales ? y : null)), isEmpty: y => !y,
-      render: (y, dd) => { if (onRange) onRange('Showing ' + pointName(dd) + ', the last day that loaded · by hour'); return draw(y, dd); } }));
+      render: (y, dd) => { if (onRange) onRange('Showing ' + pointName(dd) + ', the last day that loaded, by hour'); return draw(y, dd); } }));
   }).catch(() => swap(box, h('p', { class: 'muted' }, 'Hourly sales did not load.')));
   return { el: box, range };
 }

@@ -76,12 +76,12 @@ export const HOME_CSS = `
 .hm-pace { display: grid; gap: var(--sp-4); }
 .hm-pace-top { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--sp-4); }
 .hm-pace-ch { display: grid; gap: var(--sp-2); }
-.hm .bc-b { fill: var(--hm-bar); } .hm .bc-b.lit { fill: var(--ember-500); } .hm .bc-b.on { fill: var(--ember-300); }
+/* bars: the kit bar (kit/bar.js), one flat --data fill (rule 3) */
 .hm { --hm-bar: color-mix(in srgb, var(--ember-500) 36%, var(--surface-3)); }
 .hm-pace-ch .chwrap svg { width: 100%; height: auto; display: block; }
 .hm-pace-l { display: grid; gap: var(--sp-2); }
-.hm-pbar { position: relative; height: 8px; border-radius: 4px; background: var(--dot-off); margin: var(--sp-3) 0 var(--sp-1); }
-.hm-pbar .f { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 4px; background: var(--grad-h); }
+.hm-pbar { position: relative; height: 8px; border-radius: var(--bar-r); background: var(--data-track); margin: var(--sp-3) 0 var(--sp-1); }
+.hm-pbar .f { position: absolute; left: 0; top: 0; bottom: 0; border-radius: var(--bar-r); background: var(--data); }
 .hm-pbar .n { position: absolute; top: -5px; width: 2px; height: 18px; margin-left: -1px; border-radius: 1px; background: var(--ch-goal); }
 .hm-pbar .o { position: absolute; top: -3px; width: 14px; height: 14px; margin-left: -7px; border-radius: 50%; border: 2px solid var(--ink-2); background: var(--surface); }
 .hm .lg-sw.ring { width: 10px; height: 10px; border-radius: 50%; border: 2px solid var(--ink-2); background: none; }
@@ -211,19 +211,6 @@ export const HOME_CSS = `
 }
 
 /* ---------- batch 1b: tiles (one anatomy), spend and new customer cards, the changes switch ---------- */
-.ht { display: grid; gap: 6px; min-width: 0; }
-.ht-h { display: flex; align-items: center; gap: 6px; min-height: 24px; font-size: var(--fs-13); color: var(--ink-2); font-weight: 500; }
-.ht-h .sp { flex: 1; } .ht-l { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.ht-v { display: flex; align-items: baseline; gap: var(--sp-2); flex-wrap: wrap; min-height: 32px; }
-.ht-cmp { margin: 0; font-size: var(--fs-12); color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.ht-c { margin-top: 2px; }
-.ht-c .spkw, .ht-c .spk { display: block; width: 100%; }
-.ht-c .spk { height: 52px; }
-.ht-f { margin: 0; padding-top: 6px; font-size: var(--fs-11); color: var(--muted); box-shadow: inset 0 1px 0 var(--line); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.ht .hm-under { display: inline-flex; align-items: center; gap: 2px; font-size: var(--fs-12); }
-.ht .hm-under .ic { width: 12px; height: 12px; }
-.ht.miss .ht-c .la-line { stroke: var(--muted); }
-.ht .splitbox { margin-top: 4px; }
 .hm-sc { display: grid; gap: var(--sp-3); }
 .hm-sc-top { display: grid; gap: var(--sp-1); }
 .hm-sc .hm-big { font-size: 32px; }
@@ -267,7 +254,6 @@ export const HOME_CSS = `
 .hm-chfail > .skel, .hm-chfail > :first-child { grid-area: 1 / 1; opacity: .35; }
 .hm-chfail > .errst { grid-area: 1 / 1; align-self: center; justify-self: center; position: relative; z-index: 1; background: var(--surface); border-radius: 12px; padding: var(--sp-4); }
 /* a tile's foot keeps to two lines, the compare line names itself on hover (title) */
-.ht-f { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
 /* Changes: the switch and All changes get their own row once the card is narrow, the title and its line keep theirs */
 .hm-chg > .eb-h { flex-wrap: wrap; row-gap: var(--sp-2); }
 .hm-chg > .eb-h > .eb-t { flex: 1 1 260px; min-width: 0; }
@@ -287,7 +273,51 @@ export const HOME_CSS = `
 .hm-src-desk .tbl .stick { padding-left: var(--sp-5); }
 .hm-src-desk .hm-roas { gap: 4px; }
 /* a tile made Large or Wide: the same trend as a full chart (axes, the compare dashed, hover) */
-.ht-c.big { margin-top: 6px; min-width: 0; }
-.ht-c.big .labox, .ht-c.big .chwrap { width: 100%; }
-.ht-c.big .ch-legend { margin-bottom: 6px; }
+
+/* review.json decisions (2026-11-29) */
+/* Ad spend: the ranked list and its total */
+.hm-sp-tot { display: flex; justify-content: space-between; align-items: baseline; padding-top: var(--sp-2); margin-top: var(--sp-2); box-shadow: inset 0 1px 0 var(--line); font-size: var(--fs-13); }
+.hm-sp-tot span { color: var(--muted); }
+.hm-sp-tot b { font-weight: 600; }
+/* Changes: a log table; a row opens the side sheet */
+.hm-chtbl tbody tr { cursor: pointer; }
+.hm-chtbl tbody tr:focus-visible { outline: none; box-shadow: var(--focus); }
+@media (hover: hover) { .hm-chtbl tbody tr:hover { background: var(--surface-2); } }
+.hm-chtbl .hm-ch-t { white-space: nowrap; }
+.hm-chtbl .hm-ch-who { color: var(--ink-2); font-size: var(--fs-12); min-width: 90px; }
+.hm-chtbl .hm-ch-what { min-width: 200px; white-space: normal; }
+.hm-ch-wi { display: inline-flex; gap: 6px; align-items: flex-start; }
+.hm-ch-wi svg { flex: none; margin-top: 2px; }
+.hm-chtbl .hm-ch-on { color: var(--muted); font-size: var(--fs-12); white-space: normal; min-width: 110px; }
+.hm-chtbl tr.meta td { color: var(--muted); }
+.hm-chs { display: grid; gap: var(--sp-4); }
+.hm-chs dl { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: var(--sp-2) var(--sp-3); margin: 0; font-size: var(--fs-13); }
+.hm-chs dt { color: var(--muted); }
+.hm-chs dd { margin: 0; overflow-wrap: anywhere; }
+.hm-chs .hm-undo { justify-self: start; }
+.hm-chr { display: grid; gap: var(--sp-2); padding-top: var(--sp-3); border-top: 1px solid var(--line); }
+.hm-chr h3 { margin: 0; font-size: var(--fs-13); font-weight: 600; }
+.hm-chr-s { margin: 0; font-size: var(--fs-12); }
+.hm-chr-t th, .hm-chr-t td { text-align: right; font-variant-numeric: tabular-nums; }
+.hm-chr-t th:first-child { text-align: left; font-weight: 400; color: var(--muted); }
+/* Coming up: day ruler, phases (orange outline), scheduled changes, dashed today line */
+.hm-tl { position: relative; display: grid; gap: var(--sp-2); }
+.hm-tl-ruler, .hm-tl-body { position: relative; margin-left: 0; }
+.hm-tl-ruler { height: 30px; box-shadow: inset 0 -1px 0 var(--line); }
+.hm-tl-day { position: absolute; top: 0; display: grid; justify-items: center; line-height: 1.1; }
+.hm-tl-day small { font-size: 10px; color: var(--muted); }
+.hm-tl-day b { font-size: 12px; font-weight: 500; font-variant-numeric: tabular-nums; }
+.hm-tl-day.now b { color: var(--brand-ink); font-weight: 700; }
+.hm-tl-body { display: grid; gap: var(--sp-3); padding-top: 2px; }
+.hm-tl-today { position: absolute; top: -32px; bottom: 0; width: 0; border-left: 1.5px dashed var(--ink-2); z-index: 2; pointer-events: none; }
+.hm-tl-lane { display: grid; gap: 4px; }
+.hm-tl-lt { font-size: 11px; color: var(--muted); padding-left: 6px; }
+.hm-tl-rows { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.hm-tl-row { position: relative; height: 24px; border-radius: 6px; }
+.hm-tl-row:focus-visible { outline: none; box-shadow: var(--focus); }
+.hm-tl-bar { position: absolute; top: 3px; bottom: 3px; border-radius: var(--bar-r); }
+.hm-tl-bar.phase { box-shadow: inset 0 0 0 1.5px var(--data); background: color-mix(in srgb, var(--data) 8%, transparent); }
+.hm-tl-bar.change { background: var(--ink-2); border-radius: 50%; top: 7px; bottom: auto; height: 10px; width: 10px !important; margin-left: -5px; }
+.hm-tl-name { position: absolute; top: 0; line-height: 24px; font-size: var(--fs-12); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--ink); }
+.hm-tl-name.out { max-width: none; }
 `;

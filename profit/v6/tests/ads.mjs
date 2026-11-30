@@ -4,7 +4,8 @@ import assert from 'node:assert/strict';
 import { ok, done } from './_fixtures.mjs';
 import { deliveryOf, statusCounts, matches, filterTree, flattenAds, remainderRow, sumRows, derive, withShares, roleOf, enoughData,
   META_PRESETS, presetById, googleRows, byType, termRows, termSplit, parsePageQuery, pageQuery, googleType,
-  levelRows, levelCounts, reconcile, salesSpendDays, chartDays, compareFrom, trackingWords, phoneOrder, grainDays, hoursFromCum, isPlatformEvent, zeroResult } from '../pages/ads/model.js';
+  levelRows, levelCounts, reconcile, salesSpendDays, chartDays, compareFrom, trackingWords, phoneOrder, grainDays, hoursFromCum, isPlatformEvent, zeroResult,
+  typeRowOf, searchSplit, tileSeries, placementRows, retentionPoints, medianCurve, fadeRead, fadeWords, spansFrom, adChanges, attrRows, AD_MODEL_ROWS, sumDays, setShareRows } from '../pages/ads/model.js';
 import { readFileSync } from 'node:fs';
 
 const tree = [
@@ -64,6 +65,8 @@ await ok('enough data: 2x goal cost and 3 days', () => {
 });
 await ok('every preset names columns, the Page book six are there', () => {
   for (const id of ['performance', 'truth', 'delivery', 'creative', 'funnel', 'leads', 'budget', 'audience']) assert.ok(presetById(id).columns.length > 2, id);
+  assert.equal(presetById('truth').label, 'Meta vs pixel', 'the Truth check card is a column preset named Meta vs pixel');
+  assert.deepEqual(presetById('truth').columns, ['spend', 'platformPurchases', 'pixelPurchases', 'purchaseGap']);
   assert.equal(presetById('nope').id, 'performance');
   assert.ok(META_PRESETS.every(p => !new RegExp('[' + String.fromCharCode(0x2013, 0x2014) + ']').test(p.text + (p.missing || ''))));
 });
@@ -73,9 +76,9 @@ await ok('Google rows, by type adds up, search term split', () => {
     { id: 3, name: 'Generic', type: 'SEARCH', spend: 40, clicks: 20, impressions: 500, conversions: 1, value: 50 }]);
   assert.equal(rows[0].roas, 3); assert.equal(rows[1].cpa, null);
   const t = byType(rows);
-  assert.deepEqual(t.map(r => [r.name, r.spend]), [['Search', 140], ['Performance Max', 60]]);
+  assert.deepEqual(t.map(r => [r.name, r.spend]), [['Brand search', 100], ['Performance Max', 60], ['Search', 40]], 'a Search campaign named for the brand is its own row');
   assert.equal(t.reduce((s, r) => s + r.spend, 0), 200);
-  assert.equal(googleType('DEMAND_GEN'), 'Demand Gen');
+  assert.equal(googleType('DEMAND_GEN'), 'Demand Gen'); assert.equal(googleType('VIDEO'), 'YouTube');
   const sp = termSplit(termRows([{ term: 'a', spend: 10, conversions: 1 }, { term: 'b', spend: 5, conversions: 0 }, { term: 'c', spend: 2 }]));
   assert.deepEqual(sp, { sold: { count: 1, spend: 10 }, none: { count: 2, spend: 7 } });
 });
@@ -126,7 +129,9 @@ await ok('the needed line leaves lead campaigns out', () => {
 await ok('compare, tracking and phone order facts', () => {
   const c = compareFrom(12, 10); assert.equal(c.value, 10); assert.ok(Math.abs(c.deltaPct - 0.2) < 1e-9); assert.equal(c.better, true);
   assert.equal(compareFrom(5, null), null);
-  assert.equal(trackingWords({ platformPurchases: 10, purchases: 6 }).value, 'Meta saw 10 purchases, Triple Whale 6 (Meta 1.67x)');
+  const tw = trackingWords({ platformPurchases: 10, purchases: 6 });
+  assert.equal(tw.label, 'Meta vs pixel'); assert.equal(tw.value, 'Meta 10 orders, pixel 6, 1.67x');
+  assert.ok(!/triple whale/i.test(tw.label + tw.value), 'vendor neutral');
   assert.equal(trackingWords({ purchases: 6 }), null);
   assert.deepEqual(phoneOrder(['delivery', 'budget', 'spend', 'roas']), ['spend', 'roas', 'delivery', 'budget']);
 });
@@ -165,4 +170,66 @@ await ok('grain and the change toggle ride in the address', () => {
   assert.equal(parsePageQuery('grain=year').grain, null); assert.equal(parsePageQuery('').chg, 'team');
 });
 
+await ok('chart decisions: Search term spend splits sold, none and hidden by Google', () => {
+  const rows = termRows([{ term: 'a', spend: 60, conversions: 1 }, { term: 'b', spend: 25, conversions: 0 }]);
+  const sp = searchSplit(rows, 100);
+  assert.equal(sp.sold.spend, 60); assert.equal(sp.none.spend, 25); assert.equal(sp.hidden.spend, 15); assert.equal(sp.total, 100);
+  assert.ok(Math.abs(sp.sold.share + sp.none.share + sp.hidden.share - 1) < 1e-9);
+  assert.equal(searchSplit(rows, null).hidden, null, 'no campaign total, no hidden part');
+  assert.equal(searchSplit(rows, 50).hidden.spend, 0, 'never below 0');
+  assert.equal(typeRowOf({ type: 'Search', name: 'Brand | Exact' }), 'Brand search'); assert.equal(typeRowOf({ type: 'Search', name: 'Generic' }), 'Search');
+});
+await ok('chart decisions: tile lines sum per week, ROAS and CPA from their parts', () => {
+  const days = []; for (let i = 0; i < 14; i++) days.push({ date: new Date(Date.UTC(2026, 10, 16 + i)).toISOString().slice(0, 10), spend: 100, sales: 250, purchases: 2 });
+  const d = tileSeries(days, 'day'); assert.equal(d.labels.length, 14); assert.equal(d.roas[0], 2.5); assert.equal(d.cpa[0], 50);
+  const w = tileSeries(days, 'week', { from: days[0].date, to: days[13].date });
+  assert.equal(w.spend.length, 2); assert.equal(w.spend[0], 700); assert.equal(w.roas[0], 2.5); assert.equal(w.orders[0], 14); assert.equal(w.cpa[0], 50);
+});
+await ok('chart decisions: Spend by placement is scaled to 100% of spend, orders hidden under 5', () => {
+  const p = placementRows([{ key: 'Facebook Feed', spend: 478, meta_purchases: 3 }, { key: 'Instagram Reels', spend: 322, meta_purchases: 1 }, { key: 'Instagram Stories', spend: 200, meta_purchases: 0 }]);
+  assert.equal(p.total, 1000); assert.ok(Math.abs(p.rows[0].share - 0.478) < 1e-9, 'Feed at 47.8% fills about half the track, not all of it');
+  assert.equal(p.showOrders, false); assert.equal(placementRows([{ key: 'x', spend: 10, meta_purchases: 5 }]).showOrders, true);
+  assert.equal(p.rows[0].cpa, 478 / 3);
+});
+await ok('chart decisions: video retention starts at 100%, adds the 3 second step, median needs 3 videos', () => {
+  const pts = retentionPoints([0.3, 0.2, 0.1, 0.05, 0.02]);
+  assert.deepEqual(pts.map(p => p.label), ['Start', '3 sec', '25%', '50%', '75%', 'End']); assert.equal(pts[0].value, 1); assert.equal(pts[1].value, 0.3);
+  assert.equal(retentionPoints(null), null, 'a still image has no curve');
+  assert.equal(medianCurve([[1, 1, 1, 1, 1], [2, 2, 2, 2, 2]]), null);
+  assert.deepEqual(medianCurve([[0.1, 0.1, 0.1, 0.1, 0.1], [0.3, 0.2, 0.1, 0, 0], [0.2, 0.2, 0.2, 0.2, 0.2]]), [0.2, 0.2, 0.1, 0.1, 0.1]);
+});
+await ok('chart decisions: fading read is the last 7 days against the 7 before, in plain words', () => {
+  const days = []; for (let i = 0; i < 14; i++) days.push({ date: new Date(Date.UTC(2026, 10, 1 + i)).toISOString().slice(0, 10), impressions: 1000, clicks: i < 7 ? 30 : 20, frequency: i < 7 ? 1 : 2.54 });
+  const f = fadeRead(days);
+  assert.ok(Math.abs(f.ctr - (-1 / 3)) < 1e-9); assert.ok(Math.abs(f.frequency - 1.54) < 1e-9);
+  assert.equal(fadeWords(f), 'CTR down 33%, frequency up 154%');
+  assert.equal(fadeRead(days.slice(0, 10)), null);
+});
+await ok('chart decisions: ad timeline spans and its changes', () => {
+  const s = spansFrom([{ date: '2026-11-01', spend: 5 }, { date: '2026-11-02', spend: 5 }, { date: '2026-11-03', spend: 0 }, { date: '2026-11-04', spend: 2 }]);
+  assert.deepEqual(s, [{ from: '2026-11-01', to: '2026-11-02', days: 2 }, { from: '2026-11-04', to: '2026-11-04', days: 1 }]);
+  const ch = adChanges([{ objectId: 'a1', summary: 'Turned off' }, { objectId: 's1', summary: 'Budget $20 to $30' }, { objectId: 's1', summary: 'Ad set turned on' }, { objectId: 'x', summary: 'Turned off' }], { adId: 'a1', adsetId: 's1' });
+  assert.deepEqual(ch.map(c => c.summary), ['Turned off', 'Ad set turned on'], 'the set only when it went on or off');
+});
+await ok('chart decisions: sales by attribution model uses the rule 4 names, unread models say so', () => {
+  assert.deepEqual(AD_MODEL_ROWS.map(r => r.label).slice(0, 4), ['First click', 'Last click', 'Triple Attribution', 'Triple Attribution + views']);
+  const rows = attrRows({ tw_pixel: sumDays([{ spend: 100, revenue: 250, purchases: 5 }, { spend: 50, revenue: 50, purchases: 1 }]) });
+  const last = rows.find(r => r.id === 'tw_pixel');
+  assert.equal(last.ready, true); assert.equal(last.orders, 6); assert.equal(last.roas, 2); assert.equal(last.cpa, 25);
+  assert.equal(rows.find(r => r.id === 'tw_triple').ready, false);
+  assert.ok(rows.every(r => !/7-day click only/i.test(r.label)));
+});
+await ok('chart decisions: share of ad set spend, biggest first, the anchor at 70%+', () => {
+  const r = setShareRows([{ id: 'a', spend: 20 }, { id: 'b', spend: 75 }, { id: 'c', spend: 5 }], 100);
+  assert.deepEqual(r.map(x => x.id), ['b', 'a', 'c']); assert.equal(r[0].anchor, true); assert.equal(r[1].anchor, false); assert.equal(r[0].share, 0.75);
+});
+await ok('chart decisions: the Ads page draws no cut chart and names its titles plainly', () => {
+  const src = ['meta-view.js', 'google-view.js', 'other-view.js', 'detail.js', 'adcharts.js', 'chart.js', 'shared.js'].map(f => readFileSync(new URL('../pages/ads/' + f, import.meta.url), 'utf8')).join('\n');
+  const code = src.replace(/\/\*[\s\S]*?\*\//g, '');
+  for (const gone of ["'Credited sales'", "'Cost per sale'", 'Truth check', "'Spend and credited sales'", 'Amazon ledger', "'First click and last click'", "label: 'Pixel'"]) assert.ok(!code.includes(gone), gone);
+  for (const t of ["'Spend and sales by day'", "'Google by campaign type'", "'Search term spend'", "'Ad timeline'", "'Sales by attribution model'", "'Share of ad set spend'", "'Video retention'", "'Spend by placement'", "'CTR and frequency by day'"]) assert.ok(src.includes(t), t);
+  assert.ok(!new RegExp('[' + String.fromCharCode(0x2013, 0x2014) + ']').test(code), 'no em or en dashes in copy');
+});
+
 done('ads');
+

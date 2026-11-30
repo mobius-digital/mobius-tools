@@ -10,8 +10,14 @@
    metrics.js or the frozen copy; the few sums the page needs are in model.js and listed as open. */
 
 import { h, ic, svgNode, pill, addStyles } from '../../kit.js';
-import { block, heroNumber, deltaChip, notConnected } from '../../kit/blocks.js';
-import { spark, splitBar, sourceColor } from '../../kit/ember.js';
+import { block, heroNumber, notConnected } from '../../kit/blocks.js';
+import { grainChart, phoneWidth } from '../../kit/ember.js';
+import { kpiTile, changeChip } from '../../kit/tile.js';
+import { title } from '../../defs.js';
+import { creditBySource } from '../../metrics.js';
+import { salesByChannel as channelTable } from '../../kit/channels.js';
+import { monthPlan, monthPaceRows } from '../../kit/monthpace.js';
+import { dayTable } from './parts.js';
 import { adCard } from '../../kit/adcard.js';
 import { shareButton } from '../../kit/share.js';
 import { openPanel } from '../../kit/panel.js';
@@ -19,17 +25,16 @@ import { empty } from '../../kit/states.js';
 import { storeSales, adSpend, storeMer, newCustomers, cac, aov, orders, creditedSales, roas, changes, scopeOf } from '../../metrics.js';
 import { goalFor, breakEvenFor } from '../../goals.js';
 import { windowFor, localDate, setChoice } from '../../window.js';
-import { modelLabel } from '../../sources.js';
+import { modelLabel, modelOf } from '../../sources.js';
 import { sourceLogo } from '../../icons.js';
 import { isSample } from '../../data.js';
 import { fmtValue, datesLabel, relativeTime, NONE } from '../../fmt.js';
 import { refresh } from '../../router.js';
-import { periodFor, stepPeriod, latestPeriod, periodName, nextName, startFromQuery, withStart, platformRows, spendUnread, isPlatformChange, salesSegments, addsUpLine, reportRowFor, reportState, bestAds, addDays, plainNote,
-  fromFrozen, FROZEN_MODEL, liveMoved, everyDayRead, onPeriodDays, weekBuckets, paceMonth, planToDate, tileMissing, goalName, flatChange, splitDates, mergeChanges, storeSpendGap } from './model.js';
+import { periodFor, stepPeriod, latestPeriod, periodName, nextName, startFromQuery, withStart, platformRows, spendUnread, isPlatformChange, addsUpLine, reportRowFor, reportState, bestAds, addDays, plainNote,
+  fromFrozen, FROZEN_MODEL, liveMoved, everyDayRead, onPeriodDays, weekBuckets, paceMonth, tileMissing, goalName, splitDates, mergeChanges, storeSpendGap } from './model.js';
 import { reportList, reportFrozen, adsWithState } from './reads.js';
-import { adCreatives } from '../../metrics.js';
-import { dayBars, merLine, salesLine, goalBullet } from './rpcharts.js';
-import { numText, bigNumber } from '../../kit/number.js';
+import { adCreatives, sourceRows } from '../../metrics.js';
+import { numText } from '../../kit/number.js';
 import { grainFor } from '../../kit/grain.js';
 import { CSS } from './styles.js';
 
@@ -66,8 +71,6 @@ const asClient = () => isSample() && /(^|&)as=client(&|$)/.test(query());
 const canEdit = ctx => { if (asClient()) return false; const r = ctx.session && ctx.session.role; return r === 'owner' || r === 'team'; };
 /* a goal's name in the one number rule (ratios two decimals) */
 const gName = g => goalName(g, (x, f) => numText(x, f));
-/* the change chip: under half a percent it is flat, no arrow (kit deltaChip keeps the arrow) */
-const chip = (o) => (flatChange(o.value, o.prev) ? h('span', { class: 'dchip flat', 'aria-label': 'No change' }, '0%') : deltaChip(o));
 /* the change log for a window, paged by halves while an answer fills its limit (the route returns the newest 2000
    events first, so a busy month would drop the team's early changes); a single day that still fills it stays capped */
 async function allChanges(b, from, to, depth = 0) {
@@ -107,14 +110,19 @@ export function reportPage(kind) {
       const plat = ['meta', 'google', 'tiktok'];
       const pm = kind === 'weekly' ? paceMonth(p) : null;
       const mtdWin = pm ? { ...windowFor(b, { preset: 'custom', from: pm.from, to: pm.to }), label: datesLabel(pm.from, pm.to) } : null;
-      const [store, spend, mer, nc, ncCost, avg, ord, credited, roasM, adList, ch, list, be, monthGoal, mtd, mtdGoal] = await Promise.all([
+      const [store, spend, mer, nc, ncCost, avg, ord, credited, roasM, adList, ch, list, be, mtd] = await Promise.all([
         storeSales(b, win, o), adSpend(b, win, o), storeMer(b, win, o), newCustomers(b, win, o), cac(b, win, o), aov(b, win, o), orders(b, win, o),
         Promise.all(plat.map(id => creditedSales(b, id, win, { ...o, breakdown: false }))),
         Promise.all(plat.map(id => roas(b, id, win, { ...o, breakdown: false, series: false }))),
         adsWithState(b, win, o), allChanges(b, p.from, p.to), reportList(b, today), breakEvenFor(b, 'store_mer').catch(() => null),
-        kind === 'monthly' ? goalFor(b, 'sales', { date: p.to, from: p.from, preset: 'last-month' }).catch(() => null) : null,
         mtdWin ? storeSales(b, mtdWin, { compare: 'none', breakdown: false, series: false }) : null,
-        mtdWin ? goalFor(b, 'sales', { date: pm.to, from: pm.from, preset: 'mtd' }).catch(() => null) : null,
+      ]);
+      /* Month pace: ad spend so far and its plan (one plan number per month, the same read Home uses); Sales by
+         channel: new customers and each platform's own number per channel (the hub read Home uses) */
+      const [mtdSpend, plan, credit] = await Promise.all([
+        mtdWin ? adSpend(b, mtdWin, { compare: 'none', breakdown: false, series: false }) : null,
+        monthPlan(b, pm ? pm.to : p.to).catch(() => null),
+        modelOf(ctx.attribution).send ? creditBySource(b, win, modelOf(ctx.attribution).send).catch(() => null) : null,
       ]);
       const by = arr => Object.fromEntries(plat.map((id, i) => [id, arr[i]]));
       /* thumbnails for the ads that spent most (the ad creative read, GET); an ad without one keeps the placeholder */
@@ -135,7 +143,7 @@ export function reportPage(kind) {
       const useFrozen = !!(frozen && ctx.attribution === FROZEN_MODEL);
       /* the goal objects ride on the live metrics (goals.js); the frozen copy keeps them */
       const shown = useFrozen ? { ...frozen, mer: { ...frozen.mer, goal: live.mer.goal }, ncCost: { ...frozen.ncCost, goal: live.ncCost.goal } } : live;
-      return { b, today, p, prevP, name, win, ...shown, live, frozen, frozenRead, useFrozen, sent, row, ads: adList, ch, list, be, monthGoal, mtd, mtdWin, mtdGoal, pm, adGoal, adRoasGoal };
+      return { b, today, p, prevP, name, win, ...shown, live, frozen, frozenRead, useFrozen, sent, row, ads: adList, ch, list, be, mtd, mtdWin, mtdSpend, plan, credit, pm, adGoal, adRoasGoal, attr: ctx.attribution };
     },
     render(root, ctx, d) {
       addStyles('rp-css', CSS);
@@ -147,11 +155,11 @@ export function reportPage(kind) {
       root.append(h('div', { class: 'ember-bleed', 'aria-hidden': 'true' }), page);
       const model = d.useFrozen ? modelLabel(FROZEN_MODEL, 'meta') : modelLabel(ctx.attribution, 'meta');
       const storeSrc = d.useFrozen ? 'Report as sent' : d.store.source ? d.store.source.name : 'Store';
-      const srcLine = `Store: ${storeSrc} · Spend: each platform · Credited sales: ${model}`;
+      const srcLine = `Store: ${storeSrc} · Spend: each platform · Sales: ${model}`;
       const st = reportState(d.row, d.b.tz);
       const busy = () => { page.classList.add('rp-busy'); page.setAttribute('aria-busy', 'true'); };
 
-      page.append(...[cover(d, ctx, st, srcLine, busy), pace(d), byPlatform(d, model), d.p.kind === 'monthly' ? weekByWeek(d) : null, dayByDay(d), bestAdsBlock(d), changed(d), learnedPlan(d, ctx), storeStrip(d)].filter(Boolean));
+      page.append(...[cover(d, ctx, st, srcLine, busy), pace(d), salesByChannel(d, ctx, model), dayByDay(d), bestAdsBlock(d), changed(d), learnedPlan(d, ctx), storeStrip(d)].filter(Boolean));
 
       const every = h('button', { type: 'button', class: 'btn secondary rp-every-btn', 'aria-haspopup': 'dialog' }, ic('report'), h('span', null, 'Every report'));
       every.addEventListener('click', () => openEvery(d, kind, busy));
@@ -183,17 +191,12 @@ function cover(d, ctx, st, srcLine, busy) {
     h('p', { class: 'rp-eyebrow' }, KIND_WORD[d.p.kind], ' · ', d.b.name),
     h('div', { class: 'rp-period' }, step(prev, -1), h('h2', { class: 'rp-pname' }, d.name), step(next, 1), pill(st.tone, st.text)),
     h('p', { class: 'rp-dates muted' }, asOf ? (d.useFrozen ? 'Numbers as sent, made ' : 'Numbers as of ') + stamp(asOf, d.b.tz) : 'Not read yet'));
-  const pd = prevDays(d);
-  const ghost = pd && s.series ? s.series.map((_, i) => (pd.series[i] ? pd.series[i].value : null)) : null;
-  const ghostLabel = PREV_WORD[d.p.kind] + (pd && pd.live ? ' (live)' : '');
   const moved = d.useFrozen ? liveMoved(s.value, d.live.store.value) : null;
   const left = h('div', { class: 'rp-cv-l' }, head,
-    heroNumber({ value: s.value, format: 'money', label: 'Store sales', sub: s.value != null ? scopeOf(s).label : null }),
-    h('div', { class: 'rp-vs' }, s.compare ? chip({ value: s.value, prev: s.compare.value }) : null,
+    heroNumber({ value: s.value, format: 'money', label: title('store_sales'), sub: s.value != null ? scopeOf(s).label : null }),
+    h('div', { class: 'rp-vs' }, s.compare ? changeChip({ key: 'store_sales', value: s.value, prev: s.compare.value, label: 'vs ' + datesLabel(d.prevP.from, d.prevP.to) }) : null,
       h('span', { class: 'muted' }, s.compare ? `${PREV_WORD[d.p.kind]} ${whole(s.compare.value)}` : 'No earlier period to compare')),
-    s.series && s.series.length > 1 ? h('div', { class: 'rp-cv-spark' },
-      h('div', { class: 'rp-spark-k muted' }, h('span', null, h('i', { class: 'rp-k line' }), 'Store sales ' + grainWord(d.p)), ghost ? h('span', null, h('i', { class: 'rp-k ghost' }), ghostLabel) : null),
-      salesLine({ days: s.series.map(x => ({ date: x.date, value: x.value })), ghost, ghostLabel, title: 'Store sales ' + grainWord(d.p) })) : null,
+    salesBars(d),
     stateNote(s),
     frozenLine(d, ctx, moved),
     h('p', { class: 'rp-model muted' }, srcLine + '.'));
@@ -203,12 +206,12 @@ function cover(d, ctx, st, srcLine, busy) {
   /* a platform whose spend read failed: the spend total, MER and cost per new customer leave it out; say so on each */
   const sg = spendUnread(d.spend);
   const gap = sg.length ? `Leaves out ${sg.join(' and ')} spend (not read)` : null;
+  const cacGoal = d.ncCost.goal && d.ncCost.goal.value != null ? d.ncCost.goal : null;
   const tiles = h('div', { class: 'rp-tiles' },
-    tile('Ad spend', d.spend, d, { key: 'ad_spend', good: null, gap, foot: 'Each platform', extra: spendSplit(d.spend) }),
-    tile('Store MER', d.mer, d, { key: 'store_mer', gap, foot: 'Store sales / all ad spend', missing: tileMissing('store_mer', { spend: spendV }), extra: d.mer.value != null ? goalBullet({ value: d.mer.value, goal: goalMer ? goalMer.value : null, breakEven: be ? be.value : null, max: Math.max(4, Math.ceil(Math.max(d.mer.value, goalMer ? goalMer.value : 0, be ? be.value : 0) * 1.25)), label: 'Store MER' }) : null,
-      goalText: goalMer ? gName(goalMer) : 'No goal set' }),
-    tile('New customers', d.nc, d, { key: 'new_customers', foot: d.useFrozen ? 'Report as sent' : d.nc.source ? d.nc.source.name : '' }),
-    tile('Cost per new customer', d.ncCost, d, { key: 'cac', good: false, gap, foot: 'Ad spend / new customers', missing: tileMissing('cac', { spend: spendV, newCustomers: ncV }), goalText: d.ncCost.goal && d.ncCost.goal.value != null ? gName(d.ncCost.goal) : null }));
+    tile(d.spend, d, { key: 'ad_spend', gap, foot: 'Each platform' }),
+    tile(d.mer, d, { key: 'store_mer', gap, goal: goalMer, foot: ['Store sales / all ad spend', goalMer ? gName(goalMer) : 'No goal set', be ? 'Break-even ' + rx(be.value) : null].filter(Boolean).join(' · '), missing: tileMissing('store_mer', { spend: spendV }) }),
+    tile(d.nc, d, { key: 'new_customers', foot: d.useFrozen ? 'Report as sent' : d.nc.source ? d.nc.source.name : '' }),
+    tile(d.ncCost, d, { key: 'cac', gap, goal: cacGoal, foot: ['Ad spend / new customers', cacGoal ? gName(cacGoal) : null].filter(Boolean).join(' · '), missing: tileMissing('cac', { spend: spendV, newCustomers: ncV }) }));
   /* a long read (past about 8 lines) runs full width under the cover so the left column never ends in a hole */
   const txt = readText(d);
   const longRead = !!txt && (txt.length > 420 || txt.split('\n').length > 7);
@@ -221,26 +224,37 @@ function frozenLine(d, ctx, moved) {
   if (!d.useFrozen) return h('p', { class: 'rp-chip-model' }, ic('info'), h('span', null, `Viewing ${modelLabel(ctx.attribution, 'meta')}: live numbers. The report as sent uses ${modelLabel(FROZEN_MODEL, 'meta')}.`));
   return h('p', { class: 'rp-frz muted' }, ic('lock'), h('span', null, 'Frozen as sent.', moved != null ? ` Live now: ${whole(moved)} (late attribution or refunds).` : ''));
 }
-function spendSplit(m) {
-  const rows = ((m.breakdown && m.breakdown.rows) || []).filter(r => r.value > 0).map(r => ({ id: ['meta', 'google', 'tiktok', 'amazon'].includes(r.id) ? r.id : 'other', label: r.id === 'other' ? 'Other paid' : r.label, value: r.value }));
-  return rows.length ? h('div', { class: 'rp-msplit' }, splitBar({ rows, format: 'money', label: 'Ad spend by platform' })) : null;
+/* Store sales: the Home component (kit grainChart, one flat orange bar per day, the same days of the previous
+   period as the gray bar behind). A week or a month is drawn by day (the grain rule). */
+function salesBars(d) {
+  const s = d.store;
+  if (!s.series || s.series.length < 2) return null;
+  const pd = prevDays(d);
+  const cmp = pd ? s.series.map((_, i) => (pd.series[i] ? { date: pd.series[i].date, value: pd.series[i].value } : null)) : null;
+  const c = grainChart({ store: true, grain: 'day', series: s.series.map(x => ({ key: x.date, date: x.date, label: x.date, value: x.value })), compare: cmp,
+    seriesLabel: datesLabel(d.p.from, d.p.to), compareLabel: datesLabel(d.prevP.from, d.prevP.to) + (pd && pd.live ? ' (live)' : ''),
+    format: 'money', width: phoneWidth() ? 360 : 560, height: phoneWidth() ? 220 : 200, lit: -1, phone: false, title: `${title('store_sales')} ${grainWord(d.p)}, ${d.win.dates}` });
+  return h('div', { class: 'rp-cv-bars' }, h('h3', { class: 'rp-sub' }, title('store_sales')), c.el);
 }
-/* A shared-style tile: label, change, value, a day spark when the metric has days, and a click that opens the metric
-   panel for the report's dates (the live panel; a frozen copy has no panel of its own). */
-function tile(label, m, d, { key, good = true, foot, extra, goalText, missing, gap } = {}) {
+/* The shared tile (kit/tile.js): name, change chip colored by meaning, number, the previous period, the trend by day
+   (gray dashed = the previous period), a goal line where the metric has one; a click opens the metric panel for the
+   report's dates (the live panel; a frozen copy has no panel of its own). */
+function tile(m, d, { key, foot, goal, missing, gap } = {}) {
+  const label = title(key);
   const prev = m.compare && m.compare.value != null ? m.compare.value : null;
   const fmt = x => numText(x, m.format, { cur: m.currency });
-  const sp = m.series && m.series.filter(x => x.value != null).length > 1 ? h('span', { class: 'rp-tile-sp' }, spark(m.series.map(x => x.value), { width: 72, height: 24, labels: m.series.map(x => x.date), format: m.format, label: label + ' by day' })) : null;
+  const pts = (m.series || []).filter(x => x.value != null);
+  const pd = key === 'store_sales' ? prevDays(d) : null;
+  const ghost = m.compareSeries && m.compareSeries.length ? (m.series || []).map((_, i) => (m.compareSeries[i] ? m.compareSeries[i].value : null)) : pd ? pd.series.map(x => x.value) : null;
+  const trend = pts.length > 1 ? { series: m.series.map(x => x.value), labels: m.series.map(x => x.date), ghost, ghostLabel: PREV_WORD[d.p.kind], goal: goal ? goal.value : null, caption: grainWord(d.p) } : null;
+  const t = kpiTile({ key, label, value: m.value, format: m.format, cur: m.currency, state: m.value == null && m.state === 'error' ? 'error' : 'ok',
+    change: prev ? m.value / prev - 1 : null, changeLabel: 'vs ' + PREV_WORD[d.p.kind].toLowerCase(), goal: goal ? goal.value : null,
+    cmp: prev != null ? `${PREV_WORD[d.p.kind]} ${fmt(prev)}` : (m.value == null ? (plainNote(m.stateNote, label.toLowerCase()) || missing || 'Not read') : 'No earlier period'),
+    trend, trendKind: trend ? 'day' : 'none', foot });
   const el = h('div', { role: 'button', tabindex: '0', class: 'rp-tile', 'aria-haspopup': 'dialog', 'aria-label': `${label}: ${m.value != null ? fmt(m.value) : 'not read'}. Open the details` },
-    h('div', { class: 'rp-tile-h' }, h('span', { class: 'rp-tile-l' }, label), prev != null ? chip({ value: m.value, prev, good }) : null),
-    h('div', { class: 'rp-tile-vr' }, h('span', { class: 'rp-tile-v' }, bigNumber({ value: m.value, format: m.format, cur: m.currency, size: 'tile', tone: 'muted', label, none: NONE })), sp),
-    h('div', { class: 'rp-tile-s muted' }, prev != null ? `${PREV_WORD[d.p.kind]} ${fmt(prev)}` : (m.value == null ? (plainNote(m.stateNote, label.toLowerCase()) || missing || 'Not read') : 'No earlier period')),
-    gap && !d.useFrozen ? h('div', { class: 'rp-tile-gap' }, ic('alert'), h('span', null, gap)) : null,
-    extra ? h('div', { class: 'rp-tile-x' }, extra) : null,
-    goalText ? h('div', { class: 'rp-tile-g' }, goalText) : null,
-    foot ? h('div', { class: 'rp-tile-f' }, foot) : null);
+    t, gap && !d.useFrozen ? h('div', { class: 'rp-tile-gap' }, ic('alert'), h('span', null, gap)) : null);
   const open = async () => { try { const mod = await import('../metric/index.js'); mod.openMetric(key, { brand: d.b, win: d.win }); } catch {} };
-  /* the tile's spark has its own hover and keys: a click or a key on it reads the chart, never opens the panel */
+  /* the tile's trend has its own hover and keys: a click or a key on it reads the chart, never opens the panel */
   el.addEventListener('click', e => { if (e.target.closest && e.target.closest('.chwrap')) return; open(); });
   el.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target === el) { e.preventDefault(); open(); } });
   return el;
@@ -277,149 +291,110 @@ function ourRead(d, ctx) {
 }
 
 /* ---------- 2. the month pace ---------- */
+/* Month pace (the Home component's rows): Store sales and Ad spend so far against the ONE month plan (the Plan read
+   Home uses, the full month's number, never a pro rata plan to date), the tick at the share of the month gone. A
+   weekly report reads the month up to the week's last day; a monthly report reads the whole month. */
 function pace(d) {
-  if (d.p.kind === 'weekly' && d.pm) {
-    const fp = d.useFrozen && d.frozen.pacing && d.frozen.pacing.month === d.pm.month ? d.frozen.pacing : null;
-    const mtdV = fp ? fp.mtd_sales : d.mtd && d.mtd.value;
-    const goal = fp && fp.planned !== false && fp.goal_sales != null ? fp.goal_sales : d.mtdGoal && d.mtdGoal.value != null ? d.mtdGoal.value : null;
-    const ptd = fp && fp.plan_to_date != null && fp.planned !== false ? fp.plan_to_date : planToDate(goal, d.pm);
-    const proj = fp && fp.projected != null ? fp.projected : null;
-    const mName = monthName(d.pm.from);
-    const max = Math.max(goal || 0, mtdV || 0, proj || 0) * 1.12 || 1;
-    return block({ title: `${mName} so far`, range: datesLabel(d.pm.from, d.pm.to), source: `${fp ? 'Report as sent' : d.mtd && d.mtd.source ? d.mtd.source.name : 'Store'}, store sales · goal from Plan, plan to date pro rata`, tag: 'h2', cls: 'rp-pace' },
-      h('div', { class: 'rp-pace-g' },
-        h('div', null, h('div', { class: 'rp-big num' }, mtdV != null ? whole(mtdV) : NONE), h('p', { class: 'muted rp-pace-s' }, `${d.pm.daysElapsed} of ${d.pm.daysInMonth} days`)),
-        h('dl', { class: 'rp-pace-dl' },
-          h('div', null, h('dt', null, 'Plan to date'), h('dd', { class: 'num' }, ptd != null ? whole(ptd) : NONE)),
-          h('div', null, h('dt', null, 'Month goal'), h('dd', { class: 'num' }, goal != null ? whole(goal) : 'No goal set')),
-          proj != null || TEAM ? h('div', null, h('dt', null, 'Projected'), h('dd', { class: 'num' }, proj != null ? whole(proj) : h('span', { class: 'muted' }, 'Not connected yet'))) : null),
-        mtdV != null && ptd != null ? h('div', { class: 'rp-pace-b' }, goalBullet({ value: mtdV, goal: ptd, max, format: 'money', label: mName + ' so far against plan to date' })) : null),
-      d.mtd && !fp && !isSample() ? stateNote(d.mtd) : null);
-  }
-  const g = d.monthGoal && d.monthGoal.value != null ? d.monthGoal : null;
-  return block({ title: d.name + ' against goal', range: d.win.dates, source: 'Store sales · goal from Plan', tag: 'h2', cls: 'rp-pace' },
-    h('div', { class: 'rp-pace-g' },
-      h('div', null, h('div', { class: 'rp-big num' }, v(d.store)), h('p', { class: 'muted rp-pace-s' }, g ? `Goal ${whole(g.value)}` : 'No goal set for ' + d.name)),
-      d.store.value != null && g ? h('div', { class: 'rp-pace-b' }, goalBullet({ value: d.store.value, goal: g.value, max: Math.max(g.value, d.store.value) * 1.18, format: 'money', label: d.name })) : null));
+  const weekly = d.p.kind === 'weekly' && d.pm;
+  const fp = weekly && d.useFrozen && d.frozen.pacing && d.frozen.pacing.month === d.pm.month ? d.frozen.pacing : null;
+  const num = x => (x != null && isFinite(+x) ? +x : null);
+  const pl = d.plan || {};
+  const salesV = weekly ? (fp ? num(fp.mtd_sales) : d.mtd && d.mtd.value) : d.store.value;
+  /* the plan is always the ONE month plan (kit/monthpace.js monthPlan), so Home and Reports print the same figure;
+     a sent copy keeps only its numbers so far, never a frozen sale goal as the plan */
+  const salesPlan = pl.sales;
+  const spendV = weekly ? (fp && num(fp.mtd_spend) != null ? num(fp.mtd_spend) : d.mtdSpend && d.mtdSpend.value) : d.spend.value;
+  const spendPlan = pl.spend;
+  const day = weekly ? d.pm.to : d.p.to;
+  const mName = monthName(day);
+  const range = weekly ? `${mName}, ${datesLabel(d.pm.from, d.pm.to)}` : d.win.dates;
+  const src = `${fp ? 'Report as sent' : 'Store sales and ad spend'} · Plan: the month plan`;
+  return block({ title: 'Month pace', range, source: src, tag: 'h2', cls: 'rp-pace' },
+    monthPaceRows({ day, label: 'Month pace', rows: [
+      { label: title('store_sales'), kind: 'sales', value: salesV, plan: salesPlan, missing: 'Not read' },
+      { label: title('ad_spend'), kind: 'spend', value: spendV, plan: spendPlan, missing: 'Not read' }] }),
+    !salesPlan && !spendPlan ? h('p', { class: 'rp-note muted' }, `No month plan set for ${mName}.`) : null,
+    weekly && d.mtd && !fp && !isSample() ? stateNote(d.mtd) : null);
 }
 
-/* ---------- 3. by platform, rows that add up ---------- */
-function byPlatform(d, model) {
+/* ---------- 3. sales by channel, rows that add up ---------- */
+function salesByChannel(d, ctx, model) {
   const t = platformRows({ store: d.store, spend: d.spend, credited: d.credited, roas: d.roas });
-  const segs = salesSegments(t);
   const slug = encodeURIComponent(d.b.slug);
-  const logo = r => r.kind === 'remainder' ? h('i', { class: 'rp-sw', style: { background: sourceColor('direct') }, 'aria-hidden': 'true' })
-    : r.kind === 'spend_only' && !['amazon', 'pinterest', 'snapchat'].includes(r.id) ? h('i', { class: 'rp-sw', style: { background: sourceColor('other') }, 'aria-hidden': 'true' })
-    : svgNode(sourceLogo(['meta', 'google', 'tiktok', 'amazon', 'pinterest', 'snapchat'].includes(r.id) ? r.id : 'app', 16));
-  const muted = txt => h('span', { class: 'muted' }, txt);
-  const name = r => {
-    if (r.kind !== 'platform') return h('b', null, r.label);
-    const a = h('a', { class: 'rp-pl-a', href: `#/brand/${slug}/ads/${r.id}`, title: `Open ${r.label} in Ads for these dates` }, r.label);
-    a.addEventListener('click', () => { try { setChoice({ preset: 'custom', from: d.p.from, to: d.p.to }); } catch {} });
-    return a;
-  };
-  const head = h('thead', null, h('tr', null, h('th', { scope: 'col' }, 'Platform'), h('th', { scope: 'col', class: 'n' }, 'Spend'), h('th', { scope: 'col', class: 'n rp-hide-s' }, 'Share of spend'),
-    h('th', { scope: 'col', class: 'n' }, 'Sales credited'), h('th', { scope: 'col', class: 'n' }, 'ROAS'), h('th', { scope: 'col', class: 'n rp-hide-s' }, PREV_WORD[d.p.kind])));
-  const body = h('tbody', null, t.rows.map(r => h('tr', { class: 'rp-r-' + r.kind, dataset: { row: r.id } },
-    h('th', { scope: 'row' }, h('span', { class: 'rp-pl' }, logo(r), name(r), r.kind !== 'platform' ? h('small', { class: 'muted rp-hide-s' }, r.note) : null)),
-    h('td', { class: 'n num' }, r.kind === 'remainder' ? muted('No spend') : r.spend == null ? muted(r.spendNote || 'No spend') : whole(r.spend)),
-    h('td', { class: 'n num rp-hide-s' }, r.spendShare != null ? Math.round(r.spendShare * 100) + '%' : ''),
-    h('td', { class: 'n num' }, r.sales != null ? whole(r.sales) : muted(r.kind === 'spend_only' ? 'Not credited' : (r.note || 'Not read'))),
-    h('td', { class: 'n num' }, r.roas != null ? rx(r.roas) : ''),
-    h('td', { class: 'n num rp-hide-s muted' }, r.roasPrev != null ? 'was ' + rx(r.roasPrev) : ''))));
-  const foot = h('tfoot', null, h('tr', null, h('th', { scope: 'row' }, 'Total = store'), h('td', { class: 'n num' }, whole(d.spend.value)), h('td', { class: 'n num rp-hide-s' }, d.spend.value != null ? '100%' : ''),
-    h('td', { class: 'n num' }, whole(d.store.value)), h('td', { class: 'n num' }, d.mer.value != null ? rx(d.mer.value) + ' MER' : ''), h('td', { class: 'n num rp-hide-s muted' }, d.mer.compare && d.mer.compare.value != null ? 'was ' + rx(d.mer.compare.value) : '')));
-  let al = addsUpLine(t, x => whole(x));
+  const modelId = d.useFrozen ? FROZEN_MODEL : ctx.attribution;
+  /* the kit table (the same as Home) over metrics sourceRows: spend rows from the spend read, credited sales, new
+     customers and the platform's own number from the hub read; a sent report (or a hub read that failed) credits
+     each platform from the per platform reads, with no new customers */
+  const live = !d.useFrozen && d.credit && d.credit.rows && d.credit.rows.length ? d.credit.rows : null;
+  const credit = live || Object.entries(d.credited || {}).filter(([, m]) => m && m.value != null).map(([id, m]) => ({ id, label: id, revenue: m.value }));
+  const spendRows = ((d.spend.breakdown && d.spend.breakdown.rows) || []).filter(r => !r.negative && r.value != null).map(r => ({ id: r.id === 'other' ? 'extra' : r.id, label: r.label, value: r.value }));
+  const sr = sourceRows({ spend: spendRows, credit, store: d.store.value, newCustomers: live ? d.nc.value : null, outside: ['amazon'] });
+  /* no new customers per channel (a sent report): the remainder never claims them all; the total still matches the tile */
+  sr.total = { ...sr.total, nc: d.nc.value, cpn: d.ncCost.value };
+  const links = Object.fromEntries(['meta', 'google', 'tiktok', 'amazon'].map(id => [id, `#/brand/${slug}/ads/${id}`]));
+  const table = channelTable({ t: sr, model: modelId, spendFails: spendUnread(d.spend), links, label: 'Sales by channel' });
+  table.querySelectorAll('a.sbc-ch').forEach(a => a.addEventListener('click', () => { try { setChoice({ preset: 'custom', from: d.p.from, to: d.p.to }); } catch {} }));
+  const email = sr.rows.some(r => r.id === 'email' && r.sales > 0);
+  /* the footer line reads the rows the table prints: the hub rows when they came back (sourceRows adds the remainder,
+     so sales reach the store unless a model credits twice), else the per platform rows */
+  const spendSum = sr.rows.reduce((a, r) => a + (r.spend || 0), 0);
+  let al = live
+    ? sr.over != null ? { tone: 'warn', text: `This model credits some orders to more than one channel: the channels claim ${whole(sr.credited)} against the store's ${whole(d.store.value)}.` }
+      : spendUnread(d.spend).length ? addsUpLine(t, x => whole(x))
+      : d.spend.value != null && whole(spendSum) !== whole(d.spend.value) ? { tone: 'warn', text: `Rows reach ${whole(spendSum)} of ${whole(d.spend.value)} in spend.` }
+      : { tone: 'ok', text: `Adds up: rows reach the store's ${whole(d.store.value)}${d.spend.value != null ? `. Spend adds up to ${whole(d.spend.value)}` : ''}.` }
+    : addsUpLine(t, x => whole(x));
   /* the store read's own spend disagrees with the platforms: never a green check above an amber line, one amber line
      with the gap instead (and the separate state note is dropped) */
   const sGap = d.useFrozen ? null : storeSpendGap(d.spend);
-  if (sGap && al.tone === 'ok') al = { tone: 'warn', text: `Sales add up to the store's ${whole(d.store.value)}. Spend does not match: the store read says ${whole(sGap.store)}, the platforms say ${whole(sGap.platforms)} (${whole(Math.abs(sGap.store - sGap.platforms))} ${sGap.store > sGap.platforms ? 'more in the store read' : 'less in the store read'}).` };
+  /* a gap that is exactly the spend of rows outside store sales (Amazon ads): the store read leaves those out by design,
+     so it is said plainly in the adds-up line, never flagged as a mismatch */
+  const outSpend = sr.rows.filter(r => r.outside).reduce((a, r) => a + (r.spend || 0), 0);
+  const outNames = sr.rows.filter(r => r.outside && r.spend).map(r => r.label).join(' and ');
+  const byOutside = sGap && outSpend > 0 && Math.abs(sGap.platforms - sGap.store - outSpend) < 1;
+  const gapAmt = sGap ? Math.round(Math.abs(sGap.store - sGap.platforms)) : 0;
+  const gapText = '$' + gapAmt.toLocaleString('en-US');
+  if (sGap && al.tone === 'ok') al = byOutside
+    ? { tone: 'ok', text: `Adds up: rows reach the store's ${whole(d.store.value)}. Spend adds up to ${whole(d.spend.value)}, with ${gapText} of ${outNames} the store read leaves out.` }
+    : { tone: 'warn', text: `Sales add up to the store's ${whole(d.store.value)}. Spend does not match: the store read says ${whole(sGap.store)}, the platforms say ${whole(sGap.platforms)} (${gapText} ${sGap.store > sGap.platforms ? 'more in the store read' : 'less in the store read'}).` };
   const line = h('p', { class: 'rp-adds ' + al.tone }, ic(al.tone === 'ok' ? 'check' : 'alert'), al.text);
-  const email = d.useFrozen && d.frozen.emailOwn
-    ? h('p', { class: 'rp-note muted' }, `${d.frozen.emailOwn.label} by its own count: ${whole(d.frozen.emailOwn.value)}. Its count overlaps the rows above, so it is not added.`)
-    : nc('Email and SMS as their own row: not connected yet. They sit inside Not from an ad.');
-  const notes = [sGap && /store read says/.test(al.text) ? null : stateNote(d.spend), email,
-    nc('Spend by type (prospecting, retargeting, creators): not connected yet'),
-    nc('New customers and cost per new customer by platform: not connected yet'),
+  const hasNc = sr.rows.some(r => r.nc != null && !r.remainder);
+  const notes = [sGap && (byOutside || /store read says/.test(al.text)) ? null : stateNote(d.spend),
+    d.useFrozen && d.frozen.emailOwn ? h('p', { class: 'rp-note muted' }, `${d.frozen.emailOwn.label} by its own count: ${whole(d.frozen.emailOwn.value)}. Its count overlaps the rows above, so it is not added.`) : null,
+    email ? null : nc('Email and SMS as their own row: not connected yet. They sit inside Not credited to an ad.'),
+    hasNc ? null : nc('New customers and cost per new customer by channel: not connected yet'),
     nc('Amazon new to brand and TikTok Shop (GMV Max, affiliate commissions): not connected yet')];
-  let bar = null;
-  if (segs && segs.length) {
-    bar = h('div', { class: 'rp-split' }, splitBar({ rows: segs, format: 'money', label: 'Store sales by platform' }));
-    /* a segment or its legend entry lights its row */
-    const tbl = () => bar.closest('.rp-plat');
-    const pick = (i, on) => { const sg = segs[i]; const tr = sg && tbl() && tbl().querySelector(`tr[data-row="${sg.rowId}"]`); if (tr) tr.classList.toggle('lit', on); };
-    queueMicrotask(() => {
-      bar.querySelectorAll('.split i').forEach((el, i) => { el.addEventListener('pointerenter', () => pick(i, true)); el.addEventListener('pointerleave', () => pick(i, false)); });
-      bar.querySelectorAll('.src-legend > *').forEach((el, i) => { el.addEventListener('pointerenter', () => pick(i, true)); el.addEventListener('pointerleave', () => pick(i, false)); });
-    });
-  }
-  return block({ title: 'By platform', range: d.win.dates, source: `Spend: each platform · Credited sales: ${model} · Total: ${d.useFrozen ? 'report as sent' : d.store.source ? d.store.source.name : 'store'}`, flush: true, cls: 'rp-plat' },
-    bar,
-    h('div', { class: 'rp-tw' }, h('table', { class: 'rp-t' }, head, body, foot)),
+  return block({ title: 'Sales by channel', range: d.win.dates, source: `Spend: each platform · Total: ${d.useFrozen ? 'report as sent' : d.store.source ? d.store.source.name : 'store'}`, flush: true, cls: 'rp-plat' },
+    table,
     h('div', { class: 'rp-plat-f' }, line, ...notes));
 }
 
-/* ---------- 4. day by day ---------- */
-function marksFor(d, days) {
-  const rows = (d.ch && d.ch.rows) || [];
-  if (!rows.length) return null;
-  const tz = d.b.tz;
-  const dayOf = at => { try { return new Intl.DateTimeFormat('en-CA', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(at)); } catch { return String(at).slice(0, 10); } };
-  const count = {}; rows.forEach(r => { const k = dayOf(r.at); count[k] = (count[k] || 0) + 1; });
-  return days.map(x => count[x] || 0);
-}
+/* ---------- 4. day by day (a week report: days; a month report: weeks) ---------- */
 function dayByDay(d) {
-  const s = d.store.series || [], sp = d.spend.series || [], mr = d.mer.series || [];
-  if (!s.length) return block({ title: 'Day by day', range: d.win.dates, source: 'Store sales by day' }, empty({ title: 'No days read yet', text: plainNote(d.store.stateNote, 'the store days') || 'The store has not synced these days yet.', icon: 'calendar' }));
-  const spAt = Object.fromEntries(sp.map(x => [x.date, x.value])), mrAt = Object.fromEntries(mr.map(x => [x.date, x.value]));
-  const days = s.map(x => x.date);
+  const s = d.store.series || [];
+  const weekly = d.p.kind === 'weekly';
+  const titleText = weekly ? 'Day by day' : 'Week by week';
   const goal = d.mer.goal && d.mer.goal.value != null ? d.mer.goal : null;
-  const pd = prevDays(d);
-  const ghost = pd ? days.map((_, i) => (pd.series[i] ? pd.series[i].value : null)) : null;
-  const ghostLabel = PREV_WORD[d.p.kind] + (pd && pd.live ? ' (live)' : '');
-  const marks = marksFor(d, days);
-  const legend = h('div', { class: 'rp-lg muted' },
-    h('span', null, h('i', { class: 'rp-k bar' }), 'Store sales'), h('span', null, h('i', { class: 'rp-k step' }), 'Ad spend'),
-    ghost ? h('span', null, h('i', { class: 'rp-k ghost' }), ghostLabel) : null, marks && marks.some(Boolean) ? h('span', null, h('i', { class: 'rp-k mk' }), 'Days with changes') : null);
-  const charts = h('div', { class: 'rp-row rp-row-2 rp-inner' },
-    h('div', { class: 'rp-daych' }, h('h3', { class: 'rp-sub' }, 'Store sales and ad spend ' + grainWord(d.p)), legend,
-      dayBars({ days: s.map(x => ({ date: x.date, value: x.value })), spend: days.map(x => (spAt[x] == null ? null : spAt[x])), ghost, ghostLabel, marks, title: 'Store sales and ad spend ' + grainWord(d.p) })),
-    h('div', null, h('h3', { class: 'rp-sub' }, 'Store MER ' + grainWord(d.p)), h('div', { class: 'rp-lg muted' }, h('span', null, h('i', { class: 'rp-k line' }), 'Store MER'), goal ? h('span', null, h('i', { class: 'rp-k goal' }), gName(goal)) : null),
-      mr.length ? merLine({ days: mr.map(x => ({ date: x.date, value: x.value })), goal: goal ? goal.value : null, goalLabel: goal ? gName(goal) : null, title: 'Store MER ' + grainWord(d.p) }) : h('p', { class: 'muted' }, 'Not read')));
-  const cell = x => (x == null ? h('span', { class: 'muted' }, 'Pending') : whole(x));
-  const ratio = rx;
-  /* days as rows: the phone form of the weekly table, and the monthly table everywhere */
-  const tall = h('table', { class: 'rp-t rp-days rp-days-tall' },
-    h('thead', null, h('tr', null, h('th', { scope: 'col' }, 'Day'), h('th', { scope: 'col', class: 'n' }, 'Sales'), h('th', { scope: 'col', class: 'n' }, 'Ad spend'), h('th', { scope: 'col', class: 'n' }, 'MER'))),
-    h('tbody', null, ...days.map((x, i) => h('tr', null, h('th', { scope: 'row' }, dayShort(x)), h('td', { class: 'n num' }, cell(s[i].value)), h('td', { class: 'n num' }, cell(spAt[x])), h('td', { class: 'n num' }, ratio(mrAt[x])))),
-      h('tr', { class: 'rp-tot' }, h('th', { scope: 'row' }, 'Total'), h('td', { class: 'n num' }, whole(d.store.value)), h('td', { class: 'n num' }, whole(d.spend.value)), h('td', { class: 'n num' }, d.mer.value != null ? rx(d.mer.value) : ''))));
-  let table;
-  if (d.p.kind === 'weekly') {
-    const wide = h('table', { class: 'rp-t rp-days rp-days-wide' },
-      h('thead', null, h('tr', null, h('th', { scope: 'col' }, h('span', { class: 'sr' }, 'Row')), ...days.map(x => h('th', { scope: 'col', class: 'n' }, dayShort(x))), h('th', { scope: 'col', class: 'n' }, 'Total'))),
-      h('tbody', null,
-        h('tr', null, h('th', { scope: 'row' }, 'Sales'), ...s.map(x => h('td', { class: 'n num' }, cell(x.value))), h('td', { class: 'n num b' }, whole(d.store.value))),
-        h('tr', null, h('th', { scope: 'row' }, 'Ad spend'), ...days.map(x => h('td', { class: 'n num' }, cell(spAt[x]))), h('td', { class: 'n num b' }, whole(d.spend.value))),
-        h('tr', null, h('th', { scope: 'row' }, 'MER'), ...days.map(x => h('td', { class: 'n num' }, ratio(mrAt[x]))), h('td', { class: 'n num b' }, d.mer.value != null ? rx(d.mer.value) : ''))));
-    table = h('div', { class: 'rp-tw' }, wide, tall);
-  } else table = h('details', { class: 'rp-det' }, h('summary', null, 'Every day as a table'), h('div', { class: 'rp-tw' }, tall));
-  return block({ title: d.p.kind === 'weekly' ? 'Day by day' : 'Day by day in ' + d.name, range: d.win.dates + ' · ' + grainWord(d.p), source: `Sales: ${d.useFrozen ? 'report as sent' : d.store.source ? d.store.source.name : 'store'} · Spend: each platform · MER: store sales / all ad spend · Changes: change log` }, charts, table,
-    d.useFrozen && !ghost ? nc('The previous period by day is not kept in the report as sent') : null,
-    pd && pd.live ? h('p', { class: 'rp-note muted' }, 'The report as sent keeps only the previous period totals, so the dashed days are live numbers for those dates.') : null);
-}
-
-/* ---------- 4b. week by week (monthly) ---------- */
-function weekByWeek(d) {
-  const frozenWeeks = d.useFrozen && d.frozen.weeks && d.frozen.weeks.length ? d.frozen.weeks : null;
-  const weeks = frozenWeeks || weekBuckets(d.store.series || [], d.spend.series || []);
-  if (!weeks.length) return null;
-  const rows = weeks.map(w => ({ from: w.from, to: w.to, sales: w.sales, spend: w.spend, mer: w.mer != null ? w.mer : w.spend ? w.sales / w.spend : null, part: w.days != null && w.days < 7, missing: w.missing || 0 }));
-  return block({ title: 'Week by week', range: d.win.dates, source: frozenWeeks ? 'Report as sent' : 'Store sales and ad spend by day, summed Monday to Sunday', flush: true },
-    h('div', { class: 'rp-tw' }, h('table', { class: 'rp-t' },
-      h('thead', null, h('tr', null, h('th', { scope: 'col' }, 'Week'), h('th', { scope: 'col', class: 'n' }, 'Sales'), h('th', { scope: 'col', class: 'n' }, 'Ad spend'), h('th', { scope: 'col', class: 'n' }, 'MER'))),
-      h('tbody', null, rows.map(r => h('tr', null, h('th', { scope: 'row' }, datesLabel(r.from, r.to), r.part ? h('small', { class: 'muted' }, ' part week') : null, r.missing ? h('small', { class: 'muted' }, ` ${r.missing} days pending`) : null),
-        h('td', { class: 'n num' }, whole(r.sales)), h('td', { class: 'n num' }, whole(r.spend)), h('td', { class: 'n num' }, r.mer != null ? rx(r.mer) : '')))),
-      h('tfoot', null, h('tr', null, h('th', { scope: 'row' }, 'Total'), h('td', { class: 'n num' }, whole(d.store.value)), h('td', { class: 'n num' }, whole(d.spend.value)), h('td', { class: 'n num' }, d.mer.value != null ? rx(d.mer.value) : ''))))));
+  const srcText = `Sales: ${d.useFrozen ? 'report as sent' : d.store.source ? d.store.source.name : 'store'} · Spend: each platform · Store MER: store sales / all ad spend`;
+  if (!s.length) return block({ title: titleText, range: d.win.dates, source: srcText }, empty({ title: 'No days read yet', text: plainNote(d.store.stateNote, 'the store days') || 'The store has not synced these days yet.', icon: 'calendar' }));
+  const at = m => Object.fromEntries(((m && m.series) || []).map(x => [x.date, x.value]));
+  const sp = at(d.spend), mr = at(d.mer), od = at(d.ord), nw = at(d.nc);
+  const total = { sales: d.store.value, spend: d.spend.value, mer: d.mer.value, orders: d.ord.value, nc: d.nc.value };
+  let rows;
+  if (weekly) rows = s.map(x => ({ label: dayShort(x.date), sales: x.value, spend: sp[x.date], mer: mr[x.date] != null ? mr[x.date] : x.value != null && sp[x.date] ? x.value / sp[x.date] : null, orders: od[x.date], nc: nw[x.date] }));
+  else {
+    const frozenWeeks = d.useFrozen && d.frozen.weeks && d.frozen.weeks.length ? d.frozen.weeks : null;
+    const weeks = frozenWeeks || weekBuckets(s, d.spend.series || []);
+    const sumIn = (map, from, to) => { let t = 0, any = false; for (const k in map) if (k >= from && k <= to && map[k] != null) { t += +map[k]; any = true; } return any ? t : null; };
+    rows = weeks.map(w => ({ label: datesLabel(w.from, w.to), note: [w.days != null && w.days < 7 ? 'part week' : null, w.missing ? `${w.missing} days pending` : null].filter(Boolean).join(', ') || null,
+      sales: w.sales, spend: w.spend, mer: w.mer != null ? w.mer : w.spend ? w.sales / w.spend : null,
+      orders: w.orders != null ? w.orders : sumIn(od, w.from, w.to), nc: w.new_orders != null ? w.new_orders : sumIn(nw, w.from, w.to) }));
+  }
+  return block({ title: titleText, range: d.win.dates + (weekly ? ' · by day' : ' · Monday to Sunday'), source: srcText, flush: true },
+    dayTable({ rows, total, goal: goal ? goal.value : null, firstCol: weekly ? 'Date' : 'Week' }),
+    h('div', { class: 'rp-plat-f' },
+      goal ? h('p', { class: 'rp-note muted' }, `Under: Store MER below ${gName(goal)}.`) : null,
+      !rows.some(r => r.orders != null || r.nc != null) ? h('p', { class: 'rp-note muted' }, d.useFrozen ? `Orders and new customers by ${weekly ? 'day' : 'week'} are not kept in the report as sent. The totals are.` : `Orders and new customers by ${weekly ? 'day' : 'week'}: not read for these dates. The totals are.`) : null));
 }
 
 /* ---------- compact error row ---------- */
@@ -443,7 +418,7 @@ function bestAdsBlock(d) {
       : metaSpend(d) >= 50
         ? errRow(`Meta spent ${whole(metaSpend(d))} in these dates, but no ads came back.`)
         : h('p', { class: 'rp-quiet muted' }, ic('image'), 'No ads over $50 of spend in these dates.');
-  return block({ title: 'Best ads', range: d.win.dates, source: `Meta ads by spend, live · Spend: Meta · Sales: ${modelLabel(list[0] ? list[0].attribution : 'tw_pixel', 'meta')}${goal && goal.value != null ? ' · ' + gName(goal) : ''}` }, body,
+  return block({ title: 'Best ads', range: d.win.dates, source: `Meta ads by spend, live · Spend: Meta · Sales: ${modelLabel(list[0] ? list[0].attribution : d.attr, 'meta')}${goal && goal.value != null ? ' · ' + gName(goal) : ''}` }, body,
     nc('Google and TikTok ads in this list, ad set reads and Scaled or New tags: not connected yet'));
 }
 
@@ -501,8 +476,8 @@ function storeStrip(d) {
   const stat = (label, m, val, sub) => h('div', { class: 'rp-stat' }, h('span', { class: 'rp-tile-l' }, label), h('b', { class: 'num' }, val != null ? val : v(m)), sub ? h('span', { class: 'muted' }, sub) : null);
   return block({ title: 'Store', range: d.win.dates, source: (d.useFrozen ? 'Report as sent' : d.store.source ? d.store.source.name : 'Store') + ' · Store sales: ' + scopeOf(d.store).label, cls: 'rp-store' },
     h('div', { class: 'rp-stats' },
-      stat('Orders', d.ord, null, d.ord.compare && d.ord.compare.value != null ? `${PREV_WORD[d.p.kind]} ${fmtValue(d.ord.compare.value, 'count')}` : null),
-      stat('Average order', d.avg, d.avg.value != null ? whole(d.avg.value) : null, d.avg.compare && d.avg.compare.value != null ? `${PREV_WORD[d.p.kind]} ${whole(d.avg.compare.value)}` : null),
+      stat(title('orders'), d.ord, null, d.ord.compare && d.ord.compare.value != null ? `${PREV_WORD[d.p.kind]} ${fmtValue(d.ord.compare.value, 'count')}` : null),
+      stat(title('aov'), d.avg, d.avg.value != null ? whole(d.avg.value) : null, d.avg.compare && d.avg.compare.value != null ? `${PREV_WORD[d.p.kind]} ${whole(d.avg.compare.value)}` : null),
       stat('Returning customer orders', null, ret ? fmtValue(ret.value, 'count') : NONE, ret && ret.share != null ? Math.round(ret.share * 100) + '% of orders' : null)),
     nc('Conversion rate and add to cart rate: not connected yet'));
 }
