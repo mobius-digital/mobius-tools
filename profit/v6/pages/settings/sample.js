@@ -1,0 +1,125 @@
+/* Brand settings, sample world only: fixed costs, Shopify connections, the store source and the brands' goals objects
+   (the routes with no fixture in pages/_sample/), kept in this tab. Every name is invented; nothing is real.
+   sampleWrite (write.js setWriter) changes this world and sends nothing. On the first change it puts a reader in
+   front of the sample fixtures (data.js setReader) that answers /api/brands, /api/accounts and /api/brand/rules from
+   the changed world, and leaves it on after the page closes, so Home and Ads show the new goal in the same tab. */
+
+import { setReader, sampleAnswer, fixture, ApiError } from '../../data.js';
+import { RULE_NUMBERS } from './model.js';
+
+const copy = v => JSON.parse(JSON.stringify(v));
+const NL = 'brand_northlake_golf';
+
+/* the goals object each brand row holds (goals_json); hands_off left out = never saved, the server default applies */
+const GOALS = {
+  [NL]: { season: { label: 'Holiday', mode: 'auto' }, note: 'Planned with the client in November' },
+  brand_copper_kettle_pets: { hands_off: false },
+};
+const EXPENSES = {
+  [NL]: [
+    { id: 11, name: 'Warehouse rent', category: 'rent', category_label: 'Rent and premises', kind: 'monthly', amount: 2400, start_date: '2026-01-01', end_date: null, is_ad_spend: 0, notes: null },
+    { id: 12, name: 'Email platform', category: 'software', category_label: 'Software', kind: 'monthly', amount: 350, start_date: '2026-03-01', end_date: null, is_ad_spend: 0, notes: null },
+    { id: 13, name: 'Creator fees', category: 'marketing', category_label: 'Marketing, other', kind: 'pct_revenue', amount: 2, start_date: '2026-09-01', end_date: null, is_ad_spend: 1, notes: 'Counts as ad spend' },
+  ],
+};
+const SOURCES = {
+  [NL]: { from: '2026-11-01', to: '2026-11-30', sales: 182000, orders: 2410, cogs: 61000, ship_cost: 14800, ship_rev: 6100, handling: 3600, fees: 5400, margin_pct: null, verdict: 'ok' },
+  brand_copper_kettle_pets: { from: '2026-11-01', to: '2026-11-30', sales: 64000, orders: 1180, cogs: null, ship_cost: 5200, ship_rev: 0, handling: null, fees: 1900, margin_pct: 0.45, verdict: 'missing' },
+};
+const CONNECTIONS = [
+  { act_id: NL, name: 'Northlake Golf', active: true, shop: 'northlake-golf.example.com', status: 'connected', reconnect: false, missing_scopes: ['read_analytics'], last_sync_at: '2026-12-01T11:40:00Z', orders_sync_at: '2026-12-01T11:40:00Z', orders_days: 58, orders_error: null, install_url: 'https://example.com/shopify-app' },
+  { act_id: 'brand_harbor_and_pine', name: 'Harbor & Pine', active: true, shop: 'harbor-and-pine.example.com', status: 'connected', reconnect: false, missing_scopes: [], last_sync_at: '2026-12-01T11:38:00Z', orders_sync_at: '2026-12-01T11:38:00Z', orders_days: 60, orders_error: null, install_url: 'https://example.com/shopify-app' },
+  { act_id: 'brand_tallgrass_apparel', name: 'Tallgrass Apparel', active: true, shop: 'tallgrass-apparel.example.com', status: 'uninstalled', reconnect: false, missing_scopes: [], last_sync_at: null, orders_sync_at: null, orders_days: 0, orders_error: null, install_url: 'https://example.com/shopify-app' },
+  { act_id: 'brand_copper_kettle_pets', name: 'Copper Kettle Pets', active: true, shop: null, status: 'not_connected', reconnect: false, missing_scopes: [], last_sync_at: null, orders_sync_at: null, orders_days: 0, orders_error: null, install_url: 'https://example.com/shopify-app' },
+  { act_id: 'brand_brightside_patch', name: 'Brightside Patch', active: true, shop: 'brightside-patch.example.com', status: 'uninstalled', reconnect: true, missing_scopes: [], last_sync_at: null, orders_sync_at: null, orders_days: 0, orders_error: 'The store token ran out', install_url: 'https://example.com/shopify-app' },
+];
+const STORE = { [NL]: 'auto', brand_harbor_and_pine: 'shopify' };
+const MODES = ['auto', 'tw', 'shopify'];
+const LABEL = { auto: 'Shopify, online store and every channel', tw: 'Triple Whale', shopify: 'Shopify' };
+
+/* ---------- the world, in this tab ---------- */
+let W = null;
+async function world() {
+  if (W) return W;
+  const b = await fixture('brands');
+  W = {
+    brands: copy(b.brands || []).map(x => ({ ...x, goals_json: JSON.stringify(GOALS[x.id] || {}) })),
+    rules: new Map(), expenses: copy(EXPENSES), nextId: 100, store: { ...STORE }, overlay: false,
+  };
+  return W;
+}
+/** Tests: start the world again. */
+export function resetSample() { W = null; }
+const goalsOf = b => { try { return JSON.parse(b.goals_json || '{}') || {}; } catch { return {}; } };
+
+/** The sample answer for a route with no fixture (and the changed world for brands, accounts and rules). null = not ours. */
+export async function sampleGet(path) {
+  const [p, qs] = String(path).split('?');
+  const q = new URLSearchParams(qs || '');
+  const act = q.get('act') || '';
+  const w = await world();
+  if (p === '/api/brands') return { brands: copy(w.brands) };
+  if (p === '/api/accounts') return { accounts: w.brands.map(b => ({ act_id: b.id, name: b.name, active: b.status === 'active' ? 1 : 0, target_roas: b.target_roas ?? null, target_cpa: b.target_cpa ?? null, goals: goalsOf(b) })) };
+  if (p === '/api/brand/rules') {
+    if (!w.rules.has(act)) return null;
+    return { ok: true, act_id: act, rules: copy(w.rules.get(act)) };
+  }
+  if (p === '/api/expenses') return { act, items: copy(w.expenses[act] || []), sources: SOURCES[act] ? { ...SOURCES[act] } : { cogs: null, ship_cost: null, handling: null, fees: null } };
+  if (p === '/api/connections') return { clients: copy(CONNECTIONS), unmatched: [], app_configured: true };
+  if (p === '/api/store-source') { const mode = w.store[act] || 'auto'; return { act, mode, modes: MODES.slice(), store_source: mode === 'tw' ? 'triple_whale' : 'shopify', store_label: LABEL[mode], days: [] }; }
+  return null;
+}
+const OWN = new Set(['/api/accounts', '/api/expenses', '/api/connections', '/api/store-source']);
+/** True when the sample answer for this path lives here (no fixture in pages/_sample/). */
+export const sampleOwns = path => OWN.has(String(path).split('?')[0]);
+
+/* the reader in front of the fixtures, once anything changed */
+async function overlay(path, { worker } = {}) {
+  const p = String(path).split('?')[0];
+  if (p === '/api/brands' || OWN.has(p) || p === '/api/brand/rules') {
+    const j = await sampleGet(path);
+    if (j) return j;
+  }
+  return sampleAnswer(path, worker);
+}
+function cover(w) { if (!w.overlay) { w.overlay = true; setReader(overlay, { sample: true }); } }
+
+const bad = (msg, status = 400) => new ApiError(msg, status, { error: msg });
+/** The sample writer: the page's four writes change the world kept in this tab. Nothing is sent anywhere. */
+export async function sampleWrite(name, body = {}) {
+  const w = await world();
+  if (name === 'brand.save') {
+    const b = w.brands.find(x => x.id === body.id);
+    if (!b) throw bad('unknown account', 404);
+    for (const k of ['target_roas', 'target_cpa']) if (k in body) b[k] = body[k] === '' ? null : +body[k];
+    if (body.goals && typeof body.goals === 'object') b.goals_json = JSON.stringify(body.goals);
+    cover(w);
+    return { ok: true, sample: true };
+  }
+  if (name === 'rules.save') {
+    if (!w.brands.some(x => x.id === body.act)) throw bad('unknown account', 404);
+    if (!w.rules.has(body.act)) {
+      const r = await sampleAnswer('/api/brand/rules?act=' + encodeURIComponent(body.act), 'profit').catch(() => null);
+      w.rules.set(body.act, copy((r && r.rules) || {}));
+    }
+    const cur = w.rules.get(body.act), R = body.rules || {};
+    for (const k of RULE_NUMBERS) if (k in R) { const v = +R[k]; if (isFinite(v) && v >= 0) cur[k] = v; }
+    if (['cpa', 'ncpa', 'roas', 'cpl'].includes(R.goal_metric)) cur.goal_metric = R.goal_metric;
+    cover(w);
+    return { ok: true, rules: copy(cur), sample: true };
+  }
+  if (name === 'expenses.save') {
+    if (!Array.isArray(body.items) || body.items.length > 60) throw bad('items must be a list of at most 60');
+    for (const x of body.items) if (!String(x.name || '').trim()) throw bad('Every expense needs a name.');
+    w.expenses[body.act] = body.items.map(x => ({ ...x, id: x.id || ++w.nextId, category_label: x.category, is_ad_spend: x.is_ad_spend ? 1 : 0 }));
+    cover(w);
+    return { ok: true, count: body.items.length, items: copy(w.expenses[body.act]), sample: true };
+  }
+  if (name === 'store.source') {
+    if (!MODES.includes(body.mode)) throw bad('mode must be one of ' + MODES.join(', '));
+    w.store[body.act] = body.mode;
+    cover(w);
+    return { ok: true, act: body.act, mode: body.mode, sample: true };
+  }
+  return { ok: true, sample: true };
+}

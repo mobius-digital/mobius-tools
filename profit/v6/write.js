@@ -37,8 +37,14 @@ export const WRITES = Object.freeze({
   'report.generate': W('ah', 'POST', '/api/report-generate'),
   'read.draft': W('ah', 'POST', '/api/report-read/draft'),
   'read.save': W('ah', 'PUT', '/api/report-read'),
+  'brand.save': W('ah', 'PUT', '/api/accounts/:id'),
+  'rules.save': W('profit', 'PUT', '/api/brand/rules'),
+  'expenses.save': W('profit', 'PUT', '/api/expenses'),
+  'store.source': W('profit', 'PUT', '/api/store-source'),
   'read.approve': W('ah', 'POST', '/api/report-read/approve'),
   'report.send': W('ah', 'POST', '/api/report-send'),
+  'meetings.pull': W('ah', 'POST', '/api/meetings/pull'),
+  'meetings.keep': W('ah', 'POST', '/api/meetings/keep'),
   'report.skip': W('ah', 'POST', '/api/report-skip'),
   'report.link': W('ah', 'POST', '/api/report-link'),
   'points.write': W('ah', 'POST', '/api/report-read/points'),
@@ -61,6 +67,15 @@ export function setWriter(fn) { WRITER = typeof fn === 'function' ? fn : null; }
 const hasWin = typeof window !== 'undefined';
 const own = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
 
+/* A path with ':id' takes the brand from the body (body.id, else body.act), checked before any request. Paths with no
+   ':id' are sent as listed. */
+function pathOf(spec, body) {
+  if (!spec.path.includes(':id')) return spec.path;
+  const id = String((body && (body.id || body.act)) || '');
+  if (!/^[\w-]{3,80}$/.test(id)) throw new ApiError('Pick a brand first', 0);
+  return spec.path.replace(':id', encodeURIComponent(id));
+}
+
 /** Send one named write. -> the worker's JSON answer. */
 export async function write(name, body = {}) {
   const spec = own(WRITES, name) ? WRITES[name] : null;
@@ -71,7 +86,7 @@ export async function write(name, body = {}) {
     return j;
   }
   if (isSample()) return { ok: true, sample: true };
-  const res = await fetch(workers()[spec.worker] + spec.path, {
+  const res = await fetch(workers()[spec.worker] + pathOf(spec, body), {
     method: spec.method,
     headers: { Authorization: 'Bearer ' + token(), 'Content-Type': 'application/json' },
     body: JSON.stringify(body == null ? {} : body),
