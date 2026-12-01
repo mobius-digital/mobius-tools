@@ -13,7 +13,7 @@ import { monthName, ltvSentence, countedLines, NEEDS_HISTORY, hasHistory, phoneN
 import { customersStyles } from './style.js';
 
 const isClient = () => { const s = session(); return s.role === 'client' || !!s.asClient; };
-const COHORT_COST = 'That month’s ad spend over Triple Whale’s new customer orders that month (the tile above uses every platform’s spend over Shopify new customers, last 90 days)';
+const COHORT_COST = 'That month’s ad spend over Triple Whale’s new customer orders that month (the tile above uses every platform’s spend over the store's new customers, last 90 days)';
 const SRC_NAME = { meta: 'Meta', google: 'Google', tiktok: 'TikTok', other_ads: 'Other ads', email: 'Email and SMS', own: 'Organic and direct' };
 
 export default {
