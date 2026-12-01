@@ -67,7 +67,7 @@ function redact(s) {
     .replace(/\b(act_\d+|brand_[a-z0-9_]+|mw_[0-9a-z]+)\b/gi, '')
     .replace(/(?<![$\d,.])\b\d{12,}\b/g, '')
     .replace(/\b(lastPlatformClick|fullFirstClick|fullLastClick|firstClick|lastClick|linearAll|linear_all|tripleAttribution)\b/g, '')
-    .replace(/[(,]?\s*\b(HTTP|status) \d{3}\b(\s+[A-Z][a-z]+(\s[A-Z][a-z]+)*)?\s*\)?/g, ' ')
+    .replace(/[(,]?\s*\b(HTTP|status) \d{3}\b(\s+(Bad Request|Unauthorized|Forbidden|Not Found|Conflict|Too Many Requests|Internal Server Error|Bad Gateway|Service Unavailable|Gateway Time-?out)\b)?\s*\)?/g, ' ')
     .replace(/\(\s*\)/g, '').replace(/\s+([,.;:!?])(?=\s|$)/g, '$1').replace(/\s{2,}/g, ' ').replace(/[:,]\s*$/, '').trim();
 }
 /* a plain sentence after a lead clause starts lower case; a name (the product, Meta) keeps its capital */
@@ -76,6 +76,9 @@ const lowerFirst = t => (/^(That|Busy|Something|This|The|A) /.test(t) ? t.charAt
 export function cleanError(msg) {
   const s = String(msg == null ? '' : msg).trim();
   if (!s) return NOT_LOADED;
+  /* the browser's network words opening a longer message: said plainly, the rest kept ("Saved before it stopped: ...") */
+  const net = /^(failed to fetch|load failed|network request failed|networkerror[^.]*?)\.?\s+(?=\S)/i.exec(s);
+  if (net) return NO_ANSWER + ' ' + cleanError(s.slice(net[0].length));
   /* "<what happened>: <why>": the first clause is a person's sentence unless it is itself machine words
      ("d1_error: ...", "TypeError: ...", "KV GET failed: ..."); only the why can be swapped for plain words */
   const i = s.indexOf(': ');

@@ -22,6 +22,7 @@
 import { ApiError, isSample, read } from '../../data.js';
 import { load, enc } from '../../reads.js';
 import { write } from '../../write.js';
+import { cleanError } from '../../kit/states.js';
 import { setSession, session } from '../../session.js';
 import { goalWrites, handsOffBody, nextExpenses, savedNames } from './model.js';
 import { sampleGet, sampleOwns } from './sample.js';
@@ -71,7 +72,7 @@ export async function saveGoals(brand, before, after) {
     for (const [name, body] of writes) { await send(name, body); sent.push(name); saved.push(...savedNames(name, body)); }
   } catch (e) {
     if (saved.length) {
-      const err = new ApiError(String((e && e.message) || 'No answer from the server.') + ' Saved before it stopped: ' + saved.join(', ') + '. The rest was not saved.', e && e.status, e && e.body);
+      const err = new ApiError(cleanError((e && e.message) || '') + ' Saved before it stopped: ' + saved.join(', ') + '. The rest was not saved.', e && e.status, e && e.body);
       err.saved = saved.slice();
       throw err;
     }

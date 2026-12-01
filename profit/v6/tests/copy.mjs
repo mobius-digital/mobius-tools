@@ -208,4 +208,15 @@ await ok('COPY-5 (round 2): a half-done sentence keeps its first clause; no brok
   eq('KV GET failed: 401 Unauthorized', 'Something went wrong on our side. Try again in a minute.');
 });
 
+await ok('COPY-5 (round 3): a part-way save keeps its "Saved before it stopped" list whatever the error said', async () => {
+  const eq = (inp, out) => assert.equal(cleanError(inp), out, inp);
+  const LIST = 'Saved before it stopped: Goal ROAS, Goal CPA. The rest was not saved.';
+  eq('Not saved. HTTP 400 ' + LIST, 'Not saved. ' + LIST);
+  eq('Failed to fetch ' + LIST, APP_NAME + ' did not answer. Try again. ' + LIST);
+  eq('Not all saved: ' + cleanError('') + ' ' + LIST, 'Not all saved: that did not load. Try again in a minute. ' + LIST);
+  eq('Could not save (HTTP 404 Not Found) Then retry', 'Could not save Then retry');
+  /* the save cleans the server's words before it adds the list (pages/settings/reads.js) */
+  assert.match(src('pages/settings/reads.js'), /new ApiError\(cleanError\(\(e && e\.message\) \|\| ''\) \+ ' Saved before it stopped: '/);
+});
+
 done('copy');
