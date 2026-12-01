@@ -121,3 +121,71 @@ export function switchStore(piv, shop, acct, from, to, now) {
   if (d.source === 'shopify') overlayShopify(piv, rows, from, to);
   return d;
 }
+
+/* ---------- the online store split (2026-12-01, numbers audit NUM-1) ----------
+   from profit/worker/src/storesource.js (webCovered, webShare, overlayWeb, withWeb, webView, webStart). Cole: store
+   sales, orders, AOV, new customers and Store MER are the online store (Shopify sourceName 'web'). /api/client sends
+   web_<key> beside every whole-store figure of a closed day; the web costs are the day's costs scaled by its share. */
+export const WEB_ROW_KEYS = ['sales', 'total_sales', 'tax', 'net_sales', 'ship_rev', 'orders', 'new_orders', 'new_rev', 'ret_rev',
+  'cogs', 'ship_cost', 'handling', 'fees', 'gross_profit', 'mer', 'amer', 'cm', 'margin', 'new_share'];
+export const WEB_TOTAL_KEYS = [...WEB_ROW_KEYS, 'aov', 'new_aov', 'cac'];
+const WEB_COST_METRICS = ['totalProductCosts', 'totalShippingCosts', 'totalHandlingFees', 'totalPaymentGatewayCosts'];
+const hasWeb = r => !!r && r.web_total_sales != null;
+
+/** Does every day of [from, to] have its whole online store split, written after the day ended? */
+export function webCovered(rows, from, to, { tz = 'UTC' } = {}) {
+  if (!from || !to || from > to) return false;
+  const by = Object.fromEntries((rows || []).map(r => [r.day, r]));
+  for (let d = from; d <= to; d = addDays(d, 1)) {
+    const r = by[d];
+    if (!hasWeb(r) || !(stampOf(r.web_at) >= dayEndStamp(d, tz))) return false;
+  }
+  return true;
+}
+/** The first of `starts` from which every day to `to` has its online store split, or null. */
+export const webStart = (rows, starts, to, tz = 'UTC') => starts.find(f => f && f <= to && webCovered(rows, f, to, { tz })) || null;
+
+/** The online store's share of a day's whole-store sales, 0..1. */
+export function webShare(r) {
+  const all = +r?.total_sales, web = +r?.web_total_sales;
+  if (!(all > 0) || !Number.isFinite(web)) return 1;
+  return Math.min(1, Math.max(0, web / all));
+}
+
+/** The online store figures of [from, to] in place of the whole store's, costs scaled by each day's web share. */
+export function overlayWeb(piv, rows, from, to) {
+  const by = Object.fromEntries((rows || []).map(r => [r.day, r]));
+  const set = (m, d, v) => { (piv[m] ??= {})[d] = v; };
+  const z = v => (v == null ? 0 : +v);
+  for (let d = from; d <= to; d = addDays(d, 1)) {
+    for (const m of SHOP_METRICS) if (piv[m]) delete piv[m][d];
+    const r = by[d];
+    if (!hasWeb(r)) continue;
+    set('netSales', d, z(r.web_total_sales));
+    set('totalSales', d, z(r.web_total_sales) + z(r.web_refunds));
+    set('totalNetTaxes', d, z(r.web_taxes));
+    set('totalTaxes', d, z(r.web_taxes));
+    set('totalShippingPrice', d, z(r.web_shipping));
+    set('totalNewGrossSales', d, z(r.web_gross_sales));
+    set('totalRefunds', d, z(r.web_refunds));
+    if (r.web_orders != null) set('totalOrders', d, +r.web_orders);
+    if (r.web_new_orders != null) set('newCustomersOrders', d, +r.web_new_orders);
+    const k = webShare(r);
+    for (const m of WEB_COST_METRICS) if (piv[m]?.[d] != null) piv[m][d] = piv[m][d] * k;
+  }
+  return piv;
+}
+
+/** Copy the online store figures of `web` onto `row` as web_<key> (mutates and returns row). */
+export function withWeb(row, web, keys = WEB_ROW_KEYS, est = false) {
+  if (!row || !web) return row;
+  for (const k of keys) row['web_' + k] = web[k] ?? null;
+  if (est) row.web_est = true;
+  return row;
+}
+/** A row read back with its online store figures in place of the whole store's. */
+export function webView(row, keys = WEB_ROW_KEYS) {
+  const o = { ...row };
+  for (const k of keys) if (('web_' + k) in row) o[k] = row['web_' + k];
+  return o;
+}

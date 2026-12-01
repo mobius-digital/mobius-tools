@@ -32,7 +32,8 @@ import { ORDER_TOPICS, handleOrderWebhook, redactCustomer, dataRequest, redactSh
 import { pixelStatus, pixelOn, pixelOff, pixelUninstalled, embedLink, queueRedact, ensureLcShop } from './shoppixel.js';
 import { journeyBackfill } from './shopjourney.js';
 import { attrOrder, attrCoverage, pixelList } from './attr.js';
-import { storeSwitch, markSource, sourceOf, storeTag, storeDaily, storeMode, storeSettingKey, STORE_MODES } from './storesource.js';
+import { storeSwitch, markSource, sourceOf, storeTag, storeDaily, storeMode, storeSettingKey, STORE_MODES,
+  readShop, overlayShopify, webStart, withWeb, webView, webEstimate, webHours, WEB_TOTAL_KEYS } from './storesource.js';
 import { attrSourceRead, attrSourceWrite } from './attrsource.js';
 import { compare, compareAll } from './attrcompare.js';
 import { handleScenario } from './scenario.js';
@@ -686,7 +687,35 @@ async function seriesFor(env, acct, from, to) {
   const exp = (await loadExpenses(env, [acct.act_id]).catch(() => ({})))[acct.act_id] || [];
   if (exp.some(e => +e.is_ad_spend)) applyAdSpend(rows, spread(exp, from, to, rows).adByDate);
   /* store: where the store numbers came from (storesource.js): { source: 'shopify' | 'triple_whale', label, ... }. */
-  return { rows, margin_pct: marginPct, shipping: ship, piv, exp, rules, store: sourceOf(piv) };
+  return { rows, margin_pct: marginPct, shipping: ship, piv, exp, rules, meta, store: sourceOf(piv) };
+}
+
+/* The online store split of a /api/client answer (2026-12-01, numbers audit NUM-1; storesource.js withWeb). Only when
+   the whole-store numbers are Shopify's: the web split is Shopify's own, never mixed with Triple Whale's whole store.
+   Closed days: the web overlay on a copy of the series pivot (costs scaled by the day's web share), from the first of
+   seriesFrom or from that every closed day has its split. Returns { byDay, shop } or null. */
+async function webSplit(env, acct, s, seriesFrom, from, to, today) {
+  if (!s.store || s.store.source !== 'shopify') return null;
+  const shop = await readShop(env, [acct], seriesFrom, to, { web: true });
+  const rows = shop.rows[acct.act_id] || [];
+  const closedTo = to < today ? to : addDays(today, -1);
+  const start = webStart(rows, [seriesFrom, from], closedTo, acct.tz || 'UTC');
+  const byDay = {};
+  if (start) {
+    const wp = structuredClone(s.piv);
+    overlayShopify(wp, rows, start, closedTo, { web: true });
+    const list = [];
+    for (let d = start; d <= closedTo; d = addDays(d, 1)) { const r = dayEconomics(wp, s.meta, d, s.margin_pct, s.rules); if (r) list.push(r); }
+    if ((s.exp || []).some(e => +e.is_ad_spend)) applyAdSpend(list, spread(s.exp, start, closedTo, list).adByDate);
+    for (const r of list) byDay[r.date] = r;
+  }
+  return { byDay, shop: Object.fromEntries(rows.map(r => [r.day, r])) };
+}
+/* Totals with their online store figures beside them, only when every row has its split. */
+function totalsWeb(rows) {
+  const t = totals(rows);
+  if (rows.length && rows.every(r => r.web_sales != null)) withWeb(t, totals(rows.map(r => webView(r))), WEB_TOTAL_KEYS, rows.some(r => r.web_est));
+  return t;
 }
 
 /* ---------- Channels (Home, 2026-10-07) ----------
@@ -2510,7 +2539,13 @@ export default {
         const { today, from, to } = windowFor(acct);
         const ym = monthOf(today);
         const monthStart = `${ym}-01`;
-        const { rows: allRows, margin_pct, shipping, exp, rules, store } = await seriesFor(env, acct, from < monthStart ? from : monthStart, to);
+        const seriesFrom = from < monthStart ? from : monthStart;
+        const series = await seriesFor(env, acct, seriesFrom, to);
+        const { rows: allRows, margin_pct, shipping, exp, rules, store } = series;
+        /* The online store figures beside every closed day (webSplit; NUM-1). A failed read leaves them off: v6 then
+           says "All channels" as before, never a wrong number. */
+        const web = await webSplit(env, acct, series, seriesFrom, from, to, today).catch(() => null);
+        if (web) for (const r of allRows) { const w = web.byDay[r.date]; if (w) withWeb(r, w); }
         const rows = allRows.filter(r => r.date >= from && r.date <= to);
         // planFor spreads the month goal over the days ELAPSED, so it must see the
         // month-to-date rows - the whole window here once pro-rated a plan past 100%.
@@ -2525,8 +2560,18 @@ export default {
           const day = await twDay(env, request, acct, to).catch(() => null);
           if (day) {
             if (from === to) hours = hoursOf(day);
-            if (to === today) { const row = liveRow(acct, day, rules); if (row) { applyAdSpend([row], spread(exp, today, today, [row]).adByDate); liveReplaces(rows, row); liveReplaces(mtdRows, row); } liveAsOf = day.as_of; }
+            if (to === today) {
+              const row = liveRow(acct, day, rules);
+              if (row) {
+                applyAdSpend([row], spread(exp, today, today, [row]).adByDate);
+                /* today's online store figure: the live row scaled by the web share of Shopify's day so far */
+                if (web) withWeb(row, webEstimate(row, web.shop[today]), undefined, true);
+                liveReplaces(rows, row); liveReplaces(mtdRows, row);
+              }
+              liveAsOf = day.as_of;
+            }
           }
+          if (hours) hours = webHours(hours, rows.find(r => r.date === to));
         }
         /* Custom expenses over the window (expenses.js, 2026-10-10). `total`/`items` = the ones under contribution margin
            (Net profit = CM minus total); `ad_total`/`ad_items` = the ones already inside ad spend (and so inside CM). */
@@ -2534,9 +2579,11 @@ export default {
         return json({
           account: pubAccount(acct), days, from, to, margin_pct, rows, shipping,
           fixed: { total: fx.total, items: fx.items, ad_total: fx.ad_total, ad_items: fx.ad_items },
-          totals: totals(rows), mtd: totals(mtdRows),
+          totals: totalsWeb(rows), mtd: totalsWeb(mtdRows),
           goals: goalsFor(acct, ym), plan,
           live_as_of: liveAsOf, hours,
+          /* the web_* costs are the day's whole-store costs scaled by its online store share of sales */
+          ...(rows.some(r => r.web_sales != null) ? { web_costs: 'scaled' } : {}),
           /* The month goals and plan are for (the brand's own month today) has its own sales goal typed (goalsPlanned). */
           goals_planned: goalsPlanned(acct, ym),
           /* Where the store numbers came from (storesource.js); today's live row is Triple Whale's live read. */

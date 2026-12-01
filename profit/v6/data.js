@@ -261,7 +261,22 @@ async function sampleAdDays(path, f, now) {
 
 const wait = ms => new Promise(r => setTimeout(r, ms));
 /** A sample answer for a path, moved to the window it asks for (see samplePlan). now: the sample clock (tests). */
-export async function sampleAnswer(path, worker = 'profit', { now = Date.now() } = {}) {
+export async function sampleAnswer(path, worker = 'profit', opts = {}) {
+  const out = await sampleAnswerRaw(path, worker, opts);
+  const f = fixtureFor(path, worker);
+  return f && /^client/.test(f.name) ? sampleWeb(out) : out;
+}
+/* NUMBERS AUDIT NUM-1 (2026-12-01): the sample store reads like the real one after the online store split: every
+   sales figure carries its online store figure (web_sales, web_orders, web_new_orders). The sample brands sell on
+   their online store only, so the online store figure is the store figure and the numbers do not move; the tiles read
+   "Online store only" as a real brand's do. The node tests read fixtures through their own reader (no split). */
+export function sampleWeb(d) {
+  if (!d || typeof d !== 'object') return d;
+  const w = r => (r && typeof r === 'object' && typeof r.sales === 'number' ? { ...r, web_sales: r.sales,
+    ...(typeof r.orders === 'number' ? { web_orders: r.orders } : {}), ...(typeof r.new_orders === 'number' ? { web_new_orders: r.new_orders } : {}) } : r);
+  return { ...d, totals: w(d.totals), mtd: w(d.mtd), rows: Array.isArray(d.rows) ? d.rows.map(w) : d.rows, hours: Array.isArray(d.hours) ? d.hours.map(w) : d.hours };
+}
+async function sampleAnswerRaw(path, worker = 'profit', { now = Date.now() } = {}) {
   const f = fixtureFor(path, worker);
   if (!f) throw new ApiError('No sample fixture for ' + worker + ' ' + path, 0);
   if (f.name === 'ad-days') { const made = await sampleAdDays(path, f, now); if (made) return made; }

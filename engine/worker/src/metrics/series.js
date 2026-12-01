@@ -7,7 +7,7 @@ import { safeJson } from '../platform/text.js';
 import { dayEconomics } from './money.js';
 import { shippingRuled } from './costs.js';
 import { spread, applyAdSpend } from './expenses.js';
-import { switchStore } from './storesource.js';
+import { switchStore, overlayWeb } from './storesource.js';
 
 export const daysInMonth = ym => new Date(Date.UTC(+ym.slice(0, 4), +ym.slice(5, 7), 0)).getUTCDate();
 
@@ -116,6 +116,21 @@ export function buildSeries(raw, acct, from, to) {
   const exp = raw.exp[id] || [];
   if (exp.some(e => +e.is_ad_spend)) applyAdSpend(rows, spread(exp, from, to, rows).adByDate);
   return { rows, margin_pct: marginPct, shipping: ship, piv, exp, rules, store };
+}
+
+/** The online store day rows of [start, end] (2026-12-01, NUM-1; old webSplit): the web overlay on a copy of the
+ *  series rows, the same day model. Returns { date: row }. */
+export function webDays(series, raw, acct, shopRows, start, end) {
+  const wp = structuredClone(series.piv);
+  overlayWeb(wp, shopRows, start, end);
+  const meta = raw.meta[acct.act_id] || {};
+  const list = [];
+  for (let d = start; d <= end; d = addDays(d, 1)) {
+    const row = dayEconomics(wp, meta, d, series.margin_pct, series.rules);
+    if (row) list.push(row);
+  }
+  if ((series.exp || []).some(e => +e.is_ad_spend)) applyAdSpend(list, spread(series.exp, start, end, list).adByDate);
+  return Object.fromEntries(list.map(r => [r.date, r]));
 }
 
 /* The first of these tracker metrics that has a value in the window, summed over it. */
