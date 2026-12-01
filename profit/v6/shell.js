@@ -412,13 +412,14 @@ function moreSheet() {
   const row = (l, href) => h('a', { href: href || lineHref(r, l), onClick: () => sh && sh.close() }, ic(l.icon || 'grid'), h('span', null, l.label), ic('chevron-right', 'chev'));
   const ag = agencyLines(r, ss), pv = previewLines(r, ss);
   let sh = null;
-  const list = h('div', { class: 'more-list' }, areas.map(l => row(l)),
+  const noteRow = h('button', { type: 'button', onClick: () => { sh && sh.close(); setTimeout(askNote, 0); } }, ic('edit'), h('span', null, 'Send a note about this page'), ic('chevron-right', 'chev'));
+  /* Send a note first: it is about the page under the sheet, and it was row 23 of 23 for the owner */
+  const list = h('div', { class: 'more-list' }, noteRow, areas.map(l => row(l)),
     row({ id: 'my-day', label: 'My day', icon: 'day' }, hrefOf(r.view, r.brand, 'my-day')),
     ag.length ? h('div', { class: 'grp' }, 'Agency') : null, ...ag.map(l => row(l)),
     pv.length ? h('div', { class: 'grp' }, 'Preview') : null, ...pv.map(l => row(l, '#/' + l.id + (r.brand && r.brand !== 'all' ? '/' + r.brand : ''))),
     h('div', { class: 'grp' }, 'Account'),
-    row({ id: 'settings', label: 'Brand settings', icon: 'gear' }, hrefOf('brand', r.brand, 'settings')),
-    h('button', { type: 'button', onClick: () => { sh && sh.close(); setTimeout(askNote, 0); } }, ic('edit'), h('span', null, 'Send a note about this page'), ic('chevron-right', 'chev')));
+    row({ id: 'settings', label: 'Brand settings', icon: 'gear' }, hrefOf('brand', r.brand, 'settings')));
   sh = sheet({ title: 'More', side: 'bottom', body: list });
 }
 

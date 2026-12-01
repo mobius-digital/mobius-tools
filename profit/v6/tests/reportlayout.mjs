@@ -446,7 +446,8 @@ await ok('import fences: layout.js reads the catalog only; the public page never
   assert.ok(/'layout\.save'/.test(b) && /'layout\.use'/.test(b));
   const r = src('../pages/reports/report.js');
   assert.ok(/reportLayouts\(b, \{ allowed: canEdit\(ctx\) \}\)/.test(r), 'the page asks for layouts behind canEdit');
-  assert.ok(/TEAM \? layoutButton\(d\) : null/.test(r) && /phoneAction: TEAM \? layoutButton\(d, \{ phone: true \}\) : null/.test(r), 'the builder button is team only, on a desktop and a phone');
+  /* one button by the title for desktop and phone (the phone top row slot cut the brand name) */
+  assert.ok(/headActions: \[TEAM \? layoutButton\(d\) : null, every\]/.test(r) && !/phoneAction: TEAM/.test(r), 'the builder button is team only, by the title on a desktop and a phone');
   assert.ok(/layoutOrder\(d\.layout, 'page', \{ client: !TEAM \}\)/.test(r), 'a client view drops private blocks');
   for (const f of ['../pages/reports/builder.js', '../pages/reports/layout.js']) assert.ok(!new RegExp('[' + String.fromCharCode(0x2013, 0x2014) + ']').test(src(f)), f + ' has no long dashes');
 });

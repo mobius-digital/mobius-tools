@@ -295,7 +295,8 @@ export function dataTable(spec) {
   return {
     el,
     update(next) { rows = next; state = 'ready'; draw(); },
-    setColumns(ids) { shown = ids; save(`table:${id}:cols`, ids); chooser && chooser.setShown(ids); draw(); },
+    /* save: false shows a set without making it the person's own columns (a column set tab); the Columns picker saves */
+    setColumns(ids, { save: keep = true } = {}) { shown = ids; if (keep) save(`table:${id}:cols`, ids); chooser && chooser.setShown(ids); draw(); },
     setState(k, opts = {}) { state = k; stateOpts = opts; draw(); },
     setCompare(on) { compareOn = on; draw(); },
   };

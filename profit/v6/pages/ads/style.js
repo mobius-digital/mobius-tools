@@ -110,6 +110,9 @@ const CSS = `
 .c-gb .mb .fl { position: absolute; left: 0; top: 5px; height: 3px; border-radius: 2px; background: var(--ink-2); }
 .c-gb .mb .fl.up { background: var(--ember-500); }
 .c-gb .mb .tk { position: absolute; top: 0; width: 2px; height: 12px; border-radius: 1px; background: var(--ch-goal); }
+.c-dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--faint); margin-right: 7px; vertical-align: 1px; }
+.c-dot.live { background: var(--good); }
+.ads-model { color: var(--muted); }
 .c-tag { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; color: var(--muted); white-space: nowrap; }
 .c-tag i { width: 6px; height: 6px; border-radius: 50%; background: var(--faint); }
 .c-tag.live { color: var(--ink-2); } .c-tag.live i { background: var(--good); }

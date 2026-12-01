@@ -52,7 +52,18 @@ for (const role of roles) {
     await page.goto(url, { waitUntil: 'networkidle' }).catch(() => {});
     await page.waitForTimeout(500);
     const wide = await page.evaluate(() => document.documentElement.scrollWidth);
+    /* .main clips sideways overflow, so also look for anything inside it that runs past its right edge and is not in a
+       scroller of its own (it would be cut, not scrolled); decoration (aria-hidden, the glow) does not count */
+    const cut = await page.evaluate(() => {
+      const main = document.querySelector('.main'); if (!main) return [];
+      const edge = main.getBoundingClientRect().right;
+      const inScroller = el => { for (let q = el.parentElement; q && q !== main; q = q.parentElement) { if (/(auto|scroll|hidden|clip)/.test(getComputedStyle(q).overflowX)) return true; } return false; };
+      return [...main.querySelectorAll('*')].filter(el => { const r = el.getBoundingClientRect(); const cs = getComputedStyle(el);
+        return r.width > 0 && r.height > 0 && r.right > edge + 1 && cs.visibility !== 'hidden' && +cs.opacity > 0.05 && !el.closest('[aria-hidden="true"]') && !/glow/.test(String(el.className)) && cs.position !== 'fixed' && !inScroller(el); })
+        .slice(0, 3).map(el => el.tagName.toLowerCase() + '.' + String(el.className).split(' ')[0] + ' ' + Math.round(el.getBoundingClientRect().right));
+    });
     if (wide > width + 1) { fail++; console.log(`FAIL ${role} ${key}: the page is ${wide}px on a ${width}px screen`); }
+    else if (cut.length) { fail++; console.log(`FAIL ${role} ${key}: cut at the right edge: ${cut.join(', ')}`); }
     else { pass++; console.log(`ok   ${role} ${key}`); }
   }
   await ctx.close();

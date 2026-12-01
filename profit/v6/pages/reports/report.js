@@ -205,8 +205,7 @@ export function reportPage(kind) {
           ? [{ id: 'app', name: asSent(d), asOf: d.frozen.generatedAt, state: 'ok' }]
           : [{ id: d.store.source ? d.store.source.id : 'shopify', name: storeSrc, asOf: d.store.asOf, state: d.store.state }, { id: 'meta', name: 'Meta', asOf: d.spend.asOf, state: d.spend.state }],
         ownPeriod: { label: d.name, reason: 'Reports go by full week or full month' },
-        /* a phone has no room for the head buttons: the builder gets the one phone slot (a round icon button), team only */
-        phoneAction: TEAM ? layoutButton(d, { phone: true }) : null,
+        /* no phone slot in the top row: it cut the brand to "Northla..."; Report layout sits by the title on a phone too */
         /* the bar keeps only Share, so the brand and the dates stay readable; layout and Every report sit by the title */
         headActions: [TEAM ? layoutButton(d) : null, every].filter(Boolean),
         actions: [shareButton({ page: true, title: KIND_WORD[kind] + ', ' + d.name, range: d.win.dates, source: srcLine, brand: d.b.name, target: () => page })],

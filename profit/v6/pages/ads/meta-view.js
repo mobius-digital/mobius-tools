@@ -94,18 +94,22 @@ function columns(d, cur, goal, goalCost, callMap, cmpWord, openRow) {
   const nameCell = r => {
     if (rem(r)) return h('span', { class: 'c-nm' }, r.name);
     const sub = r.level === 'ad' && r.adsetName ? r.campaignName + ' › ' + r.adsetName : r.level === 'adset' && r.campaignName ? r.campaignName : null;
-    return h('span', { class: 'c-nm' }, h('span', { class: 'c-nmt' }, r.name || NONE), sub ? h('span', { class: 'c-sub' }, sub) : null);
+    /* Live / Off as a dot by the name (the Delivery column is in the Budget set and Columns), so Performance has room
+       for CPM and frequency (Cole's refresh rule reads CTR and frequency together) */
+    const dl = r.level === 'total' ? null : deliveryOf(r.status);
+    const dot = dl ? h('i', { class: 'c-dot' + (dl === 'Live' ? ' live' : ''), title: dl }, h('span', { class: 'sr' }, dl + ', ')) : null;
+    return h('span', { class: 'c-nm' }, h('span', { class: 'c-nmt' }, dot, r.name || NONE), sub ? h('span', { class: 'c-sub' }, sub) : null);
   };
   const cols = [
-    { id: 'name', label: 'Name', pinned: true, format: 'text', width: isPhone() ? 168 : (typeof innerWidth === 'number' && innerWidth < 1400 ? 188 : 300), value: r => r.name, cell: nameCell, totalCell: false },
+    { id: 'name', label: 'Name', pinned: true, format: 'text', width: isPhone() ? 168 : (typeof innerWidth === 'number' && innerWidth < 1400 ? 204 : 300), value: r => r.name, cell: nameCell, totalCell: false },
     { id: 'delivery', label: 'Delivery', sortable: true, width: 92, value: r => deliveryOf(r.status), cell: r => { const dl = deliveryOf(r.status); return dl ? h('span', { class: 'c-tag' + (dl === 'Live' ? ' live' : '') }, h('i'), dl) : ''; } },
     { id: 'budget', label: 'Budget', align: 'right', width: 96, value: r => (rem(r) ? null : r.budget), cell: r => (r.budget == null ? '' : h('span', { class: 'c-nm' }, money(r.budget, 'money', 'budget'), h('span', { class: 'c-sub' }, r.level === 'campaign' ? 'Campaign' : r.level === 'adset' ? 'Ad set' : ''))), source: 'meta', group: 'Meta delivery' },
     { id: 'spend', label: 'Spend', format: 'money', align: 'right', width: 104, source: 'meta', defKey: 'meta_spend', value: r => (rem(r) ? null : r.spend),
       cell: r => (r.spend == null ? '' : withCmp(h('span', { class: 'c-sp' }, h('span', null, money(r.spend, 'money', 'spend')), share(r)), r, 'spend', 'money')) },
-    num('revenue', withModel('Sales', d.model, 'meta'), 'money', { source: d.resultsSource.id, group: 'Results', orders: r => !!r.ordersRoute }),
-    { id: 'roas', label: withModel('ROAS', d.model, 'meta'), format: 'ratio', align: 'right', width: 132, value: r => (rem(r) ? null : r.roasShown),
+    num('revenue', 'Sales', 'money', { source: d.resultsSource.id, group: 'Results', orders: r => !!r.ordersRoute }),
+    { id: 'roas', label: 'ROAS', format: 'ratio', align: 'right', width: 112, value: r => (rem(r) ? null : r.roasShown),
       cell: r => (r.lead ? h('span', { class: 'c-dash' }, 'Lead ads') : r.roasShown == null ? (rem(r) ? '' : h('span', { class: 'c-dash' }, NONE)) : h('span', { class: 'c-gb' }, gbar(r.roasShown, goal, false), h('span', null, numText(r.roasShown, 'ratio')), r.level === 'total' ? null : under(r.roasShown, goal, false))) },
-    { id: 'cpa', label: withModel('CPA', d.model, 'meta'), format: 'money_precise', align: 'right', width: 112, value: r => (rem(r) ? null : r.cpaShown),
+    { id: 'cpa', label: 'CPA', format: 'money_precise', align: 'right', width: 112, value: r => (rem(r) ? null : r.cpaShown),
       cell: r => (r.lead || r.cpaShown == null ? (rem(r) ? '' : h('span', { class: 'c-dash' }, NONE)) : withCmp(h('span', { class: 'c-gb' }, gbar(r.cpaShown, goalCost, true), h('span', null, money(r.cpaShown, 'money', 'cpa')), r.level === 'total' ? null : under(r.cpaShown, goalCost, true)), r, 'cpa', 'money_precise')) },
     { ...num('purchases', 'Orders', 'count', { source: d.resultsSource.id, group: 'Results', orders: r => !!r.ordersRoute }),
       cell: r => (r.purchases == null ? (rem(r) ? '' : h('span', { class: 'c-dash' }, NONE)) : withCmp(h('span', null, fmtv(r.purchases, 'count')), r, 'purchases', 'count')) },
@@ -358,12 +362,13 @@ export function renderMeta(el, ctx, d) {
   const presetTabs = h('div', { class: 'ads-presets', role: 'tablist', 'aria-label': 'Column sets' });
   const pdesc = h('div', { class: 'ads-pdesc' });
   const drawPresets = () => {
-    swap(presetTabs, ...PRESETS_HERE.map(p => { const b = h('button', { type: 'button', role: 'tab', 'aria-selected': String(p.id === preset.id) }, p.label); b.addEventListener('click', () => { preset = p; setPage({ preset: p.id }); table.setColumns(colsFor(p)); drawPresets(); }); return b; }));
-    swap(pdesc, h('span', null, preset.text), preset.missing ? notConnected(preset.missing) : null);
+    swap(presetTabs, ...PRESETS_HERE.map(p => { const b = h('button', { type: 'button', role: 'tab', 'aria-selected': String(p.id === preset.id) }, p.label); b.addEventListener('click', () => { preset = p; setPage({ preset: p.id }); table.setColumns(colsFor(p), { save: false }); drawPresets(); }); return b; }));
+    /* the attribution model said once for the whole table, not in three headers */
+    swap(pdesc, h('span', null, preset.text), h('span', { class: 'ads-model' }, 'Sales, orders, ROAS and CPA: ' + modelLabel(d.model, 'meta')), preset.missing ? notConnected(preset.missing) : null);
   };
   drawPresets();
   /* a set's own columns unless the person picked their own: all 25 at once was 3,476px in a 1,285px box (audit DESIGN-11) */
-  if (st.preset || isPhone() || !settingNow('table:ads.meta.tree:cols', null)) table.setColumns(colsFor(preset));
+  if (st.preset || isPhone() || !settingNow('table:ads.meta.tree:cols', null)) table.setColumns(colsFor(preset), { save: false });
   const statusBox = h('span', { class: 'ads-status' });
   const drawStatus = () => {
     if (failed) { swap(statusBox); return; }
