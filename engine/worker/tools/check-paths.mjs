@@ -1,6 +1,7 @@
 /* Every path the new screens call must be in the route table. A path with no row still works (it is
    piped to the old worker and logged as unlisted), but it is not checked and not documented, so the
-   build names it.
+   build names it. Both screen folders are read: profit/v5 (calls through api()) and profit/v6 (reads
+   through load()/read(), writes through the WRITES list in write.js; its tests folder is skipped).
    Run: node engine/worker/tools/check-paths.mjs          exits 1 when a path is missing
         node engine/worker/tools/check-paths.mjs --warn   prints them and exits 0 */
 import { readFileSync, readdirSync, statSync, existsSync } from 'node:fs';
@@ -8,13 +9,14 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { join, relative, sep } from 'node:path';
 
 const WORKER = fileURLToPath(new URL('../', import.meta.url));
-const SCREENS = join(WORKER, '..', '..', 'profit', 'v5');
+const PROFIT = join(WORKER, '..', '..', 'profit');
+const SCREENS = [{ name: 'v5', dir: join(PROFIT, 'v5'), skip: [] }, { name: 'v6', dir: join(PROFIT, 'v6'), skip: ['tests'] }];
 const load = rel => import(pathToFileURL(join(WORKER, 'src', rel)).href);
 
-function walk(dir, out = []) {
+function walk(dir, skip = [], out = []) {
   for (const name of readdirSync(dir)) {
     const full = join(dir, name);
-    if (statSync(full).isDirectory()) walk(full, out); else if (name.endsWith('.js')) out.push(full);
+    if (statSync(full).isDirectory()) { if (!skip.includes(name)) walk(full, [], out); } else if (name.endsWith('.js')) out.push(full);
   }
   return out;
 }
@@ -39,6 +41,11 @@ const tidy = raw => raw.replace(/\$\{[^}]*\}/g, ':id').replace(/\/+$/, '');
    brackets. Options kept in a name (const opt = { worker: 'ah' }) are looked up in the same file. */
 function callsIn(text) {
   const found = [], taken = new Set();
+  /* v6 writes: W('ah', 'POST', '/api/x') in write.js. Worker and method are known. */
+  for (const m of text.matchAll(/\bW\(\s*['"](ah|profit)['"]\s*,\s*['"]([A-Z]+)['"]\s*,\s*(['"`])(\/api\/[^'"`?]*)/g)) {
+    taken.add(m.index + m[0].length - m[4].length);
+    found.push({ method: m[2], path: `/${m[1] === 'ah' ? 'ah' : 'pw'}${tidy(m[4])}` });
+  }
   const re = /\bapi\(\s*(['"`])(\/api\/[^'"`?]*)/g;
   for (const m of text.matchAll(re)) {
     taken.add(m.index + m[0].length - m[2].length);
@@ -65,8 +72,9 @@ function callsIn(text) {
   return found;
 }
 
-if (!existsSync(SCREENS)) {
-  console.log('check-paths: the screens folder profit/v5 is not here, nothing to check');
+const here = SCREENS.filter(s => existsSync(s.dir));
+if (!here.length) {
+  console.log('check-paths: the screens folders profit/v5 and profit/v6 are not here, nothing to check');
   process.exit(0);
 }
 const { domains } = await load('domains.js');
@@ -78,18 +86,27 @@ const known = c => (c.method === '*'
   : !!table.match(c.method, c.path.replace(/:id/g, 'x')));
 const missing = new Map();
 let seen = 0;
-for (const file of walk(SCREENS)) {
-  for (const c of callsIn(readFileSync(file, 'utf8'))) {
-    seen++;
-    if (known(c)) continue;
-    const key = c.method === '*' ? `any ${c.path}` : `${c.method} ${c.path}`;
-    if (!missing.has(key)) missing.set(key, relative(SCREENS, file).split(sep).join('/'));
+const counts = {};
+for (const screen of here) {
+  counts[screen.name] = 0;
+  const first = new Set();
+  for (const file of walk(screen.dir, screen.skip)) {
+    for (const c of callsIn(readFileSync(file, 'utf8'))) {
+      seen++; counts[screen.name]++;
+      if (known(c)) continue;
+      const key = c.method === '*' ? `any ${c.path}` : `${c.method} ${c.path}`;
+      if (first.has(key)) continue;
+      first.add(key);
+      const at = `${screen.name}/${relative(screen.dir, file).split(sep).join('/')}`;
+      missing.set(key, missing.has(key) ? `${missing.get(key)}, ${at}` : at);
+    }
   }
 }
+const read = Object.entries(counts).map(([k, n]) => `${n} in ${k}`).join(', ');
 const warn = process.argv.includes('--warn');
 if (missing.size) {
-  console.log(`check-paths: ${missing.size} of the paths the screens call have no row (${seen} calls read):`);
+  console.log(`check-paths: ${missing.size} of the paths the screens call have no row (${seen} calls read: ${read}):`);
   for (const [key, file] of [...missing].sort()) console.log(`  ${key}   (${file})`);
   process.exit(warn ? 0 : 1);
 }
-console.log(`check-paths: ok (${seen} calls read, every path has a row)`);
+console.log(`check-paths: ok (${seen} calls read: ${read}; every path has a row)`);

@@ -120,7 +120,7 @@ await ok('Creators: after Creative for the team and owner only when creatorProgr
   assert.ok(!ids('brand', 'owner', { brand: ck() })[0].lines.includes('creators'));
   assert.ok(!canOpen(lineOf('creators'), 'owner'), 'refused by address when off');
   setFeatures({ creatorProgram: true });
-  assert.deepEqual(ids('brand', 'team', { brand: ck() })[0].lines, ['home', 'ads', 'creative', 'creators', 'store', 'customers', 'plan', 'reports', 'changes']);
+  assert.deepEqual(ids('brand', 'team', { brand: ck() })[0].lines, ['home', 'ads', 'creative', 'creators', 'store', 'email', 'customers', 'plan', 'reports', 'changes']);
   assert.ok(!ids('brand', 'client', { brand: ck() })[0].lines.includes('creators'));
   assert.ok(canOpen(lineOf('creators'), 'team') && !canOpen(lineOf('creators'), 'client'));
   setFeatures({});
