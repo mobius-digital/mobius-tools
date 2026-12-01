@@ -37,6 +37,15 @@
  *                                                             makes only what the first Finish did not (sameItem dedupe)
  *   POST /api/calls/kickoff/done {id, card, note, count, format, due, owner}
  *   GET  /api/calls/history                                   the last 30 finished calls
+ *
+ * v6 MEETINGS (2026-12-01). The v6 page (profit/v6/pages/meetings) uses three things the old screen does not:
+ *   GET  /api/calls/open?kind=monday|client&act=   opens the row and nothing else (no Slack, no model, no report read);
+ *                                                  answers the row, the brands in call order with their strategist, the
+ *                                                  team. ?id= re-reads one row (the page polls it every 4 seconds).
+ *   PUT  /api/calls/state {id, ops}                one box at a time (applyOps), saved by compare and swap on p_call.rev:
+ *                                                  two people typing in two boxes both keep their words.
+ *   POST /api/calls/finish {id, v6: true}          reads only the v6 boxes, makes no model call and posts nothing to
+ *                                                  Slack (meetings.js confirm with quiet: true). An empty call finishes.
  */
 import { markDone, parseQuick, ROSTER } from './actions.js';
 import { mondayScreen, confirm as confirmMeeting, ensureMeetings } from './meetings.js';
@@ -79,6 +88,8 @@ export async function ensureCalls(env) {
   await env.DB.prepare(`CREATE INDEX IF NOT EXISTS p_call_date ON p_call (date DESC)`).run();
   await ensureWork(env);
   await env.DB.prepare(`ALTER TABLE p_br_batch ADD COLUMN kickoff_at TEXT`).run().catch(() => {});
+  /* v6 Meetings: every save bumps rev, so a box saved by one person never overwrites another person's box. */
+  await env.DB.prepare(`ALTER TABLE p_call ADD COLUMN rev INTEGER DEFAULT 0`).run().catch(() => {});
   ensured = true;
 }
 
@@ -115,8 +126,157 @@ async function openCall(env, kind, act, date, who, title) {
 async function saveState(env, id, state, who) {
   const s = JSON.stringify(state || {});
   if (s.length > 400000) throw err(400, 'The call notes are too long to save.');
-  await env.DB.prepare(`UPDATE p_call SET state_json = ?2, updated_by = ?3, updated_at = ?4 WHERE id = ?1`).bind(id, s, who, now()).run();
+  await env.DB.prepare(`UPDATE p_call SET state_json = ?2, updated_by = ?3, updated_at = ?4, rev = COALESCE(rev, 0) + 1 WHERE id = ?1`).bind(id, s, who, now()).run();
 }
+
+/* ---------- v6 Meetings: the call order, one box at a time ---------- */
+/* Who runs each brand's Meta and the order the Monday call walks (copied from the old screen, profit/callscreen.js
+   STRAT and ORDER2). Brands not listed go last by name. Served by GET /api/calls/open so the public v6 code holds no
+   real brand ids. */
+export const CALL_STRAT = { brand_dartee_golf: 'Noma', brand_bonk_golf: 'Noma', brand_ice_and_gold: 'Noma', brand_yak_sports: 'Noma', brand_party_patch: 'Noma', brand_grunk_dolfer: 'Ahsan', brand_lucky_golf: 'Ahsan', brand_vetripaws: 'Ahsan', brand_speedin: 'Ahsan' };
+export const CALL_ORDER = ['brand_dartee_golf', 'brand_bonk_golf', 'brand_ice_and_gold', 'brand_yak_sports', 'brand_party_patch', 'brand_grunk_dolfer', 'brand_lucky_golf', 'brand_vetripaws', 'brand_speedin'];
+/** The brands on a call, in call order, with their strategist. Paused brands and the test account (SKIP) are left out. */
+export function callBrands(list) {
+  const at = id => { const i = CALL_ORDER.indexOf(id); return i < 0 ? 1e6 : i; };
+  return (list || []).filter(b => b && b.act_id && !SKIP.test(b.name || ''))
+    .sort((a, b) => at(a.act_id) - at(b.act_id) || String(a.name || '').localeCompare(String(b.name || '')))
+    .map(b => ({ act_id: b.act_id, name: b.name || b.act_id, strat: CALL_STRAT[b.act_id] || '' }));
+}
+const CALL_FIELDS = ['id', 'kind', 'act_id', 'date', 'title', 'status', 'state', 'rev', 'updated_by', 'updated_at', 'finished_by', 'finished_at', 'result'];
+/** The row as the v6 page reads it. Old list rows get a stable rid (see withRids). */
+function callOut(c) {
+  const o = {};
+  for (const k of CALL_FIELDS) o[k] = c[k] ?? null;
+  o.rev = +c.rev || 0;
+  o.state = withRids(c.state || {});
+  return o;
+}
+
+/* The boxes an op may touch. Text boxes take { set }, list boxes take { upsert } or { remove }. */
+const BRAND_TEXT = ['client', 'plan', 'read'], BRAND_LIST = ['jobs', 'asks'];
+const TOP_TEXT = ['theme', 'news'], TOP_LIST = ['agency', 'promised', 'asks'];
+const RID = /^[A-Za-z0-9_-]{1,40}$/;
+const MAX_ROWS = 200;
+/** A list row written before rids existed (the old screen) gets one from its place and words: the same on every read,
+ *  and kept once any op saves the list. */
+const oldRid = (i, x) => 'o' + hash(i + '|' + String((x && x.text) || ''));
+function ridList(arr) { return (Array.isArray(arr) ? arr : []).filter(x => x && typeof x === 'object').map((x, i) => (RID.test(String(x.rid || '')) ? x : { ...x, rid: oldRid(i, x) })); }
+/** The state with a rid on every row of every list an op can touch. */
+export function withRids(state) {
+  const s = { ...(state || {}) };
+  for (const k of TOP_LIST) if (Array.isArray(s[k])) s[k] = ridList(s[k]);
+  if (s.brands && typeof s.brands === 'object') {
+    const b = {};
+    for (const [act, v] of Object.entries(s.brands)) {
+      const one = { ...(v || {}) };
+      for (const k of BRAND_LIST) if (Array.isArray(one[k])) one[k] = ridList(one[k]);
+      b[act] = one;
+    }
+    s.brands = b;
+  }
+  return s;
+}
+/** One list row as saved: only the fields the page sends, tidied. */
+function rowOf(prev, up) {
+  const r = { ...(prev || {}), rid: String(up.rid) };
+  if ('text' in up) r.text = noDash(clean(up.text, 300));
+  if ('owner' in up) r.owner = clean(up.owner, 40);
+  if ('due' in up) r.due = ymdOk(up.due) ? up.due : '';
+  if ('on' in up) r.on = up.on !== false;
+  if (r.text == null) r.text = '';
+  return r;
+}
+/** Apply the page's ops to a call's state. Pure: the state passed in is not changed. Throws 400 on a path that is not
+ *  a box, a brand not on the list, or an op of the wrong kind for its box.
+ *  ops: [{ path, set }] (text), [{ path, upsert: { rid, text, owner, due, on } }], [{ path, remove: rid }] (lists).
+ *  Paths: ['brands', <act>, 'client'|'plan'|'read'], ['brands', <act>, 'jobs'|'asks'], ['theme'], ['news'],
+ *  ['agency'], ['promised'], ['asks']. brandIds: the real brands (a Set or an array). */
+export function applyOps(state, ops, brandIds) {
+  if (!Array.isArray(ops) || !ops.length) throw err(400, 'Nothing to save.');
+  if (ops.length > 100) throw err(400, 'Too many changes at once.');
+  const ids = brandIds instanceof Set ? brandIds : new Set(brandIds || []);
+  const s = withRids(JSON.parse(JSON.stringify(state || {})));
+  for (const op of ops) {
+    const p = op && Array.isArray(op.path) ? op.path.map(String) : null;
+    if (!p) throw err(400, 'Bad change.');
+    let holder, key, kind;
+    if (p.length === 3 && p[0] === 'brands') {
+      if (!ids.has(p[1])) throw err(400, 'No such brand.');
+      kind = BRAND_TEXT.includes(p[2]) ? 'text' : BRAND_LIST.includes(p[2]) ? 'list' : null;
+      if (!kind) throw err(400, 'That box cannot be saved.');
+      s.brands = s.brands && typeof s.brands === 'object' ? s.brands : {};
+      holder = s.brands[p[1]] = s.brands[p[1]] && typeof s.brands[p[1]] === 'object' ? s.brands[p[1]] : {};
+      key = p[2];
+      /* a brand someone typed on is theirs: the old screen stops seeding it from Slack */
+      holder.edited = true;
+    } else if (p.length === 1) {
+      kind = TOP_TEXT.includes(p[0]) ? 'text' : TOP_LIST.includes(p[0]) ? 'list' : null;
+      if (!kind) throw err(400, 'That box cannot be saved.');
+      holder = s; key = p[0];
+    } else throw err(400, 'That box cannot be saved.');
+    if (kind === 'text') {
+      if (!('set' in op) || (op.set != null && typeof op.set !== 'string')) throw err(400, 'A text box takes set.');
+      holder[key] = keep(op.set, 4000);
+      continue;
+    }
+    const list = Array.isArray(holder[key]) ? holder[key] : [];
+    if (op.upsert && typeof op.upsert === 'object') {
+      if (!RID.test(String(op.upsert.rid || ''))) throw err(400, 'A row needs its id.');
+      const i = list.findIndex(x => x.rid === op.upsert.rid);
+      if (i >= 0) list[i] = rowOf(list[i], op.upsert);
+      else { if (list.length >= MAX_ROWS) throw err(400, 'This list is full.'); list.push(rowOf(null, op.upsert)); }
+    } else if ('remove' in op) {
+      const i = list.findIndex(x => x.rid === String(op.remove));
+      if (i >= 0) list.splice(i, 1);
+    } else throw err(400, 'A list takes upsert or remove.');
+    holder[key] = list;
+  }
+  return s;
+}
+/** Save ops by compare and swap on rev: load, apply, write only if nobody saved in between; else reload and try
+ *  again (5 tries, then 409). -> { ok, rev, state, at } */
+export async function saveOps(env, d, id, ops, who) {
+  const touchesBrand = (Array.isArray(ops) ? ops : []).some(o => o && Array.isArray(o.path) && o.path[0] === 'brands');
+  const ids = touchesBrand ? new Set((await d.listBrands(env)).map(b => b.act_id)) : new Set();
+  for (let i = 0; i < 5; i++) {
+    const c = await loadCall(env, id);
+    if (!c) throw err(404, 'No such call.');
+    if (c.status === 'finished') throw err(400, 'This call is finished.');
+    const next = applyOps(c.state || {}, ops, ids);
+    const str = JSON.stringify(next);
+    if (str.length > 400000) throw err(400, 'The call notes are too long to save.');
+    const old = +c.rev || 0, at = now();
+    const r = await env.DB.prepare(`UPDATE p_call SET state_json = ?2, updated_by = ?3, updated_at = ?4, rev = ?5 + 1 WHERE id = ?1 AND COALESCE(rev, 0) = ?5 AND status != 'finished'`)
+      .bind(id, str, who, at, old).run();
+    if (r && r.meta && r.meta.changes > 0) return { ok: true, rev: old + 1, state: next, at };
+  }
+  throw err(409, 'Someone else is saving this call. Try again.');
+}
+/** GET /api/calls/open: open (or re-read) the row and nothing else. */
+async function openForV6(env, d, url, who) {
+  const id = url.searchParams.get('id');
+  if (id) {
+    const c = await loadCall(env, id);
+    if (!c || !['monday', 'client'].includes(c.kind)) throw err(404, 'No such call.');
+    return { call: callOut(c) };
+  }
+  const kind = url.searchParams.get('kind') || 'monday';
+  if (!['monday', 'client'].includes(kind)) throw err(400, 'Pick a call.');
+  const today = d.centralDate ? d.centralDate() : centralToday();
+  const brands = callBrands(await d.listBrands(env));
+  let c;
+  if (kind === 'monday') {
+    const monday = mondayOf(today);
+    c = await openCall(env, 'monday', '', monday, who, `Monday call ${monday}`);
+  } else {
+    const act = url.searchParams.get('act') || '';
+    const b = brands.find(x => x.act_id === act);
+    if (!b) throw err(400, 'Pick the brand.');
+    c = await openCall(env, 'client', act, today, who, `${b.name} client call ${today}`);
+  }
+  return { call: callOut(c), brands, team: ROSTER.map(r => r.name) };
+}
+
 
 /* ---------- the read, from a frozen report ---------- */
 const NUM_KEYS = ['sales', 'spend', 'mer', 'orders', 'new_orders', 'ncpa', 'aov', 'amer'];
@@ -489,6 +649,9 @@ export async function finishCall(env, d, body, who) {
   const nameOf = id => brands.find(b => b.act_id === id)?.name || id;
   const st = c.state || {};
   const rows = [];
+  /* v6 (2026-12-01): only the v6 boxes go anywhere (tasks, asks, Tell the client); the plan, the team notes, the old
+     screen's batches and recap lines stay in the row. No model call, no Slack, no Daily Brief note. */
+  const v6 = body.v6 === true;
   const notes = { kind: c.kind === 'monday' ? 'monday_call' : 'client_call', summary: '', brands: [], live: true };
   if (c.kind === 'monday') {
     for (const [act, s] of Object.entries(st.brands || {})) {
@@ -497,23 +660,29 @@ export async function finishCall(env, d, body, who) {
          lines are voted on, not turned into briefs. A thumbs-up line is a decision ("Plan: ..."), a thumbs-down line is
          dropped, an unvoted line stays a decision. The new boxes (ideas, what we send the client, money moves, the
          ads-or-site read, the live offer) go in the brand's Slack recap as decisions. */
+      if (v6) {
+        const r = { brand_id: act, name: nameOf(act), read: '', client: typedLines(s.client), batches: [], plan: [], extra: [], jobs: (s.jobs || []).filter(x => x && clean(x.text, 300) && x.on !== false), asks: (s.asks || []).filter(x => x && clean(x.text, 300) && x.on !== false) };
+        if (r.client.length || r.jobs.length || r.asks.length) rows.push(r);
+        continue;
+      }
       const v2 = st.layout === 2;
       const { kept, extra } = v2 ? v2Lines(s, { meta: clean(s.strat, 40) }) : { kept: [], extra: [] };
       const r = { brand_id: act, name: nameOf(act), read: clean(s.read, 2000), client: typedLines(s.client), batches: v2 ? [] : (s.batches || []).filter(x => x && clean(x.text, 300) && x.on !== false), plan: v2 ? kept : [], extra, jobs: (s.jobs || []).filter(x => x && clean(x.text, 300)), asks: (s.asks || []).filter(x => x && clean(x.text, 300) && x.on !== false) };
       if (r.read || r.client.length || r.batches.length || r.extra.length || r.jobs.length || r.asks.length) rows.push(r);
     }
-    const lines = await clientLines(env, d, rows.map(r => r.plan.length ? { ...r, batches: r.plan } : r));
-    for (const r of rows) notes.brands.push({ brand_id: r.brand_id, decisions: [...(r.read ? [r.read] : []), ...r.extra], items: [...r.jobs.map(x => item('team', x)), ...r.batches.map(x => item('brief', x)), ...r.asks.map(x => item('client_owes', x))], this_week: r.client.length ? r.client : (lines[r.brand_id] || []), need_from_client: r.asks.map(x => clean(x.text, 300)) });
+    const lines = v6 ? {} : await clientLines(env, d, rows.map(r => r.plan.length ? { ...r, batches: r.plan } : r));
+    for (const r of rows) notes.brands.push({ brand_id: r.brand_id, decisions: v6 ? [] : [...(r.read ? [r.read] : []), ...r.extra], items: [...r.jobs.map(x => item('team', x)), ...r.batches.map(x => item('brief', x)), ...r.asks.map(x => item('client_owes', x))], this_week: r.client.length ? r.client : (lines[r.brand_id] || []), need_from_client: r.asks.map(x => clean(x.text, 300)) });
     const theme = clean(st.theme, 600);
-    const agencyJobs = (st.agency || []).filter(x => x && clean(x.text, 300));
-    if (theme || agencyJobs.length) notes.brands.unshift({ brand_id: '', decisions: theme ? [theme] : [], items: agencyJobs.map(x => item('team', x)), this_week: [], need_from_client: [] });
+    const agencyJobs = (st.agency || []).filter(x => x && clean(x.text, 300) && (!v6 || x.on !== false));
+    if (v6 ? agencyJobs.length : theme || agencyJobs.length) notes.brands.unshift({ brand_id: '', decisions: theme && !v6 ? [theme] : [], items: agencyJobs.map(x => item('team', x)), this_week: [], need_from_client: [] });
     notes.summary = theme ? `This week, every brand: ${theme}` : `Monday call, ${rows.length} brand${rows.length === 1 ? '' : 's'}.`;
   } else {
     const act = c.act_id;
-    const promised = (st.promised || []).filter(x => x && clean(x.text, 300));
-    const asks = (st.asks || []).filter(x => x && clean(x.text, 300));
+    const promised = (st.promised || []).filter(x => x && clean(x.text, 300) && (!v6 || x.on !== false));
+    const asks = (st.asks || []).filter(x => x && clean(x.text, 300) && (!v6 || x.on !== false));
     const news = clean(st.news, 2000);
-    notes.brands.push({ brand_id: act, decisions: news ? [`Their news: ${news}`] : [], items: [...promised.map(x => item('team', x)), ...asks.map(x => item('client_owes', x))], this_week: [], need_from_client: [] });
+    const items = [...promised.map(x => item('team', x)), ...asks.map(x => item('client_owes', x))];
+    if (!v6 || items.length) notes.brands.push({ brand_id: act, decisions: news && !v6 ? [`Their news: ${news}`] : [], items, this_week: [], need_from_client: [] });
     notes.summary = news ? `Client call with ${nameOf(act)}. Their news: ${news}` : `Client call with ${nameOf(act)}.`;
   }
   /* REOPENED (2026-10-26): a call finished before keeps what its Finish made (result_json). Finishing again makes only
@@ -532,16 +701,22 @@ export async function finishCall(env, d, body, who) {
       return { ok: true, kind: c.kind, meeting: c.meeting_id || mid, result: prev, recap: prev.recap || null, nothing_new: true };
     }
   }
-  if (!notes.brands.length) throw err(400, 'Nothing was typed on this call yet.');
+  if (!notes.brands.length) {
+    if (!v6) throw err(400, 'Nothing was typed on this call yet.');
+    /* v6: an empty call still finishes (the page says "Nothing typed on this call."). */
+    const empty = { brands: [], agency: null, warnings: [] };
+    await env.DB.prepare(`UPDATE p_call SET status = 'finished', finished_by = ?2, finished_at = ?3, result_json = ?4 WHERE id = ?1`).bind(c.id, who, now(), JSON.stringify(empty)).run();
+    return { ok: true, kind: c.kind, result: empty, empty: true };
+  }
   /* The p_meeting row the confirm writes from. Its id ties a later Fireflies read of the same call to this one. */
   const title = c.title || (c.kind === 'monday' ? 'Monday call' : 'Client call');
   await env.DB.prepare(`INSERT INTO p_meeting (id, title, date, at, duration, organizer, attendees_json, chars, kind, notes_json, status, created_at, updated_at) VALUES (?1, ?2, ?3, ?4, NULL, ?5, '[]', 0, ?6, ?7, 'extracted', ?4, ?4)
     ON CONFLICT(id) DO UPDATE SET notes_json = excluded.notes_json, status = 'extracted', updated_at = excluded.updated_at`).bind(mid, title, c.date, now(), who, notes.kind, JSON.stringify(notes)).run();
-  const result = await confirmMeeting(env, d, { id: mid, summary: notes.summary, brands: notes.brands }, nameOfEmail(who));
+  const result = await confirmMeeting(env, d, { id: mid, summary: notes.summary, brands: notes.brands, ...(v6 ? { quiet: true } : {}) }, nameOfEmail(who));
   /* THE KIT (2026-10-20): what the call decided feeds the brand's Daily Brief. The brief's "What we're doing" is written
      only from the buyer's note (settings briefNote:<brand>, read for 2 days) and the Change Log, so the call's team jobs,
      briefs and promises are appended there, one line each, never a line twice. A failure here never fails the call. */
-  try {
+  if (!v6) try {
     for (const b of notes.brands) {
       if (!b.brand_id) continue;
       const lines = (b.items || []).filter(x => x && x.kind !== 'client_owes' && clean(x.text, 300)).map(x => clean(x.text, 300));
@@ -553,7 +728,7 @@ export async function finishCall(env, d, body, who) {
      is from the person who ran the call. No bot fallback; if his token is missing or he is
      not in the channel it fails loudly and the screen says why (Cole, 2026-11-04). */
   let recap = null;
-  if (c.kind === 'client' && body.recap && clean(body.recap, 4000) && !(prev && prev.recap && prev.recap.posted)) {
+  if (!v6 && c.kind === 'client' && body.recap && clean(body.recap, 4000) && !(prev && prev.recap && prev.recap.posted)) {
     const ch = (await env.DB.prepare(`SELECT brief_channel FROM brand_accounts WHERE act_id = ?1`).bind(c.act_id).first().catch(() => null))?.brief_channel;
     if (!ch) recap = { posted: false, why: 'This brand has no client channel.' };
     else { try { await d.slackPost(env, ch, noDash(keep(body.recap, 4000)), null, { kind: 'client_recap' }); recap = { posted: true }; } catch (e) { recap = { posted: false, why: e.message }; } }
@@ -657,6 +832,7 @@ export async function handleCalls(request, env, url, path, json, d) {
       if (!act || !ymdOk(from) || !ymdOk(to)) return json({ error: 'Need act, from and to.' }, 400);
       return json(await googleTypes(env, d, act, from, to));
     }
+    if (path === '/api/calls/open' && request.method === 'GET') return json(await openForV6(env, d, url, who));
     if (path === '/api/calls/history' && request.method === 'GET') {
       const rows = (await env.DB.prepare(`SELECT id, kind, act_id, date, title, status, finished_by, finished_at, meeting_id FROM p_call ORDER BY date DESC, started_at DESC LIMIT 30`).all()).results || [];
       return json({ calls: rows });
@@ -666,6 +842,7 @@ export async function handleCalls(request, env, url, path, json, d) {
       const c = await loadCall(env, String(body.id || ''));
       if (!c) return json({ error: 'No such call.' }, 404);
       if (c.status === 'finished') return json({ error: 'This call is finished.' }, 400);
+      if (Array.isArray(body.ops)) return json(await saveOps(env, d, c.id, body.ops, who));
       await saveState(env, c.id, body.state || {}, who);
       return json({ ok: true, at: now() });
     }
@@ -680,4 +857,4 @@ export async function handleCalls(request, env, url, path, json, d) {
   } catch (e) { return json({ error: e.message }, e.status >= 400 && e.status < 600 ? e.status : 500); }
 }
 
-export const _test = { winnersLosers, readOf, callId, mondayOf, parked, typedLines, itemKey, madeKeys, mergeResults, v2Lines };
+export const _test = { winnersLosers, readOf, callId, mondayOf, parked, typedLines, itemKey, madeKeys, mergeResults, v2Lines, applyOps, withRids, callBrands, callOut, saveOps };

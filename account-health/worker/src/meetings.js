@@ -421,6 +421,10 @@ export async function confirm(env, d, body, who) {
   const notes = { kind: m.kind, summary: clean(body.summary, 2000), brands: [] };
   const result = { brands: [], agency: null, warnings: [] };
   const readJobs = [];
+  /* QUIET (2026-12-01, the v6 Meetings Finish): no Slack at all (no report card redraw, no roundup line) and no model
+     call (no How we read it draft; a person presses Draft the read in Reports). Tasks, briefs, asks, This week and
+     the p_meeting row are written exactly as before. */
+  const quiet = body.quiet === true;
   const made = await alreadyMade(env, m.id);
   for (const raw of (Array.isArray(body.brands) ? body.brands : [])) {
     const act = String(raw.brand_id || '');
@@ -464,19 +468,19 @@ export async function confirm(env, d, body, who) {
         /* 2026-11-26 (the client reports rebuild): the confirm NO LONGER SENDS any report, for any brand. The team's
            view is drafted into How we read it below; a person approves and sends it (reportread.js). The card is
            redrawn here so it carries the new This week text. */
-        if (d.slackSyncReport) await d.slackSyncReport(env, act, rep.period_start, 'weekly').catch(() => {});
-      } else result.warnings.push(`${r.name}: no weekly report draft is open, so "This week" was not added to a report. It is in the Slack note.`);
+        if (!quiet && d.slackSyncReport) await d.slackSyncReport(env, act, rep.period_start, 'weekly').catch(() => {});
+      } else result.warnings.push(quiet ? `${r.name}: No weekly report draft is open, so This week was not added to a report.` : `${r.name}: no weekly report draft is open, so "This week" was not added to a report. It is in the Slack note.`);
     }
     /* 2b. The team's view -> How we read it, for every open draft (weekly and monthly) of the brand: the brand's notes
        are stored as the team view (source 'meeting') and the read is drafted after the loop. */
-    if (act && d.draftReportRead) for (const rep of await openDrafts(env, act, m.date)) readJobs.push({ r, act, rep, b });
+    if (!quiet && act && d.draftReportRead) for (const rep of await openDrafts(env, act, m.date)) readJobs.push({ r, act, rep, b });
     /* 3. What the client owes -> a Requests item the client ticks off. */
     if (act) for (const it of b.items.filter(i => i.kind === 'client_owes')) {
       try { r.asks.push({ ...it, id: await d.createAsk(env, act, it.text, `Agreed on ${m.date}${m.title ? ` (${m.title})` : ''}.${it.due ? ` Needed by ${it.due}.` : ''}`, who) }); }
       catch (e) { r.asks.push({ ...it, error: e.message }); }
     }
     /* 4. One note per brand in its internal channel; agency-wide to the Strategist channel. */
-    const ch = act ? chanOf(act) : await getSetting(env, 'strategistChannel');
+    const ch = quiet ? null : act ? chanOf(act) : await getSetting(env, 'strategistChannel');
     if (ch) {
       /* 2026-10-20 (the tasks audit; Cole: the post after a call is "so weird", nobody reads a five-section note): ONE short
          reply. What the call made, as counts with the owners tagged, up to three decisions, and the link. The tasks
