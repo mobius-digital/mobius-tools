@@ -5,7 +5,7 @@ import { ok, done } from './_fixtures.mjs';
 import { deliveryOf, statusCounts, matches, filterTree, flattenAds, remainderRow, sumRows, derive, withShares, roleOf, enoughData,
   META_PRESETS, presetById, googleRows, byType, termRows, termSplit, parsePageQuery, pageQuery, googleType,
   levelRows, levelCounts, reconcile, salesSpendDays, chartDays, compareFrom, trackingWords, phoneOrder, grainDays, hoursFromCum, isPlatformEvent, zeroResult,
-  typeRowOf, searchSplit, tileSeries, placementRows, retentionPoints, medianCurve, fadeRead, fadeWords, spansFrom, adChanges, attrRows, AD_MODEL_ROWS, sumDays, setShareRows } from '../pages/ads/model.js';
+  typeRowOf, searchSplit, tileSeries, placementRows, retentionPoints, medianCurve, fadeRead, fadeWords, spansFrom, adChanges, attrRows, AD_MODEL_ROWS, sumDays, setShareRows, goalRead, sheetTiles, setCard } from '../pages/ads/model.js';
 import { readFileSync } from 'node:fs';
 
 const tree = [
@@ -229,6 +229,38 @@ await ok('chart decisions: the Ads page draws no cut chart and names its titles 
   for (const gone of ["'Credited sales'", "'Cost per sale'", 'Truth check', "'Spend and credited sales'", 'Amazon ledger', "'First click and last click'", "label: 'Pixel'"]) assert.ok(!code.includes(gone), gone);
   for (const t of ["'Spend and sales by day'", "'Google by campaign type'", "'Search term spend'", "'Ad timeline'", "'Sales by attribution model'", "'Share of ad set spend'", "'Video retention'", "'Spend by placement'", "'CTR and frequency by day'"]) assert.ok(src.includes(t), t);
   assert.ok(!new RegExp('[' + String.fromCharCode(0x2013, 0x2014) + ']').test(code), 'no em or en dashes in copy');
+});
+
+await ok('the ad sheet: six numbers in order, goal tones, the goal read, the ad set beside it', () => {
+  const ad = { spend: 1631, purchases: 28, revenue: 2447, roas: 1.5, cpa: 58.25, ctr: 0.014, frequency: 2.1, age: 9 };
+  const t = sheetTiles(ad, { goal: 2.2, goalCost: 35, resultSrc: 'triple_whale' });
+  assert.deepEqual(t.map(x => x.key), ['spend', 'sales', 'roas', 'cpa', 'ctr', 'frequency']);
+  assert.equal(t[0].src, 'meta', 'spend is always from the platform');
+  assert.equal(t[1].src, 'triple_whale', 'sales by the picked model');
+  assert.equal(t[1].value, 28); assert.equal(t[1].sub.value, 2447);
+  assert.equal(t[2].tone, 'bad'); assert.equal(t[3].tone, 'bad');
+  assert.equal(sheetTiles({ ...ad, roas: 3, cpa: 20 }, { goal: 2.2, goalCost: 35 })[2].tone, 'good');
+  assert.equal(sheetTiles(ad, { resultSrc: 'meta' })[2].tone, '', 'no goal, no color');
+  assert.equal(sheetTiles(ad, { resultSrc: 'meta' })[1].src, 'meta');
+  assert.equal(goalRead(ad, { goal: 2.2, goalCost: 35 }).state, 'under');
+  assert.equal(goalRead({ ...ad, roas: 2.5 }, { goal: 2.2, goalCost: 35 }).state, 'meeting');
+  assert.equal(goalRead({ ...ad, age: 2 }, { goal: 2.2, goalCost: 35 }).state, 'early');
+  assert.equal(goalRead({ ...ad, spend: 50 }, { goal: 2.2, goalCost: 35 }).state, 'early', 'under 2x the goal cost spent');
+  assert.equal(goalRead(ad, {}).state, null);
+  const s = setCard({ name: 'New people', spend: 11535, roas: 2.12, purchases: 269 }, [{}, {}, {}], ad, { goal: 2.2, goalCost: 35 });
+  assert.equal(s.ads, 3); assert.ok(Math.abs(s.share - 1631 / 11535) < 1e-9); assert.equal(s.read.state, 'under');
+  assert.equal(setCard(null, [], ad), null);
+});
+await ok('the ad sheet leads with the ad, folds the rest under More numbers, and carries its own styles', () => {
+  const src = readFileSync(new URL('../pages/ads/detail.js', import.meta.url), 'utf8');
+  const ov = src.slice(src.indexOf('function overview('), src.indexOf('function moreNumbers('));
+  assert.match(ov, /mediaBox\(ad, 'lg'/, 'the media plays in the sheet');
+  assert.ok(ov.indexOf("'adx-hero'") < ov.indexOf("'adx-pair") && ov.indexOf("'adx-pair") < ov.indexOf("'Spend and sales by day'") && ov.indexOf("'Spend and sales by day'") < ov.indexOf("'More numbers'"), 'the order: ad, read and ad set, chart, more');
+  assert.match(ov, /h\('details', \{ class: 'adx-more' \}/);
+  assert.match(ov, /more\.open && !drawn/, 'the folded part reads only when opened');
+  assert.match(ov, /callFor\(o\.brand, 'ad', ad\.id\)/, 'the suggestion comes from calls.js (mode filtered there)');
+  assert.doesNotMatch(ov, /button\(/, 'no action buttons in the sheet');
+  assert.match(src, /adsStyles\(\);/, 'styled where it opens (Creative > What works too)');
 });
 
 done('ads');

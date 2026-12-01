@@ -133,6 +133,41 @@ export function enoughData({ spend, days } = {}, goalCost) {
   return { ready, spendPip, dayPip, words };
 }
 
+/* ---------- the ad sheet (pages/ads/detail.js overview) ---------- */
+/** Where an ad stands against the brand goal, from its own numbers (data, never a suggestion):
+    'early' (under 3 days or under 2x the goal cost spent), 'meeting', 'under', or null (no goal). */
+export function goalRead({ spend, roas, cpa, age, purchases } = {}, { goal, goalCost } = {}) {
+  if (!ok(goal) && !ok(goalCost)) return { state: null, words: 'No goal set' };
+  const e = enoughData({ spend, days: age }, goalCost);
+  if (e.ready === false) return { state: 'early', words: 'Too early: ' + e.words };
+  if (!ok(goalCost) && !(ok(purchases) && +purchases > 0) && !(ok(roas) && +roas > 0)) return { state: 'early', words: 'Too early: no sale yet' };
+  const meets = ok(goal) && ok(roas) ? +roas >= +goal : ok(goalCost) && ok(cpa) ? +cpa <= +goalCost : ok(goalCost) && ok(spend) && +spend >= 2 * +goalCost ? false : null;
+  if (meets == null) return { state: null, words: 'Not enough to read' };
+  return meets ? { state: 'meeting', words: 'At or over goal' } : { state: 'under', words: 'Under goal' };
+}
+/** The few numbers the sheet leads with, in order. resultSrc: who counts the sales ('triple_whale' or 'meta'). */
+export function sheetTiles(ad, { goal, goalCost, resultSrc = 'triple_whale' } = {}) {
+  const tone = (v, g, lower) => (!ok(v) || !ok(g) ? '' : (lower ? +v <= +g : +v >= +g) ? 'good' : 'bad');
+  return [
+    { key: 'spend', label: 'Spend', value: ok(ad.spend) ? +ad.spend : null, format: 'money', src: 'meta' },
+    { key: 'sales', label: 'Sales', value: ok(ad.purchases) ? +ad.purchases : null, format: 'count', src: resultSrc, sub: ok(ad.revenue) ? { value: +ad.revenue, format: 'money' } : null },
+    { key: 'roas', label: 'ROAS', value: ok(ad.roas) ? +ad.roas : null, format: 'ratio', src: resultSrc, goal: ok(goal) ? +goal : null, tone: tone(ad.roas, goal, false) },
+    { key: 'cpa', label: 'Cost per sale', value: ok(ad.cpa) ? +ad.cpa : null, format: 'money_precise', src: resultSrc, goal: ok(goalCost) ? +goalCost : null, goalFormat: 'money', tone: tone(ad.cpa, goalCost, true) },
+    { key: 'ctr', label: 'CTR', value: ok(ad.ctr) ? +ad.ctr : null, format: 'pct', src: 'meta' },
+    { key: 'frequency', label: 'Frequency', value: ok(ad.frequency) ? +ad.frequency : null, format: 'freq', src: 'meta' },
+  ];
+}
+/** The ad set beside the ad (ad set first): its numbers, how many ads, this ad's share of its spend, its goal read. */
+export function setCard(adset, siblings = [], ad = {}, goals = {}) {
+  if (!adset) return null;
+  const spend = ok(adset.spend) ? +adset.spend : null;
+  return {
+    name: adset.name || 'Ad set', spend, roas: ok(adset.roas) ? +adset.roas : null, cpa: ok(adset.cpa) ? +adset.cpa : null,
+    purchases: ok(adset.purchases) ? +adset.purchases : null, ads: siblings.length || null,
+    share: div(ad.spend, spend), read: goalRead({ ...adset, age: null }, goals),
+  };
+}
+
 /* ---------- column presets (Page book: Ads > Meta, block 5) ---------- */
 export const META_PRESETS = [
   { id: 'performance', label: 'Performance', text: 'Is each campaign, ad set and ad paying back against the goal?',
