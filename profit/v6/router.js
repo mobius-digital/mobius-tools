@@ -86,6 +86,7 @@ export const BUILT = new Set([
   'ads/amazon',
   'meetings/team',
   'meetings/client',
+  'notes/index',
 ]);
 
 function importPage(line, tab) {
@@ -94,6 +95,8 @@ function importPage(line, tab) {
   if (!MODS.has(key)) MODS.set(key, import(`./pages/${line}/${tab}.js`).then(m => m.default || null, e => { console.warn('No page module at pages/' + key + '.js', e && e.message); return null; }));
   return MODS.get(key);
 }
+
+BUILT.add('creative/production');
 
 /* ---------- the plain frame, when shell.js is not there ---------- */
 function plainFrame(el) {

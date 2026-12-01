@@ -23,8 +23,13 @@ import { shopToken, exchangeSessionToken } from './shoptoken.js';
  *  profit/shopify.app.toml must be the same (test-shopifyapp.mjs checks it), or the next `shopify app deploy` undoes
  *  a scope change made in the Dev Dashboard. A store installed before a change is asked for the new ones by Shopify
  *  (managed installation) the next time its owner opens the app; the page then reports what it holds (tell()).
- *  The match with the TOML is checked by test-scopes.mjs. */
-export const REQUIRED_SCOPES = ['read_orders', 'read_customers', 'read_products', 'read_reports', 'read_inventory', 'read_returns', 'read_analytics', 'read_discounts', 'read_price_rules', 'read_marketing_events', 'read_merchant_managed_fulfillment_orders'];
+ *  The match with the TOML is checked by test-scopes.mjs.
+ *  A store that has not approved a scope added later keeps working on what it holds: nothing here or in the syncs
+ *  gates on missingScopes(); a read that needs the new scope fails soft on its own panel. The app page shows the owner
+ *  a "Review access" note (page(): tell()) and /api/connections lists the store's missing_scopes for the team. */
+export const REQUIRED_SCOPES = ['read_orders', 'read_customers', 'read_products', 'read_reports', 'read_inventory', 'read_returns', 'read_analytics', 'read_discounts', 'read_price_rules', 'read_marketing_events', 'read_merchant_managed_fulfillment_orders',
+  'read_locations', 'read_fulfillments', 'read_assigned_fulfillment_orders', 'read_third_party_fulfillment_orders', 'read_shipping', 'read_draft_orders',
+  'read_shopify_payments_payouts', 'read_shopify_payments_disputes', 'read_publications', 'read_content', 'read_themes', 'read_all_orders'];
 /** Does a granted scope list hold `s`? Shopify lists only write_x when both read_x and write_x are held (the read is
  *  implied), so a store that allowed product or discount updates holds read_products / read_discounts too. */
 export const holdsScope = (granted, s) => {
@@ -123,6 +128,7 @@ export async function appReport(env, shop, token, days, F) {
   return out;
 }
 
+const ACCESS_NOTE = 'This app now reads more of your store (order history, fulfillment, shipping, payouts and store content) so the numbers are complete. Please review and approve the updated read access. Everything below keeps working meanwhile.';
 const OPT_OFF = 'This app only reads your store. If you also want it to update products (status, title, tags, price) and create or switch off discount codes, you can allow that here. It is off until you turn it on, and you can remove it again at any time.';
 const OPT_ON = 'This app can update products (status, title, tags, price) and create or switch off discount codes in your store. You can remove this access at any time.';
 /** The page. App Bridge reads the API key from the meta tag and hands out session tokens; nothing is stored. */
@@ -142,6 +148,7 @@ table{width:100%;border-collapse:collapse}td,th{text-align:left;padding:7px 4px;
 <h1 id="name">Mobius Digital</h1><p class="sub">Your store at a glance: sales, orders and products, read live from Shopify.</p>
 <div class="bar"><label class="muted" for="days">Period</label><select id="days"><option value="7">Last 7 days</option><option value="30" selected>Last 30 days</option><option value="90">Last 90 days</option></select>
 <button class="primary" id="refresh">Refresh</button></div>
+<div class="note" id="accessNote" hidden><span id="accessText"></span> <button id="accessBtn">Review access</button></div>
 <div id="notes"></div><div class="grid" id="kpis"></div>
 <div class="card" id="chartCard" style="margin-bottom:12px"><div class="k">Sales by day</div><svg id="chart" viewBox="0 0 600 120" preserveAspectRatio="none"></svg></div>
 <div class="grid" style="grid-template-columns:1fr 1fr"><div class="card"><div class="k">Best sellers (units)</div><table id="top"></table></div>
@@ -167,11 +174,17 @@ async function load(){$('status').textContent='Loading...';try{
 }catch(e){$('status').textContent='Could not load. Try Refresh.';}}
 $('refresh').onclick=load;$('days').onchange=load;
 /* Optional access: asked for here, by the store, never at install. The card stays hidden if App Bridge cannot say. */
-const OPT=${JSON.stringify(OPTIONAL_SCOPES)};const OPT_OFF=${JSON.stringify(OPT_OFF)};const OPT_ON=${JSON.stringify(OPT_ON)};
+const API_KEY=${JSON.stringify(apiKey)};const ACCESS_NOTE=${JSON.stringify(ACCESS_NOTE)};const OPT=${JSON.stringify(OPTIONAL_SCOPES)};const OPT_OFF=${JSON.stringify(OPT_OFF)};const OPT_ON=${JSON.stringify(OPT_ON)};
 async function opt(){try{const q=await shopify.scopes.query();const has=OPT.every(x=>(q.granted||[]).includes(x));
  $('optCard').hidden=false;$('optAllow').hidden=has;$('optRemove').hidden=!has;$('optText').textContent=has?OPT_ON:OPT_OFF;
 }catch(e){$('optCard').hidden=true;}}
-async function tell(){try{const t=await shopify.idToken();await fetch('/shopify/app/api/scopes',{method:'POST',headers:{Authorization:'Bearer '+t}});}catch(e){}}
+/* Required access added after this store installed: say so and offer Shopify's own approval screen. The app keeps
+   showing everything it can read meanwhile. */
+let missing=[];
+function access(m){missing=m||[];$('accessNote').hidden=!missing.length;if(missing.length)$('accessText').textContent=ACCESS_NOTE;}
+async function tell(){try{const t=await shopify.idToken();const r=await fetch('/shopify/app/api/scopes',{method:'POST',headers:{Authorization:'Bearer '+t}});const d=await r.json();if(d&&Array.isArray(d.missing))access(d.missing);}catch(e){}}
+$('accessBtn').onclick=async()=>{try{await shopify.scopes.request(missing);await tell();if(!missing.length){load();return;}}catch(e){}
+ const shop=String((shopify.config&&shopify.config.shop)||'').split('.myshopify.com')[0];if(shop)open('https://admin.shopify.com/store/'+encodeURIComponent(shop)+'/oauth/install?client_id='+encodeURIComponent(API_KEY),'_top');};
 $('optAllow').onclick=async()=>{try{await shopify.scopes.request(OPT);}catch(e){}await tell();opt();};
 $('optRemove').onclick=async()=>{try{await shopify.scopes.revoke(OPT);}catch(e){}await tell();opt();};
 load().then(tell);opt();
@@ -234,7 +247,7 @@ export async function handleShopifyApp(request, env, url, { F = fetch, saveToken
         const had = String(was?.scopes || '');
         if (!fresh && was && REQUIRED_SCOPES.some(s => holdsScope(scopes, s) && !holdsScope(had, s))) await connect().catch(() => {});
         if (scopes) await env.DB.prepare(`UPDATE p_shopify SET scopes = ?2 WHERE shop = ?1`).bind(v.shop, scopes).run().catch(() => {});
-        return json({ ok: true, scopes: scopes ? scopes.split(',') : [] });
+        return json({ ok: true, scopes: scopes ? scopes.split(',') : [], missing: scopes ? missingScopes(scopes) : [] });
       }
       try { return json(await appReport(env, v.shop, access, url.searchParams.get('days'), F)); }
       catch (e) {

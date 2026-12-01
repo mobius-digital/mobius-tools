@@ -4,7 +4,8 @@
    The picture always carries a header with the section title, the date range and the source line, and a footer
    with the app name, the brand and when it was made, so a screenshot reads on its own.
    The DOM capture uses html-to-image, pinned (1.11.11, jsDelivr), loaded on first use only. The PNG and PDF writing
-   is the v5 export, ported (kit/export.js). Nothing is sent anywhere: the file stays in this browser. */
+   is the v5 export, ported (kit/export.js). Nothing is sent anywhere: the file stays in this browser. capturePage()
+   is the one exception: it hands the picture to Send a note, which sends it with the note when the person says so. */
 
 import { h, ic } from '../kit.js';
 import { popover, toast } from './overlay.js';
@@ -70,6 +71,24 @@ export async function exportSection({ target, title, range, source, brand } = {}
   ctx.fillStyle = grad; ctx.fillRect(pad, pad - 12, 40, 3);
   cv.breaks = [Math.round((pad + headH) * cv.k)];
   return cv;
+}
+
+/** The page as the person sees it right now (the viewport), for Send a note (pages/notes/sheet.js). Leaves out every
+    element matching `skip` (the note sheet itself, the note button, toasts). -> a JPEG data URL, at most `maxW` wide,
+    under `maxChars` characters (a lower quality is tried once), or null when it cannot be made that small. */
+export async function capturePage({ skip = '.sheet-host, .note-fab, .toasts, .tip, .pop', maxW = 1280, maxChars = 1400000 } = {}) {
+  const lib = await capLib();
+  const W = innerWidth, H = innerHeight, k = Math.min(1, maxW / W) * Math.min(2, devicePixelRatio || 1);
+  const root = document.body;
+  const cv = await lib.toCanvas(root, { width: W, height: H, pixelRatio: k, backgroundColor: css('--bg') || '#FFFFFF', cacheBust: false,
+    style: { transform: `translate(${-scrollX}px, ${-scrollY}px)`, transformOrigin: '0 0' },
+    filter: n => !(n.matches && n.matches(skip)) });
+  let out = document.createElement('canvas');
+  const scale = Math.min(1, maxW / cv.width);
+  out.width = Math.round(cv.width * scale); out.height = Math.round(cv.height * scale);
+  out.getContext('2d').drawImage(cv, 0, 0, out.width, out.height);
+  for (const q of [0.72, 0.5]) { const url = out.toDataURL('image/jpeg', q); if (url.length <= maxChars) return url; }
+  return null;
 }
 
 /** shareButton({ target, title, range, source, brand, label, size }): the share icon and its menu. target may be a

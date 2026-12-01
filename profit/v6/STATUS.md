@@ -767,3 +767,69 @@ reports when the asked one is not sent (S3); no "Live now" between an online sto
 read (S4); See as client draws live numbers for a draft, as a real client does (N1); an approve whose send failed
 redraws the page and keeps the server's words in a toast (N4); a stored Slack channel id is never printed as a name
 (N5). Worker side (B-web): S2 and S7 make the link's answer itself client only.
+
+## 2026-12-01: Creative > Production (B1, Track B plan)
+
+Built (`pages/creative/`: `production.js`, `model.js`, `reads.js`, `sample.js`, `sheet.js`, `load.js`, `review.js`,
+`styles.js`; `tests/production.mjs`):
+- **Board**: Brief, Making, Review, Ready (Scheduled sits there with a mark), Live; Off is not drawn. Three count tiles
+  that filter (Needs review, Ready to load, Late, from the server's `needs_client` and `late`; a live card is never
+  late), a Mine chip saved with `saveSetting`, "Due this week N of M ready", the read stamp with refresh.
+- **Card drawer** (`?card=<id>` in the address): ads with versions, the brief as plain lines, notes, Move to, Who has
+  it, Approve, Ask for changes, Open for review again, Approve all, Add a note, Send to the client and Take back
+  (confirm first), Copy client link, Load into Meta on a Ready card.
+- **Load**: prep, ad set and button, tick ads (12 at most, a held ad cannot be ticked), "Check N first (nothing is
+  written)" then "Load N into Meta, paused"; a changed body resets to Check. The card moves to Live only when the
+  create answer says `card: { to: 'live' }`; the page never sends a move to Live. Undo shows only once `meta.undo`
+  is in `write.js` (Track A); until then the Ads Manager link alone.
+- **Client view** (client login, See as client, `?as=client`): what waits on the client, one ad at a time, Approve and
+  Request changes through `prod.decide`; in See as client both are drawn off. No owner names.
+- 9 write names in `write.js` (`prod.*`, `launch.*`), all ah POST. Sample world: `setWriter(sampleWrite)` on load,
+  `setWriter(null)` on cleanup; changes stay in the tab.
+
+Cut (plan B1): the Ready to load tab, Live results and the Off archive, flow numbers, Suggestions, table view, week
+strip, stage history, drag and drop, upload a version, new card (a link to the current app), Frame folder, reference
+ads, mark a note fixed, the due date field.
+
+Notes: `kit/query.js setQuery` only writes its own keys (by, cmp, panel, view), so the page keeps `?card=` with its own
+replaceState helper (as Meetings does). Not checked on real data: the real board, card, prep, preview and create
+answers (sample world only).
+
+Review fixes (Fable, 2026-12-01): the page reads inside render (no load()), so a newer saved read never closes an
+open card, and leaving keeps ?card=; one card drawer at a time and one Load at a time; a new ad set reads prep again
+(ad set links follow, typed links stay); the button list matches the worker (Subscribe, Contact us); the check shows
+the button and the server's warnings; a card error after loading is said; a refused Move or owner change draws the
+saved value again (typed words in the change box and the note box are kept); an idea sent to the client is answered
+on the client page with no file_id, and the client page reads the first three cards it can answer.
+## 2026-12-01: Sign in on v6 (B3, Track B plan)
+
+Built:
+- **The sign in page** (`pages/signin/index.js`, a port of v5 `pages/_signin.js` cut to the MVP): one column, Google's
+  own button in a popup (our own button only while it loads; "Google's button did not load. Try again." when it
+  cannot), "Email me a sign-in link" with a "Check your inbox" state and Resend, and the invite page
+  (`?invite=<token>`): "<Name>, make your login", the brands, Google, "Email me a code" and a 6 digit field, or
+  "Email me a sign-in link" to the invite's own address (the invite email names that button).
+  Plain error lines in the server's own words. After a sign in the same address reloads with its hash.
+- **`pages/signin/model.js`**: `keepSession` (the five shared keys, exactly as v5), `backAddress`, `clientForward`,
+  `gateFor`, and one function per way in. Five new write names in `write.js`: `auth.google`, `auth.link`,
+  `auth.redeem`, `auth.code`, `auth.verify` (all ah, all public routes). The invite is read with
+  `readNoStore()` (new in `data.js`): never kept in memory, sessionStorage or IndexedDB (the path carries a 30 day token).
+- **`app.js`**: no token draws the sign in page; `?signin=<token>` redeems and reloads; `?invite=<token>` opens the
+  invite page; a 401 opens the sign in page with "Your sign in ran out. Sign in again to carry on." (not while the
+  sign in page is up); sign out lands on `./`. **The gate stays closed**: a client, or any role not team or owner, is
+  sent on to `../v5/` with the same params and hash and no token, before the session is set.
+- `config.js`: `GOOGLE_CLIENT_ID`, `GOOGLE_SCRIPT`, `SIGNIN_LINK_MIN`.
+
+Cut: the example card, "Start a brand", "Used last time", the welcome sheet, the teammate invite header, the old
+Google hop page.
+
+Review fixes (Fable, 2026-12-01): `/api/me` is read fresh and boot stops (after `/api/me` and again before the shell
+mounts) when the sign in page is already up, so a kept copy can never draw the app over it; `showSignin` lets a later
+try show the page when it failed to load; v5's `dropStale()` is ported (an older own `pf_token` next to a different
+shared session is dropped once on a 401 and the page reloads on the shared one); the invite page has the sign-in link
+button; the invite read is not kept. The worker change that points emailed links at v6 is its own PR (B3b), merged
+only after this page is live.
+
+Checked in the sample world only: `?sample=1&invite=1` and `?sample=1&signin=demo` draw, nothing is sent, 390 wide.
+Not verified live (needs the deployed build): one real team Google sign in on `/profit/v6/`, and one emailed link
+opened end to end (a client lands on v5).
