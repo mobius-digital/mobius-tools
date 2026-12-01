@@ -30,24 +30,27 @@ export async function listReports(ctx) {
   return { rows, lastRun: await ctx.settings.getJson('lastReportRun', null), can_skip: true };
 }
 
-/* The report blocks a client may be handed, in the order of profit/v6/kit/blocks-catalog.js: known, not private, drawn
-   on the no-login link. TOP = the opening pair, which always comes first. A group imports only its own folder and
-   platform/, so this is the catalog's clientLayout written out here; keep the two lists the same. */
-const CLIENT_BLOCKS = new Set(['read', 'numbers', 'by_platform', 'day_by_day', 'best_ads', 'plan']);
+/* The report blocks a signed-in client may see on the in-app report page, in the order of
+   profit/v6/kit/blocks-catalog.js: every known block that is not private, page-only ones included (Month pace, What we
+   changed, Store). The no-login link is stricter (link blocks only) and filters again in the profit worker. TOP = the
+   opening pair, which always comes first. A group imports only its own folder and platform/, so this list is written
+   out here; keep it in step with the catalog (and with layoutOrderOnly in both brandguard.js copies). */
+const CLIENT_PAGE_BLOCKS = new Set(['read', 'numbers', 'month_pace', 'by_platform', 'day_by_day', 'best_ads', 'changes', 'plan', 'store_strip']);
 const TOP_BLOCKS = new Set(['read', 'numbers']);
 
-/** A report layout as a client may get it (the catalog's clientLayout): null, or { v: 1, order } and nothing else. */
-export function clientLayout(layout) {
+/** A report layout as a signed-in client may get it on the page: null, or { v: 1, order } of known, not private
+ *  blocks and nothing else (never a layout id or a time). */
+export function clientPageLayout(layout) {
   const raw = layout && typeof layout === 'object' && Array.isArray(layout.order) ? layout.order : null;
   if (!raw) return null;
   const out = [];
-  for (const k of raw) if (typeof k === 'string' && CLIENT_BLOCKS.has(k) && !out.includes(k)) out.push(k);
+  for (const k of raw) if (typeof k === 'string' && CLIENT_PAGE_BLOCKS.has(k) && !out.includes(k)) out.push(k);
   if (!out.length) return null;
   return { v: 1, order: [...out.filter(k => TOP_BLOCKS.has(k)), ...out.filter(k => !TOP_BLOCKS.has(k))] };
 }
 
 /** GET /api/report. One report with its frozen numbers. A client only gets one that was sent, and its layout
- *  (data.layout, the report builder) only as clientLayout: never a layout id, a time or a private block. */
+ *  (data.layout, the report builder) only as clientPageLayout: never a layout id, a time or a private block. */
 export async function oneReport(ctx, input) {
   const { period, start } = input.query;
   if (!ctx.scope.brand || !period || !start) fail(404, NO_REPORT);
@@ -57,7 +60,7 @@ export async function oneReport(ctx, input) {
   const { data_json, ...rest } = row;
   const data = safeJson(data_json, null);
   if (isClient(ctx) && data && typeof data === 'object' && 'layout' in data) {
-    const lay = clientLayout(data.layout);
+    const lay = clientPageLayout(data.layout);
     if (lay) data.layout = lay; else delete data.layout;
   }
   return { ...rest, data };

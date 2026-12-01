@@ -159,10 +159,22 @@ export function capMessage(key) {
    = the body the handler gets instead (async). post(answer) = a last pass over the answer. cal = calendar route. */
 /* read_status (How we read it, on the reports list) is team only: a client row never carries it. */
 const sentOnlyList = b => { if (b && Array.isArray(b.rows)) b.rows = b.rows.filter(r => r && r.status === 'sent').map(r => { if (r && 'read_status' in r) delete r.read_status; return r; }); if (b) delete b.lastRun; return b; };
-/* A sent report's frozen layout (data.layout, 2026-12-01 report builder) goes to a client as { v: 1, order } only. The
-   freeze stores just that (no layout id, no time) and keeps private blocks out; this is the second lock, for any row
-   that holds more. */
-const layoutOrderOnly = d => { if (d && d.layout && typeof d.layout === 'object') { const o = Array.isArray(d.layout.order) ? d.layout.order.filter(k => typeof k === 'string').slice(0, 24) : []; if (o.length) d.layout = { v: 1, order: o }; else delete d.layout; } return d; };
+/* A sent report's frozen layout (data.layout, 2026-12-01 report builder) goes to a signed-in client as { v: 1, order }
+   only, of known blocks that are not private (the page-only Month pace, What we changed and Store stay; the no-login
+   link filters to link blocks on its own). The freeze stores just that and keeps private blocks out; this is the
+   second lock, for any row that holds more. This file imports nothing, so the list is written out here: keep it in
+   step with profit/v6/kit/blocks-catalog.js (and CLIENT_PAGE_BLOCKS in engine/worker/src/reports/service.js). */
+const PAGE_BLOCKS = ['read', 'numbers', 'month_pace', 'by_platform', 'day_by_day', 'best_ads', 'changes', 'plan', 'store_strip'];
+const TOP_BLOCKS = ['read', 'numbers'];
+const layoutOrderOnly = d => {
+  if (d && d.layout && typeof d.layout === 'object') {
+    const o = [];
+    for (const k of (Array.isArray(d.layout.order) ? d.layout.order : [])) if (PAGE_BLOCKS.includes(k) && !o.includes(k)) o.push(k);
+    if (o.length) d.layout = { v: 1, order: [...o.filter(k => TOP_BLOCKS.includes(k)), ...o.filter(k => !TOP_BLOCKS.includes(k))] };
+    else delete d.layout;
+  }
+  return d;
+};
 const sentOnlyOne = b => (b && b.status === 'sent' ? (layoutOrderOnly(b.data), b) : { __deny: 404, error: 'no report for that period' });
 /* The Daily Brief page for a client: sent briefs only, and fixed costs under the same rule as every client page
    (2026-11-25). Never a category name or amount (they are the team's free text). With settings costsNetInPosts off

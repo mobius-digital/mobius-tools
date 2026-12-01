@@ -1212,6 +1212,10 @@ await check('report builder (8): the public link gives exactly { v: 1, order } o
   const c = await ah(CLIENT, 'GET', '/api/report?act=brand_alpha&period=weekly&start=2026-11-16');
   assert.equal(c.status, 200); assert.deepEqual(c.j.data.layout, { v: 1, order: ['read', 'numbers', 'plan', 'best_ads'] });
   assert.ok(!JSON.stringify(c.j).includes(RB.alpha));
+  /* the signed-in page keeps page-only blocks (Month pace) but never a private or unknown key, an id or a name */
+  const f = await ah(CLIENT, 'GET', '/api/report?act=brand_alpha&period=weekly&start=2026-11-09');
+  assert.equal(f.status, 200); assert.deepEqual(f.j.data.layout, { v: 1, order: ['read', 'numbers', 'month_pace'] });
+  for (const s of ['agency_margin', '"note"', 'db_x', 'team_only', 'Agency']) assert.ok(!JSON.stringify(f.j).includes(s), 'leaked ' + s);
 });
 await check('report builder (9): a sent report with no layout answers with no layout key', async () => {
   const r = await pf(null, 'GET', '/api/report-view/aaaaaaaaaaaaaaaaaaaa?period=weekly&start=2026-09-28');
