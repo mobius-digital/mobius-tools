@@ -1,5 +1,15 @@
 # v6 status
 
+## 2026-12-01: The write door (S0)
+
+v6 can now send writes, through one door only: `write.js write(name, body)`. The list of names is fixed (13: the
+Meetings writes `calls.state`, `calls.parse`, `calls.finish`, `calls.reopen`, `actions.done`, `report.generate`, and
+the Reports writes `read.draft`, `read.save`, `read.approve`, `report.send`, `report.skip`, `report.link`,
+`points.write`). A name off the list is refused before any network. Every write goes straight to the account-health
+worker, never the engine. Sample mode sends nothing and answers `{ ok: true, sample: true }`. After a success the read
+cache is reset. `tests/readonly.mjs` holds its own copy of the list (adding a write means editing the test);
+`tests/write.mjs` checks the body, token, errors, sample mode and the cache reset. No page uses it yet.
+
 ## 2026-11-30: Video ads play in place (Reports, Home top ads, ad sheet, tables, Ads panel)
 
 Cole, live: video ads in Reports Best ads did not play. One kit part now does it everywhere: `kit/admedia.js`.

@@ -41,7 +41,8 @@ for f in tests/[a-z]*.mjs; do node "$f"; done
 | `calls.mjs` | buyer list mapping, expiry, hands off, the three hard rules, one count, the mixed call; real AI rows (`kind: 'ai'`), AI-changed rows, decided rows, `minoff`; the War Room activities read sends `from=` only |
 | `modes.mjs` | defaults per role, the client per brand override, filtering |
 | `window.mjs` | every preset in a Central and a Pacific brand, late at night, on the 1st, across a clock change |
-| `readonly.mjs` | `read()` refuses a method or a body; only `data.js` and `engine.js` open the network |
+| `readonly.mjs` | `read()` refuses a method or a body; only `data.js`, `engine.js` and `write.js` open the network; `WRITES` is exactly the reviewed list; a name off it is refused before any request; writes never go to the engine |
+| `write.mjs` | the write door: JSON body, token header, sample mode sends nothing, the error shape, the read cache reset after a success |
 | `kit.mjs` | the address state (breakdown, compare, panel) round trips; compare windows; tile layouts move, resize, add, remove and save per person and brand; saved table views; the totals check; chart scale helpers |
 | `theme.mjs` | the theme pick resolves and saves per person; small text tokens pass 4.5:1 on every surface in light and dark; every source has its own color and none is the app orange |
 | `public.mjs` | sample world only, no ids or keys, no dashes, the product name in `config.js` only |
@@ -52,7 +53,8 @@ for f in tests/[a-z]*.mjs; do node "$f"; done
 ## The rules
 
 1. Edit only inside `profit/v6/`.
-2. Read only: `data.js read()` is the one network door and it only sends GET. Settings save in this browser.
+2. Reads go through `data.js read()` (GET only). Writes go through `write.js write(name)`, a fixed list checked by
+   `tests/readonly.mjs`. Settings save in this browser.
 3. Public repo: sample world fixtures only (Northlake Golf and friends), emails at example.com.
 4. Copy: American English, no em or en dashes, short marketer words, nouns for titles.
 5. Only `metrics.js` works a number out. Every number carries its source, window and as-of.
