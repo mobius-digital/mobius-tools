@@ -1243,6 +1243,11 @@ await check('report builder (10): brandguard.js is byte-identical, has no /api/r
   const p = await ah(OWNER, 'POST', '/api/dashboard-post', { id: RB.alpha, channel: 'C0123456789' });
   assert.deepEqual([p.status, p.j.error], [400, 'A report layout does not post to Slack.']);
 });
+await check('sign-in links point at Locus v6, onboarding stays on v5 (2026-12-01)', async () => {
+  const { LOCUS_URL, ONBOARD_URL } = await import('./src/clients.js');
+  assert.ok(LOCUS_URL.endsWith('/profit/v6/'), LOCUS_URL);
+  assert.ok(ONBOARD_URL.endsWith('/profit/v5/'), ONBOARD_URL);
+});
 
 globalThis.fetch = realFetch;
 const pass = results.filter(Boolean).length;
