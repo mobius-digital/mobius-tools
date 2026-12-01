@@ -989,7 +989,7 @@ export async function trybeTick(env, d, { force = false } = {}) {
       const seen = new Set(((await env.DB.prepare(`SELECT sub_id FROM p_trybe_sub WHERE act_id = ?1 AND alerted IS NOT NULL`).bind(b.act_id).all()).results || []).map(r => r.sub_id));
       const fresh = v.queue.filter(q => q.state === 'not_launched' && q.days >= STALE_DAYS && !seen.has(q.sub_id));
       const team = d.teamOf ? ((await d.teamOf(env, [b.act_id]).catch(() => ({})))[b.act_id] || {}) : {};
-      const msg = staleMessage(b.name, fresh, monday ? v.creators.filter(c => c.rebook) : [], `${d.appUrl || 'https://mobiuslocus.com'}/?open=trybe&act=${b.act_id}`,
+      const msg = staleMessage(b.name, fresh, monday ? v.creators.filter(c => c.rebook) : [], `${d.appUrl || 'https://mobiuslocus.com/profit'}/?open=trybe&act=${b.act_id}`,
         { oldReview, dcWait, buyer: await laneWho(env, d, laneOwner('MEDIA BUYING', team)), strat: await laneWho(env, d, laneOwner('CREATORS', team)) });
       if (!msg) continue;
       await d.slackPost(env, b.slack_channel, msg.text, msg.blocks, { username: 'Locus' });

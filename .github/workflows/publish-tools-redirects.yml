@@ -30,14 +30,27 @@ jobs:
       name: github-pages
       url: ${{ steps.deploy.outputs.page_url }}
     steps:
+      # Until the Pages source is switched to GitHub Actions, the legacy branch build still serves the site: skip.
+      - id: source
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          t=$(gh api "repos/${{ github.repository }}/pages" --jq .build_type 2>/dev/null || echo unknown)
+          echo "Pages source: $t"
+          echo "workflow=$([ "$t" = workflow ] && echo yes || echo no)" >> "$GITHUB_OUTPUT"
+
       - uses: actions/checkout@v4
+        if: steps.source.outputs.workflow == 'yes'
 
       - name: Build the redirect site
+        if: steps.source.outputs.workflow == 'yes'
         run: bash .github/pages/build-redirects.sh /tmp/site tools.go-mobius-digital.com
 
       - uses: actions/upload-pages-artifact@v3
+        if: steps.source.outputs.workflow == 'yes'
         with:
           path: /tmp/site
 
       - id: deploy
+        if: steps.source.outputs.workflow == 'yes'
         uses: actions/deploy-pages@v4

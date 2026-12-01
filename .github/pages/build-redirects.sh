@@ -38,6 +38,14 @@ HTML
 n=0
 while IFS= read -r -d '' f; do
   rel=${f#"$OUT"}
+  # Pages registered with outside reviewers stay REAL on the old host: the privacy and legal pages (Shopify app
+  # submission, Meta, Google consent screen; their crawlers run no JavaScript) and the YouTube sign-in bridge
+  # (its redirect URI is registered with Google). They are served on mobiuslocus.com too.
+  # /ledger/ and /hq/ also stay real: the Cashew hub (ledger/hub, deployed by hand, not by deploy-workers.yml)
+  # proxies them from whichever address it was last deployed with.
+  case "$rel" in
+    /privacy/*|/legal/*|/oauth/*|/ledger/*|/hq/*) continue ;;
+  esac
   case "$rel" in
     */index.html) path=${rel%index.html} ;;
     *) path=$rel ;;
