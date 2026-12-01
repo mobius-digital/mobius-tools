@@ -52,6 +52,7 @@ for f in tests/[a-z]*.mjs; do node "$f"; done
 | `home.mjs` | Home's sums (now in `metrics.js`); sample store sales today equal the hourly sum |
 | `reportpanel.mjs` | the Reports team panel: one named write per button, Approve and send refuses an empty read, a sent report has no enabled control that changes it, no panel and no report-read request for a client or See as client, the scope warn line |
 | `reportpublic.mjs` | the client's report page (`report.html`, `pages/reports/public.js`): a whitelist renderer, no team field reaches it, no compare when `previous` is null, the scope label, the preview bar, the same numbers as Reports, bad token, no banned imports |
+| `production.mjs` | Creative > Production: a Ready card loads into Meta through prep, preview and create and lands in Live only on the worker's answer; a partial load stays in Ready; a 200 answer with `{ error }` throws the server's words; Load waits for a Check of the same body, 12 ads at most, a held ad cannot be ticked; counts read the server's `late` and `needs_client`; no write and no owner names on the client side; every write is a name on the list |
 
 ## The rules
 

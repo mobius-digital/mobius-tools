@@ -767,3 +767,30 @@ reports when the asked one is not sent (S3); no "Live now" between an online sto
 read (S4); See as client draws live numbers for a draft, as a real client does (N1); an approve whose send failed
 redraws the page and keeps the server's words in a toast (N4); a stored Slack channel id is never printed as a name
 (N5). Worker side (B-web): S2 and S7 make the link's answer itself client only.
+
+## 2026-12-01: Creative > Production (B1, Track B plan)
+
+Built (`pages/creative/`: `production.js`, `model.js`, `reads.js`, `sample.js`, `sheet.js`, `load.js`, `review.js`,
+`styles.js`; `tests/production.mjs`):
+- **Board**: Brief, Making, Review, Ready (Scheduled sits there with a mark), Live; Off is not drawn. Three count tiles
+  that filter (Needs review, Ready to load, Late, from the server's `needs_client` and `late`; a live card is never
+  late), a Mine chip saved with `saveSetting`, "Due this week N of M ready", the read stamp with refresh.
+- **Card drawer** (`?card=<id>` in the address): ads with versions, the brief as plain lines, notes, Move to, Who has
+  it, Approve, Ask for changes, Open for review again, Approve all, Add a note, Send to the client and Take back
+  (confirm first), Copy client link, Load into Meta on a Ready card.
+- **Load**: prep, ad set and button, tick ads (12 at most, a held ad cannot be ticked), "Check N first (nothing is
+  written)" then "Load N into Meta, paused"; a changed body resets to Check. The card moves to Live only when the
+  create answer says `card: { to: 'live' }`; the page never sends a move to Live. Undo shows only once `meta.undo`
+  is in `write.js` (Track A); until then the Ads Manager link alone.
+- **Client view** (client login, See as client, `?as=client`): what waits on the client, one ad at a time, Approve and
+  Request changes through `prod.decide`; in See as client both are drawn off. No owner names.
+- 9 write names in `write.js` (`prod.*`, `launch.*`), all ah POST. Sample world: `setWriter(sampleWrite)` on load,
+  `setWriter(null)` on cleanup; changes stay in the tab.
+
+Cut (plan B1): the Ready to load tab, Live results and the Off archive, flow numbers, Suggestions, table view, week
+strip, stage history, drag and drop, upload a version, new card (a link to the current app), Frame folder, reference
+ads, mark a note fixed, the due date field.
+
+Notes: `kit/query.js setQuery` only writes its own keys (by, cmp, panel, view), so the page keeps `?card=` with its own
+replaceState helper (as Meetings does). Not checked on real data: the real board, card, prep, preview and create
+answers (sample world only).

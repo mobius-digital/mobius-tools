@@ -1,0 +1,222 @@
+/* Creative > Production, sample world only: Northlake Golf's board, four card answers, the launch world (three ad
+   sets) and a writer that keeps every change in this tab. Every name here is invented; nothing is real and nothing
+   is sent anywhere. Dates follow today, so Late and "Due this week" read the same on any day.
+     sampleBoard(act)      GET /api/production?act=        (a client gets needs and coming, as the worker answers)
+     sampleCard(id)        GET /api/production/card?id=
+     sampleWrite(name, b)  write.js setWriter: move, field, decide, comment, send, share, launch.prep, preview, create
+     resetSample()         a clean world (tests) */
+
+import { localDate } from '../../window.js';
+import { briefLines, lineOf } from './model.js';
+
+const NL = 'brand_northlake_golf';
+const addDays = (s, n) => { const d = new Date(s + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
+const iso = (s, h = 16) => s + 'T' + String(h).padStart(2, '0') + ':10:00Z';
+const copy = v => JSON.parse(JSON.stringify(v));
+const fail = (msg, status = 400) => Object.assign(new Error(msg), { status });
+
+const ART = {
+  bf: { kind: 'ad', text: 'Buy one belt, get one 50% off', bg: '#14261C' },
+  cm: { kind: 'ad', text: 'Cyber Monday: 30% off every belt', bg: '#1B2433' },
+  gift: { kind: 'ad', text: 'The gift a golfer wears', bg: '#5A2320' },
+  green: { kind: 'tone', bg: '#DCE7DD' }, warm: { kind: 'tone', bg: '#F1E7DA' }, slate: { kind: 'tone', bg: '#E3E6EA' },
+};
+
+const ADSETS = [
+  { id: '9900101', name: '{num} | Holiday | Broad', status: 'ACTIVE', campaign: 'Sales | Testing' },
+  { id: '9900102', name: 'Evergreen | Best sellers', status: 'ACTIVE', campaign: 'Sales | Evergreen' },
+  { id: '9900103', name: 'Past buyers', status: 'PAUSED', campaign: 'Sales | Evergreen' },
+];
+const LINK = 'https://northlake.example.com/collections/holiday';
+
+let W = null;
+function world() {
+  if (W) return W;
+  const t = localDate('America/Chicago');
+  const d = n => addDays(t, n);
+  const row = (o) => ({ act_id: NL, brand: 'Northlake Golf', late: false, launch_on: '', needs_client: '', approved_by: null, since: d(-10), off_on: null, versions: 0, open_notes: 0, thumb: null, ...o });
+  const cards = [
+    row({ id: 'card_438', num: '438', title: 'Holiday gift guide', board: 'brief', format: 'Carousel', assignee: 'Sam Rivera', due: d(3), art: ART.warm }),
+    row({ id: 'card_437', num: '437', title: 'Shopping photos, belts', board: 'brief', format: 'Static', assignee: '', due: d(4) }),
+    row({ id: 'card_431', num: '431', title: 'The belt that does more than a $150 one', board: 'making', format: 'Video', assignee: 'Riley Chen', due: d(2), art: ART.green }),
+    row({ id: 'card_430', num: '430', title: 'Christmas order by ads', board: 'making', format: 'Static', assignee: 'Casey Brooks', due: d(-2), late: true, art: ART.warm }),
+    row({ id: 'card_434', num: '434', title: 'Holiday sale images', board: 'review', format: 'Static', assignee: 'Casey Brooks', due: d(1), launch_on: d(3), needs_client: 'ad', client_sent_at: iso(d(-3)), client_due: d(1), versions: 4, open_notes: 2, art: ART.bf }),
+    row({ id: 'card_435', num: '435', title: 'Holiday countdown', board: 'review', format: 'Video', assignee: 'Sam Rivera', due: d(1), versions: 2, art: ART.slate }),
+    row({ id: 'card_424', num: '424', title: 'Cyber week statics', board: 'ready', format: 'Static', assignee: 'Jordan Lee', due: d(0), versions: 3, art: ART.cm }),
+    row({ id: 'card_426', num: '426', title: 'Gift guide stills', board: 'ready', format: 'Static', assignee: 'Jordan Lee', due: d(2), versions: 3, open_notes: 1, art: ART.gift }),
+    row({ id: 'card_420', num: '420', title: 'Order by reminder', board: 'scheduled', format: 'Static', assignee: 'Jordan Lee', due: d(-1), launch_on: d(2), versions: 2, art: ART.warm }),
+    row({ id: 'card_428', num: '428', title: 'Gifting video', board: 'live', format: 'Video', assignee: 'Jordan Lee', due: d(-4), since: d(-3), versions: 3, art: ART.green }),
+    row({ id: 'card_373', num: '373', title: 'Lifestyle, on the course', board: 'live', format: 'Static', assignee: 'Jordan Lee', due: '', since: d(-20), art: ART.slate }),
+    row({ id: 'card_418', num: '418', title: 'Early sale, 43 ads', board: 'off', format: 'Static', assignee: 'Jordan Lee', due: '', off_on: d(-6) }),
+  ];
+  const brief = (offer, head, text) => ({ v: 2, format: 'Static', sizes: ['Feed 4:5', 'Story 9:16'],
+    html: `<p><strong>Idea:</strong> The Ridge belt as the gift a golfer actually wears.</p><p><strong>Offer:</strong> ${offer}</p><p><strong>Must show:</strong> The real belt and buckle, the Northlake logo.</p>` +
+      (head ? `<p><strong>Headline:</strong> ${head}</p>` : '') + `<p><strong>Text:</strong> ${text}</p><p><strong>Goes to:</strong> northlake.example.com/collections/holiday</p>` });
+  const files = (num, n, art, by, vers = {}) => Array.from({ length: n }, (_, i) => {
+    const ad = num + '-' + (i + 1), v = vers[i + 1] || 1;
+    return { id: `f${num}_${i + 1}_${v}`, kind: 'version', ad, version: v, name: `Northlake_${ad}_4x5_v${v}.jpg`, mime: 'image/jpeg', size: 268000, by, created_at: iso(d(-2)), px: '1080 x 1350', art, url: null, thumb: null, video: false };
+  });
+  const ads = (num, n, status, by, vers = {}) => Array.from({ length: n }, (_, i) => {
+    const v = vers[i + 1] || 1, s = typeof status === 'function' ? status(i + 1) : status;
+    return { ad: num + '-' + (i + 1), file_id: `f${num}_${i + 1}_${v}`, status: s, version: v, versions: v, by: s === 'review' ? null : by, open: 0 };
+  });
+  const sheets = {
+    card_434: { brief: brief('Buy one belt, get one 50% off. Ends Sunday.', 'Buy one belt, get one 50% off', 'Holiday at Northlake: buy one Ridge belt, get the second half price.'),
+      files: files('434', 4, ART.bf, 'Casey Brooks', { 1: 2 }), ads: ads('434', 4, i => (i === 1 ? 'approved' : i === 4 ? 'changes' : 'review'), 'Avery', { 1: 2 }),
+      comments: [
+        { id: 'n1', who: 'Avery', kind: 'change_request', body: 'Make the buckle bigger and move the price up.', file_id: 'f434_4_1', created_at: iso(d(-2), 15), parent_id: null, fixed: false },
+        { id: 'n2', who: 'Casey Brooks', kind: 'comment', body: 'Sent to the client for a yes.', created_at: iso(d(-3), 17), parent_id: null },
+      ] },
+    card_435: { brief: { ...brief('Holiday countdown, three days left.', 'Three days left', 'The Ridge belt sale ends Sunday.'), format: 'Video', sizes: ['Story 9:16'] },
+      files: files('435', 1, ART.slate, 'Sam Rivera', { 1: 2 }).map(f => ({ ...f, video: true, name: 'Northlake_435-1_9x16_v2.mp4', mime: 'video/mp4', px: '1080 x 1920' })), ads: ads('435', 1, 'review', 'Sam Rivera', { 1: 2 }), comments: [] },
+    card_424: { brief: brief('30% off every belt, Cyber week only.', 'Cyber week: 30% off every belt', 'Every Northlake belt is 30% off until Friday.'),
+      files: files('424', 3, ART.cm, 'Jordan Lee'), ads: ads('424', 3, 'approved', 'Avery'), comments: [] },
+    card_426: { brief: brief('Free gift wrap on every belt.', 'Free gift wrap on every belt', 'Free gift wrap on every Ridge belt, this week only.'),
+      files: files('426', 3, ART.gift, 'Jordan Lee'), ads: ads('426', 3, 'approved', 'Avery'),
+      comments: [{ id: 'n3', who: 'Jordan Lee', kind: 'comment', body: 'Ad 426-3 is a test with its own headline, still to write.', created_at: iso(d(-1), 14), parent_id: null }] },
+  };
+  /* 426-3 has its own heading in the brief with no headline: it is approved but cannot be loaded */
+  const held = { card_426: { '426-3': ['headline'] } };
+  W = { today: t, cards, sheets, held, loaded: {}, made: 0 };
+  return W;
+}
+/** A clean world (tests). */
+export function resetSample() { W = null; }
+
+const cardRow = id => world().cards.find(c => c.id === id) || null;
+function sheetOf(id) {
+  const c = cardRow(id);
+  if (!c) return null;
+  const s = world().sheets[id];
+  const card = { ...c, owner: c.assignee || '', share: null, brief_url: null };
+  if (!s) return { card, brief: { html: '', format: c.format, blank: true }, files: [], comments: [], ads: [], thin: true };
+  return { card, ...copy(s) };
+}
+/* the server's Ready rule: every ad approved moves a card in review to Ready and clears the client's flag */
+function settle(id) {
+  const c = cardRow(id), s = world().sheets[id];
+  if (!c || !s) return false;
+  const all = s.ads.length > 0 && s.ads.every(a => a.status === 'approved');
+  if (all && c.board === 'review') Object.assign(c, { board: 'ready', approved_by: 'Sam Rivera', needs_client: '', late: false });
+  return all;
+}
+
+/** GET /api/production?act= in the sample world. A client gets only its two lists, as the worker answers. */
+export function sampleBoard(act, { client = false } = {}) {
+  const w = world();
+  const cards = w.cards.filter(c => c.act_id === act);
+  if (!client) return copy({ cards, today: w.today, synced_at: new Date(Date.now() - 4 * 60e3).toISOString(), team: ['Sam Rivera', 'Riley Chen', 'Casey Brooks', 'Jordan Lee', 'Avery'] });
+  const pick = c => ({ id: c.id, num: c.num, title: c.title, format: c.format, thumb: c.thumb, art: c.art, launch_on: c.launch_on });
+  return copy({ client: true, today: w.today,
+    needs: cards.filter(c => c.needs_client && c.board !== 'live' && c.board !== 'off').map(c => ({ ...pick(c), what: c.needs_client, due: c.client_due || c.due })),
+    coming: cards.filter(c => !c.needs_client && ['brief', 'making', 'review', 'ready', 'scheduled', 'live'].includes(c.board)).map(c => ({ ...pick(c), board: c.board })) });
+}
+/** GET /api/production/card?id= in the sample world. */
+export function sampleCard(id) {
+  const s = sheetOf(id);
+  if (!s) throw fail('No such card.', 404);
+  return s;
+}
+
+/* ---------- the launch world ---------- */
+function prepFor(act, cardId, adset) {
+  const c = cardRow(cardId), s = world().sheets[cardId];
+  if (!c || !s) throw fail('No such card.', 404);
+  const lines = briefLines(s.brief.html);
+  const head = lineOf(lines, /headline/i), text = lineOf(lines, /^(text|primary|copy)/i);
+  const sets = ADSETS.map(x => ({ ...x, name: x.name.replace('{num}', c.num) }));
+  const pick = sets.find(x => x.id === adset) || sets[0];
+  const loaded = world().loaded[cardId] || {};
+  const ads = s.ads.filter(a => a.status === 'approved').map(a => {
+    const missing = ((world().held[cardId] || {})[a.ad]) || (head ? [] : ['headline']);
+    const f = s.files.find(x => x.id === a.file_id) || {};
+    return { file_id: a.file_id, ad: a.ad, version: a.version, format: c.format, video: !!f.video, thumb: null, art: f.art || null, name: `${a.ad} | ${c.format === 'Video' ? 'Video' : 'Still'}`,
+      headline: missing.includes('headline') ? { value: '', source: 'none' } : { value: head, source: 'shared' },
+      primary_text: text ? { value: text, source: 'shared' } : { value: '', source: 'none' },
+      link: { value: LINK, source: 'shared' }, missing, launched: loaded[a.file_id] ? [{ ad_name: loaded[a.file_id] }] : [] };
+  });
+  const nHeld = ads.filter(a => a.missing.length).length;
+  return { ok: true, can: true, card: { id: c.id, num: c.num, title: c.title }, adsets: sets, suggested: pick.id,
+    why: adset ? 'Your pick.' : 'Its own ad set: the name starts with the card number.', cta: 'SHOP_NOW',
+    set: { id: pick.id, name: pick.name, count: pick.id === sets[0].id ? 4 : 9, names: [] }, ads,
+    warnings: nHeld ? [`${nHeld} of ${ads.length} ads has no headline in the brief. Write it in the brief, shared or under the ad's own heading, and open this again.`] : [] };
+}
+function checkBody(b) {
+  const p = prepFor(b.act, b.card_id, b.adset);
+  const set = p.adsets.find(x => x.id === b.adset);
+  if (!set) throw fail('Pick an ad set on this brand.');
+  if (!Array.isArray(b.ads) || !b.ads.length) throw fail('Pick at least one ad.');
+  if (b.ads.length > 12) throw fail('Up to 12 ads in one go.');
+  for (const x of b.ads) {
+    const a = p.ads.find(y => y.file_id === x.file_id);
+    if (!a) return { error: 'One of the picked ads is not approved on this card.' };
+    if (a.missing.length) return { error: `Ad ${a.ad} has no headline in the brief. Nothing was loaded.` };
+  }
+  return { p, set };
+}
+
+/** The sample writer: changes stay in this tab. A refusal the worker sends as HTTP 200 with { error } comes back
+    the same way, so the page's send() is tested against it. */
+export async function sampleWrite(name, body = {}) {
+  const w = world();
+  if (name.startsWith('prod.')) {
+    const c = cardRow(body.id), s = w.sheets[body.id];
+    if (!c) throw fail('No such card.', 404);
+    if (name === 'prod.move') { c.board = String(body.to || c.board); if (c.board !== 'review') c.needs_client = ''; return { ok: true, to: c.board, sample: true }; }
+    if (name === 'prod.field') { if ('owner' in body) c.assignee = String(body.owner || ''); if ('due' in body) c.due = String(body.due || ''); return { ok: true, sample: true }; }
+    if (name === 'prod.comment') {
+      if (!String(body.body || '').trim()) return { error: 'Write the note first.' };
+      if (s) s.comments.push({ id: 'n' + Date.now(), who: 'Sam Rivera', kind: 'comment', body: String(body.body), created_at: new Date().toISOString(), parent_id: null });
+      c.open_notes = (c.open_notes || 0) + 1;
+      return { ok: true, mentions: [], sample: true };
+    }
+    if (name === 'prod.send') {
+      const what = String(body.what || '');
+      Object.assign(c, { needs_client: what, client_sent_at: what ? new Date().toISOString() : null, client_due: what ? addDays(w.today, 3) : '' });
+      if (what === 'ad' && c.board !== 'review') c.board = 'review';
+      return { ok: true, needs_client: what, sample: true };
+    }
+    if (name === 'prod.share') return { ok: true, url: 'https://northlake.example.com/review/' + c.num, sample: true };
+    if (name === 'prod.decide') {
+      if (!s) return { error: 'This card has no ads yet.' };
+      if (body.all) s.ads.forEach(a => { if (a.status !== 'approved') Object.assign(a, { status: 'approved', by: 'Sam Rivera' }); });
+      else {
+        const a = s.ads.find(x => x.file_id === body.file_id);
+        if (!a) return { error: 'No such ad on this card.' };
+        if (!body.ok && !body.reset && !String(body.body || '').trim()) return { error: 'Say what needs to change.' };
+        if (body.reset) Object.assign(a, { status: 'review', by: null });
+        else if (body.ok) Object.assign(a, { status: 'approved', by: 'Sam Rivera' });
+        else {
+          Object.assign(a, { status: 'changes', by: 'Sam Rivera' });
+          s.comments.push({ id: 'n' + Date.now(), who: 'Sam Rivera', kind: 'change_request', body: String(body.body), file_id: a.file_id, created_at: new Date().toISOString(), parent_id: null, fixed: false });
+          c.board = 'making';
+        }
+        if (body.reset && c.board === 'ready') c.board = 'review';
+      }
+      const all = settle(body.id);
+      return { ok: true, all_approved: all, ads: copy(s.ads), sample: true };
+    }
+  }
+  if (name === 'launch.prep') return prepFor(body.act, body.card_id, body.adset);
+  if (name === 'launch.preview') {
+    const k = checkBody(body);
+    if (k.error) return k;
+    const rows = body.ads.map(x => ({ file_id: x.file_id, ok: true, name: x.name, cta: body.cta }));
+    return { ok: true, dry: true, adset: k.set.name, before: { adset: k.set.name, ads: k.p.set.count, names: [] }, after: { adset: k.set.name, ads: k.p.set.count + rows.length, names: rows.map(r => r.name) }, rows, warnings: [], sample: true };
+  }
+  if (name === 'launch.create') {
+    const k = checkBody(body);
+    if (k.error) return k;
+    const loaded = w.loaded[body.card_id] = w.loaded[body.card_id] || {};
+    const rows = body.ads.map(x => { loaded[x.file_id] = x.name; w.made++; return { file_id: x.file_id, ok: true, name: x.name, launch: { ad_name: x.name, adset_name: k.set.name, write: 'sample_' + w.made }, ads_manager: 'https://www.facebook.com/adsmanager/manage/ads' }; });
+    /* the worker's cardToLive: Live only when every approved ad on the card is loaded */
+    const s = w.sheets[body.card_id], c = cardRow(body.card_id);
+    const approved = s.ads.filter(a => a.status === 'approved');
+    const left = approved.filter(a => !loaded[a.file_id]);
+    let card;
+    if (!left.length) { Object.assign(c, { board: 'live', since: w.today, late: false }); card = { to: 'live' }; }
+    else card = { held: true, why: `${left.length} approved ${left.length === 1 ? 'ad is' : 'ads are'} not in Meta yet, so the card stays in Ready.` };
+    return { ok: true, made: rows.length, failed: 0, adset: k.set.name, rows, card, sample: true };
+  }
+  return { ok: true, sample: true };
+}

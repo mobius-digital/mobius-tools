@@ -78,6 +78,8 @@ function importPage(line, tab) {
   return MODS.get(key);
 }
 
+BUILT.add('creative/production');
+
 /* ---------- the plain frame, when shell.js is not there ---------- */
 function plainFrame(el) {
   const head = document.createElement('div'), body = document.createElement('div');
