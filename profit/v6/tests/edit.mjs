@@ -206,17 +206,31 @@ await ok('a failed cap pass (caps: { error }) is said plainly with the set names
   assert.deepEqual(r2.caps.map(c => c.name), ['A']);
   setWriter(null);
 });
-await ok("today's spend: read fresh with its read time, said when over 30 minutes old; loading is not 'did not load'", async () => {
+await ok("today's spend comes live from Meta (/api/meta/live?today=) with Meta's read time; the read time line", async () => {
   const { todayReadText } = await import('../pages/ads/edit.js');
   const now = Date.parse('2026-11-28T20:30:00Z');
   assert.equal(todayReadText('2026-11-28T20:14:00Z', 'America/Chicago', now), ' (Meta spend today, read 2:14 PM.)');
   assert.match(todayReadText('2026-11-28T19:30:00Z', 'America/Chicago', now), /read 1:30 PM\. That read is 60 minutes old/);
   assert.match(todayReadText(null), /read time unknown/);
   const t = src('pages/ads/edit.js');
-  assert.match(t, /compare: 'none', model, fresh: true/);
-  assert.match(t, /todayState === 'loading'\) ws\.push\(\{ tone: 'note', text: 'Reading today/);
-  assert.match(t, /todayState === 'failed'\) ws\.push/);
-  assert.match(t, /const waitToday = cutNow\(\) && todayState === 'loading';/, 'a cut waits for the read');
+  assert.match(t, /'&today=' \+ encodeURIComponent\(ids\)/);
+  assert.ok(!/adsTable|hub\/paid/.test(t), 'never the synced spend table (it has no campaigns for today)');
+  const h = E.holderOf(CBO, E.treeOf(ROWS, CBO), LIVE);
+  assert.deepEqual(E.todayOf({ ...LIVE, today: { [CBO.id]: { level: 'campaign', spend: 1318.5, at: '2026-11-28T20:14:00Z' } } }, h), { state: 'ok', spent: 1318.5, at: '2026-11-28T20:14:00Z' });
+  assert.deepEqual(E.todayOf({ ...LIVE, today: { [CBO.id]: { level: 'campaign', spend: 0, at: 'x' } } }, h).spent, 0, 'a real 0 from Meta is 0');
+});
+await ok("today's spend not known (an answer like campaigns: [], an error, a failed read): the plain rule, never $0", () => {
+  const h = E.holderOf(CBO, E.treeOf(ROWS, CBO), LIVE);
+  for (const live of [{ campaigns: [], adsets: {} }, LIVE, { ...LIVE, today: {} }, { ...LIVE, today: { [CBO.id]: { error: 'Insights unavailable' } } }, { ...LIVE, today: { [CBO.id]: { spend: null } } }, { failed: 'Meta did not answer.' }, null]) {
+    const t = E.todayOf(live, h);
+    assert.equal(t.state, 'unknown'); assert.equal(t.spent, undefined);
+  }
+  assert.equal(E.TODAY_UNKNOWN, 'Today’s spend not known: a budget under what it already spent today stops it until midnight.');
+  assert.match(src('pages/ads/edit.js'), /today\.state === 'unknown'\) ws\.push\(\{ tone: 'warn', text: E\.TODAY_UNKNOWN \}\)/);
+  assert.equal(E.todayOf(LIVE, h, { sample: true, tree: E.treeOf(ROWS, CBO), win: { days: 7 } }).state, 'sample');
+});
+await ok('phone: one line says a row tap opens Change', () => {
+  assert.match(src('pages/ads/meta-view.js'), /if \(editFor && isPhone\(\)\) table\.el\.prepend\(h\('p', \{ class: 'me-hint' \}, 'Tap a campaign or ad set to change it\. Tap an ad to open it\.'\)\)/);
 });
 await ok('the turn-on reason is part of what was checked: an edit after the check needs a new check', () => {
   const t = src('pages/ads/edit.js');

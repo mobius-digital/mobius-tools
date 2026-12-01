@@ -15,8 +15,6 @@ import { write } from '../../write.js';
 import { read, isSample } from '../../data.js';
 import { session } from '../../session.js';
 import { APP_NAME } from '../../config.js';
-import { adsTable } from '../../metrics.js';
-import { windowFor } from '../../window.js';
 import { doneToast, undoWrites } from './act.js';
 import { valueText } from './act-model.js';
 import * as E from './edit-model.js';
@@ -59,6 +57,7 @@ const CSS = `
 .me-edit svg{width:15px;height:15px}
 .me-edit:hover{background:var(--surface-3);color:var(--ink);border-color:var(--line)}
 .me-edit:focus-visible{outline:2px solid var(--focus);outline-offset:1px}
+.me-hint{margin:0;padding:8px 12px 0;color:var(--muted);font-size:12.5px}
 .me-nm{display:flex;align-items:flex-start;gap:2px;min-width:0}
 .me-nm>.c-nm{flex:1 1 auto;min-width:0}
 .me-acts{display:grid;gap:10px;padding:14px 0 4px;border-top:1px solid var(--line)}
@@ -105,24 +104,13 @@ export function editButton(row, brand, open) {
 /** Meta's live status, budgets and minimums for one campaign (GET /api/meta/live). Sample: the page's own rows. */
 async function liveFor(brand, tree) {
   if (isSample()) return E.liveFromTree(tree.campaign);
-  const j = await read('/api/meta/live?act=' + encodeURIComponent(brand.id) + '&campaign=' + encodeURIComponent(tree.campaign.id), { worker: 'ah', fresh: true, maxAge: 0 });
+  /* today=: the campaign's and the ad set's spend today, live from Meta (either may hold the budget) */
+  const ids = [tree.campaign.id, tree.adset && tree.adset.id].filter(Boolean).join(',');
+  const j = await read('/api/meta/live?act=' + encodeURIComponent(brand.id) + '&campaign=' + encodeURIComponent(tree.campaign.id) + '&today=' + encodeURIComponent(ids), { worker: 'ah', fresh: true, maxAge: 0 });
   if (!j || j.error) throw new Error((j && j.error) || 'Meta did not answer.');
   return j;
 }
-/** What the budget's holder spent today so far (Meta's spend as synced). Read fresh when the sheet opens.
-    -> { spent, asOf, sample } or null when it did not load. */
-async function todayFor(brand, holder, tree, win, model) {
-  const level = holder.level, row = level === 'campaign' ? tree.campaign : tree.adset;
-  /* sample: no today read; a stand in from the range, said as such */
-  if (isSample()) return row && row.spend != null ? { spent: Math.round((+row.spend / Math.max(1, win.days || 7)) * 0.6), sample: true } : null;
-  const t = await adsTable(brand, 'meta', windowFor(brand, { preset: 'today' }), { compare: 'none', model, fresh: true });
-  if (!t || t.state === 'error') return null;
-  let hit = null;
-  const walk = list => (list || []).forEach(r => { if (r.level === level && String(r.id) === String(holder.id)) hit = r; walk(r.children); });
-  walk(t.campaigns);
-  return { spent: hit && hit.spend != null ? +hit.spend : 0, asOf: t.asOf || null };
-}
-/** The read time under today's spend ("Meta spend today, read 2:14 PM"), and a line when it is over 30 minutes old. */
+/** The read time under today's spend ("Meta spend today, read 2:14 PM": Meta's answer time), and a line when over 30 minutes old. */
 export function todayReadText(asOf, tz, now = Date.now()) {
   const t = Date.parse(asOf || '');
   if (!isFinite(t)) return ' (Meta spend today; read time unknown.)';
@@ -177,25 +165,24 @@ export async function openEdit(o) {
   const canBudget = !holder.none && holder.daily > 0 && !live.failed;
 
   let mode = o.start === 'budget' && canBudget ? 'budget' : 'status';
-  /* today: the holder's spend today; todayState idle | loading | ok | failed */
-  let plan = null, seq = 0, checking = false, writing = false, needOver = false, today = null, todayState = 'idle';
+  /* today: the holder's spend today, live from Meta in the same read (edit-model todayOf): ok, sample or unknown */
+  let plan = null, seq = 0, checking = false, writing = false, needOver = false;
+  const today = E.todayOf(live, holder, { sample, tree, win: o.win });
   const amountBox = h('input', { type: 'number', min: '1', step: '1', inputmode: 'decimal', 'aria-label': 'New daily budget' });
   /* the key of what the button sends: the amount, or the move and the turn-on reason, so an edit after the check
      needs a new check and the text sent is the text on screen */
   const keyOf = () => (mode === 'budget' ? 'budget:' + Math.round(+amountBox.value * 100) : 'status:' + move.kind + (needOver ? ':' + overBox.value.trim() : ''));
-  const cutNow = () => mode === 'budget' && +amountBox.value > 0 && +amountBox.value < holder.daily;
   let planKey = null;
 
   const ready = () => {
     const why = whyBox.value.trim();
     const okPlan = plan && !plan.error && planKey === keyOf();
-    const waitToday = cutNow() && todayState === 'loading';
-    go.disabled = checking || writing || waitToday || !okPlan || why.length < 4 || (needOver && overBox.value.trim().length < 4);
+    go.disabled = checking || writing || !okPlan || why.length < 4 || (needOver && overBox.value.trim().length < 4);
     if (mode === 'status') go.textContent = writing ? 'Writing to Meta...' : move.verb + ' the ' + LV[row.level];
     else {
       const amt = +amountBox.value;
       const big = okPlan && plan.big;
-      go.textContent = writing ? 'Writing to Meta...' : waitToday ? 'Reading today\u2019s spend...' : amt > 0 ? `Set ${E.money(amt, cur)} a day${big ? ', a big change' : ''}` : 'Set the budget';
+      go.textContent = writing ? 'Writing to Meta...' : amt > 0 ? `Set ${E.money(amt, cur)} a day${big ? ', a big change' : ''}` : 'Set the budget';
       go.classList.toggle('me-red', !!big);
     }
   };
@@ -215,10 +202,9 @@ export async function openEdit(o) {
         const ch = E.changeOf(from, amt);
         if (ch.big) ws.push({ tone: 'bad', text: E.bigText(ch.change) + ' The house line is 50% a step.' });
         ws.push(...E.warnings({ level: holder.level, ...tree }, { action: 'budget', dir }, o.goal, o.goalCost));
-        const t = todayState === 'ok' && today && E.cutStopsToday(from, amt, today.spent, cur);
-        if (t) ws.push({ tone: t.tone, text: t.text + (today.sample ? ' (Sample: a stand in for today\u2019s spend.)' : todayReadText(today.asOf, brand.tz)) });
-        else if (dir === 'down' && todayState === 'loading') ws.push({ tone: 'note', text: 'Reading today\u2019s spend...' });
-        else if (dir === 'down' && todayState === 'failed') ws.push({ tone: 'warn', text: 'Today\u2019s spend did not load. A daily budget under what it already spent today stops it until midnight.' });
+        const t = today.state !== 'unknown' && E.cutStopsToday(from, amt, today.spent, cur);
+        if (t) ws.push({ tone: t.tone, text: t.text + (today.state === 'sample' ? ' (Sample: a stand in for today\u2019s spend.)' : todayReadText(today.at, brand.tz)) });
+        else if (dir === 'down' && today.state === 'unknown') ws.push({ tone: 'warn', text: E.TODAY_UNKNOWN });
         const m = E.minWarning(holder, amt, live, cur);
         if (m) ws.push({ tone: 'bad', text: m });
         const caps = E.buyerCaps(holder, amt, live, APP_NAME, cur);
@@ -288,11 +274,6 @@ export async function openEdit(o) {
       if (!(amt > 0) || amt === from) { checking = false; seq++; status.className = 'me-st'; status.textContent = amt === from ? 'Type a new amount.' : 'Type the new daily budget.'; ready(); return; }
       t0 = setTimeout(dryRun, 500);
     };
-    if (todayState === 'idle') {
-      todayState = 'loading';
-      todayFor(brand, holder, tree, o.win, o.model).then(t => { today = t; todayState = t ? 'ok' : 'failed'; }, () => { today = null; todayState = 'failed'; })
-        .then(() => { if (mode === 'budget') { showWarnings(); ready(); } });
-    }
     showWarnings();
     const amt = +amountBox.value;
     if (amt > 0 && amt !== from) dryRun(); else { status.className = 'me-st'; status.textContent = 'Type the new daily budget.'; plan = null; ready(); }

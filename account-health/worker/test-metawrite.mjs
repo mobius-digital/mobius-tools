@@ -63,6 +63,7 @@ const pick = (o, fields) => {
   return out;
 };
 const EDGE_LV = { campaigns: 'campaign', adsets: 'adset', ads: 'ad' };
+const insightsAsked = [];
 async function graph(url, init = {}) {
   const u = new URL(url);
   const p = u.pathname.replace('/v23.0/', '');
@@ -99,6 +100,7 @@ async function graph(url, init = {}) {
     }
     return J({ data: rows.map(o => pick(o, q.fields)) });
   }
+  if ((m = p.match(/^(\w+)\/insights$/))) { insightsAsked.push({ id: m[1], q }); return m[1] === '2300011' ? J({ data: [{ spend: '812.40', date_start: '2026-12-01', date_stop: '2026-12-01' }] }) : m[1] === '2300002' ? J({ data: [] }) : J({ error: { message: 'Insights unavailable' } }, 400); }
   if ((m = p.match(/^(\w+)\/ads$/))) return J({ data: Object.values(objs).filter(o => o._lv === 'ad' && o.adset_id === m[1]).map(o => pick(o, q.fields)) });
   const o = objs[p];
   if (!o) return J({ error: { message: `Unsupported get request. Object with ID '${p}' does not exist` } }, 400);
@@ -376,6 +378,18 @@ await check('Locus screen writes (POST /api/meta/write): dry shows before and af
   assert.match(ro.error, /can only read/);
   const live = await mw.metaLive(env, d, 'brand_lucky');
   assert.equal(live.can, true); assert.equal(live.adsets['2300011'].campaign, '2300002');
+  assert.equal(live.today, undefined, 'no today read unless asked');
+});
+
+await check('GET /api/meta/live?today=: today\'s spend live from Meta (insights, date_preset today), only this brand\'s objects, at most two', async () => {
+  insightsAsked.length = 0;
+  const live = await mw.metaLive(env, d, 'brand_lucky', { campaign: '2300002', today: '2300011,2300002,9999999,2300012' });
+  assert.equal(live.today['2300011'].spend, 812.4); assert.equal(live.today['2300011'].level, 'adset'); assert.ok(Date.parse(live.today['2300011'].at));
+  assert.equal(live.today['2300002'].spend, 0, 'no row = no delivery today = 0'); assert.equal(live.today['2300002'].level, 'campaign');
+  assert.deepEqual(insightsAsked.map(x => x.id), ['2300011', '2300002'], 'two ids at most');
+  assert.equal(insightsAsked[0].q.date_preset, 'today'); assert.equal(insightsAsked[0].q.fields, 'spend');
+  const other = await mw.metaLive(env, d, 'brand_lucky', { today: '2300031' });
+  assert.match(other.today['2300031'].error, /Not one of this brand/, 'another brand\'s object is never read');
 });
 
 /* ---------------- 2026-10-31: the turn-on guard, write names, drops and sales ---------------- */

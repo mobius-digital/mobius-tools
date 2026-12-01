@@ -406,6 +406,8 @@ export function renderMeta(el, ctx, d) {
   let st0 = 0;
   search.addEventListener('input', () => { clearTimeout(st0); st0 = setTimeout(() => { q = search.value.trim(); setPage({ q }); redraw(); }, 160); });
   const groupCtl = breakdownPicker({ value: groupOf(), options: ['campaign', 'adset', 'ad'], label: 'Rows', rowsOnly: true, onChange: by => { setQuery({ by: by === 'none' ? null : by }); redraw(); } });
+  /* phone: the Change button is not drawn in the name cell; one line says a row tap opens it */
+  if (editFor && isPhone()) table.el.prepend(h('p', { class: 'me-hint' }, 'Tap a campaign or ad set to change it. Tap an ad to open it.'));
   const tools = table.el.querySelector('.tbl-tools');
   if (tools) { const sp = tools.querySelector('.sp'); tools.prepend(statusBox, search); if (sp) sp.after(groupCtl); }
   drawStatus();

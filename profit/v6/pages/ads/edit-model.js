@@ -108,6 +108,24 @@ export function cutStopsToday(from, to, spent, cur) {
   if (to < spent * 1.25) return { tone: 'warn', text: `It already spent ${money(spent, cur)} today, so only ${money(to - spent, cur)} is left for the rest of today.` };
   return null;
 }
+/** The plain rule when today's spend is not known (never a $0 stand in). */
+export const TODAY_UNKNOWN = 'Today\u2019s spend not known: a budget under what it already spent today stops it until midnight.';
+/** Today's spend on the budget's holder from GET /api/meta/live?today= (live from Meta, with its read time).
+    -> { state: 'ok', spent, at } | { state: 'sample', spent } | { state: 'unknown', why }. A missing, failed or
+    malformed answer is unknown, never 0 (the synced spend table has no campaigns for today: it is not read here). */
+export function todayOf(live, holder, { sample = false, tree = null, win = null } = {}) {
+  if (!holder || holder.none) return { state: 'unknown', why: 'no budget holder' };
+  if (sample) {
+    const row = tree ? (holder.level === 'campaign' ? tree.campaign : tree.adset) : null;
+    return row && row.spend != null ? { state: 'sample', spent: Math.round((+row.spend / Math.max(1, (win && win.days) || 7)) * 0.6) } : { state: 'unknown', why: 'sample' };
+  }
+  if (!live || live.failed) return { state: 'unknown', why: (live && live.failed) || 'no live read' };
+  const t = live.today && live.today[holder.id];
+  if (!t) return { state: 'unknown', why: 'not in the answer' };
+  if (t.error) return { state: 'unknown', why: t.error };
+  if (t.spend == null || !isFinite(+t.spend)) return { state: 'unknown', why: 'no number' };
+  return { state: 'ok', spent: +t.spend, at: t.at || null };
+}
 /** What the worker does after a campaign budget write: each ACTIVE "Past buyers" set in it is capped at 10% of the
     new budget (split across them). -> { text, sets } or null. Runs on the server, not here. */
 export function buyerCaps(holder, amount, live, appName, cur) {
