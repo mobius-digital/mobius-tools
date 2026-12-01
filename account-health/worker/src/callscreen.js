@@ -239,6 +239,17 @@ export function applyOps(state, ops, brandIds) {
 }
 /** The old screen's statuses a v6 save or Finish must stop on: finished, or being finished right now. */
 const closed = st => st === 'finished' || st === 'finishing';
+/* A Finish claim older than this was cut off (a closed tab, a dropped network, the worker's limits): a new Finish, a
+   save or Reopen takes the row back. A real Finish takes seconds. */
+export const CLAIM_MS = 2 * 60e3;
+const claimCutoff = () => new Date(Date.now() - CLAIM_MS).toISOString();
+/** A stale 'finishing' row back to live (one statement, so a Finish still running is never touched). Mutates c. */
+async function freeStale(env, c) {
+  if (!c || c.status !== 'finishing' || !(String(c.updated_at || '') < claimCutoff())) return c;
+  const r = await env.DB.prepare(`UPDATE p_call SET status = 'live' WHERE id = ?1 AND status = 'finishing' AND COALESCE(updated_at, '') < ?2`).bind(c.id, claimCutoff()).run();
+  if (r && r.meta && r.meta.changes > 0) c.status = 'live';
+  return c;
+}
 /** Save ops by compare and swap on rev: load, apply, write only if nobody saved in between; else reload and try
  *  again (5 tries, then 409). -> { ok, rev, state, at } */
 export async function saveOps(env, d, id, ops, who) {
@@ -248,6 +259,7 @@ export async function saveOps(env, d, id, ops, who) {
     const c = await loadCall(env, id);
     if (!c) throw err(404, 'No such call.');
     if (!['monday', 'client'].includes(c.kind)) throw err(400, 'That call is not saved this way.');
+    await freeStale(env, c);
     if (closed(c.status)) throw err(400, 'This call is finished.');
     const next = applyOps(c.state || {}, ops, ids);
     const str = JSON.stringify(next);
@@ -656,7 +668,8 @@ export async function finishCall(env, d, body, who) {
   /* a call typed in the v6 page is finished there (quiet): the old screen's Finish would post and call the model */
   if (c.state && c.state.v6 && body.v6 !== true) throw err(409, 'This call is running in the new Meetings page. Finish it there.');
   /* claim the row first, so two Finish presses at once never make every task and ask twice */
-  const claim = await env.DB.prepare(`UPDATE p_call SET status = 'finishing' WHERE id = ?1 AND status = 'live'`).bind(c.id).run();
+  /* the claim stamps updated_at; a claim older than CLAIM_MS was cut off and may be taken again */
+  const claim = await env.DB.prepare(`UPDATE p_call SET status = 'finishing', updated_at = ?2 WHERE id = ?1 AND (status = 'live' OR (status = 'finishing' AND COALESCE(updated_at, '') < ?3))`).bind(c.id, now(), claimCutoff()).run();
   if (!(claim && claim.meta && claim.meta.changes > 0)) throw err(409, 'Someone else is finishing this call.');
   try { return await finishTyped(env, d, body, who, c); }
   catch (e) {
@@ -721,7 +734,15 @@ async function finishTyped(env, d, body, who, c) {
     const sameNotes = b => { const o = (before?.brands || []).find(x => (x.brand_id || '') === (b.brand_id || '')); return !!o && JSON.stringify([o.decisions || [], o.this_week || [], o.need_from_client || []]) === JSON.stringify([b.decisions || [], b.this_week || [], b.need_from_client || []]); };
     /* v6: a brand whose This week lines (and asks) were all deleted since the first Finish empties the draft's This
        week; a clear only runs where the first Finish put lines there */
-    const hadLines = b => !!((before?.brands || []).find(x => (x.brand_id || '') === (b.brand_id || '')) || {}).this_week?.length;
+    /* read from the weekly draft itself (any earlier Finish of this call), not only the last Finish's notes */
+    const drafted = new Set();
+    if (v6) for (const b of notes.brands) {
+      if (!b.brand_id || (b.this_week || []).length) continue;
+      const rep = await env.DB.prepare(`SELECT data_json FROM reports WHERE act_id = ?1 AND period = 'weekly' AND status IN ('draft', 'handled') ORDER BY period_start DESC LIMIT 1`).bind(b.brand_id).first().catch(() => null);
+      const dj = safe(rep && rep.data_json, null);
+      if (dj && (dj.this_week || []).length && dj.this_week_from && dj.this_week_from.meeting === mid) drafted.add(b.brand_id);
+    }
+    const hadLines = b => drafted.has(b.brand_id);
     notes.brands = notes.brands.map(b => ({ ...b, items: b.items.filter(i => !made.has(itemKey(b.brand_id, i.text))),
       ...(v6 && b.brand_id && !(b.this_week || []).length && hadLines(b) ? { clear_this_week: true } : {}) }))
       .filter(b => (!b.clear_this_week || hadLines(b)) && (b.items.length || !sameNotes(b)));
@@ -785,6 +806,8 @@ export async function reopenCall(env, body, who) {
   await ensureCalls(env);
   const c = await loadCall(env, String(body.id || ''));
   if (!c) throw err(404, 'No such call.');
+  /* a Finish cut off mid-request: Reopen takes a stale claim back too */
+  if (c.status === 'finishing') { await freeStale(env, c); return { ok: true, id: c.id, status: c.status, state: c.state || {} }; }
   if (c.status !== 'finished') return { ok: true, id: c.id, status: c.status };
   await env.DB.prepare(`UPDATE p_call SET status = 'live', updated_by = ?2, updated_at = ?3 WHERE id = ?1`).bind(c.id, who, now()).run();
   return { ok: true, id: c.id, status: 'live', state: c.state || {} };
@@ -870,13 +893,19 @@ export async function handleCalls(request, env, url, path, json, d) {
       const body = await request.json().catch(() => ({}));
       const c = await loadCall(env, String(body.id || ''));
       if (!c) return json({ error: 'No such call.' }, 404);
+      await freeStale(env, c);
       if (closed(c.status)) return json({ error: 'This call is finished.' }, 400);
       if (Array.isArray(body.ops)) return json(await saveOps(env, d, c.id, body.ops, who));
       if (!body.state || typeof body.state !== 'object' || Array.isArray(body.state)) return json({ error: 'Nothing to save.' }, 400);
       /* the old screen's whole-state copy would wipe every box typed in the v6 page since it loaded */
       if (c.state && c.state.v6) return json({ error: 'This call is running in the new Meetings page. Open it there.' }, 409);
-      await saveState(env, c.id, body.state, who);
-      return json({ ok: true, at: now() });
+      /* one statement on the rev read above: a v6 op landing in between makes this save miss, never overwrite it */
+      const str = JSON.stringify(body.state);
+      if (str.length > 400000) return json({ error: 'The call notes are too long to save.' }, 400);
+      const at = now();
+      const w = await env.DB.prepare(`UPDATE p_call SET state_json = ?2, updated_by = ?3, updated_at = ?4, rev = COALESCE(rev, 0) + 1 WHERE id = ?1 AND COALESCE(rev, 0) = ?5 AND status = 'live'`).bind(c.id, str, who, at, +c.rev || 0).run();
+      if (!(w && w.meta && w.meta.changes > 0)) return json({ error: 'Someone else saved this call. Reload it.' }, 409);
+      return json({ ok: true, at });
     }
     if (request.method !== 'POST') return json({ error: 'not found' }, 404);
     const body = await request.json().catch(() => ({}));
@@ -889,4 +918,4 @@ export async function handleCalls(request, env, url, path, json, d) {
   } catch (e) { return json({ error: e.message }, e.status >= 400 && e.status < 600 ? e.status : 500); }
 }
 
-export const _test = { winnersLosers, readOf, callId, mondayOf, parked, typedLines, itemKey, madeKeys, mergeResults, v2Lines, applyOps, withRids, callBrands, callOut, saveOps };
+export const _test = { CLAIM_MS, winnersLosers, readOf, callId, mondayOf, parked, typedLines, itemKey, madeKeys, mergeResults, v2Lines, applyOps, withRids, callBrands, callOut, saveOps };

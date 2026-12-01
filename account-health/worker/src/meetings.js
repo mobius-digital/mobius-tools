@@ -466,18 +466,21 @@ export async function confirm(env, d, body, who) {
         const data = safe(rep.data_json, {}) || {};
         data.this_week = b.this_week; data.need_from_you = b.need_from_client; data.this_week_from = { meeting: m.id, title: m.title, at: now() };
         await env.DB.prepare(`UPDATE reports SET data_json = ?4 WHERE act_id = ?1 AND period = ?2 AND period_start = ?3`).bind(rep.act_id, rep.period, rep.period_start, JSON.stringify(data)).run();
-        r.report = { period_start: rep.period_start, status: rep.status };
+        r.report = { period_start: rep.period_start, status: rep.status, ...(b.clear_this_week && !b.this_week.length ? { cleared: true } : {}) };
         /* 2026-11-26 (the client reports rebuild): the confirm NO LONGER SENDS any report, for any brand. The team's
            view is drafted into How we read it below; a person approves and sends it (reportread.js). The card is
            redrawn here so it carries the new This week text. */
         if (!quiet && d.slackSyncReport) await d.slackSyncReport(env, act, rep.period_start, 'weekly').catch(() => {});
-      } else result.warnings.push(quiet ? `${r.name}: No weekly report draft is open, so This week was not added to a report.` : `${r.name}: no weekly report draft is open, so "This week" was not added to a report. It is in the Slack note.`);
+      } else if (!(b.clear_this_week && !b.this_week.length)) result.warnings.push(quiet ? `${r.name}: No weekly report draft is open, so This week was not added to a report.` : `${r.name}: no weekly report draft is open, so "This week" was not added to a report. It is in the Slack note.`);
     }
     /* 2b. The team's view -> How we read it, for every open draft (weekly and monthly) of the brand: the brand's notes
        are stored as the team view (source 'meeting') and the read is drafted after the loop. */
     if (!quiet && act && d.draftReportRead) for (const rep of await openDrafts(env, act, m.date)) readJobs.push({ r, act, rep, b });
     /* 3. What the client owes -> a Requests item the client ticks off. */
     if (act) for (const it of b.items.filter(i => i.kind === 'client_owes')) {
+      /* quiet (v6): a Finish cut off after some asks were made, run again, finds them instead of asking twice */
+      const had = quiet ? await env.DB.prepare(`SELECT id FROM p_request WHERE act_id = ?1 AND kind = 'ask' AND title = ?2 AND body LIKE ?3 LIMIT 1`).bind(act, it.text.slice(0, 140), `Agreed on ${m.date}%`).first().catch(() => null) : null;
+      if (had) { r.asks.push({ ...it, id: had.id, already: true }); continue; }
       try { r.asks.push({ ...it, id: await d.createAsk(env, act, it.text, `Agreed on ${m.date}${m.title ? ` (${m.title})` : ''}.${it.due ? ` Needed by ${it.due}.` : ''}`, who) }); }
       catch (e) { r.asks.push({ ...it, error: e.message }); }
     }

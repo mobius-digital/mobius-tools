@@ -1,6 +1,7 @@
 // Offline checks for the call screens (src/callscreen.js). Run: node test-callscreen.mjs
 import { _test, handleCalls, reopenCall } from './src/callscreen.js';
 import { onActionPlaced } from './src/actions.js';
+import { createAsk as realCreateAsk } from './src/requests.js';
 const { winnersLosers, callId, parked, typedLines } = _test;
 let n = 0, bad = 0;
 const ok = (c, m) => { n++; if (!c) { bad++; console.log('FAIL', m); } };
@@ -145,7 +146,7 @@ ok((await handleCalls({ method: 'GET' }, env, url, '/api/other', json, {})) === 
   const trap = name => async () => { hits.push(name); throw new Error(name + ' must not be called'); };
   const asks = [];
   const d = { listBrands: async () => BRANDS, centralDate: () => '2026-11-30', isAdmin: async () => true, clientScope: () => null, sessionEmail: async () => 'cole@example.com',
-    createAsk: async (e, act, text) => { asks.push({ act, text }); return 'ask_' + asks.length; },
+    createAsk: async (e, act, text, body, who) => { asks.push({ act, text }); return realCreateAsk(e, {}, act, text, body, who); },
     slackPost: trap('slackPost'), slackSyncReport: trap('slackSyncReport'), xfetch: trap('xfetch'), draftReportRead: trap('draftReportRead') };
   /* the place hook worker.js registers (Cole's calendar block: a model call and a Google Calendar write) */
   onActionPlaced(async (e, row) => { hits.push('place:' + (row.owner || '')); return null; });
@@ -262,6 +263,32 @@ ok((await handleCalls({ method: 'GET' }, env, url, '/api/other', json, {})) === 
   ok(r.status === 200 && hits.includes('xfetch') && hits.includes('slackSyncReport') && hits.includes('draftReportRead') && hits.includes('place:'), 'the old Finish still writes This week with the model, syncs the Slack card and runs the place hook');
   const oldNotes = JSON.parse(db.prepare(`SELECT notes_json FROM p_meeting WHERE id = ?`).get('live_monday_2026_11_23').notes_json);
   ok(oldNotes.brands[0].decisions.includes('Sales up'), 'the old Finish keeps the read as a decision');
+
+  // R2: a Finish cut off mid-request leaves 'finishing'; the claim expires after CLAIM_MS
+  const CID = 'client:brand_a:2026-12-01';
+  const old = new Date(Date.now() - _test.CLAIM_MS - 60e3).toISOString(), fresh = new Date().toISOString();
+  db.prepare(`INSERT INTO p_call (id, kind, act_id, date, title, state_json, status, updated_at, rev) VALUES (?, 'client', 'brand_a', '2026-12-01', 'Alpha client call', ?, 'finishing', ?, 3)`)
+    .run(CID, JSON.stringify({ v6: true, promised: [{ rid: 'p1', text: 'Send the mockups' }], asks: [{ rid: 'k1', text: 'Logo files please' }] }), fresh);
+  r = await call('POST', '/api/calls/finish', { id: CID, v6: true });
+  ok(r.status === 409, 'a Finish running now (fresh claim) is not taken over');
+  r = await call('PUT', '/api/calls/state', { id: CID, ops: [{ path: ['news'], set: 'x' }] });
+  ok(r.status === 400, 'a save on a fresh claim waits (400, the page keeps the typing)');
+  ok((await reopenCall(env, { id: CID }, 'cole@example.com')).status === 'finishing', 'Reopen leaves a fresh claim alone');
+  /* the cut-off Finish had already made the task and the ask before it died */
+  const mid = 'live_client_brand_a_2026_12_01';
+  db.prepare(`INSERT INTO p_action (id, act_id, text, owner, owner_email, due, kind, status, source, source_id, created_at) VALUES ('half1', 'brand_a', 'Send the mockups', '', '', '', 'team', 'open', 'meeting', ?, ?)`).run(mid, fresh);
+  await realCreateAsk(env, {}, 'brand_a', 'Logo files please', 'Agreed on 2026-12-01 (Alpha client call).', 'cole@example.com');
+  db.prepare(`UPDATE p_call SET updated_at = ? WHERE id = ?`).run(old, CID);
+  ok((await reopenCall(env, { id: CID }, 'cole@example.com')).status === 'live', 'Reopen takes a stale claim back');
+  db.prepare(`UPDATE p_call SET status = 'finishing', updated_at = ? WHERE id = ?`).run(old, CID);
+  r = await call('PUT', '/api/calls/state', { id: CID, ops: [{ path: ['news'], set: 'New store' }] });
+  ok(r.status === 200, 'a save takes a stale claim back');
+  db.prepare(`UPDATE p_call SET status = 'finishing', updated_at = ? WHERE id = ?`).run(old, CID);
+  const askN = () => db.prepare(`SELECT COUNT(*) AS n FROM p_request WHERE act_id = 'brand_a' AND title = 'Logo files please'`).get().n;
+  const taskN = () => db.prepare(`SELECT COUNT(*) AS n FROM p_action WHERE text = 'Send the mockups'`).get().n;
+  r = await call('POST', '/api/calls/finish', { id: CID, v6: true });
+  ok(r.status === 200 && db.prepare(`SELECT status FROM p_call WHERE id = ?`).get(CID).status === 'finished', 'a new Finish takes a stale claim and finishes');
+  ok(taskN() === 1 && askN() === 1, 'the re-run after a half-done Finish makes no second task and no second ask');
   globalThis.fetch = real;
 }
 
