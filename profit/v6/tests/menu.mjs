@@ -2,7 +2,7 @@
 // the team, Sale day only on a peak day, Ads tabs per connected platform, the ad account list.
 import assert from 'node:assert/strict';
 import { useFixtures, ok, done, NL, CK, NOW } from './_fixtures.mjs';
-import { menuFor, lineOf, canOpen, checkPeak, peakOn, setPeak, accountsFor, HIDDEN_IDS, areasFor } from '../menu.js';
+import { menuFor, lineOf, canOpen, checkPeak, peakOn, setPeak, accountsFor, HIDDEN_IDS, areasFor, agencyRail } from '../menu.js';
 import { session, setSession } from '../session.js';
 import { readFileSync } from 'node:fs';
 import { TOP } from '../menu.js';
@@ -151,6 +151,23 @@ await ok('Customers never drops out: the rail areas keep every brand line in the
   /* the shell draws the rail, the phone tab bar and More from areasFor, never from the agency menu alone */
   const shell = readFileSync(new URL('../shell.js', import.meta.url), 'utf8');
   assert.match(shell, /areasFor\(/);
+});
+
+await ok('Agency in the rail: a plain link to All brands in a brand view, every agency line in the agency view, never a popover', () => {
+  for (const role of ['owner', 'team']) {
+    const link = agencyRail('brand', role, { brand: ck() });
+    assert.deepEqual(link, { mode: 'link', href: '#/agency/all/all-brands', label: 'Agency' }, role);
+    const lines = agencyRail('agency', role);
+    assert.equal(lines.mode, 'lines');
+    assert.deepEqual(lines.lines.map(l => l.id), ids('agency', role).find(g => g.group === 'Agency').lines, role);
+  }
+  assert.equal(agencyRail('brand', 'client', { brand: ck() }), null);
+  assert.equal(agencyRail('agency', 'client'), null);
+  /* the shell draws it from agencyRail: no popover is opened from the rail's Agency entry */
+  const shell = readFileSync(new URL('../shell.js', import.meta.url), 'utf8');
+  assert.match(shell, /agencyRail\(/);
+  assert.doesNotMatch(shell, /popover\([^)]*label: 'Agency'/);
+  assert.doesNotMatch(shell, /function agencyButton/);
 });
 
 done('menu');

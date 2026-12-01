@@ -130,6 +130,15 @@ export function areasFor(view, role, { brand, brands = [], last, now } = {}) {
   const g = menuFor('brand', role, { brand: b, now }).find(x => !x.group);
   return { brand: b, lines: g ? g.lines : [] };
 }
+/** How the rail shows the agency lines. In a brand view: ONE link, "Agency", that opens All brands as a normal page
+    (never a popover over the page). In the agency view: every agency line as its own rail link, so the rail is the
+    agency menu. A client gets none. -> { mode: 'link', href, label } | { mode: 'lines', lines } | null */
+export function agencyRail(view, role, { brand, now } = {}) {
+  const g = menuFor(view, role, { brand, now }).find(x => x.group === 'Agency');
+  if (!g || !g.lines.length) return null;
+  if (view === 'agency') return { mode: 'lines', lines: g.lines };
+  return { mode: 'link', href: '#/agency/all/' + g.lines[0].id, label: 'Agency' };
+}
 /** A line by id, from any menu (the router uses it; who can open it is checked there). */
 export function lineOf(id, brand) {
   for (const l of [SALE_DAY, ...AREAS, ...AGENCY, ...PREVIEW.lines, ...HIDDEN]) if (l.id === id) return shape(l, brand);
