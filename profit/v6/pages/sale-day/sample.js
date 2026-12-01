@@ -48,7 +48,7 @@ export function sampleWar({ variant = 'live', tz = 'America/Chicago', now = Date
     act_id: 'brand_northlake_golf', name: 'Northlake Golf', currency: 'USD', tz, today, mode: variant === 'after' ? 'after' : 'live', sale,
     goals_list: [{ metric: 'mer', target: 2.6 }, { metric: 'revenue', target: 120000 }], goals_saved: true,
     ladder: { be: 2.0, hold: 2.3, target: 2.6 }, budget: { total: 36600, channels: [] }, plan,
-    phases: [{ key: 'bf', name: 'Black Friday weekend', start: sale.start, end: sale.end, offer: 'Buy one belt, get one 50% off' }],
+    phases: [{ key: 'bf', tpl: 0, name: 'Black Friday weekend', start: sale.start, end: sale.end, offer: 'Buy one belt, get one 50% off' }],
   };
   if (variant !== 'after') {
     const i = 2, H = hourIn(now, tz);
@@ -160,5 +160,5 @@ export function sampleBundle({ brand, day, variant = 'live', team = true, now = 
     call = checkInToday(c, today, tz) ? c : null;
   }
   return { war, sale, today, day: shown, isToday, dayM, saleM, hours, credit, changes, ads: { rows: ads, state: 'ok', stateNote: null, asOf }, call,
-    goal: { value: 2.6, name: 'Sale goal 2.60x', rung: 'sale' }, breakEven: { value: 2.0, name: 'Break-even 2.00x' }, asOf };
+    goal: { value: 2.6, name: 'Sale goal 2.60x', rung: 'sale' }, breakEven: { value: 2.0, name: 'Break-even 2.00x' }, spendFails: [], asOf };
 }

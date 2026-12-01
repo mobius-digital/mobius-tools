@@ -123,6 +123,7 @@ await ok('a client model has no check-in row and never reads the check-in; the t
   assert.ok(calls.some(c => c.includes('/api/standing')), 'the team reads the check-in');
   assert.equal(dayOf(bt.sale, bt.today).label, 'Day 3 of 5');
   assert.equal(bt.goal.value, 2.6, 'the sale goal from the plan');
+  assert.ok(Array.isArray(bt.spendFails), 'the per-platform spend read rides along (the channels note)');
   assert.equal(bt.breakEven.value, 2, 'break-even from the plan ladder');
 });
 
@@ -219,7 +220,12 @@ await ok('the worker\'s live day is used only on the brand\'s own today in the s
 await ok('no sale in the plan: the worker default window alone is not a sale', () => {
   assert.equal(hasSale({ sale: { start: '2026-11-26', end: '2026-11-30' }, phases: [], plan: [{ date: '2026-11-26', revenue: null }] }), false);
   assert.equal(hasSale({ sale: { start: '2026-11-26', end: '2026-11-30', set: 1 } }), true);
-  assert.equal(hasSale({ sale: { start: '2026-11-26', end: '2026-11-30' }, phases: [{ key: 'bf' }] }), true);
+  assert.equal(hasSale({ sale: { start: '2026-11-26', end: '2026-11-30' }, phases: [{ key: 'bf', tpl: 0, start: '2026-11-26' }] }), true);
+  /* the worker always sends the template phases (tpl 1, bf among them): with no sale.set and no stored phase, no sale */
+  const tplOnly = [{ key: 'early', tpl: 1, start: '2026-11-01' }, { key: 'access', tpl: 1, start: '2026-11-24' }, { key: 'bf', tpl: 1, start: '2026-11-27' }, { key: 'cm', tpl: 1, start: '2026-11-30' }];
+  assert.equal(hasSale({ sale: { start: '2026-11-26', end: '2026-11-30' }, phases: tplOnly, plan: [{ date: '2026-11-26', revenue: 0 }] }), false);
+  assert.equal(hasSale({ sale: { start: '2026-11-26', end: '2026-11-30' }, phases: [{ key: 'bf', tpl: 0, start: null }] }), false);
+  assert.equal(hasSale({ sale: { start: '2026-11-26', end: '2026-11-30' }, phases: [{ key: 'early', tpl: 0, start: '2026-11-01' }] }), false);
   assert.equal(hasSale({ sale: { start: '2026-11-26', end: '2026-11-30' }, plan: [{ revenue: 5000 }] }), true);
   assert.equal(hasSale({ empty: true }), false);
 });

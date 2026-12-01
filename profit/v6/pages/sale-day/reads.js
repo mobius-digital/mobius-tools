@@ -19,6 +19,7 @@ import { goalFor, breakEvenFor } from '../../goals.js';
 import { warRoomCall } from '../../calls.js';
 import { modelOf } from '../../sources.js';
 import { pickDay, dayOf, hasSale, oldestAsOf, checkInToday } from './model.js';
+import { spendFailures } from '../home/homedata.js';
 import { sampleBundle } from './sample.js';
 
 const wait = ms => new Promise(r => setTimeout(r, ms));
@@ -50,7 +51,7 @@ export async function liveBundle(brand, { day = null, team = false, model, fresh
   const saleWin = windowFor(brand, { preset: 'custom', from: st === 'before' ? today : sale.start, to: saleTo }, now);
   const o = { compare: 'none', goal: false, series: false, fresh };
   const m = modelOf(model);
-  const [mer, sales, spend, orders, aov, newCustomers, cac, ncMer, saleMer, saleSales, saleSpend, hours, credit, changes, ads, goal, breakEven, call] = await Promise.all([
+  const [mer, sales, spend, orders, aov, newCustomers, cac, ncMer, saleMer, saleSales, saleSpend, hours, credit, changes, ads, goal, breakEven, call, spendFails] = await Promise.all([
     M.storeMer(brand, win, { ...o, breakdown: false }), M.storeSales(brand, win, { ...o, breakdown: false }), M.adSpend(brand, win, o),
     M.orders(brand, win, { ...o, breakdown: false }), M.aov(brand, win, { ...o, breakdown: false }), M.newCustomers(brand, win, o), M.cac(brand, win, { ...o, breakdown: false }), M.newCustomerMer(brand, win, { ...o, breakdown: false }),
     M.storeMer(brand, saleWin, { ...o, breakdown: false }), M.storeSales(brand, saleWin, { ...o, series: true, breakdown: false }), M.adSpend(brand, saleWin, { ...o, series: true, breakdown: false }),
@@ -61,12 +62,15 @@ export async function liveBundle(brand, { day = null, team = false, model, fresh
     goalFor(brand, 'store_mer', { date: shown, from: shown, now }),
     breakEvenFor(brand, 'store_mer'),
     team && isToday ? warRoomCall(brand, { now }).catch(() => null) : Promise.resolve(null),
+    /* metrics.adSpend leaves a failed platform out without saying so: ask each platform's own spend read (Home's way) */
+    spendFailures(brand, win).catch(() => []),
   ]);
-  /* dayHours, creditBySource, changes and the check-in take no fresh flag: the one stamp is the OLDEST read time */
-  const asOf = oldestAsOf([war._asOf, mer.asOf, spend.asOf, saleMer.asOf, hours && hours.asOf, credit && credit.asOf, changes && changes.asOf, ads && ads.asOf]);
+  /* dayHours, creditBySource, changes and the check-in take no fresh flag: the one stamp is the OLDEST read time.
+     A closed day's hours are a settled read (its asOf can be days old), so they count only on today. */
+  const asOf = oldestAsOf([war._asOf, mer.asOf, spend.asOf, saleMer.asOf, isToday && hours ? hours.asOf : null, credit && credit.asOf, changes && changes.asOf, ads && ads.asOf]);
   return { war, sale, today, day: shown, isToday, asOf,
     dayM: { mer, sales, spend, orders, aov, newCustomers, cac, ncMer }, saleM: { mer: saleMer, sales: saleSales, spend: saleSpend },
-    hours, credit, changes, ads, goal, breakEven,
+    hours, credit, changes, ads, goal, breakEven, spendFails: Array.isArray(spendFails) ? spendFails : [],
     /* an earlier day's or an expired check-in is never read as today's */
     call: checkInToday(call, today, brand.tz) ? call : null };
 }

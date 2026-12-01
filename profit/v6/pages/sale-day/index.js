@@ -97,7 +97,7 @@ function header(b, st, { tz, open, ctx, redraw }) {
   });
   const attr = SD.attrWords(ctx.attribution);
   const lead = st.label;
-  const stamp = staleStamp({ asOf: b.asOf || (b.hours && b.hours.asOf) || null, onRefresh: () => { redraw(true); } });
+  const stamp = staleStamp({ asOf: b.asOf || (b.isToday && b.hours && b.hours.asOf) || null, onRefresh: () => { redraw(true); } });
   const back = !b.isToday && st.state === 'live' ? h('button', { type: 'button', class: 'btn secondary sm', onclick: () => open(b.today) }, 'Back to today') : null;
   return h('section', { class: 'sd-head', 'aria-label': 'Sale' },
     h('div', { class: 'sd-head-l' },
@@ -113,7 +113,7 @@ function header(b, st, { tz, open, ctx, redraw }) {
 /* ---------- 2. scoreboard ---------- */
 function scoreboardBlock(b, st, { team, tz, dayWords }) {
   /* the check-in row: the team, today, a check-in made today and not expired, and live hours for the brand's today */
-  const since = team && b.isToday && SD.checkInToday(b.call, b.today, tz) && b.war.live && b.war.today === b.today
+  const since = team && b.isToday && SD.checkInToday(b.call, b.today, tz) && b.war.live && b.war.live.date === b.today
     ? SD.sinceWindow(b.war.live.hours, Date.parse(b.call.asOf), tz) : null;
   const before = st.state === 'before';
   const sb = SD.scoreboard({ day: b.dayM.mer, sale: b.saleM.mer, since, goal: b.goal && b.goal.value, breakEven: b.breakEven && b.breakEven.value, isToday: b.isToday, dayLabel: dayWords, team, before });
@@ -188,7 +188,8 @@ function channelsBlock(b, ctx, { dayWords }) {
   const spendRows = spend.breakdown ? spend.breakdown.rows.filter(r => !r.negative).map(r => ({ id: r.id, label: r.label, value: r.value })) : [];
   const storeOff = store.state === 'not_connected' || store.state === 'error';
   const NAME = { meta: 'Meta', google: 'Google', tiktok: 'TikTok' };
-  const spendFails = (spend.missing || []).map(id => NAME[id] || id);
+  /* names from Home's spendFailures read (liveBundle); spend.missing is kept as a fallback */
+  const spendFails = Array.isArray(b.spendFails) && b.spendFails.length ? b.spendFails : (spend.missing || []).map(id => NAME[id] || id);
   const creditFailed = !b.credit || b.credit.state === 'error';
   const t = M.sourceRows({ spend: spendRows, credit: storeOff ? [] : (b.credit && b.credit.rows) || [], store: storeOff ? null : store.value, newCustomers: storeOff ? null : nc.value, outside: ['amazon'] });
   const slug = encodeURIComponent(ctx.brand.slug);

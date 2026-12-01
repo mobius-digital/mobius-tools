@@ -186,12 +186,13 @@ export function dayPlanFor(war, day, today) {
 }
 
 /** Is there a sale at all? The worker always answers a sale window (a default around Black Friday when nothing is
-    set), so: a set sale, or a sale phase, or a plan with revenue goals. */
+    set) and always sends the template phases (tpl 1, bf among them), so: a set sale, or a STORED sale phase (tpl 0,
+    a sale key, with a start date), or a plan with revenue goals. */
 export const SALE_KEYS = ['access', 'bf', 'planb', 'cm'];
 export function hasSale(war) {
   if (!war || war.empty || !war.sale) return false;
   if (war.sale.set) return true;
-  if ((war.phases || []).some(p => p && SALE_KEYS.includes(p.key))) return true;
+  if ((war.phases || []).some(p => p && p.tpl === 0 && SALE_KEYS.includes(p.key) && p.start)) return true;
   return (war.plan || []).some(p => p && +p.revenue > 0);
 }
 
