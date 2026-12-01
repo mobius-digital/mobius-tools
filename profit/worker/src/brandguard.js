@@ -42,12 +42,19 @@ async function settingJson(env, key, dflt) {
   const row = await env.DB.prepare(`SELECT value FROM settings WHERE key = ?1`).bind(key).first().catch(() => null);
   try { const v = JSON.parse(row?.value || ''); return v == null ? dflt : v; } catch { return dflt; }
 }
+/* The client list read that must not fail open (2026-12-01 audit, ISO-9): a D1 error throws instead of reading as
+   "no clients", so a client is never judged as a teammate while the database is down. A missing or broken value is dflt. */
+async function settingStrict(env, key, dflt) {
+  const row = await env.DB.prepare(`SELECT value FROM settings WHERE key = ?1`).bind(key).first();
+  try { const v = JSON.parse(row?.value || ''); return v == null ? dflt : v; } catch { return dflt; }
+}
 
 export async function brandsFor(env, email) {
   if (!email) return null;
   const e = lower(email);
   if (e === lower(env.OWNER_EMAIL || OWNER)) return null;
-  const client = await clientOf(env, e).catch(() => null);
+  /* The client list could not be read: no brands, never "every brand" (null). */
+  let client; try { client = await clientOf(env, e); } catch { return new Set(); }
   if (client) return (await clientIds(env, client)).all;
   const row = await env.DB.prepare(`SELECT value FROM settings WHERE key = 'userBrands'`).first().catch(() => null);
   let map = {}; try { map = JSON.parse(row?.value || '{}') || {}; } catch {}
@@ -93,7 +100,7 @@ export const CLIENT_SWITCHES = { pl: true, strategist: true, changes: true, crea
 export async function clientOf(env, email) {
   const e = lower(email);
   if (!e || e === lower(env.OWNER_EMAIL || OWNER) || e.endsWith('@' + DOMAIN)) return null;
-  const users = await settingJson(env, 'clientUsers', {});
+  const users = await settingStrict(env, 'clientUsers', {});   // throws when D1 fails (see settingStrict)
   const c = users && users[e];
   if (!c || typeof c !== 'object') return null;
   const guests = (await settingJson(env, 'allowedEmails', [])) || [];
@@ -236,7 +243,9 @@ const noOurs = b => { if (!b || typeof b !== 'object') return b; const fix = d =
   b.how = 'A bad day on Meta when two or more of three outside signs agree: other advertisers (a public panel) calling it bad, Meta posting a problem, and advertisers reporting problems online. One sign = mixed.'; return b; };
 /* The verdict's headline and reasons are written for the team; a client gets only the line written to be safe for them. */
 const verdictForClient = b => { if (b && typeof b === 'object' && 'headline' in b) { b.headline = b.client_line || ''; b.why = ''; delete b.todo; delete b.scope; } return b; };
-const noDiscover = b => { if (b && typeof b === 'object') delete b.lastDiscover; return b; };
+/* meta_available is every Meta account Mobius reaches that no brand has (worker.js metaAvailable): the agency's list,
+   never a client's (2026-12-01 audit, ISO-5). */
+const noDiscover = b => { if (b && typeof b === 'object') { delete b.lastDiscover; delete b.meta_available; } return b; };
 
 /* The calendar for a client (2026-12-01, v6 Plan review): its own dates without the team's workings: the getting-ready
    steps (team names, Klaviyo and Asana notes) become [], who last edited, the Asana task ids and the ticks go; a
@@ -682,7 +691,7 @@ const CLIENT_NO = 'Your Locus login has everything about your own brand. That pa
 
 /* What a read-only client login (not Lucky HQ) may still send: approve or ask for changes, comment,
    its own requests, its own prefs and bell, and reading. Every other write is refused. */
-const READONLY_CLIENT_MAY = new Set([
+export const READONLY_CLIENT_MAY = new Set([
   'POST /api/production/decide', 'POST /api/production/comment', 'POST /api/production/comment/delete',
   'POST /api/requests', 'POST /api/requests/reply', 'POST /api/requests/decide', 'POST /api/requests/done', 'POST /api/notes',
   'PUT /api/me/prefs', 'POST /api/me/morning', 'PUT /api/me/delivery', 'POST /api/notices/done', 'PUT /api/clients/me',
@@ -934,8 +943,14 @@ export async function guardBrands(request, env, sessionEmail, handle, CORS = {})
   const auth = request.headers.get('Authorization') || '';
   if (!auth.startsWith('Bearer ') || request.method === 'OPTIONS') return handle(request);
   const email = await sessionEmail(env, request).catch(() => null);
-  /* A client is judged by the allowlist and nothing else. */
-  const client = email ? await clientOf(env, email).catch(() => null) : null;
+  /* A client is judged by the allowlist and nothing else. When the client list cannot be read (D1 down) the request
+     stops here with a 503: it is never passed on unguarded as if the person were not a client (ISO-9). Team emails
+     and the owner never read the list, so they are not held. */
+  let client = null;
+  if (email) {
+    try { client = await clientOf(env, email); }
+    catch { return new Response(JSON.stringify({ error: 'Locus could not check your access just now. Try again in a minute.' }), { status: 503, headers: { 'Content-Type': 'application/json', 'Retry-After': '30', ...CORS } }); }
+  }
   if (client) return guardClient(request, env, client, handle, CORS);
   const only = await brandsFor(env, email).catch(() => null);
   if (!only) return handle(request);
