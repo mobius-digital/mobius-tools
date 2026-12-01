@@ -15,7 +15,7 @@
 import { h, swap, ic, addStyles, empty, skeleton, errorState, staleStamp, srcIcon, segmented, select, sparkline, barChart, adCard, dataTable, hbar, pill, openFromAddress, panelOpen } from '../../kit.js';
 import { fmtValue, money, pct, NONE } from '../../fmt.js';
 import { settingNow, saveSetting } from '../../data.js';
-import { localDate } from '../../window.js';
+import { localDate, adRowsWindow } from '../../window.js';
 import { openAdPanel } from '../ads/detail.js';
 import { creativeFor, goalsFor, fadingFor, thumbsFor, aovOf } from './ww/reads.js';
 import { tileModel, goalState, STATES, STATE_LABEL, groupRows, groupOf, groupName, GROUPS, SORTS, sortAds, filterAds, firstRows,
@@ -68,9 +68,12 @@ function run(el, ctx, fresh) {
   }
   const model = modelFor(ctx.attribution, ctx.brand);
   const fail = e => put(errorState({ title: 'Could not load What works', text: (e && e.message) || 'Check the connection and try again.', onRetry: () => run(el, ctx, true) }));
-  creativeFor(ctx.brand, ctx.win, model, { fresh }).then(async data => {
+  /* today alone has no ad rows until the night read: the page reads yesterday and says so (window.js adRowsWindow) */
+  const rowsWin = adRowsWindow(ctx.win);
+  creativeFor(ctx.brand, rowsWin, model, { fresh }).then(async data => {
     if (!alive()) return;
     if (data.state === 'error') { fail(new Error(data.stateNote)); return; }
+    data.win = rowsWin;
     const goals = await goalsFor(ctx.brand, { aov: aovOf(data.ads) });
     if (!alive()) return;
     if (root.parentNode !== el) swap(el, root);
@@ -79,7 +82,7 @@ function run(el, ctx, fresh) {
 }
 
 function draw(root, ctx, { data, goals, model, fresh, alive, refresh }) {
-  const brand = ctx.brand, win = ctx.win, cur = brand.currency;
+  const brand = ctx.brand, win = data.win || ctx.win, cur = brand.currency;
   const ads = data.ads.filter(a => a.spend != null && a.spend > 0);
   const tiles = tileModel({ state: data.state, ads: data.ads }, goals);
   const keepKey = [brand.id, win.from, win.to, model].join('|');
@@ -105,7 +108,8 @@ function draw(root, ctx, { data, goals, model, fresh, alive, refresh }) {
   };
 
   /* head: who counts what, and how old the read is */
-  const top = h('div', { class: 'ww-top' }, h('span', { class: 'ww-src' }, srcIcon(line.logo, { size: 14 }), h('span', null, line.text)), h('span', { class: 'sp' }),
+  const top = h('div', { class: 'ww-top' }, h('span', { class: 'ww-src' }, srcIcon(line.logo, { size: 14 }), h('span', null, line.text)),
+    win.forToday ? h('span', { class: 'ww-src' }, 'Showing yesterday, ' + win.dates + ': Meta sends ad rows once a night, so today has none yet.') : null, h('span', { class: 'sp' }),
     staleStamp({ asOf: data.asOf, onRefresh: refresh }));
 
   /* 1. tiles */

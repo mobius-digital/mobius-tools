@@ -13,7 +13,7 @@ import { platformSpend, creditedSales, roas, cpa, adsTable, ads, changes, foldCh
 import { callsFor } from '../../calls.js';
 import { modelLabel, modelOf, withModel, pixelModel } from '../../sources.js';
 import { fmtValue, relativeTime, NONE } from '../../fmt.js';
-import { windowFor, compareWindow, addDays } from '../../window.js';
+import { windowFor, compareWindow, addDays, adRowsWindow } from '../../window.js';
 import { dailyChart, fitChart, tapToRead } from './chart.js';
 import { metaPaidRow, adCreatives, metaPacing } from './reads.js';
 import { openAdPanel, openOrdersPanel } from './detail.js';
@@ -43,16 +43,20 @@ export async function loadMeta(ctx) {
   const [spend, sales, ro, cp] = await Promise.all([platformSpend(b, 'meta', win, opts), creditedSales(b, 'meta', win, opts), roas(b, 'meta', win, opts), cpa(b, 'meta', win, opts)]);
   if (spend.state === 'not_connected') return { notConnected: true, spend };
   const send = modelOf(model).send;
-  const [tree, adList, ch, calls, paid] = await Promise.all([
+  /* today alone has no ad rows until the night read: the campaign list and the ad list read yesterday (window.js) */
+  const rowsWin = adRowsWindow(win);
+  const [tree, rowsTree, adList, ch, calls, paid] = await Promise.all([
     adsTable(b, 'meta', win, opts),
-    ads(b, win, opts).catch(() => []),
+    rowsWin === win ? null : adsTable(b, 'meta', rowsWin, opts),
+    ads(b, rowsWin, opts).catch(() => []),
     changes(b, win).catch(() => null),
     ctx.mode && ctx.mode !== 'data' ? callsFor(b, { win }).catch(() => null) : null,
     metaPaidRow(b, win, send).catch(() => null),
   ]);
   /* thumbnails and copy for the ads that spent most (the creative read), and for a one-day window the 7 days to
      it, so the chart still shows pace on Today or Yesterday */
-  const adIds = flattenAds(tree.campaigns || []).sort((x, y) => (y.spend || 0) - (x.spend || 0)).slice(0, 200).map(a => a.id);
+  const rows = rowsTree || tree;
+  const adIds = flattenAds(rows.campaigns || []).sort((x, y) => (y.spend || 0) - (x.spend || 0)).slice(0, 200).map(a => a.id);
   /* the chart's compare line: the same-length earlier period's credited sales by day, when the sales read did not
      already bring them (it does not when the paid read held the previous period) */
   const cmpRead = async () => {
@@ -65,7 +69,7 @@ export async function loadMeta(ctx) {
   let creatives, hours = null, cmpSeries = null;
   [creatives, hours, cmpSeries] = await Promise.all([adCreatives(adIds).catch(() => new Map()),
     win.days === 1 && win.partial ? metaPacing(b).catch(() => null) : null, cmpRead().catch(() => null)]);
-  return { spend, sales, ro, cp, tree, adList, ch, calls, model, noTw, paid, creatives, hours, cmpSeries: (sales.compareSeries && sales.compareSeries.length ? sales.compareSeries : cmpSeries) };
+  return { spend, sales, ro, cp, tree, rowsTree: rows, rowsWin, adList, ch, calls, model, noTw, paid, creatives, hours, cmpSeries: (sales.compareSeries && sales.compareSeries.length ? sales.compareSeries : cmpSeries) };
 }
 
 /* ---------- columns ---------- */
@@ -154,6 +158,8 @@ export function renderMeta(el, ctx, d) {
     return;
   }
   const { spend, sales, ro, cp, tree } = d;
+  /* the campaign list's own read: yesterday's on a window of today alone (no ad rows until the night read) */
+  const rowsTree = d.rowsTree || tree, rw = d.rowsWin || win, yest = rw !== win;
   const model = modelOf(d.model);
   const mName = modelLabel(d.model, 'meta');
   const goal = ro.goal && ro.goal.value != null ? +ro.goal.value : null;
@@ -173,16 +179,18 @@ export function renderMeta(el, ctx, d) {
     if (r.children) out.children = r.children.map(enrich);
     return out;
   };
-  const baseRows = withShares((tree.campaigns || []).map(enrich).map(derive), tree.total && tree.total.spend);
+  const baseRows = withShares((rowsTree.campaigns || []).map(enrich).map(derive), rowsTree.total && rowsTree.total.spend);
   /* one compare word with the top bar; a part day (Today) shows no compare that is not the same hours */
   const pc = pageCompare(ctx, 'Meta');
-  const cmpWord = pc.word, cmpShort = pc.short, tableCmp = pc.table ? cmpWord : null;
-  const failed = treeFailed(tree, spend);
+  const cmpWord = pc.word, cmpShort = pc.short, tableCmp = pc.table && !yest ? cmpWord : null;
+  /* yesterday's list is judged on its own total; today's spend says nothing about it */
+  const failed = yest ? treeFailed(rowsTree, null) : treeFailed(tree, spend);
   /* the previous period's purchases, from the same paid read, only when its window is the one the page compares to */
   const cw = ctx.compare === 'previous' ? compareWindow(win, 'previous') : null;
   const paidPrevOk = !!(cw && d.paid && d.paid.prev && d.paid.window && d.paid.window.pf === cw.from && d.paid.window.pt === cw.to);
   const purchCmp = paidPrevOk && pc.table && tree.total ? { ...compareFrom(tree.total.purchases, d.paid.prev.purchases, true), kind: 'previous', window: cw } : null;
-  const total = tree.total ? { ...derive(tree.total), name: 'Total', roasShown: ro.value, cpaShown: cp.value, roas: ro.value, cpa: cp.value, lead: false, level: 'total',
+  const total = yest ? (rowsTree.total ? { ...derive(rowsTree.total), name: 'Total', lead: false, level: 'total', compare: null } : null)
+    : tree.total ? { ...derive(tree.total), name: 'Total', roasShown: ro.value, cpaShown: cp.value, roas: ro.value, cpa: cp.value, lead: false, level: 'total',
     compare: tree.total.compare && pc.table ? { ...tree.total.compare, purchases: purchCmp, cpa: pc.keep(cp.compare) } : null } : null;
   const REM_KEYS = ['spend', 'revenue', 'purchases', 'leads'];
   const callMap = d.calls && d.calls.calls ? new Map(d.calls.calls.filter(c => c.objectId).map(c => [String(c.objectId), c])) : null;
@@ -341,7 +349,7 @@ export function renderMeta(el, ctx, d) {
     const c = baseRows.find(x => (x.children || []).some(s => (s.children || []).some(a => a.id === r.id)));
     const s = c && c.children.find(x => (x.children || []).some(a => a.id === r.id));
     const ad = (s && s.children.find(a => a.id === r.id)) || r;
-    openAdPanel({ ad, adset: s, campaign: c, siblings: s ? s.children : [], goal, goalCost, brand, win, model: d.model, onOpen: openAd });
+    openAdPanel({ ad, adset: s, campaign: c, siblings: s ? s.children : [], goal, goalCost, brand, win: rw, model: d.model, onOpen: openAd });
   };
   /* a brand with no Triple Whale has no pixel to compare: the Meta vs pixel set is not offered */
   const PRESETS_HERE = META_PRESETS.filter(p => pixelModel(model) || p.id !== 'truth');
@@ -353,7 +361,7 @@ export function renderMeta(el, ctx, d) {
     get empty() { return { title: q ? `No ads match "${q}"` : 'No rows on this tab', text: q ? 'Clear the search to see every row.' : 'Pick another tab.' }; },
     onRow: r => { if (r.level === 'ad') openAd(r); },
     onThumb: r => { if (r.level === 'ad') openAd(r); },
-    onOrders: r => openOrdersPanel({ row: r, brand, win, model: d.model }),
+    onOrders: r => openOrdersPanel({ row: r, brand, win: rw, model: d.model }),
   });
   const presetTabs = h('div', { class: 'ads-presets', role: 'tablist', 'aria-label': 'Column sets' });
   const pdesc = h('div', { class: 'ads-pdesc' });
@@ -396,7 +404,7 @@ export function renderMeta(el, ctx, d) {
   drawStatus();
   drawFoot();
   hintAbove(table.el);
-  if (failed) table.setState('error', { title: 'Campaign list did not load', text: 'Meta spend for ' + win.dates + ' came back' + (spend.value != null ? ' (' + fmtv(spend.value, 'money', cur) + ')' : '') + ', but the campaigns, ad sets and ads did not. An empty list here does not mean an ad is off.' + (tree.stateNote ? ' ' + shortNote(tree.stateNote).replace(/^./, c => c.toUpperCase()) + '.' : '') });
+  if (failed) table.setState('error', { title: 'Campaign list did not load', text: 'Meta spend for ' + rw.dates + ' came back' + (!yest && spend.value != null ? ' (' + fmtv(spend.value, 'money', cur) + ')' : '') + ', but the campaigns, ad sets and ads did not. An empty list here does not mean an ad is off.' + (rowsTree.stateNote ? ' ' + shortNote(rowsTree.stateNote).replace(/^./, c => c.toUpperCase()) + '.' : '') });
   /* Rows changed from the address (Back, a pasted link): redraw the rows, not the page */
   let lastBy = groupOf();
   if (offQuery) offQuery();
@@ -416,8 +424,9 @@ export function renderMeta(el, ctx, d) {
     sgChip.setAttribute('aria-label', 'Open Suggestions: ' + sgChip.textContent);
   };
   if (sgChip) { sgChip.addEventListener('click', () => openSuggest(ctx)); drawSg(); }
-  const treeBlock = block({ title: 'Campaigns', range: [win.dates, mName, goalLine].filter(Boolean).join(', '), brand: brand.name, flush: true, cls: 'ads-tree',
-    actions: [sgChip, srcChip(pixelModel(model) ? 'Meta, pixel' : 'Meta')].filter(Boolean) }, presetTabs, pdesc, table.el, foot);
+  const yestNote = yest ? h('p', { class: 'ads-pdesc' }, h('span', null, 'Meta sends campaign, ad set and ad rows once a night, so this list is yesterday, ' + rw.dates + '. The tiles above are today.')) : null;
+  const treeBlock = block({ title: yest ? 'Campaigns, yesterday' : 'Campaigns', range: [rw.dates, mName, goalLine].filter(Boolean).join(', '), brand: brand.name, flush: true, cls: 'ads-tree',
+    actions: [sgChip, srcChip(pixelModel(model) ? 'Meta, pixel' : 'Meta')].filter(Boolean) }, yestNote, presetTabs, pdesc, table.el, foot);
   treeEl.set = g => { treeBlock.dataset.rows = g; };
   treeEl.set(groupOf());
 

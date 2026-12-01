@@ -102,6 +102,8 @@ export function dataTable(spec) {
   const zf = spec.zeroFlag;
   const zeroTest = !zf ? null : typeof zf === 'string' ? (r => r && r[zf] != null && +r[zf] === 0 && !(r.children && r.children.length)) : typeof zf.test === 'function' ? zf.test : typeof zf.key === 'string' ? (r => r && r[zf.key] != null && +r[zf.key] === 0) : null;
   const zeroLabel = (zf && zf.label) || 'No results';
+  /* the name's hover tip only when the name is cut off on screen; a name shown in full gets no tip (Cole, Dec 1: hover on Google campaigns felt odd) */
+  const cut = el => { const t = el.firstElementChild || el; return el.scrollWidth > el.clientWidth + 1 || el.scrollHeight > el.clientHeight + 1 || t.scrollWidth > t.clientWidth + 1; };
   const ROW = () => compareOn ? 40 : dense ? 32 : 40;
 
   const visCols = () => [...pinned, ...shown.map(x => cols.find(c => c.id === x)).filter(Boolean)];
@@ -221,7 +223,7 @@ export function dataTable(spec) {
           tog.addEventListener && has && tog.addEventListener('click', e => { e.stopPropagation(); toggle(k); });
           const name = cellOf(c, r, depth, it);
           const nm = h('span', { class: spec.wrapNames ? 'wrap2' : 'trunc' }, name);
-          tr.append(h('th', { scope: 'row', class: 'stick' + (spec.wrapNames ? ' wraps' : ''), style: { '--d': depth } }, h('span', { class: 'cell-n' }, tog, thumbBtn(r), r.name ? tooltip(nm, r.name) : nm,
+          tr.append(h('th', { scope: 'row', class: 'stick' + (spec.wrapNames ? ' wraps' : ''), style: { '--d': depth } }, h('span', { class: 'cell-n' }, tog, thumbBtn(r), r.name ? tooltip(nm, () => (cut(nm) ? r.name : null)) : nm,
             zero ? h('span', { class: 'zflag', 'aria-label': zeroLabel }, zeroLabel) : null)));
         } else {
           const v = c.value ? c.value(r) : r[c.id];
