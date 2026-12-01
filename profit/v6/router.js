@@ -5,7 +5,9 @@
      export default { title, controls: ['range','compare','attribution','mode'], async load(ctx), render(el, ctx, data), cleanup() }
      ctx = { route, session, brand, win, compare, attribution, mode, ask(text), setHead({ title, sub, actions }) }
    The router paints a skeleton while load runs, re-runs load and render when a control the page lists changes,
-   and drops a slow answer once the route moved on (a run ticket). A line with no page module opens the shared
+   and drops a slow answer once the route moved on (a run ticket). A newer answer behind (lx:fresh) never paints the
+   skeleton or rebuilds the frame: the page on screen stays until the new load is done, then is swapped in one step
+   (update()), and fresh answers that land while a load runs are folded into one more update after it. A line with no page module opens the shared
    empty state with the line's own text. */
 
 import { APP_NAME, LS6, SAMPLE } from './config.js';
@@ -18,7 +20,8 @@ import { afterShow } from './prefetch.js';
 import { stopAdMedia } from './kit/admedia.js';
 
 let SHELL = null;          // shell.js, or null (then a plain frame)
-let current = null, currentCtx = null, ticket = 0, mod = null;
+let current = null, currentCtx = null, currentFrame = null, ticket = 0, mod = null;
+let busy = false, again = false;   // a load is running; a newer answer landed while it ran
 const MODS = new Map();
 
 export const parse = hash => {
@@ -156,7 +159,16 @@ function ctxFor(route, frame) {
   };
 }
 
+/** A test door: put a page module in place of pages/<key>.js (tests/flicker.mjs). */
+export function _usePage(key, m) { BUILT.add(key); MODS.set(key, Promise.resolve(m)); }
+
 async function show(route, { soft = false } = {}) {
+  busy = true;
+  try { await showPage(route, { soft }); } finally { busy = false; }
+  if (again) { again = false; update(); }
+}
+
+async function showPage(route, { soft = false } = {}) {
   /* a new page stops any video playing on the old one (kit/admedia.js) */
   if (!soft) stopAdMedia();
   const my = ++ticket, t0 = Date.now();
@@ -168,7 +180,7 @@ async function show(route, { soft = false } = {}) {
   const controls = (m && m.controls) || [];
   const frame = SHELL ? SHELL.frame(route, { line, tab: tabDef, controls: controls.filter(c => c !== 'mode') }) : plainFrame(document.getElementById('app'));
   const ctx = ctxFor(route, frame);
-  currentCtx = ctx;
+  currentCtx = ctx; currentFrame = frame;
   const title = (m && (typeof m.title === 'function' ? m.title(ctx) : m.title)) || line.label;
   document.title = title + ' · ' + APP_NAME;
   frame.setHead({ title });
@@ -198,6 +210,32 @@ async function show(route, { soft = false } = {}) {
   if (!soft) scrollTop();
   /* read the other date ranges ahead once this page's own reads are done (prefetch.js) */
   if (my === ticket) { try { afterShow(ctx, t0); } catch {} }
+}
+/* A newer answer came in (lx:fresh): load again with the page still on screen, then swap the new render in one
+   step. No frame rebuild, no skeleton, no blank, the scroll kept. A failed or dropped load leaves the page as it is.
+   Fresh answers that land while this (or a page load) runs are folded into one more update after it. */
+async function update() {
+  if (!current || !mod || !mod.load || !currentFrame) return;
+  if (busy) { again = true; return; }
+  busy = true;
+  const my = ++ticket, m = mod, route = current, frame = currentFrame;
+  try {
+    const ctx = ctxFor(route, frame);
+    let data;
+    try { data = await m.load(ctx); } catch { return; }
+    if (my !== ticket || m !== mod || frame !== currentFrame) return;
+    /* never under a video someone is watching */
+    if (typeof document !== 'undefined' && document.querySelector && document.querySelector('.ad-th.playing')) return;
+    if (m.cleanup) { try { m.cleanup(); } catch {} }
+    currentCtx = ctx;
+    const el = frame.body, y = typeof window !== 'undefined' ? window.scrollY : 0;
+    el.replaceChildren();
+    m.render(el, ctx, data);
+    if (typeof window !== 'undefined' && window.scrollY !== y) { try { window.scrollTo(0, y); } catch {} }
+  } finally {
+    busy = false;
+    if (again) { again = false; update(); }
+  }
 }
 const textNode = t => { const p = document.createElement('p'); p.textContent = t || ''; return p; };
 function scrollTop() { try { window.scrollTo(0, 0); } catch {} }
@@ -234,7 +272,7 @@ export function start(shell) {
   window.addEventListener('lx:mode', rerun('mode'));
   /* a saved copy was drawn and a newer answer came in (reads.js): draw again, in place */
   /* a newer answer redraws in place, but never under a video someone is watching */
-  window.addEventListener('lx:fresh', () => { if (document.querySelector('.ad-th.playing')) return; if (current && mod && mod.load) show(current, { soft: true }); });
+  window.addEventListener('lx:fresh', () => { if (document.querySelector('.ad-th.playing')) return; update(); });
   if (!location.hash || location.hash === '#' || location.hash === '#/') {
     let last = null; try { last = localStorage.getItem(LS6.last); } catch {}
     history.replaceState(null, '', last && !SAMPLE ? last : href(normalise({})));
