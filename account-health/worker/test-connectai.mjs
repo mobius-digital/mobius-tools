@@ -436,13 +436,17 @@ await check('with the apply switch on, a yes reads the real thing from Meta firs
   assert.equal(statusOf(id3), 'waiting'); assert.equal(META[555555].daily_budget, 11000);
   writeAnswer = metaFake;
 
-  /* a client's own card goes through the same brand guard as the app's own button: their session, their brand, and no client note from them */
+  /* a client's own card goes through the same brand guard as the app's own button: their session, their brand. Since
+     2026-12-01 (Cole, WRITES-8) a client login never writes to Meta: the look (a dry run) still reads, the tap is
+     refused with the team-makes-the-change words and nothing is written. */
   const mineId = await mk({ amount: 120 }, patKey);
   const c5 = (await (await look(PAT, mineId)).json()).real;
+  assert.ok(c5 && c5.before, 'the look still reads Meta for the client');
   seen.length = 0; metaSent.length = 0;
-  assert.equal((await (await tap(PAT, { id: mineId, yes: true, expect: c5.before, client_why: 'x'.repeat(20) })).json()).status, 'applied');
-  const cw = seen.filter(x => x.path === '/api/meta/write');
-  assert.ok(cw.length >= 1 && cw.every(x => x.who === PAT)); assert.equal(realWrites().length, 1); assert.ok(!('client_why' in realWrites()[0]));
+  const pt = await tap(PAT, { id: mineId, yes: true, expect: c5.before, client_why: 'x'.repeat(20) });
+  const ptj = await pt.json();
+  assert.notEqual(ptj.status, 'applied'); assert.match(String(ptj.error || ''), /made by the Mobius team/);
+  assert.equal(realWrites().length, 0); assert.equal(statusOf(mineId), 'waiting');
   /* a card on a brand the client cannot see is not there for them, and nothing is sent */
   const k3 = await newKey(ALEX, { label: 'beta' });
   const idB = await cardOf(k3.key, { brand: 'Beta Skincare', kind: 'pause', level: 'ad', object_id: '777777', title: 'Pause a Beta ad', why: 'No sales on $120, last 7 days, Triple Whale.' });

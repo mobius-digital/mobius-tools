@@ -360,7 +360,9 @@ export const CLIENT_RULES = [
   R('GET', '/api/hub/ad-days'),
   R('GET', '/api/meta/live'),
   /* Meta, Google and Klaviyo changes go through the SAME propose / confirm path the team uses (metawrite.js,
-     google.js, klaviyowrite.js); the handler re-checks the brand with brandsFor, which answers the client's brands. */
+     google.js, klaviyowrite.js); the handler re-checks the brand with brandsFor, which answers the client's brands.
+     2026-12-01: a real Meta or Google write is refused for every client login before these rules (CLIENT_AD_WRITES);
+     only a dry run gets here. */
   R('GET', '/api/meta/write'),
   R('POST', '/api/meta/write'),
   R('POST', '/api/meta/undo'),
@@ -682,6 +684,19 @@ const CLIENT_NO = 'Your Locus login has everything about your own brand. That pa
 
 /* What a read-only client login (not Lucky HQ) may still send: approve or ask for changes, comment,
    its own requests, its own prefs and bell, and reading. Every other write is refused. */
+/* Ad platform writes (Cole 2026-12-01, v6 writes audit WRITES-8): no client login changes ads at the server, full
+   access included. Clients approve and ask; the team makes the change. Meta (write, undo, load an ad) and Google (the
+   campaign and URL suffix writes, the leak finder's negative keywords). Dry runs and reads are not on this list. The
+   Lucky HQ pass (hq: true, Lucky's own staff on the team's Calls page) keeps its buttons. Cole can reverse this by
+   emptying the set. */
+export const CLIENT_AD_WRITES = new Set([
+  'POST /api/meta/write', 'POST /api/meta/undo', 'POST /api/launch/create', 'POST /api/launch/batch-create',
+  'POST /api/google/write', 'POST /api/leaks/apply', 'POST /api/leaks/undo', 'POST /api/adtags/apply',
+  'POST /api/buyer-list/decision', 'POST /api/buyer-list/decide',
+]);
+export const CLIENT_AD_WRITE_NO = 'Changes to your ads are made by the Mobius team. Approve it or ask for it in Requests, and we make the change.';
+/* a dry run (meta.check, the Google suffix check) changes nothing, so it stays open where the rule allows it */
+const adWriteDry = async request => { try { const b = await request.clone().json(); return !!b && b.dry === true; } catch { return false; } };
 const READONLY_CLIENT_MAY = new Set([
   'POST /api/production/decide', 'POST /api/production/comment', 'POST /api/production/comment/delete',
   'POST /api/requests', 'POST /api/requests/reply', 'POST /api/requests/decide', 'POST /api/requests/done', 'POST /api/notes',
@@ -806,6 +821,7 @@ async function guardClient(request, env, client, handle, CORS) {
   const out = (status, error) => new Response(JSON.stringify({ error }), { status, headers: { 'Content-Type': 'application/json', ...CORS } });
   let match = null;
   const rule = CLIENT_RULES.find(r => r.m === m && (!r.hq || client.hq === true) && (r.p ? r.p === path : (match = path.match(r.re))));
+  if (CLIENT_AD_WRITES.has(m + ' ' + path) && client.hq !== true && !(await adWriteDry(request))) return out(403, CLIENT_AD_WRITE_NO);
   if (!rule) return out(403, CLIENT_NO);
   if (client.onlyOnboard && !rule.onb) return out(403, 'Your login is for one setup job. Open your link to finish it.');
   if (client.readOnly === true && m !== 'GET' && m !== 'HEAD') {
