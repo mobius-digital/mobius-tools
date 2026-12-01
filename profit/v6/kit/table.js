@@ -103,7 +103,7 @@ export function dataTable(spec) {
   const zeroTest = !zf ? null : typeof zf === 'string' ? (r => r && r[zf] != null && +r[zf] === 0 && !(r.children && r.children.length)) : typeof zf.test === 'function' ? zf.test : typeof zf.key === 'string' ? (r => r && r[zf.key] != null && +r[zf.key] === 0) : null;
   const zeroLabel = (zf && zf.label) || 'No results';
   /* the name's hover tip only when the name is cut off on screen; a name shown in full gets no tip (Cole, Dec 1: hover on Google campaigns felt odd) */
-  const cut = el => { const t = el.firstElementChild || el; return el.scrollWidth > el.clientWidth + 1 || el.scrollHeight > el.clientHeight + 1 || t.scrollWidth > t.clientWidth + 1; };
+  const cut = el => [el, ...el.querySelectorAll('*')].some(n => n.scrollWidth > n.clientWidth + 1 || n.scrollHeight > n.clientHeight + 1);
   const ROW = () => compareOn ? 40 : dense ? 32 : 40;
 
   const visCols = () => [...pinned, ...shown.map(x => cols.find(c => c.id === x)).filter(Boolean)];

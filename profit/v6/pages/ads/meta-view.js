@@ -254,7 +254,7 @@ export function renderMeta(el, ctx, d) {
       { key: 'meta_sales', label: 'Sales', logo: resultSrcId, value: sales.value, format: 'money', compare: pc.keep(sales.compare), trend: ts.sales, state: sales.state === 'error' ? 'error' : 'ok' },
       /* a ratio whose sales did not load never shows a number or a goal verdict (audit) */
       { key: 'meta_roas', label: 'ROAS', value: salesBad ? null : ro.value, format: 'ratio', compare: salesBad ? null : pc.keep(ro.compare), trend: salesBad ? null : ts.roas, goal, goalText: ro.state === 'error' || salesBad ? null : goalUnder(goal, 'ratio', cur) || noGoal(ro.goal), state: ro.state === 'error' || salesBad ? 'error' : 'ok' },
-      { key: 'meta_orders', label: 'Orders', logo: resultSrcId, value: t.purchases ?? null, format: 'count', compare: purchCmp, trend: ts.orders, state: failed && t.purchases == null ? 'error' : 'ok' },
+      { key: 'meta_orders', label: 'Orders', logo: resultSrcId, value: t.purchases ?? null, format: 'count', compare: purchCmp, trend: ts.orders, state: treeFailed(tree, spend) && t.purchases == null ? 'error' : 'ok' },
       { key: 'meta_cpa', label: 'CPA', value: salesBad ? null : cp.value, format: 'money_precise', compare: salesBad ? null : pc.keep(cp.compare), trend: salesBad ? null : ts.cpa, goal: goalCost, goalText: cp.state === 'error' || salesBad ? null : goalUnder(goalCost, 'money', cur) || noGoal(cp.goal), state: cp.state === 'error' || salesBad ? 'error' : 'ok' },
     ],
     extra: leadSpend ? h('span', { class: 'ads-sec-n' }, 'ROAS and CPA count sales campaigns only') : null });
@@ -404,7 +404,7 @@ export function renderMeta(el, ctx, d) {
   drawStatus();
   drawFoot();
   hintAbove(table.el);
-  if (failed) table.setState('error', { title: 'Campaign list did not load', text: 'Meta spend for ' + rw.dates + ' came back' + (!yest && spend.value != null ? ' (' + fmtv(spend.value, 'money', cur) + ')' : '') + ', but the campaigns, ad sets and ads did not. An empty list here does not mean an ad is off.' + (rowsTree.stateNote ? ' ' + shortNote(rowsTree.stateNote).replace(/^./, c => c.toUpperCase()) + '.' : '') });
+  if (failed) table.setState('error', { title: 'Campaign list did not load', text: (yest ? 'The campaigns, ad sets and ads for ' + rw.dates + ' did not load.' : 'Meta spend for ' + rw.dates + ' came back' + (spend.value != null ? ' (' + fmtv(spend.value, 'money', cur) + ')' : '') + ', but the campaigns, ad sets and ads did not.') + ' An empty list here does not mean an ad is off.' + (rowsTree.stateNote ? ' ' + shortNote(rowsTree.stateNote).replace(/^./, c => c.toUpperCase()) + '.' : '') });
   /* Rows changed from the address (Back, a pasted link): redraw the rows, not the page */
   let lastBy = groupOf();
   if (offQuery) offQuery();

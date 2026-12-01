@@ -45,6 +45,7 @@ await ok('Google tables have roomy rows for their two line names', () => {
 });
 await ok('a table name shows its hover tip only when it is cut off', () => {
   assert.match(read('kit/table.js'), /tooltip\(nm, \(\) => \(cut\(nm\) \? r\.name : null\)\)/);
+  assert.match(read('kit/table.js'), /querySelectorAll\('\*'\)/);
 });
 await ok('source logos are never rounded or clipped', () => {
   const css = read('app.css');
