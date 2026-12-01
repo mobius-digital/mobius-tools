@@ -42,14 +42,15 @@ const idOf = brand => (brand ? brand.id : 'all');
 export function threadOf(id) {
   if (!THREADS.has(id)) {
     const key = threadKey(id === 'all' ? null : id);
-    THREADS.set(id, {
-      step: '', poll: 0, run: 0, runId: null,
-      t: createThread({
-        send: askSend, apply: body => askApply(body.id, !!body.cancel),
-        load: () => { try { return settingNow(key, []) || []; } catch { return []; } },
-        save: items => { try { saveSetting(key, items.slice(-MAX_THREAD)); } catch {} },
-      }),
+    const T = { step: '', poll: 0, run: 0, runId: null, dead: false };
+    T.t = createThread({
+      send: askSend, apply: body => askApply(body.id, !!body.cancel),
+      load: () => { try { return settingNow(key, []) || []; } catch { return []; } },
+      /* a thread forgotten on a person swap (forgetThreads) never saves: an answer still on its way for the person
+         before would land under the new person's key */
+      save: items => { if (T.dead) return; try { saveSetting(key, items.slice(-MAX_THREAD)); } catch {} },
     });
+    THREADS.set(id, T);
   }
   return THREADS.get(id);
 }
@@ -65,7 +66,7 @@ export function dropThreads() {
     (they are stamped with their own person). */
 export function forgetThreads() {
   try { closeAsk(); } catch {}
-  THREADS.forEach(T => { try { clearTimeout(T.poll); T.run++; } catch {} });
+  THREADS.forEach(T => { T.dead = true; try { clearTimeout(T.poll); T.run++; } catch {} });
   THREADS.clear();
 }
 

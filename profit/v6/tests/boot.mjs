@@ -75,6 +75,7 @@ function hooks(o = {}) {
     readSettings: o.readSettings || (async () => ({ features: { x: true } })),
     forget: me => did.push('forget:' + me.email),
     onSignin: () => did.push('signin'), onGate: () => did.push('gate'), onReload: () => did.push('reload'),
+    onSame: me => did.push('same:' + me.email),
     onSwap: ({ me, brands, settings }) => did.push('swap:' + me.email + ':' + brands.length + ':' + JSON.stringify(settings.features)),
   };
   return d;
@@ -147,6 +148,24 @@ await ok('3. an older own key: dropped once and /api/me asked again in place', a
   drops = 0;
   await assert.rejects(readMeOnce(async () => { throw e500(); }, () => { drops++; return true; }));
   assert.equal(drops, 0);
+});
+
+await ok('A -> B -> A while B\'s brands are read: the cache owner ends back on A', async () => {
+  const tick = ms => new Promise(r => setTimeout(r, ms));
+  let n = 0, user = 'cole@example.com';
+  const d = hooks({
+    readMe: async () => (++n === 1 ? { email: 'ahsan@example.com', role: 'team' } : { email: 'cole@example.com', role: 'owner' }),
+    readBrands: async () => { await tick(50); return [{ id: 'b1' }]; },
+  });
+  d.forget = me => { user = me.email; d.did.push('forget:' + me.email); };      // app.js: setUser(me) in forget
+  d.onSame = me => { user = me.email; d.did.push('same:' + me.email); };        // app.js: setUser(me) on 'same'
+  const watch = keysWatcher(d);
+  const toB = watch(); await tick(10);
+  const backToA = watch();
+  assert.deepEqual(await Promise.all([toB, backToA]), ['stale', 'same']);
+  assert.equal(user, 'cole@example.com', d.did.join(','));
+  assert.ok(!d.did.some(x => x.startsWith('swap:')), 'B never swapped in');
+  assert.match(app, /onSame: me => setUser\(me\.email/);
 });
 
 done('boot.mjs');

@@ -11,10 +11,10 @@ import { fileURLToPath } from 'node:url';
 import { ok, done, useFixtures, NL } from './_fixtures.mjs';
 import { setSession, session } from '../session.js';
 import { WRITES, setWriter } from '../write.js';
-import { setReader, read, isSample } from '../data.js';
+import { setReader, read, isSample, setUser } from '../data.js';
 import { APP_NAME, AI_NAME } from '../config.js';
 import { askBody, screenOf, answerOf, createThread, canApply, openHref, askIntent, historyOf, newRunId, threadKey, contextLine, suggestionsFor, chartLines, SENDS, MAX_THREAD, partialOf, pageTitle, NO_ANSWER, REFUSED_HINT } from '../pages/ask/model.js';
-import { threadOf, dropThreads } from '../pages/ask/panel.js';
+import { threadOf, dropThreads, forgetThreads } from '../pages/ask/panel.js';
 import { settingNow, saveSetting } from '../data.js';
 import { CK } from './_fixtures.mjs';
 import { send, askSend, askApply } from '../pages/ask/reads.js';
@@ -368,6 +368,28 @@ await ok('REVIEW 7: the page name comes from the route, not the tab title, so it
   assert.match(panel, /title: pageTitle\(route\)/);
   assert.doesNotMatch(panel, /document\.title/);
   assert.match(panel, /addEventListener\('lx:range', onRoute\)/);
+});
+
+await ok('a person swap (forgetThreads): an answer still on its way for the person before never saves under the new person', async () => {
+  await useFixtures();
+  setReader(async () => ({}));
+  let release;
+  setWriter(async () => new Promise(r => { release = () => r({ answer: 'for A' }); }));
+  setUser('a@example.com'); saveSetting(threadKey(NL), null);
+  const old = threadOf(NL);
+  const slow = old.t.ask('From A');
+  await new Promise(r => setTimeout(r, 5));
+  forgetThreads();                     // app.js keysWatcher forget(): B signed in in another tab
+  setUser('b@example.com'); saveSetting(threadKey(NL), null);
+  release(); await slow;
+  assert.equal(old.dead, true);
+  assert.deepEqual(settingNow(threadKey(NL), []), [], 'nothing of A under B');
+  assert.notEqual(threadOf(NL), old, 'B starts a new thread');
+  /* a live thread still saves */
+  setWriter(async () => ({ answer: 'for B' }));
+  await threadOf(NL).t.ask('From B');
+  assert.deepEqual(settingNow(threadKey(NL), []).map(a => a.q), ['From B']);
+  saveSetting(threadKey(NL), null); setUser(null); setWriter(null); setReader(null);
 });
 
 done('ask');
