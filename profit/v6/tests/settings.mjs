@@ -8,7 +8,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { useFixtures, ok, done, NL, CK } from './_fixtures.mjs';
 import { goalSheet, goalWrites, goalChanges, changeLines, handsOffState, handsOffBody, nextExpenses, connectionRows, shopifyState, perms, storeView, costSources, valueText,
-  badValue, amountOk, itemBody, RULE_KEYS, MAX_LINES } from '../pages/settings/model.js';
+  badValue, amountOk, itemBody, errText, goneError, RULE_KEYS, MAX_LINES } from '../pages/settings/model.js';
 import { HANDS_OFF_DEFAULT, brandOf } from '../session.js';
 import { rulesRead, brandsRead, accountsRead, connectionsRead, saveGoals, saveHandsOff, saveExpenses, saveStore, send } from '../pages/settings/reads.js';
 import { sampleWrite, resetSample } from '../pages/settings/sample.js';
@@ -262,6 +262,40 @@ await ok('costs: the amount is a number, "1e3" style text refused, a line alread
   assert.match(page, /past months too/, 'the Remove confirm says past months change');
   assert.match(page, /if \(bad\) \{ err\.textContent = bad; err\.hidden = false; \} else sh\.close\(\)/, 'the sheet closes only after the save lands');
   setWriter(null);
+});
+
+await ok('editing a line a teammate removed: refused before any write, said plainly (no ReferenceError)', async () => {
+  await fresh();
+  const x = { id: 999, name: 'Gone line' };
+  const edit = list => {
+    if (!list.some(y => String(y.id) === String(x.id))) throw goneError('This line was removed by someone else. Nothing was saved.');
+    return list;
+  };
+  await assert.rejects(saveExpenses(nl(), edit), e => e.gone === true && /removed by someone else/.test(e.message));
+  assert.deepEqual(sent, []);
+  /* the page builds the error from one module level helper, never a name local to another section */
+  const page = fs.readFileSync(path.join(DIR, 'index.js'), 'utf8');
+  assert.ok(!/const gone\b/.test(page), 'no section-local gone helper');
+  assert.equal((page.match(/throw goneError\(/g) || []).length, 2);
+  setWriter(null);
+});
+
+await ok('a measure change resets every platform goal, typed ones too (never saved in the new unit)', () => {
+  const page = fs.readFileSync(path.join(DIR, 'index.js'), 'utf8');
+  assert.match(page, /for \(const k of PLATFORM_KEYS\) \{ touched\.delete\(k\); after\[k\] = id === before\.goal_metric \? before\[k\] : null; \}/);
+  /* a Meta goal typed in ROAS, then the measure moved to cost per sale: the page sets it to null, so it is cleared */
+  const b = { goal_metric: 'roas', goal_meta: 2.2 };
+  assert.deepEqual(goalWrites(NL, b, { goal_metric: 'cpa', goal_meta: null }), [['rules.save', { act: NL, rules: { goal_metric: 'cpa', goal_meta: 0 } }]]);
+});
+
+await ok('a partial save stopped by a sign in or rights refusal keeps the names of what saved', () => {
+  const e401 = Object.assign(new ApiError('Unauthorized', 401), { saved: ['Goal ROAS'] });
+  assert.equal(errText(e401), 'Your sign in ran out. Sign in again, then save. Saved before it stopped: Goal ROAS. The rest was not saved.');
+  const e403 = Object.assign(new ApiError('owner only', 403), { saved: ['Goal ROAS', 'Goal cost per sale'] });
+  assert.match(errText(e403), /^This login is not allowed to change that\. Saved before it stopped: Goal ROAS, Goal cost per sale\./);
+  assert.equal(errText(new ApiError('x', 403)), 'This login is not allowed to change that.');
+  assert.equal(errText(new ApiError('Server busy Saved before it stopped: Goal ROAS.', 503)), 'Server busy Saved before it stopped: Goal ROAS.');
+  assert.equal(errText(null), 'No answer from the server.');
 });
 
 await ok('writes only through write.js, every name on the list, no network of its own', () => {

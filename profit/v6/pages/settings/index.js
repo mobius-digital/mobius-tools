@@ -20,7 +20,7 @@ import { isSample } from '../../data.js';
 import { setWriter } from '../../write.js';
 import { DEFAULT_TZ } from '../../window.js';
 import { SECTIONS, sectionOf, GOAL_METRICS, NAMES, PLATFORM_KEYS, goalSheet, goalChanges, changeLines, badChanges, valueText, isSet, handsOffState, costSources, lineText, HOW, howOf,
-  amountOk, connectionRows, STORE_MODES, storeView, perms, MAX_LINES } from './model.js';
+  amountOk, errText, goneError, connectionRows, STORE_MODES, storeView, perms, MAX_LINES } from './model.js';
 import { brandsRead, accountsRead, rulesRead, expensesRead, connectionsRead, storeRead, saveGoals, saveHandsOff, saveExpenses, saveStore } from './reads.js';
 import { sampleWrite } from './sample.js';
 import { CSS } from './styles.js';
@@ -35,7 +35,6 @@ function setParam(k, v) {
 }
 const SAMPLE_SAID = 'Sample world: saved in this tab only. Nothing was sent.';
 const said = j => (isSample() || (j && j.sample) ? SAMPLE_SAID : 'Saved.');
-const errText = e => (e && e.status === 403 ? 'This login is not allowed to change that.' : e && e.status === 401 ? 'Your sign in ran out. Sign in again, then save.' : (e && e.message) || 'No answer from the server.');
 const stamp = (iso, tz = DEFAULT_TZ) => { try { return new Date(iso).toLocaleString('en-US', { timeZone: tz, month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }); } catch { return ''; } };
 const logo = id => svgNode(sourceLogo(id, 18));
 
@@ -130,7 +129,8 @@ async function goalsSection(S) {
     ? segmented(GOAL_METRICS.map(m => ({ id: m.id, label: m.label })), after.goal_metric, id => {
       after.goal_metric = id;
       /* a platform goal is in the goal measure: one not typed again is cleared on a change (and back on undo) */
-      for (const k of PLATFORM_KEYS) if (!touched.has(k)) after[k] = id === before.goal_metric ? before[k] : null;
+      /* every platform goal, typed or not: one typed in the old unit is not saved as the new one */
+      for (const k of PLATFORM_KEYS) { touched.delete(k); after[k] = id === before.goal_metric ? before[k] : null; }
       paint(); drawPlatforms();
     }, { label: 'Goal measure' })
     : shown('goal_metric', after.goal_metric);
@@ -196,10 +196,9 @@ async function costsSection(S) {
       return 'Not saved: ' + errText(e);
     }
   };
-  const gone = msg => Object.assign(new Error(msg), { gone: true });
   const remove = async x => {
     if (!(await confirm({ title: 'Remove ' + x.name + '?', text: 'Removing a line takes it out of every month, past months too, so past profit changes. To stop counting it from now on, edit it and give it an end date instead.', yes: 'Remove', tone: 'bad' }))) return;
-    run(list => { if (!list.some(y => String(y.id) === String(x.id))) throw gone('Already removed.'); return list.filter(y => String(y.id) !== String(x.id)); }, 'Removed.');
+    run(list => { if (!list.some(y => String(y.id) === String(x.id))) throw goneError('Already removed.'); return list.filter(y => String(y.id) !== String(x.id)); }, 'Removed.');
   };
   const add = h('div', { class: 'st6-acts' }, P.save ? button('Add a cost', { kind: 'secondary', icon: 'plus', onClick: () => costSheet(null, run), disabled: items.length >= MAX_LINES, title: items.length >= MAX_LINES ? 'Up to ' + MAX_LINES + ' lines. Remove an old one first.' : null }) : null);
   return h('div', { class: 'st6-stack' },
@@ -238,7 +237,7 @@ function costSheet(x, run) {
     err.hidden = true; go.setAttribute('aria-busy', 'true');
     const bad = await run(list => {
       if (isNew) return [...list, line];
-      if (!list.some(y => String(y.id) === String(x.id))) throw gone('This line was removed by someone else. Nothing was saved.');
+      if (!list.some(y => String(y.id) === String(x.id))) throw goneError('This line was removed by someone else. Nothing was saved.');
       return list.map(y => (String(y.id) === String(x.id) ? { ...y, ...line, category_label: line.category } : y));
     }, isNew ? 'Added.' : 'Saved.', { inSheet: true });
     go.removeAttribute('aria-busy');

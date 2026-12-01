@@ -147,6 +147,18 @@ export function goalWrites(id, before, after) {
 /** The plain names one write saved: brand.save { id, target_roas } -> ['Goal ROAS']. */
 export const savedNames = (name, body) => Object.keys(name === 'rules.save' ? (body && body.rules) || {} : body || {}).filter(k => k in NAMES).map(k => NAMES[k]);
 
+/** The words a failed save shows. A sign in or rights refusal says so plainly and keeps the names of what saved
+    before it (a goal save that stopped part way). */
+export function errText(e) {
+  if (e && (e.status === 401 || e.status === 403)) {
+    const why = e.status === 403 ? 'This login is not allowed to change that.' : 'Your sign in ran out. Sign in again, then save.';
+    return e.saved && e.saved.length ? why + ' Saved before it stopped: ' + e.saved.join(', ') + '. The rest was not saved.' : why;
+  }
+  return (e && e.message) || 'No answer from the server.';
+}
+/** A cost change on a line that is no longer in the fresh list: refused before any write, said plainly. */
+export const goneError = msg => Object.assign(new Error(msg), { gone: true });
+
 /* ---------- hands off ---------- */
 const flagOf = v => (v === true || v === 1 || v === 'true' ? true : v === false || v === 0 || v === 'false' ? false : null);
 /** -> { on, saved }: saved false when the brand never saved it; then the server's own default list decides

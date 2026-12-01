@@ -815,4 +815,4 @@ Review fixes (Fable, 2026-12-01, PR 402):
 - Costs: the Remove confirm says past months change too; the sheet stays open until the save lands; the amount is
   sent as a number and "1e3" style text is refused; a line already gone toasts "Already removed."
 - Goal boxes: ROAS and times-the-goal boxes 0 to 20, whole days and results, text that is not a number refused.
-
+- Re-review: `goneError` and `errText` moved to `model.js`, so editing a line a teammate removed is refused instead of throwing a ReferenceError; a measure change resets every platform goal, typed ones too; a 401 or 403 part way keeps the names of what saved.
