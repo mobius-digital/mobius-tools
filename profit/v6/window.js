@@ -86,6 +86,17 @@ export function windowFor(brand, c = choice(), now = Date.now()) {
   return windowFor(brand, { ...DEFAULT }, now);
 }
 
+/** Meta's campaign, ad set and ad rows are read once a night, so a window of today alone has none yet (Cole, Dec 1:
+    "campaign list did not load" on Today and on Month to date on the 1st). The ad level reads (the Meta campaign list,
+    the ad list, What works) use the last closed day instead and say so. -> yesterday's Window, or win itself. */
+export function adRowsWindow(win) {
+  if (!win || win.days !== 1 || !win.partial) return win;
+  const y = addDays(win.to, -1);
+  const w = make('yesterday', y, y, win.tz, win.to);
+  w.forToday = true;
+  return w;
+}
+
 /** The second period for a Window: 'previous' (the same number of days ending the day before from; for today,
     the same hours yesterday) or 'year' (the same dates a year back). Always the same length. */
 export function compareWindow(win, kind) {

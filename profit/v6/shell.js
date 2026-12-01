@@ -19,6 +19,7 @@ import { attributionPicker } from './kit/table.js';
 import { relativeTime } from './fmt.js';
 import { numText } from './kit/number.js';
 import { THEMES, themePick, themeNow, setTheme, applyTheme, watchSystem } from './theme.js';
+import { areasFor } from './menu.js';
 
 const S = { el: null, session: null, menuFor: null, onNavigate: null, onSignOut: null, route: null, ctlIds: [], head: {} };
 const PLATFORMS = ['meta', 'google', 'tiktok', 'amazon'];
@@ -34,9 +35,20 @@ const parse = route => {
   return { view, brand, line, tab };
 };
 const hrefOf = (view, brand, line, tab) => `#/${view}/${brand || 'all'}/${line}${tab ? '/' + tab : ''}`;
-const lineHref = (r, l, tab) => (l.view === 'agency' ? hrefOf('agency', 'all', l.id, tab) : hrefOf(r.view === 'agency' ? 'brand' : r.view, r.brand, l.id, tab));
+const lineHref = (r, l, tab) => (l.view === 'agency' ? hrefOf('agency', 'all', l.id, tab) : hrefOf(r.view === 'agency' ? 'brand' : r.view, r.view === 'agency' && l.brandSlug ? l.brandSlug : r.brand, l.id, tab));
 const groupsOf = (r, ss) => (S.menuFor ? S.menuFor(r.view, ss.role, { brand: ss.brand || null }) || [] : []);
-const areaLines = (r, ss) => { const g = groupsOf(r, ss).find(x => !x.group); return g ? g.lines : []; };
+/* the brand opened last: the agency view keeps that brand's lines in the rail (menu.js areasFor) */
+const lastBrand = ss => {
+  if (ss.brand && ss.brand.slug) S.lastBrand = ss.brand.slug;
+  if (!S.lastBrand) { try { const m = /^#\/brand\/([^/?]+)/.exec(localStorage.getItem(LS6.last) || ''); if (m) S.lastBrand = decodeURIComponent(m[1]); } catch {} }
+  return S.lastBrand || null;
+};
+const areaLines = (r, ss) => {
+  if (!S.menuFor) return [];
+  const a = areasFor(r.view, ss.role, { brand: ss.brand || null, brands: ss.brands || [], last: lastBrand(ss) });
+  const slug = a.brand ? a.brand.slug : null;
+  return a.lines.map(l => ({ ...l, brandSlug: slug }));
+};
 const agencyLines = (r, ss) => { const g = groupsOf(r, ss).find(x => x.group === 'Agency'); return g ? g.lines : []; };
 const previewLines = (r, ss) => { const g = groupsOf(r, ss).find(x => x.group === 'Preview'); return g ? g.lines : []; };
 

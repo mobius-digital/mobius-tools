@@ -22,12 +22,15 @@ self.addEventListener('activate', e => {
 const sameOrigin = u => u.origin === self.location.origin;
 const isAsset = u => sameOrigin(u) && !u.pathname.startsWith('/profit/v5/') && !u.pathname.startsWith('/profit/v6/') && /\.(js|css|png|svg|webp|jpg|ico|woff2?|webmanifest|gif)$/i.test(u.pathname);
 const isFont = u => u.origin === 'https://fonts.googleapis.com' || u.origin === 'https://fonts.gstatic.com';
+/* v5 and v6 are their own apps under this scope: their pages go straight to the network, so an offline v6 address never
+   gets the old app's cached index.html (whose relative scripts 404 under /profit/v6/). */
+const ownApp = u => u.pathname.startsWith('/profit/v5/') || u.pathname.startsWith('/profit/v6/');
 
 self.addEventListener('fetch', e => {
   const req = e.request;
   if (req.method !== 'GET') return;
   const u = new URL(req.url);
-  if (req.mode === 'navigate' && sameOrigin(u) && u.pathname.startsWith('/profit/')) {
+  if (req.mode === 'navigate' && sameOrigin(u) && u.pathname.startsWith('/profit/') && !ownApp(u)) {
     e.respondWith((async () => {
       try {
         const res = await fetch(req);

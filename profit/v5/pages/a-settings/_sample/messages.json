@@ -16,9 +16,9 @@
   "parked"
  ],
  "counts": {
-  "total": 101,
-  "notOnRenderer": 70,
-  "keep": 55,
+  "total": 103,
+  "notOnRenderer": 71,
+  "keep": 57,
   "move": 25,
   "off after Dec 2": 20,
   "parked": 1
@@ -34,8 +34,8 @@
    "kind": "client_daily",
    "status": "keep",
    "audit": "a17",
-   "onRenderer": false,
-   "when": "Each morning for yesterday, when Cole taps Send (or auto post is on). A missed day of the last two gets its own post; the full numbers go in the thread.",
+   "onRenderer": true,
+   "when": "Each morning for yesterday, when Cole taps Send (or auto post is on). A missed day of the last two gets its own post; ad spend by channel goes in the thread. A draft the team edited goes out as their text.",
    "why": "The client sees yesterday and the month so far against the goal without opening anything.",
    "where": [
     "worker.js:sendBrief",
@@ -45,20 +45,20 @@
    "fromLabel": "Pat",
    "kindLabel": "Client daily",
    "example": {
-    "text": "Northlake Golf · Wed Nov 25. On goal. Next: Black Friday ads go live tonight at 6pm.",
+    "text": "Northlake Golf · Wed, Nov 25. Ahead of goal: $3,240 in sales against $3,000. Next: Black Friday ads go live tonight at 6pm.",
     "blocks": [
      {
       "type": "header",
       "text": {
        "type": "plain_text",
-       "text": "Northlake Golf · Wed Nov 25"
+       "text": "Northlake Golf · Wed, Nov 25"
       }
      },
      {
       "type": "section",
       "text": {
        "type": "mrkdwn",
-       "text": "On goal. Next: Black Friday ads go live tonight at 6pm."
+       "text": "Ahead of goal: $3,240 in sales against $3,000. Next: Black Friday ads go live tonight at 6pm."
       }
      },
      {
@@ -66,11 +66,11 @@
       "fields": [
        {
         "type": "mrkdwn",
-        "text": "*Yesterday*\n$3,240 sales · 2.70x MER · goal $3,000"
+        "text": "*Yesterday*\nSales: *$3,240*\nGoal: *$3,000*\nAd spend: *$1,200*\nMER: *2.70x*\naMER: *1.35x*"
        },
        {
         "type": "mrkdwn",
-        "text": "*November so far*\n$61.2K of $75K goal · 2.55x MER"
+        "text": "*November so far*\nSales: *$61.2K*\nGoal: *$75K*\nAd spend: *$24K*\nMER: *2.55x*\naMER: *1.25x*"
        }
       ]
      },
@@ -79,7 +79,7 @@
       "elements": [
        {
         "type": "mrkdwn",
-        "text": "Triple Whale · 2:10pm CT · more in the thread"
+        "text": "Triple Whale · 2:10pm CT · aMER = new customer MER · ad spend by channel in the thread"
        }
       ]
      }
@@ -526,7 +526,7 @@
    "when": "When a client call is finished and the recap is ticked to post.",
    "why": "Everyone leaves the call with the same list of decisions and asks.",
    "where": [
-    "callscreen.js:finishCall"
+    "callscreen.js:finishTyped"
    ],
    "from": "cole",
    "fromLabel": "Pat",
@@ -3114,7 +3114,7 @@
     "standing.js:offerClientUpdate",
     "standing.js:postBatch",
     "standing.js:threadPreview",
-    "standing.js:saveBatch"
+    "standing.js:showBatch"
    ],
    "from": "locus",
    "fromLabel": "Locus",
@@ -4234,6 +4234,109 @@
        {
         "type": "mrkdwn",
         "text": "Triple Whale · 2:10pm CT"
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "id": "cole_morning",
+   "group": "Team day (plans, check-ins, tasks, meetings)",
+   "name": "Cole's morning DM",
+   "channel": "Slack DM",
+   "who": "Cole",
+   "kind": "team_notice",
+   "status": "keep",
+   "onRenderer": false,
+   "when": "Every day at 5am Central; also when Cole taps Send now on the owner route.",
+   "why": "Since the Black Friday check-ins ended, this is Cole's one look at yesterday vs plan for every brand.",
+   "where": [
+    "colemorning.js:coleMorningTick",
+    "colemorning.js:handleColeMorning@/api/cole-morning/send"
+   ],
+   "from": "locus",
+   "fromLabel": "Locus",
+   "kindLabel": "Team notices",
+   "example": {
+    "text": "Yesterday: $24,800 online, 2.40x MER. 2 of 6 brands behind plan.",
+    "blocks": [
+     {
+      "type": "header",
+      "text": {
+       "type": "plain_text",
+       "text": "Yesterday: $24,800 online, 2.40x MER"
+      }
+     },
+     {
+      "type": "section",
+      "text": {
+       "type": "mrkdwn",
+       "text": "2 of 6 brands behind plan."
+      }
+     },
+     {
+      "type": "section",
+      "text": {
+       "type": "mrkdwn",
+       "text": "• Northlake Golf: $3,240 online, 2.70x, on track\n• Pine Ridge Apparel: $1,100 online, 1.90x, behind by $2,400"
+      }
+     },
+     {
+      "type": "context",
+      "elements": [
+       {
+        "type": "mrkdwn",
+        "text": "Shopify · 2:10pm CT"
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "id": "notes_night",
+   "group": "Team day (plans, check-ins, tasks, meetings)",
+   "name": "Tonight's notes list",
+   "channel": "Slack DM",
+   "who": "Cole",
+   "kind": null,
+   "fixedFrom": "locus",
+   "fromNote": "Always Locus notes",
+   "status": "keep",
+   "onRenderer": false,
+   "when": "Once a night at 9pm Central when notes came in that day; sent again once if Slack was down.",
+   "why": "Every note the team sent during the day lands in one grouped list for the night fix run.",
+   "where": [
+    "notes.js:buildNight",
+    "notes.js:notesNightTick"
+   ],
+   "from": "locus",
+   "fromLabel": "Locus",
+   "kindLabel": null,
+   "example": {
+    "text": "Notes tonight: 3",
+    "blocks": [
+     {
+      "type": "header",
+      "text": {
+       "type": "plain_text",
+       "text": "Notes tonight: 3"
+      }
+     },
+     {
+      "type": "section",
+      "text": {
+       "type": "mrkdwn",
+       "text": "• Home: the spend tile reads $0 on Mondays\n• Reports: the week compare is off by a day\n• Settings: the cost sheet will not save"
+      }
+     },
+     {
+      "type": "context",
+      "elements": [
+       {
+        "type": "mrkdwn",
+        "text": "2:10pm CT"
        }
       ]
      }
