@@ -39,9 +39,10 @@ jobs:
           HTML
           touch /tmp/site/.nojekyll
 
-      # v6 has no bundler: give every module a content stamp (?v=) through an import map, so a deploy never mixes old
-      # and new modules in one browser (profit/v6/tools/stamp.mjs says how). Fails the publish if a page cannot be
-      # stamped.
+      # v6 has no bundler: give every module a content stamp (?v=) through an import map, so a fresh load never mixes
+      # old and new modules (profit/v6/tools/stamp.mjs says how). Fails the publish if a page cannot be stamped or a
+      # module imports a file that is not in the tree. GitHub Pages only: the Cloudflare build (build-site.sh)
+      # versions v6 by path instead, so drop this step once the move to Cloudflare is done.
       - name: Stamp the v6 modules
         run: node /tmp/site/profit/v6/tools/stamp.mjs /tmp/site/profit/v6
 

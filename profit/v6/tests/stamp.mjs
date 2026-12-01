@@ -77,5 +77,12 @@ await ok('a changed file gets a new address, an unchanged one keeps its own', ()
   assert.equal(map1['./data.js'], `./data.js?v=${map2.get('./data.js')}`);
 });
 
+await ok('a module that imports a file missing from the copy stops the stamp (a page the build left out)', () => {
+  const gone = path.join(COPY, 'pages', 'notes', 'sheet.js'), kept = fs.readFileSync(gone);
+  fs.rmSync(gone);
+  try { assert.throws(() => modulesOf(COPY), /imports .*sheet\.js, which is not in the copy/); }
+  finally { fs.writeFileSync(gone, kept); }
+});
+
 fs.rmSync(TMP, { recursive: true, force: true });
 done('stamp');

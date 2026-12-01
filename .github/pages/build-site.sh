@@ -36,7 +36,10 @@ FOLDERS=(
 KEEP_EXT='html|css|js|json|svg|png|jpg|jpeg|webp|gif|ico|woff|woff2|webmanifest|mp4|webm|pdf|txt|xml'
 
 # 3. Never, wherever they sit.
-SKIP_DIRS='worker|engine|hub|slack|db|scripts|source|plans|client-reports|docs|memory|notes|tests?|__tests__|migrations|__pycache__|node_modules'
+SKIP_DIRS='worker|engine|hub|slack|db|scripts|source|plans|client-reports|docs|memory|tests?|__tests__|migrations|__pycache__|node_modules'
+# A notes folder is working notes, except v6's Notes page (profit/v6/pages/notes), which is app code: before
+# 2026-12-01 "notes" sat in SKIP_DIRS and the build shipped v6 with no Notes page and no Note button.
+skip_notes() { grep -zvP '^(?!profit/v6/pages/notes/)(.*/)?notes/'; }
 SKIP_FILES='\.src\.js$|(^|/)package[^/]*\.json$|(^|/)tsconfig[^/]*\.json$|(^|/)wrangler[^/]*$|(^|/)CLAUDE[^/]*$|(^|/)\.[^/]+$|\.test\.js$|\.spec\.js$'
 
 rm -rf "$OUT"
@@ -51,14 +54,11 @@ done
 git ls-files -z -- "${FOLDERS[@]}" \
   | grep -ziE "\.($KEEP_EXT)\$" \
   | grep -zvE "(^|/)($SKIP_DIRS)/" \
+  | skip_notes \
   | grep -zvE "$SKIP_FILES" \
   | xargs -0 cp --parents -t "$OUT"
 
 cp "$HERE/_headers" "$OUT/_headers"
-
-# v6 has no bundler: every module gets a content stamp (?v=) through an import map, so a deploy never mixes old and new
-# modules in one browser (profit/v6/tools/stamp.mjs says how). The tool itself stays out of the build.
-node "$ROOT/profit/v6/tools/stamp.mjs" "$OUT/profit/v6"
 
 if [ "$SITE" = "locus" ]; then
   # Same four lines publish-locus.yml writes today: the Locus address opens Locus.
@@ -79,7 +79,7 @@ bad=$(find "$OUT" -type f \( \
     -o -name 'CLAUDE*' -o -name 'wrangler*' -o -name 'CNAME' \) | head -20)
 if [ -n "$bad" ]; then echo "Blocked files:" >&2; echo "$bad" >&2; exit 1; fi
 
-for must in index.html 404.html profit/index.html profit/r.html angles/app.js _headers; do
+for must in index.html 404.html profit/index.html profit/r.html angles/app.js profit/v6/pages/notes/sheet.js _headers; do
   [ -f "$OUT/$must" ] || { echo "Missing from the build: $must" >&2; exit 1; }
 done
 

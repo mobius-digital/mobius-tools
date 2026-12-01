@@ -1,4 +1,6 @@
-/* Stamps a published copy of v6 so a deploy never mixes old and new modules.
+/* Stamps a published copy of v6 so a fresh page load never mixes old and new modules. (A tab left open across a deploy
+ * keeps its old map, and a page it opens later gets the new file at the old stamp, the same as before this tool. The
+ * reload on a new build in PR 443 closes that.)
  *
  *   node profit/v6/tools/stamp.mjs <folder>        <folder> = the v6 folder of the copy being published
  *
@@ -10,8 +12,10 @@
  *   - the entry script, the modulepreload links and the stylesheets in those two pages get the same stamp.
  * A changed file gets a new address (never a kept old copy); an unchanged file keeps its address and its cache.
  * The repo copy is never stamped: local runs and the tools.* site (served straight from the branch) work as before.
- * Runs in the two publish steps under .github (the Pages workflow and pages/build-site.sh). Fails (exit 1) if a page
- * has no module to stamp or was stamped already, so a changed page head cannot silently ship unstamped. */
+ * Runs only in the GitHub Pages publish workflow under .github. The Cloudflare build (.github/pages/build-site.sh)
+ * versions v6 by path instead (/_v/<build>/, PR 443), so the two schemes never stack; once the move to Cloudflare is
+ * done this tool and its workflow step can go. Fails (exit 1) if a page has no module to stamp, was stamped already,
+ * or a module imports a file that is not in the copy, so a broken build cannot ship stamped. */
 import { readFileSync, writeFileSync, readdirSync, statSync, existsSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { join, relative, resolve, dirname, sep } from 'node:path';
@@ -47,7 +51,9 @@ export function modulesOf(dir) {
     const file = queue.pop();
     for (const spec of specifiersIn(readFileSync(file, 'utf8'))) {
       const target = resolve(dirname(file), spec.split('?')[0]);
-      if (files.has(target) || !existsSync(target)) continue;
+      if (files.has(target)) continue;
+      /* An import of a file that is not in the copy is a hole in the build (a page module the publish left out): stop. */
+      if (!existsSync(target)) throw new Error(`${posix(relative(root, file))} imports ${spec}, which is not in the copy`);
       files.add(target); queue.push(target);
     }
   }
