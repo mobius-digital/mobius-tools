@@ -9,7 +9,7 @@
 
 import { isSample } from '../../data.js';
 import { load, enc } from '../../reads.js';
-import { storeSales, adSpend, storeMer, storeRead, paceFrom, planHistoryFrom, profitStatementFrom, profitByDayFrom, breakEvenMerFrom, firstOrderProfitFrom, eventResults, breakEven } from '../../metrics.js';
+import { storeSales, adSpend, storeMer, storeRead, paceFrom, planHistoryFrom, profitStatementFrom, profitByDayFrom, breakEvenMerFrom, firstOrderProfitFrom, eventResults, breakEven, dayFiguresFrom } from '../../metrics.js';
 import { windowFor, compareWindow, localDate, addDays } from '../../window.js';
 import { monthPlan } from '../../kit/monthpace.js';
 import { changesFor } from '../changes/reads.js';
@@ -137,9 +137,9 @@ export async function loadCalendar(brand, month, { client = false, now = Date.no
     changesByDay, changesState: ch ? ch.state : null, offers: past.map((e, i) => ({ event: e, result: results[i] })) };
 }
 /** One day for the day sheet: store sales, ad spend and Store MER (a closed day or today so far). */
-export async function dayNumbers(brand, date, { now = Date.now() } = {}) {
+export async function dayNumbers(brand, date, { now = Date.now(), onScreen = null } = {}) {
   const win = windowFor(brand, { preset: 'custom', from: date, to: date }, now);
   const O = { compare: 'none', goal: false, breakdown: false, series: false };
   const [sales, spend, mer] = await Promise.all([storeSales(brand, win, O), adSpend(brand, win, O), storeMer(brand, win, O)]);
-  return { win, sales, spend, mer };
+  return { win, ...dayFiguresFrom({ sales, spend, mer }, onScreen) };
 }

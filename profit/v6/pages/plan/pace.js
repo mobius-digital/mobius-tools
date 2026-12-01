@@ -114,7 +114,7 @@ function platformBlock(d) {
 
 function historyBlock(d) {
   const H = d.history;
-  if (!H.rows.length) return block({ title: 'Past months', range: 'Last 8 months', source: 'Month plan', brand: d.brand.name }, h('p', { class: 'pl-fn' }, H.stateNote || 'No past months read yet'));
+  if (!H.rows.length) return block({ title: 'Past months', range: 'Past months', source: 'Month plan', brand: d.brand.name }, h('p', { class: 'pl-fn' }, H.stateNote || 'No past months read yet'));
   const cols = [
     { id: 'name', label: 'Month', format: 'text' },
     { id: 'sales', label: 'Store sales', format: 'money' },
@@ -125,7 +125,7 @@ function historyBlock(d) {
   const rows = H.rows.map(r => ({ id: r.month, name: monthName(r.month) + ' ' + r.month.slice(0, 4), sales: r.sales, spend: r.spend, mer: r.mer, month: r.month }));
   const t = dataTable({ id: 'plan.pace.history', label: 'Past months', columns: cols, rows, views: false, chooser: false, currency: d.brand.currency,
     onRow: r => { if (r.month >= lo) { setParams({ m: r.month }); refresh(); } } });
-  return block({ title: 'Past months', range: 'Last 8 months · open a month to see its pace', source: H.source.name, brand: d.brand.name, flush: true }, t.el);
+  return block({ title: 'Past months', range: `Last ${H.rows.length} ${H.rows.length === 1 ? 'month' : 'months'} · open a month to see its pace`, source: H.source.name, brand: d.brand.name, flush: true }, t.el);
 }
 
 function render(el, ctx, d) {

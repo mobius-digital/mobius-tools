@@ -53,9 +53,7 @@ function openDay(d, date, client) {
   OPEN_SHEET = sheet({ title: dayName(date) + ', ' + date.slice(0, 4), sub: d.brand.name, body });
   /* a closed day already on screen: its store sales are the cell's own figure (one source, the month read) */
   const onScreen = date < d.today && d.salesByDay.has(date) ? d.salesByDay.get(date) : null;
-  if (date <= d.today) dayNumbers(d.brand, date).then(n => onScreen == null ? n : { ...n, sales: { ...n.sales, value: onScreen, state: 'ok' },
-    mer: n.spend && n.spend.value > 0 ? { ...n.mer, value: Math.round(onScreen / n.spend.value * 100) / 100, state: 'ok' } : n.mer })
-    .then(n => swap(figs, ...[['Store sales', n.sales], ['Ad spend', n.spend], ['Store MER', n.mer]].map(([l, m]) => h('div', null, h('small', null, l), h('b', null, fig(m, cur))))))
+  if (date <= d.today) dayNumbers(d.brand, date, { onScreen }).then(n => swap(figs, ...[['Store sales', n.sales], ['Ad spend', n.spend], ['Store MER', n.mer]].map(([l, m]) => h('div', null, h('small', null, l), h('b', null, fig(m, cur))))))
     .catch(() => swap(figs, h('p', { class: 'pl-fn' }, 'The day did not load.')));
 }
 

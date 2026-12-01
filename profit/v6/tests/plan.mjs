@@ -6,7 +6,7 @@ import { ok, done, useFixtures, NL, CK, NOW } from './_fixtures.mjs';
 import { setReader, fixtureFor, fixture, shapeSample, resetCache } from '../data.js';
 import { session } from '../session.js';
 import { windowFor } from '../window.js';
-import { storeSales, adSpend, storeMer, monthPace, paceFrom, profitStatementFrom, profitByDayFrom, breakEvenMerFrom, firstOrderProfitFrom, planHistoryFrom } from '../metrics.js';
+import { storeSales, adSpend, storeMer, monthPace, paceFrom, profitStatementFrom, profitByDayFrom, breakEvenMerFrom, firstOrderProfitFrom, planHistoryFrom, dayFiguresFrom } from '../metrics.js';
 import { withSampleCosts, samplePlanAnswer, sampleForecast, sampleSeason, sampleCustomers, sampleCostHealth } from '../pages/plan/sample.js';
 import { loadPace, loadProfit } from '../pages/plan/reads.js';
 
@@ -52,6 +52,13 @@ await ok('paceFrom: planned false is no goal even when a goal was handed back; n
   /* a sales goal with no ad budget: the forecast is the pace, so it never says "If the rest of the budget is spent" */
   const Q = paceFrom({ sales, plan: { sales: 380000, spend: null }, forecast: { projected: 401000, at_current_pace: { sales: 401000 } }, planned: true, day, current: true }, { brand: b, win });
   assert.equal(Q.projection.kind, 'pace'); assert.equal(Q.projection.label, 'At this pace');
+});
+await ok('dayFiguresFrom: the cell store sales win; Store MER from them and the day spend', () => {
+  const n = { sales: { value: 10200, state: 'ok' }, spend: { value: 4000, state: 'ok' }, mer: { value: 2.55, format: 'ratio', state: 'ok' } };
+  const F = dayFiguresFrom(n, 18400);
+  assert.equal(F.sales.value, 18400); assert.equal(F.mer.value, 4.6); assert.equal(F.mer.format, 'ratio');
+  assert.equal(dayFiguresFrom(n, null), n);
+  assert.equal(dayFiguresFrom({ ...n, spend: { value: 0 } }, 100).mer.value, 2.55, 'no spend keeps the read MER');
 });
 await ok('planHistoryFrom: Store MER is sum over sum, newest first; the month on screen, later months and empty months are dropped; no profit', () => {
   const A = samplePlanAnswer(NL, '2026-12');

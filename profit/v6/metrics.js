@@ -1358,6 +1358,17 @@ export function paceFrom(i = {}, ctx = {}) {
   };
 }
 
+/** dayFiguresFrom({ sales, spend, mer }, onScreen): one day's figures for the calendar day sheet (pure). When the day's
+    store sales are already on screen (the month read's cell), that figure wins and Store MER is worked from it and the
+    day's ad spend, so the sheet and the cell agree. -> { sales, spend, mer } (the metric objects, values replaced) */
+export function dayFiguresFrom(n, onScreen = null) {
+  if (!n || !okNum(onScreen)) return n;
+  const spend = n.spend && okNum(n.spend.value) ? +n.spend.value : null;
+  const mer = div(+onScreen, spend);
+  return { ...n, sales: { ...(n.sales || {}), value: +onScreen, state: 'ok' },
+    mer: mer != null ? { ...(n.mer || {}), value: r2(mer), state: 'ok' } : n.mer };
+}
+
 /** planHistoryFrom(planAnswer, ctx): the past months from /api/plan history, newest first, Store MER sum over sum.
     ctx.month ('YYYY-MM', the month on screen): only months before it count. The live history is 8 months ENDING at the
     current month and an empty month comes as { month, empty: true }: both are dropped. No profit column: the plan's
