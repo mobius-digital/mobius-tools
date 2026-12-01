@@ -5,7 +5,8 @@
      Costs                where each cost comes from, and the fixed cost lines (add, edit, remove; the list is read
                           fresh right before each save)
      Connections          one row per source, Shopify from /api/connections with its missing scopes named
-     Store source         the mode and its label; the owner changes it, the team reads it
+     Store source         the mode and its label; the owner changes it, the team reads it. Under it the attribution
+                          source (Triple Whale or our own tracking, own tracking PR 4), the same way
      Hands off            the brand's flag and one switch, the owner only
    A client and See as client read the page and save nothing. Every write is a name in write.js (reads.js send). */
 
@@ -19,9 +20,10 @@ import { session } from '../../session.js';
 import { isSample } from '../../data.js';
 import { setWriter } from '../../write.js';
 import { DEFAULT_TZ } from '../../window.js';
+import { APP_NAME } from '../../config.js';
 import { SECTIONS, sectionOf, GOAL_METRICS, NAMES, PLATFORM_KEYS, goalSheet, goalChanges, changeLines, badChanges, valueText, isSet, handsOffState, costSources, lineText, HOW, howOf,
-  amountOk, errText, goneError, connectionRows, STORE_MODES, storeView, perms, MAX_LINES } from './model.js';
-import { brandsRead, accountsRead, rulesRead, expensesRead, connectionsRead, storeRead, saveGoals, saveHandsOff, saveExpenses, saveStore } from './reads.js';
+  amountOk, errText, goneError, connectionRows, STORE_MODES, storeView, ATTR_MODES, attrView, attrVisible, perms, MAX_LINES } from './model.js';
+import { brandsRead, accountsRead, rulesRead, expensesRead, connectionsRead, storeRead, attrRead, saveGoals, saveHandsOff, saveExpenses, saveStore, saveAttr } from './reads.js';
 import { sampleWrite } from './sample.js';
 import { CSS } from './styles.js';
 
@@ -290,7 +292,32 @@ async function storeSection(S) {
     h('div', { class: 'st6-rows' },
       row('Mode', (STORE_MODES.find(m => m.id === v.mode) || {}).hint, control),
       row('Reading now', 'What the last 30 days were read from.', h('b', null, v.label || 'Not read yet'))),
-    P.owner ? fail : h('p', { class: 'st6-ro' }, ic('lock'), 'Only the owner changes the store source.')));
+    P.owner ? fail : h('p', { class: 'st6-ro' }, ic('lock'), 'Only the owner changes the store source.')), attrVisible(S.P) ? await attrBlock(S) : null);
+}
+
+/* The attribution source: where Sales, ROAS and CPA are credited from when a page names no model. */
+async function attrBlock(S) {
+  const { brand, P } = S;
+  const r = await attrRead(brand.id);
+  if (!r.data) return empty({ title: 'The attribution source did not load', text: errText(r.error), icon: 'alert' });
+  const v = attrView(r.data);
+  const fail = failLine();
+  const control = P.owner
+    ? segmented(ATTR_MODES.map(m => ({ id: m.id, label: m.label })), v.mode, async id => {
+      if (id === v.mode) return;
+      const m = ATTR_MODES.find(x => x.id === id);
+      const ok = await confirm({ title: 'Credit sales with ' + m.label + '?', text: 'Was ' + v.modeLabel + '. ' + m.hint + ' Spend never changes.', yes: 'Change it' });
+      if (!ok) { control.set(v.mode); return; }
+      try { const j = await saveAttr(brand, id); toast(said(j)); if (S.alive()) S.redraw(); }
+      catch (e) { control.set(v.mode); showFail(fail, e); }
+    }, { label: 'Attribution source' })
+    : h('b', null, v.modeLabel);
+  const seen = v.share == null ? 'No joined orders yet' : Math.round(v.share * 100) + '% of ' + v.orders + ' orders have a touch';
+  return block({ title: 'Attribution source', range: 'Where Sales, ROAS and CPA are credited from', share: false },
+    h('div', { class: 'st6-rows' },
+      row('Mode', (ATTR_MODES.find(m => m.id === v.mode) || {}).hint, control),
+      row(APP_NAME + ' tracking', v.from ? 'Rows since ' + v.from + '. Last 14 days.' : 'No rows from our own tracking yet.', h('b', null, seen))),
+    P.owner ? fail : h('p', { class: 'st6-ro' }, ic('lock'), 'Only the owner changes the attribution source.'));
 }
 
 /* ---------- 5. hands off ---------- */

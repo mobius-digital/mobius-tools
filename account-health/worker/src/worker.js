@@ -6,6 +6,7 @@ import { remoteRefresh as shopRemote } from './shopifywrite.js';
 import { shopToken } from '../../../profit/worker/src/shoptoken.js';
 import { shopDailyTick } from '../../../profit/worker/src/shopsync.js';
 import { shopJourneyTick } from '../../../profit/worker/src/shopjourney.js';
+import { TW_ATTR_DELETE, TW_TOUCH_DELETE, TW_TOUCH_MIN, NOT_LC } from './twattrsql.js';
 import { storeSwitch, storeTag, STORE_SCOPE_LABEL, storeDaily } from '../../../profit/worker/src/storesource.js';
 /* Reports: brand setting reportScope:<brand> = 'all' keeps every channel in the store numbers (default: online store). */
 const reportScopeKey = act => `reportScope:${act}`;
@@ -1706,7 +1707,7 @@ async function backfillTwTouches(env, acct, slices = 1) {
   const doneKey = `twTouchDone:${acct.act_id}`, curKey = `twTouchCursor:${acct.act_id}`;
   if (await getSetting(env, doneKey)) return { name: acct.name, done: true };
   const today = localDate(acct.tz), floor = addDays(today, -TW_ORDERS_HISTORY_DAYS);
-  const have = await env.DB.prepare(`SELECT MIN(date) d FROM tw_order_touch WHERE act_id = ?1`).bind(acct.act_id).first().catch(() => null);
+  const have = await env.DB.prepare(TW_TOUCH_MIN).bind(acct.act_id).first().catch(() => null);
   let cursor = await getSetting(env, curKey) || have?.d || addDays(today, -7);
   const out = { name: acct.name, slices: [] };
   for (let i = 0; i < slices; i++) {
@@ -1805,7 +1806,8 @@ async function syncTwAttribution(env, acct, days = 7, range = null, opts = {}) {
      journeys resolve, so an order that moved from one ad to another must not
      leave its old credit behind. Deleting the window first makes the sync
      idempotent - re-running it can only ever converge. */
-  await env.DB.prepare(`DELETE FROM tw_ad_attr WHERE act_id = ?1 AND date >= ?2 AND date <= ?3`)
+  /* Locus's own lc: model rows share this table: the delete keeps them (twattrsql.js, own tracking PR 4). */
+  await env.DB.prepare(TW_ATTR_DELETE)
     .bind(acct.act_id, start, end).run();
 
   const rows = [...agg.entries()];
@@ -1839,7 +1841,7 @@ async function storeTouches(env, acct, start, end, list) {
     await env.DB.prepare(`CREATE INDEX IF NOT EXISTS tw_order_touch_ad ON tw_order_touch (act_id, ad_id, model, date)`).run().catch(() => {});
     touchTabled = true;
   }
-  await env.DB.prepare(`DELETE FROM tw_order_touch WHERE act_id = ?1 AND date >= ?2 AND date <= ?3`).bind(acct.act_id, start, end).run();
+  await env.DB.prepare(TW_TOUCH_DELETE).bind(acct.act_id, start, end).run();
   const seen = new Set(); const rows = list.filter(r => { const k = `${r[0]}|${r[2]}|${r[4]}`; if (seen.has(k)) return false; seen.add(k); return true; });
   for (let i = 0; i < rows.length; i += 12) {
     const chunk = rows.slice(i, i + 12);
@@ -5217,7 +5219,7 @@ async function reportData(env, acct, period, start, end) {
       const { results: chRows } = await env.DB.prepare(
         `SELECT model, platform, SUM(revenue) AS rev, SUM(orders) AS ord
            FROM tw_ad_attr
-          WHERE act_id = ?1 AND date >= ?2 AND date <= ?3 AND platform IS NOT NULL
+          WHERE act_id = ?1 AND date >= ?2 AND date <= ?3 AND platform IS NOT NULL AND ${NOT_LC}
           GROUP BY model, platform`,
       ).bind(acct.act_id, start, end).all();
       for (const r of chRows) {
@@ -5230,7 +5232,7 @@ async function reportData(env, acct, period, start, end) {
         const { results: adAttr } = await env.DB.prepare(
           `SELECT model, ad_id, SUM(revenue) AS rev, SUM(orders) AS ord
              FROM tw_ad_attr
-            WHERE act_id = ?1 AND date >= ?2 AND date <= ?3 AND ad_id IN (${ph})
+            WHERE act_id = ?1 AND date >= ?2 AND date <= ?3 AND ad_id IN (${ph}) AND ${NOT_LC}
             GROUP BY model, ad_id`,
         ).bind(acct.act_id, start, end, ...shownIds).all();
         for (const r of adAttr) (byAd[r.model] ??= {})[r.ad_id] = { revenue: r.rev, orders: r.ord };

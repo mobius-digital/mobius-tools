@@ -65,4 +65,7 @@ export const queries = {
           WHERE {{brands:b.act_id}} AND b.act_id IN (:acts) LIMIT 1` },
   adsetNames: { scope: 'brands',
     sql: `SELECT adset_id, name FROM meta_adsets WHERE act_id IN ${META_ACCOUNTS}` },
+  /* The brand's attribution source (own tracking PR 4, profit/worker/src/attrsource.js): only the model label moves. */
+  attrSource: { scope: 'brand',
+    sql: `SELECT value FROM settings WHERE key = 'attrSource:' || {{brand_id}}` },
 };

@@ -9,9 +9,9 @@ import { metaMetrics, objKind } from './metamath.js';
 import { lookAlikeGroups } from './alike.js';
 import { fatigueOf, weeksOf, weeksStart, rollBy } from './creativeroll.js';
 import { adGoals } from './goals.js';
+import { sideModels } from '../platform/attrsource.js';
 
 const MAX_ADS = 400;
-const FIRST_CLICK = 'fullFirstClick', LAST_CLICK = 'lastPlatformClick';
 const firstDay = r => r.first_spend_date || (r.created_time || '').slice(0, 10) || null;
 
 /* The format is the last part of an ad name after a bar. The batch is the number the name starts with. */
@@ -32,8 +32,9 @@ async function readCredit(ctx, act, w, model) {
   const byAd = creditMaps(rows).byAd;
   const orderAt = {};
   for (const r of rows) orderAt[`${r.ad_id}|${r.date}`] = r.ord;
-  return { byAd, orderAt, first: model === FIRST_CLICK ? byAd : creditMaps(await read(FIRST_CLICK)).byAd,
-    last: model === LAST_CLICK ? byAd : creditMaps(await read(LAST_CLICK)).byAd };
+  const side = sideModels(model);   // Triple Whale's pair, or the Locus pair in the same window
+  return { byAd, orderAt, first: model === side.first ? byAd : creditMaps(await read(side.first)).byAd,
+    last: model === side.last ? byAd : creditMaps(await read(side.last)).byAd };
 }
 
 async function readNames(ctx, act) {

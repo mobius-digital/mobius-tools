@@ -160,4 +160,20 @@ const changes = {
           AND l.filed_at IS NULL AND b.verdict IN ('winner', 'loser', 'cancelled')` },
 };
 
-export const queries = { ...many, ...one, ...creative, ...changes };
+/* The brand's attribution source (own tracking PR 4): the setting, the gate PR 5 writes, the first joined order day
+   (lc_order, its act and day index) and 14 days of the order join. lc_order is the order join's table (track/worker, PR 3). */
+// from profit/worker/src/attrsource.js
+const attr = {
+  attrSource: { scope: 'brand',
+    sql: `SELECT value FROM settings WHERE key = 'attrSource:' || {{brand_id}}` },
+  lcGate: { scope: 'brand',
+    sql: `SELECT value FROM settings WHERE key = 'lcGate:' || {{brand_id}}` },
+  lcFirstDay: { scope: 'brand',
+    sql: `SELECT MIN(day) d FROM lc_order WHERE {{brand:act_id}} AND act_id = :act` },
+  lcCoverage: { scope: 'brand',
+    sql: `SELECT COUNT(*) orders, SUM(CASE WHEN touches > 0 THEN 1 ELSE 0 END) touched,
+          SUM(CASE WHEN paid_touches > 0 THEN 1 ELSE 0 END) paid FROM lc_order
+          WHERE {{brand:act_id}} AND act_id = :act AND day BETWEEN :from AND :to` },
+};
+
+export const queries = { ...many, ...one, ...creative, ...changes, ...attr };

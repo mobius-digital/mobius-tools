@@ -6,6 +6,7 @@
 
 import { setReader, sampleAnswer, fixture, ApiError } from '../../data.js';
 import { RULE_NUMBERS } from './model.js';
+import { OWN_ATTR_MODE } from '../../config.js';
 
 const copy = v => JSON.parse(JSON.stringify(v));
 const NL = 'brand_northlake_golf';
@@ -36,6 +37,7 @@ const CONNECTIONS = [
 const STORE = { [NL]: 'auto', brand_harbor_and_pine: 'shopify' };
 const MODES = ['auto', 'tw', 'shopify'];
 const LABEL = { auto: 'Shopify, online store and every channel', tw: 'Triple Whale', shopify: 'Shopify' };
+const ATTR = ['tw', OWN_ATTR_MODE];
 
 /* ---------- the world, in this tab ---------- */
 let W = null;
@@ -44,7 +46,7 @@ async function world() {
   const b = await fixture('brands');
   W = {
     brands: copy(b.brands || []).map(x => ({ ...x, goals_json: JSON.stringify(GOALS[x.id] || {}) })),
-    rules: new Map(), expenses: copy(EXPENSES), nextId: 100, store: { ...STORE }, overlay: false,
+    rules: new Map(), expenses: copy(EXPENSES), nextId: 100, store: { ...STORE }, attr: {}, overlay: false,
   };
   return W;
 }
@@ -67,9 +69,11 @@ export async function sampleGet(path) {
   if (p === '/api/expenses') return { act, items: copy(w.expenses[act] || []), sources: SOURCES[act] ? { ...SOURCES[act] } : { cogs: null, ship_cost: null, handling: null, fees: null } };
   if (p === '/api/connections') return { clients: copy(CONNECTIONS), unmatched: [], app_configured: true };
   if (p === '/api/store-source') { const mode = w.store[act] || 'auto'; return { act, mode, modes: MODES.slice(), store_source: mode === 'tw' ? 'triple_whale' : 'shopify', store_label: LABEL[mode], days: [] }; }
+  if (p === '/api/attr-source') return { act, mode: w.attr[act] || 'tw', modes: ATTR.slice(), lc_from: null, gate: false,
+    coverage_14d: { from: null, to: null, orders: 0, touched: 0, paid: 0, share: null } };
   return null;
 }
-const OWN = new Set(['/api/accounts', '/api/expenses', '/api/connections', '/api/store-source']);
+const OWN = new Set(['/api/accounts', '/api/expenses', '/api/connections', '/api/store-source', '/api/attr-source']);
 /** True when the sample answer for this path lives here (no fixture in pages/_sample/). */
 export const sampleOwns = path => OWN.has(String(path).split('?')[0]);
 
@@ -118,6 +122,13 @@ export async function sampleWrite(name, body = {}) {
   if (name === 'store.source') {
     if (!MODES.includes(body.mode)) throw bad('mode must be one of ' + MODES.join(', '));
     w.store[body.act] = body.mode;
+    cover(w);
+    return { ok: true, act: body.act, mode: body.mode, sample: true };
+  }
+  if (name === 'attr.save') {
+    if (!ATTR.includes(body.mode)) throw bad('mode must be one of ' + ATTR.join(', '));
+    if (body.mode === OWN_ATTR_MODE && body.force !== true) throw bad('Our own tracking has not passed its checks for this brand yet. Send force: true to switch anyway.', 409);
+    w.attr[body.act] = body.mode;
     cover(w);
     return { ok: true, act: body.act, mode: body.mode, sample: true };
   }

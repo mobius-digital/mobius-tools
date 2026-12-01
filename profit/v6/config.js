@@ -5,6 +5,8 @@
 export const APP_NAME = 'Locus';
 export const APP_WORD = APP_NAME.toLowerCase();       // the wordmark beside the mark
 export const AI_NAME = APP_NAME + ' AI';
+/* The server's name for our own attribution source (GET and PUT /api/attr-source, own tracking PR 4). */
+export const OWN_ATTR_MODE = 'locus';
 /* A stored data word, not the product name: the source the account-health worker writes on a look made in Studio
    (p_asset.source, and /api/assets?source=). It stays this word after any rename of the product. */
 export const STUDIO_SOURCE = 'locus';

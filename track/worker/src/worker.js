@@ -13,20 +13,28 @@
  *                  anything that re-reads raw keys on (shop, id).
  *   scheduled()    every 15 minutes: privacy deletions (lc_redact_queue), status into p_lc_shop, the daily purge
  *                  (redact.js), then the order join of recent orders (join.js, own tracking PR 3). Daily at 11:15 UTC
- *                  (DAILY_CRON): the order join of the last 35 days.
+ *                  (DAILY_CRON): the order join of the last 35 days. Each join is followed by the lc: attribution
+ *                  models over the same days (models.js, own tracking PR 4).
  */
 import { keepOnly } from './tags.js';
 import { writeBatch } from './store.js';
 import { cronTick } from './redact.js';
 import { joinTick } from './join.js';
+import { modelsTick } from './models.js';
 
 /* Must match the second line of [triggers] crons in wrangler.toml. */
 export const DAILY_CRON = '15 11 * * *';
-/** One cron run. The order join runs after the deletions, so a redacted visitor is never joined again. */
+/** One cron run. The order join runs after the deletions, so a redacted visitor is never joined again, and the lc: models
+    (models.js) run after the join, so they read the touches it just wrote. */
 export async function runCron(env, cron, nowMs = Date.now()) {
-  if (cron === DAILY_CRON) return { join: await joinTick(env, { mode: 'daily', now: nowMs }) };
+  if (cron === DAILY_CRON) {
+    const out = { join: await joinTick(env, { mode: 'daily', now: nowMs }) };
+    out.models = await modelsTick(env, { mode: 'daily', now: nowMs, joined: out.join });
+    return out;
+  }
   const out = await cronTick(env, new Date(nowMs));
   try { out.join = await joinTick(env, { mode: 'recent', now: nowMs }); } catch (e) { console.error('join', e?.message || e); }
+  try { out.models = await modelsTick(env, { mode: 'recent', now: nowMs, joined: out.join || [] }); } catch (e) { console.error('models', e?.message || e); }
   return out;
 }
 

@@ -1,6 +1,6 @@
 /* The paid and creative handlers. Each answers the old JSON shape from the shared database. */
 // from profit/worker/src/hub.js (handleHub: /api/hub/paid, /api/hub/creative)
-import { switches, windowOf, brandsAsked, MAX_BRANDS } from './base.js';
+import { switches, attrModeFor, windowOf, brandsAsked, MAX_BRANDS } from './base.js';
 import { metaBrand } from './metabrand.js';
 import { metaMany } from './metamany.js';
 import { platformMany, allChannelsMany } from './channels.js';
@@ -34,7 +34,7 @@ async function shopifyInPlay(ctx, acts) {
 
 /** GET /pw/api/hub/paid: spend, delivery and credited sales per brand for Meta, Google, TikTok or all channels. */
 export async function hubPaid(ctx, input) {
-  const q = input.query, base = switches(q);
+  const q = input.query, mode = await attrModeFor(ctx, q), base = switches(q, mode);
   const brands = await brandsAsked(ctx);
   if (tooMany(ctx, brands)) return ctx.forward('more brands than one statement can name');
   const w = sharedWindow(brands, q, base.cmp, ctx.now);
@@ -44,14 +44,14 @@ export async function hubPaid(ctx, input) {
   }
   let out;
   if (platform === 'meta') out = brands.length === 1 ? [await metaBrand(ctx, brands[0], w, base.model)] : await metaMany(ctx, brands, w, base.model);
-  else if (platform === 'all') out = await allChannelsMany(ctx, brands, w, base.model);
-  else out = await platformMany(ctx, brands, w, base.model, platform);
+  else if (platform === 'all') out = await allChannelsMany(ctx, brands, w, base.model, mode);
+  else out = await platformMany(ctx, brands, w, base.model, platform, mode);
   return { data: { ...base, platform, window: w, brands: out }, meta: metaOf(w, brands[0]) };
 }
 
 /** GET /pw/api/hub/creative: every Meta ad of one brand with spend in the window, and the rollups. */
 export async function hubCreative(ctx, input) {
-  const base = switches(input.query);
+  const base = switches(input.query, await attrModeFor(ctx, input.query));
   const brand = (await brandsAsked(ctx))[0];
   const w = windowOf(brand, input.query, base.cmp, ctx.now);
   return { data: { ...base, window: w, ...(await creativeBrand(ctx, brand, w, base.model)) }, meta: metaOf(w, brand) };

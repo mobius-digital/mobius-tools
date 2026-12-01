@@ -8,9 +8,9 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { useFixtures, ok, done, NL, CK } from './_fixtures.mjs';
 import { goalSheet, goalWrites, goalChanges, changeLines, handsOffState, handsOffBody, nextExpenses, connectionRows, shopifyState, perms, storeView, costSources, valueText,
-  badValue, amountOk, itemBody, errText, goneError, RULE_KEYS, MAX_LINES } from '../pages/settings/model.js';
+  badValue, amountOk, itemBody, errText, goneError, RULE_KEYS, MAX_LINES, attrView, attrVisible, ATTR_MODES } from '../pages/settings/model.js';
 import { HANDS_OFF_DEFAULT, brandOf } from '../session.js';
-import { rulesRead, brandsRead, accountsRead, connectionsRead, saveGoals, saveHandsOff, saveExpenses, saveStore, send } from '../pages/settings/reads.js';
+import { rulesRead, brandsRead, accountsRead, connectionsRead, saveGoals, saveHandsOff, saveExpenses, saveStore, saveAttr, attrRead, send } from '../pages/settings/reads.js';
 import { sampleWrite, resetSample } from '../pages/settings/sample.js';
 import { setWriter, WRITES } from '../write.js';
 import { setReader, ApiError } from '../data.js';
@@ -132,6 +132,24 @@ await ok('store source: one write { act, mode }; the label read back', async () 
   assert.deepEqual(sent, [['store.source', { act: NL, mode: 'tw' }]]);
   assert.deepEqual(storeView({ mode: 'tw', store_label: 'Triple Whale', store_source: 'triple_whale' }), { mode: 'tw', modeLabel: 'Triple Whale', label: 'Triple Whale', source: 'triple_whale' });
   assert.equal(storeView({ mode: 'nope' }).mode, 'auto');
+  setWriter(null);
+});
+
+await ok('attribution source (own tracking PR 4): attr.save { act, mode }; our own mode waits on the checks; tw by default', async () => {
+  await fresh();
+  assert.equal((await attrRead(NL, { fresh: true })).data.mode, 'tw');
+  const own = ATTR_MODES[1].id;
+  await assert.rejects(saveAttr(nl(), own), e => e instanceof ApiError && e.status === 409);
+  await saveAttr(nl(), 'tw');
+  assert.deepEqual(sent, [['attr.save', { act: NL, mode: own }], ['attr.save', { act: NL, mode: 'tw' }]]);
+  assert.equal(attrView(null).mode, 'tw'); assert.equal(attrView({ mode: 'nope' }).mode, 'tw');
+  const v = attrView({ mode: own, lc_from: '2026-11-20', gate: true, coverage_14d: { orders: 40, share: 0.9 } });
+  assert.deepEqual([v.mode, v.from, v.orders, v.share, v.gate], [own, '2026-11-20', 40, 0.9, true]);
+  /* review 8: the block is the team's only; a client and See as client never draw it (nor read it) */
+  assert.equal(attrVisible(perms({ role: 'client' })), false);
+  assert.equal(attrVisible(perms({ role: 'owner', asClient: true })), false);
+  assert.equal(attrVisible(perms({ role: 'team' })), true); assert.equal(attrVisible(perms({ role: 'owner' })), true);
+  assert.ok(fs.readFileSync(path.join(DIR, 'index.js'), 'utf8').includes('attrVisible(S.P) ? await attrBlock(S) : null'));
   setWriter(null);
 });
 

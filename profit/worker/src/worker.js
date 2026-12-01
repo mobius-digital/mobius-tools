@@ -33,6 +33,7 @@ import { pixelStatus, pixelOn, pixelOff, pixelUninstalled, embedLink, queueRedac
 import { journeyBackfill } from './shopjourney.js';
 import { attrOrder, attrCoverage, pixelList } from './attr.js';
 import { storeSwitch, markSource, sourceOf, storeTag, storeDaily, storeMode, storeSettingKey, STORE_MODES } from './storesource.js';
+import { attrSourceRead, attrSourceWrite } from './attrsource.js';
 import { handleScenario } from './scenario.js';
 import { handleDashboard, liveLayout } from './dashboard.js';
 import { clientLayout } from '../../v6/kit/blocks-catalog.js';
@@ -3084,6 +3085,27 @@ export default {
           await env.DB.prepare(`INSERT INTO settings (key, value) VALUES (?1, ?2) ON CONFLICT(key) DO UPDATE SET value = excluded.value`)
             .bind(storeSettingKey(acct.act_id), storeMode(b.mode)).run();
           return json({ ok: true, act: acct.act_id, mode: storeMode(b.mode) });
+        }
+        return json({ error: 'GET or PUT' }, 405);
+      }
+
+      /* Where one brand's attributed numbers come from (attrsource.js, own tracking PR 4).
+         GET ?act=<brand>: { mode, modes, lc_from, coverage_14d, gate }. PUT { act, mode: 'tw' | 'locus', force? }: owner
+         only; 'locus' is refused until the brand's lcGate passes (PR 5), unless force: true. */
+      if (path === '/api/attr-source') {
+        if (request.method === 'GET') {
+          const acct = (await accountsFor(false)).find(a => a.act_id === url.searchParams.get('act'));
+          if (!acct) return json({ error: 'unknown account' }, 404);
+          return json(await attrSourceRead(env, acct, localDate(acct.tz)));
+        }
+        if (request.method === 'PUT') {
+          if (!(await isOwner(request, env))) return json({ error: 'owner only' }, 403);
+          const b = await request.json().catch(() => ({}));
+          const acct = (await accountsFor(false)).find(a => a.act_id === b.act);
+          if (!acct) return json({ error: 'unknown account' }, 404);
+          const who = (await sessionEmail(env, request).catch(() => null)) || 'The owner (machine token)';
+          const [status, out] = await attrSourceWrite(env, acct, b, { owner: true, who });
+          return json(out, status);
         }
         return json({ error: 'GET or PUT' }, 405);
       }

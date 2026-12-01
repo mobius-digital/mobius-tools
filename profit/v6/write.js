@@ -60,6 +60,7 @@ export const WRITES = Object.freeze({
   'rules.save': W('profit', 'PUT', '/api/brand/rules'),
   'expenses.save': W('profit', 'PUT', '/api/expenses'),
   'store.source': W('profit', 'PUT', '/api/store-source'),
+  'attr.save': W('profit', 'PUT', '/api/attr-source'),
   'read.approve': W('ah', 'POST', '/api/report-read/approve'),
   'report.send': W('ah', 'POST', '/api/report-send'),
   'meetings.pull': W('ah', 'POST', '/api/meetings/pull'),
