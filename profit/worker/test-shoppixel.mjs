@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
 import { makeDb } from './test-d1.mjs';
-import { pixelOn, pixelOff, pixelStatus, pixelUninstalled, embedOn, embedLink, pixelScopesOk, lcRow } from './src/shoppixel.js';
+import { readPixel, pixelOn, pixelOff, pixelStatus, pixelUninstalled, embedOn, embedLink, pixelScopesOk, lcRow } from './src/shoppixel.js';
 import { handleShopifyApp, _test } from './src/shopifyapp.js';
 
 const SHOP = 'test-store.myshopify.com', OTHER = 'other-store.myshopify.com', KEY = 'a204d4974bccc5aacf66c3f723fb5652', SECRET = 'shh';
@@ -14,10 +14,12 @@ const GOOD = 'read_orders,write_pixels,read_customer_events';
 
 /* A stub Shopify: one pixel per shop, every call recorded. */
 const pixels = {}; const calls = []; let granted = GOOD.split(','); let down = false;   // down: pixel reads answer 503
+let gqlErr = null;   // gqlErr: pixel reads answer HTTP 200 with this GraphQL error (throttled, access denied)
 const F = async (url, init) => {
   const shop = new URL(url).host; const { query, variables } = JSON.parse(init.body || '{}');
   calls.push({ shop, query, variables });
   if (down && /webPixel/.test(query)) return new Response('busy', { status: 503 });
+  if (gqlErr && /webPixel \{/.test(query)) return Response.json({ errors: [{ message: gqlErr }] });
   if (/currentAppInstallation/.test(query)) return Response.json({ data: { currentAppInstallation: { accessScopes: granted.map(handle => ({ handle })) } } });
   if (/ianaTimezone/.test(query)) return Response.json({ data: { shop: { ianaTimezone: 'America/Chicago' } } });
   if (/webPixelCreate/.test(query)) { pixels[shop] = { id: 'gid://shopify/WebPixel/' + (Object.keys(pixels).length + 1), settings: JSON.stringify(variables.p.settings) }; return Response.json({ data: { webPixelCreate: { userErrors: [], webPixel: pixels[shop] } } }); }
@@ -146,6 +148,23 @@ await ok('review 4/17: a Shopify blip is never read as "no pixel": status keeps 
   await pixelOff(env, SHOP, { token: 't', F });
   assert.equal((await lcRow(env, SHOP)).pixel_id, null, 'a confirmed delete clears it');
 });
+await ok('R2-1: only "No web pixel was found" reads as none; throttled or access denied is thrown and keeps the id', async () => {
+  await pixelOn(env, SHOP, { token: 't', scopes: GOOD, actId: 'brand_a', F });
+  const id = (await lcRow(env, SHOP)).pixel_id;
+  for (const msg of ['Throttled', 'Access denied for webPixel field.']) {
+    gqlErr = msg;
+    await assert.rejects(readPixel(F, SHOP, 't'), e => e.message === msg);
+    assert.equal((await pixelStatus(env, SHOP, { scopes: GOOD, token: 't', F })).on, true);
+    assert.equal((await lcRow(env, SHOP)).pixel_id, id);
+  }
+  const r = await pixelOff(env, SHOP, { token: 't', F });
+  assert.equal(r.deleted, false); assert.equal((await lcRow(env, SHOP)).pixel_id, id, 'pixelOff keeps the id');
+  gqlErr = null;
+  await pixelOn(env, SHOP, { token: 't', scopes: GOOD, actId: 'brand_a', F });
+  assert.equal((await lcRow(env, SHOP)).pixel_id, id, 'no second webPixelCreate');
+  await pixelOff(env, SHOP, { token: 't', F });
+  assert.equal(await readPixel(F, SHOP, 't'), null, 'the not-found answer is none');
+});
 await ok('review 14: the theme embed counts as on only when seen in the last 24 hours', async () => {
   const now = Date.parse('2026-12-01T12:00:00Z');
   assert.equal(embedOn('2026-12-01 01:00:00', now), true); assert.equal(embedOn('2026-11-29 12:00:00', now), false); assert.equal(embedOn(null, now), false);
@@ -154,5 +173,5 @@ await ok('review 14: the theme embed counts as on only when seen in the last 24 
   assert.equal(s.embed_on, false); assert.ok(s.embed_seen_at);
   assert.match(_test.page(KEY), /d\.embed_on\?'\. Theme embed: on\.'/);
 });
-console.log(`\n${n}/10 passed`);
-if (n !== 10) process.exit(1);
+console.log(`\n${n}/11 passed`);
+if (n !== 11) process.exit(1);

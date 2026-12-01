@@ -88,8 +88,8 @@ export async function drainRedactions(env, limit = 20) {
 }
 
 /** Delete every raw R2 day folder (raw/<shop>/<YYYY-MM-DD>/) older than `days`. At most `maxPages` deletes of up to
- *  1,000 files per run; the rest goes on the next day. */
-export async function expireRaw(env, now = new Date(), { days = 30, maxPages = 20 } = {}) {
+ *  1,000 files per run (200,000 files, above a busy weekend day); the rest goes on the next day. */
+export async function expireRaw(env, now = new Date(), { days = 30, maxPages = 200 } = {}) {
   if (!env.RAW) return { days: 0, files: 0 };
   const cutoff = new Date(now.getTime() - days * 864e5).toISOString().slice(0, 10);
   let pages = 0, files = 0, folders = 0;

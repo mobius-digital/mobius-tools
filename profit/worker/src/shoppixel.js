@@ -67,15 +67,16 @@ const userErr = (p, what) => {
   if (e.length) throw Object.assign(new Error(`${what}: ${e.map(x => x.message).join('; ')}`), { status: 422 });
 };
 
-/** The app's pixel on this store: { id, settings } or null (Shopify answers an error when there is none). */
+/** The app's pixel on this store: { id, settings } or null (Shopify answers "No web pixel was found" when there is none). */
 export async function readPixel(F, shop, token) {
   try {
     const d = await gql(F, shop, token, `{ webPixel { id settings } }`);
     return d.webPixel?.id ? d.webPixel : null;
   } catch (e) {
-    /* A GraphQL error is Shopify's "No web pixel was found for this app": none. A failed request (network, 5xx, 401)
-       is thrown, so a blip is never read as "no pixel". */
-    if (e.gql) return null;
+    /* Only Shopify's "No web pixel was found for this app" means none. Every other answer is thrown: a failed request
+       (network, 5xx, 401) and the GraphQL errors Shopify sends with HTTP 200 (throttled, access denied), so a blip is
+       never read as "no pixel". */
+    if (e.gql && /no web pixel/i.test(e.message)) return null;
     throw e;
   }
 }
