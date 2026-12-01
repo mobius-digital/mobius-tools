@@ -547,27 +547,32 @@ export async function shopDailyTick(env, { tokenFor, F = fetch, canAfford = () =
 }
 
 /* ---------------- read_all_orders: the order history backfill (2026-12-01) ----------------
- * Shopify granted "Read all orders" on 2026-12-01. A store that holds read_all_orders gets its order history read back
- * BACKFILL_YEARS years into p_shop_daily, one chunk per call, oldest first, from the floor up to the day before the
- * 60-day window the regular sync owns. The place it stopped is p_shopify.backfill_cursor (YYYY-MM-DD, the next day to
+ * Shopify granted "Read all orders" on 2026-12-01. A store that holds read_all_orders gets its WHOLE order history (Cole:
+ * back to the store's first order) read into p_shop_daily, one chunk per call, oldest first, from the floor up to the
+ * day before the 60-day window the regular sync owns. The floor is the day of the store's first order (orders sorted by
+ * created_at, first: 1), or the day the store was created when it has none; it is looked up only when there is no
+ * cursor yet. The place it stopped is p_shopify.backfill_cursor (YYYY-MM-DD, the next day to
  * read); backfill_done_at is stamped when the chunk reaches the window. The hourly tick (shopDailyTick) runs one chunk
  * behind each store's regular read while its subrequest budget lasts; the owner route POST /api/shopify/backfill runs
- * one by hand (&pages= for a bigger chunk, &restart=1 to start again from the floor). A chunk reads up to 3x its pages
+ * one by hand (&pages= for a bigger chunk, &restart=1 to start again from the first order). A chunk reads up to 3x its pages
  * only when every order so far sits on its first day, so one very busy day cannot stall the cursor.
  * Rows are written like the orders-only path (money from order money fields, paid-order counts, web split), EXCEPT that
  * a day whose money already came from ShopifyQL keeps that money: only the counts are written there.
  * p_shop_orders is NOT filled from the backfill: its rows come from webhooks, which carry the landing page and customer
  * id this read does not ask for.
  */
-export const BACKFILL_YEARS = 3;
 export const holdsAllOrders = scopes => String(scopes || '').split(',').map(x => x.trim()).includes('read_all_orders');
 function daysBack(day, nowMs) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(String(day || ''))) return 0;
   return Math.max(0, Math.round((nowMs - Date.parse(day + 'T00:00:00Z')) / 864e5));
 }
 const addDay = (d, n) => { const x = new Date(d + 'T00:00:00Z'); x.setUTCDate(x.getUTCDate() + n); return x.toISOString().slice(0, 10); };
-/** The oldest day the backfill reads: the same date BACKFILL_YEARS years ago. */
-export const backfillFloor = today => `${Number(today.slice(0, 4)) - BACKFILL_YEARS}${today.slice(4)}`.replace(/-02-29$/, '-02-28');
+/** The oldest day the backfill reads: the store day of its first order, else the day the store was created. */
+export async function backfillFloor(gql, tz) {
+  const d = await gql(`{ shop { createdAt } orders(first: 1, sortKey: CREATED_AT) { nodes { createdAt } } }`);
+  const first = d?.orders?.nodes?.[0]?.createdAt || d?.shop?.createdAt;
+  return first ? dayIn(first, tz) : null;
+}
 /** The last day the backfill reads: the day before the regular sync's 60-day window. */
 export const backfillEnd = today => addDay(today, -ORDERS_WINDOW_DAYS);
 
@@ -587,9 +592,10 @@ export async function backfillShopOrders(env, row, opts = {}) {
   const info = await gql(`{ shop { ianaTimezone currencyCode } }`);
   const tz = info?.shop?.ianaTimezone || 'UTC', currency = info?.shop?.currencyCode || null;
   const today = dayIn(new Date(now()).toISOString(), tz);
-  const floor = backfillFloor(today), end = backfillEnd(today);
-  let start = !opts.restart && /^\d{4}-\d{2}-\d{2}$/.test(String(row.backfill_cursor || '')) ? row.backfill_cursor : floor;
-  if (start < floor) start = floor;
+  const end = backfillEnd(today);
+  const cursor = !opts.restart && /^\d{4}-\d{2}-\d{2}$/.test(String(row.backfill_cursor || '')) ? row.backfill_cursor : null;
+  /* No cursor yet: start at the store's first order. A store with no orders at all is done at once. */
+  const start = cursor || (await backfillFloor(gql, tz)) || addDay(end, 1);
   const save = (cursor, done, err) => env.DB.prepare(`UPDATE p_shopify SET backfill_cursor = ?2, backfill_done_at = ?3, backfill_error = ?4 WHERE shop = ?1`)
     .bind(row.shop, cursor, done, err).run().catch(() => {});
   if (start > end) { await save(null, stamp, null); return { shop: row.shop, from: start, until: end, days: 0, pages: 0, done: true }; }

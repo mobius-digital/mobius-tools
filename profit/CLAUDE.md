@@ -404,11 +404,11 @@ profit/
   justification, not a checkbox. Today's cohorts avoid this because ShopifyQL
   aggregates are not subject to the window - but anything that reads raw historical
   orders (product-level profit, most likely) will need it, and the approval takes time.
-  **GRANTED 2026-12-01** and now a required scope. A store holding it gets its order history backfilled 3 years into
-  `p_shop_daily` (shopsync.js `backfillShopOrders`): oldest first, one chunk per call, cursor in
+  **GRANTED 2026-12-01** and now a required scope. A store holding it gets its WHOLE order history backfilled into
+  `p_shop_daily` (shopsync.js `backfillShopOrders`): from the store's first order (Cole), oldest first, one chunk per call, cursor in
   `p_shopify.backfill_cursor`, done stamp `backfill_done_at`, up to the day before the 60-day window. A day with
   ShopifyQL money keeps it (only counts are written). The hourly tick continues it; by hand (OWNER ONLY):
-  `POST /api/shopify/backfill?act=<brand>&pages=20` (`&restart=1` from the floor). Never run it against production
+  `POST /api/shopify/backfill?act=<brand>&pages=20` (`&restart=1` from the first order). Never run it against production
   from a dev session.
 - **Order webhooks (2026-12-01, src/shoporders.js).** orders/create, orders/updated, orders/cancelled, refunds/create
   -> `/shopify/webhooks/orders`: one row per order in `p_shop_orders` (money, dates, channel, numeric customer id,

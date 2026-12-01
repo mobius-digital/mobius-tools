@@ -2894,7 +2894,7 @@ export default {
       }
 
       /* The read_all_orders history backfill (shopsync.js backfillShopOrders) for ONE brand's store, one chunk per
-       * call: ?act=<brand>&pages=20 (max 200), &restart=1 starts again from the floor (3 years back). The hourly
+       * call: ?act=<brand>&pages=20 (max 200), &restart=1 starts again from the store's first order. The hourly
        * account-health tick carries on from the cursor by itself. OWNER ONLY. */
       if (path === '/api/shopify/backfill' && request.method === 'POST') {
         if (!(await isOwner(request, env))) return json({ error: 'owner only' }, 403);

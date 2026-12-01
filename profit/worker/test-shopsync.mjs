@@ -443,12 +443,12 @@ await ok('backfill: needs read_all_orders; reads oldest first in chunks with a c
   const { db, DB } = makeDb(); put(db, { scopes: 'read_orders' }); await ensureShopDaily({ DB });
   const none = await backfillShopOrders({ DB }, { shop: SHOP, act_id: ACT, scopes: 'read_orders' }, { token: 'tok', F: fakeShop(), wait, now });
   assert.match(none.skipped, /read_all_orders/);
-  assert.equal(backfillFloor('2026-11-20'), '2023-11-20'); assert.equal(backfillEnd('2026-11-20'), '2026-09-21');
-  assert.equal(backfillFloor('2028-02-29'), '2025-02-28');
+  assert.equal(backfillEnd('2026-11-20'), '2026-09-21');
+  assert.equal(await backfillFloor(async () => ({ shop: { createdAt: '2019-03-01T12:00:00Z' }, orders: { nodes: [] } }), 'UTC'), '2019-03-01', 'no orders: the store creation day');
   const scopes = 'read_orders,read_all_orders';
   db.prepare(`UPDATE p_shopify SET scopes = ? WHERE shop = ?`).run(scopes, SHOP);
   const orders = [
-    money('2023-11-25T18:00:00Z'), money('2023-11-25T19:00:00Z'), money('2024-01-02T18:00:00Z', { extra: { sourceName: 'web' } }),
+    money('2023-11-25T18:00:00Z'), money('2023-11-26T19:00:00Z'), money('2024-01-02T18:00:00Z', { extra: { sourceName: 'web' } }),
     money('2025-06-01T18:00:00Z'), money('2026-10-30T18:00:00Z'),            // inside the 60-day window: not the backfill's job
   ];
   /* Like Shopify, the orders list honours the created_at range in the query (fakeShop alone ignores it). */
@@ -460,7 +460,7 @@ await ok('backfill: needs read_all_orders; reads oldest first in chunks with a c
   };
   const row = () => ({ shop: SHOP, act_id: ACT, scopes, ...db.prepare(`SELECT backfill_cursor FROM p_shopify WHERE shop = ?`).get(SHOP) });
   const a = await backfillShopOrders({ DB }, row(), { token: 'tok', F, wait, now, maxPages: 1 });
-  assert.equal(a.from, '2023-11-20'); assert.ok(a.cursor, 'a chunk cut by the page cap leaves a cursor');
+  assert.equal(a.from, '2023-11-25', 'starts at the first order'); assert.ok(a.cursor, 'a chunk cut by the page cap leaves a cursor');
   assert.equal(db.prepare(`SELECT backfill_cursor FROM p_shopify WHERE shop = ?`).get(SHOP).backfill_cursor, a.cursor);
   assert.equal(db.prepare(`SELECT backfill_done_at FROM p_shopify WHERE shop = ?`).get(SHOP).backfill_done_at, null);
   let b, guard = 0;
@@ -468,7 +468,7 @@ await ok('backfill: needs read_all_orders; reads oldest first in chunks with a c
   assert.ok(b.done, 'reaches the window'); assert.equal(b.until, '2026-09-21');
   assert.ok(db.prepare(`SELECT backfill_done_at FROM p_shopify WHERE shop = ?`).get(SHOP).backfill_done_at);
   const d = day => rows(db).find(x => x.day === day);
-  assert.equal(d('2023-11-25').orders, 2); assert.equal(d('2023-11-25').total_sales, 216); assert.equal(d('2023-11-25').money_source, 'orders');
+  assert.equal(d('2023-11-25').orders, 1); assert.equal(d('2023-11-26').total_sales, 108); assert.equal(d('2023-11-25').money_source, 'orders');
   assert.equal(d('2024-01-02').web_orders, 1); assert.equal(d('2025-06-01').orders, 1);
   assert.equal(d('2026-10-29'), undefined, 'nothing written inside the regular window');
   assert.equal(d('2024-07-04').orders, 0, 'a day with no orders is a real zero');
