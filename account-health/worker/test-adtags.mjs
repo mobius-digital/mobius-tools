@@ -64,7 +64,10 @@ ad(9997033, 5011);
 ad(9997034, 5012);                                            // undone writes still count toward its ad set
 ad(9997035, 5013, { afsTags: at.metaTags() });                // standard tags only in asset_feed_spec
 ad(9997036, 5014, { refuse: 'rate' });                        // Meta refuses for a rate limit: an error, not a lock
-for (const s of [5010, 5011, 5012, 5013, 5014]) sets[s] = 'ACTIVE';
+for (const id of [9997041, 9997042, 9997043, 9997044]) ad(id, 5015);   // two cards for one ad set (the apply guard)
+ad(9997045, 5016);                                            // the Change Log write fails after the swap
+for (const s of [5010, 5011, 5012, 5013, 5014, 5015, 5016]) sets[s] = 'ACTIVE';
+const gets = [];
 let lastAdsQuery = null;
 
 const posts = [];
@@ -99,6 +102,7 @@ async function graph(url, init = {}) {
     return J({ success: true });
   }
   const q = Object.fromEntries(u.searchParams);
+  gets.push(p);
   if (p === 'me/permissions') return J({ data: [{ permission: 'ads_management', status: 'granted' }] });
   if (p === ACT) return J({ id: ACT, name: 'North Kites', user_tasks: ['MANAGE', 'ADVERTISE'] });
   if (p === `${ACT}/ads`) {
@@ -395,7 +399,7 @@ await check('the card path shares the guard: Learning and the per ad set cap ref
   const l = await act.propose(env, { brand: BRAND, target: '9997006', reason: 't' }, null, OWNER);
   assert.equal(l.need, 'wait'); assert.match(l.error, /Learning/);
   const f = await act.propose(env, { brand: BRAND, target: '9997006', reason: 't', force: true }, null, OWNER);
-  assert.ok(!f.error, f.error);
+  assert.ok(!f.error, f.error); assert.match(f.detail, /Forced past Learning/); assert.equal(f.patch.force, true);
   const cap = await act.propose(env, { brand: BRAND, target: '9997014', reason: 't' }, null, OWNER);
   assert.equal(cap.need, 'wait'); assert.match(cap.error, /3 ads in this ad set/);
 });
@@ -434,6 +438,38 @@ await check('tags in asset_feed_spec are read by the write like the check: alrea
   const act = mw.metaActions(d).find(a => a.name === 'meta_url_tags');
   const p = await act.propose(env, { brand: BRAND, target: '9997035', reason: 't' }, null, OWNER);
   assert.match(p.error, /already has the standard tags/);
+});
+
+await check('R2-1: the guard runs again at Apply: two cards for a set at 2 of 3, the second apply is refused', async () => {
+  const ins = db.prepare(`INSERT INTO p_meta_write (id, act, brand, level, object, name, action, at) VALUES (?, ?, ?, 'ad', ?, 'x', 'meta_url_tags', ?)`);
+  ins.run('mw_c1', ACT, BRAND, '9997041', new Date().toISOString()); ins.run('mw_c2', ACT, BRAND, '9997044', new Date().toISOString());
+  const act = mw.metaActions(d).find(a => a.name === 'meta_url_tags');
+  const a = await act.propose(env, { brand: BRAND, target: '9997042', reason: 't' }, null, OWNER);
+  const b = await act.propose(env, { brand: BRAND, target: '9997043', reason: 't' }, null, OWNER);
+  assert.ok(!a.error && !b.error, a.error || b.error);
+  const ra = await act.apply(env, a.patch, null, OWNER);
+  assert.ok(ra.ok, ra.error);
+  const before = creatives[objs[9997043].creative].id;
+  const rb = await act.apply(env, b.patch, null, OWNER);
+  assert.equal(rb.need, 'wait'); assert.match(rb.error, /3 ads in this ad set/);
+  assert.equal(objs[9997043].creative, before, 'nothing swapped');
+});
+
+await check('R2-2: an ad with UTMs in its link is locked with no Graph call; skip leaves ids out of the run', async () => {
+  gets.length = 0;
+  const r = await at.applyBatch(env, d, { act: BRAND, ids: ['9997005'] }, OWNER);
+  assert.equal(r.rows[0].result, 'locked'); assert.match(r.rows[0].why, /Take the UTMs out of the link/);
+  assert.ok(!gets.includes('9997005'), 'no read of the ad itself');
+  const s2 = await at.applyBatch(env, d, { act: BRAND, ids: ['9997026', '9997027'], skip: ['9997026'] }, OWNER);
+  assert.deepEqual(s2.rows.map(x => x.id), ['9997027']);
+});
+
+await check('R2-4: a swap whose Change Log write fails is reported done, unrecorded, and still counted', async () => {
+  const bad = { ...env, DB: { prepare(sql) { if (/INSERT INTO p_meta_write/.test(sql)) return { bind() { return this; }, async run() { throw new Error('D1 full'); } }; return DB.prepare(sql); } } };
+  const r = await at.applyBatch(bad, d, { act: BRAND, dry: false, ids: ['9997045'] }, OWNER);
+  assert.equal(r.rows[0].result, 'done'); assert.equal(r.rows[0].write, null);
+  assert.match(r.rows[0].why, /Change Log write failed/);
+  assert.notEqual(objs[9997045].creative, 'CR9997045', 'the swap did land');
 });
 
 const failed = checks.filter(c => !c.pass);

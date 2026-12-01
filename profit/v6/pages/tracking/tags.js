@@ -75,7 +75,9 @@ function brandBody(r, d, { owner, reload }) {
   const drawG = () => swap(gBtn, button(G.step() === 'apply' ? 'Apply the suffix' : 'Check the suffix', { size: 'sm', kind: G.step() === 'apply' ? 'primary' : 'secondary', onClick: async () => {
     try {
       if (G.step() === 'apply' && !(await confirm({ title: 'Set the Google Ads account URL suffix?', text: 'Every click on every campaign carries our tracking tags from now on. A campaign with its own suffix keeps its own.', yes: 'Apply the suffix' }))) return;
-      const res = G.step() === 'apply' ? await G.apply() : await G.check(); swap(gOut, res.summary || (res.dry ? 'Checked.' : 'Done.'));
+      const applying = G.step() === 'apply';
+      const res = applying ? await G.apply() : await G.check(); swap(gOut, res.summary || (res.dry ? 'Checked.' : 'Done.'));
+      if (applying) { toast('Google suffix set.', { tone: 'good' }); reload(); return; }
     } catch (e) { say(e); }
     drawG();
   } }));
