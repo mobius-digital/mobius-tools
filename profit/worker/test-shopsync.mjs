@@ -377,4 +377,51 @@ await ok('a wide read cut short by the page cap is not stamped done, and the mon
   assert.equal(done.stores[0].resume_from, undefined); assert.ok(shopRow(db).orders_wide_at);
 });
 
+/* ---- Online store only (2026-12-01, B-web): orders whose sourceName is exactly 'web' fill the web_* columns. ---- */
+await ok('online store split: a web order and an Amazon order on one day; the web columns hold only the web order', async () => {
+  const { db, DB } = makeDb(); put(db);
+  const web = (t, o = {}) => money(t, { ...o, extra: { sourceName: 'web', ...(o.extra || {}) } });
+  const F = deniedShop({ orders: [
+    web('2026-11-19T15:00:00Z', { refunded: 20, curTax: 6 }),                                      // web, partly refunded
+    web('2026-11-19T15:30:00Z', { total: 113, extra: { totalTipReceivedSet: { shopMoney: { amount: '5' } },
+      customerJourneySummary: { customerOrderIndex: 2 } } }),                                       // web, a tip, returning
+    money('2026-11-19T16:00:00Z', { total: 200, subtotal: 180, disc: 0, ship: 12, tax: 8, extra: { sourceName: 'amazon' } }),
+    money('2026-11-19T16:30:00Z', { extra: { sourceName: '1520611' } }),                             // an app channel id
+    money('2026-11-19T17:00:00Z', { extra: { sourceName: 'pos' } }),
+    web('2026-11-19T18:00:00Z', { total: 0, subtotal: 0, disc: 0, ship: 0, tax: 0 }),                // web $0 sample
+    web('2026-11-19T19:00:00Z', { extra: { cancelledAt: '2026-11-19T20:00:00Z' } }),                 // web cancelled
+  ] });
+  await syncShopDaily({ DB }, { shop: SHOP, act_id: ACT, scopes: 'read_orders' }, { token: 'tok', F, wait, now, days: 3 });
+  const d = rows(db).find(x => x.day === '2026-11-19');
+  /* Web: (108 - 20) + (113 - 5) = 196 total sales; tax 6 + 8; shipping 10 + 10; refunds 20; gross 100 + 100. */
+  assert.equal(d.web_total_sales, 196); assert.equal(d.web_taxes, 14); assert.equal(d.web_sales, 182);
+  assert.equal(d.web_shipping, 20); assert.equal(d.web_refunds, 20); assert.equal(d.web_gross_sales, 200);
+  assert.equal(d.web_orders, 2, 'paid web orders only: not the $0 sample, not the cancelled one');
+  assert.equal(d.web_new_orders, 1, 'one first order and one returning order on the web');
+  /* The whole store still counts every channel. */
+  assert.equal(d.total_sales, 196 + 200 + 108 + 108); assert.equal(d.orders, 5);
+  assert.ok(d.web_sales < d.sales);
+  /* A day with no orders: a real zero on the web too. */
+  const d18 = rows(db).find(x => x.day === '2026-11-18');
+  assert.equal(d18.web_sales, 0); assert.equal(d18.web_orders, 0);
+});
+
+await ok('online store split: the money query asks sourceName at no extra cost; a ShopifyQL money day leaves the split NULL', async () => {
+  const q = ordersQuery({ money: true });
+  assert.ok(/\bsourceName\b/.test(q));
+  assert.ok(!/\bsourceName\b/.test(ordersQuery()), 'the counts-only query is unchanged');
+  assert.ok(ordersQueryCost({ money: true }) <= MAX_QUERY_COST);
+  const { db, DB } = makeDb(); put(db);
+  await syncShopDaily({ DB }, { shop: SHOP, act_id: ACT, scopes: 'read_orders' }, { token: 'tok',
+    F: deniedShop({ orders: [money('2026-11-19T15:00:00Z', { extra: { sourceName: 'web' } })] }), wait, now, days: 3 });
+  assert.equal(rows(db).find(x => x.day === '2026-11-19').web_sales, 100);
+  /* ShopifyQL answers: its days carry no split. */
+  await syncShopDaily({ DB }, { shop: SHOP, act_id: ACT, scopes: 'read_orders' }, { token: 'tok',
+    F: deniedShop({ orders: [money('2026-11-19T15:00:00Z', { extra: { sourceName: 'web' } })], sqlOk: true,
+      sqlRows: [{ day: '2026-11-19', orders: '1', total_sales: '108', taxes: '8', returns: '0' }] }), wait, now, days: 3 });
+  const d = rows(db).find(x => x.day === '2026-11-19');
+  assert.equal(d.money_source, 'shopifyql'); assert.equal(d.sales, 100);
+  for (const c of ['web_total_sales', 'web_taxes', 'web_shipping', 'web_gross_sales', 'web_refunds', 'web_sales', 'web_orders', 'web_new_orders']) assert.equal(d[c], null, c);
+});
+
 console.log(`\n${n} passed`);
