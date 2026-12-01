@@ -24,9 +24,10 @@ crons = ["30 3 * * *", "0 * * * *", "*/5 * * * *"]
 binding = "DB"
 database_name = "mobius-account-health"
 database_id = "93e7cdeb-19a9-4950-8146-e24b189f410f"
-# TEST DATABASE (2026-12-01, Shopify protected customer data Level 2): `wrangler dev` and `wrangler dev --remote`
-# use mobius-locus-test, a schema-only copy with one fictional demo brand and no production rows. Never point dev
-# at production. Refresh its schema: wrangler d1 export mobius-account-health --remote --no-data, then
+# TEST DATABASE (2026-12-01, Shopify protected customer data Level 2): `wrangler dev --remote` binds DB to
+# mobius-locus-test, a schema-only copy with one fictional demo brand and no production rows (plain `wrangler dev`
+# uses a local SQLite file). Never point dev at production. Other bindings (service bindings to the deployed
+# workers, the media bucket, a second D1) still reach production from dev. Refresh its schema: wrangler d1 export mobius-account-health --remote --no-data, then
 # wrangler d1 execute mobius-locus-test --remote --file <that file>.
 preview_database_id = "982d0f0a-d424-4943-b74d-d757e310d24c"
 

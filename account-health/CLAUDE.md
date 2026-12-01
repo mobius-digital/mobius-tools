@@ -242,7 +242,8 @@ subrequests it used.
 
 - **Dev and preview use `mobius-locus-test`; never point dev at production (2026-12-01).** The DB binding here
   (and in profit/worker, engine/worker) has `preview_database_id` = mobius-locus-test, a schema-only copy with one
-  fictional demo brand. `wrangler dev --remote` reads it, deploys still bind production. Details: profit/CLAUDE.md.
+  fictional demo brand. `wrangler dev --remote` reads it for DB only (service bindings, CAL, R2 and real secrets
+  still reach production), deploys still bind production. Details: profit/CLAUDE.md.
 - **Triple Whale summary-page** (`twSummary`): metrics live in `metrics[]` with
   `values.current` + per-day `charts.current` where **`x` is a ONE-BASED day of
   year** (Jan 1 = 1). Treating it as zero-based shifted every value one day into
