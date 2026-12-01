@@ -115,6 +115,7 @@ import { adsInvite as googleAdsInvite } from './google.js';
 import { useFetch as googleFetch, googleProbe, autoMatch as googleMatch, linkFor as googleLink, setLink as googleSetLink, websiteReport, websiteDrill, searchReport, adsReport, adsAds, adsTerms, adsChanges, enableApis, adsAccounts, adsCampaignWrite } from './google.js';
 import { locusWrite as metaLocusWrite, locusUndo as metaLocusUndo, metaLive, metaActs } from './metawrite.js';
 import { handleDrops, dropsTick } from './drops.js';
+import { handleAdTags, googleSuffixWrite, tagSnapshot, metaWriteGate } from './adtags.js';
 import { handleLaunch, refreshStatus as launchRefresh } from './launch.js';
 import { handleSiteReview } from './sitereview.js';
 import { handleBuyer, buyerPostTick, buyerSettings } from './buyerlist.js';
@@ -8383,6 +8384,9 @@ async function nightly(env) {
     ? await discoverAccounts(env).catch(e => ({ error: e.message }))
     : { deferred: 'out of budget - runs tomorrow' };
 
+  /* Ad tags (adtags.js): each brand's tag counts (Meta, Google, TikTok) for the Tracking page, once a night. */
+  if (subCanAfford(60)) out.adtags = await tagSnapshot(env, { xfetch, listAccounts, getSetting, putSetting, canAfford: n => subCanAfford(n) }).catch(e => ({ error: e.message }));
+
   // The Strategist looks the book over last, once the syncs have written.
   // Its checks are a handful of SELECTs; the Monday briefing is one model call.
   out.strategist = await strategistNightly(env).catch(e => ({ error: e.message }));
@@ -9027,13 +9031,16 @@ Fields: ${fields}. Rules: when the person gives a range or says "compare", make 
         if (path === '/api/meta/live') return json(await metaLive(env, md, act, { campaign: url.searchParams.get('campaign') || body.campaign || null, season: url.searchParams.get('season') === '1' }));
         if (request.method !== 'POST') return json({ error: 'method not allowed' }, 405);
         if (!who && path !== '/api/google/write') return json({ error: 'Say who is making this change: add "by" to the body, e.g. "Cole via Claude chat". The admin key carries no name.' }, 400);
-        if (path === '/api/google/write') return json(await adsCampaignWrite(env, act, body));
+        /* kind url_suffix: the Locus tag standard as the account URL suffix (adtags.js), refused until the owner turns it on */
+        if (path === '/api/google/write') return json(body.kind === 'url_suffix' ? await googleSuffixWrite(env, md, act, body, { who }) : await adsCampaignWrite(env, act, body));
         if (path === '/api/meta/undo') {
           const r = await metaLocusUndo(env, md, { act, write: body.write }, { who });
           if (r.ok && r.before && (r.level === 'campaign' || r.level === 'adset')) await syncedRow(r.level, r.object, r.before);
           if (r.ok && r.after?.created) await env.DB.prepare(`UPDATE meta_adsets SET status = 'ARCHIVED' WHERE adset_id = ?1`).bind(String(r.after.created)).run().catch(() => {});
           return json(r);
         }
+        /* a tag write on a live ad is only previewed here; the real one goes through /api/adtags/apply (adtags.js) */
+        const gate = metaWriteGate(body); if (gate) return json({ error: gate }, 400);
         const r = await metaLocusWrite(env, md, { ...body, act }, { who });
         if (r.ok && !r.dry && r.after && (r.level === 'campaign' || r.level === 'adset')) await syncedRow(r.level, r.object, r.after);
         /* A Today's call made on the page counts on the morning card's calls line (all made = struck through). */
@@ -9049,6 +9056,19 @@ Fields: ${fields}. Rules: when the person gives a range or says "compare", make 
           await env.DB.prepare(`UPDATE ${t} SET ${m[0]} = ?2 WHERE ${k} = ?1`).bind(String(id), m[1](v)).run().catch(() => {});
         }
       }
+    }
+    /* ---- Ad tags (2026-12-01, src/adtags.js, Locus own tracking 1/5): GET /api/adtags/standard, GET /api/adtags/check
+       (live, cached 15 minutes; no act = every brand's nightly snapshot), POST /api/adtags/apply (owner, dry unless
+       dry: false), PUT /api/adtags/google-ok (owner). Team only, brandsFor limits. */
+    {
+      const ownerReq = async (req, e) => {
+        const tok = (req.headers.get('Authorization') || '').replace(/^Bearer /, '');
+        if (e.ADMIN_TOKEN && tok === e.ADMIN_TOKEN) return true;
+        return String((await sessionEmail(e, req).catch(() => null)) || '').toLowerCase() === String(e.OWNER_EMAIL || OWNER_EMAIL).toLowerCase();
+      };
+      const r = await handleAdTags(request, env, url, path, json, { isAdmin, isOwner: ownerReq, isClient: q => !!clientScope(q), sessionEmail, brandsFor, resolveBrandId, listAccounts,
+        md: { xfetch, listAccounts, getSetting, putSetting } });
+      if (r) return r;
     }
     /* ---- Where we stand (2026-11-22, src/standing.js): the BFCM 3-hour check-in and its Approve. Team only. */
     {

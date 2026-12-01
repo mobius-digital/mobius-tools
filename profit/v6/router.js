@@ -121,6 +121,7 @@ BUILT.add('meetings/past');
 BUILT.add('settings/index');
 
 BUILT.add('creative/production');
+BUILT.add('tracking/index');
 
 /* ---------- the plain frame, when shell.js is not there ---------- */
 function plainFrame(el) {

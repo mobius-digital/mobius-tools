@@ -9,6 +9,8 @@ The to do list for the day the keys move to the engine. Each row is one forward 
 | POST | `/ah/api/actions/done` | ah | account-health/worker/src/actions.js | a write that does more than rows: a tick also runs the follow ups the old worker has registered for a finished task |
 | POST | `/ah/api/actions` | ah | account-health/worker/src/actions.js | a write that does more than rows: the owner is matched to the roster in old code, and a new task may be filed on a calendar by the old worker |
 | GET | `/ah/api/ad-creatives` | ah | account-health/worker/src/worker.js | reads an ad platform live with a key the old worker holds, and the old worker checks each named ad belongs to the caller |
+| GET | `/ah/api/adtags/check` | ah | account-health/worker/src/adtags.js | live read of Meta and Google |
+| GET | `/ah/api/adtags/standard` | ah | account-health/worker/src/adtags.js | the tag standard lives with the tag check on the old worker |
 | GET | `/ah/api/agency/economics` | ah | account-health/worker/src/agency.js | reads the ledger worker and the task tool live |
 | GET | `/ah/api/agency/workload` | ah | account-health/worker/src/agency.js | reads the task tool live |
 | GET | `/ah/api/ask/brief` | ah | account-health/worker/src/worker.js | no old route for this read: the old answer is passed through as it is |

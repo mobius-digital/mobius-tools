@@ -19,6 +19,7 @@
  */
 import { connGet, connSet } from './brands.js';
 import { googleToken } from './asana-brand.js';
+import { recordWrite, doneNote } from './extwrite.js';
 
 let F = fetch;
 export function useFetch(f) { F = f; }
@@ -554,5 +555,34 @@ export async function adsMutate(env, cid, service, operations, validate = false)
 }
 export const adsError = e => gaqlErr(e);
 export async function adsDropCache(env, act) {
-  for (const p of ['gads2', 'gadad', 'gadst', 'gadlk2', 'gadch']) await env.DB.prepare(`DELETE FROM settings WHERE key LIKE ?1`).bind(`${p}:${act}:%`).run().catch(() => {});
+  for (const p of ['gads2', 'gadad', 'gadst', 'gadlk2', 'gadch', 'adtagc']) await env.DB.prepare(`DELETE FROM settings WHERE key LIKE ?1`).bind(`${p}:${act}:%`).run().catch(() => {});
+}
+/* ---------- The account final URL suffix (2026-12-01, adtags.js, Locus own tracking) ----------
+   One account setting, so every click on every campaign carries the Locus tags (adtags.js GOOGLE_SUFFIX). A campaign
+   or ad group suffix overrides it (adtags googleTagCheck lists those). Same contract as adsCampaignWrite: a fresh read,
+   `expect`, `dry`, `validate` (Google's validateOnly), { ok, summary, before, after }. CustomerService mutates ONE
+   operation (not adsMutate's list). Recorded in p_ext_write with the old value, so undo_change puts it back
+   (googlewrite.js undo, `u.suffix`), and one Change Log line. `record: false` (the undo itself) skips the record. */
+export async function adsAccountSuffix(env, act, b = {}, ctx = null) {
+  const cid = await adsCustomer(env, act);
+  if (!cid) return { error: 'This brand has no Google Ads customer ID.' };
+  let cur;
+  try { cur = ((await adsSearch(env, cid, 'SELECT customer.final_url_suffix FROM customer')).results || [])[0]?.customer || {}; }
+  catch (e) { return { error: `Google Ads did not answer: ${gaqlErr(e)}` }; }
+  const from = cur.finalUrlSuffix || '', to = String(b.suffix ?? '').trim();
+  if (from === to) return { error: to ? 'The account already has this URL suffix.' : 'The account has no URL suffix.' };
+  const before = { final_url_suffix: from }, after = { final_url_suffix: to };
+  const summary = `Google Ads account URL suffix ${to ? (from ? 'replaced with' : 'set to') + ' the Locus tags' : 'cleared'}`;
+  if (b.expect && 'final_url_suffix' in b.expect && String(b.expect.final_url_suffix ?? '') !== from) return { error: 'The account URL suffix changed since you opened this. Nothing was written; look again.', stale: true };
+  if (b.dry) return { ok: true, dry: true, summary, before, after };
+  const operation = { update: { resourceName: `customers/${cid}`, finalUrlSuffix: to }, updateMask: 'final_url_suffix' };
+  try {
+    await gfetch(env, SCOPES.ads, `https://googleads.googleapis.com/${ADS_V}/customers/${cid}:mutate`, { body: { operation, ...(b.validate ? { validateOnly: true } : {}) }, headers: adsHeaders(env) });
+  } catch (e) { return { error: `Google Ads refused the change: ${gaqlErr(e)}`, refused: true }; }
+  if (b.validate) return { ok: true, validated: true, summary, before, after };
+  await adsDropCache(env, act);
+  if (b.record === false) return { ok: true, summary, before, after };
+  const id = await recordWrite(env, { platform: 'google', brand: act, object: `customers/${cid}`, name: 'Account URL suffix', action: 'google_url_suffix', before, after,
+    undo: { suffix: { value: from } }, summary, reason: b.reason || null, category: 'other', objectType: 'CUSTOMER', ctx: ctx ? { via: 'locus', ...ctx } : { via: 'locus' } });
+  return { ok: true, write: id, summary, before, after, note: doneNote(`${summary}.`, id) };
 }
