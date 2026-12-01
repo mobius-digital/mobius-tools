@@ -15,7 +15,7 @@ import { CATALOG } from './defs.js';
 import { src, SOURCES, attribution, modelOf, modelLabel, creditSource } from './sources.js';
 import { windowFor, compareWindow, choice, addDays, localDate, DEFAULT_TZ } from './window.js';
 import { goalFor, breakEvenFor } from './goals.js';
-import { relativeTime } from './fmt.js';
+import { relativeTime, num as fmtCount } from './fmt.js';
 import { APP_WRITERS } from './config.js';
 import { session } from './session.js';
 
@@ -231,14 +231,14 @@ async function storeMetric(key, brand, win, opts = {}) {
   }
   if (key === 'store_sales' || key === 'orders') {
     const s = await loadStore(b, win, opts);
-    const st = brandRow(s.data, b), sc = st && st.cur;
+    const st = brandRow(s.data, b), sc0 = st && st.cur, sc = walkCur(sc0, scp.id);
     if (sc) {
-      const amazon = num(sc.amazon && sc.amazon.sales), tts = num(sc.tiktok_shop && sc.tiktok_shop.sales);
+      const amazon = num(sc0.amazon && sc0.amazon.sales), tts = num(sc0.tiktok_shop && sc0.tiktok_shop.sales);
       if (opts.breakdown !== false && key === 'store_sales' && okNum(sc.gross)) {
         f.breakdown = sumBreakdown([
           { id: 'gross', label: 'Gross sales', value: num(sc.gross), source: src('shopify') },
           { id: 'discounts', label: 'Discounts', value: num(sc.discounts), negative: true, source: src('shopify') },
-          { id: 'returns', label: 'Returns', value: num(sc.returns), negative: true, source: src('shopify') },
+          { id: 'returns', label: 'Refunds', value: num(sc.returns), negative: true, source: src('shopify', REFUNDS_DEF) },
           { id: 'shipping', label: 'Shipping charged', value: num(sc.shipping), source: src('shopify') },
         ], value, 'money', { other: scp.webOnly ? 'Other channels and not matched' : 'Not matched' });
         if (amazon > 0 || tts > 0) f.breakdown.note = `Not included: ${amazon > 0 ? 'Amazon' : ''}${amazon > 0 && tts > 0 ? ' and ' : ''}${tts > 0 ? 'TikTok Shop' : ''}`;
@@ -512,6 +512,17 @@ async function sStoreRow(b, win, opts = {}) {
 /** The hub store read's previous block covers this compare window (the server sends the previous period only). */
 const sPrevOk = (data, cw) => !!cw && prevMatches(data && data.window && data.window.pf, data && data.window && data.window.pt, cw, 'previous');
 
+/* NUMBERS AUDIT NUM-7 (2026-12-01): when store sales are the online store, the money walk is the online store's too
+   (the store read's cur.web: Shopify's own web split). Grunk's other channels carry full price lines at near 100% off
+   (Nov 26: whole store gross $27,835 against $6,618 online), so an every-channel walk read $312,254 gross and $257,431
+   discounts for $43,617 of online sales. Without cur.web it is every channel, as before. */
+const walkCur = (sc, salesScope) => (sc && sc.web && okNum(sc.web.gross) && salesScope && (STORE_SCOPE[salesScope] || {}).webOnly ? sc.web : sc);
+export const walkCurFor = walkCur;
+/* NUM-6: refunds land on the ORDER's day (Shopify orders money, as Triple Whale's refund_money), and cancelled
+   orders are left out of sales and refunds alike (Triple Whale counts a cancelled order's refund: 6 of Bonk's 10
+   refunds, Nov 24 to 30, 4 of them Amazon orders). */
+export const REFUNDS_DEF = 'Money refunded on the orders placed in these dates, on the order’s day. Cancelled orders are left out of sales and refunds.';
+
 /** salesWalk(brand, win, { compare }): Gross sales, minus Discounts, minus Returns, plus Shipping charged, equals
     Store sales. rows: [{ id, label, value, sign, pctOfGross, prev, changePts }], total (the Store sales tile),
     equalsStoreSales (the rows, an "Other" row included, land on the tile). An "Other" row only on a real gap. */
@@ -520,12 +531,12 @@ export async function salesWalk(brand, win, opts = {}) {
   const base = { key: 'sales_walk', label: 'Sales breakdown', rows: [], total: null, equalsStoreSales: false, gap: null, compareNote: null, scope: STORE_SCOPE.all.id, includes: STORE_SCOPE.all.label };
   if (b === 'all') return { ...base, ...S_STATE({ window: win, state: 'pending', stateNote: 'One brand at a time' }) };
   const [st, sales] = await Promise.all([sStoreRow(b, win, opts), storeSales(b, win, { compare: 'none', breakdown: false, series: false, goal: false, fresh: opts.fresh })]);
-  const sc = st.row && st.row.cur;
+  const sc = walkCur(st.row && st.row.cur, sales.scope);
   const source = st.row ? storeSourceOf(st.row, win) : src('shopify');
   if (!sc || !okNum(sc.gross)) return { ...base, ...S_STATE({ source, window: win, asOf: st.asOf, state: st.error ? 'error' : 'pending', stateNote: st.error ? String(st.error.message || st.error) : 'The store read has no gross sales for these dates' }) };
   const kind = compareKind(opts), cw = kind ? compareWindow(win, kind) : null;
   const pv = cw && sPrevOk(st.data, cw) ? st.row.prev : null;
-  const parts = [['gross', 'Gross sales', 'gross', 1], ['discounts', 'Discounts', 'discounts', -1], ['returns', 'Returns', 'returns', -1], ['shipping', 'Shipping charged', 'shipping', 1]];
+  const parts = [['gross', 'Gross sales', 'gross', 1], ['discounts', 'Discounts', 'discounts', -1], ['returns', 'Refunds', 'returns', -1], ['shipping', 'Shipping charged', 'shipping', 1]];
   const rows = parts.map(([id, label, f, sign]) => {
     const value = num(sc[f]), prev = pv ? num(pv[f]) : null;
     const share = sPct(value, sc.gross), pshare = pv ? sPct(prev, pv.gross) : null;
@@ -551,11 +562,11 @@ async function storeMoneyLine(key, brand, win, opts = {}) {
   const b = full(brand); win = winOf(b, win);
   const L = key === 'discounts'
     ? { label: 'Discounts', field: 'discounts', den: 'Gross sales', definitionText: 'Money taken off orders by discount codes and automatic discounts.', formula: 'Discount rate = discounts / gross sales' }
-    : { label: 'Refunds', field: 'returns', den: 'Store sales', definitionText: 'Money refunded on returned orders in these dates.', formula: 'Refund rate = refunds / store sales' };
+    : { label: 'Refunds', field: 'returns', den: 'Store sales', definitionText: REFUNDS_DEF, formula: 'Refund rate = refunds / store sales' };
   let source = src('shopify');
   if (b === 'all') return { ...mk(key, b, win, { value: null, state: 'pending', stateNote: 'One brand at a time', label: L.label, format: 'money', source }), better: 'down', rate: null };
   const [st, sales] = await Promise.all([sStoreRow(b, win, opts), storeSales(b, win, { compare: 'none', breakdown: false, series: false, goal: false, fresh: opts.fresh })]);
-  const sc = st.row && st.row.cur;
+  const sc = walkCur(st.row && st.row.cur, sales.scope);
   if (st.row) source = storeSourceOf(st.row, win);
   if (!sc) return { ...mk(key, b, win, { value: null, label: L.label, format: 'money', source, state: st.error ? 'error' : 'pending', stateNote: st.error ? String(st.error.message || st.error) : 'Not in the store read for these dates' }), better: 'down', rate: null };
   const value = num(sc[L.field]);
@@ -624,9 +635,15 @@ export function productRowsFrom(answer, { brand, win, asOf = null } = {}) {
   const b = brandObj(brand);
   const row = answer && Array.isArray(answer.brands) ? answer.brands.find(x => !x.act_id || (b !== 'all' && x.act_id === b.id)) || null : null;
   const list = row && Array.isArray(row.products) ? row.products : null;
-  const source = src('triple_whale', 'About: Triple Whale orders, first 3 items per cart, top 12');
+  /* NUM-8 (2026-12-01): say what the table counts. Products added to the cart on the orders Triple Whale's pixel
+     followed (Bonk, 30 days: 1,229 of the store's 2,008 orders), the first 3 per order, the top 12 only; a free gift or
+     an add-on in the cart (Bonk's divot tool, Grunk's return protection) is marked, not left to lead the table. */
+  const pOrders = row && okNum(row.product_orders) ? +row.product_orders : null, sOrders = row && row.cur && okNum(row.cur.orders) ? +row.cur.orders : null;
+  const max = row && okNum(row.product_rows_max) ? +row.product_rows_max : 12;
+  const note = `About: what was added to the cart on ${pOrders != null ? fmtCount(pOrders) + ' ' : ''}orders Triple Whale's pixel followed${sOrders != null ? ' (of ' + fmtCount(sOrders) + ' store orders)' : ''}, first 3 items per order, top ${max}. Free gifts and add-ons are marked`;
+  const source = src('triple_whale', note);
   if (!list) return { key: 'products', rows: [], total: null, approx: true, note: source.note, ...S_STATE({ source, window: win, asOf, state: 'pending', stateNote: 'No products in the store read for these dates' }) };
-  const rows = list.map(p => ({ id: String(p.id), title: p.title || String(p.id), orders: num(p.orders), sales: num(p.revenue ?? p.sales) }));
+  const rows = list.map(p => ({ id: String(p.id), title: (p.title || String(p.id)) + (p.gift ? ' (free gift or add-on)' : ''), gift: !!p.gift, orders: num(p.orders), sales: num(p.revenue ?? p.sales) }));
   const total = r2(rows.reduce((t, r) => t + (r.sales || 0), 0));
   rows.forEach(r => { r.share = sPct(r.sales, total); });
   rows.sort((x, y) => (y.sales || 0) - (x.sales || 0));

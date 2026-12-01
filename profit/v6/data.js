@@ -215,6 +215,18 @@ export function applySamplePlan(json, plan, name) {
   if (out.from) out.from = plan.from;
   if (out.to) out.to = plan.to;
   if (json.window && typeof json.window === 'object') out.window = { ...json.window, from: plan.from, to: plan.to, pf: plan.pf, pt: plan.pt, span: plan.n };
+  /* NUMBERS AUDIT NUM-10 (2026-12-01): the Google tile is the Google read's days (google-ads, re-dated day by day) and
+     Google ROAS is the pass-through read's cur. Scaled by the week factor, cur drifted from its own days (Nov 24 to 30:
+     sales $17,944 over the tile's $5,350 is 3.35x, the ROAS tile read 3.21x). The Google pass-through's cur is the sum
+     of its re-dated series, the same days the Google read has, and its ratios follow. */
+  if (name === 'hub-paid-google' && Array.isArray(out.brands)) {
+    for (const b of out.brands) {
+      if (!b || !b.cur || !Array.isArray(b.series) || !b.series.length) continue;
+      for (const k of ['spend', 'revenue', 'purchases', 'impressions', 'clicks']) if (b.series.some(r => typeof r[k] === 'number')) b.cur[k] = Math.round(b.series.reduce((t, r) => t + (+r[k] || 0), 0) * 100) / 100;
+      if (b.cur.spend > 0) b.cur.roas = Math.round((b.cur.revenue / b.cur.spend) * 10000) / 10000;
+      if (b.cur.purchases > 0) b.cur.cpa = Math.round((b.cur.spend / b.cur.purchases) * 100) / 100;
+    }
+  }
   /* totals that rows carry are the sum of the rows, so a total always adds up to its days */
   if (out.totals && Array.isArray(out.rows) && out.rows.length) {
     for (const k of Object.keys(out.totals)) if (out.rows.some(r => typeof r[k] === 'number')) out.totals[k] = Math.round(out.rows.reduce((t, r) => t + (+r[k] || 0), 0) * 100) / 100;

@@ -179,6 +179,7 @@
         }
       ],
       "product_orders": 3,
+      "product_rows_max": 12,
       "store_source": "triple_whale",
       "store_label": "Store numbers: Triple Whale (Shopify not synced yet)"
     }

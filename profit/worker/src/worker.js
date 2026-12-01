@@ -27,7 +27,7 @@ const DASHBOARD_URL = 'https://locus.go-mobius-digital.com/profit/';
 import { handleSeason, seasonPublic } from './season.js';
 import { handleShopifyApp, REQUIRED_SCOPES, missingScopes } from './shopifyapp.js';
 import { shopToken, exchangeCode, ensureTokenColumns } from './shoptoken.js';
-import { syncShopDaily, noteSyncError, ensureShopDaily, backfillShopOrders, holdsAllOrders } from './shopsync.js';
+import { syncShopDaily, noteSyncError, ensureShopDaily, backfillShopOrders, holdsAllOrders, shopGql } from './shopsync.js';
 import { ORDER_TOPICS, handleOrderWebhook, redactCustomer, dataRequest, redactShopOrders, ensureShopOrders, shopifyId } from './shoporders.js';
 import { pixelStatus, pixelOn, pixelOff, pixelUninstalled, embedLink, queueRedact, ensureLcShop } from './shoppixel.js';
 import { journeyBackfill } from './shopjourney.js';
@@ -1523,6 +1523,18 @@ async function productTitles(env, acct, ids) {
     const ps = j.products || [];
     for (const p of ps) if (p.id != null) map[String(p.id)] = p.title || '';
     if (ps.length < 250) break;
+  }
+  /* NUM-8 (2026-12-01): an unlisted product (Grunk's "Free Unlimited Return" protection line, its top row) is not in the
+     public listing and read "Product 10566101139649". Ask the store's own Admin API (Locus's Shopify app, read_products)
+     for the ids still missing. No app token: they stay as they were. */
+  const missing = ids.map(String).filter(id => !(id in map) && !(id in manual) && /^\d+$/.test(id));
+  if (missing.length) {
+    const tok = await shopToken(env, acct.tw_shop).catch(() => null);
+    if (tok) {
+      const d = await shopGql(fetch, acct.tw_shop, tok)(`query($ids: [ID!]!) { nodes(ids: $ids) { ... on Product { legacyResourceId title } } }`,
+        { ids: missing.slice(0, 50).map(id => `gid://shopify/Product/${id}`) }).catch(() => null);
+      for (const n of (d && d.nodes) || []) if (n && n.legacyResourceId) map[String(n.legacyResourceId)] = n.title || '';
+    }
   }
   try { await env.DB.prepare(`INSERT INTO settings (key, value) VALUES (?1, ?2) ON CONFLICT(key) DO UPDATE SET value = excluded.value`).bind(key, JSON.stringify({ at: Date.now(), map })).run(); } catch { /* cache only */ }
   return { ...map, ...manual };

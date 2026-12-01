@@ -29,7 +29,7 @@
  */
 import { metaOf } from './brandids.js';
 import { rulesFor, goalOf, LEAD_CPL } from './brand.js';
-import { storeSwitchMany, markSource, sourceOf, storeTag, SHOP_METRICS } from './storesource.js';
+import { storeSwitchMany, markSource, sourceOf, storeTag, SHOP_METRICS, readShop, webCovered, overlayShopify } from './storesource.js';
 import { memo } from './memo.js';
 import { ALL_MODELS, isLocusModel, attrLabel, touchModel, sideModels, attrModeOf, modelFor, oneBrandAsked } from './attrsource.js';
 import { pathsFrom, topAds, trimRows, pathsWindow, pathsKey, PATHS_CAP_ROWS } from './paths.js';
@@ -1324,9 +1324,34 @@ async function storeBrand(env, ctx, a, w, piv) {
   for (const o of ords || []) { let p = []; try { p = JSON.parse(o.products_json); } catch {} for (const id of p.slice(0, 3)) { const b = pc[id] ||= { id, orders: 0, revenue: 0 }; b.orders++; b.revenue += num(o.total) / Math.max(1, Math.min(3, p.length)); } }
   const top = Object.values(pc).sort((x, y) => y.orders - x.orders).slice(0, 12);
   const titles = await ctx.productTitles(a, top.map(t => t.id)).catch(() => ({}));
-  return { act_id: a.act_id, name: a.name, currency: a.currency, cur, prev, series, prev_series, products: top.map(t => ({ ...t, title: titles[t.id] || `Product ${t.id}` })), product_orders: (ords || []).length,
+  const gifts = await giftIds(env, a.act_id);
+  /* The online store's own gross, discounts, refunds and shipping beside the whole store's (NUM-7): store sales are the
+     online store (v6), so its breakdown must be too. Grunk's other channels carry full price lines at near 100% off
+     (Nov 26: whole store gross $27,835 against $6,618 on the online store). */
+  if (sourceOf(piv)?.source === 'shopify') cur.web = await webRoll(env, ctx, a, w.from, w.to).catch(() => null);
+  return { act_id: a.act_id, name: a.name, currency: a.currency, cur, prev, series, prev_series,
+    products: top.map(t => { const title = titles[t.id] || `Product ${t.id}`; return { ...t, title, ...(gifts.has(String(t.id)) || isGiftTitle(title) ? { gift: true } : {}) }; }),
+    product_orders: (ords || []).length, product_rows_max: 12,
     /* Where the store numbers came from (storesource.js). What sells first stays Triple Whale's order list. */
     ...storeTag(sourceOf(piv)) };
+}
+
+/* NUM-8 (2026-12-01): a free gift or an add-on in the cart is not what sells. Bonk's top row was the free "Hole Out
+   Divot Tool" (92% of its price discounted), Grunk's the $3.30 "Free Unlimited Return" protection line. Flagged by
+   title, or by id in settings productGifts:<brand> (a JSON list) for a gift whose title does not say so. */
+export const isGiftTitle = t => /\b(free|gift|protection|insurance|guarantee)\b/i.test(String(t || ''));
+async function giftIds(env, act) {
+  const r = await env.DB.prepare(`SELECT value FROM settings WHERE key = ?1`).bind(`productGifts:${act}`).first().catch(() => null);
+  try { const v = JSON.parse(r?.value || '[]'); return new Set((Array.isArray(v) ? v : []).map(String)); } catch { return new Set(); }
+}
+/** The store roll of [from, to] on the online store's own Shopify figures, or null when a day has no split. */
+async function webRoll(env, ctx, a, from, to) {
+  const shop = await readShop(env, [a], from, to, { web: true });
+  const rows = shop.rows[a.act_id] || [];
+  if (!webCovered(rows, from, to, { tz: a.tz || 'UTC' })) return null;
+  const piv = overlayShopify({}, rows, from, to, { web: true });
+  const r = storeRoll(piv, from, to, ctx.addDays);
+  return { gross: r.gross, discounts: r.discounts, returns: r.returns, shipping: r.shipping, taxes: r.taxes, revenue: r.revenue, orders: r.orders };
 }
 
 /* ---------- Email ---------- */

@@ -20,3 +20,12 @@ export async function productTitles(ctx, acct, ids) {
   if (!fresh) throw new NeedsOld('the kept product names are older than a day, the old worker reads the store again');
   return { ...(cache.map || {}), ...manual };
 }
+
+/** NUM-8 (2026-12-01; old hub.js isGiftTitle, giftIds): a free gift or an add-on in the cart is flagged, by title or by
+ *  id in settings productGifts:<brand>. */
+export const isGiftTitle = t => /\b(free|gift|protection|insurance|guarantee)\b/i.test(String(t || ''));
+export async function giftIds(ctx, acct) {
+  const rows = await ctx.db.all('store.productNames', { act: acct.act_id });
+  const v = safeJson((rows.find(r => r.key === `productGifts:${acct.act_id}`) || {}).value, []);
+  return new Set((Array.isArray(v) ? v : []).map(String));
+}
