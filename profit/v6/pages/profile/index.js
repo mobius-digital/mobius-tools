@@ -84,8 +84,8 @@ function columnsCard() {
     /* Delete names what it takes away (2026-12-01 audit, ISO-14: on a phone a bare "Delete" said nothing): only this
        person's saved set on this device; the table goes back to its own columns. */
     box.replaceChildren(...(rows.length ? rows.map(r => { const what = r.kind === 'view' ? r.name : tableName(r.table);
-      const del = button('Delete', { size: 'sm', kind: 'ghost', icon: 'close', onClick: () => { deleteColumns(r); paint(); toast('Deleted ' + what + '. ' + DEVICE); } });
-      del.setAttribute('aria-label', 'Delete the saved columns ' + what + ' from this device');
+      const del = (session() || {}).preview ? null : button('Delete', { size: 'sm', kind: 'ghost', icon: 'close', onClick: () => { deleteColumns(r); paint(); toast('Deleted ' + what + '. ' + DEVICE); } });
+      if (del) del.setAttribute('aria-label', 'Delete the saved columns ' + what + ' from this device');
       return h('div', { class: 'pf-col' },
         h('div', null, h('b', null, what), h('small', null, (r.kind === 'view' ? tableName(r.table) + ', ' : 'Your columns, ') + r.columns + (r.columns === 1 ? ' column' : ' columns'))),
         del); })

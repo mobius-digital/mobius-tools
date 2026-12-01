@@ -94,4 +94,27 @@ await ok('a refused address that lands on the page already open is taken out of 
   assert.match(r, /if \(typed !== href\(current\)\) \{ history\.replaceState\(null, '', href\(current\) \+ \(q \? '\?' \+ q : ''\)\); sayRefused\(raw, current\); \}/);
 });
 
+await ok('site storage blocked: preview() and token() answer nothing instead of throwing, so boot reaches sign in', async () => {
+  const { preview, token } = await import('../config.js');
+  const blocked = () => { throw new Error('Access is denied for this document.'); };
+  Object.defineProperty(globalThis, 'sessionStorage', { get: blocked, configurable: true });
+  Object.defineProperty(globalThis, 'localStorage', { get: blocked, configurable: true });
+  try {
+    assert.equal(preview(), null);
+    assert.equal(token(), '');
+  } finally { delete globalThis.sessionStorage; delete globalThis.localStorage; }
+});
+
+await ok('recheck leftovers: Ask, Tracking tags and the Profile Delete follow the same rule', () => {
+  assert.match(src('shell.js'), /if \(viewOnly\(ss\) \|\| ss\.preview\) return null;/, 'no Ask button for a viewer or a preview');
+  const tags = src('pages/tracking/tags.js');
+  assert.match(tags, /const may = can\(ctx && ctx\.session\);/);
+  assert.match(tags, /const nextBtn = \(\) => !may \? null/);
+  assert.match(tags, /a\.state === 'standard' \|\| !may \? null/);
+  assert.match(tags, /swap\(gBtn, !may \? null/);
+  assert.match(src('pages/profile/reads.js'), /if \(pv && pv\.email\) return pv\.email\.toLowerCase\(\);/, 'a preview lists the client login\'s saved columns, not the owner\'s');
+  assert.match(src('pages/profile/index.js'), /\(session\(\) \|\| \{\}\)\.preview \? null : button\('Delete'/);
+  assert.match(src('pages/settings/index.js'), /'A 0 or blank box uses the standard rule\.'/);
+});
+
 done('roles');

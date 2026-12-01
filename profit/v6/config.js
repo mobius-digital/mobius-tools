@@ -77,9 +77,10 @@ export function workers() {
     sessionStorage (this tab only, gone when it closes), never in the shared keys. -> { token, email, name, exp } or
     null. Never in sample mode. */
 export function preview() {
-  if (typeof sessionStorage === 'undefined' || QS_SAMPLE()) return null;
+  if (QS_SAMPLE()) return null;
+  /* reading sessionStorage at all throws where the browser blocks site data: that is no preview, never a failed boot */
   let p = null;
-  try { p = JSON.parse(sessionStorage.getItem(LS6.preview) || 'null'); } catch { return null; }
+  try { if (typeof sessionStorage === 'undefined') return null; p = JSON.parse(sessionStorage.getItem(LS6.preview) || 'null'); } catch { return null; }
   if (!p || typeof p.token !== 'string' || !p.token || (p.exp && +p.exp < Date.now() + 60e3)) return null;
   return { token: p.token, email: String(p.email || ''), name: p.name ? String(p.name) : '', exp: +p.exp || 0 };
 }

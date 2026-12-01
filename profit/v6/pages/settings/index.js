@@ -171,7 +171,8 @@ async function goalsSection(S) {
         row(NAMES.goal_ncpa, 'Ad spend for one new customer.', edit('goal_ncpa', { prefix: '$', width: 64 })),
         row(NAMES.goal_cpl, 'Ad spend for one lead.', edit('goal_cpl', { prefix: '$', step: 0.05, width: 64 }))),
       h('h3', { class: 'st6-sub' }, 'Platform goals'), plat),
-    block({ title: 'Ad rules', range: 'A 0 or blank box uses the agency standard.', share: false },
+    /* a client and See as client: no agency in the words (2026-12-01 recheck, ISO-4) */
+    block({ title: 'Ad rules', range: (session().role === 'client' || session().asClient) ? 'A 0 or blank box uses the standard rule.' : 'A 0 or blank box uses the agency standard.', share: false },
       say(h('b', null, 'Wait. '), 'Make no call on an ad set until it has spent ', rule('cr_judge_x', { suffix: 'x', step: 0.5 }), ' its goal and run ', rule('cr_min_days', { suffix: 'days' }), '.'),
       say(h('b', null, 'Scale '), 'an ad set with ', rule('cr_scale_buys'), ' or more results on goal.'),
       say(h('b', null, 'Cut '), 'when it spent ', rule('cr_cut_zero_x', { suffix: 'x', step: 0.5 }), ' the goal with no result, or ', rule('cr_cut_spend_x', { suffix: 'x', step: 0.5 }), ' the goal at more than ',

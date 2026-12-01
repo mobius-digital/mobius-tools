@@ -144,6 +144,29 @@ await check('/api/me says access: viewer for a view only teammate (2026-12-01 au
   setSetting('userRoles', {});
 });
 
+await check('See as client (2026-12-01 recheck): the preview session lasts two hours, reads, never writes on either worker, and does not stamp the client as seen', async () => {
+  const p = await ah(OWNER, 'POST', '/api/clients/preview', { email: 'nick@alpha.com' });
+  assert.equal(p.status, 200, JSON.stringify(p.j)); assert.equal(p.j.preview, true);
+  assert.ok(p.j.exp > Date.now() && p.j.exp <= Date.now() + 2 * 3600e3 + 5e3, 'two hours, not thirty days');
+  assert.equal((await ah(TEAM, 'POST', '/api/clients/preview', { email: 'nick@alpha.com' })).status, 403, 'the owner only');
+  const PV = p.j.token;
+  const users = getSetting('clientUsers'); const seenBefore = users['nick@alpha.com'].last_seen || null;
+  delete users['nick@alpha.com'].last_seen; setSetting('clientUsers', users);
+  const me = await ah(PV, 'GET', '/api/me');
+  assert.equal(me.status, 200); assert.equal(me.j.role, 'client'); assert.equal(me.j.preview, true);
+  assert.ok(!getSetting('clientUsers')['nick@alpha.com'].last_seen, 'a preview is not the client opening Locus');
+  assert.equal((await ah(PV, 'GET', '/api/accounts')).status, 200, 'it reads');
+  assert.notEqual((await pf(PV, 'GET', '/api/brand?act=brand_alpha')).status, 403, 'it reads on the profit worker');
+  for (const [w, m, path, body] of [['ah', 'POST', '/api/notes', { act: 'brand_alpha', text: 'x', page: '#/' }], ['ah', 'PUT', '/api/clients/me', { name: 'x' }],
+    ['pf', 'PUT', '/api/brand/rules', { act: 'brand_alpha', rules: {} }], ['ah', 'POST', '/api/production/decide', { act: 'brand_alpha', id: 'x', decision: 'approve' }]]) {
+    const r = await call(w, PV, m, path, body);
+    assert.equal(r.status, 403, `${m} ${path}: ${JSON.stringify(r.j)}`); assert.match(r.j.error, /See as client only looks/);
+  }
+  /* the client's own login is untouched by it */
+  assert.equal((await ah(CLIENT, 'GET', '/api/me')).j.preview, undefined);
+  if (seenBefore) { const u = getSetting('clientUsers'); u['nick@alpha.com'].last_seen = seenBefore; setSetting('clientUsers', u); }
+});
+
 /* 2026-11-05 audit: EVERY rule that names a brand refuses another brand's id, in the query and in the body, before any
    handler runs (half the rules had no line of their own). One sweep over CLIENT_RULES, so a new rule is covered too. */
 await check('every brand-scoped client rule refuses another brand (query and body)', async () => {

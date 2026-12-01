@@ -1,6 +1,6 @@
 import { useFetch as tiktokFetch, tiktokStatus, tiktokStart, tiktokCallback, tiktokReport, setTiktokLink } from './tiktok.js';
 import { useFetch as assetsFetch, syncAssets, tagAssets, listAssets, assetsTick, assetFile, removeLook, tagBacklog } from './assets.js';
-import { guardBrands, brandsFor, openIdsFor, clientScope, isClientEmail } from './brandguard.js';
+import { guardBrands, brandsFor, openIdsFor, clientScope, isClientEmail, isPreviewToken } from './brandguard.js';
 import { handleCommand } from './command.js';
 import { remoteRefresh as shopRemote } from './shopifywrite.js';
 import { shopToken } from '../../../profit/worker/src/shoptoken.js';
@@ -7588,9 +7588,13 @@ async function hmacKey(env) {
 /** Session token: base64url(email|exp) + '.' + HMAC. Verified by every tool worker sharing SESSION_SECRET. */
 /** Token refresh through the profit worker for the hourly Shopify daily sync (shopifywrite.js remoteRefresh). */
 function shopRemoteRefresh(env) { return shopRemote(env, { mintSession }); }
-async function mintSession(env, email) {
-  const exp = Date.now() + SESSION_DAYS * 86400e3;
-  const payload = btoa(`${email}|${exp}`).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+/* opts.preview: the owner's See as client (clients.js /api/clients/preview). A third payload field 'p' marks it, it
+   lasts PREVIEW_MS, and brandguard.js refuses every write sent with it (isPreviewToken). verifySession ignores it. */
+const PREVIEW_MS = 2 * 3600e3;
+async function mintSession(env, email, opts = {}) {
+  const preview = !!opts && opts.preview === true;
+  const exp = Date.now() + (preview ? PREVIEW_MS : SESSION_DAYS * 86400e3);
+  const payload = btoa(`${email}|${exp}${preview ? '|p' : ''}`).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
   const sig = b64u(await crypto.subtle.sign('HMAC', await hmacKey(env), new TextEncoder().encode(payload)));
   return { token: `mds.${payload}.${sig}`, email, exp };
 }
@@ -10430,7 +10434,12 @@ Fields: ${fields}. Rules: when the person gives a range or says "compare", make 
       /* role: owner | team | client (2026-10-09). The profit and ledger workers delegate here, so a client
          must say so: they refuse role 'client' outside the client allowlist. */
       const cs = clientScope(request);
-      if (cs) { await touchClient(env, cs.email, 'seen').catch(() => {}); return json({ email: cs.email, exp: sess?.exp || null, master: false, role: 'client', client: await meClient(env, cs.email) }); }
+      /* the owner's See as client (a preview session) is not the client opening Locus: no "seen" stamp, and it says so */
+      if (cs) {
+        const pv = isPreviewToken(request.headers.get('Authorization'));
+        if (!pv) await touchClient(env, cs.email, 'seen').catch(() => {});
+        return json({ email: cs.email, exp: sess?.exp || null, master: false, role: 'client', ...(pv ? { preview: true } : {}), client: await meClient(env, cs.email) });
+      }
       /* No name on the sign-in: only the admin key is the owner (master). access: 'viewer' = a view only teammate
          (roleFor, settings.userRoles); every write but its own prefs is refused for it above, so v6 draws no team
          button for it (2026-12-01 audit, ISO-2). The owner is never a viewer. */

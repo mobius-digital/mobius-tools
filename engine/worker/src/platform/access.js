@@ -141,6 +141,7 @@ const oldPath = req => splitPath(req.url.pathname) || { worker: '', path: req.ur
 const lookMay = (row, req) => !READS.has(req.method) && !!row && row.access.look_may === true;
 
 function clientMayWrite(caller, req, row) {
+  if (caller.client.preview === true) return READS.has(req.method);   // See as client: reads only, as the old guard
   if (READS.has(req.method) || !caller.client.read_only || lookMay(row, req)) return true;
   if (caller.client.hq) return false;
   return READONLY_CLIENT_MAY.has(`${req.method} ${oldPath(req).path}`);

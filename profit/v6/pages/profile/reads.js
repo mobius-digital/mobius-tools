@@ -8,7 +8,7 @@
 
 import { isSample, saveSetting } from '../../data.js';
 import { load } from '../../reads.js';
-import { LS, LS6, token } from '../../config.js';
+import { LS, LS6, token, preview } from '../../config.js';
 import { deleteView } from '../../kit/layout.js';
 import { previewPath } from './notify.js';
 import { sampleDelivery, samplePrefs, sampleAutomations } from './sample.js';
@@ -34,6 +34,9 @@ export async function automations() {
 const get = k => { try { return localStorage.getItem(k); } catch { return null; } };
 function who() {
   if (isSample()) return 'sample';
+  /* See as client: the tab is the client login's (app.js setUser), so the owner's saved columns are never listed here */
+  const pv = preview();
+  if (pv && pv.email) return pv.email.toLowerCase();
   const e = get(LS.email);
   return (e || 't:' + String(token() || '').slice(-16)).toLowerCase();
 }

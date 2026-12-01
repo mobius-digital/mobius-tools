@@ -19,6 +19,7 @@ import { attributionPicker } from './kit/table.js';
 import { relativeTime } from './fmt.js';
 import { numText } from './kit/number.js';
 import { THEMES, themePick, themeNow, setTheme, applyTheme, watchSystem } from './theme.js';
+import { viewOnly } from './session.js';
 
 const S = { el: null, session: null, menuFor: null, onNavigate: null, onSignOut: null, route: null, ctlIds: [], head: {} };
 const PLATFORMS = ['meta', 'google', 'tiktok', 'amazon'];
@@ -241,6 +242,9 @@ function themeButton() {
 
 /* ---------- Ask: the docked panel (pages/ask/panel.js listens for lx:ask and owns Ctrl K) ---------- */
 function askButton() {
+  /* Ask sends (ask.send): a view only teammate and See as client get no button (2026-12-01 recheck) */
+  const ss = S.session || {};
+  if (viewOnly(ss) || ss.preview) return null;
   const b = h('button', { type: 'button', class: 'rbtn ask-btn', 'aria-label': 'Ask ' + AI_NAME }, ic('ai'));
   tooltip(b, 'Ask ' + AI_NAME + ' about this page (Ctrl K)');
   b.addEventListener('click', () => { try { window.dispatchEvent(new CustomEvent('lx:ask', { detail: {} })); } catch {} });
