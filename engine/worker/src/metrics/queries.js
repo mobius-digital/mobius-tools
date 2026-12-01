@@ -38,6 +38,11 @@ export const queries = {
     sql: `SELECT act_id, day, sales, total_sales, taxes, shipping, gross_sales, refunds, orders, new_orders,
                  returning_orders, zero_orders, orders_source, synced_at, orders_at FROM p_shop_daily
           WHERE {{brands:act_id}} AND act_id IN (:acts) AND day BETWEEN :from AND :to` },
+  /* The online store split of the same days (profit shopsync.js web_* columns), read only by /api/client. */
+  shopWebDays: { scope: 'brands',
+    sql: `SELECT act_id, day, total_sales, orders, new_orders, web_total_sales, web_taxes, web_shipping, web_gross_sales,
+                 web_refunds, web_sales, web_orders, web_new_orders, web_at FROM p_shop_daily
+          WHERE {{brands:act_id}} AND act_id IN (:acts) AND day BETWEEN :from AND :to` },
   storeModes: { scope: 'brands',
     sql: `SELECT b.act_id AS act_id, s.value AS value FROM brand_accounts b
           JOIN settings s ON s.key = 'storeSource:' || b.act_id WHERE {{brands:b.act_id}} AND b.act_id IN (:acts)` },

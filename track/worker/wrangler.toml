@@ -58,5 +58,7 @@ dead_letter_queue = "locus-track-dlq"
 
 # Every 15 minutes: privacy deletions, status and the daily purge (src/redact.js), then the order join of recent orders
 # (src/join.js, own tracking PR 3). Daily 11:15 UTC: the order join of the last 35 days (DAILY_CRON in src/worker.js).
+# Each join is followed by the lc: attribution models over the same days (src/models.js, own tracking PR 4). The daily
+# side by side runs at 11:30 UTC on its own line: lc_coverage and the gate summary lcGate:<brand> (src/compare.js, PR 5).
 [triggers]
-crons = ["*/15 * * * *", "15 11 * * *"]
+crons = ["*/15 * * * *", "15 11 * * *", "30 11 * * *"]

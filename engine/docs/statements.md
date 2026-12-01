@@ -2,7 +2,7 @@
 
 Made by `node engine/worker/tools/gen-lists.mjs`. Do not edit by hand.
 
-Every statement the engine can run. 183 in all, 12 of them writes.
+Every statement the engine can run. 190 in all, 12 of them writes.
 
 | Name | Scope | Write | Why no brand | SQL |
 |---|---|---|---|---|
@@ -15,6 +15,7 @@ Every statement the engine can run. 183 in all, 12 of them writes.
 | ads.attrByAdDay | brands |  |  | `SELECT ad_id, date, SUM(revenue) rev, SUM(orders) ord FROM tw_ad_attr WHERE {{brands:act_id}} AND act_id = :act AND model = :model AND date BETWEEN :from AND :to AND (platform = 'meta' OR platform IS NULL) GROUP BY ad_id, date` |
 | ads.attrMetaMany | brands |  |  | `SELECT act_id, date, SUM(revenue) rev, SUM(orders) ord FROM tw_ad_attr WHERE {{brands:act_id}} AND act_id IN (:acts) AND model = :model AND date BETWEEN :from AND :to AND (platform = 'meta' OR platform IS NULL) GROUP BY act_id, date` |
 | ads.attrPlatformMany | brands |  |  | `SELECT act_id, date, SUM(revenue) rev, SUM(orders) ord FROM tw_ad_attr WHERE {{brands:act_id}} AND act_id IN (:acts) AND model = :model AND date BETWEEN :from AND :to AND platform = :platform GROUP BY act_id, date` |
+| ads.attrSource | brand |  |  | `SELECT value FROM settings WHERE key = 'attrSource:' // {{brand_id}}` |
 | ads.attrTotalOne | brands |  |  | `SELECT SUM(revenue) rev, SUM(orders) ord, COUNT(*) n FROM tw_ad_attr WHERE {{brands:act_id}} AND act_id = :act AND model = :model AND date BETWEEN :from AND :to AND (platform = 'meta' OR platform IS NULL)` |
 | ads.batchAngles | brands |  |  | `SELECT b.num, g.name angle FROM p_br_batch b LEFT JOIN p_br_angle g ON g.id = b.angle_id WHERE {{brands:b.act_id}} AND b.act_id = :act` |
 | ads.campaigns | brands |  |  | `SELECT campaign_id, name, objective, status, daily_budget, lifetime_budget, bid_strategy FROM meta_campaigns WHERE act_id IN (SELECT external_id FROM connections WHERE kind = 'meta' AND brand_id = :act AND {{brands:brand_id}})` |
@@ -25,6 +26,9 @@ Every statement the engine can run. 183 in all, 12 of them writes.
 | ads.launchesOne | brand |  |  | `SELECT * FROM p_launch WHERE {{brand:act}} AND act = :act ORDER BY at DESC LIMIT 200` |
 | ads.launchesToFile | brand |  |  | `SELECT COUNT(*) n FROM p_launch l JOIN p_br_batch b ON b.id = l.batch_id WHERE {{brand:l.act}} AND l.act = :act AND l.filed_at IS NULL AND b.verdict IN ('winner', 'loser', 'cancelled')` |
 | ads.launchesToLink | brand |  |  | `SELECT COUNT(*) n FROM p_launch l WHERE {{brand:l.act}} AND l.act = :act AND l.batch_id IS NULL AND l.num IS NOT NULL AND EXISTS (SELECT 1 FROM p_br_batch b WHERE b.act_id = l.act AND b.num = l.num)` |
+| ads.lcCoverage | brand |  |  | `SELECT COUNT(*) orders, SUM(CASE WHEN touches > 0 THEN 1 ELSE 0 END) touched, SUM(CASE WHEN paid_touches > 0 THEN 1 ELSE 0 END) paid FROM lc_order WHERE {{brand:act_id}} AND act_id = :act AND day BETWEEN :from AND :to` |
+| ads.lcFirstDay | brand |  |  | `SELECT MIN(day) d FROM lc_order WHERE {{brand:act_id}} AND act_id = :act` |
+| ads.lcGate | brand |  |  | `SELECT value FROM settings WHERE key = 'lcGate:' // {{brand_id}}` |
 | ads.leadSplitMany | brands |  |  | `SELECT c.brand_id act_id, CASE WHEN d.date >= :from THEN 'cur' ELSE 'prev' END win, SUM(d.spend) spend, SUM(d.leads) leads FROM ad_daily d JOIN connections c ON c.kind = 'meta' AND c.external_id = d.act_id JOIN ads x ON x.ad_id = d.ad_id JOIN meta_campaigns mc ON mc.campaign_id = x.campaign_id WHERE mc.objective IN ('OUTCOME_LEADS', 'LEAD_GENERATION') AND {{brands:c.brand_id}} AND c.brand_id IN (:acts) AND ((d.date BETWEEN :from AND :to) OR (d.date BETWEEN :pf AND :pt)) GROUP BY c.brand_id, win` |
 | ads.metaAdRows | brands |  |  | `SELECT d.ad_id, x.name ad_name, x.adset_id, x.campaign_id, x.media_type, x.first_spend_date, x.created_time, SUM(d.spend) spend, SUM(d.impressions) impr, SUM(d.reach) reach, SUM(d.link_clicks) clicks, SUM(d.clicks_all) clicks_all, SUM(d.add_to_cart) atc, SUM(d.purchases) p_ord, SUM(d.revenue) p_rev, SUM(d.video_3s) v3, SUM(d.video_thruplay) thru, SUM(d.video_plays) plays, SUM(d.video_p25) p25, SUM(d.video_p50) p50, SUM(d.video_p75) p75, SUM(d.video_p100) p100, SUM(d.leads) leads, SUM(d.initiate_checkout) ic FROM ad_daily d LEFT JOIN ads x ON x.ad_id = d.ad_id WHERE d.act_id IN (SELECT external_id FROM connections WHERE kind = 'meta' AND brand_id = :act AND {{brands:brand_id}}) AND d.date BETWEEN :from AND :to GROUP BY d.ad_id` |
 | ads.metaDaysByCampaign | brands |  |  | `SELECT d.date, COALESCE(x.campaign_id, '?') campaign_id, SUM(d.spend) spend, SUM(d.impressions) impr, SUM(d.reach) reach, SUM(d.link_clicks) clicks, SUM(d.clicks_all) clicks_all, SUM(d.add_to_cart) atc, SUM(d.purchases) p_ord, SUM(d.revenue) p_rev, SUM(d.video_3s) v3, SUM(d.video_thruplay) thru, SUM(d.video_plays) plays, SUM(d.video_p25) p25, SUM(d.video_p50) p50, SUM(d.video_p75) p75, SUM(d.video_p100) p100, SUM(d.leads) leads, SUM(d.initiate_checkout) ic FROM ad_daily d LEFT JOIN ads x ON x.ad_id = d.ad_id WHERE d.act_id IN (SELECT external_id FROM connections WHERE kind = 'meta' AND brand_id = :act AND {{brands:brand_id}}) AND d.date BETWEEN :from AND :to GROUP BY d.date, campaign_id ORDER BY d.date` |
@@ -89,6 +93,7 @@ Every statement the engine can run. 183 in all, 12 of them writes.
 | brands.adTags | brand |  |  | `SELECT ad_id, batch_id FROM p_br_adtag WHERE act_id = {{brand_id}}` |
 | brands.ads | brand |  |  | `SELECT ad_id, name, created_time, status, media_type FROM ads WHERE act_id IN (SELECT external_id FROM connections WHERE brand_id = {{brand_id}} AND kind = 'meta')` |
 | brands.angles | brand |  |  | `SELECT * FROM p_br_angle WHERE act_id = {{brand_id}} ORDER BY created_at` |
+| brands.attrSources | none |  | each brand's attribution switch lives in the agency settings table; only the caller's brands are used | `SELECT key, value FROM settings WHERE key LIKE 'attrSource:%'` |
 | brands.batches | brand |  |  | `SELECT * FROM p_br_batch WHERE act_id = {{brand_id}}` |
 | brands.brandAccount | brand |  |  | `SELECT act_id, name, currency, tz, target_cpa, target_roas, tw_shop, meta_act FROM brand_accounts WHERE act_id = {{brand_id}}` |
 | brands.brandRows | brands |  |  | `SELECT * FROM brands WHERE {{brands:id}} ORDER BY status = 'active' DESC, name` |
@@ -96,6 +101,7 @@ Every statement the engine can run. 183 in all, 12 of them writes.
 | brands.concepts | brand |  |  | `SELECT * FROM p_br_concept WHERE act_id = {{brand_id}} ORDER BY created_at` |
 | brands.connectionRows | brands |  |  | `SELECT id, brand_id, kind, external_id, label, is_primary, status, config_json, last_sync, last_error, source FROM connections WHERE {{brands:brand_id}} ORDER BY kind, is_primary DESC` |
 | brands.docs | brand |  |  | `SELECT * FROM p_br_doc WHERE act_id = {{brand_id}}` |
+| brands.lcFrom | brands |  |  | `SELECT b.id AS act_id, (SELECT MIN(l.day) FROM lc_order l WHERE l.act_id = b.id AND l.join_via <> 'none') AS d FROM brands b WHERE {{brands:b.id}}` |
 | brands.lines | brand |  |  | `SELECT * FROM p_br_line WHERE act_id = {{brand_id}} ORDER BY sort, created_at` |
 | brands.metaAvailable | brands |  |  | `SELECT act_id, name, currency, tz, account_status FROM accounts WHERE {{brands:act_id}} AND act_id NOT IN (SELECT external_id FROM connections WHERE kind = 'meta') ORDER BY name` |
 | brands.onboard | brand |  |  | `SELECT * FROM p_br_onboard WHERE act_id = {{brand_id}}` |
@@ -177,6 +183,7 @@ Every statement the engine can run. 183 in all, 12 of them writes.
 | store.adSpendMonth | brands |  |  | `SELECT d.ad_id, a.adset_id, SUM(d.spend) s30, SUM(CASE WHEN d.date >= :week THEN d.spend ELSE 0 END) s7 FROM ad_daily d LEFT JOIN ads a ON a.ad_id = d.ad_id WHERE d.act_id IN (SELECT external_id FROM connections WHERE {{brands:brand_id}} AND brand_id = :act AND kind = 'meta') AND d.date >= :from GROUP BY d.ad_id` |
 | store.adsetNames | brands |  |  | `SELECT adset_id, name FROM meta_adsets WHERE act_id IN (SELECT external_id FROM connections WHERE {{brands:brand_id}} AND brand_id = :act AND kind = 'meta')` |
 | store.allDays | brands |  |  | `SELECT date, metric, value FROM tw_daily WHERE {{brands:act_id}} AND act_id = :act AND date BETWEEN :from AND :to` |
+| store.attrSource | brand |  |  | `SELECT value FROM settings WHERE key = 'attrSource:' // {{brand_id}}` |
 | store.cacDays | brands |  |  | `SELECT date, metric, value FROM tw_daily WHERE {{brands:act_id}} AND act_id = :act AND date BETWEEN :from AND :to AND metric IN ('blendedAds', 'newCustomersOrders')` |
 | store.costHealth | brands |  |  | `SELECT verdict FROM p_cost_health WHERE {{brands:act_id}} AND act_id = :act` |
 | store.costRuleOn | brands |  |  | `SELECT id FROM p_cost_rule WHERE {{brands:act_id}} AND act_id = :act AND status = 'on' LIMIT 1` |

@@ -7,11 +7,13 @@
      expensesRead(act)     pw  GET /api/expenses?act=      fixed cost lines and where each cost comes from
      connectionsRead()     pw  GET /api/connections        Shopify per brand
      storeRead(act)        pw  GET /api/store-source?act=&days=30
+     attrRead(act)         pw  GET /api/attr-source?act=   Triple Whale or our own tracking (own tracking PR 4)
    Saves (each throws ApiError with the server's words, also on a 200 answer that carries { error }):
      saveGoals(brand, before, after)  brand.save per changed brand goal, then rules.save with only the changed keys
      saveHandsOff(brand, on)          a fresh /api/accounts read, then brand.save { id, goals } with every key kept
      saveExpenses(brand, change)      a fresh /api/expenses read, the change, then expenses.save (max 60 lines)
      saveStore(brand, mode)           store.source { act, mode } (the owner only; the worker checks too)
+     saveAttr(brand, mode)            attr.save { act, mode } (the owner only; our own tracking waits on the brand's tracking checks)
    AFTER EVERY SAVE what was written is read again with { fresh: true }. write.js empties the memory copies, but the
    saved copy in this browser (IndexedDB) still holds the answer from before the save and the next plain read would
    paint from it: a fresh read replaces both, so the page, goals.js (rules), Home, Ads and the calls read the new
@@ -39,6 +41,7 @@ export const rulesRead = (act, o = {}) => get('/api/brand/rules?act=' + enc(act)
 export const expensesRead = (act, o = {}) => get('/api/expenses?act=' + enc(act), 'profit', o);
 export const connectionsRead = (o = {}) => get('/api/connections', 'profit', o);
 export const storeRead = (act, o = {}) => get('/api/store-source?act=' + enc(act) + '&days=30', 'profit', o);
+export const attrRead = (act, o = {}) => get('/api/attr-source?act=' + enc(act), 'profit', o);
 
 /** One named write; a 200 answer with { error } throws too (some routes answer that way). */
 export async function send(name, body) {
@@ -104,4 +107,9 @@ export async function saveExpenses(brand, change) {
 export async function saveStore(brand, mode) {
   try { return await send('store.source', { act: brand.id, mode }); }
   finally { await storeRead(brand.id, { fresh: true }); }
+}
+
+export async function saveAttr(brand, mode) {
+  try { return await send('attr.save', { act: brand.id, mode }); }
+  finally { await attrRead(brand.id, { fresh: true }); }
 }

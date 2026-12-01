@@ -5,6 +5,7 @@
 
 import { settingNow } from './data.js';
 import { DEFAULT_TZ } from './window.js';
+import { OWN_ATTR_MODE } from './config.js';
 
 let S = { me: null, role: 'team', realRole: 'team', brands: [], brand: null, asClient: false, counts: {}, features: {} };
 const FNS = new Set();
@@ -49,6 +50,11 @@ export function brandOf(b) {
     /* ad accounts per platform, { meta: [{ id, name }] }, when the record carries them (the Ads account picker) */
     accounts: b.accounts && typeof b.accounts === 'object' ? b.accounts : null,
     target_roas: b.target_roas ?? null, target_cpa: b.target_cpa ?? null, client_channel: b.client_channel ?? null,
+    /* the first day of a joined web order in our own tracking (/api/brands lc_from, own tracking PR 5): the model picker
+       offers our own model rows only when it is set */
+    lc_from: b.lc_from || null,
+    /* the brand's attribution switch (/api/brands attr_source): a client view shows our rows only when it is on our own tracking */
+    attrSource: (b.attr_source ?? b.attrSource) === OWN_ATTR_MODE ? OWN_ATTR_MODE : 'tw',
   };
 }
 

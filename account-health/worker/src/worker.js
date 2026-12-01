@@ -6,7 +6,9 @@ import { remoteRefresh as shopRemote } from './shopifywrite.js';
 import { shopToken } from '../../../profit/worker/src/shoptoken.js';
 import { shopDailyTick } from '../../../profit/worker/src/shopsync.js';
 import { shopJourneyTick } from '../../../profit/worker/src/shopjourney.js';
-import { storeSwitch, storeTag, STORE_SCOPE_LABEL, storeDaily } from '../../../profit/worker/src/storesource.js';
+import { TW_ATTR_DELETE, TW_TOUCH_DELETE, TW_TOUCH_MIN, NOT_LC } from './twattrsql.js';
+import { storeSwitch, storeTag, STORE_SCOPE_LABEL, storeDaily, dayEndStamp } from '../../../profit/worker/src/storesource.js';
+import { adDayShort, noteTry, AD_SETTLE_MAX_TRIES } from './adsettle.js';
 /* Reports: brand setting reportScope:<brand> = 'all' keeps every channel in the store numbers (default: online store). */
 const reportScopeKey = act => `reportScope:${act}`;
 const NO_COMPARE_NOTE = 'No compare: the earlier period was counted on every channel.';
@@ -1090,6 +1092,45 @@ async function syncAdDaily(env, acct, { maxSlices = 2 } = {}) {
   }
 }
 
+/* NUMBERS AUDIT NUM-2 (2026-12-01): the nightly ad-level walk runs at 03:30 UTC, which is 9:30pm Central and 10:30pm
+   Eastern, BEFORE the brands' day ends, so the last closed day's ad rows (ad_daily) stopped 6% to 15% short of what the
+   account spent until the next night re-pulled them (RESYNC_DAYS). Every screen that reads spend from the ad rows
+   (v6 Ads > Meta, /api/hub/paid) showed yesterday short. Now, once a day per Meta account, after the account's own
+   midnight AND after Meta's account total for yesterday was re-synced past that midnight (daily_insights.synced_at),
+   the hourly tick re-pulls yesterday's ad rows when they are short of that total (adDayShort). One 1-day slice per
+   account per day at most; `adSettled` remembers { act_id: the day settled }. */
+async function adSettlePass(env) {
+  if (await metaBackedOff(env)) return undefined;
+  const done = safeJson(await getSetting(env, 'adSettled'), {}) || {};
+  /* failed pulls per account and day: after AD_SETTLE_MAX_TRIES the day is left to the next nightly (review 2026-12-01) */
+  const tries = safeJson(await getSetting(env, 'adSettleTries'), {}) || {};
+  const out = [];
+  for (const a of await metaSyncRows(env)) {
+    if (!a.ads_backfill_done) continue;
+    const y = addDays(localDate(a.tz), -1);
+    if (done[a.act_id] === y) continue;
+    const ad = await env.DB.prepare(`SELECT SUM(spend) s FROM ad_daily WHERE act_id = ?1 AND date = ?2`).bind(a.act_id, y).first().catch(() => null);
+    const di = await env.DB.prepare(`SELECT spend s, synced_at FROM daily_insights WHERE act_id = ?1 AND date = ?2`).bind(a.act_id, y).first().catch(() => null);
+    /* the account total itself must be the whole day: synced after the day ended, else wait for a later tick */
+    if (!di || !(String(di.synced_at || '').replace('T', ' ') >= dayEndStamp(y, a.tz || 'UTC'))) continue;
+    if (!adDayShort(ad && ad.s, di.s)) { done[a.act_id] = y; continue; }
+    if (!subCanAfford(costOf('ads', COST_SYNC_BRAND))) { out.push({ name: a.name, deferred: 'out of budget' }); break; }
+    try {
+      await syncAdSlice(env, a, y, y);
+      done[a.act_id] = y;
+      out.push({ name: a.name, day: y, was: +(ad && ad.s) || 0, account: +di.s });
+    } catch (e) {
+      const n = noteTry(tries, a.act_id, y);
+      if (n >= AD_SETTLE_MAX_TRIES) done[a.act_id] = y;
+      out.push({ name: a.name, error: e.message, tries: n });
+      if (await noteMetaError(env, e).catch(() => false)) break;
+    }
+  }
+  await putSetting(env, 'adSettled', JSON.stringify(done)).catch(() => {});
+  await putSetting(env, 'adSettleTries', JSON.stringify(tries)).catch(() => {});
+  return out.length ? out : undefined;
+}
+
 /* The ad-level retry queue: { act_id: firstRefusedAtMs }. */
 async function queueAdRetry(env, actId) {
   const q = safeJson(await getSetting(env, 'adRetry'), {}) || {};
@@ -1706,7 +1747,7 @@ async function backfillTwTouches(env, acct, slices = 1) {
   const doneKey = `twTouchDone:${acct.act_id}`, curKey = `twTouchCursor:${acct.act_id}`;
   if (await getSetting(env, doneKey)) return { name: acct.name, done: true };
   const today = localDate(acct.tz), floor = addDays(today, -TW_ORDERS_HISTORY_DAYS);
-  const have = await env.DB.prepare(`SELECT MIN(date) d FROM tw_order_touch WHERE act_id = ?1`).bind(acct.act_id).first().catch(() => null);
+  const have = await env.DB.prepare(TW_TOUCH_MIN).bind(acct.act_id).first().catch(() => null);
   let cursor = await getSetting(env, curKey) || have?.d || addDays(today, -7);
   const out = { name: acct.name, slices: [] };
   for (let i = 0; i < slices; i++) {
@@ -1805,7 +1846,8 @@ async function syncTwAttribution(env, acct, days = 7, range = null, opts = {}) {
      journeys resolve, so an order that moved from one ad to another must not
      leave its old credit behind. Deleting the window first makes the sync
      idempotent - re-running it can only ever converge. */
-  await env.DB.prepare(`DELETE FROM tw_ad_attr WHERE act_id = ?1 AND date >= ?2 AND date <= ?3`)
+  /* Locus's own lc: model rows share this table: the delete keeps them (twattrsql.js, own tracking PR 4). */
+  await env.DB.prepare(TW_ATTR_DELETE)
     .bind(acct.act_id, start, end).run();
 
   const rows = [...agg.entries()];
@@ -1839,7 +1881,7 @@ async function storeTouches(env, acct, start, end, list) {
     await env.DB.prepare(`CREATE INDEX IF NOT EXISTS tw_order_touch_ad ON tw_order_touch (act_id, ad_id, model, date)`).run().catch(() => {});
     touchTabled = true;
   }
-  await env.DB.prepare(`DELETE FROM tw_order_touch WHERE act_id = ?1 AND date >= ?2 AND date <= ?3`).bind(acct.act_id, start, end).run();
+  await env.DB.prepare(TW_TOUCH_DELETE).bind(acct.act_id, start, end).run();
   const seen = new Set(); const rows = list.filter(r => { const k = `${r[0]}|${r[2]}|${r[4]}`; if (seen.has(k)) return false; seen.add(k); return true; });
   for (let i = 0; i < rows.length; i += 12) {
     const chunk = rows.slice(i, i + 12);
@@ -5217,7 +5259,7 @@ async function reportData(env, acct, period, start, end) {
       const { results: chRows } = await env.DB.prepare(
         `SELECT model, platform, SUM(revenue) AS rev, SUM(orders) AS ord
            FROM tw_ad_attr
-          WHERE act_id = ?1 AND date >= ?2 AND date <= ?3 AND platform IS NOT NULL
+          WHERE act_id = ?1 AND date >= ?2 AND date <= ?3 AND platform IS NOT NULL AND ${NOT_LC}
           GROUP BY model, platform`,
       ).bind(acct.act_id, start, end).all();
       for (const r of chRows) {
@@ -5230,7 +5272,7 @@ async function reportData(env, acct, period, start, end) {
         const { results: adAttr } = await env.DB.prepare(
           `SELECT model, ad_id, SUM(revenue) AS rev, SUM(orders) AS ord
              FROM tw_ad_attr
-            WHERE act_id = ?1 AND date >= ?2 AND date <= ?3 AND ad_id IN (${ph})
+            WHERE act_id = ?1 AND date >= ?2 AND date <= ?3 AND ad_id IN (${ph}) AND ${NOT_LC}
             GROUP BY model, ad_id`,
         ).bind(acct.act_id, start, end, ...shownIds).all();
         for (const r of adAttr) (byAd[r.model] ??= {})[r.ad_id] = { revenue: r.rev, orders: r.ord };
@@ -8623,6 +8665,9 @@ const AH_APP = {
         // Ad-level brands the nightly could not finish because Meta rate-limited it.
         const adRetry = await adRetryPass(env).catch(e => ({ error: e.message }));
         if (adRetry) ran.adRetry = adRetry;
+        /* Yesterday's ad rows once the account's day has ended (adSettlePass, NUM-2): the nightly pulls them early. */
+        const adSettle = await adSettlePass(env).catch(e => ({ error: e.message }));
+        if (adSettle) ran.adSettle = adSettle;
         /* Last, on purpose: the photo library's untagged backlog gets whatever budget the hour left (assets.js tagBacklog). */
         ran.assetBacklog = await tagBacklog(env, () => subCanAfford(120)).catch(e => ({ error: e.message }));
         await recordRun(env, 'lastHourly', ran);

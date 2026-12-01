@@ -2,7 +2,7 @@
 
 Made by `node engine/worker/tools/gen-lists.mjs`. Do not edit by hand.
 
-135 routes: 65 answered by the engine (ported), 70 forwarded to the old engine.
+139 routes: 66 answered by the engine (ported), 73 forwarded to the old engine.
 
 ## platform
 
@@ -101,6 +101,10 @@ Made by `node engine/worker/tools/gen-lists.mjs`. Do not edit by hand.
 | GET | `/ah/api/pacing` | team, client | need | forwarded | Meta spend by hour today against a usual day. |
 | GET | `/ah/api/tiktok/report` | team, client | need | forwarded | TikTok campaigns and days, as TikTok counts them. |
 | GET | `/pw/api/ad-creatives` | team, client | need | forwarded | The picture, video and landing page of the named ads (the profit address of the same route). |
+| GET | `/pw/api/attr-source` | team | need | ported | Where one brand's attributed numbers come from: Triple Whale or Locus tracking, the first day with Locus rows and 14 days of order coverage. |
+| PUT | `/pw/api/attr-source` | owner | opt | forwarded | Set a brand's attribution source (tw or locus). Owner only; locus waits on the brand's tracking checks unless forced. |
+| GET | `/pw/api/attr/compare-all` | team | opt | forwarded | Locus tracking against Triple Whale, one line per brand: orders both ways, order coverage and the cutover checks. |
+| GET | `/pw/api/attr/compare` | team | need | forwarded | Locus tracking against Triple Whale for one brand: per platform, the top 20 Meta ads by spend, order coverage, per day and the cutover checks. |
 | GET | `/pw/api/hub/command` | team | opt | forwarded | The agency view: why each brand needs attention. Team only. |
 | GET | `/pw/api/hub/creative` | team, client | need | ported | Every Meta ad of one brand with spend in the window, judged inside its ad set, with rollups by format, angle and type. |
 | GET | `/pw/api/hub/paid` | team, client | need | ported | Spend, delivery and credited sales per brand for Meta, Google, TikTok or all channels, with the window before. |

@@ -11,6 +11,11 @@ import { dayIn, addDays } from '../../src/platform/time.js';
 import { storeRoll } from '../../src/store/sales.js';
 import { marginOverride } from '../../src/store/economics.js';
 
+/* A fixed clock, mid month. The month series (and so the shape checked against the customers sample) depends on the
+   calendar day: on the 1st every made up row sits in the month before and the current month is empty. */
+const RealDate = Date, NOW = RealDate.parse('2026-11-20T18:00:00Z');
+globalThis.Date = class extends RealDate { constructor(...a) { if (a.length) super(...a); else super(NOW); } static now() { return NOW; } };
+
 const GROUPS = { groups: ['store'] };
 const TODAY = dayIn('America/Chicago');
 const day = n => addDays(TODAY, n);
@@ -50,9 +55,9 @@ function rows() {
     daily_insights: [{ act_id: NORTH_AD_ACCOUNT, date: day(-2), spend: 120 }],
     p_cost_health: [{ act_id: NORTH, verdict: 'good' }, { act_id: RIVER, verdict: 'broken' }],
     connections: [{ id: 'tw:north', brand_id: NORTH, kind: 'triple_whale', external_id: 'north-kites.shop.test', is_primary: 1 }],
-    settings: [{ key: `productTitles:${NORTH}`, value: JSON.stringify({ at: Date.now(), map: { p1: 'Red Kite', p2: 'Blue Kite' } }) },
+    settings: [{ key: `productTitles:${NORTH}`, value: JSON.stringify({ at: Date.now(), map: { p1: 'Red Kite', p2: 'Blue Kite' }, prices: { p1: 24, p2: 2 } }) },
       { key: `productNames:${NORTH}`, value: JSON.stringify({ p3: 'Old Kite' }) },
-      { key: `productTitles:${RIVER}`, value: JSON.stringify({ at: Date.now(), map: { rp1: 'River Leaf Tin' } }) }] };
+      { key: `productTitles:${RIVER}`, value: JSON.stringify({ at: Date.now(), map: { rp1: 'River Leaf Tin' }, prices: { rp1: 12 } }) }] };
 }
 
 const env = (more = {}) => makeEnv({ ...GROUPS, rows: { ...rows(), ...more } });
@@ -215,4 +220,13 @@ test('the store roll and the typed margin keep the old rules', () => {
   assert.equal(marginOverride({ goals_json: '{"2026-01":{"cm_pct":0.4},"default":{"cm_pct":0.2}}' }, '2026-03'), 0.4);
   assert.equal(marginOverride({ goals_json: '{"2026-05":{"sales":1},"default":{"cm_pct":0.2}}' }, '2026-03'), 0.2);
   assert.equal(marginOverride({ goals_json: '' }, '2026-03'), null);
+});
+
+test('hub/store: the model label follows the brand attribution source (own tracking PR 4); a named model wins', async () => {
+  const locus = { settings: [...rows().settings, { key: `attrSource:${NORTH}`, value: 'locus' }] };
+  assert.equal((await get(env(), `/pw/api/hub/store?act=${NORTH}&days=5`)).json.model, 'lastPlatformClick');
+  const r = await get(env(locus), `/pw/api/hub/store?act=${NORTH}&days=5`);
+  assert.equal(r.json.model, 'lc:lastPlatformClick');
+  assert.equal(r.json.model_label, 'Locus, last platform click, 30 days');
+  assert.equal((await get(env(locus), `/pw/api/hub/store?act=${NORTH}&days=5&model=fullFirstClick`)).json.model, 'fullFirstClick');
 });

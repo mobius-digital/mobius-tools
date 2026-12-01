@@ -132,6 +132,7 @@ CREATE TABLE IF NOT EXISTS p_shop_orders (
 CREATE INDEX IF NOT EXISTS p_shop_orders_customer_idx ON p_shop_orders (shop, customer_id);
 CREATE INDEX IF NOT EXISTS p_shop_orders_act_idx ON p_shop_orders (act_id, created_at);
 CREATE INDEX IF NOT EXISTS p_shop_orders_checkout_idx ON p_shop_orders (shop, checkout_token);
+CREATE INDEX IF NOT EXISTS p_shop_orders_act_order ON p_shop_orders (act_id, order_id);
 
 -- The order join (own tracking PR 3, src/shoporders.js ATTR_DDL; written by the locus-track worker, join.js).
 -- lc_journey: Shopify's customerJourneySummary moments per order (src/shopjourney.js). lc_order: one row per joined web
@@ -153,6 +154,13 @@ CREATE TABLE IF NOT EXISTS lc_touch (
   utm_source TEXT, utm_medium TEXT, utm_campaign TEXT, utm_content TEXT, utm_term TEXT,
   landing_path TEXT, sid TEXT, cross_device INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (shop, order_id, seq));
 CREATE INDEX IF NOT EXISTS lc_touch_ad ON lc_touch (act_id, ad_id, at_ms);
+-- The side by side (own tracking PR 5, migrations/tracking-003.sql; written daily by the locus-track worker, compare.js).
+CREATE TABLE IF NOT EXISTS lc_coverage (
+  act_id TEXT NOT NULL, day TEXT NOT NULL, web_orders INTEGER NOT NULL DEFAULT 0, joined INTEGER NOT NULL DEFAULT 0,
+  via_pixel INTEGER NOT NULL DEFAULT 0, via_checkout INTEGER NOT NULL DEFAULT 0, via_cart INTEGER NOT NULL DEFAULT 0,
+  via_person INTEGER NOT NULL DEFAULT 0, via_journey INTEGER NOT NULL DEFAULT 0, via_landing INTEGER NOT NULL DEFAULT 0,
+  via_none INTEGER NOT NULL DEFAULT 0, cross_device INTEGER NOT NULL DEFAULT 0, events INTEGER,
+  computed_at TEXT NOT NULL DEFAULT (datetime('now')), PRIMARY KEY (act_id, day));
 
 CREATE TABLE IF NOT EXISTS p_shop_order_refunds (
   shop TEXT NOT NULL, refund_id TEXT NOT NULL, order_id TEXT NOT NULL, created_at TEXT, amount REAL NOT NULL DEFAULT 0,

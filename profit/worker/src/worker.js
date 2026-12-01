@@ -27,12 +27,15 @@ const DASHBOARD_URL = 'https://locus.go-mobius-digital.com/profit/';
 import { handleSeason, seasonPublic } from './season.js';
 import { handleShopifyApp, REQUIRED_SCOPES, missingScopes } from './shopifyapp.js';
 import { shopToken, exchangeCode, ensureTokenColumns } from './shoptoken.js';
-import { syncShopDaily, noteSyncError, ensureShopDaily, backfillShopOrders, holdsAllOrders } from './shopsync.js';
+import { syncShopDaily, noteSyncError, ensureShopDaily, backfillShopOrders, holdsAllOrders, shopGql } from './shopsync.js';
 import { ORDER_TOPICS, handleOrderWebhook, redactCustomer, dataRequest, redactShopOrders, ensureShopOrders, shopifyId } from './shoporders.js';
 import { pixelStatus, pixelOn, pixelOff, pixelUninstalled, embedLink, queueRedact, ensureLcShop } from './shoppixel.js';
 import { journeyBackfill } from './shopjourney.js';
 import { attrOrder, attrCoverage, pixelList } from './attr.js';
-import { storeSwitch, markSource, sourceOf, storeTag, storeDaily, storeMode, storeSettingKey, STORE_MODES } from './storesource.js';
+import { storeSwitch, markSource, sourceOf, storeTag, storeDaily, storeMode, storeSettingKey, STORE_MODES,
+  readShop, overlayShopify, webStart, withWeb, webView, webEstimate, webHours, WEB_TOTAL_KEYS } from './storesource.js';
+import { attrSourceRead, attrSourceWrite } from './attrsource.js';
+import { compare, compareAll } from './attrcompare.js';
 import { handleScenario } from './scenario.js';
 import { handleDashboard, liveLayout } from './dashboard.js';
 import { clientLayout } from '../../v6/kit/blocks-catalog.js';
@@ -684,7 +687,35 @@ async function seriesFor(env, acct, from, to) {
   const exp = (await loadExpenses(env, [acct.act_id]).catch(() => ({})))[acct.act_id] || [];
   if (exp.some(e => +e.is_ad_spend)) applyAdSpend(rows, spread(exp, from, to, rows).adByDate);
   /* store: where the store numbers came from (storesource.js): { source: 'shopify' | 'triple_whale', label, ... }. */
-  return { rows, margin_pct: marginPct, shipping: ship, piv, exp, rules, store: sourceOf(piv) };
+  return { rows, margin_pct: marginPct, shipping: ship, piv, exp, rules, meta, store: sourceOf(piv) };
+}
+
+/* The online store split of a /api/client answer (2026-12-01, numbers audit NUM-1; storesource.js withWeb). Only when
+   the whole-store numbers are Shopify's: the web split is Shopify's own, never mixed with Triple Whale's whole store.
+   Closed days: the web overlay on a copy of the series pivot (costs scaled by the day's web share), from the first of
+   seriesFrom or from that every closed day has its split. Returns { byDay, shop } or null. */
+async function webSplit(env, acct, s, seriesFrom, from, to, today) {
+  if (!s.store || s.store.source !== 'shopify') return null;
+  const shop = await readShop(env, [acct], seriesFrom, to, { web: true });
+  const rows = shop.rows[acct.act_id] || [];
+  const closedTo = to < today ? to : addDays(today, -1);
+  const start = webStart(rows, [seriesFrom, from], closedTo, acct.tz || 'UTC');
+  const byDay = {};
+  if (start) {
+    const wp = structuredClone(s.piv);
+    overlayShopify(wp, rows, start, closedTo, { web: true });
+    const list = [];
+    for (let d = start; d <= closedTo; d = addDays(d, 1)) { const r = dayEconomics(wp, s.meta, d, s.margin_pct, s.rules); if (r) list.push(r); }
+    if ((s.exp || []).some(e => +e.is_ad_spend)) applyAdSpend(list, spread(s.exp, start, closedTo, list).adByDate);
+    for (const r of list) byDay[r.date] = r;
+  }
+  return { byDay, shop: Object.fromEntries(rows.map(r => [r.day, r])) };
+}
+/* Totals with their online store figures beside them, only when every row has its split. */
+function totalsWeb(rows) {
+  const t = totals(rows);
+  if (rows.length && rows.every(r => r.web_sales != null)) withWeb(t, totals(rows.map(r => webView(r))), WEB_TOTAL_KEYS, rows.some(r => r.web_est));
+  return t;
 }
 
 /* ---------- Channels (Home, 2026-10-07) ----------
@@ -1511,19 +1542,45 @@ async function productTitles(env, acct, ids) {
      listing. settings productNames:<act> = {"<id>": "name"} names them by hand and wins. */
   let manual = {};
   try { const row = await env.DB.prepare(`SELECT value FROM settings WHERE key = ?1`).bind(`productNames:${acct.act_id}`).first(); manual = row ? JSON.parse(row.value) : {}; } catch { manual = {}; }
-  const fresh = cache && cache.at && Date.now() - cache.at < 24 * 3600e3 && ids.every(id => id in cache.map || id in manual);
+  /* prices ride along (review 2026-12-01): the lowest variant price, for the products table's gift and add-on mark */
+  const fresh = cache && cache.at && cache.prices && Date.now() - cache.at < 24 * 3600e3 && ids.every(id => id in cache.map || id in manual);
   if (fresh) return { ...cache.map, ...manual };
-  const map = { ...(cache?.map || {}) };
+  const map = { ...(cache?.map || {}) }, prices = { ...(cache?.prices || {}) };
+  const low = vs => { const p = (vs || []).map(v => +v.price).filter(Number.isFinite); return p.length ? Math.min(...p) : null; };
   for (let page = 1; page <= 4; page++) {
     const r = await fetch(`https://${acct.tw_shop}/products.json?limit=250&page=${page}`, { headers: { 'User-Agent': 'Mozilla/5.0 Locus' } }).catch(() => null);
     if (!r || !r.ok) break;
     const j = await r.json().catch(() => ({}));
     const ps = j.products || [];
-    for (const p of ps) if (p.id != null) map[String(p.id)] = p.title || '';
+    for (const p of ps) if (p.id != null) { map[String(p.id)] = p.title || ''; const lp = low(p.variants); if (lp != null) prices[String(p.id)] = lp; }
     if (ps.length < 250) break;
   }
-  try { await env.DB.prepare(`INSERT INTO settings (key, value) VALUES (?1, ?2) ON CONFLICT(key) DO UPDATE SET value = excluded.value`).bind(key, JSON.stringify({ at: Date.now(), map })).run(); } catch { /* cache only */ }
+  /* NUM-8 (2026-12-01): an unlisted product (Grunk's "Free Unlimited Return" protection line, its top row) is not in the
+     public listing and read "Product 10566101139649". Ask the store's own Admin API (Locus's Shopify app, read_products)
+     for the ids still missing. No app token: they stay as they were. */
+  const missing = ids.map(String).filter(id => !(id in map) && !(id in manual) && /^\d+$/.test(id));
+  if (missing.length) {
+    const tok = await shopToken(env, acct.tw_shop).catch(() => null);
+    if (tok) {
+      const d = await shopGql(fetch, acct.tw_shop, tok)(`query($ids: [ID!]!) { nodes(ids: $ids) { ... on Product { legacyResourceId title priceRangeV2 { minVariantPrice { amount } } } } }`,
+        { ids: missing.slice(0, 50).map(id => `gid://shopify/Product/${id}`) }).catch(() => null);
+      for (const n of (d && d.nodes) || []) if (n && n.legacyResourceId) {
+        map[String(n.legacyResourceId)] = n.title || '';
+        const amt = +(n.priceRangeV2 && n.priceRangeV2.minVariantPrice && n.priceRangeV2.minVariantPrice.amount);
+        if (Number.isFinite(amt)) prices[String(n.legacyResourceId)] = amt;
+      }
+    }
+  }
+  try { await env.DB.prepare(`INSERT INTO settings (key, value) VALUES (?1, ?2) ON CONFLICT(key) DO UPDATE SET value = excluded.value`).bind(key, JSON.stringify({ at: Date.now(), map, prices })).run(); } catch { /* cache only */ }
   return { ...map, ...manual };
+}
+/** The lowest variant price of each product id that productTitles has read (its cached copy), { id: price }. */
+async function productPrices(env, acct, ids) {
+  if (!acct.tw_shop || !ids.length) return {};
+  const row = await env.DB.prepare(`SELECT value FROM settings WHERE key = ?1`).bind(`productTitles:${acct.act_id}`).first().catch(() => null);
+  let c = null; try { c = row ? JSON.parse(row.value) : null; } catch { c = null; }
+  const out = {}; for (const id of ids) if (c && c.prices && c.prices[String(id)] != null) out[String(id)] = +c.prices[String(id)];
+  return out;
 }
 const median = a => { if (!a.length) return null; const s = a.slice().sort((x, y) => x - y); const m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; };
 const dayDiff = (a, b) => Math.round((Date.parse(b + 'T12:00:00Z') - Date.parse(a + 'T12:00:00Z')) / 86400e3);
@@ -2508,7 +2565,13 @@ export default {
         const { today, from, to } = windowFor(acct);
         const ym = monthOf(today);
         const monthStart = `${ym}-01`;
-        const { rows: allRows, margin_pct, shipping, exp, rules, store } = await seriesFor(env, acct, from < monthStart ? from : monthStart, to);
+        const seriesFrom = from < monthStart ? from : monthStart;
+        const series = await seriesFor(env, acct, seriesFrom, to);
+        const { rows: allRows, margin_pct, shipping, exp, rules, store } = series;
+        /* The online store figures beside every closed day (webSplit; NUM-1). A failed read leaves them off: v6 then
+           says "All channels" as before, never a wrong number. */
+        const web = await webSplit(env, acct, series, seriesFrom, from, to, today).catch(() => null);
+        if (web) for (const r of allRows) { const w = web.byDay[r.date]; if (w) withWeb(r, w); }
         const rows = allRows.filter(r => r.date >= from && r.date <= to);
         // planFor spreads the month goal over the days ELAPSED, so it must see the
         // month-to-date rows - the whole window here once pro-rated a plan past 100%.
@@ -2523,8 +2586,18 @@ export default {
           const day = await twDay(env, request, acct, to).catch(() => null);
           if (day) {
             if (from === to) hours = hoursOf(day);
-            if (to === today) { const row = liveRow(acct, day, rules); if (row) { applyAdSpend([row], spread(exp, today, today, [row]).adByDate); liveReplaces(rows, row); liveReplaces(mtdRows, row); } liveAsOf = day.as_of; }
+            if (to === today) {
+              const row = liveRow(acct, day, rules);
+              if (row) {
+                applyAdSpend([row], spread(exp, today, today, [row]).adByDate);
+                /* today's online store figure: the live row scaled by the web share of Shopify's day so far */
+                if (web) withWeb(row, webEstimate(row, web.shop[today]), undefined, true);
+                liveReplaces(rows, row); liveReplaces(mtdRows, row);
+              }
+              liveAsOf = day.as_of;
+            }
           }
+          if (hours) hours = webHours(hours, rows.find(r => r.date === to));
         }
         /* Custom expenses over the window (expenses.js, 2026-10-10). `total`/`items` = the ones under contribution margin
            (Net profit = CM minus total); `ad_total`/`ad_items` = the ones already inside ad spend (and so inside CM). */
@@ -2532,9 +2605,11 @@ export default {
         return json({
           account: pubAccount(acct), days, from, to, margin_pct, rows, shipping,
           fixed: { total: fx.total, items: fx.items, ad_total: fx.ad_total, ad_items: fx.ad_items },
-          totals: totals(rows), mtd: totals(mtdRows),
+          totals: totalsWeb(rows), mtd: totalsWeb(mtdRows),
           goals: goalsFor(acct, ym), plan,
           live_as_of: liveAsOf, hours,
+          /* the web_* costs are the day's whole-store costs scaled by its online store share of sales */
+          ...(rows.some(r => r.web_sales != null) ? { web_costs: 'scaled' } : {}),
           /* The month goals and plan are for (the brand's own month today) has its own sales goal typed (goalsPlanned). */
           goals_planned: goalsPlanned(acct, ym),
           /* Where the store numbers came from (storesource.js); today's live row is Triple Whale's live read. */
@@ -2949,6 +3024,31 @@ export default {
         return json(await attrCoverage(env, act, from, to));
       }
 
+      /* Locus against Triple Whale (attrcompare.js, own tracking PR 5). Team only, read only.
+         GET /api/attr/compare?act=<brand>&from=&to=&win=30|7|life&model=lastPlatformClick (default the 14 days ending
+         yesterday): per platform, the top 20 Meta ads by spend, coverage, per day and the gates.
+         GET /api/attr/compare-all?from=&to=: one line per brand (each carries act_id for the brand guard). */
+      if ((path === '/api/attr/compare' || path === '/api/attr/compare-all') && request.method === 'GET') {
+        if ((await authKind(request, env)) !== 'admin') return json({ error: 'team only' }, 403);
+        const accts = await accountsFor(false);
+        let acct = null;
+        if (path === '/api/attr/compare') {
+          const raw = String(url.searchParams.get('act') || '');
+          if (!raw || raw === 'all') return json({ error: 'one brand at a time: ?act=<brand id>' }, 400);
+          const act = (await resolveBrandId(env, raw).catch(() => '')) || raw;
+          acct = accts.find(a => a.act_id === act);
+          if (!acct) return json({ error: 'unknown account' }, 404);
+        }
+        const DAY = /^\d{4}-\d{2}-\d{2}$/;
+        const to = DAY.test(url.searchParams.get('to') || '') ? url.searchParams.get('to') : addDays(localDate(acct?.tz || 'America/Chicago'), -1);
+        const from = DAY.test(url.searchParams.get('from') || '') ? url.searchParams.get('from') : addDays(to, -13);
+        if (from > to) return json({ error: 'from is after to' }, 400);
+        if (from < addDays(to, -91)) return json({ error: 'at most 92 days at a time' }, 400);
+        if (!acct) return json(await compareAll(env, accts, { from, to }));
+        const [status, out] = await compare(env, acct, { from, to, win: url.searchParams.get('win') || '30', model: url.searchParams.get('model') || 'lastPlatformClick' });
+        return json(out, status);
+      }
+
       /* The Shopify journey backfill (shopjourney.js journeyBackfill) for ONE brand's store: web orders of a window of at
        * most 92 days, their journeys into lc_journey (orders the webhooks never saw get a small row first). OWNER ONLY.
        * ?act=<brand>&from=YYYY-MM-DD&to=YYYY-MM-DD&pages=10 (max 40, 10 orders a page); a long window answers
@@ -3084,6 +3184,27 @@ export default {
           await env.DB.prepare(`INSERT INTO settings (key, value) VALUES (?1, ?2) ON CONFLICT(key) DO UPDATE SET value = excluded.value`)
             .bind(storeSettingKey(acct.act_id), storeMode(b.mode)).run();
           return json({ ok: true, act: acct.act_id, mode: storeMode(b.mode) });
+        }
+        return json({ error: 'GET or PUT' }, 405);
+      }
+
+      /* Where one brand's attributed numbers come from (attrsource.js, own tracking PR 4).
+         GET ?act=<brand>: { mode, modes, lc_from, coverage_14d, gate }. PUT { act, mode: 'tw' | 'locus', force? }: owner
+         only; 'locus' is refused until the brand's lcGate passes (PR 5), unless force: true. */
+      if (path === '/api/attr-source') {
+        if (request.method === 'GET') {
+          const acct = (await accountsFor(false)).find(a => a.act_id === url.searchParams.get('act'));
+          if (!acct) return json({ error: 'unknown account' }, 404);
+          return json(await attrSourceRead(env, acct, localDate(acct.tz)));
+        }
+        if (request.method === 'PUT') {
+          if (!(await isOwner(request, env))) return json({ error: 'owner only' }, 403);
+          const b = await request.json().catch(() => ({}));
+          const acct = (await accountsFor(false)).find(a => a.act_id === b.act);
+          if (!acct) return json({ error: 'unknown account' }, 404);
+          const who = (await sessionEmail(env, request).catch(() => null)) || 'The owner (machine token)';
+          const [status, out] = await attrSourceWrite(env, acct, b, { owner: true, who });
+          return json(out, status);
         }
         return json({ error: 'GET or PUT' }, 405);
       }
@@ -3373,7 +3494,7 @@ export default {
       /* Locus v2 data layer (2026-10-07). Routes live in hub.js. */
       if (path.startsWith('/api/hub/')) {
         const hr = await handleHub({ path, url, request, env, json, accountsFor: async () => { const cs = clientScope(request); const all = await accountsFor(); return cs ? all.filter(a => cs.ids.has(a.act_id)) : all; }, windowFor, addDays, localDate,
-          twDay: (acct, date) => twDay(env, request, acct, date), liveRow, productTitles: (acct, ids) => productTitles(env, acct, ids),
+          twDay: (acct, date) => twDay(env, request, acct, date), liveRow, productTitles: (acct, ids) => productTitles(env, acct, ids), productPrices: (acct, ids) => productPrices(env, acct, ids),
           /* The tile drill-downs (2026-10-09) price contribution margin exactly like /api/overview. */
           econ: dayEconomics, totals, marginOverride, monthOf, loadExpenses, spread, applyAdSpend, loadCostRules });
         if (hr) return hr;

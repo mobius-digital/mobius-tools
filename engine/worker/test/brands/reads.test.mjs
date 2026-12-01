@@ -57,6 +57,21 @@ test('GET /ah/api/brands: the same answer as the old code on the same rows', asy
   assert.ok(!('config_json' in mine.json.brands[0].connections[0]));
 });
 
+test('GET /ah/api/brands: lc_from is the first day of a joined order (own tracking PR 5), the same as the old code', async () => {
+  const env = world();
+  for (const [shop, id, act, day, via] of [['n', '1', NORTH, '2026-11-20', 'pixel'], ['n', '2', NORTH, '2026-11-18', 'shopify_journey'],
+    ['n', '3', NORTH, '2026-09-01', 'none'], ['r', '1', RIVER, '2026-10-01', 'none'], ['x', '1', 'brand_someone_else', '2026-10-01', 'pixel']]) {
+    await env.DB.prepare(`INSERT INTO lc_order (shop, order_id, act_id, day, created_ms, join_via) VALUES (?1, ?2, ?3, ?4, 1, ?5)`).bind(shop, id, act, day, via).run();
+  }
+  await env.DB.prepare(`INSERT INTO settings (key, value) VALUES ('attrSource:${RIVER}', 'locus')`).run();
+  const mine = await call(env, 'GET', '/ah/api/brands', { token: asCaller('owner') });
+  assert.deepEqual(noMeta(mine.json), plain({ brands: await oldListBrands({ DB: env.DB }), kinds: OLD_KINDS }));
+  const by = Object.fromEntries(mine.json.brands.map(b => [b.id, b]));
+  assert.equal(by[NORTH].lc_from, '2026-11-18', 'an order the join found nothing for is not Locus data');
+  assert.equal(by[RIVER].lc_from, null);
+  assert.equal(by[NORTH].attr_source, 'tw'); assert.equal(by[RIVER].attr_source, 'locus');
+});
+
 test('GET /ah/api/accounts: the same answer as the old code on the same rows', async () => {
   const env = world();
   const mine = await call(env, 'GET', '/ah/api/accounts', { token: asCaller('team') });
@@ -124,7 +139,7 @@ test('leak: a client gets no scan stamp, no unclaimed ad account, no channel and
   const acc = await call(env, 'GET', '/ah/api/accounts', { token });
   assert.deepEqual(acc.json.accounts.map(a => a.act_id), [NORTH]);
   assert.ok(!('lastDiscover' in acc.json));
-  assert.deepEqual(acc.json.meta_available, []);
+  assert.ok(!('meta_available' in acc.json), 'the unclaimed ad account list is the agency\'s');
   for (const key of ['slack_channel', 'brief_channel', 'internal_channel', 'client_channel', 'report_config_json', 'storage_prefix']) {
     assert.ok(!(key in acc.json.accounts[0]), `a client got ${key}`);
   }

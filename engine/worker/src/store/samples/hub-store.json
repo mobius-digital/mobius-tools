@@ -169,16 +169,21 @@
           "id": "p1",
           "orders": 2,
           "revenue": 120,
-          "title": "Red Kite"
+          "title": "Red Kite",
+          "price": null,
+          "gift": false
         },
         {
           "id": "p2",
           "orders": 1,
           "revenue": 50,
-          "title": "Blue Kite"
+          "title": "Blue Kite",
+          "price": null,
+          "gift": false
         }
       ],
       "product_orders": 3,
+      "product_rows_max": 12,
       "store_source": "triple_whale",
       "store_label": "Store numbers: Triple Whale (Shopify not synced yet)"
     }

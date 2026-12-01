@@ -123,7 +123,8 @@ export async function integrationsReport(env, { brand = null } = {}) {
     q(`SELECT c.brand_id AS act_id, MAX(d.date) AS latest FROM daily_insights d JOIN connections c ON c.kind = 'meta' AND c.external_id = d.act_id WHERE c.brand_id IN (${IN}) GROUP BY c.brand_id`, ...ids).then(byAct),
     q(`SELECT act_id, MAX(date) AS latest FROM tw_daily WHERE act_id IN (${IN}) GROUP BY act_id`, ...ids).then(byAct),
     q(`SELECT act_id, MAX(date) AS latest, COUNT(*) AS n FROM tw_orders WHERE act_id IN (${IN}) GROUP BY act_id`, ...ids).then(byAct),
-    q(`SELECT act_id, MAX(date) AS latest FROM tw_ad_attr WHERE act_id IN (${IN}) GROUP BY act_id`, ...ids).then(byAct),
+    /* Triple Whale's freshness: Locus's own lc: model rows share the table and are left out. */
+    q(`SELECT act_id, MAX(date) AS latest FROM tw_ad_attr WHERE act_id IN (${IN}) AND model NOT LIKE 'lc:%' GROUP BY act_id`, ...ids).then(byAct),
     q(`SELECT act_id, data_json FROM p_br_doc WHERE line_id = '' AND key = 'asana' AND act_id IN (${IN})`, ...ids).then(rows => Object.fromEntries(rows.map(r => [r.act_id, safeJson(r.data_json, null)]))),
     q(`SELECT act_id, drive_url, steps_json FROM p_newclient WHERE act_id IN (${IN})`, ...ids).then(byAct),
     q(`SELECT act_id, status FROM p_br_onboard WHERE act_id IN (${IN})`, ...ids).then(byAct),

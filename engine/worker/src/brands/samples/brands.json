@@ -40,7 +40,9 @@
           "source": "mirror",
           "config": {}
         }
-      ]
+      ],
+      "lc_from": "2026-11-20",
+      "attr_source": "tw"
     },
     {
       "id": "brand_river_tea",
@@ -82,7 +84,9 @@
           "source": "mirror",
           "config": {}
         }
-      ]
+      ],
+      "lc_from": null,
+      "attr_source": "tw"
     }
   ],
   "kinds": {

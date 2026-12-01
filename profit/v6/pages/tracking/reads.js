@@ -1,10 +1,10 @@
-/* Tracking: the reads (GET through data.js read(): account-health /api/adtags/check, profit /api/shopify/pixel?act=all
-   and /api/attr/coverage) and the one write door (write.js: 'adtags.check', 'adtags.apply', 'google.suffix',
+/* Tracking: the reads (GET through data.js read(): account-health /api/adtags/check, profit /api/shopify/pixel?act=all,
+   /api/attr/coverage, /api/attr/compare and /api/attr/compare-all) and the one write door (write.js: 'adtags.check', 'adtags.apply', 'google.suffix',
    'pixel.set'). The sample world answers from sample.js and sends nothing. */
 
 import { read, isSample } from '../../data.js';
 import { write } from '../../write.js';
-import { sampleOverview, sampleBrand, sampleAnswer, samplePixel, sampleCoverage } from './sample.js';
+import { sampleOverview, sampleBrand, sampleAnswer, samplePixel, sampleCoverage, sampleCompare, sampleCompareAll } from './sample.js';
 
 /** Tracking > Pixel: every brand with a store and its pixel state (profit /api/shopify/pixel?act=all, D1 only). */
 export async function loadPixel() {
@@ -18,6 +18,20 @@ export async function loadCoverage(act = 'all', { from, to } = {}) {
   if (from) q.set('from', from);
   if (to) q.set('to', to);
   return read('/api/attr/coverage?' + q.toString(), { maxAge: 60e3 });
+}
+
+/** Tracking > Side by side, one brand (profit /api/attr/compare): win '30' | '7' | 'life', model a Triple Whale model name. */
+export async function loadCompare(act, { win = '30', model = 'lastPlatformClick', from, to } = {}) {
+  if (isSample()) return sampleCompare(act, { win, model });
+  const q = new URLSearchParams({ act, win, model });
+  if (from) q.set('from', from);
+  if (to) q.set('to', to);
+  return read('/api/attr/compare?' + q.toString(), { maxAge: 5 * 60e3 });
+}
+/** Tracking > Side by side, every brand (profit /api/attr/compare-all), one line each. */
+export async function loadCompareAll() {
+  if (isSample()) return sampleCompareAll();
+  return read('/api/attr/compare-all', { maxAge: 5 * 60e3 });
 }
 
 /** Every brand's last nightly tag counts (no live read). -> { brands: [...] } */

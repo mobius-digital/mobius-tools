@@ -66,6 +66,10 @@ const one = {
     sql: `SELECT ${COLS} FROM ad_daily d WHERE d.act_id IN ${META_OF} AND d.date BETWEEN :from AND :to` },
   metaTodayOne: { scope: 'brands',
     sql: `SELECT ${TODAY_COLS} FROM daily_insights WHERE act_id IN ${META_OF} AND date = :day` },
+  /* Meta's own account total by day and when it was synced (NUM-2): the last closed day's ad rows land short. */
+  metaAccountDays: { scope: 'brands',
+    sql: `SELECT date, SUM(spend) spend, MAX(synced_at) synced_at FROM daily_insights WHERE act_id IN ${META_OF}
+          AND date BETWEEN :from AND :to GROUP BY date` },
   attrTotalOne: { scope: 'brands',
     sql: `SELECT SUM(revenue) rev, SUM(orders) ord, COUNT(*) n FROM tw_ad_attr WHERE {{brands:act_id}} AND act_id = :act
           AND model = :model AND date BETWEEN :from AND :to AND ${META_ATTR}` },
@@ -160,4 +164,20 @@ const changes = {
           AND l.filed_at IS NULL AND b.verdict IN ('winner', 'loser', 'cancelled')` },
 };
 
-export const queries = { ...many, ...one, ...creative, ...changes };
+/* The brand's attribution source (own tracking PR 4): the setting, the gate PR 5 writes, the first joined order day
+   (lc_order, its act and day index) and 14 days of the order join. lc_order is the order join's table (track/worker, PR 3). */
+// from profit/worker/src/attrsource.js
+const attr = {
+  attrSource: { scope: 'brand',
+    sql: `SELECT value FROM settings WHERE key = 'attrSource:' || {{brand_id}}` },
+  lcGate: { scope: 'brand',
+    sql: `SELECT value FROM settings WHERE key = 'lcGate:' || {{brand_id}}` },
+  lcFirstDay: { scope: 'brand',
+    sql: `SELECT MIN(day) d FROM lc_order WHERE {{brand:act_id}} AND act_id = :act` },
+  lcCoverage: { scope: 'brand',
+    sql: `SELECT COUNT(*) orders, SUM(CASE WHEN touches > 0 THEN 1 ELSE 0 END) touched,
+          SUM(CASE WHEN paid_touches > 0 THEN 1 ELSE 0 END) paid FROM lc_order
+          WHERE {{brand:act_id}} AND act_id = :act AND day BETWEEN :from AND :to` },
+};
+
+export const queries = { ...many, ...one, ...creative, ...changes, ...attr };

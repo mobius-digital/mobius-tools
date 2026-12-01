@@ -47,7 +47,7 @@ export const queries = {
     sql: `SELECT products_json, total FROM tw_orders WHERE {{brands:act_id}} AND act_id = :act
           AND date BETWEEN :from AND :to AND products_json IS NOT NULL` },
   productNames: { scope: 'brands',
-    sql: `SELECT key, value FROM settings WHERE key IN ('productTitles:' || :act, 'productNames:' || :act)
+    sql: `SELECT key, value FROM settings WHERE key IN ('productTitles:' || :act, 'productNames:' || :act, 'productGifts:' || :act)
           AND EXISTS (SELECT 1 FROM brands WHERE {{brands:id}} AND id = :act)` },
   touchOrders: { scope: 'brands',
     sql: `SELECT t.ad_id, o.products_json FROM tw_order_touch t
@@ -65,4 +65,7 @@ export const queries = {
           WHERE {{brands:b.act_id}} AND b.act_id IN (:acts) LIMIT 1` },
   adsetNames: { scope: 'brands',
     sql: `SELECT adset_id, name FROM meta_adsets WHERE act_id IN ${META_ACCOUNTS}` },
+  /* The brand's attribution source (own tracking PR 4, profit/worker/src/attrsource.js): only the model label moves. */
+  attrSource: { scope: 'brand',
+    sql: `SELECT value FROM settings WHERE key = 'attrSource:' || {{brand_id}}` },
 };

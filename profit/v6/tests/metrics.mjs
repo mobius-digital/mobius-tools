@@ -162,5 +162,53 @@ await ok('the platform model sends model=platform; ad set names read from the ad
   const ads = await M.ads(nl(), W());
   assert.equal(typeof ads[0].adsetName, 'string');
 });
+await ok('our own models (own tracking PR 4): offered only with lc_from, they move ROAS and never spend', async () => {
+  const S = await import('../sources.js');
+  const ids = b => S.pickerModels('meta', b).map(r => r.id);
+  assert.ok(!ids(nl()).includes('lc_last'), 'hidden for a brand with no lc: rows');
+  assert.ok(!ids(null).includes('lc_last'));
+  const withLc = ids({ ...nl(), lc_from: '2026-11-20' });
+  assert.ok(withLc.includes('lc_last') && withLc.includes('lc_first'));
+  assert.ok(withLc.indexOf('lc_first') > withLc.indexOf('tw_triple_views') && withLc.indexOf('lc_last') < withLc.indexOf('platform'), 'after Triple Whale, before the platforms');
+  assert.equal(S.modelOf('lc_last').send, 'lc:lastPlatformClick'); assert.equal(S.modelOf('lc_first').send, 'lc:fullFirstClick');
+  const { calls: log } = await import('./_fixtures.mjs');
+  const before = log.length;
+  const r = await M.roas(nl(), 'meta', W(), { model: 'lc_last' });
+  assert.ok(log.slice(before).some(x => /hub\/paid.*model=lc:lastPlatformClick/.test(x)), 'ROAS asks for the lc: model');
+  const sp = await M.platformSpend(nl(), 'meta', W(), { model: 'lc_last' });
+  const tw = await M.platformSpend(nl(), 'meta', W());
+  assert.equal(sp.value, tw.value, 'spend is the same under every model');
+  assert.ok(r && 'value' in r);
+  /* review 2: credited sales under our own model are sourced to the app, never to the platform's own count */
+  const cs = await M.creditedSales(nl(), 'meta', W(), { model: 'lc_last' });
+  assert.equal(cs.source.id, 'app'); assert.ok(!/own count/.test(cs.source.name + ' ' + (cs.source.note || '')));
+  assert.equal((await M.creditedSales(nl(), 'meta', W(), { model: 'platform' })).source.id, 'meta');
+  assert.equal((await M.creditedSales(nl(), 'meta', W(), { model: 'tw_pixel' })).source.id, 'triple_whale');
+  assert.equal(S.pixelModel(S.modelOf('lc_first')), true); assert.equal(S.pixelModel(S.modelOf('platform')), false);
+  assert.equal(S.creditSource(S.modelOf('lc_last'), 'meta', 'Meta').id, 'app');
+});
+await ok('review R2-1: no .tw branch in v6 outside sources.js that does not also ask about our own lc models', async () => {
+  const fs = await import('node:fs'); const path = await import('node:path');
+  const { fileURLToPath } = await import('node:url');
+  const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+  /* Allowed: the orders drill and the "No Triple Whale" refusal are Triple Whale only; SRC.tw and m.tw.error are not models. */
+  const ALLOWED = /ordersRoute|has\(b, 'triple_whale'\)|SRC\.tw\b|\.tw\.error/;
+  const bad = [];
+  const walk = d => { for (const n of fs.readdirSync(d)) { const p = path.join(d, n);
+    if (fs.statSync(p).isDirectory()) { if (n !== 'tests' && n !== 'node_modules') walk(p); continue; }
+    if (!n.endsWith('.js') || p === path.join(root, 'sources.js')) continue;
+    fs.readFileSync(p, 'utf8').split(/\r?\n/).forEach((l, i) => {
+      if (/\.tw\b/.test(l) && !/\.lc\b|pixelModel|creditSource/.test(l) && !ALLOWED.test(l)) {
+        const prev = fs.readFileSync(p, 'utf8').split(/\r?\n/).slice(Math.max(0, i - 3), i).join(' ');
+        if (!/\.lc\b/.test(prev)) bad.push(path.relative(root, p) + ':' + (i + 1));
+      }
+    }); } };
+  walk(root);
+  assert.deepEqual(bad, []);
+  const S = await import('../sources.js');
+  const ids = b => S.modelsFor(b).models.map(m => m.id);
+  assert.ok(!ids({ connections: ['meta'] }).includes('lc_last')); assert.ok(ids({ connections: ['meta'], lc_from: '2026-11-20' }).includes('lc_last'));
+  assert.ok(!ids({ connections: ['meta', 'triple_whale'] }).includes('lc_first')); assert.ok(ids({ connections: ['triple_whale'], lc_from: '2026-11-20' }).includes('lc_first'));
+});
 
 done('metrics');

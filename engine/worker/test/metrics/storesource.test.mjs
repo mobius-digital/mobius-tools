@@ -143,6 +143,44 @@ test('paid all channels reads store sales: sent to the old worker once a brand h
   assert.equal(s2.engine, 'forward');
 });
 
+/* The online store split (2026-12-01, numbers audit NUM-1): /api/client sends web_<key> beside the whole store on
+   every closed day and the totals; the engine and the old worker answer the same. */
+const webDay = (act, i, over = {}) => {
+  const r = shopDay(act, i);
+  return { ...r, web_total_sales: r.total_sales * 0.6, web_taxes: r.taxes * 0.6, web_shipping: 30, web_gross_sales: r.gross_sales * 0.6,
+    web_refunds: 0, web_sales: r.sales * 0.6, web_orders: 6, web_new_orders: 3, web_at: r.synced_at, ...over };
+};
+
+test('online store split: every closed day carries web figures beside the whole store, old and new agree', async () => {
+  const shop = Array.from({ length: 120 }, (_, k) => webDay(NORTH, k + 1));
+  const env = envWith({ shop });
+  for (const p of PATHS) await same(env, p);
+  const c = dataOf(await same(env, `/api/client?act=${NORTH}&days=30`));
+  assert.equal(c.store_source, 'shopify');
+  assert.equal(c.web_costs, 'scaled');
+  let web = 0, all = 0;
+  for (let i = 1; i <= 30; i++) { const r = webDay(NORTH, i); web += r.web_total_sales - r.web_taxes; all += r.sales; }
+  assert.ok(Math.abs(c.totals.web_sales - web) < 1e-6, `web sales ${c.totals.web_sales} != ${web}`);
+  assert.ok(Math.abs(c.totals.sales - all) < 1e-6, 'the whole store stays in sales');
+  assert.equal(c.totals.web_orders, 180); assert.equal(c.totals.web_new_orders, 90);
+  assert.ok(Math.abs(c.totals.web_aov - web / 180) < 1e-9);
+});
+
+test('online store split: one day without it leaves the window without web totals, old and new agree', async () => {
+  const shop = Array.from({ length: 120 }, (_, k) => (k === 4 ? shopDay(NORTH, k + 1) : webDay(NORTH, k + 1)));
+  const c = dataOf(await same(envWith({ shop }), `/api/client?act=${NORTH}&days=30`));
+  assert.equal(c.totals.web_sales, undefined);
+  assert.equal(c.web_costs, undefined);
+});
+
+test('the online store helpers are the same in both copies', () => {
+  assert.deepEqual(newSwitch.WEB_ROW_KEYS, oldSwitch.WEB_ROW_KEYS);
+  assert.deepEqual(newSwitch.WEB_TOTAL_KEYS, oldSwitch.WEB_TOTAL_KEYS);
+  const rows = Array.from({ length: 10 }, (_, k) => webDay(NORTH, k + 1));
+  for (const f of [addDays(t, -10), addDays(t, -5)]) assert.equal(newSwitch.webCovered(rows, f, addDays(t, -1), { tz: TZ }), oldSwitch.webCovered(rows, f, addDays(t, -1), { tz: TZ }));
+  assert.equal(newSwitch.webShare(rows[0]), oldSwitch.webShare(rows[0]));
+});
+
 test('the switch rules are the same words and the same decisions in both copies', () => {
   for (const s of ['shopify', 'triple_whale']) for (const r of ['covered', 'set', 'partial', 'not_synced']) {
     assert.equal(newSwitch.storeLabel(s, r), oldSwitch.storeLabel(s, r));
