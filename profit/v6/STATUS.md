@@ -1004,6 +1004,38 @@ open card, and leaving keeps ?card=; one card drawer at a time and one Load at a
 the button and the server's warnings; a card error after loading is said; a refused Move or owner change draws the
 saved value again (typed words in the change box and the note box are kept); an idea sent to the client is answered
 on the client page with no file_id, and the client page reads the first three cards it can answer.
+## 2026-12-01: Email and SMS (P5, phase 3 plan)
+
+New brand menu line **Email and SMS** (everyone, client included) right after Store, three tabs: Overview
+(`email/overview`), Campaigns (`email/campaigns`), Flows (`email/flows`). Read only. Files: `pages/email/`
+(`overview.js`, `campaigns.js`, `flows.js` the tabs, no `load()`, controls range and compare, `setHead({ ownModel:
+true })`; `model.js` the numbers; `reads.js`; `sample.js`; `styles.js`; `sheet.js` the Send sheet and shared parts),
+test `tests/email.mjs`.
+- Reads: Triple Whale GET `/api/hub/email?act&from&to&cmp=none` (the compare window is its own read, so the dashed
+  compare marks work for previous, week and year), Klaviyo GET `/api/klaviyo?what=daily|overview|campaigns|flows_report|flow`.
+- Overview: four tiles (Email and SMS sales with "Klaviyo counts $X", Share of store sales, Flows vs campaigns split
+  bar, List size with net change), the two counts with their gap, Sales by day (campaigns and flows stacked, compare
+  dashed), Email vs SMS (Klaviyo), List growth (joined above the line, left below).
+- Campaigns: Coming up (read only, "Open in Klaviyo"), Sent table with Klaviyo's count per row; the foot prints
+  Klaviyo's total, Triple Whale's campaign total and the gap. A row opens the Send sheet (`?send=<id>`).
+- Flows: "Flows are read on Klaviyo's last 90 days"; the five core flows (Welcome matched by its "Added to List"
+  trigger, the rest by name, and the slot says which); every flow, a row opens its messages (`what=flow`).
+- States: no Klaviyo key shows "Klaviyo is not connected" with a Brand settings link; a Klaviyo error keeps every
+  Triple Whale block. Sample: ported from v5 `_sample`, Copper Kettle Pets has no key.
+- Live check done by reading the code: `cur.email` is Triple Whale's metric `klaviyoPlacedOrderSales`, which is
+  Klaviyo's own placed order credit as Triple Whale imports it (profit `worker.js` channelsFor comment, engine
+  `numbers/catalog.js`), not Triple Whale's pixel. The lead keeps the "Triple Whale" source and its definition says
+  "Klaviyo's credit, read through Triple Whale". Not checked against a live answer.
+- Review fixes (Fable review of PR 423): both numbers are labeled as Klaviyo's credit read two ways, and the gap is a
+  "Timing difference" hidden on windows with today in them, under $50 or 2%, or before Klaviyo's coverage (daily from
+  its `from`, campaigns 90 days of results and the newest 60 sends). Klaviyo send times are UTC and are dated in the
+  account zone. A results read that failed (HTTP 200 with results_note) shows dashes and a plain reason, never zeros.
+  Welcome slot: trigger and name, then name, then trigger only. Share says "all Shopify sales (not tax)". No compare
+  on Today. "Biggest list", net line "email subscribers, whole account". asOf uses the worker's `cached_at`.
+  Controls: Overview range and compare, Campaigns range, Flows none.
+- Cut: all writes, rendered emails, 48h curve, deliverability, Needs a look, By audience, send time grid, A/B,
+  products and codes, signup forms, list health, Attentive (one line), Suggestions.
+
 ## 2026-12-01: Sign in on v6 (B3, Track B plan)
 
 Built:
