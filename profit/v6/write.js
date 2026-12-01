@@ -25,6 +25,13 @@ export const WRITES = Object.freeze({
   'calls.finish': W('ah', 'POST', '/api/calls/finish'),
   'calls.reopen': W('ah', 'POST', '/api/calls/reopen'),
   'actions.done': W('ah', 'POST', '/api/actions/done'),
+  'meta.check':     W('ah', 'POST', '/api/meta/write'),          // dry run only; body always carries dry: true
+  'meta.write':     W('ah', 'POST', '/api/meta/write'),
+  'meta.undo':      W('ah', 'POST', '/api/meta/undo'),
+  'buyer.decision': W('ah', 'POST', '/api/buyer-list/decision'),
+  'buyer.state':    W('ah', 'POST', '/api/buyer-list/state'),    // fallback when decision fails, as v5
+  'buyer.disagree': W('ah', 'POST', '/api/buyer-list/disagree'),
+  'buyer.decide':   W('ah', 'POST', '/api/buyer-list/decide'),
   'prod.move': W('ah', 'POST', '/api/production/move'),
   'prod.field': W('ah', 'POST', '/api/production/field'),
   'prod.decide': W('ah', 'POST', '/api/production/decide'),
@@ -53,9 +60,9 @@ export const WRITES = Object.freeze({
 });
 
 let WRITER = null;
-/* writes that change no number any read shows: the call's own boxes (read fresh, never from a saved copy), the
-   task parse (writes nothing) and a note (the notes are read fresh). Every other write empties the read cache. */
-const KEEP_CACHE = new Set(['calls.state', 'calls.parse', 'notes.send']);
+/* writes that change no number any read shows: the call's own boxes (read fresh, never from a saved copy) and the
+   task parse (writes nothing). Every other write empties the read cache. */
+const KEEP_CACHE = new Set(['calls.state', 'calls.parse', 'meta.check', 'notes.send']);
 const after = name => { if (!KEEP_CACHE.has(name)) resetCache(); };
 /** Tests and sample pages: fn(name, body, spec) -> answer. null puts the real door back. */
 export function setWriter(fn) { WRITER = typeof fn === 'function' ? fn : null; }

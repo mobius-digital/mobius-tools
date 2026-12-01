@@ -80,6 +80,13 @@ const ALLOWED = {
   'calls.finish': { worker: 'ah', method: 'POST', path: '/api/calls/finish' },
   'calls.reopen': { worker: 'ah', method: 'POST', path: '/api/calls/reopen' },
   'actions.done': { worker: 'ah', method: 'POST', path: '/api/actions/done' },
+  'meta.check':     { worker: 'ah', method: 'POST', path: '/api/meta/write' },          // dry run only; body always carries dry: true
+  'meta.write':     { worker: 'ah', method: 'POST', path: '/api/meta/write' },
+  'meta.undo':      { worker: 'ah', method: 'POST', path: '/api/meta/undo' },
+  'buyer.decision': { worker: 'ah', method: 'POST', path: '/api/buyer-list/decision' },
+  'buyer.state':    { worker: 'ah', method: 'POST', path: '/api/buyer-list/state' },    // fallback when decision fails, as v5
+  'buyer.disagree': { worker: 'ah', method: 'POST', path: '/api/buyer-list/disagree' },
+  'buyer.decide':   { worker: 'ah', method: 'POST', path: '/api/buyer-list/decide' },
   'prod.move': { worker: 'ah', method: 'POST', path: '/api/production/move' },
   'prod.field': { worker: 'ah', method: 'POST', path: '/api/production/field' },
   'prod.decide': { worker: 'ah', method: 'POST', path: '/api/production/decide' },
