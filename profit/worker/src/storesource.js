@@ -43,7 +43,7 @@ export const SHOP_METRICS = ['netSales', 'totalSales', 'totalNetTaxes', 'totalTa
 
 export const SHOP_COLS = 'act_id, day, sales, total_sales, taxes, shipping, gross_sales, refunds, orders, new_orders, returning_orders, zero_orders, orders_source, synced_at, orders_at';
 /* The online store split (shopsync.js WEB_COLS), read only when a caller asks for it. */
-export const WEB_SHOP_COLS = 'web_total_sales, web_taxes, web_shipping, web_gross_sales, web_refunds, web_sales, web_orders, web_new_orders';
+export const WEB_SHOP_COLS = 'web_total_sales, web_taxes, web_shipping, web_gross_sales, web_refunds, web_sales, web_orders, web_new_orders, web_at';
 /* The tracker's whole-store cost metrics, scaled to the online store's share of a day's sales in a web overlay. */
 export const WEB_COST_METRICS = ['totalProductCosts', 'totalShippingCosts', 'totalHandlingFees', 'totalPaymentGatewayCosts'];
 export const STORE_SCOPE_LABEL = { web: 'Online store only', all: 'All channels' };
@@ -162,11 +162,16 @@ export function overlayShopify(piv, rows, from, to, { web = false } = {}) {
 /* A row carries the day's online store split (an orders-money day; shopsync.js). */
 const hasWeb = r => !!r && r.web_total_sales != null;
 
-/** Does every day of [from, to] have its online store split? rows = that brand's p_shop_daily rows (with web_*). */
-export function webCovered(rows, from, to) {
+/** Does every day of [from, to] have its WHOLE online store split? rows = that brand's p_shop_daily rows (with web_*).
+    A day counts only when its split was written (web_at) after the day ended in the store's time zone (review S6):
+    a split written mid-day and never rewritten (a later run by code that does not write it) is not taken as the day. */
+export function webCovered(rows, from, to, { tz = 'UTC' } = {}) {
   if (!from || !to || from > to) return false;
   const by = Object.fromEntries((rows || []).map(r => [r.day, r]));
-  for (let d = from; d <= to; d = addDay(d, 1)) if (!hasWeb(by[d])) return false;
+  for (let d = from; d <= to; d = addDay(d, 1)) {
+    const r = by[d];
+    if (!hasWeb(r) || !(stampOf(r.web_at) >= dayEndStamp(d, tz))) return false;
+  }
   return true;
 }
 
@@ -252,7 +257,7 @@ export async function storeSwitchMany(env, accts, pivs, from, to, opts = {}) {
     const tz = (typeof a === 'object' && a.tz) || shop.tz[act] || 'UTC';
     const d = decideStore(shop.modes[act], shop.rows[act] || [], from, to, { tz, now: opts.now ?? Date.now() });
     if (d.source === 'shopify') overlayShopify((pivs[act] ??= {}), shop.rows[act] || [], from, to);
-    if (web) Object.assign(d, webStep(pivs, act, d, shop.rows[act] || [], web));
+    if (web) Object.assign(d, webStep(pivs, act, d, shop.rows[act] || [], web, tz));
     out[act] = d;
   }
   return out;
@@ -260,11 +265,11 @@ export async function storeSwitchMany(env, accts, pivs, from, to, opts = {}) {
 
 /* The online store step of the switch: the first of [web.from, web.to] and [web.or, web.to] that webCovered says yes
    to gets the web overlay, only when the whole-store decision is Shopify. Returns the keys the decision gains. */
-function webStep(pivs, act, d, rows, web) {
+function webStep(pivs, act, d, rows, web, tz = 'UTC') {
   const all = { scope: 'all', web: null, all_sales: null };
   if (d.source !== 'shopify') return all;
   const starts = [web.from, ...(web.or && web.or > web.from ? [web.or] : [])];
-  const from = starts.find(f => webCovered(rows, f, web.to));
+  const from = starts.find(f => webCovered(rows, f, web.to, { tz }));
   if (!from) return all;
   const by = Object.fromEntries(rows.map(r => [r.day, r]));
   const sales = {};

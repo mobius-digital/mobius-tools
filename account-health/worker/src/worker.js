@@ -9,6 +9,8 @@ import { storeSwitch, storeTag, STORE_SCOPE_LABEL } from '../../../profit/worker
 /* Reports: brand setting reportScope:<brand> = 'all' keeps every channel in the store numbers (default: online store). */
 const reportScopeKey = act => `reportScope:${act}`;
 const NO_COMPARE_NOTE = 'No compare: the earlier period was counted on every channel.';
+/* The keys the Monday call writes onto a draft's data_json (meetings.js confirm); makeReport carries them over a redraw. */
+const CALL_KEYS = ['this_week', 'need_from_you', 'this_week_from'];
 import { monthPlanned, defaultCovers } from './goalplan.js';
 import { handleAgency } from './agency.js';
 import { handleClients, clientAsk, clientOwnsRun, touchClient, meClient, claimInvite, hqSignin } from './clients.js';
@@ -5316,10 +5318,15 @@ async function makeReport(env, acct, period, start, { force = false, steer } = {
   const end = period === 'weekly' ? addDays(start, 6)
     : `${monthOf(start)}-${String(daysInMonth(start)).padStart(2, '0')}`;
   const prior = await env.DB.prepare(
-    `SELECT status FROM reports WHERE act_id = ?1 AND period = ?2 AND period_start = ?3`,
+    `SELECT status, data_json FROM reports WHERE act_id = ?1 AND period = ?2 AND period_start = ?3`,
   ).bind(acct.act_id, period, start).first();
   if (prior?.status === 'sent') throw new Error('this report was already sent to the client - sent reports are frozen');
   const data = await reportData(env, acct, period, start, end);
+  /* The call's lines ride over a redraw (2026-12-01, review M1): the Monday call's Finish (meetings.js confirm) writes
+     this_week, need_from_you and this_week_from onto the draft's data_json, and reportData never makes them, so a
+     Regenerate, the Slack Rewrite or the web backfill would wipe them. They are carried from the row being replaced. */
+  const was = safeJson(prior?.data_json, null);
+  if (was && typeof was === 'object') for (const k of CALL_KEYS) if (was[k] !== undefined && data[k] === undefined) data[k] = was[k];
   const expected = Math.round((new Date(end + 'T12:00:00Z') - new Date(start + 'T12:00:00Z')) / 86400e3) + 1;
   const missing = expected - (data.totals.days ?? 0);
   if (data.totals.sales == null) throw new Error('no Triple Whale data for this period - refresh Triple Whale data first');
@@ -11428,7 +11435,7 @@ Fields: ${fields}. Rules: when the person gives a range or says "compare", make 
 /* For the offline dashboard checks (test-dashrange.mjs). */
 export { dashNumbers, dashBlocks, dashRange };
 /* For the offline cost checks (test-costs-brief.mjs). */
-export { econDay, briefData, reportData, buildBriefText, buildBriefTextV2, reportHeadline, spendFor, clientReportText, storePeriod, reportCard };
+export { econDay, briefData, reportData, buildBriefText, buildBriefTextV2, reportHeadline, spendFor, clientReportText, storePeriod, reportCard, makeReport };
 /** A creator link on the AUTO board (profit amb.js autoBoard, migration amb-004) also shows the
  *  brand's top-ranked video ads. The ranked ids are cached on the brand row, so the slug authorizes
  *  exactly those ads on a LIVE page, the same rule as proof. Empty for a hand-picked board. */

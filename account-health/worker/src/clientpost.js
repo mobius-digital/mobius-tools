@@ -376,7 +376,7 @@ export function weeklyPost({ brand, period = 'weekly', start, end = null, curren
     `• ${web ? 'Online store sales' : 'Sales'}: *${money(t.sales, currency)}*${pct(t.sales, p.sales)}`,
     `• Ad spend: *${money(t.spend, currency)}*${pct(t.spend, p.spend)}`);
   if (x(t.mer)) L.push(`• MER (${web ? 'online store sales over all ad spend' : 'whole store'}): *${x(t.mer)}*${x(p.mer) ? ` (was ${x(p.mer)})` : ''}`);
-  if (amazon?.cur?.orders > 0) L.push(`• Amazon: *${money(amazon.cur.sales, currency)}* (${amazon.cur.orders} orders${amazon.prev?.orders > 0 ? `, was ${money(amazon.prev.sales, currency)}` : ''})`);
+  if (amazon?.cur?.orders > 0) L.push(`• Amazon: *${money(amazon.cur.sales, currency)}* (${amazon.cur.orders} orders${previous !== null && amazon.prev?.orders > 0 ? `, was ${money(amazon.prev.sales, currency)}` : ''})`);
   if (t.cm != null) L.push(`• Contribution margin: *${money(t.cm, currency)}*${p.cm != null ? ` (was ${money(p.cm, currency)})` : ''}`, `_${CM_WORDS}_`);
   if (t.cm != null && t.net != null) L.push(...netLines(t, currency, p.net != null ? ` (was ${money(p.net, currency)})` : ''), `_${t.ad_expense > 0 ? NET_WORDS_AD : NET_WORDS}_`);
   const pl = platformLines(platforms, currency);

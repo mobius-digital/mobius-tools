@@ -100,7 +100,7 @@ CREATE TABLE IF NOT EXISTS p_shop_daily (
   money_source TEXT,
   -- Online store only (Shopify sourceName 'web'), orders-money days only; NULL on a ShopifyQL-money day (2026-12-01).
   web_total_sales REAL, web_taxes REAL, web_shipping REAL, web_gross_sales REAL, web_refunds REAL, web_sales REAL,
-  web_orders INTEGER, web_new_orders INTEGER,
+  web_orders INTEGER, web_new_orders INTEGER, web_at TEXT,
   PRIMARY KEY (act_id, day)
 );
 CREATE INDEX IF NOT EXISTS p_shop_daily_shop_idx ON p_shop_daily (shop, day);

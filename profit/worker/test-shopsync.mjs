@@ -397,6 +397,7 @@ await ok('online store split: a web order and an Amazon order on one day; the we
   assert.equal(d.web_total_sales, 196); assert.equal(d.web_taxes, 14); assert.equal(d.web_sales, 182);
   assert.equal(d.web_shipping, 20); assert.equal(d.web_refunds, 20); assert.equal(d.web_gross_sales, 200);
   assert.equal(d.web_orders, 2, 'paid web orders only: not the $0 sample, not the cancelled one');
+  assert.equal(d.web_at, d.orders_at, 'the split is stamped with the run that wrote it');
   assert.equal(d.web_new_orders, 1, 'one first order and one returning order on the web');
   /* The whole store still counts every channel. */
   assert.equal(d.total_sales, 196 + 200 + 108 + 108); assert.equal(d.orders, 5);
@@ -421,7 +422,7 @@ await ok('online store split: the money query asks sourceName at no extra cost; 
       sqlRows: [{ day: '2026-11-19', orders: '1', total_sales: '108', taxes: '8', returns: '0' }] }), wait, now, days: 3 });
   const d = rows(db).find(x => x.day === '2026-11-19');
   assert.equal(d.money_source, 'shopifyql'); assert.equal(d.sales, 100);
-  for (const c of ['web_total_sales', 'web_taxes', 'web_shipping', 'web_gross_sales', 'web_refunds', 'web_sales', 'web_orders', 'web_new_orders']) assert.equal(d[c], null, c);
+  for (const c of ['web_total_sales', 'web_taxes', 'web_shipping', 'web_gross_sales', 'web_refunds', 'web_sales', 'web_orders', 'web_new_orders', 'web_at']) assert.equal(d[c], null, c);
 });
 
 console.log(`\n${n} passed`);
