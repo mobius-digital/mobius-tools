@@ -1,0 +1,65 @@
+/* The v6 write door. The ONLY place v6 sends a write.
+     WRITES   a fixed list: name -> { worker, method, path }. A name not on it is refused before any network.
+              tests/readonly.mjs holds its own copy of this list, so adding a write means editing that test too
+              (a reviewer sees it). Every write goes straight to an old worker (ah or profit), never the engine.
+     write(name, body)   JSON body, the session token, the worker's answer back. 401 fires lx:unauthorized.
+              A non 2xx answer throws ApiError(server words, status, answer). After a success the read cache is
+              reset, so the next read is new (not for calls.state and calls.parse).
+     setWriter(fn)       tests and sample pages: swap the door for fn(name, body, spec). In sample mode with no
+              writer set, every write answers { ok: true, sample: true } and sends nothing.
+   No other export on purpose: there is no generic post(path). */
+
+import { workers, token } from './config.js';
+import { ApiError, isSample, resetCache } from './data.js';
+
+const W = (worker, method, path) => Object.freeze({ worker, method, path });
+export const WRITES = Object.freeze({
+  'calls.state': W('ah', 'PUT', '/api/calls/state'),
+  'calls.parse': W('ah', 'POST', '/api/calls/parse'),
+  'calls.finish': W('ah', 'POST', '/api/calls/finish'),
+  'calls.reopen': W('ah', 'POST', '/api/calls/reopen'),
+  'actions.done': W('ah', 'POST', '/api/actions/done'),
+  'report.generate': W('ah', 'POST', '/api/report-generate'),
+  'read.draft': W('ah', 'POST', '/api/report-read/draft'),
+  'read.save': W('ah', 'PUT', '/api/report-read'),
+  'read.approve': W('ah', 'POST', '/api/report-read/approve'),
+  'report.send': W('ah', 'POST', '/api/report-send'),
+  'report.skip': W('ah', 'POST', '/api/report-skip'),
+  'report.link': W('ah', 'POST', '/api/report-link'),
+  'points.write': W('ah', 'POST', '/api/report-read/points'),
+});
+
+let WRITER = null;
+/* writes that change no number any read shows: the call's own boxes (read fresh, never from a saved copy) and the
+   task parse (writes nothing). Every other write empties the read cache. */
+const KEEP_CACHE = new Set(['calls.state', 'calls.parse']);
+const after = name => { if (!KEEP_CACHE.has(name)) resetCache(); };
+/** Tests and sample pages: fn(name, body, spec) -> answer. null puts the real door back. */
+export function setWriter(fn) { WRITER = typeof fn === 'function' ? fn : null; }
+
+const hasWin = typeof window !== 'undefined';
+const own = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
+
+/** Send one named write. -> the worker's JSON answer. */
+export async function write(name, body = {}) {
+  const spec = own(WRITES, name) ? WRITES[name] : null;
+  if (!spec) throw new ApiError('Not in v6 yet', 0);
+  if (WRITER) {
+    const j = await WRITER(name, body, spec);
+    after(name);
+    return j;
+  }
+  if (isSample()) return { ok: true, sample: true };
+  const res = await fetch(workers()[spec.worker] + spec.path, {
+    method: spec.method,
+    headers: { Authorization: 'Bearer ' + token(), 'Content-Type': 'application/json' },
+    body: JSON.stringify(body == null ? {} : body),
+  });
+  const j = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    if (res.status === 401 && hasWin) window.dispatchEvent(new CustomEvent('lx:unauthorized'));
+    throw new ApiError((j && j.error) || 'HTTP ' + res.status, res.status, j);
+  }
+  after(name);
+  return j;
+}

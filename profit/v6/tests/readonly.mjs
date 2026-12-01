@@ -1,11 +1,14 @@
-// node tests/readonly.mjs (from profit/v6). v6 never writes: read() refuses a method or a body, every request it
-// makes is a plain GET, and no file but data.js and engine.js opens the network.
+// node tests/readonly.mjs (from profit/v6). Reads are GET only: read() refuses a method or a body and every request
+// it makes is a plain GET. Writes go through write.js alone: a fixed list of names (held again here, so adding a write
+// means editing this test), straight to the ah or profit worker, never the engine. No other file opens the network.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { ok, done } from './_fixtures.mjs';
 import { read, ApiError, setReader } from '../data.js';
+import { write, WRITES, setWriter } from '../write.js';
+import { workers } from '../config.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const walk = d => fs.readdirSync(d, { withFileTypes: true }).flatMap(e => (e.isDirectory() ? walk(path.join(d, e.name)) : [path.join(d, e.name)]));
@@ -36,13 +39,82 @@ await ok('every request read() makes is a GET with no body', async () => {
     assert.ok(!('body' in s.init) || s.init.body === undefined, s.url + ' has no body');
   }
 });
-await ok('no ' + FETCH + ' outside data.js and engine.js', () => {
-  const bad = code.filter(f => !['data.js', 'engine.js'].includes(rel(f)) && fs.readFileSync(f, 'utf8').includes(FETCH));
+await ok('no ' + FETCH + ' outside data.js, engine.js and write.js', () => {
+  const bad = code.filter(f => !['data.js', 'engine.js', 'write.js'].includes(rel(f)) && fs.readFileSync(f, 'utf8').includes(FETCH));
   assert.deepEqual(bad.map(rel), []);
 });
-await ok('no method: anywhere in v6', () => {
-  const bad = others.filter(f => METHOD.test(fs.readFileSync(f, 'utf8')));
+/* the checks above by spelling alone can be walked around (fetch (u), const f = fetch, window['fetch'], a quoted
+   'method' key, a form method="post"): the word itself, with comments taken out, outside the three network files */
+const noComments = s => s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:'"\w])\/\/[^\n]*/g, '$1').replace(/<!--[\s\S]*?-->/g, '');
+const NET_FILES = ['data.js', 'engine.js', 'write.js'];
+const APP_CODE = others.filter(f => !rel(f).startsWith('tests/'));
+await ok('the word fetch in no app code outside data.js, engine.js and write.js', () => {
+  const W = new RegExp('\\b' + 'fet' + 'ch' + '\\b');
+  /* the browser's own error text "Failed to fetch" is read as words (pages/home/homedata.js), not a call */
+  const bad = APP_CODE.filter(f => !NET_FILES.includes(rel(f)) && W.test(noComments(fs.readFileSync(f, 'utf8')).replace(/failed to fetch/gi, '')));
   assert.deepEqual(bad.map(rel), []);
+});
+await ok('no method key or attribute in app code but write.js (quoted, bracketed or in html)', () => {
+  const M = new RegExp('[\'"]?\\b' + 'meth' + 'od' + '\\b[\'"]?\\s*[:=\\]]', 'i');
+  /* tests build a method option on purpose (to prove read() refuses it): they keep the plain check only */
+  const bad = others.filter(f => rel(f) !== 'write.js' && (METHOD.test(fs.readFileSync(f, 'utf8')) || (APP_CODE.includes(f) && M.test(noComments(fs.readFileSync(f, 'utf8'))))));
+  assert.deepEqual(bad.map(rel), []);
+});
+await ok('the tighter checks catch the walk-arounds', () => {
+  const W = new RegExp('\\b' + 'fet' + 'ch' + '\\b'), M = new RegExp('[\'"]?\\b' + 'meth' + 'od' + '\\b[\'"]?\\s*[:=\\]]', 'i');
+  const f = 'fet' + 'ch', m = 'meth' + 'od';
+  for (const s of [f + ' (u)', 'const g = ' + f + '; g(u)', "window['" + f + "'](u)"]) assert.ok(W.test(noComments(s)), s);
+  for (const s of ["{ '" + m + "': 'POST' }", '{ ["' + m + '"]: "PUT" }', '<form ' + m + '="post">', m + ': x']) assert.ok(M.test(noComments(s)), s);
+  assert.ok(!W.test(noComments('/* we ' + f + ' nothing */ const a = 1; // ' + f)), 'comments are left out');
+});
+
+/* The frozen list of writes. A new write is a reviewed change to this copy. */
+const ALLOWED = {
+  'calls.state': { worker: 'ah', method: 'PUT', path: '/api/calls/state' },
+  'calls.parse': { worker: 'ah', method: 'POST', path: '/api/calls/parse' },
+  'calls.finish': { worker: 'ah', method: 'POST', path: '/api/calls/finish' },
+  'calls.reopen': { worker: 'ah', method: 'POST', path: '/api/calls/reopen' },
+  'actions.done': { worker: 'ah', method: 'POST', path: '/api/actions/done' },
+  'report.generate': { worker: 'ah', method: 'POST', path: '/api/report-generate' },
+  'read.draft': { worker: 'ah', method: 'POST', path: '/api/report-read/draft' },
+  'read.save': { worker: 'ah', method: 'PUT', path: '/api/report-read' },
+  'read.approve': { worker: 'ah', method: 'POST', path: '/api/report-read/approve' },
+  'report.send': { worker: 'ah', method: 'POST', path: '/api/report-send' },
+  'report.skip': { worker: 'ah', method: 'POST', path: '/api/report-skip' },
+  'report.link': { worker: 'ah', method: 'POST', path: '/api/report-link' },
+  'points.write': { worker: 'ah', method: 'POST', path: '/api/report-read/points' },
+};
+await ok('WRITES is exactly the reviewed list and frozen', () => {
+  assert.deepEqual(JSON.parse(JSON.stringify(WRITES)), ALLOWED);
+  assert.ok(Object.isFrozen(WRITES));
+  for (const k of Object.keys(WRITES)) assert.ok(Object.isFrozen(WRITES[k]), k + ' is frozen');
+});
+await ok('write.js exports write, WRITES and setWriter only', async () => {
+  const mod = await import('../write.js');
+  assert.deepEqual(Object.keys(mod).sort(), ['WRITES', 'setWriter', 'write']);
+});
+await ok('a name off the list is refused before any request', async () => {
+  setWriter(null);
+  const seen = [];
+  globalThis.fetch = async url => { seen.push(String(url)); return { ok: true, status: 200, json: async () => ({}) }; };
+  for (const name of ['anything.else', 'toString', '__proto__', 'constructor', '', undefined]) {
+    await assert.rejects(write(name, {}), e => e instanceof ApiError && e.status === 0 && e.message === 'Not in v6 yet');
+  }
+  assert.deepEqual(seen, []);
+});
+await ok('every request write() makes goes to the ah or profit worker, never the engine', async () => {
+  setWriter(null);
+  setReader(null);
+  const seen = [];
+  globalThis.fetch = async (url, init = {}) => { seen.push({ url: String(url), init }); return { ok: true, status: 200, json: async () => ({ ok: true }) }; };
+  for (const name of Object.keys(ALLOWED)) await write(name, { act: 'brand_northlake_golf' });
+  const w = workers();
+  assert.equal(seen.length, Object.keys(ALLOWED).length);
+  for (const s of seen) {
+    assert.ok(s.url.startsWith(w.ah + '/') || s.url.startsWith(w.profit + '/'), s.url);
+    assert.ok(!s.url.startsWith(w.engine), s.url + ' is not the engine');
+  }
+  globalThis.fetch = async () => { throw new Error('no network in tests'); };
 });
 await ok('no XMLHttpRequest, sendBeacon or WebSocket', () => {
   const words = ['XMLHttp' + 'Request', 'send' + 'Beacon', 'new Web' + 'Socket', 'Event' + 'Source('];
