@@ -117,7 +117,7 @@ export default {
       segmented(KINDS.filter(k => k[0] === 'all' || all.some(r => k[2](r.cat || ''))).map(([id, l]) => ({ id, label: l })), kind, id => { kind = id; shown = 80; redraw(); }, { label: 'Kind of change', size: 'sm' }),
       h('span', { class: 'sp' }),
       h('p', { class: 'cg-note' }, [label ? label + ' through today' : 'Through today', d.agency && d.other ? `${d.other} small edits, like renames, left out` : null,
-        d.capped ? 'Partial list' : null, d.asOf ? 'read ' + relativeTime(d.asOf) : null].filter(Boolean).join(', ')));
+        d.capped ? 'Partial list' : null, d.asOf ? 'updated ' + relativeTime(d.asOf) : null].filter(Boolean).join(', ')));
     if (!all.length) {
       el.append(h('div', { class: 'cg' }, empty({ title: 'No changes on these dates', text: d.client ? 'When we change your ads, the change and the reason show here.' : agency && d.other ? `${d.other} small edits, like renames, were left out. Pick a longer range at the top.` : 'Pick a longer range at the top to see earlier changes.' })));
       return;

@@ -150,7 +150,7 @@ export function renderGoogle(el, ctx, d) {
 
   el.append(h('div', { class: 'ads' }, hl, gateChart('ads-meta', () => tiles),
     chartBlock, typeBlock,
-    block({ title: 'Google Ads', range: win.dates + ', ' + G, brand: brand.name, flush: true, actions: [srcChip('Google Ads' + (camps.asOf ? ', read ' + relativeTime(camps.asOf) : ''))] }, tabBar, body)));
+    block({ title: 'Google Ads', range: win.dates + ', ' + G, brand: brand.name, flush: true, actions: [srcChip('Google Ads' + (camps.asOf ? ', updated ' + relativeTime(camps.asOf) : ''))] }, tabBar, body)));
 }
 
 /** "Google by campaign type" as a table: Search, Performance Max, Shopping, Brand search, YouTube, Display, sorted by

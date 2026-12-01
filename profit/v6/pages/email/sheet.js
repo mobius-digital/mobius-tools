@@ -111,9 +111,9 @@ export function openSend(r) {
       h('b', null, r.subject || r.name),
       r.preview ? h('p', null, r.preview) : null),
     kv([
-      ['Sent', when(r.send_local) || day(r.sent) || 'Not read'],
-      ['Audience', audienceText(r.audiences) || 'Not read'],
-      ['Sent to', ok(r.recipients) ? num(r.recipients) + ' people' : r.notRead ? 'Not read' : 'No data'],
+      ['Sent', when(r.send_local) || day(r.sent) || 'Did not load'],
+      ['Audience', audienceText(r.audiences) || 'Did not load'],
+      ['Sent to', ok(r.recipients) ? num(r.recipients) + ' people' : r.notRead ? 'Did not load' : 'No data'],
     ]),
     h('h3', { class: 'em-h3' }, 'Results', pill('quiet', "Klaviyo's count")),
     r.notRead ? notReadLine('Klaviyo did not return results for this send, so none are shown. They are not zero.') : kv([

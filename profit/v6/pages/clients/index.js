@@ -80,12 +80,12 @@ function draw(el, ctx, d) {
         h('td', null, h('span', { class: 'ab-name' }, h('i', { class: 'ab-sw', style: { '--dot': r.color || 'var(--faint)' } }), h('span', null, r.name)), r.setup ? ' ' : null, r.setup ? pill('warn', 'Setting up') : null,
           h('div', { class: 'ab-st' }, r.people.length ? r.people.map(p => p.name || p.email.split('@')[0]).join(', ') : 'No client login yet')),
         h('td', null, String(r.people.length)), h('td', null, r.lastText), h('td', { class: 'l' }, asksCell(r)),
-        h('td', null, r.waiting == null ? h('span', { class: 'ab-q' }, 'Not read') : h('a', { class: 'ab-link' + (r.waiting ? '' : ' zero'), href: r.waitingHref, onClick: e => e.stopPropagation() }, String(r.waiting))),
+        h('td', null, r.waiting == null ? h('span', { class: 'ab-q' }, 'Did not load') : h('a', { class: 'ab-link' + (r.waiting ? '' : ' zero'), href: r.waitingHref, onClick: e => e.stopPropagation() }, String(r.waiting))),
         ...(m.money ? [h('td', null, money(r.retainer))] : [])))));
     const list = h('div', { class: 'ab-list' }, m.rows.map(r => h('div', { class: 'ab-item', role: 'button', tabindex: '0', onClick: () => openClient(r, d.today) },
       h('div', { class: 'ab-item-h' }, h('i', { class: 'ab-sw', style: { '--dot': r.color || 'var(--faint)' } }), h('b', null, r.name), asksCell(r)),
       h('div', { class: 'ab-figs' }, h('span', null, h('small', null, 'Logins'), h('b', null, String(r.people.length))), h('span', null, h('small', null, 'Last looked'), h('b', null, r.lastText)),
-        h('span', null, h('small', null, 'Waiting'), h('b', null, r.waiting == null ? 'Not read' : String(r.waiting)))))));
+        h('span', null, h('small', null, 'Waiting'), h('b', null, r.waiting == null ? 'Did not load' : String(r.waiting)))))));
     swap(body, h('section', { class: 'ab-card' }, h('header', null, h('h3', null, 'Every client'), h('p', null, 'Setting up and waiting on us first. Tap a client for who can sign in.')), h('div', { class: 'ab-scroll' }, table), list));
   }
   paint(tab);

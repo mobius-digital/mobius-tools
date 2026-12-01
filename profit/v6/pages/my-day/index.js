@@ -12,6 +12,7 @@ import { loadBell, bellArgs, setCount, bellWrite, rowNode } from '../../bell.js'
 import { split, weekRows, tickOf, addTaskBody, planBody, planLines, OUT, mine, countOf, countWords } from './model.js';
 import { plans } from './reads.js';
 import { localDate, DEFAULT_TZ } from '../../window.js';
+import { dueDay } from '../../bell-model.js';
 import { css } from './style.js';
 
 const TICKED = [];           // rows ticked in this tab: a ticked task leaves the worker's list, so Done today keeps it here
@@ -59,7 +60,7 @@ function myRow(r, lead) {
   if (r.items) {
     return h('div', null, rowNode({ ...r, btn: null }, { lead }),
       h('div', { class: 'bl-sub', role: 'list', 'aria-label': r.text }, r.items.map(it => rowNode(
-        { text: it.text, brand: it.brand, by: it.from || 'Task', when: it.bucket === 'late' ? 'late' : it.due ? 'due ' + it.due : '' },
+        { text: it.text, brand: it.brand, by: it.from || 'Task', when: it.bucket === 'late' ? 'late' : it.due ? 'due ' + dueDay(it.due) : '' },
         { actions: tickButton(it) }))));
   }
   const tick = r.item ? tickButton(r.item) : null;

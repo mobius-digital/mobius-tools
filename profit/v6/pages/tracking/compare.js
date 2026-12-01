@@ -8,6 +8,7 @@ import { h, swap, pill, empty, srcIcon, segmented } from '../../kit.js';
 import { sheet } from '../../kit/overlay.js';
 import { numText } from '../../kit/number.js';
 import { APP_NAME } from '../../config.js';
+import { datesLabel } from '../../fmt.js';
 import { style as abStyle } from '../all-brands/style.js';
 import { style as apStyle } from '../approvals/style.js';
 import { cmpColumns, adColumns, adMark, gateRows, coverageStrip, compareBrands, pctText, platformName, ageNote, CMP_WINS, AGE_NOTE, WHY_NOTE } from './cmpmodel.js';
@@ -24,7 +25,7 @@ export function comparePage(el, ctx, data) {
   const head = h('div', { class: 'ab-strip' },
     fig('Brands', numText(rows.length, 'count'), `${withLc} with our own data`),
     fig('Ready to switch', numText(passing, 'count'), 'every check passed, 28 days run'),
-    fig('Window', data && data.from ? `${data.from} to ${data.to}` : '', 'last platform click'));
+    fig('Window', data && data.from ? datesLabel(data.from, data.to) : '', 'last click'));
   const notes = [h('p', { class: 'ap-note' }, AGE_NOTE), h('p', { class: 'ap-note' }, WHY_NOTE)];
   if (!rows.length) return swap(el, h('div', { class: 'ab' }, head, empty({ title: 'No brands to compare yet', text: 'Brands show here once their store sends orders.', icon: 'grid' })));
   const cols = cmpColumns('lastPlatformClick', '30', APP_NAME);
@@ -74,9 +75,9 @@ export function brandBody(d, win = '30') {
     h('p', { class: 'ap-note' }, WHY_NOTE),
     h('p', { class: 'ap-lab' }, 'Top 20 Meta ads by spend'),
     (d.ads || []).length ? table(ads, d.ads, { label: 'Ad', cell: x => x.name, extra: 'Match', extraCell: x => { const m = adMark(x); return m.word ? pill(m.tone, m.word) : ''; } })
-      : h('p', { class: 'ap-note' }, 'No Meta ad spent in this window.'),
+      : h('p', { class: 'ap-note' }, 'No Meta ad spent on these dates.'),
     h('p', { class: 'ap-lab' }, 'Coverage'),
-    cov ? h('p', { class: 'ap-where' }, cov.line) : h('p', { class: 'ap-note' }, 'Coverage is worked out each morning; nothing stored for this window yet.'),
+    cov ? h('p', { class: 'ap-where' }, cov.line) : h('p', { class: 'ap-note' }, 'Coverage is worked out each morning; nothing stored for these dates yet.'),
     cov && cov.parts.length ? h('p', { class: 'ap-note' }, cov.parts.join(', ') + '.') : null,
     cov && cov.zero.length ? h('p', { class: 'ap-warn' }, `Days with orders and no visits: ${cov.zero.join(', ')}.`) : null,
   ];

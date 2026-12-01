@@ -47,7 +47,7 @@ function drawVideos(body, ctx, st) {
       h('h2', { class: 'cr-h' }, 'Running as ads', h('span', null, 'last ' + days + ' days')),
       h('div', { class: 'cr-wrap' }, table),
       h('p', { class: 'cr-foot' }, 'Spend and ads on are Meta\'s count. Sales, CPA and ROAS are Triple Whale, last click. ' +
-        (st.goal ? '"Early" means the video has spent less than twice the goal CPA (' + money(st.goal) + ') in the last ' + days + ' days, so it is too soon to judge. The other half of the wait rule, 3 days live, is not checked here.' : 'Set a goal cost per sale in Brand settings to mark videos that are too early to judge.'))));
+        (st.goal ? '"Early" means the video has spent less than twice the goal CPA (' + money(st.goal) + ') in the last ' + days + ' days, so it is too soon to judge. The other half of the wait rule, 3 days live, is not checked here.' : 'Set a goal CPA in Brand settings to mark videos that are too early to judge.'))));
 }
 
 export default {

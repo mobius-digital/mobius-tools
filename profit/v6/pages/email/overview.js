@@ -65,8 +65,8 @@ const coverWords = kl => (kl.coverFrom ? 'Klaviyo covers from ' + day(kl.coverFr
 function klaviyoLine(m) {
   const s = m.sales, kl = m.klaviyo;
   if (kl.noKey) return 'Klaviyo is not connected';
-  if (kl.error) return 'Klaviyo not read';
-  if (!kl.salesRead) return 'Klaviyo sales not read';
+  if (kl.error) return 'Klaviyo did not load';
+  if (!kl.salesRead) return 'Klaviyo sales did not load';
   if (!kl.covered) return [coverWords(kl), ': ', h('b', null, usd(s.second))];
   return ['Klaviyo counts ', h('b', null, usd(s.second))];
 }
@@ -75,16 +75,16 @@ function tiles(m, b, cmpWord) {
   const s = m.sales, kl = m.klaviyo;
   const twBad = m.tw.error;
   const t1 = tile({ label: 'Email and SMS sales', source: 'triple_whale', state: ok(s.lead) ? null : 'none',
-    value: twBad ? 'Could not read' : ok(s.lead) ? usd(s.lead) : 'No data',
+    value: twBad ? 'Did not load' : ok(s.lead) ? usd(s.lead) : 'No data',
     under: [ok(s.lead) && ok(s.prev) ? deltaChip({ value: s.lead, prev: s.prev, good: true, label: cmpWord ? 'vs ' + cmpWord : null }) : null, h('span', null, klaviyoLine(m))],
     foot: twBad ? 'Triple Whale: ' + twBad : "Klaviyo's credit, read through Triple Whale" });
   const sh = m.share;
   const pts = ok(sh.value) && ok(sh.prev) ? Math.round((sh.value - sh.prev) * 1000) / 10 : null;
-  const SHARE_WHY = { 'tw-not-read': 'Triple Whale not read', 'store-not-read': 'Store sales not read for these dates', 'email-not-read': 'No email or SMS sales read' };
+  const SHARE_WHY = { 'tw-not-read': 'Triple Whale did not load', 'store-not-read': 'Store sales did not load for these dates', 'email-not-read': 'No email or SMS sales read' };
   const t2 = tile({ label: 'Share of store sales', source: 'triple_whale', state: ok(sh.value) ? null : 'none',
     value: ok(sh.value) ? pct(sh.value, { digits: 1 }) : 'No data',
     under: ok(sh.value) ? [h('span', null, 'of ', h('b', null, usd(sh.revenue)), ' store sales (all channels)'), ok(pts) ? h('span', { class: pts >= 0 ? 'em-up-t' : 'em-dn-t' }, (pts >= 0 ? '+' : '') + pts + ' pts') : null]
-      : h('span', null, SHARE_WHY[sh.state] || 'Not read'),
+      : h('span', null, SHARE_WHY[sh.state] || 'Did not load'),
     foot: 'Klaviyo counts tax and shipping; store sales here do not' });
   const sp = m.split;
   const t3 = tile({ label: 'Flows vs campaigns', source: sp && sp.by === 'klaviyo' ? 'klaviyo' : 'triple_whale', state: sp ? null : 'none',
@@ -96,7 +96,7 @@ function tiles(m, b, cmpWord) {
     ? tile({ label: 'Biggest list', source: 'klaviyo', state: ok(L.size) ? null : 'none', value: ok(L.size) ? num(L.size) : 'No data',
       under: ok(L.net) ? h('span', null, h('span', { class: L.net >= 0 ? 'em-up-t' : 'em-dn-t' }, (L.net >= 0 ? '+' : '') + num(L.net)), ' email subscribers, whole account') : null,
       foot: ok(L.joined) ? num(L.joined) + ' joined, ' + num(L.left || 0) + ' left in these dates' : 'Size today' })
-    : tile({ label: 'Biggest list', source: 'klaviyo', state: 'none', value: kl.noKey ? 'Not connected' : 'Not read', foot: kl.noKey ? 'Connect Klaviyo in Brand settings' : 'Klaviyo did not answer' });
+    : tile({ label: 'Biggest list', source: 'klaviyo', state: 'none', value: kl.noKey ? 'Not connected' : 'Did not load', foot: kl.noKey ? 'Connect Klaviyo in Brand settings' : 'Klaviyo did not answer' });
   return h('div', { class: 'em-tiles' }, t1, t2, t3, t4);
 }
 
@@ -107,7 +107,7 @@ function twoReads(m) {
   return block({ title: "Klaviyo's credit, read two ways", range: 'Email and SMS sales for these dates', source: 'Triple Whale · Klaviyo', share: false },
     h('div', { class: 'em-two' },
       h('div', null, h('small', null, 'Read through Triple Whale'), h('b', { class: 'num' }, usd(s.lead)), h('p', null, 'The lead number on every tab')),
-      h('div', null, h('small', null, 'Read from Klaviyo'), h('b', { class: 'num' }, kl.ok && kl.salesRead ? usd(s.second) : 'Not read'),
+      h('div', null, h('small', null, 'Read from Klaviyo'), h('b', { class: 'num' }, kl.ok && kl.salesRead ? usd(s.second) : 'Did not load'),
         h('p', null, kl.noKey ? 'Klaviyo is not connected' : kl.error ? 'Klaviyo did not answer' : !kl.salesRead ? 'Klaviyo did not return its sales' : !kl.covered ? coverWords(kl) : 'Straight from the brand\'s Klaviyo account')),
       h('div', null, h('small', null, 'Timing difference'), h('b', { class: 'num' }, diff), h('p', null, ok(s.diff) ? 'Read through Triple Whale minus read from Klaviyo' : why))),
     h('p', { class: 'em-why' }, "Both numbers are Klaviyo's placed order credit. Triple Whale keeps a copy by order day; Klaviyo counts by the day the order happened in its own time zone, so the two drift apart at the edges of a date range. It is one credit, so they are never added."),

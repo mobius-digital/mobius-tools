@@ -2,7 +2,7 @@
    /api/attr/coverage, /api/attr/compare and /api/attr/compare-all) and the one write door (write.js: 'adtags.check', 'adtags.apply', 'google.suffix',
    'pixel.set'). The sample world answers from sample.js and sends nothing. */
 
-import { read, isSample } from '../../data.js';
+import { read, readRec, isSample } from '../../data.js';
 import { write } from '../../write.js';
 import { sampleOverview, sampleBrand, sampleAnswer, samplePixel, sampleCoverage, sampleCompare, sampleCompareAll } from './sample.js';
 
@@ -35,6 +35,11 @@ export async function loadCompareAll() {
 }
 
 /** Every brand's last nightly tag counts (no live read). -> { brands: [...] } */
+/** The overview with the time it was read (a saved copy keeps its own time). -> { data, asOf } */
+export async function loadOverviewRec() {
+  if (isSample()) return { data: await sampleOverview(), asOf: Date.now() };
+  return readRec('/api/adtags/check', { worker: 'ah', maxAge: 60e3 });
+}
 export async function loadOverview() {
   if (isSample()) return sampleOverview();
   return read('/api/adtags/check', { worker: 'ah', maxAge: 60e3 });

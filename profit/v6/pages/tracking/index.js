@@ -5,7 +5,7 @@
 
 import { style as abStyle } from '../all-brands/style.js';
 import { style as apStyle } from '../approvals/style.js';
-import { loadOverview } from './reads.js';
+import { loadOverviewRec } from './reads.js';
 import { overview } from './tags.js';
 
 let LOADED = null;
@@ -13,7 +13,7 @@ let LOADED = null;
 export default {
   title: 'Tracking',
   controls: [],
-  async load() { LOADED = Date.now(); return loadOverview(); },
+  async load() { const r = await loadOverviewRec(); LOADED = r && Number.isFinite(+r.asOf) && +r.asOf > 0 ? +r.asOf : null; return r ? r.data : null; },
   render(el, ctx, data) {
     abStyle(); apStyle();
     /* the counts are Meta's ads as the tag check read them: say so, and when */

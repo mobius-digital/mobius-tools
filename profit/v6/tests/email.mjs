@@ -75,7 +75,7 @@ await ok('share of store sales = cur.email / cur.revenue, labeled store sales (a
   assert.equal(overviewModel({ hub: { error: 'down' }, cmp: null, daily: null, ov: null, win }).share.state, 'tw-not-read');
   assert.equal(overviewModel({ hub: { cur: { email: null, revenue: 900 } }, cmp: null, daily: null, ov: null, win }).share.state, 'email-not-read');
   const o = src('overview.js');
-  assert.match(o, /store sales \(all channels\)/); assert.ok(!/all Shopify sales/.test(o)); assert.match(o, /'store-not-read': 'Store sales not read/);
+  assert.match(o, /store sales \(all channels\)/); assert.ok(!/all Shopify sales/.test(o)); assert.match(o, /'store-not-read': 'Store sales did not load/);
   assert.match(HOW_COUNTED.share, /tax and shipping/);
 });
 await ok('flows against campaigns: the Triple Whale read first; empty, Klaviyo daily, and the note says so', () => {

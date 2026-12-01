@@ -232,7 +232,7 @@ function header(m) {
   hd.append(val, asof);
   if (m.state && !['ok', 'partial_day', 'stale'].includes(m.state) && m.stateNote) { const row = h('div', { class: 'mx-state' + (m.state === 'error' ? ' err' : '') }, h('i'), h('span', null, plainNote(m.stateNote))); if (m.state === 'error') { const r = h('button', { type: 'button', class: 'mx-again' }, 'Retry'); r.addEventListener('click', readAgain); row.append(r); } hd.append(row); }
   /* Today: the picker says "Same hours yesterday"; when that read is not there, say so instead of a silent gap */
-  if (today && !short && S.cmp !== 'none' && !(c && c.value != null)) hd.append(h('div', { class: 'mx-nogoal' }, (S.cmp === 'year' ? 'The same hours last year are' : 'The same hours yesterday are') + ' not read yet, so there is no compare for today.'));
+  if (today && !short && S.cmp !== 'none' && !(c && c.value != null)) hd.append(h('div', { class: 'mx-nogoal' }, (S.cmp === 'year' ? 'The same hours last year are' : 'The same hours yesterday are') + ' not in yet, so there is no compare for today.'));
   /* the goal: one bullet bar (goal and break-even ticks) and one sentence */
   const g = m.goal && m.goal.value != null ? m.goal : null;
   if (short) { /* nothing to hold against a goal until every part is in */ }
@@ -382,7 +382,7 @@ async function viewBars(m) {
       const isToday = S.win.preset === 'today' || !!d.today;
       const now = isToday ? d.now : null;
       const pickSrc = m.key === 'ad_spend' ? (d.spendSource || d.source) : d.source;
-      const src = [pickSrc && pickSrc.name, stamp(d.asOf) && 'read ' + stamp(d.asOf)].filter(Boolean).join(' · ');
+      const src = [pickSrc && pickSrc.name, stamp(d.asOf) && 'updated ' + stamp(d.asOf)].filter(Boolean).join(' · ');
       const cmpName = cd ? (m.compare && m.compare.window && m.compare.window.label) || pointName(cd) : null;
       const pick = m.key === 'ad_spend' ? 'spend' : 'sales';
       const hours = d[pick];
@@ -456,7 +456,7 @@ async function viewBars(m) {
   if (grain !== g.grain) out.unshift(h('p', { class: 'mx-note' }, 'Shown by day: the day by day parts do not add up to the window total yet, so ' + (g.grain === 'week' ? 'weeks' : 'months') + ' cannot be worked out.'));
   if (!logOk) out.push(h('p', { class: 'mx-note' }, 'The change log could not be read, so the change lane is left out.'));
   else if (!ch.rows.length) out.push(h('p', { class: 'mx-note' }, 'No team changes for these dates.'));
-  if (S.cmp !== 'none' && m.compare && m.compare.value != null && !cmpB) out.push(h('p', { class: 'mx-note' }, 'The day by day compare is not read yet for this number, so there is no dashed compare line. The total compare is in the header.'));
+  if (S.cmp !== 'none' && m.compare && m.compare.value != null && !cmpB) out.push(h('p', { class: 'mx-note' }, 'The day by day compare is not in yet for this number, so there is no dashed compare line. The total compare is in the header.'));
   if (built && !byB) out.push(h('p', { class: 'mx-note' }, 'The dashed line is each compare day worked out from its two parts.'));
   if (isFormula) {
     const rows = [];

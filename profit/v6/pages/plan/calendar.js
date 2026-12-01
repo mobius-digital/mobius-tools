@@ -96,7 +96,7 @@ function monthBlock(d, client, view, layers) {
         list.slice(0, 3).map(e => h('span', { class: 'pl-ev ' + layerOf(e), title: e.name + ', ' + statusWord(e.status) }, e.name)),
         list.length > 3 ? h('span', { class: 'pl-ev chg' }, '+' + (list.length - 3) + ' more') : null,
         sd.slice(0, 2).map(s => h('span', { class: 'pl-ev send' + (s.planned ? ' planned' : ''), title: s.name + (s.planned ? ' (planned)' : '') }, (s.channel === 'sms' ? 'SMS: ' : 'Email: ') + s.name)),
-        sd.length > 2 ? h('span', { class: 'pl-ev chg' }, '+' + (sd.length - 2) + ' sends') : null,
+        sd.length > 2 ? h('span', { class: 'pl-ev chg' }, '+' + (sd.length - 2) + (sd.length - 2 === 1 ? ' send' : ' sends')) : null,
         ch ? h('span', { class: 'pl-ev chg' }, ch + (ch === 1 ? ' ad change' : ' ad changes')) : null,
         sale != null ? h('span', { class: 'ft' }, money(sale, d.brand.currency)) : null));
     }

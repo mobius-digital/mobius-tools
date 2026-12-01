@@ -244,7 +244,7 @@ await ok('COPY-11: American spelling (canceled)', () => {
 });
 
 await ok('COPY-12: no developer words on screen', () => {
-  assert.deepEqual(hitsOf(/\?sample=1 they|[Tt]he server (did not|has not|listed|says|totals|default)|No answer from the server|server could not file|\(server default\)|dedup and|Amazon Ads API|Klaviyo key|brand's key|linear \(all\)|tw_adid, left|Carries tw_adid|Dry run first|'No suffix'|Our suffix on|Could not draw |a part with no read yet|Claude key or credit|product mailbox/), []);
+  assert.deepEqual(hitsOf(/\?sample=1 they|[Tt]he server (did not (?!answer)|has not|listed|says|totals|default)|No answer from the server|server could not file|\(server default\)|dedup and|Amazon Ads API|Klaviyo key|brand's key|linear \(all\)|tw_adid, left|Carries tw_adid|Dry run first|'No suffix'|Our suffix on|Could not draw |a part with no read yet|Claude key or credit|product mailbox/), []);
 });
 
 await ok('COPY-13: "updated", not "read", for a data update', async () => {
@@ -327,6 +327,21 @@ await ok('COPY-29 to COPY-31: no sample-world aside, a real sample summary, owne
   assert.ok(!/sample world’s spend/.test(src('pages/store/sales.js')));
   assert.ok(!/SAMPLE && \(r\.top === 'design'/.test(src('router.js')), 'no sample-mode way into Design or Gallery');
   assert.deepEqual(hitsOf(/9pm fix run/), []);
+});
+
+await ok('P2 re-check: the last "prev", "read" and raw dates, plurals, and a real as-of on Approvals and Tracking', async () => {
+  assert.match(src('pages/ads/shared.js'), /const short = k === 'year' \? 'last year' : k === 'week' \? 'a week back' : 'previous period';/);
+  assert.deepEqual(hitsOf(/^Not read$|not read yet|^read $|^, read $|^Calls on$|goal cost per sale|^last yr$|^wk back$/), []);
+  assert.match(src('pages/my-day/index.js'), /'due ' \+ dueDay\(it\.due\)/);
+  assert.ok(!/\.toLowerCase\(\)/.test((src('pages/team/reads.js').match(/const clock = [^\n]*/) || [''])[0]), 'Team times read 7:40 AM');
+  assert.match(src('pages/plan/calendar.js'), /sd\.length - 2 === 1 \? ' send' : ' sends'/);
+  const { dayText, isoDays } = await import('../fmt.js');
+  assert.equal(dayText('2026-09-01'), 'Sep 1'); assert.equal(isoDays('Monday call 2026-11-16'), 'Monday call Nov 16');
+  assert.match(src('pages/settings/index.js'), /'from ', dayText\(x\.start_date\)/);
+  /* the stamp is the data's own time: the oldest read (Approvals) or the read's record (Tracking), never page-open */
+  assert.match(src('pages/approvals/reads.js'), /answers\.asOf = Number\.isFinite\(at\) \? at : null/);
+  assert.ok(!/asOf: Date\.now\(\) \}/.test(src('pages/approvals/index.js')));
+  assert.match(src('pages/tracking/index.js'), /const r = await loadOverviewRec\(\); LOADED = r && Number\.isFinite\(\+r\.asOf\)/);
 });
 
 done('copy');

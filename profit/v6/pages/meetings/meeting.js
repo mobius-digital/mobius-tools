@@ -403,7 +403,7 @@ function controller(root, ctx, kind) {
     if (C.cache.has(act)) return C.cache.get(act);
     const b = brandOf(act);
     const today = localDate(b.tz);
-    const rep = reportFor(b, today).catch(e => ({ read: 'error', note: e.message, state: { text: 'Not read', tone: 'warn' } }));
+    const rep = reportFor(b, today).catch(e => ({ read: 'error', note: e.message, state: { text: 'Did not load', tone: 'warn' } }));
     const winP = rep.then(r => (r.p ? { ...windowFor(b, { preset: 'custom', from: r.p.from, to: r.p.to }), label: datesLabel(r.p.from, r.p.to) } : null));
     const x = {
       b, today, rep,
@@ -583,9 +583,9 @@ function controller(root, ctx, kind) {
           const under = f && merGoal && merGoal.value != null && f.mer.value != null && f.mer.value < merGoal.value;
           const vals = f ? [money(f.store.value), ch == null ? NONE : (ch >= 0 ? 'Up ' : 'Down ') + Math.round(Math.abs(ch) * 100) + '%', money(f.spend.value),
             h('span', { class: under ? 'under' : null }, ratio(f.mer.value), merGoal && merGoal.value != null ? h('small', null, 'goal ' + ratio(merGoal.value)) : h('small', null, 'no goal')), count(f.nc.value), money(f.ncCost.value)]
-            : [r.read === 'none' ? 'Not made yet' : 'Not read', '', '', '', '', ''];
+            : [r.read === 'none' ? 'Not made yet' : 'Did not load', '', '', '', '', ''];
           vals.push(t.state === 'error' ? NONE : tc.open + (tc.late ? `, ${tc.late} late` : ''));
-          vals.push(pill(r.state ? r.state.tone : 'quiet', r.state ? r.state.text : 'Not read'));
+          vals.push(pill(r.state ? r.state.tone : 'quiet', r.state ? r.state.text : 'Did not load'));
           vals.forEach((v, i) => cells[i].replaceChildren(v));
         });
         return tr;

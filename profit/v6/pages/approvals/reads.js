@@ -25,7 +25,7 @@ export async function loadApprovals({ fresh = false } = {}) {
   if (isSample()) {
     await wait(80);
     const calls = data(await load('/api/buyer-list?act=all&ads=0', 'ah', { maxAge: 60e3 }));
-    return { ...sampleAnswers(), calls };
+    return { ...sampleAnswers(), calls, asOf: Date.now() };
   }
   const o = { maxAge: 30e3, fresh };
   const [b, r] = await Promise.all([load('/api/briefs?act=all', 'ah', o), load('/api/reports?act=all', 'ah', o)]);
@@ -35,6 +35,9 @@ export async function loadApprovals({ fresh = false } = {}) {
   const answers = { briefs: data(b), reports: data(r), holds: data(h) || { holds: [] }, rawBrands: (data(br) && data(br).brands) || null,
     calls: data(c), board: data(p), requests: data(q), notices: data(n) && Array.isArray(data(n).bell) ? data(n) : null };
   await fillReads(answers);
+  /* the page's one stamp is the oldest read behind it, not the time the page opened */
+  const at = Math.min(...[b, r, h, c, p, q, n].filter(x => x && x.data && Number.isFinite(+x.asOf) && +x.asOf > 0).map(x => +x.asOf));
+  answers.asOf = Number.isFinite(at) ? at : null;
   return answers;
 }
 

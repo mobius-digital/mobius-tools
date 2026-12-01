@@ -243,7 +243,7 @@ function build(D) {
   const mt = { spend: sum(mSeries, 'spend'), revenue: sum(mSeries, 'revenue'), purchases: sum(mSeries, 'purchases') };
   /* credited sales of 0 while spend > 0 is Triple Whale not read for these days, never a true zero */
   const notRead = mReal && mt.spend > 0 && !(mt.revenue > 0) && !(mt.purchases > 0);
-  const kpi = (label, v, f, arr, credited) => h('div', { class: 'gx-kpi' + (credited && notRead ? ' nr' : '') }, h('span', { class: 'gx-tl' }, label), credited && notRead ? h('span', { class: 'bn bn-stat none' }, 'Not read') : bigNumber({ value: v, format: f, size: 'stat' }), credited && notRead ? h('span', { class: 'gx-nr' }, 'Triple Whale has no credit for these days yet') : spark(arr, { labels: mSeries.map(d => d.date), format: f, label: label + ' by day' }));
+  const kpi = (label, v, f, arr, credited) => h('div', { class: 'gx-kpi' + (credited && notRead ? ' nr' : '') }, h('span', { class: 'gx-tl' }, label), credited && notRead ? h('span', { class: 'bn bn-stat none' }, 'Did not load') : bigNumber({ value: v, format: f, size: 'stat' }), credited && notRead ? h('span', { class: 'gx-nr' }, 'Triple Whale has no credit for these days yet') : spark(arr, { labels: mSeries.map(d => d.date), format: f, label: label + ' by day' }));
   const roasG = D.roasGoal && D.roasGoal.ok && D.roasGoal.v && D.roasGoal.v.value > 0 ? +D.roasGoal.v.value : 2.5;
   const mt3 = D.metaY && D.metaY.ok && D.metaY.v && D.metaY.v.state === 'ok' && D.metaY.v.campaigns.length ? D.metaY.v : null;
   const yd = D.y ? pointName(D.y) : 'Nov 28';
@@ -395,7 +395,7 @@ function build(D) {
   /* ---------- Sale day (Sample) ---------- */
   const sd0 = S.sampleSaleDay();
   const saleday = [
-    item({ title: 'The sale day by hour', range: 'Today, so far', source: saleDayReal ? 'The sale phase on top · store sales, ad spend and running MER share one hour axis (orders by hour are not read yet)' : 'Phases on top · sales, orders, spend and running MER share one hour axis', real: !!saleDayReal, who: who('today so far'), brandName: bn, answers: 'How is the sale day running hour by hour?', page: 'Sale day', wide: true }, P2.hourPanels({ ...(saleDayReal || { phases: sd0.phases, panels: sd0.panels, now: sd0.now }), width: WW(920), title: 'Sale day by hour' })),
+    item({ title: 'The sale day by hour', range: 'Today, so far', source: saleDayReal ? 'The sale phase on top · store sales, ad spend and running MER share one hour axis (orders by hour are not in yet)' : 'Phases on top · sales, orders, spend and running MER share one hour axis', real: !!saleDayReal, who: who('today so far'), brandName: bn, answers: 'How is the sale day running hour by hour?', page: 'Sale day', wide: true }, P2.hourPanels({ ...(saleDayReal || { phases: sd0.phases, panels: sd0.panels, now: sd0.now }), width: WW(920), title: 'Sale day by hour' })),
   ];
 
   /* ---------- Reports ---------- */

@@ -25,7 +25,8 @@ export async function loadTeam() {
 const nobody = p => p.key === 'none' || /^(not assigned|unassigned)$/i.test(p.name || '');
 const tasksOf = (p, week) => [...(p.overdue || []).map(t => ({ ...t, late: true })), ...week.flatMap(d => (p.days || {})[d] || [])];
 const ORDER = { none: 0, plan: 1, out: 2 };
-const clock = iso => { try { return new Date(iso).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }).replace(' ', '').toLowerCase(); } catch { return ''; } };
+/* the app's one time form: '7:40 AM' */
+const clock = iso => { try { return new Date(iso).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }); } catch { return ''; } };
 
 /** One row per daily person on today's check-in: not posted first, then plans, then out (v5 a-team boardRows). */
 export function boardRows(board) {

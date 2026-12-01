@@ -22,7 +22,7 @@ function tiles(ctx, f) {
   const show = ctx.compare === 'previous' && f.hasPrev;
   const t = (key, label, value, prev, format, change) => {
     const ch = show ? change : null;
-    return kpiTile({ key, label, logo: f.source && f.source.id, source: f.source, value, format, cur: ctx.brand.currency, better: 'up', state: value == null ? 'error' : 'ok', errorText: f.stateNote || 'Not read',
+    return kpiTile({ key, label, logo: f.source && f.source.id, source: f.source, value, format, cur: ctx.brand.currency, better: 'up', state: value == null ? 'error' : 'ok', errorText: f.stateNote || 'Did not load',
       change: ch, changeLabel: 'vs previous period', cmp: show && prev != null ? 'Previous period ' + numText(prev, format) : ' ', foot: '' });
   };
   const list = [t('sessions', 'Sessions', s && s.value, s && s.prev, 'count', s && s.change), t('conversion', 'Conversion rate', o && o.rate, o && o.prevRate, 'pct', o && o.rateChange),

@@ -247,7 +247,8 @@ export default {
   controls: [],
   async load(ctx) {
     if (!canOpen(ctx.session)) return { refused: true };
-    return { answers: await loadApprovals(), today: localDate('America/Chicago'), asOf: Date.now() };
+    const answers = await loadApprovals();
+    return { answers, today: localDate('America/Chicago'), asOf: answers ? answers.asOf : null };
   },
   render(el, ctx, d) {
     /* set here, not in load(): an in place update runs cleanup() (which clears it) after load */

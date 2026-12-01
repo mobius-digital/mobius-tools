@@ -43,15 +43,15 @@ function render(el, ctx, d) {
   const wk = d.week ? d.week.dates : 'Last 7 days';
   const under = rows.filter(r => r.status.id === 'under').length;
   const missing = unread(rows);
-  const srcLine = m => !m ? 'Not read' : m.state !== 'ok' && m.state !== 'partial_day' && m.stateNote ? cleanError(m.stateNote)
+  const srcLine = m => !m ? 'Did not load' : m.state !== 'ok' && m.state !== 'partial_day' && m.stateNote ? cleanError(m.stateNote)
     : [m.source && m.source.name, m.asOf ? 'as of ' + relativeTime(m.asOf) : null].filter(Boolean).join(', ');
   const tot = (label, m, extra) => h('div', { class: 'ab-fig' }, h('span', { class: 'l' }, label), h('span', { class: 'v' }, cellOf(m)), h('span', { class: 's' }, srcLine(m)), extra ? h('span', { class: 's' }, extra) : null);
   const waitHref = approvalsHref(''), chHref = changesHref();
   const strip = h('div', { class: 'ab-strip' },
     tot('Store sales today', T.today), tot('Store sales, last 7 days', T.week), tot('Ad spend, last 7 days', T.spend),
     tot('Store MER, last 7 days', T.mer, under ? under + (under === 1 ? ' brand under goal' : ' brands under goal') : 'no brand under goal'),
-    h('a', { class: 'ab-fig', href: waitHref }, h('span', { class: 'l' }, 'Waiting on a yes'), h('span', { class: 'v' }, d.waitingTotal == null ? 'Not read' : String(d.waitingTotal)), h('span', { class: 's' }, 'Rows in Approvals')),
-    h('a', { class: 'ab-fig', href: chHref }, h('span', { class: 'l' }, 'Changes, last 7 days'), h('span', { class: 'v' }, d.changesTotal == null ? 'Not read' : String(d.changesTotal)), h('span', { class: 's' }, 'Open Changes')));
+    h('a', { class: 'ab-fig', href: waitHref }, h('span', { class: 'l' }, 'Waiting on a yes'), h('span', { class: 'v' }, d.waitingTotal == null ? 'Did not load' : String(d.waitingTotal)), h('span', { class: 's' }, 'Rows in Approvals')),
+    h('a', { class: 'ab-fig', href: chHref }, h('span', { class: 'l' }, 'Changes, last 7 days'), h('span', { class: 'v' }, d.changesTotal == null ? 'Did not load' : String(d.changesTotal)), h('span', { class: 's' }, 'Open Changes')));
   const name = r => h('a', { class: 'ab-name', href: r.href }, h('i', { class: 'ab-sw', style: { '--dot': r.color || 'var(--faint)' } }), h('span', null, r.name));
   const status = r => statusDot(r.status.tone, r.status.text + (r.handsOff ? ', hands off' : ''));
   const table = h('table', { class: 'ab-t' },

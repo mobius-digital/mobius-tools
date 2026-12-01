@@ -323,7 +323,7 @@ function tile(m, d, { key, foot, goal, missing, gap } = {}) {
   const trend = pts.length > 1 ? { series: m.series.map(x => x.value), labels: m.series.map(x => x.date), ghost, ghostLabel: PREV_WORD[d.p.kind], goal: goal ? goal.value : null, caption: grainWord(d.p) } : null;
   const t = kpiTile({ key, label, value: m.value, format: m.format, cur: m.currency, state: m.value == null && m.state === 'error' ? 'error' : 'ok',
     change: prev ? m.value / prev - 1 : null, changeLabel: 'vs ' + PREV_WORD[d.p.kind].toLowerCase(), goal: goal ? goal.value : null,
-    cmp: prev != null ? `${prevText(d)} ${fmt(prev)}` : (m.value == null ? (plainNote(m.stateNote, label.toLowerCase()) || missing || 'Not read') : 'No earlier period'),
+    cmp: prev != null ? `${prevText(d)} ${fmt(prev)}` : (m.value == null ? (plainNote(m.stateNote, label.toLowerCase()) || missing || 'Did not load') : 'No earlier period'),
     trend, trendKind: trend ? 'day' : 'none', foot });
   const el = h('div', { role: 'button', tabindex: '0', class: 'rp-tile', 'aria-haspopup': 'dialog', 'aria-label': `${label}: ${m.value != null ? fmt(m.value) : 'not read'}. Open the details` },
     t, gap && !d.useFrozen ? h('div', { class: 'rp-tile-gap' }, ic('alert'), h('span', null, gap)) : null);
@@ -377,8 +377,8 @@ function pace(d) {
   const src = `${fp ? asSent(d) : 'Store sales and ad spend'} · Plan: the month plan`;
   return block({ title: 'Month pace', range, source: src, tag: 'h2', cls: 'rp-pace' },
     monthPaceRows({ day, label: 'Month pace', rows: [
-      { label: title('store_sales'), kind: 'sales', value: salesV, plan: salesPlan, missing: 'Not read' },
-      { label: title('ad_spend'), kind: 'spend', value: spendV, plan: spendPlan, missing: 'Not read' }] }),
+      { label: title('store_sales'), kind: 'sales', value: salesV, plan: salesPlan, missing: 'Did not load' },
+      { label: title('ad_spend'), kind: 'spend', value: spendV, plan: spendPlan, missing: 'Did not load' }] }),
     !salesPlan && !spendPlan ? h('p', { class: 'rp-note muted' }, `No month plan set for ${mName}.`) : null,
     weekly && d.mtd && !fp && !isSample() ? stateNote(d.mtd) : null);
 }

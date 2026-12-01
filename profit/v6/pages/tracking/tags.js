@@ -17,7 +17,7 @@ export function overview(el, ctx, data) {
   const rows = overviewRows((data && data.brands) || []);
   const t = totals(rows);
   const head = h('div', { class: 'ab-strip' },
-    fig('Live Meta ads', num(t.live), t.unread ? `${t.unread} brands not read yet` : `${t.brands} brands`),
+    fig('Live Meta ads', num(t.live), t.unread ? `${t.unread} ${t.unread === 1 ? 'brand' : 'brands'} not checked yet` : `${t.brands} brands`),
     fig('Standard tags', num(t.standard), 'credited by ad id'),
     fig('Old tags', num(t.legacy), 'Old Triple Whale tag, left alone'),
     fig('Need tags', num(t.partial + t.untagged), `${t.untagged} with none`));

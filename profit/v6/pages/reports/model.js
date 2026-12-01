@@ -121,7 +121,7 @@ export function platformRows({ store, spend, credited = {}, roas = {} } = {}) {
   const unread = rows.filter(r => r.kind === 'platform' && r.sales == null && (r.spend || 0) > 0).map(r => r.label);
   /* a platform whose spend read failed: the spend total leaves it out, so spend can never be called a match */
   const spendGap = spendUnread(spend);
-  spendGap.forEach(label => { const r = rows.find(x => x.kind === 'platform' && x.label === label); if (r) { r.spendNote = 'Not read'; } });
+  spendGap.forEach(label => { const r = rows.find(x => x.kind === 'platform' && x.label === label); if (r) { r.spendNote = 'Did not load'; } });
   const storeV = store && store.value != null ? store.value : null;
   const creditedSum = r2(rows.reduce((t, r) => t + (r.kind === 'platform' && r.sales != null ? r.sales : 0), 0));
   let remainder = null, overCredited = null;
@@ -313,7 +313,7 @@ export const planToDate = (goal, pm) => (goal == null || !pm ? null : goal * pm.
 export function tileMissing(key, { spend, newCustomers, note } = {}) {
   if ((key === 'store_mer' || key === 'cac') && spend === 0) return 'No ad spend these dates';
   if (key === 'cac' && newCustomers === 0) return 'No new customers';
-  return note || 'Not read';
+  return note || 'Did not load';
 }
 /** Table cells are whole dollars; cents only for average order and per customer cost. */
 export const wholeDollars = x => (x == null || !isFinite(+x) ? x : Math.round(+x));

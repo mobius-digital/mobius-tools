@@ -13,6 +13,7 @@
 import { h, swap, ic, svgNode, addStyles, button, tabs, segmented, statusDot, pill } from '../../kit.js';
 import { block } from '../../kit/blocks.js';
 import { empty, skeleton, cleanError } from '../../kit/states.js';
+import { dayText } from '../../fmt.js';
 import { toast, confirm, sheet } from '../../kit/overlay.js';
 import { sourceLogo } from '../../icons.js';
 import { goalFor } from '../../goals.js';
@@ -207,7 +208,7 @@ async function costsSection(S) {
     block({ title: 'Where each cost comes from', range: 'Last 30 whole days', share: false },
       src.length ? h('div', { class: 'st6-rows' }, src.map(s => row(s.name, s.value, statusDot(s.tone, s.from)))) : h('p', { class: 'muted' }, 'Not read yet.')),
     block({ title: 'Fixed costs', range: items.length + (items.length === 1 ? ' line' : ' lines') + ', up to ' + MAX_LINES, share: false },
-      items.length ? h('div', { class: 'st6-rows' }, items.map(x => row(x.name, [x.category_label || x.category || 'Other', ' · ', 'from ', x.start_date, x.end_date ? ' to ' + x.end_date : '', x.is_ad_spend ? ' · counts as ad spend' : ''].join(''),
+      items.length ? h('div', { class: 'st6-rows' }, items.map(x => row(x.name, [x.category_label || x.category || 'Other', ' · ', 'from ', dayText(x.start_date), x.end_date ? ' to ' + dayText(x.end_date) : '', x.is_ad_spend ? ' · counts as ad spend' : ''].join(''),
         h('span', { class: 'st6-line' }, h('b', null, lineText(x)), P.save ? button('Edit', { kind: 'ghost', size: 'sm', onClick: () => costSheet(x, run) }) : null, P.save ? button('Remove', { kind: 'ghost', size: 'sm', onClick: () => remove(x) }) : null))))
         : h('p', { class: 'muted' }, 'No fixed costs yet.'),
       add, fail));
@@ -306,7 +307,7 @@ async function attrBlock(S) {
     ? segmented(ATTR_MODES.map(m => ({ id: m.id, label: m.label })), v.mode, async id => {
       if (id === v.mode) return;
       const m = ATTR_MODES.find(x => x.id === id);
-      const ok = await confirm({ title: 'Credit sales with ' + m.label + '?', text: 'Was ' + v.modeLabel + '. ' + m.hint + ' Spend never changes.', yes: 'Change it' });
+      const ok = await confirm({ title: 'Credit sales with ' + m.label + '?', text: 'Now set to ' + v.modeLabel + '. ' + m.hint + ' Spend never changes.', yes: 'Change it' });
       if (!ok) { control.set(v.mode); return; }
       try { const j = await saveAttr(brand, id); toast(said(j)); if (S.alive()) S.redraw(); }
       catch (e) { control.set(v.mode); showFail(fail, e); }
@@ -338,7 +339,7 @@ async function handsOffSection(S) {
   };
   return h('div', { class: 'st6-stack' }, block({ title: 'Hands off', range: 'No calls are made on a hands off brand', share: false },
     h('div', { class: 'st6-rows' },
-      row('State', st.saved ? 'Saved on the brand.' : 'Not saved. The standard setting applies.', h('b', null, (st.on ? 'Hands off' : 'Calls on') + (st.saved ? '' : ' (standard)'))),
+      row('State', st.saved ? 'Saved on the brand.' : 'Not saved. The standard setting applies.', h('b', null, (st.on ? 'Hands off' : 'Suggestions on') + (st.saved ? '' : ' (standard)'))),
       P.owner ? row('Change it', 'The owner only. Asks first.', button(st.on ? 'Turn hands off off' : 'Turn hands off on', { kind: 'secondary', onClick: flip })) : null),
     P.owner ? fail : h('p', { class: 'st6-ro' }, ic('lock'), 'Only the owner changes hands off.')));
 }

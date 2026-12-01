@@ -263,7 +263,7 @@ await ok('a platform whose spend read failed is never a false Adds up; the tiles
   const t = platformRows({ store: M(15786), spend, credited: { meta: M(6100), google: M(2700) } });
   assert.deepEqual(t.spendGap, ['Meta']);
   assert.equal(t.addsUp.spend, false);
-  assert.equal(t.rows.find(r => r.id === 'meta').spendNote, 'Not read');
+  assert.equal(t.rows.find(r => r.id === 'meta').spendNote, 'Did not load');
   const line = addsUpLine(t, NT);
   assert.equal(line.tone, 'warn');
   assert.equal(line.text, 'Does not add up yet: Meta spend not read, so the $1,205 of ad spend leaves it out.');

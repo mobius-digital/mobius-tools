@@ -6,7 +6,7 @@ import { VIAS, VIA_WORD } from './model.js';
 import { APP_NAME } from '../../config.js';
 
 export const CMP_WINS = [{ id: '30', label: '30 days' }, { id: '7', label: '7 days' }, { id: 'life', label: 'Every click we hold' }];
-export const MODEL_WORD = { lastPlatformClick: 'last platform click', fullFirstClick: 'first click', fullLastClick: 'last click', linear: 'linear (paid)', linearAll: 'linear (all)' };
+export const MODEL_WORD = { lastPlatformClick: 'last click', fullFirstClick: 'first click', fullLastClick: 'last click', linear: 'linear (paid)', linearAll: 'every paid click' };
 const WIN_WORD = { 30: 'clicks up to 30 days old', 7: 'clicks up to 7 days old', life: 'every click we hold' };
 /** The click age note under the table, for the window on screen. null for "every click we hold": no 30-day cut then. */
 export function ageNote(win = '30') {

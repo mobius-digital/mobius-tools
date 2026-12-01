@@ -91,3 +91,7 @@ export function datesLabel(from, to) {
   if (am === bm) return `${short(am, ad)} to ${bd}`;
   return `${short(am, ad)} to ${short(bm, bd)}`;
 }
+/** '2026-11-16' -> 'Nov 16' (the app's one day form); anything else as it came. */
+export const dayText = d => (/^\d{4}-\d{2}-\d{2}$/.test(String(d || '')) ? datesLabel(d, d) : String(d == null ? '' : d));
+/** Every ISO day inside a line in the same form ("Monday call 2026-11-16" -> "Monday call Nov 16"). */
+export const isoDays = t => String(t == null ? '' : t).replace(/\b\d{4}-\d{2}-\d{2}\b/g, d => datesLabel(d, d));

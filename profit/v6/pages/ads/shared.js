@@ -34,7 +34,7 @@ export function pageCompare(ctx, platform = 'Meta') {
   if (!k || k === 'none') return { word: null, short: null, today, keep: () => null, note: null, table: false };
   const word = today ? (k === 'year' ? 'vs same hours a year back' : k === 'week' ? 'vs same hours last week' : 'vs same hours yesterday')
     : k === 'year' ? 'vs last year' : k === 'week' ? 'vs a week back' : 'vs previous period';
-  const short = k === 'year' ? 'last yr' : k === 'week' ? 'wk back' : 'prev';
+  const short = k === 'year' ? 'last year' : k === 'week' ? 'a week back' : 'previous period';
   const keep = c => (!c ? null : today ? (c.window && c.window.sameHours ? c : null) : c);
   return { word, short, today, keep, table: !today, note: today ? 'Same hours compare: ' + platform + ' is not read by the hour yet' : null };
 }

@@ -5,6 +5,7 @@
 import { h, swap, pill, empty } from '../../kit.js';
 import { sheet } from '../../kit/overlay.js';
 import { numText } from '../../kit/number.js';
+import { datesLabel } from '../../fmt.js';
 import { style as abStyle } from '../all-brands/style.js';
 import { style as apStyle } from '../approvals/style.js';
 import { coverageBrands, coverageDays, coverageLine, VIAS, VIA_WORD, VIA_HELP } from './model.js';
@@ -23,7 +24,7 @@ export function coveragePage(el, ctx, data) {
     for (const v of VIAS) t.via[v] = (t.via[v] || 0) + r.via[v];
     return t;
   }, { web_orders: 0, joined: 0, no_touch: 0, cross_device: 0, with_paid: 0, via: {} }));
-  const span = data && data.cov ? `${data.cov.from} to ${data.cov.to}` : '';
+  const span = data && data.cov ? datesLabel(data.cov.from, data.cov.to) : '';
   const head = h('div', { class: 'ab-strip' },
     fig('Web orders', num(sum.web), span),
     fig('With a touch', share(sum.touchedPct), `${num(sum.noTouch)} with none`),

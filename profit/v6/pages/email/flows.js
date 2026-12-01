@@ -21,7 +21,7 @@ export async function readFlows(ctx, { fresh = false } = {}) {
   return { asOf: oldest([rep]), model: flowsModel(rep.error ? { error: rep.error } : rep.data) };
 }
 
-export const flowStatus = s => (s === 'live' ? statusDot('good', 'Live') : s === 'manual' ? statusDot('warn', 'Switched off') : s === 'draft' ? statusDot('off', 'Draft') : statusDot('off', s ? String(s) : 'Not read'));
+export const flowStatus = s => (s === 'live' ? statusDot('good', 'Live') : s === 'manual' ? statusDot('warn', 'Switched off') : s === 'draft' ? statusDot('off', 'Draft') : statusDot('off', s ? String(s) : 'Did not load'));
 const channelWords = ch => (ch && ch.length ? ch.map(c => (c === 'sms' ? 'SMS' : 'Email')).join(' and ') : 'No sends');
 
 export default {

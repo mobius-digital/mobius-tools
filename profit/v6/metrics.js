@@ -1012,7 +1012,7 @@ export function valueTilesFrom(answer, cacMetric, ctx = {}) {
   /* the ratio follows its two parts: a cost that is pending or failed makes the ratio pending or failed, never "ok" with no value */
   const costBad = cost.value == null || ['error', 'pending', 'not_connected'].includes(cost.state);
   const ratio = mk('customer_ltv_cost', b, hw, { label: 'LTV / cost', format: 'ratio', value: costBad ? null : div(ltv.value, cost.value), source: src('app', '90-day LTV over cost per new customer'), asOf,
-    state: ltv.state !== 'ok' ? ltv.state : costBad ? (cost.state === 'error' ? 'error' : 'pending') : 'ok', stateNote: ltv.state !== 'ok' ? ltv.stateNote : costBad ? 'Cost per new customer: ' + (cost.stateNote || 'not read yet') : null,
+    state: ltv.state !== 'ok' ? ltv.state : costBad ? (cost.state === 'error' ? 'error' : 'pending') : 'ok', stateNote: ltv.state !== 'ok' ? ltv.stateNote : costBad ? 'Cost per new customer: ' + (cost.stateNote || 'not in yet') : null,
     definitionText: '90-day LTV over the cost per new customer of the last 90 days.', formula: '90-day LTV / Cost per new customer' });
   const repeat = mk('customer_repeat_rate', b, hw, j ? { label: 'Repeat rate', format: 'pct', value: num(j.repeat_rate_ever), source: CUST_SRC(), asOf,
     definitionText: 'Customers with two or more orders, over every customer counted.', formula: 'Customers with 2+ orders / customers' }
