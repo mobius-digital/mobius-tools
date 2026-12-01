@@ -67,7 +67,8 @@ export default {
       if (my !== TICKET || !ALIVE) return;
       swap(root, errorState({ title: 'Could not load Production', text: (e && e.message) || 'Check the connection and try again.', onRetry: () => this.render(el, ctx) }));
     };
-    readAll(ctx).then(draw, fail);
+    /* no saved copy: always a new read (the skeleton is up meanwhile), as Meetings does */
+    readAll(ctx, { fresh: true }).then(draw, fail);
   },
   cleanup() {
     ALIVE = false;

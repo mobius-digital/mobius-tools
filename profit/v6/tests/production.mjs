@@ -223,6 +223,33 @@ await ok('the page reads inside render (no load), so a newer saved read never re
   assert.match(src, /SHEET\.close\(true\)[\s\S]*SHEET = openCard/, 'the open card closes before another opens');
 });
 
+await ok('while a create is in flight nothing on the Load can change, and a second create is refused', async () => {
+  let release;
+  const gate = new Promise(r => { release = r; });
+  const prep = { suggested: 's1', adsets: [{ id: 's1' }, { id: 's2' }], ads: [{ file_id: 'a', ad: '1-1', name: 'a', missing: [], link: { value: 'https://one.example.com', source: 'set' } }, { file_id: 'b', ad: '1-2', name: 'b', missing: [], link: { value: '' } }] };
+  const names = [];
+  const L = createLoad({ act: NL, cardId: 'c1', prep, send: async name => { names.push(name); if (name === 'launch.create') await gate; return { ok: true, rows: [{ ok: true }] }; } });
+  await L.check();
+  const flight = L.load();
+  assert.equal(L.creating, true);
+  for (const no of [L.setAdset('s2'), L.setCta('LEARN_MORE'), L.tick('b', false), L.setName('a', 'x'), L.setLink('a', 'y')]) assert.match(no, /Loading into Meta now/);
+  L.applyPrep({ set: { id: 's2' }, ads: [{ file_id: 'a', link: { value: 'https://two.example.com', source: 'set' } }] });
+  assert.equal(L.state.links.a, 'https://one.example.com', 'a prep answer during a create changes nothing');
+  assert.deepEqual([L.state.adset, L.state.cta, L.picked.size, L.state.names.a], ['s1', 'SHOP_NOW', 2, 'a']);
+  await assert.rejects(L.load(), /Loading into Meta now/);
+  release(); await flight;
+  assert.equal(L.creating, false);
+  assert.deepEqual(names, ['launch.preview', 'launch.create'], 'one create only');
+  assert.equal(L.setCta('LEARN_MORE'), null, 'changes work again after the answer');
+});
+await ok('the board reads fresh, a change draft belongs to its ad, the Load has its own prep flag', () => {
+  const src = f => fs.readFileSync(path.join(ROOT, 'pages', 'creative', f), 'utf8');
+  assert.match(src('production.js'), /readAll\(ctx, \{ fresh: true \}\)\.then\(draw, fail\)/);
+  assert.match(src('sheet.js'), /state\.askText\[ad\.file_id\]/);
+  assert.ok(!/state\.askText = /.test(src('sheet.js')), 'no single shared draft');
+  assert.match(src('load.js'), /prepping = true/);
+});
+
 await ok('sample mode with no writer sends nothing', async () => {
   setWriter(null);
   globalThis.fetch = async () => { throw new Error('no network in tests'); };

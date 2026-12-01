@@ -30,20 +30,25 @@ export function openLoad({ sheet, act, card, onDone } = {}) {
     const rows = h('div', { class: 'ld-ads' });
     const go = button('', { kind: 'primary' });
     const setMsg = (t, tone = '') => { msg.textContent = t || ''; msg.className = 'ld-msg ' + tone; };
-    let busy = false;
+    /* busy: a check or a create is in flight (nothing on the sheet may change); prepping: the ad set's prep is read */
+    let busy = false, prepping = false;
     const sync = () => {
       const n = L.picked.size, step = L.step();
       if (step === 'check') swap(dryBox);
       go.querySelector('.btn-l').textContent = step === 'load' ? `Load ${n} into Meta, paused` : `Check ${n} first (nothing is written)`;
-      const off = busy || !!L.refusal();
+      const off = busy || prepping || !!L.refusal();
       if (off) go.setAttribute('aria-disabled', 'true'); else go.removeAttribute('aria-disabled');
+      [adsetSel, ctaSel].forEach(x => { x.disabled = busy; });
+      rows.querySelectorAll('input').forEach(x => { x.disabled = busy || x.dataset.held === '1'; });
       rows.querySelectorAll('[data-row]').forEach(r => r.classList.toggle('off', !L.picked.has(r.dataset.row)));
     };
     const adsetSel = select({ label: 'Ad set', value: L.state.adset,
       options: (P.adsets || []).map(s => ({ value: s.id, label: s.name, note: (s.status === 'ACTIVE' ? 'On' : 'Off') + (s.campaign ? ', ' + s.campaign : '') + (s.id === P.suggested ? ', suggested' : '') })),
       onChange: async v => {
-        L.setAdset(v); setMsg(''); whyEl.textContent = 'Your pick. Reading the links this ad set already uses.';
-        busy = true; sync();
+        const no = L.setAdset(v);
+        if (no) { setMsg(no, 'bad'); return; }
+        setMsg(''); whyEl.textContent = 'Your pick. Reading the links this ad set already uses.';
+        prepping = true; sync();
         try {
           const q = await send('launch.prep', { act, card_id: card.id, adset: v });
           if (L.state.adset !== v) return;
@@ -51,24 +56,24 @@ export function openLoad({ sheet, act, card, onDone } = {}) {
           whyEl.textContent = v === P.suggested ? (P.why || '') : 'Your pick.';
           swap(rows, (P.ads || []).map(row));
         } catch (e) { setMsg(why(e), 'bad'); }
-        finally { busy = false; sync(); }
+        finally { if (L.state.adset === v) prepping = false; sync(); }
       } });
     const whyEl = h('small', null, P.why || '');
-    const ctaSel = select({ label: 'Button', value: L.state.cta, options: CTAS.map(([k, l]) => ({ value: k, label: l })), onChange: v => { L.setCta(v); setMsg(''); sync(); } });
+    const ctaSel = select({ label: 'Button', value: L.state.cta, options: CTAS.map(([k, l]) => ({ value: k, label: l })), onChange: v => { const no = L.setCta(v); setMsg(no || '', no ? 'bad' : ''); sync(); } });
     const field = (label, f) => h('div', { class: 'ld-f' }, h('span', { class: 'ps-cap' }, label),
       h('p', { class: f && f.value ? '' : 'none' }, (f && f.value) || 'Not in the brief yet'), h('small', null, SRC_SAY[(f && f.source) || 'none'] || ''));
     const row = a => {
       const held = !canTick(a);
-      const tick = h('input', { type: 'checkbox', checked: L.picked.has(a.file_id), disabled: held, 'aria-label': 'Load ad ' + (a.ad || '') });
+      const tick = h('input', { type: 'checkbox', checked: L.picked.has(a.file_id), disabled: held, dataset: { held: held ? '1' : '0' }, 'aria-label': 'Load ad ' + (a.ad || '') });
       tick.addEventListener('change', () => {
         const no = L.tick(a.file_id, tick.checked);
         if (no) { tick.checked = L.picked.has(a.file_id); setMsg(no, 'bad'); } else setMsg('');
         sync();
       });
       const nameIn = h('input', { class: 'inp', value: L.state.names[a.file_id] || '', 'aria-label': 'Name in Meta' });
-      nameIn.addEventListener('input', () => { L.setName(a.file_id, nameIn.value); sync(); });
-      const linkIn = h('input', { class: 'inp', value: L.state.links[a.file_id] || '', placeholder: 'https://', disabled: held, 'aria-label': 'Link' });
-      linkIn.addEventListener('input', () => { L.setLink(a.file_id, linkIn.value); sync(); });
+      nameIn.addEventListener('input', () => { if (L.setName(a.file_id, nameIn.value)) nameIn.value = L.state.names[a.file_id] || ''; sync(); });
+      const linkIn = h('input', { class: 'inp', value: L.state.links[a.file_id] || '', placeholder: 'https://', disabled: held, dataset: { held: held ? '1' : '0' }, 'aria-label': 'Link' });
+      linkIn.addEventListener('input', () => { if (L.setLink(a.file_id, linkIn.value)) linkIn.value = L.state.links[a.file_id] || ''; sync(); });
       return h('div', { class: 'ld-ad' + (held ? ' held' : ''), dataset: { row: a.file_id } },
         h('label', { class: 'ld-pick' }, tick),
         picture({ src: a.thumb, art: a.art, video: !!a.video, tall: true }),

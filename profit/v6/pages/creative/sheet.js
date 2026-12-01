@@ -66,7 +66,7 @@ export function mark(c, today) {
 /** openCard(ctx, card, { act, today, team, canWrite, onChange }): the drawer. onChange runs after a write landed. */
 export function openCard(ctx, card, { act, today, team = [], canWrite = false, onChange } = {}) {
   const box = h('div', { class: 'ps' }, skeleton('title'), skeleton('row', 4));
-  const state = { ad: 0, asking: null, cur: null, open: true, loadAt: 0 };
+  const state = { ad: 0, asking: null, askText: {}, cur: null, open: true, loadAt: 0 };
   setParam('card', card.id);
   const sh = drawer({ title: 'Card ' + (card.num || '') + ', ' + (card.title || 'Untitled card'), body: box, width: 640,
     onClose: () => { state.open = false; if (!state.leaving && query().get('card') === card.id) setParam('card', null); } });
@@ -121,17 +121,18 @@ export function openCard(ctx, card, { act, today, team = [], canWrite = false, o
     if (!ad.file_id) return null;
     if (state.asking === ad.file_id) {
       const ta = h('textarea', { class: 'ps-ta', rows: '3', placeholder: 'Say what needs to change', 'aria-label': 'What should change' });
-      ta.value = state.askText || '';
-      ta.addEventListener('input', () => { state.askText = ta.value; });
+      /* a change draft per ad: switching ads never carries one ad's words to another */
+      ta.value = state.askText[ad.file_id] || '';
+      ta.addEventListener('input', () => { state.askText[ad.file_id] = ta.value; });
       setTimeout(() => ta.focus(), 30);
       const sendB = button('Send it back', { kind: 'primary', size: 'sm', onClick: async () => {
         const text = ta.value.trim();
         if (!text) { ta.focus(); toast('Say what needs to change.'); return; }
         /* the words stay in the box until the server took them */
         const r = await run(sendB, 'prod.decide', { id, file_id: ad.file_id, ok: false, reset: false, body: text }, 'Sent back to be fixed. The card moved to Making.');
-        if (r) { state.asking = null; state.askText = ''; paint(); }
+        if (r) { state.asking = null; delete state.askText[ad.file_id]; paint(); }
       } });
-      return h('div', { class: 'ps-ad-ask' }, ta, h('div', { class: 'ps-acts' }, sendB, button('Cancel', { kind: 'ghost', size: 'sm', onClick: () => { state.asking = null; state.askText = ''; paint(); } })));
+      return h('div', { class: 'ps-ad-ask' }, ta, h('div', { class: 'ps-acts' }, sendB, button('Cancel', { kind: 'ghost', size: 'sm', onClick: () => { state.asking = null; delete state.askText[ad.file_id]; paint(); } })));
     }
     if (ad.status === 'review' || !ad.status) {
       const ok = button('Approve', { kind: 'primary', size: 'sm', icon: 'check', onClick: async () => {

@@ -154,14 +154,18 @@ export function createLoad({ act, cardId, prep, send }) {
     picked: new Set(ads.filter(canTick).slice(0, MAX_GO).map(a => a.file_id)),
     names: Object.fromEntries(ads.map(a => [a.file_id, a.name || ''])),
     links: Object.fromEntries(ads.map(a => [a.file_id, (a.link && a.link.value) || ''])),
-    checked: null, dry: null, result: null,
+    checked: null, dry: null, result: null, creating: false,
   };
+  const LOCKED = 'Loading into Meta now. Wait for it to finish.';
   const L = {
     get state() { return st; },
     get picked() { return st.picked; },
+    /** true while launch.create runs: every change is refused until it answers */
+    get creating() { return st.creating; },
     reset() { st.checked = null; st.dry = null; },
     /** -> null, or the reason the tick was refused */
     tick(id, on) {
+      if (st.creating) return LOCKED;
       const a = ads.find(x => x.file_id === id);
       if (!a) return 'No such ad';
       if (on && !canTick(a)) return (a.missing || []).map(k => MISSING_SAY[k] || k).join('; ');
@@ -170,10 +174,11 @@ export function createLoad({ act, cardId, prep, send }) {
       L.reset();
       return null;
     },
-    setAdset(id) { st.adset = id; L.reset(); },
+    setAdset(id) { if (st.creating) return LOCKED; st.adset = id; L.reset(); return null; },
     /** A new prep answer for the ad set picked: a link that came from the ad set (or was empty) and was not typed over
         takes the new ad set's link; the ad set line follows. -> P */
     applyPrep(q) {
+      if (st.creating) return P;
       for (const a of (q && q.ads) || []) {
         const old = ads.find(x => x.file_id === a.file_id);
         if (!old) continue;
@@ -185,9 +190,9 @@ export function createLoad({ act, cardId, prep, send }) {
       L.reset();
       return P;
     },
-    setCta(v) { st.cta = v; L.reset(); },
-    setName(id, v) { st.names[id] = v; L.reset(); },
-    setLink(id, v) { st.links[id] = v; L.reset(); },
+    setCta(v) { if (st.creating) return LOCKED; st.cta = v; L.reset(); return null; },
+    setName(id, v) { if (st.creating) return LOCKED; st.names[id] = v; L.reset(); return null; },
+    setLink(id, v) { if (st.creating) return LOCKED; st.links[id] = v; L.reset(); return null; },
     body() {
       return { act, card_id: cardId, adset: st.adset, cta: st.cta,
         ads: ads.filter(a => st.picked.has(a.file_id)).map(a => ({ file_id: a.file_id, name: st.names[a.file_id], link: st.links[a.file_id] })) };
@@ -218,9 +223,10 @@ export function createLoad({ act, cardId, prep, send }) {
       if (why) throw new Error(why);
       if (L.step() !== 'load') { L.reset(); throw new Error('Something changed since the check. Check again first.'); }
       if (st.dry && Array.isArray(st.dry.rows) && !st.dry.rows.some(x => x.ok)) throw new Error('Every ad would fail. Fix the brief first.');
-      const r = await send('launch.create', L.body());
-      st.result = r;
-      return r;
+      if (st.creating) throw new Error(LOCKED);
+      st.creating = true;
+      try { const r = await send('launch.create', L.body()); st.result = r; return r; }
+      finally { st.creating = false; }
     },
   };
   return L;
