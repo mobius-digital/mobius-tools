@@ -370,8 +370,12 @@ await check('Locus screen writes (POST /api/meta/write): dry shows before and af
   assert.match(line.actor, /in Locus/); assert.equal(line.event_type, 'locus_write');
   const other = await mw.locusUndo(env, d, { act: 'brand_dartee', write: r.write }, COLE);
   assert.match(other.error, /another brand/);
+  db.exec(`CREATE TABLE IF NOT EXISTS p_buyer_decision (brand TEXT, object TEXT, action TEXT, day TEXT, decision TEXT, note TEXT, line TEXT, name TEXT, write_id TEXT, by TEXT, at TEXT, PRIMARY KEY (brand, object, action, day))`);
+  db.prepare(`INSERT INTO p_buyer_decision (brand, object, action, day, decision, write_id, at) VALUES ('brand_lucky', '2300011', 'scale', '2026-12-01', 'yes', ?, 'now')`).run(r.write);
   const u = await mw.locusUndo(env, d, { act: 'brand_lucky', write: r.write }, COLE);
   assert.ok(!u.error, u.error); assert.equal(objs['2300011'].daily_budget, dry.before.daily_budget);
+  /* WRITES-13: the Yes made with that write comes off on the server */
+  assert.equal(db.prepare(`SELECT COUNT(*) AS n FROM p_buyer_decision WHERE write_id = ?`).get(r.write).n, 0);
   /* WRITES-2: changed again since (a hand change in Ads Manager): undo refuses with need 'changed', force puts it back */
   const before2 = objs['2300011'].daily_budget;
   const dry2 = await mw.locusWrite(env, d, { act: 'brand_lucky', kind: 'budget', level: 'adset', object: '2300011', amount: 300, dry: true }, COLE);

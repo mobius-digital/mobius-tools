@@ -41,6 +41,15 @@ const CSS = `
 
 /* Google's script, once. Rejects when it cannot load. */
 let gsi = null;
+
+/** WRITES-26: the words after auth.code. A second ask inside a minute sends nothing ({ wait: true }): say so. */
+export function codeWords(r, email) {
+  const to = (r && r.to) || email || 'your email';
+  if (r && r.sample) return NOT_SENT + ' Type any 6 digits.';
+  if (r && r.wait) return `We sent a code to ${to} less than a minute ago. Use that one, or ask again in a minute.`;
+  return `We sent a 6 digit code to ${to}. It works for 10 minutes. Check spam if it is not there in a minute.`;
+}
+
 function loadGoogle() {
   const ready = () => !!(window.google && window.google.accounts && window.google.accounts.id);
   if (ready()) return Promise.resolve();
@@ -180,7 +189,7 @@ export default {
       try {
         const r = await sendCode(inv.token);
         sentAt = Date.now();
-        say(r.sample ? NOT_SENT + ' Type any 6 digits.' : `We sent a 6 digit code to ${r.to || inv.email || 'your email'}. It works for 10 minutes. Check spam if it is not there in a minute.`, 'good');
+        say(codeWords(r, inv.email), 'good');
       } catch (e) { say(e.message, 'bad'); }
       working(false);
       codeInput.focus();

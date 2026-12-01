@@ -1333,6 +1333,9 @@ export async function locusUndo(env, d, b, ctx) {
   if (r.error) return { error: r.error };
   /* WRITES-9: an undone launch archived the made ad; its p_launch row says so at once (not at the next status read), so
      the card stops counting it as live and the same file can be loaded into the same ad set again. */
+  /* WRITES-13: a Yes recorded with this write comes off on the server, so an Undo from Changes (or after a reload)
+     reopens the suggestion too, not only an Undo made in the tab that said Yes */
+  await env.DB.prepare(`DELETE FROM p_buyer_decision WHERE write_id = ?1 AND decision = 'yes'`).bind(w.id).run().catch(() => {});
   const made = parse(w.after, {})?.created;
   if (made && !parse(w.before, null)) await env.DB.prepare(`UPDATE p_launch SET status = 'ARCHIVED', eff_status = 'ARCHIVED', checked_at = ?2 WHERE ad_id = ?1`).bind(String(made), new Date().toISOString()).run().catch(() => {});
   return { ok: true, note: r.note, object: w.object, level: w.level, before: parse(w.before, null), after: parse(w.after, null) };

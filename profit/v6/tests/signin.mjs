@@ -209,4 +209,10 @@ await ok('the invite page offers the emailed sign-in link the invite email names
   assert.ok(page.includes('emailLink({ invite: inv.token })'), 'sent for the invite, not a typed email');
 });
 
+await ok('WRITES-26: a second code ask inside a minute ({ wait: true }) says nothing new was sent', async () => {
+  const { codeWords } = await import('../pages/signin/index.js');
+  assert.match(codeWords({ ok: true, to: 'n***@example.com', wait: true }), /less than a minute ago\. Use that one/);
+  assert.match(codeWords({ ok: true, to: 'n***@example.com' }), /^We sent a 6 digit code to n\*\*\*@example\.com\./);
+});
+
 done('signin');

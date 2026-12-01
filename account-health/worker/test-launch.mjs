@@ -406,6 +406,9 @@ await check('batch create: one PAUSED ad per picked ad with the brief\'s words, 
   assert.deepEqual(p.ads.map(a => a.missing.length), [0, 0, 0]);
   assert.equal(p.ads[1].launched.length, 1, 'the launched ad says so'); assert.equal(p.ads[1].launched[0].ad_name, '415-2 | Still');
   assert.equal(p.cta, 'LEARN_MORE', 'the button the brand used last');
+  /* WRITES-18: the Check already refuses 415-2 (live in this set), so it never passes the Check and fails the Load */
+  const pv = await L.batchPreview(env, d, 'brand_lucky', { card_id: 'bb415', adset: '2300013', ads: [{ file_id: FILES.f1 }, { file_id: FILES.f2 }, { file_id: FILES.f3 }] }, COLE);
+  assert.ok(pv.ok, pv.error); assert.deepEqual(pv.rows.map(x => [!!x.ok, !!x.duplicate]), [[true, false], [false, true], [true, false]]);
   const n = graphPosts().length;
   const r2 = await L.batchCreate(env, d, 'brand_lucky', { card_id: 'bb415', adset: '2300013', ads: [{ file_id: FILES.f1 }, { file_id: FILES.f2 }, { file_id: FILES.f3 }] }, COLE);
   assert.ok(r2.ok, r2.error); assert.equal(r2.made, 2); assert.equal(r2.failed, 1);
