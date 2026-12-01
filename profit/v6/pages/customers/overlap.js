@@ -51,7 +51,7 @@ export default {
     if (!ctx.brand) return { agency: true };
     if (!hasHistory(ctx.brand)) return { noHistory: true };
     const p = await pathsFor(ctx.brand, ctx.win);
-    if (p.paths && flowNow() === 'ads') p.thumbs = await adThumbs((p.paths.ad_flow || []).flatMap(l => [l.from.id, l.to.id])).catch(() => ({}));
+    if (p.paths && flowNow() === 'ads') p.thumbs = await adThumbs((p.paths.ad_flow || []).flatMap(l => [l.from.id, l.to.id]), ctx.brand).catch(() => ({}));
     return p;
   },
   render(el, ctx, d) {
@@ -101,7 +101,7 @@ export default {
     };
     const sw = segmented([{ id: 'channels', label: 'Channels' }, { id: 'ads', label: 'Ads' }], by, async v => {
       by = v; setFlow(v);
-      if (v === 'ads' && !d.thumbs) { d.thumbs = await adThumbs((P.ad_flow || []).flatMap(l => [l.from.id, l.to.id])).catch(() => ({})); }
+      if (v === 'ads' && !d.thumbs) { d.thumbs = await adThumbs((P.ad_flow || []).flatMap(l => [l.from.id, l.to.id]), ctx.brand).catch(() => ({})); }
       drawFlow();
     }, { label: 'Show the flow by', size: 'sm' });
     drawFlow();

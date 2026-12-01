@@ -18,7 +18,7 @@ import * as M from '../../metrics.js';
 import { goalFor, breakEvenFor } from '../../goals.js';
 import { warRoomCall } from '../../calls.js';
 import { modelOf } from '../../sources.js';
-import { pickDay, dayOf, hasSale, oldestAsOf, checkInToday } from './model.js';
+import { pickDay, dayOf, hasSale, oldestAsOf, checkInToday, topAds } from './model.js';
 import { spendFailures } from '../home/homedata.js';
 import { sampleBundle } from './sample.js';
 
@@ -29,8 +29,19 @@ export const isTeam = s => !!s && s.role !== 'client' && !s.asClient;
 /** The page's one read. */
 export async function bundle(ctx, { day = null, fresh = false, variant = 'live', now = Date.now() } = {}) {
   const team = isTeam(ctx.session);
-  if (isSample()) { await wait(60); return sampleBundle({ brand: ctx.brand, day, variant, team, now }); }
-  return liveBundle(ctx.brand, { day, team, model: ctx.attribution, fresh, now });
+  if (isSample()) await wait(60);
+  const b = isSample() ? await sampleBundle({ brand: ctx.brand, day, variant, team, now }) : await liveBundle(ctx.brand, { day, team, model: ctx.attribution, fresh, now });
+  return withThumbs(b, ctx.brand);
+}
+/** The top ads' pictures from the ad creative read (GET, the brand named); an ad with none keeps its plain box. */
+export async function withThumbs(b, brand) {
+  const rows = b && b.ads && Array.isArray(b.ads.rows) ? b.ads.rows : null;
+  if (!rows || !rows.length) return b;
+  const want = topAds(rows, 5).filter(a => !a.thumb).map(a => String(a.id));
+  if (!want.length) return b;
+  const cre = await M.adCreatives(want, brand).catch(() => new Map());
+  if (!cre.size) return b;
+  return { ...b, ads: { ...b.ads, rows: rows.map(a => { const c = cre.get(String(a.id)); return c && c.thumb && !a.thumb ? { ...a, thumb: c.thumb } : a; }) } };
 }
 
 /** The sale plan and today's live hours. -> the war answer, or throws */

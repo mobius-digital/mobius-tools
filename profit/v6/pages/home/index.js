@@ -824,7 +824,7 @@ class HomePage {
       const gv = g && g.value != null && g.measure === 'roas' ? g.value : null;
       let top = list.slice(0, 5);
       /* thumbnails from the ad creative read (GET); an ad without one keeps the format icon */
-      const cre = await M.adCreatives(top.map(a => a.id)).catch(() => new Map());
+      const cre = await M.adCreatives(top.map(a => a.id), b).catch(() => new Map());
       if (cre.size) top = top.map(a => (cre.has(a.id) && cre.get(a.id).thumb ? { ...a, thumb: cre.get(a.id).thumb } : a));
       const sum = k => top.reduce((t, a) => t + (a[k] || 0), 0);
       /* a video's picture plays it over the page (kit/admedia.js); a still stays a plain picture */
