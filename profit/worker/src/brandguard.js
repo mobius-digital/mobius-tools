@@ -159,8 +159,9 @@ export function capMessage(key) {
    = the body the handler gets instead (async). post(answer) = a last pass over the answer. cal = calendar route. */
 /* read_status (How we read it, on the reports list) is team only: a client row never carries it. */
 const sentOnlyList = b => { if (b && Array.isArray(b.rows)) b.rows = b.rows.filter(r => r && r.status === 'sent').map(r => { if (r && 'read_status' in r) delete r.read_status; return r; }); if (b) delete b.lastRun; return b; };
-/* A sent report's frozen layout (data.layout, 2026-12-01 report builder) goes to a client as its order only: never the
-   layout's id or when it was frozen. The freeze already keeps private blocks out. */
+/* A sent report's frozen layout (data.layout, 2026-12-01 report builder) goes to a client as { v: 1, order } only. The
+   freeze stores just that (no layout id, no time) and keeps private blocks out; this is the second lock, for any row
+   that holds more. */
 const layoutOrderOnly = d => { if (d && d.layout && typeof d.layout === 'object') { const o = Array.isArray(d.layout.order) ? d.layout.order.filter(k => typeof k === 'string').slice(0, 24) : []; if (o.length) d.layout = { v: 1, order: o }; else delete d.layout; } return d; };
 const sentOnlyOne = b => (b && b.status === 'sent' ? (layoutOrderOnly(b.data), b) : { __deny: 404, error: 'no report for that period' });
 /* The Daily Brief page for a client: sent briefs only, and fixed costs under the same rule as every client page

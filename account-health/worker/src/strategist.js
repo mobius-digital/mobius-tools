@@ -1875,10 +1875,19 @@ const ACTIONS = (d) => {
         if (input.weekly !== undefined) { next.weekly = !!input.weekly; lines.push(`weekly report ${input.weekly ? 'on' : 'off'}`); }
         if (input.monthly !== undefined) { next.monthly = !!input.monthly; lines.push(`monthly report ${input.monthly ? 'on' : 'off'}`); }
         if (!lines.length) return { error: 'Nothing to change.' };
-        return { summary: input.summary, detail: `${acct.name}: ${lines.join(', ')}. From the next report drafted.`, patch: { act_id: acct.act_id, cfg: next } };
+        const set = {};
+        if (input.hide) set.hide = next.hide;
+        if (input.weekly !== undefined) set.weekly = next.weekly;
+        if (input.monthly !== undefined) set.monthly = next.monthly;
+        return { summary: input.summary, detail: `${acct.name}: ${lines.join(', ')}. From the next report drafted.`, patch: { act_id: acct.act_id, set } };
       },
+      /* Only the keys proposed are written, merged onto the config as it is NOW (2026-12-01): the report layout
+         (layout_id, the report builder's) and any key changed since the proposal survive. An older patch carries the
+         whole config as cfg; its hide / weekly / monthly are taken, nothing else. */
       apply: async (env, patch) => {
-        await env.DB.prepare(`UPDATE brands SET report_config_json = ?2, updated_at = datetime('now') WHERE id = ?1`).bind(patch.act_id, JSON.stringify(patch.cfg)).run();
+        const src = patch.set || patch.cfg || {}, set = {};
+        for (const k of ['hide', 'weekly', 'monthly']) if (k in src) set[k] = src[k];
+        await env.DB.prepare(`UPDATE brands SET report_config_json = json_patch(CASE WHEN json_valid(report_config_json) AND json_type(report_config_json) = 'object' THEN report_config_json ELSE '{}' END, ?2), updated_at = datetime('now') WHERE id = ?1`).bind(patch.act_id, JSON.stringify(set)).run();
         return { ok: true, note: 'Report sections updated.' };
       } },
 
@@ -2045,4 +2054,4 @@ export function buildStrategist(d) {
 }
 
 /* For test-strategist.mjs only. */
-export const _test = { SQL_NO_TABLES, SQL_NO_COLUMNS, SQL_OK_COLUMNS, SQL_NO_STAR, ASANA_ACTIONS, BUILD_ACTIONS, SLACK_TOOLS, briefNotesHtml, briefNotesText, BRIEF_BLANKS, leadMath, blanksOf };
+export const _test = { ACTIONS, SQL_NO_TABLES, SQL_NO_COLUMNS, SQL_OK_COLUMNS, SQL_NO_STAR, ASANA_ACTIONS, BUILD_ACTIONS, SLACK_TOOLS, briefNotesHtml, briefNotesText, BRIEF_BLANKS, leadMath, blanksOf };

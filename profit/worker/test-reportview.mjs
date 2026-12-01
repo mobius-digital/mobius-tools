@@ -79,7 +79,10 @@ await ok('LAYOUT: the route sets data.layout from clientLayout after clientOnlyV
   assert.match(body, /row\.status === 'sent' \? data\.layout : await liveLayout\(env, t\.act_id, row\.period\)/);
   assert.match(body, /if \(cl\) data\.layout = cl; else delete data\.layout;/);
   const cs = src.slice(src.indexOf("path === '/api/client-settings' && request.method === 'PUT'"), src.indexOf("path === '/api/cost-health-refresh'"));
-  assert.match(cs, /withLayout\(b\.report_config, cur\.report_config_json\)/, 'client-settings carries layout_id over');
+  assert.match(cs, /JSON\.stringify\(noLayout\(b\.report_config\)\) : null/, 'client-settings never takes layout_id from the body');
+  assert.match(cs, /json_set\(\?5, '\$\.layout_id', json_extract\(report_config_json, '\$\.layout_id'\)\)/, 'layout_id copied from the row at write time');
+  const mount = src.slice(src.indexOf("path === '/api/dashboards' || path === '/api/dashboard' || path === '/api/report-layout'"));
+  assert.match(mount.slice(0, 600), /client: clientScope\(request\) \|\| \(isDemo \? \{ demo: true \} : null\)/, 'a demo session is a client for report layouts');
 });
 
 await ok('LAYOUT: both brandguard copies hand a client a sent report\'s layout as its order only, and never a report layout dashboard', () => {

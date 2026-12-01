@@ -39,7 +39,7 @@ import { netAfter, netInPosts } from '../../../profit/worker/src/expenses.js';
 import { handleRequests, createAsk } from './requests.js';
 import { handleMeetings, handleFirefliesHook, meetingsTick } from './meetings.js';
 import { handleCalls, finishCall } from './callscreen.js';
-import { stampLayout } from './reportlayout.js';
+import { stampLayout, layoutChange } from './reportlayout.js';
 import { handleActions, actionTick, handleActionButton, handleReaction, onActionDone, onActionPlaced, slackName, markDone } from './actions.js';
 import { blockActionPlaced, blockActionDone, blockRollTick, setBlockFetch, setBlockDone, handleGcalPush, blockSyncTick, blockMigrate, ensureWatches } from './blocks.js';
 import { minOffTick, handleMinOffButton, minOffOn } from './minoff.js';
@@ -5426,18 +5426,25 @@ async function sendReport(env, acct, period, start) {
   // unset client channel is an error you can see, not a silent redirect.
   const channel = acct.brief_channel;
   if (!channel) throw new Error('no client channel set for this brand - pick one in Settings');
-  /* The layout the client gets is the one in force at send (reportlayout.js, 2026-12-01). A report already sent keeps
-     its frozen data exactly. Serialized before clientReportText, which reads data. */
-  const frozenJson = row.status === 'sent' ? row.data_json : JSON.stringify(await stampLayout(env, acct, period, safeJson(row.data_json, {})));
+  /* The layout the client gets is the one in force at send (reportlayout.js, 2026-12-01). Only data.layout is written
+     (json_set / json_remove in the UPDATE below), never the rest of data_json, and only while the row is not sent yet:
+     a report already sent keeps its frozen data exactly. A failed lookup keeps the layout stamped at make. */
+  const lay = row.status === 'sent' ? { keep: true } : await layoutChange(env, acct, period);
   /* The new shape (2026-10-19): the four numbers with one comparison each, one sentence, This week (the Monday call +
      the calendar), From you, the link. Client-facing, so it posts as the person, not the app. */
   const text = await clientReportText(env, acct, row, data, read);
   const url = reportPageUrl(await reportToken(env, acct.act_id), period, start);
   await slackPost(env, channel, text, null, { kind: 'client_report' });
   await env.DB.prepare(
-    `UPDATE reports SET status = 'sent', sent_at = ?4, sent_channel = ?5, summary = ?6, data_json = ?7
+    `UPDATE reports SET sent_at = ?4, sent_channel = ?5, summary = ?6,
+       data_json = CASE
+         WHEN status = 'sent' OR NOT json_valid(data_json) THEN data_json
+         WHEN ?7 IS NOT NULL THEN json_set(data_json, '$.layout', json(?7))
+         WHEN ?8 = 1 THEN json_remove(data_json, '$.layout')
+         ELSE data_json END,
+       status = 'sent'
      WHERE act_id = ?1 AND period = ?2 AND period_start = ?3`,
-  ).bind(acct.act_id, period, start, new Date().toISOString(), channel, read, frozenJson).run();
+  ).bind(acct.act_id, period, start, new Date().toISOString(), channel, read, lay.set ? JSON.stringify(lay.set) : null, lay.clear ? 1 : 0).run();
   await slackSyncReport(env, acct, period, start).catch(() => {});
   return { ok: true, channel, url };
 }

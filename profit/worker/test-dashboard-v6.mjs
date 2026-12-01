@@ -78,18 +78,28 @@ await ok('cleanSpecV6: drops private, unknown, duplicate, dates and bad fields; 
   assert.ok(m.sections.length <= 8);
   assert.equal(m.sections.flatMap(s => s.items).length, 9, 'each freezable key once');
 });
+await ok('cleanSpecV6: ids that collide with made ones (s2_1, i2_1) get a fresh id, never a loop', () => {
+  const c = cleanSpecV6({ v: 6, kind: 'report', sections: [
+    { id: 's2_1', items: [{ id: 'i2_1', key: 'read' }, { id: 'i2_1', key: 'numbers' }, { id: 'i2_1', key: 'plan' }] },
+    { id: 's2_1', items: [{ id: 'i4_1', key: 'best_ads' }, { id: 'i4_1', key: 'changes' }] },
+    { id: 's2_1', items: [{ id: 'i2_2', key: 'day_by_day' }] }] }, 'brand_alpha').spec;
+  assert.deepEqual(c.sections.map(s => s.id), ['s2_1', 's2_2', 's3_1']);
+  const ids = c.sections.flatMap(s => s.items.map(i => i.id));
+  assert.equal(new Set(ids).size, ids.length, 'item ids unique: ' + ids.join(','));
+  assert.deepEqual(ids, ['i2_1', 'i2_2', 'i3_1', 'i4_1', 'i5_1', 'i6_1']);
+});
 await ok('cleanSpecV6: errors in plain words', () => {
   assert.equal(cleanSpecV6(spec([it('read')]), null).error, 'A report layout belongs to one brand.');
   assert.equal(cleanSpecV6(spec([it('read')]), 'all').error, 'A report layout belongs to one brand.');
   assert.equal(cleanSpecV6(spec([it('note'), it('nope')]), 'brand_alpha').error, 'A report layout needs at least one block.');
   assert.ok(cleanSpecV6({ v: 6, kind: 'dashboard', sections: [] }, 'brand_alpha').error);
 });
-await ok('layoutFromRow: brand, period, order, private, frozen_at', () => {
+await ok('layoutFromRow: brand, period, order, private; only { v: 1, order } (no id, no time)', () => {
   const row = { id: 'db_0123456789', act_id: 'brand_alpha', spec_json: JSON.stringify(spec([it('plan'), it('read'), it('note'), it('best_ads')], { template: 'weekly' })) };
-  assert.deepEqual(layoutFromRow(row, { act: 'brand_alpha', period: 'weekly', at: '2026-12-01T00:00:00.000Z' }), { v: 1, id: 'db_0123456789', order: ['read', 'plan', 'best_ads'], frozen_at: '2026-12-01T00:00:00.000Z' });
+  assert.deepEqual(layoutFromRow(row, { act: 'brand_alpha', period: 'weekly', at: '2026-12-01T00:00:00.000Z' }), { v: 1, order: ['read', 'plan', 'best_ads'] });
   assert.equal(layoutFromRow(row, { act: 'brand_beta', period: 'weekly' }), null, 'another brand');
   assert.equal(layoutFromRow(row, { act: 'brand_alpha', period: 'monthly' }), null, 'weekly template on a monthly report');
-  assert.deepEqual(layoutFromRow(row, { act: 'brand_alpha' }).frozen_at, undefined);
+  assert.deepEqual(Object.keys(layoutFromRow(row, { act: 'brand_alpha' })), ['v', 'order']);
   assert.equal(layoutFromRow({ id: 'db_1', act_id: 'brand_alpha', spec_json: JSON.stringify({ scope: 'all', blocks: [] }) }, { act: 'brand_alpha' }), null, 'a v5 dashboard is not a layout');
   assert.equal(layoutFromRow(null), null);
   assert.equal(layoutFromRow({ id: 'x', act_id: 'brand_alpha', spec_json: '{bad' }), null);
@@ -164,6 +174,15 @@ await ok('handler: kinds do not cross (a v5 id cannot become a layout, or back)'
   assert.equal((await go('PUT', '/api/dashboard', { id: v5Id, act: 'brand_alpha', spec: spec([it('read')]) })).status, 400);
   assert.equal((await go('PUT', '/api/dashboard', { id: alphaId, act: 'brand_alpha', name: 'x', spec: { blocks: [{ type: 'note', text: 'x' }] } })).status, 400);
 });
+await ok('handler: a save naming another brand never moves a layout there (400), and nothing changes', async () => {
+  const before = db.prepare(`SELECT act_id, spec_json FROM p_dashboard WHERE id = ?`).get(alphaId);
+  const cfgBefore = JSON.stringify([cfg('brand_alpha'), cfg('brand_beta')]);
+  const r = await go('PUT', '/api/dashboard', { id: alphaId, act: 'brand_beta', use: true, spec: spec([it('numbers')]) });
+  assert.deepEqual([r.status, r.j.error], [400, 'That layout belongs to another brand.']);
+  assert.deepEqual(db.prepare(`SELECT act_id, spec_json FROM p_dashboard WHERE id = ?`).get(alphaId), before);
+  assert.equal(JSON.stringify([cfg('brand_alpha'), cfg('brand_beta')]), cfgBefore);
+  assert.equal((await go('PUT', '/api/dashboard', { id: alphaId, act: 'brand_alpha', spec: spec([it('read'), it('plan')]) })).status, 200, 'its own brand still saves');
+});
 await ok('handler: a limited teammate sees and touches only its brands', async () => {
   const beta = await go('PUT', '/api/dashboard', { act: 'brand_beta', use: true, spec: spec([it('numbers'), it('day_by_day')]) });
   const only = new Set(['brand_alpha']);
@@ -197,18 +216,66 @@ await ok('liveLayout follows layout_id; a delete clears it back to the default',
   assert.equal(dashRow({ id: 'x', spec_json: '{}', team_only: 1 }).team_only, true);
 });
 
-await ok('account-health stampLayout: stamps the brand\'s layout, clears a stale one; makeReport and sendReport call it', async () => {
-  const { stampLayout } = await import('../../account-health/worker/src/reportlayout.js');
-  const d = await stampLayout(env, { act_id: 'brand_beta' }, 'weekly', { totals: {} }, new Date('2026-12-01T12:00:00Z'));
-  assert.deepEqual(d.layout, { v: 1, id: cfg('brand_beta').layout_id, order: ['numbers', 'day_by_day'], frozen_at: '2026-12-01T12:00:00.000Z' });
+await ok('account-health stampLayout: stamps the brand\'s layout, clears a stale one, keeps it when the lookup fails; makeReport and sendReport call it', async () => {
+  const { stampLayout, layoutChange } = await import('../../account-health/worker/src/reportlayout.js');
+  const d = await stampLayout(env, { act_id: 'brand_beta' }, 'weekly', { totals: {} });
+  assert.deepEqual(d.layout, { v: 1, order: ['numbers', 'day_by_day'] }, 'the order only: no id, no time');
   const e = await stampLayout(env, { act_id: 'brand_alpha' }, 'weekly', { layout: { v: 1, order: ['note'] } });
   assert.ok(!('layout' in e), 'no layout picked = no key');
+  const busy = async () => { throw new Error('D1 busy'); };
+  const broken = { DB: { prepare: () => ({ bind() { return this; }, first: busy, all: busy, run: busy }) } };
+  const kept = await stampLayout(broken, { act_id: 'brand_beta' }, 'weekly', { layout: { v: 1, order: ['read', 'plan'] } });
+  assert.deepEqual(kept.layout, { v: 1, order: ['read', 'plan'] }, 'a failed lookup keeps the stamped layout');
+  assert.deepEqual(await layoutChange(broken, { act_id: 'brand_beta' }, 'weekly'), { keep: true });
+  await assert.rejects(liveLayout(broken, 'brand_beta', 'weekly'), /D1 busy/, 'liveLayout tells an error from no layout');
   const src = fs.readFileSync(new URL('../../account-health/worker/src/worker.js', import.meta.url), 'utf8');
   const mk = src.slice(src.indexOf('async function makeReport('), src.indexOf('async function reportToken('));
   assert.ok(mk.indexOf('await stampLayout(env, acct, period, data);') > 0 && mk.indexOf('await stampLayout') < mk.indexOf('INSERT INTO reports'), 'makeReport stamps before the INSERT');
   const sd = src.slice(src.indexOf('async function sendReport('), src.indexOf('async function reportsPass('));
-  assert.match(sd, /row\.status === 'sent' \? row\.data_json : JSON\.stringify\(await stampLayout\(/);
-  assert.match(sd, /data_json = \?7/);
+  assert.match(sd, /row\.status === 'sent' \? \{ keep: true \} : await layoutChange\(/);
+  assert.match(sd, /json_set\(data_json, '\$\.layout', json\(\?7\)\)/);
+  assert.match(sd, /json_remove\(data_json, '\$\.layout'\)/);
+  assert.match(sd, /WHEN status = 'sent' OR NOT json_valid\(data_json\) THEN data_json/);
+  assert.ok(!/JSON\.stringify\(await stampLayout/.test(sd), 'never rewrites the whole data_json');
+});
+
+await ok('setLayoutId is one statement: a config save in between is not undone; a broken config is treated as {}', async () => {
+  const { setLayoutId } = await import('./src/dashboard.js');
+  const seen = [];
+  const spy = { DB: { prepare: sql => { seen.push(sql); return DB.prepare(sql); } } };
+  db.exec(`INSERT INTO brands VALUES ('brand_gamma', 'Gamma', '{"weekly":true}')`);
+  await setLayoutId(spy, 'brand_gamma', 'db_aaaaaaaaaa');
+  assert.equal(seen.length, 1, 'no read before the write');
+  assert.match(seen[0], /json_set\(/);
+  assert.deepEqual(cfg('brand_gamma'), { weekly: true, layout_id: 'db_aaaaaaaaaa' });
+  db.exec(`UPDATE brands SET report_config_json = '{"weekly":false,"hide":["meta"],"layout_id":"db_aaaaaaaaaa"}' WHERE id = 'brand_gamma'`);
+  await setLayoutId(env, 'brand_gamma', null);
+  assert.deepEqual(cfg('brand_gamma'), { weekly: false, hide: ['meta'] });
+  for (const bad of ['', '{bad', '[1,2]']) {
+    db.prepare(`UPDATE brands SET report_config_json = ? WHERE id = 'brand_gamma'`).run(bad);
+    await setLayoutId(env, 'brand_gamma', 'db_bbbbbbbbbb');
+    assert.deepEqual(cfg('brand_gamma'), { layout_id: 'db_bbbbbbbbbb' }, JSON.stringify(bad));
+  }
+  db.exec(`UPDATE brands SET report_config_json = NULL WHERE id = 'brand_gamma'`);
+  await setLayoutId(env, 'brand_gamma', 'db_cccccccccc');
+  assert.deepEqual(cfg('brand_gamma'), { layout_id: 'db_cccccccccc' });
+});
+
+await ok('ensureDash: ready only after the column is there (added, or already there); any other failure tries again', async () => {
+  const { ensureDash } = await import('./src/dashboard.js');
+  let alters = 0, fail = 'database is locked';
+  const fake = { DB: { prepare: sql => ({ bind() { return this; }, run: async () => {
+    if (/^ALTER/.test(sql)) { alters++; if (fail) throw new Error(fail); }
+    return {};
+  } }) } };
+  await ensureDash(fake); await ensureDash(fake);
+  assert.equal(alters, 2, 'a busy DB is not marked ready');
+  fail = 'duplicate column name: team_only';
+  await ensureDash(fake); await ensureDash(fake);
+  assert.equal(alters, 3, 'a duplicate column = ready');
+  const fresh = { DB: { prepare: sql => ({ bind() { return this; }, run: async () => { if (/^ALTER/.test(sql)) alters++; return {}; } }) } };
+  await ensureDash(fresh); await ensureDash(fresh);
+  assert.equal(alters, 4, 'the ALTER worked = ready');
 });
 
 console.log(`\n${n} passed${bad ? `, ${bad} FAILED` : ''}`);

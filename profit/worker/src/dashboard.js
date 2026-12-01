@@ -90,8 +90,11 @@ const dashReady = new WeakSet();
 export async function ensureDash(env) {
   if (!env?.DB || dashReady.has(env.DB)) return;
   await env.DB.prepare(DASH_SQL).run().catch(() => {});
-  await env.DB.prepare(`ALTER TABLE p_dashboard ADD COLUMN team_only INTEGER NOT NULL DEFAULT 0`).run().catch(() => {});
-  dashReady.add(env.DB);
+  /* Ready only when the column is there: the ALTER worked, or it failed because the column already exists. Any other
+     failure (a busy or unreachable DB) is tried again on the next call. */
+  const there = await env.DB.prepare(`ALTER TABLE p_dashboard ADD COLUMN team_only INTEGER NOT NULL DEFAULT 0`).run()
+    .then(() => true, e => /duplicate column/i.test(String(e && e.message)));
+  if (there) dashReady.add(env.DB);
 }
 
 /** Clean a spec down to the vocabulary; anything unknown is dropped, never stored. */
@@ -131,8 +134,8 @@ export function cleanSpec(sp, scope) {
  * The keys come from profit/v6/kit/blocks-catalog.js. A v6 row is ALWAYS team_only, never posts to Slack, and never
  * shows in the v5 dashboard list (GET /api/dashboards hides it unless ?v=6, and then shows only v6 rows). The brand's
  * chosen layout is brands.report_config_json.layout_id. The layout is frozen onto a report's data_json as
- * data.layout = { v: 1, id, order, frozen_at } when the report is made and again when it is sent (account-health
- * reportlayout.js); the no-login link gets only { v: 1, order } (clientLayout). A client never reads or writes one. */
+ * data.layout = { v: 1, order } (never the layout's id or a time) when the report is made and again when it is sent
+ * (account-health reportlayout.js); the no-login link gets clientLayout of it. A client never reads or writes one. */
 export const isV6 = sp => !!sp && typeof sp === 'object' && Number(sp.v) === 6;
 const NO_LAYOUT_FOR_CLIENT = 'Report layouts are for the Mobius team for now.';
 const SIZES = new Set(['s', 'm', 'l', 'wide']);
@@ -153,7 +156,8 @@ export function cleanSpecV6(sp, act) {
   const sections = (Array.isArray(s.sections) ? s.sections : []).slice(0, 8).map((sec, n) => {
     const x = sec && typeof sec === 'object' ? sec : {};
     let id = /^[a-z0-9_]{1,24}$/.test(String(x.id || '')) ? String(x.id) : 's' + (n + 1);
-    while (seenSec.has(id)) id = 's' + (n + 1) + '_' + seenSec.size;
+    /* A counter, so a sent id that already looks like a made one (s2_1) can never loop. */
+    for (let k = 1; seenSec.has(id); k++) id = 's' + (n + 1) + '_' + k;
     seenSec.add(id);
     const items = [];
     for (const it of Array.isArray(x.items) ? x.items : []) {
@@ -162,7 +166,7 @@ export function cleanSpecV6(sp, act) {
       if (!key || seenKey.has(key)) continue;
       seenKey.add(key); total++;
       let iid = /^[a-z0-9_]{1,24}$/.test(String(it.id || '')) ? String(it.id) : 'i' + total;
-      while (seenItem.has(iid)) iid = 'i' + total + '_' + seenItem.size;
+      for (let k = 1; seenItem.has(iid); k++) iid = 'i' + total + '_' + k;
       seenItem.add(iid);
       const out = { id: iid, key, block: BLOCK[key].block, size: SIZES.has(it.size) ? it.size : BLOCK[key].size };
       if (SHAPES.has(it.shape)) out.shape = it.shape;
@@ -177,8 +181,9 @@ export function cleanSpecV6(sp, act) {
 }
 
 /** The layout a stored row gives a brand's report, or null. Pure. row = a p_dashboard row (spec_json) or a dashRow.
- *  act: the row must be that brand's; period: 'weekly'|'monthly' must fit the template; at: frozen_at (ISO). */
-export function layoutFromRow(row, { act, period, at } = {}) {
+ *  act: the row must be that brand's; period: 'weekly'|'monthly' must fit the template.
+ *  -> { v: 1, order } only: the order is already template keys (known, freezable, never private). */
+export function layoutFromRow(row, { act, period } = {}) {
   if (!row || typeof row !== 'object') return null;
   let spec = row.spec;
   if (!spec || typeof spec !== 'object') { try { spec = JSON.parse(row.spec_json || 'null'); } catch { spec = null; } }
@@ -194,35 +199,39 @@ export function layoutFromRow(row, { act, period, at } = {}) {
   }
   if (!keys.length) return null;
   const order = [...keys.filter(k => BLOCK[k].zone === 'top'), ...keys.filter(k => BLOCK[k].zone !== 'top')];
-  const out = { v: 1, id: String(row.id || ''), order };
-  if (at) out.frozen_at = String(at);
-  return out;
+  return { v: 1, order };
 }
 
 const cfgOf = r => { try { const c = JSON.parse(r?.report_config_json || '{}'); return c && typeof c === 'object' && !Array.isArray(c) ? c : {}; } catch { return {}; } };
-/** The brand's chosen layout id (report_config_json.layout_id), or null. */
-export async function layoutIdOf(env, act) {
-  const r = await env.DB.prepare(`SELECT report_config_json FROM brand_accounts WHERE act_id = ?1`).bind(act).first().catch(() => null);
+/* The brand's report config as a JSON object, in SQL: a missing, empty, broken or non-object config counts as {}. */
+export const CFG_SQL = `CASE WHEN json_valid(report_config_json) AND json_type(report_config_json) = 'object' THEN report_config_json ELSE '{}' END`;
+/* The brand's chosen layout id; a failed read throws (liveLayout tells "no layout" from "could not look"). */
+async function readLayoutId(env, act) {
+  const r = await env.DB.prepare(`SELECT report_config_json FROM brand_accounts WHERE act_id = ?1`).bind(act).first();
   const id = cfgOf(r).layout_id;
   return typeof id === 'string' && id ? id : null;
 }
-/** Read-modify-write of layout_id on the brand's report config (every other key kept). null clears it. */
+/** The brand's chosen layout id (report_config_json.layout_id), or null. */
+export async function layoutIdOf(env, act) { return readLayoutId(env, act).catch(() => null); }
+/** Set (or clear, null) layout_id on the brand's report config in ONE statement, so a save of the other keys that
+ *  lands at the same time is never undone and every other key is kept. */
 export async function setLayoutId(env, act, id) {
-  const r = await env.DB.prepare(`SELECT report_config_json FROM brand_accounts WHERE act_id = ?1`).bind(act).first().catch(() => null);
-  if (!r) return false;
-  const c = cfgOf(r);
-  if (id) c.layout_id = id; else delete c.layout_id;
-  await env.DB.prepare(`UPDATE brands SET report_config_json = ?2 WHERE id = ?1`).bind(act, JSON.stringify(c)).run();
+  const sql = id
+    ? `UPDATE brands SET report_config_json = json_set(${CFG_SQL}, '$.layout_id', ?2) WHERE id = ?1`
+    : `UPDATE brands SET report_config_json = json_remove(${CFG_SQL}, '$.layout_id') WHERE id = ?1`;
+  const st = env.DB.prepare(sql);
+  await (id ? st.bind(act, String(id)) : st.bind(act)).run();
   return true;
 }
-/** The brand's LIVE layout for a period (what a draft shows the team), or null = today's default order. */
-export async function liveLayout(env, act, period, at) {
+/** The brand's LIVE layout for a period (what a draft shows the team), or null = today's default order.
+ *  A database error THROWS (null always means there is no layout to use). */
+export async function liveLayout(env, act, period) {
   if (!act) return null;
-  const id = await layoutIdOf(env, act);
+  const id = await readLayoutId(env, act);
   if (!id) return null;
   await ensureDash(env);
-  const row = await env.DB.prepare(`SELECT * FROM p_dashboard WHERE id = ?1`).bind(id).first().catch(() => null);
-  return layoutFromRow(row, { act, period, at });
+  const row = await env.DB.prepare(`SELECT * FROM p_dashboard WHERE id = ?1`).bind(id).first();
+  return layoutFromRow(row, { act, period });
 }
 
 export function dashRow(r) {
@@ -271,6 +280,8 @@ export async function handleDashboard({ path, request, env, email, client = null
       if (have && client && hiddenFromClient(have)) return json({ error: 'No dashboard with that id' }, 404);
       if (have && !inOnly(have.act_id)) return noBrand();
       if (have && rowIsV6(have) !== v6) return json({ error: v6 ? 'That id is a dashboard, not a report layout.' : 'That id is a report layout. Save it as a report layout.' }, 400);
+      /* A report layout stays with its brand: a save naming another brand never moves it there. */
+      if (have && v6 && have.act_id !== act) return json({ error: 'That layout belongs to another brand.' }, 400);
       if (!have) id = null;
     }
     let name, forWho, spec, schedule, channel, pinned, teamOnly;

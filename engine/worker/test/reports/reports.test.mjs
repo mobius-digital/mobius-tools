@@ -109,6 +109,25 @@ test('a client gets sent reports and briefs only, never the last run, a draft or
   assert.equal((await get('/ah/api/reports', 'client')).status, 403);
 });
 
+test('a sent report layout reaches a client as { v: 1, order } of link blocks only; the team gets it as stored', async () => {
+  const layout = { v: 1, id: 'db_0123456789', frozen_at: '2026-12-01T12:00:00.000Z', name: 'Agency view', team_only: 1,
+    order: ['plan', 'agency_margin', 'note', 'month_pace', 'numbers', 'read', 'read', 'nope', 'best_ads'] };
+  const sent = report(NORTH, '2026-01-05', '2026-01-11', 'sent');
+  const rows = { ...ROWS, reports: [{ ...sent, data_json: { ...sent.data_json, layout } }, ...ROWS.reports.slice(1)] };
+  const at = kind => call(makeEnv({ ...OPTS, rows }), 'GET', `/ah/api/report?act=${NORTH}&period=weekly&start=2026-01-05`, { token: asCaller(kind) });
+  const c = await at('client');
+  assert.equal(c.status, 200);
+  assert.deepEqual(c.json.data.layout, { v: 1, order: ['numbers', 'read', 'plan', 'best_ads'] });
+  for (const s of ['db_0123456789', 'frozen_at', 'Agency view', 'team_only', 'agency_margin', '"note"', 'month_pace']) assert.ok(!c.text.includes(s), 'leaked ' + s);
+  assert.deepEqual((await at('owner')).json.data.layout, layout, 'the team reads the row as stored');
+  /* nothing a client may see = no layout key at all */
+  const bare = { ...ROWS, reports: [{ ...sent, data_json: { ...sent.data_json, layout: { v: 1, id: 'db_x', order: ['note', 'agency_margin'] } } }] };
+  const b = await call(makeEnv({ ...OPTS, rows: bare }), 'GET', `/pw/api/report?act=${NORTH}&period=weekly&start=2026-01-05`, { token: asCaller('client') });
+  assert.equal(b.status, 200);
+  assert.ok(!('layout' in b.json.data));
+  assert.ok(!('layout' in (await get(`/ah/api/report?act=${NORTH}&period=weekly&start=2026-01-05`, 'client')).json.data), 'no layout stays no layout');
+});
+
 test('a client cannot read the other brand through any client route', async () => {
   for (const path of ['/ah/api/reports', '/pw/api/reports', '/ah/api/briefs', '/pw/api/briefs', '/pw/api/snapshots',
     '/ah/api/report?period=weekly&start=2026-01-05', '/pw/api/report?period=weekly&start=2026-01-05']) {

@@ -3158,12 +3158,13 @@ export default {
          editing them here edits them in Account Health too — one setting, two doors. */
       if (path === '/api/client-settings' && request.method === 'PUT') {
         const b = await request.json().catch(() => ({}));
-        /* report_config is REPLACED whole by this route, so the report layout the builder picked (layout_id, set by
-           PUT /api/report-layout) rides over a save that does not name it (2026-12-01). */
-        const withLayout = (next, was) => {
+        /* report_config is REPLACED whole by this route, but layout_id is NOT this route's: the report builder owns it
+           (PUT /api/report-layout, dashboard.js setLayoutId). Whatever the body says about layout_id is dropped, and
+           the UPDATE below copies layout_id from the row as it is AT WRITE TIME, so neither a stale form nor a builder
+           save landing in between can undo the other (2026-12-01). */
+        const noLayout = next => {
           const o = next && typeof next === 'object' && !Array.isArray(next) ? { ...next } : {};
-          const old = safeJson(was, {});
-          if (!('layout_id' in o) && old && typeof old.layout_id === 'string' && old.layout_id) o.layout_id = old.layout_id;
+          delete o.layout_id;
           return o;
         };
         const cur = await env.DB.prepare(`SELECT * FROM brand_accounts WHERE act_id = ?1`).bind(b.act).first();
@@ -3179,12 +3180,17 @@ export default {
            localStorage. Empty string clears it back to null. */
         await env.DB.prepare(
           `UPDATE brands SET internal_channel = ?2, client_channel = ?3, brief_enabled = ?4,
-             report_config_json = ?5, review_first = ?6, target_cpa = ?7 WHERE id = ?1`,
+             report_config_json = CASE
+               WHEN ?5 IS NULL THEN report_config_json
+               WHEN (CASE WHEN json_valid(report_config_json) THEN json_type(report_config_json, '$.layout_id') END) = 'text'
+                 THEN json_set(?5, '$.layout_id', json_extract(report_config_json, '$.layout_id'))
+               ELSE ?5 END,
+             review_first = ?6, target_cpa = ?7 WHERE id = ?1`,
         ).bind(cur.act_id,
           'slack_channel' in b ? (b.slack_channel || null) : cur.slack_channel,
           'brief_channel' in b ? (b.brief_channel || null) : cur.brief_channel,
           'brief_enabled' in b ? (b.brief_enabled ? 1 : 0) : cur.brief_enabled,
-          'report_config' in b ? JSON.stringify(withLayout(b.report_config, cur.report_config_json)) : cur.report_config_json,
+          'report_config' in b ? JSON.stringify(noLayout(b.report_config)) : null,
           'review_first' in b ? (b.review_first ? 1 : 0) : cur.review_first,
           'target_cpa' in b ? (b.target_cpa === '' || b.target_cpa == null ? null : Math.max(0, +b.target_cpa) || null) : cur.target_cpa,
         ).run();
@@ -3224,7 +3230,8 @@ export default {
       /* Report layouts (2026-12-01, the v6 report builder): PUT /api/report-layout, team only (dashboard.js). The handler
          gets the client scope and a limited teammate's brands, so a report layout or a team-only row never leaves. */
       if (path === '/api/dashboards' || path === '/api/dashboard' || path === '/api/report-layout') {
-        const dr = await handleDashboard({ path, request, env, email: await sessionEmail(env, request), client: clientScope(request), only: await teamOnly() });
+        /* A demo session (the Shopify reviewer) is treated as a client here: no report layout, no layout id. */
+        const dr = await handleDashboard({ path, request, env, email: await sessionEmail(env, request), client: clientScope(request) || (isDemo ? { demo: true } : null), only: await teamOnly() });
         if (dr) return dr;
       }
       /* Client report pages: push, list, revoke (clientpage.js). Admin only, never a client login. */

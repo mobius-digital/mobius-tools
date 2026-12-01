@@ -30,7 +30,24 @@ export async function listReports(ctx) {
   return { rows, lastRun: await ctx.settings.getJson('lastReportRun', null), can_skip: true };
 }
 
-/** GET /api/report. One report with its frozen numbers. A client only gets one that was sent. */
+/* The report blocks a client may be handed, in the order of profit/v6/kit/blocks-catalog.js: known, not private, drawn
+   on the no-login link. TOP = the opening pair, which always comes first. A group imports only its own folder and
+   platform/, so this is the catalog's clientLayout written out here; keep the two lists the same. */
+const CLIENT_BLOCKS = new Set(['read', 'numbers', 'by_platform', 'day_by_day', 'best_ads', 'plan']);
+const TOP_BLOCKS = new Set(['read', 'numbers']);
+
+/** A report layout as a client may get it (the catalog's clientLayout): null, or { v: 1, order } and nothing else. */
+export function clientLayout(layout) {
+  const raw = layout && typeof layout === 'object' && Array.isArray(layout.order) ? layout.order : null;
+  if (!raw) return null;
+  const out = [];
+  for (const k of raw) if (typeof k === 'string' && CLIENT_BLOCKS.has(k) && !out.includes(k)) out.push(k);
+  if (!out.length) return null;
+  return { v: 1, order: [...out.filter(k => TOP_BLOCKS.has(k)), ...out.filter(k => !TOP_BLOCKS.has(k))] };
+}
+
+/** GET /api/report. One report with its frozen numbers. A client only gets one that was sent, and its layout
+ *  (data.layout, the report builder) only as clientLayout: never a layout id, a time or a private block. */
 export async function oneReport(ctx, input) {
   const { period, start } = input.query;
   if (!ctx.scope.brand || !period || !start) fail(404, NO_REPORT);
@@ -38,7 +55,12 @@ export async function oneReport(ctx, input) {
   if (!row) fail(404, NO_REPORT);
   if (isClient(ctx) && row.status !== 'sent') fail(404, NO_REPORT);
   const { data_json, ...rest } = row;
-  return { ...rest, data: safeJson(data_json, null) };
+  const data = safeJson(data_json, null);
+  if (isClient(ctx) && data && typeof data === 'object' && 'layout' in data) {
+    const lay = clientLayout(data.layout);
+    if (lay) data.layout = lay; else delete data.layout;
+  }
+  return { ...rest, data };
 }
 
 const sqlTime = date => date.toISOString().replace('T', ' ').slice(0, 19);

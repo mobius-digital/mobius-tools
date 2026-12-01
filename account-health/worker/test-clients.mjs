@@ -1100,6 +1100,21 @@ await check('report builder (1): the owner saves a layout per brand with use:tru
   /* a client-settings save that does not name layout_id keeps it */
   assert.equal((await pf(OWNER, 'PUT', '/api/client-settings', { act: 'brand_alpha', report_config: { weekly: true, monthly: true } })).status, 200);
   assert.deepEqual(rbCfg('brand_alpha'), { weekly: true, monthly: true, layout_id: RB.alpha });
+  /* nor does one that names it (a stale form, or a forged clear): layout_id is the builder's, read from the row */
+  for (const lid of ['db_ffffffffff', null, '']) {
+    assert.equal((await pf(OWNER, 'PUT', '/api/client-settings', { act: 'brand_alpha', report_config: { weekly: true, monthly: true, layout_id: lid } })).status, 200);
+    assert.deepEqual(rbCfg('brand_alpha'), { weekly: true, monthly: true, layout_id: RB.alpha }, JSON.stringify(lid));
+  }
+  /* with no layout picked, the body's layout_id is still dropped */
+  assert.equal((await pf(OWNER, 'PUT', '/api/client-settings', { act: 'brand_beta', report_config: { weekly: true } })).status, 200);
+  assert.deepEqual(rbCfg('brand_beta'), { weekly: true, layout_id: RB.beta }, 'beta keeps its own');
+  db.prepare(`UPDATE brands SET report_config_json = '{bad' WHERE id = 'brand_beta'`).run();
+  assert.equal((await pf(OWNER, 'PUT', '/api/client-settings', { act: 'brand_beta', report_config: { weekly: true, layout_id: RB.alpha } })).status, 200);
+  assert.deepEqual(rbCfg('brand_beta'), { weekly: true }, 'a broken config: the body wins, minus layout_id');
+  /* a save that does not touch report_config leaves it exactly as the row has it */
+  db.prepare(`UPDATE brands SET report_config_json = ? WHERE id = 'brand_beta'`).run(JSON.stringify({ weekly: true, layout_id: RB.beta }));
+  assert.equal((await pf(OWNER, 'PUT', '/api/client-settings', { act: 'brand_beta', review_first: true })).status, 200);
+  assert.deepEqual(rbCfg('brand_beta'), { weekly: true, layout_id: RB.beta });
 });
 await check('report builder (2): a client\'s dashboard lists carry no layout, no team-only row, no report_layout_id', async () => {
   for (const q of ['/api/dashboards?act=brand_alpha', '/api/dashboards?act=brand_alpha&v=6']) {
@@ -1171,8 +1186,10 @@ await check('report builder (7): send freezes each brand\'s own layout onto data
   } finally { delete ahEnv.SLACK_USER_TOKEN; }
   const frozen = b => JSON.parse(db.prepare(`SELECT data_json, status FROM reports WHERE act_id = ? AND period_start = '2026-11-16'`).get(b).data_json).layout;
   const fa = frozen('brand_alpha'), fb = frozen('brand_beta');
-  assert.deepEqual(fa.order, ['read', 'numbers', 'plan', 'best_ads']); assert.equal(fa.id, RB.alpha); assert.ok(fa.frozen_at);
-  assert.deepEqual(fb.order, ['numbers', 'day_by_day', 'changes']); assert.equal(fb.id, RB.beta);
+  assert.deepEqual(fa, { v: 1, order: ['read', 'numbers', 'plan', 'best_ads'] }, 'the order only: no id, no time');
+  assert.deepEqual(fb, { v: 1, order: ['numbers', 'day_by_day', 'changes'] });
+  const whole = JSON.parse(db.prepare(`SELECT data_json FROM reports WHERE act_id = 'brand_alpha' AND period_start = '2026-11-16'`).get().data_json);
+  assert.deepEqual({ ...whole, layout: undefined }, { ...JSON.parse(data), layout: undefined }, 'send writes data.layout and nothing else of data_json');
   assert.notDeepEqual(fa.order, fb.order);
   /* a sent report keeps what it was sent with, even when the brand's layout changes later */
   await pf(OWNER, 'PUT', '/api/dashboard', { id: RB.alpha, act: 'brand_alpha', use: true, spec: v6spec(['numbers']) });
@@ -1200,6 +1217,20 @@ await check('report builder (9): a sent report with no layout answers with no la
   const r = await pf(null, 'GET', '/api/report-view/aaaaaaaaaaaaaaaaaaaa?period=weekly&start=2026-09-28');
   assert.equal(r.status, 200); assert.ok(r.j.report && r.j.report.data, JSON.stringify(r.j).slice(0, 200));
   assert.ok(!('layout' in r.j.report.data));
+});
+await check('report builder (11): a demo session (Shopify reviewer) gets no report layout and no report_layout_id', async () => {
+  const DEMO_TOK = 'demo-reviewer-pass-1';
+  db.prepare(`INSERT INTO settings (key, value) VALUES ('demoPasswordHash', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value`).run(crypto.createHash('sha256').update(DEMO_TOK).digest('hex'));
+  try {
+    const own = await pf(OWNER, 'GET', '/api/dashboards?act=brand_alpha&v=6');
+    assert.ok(own.j.dashboards.some(d => d.id === RB.alpha) && own.j.report_layout_id === RB.alpha, 'the team still sees it');
+    for (const q of ['/api/dashboards?act=brand_alpha&v=6', '/api/dashboards?act=brand_alpha', '/api/dashboards?act=all&v=6', '/api/dashboards?act=all']) {
+      const r = await pf(DEMO_TOK, 'GET', q);
+      assert.equal(r.status, 200, q + ' ' + JSON.stringify(r.j));
+      assert.ok(!v6Leak(r.j), q + ' ' + JSON.stringify(r.j).slice(0, 200));
+    }
+    assert.equal((await pf(DEMO_TOK, 'GET', `/api/dashboard?id=${RB.alpha}`)).status, 404);
+  } finally { db.prepare(`DELETE FROM settings WHERE key = 'demoPasswordHash'`).run(); }
 });
 await check('report builder (10): brandguard.js is byte-identical, has no /api/report-layout client rule, and dashboards never post', async () => {
   assert.equal(fs.readFileSync(path.join(here, 'src', 'brandguard.js'), 'utf8'), fs.readFileSync(path.join(root, 'profit', 'worker', 'src', 'brandguard.js'), 'utf8'));
