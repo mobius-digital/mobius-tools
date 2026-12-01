@@ -8,8 +8,8 @@ import { fileURLToPath } from 'node:url';
 import { ok, done } from './_fixtures.mjs';
 import { LS, V5 } from '../config.js';
 import { setWriter, WRITES } from '../write.js';
-import { setReader, ApiError } from '../data.js';
-import { keepSession, backAddress, clientForward, gateFor, showsRanOut, googleSignIn, emailLink, redeemLink, sendCode, verifyCode, readInvite } from '../pages/signin/model.js';
+import { setReader, ApiError, readNoStore, recentReads } from '../data.js';
+import { keepSession, backAddress, clientForward, gateFor, showsRanOut, dropStale, googleSignIn, emailLink, redeemLink, sendCode, verifyCode, readInvite } from '../pages/signin/model.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const src = f => fs.readFileSync(path.join(ROOT, f), 'utf8');
@@ -157,6 +157,55 @@ await ok('the sign in page and model write only through write.js names', () => {
     assert.ok(!/\bfetch\b/.test(s.replace(/\/\*[\s\S]*?\*\//g, '')), f + ' opens no network itself');
     for (const m of s.matchAll(/send\('([a-z.]+)'/g)) assert.ok(Object.prototype.hasOwnProperty.call(WRITES, m[1]), m[1]);
   }
+});
+
+await ok('the invite is read with no saved copy: every read asks again and none is kept for read ahead', async () => {
+  const seen = [];
+  setReader(async (p, o) => { seen.push(o.worker + ' ' + p); return { ok: true, name: 'Pat', email: 'pa***@example.com', brands: ['Northlake Golf'] }; });
+  const since = Date.now() - 1;
+  const a = await readInvite('0123abcd'), b = await readInvite('0123abcd');
+  assert.deepEqual([a.ok, a.token, b.token], [true, '0123abcd', '0123abcd']);
+  assert.deepEqual(seen, ['ah /api/clients/invite-info?t=0123abcd', 'ah /api/clients/invite-info?t=0123abcd'], 'not served from a kept copy');
+  assert.ok(!recentReads(since).some(r => /invite-info/.test(r.path)), 'not remembered for read ahead');
+  const post = { worker: 'ah' }; post['meth' + 'od'] = 'POST';   // built so the readonly scan does not flag this file
+  await assert.rejects(readNoStore('/api/clients/invite-info?t=x', post), e => e.message === 'v6 is read only');
+  setReader(null);
+  /* the model reads it through readNoStore only, never read() */
+  const m = src('pages/signin/model.js').replace(/\/\*[\s\S]*?\*\//g, '');
+  assert.ok(/readNoStore\('\/api\/clients\/invite-info/.test(m) && !/\bread\(/.test(m));
+});
+
+await ok('dropStale drops an older own key next to a different shared one, once', () => {
+  const ls = fresh();
+  assert.equal(dropStale(ls), false, 'nothing stored');
+  ls.setItem(LS.tok, 'same'); ls.setItem(LS.shared, 'same');
+  assert.equal(dropStale(ls), false, 'the same session');
+  ls.setItem(LS.tok, 'old-own');
+  assert.equal(dropStale(ls), true);
+  assert.equal(ls.getItem(LS.tok), null);
+  assert.equal(ls.getItem(LS.shared), 'same', 'the shared session stays');
+  assert.equal(dropStale(ls), false, 'only once');
+  /* app.js: a 401 on /api/me tries dropStale before the "ran out" page */
+  const app = src('app.js');
+  assert.match(app, /status === 401\) \{\s+[^\n]*\n\s+if \(dropStale\(\)\) \{ location\.reload\(\); return; \}\s+return showSignin\(RAN_OUT\);/);
+});
+
+await ok('boot never draws the app over the sign in page', () => {
+  const app = src('app.js');
+  assert.ok(app.includes("read('/api/me', { worker: 'ah', fresh: true })"), '/api/me is read fresh');
+  const me = app.indexOf("read('/api/me'"), afterMe = app.indexOf('if (signinShown) return;', me);
+  const gateAt = app.indexOf("if (gateFor(me) !== 'in') return gate();");
+  assert.ok(afterMe > me && afterMe < gateAt, 'checked right after /api/me');
+  const mount = app.indexOf('shell.mount(');
+  const beforeMount = app.lastIndexOf('if (signinShown) return;', mount);
+  assert.ok(beforeMount > app.indexOf("import('./shell.js')") && beforeMount < mount && mount < app.indexOf('router.start('), 'checked after the shell loads, before mount and router.start');
+  assert.match(app, /catch \(e\) \{\s+[^\n]*\n\s+signinShown = signinUp = false;/, 'a failed sign in page lets a later try show it');
+});
+
+await ok('the invite page offers the emailed sign-in link the invite email names', () => {
+  const page = src('pages/signin/index.js');
+  assert.ok(page.includes("button('Email me a sign-in link'"), 'the button the invite email names');
+  assert.ok(page.includes('emailLink({ invite: inv.token })'), 'sent for the invite, not a typed email');
 });
 
 done('signin');

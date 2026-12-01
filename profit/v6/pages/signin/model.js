@@ -12,7 +12,7 @@
 
 import { LS, V5 } from '../../config.js';
 import { write } from '../../write.js';
-import { read, isSample, ApiError } from '../../data.js';
+import { readNoStore, isSample, ApiError } from '../../data.js';
 
 const OFFLINE = 'Could not reach the sign in service. Check the connection and try again.';
 const store = () => (typeof localStorage !== 'undefined' ? localStorage : null);
@@ -55,6 +55,16 @@ export function clientForward(loc = here()) {
 export function gateFor(me) {
   const role = me && me.role;
   return role === 'owner' || role === 'team' ? 'in' : 'forward';
+}
+
+/** v5's dropStale: the app's own key can hold an older session than the shared one (a sign in made on another
+    tool). When the server refuses it, drop the own key once so the shared one is used. -> true when it dropped one. */
+export function dropStale(ls = store()) {
+  let own, shared;
+  try { own = ls.getItem(LS.tok); shared = ls.getItem(LS.shared); } catch { return false; }
+  if (!own || !shared || own === shared) return false;
+  try { ls.removeItem(LS.tok); } catch { return false; }
+  return true;
 }
 
 /** The "your sign in ran out" page shows only when the sign in page is not already up. */
@@ -109,7 +119,8 @@ export async function verifyCode(invite, code) {
     When the worker could not be asked at all the answer carries retry: true: the invite may be fine, keep it. */
 export async function readInvite(t) {
   if (isSample()) return SAMPLE_INVITE;
-  try { return { ...(await read('/api/clients/invite-info?t=' + encodeURIComponent(t), { worker: 'ah', fresh: true })), token: t }; }
+  /* never kept: the path carries the invite's 30 day token */
+  try { return { ...(await readNoStore('/api/clients/invite-info?t=' + encodeURIComponent(t), { worker: 'ah' })), token: t }; }
   catch { return { ok: false, retry: true, error: 'Could not read this invite. Check the connection and try again.' }; }
 }
 
