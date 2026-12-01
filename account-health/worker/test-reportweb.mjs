@@ -45,15 +45,15 @@ const ACCT = id => ({ act_id: id, name: BRANDS[id], currency: 'USD', tz: TZ, goa
   const tw = db.prepare(`INSERT INTO tw_daily (act_id, date, metric, value, synced_at) VALUES (?, ?, ?, ?, '2026-12-01 06:00:00')`);
   const sh = db.prepare(`INSERT INTO p_shop_daily (act_id, day, shop, gross_sales, discounts, returns, net_sales, shipping, taxes, total_sales, sales, refunds,
     orders_all, orders, zero_orders, new_orders, returning_orders, paid_sales, orders_source, money_source, currency, synced_at, orders_at,
-    web_total_sales, web_taxes, web_shipping, web_gross_sales, web_refunds, web_sales, web_orders, web_new_orders)
+    web_total_sales, web_taxes, web_shipping, web_gross_sales, web_refunds, web_sales, web_orders, web_new_orders, web_at)
     VALUES (?, ?, 'x.myshopify.com', 2100, -100, -40, 1800, 100, 100, 2000, 1900, 40, 21, 20, 1, 8, 12, 2000, 'orders', 'orders', 'USD', ?, ?,
-      ?, ?, ?, ?, ?, ?, ?, ?)`);
+      ?, ?, ?, ?, ?, ?, ?, ?, ?)`);
   for (let d = '2026-09-01'; d <= '2026-11-30'; d = addDay(d, 1)) {
     for (const act of Object.keys(BRANDS)) {
       for (const [k, v] of Object.entries({ netSales: 3000, totalNetTaxes: 150, totalOrders: 40, newCustomersOrders: 15, blendedAds: 500,
         newCustomerSales: 1200, rcRevenue: 1800, totalProductCosts: 600, totalShippingCosts: 100, totalHandlingFees: 20, totalPaymentGatewayCosts: 60 })) tw.run(act, d, k, v);
       const split = d >= '2026-10-03' && !(act === 'brand_gap' && d === '2026-11-20');
-      sh.run(act, d, SYNCED, SYNCED, ...(split ? [1500, 75, 80, 1550, 30, 1425, 15, 6] : [null, null, null, null, null, null, null, null]));
+      sh.run(act, d, SYNCED, SYNCED, ...(split ? [1500, 75, 80, 1550, 30, 1425, 15, 6, SYNCED] : [null, null, null, null, null, null, null, null, null]));
     }
   }
   db.prepare(`INSERT INTO settings (key, value) VALUES (?, ?)`).run('reportScope:brand_off', 'all');
@@ -135,6 +135,32 @@ await ok('weeklyPost: an every-channel post reads exactly as before; previous nu
   const none = weeklyPost({ ...base, previous: null, scope: 'web' });
   assert.doesNotMatch(none, /compared with|was /); assert.match(none, /\*The numbers\*\n/);
   assert.match(none, /Online store sales/);
+  /* Review N6: no "was" on the Amazon line either when the report has no compare. */
+  const amz = { cur: { sales: 900, orders: 9 }, prev: { sales: 700, orders: 7 } };
+  assert.match(weeklyPost({ ...base, amazon: amz }), /was \$700/);
+  assert.doesNotMatch(weeklyPost({ ...base, previous: null, amazon: amz }), /was /);
+});
+
+await ok('regenerating a draft keeps the call\'s lines (review M1): this_week, need_from_you and this_week_from ride over a redraw', async () => {
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = async () => { throw new Error('no network in tests'); };
+  try {
+    const call = { this_week: ['Gift guide ads go live Thursday.'], need_from_you: ['The shipping cutoff date.'], this_week_from: { meeting: 'm1', title: 'Monday call', at: '2026-11-30T16:00:00Z' } };
+    const old = { totals: { sales: 1 }, store_scope: 'all', ...call };
+    db.prepare(`INSERT INTO reports (act_id, period, period_start, period_end, status, generated_at, data_json) VALUES (?, 'weekly', ?, ?, 'draft', '2026-11-30T12:00:00Z', ?)`)
+      .run('brand_web', WEEK[0], WEEK[1], JSON.stringify(old));
+    await AH.makeReport(env, ACCT('brand_web'), 'weekly', WEEK[0]);
+    const d = JSON.parse(db.prepare(`SELECT data_json FROM reports WHERE act_id = 'brand_web' AND period = 'weekly' AND period_start = ?`).get(WEEK[0]).data_json);
+    assert.equal(d.store_scope, 'web', 'the numbers are redrawn');
+    assert.equal(d.totals.sales, 7 * 1425);
+    assert.deepEqual(d.this_week, call.this_week); assert.deepEqual(d.need_from_you, call.need_from_you); assert.deepEqual(d.this_week_from, call.this_week_from);
+    /* A draft that never had call lines gets none. */
+    db.prepare(`INSERT INTO reports (act_id, period, period_start, period_end, status, generated_at, data_json) VALUES (?, 'weekly', ?, ?, 'draft', '2026-11-30T12:00:00Z', ?)`)
+      .run('brand_off', WEEK[0], WEEK[1], JSON.stringify({ totals: { sales: 1 } }));
+    await AH.makeReport(env, ACCT('brand_off'), 'weekly', WEEK[0]);
+    const d2 = JSON.parse(db.prepare(`SELECT data_json FROM reports WHERE act_id = 'brand_off' AND period_start = ?`).get(WEEK[0]).data_json);
+    assert.equal(d2.this_week, undefined); assert.equal(d2.need_from_you, undefined);
+  } finally { globalThis.fetch = realFetch; }
 });
 
 console.log(`\n${n} passed`);

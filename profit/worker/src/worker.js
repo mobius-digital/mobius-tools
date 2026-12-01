@@ -106,6 +106,29 @@ export function stripReportView(data, attr) {
   return data;
 }
 
+/* CLIENT ONLY (2026-12-01, review S7; client isolation is a hard rule): the link's answer is read by the client's
+   browser, so what the page does not print must not be in the answer either. After stripReportView and hideUnsetGoals:
+   each ad's internal name becomes the words it shows (headline, else "Video ad" / "Image ad"), its preview link goes,
+   and the forecast, the month pacing, the whole-store sales kept "for the record" (totals.all_sales) and the store
+   source line go. The old archive page (index.html, ?reports=) draws without them. */
+export function clientOnlyView(data) {
+  if (!data || typeof data !== 'object') return data;
+  const ad = a => {
+    if (!a || typeof a !== 'object') return;
+    const words = String(a.headline || '').trim();
+    a.name = words || (a.video ? 'Video ad' : 'Image ad');
+    for (const k of ['preview', 'preview_url', 'preview_link']) delete a[k];
+  };
+  const ads = data.ads;
+  if (ads && typeof ads === 'object') {
+    for (const k of ['top', 'all']) if (Array.isArray(ads[k])) ads[k].forEach(ad);
+    if (ads.standout && typeof ads.standout === 'object') delete ads.standout.name;
+  }
+  for (const k of ['forecast', 'pacing', 'store_label', 'store_source']) delete data[k];
+  for (const t of [data.totals, data.previous]) if (t && typeof t === 'object') delete t.all_sales;
+  return data;
+}
+
 /* NO GOAL TYPED, NO GOAL SHOWN (2026-11-26, Cole's team): the report archive is the client's, so a month with no goal
    typed for it must not show an earlier month's goal there. The frozen report carries forecast.months[ym].planned and
    pacing.planned (account-health reportData). When any month in the report was not planned, the forecast figures and
@@ -2095,6 +2118,7 @@ export default {
             if (data) for (const k of ['cogs_quality', 'margin_28d', 'cm_pct', 'changes', 'changes_total', 'account', 'this_week_from', 'steer']) delete data[k];
             if (data) stripReportView(data, attr);
             if (data) hideUnsetGoals(data);
+            if (data) clientOnlyView(data);
             report = { period: row.period, start: row.period_start, end: row.period_end,
               sent_at: row.sent_at, summary: row.summary, data, preview: row.status !== 'sent' };
           }

@@ -12,3 +12,5 @@ ALTER TABLE p_shop_daily ADD COLUMN web_refunds REAL;
 ALTER TABLE p_shop_daily ADD COLUMN web_sales REAL;
 ALTER TABLE p_shop_daily ADD COLUMN web_orders INTEGER;
 ALTER TABLE p_shop_daily ADD COLUMN web_new_orders INTEGER;
+-- When the split was written (storesource.js webCovered needs it after the day ended).
+ALTER TABLE p_shop_daily ADD COLUMN web_at TEXT;

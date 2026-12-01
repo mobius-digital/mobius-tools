@@ -159,7 +159,7 @@ await ok('client daily: the gray line names only the store source, never our syn
 /* ---- Online store only (2026-12-01, B-web) ---- */
 /* A day with its web split: the online store made 900 of the 1,140 total sales (Amazon and POS made the rest). */
 const webDay = (i, o = {}) => shop(i, { web_total_sales: 900, web_taxes: 45, web_shipping: 60, web_gross_sales: 950, web_refunds: 20,
-  web_sales: 855, web_orders: 7, web_new_orders: 3, ...o });
+  web_sales: 855, web_orders: 7, web_new_orders: 3, web_at: SYNCED, ...o });
 const webRange = (a, b, skip = []) => { const out = []; for (let i = a; i <= b; i++) out.push(skip.includes(i) ? shop(i) : webDay(i)); return out; };
 const costPiv = (from, to) => {
   const piv = twPiv(from, to);
@@ -203,6 +203,11 @@ await ok('webCovered: every day needs its split; never half a window', () => {
   assert.equal(webCovered(webRange(1, 10, [5]), day(10), day(1)), false, 'one ShopifyQL day (no split) breaks the window');
   assert.equal(webCovered(webRange(2, 10), day(10), day(1)), false, 'a missing row breaks it');
   assert.equal(webCovered([], day(1), day(1)), false);
+  /* Review S6: a split written before the day ended (an old worker then finished the day without rewriting it) is
+     not the whole day; nor is a split with no stamp. */
+  assert.equal(webCovered(webRange(1, 3), day(3), day(1), { tz: TZ }), true);
+  assert.equal(webCovered([webDay(1, { web_at: '2026-11-20 03:00:00' })], day(1), day(1), { tz: TZ }), false, '9pm Nov 19 in Chicago');
+  assert.equal(webCovered([webDay(1, { web_at: null })], day(1), day(1), { tz: TZ }), false);
 });
 
 await ok('the switch without web: byte for byte as before, and no scope key; with web: scope web on a covered range', async () => {
