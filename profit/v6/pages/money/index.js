@@ -59,7 +59,7 @@ export default {
     const q = query();
     const st = {
       tab: tabOf(q.get('tab')), month: MONTH_RE.test(q.get('month') || '') ? q.get('month') : thisMonth(),
-      econ: null, asOf: null, econErr: null, answers: {}, busy: false, run: 0, kept: {},
+      econ: null, asOf: null, econErr: null, answers: {}, busy: false, run: 0,
       suggestions: ctx.mode && ctx.mode !== 'data',
     };
     const root = h('div', { class: 'mn' });
@@ -75,15 +75,13 @@ export default {
       drawTop();
       const asked = st.month;
       moneyRead(ctx.session, {
-        month: asked, tab: st.tab, fresh, kept: fresh ? null : st.kept[asked],
+        month: asked, tab: st.tab, fresh,
         onEcon: e => {
           if (!live() || r !== st.run) return;
-          /* a Refresh answer (&fresh=1) is kept in the page, so the plain cached read never paints over it */
-          if (fresh) st.kept[asked] = e;
           st.econ = e.data; st.asOf = e.asOf;
           /* the worker answers the last full month for a month it will not give (a future one): show the month it sent */
           const got = e.data && e.data.month;
-          if (MONTH_RE.test(String(got || '')) && got !== st.month) { st.month = got; if (fresh) st.kept[got] = e; setParam('month', got === thisMonth() ? null : got); }
+          if (MONTH_RE.test(String(got || '')) && got !== st.month) { st.month = got; setParam('month', got === thisMonth() ? null : got); }
           drawAll();
         },
         onBilling: (id, a) => { if (!live() || r !== st.run) return; st.answers[id] = a; if (st.tab === 'billing') drawPanel(); },

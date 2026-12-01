@@ -208,20 +208,27 @@ await ok('the next invoice day is the Central day, not the UTC date (and counts 
   assert.deepEqual(up.list.map(x => x.date), ['2026-12-14'], 'Dec 14 is 30 days out: inside');
   assert.equal(dayOf('2026-12-15T07:00:00Z'), '2026-12-15');
 });
-await ok('Refresh asks the worker for fresh numbers (&fresh=1); a kept answer is used without a read', async () => {
-  asRole('owner'); realReader();
-  await economicsFor(MONTH, { fresh: true });
-  assert.deepEqual(seen, ['ah /api/agency/economics?month=2026-11&fresh=1']);
-  assert.equal(econPath(MONTH, { fresh: true }), '/api/agency/economics?month=2026-11&fresh=1');
+await ok('Refresh: the worker reads again (&fresh=1), and a later redraw shows the new numbers', async () => {
+  asRole('owner');
+  /* a fake worker: its numbers change once a &fresh=1 read has happened (the Ledger read again) */
+  let revenue = 1000;
+  realReader(p => {
+    if (p.includes('&fresh=1')) revenue = 2500;
+    return { ...sampleEconomics(MONTH, '2026-12'), totals: { ...sampleEconomics(MONTH, '2026-12').totals, revenue } };
+  });
+  const first = await moneyRead(session(), { month: MONTH, tab: 'margin' });
+  assert.equal(first.econ.totals.revenue, 1000);
   seen = [];
-  const kept = { data: sampleEconomics(MONTH, '2026-12'), asOf: 123 };
-  let got = null;
-  const d = await moneyRead(session(), { month: MONTH, tab: 'margin', kept, onEcon: e => { got = e; } });
-  assert.deepEqual(seen, [], 'nothing read: the kept Refresh answer is used');
-  assert.equal(got, kept); assert.equal(d.asOf, 123);
-  const page = src('index.js');
-  assert.match(page, /kept: fresh \? null : st\.kept\[asked\]/);
-  assert.match(page, /if \(fresh\) st\.kept\[asked\] = e/);
+  const refreshed = await moneyRead(session(), { month: MONTH, tab: 'margin', fresh: true });
+  assert.deepEqual(seen, ['ah /api/agency/economics?month=2026-11&fresh=1', 'ah /api/agency/economics?month=2026-11'], '&fresh=1, then the plain path read new');
+  assert.equal(refreshed.econ.totals.revenue, 2500);
+  /* a redraw (a tab switch, Suggestions, a month switch back) is a plain read: it shows the Refresh numbers */
+  seen = [];
+  const redraw = await moneyRead(session(), { month: MONTH, tab: 'margin' });
+  assert.equal(redraw.econ.totals.revenue, 2500);
+  assert.equal(strip(redraw.econ).money_in, 2500);
+  assert.ok(!seen.some(s => s.includes('fresh=1')), 'a redraw never asks the worker to read again');
+  assert.equal(econPath(MONTH, { fresh: true }), '/api/agency/economics?month=2026-11&fresh=1');
 });
 await ok('billing carries its read time; an answer older than 30 minutes is read again fresh; the oldest is stamped', async () => {
   asRole('owner');

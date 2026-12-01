@@ -822,7 +822,7 @@ Built (`pages/money/`, route `#/agency/all/money/index?tab=billing|margin&month=
   project, one payer not matched; three linked retainers, the rest not linked). Test `tests/money.mjs`.
 - Live check owed: the worker's billing answer per brand with real Stripe subscriptions (amounts are cents).
 - Review fixes: the next invoice date is the Central day (Stripe sends UTC); Refresh reads economics with `&fresh=1`
-  and keeps that answer in the page; billing answers carry their read time, one older than 30 minutes is read again
+  and then the plain `?month=` path new, so every later redraw (which reads the plain path) shows the new numbers; billing answers carry their read time, one older than 30 minutes is read again
   fresh, and the Retainers card says the oldest read; team cost is "Not set" only when `people_set` is false AND the
   team cost total is 0; a month is 01 to 12 and the page follows the month the worker answered.
 - Owed (worker side): MRR ignores `interval_count`, so a quarterly retainer counts as monthly, and a tiered price

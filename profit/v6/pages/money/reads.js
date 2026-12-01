@@ -22,11 +22,17 @@ export const econPath = (month, { fresh = false } = {}) => '/api/agency/economic
 export const billingPath = act => '/api/new-client/billing?act=' + enc(act);
 const said = e => String((e && e.message) || e || 'Could not read this');
 
-/** -> { data, asOf } or throws with the server's words. */
+/** -> { data, asOf } or throws with the server's words. fresh (Refresh): first &fresh=1 so the worker reads the Ledger
+    and Asana again, then the plain path read new, so the plain key every later redraw reads holds the new numbers. */
 export async function economicsFor(month, { fresh = false, now = Date.now() } = {}) {
   if (!MONTH_RE.test(String(month))) throw new Error('Pick a month');
   if (isSample()) { await wait(60); return { data: sampleEconomics(month, thisMonth(now)), asOf: Date.now() - 4 * 60e3 }; }
-  const r = await load(econPath(month, { fresh }), 'ah', { maxAge: 10 * 60e3, fresh });
+  if (fresh) {
+    const f = await load(econPath(month, { fresh: true }), 'ah', { maxAge: 0, fresh: true });
+    if (!f.data) throw new Error(f.error ? said(f.error) : 'Agency money did not answer');
+    if (f.data.error) throw new Error(String(f.data.error));
+  }
+  const r = await load(econPath(month), 'ah', { maxAge: 10 * 60e3, fresh });
   if (!r.data) throw new Error(r.error ? said(r.error) : 'Agency money did not answer');
   if (r.data.error) throw new Error(String(r.data.error));
   return { data: r.data, asOf: r.asOf };
@@ -59,12 +65,10 @@ export async function billingAll(brands, { fresh = false, onOne, concurrency = 3
 export const billingBrands = s => ((s && s.brands) || []).filter(b => b && b.id && b.status !== 'demo');
 
 /** The page's reads behind the owner guard. onEcon(economics answer) as soon as it lands, onBilling(id, answer) per
-    brand. kept: an economics answer the page already holds for this month (from a Refresh with &fresh=1); it is used
-    instead of a read, so the plain cached path never paints an older answer over it.
-    -> { refused } | { econ, asOf, billing } (billing null on the Margin tab: it is not read there) */
-export async function moneyRead(s, { month, tab = 'billing', fresh = false, now, onEcon, onBilling, kept = null } = {}) {
+    brand. -> { refused } | { econ, asOf, billing } (billing null on the Margin tab: it is not read there) */
+export async function moneyRead(s, { month, tab = 'billing', fresh = false, now, onEcon, onBilling } = {}) {
   if (!canSeeMoney(s)) return { refused: true };
-  const ep = (kept && kept.data ? Promise.resolve(kept) : economicsFor(month, { fresh, now })).then(e => { if (onEcon) onEcon(e); return e; });
+  const ep = economicsFor(month, { fresh, now }).then(e => { if (onEcon) onEcon(e); return e; });
   const bp = tab === 'billing' ? billingAll(billingBrands(s), { fresh, now, onOne: onBilling }) : Promise.resolve(null);
   const [e, billing] = await Promise.all([ep, bp]);
   return { econ: e.data, asOf: e.asOf, billing };
