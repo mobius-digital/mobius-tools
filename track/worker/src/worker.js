@@ -197,5 +197,4 @@ export default {
   },
   queue: consume,
   async scheduled(event, env, ctx) { ctx.waitUntil(runCron(env, event.cron, event.scheduledTime || Date.now()).catch(e => console.error('cron', e?.message || e))); },
-
 };

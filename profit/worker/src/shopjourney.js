@@ -36,6 +36,9 @@ export const JOURNEY_DAYS = 35;
 export const NOT_READY_RETRY_HOURS = 6;
 export const DENIED_RETRY_HOURS = 24;
 export const BACKFILL_MAX_SPAN = 92;
+export const RECENT_FIRST_DAYS = 3;
+/** Calls per hourly pass (account-health tick passes this): 12 calls = 120 orders an hour across all stores. */
+export const JOURNEY_TICK_CALLS = 12;
 export const MAX_QUERY_COST = 1000;
 export const ACCESS_JOURNEY = 'Needs read_orders and Shopify protected customer data to read the customer journey';
 
@@ -123,24 +126,26 @@ export async function readJourneys(env, gql, shop, ids, nowMs) {
   const d = await gql(journeyQuery(ids), { ids: ids.map(gid) });
   const stmts = [];
   let moments = 0, ready = 0, orders = 0;
+  /* seen: only the orders that came back WITH a summary (review 3: a null customerJourneySummary is allowed by the
+     Admin API; such an order used to count as seen, got no stamp and was picked again on every tick). */
+  const seen = new Set();
   for (const n of d?.nodes || []) {
     const id = shopifyId(n?.id);
     if (!id || !n.customerJourneySummary) continue;
     const j = journeyStatements(env, shop, id, n.customerJourneySummary, nowMs);
-    stmts.push(...j.stmts); moments += j.moments; orders++; if (n.customerJourneySummary.ready) ready++;
+    stmts.push(...j.stmts); moments += j.moments; orders++; seen.add(id); if (n.customerJourneySummary.ready) ready++;
   }
-  /* An order Shopify answered without a summary (deleted, or not an order): stamped not ready, so it waits 6 hours. */
-  const seen = new Set((d?.nodes || []).map(n => shopifyId(n?.id)).filter(Boolean));
+  /* An order Shopify answered without a summary (null, deleted, or not an order): stamped not ready, so it waits 6 hours. */
   for (const id of ids) if (!seen.has(String(id))) stmts.push(env.DB.prepare(`UPDATE p_shop_orders SET journey_at = ?3, journey_ready = 0 WHERE shop = ?1 AND order_id = ?2`).bind(shop, String(id), stampOf(nowMs)));
   if (stmts.length) await env.DB.batch(stmts);
   return { orders, moments, ready };
 }
 
 /**
- * The hourly pass (account-health tick, after shopDailyTick). deps: { tokenFor, F, canAfford, limit (calls, default 4),
+ * The hourly pass (account-health tick, after shopDailyTick). deps: { tokenFor, F, canAfford, limit (calls, default JOURNEY_TICK_CALLS = 12),
  * wait, now }. Stores tried longest ago first; a store inside its 24-hour refusal hold is skipped.
  */
-export async function shopJourneyTick(env, { tokenFor, F = fetch, canAfford = () => true, limit = 4, wait, now = Date.now } = {}) {
+export async function shopJourneyTick(env, { tokenFor, F = fetch, canAfford = () => true, limit = JOURNEY_TICK_CALLS, wait, now = Date.now } = {}) {
   await ensureJourney(env);
   const nowMs = now();
   const since = new Date(nowMs - JOURNEY_DAYS * 864e5).toISOString().slice(0, 10);
@@ -151,16 +156,21 @@ export async function shopJourneyTick(env, { tokenFor, F = fetch, canAfford = ()
   ).bind(hold).all().catch(() => ({ results: [] }));
   const out = [];
   let calls = 0;
+  /* Review 7: orders under 3 days old first (newest first), then the backlog oldest first, so new orders never wait
+     behind the first 35-day backlog. */
+  const recent = new Date(nowMs - RECENT_FIRST_DAYS * 864e5).toISOString().slice(0, 10);
   for (const s of shops) {
     if (calls >= limit) break;
     const pick = () => env.DB.prepare(
       `SELECT order_id FROM p_shop_orders WHERE shop = ?1 AND source_name = 'web' AND test = 0 AND created_at >= ?2
          AND (journey_at IS NULL OR (COALESCE(journey_ready, 0) = 0 AND journey_at < ?3))
-       ORDER BY created_at ASC LIMIT ${JOURNEY_PER_CALL}`).bind(s.shop, since, retry).all().then(r => r.results.map(x => x.order_id)).catch(() => []);
+       ORDER BY CASE WHEN created_at >= ?4 THEN 0 ELSE 1 END, CASE WHEN created_at >= ?4 THEN created_at END DESC, created_at ASC
+       LIMIT ${JOURNEY_PER_CALL}`).bind(s.shop, since, retry, recent).all().then(r => r.results.map(x => x.order_id)).catch(() => []);
     let ids = await pick();
+    /* stamped even with nothing to read, so a quiet store moves to the back of the LIMIT 20 (review nit) */
+    await env.DB.prepare(`UPDATE p_shopify SET journey_try_at = ?2 WHERE shop = ?1`).bind(s.shop, stampOf(nowMs)).run().catch(() => {});
     if (!ids.length) continue;
     if (!canAfford(4)) { out.push({ shop: s.shop, deferred: 'out of subrequest budget' }); break; }
-    await env.DB.prepare(`UPDATE p_shopify SET journey_try_at = ?2 WHERE shop = ?1`).bind(s.shop, stampOf(nowMs)).run().catch(() => {});
     const res = { shop: s.shop, calls: 0, orders: 0, moments: 0 };
     try {
       const token = await tokenFor(s.shop);
@@ -225,8 +235,10 @@ export async function journeyBackfill(env, row, opts = {}) {
   const bad = backfillBounds(opts.from, opts.to, today);
   if (bad) throw Object.assign(new Error(bad), { status: 400 });
   const maxPages = Math.min(40, Math.max(1, Math.floor(Number(opts.maxPages) || 10)));
-  const redacted = new Set();
-  for (const r of (await env.DB.prepare(`SELECT order_ids FROM lc_redact_queue WHERE shop = ?1 AND kind = 'customer'`).bind(row.shop).all().catch(() => ({ results: [] }))).results) {
+  /* Review 9: a customers/redact may name no orders (order_ids null), so the customer ids are skipped too. */
+  const redacted = new Set(), redactedCustomers = new Set();
+  for (const r of (await env.DB.prepare(`SELECT customer_id, order_ids FROM lc_redact_queue WHERE shop = ?1 AND kind = 'customer'`).bind(row.shop).all().catch(() => ({ results: [] }))).results) {
+    if (shopifyId(r.customer_id)) redactedCustomers.add(shopifyId(r.customer_id));
     try { for (const id of JSON.parse(r.order_ids || '[]')) redacted.add(String(id)); } catch { /* not a list */ }
   }
   /* created_at in UTC, a day wide on both sides (the filter does not know the store's offset); the local day drops the rest. */
@@ -239,6 +251,7 @@ export async function journeyBackfill(env, row, opts = {}) {
     for (const o of page?.nodes || []) {
       const id = shopifyId(o.id), ms = Date.parse(o.createdAt || '');
       if (!id || !Number.isFinite(ms) || o.test || o.sourceName !== 'web' || redacted.has(id)) continue;
+      if (redactedCustomers.has(shopifyId(o.customer?.id))) continue;
       const created = localIso(ms, tz);
       if (created.slice(0, 10) < opts.from || created.slice(0, 10) > opts.to) continue;
       /* A row the webhooks never wrote: money, channel and the customer's id (the number only, so customers/redact finds
@@ -258,7 +271,6 @@ export async function journeyBackfill(env, row, opts = {}) {
     if (stmts.length) {
       const res = await env.DB.batch(stmts);
       added += inserts.filter(i => (res[i]?.meta?.changes || 0) > 0).length;
-
     }
     more = !!page?.pageInfo?.hasNextPage;
     after = page?.pageInfo?.endCursor || null;

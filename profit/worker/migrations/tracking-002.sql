@@ -10,6 +10,7 @@
 -- a webhook. Tables and their indexes come first (safe to run twice). Each ALTER after them fails on its own once the
 -- column exists (the worker may already have added it): if wrangler stops at "duplicate column name", run the lines
 -- after the one that failed. The checkout index goes last because it needs its column.
+-- So: run this BEFORE the deploy, or skip it altogether (the worker's ensure makes the same tables and columns).
 --   npx wrangler d1 execute mobius-account-health --remote --file=migrations/tracking-002.sql   (from profit/worker)
 --   npx wrangler d1 execute mobius-locus-test --remote --file=migrations/tracking-002.sql
 CREATE TABLE IF NOT EXISTS lc_journey (

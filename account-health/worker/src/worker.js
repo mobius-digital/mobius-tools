@@ -8527,7 +8527,8 @@ const AH_APP = {
         if (subCanAfford(40)) ran.shopDaily = await shopDailyTick(env, { F: xfetch, canAfford: n => subCanAfford(n),
           tokenFor: shop => shopToken(env, shop, { F: xfetch, remote: shopRemoteRefresh(env) }) }).catch(e => ({ error: e.message }));
         /* Shopify's customer journey per web order (profit shopjourney.js -> lc_journey, own tracking PR 3): web orders of
-           the last 35 days with no journey yet, 10 per call, a few calls an hour. The locus-track worker joins them. */
+           the last 35 days with no journey yet, 10 per call, up to 12 calls an hour (JOURNEY_TICK_CALLS), orders under
+           3 days old first. The locus-track worker joins them. */
         if (subCanAfford(40)) ran.shopJourney = await shopJourneyTick(env, { F: xfetch, canAfford: n => subCanAfford(n),
           tokenFor: shop => shopToken(env, shop, { F: xfetch, remote: shopRemoteRefresh(env) }) }).catch(e => ({ error: e.message }));
 

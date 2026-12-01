@@ -5,8 +5,8 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { makeDb } from './test-d1.mjs';
 import { journeyQuery, ordersJourneyQuery, journeyQueryCost, journeyRows, backfillBounds, localIso, journeyBackfill,
-  shopJourneyTick, hostOf, MAX_QUERY_COST } from './src/shopjourney.js';
-import { redactCustomer } from './src/shoporders.js';
+  shopJourneyTick, hostOf, MAX_QUERY_COST, JOURNEY_TICK_CALLS } from './src/shopjourney.js';
+import { redactCustomer, dataRequest } from './src/shoporders.js';
 import { attrOrder, attrCoverage } from './src/attr.js';
 
 let n = 0, total = 0;
@@ -166,11 +166,96 @@ await check('attrOrder and attrCoverage: one brand only, touches oldest first, p
   assert.equal(await attrOrder(e, 'brand_other', '21'), null);
   assert.equal(await attrOrder(e, ACT, '21; DROP TABLE'), null);
   const c = await attrCoverage(e, ACT, '2026-11-28', '2026-11-29');
-  assert.deepEqual(c.days.map(d => [d.day, d.web_orders, d.joined, d.no_touch]), [['2026-11-28', 2, 2, 1], ['2026-11-29', 1, 0, 1]]);
+  assert.deepEqual(c.days.map(d => [d.day, d.web_orders, d.joined, d.no_touch]), [['2026-11-28', 2, 1, 1], ['2026-11-29', 1, 0, 1]], 'review 14: a join_via none row is not joined');
   assert.equal(c.total.via.pixel, 1); assert.equal(c.total.via.none, 1); assert.equal(c.total.cross_device, 1); assert.equal(c.total.with_paid, 1);
   const all = await attrCoverage(e, 'all', '2026-11-28', '2026-11-29');
   assert.deepEqual(all.brands.map(b => [b.act_id, b.web_orders]), [[ACT, 3]]);
   assert.equal(all.total, undefined);
+});
+
+/* ---- review fixes ---- */
+const webOrder = (db, id, createdAt) => db.prepare(`INSERT INTO p_shop_orders (shop, order_id, act_id, created_at, updated_ms, source_name, total, test) VALUES (?, ?, ?, ?, 1, 'web', 10, 0)`).run(SHOP, String(id), ACT, createdAt);
+async function tickEnv() {
+  const t = env();
+  await shopJourneyTick(t.env, { tokenFor: async () => 'tok', F: async () => reply({}), now: () => Date.parse('2026-12-01T12:00:00Z'), wait: noWait });
+  return t;
+}
+const byId = summaryOf => async (url, init) => { const { variables } = JSON.parse(init.body); return reply({ nodes: variables.ids.map(id => ({ id, customerJourneySummary: summaryOf(id) })) }); };
+
+await check('review 3: an order answered with a null summary is stamped not ready, so the next pick moves on', async () => {
+  const { db, env: e } = await tickEnv();
+  for (let i = 0; i < 12; i++) webOrder(db, 300 + i, `2026-11-${String(10 + i).padStart(2, '0')}T10:00:00-06:00`);
+  const asked = [];
+  const F = async (url, init) => { const { variables } = JSON.parse(init.body); asked.push(variables.ids); return byId(() => null)(url, init); };
+  const r = await shopJourneyTick(e, { tokenFor: async () => 'tok', F, now: () => Date.parse('2026-12-01T12:00:00Z'), wait: noWait, limit: 2 });
+  assert.equal(r.calls, 2);
+  assert.equal(asked[0].length, 10); assert.equal(asked[1].length, 2, 'the second call asks for the two left, not the same ten');
+  assert.equal(db.prepare(`SELECT COUNT(*) AS c FROM p_shop_orders WHERE journey_at IS NOT NULL AND journey_ready = 0`).get().c, 12);
+});
+
+await check('review 13: a not-ready journey is asked again after 6 hours, not before', async () => {
+  const { db, env: e } = await tickEnv();
+  webOrder(db, 320, '2026-11-28T10:00:00-06:00');
+  let calls = 0;
+  const F = async (url, init) => { calls++; return byId(() => ({ ...summary([visit('2026-11-28T15:00:00Z')]), ready: false }))(url, init); };
+  const at = h => () => Date.parse('2026-12-01T12:00:00Z') + h * 3600e3;
+  await shopJourneyTick(e, { tokenFor: async () => 'tok', F, now: at(0), wait: noWait });
+  assert.equal(calls, 1); assert.equal(db.prepare(`SELECT journey_ready FROM p_shop_orders WHERE order_id = '320'`).get().journey_ready, 0);
+  await shopJourneyTick(e, { tokenFor: async () => 'tok', F, now: at(5), wait: noWait });
+  assert.equal(calls, 1, 'not again within 6 hours');
+  await shopJourneyTick(e, { tokenFor: async () => 'tok', F, now: at(7), wait: noWait });
+  assert.equal(calls, 2, 'asked again after 6 hours');
+});
+
+await check('review 7: orders under 3 days old are read first, newest first, then the backlog oldest first; 12 calls an hour by default', async () => {
+  const { db, env: e } = await tickEnv();
+  for (let i = 0; i < 15; i++) webOrder(db, 400 + i, `2026-11-${String(1 + i).padStart(2, '0')}T10:00:00-06:00`);
+  webOrder(db, 500, '2026-11-29T10:00:00-06:00'); webOrder(db, 501, '2026-11-30T10:00:00-06:00');
+  const asked = [];
+  const F = async (url, init) => { asked.push(JSON.parse(init.body).variables.ids.map(x => x.split('/').pop())); return byId(() => summary([]))(url, init); };
+  const r = await shopJourneyTick(e, { tokenFor: async () => 'tok', F, now: () => Date.parse('2026-12-01T12:00:00Z'), wait: noWait, limit: 1 });
+  assert.equal(r.calls, 1);
+  assert.deepEqual(asked[0].slice(0, 3), ['501', '500', '400']);
+  assert.equal(JOURNEY_TICK_CALLS, 12);
+});
+
+await check('review 9: the backfill skips a redacted customer\'s orders even when the redact named no orders', async () => {
+  const { db, env: e } = env();
+  await journeyBackfill(e, { shop: SHOP, act_id: ACT }, { token: 'tok', F: backfillShop().F, wait: noWait, from: '2026-10-01', to: '2026-10-02', now: () => Date.parse('2026-12-01T12:00:00Z') });
+  db.prepare(`INSERT INTO lc_redact_queue (shop, kind, customer_id, order_ids) VALUES (?, 'customer', '702', NULL)`).run(SHOP);
+  await journeyBackfill(e, { shop: SHOP, act_id: ACT }, { token: 'tok', F: backfillShop().F, wait: noWait, from: '2026-10-01', to: '2026-10-10', now: () => Date.parse('2026-12-01T12:00:00Z') });
+  assert.equal(db.prepare(`SELECT COUNT(*) AS c FROM p_shop_orders WHERE order_id = '2'`).get().c, 0, 'customer 702 not written back');
+  assert.equal(db.prepare(`SELECT COUNT(*) AS c FROM lc_journey WHERE order_id = '2'`).get().c, 0);
+  assert.equal(db.prepare(`SELECT COUNT(*) AS c FROM p_shop_orders WHERE order_id = '1'`).get().c, 1);
+});
+
+await check('review 15: the data request export carries each order\'s journey rows too', async () => {
+  const { db, env: e } = env();
+  await journeyBackfill(e, { shop: SHOP, act_id: ACT }, { token: 'tok', F: backfillShop().F, wait: noWait, from: '2026-10-01', to: '2026-10-10', now: () => Date.parse('2026-12-01T12:00:00Z') });
+  await dataRequest(e, SHOP, { customer: { id: 702 }, orders_requested: [], data_request: { id: 9 } });
+  const ex = JSON.parse(db.prepare(`SELECT export_json FROM p_shop_data_requests ORDER BY id DESC`).get().export_json);
+  const o = ex.orders.find(x => x.order_id === '2');
+  assert.equal(o.journey.length, 1); assert.equal(o.journey[0].utm_source, 'facebook');
+  assert.match(ex.visitor_data, /as journey/);
+});
+
+await check('review R2-2: a join batch that lands between the first join-row delete and the order delete is cleared too', async () => {
+  const { db, env: e } = env();
+  await journeyBackfill(e, { shop: SHOP, act_id: ACT }, { token: 'tok', F: backfillShop().F, wait: noWait, from: '2026-10-01', to: '2026-10-10', now: () => Date.parse('2026-12-01T12:00:00Z') });
+  /* the race: right before redact deletes the order rows, a join writes lc_order and lc_touch for order 2 */
+  let raced = false;
+  const DB = { ...e.DB, prepare(sql) {
+    if (!raced && /^DELETE FROM p_shop_orders/.test(sql)) {
+      raced = true;
+      db.exec(`INSERT INTO lc_order (shop, order_id, act_id, day, created_ms, vid) VALUES ('${SHOP}', '2', '${ACT}', '2026-10-06', 1, 'vrace')`);
+      db.exec(`INSERT INTO lc_touch (shop, order_id, seq, act_id, at_ms, via) VALUES ('${SHOP}', '2', 1, '${ACT}', 1, 'pixel')`);
+    }
+    return e.DB.prepare(sql);
+  } };
+  await redactCustomer({ DB }, SHOP, { customer: { id: 702 }, orders_to_redact: [] });
+  assert.ok(raced);
+  assert.equal(db.prepare(`SELECT COUNT(*) AS c FROM lc_order WHERE order_id = '2'`).get().c, 0);
+  assert.equal(db.prepare(`SELECT COUNT(*) AS c FROM lc_touch WHERE order_id = '2'`).get().c, 0);
 });
 
 console.log(`\n${n}/${total} passed`);

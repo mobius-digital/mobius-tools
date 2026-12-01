@@ -30,7 +30,10 @@
  *
  * Runs (worker.js scheduled): every 15 minutes, web orders created or updated in the last 3 days that are new, changed
  * since their join (received_at, journey_at), or under 6 hours old (their events may still be arriving); daily at
- * 11:15 UTC, the last 35 days, the longest-joined first (journeys turn ready late). Both are capped per run.
+ * 11:15 UTC, the last 35 days plus any never-joined order of any age (the journey backfill), never-joined first, then
+ * the longest-joined. Reads go per chunk of 40 orders (loadVisitors) and every run has one D1 query budget
+ * (RUN_QUERY_BUDGET, under D1's 1,000 per invocation) and an order cap; each run starts at another shop. A failed read
+ * skips its chunk; every write is guarded by the order row still being there; the daily run sweeps orphan rows.
  */
 import { classify, platformOf } from './tags.js';
 import { ensureTrack, localDay } from './store.js';
@@ -140,116 +143,216 @@ export function touchFromLanding(o) {
 const samePlatform = (a, b) => (a.platform || null) === (b.platform || null);
 /**
  * Sessions (sources 1 to 4), journey moments and the landing -> the order's touches, oldest first, seq from 1.
- * Journey moments within 5 minutes of a session on the same platform go; the landing goes when the latest other touch
- * is the same visit (same platform, within 24 hours of the order), filling that touch's ad id when it had none.
- * At most MAX_TOUCHES, the latest kept. Pure.
+ * Journey moments within 5 minutes of a session on the same platform go.
+ * THE LANDING (review 5): it has no time of its own and comes from the same Shopify tracking as the journey, so it is
+ * a touch of its own only when no other source gave one on its platform. When a touch on its platform exists, the
+ * latest such touch is the same visit and the landing only fills its ad id (when it had none). With pixel sessions the
+ * landing is never added (the pixel saw every visit). With no touch at all, it is the only touch.
+ * At most MAX_TOUCHES, the latest kept. Pure. (orderMs is kept in the signature for callers; LANDING_SAME_MS is no
+ * longer used here.)
  */
-export function mergeTouches({ sessions = [], journey = [], landing = null, orderMs: oms = Infinity } = {}) {
+export function mergeTouches({ sessions = [], journey = [], landing = null, orderMs: oms = Infinity } = {}) { // eslint-disable-line no-unused-vars
   const list = [...sessions];
   for (const j of journey) {
     if (sessions.some(s => samePlatform(s, j) && Math.abs(s.at_ms - j.at_ms) <= SAME_VISIT_MS)) continue;
     list.push(j);
   }
   if (landing) {
-    const last = list.reduce((m, t) => (!m || t.at_ms > m.at_ms ? t : m), null);
-    if (last && samePlatform(last, landing) && oms - last.at_ms <= LANDING_SAME_MS) {
-      if (!last.ad_id && landing.ad_id) Object.assign(last, { ad_id: landing.ad_id, adset_id: last.adset_id || landing.adset_id,
-        campaign_id: last.campaign_id || landing.campaign_id, click_id_type: last.click_id_type || landing.click_id_type, channel: 'paid' });
-    } else list.push(landing);
+    const same = list.filter(t => samePlatform(t, landing)).reduce((m, t) => (!m || t.at_ms > m.at_ms ? t : m), null);
+    if (same) {
+      if (!same.ad_id && landing.ad_id) Object.assign(same, { ad_id: landing.ad_id, adset_id: same.adset_id || landing.adset_id,
+        campaign_id: same.campaign_id || landing.campaign_id, click_id_type: same.click_id_type || landing.click_id_type, channel: 'paid' });
+    /* review R2-4: only sessions the pixel saw for the BUYING visitor rule the landing out; sessions found through the
+       same person on another device did not see this visit */
+    } else if (!sessions.some(s => s.via !== 'person')) list.push(landing);
   }
   list.sort((a, b) => a.at_ms - b.at_ms || rank(a.via) - rank(b.via) || String(a.sid || '').localeCompare(String(b.sid || '')));
   return list.slice(-MAX_TOUCHES).map((t, i) => ({ ...t, seq: i + 1 }));
 }
 
-/** A name -> an ad id, only when exactly one ad of these ad accounts has it. cache: Map kept for one run. */
+/* ---------- D1 reads: per chunk of orders, counted (review 2) ----------
+ * D1 allows 1,000 queries per Worker invocation (a batch() counts as one) and 100 bound values per statement. The join
+ * reads per CHUNK of orders, not per order: one lc_event query, one lc_id_link query for the buying visitors' keys, one
+ * per key type for the other visitors of the same person, one lc_session query, one lc_journey query, one ads query
+ * for names, then one write batch: about 8 queries for 40 orders (more only when an IN list passes IN_MAX values).
+ * ctx.q counts every query; a run stops starting chunks when the next one could pass ctx.budget. */
+export const CHUNK = 40;            // shop + 40 order ids + 40 checkout tokens = 81 bound values
+export const IN_MAX = 90;           // values per IN list, under D1's 100 bound values with the other binds
+export const MAX_VIDS = 90;         // visitors per order (review 6): the buying ones first, then the same browser, then the person
+export const RUN_QUERY_BUDGET = 600; // queries one cron run may spend on the join; cronTick's own come first
+export const CHUNK_QUERY_EST = 12;   // a chunk is started only with this many left
+export const RETRY_MAX_TRIES = 5;    // review R2-3: an order that failed this often on its own waits for the daily run
+export const MAX_FAILED_CHUNKS = 3;  // failed chunks in one run that stop the shop
+export const RETRY_KEEP_DAYS = 14;   // lc_join_retry rows older than this go at the daily sweep
+const count = (ctx, p) => { if (ctx) ctx.q = (ctx.q || 0) + 1; return p; };
+/* PX and DB reads that MUST work throw (review 6: a failed read used to look like "no pixel data" and replaced good
+   touches with landing-only ones). The order is then skipped, not rewritten. */
+const rowsOf = p => p.then(r => (r && r.results) || []);
+const all = (p) => p.then(r => r.results || [], () => []);   // best-effort reads only (settings, connections)
+const slices = (arr, n = IN_MAX) => { const out = []; for (let i = 0; i < arr.length; i += n) out.push(arr.slice(i, i + n)); return out; };
+
+/**
+ * Names -> { ad_id, adset_id, campaign_id } when exactly one ad of these ad accounts has the name, else null. One query
+ * per slice of names. cache: Map name -> answer, kept for one run.
+ */
+export async function adsByName(env, actIds, names, cache = new Map(), ctx = null) {
+  const want = [...new Set(names.filter(n => n && !cache.has(n)))];
+  if (!actIds?.length) { for (const n of want) cache.set(n, null); return cache; }
+  const per = Math.max(10, 95 - actIds.length);
+  for (const part of slices(want, per)) {
+    const aph = actIds.map((_, i) => `?${i + 1}`).join(',');
+    const nph = part.map((_, i) => `?${i + 1 + actIds.length}`).join(',');
+    const rows = await rowsOf(count(ctx, env.DB.prepare(`SELECT DISTINCT name, ad_id, adset_id, campaign_id FROM ads WHERE act_id IN (${aph}) AND name IN (${nph})`)
+      .bind(...actIds, ...part).all())).catch(() => []);
+    const by = new Map();
+    for (const r of rows) { const k = String(r.name); if (!by.has(k)) by.set(k, new Map()); by.get(k).set(String(r.ad_id), r); }
+    for (const n of part) {
+      const m = by.get(n);
+      const one = m && m.size === 1 ? [...m.values()][0] : null;
+      cache.set(n, one ? { ad_id: String(one.ad_id), adset_id: one.adset_id ? String(one.adset_id) : null, campaign_id: one.campaign_id ? String(one.campaign_id) : null } : null);
+    }
+  }
+  return cache;
+}
+/** A name -> an ad id, only when exactly one ad of these ad accounts has it (adsByName for one name). */
 export async function resolveAdByName(env, actIds, name, cache = new Map()) {
   if (!name || !actIds?.length) return null;
-  const key = actIds.join(',') + '\u0000' + name;
-  if (cache.has(key)) return cache.get(key);
-  const ph = actIds.map((_, i) => `?${i + 2}`).join(',');
-  const { results } = await env.DB.prepare(`SELECT DISTINCT ad_id FROM ads WHERE name = ?1 AND act_id IN (${ph}) LIMIT 2`).bind(name, ...actIds).all()
-    .catch(() => ({ results: [] }));
-  const id = results.length === 1 ? String(results[0].ad_id) : null;
-  cache.set(key, id);
-  return id;
+  await adsByName(env, actIds, [name], cache);
+  return cache.get(name)?.ad_id || null;
 }
 
 const orderMs = o => (Number.isFinite(+o.created_ms) && o.created_ms != null ? +o.created_ms : Date.parse(o.created_at || '') || 0);
 const dayOfOrder = (o, tz) => (/^\d{4}-\d{2}-\d{2}/.test(String(o.created_at || '')) ? String(o.created_at).slice(0, 10) : localDay(orderMs(o), tz));
 const ph = (n, from = 2) => Array.from({ length: n }, (_, i) => `?${i + from}`).join(',');
-const all = (p) => p.then(r => r.results || [], () => []);
 
-/** The visitor side of one order: { own: Map vid -> via, cross: Set vid, same: Set vid (same browser), joinVia }. */
-export async function visitorsOf(env, shop, o, { emailMatch = false } = {}) {
-  const own = new Map();
-  const add = (vid, via) => { if (vid && (!own.has(vid) || rank(via) < rank(own.get(vid)))) own.set(vid, via); };
-  const ev = await all(env.PX.prepare(
-    `SELECT vid, name, order_id, checkout_token FROM lc_event WHERE shop = ?1 AND ((name = 'checkout_completed' AND order_id = ?2)${o.checkout_token ? ' OR checkout_token = ?3' : ''})`,
-  ).bind(shop, String(o.order_id), ...(o.checkout_token ? [o.checkout_token] : [])).all());
-  for (const e of ev) add(e.vid, e.name === 'checkout_completed' && String(e.order_id) === String(o.order_id) ? 'pixel' : 'checkout_token');
-  if (o.lc_vid) add(o.lc_vid, 'cart_attr');
+/**
+ * The visitor side of a chunk of orders (at most CHUNK), read with a handful of PX queries. Throws when PX fails.
+ * -> Map order_id -> { own: Map vid -> via, same: Set, cross: Set, joinVia, vid, vids: [...] (capped), sessions: [...] }
+ */
+export async function loadVisitors(env, shop, orders, { emailMatch = false, ctx = null } = {}) {
+  const ids = orders.map(o => String(o.order_id));
+  const tokens = [...new Set(orders.map(o => o.checkout_token).filter(Boolean))];
+  const out = new Map(ids.map(id => [id, { own: new Map(), same: new Set(), cross: new Set(), joinVia: null, vid: null, vids: [], sessions: [] }]));
+  if (!orders.length) return out;
+  const ev = await rowsOf(count(ctx, env.PX.prepare(
+    `SELECT vid, name, order_id, checkout_token FROM lc_event WHERE shop = ?1 AND ((name = 'checkout_completed' AND order_id IN (${ph(ids.length)}))${tokens.length ? ` OR checkout_token IN (${ph(tokens.length, ids.length + 2)})` : ''})`,
+  ).bind(shop, ...ids, ...tokens).all()));
+  const byToken = new Map();
+  for (const o of orders) if (o.checkout_token) (byToken.get(o.checkout_token) || byToken.set(o.checkout_token, []).get(o.checkout_token)).push(String(o.order_id));
+  const add = (w, vid, via) => { if (vid && (!w.own.has(vid) || rank(via) < rank(w.own.get(vid)))) w.own.set(vid, via); };
+  for (const e of ev) {
+    if (e.name === 'checkout_completed' && out.has(String(e.order_id))) add(out.get(String(e.order_id)), e.vid, 'pixel');
+    for (const id of byToken.get(e.checkout_token) || []) add(out.get(id), e.vid, 'checkout_token');
+  }
+  for (const o of orders) if (o.lc_vid) add(out.get(String(o.order_id)), o.lc_vid, 'cart_attr');
   /* The same person: customer ids (the order's, and any the buying vids carried), email hashes with the flag only. */
   const types = emailMatch ? ['client_id', 'customer_id', 'email_h'] : ['client_id', 'customer_id'];
-  const keys = { client_id: new Set(), customer_id: new Set(), email_h: new Set() };
-  if (o.customer_id) keys.customer_id.add(String(o.customer_id));
-  if (own.size) {
-    const v = [...own.keys()];
-    for (const r of await all(env.PX.prepare(`SELECT key_type, key_value FROM lc_id_link WHERE shop = ?1 AND vid IN (${ph(v.length)}) AND key_type IN (${types.map(t => `'${t}'`).join(',')})`).bind(shop, ...v).all())) {
-      keys[r.key_type]?.add(String(r.key_value));
+  const ownAll = [...new Set([...out.values()].flatMap(w => [...w.own.keys()]))];
+  const linksOf = new Map();   // vid -> [{ key_type, key_value }]
+  for (const part of slices(ownAll)) {
+    for (const r of await rowsOf(count(ctx, env.PX.prepare(`SELECT vid, key_type, key_value FROM lc_id_link WHERE shop = ?1 AND vid IN (${ph(part.length)}) AND key_type IN (${types.map(t => `'${t}'`).join(',')})`).bind(shop, ...part).all()))) {
+      (linksOf.get(r.vid) || linksOf.set(r.vid, []).get(r.vid)).push(r);
     }
   }
-  const same = new Set(), cross = new Set();
+  const keysOf = new Map();    // order id -> { type: Set values }
+  const wanted = Object.fromEntries(types.map(t => [t, new Set()]));
+  for (const o of orders) {
+    const w = out.get(String(o.order_id));
+    const k = Object.fromEntries(types.map(t => [t, new Set()]));
+    if (o.customer_id) k.customer_id.add(String(o.customer_id));
+    for (const v of w.own.keys()) for (const l of linksOf.get(v) || []) k[l.key_type]?.add(String(l.key_value));
+    keysOf.set(String(o.order_id), k);
+    for (const t of types) for (const v of k[t]) wanted[t].add(v);
+  }
+  const vidsBy = Object.fromEntries(types.map(t => [t, new Map()]));   // type -> value -> Set vid
   for (const t of types) {
-    const vals = [...keys[t]];
-    if (!vals.length) continue;
-    for (const r of await all(env.PX.prepare(`SELECT DISTINCT vid FROM lc_id_link WHERE shop = ?1 AND key_type = '${t}' AND key_value IN (${ph(vals.length)})`).bind(shop, ...vals).all())) {
-      if (own.has(r.vid)) continue;
-      if (t === 'client_id') same.add(r.vid); else cross.add(r.vid);
+    for (const part of slices([...wanted[t]])) {
+      for (const r of await rowsOf(count(ctx, env.PX.prepare(`SELECT DISTINCT vid, key_value FROM lc_id_link WHERE shop = ?1 AND key_type = '${t}' AND key_value IN (${ph(part.length)})`).bind(shop, ...part).all()))) {
+        const m = vidsBy[t]; const kv = String(r.key_value);
+        (m.get(kv) || m.set(kv, new Set()).get(kv)).add(r.vid);
+      }
     }
   }
-  for (const v of same) cross.delete(v);
-  const best = [...own.values()].sort((a, b) => rank(a) - rank(b))[0] || (cross.size ? 'person' : null);
-  /* the buying vid: the strongest source's vid */
-  const vid = [...own.entries()].sort((a, b) => rank(a[1]) - rank(b[1]))[0]?.[0] || null;
-  return { own, same, cross, joinVia: best, vid };
+  for (const o of orders) {
+    const id = String(o.order_id), w = out.get(id), k = keysOf.get(id);
+    for (const t of types) for (const val of k[t]) for (const v of vidsBy[t].get(val) || []) {
+      if (w.own.has(v)) continue;
+      if (t === 'client_id') w.same.add(v); else w.cross.add(v);
+    }
+    for (const v of w.same) w.cross.delete(v);
+    w.joinVia = [...w.own.values()].sort((a, b) => rank(a) - rank(b))[0] || (w.cross.size ? 'person' : null);
+    w.vid = [...w.own.entries()].sort((a, b) => rank(a[1]) - rank(b[1]))[0]?.[0] || null;
+    w.vids = [...w.own.keys(), ...w.same, ...w.cross].slice(0, MAX_VIDS);
+  }
+  /* Sessions of every visitor of the chunk in one pass (per IN_MAX visitors), then each order keeps its own window. */
+  const allVids = [...new Set([...out.values()].flatMap(w => w.vids))];
+  if (allVids.length) {
+    const times = orders.map(orderMs);
+    const lo = Math.min(...times) - LOOKBACK_MS, hi = Math.max(...times) + 60e3;
+    const byVid = new Map();
+    for (const part of slices(allVids, IN_MAX)) {
+      for (const s of await rowsOf(count(ctx, env.PX.prepare(
+        `SELECT sid, vid, start_ms, channel, platform, campaign_id, adset_id, ad_id, click_id_type, utm_source, utm_medium, utm_campaign, utm_content, utm_term, landing_path
+           FROM lc_session WHERE shop = ?1 AND vid IN (${ph(part.length, 4)}) AND start_ms <= ?2 AND start_ms >= ?3`,
+      ).bind(shop, hi, lo, ...part).all()))) (byVid.get(s.vid) || byVid.set(s.vid, []).get(s.vid)).push(s);
+    }
+    for (const o of orders) {
+      const w = out.get(String(o.order_id)), oms = orderMs(o);
+      w.sessions = w.vids.flatMap(v => byVid.get(v) || []).filter(s => s.start_ms <= oms + 60e3 && s.start_ms >= oms - LOOKBACK_MS)
+        .sort((a, b) => b.start_ms - a.start_ms).slice(0, 200);
+    }
+  }
+  return out;
+}
+
+/** The visitor side of one order (loadVisitors for one). -> { own, same, cross, joinVia, vid }. */
+export async function visitorsOf(env, shop, o, { emailMatch = false } = {}) {
+  return (await loadVisitors(env, shop, [o], { emailMatch })).get(String(o.order_id));
 }
 
 const TCOLS = ['shop', 'order_id', 'seq', 'act_id', 'at_ms', 'via', 'kind', 'channel', 'platform', 'campaign_id', 'adset_id', 'ad_id', 'click_id_type',
   ...UTM, 'landing_path', 'sid', 'cross_device'];
 const OCOLS = ['shop', 'order_id', 'act_id', 'day', 'created_ms', 'total', 'web', 'new_customer', 'vid', 'join_via', 'touches', 'paid_touches', 'cross_device'];
+/* Review 10: every write is guarded by the order row still being there, inside the same batch, so a join that read
+   an order before customers/redact deleted it cannot write its rows back after. (shop is ?1, order_id ?2.) */
+const STILL_THERE = `WHERE EXISTS (SELECT 1 FROM p_shop_orders WHERE shop = ?1 AND order_id = ?2)`;
 
-/** Join one order: read, merge, and the statements that rewrite it. -> { stmts, order: lc_order row, touches }. */
+/**
+ * Join one order: merge, and the statements that rewrite it. -> { stmts, order: lc_order row, touches }.
+ * ctx.who (Map from loadVisitors) and ctx.names (Map from adsByName) are read when the chunk loaded them; otherwise this
+ * order is read on its own.
+ */
 export async function joinOne(env, o, ctx) {
   const shop = o.shop, oms = orderMs(o);
-  const who = await visitorsOf(env, shop, o, { emailMatch: ctx.emailMatch });
-  const vids = [...who.own.keys(), ...who.same, ...who.cross];
+  const who = ctx.who?.get(String(o.order_id)) || await visitorsOf(env, shop, o, { emailMatch: ctx.emailMatch });
+  if (!who.vids) who.vids = [...who.own.keys(), ...who.same, ...who.cross].slice(0, MAX_VIDS);
   const primaryVia = who.own.size ? [...who.own.values()].sort((a, b) => rank(a) - rank(b))[0] : 'person';
   const viaOf = v => who.own.get(v) || (who.same.has(v) ? primaryVia : 'person');
-  const sessions = vids.length ? touchesFromSessions(await all(env.PX.prepare(
-    `SELECT sid, vid, start_ms, channel, platform, campaign_id, adset_id, ad_id, click_id_type, utm_source, utm_medium, utm_campaign, utm_content, utm_term, landing_path
-       FROM lc_session WHERE shop = ?1 AND vid IN (${ph(vids.length, 4)}) AND start_ms <= ?2 AND start_ms >= ?3 ORDER BY start_ms DESC LIMIT 200`,
-  ).bind(shop, oms + 60e3, oms - LOOKBACK_MS, ...vids).all()), viaOf, v => who.cross.has(v)) : [];
+  const sessions = touchesFromSessions(who.sessions || [], viaOf, v => who.cross.has(v));
   const journey = touchesFromJourney(ctx.journeys.get(String(o.order_id)) || []);
   for (const t of journey) {
     if (!t.ad_id && t.platform === 'meta' && t.utm_content && !digits(t.utm_content)) {
-      const id = await resolveAdByName(env, ctx.actIds, t.utm_content, ctx.names);
-      if (id) Object.assign(t, { ad_id: id, channel: 'paid' });
+      if (!ctx.names.has(t.utm_content)) await adsByName(env, ctx.actIds, [t.utm_content], ctx.names, ctx);
+      const a = ctx.names.get(t.utm_content);
+      if (a) Object.assign(t, { ad_id: a.ad_id, adset_id: t.adset_id || a.adset_id, campaign_id: t.campaign_id || a.campaign_id, channel: 'paid' });
     }
   }
   const landing = touchFromLanding(o);
   const touches = mergeTouches({ sessions, journey, landing, orderMs: oms });
   const vias = new Set(touches.map(t => t.via));
   const joinVia = who.joinVia || (vias.has('shopify_journey') ? 'shopify_journey' : vias.has('landing_site') ? 'landing_site' : 'none');
+  /* Review 11: shopify.dev does not say whether customerOrderIndex starts at 0 or 1. Read as order_index <= 1 = the
+     customer's first order until one known first order is checked (before PR 4 reads new_customer). */
   const idx = o.order_index == null ? null : +o.order_index;
   const order = { shop, order_id: String(o.order_id), act_id: o.act_id ?? ctx.actId ?? null, day: dayOfOrder(o, ctx.tz), created_ms: oms,
-    total: o.total ?? null, web: 1, new_customer: idx === 1 ? 1 : idx > 1 ? 0 : null, vid: who.vid, join_via: joinVia,
+    total: o.total ?? null, web: 1, new_customer: idx == null || !Number.isFinite(idx) ? null : idx <= 1 ? 1 : 0, vid: who.vid, join_via: joinVia,
     touches: touches.length, paid_touches: touches.filter(t => t.channel === 'paid').length, cross_device: touches.some(t => t.cross_device) ? 1 : 0 };
   const stmts = [env.DB.prepare(`DELETE FROM lc_touch WHERE shop = ?1 AND order_id = ?2`).bind(shop, order.order_id)];
   for (const t of touches) {
     const row = { ...t, shop, order_id: order.order_id, act_id: order.act_id };
-    stmts.push(env.DB.prepare(`INSERT INTO lc_touch (${TCOLS.join(', ')}) VALUES (${TCOLS.map((_, i) => `?${i + 1}`).join(', ')})`).bind(...TCOLS.map(c => row[c] ?? null)));
+    stmts.push(env.DB.prepare(`INSERT INTO lc_touch (${TCOLS.join(', ')}) SELECT ${TCOLS.map((_, i) => `?${i + 1}`).join(', ')} ${STILL_THERE}`).bind(...TCOLS.map(c => row[c] ?? null)));
   }
-  stmts.push(env.DB.prepare(`INSERT INTO lc_order (${OCOLS.join(', ')}, joined_at) VALUES (${OCOLS.map((_, i) => `?${i + 1}`).join(', ')}, datetime('now'))
+  stmts.push(env.DB.prepare(`INSERT INTO lc_order (${OCOLS.join(', ')}, joined_at) SELECT ${OCOLS.map((_, i) => `?${i + 1}`).join(', ')}, datetime('now') ${STILL_THERE}
     ON CONFLICT(shop, order_id) DO UPDATE SET ${OCOLS.slice(2).map(c => `${c} = excluded.${c}`).join(', ')}, joined_at = datetime('now')`)
     .bind(...OCOLS.map(c => order[c] ?? null)));
   return { stmts, order, touches };
@@ -259,60 +362,120 @@ const ORDER_COLS = `o.shop, o.order_id, o.act_id, o.created_at, o.created_ms, o.
   o.landing_path, o.referring_site, o.utm_source, o.utm_medium, o.utm_campaign, o.utm_content, o.utm_term, o.tw_adid, o.lc_src, o.lc_adid,
   o.lc_asid, o.lc_cid, o.fbclid, o.gclid, o.gbraid, o.wbraid, o.ttclid, o.msclkid`;
 
-/** The orders of one shop to join in this run. mode 'recent' (15 minutes) or 'daily'. */
-export async function candidates(env, shop, { mode = 'recent', now = Date.now(), limit = RECENT_LIMIT } = {}) {
+/**
+ * The orders of one shop to join in this run. mode 'recent' (15 minutes) or 'daily'. Never-joined orders come first in
+ * both (review 12).
+ * daily (review 1): the last 35 days as before, PLUS any web order of any age that was never joined or whose journey
+ * arrived after its join (the journey backfill fills October and November; those orders join here).
+ */
+export async function candidates(env, shop, { mode = 'recent', now = Date.now(), limit = RECENT_LIMIT, ctx = null } = {}) {
   const daily = mode === 'daily';
   const sinceDay = new Date(now - (daily ? DAILY_DAYS : RECENT_DAYS) * 864e5 - 864e5).toISOString().slice(0, 10);
   const sinceMs = now - RECENT_DAYS * 864e5;
   const fresh = stampOf(now - 6 * 3600e3), stale = stampOf(now - 20 * 3600e3);
   const where = daily
-    ? `substr(o.created_at, 1, 10) >= ?2 AND (l.order_id IS NULL OR l.joined_at < ?3 OR l.joined_at < COALESCE(o.journey_at, '') OR l.joined_at < o.received_at)`
+    ? `(l.order_id IS NULL OR l.joined_at < COALESCE(o.journey_at, '')
+         OR (substr(o.created_at, 1, 10) >= ?2 AND (l.joined_at < ?3 OR l.joined_at < o.received_at)))`
     : `(substr(o.created_at, 1, 10) >= ?2 OR COALESCE(o.updated_ms, 0) >= ?4) AND (l.order_id IS NULL OR l.joined_at < o.received_at
          OR l.joined_at < COALESCE(o.journey_at, '') OR o.received_at >= ?3 OR COALESCE(o.created_ms, 0) >= ?5)`;
   const binds = daily ? [shop, sinceDay, stale] : [shop, sinceDay, fresh, sinceMs, now - 6 * 3600e3];
-  return all(env.DB.prepare(`SELECT ${ORDER_COLS} FROM p_shop_orders o LEFT JOIN lc_order l ON l.shop = o.shop AND l.order_id = o.order_id
+  return rowsOf(count(ctx, env.DB.prepare(`SELECT ${ORDER_COLS} FROM p_shop_orders o LEFT JOIN lc_order l ON l.shop = o.shop AND l.order_id = o.order_id
      WHERE o.shop = ?1 AND o.source_name = 'web' AND o.test = 0 AND ${where}
-     ORDER BY ${daily ? "COALESCE(l.joined_at, '') ASC, o.created_at ASC" : 'o.created_at DESC'} LIMIT ${Math.max(1, Math.floor(limit))}`).bind(...binds).all());
+     ORDER BY CASE WHEN l.order_id IS NULL THEN 0 ELSE 1 END, ${daily ? "COALESCE(l.joined_at, '') ASC, o.created_at ASC" : 'o.created_at DESC'} LIMIT ${Math.max(1, Math.floor(limit))}`).bind(...binds).all()));
 }
 
-/** Join these orders of one shop (or the run's candidates). -> { orders, touches }. Batches of 20 orders per DB.batch. */
-export async function joinOrders(env, { shop, mode = 'recent', now = Date.now(), limit, orders: given } = {}) {
+/**
+ * Join these orders of one shop (or the run's candidates), CHUNK orders per read pass and per DB.batch.
+ * ctx (optional, shared across shops by joinTick): { q: queries so far, budget }. -> { shop, orders, touches, queries,
+ * deferred?, error?, failed? }. A chunk whose reads or write fail is skipped (not rewritten), its orders are noted
+ * for a one-by-one retry, and the run goes on (review R2-3).
+ */
+export async function joinOrders(env, { shop, mode = 'recent', now = Date.now(), limit, orders: given, ctx: run = { q: 0, budget: RUN_QUERY_BUDGET } } = {}) {
   await ensureTrack(env);
   await ensureAttr(env);
-  const list = given || await candidates(env, shop, { mode, now, limit: limit ?? (mode === 'daily' ? DAILY_LIMIT : RECENT_LIMIT) });
-  if (!list.length) return { shop, orders: 0, touches: 0 };
-  const lc = await env.DB.prepare(`SELECT act_id, tz, email_match FROM p_lc_shop WHERE shop = ?1`).bind(shop).first().catch(() => null);
+  const q0 = run.q || 0;
+  const list = given || await candidates(env, shop, { mode, now, limit: limit ?? (mode === 'daily' ? DAILY_LIMIT : RECENT_LIMIT), ctx: run });
+  if (!list.length) return { shop, orders: 0, touches: 0, queries: (run.q || 0) - q0 };
+  const lc = await count(run, env.DB.prepare(`SELECT act_id, tz, email_match FROM p_lc_shop WHERE shop = ?1`).bind(shop).first()).catch(() => null);
   const actId = lc?.act_id || list.find(o => o.act_id)?.act_id || null;
-  const actIds = actId ? (await all(env.DB.prepare(`SELECT external_id FROM connections WHERE brand_id = ?1 AND kind = 'meta'`).bind(actId).all())).map(r => String(r.external_id)) : [];
-  const journeys = new Map();
-  for (let i = 0; i < list.length; i += 50) {
-    const ids = list.slice(i, i + 50).map(o => String(o.order_id));
-    for (const j of await all(env.DB.prepare(`SELECT * FROM lc_journey WHERE shop = ?1 AND order_id IN (${ph(ids.length)}) ORDER BY order_id, seq`).bind(shop, ...ids).all())) {
-      (journeys.get(String(j.order_id)) || journeys.set(String(j.order_id), []).get(String(j.order_id))).push(j);
+  const actIds = actId ? (await all(count(run, env.DB.prepare(`SELECT external_id FROM connections WHERE brand_id = ?1 AND kind = 'meta'`).bind(actId).all()))).map(r => String(r.external_id)) : [];
+  const ctx = { emailMatch: !!lc?.email_match, tz: lc?.tz || null, actId, actIds, journeys: new Map(), names: new Map(), who: null };
+  let touches = 0, n = 0, failedChunks = 0, tried = 0;
+  const out = { shop };
+  /* Review R2-3: a chunk that fails no longer stops the shop. Its orders are noted in lc_join_retry (PX) and the run
+     goes on to the next chunk; on later runs each noted order is tried on its own, after the chunks, so one bad order
+     cannot hold 39 others back. An order that failed RETRY_MAX_TRIES times on its own is tried by the daily run only.
+     Three failed chunks in one run stop the shop (a PX outage should not spend the whole budget). */
+  const retryRows = await rowsOf(count(run, env.PX.prepare(`SELECT order_id, tries FROM lc_join_retry WHERE shop = ?1`).bind(shop).all())).catch(() => []);
+  const retry = new Map(retryRows.map(r => [String(r.order_id), Number(r.tries) || 0]));
+  const singles = list.filter(o => retry.has(String(o.order_id)) && (mode === 'daily' || retry.get(String(o.order_id)) < RETRY_MAX_TRIES));
+  const chunks = [...slices(list.filter(o => !retry.has(String(o.order_id))), CHUNK), ...singles.map(o => [o])];
+  const noteFailed = (chunk, e) => count(run, env.PX.batch(chunk.map(o => env.PX.prepare(
+    `INSERT INTO lc_join_retry (shop, order_id, tries, error, at_ms) VALUES (?1, ?2, 1, ?3, ?4)
+     ON CONFLICT(shop, order_id) DO UPDATE SET tries = lc_join_retry.tries + 1, error = excluded.error, at_ms = excluded.at_ms`)
+    .bind(shop, String(o.order_id), String(e?.message || e).slice(0, 200), now)))).catch(() => {});
+  for (const chunk of chunks) {
+    if ((run.q || 0) + CHUNK_QUERY_EST > (run.budget ?? RUN_QUERY_BUDGET)) { out.deferred = list.length - tried; break; }
+    tried += chunk.length;
+    const single = chunk.length === 1 && retry.has(String(chunk[0].order_id));
+    try {
+      const ids = chunk.map(o => String(o.order_id));
+      ctx.journeys = new Map();
+      for (const j of await rowsOf(count(run, env.DB.prepare(`SELECT * FROM lc_journey WHERE shop = ?1 AND order_id IN (${ph(ids.length)}) ORDER BY order_id, seq`).bind(shop, ...ids).all()))) {
+        (ctx.journeys.get(String(j.order_id)) || ctx.journeys.set(String(j.order_id), []).get(String(j.order_id))).push(j);
+      }
+      ctx.who = await loadVisitors(env, shop, chunk, { emailMatch: ctx.emailMatch, ctx: run });
+      const names = [];
+      for (const rows of ctx.journeys.values()) for (const t of touchesFromJourney(rows)) if (!t.ad_id && t.platform === 'meta' && t.utm_content && !digits(t.utm_content)) names.push(t.utm_content);
+      if (names.length) await adsByName(env, actIds, names, ctx.names, run);
+      const stmts = [];
+      let t = 0;
+      for (const o of chunk) { const r = await joinOne(env, { ...o, shop }, ctx); stmts.push(...r.stmts); t += r.touches.length; }
+      await count(run, env.DB.batch(stmts));
+      n += chunk.length; touches += t;
+      if (single) await count(run, env.PX.prepare(`DELETE FROM lc_join_retry WHERE shop = ?1 AND order_id = ?2`).bind(shop, String(chunk[0].order_id)).run()).catch(() => {});
+    } catch (e) {
+      console.error('join', shop, e?.message || e);
+      out.error = String(e?.message || e);
+      out.failed = (out.failed || 0) + chunk.length;
+      await noteFailed(chunk, e);
+      if (!single && ++failedChunks >= MAX_FAILED_CHUNKS) break;
     }
   }
-  const ctx = { emailMatch: !!lc?.email_match, tz: lc?.tz || null, actId, actIds, journeys, names: new Map() };
-  let touches = 0, stmts = [], n = 0;
-  for (const o of list) {
-    const r = await joinOne(env, { ...o, shop }, ctx);
-    stmts.push(...r.stmts); touches += r.touches.length; n++;
-    if (n % 20 === 0) { await env.DB.batch(stmts); stmts = []; }
-  }
-  if (stmts.length) await env.DB.batch(stmts);
-  return { shop, orders: n, touches };
+  return { ...out, orders: n, touches, queries: (run.q || 0) - q0 };
 }
 
-/** The cron: every connected store, 'recent' every 15 minutes, 'daily' once a day. One run is capped in orders. */
-export async function joinTick(env, { mode = 'recent', now = Date.now() } = {}) {
-  const shops = await all(env.DB.prepare(`SELECT shop FROM p_shopify WHERE act_id IS NOT NULL ORDER BY shop`).all());
+/** Rows of the join tables whose order is gone (a redact that raced a join, or an order Shopify deleted). Daily. */
+export async function sweepOrphans(env, shop, run = null) {
+  let n = 0;
+  for (const t of ['lc_touch', 'lc_order', 'lc_journey']) {
+    const r = await count(run, env.DB.prepare(`DELETE FROM ${t} WHERE shop = ?1 AND order_id NOT IN (SELECT order_id FROM p_shop_orders WHERE shop = ?1)`).bind(shop).run()).catch(() => null);
+    n += r?.meta?.changes || 0;
+  }
+  /* retry notes (R2-3) of orders that never joined within RETRY_KEEP_DAYS: the order is gone or always fails */
+  await count(run, env.PX.prepare(`DELETE FROM lc_join_retry WHERE shop = ?1 AND at_ms < ?2`).bind(shop, Date.now() - RETRY_KEEP_DAYS * 864e5).run()).catch(() => null);
+  return n;
+}
+
+/**
+ * The cron: every connected store, 'recent' every 15 minutes, 'daily' once a day. One run shares one query budget
+ * (RUN_QUERY_BUDGET) and an order cap; each run starts at a different shop (review 12), so no shop is always last.
+ */
+export async function joinTick(env, { mode = 'recent', now = Date.now(), budget = RUN_QUERY_BUDGET } = {}) {
+  const run = { q: 0, budget };
+  const shops = await all(count(run, env.DB.prepare(`SELECT shop FROM p_shopify WHERE act_id IS NOT NULL ORDER BY shop`).all()));
+  /* review R2-1: the daily run fires at the same minute every day, so it turns by the day, not by 15 minutes */
+  const start = shops.length ? Math.floor(now / (mode === 'daily' ? 864e5 : 15 * 60e3)) % shops.length : 0;
+  const order = [...shops.slice(start), ...shops.slice(0, start)];
   let left = mode === 'daily' ? DAILY_LIMIT * 2 : RECENT_LIMIT;
   const out = [];
-  for (const { shop } of shops) {
-    if (left <= 0) { out.push({ shop, deferred: 'run cap reached' }); continue; }
+  for (const { shop } of order) {
+    if (left <= 0 || run.q + CHUNK_QUERY_EST > run.budget) { out.push({ shop, deferred: 'run cap reached' }); continue; }
     try {
-      const r = await joinOrders(env, { shop, mode, now, limit: Math.min(left, mode === 'daily' ? DAILY_LIMIT : RECENT_LIMIT) });
+      if (mode === 'daily') { const swept = await sweepOrphans(env, shop, run); if (swept) out.push({ shop, swept }); }
+      const r = await joinOrders(env, { shop, mode, now, limit: Math.min(left, mode === 'daily' ? DAILY_LIMIT : RECENT_LIMIT), ctx: run });
       left -= r.orders;
-      if (r.orders) out.push(r);
+      if (r.orders || r.error || r.deferred) out.push(r);
     } catch (e) {
       console.error('join', shop, e?.message || e);
       out.push({ shop, error: String(e?.message || e) });

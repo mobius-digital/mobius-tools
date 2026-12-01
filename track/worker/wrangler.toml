@@ -61,4 +61,3 @@ dead_letter_queue = "locus-track-dlq"
 # Each join is followed by the lc: attribution models over the same days (src/models.js, own tracking PR 4).
 [triggers]
 crons = ["*/15 * * * *", "15 11 * * *"]
-

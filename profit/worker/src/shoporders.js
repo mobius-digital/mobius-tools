@@ -180,8 +180,13 @@ export const refundAmount = r => num((r?.transactions || [])
   .filter(t => String(t.kind) === 'refund' && String(t.status || 'success') === 'success')
   .reduce((s, t) => s + (Number(t.amount) || 0), 0)) || 0;
 
-/* A checkout or cart token, or a Locus visitor or session id: letters, digits, dash and underscore only. */
+/* A checkout or cart token: letters, digits, dash and underscore only. */
 const token = v => (/^[A-Za-z0-9_-]{6,120}$/.test(String(v ?? '')) ? String(v) : null);
+/* A Locus visitor or session id, the shape the pixel and the embed make (review 15: a cart attribute a shopper can set,
+   so a phone number or any other text is refused): a uuid v4 (core.js newId, crypto.randomUUID), or the embed's
+   fallback Date.now() plus a hex tail with at least one letter. */
+export const LC_ID = /^(?:[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}|\d{13}(?=[0-9a-f]*[a-f])[0-9a-f]{6,20})$/i;
+const lcId = v => (LC_ID.test(String(v ?? '')) ? String(v).toLowerCase() : null);
 /** note_attributes ([{ name, value }]) -> the value of one name, or null. */
 const noteAttr = (o, name) => {
   const a = Array.isArray(o?.note_attributes) ? o.note_attributes.find(x => x && x.name === name) : null;
@@ -204,7 +209,7 @@ export function orderRow(shop, actId, o) {
     /* PR 3: what the join matches on. checkout_token and cart_token are in the REST order payload; the embed's cart
        attributes _lc_vid and _lc_sid arrive as note_attributes. Confirm both on one test order before relying on them. */
     checkout_token: token(o.checkout_token), cart_token: token(o.cart_token),
-    lc_vid: token(noteAttr(o, '_lc_vid')), lc_sid: token(noteAttr(o, '_lc_sid')), created_ms: Number.isFinite(made) ? made : null,
+    lc_vid: lcId(noteAttr(o, '_lc_vid')), lc_sid: lcId(noteAttr(o, '_lc_sid')), created_ms: Number.isFinite(made) ? made : null,
   };
 }
 const COLS = ['shop', 'order_id', 'act_id', 'created_at', 'processed_at', 'updated_at', 'updated_ms', 'cancelled_at',
@@ -282,7 +287,7 @@ export async function redactCustomer(env, shop, body) {
   let orders = 0, refunds = 0, requests = 0;
   /* The order join rows of these orders (lc_touch, lc_order, lc_journey): no person in them, but they hang off the
      order ids, so they go with the orders. */
-  const attr = await deleteAttr(env, shop, ids);
+  let attr = await deleteAttr(env, shop, ids);
   if (cid) refunds += (await env.DB.prepare(`DELETE FROM p_shop_order_refunds WHERE shop = ?1 AND order_id IN (SELECT order_id FROM p_shop_orders WHERE shop = ?1 AND customer_id = ?2)`).bind(shop, cid).run()).meta?.changes || 0;
   for (let i = 0; i < ids.length; i += 50) {
     const part = ids.slice(i, i + 50), ph = part.map((_, j) => `?${j + 2}`).join(',');
@@ -298,6 +303,10 @@ export async function redactCustomer(env, shop, body) {
     requests += (await env.DB.prepare(`DELETE FROM p_shop_data_requests WHERE shop = ?1 AND customer_id IS NULL AND instr(export_json, ?2) > 0`)
       .bind(shop, `"order_id":"${id}"`).run()).meta?.changes || 0;
   }
+  /* Review R2-2: the join rows again, now that the order rows are gone. A join batch that landed between the first
+     pass and the order delete passed its "order still there" guard; this pass takes what it wrote. After this, the
+     guard refuses every later write for these orders. */
+  attr += await deleteAttr(env, shop, ids);
   return { orders, refunds, requests, attr };
 }
 
@@ -335,6 +344,10 @@ export async function dataRequest(env, shop, body) {
     o.touches = (await env.DB.prepare(`SELECT seq, at_ms, via, channel, platform, campaign_id, adset_id, ad_id, click_id_type, utm_source, utm_medium,
         utm_campaign, utm_content, utm_term, landing_path, cross_device FROM lc_touch WHERE shop = ?1 AND order_id = ?2 ORDER BY seq`)
       .bind(shop, o.order_id).all().catch(() => ({ results: [] }))).results;
+    /* Shopify's own record of those visits (lc_journey, shopjourney.js), oldest first (review 15: "every record"). */
+    o.journey = (await env.DB.prepare(`SELECT seq, at_ms, source, source_type, landing_path, referrer_host, utm_source, utm_medium, utm_campaign,
+        utm_content, utm_term FROM lc_journey WHERE shop = ?1 AND order_id = ?2 ORDER BY seq`)
+      .bind(shop, o.order_id).all().catch(() => ({ results: [] }))).results;
   }
   const exp = {
     shop, customer_id: cid, request_id: shopifyId(body?.data_request?.id), orders_requested: asked,
@@ -342,7 +355,7 @@ export async function dataRequest(env, shop, body) {
     /* Web pixel visitor rows (own tracking PR 2) live in the locus-track worker's database, keyed by visitor id. What
        they say about each order (the visits before it and where each came from) is under orders[].touches (PR 3). The
        raw page views stay in that database and are deleted on customers/redact. */
-    visitor_data: 'If the store turned on visit tracking, the app also holds visit records (pages viewed, carts, checkouts, campaign tags) linked to this customer number. The visits before each order, and where each came from, are listed under that order as touches; the page views themselves are available on request.',
+    visitor_data: 'If the store turned on visit tracking, the app also holds visit records (pages viewed, carts, checkouts, campaign tags) linked to this customer number. The visits before each order, and where each came from, are listed under that order as touches, and Shopify\'s own record of those visits as journey; the page views themselves are available on request.',
     orders,
   };
   const r = await env.DB.prepare(`INSERT INTO p_shop_data_requests (shop, customer_id, request_id, export_json, status) VALUES (?1, ?2, ?3, ?4, 'ready')`)
@@ -354,7 +367,6 @@ export async function dataRequest(env, shop, body) {
 export async function redactShopOrders(env, shop) {
   if (!shop) return;
   for (const t of ['p_shop_order_refunds', 'p_shop_orders', 'p_shop_data_requests', 'lc_touch', 'lc_order', 'lc_journey']) {
-
     await env.DB.prepare(`DELETE FROM ${t} WHERE shop = ?1`).bind(shop).run().catch(() => {});
   }
 }
