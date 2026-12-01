@@ -7,7 +7,7 @@ import { ok, done, useFixtures, NL, CK, NOW } from './_fixtures.mjs';
 import { session } from '../session.js';
 import { storeSales, adSpend, storeMer } from '../metrics.js';
 import { windowFor } from '../window.js';
-import { brandRows, standing, changesHref } from '../pages/all-brands/model.js';
+import { brandRows, standing, changesHref, unread } from '../pages/all-brands/model.js';
 import { loadAllBrands } from '../pages/all-brands/reads.js';
 import { clientsModel } from '../pages/clients/reads.js';
 import { sampleClients } from '../pages/clients/sample.js';
@@ -44,6 +44,7 @@ await ok('All brands: worst first (goal standing from metrics.goalStatus)', () =
   assert.equal(standing({ mer: M(1, 2.5), connected: true }).id, 'under');
   assert.equal(standing({ mer: M(2.5, 2.5), connected: true }).id, 'met');
   assert.equal(rows.find(r => r.id === 'b2').waiting, 3);
+  assert.deepEqual(unread(rows), ['Not Connected'], 'a row with a not ok number is named');
 });
 await ok('All brands: rows are the Home reads; the totals strip is metrics.js \'all\' with source and as-of', async () => {
   await useFixtures();

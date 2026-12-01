@@ -45,7 +45,7 @@ function openClient(r, today) {
     h('p', { class: 'ap-lab', style: { marginBottom: '0' } }, 'Open asks'),
     h('div', { class: 'ab-strip' }, h('div', { class: 'ab-fig' }, h('span', { class: 'l' }, 'Waiting for us'), h('span', { class: 'v' }, String(r.us))), h('div', { class: 'ab-fig' }, h('span', { class: 'l' }, 'Waiting for them'), h('span', { class: 'v' }, String(r.client)))),
     h('p', { class: 'ap-lab', style: { marginBottom: '0' } }, 'Waiting on a yes'),
-    h('p', { class: 'ap-where' }, r.waiting == null ? 'Not read just now.' : r.waiting ? r.waiting + (r.waiting === 1 ? ' thing waits' : ' things wait') + ' in Approvals.' : 'Nothing waits in Approvals.'),
+    h('p', { class: 'ap-where' }, r.waiting == null ? 'Not read just now.' : r.waiting ? r.waiting + (r.waiting === 1 ? ' row waits' : ' rows wait') + ' in Approvals.' : 'Nothing waits in Approvals.'),
     h('div', { class: 'ap-btns' }, button('Open Approvals', { kind: 'primary', href: r.waitingHref, onClick: shut }), button('Open the brand', { href: r.homeHref, onClick: shut }), button('Requests', { kind: 'ghost', onClick: () => { shut(); setTab('requests'); window.dispatchEvent(new CustomEvent('lx:query')); } }))) });
 }
 

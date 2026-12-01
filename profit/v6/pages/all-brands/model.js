@@ -44,7 +44,9 @@ export function brandRows(list, { waiting = {}, changes = {} } = {}) {
   /* worst first: not connected or unread, then under goal, then no number or no goal, then at goal; ties by name */
   return rows.sort((a, b) => a.status.rank - b.status.rank || String(a.name).localeCompare(String(b.name)));
 }
-/** Brands whose own row did not read (the strip names them; the totals are the one agency read, never a subset sum). */
-export const unread = rows => rows.filter(r => ['today', 'week', 'spend', 'mer'].some(k => { const m = r.metrics[k]; return !m || m.state === 'error'; })).map(r => r.name);
+/** Brands whose own row has a number that is not ok (not read, not synced, not connected, stale): the strip names
+    them, so the gap between the totals (one agency read) and the rows below is explained. */
+const FINE = new Set(['ok', 'partial_day']);
+export const unread = rows => rows.filter(r => ['today', 'week', 'spend', 'mer'].some(k => { const m = r.metrics[k]; return !m || !FINE.has(m.state); })).map(r => r.name);
 /** Changes per brand id from metrics.changes('all', win).rows. */
 export const changesByBrand = rows => { const out = {}; for (const r of rows || []) if (r && r.brandId) out[r.brandId] = (out[r.brandId] || 0) + 1; return out; };
