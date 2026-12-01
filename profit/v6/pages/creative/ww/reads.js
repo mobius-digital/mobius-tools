@@ -3,14 +3,17 @@
                                                 it). metrics.ads() shapes the AdRows; the same cached path read again
                                                 here (one request) keeps the keys metrics.ads drops: set_share, set_rank,
                                                 the ad set's totals, obj, format, angle, first_spend, fatigue, weeks, by_*.
-     goalsFor(brand)                            goalFor cost per sale and ROAS on Meta (pw /api/brand/rules)
-     adDaysFor(brand, adId, model, { to })      GET /api/hub/ad-days?act&ads=<one id>&model (old worker)
-     fadingFor(brand, ads, model, { to })       the 12 biggest ads aged 8+ days, one ad-days read each, 3 at a time
+     goalsFor(brand, { aov })                   goalFor cost per sale and ROAS on Meta, and goal_metric from the same
+                                                cached GET /api/brand/rules?act= (profit worker)
+     adDaysFor(brand, adId, model, { to, fresh })  GET /api/hub/ad-days?act&ads=<one id>&model (old worker)
+     fadingFor(brand, ads, model, { to, fresh, alive })  the 12 biggest ads aged 8+ days, one ad-days read each, 3 at
+                                                a time; alive() false stops the rest (a newer run took over)
+     thumbsFor(ids)                             metrics.adCreatives: thumbnails (the creative read has none)
    Sample: the shared fixture answers through load(); this folder's sample.js adds the keys the fixture lacks. */
 
 import { isSample } from '../../../data.js';
 import { load, enc } from '../../../reads.js';
-import { ads as metricAds } from '../../../metrics.js';
+import { ads as metricAds, adCreatives } from '../../../metrics.js';
 import { goalFor } from '../../../goals.js';
 import { modelOf } from '../../../sources.js';
 import { overlayCreative, sampleDays } from './sample.js';
@@ -42,29 +45,46 @@ export async function creativeFor(brand, win, model, { fresh = false } = {}) {
     fatigue: raw.fatigue || [], weeks: raw.weeks || [], by_angle: raw.by_angle || [], by_format: raw.by_format || [], by_type: raw.by_type || [] };
 }
 
-/** The Meta goals for this brand: cost per sale and ROAS (either may be null). */
-export async function goalsFor(brand) {
-  const [c, r] = await Promise.all([goalFor(brand, 'cpa', { platform: 'meta' }).catch(() => null), goalFor(brand, 'roas', { platform: 'meta' }).catch(() => null)]);
-  return goalsOf(c, r);
+/** The Meta goals for this brand, judged by the brand's goal_metric. A failed read is "Goal not loaded", never
+    "No goal set". aov: the attributed AOV of the read (sets the spend floor when there is no cost goal). */
+export async function goalsFor(brand, { aov = null } = {}) {
+  const [c, r, rules] = await Promise.all([goalFor(brand, 'cpa', { platform: 'meta' }).catch(() => null), goalFor(brand, 'roas', { platform: 'meta' }).catch(() => null),
+    load('/api/brand/rules?act=' + enc(brand.id), 'profit', { maxAge: 5 * 60e3 })]);
+  const R = rules.data ? rules.data.rules || rules.data : null;
+  return goalsOf(c, r, { metric: (R && R.goal_metric) || (R ? 'cpa' : null), aov, failed: !rules.data });
+}
+/** The attributed AOV of the sales ads in the read (revenue over sales), or null. */
+export function aovOf(ads) {
+  let rev = 0, n = 0;
+  for (const a of ads || []) if (a.obj !== 'leads' && a.revenue != null && a.purchases != null) { rev += +a.revenue; n += +a.purchases; }
+  return n > 0 ? rev / n : null;
+}
+/** Thumbnails for these ads: Map(id -> thumb). Never a failure (an ad with none keeps its placeholder). */
+export async function thumbsFor(ids) {
+  const m = await adCreatives(ids).catch(() => new Map());
+  const out = new Map();
+  m.forEach((v, k) => { if (v && v.thumb) out.set(String(k), v.thumb); });
+  return out;
 }
 
 /** One ad's days. -> { days, state, stateNote } */
-export async function adDaysFor(brand, adId, model, { to } = {}) {
-  const r = await load(adDaysPath(brand, adId, model), 'profit', { maxAge: 5 * 60e3 });
+export async function adDaysFor(brand, adId, model, { to, fresh = false } = {}) {
+  const r = await load(adDaysPath(brand, adId, model), 'profit', { maxAge: 5 * 60e3, fresh });
   if (!r.data) return { days: [], state: 'error', stateNote: r.error ? String(r.error.message || r.error) : 'Could not read the days' };
   const own = isSample() ? sampleDays(adId, { to }) : null;
-  const days = (own || r.data.days || []).map(d => ({ date: d.date, spend: num(d.spend), impressions: num(d.impressions), clicks: num(d.clicks), ctr: num(d.ctr), frequency: num(d.frequency) }));
+  const days = (own || r.data.days || []).map(d => ({ date: d.date, spend: num(d.spend), impressions: num(d.impressions), reach: num(d.reach), clicks: num(d.clicks), ctr: num(d.ctr), frequency: num(d.frequency) }));
   return { days, state: 'ok', stateNote: null };
 }
 
 /** The fading check: one read per ad, 3 at a time, 12 ads at most. -> [{ ad, read, state, failed }] */
-export async function fadingFor(brand, ads, model, { to, onRead } = {}) {
+export async function fadingFor(brand, ads, model, { to, fresh = false, alive = () => true, onRead } = {}) {
   const pick = fadingPick(ads, FADE_MAX);
-  return runLimited(pick, 3, async ad => {
-    const d = await adDaysFor(brand, ad.id, model, { to });
-    const read = d.state === 'ok' ? fadeRead(d.days) : null;
+  const rows = await runLimited(pick, 3, async ad => {
+    const d = await adDaysFor(brand, ad.id, model, { to, fresh });
+    const read = d.state === 'ok' ? fadeRead(d.days, to) : null;
     const row = { ad, read, state: d.state === 'ok' ? fadeState(read) : 'failed', failed: d.state !== 'ok' };
     if (onRead) onRead(row);
     return row;
-  });
+  }, alive);
+  return rows.filter(Boolean);
 }

@@ -56,19 +56,19 @@ export function overlayCreative(json, { to } = {}) {
   };
 }
 
-/* 14 days for three ads. ctr and frequency per day; clicks and impressions so the CTR is worked the worker's way. */
+/* 14 days for three ads. ctr and frequency per day; clicks, impressions and reach so both are worked the worker's way. */
 const SHAPES = {
   ad_nl_121: { ctr: [0.0150, 0.0148, 0.0151, 0.0149, 0.0147, 0.0150, 0.0146, 0.0118, 0.0112, 0.0109, 0.0105, 0.0102, 0.0098, 0.0095], freq: [1.9, 1.95, 2.0, 2.05, 2.1, 2.15, 2.2, 2.6, 2.75, 2.9, 3.0, 3.1, 3.25, 3.4] },
   ad_nl_101: { ctr: [0.0130, 0.0129, 0.0131, 0.0128, 0.0130, 0.0127, 0.0129, 0.0117, 0.0115, 0.0114, 0.0113, 0.0112, 0.0111, 0.0110], freq: [1.8, 1.82, 1.85, 1.87, 1.9, 1.92, 1.95, 2.05, 2.1, 2.12, 2.15, 2.18, 2.2, 2.22] },
   ad_nl_102: { ctr: [0.0130, 0.0132, 0.0129, 0.0131, 0.0130, 0.0128, 0.0131, 0.0130, 0.0132, 0.0129, 0.0131, 0.0130, 0.0133, 0.0131], freq: [2.0, 2.0, 2.05, 2.05, 2.1, 2.1, 2.1, 2.1, 2.1, 2.15, 2.1, 2.1, 2.15, 2.1] },
 };
-/** Sample day rows for one ad, ending the day before `to` (null: the ad keeps the shared fixture's days). */
+/** Sample day rows for one ad (14 days ending on `to`, reach so frequency is worked the worker's way) (null: the ad keeps the shared fixture's days). */
 export function sampleDays(adId, { to } = {}) {
   const sh = SHAPES[adId];
   if (!sh) return null;
   const end = to || '2026-11-27';
   return sh.ctr.map((c, i) => {
     const impressions = 20000 + i * 300;
-    return { date: day(end, i - 13), spend: Math.round(impressions * 0.016), impressions, clicks: Math.round(impressions * c), ctr: c, frequency: sh.freq[i], revenue: null, purchases: null, attr_pending: false };
+    return { date: day(end, i - 13), spend: Math.round(impressions * 0.016), impressions, reach: Math.round(impressions / sh.freq[i]), clicks: Math.round(impressions * c), ctr: c, frequency: sh.freq[i], revenue: null, purchases: null, attr_pending: false };
   });
 }

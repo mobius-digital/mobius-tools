@@ -762,8 +762,16 @@ Built:
 Cut (per the plan): stages, hit rate, What changed, Google and TikTok tabs, Suggestions, survey strip, Cross two, the
 other group-by keys, new customer cells, near-copy brackets, Meta rankings, saved columns, Leads switch.
 
+Review fixes (same day): thumbnails from `metrics.adCreatives` after the first draw; fading reads the 14 days ending
+at the window end (3+ rows in each half, newest row within 2 days, frequency = impressions over reach, up means +3%);
+a failed or short day read shows a dash with the reason, else "N of M checked"; a failed goal read says "Goal not
+loaded" with a retry; goal state follows the brand's `goal_metric` (ROAS at goal never under; spend floor from AOV
+over goal ROAS when there is no cost goal) and the cards color by the same measure; `lx:fresh` redraws the page when
+no sheet is open; the new-ads tile uses the weekly basis of its line; one rounding for headline and key; "400+" at
+the cap; group filters leave lead ads out; Refresh reads the days fresh and drops the old run's remaining reads.
+
 Owed:
-- Live check: the engine's `/pw/api/hub/creative` carries `fatigue`, `weeks`, `by_angle` like the old worker.
+- Live check passed: the engine's `/pw/api/hub/creative` carries `fatigue`, `weeks`, `by_angle` like the old worker.
 - Hidden browser pane: charts paint on `requestAnimationFrame`, so the by-hand check forced a paint to see both column
   charts; check them once in a visible window.
 

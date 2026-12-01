@@ -1,64 +1,88 @@
 /* Creative > What works. "Which ads and ideas meet goal here, and which are tiring?" Meta only, read only.
    1. Four tiles: Ads that spent; Spend on ads meeting goal (Meeting goal / Under goal / Too early, each part filters
-      the wall); Spend on ads under 14 days old (12 week line); Ads fading.
+      the wall); Spend on ads under 14 days old (the worker's weekly basis, same as its 12 week line); Ads fading.
    2. The ad wall (kit adCard), three rows then "Show all N ads"; state chips, sort, Wall / Table.
    3. Group by Ad / Angle / Format / Type: the worker's rollups, share of spend over share of sales; a row filters the wall.
-   4. Fading: the 12 biggest ads aged 8+ days, one day read each (3 at a time), last 7 days vs the 7 before.
+   4. Fading: the 12 biggest ads aged 8+ days, one day read each (3 at a time), the last 7 days to the window's end vs
+      the 7 before. A failed or too-short read is never counted as "not fading".
    5. When ads tire here: cost per sale by age, with the goal line.  6. New ads by week, 12 weeks.
+   Goal state follows the brand's goal measure (Brand settings goal_metric); a failed goal read says "Goal not loaded".
+   Thumbnails come after the first draw (metrics.adCreatives; the creative read has none).
    A card opens the Ads page's ad sheet (pages/ads/detail.js openAdPanel, ?panel=ad-<id>) over the wall.
    Reads: pages/creative/ww/reads.js (GET only). No writes, no write.js import. No load(): the page reads inside
-   render with a ticket (as production.js), so a newer saved read never redraws under an open sheet. */
+   render with a ticket (as production.js); a newer saved answer (lx:fresh) redraws here only when no sheet is open. */
 
-import { h, swap, ic, addStyles, empty, skeleton, errorState, staleStamp, srcIcon, segmented, select, sparkline, barChart, adCard, dataTable, hbar, pill, openFromAddress } from '../../kit.js';
+import { h, swap, ic, addStyles, empty, skeleton, errorState, staleStamp, srcIcon, segmented, select, sparkline, barChart, adCard, dataTable, hbar, pill, openFromAddress, panelOpen } from '../../kit.js';
 import { fmtValue, money, pct, NONE } from '../../fmt.js';
 import { settingNow, saveSetting } from '../../data.js';
 import { localDate } from '../../window.js';
 import { openAdPanel } from '../ads/detail.js';
-import { creativeFor, goalsFor, fadingFor } from './ww/reads.js';
-import { tileModel, goalState, STATES, STATE_LABEL, groupRows, groupOf, groupName, GROUPS, keyOf, SORTS, sortAds, filterAds, firstRows,
-  fadingSummary, sourceLine, modelFor, tireColumns, crossesAt, weekColumns, hasGoal, DASH, FADE_MAX } from './ww/model.js';
+import { creativeFor, goalsFor, fadingFor, thumbsFor, aovOf } from './ww/reads.js';
+import { tileModel, goalState, STATES, STATE_LABEL, groupRows, groupOf, groupName, GROUPS, SORTS, sortAds, filterAds, firstRows,
+  fadingSummary, sourceLine, modelFor, tireColumns, crossesAt, weekColumns, hasGoal, cardGoal, goalWords, countText, meetingText, freshNow, DASH, FADE_MAX } from './ww/model.js';
 import { CSS } from './ww/styles.js';
 
 const VIEW = 'whatworks.view', SORT = 'whatworks.sort';
-let ALIVE = false, TICKET = 0;
+let ALIVE = false, TICKET = 0, ON_FRESH = null, KEEP = null;
 const phone = () => typeof innerWidth !== 'undefined' && innerWidth < 768;
 const pctText = v => (v == null ? DASH : pct(v));
+const THUMBS_FIRST = 60;
 
-export default {
+const page = {
   title: 'What works',
   controls: ['range', 'compare', 'attribution'],
-  render(el, ctx) {
-    addStyles('ww-css', CSS);
-    const my = ++TICKET;
-    ALIVE = true;
-    const root = h('div', { class: 'ww' }, skeleton('tile', 4), skeleton('row', 6));
-    swap(el, root);
-    if (!ctx.brand) {
-      swap(root, empty({ title: 'Pick a brand', text: "What works shows one brand's ads. Pick a brand at the top.", icon: 'image' }));
-      return;
-    }
-    const model = modelFor(ctx.attribution, ctx.brand);
-    const go = fresh => Promise.all([creativeFor(ctx.brand, ctx.win, model, { fresh }), goalsFor(ctx.brand)]).then(([data, goals]) => {
-      if (my !== TICKET || !ALIVE) return;
-      if (data.state === 'error') { fail(new Error(data.stateNote)); return; }
-      draw(root, ctx, { data, goals, model, refresh: () => { swap(root, skeleton('tile', 4), skeleton('row', 6)); go(true); } });
-    }, fail);
-    const fail = e => {
-      if (my !== TICKET || !ALIVE) return;
-      swap(root, errorState({ title: 'Could not load What works', text: (e && e.message) || 'Check the connection and try again.', onRetry: () => this.render(el, ctx) }));
-    };
-    go(false);
+  render(el, ctx) { run(el, ctx, false); },
+  cleanup() {
+    ALIVE = false; TICKET++; KEEP = null;
+    if (ON_FRESH) { try { window.removeEventListener('lx:fresh', ON_FRESH); } catch {} ON_FRESH = null; }
   },
-  cleanup() { ALIVE = false; TICKET++; },
 };
+export default page;
 
-function draw(root, ctx, { data, goals, model, refresh }) {
+/* one run = one ticket: a Refresh or a redraw starts a new run, and the old run's late answers and its remaining
+   day reads are dropped */
+function run(el, ctx, fresh) {
+  addStyles('ww-css', CSS);
+  const my = ++TICKET;
+  ALIVE = true;
+  const alive = () => my === TICKET && ALIVE;
+  /* a newer saved answer came in: draw again, but never under an open sheet or a playing video */
+  if (ON_FRESH) window.removeEventListener('lx:fresh', ON_FRESH);
+  ON_FRESH = () => { if (!ALIVE || panelOpen() || document.querySelector('.ad-th.playing')) return; run(el, ctx, false); };
+  window.addEventListener('lx:fresh', ON_FRESH);
+  const root = h('div', { class: 'ww' }, skeleton('tile', 4), skeleton('row', 6));
+  /* a redraw in place keeps the old page up until the new one is ready */
+  if (!el.querySelector('.ww') || fresh) swap(el, root);
+  const put = node => { if (!alive()) return; if (root.parentNode !== el) swap(el, root); swap(root, ...[].concat(node)); };
+  if (!ctx.brand) {
+    put(empty({ title: 'Pick a brand', text: "What works shows one brand's ads. Pick a brand at the top.", icon: 'image' }));
+    return;
+  }
+  const model = modelFor(ctx.attribution, ctx.brand);
+  const fail = e => put(errorState({ title: 'Could not load What works', text: (e && e.message) || 'Check the connection and try again.', onRetry: () => run(el, ctx, true) }));
+  creativeFor(ctx.brand, ctx.win, model, { fresh }).then(async data => {
+    if (!alive()) return;
+    if (data.state === 'error') { fail(new Error(data.stateNote)); return; }
+    const goals = await goalsFor(ctx.brand, { aov: aovOf(data.ads) });
+    if (!alive()) return;
+    if (root.parentNode !== el) swap(el, root);
+    draw(root, ctx, { data, goals, model, fresh, alive, refresh: () => run(el, ctx, true) });
+  }).catch(fail);
+}
+
+function draw(root, ctx, { data, goals, model, fresh, alive, refresh }) {
   const brand = ctx.brand, win = ctx.win, cur = brand.currency;
   const ads = data.ads.filter(a => a.spend != null && a.spend > 0);
-  const tiles = tileModel({ state: data.state, ads }, goals);
-  const st = { states: new Set(), group: 'ad', key: null, sort: settingNow(SORT, 'spend'), view: settingNow(VIEW, 'wall'), all: false, fading: null, fadeRows: null };
+  const tiles = tileModel({ state: data.state, ads: data.ads }, goals);
+  const keepKey = [brand.id, win.from, win.to, model].join('|');
+  const kept = KEEP && KEEP.key === keepKey ? KEEP.st : null;
+  const st = kept ? { ...kept, states: new Set(kept.states), fading: null, fadeRows: null }
+    : { states: new Set(), group: 'ad', key: null, sort: settingNow(SORT, 'spend'), view: settingNow(VIEW, 'wall'), all: false, fading: null, fadeRows: null };
+  KEEP = { key: keepKey, st };
   const today = win.to || localDate(brand.tz);
   const line = sourceLine(model);
+  const goalForCard = cardGoal(goals);
+  const asked = new Set();
 
   const openAd = ad => {
     const siblings = ads.filter(a => a.adsetId && a.adsetId === ad.adsetId);
@@ -75,7 +99,8 @@ function draw(root, ctx, { data, goals, model, refresh }) {
   const tilesEl = h('div', { class: 'ww-tiles', role: 'group', 'aria-label': 'Creative health' });
   const fadeTile = h('div', { class: 'ww-tile' }, h('span', null, 'Ads fading'), h('b', null, ads.length ? '…' : DASH), h('small', null, ads.length ? 'Checking the biggest ads' : 'No ads spent in ' + win.dates));
   function drawTiles() {
-    const t1 = h('div', { class: 'ww-tile' }, h('span', null, 'Ads that spent'), h('b', null, tiles.count == null ? DASH : String(tiles.count)), h('small', null, win.dates));
+    const t1 = h('div', { class: 'ww-tile' }, h('span', null, 'Ads that spent'), h('b', null, countText(tiles.count, tiles.capped)),
+      h('small', null, tiles.capped ? 'The 400 biggest ads, ' + win.dates : win.dates));
     const split = tiles.split;
     const parts = split ? split.parts.filter(p => p.spend > 0) : [];
     const bar = parts.length ? h('div', { class: 'ww-split', role: 'group', 'aria-label': 'Spend by goal state' }, parts.map(p => {
@@ -83,23 +108,31 @@ function draw(root, ctx, { data, goals, model, refresh }) {
       b.addEventListener('click', () => toggleState(p.id));
       return b;
     })) : null;
+    let goalLine = null;
+    if (tiles.state === 'ok' && tiles.notLoaded) {
+      const retry = h('button', { type: 'button', class: 'btn ghost sm' }, ic('refresh'), ' Try again');
+      retry.addEventListener('click', refresh);
+      goalLine = h('small', null, 'Goal not loaded. ', retry);
+    } else if (tiles.state === 'ok' && tiles.noGoal) goalLine = h('small', null, 'No goal set for Meta');
     const t2 = h('div', { class: 'ww-tile' }, h('span', null, 'Spend on ads meeting goal'),
-      h('b', null, tiles.state !== 'ok' ? DASH : tiles.noGoal ? DASH : pctText(tiles.meeting)),
-      tiles.noGoal && tiles.state === 'ok' ? h('small', null, 'No goal set for Meta') : bar,
-      parts.length ? h('div', { class: 'ww-keys' }, parts.map(p => h('span', null, h('i', { class: p.id }), `${p.label} ${p.pct}%`))) : null,
-      !tiles.noGoal && goals.cpaName ? h('small', null, goals.cpaName + (goals.roasName ? ' or ' + goals.roasName : '')) : !tiles.noGoal && goals.roasName ? h('small', null, goals.roasName) : null);
+      h('b', null, tiles.state !== 'ok' || tiles.noGoal ? DASH : meetingText(split)),
+      goalLine || bar,
+      !goalLine && parts.length ? h('div', { class: 'ww-keys' }, parts.map(p => h('span', null, h('i', { class: p.id }), `${p.label} ${p.pct}%`))) : null,
+      !goalLine && goalWords(goals) ? h('small', null, 'Judged on ' + goalWords(goals)) : null);
     const wk = weekColumns(data.weeks);
-    const t3 = h('div', { class: 'ww-tile' }, h('span', null, 'Spend on ads under 14 days old'), h('b', null, pctText(tiles.state === 'ok' ? tiles.fresh : null)),
+    const freshV = tiles.state === 'ok' ? freshNow(data.weeks) : null;
+    const t3 = h('div', { class: 'ww-tile' }, h('span', null, 'Spend on ads under 14 days old'), h('b', null, pctText(freshV)),
       wk.some(w => w.fresh != null) ? sparkline(wk.map(w => w.fresh), { width: 160, height: 28, label: 'Share of spend on new ads, last 12 weeks' }) : null,
-      h('small', null, wk.length ? '12 weeks' : win.dates));
+      h('small', null, wk.length ? 'Last 7 days; the line is 12 weeks' : 'No weekly read'));
     swap(tilesEl, t1, t2, t3, fadeTile);
   }
   function drawFadeTile() {
     if (!st.fadeRows) return;
     const s = fadingSummary(st.fadeRows, ads, goals);
     const shown = st.fadeRows.filter(r => r.state === 'fading').slice(0, 4);
+    if (s.n == null) { swap(fadeTile, h('span', null, 'Ads fading'), h('b', null, DASH), h('small', null, s.note)); return; }
     swap(fadeTile, h('span', null, 'Ads fading'), h('b', null, String(s.n)),
-      s.n ? h('small', null, 'holding ' + pctText(s.share) + ' of spend') : h('small', null, 'None of the ' + st.fadeRows.length + ' biggest ads'),
+      h('small', null, `${s.checked} of ${s.picked} checked` + (s.n ? ', holding ' + pctText(s.share) + ' of spend' : '')),
       shown.length ? h('div', { class: 'ww-thumbs' }, shown.map(r => (r.ad.thumb ? h('img', { src: r.ad.thumb, alt: '', loading: 'lazy' }) : h('span', { 'aria-hidden': 'true' })))) : null,
       s.n && hasGoal(goals) ? h('small', null, `${s.meeting} of ${s.n} also meet goal`) : null);
   }
@@ -128,7 +161,7 @@ function draw(root, ctx, { data, goals, model, refresh }) {
     if (g.id === 'ad') { swap(groupsEl); return; }
     const rows = groupRows(data[g.rollup]);
     if (!rows.length) { swap(groupsEl, h('p', { class: 'ww-note' }, 'No ' + g.label.toLowerCase() + ' rollup in this read.')); return; }
-    const head = h('div', { class: 'ww-g head', 'aria-hidden': 'true' }, h('span', null, g.label), h('span', null, 'Share of spend over share of sales'), h('span', { class: 'v' }, 'ROAS'), h('span', { class: 'v cpa' }, 'Cost per sale'));
+    const head = h('div', { class: 'ww-g head', 'aria-hidden': 'true' }, h('span', null, g.label + ' (sales ads)'), h('span', null, 'Share of spend over share of sales'), h('span', { class: 'v' }, 'ROAS'), h('span', { class: 'v cpa' }, 'Cost per sale'));
     swap(groupsEl, head, rows.map(r => {
       const b = h('button', { type: 'button', class: 'ww-g' + (r.small ? ' small' : ''), 'aria-pressed': String(st.key === r.key) },
         h('span', { class: 'n' }, h('b', null, groupName(g, r.key)), h('small', null, `${r.ads} ${r.ads === 1 ? 'ad' : 'ads'}, ${fmtValue(r.purchases, 'count')} sales${r.small ? ', small sample' : ''}`)),
@@ -164,26 +197,43 @@ function draw(root, ctx, { data, goals, model, refresh }) {
     }
     const n = firstRows(wallEl.clientWidth || (root.clientWidth || 1000), { phone: phone() });
     const shown = st.all ? list : list.slice(0, n);
-    /* a lead ad buys leads: no sales goal colors its card */
-    const cardGoal = goals.cpa != null ? { measure: 'cpa', value: goals.cpa } : goals.roas != null ? { measure: 'roas', value: goals.roas } : null;
-    swap(wallEl, h('div', { class: 'adgrid' }, shown.map(a => adCard(a, { onOpen: openAd, mode: 'data', goal: a.obj === 'leads' ? null : cardGoal, metrics: ['spend', 'roas', 'cpa'] }))));
+    /* a lead ad buys leads: no sales goal colors its card; every other card colors by the same measure as the chips */
+    swap(wallEl, h('div', { class: 'adgrid' }, shown.map(a => adCard(a, { onOpen: openAd, mode: 'data', goal: a.obj === 'leads' ? null : goalForCard, metrics: ['spend', 'roas', 'cpa'] }))));
     if (list.length > shown.length) {
-      const b = h('button', { type: 'button', class: 'btn secondary sm' }, 'Show all ' + list.length + ' ads');
-      b.addEventListener('click', () => { st.all = true; drawWall(); });
+      const b = h('button', { type: 'button', class: 'btn secondary sm' }, 'Show all ' + (tiles.capped && !st.key && !st.states.size ? '400+' : list.length) + ' ads');
+      b.addEventListener('click', () => { st.all = true; drawWall(); fillThumbs(list); });
       swap(moreEl, b);
     } else swap(moreEl);
+  }
+
+  /* thumbnails: the creative read has none; ask the ad creative read for the ads on screen, then draw them in */
+  function fillThumbs(list) {
+    const ids = list.filter(a => !a.thumb && !asked.has(a.id)).map(a => a.id);
+    if (!ids.length) return;
+    ids.forEach(id => asked.add(id));
+    thumbsFor(ids).then(m => {
+      if (!alive() || !m.size) return;
+      ads.forEach(a => { const t = m.get(String(a.id)); if (t && !a.thumb) a.thumb = t; });
+      drawWall(); drawFadeTile(); drawFading();
+    });
   }
 
   /* 4. fading */
   const fadeEl = h('div', null, skeleton('row', 3));
   const fadeHead = h('h2', null, 'Fading ads', h('small', null, 'Checking the ' + FADE_MAX + ' biggest ads'));
+  const pctText2 = v => (v == null ? NONE : pct(v, { digits: 2 }));
   function drawFading() {
-    const rows = st.fadeRows || [];
-    const checked = rows.length, failed = rows.filter(r => r.failed).length, few = rows.filter(r => r.state === 'few').length;
-    swap(fadeHead, 'Fading ads', h('small', null, checked ? `Checked the ${checked} biggest ads aged 8 days or more. Last 7 days vs the 7 before.` : 'No ad has run 8 days or more in this range.'));
+    if (!st.fadeRows) return;
+    const rows = st.fadeRows;
+    const s = fadingSummary(rows, ads, goals);
+    const failed = rows.filter(r => r.failed).length, few = rows.filter(r => r.state === 'few').length;
+    swap(fadeHead, 'Fading ads', h('small', null, s.picked ? `${s.checked} of the ${s.picked} biggest ads aged 8 days or more checked. Last 7 days to ${win.to ? day(win.to) : 'today'} vs the 7 before.` : 'No ad has run 8 days or more in this range.'));
     const list = rows.filter(r => r.state === 'fading' || r.state === 'close').sort((a, b) => (a.state === b.state ? b.ad.spend - a.ad.spend : a.state === 'fading' ? -1 : 1));
-    const note = [few ? `${few} with under 14 days of rows` : null, failed ? `${failed} could not be read` : null].filter(Boolean).join(', ');
-    if (!list.length) { swap(fadeEl, h('p', { class: 'ww-note' }, checked ? 'None of them is fading: CTR is not down 10% or more with frequency up.' + (note ? ' ' + note + '.' : '') : '')); return; }
+    const note = [few ? `${few} with too few days in the last 14` : null, failed ? `${failed} could not be read` : null].filter(Boolean).join(', ');
+    if (!list.length) {
+      swap(fadeEl, h('p', { class: 'ww-note' }, s.n == null ? s.note + (note ? ': ' + note : '') + '.' : 'None of the checked ads is fading: CTR is not down 10% or more with frequency up.' + (note ? ' ' + note + '.' : '')));
+      return;
+    }
     const f2 = v => (v == null ? NONE : (+v).toFixed(2));
     const ch = v => (v == null ? '' : ` (${v >= 0 ? 'up' : 'down'} ${Math.round(Math.abs(v) * 100)}%)`);
     const table = h('div', { class: 'ww-tbl ww-fade' }, h('table', null,
@@ -200,7 +250,6 @@ function draw(root, ctx, { data, goals, model, refresh }) {
       }))));
     swap(fadeEl, table, note ? h('p', { class: 'ww-note' }, note + '.') : null);
   }
-  const pctText2 = v => (v == null ? NONE : pct(v, { digits: 2 }));
 
   /* 5. when ads tire here */
   const cols = tireColumns(data.fatigue);
@@ -223,17 +272,21 @@ function draw(root, ctx, { data, goals, model, refresh }) {
     ads.length ? h('section', { class: 'ww-sec' }, fadeHead, fadeEl) : null,
     tire, weeks);
   drawTiles(); drawTools(); drawGroups(); drawWall();
+  fillThumbs(sortAds(ads, 'spend').slice(0, THUMBS_FIRST));
 
-  /* the fading check: after the page is up, 3 reads at a time */
+  /* the fading check: after the page is up, 3 reads at a time; a Refresh reads the days fresh and this run's
+     remaining reads stop when a newer run starts */
   if (ads.length) {
-    const my = TICKET;
-    fadingFor(brand, ads, model, { to: today }).then(rows => {
-      if (my !== TICKET || !ALIVE) return;
+    fadingFor(brand, ads, model, { to: today, fresh, alive }).then(rows => {
+      if (!alive()) return;
       st.fadeRows = rows;
       st.fading = new Set(rows.filter(r => r.state === 'fading').map(r => r.ad.id));
       drawFadeTile(); drawFading(); drawChips();
-    }, () => { if (my === TICKET && ALIVE) swap(fadeEl, h('p', { class: 'ww-note' }, 'The day reads did not load, so fading is not shown.')); });
+    }, () => { if (alive()) { st.fadeRows = null; swap(fadeEl, h('p', { class: 'ww-note' }, 'Could not read the days, so fading is not shown.')); swap(fadeTile, h('span', null, 'Ads fading'), h('b', null, DASH), h('small', null, 'Could not read the days')); } });
   }
   /* a link with ?panel=ad-<id> opens that ad over the wall */
-  openFromAddress(k => { if (/^ad-/.test(k)) { const a = ads.find(x => x.id === k.slice(3)); if (a) openAd(a); } });
+  if (!panelOpen()) openFromAddress(k => { if (/^ad-/.test(k)) { const a = ads.find(x => x.id === k.slice(3)); if (a) openAd(a); } });
 }
+
+const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const day = iso => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso || ''); return m ? MON[+m[2] - 1] + ' ' + +m[3] : String(iso || ''); };

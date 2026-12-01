@@ -8,10 +8,10 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { useFixtures, ok, done, NL, calls } from './_fixtures.mjs';
-import { resetCache } from '../data.js';
+import { resetCache, setReader } from '../data.js';
 import { session } from '../session.js';
-import { goalState, goalsOf, stateSplit, wholePercents, tileModel, fadeRead, fadeState, fadingPick, groupRows, sourceLine, modelFor, runLimited, sortAds, filterAds, crossesAt, tireColumns, firstRows, DASH } from '../pages/creative/ww/model.js';
-import { creativeFor, goalsFor, fadingFor, creativePath } from '../pages/creative/ww/reads.js';
+import { goalState, goalsOf, stateSplit, wholePercents, tileModel, fadeRead, fadeState, fadingPick, fadingSummary, groupRows, sourceLine, modelFor, runLimited, sortAds, filterAds, crossesAt, tireColumns, firstRows, cardGoal, countText, meetingText, freshNow, DASH } from '../pages/creative/ww/model.js';
+import { creativeFor, goalsFor, fadingFor, creativePath, thumbsFor } from '../pages/creative/ww/reads.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 await useFixtures();
@@ -40,18 +40,89 @@ await ok('the three shares of spend add up to 1, and their whole percents to 100
   assert.deepEqual(s.parts.map(p => p.id), ['meeting', 'under', 'early']);
   assert.deepEqual(wholePercents([1 / 3, 1 / 3, 1 / 3]).reduce((a, b) => a + b, 0), 100);
 });
-await ok('fading: CTR down 20%+ with frequency up; close is 10 to 20%; under 14 days of rows is never fading', () => {
+await ok('fading: CTR down 20%+ with frequency up 3%+; close is 10 to 20%; too few days in either half is never fading', () => {
   const fading = days([...flat(0.015), ...flat(0.011)], [...flat(2), ...flat(2.6)]);
   assert.equal(fadeState(fadeRead(fading)), 'fading');
   assert.equal(fadeState(fadeRead(days([...flat(0.015), ...flat(0.011)], [...flat(2), ...flat(1.9)]))), 'steady', 'frequency down is not fading');
+  assert.equal(fadeState(fadeRead(days([...flat(0.015), ...flat(0.011)], [...flat(2), ...flat(2.04)]))), 'steady', 'frequency up 2% is not up');
   assert.equal(fadeState(fadeRead(days([...flat(0.015), ...flat(0.0130)], [...flat(2), ...flat(2.2)]))), 'close');
   assert.equal(fadeState(fadeRead(days([...flat(0.015), ...flat(0.015)], [...flat(2), ...flat(2.5)]))), 'steady');
-  const short = days([...flat(0.02, 6), ...flat(0.005, 7)], [...flat(2, 6), ...flat(4, 7)]);
-  assert.equal(short.length, 13);
+  /* a steep drop with only 2 rows in the earlier 7 days is still not fading */
+  const short = days([...flat(0.02), ...flat(0.005)], [...flat(2), ...flat(4)]).filter((_, i) => i >= 5);
+  assert.equal(short.length, 9);
   assert.equal(fadeRead(short), null);
-  assert.equal(fadeState(fadeRead(short)), 'few', 'thirteen days of a steep drop is still not fading');
+  assert.equal(fadeState(fadeRead(short)), 'few');
   const r = fadeRead(fading);
   assert.ok(Math.abs(r.ctr - (0.011 / 0.015 - 1)) < 1e-9 && r.frequency > 0);
+});
+await ok('fading reads the 14 days ending at the window end, not the last 14 rows; frequency is impressions over reach', () => {
+  /* rows Nov 10 to 23 */
+  const rows = days([...flat(0.015), ...flat(0.011)], [...flat(2), ...flat(2.6)]);
+  assert.ok(fadeRead(rows, '2026-11-25'), 'the newest row 2 days before the end still reads');
+  assert.equal(fadeRead(rows, '2026-11-26'), null, 'the newest row 3 days old: too few days');
+  assert.equal(fadeRead(rows, '2026-11-30'), null);
+  /* rows before the 14 days never count */
+  const old = [{ date: '2026-10-01', clicks: 9999, impressions: 10000, reach: 100 }, ...rows];
+  assert.deepEqual(fadeRead(old, '2026-11-23'), fadeRead(rows, '2026-11-23'));
+  /* frequency = summed impressions over summed reach per half, not the mean of daily frequency */
+  const R = Array.from({ length: 14 }, (_, i) => ({ date: '2026-11-' + String(10 + i).padStart(2, '0'), clicks: i < 7 ? 150 : 100, impressions: 10000, reach: i < 7 ? 5000 : 4000, frequency: 9 }));
+  const f = fadeRead(R, '2026-11-23');
+  assert.equal(f.freqBefore, 2);
+  assert.equal(f.freqAfter, 2.5);
+  assert.equal(fadeState(f), 'fading');
+});
+await ok('a failed or too-short day read is never "0 fading": a dash with the reason, or N of M checked', () => {
+  const ad = { id: 'x', spend: 100 };
+  const none = fadingSummary([], [ad], G);
+  assert.deepEqual([none.n, none.note], [null, 'No ad old enough to check']);
+  const bad = fadingSummary([{ ad, failed: true, state: 'failed' }, { ad, state: 'few' }], [ad], G);
+  assert.deepEqual([bad.n, bad.note], [null, 'Could not read the days']);
+  const few = fadingSummary([{ ad, state: 'few' }], [ad], G);
+  assert.deepEqual([few.n, few.note], [null, 'Too few days to check']);
+  const some = fadingSummary([{ ad, state: 'steady' }, { ad, state: 'few' }, { ad, failed: true, state: 'failed' }], [ad], G);
+  assert.deepEqual([some.n, some.checked, some.picked], [0, 1, 3]);
+});
+await ok('goals: judged by the brand goal_metric; ROAS at goal is never under; a failed read is "Goal not loaded"', () => {
+  const c = { value: 35, name: 'Goal CPA $35' }, r = { value: 2.2, name: 'Meta goal 2.20x' };
+  const byRoas = goalsOf(c, r, { metric: 'roas' }), byCpa = goalsOf(c, r, { metric: 'cpa' });
+  const ad = { spend: 500, age: 10, cpa: 30, roas: 1.8 };
+  assert.equal(goalState(ad, byCpa), 'meeting');
+  assert.equal(goalState(ad, byRoas), 'under', 'on a ROAS brand a cheap sale under the ROAS goal is under');
+  assert.equal(goalState({ ...ad, cpa: 60, roas: 2.5 }, byCpa), 'meeting', 'ROAS at goal is never under');
+  assert.deepEqual(cardGoal(byRoas), { measure: 'roas', value: 2.2 }, 'the card colors by the same measure');
+  assert.deepEqual(cardGoal(byCpa), { measure: 'cpa', value: 35 });
+  assert.equal(goalsOf(c, r, { metric: 'ncpa' }).measure, 'cpa');
+  /* no cost goal: the spend floor from AOV over goal ROAS, else only the 3 day rule */
+  const noCost = { value: null, name: 'No goal set' };
+  const withAov = goalsOf(noCost, r, { metric: 'roas', aov: 88 });
+  assert.equal(withAov.floor, 80);
+  assert.equal(goalState({ spend: 70, age: 10, roas: 3 }, withAov), 'early');
+  const noAov = goalsOf(noCost, r, { metric: 'roas' });
+  assert.equal(noAov.floor, null);
+  assert.equal(goalState({ spend: 5, age: 10, roas: 3 }, noAov), 'meeting');
+  assert.equal(goalState({ spend: 5, age: 2, roas: 3 }, noAov), 'early');
+  /* a failed read is not "no goal" */
+  assert.equal(goalsOf(null, null).notLoaded, true);
+  assert.equal(goalsOf({ value: null, notLoaded: true }, { value: null, notLoaded: true }).notLoaded, true);
+  assert.equal(goalsOf(noCost, { value: null, name: 'No goal set' }).notLoaded, false, 'no goal set is not a failure');
+  const t = tileModel({ state: 'ok', ads: [{ spend: 10, age: 5 }] }, goalsOf(null, null));
+  assert.deepEqual([t.noGoal, t.notLoaded], [true, true]);
+  const page = fs.readFileSync(path.join(ROOT, 'pages', 'creative', 'what-works.js'), 'utf8');
+  assert.match(page, /'Goal not loaded\. ', retry/);
+});
+await ok('same rounding in the headline and key, 400+ at the cap, the weekly basis for new ads, lead ads out of a group filter', () => {
+  const s = stateSplit([{ spend: 333, age: 10, cpa: 20 }, { spend: 333, age: 10, cpa: 90 }, { spend: 334, age: 1, cpa: 20 }], G);
+  assert.equal(meetingText(s), s.parts[0].pct + '%');
+  assert.equal(meetingText(null), DASH);
+  const many = Array.from({ length: 400 }, (_, i) => ({ id: 'a' + i, spend: 10 }));
+  const t = tileModel({ state: 'ok', ads: many }, G);
+  assert.equal(countText(t.count, t.capped), '400+');
+  assert.equal(countText(12, false), '12');
+  assert.equal(countText(null, false), DASH);
+  assert.equal(freshNow([{ fresh_share: 0.1 }, { fresh_share: 0.33 }]), 0.33, 'the tile is the line\'s last point');
+  assert.equal(freshNow([]), null);
+  const ads = [{ id: 'l', obj: 'leads', angle: 'X', spend: 5 }, { id: 's', angle: 'X', spend: 5 }];
+  assert.deepEqual(filterAds(ads, { group: { by: 'angle', key: 'X' } }).map(a => a.id), ['s'], 'group rows count sales ads only, so the wall does too');
 });
 await ok('group rows: shares add up to 1, Untagged pinned last, under 30 sales flagged small sample', () => {
   const rows = groupRows([{ key: 'Untagged', ads: 3, spend: 4000, purchases: 50 }, { key: 'Gifting', ads: 2, spend: 1000, purchases: 20 }, { key: 'Bundle', ads: 4, spend: 3000, purchases: 130 }]);
@@ -111,6 +182,12 @@ await ok('the page read keeps the keys metrics.ads drops, and the sample world f
   assert.equal(r.ads.find(x => x.id === 'ad_nl_141').obj, 'leads');
   const g = await goalsFor(brand());
   assert.deepEqual([g.cpa, g.roas], [35, 2.2], 'the Meta goals from Brand settings');
+  assert.equal(g.measure, 'roas', 'judged by the sample brand goal_metric');
+  await useFixtures({ 'brand-rules': new Error('HTTP 500') });
+  const gf = await goalsFor(brand());
+  assert.equal(gf.notLoaded, true, 'a failed rules read is Goal not loaded');
+  assert.equal(gf.measure, null);
+  await useFixtures();
 });
 await ok('at most 12 ad-days reads, one id each, never more than 3 at a time', async () => {
   const ads = Array.from({ length: 20 }, (_, i) => ({ id: 'ad_t_' + i, spend: 1000 - i, age: 10 }));
@@ -124,6 +201,30 @@ await ok('at most 12 ad-days reads, one id each, never more than 3 at a time', a
   let now = 0, top = 0;
   await runLimited(Array.from({ length: 12 }), 3, async () => { now++; top = Math.max(top, now); await new Promise(r => setTimeout(r, 2)); now--; });
   assert.equal(top, 3);
+  /* a newer run: alive() false stops the reads not yet started */
+  let started = 0, live = true;
+  await runLimited(Array.from({ length: 12 }), 3, async () => { started++; if (started === 3) live = false; await new Promise(r => setTimeout(r, 1)); }, () => live);
+  assert.equal(started, 3, 'no read starts after the run is replaced');
+  /* Refresh reads the days fresh: a plain run uses the kept answers, a fresh run asks again */
+  calls.length = 0;
+  await fadingFor(brand(), ads, 'tw_pixel', { to: WIN.to });
+  assert.equal(calls.filter(c => c.includes('/api/hub/ad-days')).length, 0, 'kept answers');
+  await fadingFor(brand(), ads, 'tw_pixel', { to: WIN.to, fresh: true });
+  assert.equal(calls.filter(c => c.includes('/api/hub/ad-days')).length, 12, 'a fresh run asks again');
+});
+await ok('thumbnails come from the ad creative read (the creative read has none), merged by id, drawn after the page', async () => {
+  const seen = [];
+  setReader(async p => { seen.push(p); return { assets: { ad_1: { thumb: 'https://img.example.com/1.jpg' }, ad_2: { image: 'https://img.example.com/2.jpg' }, ad_3: null } }; }, { sample: false });
+  const m = await thumbsFor(['ad_1', 'ad_2', 'ad_3']);
+  assert.equal(m.get('ad_1'), 'https://img.example.com/1.jpg');
+  assert.equal(m.get('ad_2'), 'https://img.example.com/2.jpg');
+  assert.equal(m.has('ad_3'), false);
+  assert.ok(seen.length && seen.every(p => p.startsWith('/api/ad-creatives?ads=')));
+  setReader(async () => { throw new Error('down'); }, { sample: false });
+  assert.equal((await thumbsFor(['ad_9'])).size, 0, 'a failed read leaves the placeholders');
+  await useFixtures();
+  const page = fs.readFileSync(path.join(ROOT, 'pages', 'creative', 'what-works.js'), 'utf8');
+  assert.match(page, /drawTiles\(\); drawTools\(\); drawGroups\(\); drawWall\(\);\s*fillThumbs\(/, 'draw first, fill after');
 });
 await ok('Done when (sample): one fading ad, one close, the rest steady or too few days', async () => {
   const r = await creativeFor(brand(), WIN, 'tw_pixel');
@@ -160,6 +261,10 @@ await ok('the page has no load(); no write import, no innerHTML, no fetch in the
     assert.ok(!/\bmethod\s*:/.test(code), path.basename(f) + ' has no method key');
   }
   assert.match(fs.readFileSync(path.join(ROOT, 'router.js'), 'utf8'), /'creative\/what-works'/);
+  const src = fs.readFileSync(path.join(ROOT, 'pages', 'creative', 'what-works.js'), 'utf8');
+  assert.match(src, /addEventListener\('lx:fresh', ON_FRESH\)/, 'a newer saved answer redraws the page');
+  assert.match(src, /ON_FRESH = \(\) => \{ if \(!ALIVE \|\| panelOpen\(\)/, 'never under an open sheet');
+  assert.match(src, /cleanup\(\) \{[\s\S]*?removeEventListener\('lx:fresh', ON_FRESH\)/, 'cleanup removes the listener');
 });
 
 done('whatworks');

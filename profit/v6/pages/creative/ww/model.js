@@ -26,22 +26,36 @@ export const FADE_MAX = 12;
 export const SMALL_SAMPLE = 30;
 export const DASH = '-';
 
-/** The goals the page judges by: { cpa, roas, cpaName, roasName } from goalFor answers (either may be null). */
-export function goalsOf(cpaGoal, roasGoal) {
+/** The goals the page judges by, from goalFor answers (either may be null; null = the read failed).
+    { measure: 'cpa'|'roas'|null, cpa, roas, cpaName, roasName, floor, notLoaded }
+    measure: the brand's goal_metric from the rules ('ncpa' judges as cost per sale), falling back to whichever goal
+    exists. floor: the spend an ad needs before it is judged, 2x the goal cost per sale; with no cost goal, 2x
+    (AOV / goal ROAS) when an AOV is known; else null (then only the 3 day rule makes an ad too early). */
+export function goalsOf(cpaGoal, roasGoal, { metric = null, aov = null, failed = false } = {}) {
   const v = g => (g && ok(g.value) && +g.value > 0 ? +g.value : null);
-  return { cpa: v(cpaGoal), roas: v(roasGoal), cpaName: (cpaGoal && cpaGoal.name) || null, roasName: (roasGoal && roasGoal.name) || null };
+  const notLoaded = !!failed || !cpaGoal || !roasGoal || !!(cpaGoal && cpaGoal.notLoaded) || !!(roasGoal && roasGoal.notLoaded);
+  const cpa = v(cpaGoal), roas = v(roasGoal);
+  const want = metric === 'roas' ? 'roas' : metric ? 'cpa' : null;
+  const measure = want === 'roas' ? (roas != null ? 'roas' : cpa != null ? 'cpa' : null) : want === 'cpa' ? (cpa != null ? 'cpa' : roas != null ? 'roas' : null) : cpa != null ? 'cpa' : roas != null ? 'roas' : null;
+  const cost = cpa != null ? cpa : roas != null && ok(aov) && +aov > 0 ? +aov / roas : null;
+  return { measure, cpa, roas, cpaName: (cpaGoal && cpaGoal.name) || null, roasName: (roasGoal && roasGoal.name) || null, floor: cost != null ? 2 * cost : null, notLoaded: notLoaded && cpa == null && roas == null };
 }
-export const hasGoal = g => !!g && (ok(g.cpa) || ok(g.roas));
+export const hasGoal = g => !!g && !!g.measure;
+/** The goal an ad card colors by: the same measure the state chips judge by. */
+export const cardGoal = g => (!hasGoal(g) ? null : { measure: g.measure, value: g.measure === 'roas' ? g.roas : g.cpa });
+/** The goal's words: 'Goal CPA $35' (the judging one first). */
+export const goalWords = g => (!hasGoal(g) ? null : g.measure === 'roas' ? g.roasName : g.cpaName);
 
-/** One ad against the goal. Too early: under 3 days live, or under 2x the goal cost spent. Meeting: cost per sale at
-    or under the goal cost, or ROAS at or over the goal ROAS. Everything else that is old enough is under goal. */
+/** One ad against the goal, by the brand's goal measure. Too early: under 3 days live, or under the spend floor.
+    Meeting: on the goal measure (cost per sale at or under, or ROAS at or over). ROAS at or over the goal ROAS is
+    never under goal, whatever the measure. Everything else old enough is under goal. Lead ads have no state. */
 export function goalState(ad, goals) {
   if (!ad || ad.obj === 'leads' || !hasGoal(goals)) return null;
   const spend = ok(ad.spend) ? +ad.spend : 0;
   if (ok(ad.age) && +ad.age < 3) return 'early';
-  if (ok(goals.cpa) && spend < 2 * goals.cpa) return 'early';
-  if (ok(goals.cpa) && ok(ad.cpa) && +ad.cpa <= goals.cpa) return 'meeting';
+  if (ok(goals.floor) && spend < goals.floor) return 'early';
   if (ok(goals.roas) && ok(ad.roas) && +ad.roas >= goals.roas) return 'meeting';
+  if (goals.measure === 'cpa' && ok(goals.cpa) && ok(ad.cpa) && +ad.cpa <= goals.cpa) return 'meeting';
   return 'under';
 }
 
@@ -83,29 +97,54 @@ export function tileModel(list, goals) {
   if (!ads.length) return { state: 'empty', count: null, meeting: null, split: null, fresh: null };
   const split = hasGoal(goals) ? stateSplit(ads, goals) : null;
   const meeting = split && split.total > 0 ? split.parts[0].share : null;
-  return { state: 'ok', count: ads.length, meeting, split, fresh: freshShare(ads), noGoal: !hasGoal(goals) };
+  return { state: 'ok', count: ads.length, capped: (list.ads || []).length >= AD_CAP, meeting, split, fresh: freshShare(ads), noGoal: !hasGoal(goals), notLoaded: !hasGoal(goals) && !!(goals && goals.notLoaded) };
+}
+/** The worker sends the 400 biggest ads at most: at the cap the count reads "400+". */
+export const AD_CAP = 400;
+export const countText = (n, capped) => (n == null ? DASH : capped ? AD_CAP + '+' : String(n));
+/** The headline share of spend meeting goal: the same whole percent the key prints. */
+export const meetingText = split => (split && split.total > 0 && split.parts[0].pct != null ? split.parts[0].pct + '%' : DASH);
+/** "Spend on ads under 14 days old" on the worker's basis (the ad's age on each day of spend), the same as the
+    12 week line: the last week of weeks[]. null when the worker sent no weeks. */
+export function freshNow(weeks) {
+  const w = (weeks || []).slice(-1)[0];
+  return w && ok(w.fresh_share) ? +w.fresh_share : null;
 }
 
 /* ---------- fading ---------- */
 const mean = list => { const v = list.filter(ok).map(Number); return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null; };
-/** Last 7 days vs the 7 before, from day rows ({ date, ctr, clicks, impressions, frequency }). null under 14 days. */
-export function fadeRead(days = []) {
-  const d = (days || []).filter(x => x && x.date).slice().sort((a, b) => (a.date < b.date ? -1 : 1));
-  if (d.length < 14) return null;
-  const last = d.slice(-7), prev = d.slice(-14, -7);
+const shift = (iso, n) => { const t = new Date(iso + 'T12:00:00Z'); t.setUTCDate(t.getUTCDate() + n); return t.toISOString().slice(0, 10); };
+/** Rows needed in each half for a read. */
+export const FADE_HALF_MIN = 3;
+/** Frequency must rise at least this much to count as up. */
+export const FREQ_UP = 0.03;
+/** The 14 days ending at `to`: the last 7 (to-6..to) vs the 7 before (to-13..to-7), from day rows
+    ({ date, clicks, impressions, reach, ctr, frequency }). Only rows inside those 14 days count. null (too few days)
+    unless each half has FADE_HALF_MIN rows and the newest row is no more than 2 days before `to`.
+    CTR = clicks over impressions per half; frequency = impressions over reach per half (the mean of the daily
+    frequency only when reach is missing). */
+export function fadeRead(days = [], to) {
+  const all = (days || []).filter(x => x && x.date).slice().sort((a, b) => (a.date < b.date ? -1 : 1));
+  const end = to || (all.length ? all[all.length - 1].date : null);
+  if (!end) return null;
+  const mid = shift(end, -6), start = shift(end, -13);
+  const d = all.filter(x => x.date >= start && x.date <= end);
+  const last = d.filter(x => x.date >= mid), prev = d.filter(x => x.date < mid);
+  if (last.length < FADE_HALF_MIN || prev.length < FADE_HALF_MIN) return null;
+  if (last[last.length - 1].date < shift(end, -2)) return null;
   const ctrOf = list => { const c = sum(list, x => x.clicks), i = sum(list, x => x.impressions); return i > 0 ? c / i : mean(list.map(x => x.ctr)); };
-  const fOf = list => mean(list.map(x => x.frequency));
+  const fOf = list => { const i = sum(list, x => x.impressions), r = sum(list, x => x.reach); return r > 0 ? i / r : mean(list.map(x => x.frequency)); };
   const ch = (a, b) => (ok(a) && ok(b) && +b !== 0 ? +a / +b - 1 : null);
   const c0 = ctrOf(prev), c1 = ctrOf(last), f0 = fOf(prev), f1 = fOf(last);
   return { ctrBefore: c0, ctrAfter: c1, freqBefore: f0, freqAfter: f1, ctr: ch(c1, c0), frequency: ch(f1, f0), from: last[0].date, to: last[last.length - 1].date };
 }
-/** 'fading' = CTR down 20% or more and frequency up; 'close' = CTR down 10 to 20% and frequency up; 'steady';
-    'few' = under 14 days of rows (never fading). */
+/** 'fading' = CTR down 20% or more and frequency up 3% or more; 'close' = CTR down 10 to 20% with frequency up;
+    'steady'; 'few' = not enough days in the window (never fading). */
 export function fadeState(f) {
   if (!f) return 'few';
   if (!ok(f.ctr) || !ok(f.frequency)) return 'steady';
-  if (f.frequency > 0 && f.ctr <= -0.2) return 'fading';
-  if (f.frequency > 0 && f.ctr <= -0.1) return 'close';
+  if (f.frequency >= FREQ_UP && f.ctr <= -0.2) return 'fading';
+  if (f.frequency >= FREQ_UP && f.ctr <= -0.1) return 'close';
   return 'steady';
 }
 /** The ads worth a day read: aged 8 days or more, biggest spend first, 12 at most. */
@@ -113,19 +152,28 @@ export function fadingPick(ads, max = FADE_MAX) {
   return (ads || []).filter(a => ok(a.age) && +a.age >= FADE_MIN_AGE && ok(a.spend) && +a.spend > 0)
     .slice().sort((a, b) => b.spend - a.spend).slice(0, max);
 }
-/** The fading tile: count, share of spend held, how many of them still meet goal. */
+/** The fading tile. Only ads whose days could be read count: a failed or too-short read is never "not fading".
+    -> { n: fading count or null, checked, picked, share, meeting, note }
+    note when n is null: 'No ad old enough to check' | 'Could not read the days' | 'Too few days to check'. */
 export function fadingSummary(rows, ads, goals) {
-  const fading = (rows || []).filter(r => r.state === 'fading');
+  const list = rows || [];
+  const readable = list.filter(r => !r.failed && r.state !== 'few');
+  const fading = readable.filter(r => r.state === 'fading');
   const total = sum(ads || [], a => a.spend);
   const held = sum(fading, r => r.ad.spend);
-  return { n: fading.length, share: total > 0 ? held / total : null, meeting: fading.filter(r => goalState(r.ad, goals) === 'meeting').length };
+  const out = { n: fading.length, checked: readable.length, picked: list.length, share: total > 0 ? held / total : null, meeting: fading.filter(r => goalState(r.ad, goals) === 'meeting').length, note: null };
+  if (!readable.length) {
+    out.n = null; out.share = null;
+    out.note = !list.length ? 'No ad old enough to check' : list.some(r => r.failed) ? 'Could not read the days' : 'Too few days to check';
+  }
+  return out;
 }
 
-/** Run fn over items, n at a time. -> results in order. */
-export async function runLimited(items, n, fn) {
+/** Run fn over items, n at a time. alive(): false stops starting new items (a newer run took over). -> results. */
+export async function runLimited(items, n, fn, alive = () => true) {
   const out = new Array(items.length);
   let i = 0;
-  const worker = async () => { while (i < items.length) { const k = i++; out[k] = await fn(items[k], k); } };
+  const worker = async () => { while (i < items.length && alive()) { const k = i++; out[k] = await fn(items[k], k); } };
   await Promise.all(Array.from({ length: Math.max(1, Math.min(n, items.length)) }, worker));
   return out;
 }
@@ -173,10 +221,11 @@ export function sortAds(ads, by = 'spend') {
     return low ? x - y : y - x;
   });
 }
-/** The wall's filter: goal state chips (any picked), fading ids, a group key. */
+/** The wall's filter: goal state chips (any picked), fading ids, a group key. A group row counts sales ads only
+    (the worker's rollups leave lead ads out), so a group filter leaves them out too. */
 export function filterAds(ads, { states = [], fading = null, group = null, goals } = {}) {
   return (ads || []).filter(a => {
-    if (group && keyOf(groupOf(group.by), a) !== group.key) return false;
+    if (group && (a.obj === 'leads' || keyOf(groupOf(group.by), a) !== group.key)) return false;
     if (!states.length) return true;
     return states.some(s => (s === 'fading' ? !!fading && fading.has(a.id) : goalState(a, goals) === s));
   });
