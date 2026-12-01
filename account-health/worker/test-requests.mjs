@@ -110,7 +110,9 @@ await check('a client request posts ONE line to the brand\'s INTERNAL channel; a
   const r = await ah(CLIENT, 'POST', '/api/requests', { act: 'brand_alpha', title: 'Pause the hoodie ads', text: 'We sold out of medium.', link: 'https://example.com/hoodie' });
   assert.equal(r.status, 200); ids.req = r.j.id; assert.equal(r.j.notified, true);
   assert.equal(slack.length, 1); assert.equal(slack[0].channel, 'C_ALPHA_IN'); assert.match(slack[0].text, /^CLIENT · Alpha Golf: Handle Nick's request: Pause the hoodie ads/);
-  assert.match(slack[0].blocks[0].text.text, /^\*CLIENT · Alpha Golf\*\n\S+  Handle Nick's request: Pause the hoodie ads\nWhy: We sold out of medium\.$/, 'lane first, the strategist (or Cole) tagged, the why');
+  /* The house style (740587b2, 2026-11-26): a header "LANE · Brand: the ask", then the tagged person and the why. */
+  assert.deepEqual(slack[0].blocks[0], { type: 'header', text: { type: 'plain_text', text: "CLIENT · Alpha Golf: Handle Nick's request: Pause the hoodie ads" } }, 'lane first');
+  assert.match(slack[0].blocks[1].text.text, /^<@\w+>  We sold out of medium\.$/, 'the strategist (or Cole) tagged, the why');
   assert.ok(!slack.some(m => /CLIENT/.test(m.channel)), 'never the client channel');
   assert.equal((await ah(CLIENT, 'POST', '/api/requests', { act: 'brand_alpha', kind: 'approval', what: 'offer', title: 'x', text: 'y' })).status, 403);
   assert.equal((await ah(CLIENT, 'POST', '/api/requests', { act: 'brand_beta', title: 'Sneaky', text: 'x' })).status, 403);

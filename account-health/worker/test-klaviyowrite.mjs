@@ -190,7 +190,9 @@ await check('schedule: refuses now and non-drafts; sets a fixed time, reads it b
   const r = await acts.klaviyo_campaign_schedule.apply(env, p.patch, null, COLE);
   assert.ok(r.ok, r.error);
   const ss = CAMPS['01DRAFT000000000000000000A'].send_strategy; assert.equal(ss.method, 'static'); assert.equal(ss.options.is_local, false);
-  assert.equal(new Date(ss.datetime).getUTCHours(), 14, '9:00 Central (CDT) = 14:00 UTC');
+  /* 9:00 Central is 14:00 UTC in CDT and 15:00 UTC in CST; the date is 3 days out, so it depends on the run date. */
+  const cdt = /GMT-5/.test(new Intl.DateTimeFormat('en-US', { timeZone: 'America/Chicago', timeZoneName: 'shortOffset' }).format(new Date(local + ':00Z')));
+  assert.equal(new Date(ss.datetime).getUTCHours(), cdt ? 14 : 15, '9:00 Central = 14:00 UTC (CDT) or 15:00 UTC (CST)');
   const order = calls.filter(c => c.p.includes('01DRAFT') || c.p === '/api/campaign-send-jobs/').map(c => `${c.m} ${c.p}`);
   assert.ok(order.lastIndexOf('PATCH /api/campaigns/01DRAFT000000000000000000A/') < order.lastIndexOf('POST /api/campaign-send-jobs/'), 'time set before the send job');
   assert.equal(CAMPS['01DRAFT000000000000000000A'].status, 'Scheduled');

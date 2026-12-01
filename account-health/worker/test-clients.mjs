@@ -572,7 +572,8 @@ await check('invite links (2026-11-06): any Google account claims an invite once
 
 await check('the 2026-10-27 audit: act_id alone is written back as act (no fall-through to every brand), an upload-typed body is refused off the upload routes, Creators / Today\'s calls / Social routes a client opens answer', async () => {
   /* act_id only: the calendar used to answer every brand's dates (its handler reads `act`). */
-  const cal = await ah(CLIENT, 'GET', '/api/calendar?act_id=brand_alpha');
+  /* A fixed window: the fixture dates are in Nov 2026 and the default window (today - 21 days) would age them out. */
+  const cal = await ah(CLIENT, 'GET', '/api/calendar?act_id=brand_alpha&from=2026-10-01&to=2026-12-31');
   assert.equal(cal.status, 200, JSON.stringify(cal.j));
   const items = cal.j.items || cal.j.events || [];
   assert.ok(items.some(e => e.name === 'Alpha drop'), 'its own date is there');
