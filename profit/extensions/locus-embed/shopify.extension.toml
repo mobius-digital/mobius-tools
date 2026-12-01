@@ -1,0 +1,6 @@
+# Locus theme app embed (2026-12-01, own tracking PR 2). One app embed block (blocks/locus-embed.liquid, target head)
+# that sets first-party visitor cookies on the store's own domain and puts the visitor id on the cart, so an order can
+# be matched to its visits. It sends no events. The merchant switches it on in the theme editor (Locus gives the link).
+# Format: shopify.dev/docs/apps/build/online-store/theme-app-extensions/configuration
+name = "locus-embed"
+type = "theme"

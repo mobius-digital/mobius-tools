@@ -2,7 +2,7 @@
 
 Made by `node engine/worker/tools/gen-lists.mjs`. Do not edit by hand.
 
-130 routes: 65 answered by the engine (ported), 65 forwarded to the old engine.
+131 routes: 65 answered by the engine (ported), 66 forwarded to the old engine.
 
 ## platform
 
@@ -77,6 +77,7 @@ Made by `node engine/worker/tools/gen-lists.mjs`. Do not edit by hand.
 | GET | `/pw/api/hub/email` | team, client | need | ported | Email and text sales, campaigns against flows and the share of store sales, by brand and by day. |
 | GET | `/pw/api/hub/stockads` | team, client | need | ported | The ad spend tied to each product over the last 30 days, from the orders each ad won. Forwards when many brands are asked at once. |
 | GET | `/pw/api/hub/store` | team, client | need | ported | Sales, orders, discounts, returns, new against returning and what sells, by brand and by day. Forwards when the kept product names are over a day old. |
+| GET | `/pw/api/shopify/pixel` | team | need | forwarded | Visit tracking on one brand's store: on or off, the last visit received, visits in 24 hours, theme embed seen. |
 
 ## ads
 

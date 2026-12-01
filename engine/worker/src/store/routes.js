@@ -46,4 +46,7 @@ export const routes = [
   { method: 'GET', path: '/ah/api/supply/client', access: open, input: null, handler: 'forward',
     doc: 'The stock state of one brand: what is on hand, on order and running low.',
     source: forwarded('account-health/worker/src/stock.js', 'reads the stock worker with a token the engine does not hold') },
+  { method: 'GET', path: '/pw/api/shopify/pixel', access: { team: true, client: false, brand: 'need' }, input: null, handler: 'forward',
+    doc: 'Visit tracking on one brand\'s store: on or off, the last visit received, visits in 24 hours, theme embed seen.',
+    source: { old: 'pw', file: 'profit/worker/src/shoppixel.js', engine: 'forward', why: 'reads the pixel status the profit worker keeps next to the store\'s Shopify token' } },
 ];

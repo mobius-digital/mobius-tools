@@ -430,6 +430,15 @@ profit/
   3-day read, then a separate re-read from the marked day (put back where the page cap stopped it; a day past what the
   orders list can reach is dropped). customers/redact and customers/data_request act on these rows for real (exports in
   `p_shop_data_requests`, read at `GET /api/shopify/data-requests`, owner only); shop/redact clears all three.
+- **Locus web pixel (2026-12-01, own tracking PR 2).** The app root `profit/` now holds two extensions:
+  `extensions/locus-pixel` (web pixel, strict sandbox, rules in `src/core.js`, tested by `worker/test-lcpixel.mjs`) and
+  `extensions/locus-embed` (theme app embed, head, sets `_lc_vid`/`_lc_ft` and puts the ids on the cart). Off on every
+  store until switched on: the owner presses "Turn on visit tracking" in the app (optional scopes `write_pixels` +
+  `read_customer_events`, `shopify.scopes.request`), then `src/shoppixel.js` `pixelOn` makes the `p_lc_shop` row (random
+  ingest key) and calls `webPixelCreate` with `{ accountID, endpoint, em }`. Team: `GET /api/shopify/pixel?act=`,
+  owner `POST /api/shopify/pixel {act, on}`. Events go to the separate worker `track/worker` (locus-track, its own D1
+  `PX`, Queue, R2); profit never reads `PX`. customers/redact and shop/redact also queue a row in `lc_redact_queue`
+  for that worker. Never store an IP, a user agent string, a raw email or a query key outside KEEP_KEYS.
 - **Shopify webhooks are configured in `profit/shopify.app.toml`, not in a dashboard
   form.** Cole went looking for the form and there isn't one any more; `shopify app
   deploy` pushes the scopes and webhook subscriptions from that file. `embedded` is TRUE

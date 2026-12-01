@@ -28,7 +28,8 @@ import { handleSeason, seasonPublic } from './season.js';
 import { handleShopifyApp, REQUIRED_SCOPES, missingScopes } from './shopifyapp.js';
 import { shopToken, exchangeCode, ensureTokenColumns } from './shoptoken.js';
 import { syncShopDaily, noteSyncError, ensureShopDaily, backfillShopOrders, holdsAllOrders } from './shopsync.js';
-import { ORDER_TOPICS, handleOrderWebhook, redactCustomer, dataRequest, redactShopOrders, ensureShopOrders } from './shoporders.js';
+import { ORDER_TOPICS, handleOrderWebhook, redactCustomer, dataRequest, redactShopOrders, ensureShopOrders, shopifyId } from './shoporders.js';
+import { pixelStatus, pixelOn, pixelOff, pixelUninstalled, embedLink, queueRedact, ensureLcShop } from './shoppixel.js';
 import { storeSwitch, markSource, sourceOf, storeTag, storeDaily, storeMode, storeSettingKey, STORE_MODES } from './storesource.js';
 import { handleScenario } from './scenario.js';
 import { handleDashboard, liveLayout } from './dashboard.js';
@@ -324,8 +325,8 @@ async function sessionEmail(env, request) {
 // the two. read_reports is what grants shopifyqlQuery (cohorts come from ShopifyQL `FROM customers`; without it they
 // fail silently). read_inventory = stock and cost per item, read_returns = refund and return detail (2026-11-24).
 // write_products and write_discounts are OPTIONAL since 2026-11-24 (requirement 3.2): a store grants them from inside
-// the app (shopifyapp.js OPTIONAL_SCOPES) only if it wants Locus to change products or codes. Do NOT add write_pixels
-// or read_customer_events until the app has a pixel to show for them.
+// the app (shopifyapp.js OPTIONAL_SCOPES) only if it wants Locus to change products or codes. write_pixels and
+// read_customer_events are OPTIONAL too (2026-12-01): asked only when the owner turns on visit tracking (shoppixel.js).
 // The list itself lives in shopifyapp.js REQUIRED_SCOPES (2026-11-26) so the app page, this and the TOML test share one.
 const SHOPIFY_SCOPES = REQUIRED_SCOPES.join(',');
 /** An install code (p_oauth_state) is good for this long. */
@@ -489,6 +490,10 @@ async function redactShop(env, shop) {
     if (!other) await run(`DELETE FROM p_cohorts WHERE act_id = ?1`, row.act_id);
   }
   await run(`DELETE FROM p_shopify WHERE shop = ?1`, shop);
+  /* Visitor rows from the web pixel live in the locus-track worker's own database: leave it a request to delete every
+     one for this shop (raw files included), then drop the shop's ingest key so nothing more is accepted. */
+  await queueRedact(env, shop, 'shop');
+  await run(`DELETE FROM p_lc_shop WHERE shop = ?1`, shop);
 }
 
 /* ---------------- accounts ---------------- */
@@ -2147,7 +2152,7 @@ export default {
        These are called by Shopify and by merchants, never by a signed-in Mobius user,
        so they sit above the dashboard auth gate and authenticate themselves by HMAC. */
     /* The embedded app inside the Shopify admin (2026-10-18, review 131577): its page and its session-token API. */
-    if (path === '/shopify/app' || path === '/shopify/app/api/report' || path === '/shopify/app/api/scopes') {
+    if (path === '/shopify/app' || path === '/shopify/app/api/report' || path === '/shopify/app/api/scopes' || path === '/shopify/app/api/pixel') {
       const r = await handleShopifyApp(request, env, url, { saveToken: (shop, t) => saveShopToken(env, shop, t) });
       if (r) return r;
     }
@@ -2209,6 +2214,8 @@ export default {
         // The token is dead the moment the merchant uninstalls - stop using it.
         await env.DB.prepare(`UPDATE p_shopify SET uninstalled_at = datetime('now'), access_token = '' WHERE shop = ?1`).bind(shop).run().catch(() => {});
         await env.DB.prepare(`UPDATE p_shopify SET refresh_token = NULL, expires_at = NULL, refresh_expires_at = NULL WHERE shop = ?1`).bind(shop).run().catch(() => {});
+        // Shopify removes the app's web pixel with the app: the pixel row says off too (shoppixel.js).
+        await pixelUninstalled(env, shop).catch(() => {});
       } else if (topic === 'shop/redact') {
         // 48h after uninstall: every row about this shop goes, not only the token.
         await redactShop(env, shop);
@@ -2227,6 +2234,9 @@ export default {
         // Every row held for that customer in that shop: their orders (by customer id or orders_to_redact), the
         // orders' refunds, and any saved data-request export. Nothing else in Locus is keyed to a Shopify customer.
         if (shop) await redactCustomer(env, shop, body);
+        // Visitor rows from the web pixel (locus-track worker): a request it carries out within 15 minutes.
+        if (shop) await queueRedact(env, shop, 'customer', { customerId: shopifyId(body?.customer?.id),
+          orderIds: (Array.isArray(body?.orders_to_redact) ? body.orders_to_redact : []).map(shopifyId).filter(Boolean) });
       } else if (topic === 'customers/data_request') {
         // The export of every row held for the customer, saved for the team to send to the store owner
         // (GET /api/shopify/data-requests, owner only).
@@ -2808,6 +2818,10 @@ export default {
           `SELECT act_id, COUNT(*) AS n, MAX(as_of) AS as_of FROM p_cohorts GROUP BY act_id`,
         ).all().catch(() => ({ results: [] }));
         const coBy = Object.fromEntries(coRows.map(r => [r.act_id, r]));
+        /* The web pixel per store (shoppixel.js): on, and when it last sent a visit. */
+        await ensureLcShop(env).catch(() => {});
+        const { results: pxRows } = await env.DB.prepare(`SELECT shop, enabled, pixel_id, last_event_at FROM p_lc_shop`).all().catch(() => ({ results: [] }));
+        const pxBy = Object.fromEntries(pxRows.map(r => [r.shop, r]));
 
         const byAct = {};
         for (const sh of shops) if (sh.act_id) (byAct[sh.act_id] ??= []).push(sh);
@@ -2842,6 +2856,7 @@ export default {
             backfill: live ? (live.backfill_done_at ? 'done' : !holdsAllOrders(live.scopes) ? 'needs read_all_orders' : live.backfill_cursor || 'not started') : null,
             backfill_error: live?.backfill_error ?? null,
             cohort_months: co?.n ?? 0, cohort_as_of: co?.as_of ?? null,
+            pixel: live ? { on: !!(pxBy[live.shop]?.enabled && pxBy[live.shop]?.pixel_id), last_event_at: pxBy[live.shop]?.last_event_at ?? null } : { on: false, last_event_at: null },
             install_url: installUrl(addrBy[a.act_id] || live?.shop || past?.shop || a.tw_shop),
           };
         });
@@ -2879,6 +2894,30 @@ export default {
        * returning come from the orders list, which reaches back 60 days unless the store granted read_all_orders.
        * One store per call (Shopify rate limits, the subrequest cap); a busy store answers resume_from: call again
        * with &from=<that day>. The hourly account-health tick keeps the last 3 days fresh after this. */
+      /* Locus visit tracking (own tracking PR 2, shoppixel.js): the web pixel on one brand's store.
+         GET ?act=<brand> (team): { on, pixel_id, scopes_ok, last_event_at, events_24h, embed_seen_at, email_match, embed_link }.
+         POST { act, on } (owner): switch it. Turning on needs the store to have allowed the two pixel scopes already
+         (the owner presses Turn on inside the app, which asks Shopify); otherwise 403 needs_scopes. */
+      if (path === '/api/shopify/pixel' && (request.method === 'GET' || request.method === 'POST')) {
+        if ((await authKind(request, env)) !== 'admin') return json({ error: 'team only' }, 403);
+        const b = request.method === 'POST' ? await request.json().catch(() => ({})) : {};
+        if (request.method === 'POST' && !(await isOwner(request, env))) return json({ error: 'owner only' }, 403);
+        const act = await resolveBrandId(env, String(b.act || url.searchParams.get('act') || '')).catch(() => '') || String(b.act || url.searchParams.get('act') || '');
+        if (!act) return json({ error: 'act is required' }, 400);
+        const row = await env.DB.prepare(
+          `SELECT shop, act_id, scopes FROM p_shopify WHERE act_id = ?1 AND uninstalled_at IS NULL AND access_token <> '' ORDER BY installed_at DESC LIMIT 1`,
+        ).bind(act).first().catch(() => null);
+        if (!row) return json({ error: 'no connected store for that brand' }, 404);
+        if (request.method === 'POST') {
+          try {
+            const token = await shopToken(env, row.shop);
+            if (b.on === false) await pixelOff(env, row.shop, { token });
+            else await pixelOn(env, row.shop, { token, scopes: row.scopes, actId: row.act_id });
+          } catch (e) { return json({ error: e.message, code: e.code || null }, e.status && e.status >= 400 && e.status < 600 ? e.status : 500); }
+        }
+        return json({ act, shop: row.shop, ...(await pixelStatus(env, row.shop, { scopes: row.scopes, token: request.method === 'GET' ? await shopToken(env, row.shop).catch(() => null) : null })), embed_link: embedLink(row.shop, env.SHOPIFY_API_KEY) });
+      }
+
       if (path === '/api/shopify/orders-sync' && request.method === 'POST') {
         if (!(await isOwner(request, env))) return json({ error: 'owner only' }, 403);
         const act = url.searchParams.get('act');
