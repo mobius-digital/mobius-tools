@@ -701,3 +701,26 @@ Still open on Home:
 - Sample mode fixtures ignore the window (hero today $9,800 vs Store MER block $90,500 for the same day): needs the
   sample reader in data.js to scale fixtures by window, then a test that sample store_sales today equals the hourly sum.
 - router.js BUILT does not list home/index (screenshots add it at runtime).
+
+## 2026-12-01: Reports approve and send (B-ui, v6 Meetings + Reports plan 4.2)
+
+Built:
+- **Team panel** (`pages/reports/panel.js`) under the cover on Weekly and Monthly, team and owner only (never in See as
+  client, never for a client; its read `GET /api/report-read` is not asked then). State line and who approved, scope
+  line ("Store sales: Online store only" or a warn line when the report counts every channel), talking points folded,
+  the call's "Tell the client" and "Need from you" lines read only, notes + **Draft the read** (the only model write,
+  pressed by a person), the read editor with a count against 2,000, Approve and send (confirm names the client
+  channel and the sender), Approve only, Do not send, Regenerate (confirm), Preview what the client sees, Copy client
+  link. Every write is one name in `write.js`. A sent report is read only. Server errors print as the server says them.
+- **Frozen numbers on drafts**: any report row draws its frozen `data_json` ("Numbers as they will be sent, made
+  <time>"); live numbers only when no row exists. The old "Preview: nothing typed here is saved" editors are gone.
+- **The client's link** `report.html` + `pages/reports/public.js`: a whitelist renderer, always the client view, in
+  the v6 tokens (light and dark, checked at 390 with no sideways scroll). Preview bar for a signed in team member on a
+  draft. Bad token, no sent report, network error states. `profit/v5/report.html` forwards here with the query.
+- `fromFrozen` returns `scope` (store_scope, "All channels" when missing), `noCompare` and `previousNote`.
+
+Not verified live (needs the merged and deployed workers): acceptance 4.6 items 1 to 8 on real data (Draft the read,
+Approve only, Preview, Approve and send on a brand Cole names, an old v5 link, the private window, See as client
+network tab, Do not send then Send refused, Store sales equal across the link, the meeting and the Slack post).
+Checked in the sample world only: the panel draws, Approve only runs with no network, See as client has no panel and no
+textarea, report.html and the v5 forward at desktop and 390 dark.

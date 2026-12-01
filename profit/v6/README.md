@@ -49,6 +49,8 @@ for f in tests/[a-z]*.mjs; do node "$f"; done
 | `layer.mjs` | Meta sales campaign spend by day, the ads list state, the last year table compare, the running MER, the sample world by window, the bullet scale, the running estimate, the week compare |
 | `admedia.mjs` | video ads play in place: play mark and poster, the source order (ad url, `/api/ad-video`, `/api/ad-original`), fall through, "Video could not load", stills untouched, Enter and Space |
 | `home.mjs` | Home's sums (now in `metrics.js`); sample store sales today equal the hourly sum |
+| `reportpanel.mjs` | the Reports team panel: one named write per button, Approve and send refuses an empty read, a sent report has no enabled control that changes it, no panel and no report-read request for a client or See as client, the scope warn line |
+| `reportpublic.mjs` | the client's report page (`report.html`, `pages/reports/public.js`): a whitelist renderer, no team field reaches it, no compare when `previous` is null, the scope label, the preview bar, the same numbers as Reports, bad token, no banned imports |
 
 ## The rules
 

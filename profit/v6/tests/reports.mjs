@@ -329,4 +329,30 @@ await ok('the client view in the sample: ?as=client turns team-only parts off', 
   assert.ok(/as=client/.test(src) && /isSample\(\) && /.test(src), 'sample only, never on real data');
 });
 
+/* ---- 2026-12-01, B-ui: the online store scope and the no-compare report ---- */
+await ok('fromFrozen: the scope follows store_scope (a report from before the split counts every channel)', () => {
+  const base = { totals: { sales: 1000, spend: 400, mer: 2.5 }, previous: { sales: 800, spend: 400, mer: 2 } };
+  assert.deepEqual(fromFrozen({ ...base, store_scope: 'web' }).scope, { id: 'web', label: 'Online store only', webOnly: true });
+  assert.equal(fromFrozen({ ...base, store_scope: 'all' }).scope.label, 'All channels');
+  assert.equal(fromFrozen(base).scope.label, 'All channels');
+  assert.equal(fromFrozen(base).noCompare, false); assert.equal(fromFrozen(base).previousNote, null);
+});
+await ok('fromFrozen: previous null means no compare on any number, with the report\'s own note', () => {
+  const f = fromFrozen({ totals: { sales: 1000, spend: 400, mer: 2.5, orders: 10, new_orders: 6, ncpa: 66.67, aov: 100 }, previous: null, previous_note: 'No compare: the earlier period was counted on every channel.', store_scope: 'web' });
+  for (const k of ['store', 'spend', 'mer', 'nc', 'ncCost', 'avg', 'ord']) assert.equal(f[k].compare, null, k);
+  assert.equal(f.noCompare, true); assert.equal(f.previousNote, 'No compare: the earlier period was counted on every channel.');
+  assert.equal(f.store.value, 1000);
+});
+await ok('a draft row draws its frozen numbers; live numbers only when no row exists; the fake editor is gone', () => {
+  const src = fs.readFileSync(new URL('../pages/reports/report.js', import.meta.url), 'utf8');
+  assert.ok(/const frozenRead = row \? await reportFrozen\(/.test(src), 'any report row is read frozen');
+  assert.ok(!/nothing typed here is saved/i.test(src), 'the preview editor is gone');
+  assert.ok(/Numbers as they will be sent, made /.test(src));
+  assert.ok(/loadPanel\(b, p, row, \{ allowed: canEdit\(ctx\) \}\)/.test(src), 'the team read is asked only when the panel is allowed');
+  assert.ok(/const teamPanel = TEAM \?/.test(src), 'the panel only for the team');
+  const s2 = sampleFrozen({ kind: 'weekly', from: '2026-11-16', to: '2026-11-22' }, null);
+  const f = fromFrozen(s2);
+  assert.equal(f.scope.id, 'web'); assert.ok(f.store.value > 0);
+});
+
 done('reports');
