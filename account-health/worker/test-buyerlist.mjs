@@ -7,7 +7,7 @@
 import { DatabaseSync } from 'node:sqlite';
 import assert from 'node:assert/strict';
 import { buildBuyerList, setState, readState, buyerMessage, buyerPostTick, buyerSettings, saveBuyerSettings, headOf, oneLine, shortWhy, DEFAULT_BUYER_CHANNEL,
-  normDays, isLaunchDay, nextLaunchDay, launchedRows, isStalled, stalledRow, cardOf, setDecision, readDecisions, pastTense, whatWeDidText } from './src/buyerlist.js';
+  normDays, isLaunchDay, nextLaunchDay, launchedRows, isStalled, stalledRow, cardOf, callRow, adIdOf, setDecision, readDecisions, pastTense, whatWeDidText } from './src/buyerlist.js';
 import { cardToLive } from './src/launch.js';
 
 const db = new DatabaseSync(':memory:');
@@ -285,6 +285,27 @@ await check('the card (2026-11-05): a rule row with no read gets kind, level, ob
   assert.deepEqual([r.kind, r.level, r.object, r.do, r.because, r.ad_ids], ['trim', 'ad', 'Hook B in Broad', 'Turn off Hook B, keep the set', 'The set works; this ad does not.', ['3331']]);
   const n = cardOf({ kind: 'minoff', nudge: 'not_picked', name: '415 | Test 415', action: 'Take the minimum off and pause', why: 'x', do: 'minoff', min: 20, currency: 'USD' });
   assert.equal(n.kind, 'cut'); assert.ok(n.facts.some(f => f.l === 'Minimum' && f.v === '$20/day'));
+});
+
+await check('UL-6: the card and the rule read the same numbers; an ad id is never "[object Object]"', () => {
+  /* the morning read saw $0 where the rule saw $255 in 14 days: the rule's numbers and words lead */
+  const c = cardOf({ kind: 'cut', level: 'adset', name: 'Creator Pool', action: 'Pause this ad set', why: '$255 in 14 days, $85 a new customer.', why_full: '$255 in 14 days, $85 a new customer.',
+    spend: 255, days: 14, results: 3, cpa: 85, goal: 43, metric: 'ncpa', currency: 'USD', do: 'pause',
+    card: { kind: 'cut', facts: [{ l: 'Spend 14d', v: '$0' }], because: 'It has spent $0 in 14 days.', do: 'Turn it off', ad_ids: ['[object Object]', '120200000000000001'] } });
+  assert.equal(c.facts.find(f => /^Spend/.test(f.l)).v, '$255');
+  assert.equal(c.because, '$255 in 14 days, $85 a new customer.');
+  assert.equal(c.do, 'Pause this ad set');
+  assert.deepEqual(c.ad_ids, ['120200000000000001']);
+  /* a read that agrees keeps its words */
+  const k = cardOf({ kind: 'cut', name: 'Hook B', action: 'Pause', why: 'x', spend: 90, days: 7, currency: 'USD', card: { facts: [{ l: 'Spend 7d', v: '$92' }], because: 'The set works; this ad does not.' } });
+  assert.equal(k.because, 'The set works; this ad does not.'); assert.equal(k.facts[0].v, '$90');
+  /* top_ad from the profit worker is an object */
+  assert.equal(adIdOf({ ad_id: '120200000000000002', name: 'x', share: 0.7 }), '120200000000000002');
+  assert.equal(adIdOf({}), null); assert.equal(adIdOf('5'), '5');
+  const row = callRow({ kind: 'cut', act_id: 'b', adset_id: '7', adset: 'Set', why: 'x', top_ad: { ad_id: '120200000000000003', name: 'Top', share: 0.8 } });
+  assert.equal(row.top_ad, '120200000000000003');
+  assert.ok(cardOf(row).ad_ids.includes('120200000000000003'));
+  assert.ok(!cardOf(row).ad_ids.some(id => /object/i.test(id)));
 });
 
 await check('Yes / No: a decided row stays on the list today, marked, and counts as decided; No carries his line; clear = back to undecided; tomorrow it is quiet (Done)', async () => {

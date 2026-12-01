@@ -504,6 +504,30 @@ export function attrRows(got = {}) {
     return { ...m, ready: true, orders: ok(g.purchases) ? +g.purchases : null, sales: ok(g.revenue) ? +g.revenue : null, roas: div(g.revenue, g.spend), cpa: div(g.spend, g.purchases) };
   });
 }
+/** The models the sheet's head already shows, in the shape sumDays gives: the picked model from the ad row, Meta's
+    own count from the ad row's platform numbers. A model the head does not show is left to the day read. */
+export function headRows(ad, picked, got = {}) {
+  const out = {};
+  const has = v => v != null && Number.isFinite(+v);
+  if (picked && picked !== 'platform' && (picked in got || picked === 'tw_pixel' || picked === 'tw_first') && (has(ad.purchases) || has(ad.revenue)))
+    out[picked] = { spend: ad.spend, revenue: ad.revenue, purchases: ad.purchases };
+  if (has(ad.platformPurchases) || has(ad.platformRevenue)) out.platform = { spend: ad.spend, revenue: ad.platformRevenue, purchases: ad.platformPurchases };
+  else if (picked === 'platform' && (has(ad.purchases) || has(ad.revenue))) out.platform = { spend: ad.spend, revenue: ad.revenue, purchases: ad.purchases };
+  return out;
+}
+
+/** The orders tab's head line: { cell, partial, note }. cell: the count in the cell the tab was opened from. A list
+    shorter than the cell says which part it shows (the read lists the newest orders only). */
+export const ORDERS_PAGE = 50;
+export function ordersList(orders = [], cellCount = null) {
+  const n = orders.length;
+  const cell = cellCount != null && Number.isFinite(+cellCount) ? Math.round(+cellCount) : null;
+  const partial = cell != null && n < cell;
+  const note = partial ? `Showing the newest ${n.toLocaleString('en-US')} of ${cell.toLocaleString('en-US')} orders: the order list is read newest first and stops at ${n.toLocaleString('en-US')}.`
+    : `All ${n.toLocaleString('en-US')} ${n === 1 ? 'order' : 'orders'}, newest first.`;
+  return { cell, partial, note };
+}
+
 /** Days summed: { spend, revenue, purchases }. */
 export function sumDays(days = []) {
   const s = k => r2((days || []).reduce((t, d) => t + (ok(d[k]) ? +d[k] : 0), 0));

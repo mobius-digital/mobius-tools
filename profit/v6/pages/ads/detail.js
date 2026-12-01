@@ -28,7 +28,7 @@ import { goalRead, sheetTiles, setCard, isLeadAd } from './model.js';
 import { session } from '../../session.js';
 import { adsStyles } from './style.js';
 import { callFor } from '../../calls.js';
-import { flattenAds, deliveryOf, attrRows, sumDays, setShareRows, placementRows, medianCurve, fadeRead, fadeWords, spansFrom, adChanges } from './model.js';
+import { flattenAds, deliveryOf, attrRows, sumDays, setShareRows, placementRows, medianCurve, fadeRead, fadeWords, spansFrom, adChanges, headRows, ordersList, ORDERS_PAGE } from './model.js';
 import { setShare, attrTable, placements, retention, ctrFrequency, timeline } from './adcharts.js';
 
 const f = (v, k, cur) => (v == null ? NONE : numText(v, k, { cur }));
@@ -210,7 +210,6 @@ function moreNumbers(o, cur, model) {
   const funnel = h('div', { class: 'fun' },
     funnelRow('Impressions', ad.impressions, null, ''),
     funnelRow('Link clicks', ad.clicks, rate(ad.clicks, ad.impressions), 'of impressions'),
-    funnelRow('Landing page views', null, null, '', true),
     funnelRow('Adds to cart', ad.atc, rate(ad.atc, ad.clicks), 'of link clicks'),
     funnelRow('Checkouts', ad.checkouts, rate(ad.checkouts, ad.atc), 'of carts'),
     funnelRow('Orders', ad.purchases, rate(ad.purchases, ad.checkouts), 'of checkouts'));
@@ -229,6 +228,9 @@ function moreNumbers(o, cur, model) {
     }));
     if (!Object.keys(got).length) return notConnected('The ad’s days did not load, so the models are not shown');
     const picked = modelOf(o.model).id === 'tw_last' ? null : modelOf(o.model).id;
+    /* UL-8: the rows the head already prints are the head's own numbers (the picked model's orders and sales, and
+       Meta's own count), so the table and the head can never disagree; the day read only fills the other models */
+    Object.assign(got, headRows(ad, picked, got));
     return attrTable({ rows: attrRows(got), picked, cur });
   }));
 
@@ -261,8 +263,7 @@ function moreNumbers(o, cur, model) {
     section('Funnel', 'each rate on its own base', funnel),
     section('Delivery', null, delivery),
     attr, share, place, ret,
-    copySection(ad.creative),
-    h('section', { class: 'nc-list' }, notConnected('Who saw it (age and gender): not connected yet'), ad.creative ? null : notConnected('The copy and landing page as run: not connected yet'), notConnected("The set's audience and exclusions: not connected yet")));
+    copySection(ad.creative));
 }
 
 /** The copy and link as the ad runs, from the ad creative read. */
@@ -323,14 +324,30 @@ function ordersTab(o, cur, model) {
   ordersBehind(o.ad.ordersRoute).then(r => {
     if (r.state === 'error') return swap(box, errorState({ text: r.note || 'Could not read the orders' }));
     if (!r.orders.length) return swap(box, empty({ title: 'No orders credited to this row in ' + o.win.dates }));
-    const listed = r.orders.reduce((t, x) => t + (x.total || 0), 0);
+    /* UL-9: the head repeats the cell it was opened from; when the list is shorter, it says so in plain words
+       ("the newest 128 of 456") and pages the list, never a second total that reads as a contradiction */
+    const L = ordersList(r.orders, o.ad.purchases);
     const nNew = r.orders.filter(x => x.isNew).length;
+    const tbody = h('tbody');
+    let shown = 0;
+    const more = h('button', { type: 'button', class: 'btn secondary sm' });
+    const page = () => {
+      const next = r.orders.slice(shown, shown + ORDERS_PAGE);
+      tbody.append(...next.map(x => h('tr', null, h('td', null, x.id), h('td', null, dayText(x.date)), h('td', { class: 'r' }, f(x.total, 'money_precise', cur)), h('td', null, x.isNew ? 'New' : 'Returning'), h('td', null, dayText(x.clickDate)))));
+      shown += next.length;
+      const left = r.orders.length - shown;
+      more.hidden = left <= 0;
+      more.textContent = 'Show ' + Math.min(ORDERS_PAGE, left) + ' more';
+    };
+    more.addEventListener('click', page);
+    page();
     swap(box,
-      h('dl', { class: 'adp-grid' }, stat('Orders', fmtValue(r.orders.length, 'count'), 'triple_whale'), stat('New customers', fmtValue(nNew, 'count')), stat('Returning', fmtValue(r.orders.length - nNew, 'count'))),
-      h('p', { class: 'adp-note' }, 'Credited by ' + model + '. ' + (r.capped ? 'From the newest 300 touches. ' : '') +
-        'Listed orders add to ' + f(listed, 'money_precise', cur) + '; the cell says ' + f(o.ad.revenue, 'money_precise', cur) + '.'),
+      h('dl', { class: 'adp-grid' }, stat('Orders', fmtValue(L.cell != null ? L.cell : r.orders.length, 'count'), 'triple_whale', o.ad.revenue != null ? f(o.ad.revenue, 'money', cur) : null),
+        stat(L.partial ? 'New, of those listed' : 'New customers', fmtValue(nNew, 'count')), stat(L.partial ? 'Returning, of those listed' : 'Returning', fmtValue(r.orders.length - nNew, 'count'))),
+      h('p', { class: 'adp-note' }, 'Credited by ' + model + '. ' + L.note),
       h('div', { class: 'st-wrap' }, h('table', { class: 'st' }, h('thead', null, h('tr', null, h('th', null, 'Order'), h('th', null, 'Date'), h('th', { class: 'r' }, 'Total'), h('th', null, 'Customer'), h('th', null, 'Clicked'))),
-        h('tbody', null, r.orders.map(x => h('tr', null, h('td', null, x.id), h('td', null, dayText(x.date)), h('td', { class: 'r' }, f(x.total, 'money_precise', cur)), h('td', null, x.isNew ? 'New' : 'Returning'), h('td', null, dayText(x.clickDate))))))));
+        tbody)),
+      more);
   }, e => swap(box, errorState({ text: String((e && e.message) || e) })));
   return box;
 }

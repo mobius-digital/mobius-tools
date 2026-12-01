@@ -13,7 +13,6 @@ import { hbar, BAR } from '../../kit/bar.js';
 import { wholeColumn, columnText } from '../../kit/number.js';
 import { pointName } from '../../kit/ember.js';
 import { fmtValue, NONE } from '../../fmt.js';
-import { clientView } from '../../kit/blocks.js';
 import { APP_NAME } from '../../config.js';
 import { retentionPoints, RETENTION_STEPS } from './model.js';
 
@@ -63,9 +62,8 @@ export function attrTable({ rows = [], picked, cur } = {}) {
   const maxO = Math.max(1, ...ready.map(r => r.orders || 0));
   const ms = col(ready.map(r => r.sales), cur), mc = col(ready.map(r => r.cpa), cur);
   /* rule 2: the orders bar's track is the largest row, said once under the table */
-  /* a model with no read is a team-only row in the plain words of fix 6; a client sees only the models that have numbers */
-  const client = clientView();
-  rows = client ? rows.filter(r => r.ready) : rows;
+  /* UL-8: only the models with numbers are listed, for everyone; a row per model that is not read yet was noise */
+  rows = ready;
   const table = h('div', { class: 'ac-rows ac-attr', role: 'table', 'aria-label': 'Sales by attribution model' },
     h('div', { class: 'ac-r ac-th', role: 'row' }, h('span', { role: 'columnheader' }, 'Model'), h('span', { role: 'columnheader' }, 'Orders'), h('span', { class: 'r', role: 'columnheader' }, 'Sales'), h('span', { class: 'r', role: 'columnheader' }, 'ROAS'), h('span', { class: 'r', role: 'columnheader' }, 'CPA')),
     rows.map(r => h('div', { class: 'ac-r' + (r.id === picked ? ' me' : '') + (r.ready ? '' : ' nc'), role: 'row', 'aria-current': r.id === picked ? 'true' : null },

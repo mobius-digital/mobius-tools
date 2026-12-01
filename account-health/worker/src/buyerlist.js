@@ -199,6 +199,12 @@ export function oneLine(s, n = 170) {
   const cut = x.slice(0, n - 1);
   return cut.slice(0, Math.max(cut.lastIndexOf(' '), Math.floor(n * 0.6))).replace(/[ ,;:.]+$/, '') + '…';
 }
+/* an ad id from a string, a number or an { ad_id } object (hub.js sends top_ad as { ad_id, name, share }); never
+   "[object Object]" */
+export function adIdOf(v) {
+  const id = v && typeof v === 'object' ? v.ad_id ?? v.id : v;
+  return id == null || id === '' || typeof id === 'object' ? null : String(id);
+}
 export function callRow(r) {
   const object = String(r.ad_id || r.adset_id || '');
   return { key: `${r.act_id}|${object}|${r.kind}`, kind: r.kind, act_id: r.act_id, brand: r.brand, currency: r.currency || 'USD', object,
@@ -210,7 +216,7 @@ export function callRow(r) {
     suggested_budget: r.suggested_budget || null, n_ads: r.n_ads || null, spend: r.spend ?? null, results: r.results ?? r.orders ?? null,
     /* the numbers the review flow shows and the AI reads (hub.js buyerList fields) */
     goal: r.goal ?? null, goal_roas: r.goal_roas ?? null, metric: r.judged_on || r.metric || null, cpa: r.cpa ?? null, roas: r.roas ?? null, revenue: r.revenue ?? null,
-    days: r.days ?? null, role: r.role ?? null, top_ad: r.top_ad || null, anchor_ad: r.anchor && r.anchor.ad_id ? String(r.anchor.ad_id) : null };
+    days: r.days ?? null, role: r.role ?? null, top_ad: adIdOf(r.top_ad), anchor_ad: r.anchor && r.anchor.ad_id ? String(r.anchor.ad_id) : null };
 }
 /* THE NUDGE (2026-10-27): a minimum judged on how Meta spent past it (asana-brand.js nudgeCall) carries `nudge`:
    winner = minimum off and keep it, campaign = minimum off and let the campaign decide, not_picked = minimum off and
@@ -462,7 +468,7 @@ export function cardOf(r) {
   const kind = CARD_KINDS.includes(c.kind) ? c.kind : r.kind === 'ai' ? (AI_CARD[r.ai_type] || 'note') : r.kind === 'minoff' && r.nudge === 'not_picked' ? 'cut' : KIND_CARD[r.kind] || 'note';
   const level = c.level || (r.kind === 'launch' ? 'card' : r.level || 'adset');
   const unit = m === 'cpl' ? 'lead' : 'sale';
-  const facts = c.facts && c.facts.length ? c.facts : [
+  const ruleFacts = [
     r.spend != null ? fact(r.days ? `Spend ${r.days}d` : 'Spend', money(r.spend, cur)) : null,
     r.results != null ? fact(unit === 'lead' ? 'Leads' : 'Sales', Number.isInteger(+r.results) ? +r.results : (+r.results).toFixed(1), false, +r.results === 0 && +r.spend > 0) : null,
     m === 'roas' && r.roas != null ? fact('ROAS', `${x1(r.roas)}${goalRoas ? ` vs ${x1(goalRoas)}` : ''}`, goalRoas && r.roas >= goalRoas, goalRoas && r.roas < goalRoas)
@@ -472,10 +478,23 @@ export function cardOf(r) {
     r.min > 0 ? fact('Minimum', `${money(r.min, cur)}/day`) : null,
     r.kind === 'launch' && r.n_ads ? fact('Approved ads', r.n_ads) : null,
   ].filter(Boolean).slice(0, 6);
+  /* UL-6: the morning read can see another window than the rule (a card saying "Spend 14d $0" under a rule that
+     says "$255 in 14 days"). A rule row's own numbers lead: its facts are the rule's, and a read whose spend
+     disagrees with the rule's spend is stale, so its words give way to the rule's too. AI only rows keep the read. */
+  const stale = r.kind !== 'ai' && r.spend != null && c.facts && c.facts.length && aiSpendOff(c.facts, +r.spend);
+  const facts = r.kind !== 'ai' && ruleFacts.length ? ruleFacts : c.facts && c.facts.length ? c.facts : ruleFacts;
   const decide = typeof c.decide === 'boolean' ? c.decide : !!r.do || ['raise', 'cut', 'trim', 'refresh', 'tidy', 'launch'].includes(kind);
-  const ids = [...new Set([...(c.ad_ids || []), r.ad_id, r.top_ad, r.anchor_ad].filter(Boolean).map(String))];
-  return { kind, level, object: c.object || (r.set ? `${r.name} in ${r.set}` : r.name || ''), do: noDash(c.do || r.action || ''), facts, because: noDash(c.because || r.why_full || r.why || ''),
+  const ids = [...new Set([...(Array.isArray(c.ad_ids) ? c.ad_ids : []), r.ad_id, r.top_ad, r.anchor_ad].map(adIdOf).filter(id => id && !/object/i.test(id)))];
+  return { kind, level, object: c.object || (r.set ? `${r.name} in ${r.set}` : r.name || ''), do: noDash((stale ? '' : c.do) || r.action || ''), facts, because: noDash((stale ? '' : c.because) || r.why_full || r.why || ''),
     decide, fyi: decide ? null : (c.fyi || (r.kind === 'launch' ? 'Starts by itself' : 'Nothing to do')), ad_ids: ids };
+}
+/** Does a read's "Spend" fact disagree with the rule's spend (more than $5 and 10% apart)? */
+export function aiSpendOff(facts, spend) {
+  const f = (facts || []).find(x => x && /^spend\b/i.test(String(x.l || '')));
+  if (!f || !Number.isFinite(spend)) return false;
+  const v = +String(f.v || '').replace(/[^0-9.\-]/g, '');
+  if (!Number.isFinite(v)) return false;
+  return Math.abs(v - spend) > Math.max(5, 0.1 * Math.max(v, spend));
 }
 /** Every ad behind each row (the set's ads over 7 days, biggest spend first; the row's own ad first; Triple Whale sales),
  *  with covers from R2 for the first `COVER_CAP` ads. One adNumbers read per 5 sets per brand, never per row. */
