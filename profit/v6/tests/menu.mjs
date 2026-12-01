@@ -71,7 +71,7 @@ await ok('a long event is not a peak', async () => {
   await useFixtures();
 });
 await ok('lines that open by address: My day, the bell, Profile, Settings, Sale day', () => {
-  for (const id of ['my-day', 'notifications', 'profile', 'settings', 'sale-day']) { assert.ok(HIDDEN_IDS.includes(id), id); assert.ok(canOpen(lineOf(id), 'client'), id); }
+  for (const id of ['my-day', 'notifications', 'profile', 'settings', 'sale-day', 'changes']) { assert.ok(HIDDEN_IDS.includes(id), id); assert.ok(canOpen(lineOf(id), 'client'), id); }
   assert.ok(!canOpen(lineOf('money'), 'team'));
   assert.ok(!canOpen(lineOf('approvals'), 'client'));
   assert.ok(!canOpen(lineOf('notes'), 'client'), 'Agency > Notes is the team inbox, never a client');
@@ -96,10 +96,10 @@ await ok('#/gallery is a top route for the owner and its page is in the router B
 await ok('Meetings: an agency line for the team and owner, Team meeting and Client call, both pages built', () => {
   const l = lineOf('meetings');
   assert.ok(l && l.view === 'agency' && canOpen(l, 'team') && canOpen(l, 'owner') && !canOpen(l, 'client'));
-  assert.deepEqual(l.tabs.map(t => [t.id, t.label]), [['team', 'Team meeting'], ['client', 'Client call']]);
+  assert.deepEqual(l.tabs.map(t => [t.id, t.label]), [['team', 'Team meeting'], ['client', 'Client call'], ['past', 'Past meetings']]);
   assert.ok(!ids('brand', 'client').flatMap(g => g.lines).includes('meetings'));
   const src = readFileSync(new URL('../router.js', import.meta.url), 'utf8');
-  assert.match(src, /'meetings\/team'/); assert.match(src, /'meetings\/client'/);
+  assert.match(src, /'meetings\/team'/); assert.match(src, /'meetings\/client'/); assert.match(src, /BUILT\.add\('meetings\/past'\)/);
 });
 
 done('menu');

@@ -63,7 +63,7 @@ await ok('toDecide equals the filtered list length', async () => {
   const { calls } = await callsFor(nl());
   const open = calls.filter(c => !c.expired && !c.handsOff && c.action);
   const t = await toDecide(nl());
-  assert.equal(t.count, open.length); assert.equal(t.count, 2);
+  assert.equal(t.count, open.length); assert.equal(t.count, 3);   // bl_nl_1, bl_nl_3 and the AI-changed bl_nl_9
 });
 await ok('a buyer list raise and a War Room hold become one mixed call', async () => {
   const c = await callFor(nl(), 'campaign', 'cmp_nl_bfcm');
@@ -85,12 +85,15 @@ await ok('AI rows and AI notes', async () => {
   saveSetting('suggest.mode', 'rules');
 });
 
-await ok('an AI-changed row: rules mode shows the rule, AI mode the AI', async () => {
+/* an AI-changed row carries the AI's move (buyerai.js applyAI overwrites do and the ids), so it shows the AI's words in
+   every mode, tagged, and the rule's words go in `rule` (what the row shows is what Yes sends) */
+await ok('an AI-changed row shows the AI in every mode, the rule in its rule line', async () => {
   await useFixtures({ 'buyer-list': j => ({ ...j, rows: [{ ...j.rows[0], key: 'bl_chg', changed: true, kind: 'cut', action: 'Keep it on', why: 'The AI says it feeds the set.',
     rule: { action: 'Turn off', why: 'Spent 3x the goal cost at under the goal ROAS', do: 'pause' }, ai: { verdict: 'change', why: 'It opens the funnel.' },
     card: { ...j.rows[0].card, kind: 'keep', do: 'Keep it on', because: 'The AI says it feeds the set.' } }] }) });
   const r = byId((await callsFor(nl())).calls, 'bl_chg');
-  assert.equal(r.kind, 'cut'); assert.equal(r.action.summary, 'Turn off'); assert.equal(typeof r.rule, 'string'); assert.equal(r.reason, 'Spent 3x the goal cost at under the goal ROAS');
+  assert.equal(r.kind, 'keep'); assert.equal(r.action, null); assert.equal(r.aiChanged, true); assert.equal(r.reason, 'The AI says it feeds the set.');
+  assert.match(r.rule, /The rule said "Turn off" \(Spent 3x the goal cost at under the goal ROAS\); the AI changed it/);
   saveSetting('suggest.mode', 'ai');
   const a = byId((await callsFor(nl())).calls, 'bl_chg');
   assert.equal(a.kind, 'keep'); assert.equal(a.action, null); assert.equal(a.aiNote, 'It opens the funnel.');
@@ -101,7 +104,7 @@ await ok('a row decided today is not counted to decide', async () => {
   await useFixtures({ 'buyer-list': j => ({ ...j, rows: j.rows.map(r => (r.key === 'bl_nl_1' ? { ...r, decided: { decision: 'yes', by: 'owner', at: '2026-11-28T14:00:00Z' } } : r)) }) });
   const c = byId((await callsFor(nl())).calls, 'bl_nl_1');
   assert.equal(c.action, null); assert.equal(c.decided.decision, 'yes');
-  assert.equal((await toDecide(nl())).count, 1);
+  assert.equal((await toDecide(nl())).count, 2);
   await useFixtures();
 });
 await ok('minoff is a hold in its own words, never dropped', async () => {

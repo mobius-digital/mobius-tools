@@ -7,8 +7,10 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { useFixtures, ok, done, NL } from './_fixtures.mjs';
 import { steps, stepAt, textOp, rowOp, removeOp, brandPath, topPath, boxKey, applyLocal, mergeRemote, finishPreview, clientBand, cleanLine, clientLines,
-  dueBy, taskCounts, boardColumns, queueAdd, afterSend, newRid, BRAND_TEXT, BRAND_LIST, TOP_TEXT, TOP_LIST } from '../pages/meetings/model.js';
-import { openCall, pollCall, reportFor, tasksFor, boardFor, scopeLabel } from '../pages/meetings/reads.js';
+  dueBy, taskCounts, boardColumns, queueAdd, afterSend, newRid, BRAND_TEXT, BRAND_LIST, TOP_TEXT, TOP_LIST,
+  clockState, clockDefault, CLOCK_MINUTES, pager, pastList, typedLines, keepBody, minutes } from '../pages/meetings/model.js';
+import { openCall, pollCall, reportFor, tasksFor, boardFor, scopeLabel, historyFor, recordingsFor } from '../pages/meetings/reads.js';
+import { CSS } from '../pages/meetings/styles.js';
 import { sampleWrite, SAMPLE_BRANDS } from '../pages/meetings/sample.js';
 import { write, setWriter, WRITES } from '../write.js';
 import { session } from '../session.js';
@@ -182,7 +184,7 @@ await ok('every write on the Meetings page goes through write() with a name on t
   }
   assert.ok(names.size >= 5);
   for (const n of names) assert.ok(Object.prototype.hasOwnProperty.call(WRITES, n), n + ' is on the list');
-  assert.deepEqual([...names].filter(n => !['calls.state', 'calls.parse', 'calls.finish', 'calls.reopen', 'actions.done', 'report.generate'].includes(n)), [], 'only the Meetings writes');
+  assert.deepEqual([...names].filter(n => !['calls.state', 'calls.parse', 'calls.finish', 'calls.reopen', 'actions.done', 'report.generate', 'meetings.pull', 'meetings.keep'].includes(n)), [], 'only the Meetings writes');
 });
 await ok('Finish always sends v6: true, and the page never posts a recap', () => {
   const m = src('meeting.js');
@@ -237,6 +239,160 @@ await ok('the store sales label follows the report scope', () => {
   assert.equal(scopeLabel({ scope: 'web' }, {}), 'Online store only');
   assert.equal(scopeLabel(null, { store_scope: 'all' }), 'All channels');
   assert.equal(scopeLabel(null, {}), 'All channels');
+});
+
+/* ---------- B4: Past meetings, the clock, the phone ---------- */
+await ok('Past list: finished team and client calls and recordings, newest first; a call\'s own recording is not listed twice', () => {
+  const calls = [
+    { id: 'monday:2026-11-23', kind: 'monday', date: '2026-11-23', title: 'Monday call 2026-11-23', status: 'finished', finished_by: 'sam@example.com', finished_at: '2026-11-23T15:42:00Z', meeting_id: 'm2' },
+    { id: 'monday:2026-11-30', kind: 'monday', date: '2026-11-30', title: 'Monday call 2026-11-30', status: 'live' },
+    { id: 'client:brand_a:2026-11-26', kind: 'client', act_id: 'brand_a', date: '2026-11-26', title: 'Alpha client call', status: 'finished', finished_at: '2026-11-26T18:00:00Z' },
+    { id: 'kick:1', kind: 'kickoff', date: '2026-11-29', status: 'finished' },
+  ];
+  const meetings = [{ id: 'm1', title: 'Creative review', date: '2026-11-28', at: '2026-11-28T17:00:00Z', duration: 1800, with: ['Dana'] }, { id: 'm2', title: 'Monday call', date: '2026-11-23' }];
+  const rows = pastList(calls, meetings);
+  assert.deepEqual(rows.map(r => [r.type, r.id]), [['recording', 'm1'], ['call', 'client:brand_a:2026-11-26'], ['call', 'monday:2026-11-23']]);
+  assert.ok(rows.filter(r => r.type === 'call').every(r => r.open), 'a call opens');
+  assert.equal(rows[0].open, false, 'a recording has no read only call to open');
+  assert.deepEqual(pastList([], []), []);
+  /* history is the last 30 calls of any kind or state: a recording made by a call now reopened (live), or a live_ row
+     a call screen wrote, is still the call, never a second row */
+  const again = pastList([{ id: 'monday:2026-11-30', kind: 'monday', status: 'live', meeting_id: 'm9' }, { id: 'kick:2', kind: 'kickoff', status: 'finished', meeting_id: 'm8' }],
+    [{ id: 'm9', title: 'x', date: '2026-11-30' }, { id: 'm8', title: 'y', date: '2026-11-30' }, { id: 'live_abc', title: 'z', date: '2026-11-30' }, { id: 'm7', title: 'kept', date: '2026-11-29' }]);
+  assert.deepEqual(again.map(r => r.id), ['m7']);
+});
+await ok('a recording\'s length is Fireflies minutes, not seconds', () => {
+  assert.equal(minutes(31), '31 min');
+  assert.equal(minutes(44.6), '45 min');
+  assert.equal(minutes(0), ''); assert.equal(minutes(null), ''); assert.equal(minutes(-3), '');
+  const s = src('past.js');
+  assert.match(s, /minutes\(row\.duration\)/);
+  assert.match(s, /The last 30 finished calls/);
+});
+await ok('Past call, read only: typed lines per brand and the agency; team notes never; a client call draws its three boxes', () => {
+  const st = { brands: { brand_a: { client: 'Ads live Thursday\n\nGift guide wins', plan: 'Hold spend', read: 'TEAM ONLY NOTE', jobs: [{ rid: '1', text: 'Hooks', owner: 'Riley', due: '2026-12-03' }, { rid: '2', text: 'gone', on: false }], asks: [{ rid: '3', text: 'Photos' }] }, brand_z: { read: 'only notes' } },
+    agency: [{ rid: 'g', text: 'Calendar', owner: 'Sam' }] };
+  const g = typedLines(st, 'team', { brand_a: 'Alpha & Co' });
+  assert.deepEqual(g.map(x => x.name), ['Alpha & Co', 'Agency'], 'a brand with only team notes is left out');
+  assert.deepEqual(g[0].rows.map(r => [r.label, r.lines]), [['Tell the client this week', ['Ads live Thursday', 'Gift guide wins']], ['This week\'s plan', ['Hold spend']], ['Tasks', ['Hooks (Riley, 2026-12-03)']], ['What we need from the client', ['Photos']]]);
+  assert.ok(!JSON.stringify(g).includes('TEAM ONLY NOTE'));
+  const c = typedLines({ news: 'New store', asks: [{ rid: 'k', text: 'Logo files' }], promised: [{ rid: 'p', text: 'Mockups' }], brands: { brand_a: { jobs: [{ rid: 'j', text: 'internal' }] } } }, 'client');
+  assert.deepEqual(c[0].rows.map(r => r.label), ['Their news', 'What we need from the client', 'What we are sending them'], 'the team\'s words on the team\'s page');
+  assert.ok(!JSON.stringify(c).includes('internal'));
+  assert.deepEqual(typedLines({}, 'team'), []);
+  /* a brand missing from the session: never its raw id */
+  const lost = typedLines({ brands: { brand_gone: { jobs: [{ rid: 'x', text: 'Something' }] } } }, 'team', {});
+  assert.equal(lost[0].name, 'Another brand');
+  assert.ok(!JSON.stringify(lost).includes('brand_gone'));
+});
+await ok('a past call head and groups fall back to the call title and the result names, never a raw id or a trailing comma', () => {
+  const p = src('past.js');
+  assert.match(p, /b \? 'Client call, ' \+ b\.name : call\.title \|\| 'Client call'/);
+  assert.match(p, /fromResult = Object\.fromEntries\(\(\(call\.result && call\.result\.brands\) \|\| \[\]\)/);
+  assert.match(p, /\{ \.\.\.fromResult, \.\.\.nameMap\(\) \}/);
+  assert.doesNotMatch(p, /row\.kind !== 'client'/, '"by <who>" shows on a client call row too');
+});
+await ok('the past page opens a finished call through GET /api/calls/open?id= and reuses the Finish block; no Reopen there', () => {
+  const p = src('past.js');
+  assert.match(p, /pollCall\(id\)/);
+  assert.match(p, /finishedBlock\(call, \{ client: false, brandOf \}\)/, 'the team\'s Finish block, even for a client call');
+  assert.doesNotMatch(p, /finishedBlock\(call, \{ client[,:] (?!false)/);
+  assert.doesNotMatch(p, /calls\.reopen|calls\.state|calls\.finish/);
+  assert.match(p, /role\) === 'client'/, 'a client gets the team\'s page state');
+  const m = src('meeting.js');
+  assert.match(m, /export function finishedBlock/);
+  assert.match(m, /finishedBlock\(C\.call, \{ client: isClient, brandOf, actions: \[reopen\] \}\)/);
+});
+await ok('clockState: planned minutes, elapsed fill, a tick per step, over goes warn', () => {
+  const at = '2026-11-30T15:00:00.000Z', t = Date.parse(at);
+  assert.deepEqual(clockState({ at: null, min: 60, steps: 4, now: t }), { running: false, min: 60, elapsed: 0, fill: 0, over: false, ticks: [0.25, 0.5, 0.75], label: '60 min planned' });
+  const mid = clockState({ at, min: 60, steps: 2, now: t + 12 * 60e3 + 5e3 });
+  assert.deepEqual([mid.running, mid.elapsed, mid.label, mid.over, mid.ticks], [true, 12, '12 of 60 min', false, [0.5]]);
+  assert.ok(Math.abs(mid.fill - 0.2) < 0.01);
+  const over = clockState({ at, min: 30, steps: 2, now: t + 34 * 60e3 });
+  assert.deepEqual([over.over, over.fill, over.label], [true, 1, '34 of 30 min, 4 over']);
+  assert.equal(clockState({ at, min: 7, now: t }).min, 60, 'a number off the list falls back to 60');
+  assert.deepEqual(CLOCK_MINUTES, [30, 45, 60, 90]);
+  assert.deepEqual([clockDefault('team'), clockDefault('client')], [60, 30]);
+  assert.deepEqual(clockState({ at: 'nonsense', min: 45 }).running, false);
+  /* a start left over from an earlier day: not started */
+  assert.equal(clockState({ at, min: 60, now: t + 2.9 * 3600e3 }).running, true);
+  const stale = clockState({ at, min: 60, now: t + 3 * 3600e3 + 1 });
+  assert.deepEqual([stale.running, stale.fill, stale.label], [false, 0, '60 min planned']);
+  /* hidden in Present */
+  assert.match(CSS, /body\.mt-present \.mt-clock-slot \{ display: none; \}/);
+  assert.match(src('meeting.js'), /const on = clockState\(\{ at: v\.at, min: v\.min \}\)\.running/, 'a stale start counts as not running for Start');
+});
+await ok('the clock is kept per person per call (saveSetting meet.clock:<id>) and hidden on a finished call', () => {
+  const m = src('meeting.js');
+  assert.match(m, /'meet\.clock:' \+ id/);
+  assert.match(m, /saveSetting\(CLOCK_KEY\(call\.id\)/);
+  assert.match(m, /if \(finished\(\)\) \{ C\.clock = null; swap\(clockSlot\); return; \}/);
+});
+await ok('pager: "3 of 9 brands" on a brand step, the step\'s name elsewhere, Back and Next', () => {
+  const s = steps('team', [...BRANDS, { act_id: 'brand_c', name: 'Gamma', strat: '' }]);
+  assert.deepEqual(pager(s, 'scoreboard'), { index: 0, prev: null, next: s[1], label: 'Scoreboard' });
+  const p = pager(s, 'alpha-and-co');
+  assert.equal(p.label, '2 of 3 brands'); assert.equal(p.prev.id, 'beta-socks'); assert.equal(p.next.id, 'gamma');
+  assert.equal(pager(s, 'finish').next, null);
+  assert.equal(pager(steps('client', BRANDS, 'brand_a'), 'alpha-and-co').label, 'Alpha & Co', 'a client call has one brand, its name');
+  assert.equal(pager(s, 'nope').index, 0);
+});
+await ok('phone styles: a 767px block, only the pill row (and the ad strip) scroll sideways, 44px targets, the band in flow, a sticky foot', () => {
+  const at = CSS.indexOf('@media (max-width: 767px) {');
+  assert.ok(at > 0);
+  const phone = CSS.slice(at, CSS.indexOf('\n}\n', at));
+  assert.match(phone, /\.mt-pills \{ overflow-x: auto;/);
+  const scrollers = [...phone.matchAll(/([^{}\n]+)\{[^}]*overflow-x: auto/g)].map(x => x[1].trim());
+  assert.deepEqual(scrollers, ['.mt-pills', '.mt-ads'], 'nothing else moves sideways');
+  assert.match(phone, /\.mt-tw \{ overflow: visible; \}/, 'the scoreboard is two line rows, not a sideways table');
+  assert.match(phone, /\.mt-sb thead \{ display: none; \}/);
+  assert.ok((phone.match(/min-height: 44px/g) || []).length >= 5, '44px targets');
+  assert.match(phone, /\.mt-band \{ position: static;/);
+  assert.doesNotMatch(CSS, /\.mt-band[^{]*\{[^}]*position: fixed/, 'the typed band is never fixed');
+  assert.match(phone, /\.mt-pager \{ position: sticky;/);
+  assert.match(phone, /\.mt-tiles > :nth-child\(1\) \{ order: 0; grid-column: 1 \/ -1; \}/, 'Store sales full width');
+  assert.match(phone, /\.mt-tiles > :nth-child\(3\) \{ order: 1; grid-column: 1 \/ -1; \}/, 'MER full width');
+  const m = src('meeting.js');
+  for (const t of ['By platform', 'What we changed', 'Last week\\\'s tasks', 'Being made']) assert.ok(m.includes("fold(") && m.includes(t), t + ' folds on a phone');
+  assert.match(m, /h\('details', \{ class: 'mt-fold' \}/, 'a fold starts closed');
+});
+await ok('Pull tasks: meetings.pull then one meetings.keep with only the ticked items (sample writer, a spy)', async () => {
+  const sent = [];
+  setWriter(async (name, body) => { sent.push([name, JSON.parse(JSON.stringify(body))]); return sampleWrite(name, body); });
+  const p = await write('meetings.pull', { id: 'm_s1' });
+  assert.equal(p.items.length, 3);
+  const body = keepBody('m_s1', p.items, new Set([0, 2]));
+  const k = await write('meetings.keep', body);
+  assert.deepEqual(sent.map(x => x[0]), ['meetings.pull', 'meetings.keep']);
+  assert.deepEqual(sent[1][1], { id: 'm_s1', items: [
+    { text: 'Cut a 15 second version of the founder video', detail: 'The first cut runs long.', owner: 'Riley', due: '', act: 'brand_northlake_golf', area: 'creative' },
+    { text: 'Try the gift guide headline on the swing video', detail: '', owner: 'Casey', due: '', act: 'brand_northlake_golf', area: '' }] });
+  /* the text goes back exactly as suggested (the worker matches kept tasks by text) */
+  assert.equal(keepBody('x', [{ text: '  Raise it  now ' }], new Set([0])).items[0].text, '  Raise it  now ');
+  assert.equal(k.made.length, 2);
+  /* pulled again: only the one not kept */
+  assert.deepEqual((await write('meetings.pull', { id: 'm_s1' })).items.map(x => x.text), ['Ask for the winter colors photos']);
+  assert.deepEqual(keepBody('x', [{ text: 'a' }, { text: 'b' }], new Set()).items, [], 'nothing ticked, nothing kept');
+  assert.equal(keepBody('x', Array.from({ length: 9 }, (_, i) => ({ text: 't' + i })), new Set([0, 1, 2, 3, 4, 5, 6])).items.length, 5, 'five at most');
+  setWriter(null);
+  const s = src('past.js');
+  assert.equal((s.match(/write\('meetings\.keep'/g) || []).length, 1, 'one keep per press');
+  assert.match(s, /write\('meetings\.keep', keepBody\(row\.id, items, ticked\)\)/);
+});
+await ok('sample mode: Past meetings lists the finished calls, one opens read only with its result; nothing is sent', async () => {
+  let net = 0;
+  globalThis.fetch = async () => { net++; throw new Error('no network'); };
+  const hist = await historyFor(), rec = await recordingsFor();
+  const rows = pastList(hist.calls, rec.meetings);
+  const callRows = rows.filter(r => r.type === 'call');
+  assert.ok(callRows.length >= 3, 'two team meetings and a client call');
+  assert.ok(!rows.some(r => r.id === 'm_s2' || r.id === 'm_s4'), 'recordings a Finish made are the call');
+  const one = await pollCall(callRows[0].id);
+  assert.equal(one.call.status, 'finished');
+  assert.ok(one.call.result && Array.isArray(one.call.result.brands));
+  assert.equal(net, 0);
+  globalThis.fetch = async () => { throw new Error('no network in tests'); };
 });
 
 done('meetings');
