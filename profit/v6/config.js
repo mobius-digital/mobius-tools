@@ -5,6 +5,9 @@
 export const APP_NAME = 'Locus';
 export const APP_WORD = APP_NAME.toLowerCase();       // the wordmark beside the mark
 export const AI_NAME = APP_NAME + ' AI';
+/* A stored data word, not the product name: the source the account-health worker writes on a look made in Studio
+   (p_asset.source, and /api/assets?source=). It stays this word after any rename of the product. */
+export const STUDIO_SOURCE = 'locus';
 /* The agency. Typed here only. */
 export const ORG_NAME = 'Mobius Digital';
 export const ORG_SHORT = ORG_NAME.split(' ')[0];
