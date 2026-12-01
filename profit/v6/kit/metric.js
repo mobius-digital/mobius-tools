@@ -5,7 +5,7 @@
 import { srcIcon, swap, h, ic, svgNode, put, delta, sourceBadge, sourceLine, tooltip, tabs, segmented, iconButton, button, nextId, valueText, modelName, metricModel } from '../kit.js';
 import { sheet, popover } from './overlay.js';
 import { sparkline, barChart, lineChart, stackedBar, legend, pointLabel } from './charts.js';
-import { skeleton, empty, errorState } from './states.js';
+import { skeleton, empty, errorState, cleanError } from './states.js';
 import { hbar } from './bar.js';
 import { sourceLogo, sourceName } from '../icons.js';
 import { fmtValue, money, num, pct, relativeTime, NONE } from '../fmt.js';
@@ -64,7 +64,7 @@ export function metricCard(m, { size = 'md', spark = true, onOpen, hero = false,
   put(el, head, attr, h('div', { class: 'mc-row' }, val, sparkEl));
   if (st === 'partial_day') el.append(h('span', { class: 'pill brand mc-chip' }, 'So far today'));
   if (st === 'ok' || st === 'stale' || st === 'partial_day') { const g = goalRow(m); if (g) el.append(g); }
-  if (m.stateNote && st !== 'ok') el.append(h('p', { class: 'mc-note' + (st === 'stale' ? ' warn' : '') }, m.stateNote));
+  if (m.stateNote && st !== 'ok') el.append(h('p', { class: 'mc-note' + (st === 'stale' ? ' warn' : '') }, cleanError(m.stateNote)));
   const f = h('div', { class: 'mc-f' + (st === 'stale' ? ' stale' : '') }, foot(m));
   if (st === 'not_connected') f.append(h('a', { class: 'linkish', href: '#/settings/connections' }, 'Connect'));
   if (st === 'error') f.append(iconButton('refresh', { label: 'Try again', size: 'sm', onClick: () => m.onRetry && m.onRetry() }));

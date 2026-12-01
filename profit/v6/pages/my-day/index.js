@@ -7,7 +7,7 @@
      actions.add  { text, owner, due, act, kind: 'team', source: 'manual' }      "+ Task"
      mywork.plan  { text } or { out: true }                                         the check-in plan, "I'm out today" */
 
-import { h, ic, button, card, count, field, sheet, toast, statusDot } from '../../kit.js';
+import { h, ic, button, card, count, field, sheet, toast, statusDot, cleanError } from '../../kit.js';
 import { loadBell, bellArgs, setCount, bellWrite, rowNode } from '../../bell.js';
 import { split, weekRows, tickOf, addTaskBody, planBody, planLines, OUT, mine, countOf, countWords } from './model.js';
 import { plans } from './reads.js';
@@ -127,11 +127,11 @@ function draw(el, ctx, d) {
   el.replaceChildren(h('div', { class: 'md' },
     h('div', { class: 'md-top' },
       h('div', { class: 'md-count', role: 'status' }, h('b', { class: 'num' }, String(n)), h('span', null, countWords(n) + ' today')),
-      bell.error ? h('p', { class: 'md-none' }, bell.error) : null),
+      bell.error ? h('p', { class: 'md-none' }, cleanError(bell.error)) : null),
     h('div', { class: 'md-cols' },
       h('div', { class: 'md-main' },
         planBand(d),
-        group('Needs you', own, bell.error && !own.length ? bell.error : 'Nothing needs you today.', { lead: true }),
+        group('Needs you', own, bell.error && !own.length ? cleanError(bell.error) : 'Nothing needs you today.', { lead: true }),
         team ? group('Waiting across the agency', agency, failed ? 'Nothing found in what could be read.' : 'Nothing is waiting on the team.', { note: failed || 'Every brand, the same rows as the bell' }) : null,
         team ? group('This week', weekRows(bell), 'Nothing else is due this week.') : null),
       h('aside', { class: 'md-side' },

@@ -96,7 +96,7 @@ function walkBlock(ctx, d) {
     hasPrev ? h('td', { class: 'num' }, w.prevTotal != null ? money(w.prevTotal) : '') : null, hasPrev ? h('td') : null));
   return block({ title: 'Sales breakdown', range, source: (w.source && w.source.name) || 'Shopify' },
     h('div', { class: 'st-scroll' }, h('table', { class: 'st-walk', 'aria-label': 'Sales breakdown, gross sales to store sales' }, head, body, foot)),
-    h('p', { class: 'st-foot' }, ['Store sales: ' + w.includes, w.compareNote].filter(Boolean).join('. ') + '.'));
+    h('p', { class: 'st-foot' }, [scopeOf(w).name, w.compareNote].filter(Boolean).join('. ') + '.'));
 }
 
 function daysBlock(ctx, d) {

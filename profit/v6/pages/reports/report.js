@@ -48,6 +48,7 @@ import { openBuilder, onReportOf } from './builder.js';
 import { reportPanel, loadPanel } from './panel.js';
 import { confirm as confirmBox, toast } from '../../kit/overlay.js';
 import { adCreatives, sourceRows, storeFunnel, changeSplit, plainStatus } from '../../metrics.js';
+import { clientChanges } from '../changes/model.js';
 import { numText } from '../../kit/number.js';
 import { grainFor } from '../../kit/grain.js';
 import { CSS } from './styles.js';
@@ -489,7 +490,8 @@ function bestAdsBlock(d) {
 /* ---------- 6. what we changed ---------- */
 function changed(d) {
   /* one count with Home and the number panel: billing and delivery notices out, echoes folded (metrics changeSplit) */
-  const split = changeSplit(d.ch.rows || []);
+  /* a client reads only the changes made for them (the one client filter: client line, never an undone write) */
+  const split = changeSplit(TEAM ? (d.ch.rows || []) : clientChanges(d.ch.rows || []));
   const rowsAll = split.all;
   /* team and app actions by default; the platform's own events (Meta deliveries, status changes) behind one switch */
   /* a client sees only the team's changes that carry a client line (client_why), said as "Our team"; never the tool
@@ -542,7 +544,7 @@ function storeStrip(d) {
   const fun = !d.useFrozen && d.funnel && d.funnel.state === 'ok' ? d.funnel : null;
   const rate = x => (x == null ? NONE : (x * 100).toFixed(x < 0.1 ? 2 : 1) + '%');
   const stat = (label, m, val, sub) => h('div', { class: 'rp-stat' }, h('span', { class: 'rp-tile-l' }, label), h('b', { class: 'num' }, val != null ? val : v(m)), sub ? h('span', { class: 'muted' }, sub) : null);
-  return block({ title: 'Store', range: d.win.dates, source: (d.useFrozen ? asSent(d) : d.store.source ? d.store.source.name : 'Store') + ' · Store sales: ' + (d.useFrozen ? d.frozen.scope.label : scopeOf(d.store).label), cls: 'rp-store' },
+  return block({ title: 'Store', range: d.win.dates, source: (d.useFrozen ? asSent(d) : d.store.source ? d.store.source.name : 'Store') + ' · ' + (d.useFrozen ? (d.frozen.scope.name || 'Store sales') : scopeOf(d.store).name), cls: 'rp-store' },
     h('div', { class: 'rp-stats' },
       stat(title('orders'), d.ord, null, d.ord.compare && d.ord.compare.value != null ? `${PREV_WORD[d.p.kind]} ${fmtValue(d.ord.compare.value, 'count')}` : null),
       stat(title('aov'), d.avg, d.avg.value != null ? whole(d.avg.value) : null, d.avg.compare && d.avg.compare.value != null ? `${PREV_WORD[d.p.kind]} ${whole(d.avg.compare.value)}` : null),

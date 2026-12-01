@@ -98,6 +98,7 @@ export function undoSheet({ act, write: one, writes, what, name }, onDone) {
     yes.disabled = true; yes.textContent = 'Undoing...'; err.hidden = true;
     const r = await M.undoMoves(send, act, ids);
     if (r.ok) { sh.close(); toast('Undone. Meta has the old value back.', { tone: 'good' }); onDone && onDone(true); }
+    /* team only: the undo sheet prints Meta's own words raw on purpose, so the buyer sees exactly what Meta refused */
     else { err.textContent = r.fails.join(' '); err.hidden = false; yes.disabled = false; yes.textContent = 'Yes, undo it'; }
   });
   return sh;

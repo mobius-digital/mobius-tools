@@ -50,8 +50,8 @@ const qs = (b, w) => `act=${enc(b.id)}&from=${w.from}&to=${w.to}`;
    sales and Store MER number carries the one label STORE_SCOPE.all.label. */
 export const WEB_FIELDS = ['web_sales', 'sales_web'];
 export const STORE_SCOPE = {
-  web: { id: 'web', webOnly: true, formula: 'Online store sales, minus tax', label: 'Online store only', name: 'Online store sales' },
-  all: { id: 'all', webOnly: false, formula: 'Sales minus tax, every Shopify channel', label: 'Every Shopify sales channel. Online store only is coming.', name: 'Store sales (all channels)' },
+  web: { id: 'web', webOnly: true, formula: 'Online store sales, minus tax', label: 'Online store only', name: 'Online store sales', short: 'online store only' },
+  all: { id: 'all', webOnly: false, formula: 'Sales minus tax, every Shopify channel', label: 'Every Shopify sales channel. Online store only is coming.', name: 'Store sales (all channels)', short: 'every Shopify channel' },
 };
 /** The online store figure on one row (totals, a day or an hour), or null when the read has none. */
 export function webSales(r) {
@@ -551,7 +551,7 @@ async function storeMoneyLine(key, brand, win, opts = {}) {
   const b = full(brand); win = winOf(b, win);
   const L = key === 'discounts'
     ? { label: 'Discounts', field: 'discounts', den: 'Gross sales', definitionText: 'Money taken off orders by discount codes and automatic discounts.', formula: 'Discount rate = discounts / gross sales' }
-    : { label: 'Returns', field: 'returns', den: 'Store sales', definitionText: 'Money refunded on returned orders in these dates.', formula: 'Return rate = returns / store sales' };
+    : { label: 'Refunds', field: 'returns', den: 'Store sales', definitionText: 'Money refunded on returned orders in these dates.', formula: 'Refund rate = refunds / store sales' };
   let source = src('shopify');
   if (b === 'all') return { ...mk(key, b, win, { value: null, state: 'pending', stateNote: 'One brand at a time', label: L.label, format: 'money', source }), better: 'down', rate: null };
   const [st, sales] = await Promise.all([sStoreRow(b, win, opts), storeSales(b, win, { compare: 'none', breakdown: false, series: false, goal: false, fresh: opts.fresh })]);
@@ -609,7 +609,8 @@ export async function salesChannels(brand, win, opts = {}) {
   const show = !!((amazon && amazon.sales > 0) || (tts && tts.sales > 0));
   const scope = scopeOf(sales);
   const tw = src('triple_whale', 'As Triple Whale reads the channel');
-  const rows = [{ id: 'shopify', label: scope.webOnly ? 'Online store' : 'All Shopify channels', note: scope.label, sales: sales.value, orders: ords.value, source: sales.source }];
+  /* the row's name says its scope; no second sentence in brackets beside it */
+  const rows = [{ id: 'shopify', label: scope.webOnly ? 'Online store' : 'All Shopify channels', note: null, sales: sales.value, orders: ords.value, source: sales.source }];
   if (amazon && amazon.sales > 0) rows.push({ id: 'amazon', label: 'Amazon', note: null, sales: amazon.sales, orders: amazon.orders, source: tw });
   if (tts && tts.sales > 0) rows.push({ id: 'tiktok', label: 'TikTok Shop', note: null, sales: tts.sales, orders: tts.orders, source: tw });
   const total = rows.every(r => okNum(r.sales)) ? r2(rows.reduce((t, r) => t + r.sales, 0)) : null;

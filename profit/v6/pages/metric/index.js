@@ -12,6 +12,8 @@
 
 import { srcIcon, h, ic, svgNode, addStyles, toast, tooltip, select, lineArea, grainChart, dayTag, bigNumber, grainToggle, grainLabel, bucketLabel, bucketTick, breakdownPicker, attributionPicker, shareButton, openPanel, panelOpen, queryNow } from '../../kit.js';
 import * as M from '../../metrics.js';
+import { clientView } from '../../kit/blocks.js';
+import { clientChanges, clientCount } from '../changes/model.js';
 import { callsFor } from '../../calls.js';
 import { modeFor } from '../../modes.js';
 import { currentContext } from '../../router.js';
@@ -341,7 +343,8 @@ async function changesByDay() {
     const tz = (S.brand && S.brand.tz) || undefined;
     const by = {};
     /* the team's changes only, counted the way Home and Reports count them (metrics changeSplit) */
-    const team = M.changeSplit(c.rows || []).team;
+    /* a client (and See as client) reads only the changes made for them, through the one client filter */
+    const team = M.changeSplit(clientView() ? clientChanges(c.rows || []) : (c.rows || [])).team;
     team.forEach(r => { const d = localDate(tz, Date.parse(r.at)); (by[d] = by[d] || []).push(r); });
     return { by, rows: team, capped: c.capped, state: c.state };
   } catch { return { by: {}, rows: [], state: 'error' }; }
@@ -565,10 +568,10 @@ async function viewComparison(m) {
   /* what changed in this window: facts from the change log */
   const ch = await changesByDay();
   const list = ch.rows.slice(0, 12);
-  out.push(h('div', { class: 'mx-sec' }, h('div', { class: 'mx-h3' }, 'Changes in this window', h('small', null, ch.rows.length ? ch.rows.length + (ch.capped ? '+' : '') + ' in the change log' : '')),
+  out.push(h('div', { class: 'mx-sec' }, h('div', { class: 'mx-h3' }, 'Changes in this window', h('small', null, ch.rows.length ? (clientView() ? clientCount(ch.rows.length) : ch.rows.length + (ch.capped ? '+' : '') + ' in the change log') : '')),
     list.length ? h('div', { class: 'mx-tw' }, h('table', { class: 'mx-t' }, h('thead', null, h('tr', null, h('th', null, 'When'), h('th', null, 'What changed'), h('th', { class: 'mx-hide-sm' }, 'Who'))),
       h('tbody', null, list.map(r => h('tr', null, h('td', null, pointName(localDate((S.brand && S.brand.tz) || undefined, Date.parse(r.at))) + ' ' + (timeOf(r.at) || '')),
-        h('td', { class: 'nm', style: { textAlign: 'left' }, title: [r.summary, r.objectName].filter(Boolean).join(', ') }, h('span', null, r.summary || 'Change'), r.objectName ? h('small', null, r.objectName) : null), h('td', { class: 'mx-hide-sm' }, r.actor || ''))))))
+        h('td', { class: 'nm', style: { textAlign: 'left' }, title: [M.plainStatus(r.summary || ''), r.objectName].filter(Boolean).join(', ') }, h('span', null, M.plainStatus(r.summary || 'Change')), r.objectName ? h('small', null, r.objectName) : null), h('td', { class: 'mx-hide-sm' }, r.actor || ''))))))
       : h('p', { class: 'mx-note' }, ch.state === 'error' ? 'The change log could not be read.' : 'No changes in this window.'),
     ch.rows.length > list.length ? h('p', { class: 'mx-note' }, 'The newest ' + list.length + ' are shown. The Changes page has every one.') : null));
   return out;

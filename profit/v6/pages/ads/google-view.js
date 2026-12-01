@@ -8,6 +8,8 @@ import { hbar, stackBar, cellBar, BAR } from '../../kit/bar.js';
 import { wholeColumn, columnText } from '../../kit/number.js';
 import { windowFor, addDays, compareWindow } from '../../window.js';
 import { block, notConnected, shareButton, skeleton, errorState, empty, dataTable, cleanError } from '../../kit.js';
+import { clientView } from '../../kit/blocks.js';
+import { clientChanges } from '../changes/model.js';
 import { platformSpend, creditedSales, roas, cpa, adsTable } from '../../metrics.js';
 import { modelLabel, modelOf, withModel, pixelModel } from '../../sources.js';
 import { fmtValue, relativeTime, NONE } from '../../fmt.js';
@@ -299,8 +301,11 @@ async function changesView({ brand, win }) {
   const r = await googleChanges(brand, win);
   if (r.state !== 'ok') return notConnected(r.stateNote);
   if (!r.rows.length) return empty({ title: 'No Google changes from ' + win.dates });
-  const rows = r.rows.map(c => ({ at: c.at ? c.at.replace(' ', 'T') : null, who: c.who ? c.who.split('@')[0] : null, what: c.summary || '', why: [c.campaign, c.via].filter(Boolean).join(' · ') || null }));
-  return h('div', null, changeList({ rows, platform: 'Google', tz: brand.tz, limit: 50, empty: 'No Google changes from ' + win.dates + '.' }),
+  /* a client reads only the changes made for them, through the one client filter: actor "Our team", no logins */
+  const client = clientView();
+  const base = r.rows.map(c => ({ at: c.at ? c.at.replace(' ', 'T') : null, actor: c.who || null, summary: c.summary || '', clientWhy: c.client_why || null, note: null, campaign: c.campaign, via: c.via }));
+  const rows = (client ? clientChanges(base) : base).map(c => ({ at: c.at, who: client ? c.actor : c.actor ? c.actor.split('@')[0] : null, what: c.summary, why: client ? c.clientWhy : [c.campaign, c.via].filter(Boolean).join(' · ') || null }));
+  return h('div', null, changeList({ rows, platform: 'Google', tz: brand.tz, limit: 50, empty: 'No Google changes from ' + win.dates + '.', client }),
     r.truncated ? h('p', { class: 'g-hl' }, 'Showing the first changes Google sent; the list was cut short.') : null);
 }
 

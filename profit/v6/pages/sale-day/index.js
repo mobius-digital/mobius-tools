@@ -129,7 +129,7 @@ function scoreboardBlock(b, st, { team, tz, dayWords }) {
     h('p', { class: 'sd-pace-t' }, p ? p.text : 'No day goal in the sale plan.'));
   const cells = [['Orders', b.dayM.orders], ['AOV', b.dayM.aov], ['New customers', b.dayM.newCustomers], ['Cost per new customer', b.dayM.cac], ['New customer MER', b.dayM.ncMer]].map(([l, m]) =>
     h('div', { class: 'sd-cell' }, h('span', null, l), h('b', { class: 'num' }, val(m) || 'No data'), m && m.value == null && m.stateNote ? h('small', null, cleanError(m.stateNote)) : m && m.includes ? h('small', null, m.includes) : null));
-  return block({ title: 'Scoreboard', range: `${dayWords}${b.isToday ? ' so far' : ''} · MER = store sales over ad spend · ${scope.label}`, source: 'Store: ' + ((b.dayM.sales.source && b.dayM.sales.source.name) || 'Shopify') + ' · Spend: each platform', share: false },
+  return block({ title: 'Scoreboard', range: `${dayWords}${b.isToday ? ' so far' : ''} · MER = store sales over ad spend, ${scope.short}`, source: 'Store: ' + ((b.dayM.sales.source && b.dayM.sales.source.name) || 'Shopify') + ' · Spend: each platform', share: false },
     merScale(sb),
     before ? h('p', { class: 'sd-note' }, `The sale starts ${SD.monthDay(b.sale.start)}: pace against the day goals starts then.`)
       : h('div', { class: 'sd-paces' }, paceRow('Sales against the day goal', sp, 'Plan by now'), paceRow('Ad spend against the day budget', pp, 'Share of the day gone')),
@@ -143,7 +143,7 @@ function merRow(r, P, marks) {
     h('div', { class: 'sd-mer-l', role: 'rowheader' }, h('b', null, r.label), r.sub ? h('small', null, r.sub) : null),
     h('div', { class: 'sd-mer-t' + (r.thick ? ' thick' : ''), role: 'cell' },
       r.tooFew ? h('span', { class: 'sd-few' }, 'Too few orders yet')
-        : r.value == null ? h('span', { class: 'sd-few' }, r.stateNote || 'No data')
+        : r.value == null ? h('span', { class: 'sd-few' }, r.stateNote ? cleanError(r.stateNote) : 'No data')
           : h('i', { class: 'sd-fill ' + tone, style: { width: P(r.value) } }),
       marks.map(([v, , c]) => h('i', { class: 'sd-tk ' + c, style: { left: P(v) }, 'aria-hidden': 'true' }))),
     h('div', { class: 'sd-mer-v', role: 'cell' }, h('b', { class: 'num' }, r.value == null ? '' : SD.merText(r.value)), r.status ? h('span', { class: 'sd-st ' + tone }, r.status) : null)];
@@ -171,7 +171,7 @@ function hoursBlock(b, { dayWords }) {
   const d = b.hours || {};
   const title = b.isToday ? 'Today by the hour' : 'By the hour, ' + dayWords;
   let body;
-  if (!Array.isArray(d.sales)) body = h('p', { class: 'sd-empty' }, d.stateNote || 'Hourly sales are not stored for this day.');
+  if (!Array.isArray(d.sales)) body = h('p', { class: 'sd-empty' }, d.stateNote ? cleanError(d.stateNote) : 'Hourly sales are not stored for this day.');
   else {
     const mer = d.mer ? M.rebaseMer(d.mer, b.dayM.mer.value).mer : null;
     const phone = isPhone();
@@ -198,7 +198,7 @@ function channelsBlock(b, ctx, { dayWords }) {
   if (t.over) notes.push(h('span', { class: 'sd-warn' }, `Platforms claim ${usd(t.credited)}, the store sold ${usd(t.total.sales)}: ${usd(t.over)} is claimed by more than one platform`));
   if (spendFails.length) notes.push(h('span', { class: 'sd-warn' }, `${spendFails.join(' and ')} spend did not load`));
   if (store.state === 'error') notes.push(h('span', { class: 'sd-warn' }, 'Store sales could not load, so there is no remainder row'));
-  if (creditFailed) notes.push(h('span', { class: 'sd-warn' }, 'Credited sales could not load' + (b.credit && b.credit.stateNote ? ': ' + b.credit.stateNote : '')));
+  if (creditFailed) notes.push(h('span', { class: 'sd-warn' }, 'Credited sales could not load' + (b.credit && b.credit.stateNote ? ': ' + cleanError(b.credit.stateNote) : '')));
   if (b.credit && b.credit.pending) notes.push(h('span', null, 'Today is still being credited'));
   if (!storeOff) notes.push(h('span', null, M.scopeOf(store).name + ': ' + M.scopeOf(store).label));
   const body = t.rows.length ? salesByChannel({ t, model: ctx.attribution, spendFails, links, label: 'Channels', partial: !!b.isToday }) : h('p', { class: 'sd-empty' }, 'No spend and no sales on this day.');
@@ -235,7 +235,7 @@ function daysBlock(b, st, { open }) {
 function changesBlock(b, { tz, brand, dayWords }) {
   const rows = SD.recentChanges(b.changes && b.changes.rows, 8);
   const link = h('a', { class: 'sd-link', href: `#/brand/${encodeURIComponent(brand.slug)}/changes/index` }, 'All changes', ic('chevron-right'));
-  const body = b.changes && b.changes.state === 'error' ? h('p', { class: 'sd-empty' }, 'Changes could not load: ' + (b.changes.stateNote || 'try again'))
+  const body = b.changes && b.changes.state === 'error' ? h('p', { class: 'sd-empty' }, 'Changes could not load: ' + (b.changes.stateNote ? cleanError(b.changes.stateNote) : 'try again'))
     : rows.length ? h('ol', { class: 'sd-chg' }, rows.map(r => h('li', null, h('time', { datetime: r.at }, SD.clock(Date.parse(r.at), tz)), h('span', { class: 'sd-chg-s' }, M.plainStatus(M.wholeMoney(r.summary))), h('small', null, r.actor || ''))))
       : h('p', { class: 'sd-empty' }, 'No changes on this day.');
   return block({ title: b.isToday ? 'What changed today' : 'What changed, ' + dayWords, range: 'The 8 newest, read only', actions: [link], share: false }, body);
@@ -245,7 +245,7 @@ function changesBlock(b, { tz, brand, dayWords }) {
 function adsBlock(b, ctx, { dayWords }) {
   const A = b.ads || {};
   const list = SD.topAds(A.rows || [], 5);
-  const body = A.state === 'error' ? h('p', { class: 'sd-empty' }, 'Ads could not load: ' + (A.stateNote || 'try again'))
+  const body = A.state === 'error' ? h('p', { class: 'sd-empty' }, 'Ads could not load: ' + (A.stateNote ? cleanError(A.stateNote) : 'try again'))
     : list.length ? h('div', { class: 'sd-ads' }, list.map(a => adCard(a, { size: 'md', metrics: ['revenue', 'roas'], mode: 'data' })))
       : h('p', { class: 'sd-empty' }, 'No ad has a credited sale on this day yet.');
   return block({ title: b.isToday ? 'Top ads today' : 'Top ads, ' + dayWords, range: `By credited sales · ${SD.attrWords(ctx.attribution)}`, source: 'Spend: Meta', share: false }, body);

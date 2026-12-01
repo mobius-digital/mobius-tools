@@ -35,7 +35,7 @@ import { sourceName } from '../../icons.js';
 import * as M from '../../metrics.js';
 import { session } from '../../session.js';
 import * as HD from './homedata.js';
-import { clientChanges, clientCount } from '../changes/model.js';
+import { clientChanges, clientCount, LEVEL } from '../changes/model.js';
 import { HOME_CSS } from './style.js';
 
 /* one number rule (kit/number.js): $1,000 and up without cents, under $1,000 with cents, ratios 2 decimals */
@@ -896,7 +896,7 @@ class HomePage {
       const dl = (k, v) => (v ? [h('dt', null, k), h('dd', null, v)] : []);
       drawer({ title: M.plainStatus(HD.wholeMoney(r.summary || r.category || 'Change')), sub: when(r), width: 460,
         body: h('div', { class: 'hm-chs' }, h('dl', null, ...dl('Who', r.actor || 'Unknown'), ...dl('When', HD.longWeekday(localDate(b.tz, Date.parse(r.at))) + ', ' + HD.monthDay(localDate(b.tz, Date.parse(r.at))) + ', ' + timeIn(b.tz, r.at)),
-          ...dl('On', [r.objectType, r.objectName].filter(Boolean).join(': ')), ...dl('Before', ba && ba.before), ...dl('After', ba && ba.after), ...dl('Why', r.clientWhy || r.reason),
+          ...dl('On', [LEVEL(r.objectType) || null, r.objectName].filter(Boolean).join(': ')), ...dl('Before', ba && ba.before), ...dl('After', ba && ba.after), ...dl('Why', r.clientWhy || r.reason),
           ...dl('Log rows', r.echoes ? String(r.echoes + 1) + ' folded into one' : null)),
           r.manual && !client ? undo() : null, this.changeResultEl(r)) });
     };

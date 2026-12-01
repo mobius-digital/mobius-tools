@@ -4,7 +4,7 @@
    automations/_auto.js noticeActions), then the count again everywhere (bell.js bellWrite).
    ?row=<notice id> scrolls to that row (a held client message from Approvals links here). */
 
-import { h, button, card, count, sheet, toast } from '../../kit.js';
+import { h, button, card, count, sheet, toast, cleanError } from '../../kit.js';
 import { BUILT } from '../../router.js';
 import { loadBell, bellArgs, setCount, bellWrite, rowNode } from '../../bell.js';
 import { countOf, noticeAnswers, noticeFoot } from '../../bell-model.js';
@@ -66,7 +66,7 @@ function draw(el, ctx, bell) {
   let lead = true;
   const lists = (client ? CLIENT : TEAM).map(L => {
     const rows = bell[L.id] || [];
-    const body = !rows.length ? [h('p', { class: 'md-none' }, L.id === 'needs' && bell.error ? bell.error : NONE[L.id])]
+    const body = !rows.length ? [h('p', { class: 'md-none' }, L.id === 'needs' && bell.error ? cleanError(bell.error) : NONE[L.id])]
       : L.groups ? L.groups.map(g => { const mine = rows.filter(g.test); if (!mine.length) return null;
         return h('div', null, h('h4', { class: 'card-n', style: { margin: 'var(--sp-3) 0 0' } }, g.title + (g.note ? ', ' + g.note.toLowerCase() : '')), h('div', { class: 'bl-list' }, mine.map(r => { const x = rowFor(r, lead && L.id === 'needs', s.brands); lead = false; return x; }))); })
       : [h('div', { class: 'bl-list' }, rows.map(r => rowFor(r, false, s.brands)))];
@@ -74,7 +74,7 @@ function draw(el, ctx, bell) {
   });
   el.replaceChildren(h('div', { class: 'md' },
     h('div', { class: 'md-top' }, h('div', { class: 'md-count', role: 'status' }, h('b', { class: 'num' }, String(n)), h('span', null, countWords(n))),
-      bell.error && (bell.needs || []).length ? h('p', { class: 'md-none' }, bell.error) : null),
+      bell.error && (bell.needs || []).length ? h('p', { class: 'md-none' }, cleanError(bell.error)) : null),
     h('div', { class: 'nf-groups' }, lists)));
   const want = rowWanted();
   if (want) {

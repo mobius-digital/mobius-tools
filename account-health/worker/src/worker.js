@@ -1,6 +1,6 @@
 import { useFetch as tiktokFetch, tiktokStatus, tiktokStart, tiktokCallback, tiktokReport, setTiktokLink } from './tiktok.js';
 import { useFetch as assetsFetch, syncAssets, tagAssets, listAssets, assetsTick, assetFile, removeLook, tagBacklog } from './assets.js';
-import { guardBrands, brandsFor, openIdsFor, clientScope, isClientEmail } from './brandguard.js';
+import { guardBrands, brandsFor, openIdsFor, clientScope, isClientEmail, clientActivities } from './brandguard.js';
 import { handleCommand } from './command.js';
 import { remoteRefresh as shopRemote } from './shopifywrite.js';
 import { shopToken } from '../../../profit/worker/src/shoptoken.js';
@@ -11095,7 +11095,8 @@ Fields: ${fields}. Rules: when the person gives a range or says "compare", make 
           : `SELECT ${COLS} FROM activities a JOIN connections c ON c.kind = 'meta' AND c.external_id = a.act_id JOIN brands b ON b.id = c.brand_id
              WHERE c.brand_id = ?4 AND a.event_time BETWEEN ?1 AND ?2 ORDER BY a.event_time DESC LIMIT ?3`,
         ).bind(...(all ? [from, to, limit] : [from, to, limit, act])).all();
-        return json({ rows: results });
+        /* a client reads the changes made for them only: no names, no team notes, no undone rows (brandguard.js) */
+        return json({ rows: clientScope(request) ? clientActivities(results) : results });
       }
       /* AD UPDATES (2026-11-07, Cole: "the change log, but way better, for the client"). One brand's changes with a
          client-facing why, newest first, for Ads > Updates and the brand's own login. A change shows ONLY when someone

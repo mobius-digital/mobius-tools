@@ -332,7 +332,7 @@ await ok('the client view in the sample: ?as=client turns team-only parts off', 
 /* ---- 2026-12-01, B-ui: the online store scope and the no-compare report ---- */
 await ok('fromFrozen: the scope follows store_scope (a report from before the split counts every channel)', () => {
   const base = { totals: { sales: 1000, spend: 400, mer: 2.5 }, previous: { sales: 800, spend: 400, mer: 2 } };
-  assert.deepEqual(fromFrozen({ ...base, store_scope: 'web' }).scope, { id: 'web', label: 'Online store only', webOnly: true, name: 'Online store sales' });
+  assert.deepEqual(fromFrozen({ ...base, store_scope: 'web' }).scope, { id: 'web', label: 'Online store only', webOnly: true, name: 'Online store sales', short: 'online store only' });
   assert.equal(fromFrozen({ ...base, store_scope: 'all' }).scope.label, 'Every Shopify sales channel');
   assert.equal(fromFrozen(base).scope.label, 'Every Shopify sales channel');
   assert.equal(fromFrozen(base).noCompare, false); assert.equal(fromFrozen(base).previousNote, null);

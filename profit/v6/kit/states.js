@@ -4,7 +4,7 @@
 
 import { swap, h, ic, button, iconButton, svgNode, tooltip } from '../kit.js';
 import { relativeTime } from '../fmt.js';
-import { AI_NAME } from '../config.js';
+import { AI_NAME, APP_NAME } from '../config.js';
 
 /** empty({ title, text, action, icon }): what is missing in plain words, one line on what to do, one action at most. */
 export function empty({ title = 'Nothing here yet', text, action, icon = 'empty' } = {}) {
@@ -28,28 +28,61 @@ export function skeleton(kind = 'line', n = 1) {
 }
 
 /* ---------- one error text for the screen ----------
-   Every error that reaches the screen goes through cleanError(): errorState, notConnected and toast call it on their
-   text, and a page that prints a caught error prints cleanError(e.message). A worker's own words never reach a person
-   when they hold an API path, an id, a model key, an HTTP code or a raw answer. */
-const LABEL = /^([A-Z][A-Za-z&' ]{1,30}):\s+/;
-const PLUMBING = /^HTTP \d+|\bHTTP \d{3}\b|No sample fixture|\/api\/|\b(brand|act|mw|ad|adset|cmp)_[a-z0-9_]{3,}|\b(lastPlatformClick|firstClick|lastClick|linearAll|linear_all|tripleAttribution|fullFirstClick)\b|[?&][a-z_]+=[^\s&]*/;
-/** cleanError(msg, { long }) -> one plain line. long: true keeps a long human sentence (the kit's own states). */
-export function cleanError(msg, { long = false } = {}) {
+   Every error that reaches the screen goes through cleanError(): errorState, empty, notConnected and a failure toast
+   (tone 'bad') call it on their text, and a page that prints a caught error prints cleanError(e.message).
+   It REDACTS, it does not replace: an id (act_123, a long Meta id, a uuid, a brand_ slug, a write id), an API path, an
+   email address and a model key come out, and the sentence stays. Only the part after the last ": " is ever swapped
+   for plain words, and only when that part is the machine's own words (a browser network error, a busy backend, an
+   HTTP code, a JavaScript, JSON or SQL error), so "The minimum came off, but the ad set was not paused: <why>" keeps
+   its first half. Money, counts, "Upload failed" and Meta's own refusals are never touched. */
+const NO_ANSWER = APP_NAME + ' did not answer. Try again.';
+const BUSY = 'Busy right now. Try again in a moment.';
+const NOT_LOADED = 'That did not load. Try again in a minute.';
+const OUR_SIDE = 'Something went wrong on our side. Try again in a minute.';
+/** What a machine-made tail means in plain words, or null when it is a person's or Meta's own sentence. */
+function plainTail(t) {
+  if (/^(failed to fetch|load failed|networkerror\b.*|network request failed|net::err_[a-z_]+|the network connection was lost\.?)$/i.test(t)) return NO_ANSWER;
+  if (/\bd1_error\b|\boverloaded\b|too many resources|rate limit (exceeded|reached)|too many requests|^(HTTP |status )?(429|502|503|504)\b|bad gateway|gateway time-?out|service unavailable/i.test(t)) return BUSY;
+  if (/v6 is read only|not in v6 yet/i.test(t)) return 'This cannot be changed here yet.';
+  if (/^No sample fixture\b/i.test(t)) return NOT_LOADED;
+  if (/^(HTTP|status) \d{3}\b/i.test(t) || /^\d{3} (unauthorized|forbidden|not found|internal server error)$/i.test(t)) return NOT_LOADED;
+  if (/^(TypeError|ReferenceError|SyntaxError|RangeError|EvalError|URIError|InternalError)\b|is not valid JSON|^Unexpected (token|end of JSON)|Cannot read propert(y|ies) of (undefined|null)|is not a function\b|\bSQLITE_[A-Z]+|no such (table|column)\b|SQL logic error|\bKV (GET|PUT) failed\b|^\s*at \S+ \(/.test(t)) return OUR_SIDE;
+  if (/^[{[]/.test(t)) return 'The answer was too big to read here.';
+  return null;
+}
+/** Take out what a person should never read: API paths, ids, uuids, emails, model keys. The words around them stay. */
+function redact(s) {
+  return s
+    .replace(/(https?:\/\/[^\s]*)?\/api\/[^\s,;)]*/g, '')
+    .replace(/\b[\w.+-]+@[\w-]+(\.[\w-]+)+\b/g, '')
+    .replace(/\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b/gi, '')
+    .replace(/\b(act_\d+|brand_[a-z0-9_]+|mw_[0-9a-z]+)\b/gi, '')
+    .replace(/(?<![$\d,.])\b\d{12,}\b/g, '')
+    .replace(/\b(lastPlatformClick|fullFirstClick|fullLastClick|firstClick|lastClick|linearAll|linear_all|tripleAttribution)\b/g, '')
+    .replace(/\(\s*\)/g, '').replace(/\s+([,.;:!?])(?=\s|$)/g, '$1').replace(/\s{2,}/g, ' ').replace(/:\s*$/, '').trim();
+}
+/* a plain sentence after a lead clause starts lower case; a name (the product, Meta) keeps its capital */
+const lowerFirst = t => (/^(That|Busy|Something|This|The) /.test(t) ? t.charAt(0).toLowerCase() + t.slice(1) : t);
+/** cleanError(msg) -> the same sentence with the machine parts taken out. */
+export function cleanError(msg) {
   const s = String(msg == null ? '' : msg).trim();
-  if (!s) return 'That did not load. Try again in a minute.';
-  /* the browser's own network words ("Failed to fetch", "NetworkError", "Load failed") read as plain words */
-  if (/failed to fetch|networkerror|load failed|network request failed|err_/i.test(s)) return 'Could not reach the server. Try again.';
-  /* a busy or tired backend reads as plain words, never its own error text (d1_error, 502, rate limits) */
-  if (/d1_error|overloaded|too many resources|rate.?limit|\b(429|502|503|504)\b|bad gateway|gateway time|service unavailable/i.test(s)) return 'Busy right now. Try again in a moment.';
-  /* the preview's own refusals */
-  if (/v6 is read only|not in v6 yet/i.test(s)) return 'This cannot be changed here yet.';
-  /* an API path, an id, a model key or an HTTP code: say what did not load, keep a leading name ("TikTok: ...") */
-  if (PLUMBING.test(s)) { const m = LABEL.exec(s); return (m && !PLUMBING.test(m[1]) ? m[1] + ': ' : '') + 'That did not load. Try again in a minute.'; }
-  if (/^[{[]/.test(s) || (!long && s.length > 160)) return 'The answer was too big to read here.';
-  return s;
+  if (!s) return NOT_LOADED;
+  const whole = plainTail(s);
+  if (whole) return whole;
+  /* "<what happened>: <why>": only the why can be machine words; the lead clause is always kept */
+  const i = s.lastIndexOf(': ');
+  if (i > 0) {
+    const lead = redact(s.slice(0, i)), tail = s.slice(i + 2).trim();
+    const plain = plainTail(tail);
+    if (plain) return lead ? lead + ': ' + lowerFirst(plain) : plain;
+    const rest = redact(tail);
+    if (lead && rest) return lead + ': ' + rest;
+    return lead ? lead + ': ' + lowerFirst(NOT_LOADED) : rest || NOT_LOADED;
+  }
+  return redact(s) || NOT_LOADED;
 }
 /** The kit's own states: a string is cleaned, an element is left as it is. */
-export const screenText = t => (typeof t === 'string' ? cleanError(t, { long: true }) : t);
+export const screenText = t => (typeof t === 'string' ? cleanError(t) : t);
 
 /** errorState({ title, text, onRetry, savedAt }): what failed, the retry, and the saved copy note when there is one. */
 export function errorState({ title = 'Could not load this', text, onRetry, savedAt } = {}) {

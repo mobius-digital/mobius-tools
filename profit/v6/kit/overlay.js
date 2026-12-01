@@ -271,7 +271,7 @@ export function toast(text, { tone, undo, ms } = {}) {
   const box = toastRegion();
   const stay = tone === 'bad';
   const life = ms || (undo ? 8000 : 5000);
-  const msg = h('span', { class: 'toast-t' }, screenText(text));
+  const msg = h('span', { class: 'toast-t' }, tone === 'bad' ? screenText(text) : text);
   const el = h('div', { class: 'toast' + (tone ? ' ' + tone : ''), role: stay ? 'alert' : 'status' },
     tone === 'bad' ? ic('alert') : tone === 'good' ? ic('check') : null, msg);
   let timer = 0, left = life, started = 0, done = false;

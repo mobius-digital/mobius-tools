@@ -75,7 +75,7 @@ await ok('sales channels: shown only when Amazon or TikTok Shop sold', async () 
   const c = await M.salesChannels(nl(), WEEK());
   assert.equal(c.show, true);
   assert.deepEqual(c.rows.map(r => r.id), ['shopify', 'amazon']);
-  assert.equal(c.rows[0].note, M.STORE_SCOPE.all.label);
+  assert.equal(c.rows[0].note, null); assert.equal(c.rows[0].label, 'All Shopify channels', 'the row name says its scope');
   assert.equal(c.rows[0].orders, (await M.orders(nl(), WEEK(), { compare: 'none' })).value, 'Online store orders are the Orders tile');
   assert.equal(c.rows[1].source.id, 'triple_whale');
   await useFixtures({ 'hub-store': j => { const x = structuredClone(j); x.brands[0].cur.amazon.sales = 0; return x; } });

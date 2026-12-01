@@ -6,7 +6,7 @@
 //   COPY-5  one cleanError (kit/states.js): no API path, id, model key or HTTP code reaches the screen
 //   COPY-6  Orders for a count, Sales for dollars
 //   COPY-7  one store sales name per scope; COPY-8 the Store MER goal is never named as a ROAS goal
-//   COPY-9  one name per number: Cost per new customer (not CAC), Returns (not Refunds), Sales (not Sales value)
+//   COPY-9  one name per number: Cost per new customer (not CAC), Sales (not Sales value); money refunded stays "Refunds"
 //   COPY-10 the client's Brand settings: whole sentences, no team-only tabs
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
@@ -26,6 +26,7 @@ import { goalFor } from '../goals.js';
 import { windowFor } from '../window.js';
 import { sectionsFor, sectionFor, ruleText, RULE_STANDARD, perms } from '../pages/settings/model.js';
 import { fixture } from '../data.js';
+import { APP_NAME } from '../config.js';
 
 await useFixtures();
 const nl = () => session().brands.find(b => b.id === NL);
@@ -97,33 +98,50 @@ await ok('COPY-4: the Changes page, Sale day, Home and Ads all read a client lis
   assert.match(src('pages/ads/changes.js'), /client \? clientCount\(team\.length\)/);
 });
 
-await ok('COPY-5: one cleanError; no API path, id, model key or HTTP code reaches the screen', () => {
+await ok('COPY-5: one cleanError that redacts, never replaces: the sentence stays, ids, paths and emails go', () => {
   assert.equal(homeClean, cleanError, 'Home uses the kit one');
-  const tip = 'TikTok: No sample fixture for profit /api/hub/paid?platform=tiktok&act=brand_fairway_supply&from=2026-11-24&to=2026-11-30&cmp=prev&model=lastPlatformClick';
-  assert.equal(cleanError(tip), 'TikTok: That did not load. Try again in a minute.');
-  assert.equal(cleanError('HTTP 500'), 'That did not load. Try again in a minute.');
-  assert.equal(cleanError('Not in v6 yet'), 'This cannot be changed here yet.');
-  assert.equal(cleanError('v6 is read only'), 'This cannot be changed here yet.');
-  assert.equal(cleanError('Write mw_ab12cd failed'), 'That did not load. Try again in a minute.');
-  assert.equal(cleanError('HTTP 502 Bad Gateway'), 'Busy right now. Try again in a moment.');
-  assert.equal(cleanError('Timed out'), 'Timed out');
-  const long = 'A long plain sentence the kit itself wrote, '.repeat(5);
-  assert.equal(cleanError(long, { long: true }), long.trim(), 'the kit keeps a long human sentence');
-  for (const bad of ['/api/x', 'brand_northlake_golf', 'lastPlatformClick', 'HTTP 404']) assert.ok(!cleanError('x ' + bad).includes(bad), bad);
-  /* errorState, notConnected, empty and toast clean their text */
+  const eq = (inp, out) => assert.equal(cleanError(inp), out, inp);
+  /* machine words become plain words; a leading name or clause is kept */
+  eq('TikTok: No sample fixture for profit /api/hub/paid?platform=tiktok&act=brand_fairway_supply&from=2026-11-24&to=2026-11-30&cmp=prev&model=lastPlatformClick', 'TikTok: that did not load. Try again in a minute.');
+  eq('HTTP 500', 'That did not load. Try again in a minute.');
+  eq('HTTP 502 Bad Gateway', 'Busy right now. Try again in a moment.');
+  eq('d1_error: d1 db is overloaded. too many resources consumed within a 10 second window', 'Busy right now. Try again in a moment.');
+  eq('Not in v6 yet', 'This cannot be changed here yet.');
+  eq('v6 is read only', 'This cannot be changed here yet.');
+  eq('Failed to fetch', APP_NAME + ' did not answer. Try again.');
+  eq("TypeError: Cannot read properties of undefined (reading 'rows')", 'Something went wrong on our side. Try again in a minute.');
+  eq('Unexpected token \'<\', "<!DOCTYPE "... is not valid JSON', 'Something went wrong on our side. Try again in a minute.');
+  eq('KV GET failed: 401 Unauthorized', 'Something went wrong on our side. Try again in a minute.');
+  /* half-done writes keep what happened */
+  eq('The minimum came off, but the ad set was not paused: HTTP 500', 'The minimum came off, but the ad set was not paused: that did not load. Try again in a minute.');
+  eq('The minimum came off, but the ad set was not paused: Failed to fetch', 'The minimum came off, but the ad set was not paused: ' + APP_NAME + ' did not answer. Try again.');
+  eq('The minimum came off, but the ad set was not paused: Meta did not take it.', 'The minimum came off, but the ad set was not paused: Meta did not take it.');
+  /* ids, uuids, emails and paths come out, the words stay */
+  eq('campaign ' + '1202512740' + '10350115 not found', 'campaign not found');   /* split so the public check sees no real id */
+  eq('Brand 3f2a1b4c-1234-4abc-9def-0123456789ab has no store', 'Brand has no store');
+  eq('Not saved: owner only (cole@example.com)', 'Not saved: owner only');
+  eq('Meta refused act' + '_1234567890: budget too low', 'Meta refused: budget too low');
+  /* never touched: money, counts, Upload failed, Meta's own refusal, plain info, a team note with ?sample=1 */
+  for (const keep of ['Raised the budget to $503/day', 'Sent to 504 people', 'Upload failed: the picture is over 10 MB.', 'Rate limits: Meta lets us change a budget 4 times an hour.',
+    'Meta: Your campaign budget must be at least $51.00 because of ad_set minimums.', 'Timed out',
+    'Orders by day and hour, and order value distribution: not connected yet. They need a read of each order; with ?sample=1 they draw on sample numbers']) eq(keep, keep);
+  for (const bad of ['/api/x?act=1', 'brand_northlake_golf', 'lastPlatformClick', 'mw_ab12cd', 'a@example.com']) assert.ok(!cleanError('Could not save ' + bad + ' now').includes(bad), bad);
+  /* errorState, notConnected and empty clean their text; a toast only when it is a failure */
   assert.match(src('kit/states.js'), /export function errorState[^]*?text = text && screenText\(text\)/);
   assert.match(src('kit/states.js'), /export function empty[^]*?text = text && screenText\(text\)/);
   assert.match(src('kit/blocks.js'), /missingText\(screenText\(text\)\)/);
-  assert.match(src('kit/overlay.js'), /toast-t' \}, screenText\(text\)/);
+  assert.match(src('kit/overlay.js'), /toast-t' \}, tone === 'bad' \? screenText\(text\) : text\)/);
+  /* the pages that print an error themselves clean it too */
+  for (const [p, re] of [['pages/sale-day/index.js', /cleanError\(A\.stateNote\)/], ['pages/my-day/index.js', /cleanError\(bell\.error\)/], ['pages/notifications/index.js', /cleanError\(bell\.error\)/],
+    ['pages/settings/index.js', /'Last error: ' \+ cleanError\(c\.error\)/], ['kit/metric.js', /cleanError\(m\.stateNote\)/]]) assert.match(src(p), re, p);
 });
 
-await ok('COPY-6 and COPY-9: Orders for counts, Sales for dollars, Cost per new customer, Returns', () => {
+await ok('COPY-6 and COPY-9: Orders for counts, Sales for dollars, Cost per new customer', () => {
   const ad = src('kit/adcard.js');
   assert.match(ad, /purchases: \{ label: 'Orders', format: 'count'/); assert.match(ad, /revenue: \{ label: 'Sales', format: 'money'/);
-  const hits = sources().filter(([, s]) => /label: 'Sales', format: 'count'|'Sales value'|\['CAC',|label: 'CAC'|'Refunds'/.test(s)).map(([p]) => p);
+  const hits = sources().filter(([, s]) => /label: 'Sales', format: 'count'|'Sales value'|\['CAC',|label: 'CAC'/.test(s)).map(([p]) => p);
   assert.deepEqual(hits, []);
   assert.match(src('pages/creative/ww/model.js'), /\{ value: 'purchases', label: 'Orders' \}/);
-  assert.match(src('metrics.js'), /label: 'Returns', field: 'returns'[^\n]*Return rate = returns \/ store sales/);
 });
 
 await ok('COPY-7: one store sales name per scope, on Home, Reports and the client report', () => {
@@ -158,6 +176,25 @@ await ok('COPY-10: a client reads whole sentences and no team-only tabs on Brand
   assert.match(s, /'The rules our team uses to judge your ads\.'/);
   assert.match(s, /'Suggestions judge every ad set on this measure\.'/);
   assert.ok(!/Ad calls judge|Make no call/.test(s));
+});
+
+await ok('COPY-4 (re-check): the number panel, Reports and Ads > Google read a client list through clientChanges too', async () => {
+  assert.match(src('pages/metric/index.js'), /changeSplit\(clientView\(\) \? clientChanges\(c\.rows \|\| \[\]\)/);
+  assert.match(src('pages/metric/index.js'), /M\.plainStatus\(r\.summary \|\| 'Change'\)/);
+  assert.match(src('pages/reports/report.js'), /changeSplit\(TEAM \? \(d\.ch\.rows \|\| \[\]\) : clientChanges\(d\.ch\.rows \|\| \[\]\)\)/);
+  assert.match(src('pages/ads/google-view.js'), /client \? clientChanges\(base\) : base/);
+  /* the worker answers a client the same list (account-health brandguard.js clientActivities, both copies) */
+  const bg = n => readFileSync(new URL('../../../' + n + '/worker/src/brandguard.js', import.meta.url), 'utf8');
+  assert.equal(bg('account-health'), bg('profit'), 'brandguard.js is the same in both workers');
+  assert.match(bg('account-health'), /export function clientActivities\(rows\)/);
+  assert.match(readFileSync(new URL('../../../account-health/worker/src/worker.js', import.meta.url), 'utf8'), /rows: clientScope\(request\) \? clientActivities\(results\) : results/);
+});
+
+await ok('COPY-7 (re-check): one short scope word inside a line, the long one only under the hero', () => {
+  assert.equal(STORE_SCOPE.all.short, 'every Shopify channel'); assert.equal(STORE_SCOPE.web.short, 'online store only');
+  assert.match(src('metrics.js'), /label: scope\.webOnly \? 'Online store' : 'All Shopify channels', note: null/);
+  assert.ok(!/'Store sales: ' \+/.test(src('pages/store/sales.js') + src('pages/reports/report.js')));
+  assert.match(src('pages/settings/index.js'), /P\.save \? 'What this brand is judged on\. Blank means Not set\.' : 'What your brand is judged on\.'/);
 });
 
 done('copy');

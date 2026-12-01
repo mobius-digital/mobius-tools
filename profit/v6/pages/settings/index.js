@@ -12,7 +12,7 @@
 
 import { h, swap, ic, svgNode, addStyles, button, tabs, segmented, statusDot, pill } from '../../kit.js';
 import { block } from '../../kit/blocks.js';
-import { empty, skeleton } from '../../kit/states.js';
+import { empty, skeleton, cleanError } from '../../kit/states.js';
 import { toast, confirm, sheet } from '../../kit/overlay.js';
 import { sourceLogo } from '../../icons.js';
 import { goalFor } from '../../goals.js';
@@ -161,7 +161,7 @@ async function goalsSection(S) {
   })();
 
   swap(box,
-    block({ title: 'Goals', range: 'What this brand is judged on. Blank means Not set.', share: false },
+    block({ title: 'Goals', range: P.save ? 'What this brand is judged on. Blank means Not set.' : 'What your brand is judged on.', share: false },
       h('div', { class: 'st6-rows' },
         row('Goal measure', 'Suggestions judge every ad set on this measure.', measure),
         row(NAMES.target_roas, 'Sales Triple Whale credits to the ads, divided by their spend. Also the Store MER goal when no sale or month plan sets one.', edit('target_roas', { suffix: 'x', step: 0.05, width: 64 })),
@@ -259,7 +259,7 @@ async function connectionsSection(S) {
   const tz = brand.tz || DEFAULT_TZ;
   return h('div', { class: 'st6-stack' },
     block({ title: 'Connections', range: 'Every source this brand reads', share: false },
-      cr.error && !cr.data ? h('p', { class: 'st6-warn' }, ic('alert'), 'The Shopify read did not answer: ' + errText(cr.error)) : null,
+      cr.error && !cr.data ? h('p', { class: 'st6-warn' }, ic('alert'), 'The Shopify read did not answer: ' + cleanError(errText(cr.error))) : null,
       h('div', { class: 'st6-rows' }, rows.map(c => h('div', { class: 'st6-con' },
         h('div', { class: 'nm' }, logo(c.id), h('span', null, h('b', null, c.name), c.note ? h('small', null, c.note) : null)),
         h('div', { class: 'st' }, statusDot(c.tone, c.label),
@@ -267,7 +267,7 @@ async function connectionsSection(S) {
         h('div', { class: 'meta' },
           c.days != null && c.id === 'shopify' && c.state !== 'none' ? h('span', null, c.days + ' days of orders') : null,
           c.lastSync ? h('span', null, 'Last read ' + stamp(c.lastSync, tz)) : null,
-          c.error ? h('span', { class: 'bad' }, 'Last error: ' + c.error) : null,
+          c.error ? h('span', { class: 'bad' }, 'Last error: ' + cleanError(c.error)) : null,
           c.install ? button(c.state === 'none' ? 'Install in Shopify' : 'Open in Shopify', { kind: 'secondary', size: 'sm', href: c.install, iconRight: 'external' }) : null))))));
 }
 

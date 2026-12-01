@@ -1270,6 +1270,26 @@ await check('sign-in links point at Locus v6, onboarding stays on v5 (2026-12-01
   assert.ok(ONBOARD_URL.endsWith('/profit/v5/'), ONBOARD_URL);
 });
 
+await check('GET /api/activities for a client: only changes made for them, "Our team", no notes, no undone rows (copy COPY-4)', async () => {
+  try { db.exec(`ALTER TABLE activities ADD COLUMN client_why TEXT`); } catch { /* already there */ }
+  const cols = '(id, act_id, event_time, event_type, actor, summary, reason, note, confirmed, manual, client_why)';
+  db.exec(`INSERT INTO activities ${cols} VALUES
+    ('cw-1', 'act_111', '2026-11-27T15:00:00Z', 'locus_write', 'pat@go-mobius-digital.com', 'Budget: $200/day to $260/day', 'Cole said push it', 'Write mw_aa1.', 1, 1, 'Sales ran ahead of the goal, so we raised the budget.'),
+    ('cw-2', 'act_111', '2026-11-27T16:00:00Z', 'locus_write', 'sam@go-mobius-digital.com', 'Budget: $100/day to $150/day', 'test', 'Write mw_bb2.', 1, 1, 'More budget on the winner.'),
+    ('cw-3', 'act_111', '2026-11-27T16:30:00Z', 'locus_write', 'sam@go-mobius-digital.com', 'Undone: Budget: $100/day to $150/day', null, 'Undo of mw_bb2.', 1, 1, 'We put it back.'),
+    ('cw-4', 'act_111', '2026-11-27T17:00:00Z', 'strategist_write', 'Strategist', 'New ad', 'internal', 'Write mw_cc3.', 1, 1, null),
+    ('cw-5', 'act_111', '2026-11-27T18:00:00Z', 'manual', 'pat@go-mobius-digital.com', 'Turned off ad', null, null, -1, 1, 'This ad stopped selling.')`);
+  const range = '&from=2026-11-27&to=2026-11-28';
+  const c = await ah(CLIENT, 'GET', '/api/activities?act=brand_alpha' + range);
+  assert.equal(c.status, 200);
+  assert.deepEqual(c.j.rows.map(r => r.id), ['cw-1']);
+  const [r] = c.j.rows;
+  assert.equal(r.actor, 'Our team'); assert.equal(r.reason, r.client_why); assert.equal(r.note, null); assert.equal(r.suggested_reason, null);
+  assert.ok(!JSON.stringify(c.j).includes('go-mobius-digital.com') && !JSON.stringify(c.j).includes('Cole said'), 'no staff email, no team note');
+  const t = await ah(OWNER, 'GET', '/api/activities?act=brand_alpha' + range);
+  assert.equal(t.j.rows.length, 5, 'the team still reads every row'); assert.ok(t.j.rows.some(x => x.actor === 'pat@go-mobius-digital.com'));
+});
+
 globalThis.fetch = realFetch;
 const pass = results.filter(Boolean).length;
 console.log(`\n${pass}/${results.length} passed`);

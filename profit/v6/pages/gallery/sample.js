@@ -125,7 +125,7 @@ export const sampleGoogleTypes = [
   { id: 'youtube', label: 'YouTube', spend: 260, sales: 310 }, { id: 'display', label: 'Display', spend: 140, sales: 90 }];
 export const sampleSearchSpend = [{ id: 'google', label: 'Search terms with a sale', value: 1520 }, { id: 'other', label: 'No sale', value: 610 }, { id: 'direct', label: 'Not shown by Google', value: 280 }];
 export const sampleTikTok = [{ label: 'ROAS', value: 1.86, goal: 2.5, format: 'ratio' }, { label: 'Cost per sale', value: 41.2, goal: 32, format: 'money', better: 'down' }];
-export const sampleAmazon = [{ label: 'Ordered sales', value: 8420, kind: 'total' }, { label: 'Returns', value: -310 }, { label: 'Amazon fees', value: -1960 }, { label: 'Ad spend', value: -1240 }, { label: 'Net sales', value: 4910, kind: 'total' }];
+export const sampleAmazon = [{ label: 'Ordered sales', value: 8420, kind: 'total' }, { label: 'Refunds', value: -310 }, { label: 'Amazon fees', value: -1960 }, { label: 'Ad spend', value: -1240 }, { label: 'Net sales', value: 4910, kind: 'total' }];
 export const sampleBudgets = [
   { id: 'meta', label: 'Meta', spent: 18400, budget: 24000, tick: 0.93 }, { id: 'google', label: 'Google', spent: 6200, budget: 7500, tick: 0.93 },
   { id: 'tiktok', label: 'TikTok', spent: 900, budget: 2000, tick: 0.93 }];
