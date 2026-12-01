@@ -110,7 +110,7 @@ ok((await handleCalls({ method: 'GET' }, env, url, '/api/other', json, {})) === 
   throws400(() => applyOps({}, [], B), 'no ops is refused');
   throws400(() => applyOps({}, [{ path: ['brands', '__proto__', 'jobs'], upsert: { rid: 'r', text: 'x' } }], B), 'a made up brand key is refused');
   // dashes tidied
-  const dash = applyOps({}, [{ path: ['agency'], upsert: { rid: 'd', text: 'Raise it — if MER holds' } }], B);
+  const dash = applyOps({}, [{ path: ['agency'], upsert: { rid: 'd', text: 'Raise it ' + String.fromCharCode(0x2014) + ' if MER holds' } }], B);
   ok(dash.agency[0].text === 'Raise it, if MER holds', 'no em dashes in a saved row');
   // old rows (no rid) get a stable rid the page can send back
   const legacy = { brands: { brand_a: { asks: [{ text: 'From Slack', from: 'slack' }] } } };

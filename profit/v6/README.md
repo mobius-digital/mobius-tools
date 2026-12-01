@@ -43,6 +43,7 @@ for f in tests/[a-z]*.mjs; do node "$f"; done
 | `window.mjs` | every preset in a Central and a Pacific brand, late at night, on the 1st, across a clock change |
 | `readonly.mjs` | `read()` refuses a method or a body; only `data.js`, `engine.js` and `write.js` open the network; `WRITES` is exactly the reviewed list; a name off it is refused before any request; writes never go to the engine |
 | `write.mjs` | the write door: JSON body, token header, sample mode sends nothing, the error shape, the read cache reset after a success |
+| `meetings.mjs` | Meetings: step order from the server, the op shapes the worker takes, two people typing keep both lines, the Finish preview, a client call draws no team-only keys, writes only through `write.js` names, Finish always `v6: true`, sample mode sends nothing |
 | `kit.mjs` | the address state (breakdown, compare, panel) round trips; compare windows; tile layouts move, resize, add, remove and save per person and brand; saved table views; the totals check; chart scale helpers |
 | `theme.mjs` | the theme pick resolves and saves per person; small text tokens pass 4.5:1 on every surface in light and dark; every source has its own color and none is the app orange |
 | `public.mjs` | sample world only, no ids or keys, no dashes, the product name in `config.js` only |

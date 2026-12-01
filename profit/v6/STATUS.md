@@ -1,5 +1,34 @@
 # v6 status
 
+## 2026-12-01: Meetings (Track A): Team meeting and Client call
+
+Agency menu line **Meetings** (team and owner), two tabs: Team meeting (`meetings/team`) and Client call
+(`meetings/client?brand=<slug>`). Files: `pages/meetings/` (`meeting.js` the page, `model.js` pure parts, `reads.js`,
+`sample.js`, `styles.js`, `team.js`, `client.js`), test `tests/meetings.mjs`.
+- Steps: Scoreboard, one pill per brand in the server's order (GET `/api/calls/open`, with the strategist), Agency,
+  Finish. `?step=<brand slug>` keeps the step on reload. Present hides the rail and top bar and sets 16px text.
+- Brand step: every number is the brand's weekly report for the last full week as it will be sent (GET `/api/report`
+  through `fromFrozen`, draft or sent): five tiles, By platform, Day by day, What we changed, Best ads (frozen ads
+  when the report has them, else the live ads), Last week's tasks (team only, tick in place), Being made. No report
+  row: "Report not made yet" and Make it (team). Store sales label from the report scope ("All channels" until the
+  Reports track freezes `store_scope`).
+- Typed band, one box at a time: Tell the client, This week's plan, Tasks (owner and due from `calls.parse`), What
+  we need from the client, Team notes (folded, hidden in Present). Each box says where it goes. A text box saves 600ms
+  after typing stops; a list row saves at once. The call is read again every 4 seconds while visible and other
+  people's typing lands in every box this tab is not typing in. A failed save says "Not saved. Your typing is kept in
+  this tab; retrying." (kept in sessionStorage until it lands).
+- Client call: the brand step for one brand, no tasks, owners, plan, team notes, Scoreboard or Agency. Typed: Your
+  news, What we need from you, What we are sending you.
+- Finish sends `v6: true`: nothing posted to Slack, no model call. Empty call: "Nothing typed on this call." Reopen.
+- Writes through `write.js` only: `calls.state`, `calls.parse`, `calls.finish`, `calls.reopen`, `actions.done`,
+  `report.generate`. Sample mode keeps the call in this tab and sends nothing.
+- Worker (account-health `callscreen.js`, `meetings.js`): GET `/api/calls/open`, op saves on PUT `/api/calls/state`
+  with a `rev` compare and swap (new column `p_call.rev`), `finishCall` with `v6: true`, `confirm` with `quiet: true`.
+  The old screen (`?open=calls`) is unchanged.
+- Not built (plan "after"): Past tab, clock, Coming up, phone pass, typing hint. The Scoreboard is a plain table, not
+  the kit `dataTable` (its cells hold a goal and a state chip).
+- Live checks after merge: not run yet (needs the deploy). See the PR for the list.
+
 ## 2026-12-01: The write door (S0)
 
 v6 can now send writes, through one door only: `write.js write(name, body)`. The list of names is fixed (13: the

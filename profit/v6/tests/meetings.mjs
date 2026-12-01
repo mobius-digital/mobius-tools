@@ -1,0 +1,208 @@
+// node tests/meetings.mjs (from profit/v6). Meetings: the step order follows the server's list, the op shapes the
+// worker accepts, two people typing at once keep both people's lines, the Finish preview, what a client call draws,
+// every write through write.js names on the list, Finish always sends v6: true, sample mode sends nothing.
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { useFixtures, ok, done, NL } from './_fixtures.mjs';
+import { steps, stepAt, textOp, rowOp, removeOp, brandPath, topPath, boxKey, applyLocal, mergeRemote, finishPreview, clientBand, cleanLine, clientLines,
+  dueBy, taskCounts, boardColumns, queueAdd, newRid, BRAND_TEXT, BRAND_LIST, TOP_TEXT, TOP_LIST } from '../pages/meetings/model.js';
+import { openCall, pollCall, reportFor, tasksFor, boardFor, scopeLabel } from '../pages/meetings/reads.js';
+import { sampleWrite, SAMPLE_BRANDS } from '../pages/meetings/sample.js';
+import { write, setWriter, WRITES } from '../write.js';
+import { session } from '../session.js';
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const src = f => fs.readFileSync(path.join(ROOT, 'pages', 'meetings', f), 'utf8');
+const BRANDS = [{ act_id: 'brand_b', name: 'Beta Socks', strat: 'Jordan' }, { act_id: 'brand_a', name: 'Alpha & Co', strat: 'Avery' }];
+
+await ok('the steps follow the server order: Scoreboard, each brand, Agency, Finish', () => {
+  const s = steps('team', BRANDS);
+  assert.deepEqual(s.map(x => x.id), ['scoreboard', 'beta-socks', 'alpha-and-co', 'agency', 'finish']);
+  assert.deepEqual(s.map(x => x.kind), ['score', 'brand', 'brand', 'agency', 'finish']);
+  assert.equal(s[1].act, 'brand_b'); assert.equal(s[1].strat, 'Jordan');
+  assert.equal(stepAt(s, 'alpha-and-co').act, 'brand_a');
+  assert.equal(stepAt(s, 'nope').id, 'scoreboard', 'an unknown step opens the first');
+});
+await ok('a client call is its one brand, then Finish: no Scoreboard, no Agency, no other brand', () => {
+  const s = steps('client', BRANDS, 'brand_a');
+  assert.deepEqual(s.map(x => x.id), ['alpha-and-co', 'finish']);
+});
+await ok('op builders make the exact shapes PUT /api/calls/state accepts', () => {
+  assert.deepEqual(textOp(brandPath('brand_a', 'client'), 'Line one\nLine two'), { path: ['brands', 'brand_a', 'client'], set: 'Line one\nLine two' });
+  assert.deepEqual(rowOp(brandPath('brand_a', 'jobs'), { rid: 'r1', text: '  Raise it ' + String.fromCharCode(0x2014) + ' when MER holds ', owner: 'Avery', due: '2026-12-03', on: true }),
+    { path: ['brands', 'brand_a', 'jobs'], upsert: { rid: 'r1', text: 'Raise it, when MER holds', owner: 'Avery', due: '2026-12-03', on: true } });
+  assert.deepEqual(rowOp(topPath('agency'), { rid: 'r2', owner: 'Sam' }), { path: ['agency'], upsert: { rid: 'r2', owner: 'Sam' } }, 'only the fields given');
+  assert.deepEqual(removeOp(topPath('promised'), 'r3'), { path: ['promised'], remove: 'r3' });
+  assert.match(newRid(), /^[A-Za-z0-9_-]{1,40}$/);
+  /* the boxes are the worker's list */
+  assert.deepEqual([...BRAND_TEXT, ...BRAND_LIST, ...TOP_TEXT, ...TOP_LIST], ['client', 'plan', 'read', 'jobs', 'asks', 'theme', 'news', 'agency', 'promised', 'asks']);
+  const ah = fs.readFileSync(path.join(ROOT, '..', '..', 'account-health', 'worker', 'src', 'callscreen.js'), 'utf8');
+  assert.match(ah, /BRAND_TEXT = \['client', 'plan', 'read'\], BRAND_LIST = \['jobs', 'asks'\]/);
+  assert.match(ah, /TOP_TEXT = \['theme', 'news'\], TOP_LIST = \['agency', 'promised', 'asks'\]/);
+});
+await ok('applyLocal sets, adds, edits and removes rows; the state passed in is not changed', () => {
+  const s0 = {};
+  let s = applyLocal(s0, [rowOp(brandPath('brand_a', 'jobs'), { rid: 'r1', text: 'one' }), rowOp(brandPath('brand_a', 'jobs'), { rid: 'r2', text: 'two' }), textOp(topPath('theme'), 'Cyber week')]);
+  assert.deepEqual(s0, {});
+  assert.deepEqual(s.brands.brand_a.jobs.map(x => x.text), ['one', 'two']);
+  s = applyLocal(s, [rowOp(brandPath('brand_a', 'jobs'), { rid: 'r1', owner: 'Avery' }), removeOp(brandPath('brand_a', 'jobs'), 'r2')]);
+  assert.deepEqual(s.brands.brand_a.jobs, [{ text: 'one', rid: 'r1', owner: 'Avery' }]);
+  assert.equal(s.theme, 'Cyber week');
+});
+await ok('mergeRemote never overwrites a dirty box and takes remote words for a clean one', () => {
+  const local = { brands: { brand_a: { client: 'mine, still typing', plan: 'old plan', jobs: [{ rid: 'r1', text: 'my new row' }] } } };
+  const remote = { brands: { brand_a: { client: 'theirs', plan: 'their plan', jobs: [{ rid: 'r9', text: 'their row' }] }, brand_b: { asks: [{ rid: 'k1', text: 'photos' }] } } };
+  const m = mergeRemote(local, remote, new Set([boxKey(brandPath('brand_a', 'client')), boxKey(brandPath('brand_a', 'jobs'), 'r1')]));
+  assert.equal(m.brands.brand_a.client, 'mine, still typing', 'a dirty text box keeps this tab\'s words');
+  assert.equal(m.brands.brand_a.plan, 'their plan', 'a clean box takes the remote words');
+  assert.deepEqual(m.brands.brand_a.jobs.map(x => x.rid).sort(), ['r1', 'r9'], 'a dirty row is kept beside the remote rows');
+  assert.equal(m.brands.brand_b.asks[0].text, 'photos', 'another brand comes in');
+  const removed = mergeRemote({ agency: [] }, { agency: [{ rid: 'g1', text: 'x' }] }, new Set([boxKey(topPath('agency'), 'g1')]));
+  assert.deepEqual(removed.agency, [], 'a row removed here and not saved yet stays removed');
+});
+
+/* two laptops through a fake server with the worker's compare and swap: both people's lines survive */
+await ok('two people at once: person 1 types a task on X, person 2 types Tell the client on X and a task on Y; both screens end with all three', async () => {
+  const server = { state: {}, rev: 0 };
+  const save = async (ops, rev) => { await new Promise(r => setTimeout(r, Math.random() * 5)); server.state = applyLocal(server.state, ops); server.rev++; return { ok: true, rev: server.rev, state: JSON.parse(JSON.stringify(server.state)) }; };
+  setWriter(async (name, body) => { assert.equal(name, 'calls.state'); return save(body.ops); });
+  const tab = () => ({ state: {}, pending: [], rev: 0 });
+  const t1 = tab(), t2 = tab();
+  const type = async (t, ops) => {
+    t.state = applyLocal(t.state, ops); t.pending = queueAdd(t.pending, ops);
+    const sent = t.pending.slice();
+    const r = await write('calls.state', { id: 'monday:2026-11-30', ops: sent });
+    t.pending = t.pending.slice(sent.length); t.rev = r.rev;
+    t.state = mergeRemote(t.state, applyLocal(r.state, t.pending), new Set());
+  };
+  const poll = t => { t.state = mergeRemote(t.state, JSON.parse(JSON.stringify(server.state)), new Set()); t.rev = server.rev; };
+  await Promise.all([
+    type(t1, [rowOp(brandPath('brand_x', 'jobs'), { rid: 'p1', text: 'Avery new hooks on X', owner: '', due: '', on: true })]),
+    type(t2, [textOp(brandPath('brand_x', 'client'), 'New ads go live Thursday.')]),
+    type(t2, [rowOp(brandPath('brand_y', 'jobs'), { rid: 'p2', text: 'Jordan feed check on Y', on: true })]),
+  ]);
+  poll(t1); poll(t2);
+  for (const t of [t1, t2]) {
+    assert.equal(t.state.brands.brand_x.jobs[0].text, 'Avery new hooks on X');
+    assert.equal(t.state.brands.brand_x.client, 'New ads go live Thursday.');
+    assert.equal(t.state.brands.brand_y.jobs[0].text, 'Jordan feed check on Y');
+  }
+  setWriter(null);
+});
+await ok('a newer set on the same box replaces the older one in the queue; list ops keep their order', () => {
+  let q = queueAdd([], [textOp(topPath('theme'), 'a'), rowOp(topPath('agency'), { rid: 'g1', text: 'x' })]);
+  q = queueAdd(q, [textOp(topPath('theme'), 'ab'), removeOp(topPath('agency'), 'g1')]);
+  assert.deepEqual(q.map(o => ('set' in o ? 'set:' + o.set : o.upsert ? 'up' : 'rm')), ['up', 'set:ab', 'rm']);
+});
+await ok('the Finish preview counts what the worker will make', () => {
+  const st = { brands: {
+    brand_a: { jobs: [{ rid: '1', text: 'one' }, { rid: '2', text: 'two', on: false }, { rid: '3', text: '  ' }], asks: [{ rid: 'k', text: 'Send photos' }], client: 'Line one\n\nLine two', plan: 'private', read: 'private' },
+    brand_b: { plan: 'only a plan', read: 'only notes' } },
+    agency: [{ rid: 'g', text: 'Calendar' }] };
+  const pv = finishPreview(st, 'team', BRANDS);
+  assert.deepEqual(pv.rows.map(r => [r.act, r.tasks, r.asks, r.client]), [['brand_a', 1, 1, 2]], 'a plan or notes alone make nothing');
+  assert.equal(pv.rows[0].text, '1 task, 1 client ask, This week lines');
+  assert.deepEqual(pv.agency, { tasks: 1, text: '1 task' });
+  assert.equal(pv.nothing, false);
+  assert.equal(finishPreview({}, 'team', BRANDS).nothing, true);
+  const cp = finishPreview({ promised: [{ rid: 'p', text: 'Mockups by Friday' }], asks: [{ rid: 'k', text: 'Logo files' }], news: 'New store' }, 'client', BRANDS, 'brand_a');
+  assert.deepEqual(cp.rows.map(r => [r.name, r.tasks, r.asks]), [['Alpha & Co', 1, 1]]);
+});
+await ok('a client call draws news and the two lists only: no tasks, owners, plan or team notes', () => {
+  const st = { news: 'We open a store', asks: [{ rid: 'k', text: 'Logo files', owner: 'Avery' }], promised: [{ rid: 'p', text: 'Mockups', owner: 'Riley', due: '2026-12-04' }],
+    brands: { brand_a: { jobs: [{ rid: 'j', text: 'internal task', owner: 'Avery' }], plan: 'private plan', read: 'team notes' } }, agency: [{ rid: 'g', text: 'agency' }], theme: 'x' };
+  const c = clientBand(st);
+  assert.deepEqual(Object.keys(c).sort(), ['asks', 'news', 'promised']);
+  const text = JSON.stringify(c);
+  for (const bad of ['owner', 'internal task', 'private plan', 'team notes', 'agency', 'Avery', 'Riley', 'due']) assert.ok(!text.includes(bad), bad);
+  /* the page's client band only builds the client boxes */
+  const m = src('meeting.js');
+  const band = m.slice(m.indexOf('function band('), m.indexOf('/* ---------- steps')).split(String.fromCharCode(13)).join('');
+  const from = band.indexOf('if (isClient) {');
+  const clientPart = band.slice(from, band.indexOf(String.fromCharCode(10) + '    }', from));
+  assert.match(clientPart, /topPath\('news'\)/); assert.match(clientPart, /topPath\('promised'\)/);
+  assert.doesNotMatch(clientPart, /'jobs'|'plan'|'read'|BOXES\.read/);
+});
+await ok('typed lines: tidied, the client box is one line per row, five at most', () => {
+  assert.equal(cleanLine('  - Raise   it ' + String.fromCharCode(0x2013) + ' now\n'), 'Raise it, now');
+  assert.deepEqual(clientLines('a\n\n b \nc\nd\ne\nf'), ['a', 'b', 'c', 'd', 'e']);
+});
+await ok('tasks due by today, counts per brand with late ones, Production by column', () => {
+  const items = [{ id: 1, act_id: 'a', due: '2026-11-28', text: 'x' }, { id: 2, act_id: 'a', due: '2026-12-09', text: 'y' }, { id: 3, act_id: 'b', due: '', text: 'z' }, { id: 4, act_id: '', due: '2026-11-30', text: 'w' }];
+  assert.deepEqual(dueBy(items, '2026-11-30').map(t => t.id), [1, 4]);
+  assert.deepEqual(taskCounts(items, '2026-11-30'), { a: { open: 2, late: 1 }, b: { open: 1, late: 0 }, '': { open: 1, late: 0 } });
+  assert.deepEqual(boardColumns([{ board: 'review' }, { board: 'live' }, { board: 'brief' }]).map(c => [c.id, c.cards.length]), [['brief', 1], ['making', 0], ['review', 1], ['ready', 0]]);
+});
+
+/* writes: only through write.js, only names on the list, Finish always v6 */
+await ok('every write on the Meetings page goes through write() with a name on the list; no fetch or method', () => {
+  const files = fs.readdirSync(path.join(ROOT, 'pages', 'meetings')).filter(f => f.endsWith('.js'));
+  const names = new Set();
+  for (const f of files) {
+    const s = src(f);
+    assert.ok(!s.includes('fetch' + '('), f + ' opens no network');
+    assert.ok(!/\bmethod\s*:/.test(s), f + ' sends no method');
+    for (const m of s.matchAll(/\bwrite\('([a-z.]+)'/g)) names.add(m[1]);
+  }
+  assert.ok(names.size >= 5);
+  for (const n of names) assert.ok(Object.prototype.hasOwnProperty.call(WRITES, n), n + ' is on the list');
+  assert.deepEqual([...names].filter(n => !['calls.state', 'calls.parse', 'calls.finish', 'calls.reopen', 'actions.done', 'report.generate'].includes(n)), [], 'only the Meetings writes');
+});
+await ok('Finish always sends v6: true, and the page never posts a recap', () => {
+  const m = src('meeting.js');
+  const calls = [...m.matchAll(/write\('calls\.finish', \{([^}]*)\}\)/g)].map(x => x[1]);
+  assert.ok(calls.length >= 1);
+  for (const c of calls) assert.match(c, /v6: true/);
+  assert.doesNotMatch(m, /recap/);
+});
+await ok('the reads are GET through data.js: the call opens fresh, never from a saved copy', () => {
+  const r = src('reads.js');
+  assert.match(r, /\/api\/calls\/open\?' \+ q, \{ worker: 'ah', fresh: true, maxAge: 0 \}/);
+  assert.match(r, /\/api\/calls\/open\?id=' \+ enc\(id\), \{ worker: 'ah', fresh: true, maxAge: 0 \}/);
+});
+
+/* the sample world */
+await useFixtures();
+await ok('sample mode: the call opens, typing and Finish change only this tab, nothing is sent', async () => {
+  let net = 0;
+  globalThis.fetch = async () => { net++; throw new Error('no network'); };
+  const o = await openCall('monday', null, '2026-11-30');
+  assert.equal(o.call.id, 'monday:2026-11-30');
+  assert.deepEqual(o.brands.map(b => b.act_id), SAMPLE_BRANDS.map(b => b.act_id));
+  setWriter(sampleWrite);
+  const r = await write('calls.state', { id: o.call.id, ops: [rowOp(brandPath(NL, 'jobs'), { rid: 'x1', text: 'Sample task' }), textOp(brandPath(NL, 'client'), 'Sample line')] });
+  assert.ok(r.ok && r.sample && r.rev === o.call.rev + 1);
+  const again = await pollCall(o.call.id);
+  assert.equal(again.call.state.brands[NL].client, 'Sample line');
+  const fin = await write('calls.finish', { id: o.call.id, v6: true });
+  assert.ok(fin.ok && fin.result.brands.some(b => b.brand_id === NL));
+  await assert.rejects(write('calls.state', { id: o.call.id, ops: [textOp(topPath('theme'), 'x')] }), e => e.status === 400);
+  await write('calls.reopen', { id: o.call.id });
+  assert.equal((await pollCall(o.call.id)).call.status, 'live');
+  setWriter(null);
+  /* with no writer set, sample mode answers ok and sends nothing */
+  assert.deepEqual(await write('calls.finish', { id: o.call.id, v6: true }), { ok: true, sample: true });
+  assert.equal(net, 0);
+  globalThis.fetch = async () => { throw new Error('no network in tests'); };
+});
+await ok('sample mode: the brand step reads the weekly report as it will be sent, tasks and Production', async () => {
+  const b = session().brands.find(x => x.id === NL);
+  const r = await reportFor(b, '2026-11-30');
+  assert.deepEqual([r.p.from, r.p.to], ['2026-11-23', '2026-11-29']);
+  assert.equal(r.read, 'ok');
+  assert.ok(r.frozen.store.value > 0 && r.frozen.spend.value > 0);
+  assert.equal(r.scope, 'All channels', 'a report with no scope reads All channels');
+  assert.equal(r.state.text, 'Read drafted', 'the state chip is the Reports one');
+  assert.ok((await tasksFor(NL, '2026-11-30')).items.length >= 1);
+  assert.ok((await boardFor(NL)).cards.length >= 2);
+});
+await ok('the store sales label follows the report scope', () => {
+  assert.equal(scopeLabel(null, { store_scope: 'web' }), 'Online store only');
+  assert.equal(scopeLabel({ scope: 'web' }, {}), 'Online store only');
+  assert.equal(scopeLabel(null, { store_scope: 'all' }), 'All channels');
+  assert.equal(scopeLabel(null, {}), 'All channels');
+});
+
+done('meetings');
