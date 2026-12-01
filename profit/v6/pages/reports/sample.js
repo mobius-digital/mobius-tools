@@ -52,6 +52,23 @@ export function sampleFrozen(p, prev, live = null) {
     previous_chart: prevChart,
     pacing: { month: p.to.slice(0, 7), days_elapsed: +p.to.slice(8, 10), days_in_month: daysIn, goal_sales: goalFor(t, chart.length, daysIn), plan_to_date: r2(goalFor(t, chart.length, daysIn) * +p.to.slice(8, 10) / daysIn), mtd_sales: r2(t.sales * (+p.to.slice(8, 10) / chart.length)) },
     generated_at: addDays(p.to, 1) + 'T11:04:00Z',
+    /* the online store split (2026-12-01): the sample is an online store report */
+    store_scope: 'web', store_scope_label: 'Online store only',
+    this_week: ['New gift guide ads go live Thursday.', 'More budget behind the two best ads while they hold.'],
+    need_from_you: ['The holiday shipping cutoff date by Friday.'],
+  };
+}
+
+/* The team-only answer of ah GET /api/report-read (talking points, the draft read), sample world only. */
+export function sampleRead(row) {
+  const st = row && row.read_status ? row.read_status : 'none';
+  const draft = st === 'drafted' || st === 'approved' ? 'A good week. Online store sales grew while ad spend held, so each ad dollar brought back more.\nThe two best ads did most of the work.\nNext: more budget behind them, and new gift guide ads on Thursday.' : null;
+  return {
+    status: st, points: { points: [{ line: 'Store MER rose on flat spend', why: 'Store MER 3.1x vs 2.8x' }, { line: 'Two ads carried most of Meta', why: '61% of Meta spend' }],
+      questions: ['Hold or raise budget into the gift guide week?'], proposed: null },
+    points_at: null, team_view: null, team_source: null, draft, draft_at: null,
+    read_text: st === 'approved' ? draft : null, approved_by: st === 'approved' ? 'team@example.com' : null, approved_at: null,
+    report_status: row ? row.status : null,
   };
 }
 export const SAMPLE_SUMMARY = 'Sample read, written by the team after the call.\n• One line per point, each with its number.\n• The client sees this text exactly as approved.';

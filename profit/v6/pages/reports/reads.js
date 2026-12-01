@@ -31,19 +31,35 @@ function sampleRows(today) {
 
 /* ---------- the report as sent ----------
    ah GET /api/report?act=&period=&start= (read only): the frozen row with data_json (as `data`) and the approved read
-   (`summary`). Read only for a Sent row. LOCAL HELPER, listed as open (belongs in metrics.js as reportAsSent).
+   (`summary`). Read for ANY report row (2026-12-01, plan decision 5): a draft draws the numbers that will be sent,
+   never live ones; live numbers only when no row exists. LOCAL HELPER, listed as open (belongs in metrics.js as reportAsSent).
    Sample world: made by sample.js (invented, adds up). */
-import { sampleFrozen, SAMPLE_SUMMARY } from './sample.js';
-/** { data, summary, sentAt, asOf, state, stateNote } */
-export async function reportFrozen(brand, p, prev, sampleLive = null) {
+import { sampleFrozen, SAMPLE_SUMMARY, sampleRead } from './sample.js';
+/** { data, summary, sentAt, asOf, state, stateNote }. opts.fresh (review S1): read it new, never a kept copy. A sent
+    report never changes (kept 30 minutes); a draft does (a teammate's Regenerate, the Slack Rewrite, the backfill), so
+    the Reports page reads a draft fresh. */
+export async function reportFrozen(brand, p, prev, sampleLive = null, { fresh = false } = {}) {
   if (!brand || brand === 'all') return { data: null, summary: null, state: 'ok', stateNote: null };
   if (isSample()) return { data: sampleFrozen(p, prev, sampleLive), summary: SAMPLE_SUMMARY, sentAt: addDays(p.to, 1) + 'T15:02:00Z', asOf: new Date(Date.now() - 4 * 60e3).toISOString(), state: 'ok', stateNote: null };
-  const r = await load(`/api/report?act=${enc(brand.id)}&period=${enc(p.kind)}&start=${enc(p.from)}`, 'ah', { maxAge: 30 * 60e3 });
+  const r = await load(`/api/report?act=${enc(brand.id)}&period=${enc(p.kind)}&start=${enc(p.from)}`, 'ah', fresh ? { maxAge: 0, fresh: true } : { maxAge: 30 * 60e3 });
   if (!r.data || !r.data.data) return { data: null, summary: null, state: 'error', stateNote: r.error ? String(r.error.message || r.error) : 'The report as sent did not come back' };
-  return { data: r.data.data, summary: r.data.summary || null, sentAt: r.data.sent_at || null, asOf: r.asOf ? new Date(r.asOf).toISOString() : null, state: 'ok', stateNote: null };
+  return { data: r.data.data, summary: r.data.summary || null, sentAt: r.data.sent_at || null, sentChannel: r.data.sent_channel || null, status: r.data.status || null, asOf: r.asOf ? new Date(r.asOf).toISOString() : null, state: 'ok', stateNote: null };
 }
 
 /* ---------- best ads with a state ----------
    Moved into metrics.js as adsState() (2026-11-29): { rows, state, stateNote }, so a failed read is never "no ads". */
 import { adsState } from '../../metrics.js';
 export const adsWithState = (brand, win, opts = {}) => adsState(brand, win, opts);
+
+/* ---------- how we read it (team only) ----------
+   ah GET /api/report-read?act=&period=&start=: the talking points, the team's notes, the draft read and its state.
+   TEAM ONLY: the route refuses a client login, and the Reports page never calls this in "See as client" or for a
+   client (report.js checks before it asks). The public page (report.html) never imports this file's callers.
+   Sample world: sample.js sampleRead. -> { read, state, stateNote } */
+export async function reportRead(brand, p, row = null) {
+  if (!brand || brand === 'all' || !p) return { read: null, state: 'ok', stateNote: null };
+  if (isSample()) return { read: sampleRead(row), state: 'ok', stateNote: null };
+  const r = await load(`/api/report-read?act=${enc(brand.id)}&period=${enc(p.kind)}&start=${enc(p.from)}`, 'ah', { maxAge: 0, fresh: true });
+  if (!r.data) return { read: null, state: 'error', stateNote: r.error ? String(r.error.message || r.error) : 'Could not read how we read it' };
+  return { read: r.data, state: 'ok', stateNote: null };
+}

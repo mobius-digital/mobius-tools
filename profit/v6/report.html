@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<title>Your report</title>
+<!--
+  The client's report page, in the v6 look (plan 4.2 B). Standalone: no login, no app shell, no team mode.
+  ?t=<report token>[&period=weekly|monthly&start=YYYY-MM-DD]  reads profit GET /api/report-view/<token> (sent reports
+  only; a signed in team member also sees drafts, drawn as the client sees them under a preview bar).
+  ?sample=1  a sample world report, no network. The page itself is pages/reports/public.js (a whitelist renderer).
+  profit/v5/report.html forwards here, so every link already sent keeps working.
+-->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" crossorigin="anonymous" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,300..700&family=Onest:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="tokens.css">
+<script>try{var t=new URLSearchParams(location.search).get("theme");if(t==="light"||t==="dark")document.documentElement.dataset.theme=t;}catch(e){}</script>
+<style>
+*,*::before,*::after{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:'Onest',system-ui,-apple-system,'Segoe UI',sans-serif;font-size:15px;line-height:1.55;-webkit-font-smoothing:antialiased;overflow-x:hidden}
+h1,h2,h3,p,ul{margin:0}
+a{color:inherit}
+.num{font-variant-numeric:tabular-nums}
+.pr{max-width:880px;margin:0 auto;padding:28px 16px 56px;display:grid;gap:32px;min-width:0}
+@media (min-width:760px){.pr{padding:48px 32px 72px;gap:40px}}
+section{min-width:0}
+.pr-preview{padding:12px 14px;border-radius:12px;background:var(--warn-bg);color:var(--warn);font-size:14px}
+.pr-head{display:grid;gap:6px}
+.pr-brand{font-size:13px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.pr-title{font-family:'Bricolage Grotesque','Onest',sans-serif;font-size:clamp(26px,22px + 1.6vw,38px);font-weight:600;letter-spacing:-.02em;line-height:1.15}
+.pr-meta,.pr-quiet{font-size:13.5px;color:var(--muted)}
+.pr-lab{font-size:12px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin-bottom:12px}
+.pr-read .pr-read-t,.pr-read>.pr-quiet{padding:22px 20px;border-radius:18px;background:var(--surface);box-shadow:var(--sh-1);display:grid;gap:10px;position:relative;overflow:hidden}
+.pr-read .pr-read-t::before{content:"";position:absolute;left:0;top:0;bottom:0;width:4px;background:var(--grad)}
+.pr-read-t p{font-size:16px;line-height:1.6;max-width:68ch}
+@media (min-width:760px){.pr-read .pr-read-t{padding:28px 32px}}
+.pr-tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+@media (min-width:760px){.pr-tiles{grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}}
+.pr-tile{padding:16px;border-radius:16px;background:var(--surface);box-shadow:var(--sh-1);display:grid;gap:4px;align-content:start;min-width:0}
+.pr-hero{grid-column:1 / -1}
+@media (min-width:760px){.pr-hero{grid-column:span 1}}
+.pr-tl{font-size:13px;font-weight:600;color:var(--ink-2)}
+.pr-tv{font-family:'Bricolage Grotesque','Onest',sans-serif;font-size:28px;font-weight:600;letter-spacing:-.01em;color:var(--data);overflow-wrap:anywhere}
+.pr-hero .pr-tv{font-size:34px}
+.pr-ch{font-size:13px;font-weight:600}
+.pr-ch.up{color:var(--good)}.pr-ch.down{color:var(--bad)}.pr-ch.flat{color:var(--ink-2)}
+.pr-ts{font-size:12.5px;color:var(--muted)}
+.pr-note{margin-top:10px;font-size:13px;color:var(--muted)}
+.pr-tw{overflow-x:auto;border-radius:16px;background:var(--surface);box-shadow:var(--sh-1)}
+.pr-t{width:100%;border-collapse:collapse;font-size:14.5px}
+.pr-t th,.pr-t td{padding:11px 14px;text-align:left;border-bottom:1px solid var(--line)}
+.pr-t thead th{font-size:12px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.06em}
+.pr-t tbody tr:last-child th,.pr-t tbody tr:last-child td{border-bottom:0}
+.pr-t .n{text-align:right}
+.pr-legend{display:flex;gap:16px;align-items:center;font-size:13px;color:var(--ink-2);margin-bottom:8px}
+.pr-legend i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:-10px}
+.pr-legend .k-sales{background:var(--grad-bar)}.pr-legend .k-spend{height:2px;background:var(--src-meta, #2563EB)}
+.pr-chart{width:100%;height:auto;display:block;border-radius:16px;background:var(--surface);box-shadow:var(--sh-1)}
+.pr-bar{fill:var(--data)}
+.pr-spend{fill:none;stroke:var(--src-meta, #2563EB);stroke-width:2;stroke-dasharray:5 4;stroke-linejoin:round}
+.pr-ax{fill:var(--muted);font-size:11px;font-family:'Onest',sans-serif}
+.pr-ads{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+@media (max-width:559px){.pr-ads{grid-template-columns:1fr}}
+.pr-ad{display:grid;grid-template-columns:96px minmax(0,1fr);gap:12px;padding:10px;border-radius:14px;background:var(--surface);box-shadow:var(--sh-1);min-width:0}
+.pr-pic{position:relative;aspect-ratio:1;border-radius:10px;overflow:hidden;background:var(--surface-3)}
+.pr-pic img{width:100%;height:100%;object-fit:cover;display:block}
+.pr-vid{position:absolute;left:6px;top:6px;padding:1px 6px;border-radius:6px;background:rgba(0,0,0,.6);color:#fff;font-size:11px}
+.pr-ab{display:grid;gap:4px;align-content:center;min-width:0}
+.pr-ab b{font-size:14.5px;font-weight:600;overflow-wrap:anywhere}
+.pr-lists{display:grid;gap:24px}
+@media (min-width:760px){.pr-lists{grid-template-columns:1fr 1fr}}
+.pr-ul{padding-left:18px;display:grid;gap:6px}
+.pr-older{display:grid;border-radius:16px;background:var(--surface);box-shadow:var(--sh-1);overflow:hidden}
+.pr-older a{display:flex;justify-content:space-between;gap:12px;padding:12px 16px;text-decoration:none;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.pr-older a:last-child{border-bottom:0}
+.pr-older a.on{background:var(--selected)}
+.pr-foot{font-size:12.5px;color:var(--muted);max-width:72ch}
+.pr-gate-s{min-height:0 !important;padding-top:8px !important}
+.pr-gate{min-height:70vh;display:grid;place-content:center;gap:10px;text-align:center;padding:24px 16px}
+.pr-gate h1{font-size:22px}
+.pr-gate p{color:var(--muted);max-width:44ch}
+</style>
+</head>
+<body>
+<main class="pr" id="app" aria-live="polite"><p class="pr-meta">Reading the report...</p></main>
+<noscript><p style="padding:16px">This report needs JavaScript to show.</p></noscript>
+<script type="module">
+import { startPublic } from './pages/reports/public.js';
+startPublic(document.getElementById('app')).catch(() => {
+  document.getElementById('app').textContent = 'The report could not load. Check your connection and try again.';
+});
+</script>
+</body>
+</html>

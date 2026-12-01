@@ -294,4 +294,24 @@ export const CSS = `
 @media (max-width: 767px) {
   .rp-dd .cbar { min-width: 64px; }
 }
+/* the team panel (panel.js): under the cover, team only */
+.rpp { display: grid; gap: var(--sp-3); padding: var(--sp-4); border-radius: var(--r-card, 16px); background: var(--surface); box-shadow: var(--sh-1); min-width: 0; }
+.rpp-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); }
+.rpp-t { margin: 0; font-size: var(--fs-16, 16px); font-weight: 600; margin-right: var(--sp-2); }
+.rpp-who, .rpp-ai { font-size: var(--fs-12, 12px); display: inline-flex; align-items: center; gap: 6px; }
+.rpp-scope, .rpp-frz { margin: 0; font-size: var(--fs-13, 13px); }
+.rpp-warn, .rpp-sent { margin: 0; display: flex; gap: 8px; align-items: flex-start; font-size: var(--fs-13, 13px); padding: var(--sp-2) var(--sp-3); border-radius: var(--r-ctl); }
+.rpp-warn { background: var(--warn-bg); color: var(--warn); }
+.rpp-sent { background: var(--good-bg); color: var(--good); }
+.rpp-pts summary { cursor: pointer; font-size: var(--fs-13, 13px); font-weight: 600; color: var(--ink-2); }
+.rpp-pts ul, .rpp-call ul { margin: var(--sp-2) 0 0; padding-left: 18px; display: grid; gap: 4px; font-size: var(--fs-13, 13px); }
+.rpp-calls { display: grid; gap: var(--sp-3); }
+@media (min-width: 768px) { .rpp-calls { grid-template-columns: 1fr 1fr; } }
+.rpp-call h3 { margin: 0; font-size: var(--fs-12, 12px); font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; }
+.rpp-notes, .rpp-ed { display: grid; gap: var(--sp-2); }
+.rpp-l { display: flex; justify-content: space-between; gap: var(--sp-2); font-size: var(--fs-12, 12px); font-weight: 600; color: var(--ink-2); }
+.rpp-count { font-weight: 400; }
+.rpp-btns { display: flex; flex-wrap: wrap; gap: var(--sp-2); align-items: center; }
+.rpp-err { margin: 0; padding: var(--sp-2) var(--sp-3); border-radius: var(--r-ctl); background: var(--bad-bg); color: var(--bad); font-size: var(--fs-13, 13px); }
+.rpp-err[hidden] { display: none; }
 `;

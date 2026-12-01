@@ -227,7 +227,7 @@ await ok('sample mode: the brand step reads the weekly report as it will be sent
   assert.deepEqual([r.p.from, r.p.to], ['2026-11-23', '2026-11-29']);
   assert.equal(r.read, 'ok');
   assert.ok(r.frozen.store.value > 0 && r.frozen.spend.value > 0);
-  assert.equal(r.scope, 'All channels', 'a report with no scope reads All channels');
+  assert.equal(r.scope, 'Online store only', 'the sample report is frozen as online store only, and the meeting says so');
   assert.equal(r.state.text, 'Read drafted', 'the state chip is the Reports one');
   assert.ok((await tasksFor(NL, '2026-11-30')).items.length >= 1);
   assert.ok((await boardFor(NL)).cards.length >= 2);

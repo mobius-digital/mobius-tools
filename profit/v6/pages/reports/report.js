@@ -6,8 +6,12 @@
    so; "Live now" shows only when the live store number moved. Switching the model off the one it was sent in
    re-reads the live period in that model, with a chip saying so.
    Data only: no written analysis. Our read is the team's approved text when the report was sent; before that it
-   is a quiet placeholder (the team edits in the live app; this preview saves nothing). Every number comes from
-   metrics.js or the frozen copy; the few sums the page needs are in model.js and listed as open. */
+   is a quiet placeholder. Every number comes from metrics.js or the frozen copy; the few sums the page needs are in
+   model.js and listed as open.
+   2026-12-01 (v6 Meetings + Reports plan 4.2): a DRAFT draws its frozen numbers too (the numbers that will be sent,
+   "Numbers as they will be sent, made <time>"); live numbers only when no report row exists. The team panel
+   (panel.js) replaces the old preview editor: Draft the read, edit, approve, send, all through write.js. It is
+   never drawn and its team-only read is never asked for in "See as client" or for a client. */
 
 import { h, ic, svgNode, pill, addStyles } from '../../kit.js';
 import { block, heroNumber, notConnected, clientView } from '../../kit/blocks.js';
@@ -33,11 +37,15 @@ import { refresh } from '../../router.js';
 import { periodFor, stepPeriod, latestPeriod, periodName, nextName, startFromQuery, withStart, platformRows, spendUnread, isPlatformChange, addsUpLine, reportRowFor, reportState, bestAds, addDays, plainNote,
   fromFrozen, FROZEN_MODEL, liveMoved, everyDayRead, onPeriodDays, weekBuckets, paceMonth, tileMissing, goalName, splitDates, mergeChanges } from './model.js';
 import { reportList, reportFrozen, adsWithState } from './reads.js';
+import { reportPanel, loadPanel } from './panel.js';
+import { confirm as confirmBox, toast } from '../../kit/overlay.js';
 import { adCreatives, sourceRows, storeFunnel, changeSplit, plainStatus } from '../../metrics.js';
 import { numText } from '../../kit/number.js';
 import { grainFor } from '../../kit/grain.js';
 import { CSS } from './styles.js';
 
+/* the frozen copy's name: sent, or the draft that will be sent */
+const asSent = d => (d.sent ? 'Report as sent' : 'Report draft');
 const KIND_WORD = { weekly: 'Weekly report', monthly: 'Monthly report' };
 const PREV_WORD = { weekly: 'Previous week', monthly: 'Previous month' };
 const MONTH = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
@@ -138,15 +146,20 @@ export function reportPage(kind) {
       const adRoasGoal = adGoal && adGoal.value != null ? null : await goalFor(b, 'roas', { platform: 'meta' }).catch(() => null);
       const row = reportRowFor(list.rows, p);
       const sent = !!(row && String(row.status || '').toLowerCase() === 'sent');
-      /* the sample world sizes its frozen copy to the sample store, so "as sent" and "live now" agree within a few percent */
-      const frozenRead = sent ? await reportFrozen(b, p, prevP, isSample() ? { store: sampleFit(store, p), spend: sampleFit(spend, p) } : null) : null;
+      /* the sample world sizes its frozen copy to the sample store, so "as sent" and "live now" agree within a few percent.
+         Any report row is read frozen (a draft shows the numbers that will be sent). */
+      /* review N1: a draft is drawn frozen for the team only; a client (and See as client) has no draft row, so it sees
+         the live numbers for those dates, as a real client does. A draft is read fresh (review S1). */
+      const frozenRead = row && (sent || canEdit(ctx)) ? await reportFrozen(b, p, prevP, isSample() ? { store: sampleFit(store, p), spend: sampleFit(spend, p) } : null, { fresh: !sent }) : null;
+      /* the team panel's read (talking points, the draft read): team only, never asked for a client or See as client */
+      const panel = await loadPanel(b, p, row, { allowed: canEdit(ctx) });
       const frozen = frozenRead && frozenRead.data ? fromFrozen(frozenRead.data) : null;
       const fit = m => sampleFit(m, p);
       const live = { store: fit(store), spend: fit(spend), mer: fit(mer), nc: fit(nc), ncCost: fit(ncCost), avg: fit(avg), ord: fit(ord), credited: by(credited), roas: by(roasM) };
       const useFrozen = !!(frozen && ctx.attribution === FROZEN_MODEL);
       /* the goal objects ride on the live metrics (goals.js); the frozen copy keeps them */
       const shown = useFrozen ? { ...frozen, mer: { ...frozen.mer, goal: live.mer.goal }, ncCost: { ...frozen.ncCost, goal: live.ncCost.goal } } : live;
-      return { b, today, p, prevP, name, win, ...shown, live, frozen, frozenRead, useFrozen, sent, row, ads: adList, ch, list, be, mtd, mtdWin, mtdSpend, plan, credit, funnel, pm, adGoal, adRoasGoal, attr: ctx.attribution };
+      return { b, today, p, prevP, name, win, ...shown, live, frozen, frozenRead, useFrozen, sent, row, panel, ads: adList, ch, list, be, mtd, mtdWin, mtdSpend, plan, credit, funnel, pm, adGoal, adRoasGoal, attr: ctx.attribution };
     },
     render(root, ctx, d) {
       addStyles('rp-css', CSS);
@@ -157,19 +170,22 @@ export function reportPage(kind) {
       const page = h('div', { class: 'rp' });
       root.append(h('div', { class: 'ember-bleed', 'aria-hidden': 'true' }), page);
       const model = d.useFrozen ? modelLabel(FROZEN_MODEL, 'meta') : modelLabel(ctx.attribution, 'meta');
-      const storeSrc = d.useFrozen ? 'Report as sent' : d.store.source ? d.store.source.name : 'Store';
+      const storeSrc = d.useFrozen ? (d.sent ? 'Report as sent' : 'Report draft') : d.store.source ? d.store.source.name : 'Store';
       const srcLine = `Store: ${storeSrc} · Spend: each platform · Sales: ${model}`;
       const st = reportState(d.row, d.b.tz);
       const busy = () => { page.classList.add('rp-busy'); page.setAttribute('aria-busy', 'true'); };
 
-      page.append(...[cover(d, ctx, st, srcLine, busy), pace(d), salesByChannel(d, ctx, model), dayByDay(d), bestAdsBlock(d), changed(d), learnedPlan(d, ctx), storeStrip(d)].filter(Boolean));
+      /* the team panel sits under the cover; a client and "See as client" never get it */
+      const teamPanel = TEAM ? reportPanel(d, { refresh: () => refresh(), confirm: confirmBox, toast, sample: isSample(),
+        fresh: () => reportFrozen(d.b, d.p, d.prevP, null, { fresh: true }) }) : null;
+      page.append(...[cover(d, ctx, st, srcLine, busy), teamPanel, pace(d), salesByChannel(d, ctx, model), dayByDay(d), bestAdsBlock(d), changed(d), learnedPlan(d, ctx), storeStrip(d)].filter(Boolean));
 
       const every = h('button', { type: 'button', class: 'btn secondary rp-every-btn', 'aria-haspopup': 'dialog' }, ic('report'), h('span', null, 'Every report'));
       every.addEventListener('click', () => openEvery(d, kind, busy));
       ctx.setHead({
         title: 'Reports',
         asOf: d.useFrozen ? d.frozen.generatedAt : d.store.asOf, sources: d.useFrozen
-          ? [{ id: 'app', name: 'Report as sent', asOf: d.frozen.generatedAt, state: 'ok' }]
+          ? [{ id: 'app', name: asSent(d), asOf: d.frozen.generatedAt, state: 'ok' }]
           : [{ id: d.store.source ? d.store.source.id : 'shopify', name: storeSrc, asOf: d.store.asOf, state: d.store.state }, { id: 'meta', name: 'Meta', asOf: d.spend.asOf, state: d.spend.state }],
         ownPeriod: { label: d.name, reason: 'Reports go by full week or full month' },
         actions: [every, shareButton({ page: true, title: KIND_WORD[kind] + ', ' + d.name, range: d.win.dates, source: srcLine, brand: d.b.name, target: () => page })],
@@ -193,12 +209,15 @@ function cover(d, ctx, st, srcLine, busy) {
   const head = h('div', { class: 'rp-cv-head' },
     h('p', { class: 'rp-eyebrow' }, KIND_WORD[d.p.kind], ' · ', d.b.name),
     h('div', { class: 'rp-period' }, step(prev, -1), h('h2', { class: 'rp-pname' }, d.name), step(next, 1), TEAM || d.sent ? pill(st.tone, st.text) : null),
-    h('p', { class: 'rp-dates muted' }, asOf ? (d.useFrozen ? 'Numbers as sent, made ' : 'Numbers as of ') + stamp(asOf, d.b.tz) : 'Not read yet'));
-  const moved = d.useFrozen ? liveMoved(s.value, d.live.store.value) : null;
+    h('p', { class: 'rp-dates muted' }, asOf ? (d.useFrozen ? (d.sent ? 'Numbers as sent, made ' : 'Numbers as they will be sent, made ') : 'Numbers as of ') + stamp(asOf, d.b.tz) : 'Not read yet'));
+  /* review S4: an online store report is never compared with a live read of every channel (the gap is Amazon and the
+     other channels, not refunds) */
+  const sameBasis = !d.useFrozen || d.frozen.scope.id !== 'web' || scopeOf(d.live.store).webOnly === true;
+  const moved = d.useFrozen && sameBasis ? liveMoved(s.value, d.live.store.value) : null;
   const left = h('div', { class: 'rp-cv-l' }, head,
-    heroNumber({ value: s.value, format: 'money', label: title('store_sales'), sub: s.value != null ? scopeOf(s).label : null }),
+    heroNumber({ value: s.value, format: 'money', label: title('store_sales'), sub: s.value != null ? (d.useFrozen ? d.frozen.scope.label : scopeOf(s).label) : null }),
     h('div', { class: 'rp-vs' }, s.compare ? changeChip({ key: 'store_sales', value: s.value, prev: s.compare.value, label: 'vs ' + datesLabel(d.prevP.from, d.prevP.to) }) : null,
-      h('span', { class: 'muted' }, s.compare ? `${PREV_WORD[d.p.kind]} ${whole(s.compare.value)}` : 'No earlier period to compare')),
+      h('span', { class: 'muted' }, s.compare ? `${PREV_WORD[d.p.kind]} ${whole(s.compare.value)}` : d.useFrozen && d.frozen.noCompare ? d.frozen.previousNote : 'No earlier period to compare')),
     salesBars(d),
     stateNote(s),
     frozenLine(d, ctx, moved),
@@ -213,7 +232,7 @@ function cover(d, ctx, st, srcLine, busy) {
   const tiles = h('div', { class: 'rp-tiles' },
     tile(d.spend, d, { key: 'ad_spend', gap, foot: 'Each platform' }),
     tile(d.mer, d, { key: 'store_mer', gap, goal: goalMer, foot: ['Store sales / all ad spend', goalMer ? gName(goalMer) : 'No goal set', be ? 'Break-even ' + rx(be.value) : null].filter(Boolean).join(' · '), missing: tileMissing('store_mer', { spend: spendV }) }),
-    tile(d.nc, d, { key: 'new_customers', foot: d.useFrozen ? 'Report as sent' : d.nc.source ? d.nc.source.name : '' }),
+    tile(d.nc, d, { key: 'new_customers', foot: d.useFrozen ? asSent(d) : d.nc.source ? d.nc.source.name : '' }),
     tile(d.ncCost, d, { key: 'cac', gap, goal: cacGoal, foot: ['Ad spend / new customers', cacGoal ? gName(cacGoal) : null].filter(Boolean).join(' · '), missing: tileMissing('cac', { spend: spendV, newCustomers: ncV }) }));
   /* a long read (past about 8 lines) runs full width under the cover so the left column never ends in a hole */
   const txt = readText(d);
@@ -222,7 +241,12 @@ function cover(d, ctx, st, srcLine, busy) {
   return block({ title: null, glow: true, hero: true, cls: 'rp-cover', share: false }, h('div', { class: 'rp-cv' }, left, right), longRead ? h('div', { class: 'rp-cv-read' }, ourRead(d, ctx)) : null);
 }
 function frozenLine(d, ctx, moved) {
-  if (!d.sent) return h('p', { class: 'rp-frz muted' }, 'Live numbers for these dates. When the report is sent, it keeps the numbers it was sent with.');
+  if (!d.row) return h('p', { class: 'rp-frz muted' }, 'Live numbers for these dates: no report is made for them yet.');
+  if (!d.sent) {
+    if (!d.frozen) return nc('The report draft: not read yet. These are live numbers for the same dates.') || h('p', { class: 'rp-frz muted' }, 'Live numbers for these dates.');
+    if (!d.useFrozen) return h('p', { class: 'rp-chip-model' }, ic('info'), h('span', null, `Viewing ${modelLabel(ctx.attribution, 'meta')}: live numbers. The report uses ${modelLabel(FROZEN_MODEL, 'meta')}.`));
+    return h('p', { class: 'rp-frz muted' }, ic('lock'), h('span', null, 'Numbers as they will be sent. Regenerate in the panel to read them again.'));
+  }
   if (!d.frozen) return TEAM ? notConnected('Frozen copy as sent: not read yet. These are live numbers for the same dates.') : h('p', { class: 'rp-frz muted' }, 'Live numbers for these dates.');
   if (!d.useFrozen) return h('p', { class: 'rp-chip-model' }, ic('info'), h('span', null, `Viewing ${modelLabel(ctx.attribution, 'meta')}: live numbers. The report as sent uses ${modelLabel(FROZEN_MODEL, 'meta')}.`));
   return h('p', { class: 'rp-frz muted' }, ic('lock'), h('span', null, 'Frozen as sent.', moved != null ? ` Live now: ${whole(moved)} (late attribution or refunds).` : ''));
@@ -269,15 +293,8 @@ function stateNote(m) {
 }
 
 /* ---------- our read (in the cover) ---------- */
-function editToggle(ctx, label, rows = 4) {
-  if (!canEdit(ctx)) return null;
-  const ta = h('textarea', { class: 'rp-ta', rows: String(rows), 'aria-label': label, spellcheck: 'true' });
-  const box = h('div', { class: 'rp-edit no-export', hidden: true }, ta, h('p', { class: 'rp-ta-note' }, ic('lock'), 'Preview: nothing typed here is saved. The team writes this in the live app.'));
-  const btn = h('button', { type: 'button', class: 'rp-edit-btn no-export', 'aria-expanded': 'false' }, ic('edit'), h('span', null, 'Edit'));
-  btn.addEventListener('click', () => { const on = box.hidden; box.hidden = !on; btn.setAttribute('aria-expanded', String(on)); if (on) ta.focus(); });
-  return { btn, box };
-}
-const readText = d => (d.useFrozen || (d.sent && d.frozenRead) ? (d.frozenRead && d.frozenRead.summary) || null : null);
+/* the approved read as sent; a draft's read lives in the team panel, never on the cover (a client never sees it) */
+const readText = d => (d.sent && d.frozenRead ? d.frozenRead.summary || null : null);
 /* the approved read as written: short title lines ("What we saw") as small heads, one paragraph per block, the whole
    text shown (never clamped), in one column at a reading width */
 function readBody(text) {
@@ -286,11 +303,10 @@ function readBody(text) {
 }
 function ourRead(d, ctx) {
   const text = readText(d);
-  const ed = text ? null : editToggle(ctx, 'Our read', 5);
+  const ph = TEAM && !d.sent && d.row ? 'Written and approved in the panel below.' : d.p.kind === 'monthly' ? 'Our read comes after the monthly call.' : 'Our read comes after Monday\'s call.';
   return h('section', { class: 'rp-read', 'aria-labelledby': 'rp-read-h' },
-    h('div', { class: 'rp-read-h' }, h('h3', { id: 'rp-read-h' }, 'Our read'), h('span', { class: 'muted' }, text ? 'As approved and sent' : 'Written by the team after the call'), ed ? ed.btn : null),
-    text ? readBody(text) : h('p', { class: 'rp-read-ph muted' }, d.p.kind === 'monthly' ? 'Our read comes after the monthly call.' : 'Our read comes after Monday\'s call.'),
-    ed ? ed.box : null);
+    h('div', { class: 'rp-read-h' }, h('h3', { id: 'rp-read-h' }, 'Our read'), h('span', { class: 'muted' }, text ? 'As approved and sent' : 'Written by the team after the call')),
+    text ? readBody(text) : h('p', { class: 'rp-read-ph muted' }, ph));
 }
 
 /* ---------- 2. the month pace ---------- */
@@ -311,7 +327,7 @@ function pace(d) {
   const day = weekly ? d.pm.to : d.p.to;
   const mName = monthName(day);
   const range = weekly ? `${mName}, ${datesLabel(d.pm.from, d.pm.to)}` : d.win.dates;
-  const src = `${fp ? 'Report as sent' : 'Store sales and ad spend'} · Plan: the month plan`;
+  const src = `${fp ? asSent(d) : 'Store sales and ad spend'} · Plan: the month plan`;
   return block({ title: 'Month pace', range, source: src, tag: 'h2', cls: 'rp-pace' },
     monthPaceRows({ day, label: 'Month pace', rows: [
       { label: title('store_sales'), kind: 'sales', value: salesV, plan: salesPlan, missing: 'Not read' },
@@ -356,7 +372,7 @@ function salesByChannel(d, ctx, model) {
     email ? null : nc('Email and SMS as their own row: not connected yet. They sit inside Not credited to an ad.'),
     hasNc ? null : nc('New customers and cost per new customer by channel: not connected yet'),
     nc('Amazon new to brand and TikTok Shop (GMV Max, affiliate commissions): not connected yet')];
-  return block({ title: 'Sales by channel', range: d.win.dates, source: `Spend: each platform · Total: ${d.useFrozen ? 'report as sent' : d.store.source ? d.store.source.name : 'store'}`, flush: true, cls: 'rp-plat' },
+  return block({ title: 'Sales by channel', range: d.win.dates, source: `Spend: each platform · Total: ${d.useFrozen ? asSent(d).toLowerCase() : d.store.source ? d.store.source.name : 'store'}`, flush: true, cls: 'rp-plat' },
     table,
     h('div', { class: 'rp-plat-f' }, line, ...notes));
 }
@@ -367,7 +383,7 @@ function dayByDay(d) {
   const weekly = d.p.kind === 'weekly';
   const titleText = weekly ? 'Day by day' : 'Week by week';
   const goal = d.mer.goal && d.mer.goal.value != null ? d.mer.goal : null;
-  const srcText = `Sales: ${d.useFrozen ? 'report as sent' : d.store.source ? d.store.source.name : 'store'} · Spend: each platform · Store MER: store sales / all ad spend`;
+  const srcText = `Sales: ${d.useFrozen ? asSent(d).toLowerCase() : d.store.source ? d.store.source.name : 'store'} · Spend: each platform · Store MER: store sales / all ad spend`;
   if (!s.length) return block({ title: titleText, range: d.win.dates, source: srcText }, empty({ title: 'No days read yet', text: plainNote(d.store.stateNote, 'the store days') || 'The store has not synced these days yet.', icon: 'calendar' }));
   const at = m => Object.fromEntries(((m && m.series) || []).map(x => [x.date, x.value]));
   const sp = at(d.spend), mr = at(d.mer), od = at(d.ord), nw = at(d.nc);
@@ -467,10 +483,7 @@ function changed(d) {
 /* ---------- 7. what we learned, the plan ---------- */
 function learnedPlan(d, ctx) {
   const nxt = d.p.kind === 'monthly' ? 'Plan for ' + nextName(d.p) : 'Plan for ' + datesLabel(addDays(d.p.to, 1), addDays(d.p.to, 7));
-  const card = (title, src, ph) => {
-    const ed = editToggle(ctx, title, 4);
-    return block({ title, source: src, share: false, actions: ed ? [ed.btn] : null }, h('p', { class: 'rp-read-ph muted' }, ph), ed ? ed.box : null);
-  };
+  const card = (title, src, ph) => block({ title, source: src, share: false }, h('p', { class: 'rp-read-ph muted' }, ph));
   return h('div', { class: 'rp-row ' + (TEAM ? 'rp-row-3' : 'rp-row-2') },
     card('What we learned', 'Written by the team', 'Lessons land here after the call, one per line with its number.'),
     card(nxt, 'Written by the team', 'The plan lands here after the call, one dated step per line with who owns it.'),
@@ -485,7 +498,7 @@ function storeStrip(d) {
   const fun = !d.useFrozen && d.funnel && d.funnel.state === 'ok' ? d.funnel : null;
   const rate = x => (x == null ? NONE : (x * 100).toFixed(x < 0.1 ? 2 : 1) + '%');
   const stat = (label, m, val, sub) => h('div', { class: 'rp-stat' }, h('span', { class: 'rp-tile-l' }, label), h('b', { class: 'num' }, val != null ? val : v(m)), sub ? h('span', { class: 'muted' }, sub) : null);
-  return block({ title: 'Store', range: d.win.dates, source: (d.useFrozen ? 'Report as sent' : d.store.source ? d.store.source.name : 'Store') + ' · Store sales: ' + scopeOf(d.store).label, cls: 'rp-store' },
+  return block({ title: 'Store', range: d.win.dates, source: (d.useFrozen ? asSent(d) : d.store.source ? d.store.source.name : 'Store') + ' · Store sales: ' + (d.useFrozen ? d.frozen.scope.label : scopeOf(d.store).label), cls: 'rp-store' },
     h('div', { class: 'rp-stats' },
       stat(title('orders'), d.ord, null, d.ord.compare && d.ord.compare.value != null ? `${PREV_WORD[d.p.kind]} ${fmtValue(d.ord.compare.value, 'count')}` : null),
       stat(title('aov'), d.avg, d.avg.value != null ? whole(d.avg.value) : null, d.avg.compare && d.avg.compare.value != null ? `${PREV_WORD[d.p.kind]} ${whole(d.avg.compare.value)}` : null),

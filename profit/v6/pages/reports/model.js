@@ -190,8 +190,16 @@ const ratio = (a, b) => (a != null && b ? a / b : null);
  * chart are placed as stored. Two small steps, both named: the spend row "Other paid" is the stored total minus
  * the stored platform rows, and MER by day is the stored day sales over the stored day spend.
  */
+/* The store sales scope frozen into a report (account-health reportData, 2026-12-01): 'web' = the Shopify Online Store
+   only; anything else (or a report made before the split) counts every channel. */
+export const FROZEN_SCOPE = {
+  web: { id: 'web', label: 'Online store only', webOnly: true },
+  all: { id: 'all', label: 'All channels', webOnly: false },
+};
+export const frozenScope = data => (data && data.store_scope === 'web' ? FROZEN_SCOPE.web : FROZEN_SCOPE.all);
 export function fromFrozen(data, { sourceName = 'Report as sent' } = {}) {
   if (!data || !data.totals) return null;
+  /* previous: null = the report has no compare (its earlier period was counted on every channel): no compare anywhere */
   const t = data.totals, pv = data.previous || null, src = { id: 'app', name: sourceName };
   const M = (value, format, prev, extra = {}) => ({ value: nn(value), format, compare: pv && nn(prev) != null ? { value: nn(prev) } : null, state: nn(value) == null ? 'pending' : 'ok', stateNote: null, source: src, ...extra });
   const chart = (data.chart || []).filter(d => d && d.date);
@@ -229,6 +237,9 @@ export function fromFrozen(data, { sourceName = 'Report as sent' } = {}) {
     pacing: data.pacing || null,
     weeks: Array.isArray(data.weeks) ? data.weeks : null,
     generatedAt: data.generated_at || null,
+    scope: frozenScope(data),
+    noCompare: pv == null,
+    previousNote: pv == null ? (typeof data.previous_note === 'string' && data.previous_note ? data.previous_note : 'No compare with the period before.') : null,
   };
 }
 /** "Live now" for a sent report: the live value only when it moved from the frozen one (half a dollar or more). */
