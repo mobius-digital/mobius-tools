@@ -13,7 +13,7 @@ import { salesByChannel } from '../../kit/channels.js';
 import { isSample } from '../../data.js';
 import { fmtValue } from '../../fmt.js';
 import * as M from '../../metrics.js';
-import { bundle, isTeam } from './reads.js';
+import { bundle, isTeam, withThumbs } from './reads.js';
 import * as SD from './model.js';
 import { CSS } from './styles.js';
 
@@ -248,5 +248,11 @@ function adsBlock(b, ctx, { dayWords }) {
   const body = A.state === 'error' ? h('p', { class: 'sd-empty' }, 'Ads could not load: ' + (A.stateNote || 'try again'))
     : list.length ? h('div', { class: 'sd-ads' }, list.map(a => adCard(a, { size: 'md', metrics: ['revenue', 'roas'], mode: 'data' })))
       : h('p', { class: 'sd-empty' }, 'No ad has a credited sale on this day yet.');
+  /* the scoreboard never waits for pictures: the cards draw now and their pictures come in after (one creative read) */
+  if (list.length && list.some(a => !a.thumb)) withThumbs(b, ctx.brand).then(nb => {
+    if (!body.isConnected || nb === b) return;
+    const now = SD.topAds((nb.ads || {}).rows || [], 5);
+    body.replaceChildren(...now.map(a => adCard(a, { size: 'md', metrics: ['revenue', 'roas'], mode: 'data' })));
+  }).catch(() => {});
   return block({ title: b.isToday ? 'Top ads today' : 'Top ads, ' + dayWords, range: `By credited sales · ${SD.attrWords(ctx.attribution)}`, source: 'Spend: Meta', share: false }, body);
 }

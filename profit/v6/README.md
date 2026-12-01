@@ -147,7 +147,7 @@ Pages print what these return; they never work a number out.
 | Orders behind a number | `/api/hub/orders` | |
 | Change log | `/api/activities` (limit 2000, local dates) | |
 | Ad video | `/api/ad-video`, `/api/ad-original` (account-health, on Play) | no media files: "Video could not load" |
-| Ad thumbnails, copy, link | `/api/ad-creatives?ads=&act=` (account-health) | a stand-in 4:5 picture per ad (`pages/_sample/art.js`) |
+| Ad thumbnails, copy, link | `/api/ad-creatives?ads=&act=` (account-health) | a stand-in 4:5 picture per ad (`pages/_sample/thumbs.js`, the same set the design PR uses) |
 | TikTok spend per brand | `/api/tiktok/report` when it answers | all brands view reads TikTok from `channels[]` through Triple Whale |
 | Design sheet | | all of `pages/design/sample.js` (the same Northlake world as the fixtures) |
 | Every page but Data and Design | | workshop placeholder |

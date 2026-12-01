@@ -7,7 +7,7 @@
      resetSample()         a clean world (tests) */
 
 import { localDate } from '../../window.js';
-import { sampleArt } from '../_sample/art.js';
+import { sampleThumb } from '../_sample/thumbs.js';
 import { briefLines, lineOf } from './model.js';
 
 const NL = 'brand_northlake_golf';
@@ -37,7 +37,7 @@ function world() {
   const d = n => addDays(t, n);
   /* a card with a picture made (review onward, not a video) shows it, as the worker's newest image version does */
   const row = (o) => { const r = { act_id: NL, brand: 'Northlake Golf', late: false, launch_on: '', needs_client: '', approved_by: null, since: d(-10), off_on: null, versions: 0, open_notes: 0, thumb: null, ...o };
-    if (!r.thumb && ['review', 'ready', 'live'].includes(r.board) && !/video|ugc/i.test(r.format || '')) r.thumb = sampleArt(r.id, r.title);
+    if (!r.thumb && ['review', 'ready', 'live'].includes(r.board) && !/video|ugc/i.test(r.format || '')) r.thumb = sampleThumb(r.id);
     return r; };
   const cards = [
     row({ id: 'card_438', num: '438', title: 'Holiday gift guide', board: 'brief', format: 'Carousel', assignee: 'Sam Rivera', due: d(3), art: ART.warm, needs_client: 'idea', client_sent_at: iso(d(-1)), client_due: d(2) }),

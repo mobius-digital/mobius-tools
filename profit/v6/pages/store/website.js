@@ -11,6 +11,7 @@ import { crossNow, setQuery } from '../../kit/query.js';
 import { withModel } from '../../sources.js';
 import { GALLERY_CSS } from '../gallery/style.js';
 import { websiteRead, drillRead } from './reads.js';
+import { adImg } from '../../kit/admedia.js';
 import { pageName, pageKind, viewOf } from './model.js';
 import { storeStyles } from './style.js';
 
@@ -58,7 +59,7 @@ function funnelView(ctx, d) {
   return out;
 }
 
-const thumbs = ads => h('span', { class: 'st-thumbs', 'aria-hidden': 'true' }, ads.slice(0, 3).map(a => h('i', null, a.thumb ? h('img', { src: a.thumb, alt: '', loading: 'lazy' }) : ic(a.mediaType === 'video' ? 'video' : 'image'))));
+const thumbs = ads => h('span', { class: 'st-thumbs', 'aria-hidden': 'true' }, ads.slice(0, 3).map(a => h('i', null, a.thumb ? adImg(a.thumb, {}, () => ic('image')) : ic(a.mediaType === 'video' ? 'video' : 'image'))));
 
 function openPage(ctx, d, r) {
   const cur = ctx.brand.currency, L = d.landing;

@@ -30,8 +30,7 @@ export const isTeam = s => !!s && s.role !== 'client' && !s.asClient;
 export async function bundle(ctx, { day = null, fresh = false, variant = 'live', now = Date.now() } = {}) {
   const team = isTeam(ctx.session);
   if (isSample()) await wait(60);
-  const b = isSample() ? await sampleBundle({ brand: ctx.brand, day, variant, team, now }) : await liveBundle(ctx.brand, { day, team, model: ctx.attribution, fresh, now });
-  return withThumbs(b, ctx.brand);
+  return isSample() ? sampleBundle({ brand: ctx.brand, day, variant, team, now }) : liveBundle(ctx.brand, { day, team, model: ctx.attribution, fresh, now });
 }
 /** The top ads' pictures from the ad creative read (GET, the brand named); an ad with none keeps its plain box. */
 export async function withThumbs(b, brand) {

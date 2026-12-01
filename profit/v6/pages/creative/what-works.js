@@ -12,6 +12,7 @@
    Reads: pages/creative/ww/reads.js (GET only). No writes, no write.js import. No load(): the page reads inside
    render with a ticket (as production.js); a newer saved answer (lx:fresh) redraws here only when no sheet is open. */
 
+import { adImg } from '../../kit/admedia.js';
 import { h, swap, ic, addStyles, empty, skeleton, errorState, staleStamp, srcIcon, segmented, select, sparkline, barChart, adCard, dataTable, hbar, pill, openFromAddress, panelOpen } from '../../kit.js';
 import { fmtValue, money, pct, NONE } from '../../fmt.js';
 import { settingNow, saveSetting } from '../../data.js';
@@ -146,7 +147,7 @@ function draw(root, ctx, { data, goals, model, fresh, alive, refresh }) {
     if (s.n == null) { swap(fadeTile, h('span', null, 'Ads fading'), h('b', null, DASH), h('small', null, s.note)); return; }
     swap(fadeTile, h('span', null, 'Ads fading'), h('b', null, String(s.n)),
       h('small', null, `${s.checked} of ${s.picked} checked` + (s.n ? ', holding ' + pctText(s.share) + ' of spend' : '')),
-      shown.length ? h('div', { class: 'ww-thumbs' }, shown.map(r => (r.ad.thumb ? h('img', { src: r.ad.thumb, alt: '', loading: 'lazy' }) : h('span', { 'aria-hidden': 'true' })))) : null,
+      shown.length ? h('div', { class: 'ww-thumbs' }, shown.map(r => adImg(r.ad.thumb, {}, () => h('span', { 'aria-hidden': 'true' })))) : null,
       s.n && hasGoal(goals) ? h('small', null, `${s.meeting} of ${s.n} also meet goal`) : null);
   }
 
@@ -258,7 +259,7 @@ function draw(root, ctx, { data, goals, model, fresh, alive, refresh }) {
       h('thead', null, h('tr', null, h('th', { scope: 'col' }, 'Ad'), h('th', { scope: 'col' }, 'State'), h('th', { scope: 'col' }, 'Days live'), h('th', { scope: 'col' }, 'Share of set'), h('th', { scope: 'col' }, 'CTR'), h('th', { scope: 'col' }, 'Frequency'), h('th', { scope: 'col' }, 'Spend'))),
       h('tbody', null, list.map(r => {
         const a = r.ad, f = r.read;
-        const name = h('button', { type: 'button', class: 'ww-ad' }, a.thumb ? h('img', { src: a.thumb, alt: '', loading: 'lazy' }) : h('span', { class: 'ph', 'aria-hidden': 'true' }), h('span', null, a.name));
+        const name = h('button', { type: 'button', class: 'ww-ad' }, adImg(a.thumb, {}, () => h('span', { class: 'ph', 'aria-hidden': 'true' })), h('span', null, a.name));
         name.addEventListener('click', () => openAd(a));
         return h('tr', null, h('td', null, name), h('td', null, pill(r.state === 'fading' ? 'bad' : 'quiet', STATE_LABEL[r.state])), h('td', null, a.age == null ? NONE : String(Math.round(a.age))),
           h('td', null, pctText(a.setShare)),

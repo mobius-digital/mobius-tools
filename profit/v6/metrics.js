@@ -18,6 +18,7 @@ import { goalFor, breakEvenFor } from './goals.js';
 import { relativeTime, num as fmtCount } from './fmt.js';
 import { APP_WRITERS } from './config.js';
 import { session } from './session.js';
+import { sampleThumb } from './pages/_sample/thumbs.js';
 
 export { setReader };
 
@@ -1380,18 +1381,16 @@ export async function adsState(brand, win, opts = {}) {
 }
 /** Thumbnails, copy and link for Meta ads, from the ad creative read (account health worker, GET). Chunks of 40 ids; a
     failed chunk leaves those ads without a thumbnail. brand (optional): the read names its brand (&act=), so the
-    worker answers only that brand's ads. Sample world: a stand-in 4:5 picture per ad (pages/_sample/art.js), so every
+    worker answers only that brand's ads. Sample world: a stand-in 4:5 picture per ad (pages/_sample/thumbs.js), so every
     creative surface is laid out against a picture. -> Map(id -> { thumb, mediaType, headline, body, link, cta }) */
 export async function adCreatives(ids = [], brand = null) {
   const out = new Map();
   ids = [...new Set((ids || []).filter(Boolean).map(String))];
   if (!ids.length) return out;
-  if (isSample()) {
-    const { sampleArt } = await import('./pages/_sample/art.js');
-    for (const id of ids) out.set(id, { thumb: sampleArt(id), mediaType: null, headline: null, body: null, link: null, cta: null });
-    return out;
-  }
-  const b = brand && brand !== 'all' ? full(brand) : null;
+  if (isSample()) { ids.forEach(id => out.set(String(id), { thumb: sampleThumb(id), mediaType: null, headline: null, body: null, link: null, cta: null })); return out; }
+  /* the caller's brand (right on the meetings pages, where the session brand is not the brand on screen), else the session's */
+  const sb = session() && session().brand;
+  const b = brand && brand !== 'all' ? full(brand) : sb && sb !== 'all' && sb.id ? sb : null;
   const act = b && b.id ? '&act=' + enc(b.id) : '';
   const parts = [];
   for (let i = 0; i < ids.length; i += 40) parts.push(ids.slice(i, i + 40));

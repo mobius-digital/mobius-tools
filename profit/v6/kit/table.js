@@ -5,7 +5,7 @@
 
 import { srcIcon, swap, h, ic, svgNode, button, iconButton, nextId, delta, tooltip, checkbox, defined } from '../kit.js';
 import { popover, select, lightbox } from './overlay.js';
-import { playAd } from './admedia.js';
+import { playAd, adImg } from './admedia.js';
 import { skeleton, empty, errorState } from './states.js';
 import { sourceLogo, sourceName } from '../icons.js';
 import { fmtValue, NONE } from '../fmt.js';
@@ -171,7 +171,7 @@ export function dataTable(spec) {
   const thumbBtn = r => {
     if (r.thumb === undefined && !r.mediaType) return null;
     const b = h('button', { type: 'button', class: 'tthumb' + (r.mediaType === 'video' ? ' ad-pth' : ''), 'aria-label': (r.mediaType === 'video' ? 'Play the video for ' : 'View the media for ') + r.name },
-      r.thumb ? h('img', { src: r.thumb, alt: '', width: 24, height: 24, loading: 'lazy' }) : ic(r.mediaType === 'video' ? 'video' : 'image'));
+      adImg(r.thumb, { width: 24, height: 24 }, () => ic(r.mediaType === 'video' ? 'video' : 'image')));
     if (r.mediaType === 'video') b.append(h('span', { class: 'ad-play sm', 'aria-hidden': 'true' }, ic('play')));
     /* a video plays over the page (kit/admedia.js); a still opens the lightbox */
     b.addEventListener('click', e => { e.stopPropagation(); (spec.onThumb || (x => (x.mediaType === 'video' ? playAd(x) : lightbox([{ kind: 'image', url: x.full || x.thumb, poster: x.thumb, name: x.name }]))))(r); });

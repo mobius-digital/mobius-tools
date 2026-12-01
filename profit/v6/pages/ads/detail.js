@@ -14,6 +14,7 @@
 import { srcIcon, h, ic, svgNode, pill, statusDot, swap, numText, gateChart, callChip, mediaBox, lightbox } from '../../kit.js';
 import { openPanel, notConnected, skeleton, errorState, empty } from '../../kit.js';
 import { hbar, BAR } from '../../kit/bar.js';
+import { adImg } from '../../kit/admedia.js';
 import { wholeColumn, columnText } from '../../kit/number.js';
 import { pointName } from '../../kit/ember.js';
 import { ordersBehind, changes, adsTable } from '../../metrics.js';
@@ -155,7 +156,7 @@ function overview(o, cur, model) {
     h('p', { class: 'adp-note' }, sc.read.words + '.'),
     sibs.length ? h('div', { class: 'adx-sibs', role: 'list', 'aria-label': 'Other ads in this ad set' }, sibs.map(s => {
       const b = h('button', { type: 'button', class: 'adx-sib', role: 'listitem', title: s.name || '' },
-        s.thumb ? h('img', { src: s.thumb, alt: '', loading: 'lazy' }) : h('span', { class: 'ph', 'aria-hidden': 'true' }, ic(s.mediaType === 'video' ? 'video' : 'image')),
+        adImg(s.thumb, {}, () => h('span', { class: 'ph', 'aria-hidden': 'true' }, ic(s.mediaType === 'video' ? 'video' : 'image'))),
         h('span', { class: 'adx-sibn' }, s.name || 'Ad'));
       if (o.onOpen) b.addEventListener('click', () => o.onOpen(s)); else b.disabled = true;
       return b;
@@ -282,7 +283,7 @@ function daysTab(o, cur, model) {
     if (r.state !== 'ok') return swap(box, errorState({ text: r.stateNote || 'The ad’s days did not load' }));
     const all = r.days;
     const days = all.filter(d => d.date >= o.win.from && d.date <= o.win.to);
-    const thumb = o.ad.thumb ? h('img', { class: 'adp-th', src: o.ad.thumb, alt: '', width: 28, height: 28 }) : null;
+    const thumb = o.ad.thumb ? adImg(o.ad.thumb, { class: 'adp-th', width: 28, height: 28 }, null) : null;
     /* 1. Spend and sales by day */
     const rows = days.map(d => ({ date: d.date, spend: d.spend, sales: d.revenue, roas: d.spend ? (d.revenue == null ? null : d.revenue / d.spend) : null }));
     const chart = rows.length ? section('Spend and sales by day', o.win.dates + ', ' + model,

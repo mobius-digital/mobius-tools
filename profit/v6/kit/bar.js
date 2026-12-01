@@ -36,6 +36,7 @@
 import { h, svgNode, tooltip, srcIcon } from '../kit.js';
 import { numText, columnText, wholeColumn } from './number.js';
 import { sourceLogo } from '../icons.js';
+import { adImg } from './admedia.js';
 
 export const BAR = Object.freeze({ radius: 4, gap: 2, cell: 4, row: 8, thick: 12 });
 export const BAR_KINDS = Object.freeze(['data', 'part', 'cmp', 'wait', 'miss', 'loss']);
@@ -151,7 +152,7 @@ export function barList(o = {}) {
   const txt = v => columnText(v, f, { whole, cur: o.cur });
   const el = h('ol', { class: 'bk-list', 'aria-label': o.label || 'Ranked list' }, rows.map(r => {
     const neg = ok(r.value) && +r.value < 0;
-    const name = h('span', { class: 'bk-n' }, r.thumb ? h('img', { src: r.thumb, alt: '', width: 28, height: 28, loading: 'lazy', class: 'bk-th' }) : null,
+    const name = h('span', { class: 'bk-n' }, r.thumb ? adImg(r.thumb, { width: 28, height: 28, class: 'bk-th' }, null) : null,
       r.logo ? srcIcon(r.logo, { size: 16 }) : null, h('span', { class: 'bk-nm' }, r.label), r.note ? h('small', null, r.note) : null);
     const bars = h('span', { class: 'bk-bars' }, hbar({ value: r.value, max: sc.max, kind: r.kind || (neg ? 'loss' : 'data'), prev: ok(r.prev) ? r.prev : null }));
     const val = h('span', { class: 'bk-v num' }, (neg ? '−' : '') + txt(Math.abs(+r.value)), o.share && total ? h('small', null, ' ' + Math.round(Math.abs(+r.value) / total * 100) + '%') : null);

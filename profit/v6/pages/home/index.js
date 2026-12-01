@@ -14,7 +14,7 @@ import { salesByChannel } from '../../kit/channels.js';
 import { monthPlan, monthPaceRows } from '../../kit/monthpace.js';
 import { showChart } from '../../kit/registry.js';
 import { drawer } from '../../kit/overlay.js';
-import { playThumb } from '../../kit/admedia.js';
+import { playThumb, adImg } from '../../kit/admedia.js';
 import { timeline } from './charts.js';
 import { bucketTick } from '../../kit/grain.js';
 import { block, heroNumber, deltaChip, platformLabel, notConnected } from '../../kit/blocks.js';
@@ -828,7 +828,7 @@ class HomePage {
       if (cre.size) top = top.map(a => (cre.has(a.id) && cre.get(a.id).thumb ? { ...a, thumb: cre.get(a.id).thumb } : a));
       const sum = k => top.reduce((t, a) => t + (a[k] || 0), 0);
       /* a video's picture plays it over the page (kit/admedia.js); a still stays a plain picture */
-      const thumb = a => playThumb(a, a.thumb ? h('img', { src: a.thumb, alt: '', loading: 'lazy' }) : ic(a.mediaType === 'video' ? 'video' : 'image'), 'hm-th');
+      const thumb = a => playThumb(a, adImg(a.thumb, {}, () => ic(a.mediaType === 'video' ? 'video' : 'image')), 'hm-th');
       /* whole dollars down a column that holds $1,000 or more (rule 5); ROAS names its model and says "under goal" in words */
       const fS = columnFormatter([...top.map(a => a.spend), sum('spend')]), fR = columnFormatter([...top.map(a => a.revenue), sum('revenue')]);
       const roasCell = v => (v == null ? '' : h('span', { class: 'hm-roas' }, h('b', { class: 'num' }, ratio(v)), gv != null && v < gv ? h('small', { class: 'hm-under' }, ' under goal') : null));

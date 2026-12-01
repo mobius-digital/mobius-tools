@@ -5,6 +5,7 @@
 
 import { monotonePath } from '../../kit/curve.js';
 import { h, svgNode, tooltip } from '../../kit.js';
+import { adImg } from '../../kit/admedia.js';
 import { numText } from '../../kit/number.js';
 import { fmtValue } from '../../fmt.js';
 import { niceStep, pointName, legendItem, sourceColor } from '../../kit/ember.js';
@@ -188,7 +189,7 @@ export function rankBars(o = {}) {
   const total = o.total || R.reduce((t, r) => t + r.value, 0);
   const list = h('ol', { class: 'gx-rank', 'aria-label': o.title || 'Ranked list' }, R.map(r => {
     const li = h('li', { tabindex: '0' },
-      h('span', { class: 'gx-rk-n' }, r.thumb ? h('img', { src: r.thumb, alt: '', width: 28, height: 28, loading: 'lazy', class: 'gx-th' }) : null,
+      h('span', { class: 'gx-rk-n' }, r.thumb ? adImg(r.thumb, { width: 28, height: 28, class: 'gx-th' }, null) : null,
         r.chain ? h('span', { class: 'gx-chain' }, r.chain.map((c, k) => [k ? h('span', { class: 'gx-arr', 'aria-hidden': 'true' }, '›') : null, svgNode(sourceLogo(c.id, 16)), h('span', { class: 'gx-cn' }, c.label)])) : h('span', { class: 'gx-nm' }, r.label)),
       h('span', { class: 'gx-rk-bar', 'aria-hidden': 'true' }, h('b', { style: { width: (r.value / max * 100).toFixed(1) + '%' } }), ok(r.prev) ? h('i', { style: { left: (r.prev / max * 100).toFixed(1) + '%' } }) : null),
       h('span', { class: 'gx-rk-v num' }, nt(r.value, f), o.share && total ? h('small', null, ' ' + pctText(r.value / total)) : null));

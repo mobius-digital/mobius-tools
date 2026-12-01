@@ -80,7 +80,7 @@ export function videoPlayer(ad, { io = IO, onClose } = {}) {
   stopOthers(stop);
   const failed = () => swap(stage, h('div', { class: 'ad-fmsg', role: 'status' }, ic('video'), h('span', null, 'Video could not load')));
   async function from(start) {
-    swap(stage, ad.thumb ? h('img', { class: 'ad-fposter', src: ad.thumb, alt: '' }) : null, h('span', { class: 'ad-fload', role: 'status' }, 'Loading video'));
+    swap(stage, ad.thumb ? adImg(ad.thumb, { class: 'ad-fposter', loading: 'eager' }, null) : null, h('span', { class: 'ad-fload', role: 'status' }, 'Loading video'));
     const r = await resolveMedia(ad, { io, start });
     if (!alive) return;
     /* the card was redrawn away while the file was read: never play sound from a box nobody sees */
@@ -118,14 +118,23 @@ export function playAd(ad, { io = IO } = {}) {
   return box;
 }
 
+/** adImg(src, attrs, fallback): every ad picture in the app. A picture that does not load (an expired link, a
+    removed creative) is swapped for fallback() (default: the plain image box), never left as a broken image.
+    attrs go on the <img> (alt, class, width, height, loading). Returns the fallback when there is no src. */
+export const phBox = (kind = 'image') => h('span', { class: 'ph', 'aria-hidden': 'true' }, ic(kind));
+export function adImg(src, attrs = {}, fallback = () => phBox()) {
+  if (!src) return fallback ? fallback() : null;
+  const img = h('img', { alt: '', loading: 'lazy', ...attrs, src });
+  img.addEventListener('error', () => { const f = fallback ? fallback() : null; const p = img.parentNode; if (f) img.replaceWith(f); else img.remove(); if (p && p.classList) p.classList.add('img-failed'); }, { once: true });
+  return img;
+}
+
 /** mediaBox(ad, size, { onImage, io }): the card's picture. size 'sm' plays over the page, 'md' and 'lg' in place.
     Returns the box with .play() (what Enter and Space on the card call). onImage: what a click on a still does. */
 export function mediaBox(ad, size = 'md', { onImage, io = IO } = {}) {
   const vid = isVideo(ad);
-  const img = ad.thumb ? h('img', { src: ad.thumb, alt: '', loading: 'lazy', width: size === 'sm' ? 48 : 320, height: size === 'sm' ? 60 : 400 })
-    : h('span', { class: 'ph' }, ic(vid ? 'video' : ad.mediaType === 'carousel' ? 'carousel' : 'image'), size !== 'sm' && h('span', null, 'No preview'));
-  /* a picture that does not load (an expired link) falls back to the plain box, never a broken image */
-  if (ad.thumb) img.addEventListener('error', () => img.replaceWith(h('span', { class: 'ph' }, ic(vid ? 'video' : ad.mediaType === 'carousel' ? 'carousel' : 'image'), size !== 'sm' && h('span', null, 'No preview'))), { once: true });
+  const ph = () => h('span', { class: 'ph' }, ic(vid ? 'video' : ad.mediaType === 'carousel' ? 'carousel' : 'image'), size !== 'sm' && h('span', null, 'No preview'));
+  const img = adImg(ad.thumb, { width: size === 'sm' ? 48 : 320, height: size === 'sm' ? 60 : 400 }, ph);
   const btn = h('button', { type: 'button', class: 'ad-thb', 'aria-label': (vid ? 'Play ' : 'View ') + (ad.name || 'the ad') }, img,
     size !== 'sm' && ad.mediaType && h('span', { class: 'ad-fmt' }, FORMAT[ad.mediaType] || ad.mediaType),
     vid && h('span', { class: 'ad-play', 'aria-hidden': 'true' }, ic('play')));

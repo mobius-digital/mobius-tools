@@ -16,6 +16,7 @@ import { h, svgNode, tooltip, segmented } from '../kit.js';
 import { fmtValue } from '../fmt.js';
 import { numText } from './number.js';
 import { chartTip, legendItem, niceStep, pointName } from './ember.js';
+import { adImg } from './admedia.js';
 import { GRAIN_NAME } from './grain.js';
 import { columnMarkup } from './bar.js';
 import { monotonePath } from './curve.js';
@@ -198,7 +199,7 @@ export function flowChart(o = {}) {
   chart.addEventListener('keydown', e => { if (e.key === 'ArrowRight' || e.key === 'ArrowDown') { e.preventDefault(); show(Math.min(links.length - 1, at + 1)); } else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') { e.preventDefault(); show(Math.max(0, at - 1)); } else if (e.key === 'Escape') hide(); });
   /* the table: the same links, so no number lives only in a picture */
   const table = h('div', { class: 'fl-tbl' }, h('table', { class: 'tbl dense' }, h('thead', null, h('tr', null, h('th', { scope: 'col' }, 'From'), h('th', { scope: 'col' }, 'To'), h('th', { scope: 'col', class: 'r' }, o.valueLabel || 'Count'), h('th', { scope: 'col', class: 'r' }, 'Share of from'))),
-    h('tbody', null, links.map(l => { const a = pos.get(l.from), share = outTot(l.from) ? Math.round((l.value / outTot(l.from)) * 1000) / 10 + '%' : ''; return h('tr', null, h('th', { scope: 'row' }, a && a.n.thumb ? h('img', { src: a.n.thumb, alt: '', width: 20, height: 20, class: 'fl-th' }) : null, name(l.from)), h('td', null, name(l.to)), h('td', { class: 'r num' }, fmt(l.value, f)), h('td', { class: 'r num' }, share)); }))));
+    h('tbody', null, links.map(l => { const a = pos.get(l.from), share = outTot(l.from) ? Math.round((l.value / outTot(l.from)) * 1000) / 10 + '%' : ''; return h('tr', null, h('th', { scope: 'row' }, a && a.n.thumb ? adImg(a.n.thumb, { width: 20, height: 20, class: 'fl-th' }, null) : null, name(l.from)), h('td', null, name(l.to)), h('td', { class: 'r num' }, fmt(l.value, f)), h('td', { class: 'r num' }, share)); }))));
   const body = h('div', { class: 'fl-body' });
   let view = o.view === 'table' ? 'table' : 'chart';
   const draw = () => body.replaceChildren(view === 'table' ? table : chart);
