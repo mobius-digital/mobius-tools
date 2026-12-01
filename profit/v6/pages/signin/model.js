@@ -10,7 +10,7 @@
    the same sign in. A client signs in here and is sent on to v5 (clientForward): v6 is the team's until phase 5.
    Nothing typed here is logged or kept: an email goes into the one request and nowhere else. */
 
-import { LS, V5, preview } from '../../config.js';
+import { LS, V5, preview, previewLatched } from '../../config.js';
 import { write } from '../../write.js';
 import { readNoStore, isSample, ApiError } from '../../data.js';
 
@@ -70,7 +70,7 @@ export function dropStale(ls = store()) {
 }
 
 /** The "your sign in ran out" page shows only when the sign in page is not already up. */
-export const showsRanOut = ({ signinUp }) => !signinUp && !preview();   // See as client ends on a 401 instead (app.js)
+export const showsRanOut = ({ signinUp }) => !signinUp && !preview() && !previewLatched();   // See as client ends on a 401 instead (app.js)
 
 /** Read who is signed in, fresh. A 401 with an older own key next to a good shared session drops the own key and
     asks once more on the shared one, in place: no reload, nothing blanked. readMe() -> me; drop() -> true when a key

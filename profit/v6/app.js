@@ -7,8 +7,8 @@
    Sample mode (?sample=1, &as=team, &as=client): fixtures only, no network call at all. ?sample=1&invite=1 draws the
    invite page and ?sample=1&signin=demo the plain sign in page; nothing is sent from either. */
 
-import { APP_NAME, SAMPLE, SAMPLE_ROLE, QS, LS, LS6, token, preview, previewEnded } from './config.js';
-import { read, fixture, setUser, wipeSaved, resetCache } from './data.js';
+import { APP_NAME, SAMPLE, SAMPLE_ROLE, QS, LS, LS6, token, preview, previewEnded, latchPreviewEnded } from './config.js';
+import { read, fixture, setUser, wipeSaved, resetCache, purgeSaved } from './data.js';
 import { setSession, session, onSession } from './session.js';
 import { menuFor, checkPeak, setFeatures } from './menu.js';
 import * as router from './router.js';
@@ -81,12 +81,26 @@ async function fromLink() {
 
 /* See as client ran out (config.js previewEnded): both keys go, the owner's view opens and says so once. At boot the
    keys are cleared in place; in an open tab (a request, or the timer at the preview's end) the tab reloads. */
-const clearSeeAs = () => { try { sessionStorage.removeItem(LS6.preview); sessionStorage.removeItem(LS6.asClient); sessionStorage.setItem(LS6.previewEnded, '1'); } catch {} };
+/* -> the ended login's email; its saved copies are dropped here and again after the reload (the mark keeps the email) */
+const clearSeeAs = () => {
+  let was = '';
+  try { was = String((JSON.parse(sessionStorage.getItem(LS6.preview) || 'null') || {}).email || ''); } catch {}
+  try { sessionStorage.removeItem(LS6.preview); sessionStorage.removeItem(LS6.asClient); sessionStorage.setItem(LS6.previewEnded, was || '1'); } catch {}
+  return was;
+};
 let seeAsEnding = false;
-window.addEventListener('lx:preview-ended', () => { if (seeAsEnding || SAMPLE) return; seeAsEnding = true; clearSeeAs(); location.reload(); });
+window.addEventListener('lx:preview-ended', () => {
+  if (seeAsEnding || SAMPLE) return;
+  seeAsEnding = true;
+  latchPreviewEnded();   // first: this page sends and keeps nothing more under the client bar
+  const was = clearSeeAs();
+  const go = () => location.reload();
+  setTimeout(go, 1500);
+  purgeSaved(was).then(go, go);
+});
 
 async function boot() {
-  if (!SAMPLE && previewEnded()) clearSeeAs();
+  if (!SAMPLE && previewEnded()) await purgeSaved(clearSeeAs()).catch(() => {});
   if (await fromLink()) return;
   let me, brands, settings = {};
   if (SAMPLE) {
@@ -156,7 +170,10 @@ async function boot() {
   /* the preview's own end: open the owner's view then, even when nobody presses anything */
   if (pv && pv.exp) setTimeout(() => { if (previewEnded()) window.dispatchEvent(new CustomEvent('lx:preview-ended')); }, Math.min(2147483000, Math.max(0, pv.exp - 60e3 - Date.now()) + 1000));
   let endedSay = false;
-  try { endedSay = sessionStorage.getItem(LS6.previewEnded) === '1'; sessionStorage.removeItem(LS6.previewEnded); } catch {}
+  let endedWho = '';
+  try { endedWho = sessionStorage.getItem(LS6.previewEnded) || ''; endedSay = !!endedWho; sessionStorage.removeItem(LS6.previewEnded); } catch {}
+  /* anything the ended page kept under the client login before its reload landed goes too */
+  if (endedWho && endedWho !== '1') purgeSaved(endedWho).catch(() => {});
   if (endedSay) import('./kit/overlay.js').then(O => O.toast('See as client ended. This is your own view again.')).catch(() => {});
   /* Send a note, on every page for every login (pages/notes/sheet.js) */
   import('./pages/notes/sheet.js').then(m => m.mountNoteButton()).catch(e => console.warn('The note button did not load.', e && e.message));

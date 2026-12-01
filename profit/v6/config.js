@@ -90,18 +90,28 @@ const QS_SAMPLE = () => { try { return typeof location !== 'undefined' && new UR
 const ssGet = k => { try { return typeof sessionStorage === 'undefined' ? null : sessionStorage.getItem(k); } catch { return null; } };
 /** See as client is marked in this tab: a kept preview (live or not) or the flag. write.js holds every write while
     this is true, whatever the token. */
-export function seeAsMarked() { return ssGet(LS6.preview) != null || ssGet(LS6.asClient) === '1'; }
+export function seeAsMarked() { return ENDED || ssGet(LS6.preview) != null || ssGet(LS6.asClient) === '1'; }
+/* The page lifetime latch (2026-12-01 recheck round 3): once this page found its preview ended (or app.js began to
+   end it), it stays ended until the reload lands, even after app.js cleared the keys. While set: token() is '',
+   seeAsMarked() is true (write.js holds), data.js keeps no answer on the device, no "ran out" page. */
+let ENDED = false;
+/** Set the latch (token() does it on finding an ended preview; app.js before it clears the keys). */
+export function latchPreviewEnded() { ENDED = true; }
+/** True once this page found its preview ended. */
+export const previewLatched = () => ENDED;
 /** Real mode, See as client marked, and no live preview: the preview ran out (or only the flag is left). Nothing may
     then fall back to the owner's token under the client bar: token() answers '' and fires lx:preview-ended, and
     app.js clears both keys and opens the owner's view with a toast. */
-export function previewEnded() { return !QS_SAMPLE() && seeAsMarked() && !preview(); }
+export function previewEnded() { return !QS_SAMPLE() && (ENDED || (seeAsMarked() && !preview())); }
 
 /** The stored session token, or '' when nobody is signed in. A client preview (above) wins in its own tab; an ended
     one gives '' (never the owner's token while the tab still says it is a client's). */
 export function token() {
+  if (ENDED) return '';
   const pv = preview();
   if (pv) return pv.token;
   if (previewEnded()) {
+    ENDED = true;
     try { if (typeof window !== 'undefined' && window.dispatchEvent) window.dispatchEvent(new CustomEvent('lx:preview-ended')); } catch {}
     return '';
   }

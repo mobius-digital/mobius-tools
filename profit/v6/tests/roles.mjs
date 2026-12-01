@@ -142,17 +142,32 @@ await ok('a preview that runs out never falls back to the owner\'s token: token(
     assert.equal(previewEnded(), true); assert.equal(token(), '');
     await assert.rejects(write('me.prefs', {}), e => e.status === 403);
     assert.deepEqual(sent, [], 'nothing was sent');
-    /* both keys gone (app.js clearSeeAs): the owner's own token again, writes open */
+    /* both keys gone (app.js clearSeeAs runs before the reload lands): this page stays ended, the latch holds */
     ss.clear();
-    assert.equal(previewEnded(), false); assert.equal(token(), 'mds.owner');
-    await write('notes.send', {}); assert.deepEqual(sent, ['notes.send']);
+    const { previewLatched, seeAsMarked } = await import('../config.js');
+    assert.equal(previewLatched(), true); assert.equal(seeAsMarked(), true, 'write.js still holds');
+    assert.equal(token(), '', 'never the owner\'s token on this page');
+    await assert.rejects(write('notes.send', {}), e => e.status === 403);
+    assert.deepEqual(sent, [], 'nothing was sent');
+    /* a read now goes out with no token at all, and nothing is kept on the device */
+    const data = await import('../data.js');
+    data.setReader(null);
+    const auths = [];
+    globalThis.fetch = async (url, init = {}) => { auths.push((init.headers || {}).Authorization); return { ok: true, status: 200, headers: { get: () => '' }, json: async () => ({ owner: 'answer' }) }; };
+    try { await data.read('/api/brands', { worker: 'ah', fresh: true }); } catch {}
+    assert.ok(auths.length && auths.every(a => a === 'Bearer '), 'every request after the end carries no token: ' + auths.join(','));
+    await data.putSaved('probe', { owner: 'answer' });
+    assert.equal(await data.getSaved('probe'), null, 'an answer after the end is kept nowhere');
+    /* the owner's own view comes back after the reload (a new page, no latch): app.js clears the keys first */
   } finally { setWriter(null); delete globalThis.sessionStorage; delete globalThis.localStorage; delete globalThis.window; }
 });
 
 await ok('app.js ends an ended preview: cleared at boot, on lx:preview-ended, on a timer at its end, with a toast; real mode never keeps the flag alone', () => {
   const app = src('app.js');
-  assert.match(app, /async function boot\(\) \{\s+if \(!SAMPLE && previewEnded\(\)\) clearSeeAs\(\);/);
-  assert.match(app, /addEventListener\('lx:preview-ended', \(\) => \{ if \(seeAsEnding \|\| SAMPLE\) return; seeAsEnding = true; clearSeeAs\(\); location\.reload\(\); \}\)/);
+  assert.match(app, /async function boot\(\) \{\s+if \(!SAMPLE && previewEnded\(\)\) await purgeSaved\(clearSeeAs\(\)\)/, 'cleared and its saved copies dropped at boot');
+  assert.match(app, /seeAsEnding = true;\s+latchPreviewEnded\(\);[^\n]*\n\s+const was = clearSeeAs\(\);/, 'latched before the keys are cleared');
+  assert.match(app, /purgeSaved\(was\)\.then\(go, go\)/);
+  assert.match(app, /if \(endedWho && endedWho !== '1'\) purgeSaved\(endedWho\)/, 'and again after the reload');
   assert.match(app, /if \(pv && pv\.exp\) setTimeout\(/);
   assert.match(app, /See as client ended\. This is your own view again\./);
   assert.match(app, /else asClient = !!pv;/);
