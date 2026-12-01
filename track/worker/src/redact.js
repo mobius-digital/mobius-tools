@@ -126,10 +126,12 @@ export async function writeStatus(env) {
 }
 
 /** page_viewed rows older than 90 days, shop by shop on the (shop, received_at) index, a slice at a time so one run
- *  stays small. Shops come from the events themselves (a shop whose pixel row is gone still gets purged). */
+ *  stays small. Shops come from p_lc_shop in the shared DB (review R2-4: SELECT DISTINCT shop FROM lc_session walked the
+ *  whole session index every day). Every pixel row counts, turned off or not (an uninstall keeps the row). A shop whose
+ *  row is gone went through shop/redact, whose queued deletion takes every visitor row of that shop. */
 export async function purgeOld(env, rounds = 10) {
   let n = 0;
-  const { results: shops } = await env.PX.prepare(`SELECT DISTINCT shop FROM lc_session`).all();
+  const { results: shops } = await env.DB.prepare(`SELECT shop FROM p_lc_shop ORDER BY shop`).all();
   for (const { shop } of shops) {
     for (let i = 0; i < rounds; i++) {
       const r = await env.PX.prepare(`DELETE FROM lc_event WHERE rowid IN (SELECT rowid FROM lc_event WHERE shop = ?1 AND received_at < datetime('now', '-90 days') AND name = 'page_viewed' LIMIT 5000)`).bind(shop).run();
