@@ -251,10 +251,48 @@ await ok('the ad sheet: six numbers in order, goal tones, the goal read, the ad 
   assert.equal(s.ads, 3); assert.ok(Math.abs(s.share - 1631 / 11535) < 1e-9); assert.equal(s.read.state, 'under');
   assert.equal(setCard(null, [], ad), null);
 });
+await ok('the ad sheet: a lead ad reads leads and cost per lead, never ROAS; too early is never red; an unknown set has no verdict', () => {
+  const lead = { lead: true, spend: 800, leads: 1400, purchases: 0, roas: 0, ctr: 0.02, frequency: 1.4, cpm: 9, age: 9 };
+  const t = sheetTiles(lead, { goal: 2.2, goalCost: 35 });
+  assert.deepEqual(t.map(x => x.key), ['spend', 'leads', 'cpl', 'ctr', 'frequency', 'cpm']);
+  assert.ok(Math.abs(t[2].value - 800 / 1400) < 1e-9);
+  assert.ok(t.every(x => !x.tone), 'no ROAS goal color on a lead ad');
+  assert.equal(goalRead(lead, { goal: 2.2, goalCost: 35 }).state, null, 'no sales verdict on a lead ad');
+  assert.equal(goalRead({ ...lead, obj: 'leads', lead: undefined }, { goalCpl: 0.75 }).state, 'meeting');
+  assert.equal(goalRead({ ...lead, cpl: 1.2 }, { goalCpl: 0.75 }).state, 'under');
+  const day1 = { spend: 20, purchases: 0, roas: 0, cpa: null, age: 1 };
+  assert.equal(goalRead(day1, { goal: 2.2, goalCost: 35 }).state, 'early');
+  assert.ok(sheetTiles(day1, { goal: 2.2, goalCost: 35 }).every(x => !x.tone), 'too early: no tile is colored');
+  const noNums = setCard({ name: 'Set', spend: 900, roas: null, cpa: null, purchases: null }, [], { spend: 100 }, { goal: 2.2, goalCost: 35 });
+  assert.equal(noNums.read.state, null); assert.equal(noNums.read.words, 'Not enough to read');
+  assert.equal(goalRead({ spend: 900, roas: null, cpa: null, purchases: null, age: 9 }, { goalCost: 35 }).state, null, 'an unknown count is never under');
+  assert.equal(goalRead({ spend: 900, roas: null, cpa: null, purchases: 0, age: 9 }, { goalCost: 35 }).state, 'under', '2x goal cost with zero sales');
+});
+await ok('the sheet: a client never reads the live app line; What works hands the set its sales and cost per sale', () => {
+  const src = readFileSync(new URL('../pages/ads/detail.js', import.meta.url), 'utf8');
+  assert.match(src, /client \? null : h\('p', \{ class: 'adp-ro' \}/);
+  assert.doesNotMatch(src, /read the set first/);
+  const ww = readFileSync(new URL('../pages/creative/what-works.js', import.meta.url), 'utf8');
+  assert.match(ww, /cpa: ad\.adset \? ad\.adset\.cpa : null, purchases: ad\.adset \? ad\.adset\.purchases : null/);
+});
+await ok('the sample ad days add up to the ad row (tiles and chart agree)', async () => {
+  const { sampleAnswer } = await import('../data.js');
+  const now = Date.parse('2026-12-01T15:00:00Z');
+  const tree = await sampleAnswer('/api/hub/paid?act=brand_northlake_golf&platform=meta&from=2026-11-24&to=2026-11-30', 'profit', { now });
+  let row = null; const find = v => { if (row || !v || typeof v !== 'object') return; if (Array.isArray(v)) return v.forEach(find); if (v.id === 'ad_nl_103' && 'spend' in v) { row = v; return; } Object.values(v).forEach(find); };
+  find(tree);
+  const days = await sampleAnswer('/api/hub/ad-days?act=brand_northlake_golf&ads=ad_nl_103&model=lastPlatformClick', 'profit', { now });
+  const inWin = days.days.filter(d => d.date >= '2026-11-24' && d.date <= '2026-11-30');
+  assert.equal(inWin.length, 7);
+  const sum = k => inWin.reduce((t, d) => t + d[k], 0);
+  assert.ok(row, 'the ad row');
+  assert.ok(Math.abs(sum('spend') - row.spend) <= 1, `spend ${sum('spend')} vs ${row.spend}`);
+  assert.ok(Math.abs(sum('revenue') - row.revenue) <= 1, `sales ${sum('revenue')} vs ${row.revenue}`);
+});
 await ok('the ad sheet leads with the ad, folds the rest under More numbers, and carries its own styles', () => {
   const src = readFileSync(new URL('../pages/ads/detail.js', import.meta.url), 'utf8');
   const ov = src.slice(src.indexOf('function overview('), src.indexOf('function moreNumbers('));
-  assert.match(ov, /mediaBox\(ad, 'lg'/, 'the media plays in the sheet');
+  assert.match(ov, /mediaBox\(ad, hasPic \? 'lg' : 'sm'/, 'the media plays in the sheet, a short strip with no picture');
   assert.ok(ov.indexOf("'adx-hero'") < ov.indexOf("'adx-pair") && ov.indexOf("'adx-pair") < ov.indexOf("'Spend and sales by day'") && ov.indexOf("'Spend and sales by day'") < ov.indexOf("'More numbers'"), 'the order: ad, read and ad set, chart, more');
   assert.match(ov, /h\('details', \{ class: 'adx-more' \}/);
   assert.match(ov, /more\.open && !drawn/, 'the folded part reads only when opened');

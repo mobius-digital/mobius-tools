@@ -11,10 +11,9 @@
    Numbers come from the metrics layer rows (adsTable, ads, ordersBehind) and the page's local reads (reads.js:
    adDaysAll, adCurves, adPlacements; GET only). Nothing here writes. */
 
-import { srcIcon, h, svgNode, pill, statusDot, swap, numText, gateChart, callChip, mediaBox, lightbox } from '../../kit.js';
+import { srcIcon, h, ic, svgNode, pill, statusDot, swap, numText, gateChart, callChip, mediaBox, lightbox } from '../../kit.js';
 import { openPanel, notConnected, skeleton, errorState, empty } from '../../kit.js';
 import { hbar, BAR } from '../../kit/bar.js';
-import { playThumb } from '../../kit/admedia.js';
 import { wholeColumn, columnText } from '../../kit/number.js';
 import { pointName } from '../../kit/ember.js';
 import { ordersBehind, changes } from '../../metrics.js';
@@ -24,10 +23,11 @@ import { modelLabel, modelOf, withModel } from '../../sources.js';
 import { windowFor } from '../../window.js';
 import { dailyChart, fitChart } from './chart.js';
 import { adDaysAll, adCurves, adPlacements } from './reads.js';
-import { goalRead, sheetTiles, setCard } from './model.js';
+import { goalRead, sheetTiles, setCard, isLeadAd } from './model.js';
+import { session } from '../../session.js';
 import { adsStyles } from './style.js';
 import { callFor } from '../../calls.js';
-import { deliveryOf, enoughData, attrRows, sumDays, setShareRows, placementRows, medianCurve, fadeRead, fadeWords, spansFrom, adChanges } from './model.js';
+import { deliveryOf, attrRows, sumDays, setShareRows, placementRows, medianCurve, fadeRead, fadeWords, spansFrom, adChanges } from './model.js';
 import { setShare, attrTable, placements, retention, ctrFrequency, timeline } from './adcharts.js';
 
 const f = (v, k, cur) => (v == null ? NONE : numText(v, k, { cur }));
@@ -84,62 +84,82 @@ export function openOrdersPanel({ row, brand, win, model }) {
 
 /* The Overview: the ad big and first, its name and status, the six numbers a buyer reads, the suggestion (or where
    it stands against goal) beside its ad set's scorecard (ad set first), a small spend and sales chart, and the rest
-   folded under More numbers (drawn on first open, so its reads wait until asked). */
+   folded under More numbers (drawn on first open, so its reads wait until asked). A lead ad reads leads and cost per
+   lead, never ROAS. With no picture the ad is a short strip, so the numbers still lead. */
 function overview(o, cur, model) {
-  const { ad, adset, siblings = [], goal, goalCost } = o;
+  const { ad, adset, siblings = [], goal, goalCost, goalCpl } = o;
   const del = deliveryOf(ad.status);
+  const lead = isLeadAd(ad);
   const resultSrc = o.model === 'platform' ? 'meta' : 'triple_whale';
-  const goals = { goal, goalCost };
-  const media = mediaBox(ad, 'lg', { onImage: a => (a.thumb || a.full) && lightbox([{ kind: 'image', url: a.full || a.thumb, poster: a.thumb, name: a.name }]) });
+  const goals = { goal, goalCost, goalCpl };
+  const client = isClientView();
+  const hasPic = !!(ad.thumb || ad.full || ad.videoUrl);
+  const media = mediaBox(ad, hasPic ? 'lg' : 'sm', { onImage: a => (a.thumb || a.full) && lightbox([{ kind: 'image', url: a.full || a.thumb, poster: a.thumb, name: a.name }]) });
   const days = ad.age != null ? Math.round(ad.age) : null;
+  const link = ad.landingUrl || (ad.creative && ad.creative.link) || null;
   const tags = h('div', { class: 'adx-tags' },
     del ? statusDot(del === 'Live' ? 'good' : 'quiet', del) : null,
-    days != null ? pill('quiet', days + (days === 1 ? ' day live' : ' days live')) : null);
-  const tiles = h('dl', { class: 'adx-key' }, sheetTiles(ad, { goal, goalCost, resultSrc }).map(t => {
+    days != null ? pill('quiet', days + (days === 1 ? ' day live' : ' days live')) : null,
+    lead ? pill('quiet', 'Lead ad') : null,
+    link ? h('a', { class: 'adx-link', href: link, target: '_blank', rel: 'noopener noreferrer' }, hostOf(link)) : null);
+  const tiles = h('dl', { class: 'adx-key' }, sheetTiles(ad, goals, { resultSrc }).map(t => {
     const v = t.value == null ? NONE : t.format === 'freq' ? t.value.toFixed(2) : numText(t.value, t.format, { cur });
     const under = t.goal != null ? h('small', { class: 'adx-kg' }, 'Goal ' + numText(t.goal, t.goalFormat || t.format, { cur }), t.tone ? h('span', { class: 'sr' }, t.tone === 'good' ? ', on goal' : ', off goal') : null)
       : t.sub ? h('small', { class: 'adx-kg' }, numText(t.sub.value, t.sub.format, { cur }) + ' in sales') : null;
     return h('div', { class: 'adx-k' + (t.tone ? ' ' + t.tone : '') }, h('dt', null, t.src ? logo(t.src) : null, t.label), h('dd', { class: 'num' }, v), under);
   }));
-  const hero = h('div', { class: 'adx-hero' },
-    h('div', { class: 'adx-media' }, media),
-    h('div', { class: 'adx-side' }, tags, tiles,
-      h('p', { class: 'adx-src' }, logo(resultSrc), h('span', null, 'Sales, ROAS and cost per sale by ' + model + '. Spend, CTR and frequency from Meta. ' + o.win.dates + '.'))));
+  const srcLine = lead ? 'Spend, leads, CTR, frequency and CPM from Meta. ' + o.win.dates + '.'
+    : 'Sales, ROAS and cost per sale by ' + model + '. Spend, CTR and frequency from Meta. ' + o.win.dates + '.';
+  const hero = h('div', { class: 'adx-hero' + (hasPic ? '' : ' nopic') },
+    h('div', { class: 'adx-media' }, media, hasPic ? null : h('span', { class: 'adx-nopic' }, (FORMAT[ad.mediaType] || 'Ad') + ', no preview yet')),
+    h('div', { class: 'adx-side' }, tags, tiles, h('p', { class: 'adx-src' }, logo(lead ? 'meta' : resultSrc), h('span', null, srcLine))));
 
   /* the suggestion when the person's mode shows them, else where the ad stands against goal (data, not advice) */
   const read = goalRead(ad, goals);
-  const goalLine = goal != null ? 'Goal ROAS ' + numText(goal, 'ratio') + (goalCost != null ? ', cost per sale ' + numText(goalCost, 'money', { cur }) : '') + '.'
-    : goalCost != null ? 'Goal cost per sale ' + numText(goalCost, 'money', { cur }) + '.' : 'No goal set for this brand.';
+  const goalLine = lead ? (goalCpl != null ? 'Goal cost per lead ' + numText(goalCpl, 'money_precise', { cur }) + '.' : 'Lead ads are judged on cost per lead; none is set.')
+    : goal != null ? 'Goal ROAS ' + numText(goal, 'ratio') + (goalCost != null ? ', cost per sale ' + numText(goalCost, 'money', { cur }) : '') + '.'
+      : goalCost != null ? 'Goal cost per sale ' + numText(goalCost, 'money', { cur }) + '.' : 'No goal set for this brand.';
   const callBox = h('section', { class: 'adx-card adx-call' },
     h('h3', { class: 'adp-s' }, 'This ad'),
     h('div', { class: 'adx-verdict ' + (read.state || 'none') }, h('i', { 'aria-hidden': 'true' }), h('b', null, read.words)),
     h('p', { class: 'adp-note' }, goalLine));
   Promise.resolve().then(() => callFor(o.brand, 'ad', ad.id)).then(c => {
     if (!c) return;
+    /* the goal the rule judged on, when it is not the goal shown here (the call's own fact) */
+    const used = (c.facts || []).find(f => f.label === 'Goal used' && f.tone === 'warn');
     callBox.replaceChildren(h('h3', { class: 'adp-s' }, 'Suggestion', h('small', null, c.origin === 'ai' ? 'AI' : 'Your rules')),
       h('div', { class: 'adx-callrow' }, callChip(c)),
-      c.reason ? h('p', { class: 'adx-why' }, c.reason) : null,
-      c.rule ? h('p', { class: 'adp-note' }, 'Rule: ' + c.rule + (c.goal && c.goal.name ? '. Judged against ' + c.goal.name + '.' : '')) : null,
+      c.reason ? h('p', { class: 'adx-why', 'aria-hidden': 'true' }, c.reason) : null,
+      c.rule ? h('p', { class: 'adp-note' }, 'Rule: ' + c.rule + '.') : null,
+      used ? h('p', { class: 'adp-note adx-warn' }, used.value + '.') : null,
       h('p', { class: 'adp-note' }, 'Against goal: ' + read.words + '. ' + goalLine));
   }).catch(() => {});
   const sc = setCard(adset, siblings, ad, goals);
   const cell = (label, value, tone) => h('div', { class: tone || '' }, h('dt', null, label), h('dd', { class: 'num' }, value));
+  const sibs = siblings.filter(s => s && s.id !== ad.id).slice(0, 6);
   const setBox = sc ? h('section', { class: 'adx-card adx-set' },
-    h('h3', { class: 'adp-s' }, 'Its ad set', h('small', null, 'read the set first')),
+    h('h3', { class: 'adp-s' }, 'Its ad set', h('small', null, sc.ads ? sc.ads + (sc.ads === 1 ? ' ad' : ' ads') : '')),
     h('b', { class: 'adx-setn' }, sc.name),
     h('dl', { class: 'adx-mini' },
       cell('Spend', f(sc.spend, 'money', cur)),
-      cell('ROAS', f(sc.roas, 'ratio'), sc.read.state === 'meeting' ? 'good' : sc.read.state === 'under' ? 'bad' : ''),
-      cell('Sales', f(sc.purchases, 'count')),
-      cell('This ad’s share', sc.share == null ? NONE : Math.round(sc.share * 100) + '%')),
-    h('p', { class: 'adp-note' }, sc.read.words + (sc.ads ? ', ' + sc.ads + (sc.ads === 1 ? ' ad' : ' ads') + ' in the set' : '') + '.')) : null;
-  const pair = h('div', { class: 'adx-pair' + (setBox ? '' : ' one') }, callBox, setBox);
+      sc.lead ? null : cell('ROAS', f(sc.roas, 'ratio'), sc.read.state === 'meeting' ? 'good' : sc.read.state === 'under' ? 'bad' : ''),
+      sc.lead ? null : cell(goal == null && goalCost != null ? 'CPA' : 'Sales', goal == null && goalCost != null ? f(sc.cpa, 'money_precise', cur) : f(sc.purchases, 'count')),
+      cell('This ad’s share of spend', sc.share == null ? NONE : Math.round(sc.share * 100) + '%')),
+    h('p', { class: 'adp-note' }, sc.read.words + '.'),
+    sibs.length ? h('div', { class: 'adx-sibs', role: 'list', 'aria-label': 'Other ads in this ad set' }, sibs.map(s => {
+      const b = h('button', { type: 'button', class: 'adx-sib', role: 'listitem', title: s.name || '' },
+        s.thumb ? h('img', { src: s.thumb, alt: '', loading: 'lazy' }) : h('span', { class: 'ph', 'aria-hidden': 'true' }, ic(s.mediaType === 'video' ? 'video' : 'image')),
+        h('span', { class: 'adx-sibn' }, s.name || 'Ad'));
+      if (o.onOpen) b.addEventListener('click', () => o.onOpen(s)); else b.disabled = true;
+      return b;
+    })) : null) : null;
+  const pair = h('div', { class: 'adx-pair' + (setBox ? '' : ' one') }, setBox, callBox);
 
-  /* a small spend and sales chart for the page's range */
-  const chart = lazySection('Spend and sales by day', o.win.dates + ', ' + model, async () => {
+  /* a small spend and sales chart for the page's range (a lead ad: spend only) */
+  const chart = lazySection(lead ? 'Spend by day' : 'Spend and sales by day', o.win.dates + (lead ? ', Meta' : ', ' + model), async () => {
     const r = await adDaysAll(o.brand, ad.id, modelOf(o.model).send || 'lastPlatformClick');
     if (!r || r.state !== 'ok') return h('p', { class: 'adp-note' }, (r && r.stateNote) || 'The ad’s days did not load.');
-    const rows = r.days.filter(d => d.date >= o.win.from && d.date <= o.win.to).map(d => ({ date: d.date, spend: d.spend, sales: d.revenue, roas: null }));
+    const rows = r.days.filter(d => d.date >= o.win.from && d.date <= o.win.to).map(d => ({ date: d.date, spend: d.spend, sales: lead ? null : d.revenue, roas: null }));
     if (!rows.length) return h('p', { class: 'adp-note' }, 'No days with spend in ' + o.win.dates + '.');
     return fitChart(width => dailyChart({ days: rows, width, partial: !!o.win.partial, roasStrip: false, salesLabel: 'Sales, ' + model }), panelWidth());
   });
@@ -150,8 +170,10 @@ function overview(o, cur, model) {
   more.addEventListener('toggle', () => { if (more.open && !drawn) { drawn = true; more.append(moreNumbers(o, cur, model)); } });
 
   return h('div', { class: 'adp adx-sheet' }, hero, pair, chart, more,
-    h('p', { class: 'adp-ro' }, 'Read only. Turning an ad off or changing a budget opens in the live app.'));
+    client ? null : h('p', { class: 'adp-ro' }, 'Read only. Turning an ad off or changing a budget opens in the live app.'));
 }
+const hostOf = u => { try { const x = new URL(u); return (x.host + x.pathname).replace(/\/$/, ''); } catch { return String(u); } };
+const isClientView = () => { const s = session(); return !!s && (s.role === 'client' || !!s.asClient); };
 
 function moreNumbers(o, cur, model) {
   const { ad, adset, siblings = [], goal, goalCost } = o;

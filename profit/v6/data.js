@@ -158,9 +158,12 @@ export function samplePlan({ from, to, week, liveSales, today }) {
   if (!dates.length) return null;
   const weekSales = week.reduce((t, r) => t + (+r.sales || 0), 0);
   const days = dates.map((date, i) => {
-    /* a date inside the fixture week keeps its own day; any other date takes the week's days in turn */
+    /* a date inside the fixture week keeps its own day; any other date takes the week's day with the same weekday
+       (a pure function of the date, so a window's total is the sum of its days: the ad's days agree with its row) */
     const own = week.findIndex(r => r.date === date);
-    const pick = own >= 0 ? own : i % week.length;
+    const wd = d => new Date(d + 'T12:00:00Z').getUTCDay();
+    const same = own >= 0 ? -1 : week.findIndex(r => wd(r.date) === wd(date));
+    const pick = own >= 0 ? own : same >= 0 ? same : i % week.length;
     const base = +week[pick].sales || 0;
     const k = date === today && liveSales != null && base > 0 ? liveSales / base : 1;
     return { date, pick, k, sales: base * k };
@@ -226,11 +229,42 @@ export function applySamplePlan(json, plan, name) {
   return out;
 }
 
+/* One ad's days in the sample world, made from that ad's own row in the Meta tree: each day is the row's week
+   times that day's share of the fixture week's sales, the same plan the tree is moved by, so the ad's days add up to
+   the ad's row for any window (the sheet's tiles, its chart and its attribution table agree). The last 90 days. */
+const AD_DAY_KEYS = ['spend', 'impressions', 'reach', 'clicks', 'revenue', 'purchases', 'platform_revenue', 'platform_purchases', 'leads'];
+async function sampleAdDays(path, f, now) {
+  const q = new URLSearchParams(String(path).split('?')[1] || '');
+  const id = q.get('ads') || q.get('ad');
+  if (!id) return null;
+  const [tree, client] = await Promise.all([fixture('hub-paid-meta'), fixture('client')]);
+  let row = null;
+  const find = v => { if (row || !v || typeof v !== 'object') return; if (Array.isArray(v)) return v.forEach(find); if (String(v.id) === String(id) && 'spend' in v) { row = v; return; } Object.values(v).forEach(find); };
+  find(trimToAct(tree, f.act));
+  if (!row) return null;
+  const week = client.rows || [];
+  const weekSales = week.reduce((t, r) => t + (+r.sales || 0), 0);
+  if (!week.length || !weekSales) return null;
+  const today = sampleToday((client.account && client.account.tz) || 'America/Chicago', now);
+  const war = await fixture('season-war').catch(() => null);
+  const live = war && war.live && Array.isArray(war.live.hours) ? war.live.hours.reduce((t, h) => t + (+h.sales || 0), 0) : null;
+  const plan = samplePlan({ from: backDays(today, 89), to: today, week, liveSales: live, today });
+  if (!plan) return null;
+  const days = plan.days.map(d => {
+    const k = d.sales / weekSales, o = { date: d.date, attr_pending: false };
+    for (const key of AD_DAY_KEYS) if (typeof row[key] === 'number') o[key] = round(row[key] * k, 0.5);
+    if (o.impressions) { o.ctr = o.clicks / o.impressions; o.frequency = row.frequency; }
+    return o;
+  });
+  return asModel({ act_id: f.act || null, model: f.model || 'lastPlatformClick', ad: id, days }, f.model);
+}
+
 const wait = ms => new Promise(r => setTimeout(r, ms));
 /** A sample answer for a path, moved to the window it asks for (see samplePlan). now: the sample clock (tests). */
 export async function sampleAnswer(path, worker = 'profit', { now = Date.now() } = {}) {
   const f = fixtureFor(path, worker);
   if (!f) throw new ApiError('No sample fixture for ' + worker + ' ' + path, 0);
+  if (f.name === 'ad-days') { const made = await sampleAdDays(path, f, now); if (made) return made; }
   const j = await fixture(f.name);
   const own = j && j._windows && f.from && f.to && j._windows[f.from + '..' + f.to];
   const out = shapeSample(j, f);

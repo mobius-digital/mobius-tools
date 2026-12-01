@@ -186,7 +186,7 @@ const CSS = `
 .adp-tags { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 6px; }
 .adp-path { font-size: 12px; color: var(--muted); }
 .adp-s { font-size: 12px; font-weight: 600; color: var(--ink-2); letter-spacing: .01em; margin: 0 0 6px; display: flex; gap: 8px; align-items: baseline; }
-.adp-s small { font-weight: 400; color: var(--muted); }
+.adp-s small { font-weight: 400; color: var(--muted); font-size: 12px; }
 .adp-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1px; background: var(--line); border-radius: 10px; overflow: hidden; box-shadow: 0 0 0 1px var(--line); }
 .adp-grid > div { background: var(--surface); padding: 10px 12px; display: grid; gap: 2px; min-width: 0; }
 .adp-grid dt { font-size: 11.5px; color: var(--muted); display: flex; gap: 5px; align-items: center; }
@@ -208,6 +208,21 @@ const CSS = `
 .adx-media .ad-th { aspect-ratio: 4 / 5; border-radius: 14px; box-shadow: var(--sh-2), 0 0 0 1px var(--line); background: var(--bg-sunk); }
 .adx-media .ad-th.playing { aspect-ratio: auto; background: #000; }
 .adx-media video { width: 100%; max-height: 70vh; display: block; }
+/* no picture: a short strip, so the numbers lead */
+.adx-hero.nopic { grid-template-columns: minmax(0, 1fr); gap: 14px; }
+.adx-hero.nopic .adx-media { display: flex; align-items: center; gap: 12px; padding: 8px 12px 8px 8px; border-radius: 12px; background: var(--surface); box-shadow: inset 0 1px 0 var(--hi), 0 0 0 1px var(--line); }
+.adx-hero.nopic .adx-media .ad-th { width: 56px; height: 70px; margin: 0; flex: none; aspect-ratio: auto; border-radius: 8px; box-shadow: none; }
+.adx-nopic { font-size: var(--fs-13); color: var(--muted); }
+.adx-link { font-size: var(--fs-12); color: var(--muted); overflow-wrap: anywhere; }
+@media (hover: hover) { .adx-link:hover { color: var(--ink); } }
+.adx-warn { color: var(--ink-2); }
+.adx-sibs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 4px; }
+.adx-sib { display: grid; gap: 4px; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; min-width: 0; }
+.adx-sib img, .adx-sib .ph { width: 100%; aspect-ratio: 4 / 5; object-fit: cover; border-radius: 8px; background: var(--bg-sunk); display: grid; place-items: center; color: var(--faint); }
+.adx-sib .ph .ic { width: 18px; height: 18px; }
+.adx-sibn { font-size: 12px; line-height: 15px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.adx-sib:focus-visible { outline: 2px solid var(--ember-500); outline-offset: 2px; border-radius: 8px; }
+@media (hover: hover) { .adx-sib:hover .adx-sibn { color: var(--ink); } }
 .adx-side { display: grid; gap: 14px; align-content: start; min-width: 0; }
 .adx-tags { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 .adx-key { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin: 0; }
