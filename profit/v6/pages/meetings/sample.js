@@ -39,8 +39,68 @@ export function sampleOpen(kind, act, today) {
   if (kind === 'client' && !SAMPLE_BRANDS.some(b => b.act_id === act)) throw Object.assign(new Error('Pick the brand.'), { status: 400 });
   return { call: copy(rowFor(kind, act, today)), brands: copy(SAMPLE_BRANDS), team: SAMPLE_TEAM.slice() };
 }
+/* Past meetings: two finished Monday calls and one finished client call, seeded once per tab (dates from today) */
+let SEEDED = false;
+function seedPast(today = new Date().toISOString().slice(0, 10)) {
+  if (SEEDED) return;
+  SEEDED = true;
+  const m1 = addDays(mondayOf(today), -7), m2 = addDays(mondayOf(today), -14), c1 = addDays(mondayOf(today), -4);
+  const fin = (id, kind, act, date, title, state, result, meeting_id) => CALLS.set(id, { id, kind, act_id: act, date, title, status: 'finished', state, rev: 6,
+    updated_by: 'avery@example.com', updated_at: date + 'T15:40:00.000Z', finished_by: 'sam@example.com', finished_at: date + 'T15:42:00.000Z', result, meeting_id });
+  fin('monday:' + m1, 'monday', '', m1, 'Monday call ' + m1, {
+    brands: {
+      brand_northlake_golf: { client: 'Cyber week ads go live Thursday.\nThe gift guide page is the best page this week.', plan: 'Hold spend through Cyber Monday, then cut back to the December level.',
+        jobs: [{ rid: 'h1', text: 'New hooks on the swing video', owner: 'Riley', due: addDays(m1, 3), on: true }, { rid: 'h2', text: 'Check the gift guide feed', owner: 'Jordan', due: '', on: true }],
+        asks: [{ rid: 'h3', text: 'Send the December product photos', on: true }], read: 'Team only notes, never shown here.' },
+      brand_harbor_and_pine: { jobs: [{ rid: 'h4', text: 'Swap the Black Friday banner', owner: 'Casey', due: addDays(m1, 1), on: true }] },
+    },
+    agency: [{ rid: 'h5', text: 'Send the December calendar to every client', owner: 'Sam', due: addDays(m1, 2), on: true }],
+  }, {
+    brands: [
+      { brand_id: 'brand_northlake_golf', name: 'Northlake Golf', tasks: [{ text: 'New hooks on the swing video' }, { text: 'Check the gift guide feed' }], asks: [{ text: 'Send the December product photos' }], briefs: [], report: { period_start: addDays(m1, -7), status: 'draft' } },
+      { brand_id: 'brand_harbor_and_pine', name: 'Harbor & Pine', tasks: [{ text: 'Swap the Black Friday banner' }], asks: [], briefs: [], report: null },
+    ],
+    agency: { brand_id: '', name: 'Agency', tasks: [{ text: 'Send the December calendar to every client' }], asks: [], briefs: [] }, warnings: [],
+  }, 'm_s2');
+  fin('client:brand_harbor_and_pine:' + c1, 'client', 'brand_harbor_and_pine', c1, 'Harbor & Pine client call ' + c1, {
+    news: 'A new candle line comes in January.',
+    asks: [{ rid: 'k1', text: 'Logo files for the new line', on: true }],
+    promised: [{ rid: 'p1', text: 'Mockups of the January ads by Friday', on: true }],
+  }, {
+    brands: [{ brand_id: 'brand_harbor_and_pine', name: 'Harbor & Pine', tasks: [{ text: 'Mockups of the January ads by Friday' }], asks: [{ text: 'Logo files for the new line' }], briefs: [], report: null }],
+    agency: null, warnings: [],
+  }, 'm_s4');
+  fin('monday:' + m2, 'monday', '', m2, 'Monday call ' + m2, {}, { brands: [], agency: null, warnings: [] }, null);
+}
+/** GET /api/calls/history in the sample world: every call in this tab, newest first (live ones too, as the worker). */
+export function sampleHistory() {
+  seedPast();
+  return [...CALLS.values()].map(c => ({ id: c.id, kind: c.kind, act_id: c.act_id, date: c.date, title: c.title, status: c.status, finished_by: c.finished_by, finished_at: c.finished_at, meeting_id: c.meeting_id || null }))
+    .sort((a, b) => String(b.date).localeCompare(String(a.date)));
+}
+/** GET /api/meetings?open=0 in the sample world: two recordings, and the one a call's Finish made (the page hides it). */
+export function sampleRecordings() {
+  seedPast();
+  const t = new Date().toISOString().slice(0, 10), d1 = addDays(t, -2), d2 = addDays(t, -9);
+  return [
+    { id: 'm_s1', title: 'Northlake Golf creative review', date: d1, at: d1 + 'T17:00:00.000Z', duration: 1860, kind: 'client', status: 'new', with: ['Dana'], made: null },
+    { id: 'm_s2', title: 'Monday call', date: addDays(mondayOf(t), -7), at: addDays(mondayOf(t), -7) + 'T15:42:00.000Z', duration: 2700, kind: 'monday', status: 'confirmed', with: [], made: { tasks: 4, asks: 1, briefs: 0, report: 1 } },
+    { id: 'm_s3', title: 'Tallgrass Apparel kickoff', date: d2, at: d2 + 'T19:30:00.000Z', duration: 2400, kind: 'client', status: 'confirmed', with: ['Morgan', 'Lee'], made: { tasks: 2, asks: 1, briefs: 1, report: 0 } },
+  ];
+}
+const PULLS = new Map();
+const PULL_SUGGEST = {
+  m_s1: [
+    { act: 'brand_northlake_golf', text: 'Cut a 15 second version of the founder video', owner: 'Riley', due: '', sure: true },
+    { act: 'brand_northlake_golf', text: 'Ask for the winter colors photos', owner: '', due: '', sure: true },
+    { act: 'brand_northlake_golf', text: 'Try the gift guide headline on the swing video', owner: 'Casey', due: '', sure: false },
+  ],
+  m_s3: [{ act: 'brand_tallgrass_apparel', text: 'Set up the Google Shopping feed check', owner: 'Jordan', due: '', sure: true }],
+};
+
 /** GET /api/calls/open?id= in the sample world. */
 export function samplePoll(id) {
+  seedPast();
   const c = CALLS.get(id);
   if (!c) throw Object.assign(new Error('No such call.'), { status: 404 });
   return { call: copy(c) };
@@ -70,6 +130,19 @@ export async function sampleWrite(name, body = {}) {
   if (name === 'calls.reopen') {
     if (c) { c.status = 'live'; c.finished_at = null; c.finished_by = null; }
     return { ok: true, id: body.id, status: 'live', sample: true };
+  }
+  if (name === 'meetings.pull') {
+    const kept = PULLS.get(body.id) || [];
+    const items = (PULL_SUGGEST[body.id] || []).filter(x => !kept.includes(x.text)).map(x => ({ ...x }));
+    return { id: body.id, items, kept: kept.length, why: items.length ? '' : kept.length ? 'Every task from this call is already kept.' : 'No task came out of this call.', sample: true };
+  }
+  if (name === 'meetings.keep') {
+    const want = (Array.isArray(body.items) ? body.items : []).slice(0, 5);
+    if (!want.length) throw Object.assign(new Error('Tick at least one task to keep.'), { status: 400 });
+    const kept = PULLS.get(body.id) || [];
+    const made = want.filter(x => x && x.text && !kept.includes(x.text)).map((x, i) => ({ text: x.text, id: 'sa' + (kept.length + i + 1), owner: x.owner || '' }));
+    PULLS.set(body.id, [...kept, ...made.map(x => x.text)]);
+    return { ok: true, made, warnings: [], sample: true };
   }
   if (name === 'calls.parse') return { act: body.act || '', text: String(body.text || ''), owner: '', due: '', parsed: false, sample: true };
   return { ok: true, sample: true };

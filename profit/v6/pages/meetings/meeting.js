@@ -24,13 +24,13 @@ import { localDate, windowFor, DEFAULT_TZ } from '../../window.js';
 import { datesLabel, NONE } from '../../fmt.js';
 import { sourceLogo } from '../../icons.js';
 import { session, brandBySlug } from '../../session.js';
-import { isSample } from '../../data.js';
+import { isSample, settingNow, saveSetting } from '../../data.js';
 import { write, setWriter } from '../../write.js';
 import { bestAds, platformRows } from '../reports/model.js';
 import { openCall, pollCall, tasksFor, boardFor, reportFor } from './reads.js';
 import { sampleWrite } from './sample.js';
 import { steps as stepList, stepAt, slugOf, BOXES, brandPath, topPath, textOp, rowOp, removeOp, boxKey, newRid, applyLocal, mergeRemote,
-  finishPreview, clientBand, dueBy, taskCounts, boardColumns, queueAdd, afterSend, cleanLine } from './model.js';
+  finishPreview, clientBand, dueBy, taskCounts, boardColumns, queueAdd, afterSend, cleanLine, clockState, clockDefault, CLOCK_MINUTES, pager } from './model.js';
 import { CSS } from './styles.js';
 
 const POLL_MS = 4000, TEXT_MS = 600, RETRY_MS = 3000, CLAIM_MS = 2 * 60e3;
@@ -52,6 +52,8 @@ const dayWord = s => { if (!s) return ''; const d = new Date(s + 'T12:00:00Z'); 
 const clock = (iso, tz = DEFAULT_TZ) => { try { return new Date(iso).toLocaleTimeString('en-US', { timeZone: tz, hour: 'numeric', minute: '2-digit' }); } catch { return ''; } };
 const stamp = (iso, tz = DEFAULT_TZ) => { try { return new Date(iso).toLocaleString('en-US', { timeZone: tz, weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }); } catch { return ''; } };
 const firstName = e => { const w = String(e || '').split('@')[0].split(/[._-]/)[0]; return w ? w[0].toUpperCase() + w.slice(1) : 'the team'; };
+/* the phone layout (B4): the same break the styles use */
+const narrow = () => typeof matchMedia === 'function' && matchMedia('(max-width: 767px)').matches;
 const KEEP = id => 'lx6_meet|' + id;
 const kept = id => { try { return JSON.parse(sessionStorage.getItem(KEEP(id)) || 'null'); } catch { return null; } };
 const PARK = id => 'lx6_meet_parked|' + id;
@@ -82,7 +84,8 @@ function controller(root, ctx, kind) {
     parked: [], single: 0, saveSeq: 0, next: null,
   };
   const page = h('div', { class: 'mt' });
-  const headEl = h('div', { class: 'mt-head' }), pillsEl = h('nav', { class: 'mt-pills', 'aria-label': 'Steps' }), stepEl = h('div', { class: 'mt-step' }), footEl = h('div', { class: 'mt-foot' });
+  const headEl = h('div', { class: 'mt-head' }), pillsEl = h('nav', { class: 'mt-pills', 'aria-label': 'Steps' }), stepEl = h('div', { class: 'mt-step' }), footEl = h('div', { class: 'mt-foot mt-pager' });
+  const clockSlot = h('div', { class: 'mt-clock-slot' });
   const saveEl = h('span', { class: 'mt-save', role: 'status', 'aria-live': 'polite' });
   const role = ctx.session && ctx.session.role;
   const finished = () => !!(C.call && C.call.status === 'finished');
@@ -121,10 +124,11 @@ function controller(root, ctx, kind) {
     }
     C.steps = stepList(isClient ? 'client' : 'team', C.brands, C.act);
     C.step = stepAt(C.steps, query().get('step'));
-    swap(page, headEl, pillsEl, stepEl, footEl);
+    swap(page, headEl, pillsEl, clockSlot, stepEl, footEl);
     drawHead(); drawPills(); drawStep(); drawFoot();
     if (C.pending.length) flush();
     C.poll = setInterval(tick, POLL_MS);
+    C.clockTimer = setInterval(() => { if (C.clock) C.clock.paint(); }, 15e3);
     document.addEventListener('visibilitychange', onVis);
     window.addEventListener('lx:query', onQuery);
   };
@@ -132,7 +136,7 @@ function controller(root, ctx, kind) {
     /* typing still in its debounce is sent (or kept in this tab), never dropped */
     if (!C.stopped) fireTimers();
     C.stopped = true;
-    clearInterval(C.poll); clearTimeout(C.retry);
+    clearInterval(C.poll); clearInterval(C.clockTimer); clearTimeout(C.retry);
     if (C.next) C.next.stop();
     document.removeEventListener('visibilitychange', onVis);
     window.removeEventListener('lx:query', onQuery);
@@ -159,11 +163,11 @@ function controller(root, ctx, kind) {
   /* ---------- head, pills, foot ---------- */
   function weekLabel() { const b = brandOf(C.act || (C.brands[0] && C.brands[0].act_id)); const tz = b ? b.tz : DEFAULT_TZ; const t = localDate(tz); const from = lastMonday(t); return datesLabel(from, addDays(from, 6)); }
   function drawHead() {
-    const present = h('button', { type: 'button', class: 'btn secondary sm', 'aria-pressed': String(document.body.classList.contains('mt-present')) }, ic('external'), 'Present');
+    const present = h('button', { type: 'button', class: 'btn secondary sm mt-present-b', 'aria-pressed': String(document.body.classList.contains('mt-present')) }, ic('external'), 'Present');
     present.addEventListener('click', () => { const on = document.body.classList.toggle('mt-present'); present.setAttribute('aria-pressed', String(on)); present.lastChild.textContent = on ? 'End present' : 'Present'; });
     const b = isClient ? C.brands.find(x => x.act_id === C.act) : null;
     swap(headEl, 
-      h('h1', { class: 'mt-title' }, isClient ? 'Client call, ' + (b ? b.name : '') : 'Team meeting'),
+      h('h1', { class: 'mt-title' + (isClient ? '' : ' mt-dup') }, isClient ? 'Client call, ' + (b ? b.name : '') : 'Team meeting'),
       h('span', { class: 'mt-week' }, weekLabel()),
       finishing() ? pill('warn', staleFinish() ? 'Finish cut off' : 'Finishing') : null,
       finished() ? pill('good', 'Finished ' + clock(C.call.finished_at) + (isClient ? '' : ' by ' + firstName(C.call.finished_by))) : null,
@@ -182,9 +186,23 @@ function controller(root, ctx, kind) {
       b.addEventListener('click', () => go(s));
       return b;
     }));
-    /* the pill row scrolls sideways on a narrow screen: keep the current step in view */
+    /* the pill row scrolls sideways on a narrow screen: keep the current step in view (the row only, never the page) */
     const on = pillsEl.querySelector('[aria-current="step"]');
-    if (on && on.scrollIntoView) { try { on.scrollIntoView({ block: 'nearest', inline: 'nearest' }); } catch {} }
+    if (on && pillsEl.isConnected) {
+      try {
+        const pr = pillsEl.getBoundingClientRect(), r = on.getBoundingClientRect(), pad = 16;
+        if (r.left < pr.left + pad) pillsEl.scrollLeft += r.left - pr.left - pad;
+        else if (r.right > pr.right - pad) pillsEl.scrollLeft += r.right - pr.right + pad;
+      } catch {}
+    }
+    drawClock();
+  }
+  /* the clock: hidden on a finished call */
+  function drawClock() {
+    if (finished()) { C.clock = null; swap(clockSlot); return; }
+    if (!C.clock) C.clock = clockBar(C.call, isClient ? 'client' : 'team', C.steps.length);
+    if (C.clock.el.parentNode !== clockSlot) swap(clockSlot, C.clock.el);
+    C.clock.paint();
   }
   function go(s) {
     if (!s || s === C.step) return;
@@ -201,7 +219,9 @@ function controller(root, ctx, kind) {
     const pv = finishPreview(C.state, isClient ? 'client' : 'team', C.brands, C.act);
     const nBrands = C.steps.filter(s => s.kind === 'brand').length;
     const where = C.step && C.step.kind === 'brand' && !isClient ? `${C.step.label}, ${C.steps.filter(s => s.kind === 'brand').indexOf(C.step) + 1} of ${nBrands} brands` : '';
-    swap(footEl, back, h('span', { class: 'muted' }, where), h('span', { class: 'sp' }),
+    /* a phone shows "3 of 9 brands" (or the step's name) between Back and Next */
+    const pg = pager(C.steps, C.step && C.step.id);
+    swap(footEl, back, h('span', { class: 'muted mt-where' }, where), h('span', { class: 'mt-pg', 'aria-hidden': 'true' }, pg.label), h('span', { class: 'sp' }),
       finished() ? null : h('span', { class: 'mt-will' }, pv.nothing ? 'Nothing typed yet' : isClient ? 'Finish files: ' + clientWords(pv.rows.reduce((a, r) => a + r.asks, 0), pv.rows.reduce((a, r) => a + r.tasks, 0)) : 'Finish will make: ' + [pv.rows.reduce((a, r) => a + r.tasks, 0) + (pv.agency ? pv.agency.tasks : 0), pv.rows.reduce((a, r) => a + r.asks, 0)].map((n, k) => n ? n + (k ? (n === 1 ? ' ask' : ' asks') : (n === 1 ? ' task' : ' tasks')) : '').filter(Boolean).concat((n => (n ? [n + ' This week line' + (n === 1 ? '' : 's')] : []))(pv.rows.reduce((a, r) => a + r.client, 0))).join(', ')),
       next);
   }
@@ -480,10 +500,10 @@ function controller(root, ctx, kind) {
         width: phoneWidth() ? 360 : 560, height: 180, lit: -1, phone: false, title: `${title('store_sales')} by day, ${datesLabel(r.p.from, r.p.to)}` });
       return c.el;
     });
+    const changeRows = ch => (changeSplit(ch.rows || []).team || []).filter(r2 => !isClient || (r2.clientWhy && !/pending process|relaunch/i.test(r2.summary || ''))).slice(0, 8);
     const chBlock = later({ title: 'What we changed', source: 'Change log' }, x.changes, ch => {
       if (ch.state === 'error') return errLine('Could not read the change log.', isClient ? null : ch.stateNote);
-      const split = changeSplit(ch.rows || []);
-      const rows = (split.team || []).filter(r2 => !isClient || (r2.clientWhy && !/pending process|relaunch/i.test(r2.summary || ''))).slice(0, 8);
+      const rows = changeRows(ch);
       if (!rows.length) return h('p', { class: 'muted' }, 'No changes in these dates.');
       const tz = x.b.tz;
       const when = iso => { try { return new Date(iso).toLocaleDateString('en-US', { timeZone: tz, weekday: 'short', month: 'short', day: 'numeric' }); } catch { return ''; } };
@@ -506,8 +526,20 @@ function controller(root, ctx, kind) {
         h('ul', null, c.cards.slice(0, 6).map(k => h('li', null, (k.num ? '#' + k.num + ' ' : '') + (k.title || 'Card'),
           h('small', null, isClient ? (c.id === 'review' ? 'Waiting for your OK' : k.due ? 'Due ' + dayWord(k.due) : '') : [k.assignee, k.due ? dayWord(k.due) : ''].filter(Boolean).join(' · '))))))));
     });
-    swap(stepEl, top, platBlock, h('div', { class: 'mt-row' }, dayBlock, chBlock), adsBlock,
-      h('div', { class: 'mt-row' }, ...[tasksBlock, boardBlock].filter(Boolean)), band(s.act));
+    /* on a phone the long blocks fold closed, their count in the summary */
+    const n = (p, f) => p.then(f, () => null);
+    const platRows = r => (r.frozen && r.frozen.spend.breakdown && r.frozen.spend.breakdown.rows || []).filter(z => !z.negative && z.value != null).length;
+    const dueText = t => { if (!t || t.state === 'error') return null; const due = dueBy(t.items, x.today); const late = due.filter(i => i.due < x.today).length; return due.length + (late ? `, ${late} late` : ''); };
+    swap(stepEl, top, fold(platBlock, 'By platform', n(x.rep, r => (r.frozen ? platRows(r) : null))), h('div', { class: 'mt-row' }, dayBlock,
+      fold(chBlock, 'What we changed', n(x.changes, ch => (ch.state === 'error' ? null : changeRows(ch).length)))), adsBlock,
+      h('div', { class: 'mt-row' }, ...[tasksBlock ? fold(tasksBlock, 'Last week\'s tasks', n(x.tasks, dueText)) : null,
+        fold(boardBlock, 'Being made', n(x.board, bd => (bd.state === 'error' ? null : boardColumns(bd.cards).reduce((a, c) => a + c.cards.length, 0))))].filter(Boolean)), band(s.act));
+  }
+  function fold(el, label, countP) {
+    if (!narrow()) return el;
+    const count = h('span', { class: 'mt-fold-n' });
+    if (countP) countP.then(v => { if (v != null && v !== '' && !C.stopped) count.textContent = String(v); });
+    return h('details', { class: 'mt-fold' }, h('summary', null, h('span', { class: 'mt-fold-t' }, label), count, ic('chevron')), el);
   }
 
   function tasksList(t, today, { agency = false } = {}) {
@@ -535,7 +567,10 @@ function controller(root, ctx, kind) {
     const table = h('table', { class: 'mt-sb' },
       h('thead', null, h('tr', null, ...['Brand', 'Strategist', title('store_sales'), 'vs last week', title('ad_spend'), title('store_mer'), title('new_customers'), title('cac'), 'Tasks open', 'Report'].map((t, i) => h('th', { scope: 'col', class: i >= 2 && i <= 8 ? 'n' : null }, t)))),
       h('tbody', null, rows.map(({ b, x }) => {
-        const tr = h('tr', { tabindex: '0' }, h('th', { scope: 'row' }, b.name), h('td', null, b.strat || ''), ...Array.from({ length: 8 }, (_, i) => h('td', { class: i < 7 ? 'n' : null }, '')));
+        /* each cell names itself (data-l): a phone draws the row as two lines with these words in front */
+        const CELLS = [['sales', title('store_sales')], ['vs', ''], ['spend', title('ad_spend')], ['mer', 'MER'], ['nc', 'New'], ['cac', title('cac')], ['tasks', 'Tasks'], ['rep', '']];
+        const tr = h('tr', { tabindex: '0' }, h('th', { scope: 'row', class: 'c-brand' }, b.name), h('td', { class: 'c-strat' }, b.strat || ''),
+          ...CELLS.map(([k, l], i) => h('td', { class: (i < 7 ? 'n ' : '') + 'c-' + k, 'data-l': l || null }, '')));
         const step = C.steps.find(s => s.act === b.act_id);
         tr.addEventListener('click', () => go(step));
         tr.addEventListener('keydown', e => { if (e.key === 'Enter') go(step); });
@@ -601,43 +636,81 @@ function controller(root, ctx, kind) {
       : h('ul', { class: 'mt-fin' }, [...pv.rows.map(r => h('li', null, h('b', null, r.name), h('span', null, isClient ? clientWords(r.asks, r.tasks) : r.text))), pv.agency ? h('li', null, h('b', null, 'Agency'), h('span', null, pv.agency.text)) : null].filter(Boolean));
     swap(stepEl, block({ title: 'Finish', range: 'What Finish will make', source: 'Nothing is posted to Slack', share: false }, list, h('div', { class: 'mt-foot' }, h('span', { class: 'sp' }), btn)));
   }
-  /* a client call never shows tasks, owners or our own warnings (plan 3.4): their asks and what we send, counted */
-  const clientWords = (asks, sends) => [asks ? asks + (asks === 1 ? ' thing' : ' things') + ' we need from you' : '', sends ? sends + (sends === 1 ? ' thing' : ' things') + ' we send you' : ''].filter(Boolean).join(', ') || 'Nothing new';
   function finishedView() {
-    const res = C.call.result || { brands: [], agency: null, warnings: [] };
-    const all = [...(res.brands || []), ...(res.agency ? [res.agency] : [])];
-    const ok = arr => (arr || []).filter(t => !t.error).length;
     const reopen = h('button', { type: 'button', class: 'btn secondary' }, ic('undo'), 'Reopen');
     reopen.addEventListener('click', async () => {
       reopen.disabled = true;
       try { await write('calls.reopen', { id: C.call.id }); C.call = { ...C.call, status: 'live', finished_at: null, finished_by: null }; replayParked(); drawHead(); drawPills(); drawStep(); drawFoot(); }
       catch (e) { reopen.disabled = false; toast(e.message || 'Could not reopen', { tone: 'bad' }); }
     });
-    const line = r => {
-      const act = r.brand_id || '';
-      const b = act ? brandOf(act) : null;
-      const parts = [ok(r.tasks) ? `${ok(r.tasks)} task${ok(r.tasks) === 1 ? '' : 's'}` : '', ok(r.asks) ? `${ok(r.asks)} client ask${ok(r.asks) === 1 ? '' : 's'}` : '', r.report ? (r.report.cleared ? 'This week taken off the weekly draft' : 'This week on the weekly draft') : ''].filter(Boolean);
-      const failedN = (r.tasks || []).filter(t => t.error).length + (r.asks || []).filter(t => t.error).length;
-      return h('li', null, h('b', null, r.name || (b ? b.name : 'Agency')), h('span', null, parts.join(', ') || 'Nothing new'),
-        failedN ? h('span', { class: 'mt-warn' }, `${failedN} not filed`) : null,
-        ok(r.tasks) ? h('a', { href: '../?open=actions&act=' + encodeURIComponent(act || 'all') }, 'Tasks') : null,
-        ok(r.asks) ? h('a', { href: '../?open=requests&act=' + encodeURIComponent(act) }, 'Requests') : null,
-        r.report && b ? h('a', { href: `#/brand/${encodeURIComponent(b.slug)}/reports/weekly` + (r.report.period_start ? '?start=' + r.report.period_start : '') }, 'Weekly report') : null);
-    };
-    if (isClient) {
-      const r = all[0] || {};
-      swap(stepEl, block({ title: 'Finished', range: C.call.finished_at ? stamp(C.call.finished_at) : '', share: false },
-        h('p', null, all.length ? clientWords(ok(r.asks), ok(r.tasks)) + '.' : 'Nothing typed on this call.'),
-        h('div', { class: 'mt-foot' }, h('span', { class: 'sp' }), reopen)));
-      return;
-    }
-    swap(stepEl, block({ title: 'Finished', range: C.call.finished_at ? stamp(C.call.finished_at) + ' by ' + firstName(C.call.finished_by) : '', source: 'Nothing was posted to Slack', share: false },
-      all.length ? h('ul', { class: 'mt-fin' }, all.map(line)) : h('p', { class: 'muted' }, 'Nothing typed on this call.'),
-      ...(res.warnings || []).map(w => h('p', { class: 'mt-warn' }, w)),
-      h('div', { class: 'mt-foot' }, h('span', { class: 'sp' }), reopen)));
+    swap(stepEl, finishedBlock(C.call, { client: isClient, brandOf, actions: [reopen] }));
   }
 
   return C;
+}
+
+/* a client call never shows tasks, owners or our own warnings (plan 3.4): their asks and what we send, counted */
+const clientWords = (asks, sends) => [asks ? asks + (asks === 1 ? ' thing' : ' things') + ' we need from you' : '', sends ? sends + (sends === 1 ? ' thing' : ' things') + ' we send you' : ''].filter(Boolean).join(', ') || 'Nothing new';
+
+/** The Finish result of a finished call, as one block: per brand what was made with links to Tasks, Requests and the
+    weekly report, then the warnings. Drawn by the live meeting's Finish step and, read only, by Past meetings.
+    brandOf(act) -> { name, slug } | null. actions: buttons for the block's foot (the live page's Reopen). */
+export function finishedBlock(call, { client = false, brandOf = () => null, actions = [] } = {}) {
+  const res = (call && call.result) || { brands: [], agency: null, warnings: [] };
+  const all = [...(res.brands || []), ...(res.agency ? [res.agency] : [])];
+  const ok = arr => (arr || []).filter(t => !t.error).length;
+  const foot = actions.length ? h('div', { class: 'mt-foot' }, h('span', { class: 'sp' }), ...actions) : null;
+  const line = r => {
+    const act = r.brand_id || '';
+    const b = act ? brandOf(act) : null;
+    const parts = [ok(r.tasks) ? `${ok(r.tasks)} task${ok(r.tasks) === 1 ? '' : 's'}` : '', ok(r.asks) ? `${ok(r.asks)} client ask${ok(r.asks) === 1 ? '' : 's'}` : '', r.report ? (r.report.cleared ? 'This week taken off the weekly draft' : 'This week on the weekly draft') : ''].filter(Boolean);
+    const failedN = (r.tasks || []).filter(t => t.error).length + (r.asks || []).filter(t => t.error).length;
+    return h('li', null, h('b', null, r.name || (b ? b.name : 'Agency')), h('span', null, parts.join(', ') || 'Nothing new'),
+      failedN ? h('span', { class: 'mt-warn' }, `${failedN} not filed`) : null,
+      ok(r.tasks) ? h('a', { href: '../?open=actions&act=' + encodeURIComponent(act || 'all') }, 'Tasks') : null,
+      ok(r.asks) ? h('a', { href: '../?open=requests&act=' + encodeURIComponent(act) }, 'Requests') : null,
+      r.report && b ? h('a', { href: `#/brand/${encodeURIComponent(b.slug)}/reports/weekly` + (r.report.period_start ? '?start=' + r.report.period_start : '') }, 'Weekly report') : null);
+  };
+  if (client) {
+    const r = all[0] || {};
+    return block({ title: 'Finished', range: call && call.finished_at ? stamp(call.finished_at) : '', share: false },
+      h('p', null, all.length ? clientWords(ok(r.asks), ok(r.tasks)) + '.' : 'Nothing typed on this call.'), foot);
+  }
+  return block({ title: 'Finished', range: call && call.finished_at ? stamp(call.finished_at) + ' by ' + firstName(call.finished_by) : '', source: 'Nothing was posted to Slack', share: false },
+    all.length ? h('ul', { class: 'mt-fin' }, all.map(line)) : h('p', { class: 'muted' }, 'Nothing typed on this call.'),
+    ...(res.warnings || []).map(w => h('p', { class: 'mt-warn' }, w)), foot);
+}
+export { stamp, firstName, dayWord };
+
+/* ---------- the clock (B4) ---------- */
+const CLOCK_KEY = id => 'meet.clock:' + id;
+/** The clock bar under the pills: a 4px track of the planned minutes, elapsed as the fill, a tick at each step's even
+    share, "12 of 60 min". Kept per person in this browser (saveSetting), so a reload keeps it running. -> { el, paint } */
+function clockBar(call, kind, nSteps) {
+  const saved = () => { const v = settingNow(CLOCK_KEY(call.id), null); return v && typeof v === 'object' ? v : { at: null, min: clockDefault(kind) }; };
+  const fill = h('span', { class: 'mt-clock-fill' });
+  const track = h('div', { class: 'mt-clock-track', role: 'progressbar', 'aria-label': 'Meeting time' }, fill);
+  const label = h('span', { class: 'mt-clock-l' });
+  const pick = h('select', { class: 'mt-clock-min', 'aria-label': 'Planned minutes' }, CLOCK_MINUTES.map(m => h('option', { value: String(m) }, m + ' min')));
+  const start = h('button', { type: 'button', class: 'btn ghost sm' });
+  const el = h('div', { class: 'mt-clock' }, track, h('div', { class: 'mt-clock-row' }, label, h('span', { class: 'sp' }), pick, start));
+  const paint = () => {
+    const v = saved();
+    const st = clockState({ at: v.at, min: v.min, steps: nSteps, now: Date.now() });
+    pick.value = String(st.min);
+    fill.style.width = (st.fill * 100).toFixed(2) + '%';
+    el.classList.toggle('over', st.over);
+    track.setAttribute('aria-valuemin', '0'); track.setAttribute('aria-valuemax', String(st.min)); track.setAttribute('aria-valuenow', String(Math.min(st.elapsed, st.min)));
+    track.setAttribute('aria-valuetext', st.label);
+    track.querySelectorAll('.mt-clock-tick').forEach(t => t.remove());
+    for (const x of st.ticks) track.append(h('i', { class: 'mt-clock-tick', style: `left:${(x * 100).toFixed(2)}%`, 'aria-hidden': 'true' }));
+    label.textContent = st.label;
+    start.replaceChildren(ic(st.running ? 'undo' : 'clock'), st.running ? 'Reset' : 'Start');
+  };
+  pick.addEventListener('change', () => { saveSetting(CLOCK_KEY(call.id), { ...saved(), min: +pick.value }); paint(); });
+  start.addEventListener('click', () => { const v = saved(); saveSetting(CLOCK_KEY(call.id), { min: v.min, at: v.at ? null : new Date().toISOString() }); paint(); });
+  paint();
+  return { el, paint };
 }
 
 const addDays = (s, n) => { const d = new Date(s + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
