@@ -17,7 +17,7 @@ import { sampleOpen, samplePoll, sampleTasks, sampleBoard, sampleHistory, sample
 const wait = ms => new Promise(r => setTimeout(r, ms));
 
 /* Past meetings (B4)
-     historyFor()      ah GET /api/calls/history: the last 30 calls (the page keeps the finished ones)
+     historyFor()      ah GET /api/calls/history: the last 30 finished team and client calls
      recordingsFor()   ah GET /api/meetings?open=0: recordings of the last 60 days, read only
    A past call opens with pollCall(id) (GET /api/calls/open?id=), the whole row. */
 /** -> { calls, state, stateNote } */

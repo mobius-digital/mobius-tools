@@ -251,7 +251,7 @@ export function pager(list = [], id) {
 
 /* ---------- Past meetings (B4) ---------- */
 /** One list, newest first: finished calls (GET /api/calls/history) and recordings (GET /api/meetings). The history
-    route answers the last 30 calls of any kind and status, so the finished team and client calls are picked here. A
+    route answers the last 30 finished team and client calls; the page still keeps only finished ones (older workers). A
     recording any call made (its meeting_id, whatever the call's state now) or a live_ row a call screen wrote is the
     call, not a second row. Pure.
     -> [{ type: 'call'|'recording', id, title, date, kind, who, at, open, made, with, duration, status }] */
