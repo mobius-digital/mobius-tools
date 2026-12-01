@@ -29,7 +29,7 @@
  */
 import { metaOf } from './brandids.js';
 import { rulesFor, goalOf, LEAD_CPL } from './brand.js';
-import { storeSwitchMany, markSource, sourceOf, storeTag, SHOP_METRICS } from './storesource.js';
+import { storeSwitchMany, markSource, sourceOf, storeTag, SHOP_METRICS, readShop, webCovered, overlayShopify } from './storesource.js';
 import { memo } from './memo.js';
 import { ALL_MODELS, isLocusModel, attrLabel, touchModel, sideModels, attrModeOf, modelFor, oneBrandAsked } from './attrsource.js';
 import { pathsFrom, topAds, trimRows, pathsWindow, pathsKey, PATHS_CAP_ROWS } from './paths.js';
@@ -980,7 +980,33 @@ async function metaBrand(env, a, w, model, detail) {
   const { results: changes } = await env.DB.prepare(`SELECT substr(event_time,1,10) date, category, summary, actor, object_name FROM activities WHERE act_id IN ${metaOf(1)} AND substr(event_time,1,10) BETWEEN ?2 AND ?3
     AND category IN ('budget','new_campaign','campaign_paused','campaign_relaunched','bid_strategy','new_creative','new_adset','manual') ORDER BY event_time DESC LIMIT 60`).bind(act, w.from, w.to).all().catch(() => ({ results: [] }));
   out.changes = changes || [];
+  /* Meta's own account total by day (daily_insights, synced through the day) beside the ad rows (NUM-2, NUM-11). */
+  const { results: acctDays } = await env.DB.prepare(`SELECT date, SUM(spend) spend, MAX(synced_at) synced_at FROM daily_insights WHERE act_id IN ${metaOf(1)} AND date BETWEEN ?2 AND ?3 GROUP BY date`)
+    .bind(act, w.from, w.to).all().catch(() => ({ results: [] }));
+  out.meta_account = metaAccountCheck(out.series, acctDays || [], w.today ? addDaysISO(w.today, -3) : null);
   return out;
+}
+
+/* NUMBERS AUDIT NUM-2 and NUM-11 (2026-12-01). The ad rows (ad_daily) of the last closed day are pulled by the nightly
+   walk at 03:30 UTC, before the brands' day ends (9:30pm Central), so until the next pull they stop short of what the
+   account spent; Meta's own account total by day (daily_insights) is synced through the day and is right. This puts the
+   two side by side: { spend, days: { date: spend }, synced_at, short_days }, short_days = the days whose ad rows are
+   short of the account total by more than $1 and 0.5%. v6 shows the account total for those days and says the
+   campaign rows are still syncing; synced_at (the last Meta sync of the window, UTC) is the as-of, so a stale read
+   says stale. The engine copy is engine/worker/src/ads/metamath.js metaAccountCheck. */
+const addDaysISO = (d, n) => { const t = new Date(d + 'T12:00:00Z'); t.setUTCDate(t.getUTCDate() + n); return t.toISOString().slice(0, 10); };
+export function metaAccountCheck(series, acctRows, since = null) {
+  if (!acctRows || !acctRows.length) return null;
+  const days = {}; let spend = 0, at = null;
+  for (const r of acctRows) {
+    days[r.date] = num(r.spend); spend += num(r.spend);
+    if (r.synced_at && (!at || String(r.synced_at) > at)) at = String(r.synced_at);
+  }
+  const ad = {};
+  for (const d of series || []) ad[d.date] = num(d.spend);
+  /* only the days the sync still re-pulls (since = 3 days before today): an older day is final (review 2026-12-01) */
+  const short_days = Object.keys(days).filter(d => (!since || d >= since) && days[d] - (ad[d] || 0) > Math.max(1, 0.005 * days[d])).sort();
+  return { spend, days, synced_at: at, short_days };
 }
 
 /* THE AD GOAL ON THE META SCREENS (2026-10-22, Cole: "I changed it to ROAS but nothing changed"). goals.cpa / goals.roas
@@ -1324,9 +1350,51 @@ async function storeBrand(env, ctx, a, w, piv) {
   for (const o of ords || []) { let p = []; try { p = JSON.parse(o.products_json); } catch {} for (const id of p.slice(0, 3)) { const b = pc[id] ||= { id, orders: 0, revenue: 0 }; b.orders++; b.revenue += num(o.total) / Math.max(1, Math.min(3, p.length)); } }
   const top = Object.values(pc).sort((x, y) => y.orders - x.orders).slice(0, 12);
   const titles = await ctx.productTitles(a, top.map(t => t.id)).catch(() => ({}));
-  return { act_id: a.act_id, name: a.name, currency: a.currency, cur, prev, series, prev_series, products: top.map(t => ({ ...t, title: titles[t.id] || `Product ${t.id}` })), product_orders: (ords || []).length,
+  const prices = ctx.productPrices ? await ctx.productPrices(a, top.map(t => t.id)).catch(() => ({})) : {};
+  const gifts = await giftIds(env, a.act_id);
+  /* The online store's own gross, discounts, refunds and shipping beside the whole store's (NUM-7): store sales are the
+     online store (v6), so its breakdown must be too. Grunk's other channels carry full price lines at near 100% off
+     (Nov 26: whole store gross $27,835 against $6,618 on the online store). */
+  /* The window before gets its own (review 2026-12-01): a compare is online store against online store, never against
+     every channel. Today counts with Shopify's own online store figures so far (synced hourly). */
+  if (sourceOf(piv)?.source === 'shopify') {
+    cur.web = await webRoll(env, ctx, a, w.from, w.to).catch(() => null);
+    if (prev && w.pf) prev.web = await webRoll(env, ctx, a, w.pf, w.pt).catch(() => null);
+  }
+  return { act_id: a.act_id, name: a.name, currency: a.currency, cur, prev, series, prev_series,
+    products: top.map(t => { const title = titles[t.id] || `Product ${t.id}`, price = prices[t.id] ?? null;
+      return { ...t, title, price, gift: isGift(t.id, price, gifts) }; }),
+    product_orders: (ords || []).length, product_rows_max: 12,
     /* Where the store numbers came from (storesource.js). What sells first stays Triple Whale's order list. */
     ...storeTag(sourceOf(piv)) };
+}
+
+/* NUM-8 (2026-12-01): a free gift or an add-on in the cart is not what sells. Bonk's top row was the free "Hole Out
+   Divot Tool" (92% of its price discounted), Grunk's the $3.30 "Free Unlimited Return" protection line. Flagged by id
+   in settings productGifts:<brand> (a JSON list), or by a near $0 price (under $5: an add-on, a protection line, a $0
+   gift product). Never by title: a real "Gift Set" or "Sugar Free" product is a product (review 2026-12-01). */
+export const GIFT_PRICE_UNDER = 5;
+export const isGift = (id, price, gifts) => (!!gifts && gifts.has(String(id))) || (price != null && Number.isFinite(+price) && +price < GIFT_PRICE_UNDER);
+async function giftIds(env, act) {
+  const r = await env.DB.prepare(`SELECT value FROM settings WHERE key = ?1`).bind(`productGifts:${act}`).first().catch(() => null);
+  try { const v = JSON.parse(r?.value || '[]'); return new Set((Array.isArray(v) ? v : []).map(String)); } catch { return new Set(); }
+}
+/** Every closed day of [from, to] has its online store split (written after the day ended), and today, when the
+    window holds it, has a split so far (Shopify's online store figures, synced hourly). */
+export function webWindowOk(rows, from, to, today, addDays, tz = 'UTC') {
+  const closedTo = to < today ? to : addDays(today, -1);
+  if (from <= closedTo && !webCovered(rows, from, closedTo, { tz })) return false;
+  if (to >= today && !(rows || []).some(r => r.day === today && r.web_total_sales != null)) return false;
+  return true;
+}
+/** The store roll of [from, to] on the online store's own Shopify figures, or null when a day has no split. */
+async function webRoll(env, ctx, a, from, to) {
+  const shop = await readShop(env, [a], from, to, { web: true });
+  const rows = shop.rows[a.act_id] || [];
+  if (!webWindowOk(rows, from, to, ctx.localDate(a.tz), ctx.addDays, a.tz || 'UTC')) return null;
+  const piv = overlayShopify({}, rows, from, to, { web: true });
+  const r = storeRoll(piv, from, to, ctx.addDays);
+  return { gross: r.gross, discounts: r.discounts, returns: r.returns, shipping: r.shipping, taxes: r.taxes, revenue: r.revenue, orders: r.orders };
 }
 
 /* ---------- Email ---------- */

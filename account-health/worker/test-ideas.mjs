@@ -131,7 +131,9 @@ globalThis.fetch = async (url, init = {}) => {
     const m = u.pathname.split('/').pop();
     const b = bodyOf({ init });
     if (m === 'conversations.replies') return Response.json({ ok: true, messages: threads[`${b.channel}:${b.ts}`] || [] });
-    if (m === 'users.info') return Response.json({ ok: true, user: { profile: { display_name: NAMES[b.user] || 'X' } } });
+    /* A teammate's profile carries the company email: since 2026-10-21 (slackaccess.js whoIs) a tag from someone with no
+       email on the team domain or the access list is turned away before the Strategist. */
+    if (m === 'users.info') return Response.json({ ok: true, user: { profile: { display_name: NAMES[b.user] || 'X', ...(b.user === 'U_AHSAN' ? { email: 'ahsan@go-mobius-digital.com' } : {}) } } });
     if (m === 'chat.postMessage') return Response.json({ ok: true, ts: String(++ts) });
     if (m === 'chat.getPermalink') return Response.json({ ok: true, permalink: 'https://mobius.slack.com/archives/x/p1' });
     return Response.json({ ok: true });

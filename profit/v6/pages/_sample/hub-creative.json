@@ -9,6 +9,7 @@
  "ads": [
   {
    "id": "ad_nl_101",
+   "status": "ACTIVE",
    "name": "BF Bundle | Video A",
    "media_type": "video",
    "campaign": "BFCM 2026",
@@ -53,6 +54,7 @@
   },
   {
    "id": "ad_nl_102",
+   "status": "ACTIVE",
    "name": "BF Bundle | Static",
    "media_type": "image",
    "campaign": "BFCM 2026",
@@ -97,6 +99,7 @@
   },
   {
    "id": "ad_nl_103",
+   "status": "ACTIVE",
    "name": "Driver drop | UGC",
    "media_type": "video",
    "campaign": "BFCM 2026",
@@ -141,6 +144,7 @@
   },
   {
    "id": "ad_nl_111",
+   "status": "ACTIVE",
    "name": "Past buyer | Gift guide",
    "media_type": "image",
    "campaign": "BFCM 2026",
@@ -185,6 +189,7 @@
   },
   {
    "id": "ad_nl_112",
+   "status": "ACTIVE",
    "name": "Past buyer | Video",
    "media_type": "video",
    "campaign": "BFCM 2026",
@@ -229,6 +234,7 @@
   },
   {
    "id": "ad_nl_121",
+   "status": "ACTIVE",
    "name": "Wedge spin | Video",
    "media_type": "video",
    "campaign": "Evergreen | CBO",
@@ -273,6 +279,7 @@
   },
   {
    "id": "ad_nl_122",
+   "status": "ACTIVE",
    "name": "Wedge | Carousel",
    "media_type": "carousel",
    "campaign": "Evergreen | CBO",
@@ -317,6 +324,7 @@
   },
   {
    "id": "ad_nl_131",
+   "status": "ACTIVE",
    "name": "Putter | Static",
    "media_type": "image",
    "campaign": "Evergreen | CBO",
@@ -361,6 +369,7 @@
   },
   {
    "id": "ad_nl_141",
+   "status": "ACTIVE",
    "name": "Giveaway | Video",
    "media_type": "video",
    "campaign": "Giveaway | Leads",

@@ -121,6 +121,15 @@ export function menuFor(view, role, { brand, now } = {}) {
     .map(g => ({ group: g.group, lines: g.lines.filter(l => canSee(l.who, role) && featOn(l)).map(l => shape(l, brand)) }))
     .filter(g => g.lines.length);
 }
+/** The brand areas the rail and the phone tab bar show, for any view. In the agency view they stay, opening the
+    brand opened last (else the first brand), so a brand line like Customers never drops out of the menu.
+    -> { brand, lines } */
+export function areasFor(view, role, { brand, brands = [], last, now } = {}) {
+  const list = Array.isArray(brands) ? brands : [];
+  const b = brand || (last && list.find(x => x.slug === last || x.id === last)) || list[0] || null;
+  const g = menuFor('brand', role, { brand: b, now }).find(x => !x.group);
+  return { brand: b, lines: g ? g.lines : [] };
+}
 /** A line by id, from any menu (the router uses it; who can open it is checked there). */
 export function lineOf(id, brand) {
   for (const l of [SALE_DAY, ...AREAS, ...AGENCY, ...PREVIEW.lines, ...HIDDEN]) if (l.id === id) return shape(l, brand);
