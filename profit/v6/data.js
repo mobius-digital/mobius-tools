@@ -302,6 +302,13 @@ export async function read(path, opts = {}) {
   return (await readRec(path, opts)).data;
 }
 
+/** One GET that is never kept: no memory copy, no sessionStorage, no saved copy, not remembered for read ahead.
+    For a path that carries a one time token (a client invite). opts: { worker, signal } */
+export async function readNoStore(path, opts = {}) {
+  refuse(opts);
+  return netRead(path, (opts && opts.worker) || 'profit', opts && opts.signal);
+}
+
 /** read() with what the screen needs to say how old it is. -> { data, asOf, cached }
     maxAge: older than this, the kept answer still comes back at once and is read again behind (default 30s)
     fresh:  wait for a new answer (a retry, a forced refresh). Sample mode keeps answers in memory only. */

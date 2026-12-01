@@ -72,6 +72,11 @@ await ok('the tighter checks catch the walk-arounds', () => {
 const ALLOWED = {
   'calls.state': { worker: 'ah', method: 'PUT', path: '/api/calls/state' },
   'calls.parse': { worker: 'ah', method: 'POST', path: '/api/calls/parse' },
+  'auth.google': { worker: 'ah', method: 'POST', path: '/api/google-login' },
+  'auth.link': { worker: 'ah', method: 'POST', path: '/api/clients/login-link' },
+  'auth.redeem': { worker: 'ah', method: 'POST', path: '/api/clients/signin' },
+  'auth.code': { worker: 'ah', method: 'POST', path: '/api/clients/code' },
+  'auth.verify': { worker: 'ah', method: 'POST', path: '/api/clients/code/verify' },
   'calls.finish': { worker: 'ah', method: 'POST', path: '/api/calls/finish' },
   'calls.reopen': { worker: 'ah', method: 'POST', path: '/api/calls/reopen' },
   'actions.done': { worker: 'ah', method: 'POST', path: '/api/actions/done' },
@@ -92,6 +97,8 @@ const ALLOWED = {
   'report.skip': { worker: 'ah', method: 'POST', path: '/api/report-skip' },
   'report.link': { worker: 'ah', method: 'POST', path: '/api/report-link' },
   'points.write': { worker: 'ah', method: 'POST', path: '/api/report-read/points' },
+  'notes.send': { worker: 'ah', method: 'POST', path: '/api/notes' },
+  'notes.status': { worker: 'ah', method: 'PUT', path: '/api/notes/status' },
 };
 await ok('WRITES is exactly the reviewed list and frozen', () => {
   assert.deepEqual(JSON.parse(JSON.stringify(WRITES)), ALLOWED);
