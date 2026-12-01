@@ -2,8 +2,8 @@
 // the team, Sale day only on a peak day, Ads tabs per connected platform, the ad account list.
 import assert from 'node:assert/strict';
 import { useFixtures, ok, done, NL, CK, NOW } from './_fixtures.mjs';
-import { menuFor, lineOf, canOpen, checkPeak, peakOn, setPeak, accountsFor, HIDDEN_IDS } from '../menu.js';
-import { session } from '../session.js';
+import { menuFor, lineOf, canOpen, checkPeak, peakOn, setPeak, accountsFor, HIDDEN_IDS, areasFor } from '../menu.js';
+import { session, setSession } from '../session.js';
 import { readFileSync } from 'node:fs';
 import { TOP } from '../menu.js';
 
@@ -120,10 +120,37 @@ await ok('Creators: after Creative for the team and owner only when creatorProgr
   assert.ok(!ids('brand', 'owner', { brand: ck() })[0].lines.includes('creators'));
   assert.ok(!canOpen(lineOf('creators'), 'owner'), 'refused by address when off');
   setFeatures({ creatorProgram: true });
-  assert.deepEqual(ids('brand', 'team', { brand: ck() })[0].lines, ['home', 'ads', 'creative', 'creators', 'store', 'customers', 'plan', 'reports', 'changes']);
+  assert.deepEqual(ids('brand', 'team', { brand: ck() })[0].lines, ['home', 'ads', 'creative', 'creators', 'store', 'email', 'customers', 'plan', 'reports', 'changes']);
   assert.ok(!ids('brand', 'client', { brand: ck() })[0].lines.includes('creators'));
   assert.ok(canOpen(lineOf('creators'), 'team') && !canOpen(lineOf('creators'), 'client'));
   setFeatures({});
+});
+
+await ok('Customers never drops out: the rail areas keep every brand line in the agency view too, for every role', () => {
+  /* the real /api/brands shape: connection objects, and brands with no store or no ads at all */
+  const conn = (kind, id) => ({ id: kind + ':' + id, kind, external_id: id, status: 'connected' });
+  const real = [
+    { id: 'brand_a', slug: 'brand_a', name: 'A', connections: [conn('meta', '1'), conn('google_ads', '2'), conn('triple_whale', 'a.myshopify.com'), conn('klaviyo', 'k')] },
+    { id: 'brand_b', slug: 'brand_b', name: 'B', connections: [conn('ga4', '9')] },
+  ];
+  const before = session();
+  try {
+    setSession({ brands: real });
+    const brands = session().brands;
+    for (const role of ['owner', 'team', 'client']) for (const view of ['brand', 'agency']) for (const b of [...brands, null]) {
+      const a = areasFor(view, role, { brand: view === 'brand' ? b : null, brands, last: b && b.slug });
+      const want = menuFor('brand', role, { brand: b || brands[0] }).find(g => !g.group).lines.map(l => l.id);
+      assert.deepEqual(a.lines.map(l => l.id), want, `${role} ${view} ${b && b.id}`);
+      assert.ok(want.includes('customers'), `${role} ${view} ${b && b.id}: Customers`);
+      assert.ok(a.brand, 'the areas always open a brand');
+    }
+    /* the agency view opens the brand opened last, else the first */
+    assert.equal(areasFor('agency', 'owner', { brands, last: 'brand_b' }).brand.id, 'brand_b');
+    assert.equal(areasFor('agency', 'owner', { brands, last: 'gone' }).brand.id, 'brand_a');
+  } finally { setSession({ brands: before.brands }); }
+  /* the shell draws the rail, the phone tab bar and More from areasFor, never from the agency menu alone */
+  const shell = readFileSync(new URL('../shell.js', import.meta.url), 'utf8');
+  assert.match(shell, /areasFor\(/);
 });
 
 done('menu');
