@@ -72,6 +72,11 @@ await ok('the tighter checks catch the walk-arounds', () => {
 const ALLOWED = {
   'calls.state': { worker: 'ah', method: 'PUT', path: '/api/calls/state' },
   'calls.parse': { worker: 'ah', method: 'POST', path: '/api/calls/parse' },
+  'auth.google': { worker: 'ah', method: 'POST', path: '/api/google-login' },
+  'auth.link': { worker: 'ah', method: 'POST', path: '/api/clients/login-link' },
+  'auth.redeem': { worker: 'ah', method: 'POST', path: '/api/clients/signin' },
+  'auth.code': { worker: 'ah', method: 'POST', path: '/api/clients/code' },
+  'auth.verify': { worker: 'ah', method: 'POST', path: '/api/clients/code/verify' },
   'calls.finish': { worker: 'ah', method: 'POST', path: '/api/calls/finish' },
   'calls.reopen': { worker: 'ah', method: 'POST', path: '/api/calls/reopen' },
   'actions.done': { worker: 'ah', method: 'POST', path: '/api/actions/done' },

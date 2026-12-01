@@ -767,3 +767,27 @@ reports when the asked one is not sent (S3); no "Live now" between an online sto
 read (S4); See as client draws live numbers for a draft, as a real client does (N1); an approve whose send failed
 redraws the page and keeps the server's words in a toast (N4); a stored Slack channel id is never printed as a name
 (N5). Worker side (B-web): S2 and S7 make the link's answer itself client only.
+
+## 2026-12-01: Sign in on v6 (B3, Track B plan)
+
+Built:
+- **The sign in page** (`pages/signin/index.js`, a port of v5 `pages/_signin.js` cut to the MVP): one column, Google's
+  own button in a popup (our own button only while it loads; "Google's button did not load. Try again." when it
+  cannot), "Email me a sign in link" with a "Check your inbox" state and Resend, and the invite page
+  (`?invite=<token>`): "<Name>, make your login", the brands, Google or "Email me a code" and a 6 digit field.
+  Plain error lines in the server's own words. After a sign in the same address reloads with its hash.
+- **`pages/signin/model.js`**: `keepSession` (the five shared keys, exactly as v5), `backAddress`, `clientForward`,
+  `gateFor`, and one function per way in. Five new write names in `write.js`: `auth.google`, `auth.link`,
+  `auth.redeem`, `auth.code`, `auth.verify` (all ah, all public routes). The invite is read with `read()`.
+- **`app.js`**: no token draws the sign in page; `?signin=<token>` redeems and reloads; `?invite=<token>` opens the
+  invite page; a 401 opens the sign in page with "Your sign in ran out. Sign in again to carry on." (not while the
+  sign in page is up); sign out lands on `./`. **The gate stays closed**: a client, or any role not team or owner, is
+  sent on to `../v5/` with the same params and hash and no token, before the session is set.
+- `config.js`: `GOOGLE_CLIENT_ID`, `GOOGLE_SCRIPT`, `SIGNIN_LINK_MIN`.
+
+Cut: the example card, "Start a brand", "Used last time", the welcome sheet, the teammate invite header, the old
+Google hop page.
+
+Checked in the sample world only: `?sample=1&invite=1` and `?sample=1&signin=demo` draw, nothing is sent, 390 wide.
+Not verified live (needs the deployed build): one real team Google sign in on `/profit/v6/`, and one emailed link
+opened end to end (a client lands on v5).

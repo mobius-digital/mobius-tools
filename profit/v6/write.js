@@ -16,6 +16,12 @@ const W = (worker, method, path) => Object.freeze({ worker, method, path });
 export const WRITES = Object.freeze({
   'calls.state': W('ah', 'PUT', '/api/calls/state'),
   'calls.parse': W('ah', 'POST', '/api/calls/parse'),
+  /* sign in (pages/signin): public routes, no session yet */
+  'auth.google': W('ah', 'POST', '/api/google-login'),
+  'auth.link': W('ah', 'POST', '/api/clients/login-link'),
+  'auth.redeem': W('ah', 'POST', '/api/clients/signin'),
+  'auth.code': W('ah', 'POST', '/api/clients/code'),
+  'auth.verify': W('ah', 'POST', '/api/clients/code/verify'),
   'calls.finish': W('ah', 'POST', '/api/calls/finish'),
   'calls.reopen': W('ah', 'POST', '/api/calls/reopen'),
   'actions.done': W('ah', 'POST', '/api/actions/done'),
