@@ -285,7 +285,8 @@ await check('WRITES-8 (Cole 2026-12-01): no client login writes to Meta or Googl
     ['meta.write', 'POST', '/api/meta/write', { ...MW, expect: { status: 'ACTIVE' } }],
     ['meta.undo', 'POST', '/api/meta/undo', { act: 'brand_alpha', write: 'mw_x' }],
     ['launch.create', 'POST', '/api/launch/create', { act: 'brand_alpha', studio_ad: 'x', adset: '1' }],
-    ['launch.create (batch)', 'POST', '/api/launch/batch-create', { act: 'brand_alpha', card_id: 'x', adset: '1', ads: [] }],
+    ['launch prep (uploads a video)', 'POST', '/api/launch/prep', { act: 'brand_alpha', studio_ad: 'x' }],
+    ['launch preview (uploads a video)', 'POST', '/api/launch/preview', { act: 'brand_alpha', studio_ad: 'x', adset: '1' }],
     ['buyer.decision', 'POST', '/api/buyer-list/decision', { act: 'brand_alpha', object: '9001', action: 'cut', decision: 'yes' }],
     ['buyer.decide', 'POST', '/api/buyer-list/decide', { act: 'brand_alpha', id: 'x', decision: 'mine' }],
     ['adtags.apply', 'POST', '/api/adtags/apply', { act: 'brand_alpha', platform: 'meta', ids: ['9001'], dry: false }],
@@ -299,6 +300,14 @@ await check('WRITES-8 (Cole 2026-12-01): no client login writes to Meta or Googl
     assert.equal(r.status, 403, name);
     assert.equal(r.j.error, BG.CLIENT_AD_WRITE_NO, name + ' says the team makes the change');
   }
+  /* dry: true opens only the two routes that honor it; the rest ignore dry and would write, so they stay shut */
+  for (const [name, m, p, body] of writes.filter(([, , p]) => !['/api/meta/write', '/api/google/write'].includes(p))) {
+    const r = await ah(CLIENT, m, p, { ...body, dry: true });
+    assert.equal(r.status, 403, name + ' with dry: true');
+    assert.equal(r.j.error, BG.CLIENT_AD_WRITE_NO, name + ' with dry: true');
+  }
+  /* the batch load routes are not client routes at all */
+  assert.equal((await ah(CLIENT, 'POST', '/api/launch/batch-create', { act: 'brand_alpha', card_id: 'x', adset: '1', ads: [] })).status, 403);
   /* reads, dry runs and approvals still open for the same full access client */
   for (const [m, p, body] of [['GET', '/api/buyer-list?act=brand_alpha'], ['GET', '/api/meta/live?act=brand_alpha'],
     ['POST', '/api/meta/write', { ...MW, dry: true }], ['GET', '/api/activities?act=brand_alpha'],
