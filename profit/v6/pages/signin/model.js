@@ -10,7 +10,7 @@
    the same sign in. A client signs in here and is sent on to v5 (clientForward): v6 is the team's until phase 5.
    Nothing typed here is logged or kept: an email goes into the one request and nowhere else. */
 
-import { LS, V5 } from '../../config.js';
+import { LS, V5, preview } from '../../config.js';
 import { write } from '../../write.js';
 import { readNoStore, isSample, ApiError } from '../../data.js';
 
@@ -60,6 +60,8 @@ export function gateFor(me) {
 /** v5's dropStale: the app's own key can hold an older session than the shared one (a sign in made on another
     tool). When the server refuses it, drop the own key once so the shared one is used. -> true when it dropped one. */
 export function dropStale(ls = store()) {
+  /* See as client (seeas.js): a 401 there is the client session's, never a reason to drop the owner's own key */
+  if (preview()) return false;
   let own, shared;
   try { own = ls.getItem(LS.tok); shared = ls.getItem(LS.shared); } catch { return false; }
   if (!own || !shared || own === shared) return false;
@@ -68,7 +70,7 @@ export function dropStale(ls = store()) {
 }
 
 /** The "your sign in ran out" page shows only when the sign in page is not already up. */
-export const showsRanOut = ({ signinUp }) => !signinUp;
+export const showsRanOut = ({ signinUp }) => !signinUp && !preview();   // See as client ends on a 401 instead (app.js)
 
 /** Read who is signed in, fresh. A 401 with an older own key next to a good shared session drops the own key and
     asks once more on the shared one, in place: no reload, nothing blanked. readMe() -> me; drop() -> true when a key

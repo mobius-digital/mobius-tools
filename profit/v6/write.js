@@ -7,10 +7,14 @@
               reset, so the next read is new (not for calls.state and calls.parse).
      setWriter(fn)       tests and sample pages: swap the door for fn(name, body, spec). In sample mode with no
               writer set, every write answers { ok: true, sample: true } and sends nothing.
+   Two holds before any request (2026-12-01 audit): while the owner sees v6 as a client (config.js preview) nothing is
+   sent at all, since the token is the client's; a view only teammate (session.js viewOnly) sends only its own prefs,
+   bell and sign in, the same list the worker allows it (account-health VIEWER_MAY).
    No other export on purpose: there is no generic post(path). */
 
-import { workers, token } from './config.js';
+import { workers, token, preview } from './config.js';
 import { ApiError, isSample, resetCache } from './data.js';
+import { session, viewOnly } from './session.js';
 
 const W = (worker, method, path) => Object.freeze({ worker, method, path });
 export const WRITES = Object.freeze({
@@ -89,7 +93,15 @@ export const WRITES = Object.freeze({
   /* Tracking > Pixel (own tracking PR 3, profit shoppixel.js): the owner turns visit tracking on or off for one brand's
      store, { act, on }. The worker refuses anyone else (403) and a store without the two pixel scopes (needs_scopes). */
   'pixel.set': W('profit', 'POST', '/api/shopify/pixel'),
+  /* See as client (2026-12-01 audit, ISO-6): the owner asks for one client login's session, { email } -> { token, exp,
+     name, brands }; this tab then reads as that client (config.js preview). The worker refuses anyone but the owner. */
+  'clients.preview': W('ah', 'POST', '/api/clients/preview'),
 });
+
+/* What a view only teammate may still send (account-health worker.js VIEWER_MAY, by name). */
+const VIEWER_NAMES = new Set(['me.prefs', 'me.delivery', 'notices.done', 'auth.google', 'auth.link', 'auth.redeem', 'auth.code', 'auth.verify']);
+const PREVIEW_HOLD = 'See as client only looks. Go back to your own view to change things.';
+const VIEWER_HOLD = 'Your account has view-only access, so this cannot be changed. Ask an admin on your team.';
 
 let WRITER = null;
 /* writes that change no number any read shows: the call's own boxes (read fresh, never from a saved copy) and the
@@ -115,6 +127,8 @@ function pathOf(spec, body) {
 export async function write(name, body = {}) {
   const spec = own(WRITES, name) ? WRITES[name] : null;
   if (!spec) throw new ApiError('Not in v6 yet', 0);
+  if (preview()) throw new ApiError(PREVIEW_HOLD, 403);
+  if (viewOnly(session()) && !VIEWER_NAMES.has(name)) throw new ApiError(VIEWER_HOLD, 403);
   if (WRITER) {
     const j = await WRITER(name, body, spec);
     after(name);

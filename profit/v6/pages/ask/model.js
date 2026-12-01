@@ -9,6 +9,7 @@
 
 import { AI_NAME } from '../../config.js';
 import { lineOf } from '../../menu.js';
+import { can } from '../../session.js';
 
 /* the only two writes this folder sends (tests/ask.mjs scans for any other) */
 export const SENDS = Object.freeze(['ask.send', 'ask.apply']);
@@ -166,11 +167,7 @@ export function errorAnswer(q, message, { now = Date.now() } = {}) {
 
 /** May this person press Apply? Never a client, "See as client" or a read only viewer. */
 export function canApply(session) {
-  const s = session || {};
-  if (s.role === 'client' || s.asClient) return false;
-  const me = s.me || {};
-  if (String(me.role || '').toLowerCase() === 'viewer' || String(me.access || '').toLowerCase() === 'viewer' || me.viewer === true || me.read_only === true) return false;
-  return true;
+  return can(session || {});
 }
 
 /** What an lx:ask event asks for: { text } asks at once, anything else only opens. */

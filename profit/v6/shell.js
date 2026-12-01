@@ -10,7 +10,7 @@
    Phone: row 1 brand, bell, profile; row 2 one chip for range, compare, model and as-of that opens one sheet;
    tab bar Home, Ads, Creative, Store, More. Nothing here writes to a worker. */
 
-import { APP_NAME, APP_WORD, LS6, AI_NAME } from './config.js';
+import { APP_NAME, APP_WORD, AI_NAME, SAMPLE } from './config.js';
 import { icon, sourceLogo } from './icons.js';
 import { swap, h, ic, svgNode, tooltip, tip as tipApi } from './kit.js';
 import { popover, sheet } from './kit/overlay.js';
@@ -48,13 +48,14 @@ export function mount(el, opts = {}) {
   S.top = h('header', { class: 'top' });
   S.viewing = h('div', { class: 'viewing', role: 'status' });
   S.strip = h('div', { class: 'mstrip', hidden: true });
+  S.asBar = h('div', { class: 'as-bar-slot', hidden: true });
   S.headEl = h('div', { class: 'phead' });
   S.body = h('div', { class: 'pbody', id: 'content', tabindex: '-1' });
   S.page = h('main', { class: 'page' }, S.headEl, S.body);
   S.tabbar = h('nav', { class: 'tabbar', 'aria-label': 'Main' });
   const shell = h('div', { class: 'shell' },
     h('a', { class: 'skip', href: '#content', onClick: e => { e.preventDefault(); S.body.focus(); } }, 'Skip to content'),
-    S.rail, h('div', { class: 'main' }, S.top, S.strip, S.viewing, S.page), S.tabbar);
+    S.rail, h('div', { class: 'main' }, S.asBar, S.top, S.strip, S.viewing, S.page), S.tabbar);
   swap(el, shell);
   S.shell = shell;
   drawAll();
@@ -75,13 +76,15 @@ export function mount(el, opts = {}) {
 
 /** update(session): redraw the menu, the bar and the counts after a session change. */
 export function update(session) { if (session) S.session = session; drawAll(); }
-function drawAll() { drawRail(); drawTop(); drawTabbar(); drawViewing(); drawStrip(); }
+function drawAll() { drawRail(); drawTop(); drawTabbar(); drawViewing(); drawStrip(); drawAsBar(); }
 
 /* ---------- brand switcher ---------- */
 function brandButton() {
   const ss = S.session || {};
   const r = parse(S.route);
-  const brands = ss.brands || [];
+  /* See as client: a client preview reads the client's own brand list from the server; the sample flag has every
+     brand loaded, so it offers the brand on screen only, as a one brand client sees it */
+  const brands = ss.asClient && !ss.preview && ss.brand ? [ss.brand] : ss.brands || [];
   const cur = ss.brand || null;
   const name = cur ? cur.name : 'All brands';
   const one = ss.role === 'client' && brands.length < 2;
@@ -117,6 +120,22 @@ function brandButton() {
   return btn;
 }
 
+/* ---------- See as client (seeas.js) ---------- */
+function seeAsItems(ss, close) {
+  const item = (label, ico, fn) => [h('div', { class: 'menu-sep' }), h('button', { type: 'button', class: 'menu-i', onClick: () => { close(); import('./seeas.js').then(fn).catch(() => {}); } }, ic(ico), h('span', null, label))];
+  if (ss.asClient) return item('Back to your own view', 'users', m => m.endAs());
+  if (!ss.realRole || ss.realRole === 'client') return [];
+  /* the worker gives a client login's session to the owner only; the sample world has no server and keeps the flag */
+  if (!SAMPLE && ss.realRole !== 'owner') return [];
+  return item('See as client', 'lock', m => m.openSeeAs(ss.brand || null));
+}
+function drawAsBar() {
+  if (!S.asBar) return;
+  const ss = S.session || {};
+  if (!ss.asClient) { S.asBar.hidden = true; swap(S.asBar); return; }
+  import('./seeas.js').then(m => { const bar = m.asBar(S.session || {}); S.asBar.hidden = !bar; swap(S.asBar, bar); }).catch(() => {});
+}
+
 /* ---------- profile menu (theme toggle, Suggestions mode, preview pages, sign out) ---------- */
 function profileMenu(anchor) {
   const ss = S.session || {};
@@ -137,12 +156,9 @@ function profileMenu(anchor) {
     link('Profile', 'users', hrefOf(r.view, r.brand, 'profile')),
     r.view === 'brand' ? link('Brand settings', 'gear', hrefOf('brand', r.brand, 'settings')) : null,
     ...(previewLines(r, ss).length ? [h('div', { class: 'menu-sep' }), h('div', { class: 'menu-h' }, 'Preview'), ...previewLines(r, ss).map(l => link(l.id === 'design' ? 'Design sheet' : l.label, l.icon, '#/' + l.id + (r.brand && r.brand !== 'all' ? '/' + r.brand : '')))] : []),
-    /* the team previews what a client sees (this tab only); the switch back sits in the same place */
-    ...(ss.realRole && ss.realRole !== 'client' ? [h('div', { class: 'menu-sep' }), h('button', { type: 'button', class: 'menu-i', onClick: () => {
-      pop && pop.close(false);
-      try { if (ss.asClient) sessionStorage.removeItem(LS6.asClient); else sessionStorage.setItem(LS6.asClient, '1'); } catch {}
-      location.reload();
-    } }, ic(ss.asClient ? 'users' : 'lock'), h('span', null, ss.asClient ? 'Back to team view' : 'See as client'))] : []),
+    /* See as client (seeas.js): real mode = the owner opens one client login of the brand on screen, so the server's
+       client rules apply; sample mode = the flag. The way back sits in the same place and on the bar over the page. */
+    ...seeAsItems(ss, () => pop && pop.close(false)),
     h('div', { class: 'menu-sep' }),
     h('button', { type: 'button', class: 'menu-i', onClick: () => { pop && pop.close(false); S.onSignOut && S.onSignOut(); } }, ic('signout'), h('span', null, 'Sign out')));
   pop = popover(anchor, body, { label: 'Profile and theme', placement: innerWidth < 768 ? 'bottom-end' : 'top-start', sheetOnPhone: true, onClose: () => { pop = null; anchor.setAttribute('aria-expanded', 'false'); } });

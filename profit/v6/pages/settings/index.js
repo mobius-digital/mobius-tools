@@ -21,7 +21,7 @@ import { isSample } from '../../data.js';
 import { setWriter } from '../../write.js';
 import { DEFAULT_TZ } from '../../window.js';
 import { APP_NAME } from '../../config.js';
-import { SECTIONS, sectionOf, GOAL_METRICS, NAMES, PLATFORM_KEYS, goalSheet, goalChanges, changeLines, badChanges, valueText, isSet, handsOffState, costSources, lineText, HOW, howOf,
+import { sectionsFor, sectionFor, GOAL_METRICS, NAMES, PLATFORM_KEYS, goalSheet, goalChanges, changeLines, badChanges, valueText, isSet, handsOffState, costSources, lineText, HOW, howOf,
   amountOk, errText, goneError, connectionRows, STORE_MODES, storeView, ATTR_MODES, attrView, attrVisible, perms, MAX_LINES } from './model.js';
 import { brandsRead, accountsRead, rulesRead, expensesRead, connectionsRead, storeRead, attrRead, saveGoals, saveHandsOff, saveExpenses, saveStore, saveAttr } from './reads.js';
 import { sampleWrite } from './sample.js';
@@ -54,8 +54,10 @@ export default {
     const P = perms(session());
     const page = h('div', { class: 'st6' });
     const body = h('div', { class: 'st6-body' });
-    let cur = sectionOf(query().get('s'));
-    const bar = tabs(SECTIONS.map(s => ({ id: s.id, label: s.label })), cur, id => { cur = id; setParam('s', id); draw(); }, { label: 'Settings sections', controls: 'st6-panel' });
+    /* a client and See as client get Goals and Costs only: Connections, Store source and Hands off are the agency's */
+    const list = sectionsFor(session());
+    let cur = sectionFor(query().get('s'), session());
+    const bar = tabs(list.map(s => ({ id: s.id, label: s.label })), cur, id => { cur = id; setParam('s', id); draw(); }, { label: 'Settings sections', controls: 'st6-panel' });
     body.id = 'st6-panel';
     page.append(...[bar, P.save ? null : h('p', { class: 'st6-ro' }, ic('lock'), 'Read only. The team changes these settings.'), body].filter(Boolean));
     root.append(page);

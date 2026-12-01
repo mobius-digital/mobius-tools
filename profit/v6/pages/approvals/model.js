@@ -10,6 +10,7 @@
    with no client channel can only post in its team channel; a held draft asks twice. */
 
 import { BUILT } from '../../router.js';
+import { can } from '../../session.js';
 
 export const EMPTY_TEXT = 'Nothing waiting to send';
 export const EMPTY_NOTE = 'Every daily update and report is sent or marked Do not send.';
@@ -23,11 +24,7 @@ export const canOpen = s => !!s && !s.asClient && (s.role === 'owner' || s.role 
 /** The one role check for Send, Edit and Do not send (v5 production/_act.js canWrite): no client, no "See as
     client", no read only viewer. */
 export function canAct(s) {
-  if (!canOpen(s)) return false;
-  const me = s.me || {};
-  if (String(me.role || '').toLowerCase() === 'viewer') return false;
-  if (String(me.access || '').toLowerCase() === 'viewer' || me.viewer === true || me.read_only === true) return false;
-  return true;
+  return canOpen(s) && can(s);
 }
 
 /* ---------- dates ---------- */

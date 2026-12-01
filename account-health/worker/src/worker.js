@@ -10431,8 +10431,11 @@ Fields: ${fields}. Rules: when the person gives a range or says "compare", make 
          must say so: they refuse role 'client' outside the client allowlist. */
       const cs = clientScope(request);
       if (cs) { await touchClient(env, cs.email, 'seen').catch(() => {}); return json({ email: cs.email, exp: sess?.exp || null, master: false, role: 'client', client: await meClient(env, cs.email) }); }
-      /* No name on the sign-in: only the admin key is the owner (master). */
-      return json({ email: sess?.email || null, exp: sess?.exp || null, master: adminKey, role: isOwner ? 'owner' : 'team' });
+      /* No name on the sign-in: only the admin key is the owner (master). access: 'viewer' = a view only teammate
+         (roleFor, settings.userRoles); every write but its own prefs is refused for it above, so v6 draws no team
+         button for it (2026-12-01 audit, ISO-2). The owner is never a viewer. */
+      const viewer = !isOwner && !!sess?.email && (await roleFor(env, sess.email)) === 'viewer';
+      return json({ email: sess?.email || null, exp: sess?.exp || null, master: adminKey, role: isOwner ? 'owner' : 'team', ...(viewer ? { access: 'viewer' } : {}) });
     }
 
     try {

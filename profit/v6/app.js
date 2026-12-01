@@ -7,7 +7,7 @@
    Sample mode (?sample=1, &as=team, &as=client): fixtures only, no network call at all. ?sample=1&invite=1 draws the
    invite page and ?sample=1&signin=demo the plain sign in page; nothing is sent from either. */
 
-import { APP_NAME, SAMPLE, SAMPLE_ROLE, QS, LS, LS6, token } from './config.js';
+import { APP_NAME, SAMPLE, SAMPLE_ROLE, QS, LS, LS6, token, preview } from './config.js';
 import { read, fixture, setUser, wipeSaved, resetCache } from './data.js';
 import { setSession, session, onSession } from './session.js';
 import { menuFor, checkPeak, setFeatures } from './menu.js';
@@ -90,7 +90,8 @@ async function boot() {
     settings = s;
   } else {
     if (!token()) return showSignin();
-    setUser(get(LS.email) || 't:' + token().slice(-16));
+    /* See as client (seeas.js): this tab reads as the chosen client login, so its saved copies are that login's */
+    setUser((preview() || {}).email || get(LS.email) || 't:' + token().slice(-16));
     /* a client is known before /api/me answers: say so at once */
     if (get(LS.role) === 'client') return gate();
     /* read fresh: a kept copy of /api/me must never let the shell draw over a sign in that ran out. While it is
@@ -102,20 +103,24 @@ async function boot() {
       me = await readMeOnce(readMe);
     } catch (e) {
       signinUp = false;
+      /* a client preview the server no longer takes: drop it and boot again on the owner's own session, in place */
+      if (e && e.status === 401 && preview()) { try { sessionStorage.removeItem(LS6.preview); sessionStorage.removeItem(LS6.asClient); } catch {} if (!preview()) return boot(); }
       if (e && e.status === 401) return showSignin(RAN_OUT);
       return note(`Could not reach ${APP_NAME}`, (e && e.message) || 'Check the connection and try again.', { href: location.href, label: 'Try again' });
     }
     signinUp = false;
     builtOn = token();
     if (signinShown) return;
-    if (gateFor(me) !== 'in') return gate();
+    /* the owner's See as client is a client login on purpose: it stays here (seeas.js), every other client goes on */
+    if (preview() && me && me.role === 'client') { /* seen as a client by the owner, in this tab */ } else if (gateFor(me) !== 'in') return gate();
     const [b, s] = await Promise.all([read('/api/brands', { worker: 'ah' }).catch(() => ({ brands: [] })), read('/api/settings', { worker: 'ah' }).catch(() => ({}))]);
     brands = (b.brands || []).filter(x => !x.status || x.status === 'active');
     settings = s || {};
   }
   let asClient = false;
   try { asClient = sessionStorage.getItem(LS6.asClient) === '1'; } catch {}
-  setSession({ me, brands, asClient, counts: (me && me.counts) || {}, features: settings.features || {} });
+  const pv = SAMPLE ? null : preview();
+  setSession({ me, brands, asClient, preview: pv ? { email: pv.email, name: pv.name || ((me && me.client) || {}).name || '' } : null, counts: (me && me.counts) || {}, features: settings.features || {} });
   setFeatures(settings.features || {});
 
   let shell = null;
@@ -156,7 +161,7 @@ function gate() {
 async function signOut() {
   try { (await import('./pages/ask/panel.js')).dropThreads(); } catch {}
   await wipeSaved();
-  try { [LS.tok, LS.shared, LS.sharedExp, LS.email, LS.role].forEach(k => localStorage.removeItem(k)); sessionStorage.removeItem(LS6.asClient); } catch {}
+  try { [LS.tok, LS.shared, LS.sharedExp, LS.email, LS.role].forEach(k => localStorage.removeItem(k)); sessionStorage.removeItem(LS6.asClient); sessionStorage.removeItem(LS6.preview); } catch {}
   location.href = './';                                // v6's own sign in page
 }
 
@@ -164,11 +169,15 @@ async function signOut() {
    Only a 401 on /api/me puts the sign in page up (every 401 that lands meanwhile shares the one check). */
 const checkAuth = authCheck({ readMe, onSignedOut: () => { if (!signinShown) { app.replaceChildren(); showSignin(RAN_OUT); } } });
 window.addEventListener('lx:unauthorized', () => { if (!SAMPLE && showsRanOut({ signinUp })) checkAuth(); });
+/* a 401 while the owner sees as a client: the client session ended, so the preview ends and the owner's view opens
+   (showsRanOut is false during a preview, so the check above leaves it to this) */
+window.addEventListener('lx:unauthorized', () => { if (!SAMPLE && preview()) { try { sessionStorage.removeItem(LS6.preview); sessionStorage.removeItem(LS6.asClient); } catch {} location.reload(); } });
 
 /* The session keys changed in another tab (a refreshed key, a sign out, another person): swap in place, no reload. */
 let keysTimer = null;
 window.addEventListener('storage', e => {
-  if (SAMPLE || !(e.key === LS.tok || e.key === LS.shared || e.key === null)) return;
+  /* a client preview tab keeps its own session (sessionStorage): the owner's keys moving elsewhere do not touch it */
+  if (SAMPLE || preview() || !(e.key === LS.tok || e.key === LS.shared || e.key === null)) return;
   clearTimeout(keysTimer);
   keysTimer = setTimeout(() => keysChanged().catch(() => {}), 300);   // a sign in writes several keys at once
 });

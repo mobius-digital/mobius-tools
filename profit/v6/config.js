@@ -38,6 +38,7 @@ export const LS6 = {
   last: 'lx6_last',            // the last route
   engine: 'lx6_engine',        // 'new' (default) or 'old' for this browser
   asClient: 'lx6_as_client',   // "See as client" (sessionStorage)
+  preview: 'lx6_preview',      // "See as client" in real mode: a chosen client login's session (sessionStorage, this tab)
   db: 'lx6',                   // IndexedDB name
   channel: 'lx6',              // BroadcastChannel name
 };
@@ -71,8 +72,23 @@ export function workers() {
   };
 }
 
-/** The stored session token, or '' when nobody is signed in. */
+/** "See as client" in real mode (2026-12-01 audit, ISO-6): the owner asked POST /api/clients/preview for one client
+    login and this tab reads and writes as that client, so the server's client rules apply exactly. Kept in
+    sessionStorage (this tab only, gone when it closes), never in the shared keys. -> { token, email, name, exp } or
+    null. Never in sample mode. */
+export function preview() {
+  if (typeof sessionStorage === 'undefined' || QS_SAMPLE()) return null;
+  let p = null;
+  try { p = JSON.parse(sessionStorage.getItem(LS6.preview) || 'null'); } catch { return null; }
+  if (!p || typeof p.token !== 'string' || !p.token || (p.exp && +p.exp < Date.now() + 60e3)) return null;
+  return { token: p.token, email: String(p.email || ''), name: p.name ? String(p.name) : '', exp: +p.exp || 0 };
+}
+const QS_SAMPLE = () => { try { return typeof location !== 'undefined' && new URLSearchParams(location.search).get('sample') === '1'; } catch { return false; } };
+
+/** The stored session token, or '' when nobody is signed in. A client preview (above) wins in its own tab. */
 export function token() {
+  const pv = preview();
+  if (pv) return pv.token;
   const own = get(LS.tok);
   if (own) return own;
   const t = get(LS.shared);

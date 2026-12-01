@@ -7,6 +7,8 @@
      briefLines(html)            the brief's own html read as plain lines (never drawn as html)
      createLoad({ ... })         the Load sheet's state: picks, the body, Check then Load (a changed body resets) */
 
+import { can } from '../../session.js';
+
 export const COLS = Object.freeze([
   { id: 'brief', label: 'Brief', has: ['brief'] },
   { id: 'making', label: 'Making', has: ['making'] },
@@ -67,11 +69,7 @@ export const daysBetween = (a, b) => (a && b ? Math.round((at(b) - at(a)) / 864e
 
 /** True when this person may change things here. Clients, See as client and read only viewers get no write button. */
 export function canWrite(s) {
-  if (!s || s.asClient) return false;
-  if (s.role !== 'owner' && s.role !== 'team') return false;
-  const me = s.me || {};
-  if (String(me.role || '').toLowerCase() === 'viewer' || String(me.access || '').toLowerCase() === 'viewer' || me.viewer === true || me.read_only === true) return false;
-  return true;
+  return can(s);
 }
 
 const STAGE = { brief: 'Idea', making: 'Making', review: 'Making', ready: 'Ready', scheduled: 'Ready', live: 'Live' };

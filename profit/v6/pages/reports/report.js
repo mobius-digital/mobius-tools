@@ -39,6 +39,7 @@ import { sourceLogo } from '../../icons.js';
 import { isSample } from '../../data.js';
 import { fmtValue, datesLabel, relativeTime, NONE } from '../../fmt.js';
 import { refresh, currentRoute } from '../../router.js';
+import { can } from '../../session.js';
 import { periodFor, stepPeriod, latestPeriod, periodName, nextName, startFromQuery, withStart, platformRows, spendUnread, isPlatformChange, addsUpLine, reportRowFor, reportState, bestAds, addDays, plainNote,
   fromFrozen, FROZEN_MODEL, liveMoved, everyDayRead, onPeriodDays, weekBuckets, paceMonth, tileMissing, goalName, splitDates, mergeChanges } from './model.js';
 import { reportList, reportFrozen, adsWithState, reportLayouts } from './reads.js';
@@ -85,7 +86,7 @@ const stamp = (iso, tz) => { try { const p = Object.fromEntries(new Intl.DateTim
 /* the sample world can show the client's view (?as=client in the address) to prove what a client never sees */
 /* a client login, the team's "See as client" (profile menu), or ?as=client in the sample world */
 const asClient = () => clientView() || (isSample() && /(^|&)as=client(&|$)/.test(query()));
-const canEdit = ctx => { if (asClient()) return false; const r = ctx.session && ctx.session.role; return r === 'owner' || r === 'team'; };
+const canEdit = ctx => !asClient() && can(ctx.session);
 /* a goal's name in the one number rule (ratios two decimals) */
 const gName = g => goalName(g, (x, f) => numText(x, f));
 /* the change log for a window, paged by halves while an answer fills its limit (the route returns the newest 2000

@@ -13,7 +13,7 @@
      costSources(sources)           "Where each cost comes from", from GET /api/expenses sources */
 
 import { numText } from '../../kit/number.js';
-import { HANDS_OFF_DEFAULT } from '../../session.js';
+import { HANDS_OFF_DEFAULT, can } from '../../session.js';
 import { APP_NAME, OWN_ATTR_MODE } from '../../config.js';
 
 export const SECTIONS = Object.freeze([
@@ -279,9 +279,15 @@ export function attrView(a) {
 export const attrVisible = P => !!(P && P.save);
 
 /* ---------- who may save what ---------- */
-/** session -> { save, owner }. A client and See as client save nothing; only the owner gets the store source and hands off. */
+/** session -> { save, owner }. A client, See as client and a view only teammate save nothing (session.js can); only
+    the owner gets the store source and hands off. */
 export function perms(s) {
-  const role = s && s.role;
-  if (!s || role === 'client' || s.asClient) return { save: false, owner: false };
-  return { save: true, owner: role === 'owner' };
+  return { save: can(s), owner: can(s, 'owner') };
 }
+/* The sections a client and See as client get (2026-12-01 audit, ISO-4): Connections, Store source and Hands off are
+   the agency's (their reads are team only, so they would only fail). */
+const CLIENT_SECTIONS = Object.freeze(['goals', 'costs']);
+/** The sections this person sees, in order. */
+export const sectionsFor = s => (s && (s.role === 'client' || s.asClient) ? SECTIONS.filter(x => CLIENT_SECTIONS.includes(x.id)) : SECTIONS);
+/** The section to open: the asked one when this person has it, else the first. */
+export const sectionFor = (id, s) => { const list = sectionsFor(s); return list.some(x => x.id === id) ? id : list[0].id; };

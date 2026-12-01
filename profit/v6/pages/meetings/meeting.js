@@ -23,7 +23,7 @@ import { goalFor } from '../../goals.js';
 import { localDate, windowFor, DEFAULT_TZ } from '../../window.js';
 import { datesLabel, NONE } from '../../fmt.js';
 import { sourceLogo } from '../../icons.js';
-import { session, brandBySlug } from '../../session.js';
+import { session, brandBySlug, can } from '../../session.js';
 import { isSample, settingNow, saveSetting } from '../../data.js';
 import { write, setWriter } from '../../write.js';
 import { bestAds, platformRows } from '../reports/model.js';
@@ -98,6 +98,8 @@ function controller(root, ctx, kind) {
   C.start = async () => {
     ctx.setHead({ title: isClient ? 'Client call' : 'Team meeting' });
     if (role === 'client') { root.append(empty({ title: 'The team\'s page', text: 'Meetings are run by the team.', icon: 'lock' })); return; }
+    /* a view only teammate: every box and button here writes (calls.state on each keystroke), so it gets the note */
+    if (!can(ctx.session)) { root.append(empty({ title: 'View only', text: 'Your login can look, not change things, and a meeting is all changes. Ask an admin on your team.', icon: 'lock' })); return; }
     if (isSample()) setWriter(sampleWrite);
     root.append(page);
     page.append(skeleton('tile', 4));

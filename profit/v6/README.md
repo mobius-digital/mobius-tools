@@ -25,6 +25,9 @@ python -m http.server 8768 --bind 127.0.0.1
 - Design sheet flags (kept in the address when you switch): `&theme=dark`, `&w=390`, `&motion=reduced`
 - Real mode reads the session v5 stored (same origin, the shared session keys). Only the owner opens v6; anyone
   else gets a short note with a link to v5.
+- See as client (profile menu, owner only in real mode, `seeas.js`): pick a client login of the brand on screen; this
+  tab then reads as that login (`POST /api/clients/preview`, kept in sessionStorage), so the server's client rules
+  apply, and `write.js` sends nothing. The bar over every page goes back. The sample world keeps the plain flag.
 
 ## Tests
 
@@ -64,6 +67,7 @@ for f in tests/[a-z]*.mjs; do node "$f"; done
 | `library.mjs` | Creative > Library: the count row, the filters as the exact server query, `inspo.save` and `inspo.note` bodies, a 200 answer with `{ error }` throws the server's words, a fresh read after a save, `already` adds no second tile, no Add and no note edit for a client or See as client, the 400 and 200 cap lines, a reference with no picture shows its site and title, every write a name on the list, no `innerHTML` |
 | `production.mjs` | Creative > Production: a Ready card loads into Meta through prep, preview and create and lands in Live only on the worker's answer; a partial load stays in Ready; a 200 answer with `{ error }` throws the server's words; Load waits for a Check of the same body, 12 ads at most, a held ad cannot be ticked; counts read the server's `late` and `needs_client`; no write and no owner names on the client side; every write is a name on the list |
 | `whatworks.mjs` | Creative > What works: goal state per ad (Meeting, Under, Too early under 3 days or under 2x goal spent; lead ads none) and the three spend shares adding to 100%; fading is CTR down 20%+ with frequency up, under 14 days of rows never fading; group rows add to 1, Untagged last, under 30 sales small sample; tiles show a dash with no ads and a failed read is an error; the model goes to the read (one request shared with `metrics.ads`), the platform model relabels the source line; at most 12 `ad-days` reads, one id each, 3 at a time; no `load`, no write import, no `innerHTML` |
+| `roles.mjs` | the one rights check `session.js can()`: a view only teammate (`/api/me` access `viewer`), a client, See as client and a client preview press nothing, the owner only for `'owner'`; every page check (Ads, Approvals, Ask, Production, Creators, Brand settings) agrees with it; Brand settings gives a client Goals and Costs only; See as client in real mode is the owner's `clients.preview`, the flag only in the sample world; a refused address leaves the bar |
 | `signin.mjs` | sign in on v6 (`pages/signin`): the session stored as v5 stores it, the address without one time tokens, one named write per button with the exact body, sample mode sends nothing, a client is sent on to v5 before the session is set, a refused link prints the server's words |
 
 ## The rules
@@ -123,7 +127,8 @@ Pages print what these return; they never work a number out.
   `modelsFor(brand)`, `modelLabel(id, platform)`, `modelLogo(id, platform)`, `modelsOn(platform)`.
 - `window.js`: `windowFor(brand, choice, now)`, `compareWindow(win, kind)` (tagged `kind`; a year window prints its
   year), `choice()`, `setChoice()`, `localDate()`, `addDays()`.
-- `session.js`: `session()`, `setSession()`, `onSession()`, `brandOf()` (normalizes the real `/api/brands` record:
+- `session.js`: `session()`, `setSession()`, `onSession()`, `can(session, 'write' | 'owner')` (THE check before any button
+  that writes), `viewOnly()`, `brandOf()` (normalizes the real `/api/brands` record:
   connection objects to source ids, `google_ads` to google, disconnected rows dropped).
 - `data.js`: `read(path, { worker })` (GET only), `cached()`, `fixture()`, `fixtureFor()`, `shapeSample()`,
   `settingNow()`, `saveSetting()`. `reads.js load()` fires `lx:fresh` when a saved copy was drawn and a newer answer

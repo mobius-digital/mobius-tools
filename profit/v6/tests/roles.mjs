@@ -1,0 +1,97 @@
+// node tests/roles.mjs (from profit/v6). The one rights check (session.js can, 2026-12-01 audit ISO-2) and what each
+// person gets: a view only teammate (/api/me access: 'viewer') presses nothing; a client, See as client and a client
+// preview neither; the owner only for 'owner'. Every page's own check is can() now, so the five copies agree.
+// Brand settings: a client and See as client get Goals and Costs only (ISO-4). See as client in real mode is the
+// owner's, through clients.preview (ISO-6); the sample world keeps the flag and never asks for a design or gallery page
+// as a client (ISO-13).
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { ok, done } from './_fixtures.mjs';
+import { can, viewOnly, setSession, session } from '../session.js';
+import { canWrite as adsWrite } from '../pages/ads/act-model.js';
+import { canAct, canOpen } from '../pages/approvals/model.js';
+import { canApply } from '../pages/ask/model.js';
+import { canWrite as creativeWrite } from '../pages/creative/model.js';
+import { canWrite as creatorsWrite } from '../pages/creators/model.js';
+import { perms, sectionsFor, sectionFor } from '../pages/settings/model.js';
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const src = f => fs.readFileSync(path.join(ROOT, f), 'utf8');
+
+const OWNER = { role: 'owner', me: { email: 'sam@example.com', role: 'owner' } };
+const TEAM = { role: 'team', me: { email: 'avery@example.com', role: 'team' } };
+const VIEWER = { role: 'team', me: { email: 'riley@example.com', role: 'team', access: 'viewer' } };
+const CLIENT = { role: 'client', me: { email: 'dana@example.com', role: 'client' } };
+const AS_CLIENT = { role: 'client', realRole: 'owner', asClient: true, me: OWNER.me };
+const PREVIEW = { role: 'client', realRole: 'client', asClient: true, preview: { email: 'dana@example.com', name: 'Dana' }, me: CLIENT.me };
+
+await ok('can(): the team and the owner write; a viewer, a client, See as client and a client preview do not', () => {
+  assert.equal(can(OWNER), true); assert.equal(can(TEAM), true);
+  for (const s of [VIEWER, CLIENT, AS_CLIENT, PREVIEW, null, {}]) assert.equal(can(s), false, JSON.stringify(s));
+  assert.equal(can(OWNER, 'owner'), true); assert.equal(can(TEAM, 'owner'), false); assert.equal(can(VIEWER, 'owner'), false);
+  /* the older spellings of view only still count */
+  for (const me of [{ role: 'viewer' }, { viewer: true }, { read_only: true }, { access: 'Viewer' }]) assert.equal(viewOnly({ me }), true);
+  assert.equal(viewOnly(TEAM), false);
+});
+
+await ok('every page check is can(): Ads, Approvals, Ask, Production, Creators, Brand settings agree on each person', () => {
+  for (const s of [OWNER, TEAM, VIEWER, CLIENT, AS_CLIENT, PREVIEW]) {
+    const want = can(s);
+    assert.equal(adsWrite(s), want, 'ads ' + JSON.stringify(s.me));
+    assert.equal(canAct(s), want && canOpen(s), 'approvals');
+    assert.equal(canApply(s), want, 'ask');
+    assert.equal(creativeWrite(s), want, 'production');
+    assert.equal(creatorsWrite(s), want, 'creators');
+    assert.equal(perms(s).save, want, 'settings');
+  }
+  assert.equal(adsWrite(TEAM, { handsOff: true }), false, 'a hands off brand still has no Yes');
+  /* no page keeps its own copy of the viewer rule any more */
+  for (const f of ['pages/ads/act-model.js', 'pages/approvals/model.js', 'pages/ask/model.js', 'pages/creative/model.js', 'pages/settings/model.js']) {
+    assert.ok(!/me\.access/.test(src(f)), f + ' reads me.access itself');
+  }
+});
+
+await ok('a view only teammate: no meeting boxes, no Pull tasks, no note button, no My day writes, no report panel', () => {
+  assert.match(src('pages/meetings/meeting.js'), /if \(!can\(ctx\.session\)\)/);
+  assert.match(src('pages/meetings/past.js'), /can\(ctx\.session\) \? h\('button'/);
+  assert.match(src('pages/notes/sheet.js'), /if \(viewOnly\(session\(\)\)\) return;/);
+  assert.match(src('pages/my-day/index.js'), /writes: team && can\(session\(\)\)/);
+  assert.match(src('pages/reports/report.js'), /const canEdit = ctx => !asClient\(\) && can\(ctx\.session\);/);
+});
+
+await ok('Brand settings: a client and See as client get Goals and Costs only; the team every section', () => {
+  const ids = s => sectionsFor(s).map(x => x.id);
+  assert.deepEqual(ids(CLIENT), ['goals', 'costs']);
+  assert.deepEqual(ids(AS_CLIENT), ['goals', 'costs']);
+  assert.deepEqual(ids(PREVIEW), ['goals', 'costs']);
+  for (const s of [OWNER, TEAM, VIEWER]) assert.ok(['connections', 'store', 'handsoff'].every(id => ids(s).includes(id)));
+  assert.equal(sectionFor('connections', CLIENT), 'goals', 'an address naming an agency section opens Goals');
+  assert.equal(sectionFor('costs', CLIENT), 'costs');
+  assert.equal(sectionFor('handsoff', OWNER), 'handsoff');
+});
+
+await ok('See as client: real mode is the owner\'s clients.preview, sample mode the flag; the session marks a preview as a client view', () => {
+  const was = session();
+  const s = setSession({ me: CLIENT.me, preview: { email: 'dana@example.com', name: 'Dana' } });
+  assert.equal(s.asClient, true); assert.equal(s.role, 'client'); assert.equal(can(s), false);
+  setSession({ preview: null, asClient: false, me: was.me });
+  const shell = src('shell.js'), seeas = src('seeas.js');
+  assert.match(shell, /if \(!SAMPLE && ss\.realRole !== 'owner'\) return \[\];/, 'the team gets no See as client in real mode');
+  assert.match(seeas, /write\('clients\.preview', \{ email \}\)/);
+  assert.match(seeas, /if \(SAMPLE\) \{[^}]*LS6\.asClient/);
+  assert.match(src('config.js'), /const pv = preview\(\);\s+if \(pv\) return pv\.token;/, 'the preview token is the one every read and write sends');
+  assert.match(src('app.js'), /preview\(\) && me && me\.role === 'client'/, 'a preview is not sent on to v5');
+});
+
+await ok('the sample world never opens the design sheet or the gallery for a client', () => {
+  assert.match(src('router.js'), /SAMPLE && role !== 'client' && \(r\.top === 'design' \|\| r\.top === 'gallery'\)/);
+});
+
+await ok('a refused address that lands on the page already open is taken out of the bar', () => {
+  const r = src('router.js');
+  assert.match(r, /if \(typed !== href\(current\)\) \{ history\.replaceState\(null, '', href\(current\) \+ \(q \? '\?' \+ q : ''\)\); sayRefused\(raw, current\); \}/);
+});
+
+done('roles');

@@ -11,15 +11,14 @@
      Undo   meta.undo {act, write} (the server allows 24 hours), then buyer.decision {..., decision: 'clear'}
 
    The UI half is act.js. Who may write: the team; never a client, See as client, a viewer, a hands off brand. */
+import { can } from '../../session.js';
 
 export const BIG = 0.5;
 export const UNDO_MS = 24 * 3600e3;
 
 /** The team can write; a client, a "See as client" view, a read only viewer and a hands off brand cannot. */
 export function canWrite(s, brand) {
-  if (!s || s.role === 'client' || s.asClient) return false;
-  const me = s.me || {};
-  if (['viewer', 'client'].includes(String(me.role || '').toLowerCase()) || String(me.access || '').toLowerCase() === 'viewer') return false;
+  if (!can(s)) return false;
   if (brand && typeof brand === 'object' && brand.handsOff) return false;
   return true;
 }

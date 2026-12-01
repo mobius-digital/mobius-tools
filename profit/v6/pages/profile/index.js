@@ -81,13 +81,18 @@ function columnsCard() {
   const box = h('div', { class: 'pf-cols' });
   const paint = () => {
     const rows = savedColumns();
-    box.replaceChildren(...(rows.length ? rows.map(r => h('div', { class: 'pf-col' },
-      h('div', null, h('b', null, r.kind === 'view' ? r.name : tableName(r.table)), h('small', null, (r.kind === 'view' ? tableName(r.table) + ', ' : 'Your columns, ') + r.columns + (r.columns === 1 ? ' column' : ' columns'))),
-      button('Delete', { size: 'sm', kind: 'ghost', icon: 'close', onClick: () => { deleteColumns(r); paint(); toast('Deleted. ' + DEVICE); } })))
+    /* Delete names what it takes away (2026-12-01 audit, ISO-14: on a phone a bare "Delete" said nothing): only this
+       person's saved set on this device; the table goes back to its own columns. */
+    box.replaceChildren(...(rows.length ? rows.map(r => { const what = r.kind === 'view' ? r.name : tableName(r.table);
+      const del = button('Delete', { size: 'sm', kind: 'ghost', icon: 'close', onClick: () => { deleteColumns(r); paint(); toast('Deleted ' + what + '. ' + DEVICE); } });
+      del.setAttribute('aria-label', 'Delete the saved columns ' + what + ' from this device');
+      return h('div', { class: 'pf-col' },
+        h('div', null, h('b', null, what), h('small', null, (r.kind === 'view' ? tableName(r.table) + ', ' : 'Your columns, ') + r.columns + (r.columns === 1 ? ' column' : ' columns'))),
+        del); })
       : [h('p', { class: 'pf-why' }, 'No saved column sets yet. Pick columns or save a view on any table and it lists here.')]));
   };
   paint();
-  return card({ title: 'Saved columns', note: 'Column picks and named views from the tables.' }, box, h('p', { class: 'pf-dev' }, DEVICE));
+  return card({ title: 'Saved columns', note: 'Column picks and named views from the tables. Delete takes one off this device and the table goes back to its own columns.' }, box, h('p', { class: 'pf-dev' }, DEVICE));
 }
 
 /* ---------- how you hear (port of v5 delivery.js) ---------- */

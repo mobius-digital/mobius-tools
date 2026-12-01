@@ -645,6 +645,10 @@ button.mcard:active { transform: scale(.985); }
 .ctlrow { display: contents; }
 .viewing { display: flex; align-items: center; gap: var(--sp-2); max-width: var(--content-max); width: 100%; margin: var(--sp-2) auto 0; padding: 0 var(--pad-page); font-size: var(--fs-12); color: var(--muted); }
 .viewing:empty { display: none; }
+/* See as client (seeas.js): who the page is seen as, and the way back, over every page */
+.as-bar { display: flex; align-items: center; flex-wrap: wrap; gap: var(--sp-2); padding: var(--sp-2) var(--pad-page); background: var(--warn-bg); color: var(--warn); font-size: var(--fs-13); }
+.as-bar span { flex: 1 1 220px; min-width: 0; }
+.as-bar-slot[hidden] { display: none; }
 
 .page { width: 100%; max-width: var(--content-max); margin: 0 auto; padding: var(--sp-5) var(--pad-page) var(--sp-10); display: grid; gap: var(--sp-5); align-content: start; }
 .phead:empty { display: none; }

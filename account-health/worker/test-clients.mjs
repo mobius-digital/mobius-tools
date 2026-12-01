@@ -134,6 +134,16 @@ await check('/api/me says who: client (with brands, every old switch reading on)
   assert.equal((await ah(OWNER, 'GET', '/api/me')).j.role, 'owner');
 });
 
+await check('/api/me says access: viewer for a view only teammate (2026-12-01 audit, ISO-2), and nothing for team, owner or a client', async () => {
+  const VIEWER = mint('radhesh@go-mobius-digital.com');
+  setSetting('userRoles', { 'radhesh@go-mobius-digital.com': 'viewer' });
+  const v = await ah(VIEWER, 'GET', '/api/me');
+  assert.equal(v.status, 200); assert.equal(v.j.role, 'team'); assert.equal(v.j.access, 'viewer');
+  for (const t of [TEAM, OWNER, CLIENT]) assert.ok(!('access' in (await ah(t, 'GET', '/api/me')).j));
+  assert.equal((await ah(VIEWER, 'POST', '/api/notes', { text: 'x' })).status, 403, 'the server still refuses its writes');
+  setSetting('userRoles', {});
+});
+
 /* 2026-11-05 audit: EVERY rule that names a brand refuses another brand's id, in the query and in the body, before any
    handler runs (half the rules had no line of their own). One sweep over CLIENT_RULES, so a new rule is covered too. */
 await check('every brand-scoped client rule refuses another brand (query and body)', async () => {
