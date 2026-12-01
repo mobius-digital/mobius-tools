@@ -11,7 +11,7 @@ import crypto from 'node:crypto';
 import { hourArr, cumShare, shareAt, brandNow, checkNow, signsOf } from './src/checknow.js';
 import { cleanRule, ruleText, evalBrand, isDue, alertTick, handleAlerts, autoTools, autoActions, ensureAlerts } from './src/alerts.js';
 import { houseLint } from './src/house.js';
-import { runSchedule, scheduleTick, ensureSched } from './src/askschedule.js';
+import { runSchedule, scheduleTick, ensureSched, handleSchedules } from './src/askschedule.js';
 import { useFetch as marketFetch } from './src/market.js';
 
 const db = new DatabaseSync(':memory:');
@@ -367,6 +367,31 @@ await check('CHECK and DASHBOARD kinds read and post only: no model call, no dai
   assert.ok(tick.capped, 'model kinds stop at the cap');
   assert.ok(tick.ran.includes('sq_check00001') && tick.ran.includes('sq_dash000001'), 'read-only kinds still run: ' + JSON.stringify(tick));
   HOUR = 12;
+});
+
+await check('the schedule picker skips v6 report layouts and team-only boards: never picked, never named, never posted, never saved', async () => {
+  db.exec(`ALTER TABLE p_dashboard ADD COLUMN spec_json TEXT`);
+  db.exec(`ALTER TABLE p_dashboard ADD COLUMN team_only INTEGER NOT NULL DEFAULT 0`);
+  db.exec(`INSERT INTO p_dashboard (id, name, channel, spec_json, team_only) VALUES ('db_v6layout1', 'Lucky report layout', NULL, '{"v":6,"kind":"report"}', 1), ('db_v6loose01', 'Bonk report layout', NULL, '{"v":6,"kind":"report"}', 0), ('db_teamonly1', 'Team secret board', NULL, '{"blocks":[]}', 1)`);
+  try {
+    const card = n => acts.schedule_task.propose(env, { kind: 'dashboard', dashboard: n, brand: 'Lucky Golf', cadence: 'daily', summary: 'x' }, null, slackCtx());
+    for (const n of ['Lucky report layout', 'db_v6layout1', 'db_v6loose01', 'Team secret board', 'db_teamonly1', 'report layout', 'secret']) {
+      const r = await card(n);
+      assert.match(r.error || '', /^Which dashboard\?/, n + ' must not be picked');
+      assert.doesNotMatch(r.error, /report layout|Team secret/, n + ': hidden names never listed');
+      assert.match(r.error, /"Morning numbers"/);
+    }
+    assert.equal((await card('morning')).patch.body.ref, 'dash_1', 'a plain board still picks');
+    const put = async ref => { const res = await handleSchedules(new Request('https://ah.test/api/ask/schedules', { method: 'PUT', headers: { Authorization: 'Bearer admin', 'Content-Type': 'application/json' }, body: JSON.stringify({ kind: 'dashboard', ref, act: 'brand_lucky', cadence: 'daily', hour_central: 9, channel: 'C_LUCKY_INT' }) }), env, '/api/ask/schedules', json, d); return { status: res.status, j: await res.json() }; };
+    for (const ref of ['db_v6layout1', 'db_v6loose01', 'db_teamonly1']) { const r = await put(ref); assert.equal(r.status, 400, ref); assert.match(r.j.error, /Pick the dashboard/); }
+    db.exec(`INSERT INTO p_ask_schedule (id, question, act, cadence, hour_central, channel, created_by, kind, ref) VALUES ('sq_v6layout01', 'Post the layout', 'brand_lucky', 'daily', 9, 'C_LUCKY_INT', 'cole', 'dashboard', 'db_v6layout1')`);
+    const n = posted.length;
+    const run = await runSchedule(env, db.prepare(`SELECT * FROM p_ask_schedule WHERE id = 'sq_v6layout01'`).get(), sd);
+    assert.match(run.error || '', /no longer exists/); assert.equal(posted.length, n, 'nothing posted');
+  } finally {
+    db.exec(`DELETE FROM p_ask_schedule WHERE id = 'sq_v6layout01'`);
+    db.exec(`DELETE FROM p_dashboard WHERE id IN ('db_v6layout1', 'db_v6loose01', 'db_teamonly1')`);
+  }
 });
 
 /* ---------------- slack-router: DMs come to the Strategist ---------------- */

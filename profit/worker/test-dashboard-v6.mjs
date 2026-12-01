@@ -216,6 +216,31 @@ await ok('liveLayout follows layout_id; a delete clears it back to the default',
   assert.equal(dashRow({ id: 'x', spec_json: '{}', team_only: 1 }).team_only, true);
 });
 
+await ok('handler: a v6 save with no id reuses the brand layout row (layout_id first, else its newest v6 report row), never a second', async () => {
+  db.exec(`INSERT INTO brands VALUES ('brand_delta', 'Delta', NULL)`);
+  const count = () => db.prepare(`SELECT COUNT(*) AS n FROM p_dashboard WHERE act_id = 'brand_delta' AND spec_json LIKE '%"v":6%'`).get().n;
+  const first = await go('PUT', '/api/dashboard', { act: 'brand_delta', spec: spec([it('read')]) });
+  assert.equal(first.status, 200, JSON.stringify(first.j));
+  const again = await go('PUT', '/api/dashboard', { act: 'brand_delta', spec: spec([it('numbers')]) });
+  assert.equal(again.j.id, first.j.id, 'no layout_id: the newest v6 row is reused'); assert.equal(count(), 1);
+  assert.deepEqual(again.j.spec.sections[0].items.map(i => i.key), ['numbers'], 'the save lands on it');
+  /* a v5 board of the brand is never taken, even when newer */
+  const v5 = await go('PUT', '/api/dashboard', { act: 'brand_delta', name: 'Delta board', spec: { blocks: [{ type: 'note', text: 'g' }] } });
+  db.prepare(`UPDATE p_dashboard SET updated_at = '2099-01-01 00:00:00' WHERE id = ?`).run(v5.j.id);
+  assert.equal((await go('PUT', '/api/dashboard', { act: 'brand_delta', spec: spec([it('read')]) })).j.id, first.j.id);
+  /* layout_id wins over the newest row */
+  db.prepare(`INSERT INTO p_dashboard (id, act_id, name, spec_json, pinned, team_only, updated_at) VALUES ('db_aaaaaaaaaa', 'brand_delta', 'Old', ?, 0, 1, '2000-01-01 00:00:00')`).run(JSON.stringify(spec([it('plan')], { scope: 'brand_delta' })));
+  assert.equal((await go('PUT', '/api/report-layout', { act: 'brand_delta', layout_id: 'db_aaaaaaaaaa' })).status, 200);
+  const chosen = await go('PUT', '/api/dashboard', { act: 'brand_delta', spec: spec([it('day_by_day')]) });
+  assert.equal(chosen.j.id, 'db_aaaaaaaaaa', 'the chosen layout is reused'); assert.equal(count(), 2, 'no third row');
+  /* an unknown id reuses too; a layout_id that is not the brand's own falls back to the newest of its own */
+  assert.equal((await go('PUT', '/api/dashboard', { id: 'db_ffffffffff', act: 'brand_delta', spec: spec([it('read')]) })).j.id, 'db_aaaaaaaaaa');
+  db.prepare(`UPDATE brands SET report_config_json = ? WHERE id = 'brand_delta'`).run(JSON.stringify({ layout_id: cfg('brand_beta').layout_id }));
+  const fb = await go('PUT', '/api/dashboard', { act: 'brand_delta', spec: spec([it('numbers')]) });
+  assert.equal(fb.j.act, 'brand_delta'); assert.equal(count(), 2, 'no new row');
+  assert.equal(db.prepare(`SELECT act_id FROM p_dashboard WHERE id = ?`).get(cfg('brand_beta').layout_id).act_id, 'brand_beta', 'a row of another brand is never taken');
+});
+
 await ok('account-health stampLayout: stamps the brand\'s layout, clears a stale one, keeps it when the lookup fails; makeReport and sendReport call it', async () => {
   const { stampLayout, layoutChange } = await import('../../account-health/worker/src/reportlayout.js');
   const d = await stampLayout(env, { act_id: 'brand_beta' }, 'weekly', { totals: {} });

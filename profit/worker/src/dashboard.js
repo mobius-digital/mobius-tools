@@ -284,6 +284,18 @@ export async function handleDashboard({ path, request, env, email, client = null
       if (have && v6 && have.act_id !== act) return json({ error: 'That layout belongs to another brand.' }, 400);
       if (!have) id = null;
     }
+    /* A report layout save with no (known) id reuses the brand's layout row: the one report_config_json.layout_id
+       names, else the newest v6 report row of that brand. A brand never gets a second layout from a double save. */
+    if (v6 && !id && act) {
+      const mine = r => !!r && r.act_id === act && rowIsV6(r);
+      const lid = await layoutIdOf(env, act);
+      let reuse = lid ? await env.DB.prepare(`SELECT * FROM p_dashboard WHERE id = ?1`).bind(lid).first().catch(() => null) : null;
+      if (!mine(reuse)) {
+        const { results } = await env.DB.prepare(`SELECT * FROM p_dashboard WHERE act_id = ?1 ORDER BY updated_at DESC, created_at DESC`).bind(act).all().catch(() => ({ results: [] }));
+        reuse = (results || []).find(r => { if (!mine(r)) return false; try { return JSON.parse(r.spec_json).kind === 'report'; } catch { return false; } }) || null;
+      }
+      if (mine(reuse)) { id = reuse.id; have = reuse; }
+    }
     let name, forWho, spec, schedule, channel, pinned, teamOnly;
     if (v6) {
       const c = cleanSpecV6(b.spec, act);

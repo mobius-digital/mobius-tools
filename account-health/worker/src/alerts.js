@@ -22,7 +22,7 @@
  * ask_ledger; actions create_alert, pause_alert, delete_alert, schedule_task. Every action is an Apply card.
  * Locus: Reports > Dashboards > Alerts (profit/askextra.js), the Day check "Right now" card (profit/desk.js). */
 import { checkNow, brandNow, moneyOf } from './checknow.js';
-import { allowedChannels } from './askschedule.js';
+import { allowedChannels, postableDash } from './askschedule.js';
 import { brandsFor } from './brandguard.js';
 import { resolveBrandId, metaOf } from './brands.js';
 import { routeAction } from '../../../ask/engine.js';
@@ -586,7 +586,8 @@ export function autoActions(d0) {
         const hour = Number.isInteger(+i.hour) && +i.hour >= 0 && +i.hour <= 23 ? +i.hour : 8;
         let ref = null, label = '';
         if (kind === 'dashboard') {
-          const { results } = await env.DB.prepare(`SELECT id, name FROM p_dashboard`).all().catch(() => ({ results: [] }));
+          /* Never a report layout or a team-only board: not picked, not named in "Which dashboard?". */
+          const results = ((await env.DB.prepare(`SELECT * FROM p_dashboard`).all().catch(() => ({ results: [] }))).results || []).filter(postableDash);
           const w = String(i.dashboard || '').toLowerCase();
           const hit = (results || []).find(x => x.id === i.dashboard) || (results || []).find(x => String(x.name).toLowerCase() === w) || (results || []).find(x => String(x.name).toLowerCase().includes(w));
           if (!w || !hit) return { error: `Which dashboard? ${(results || []).slice(0, 8).map(x => `"${x.name}"`).join(', ') || 'There are none yet.'}` };

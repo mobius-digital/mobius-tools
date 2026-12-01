@@ -167,9 +167,10 @@ const sentOnlyList = b => { if (b && Array.isArray(b.rows)) b.rows = b.rows.filt
 const PAGE_BLOCKS = ['read', 'numbers', 'month_pace', 'by_platform', 'day_by_day', 'best_ads', 'changes', 'plan', 'store_strip'];
 const TOP_BLOCKS = ['read', 'numbers'];
 const layoutOrderOnly = d => {
-  if (d && d.layout && typeof d.layout === 'object') {
-    const o = [];
-    for (const k of (Array.isArray(d.layout.order) ? d.layout.order : [])) if (PAGE_BLOCKS.includes(k) && !o.includes(k)) o.push(k);
+  if (d && typeof d === 'object' && 'layout' in d) {
+    const l = d.layout, o = [];
+    const ord = l && typeof l === 'object' && !Array.isArray(l) && Array.isArray(l.order) ? l.order : [];
+    for (const k of ord) if (PAGE_BLOCKS.includes(k) && !o.includes(k)) o.push(k);
     if (o.length) d.layout = { v: 1, order: [...o.filter(k => TOP_BLOCKS.includes(k)), ...o.filter(k => !TOP_BLOCKS.includes(k))] };
     else delete d.layout;
   }

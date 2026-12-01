@@ -94,6 +94,8 @@ await ok('LAYOUT: both brandguard copies hand a client a sent report\'s layout a
     const page = one.post({ status: 'sent', data: { layout: { v: 1, id: 'db_x', order: ['changes', 'agency_margin', 'note', 'db_x', 'numbers', 'store_strip', 'month_pace', 'changes', 42] } } });
     assert.deepEqual(page.data.layout, { v: 1, order: ['numbers', 'changes', 'store_strip', 'month_pace'] }, name);
     assert.ok(!('layout' in one.post({ status: 'sent', data: { layout: { v: 1, order: ['note', 'agency_margin', 'nope'] } } }).data), name + ': nothing left = no layout key');
+    /* a layout key that is not a usable object with an order is deleted, falsy values included */
+    for (const bad of [null, 0, '', false, 'read', ['read'], {}, { order: 'read' }, { v: 1 }]) assert.ok(!('layout' in one.post({ status: 'sent', data: { layout: bad } }).data), name + ': bad layout ' + JSON.stringify(bad) + ' is deleted');
     const dash = rules.find(r => r.m === 'GET' && r.p === '/api/dashboard');
     assert.equal(dash.post({ id: 'db_1', spec: { v: 6 } }).__deny, 404, name);
     assert.equal(dash.post({ id: 'db_1', team_only: true, spec: {} }).__deny, 404, name);
