@@ -131,7 +131,7 @@ export function renderGoogle(el, ctx, d) {
   /* "Google by campaign type": a ranked table (no stacked bars, no teal palette, no legend). Spend carries its share
      of Google spend as the one orange bar; Sales, ROAS (goal tick) and CPA are Google's own count, named. The total row
      is the tiles' spend, so a remainder row holds spend not in a listed campaign. */
-  const typeBody = !rows.length ? (camps.state === 'ok' ? h('p', { class: 'muted' }, 'No campaigns spent in this window.') : notConnected(camps.stateNote || 'Campaigns: not read'))
+  const typeBody = !rows.length ? (camps.state === 'ok' ? h('p', { class: 'muted' }, 'No campaigns spent for these dates.') : notConnected(camps.stateNote || 'Campaigns: not read'))
     : typeTable({ rows, spend, goal, cur });
   const typeBlock = gateChart('ads-google-by-campaign-type', () => block({ title: 'Google by campaign type', range: win.dates + ', sorted by spend, ' + G, brand: brand.name, flush: true, cls: 'g-typeblock', actions: [srcChip('Google Ads')] }, typeBody));
 
@@ -271,7 +271,7 @@ async function pmaxView({ brand, win, cur }) {
   if (r.state !== 'ok') return notConnected(r.stateNote);
   const g = (r.groups || []).map((x, i) => ({ id: 'g' + i, name: x.name || 'Asset group', campaign: x.campaign || null, strength: x.strength || null, spend: num(x.spend), clicks: num(x.clicks), conversions: num(x.conversions), value: num(x.value) }));
   const n = (id, label, format) => ({ id, label, format, align: 'right', value: x => x[id] });
-  const list = !g.length ? h('p', { class: 'muted' }, r.groupsError ? 'Asset groups: ' + r.groupsError : 'No Performance Max asset groups spent in this window.') :
+  const list = !g.length ? h('p', { class: 'muted' }, r.groupsError ? 'Asset groups: ' + r.groupsError : 'No Performance Max asset groups spent for these dates.') :
     dataTable({ id: 'ads.google.pmax', label: 'Performance Max asset groups', currency: cur, rows: g, sort: { by: 'spend', dir: 'desc' }, wrapNames: true,
       zeroFlag: { test: x => zeroResult(x, 'conversions'), label: 'No sales' },
       columns: [{ id: 'name', label: 'Asset group', pinned: true, format: 'text', width: 260, value: x => x.name, cell: x => h('span', { class: 'c-nm' }, h('span', { class: 'c-nmt' }, x.name), x.campaign ? h('span', { class: 'c-sub' }, x.campaign) : null) },

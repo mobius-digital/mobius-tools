@@ -31,7 +31,7 @@ function drawVideos(body, ctx, st) {
   const cpa = r => [r.cpa != null ? money(r.cpa, { cents: true }) : 'No sales', r.early ? [' ', pill('quiet', 'Early')] : null];
   const table = h('table', { class: 'cr-table' },
     h('thead', null, h('tr', null, th('Video'), h('th', { scope: 'col', style: { textAlign: 'left' } }, 'Ad set'), th('Ads on', src('meta', 'Meta')), th('Spend', src('meta', 'Meta')),
-      th('Sales', src('triple_whale', 'Triple Whale')), th('Cost per sale', src('triple_whale', 'Triple Whale')), th('ROAS', src('triple_whale', 'Triple Whale')))),
+      th('Sales', src('triple_whale', 'Triple Whale')), th('CPA', src('triple_whale', 'Triple Whale')), th('ROAS', src('triple_whale', 'Triple Whale')))),
     h('tbody', null, rows.map(r => h('tr', null,
       h('td', null, h('div', { class: 'cr-who' }, pic(r, { wide: true }), h('div', { class: 'b' }, h('b', null, r.creator), h('span', null, [r.product, r.angle].filter(Boolean).join(', '))))),
       h('td', { style: { textAlign: 'left' } }, r.adset || 'No ad set'),
@@ -46,8 +46,8 @@ function drawVideos(body, ctx, st) {
     h('section', { class: 'cr-group', 'aria-label': 'Live creator videos' },
       h('h2', { class: 'cr-h' }, 'Running as ads', h('span', null, 'last ' + days + ' days')),
       h('div', { class: 'cr-wrap' }, table),
-      h('p', { class: 'cr-foot' }, 'Spend and ads on are Meta\'s count. Sales, cost per sale and ROAS are Triple Whale, last platform click. ' +
-        (st.goal ? '"Early" means the video has spent less than twice the goal cost per sale (' + money(st.goal) + ') in the last ' + days + ' days, so it is too soon to judge. The other half of the wait rule, 3 days live, is not checked here.' : 'Set a goal cost per sale in Brand settings to mark videos that are too early to judge.'))));
+      h('p', { class: 'cr-foot' }, 'Spend and ads on are Meta\'s count. Sales, CPA and ROAS are Triple Whale, last click. ' +
+        (st.goal ? '"Early" means the video has spent less than twice the goal CPA (' + money(st.goal) + ') in the last ' + days + ' days, so it is too soon to judge. The other half of the wait rule, 3 days live, is not checked here.' : 'Set a goal cost per sale in Brand settings to mark videos that are too early to judge.'))));
 }
 
 export default {

@@ -148,7 +148,7 @@ export const META_PRESETS = [
     columns: ['clicks', 'atc', 'atcRate', 'checkouts', 'checkoutRate', 'purchases', 'buyRate'], missing: 'Landing page views: not connected yet' },
   { id: 'leads', label: 'Leads', text: 'Lead campaigns judged on cost per lead, never ROAS.',
     columns: ['delivery', 'spend', 'leads', 'cpl', 'ctr', 'cpm'], missing: 'Leads that bought, revenue per lead and form completion: not connected yet' },
-  { id: 'budget', label: 'Budget', text: 'Budgets as Meta holds them now, and the spend in this window.',
+  { id: 'budget', label: 'Budget', text: 'Budgets as Meta holds them now, and the spend for these dates.',
     columns: ['delivery', 'budget', 'spend', 'purchases', 'cpa', 'enough'], missing: 'Learning stage, bid strategy, spend caps and active ads of 50: not connected yet' },
   { id: 'audience', label: 'Audience', text: 'Who each ad set is allowed to reach.',
     columns: ['delivery', 'spend', 'purchases', 'cpa'], missing: 'Includes, excludes, Advantage+ audience, geo, age, audience size and the new vs existing split: not connected yet' },

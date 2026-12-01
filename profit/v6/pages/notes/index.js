@@ -67,7 +67,7 @@ export default {
       const newToday = inbox(notes, { view: 'today', today: data && data.today }).counts.new;
       const head = h('div', { class: 'ni-bar' }, seg,
         h('div', { class: 'ni-counts' }, STATUSES.filter(s => counts[s]).map(s => pill(STATUS_TONE[s], `${counts[s]} ${STATUS_WORD[s]}`))),
-        h('span', { class: 'ni-night' }, newToday ? `${newToday} new today go to the 9pm fix run.` : 'Nothing new today for the 9pm fix run.'));
+        h('span', { class: 'ni-night' }, newToday ? `${newToday} new ${newToday === 1 ? 'note' : 'notes'} today, picked up at 9pm tonight.` : 'No new notes today. New notes are picked up each night at 9pm.'));
       const body = total
         ? groups.map(g => h('section', { class: 'ni-group' },
           h('div', { class: 'ni-gh' }, h('h2', null, g.label), h('small', null, `${g.notes.length} note${g.notes.length === 1 ? '' : 's'}`)),

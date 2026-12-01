@@ -72,7 +72,7 @@ export function attrTable({ rows = [], picked, cur } = {}) {
     rows.map(r => h('div', { class: 'ac-r' + (r.id === picked ? ' me' : '') + (r.ready ? '' : ' nc'), role: 'row', 'aria-current': r.id === picked ? 'true' : null },
       h('span', { class: 'ac-n', role: 'cell' }, r.label, r.id === picked ? h('span', { class: 'ac-tag' }, 'Picked') : null),
       r.ready ? h('span', { class: 'ac-b', role: 'cell' }, hbar({ value: r.orders || 0, max: maxO, height: BAR.row, label: r.label + ' orders', format: 'count' }), h('span', { class: 'num' }, r.orders == null ? NONE : fmtValue(r.orders, 'count')))
-        : h('span', { class: 'ac-b muted', role: 'cell', title: 'Team only: a part with no read yet, not an error' }, 'Not in ' + APP_NAME + ' yet'),
+        : h('span', { class: 'ac-b muted', role: 'cell', title: 'Only the team sees this. This part is not built yet.' }, 'Not in ' + APP_NAME + ' yet'),
       h('span', { class: 'r num', role: 'cell' }, r.ready ? ms(r.sales) : ''), h('span', { class: 'r num', role: 'cell' }, r.ready ? ratio(r.roas) : ''), h('span', { class: 'r num', role: 'cell' }, r.ready ? mc(r.cpa) : ''))));
   return ready.length > 1 ? h('div', null, table, h('p', { class: 'ac-note' }, 'Order bars to the largest row.')) : table;
 }

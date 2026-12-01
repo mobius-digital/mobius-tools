@@ -87,7 +87,7 @@ function sent(m, W) {
     { id: 'name', label: 'Campaign', format: 'text', cell: r => h('span', { class: 'em-name' }, h('span', null, r.name, chTag(r.channel)), r.subject && r.subject !== r.name ? h('small', null, r.subject) : null) },
     { id: 'sent', label: 'Sent', format: 'text', value: r => r.send_local || r.sent, cell: r => day(r.sent) },
     { id: 'recipients', label: 'Sent to', format: 'count' },
-    { id: 'open_rate', label: 'Opened', format: 'pct', cell: r => res(r, () => (r.channel === 'sms' ? 'Text' : rate(r.open_rate))) },
+    { id: 'open_rate', label: 'Opened', format: 'pct', cell: r => res(r, () => (r.channel === 'sms' ? 'SMS' : rate(r.open_rate))) },
     { id: 'click_rate', label: 'Clicked', format: 'pct', cell: r => res(r, () => rate(r.click_rate, 2)) },
     { id: 'orders', label: 'Orders', format: 'count' },
     { id: 'sales', label: "Sales, Klaviyo's count", format: 'money' },

@@ -94,12 +94,12 @@ export function dayTable({ plan = [], sales = [], spend = [], today, sale } = {}
   return { rows, total: { goal: sum('goal'), actual, gap: sum('gap', done), gapDays: rows.filter(done).length, spend: sp, mer: r2(div(actual, sp)) } };
 }
 
-/** The clock in brand time: '8:41am'. */
+/** The clock in brand time: '8:41 AM', the way Home, Changes and the check-in strip print it. */
 export function clock(at, tz) {
   try {
     const p = Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone: tz || 'America/Chicago', hour: 'numeric', minute: '2-digit', hour12: true })
       .formatToParts(new Date(at)).map(x => [x.type, x.value]));
-    return `${p.hour}:${p.minute}${String(p.dayPeriod || '').toLowerCase()}`;
+    return `${p.hour}:${p.minute} ${String(p.dayPeriod || '').toUpperCase()}`;
   } catch { return ''; }
 }
 /** The hour of a moment in brand time (0 to 23). */
@@ -241,7 +241,7 @@ export function blockOrder(state) {
 /** The attribution model in words, for the credited rows. */
 export function attrWords(id) {
   const m = modelOf(id);
-  if (m.id === 'tw_pixel') return 'Triple Whale, last platform click';
+  if (m.id === 'tw_pixel') return 'Triple Whale, last click';
   if (m.id === 'tw_first') return 'Triple Whale, first click';
   if (m.lc) return m.label;
   if (m.tw) return 'Triple Whale, ' + String(m.label || '').toLowerCase();

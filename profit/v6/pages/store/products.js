@@ -51,10 +51,10 @@ export default {
     const top = products.top, L = stock.lowDays;
     const tile = (key, label, value, format, foot, logo) => kpiTile({ key, label, value, format, cur, foot: foot || '', logo, state: 'ok', cmp: ' ' });
     const tiles = [
-      tile('products_sold', 'Products with a sale', products.sold, 'count', 'Of the top ' + products.rows.length + ' in the store read', 'triple_whale'),
+      tile('products_sold', 'Products with a sale', products.sold, 'count', 'Of the top ' + products.rows.length + ' products', 'triple_whale'),
       tile('top_share', 'Top product share', top ? top.share : null, 'pct', top ? top.title : '', 'triple_whale'),
       feed ? tile('low_out', 'Low or out', stock.lowOrOut, 'count', `${stock.out} out, ${stock.low} under ${L} days left`, 'shopify') : null,
-      feed && stock.spendOnLow != null ? tile('spend_low', 'Meta spend on low stock', stock.spendOnLow, 'money', 'Last 30 days, fixed', 'meta') : null,
+      feed && stock.spendOnLow != null ? tile('spend_low', 'Meta spend on low stock', stock.spendOnLow, 'money', 'Always the last 30 days', 'meta') : null,
     ].filter(Boolean);
     const columns = productColumns({ stock: feed, ads: adsOk }).map(c => {
       if (c.id === 'share') return { ...c, cell: (r, o) => (r.share == null ? '' : h('span', { class: 'cbar' }, h('span', { class: 'num' }, numText(r.share, 'pct')), hbar({ value: r.share, max: 1, height: 4 }))) };
@@ -68,11 +68,11 @@ export default {
     const bands = h('div', { class: 'st-bands' },
       band('triple_whale', 'Sales', products.note || 'About'),
       feed ? band('shopify', 'Stock', `Low under ${L} days left`) : band('shopify', 'Stock', stock.stateNote || 'No stock feed connected', true),
-      adsOk ? band('meta', 'Ads', 'Last 30 days, fixed') : spend.state === 'error' ? band('meta', 'Ads', spend.stateNote, true) : null);
+      adsOk ? band('meta', 'Ads', 'Always the last 30 days') : spend.state === 'error' ? band('meta', 'Ads', spend.stateNote, true) : null);
     const ranked = gateChart('store-products-sales-by-product', () => barList({ rows: products.rows.map(p => ({ label: p.title, value: p.sales })), format: 'money', cur, share: true, label: 'Sales by product' }));
     el.append(h('div', { class: 'st' },
       h('div', { class: 'st-tiles', style: { '--tc': String(tiles.length) } }, tiles),
       block({ title: 'Products', range: ctx.win.dates + ' · ' + rows.length + ' products', source: 'Triple Whale, stock feed, Meta', flush: true }, h('div', { style: { padding: '12px 16px 0' } }, bands), table.el),
-      ranked ? block({ title: 'Sales by product', range: ctx.win.dates + (ranked.note ? ' · ' + ranked.note : '') + ' · about, top ' + products.rows.length, source: 'Triple Whale' }, ranked.el) : null));
+      ranked ? block({ title: 'Sales by product', range: ctx.win.dates + (ranked.note ? ' · ' + ranked.note : '') + ' · estimate, top ' + products.rows.length, source: 'Triple Whale' }, ranked.el) : null));
   },
 };

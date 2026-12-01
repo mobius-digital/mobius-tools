@@ -8,14 +8,14 @@ export const STATE_WORD = { standard: 'Standard', legacy: 'Old tags', partial: '
 export const STATE_TONE = { standard: 'good', legacy: 'quiet', partial: 'warn', untagged: 'bad', locked: 'bad', ready: 'good', done: 'good', skipped: 'quiet', later: 'quiet', error: 'bad' };
 export const STATE_HELP = {
   standard: 'Carries the ad id in utm_content and lc_adid. Shopify and our pixel can credit this ad.',
-  legacy: 'Carries tw_adid. Our pixel can credit it; Shopify only by ad name. Left alone unless you ask.',
+  legacy: 'Carries the old Triple Whale tag. Our pixel can credit it; Shopify only by ad name. Left alone unless you ask.',
   partial: 'Some UTM tags, no ad id. Shopify cannot tell which ad sold.',
   untagged: 'No tags at all. Nothing can tell which ad sold.',
 };
-export const GOOGLE_WORD = { ok: 'Our suffix on', other: 'Another suffix', none: 'No suffix', not_connected: 'Not connected', error: 'Could not read' };
+export const GOOGLE_WORD = { ok: 'Our tag is on', other: 'Another tag', none: 'No tracking tag', not_connected: 'Not connected', error: 'Could not read' };
 export const GOOGLE_TONE = { ok: 'good', other: 'warn', none: 'bad', not_connected: 'quiet', error: 'bad' };
 export const WARNING = 'Meta reviews the ad again and the ad set may re-enter Learning.';
-export const RULES = 'Dry run first. At most 10 ads per run and 3 per ad set a day. Ad sets in Learning are skipped. Ads that already carry tw_adid are left alone.';
+export const RULES = 'Test run first. At most 10 ads per run and 3 per ad set a day. Ad sets in Learning are skipped. Ads that already carry the old Triple Whale tag are left alone.';
 export const TIKTOK_NOTE = 'TikTok is pasted by hand on each ad. The macro names are not checked against a live click yet.';
 
 const n0 = v => (Number.isFinite(+v) ? +v : 0);

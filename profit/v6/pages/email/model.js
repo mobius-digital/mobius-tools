@@ -296,7 +296,7 @@ export const flowMessages = r => (r && !r.error && Array.isArray(r.messages) ? r
 /** The line every tab ends on: how each number is counted. */
 export const HOW_COUNTED = {
   lead: "Read through Triple Whale: Klaviyo's placed order credit for email and SMS, as Triple Whale copies it, by order day. It is not Triple Whale's pixel.",
-  second: "Read from Klaviyo: the same credit read with the brand's key, by the day the order happened in Klaviyo's time zone.",
+  second: "Read from Klaviyo: the same credit straight from the brand's Klaviyo account, by the day the order happened in Klaviyo's time zone.",
   never: "Both are Klaviyo's credit, so they are never added. The timing difference between them shows only on closed dates, when it is big enough to mean something.",
   share: 'Share of store sales: email and SMS credit over store sales (all channels), without tax. Klaviyo credits the whole order, tax and shipping included, so the share reads a little high.',
 };

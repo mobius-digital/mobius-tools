@@ -26,7 +26,7 @@ export const src = (id, name) => h('span', { class: 'cr-src' }, svgNode(sourceLo
 const readTime = iso => {
   if (!iso) return 'Not read from Trybe yet';
   const d = new Date(iso);
-  return isNaN(d) ? 'Not read from Trybe yet' : 'Trybe read ' + d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
+  return isNaN(d) ? 'Not updated from Trybe yet' : 'Trybe updated ' + d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
 };
 
 function tabRow(ctx, tab, counts) {
@@ -64,7 +64,7 @@ export function mount(el, ctx, tab, drawTab) {
     async function again() {
       if (st.busy) return;
       st.busy = true; drawTop();
-      try { const d = await refresh(act); if (!live()) return; if (d.error) throw new Error(d.error); st.busy = false; draw(d); toast(isSample() ? 'Read again. Sample: nothing was sent.' : 'Read again from Trybe.', { tone: 'good' }); }
+      try { const d = await refresh(act); if (!live()) return; if (d.error) throw new Error(d.error); st.busy = false; draw(d); toast(isSample() ? 'Refreshed. Sample: nothing was sent.' : 'Refreshed from Trybe.', { tone: 'good' }); }
       catch (e) { st.busy = false; if (live()) { drawTop(); toast(why(e), { tone: 'bad' }); } }
     }
     drawTop();
@@ -107,9 +107,9 @@ function stripNode(st) {
   return h('section', { class: 'cr-strip', 'aria-label': 'The creator program, last ' + p.days + ' days' },
     tile('Creator spend', src('meta', 'Meta'), p.spend != null ? money(p.spend) : 'No spend',
       (p.share != null ? Math.round(p.share * 100) + '% of all Meta spend, ' : '') + 'last ' + p.days + ' days'),
-    tile('Cost per sale', src('triple_whale', 'Triple Whale'), p.cpa != null ? money(p.cpa, { cents: true }) : 'No sales yet',
+    tile('CPA', src('triple_whale', 'Triple Whale'), p.cpa != null ? money(p.cpa, { cents: true }) : 'No sales yet',
       p.goal ? 'Goal ' + money(p.goal) + (p.accountCpa != null ? ', the whole account ' + money(p.accountCpa) : '') : 'No goal set in Brand settings',
-      p.cpa != null && p.goal ? bullet({ value: p.cpa, goal: p.goal, better: 'down', format: 'money', label: 'Creator cost per sale', width: 280 }) : null),
+      p.cpa != null && p.goal ? bullet({ value: p.cpa, goal: p.goal, better: 'down', format: 'money', label: 'Creator CPA', width: 280 }) : null),
     tile('Sales', src('triple_whale', 'Triple Whale'), p.sales != null ? num(p.sales) : '0', 'From creator ads, last ' + p.days + ' days'),
     tile('Waiting to load', null, num(p.waiting || 0), p.waiting ? 'Oldest approved ' + (p.oldest || 0) + (p.oldest === 1 ? ' day ago' : ' days ago') : 'Every approved video is in Meta'));
 }

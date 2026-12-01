@@ -226,7 +226,7 @@ function datesSec() {
   return sec('dates',
     h('div', { class: 'ds-row' }, live, cmp, h('span', { class: 'muted' }, 'Today offers:'), todayCmp,
       dateButton({ value: { ...D.WIN }, today: TODAY, sale: { preset: 'sale', label: 'Black Friday week', from: '2026-11-24', to: '2026-11-28', dates: 'Nov 24 to 28' } }), h('span', { class: 'muted' }, 'with a live sale preset')),
-    h('div', { class: 'card dp-inline' }, datePicker({ value: { ...D.WIN }, today: TODAY, onApply: c => toast(pickedText(c)), onCancel: () => toast('Cancelled') })),
+    h('div', { class: 'card dp-inline' }, datePicker({ value: { ...D.WIN }, today: TODAY, onApply: c => toast(pickedText(c)), onCancel: () => toast('Canceled') })),
     h('p', { class: 'muted ds-p' }, 'A whole month reads ', h('b', null, 'October'), ', never October 1 to 31. "Last N days" ends yesterday.'));
 }
 
@@ -274,12 +274,12 @@ function tableSec() {
   t = dataTable({ id: 'design.meta.campaigns', label: 'Meta campaigns, ad sets and ads', columns: metaColumns(), rows: D.CAMPAIGNS, presets: PRESETS, total: D.META_TOTAL, compare: true, open: ['/c1', '/c1/as_np'],
     toolbar: [picker, cmpToggle], onRow: r => r.level === 'ad' ? openAd(r, { goal: D.GOALS.cpa, mode: 'ai', siblings: D.ADS.filter(a => a.adsetId === r.adsetId && a.id !== r.id), adset: D.SETS[r.adsetId], loadDays: () => wait(D.AD_DAYS), loadOrders: () => wait(D.ordersFor()) }) : toast((r.level === 'campaign' ? 'Campaign' : 'Ad set') + ' detail opens in the next build'),
     onOrders: (r, c) => metricSheet({ ...D.M.meta_roas, label: r.name + ': ' + c.label, value: rev(r), format: 'money', breakdown: null, series: null, attribution: MODEL }, { tab: 'orders', loadOrders: () => wait(D.ordersFor(Math.min(rev(r), 5300), Math.min(pur(r), 69))) }) });
-  const mk = (state, opts) => { const x = dataTable({ id: 'design.meta.state', label: 'Table ' + state, columns: metaColumns(), rows: [], chooser: false, empty: { title: 'No ads spent in this window', text: 'Pick a longer window, or check that the ad account is connected.' } }); x.setState(state, opts); return x.el; };
+  const mk = (state, opts) => { const x = dataTable({ id: 'design.meta.state', label: 'Table ' + state, columns: metaColumns(), rows: [], chooser: false, empty: { title: 'No ads spent for these dates', text: 'Pick a longer window, or check that the ad account is connected.' } }); x.setState(state, opts); return x.el; };
   return sec('table',
     h('div', { class: 'card flush ds-tcard' }, h('div', { class: 'ds-tin' }, t.el, note)),
     h('div', { class: 'ds-grid3' },
       card({ title: 'Loading' }, mk('loading')),
-      card({ title: 'Empty' }, mk('empty', { title: 'No ads spent in this window', text: 'Pick a longer window, or check the ad account.' })),
+      card({ title: 'Empty' }, mk('empty', { title: 'No ads spent for these dates', text: 'Pick a longer window, or check the ad account.' })),
       card({ title: 'Error' }, mk('error', { title: 'Meta did not answer', text: 'The ad account sync timed out. Your saved numbers stay on screen.', onRetry: () => toast('Trying Meta again') }))));
 }
 
@@ -352,7 +352,7 @@ function overlaysSec() {
 function statesSec() {
   return sec('states',
     h('div', { class: 'ds-grid3' },
-      card({ title: 'Empty' }, empty({ title: 'No ads spent in this window', text: 'Pick a longer window, or check the ad account is connected.', action: button('Pick dates', { size: 'sm', icon: 'calendar' }) })),
+      card({ title: 'Empty' }, empty({ title: 'No ads spent for these dates', text: 'Pick a longer window, or check the ad account is connected.', action: button('Pick dates', { size: 'sm', icon: 'calendar' }) })),
       card({ title: 'Error' }, errorState({ title: 'Shopify did not answer', text: 'The store read timed out. Try again in a minute.', savedAt: new Date(Date.now() - 50 * 60e3).toISOString(), onRetry: () => toast('Trying Shopify again') })),
       card({ title: 'Stale stamp' }, h('div', { class: 'ds-col' }, staleStamp({ asOf: new Date(Date.now() - 4 * 60e3).toISOString(), onRefresh: () => toast('Refreshing') }), staleStamp({ asOf: new Date(Date.now() - 50 * 60e3).toISOString(), onRefresh: () => {} }), staleStamp({ asOf: new Date(Date.now() - 4 * 60e3).toISOString(), busy: true })))),
     h('div', { class: 'ds-grid3' },

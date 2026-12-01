@@ -6,10 +6,10 @@ const D = (key, label, format, better, definition, formula, who = 'all') => ({ k
 
 export const CATALOG = Object.fromEntries([
   D('store_sales', 'Store sales', 'money', 'up', 'Revenue after discounts and returns, shipping in, tax out.', 'Sales minus tax, every Shopify channel'),
-  D('orders', 'Orders', 'count', 'up', 'Paying orders. Test, cancelled and $0 orders are left out.', 'Count of paid orders'),
+  D('orders', 'Orders', 'count', 'up', 'Paying orders. Test, canceled and $0 orders are left out.', 'Count of paid orders'),
   D('new_customers', 'New customers', 'count', 'up', 'Orders from a first time buyer.', 'Count of first orders'),
   D('aov', 'AOV', 'money_precise', 'up', 'Average order value.', 'Store sales / Orders'),
-  D('ad_spend', 'Ad spend', 'money', null, 'All connected ad platforms plus custom ad spend: each platform read from the platform, plus the ad costs the brand enters in its costs (marked as ad spend).', 'All connected ad platforms + custom ad spend'),
+  D('ad_spend', 'Ad spend', 'money', null, 'All connected ad platforms plus other ad costs: each platform read from the platform, plus the ad costs the brand enters in its costs (marked as ad spend).', 'All connected ad platforms + other ad costs'),
   D('meta_spend', 'Meta spend', 'money', null, 'Spend as Meta reports it.', 'Meta spend'),
   D('google_spend', 'Google spend', 'money', null, 'Spend as Google Ads reports it.', 'Google spend'),
   D('tiktok_spend', 'TikTok spend', 'money', null, 'Spend as TikTok reports it.', 'TikTok spend'),

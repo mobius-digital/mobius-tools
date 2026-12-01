@@ -131,7 +131,7 @@ export async function breakEvenFor(brand, measure) {
     const r = await load('/api/standing?act=' + enc(b.id), 'ah', { maxAge: 5 * 60e3 });
     const row = ((r.data && r.data.standing && r.data.standing.brands) || []).find(x => x.act_id === b.id);
     const v = row && num(row.be_new);
-    if (v > 0) return goal(measure, v, 'brand', 'New customer break-even ' + goalText('store_mer', v), src('app', 'War Room'));
+    if (v > 0) return goal(measure, v, 'brand', 'New customer break-even ' + goalText('store_mer', v), src('app', 'Sale day'));
   }
   return { ...none(measure), name: 'No break-even set' };
 }

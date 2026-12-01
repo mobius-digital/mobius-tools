@@ -80,7 +80,7 @@ const AMAZON_HOLDS = ['Amazon by ad type (Sponsored Products, Brands, Display)',
 export function renderAmazon(el, ctx, d) {
   const brand = ctx.brand, win = ctx.win, cur = brand.currency;
   const r = d.row;
-  if (!r) { el.append(h('div', { class: 'ads' }, platformEmpty({ name: 'Amazon Ads', brandName: brand.name, why: 'No Amazon ad spend came through for ' + win.dates + '. The Amazon Ads API is not connected yet.', holds: ['Amazon sales, Amazon ad spend, ROAS and TACOS', ...AMAZON_HOLDS] }))); return; }
+  if (!r) { el.append(h('div', { class: 'ads' }, platformEmpty({ name: 'Amazon Ads', brandName: brand.name, why: 'No Amazon ad spend came through for ' + win.dates + '. Amazon Ads is not connected yet.', holds: ['Amazon sales, Amazon ad spend, ROAS and TACOS', ...AMAZON_HOLDS] }))); return; }
   ctx.setHead({ asOf: d.all.asOf, sources: [{ id: 'amazon', name: 'Amazon ads (through Triple Whale)', asOf: d.all.asOf ? Date.parse(d.all.asOf) : null, state: d.all.state }],
     actions: [shareButton({ page: true, title: 'Ads, Amazon', range: win.dates, source: 'Amazon ad spend, read through Triple Whale', brand: brand.name, target: () => el })] });
   /* the Amazon tile row (replaces the cut ledger): only what a read carries. Amazon sales, ROAS and TACOS need
@@ -89,8 +89,8 @@ export function renderAmazon(el, ctx, d) {
   const tiles = tileRow({ name: 'Amazon', logo: 'amazon', sub: win.dates, cur, extra: tag,
     tiles: [{ key: 'amazon_spend', label: 'Amazon ad spend', logo: 'amazon', value: r.value, format: 'money', foot: (r.source && r.source.note) || 'Read through Triple Whale' }] });
   el.append(h('div', { class: 'ads' },
-    healthLine([syncedItem('Amazon spend', d.all.asOf), { label: 'Amazon Ads API', value: 'not connected yet', tone: 'unread' }]),
+    healthLine([syncedItem('Amazon spend', d.all.asOf), { label: 'Amazon Ads', value: 'not connected yet', tone: 'unread' }]),
     tiles,
     notConnected('Amazon sales, ROAS and TACOS: no read carries Amazon sales yet, so they are not shown'),
-    block({ title: 'Still to connect', share: false, actions: [srcChip('Amazon Ads API, Amazon seller reports')] }, h('div', { class: 'nc-list' }, AMAZON_HOLDS.map(x => notConnected(x + ': not connected yet'))))));
+    block({ title: 'Still to connect', share: false, actions: [srcChip('Amazon Ads and seller reports')] }, h('div', { class: 'nc-list' }, AMAZON_HOLDS.map(x => notConnected(x + ': not connected yet'))))));
 }

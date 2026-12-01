@@ -66,10 +66,10 @@ const SENT = [
   ['c9', 'Friday list: what is coming', '2026-11-13', 'email', 21660, 0.455, 0.0131, 958, 13, 0.0022, 'Black Friday plans, new ball markers and a restock date.'],
   ['c4', 'Last weekend of the early sale', '2026-11-14', 'email', 21710, 0.398, 0.0093, 1186, 17, 0.0022, 'Second belt half off ends Sunday night. Here are the colors still in stock.'],
   ['c5', 'Ends tonight: second belt half off', '2026-11-15', 'email', 21744, 0.431, 0.0118, 1094, 15, 0.0023, 'A few hours left on the early sale.'],
-  ['c6', 'Ends tonight (text)', '2026-11-15', 'sms', 4088, null, 0.061, 412, 6, 0.0016, 'Northlake: second belt half off ends at midnight. Shop now.'],
+  ['c6', 'Ends tonight (SMS)', '2026-11-15', 'sms', 4088, null, 0.061, 412, 6, 0.0016, 'Northlake: second belt half off ends at midnight. Shop now.'],
   ['c10', 'Ball markers are back', '2026-11-19', 'email', 21802, 0.342, 0.0048, 436, 6, 0.0023, 'The brass set sold out in October. It is back, with a new magnet.'],
   ['c11', 'Black Friday starts Thursday', '2026-11-21', 'email', 21840, 0.468, 0.0102, 702, 10, 0.0027, 'Doors open Thursday at 6pm. Here is the deal, and how to be first in.'],
-  ['c12', 'Thursday reminder (text)', '2026-11-21', 'sms', 4124, null, 0.048, 188, 3, 0.0015, 'Northlake: Black Friday opens Thursday 6pm. Reply STOP to opt out.'],
+  ['c12', 'Thursday reminder (SMS)', '2026-11-21', 'sms', 4124, null, 0.048, 188, 3, 0.0015, 'Northlake: Black Friday opens Thursday 6pm. Reply STOP to opt out.'],
 ];
 function campaigns(act) {
   const f = factor(act), k = shift();
@@ -82,7 +82,7 @@ function campaigns(act) {
   }).reverse(),
   upcoming: [
     { id: 'u1', channel: 'email', name: 'Holiday gift guide', subject: 'Holiday gift guide', status: 'Scheduled', send_at: addDays(today(), 1) + 'T23:00:00+00:00' },
-    { id: 'u2', channel: 'sms', name: 'Gift guide (text)', subject: 'Gift guide (text)', status: 'Scheduled', send_at: addDays(today(), 1) + 'T23:05:00+00:00' },
+    { id: 'u2', channel: 'sms', name: 'Gift guide (SMS)', subject: 'Gift guide (SMS)', status: 'Scheduled', send_at: addDays(today(), 1) + 'T23:05:00+00:00' },
     { id: 'u3', channel: 'email', name: 'Last day to ship for the holidays', status: 'Draft', send_at: null },
   ],
   results_note: 'conversion_value is revenue attributed to the campaign by Klaviyo (Placed Order), not Triple Whale.' };

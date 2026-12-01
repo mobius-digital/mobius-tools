@@ -46,7 +46,7 @@ await ok('fix 5: the app icon on New customer MER and Cost per new customer says
   assert.equal(sourceTip({ id: 'app', formula: 'Ad spend / New customers', note: 'Ad spend over New customers' }), `Calculated by ${APP_NAME}: ad spend / new customers.`, 'the note that restates the formula is dropped');
   assert.equal(sourceTip({ id: 'app', formula: 'Meta sales / Meta spend' }), `Calculated by ${APP_NAME}: Meta sales / Meta spend.`, 'names keep their capitals');
   assert.match(sourceTip({ id: 'shopify', formula: 'Count of paid orders' }), /^From Shopify: .*Count of paid orders\.$/);
-  assert.equal(sourceTip({ id: 'mixed', formula: 'Meta + Google' }), 'All connected ad platforms plus custom ad spend, added up by ' + APP_NAME + '.', 'ad spend is one number, never framed per platform');
+  assert.equal(sourceTip({ id: 'mixed', formula: 'Meta + Google' }), 'All connected ad platforms plus other ad costs, added up by ' + APP_NAME + '.', 'ad spend is one number, never framed per platform');
   assert.ok(sourceTip({ id: 'nope' }).length > 10, 'never empty');
 });
 

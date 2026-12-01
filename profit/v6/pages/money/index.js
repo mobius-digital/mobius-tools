@@ -208,7 +208,7 @@ export default {
         ]);
       const reading = rows.some(r => r.state === 'loading');
       const table = h('section', { class: 'ab-card' }, h('header', null, h('h3', null, 'Retainers'), h('p', null, 'From Stripe. A dash means no subscription is linked to the brand.'),
-        (t => (t ? h('p', { class: 'mn-stamp' }, 'Oldest read ' + relativeTime(t)) : null))(oldestAsOf(st.answers))),
+        (t => (t ? h('p', { class: 'mn-stamp' }, 'Oldest update ' + relativeTime(t)) : null))(oldestAsOf(st.answers))),
         brands.length ? h('div', { class: 'ab-scroll' }, h('table', { class: 'ab-t mn-t', 'aria-label': 'Retainers' }, h('thead', null, head), h('tbody', null, rows.map(row))))
           : h('div', { style: { padding: '0 20px 16px' } }, empty({ title: 'No brands', text: 'There are no brands on this account yet.', icon: 'wallet' })),
         h('div', { class: 'mn-foot' }, h('span', null, rows.filter(r => r.state === 'ok').length + ' of ' + rows.length + ' linked'), h('span', { class: 'sp' }), oldLink('Move a billing day in the current ' + APP_NAME)));

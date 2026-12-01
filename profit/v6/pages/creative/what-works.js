@@ -117,7 +117,7 @@ function draw(root, ctx, { data, goals, model, fresh, alive, refresh }) {
     const split = tiles.split;
     const parts = split ? split.parts.filter(p => p.spend > 0) : [];
     const bar = parts.length ? h('div', { class: 'ww-split', role: 'group', 'aria-label': 'Spend by goal state' }, parts.map(p => {
-      const b = h('button', { type: 'button', class: p.id, style: { flex: String(p.spend) }, 'aria-pressed': String(st.states.has(p.id)), 'aria-label': `${p.label}: ${p.pct}% of spend, ${p.n} ads. Shows only these ads.`, title: `${p.label}: ${p.pct}%` });
+      const b = h('button', { type: 'button', class: p.id, style: { flex: String(p.spend) }, 'aria-pressed': String(st.states.has(p.id)), 'aria-label': `${p.label}: ${p.pct}% of spend, ${p.n} ${p.n === 1 ? 'ad' : 'ads'}. Shows only these ads.`, title: `${p.label}: ${p.pct}%` });
       b.addEventListener('click', () => toggleState(p.id));
       return b;
     })) : null;
@@ -174,7 +174,7 @@ function draw(root, ctx, { data, goals, model, fresh, alive, refresh }) {
     if (g.id === 'ad') { swap(groupsEl); return; }
     const rows = groupRows(data[g.rollup]);
     if (!rows.length) { swap(groupsEl, h('p', { class: 'ww-note' }, 'No ' + g.label.toLowerCase() + ' rollup in this read.')); return; }
-    const head = h('div', { class: 'ww-g head', 'aria-hidden': 'true' }, h('span', null, g.label + ' (sales ads)'), h('span', null, 'Share of spend over share of sales'), h('span', { class: 'v' }, 'ROAS'), h('span', { class: 'v cpa' }, 'Cost per sale'));
+    const head = h('div', { class: 'ww-g head', 'aria-hidden': 'true' }, h('span', null, g.label + ' (sales ads)'), h('span', null, 'Share of spend over share of sales'), h('span', { class: 'v' }, 'ROAS'), h('span', { class: 'v cpa' }, 'CPA'));
     swap(groupsEl, head, rows.map(r => {
       const b = h('button', { type: 'button', class: 'ww-g' + (r.small ? ' small' : ''), 'aria-pressed': String(st.key === r.key) },
         h('span', { class: 'n' }, h('b', null, groupName(g, r.key)), h('small', null, `${r.ads} ${r.ads === 1 ? 'ad' : 'ads'}, ${fmtValue(r.purchases, 'count')} sales${r.small ? ', small sample' : ''}`)),
@@ -199,7 +199,7 @@ function draw(root, ctx, { data, goals, model, fresh, alive, refresh }) {
         { id: 'spend', label: 'Spend', format: 'money', source: 'meta' },
         { id: 'purchases', label: 'Orders', format: 'count', source: line.logo },
         { id: 'roas', label: 'ROAS', format: 'ratio', source: line.logo },
-        { id: 'cpa', label: 'Cost per sale', format: 'money', source: line.logo },
+        { id: 'cpa', label: 'CPA', format: 'money', source: line.logo },
         { id: 'ctr', label: 'CTR', format: 'pct', source: 'meta' },
         { id: 'frequency', label: 'Frequency', format: 'ratio', source: 'meta', defaultShown: false },
         { id: 'age', label: 'Days live', format: 'count' },
@@ -273,11 +273,11 @@ function draw(root, ctx, { data, goals, model, fresh, alive, refresh }) {
   const cols = tireColumns(data.fatigue);
   const cross = crossesAt(cols, goals.cpa);
   const tire = cols.some(c => c.value != null) ? h('section', { class: 'ww-sec' },
-    h('h2', null, 'When ads tire here', h('small', null, 'Cost per sale by days since an ad first spent, ' + win.dates)),
+    h('h2', null, 'When ads tire here', h('small', null, 'CPA by days since an ad first spent, ' + win.dates)),
     h('div', { class: 'ww-chart' },
-      barChart({ series: cols.map(c => ({ label: c.label, value: c.value })), format: 'money', height: 220, name: 'Cost per sale', goal: goals.cpa != null ? { value: goals.cpa, name: goals.cpaName || 'Goal' } : null }),
+      barChart({ series: cols.map(c => ({ label: c.label, value: c.value })), format: 'money', height: 220, name: 'CPA', goal: goals.cpa != null ? { value: goals.cpa, name: goals.cpaName || 'Goal' } : null }),
       h('div', { class: 'ww-under' }, cols.map(c => h('span', { class: c.small ? 'small' : '' }, `${c.ads} ${c.ads === 1 ? 'ad' : 'ads'}, ${money(c.spend, { cur, compact: true })}${c.small ? ', small sample' : ''}`)))),
-    h('p', { class: 'ww-note' }, cross ? 'Cost per sale crosses the goal in ' + cross + '.' : goals.cpa != null ? 'No age bucket with enough sales is over the goal.' : 'No cost per sale goal set, so no goal line.')) : null;
+    h('p', { class: 'ww-note' }, cross ? 'CPA crosses the goal in ' + cross + '.' : goals.cpa != null ? 'No age bucket with enough sales is over the goal.' : 'No CPA goal set, so no goal line.')) : null;
 
   /* 6. new ads by week */
   const wk = weekColumns(data.weeks);

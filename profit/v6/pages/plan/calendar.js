@@ -13,7 +13,7 @@ import { block, clientView } from '../../kit/blocks.js';
 import { dataTable } from '../../kit/table.js';
 import { numText } from '../../kit/number.js';
 import { isSample } from '../../data.js';
-import { NONE } from '../../fmt.js';
+import { NONE, datesLabel } from '../../fmt.js';
 import { localDate, addDays } from '../../window.js';
 import { refresh } from '../../router.js';
 import { loadCalendar, dayNumbers } from './reads.js';
@@ -47,7 +47,7 @@ function openDay(d, date, client) {
     h('section', null, h('h3', null, date === d.today ? 'Today so far' : date > d.today ? 'Not over yet' : 'The day'), figs),
     h('section', null, h('h3', null, 'On the calendar'), evs.length ? h('ul', null, evs.map(e => h('li', null, h('b', null, e.name), h('small', null, [e.kind_label, span(e.start, e.end), statusWord(e.status)].filter(Boolean).join(' · ')),
       client ? null : (w => (w ? h('small', null, w.text) : null))(workDue(e))))) : h('p', { class: 'pl-fn' }, 'No sale, launch or ad push on this day.')),
-    h('section', null, h('h3', null, 'Sends'), sends.length ? h('ul', null, sends.map(s => h('li', null, h('b', null, s.name), h('small', null, (s.channel === 'sms' ? 'Text' : 'Email') + (s.planned ? ', planned' : ''))))) : h('p', { class: 'pl-fn' }, 'No email or text on this day.')),
+    h('section', null, h('h3', null, 'Sends'), sends.length ? h('ul', null, sends.map(s => h('li', null, h('b', null, s.name), h('small', null, (s.channel === 'sms' ? 'SMS' : 'Email') + (s.planned ? ', planned' : ''))))) : h('p', { class: 'pl-fn' }, 'No email or text on this day.')),
     h('section', null, h('h3', null, 'Ad changes'), h('p', { class: 'pl-fn' }, nCh ? `${nCh} ${nCh === 1 ? 'change' : 'changes'} ${client ? 'we told you about' : 'in the change log'} on this day. ` : 'No ad changes on this day. '),
       h('a', { href: changesHref(d.brand) }, 'Open Changes', ic('chevron-right'))));
   OPEN_SHEET = sheet({ title: dayName(date) + ', ' + date.slice(0, 4), sub: d.brand.name, body });
@@ -66,7 +66,7 @@ function liveStrip(d, client) {
       h('b', null, e.name), h('span', { class: 'w' }, span(e.start, e.end)),
       statusDot((STATUS[e.status] || {}).tone || 'quiet', statusWord(e.status)), w ? h('span', { class: 'w' }, w.text) : null);
   });
-  return block({ title: 'Live now and next 7 days', range: `${dayName(L.today)} to ${dayName(L.last)}, ${d.brand.name} time`, source: 'Calendar', brand: d.brand.name },
+  return block({ title: 'Live now and next 7 days', range: `${datesLabel(L.today, L.last)}, ${d.brand.name} time`, source: 'Calendar', brand: d.brand.name },
     cards.length ? h('div', { class: 'pl-live' }, cards) : h('p', { class: 'pl-fn' }, 'Nothing is live or starting in the next 7 days.'));
 }
 
@@ -90,12 +90,12 @@ function monthBlock(d, client, view, layers) {
     for (const date of dates) {
       const list = byDay.get(date) || [], sd = sends.filter(s => s.date === date), ch = layers.has('changes') ? d.changesByDay[date] || 0 : 0;
       const sale = date < d.today ? d.salesByDay.get(date) : null;
-      const label = `${dayName(date)}: ${[list.map(e => e.name).join(', '), sd.length ? sd.length + ' sends' : '', ch ? ch + ' ad changes' : '', sale != null ? 'store sales ' + money(sale, d.brand.currency) : ''].filter(Boolean).join('; ') || 'nothing on'}`;
+      const label = `${dayName(date)}: ${[list.map(e => e.name).join(', '), sd.length ? sd.length + (sd.length === 1 ? ' send' : ' sends') : '', ch ? ch + (ch === 1 ? ' ad change' : ' ad changes') : '', sale != null ? 'store sales ' + money(sale, d.brand.currency) : ''].filter(Boolean).join('; ') || 'nothing on'}`;
       cells.push(h('button', { type: 'button', class: 'pl-cd' + (date === d.today ? ' today' : ''), 'aria-label': label, onClick: () => openDay(d, date, client) },
         h('span', { class: 'n' }, String(+date.slice(8, 10))),
         list.slice(0, 3).map(e => h('span', { class: 'pl-ev ' + layerOf(e), title: e.name + ', ' + statusWord(e.status) }, e.name)),
         list.length > 3 ? h('span', { class: 'pl-ev chg' }, '+' + (list.length - 3) + ' more') : null,
-        sd.slice(0, 2).map(s => h('span', { class: 'pl-ev send' + (s.planned ? ' planned' : ''), title: s.name + (s.planned ? ' (planned)' : '') }, (s.channel === 'sms' ? 'Text: ' : 'Email: ') + s.name)),
+        sd.slice(0, 2).map(s => h('span', { class: 'pl-ev send' + (s.planned ? ' planned' : ''), title: s.name + (s.planned ? ' (planned)' : '') }, (s.channel === 'sms' ? 'SMS: ' : 'Email: ') + s.name)),
         sd.length > 2 ? h('span', { class: 'pl-ev chg' }, '+' + (sd.length - 2) + ' sends') : null,
         ch ? h('span', { class: 'pl-ev chg' }, ch + (ch === 1 ? ' ad change' : ' ad changes')) : null,
         sale != null ? h('span', { class: 'ft' }, money(sale, d.brand.currency)) : null));
@@ -157,6 +157,6 @@ export default {
   cleanup() { stopWatch(); if (OPEN_SHEET) { try { OPEN_SHEET.close(true); } catch {} OPEN_SHEET = null; } },
   render(el, ctx, d) {
     if (d && ctx.brand) watchMonth(d.month, q => monthFrom(q, localDate(ctx.brand.tz), { back: 2, ahead: 4 }), () => refresh());
-    try { render(el, ctx, d); } catch (e) { console.error(e); swap(el, errorState({ title: 'Could not draw the calendar', text: (e && e.message) || '' })); }
+    try { render(el, ctx, d); } catch (e) { console.error(e); swap(el, errorState({ title: 'Could not show the calendar', text: (e && e.message) || '' })); }
   },
 };

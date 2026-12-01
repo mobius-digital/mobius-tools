@@ -96,7 +96,7 @@ function tiles(m, b, cmpWord) {
     ? tile({ label: 'Biggest list', source: 'klaviyo', state: ok(L.size) ? null : 'none', value: ok(L.size) ? num(L.size) : 'No data',
       under: ok(L.net) ? h('span', null, h('span', { class: L.net >= 0 ? 'em-up-t' : 'em-dn-t' }, (L.net >= 0 ? '+' : '') + num(L.net)), ' email subscribers, whole account') : null,
       foot: ok(L.joined) ? num(L.joined) + ' joined, ' + num(L.left || 0) + ' left in these dates' : 'Size today' })
-    : tile({ label: 'Biggest list', source: 'klaviyo', state: 'none', value: kl.noKey ? 'Not connected' : 'Not read', foot: kl.noKey ? 'Add the Klaviyo key in Brand settings' : 'Klaviyo did not answer' });
+    : tile({ label: 'Biggest list', source: 'klaviyo', state: 'none', value: kl.noKey ? 'Not connected' : 'Not read', foot: kl.noKey ? 'Connect Klaviyo in Brand settings' : 'Klaviyo did not answer' });
   return h('div', { class: 'em-tiles' }, t1, t2, t3, t4);
 }
 
@@ -108,7 +108,7 @@ function twoReads(m) {
     h('div', { class: 'em-two' },
       h('div', null, h('small', null, 'Read through Triple Whale'), h('b', { class: 'num' }, usd(s.lead)), h('p', null, 'The lead number on every tab')),
       h('div', null, h('small', null, 'Read from Klaviyo'), h('b', { class: 'num' }, kl.ok && kl.salesRead ? usd(s.second) : 'Not read'),
-        h('p', null, kl.noKey ? 'Klaviyo is not connected' : kl.error ? 'Klaviyo did not answer' : !kl.salesRead ? 'Klaviyo did not return its sales' : !kl.covered ? coverWords(kl) : 'With the brand\'s Klaviyo key')),
+        h('p', null, kl.noKey ? 'Klaviyo is not connected' : kl.error ? 'Klaviyo did not answer' : !kl.salesRead ? 'Klaviyo did not return its sales' : !kl.covered ? coverWords(kl) : 'Straight from the brand\'s Klaviyo account')),
       h('div', null, h('small', null, 'Timing difference'), h('b', { class: 'num' }, diff), h('p', null, ok(s.diff) ? 'Read through Triple Whale minus read from Klaviyo' : why))),
     h('p', { class: 'em-why' }, "Both numbers are Klaviyo's placed order credit. Triple Whale keeps a copy by order day; Klaviyo counts by the day the order happened in its own time zone, so the two drift apart at the edges of a date range. It is one credit, so they are never added."),
     notReadLine(kl.reason));

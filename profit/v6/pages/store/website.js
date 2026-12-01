@@ -38,8 +38,8 @@ function funnelView(ctx, d) {
   const cmp = ctx.compare === 'previous' && f.hasPrev;
   /* one base: every step and its previous period as a share of sessions (metrics.websiteFunnelFrom) */
   const rows = f.steps.map(st => ({ label: st.label, value: st.value, prev: cmp ? st.prev : null,
-    note: st.id === 'sessions' ? (cmp && st.prev != null ? 'prev ' + numText(st.prev, 'count') : null)
-      : numText(st.rate, 'pct') + ' of sessions' + (cmp && st.prevRate != null ? ', prev ' + numText(st.prevRate, 'pct') : '') }));
+    note: st.id === 'sessions' ? (cmp && st.prev != null ? 'Previous period ' + numText(st.prev, 'count') : null)
+      : numText(st.rate, 'pct') + ' of sessions' + (cmp && st.prevRate != null ? ', previous period ' + numText(st.prevRate, 'pct') : '') }));
   const chart = gateChart('store-website-conversion-funnel', () => barList({ rows, format: 'count', label: 'Conversion funnel', prevLabel: 'Previous period' }));
   const out = [block({ title: 'Conversion funnel', range: win.dates + ' · each step as a share of sessions' + (cmp ? ' · dashed tick: previous period' : ''), source: src }, chart ? chart.el : null,
     f.via === 'pixel' ? h('p', { class: 'st-foot' }, f.source.note + '.') : null)];

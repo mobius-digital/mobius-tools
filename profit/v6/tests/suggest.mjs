@@ -173,7 +173,7 @@ await ok('a No the server cannot file says so and sends nothing more ("Which cal
   const c = actRow(await call('bl_nl_1'));
   const seen = recorder({ 'buyer.disagree': { error: 'Which call?' } });
   const r = await sayNoWrites(write, c, 'Not now');
-  assert.match(r.error, /not one of the rule suggestions/);
+  assert.match(r.error, /not a rule suggestion, so the No was not saved/);
   assert.deepEqual(seen.map(s => s.name), ['buyer.disagree']);
   setWriter(null);
 });

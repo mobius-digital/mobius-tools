@@ -112,10 +112,10 @@ function mk(key, b, win, f) {
   const d = CATALOG[key] || {};
   let state = f.state || 'ok', note = f.stateNote || null;
   const asOf = f.asOf ? new Date(f.asOf).toISOString() : null;
-  if (state === 'ok' && f.value == null) { state = 'pending'; note = note || 'Not synced for this window yet'; }
+  if (state === 'ok' && f.value == null) { state = 'pending'; note = note || 'Not synced for these dates yet'; }
   if (state === 'ok' && asOf && !isSample()) {
     const shelf = win.partial ? SHELF.live : SHELF.nightly;
-    if (Date.now() - Date.parse(asOf) > shelf) { state = 'stale'; note = 'Last read ' + relativeTime(asOf); }
+    if (Date.now() - Date.parse(asOf) > shelf) { state = 'stale'; note = 'Last updated ' + relativeTime(asOf); }
   }
   if (state === 'ok' && win.partial) { state = 'partial_day'; note = 'Today so far'; }
   return {
@@ -426,7 +426,7 @@ export async function adSpend(brand, win, opts = {}) {
       return { value: Object.values(parts).reduce((t, v) => t + (v || 0), 0), parts };
     });
     if (s.fail) return s.fail;
-    const LBL = { meta: 'Meta', google: 'Google', tiktok: 'TikTok', pinterest: 'Pinterest', amazon: 'Amazon ads', extra: 'Custom ad spend' };
+    const LBL = { meta: 'Meta', google: 'Google', tiktok: 'TikTok', pinterest: 'Pinterest', amazon: 'Amazon ads', extra: 'Other ad costs' };
     const srcOf = k => (k === 'extra' ? src('app', 'Brand costs') : k === 'meta' ? src('meta') : src(k in SOURCES ? k : 'triple_whale', `${LBL[k]} spend, read through Triple Whale`));
     const rows = s.rows.map(r => ({ id: r.id, label: r.label, value: r.value, source,
       children: sumBreakdown(Object.keys(LBL).filter(k => r.parts[k] > 0).map(k => ({ id: k, label: LBL[k], value: r.parts[k], source: srcOf(k) })), r.value, 'money').rows }));
@@ -453,7 +453,7 @@ export async function adSpend(brand, win, opts = {}) {
   }
   const t = client.data && client.data.totals;
   const extra = t ? num(t.ad_expense) : null;
-  if (extra > 0) rows.push({ id: 'extra', label: 'Custom ad spend', value: extra, source: src('app', 'Brand costs') });
+  if (extra > 0) rows.push({ id: 'extra', label: 'Other ad costs', value: extra, source: src('app', 'Brand costs') });
   const value = rows.length ? r2(rows.reduce((s, r) => s + r.value, 0)) : null;
   const stamps = [client.asOf, ...plats.map(m => Date.parse(m.asOf) || null)].filter(Boolean);
   const f = { value, source, asOf: stamps.length ? Math.min(...stamps) : null };
@@ -522,7 +522,7 @@ export async function salesWalk(brand, win, opts = {}) {
   const [st, sales] = await Promise.all([sStoreRow(b, win, opts), storeSales(b, win, { compare: 'none', breakdown: false, series: false, goal: false, fresh: opts.fresh })]);
   const sc = st.row && st.row.cur;
   const source = st.row ? storeSourceOf(st.row, win) : src('shopify');
-  if (!sc || !okNum(sc.gross)) return { ...base, ...S_STATE({ source, window: win, asOf: st.asOf, state: st.error ? 'error' : 'pending', stateNote: st.error ? String(st.error.message || st.error) : 'The store read has no gross sales for these dates' }) };
+  if (!sc || !okNum(sc.gross)) return { ...base, ...S_STATE({ source, window: win, asOf: st.asOf, state: st.error ? 'error' : 'pending', stateNote: st.error ? String(st.error.message || st.error) : 'Shopify has no gross sales for these dates' }) };
   const kind = compareKind(opts), cw = kind ? compareWindow(win, kind) : null;
   const pv = cw && sPrevOk(st.data, cw) ? st.row.prev : null;
   const parts = [['gross', 'Gross sales', 'gross', 1], ['discounts', 'Discounts', 'discounts', -1], ['returns', 'Returns', 'returns', -1], ['shipping', 'Shipping charged', 'shipping', 1]];
@@ -542,7 +542,7 @@ export async function salesWalk(brand, win, opts = {}) {
   const prevTotal = pv ? r2(['gross', 'shipping'].reduce((t, k) => t + (num(pv[k]) || 0), 0) - ['discounts', 'returns'].reduce((t, k) => t + (num(pv[k]) || 0), 0)) : null;
   return { ...base, rows, total, totalPctOfGross: sPct(total, sc.gross), prevTotal, walked, gap: okNum(total) ? r2(total - walked) : null, equalsStoreSales: okNum(total) && Math.abs(sum - total) < 0.01,
     scope: sales.scope || STORE_SCOPE.all.id, includes: sales.includes || STORE_SCOPE.all.label,
-    compareNote: kind && !pv ? (kind === 'previous' ? 'The store read did not send the previous period' : 'The store read sends the previous period only') : null,
+    compareNote: kind && !pv ? (kind === 'previous' ? 'Shopify did not send the previous period' : 'Shopify sends the previous period only') : null,
     ...S_STATE({ source, window: win, asOf: st.asOf, state: total == null ? 'pending' : 'ok', stateNote: total == null ? sales.stateNote || 'Store sales not synced yet' : null }) };
 }
 
@@ -557,7 +557,7 @@ async function storeMoneyLine(key, brand, win, opts = {}) {
   const [st, sales] = await Promise.all([sStoreRow(b, win, opts), storeSales(b, win, { compare: 'none', breakdown: false, series: false, goal: false, fresh: opts.fresh })]);
   const sc = st.row && st.row.cur;
   if (st.row) source = storeSourceOf(st.row, win);
-  if (!sc) return { ...mk(key, b, win, { value: null, label: L.label, format: 'money', source, state: st.error ? 'error' : 'pending', stateNote: st.error ? String(st.error.message || st.error) : 'Not in the store read for these dates' }), better: 'down', rate: null };
+  if (!sc) return { ...mk(key, b, win, { value: null, label: L.label, format: 'money', source, state: st.error ? 'error' : 'pending', stateNote: st.error ? String(st.error.message || st.error) : 'Shopify has no number for these dates' }), better: 'down', rate: null };
   const value = num(sc[L.field]);
   const den = key === 'discounts' ? num(sc.gross) : sales.value;
   const rate = sPct(value, den);
@@ -570,7 +570,7 @@ async function storeMoneyLine(key, brand, win, opts = {}) {
     compare = { kind, window: cw, value: then, delta: r2(delta), deltaPct: delta != null && then ? delta / Math.abs(then) : null, better: delta == null || delta === 0 ? null : delta < 0 };
   }
   const m = mk(key, b, win, { value, label: L.label, format: 'money', source, asOf: st.asOf, definitionText: L.definitionText, formula: L.formula, compare,
-    compareNote: kind && !pv ? 'Compare: the store read sends the previous period only' : null,
+    compareNote: kind && !pv ? 'Compare: Shopify sends the previous period only' : null,
     parts: { num: value, den, denLabel: L.den } });
   return { ...m, better: 'down', rate, rateLabel: L.label === 'Discounts' ? 'of gross sales' : 'of store sales' };
 }
@@ -625,8 +625,8 @@ export function productRowsFrom(answer, { brand, win, asOf = null } = {}) {
   const b = brandObj(brand);
   const row = answer && Array.isArray(answer.brands) ? answer.brands.find(x => !x.act_id || (b !== 'all' && x.act_id === b.id)) || null : null;
   const list = row && Array.isArray(row.products) ? row.products : null;
-  const source = src('triple_whale', 'About: Triple Whale orders, first 3 items per cart, top 12');
-  if (!list) return { key: 'products', rows: [], total: null, approx: true, note: source.note, ...S_STATE({ source, window: win, asOf, state: 'pending', stateNote: 'No products in the store read for these dates' }) };
+  const source = src('triple_whale', 'Estimate from Triple Whale orders: the first 3 items in each cart, top 12 products');
+  if (!list) return { key: 'products', rows: [], total: null, approx: true, note: source.note, ...S_STATE({ source, window: win, asOf, state: 'pending', stateNote: 'No products from Shopify for these dates' }) };
   const rows = list.map(p => ({ id: String(p.id), title: p.title || String(p.id), orders: num(p.orders), sales: num(p.revenue ?? p.sales) }));
   const total = r2(rows.reduce((t, r) => t + (r.sales || 0), 0));
   rows.forEach(r => { r.share = sPct(r.sales, total); });
@@ -803,10 +803,10 @@ async function storeRatio(key, brand, win, opts, topFn, bottomFn) {
   const n = top, d = bottom;
   const value = div(top.value, bottom.value);
   const bad = [n, d].find(m => m.state === 'error' || m.state === 'not_connected');
-  const f = { value, source: src('app', `${top.label} over ${bottom.label}`), asOf: [n.asOf, d.asOf].filter(Boolean).sort()[0] || null };
+  const f = { value, source: src('app', `${top.label} over ${String(bottom.label || '').toLowerCase()}`), asOf: [n.asOf, d.asOf].filter(Boolean).sort()[0] || null };
   if (bad) { f.state = bad.state === 'error' ? 'error' : 'pending'; f.stateNote = `${bad.label}: ${bad.stateNote}`; }
   else if (n.state === 'pending' || d.state === 'pending') { f.state = 'pending'; f.stateNote = (n.state === 'pending' ? n : d).stateNote; }
-  if (bottom.value === 0) { f.state = 'pending'; f.stateNote = `No ${bottom.label.toLowerCase()} in this window`; }
+  if (bottom.value === 0) { f.state = 'pending'; f.stateNote = `No ${bottom.label.toLowerCase()} for these dates`; }
   if (key === 'new_customer_mer') f.includes = 'Email first orders included';
   /* Store MER (and CAC beside it) carries its store sales scope, so the label is the same one store sales prints */
   if (key === 'store_mer') { f.scope = n.scope || STORE_SCOPE.all.id; f.includes = STORE_SCOPE[f.scope].label; }
@@ -1132,7 +1132,7 @@ const pathsWin = (paths, ctx) => (paths && paths.from && paths.to ? { ...((ctx &
     channel; a cell under 30 orders keeps its count only (no percent). */
 export function overlapFrom(paths, ctx = {}) {
   const S = pathsState(paths);
-  const base = { source: CUST_SRC('Paid ad clicks per order, Triple Whale linear (all)'), window: pathsWin(paths, ctx), asOf: custAsOf(ctx), ...S };
+  const base = { source: CUST_SRC('Paid ad clicks per order, Triple Whale, every paid click on the way to the order'), window: pathsWin(paths, ctx), asOf: custAsOf(ctx), ...S };
   if (S.state !== 'ok') return { ...base, claimed: null, real: null, doublePct: null, store: null, rows: [], matrixPct: { labels: [], values: [], counts: [] }, low: false };
   const C = paths.channels || [], M = paths.matrix || [];
   const rows = (paths.solo || []).map(r => ({ channel: r.channel, id: channelId(r.channel), touched: num(r.orders) || 0, solo: num(r.solo) || 0, shared: num(r.shared) || 0, revenue: num(r.revenue) }));
@@ -1921,7 +1921,7 @@ export function profitStatementFrom(answer, { health = null, spend = null } = {}
   const win = ctx.win || null;
   const t = answer && answer.totals;
   const base = { source: storeSourceOf(answer, win), costSource: src('triple_whale', 'Costs: Triple Whale cost settings and the brand cost rules'), window: win, asOf: isoOf((answer && answer.live_as_of) || ctx.asOf) };
-  if (!t) return { ...base, state: 'error', stateNote: 'The store read did not answer', verdict: costVerdict(health), rows: [], totals: null, addsUp: false, flat: null, spendNote: null };
+  if (!t) return { ...base, state: 'error', stateNote: 'Shopify did not answer', verdict: costVerdict(health), rows: [], totals: null, addsUp: false, flat: null, spendNote: null };
   const v = costVerdict(health);
   const sales = num(t.sales), orders = num(t.orders), adSpend = num(t.spend);
   const flat = okNum(answer.margin_pct) ? +answer.margin_pct : null;

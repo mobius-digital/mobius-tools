@@ -172,7 +172,7 @@ function controller(root, ctx, kind) {
       finishing() ? pill('warn', staleFinish() ? 'Finish cut off' : 'Finishing') : null,
       finished() ? pill('good', 'Finished ' + clock(C.call.finished_at) + (isClient ? '' : ' by ' + firstName(C.call.finished_by))) : null,
       h('span', { class: 'sp' }), saveEl, present,
-      h('p', { class: 'mt-model' }, 'Numbers from each brand\'s weekly report as it will be sent. Spend from each platform. Sales credited by Triple Whale last platform click.'));
+      h('p', { class: 'mt-model' }, 'Numbers from each brand\'s weekly report as it will be sent. Spend from each platform. Sales credited by Triple Whale, last click.'));
     paintSave();
   }
   function paintSave() {
@@ -477,7 +477,7 @@ function controller(root, ctx, kind) {
         r.summary ? h('div', { class: 'mt-read' }, h('b', null, 'How we read it. '), r.summary) : null);
     });
 
-    const platBlock = later({ title: 'By platform', source: 'Spend: each platform · Sales: Triple Whale last platform click' }, x.rep, r => {
+    const platBlock = later({ title: 'By platform', source: 'Spend: each platform · Sales: Triple Whale, last click' }, x.rep, r => {
       if (!r.frozen) return h('p', { class: 'muted' }, r.read === 'none' ? 'Comes with the weekly report.' : 'Not read.');
       const f = r.frozen;
       const credit = Object.entries(f.credited || {}).filter(([, m]) => m && m.value != null).map(([id, m]) => ({ id, label: id, revenue: m.value }));
@@ -511,7 +511,7 @@ function controller(root, ctx, kind) {
         svgNode(sourceLogo(r2.objectType && /google/i.test(r2.objectType) ? 'google' : 'meta', 16)),
         h('div', null, h('b', null, plainStatus(r2.summary || r2.category || 'Change')), h('span', { class: 'muted' }, [r2.objectName, isClient ? 'Our team' : r2.actor].filter(Boolean).join(' · ')), r2.clientWhy ? h('span', { class: 'mt-why' }, r2.clientWhy) : null))));
     });
-    const adsBlock = later({ title: 'Best ads', source: 'Meta ads by spend · Sales: Triple Whale last platform click' }, x.ads, st => {
+    const adsBlock = later({ title: 'Best ads', source: 'Meta ads by spend · Sales: Triple Whale, last click' }, x.ads, st => {
       if (st.state === 'error') return errLine('Could not read the ads.', isClient ? null : st.stateNote);
       const list = bestAds(st.rows, { n: 4, floor: 50 });
       if (!list.length) return h('p', { class: 'muted' }, 'No ads over $50 of spend in these dates.');

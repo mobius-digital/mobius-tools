@@ -16,8 +16,9 @@ import { cellBar, SCALE_NOTE } from './bar.js';
 import { numText, wholeColumn, columnText } from './number.js';
 import { sourceLogo } from '../icons.js';
 import { modelLabel } from '../sources.js';
+import { NONE } from '../fmt.js';
 
-const NAME = { meta: 'Meta', google: 'Google', tiktok: 'TikTok', snapchat: 'Snapchat', pinterest: 'Pinterest', youtube: 'YouTube', amazon: 'Amazon ads', email: 'Email and SMS', extra: 'Custom ad spend' };
+const NAME = { meta: 'Meta', google: 'Google', tiktok: 'TikTok', snapchat: 'Snapchat', pinterest: 'Pinterest', youtube: 'YouTube', amazon: 'Amazon ads', email: 'Email and SMS', extra: 'Other ad costs' };
 const LOGO = { email: 'klaviyo', extra: 'app', direct: null };
 const OWN = ['meta', 'google', 'tiktok', 'snapchat', 'youtube', 'amazon'];
 export const REMAINDER_LABEL = 'Not credited to an ad';
@@ -83,17 +84,18 @@ export function salesByChannel({ t, model = 'tw_pixel', spendFails = [], links =
     return links[r.id] ? h('a', { class: 'sbc-ch', href: links[r.id], 'aria-label': `${r.label}, open its page for the same dates` }, ...kids) : h('span', { class: 'sbc-ch' }, ...kids);
   };
   const spendCell = r => (r.spend == null ? (fails.includes(r.label) ? h('span', { class: 'sbc-warn' }, 'Did not load') : '') : cellBar({ value: r.spend, max: maxS, format: 'money', whole: wS }));
-  /* an empty cell says so in a muted word with a tip ("Not yet" on a window that holds today, else "None"), never a
-     blank that reads as missing; a row with nothing credited shows no ROAS (0.00x on a part day is not a result) */
-  const dash = tip => h('span', { class: 'sbc-none', title: tip }, partial ? 'Not yet' : 'None');
+  /* an empty cell says what is missing in a muted word with a tip ("Not yet" on a window that holds today, else "No
+     spend", "No sales" and so on), never a blank that reads as missing; a row with nothing credited shows no ROAS
+     (0.00x on a part day is not a result) */
+  const dash = (tip, word = NONE) => h('span', { class: 'sbc-none', title: tip }, partial ? 'Not yet' : word);
   const noSales = r => !(+r.sales > 0);
   const tr = r => h('tr', { class: r.remainder ? 'rest' : null },
     h('th', { scope: 'row' }, nameCell(r)),
-    h('td', { class: 'n', 'data-l': 'Spend' }, spendCell(r) || (r.remainder ? '' : dash('No spend in this window'))),
-    h('td', { class: 'n', 'data-l': 'Sales' }, r.sales == null || (noSales(r) && !r.remainder) ? (r.remainder ? '' : dash(partial ? 'Nothing credited yet; today is still being credited' : 'Nothing credited in this window')) : r.remainder ? columnText(r.sales, 'money', { whole: wR }) : cellBar({ value: r.sales, max: maxR, format: 'money', whole: wR })),
-    h('td', { class: 'n', 'data-l': 'ROAS' }, r.roas == null || noSales(r) ? (r.remainder ? '' : dash('No credited sales, so no ROAS')) : numText(r.roas, 'ratio')),
-    h('td', { class: 'n', 'data-l': 'New customers' }, r.nc == null ? (r.remainder ? '' : dash('No new customers credited')) : numText(r.nc, 'count')),
-    h('td', { class: 'n', 'data-l': 'Cost per new customer' }, r.cpn == null ? (r.remainder ? '' : dash('No new customers credited, so no cost per new customer')) : columnText(r.cpn, 'money', { whole: wC })),
+    h('td', { class: 'n', 'data-l': 'Spend' }, spendCell(r) || (r.remainder ? '' : dash('No spend for these dates', 'No spend'))),
+    h('td', { class: 'n', 'data-l': 'Sales' }, r.sales == null || (noSales(r) && !r.remainder) ? (r.remainder ? '' : dash(partial ? 'Nothing credited yet; today is still being credited' : 'Nothing credited for these dates', 'No sales')) : r.remainder ? columnText(r.sales, 'money', { whole: wR }) : cellBar({ value: r.sales, max: maxR, format: 'money', whole: wR })),
+    h('td', { class: 'n', 'data-l': 'ROAS' }, r.roas == null || noSales(r) ? (r.remainder ? '' : dash('No credited sales, so no ROAS', 'No sales')) : numText(r.roas, 'ratio')),
+    h('td', { class: 'n', 'data-l': 'New customers' }, r.nc == null ? (r.remainder ? '' : dash('No new customers credited', 'None credited')) : numText(r.nc, 'count')),
+    h('td', { class: 'n', 'data-l': 'Cost per new customer' }, r.cpn == null ? (r.remainder ? '' : dash('No new customers credited, so no cost per new customer', 'None credited')) : columnText(r.cpn, 'money', { whole: wC })),
     h('td', { class: 'gray', 'data-l': 'Platform reports' }, r.platformText ? `${NAME[r.id] || r.label}: ${columnText(r.platform, 'money', { whole: wP })}` : ''));
   /* rule 2: the in-cell bars run to the largest row of their column, said once under the table */
   const table = h('table', { class: 'sbc', 'aria-label': label }, h('caption', { class: 'sbc-cap' }, SCALE_NOTE.largest),

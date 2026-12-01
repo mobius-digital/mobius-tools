@@ -21,7 +21,7 @@ const LIVE = ['ok', 'stale', 'partial_day'];
 /** One kpiTile from a Metric (shared by the Store pages). extra: { foot, better, cmpWord }. */
 export function tileFor(m, { foot = null, better, cmpWord = null } = {}) {
   const c = m.compare && m.compare.value != null ? m.compare : null;
-  const cmp = c ? (c.window && c.window.dates ? c.window.dates + ' ' : 'Was ') + numText(c.value, m.format, { cur: m.currency }) : m.compareNote || '';
+  const cmp = c ? (c.window && c.window.dates ? c.window.dates + ' ' : 'Previous period ') + numText(c.value, m.format, { cur: m.currency }) : m.compareNote || '';
   const st = m.state === 'not_connected' ? 'not_connected' : m.state === 'error' ? 'error' : 'ok';
   return kpiTile({ key: m.key, label: m.label, source: m.source, logo: m.source && m.source.id, formula: m.definition && m.definition.formula, value: m.value, format: m.format, cur: m.currency,
     change: c ? c.deltaPct : null, changeLabel: cmpWord || (c && c.window ? 'vs ' + c.window.dates : null), cmp, state: st, errorText: m.stateNote, better,
@@ -115,7 +115,7 @@ function daysBlock(ctx, d) {
   const tb = dataTable({ id: 'store.sales.days', label: 'Sales by day', columns, rows, total: { ...t.total, name: 'Total' }, currency: cur, sort: { by: 'name', dir: 'asc' } });
   const off = check.off.map(o => ({ sales: 'store sales', orders: 'orders', newCustomers: 'new customers', spend: 'ad spend' }[o.key]));
   return block({ title: 'Sales by day', range: ctx.win.dates + ' · total = the tiles', source: 'Store and ad platforms', flush: true }, tb.el,
-    !check.ok ? h('p', { class: 'st-foot' }, 'The days do not add up to the total for ' + off.join(' and ') + (t.spendNote ? ': ' + t.spendNote : '') + (t.sample ? ' (a gap in the sample world’s spend by day, not in the live reads)' : '') + '.') : null);
+    !check.ok ? h('p', { class: 'st-foot' }, 'The days do not add up to the total for ' + off.join(' and ') + (t.spendNote ? ': ' + t.spendNote : '') + (t.sample ? ' (sample numbers only)' : '') + '.') : null);
 }
 
 function channelsBlock(ctx, d) {
@@ -128,7 +128,7 @@ function channelsBlock(ctx, d) {
     { id: 'share', label: 'Share', format: 'pct' },
   ];
   const rows = c.rows.map(r => ({ ...r, name: r.label + (r.note ? ' (' + r.note + ')' : '') }));
-  return block({ title: 'Sales by channel', range: ctx.win.dates, source: 'Store read and Triple Whale', flush: true },
+  return block({ title: 'Sales by channel', range: ctx.win.dates, source: 'Shopify and Triple Whale', flush: true },
     dataTable({ id: 'store.sales.channels', label: 'Sales by channel', columns, rows, total: { name: 'Total', sales: c.total }, currency: ctx.brand.currency, chooser: false, views: false }).el);
 }
 
@@ -158,7 +158,7 @@ export default {
     const tiles = tileRow([tileFor(s, { cmpWord }), tileFor(d.orders, { cmpWord }), tileFor(d.aov, { cmpWord }), tileFor(d.nc, { cmpWord }),
       tileFor(d.disc, { foot: rateFoot(d.disc), better: 'down', cmpWord }), tileFor(d.refunds, { foot: rateFoot(d.refunds), better: 'down', cmpWord })]);
     const [heat, hist] = sampleCharts(ctx);
-    const missing = notConnected('Orders by day and hour, and order value distribution: not connected yet. They need a read of each order; with ?sample=1 they draw on sample numbers');
+    const missing = notConnected('Orders by day and hour, and order value distribution: not connected yet. They need each order’s details, which are not connected yet');
     el.append(h('div', { class: 'st' },
       tiles, h('p', { class: 'st-scope' }, scopeOf(s).name + ': ' + scopeOf(s).label),
       gateChart('store-sales-store-sales-and-store-mer', () => chartBlock(ctx, d)), gateChart('store-sales-sales-breakdown', () => walkBlock(ctx, d)), daysBlock(ctx, d), channelsBlock(ctx, d), heat, hist, missing));

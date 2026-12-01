@@ -4,8 +4,8 @@
    first spend day, and 14 day rows for three ads: one fading, one close to fading, one steady. Sample only. */
 
 const BUCKETS = [
-  { label: 'Days 0-3', spend: 2100, orders: 70, impr: 140000, clicks: 2100, ads: 9 },
-  { label: 'Days 4-7', spend: 3300, orders: 112, impr: 210000, clicks: 2940, ads: 9 },
+  { label: 'Days 0 to 3', spend: 2100, orders: 70, impr: 140000, clicks: 2100, ads: 9 },
+  { label: 'Days 4 to 7', spend: 3300, orders: 112, impr: 210000, clicks: 2940, ads: 9 },
   { label: 'Week 2', spend: 5200, orders: 160, impr: 340000, clicks: 4250, ads: 8 },
   { label: 'Week 3', spend: 3900, orders: 98, impr: 262000, clicks: 2900, ads: 6 },
   { label: 'Week 4', spend: 1500, orders: 33, impr: 104000, clicks: 1000, ads: 3 },

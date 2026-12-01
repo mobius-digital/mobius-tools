@@ -43,7 +43,8 @@ export function normalise(r) {
   let brand = r.brand && r.brand !== 'all' ? brandBySlug(r.brand) : null;
   if (r.top) {
     const line = lineOf(r.top);
-    if (canOpen(line, role) || (SAMPLE && (r.top === 'design' || r.top === 'gallery'))) return { top: r.top, view: 'brand', brand: brand ? brand.slug : null, line: r.top, tab: 'index' };
+    /* Design and Gallery are owner-only previews in every mode: a team member or a client never reaches them */
+    if (canOpen(line, role)) return { top: r.top, view: 'brand', brand: brand ? brand.slug : null, line: r.top, tab: 'index' };
   }
   /* an agency line (All brands, Team, Money, Clients, Approvals) always opens the agency view */
   const asked = lineOf(r.line, brand);
@@ -155,6 +156,8 @@ function plainFrame(el) {
 }
 /* Lines with no v6 page yet open the matching page of the current app (?open=<id>&act=<brand id|all>). */
 const OLD = { 'sale-day/index': 'warlive', 'creative/what-works': 'tests', 'creative/production': 'production', 'creative/library': 'library', 'store/sales': 'store', 'store/products': 'stock', 'store/website': 'website', 'customers/value': 'customers', 'customers/overlap': 'customers', 'customers/repeat': 'customers', 'plan/pace': 'month', 'plan/profit': 'profit', 'plan/calendar': 'calendar', 'changes/index': 'changes', 'all-brands/index': 'morning', 'team/index': 'workload', 'money/index': 'economics', 'clients/index': 'settings', 'approvals/index': 'buyer', 'my-day/index': 'mywork', 'settings/index': 'settings' };
+/* a client (or See as client) reads the line's text only: the current app is the team's */
+const clientSide = () => { const s = session(); return !!s && (s.role === 'client' || !!s.asClient); };
 function oldLink(line, tab, brand) {
   const id = OLD[line.id + '/' + tab.id] || OLD[line.id + '/index'];
   const a = document.createElement('a'); a.className = 'btn primary';
@@ -209,7 +212,7 @@ async function showPage(route, { soft = false } = {}) {
     return;
   }
   if (!m) {
-    el.replaceChildren(S ? S.empty({ title: line.label, text: line.text, icon: line.icon, action: oldLink(line, tabDef, ctx.brand) }) : textNode(line.text));
+    el.replaceChildren(S ? S.empty({ title: line.label, text: line.text, icon: line.icon, action: clientSide() ? null : oldLink(line, tabDef, ctx.brand) }) : textNode(line.text));
     if (!soft) scrollTop();
     return;
   }

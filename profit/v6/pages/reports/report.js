@@ -57,6 +57,8 @@ import { CSS } from './styles.js';
 const asSent = d => (d.sent ? 'Report as sent' : 'Report draft');
 const KIND_WORD = { weekly: 'Weekly report', monthly: 'Monthly report' };
 const PREV_WORD = { weekly: 'Previous week', monthly: 'Previous month' };
+/* the compare value reads its dates when they fit ("Nov 17 to 23 $75,550"), the way Home and Store do */
+const prevText = d => (d.prevP && d.prevP.from && d.prevP.to ? datesLabel(d.prevP.from, d.prevP.to) : PREV_WORD[d.p.kind]);
 const MONTH = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 const monthName = s => MONTH[+s.slice(5, 7) - 1];
 const query = () => String(location.hash).split('?')[1] || '';
@@ -259,7 +261,7 @@ function cover(d, ctx, st, srcLine, busy, top = ['numbers', 'read'], chip = null
   const left = h('div', { class: 'rp-cv-l' }, head,
     heroNumber({ value: s.value, format: 'money', label: d.useFrozen ? (d.frozen.scope.name || title('store_sales')) : scopeOf(s).name, sub: s.value != null ? (d.useFrozen ? d.frozen.scope.label : scopeOf(s).label) : null }),
     h('div', { class: 'rp-vs' }, s.compare ? changeChip({ key: 'store_sales', value: s.value, prev: s.compare.value, label: 'vs ' + datesLabel(d.prevP.from, d.prevP.to) }) : null,
-      h('span', { class: 'muted' }, s.compare ? `${PREV_WORD[d.p.kind]} ${whole(s.compare.value)}` : d.useFrozen && d.frozen.noCompare ? d.frozen.previousNote : 'No earlier period to compare')),
+      h('span', { class: 'muted' }, s.compare ? `${prevText(d)} ${whole(s.compare.value)}` : d.useFrozen && d.frozen.noCompare ? d.frozen.previousNote : 'No earlier period to compare')),
     salesBars(d),
     stateNote(s),
     frozenLine(d, ctx, moved),
@@ -288,11 +290,11 @@ function cover(d, ctx, st, srcLine, busy, top = ['numbers', 'read'], chip = null
 function frozenLine(d, ctx, moved) {
   if (!d.row) return h('p', { class: 'rp-frz muted' }, 'Live numbers for these dates: no report is made for them yet.');
   if (!d.sent) {
-    if (!d.frozen) return nc('The report draft: not read yet. These are live numbers for the same dates.') || h('p', { class: 'rp-frz muted' }, 'Live numbers for these dates.');
+    if (!d.frozen) return nc('The report draft: not loaded yet. These are live numbers for the same dates.') || h('p', { class: 'rp-frz muted' }, 'Live numbers for these dates.');
     if (!d.useFrozen) return h('p', { class: 'rp-chip-model' }, ic('info'), h('span', null, `Viewing ${modelLabel(ctx.attribution, 'meta')}: live numbers. The report uses ${modelLabel(FROZEN_MODEL, 'meta')}.`));
     return h('p', { class: 'rp-frz muted' }, ic('lock'), h('span', null, 'Numbers as they will be sent. Regenerate in the panel to read them again.'));
   }
-  if (!d.frozen) return TEAM ? notConnected('Frozen copy as sent: not read yet. These are live numbers for the same dates.') : h('p', { class: 'rp-frz muted' }, 'Live numbers for these dates.');
+  if (!d.frozen) return TEAM ? notConnected('Frozen copy as sent: not loaded yet. These are live numbers for the same dates.') : h('p', { class: 'rp-frz muted' }, 'Live numbers for these dates.');
   if (!d.useFrozen) return h('p', { class: 'rp-chip-model' }, ic('info'), h('span', null, `Viewing ${modelLabel(ctx.attribution, 'meta')}: live numbers. The report as sent uses ${modelLabel(FROZEN_MODEL, 'meta')}.`));
   return h('p', { class: 'rp-frz muted' }, ic('lock'), h('span', null, 'Frozen as sent.', moved != null ? ` Live now: ${whole(moved)} (late attribution or refunds).` : ''));
 }
@@ -321,7 +323,7 @@ function tile(m, d, { key, foot, goal, missing, gap } = {}) {
   const trend = pts.length > 1 ? { series: m.series.map(x => x.value), labels: m.series.map(x => x.date), ghost, ghostLabel: PREV_WORD[d.p.kind], goal: goal ? goal.value : null, caption: grainWord(d.p) } : null;
   const t = kpiTile({ key, label, value: m.value, format: m.format, cur: m.currency, state: m.value == null && m.state === 'error' ? 'error' : 'ok',
     change: prev ? m.value / prev - 1 : null, changeLabel: 'vs ' + PREV_WORD[d.p.kind].toLowerCase(), goal: goal ? goal.value : null,
-    cmp: prev != null ? `${PREV_WORD[d.p.kind]} ${fmt(prev)}` : (m.value == null ? (plainNote(m.stateNote, label.toLowerCase()) || missing || 'Not read') : 'No earlier period'),
+    cmp: prev != null ? `${prevText(d)} ${fmt(prev)}` : (m.value == null ? (plainNote(m.stateNote, label.toLowerCase()) || missing || 'Not read') : 'No earlier period'),
     trend, trendKind: trend ? 'day' : 'none', foot });
   const el = h('div', { role: 'button', tabindex: '0', class: 'rp-tile', 'aria-haspopup': 'dialog', 'aria-label': `${label}: ${m.value != null ? fmt(m.value) : 'not read'}. Open the details` },
     t, gap && !d.useFrozen ? h('div', { class: 'rp-tile-gap' }, ic('alert'), h('span', null, gap)) : null);
@@ -522,7 +524,7 @@ function changed(d) {
   /* a day that still filled the change log's limit: the list (and its counts) are partial, never called complete */
   const partial = d.ch.capped && TEAM ? h('p', { class: 'rp-state' }, ic('info'), h('span', null, 'Partial list: a busy day filled the change log read (2000 events), so some changes may be missing. ',
     h('a', { href: `#/brand/${encodeURIComponent(slug)}/changes/index` }, 'Open Changes'))) : null;
-  return block({ title: 'What we changed', range: d.win.dates, source: 'Change log, live' + (d.ch.asOf ? ', read ' + relativeTime(d.ch.asOf) : '') + (events ? ' · Meta events when shown' : '') }, tgl ? h('div', { class: 'rp-ch-bar' }, h('span', { class: 'muted' }, (d.ch.capped ? 'At least ' : '') + team.length + (team.length === 1 ? ' team change' : ' team changes')), tgl) : null, partial, box,
+  return block({ title: 'What we changed', range: d.win.dates, source: 'Change log, live' + (d.ch.asOf ? ', updated ' + relativeTime(d.ch.asOf) : '') + (events ? ' · Meta events when shown' : '') }, tgl ? h('div', { class: 'rp-ch-bar' }, h('span', { class: 'muted' }, (d.ch.capped ? 'At least ' : '') + team.length + (team.length === 1 ? ' team change' : ' team changes')), tgl) : null, partial, box,
     nc('What happened after each change and the daily budget steps: not connected yet'));
 }
 
@@ -546,13 +548,13 @@ function storeStrip(d) {
   const stat = (label, m, val, sub) => h('div', { class: 'rp-stat' }, h('span', { class: 'rp-tile-l' }, label), h('b', { class: 'num' }, val != null ? val : v(m)), sub ? h('span', { class: 'muted' }, sub) : null);
   return block({ title: 'Store', range: d.win.dates, source: (d.useFrozen ? asSent(d) : d.store.source ? d.store.source.name : 'Store') + ' · ' + (d.useFrozen ? (d.frozen.scope.name || 'Store sales') : scopeOf(d.store).name), cls: 'rp-store' },
     h('div', { class: 'rp-stats' },
-      stat(title('orders'), d.ord, null, d.ord.compare && d.ord.compare.value != null ? `${PREV_WORD[d.p.kind]} ${fmtValue(d.ord.compare.value, 'count')}` : null),
-      stat(title('aov'), d.avg, d.avg.value != null ? whole(d.avg.value) : null, d.avg.compare && d.avg.compare.value != null ? `${PREV_WORD[d.p.kind]} ${whole(d.avg.compare.value)}` : null),
+      stat(title('orders'), d.ord, null, d.ord.compare && d.ord.compare.value != null ? `${prevText(d)} ${fmtValue(d.ord.compare.value, 'count')}` : null),
+      stat(title('aov'), d.avg, d.avg.value != null ? whole(d.avg.value) : null, d.avg.compare && d.avg.compare.value != null ? `${prevText(d)} ${whole(d.avg.compare.value)}` : null),
       stat('Returning customer orders', null, ret ? fmtValue(ret.value, 'count') : NONE, ret && ret.share != null ? Math.round(ret.share * 100) + '% of orders' : null),
       /* conversion and add to cart rates: the hub store read (Triple Whale pixel sessions and carts over store orders) */
       ...(fun ? [
-        stat('Conversion rate', null, rate(fun.conversion), fun.prev && fun.prev.conversion != null ? PREV_WORD[d.p.kind] + ' ' + rate(fun.prev.conversion) : fmtValue(fun.sessions, 'count') + ' sessions'),
-        stat('Add to cart rate', null, rate(fun.atcRate), fun.prev && fun.prev.atcRate != null ? PREV_WORD[d.p.kind] + ' ' + rate(fun.prev.atcRate) : null)] : [])),
+        stat('Conversion rate', null, rate(fun.conversion), fun.prev && fun.prev.conversion != null ? prevText(d) + ' ' + rate(fun.prev.conversion) : fmtValue(fun.sessions, 'count') + ' sessions'),
+        stat('Add to cart rate', null, rate(fun.atcRate), fun.prev && fun.prev.atcRate != null ? prevText(d) + ' ' + rate(fun.prev.atcRate) : null)] : [])),
     fun ? null : nc('Conversion rate and add to cart rate: no sessions came back for these dates'));
 }
 

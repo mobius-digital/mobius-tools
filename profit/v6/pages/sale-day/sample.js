@@ -63,7 +63,7 @@ export function sampleWar({ variant = 'live', tz = 'America/Chicago', now = Date
 
 /* a Metric as metrics.js returns it, for the fields the page reads */
 const metric = (key, label, value, format, f = {}) => ({ key, label, value: value == null ? null : r2(value), format, currency: 'USD', source: f.source || src('shopify'),
-  window: f.window || null, asOf: f.asOf || null, state: value == null ? 'pending' : f.partial ? 'partial_day' : 'ok', stateNote: value == null ? 'Not synced for this window yet' : f.partial ? 'Today so far' : null,
+  window: f.window || null, asOf: f.asOf || null, state: value == null ? 'pending' : f.partial ? 'partial_day' : 'ok', stateNote: value == null ? 'Not synced for these dates yet' : f.partial ? 'Today so far' : null,
   compare: null, goal: null, series: f.series || null, breakdown: f.breakdown || null, scope: 'all', includes: null, brandId: 'brand_northlake_golf' });
 
 const ADS = [
@@ -104,12 +104,12 @@ export function sampleBundle({ brand, day, variant = 'live', team = true, now = 
   const saleWin = { from: sale.start, to: daysSoFar[daysSoFar.length - 1].date, partial: daysSoFar.some(x => x.date === today), days: daysSoFar.length, preset: 'custom', tz };
   const f = { window: win, asOf, partial: isToday };
   const spendRows = [{ id: 'meta', label: 'Meta', value: r2(D.spend * 0.76), source: src('meta') }, { id: 'google', label: 'Google', value: r2(D.spend * 0.2), source: src('google') }];
-  spendRows.push({ id: 'extra', label: 'Custom ad spend', value: r2(D.spend - spendRows[0].value - spendRows[1].value), source: src('app', 'Brand costs') });
+  spendRows.push({ id: 'extra', label: 'Other ad costs', value: r2(D.spend - spendRows[0].value - spendRows[1].value), source: src('app', 'Brand costs') });
   const nc = Math.round(D.orders * 0.58), newRev = D.sales * 0.55;
   const dayM = {
     sales: metric('store_sales', 'Store sales', D.sales, 'money', f),
     spend: metric('ad_spend', 'Ad spend', D.spend, 'money', { ...f, source: src('mixed'), breakdown: { rows: spendRows } }),
-    mer: metric('store_mer', 'Store MER', D.sales / D.spend, 'ratio', { ...f, source: src('app', 'Store sales over Ad spend') }),
+    mer: metric('store_mer', 'Store MER', D.sales / D.spend, 'ratio', { ...f, source: src('app', 'Store sales over ad spend') }),
     orders: metric('orders', 'Orders', D.orders, 'count', f),
     aov: metric('aov', 'AOV', D.sales / D.orders, 'money_precise', f),
     newCustomers: metric('new_customers', 'New customers', nc, 'count', { ...f, source: src('triple_whale') }),
@@ -121,7 +121,7 @@ export function sampleBundle({ brand, day, variant = 'live', team = true, now = 
   const saleM = {
     sales: metric('store_sales', 'Store sales', sS, 'money', { ...sf, series: daysSoFar.map(x => ({ date: x.date, value: x.sales })) }),
     spend: metric('ad_spend', 'Ad spend', sP, 'money', { ...sf, source: src('mixed'), series: daysSoFar.map(x => ({ date: x.date, value: x.spend })) }),
-    mer: metric('store_mer', 'Store MER', sS / sP, 'ratio', { ...sf, source: src('app', 'Store sales over Ad spend') }),
+    mer: metric('store_mer', 'Store MER', sS / sP, 'ratio', { ...sf, source: src('app', 'Store sales over ad spend') }),
   };
   /* the day by the hour, as metrics.dayHours answers it */
   const hs = Array(24).fill(null), hp = Array(24).fill(null);

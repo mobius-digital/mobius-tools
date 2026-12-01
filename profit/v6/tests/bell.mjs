@@ -36,7 +36,11 @@ function v5Bell(a, brands) {
   const alerts = x.needs.filter(r => r.urgent), rest = x.needs.filter(r => !r.urgent);
   return { needs: [...alerts, ...rest, ...mine.needs, ...agency], watching: [...mine.watching, ...x.watching], done: [...mine.done, ...x.done] };
 }
-const words = rows => rows.map(r => [[].concat(r.text).map(p => (p && p.b) || p).join(''), r.brand, r.by, r.when].join(' | '));
+/* the due date reads the app's one date form in v6 ("due Dec 1", not v5's "due 2026-12-01"); the rest word for word */
+const when = w => String(w == null ? '' : w).replace(/^due (\d{4}-\d{2}-\d{2})$/, (_, d) => 'due ' + M.dueDay(d));
+/* v5's "War Room check-in" reads "Sale day check-in" here (the page's name) */
+const said = t => String(t).replace(/^War Room check-in/, 'Sale day check-in');
+const words = rows => rows.map(r => [said([].concat(r.text).map(p => (p && p.b) || p).join('')), r.brand, r.by, when(r.when)].join(' | '));
 /* the ad suggestion row: the copy rule ("Suggestions") and the mode decide its words, so only its count, place and
    brand are compared with v5; every other row is compared word for word */
 const shape = rows => rows.map(r => (r.kind === 'calls' ? ['SUGGESTIONS', r.n, r.brand, r.when].join(' | ') : words([r])[0]));
@@ -104,7 +108,7 @@ await ok('one failed source leaves the rest and names itself', async () => {
   assert.ok(b.needs.some(r => r.agency), 'the agency rows stay');
   breakSample('mywork', false); forgetWaiting();
   /* and v5 says the same on a missing answer (its "ad calls" reads "ad suggestions" here, the copy rule) */
-  assert.deepEqual(M.waitingFrom({}, BRANDS).failed, V5.waitingFrom({}, BRANDS).failed.map(x => (x === 'ad calls' ? 'ad suggestions' : x)));
+  assert.deepEqual(M.waitingFrom({}, BRANDS).failed, V5.waitingFrom({}, BRANDS).failed.map(x => (x === 'ad calls' ? 'ad suggestions' : x === 'War Room' ? 'Sale day' : x)));
 });
 await ok('every address is a v6 page or a ../v5/ page or an outside link', async () => {
   const hrefs = [];

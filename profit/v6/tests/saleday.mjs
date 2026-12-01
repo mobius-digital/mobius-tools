@@ -92,7 +92,7 @@ await ok('a short window under 10 orders says "Too few orders yet"; 10 or more p
   const at = Date.parse('2026-11-28T14:41:00Z');           // 8:41am Central
   const s = sinceWindow(hours, at, 'America/Chicago');
   assert.equal(s.label, 'Since the 8am hour');
-  assert.equal(s.checkIn, '8:41am');
+  assert.equal(s.checkIn, '8:41 AM');
   assert.match(few0(s).live.sub, /^Triple Whale live, every channel, by the hour/);
   assert.equal(s.hours, 6); assert.equal(s.orders, 6); assert.equal(s.mer, 3);
   const few = scoreboard({ day: { value: 3, state: 'ok' }, sale: { value: 3, state: 'ok' }, since: s, goal: 2.6, team: true });
@@ -170,7 +170,7 @@ await ok('pace sentences, top ads by sales, the newest changes, words for the mo
   assert.deepEqual(topAds(ads).map(a => a.id), ['d', 'c', 'a']);
   const rows = Array.from({ length: 12 }, (_, i) => ({ id: String(i), summary: i === 0 ? 'Ad delivered' : 'Paused ad ' + i }));
   assert.deepEqual(recentChanges(rows).map(r => r.id), ['1', '2', '3', '4', '5', '6', '7', '8']);
-  assert.equal(attrWords('tw_pixel'), 'Triple Whale, last platform click');
+  assert.equal(attrWords('tw_pixel'), 'Triple Whale, last click');
   assert.equal(attrWords('tw_first'), 'Triple Whale, first click');
   assert.equal(saleName({ phases: [{ name: 'Black Friday weekend', start: '2026-11-26', end: '2026-11-30' }] }, '2026-11-28'), 'Black Friday weekend');
   assert.equal(saleName({}, '2026-11-28'), 'The sale');

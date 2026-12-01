@@ -180,7 +180,7 @@ export function isPlatformChange(r) {
 
 /* ---------- the report as sent (reports.data_json) ---------- */
 const MODEL_SEND = { tw_pixel: 'lastPlatformClick', tw_first: 'fullFirstClick', tw_last: 'fullLastClick', tw_linear: 'linear' };
-/** The model a report is frozen in: the brand's Triple Whale default (last platform click). */
+/** The model a report is frozen in: the brand's Triple Whale default (last click). */
 export const FROZEN_MODEL = 'tw_pixel';
 const nn = v => (v != null && v !== '' && isFinite(+v) ? +v : null);
 const ratio = (a, b) => (a != null && b ? a / b : null);
@@ -337,7 +337,7 @@ export function reportState(row, tz = 'America/Chicago') {
   if (st === 'skipped' || st === 'skip') return { text: 'Not sent', tone: 'quiet' };
   const rs = String(row.read_status || '').toLowerCase();
   if (rs === 'approved') return { text: 'Approved', tone: 'good' };
-  if (rs === 'drafted') return { text: 'Read drafted', tone: 'warn' };
+  if (rs === 'drafted') return { text: 'Summary drafted, not approved', tone: 'warn' };
   return { text: 'Drafted', tone: 'warn' };
 }
 

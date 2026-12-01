@@ -105,7 +105,7 @@ function header(b, st, { tz, open, ctx, redraw }) {
       h('div', { class: 'sd-pips', role: 'group', 'aria-label': 'Sale days' }, pips, back),
       !b.isToday ? h('p', { class: 'sd-showing' }, 'Showing ', h('b', null, SD.dayName(b.day)), st.state === 'after' && b.day === b.sale.end ? ', the last day' : '') : null),
     h('div', { class: 'sd-head-r' },
-      st.state !== 'after' ? h('span', { class: 'sd-clock', title: 'Brand time' }, ic('clock'), ' ', SD.clock(Date.now(), tz), ' brand time') : null,
+      st.state !== 'after' ? h('span', { class: 'sd-clock', title: ((ctx && ctx.brand && ctx.brand.name) || 'Brand') + ' time' }, ic('clock'), ' ', SD.clock(Date.now(), tz), ' ' + ((ctx && ctx.brand && ctx.brand.name) || 'brand') + ' time') : null,
       stamp,
       h('span', { class: 'sd-attr' }, 'Credited sales: ' + attr)));
 }

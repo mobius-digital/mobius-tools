@@ -117,5 +117,5 @@ export const clientView = () => { const s = session(); return !!s && (s.role ===
 export const notConnected = (text = 'Not connected yet') => {
   const m = missingText(screenText(text));
   if (m.missing && clientView()) return null;
-  return h('p', { class: 'notconn' + (m.missing ? ' team' : ''), title: m.missing ? 'Team only: a part with no read yet, not an error' : null }, ic(m.missing ? 'clock' : 'plug'), h('span', null, m.text));
+  return h('p', { class: 'notconn' + (m.missing ? ' team' : ''), title: m.missing ? 'Only the team sees this. This part is not built yet.' : null }, ic(m.missing ? 'clock' : 'plug'), h('span', null, m.text));
 };

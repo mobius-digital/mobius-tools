@@ -47,7 +47,7 @@ const WHERE = {
   instagram: 'From Instagram.',
   x: 'From X.',
   app: `Calculated by ${APP_NAME} from the numbers it reads.`,
-  mixed: `All connected ad platforms plus custom ad spend, added up by ${APP_NAME}.`,
+  mixed: `All connected ad platforms plus other ad costs, added up by ${APP_NAME}.`,
 };
 const PROPER = new Set(['Meta', 'Google', 'TikTok', 'Shopify', 'Amazon', 'Pinterest', 'Snapchat', 'YouTube', 'Klaviyo', 'Triple', 'Whale']);
 /* 'New customer sales / Ad spend' -> 'new customer sales / ad spend'; names and all-caps words (MER, AOV) stay */

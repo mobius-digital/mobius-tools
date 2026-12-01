@@ -11,6 +11,8 @@
      Undo   meta.undo {act, write} (the server allows 24 hours), then buyer.decision {..., decision: 'clear'}
 
    The UI half is act.js. Who may write: the team; never a client, See as client, a viewer, a hands off brand. */
+import { APP_NAME } from '../../config.js';
+const NO_ANSWER = APP_NAME + ' did not answer. Try again.';
 
 export const BIG = 0.5;
 export const UNDO_MS = 24 * 3600e3;
@@ -164,7 +166,7 @@ export const bigText = change => `Big change: ${change >= 0 ? '+' : ''}${Math.ro
 /** The worker's summary without its brand prefix ("Northlake Golf: ..."), for the toast (v5 :289). */
 export const summaryText = s => String(s || 'Done.').replace(/^[^:]+:\s*/, '');
 /** The words for a failed No (v5 :343). */
-export const noError = m => (/which call/i.test(m || '') ? 'This row is not one of the rule suggestions, so the server could not file a No for it. Nothing was saved.' : 'Not saved: ' + m);
+export const noError = m => (/which call/i.test(m || '') ? 'This row is not a rule suggestion, so the No was not saved.' : 'Not saved: ' + m);
 /** The start amount in the budget box: the suggestion's own number, else the live budget plus 20% (v5 :237-255). */
 export function startAmount(c, live) {
   if (c.suggested_budget > 0) return Math.round(c.suggested_budget);
@@ -201,7 +203,7 @@ export function canUndo(row, session, now = Date.now(), brand = null) {
 
 /* ---------- the write steps (send = write.js write, or a test recorder) ----------
    The sheets in act.js call these, so the order and bodies the tests check are the ones the screen sends. */
-const errText = e => (e && e.message) || 'The server did not answer.';
+const errText = e => (e && e.message) || NO_ANSWER;
 const tryWrite = async (send, name, body) => { try { return await send(name, body); } catch (e) { return { ...((e && e.body) || {}), error: errText(e) }; } };
 
 /** Yes, step 1: the dry run. -> { body, dry, over, expect, from, big, change } or { error[, need, held] }. */
@@ -249,12 +251,12 @@ export async function makeMove(send, c, plan, why) {
 /** Yes on a row with no Meta move: only the decision. -> { ok } or { error }. */
 export async function recordYes(send, c) {
   const j = await tryWrite(send, 'buyer.decision', decisionBody(c, { decision: 'yes' }));
-  return j && !j.error ? { ok: true } : { error: (j && j.error) || 'The server did not answer.' };
+  return j && !j.error ? { ok: true } : { error: (j && j.error) || NO_ANSWER };
 }
 /** No: the lesson, the pick ('mine'), then the decision. -> { ok, answer } or { error } (in the screen's words). */
 export async function sayNoWrites(send, c, why) {
   const j = await tryWrite(send, 'buyer.disagree', disagreeBody(c, why));
-  if (!j || j.error) return { error: noError((j && j.error) || 'The server did not answer.') };
+  if (!j || j.error) return { error: noError((j && j.error) || NO_ANSWER) };
   if (j.id) await tryWrite(send, 'buyer.decide', { act: c.act_id, id: j.id, decision: 'mine' });
   await tryWrite(send, 'buyer.decision', decisionBody(c, { decision: 'no', note: why }));
   return { ok: true, answer: j.answer || null };

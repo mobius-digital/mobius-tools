@@ -292,6 +292,6 @@ function ordersTab(r, m) {
         h('td', null, h('span', { class: 'pill ' + (o.isNew ? 'brand' : 'quiet') }, o.isNew ? 'New' : 'Returning')),
         h('td', { class: 'r num' }, money(o.total)),
         h('td', { class: 'ads' }, (o.ads || []).length ? tooltip(h('span', { class: 'trunc' }, o.ads.join(', ')), o.ads.join(', ')) : h('span', { class: 'muted' }, 'None'))))),
-      h('tfoot', null, h('tr', null, h('th', { scope: 'row', colspan: '3' }, num(list.length) + ' orders' + (r.newCustomers != null ? ', ' + num(r.newCustomers) + ' new' : '')), h('td', { class: 'r num' }, money(sum)), h('td', null, ''))))) : empty({ title: 'No orders in this window' }),
+      h('tfoot', null, h('tr', null, h('th', { scope: 'row', colspan: '3' }, num(list.length) + ' orders' + (r.newCustomers != null ? ', ' + num(r.newCustomers) + ' new' : '')), h('td', { class: 'r num' }, money(sum)), h('td', null, ''))))) : empty({ title: 'No orders for these dates' }),
     r.capped && h('p', { class: 'muted ms-hint' }, 'From the newest 300 touches. More orders are behind this number.'));
 }

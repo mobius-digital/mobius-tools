@@ -55,7 +55,7 @@ function tiles(d, P) {
     kpiTile({ key: 'store_mer', label: 'Store MER', source: d.mer.source, value: mr.value, format: 'ratio', cur, state: st(d.mer), goal: mr.goal,
       cmp: mr.goal != null ? 'Goal ' + ratio(mr.goal) : 'No MER goal set', foot: 'Store sales over all ad spend', trend: trend(d.mer, 'ratio'), trendKind: 'day' }),
     kpiTile({ key: 'projected', label: pj.label, value: pj.value, format: 'money', cur, state: 'ok',
-      cmp: pj.value == null ? (d.current ? 'Not enough days to project yet' : '') : pj.goal != null ? (pj.basis === 'about' ? 'About. ' : 'Final. ') + (pj.gap >= 0 ? money(pj.gap) + ' over the goal' : money(-pj.gap) + ' under the goal') : (pj.basis === 'about' ? 'About' : 'Final'),
+      cmp: pj.value == null ? (d.current ? 'Not enough days to project yet' : '') : pj.goal != null ? (pj.basis === 'about' ? 'About ' : 'Final: ') + (pj.gap >= 0 ? money(pj.gap) + ' over the goal' : money(-pj.gap) + ' under the goal') : (pj.basis === 'about' ? 'About' : 'Final'),
       foot: d.current ? (P.projection ? P.projection.label : '') : 'The month is over' }),
   ];
   return h('div', { class: 'pl-tiles', style: { '--tc': '4' } }, els);
@@ -157,6 +157,6 @@ export default {
   cleanup() { stopWatch(); },
   render(el, ctx, d) {
     if (d && ctx.brand) watchMonth(d.month, q => monthFrom(q, localDate(ctx.brand.tz), { back: 8 }), () => refresh());
-    try { render(el, ctx, d); } catch (e) { console.error(e); swap(el, errorState({ title: 'Could not draw Pace', text: (e && e.message) || '' })); }
+    try { render(el, ctx, d); } catch (e) { console.error(e); swap(el, errorState({ title: 'Could not show Pace', text: (e && e.message) || '' })); }
   },
 };

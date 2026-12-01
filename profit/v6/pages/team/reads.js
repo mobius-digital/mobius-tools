@@ -14,10 +14,12 @@ export const BUSY = 10;
 const wait = ms => new Promise(r => setTimeout(r, ms));
 
 export async function loadTeam() {
-  if (isSample()) { await wait(80); return sampleTeam(localDate('America/Chicago')); }
+  if (isSample()) { await wait(80); return { ...sampleTeam(localDate('America/Chicago')), asOf: Date.now() }; }
   const [w, p] = await Promise.all([load('/api/agency/workload', 'ah', { maxAge: 5 * 60e3 }), load('/api/mywork/plans', 'ah', { maxAge: 60e3 })]);
   if (!w.data) throw w.error || new Error('The team workload did not answer');
-  return { workload: w.data, plans: p.data || null };
+  /* the page's one stamp is the oldest read behind it */
+  const asOf = Math.min(...[w.asOf, p.data ? p.asOf : null].filter(t => Number.isFinite(+t) && +t > 0).map(Number));
+  return { workload: w.data, plans: p.data || null, asOf: Number.isFinite(asOf) ? asOf : null };
 }
 
 const nobody = p => p.key === 'none' || /^(not assigned|unassigned)$/i.test(p.name || '');

@@ -219,4 +219,114 @@ await ok('COPY-5 (round 3): a part-way save keeps its "Saved before it stopped" 
   assert.match(src('pages/settings/reads.js'), /new ApiError\(cleanError\(\(e && e\.message\) \|\| ''\) \+ ' Saved before it stopped: '/);
 });
 
+/* ---------- P2 (COPY-11 to COPY-31) ---------- */
+/** The string literals on code lines (comments left out) of every source file but calls-war.js (copied from v5) and
+    defs.js (its RENAMED map holds the old names on purpose). */
+function uiStrings() {
+  const out = [];
+  for (const [p, s] of sources()) {
+    if (/^(calls-war|defs)\.js$/.test(p)) continue;
+    let inBlock = false;
+    for (const line of s.split(/\r?\n/)) {
+      const t = line.trim();
+      if (inBlock) { if (t.includes('*/')) inBlock = false; continue; }
+      if (/^\/\*/.test(t) && !t.includes('*/')) { inBlock = true; continue; }
+      if (/^(\/\/|\/\*|\*)/.test(t)) continue;
+      for (const m of line.matchAll(/'((?:[^'\\\n]|\\.)*)'|"((?:[^"\\\n]|\\.)*)"|`((?:[^`\\]|\\.)*)`/g)) out.push([p, m[1] ?? m[2] ?? m[3]]);
+    }
+  }
+  return out;
+}
+const hitsOf = re => uiStrings().filter(([, s]) => re.test(s)).map(([p, s]) => p + ': ' + s.slice(0, 80));
+
+await ok('COPY-11: American spelling (canceled)', () => {
+  assert.deepEqual(hitsOf(/\bCancelled\b|\bcancelled and\b/), []);
+});
+
+await ok('COPY-12: no developer words on screen', () => {
+  assert.deepEqual(hitsOf(/\?sample=1 they|[Tt]he server (did not|has not|listed|says|totals|default)|No answer from the server|server could not file|\(server default\)|dedup and|Amazon Ads API|Klaviyo key|brand's key|linear \(all\)|tw_adid, left|Carries tw_adid|Dry run first|'No suffix'|Our suffix on|Could not draw |a part with no read yet|Claude key or credit|product mailbox/), []);
+});
+
+await ok('COPY-13: "updated", not "read", for a data update', async () => {
+  const { syncedItem } = await import('../pages/ads/shared.js');
+  assert.equal(syncedItem('Meta', '2026-11-30T12:00:00Z').label, 'Meta updated');
+  const { reportState } = await import('../pages/reports/model.js');
+  assert.equal(reportState({ status: 'draft', read_status: 'drafted', period_start: '2026-11-23', period_end: '2026-11-29' }).text, 'Summary drafted, not approved');
+  assert.deepEqual(hitsOf(/checks? not read yet|Read again|Oldest read |Store read and|in the store read|store read (did|sends|has)|Thumbnail not read|at the read\.|, read ' \+|Trybe read |Last read /), []);
+});
+
+await ok('COPY-14: one no-value word, and a cell says what is missing', async () => {
+  const { DASH } = await import('../pages/creative/ww/model.js');
+  assert.equal(DASH, 'No data');
+  const ch = src('kit/channels.js');
+  assert.ok(!/'None'\)/.test(ch)); assert.match(ch, /'No spend'/); assert.match(ch, /'No sales'/);
+});
+
+await ok('COPY-15: the compare value reads its dates or "Previous period", never "prev" or "Was"', () => {
+  assert.deepEqual(hitsOf(/^prev $|^, prev $|^Was $|vs prev period/), []);
+  assert.match(src('kit/table.js'), /'last year' : 'previous period'/);
+  assert.match(src('pages/reports/report.js'), /const prevText = d =>/);
+});
+
+await ok('COPY-16: dates read "Dec 1", times "12:26 PM", ranges "0 to 3"', async () => {
+  const { dueDay } = await import('../bell-model.js');
+  assert.equal(dueDay('2026-12-01'), 'Dec 1'); assert.equal(dueDay('Fri'), 'Fri');
+  const { clock } = await import('../pages/sale-day/model.js');
+  assert.equal(clock(Date.parse('2026-11-28T18:26:00Z'), 'America/Chicago'), '12:26 PM');
+  const { tireColumns } = await import('../pages/creative/ww/model.js');
+  assert.deepEqual(tireColumns([{ label: 'Days 0-3', cpa: 30 }, { label: 'Days 4-7', cpa: 40 }]).map(c => c.label), ['Days 0 to 3', 'Days 4 to 7']);
+  assert.ok(!/\.replace\('-', '\/'\)/.test(src('pages/plan/profit.js')), 'no 09/02 style dates');
+});
+
+await ok('COPY-17 and COPY-18: plurals and the Pace line', () => {
+  assert.match(src('pages/creative/what-works.js'), /\$\{p\.n === 1 \? 'ad' : 'ads'\}/);
+  assert.match(src('pages/plan/calendar.js'), /sd\.length === 1 \? ' send' : ' sends'/);
+  assert.match(src('pages/all-brands/index.js'), /\['change', 'changes'\]/);
+  assert.deepEqual(hitsOf(/^About\. $|^Final\. $/), []);
+});
+
+await ok('COPY-19 to COPY-23: one name each (Other ad costs, CPA, last click, Sale day, Suggestions, SMS)', () => {
+  assert.deepEqual(hitsOf(/Custom ad spend/), []);
+  assert.deepEqual(hitsOf(/^Cost per sale$|Goal cost per sale|ROAS and cost per sale/), []);
+  assert.deepEqual(hitsOf(/last platform click/), []);
+  assert.deepEqual(hitsOf(/War Room check-in|Open the War Room|^War Room$|Ad calls waiting|Ad calls judge/), []);
+  assert.deepEqual(hitsOf(/=== 'sms' \? 'Text'|^Text campaign$|^Text: $/), []);
+  assert.match(src('pages/email/sheet.js'), /h\('span', \{ class: 'em-ch' \}, 'SMS'\)/);
+});
+
+await ok('COPY-24: a worked-out source note is lower case after its first word', () => {
+  assert.match(src('metrics.js'), /`\$\{top\.label\} over \$\{String\(bottom\.label \|\| ''\)\.toLowerCase\(\)\}`/);
+});
+
+await ok('COPY-25: client wording (the idea line, no suggestion modes, no old-app button)', () => {
+  const r = src('pages/creative/review.js');
+  assert.match(r, /'The idea is waiting on your answer\.'/); assert.ok(!/h\('b', null, 'The idea'\), done/.test(r));
+  assert.match(src('pages/profile/index.js'), /client \? null : deviceCard\('Suggestions'/);
+  assert.match(src('router.js'), /action: clientSide\(\) \? null : oldLink\(/);
+});
+
+await ok('COPY-26: sign-in link, "vs last week", whole dollars on the client report platforms', () => {
+  assert.deepEqual(hitsOf(/\bsign in link\b/), []);
+  const p = src('pages/reports/public.js');
+  assert.match(p, /% vs last \$\{unit\}/); assert.match(p, /spend: dollars\(c\.cur\.spend\)/);
+});
+
+await ok('COPY-27: team notes in plain words, "these dates" not "this window"', () => {
+  assert.deepEqual(hitsOf(/this window|Not read in full|muted last row|Last 30 days, fixed|Flows are read on/), []);
+  assert.match(src('kit/gallery.js'), /same channel/);
+});
+
+await ok('COPY-28: Team, Clients, Approvals and Tracking say when and where their numbers come from', () => {
+  for (const p of ['pages/team/index.js', 'pages/clients/index.js', 'pages/approvals/index.js', 'pages/tracking/index.js'])
+    assert.match(src(p), /setHead\(\{ title: '[A-Za-z]+', asOf: [^}]*sources: /, p);
+});
+
+await ok('COPY-29 to COPY-31: no sample-world aside, a real sample summary, owner-only previews, the 9pm line', async () => {
+  const { SAMPLE_SUMMARY } = await import('../pages/reports/sample.js');
+  assert.ok(!/•|exactly as approved|Sample read/.test(SAMPLE_SUMMARY)); assert.equal(SAMPLE_SUMMARY.split('\n').length, 3);
+  assert.ok(!/sample world’s spend/.test(src('pages/store/sales.js')));
+  assert.ok(!/SAMPLE && \(r\.top === 'design'/.test(src('router.js')), 'no sample-mode way into Design or Gallery');
+  assert.deepEqual(hitsOf(/9pm fix run/), []);
+});
+
 done('copy');

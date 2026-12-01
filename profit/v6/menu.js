@@ -50,7 +50,7 @@ const AGENCY = [
   L('money', 'Money', 'wallet', 'owner', 'Retainers, fees and margin per client.', [t('index', 'Money')], { view: 'agency' }),
   L('clients', 'Clients', 'board', 'team', 'Every client, their logins, asks and what is waiting to send.', [t('index', 'Clients')], { view: 'agency' }),
   L('approvals', 'Approvals', 'check', 'team', 'Everything waiting for a yes across brands, one row each.', [t('index', 'Approvals')], { view: 'agency' }),
-  L('notes', 'Notes', 'edit', 'team', 'Every note sent from the app by the team and clients, by page, with its status. The 9pm fix run takes the new ones.', [t('index', 'Notes')], { view: 'agency' }),
+  L('notes', 'Notes', 'edit', 'team', 'Every note sent from the app by the team and clients, by page, with its status. New notes are picked up each night at 9pm.', [t('index', 'Notes')], { view: 'agency' }),
   L('tracking', 'Tracking', 'target', 'team', 'Our own tracking: is every live ad tagged so a sale can be tied to it, is our visit pixel on, how many web orders were tied to the clicks before them, and how our own numbers compare with Triple Whale.', [t('index', 'Tags'), t('pixel', 'Pixel'), t('coverage', 'Coverage'), t('compare', 'Side by side')], { view: 'agency' }),
 ];
 /* the preview's own pages, the owner only */

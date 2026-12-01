@@ -82,8 +82,9 @@ export default {
     return loadTeam();
   },
   render(el, ctx, d) {
-    ctx.setHead({ title: 'Team' });
+    const at = d && Number.isFinite(+d.asOf) && +d.asOf > 0 ? +d.asOf : null;
+    ctx.setHead({ title: 'Team', asOf: at ? new Date(at).toISOString() : null, sources: at ? [{ id: 'app', name: 'Asana tasks and the daily check-in', asOf: at, state: 'ok' }] : [] });
     if (!d || d.refused) return put(el, empty({ title: 'The team\'s page', text: 'Team is for the team.', icon: 'lock' }));
-    try { draw(el, d); } catch (e) { swap(el, errorState({ title: 'Could not draw Team', text: (e && e.message) || '' })); }
+    try { draw(el, d); } catch (e) { swap(el, errorState({ title: 'Could not show Team', text: (e && e.message) || '' })); }
   },
 };

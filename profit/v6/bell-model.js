@@ -23,6 +23,9 @@ const cap = s => (s ? s[0].toUpperCase() + s.slice(1) : '');
 const ago = (iso, now = Date.now()) => { const t = Date.parse(iso); if (!t) return ''; const d = Math.max(0, Math.round((now - t) / DAY)); return d === 0 ? 'today' : d === 1 ? '1 day' : d + ' days'; };
 const many = (n, one, more) => n + ' ' + (n === 1 ? one : more || one + 's');
 const enc = encodeURIComponent;
+const MON3 = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+/** '2026-12-01' -> 'Dec 1' (the app's one date form); anything else as it came. */
+export const dueDay = d => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(d || '')); return m ? MON3[+m[2] - 1] + ' ' + +m[3] : String(d || ''); };
 
 export const V5 = '../v5/';
 /* The move lines (account-health movelines.js): one grouped row each; `nudge` items never count. */
@@ -95,7 +98,7 @@ export function fromMyWork(mw, { brands = [], built } = {}) {
   const row = it => ({
     text: it.text, brand: it.brand || '',
     by: it.source === 'onboard' ? 'New client setup' : it.source === 'slack' ? (it.from || 'Slack') : it.source === 'card' ? 'Card ' + String(it.num || '').trim() : it.source === 'call' ? 'Monday call' : (it.from || 'Task'),
-    when: it.bucket === 'late' ? 'late' : it.when || (it.due ? 'due ' + it.due : ''),
+    when: it.bucket === 'late' ? 'late' : it.when || (it.due ? 'due ' + dueDay(it.due) : ''),
     who: it.source === 'slack' && it.from ? { name: it.from, photo: it.from_photo || null } : null,
     ...(it.n ? { n: it.n, kind: it.source } : {}),
     ...(LINE_SOURCES.includes(it.source) ? { kind: it.source, detail: it.detail || '' } : {}),
@@ -211,10 +214,10 @@ export function waitingFrom({ calls, standing, briefs, reports, board, requests 
       const need = rec.brands.filter(x => x && x.suggest && x.suggest.to && x.meta && x.meta.camp && !ap[x.act_id]);
       if (need.length) items.push({ id: 'war', kind: 'war', n: need.length, act_id: null,
         brand: need.length === 1 ? nameOf(brands, need[0].act_id, need[0].name) : many(need.length, 'brand'),
-        text: 'War Room check-in: ' + many(need.length, 'brand') + ' waiting on Approve', by: rec.label || 'Check-in',
-        btn: { label: 'Open the War Room', href: link({ to: 'war' }), primary: true } });
+        text: 'Sale day check-in: ' + many(need.length, 'brand') + ' waiting on Approve', by: rec.label || 'Check-in',
+        btn: { label: 'Open Sale day', href: link({ to: 'war' }), primary: true } });
     }
-  } else failed.push('War Room');
+  } else failed.push('Sale day');
   if (board && Array.isArray(board.cards)) {
     const rev = new Map(), ready = new Map();
     for (const c of board.cards) {

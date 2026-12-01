@@ -83,8 +83,8 @@ function overview(o, cur, model) {
   const head = h('div', { class: 'adp-h' },
     /* a video's picture plays it over the page (kit/admedia.js); a still stays as it was */
     ad.mediaType === 'video'
-      ? playThumb(ad, ad.thumb ? h('img', { src: ad.thumb, alt: 'The ad: ' + (ad.name || '') }) : h('span', null, FORMAT[ad.mediaType], h('small', null, 'Thumbnail not read yet')), 'adp-media' + (ad.thumb ? '' : ' none'))
-      : h('div', { class: 'adp-media' + (ad.thumb ? '' : ' none') }, ad.thumb ? h('img', { src: ad.thumb, alt: 'The ad: ' + (ad.name || '') }) : h('span', null, FORMAT[ad.mediaType] || 'Ad', h('small', null, 'Thumbnail not read yet'))),
+      ? playThumb(ad, ad.thumb ? h('img', { src: ad.thumb, alt: 'The ad: ' + (ad.name || '') }) : h('span', null, FORMAT[ad.mediaType], h('small', null, 'No thumbnail yet')), 'adp-media' + (ad.thumb ? '' : ' none'))
+      : h('div', { class: 'adp-media' + (ad.thumb ? '' : ' none') }, ad.thumb ? h('img', { src: ad.thumb, alt: 'The ad: ' + (ad.name || '') }) : h('span', null, FORMAT[ad.mediaType] || 'Ad', h('small', null, 'No thumbnail yet'))),
     h('div', null,
       h('div', { class: 'adp-tags' }, del ? statusDot(del === 'Live' ? 'good' : 'quiet', del) : null, ad.mediaType ? pill('quiet', FORMAT[ad.mediaType] || ad.mediaType) : null,
         ad.age != null ? pill('quiet', 'Day ' + Math.round(ad.age)) : null, enough.words ? pill('quiet', enough.words) : null),

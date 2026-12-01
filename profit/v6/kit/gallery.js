@@ -114,7 +114,7 @@ export function heatmap(o = {}) {
   const body = h('tbody', null, rows.map((r, ri) => h('tr', null, h('th', { scope: 'row' }, h('span', null, r.label), r.note ? h('small', null, r.note) : null),
     cols.map((c, ci) => {
       const v = (r.cells || [])[ci];
-      if (!ok(v)) return h('td', { class: 'hx-c nil', 'aria-label': `${r.label}, ${c}: not reached yet`, dataset: { r: ri, c: ci } });
+      if (!ok(v)) return h('td', { class: 'hx-c nil', 'aria-label': r.label === c ? `${r.label}, ${c}: same channel` : `${r.label}, ${c}: not reached yet`, dataset: { r: ri, c: ci } });
       const a = Math.max(0.06, Math.min(1, +v / max));
       const td = h('td', { class: 'hx-c num' + (a > 0.55 ? ' hot' : ''), style: { '--a': a.toFixed(3) }, dataset: { r: ri, c: ci }, 'aria-label': `${r.label}, ${c}: ${txt(+v, r, c)}` }, txt(+v, r, c));
       tooltip(td, () => [h('b', null, `${r.label}, ${c}`), h('span', null, txt(+v, r, c))], { delay: 0 });

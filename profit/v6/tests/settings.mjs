@@ -18,6 +18,7 @@ import { session } from '../session.js';
 import { goalFor } from '../goals.js';
 import { callsFor } from '../calls.js';
 import { setMode } from '../modes.js';
+import { APP_NAME } from '../config.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const DIR = path.join(ROOT, 'pages', 'settings');
@@ -76,7 +77,7 @@ await ok('the bodies are exact: brand.save { id, goal }, rules.save { act, rules
 
 await ok('the confirm shows every before and after; blank reads Not set', () => {
   const list = goalChanges({ goal_metric: 'cpa', target_roas: 2.5, goal_cpl: null }, { goal_metric: 'roas', target_roas: 3, goal_cpl: 0.75 });
-  assert.deepEqual(changeLines(list), ['Goal measure: Cost per sale to ROAS', 'Goal ROAS: 2.50x to 3.00x', 'Goal cost per lead: Not set to $0.75']);
+  assert.deepEqual(changeLines(list), ['Goal measure: CPA to ROAS', 'Goal ROAS: 2.50x to 3.00x', 'Goal cost per lead: Not set to $0.75']);
   assert.equal(valueText('target_cpa', null), 'Not set');
   assert.equal(valueText('target_cpa', 0), 'Not set');
 });
@@ -197,7 +198,7 @@ await ok('connections: the four Shopify states and the missing scopes by name', 
 await ok('a goal measure change clears the platform goals still in the old unit, and the confirm says so', () => {
   const b = { goal_metric: 'roas', goal_meta: 2.2, goal_google: 3, goal_tiktok: null };
   assert.deepEqual(goalWrites(NL, b, { ...b, goal_metric: 'cpa' }), [['rules.save', { act: NL, rules: { goal_metric: 'cpa', goal_meta: 0, goal_google: 0 } }]]);
-  assert.deepEqual(changeLines(goalChanges(b, { ...b, goal_metric: 'cpa' })), ['Goal measure: ROAS to Cost per sale',
+  assert.deepEqual(changeLines(goalChanges(b, { ...b, goal_metric: 'cpa' })), ['Goal measure: ROAS to CPA',
     'Meta goal: 2.20x to Not set (cleared: it was a ROAS goal)', 'Google goal: 3.00x to Not set (cleared: it was a ROAS goal)']);
   /* one typed again in the new unit is kept, and printed as money */
   assert.deepEqual(goalWrites(NL, b, { ...b, goal_metric: 'cpa', goal_meta: 40 }), [['rules.save', { act: NL, rules: { goal_metric: 'cpa', goal_meta: 40, goal_google: 0 } }]]);
@@ -309,11 +310,11 @@ await ok('a measure change resets every platform goal, typed ones too (never sav
 await ok('a partial save stopped by a sign in or rights refusal keeps the names of what saved', () => {
   const e401 = Object.assign(new ApiError('Unauthorized', 401), { saved: ['Goal ROAS'] });
   assert.equal(errText(e401), 'Your sign in ran out. Sign in again, then save. Saved before it stopped: Goal ROAS. The rest was not saved.');
-  const e403 = Object.assign(new ApiError('owner only', 403), { saved: ['Goal ROAS', 'Goal cost per sale'] });
-  assert.match(errText(e403), /^This login is not allowed to change that\. Saved before it stopped: Goal ROAS, Goal cost per sale\./);
+  const e403 = Object.assign(new ApiError('owner only', 403), { saved: ['Goal ROAS', 'Goal CPA'] });
+  assert.match(errText(e403), /^This login is not allowed to change that\. Saved before it stopped: Goal ROAS, Goal CPA\./);
   assert.equal(errText(new ApiError('x', 403)), 'This login is not allowed to change that.');
   assert.equal(errText(new ApiError('Server busy Saved before it stopped: Goal ROAS.', 503)), 'Server busy Saved before it stopped: Goal ROAS.');
-  assert.equal(errText(null), 'No answer from the server.');
+  assert.equal(errText(null), APP_NAME + ' did not answer. Try again.');
 });
 
 await ok('writes only through write.js, every name on the list, no network of its own', () => {

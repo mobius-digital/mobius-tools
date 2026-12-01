@@ -14,7 +14,7 @@ import { lineOf } from '../../menu.js';
 export const SENDS = Object.freeze(['ask.send', 'ask.apply']);
 export const MAX_THREAD = 12;
 export const HISTORY_TURNS = 4;
-export const FOOT = 'Sales and ROAS are Triple Whale, last platform click.';
+export const FOOT = 'Sales and ROAS are Triple Whale, last click.';
 
 /** The key a brand's thread is kept under for this person (data.js saveSetting is per person and browser). */
 export const threadKey = brandId => 'ask.thread:' + (brandId || 'all');

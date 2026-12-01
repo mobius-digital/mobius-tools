@@ -20,7 +20,7 @@ export const DAY = {
   total: 12443.62, now: 14, goal: 2.5, breakEven: 1.8,
 };
 const RANGE = 'Nov 21 to 27';
-const SPEND_ROWS = [{ id: 'meta', label: 'Meta', value: 19800 }, { id: 'google', label: 'Google', value: 4800 }, { id: 'other', label: 'Custom ad spend', value: 400 }];
+const SPEND_ROWS = [{ id: 'meta', label: 'Meta', value: 19800 }, { id: 'google', label: 'Google', value: 4800 }, { id: 'other', label: 'Other ad costs', value: 400 }];
 const CATALOG = Object.values(D.M).map(m => ({ key: m.key, label: m.label, group: m.source && m.source.id === 'shopify' ? 'Store' : /meta|google/.test(m.key) ? 'Ads' : 'Blended' }));
 const DEFAULT_TILES = { items: [{ kind: 'section', title: 'Store', size: 'wide' }, { key: 'store_sales', size: 'l' }, { key: 'orders', size: 's' }, { key: 'aov', size: 's' },
   { kind: 'section', title: 'Blended', size: 'wide' }, { key: 'store_mer', size: 'm' }, { key: 'ad_spend', size: 'm' }, { key: 'cac', size: 'm' }] };

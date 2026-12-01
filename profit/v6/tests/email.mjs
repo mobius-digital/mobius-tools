@@ -193,7 +193,7 @@ await ok('the flows table reads flows_report with no dates, and the header says 
   const p = since(n);
   assert.ok(p.length >= 1 && p.every(x => /what=flows_report/.test(x) && !/from=|to=/.test(x)), p.join('\n'));
   assert.deepEqual(a.model.rows, b.model.rows);
-  assert.equal(LAST_90, "Flows are read on Klaviyo's last 90 days");
+  assert.equal(LAST_90, "Flows always show Klaviyo's last 90 days");
 });
 await ok('the Welcome slot: trigger and name first, then name, then trigger only; a giveaway that outsells it never takes it', () => {
   const flows = [

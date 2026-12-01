@@ -76,7 +76,7 @@ await ok('by platform: an unread platform keeps its row with a plain note', () =
 await ok('the state chip', () => {
   const rows = [{ period: 'weekly', period_start: '2026-11-16', status: 'sent', sent_at: '2026-11-23T16:07:05Z' }, { period: 'weekly', period_start: '2026-11-09', status: 'draft', read_status: 'drafted' }];
   assert.deepEqual(reportState(reportRowFor(rows, { kind: 'weekly', from: '2026-11-16' }), 'America/Chicago'), { text: 'Sent Mon Nov 23', tone: 'good' });
-  assert.equal(reportState(reportRowFor(rows, { kind: 'weekly', from: '2026-11-09' })).text, 'Read drafted');
+  assert.equal(reportState(reportRowFor(rows, { kind: 'weekly', from: '2026-11-09' })).text, 'Summary drafted, not approved');
   assert.equal(reportState(reportRowFor(rows, { kind: 'monthly', from: '2026-10-01' })).text, 'Not made yet');
   assert.equal(reportState({ status: 'handled' }).text, 'Own brand');
 });

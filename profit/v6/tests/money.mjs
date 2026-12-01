@@ -237,7 +237,7 @@ await ok('billing carries its read time; an answer older than 30 minutes is read
   assert.equal(oldestAsOf({ a: { asOf: 300 }, b: { asOf: 100 }, c: { asOf: null }, d: { asOf: 200 } }), 100);
   assert.equal(oldestAsOf({}), null);
   assert.match(src('reads.js'), /Date\.now\(\) - r\.asOf > BILLING_MAX_AGE\) r = await load\(billingPath\(act\), 'ah', \{ maxAge: BILLING_MAX_AGE, fresh: true \}\)/);
-  assert.match(src('index.js'), /'Oldest read ' \+ relativeTime\(t\)/);
+  assert.match(src('index.js'), /'Oldest update ' \+ relativeTime\(t\)/);
 });
 await ok('team cost reads "Not set" only when people_set is false AND the team cost total is 0', () => {
   const e = sampleEconomics(MONTH, MONTH);

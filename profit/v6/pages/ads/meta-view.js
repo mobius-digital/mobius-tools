@@ -207,13 +207,13 @@ export function renderMeta(el, ctx, d) {
   const hl = healthLine([
     syncedItem('Meta', spend.asOf),
     ...(resultsSrc.id === 'meta' ? [] : [syncedItem(resultsSrc.name, sales.asOf)]),
-    { label: 'Account, payment and limit', value: 'not read yet', tone: 'unread' },
+    { label: 'Account, payment and limit', value: 'not connected yet', tone: 'unread' },
     { label: 'Rejected ads', value: 'not connected yet', tone: 'unread' },
     ...(failed ? [{ label: 'Campaign list', value: 'did not load', tone: 'bad', icon: 'alert' }] : []),
     ...(() => { const tw = pixelModel(model) ? trackingWords(tree.total) : null;
-      return tw ? [{ label: tw.label, value: tw.value }, { label: 'Conversions API share, dedup and match quality', value: 'not connected yet', tone: 'unread' }]
+      return tw ? [{ label: tw.label, value: tw.value }, { label: 'Conversions API share, duplicate events and match quality', value: 'not connected yet', tone: 'unread' }]
         : [{ label: 'Meta vs pixel', value: pixelModel(model) ? 'no orders to compare yet' : 'Meta’s own count in use', tone: 'unread' }]; })(),
-    ...(win.partial ? [{ label: 'Pace today', value: 'not read yet', tone: 'unread' }] : []),
+    ...(win.partial ? [{ label: 'Pace today', value: 'not connected yet', tone: 'unread' }] : []),
     ...(brand.handsOff ? [{ label: 'Hands off', value: 'read only', tone: 'bad', icon: 'lock' }] : []),
     ...([spend, sales].filter(m => m.state === 'error').map(m => ({ label: m.source ? m.source.name + ' did not answer' : 'A read failed', value: null, tip: shortNote(m.stateNote).replace(/^./, c => c.toUpperCase()), tone: 'bad', icon: 'alert' }))),
   ]);
@@ -385,8 +385,8 @@ export function renderMeta(el, ctx, d) {
       : rc.state === 'ok' ? h('span', { class: 'ok' }, ic('check'), 'Rows add up to the total')
       : h('span', { class: rc.state === 'warn' ? 'warn' : '' }, rc.state === 'warn' ? ic('alert') : null,
         columnText(rc.rem.spend, 'money', { cur, whole: whole.spend }) + ' spend and ' + columnText(rc.rem.revenue, 'money', { cur, whole: whole.revenue }) + ' sales are in ads now off or not matched' + (rc.state === 'warn' && rc.share != null ? ' (' + fmtValue(rc.share, 'pct') + ' of spend)' : ''));
-    swap(foot, line, rc && rc.state !== 'ok' ? h('span', null, 'The muted last row holds them, so the table still meets the total.') : null,
-      h('span', null, 'Spend and delivery: Meta. Sales, orders, ROAS and CPA: ' + mName + '. Status and budgets as Meta held them at the read.'));
+    swap(foot, line, rc && rc.state !== 'ok' ? h('span', null, 'They sit in the gray last row, so the table adds up to the total.') : null,
+      h('span', null, 'Spend and delivery: Meta. Sales, orders, ROAS and CPA: ' + mName + '. Status and budgets as of the last Meta update.'));
   };
   const treeEl = { set: null };
   const redraw = () => { lastBy = groupOf(); table.update(rowsNow()); drawStatus(); drawFoot(); if (treeEl.set) treeEl.set(groupOf()); };
@@ -436,7 +436,7 @@ export function renderMeta(el, ctx, d) {
   const chBody = !d.ch || d.ch.state === 'error' ? notConnected('The change log did not answer, so changes are not shown')
     : changeList({ rows: metaRows.map(r => ({ at: r.at, who: r.actor, what: r.summary || r.objectName || '', why: r.clientWhy || r.reason || null })), platform: 'Meta', tz: brand.tz, limit: 10, empty: 'No Meta changes from ' + win.dates + '.', client: chClient });
   const allLink = h('a', { class: 'ads-more', href: '#/brand/' + encodeURIComponent(brand.slug) + '/changes/index' }, 'All changes', ic('chevron-right'));
-  const chBlock = block({ title: 'Changes on Meta', range: win.dates, brand: brand.name, actions: [srcChip('Change log' + (d.ch && d.ch.asOf ? ', read ' + relativeTime(d.ch.asOf) : '')), allLink] }, chBody);
+  const chBlock = block({ title: 'Changes on Meta', range: win.dates, brand: brand.name, actions: [srcChip('Change log' + (d.ch && d.ch.asOf ? ', updated ' + relativeTime(d.ch.asOf) : '')), allLink] }, chBody);
 
   const noTwLine = d.noTw ? h('p', { class: 'notconn' }, 'This brand has no Triple Whale, so sales are Meta’s own count.') : null;
   el.append(h('div', { class: 'ads' }, hl, noTwLine,

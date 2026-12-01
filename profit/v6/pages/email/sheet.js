@@ -35,7 +35,7 @@ const settingsHref = brand => '#/brand/' + encodeURIComponent(brand.slug || bran
 /** The state when Klaviyo cannot be read: "not connected" with the Brand settings link, or Klaviyo's own words. */
 export function klaviyoState(brand, { noKey, error }, what = 'These numbers') {
   if (noKey) return empty({ title: 'Klaviyo is not connected', icon: 'plug',
-    text: `${what} come from Klaviyo. Add the brand's Klaviyo key in Brand settings and they show here.`,
+    text: `${what} come from Klaviyo. Connect Klaviyo in Brand settings and they show here.`,
     action: button('Open Brand settings', { href: settingsHref(brand), size: 'sm', icon: 'gear' }) });
   return empty({ title: 'Klaviyo did not answer', icon: 'alert', text: String(error || 'Try again in a minute.') });
 }
@@ -59,7 +59,7 @@ export function tile({ label, source, value, under, part, foot, state }) {
     part || null,
     foot ? h('div', { class: 'em-tf' }, foot) : null);
 }
-export const chTag = ch => (ch === 'sms' ? h('span', { class: 'em-ch' }, 'Text') : null);
+export const chTag = ch => (ch === 'sms' ? h('span', { class: 'em-ch' }, 'SMS') : null);
 
 /** Stacked day columns: campaigns (the data orange) under flows (the light orange), the compare as a dashed mark on
     each day. rows: [{ date, campaigns, flows, total, ghost, ghostDate }] */
@@ -107,7 +107,7 @@ export function openSend(r) {
   const f = sendFacts(r), sms = r.channel === 'sms';
   const body = h('div', { class: 'em-send' },
     h('section', { class: 'em-msg' },
-      h('small', null, sms ? 'Text' : 'Email', r.send_local ? ', sent ' + when(r.send_local) : r.sent ? ', sent ' + day(r.sent) : ''),
+      h('small', null, sms ? 'SMS' : 'Email', r.send_local ? ', sent ' + when(r.send_local) : r.sent ? ', sent ' + day(r.sent) : ''),
       h('b', null, r.subject || r.name),
       r.preview ? h('p', null, r.preview) : null),
     kv([
@@ -125,7 +125,7 @@ export function openSend(r) {
       ['Unsubscribed', rate(r.unsub_rate, 2) + (ok(f.unsubs) ? ', ' + num(f.unsubs) + ' people' : '')],
     ]),
     h('p', { class: 'em-quiet' }, "Klaviyo's own count for this send: orders within its window after an open or a click. Triple Whale does not split sales by send."));
-  const sh = drawer({ title: r.name, sub: sms ? 'Text campaign' : 'Email campaign', body, width: 520,
+  const sh = drawer({ title: r.name, sub: sms ? 'SMS campaign' : 'Email campaign', body, width: 520,
     onClose: () => { if (!sh.leaving && query().get('send') === r.id) setParam('send', null); } });
   sh.leave = () => { sh.leaving = true; sh.close(true); };
   return sh;

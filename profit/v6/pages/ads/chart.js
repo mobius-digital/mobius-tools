@@ -30,7 +30,7 @@ export function dailyChart(o = {}) {
   const strip = o.roasStrip !== false && D.some(d => d.roas != null);
   const W = o.width || 1000, small = W < 600, padL = small ? 40 : 52, padR = small ? 8 : 16, top = 12, H1 = small ? 160 : 190, gap = strip ? 30 : 0, H2 = strip ? (small ? 44 : 50) : 0, axis = 20;
   const H = top + H1 + gap + H2 + axis;
-  if (!n) return h('p', { class: 'muted' }, 'No days in this window.');
+  if (!n) return h('p', { class: 'muted' }, 'No days for these dates.');
   const goal = o.goal != null && isFinite(o.goal) ? +o.goal : null;
   const hl = o.highlight != null && o.highlight >= 0 && o.highlight < n ? o.highlight : null;
   const vals = D.flatMap(d => [d.spend, d.sales, d.compareSales]).filter(v => v != null && isFinite(v));

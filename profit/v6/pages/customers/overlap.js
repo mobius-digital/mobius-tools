@@ -40,7 +40,7 @@ function ordersSheet(row, ctx, paths) {
     const t = dataTable({ id: 'customers.overlap.orders', label: 'Orders', currency: ctx.brand.currency, rows: o.orders.map(x => ({ ...x, id: x.id, adsText: x.ads.join(', ') })), columns: [
       { id: 'date', label: 'Date', format: 'text' }, { id: 'total', label: 'Order', format: 'money' },
       { id: 'isNew', label: 'Customer', format: 'text', value: r => (r.isNew ? 'New' : 'Returning') }, { id: 'adsText', label: 'Ads clicked', format: 'text' }] });
-    swap(body, h('p', { class: 'cu-note' }, `${numText(o.orders.length, 'count')} orders${o.capped ? ', the newest 300 touches' : ''}. ${o.note || 'Triple Whale linear (all): every paid click on the journey.'}`), t.el);
+    swap(body, h('p', { class: 'cu-note' }, `${numText(o.orders.length, 'count')} orders${o.capped ? ', the newest 300 touches' : ''}. ${o.note || 'Triple Whale: every paid click on the way to the order.'}`), t.el);
   }).catch(() => swap(body, errorState({ title: 'The orders did not answer' })));
 }
 
@@ -57,7 +57,7 @@ export default {
   render(el, ctx, d) {
     customersStyles();
     ctx.setHead({ title: 'Channel overlap', ownModel: true, asOf: d && d.asOf ? new Date(d.asOf).toISOString() : null,
-      sources: d && d.paths ? [{ id: 'triple_whale', name: 'Triple Whale, linear (all)', asOf: d.asOf, state: 'ok' }] : [] });
+      sources: d && d.paths ? [{ id: 'triple_whale', name: 'Triple Whale, every paid click on the way to the order', asOf: d.asOf, state: 'ok' }] : [] });
     if (d.agency) { el.append(empty({ title: 'Pick a brand', text: 'Channel overlap is read one brand at a time.' })); return; }
     if (d.noHistory) { el.append(empty({ title: NEEDS_HISTORY.title, text: NEEDS_HISTORY.text, icon: 'clock' })); return; }
     if (d.state === 'error') { el.append(errorState({ title: 'Channel overlap did not answer', text: d.stateNote || 'Nothing was read. Try again in a minute.' })); return; }
@@ -87,7 +87,7 @@ export default {
         row('Claimed, added up', null, ov.claimed, 'miss', 'real'), row('Real orders', null, ov.real, 'data'),
         h('p', { class: 'cu-say' }, doubleSentence(ov)));
     });
-    if (dbl) page.append(block({ title: 'Double counted orders', range: when, source: 'Triple Whale, linear (all)' }, dbl));
+    if (dbl) page.append(block({ title: 'Double counted orders', range: when, source: 'Triple Whale, every paid click on the way to the order' }, dbl));
 
     /* 3. Top customer paths: the ribbon */
     let by = flowNow();
@@ -108,7 +108,7 @@ export default {
     const pr = M.pathRowsFrom(P, mctx);
     const bl = barList({ rows: pr.rows.map(r => ({ label: r.label, value: r.value, note: r.share != null ? Math.round(r.share * 100) + '%' : null })), format: 'count', label: 'Top customer paths' });
     swap(listBox, h('h3', { class: 'eb-title', style: { fontSize: '15px', margin: '8px 0' } }, 'Most common paths'), h('p', { class: 'cu-note' }, (bl.note ? bl.note + '. ' : '') + 'Repeat clicks on one channel in a row count once. Shares add to 100%.'), bl.el);
-    if (flowBox.firstChild) page.append(block({ title: 'Top customer paths', range: when + ' · columns: first ad click, last ad click, order source (last click only)', source: 'Triple Whale, linear (all)', cls: 'cu-flow', actions: [sw] }, flowBox, listBox));
+    if (flowBox.firstChild) page.append(block({ title: 'Top customer paths', range: when + ' · columns: first ad click, last ad click, order source (last click only)', source: 'Triple Whale, every paid click on the way to the order', cls: 'cu-flow', actions: [sw] }, flowBox, listBox));
 
     /* 4. Channel overlap */
     const co = gateChart('customers-channel-overlap-channel-overlap', () => {
@@ -127,19 +127,19 @@ export default {
         rowHead: 'Orders from', cellText: (v, r, c) => { const i = mp.labels.indexOf(r.label), j = mp.labels.indexOf(c); const p = mp.values[i] && mp.values[i][j]; return p != null ? numText(p, 'pct') : numText((mp.counts[i] || [])[j] || 0, 'count') + ' orders'; } }) : null;
       return h('div', { class: 'cu' }, t, grid ? h('p', { class: 'cu-note' }, 'Read across: of the orders the row channel touched, the share that also had a click on the column channel. Under 30 orders: the count only.') : null, grid);
     });
-    if (co) page.append(block({ title: 'Channel overlap', range: when + (isClient() ? '' : ' · open a paid channel for the orders behind it'), source: 'Triple Whale, linear (all)' }, co));
+    if (co) page.append(block({ title: 'Channel overlap', range: when + (isClient() ? '' : ' · open a paid channel for the orders behind it'), source: 'Triple Whale, every paid click on the way to the order' }, co));
 
     /* 5. First click vs last click by channel (registry needs_source: hidden live until the lead flips the row) */
     const roles = (P.roles || []).map(r => ({ ...r, id: M.channelId(r.channel) }));
     const fl = gateChart('customers-channel-overlap-first-click-vs-last-click-by-channel', () => dataTable({ id: 'customers.overlap.roles', label: 'Opens and closes', rows: roles.map(r => ({ ...r, pid: r.id, id: r.channel })), columns: [
       { id: 'channel', label: 'Channel', format: 'text', cell: r => h('span', { class: 'cu-n' }, chLogo(r.pid), ' ', r.channel) },
       { id: 'opens', label: 'First click', format: 'count' }, { id: 'assists', label: 'In between', format: 'count' }, { id: 'closes', label: 'Last click', format: 'count' }] }).el);
-    if (fl) page.append(block({ title: 'First click vs last click by channel', range: when + ' · paid ad clicks only', source: 'Triple Whale, linear (all)' }, fl));
+    if (fl) page.append(block({ title: 'First click vs last click by channel', range: when + ' · paid ad clicks only', source: 'Triple Whale, every paid click on the way to the order' }, fl));
     else missing.push('First click vs last click by channel');
 
     /* 7. How to read this */
     page.append(h('details', { class: 'eb cu-fold' }, h('summary', null, 'How to read this'), h('ul', null,
-      h('li', null, 'Only paid ad clicks are on a path (Triple Whale linear (all): every ad click before the order).'),
+      h('li', null, 'Only paid ad clicks are on a path (Triple Whale: every ad click before the order).'),
       h('li', null, 'Email, SMS and organic show only as the order source, the last click. They are never a first click here.'),
       h('li', null, 'A channel claims every order it touched, so the channels together claim more orders than happened.'),
       h('li', null, SAME_DAY),

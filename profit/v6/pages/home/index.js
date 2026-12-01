@@ -54,7 +54,7 @@ const goalName = s => String(s || '').replace(/(\d+(?:\.\d+)?)x\b/g, (m, n) => n
     headline-size "Incomplete". */
 function incomplete(fails, what = 'spend did not load') {
   const n = h('div', { class: 'hm-inc', tabindex: '0', role: 'note' }, h('span', { class: 'hm-inc-chip' }, ic('alert'), 'Incomplete'), h('small', null, fails.join(' and ') + ' ' + what));
-  tooltip(n, fails.join(' and ') + ' spend did not load for this window, so the number would leave that spend out.');
+  tooltip(n, fails.join(' and ') + ' spend did not load for these dates, so the number would leave that spend out.');
   return n;
 }
 
@@ -424,7 +424,7 @@ class HomePage {
           return;
         }
         if (tab === 'bars' && series.length < 2) { body.append(notConnected('A one day window has one bar. Pick a longer range for bars by day.')); return; }
-        if (tab === 'bars') body.append(series.length ? barsChart({ series, format: m.format, goal: m.goal && m.goal.value != null && m.format === 'ratio' ? m.goal.value : null, goalLabel: m.goal ? goalName(m.goal.name) : null, title: m.label + ' by day' }) : notConnected('No daily numbers for this window'));
+        if (tab === 'bars') body.append(series.length ? barsChart({ series, format: m.format, goal: m.goal && m.goal.value != null && m.format === 'ratio' ? m.goal.value : null, goalLabel: m.goal ? goalName(m.goal.name) : null, title: m.label + ' by day' }) : notConnected('No daily numbers for these dates'));
         if (tab === 'compare') body.append(series.length && m.compareSeries ? lineArea({ series, compare: m.compareSeries.map(p => ({ label: p.date, value: p.value })), format: m.format, compareLabel: m.compare ? m.compare.window.dates : 'Compare', seriesLabel: m.window.dates, title: m.label }) : notConnected('Pick a compare period in the top bar to see this'));
         if (tab === 'breakdown') {
           const bd = m.breakdown;
@@ -436,7 +436,7 @@ class HomePage {
           if (!m.ordersRoute) { body.append(notConnected('The orders behind this number are not connected yet')); return; }
           body.append(slot('row', async () => {
             const o = await M.ordersBehind(m.ordersRoute);
-            if (!o.orders.length) return h('p', { class: 'muted' }, o.note || 'No orders credited in this window.');
+            if (!o.orders.length) return h('p', { class: 'muted' }, o.note || 'No orders credited for these dates.');
             return h('div', null, h('p', { class: 'muted' }, `${o.orders.length} orders${o.capped ? ', from the newest 300 touches' : ''} · ${srcText(o.source)}`),
               h('table', { class: 'hm-bd' }, h('tbody', null, o.orders.slice(0, 60).map(x => h('tr', null, h('th', { scope: 'row' }, x.date || ''), h('td', { class: 'num' }, cents(x.total)), h('td', { class: 'muted' }, x.isNew ? 'New customer' : 'Returning'))))));
           }, 'the orders'));
@@ -773,7 +773,7 @@ class HomePage {
         const storeOff = !HD.connected(b, 'shopify', 'triple_whale') || store.state === 'not_connected';
         /* Amazon marketplace sales are never store sales: they keep a row outside the total */
         const t = HD.sourceRows({ spend: spendRows, credit: storeOff ? [] : credit.rows, store: storeOff ? null : store.value, newCustomers: storeOff ? null : nc.value, outside: ['amazon'] });
-        if (!t.rows.length) return h('div', { class: 'hm-src-empty' }, notConnected(storeOff ? 'No store and no ad platform to read yet. Connect them in brand settings.' : 'No spend and no sales in this window.'));
+        if (!t.rows.length) return h('div', { class: 'hm-src-empty' }, notConnected(storeOff ? 'No store and no ad platform to read yet. Connect them in brand settings.' : 'No spend and no sales for these dates.'));
         const slug = encodeURIComponent(b.slug);
         const links = Object.fromEntries(['meta', 'google', 'tiktok', 'amazon'].map(id => [id, `#/brand/${slug}/ads/${id}`]));
         const notes = [];
@@ -819,8 +819,8 @@ class HomePage {
       }
       list = list.filter(a => a.spend > 0).sort((x, y) => (y.revenue || 0) - (x.revenue || 0) || (y.spend || 0) - (x.spend || 0));
       if (fell) el.querySelector('.eb-meta').textContent = `Last 7 days, ${win.dates}. Today's ads are not credited yet · Spend: Meta · Sales: ${modelLabel(model.id, 'meta')}`;
-      if (decision === 'empty_read') return notConnected('Meta spent in this window, but the ads read came back empty. The ads list is not ready yet.');
-      if (!list.length) return h('p', { class: 'muted hm-empty' }, 'No Meta ad spent in this window.');
+      if (decision === 'empty_read') return notConnected('Meta spent for these dates, but the ads read came back empty. The ads list is not ready yet.');
+      if (!list.length) return h('p', { class: 'muted hm-empty' }, 'No Meta ad spent for these dates.');
       const g = await goalFor(b, 'roas', { platform: 'meta' });
       const gv = g && g.value != null && g.measure === 'roas' ? g.value : null;
       let top = list.slice(0, 5);
@@ -908,7 +908,7 @@ class HomePage {
       const cap = size === 'wide' ? 8 : 6;
       /* an empty window carries no zero counts in its sub line */
       el.querySelector('.eb-meta').textContent = !rows.length ? winText(win) : client ? `${winText(win)} · ${clientCount(team.length)} · newest first` : `${winText(win)} · ${team.length} team change${team.length === 1 ? '' : 's'}${!metaN ? '' : ` · ${metaN} Meta event${metaN === 1 ? '' : 's'}${showMeta ? '' : ' hidden'}`} · newest first`;
-      if (!list0.length) { box.replaceChildren(h('p', { class: 'muted hm-empty' }, (showMeta ? 'No changes in this window.' : client ? 'No changes made for you in this window.' : 'No team changes in this window.') + (billing && !client ? ` ${billing} billing ${billing === 1 ? 'row is' : 'rows are'} in All changes.` : ''))); return; }
+      if (!list0.length) { box.replaceChildren(h('p', { class: 'muted hm-empty' }, (showMeta ? 'No changes for these dates.' : client ? 'No changes made for you on these dates.' : 'No team changes for these dates.') + (billing && !client ? ` ${billing} billing ${billing === 1 ? 'row is' : 'rows are'} in All changes.` : ''))); return; }
       const tr = r => {
         const row = h('tr', { class: isMeta(r) ? 'meta' : null, tabindex: '0', role: 'button', 'aria-label': `${M.plainStatus(HD.wholeMoney(r.summary || 'Change'))}, ${r.actor || ''}, ${when(r)}. Open the details.` },
           h('td', { class: 'hm-ch-t' }, when(r)),
@@ -951,7 +951,7 @@ class HomePage {
         if (m.state === 'not_connected') return notConnected('No ad platform is connected');
         const rows = (m.breakdown && m.breakdown.rows || []).filter(r => !r.negative && r.value > 0).sort((x, y) => y.value - x.value)
           .map(r => ({ id: r.id, label: r.id === 'extra' ? 'Other ad costs' : r.label, logo: r.id === 'extra' ? 'app' : r.id, value: r.value }));
-        if (!rows.length) return h('p', { class: 'muted hm-empty' }, 'No ad spend in this window.');
+        if (!rows.length) return h('p', { class: 'muted hm-empty' }, 'No ad spend for these dates.');
         const bl = barList({ rows, format: 'money', share: true, label: 'Ad spend by platform', cur: b.currency });
         const total = h('div', { class: 'hm-sp-tot' }, h('span', null, 'Total'), fails.length ? h('b', { class: 'hm-warn', title: fails.join(' and ') + ' spend did not load' }, 'Incomplete') : h('b', { class: 'num' }, money(m.value)));
         return h('div', { class: 'hm-sc' }, bl.el, total, bl.note ? h('p', { class: 'hm-fn muted' }, bl.note) : null,
@@ -971,7 +971,7 @@ class HomePage {
       slot('card', async () => {
         if (!HD.connected(b, 'shopify', 'triple_whale')) return notConnected('The store is not connected');
         const [m, credit] = await Promise.all([this.metric('new_customers', win, { ...this.opts, series: true, goal: false }), HD.creditBySource(b, win, model.send).catch(() => ({ rows: [] }))]);
-        if (m.state === 'error') throw new Error(m.stateNote || 'The store read did not answer');
+        if (m.state === 'error') throw new Error(m.stateNote || 'Shopify did not answer');
         const top = h('div', { class: 'hm-sc-top' }, bigNumber({ value: m.value, format: 'count', size: 'tile', label: 'New customers' }),
           m.compare && m.compare.deltaPct != null ? h('div', { class: 'hm-cmp' }, changeChip({ key: 'new_customers', change: m.compare.deltaPct, label: 'vs ' + m.compare.window.label }), h('span', null, `${m.compare.window.label} ${fmtValue(m.compare.value, 'count')}`)) : null);
         let chart = null;

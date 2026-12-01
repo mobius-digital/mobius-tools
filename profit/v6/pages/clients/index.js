@@ -107,9 +107,10 @@ export default {
     return loadClients(ctx.session.brands);
   },
   render(el, ctx, d) {
-    ctx.setHead({ title: 'Clients' });
+    const at = d && Number.isFinite(+d.asOf) && +d.asOf > 0 ? +d.asOf : null;
+    ctx.setHead({ title: 'Clients', asOf: at ? new Date(at).toISOString() : null, sources: at ? [{ id: 'app', name: 'Brands, client logins and asks', asOf: at, state: 'ok' }] : [] });
     if (!d || d.refused) return put(el, empty({ title: 'The team\'s page', text: 'Clients is for the team.', icon: 'lock' }));
-    try { draw(el, ctx, d); } catch (e) { swap(el, errorState({ title: 'Could not draw Clients', text: (e && e.message) || '' })); }
+    try { draw(el, ctx, d); } catch (e) { swap(el, errorState({ title: 'Could not show Clients', text: (e && e.message) || '' })); }
   },
   cleanup() { if (OFF) OFF(); OFF = null; },
 };

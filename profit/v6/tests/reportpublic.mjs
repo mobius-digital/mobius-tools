@@ -53,7 +53,7 @@ await ok('previous: null renders no compare chip and says why; a full report com
   assert.ok(none.tiles.every(t => t.change === null));
   assert.equal(none.noCompare, 'No compare: the earlier period was counted on every channel.');
   const full = publicView(answer());
-  assert.equal(full.tiles[0].change.text, '+23% on last week');
+  assert.equal(full.tiles[0].change.text, '+23% vs last week');
   assert.equal(full.noCompare, null);
 });
 

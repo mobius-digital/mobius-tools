@@ -76,7 +76,7 @@ await ok('a sent report renders no enabled control that changes it', () => {
 await ok('a draft enables the writes; Not sent cannot be sent; no row: only Make the report', () => {
   const draft = panelModel({ row: { status: 'draft', read_status: 'drafted' }, read: { status: 'drafted', draft: 'A good week.' }, data: { totals: {}, store_scope: 'web' } });
   assert.ok(draft.controls.approveSend && draft.controls.draft && draft.controls.regenerate);
-  assert.equal(draft.state.text, 'Read drafted'); assert.equal(draft.draft, 'A good week.');
+  assert.equal(draft.state.text, 'Summary drafted, not approved'); assert.equal(draft.draft, 'A good week.');
   const skipped = panelModel({ row: { status: 'skipped' }, data: { totals: {} } });
   assert.equal(skipped.state.text, 'Not sent'); assert.equal(skipped.controls.approveSend, false); assert.equal(skipped.controls.skip, false);
   const none = panelModel({ row: null });

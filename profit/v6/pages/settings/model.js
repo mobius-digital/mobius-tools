@@ -42,7 +42,7 @@ export function ruleText(key, v) {
 
 /* the goal measure: what the brand is judged on (rules doc goal_metric) */
 export const GOAL_METRICS = Object.freeze([
-  { id: 'cpa', label: 'Cost per sale' },
+  { id: 'cpa', label: 'CPA' },
   { id: 'ncpa', label: 'Cost per new customer' },
   { id: 'roas', label: 'ROAS' },
   { id: 'cpl', label: 'Cost per lead' },
@@ -62,7 +62,7 @@ export const PLATFORM_KEYS = Object.freeze(['goal_meta', 'goal_google', 'goal_ti
 export const platformKind = measure => (measure === 'roas' ? 'ratio' : measure === 'cpl' ? 'cents' : 'money');
 const kindOf = (key, measure) => (PLATFORM_KEYS.includes(key) ? platformKind(measure || 'cpa') : KIND[key] || 'count');
 export const NAMES = Object.freeze({
-  goal_metric: 'Goal measure', target_roas: 'Goal ROAS', target_cpa: 'Goal cost per sale', goal_ncpa: 'Goal cost per new customer', goal_cpl: 'Goal cost per lead',
+  goal_metric: 'Goal measure', target_roas: 'Goal ROAS', target_cpa: 'Goal CPA', goal_ncpa: 'Goal cost per new customer', goal_cpl: 'Goal cost per lead',
   goal_meta: 'Meta goal', goal_google: 'Google goal', goal_tiktok: 'TikTok goal',
   cr_judge_x: 'Wait, times the goal', cr_min_days: 'Wait, days', cr_scale_buys: 'Scale at results', cr_cut_zero_x: 'Cut with no result, times the goal',
   cr_cut_spend_x: 'Cut when spent, times the goal', cr_cut_cpa_x: 'Cut when over the goal cost by', judge_days: 'Judge a test after days', judge_spend: 'Judge a test after spend',
@@ -76,7 +76,7 @@ const isBad = v => v !== null && v !== undefined && v !== '' && !isNum(v);
 
 /** 'Not set', '2.50x', '$35', '$0.75', '3 days', '1.5x'. measure: the goal measure a platform goal is in. */
 export function valueText(key, v, measure) {
-  if (key === 'goal_metric') return (GOAL_METRICS.find(m => m.id === v) || { label: 'Cost per sale' }).label;
+  if (key === 'goal_metric') return (GOAL_METRICS.find(m => m.id === v) || { label: 'CPA' }).label;
   if (isBad(v)) return 'Not a number';
   if (!isSet(v)) return 'Not set';
   const k = kindOf(key, measure), n = +v;
@@ -170,7 +170,7 @@ export function errText(e) {
     const why = e.status === 403 ? 'This login is not allowed to change that.' : 'Your sign in ran out. Sign in again, then save.';
     return e.saved && e.saved.length ? why + ' Saved before it stopped: ' + e.saved.join(', ') + '. The rest was not saved.' : why;
   }
-  return (e && e.message) || 'No answer from the server.';
+  return (e && e.message) || APP_NAME + ' did not answer. Try again.';
 }
 /** A cost change on a line that is no longer in the fresh list: refused before any write, said plainly. */
 export const goneError = msg => Object.assign(new Error(msg), { gone: true });

@@ -105,4 +105,4 @@ export function sampleRead(row) {
     report_status: row ? row.status : null,
   };
 }
-export const SAMPLE_SUMMARY = 'Sample read, written by the team after the call.\n• One line per point, each with its number.\n• The client sees this text exactly as approved.';
+export const SAMPLE_SUMMARY = 'Store MER rose to 3.1x on flat spend, so the week paid back better than the one before.\nTwo ads carried 61% of Meta spend, so we are loading two new versions of each this week.\nWe hold the budget into the gift guide week and raise it if Store MER stays over 3.0x.';

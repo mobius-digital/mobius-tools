@@ -23,7 +23,7 @@ export const SRC = {
   amazon: { id: 'amazon', name: 'Amazon', note: null },
   klaviyo: { id: 'klaviyo', name: 'Klaviyo', note: null },
   app: { id: 'app', name: APP_NAME, note: 'Worked out here from two sources' },
-  mixed: { id: 'mixed', name: 'All ad platforms', note: 'Meta, Google, TikTok and custom ad spend, each from the platform' },
+  mixed: { id: 'mixed', name: 'All ad platforms', note: 'Meta, Google, TikTok and other ad costs, each from the platform' },
 };
 
 export const WIN = { preset: '7d', from: '2026-11-21', to: '2026-11-27', days: 7, tz: 'America/Chicago', label: 'Last 7 days', dates: 'Nov 21 to 27', partial: false };
@@ -92,7 +92,7 @@ export const SPEND_BREAKDOWN = {
       { id: 'g1', label: 'PMax | All products', value: 2800, source: SRC.google },
       { id: 'g2', label: 'Brand Search', value: 1200, source: SRC.google },
       { id: 'g3', label: 'Shopping | Clubs', value: 800, source: SRC.google }] },
-    { id: 'extra', label: 'Custom ad spend', value: 400, source: SRC.app }], 25000),
+    { id: 'extra', label: 'Other ad costs', value: 400, source: SRC.app }], 25000),
 };
 export const SALES_BREAKDOWN = {
   kind: 'sum', total: 90500, sumsToValue: true, note: 'Not included: Amazon',
@@ -112,7 +112,7 @@ export const M = {
     compare: cmp('previous', WIN_PREV, 81200, 90500, true), goal: GOALS.sale, series: SALES_SERIES, compareSeries: SALES_PREV_SERIES, breakdown: SALES_BREAKDOWN,
     definition: DEF('Revenue after discounts and returns, plus shipping charged, without tax.', 'Gross sales - Discounts - Returns + Shipping') }),
   ad_spend: base({ key: 'ad_spend', label: 'Ad spend', value: 25000, format: 'money', source: SRC.mixed, compare: cmp('previous', WIN_PREV, 22500, 25000, null),
-    series: SPEND_SERIES, compareSeries: ser(PREV, SPEND_PREV), breakdown: SPEND_BREAKDOWN, definition: DEF('Spend from every ad platform, each read from the platform itself.', 'All connected ad platforms + custom ad spend') }),
+    series: SPEND_SERIES, compareSeries: ser(PREV, SPEND_PREV), breakdown: SPEND_BREAKDOWN, definition: DEF('Spend from every ad platform, each read from the platform itself.', 'All connected ad platforms + other ad costs') }),
   store_mer: base({ key: 'store_mer', label: 'Store MER', value: 3.62, format: 'ratio', source: SRC.app, compare: cmp('previous', WIN_PREV, 3.6089, 3.62, true), goal: GOALS.store,
     series: ser(DATES, MER), compareSeries: ser(PREV, MER_PREV), breakdown: MER_BREAKDOWN, definition: DEF('Store sales for each dollar of ad spend.', 'Store sales / Ad spend') }),
   new_customer_mer: base({ key: 'new_customer_mer', label: 'New customer MER', value: 2.186, format: 'ratio', source: SRC.app, includes: 'Email first orders included', compare: cmp('previous', WIN_PREV, 2.1467, 2.186, true),
@@ -122,7 +122,7 @@ export const M = {
   aov: base({ key: 'aov', label: 'AOV', value: 87.10, format: 'money_precise', source: SRC.shopify, compare: cmp('previous', WIN_PREV, 85.38, 87.10, true),
     series: ser(DATES, ORDERS.map((v, i) => r2(SALES[i] / v))), definition: DEF('Store sales for each paying order.', 'Store sales / Orders') }),
   orders: base({ key: 'orders', label: 'Orders', value: 1039, format: 'count', source: SRC.shopify, compare: cmp('previous', WIN_PREV, 951, 1039, true),
-    series: ser(DATES, ORDERS), definition: DEF('Paying orders. Test, cancelled and $0 orders are left out.', null) }),
+    series: ser(DATES, ORDERS), definition: DEF('Paying orders. Test, canceled and $0 orders are left out.', null) }),
   meta_roas: base({ key: 'meta_roas', label: 'Meta ROAS', value: 2.7111, format: 'ratio', source: SRC.app, attribution: 'tw_pixel', compare: cmp('previous', WIN_PREV, 2.6788, 2.7111, true), goal: GOALS.meta,
     series: ser(DATES, [2.55, 2.62, 2.48, 2.74, 2.80, 2.71, 2.94]), ordersRoute: { brandId: BRAND.id, from: WIN.from, to: WIN.to, model: 'lastPlatformClick', by: 'platform', id: 'meta' },
     breakdown: { kind: 'formula', total: 2.7111, sumsToValue: true, rows: [{ id: 'cr', label: 'Credited sales', value: 48800, format: 'money', source: SRC.tw }, { id: 'sp', label: 'Meta spend, sales campaigns only', value: 18000, format: 'money', source: { ...SRC.meta, note: 'Sales campaigns only. Lead ads are left out.' }, op: '÷' }] },
@@ -140,7 +140,7 @@ export const STATES = [
   { ...M.orders, key: 'st_nocmp', label: 'Orders', compare: null },
   base({ key: 'st_pending', label: 'Amazon sales', value: null, format: 'money', source: SRC.amazon, state: 'pending', stateNote: 'Amazon days for Nov 26 and 27 are not synced yet', asOf: null }),
   base({ key: 'st_nc', label: 'TikTok Shop sales', value: null, format: 'money', source: SRC.tiktok, state: 'not_connected', stateNote: null, asOf: null, brandId: 'brand_copper_kettle_pets' }),
-  base({ key: 'st_stale', label: 'Email sales', value: 15420, format: 'money', source: SRC.klaviyo, state: 'stale', stateNote: 'Last read 34 hours ago', asOf: ago(34 * 60), series: M.email_sales.series, compare: M.email_sales.compare }),
+  base({ key: 'st_stale', label: 'Email sales', value: 15420, format: 'money', source: SRC.klaviyo, state: 'stale', stateNote: 'Last updated 34 hours ago', asOf: ago(34 * 60), series: M.email_sales.series, compare: M.email_sales.compare }),
   base({ key: 'st_today', label: 'Sales today', value: 13330, format: 'money', source: SRC.tw, window: WIN_TODAY, state: 'partial_day', stateNote: 'Today so far, to 2pm', asOf: ago(2), series: HOURS, compareSeries: HOURS_YDAY, compare: cmp('previous', { ...WIN_TODAY, label: 'Same hours yesterday', dates: 'Same hours yesterday' }, 12030, 13330, true) }),
   base({ key: 'st_err', label: 'Google spend', value: null, format: 'money', source: SRC.google, state: 'error', stateNote: 'Google Ads did not answer', asOf: null }),
 ];
@@ -246,7 +246,7 @@ export const AD_DAYS = DATES.map((date, i) => ({ date, spend: [300, 330, 310, 36
 export const CHANNELS = [
   { id: 'meta', name: 'Meta', source: 'meta', spend: 19800, revenue: 48800, purchases: 545, roas: 2.46, cpa: 36.33, share: 0.792 },
   { id: 'google', name: 'Google', source: 'google', spend: 4800, revenue: 15400, purchases: 177, roas: 3.21, cpa: 27.12, share: 0.192 },
-  { id: 'extra', name: 'Custom ad spend', source: 'app', spend: 400, revenue: null, purchases: null, roas: null, cpa: null, share: 0.016 },
+  { id: 'extra', name: 'Other ad costs', source: 'app', spend: 400, revenue: null, purchases: null, roas: null, cpa: null, share: 0.016 },
 ];
 export const CHANNEL_TOTAL = { name: 'All channels', spend: 25000, revenue: 64200, purchases: 722, roas: null, cpa: null, share: 1 };
 

@@ -23,7 +23,7 @@ export function changeList({ rows = [], platform = 'Meta', tz, limit = 10, empty
     const btn = events && !client ? h('button', { type: 'button', class: 'chg-tg', 'aria-pressed': String(all) }, h('i', { class: 'chg-box-i', 'aria-hidden': 'true' }), 'Show ' + platform + ' events', h('small', null, String(events))) : null;
     if (btn) btn.addEventListener('click', () => { all = !all; setPage({ chg: all ? 'all' : null }); draw(); });
     const body = !list.length
-      ? h('p', { class: 'muted chg-none' }, client ? 'No changes made for you in this window.' : all || !events ? (empty || 'No changes in this window.') : 'No team changes in this window.')
+      ? h('p', { class: 'muted chg-none' }, client ? 'No changes made for you on these dates.' : all || !events ? (empty || 'No changes for these dates.') : 'No team changes for these dates.')
       : h('div', { class: 'chg-wrap' }, h('table', { class: 'chg' }, h('thead', { class: 'vh' }, h('tr', null, h('th', { scope: 'col' }, 'When'), h('th', { scope: 'col' }, 'Who'), h('th', { scope: 'col' }, 'What changed'))), h('tbody', null, list.map(r => h('tr', { class: isPlatformEvent(r.who, platform) ? 'ev' : '' },
         h('td', { class: 't' }, when(r.at)),
         h('td', { class: 'w' }, r.who || platform),

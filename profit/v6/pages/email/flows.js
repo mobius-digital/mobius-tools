@@ -14,7 +14,7 @@ import { footLine, klaviyoState, usd, rate, notReadLine } from './sheet.js';
 import { CSS } from './styles.js';
 
 let TICKET = 0, ALIVE = false;
-export const LAST_90 = "Flows are read on Klaviyo's last 90 days";
+export const LAST_90 = "Flows always show Klaviyo's last 90 days";
 
 export async function readFlows(ctx, { fresh = false } = {}) {
   const rep = await klaviyoFor(ctx.brand, 'flows_report', { fresh });
@@ -22,7 +22,7 @@ export async function readFlows(ctx, { fresh = false } = {}) {
 }
 
 export const flowStatus = s => (s === 'live' ? statusDot('good', 'Live') : s === 'manual' ? statusDot('warn', 'Switched off') : s === 'draft' ? statusDot('off', 'Draft') : statusDot('off', s ? String(s) : 'Not read'));
-const channelWords = ch => (ch && ch.length ? ch.map(c => (c === 'sms' ? 'Text' : 'Email')).join(' and ') : 'No sends');
+const channelWords = ch => (ch && ch.length ? ch.map(c => (c === 'sms' ? 'SMS' : 'Email')).join(' and ') : 'No sends');
 
 export default {
   title: 'Email and SMS',
@@ -70,10 +70,10 @@ function flowTable(box, ctx, rows, my) {
   const loaded = new Map(), open = new Set(), busy = new Set();
   const cols = [
     { id: 'name', label: 'Flow', format: 'text' },
-    { id: 'status', label: 'Status', format: 'text', cell: r => (r.msg ? (r.channel === 'sms' ? 'Text' : 'Email') : busy.has(r.id) ? 'Reading' : flowStatus(r.status)) },
+    { id: 'status', label: 'Status', format: 'text', cell: r => (r.msg ? (r.channel === 'sms' ? 'SMS' : 'Email') : busy.has(r.id) ? 'Reading' : flowStatus(r.status)) },
     { id: 'channels', label: 'Sends by', format: 'text', value: r => (r.msg ? null : channelWords(r.channels)), cell: r => (r.msg ? '' : channelWords(r.channels)) },
     { id: 'recipients', label: 'Messages', format: 'count' },
-    { id: 'open_rate', label: 'Opened', format: 'pct', cell: r => (r.notRead ? '' : r.channel === 'sms' || (r.channels && r.channels.length === 1 && r.channels[0] === 'sms') ? 'Text' : rate(r.open_rate)) },
+    { id: 'open_rate', label: 'Opened', format: 'pct', cell: r => (r.notRead ? '' : r.channel === 'sms' || (r.channels && r.channels.length === 1 && r.channels[0] === 'sms') ? 'SMS' : rate(r.open_rate)) },
     { id: 'click_rate', label: 'Clicked', format: 'pct', cell: r => (r.notRead ? '' : rate(r.click_rate)) },
     { id: 'orders', label: 'Orders', format: 'count' },
     { id: 'sales', label: "Sales, Klaviyo's count", format: 'money' },

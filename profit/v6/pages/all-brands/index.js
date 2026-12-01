@@ -29,7 +29,8 @@ function merCell(r) {
   return h('span', { class: 'ab-mer' }, h('span', null, r.mer != null ? x(r.mer) : cellOf(r.metrics.mer),
     r.goal ? h('span', { class: 'ab-st' }, ' goal ' + x(r.goal.value)) : null), rail(r));
 }
-const countLink = (n, href, word) => h('a', { class: 'ab-link' + (n ? '' : ' zero'), href, onClick: e => e.stopPropagation(), 'aria-label': n + ' ' + word }, String(n));
+/* word: [one, many] ("1 change", "2 changes") or one word for both ("waiting") */
+const countLink = (n, href, word) => h('a', { class: 'ab-link' + (n ? '' : ' zero'), href, onClick: e => e.stopPropagation(), 'aria-label': n + ' ' + (Array.isArray(word) ? word[n === 1 ? 0 : 1] : word) }, String(n));
 
 function render(el, ctx, d) {
   style();
@@ -58,9 +59,9 @@ function render(el, ctx, d) {
     h('tbody', null, rows.map(r => h('tr', { onClick: e => { if (!e.target.closest('a')) location.hash = r.href; } },
       h('td', null, name(r)), h('td', { class: 'l' }, status(r)),
       h('td', null, cellOf(r.metrics.today)), h('td', null, cellOf(r.metrics.week)), h('td', null, cellOf(r.metrics.spend)),
-      h('td', null, merCell(r)), h('td', null, countLink(r.waiting, r.waitingHref, 'waiting')), h('td', null, countLink(r.changes, r.changesHref, 'changes'))))),
+      h('td', null, merCell(r)), h('td', null, countLink(r.waiting, r.waitingHref, 'waiting')), h('td', null, countLink(r.changes, r.changesHref, ['change', 'changes']))))),
     h('tfoot', null, h('tr', null, h('td', null, 'All brands'), h('td', { class: 'l' }, ''), h('td', null, cellOf(T.today)), h('td', null, cellOf(T.week)), h('td', null, cellOf(T.spend)), h('td', null, cellOf(T.mer)),
-      h('td', null, d.waitingTotal == null ? '' : countLink(d.waitingTotal, waitHref, 'waiting')), h('td', null, d.changesTotal == null ? '' : countLink(d.changesTotal, chHref, 'changes')))));
+      h('td', null, d.waitingTotal == null ? '' : countLink(d.waitingTotal, waitHref, 'waiting')), h('td', null, d.changesTotal == null ? '' : countLink(d.changesTotal, chHref, ['change', 'changes'])))));
   const list = h('div', { class: 'ab-list' }, rows.map(r => h('a', { class: 'ab-item', href: r.href },
     h('div', { class: 'ab-item-h' }, h('i', { class: 'ab-sw', style: { '--dot': r.color || 'var(--faint)' } }), h('b', null, r.name), status(r)),
     h('div', { class: 'ab-figs' },
@@ -69,10 +70,10 @@ function render(el, ctx, d) {
       h('span', null, h('small', null, 'Ad spend 7 days'), h('b', null, cellOf(r.metrics.spend))),
       h('span', null, h('small', null, 'Store MER 7 days'), h('b', null, r.mer != null ? x(r.mer) + (r.goal ? ' (goal ' + x(r.goal.value) + ')' : '') : cellOf(r.metrics.mer))),
       h('span', null, h('small', null, 'Waiting'), h('b', null, countLink(r.waiting, r.waitingHref, 'waiting'))),
-      h('span', null, h('small', null, 'Changes 7 days'), h('b', null, countLink(r.changes, r.changesHref, 'changes')))))));
+      h('span', null, h('small', null, 'Changes 7 days'), h('b', null, countLink(r.changes, r.changesHref, ['change', 'changes'])))))));
   put(el, h('div', { class: 'ab' }, strip,
-    d.failed && d.failed.length ? h('p', { class: 'ab-warn' }, 'Not read just now: ' + d.failed.join(', ') + '. Those counts show 0.') : null,
-    missing.length ? h('p', { class: 'ab-warn' }, 'Not read in full on their own row (not synced, not connected or not read): ' + missing.join(', ') + '. The totals are the agency read of every brand, so they are more than the rows below add up to.') : null,
+    d.failed && d.failed.length ? h('p', { class: 'ab-warn' }, 'Did not load just now: ' + d.failed.join(', ') + '. Those counts show 0.') : null,
+    missing.length ? h('p', { class: 'ab-warn' }, 'These brands have no numbers in their own row yet: ' + missing.join(', ') + '. The totals on top include them, so they are higher than the rows add up to.') : null,
     h('section', { class: 'ab-card' }, h('header', null, h('h3', null, 'Every brand'), h('p', null, 'Worst first: not connected, then under its MER goal. Store MER is store sales over all ad spend, ' + wk + '.')),
       h('div', { class: 'ab-scroll' }, table), list)));
 }
@@ -85,6 +86,6 @@ export default {
     return loadAllBrands(ctx.session.brands);
   },
   render(el, ctx, d) {
-    try { render(el, ctx, d); } catch (e) { swap(el, errorState({ title: 'Could not draw All brands', text: (e && e.message) || '' })); }
+    try { render(el, ctx, d); } catch (e) { swap(el, errorState({ title: 'Could not show All brands', text: (e && e.message) || '' })); }
   },
 };

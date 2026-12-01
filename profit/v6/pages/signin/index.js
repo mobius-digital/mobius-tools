@@ -1,6 +1,6 @@
 /* The sign in page (a port of v5 pages/_signin.js, cut to the MVP). One column:
      Google's own button (popup), the main way in and the only one for the team;
-     "Email me a sign in link" for invited clients, then a "Check your inbox" state with Resend;
+     "Email me a sign-in link" for invited clients, then a "Check your inbox" state with Resend;
      an invite (?invite=<token>): "<Name>, make your login", the brands, Google, "Email me a code" and a 6 digit field,
      or "Email me a sign-in link" to the invite's own address (the invite email names that button).
    Every request is a named write in model.js (write.js). After a sign in the same address reloads (app.js onDone).
@@ -130,7 +130,7 @@ export default {
 
     /* ---------- the emailed link (no invite) ---------- */
     const email = inv ? null : field({ label: 'Email', type: 'email', name: 'email', placeholder: 'you@example.com', autocomplete: 'email', inputmode: 'email',
-      hint: 'For invited clients. No password: we email you a sign in link.' });
+      hint: 'For invited clients. No password: we email you a sign-in link.' });
     const emailInput = email ? track(email.querySelector('input')) : null;
     const linkBtn = inv ? null : track(button('Email me a sign-in link', { kind: 'secondary', type: 'submit', iconRight: 'arrow' }));
     let sentAt = 0;
@@ -155,7 +155,7 @@ export default {
       const other = button('Use another email', { kind: 'ghost', onClick: () => { swap(linkPart, email, linkBtn); say(''); emailInput.focus(); } });
       swap(linkPart, h('div', { class: 'si-inbox', role: 'status' },
         h('h2', null, 'Check your inbox'),
-        h('p', { class: 'si-note' }, `If ${to} has a ${APP_NAME} login, a sign in link is on its way. Open it on this device within ${SIGNIN_LINK_MIN} minutes. Check spam if it is not there in a minute.`),
+        h('p', { class: 'si-note' }, `If ${to} has a ${APP_NAME} login, a sign-in link is on its way. Open it on this device within ${SIGNIN_LINK_MIN} minutes. Check spam if it is not there in a minute.`),
         resend, other));
     }
 
@@ -204,7 +204,7 @@ export default {
       try {
         const r = await emailLink({ invite: inv.token });
         linkAt = Date.now();
-        say(r.sample ? NOT_SENT : `We sent a sign in link to ${r.to || inv.email || 'your email'}. Open it on this device within ${SIGNIN_LINK_MIN} minutes. Check spam if it is not there in a minute.`, 'good');
+        say(r.sample ? NOT_SENT : `We sent a sign-in link to ${r.to || inv.email || 'your email'}. Open it on this device within ${SIGNIN_LINK_MIN} minutes. Check spam if it is not there in a minute.`, 'good');
       } catch (e) { say(e.message, 'bad'); }
       working(false);
     }
@@ -215,7 +215,7 @@ export default {
     const form = h('form', { novalidate: true, 'aria-label': 'Sign in' },
       h('h1', null, inv ? (inv.name ? firstName(inv.name) + ', make your login' : 'Make your login') : 'Sign in to ' + APP_NAME),
       h('p', { class: 'lede' }, inv
-        ? ['for ' + APP_NAME + ' at ', h('b', null, (inv.brands || []).join(', ') || 'your brand'), '. Use Google, or we email you a 6 digit code or a sign in link. No password.']
+        ? ['for ' + APP_NAME + ' at ', h('b', null, (inv.brands || []).join(', ') || 'your brand'), '. Use Google, or we email you a 6 digit code or a sign-in link. No password.']
         : 'Your store, your ads and what to do next.'),
       ctx.message ? h('p', { class: 'si-msg', role: 'alert' }, ctx.message) : null,
       h('div', { class: 'si-stack' }, gBtn, gSlot, inv ? null : h('p', { class: 'si-note' }, `The ${ORG_SHORT} team signs in with Google.`)),

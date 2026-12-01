@@ -65,17 +65,18 @@ export async function saveMorning(on, { client = false } = {}) {
 function deviceCard(title, note, control) {
   return card({ title, note }, h('div', { class: 'pf-row' }, control, h('p', { class: 'pf-dev' }, DEVICE)));
 }
-function deviceBlocks(ctx) {
+function deviceBlocks(ctx, { client = false } = {}) {
   const brandId = null;
   const mode = segmented(MODES.map(m => ({ id: m.id, label: m.label })), modeFor(brandId), id => { setMode(id); toast('Suggestions: ' + MODES.find(m => m.id === id).label + '. ' + DEVICE); }, { label: 'Suggestion mode' });
   const theme = segmented(THEMES.map(t => ({ id: t.id, label: t.id === 'system' ? 'System' : t.label, icon: t.id === 'light' ? 'sun' : t.id === 'dark' ? 'moon' : 'grid' })), themePick(), id => setTheme(id), { label: 'Theme' });
   const models = pickerModels(null, ctx.brand).filter(m => !m.disabled && !/^platform/.test(m.id));
   const attr = segmented(models.map(m => ({ id: m.id, label: m.label })), attribution(), id => { setAttribution(id); toast('Attribution: ' + (models.find(m => m.id === id) || {}).label + '. ' + DEVICE); }, { label: 'Attribution' });
   return [
-    deviceCard('Suggestions', MODES.find(m => m.id === modeFor(brandId)).text, mode),
+    /* a client never picks a suggestion mode: rules and the AI are the team's tools */
+    client ? null : deviceCard('Suggestions', MODES.find(m => m.id === modeFor(brandId)).text, mode),
     deviceCard('Theme', 'Light, dark or the same as this device.', theme),
     deviceCard('Attribution', 'The model every credited sales number uses until you pick another on a page.', attr),
-  ];
+  ].filter(Boolean);
 }
 function columnsCard() {
   const box = h('div', { class: 'pf-cols' });
@@ -95,8 +96,9 @@ function deliveryCard(d, ctx, { preview, client, power, morning: morning0 = null
   const cat = d && d.catalog;
   if (!d) return card({ title: 'How things reach you' }, empty({ title: 'Could not read your choices', text: 'Check the connection and open this page again. Nothing was changed.' }));
   if (preview && !isClientCatalog(d)) return card({ title: 'How things reach the client' }, empty({ title: 'The client\'s own page', text: 'It shows when the client is signed in.' }));
-  if (!cat || !Array.isArray(cat.types)) return card({ title: 'How things reach you' }, empty({ title: 'Your choices show here soon', text: 'The server has not been updated for this page yet. Everything still reaches you in the bell.' }));
-  const types = cat.types, channels = cat.channels || [];
+  if (!cat || !Array.isArray(cat.types)) return card({ title: 'How things reach you' }, empty({ title: 'Your choices show here soon', text: 'This setting is not live yet. Everything still reaches you in the bell.' }));
+  /* a client gets Slack DM only when the catalog says they share a channel with us (shared_channel) */
+  const types = cat.types, channels = (cat.channels || []).filter(c => !(client || preview) || c.id !== 'slack_dm' || c.shared_channel);
   const chanOf = id => channels.find(c => c.id === id) || null;
   const ready = id => { const c = chanOf(id); return !!(c && (c.always || c.ready)); };
   let st = normalNotify(d.notify, types);
@@ -202,7 +204,7 @@ function draw(el, ctx, d) {
   ctx.setHead({ title: 'Profile', sub: me.name || '' });
   el.replaceChildren(h('div', { class: 'pf' },
     card({ title: 'Who you are' }, h('div', { class: 'pf-who' }, h('div', null, h('b', null, me.name || 'Signed in'), h('small', null, [me.email, s.asClient ? 'Seeing as a client' : client ? 'Client' : s.realRole === 'owner' ? 'Owner' : 'Team'].filter(Boolean).join(', '))))),
-    ...deviceBlocks(ctx),
+    ...deviceBlocks(ctx, { client: client || !!s.asClient }),
     deliveryCard(d.delivery, ctx, { preview: !!s.asClient, client, power: d.power, morning: d.morning }),
     columnsCard()));
 }

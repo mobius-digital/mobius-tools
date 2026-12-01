@@ -13,7 +13,7 @@ import { h, swap, ic, addStyles, empty, skeleton, errorState, toast, tabs, butto
 import { workers } from '../../config.js';
 import { isSample, settingNow, saveSetting } from '../../data.js';
 import { setWriter } from '../../write.js';
-import { relativeTime, num } from '../../fmt.js';
+import { relativeTime, num, NONE } from '../../fmt.js';
 import { canWrite } from './model.js';
 import { picture, query, setParam, said } from './sheet.js';
 import { assetsFor, inspoFor, linkFor, send, why } from './lib/reads.js';
@@ -109,8 +109,8 @@ function page(root, ctx, first, ticket) {
     const synced = photos.data && photos.data.synced_at;
     swap(topEl, t, h('span', { class: 'sp' }),
       link && safeHref(link.url) ? h('a', { class: 'lb-folder', href: safeHref(link.url), target: '_blank', rel: 'noopener noreferrer' }, ic('external'), h('span', null, link.label || (link.kind === 'frame' ? 'Frame folder' : 'Drive folder'))) : null,
-      h('span', { class: 'lb-read', role: 'status' }, synced ? 'Read ' + relativeTime(synced) : photos.data ? 'Folder not read yet' : ''),
-      iconButton('refresh', { label: 'Read again', size: 'sm', onClick: reread }),
+      h('span', { class: 'lb-read', role: 'status' }, synced ? 'Updated ' + relativeTime(synced) : photos.data ? 'Folder not connected yet' : ''),
+      iconButton('refresh', { label: 'Refresh', size: 'sm', onClick: reread }),
       write ? button('Add', { kind: 'primary', size: 'sm', icon: 'plus', onClick: () => { st.adding = true; drawAdd(); } }) : null);
   }
 
@@ -214,7 +214,7 @@ function page(root, ctx, first, ticket) {
       return;
     }
     const counts = h('div', { class: 'lb-counts', role: 'group', 'aria-label': 'The library in numbers' }, countRow(d).map(c =>
-      h('div', { class: 'lb-count' }, h('b', null, c.value == null ? '-' : num(c.value)), h('span', null, c.label), h('small', null, c.note))));
+      h('div', { class: 'lb-count' }, h('b', null, c.value == null ? NONE : num(c.value)), h('span', null, c.label), h('small', null, c.note))));
     const qBox = h('input', { class: 'inp', type: 'search', placeholder: 'Search: man in a polo, buckle close up', 'aria-label': 'Search the photos', value: st.q });
     qBox.addEventListener('input', () => { st.q = qBox.value; refilter(); });
     const chip = (label, on, n, pick) => h('button', { type: 'button', class: 'chip', 'aria-pressed': String(on), onClick: pick }, label, n != null ? h('i', null, String(n)) : null);

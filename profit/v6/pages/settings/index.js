@@ -153,7 +153,7 @@ async function goalsSection(S) {
   (async () => {
     const b = session().brands.find(x => x.id === brand.id) || brand;
     const rows = await Promise.all([
-      ['Sales', goalFor(b, 'sales')], ['Store MER', goalFor(b, 'store_mer')], ['Meta ROAS', goalFor(b, 'roas', { platform: 'meta' })], ['Meta cost per sale', goalFor(b, 'cpa', { platform: 'meta' })],
+      ['Sales', goalFor(b, 'sales')], ['Store MER', goalFor(b, 'store_mer')], ['Meta ROAS', goalFor(b, 'roas', { platform: 'meta' })], ['Meta CPA', goalFor(b, 'cpa', { platform: 'meta' })],
     ].map(async ([k, p]) => [k, await p.catch(() => null)]));
     const RUNG = { sale: 'From the sale plan', month: 'From the monthly plan', platform: 'Platform goal on this page', brand: 'Brand goal on this page', none: 'Nothing set' };
     swap(reads, h('table', { class: 'st6-tbl' }, h('thead', null, h('tr', null, h('th', null, 'Number'), h('th', null, 'Goal every page shows'), h('th', null, 'Where it comes from'))),
@@ -266,7 +266,7 @@ async function connectionsSection(S) {
           c.missing && c.missing.length ? h('div', { class: 'scopes' }, c.missing.map(s => pill('warn', s))) : null),
         h('div', { class: 'meta' },
           c.days != null && c.id === 'shopify' && c.state !== 'none' ? h('span', null, c.days + ' days of orders') : null,
-          c.lastSync ? h('span', null, 'Last read ' + stamp(c.lastSync, tz)) : null,
+          c.lastSync ? h('span', null, 'Last updated ' + stamp(c.lastSync, tz)) : null,
           c.error ? h('span', { class: 'bad' }, 'Last error: ' + cleanError(c.error)) : null,
           c.install ? button(c.state === 'none' ? 'Install in Shopify' : 'Open in Shopify', { kind: 'secondary', size: 'sm', href: c.install, iconRight: 'external' }) : null))))));
 }
@@ -282,7 +282,7 @@ async function storeSection(S) {
     ? segmented(STORE_MODES.map(m => ({ id: m.id, label: m.label })), v.mode, async id => {
       if (id === v.mode) return;
       const m = STORE_MODES.find(x => x.id === id);
-      const ok = await confirm({ title: 'Read store sales from ' + m.label + '?', text: 'Was ' + v.modeLabel + '. ' + m.hint + ' Every page and client report reads it.', yes: 'Change it' });
+      const ok = await confirm({ title: 'Read store sales from ' + m.label + '?', text: 'Now set to ' + v.modeLabel + '. ' + m.hint + ' Every page and client report reads it.', yes: 'Change it' });
       if (!ok) { control.set(v.mode); return; }
       try { const j = await saveStore(brand, id); toast(said(j)); if (S.alive()) S.redraw(); }
       catch (e) { control.set(v.mode); showFail(fail, e); }
@@ -338,7 +338,7 @@ async function handsOffSection(S) {
   };
   return h('div', { class: 'st6-stack' }, block({ title: 'Hands off', range: 'No calls are made on a hands off brand', share: false },
     h('div', { class: 'st6-rows' },
-      row('State', st.saved ? 'Saved on the brand.' : 'Not saved. The server default applies.', h('b', null, (st.on ? 'Hands off' : 'Calls on') + (st.saved ? '' : ' (server default)'))),
+      row('State', st.saved ? 'Saved on the brand.' : 'Not saved. The standard setting applies.', h('b', null, (st.on ? 'Hands off' : 'Calls on') + (st.saved ? '' : ' (standard)'))),
       P.owner ? row('Change it', 'The owner only. Asks first.', button(st.on ? 'Turn hands off off' : 'Turn hands off on', { kind: 'secondary', onClick: flip })) : null),
     P.owner ? fail : h('p', { class: 'st6-ro' }, ic('lock'), 'Only the owner changes hands off.')));
 }

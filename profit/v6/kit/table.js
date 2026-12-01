@@ -163,9 +163,9 @@ export function dataTable(spec) {
       main = b;
     }
     const kids = [main];
-    /* the compare under a cell: labeled ("prev" or "last year"), in the column's format and the brand's currency, under
+    /* the compare under a cell: labeled ("previous period" or "last year"), in the column's format and the brand's currency, under
        the same whole-dollar rule as the column (rule 5). A custom cell gets { whole, cur } as its second argument. */
-    if (compareOn && c.compare) { const cp = c.compare(r); if (cp) { const word = spec.compareWord || (cp.kind === 'year' ? 'last year' : 'prev'); kids.push(h('span', { class: 'cell-cmp' }, h('span', { class: 'num' }, cp.value == null ? '' : word + ' ' + cellText(cp.value, c.format || 'count', spec.currency, WHOLE.has(c.id))), delta(cp, { format: c.format }))); } }
+    if (compareOn && c.compare) { const cp = c.compare(r); if (cp) { const word = spec.compareWord || (cp.kind === 'year' ? 'last year' : 'previous period'); kids.push(h('span', { class: 'cell-cmp' }, h('span', { class: 'num' }, cp.value == null ? '' : word + ' ' + cellText(cp.value, c.format || 'count', spec.currency, WHOLE.has(c.id))), delta(cp, { format: c.format }))); } }
     return kids;
   };
   const thumbBtn = r => {
@@ -284,7 +284,7 @@ export function dataTable(spec) {
     let body;
     if (k === 'loading') body = h('tbody', { 'aria-busy': 'true' }, Array.from({ length: 8 }, () => h('tr', null, vc.map((c, ci) => h('td', null, h('i', { class: 'sk' + (ci === 0 ? ' w70' : ' w50') }))))));
     else if (k === 'error') body = h('tbody', null, h('tr', null, h('td', { colspan: vc.length, class: 'state-cell' }, errorState(stateOpts))));
-    else body = h('tbody', null, h('tr', null, h('td', { colspan: vc.length, class: 'state-cell' }, empty(stateOpts.title ? stateOpts : (spec.empty || { title: 'Nothing in this window' })))));
+    else body = h('tbody', null, h('tr', null, h('td', { colspan: vc.length, class: 'state-cell' }, empty(stateOpts.title ? stateOpts : (spec.empty || { title: 'Nothing for these dates' })))));
     swap(wrap, h('table', { class: 'tbl grid' + (dense ? ' dense' : ''), 'aria-label': spec.label || 'Table' }, thead, body));
     /* the empty or error box stays in view: as wide as the visible table, pinned to its left edge */
     const box = wrap.querySelector('.state-cell > *');

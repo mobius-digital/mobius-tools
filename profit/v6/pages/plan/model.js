@@ -99,7 +99,7 @@ export function eventsByDay(items, dates) {
 }
 /** Sends (real Klaviyo sends, and planned ones outlined) as one list: { name, date, channel, planned }. */
 export function sendsFrom(cal) {
-  const real = ((cal && cal.emails) || []).map(s => ({ name: s.name || (s.channel === 'sms' ? 'Text' : 'Email'), date: String(s.date || '').slice(0, 10), channel: s.channel === 'sms' ? 'sms' : 'email', planned: false }));
+  const real = ((cal && cal.emails) || []).map(s => ({ name: s.name || (s.channel === 'sms' ? 'SMS' : 'Email'), date: String(s.date || '').slice(0, 10), channel: s.channel === 'sms' ? 'sms' : 'email', planned: false }));
   const plan = ((cal && cal.planned) || []).map(s => ({ name: s.name || 'Planned send', date: String(s.date || '').slice(0, 10), channel: s.channel === 'sms' ? 'sms' : 'email', planned: true }));
   return [...real, ...plan].filter(s => /^\d{4}-\d{2}-\d{2}$/.test(s.date)).sort((p, q) => p.date.localeCompare(q.date));
 }

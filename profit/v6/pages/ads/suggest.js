@@ -190,7 +190,7 @@ export function openSuggest(ctx, { row = null } = {}) {
       segmented(MODES, mode, id => { mode = id; setPage({ sgmode: id }); load(); }, { label: 'Suggestions to show', size: 'sm' }),
       h('span', { class: 'sp' }),
       data && data.calls && data.calls[0] && data.calls[0].goal && data.calls[0].goal.name ? h('span', { class: 'sg-chipline' }, ic('target'), data.calls[0].goal.name) : null,
-      data && data.asOf ? h('span', { class: 'sg-chipline' }, 'Read ' + relativeTime(data.asOf)) : null,
+      data && data.asOf ? h('span', { class: 'sg-chipline' }, 'Updated ' + relativeTime(data.asOf)) : null,
       brand.handsOff ? h('span', { class: 'sg-chipline sg-lock' }, ic('lock'), 'Hands off, read only') : null);
     if (!data) { swap(body, h('div', { class: 'sg' }, head, skeleton('row', 5))); return; }
     if (data.error && !(data.calls || []).length) { swap(body, h('div', { class: 'sg' }, head, errorState({ title: 'Suggestions did not load', text: data.error, onRetry: load }))); return; }

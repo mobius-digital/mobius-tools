@@ -13,7 +13,7 @@
    today's order (How we read it, The numbers, By platform, Day by day, Best ads, This week). */
 
 import { h, s } from '../../kit.js';
-import { numText } from '../../kit/number.js';
+import { numText, columnText } from '../../kit/number.js';
 import { datesLabel } from '../../fmt.js';
 import { read, isSample, ApiError } from '../../data.js';
 import { ORG_NAME, APP_NAME } from '../../config.js';
@@ -59,12 +59,13 @@ export function publicView(answer, { linkOf = () => '#', asked = false } = {}) {
   if (!r || !r.data || !r.data.totals) return { state: 'none', brand, earlier, note: asked && earlier.length ? NOT_SENT : NO_REPORT };
   const d = r.data, f = fromFrozen(d);
   const money = v => numText(v, 'money', { cur });
+  const dollars = v => columnText(v, 'money', { cur, whole: true });
   const unit = r.period === 'monthly' ? 'month' : 'week';
   const scope = frozenScope(d);
   const change = (m, plain = false) => {
     if (!m.compare || !ok(m.compare.value) || !ok(m.value) || +m.compare.value === 0) return null;
     const pct = Math.round((m.value / m.compare.value - 1) * 100);
-    return { text: `${pct > 0 ? '+' : ''}${pct}% on last ${unit}`, tone: plain || pct === 0 ? 'flat' : pct > 0 ? 'up' : 'down' };
+    return { text: `${pct > 0 ? '+' : ''}${pct}% vs last ${unit}`, tone: plain || pct === 0 ? 'flat' : pct > 0 ? 'up' : 'down' };
   };
   const tile = (key, label, m, format, sub, opts = {}) => ({ key, label, value: numText(m.value, format, { cur }), change: change(m, opts.plain), sub: sub || null });
   const tiles = [
@@ -77,7 +78,8 @@ export function publicView(answer, { linkOf = () => '#', asked = false } = {}) {
   const platforms = (Array.isArray(d.channels) ? d.channels : []).filter(c => c && PAID[c.id] && c.cur && ok(c.cur.spend) && +c.cur.spend > 0).map(c => {
     const tw = c.cur.source === 'Triple Whale' && !c.cur.awaiting_attr;
     const low = tw && !!c.cur.low_signal;
-    return { label: PAID[c.id], spend: money(c.cur.spend), sales: tw && ok(c.cur.revenue) ? money(c.cur.revenue) : null,
+    /* platform rows in whole dollars, one rule for the column ($771 beside $2,715, never $770.53) */
+    return { label: PAID[c.id], spend: dollars(c.cur.spend), sales: tw && ok(c.cur.revenue) ? dollars(c.cur.revenue) : null,
       roas: tw && !low && ok(c.cur.roas) ? numText(c.cur.roas, 'ratio') : null, note: !tw ? 'Sales not credited yet' : low ? 'Too few orders to read' : null };
   });
   const days = (Array.isArray(d.chart) ? d.chart : []).filter(x => x && /^\d{4}-\d{2}-\d{2}$/.test(String(x.date))).map(x => ({ date: x.date, label: shortDay(x.date), sales: ok(x.sales) ? +x.sales : null, spend: ok(x.spend) ? +x.spend : null }));
@@ -106,7 +108,7 @@ export function publicView(answer, { linkOf = () => '#', asked = false } = {}) {
     order: layoutOrder(d.layout, 'link', { client: true }),
     storeName: scope.name,
     foot: (scope.id === 'web' ? 'Online store sales are your online store only: Amazon, TikTok Shop, Whatnot and in-person sales are not in them. ' : '')
-      + 'Store MER is ' + scope.name.toLowerCase() + ' over all ad spend on every platform. Platform sales are Triple Whale attributed (last platform click) and overlap. Each report is a fixed snapshot of the period it covers.',
+      + 'Store MER is ' + scope.name.toLowerCase() + ' over all ad spend on every platform. Platform sales are Triple Whale attributed (last click) and overlap. Each report is a fixed snapshot of the period it covers.',
   };
 }
 

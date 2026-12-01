@@ -10,8 +10,10 @@
 import { h, put, swap, button, statusDot, empty, errorState, segmented } from '../../kit.js';
 import { sheet, toast, confirm } from '../../kit/overlay.js';
 import { setWriter } from '../../write.js';
+import { APP_NAME } from '../../config.js';
 import { isSample } from '../../data.js';
 import { localDate } from '../../window.js';
+import { datesLabel } from '../../fmt.js';
 import { session } from '../../session.js';
 import { approvalsModel, canOpen, canAct, canSkip, KINDS, EMPTY_TEXT, EMPTY_NOTE, TYPE, typeOf, titleOf, nameOf, statusOf, subOf, ageDays, ageText, reportsHref, readApproved, POSTED_LINE } from './model.js';
 import { sender, slackParts, pressOnce, editOnce, skipOnce } from './send.js';
@@ -27,7 +29,7 @@ function setQ(patch) {
   const s = q.toString();
   try { history.replaceState(history.state, '', location.pathname + location.search + path + (s ? '?' + s : '')); } catch {}
 }
-const errText = e => (e && e.message) || 'No answer from the server.';
+const errText = e => (e && e.message) || APP_NAME + ' did not answer. Try again.';
 const post = text => h('div', { class: 'ap-post' }, slackParts(text).map(p => (p.t === 'b' ? h('b', null, p.s) : p.t === 'u' ? h('u', null, p.s) : p.s)));
 const go = href => { location.hash = href; };
 
@@ -68,7 +70,7 @@ function draw() {
 
 function ageCell(since) {
   const n = ageDays(since, PAGE.today);
-  return h('span', { class: 'ap-age' + (n != null && n > 3 ? ' old' : ''), title: since ? 'Waiting since ' + since : null }, ageText(n));
+  return h('span', { class: 'ap-age' + (n != null && n > 3 ? ' old' : ''), title: since ? 'Waiting since ' + datesLabel(String(since).slice(0, 10), String(since).slice(0, 10)) : null }, ageText(n));
 }
 function otherRow(r) {
   const KW = { suggestions: 'Suggestions', review: 'Creative', load: 'Creative', asks: 'Client asks', held: 'Held message' };
@@ -245,19 +247,20 @@ export default {
   controls: [],
   async load(ctx) {
     if (!canOpen(ctx.session)) return { refused: true };
-    return { answers: await loadApprovals(), today: localDate('America/Chicago') };
+    return { answers: await loadApprovals(), today: localDate('America/Chicago'), asOf: Date.now() };
   },
   render(el, ctx, d) {
     /* set here, not in load(): an in place update runs cleanup() (which clears it) after load */
     if (isSample()) setWriter(sampleWrite);
     style();
-    ctx.setHead({ title: 'Approvals' });
+    const at = d && Number.isFinite(+d.asOf) && +d.asOf > 0 ? +d.asOf : null;
+    ctx.setHead({ title: 'Approvals', asOf: at ? new Date(at).toISOString() : null, sources: at ? [{ id: 'app', name: 'Briefs, reports, holds and suggestions', asOf: at, state: 'ok' }] : [] });
     if (!d || d.refused) return put(el, empty({ title: 'The team\'s page', text: 'Approvals are for the team.', icon: 'lock' }));
     PAGE = { el, ctx, answers: d.answers, today: d.today };
     const onQ = () => draw();
     window.addEventListener('lx:query', onQ);
     PAGE.off = () => window.removeEventListener('lx:query', onQ);
-    try { draw(); } catch (e) { put(el, errorState({ title: 'Could not draw Approvals', text: errText(e) })); }
+    try { draw(); } catch (e) { put(el, errorState({ title: 'Could not show Approvals', text: errText(e) })); }
   },
   cleanup() {
     if (PAGE && PAGE.off) PAGE.off();

@@ -91,7 +91,7 @@ export function undoSheet({ act, write: one, writes, what, name }, onDone) {
   const sh = lifted(sheet({ title: 'Undo this change?', body: h('div', { class: 'mw' },
     h('p', { class: 'mw-why' }, what || 'This change'),
     name ? h('div', { class: 'mw-on' }, name) : null,
-    h('p', { class: 'mw-detail' }, 'Meta gets back exactly the value from before this change. If someone changed it again since, the server says so and nothing is written. Undo works for 24 hours after the change.'),
+    h('p', { class: 'mw-detail' }, 'Meta gets back exactly the value from before this change. If someone changed it again since, you are told and nothing changes. Undo works for 24 hours after the change.'),
     err,
     h('div', { class: 'mw-btns' }, btn('Cancel', { onclick: () => sh.close() }), yes)) }));
   yes.addEventListener('click', async () => {

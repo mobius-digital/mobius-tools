@@ -57,7 +57,7 @@ export function renderReview(el, data, { canAnswer = false, today = '' } = {}) {
     const lines = briefLines(sh.brief && sh.brief.html);
     const ta = h('textarea', { class: 'ps-ta', rows: '3', placeholder: 'What should change on this idea?', 'aria-label': 'What should change' });
     if (st.asking) setTimeout(() => ta.focus(), 30);
-    const done = sh.idea === 'approved' ? ' You approved it.' : sh.idea === 'changes' ? ' You asked for changes.' : ' It is waiting on your answer.';
+    const done = sh.idea === 'approved' ? 'You approved the idea.' : sh.idea === 'changes' ? 'You asked for changes to the idea.' : 'The idea is waiting on your answer.';
     swap(root,
       chips(need),
       h('div', null, h('h2', null, (sh.card && sh.card.title) || need.title), h('p', { class: 'muted' }, 'An idea, before any ad is made. ' + (need.due ? 'Please look by ' + day(need.due) + '.' : ''))),
@@ -67,7 +67,7 @@ export function renderReview(el, data, { canAnswer = false, today = '' } = {}) {
         button('Send', { kind: 'primary', disabled: off, onClick: () => { const t = ta.value.trim(); if (!t) { ta.focus(); return; } answer(need, sh, null, false, t); } }),
         button('Cancel', { kind: 'ghost', onClick: () => { st.asking = false; draw(); } }))) : null,
       h('div', { class: 'rv-bar' },
-        h('p', null, h('b', null, 'The idea'), done, offWhy ? ' ' + offWhy : ''),
+        h('p', null, h('b', null, done), offWhy ? ' ' + offWhy : ''),
         button('Request changes', { disabled: off || st.asking, title: offWhy, onClick: () => { st.asking = true; draw(); } }),
         button(sh.idea === 'approved' ? 'Approved' : 'Approve', { kind: 'primary', icon: 'check', disabled: off || sh.idea === 'approved', title: offWhy, onClick: () => answer(need, sh, null, true, '') })),
       coming());

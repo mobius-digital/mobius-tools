@@ -51,9 +51,9 @@ export function tileRow({ name, logo: lg, sub, tiles = [], labels = [], trendKin
     const live = !t.state || t.state === 'ok';
     const ch = live && t.compare && t.compare.deltaPct != null && isFinite(t.compare.deltaPct) ? t.compare : null;
     const chip = ch ? changeChip({ key: t.key, change: ch.deltaPct, value: null, prev: null, label: cmpWord || 'vs compare' }) : null;
-    if (chip && ch.value != null) tooltip(chip, 'Was ' + tip(ch.value, t.format) + (ch.window && ch.window.dates ? ', ' + ch.window.dates : ''));
+    if (chip && ch.value != null) tooltip(chip, (ch.window && ch.window.dates ? ch.window.dates + ' ' : 'Previous period ') + tip(ch.value, t.format));
     /* ROAS and CPA print their goal under the number (the compare is in the chip's tooltip); others the compare */
-    const cmp = t.goalText != null ? t.goalText : ch && ch.value != null ? (cmpWord ? cmpWord.replace(/^vs /, '').replace(/^./, c => c.toUpperCase()) + ' ' : 'Was ') + tip(ch.value, t.format) : t.note || '';
+    const cmp = t.goalText != null ? t.goalText : ch && ch.value != null ? (cmpWord ? cmpWord.replace(/^vs /, '').replace(/^./, c => c.toUpperCase()) + ' ' : 'Previous period ') + tip(ch.value, t.format) : t.note || '';
     const series = Array.isArray(t.trend) && t.trend.filter(v => v != null).length > 1 ? t.trend : null;
     const trend = series ? { series, labels: labels.length === series.length ? labels.map(l => (/^\d{4}-\d{2}-\d{2}$/.test(l) ? pointName(l) : l)) : null, goal: t.goal, goalLabel: null, format: t.format, caption } : null;
     const el = kpiTile({ key: t.key, label: t.label, logo: t.logo, value: t.value, format: t.format, cur, chip, cmp, trend, foot: t.foot || (caption && series ? caption : ''), state: t.state || 'ok',
@@ -82,8 +82,8 @@ export function healthLine(items, right) {
   const shown = order.filter(i => i.tone !== 'unread');
   let chip = null;
   if (unread.length) {
-    chip = h('span', { class: 'hi unread fold', tabindex: '0', role: 'button', 'aria-label': unread.length + (unread.length === 1 ? ' check' : ' checks') + ' not read yet: ' + unread.map(i => i.label).join(', ') },
-      ic('clock'), h('b', null, unread.length + (unread.length === 1 ? ' check' : ' checks') + ' not read yet'));
+    chip = h('span', { class: 'hi unread fold', tabindex: '0', role: 'button', 'aria-label': unread.length + (unread.length === 1 ? ' check' : ' checks') + ' not connected yet: ' + unread.map(i => i.label).join(', ') },
+      ic('clock'), h('b', null, unread.length + (unread.length === 1 ? ' check' : ' checks') + ' not connected yet'));
     tooltip(chip, () => h('div', { class: 'hl-tip' }, unread.map(i => h('div', null, h('span', null, i.label), i.value ? h('small', null, ' ' + i.value) : null))));
   }
   /* an item with a tip (a failed read's note) keeps one phrase on the line and the note on hover and focus */
@@ -92,7 +92,7 @@ export function healthLine(items, right) {
 }
 /** A read's failure note made safe for one line: never raw server text (JSON, HTML), never longer than a phrase. */
 export const shortNote = n => { const t = String(n || '').trim(); if (!t || /^[{[<]/.test(t) || t.length > 90) return 'the read failed'; return t; };
-export const syncedItem = (name, asOf) => ({ label: name + ' read', value: asOf ? relativeTime(asOf) : 'not yet', tone: asOf ? 'ok' : 'unread', icon: asOf ? 'check' : 'clock' });
+export const syncedItem = (name, asOf) => ({ label: name + ' updated', value: asOf ? relativeTime(asOf) : 'not yet', tone: asOf ? 'ok' : 'unread', icon: asOf ? 'check' : 'clock' });
 
 /* ---------- a platform with no connection ---------- */
 export function platformEmpty({ name, id, brandName, holds = [], why }) {

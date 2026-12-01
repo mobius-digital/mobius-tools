@@ -47,7 +47,7 @@ async function showSignin(message, more) {
   signinShown = signinUp = true;
   try {
     const page = (await import('./pages/signin/index.js')).default;
-    document.title = 'Sign in | ' + APP_NAME;
+    document.title = 'Sign in · ' + APP_NAME;
     hideLoader();
     page.render(app, { message, sample: SAMPLE, ...(more || {}), onDone: () => { history.replaceState(null, '', backAddress()); location.reload(); } });
   } catch (e) {

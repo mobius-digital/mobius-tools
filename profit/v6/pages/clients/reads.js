@@ -23,12 +23,14 @@ export async function loadClients(sessionBrands) {
   if (isSample()) {
     await wait(80);
     const s = sampleClients(today);
-    raw = { brands: (sessionBrands || []).map(b => ({ ...b, status: s.status[b.id] || b.status })), clients: s.clients, requests: s.requests, onboard: s.onboard };
+    raw = { brands: (sessionBrands || []).map(b => ({ ...b, status: s.status[b.id] || b.status })), clients: s.clients, requests: s.requests, onboard: s.onboard, asOf: Date.now() };
   } else {
     const [br, c] = await Promise.all([load('/api/brands', 'ah', { maxAge: 5 * 60e3 }), load('/api/clients?act=all', 'ah', { maxAge: 60e3 })]);
     const [r, o] = await Promise.all([load('/api/requests?act=all', 'ah', { maxAge: 60e3 }), load('/api/onboard/list', 'ah', { maxAge: 5 * 60e3 })]);
     if (!c.data) throw c.error || new Error('The client list did not answer');
-    raw = { brands: (br.data && br.data.brands) || null, clients: c.data, requests: r.data, onboard: o.data };
+    /* the page's one stamp is the oldest read behind it */
+    const at = Math.min(...[br, c, r, o].filter(x => x && x.data && Number.isFinite(+x.asOf) && +x.asOf > 0).map(x => +x.asOf));
+    raw = { brands: (br.data && br.data.brands) || null, clients: c.data, requests: r.data, onboard: o.data, asOf: Number.isFinite(at) ? at : null };
   }
   ap = await loadApprovals().catch(() => null);
   return { ...raw, waiting: ap ? waitingByBrand(approvalsModel(ap, { brands: sessionBrands })) : null, today };

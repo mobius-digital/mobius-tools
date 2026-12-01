@@ -13,7 +13,7 @@
 
 import { h, addStyles } from '../kit.js';
 import { load, enc, num } from '../reads.js';
-import { numText } from './number.js';
+import { numText, columnText, wholeColumn } from './number.js';
 import { hbar } from './bar.js';
 import { src } from '../sources.js';
 import { localDate } from '../window.js';
@@ -69,7 +69,9 @@ export function paceRow({ value, plan, format = 'money' }) {
   if (value == null || !isFinite(+value)) return null;
   const has = plan != null && +plan > 0;
   const share = has ? +value / +plan : null;
-  const text = has ? `${numText(+value, format)} of ${numText(+plan, format)}` : numText(+value, format);
+  /* one rule for the pair: whole dollars for both when either is $1,000 or more ("$576 of $11,520") */
+  const whole = wholeColumn(has ? [+value, +plan] : [+value], format);
+  const text = has ? `${columnText(+value, format, { whole })} of ${columnText(+plan, format, { whole })}` : columnText(+value, format, { whole });
   return { share, fill: has ? Math.min(1, share) : null, over: has && share > 1, text };
 }
 

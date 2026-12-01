@@ -27,7 +27,7 @@ function drawPeople(body, ctx, st) {
     : h('span', { class: 'muted' }, r.quiet_days === 0 ? 'Sent a video today' : 'Last video ' + r.quiet_days + (r.quiet_days === 1 ? ' day ago' : ' days ago')));
   const table = h('table', { class: 'cr-table' },
     h('thead', null, h('tr', null, th('Creator'), th('Ladder'), th('Spend', src('meta', 'Meta')), th('Sales', src('triple_whale', 'Triple Whale')),
-      th('Cost per sale', src('triple_whale', 'Triple Whale')), th('Last video'))),
+      th('CPA', src('triple_whale', 'Triple Whale')), th('Last video'))),
     h('tbody', null, rows.map(r => h('tr', null,
       h('td', null, h('b', null, r.name)),
       h('td', null, h('div', { style: { display: 'grid', gap: '2px', justifyItems: 'end' } }, ladderNode(r.ladder),
@@ -41,7 +41,7 @@ function drawPeople(body, ctx, st) {
     h('h2', { class: 'cr-h' }, 'Creators with videos running', h('span', null, String(rows.length))),
     h('div', { class: 'cr-wrap' }, table),
     h('p', { class: 'cr-foot' }, 'The ladder: a filled square is a live video with an ad on now, an outlined one is approved and waiting to load. Three live videos earns a creator their own ad set; a set holds eight. ' +
-      (st.goal ? 'Cost per sale is read against the goal of ' + money(st.goal) + '.' : 'No goal cost per sale is set in Brand settings.'))));
+      (st.goal ? 'CPA is judged against the goal of ' + money(st.goal) + '.' : 'No goal CPA is set in Brand settings.'))));
 }
 
 export default {

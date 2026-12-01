@@ -17,7 +17,7 @@ import { numText, columnText } from '../../kit/number.js';
 import { waterfall } from '../gallery/parts.js';
 import { GALLERY_CSS } from '../gallery/style.js';
 import { isSample } from '../../data.js';
-import { relativeTime, NONE } from '../../fmt.js';
+import { relativeTime, NONE, datesLabel } from '../../fmt.js';
 import { loadProfit } from './reads.js';
 import { dayName, settingsHref, isClientView } from './model.js';
 import { style, hashQuery } from './style.js';
@@ -44,12 +44,12 @@ function tiles(d, S, T, cur) {
   const held = S.state !== 'ok';
   const one = (key, label, value, prev, extra = {}) => kpiTile({ key, label, value, format: 'money', cur, better: 'up', state: held && key !== 'store_sales' ? 'error' : 'ok', errorText: S.state === 'no_costs' ? 'No costs yet' : 'Held back',
     chip: !held && then && value != null && prev != null && prev !== 0 && prev > 0 ? changeChip({ key, better: 'up', value, prev, label: cmpWord }) : null,
-    cmp: key === 'store_sales' ? (d.sales.compare && d.sales.compare.value != null ? 'Was ' + money(d.sales.compare.value, cur) : '') : held ? '' : of(value), ...extra });
+    cmp: key === 'store_sales' ? (d.sales.compare && d.sales.compare.value != null ? (d.cw ? d.cw.dates + ' ' : 'Previous period ') + money(d.sales.compare.value, cur) : '') : held ? '' : of(value), ...extra });
   const s = d.sales;
   return h('div', { class: 'pl-tiles', style: { '--tc': '4' } },
     kpiTile({ key: 'store_sales', label: 'Store sales', source: s.source, value: s.value, format: 'money', cur, state: s.state === 'error' ? 'error' : 'ok',
       chip: s.compare && s.compare.deltaPct != null ? changeChip({ key: 'store_sales', change: s.compare.deltaPct, label: cmpWord }) : null,
-      cmp: s.compare && s.compare.value != null ? 'Was ' + money(s.compare.value, cur) : '', foot: d.win.dates,
+      cmp: s.compare && s.compare.value != null ? (d.cw ? d.cw.dates + ' ' : 'Previous period ') + money(s.compare.value, cur) : '', foot: d.win.dates,
       trend: s.series && s.series.filter(p => p.value != null).length > 1 ? { series: s.series.map(p => p.value), labels: s.series.map(p => dayName(p.date)) } : null, trendKind: 'day' }),
     one('gross_profit', 'Gross profit', T.gross, then && then.gross, { foot: 'After product, delivery, handling and fees' }),
     one('profit_after_ads', 'Profit after ads', T.cm, then && then.cm, { foot: 'Gross profit minus ad spend' }),
@@ -81,7 +81,7 @@ function statement(d, S, cur, client) {
     h('tbody', null, S.rows.map(rowEl)));
   const g = gateChart('plan-profit-breakdown', () => table);
   return block({ title: 'Profit breakdown', range: `${d.win.dates} · ${T.orders != null ? numText(T.orders, 'count') + ' orders' : ''}`, source: [S.source && S.source.name, 'costs: Triple Whale and brand cost rules'].filter(Boolean).join(' · '), brand: d.brand.name },
-    g, S.state === 'ok' ? h('p', { class: 'pl-adds' }, S.addsUp ? 'Adds up: store sales minus every line is net profit' + (T.net == null ? ' (profit after ads with no fixed costs)' : '') + '.' : 'Some lines do not add up to the cent; the server totals are shown.') : null);
+    g, S.state === 'ok' ? h('p', { class: 'pl-adds' }, S.addsUp ? 'Adds up: store sales minus every line is net profit' + (T.net == null ? ' (profit after ads with no fixed costs)' : '') + '.' : 'Some lines round by a cent; the totals are exact.') : null);
 }
 
 function dayChart(d, cur) {
@@ -111,11 +111,11 @@ function breakEvenBlock(d) {
 function firstOrderBlock(d, cur) {
   addStyles('gallery-v6', GALLERY_CSS);
   const F = d.firstOrder;
-  const w = F.window && F.window.from ? F.window.from.slice(5).replace('-', '/') + ' to ' + F.window.to.slice(5).replace('-', '/') : null;
+  const w = F.window && F.window.from && F.window.to ? datesLabel(F.window.from, F.window.to) : null;
   const days = F.window && +F.window.days > 0 ? +F.window.days : 90;
   const body = F.state === 'ok' ? gateChart('plan-first-order-profit', () => waterfall({ rows: F.rows, format: 'money', title: 'First order profit' }))
     : h('p', { class: 'pl-fn' }, F.state === 'held' ? 'Held back until the costs pass their check.' : F.stateNote === 'No new customer orders in the window' || (d.firstOrder.aov == null && d.customersError == null) ? 'Needs order history. Shopify full order history is being connected.' : F.stateNote);
-  return block({ title: 'First order profit', range: `Last ${days} days${w ? ` (${w})` : ''} · one average first order`, source: 'New customer AOV, store margin, cost per new customer', brand: d.brand.name },
+  return block({ title: 'First order profit', range: `Last ${days} days${w ? `, ${w}` : ''} · one average first order`, source: 'New customer AOV, store margin, cost per new customer', brand: d.brand.name },
     body, F.state === 'ok' ? h('p', { class: 'pl-sent' }, F.left >= 0 ? `${money(F.left, cur)} left on an average first order after its cost. The first order pays for itself.` : `${money(-F.left, cur)} short on an average first order. It needs the repeat order.`) : null,
     F.thin ? h('p', { class: 'pl-fn' }, 'Small sample: under 50 new customers.') : null);
 }
@@ -151,6 +151,6 @@ export default {
     return loadProfit(ctx.brand, ctx.win, ctx.compare);
   },
   render(el, ctx, d) {
-    try { render(el, ctx, d); } catch (e) { console.error(e); swap(el, errorState({ title: 'Could not draw Profit', text: (e && e.message) || '' })); }
+    try { render(el, ctx, d); } catch (e) { console.error(e); swap(el, errorState({ title: 'Could not show Profit', text: (e && e.message) || '' })); }
   },
 };

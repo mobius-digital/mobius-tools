@@ -19,7 +19,7 @@ export function overview(el, ctx, data) {
   const head = h('div', { class: 'ab-strip' },
     fig('Live Meta ads', num(t.live), t.unread ? `${t.unread} brands not read yet` : `${t.brands} brands`),
     fig('Standard tags', num(t.standard), 'credited by ad id'),
-    fig('Old tags', num(t.legacy), 'tw_adid, left alone'),
+    fig('Old tags', num(t.legacy), 'Old Triple Whale tag, left alone'),
     fig('Need tags', num(t.partial + t.untagged), `${t.untagged} with none`));
   const note = h('p', { class: 'ap-note' }, `New ads get the standard tags at launch. ${WARNING} ${RULES}`);
   if (!rows.length) return swap(el, h('div', { class: 'ab' }, head, empty({ title: 'No brands to show', text: 'Brands with a Meta ad account show here after the nightly tag check.', icon: 'grid' })));
@@ -87,7 +87,7 @@ function brandBody(r, d, { owner, reload }) {
     h('p', { class: 'ap-warn' }, `${WARNING} ${RULES}`),
     h('p', { class: 'ap-lab' }, 'Meta'),
     h('div', { class: 'ap-acts', style: { justifyContent: 'flex-start', flexWrap: 'wrap' } }, ['standard', 'legacy', 'partial', 'untagged'].map(k => pill(STATE_TONE[k], `${num(c[k] || 0)} ${STATE_WORD[k]}`))),
-    h('div', { class: 'ap-btns' }, next, button('Read again', { kind: 'ghost', onClick: reload })),
+    h('div', { class: 'ap-btns' }, next, button('Refresh', { kind: 'ghost', onClick: reload })),
     meta.truncated ? h('p', { class: 'ap-note' }, 'This brand has more live ads than one read covers. The list shows the first ones.') : null,
     out, list,
     h('p', { class: 'ap-lab' }, 'Google'),

@@ -228,7 +228,7 @@ function header(m) {
   if (thin != null) val.append(h('span', { class: 'mx-chip mx-thin' }, ic('alert'), thin + (thin === 1 ? ' customer' : ' customers') + ', thin sample'));
   const st = stamp(m.asOf);
   const asof = h('div', { class: 'mx-asof' + (m.state === 'stale' ? ' stale' : '') }, st ? 'Updated ' + st : 'Time of read not given');
-  if (m.state === 'stale') { const again = h('button', { type: 'button', class: 'mx-again' }, 'Read again'); again.addEventListener('click', readAgain); asof.append(' ', again); }
+  if (m.state === 'stale') { const again = h('button', { type: 'button', class: 'mx-again' }, 'Refresh'); again.addEventListener('click', readAgain); asof.append(' ', again); }
   hd.append(val, asof);
   if (m.state && !['ok', 'partial_day', 'stale'].includes(m.state) && m.stateNote) { const row = h('div', { class: 'mx-state' + (m.state === 'error' ? ' err' : '') }, h('i'), h('span', null, plainNote(m.stateNote))); if (m.state === 'error') { const r = h('button', { type: 'button', class: 'mx-again' }, 'Retry'); r.addEventListener('click', readAgain); row.append(r); } hd.append(row); }
   /* Today: the picker says "Same hours yesterday"; when that read is not there, say so instead of a silent gap */
@@ -455,7 +455,7 @@ async function viewBars(m) {
   /* the reason a ratio stays by day sits ABOVE the chart, where the eye is, not under the fold */
   if (grain !== g.grain) out.unshift(h('p', { class: 'mx-note' }, 'Shown by day: the day by day parts do not add up to the window total yet, so ' + (g.grain === 'week' ? 'weeks' : 'months') + ' cannot be worked out.'));
   if (!logOk) out.push(h('p', { class: 'mx-note' }, 'The change log could not be read, so the change lane is left out.'));
-  else if (!ch.rows.length) out.push(h('p', { class: 'mx-note' }, 'No team changes in this window.'));
+  else if (!ch.rows.length) out.push(h('p', { class: 'mx-note' }, 'No team changes for these dates.'));
   if (S.cmp !== 'none' && m.compare && m.compare.value != null && !cmpB) out.push(h('p', { class: 'mx-note' }, 'The day by day compare is not read yet for this number, so there is no dashed compare line. The total compare is in the header.'));
   if (built && !byB) out.push(h('p', { class: 'mx-note' }, 'The dashed line is each compare day worked out from its two parts.'));
   if (isFormula) {
@@ -568,11 +568,11 @@ async function viewComparison(m) {
   /* what changed in this window: facts from the change log */
   const ch = await changesByDay();
   const list = ch.rows.slice(0, 12);
-  out.push(h('div', { class: 'mx-sec' }, h('div', { class: 'mx-h3' }, 'Changes in this window', h('small', null, ch.rows.length ? (clientView() ? clientCount(ch.rows.length) : ch.rows.length + (ch.capped ? '+' : '') + ' in the change log') : '')),
+  out.push(h('div', { class: 'mx-sec' }, h('div', { class: 'mx-h3' }, 'Changes for these dates', h('small', null, ch.rows.length ? (clientView() ? clientCount(ch.rows.length) : ch.rows.length + (ch.capped ? '+' : '') + ' in the change log') : '')),
     list.length ? h('div', { class: 'mx-tw' }, h('table', { class: 'mx-t' }, h('thead', null, h('tr', null, h('th', null, 'When'), h('th', null, 'What changed'), h('th', { class: 'mx-hide-sm' }, 'Who'))),
       h('tbody', null, list.map(r => h('tr', null, h('td', null, pointName(localDate((S.brand && S.brand.tz) || undefined, Date.parse(r.at))) + ' ' + (timeOf(r.at) || '')),
         h('td', { class: 'nm', style: { textAlign: 'left' }, title: [M.plainStatus(r.summary || ''), r.objectName].filter(Boolean).join(', ') }, h('span', null, M.plainStatus(r.summary || 'Change')), r.objectName ? h('small', null, r.objectName) : null), h('td', { class: 'mx-hide-sm' }, r.actor || ''))))))
-      : h('p', { class: 'mx-note' }, ch.state === 'error' ? 'The change log could not be read.' : 'No changes in this window.'),
+      : h('p', { class: 'mx-note' }, ch.state === 'error' ? 'The change log could not be read.' : 'No changes for these dates.'),
     ch.rows.length > list.length ? h('p', { class: 'mx-note' }, 'The newest ' + list.length + ' are shown. The Changes page has every one.') : null));
   return out;
 }
@@ -766,7 +766,7 @@ async function viewOrders(m) {
     h('td', { class: 'mx-hide-sm' }, daysToOrder(x) == null ? '' : String(daysToOrder(x))))));
   const ft = h('tfoot', null, h('tr', null, h('td', null, fmtValue(st.count, 'count') + ' orders'), h('td'), h('td'), h('td', null, o.total != null ? money(o.total) : ''), h('td', { class: 'mx-hide-sm' }), h('td', { class: 'mx-hide-sm' }), h('td', { class: 'mx-hide-sm' })));
   const asked = m.ordersRoute.model;
-  const notes = [o.modelUsed ? (o.modelUsed === asked ? 'Listed under ' + modelLabel(S.model, S.info.platform) + '.' : 'The server listed these under ' + o.modelUsed + ', not the model picked.') : null, o.note, o.capped ? 'From the newest 300 touches; the total comes from the server, not from these rows.' : null].filter(Boolean);
+  const notes = [o.modelUsed ? (o.modelUsed === asked ? 'Listed under ' + modelLabel(S.model, S.info.platform) + '.' : 'These were listed under ' + o.modelUsed + ', not the model picked.') : null, o.note, o.capped ? 'From the newest 300 touches; the total is the full count, not the sum of these rows.' : null].filter(Boolean);
   S.csv = { columns: [{ label: 'Order', get: r => r.id }, { label: 'Date', get: r => r.date }, { label: 'New', get: r => (r.isNew ? 'New' : 'Returning') }, { label: 'Total', get: r => r.total }, { label: 'Ads touched', get: r => (r.ads || []).length }, { label: 'Click date', get: r => r.clickDate }], rows: list };
   return [strip, notes.length ? h('p', { class: 'mx-note', style: { marginBottom: '8px' } }, notes.join(' ')) : null,
     list.length ? h('div', { class: 'mx-tw' }, h('table', { class: 'mx-t' }, h('thead', null, h('tr', null, h('th', null, 'Order'), h('th', null, 'Date'), h('th', null, 'Customer'), h('th', null, 'Total'), h('th', { class: 'mx-hide-sm' }, 'Ads touched'), h('th', { class: 'mx-hide-sm' }, 'Clicked'), h('th', { class: 'mx-hide-sm' }, 'Days'))), tb, ft))

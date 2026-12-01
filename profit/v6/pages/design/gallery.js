@@ -47,7 +47,7 @@ export function gallerySec() {
   const maxSpend = Math.max(...rows.map(r => r.spend));
   const tbl = dataTable({ id: 'design.gallery.table', label: 'Campaigns with in-cell bars', views: false, wrapNames: true, zeroFlag: { key: 'purchases', label: 'No sales' },
     columns: [{ id: 'name', label: 'Campaign', pinned: true, format: 'text' }, { id: 'spend', label: 'Spend', format: 'money', cell: r => cellBar({ value: r.spend, max: maxSpend, format: 'money' }) },
-      { id: 'purchases', label: 'Purchases', format: 'count' }, { id: 'cps', label: 'Cost per sale', format: 'money' }], rows });
+      { id: 'purchases', label: 'Purchases', format: 'count' }, { id: 'cps', label: 'CPA', format: 'money' }], rows });
   const RANGE7 = 'Nov 21 to 27';
   const dayHours = DAY.hours;
   const last = lastLoadedChart({ date: '2026-11-29', back: 3, dayName: () => 'Nov 28', load: async d => (d === '2026-11-28' ? dayHours : null),
@@ -91,7 +91,7 @@ export function gallerySec() {
       block({ title: 'Campaigns', range: RANGE7, source: 'Sample · in-cell bars, long names wrap, zero rows flagged, sticky name with a scroll shadow', brand: BRAND, flush: true }, tbl.el),
       block({ title: 'Hover on small parts', range: RANGE7, source: 'Sample · bullet, split bar and sparkline read exactly on hover and keys', brand: BRAND, tag: 'h3' },
         bullet({ value: 2.69, goal: 2.5, breakEven: 1.8, label: 'Store MER' }),
-        splitBar({ rows: [{ id: 'meta', label: 'Meta', value: 19800 }, { id: 'google', label: 'Google', value: 4800 }, { id: 'other', label: 'Custom ad spend', value: 400 }], format: 'money', label: 'Ad spend by source' }),
+        splitBar({ rows: [{ id: 'meta', label: 'Meta', value: 19800 }, { id: 'google', label: 'Google', value: 4800 }, { id: 'other', label: 'Other ad costs', value: 400 }], format: 'money', label: 'Ad spend by source' }),
         h('div', { style: { maxWidth: '220px', marginTop: '12px' } }, spark(wk7.map(p => p.value), { labels: wk7.map(p => p.date), format: 'money', label: 'Store sales by day', ghost: wkp.map(p => p.value), ghostLabel: 'Previous week' })))));
 }
 

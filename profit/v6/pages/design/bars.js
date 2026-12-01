@@ -31,7 +31,7 @@ export function barsSec() {
   const profit = [1200, 1850, -420, 960, 2100, 3300, 4150];
   const hours = [260, 150, 100, 80, 90, 200, 440, 740, 1050, 1360, 1540, 1640, 1780, 1670, 1230, null, null, null, null, null, null, null, null, null];
   const lastWk = [240, 170, 120, 60, 80, 180, 400, 690, 980, 1200, 1460, 1520, 1600, 1580, 1490, 1420, 1350, 1300, 1260, 1150, 980, 720, 520, 340];
-  const chans = [{ label: 'Meta', logo: 'meta', value: 19800, prev: 17600 }, { label: 'Google', logo: 'google', value: 4800, prev: 5100 }, { label: 'TikTok', logo: 'tiktok', value: 1300, prev: 900 }, { label: 'Custom ad spend', value: 400 }];
+  const chans = [{ label: 'Meta', logo: 'meta', value: 19800, prev: 17600 }, { label: 'Google', logo: 'google', value: 4800, prev: 5100 }, { label: 'TikTok', logo: 'tiktok', value: 1300, prev: 900 }, { label: 'Other ad costs', value: 400 }];
   const ranked = barList({ rows: chans, format: 'money', label: 'Ad spend by channel', prevLabel: 'Nov 14 to 20' });
   const camps = [{ id: 'c1', name: 'Black Friday | New people', spend: 9900, cpa: 42.86, roas: 2.12 }, { id: 'c2', name: 'Past buyers', spend: 3300, cpa: 20.63, roas: 4.3 }, { id: 'c3', name: 'Wedge bundle', spend: 812.4, cpa: 33.65, roas: 2.63 }, { id: 'c4', name: 'Retargeting', spend: 12.5, cpa: 9.4, roas: 5.1 }];
   const maxSp = Math.max(...camps.map(c => c.spend));

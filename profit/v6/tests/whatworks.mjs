@@ -162,7 +162,7 @@ await ok('tiles: a dash, never 0, with no ads; a failed read is an error, never 
   assert.equal(none.state, 'empty');
   assert.equal(none.count, null);
   assert.equal(none.meeting, null);
-  assert.equal(DASH, '-');
+  assert.equal(DASH, 'No data', 'the one no-value word (fmt.js NONE)');
   const err = tileModel({ state: 'error', stateNote: 'HTTP 502', ads: [] }, G);
   assert.equal(err.state, 'error');
   assert.equal(err.count, undefined, 'an error carries no count');
@@ -185,7 +185,7 @@ await ok('the model goes to the read; one request for the creative path; the pla
   calls.length = 0; resetCache();
   await creativeFor(brand(), WIN, 'platform');
   assert.match(calls.find(c => c.includes('/api/hub/creative')), /model=platform/);
-  assert.deepEqual(sourceLine('tw_pixel'), { text: 'Sales, ROAS and cost per sale: Triple Whale, last platform click. Spend, CTR, hook and hold: Meta.', logo: 'triple_whale' });
+  assert.deepEqual(sourceLine('tw_pixel'), { text: 'Sales, ROAS and CPA: Triple Whale, last click. Spend, CTR, hook and hold: Meta.', logo: 'triple_whale' });
   assert.match(sourceLine('tw_first').text, /Triple Whale, first click/);
   const p = sourceLine('platform');
   assert.equal(p.logo, 'meta');

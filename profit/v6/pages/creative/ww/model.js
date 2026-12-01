@@ -10,6 +10,7 @@
    Lead ads buy leads, not sales: they stay out of the goal state, as the worker leaves them out of its rollups. */
 
 import { modelOf, modelLabel, pixelModel } from '../../../sources.js';
+import { NONE } from '../../../fmt.js';
 
 const ok = v => v != null && v !== '' && isFinite(+v);
 const sum = (list, f) => list.reduce((t, x) => t + (ok(f(x)) ? +f(x) : 0), 0);
@@ -24,7 +25,8 @@ export const FRESH_DAYS = 14;
 export const FADE_MIN_AGE = 8;
 export const FADE_MAX = 12;
 export const SMALL_SAMPLE = 30;
-export const DASH = '-';
+/* a missing value reads the one no-value word (fmt.js NONE), never a bare dash */
+export const DASH = NONE;
 
 /** The goals the page judges by, from goalFor answers (either may be null; null = the read failed).
     { measure: 'cpa'|'roas'|null, cpa, roas, cpaName, roasName, floor, notLoaded }
@@ -224,7 +226,7 @@ export function groupRows(rows = []) {
 /* ---------- the wall ---------- */
 export const SORTS = [
   { value: 'spend', label: 'Spend' }, { value: 'purchases', label: 'Orders' }, { value: 'roas', label: 'ROAS' },
-  { value: 'cpa', label: 'Cost per sale' }, { value: 'ctr', label: 'CTR' }, { value: 'age', label: 'Newest' },
+  { value: 'cpa', label: 'CPA' }, { value: 'ctr', label: 'CTR' }, { value: 'age', label: 'Newest' },
 ];
 /** Sort a copy: cost per sale and age low first, the rest high first; no value last. */
 export function sortAds(ads, by = 'spend') {
@@ -253,7 +255,7 @@ export function firstRows(width, { min = 200, gap = 12, rows = 3, phone = false 
 }
 
 /* ---------- source line ---------- */
-const NAMED = { tw_pixel: 'last platform click', tw_first: 'first click' };
+const NAMED = { tw_pixel: 'last click', tw_first: 'first click' };
 /** The model the read asks for: a brand with no Triple Whale reads the platform's own count. */
 export function modelFor(modelId, brand) {
   const noTw = brand && Array.isArray(brand.connections) && !brand.connections.includes('triple_whale');
@@ -262,15 +264,16 @@ export function modelFor(modelId, brand) {
 /** -> { text, logo } */
 export function sourceLine(modelId) {
   const m = modelOf(modelId);
-  if (m.lc) return { text: 'Sales, ROAS and cost per sale: ' + m.label + '. Spend, CTR, hook and hold: Meta.', logo: 'app' };
-  if (!pixelModel(m)) return { text: 'Sales, ROAS and cost per sale: ' + modelLabel('platform', 'meta') + '’s own count. Spend, CTR, hook and hold: Meta.', logo: 'meta' };
-  return { text: 'Sales, ROAS and cost per sale: Triple Whale, ' + (NAMED[m.id] || m.label.toLowerCase()) + '. Spend, CTR, hook and hold: Meta.', logo: 'triple_whale' };
+  if (m.lc) return { text: 'Sales, ROAS and CPA: ' + m.label + '. Spend, CTR, hook and hold: Meta.', logo: 'app' };
+  if (!pixelModel(m)) return { text: 'Sales, ROAS and CPA: ' + modelLabel('platform', 'meta') + '’s own count. Spend, CTR, hook and hold: Meta.', logo: 'meta' };
+  return { text: 'Sales, ROAS and CPA: Triple Whale, ' + (NAMED[m.id] || m.label.toLowerCase()) + '. Spend, CTR, hook and hold: Meta.', logo: 'triple_whale' };
 }
 
 /* ---------- the two column charts ---------- */
 /** "When ads tire here": cost per sale by age bucket; a bucket under 5 sales is a small sample. */
 export function tireColumns(fatigue = []) {
-  return (fatigue || []).map(b => ({ label: b.label, value: ok(b.cpa) ? +b.cpa : null, ads: b.ads || 0, spend: ok(b.spend) ? +b.spend : 0, orders: ok(b.orders) ? +b.orders : 0, small: !(ok(b.orders) && +b.orders >= 5) }));
+  /* "Days 0-3" from the worker reads "Days 0 to 3" (no dash in a label) */
+  return (fatigue || []).map(b => ({ label: String(b.label || '').replace(/(\d+)\s*-\s*(\d+)/g, '$1 to $2'), value: ok(b.cpa) ? +b.cpa : null, ads: b.ads || 0, spend: ok(b.spend) ? +b.spend : 0, orders: ok(b.orders) ? +b.orders : 0, small: !(ok(b.orders) && +b.orders >= 5) }));
 }
 /** The first bucket (with enough sales) whose cost per sale crosses the goal, or null. */
 export function crossesAt(cols, goalCpa) {
