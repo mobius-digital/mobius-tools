@@ -84,6 +84,15 @@
     "returning_aov": 85,
     "repeat_rate_ever": 0.5,
     "days_to_second": 20,
+    "gap_buckets": [
+      { "from": 0, "to": 7, "customers": 0 },
+      { "from": 8, "to": 30, "customers": 1 },
+      { "from": 31, "to": 60, "customers": 0 },
+      { "from": 61, "to": 90, "customers": 0 },
+      { "from": 91, "to": 180, "customers": 0 },
+      { "from": 181, "to": 365, "customers": 0 },
+      { "from": 366, "to": null, "customers": 0 }
+    ],
     "orders_per_customer_365": null,
     "curve": [
       {
