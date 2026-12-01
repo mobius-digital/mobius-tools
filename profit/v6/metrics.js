@@ -1559,8 +1559,12 @@ export function sourceRows({ spend = [], credit = [], store = null, newCustomers
     const gap = r2(store - credited);
     if (gap >= 0) rest = gap; else over = r2(-gap);
   }
-  const ncCredited = sum(rows.filter(r => !r.outside).map(r => r.nc));
-  const ncRest = okNum(newCustomers) && newCustomers >= ncCredited ? newCustomers - ncCredited : null;
+  /* NUMBERS AUDIT NUM-5 (review 2026-12-01): a channel's new customers are every new customer order it is credited with
+     (Triple Whale's count). One order credited to Meta and Google is a new customer for both, so the channels overlap:
+     Bonk, Nov 24 to 30, Meta 446 + Google 128 = 574 against 516 different new customers. They are never summed, the
+     total is the store's distinct new customers, and no "not credited" count is worked out from a sum. */
+  const ncRest = null;
+  const ncOverlap = rows.some(r => !r.outside && r.nc != null);
   rows.forEach(r => {
     r.spendShare = spendTotal > 0 && r.spend != null ? r.spend / spendTotal : null;
     r.salesShare = !r.outside && okNum(store) && store > 0 && r.sales != null ? r.sales / store : null;
@@ -1571,8 +1575,9 @@ export function sourceRows({ spend = [], credit = [], store = null, newCustomers
     spendShare: null, salesShare: store > 0 ? rest / store : null, roas: null, cpn: null });
   const total = { spend: spendTotal, sales: okNum(store) ? r2(store) : null, nc: okNum(newCustomers) ? newCustomers : null,
     mer: spendTotal > 0 && okNum(store) ? store / spendTotal : null, cpn: spendTotal > 0 && newCustomers > 0 ? spendTotal / newCustomers : null };
-  return { rows, total, credited, over };
+  return { rows, total, credited, over, ncOverlap, ncNote: ncOverlap ? NC_OVERLAP_NOTE : null };
 }
+export const NC_OVERLAP_NOTE = 'New customers by channel overlap: a customer credited to two channels counts in each, so they add up to more than the store’s new customers. The total is the store’s.';
 
 /** Month pace. mtd: month to date sales (today so far included); plan: the full month goal; day: today's date;
     last7: the last 7 closed days' sales total. Plain sums, the estimate is named as one on screen. */

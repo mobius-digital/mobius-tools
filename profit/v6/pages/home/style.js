@@ -215,6 +215,7 @@ export const HOME_CSS = `
 
 /* ---------- batch 1b: tiles (one anatomy), spend and new customer cards, the changes switch ---------- */
 .hm-sc { display: grid; gap: var(--sp-3); }
+.hm-sc .hm-note { margin: 0; font-size: 12px; color: var(--muted); }
 .hm-sc-top { display: grid; gap: var(--sp-1); }
 .hm-sc .hm-big { font-size: 32px; }
 .hm-sc .chwrap svg, .hm-sc .labox svg { width: 100%; height: auto; display: block; }

@@ -37,6 +37,15 @@ ok('a paid touch with no ad id counts for its platform (Performance Max); organi
   assert.ok(!rows.some(r => r[5] === 'organic'));
 });
 
+ok('an order with an ad id touch and a no-ad touch on the same platform is credited to it once', () => {
+  const rows = rollup([
+    { date: '2026-11-27', total: 45, attribution: { lastPlatformClick: [{ source: 'tiktok', adId: '1801' }, { source: 'tiktok' }, { source: 'google-ads' }] } },
+    { date: '2026-11-27', total: 30, attribution: { lastPlatformClick: [{ source: 'tiktok' }, { source: 'tiktok' }] } },
+  ]);
+  assert.deepEqual(sumBy(rows, 'tiktok'), { rev: 75, ord: 2 }, 'two orders, each once');
+  assert.deepEqual(sumBy(rows, 'google'), { rev: 45, ord: 1 }, 'another platform on the same order keeps its own credit');
+});
+
 ok('two platforms sharing an ad id on a day stay apart; the first one no longer takes the other\'s orders', () => {
   const rows = rollup([
     { date: '2026-11-27', total: 30, attribution: { lastPlatformClick: [{ source: 'tiktok', adId: '673437535866' }] } },

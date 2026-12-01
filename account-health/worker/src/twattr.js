@@ -20,7 +20,17 @@ export const PAID_PLATFORMS = new Set(['meta', 'google', 'tiktok', 'pinterest'])
 
 /** The touchpoints of one model that get credit: a touch with an ad id, or a paid platform's touch without one. */
 export function creditTouches(list, platformOf) {
-  return (list || []).filter(t => t && (t.adId || PAID_PLATFORMS.has(platformOf(t.source))));
+  const kept = (list || []).filter(t => t && (t.adId || PAID_PLATFORMS.has(platformOf(t.source))));
+  /* one order, one platform, one credit (review 2026-12-01): a no-ad touch is dropped when the same order already has
+     an ad id touch on that platform, so a click model never credits the order twice to it */
+  const withAd = new Set(kept.filter(t => t.adId).map(t => platformOf(t.source)));
+  const noAdSeen = new Set();
+  return kept.filter(t => {
+    if (t.adId) return true;
+    const p = platformOf(t.source);
+    if (withAd.has(p) || noAdSeen.has(p)) return false;
+    noAdSeen.add(p); return true;
+  });
 }
 
 /** The id a touch is filed under before collisions are resolved. */

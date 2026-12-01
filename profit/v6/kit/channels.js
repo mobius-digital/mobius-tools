@@ -30,6 +30,7 @@ export function channelRows(t) {
 
 const CSS = `
 .sbc-cap { caption-side: bottom; text-align: left; padding: var(--sp-2) 10px 0; font-size: var(--fs-12); color: var(--muted); }
+.sbc-note { margin: 6px 0 0; font-size: 12px; color: var(--muted); }
 .sbc-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; max-width: 100%; }
 .sbc { width: 100%; border-collapse: collapse; font-size: var(--fs-13); font-variant-numeric: tabular-nums; }
 .sbc th, .sbc td { padding: 9px 10px; text-align: left; vertical-align: middle; white-space: nowrap; }
@@ -106,7 +107,8 @@ export function salesByChannel({ t, model = 'tw_pixel', spendFails = [], links =
       h('td', { class: 'n', 'data-l': 'Sales' }, total.sales == null ? '' : columnText(total.sales, 'money', { whole: wR })),
       h('td', { class: 'n' }), h('td', { class: 'n', 'data-l': 'New customers' }, total.nc == null ? '' : numText(total.nc, 'count')),
       h('td', { class: 'n', 'data-l': 'Cost per new customer' }, total.cpn == null || fails.length ? '' : columnText(total.cpn, 'money', { whole: wC })), h('td', { class: 'gray' }))));
-  const wrap = h('div', { class: 'sbc-wrap', tabindex: '0', role: 'region', 'aria-label': label }, table);
+  /* NUM-5: the channels' new customers overlap, the total is the store's (metrics.js sourceRows ncNote) */
+  const wrap = h('div', { class: 'sbc-wrap', tabindex: '0', role: 'region', 'aria-label': label }, table, t && t.ncNote ? h('p', { class: 'sbc-note' }, t.ncNote) : null);
   /* the fade only when the table is wider than its card, and gone once scrolled to the end */
   const fit = () => { try { wrap.classList.toggle('fit', wrap.scrollWidth <= wrap.clientWidth + 2 || wrap.scrollLeft + wrap.clientWidth >= wrap.scrollWidth - 2); } catch {} };
   try { requestAnimationFrame(fit); wrap.addEventListener('scroll', fit, { passive: true }); if (typeof ResizeObserver !== 'undefined') new ResizeObserver(fit).observe(wrap); } catch {}

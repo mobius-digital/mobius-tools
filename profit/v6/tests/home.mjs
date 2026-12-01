@@ -44,7 +44,9 @@ await ok('sources add up: spend to ad spend, sales to store sales through the re
   assert.equal(sum('sales'), 3000);
   const rest = t.rows.find(r => r.remainder);
   assert.equal(rest.sales, 700);
-  assert.equal(rest.nc, 5);
+  assert.equal(rest.nc, null, 'NUM-5: the channels\' new customers overlap, so no "not credited" count from their sum');
+  assert.equal(t.total.nc, 20, 'the total is the store\'s distinct new customers');
+  assert.equal(t.ncOverlap, true); assert.match(t.ncNote, /overlap/);
   assert.equal(t.rows.find(r => r.id === 'meta').roas, 2);
   assert.equal(t.over, null);
   assert.equal(t.rows.some(r => r.id === 'rest'), false, 'the server remainder is never a second remainder');
