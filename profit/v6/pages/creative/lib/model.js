@@ -1,5 +1,5 @@
 /* Creative > Library: the pure parts (no DOM, no network), so node tests can run them.
-     STUDIO                      the source word the server uses for a look made in Studio (the product word, from config)
+     STUDIO                      the source word the server stores for a look made in Studio (config.js STUDIO_SOURCE)
      PHOTO_CAP, REF_CAP          the server's own caps: 400 photos a read, the newest 200 references
      assetQuery(act, filters)    GET /api/assets with the filters the server takes (q, people, setting, source), in order
      peopleFilter(id)            the People chip -> { people, source }
@@ -12,9 +12,9 @@
      saveRef({ ... })            inspo.save { act, url, note }, then a fresh read; "already" keeps the list as it was
      saveNote({ ... })           inspo.note { id, note }, then a fresh read */
 
-import { APP_WORD } from '../../../config.js';
+import { STUDIO_SOURCE } from '../../../config.js';
 
-export const STUDIO = APP_WORD;
+export const STUDIO = STUDIO_SOURCE;
 export const PHOTO_CAP = 400;
 export const REF_CAP = 200;
 const DAY = 864e5;
@@ -30,6 +30,29 @@ export function peopleFilter(id) {
   if (id === 'yes' || id === 'no') return { people: id, source: '' };
   if (id === 'studio') return { people: '', source: STUDIO };
   return { people: '', source: '' };
+}
+
+/** True when this library has looks made in Studio (the Made in Studio chip is drawn only then). */
+export const hasLooks = answer => !!answer && (+answer.looks > 0 || (Array.isArray(answer.items) && answer.items.some(x => x && x.source === STUDIO)));
+/** The People chip to start with: the one saved last time when it is a real chip, and Made in Studio only for a brand
+    that has looks (a saved Made in Studio never carries over to a brand with none). */
+export function peopleStart(saved, answer) {
+  if (!PEOPLE.some(p => p.id === saved)) return 'all';
+  if (saved === 'studio' && !hasLooks(answer)) return 'all';
+  return saved;
+}
+/** A filtered read older than the page's base read is read again fresh (a kept copy from before "Read again"). */
+export const olderThan = (asOf, base) => asOf != null && base != null && +new Date(asOf) < +new Date(base);
+/** A counter for answers: next() before a read or write, ok(n) after; an answer from before a newer one is dropped. */
+export function gate() {
+  let n = 0;
+  return { next: () => ++n, ok: t => t === n, get now() { return n; } };
+}
+/** A link the page may draw as href: http or https only, checked with the URL parser. -> the link or null */
+export function safeHref(u) {
+  const s = String(u || '').trim();
+  if (!s) return null;
+  try { const x = new URL(s); return x.protocol === 'https:' || x.protocol === 'http:' ? x.href : null; } catch { return null; }
 }
 
 /** The read for the photos with the filters the server takes. Empty filters are left out; the order is fixed. */

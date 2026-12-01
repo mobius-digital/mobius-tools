@@ -18,11 +18,9 @@ import { canWrite } from './model.js';
 import { picture, query, setParam, said } from './sheet.js';
 import { assetsFor, inspoFor, linkFor, send, why } from './lib/reads.js';
 import { sampleWrite } from './lib/sample.js';
-import { PEOPLE, STUDIO, PHOTO_CAP, REF_CAP, countRow, capLine, settingChips, photoSrc, refFace, savedBy, saveRef, saveNote, linkProblem, dayLabel } from './lib/model.js';
+import { PEOPLE, STUDIO, PHOTO_CAP, REF_CAP, countRow, capLine, settingChips, photoSrc, refFace, savedBy, saveRef, saveNote, linkProblem, dayLabel, peopleStart, hasLooks, olderThan, gate, safeHref } from './lib/model.js';
 import { CSS } from './lib/styles.js';
 import { CSS as PR_CSS } from './styles.js';
-
-const safeHref = u => (/^https?:\/\/\S+$/i.test(String(u || '')) ? String(u) : null);
 
 const PEOPLE_KEY = 'library.people';
 let SHEET = null, ALIVE = false, TICKET = 0;
@@ -52,7 +50,7 @@ export default {
     }
     readAll(ctx.brand.id, { fresh: true }).then(d => {
       if (my !== TICKET || !ALIVE) return;
-      page(root, ctx, d);
+      page(root, ctx, d, my);
     }, e => {
       if (my !== TICKET || !ALIVE) return;
       swap(root, errorState({ title: 'Could not load the library', text: why(e), onRetry: () => this.render(el, ctx) }));
@@ -82,13 +80,17 @@ function refPic(item, { big = false } = {}) {
   return words();
 }
 
-function page(root, ctx, first) {
+function page(root, ctx, first, ticket) {
   const s = ctx.session, act = ctx.brand.id, write = canWrite(s);
+  /* this render's page only: a newer render (a new brand, a redraw) or cleanup makes every later answer here stale */
+  const live = () => ALIVE && ticket === TICKET;
+  /* writes and Read again each take a number; an answer from before a newer one is dropped */
+  const turn = gate();
   const base = workers().ah;
   const st = {
     view: query().get('v') === 'refs' ? 'refs' : 'photos',
-    q: '', people: PEOPLE.some(p => p.id === settingNow(PEOPLE_KEY, 'all')) ? settingNow(PEOPLE_KEY, 'all') : 'all', setting: '',
-    adding: false, url: '', note: '', busy: false, newId: null,
+    q: '', people: peopleStart(settingNow(PEOPLE_KEY, 'all'), first.photos && first.photos.data), setting: '',
+    adding: false, url: '', note: '', busy: false, newId: null, pending: false,
   };
   let photos = first.photos, refs = first.refs, link = first.link;
   let grid = photos;           // the filtered read the grid draws from (the base read when no filter is on)
@@ -111,15 +113,19 @@ function page(root, ctx, first) {
       write ? button('Add', { kind: 'primary', size: 'sm', icon: 'plus', onClick: () => { st.adding = true; drawAdd(); } }) : null);
   }
 
+  const filtered = () => !!(st.q || st.people !== 'all' || st.setting);
   async function reread() {
+    const t = turn.next();
     try {
       const d = await readAll(act, { fresh: true });
-      if (!ALIVE) return;
+      if (!turn.ok(t) || !live()) return;
       photos = d.photos; refs = d.refs; link = d.link;
-      grid = photos;
-      if (st.q || st.people !== 'all' || st.setting) await readGrid();
-    } catch (e) { toast('Could not read the library again: ' + why(e), { tone: 'bad' }); }
-    if (ALIVE) { drawTop(); drawBody(); }
+      clearTimeout(timer);
+      if (filtered()) { if (await readGrid({ fresh: true })) st.pending = false; }
+      else { gridTicket++; grid = photos; st.pending = false; }
+      if (!turn.ok(t) || !live()) return;
+    } catch (e) { if (turn.ok(t) && live()) toast('Could not read the library again: ' + why(e), { tone: 'bad' }); }
+    if (turn.ok(t) && live()) { drawTop(); drawBody(); }
   }
 
   function drawAdd() {
@@ -135,9 +141,12 @@ function page(root, ctx, first) {
       const bad = linkProblem(st.url);
       if (bad) { msg.textContent = bad; urlIn.focus(); return; }
       st.busy = true; saveB.setAttribute('aria-disabled', 'true');
+      const t = turn.next();
       try {
         const r = await saveRef({ act, url: st.url, note: st.note, send, reread: rereadRefs });
-        if (!ALIVE) return;
+        if (!live()) return;
+        /* a newer write or Read again answered first: it holds this save too, so leave its list */
+        if (!turn.ok(t)) { st.url = ''; st.note = ''; st.adding = false; drawAdd(); toast(said(r.already ? 'Already saved. It is on the list.' : 'Saved to Reference ads.')); return; }
         refs = { ...refs, data: { ...(refs.data || {}), items: r.items }, error: null, asOf: Date.now() };
         st.newId = r.item && r.item.id;
         st.url = ''; st.note = ''; st.adding = false; st.view = 'refs'; setParam('v', 'refs');
@@ -164,21 +173,24 @@ function page(root, ctx, first) {
   };
 
   /* the grid's own read: the filters go to the server */
-  async function readGrid() {
+  async function readGrid({ fresh = false } = {}) {
     const my = ++gridTicket;
-    const r = await assetsFor(act, { q: st.q, people: st.people, setting: st.setting });
-    if (my !== gridTicket || !ALIVE) return false;
+    const f = { q: st.q, people: st.people, setting: st.setting };
+    let r = await assetsFor(act, f, { fresh });
+    /* a kept copy older than the page's base read (from before Read again) is read again fresh */
+    if (!fresh && r.data && olderThan(r.asOf, photos.asOf) && my === gridTicket && live()) r = await assetsFor(act, f, { fresh: true });
+    if (my !== gridTicket || !live()) return false;
     grid = r;
     return true;
   }
-  function refilter() {
+  function refilter({ fresh = false } = {}) {
     clearTimeout(timer);
-    if (!st.q && st.people === 'all' && !st.setting) { gridTicket++; grid = photos; st.pending = false; drawGrid(); return; }
+    if (!filtered()) { gridTicket++; grid = photos; st.pending = false; drawGrid(); return; }
     /* until the server answers, the grid shows its shape, never the last answer under the new filter */
     st.pending = true;
     drawGrid();
     timer = setTimeout(async () => {
-      if (await readGrid()) { st.pending = false; drawGrid(); }
+      if (await readGrid({ fresh })) { st.pending = false; drawGrid(); }
     }, 300);
   }
   const gridEl = () => bodyEl.querySelector('[data-lb="grid"]');
@@ -211,7 +223,7 @@ function page(root, ctx, first) {
     qBox.addEventListener('input', () => { st.q = qBox.value; refilter(); });
     const chip = (label, on, n, pick) => h('button', { type: 'button', class: 'chip', 'aria-pressed': String(on), onClick: pick }, label, n != null ? h('i', null, String(n)) : null);
     const peopleRow = h('div', { class: 'lb-chips', role: 'group', 'aria-label': 'People' }, h('span', null, 'People'),
-      PEOPLE.filter(p => p.id !== 'studio' || (d.looks || (d.items || []).some(x => x.source === STUDIO))).map(p => chip(p.label, st.people === p.id, null, () => {
+      PEOPLE.filter(p => p.id !== 'studio' || hasLooks(d)).map(p => chip(p.label, st.people === p.id, null, () => {
         st.people = p.id; saveSetting(PEOPLE_KEY, p.id === 'all' ? null : p.id); drawPhotos(); refilter();
       })));
     const sets = settingChips(d.settings);
@@ -303,13 +315,16 @@ function page(root, ctx, first) {
       const saveB = button('Save note', { kind: 'primary', size: 'sm', onClick: async () => {
         if (saveB.getAttribute('aria-disabled') === 'true') return;
         saveB.setAttribute('aria-disabled', 'true');
+        const t = turn.next();
         try {
           const list = await saveNote({ id: cur.id, note: ta.value, send, reread: rereadRefs });
-          if (!ALIVE) return;
-          refs = { ...refs, data: { ...(refs.data || {}), items: list }, asOf: Date.now() };
+          if (!live()) return;
           const now = list.find(x => x.id === cur.id) || { ...cur, note: ta.value.trim() };
           toast(said('Note saved.'), { tone: 'good' });
           drawNote(now);
+          /* a newer write or Read again answered first: its list already holds this note */
+          if (!turn.ok(t)) return;
+          refs = { ...refs, data: { ...(refs.data || {}), items: list }, asOf: Date.now() };
           if (st.view === 'refs') drawRefs();
         } catch (e) { toast(why(e), { tone: 'bad' }); saveB.removeAttribute('aria-disabled'); }
       } });
@@ -340,7 +355,7 @@ function page(root, ctx, first) {
   drawTop();
   drawBody();
   /* the people chip saved from last time: the grid reads with it */
-  if (st.people !== 'all') refilter();
+  if (st.people !== 'all') refilter({ fresh: true });
   /* a link with ?item= opens that photo or reference */
   const want = query().get('item');
   if (want) {

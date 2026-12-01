@@ -9,11 +9,11 @@ import { fileURLToPath } from 'node:url';
 import { useFixtures, ok, done, NL, CK } from './_fixtures.mjs';
 import { setWriter, WRITES } from '../write.js';
 import { isSample } from '../data.js';
-import { APP_WORD } from '../config.js';
+import { STUDIO_SOURCE } from '../config.js';
 import { canWrite } from '../pages/creative/model.js';
 import { assetsFor, inspoFor, send } from '../pages/creative/lib/reads.js';
 import { sampleWrite, sampleAssets, sampleInspo, resetSample } from '../pages/creative/lib/sample.js';
-import { assetQuery, countRow, capLine, peopleFilter, photoSrc, refFace, withSaved, saveRef, saveNote, settingChips, linkProblem, STUDIO, PHOTO_CAP, REF_CAP } from '../pages/creative/lib/model.js';
+import { assetQuery, countRow, capLine, peopleFilter, photoSrc, refFace, withSaved, saveRef, saveNote, settingChips, linkProblem, STUDIO, PHOTO_CAP, REF_CAP, peopleStart, hasLooks, olderThan, gate, safeHref } from '../pages/creative/lib/model.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const src = f => fs.readFileSync(path.join(ROOT, 'pages', 'creative', f), 'utf8');
@@ -49,7 +49,7 @@ await ok('the filters build the exact server query; empty filters are left out',
   assert.equal(assetQuery(NL), '/api/assets?act=brand_northlake_golf&limit=400');
   assert.equal(assetQuery(NL, { q: '  man in  a polo ', people: 'yes', setting: 'golf course' }), '/api/assets?act=brand_northlake_golf&q=man+in+a+polo&people=yes&setting=golf+course&limit=400');
   assert.equal(assetQuery(NL, { people: 'no' }), '/api/assets?act=brand_northlake_golf&people=no&limit=400');
-  assert.equal(assetQuery(NL, { people: 'studio' }), '/api/assets?act=brand_northlake_golf&source=' + APP_WORD + '&limit=400');
+  assert.equal(assetQuery(NL, { people: 'studio' }), '/api/assets?act=brand_northlake_golf&source=' + STUDIO_SOURCE + '&limit=400');
   assert.equal(assetQuery(NL, { people: 'all', q: '   ' }), '/api/assets?act=brand_northlake_golf&limit=400');
   assert.deepEqual(peopleFilter('anything'), { people: '', source: '' });
   /* the sample answers the same filters the way the server does */
@@ -173,6 +173,59 @@ await ok('every write goes through write.js with a name on the list; no fetch, n
   assert.deepEqual(page.controls, []);
   assert.match(src('library.js'), /SHEET\.leave\(\)/, 'cleanup keeps ?item=');
   assert.match(src('library.js'), /setWriter\(sampleWrite\)[\s\S]*setWriter\(null\)/);
+});
+await ok('review fix 1: a filtered read older than the base read is read again fresh; Read again and the first filter read go fresh', () => {
+  assert.equal(olderThan('2026-12-01T10:00:00Z', '2026-12-01T10:05:00Z'), true);
+  assert.equal(olderThan(Date.parse('2026-12-01T10:05:00Z'), Date.parse('2026-12-01T10:05:00Z')), false);
+  assert.equal(olderThan(null, Date.now()), false);
+  const s = noComments(src('library.js'));
+  assert.match(s, /async function readGrid\(\{ fresh = false \} = \{\}\)/);
+  assert.match(s, /assetsFor\(act, f, \{ fresh \}\)/);
+  assert.match(s, /olderThan\(r\.asOf, photos\.asOf\)[^\n]*assetsFor\(act, f, \{ fresh: true \}\)/);
+  assert.match(s, /readGrid\(\{ fresh: true \}\)/, 'Read again reads the filtered grid fresh');
+  assert.match(s, /if \(st\.people !== 'all'\) refilter\(\{ fresh: true \}\)/, 'the first filter read after open is fresh');
+});
+await ok('review fix 2: a saved Made in Studio chip falls back to Everything for a brand with no looks', () => {
+  resetSample();
+  assert.equal(peopleStart('studio', sampleAssets(NL)), 'studio');
+  assert.equal(peopleStart('studio', sampleAssets(CK)), 'all');
+  assert.equal(peopleStart('studio', null), 'all');
+  assert.equal(peopleStart('yes', sampleAssets(CK)), 'yes');
+  assert.equal(peopleStart('bogus', sampleAssets(NL)), 'all');
+  assert.equal(hasLooks({ looks: 0, items: [{ source: STUDIO }] }), true);
+  assert.equal(hasLooks({ looks: 0, items: [{ source: 'drive' }] }), false);
+  assert.match(noComments(src('library.js')), /people: peopleStart\(settingNow\(PEOPLE_KEY, 'all'\)/);
+});
+await ok('review fix 3: Read again clears the waiting grid', () => {
+  const s = noComments(src('library.js'));
+  assert.match(s, /if \(await readGrid\(\{ fresh: true \}\)\) st\.pending = false;/);
+  assert.match(s, /else \{ gridTicket\+\+; grid = photos; st\.pending = false; \}/);
+});
+await ok('review fix 4: an answer from before a newer write or Read again is dropped; the page checks its own render ticket', () => {
+  const g = gate();
+  const a = g.next(), b = g.next();
+  assert.equal(g.ok(a), false, 'the older answer is stale');
+  assert.equal(g.ok(b), true);
+  const s = noComments(src('library.js'));
+  assert.match(s, /const live = \(\) => ALIVE && ticket === TICKET;/);
+  assert.match(s, /page\(root, ctx, d, my\)/);
+  assert.equal((s.match(/turn\.next\(\)/g) || []).length, 3, 'Read again, the save and the note save each take a number');
+  const body = s.slice(s.indexOf('function page('));
+  assert.ok(!/!ALIVE\b/.test(body), 'the page body never checks the module flag alone');
+});
+await ok('review fix 5: the stored source word comes from config.js, not the product name', () => {
+  assert.equal(STUDIO, STUDIO_SOURCE);
+  assert.ok(!/APP_WORD|APP_NAME/.test(noComments(src('lib/model.js'))), 'model.js does not build the source from the product name');
+  assert.equal(sampleAssets(NL, { people: 'studio' }).items.every(x => x.source === STUDIO_SOURCE), true);
+});
+await ok('review fix 6: links are checked with the URL parser, http and https only', () => {
+  assert.equal(safeHref('https://drive.example.com/f/1'), 'https://drive.example.com/f/1');
+  assert.equal(safeHref('http://a.example.com'), 'http://a.example.com/');
+  for (const bad of ['javascript:alert(1)', 'JAVASCRIPT:alert(1)', 'data:text/html,x', 'ftp://a.example.com', 'https://', 'not a link', '', null, '//a.example.com']) assert.equal(safeHref(bad), null, String(bad));
+  const s = noComments(src('library.js'));
+  assert.ok(!/const safeHref/.test(s), 'the page uses the model check');
+  assert.match(s, /href: safeHref\(link\.url\)/);
+  assert.match(s, /href: safeHref\(it\.url\)/);
 });
 await ok('sample mode with no writer sends nothing', async () => {
   setWriter(null);
