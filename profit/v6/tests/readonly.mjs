@@ -122,6 +122,8 @@ const ALLOWED = {
   'brief.skip':     { worker: 'ah', method: 'POST', path: '/api/brief-skip' },
   'brief.post':     { worker: 'ah', method: 'PUT',  path: '/api/brief-client-post' },
   'report.summary': { worker: 'ah', method: 'PUT',  path: '/api/report-summary' },
+  'ask.send':  { worker: 'ah', method: 'POST', path: '/api/ask' },
+  'ask.apply': { worker: 'ah', method: 'POST', path: '/api/ask/apply' },
   'notes.send': { worker: 'ah', method: 'POST', path: '/api/notes' },
   'notes.status': { worker: 'ah', method: 'PUT', path: '/api/notes/status' },
 };

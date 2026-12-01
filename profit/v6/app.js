@@ -136,6 +136,7 @@ async function boot() {
   import('./pages/notes/sheet.js').then(m => m.mountNoteButton()).catch(e => console.warn('The note button did not load.', e && e.message));
   /* the shared metric panel: click any number on any page, or open ?panel=<key> from a link */
   import('./pages/metric/index.js').catch(e => console.warn('The metric panel did not load.', e && e.message));
+  import('./pages/ask/panel.js').then(m => m.mountAsk()).catch(e => console.warn('The Ask panel did not load.', e && e.message));
 }
 
 /** Anyone but the team and the owner, in real mode: on to v5, same params and hash, no token. The gate stays closed. */

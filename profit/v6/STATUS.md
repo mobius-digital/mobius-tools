@@ -36,6 +36,31 @@ Agency menu line **Meetings** (team and owner), two tabs: Team meeting (`meeting
   row first (two presses make each line once), deleted Tell the client lines come off the draft after a Reopen, and
   the rev ALTER only swallows "duplicate column".
 
+## 2026-12-01: Ask panel (P7)
+
+The Ask panel, docked at the right of every page. Files: `pages/ask/` (`panel.js` the panel, `model.js` pure parts and
+the thread controller, `reads.js`, `sample.js`, `styles.js`), test `tests/ask.mjs`.
+- Opens from the top bar button (desktop and phone rows, `shell.js askButton()`), Ctrl K or Cmd K (the panel owns it and
+  toggles), and any page's `ctx.ask(text)` (router `lx:ask`; with text it asks at once, without it opens and focuses).
+  Mounted once from `app.js`; a body level aside, so a page redraw never closes it, and it follows the route: the head
+  says "about <page>" and the context line "Asking with this page: <title>, <brand>, <dates>".
+- 1280px and wider the page narrows (`body.lx-ask-on .main` padding, then a `resize` event); 768 to 1279px it lies over
+  the page; under 768px a bottom sheet over a scrim (a tap on the scrim closes it). Esc closes it.
+- Writes `ask.send` (POST `/api/ask`, in `KEEP_CACHE`: asking changes no number) and `ask.apply` (POST `/api/ask/apply`,
+  empties the read cache). Body: `question`, `history` (the last 4 good turns), `runId`, `screen` (page, route, brand,
+  dates; no page summary yet). Live steps from GET `/api/ask/progress?id=` every 2 seconds while waiting.
+- Every answer is a card (question, plain text lines, source line, Ask why with `full: true`, Open the page from a small
+  v5 line to v6 route table; an unknown line has no link). A 200 with `{ error }` is an error card with Ask again.
+- Every proposal is its own card (a grouped one lists its items, Apply all). Nothing changes until Apply: then
+  `ask.apply { id }`, a toast with the server's words and `router.refresh()`. No thanks sends `{ id, cancel: true }`.
+  A second tap the server refuses shows on the card. No Apply for a client, See as client or a read only viewer.
+- Thread per person and brand on this device (`saveSetting('ask.thread:<brand id or all>')`, the last 12).
+- Sample mode: three answers to the Home questions (plain with a chart as text, one proposal, one grouped proposal);
+  nothing is sent. The panel calls `sample.js sampleWrite` itself in sample mode instead of `setWriter`, so it never
+  replaces another page's sample writer.
+- Cut (plan): Stop button, Reports cards and page, hand off cards, findings, full history page, inline charts (shown as
+  text lines), page summaries (`ctx.askContext`), client mode, schedules.
+
 ## 2026-12-01: The write door (S0)
 
 v6 can now send writes, through one door only: `write.js write(name, body)`. The list of names is fixed (13: the
