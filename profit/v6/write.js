@@ -67,7 +67,6 @@ export const WRITES = Object.freeze({
   'meetings.keep': W('ah', 'POST', '/api/meetings/keep'),
   'report.skip': W('ah', 'POST', '/api/report-skip'),
   'report.link': W('ah', 'POST', '/api/report-link'),
-  'points.write': W('ah', 'POST', '/api/report-read/points'),
   /* the report builder (2026-12-01): save a brand's report layout (a v6 report spec, team only; use: true makes it the
      brand's layout), and pick or clear it (layout_id null = today's default order) */
   'layout.save': W('profit', 'PUT', '/api/dashboard'),
@@ -75,7 +74,6 @@ export const WRITES = Object.freeze({
   'brief.send':     W('ah', 'POST', '/api/brief-send'),
   'brief.skip':     W('ah', 'POST', '/api/brief-skip'),
   'brief.post':     W('ah', 'PUT',  '/api/brief-client-post'),
-  'report.summary': W('ah', 'PUT',  '/api/report-summary'),
   /* Ask (pages/ask/panel.js): a question, and Apply or No thanks on a proposal card */
   'ask.send':  W('ah', 'POST', '/api/ask'),
   'ask.apply': W('ah', 'POST', '/api/ask/apply'),

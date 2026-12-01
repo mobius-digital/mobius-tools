@@ -122,6 +122,21 @@ await ok('WRITES-7: a brand with no client channel approves the read and posts t
   await assert.rejects(makeActions({ ...KEY, send: r4.send, confirm: yes }).approveTeam('x'), e => /^Approved, but not posted/.test(e.message) && e.answer.approved === true);
 });
 
+await ok('WRITES-20/24: a made report says missing talking points and days; unchanged prefilled notes are not sent again', async () => {
+  const { madeWords } = await import('../pages/reports/panel.js');
+  assert.match(madeWords({ ok: true, narrative_error: 'The model timed out' }), /talking points did not come: The model timed out\. Regenerate/);
+  assert.match(madeWords({ ok: true, missing_days: 1 }), /missing 1 day in it/);
+  assert.equal(madeWords({ ok: true, missing_days: 0, narrative_error: null }), null);
+  assert.equal(madeWords({ cancelled: true }), null);
+  const r = recorder();
+  await makeActions({ ...KEY, send: r.send, confirm: yes, notes0: 'From the call: hold budget.' }).draft('From the call: hold budget.');
+  assert.deepEqual(r.calls[0].body, KEY, 'no notes key: the server keeps the meeting source');
+  await makeActions({ ...KEY, send: r.send, confirm: yes, notes0: 'From the call: hold budget.' }).draft('From the call: hold budget. Plus gift guide.');
+  assert.deepEqual(r.calls[1].body, { ...KEY, notes: 'From the call: hold budget. Plus gift guide.' });
+  await makeActions({ ...KEY, send: r.send, confirm: yes, notes0: 'x' }).draft('');
+  assert.deepEqual(r.calls[2].body, { ...KEY, notes: '' }, 'an emptied box still clears');
+});
+
 await ok('a sent report renders no enabled control that changes it', () => {
   const m = panelModel({ row: { period: 'weekly', period_start: KEY.start, status: 'sent', sent_at: '2026-11-30T16:00:00Z' }, read: { status: 'approved', read_text: 'A good week.', approved_by: 'team@example.com' }, data: { totals: {}, store_scope: 'web' } });
   for (const k of ['draft', 'save', 'approve', 'approveSend', 'skip', 'regenerate']) assert.equal(m.controls[k], false, k);

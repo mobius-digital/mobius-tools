@@ -530,6 +530,17 @@ await check('v6 writes audit (2026-12-01): WRITES-10 a limited teammate is brand
   assert.ok(!/Only the owner/.test(JSON.stringify(owner.j)), JSON.stringify(owner.j));
 });
 
+await check('WRITES-21 (2026-12-01): hands off is the owner\'s switch at the server; a teammate\'s goals save that keeps it passes', async () => {
+  db.exec(`UPDATE brands SET goals_json = '{"mer":2.5}' WHERE id = 'brand_beta'`);
+  const t = await ah(TEAM, 'PUT', '/api/accounts/brand_beta', { goals: { mer: 2.5, hands_off: true } });
+  assert.equal(t.status, 403); assert.match(t.j.error, /Only the owner/);
+  const keep = await ran('ah', TEAM, 'PUT', '/api/accounts/brand_beta', { goals: { mer: 2.6 } });
+  assert.ok(passed(keep) && !/Only the owner/.test(JSON.stringify(keep.j)), JSON.stringify(keep.j));
+  const o = await ran('ah', OWNER, 'PUT', '/api/accounts/brand_beta', { goals: { mer: 2.6, hands_off: true } });
+  assert.ok(passed(o) && !/Only the owner/.test(JSON.stringify(o.j)), JSON.stringify(o.j));
+  db.exec(`UPDATE brands SET goals_json = '{}' WHERE id = 'brand_beta'`);
+});
+
 await check('inviting: owner only, Mobius emails refused, the email goes only on approval, no switches, remove works', async () => {
   assert.equal((await ah(TEAM, 'GET', '/api/clients')).status, 200, 'the team can see the list');
   assert.equal((await ah(TEAM, 'POST', '/api/clients/invite', { emails: 'x@y.com', brands: ['brand_alpha'] })).status, 403, 'only Cole invites');

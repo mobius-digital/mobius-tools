@@ -12,6 +12,7 @@
 
 import { h, ic, swap, segmented, callChip, empty, skeleton, errorState, addStyles } from '../../kit.js';
 import { openPanel } from '../../kit/panel.js';
+import { toast } from '../../kit/overlay.js';
 import { callsFor } from '../../calls.js';
 import { session } from '../../session.js';
 import { relativeTime } from '../../fmt.js';
@@ -91,7 +92,7 @@ export async function afterUndo(writeId) {
     if (!o || !o.decision || !(o.writes || []).includes(writeId)) continue;
     o.undone = [...new Set([...(o.undone || []), writeId])];
     if (!o.writes.every(w => o.undone.includes(w))) continue;
-    if (o.row) await clearDecision((n, b) => write(n, b), o.row);
+    if (o.row) { const cl = await clearDecision((n, b) => write(n, b), o.row); if (cl.error) { toast(cl.error, { tone: 'bad', ms: 8000 }); continue; } }
     OVERLAY.set(id, { decision: null, day: today() });
   }
   changed();
@@ -181,7 +182,7 @@ export function openSuggest(ctx, { row = null } = {}) {
         async (ok, info) => {
           /* part came back (one write undone, the other changed since): afterUndo marks it, and takes the Yes off only once every write is undone */
           if (!ok) { for (const w of (info && info.undone) || []) await afterUndo(w); return; }
-          await clearDecision((n, b) => write(n, b), actRow(c)); noteDecision(c, { decision: null }); }) }, ic('undo'), 'Undo')) : null,
+          const cl = await clearDecision((n, b) => write(n, b), actRow(c)); if (cl.error) { toast(cl.error, { tone: 'bad', ms: 8000 }); return; } noteDecision(c, { decision: null }); }) }, ic('undo'), 'Undo')) : null,
       yes && !d.local && brand && !client ? h('a', { class: 'sg-note', href: '#/brand/' + encodeURIComponent(brand.slug) + '/changes/index' }, 'Undo it in Changes') : null);
   }
 

@@ -30,6 +30,15 @@ export function regenWords({ approved = false, skipped = false } = {}) {
    (or generate anyway)"); the page offers Make it anyway, which resends with force: true. */
 export const MISSING_RE = /Triple Whale data is missing for (\d+) of the (\d+) days/;
 export const missingWords = (n, of) => `Triple Whale has no data yet for ${n} of the ${of} days. Made now, the report counts those days as missing, so sales and MER read low. Refreshing Triple Whale and making it again later fills them in.`;
+/** WRITES-20: what a made report's answer says beyond ok: the talking points that did not come (narrative_error, in a
+    200) and the Triple Whale days still missing. -> a sentence for a toast, or null when there is nothing to say. */
+export function madeWords(j) {
+  if (!j || j.cancelled) return null;
+  const parts = [];
+  if (j.narrative_error) parts.push('The report is made, but the talking points did not come: ' + String(j.narrative_error).replace(/\.?$/, '.') + ' Regenerate to try again.');
+  if (+j.missing_days > 0) parts.push(`Triple Whale is still missing ${j.missing_days} ${+j.missing_days === 1 ? 'day' : 'days'} in it.`);
+  return parts.length ? parts.join(' ') : null;
+}
 /** report.generate with the "Make it anyway" step. confirm({ title, text, yes }) -> bool. A refusal for any other
     reason throws as before. -> the worker's answer, or { cancelled: true }. */
 export async function generateReport(send, key, confirm) {
@@ -124,7 +133,7 @@ export function sendWords(channel) {
  * same() -> Promise<bool> (review S1): Approve and send asks it first and refuses when the report's numbers are not the
  * ones on the screen (a teammate's Regenerate, the Slack Rewrite or the backfill redrew it), so what is sent was seen.
  */
-export function makeActions({ act, period, start, channel = null, send = write, confirm = async () => true, same = async () => true, approved = false, skipped = false } = {}) {
+export function makeActions({ act, period, start, channel = null, send = write, confirm = async () => true, same = async () => true, approved = false, skipped = false, notes0 = '' } = {}) {
   const key = { act, period, start };
   const checked = j => { if (j && j.ok === false && j.error) throw Object.assign(new Error(j.error), { answer: j }); return j; };
   /* WRITES-6: a new draft or a save on an approved read takes the approval off; ask first, only then */
@@ -132,7 +141,11 @@ export function makeActions({ act, period, start, channel = null, send = write, 
   return {
     async draft(notes) {
       if (!(await unapprove('Draft the read again?'))) return { cancelled: true };
-      return send('read.draft', { ...key, notes: String(notes == null ? '' : notes) });
+      /* WRITES-24: notes left as the box was filled (the call's notes, say) are not sent again, so the server keeps
+         where they came from (team_source, meeting_id) instead of filing them as typed */
+      const n = String(notes == null ? '' : notes);
+      if (String(notes0 || '').trim() && n.trim() === String(notes0).trim()) return send('read.draft', { ...key });
+      return send('read.draft', { ...key, notes: n });
     },
     async save(text) {
       if (!(await unapprove('Save over the approved read?'))) return { cancelled: true };
@@ -192,7 +205,7 @@ export function reportPanel(d, deps = {}) {
   const shown = d.frozenRead && d.frozenRead.data ? d.frozenRead.data.generated_at || null : null;
   /* review R2-2: a re-read that fails is not a change: it says it could not check */
   const same = deps.fresh ? async () => { let r = null; try { r = await deps.fresh(); } catch { r = null; } if (!r || !r.data) throw new Error(CHECK_FAILED); return (r.data.generated_at || null) === shown; } : async () => true;
-  const acts = makeActions({ act: d.b.id, period: d.p.kind, start: d.p.from, channel: d.b.client_channel || null, confirm, same, approved: m.approved, skipped: m.skipped });
+  const acts = makeActions({ act: d.b.id, period: d.p.kind, start: d.p.from, channel: d.b.client_channel || null, confirm, same, approved: m.approved, skipped: m.skipped, notes0: m.notes });
   let box = null;
   const err = h('p', { class: 'rpp-err', role: 'alert', hidden: true });
   const say = e => { err.hidden = false; err.textContent = (e && e.message) || 'That did not work.'; };
@@ -221,7 +234,7 @@ export function reportPanel(d, deps = {}) {
   const scope = m.made ? (m.scope.warn ? h('p', { class: 'rpp-warn' }, ic('alert'), h('span', null, m.scope.warn)) : h('p', { class: 'rpp-scope muted' }, m.scope.label)) : null;
 
   if (!m.made) {
-    const make = btn('Make the report', 'refresh', true, run(() => acts.make()), 'primary');
+    const make = btn('Make the report', 'refresh', true, run(() => acts.make(), j => { const w = madeWords(j); if (w) toast(w, { tone: 'bad' }); }), 'primary');
     box = h('section', { class: 'rpp no-export', 'aria-label': 'Team panel' }, head, h('p', { class: 'muted' }, 'No report row for these dates yet. These are live numbers.'), h('div', { class: 'rpp-btns' }, make), err);
     return box;
   }
@@ -260,7 +273,7 @@ export function reportPanel(d, deps = {}) {
       : btn('Approve and send', 'send', m.controls.approveSend, run(() => acts.approveSend(ta.value), j => toast(j && j.sent && j.sent.channel ? `Sent to ${channelWords(j.sent.channel)}` : 'Sent', { tone: 'good' })), 'primary'),
     btn('Approve only', 'check', m.controls.approve, run(() => acts.approve(ta.value))),
     btn('Do not send', 'close', m.controls.skip, run(() => acts.skip())),
-    btn('Regenerate', 'refresh', m.controls.regenerate, run(() => acts.regenerate())));
+    btn('Regenerate', 'refresh', m.controls.regenerate, run(() => acts.regenerate(), j => { const w = madeWords(j); if (w) toast(w, { tone: 'bad' }); })));
   const row2 = h('div', { class: 'rpp-btns' },
     btn('Preview what the client sees', 'external', m.controls.preview, () => openLink(true), 'ghost'),
     btn('Copy client link', 'link', m.controls.link, () => openLink(false), 'ghost'));

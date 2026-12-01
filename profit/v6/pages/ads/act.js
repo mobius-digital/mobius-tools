@@ -234,7 +234,8 @@ export async function sayYes(call, onDone) {
     if (r.warn) toast(r.warn, { tone: 'bad', ms: 8000 });
     doneToast(r.summary, r.writes.length ? () => undoWrites(c.act_id, r.writes, async ok => {
       if (!ok) return;
-      await M.clearDecision(send, c);
+      const cl = await M.clearDecision(send, c);
+      if (cl.error) { toast(cl.error, { tone: 'bad', ms: 8000 }); return; }
       onDone && onDone({ decision: null });
     }) : null);
     onDone && onDone({ decision: 'yes', write_id: r.writeId, writes: r.writes, summary: r.summary, by: me() });
@@ -277,7 +278,7 @@ export function sayNo(call, onDone) {
     const r = await M.sayNoWrites(send, c, why);
     if (r.error) { err.textContent = r.error; err.hidden = false; go.disabled = false; go.textContent = 'Say no'; return; }
     sh.close();
-    toast(r.answer ? 'Saved. ' + r.answer : 'Saved as no.', { ms: r.answer ? 9000 : 3000 });
+    toast((r.answer ? 'Saved. ' + r.answer : 'Saved as no.') + (r.warn ? ' ' + r.warn : ''), { tone: r.warn ? 'bad' : undefined, ms: r.answer || r.warn ? 9000 : 3000 });
     onDone && onDone({ decision: 'no', note: why, by: me() });
   });
   return sh;

@@ -1315,6 +1315,25 @@ export async function followBuyerCaps(env, d, brand, campaignId, budget, ctx) {
   }
   return out;
 }
+/* WRITES-13: a Yes is recorded under its first write (write_id). A Yes can make two writes on the same object (the
+   minimum off, then the pause, seconds apart). The Yes comes off only once every write of it is undone: the recorded
+   write plus any write on the same object and brand made within 2 minutes after it. Undoing one of the two keeps it. */
+const YES_PAIR_MS = 2 * 60e3;
+async function clearYesAfterUndo(env, w) {
+  const all = ((await env.DB.prepare(`SELECT id, at, undone FROM p_meta_write WHERE brand = ?1 AND object = ?2 AND action != 'meta_undo'`).bind(w.brand, w.object).all()).results) || [];
+  const ids = all.map(x => x.id);
+  if (!ids.length) return;
+  const ph = ids.map((_, i) => `?${i + 1}`).join(',');
+  const yes = ((await env.DB.prepare(`SELECT brand, object, action, day, write_id FROM p_buyer_decision WHERE decision = 'yes' AND write_id IN (${ph})`).bind(...ids).all()).results) || [];
+  for (const d of yes) {
+    const first = all.find(x => x.id === d.write_id);
+    if (!first) continue;
+    const t0 = Date.parse(first.at);
+    const mine = all.filter(x => x.id === first.id || (Date.parse(x.at) >= t0 && Date.parse(x.at) - t0 <= YES_PAIR_MS));
+    if (!mine.some(x => x.id === w.id)) continue;
+    if (mine.every(x => x.undone || x.id === w.id)) await env.DB.prepare(`DELETE FROM p_buyer_decision WHERE brand = ?1 AND object = ?2 AND action = ?3 AND day = ?4`).bind(d.brand, d.object, d.action, d.day).run();
+  }
+}
 /** Undo from the toast: the write must be this brand's and under 24 hours old (meta_undo's own checks).
  *  2026-12-01 (v6 writes audit WRITES-2): when the object was changed again since the write (a hand change in Ads
  *  Manager, another write), nothing is written and the answer is { error, need: 'changed' }; the page asks first and
@@ -1333,6 +1352,9 @@ export async function locusUndo(env, d, b, ctx) {
   if (r.error) return { error: r.error };
   /* WRITES-9: an undone launch archived the made ad; its p_launch row says so at once (not at the next status read), so
      the card stops counting it as live and the same file can be loaded into the same ad set again. */
+  /* WRITES-13: a Yes recorded with this write comes off on the server, so an Undo from Changes (or after a reload)
+     reopens the suggestion too, not only an Undo made in the tab that said Yes */
+  await clearYesAfterUndo(env, w).catch(() => {});
   const made = parse(w.after, {})?.created;
   if (made && !parse(w.before, null)) await env.DB.prepare(`UPDATE p_launch SET status = 'ARCHIVED', eff_status = 'ARCHIVED', checked_at = ?2 WHERE ad_id = ?1`).bind(String(made), new Date().toISOString()).run().catch(() => {});
   return { ok: true, note: r.note, object: w.object, level: w.level, before: parse(w.before, null), after: parse(w.after, null) };
