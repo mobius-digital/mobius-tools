@@ -43,9 +43,29 @@ await ok('no ' + FETCH + ' outside data.js, engine.js and write.js', () => {
   const bad = code.filter(f => !['data.js', 'engine.js', 'write.js'].includes(rel(f)) && fs.readFileSync(f, 'utf8').includes(FETCH));
   assert.deepEqual(bad.map(rel), []);
 });
-await ok('no method: anywhere in v6 but write.js', () => {
-  const bad = others.filter(f => rel(f) !== 'write.js' && METHOD.test(fs.readFileSync(f, 'utf8')));
+/* the checks above by spelling alone can be walked around (fetch (u), const f = fetch, window['fetch'], a quoted
+   'method' key, a form method="post"): the word itself, with comments taken out, outside the three network files */
+const noComments = s => s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:'"\w])\/\/[^\n]*/g, '$1').replace(/<!--[\s\S]*?-->/g, '');
+const NET_FILES = ['data.js', 'engine.js', 'write.js'];
+const APP_CODE = others.filter(f => !rel(f).startsWith('tests/'));
+await ok('the word fetch in no app code outside data.js, engine.js and write.js', () => {
+  const W = new RegExp('\\b' + 'fet' + 'ch' + '\\b');
+  /* the browser's own error text "Failed to fetch" is read as words (pages/home/homedata.js), not a call */
+  const bad = APP_CODE.filter(f => !NET_FILES.includes(rel(f)) && W.test(noComments(fs.readFileSync(f, 'utf8')).replace(/failed to fetch/gi, '')));
   assert.deepEqual(bad.map(rel), []);
+});
+await ok('no method key or attribute in app code but write.js (quoted, bracketed or in html)', () => {
+  const M = new RegExp('[\'"]?\\b' + 'meth' + 'od' + '\\b[\'"]?\\s*[:=\\]]', 'i');
+  /* tests build a method option on purpose (to prove read() refuses it): they keep the plain check only */
+  const bad = others.filter(f => rel(f) !== 'write.js' && (METHOD.test(fs.readFileSync(f, 'utf8')) || (APP_CODE.includes(f) && M.test(noComments(fs.readFileSync(f, 'utf8'))))));
+  assert.deepEqual(bad.map(rel), []);
+});
+await ok('the tighter checks catch the walk-arounds', () => {
+  const W = new RegExp('\\b' + 'fet' + 'ch' + '\\b'), M = new RegExp('[\'"]?\\b' + 'meth' + 'od' + '\\b[\'"]?\\s*[:=\\]]', 'i');
+  const f = 'fet' + 'ch', m = 'meth' + 'od';
+  for (const s of [f + ' (u)', 'const g = ' + f + '; g(u)', "window['" + f + "'](u)"]) assert.ok(W.test(noComments(s)), s);
+  for (const s of ["{ '" + m + "': 'POST' }", '{ ["' + m + '"]: "PUT" }', '<form ' + m + '="post">', m + ': x']) assert.ok(M.test(noComments(s)), s);
+  assert.ok(!W.test(noComments('/* we ' + f + ' nothing */ const a = 1; // ' + f)), 'comments are left out');
 });
 
 /* The frozen list of writes. A new write is a reviewed change to this copy. */
