@@ -132,7 +132,9 @@ p_plan          the plan and goals per account per month
 p_cohorts       customer cohorts per account
 p_sku_costs, p_cost_health   product costs and whether contribution margin can be trusted
 tw_ad_attr      Triple Whale attribution per ad per day: date, ad_id, model
-                ('lastPlatformClick' is the house model), revenue, orders,
+                ('lastPlatformClick' is the house model; names starting lc:
+                are Locus's own tracking, written beside Triple Whale's, so
+                ALWAYS filter one exact model), revenue, orders,
                 platform. Brand id. Join ads on ad_id only (ads is on the Meta
                 id) for the name.
 tw_orders       Triple Whale orders with journeys, 400 days: order_id,

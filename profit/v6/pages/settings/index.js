@@ -22,7 +22,7 @@ import { setWriter } from '../../write.js';
 import { DEFAULT_TZ } from '../../window.js';
 import { APP_NAME } from '../../config.js';
 import { SECTIONS, sectionOf, GOAL_METRICS, NAMES, PLATFORM_KEYS, goalSheet, goalChanges, changeLines, badChanges, valueText, isSet, handsOffState, costSources, lineText, HOW, howOf,
-  amountOk, errText, goneError, connectionRows, STORE_MODES, storeView, ATTR_MODES, attrView, perms, MAX_LINES } from './model.js';
+  amountOk, errText, goneError, connectionRows, STORE_MODES, storeView, ATTR_MODES, attrView, attrVisible, perms, MAX_LINES } from './model.js';
 import { brandsRead, accountsRead, rulesRead, expensesRead, connectionsRead, storeRead, attrRead, saveGoals, saveHandsOff, saveExpenses, saveStore, saveAttr } from './reads.js';
 import { sampleWrite } from './sample.js';
 import { CSS } from './styles.js';
@@ -292,7 +292,7 @@ async function storeSection(S) {
     h('div', { class: 'st6-rows' },
       row('Mode', (STORE_MODES.find(m => m.id === v.mode) || {}).hint, control),
       row('Reading now', 'What the last 30 days were read from.', h('b', null, v.label || 'Not read yet'))),
-    P.owner ? fail : h('p', { class: 'st6-ro' }, ic('lock'), 'Only the owner changes the store source.')), await attrBlock(S));
+    P.owner ? fail : h('p', { class: 'st6-ro' }, ic('lock'), 'Only the owner changes the store source.')), attrVisible(S.P) ? await attrBlock(S) : null);
 }
 
 /* The attribution source: where Sales, ROAS and CPA are credited from when a page names no model. */

@@ -8,10 +8,12 @@
  *
  * Models (all click based; a "paid" touch = channel 'paid' with a platform):
  *   lastPlatformClick  each platform's last paid click gets the whole order (platforms double count each other)
- *   fullFirstClick     the first touch of any channel wins; a row only when that touch is paid
- *   fullLastClick      the last touch of any channel wins; same rule
+ *   fullFirstClick     the first non-direct touch of any channel wins; a row only when that touch is paid
+ *   fullLastClick      the last non-direct touch of any channel wins; same rule
  *   linear             1/n across the paid touches
- *   linearAll          1/n across all touches; rows only for the paid ones
+ *   linearAll          1/n across all non-direct touches; rows only for the paid ones
+ * A direct visit (someone typing the address, a bookmark) is never a touch for the "any channel" models (review 1):
+ * Triple Whale's journeys hold no bare direct visits, so an ad click then a direct return keeps the ad's credit.
  * Orders (what syncTwAttribution does): revenue = p_shop_orders.total (tax and shipping in, as Triple Whale's per order
  * figure), dated by the order's store day (lc_order.day); web orders only, total > 0, not test. A touch counts when it is
  * at or before the order and inside the window (7 or 30 days before it; lifetime = every touch the join holds, which is
@@ -43,6 +45,7 @@ const BASE = `o AS (
        AND p.source_name = 'web' AND COALESCE(p.test, 0) = 0 AND p.total > 0),
   t AS (
     SELECT o.act_id, o.day, o.total, o.shop, o.order_id, x.seq, x.at_ms, x.platform,
+           CASE WHEN x.channel IS NOT NULL AND x.channel <> 'direct' THEN 1 ELSE 0 END AS counted,
            CASE WHEN x.channel = 'paid' AND x.platform IS NOT NULL THEN 1 ELSE 0 END AS paid,
            COALESCE(x.ad_id, 'cmp:' || x.campaign_id, 'plat:' || x.platform) AS ad_key
       FROM o JOIN lc_touch x ON x.shop = o.shop AND x.order_id = o.order_id
@@ -53,11 +56,11 @@ const CREDIT = {
   lastPlatformClick: `SELECT *, 1.0 AS w FROM (SELECT t.*, ROW_NUMBER() OVER (PARTITION BY shop, order_id, platform ORDER BY at_ms DESC, seq DESC) rn
       FROM t WHERE paid = 1) WHERE rn = 1`,
   fullFirstClick: `SELECT *, 1.0 AS w FROM (SELECT t.*, ROW_NUMBER() OVER (PARTITION BY shop, order_id ORDER BY at_ms ASC, seq ASC) rn
-      FROM t) WHERE rn = 1 AND paid = 1`,
+      FROM t WHERE counted = 1) WHERE rn = 1 AND paid = 1`,
   fullLastClick: `SELECT *, 1.0 AS w FROM (SELECT t.*, ROW_NUMBER() OVER (PARTITION BY shop, order_id ORDER BY at_ms DESC, seq DESC) rn
-      FROM t) WHERE rn = 1 AND paid = 1`,
+      FROM t WHERE counted = 1) WHERE rn = 1 AND paid = 1`,
   linear: `SELECT t.*, 1.0 / COUNT(*) OVER (PARTITION BY shop, order_id) AS w FROM t WHERE paid = 1`,
-  linearAll: `SELECT * FROM (SELECT t.*, 1.0 / COUNT(*) OVER (PARTITION BY shop, order_id) AS w FROM t) WHERE paid = 1`,
+  linearAll: `SELECT * FROM (SELECT t.*, 1.0 / COUNT(*) OVER (PARTITION BY shop, order_id) AS w FROM t WHERE counted = 1) WHERE paid = 1`,
 };
 
 /** The INSERT into tw_ad_attr for one model family. Binds ?1 to ?4 as BASE, ?5 the model name. */
@@ -68,10 +71,12 @@ export function sqlFor(model) {
   SELECT act_id, ad_key, day, ?5, MAX(platform), SUM(total * w), SUM(w) FROM c GROUP BY act_id, ad_key, day`;
 }
 
-/** The INSERT into tw_order_touch for one drill model. ?6 = the store's offset from UTC in ms, for click_date. */
+/** The INSERT into tw_order_touch for one drill model. ?6 = the store's offset from UTC in ms, for click_date.
+ *  OR REPLACE (review 3): the key has no date, so an order whose day moved across the edge of the range (a time zone
+ *  change) must replace its old row instead of failing the brand's whole batch. The Triple Whale sync does the same. */
 export function touchSqlFor(model) {
   if (!TOUCH_MODELS.includes(model)) throw new Error(`no order list for ${model}`);
-  return `INSERT INTO tw_order_touch (act_id, order_id, date, model, platform, ad_id, weight, click_date)
+  return `INSERT OR REPLACE INTO tw_order_touch (act_id, order_id, date, model, platform, ad_id, weight, click_date)
   WITH ${BASE}, c AS (${CREDIT[model]})
   SELECT act_id, order_id, day, ?5, MAX(platform), ad_key, SUM(w), date((MAX(at_ms) + ?6) / 1000, 'unixepoch')
     FROM c GROUP BY act_id, order_id, ad_key`;
@@ -116,17 +121,49 @@ export async function runModels(env, act, from, to, { tz = null, now = Date.now(
   return { act, from, to, statements: stmts.length };
 }
 
-/** The cron: every brand with joined orders in the range. 'recent' = last 3 days (every 15 minutes), 'daily' = 35. */
-export async function modelsTick(env, { mode = 'recent', now = Date.now() } = {}) {
-  const days = mode === 'daily' ? DAILY_DAYS : RECENT_DAYS;
-  const from = new Date(now - days * 864e5).toISOString().slice(0, 10);
-  const to = new Date(now + 864e5).toISOString().slice(0, 10);        // a zone ahead of UTC is already on tomorrow
-  const { results } = await env.DB.prepare(`SELECT l.act_id, MAX(s.tz) tz FROM lc_order l LEFT JOIN p_lc_shop s ON s.act_id = l.act_id
-     WHERE l.day >= ?1 AND l.act_id IS NOT NULL GROUP BY l.act_id ORDER BY l.act_id`).bind(from).all();
+const stampOf = ms => new Date(ms).toISOString().slice(0, 19).replace('T', ' ');
+const ph = (n, from = 1) => Array.from({ length: n }, (_, i) => `?${i + from}`).join(', ');
+
+/* The brands the join wrote in this run (joinTick's answer: one row per shop with orders > 0), each with the
+   earliest order day it rejoined since `since` (lc_order.joined_at, read through the (act_id, day) index). */
+async function joinedBrands(env, joined, since) {
+  const shops = [...new Set((joined || []).filter(r => r && r.shop && r.orders > 0).map(r => r.shop))];
+  if (!shops.length) return [];
+  const { results } = await env.DB.prepare(`SELECT COALESCE(l.act_id, p.act_id) act_id, MAX(l.tz) tz FROM p_shopify p
+     LEFT JOIN p_lc_shop l ON l.shop = p.shop WHERE p.shop IN (${ph(shops.length)}) GROUP BY COALESCE(l.act_id, p.act_id)`).bind(...shops).all();
   const out = [];
   for (const r of results || []) {
-    const lo = mode === 'daily' ? from : localDay(now - days * 864e5, r.tz);
-    try { out.push(await runModels(env, r.act_id, lo, to, { tz: r.tz, now })); } catch (e) {
+    if (!r.act_id) continue;
+    const lo = await env.DB.prepare(`SELECT MIN(day) d FROM lc_order WHERE act_id = ?1 AND joined_at >= ?2`).bind(r.act_id, since).first();
+    if (lo && lo.d) out.push({ act_id: r.act_id, tz: r.tz, lo: lo.d });
+  }
+  return out;
+}
+
+/** The cron, after the join (pass joinTick's answer as `joined`).
+ *  'recent' (every 15 minutes, review 4): only the brands this join run wrote, from the earliest order day it rejoined.
+ *  'daily': every brand with orders in the last 35 days, from 35 days back, or further back when the daily join
+ *  rejoined an older order (review 5).
+ *  With no `joined` given, 'recent' falls back to every brand over the last 3 days. */
+export async function modelsTick(env, { mode = 'recent', now = Date.now(), joined = null } = {}) {
+  const daily = mode === 'daily';
+  const floor = new Date(now - (daily ? DAILY_DAYS : RECENT_DAYS) * 864e5).toISOString().slice(0, 10);
+  const to = new Date(now + 864e5).toISOString().slice(0, 10);        // a zone ahead of UTC is already on tomorrow
+  const since = stampOf(now - (daily ? 25 * 3600e3 : 60 * 60e3));
+  const late = joined ? await joinedBrands(env, joined, since) : [];
+  let list;
+  if (!daily && joined) list = late.map(r => ({ act_id: r.act_id, tz: r.tz, from: r.lo }));
+  else {
+    const { results } = await env.DB.prepare(`SELECT l.act_id, MAX(s.tz) tz FROM lc_order l LEFT JOIN p_lc_shop s ON s.act_id = l.act_id
+       WHERE l.day >= ?1 AND l.act_id IS NOT NULL GROUP BY l.act_id ORDER BY l.act_id`).bind(floor).all();
+    const lateOf = Object.fromEntries(late.map(r => [r.act_id, r.lo]));
+    list = (results || []).map(r => ({ act_id: r.act_id, tz: r.tz,
+      from: daily ? (lateOf[r.act_id] && lateOf[r.act_id] < floor ? lateOf[r.act_id] : floor) : localDay(now - RECENT_DAYS * 864e5, r.tz) }));
+    for (const r of late) if (!list.some(x => x.act_id === r.act_id)) list.push({ act_id: r.act_id, tz: r.tz, from: r.lo });
+  }
+  const out = [];
+  for (const r of list) {
+    try { out.push(await runModels(env, r.act_id, r.from, to, { tz: r.tz, now })); } catch (e) {
       console.error('models', r.act_id, e?.message || e);
       out.push({ act: r.act_id, error: String(e?.message || e) });
     }

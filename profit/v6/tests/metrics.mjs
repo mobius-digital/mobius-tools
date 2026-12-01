@@ -179,6 +179,13 @@ await ok('our own models (own tracking PR 4): offered only with lc_from, they mo
   const tw = await M.platformSpend(nl(), 'meta', W());
   assert.equal(sp.value, tw.value, 'spend is the same under every model');
   assert.ok(r && 'value' in r);
+  /* review 2: credited sales under our own model are sourced to the app, never to the platform's own count */
+  const cs = await M.creditedSales(nl(), 'meta', W(), { model: 'lc_last' });
+  assert.equal(cs.source.id, 'app'); assert.ok(!/own count/.test(cs.source.name + ' ' + (cs.source.note || '')));
+  assert.equal((await M.creditedSales(nl(), 'meta', W(), { model: 'platform' })).source.id, 'meta');
+  assert.equal((await M.creditedSales(nl(), 'meta', W(), { model: 'tw_pixel' })).source.id, 'triple_whale');
+  assert.equal(S.pixelModel(S.modelOf('lc_first')), true); assert.equal(S.pixelModel(S.modelOf('platform')), false);
+  assert.equal(S.creditSource(S.modelOf('lc_last'), 'meta', 'Meta').id, 'app');
 });
 
 done('metrics');

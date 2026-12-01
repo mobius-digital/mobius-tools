@@ -406,7 +406,10 @@ What the kernel really does, where sections 1 to 9 were open or wrong.
 13. A teammate with a brand list is also checked on a brand named in the path (`brand: 'path'`). The old guard
     did not check that case. This is stricter, never wider.
 14. A group imports only: its own files, `../platform/errors.js`, `text.js`, `time.js`, `log.js`, `settings.js`,
-    `brands.js`, `../numbers/defs.js`, and the test kit in tests. The build checks this.
+    `brands.js`, `attrsource.js`, `../numbers/defs.js`, and the test kit in tests. The build checks this.
+    `platform/attrsource.js` is a kernel file added by own tracking PR 4 (2026-12-01): the pure attribution source
+    mapper (Triple Whale or Locus lc: models, labels, the brand setting key). No database, no env. The ads and store
+    groups import it; profit/worker/test-attrsource.mjs checks it gives the same answers as profit/worker/src/attrsource.js.
 15. The definitions of the numbers live in `numbers/catalog.js`, reached through `numbers/defs.js`
     (`DEFINITIONS`, `definitionOf(id)`) and served by `GET /v1/metrics/definitions`. `metrics/definitions.js` is a
     kernel file that passes them on. The metrics group does not edit it.

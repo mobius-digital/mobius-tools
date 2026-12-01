@@ -11,7 +11,7 @@ import { wholeColumn, columnText } from '../../kit/number.js';
 import { block, dataTable, breakdownPicker, setQuery, crossNow, onQuery, openFromAddress, notConnected, shareButton, empty } from '../../kit.js';
 import { platformSpend, creditedSales, roas, cpa, adsTable, ads, changes, foldChanges, foldSame } from '../../metrics.js';
 import { callsFor } from '../../calls.js';
-import { modelLabel, modelOf, withModel } from '../../sources.js';
+import { modelLabel, modelOf, withModel, pixelModel } from '../../sources.js';
 import { fmtValue, relativeTime, NONE } from '../../fmt.js';
 import { windowFor, compareWindow, addDays } from '../../window.js';
 import { dailyChart, fitChart, tapToRead } from './chart.js';
@@ -208,9 +208,9 @@ export function renderMeta(el, ctx, d) {
     { label: 'Account, payment and limit', value: 'not read yet', tone: 'unread' },
     { label: 'Rejected ads', value: 'not connected yet', tone: 'unread' },
     ...(failed ? [{ label: 'Campaign list', value: 'did not load', tone: 'bad', icon: 'alert' }] : []),
-    ...(() => { const tw = model.tw ? trackingWords(tree.total) : null;
+    ...(() => { const tw = pixelModel(model) ? trackingWords(tree.total) : null;
       return tw ? [{ label: tw.label, value: tw.value }, { label: 'Conversions API share, dedup and match quality', value: 'not connected yet', tone: 'unread' }]
-        : [{ label: 'Meta vs pixel', value: model.tw ? 'no orders to compare yet' : 'Meta’s own count in use', tone: 'unread' }]; })(),
+        : [{ label: 'Meta vs pixel', value: pixelModel(model) ? 'no orders to compare yet' : 'Meta’s own count in use', tone: 'unread' }]; })(),
     ...(win.partial ? [{ label: 'Pace today', value: 'not read yet', tone: 'unread' }] : []),
     ...(brand.handsOff ? [{ label: 'Hands off', value: 'read only', tone: 'bad', icon: 'lock' }] : []),
     ...([spend, sales].filter(m => m.state === 'error').map(m => ({ label: m.source ? m.source.name + ' did not answer' : 'A read failed', value: null, tip: shortNote(m.stateNote).replace(/^./, c => c.toUpperCase()), tone: 'bad', icon: 'alert' }))),
@@ -258,7 +258,7 @@ export function renderMeta(el, ctx, d) {
   const goalLabel = goal == null ? null : 'Goal ' + numText(goal, 'ratio');
   const hoursOk = !!(win.days === 1 && d.hours && d.hours.state === 'ok' && d.hours.cum.length);
   const dayHrs = win.days === 1 && !hoursOk;
-  const chartSource = hoursOk ? 'Meta' : dayHrs ? 'Store, Meta' : model.tw ? 'Meta, pixel' : 'Meta';
+  const chartSource = hoursOk ? 'Meta' : dayHrs ? 'Store, Meta' : pixelModel(model) ? 'Meta, pixel' : 'Meta';
   const chartBox = h('div', { class: 'ads-chart' });
   const chartActs = h('span', { class: 'ads-gt' });
   let metaEl = null, chartRange = win.dates + ', ' + mName;
@@ -321,12 +321,12 @@ export function renderMeta(el, ctx, d) {
 
   /* 4. tree */
   const st = pageNow();
-  let preset = presetById(!model.tw && st.preset === 'truth' ? 'performance' : st.preset || 'performance');
+  let preset = presetById(!pixelModel(model) && st.preset === 'truth' ? 'performance' : st.preset || 'performance');
   let status = st.status, q = st.q;
   const groupOf = () => { const by = crossNow({ by: 'campaign' }).by; return by === 'ad' ? 'ad' : by === 'adset' ? 'adset' : 'campaign'; };
   const allRows = [...baseRows, ...baseRows.flatMap(c => c.children || []), ...flattenAds(baseRows), ...(total ? [total] : [])];
   const whole = Object.fromEntries(['budget', 'spend', 'revenue', 'platformRevenue', 'firstClick', 'lastClick', 'cpa', 'cpm', 'cpc', 'cpl'].map(k => [k, wholeColumn(allRows.map(r => (k === 'cpa' ? r.cpaShown : r[k])), 'money')]));
-  const cols = columns({ resultsSource: resultsSrc, model: d.model, pixel: !!model.tw, whole }, cur, goal, goalCost, callMap, tableCmp ? cmpShort : null, openRow);
+  const cols = columns({ resultsSource: resultsSrc, model: d.model, pixel: pixelModel(model), whole }, cur, goal, goalCost, callMap, tableCmp ? cmpShort : null, openRow);
   const colsFor = p => (isPhone() ? phoneOrder(p.columns) : p.columns);
   /* one walk for the rows and the tab counts: the count on a tab is the number of rows under it */
   const rowsNow = () => {
@@ -344,7 +344,7 @@ export function renderMeta(el, ctx, d) {
     openAdPanel({ ad, adset: s, campaign: c, siblings: s ? s.children : [], goal, goalCost, brand, win, model: d.model, onOpen: openAd });
   };
   /* a brand with no Triple Whale has no pixel to compare: the Meta vs pixel set is not offered */
-  const PRESETS_HERE = META_PRESETS.filter(p => model.tw || p.id !== 'truth');
+  const PRESETS_HERE = META_PRESETS.filter(p => pixelModel(model) || p.id !== 'truth');
   const table = dataTable({
     id: 'ads.meta.tree', label: 'Meta campaigns, ad sets and ads', columns: cols, rows: failed ? [] : rowsNow(), total: failed ? null : total, currency: cur, compare: !!tableCmp,
     wrapNames: true, zeroFlag: { test: r => zeroResult(r, 'purchases'), label: 'No sales' },
@@ -417,7 +417,7 @@ export function renderMeta(el, ctx, d) {
   };
   if (sgChip) { sgChip.addEventListener('click', () => openSuggest(ctx)); drawSg(); }
   const treeBlock = block({ title: 'Campaigns', range: [win.dates, mName, goalLine].filter(Boolean).join(', '), brand: brand.name, flush: true, cls: 'ads-tree',
-    actions: [sgChip, srcChip(model.tw ? 'Meta, pixel' : 'Meta')].filter(Boolean) }, presetTabs, pdesc, table.el, foot);
+    actions: [sgChip, srcChip(pixelModel(model) ? 'Meta, pixel' : 'Meta')].filter(Boolean) }, presetTabs, pdesc, table.el, foot);
   treeEl.set = g => { treeBlock.dataset.rows = g; };
   treeEl.set(groupOf());
 

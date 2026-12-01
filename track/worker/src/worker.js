@@ -29,12 +29,12 @@ export const DAILY_CRON = '15 11 * * *';
 export async function runCron(env, cron, nowMs = Date.now()) {
   if (cron === DAILY_CRON) {
     const out = { join: await joinTick(env, { mode: 'daily', now: nowMs }) };
-    out.models = await modelsTick(env, { mode: 'daily', now: nowMs });
+    out.models = await modelsTick(env, { mode: 'daily', now: nowMs, joined: out.join });
     return out;
   }
   const out = await cronTick(env, new Date(nowMs));
   try { out.join = await joinTick(env, { mode: 'recent', now: nowMs }); } catch (e) { console.error('join', e?.message || e); }
-  try { out.models = await modelsTick(env, { mode: 'recent', now: nowMs }); } catch (e) { console.error('models', e?.message || e); }
+  try { out.models = await modelsTick(env, { mode: 'recent', now: nowMs, joined: out.join || [] }); } catch (e) { console.error('models', e?.message || e); }
   return out;
 }
 

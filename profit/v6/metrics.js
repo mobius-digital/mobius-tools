@@ -12,7 +12,7 @@
 import { load, brandObj, enc, num, okNum } from './reads.js';
 import { isSample, setReader } from './data.js';
 import { CATALOG } from './defs.js';
-import { src, SOURCES, attribution, modelOf, modelLabel } from './sources.js';
+import { src, SOURCES, attribution, modelOf, modelLabel, creditSource } from './sources.js';
 import { windowFor, compareWindow, choice, addDays, localDate, DEFAULT_TZ } from './window.js';
 import { goalFor, breakEvenFor } from './goals.js';
 import { relativeTime } from './fmt.js';
@@ -565,7 +565,7 @@ export async function creditedSales(brand, platform, win, opts = {}) {
   const key = platform + '_sales';
   const b = full(brand); win = winOf(b, win);
   const m = modelFor(opts);
-  const source = m.tw ? src('triple_whale', m.label) : src(platform, `${PNAME[platform]}’s own count`);
+  const source = creditSource(m, platform, PNAME[platform]);
   if (b === 'all') {
     if (m.id !== 'tw_pixel') return mk(key, b, win, { value: null, source, state: 'pending', stateNote: 'This model is read per brand only', attribution: m.id });
     const s = await overviewSum(key, win, opts, (w, a) => ({ value: num(((a.channels || []).find(c => c.id === platform) || {}).revenue) }));
@@ -596,7 +596,7 @@ async function platformRatio(kind, brand, platform, win, opts = {}) {
   const key = platform + '_' + kind;
   const b = full(brand); win = winOf(b, win);
   const m = modelFor(opts);
-  const credit = m.tw ? src('triple_whale', m.label) : src(platform, `${PNAME[platform]}’s own count`);
+  const credit = creditSource(m, platform, PNAME[platform]);
   const source = src('app', `Credited by ${modelLabel(m.id, platform)}`);
   if (b === 'all') {
     if (m.id !== 'tw_pixel') return mk(key, b, win, { value: null, source, state: 'pending', stateNote: 'This model is read per brand only', attribution: m.id });
@@ -737,7 +737,7 @@ export async function adsTable(brand, platform, win, opts = {}) {
     return r;
   }) : [];
   return { campaigns, asOf: paid.asOf ? new Date(paid.asOf).toISOString() : null, source: src(platform), attribution: m.id,
-    resultsSource: m.tw ? src('triple_whale', m.label) : src(platform, `${PNAME[platform]}’s own count`),
+    resultsSource: creditSource(m, platform, PNAME[platform]),
     total: row && row.cur ? shape({ ...row.cur, id: 'total', name: 'Total', prev: row.prev }, 'total') : null,
     state: row ? 'ok' : paid.error ? 'error' : 'pending', stateNote: paid.error ? String(paid.error.message || paid.error) : null };
 }

@@ -30,7 +30,7 @@ import { metaOf } from './brandids.js';
 import { rulesFor, goalOf, LEAD_CPL } from './brand.js';
 import { storeSwitchMany, markSource, sourceOf, storeTag, SHOP_METRICS } from './storesource.js';
 import { memo } from './memo.js';
-import { ALL_MODELS, isLocusModel, attrLabel, touchModel, sideModels, attrModeOf, modelFor } from './attrsource.js';
+import { ALL_MODELS, isLocusModel, attrLabel, touchModel, sideModels, attrModeOf, modelFor, oneBrandAsked } from './attrsource.js';
 /* Speed (2026-10-26): the buyer's list is built once for a page that asks for /api/hub/kept and /api/hub/today at the
    same moment (in-flight calls share, then 20 seconds), and the Agency view's command answer is kept 3 minutes. Keys
    are the exact brand list asked for, and a write clears both (memo.js). The answers are unchanged. */
@@ -54,9 +54,9 @@ export async function handleHub(ctx) {
   if (!path.startsWith('/api/hub/')) return null;
   await checkoutCols(env);
   const asked = url.searchParams.get('model');
-  const actAsked = url.searchParams.get('act') || 'all';
+  const actAsked = url.searchParams.get('act');
   /* The brand setting is read only when it can matter: no model named, or the platform model (its Google and TikTok credit). */
-  ctx.attrMode = actAsked === 'all' || (MODELS.has(asked) && asked !== 'platform') ? 'tw' : await attrModeOf(env, actAsked);
+  ctx.attrMode = !oneBrandAsked(actAsked) || (MODELS.has(asked) && asked !== 'platform') ? 'tw' : await attrModeOf(env, actAsked);
   const model = MODELS.has(asked) ? asked : modelFor(ctx.attrMode, 'lastPlatformClick');
   const cmp = ['prev', 'yoy', 'none'].includes(url.searchParams.get('cmp')) ? url.searchParams.get('cmp') : 'prev';
   const act = url.searchParams.get('act') || 'all';

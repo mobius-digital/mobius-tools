@@ -60,6 +60,15 @@ test('hub/paid: a locus brand reads lc:lastPlatformClick with no model named; a 
   assert.equal(asked.json.brands[0].cur.revenue, 150);
 });
 
+test('review 7: keyed on act like the old hub: a one-brand teammate with no act (or act=all) stays on Triple Whale', async () => {
+  for (const q of ['', '&act=all']) {
+    const r = await get(env({ mode: 'locus' }), `/pw/api/hub/paid?platform=meta&${WINDOW}${q}`, 'limited');
+    assert.equal(r.status, 200); assert.equal(r.json.model, 'lastPlatformClick', q || 'no act');
+  }
+  const named = await get(env({ mode: 'locus' }), META, 'limited');
+  assert.equal(named.json.model, 'lc:lastPlatformClick');
+});
+
 test('hub/paid for every brand stays on Triple Whale; hub/creative follows the brand', async () => {
   const all = await get(env({ mode: 'locus' }), `/pw/api/hub/paid?platform=meta&${WINDOW}`);
   assert.equal(all.json.model, 'lastPlatformClick');
@@ -76,7 +85,7 @@ test('GET /pw/api/attr-source: the mode, the first Locus day, 14 days of coverag
   const r = await get(env({ mode: 'locus', sql: LC_ORDER, more: { lc_order: lc } }), `/pw/api/attr-source?act=${NORTH}`);
   assert.equal(r.status, 200); assert.equal(r.engine, 'new');
   assert.equal(r.json.mode, 'locus'); assert.deepEqual(r.json.modes, ['tw', 'locus']);
-  assert.equal(r.json.lc_from, '2026-01-05'); assert.equal(r.json.gate, false);
+  assert.equal(r.json.lc_from, day); assert.equal(r.json.gate, false);
   assert.deepEqual([r.json.coverage_14d.orders, r.json.coverage_14d.touched, r.json.coverage_14d.paid, r.json.coverage_14d.share], [2, 1, 1, 0.5]);
   const bare = await get(env(), `/pw/api/attr-source?act=${NORTH}`);   // no lc_order table yet: none, not an error
   assert.equal(bare.status, 200); assert.equal(bare.json.mode, 'tw'); assert.equal(bare.json.coverage_14d.orders, 0);

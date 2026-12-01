@@ -3100,7 +3100,8 @@ export default {
           const b = await request.json().catch(() => ({}));
           const acct = (await accountsFor(false)).find(a => a.act_id === b.act);
           if (!acct) return json({ error: 'unknown account' }, 404);
-          const [status, out] = await attrSourceWrite(env, acct, b, { owner: true });
+          const who = (await sessionEmail(env, request).catch(() => null)) || 'The owner (machine token)';
+          const [status, out] = await attrSourceWrite(env, acct, b, { owner: true, who });
           return json(out, status);
         }
         return json({ error: 'GET or PUT' }, 405);
