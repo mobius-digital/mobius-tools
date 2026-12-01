@@ -56,6 +56,8 @@ export function goalState(ad, goals) {
   if (ok(goals.floor) && spend < goals.floor) return 'early';
   if (ok(goals.roas) && ok(ad.roas) && +ad.roas >= goals.roas) return 'meeting';
   if (goals.measure === 'cpa' && ok(goals.cpa) && ok(ad.cpa) && +ad.cpa <= goals.cpa) return 'meeting';
+  /* no spend floor: an ad with no sale yet cannot be told from one that has not spent enough */
+  if (!ok(goals.floor) && !(ok(ad.purchases) && +ad.purchases > 0)) return 'early';
   return 'under';
 }
 
@@ -167,6 +169,20 @@ export function fadingSummary(rows, ads, goals) {
     out.note = !list.length ? 'No ad old enough to check' : list.some(r => r.failed) ? 'Could not read the days' : 'Too few days to check';
   }
   return out;
+}
+
+/** Last run's fading rows on this run's ad objects (by id), so they stay on screen until the new reads land. */
+export function rebindFadeRows(rows, ads) {
+  if (!Array.isArray(rows)) return null;
+  const by = new Map((ads || []).map(a => [String(a.id), a]));
+  return rows.filter(r => r && r.ad && by.has(String(r.ad.id))).map(r => ({ ...r, ad: by.get(String(r.ad.id)) }));
+}
+/** Put known thumbnails on ads that have none; keeps the map for the next redraw. -> how many were set */
+export function applyThumbs(ads, map) {
+  let n = 0;
+  if (!map) return n;
+  for (const a of ads || []) { const t = map.get(String(a.id)); if (t && !a.thumb) { a.thumb = t; n++; } }
+  return n;
 }
 
 /** Run fn over items, n at a time. alive(): false stops starting new items (a newer run took over). -> results. */

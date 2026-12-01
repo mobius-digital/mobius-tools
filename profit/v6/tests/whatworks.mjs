@@ -10,7 +10,7 @@ import { fileURLToPath } from 'node:url';
 import { useFixtures, ok, done, NL, calls } from './_fixtures.mjs';
 import { resetCache, setReader } from '../data.js';
 import { session } from '../session.js';
-import { goalState, goalsOf, stateSplit, wholePercents, tileModel, fadeRead, fadeState, fadingPick, fadingSummary, groupRows, sourceLine, modelFor, runLimited, sortAds, filterAds, crossesAt, tireColumns, firstRows, cardGoal, countText, meetingText, freshNow, DASH } from '../pages/creative/ww/model.js';
+import { goalState, goalsOf, stateSplit, wholePercents, tileModel, fadeRead, fadeState, fadingPick, fadingSummary, groupRows, sourceLine, modelFor, runLimited, sortAds, filterAds, crossesAt, tireColumns, firstRows, cardGoal, applyThumbs, rebindFadeRows, countText, meetingText, freshNow, DASH } from '../pages/creative/ww/model.js';
 import { creativeFor, goalsFor, fadingFor, creativePath, thumbsFor } from '../pages/creative/ww/reads.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -109,6 +109,31 @@ await ok('goals: judged by the brand goal_metric; ROAS at goal is never under; a
   assert.deepEqual([t.noGoal, t.notLoaded], [true, true]);
   const page = fs.readFileSync(path.join(ROOT, 'pages', 'creative', 'what-works.js'), 'utf8');
   assert.match(page, /'Goal not loaded\. ', retry/);
+});
+await ok('second review: zero-sale ads with no spend floor are Too early; redraws keep thumbnails and the last fading rows', () => {
+  const r = { value: 2.2, name: 'Meta goal 2.20x' }, noCost = { value: null, name: 'No goal set' };
+  const noFloor = goalsOf(noCost, r, { metric: 'roas' });
+  assert.equal(goalState({ spend: 900, age: 20, purchases: 0, roas: 0 }, noFloor), 'early', 'no floor: no sale yet is too early');
+  assert.equal(goalState({ spend: 900, age: 20, purchases: 3, roas: 1.1 }, noFloor), 'under', 'with sales it can be judged');
+  assert.equal(goalState({ spend: 900, age: 20, purchases: 0, roas: 0 }, goalsOf(noCost, r, { metric: 'roas', aov: 88 })), 'under', 'with a floor, spent past it and no sale is under');
+  /* thumbnails kept in a map and put back on the next draw's ad objects */
+  const m = new Map([['a', 'https://img.example.com/a.jpg']]);
+  const next = [{ id: 'a' }, { id: 'b', thumb: 'https://img.example.com/b.jpg' }];
+  assert.equal(applyThumbs(next, m), 1);
+  assert.equal(next[0].thumb, 'https://img.example.com/a.jpg');
+  assert.equal(applyThumbs(next, m), 0, 'an ad with a thumb is left alone');
+  /* last fading rows bound to the new ad objects; an ad no longer in the read drops out */
+  const rows = [{ ad: { id: 'a', spend: 1 }, state: 'fading' }, { ad: { id: 'gone' }, state: 'close' }];
+  const bound = rebindFadeRows(rows, next);
+  assert.equal(bound.length, 1);
+  assert.equal(bound[0].ad, next[0]);
+  assert.equal(rebindFadeRows(null, next), null);
+  const src = fs.readFileSync(path.join(ROOT, 'pages', 'creative', 'what-works.js'), 'utf8');
+  assert.match(src, /fillThumbs\(shown\);\s*\}/, 'the wall reads thumbnails for whatever it shows');
+  assert.match(src, /if \(playing\(\)\) \{ setTimeout\(paint/, 'a late thumbnail never redraws under a playing video');
+  assert.match(src, /WAIT = setInterval\([\s\S]*?!panelOpen\(\) && !playing\(\)\) \{ stopWait\(\); run\(/, 'a skipped lx:fresh redraws when the sheet closes');
+  assert.match(src, /KEEP = \{ key: keepKey, st, thumbs \}/);
+  assert.match(src, /if \(st\.fadeRows\) \{ drawFadeTile\(\); drawFading\(\); \}/, 'the last fading rows stay until the new ones land');
 });
 await ok('same rounding in the headline and key, 400+ at the cap, the weekly basis for new ads, lead ads out of a group filter', () => {
   const s = stateSplit([{ spend: 333, age: 10, cpa: 20 }, { spend: 333, age: 10, cpa: 90 }, { spend: 334, age: 1, cpa: 20 }], G);
@@ -263,7 +288,7 @@ await ok('the page has no load(); no write import, no innerHTML, no fetch in the
   assert.match(fs.readFileSync(path.join(ROOT, 'router.js'), 'utf8'), /'creative\/what-works'/);
   const src = fs.readFileSync(path.join(ROOT, 'pages', 'creative', 'what-works.js'), 'utf8');
   assert.match(src, /addEventListener\('lx:fresh', ON_FRESH\)/, 'a newer saved answer redraws the page');
-  assert.match(src, /ON_FRESH = \(\) => \{ if \(!ALIVE \|\| panelOpen\(\)/, 'never under an open sheet');
+  assert.match(src, /if \(!panelOpen\(\) && !playing\(\)\) \{ run\(el, ctx, false\); return; \}/, 'never under an open sheet');
   assert.match(src, /cleanup\(\) \{[\s\S]*?removeEventListener\('lx:fresh', ON_FRESH\)/, 'cleanup removes the listener');
 });
 

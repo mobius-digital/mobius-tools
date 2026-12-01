@@ -19,12 +19,14 @@ import { localDate } from '../../window.js';
 import { openAdPanel } from '../ads/detail.js';
 import { creativeFor, goalsFor, fadingFor, thumbsFor, aovOf } from './ww/reads.js';
 import { tileModel, goalState, STATES, STATE_LABEL, groupRows, groupOf, groupName, GROUPS, SORTS, sortAds, filterAds, firstRows,
-  fadingSummary, sourceLine, modelFor, tireColumns, crossesAt, weekColumns, hasGoal, cardGoal, goalWords, countText, meetingText, freshNow, DASH, FADE_MAX } from './ww/model.js';
+  fadingSummary, sourceLine, modelFor, tireColumns, crossesAt, weekColumns, hasGoal, cardGoal, goalWords, countText, meetingText, freshNow, rebindFadeRows, applyThumbs, DASH, FADE_MAX } from './ww/model.js';
 import { CSS } from './ww/styles.js';
 
 const VIEW = 'whatworks.view', SORT = 'whatworks.sort';
-let ALIVE = false, TICKET = 0, ON_FRESH = null, KEEP = null;
+let ALIVE = false, TICKET = 0, ON_FRESH = null, KEEP = null, WAIT = null;
 const phone = () => typeof innerWidth !== 'undefined' && innerWidth < 768;
+const playing = () => typeof document !== 'undefined' && !!document.querySelector('.ad-th.playing');
+const stopWait = () => { if (WAIT) { clearInterval(WAIT); WAIT = null; } };
 const pctText = v => (v == null ? DASH : pct(v));
 const THUMBS_FIRST = 60;
 
@@ -33,7 +35,7 @@ const page = {
   controls: ['range', 'compare', 'attribution'],
   render(el, ctx) { run(el, ctx, false); },
   cleanup() {
-    ALIVE = false; TICKET++; KEEP = null;
+    ALIVE = false; TICKET++; KEEP = null; stopWait();
     if (ON_FRESH) { try { window.removeEventListener('lx:fresh', ON_FRESH); } catch {} ON_FRESH = null; }
   },
 };
@@ -48,7 +50,13 @@ function run(el, ctx, fresh) {
   const alive = () => my === TICKET && ALIVE;
   /* a newer saved answer came in: draw again, but never under an open sheet or a playing video */
   if (ON_FRESH) window.removeEventListener('lx:fresh', ON_FRESH);
-  ON_FRESH = () => { if (!ALIVE || panelOpen() || document.querySelector('.ad-th.playing')) return; run(el, ctx, false); };
+  stopWait();
+  ON_FRESH = () => {
+    if (!ALIVE) return;
+    if (!panelOpen() && !playing()) { run(el, ctx, false); return; }
+    /* skipped under an open sheet or a playing video: remembered, and drawn when the sheet closes and the video stops */
+    if (!WAIT) WAIT = setInterval(() => { if (!ALIVE) { stopWait(); return; } if (!panelOpen() && !playing()) { stopWait(); run(el, ctx, false); } }, 500);
+  };
   window.addEventListener('lx:fresh', ON_FRESH);
   const root = h('div', { class: 'ww' }, skeleton('tile', 4), skeleton('row', 6));
   /* a redraw in place keeps the old page up until the new one is ready */
@@ -75,14 +83,19 @@ function draw(root, ctx, { data, goals, model, fresh, alive, refresh }) {
   const ads = data.ads.filter(a => a.spend != null && a.spend > 0);
   const tiles = tileModel({ state: data.state, ads: data.ads }, goals);
   const keepKey = [brand.id, win.from, win.to, model].join('|');
-  const kept = KEEP && KEEP.key === keepKey ? KEEP.st : null;
-  const st = kept ? { ...kept, states: new Set(kept.states), fading: null, fadeRows: null }
+  const same = KEEP && KEEP.key === keepKey;
+  const kept = same ? KEEP.st : null;
+  /* a redraw keeps the filters, the thumbnails already read and the last fading rows (until the new reads land) */
+  const thumbs = same && KEEP.thumbs ? KEEP.thumbs : new Map();
+  applyThumbs(ads, thumbs);
+  const lastFade = kept ? rebindFadeRows(kept.fadeRows, ads) : null;
+  const st = kept ? { ...kept, states: new Set(kept.states), fadeRows: lastFade, fading: lastFade ? new Set(lastFade.filter(r => r.state === 'fading').map(r => r.ad.id)) : null }
     : { states: new Set(), group: 'ad', key: null, sort: settingNow(SORT, 'spend'), view: settingNow(VIEW, 'wall'), all: false, fading: null, fadeRows: null };
-  KEEP = { key: keepKey, st };
+  KEEP = { key: keepKey, st, thumbs };
   const today = win.to || localDate(brand.tz);
   const line = sourceLine(model);
   const goalForCard = cardGoal(goals);
-  const asked = new Set();
+  const asked = new Set(thumbs.keys());
 
   const openAd = ad => {
     const siblings = ads.filter(a => a.adsetId && a.adsetId === ad.adsetId);
@@ -201,20 +214,25 @@ function draw(root, ctx, { data, goals, model, fresh, alive, refresh }) {
     swap(wallEl, h('div', { class: 'adgrid' }, shown.map(a => adCard(a, { onOpen: openAd, mode: 'data', goal: a.obj === 'leads' ? null : goalForCard, metrics: ['spend', 'roas', 'cpa'] }))));
     if (list.length > shown.length) {
       const b = h('button', { type: 'button', class: 'btn secondary sm' }, 'Show all ' + (tiles.capped && !st.key && !st.states.size ? '400+' : list.length) + ' ads');
-      b.addEventListener('click', () => { st.all = true; drawWall(); fillThumbs(list); });
+      b.addEventListener('click', () => { st.all = true; drawWall(); });
       swap(moreEl, b);
     } else swap(moreEl);
+    /* a chip, a sort or Show all can bring ads past the first 60 on screen: read their thumbnails too */
+    fillThumbs(shown);
   }
 
-  /* thumbnails: the creative read has none; ask the ad creative read for the ads on screen, then draw them in */
+  /* thumbnails: the creative read has none; ask the ad creative read for the ads on screen, then draw them in.
+     Never under a playing video: the redraw waits until it stops. */
   function fillThumbs(list) {
     const ids = list.filter(a => !a.thumb && !asked.has(a.id)).map(a => a.id);
     if (!ids.length) return;
     ids.forEach(id => asked.add(id));
     thumbsFor(ids).then(m => {
       if (!alive() || !m.size) return;
-      ads.forEach(a => { const t = m.get(String(a.id)); if (t && !a.thumb) a.thumb = t; });
-      drawWall(); drawFadeTile(); drawFading();
+      m.forEach((t, id) => thumbs.set(id, t));
+      if (!applyThumbs(ads, m)) return;
+      const paint = () => { if (!alive()) return; if (playing()) { setTimeout(paint, 1000); return; } drawWall(); drawFadeTile(); drawFading(); };
+      paint();
     });
   }
 
@@ -273,6 +291,8 @@ function draw(root, ctx, { data, goals, model, fresh, alive, refresh }) {
     tire, weeks);
   drawTiles(); drawTools(); drawGroups(); drawWall();
   fillThumbs(sortAds(ads, 'spend').slice(0, THUMBS_FIRST));
+  /* a redraw shows the last fading rows at once; the new reads replace them when they land */
+  if (st.fadeRows) { drawFadeTile(); drawFading(); }
 
   /* the fading check: after the page is up, 3 reads at a time; a Refresh reads the days fresh and this run's
      remaining reads stop when a newer run starts */
