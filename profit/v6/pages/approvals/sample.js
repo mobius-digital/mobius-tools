@@ -5,7 +5,8 @@
      Copper Kettle Pets  daily and weekly report (read approved); no client channel, so both post in the team channel
      Summit Sticks       daily held (numbers look incomplete), weekly report (read drafted, not approved)
    sampleWrite is the write door in sample mode (write.js setWriter): sent and skipped items leave the queue, edits
-   are kept, and a report with no approved read is refused as the server refuses it. */
+   are kept, a team post leaves the item waiting (as the worker does), and a report with no approved read is refused
+   as the server refuses it. */
 
 import { ApiError } from '../../data.js';
 import { localDate } from '../../window.js';
@@ -116,7 +117,8 @@ export async function sampleWrite(name, body = {}) {
   const report = () => w.reports.find(r => r.act_id === body.act && r.period === body.period && r.period_start === body.start && (r.status === 'draft' || r.status === 'error' || r.status === 'handled'));
   if (name === 'brief.send') {
     const b = brief(); if (!b) throw new ApiError('No draft for that day', 400);
-    b.status = body.to === 'team' ? 'handled' : 'sent'; b.posted_at = new Date().toISOString();
+    /* a team post leaves the draft waiting, as the worker does (postBriefToTeam stores a note, not a status) */
+    if (body.to !== 'team') { b.status = 'sent'; b.posted_at = new Date().toISOString(); }
     return { ok: true, sample: true, to: body.to || 'client' };
   }
   if (name === 'brief.skip') { const b = brief(); if (b) b.status = 'skipped'; return { ok: true, date: body.date, skipped: true, sample: true }; }
@@ -129,7 +131,7 @@ export async function sampleWrite(name, body = {}) {
   if (name === 'report.send') {
     const r = report(); if (!r) throw new ApiError('no draft report for that period', 400);
     if (r.read_status !== 'approved') throw new ApiError('Approve How we read it first.', 400);
-    r.status = body.to === 'team' ? 'handled' : 'sent'; r.sent_at = new Date().toISOString();
+    if (body.to !== 'team') { r.status = 'sent'; r.sent_at = new Date().toISOString(); }
     return { ok: true, sample: true };
   }
   if (name === 'report.skip') {

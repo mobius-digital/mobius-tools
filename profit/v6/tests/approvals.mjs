@@ -5,8 +5,8 @@
 import assert from 'node:assert/strict';
 import { ok, done, NL, CK, SS } from './_fixtures.mjs';
 import { setWriter } from '../write.js';
-import { approvalsModel, isWaiting, canOpen, canAct, sendItems, otherRows, readApproved, reportsHref, EMPTY_TEXT, canSkip } from '../pages/approvals/model.js';
-import { makeSend, sender, sendPlan, slackParts } from '../pages/approvals/send.js';
+import { approvalsModel, isWaiting, canOpen, canAct, sendItems, otherRows, readApproved, reportsHref, EMPTY_TEXT, canSkip, waitingByBrand, entries, statusOf, subOf } from '../pages/approvals/model.js';
+import { makeSend, sender, sendPlan, slackParts, pressOnce, editOnce, skipOnce } from '../pages/approvals/send.js';
 import { sampleAnswers, sampleWrite, resetSample } from '../pages/approvals/sample.js';
 
 /* v5's bell reads location and storage at import: plain stand-ins, so its pure waitingFrom runs in node */
@@ -31,6 +31,25 @@ await ok('the waiting rule is the bell\'s: draft or error, and the count equals 
   const s = m.summary;
   assert.equal(s.find(x => x.id === 'daily').value + s.find(x => x.id === 'reports').value, m.items.length);
   assert.equal(m.count, m.groups.reduce((t, g) => t + g.entries.length, 0));
+});
+await ok('one unit: a waiting row. The strip, the brand filter, the per brand count and the total agree', () => {
+  const a = { ...answers(), calls: { rows: [{ act_id: NL, platform: 'meta', kind: 'cut' }, { act_id: NL, platform: 'meta', kind: 'cut' }, { act_id: SS, platform: 'meta', kind: 'cut' }] } };
+  const m = approvalsModel(a, { brands: BRANDS, today: TODAY });
+  assert.equal(m.total, m.count, 'unfiltered, every row is shown once');
+  assert.equal(m.summary.reduce((t, c) => t + c.value, 0), m.total, 'the strip counts rows');
+  const by = waitingByBrand(m);
+  for (const b of BRANDS) {
+    const fm = approvalsModel(a, { brands: BRANDS, today: TODAY, brand: b.slug });
+    assert.equal(fm.count, by[b.id] || 0, b.name + ': the brand filter shows the per brand count');
+  }
+  /* the sample asks span two brands: one row, on the agency total only, under no brand */
+  const asks = m.rows.find(r => r.kind === 'asks');
+  assert.equal(asks.act_id, null);
+  assert.equal(Object.values(by).reduce((t, n) => t + n, 0) + 1, m.total);
+  assert.ok(!entries({ items: [], rows: [asks] }, { brand: 'summit-sticks', brands: BRANDS }).length);
+  /* asks for one brand belong to that brand */
+  const one = otherRows({ requests: { items: [{ act_id: SS, kind: 'request', status: 'open', created_at: TODAY }] } }, BRANDS).rows.find(r => r.kind === 'asks');
+  assert.equal(one.act_id, SS);
 });
 await ok('grouped by brand, oldest first', () => {
   const m = approvalsModel(answers(), { brands: BRANDS, today: TODAY });
@@ -70,13 +89,46 @@ await ok('a held item needs the second confirm before any write', async () => {
   assert.deepEqual(seen, [{ name: 'brief.send', body: { act: SS, date: h.day } }]);
   setWriter(null);
 });
-await ok('a brand with no client channel sends to: team', async () => {
+await ok('a brand with no client channel sends to: team, and the draft stays waiting (v5 parity)', async () => {
   const a = answers(), seen = rec();
   const b = item(a, i => i.kind === 'brief' && i.act_id === CK), r = item(a, i => i.kind === 'report' && i.act_id === CK);
   assert.ok(b.none && r.none);
   assert.equal(sendPlan(b).go, 'team');
   await sender(b, { brands: BRANDS }).press(); await sender(r, { brands: BRANDS }).press();
   assert.deepEqual(seen, [{ name: 'brief.send', body: { act: CK, date: b.day, to: 'team' } }, { name: 'report.send', body: { act: CK, period: 'weekly', start: r.day, to: 'team' } }]);
+  /* the sample writer, like the worker, changes no status on a team post: the row stays, saying how to clear it */
+  resetSample(); setWriter(sampleWrite);
+  const a1 = sampleAnswers(), b1 = sendItems(a1).find(i => i.kind === 'brief' && i.act_id === CK);
+  await sender(b1, { brands: BRANDS }).press();
+  const after = sendItems({ ...sampleAnswers(), posted: new Set([b1.key]) }).find(i => i.key === b1.key);
+  assert.ok(after && after.posted, 'still waiting after the team post');
+  assert.equal(statusOf(after).text + '. ' + subOf(after), 'Posted to the team channel. Use Do not send to clear it.');
+  setWriter(null); resetSample();
+});
+await ok('the click handlers: two clicks give one write (team post, Send, Save, Do not send)', async () => {
+  const seen = [];
+  setWriter(async (name, body) => { seen.push(name); await new Promise(r => setTimeout(r, 20)); return { ok: true }; });
+  const a = answers();
+  const team = item(a, i => i.kind === 'brief' && i.act_id === CK), plain = item(a, i => i.kind === 'brief' && i.act_id === NL);
+  for (const press of [pressOnce(sender(team, { brands: BRANDS })), pressOnce(sender(plain, { brands: BRANDS }))]) {
+    const [x, y] = await Promise.all([press(), press()]);
+    assert.ok(x.sent && y.busy);
+  }
+  const save = editOnce(plain);
+  const [s1, s2] = await Promise.all([save({ text: 'Hi' }), save({ text: 'Hi' })]);
+  assert.ok(s1.ok && s2.busy);
+  let asked = 0;
+  const skip = skipOnce(plain, { confirm: async () => { asked++; return true; } });
+  await Promise.all([skip(), skip()]);
+  assert.equal(asked, 1, 'one confirm');
+  assert.deepEqual(seen, ['brief.send', 'brief.send', 'brief.post', 'brief.skip']);
+  /* a held item: the first press asks, a second click while it runs is ignored, the next press sends once */
+  seen.length = 0;
+  const held = pressOnce(sender(item(a, i => i.kind === 'brief' && i.act_id === SS), { brands: BRANDS }));
+  assert.deepEqual(await held(), { ask: true });
+  const [h1, h2] = await Promise.all([held(), held()]);
+  assert.ok(h1.sent && h2.busy);
+  assert.deepEqual(seen, ['brief.send']);
   setWriter(null);
 });
 await ok('Edit sends brief.post or report.summary; reset sends { text: \'\', reset: true }', async () => {
@@ -110,10 +162,12 @@ await ok('clearing every item leaves an empty queue and the empty text', async (
   resetSample();
   setWriter(sampleWrite);
   const a0 = sampleAnswers();
+  /* Send where the client can get it; Do not send for a report with no approved read and for a brand with no
+     client channel (a team post leaves the draft waiting, so Do not send is how it clears) */
   for (const i of sendItems(a0)) {
     const p = sendPlan(i);
-    if (p.go === 'reports') await makeSend(i).skip();
-    else { const s = sender(i, { brands: BRANDS }); let r = await s.press(); if (r.ask) r = await s.press(); assert.ok(r.sent); }
+    if (p.go !== 'send') await makeSend(i).skip();
+    else { const s = sender(i, { brands: BRANDS }); let r = await s.press(); if (r.ask) r = await s.press(); assert.ok(r.sent && !r.team); }
   }
   const m = approvalsModel(sampleAnswers(), { brands: BRANDS, kind: 'messages' });
   assert.equal(m.items.length, 0);
@@ -139,7 +193,7 @@ await ok('the other rows link by address, never an import', () => {
   assert.equal(sg.n, 1);
   assert.equal(sg.btn.href, '#/brand/northlake-golf/ads/meta?sg=side&sgmode=rules');
   assert.equal(rows.find(r => r.kind === 'asks').btn.href, '#/agency/all/clients/index?tab=requests');
-  assert.match(rows.find(r => r.kind === 'held').btn.href, /^#\/agency\/all\/notifications\/index\?row=/);
+  assert.match(rows.find(r => r.kind === 'held').btn.href, /^(#\/agency\/all\/notifications\/index\?row=|\.\.\/v5\/#\/agency\/all\/notifications\/watching$)/);
   for (const r of rows.filter(x => x.group === 'creative')) assert.match(r.btn.href, /^(#\/brand\/|\.\.\/v5\/#\/brand\/)/);
   assert.equal(rows.find(r => r.kind === 'review').n, 2, 'a card waiting on the client is not counted');
 });

@@ -27,13 +27,18 @@ export async function brandNumbers(b, now = Date.now()) {
 /** -> { list, waiting, changes, failed } */
 export async function loadAllBrands(brands, { now = Date.now() } = {}) {
   const live = (brands || []).filter(b => !b.status || b.status === 'active');
-  const [list, ap, ch] = await Promise.all([
+  const today = windowFor(null, { preset: 'today' }, now), week = windowFor(null, { preset: '7d' }, now);
+  const [list, ap, ch, totals] = await Promise.all([
     pool(live, 3, b => brandNumbers(b, now)),
     loadApprovals().catch(() => null),
-    changes('all', windowFor(null, { preset: '7d' }, now)).catch(() => null),
+    changes('all', week).catch(() => null),
+    /* the totals strip: metrics.js 'all' reads (every brand in one agency read, with its source and as-of) */
+    Promise.all([storeSales('all', today, { ...O, goal: false }), storeSales('all', week, { ...O, goal: false }), adSpend('all', week, { ...O, goal: false }), storeMer('all', week, O)])
+      .then(([t, w, s, m]) => ({ today: t, week: w, spend: s, mer: m })),
   ]);
   const failed = [];
   if (!ap) failed.push('waiting counts');
   if (!ch || ch.state === 'error') failed.push('changes');
-  return { list, waiting: ap ? waitingByBrand(approvalsModel(ap, { brands })) : {}, changes: ch ? changesByBrand(ch.rows) : {}, failed, week: list[0] ? list[0].win.week : windowFor(null, { preset: '7d' }, now) };
+  const am = ap ? approvalsModel(ap, { brands }) : null;
+  return { list, totals, waiting: am ? waitingByBrand(am) : {}, waitingTotal: am ? am.total : null, changes: ch ? changesByBrand(ch.rows) : {}, changesTotal: ch && ch.state !== 'error' ? ch.rows.length : null, failed, week };
 }

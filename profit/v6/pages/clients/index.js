@@ -46,7 +46,7 @@ function openClient(r, today) {
     h('div', { class: 'ab-strip' }, h('div', { class: 'ab-fig' }, h('span', { class: 'l' }, 'Waiting for us'), h('span', { class: 'v' }, String(r.us))), h('div', { class: 'ab-fig' }, h('span', { class: 'l' }, 'Waiting for them'), h('span', { class: 'v' }, String(r.client)))),
     h('p', { class: 'ap-lab', style: { marginBottom: '0' } }, 'Waiting on a yes'),
     h('p', { class: 'ap-where' }, r.waiting == null ? 'Not read just now.' : r.waiting ? r.waiting + (r.waiting === 1 ? ' thing waits' : ' things wait') + ' in Approvals.' : 'Nothing waits in Approvals.'),
-    h('div', { class: 'ap-btns' }, button('Open Approvals', { kind: 'primary', href: r.waitingHref, onClick: shut }), button('Open the brand', { href: r.homeHref, onClick: shut }), button('Requests', { kind: 'ghost', onClick: () => { shut(); setTab('requests'); window.dispatchEvent(new CustomEvent('lx:clients-tab')); } }))) });
+    h('div', { class: 'ap-btns' }, button('Open Approvals', { kind: 'primary', href: r.waitingHref, onClick: shut }), button('Open the brand', { href: r.homeHref, onClick: shut }), button('Requests', { kind: 'ghost', onClick: () => { shut(); setTab('requests'); window.dispatchEvent(new CustomEvent('lx:query')); } }))) });
 }
 
 let OFF = null;
@@ -60,7 +60,7 @@ function draw(el, ctx, d) {
     h('div', { class: 'ab-fig' }, h('span', { class: 'l' }, 'Clients running'), h('span', { class: 'v' }, String(c.running)), h('span', { class: 's' }, c.paused ? c.paused + ' paused, not listed' : 'none paused')),
     h('div', { class: 'ab-fig' }, h('span', { class: 'l' }, 'Client logins'), h('span', { class: 'v' }, String(c.logins)), h('span', { class: 's' }, c.recent + ' looked this week')),
     h('div', { class: 'ab-fig' }, h('span', { class: 'l' }, 'Never signed in'), h('span', { class: 'v' }, String(c.never)), h('span', { class: 's' }, c.never ? 'invited, not in yet' : 'everyone is in')),
-    h('a', { class: 'ab-fig', href: '#/agency/all/clients/index?tab=requests', onClick: e => { e.preventDefault(); setTab('requests'); paint('requests'); tb.set('requests'); } }, h('span', { class: 'l' }, 'Asks waiting for us'), h('span', { class: 'v' }, String(c.us)), h('span', { class: 's' }, c.client + ' waiting for them')));
+    h('a', { class: 'ab-fig', href: '#/agency/all/clients/index?tab=requests', onClick: e => { e.preventDefault(); setTab('requests'); window.dispatchEvent(new CustomEvent('lx:query')); } }, h('span', { class: 'l' }, 'Asks waiting for us'), h('span', { class: 'v' }, String(c.us)), h('span', { class: 's' }, c.client + ' waiting for them')));
   const tb = tabs([{ id: 'all', label: 'All clients', count: m.rows.length }, { id: 'requests', label: 'Requests', count: m.requests.length }], tab, id => { setTab(id); paint(id); }, { label: 'Clients' });
   const money = v => (v == null ? '' : numText(v, 'money'));
   function paint(id) {
@@ -89,10 +89,11 @@ function draw(el, ctx, d) {
     swap(body, h('section', { class: 'ab-card' }, h('header', null, h('h3', null, 'Every client'), h('p', null, 'Setting up and waiting on us first. Tap a client for who can sign in.')), h('div', { class: 'ab-scroll' }, table), list));
   }
   paint(tab);
-  const onTab = () => { paint('requests'); tb.set('requests'); };
+  /* ?tab= changed while the page is open (a typed link, Back, the sheet's Requests button): the router fires lx:query */
+  const onQuery = () => { const t = query().get('tab') === 'requests' ? 'requests' : 'all'; paint(t); tb.set(t); };
   if (OFF) OFF();
-  window.addEventListener('lx:clients-tab', onTab);
-  OFF = () => window.removeEventListener('lx:clients-tab', onTab);
+  window.addEventListener('lx:query', onQuery);
+  OFF = () => window.removeEventListener('lx:query', onQuery);
   put(el, h('div', { class: 'ab' }, strip,
     h('div', { class: 'ap-tools' }, tb, h('span', { style: { flex: '1' } }), button('New client', { kind: 'primary', icon: 'arrow', href: NEW_CLIENT_HREF, title: 'Opens New client in v5' })),
     body));

@@ -76,3 +76,27 @@ export function slackParts(t) {
   if (at < s.length) out.push({ t: 'text', s: s.slice(at) });
   return out;
 }
+
+/** A busy guard for a write button: while one press is running, another press does nothing and answers
+    { busy: true }. The kit button's aria-disabled does not stop a click, so every write button on the page goes
+    through this (Send, Post in the team channel, Save then send, Save only, Back to the built post, Do not send). */
+export function once(fn) {
+  let busy = false;
+  return async (...args) => {
+    if (busy) return { busy: true };
+    busy = true;
+    try { return await fn(...args); } finally { busy = false; }
+  };
+}
+/** The click handlers' write paths, each behind once(): the page listens with exactly these. */
+export const pressOnce = s => once(() => s.press());
+export function editOnce(i, { send = write } = {}) {
+  const w = makeSend(i, { send });
+  return once(({ text, reset = false } = {}) => (reset ? w.resetPost() : w.savePost(text)));
+}
+export function skipOnce(i, { send = write, confirm = async () => true } = {}) {
+  return once(async () => {
+    if (!(await confirm())) return { cancelled: true };
+    return makeSend(i, { send }).skip();
+  });
+}

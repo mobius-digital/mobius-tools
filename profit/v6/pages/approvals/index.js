@@ -13,8 +13,8 @@ import { setWriter } from '../../write.js';
 import { isSample } from '../../data.js';
 import { localDate } from '../../window.js';
 import { session } from '../../session.js';
-import { approvalsModel, canOpen, canAct, canSkip, KINDS, EMPTY_TEXT, EMPTY_NOTE, TYPE, typeOf, titleOf, nameOf, statusOf, subOf, ageDays, ageText, reportsHref, readApproved } from './model.js';
-import { makeSend, sender, slackParts } from './send.js';
+import { approvalsModel, canOpen, canAct, canSkip, KINDS, EMPTY_TEXT, EMPTY_NOTE, TYPE, typeOf, titleOf, nameOf, statusOf, subOf, ageDays, ageText, reportsHref, readApproved, POSTED_LINE } from './model.js';
+import { sender, slackParts, pressOnce, editOnce, skipOnce } from './send.js';
 import { loadApprovals, readBrief, readReport, channelName } from './reads.js';
 import { sampleWrite } from './sample.js';
 import { style } from './style.js';
@@ -32,6 +32,8 @@ const post = text => h('div', { class: 'ap-post' }, slackParts(text).map(p => (p
 const go = href => { location.hash = href; };
 
 let PAGE = null;   // { el, ctx, answers, today }
+/* drafts posted to their team channel from this tab: the server leaves them waiting, the row says so (v5 teamOnly) */
+const POSTED = new Set();
 
 function draw() {
   if (!PAGE) return;
@@ -41,7 +43,7 @@ function draw() {
   const q = query();
   const kind = KINDS.some(k => k.id === q.get('kind')) ? q.get('kind') : 'all';
   const brand = q.get('brand') || null;
-  const m = approvalsModel(answers, { brands, today, kind, brand });
+  const m = approvalsModel({ ...answers, posted: POSTED }, { brands, today, kind, brand });
   const act = canAct(s);
   const brandObj = brand ? brands.find(b => b.slug === brand || b.id === brand) : null;
 
@@ -84,7 +86,7 @@ function sendRow(i, m, act) {
     !approved ? button('Open Reports', { kind: 'primary', size: 'sm', href: reportsHref(i, session().brands) })
       : button(i.none ? 'Team post' : 'Send', { kind: i.none ? 'secondary' : 'primary', size: 'sm', onClick: () => sendSheet(i, done) }),
     approved ? button('Edit', { size: 'sm', onClick: () => editSheet(i, done) }) : null,
-    canSkip(i, m.canSkipReports) ? button('Do not send', { kind: 'ghost', size: 'sm', onClick: () => skipIt(i, done) }) : null) : h('span', { class: 'ap-acts' }, statusDot(st.tone, st.text));
+    canSkip(i, m.canSkipReports) ? button('Do not send', { kind: 'ghost', size: 'sm', onClick: skipIt(i, done) }) : null) : h('span', { class: 'ap-acts' }, statusDot(st.tone, st.text));
   return h('div', { class: 'ap-row' },
     h('span', { class: 'ap-kind' }, TYPE[typeOf(i)]),
     h('span', { class: 'ap-what' },
@@ -98,8 +100,9 @@ function sendRow(i, m, act) {
 function changed(i, what) {
   if (!PAGE) return;
   const a = PAGE.answers;
-  if (what === 'sent' || what === 'skipped' || what === 'team') {
-    const status = what === 'sent' ? 'sent' : what === 'team' ? 'handled' : 'skipped';
+  if (what === 'team') POSTED.add(i.key);
+  if (what === 'sent' || what === 'skipped') {
+    const status = what === 'sent' ? 'sent' : 'skipped';
     if (i.kind === 'brief') { const r = ((a.briefs && a.briefs.rows) || []).find(x => x.act_id === i.act_id && x.date === i.day); if (r) r.status = status; }
     else { const r = ((a.reports && a.reports.rows) || []).find(x => x.act_id === i.act_id && x.period === i.period && x.period_start === i.day); if (r) r.status = status; }
     try { window.dispatchEvent(new CustomEvent('lx:waiting', { detail: { what, key: i.key } })); } catch {}
@@ -127,10 +130,14 @@ function sendSheet(i, done) {
     if (s.plan.go === 'team') {
       const team = button('Post in the team channel', { kind: 'primary' });
       const close = button('Close', { kind: 'ghost', onClick: () => sh.close() });
+      const press = pressOnce(s);
       team.addEventListener('click', async () => {
         team.setAttribute('aria-disabled', 'true'); swap(err);
-        try { await s.press(); sh.close(); toast('Posted in the team channel', { tone: 'good' }); done('team'); }
-        catch (e) { team.removeAttribute('aria-disabled'); swap(err, h('p', { class: 'ap-err' }, 'Not posted: ' + errText(e))); }
+        try {
+          const r = await press();
+          if (r.busy) return;
+          sh.close(); toast(POSTED_LINE, { tone: 'good' }); done('team');
+        } catch (e) { team.removeAttribute('aria-disabled'); swap(err, h('p', { class: 'ap-err' }, 'Not posted: ' + errText(e))); }
       });
       const text = i.kind === 'brief' ? txt.text : txt.post || txt.summary;
       return swap(body,
@@ -155,11 +162,13 @@ function sendSheet(i, done) {
     const back = button('Not now', { kind: 'ghost', onClick: () => sh.close() });
     const all = [sendB, editB, back];
     const lock = on => all.forEach(b => (on ? b.setAttribute('aria-disabled', 'true') : b.removeAttribute('aria-disabled')));
+    const press = pressOnce(s);
     sendB.addEventListener('click', async () => {
-      if (empty1 || sendB.getAttribute('aria-disabled') === 'true') return;
+      if (empty1) return;
       lock(true); swap(err);
       try {
-        const r = await s.press();
+        const r = await press();
+        if (r.busy) return;
         if (r.ask) {
           /* numbers that look incomplete: the first tap only asks again */
           lock(false);
@@ -193,7 +202,7 @@ function editSheet(i, done) {
     const ta = h('textarea', { class: 'ap-ta', 'aria-label': 'The client post' });
     ta.value = txt.text || '';
     const err = h('div');
-    const w = makeSend(i);
+    const write1 = editOnce(i);
     const save = button('Save, then send', { kind: 'primary' });
     const only = button('Save only');
     const reset = txt.edited ? button('Back to the built post', { kind: 'ghost' }) : null;
@@ -204,7 +213,8 @@ function editSheet(i, done) {
       if (!resetIt && !ta.value.trim()) { swap(err, h('p', { class: 'ap-err' }, 'The post cannot be empty.')); return; }
       lock(true); swap(err);
       try {
-        if (resetIt) await w.resetPost(); else await w.savePost(ta.value);
+        const r = await write1({ text: ta.value, reset: !!resetIt });
+        if (r && r.busy) return;
         sh.close();
         toast(resetIt ? 'Back to the built post' : 'Saved', { tone: 'good' });
         done('edited');
@@ -220,12 +230,14 @@ function editSheet(i, done) {
 }
 
 /* ---------- Do not send ---------- */
-async function skipIt(i, done) {
+/** The row's Do not send handler: one confirm, then one skip, however many times it is clicked. */
+function skipIt(i, done) {
   const Cap = t => t.charAt(0).toUpperCase() + t.slice(1);
-  const yes = await confirm({ title: 'Do not send this one?', text: Cap(nameOf(i)) + ' for ' + (i.brand || 'this brand') + '. This one will not go to the client. Nothing is deleted.', yes: 'Do not send', no: 'Keep it' });
-  if (!yes) return;
-  try { await makeSend(i).skip(); toast('Marked Do not send'); done('skipped'); }
-  catch (e) { toast('Not saved: ' + errText(e), { tone: 'bad' }); }
+  const run = skipOnce(i, { confirm: () => confirm({ title: 'Do not send this one?', text: Cap(nameOf(i)) + ' for ' + (i.brand || 'this brand') + '. This one will not go to the client. Nothing is deleted.', yes: 'Do not send', no: 'Keep it' }) });
+  return async () => {
+    try { const r = await run(); if (!r || r.busy || r.cancelled) return; toast('Marked Do not send'); done('skipped'); }
+    catch (e) { toast('Not saved: ' + errText(e), { tone: 'bad' }); }
+  };
 }
 
 export default {

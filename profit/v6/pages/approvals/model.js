@@ -74,7 +74,7 @@ export function channelOf(actId, rawBrands, sampleChannels) {
 const first = s => String(s || '').replace(/\s+/g, ' ').trim().slice(0, 140);
 /** The waiting messages from the two lists (v5 a-to-send load): skipped rows dropped, reports carry their read
     status when the list has it (read: null when the server is older and did not say). */
-export function sendItems({ briefs, reports, holds, rawBrands, sampleChannels } = {}) {
+export function sendItems({ briefs, reports, holds, rawBrands, sampleChannels, posted } = {}) {
   const hm = holds instanceof Map ? holds : holdsMap(holds);
   const items = [
     ...((briefs && briefs.rows) || []).map(x => ({ kind: 'brief', act_id: x.act_id, brand: x.account_name, day: x.date, status: x.status, drafted_at: addDays(x.date, 1), sent_at: x.posted_at || null, preview: first(x.text).replace(/^team brief:\s*/i, '') })),
@@ -87,6 +87,8 @@ export function sendItems({ briefs, reports, holds, rawBrands, sampleChannels } 
     const ch = channelOf(i.act_id, rawBrands, sampleChannels);
     i.none = ch.known && !ch.has;
     i.channel = ch.id;
+    /* posted in the team channel from this page: the server leaves it waiting (v5 teamOnly), so the row stays */
+    i.posted = !!(posted && posted.has(i.key));
   }
   return items;
 }
@@ -94,7 +96,9 @@ export function sendItems({ briefs, reports, holds, rawBrands, sampleChannels } 
 export const canSkip = (i, canSkipReports = true) => (i.kind === 'brief' ? isWaiting(i) : i.status === 'draft' && canSkipReports !== false);
 
 /** The one status a message row shows (v5 a-to-send statusOf). -> { tone, text } */
+export const POSTED_LINE = 'Posted to the team channel. Use Do not send to clear it.';
 export function statusOf(i) {
+  if (i.posted) return { tone: 'quiet', text: 'Posted to the team channel' };
   if (i.status === 'error') return { tone: 'bad', text: 'Send failed' };
   if (i.kind === 'report' && !readApproved(i.read)) return { tone: 'warn', text: i.read && i.read.status === 'drafted' ? 'Read needs approval' : 'Needs how we read it' };
   if (i.hold) return { tone: 'warn', text: 'Check the numbers' };
@@ -103,6 +107,7 @@ export function statusOf(i) {
 }
 /** The small line under a message row. */
 export function subOf(i) {
+  if (i.posted) return 'Use Do not send to clear it.';
   if (i.hold) return i.hold + '. Check the numbers before sending.';
   if (i.status === 'error') return 'The last send failed. Send it again, or edit it first.';
   if (i.kind === 'report' && !readApproved(i.read)) return 'A report goes to the client only with an approved read. Write and approve it on Reports.';
@@ -176,7 +181,7 @@ export function otherRows({ calls, board, requests, notices } = {}, brands = [],
     for (const r of notices.bell) {
       if (!r || !r.title || r.state !== 'open' || r.kind === 'alert' || !r.held_until) continue;
       rows.push({ id: 'held|' + r.id, kind: 'held', group: 'messages', act_id: r.brand_id || null, brand: nameIn(brands, r.brand_id, ''), n: 1, since: String(r.created_at || '').slice(0, 10) || null,
-        title: r.title, sub: Date.parse(r.held_until) > now ? 'Held for your read' : 'Held, the hold is over', btn: { label: 'Answer', href: '#/agency/all/notifications/index?row=' + enc(r.id), primary: true } });
+        title: r.title, sub: Date.parse(r.held_until) > now ? 'Held for your read' : 'Held, the hold is over', btn: { label: 'Answer', href: linkFor('notifications/index', { v6: '#/agency/all/notifications/index?row=' + enc(r.id), v5: '#/agency/all/notifications/watching' }), primary: true } });
     }
   } else failed.push('held messages');
   return { rows, failed };
@@ -190,9 +195,12 @@ export const KINDS = [
   { id: 'creative', label: 'Creative' },
   { id: 'asks', label: 'Client asks' },
 ];
-/** The counts strip, by kind. A count is the number of things its rows stand for. */
+/* ONE UNIT everywhere (Approvals, All brands, Clients): a waiting ROW, the way the bell counts. A message is a row;
+   ad suggestions, creative review and ready to load are one row per brand; held messages one row each; client asks
+   one row. A row's own title says how many things it holds. */
+/** The counts strip, by kind: rows. */
 export function summary(items, rows) {
-  const n = k => rows.filter(r => r.kind === k).reduce((t, r) => t + (r.n || 1), 0);
+  const n = k => rows.filter(r => r.kind === k).length;
   return [
     { id: 'daily', label: 'Daily updates', value: items.filter(i => i.kind === 'brief').length, kind: 'messages' },
     { id: 'reports', label: 'Reports', value: items.filter(i => i.kind === 'report').length, kind: 'messages' },
@@ -207,7 +215,8 @@ const brandIdOf = (brands, slug) => { const b = (brands || []).find(x => x.slug 
 export function entries({ items = [], rows = [] }, { kind = 'all', brand = null, brands = [] } = {}) {
   const id = brand ? brandIdOf(brands, brand) : null;
   const want = e => (kind === 'all' || (e.type === 'send' ? kind === 'messages' : e.group === kind))
-    && (!id || e.act_id === id || (e.kind === 'asks' && (e.ids || []).includes(id)));
+    /* a client asks row that spans brands has no brand: it counts once on the agency total and is not under a brand */
+    && (!id || e.act_id === id);
   return [
     ...items.map(i => ({ ...i, type: 'send', since: String(i.drafted_at || i.day || '').slice(0, 10) })),
     ...rows.map(r => ({ ...r, type: 'row' })),
@@ -237,15 +246,14 @@ export function approvalsModel(answers = {}, { brands = [], today, kind = 'all',
   const o = otherRows(answers, brands, { now });
   failed.push(...o.failed);
   const list = entries({ items, rows: o.rows }, { kind, brand, brands });
-  return { items, rows: o.rows, summary: summary(items, o.rows), groups: groupByBrand(list, brands), count: list.length, failed, today,
+  const total = items.length + o.rows.length;
+  return { items, rows: o.rows, summary: summary(items, o.rows), groups: groupByBrand(list, brands), count: list.length, total, failed, today,
     canSkipReports: !answers.reports || answers.reports.can_skip !== false };
 }
-/** Waiting things per brand id (All brands and Clients link to Approvals filtered to that brand). */
+/** Waiting rows per brand id: the number Approvals shows for that brand's filter (All brands and Clients link there).
+    A row with no brand (client asks across brands) is in the agency total only. */
 export function waitingByBrand(m) {
   const out = {};
-  for (const i of (m && m.items) || []) out[i.act_id] = (out[i.act_id] || 0) + 1;
-  for (const r of (m && m.rows) || []) {
-    if (r.act_id) out[r.act_id] = (out[r.act_id] || 0) + (r.n || 1);
-  }
+  for (const e of [...((m && m.items) || []), ...((m && m.rows) || [])]) if (e.act_id) out[e.act_id] = (out[e.act_id] || 0) + 1;
   return out;
 }
