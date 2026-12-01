@@ -102,4 +102,16 @@ await ok('Meetings: an agency line for the team and owner, Team meeting and Clie
   assert.match(src, /'meetings\/team'/); assert.match(src, /'meetings\/client'/); assert.match(src, /BUILT\.add\('meetings\/past'\)/);
 });
 
+await ok('Creators: after Creative for the team and owner only when creatorProgram is exactly true, never a client', async () => {
+  const { setFeatures } = await import('../menu.js');
+  setFeatures({});
+  assert.ok(!ids('brand', 'owner', { brand: ck() })[0].lines.includes('creators'));
+  assert.ok(!canOpen(lineOf('creators'), 'owner'), 'refused by address when off');
+  setFeatures({ creatorProgram: true });
+  assert.deepEqual(ids('brand', 'team', { brand: ck() })[0].lines, ['home', 'ads', 'creative', 'creators', 'store', 'customers', 'plan', 'reports', 'changes']);
+  assert.ok(!ids('brand', 'client', { brand: ck() })[0].lines.includes('creators'));
+  assert.ok(canOpen(lineOf('creators'), 'team') && !canOpen(lineOf('creators'), 'client'));
+  setFeatures({});
+});
+
 done('menu');

@@ -105,6 +105,8 @@ const ALLOWED = {
   'mywork.done':  { worker: 'ah', method: 'PUT',  path: '/api/mywork/done' },
   'mywork.plan':  { worker: 'ah', method: 'POST', path: '/api/mywork/plan' },
   'actions.add':  { worker: 'ah', method: 'POST', path: '/api/actions' },
+  'trybe.review': { worker: 'ah', method: 'POST', path: '/api/trybe/review' },
+  'trybe.sync': { worker: 'ah', method: 'POST', path: '/api/trybe/sync' },
   'brand.save': { worker: 'ah', method: 'PUT', path: '/api/accounts/:id' },
   'rules.save': { worker: 'profit', method: 'PUT', path: '/api/brand/rules' },
   'expenses.save': { worker: 'profit', method: 'PUT', path: '/api/expenses' },

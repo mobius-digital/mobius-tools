@@ -1,0 +1,52 @@
+/* Creators > People. "Who is carrying the program?" A row per creator with live videos: the ladder (8 squares, a
+   line after 3: filled = live videos, outlined = approved and not live yet), spend, sales, cost per sale against the
+   goal, and how long since their last video. What a creator is paid is never drawn here.
+   Reads and the shared head: page.js. No load(). */
+
+import { h, swap, empty, pill, miniBullet } from '../../kit.js';
+import { money, num } from '../../fmt.js';
+import { mount, cleanup, src } from './page.js';
+import { personRow } from './model.js';
+
+/** The ladder squares, with the words for a screen reader. */
+export function ladderNode(l) {
+  const sq = [];
+  for (let i = 0; i < l.cap; i++) {
+    sq.push(h('i', { class: i < l.filled ? 'on' : i < l.filled + l.outlined ? 'ap' : null }));
+    if (i === l.line - 1) sq.push(h('span', { class: 'tk' }));
+  }
+  const words = l.live + ' live of ' + l.approved + ' approved' + (l.own ? ', enough for their own ad set' : ', ' + (l.line - l.live) + ' more live for their own ad set');
+  return h('span', { class: 'cr-lad', role: 'img', 'aria-label': words, title: words }, sq);
+}
+
+function drawPeople(body, ctx, st) {
+  const rows = (st.view.creators || []).map(personRow);
+  if (!rows.length) { swap(body, empty({ title: 'No creator has a video running yet', text: 'A creator shows here once one of their approved videos spends.', icon: 'users' })); return; }
+  const th = (label, source) => h('th', { scope: 'col' }, label, source || null);
+  const quiet = r => (r.quiet_days == null ? h('span', { class: 'muted' }, 'No video date') : r.quiet_days >= 7 ? pill('warn', 'Quiet ' + r.quiet_days + ' days')
+    : h('span', { class: 'muted' }, r.quiet_days === 0 ? 'Sent a video today' : 'Last video ' + r.quiet_days + (r.quiet_days === 1 ? ' day ago' : ' days ago')));
+  const table = h('table', { class: 'cr-table' },
+    h('thead', null, h('tr', null, th('Creator'), th('Ladder'), th('Spend', src('meta', 'Meta')), th('Sales', src('triple_whale', 'Triple Whale')),
+      th('Cost per sale', src('triple_whale', 'Triple Whale')), th('Last video'))),
+    h('tbody', null, rows.map(r => h('tr', null,
+      h('td', null, h('b', null, r.name)),
+      h('td', null, h('div', { style: { display: 'grid', gap: '2px', justifyItems: 'end' } }, ladderNode(r.ladder),
+        h('span', { class: 'muted', style: { fontSize: 'var(--fs-12)' } }, r.ladder.live + ' live, ' + r.ladder.approved + ' approved'))),
+      h('td', null, r.spend != null ? money(r.spend) : 'No spend'),
+      h('td', null, r.orders != null ? num(r.orders) : '0'),
+      h('td', null, h('div', { style: { display: 'inline-flex', gap: '6px', alignItems: 'center' } },
+        r.cpa != null && st.goal ? miniBullet({ value: r.cpa, goal: st.goal, better: 'down' }) : null, r.cpa != null ? money(r.cpa, { cents: true }) : 'No sales')),
+      h('td', null, quiet(r))))));
+  swap(body, h('section', { class: 'cr-group', 'aria-label': 'Creators' },
+    h('h2', { class: 'cr-h' }, 'Creators with videos running', h('span', null, String(rows.length))),
+    h('div', { class: 'cr-wrap' }, table),
+    h('p', { class: 'cr-foot' }, 'The ladder: a filled square is a live video, an outlined one is approved and not live yet. Three live videos earns a creator their own ad set; a set holds eight. ' +
+      (st.goal ? 'Cost per sale is read against the goal of ' + money(st.goal) + '.' : 'No goal cost per sale is set in Brand settings.'))));
+}
+
+export default {
+  title: 'Creators',
+  controls: [],
+  render(el, ctx) { mount(el, ctx, 'people', drawPeople); },
+  cleanup,
+};

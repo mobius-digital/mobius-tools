@@ -1,0 +1,214 @@
+// node tests/creators.mjs (from profit/v6). Creators: the line shows only behind the Mobius creatorProgram switch and
+// only for the team and owner; the three trybe.review bodies are exact and a bad one is refused before anything is
+// sent; a 200 answer with { error } throws; after a review both reads are new; a brand with no key never asks for
+// the review; the ladder; the video link is read new each time and tried once more; See as client cannot write;
+// every write is a write.js name on the list, no innerHTML, and no creator pay is drawn.
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { useFixtures, ok, done, NL, CK } from './_fixtures.mjs';
+import { setWriter, WRITES } from '../write.js';
+import { setReader, isSample } from '../data.js';
+import { session } from '../session.js';
+import { menuFor, lineOf, canOpen, setFeatures } from '../menu.js';
+import { readAll, review, refresh, videoLink, send } from '../pages/creators/reads.js';
+import { sampleWrite, sampleView, resetSample } from '../pages/creators/sample.js';
+import { reviewBody, ladder, canWrite, byCreator, waitDays, isEarly, strip, tabCounts, personRow, videoRow, totals } from '../pages/creators/model.js';
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const DIR = path.join(ROOT, 'pages', 'creators');
+await useFixtures();
+assert.ok(isSample(), 'the tests start in the sample world');
+const nl = () => session().brands.find(b => b.id === NL);
+const lines = (view, role) => menuFor(view, role, { brand: nl() }).flatMap(g => g.lines.map(l => l.id));
+const ID = 'submission_5a1f0c2e-7b3d-4c8e-9a61-2f4b8d3c1e07';
+
+let sent = [];
+const spy = async (name, body) => { sent.push({ name, body: JSON.parse(JSON.stringify(body)) }); return sampleWrite(name, body); };
+const fresh = () => { resetSample(); sent = []; setWriter(spy); };
+
+await ok('menu: no Creators line unless creatorProgram is exactly true; canOpen refuses it by address', () => {
+  for (const f of [{}, { creatorProgram: false }, { creatorProgram: 'true' }, { creatorProgram: 1 }, null]) {
+    setFeatures(f);
+    for (const role of ['owner', 'team', 'client']) assert.ok(!lines('brand', role).includes('creators'), JSON.stringify(f) + ' ' + role);
+    assert.ok(!canOpen(lineOf('creators'), 'owner'), 'refused by address when off');
+  }
+  setFeatures({ creatorProgram: true });
+  for (const role of ['owner', 'team']) {
+    const l = lines('brand', role);
+    assert.equal(l[l.indexOf('creative') + 1], 'creators', role + ': right after Creative');
+    assert.ok(canOpen(lineOf('creators'), role));
+  }
+  assert.ok(!lines('brand', 'client').includes('creators'), 'never a client');
+  assert.ok(!canOpen(lineOf('creators'), 'client'));
+  assert.deepEqual(lineOf('creators').tabs.map(t => [t.id, t.label]), [['review', 'To review'], ['videos', 'Videos'], ['people', 'People']]);
+  setFeatures({});
+});
+await ok('the router knows the three pages; app.js passes the agency features to the menu', () => {
+  const r = fs.readFileSync(path.join(ROOT, 'router.js'), 'utf8');
+  for (const t of ['review', 'videos', 'people']) assert.match(r, new RegExp("'creators/" + t + "'"));
+  assert.match(fs.readFileSync(path.join(ROOT, 'app.js'), 'utf8'), /setFeatures\(settings\.features \|\| \{\}\)/);
+});
+
+await ok('trybe.review: the exact body for approve, changes and reject', async () => {
+  fresh();
+  await review({ act: NL, id: ID, decision: 'approve' });
+  const v = sampleView(NL);
+  const id2 = 'submission_7c3f2e4a-9d5f-4eaa-bc83-4f6daf5e3a29', id3 = 'submission_8d4a3f5b-ae6a-4fbb-8d94-5a7eba6f4b3a';
+  await review({ act: NL, id: id2, decision: 'changes', comment: '  Show the buckle up close  ' });
+  await review({ act: NL, id: id3, decision: 'reject', comment: '' });
+  assert.deepEqual(sent, [
+    { name: 'trybe.review', body: { act: NL, id: ID, decision: 'approve', comment: '' } },
+    { name: 'trybe.review', body: { act: NL, id: id2, decision: 'changes', comment: 'Show the buckle up close' } },
+    { name: 'trybe.review', body: { act: NL, id: id3, decision: 'reject', comment: '' } },
+  ]);
+  assert.ok(v.queue.some(q => q.sub_id === ID), 'an approved video joins the waiting band');
+});
+await ok('Send back with no note, a bad id or a made up decision is refused before any write', async () => {
+  fresh();
+  await assert.rejects(review({ act: NL, id: ID, decision: 'changes', comment: '   ' }), /Say what to change/);
+  await assert.rejects(review({ act: NL, id: 'sub_123', decision: 'approve' }), /no Trybe id/);
+  await assert.rejects(review({ act: NL, id: ID, decision: 'pay' }), /Approve, send back or decline/);
+  await assert.rejects(review({ id: ID, decision: 'approve' }), /Pick a brand/);
+  assert.deepEqual(sent, [], 'nothing was sent');
+  assert.equal(reviewBody({ act: NL, id: ID, decision: 'changes', comment: 'Shorter ' + String.fromCharCode(0x2014) + ' and louder' }).comment, 'Shorter ,  and louder', 'no long dash goes out');
+});
+await ok('an HTTP 200 answer with { error } throws the server\'s words', async () => {
+  setWriter(async () => ({ error: 'Trybe answered 409' }));
+  await assert.rejects(review({ act: NL, id: ID, decision: 'approve' }), e => e.message === 'Trybe answered 409' && e.status === 200);
+  await assert.rejects(send('trybe.sync', { act: NL }), /Trybe answered 409/);
+  fresh();
+});
+await ok('sample: approve takes the video off To review and puts it in the waiting band; Copper Kettle has no key', async () => {
+  fresh();
+  const before = await readAll(NL);
+  assert.equal(before.review.items.length, 5);
+  assert.equal(new Set(before.review.items.map(i => i.creator)).size, 3);
+  assert.equal(before.view.queue.length, 2);
+  const r = await review({ act: NL, id: ID, decision: 'approve' });
+  assert.equal(r.review.items.length, 4);
+  assert.ok(!r.review.items.some(i => i.id === ID));
+  assert.equal(r.view.queue[0].sub_id, ID);
+  assert.equal(tabCounts(r.view, r.review).review, 4);
+  const ck = await readAll(CK);
+  assert.equal(ck.view.has_key, false);
+  assert.equal(ck.review, null);
+});
+
+/* the real read path: a test reader, out of the sample world */
+const real = (answers) => {
+  const seen = [];
+  setReader(async p => { seen.push(p); const k = Object.keys(answers).find(a => p.startsWith(a + '?')); if (!k) throw Object.assign(new Error('No such route ' + p), { status: 404 }); const a = answers[k]; return typeof a === 'function' ? a(p, seen) : JSON.parse(JSON.stringify(a)); });
+  assert.ok(!isSample());
+  return seen;
+};
+const VIEW = { act: NL, has_key: true, synced_at: '2026-11-28T18:00:00Z', account: { trybe_spend: 100, trybe_orders: 2, trybe_cpa: 50, cpa: 40, share: 0.1, days: 30 }, counts: { pending: 1, live: 0, creators: 0, not_launched: 0, oldest: 0 }, queue: [], live: [], creators: [] };
+const REVIEW = { act: NL, count: 1, items: [{ id: ID, creator: 'Maya Torres', product: 'Ridge Belt', created_at: '2026-11-24T15:00:00Z' }] };
+
+await ok('a brand with no key never asks for the review (the worker answers 400 there)', async () => {
+  const seen = real({ '/api/trybe': { act: CK, has_key: false }, '/api/trybe/review': () => { throw Object.assign(new Error('No Trybe key for this brand yet.'), { status: 400 }); } });
+  const r = await readAll(CK, { fresh: true });
+  assert.equal(r.view.has_key, false);
+  assert.equal(r.review, null);
+  assert.deepEqual(seen.filter(p => p.startsWith('/api/trybe/review')), []);
+  assert.deepEqual(seen, ['/api/trybe?act=' + CK]);
+});
+await ok('after a review and after Refresh both reads are new', async () => {
+  const seen = real({ '/api/trybe': VIEW, '/api/trybe/review': REVIEW });
+  const writes = [];
+  setWriter(async (name, body) => { writes.push(name); return { ok: true, id: body.id }; });
+  await readAll(NL);
+  await readAll(NL);
+  assert.equal(seen.length, 2, 'a second plain read comes from the cache');
+  await review({ act: NL, id: ID, decision: 'approve' });
+  assert.deepEqual(seen.slice(2), ['/api/trybe?act=' + NL, '/api/trybe/review?act=' + NL]);
+  await refresh(NL);
+  assert.deepEqual(seen.slice(4), ['/api/trybe?act=' + NL, '/api/trybe/review?act=' + NL]);
+  assert.deepEqual(writes, ['trybe.review', 'trybe.sync']);
+});
+await ok('the video link is read new every time and tried once more on a failure', async () => {
+  let n = 0;
+  const seen = real({ '/api/trybe/video': () => { n++; if (n === 1) throw Object.assign(new Error('Trybe answered 502'), { status: 400 }); return { url: 'https://cdn.example.com/v' + n + '.mp4' }; } });
+  assert.equal(await videoLink(NL, ID), 'https://cdn.example.com/v2.mp4', 'one retry after a failure');
+  assert.equal(await videoLink(NL, ID), 'https://cdn.example.com/v3.mp4', 'never a kept link');
+  assert.equal(seen.length, 3);
+  assert.ok(seen.every(p => p === '/api/trybe/video?act=' + NL + '&sub=' + ID));
+  real({ '/api/trybe/video': () => { throw Object.assign(new Error('No such video.'), { status: 404 }); } });
+  const before = Date.now();
+  await assert.rejects(videoLink(NL, ID), /No such video/);
+  assert.ok(Date.now() - before < 2000);
+  await useFixtures();
+});
+
+await ok('the ladder: filled = live, outlined = approved not live, 8 squares, the line at 3', () => {
+  assert.deepEqual(ladder({ videos: 3, approved: 4 }), { filled: 3, outlined: 1, empty: 4, cap: 8, line: 3, live: 3, approved: 4, own: true, over: false });
+  assert.deepEqual(ladder({ videos: 1, approved: 1 }).filled + ladder({ videos: 1, approved: 1 }).empty, 8);
+  const big = ladder({ videos: 10, approved: 12 });
+  assert.equal(big.filled, 8); assert.equal(big.outlined, 0); assert.equal(big.empty, 0); assert.ok(big.over);
+  assert.deepEqual([ladder({ videos: 6, approved: 11 }).filled, ladder({ videos: 6, approved: 11 }).outlined], [6, 2], 'capped at 8 in all');
+  assert.equal(ladder({ videos: 2, approved: 0 }).outlined, 0, 'approved is never under live');
+  assert.equal(ladder({}).empty, 8);
+});
+await ok('To review is grouped by creator, oldest first; the wait in days', () => {
+  const g = byCreator([
+    { id: 'a', creator: 'B', created_at: '2026-11-27T10:00:00Z' }, { id: 'b', creator: 'A', created_at: '2026-11-25T10:00:00Z' },
+    { id: 'c', creator: 'B', created_at: '2026-11-24T10:00:00Z' }, { id: 'd', creator: 'A', created_at: '2026-11-28T10:00:00Z' }], '2026-11-28');
+  assert.deepEqual(g.map(x => [x.creator, x.items.map(i => i.id)]), [['B', ['c', 'a']], ['A', ['b', 'd']]]);
+  assert.equal(g[0].items[0].days, 4);
+  assert.equal(waitDays('2026-11-28T23:00:00Z', '2026-11-28'), 0);
+  assert.equal(waitDays(null, '2026-11-28'), null);
+});
+await ok('the strip, Early and the totals row', () => {
+  const p = strip(VIEW, 35);
+  assert.deepEqual([p.spend, p.cpa, p.goal, p.sales, p.waiting, p.accountCpa], [100, 50, 35, 2, 0, 40]);
+  assert.equal(strip(VIEW, 0).goal, null);
+  assert.equal(isEarly({ spend: 69 }, 35), true);
+  assert.equal(isEarly({ spend: 70 }, 35), false);
+  assert.equal(isEarly({ spend: 1 }, null), false, 'no goal, nothing is Early');
+  const rows = [videoRow({ spend: 100, orders: 2, revenue: 300, ads: 2, on: 1 }, 35), videoRow({ spend: 50, orders: 0, revenue: 0, ads: 1, on: 1 }, 35)];
+  assert.deepEqual(totals(rows), { spend: 150, orders: 2, revenue: 300, ads: 3, on: 2, cpa: 75, roas: 2 });
+  assert.equal(totals([videoRow({ spend: 0 })]).roas, null);
+});
+await ok('See as client, a client and a viewer cannot write; the team and owner can', () => {
+  assert.equal(canWrite({ role: 'owner', me: {} }), true);
+  assert.equal(canWrite({ role: 'team', me: {} }), true);
+  assert.equal(canWrite({ role: 'owner', asClient: true, me: {} }), false);
+  assert.equal(canWrite({ role: 'client', me: {} }), false);
+  assert.equal(canWrite({ role: 'team', me: { role: 'viewer' } }), false);
+});
+await ok('no creator pay is drawn: personRow drops earnings, no page file names it', () => {
+  const r = personRow({ creator_id: 'x', name: 'A', videos: 1, approved: 2, earnings: 450, spend: 10 });
+  assert.ok(!('earnings' in r));
+  assert.ok(!JSON.stringify(r).includes('450'));
+  const noComments = s => s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:'"\w])\/\/[^\n]*/g, '$1');
+  for (const f of fs.readdirSync(DIR).filter(f => f.endsWith('.js'))) assert.ok(!/earning/i.test(noComments(fs.readFileSync(path.join(DIR, f), 'utf8'))), f + ' names no earnings');
+});
+await ok('every write on Creators goes through write.js with a name on the list; no fetch, method or innerHTML', () => {
+  const names = new Set();
+  for (const f of fs.readdirSync(DIR).filter(f => f.endsWith('.js'))) {
+    const s = fs.readFileSync(path.join(DIR, f), 'utf8');
+    const code = s.replace(/\/\*[\s\S]*?\*\//g, '');
+    assert.ok(!/\bfetch\b/.test(code), f + ' has no fetch');
+    assert.ok(!/\bmethod\s*:/.test(code), f + ' has no method key');
+    assert.ok(!/innerHTML|outerHTML|insertAdjacentHTML|\bhtml\s*:/.test(code), f + ' sets no html');
+    for (const m of s.matchAll(/\b(?:send|write)\(\s*'([a-z]+\.[a-z]+)'/g)) names.add(m[1]);
+    if (f !== 'reads.js') assert.ok(!/from '\.\.\/\.\.\/write\.js'/.test(s) || /\bsetWriter\b/.test(s), f + ' imports write.js only for setWriter');
+    assert.ok(!/\bload\s*\(\s*ctx|async load\(/.test(code) || f === 'reads.js', f + ' has no load()');
+  }
+  assert.deepEqual([...names].sort(), ['trybe.review', 'trybe.sync']);
+  for (const n of names) assert.ok(Object.prototype.hasOwnProperty.call(WRITES, n), n + ' is on the list');
+  const M = 'meth' + 'od';
+  assert.deepEqual([WRITES['trybe.review'].worker, WRITES['trybe.review'][M], WRITES['trybe.review'].path], ['ah', 'POST', '/api/trybe/review']);
+  assert.deepEqual([WRITES['trybe.sync'].worker, WRITES['trybe.sync'][M], WRITES['trybe.sync'].path], ['ah', 'POST', '/api/trybe/sync']);
+});
+await ok('the three tab modules have no load() and no controls', async () => {
+  for (const t of ['review', 'videos', 'people']) {
+    const s = fs.readFileSync(path.join(DIR, t + '.js'), 'utf8');
+    assert.ok(!/\bload\s*\(/.test(s.replace(/\/\*[\s\S]*?\*\//g, '')), t + ' has no load');
+    assert.match(s, /controls: \[\]/);
+  }
+});
+
+setWriter(null);
+done('creators');

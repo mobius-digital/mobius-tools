@@ -65,6 +65,16 @@ const HIDDEN = [
   L('more', 'More', 'menu', 'all', 'Every page.'),
 ];
 
+/* Mobius-only switches (agency features from GET /api/settings, set in app.js). A line with { feature } shows and
+   opens only when that flag is exactly true; v6 never writes a flag. */
+let FEATURES = {};
+export function setFeatures(f) { FEATURES = f && typeof f === 'object' ? f : {}; }
+const featOn = l => !l.feature || FEATURES[l.feature] === true;
+/* Creators: the team and owner only, behind the creatorProgram switch, after Creative */
+const CREATORS = L('creators', 'Creators', 'video', 'team', 'Creator videos waiting for a yes, the approved videos running as ads with their results, and where each creator sits on the ladder.',
+  [t('review', 'To review'), t('videos', 'Videos'), t('people', 'People')], { feature: 'creatorProgram' });
+AREAS.splice(AREAS.findIndex(l => l.id === 'creative') + 1, 0, CREATORS);
+
 const canSee = (who, role) => (who === 'owner' ? role === 'owner' : who === 'all' || role !== 'client');
 
 /* ---------- Sale day: peak days only ---------- */
@@ -105,7 +115,7 @@ export function menuFor(view, role, { brand, now } = {}) {
     ? [...agency]
     : [{ group: null, lines: [...(peakOn(brand, now) ? [SALE_DAY] : []), ...AREAS] }, ...agency];
   return [...groups, PREVIEW]
-    .map(g => ({ group: g.group, lines: g.lines.filter(l => canSee(l.who, role)).map(l => shape(l, brand)) }))
+    .map(g => ({ group: g.group, lines: g.lines.filter(l => canSee(l.who, role) && featOn(l)).map(l => shape(l, brand)) }))
     .filter(g => g.lines.length);
 }
 /** A line by id, from any menu (the router uses it; who can open it is checked there). */
@@ -113,7 +123,7 @@ export function lineOf(id, brand) {
   for (const l of [SALE_DAY, ...AREAS, ...AGENCY, ...PREVIEW.lines, ...HIDDEN]) if (l.id === id) return shape(l, brand);
   return null;
 }
-export const canOpen = (line, role) => !!line && canSee(line.who, role);
+export const canOpen = (line, role) => !!line && canSee(line.who, role) && featOn(line);
 /** Lines that open by address even when they are not in the menu: the top bar and account menu lines, and Sale day
     (a link to it still opens on a day it is not pinned, and shows the sale's last numbers). */
 export const HIDDEN_IDS = [...HIDDEN.map(l => l.id), SALE_DAY.id, 'changes'];

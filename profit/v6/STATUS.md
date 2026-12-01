@@ -1,5 +1,35 @@
 # v6 status
 
+## 2026-12-01: Creators (P6), a brand menu line behind the creatorProgram switch
+
+Brand menu line **Creators** after Creative, three tabs: To review (`creators/review`), Videos (`creators/videos`),
+People (`creators/people`). Files: `pages/creators/` (`review.js`, `videos.js`, `people.js` the tabs, `page.js` the
+shared head and strip, `sheet.js` the video sheet, `model.js` pure parts, `reads.js`, `sample.js`, `styles.js`), test
+`tests/creators.mjs`.
+- Gates: the line carries `{ feature: 'creatorProgram' }`; `menu.js` hides it (`menuFor`) and refuses it by address
+  (`canOpen`) unless the agency flag from GET `/api/settings` is exactly `true` (`setFeatures` from `app.js`). v6
+  never writes the flag. Team and owner only (the review route is team only). Per brand: `has_key` from GET
+  `/api/trybe`; no key = "No creator program connected for this brand" and no review read (that route answers 400).
+- Head: tab counts (To review, Videos live, People), "Trybe read 1:52 PM" from `synced_at`, Refresh (`trybe.sync`
+  then both reads new). Strip: Creator spend (Meta) with its share of all Meta spend, Cost per sale (Triple Whale)
+  as a bullet against the brand's goal cost per sale, Sales (Triple Whale), Waiting to load with the oldest age.
+- To review: 9:16 cards grouped by creator, oldest first, "Waiting 4 days". The video sheet (`?video=<id>`): the
+  player reads Trybe's 20 minute link on Play (always new, one retry, then "Could not load this video"), the
+  transcript line, Approve (a confirm first: "Approving pays <creator> for this video."), Send back (off until a
+  note is typed), Decline (a confirm: it cannot be undone). After a yes both reads are new; on a refusal the sheet
+  stays with the server's words. No answer buttons for See as client or a viewer.
+- Videos: the approved videos waiting to load (read only; loading stays on Creative > Production), then the live
+  videos with Meta delivery and Triple Whale results, "Early" under the wait window (less than 2x the goal cost per
+  sale spent), a totals row worked from the sums.
+- People: a row per creator with live videos, the ladder (8 squares, a line after 3: filled = live videos, outlined
+  = approved not live), spend, sales, cost per sale against the goal, "Quiet 12 days" at 7 days or more. What a
+  creator is paid is never drawn.
+- Writes: `trybe.review` (ah POST `/api/trybe/review`), `trybe.sync` (ah POST `/api/trybe/sync`). Sample world:
+  Northlake Golf (5 videos from 3 creators, 6 live, 2 waiting, 4 creators); every other brand has no key.
+- Cut (plan): bar checks, frame stops, near-copy brackets, Load from the band, Own set / Pool grouping and budgets,
+  the creator sheet, Suggestions (creator-moves), the all brands switch, filters, hook and hold, the client view.
+- Live check owed: GET `/api/settings` through the engine returns `features.creatorProgram`.
+
 ## 2026-12-01: Meetings (Track A): Team meeting and Client call
 
 Agency menu line **Meetings** (team and owner), two tabs: Team meeting (`meetings/team`) and Client call
