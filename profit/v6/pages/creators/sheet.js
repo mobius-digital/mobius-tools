@@ -43,7 +43,9 @@ export function openVideo(ctx, item, { act, canWrite = false, today, onDone } = 
     const play = h('button', { type: 'button', class: 'cs-play', 'aria-label': 'Play the video' }, ic('play'));
     play.addEventListener('click', () => { st.tries = 0; start(); });
     const thumb = safeUrl(item.thumb);
-    swap(stage, thumb ? h('img', { src: thumb, alt: '', style: { position: 'absolute', inset: '0', width: '100%', height: '100%', objectFit: 'cover' }, referrerpolicy: 'no-referrer' }) : null,
+    const poster = thumb ? h('img', { src: thumb, alt: '', style: { position: 'absolute', inset: '0', width: '100%', height: '100%', objectFit: 'cover' }, referrerpolicy: 'no-referrer' }) : null;
+    if (poster) poster.addEventListener('error', () => poster.remove(), { once: true });
+    swap(stage, poster,
       h('div', { style: { position: 'relative' } }, play), note ? h('p', { class: 'cs-note', role: 'status' }, note) : null);
   }
   async function start() {

@@ -38,6 +38,13 @@ const dateWords = iso => { const d = new Date(String(iso).slice(0, 10) + 'T12:00
 const shortDay = ymd => { const d = new Date(ymd + 'T12:00:00Z'); return `${WD[d.getUTCDay()]} ${d.getUTCDate()}`; };
 const periodTitle = (period, start, end) => (period === 'monthly' ? `${MONTH[+start.slice(5, 7) - 1]} report` : `Weekly report, ${datesLabel(start, end)}`);
 
+/* a picture that fails to load (an expired link) leaves the plain tile, never a broken image */
+function picOrNone(src) {
+  const img = h('img', { src, alt: '', loading: 'lazy', referrerpolicy: 'no-referrer' });
+  img.addEventListener('error', () => img.remove(), { once: true });
+  return img;
+}
+
 /** Lines (strings or { text }) as plain strings. */
 const lines = v => (Array.isArray(v) ? v : []).map(x => (typeof x === 'string' ? x : x && typeof x === 'object' ? x.text : '')).map(clean).filter(Boolean).slice(0, 6);
 
@@ -159,7 +166,7 @@ export function renderPublic(root, v) {
       h('p', { class: 'pr-note' }, 'Platform sales are Triple Whale attributed and overlap, so they add up to more than the store.')) : null,
     day_by_day: () => chart ? h('section', null, lab('Day by day'), h('p', { class: 'pr-legend' }, h('i', { class: 'k-sales' }), 'Store sales', h('i', { class: 'k-spend' }), 'Ad spend'), chart) : null,
     best_ads: () => v.ads.length ? h('section', null, lab('Best ads'), h('div', { class: 'pr-ads' }, v.ads.map(x => h('article', { class: 'pr-ad' },
-      h('div', { class: 'pr-pic' }, x.thumb ? h('img', { src: x.thumb, alt: '', loading: 'lazy', referrerpolicy: 'no-referrer' }) : null, x.video ? h('span', { class: 'pr-vid' }, 'Video') : null),
+      h('div', { class: 'pr-pic' }, x.thumb ? picOrNone(x.thumb) : null, x.video ? h('span', { class: 'pr-vid' }, 'Video') : null),
       h('div', { class: 'pr-ab' }, h('b', null, x.title), h('span', { class: 'pr-quiet num' }, `${x.spend} spent${x.roas ? ', ' + x.roas + ' ROAS' : ''}`))))),
       h('p', { class: 'pr-note' }, 'ROAS here is Triple Whale attributed.')) : null,
     plan: () => plans,
