@@ -65,9 +65,9 @@ export function useFetch(f) { F = f; }
 const TEMPLATE = '1218874412343799';            // MD - Template 2026 v2
 const DRIVE_TEMPLATE = '1rPYv4HRCpDEny66Ux-gIFmkOqSuurgYF';   // "# Client Template Folder": new folders go beside it
 const OWNER = 'cole@go-mobius-digital.com';
-const ONBOARD_FORM = 'https://tools.go-mobius-digital.com/onboard/?t=';
+const ONBOARD_FORM = 'https://mobiuslocus.com/onboard/?t=';
 const CALENDLY = 'https://calendly.com/mobius-digital/strategy-session';
-const ONBOARD_V5 = 'https://locus.go-mobius-digital.com/profit/v5/';
+const ONBOARD_V5 = 'https://mobiuslocus.com/profit/v5/';
 export const STEPS = ['asana', 'onboard', 'drive', 'slack', 'frame', 'stripe', 'contract', 'email', 'summary'];
 const NEWBIZ = 'C0BV9L8NV33';   // #mobius-newbiz (private), 2026-09-05
 const ROLE_LABEL = { strategist: 'creative strategist', buyer: 'media buyer', editor: 'video editor', designer: 'graphic designer' };
@@ -854,10 +854,10 @@ async function contractState(env, r) {
   /* Before it is signed the text can still change: the screen gets the current text to edit from,
      and the earlier versions (what was sent when) without their full text. */
   const history = (rv?.history || []).map(h => ({ version: h.version, sent_at: h.sent_at, custom: !!h.custom, term: h.term }));
-  const amendments = r.token ? ((await env.DB.prepare(`SELECT token, status, sent_at, signed_at, client_name, vars_json FROM p_contract WHERE token LIKE ?1 ORDER BY sent_at`).bind(`${r.token}a%`).all().catch(() => ({ results: [] }))).results || []).map(a => ({ n: safeJson(a.vars_json, {}).amendment, status: a.status, sent_at: a.sent_at, signed_at: a.signed_at, signed_by: a.client_name, url: `https://tools.go-mobius-digital.com/onboard/sign.html?t=${a.token}` })) : [];
+  const amendments = r.token ? ((await env.DB.prepare(`SELECT token, status, sent_at, signed_at, client_name, vars_json FROM p_contract WHERE token LIKE ?1 ORDER BY sent_at`).bind(`${r.token}a%`).all().catch(() => ({ results: [] }))).results || []).map(a => ({ n: safeJson(a.vars_json, {}).amendment, status: a.status, sent_at: a.sent_at, signed_at: a.signed_at, signed_by: a.client_name, url: `https://mobiuslocus.com/onboard/sign.html?t=${a.token}` })) : [];
   return { call: safeJson(r.steps_json, {}).call || null, amendments, defaults: contractDefaults(r), status: row?.status || null, sent_at: row?.sent_at || null, signed_at: row?.signed_at || null, signed_by: row?.client_name || null,
     vars: rv ? Object.fromEntries(Object.entries(rv).filter(([k]) => k !== 'history')) : null, html: row?.status === 'sent' ? row.html : null, version: rv?.version || (row ? 1 : null), history,
-    url: r.token ? `https://tools.go-mobius-digital.com/onboard/sign.html?t=${r.token}` : null };
+    url: r.token ? `https://mobiuslocus.com/onboard/sign.html?t=${r.token}` : null };
 }
 
 /* ---------------- summary ---------------- */
@@ -1253,7 +1253,7 @@ async function yourAdsUrl(env, act) {
     tokens[tok] = { act_id: act, created: new Date().toISOString() };
     await env.DB.prepare(`INSERT INTO settings (key, value) VALUES ('reportTokens', ?1) ON CONFLICT(key) DO UPDATE SET value = excluded.value`).bind(JSON.stringify(tokens)).run();
   }
-  return `https://locus.go-mobius-digital.com/yourads/?t=${tok}`;
+  return `https://mobiuslocus.com/yourads/?t=${tok}`;
 }
 
 /* Ticks a box on the client's onboarding form that Locus already knows the answer to, so the
@@ -1338,7 +1338,7 @@ async function welcomeOnJoin(env, r) {
 
 /* Where the strategist reads the answers. A client with a brand (every one started since phase 3) opens
    Brand info straight on it; an older pending one has only their form. */
-const LOCUS_BRAND = (act, view) => `https://locus.go-mobius-digital.com/profit/?open=brand&act=${encodeURIComponent(act)}&view=${view}`;
+const LOCUS_BRAND = (act, view) => `https://mobiuslocus.com/profit/?open=brand&act=${encodeURIComponent(act)}&view=${view}`;
 const answersBtn = (r, view = 'info') => r.act_id ? [{ label: view === 'research' ? 'Open Research in Locus' : 'Open their answers in Locus', url: LOCUS_BRAND(r.act_id, view) }]
   : r.token ? [{ label: 'Open their answers', url: `${ONBOARD_FORM}${r.token}` }] : [];
 
@@ -1398,7 +1398,7 @@ export async function sendReminder(env, r, kind) {
   }
   if (kind === 'agreement') {
     const signTo = (await env.DB.prepare(`SELECT client_email FROM p_contract WHERE token = ?1`).bind(r.token).first().catch(() => null))?.client_email || r.contact_email;
-    await sendMail(env, signTo, `A quick reminder: our agreement is ready to sign`, `${hi}\n\nJust a reminder that our services agreement for ${r.name} is waiting for your signature. It takes a minute:\nhttps://tools.go-mobius-digital.com/onboard/sign.html?t=${r.token}\n\nThanks,`);
+    await sendMail(env, signTo, `A quick reminder: our agreement is ready to sign`, `${hi}\n\nJust a reminder that our services agreement for ${r.name} is waiting for your signature. It takes a minute:\nhttps://mobiuslocus.com/onboard/sign.html?t=${r.token}\n\nThanks,`);
     return 'The signing link went to them again from your Gmail.';
   }
   if (kind === 'form') {
@@ -1520,7 +1520,7 @@ export async function newClientTick(env) {
     /* The voice interview, where they will see it: their Slack channel (as Cole) once they are in,
        else email. Asana's "Help us find your voice" task already carries it and ticks itself on Finish. */
     if (j.ok && !steps.voice_sent) {
-      const link = `https://tools.go-mobius-digital.com/onboard/voice.html?t=${r.token}`;
+      const link = `https://mobiuslocus.com/onboard/voice.html?t=${r.token}`;
       const note = `Thanks for sending the onboarding form! One more thing when you have 20 minutes (after our strategy call is perfect): your voice interview.\n${link}\n\nYou talk, we ask, then you rate a few sample lines. It becomes the guide every ad and email we write for you is checked against.`;
       let how = null;
       const onbTok = await senderToken(env, 'onboarding_slack');

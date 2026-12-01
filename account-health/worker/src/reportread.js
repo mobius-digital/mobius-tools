@@ -28,10 +28,10 @@
 
 export const READ_MODEL = 'claude-sonnet-5-5';
 const ATTR_MODEL = 'lastPlatformClick';
-const LOCUS_V5 = 'https://locus.go-mobius-digital.com/profit/v5/';
+const LOCUS_V5 = 'https://mobiuslocus.com/profit/v5/';
 /* The client's report page (2026-12-01): the v6 page. profit/v5/report.html forwards there, so every link already sent
    keeps working. */
-const PAGE = 'https://locus.go-mobius-digital.com/profit/v6/report.html';
+const PAGE = 'https://mobiuslocus.com/profit/v6/report.html';
 
 const SQL = `CREATE TABLE IF NOT EXISTS p_report_read (
   act_id       TEXT NOT NULL,

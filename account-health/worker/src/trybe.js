@@ -466,7 +466,7 @@ ${embed.description || ''}`).replace(/(^|\s)(https:\/\/\S+)/g, '$1<$2>').slice(0
   return (await r.json()).id;
 }
 export function mondayPost(name, slug, w) {
-  const hub = `https://locus.go-mobius-digital.com/angles/${slug}/`;
+  const hub = `https://mobiuslocus.com/angles/${slug}/`;
   const ideas = (w.daily || []).slice(0, 7).map((x, i) => `**${i + 1}. ${x.title}**${x.opener ? `\nFirst line: "${x.opener}"` : ''}`).join('\n\n');
   const offer = w.offer && w.offer.head ? `\n\n**The deal to say:** ${w.offer.head}${w.offer.line ? ` ${w.offer.line}` : ''}` : '';
   const call = w.call && w.call.when ? `\n\n**Monday call:** ${w.call.when}, in the Monday Call room here on Discord.` : '';
@@ -475,7 +475,7 @@ export function mondayPost(name, slug, w) {
 export function fridayPost(wins, slug) {
   /* No counts in the creator Discord (Cole 11-13): the top videos, ranked, never how many sales. */
   const lines = wins.slice(0, 6).map((x, i) => `**${i + 1}.** ${x.tag || `**${x.creator}**`}${x.product ? `, ${x.product}` : ''}`).join('\n');
-  return { title: 'This week\'s winners', description: noDash(`This week's top creator videos:\n\n${lines}\n\nWatch what they did, then make your version. This week's ideas: https://locus.go-mobius-digital.com/angles/${slug}/`).slice(0, 4000) };
+  return { title: 'This week\'s winners', description: noDash(`This week's top creator videos:\n\n${lines}\n\nWatch what they did, then make your version. This week's ideas: https://mobiuslocus.com/angles/${slug}/`).slice(0, 4000) };
 }
 /* ---------- Friday winners, v2 (2026-11-05, Cole: "looks plain") ----------
    A person's voice, not a report: a short opener, then one message per winning video with the video itself, so it plays
@@ -508,7 +508,7 @@ const shortProduct = p => clip(String(p || '').split(',')[0].split(' - ')[0].spl
 const firstName = n => String(n || 'A creator').trim().split(/\s+/)[0];
 /** The words of a v2 winners post (pure; the tests and the preview use it). */
 export function fridayMessages(wins, slug, seed) {
-  const hub = `https://locus.go-mobius-digital.com/angles/${slug}/`;
+  const hub = `https://mobiuslocus.com/angles/${slug}/`;
   const list = wins.slice(0, 4);
   const lineOf = pickBy(WIN_LINE, seed + 'l');
   /* Praise by name (2026-11-13): a creator in the Discord is tagged (w.tag = <@id>), everyone else by first name. */
@@ -682,7 +682,7 @@ export async function trybeFollowups(env, d, act, { today } = {}) {
   const v = await trybeView(env, d, act, { today });
   const amb = await env.DB.prepare(`SELECT slug, display_name FROM p_amb_brand WHERE act_id = ?1`).bind(act).first().catch(() => null);
   const brand = amb?.display_name || (await env.DB.prepare(`SELECT name FROM brands WHERE id = ?1`).bind(act).first().catch(() => null))?.name || 'the brand';
-  const hub = amb?.slug ? `https://locus.go-mobius-digital.com/angles/${amb.slug}/` : '';
+  const hub = amb?.slug ? `https://mobiuslocus.com/angles/${amb.slug}/` : '';
   const dcd = await dcDoc(env, act);
   const joinLink = dcd && dcd.built_at && amb?.slug ? `${JOIN_BASE}/join/${amb.slug}` : '';
   const inDc = new Set(joinLink ? ((await env.DB.prepare(`SELECT creator_id FROM p_dc_member WHERE act_id = ?1 AND removed_at IS NULL`).bind(act).all().catch(() => ({ results: [] }))).results || []).map(r => r.creator_id) : []);
@@ -989,7 +989,7 @@ export async function trybeTick(env, d, { force = false } = {}) {
       const seen = new Set(((await env.DB.prepare(`SELECT sub_id FROM p_trybe_sub WHERE act_id = ?1 AND alerted IS NOT NULL`).bind(b.act_id).all()).results || []).map(r => r.sub_id));
       const fresh = v.queue.filter(q => q.state === 'not_launched' && q.days >= STALE_DAYS && !seen.has(q.sub_id));
       const team = d.teamOf ? ((await d.teamOf(env, [b.act_id]).catch(() => ({})))[b.act_id] || {}) : {};
-      const msg = staleMessage(b.name, fresh, monday ? v.creators.filter(c => c.rebook) : [], `${d.appUrl || 'https://locus.go-mobius-digital.com'}/?open=trybe&act=${b.act_id}`,
+      const msg = staleMessage(b.name, fresh, monday ? v.creators.filter(c => c.rebook) : [], `${d.appUrl || 'https://mobiuslocus.com'}/?open=trybe&act=${b.act_id}`,
         { oldReview, dcWait, buyer: await laneWho(env, d, laneOwner('MEDIA BUYING', team)), strat: await laneWho(env, d, laneOwner('CREATORS', team)) });
       if (!msg) continue;
       await d.slackPost(env, b.slack_channel, msg.text, msg.blocks, { username: 'Locus' });

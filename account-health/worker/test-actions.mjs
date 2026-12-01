@@ -61,7 +61,7 @@ await check('the reminder message: one line per item, overdue marked, a Done but
   const one = reminderMessage('Alpha Golf', 'Ahsan', [{ id: 'z', act_id: 'brand_alpha', text: 'Write the flow', area: 'email', due: '2026-10-10' }], '2026-10-14', '<@U_AHSAN>');
   assert.equal(one.blocks[0].text.text, 'EMAIL · Alpha Golf: Write the flow', 'one task = the task is the ask; its area is the lane');
   assert.equal(one.blocks[1].text.text, '<@U_AHSAN>  was due Sat, Oct 10');
-  const btns = m.blocks.find(b => b.type === 'actions').elements; assert.equal(btns.length, 3); assert.equal(btns[0].action_id, 'act_done_0'); assert.deepEqual(JSON.parse(btns[0].value), { id: 'x' }); assert.equal(btns[2].url, 'https://locus.go-mobius-digital.com/profit/?open=actions&act=brand_alpha');
+  const btns = m.blocks.find(b => b.type === 'actions').elements; assert.equal(btns.length, 3); assert.equal(btns[0].action_id, 'act_done_0'); assert.deepEqual(JSON.parse(btns[0].value), { id: 'x' }); assert.equal(btns[2].url, 'https://mobiuslocus.com/profit/?open=actions&act=brand_alpha');
   assert.ok(!/—/.test(JSON.stringify(m)));
 });
 await check('the tick: nothing before the hour; then one post per owner per brand (internal channel; agency to the Strategist channel; a DM when the brand has no channel), once a day, overdue again tomorrow', async () => {

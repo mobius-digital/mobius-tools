@@ -1,0 +1,43 @@
+# The OLD tools address, tools.go-mobius-digital.com, after the move to mobiuslocus.com (2026-12-01).
+#
+# This repository's GitHub Pages site used to be built straight from main (legacy "deploy from a branch"). It now
+# publishes the redirect tree from .github/pages/build-redirects.sh: every page sends the browser to the same path,
+# query and hash on https://mobiuslocus.com; images and other files stay real so emails already sent keep their logos.
+#
+# Takes effect once the repository's Pages source is "GitHub Actions"
+# (`gh api -X PUT repos/mobius-digital/mobius-tools/pages -f build_type=workflow`). The custom domain stays set there.
+name: Publish tools address (redirects)
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    if: ${{ github.repository == 'mobius-digital/mobius-tools' }}
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build the redirect site
+        run: bash .github/pages/build-redirects.sh /tmp/site tools.go-mobius-digital.com
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: /tmp/site
+
+      - id: deploy
+        uses: actions/deploy-pages@v4

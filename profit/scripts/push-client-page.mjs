@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /* Push a client report page to Locus (profit/worker/src/clientpage.js). Same slug again = same link, new content.
  *   LOCUS_TOKEN=<admin token or Locus session> node profit/scripts/push-client-page.mjs <file.html> <slug> "<title>" <act>[,<act>...]
- * Prints the public link (locus.go-mobius-digital.com/profit/r.html?t=...). The source lives in profit/client-reports/. */
+ * Prints the public link (mobiuslocus.com/profit/r.html?t=...). The source lives in profit/client-reports/. */
 import { readFileSync } from 'node:fs';
 const [file, slug, title, acts] = process.argv.slice(2);
 const token = process.env.LOCUS_TOKEN;

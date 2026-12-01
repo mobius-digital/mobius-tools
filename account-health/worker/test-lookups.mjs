@@ -247,7 +247,7 @@ await ok('revenue, one day, and it says which revenue', async () => {
   assert.equal(r.line, 'Alpha Golf revenue was $2,534.00 on Nov 16, 2026.');
   assert.equal(r.lookup.numbers.revenue, 2534);
   assert.ok(r.text.includes(L.REVENUE_DEF)); assert.ok(r.text.includes('Source: Triple Whale.'));
-  assert.ok(r.text.includes('https://locus.go-mobius-digital.com/profit/?open=store&act=brand_alpha'));
+  assert.ok(r.text.includes('https://mobiuslocus.com/profit/?open=store&act=brand_alpha'));
   assert.ok(r.text.trim().endsWith(L.ASK_WHY_LINE));
   assert.deepEqual([r.lookup.from, r.lookup.to, r.lookup.window, r.via, r.cost], ['2026-11-16', '2026-11-16', 'Nov 16, 2026', 'code', 0]);
   assert.deepEqual(r.lookup.page, { line: 'sales', tab: 'by-day' });
@@ -696,7 +696,7 @@ await ok('ON, Slack: text people typed is posted as plain text, never as a ping 
       assert.equal(await L.lookupSlack(env, { type: 'app_mention', channel: 'C0ALPHA', user: 'U_TEAM', ts: '500.1', text }, { act_id: 'brand_alpha' }, deps()), true, text);
       const p = slackCalls.find(c => c.method === 'chat.postMessage').params, shown = p.blocks[0].text.text + '\n' + p.text;
       assert.ok(!/<[!@#]|<https?:/.test(shown), text + ' -> ' + shown); assert.ok(shown.includes('&lt;'), text);
-      assert.ok(p.blocks[1].elements.some(b => b.action_id === 'noop_open' && /^https:\/\/locus\./.test(b.url)), text);    // the only link is the button the code built
+      assert.ok(p.blocks[1].elements.some(b => b.action_id === 'noop_open' && /^https:\/\/mobiuslocus\.com\//.test(b.url)), text);    // the only link is the button the code built
     }
   } finally { cal.db.exec(`DELETE FROM events WHERE id = 'e9'`); db.exec(`DELETE FROM p_br_batch WHERE id = 'b9'`); }
 });

@@ -9,7 +9,7 @@
  * "why is it Mobius Ledger right now… is there any way to make it easier to
  * understand". This is that: one address, named for the job, owned by nobody.
  *
- * WHY NOT tools.go-mobius-digital.com/slack — the obvious nicer answer. A
+ * WHY NOT mobiuslocus.com/slack — the obvious nicer answer. A
  * Cloudflare Worker can only serve a hostname whose DNS Cloudflare hosts, and
  * this zone is on Squarespace/Google nameservers; `tools` is already a CNAME to
  * GitHub Pages. Cloudflare rejects adding a bare subdomain, so a branded URL

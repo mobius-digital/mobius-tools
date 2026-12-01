@@ -25,7 +25,7 @@ import { resolveBrandId } from './brands.js';
 import { lanePost, laneOwner, fyi } from './lane.js';
 import { jobOn } from './jobflags.js';
 
-const LOCUS = 'https://locus.go-mobius-digital.com/profit/';
+const LOCUS = 'https://mobiuslocus.com/profit/';
 const WHAT = ['studio', 'link', 'offer', 'date'];
 const clean = (s, n = 2000) => String(s ?? '').trim().slice(0, n);
 const okUrl = s => { try { const u = new URL(String(s || '')); return /^https?:$/.test(u.protocol) ? u.toString().slice(0, 600) : ''; } catch { return ''; } };

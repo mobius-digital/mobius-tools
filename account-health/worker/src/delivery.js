@@ -20,7 +20,7 @@ export function deliveryMessage(a, who, r, { money, url, now, at } = {}) {
       ...(r.budget != null ? [{ label: "Today's budgets", value: fmt(r.budget) }] : []),
     ],
     source: 'Meta', at: at || new Date(), now, context: "compared with the last 7 days, capped at today's budgets",
-    buttons: [{ label: 'Open in Locus', url: `${url || 'https://locus.go-mobius-digital.com/profit/'}?open=meta&act=${encodeURIComponent(a.act_id)}` }],
+    buttons: [{ label: 'Open in Locus', url: `${url || 'https://mobiuslocus.com/profit/'}?open=meta&act=${encodeURIComponent(a.act_id)}` }],
   });
 }
 

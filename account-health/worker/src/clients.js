@@ -30,9 +30,9 @@ const OWNER = 'cole@go-mobius-digital.com';
 const DOMAIN = 'go-mobius-digital.com';
 /* Where invite links, emailed sign-in links (no onboarding) and the invite email point: Locus v6 (2026-12-01), which
    signs people in and sends a client on to v5 until v6 opens to clients. Roll back = this one line. */
-export const LOCUS_URL = 'https://locus.go-mobius-digital.com/profit/v6/';
+export const LOCUS_URL = 'https://mobiuslocus.com/profit/v6/';
 /* Locus v5: where an onboarding invite and a sign-in link for a login with an onboarding checklist open (2026-11-26). */
-export const ONBOARD_URL = 'https://locus.go-mobius-digital.com/profit/v5/';
+export const ONBOARD_URL = 'https://mobiuslocus.com/profit/v5/';
 const lower = s => String(s || '').trim().toLowerCase();
 const emailOk = e => /^[^@\s,;<>]+@[^@\s,;<>]+\.[^@\s,;<>]+$/.test(e);
 const firstName = s => String(s || '').trim().split(/\s+/)[0] || '';
@@ -433,7 +433,7 @@ export async function handleClients(request, env, path, json, { isAdmin, session
     /* The creator link, where the page is live. */
     for (const b of me?.brands || []) {
       const row = await env.DB.prepare(`SELECT slug, live FROM p_amb_brand WHERE act_id = ?1`).bind(b.id).first().catch(() => null);
-      if (row?.slug && row.live) b.creator_link = `https://locus.go-mobius-digital.com/angles/${row.slug}`;
+      if (row?.slug && row.live) b.creator_link = `https://mobiuslocus.com/angles/${row.slug}`;
     }
     return json({ client: true, email: cs.email, ...me });
   }

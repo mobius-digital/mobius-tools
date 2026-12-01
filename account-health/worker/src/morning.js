@@ -11,7 +11,7 @@ import { jobOn } from './jobflags.js';
  *   The numbers are read ONCE as the owner (a minted session over the PROFIT binding) and filtered per person with
  *   brandsFor, so a client or a limited teammate only ever gets their own brands' lines. */
 const PROFIT_ORIGIN = 'https://mobius-profit.mobius-digital.workers.dev';
-const LOCUS = 'https://locus.go-mobius-digital.com/profit/';
+const LOCUS = 'https://mobiuslocus.com/profit/';
 const nice = s => s ? new Date(s + 'T12:00:00Z').toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', timeZone: 'UTC' }) : '';
 
 /** Reads /api/hub/kept?act=all as the owner. deps.profit(path, token) may replace the binding (tests). */
@@ -43,7 +43,7 @@ export async function dmPerson(env, deps, email, msg) {
   const u = await deps.slackApi(env, 'users.lookupByEmail', { email });
   if (!u || !u.ok || !u.user || !u.user.id) return { ok: false, error: (u && u.error) || 'no slack user' };
   if (u.user.is_bot || u.user.deleted) return { ok: false, error: 'not a person' };
-  const r = await deps.slackApi(env, 'chat.postMessage', { channel: u.user.id, text: msg.text, blocks: msg.blocks, attachments: msg.attachments, unfurl_links: false, username: 'Locus', icon_url: 'https://tools.go-mobius-digital.com/favicon.png' });
+  const r = await deps.slackApi(env, 'chat.postMessage', { channel: u.user.id, text: msg.text, blocks: msg.blocks, attachments: msg.attachments, unfurl_links: false, username: 'Locus', icon_url: 'https://mobiuslocus.com/favicon.png' });
   if (r && r.ok === false && /missing_scope|invalid_arg|not_allowed/.test(String(r.error || ''))) {
     const r2 = await deps.slackApi(env, 'chat.postMessage', { channel: u.user.id, text: msg.text, blocks: msg.blocks, attachments: msg.attachments, unfurl_links: false });
     return r2 && r2.ok ? { ok: true, ts: r2.ts } : { ok: false, error: (r2 && r2.error) || 'slack' };

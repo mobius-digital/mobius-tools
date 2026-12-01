@@ -35,7 +35,7 @@
 
 import { laneBlocks, laneOfArea } from './lane.js';
 import { jobOn } from './jobflags.js';
-const LOCUS = 'https://locus.go-mobius-digital.com/profit/';
+const LOCUS = 'https://mobiuslocus.com/profit/';
 const SQL = [
   `CREATE TABLE IF NOT EXISTS p_action (
     id            TEXT PRIMARY KEY,

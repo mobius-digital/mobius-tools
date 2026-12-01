@@ -60,7 +60,7 @@ const MCP_PATH = '/ai/mcp';
 const API_PATH = '/api/connect-ai';
 const PROFIT_ORIGIN = 'https://mobius-profit.mobius-digital.workers.dev';
 const AH_ORIGIN = 'https://ah.internal';
-const APP_URL = 'https://locus.go-mobius-digital.com/profit/';
+const APP_URL = 'https://mobiuslocus.com/profit/';
 const KEY_RE = /^lk_[A-Za-z0-9_-]{24,80}$/;
 const DAY = 86400e3;
 export const DEFAULT_DAYS = 90, MAX_DAYS = 365, MAX_LIVE_KEYS = 5, PROPOSAL_HOURS = 24;

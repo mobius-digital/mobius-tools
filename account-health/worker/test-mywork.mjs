@@ -90,7 +90,7 @@ const text = dmText(r, noma, today);
 ok(text.startsWith('*MY WORK · Today*\n'), 'lane header');
 ok(text.split(`<@${NOMA}>`).length === 2, 'tagged once');
 ok(/\n• /.test(text) && text.includes('*Late*') && text.includes('*Coming up*'), 'bullets, Late and Coming up');
-ok(text.endsWith('<https://locus.go-mobius-digital.com/profit/?open=mywork|Open My work>'), 'links to ?open=mywork');
+ok(text.endsWith('<https://mobiuslocus.com/profit/?open=mywork|Open My work>'), 'links to ?open=mywork');
 ok(!/[\u2014\u2013]/.test(text), 'no em dashes');
 ok(dmText({ items: [{ bucket: 'today', done: true, text: 'x', brand: 'b' }], counts: {} }, noma, today) === null, 'nothing open, no DM');
 

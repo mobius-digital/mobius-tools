@@ -1,18 +1,12 @@
-# Locus at locus.go-mobius-digital.com.
+# The OLD Locus address, locus.go-mobius-digital.com, after the move to mobiuslocus.com (2026-12-01).
 #
-# GitHub Pages gives one repository one custom domain, and this repository's
-# Pages site is tools.go-mobius-digital.com (Pulse, Restock, the Ledger and
-# Locus at /profit/). To give Locus an address of its own without moving the
-# domain's DNS to Cloudflare (which would put the Workspace mail records in
-# the blast radius, see DNS-MOVE-PLAN.md), the same tree is published a second
-# time to the mobius-digital/locus repository, whose Pages site answers to
-# locus.go-mobius-digital.com. Same paths (/profit/, /hq/, /mobius.css), so
-# every link that worked under tools.* works under locus.* unchanged; the root
-# goes straight to Locus.
+# Locus is served by Cloudflare at https://mobiuslocus.com (publish-mobiuslocus.yml). This address still answers,
+# from the mobius-digital/locus repository's GitHub Pages site (its DNS stays at Squarespace, untouched), but every
+# page on it is now a redirect to the same path, query and hash on mobiuslocus.com
+# (.github/pages/build-redirects.sh). Links already sent to clients and the team keep working.
 #
-# Needs the LOCUS_DEPLOY_KEY secret: the private half of a write deploy key on
-# mobius-digital/locus (made 2026-11-04).
-name: Publish Locus
+# Needs the LOCUS_DEPLOY_KEY secret: the private half of a write deploy key on mobius-digital/locus (made 2026-11-04).
+name: Publish Locus (old address, redirects)
 
 on:
   push:
@@ -26,18 +20,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Build the site tree
-        run: |
-          mkdir -p /tmp/site
-          rsync -a --exclude .git --exclude .github --exclude node_modules ./ /tmp/site/
-          echo "locus.go-mobius-digital.com" > /tmp/site/CNAME
-          cat > /tmp/site/index.html <<'HTML'
-          <!doctype html><meta charset="utf-8"><title>Locus</title>
-          <meta http-equiv="refresh" content="0; url=/profit/">
-          <script>location.replace('/profit/' + location.search + location.hash);</script>
-          <a href="/profit/">Open Locus</a>
-          HTML
-          touch /tmp/site/.nojekyll
+      - name: Build the redirect site
+        run: bash .github/pages/build-redirects.sh /tmp/site locus.go-mobius-digital.com
 
       - name: Publish to mobius-digital/locus
         uses: peaceiris/actions-gh-pages@v4

@@ -4,7 +4,7 @@
  * (paragraphs, bullet lines, clickable links) with his branded signature underneath.
  *
  * The Gmail API never adds the signature set in Gmail's own settings, so it is added here. The same
- * signature, for Gmail itself, is at tools.go-mobius-digital.com/brand/signature.html (copy, paste into
+ * signature, for Gmail itself, is at mobiuslocus.com/brand/signature.html (copy, paste into
  * Gmail > Settings > Signature).
  *
  * THE SENDER SWITCH (2026-11-26, onboarding). Two senders:
@@ -24,7 +24,7 @@ let F = (...a) => fetch(...a);
 export function useFetch(f) { F = f; }
 
 const OWNER = 'cole@go-mobius-digital.com';
-const LOGO = 'https://tools.go-mobius-digital.com/brand/mobius-logo-email.png';
+const LOGO = 'https://mobiuslocus.com/brand/mobius-logo-email.png';
 
 /** Messages that were not sent because env.MAIL_DRY was set (tests read it). */
 export const outbox = [];

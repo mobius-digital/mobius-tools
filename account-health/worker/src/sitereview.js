@@ -51,7 +51,7 @@ async function ensure(env) {
 }
 
 const COLE_SLACK = 'U06C37MDWD7';
-const LOCUS = 'https://locus.go-mobius-digital.com/profit/';
+const LOCUS = 'https://mobiuslocus.com/profit/';
 const SLUG = /^[a-z0-9][a-z0-9-]{0,59}$/;
 const SECTION = /^[a-z0-9][a-z0-9-]{0,39}$/;
 const BRAND = /^brand_[a-z0-9_]+$/;

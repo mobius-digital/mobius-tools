@@ -19,7 +19,7 @@ import { DEFAULT_PEOPLE, DEFAULT_CHANNEL } from './checkin.js';
 import { jobOn } from './jobflags.js';
 
 const COLE = 'U06C37MDWD7';
-const LOCUS = 'https://locus.go-mobius-digital.com/profit/';
+const LOCUS = 'https://mobiuslocus.com/profit/';
 const safe = (s, d) => { try { return s == null ? d : JSON.parse(s); } catch { return d; } };
 const md = text => ({ type: 'mrkdwn', text });
 const esc = s => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');

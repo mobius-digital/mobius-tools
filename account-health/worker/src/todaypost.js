@@ -15,7 +15,7 @@ import { SKIP as PAUSED } from './moved.js';
 import { laneBlocks, noDash } from './lane.js';
 import { jobOn } from './jobflags.js';
 const PROFIT_ORIGIN = 'https://mobius-profit.mobius-digital.workers.dev';
-const LOCUS = 'https://locus.go-mobius-digital.com/profit/';
+const LOCUS = 'https://mobiuslocus.com/profit/';
 export const TODAY_HOUR = 8, TODAY_LAST_HOUR = 13;
 const KINDS = ['scale', 'cut', 'trim', 'refresh', 'mixed'];
 const VERB = { scale: 'Scale', cut: 'Cut', trim: 'Trim', refresh: 'Refresh', mixed: 'Mixed, your call' };

@@ -40,7 +40,7 @@ export const CLIENT_DAY_MAX = 40;       // notes a client login may send in a Ce
 export const NIGHT_HOUR = 21;           // 9pm Central
 const TZ = 'America/Chicago';
 const OWNER_EMAIL = 'cole@go-mobius-digital.com';
-const V6 = 'https://locus.go-mobius-digital.com/profit/v6/';
+const V6 = 'https://mobiuslocus.com/profit/v6/';
 
 const SQL = [
   `CREATE TABLE IF NOT EXISTS p_note (

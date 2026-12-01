@@ -114,7 +114,7 @@ await check('one card per brand to its INTERNAL channel; internal = client chann
   assert.ok(lines.includes('*CLIENT · Alpha Golf*') && alphaCard.text.includes('<@U_AHSAN>\n• Chase the client: Fall polo samples · 4 days'), 'what the client owes is an ask under CLIENT');
   assert.ok(!/Weekly report/.test(alphaCard.text), 'no weekly line on a Tuesday');
   const btns = alphaCard.blocks.filter(b => b.type === 'actions').map(b => b.elements[0]);
-  assert.deepEqual(btns.map(b => [b.text.text, b.url, b.action_id]), [['Open Alpha Golf in Locus', 'https://locus.go-mobius-digital.com/profit/?act=brand_alpha', 'noop_open'], ['Make the ad calls', 'https://locus.go-mobius-digital.com/profit/?open=today&act=brand_alpha&doall=1', 'noop_open']]);
+  assert.deepEqual(btns.map(b => [b.text.text, b.url, b.action_id]), [['Open Alpha Golf in Locus', 'https://mobiuslocus.com/profit/?act=brand_alpha', 'noop_open'], ['Make the ad calls', 'https://mobiuslocus.com/profit/?open=today&act=brand_alpha&doall=1', 'noop_open']]);
   const beta = top.find(p => p.channel === 'C_BETA');
   assert.ok(!/Approve the client daily/.test(beta.text), 'a daily waiting is not a card line (2026-11-20: worker.js unsentAtNoonPass asks at noon)');
   assert.equal(beta.blocks.filter(b => b.type === 'actions').length, 1, 'no calls = no Make the calls button');
