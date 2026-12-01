@@ -329,11 +329,11 @@
               "atc": 210,
               "checkouts": 117,
               "purchases": 104,
-              "revenue": 9200,
+              "revenue": 6650,
               "platform_purchases": 125,
               "platform_revenue": 11200,
               "leads": 0,
-              "roas": 2.63,
+              "roas": 1.9,
               "cpa": 33.65,
               "ads": [
                 {
@@ -354,11 +354,11 @@
                   "atc": 194,
                   "checkouts": 108,
                   "purchases": 72,
-                  "revenue": 6400,
+                  "revenue": 4400.01,
                   "platform_purchases": 85,
                   "platform_revenue": 7600,
                   "leads": 0,
-                  "roas": 2.78,
+                  "roas": 1.91,
                   "cpa": 31.94
                 },
                 {
@@ -379,11 +379,11 @@
                   "atc": 18,
                   "checkouts": 10,
                   "purchases": 8,
-                  "revenue": 700,
+                  "revenue": 562.5,
                   "platform_purchases": 10,
                   "platform_revenue": 900,
                   "leads": 0,
-                  "roas": 2.33,
+                  "roas": 1.88,
                   "cpa": 37.5
                 },
                 {
@@ -404,11 +404,11 @@
                   "atc": 5,
                   "checkouts": 3,
                   "purchases": 3,
-                  "revenue": 242.68,
+                  "revenue": 195.01,
                   "platform_purchases": 3,
                   "platform_revenue": 279.08,
                   "leads": 0,
-                  "roas": 3.25,
+                  "roas": 2.61,
                   "cpa": 24.9
                 },
                 {
@@ -429,11 +429,11 @@
                   "atc": 5,
                   "checkouts": 3,
                   "purchases": 2,
-                  "revenue": 185.1,
+                  "revenue": 148.74,
                   "platform_purchases": 3,
                   "platform_revenue": 212.86,
                   "leads": 0,
-                  "roas": 2.7,
+                  "roas": 2.17,
                   "cpa": 34.3
                 },
                 {
@@ -454,11 +454,11 @@
                   "atc": 4,
                   "checkouts": 3,
                   "purchases": 2,
-                  "revenue": 172.9,
+                  "revenue": 138.94,
                   "platform_purchases": 2,
                   "platform_revenue": 198.83,
                   "leads": 0,
-                  "roas": 2.74,
+                  "roas": 2.21,
                   "cpa": 31.5
                 },
                 {
@@ -479,11 +479,11 @@
                   "atc": 4,
                   "checkouts": 2,
                   "purchases": 2,
-                  "revenue": 162.91,
+                  "revenue": 130.91,
                   "platform_purchases": 3,
                   "platform_revenue": 187.35,
                   "leads": 0,
-                  "roas": 2.82,
+                  "roas": 2.26,
                   "cpa": 28.93
                 },
                 {
@@ -504,11 +504,11 @@
                   "atc": 4,
                   "checkouts": 2,
                   "purchases": 2,
-                  "revenue": 159.74,
+                  "revenue": 128.36,
                   "platform_purchases": 2,
                   "platform_revenue": 183.7,
                   "leads": 0,
-                  "roas": 3.01,
+                  "roas": 2.42,
                   "cpa": 26.57
                 },
                 {
@@ -529,11 +529,11 @@
                   "atc": 3,
                   "checkouts": 2,
                   "purchases": 1,
-                  "revenue": 89.58,
+                  "revenue": 71.98,
                   "platform_purchases": 1,
                   "platform_revenue": 103.02,
                   "leads": 0,
-                  "roas": 1.84,
+                  "roas": 1.47,
                   "cpa": 48.81
                 },
                 {
@@ -579,11 +579,11 @@
                   "atc": 3,
                   "checkouts": 2,
                   "purchases": 1,
-                  "revenue": 90.77,
+                  "revenue": 72.94,
                   "platform_purchases": 2,
                   "platform_revenue": 104.39,
                   "leads": 0,
-                  "roas": 2.2,
+                  "roas": 1.77,
                   "cpa": 41.17
                 },
                 {
@@ -604,11 +604,11 @@
                   "atc": 3,
                   "checkouts": 2,
                   "purchases": 1,
-                  "revenue": 92.64,
+                  "revenue": 74.44,
                   "platform_purchases": 2,
                   "platform_revenue": 106.54,
                   "leads": 0,
-                  "roas": 2.45,
+                  "roas": 1.97,
                   "cpa": 37.81
                 },
                 {
@@ -654,11 +654,11 @@
                   "atc": 2,
                   "checkouts": 2,
                   "purchases": 1,
-                  "revenue": 96.77,
+                  "revenue": 77.76,
                   "platform_purchases": 2,
                   "platform_revenue": 111.29,
                   "leads": 0,
-                  "roas": 3.03,
+                  "roas": 2.44,
                   "cpa": 31.89
                 },
                 {
@@ -679,11 +679,11 @@
                   "atc": 2,
                   "checkouts": 1,
                   "purchases": 1,
-                  "revenue": 90.79,
+                  "revenue": 72.96,
                   "platform_purchases": 1,
                   "platform_revenue": 104.41,
                   "leads": 0,
-                  "roas": 3.1,
+                  "roas": 2.49,
                   "cpa": 29.28
                 },
                 {
@@ -729,11 +729,11 @@
                   "atc": 2,
                   "checkouts": 1,
                   "purchases": 1,
-                  "revenue": 87.4,
+                  "revenue": 70.23,
                   "platform_purchases": 1,
                   "platform_revenue": 100.51,
                   "leads": 0,
-                  "roas": 3.54,
+                  "roas": 2.84,
                   "cpa": 24.7
                 },
                 {
@@ -754,11 +754,11 @@
                   "atc": 2,
                   "checkouts": 1,
                   "purchases": 1,
-                  "revenue": 97.67,
+                  "revenue": 78.48,
                   "platform_purchases": 1,
                   "platform_revenue": 112.32,
                   "leads": 0,
-                  "roas": 4.31,
+                  "roas": 3.46,
                   "cpa": 22.68
                 },
                 {
@@ -779,11 +779,11 @@
                   "atc": 2,
                   "checkouts": 0,
                   "purchases": 1,
-                  "revenue": 95.77,
+                  "revenue": 76.96,
                   "platform_purchases": 2,
                   "platform_revenue": 110.14,
                   "leads": 0,
-                  "roas": 4.6,
+                  "roas": 3.69,
                   "cpa": 20.83
                 },
                 {
@@ -804,11 +804,11 @@
                   "atc": 2,
                   "checkouts": 0,
                   "purchases": 1,
-                  "revenue": 95.84,
+                  "revenue": 77.01,
                   "platform_purchases": 1,
                   "platform_revenue": 110.22,
                   "leads": 0,
-                  "roas": 5.01,
+                  "roas": 4.03,
                   "cpa": 19.13
                 },
                 {
@@ -879,11 +879,11 @@
                   "atc": 0,
                   "checkouts": 0,
                   "purchases": 1,
-                  "revenue": 87.94,
+                  "revenue": 70.67,
                   "platform_purchases": 1,
                   "platform_revenue": 101.13,
                   "leads": 0,
-                  "roas": 5.93,
+                  "roas": 4.77,
                   "cpa": 14.82
                 },
                 {
@@ -979,11 +979,11 @@
                   "atc": 0,
                   "checkouts": 0,
                   "purchases": 1,
-                  "revenue": 74.55,
+                  "revenue": 59.91,
                   "platform_purchases": 2,
                   "platform_revenue": 85.73,
                   "leads": 0,
-                  "roas": 7.07,
+                  "roas": 5.68,
                   "cpa": 10.54
                 },
                 {
@@ -1104,11 +1104,11 @@
                   "atc": 0,
                   "checkouts": 0,
                   "purchases": 1,
-                  "revenue": 96.69,
+                  "revenue": 77.7,
                   "platform_purchases": 2,
                   "platform_revenue": 111.19,
                   "leads": 0,
-                  "roas": 14.03,
+                  "roas": 11.28,
                   "cpa": 6.89
                 },
                 {
@@ -1179,11 +1179,11 @@
                   "atc": 0,
                   "checkouts": 0,
                   "purchases": 1,
-                  "revenue": 80.26,
+                  "revenue": 64.49,
                   "platform_purchases": 2,
                   "platform_revenue": 92.3,
                   "leads": 0,
-                  "roas": 15.03,
+                  "roas": 12.08,
                   "cpa": 5.34
                 },
                 {
@@ -1606,11 +1606,11 @@
               "atc": 82,
               "checkouts": 46,
               "purchases": 34,
-              "revenue": 2900,
+              "revenue": 5450,
               "platform_purchases": 40,
               "platform_revenue": 3700,
               "leads": 0,
-              "roas": 2.23,
+              "roas": 4.19,
               "cpa": 38.24,
               "ads": [
                 {
@@ -1631,11 +1631,11 @@
                   "atc": 80,
                   "checkouts": 44,
                   "purchases": 34,
-                  "revenue": 2900,
+                  "revenue": 5450,
                   "platform_purchases": 40,
                   "platform_revenue": 3700,
                   "leads": 0,
-                  "roas": 2.23,
+                  "roas": 4.19,
                   "cpa": 38.24
                 }
               ]

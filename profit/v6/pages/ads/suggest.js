@@ -167,7 +167,6 @@ export function openSuggest(ctx, { row = null, src = null } = {}) {
     /* UL-5: the ad, its ad set, cost per sale by day, role, delivery and the last change, beside the words */
     const v = compact ? null : rowView(c, S);
     const cur = raw.currency || (brand && brand.currency) || 'USD';
-    const goalCost = c.goal && (c.goal.measure === 'cpa' || c.goal.measure === 'ncpa') && c.goal.value > 0 ? c.goal.value : S.goalCost;
     const openAd = v && S.openAd && c.level === 'ad' ? id => S.openAd(id) : v && S.openAd && v.ad ? id => S.openAd(id) : null;
     const nameEl = openAd && c.level === 'ad'
       ? h('button', { type: 'button', class: 'sg-nmb', onclick: () => openAd(String(raw.ad_id || c.objectId)) }, c.objectName || raw.name || '')
@@ -177,20 +176,22 @@ export function openSuggest(ctx, { row = null, src = null } = {}) {
     const act = compact ? null : yesNo(c, done(call));
     /* what Yes does, printed from the body the write sends (shown = sent) */
     const does = !compact && act ? h('p', { class: 'sg-does' }, moveText(actRow(c), (c.raw || {}).suggested_budget || undefined, (c.raw || {}).currency || 'USD')) : null;
-    return h('div', { class: 'sg-r' + (c.level === 'adset' ? ' set' : '') + (v ? ' wpic' : ''), id: rowId(c.id), dataset: { key: c.id } },
-      v ? rowPicture(v, openAd) : null,
+    /* the picture beside one column of words (no grid rows left empty under a short row) */
+    const parts = [
       h('div', { class: 'sg-top' }, suggestChip(call), h('span', { class: 'sg-lv' }, LEVEL[c.level] || 'Ad set'), nameEl),
       c.reason ? h('p', { class: 'sg-why' }, c.reason) : null,
       facts.length && !compact ? h('div', { class: 'sg-f' }, facts.map(f => h('span', { class: f.tone || '' }, f.label + ' ', h('b', null, f.value)))) : null,
       v ? deliveryEl(v, cur) : null,
-      v ? cpaSparkEl(v, brand, goalCost, cur, S.model) : null,
+      v ? cpaSparkEl(v, brand, c.goal, cur, S.model) : null,
       v ? setCardEl(v, c, cur, S.changesRange) : null,
       v ? lastChangeEl(v, S.changesRange || undefined) : null,
       c.rule && !compact ? h('p', { class: 'sg-rule' }, 'Rule: ' + String(c.rule).replace(/\.+$/, '') + (c.goal && c.goal.name ? '. Judged against ' + String(c.goal.name).replace(/^Goal /, 'the goal of ') : '')) : null,
       mode === 'ai' && c.aiNote && !compact ? h('p', { class: 'sg-ai' }, ic('ai'), c.aiNote) : null,
       c.aiChanged && !compact ? h('p', { class: 'sg-ai' }, ic('ai'), 'The AI changed this suggestion; the words and the move are the AI’s.') : null,
       does,
-      act || (why ? h('span', { class: 'sg-note' }, why) : !compact && !client && mayWrite(c) && !act ? h('span', { class: 'sg-note' }, 'Nothing to change in Meta from this one') : null));
+      act || (why ? h('span', { class: 'sg-note' }, why) : !compact && !client && mayWrite(c) && !act ? h('span', { class: 'sg-note' }, 'Nothing to change in Meta from this one') : null)];
+    return h('div', { class: 'sg-r' + (c.level === 'adset' ? ' set' : '') + (v ? ' wpic' : ''), id: rowId(c.id), dataset: { key: c.id } },
+      ...(v ? [rowPicture(v, openAd), h('div', { class: 'sg-main' }, parts)] : parts));
   }
   function groupEl(g, opts) {
     return h('div', { class: 'sg-g' }, h('div', { class: 'sg-gh' }, h('b', null, g.name || 'Ad set'), h('span', null, [LEVEL[g.level] || 'Ad set', g.sub].filter(Boolean).join(', '))), g.rows.map(c => rowEl(c, opts)));
