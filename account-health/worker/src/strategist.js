@@ -785,7 +785,8 @@ function buildViews(d) {
     dashboards: async env => {
       await env.DB.prepare(DASH_SQL).run().catch(() => {});
       const { results } = await env.DB.prepare(`SELECT p.*, a.name AS brand FROM p_dashboard p LEFT JOIN brand_accounts a ON a.act_id = p.act_id ORDER BY p.updated_at DESC`).all();
-      return { dashboards: (results || []).map(r => ({ id: r.id, name: r.name, brand: r.brand || 'agency-wide', for_who: r.for_who, spec: d.safeJson(r.spec_json, {}), schedule: r.schedule || 'none', channel: r.channel || '', pinned: !!r.pinned, by: r.created_by, updated_at: r.updated_at, last_posted: r.last_posted, open: `${LOCUS_URL}?open=dash&id=${r.id}` })), how_to_read: VIEW_BLURBS.dashboards };
+      /* A report layout (spec v 6, 2026-12-01) is the report builder's, not a dashboard: left out. */
+      return { dashboards: (results || []).filter(r => Number(d.safeJson(r.spec_json, {})?.v) !== 6).map(r => ({ id: r.id, name: r.name, brand: r.brand || 'agency-wide', for_who: r.for_who, spec: d.safeJson(r.spec_json, {}), schedule: r.schedule || 'none', channel: r.channel || '', pinned: !!r.pinned, by: r.created_by, updated_at: r.updated_at, last_posted: r.last_posted, open: `${LOCUS_URL}?open=dash&id=${r.id}` })), how_to_read: VIEW_BLURBS.dashboards };
     },
     /* Google read directly (google.js): Google Ads campaigns, GA4 website, Search Console. */
     calendar: async (env, a) => {
@@ -1000,7 +1001,7 @@ const rid = () => crypto.randomUUID().replace(/-/g, '').slice(0, 16);
 const clip = (v, n) => v == null ? null : String(v).slice(0, n);
 const SHARE_URL = 'https://locus.go-mobius-digital.com/profit/share.html?s=';
 /* The saved-dashboards table, the same statement as profit/worker/src/dashboard.js (shared D1). */
-const DASH_SQL = `CREATE TABLE IF NOT EXISTS p_dashboard (id TEXT PRIMARY KEY, act_id TEXT, name TEXT NOT NULL, for_who TEXT, spec_json TEXT NOT NULL, schedule TEXT, channel TEXT, pinned INTEGER NOT NULL DEFAULT 1, created_by TEXT, created_at TEXT NOT NULL DEFAULT (datetime('now')), updated_at TEXT NOT NULL DEFAULT (datetime('now')), last_posted TEXT)`;
+const DASH_SQL = `CREATE TABLE IF NOT EXISTS p_dashboard (id TEXT PRIMARY KEY, act_id TEXT, name TEXT NOT NULL, for_who TEXT, spec_json TEXT NOT NULL, schedule TEXT, channel TEXT, pinned INTEGER NOT NULL DEFAULT 1, created_by TEXT, created_at TEXT NOT NULL DEFAULT (datetime('now')), updated_at TEXT NOT NULL DEFAULT (datetime('now')), last_posted TEXT, team_only INTEGER NOT NULL DEFAULT 0)`;
 const LOCUS_URL = 'https://locus.go-mobius-digital.com/profit/';
 
 /* ---------------- Asana briefs (2026-10-07) ----------------

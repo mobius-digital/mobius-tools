@@ -30,7 +30,8 @@ import { shopToken, exchangeCode, ensureTokenColumns } from './shoptoken.js';
 import { syncShopDaily, noteSyncError, ensureShopDaily } from './shopsync.js';
 import { storeSwitch, markSource, sourceOf, storeTag, storeDaily, storeMode, storeSettingKey, STORE_MODES } from './storesource.js';
 import { handleScenario } from './scenario.js';
-import { handleDashboard } from './dashboard.js';
+import { handleDashboard, liveLayout } from './dashboard.js';
+import { clientLayout } from '../../v6/kit/blocks-catalog.js';
 import { handleInspo } from './inspo.js';
 import { snapshotPublic, handleSnapshot } from './snapshot.js';
 import { clientPagePublic, handleClientPage } from './clientpage.js';
@@ -2120,6 +2121,14 @@ export default {
             if (data) stripReportView(data, attr);
             if (data) hideUnsetGoals(data);
             if (data) clientOnlyView(data);
+            /* The report's layout (2026-12-01, report builder): a SENT report keeps the order it was sent with
+               (data.layout, frozen by account-health); a draft the team previews shows the brand's live layout. The
+               link only ever gets { v: 1, order } of blocks the link draws: never the layout's id, never a private block. */
+            if (data) {
+              const lay = row.status === 'sent' ? data.layout : await liveLayout(env, t.act_id, row.period).catch(() => null);
+              const cl = clientLayout(lay);
+              if (cl) data.layout = cl; else delete data.layout;
+            }
             report = { period: row.period, start: row.period_start, end: row.period_end,
               sent_at: row.sent_at, summary: row.summary, data, preview: row.status !== 'sent' };
           }
@@ -3149,6 +3158,14 @@ export default {
          editing them here edits them in Account Health too — one setting, two doors. */
       if (path === '/api/client-settings' && request.method === 'PUT') {
         const b = await request.json().catch(() => ({}));
+        /* report_config is REPLACED whole by this route, so the report layout the builder picked (layout_id, set by
+           PUT /api/report-layout) rides over a save that does not name it (2026-12-01). */
+        const withLayout = (next, was) => {
+          const o = next && typeof next === 'object' && !Array.isArray(next) ? { ...next } : {};
+          const old = safeJson(was, {});
+          if (!('layout_id' in o) && old && typeof old.layout_id === 'string' && old.layout_id) o.layout_id = old.layout_id;
+          return o;
+        };
         const cur = await env.DB.prepare(`SELECT * FROM brand_accounts WHERE act_id = ?1`).bind(b.act).first();
         if (!cur) return json({ error: 'unknown account' }, 404);
         // Two channels per brand and nothing more: slack_channel is INTERNAL
@@ -3167,7 +3184,7 @@ export default {
           'slack_channel' in b ? (b.slack_channel || null) : cur.slack_channel,
           'brief_channel' in b ? (b.brief_channel || null) : cur.brief_channel,
           'brief_enabled' in b ? (b.brief_enabled ? 1 : 0) : cur.brief_enabled,
-          'report_config' in b ? JSON.stringify(b.report_config || {}) : cur.report_config_json,
+          'report_config' in b ? JSON.stringify(withLayout(b.report_config, cur.report_config_json)) : cur.report_config_json,
           'review_first' in b ? (b.review_first ? 1 : 0) : cur.review_first,
           'target_cpa' in b ? (b.target_cpa === '' || b.target_cpa == null ? null : Math.max(0, +b.target_cpa) || null) : cur.target_cpa,
         ).run();
@@ -3204,8 +3221,10 @@ export default {
         if (ir) return ir;
       }
       /* Saved dashboards (the hub, 2026-10-07). Routes live in dashboard.js. */
-      if (path === '/api/dashboards' || path === '/api/dashboard') {
-        const dr = await handleDashboard({ path, request, env, email: await sessionEmail(env, request) });
+      /* Report layouts (2026-12-01, the v6 report builder): PUT /api/report-layout, team only (dashboard.js). The handler
+         gets the client scope and a limited teammate's brands, so a report layout or a team-only row never leaves. */
+      if (path === '/api/dashboards' || path === '/api/dashboard' || path === '/api/report-layout') {
+        const dr = await handleDashboard({ path, request, env, email: await sessionEmail(env, request), client: clientScope(request), only: await teamOnly() });
         if (dr) return dr;
       }
       /* Client report pages: push, list, revoke (clientpage.js). Admin only, never a client login. */

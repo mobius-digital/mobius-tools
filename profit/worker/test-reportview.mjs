@@ -3,12 +3,15 @@
  *       the forecast, the month pacing, the whole-store sales kept "for the record", the store source line).
  *   S2  a client signed in to Locus can open the link: the route is on CLIENT_RULES in both brandguard copies, so their
  *       token no longer gets a 403 before the route runs.
+ *   LAYOUT (2026-12-01, report builder): the link gets the report's layout as { v: 1, order } of link blocks only
+ *       (clientLayout): a sent report's frozen order, a team preview's live order; never the id, never a private block.
  *   node test-reportview.mjs   (from profit/worker) */
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { clientOnlyView, stripReportView, hideUnsetGoals } from './src/worker.js';
 import { CLIENT_RULES as PROFIT_RULES } from './src/brandguard.js';
 import { CLIENT_RULES as AH_RULES } from '../../account-health/worker/src/brandguard.js';
+import { clientLayout } from '../v6/kit/blocks-catalog.js';
 
 let n = 0; const ok = async (name, fn) => { await fn(); n++; console.log('PASS ', name); };
 
@@ -55,6 +58,43 @@ await ok('S2: GET /api/report-view/<token> is on CLIENT_RULES in both copies, ne
     assert.equal(hit('/api/report-view/nothex!'), undefined, name);
     assert.equal(hit('/api/report-view/0123'), undefined, name + ': a short token is not the route');
     assert.equal(rules.find(r => r.m !== 'GET' && r.re && r.re.test('/api/report-view/0123456789abcdef0123')), undefined, name + ': GET only');
+  }
+});
+
+await ok('LAYOUT: a forged frozen layout reaches the link as exactly { v: 1, order } of shareable link blocks', () => {
+  const forged = { v: 1, id: 'db_x', name: 'Agency view', team_only: 1, frozen_at: '2026-12-01', order: ['agency_margin', 'note', 'db_x', 'numbers', 'changes', 'read', 'read', 'month_pace', 'store_strip'] };
+  const c = clientLayout(forged);
+  assert.deepEqual(c, { v: 1, order: ['numbers', 'read'] });
+  for (const s of ['agency_margin', 'note', 'db_x', 'team_only', 'Agency view', 'frozen_at']) assert.ok(!JSON.stringify(c).includes(s), s);
+  assert.equal(clientLayout({ order: ['note', 'agency_margin'] }), null, 'nothing shareable = no layout key');
+  assert.equal(clientLayout(undefined), null);
+});
+
+await ok('LAYOUT: the route sets data.layout from clientLayout after clientOnlyView (sent = frozen, preview = live) or deletes it', () => {
+  const src = fs.readFileSync(new URL('./src/worker.js', import.meta.url), 'utf8');
+  const i = src.indexOf("path.match(/^\\/api\\/report-view\\/");
+  const body = src.slice(i, i + 6000);
+  const a = body.indexOf('if (data) clientOnlyView(data);'), b = body.indexOf('const cl = clientLayout(lay);');
+  assert.ok(i > 0 && a > 0 && b > a, 'layout handled after clientOnlyView');
+  assert.match(body, /row\.status === 'sent' \? data\.layout : await liveLayout\(env, t\.act_id, row\.period\)/);
+  assert.match(body, /if \(cl\) data\.layout = cl; else delete data\.layout;/);
+  const cs = src.slice(src.indexOf("path === '/api/client-settings' && request.method === 'PUT'"), src.indexOf("path === '/api/cost-health-refresh'"));
+  assert.match(cs, /withLayout\(b\.report_config, cur\.report_config_json\)/, 'client-settings carries layout_id over');
+});
+
+await ok('LAYOUT: both brandguard copies hand a client a sent report\'s layout as its order only, and never a report layout dashboard', () => {
+  for (const [name, rules] of [['profit', PROFIT_RULES], ['account-health', AH_RULES]]) {
+    const one = rules.find(r => r.m === 'GET' && r.p === '/api/report');
+    const out = one.post({ status: 'sent', data: { layout: { v: 1, id: 'db_0123456789', frozen_at: 'x', order: ['read', 'numbers'] } } });
+    assert.deepEqual(out.data.layout, { v: 1, order: ['read', 'numbers'] }, name);
+    const dash = rules.find(r => r.m === 'GET' && r.p === '/api/dashboard');
+    assert.equal(dash.post({ id: 'db_1', spec: { v: 6 } }).__deny, 404, name);
+    assert.equal(dash.post({ id: 'db_1', team_only: true, spec: {} }).__deny, 404, name);
+    assert.equal(dash.post({ id: 'db_1', spec: { blocks: [] } }).id, 'db_1', name);
+    const list = rules.find(r => r.m === 'GET' && r.p === '/api/dashboards').postIds(new Set(['brand_a']))({ report_layout_id: 'db_1', dashboards: [{ act: 'brand_a', spec: { v: 6 } }, { act: 'brand_a', team_only: true, spec: {} }, { act: 'brand_a', spec: {} }, { act: 'brand_b', spec: {} }] });
+    assert.equal(list.dashboards.length, 1, name); assert.ok(!('report_layout_id' in list), name);
+    assert.ok(!rules.some(r => r.p === '/api/report-layout'), name + ': report-layout is not a client route');
+    assert.ok(rules.find(r => r.m === 'PUT' && r.p === '/api/dashboard').deny({ spec: { v: 6 } }), name);
   }
 });
 
