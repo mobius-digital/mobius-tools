@@ -132,6 +132,7 @@ CREATE TABLE IF NOT EXISTS p_shop_orders (
 CREATE INDEX IF NOT EXISTS p_shop_orders_customer_idx ON p_shop_orders (shop, customer_id);
 CREATE INDEX IF NOT EXISTS p_shop_orders_act_idx ON p_shop_orders (act_id, created_at);
 CREATE INDEX IF NOT EXISTS p_shop_orders_checkout_idx ON p_shop_orders (shop, checkout_token);
+CREATE INDEX IF NOT EXISTS p_shop_orders_act_order ON p_shop_orders (act_id, order_id);
 
 -- The order join (own tracking PR 3, src/shoporders.js ATTR_DDL; written by the locus-track worker, join.js).
 -- lc_journey: Shopify's customerJourneySummary moments per order (src/shopjourney.js). lc_order: one row per joined web

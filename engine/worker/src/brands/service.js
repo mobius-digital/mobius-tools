@@ -28,11 +28,12 @@ export async function listBrands(ctx) {
     (by[c.brand_id] || (by[c.brand_id] = [])).push({ ...rest, config: safeJson(config_json, {}) });
   }
   const lcFrom = Object.fromEntries((await lcFirstDays(ctx)).map(r => [r.act_id, r.d]));
-  return { brands: brands.map(b => ({ ...b, connections: by[b.id] || [], lc_from: lcFrom[b.id] || null })), kinds: KINDS };
+  const mode = Object.fromEntries((await ctx.db.all('brands.attrSources', {})).map(r => [String(r.key).slice('attrSource:'.length), r.value === 'locus' ? 'locus' : 'tw']));
+  return { brands: brands.map(b => ({ ...b, connections: by[b.id] || [], lc_from: lcFrom[b.id] || null, attr_source: mode[b.id] || 'tw' })), kinds: KINDS };
 }
 
-/* lc_from (own tracking PR 5): the first day of a web order the Locus order join holds, per brand. The table is made by
-   the order join's first run; before that the old route reads none, and so does this. */
+/* lc_from (own tracking PR 5): the first day of an order the Locus order join tied to a visit, one index seek per brand.
+   The table is made by the order join's first run; before that the old route reads none, and so does this. */
 async function lcFirstDays(ctx) {
   try { return await ctx.db.all('brands.lcFrom', {}); } catch (e) {
     if (isEngineError(e)) throw e;

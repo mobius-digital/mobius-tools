@@ -6,7 +6,8 @@
 import assert from 'node:assert/strict';
 import { makeEnv } from './test-d1.mjs';
 import { coverageRows, coverageDay, gateSummary, summarize, compareTick, within, daysRun, gateKey, _resetCompare } from './src/compare.js';
-import { runCron, DAILY_CRON } from './src/worker.js';
+import { runCron, DAILY_CRON, COMPARE_CRON } from './src/worker.js';
+import { readFileSync } from 'node:fs';
 import { gatePasses } from '../../profit/worker/src/attrsource.js';
 
 let n = 0, total = 0;
@@ -23,6 +24,8 @@ function setup({ pixelSince = '2026-11-01 06:00:00' } = {}) {
   shared.exec(`CREATE TABLE tw_ad_attr (act_id TEXT NOT NULL, ad_id TEXT NOT NULL, date TEXT NOT NULL, model TEXT NOT NULL, platform TEXT,
     revenue REAL NOT NULL DEFAULT 0, orders REAL NOT NULL DEFAULT 0, PRIMARY KEY (act_id, ad_id, date, model))`);
   shared.exec(`CREATE TABLE ad_daily (act_id TEXT, ad_id TEXT, date TEXT, spend REAL)`);
+  shared.exec(`CREATE TABLE brands (id TEXT PRIMARY KEY, tz TEXT)`);
+  shared.prepare(`INSERT INTO brands VALUES (?, 'America/Chicago')`).run(ACT);
   if (pixelSince) shared.prepare(`INSERT INTO p_lc_shop (shop, act_id, ingest_key, tz, created_at) VALUES (?, ?, 'k_0123456789abcdef', 'America/Chicago', ?)`).run(SHOP, ACT, pixelSince);
   let id = 0;
   const order = (act, day, via, { test = 0, source = 'web', cross = 0, shop = act === ACT ? SHOP : SHOP2 } = {}) => {
@@ -72,19 +75,31 @@ await check('the gates: pass only after 28 days of run; under that a gate that h
   const base = { act: ACT, from: '2026-11-07', to: '2026-11-20', web_orders: 100, joined: 95, tw_orders: 50, lc_orders: 48, lc_life_orders: 50,
     ads: [{ ad_id: 'a', tw_orders: 10, lc_orders: 9 }, { ad_id: 'b', tw_orders: 1, lc_orders: 3 }], pixel: true, pixel_days: 14, zero_event_days: [],
     google_on: false };
-  const young = summarize({ ...base, lc_from: '2026-10-25' });
-  assert.equal(young.days_run, 27); assert.equal(young.pass, false);
+  /* the run counts from the first comparison (first_run), never from the oldest stored order (lc_from) */
+  const young = summarize({ ...base, lc_from: '2026-08-01', first_run: '2026-10-25', pixel_from: '2026-10-01' });
+  assert.equal(young.days_run, 27); assert.equal(young.pass, false); assert.equal(young.first_run, '2026-10-25');
   assert.ok(['joined_90', 'account_within_10', 'top_ads_within_15', 'no_zero_event_day'].every(k => young.checks[k].state === 'not_yet'));
-  const old = summarize({ ...base, lc_from: '2026-10-24' });
+  const old = summarize({ ...base, lc_from: '2026-08-01', first_run: '2026-10-24', pixel_from: '2026-10-01' });
   assert.equal(old.days_run, 28); assert.equal(old.pass, true);
   assert.equal(old.checks.joined_90.state, 'pass'); assert.equal(old.checks.joined_90.orders, 100); assert.equal(old.checks.joined_90.value, 0.95);
-  assert.equal(old.checks.google_within_20.state, 'na'); assert.equal(old.checks.google_within_20.ok, null);
+  assert.equal(old.checks.google_within_20.state, 'na'); assert.equal(old.checks.google_within_20.ok, null); assert.equal(old.checks.google_within_20.why, 'off');
   assert.equal(old.checks.top_ads_within_15.within, 2);
   assert.equal(old.checks.account_within_10.life_ratio, 1);
-  const off = summarize({ ...base, lc_from: '2026-10-01', lc_orders: 40 });
+  const latePixel = summarize({ ...base, lc_from: '2026-08-01', first_run: '2026-10-01', pixel_from: '2026-11-01' });
+  assert.equal(latePixel.days_run, 20, 'a pixel brand counts from its first pixel day when that is later'); assert.equal(latePixel.pass, false);
+  assert.equal(summarize({ ...base, lc_from: '2026-08-01', first_run: null }).days_run, 0, 'no first run: nothing counted yet');
+  const run = { lc_from: '2026-10-01', first_run: '2026-10-01' };
+  const off = summarize({ ...base, ...run, lc_orders: 40 });
   assert.equal(off.checks.account_within_10.state, 'fail'); assert.equal(off.pass, false);
-  const google = summarize({ ...base, lc_from: '2026-10-01', google_on: true, google_tw: 10, google_lc: 7 });
+  const google = summarize({ ...base, ...run, google_on: true, google_tw: 10, google_lc: 7 });
   assert.equal(google.checks.google_within_20.state, 'fail');
+  /* nothing to judge: na, which neither blocks nor counts; the joined and account gates must still apply */
+  const quiet = summarize({ ...base, ...run, ads: [], google_on: true, google_tw: 0, google_lc: 0 });
+  assert.equal(quiet.checks.top_ads_within_15.state, 'na'); assert.equal(quiet.checks.top_ads_within_15.why, 'empty');
+  assert.equal(quiet.checks.google_within_20.state, 'na'); assert.equal(quiet.checks.google_within_20.why, 'empty');
+  assert.equal(quiet.pass, true);
+  const noTw = summarize({ ...base, ...run, tw_orders: 0 });
+  assert.equal(noTw.checks.account_within_10.state, 'na'); assert.equal(noTw.pass, false, 'the account gate must apply to pass');
   assert.equal(daysRun('2026-11-01', '2026-11-28'), 28); assert.equal(daysRun(null, '2026-11-28'), 0);
   assert.equal(within(10, 12), true); assert.equal(within(20, 14), false);
 });
@@ -106,29 +121,36 @@ await check('the daily run: lc_coverage for 35 days and lcGate:<brand> as { v: 1
     const day = new Date(now - i * 864e5).toISOString().slice(0, 10);
     for (let k = 0; k < 2; k++) s.order(ACT, day, 'pixel');
     s.event(day, 5);
-    s.shared.prepare(`INSERT INTO lc_order (shop, order_id, act_id, day, created_ms) VALUES ('x', ?, ?, ?, 1)`).run('lc' + i, ACT, day);
     s.shared.prepare(`INSERT INTO tw_ad_attr VALUES (?, 'a1', ?, 'lastPlatformClick', NULL, 100, 2)`).run(ACT, day);
     s.shared.prepare(`INSERT INTO tw_ad_attr VALUES (?, 'a1', ?, 'lc:lastPlatformClick', 'meta', 100, 2)`).run(ACT, day);
   }
   s.shared.prepare(`INSERT INTO ad_daily VALUES ('act_9', 'a1', '2026-11-15', 100)`).run();
   s.shared.prepare(`INSERT INTO connections VALUES ('meta:act_9', ?, 'meta', 'act_9')`).run(ACT);
+  /* the first run: everything matches, but the run starts today, so no pass yet (backfilled orders do not count as run) */
+  const first = await compareTick(s.env, { now });
+  assert.equal(first.length, 1); assert.equal(first[0].days, 35);
+  const g1 = JSON.parse(s.shared.prepare(`SELECT value FROM settings WHERE key = ?`).get(gateKey(ACT)).value);
+  assert.equal(g1.first_run, '2026-11-20'); assert.equal(g1.days_run, 1); assert.equal(g1.pass, false);
+  assert.equal(g1.checks.joined_90.state, 'not_yet');
+  /* 30 days on (the stored first_run moved back to stand for that), the same numbers pass */
+  s.shared.prepare(`UPDATE settings SET value = json_set(value, '$.first_run', '2026-10-15') WHERE key = ?`).run(gateKey(ACT));
   const out = await compareTick(s.env, { now });
-  assert.equal(out.length, 1); assert.equal(out[0].days, 35);
+  assert.equal(out.length, 1);
   assert.equal(s.shared.prepare(`SELECT COUNT(*) n FROM lc_coverage WHERE act_id = ?`).get(ACT).n, 35);
   const text = s.shared.prepare(`SELECT value FROM settings WHERE key = ?`).get(gateKey(ACT)).value;
   const g = JSON.parse(text);
   assert.equal(g.v, 1); assert.equal(g.from, '2026-11-07'); assert.equal(g.to, '2026-11-20'); assert.ok(g.at);
   assert.deepEqual(Object.keys(g.checks).sort(), ['account_within_10', 'google_within_20', 'joined_90', 'no_zero_event_day', 'top_ads_within_15']);
   assert.equal(g.checks.top_ads_within_15.ads, 1);
-  assert.equal(g.pass, true); assert.equal(gatePasses(text), true, 'profit attrsource.js reads this as a pass');
+  assert.equal(g.pass, true); assert.equal(gatePasses(text, now), true, 'profit attrsource.js reads this as a pass');
   /* the same run a day later with Locus now far under Triple Whale: the pass turns false */
   s.shared.prepare(`UPDATE tw_ad_attr SET orders = 1 WHERE model = 'lc:lastPlatformClick'`).run();
   await compareTick(s.env, { now });
-  assert.equal(gatePasses(s.shared.prepare(`SELECT value FROM settings WHERE key = ?`).get(gateKey(ACT)).value), false);
+  assert.equal(gatePasses(s.shared.prepare(`SELECT value FROM settings WHERE key = ?`).get(gateKey(ACT)).value, now), false);
   /* a brand with no web orders left keeps getting rewritten */
   s.shared.prepare(`INSERT INTO settings VALUES (?, '{"pass":true}')`).run(gateKey('brand_gone'));
   await compareTick(s.env, { now });
-  assert.equal(gatePasses(s.shared.prepare(`SELECT value FROM settings WHERE key = ?`).get(gateKey('brand_gone')).value), false);
+  assert.equal(gatePasses(s.shared.prepare(`SELECT value FROM settings WHERE key = ?`).get(gateKey('brand_gone')).value, now), false);
 });
 
 await check('gateSummary reads the brand\'s own rows only', async () => {
@@ -139,12 +161,72 @@ await check('gateSummary reads the brand\'s own rows only', async () => {
   assert.equal(g.lc_from, null);
 });
 
-await check('the daily cron runs the side by side after the join and the models', async () => {
+await check('backfilled orders from 60 days ago: the first run is not yet, never a day one pass', async () => {
+  const s = setup({ pixelSince: null });
+  const now = Date.parse('2026-11-21T18:00:00Z');
+  s.order(ACT, '2026-09-22', 'shopify_journey');                    // the Oct to Nov journey backfill reaches back
+  for (let i = 1; i <= 14; i++) {
+    const day = new Date(now - i * 864e5).toISOString().slice(0, 10);
+    for (let k = 0; k < 2; k++) s.order(ACT, day, 'shopify_journey');
+    s.shared.prepare(`INSERT INTO tw_ad_attr VALUES (?, 'a1', ?, 'lastPlatformClick', NULL, 100, 2)`).run(ACT, day);
+    s.shared.prepare(`INSERT INTO tw_ad_attr VALUES (?, 'a1', ?, 'lc:lastPlatformClick', 'meta', 100, 2)`).run(ACT, day);
+  }
+  await compareTick(s.env, { now });
+  const g = JSON.parse(s.shared.prepare(`SELECT value FROM settings WHERE key = ?`).get(gateKey(ACT)).value);
+  assert.equal(g.lc_from, '2026-09-22'); assert.equal(g.days_run, 1); assert.equal(g.pass, false);
+  assert.equal(g.checks.joined_90.state, 'not_yet'); assert.equal(g.checks.account_within_10.state, 'not_yet');
+  /* an order the join looked at and found nothing for is not Locus data */
+  const t = setup({ pixelSince: null });
+  t.order(ACT, '2026-09-22', 'none');
+  assert.equal((await gateSummary(t.env, ACT, '2026-11-20', { first_run: '2026-11-20' })).lc_from, null);
+});
+
+await check('a brand whose run fails keeps its checks but loses its pass; the reader refuses a gate older than 48 hours', async () => {
+  const s = setup();
+  const now = Date.parse('2026-11-21T18:00:00Z');
+  const stored = { v: 1, pass: true, at: new Date(now - 3600e3).toISOString(), from: '2026-11-06', to: '2026-11-19', first_run: '2026-10-01', checks: { joined_90: { state: 'pass', ok: true } } };
+  s.shared.prepare(`INSERT INTO settings VALUES (?, ?)`).run(gateKey(ACT), JSON.stringify(stored));
+  assert.equal(gatePasses(JSON.stringify(stored), now), true);
+  s.env.DB.fail = /FROM p_shop_orders o LEFT JOIN lc_order/;            // the coverage read breaks
+  const out = await compareTick(s.env, { now });
+  s.env.DB.fail = null;
+  assert.ok(out[0].error);
+  const g = JSON.parse(s.shared.prepare(`SELECT value FROM settings WHERE key = ?`).get(gateKey(ACT)).value);
+  assert.equal(g.pass, false); assert.equal(g.stale, true); assert.equal(g.first_run, '2026-10-01'); assert.equal(g.checks.joined_90.state, 'pass');
+  assert.equal(gatePasses(JSON.stringify({ ...stored, at: new Date(now - 49 * 3600e3).toISOString() }), now), false, 'older than 48 hours');
+  assert.equal(gatePasses('{"pass":true}', now), false, 'no at');
+});
+
+await check('Google counts only with the owner\'s OK and the nightly tag check seeing the suffix; a pixel turned off reads no events', async () => {
+  const s = setup();
+  s.order(ACT, '2026-11-15', 'pixel');
+  s.shared.prepare(`INSERT INTO tw_ad_attr VALUES (?, 'g', '2026-11-15', 'lastPlatformClick', 'google', 100, 10)`).run(ACT);
+  s.shared.prepare(`INSERT INTO tw_ad_attr VALUES (?, 'g', '2026-11-15', 'lc:lastPlatformClick', 'google', 100, 10)`).run(ACT);
+  s.shared.prepare(`INSERT INTO settings VALUES (?, '1')`).run(`adtagsGoogleOk:${ACT}`);
+  let g = await gateSummary(s.env, ACT, '2026-11-20', { first_run: '2026-10-01' });
+  assert.equal(g.checks.google_within_20.state, 'na', 'the OK alone is not proof'); assert.equal(g.checks.google_within_20.why, 'off');
+  s.shared.prepare(`INSERT INTO settings VALUES (?, ?)`).run(`adtags:${ACT}`, JSON.stringify({ google: { state: 'other' } }));
+  g = await gateSummary(s.env, ACT, '2026-11-20', { first_run: '2026-10-01' });
+  assert.equal(g.checks.google_within_20.state, 'na');
+  s.shared.prepare(`UPDATE settings SET value = ? WHERE key = ?`).run(JSON.stringify({ google: { state: 'ok' } }), `adtags:${ACT}`);
+  g = await gateSummary(s.env, ACT, '2026-11-20', { first_run: '2026-10-01' });
+  assert.equal(g.checks.google_within_20.state, 'pass');
+  s.shared.prepare(`UPDATE p_lc_shop SET enabled = 0`).run();
+  assert.deepEqual((await coverageRows(s.env, ACT, '2026-11-15', '2026-11-15')).map(r => r.events), [null]);
+});
+
+await check('the side by side has its own cron line after the daily join; the daily join no longer runs it', async () => {
   const s = setup();
   s.order(ACT, '2026-11-20', 'pixel');
-  const out = await runCron(s.env, DAILY_CRON, Date.parse('2026-11-21T11:15:00Z'));
+  const daily = await runCron(s.env, DAILY_CRON, Date.parse('2026-11-21T11:15:00Z'));
+  assert.ok(!('compare' in daily));
+  assert.equal(s.shared.prepare(`SELECT value FROM settings WHERE key = ?`).get(gateKey(ACT)), undefined);
+  const out = await runCron(s.env, COMPARE_CRON, Date.parse('2026-11-21T11:30:00Z'));
   assert.ok(Array.isArray(out.compare));
   assert.ok(s.shared.prepare(`SELECT value FROM settings WHERE key = ?`).get(gateKey(ACT)));
+  const toml = readFileSync(new URL('./wrangler.toml', import.meta.url), 'utf8');
+  assert.match(toml, /crons = \["\*\/15 \* \* \* \*", "15 11 \* \* \*", "30 11 \* \* \*"\]/);
+  assert.equal(COMPARE_CRON, '30 11 * * *');
 });
 
 console.log(`\n${n} of ${total} passed`);

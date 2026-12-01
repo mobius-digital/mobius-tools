@@ -13,7 +13,7 @@
  * A brand with no lc: rows answers every lc_* number as null and its gates as "not yet": never a zero that reads as
  * "Locus found nothing". A missing table (before the first run) reads as no rows.
  */
-import { TW_MODELS } from './attrsource.js';
+import { TW_MODELS, gatePasses } from './attrsource.js';
 
 export const WINS = { 30: '', 7: '@7', life: '@life' };
 export const TOP_ADS = 20;
@@ -47,8 +47,8 @@ export function gatesOf(text) {
   let g = null;
   try { g = text ? JSON.parse(text) : null; } catch { g = null; }
   const checks = (g && typeof g === 'object' && g.checks && typeof g.checks === 'object') ? g.checks : {};
-  const out = { days_run: n0(g && g.days_run), pass: !!g && g.pass === true, at: (g && g.at) || null, from: (g && g.from) || null, to: (g && g.to) || null,
-    lc_from: (g && g.lc_from) || null, checks: {} };
+  const out = { days_run: n0(g && g.days_run), pass: gatePasses(text), at: (g && g.at) || null, from: (g && g.from) || null, to: (g && g.to) || null,
+    lc_from: (g && g.lc_from) || null, first_run: (g && g.first_run) || null, stale: !!(g && g.stale), checks: {} };
   for (const k of GATES) {
     const c = checks[k] && typeof checks[k] === 'object' ? checks[k] : { state: 'not_yet', ok: false };
     out.checks[k] = c;
@@ -75,7 +75,7 @@ export async function compare(env, acct, { from, to, win = '30', model = 'lastPl
   if (!(win in WINS)) return [400, { error: 'win must be 30, 7 or life' }];
   const act = acct.act_id, lc = lcModel(model, win);
   const [first, px, plat, daily, spend, cov, gtext] = await Promise.all([
-    one(env.DB.prepare(`SELECT MIN(day) AS d FROM lc_order WHERE act_id = ?1`).bind(act).first()),
+    one(env.DB.prepare(`SELECT MIN(day) AS d FROM lc_order WHERE act_id = ?1 AND join_via <> 'none'`).bind(act).first()),
     one(env.DB.prepare(`SELECT MIN(day) AS d FROM lc_coverage WHERE act_id = ?1 AND events > 0`).bind(act).first()),
     rows(env.DB.prepare(`SELECT model, ${PLAT_SQL} AS p, SUM(orders) AS o, SUM(revenue) AS rev FROM tw_ad_attr
       WHERE act_id = ?1 AND date BETWEEN ?2 AND ?3 AND model IN (?4, ?5) GROUP BY model, p`).bind(act, from, to, model, lc).all()),
@@ -139,7 +139,8 @@ export async function compareAll(env, accounts, { from, to } = {}) {
       AND model IN ('lastPlatformClick', 'lc:lastPlatformClick') GROUP BY act_id, model`).bind(from, to, ...acts).all()),
     rows(env.DB.prepare(`SELECT * FROM lc_coverage WHERE act_id IN (${IN}) AND day BETWEEN ?1 AND ?2`).bind(from, to, ...acts).all()),
     rows(env.DB.prepare(`SELECT key, value FROM settings WHERE key IN (${IN})`).bind(from, to, ...acts.map(a => `lcGate:${a}`)).all()),
-    rows(env.DB.prepare(`SELECT act_id, MIN(day) AS d FROM lc_order WHERE act_id IN (${IN}) GROUP BY act_id`).bind(from, to, ...acts).all()),
+    /* one index seek per brand on lc_order (act_id, day): a grouped MIN would walk every order of every brand */
+    rows(env.DB.prepare(`SELECT b.id AS act_id, (SELECT MIN(l.day) FROM lc_order l WHERE l.act_id = b.id AND l.join_via <> 'none') AS d FROM brands b WHERE b.id IN (${IN})`).bind(from, to, ...acts).all()),
   ]);
   const name = Object.fromEntries(accounts.map(a => [a.act_id, a.name || a.act_id]));
   const brands = acts.map(act => {

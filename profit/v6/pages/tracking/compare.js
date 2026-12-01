@@ -10,7 +10,8 @@ import { numText } from '../../kit/number.js';
 import { APP_NAME } from '../../config.js';
 import { style as abStyle } from '../all-brands/style.js';
 import { style as apStyle } from '../approvals/style.js';
-import { cmpColumns, adColumns, adMark, gateRows, coverageStrip, compareBrands, pctText, CMP_WINS, AGE_NOTE, WHY_NOTE } from './cmpmodel.js';
+import { cmpColumns, adColumns, adMark, gateRows, coverageStrip, compareBrands, pctText, platformName, ageNote, CMP_WINS, AGE_NOTE, WHY_NOTE } from './cmpmodel.js';
+import { SOURCES } from '../../sources.js';
 import { loadCompare, loadCompareAll } from './reads.js';
 
 const fig = (label, value, sub) => h('div', { class: 'ab-fig' }, h('span', { class: 'l' }, label), h('span', { class: 'v' }, value), sub ? h('span', { class: 's' }, sub) : null);
@@ -68,8 +69,8 @@ export function brandBody(d, win = '30') {
     h('p', { class: 'ap-lab' }, `Checks before switching: ${g.pass ? 'all pass' : `${g.passed} of ${g.apply} pass`}, ${g.daysRun} of 28 days run`),
     ...g.rows.map(x => h('div', { class: 'ap-row' }, h('span', { class: 'ap-what' }, h('b', null, x.label), h('small', null, x.text)), h('span', { class: 'ap-acts' }, pill(x.tone, x.word)))),
     h('p', { class: 'ap-lab' }, 'Per platform'),
-    table(cols, d.platforms || [], { label: 'Platform', cell: x => x.platform }),
-    h('p', { class: 'ap-note' }, AGE_NOTE),
+    table(cols, d.platforms || [], { label: 'Platform', cell: x => platformName(x.platform, SOURCES) }),
+    ageNote(win) ? h('p', { class: 'ap-note' }, ageNote(win)) : null,
     h('p', { class: 'ap-note' }, WHY_NOTE),
     h('p', { class: 'ap-lab' }, 'Top 20 Meta ads by spend'),
     (d.ads || []).length ? table(ads, d.ads, { label: 'Ad', cell: x => x.name, extra: 'Match', extraCell: x => { const m = adMark(x); return m.word ? pill(m.tone, m.word) : ''; } })

@@ -8,7 +8,14 @@ import { APP_NAME } from '../../config.js';
 export const CMP_WINS = [{ id: '30', label: '30 days' }, { id: '7', label: '7 days' }, { id: 'life', label: 'Every click we hold' }];
 export const MODEL_WORD = { lastPlatformClick: 'last platform click', fullFirstClick: 'first click', fullLastClick: 'last click', linear: 'linear (paid)', linearAll: 'linear (all)' };
 const WIN_WORD = { 30: 'clicks up to 30 days old', 7: 'clicks up to 7 days old', life: 'every click we hold' };
-export const AGE_NOTE = `Triple Whale counts clicks of any age; ${APP_NAME} counts 30 days.`;
+/** The click age note under the table, for the window on screen. null for "every click we hold": no 30-day cut then. */
+export function ageNote(win = '30') {
+  if (win === 'life') return null;
+  return `Triple Whale counts clicks of any age; ${APP_NAME} counts ${win === '7' ? '7' : '30'} days.`;
+}
+export const AGE_NOTE = ageNote('30');
+/** The platform as the page names it (Meta, Google), never the stored key. */
+export const platformName = (p, sources = {}) => (sources[p] && sources[p].name) || (p ? String(p).charAt(0).toUpperCase() + String(p).slice(1) : '');
 export const WHY_NOTE = `Two known reasons ${APP_NAME} reads lower: older clicks, which Triple Whale keeps, and a shopper who clicks on one browser and buys on another.`;
 
 /** The orders and sales columns, each naming its model and its source. app: the app's name. */
@@ -42,8 +49,14 @@ export const GATE_WORD = { joined_90: 'Orders tied to a visit, 90% or more', acc
   top_ads_within_15: 'Top 20 ads each within 15% or 2 orders', no_zero_event_day: 'No day with orders and no visits', google_within_20: 'Google within 20% of Triple Whale' };
 const n = v => (v == null ? '?' : String(Math.round(Number(v) * 10) / 10));
 
+const EMPTY = { joined_90: 'No web orders in these 14 days, so nothing to judge.', account_within_10: 'No Triple Whale orders in these 14 days, so nothing to judge.',
+  top_ads_within_15: 'No Meta ad spent in these 14 days, so nothing to judge.', no_zero_event_day: 'No pixel days with orders in these 14 days, so nothing to judge.',
+  google_within_20: 'No Triple Whale Google orders in these 14 days, so nothing to judge.' };
+const GOOGLE_NOTE = `${APP_NAME} also counts Google clicks it cannot tie to an ad, which Triple Whale leaves out, so this leans toward ${APP_NAME}.`;
 function gateText(k, c) {
-  if (c.state === 'na') return k === 'google_within_20' ? 'Starts once the Google suffix is on.' : 'Only for a brand with our pixel on.';
+  if (c.state === 'na' && c.why === 'empty') return EMPTY[k];
+  if (c.state === 'na') return k === 'google_within_20' ? 'Starts once the Google suffix is on and the nightly tag check sees it.' : 'Only for a brand with our pixel on.';
+  if (k === 'google_within_20') return c.value == null ? 'No Google orders on one side yet.' : `${pctText(c.value)} of ${n(c.orders)} Google orders. ${GOOGLE_NOTE}`;
   if (k === 'joined_90') return c.value == null ? 'No web orders to judge yet.' : `${pctText(c.value)} of ${n(c.orders)} web orders tied to a visit.`;
   if (k === 'account_within_10') {
     if (c.value == null) return 'No orders on one side yet.';

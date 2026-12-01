@@ -75,9 +75,15 @@ export function sideModels(m) {
   return { first: `lc:fullFirstClick${win}`, last: `lc:lastPlatformClick${win}` };
 }
 
-/** A gate summary passes when PR 5 wrote it with pass: true. Anything else (missing, not JSON) does not. */
-export function gatePasses(text) {
-  try { return JSON.parse(text)?.pass === true; } catch { return false; }
+/** A gate summary passes when PR 5's daily run wrote it with pass: true within the last 48 hours (`at`). Anything else
+    (missing, not JSON, no at, a stale summary after failed runs) does not. */
+export const GATE_MAX_AGE_MS = 48 * 3600e3;
+export function gatePasses(text, now = Date.now()) {
+  try {
+    const g = JSON.parse(text);
+    const at = Date.parse(g?.at);
+    return g?.pass === true && Number.isFinite(at) && now - at <= GATE_MAX_AGE_MS && at - now <= 3600e3;
+  } catch { return false; }
 }
 
 const getSetting = async (env, key) => (await env.DB.prepare(`SELECT value FROM settings WHERE key = ?1`).bind(key).first().catch(() => null))?.value ?? null;

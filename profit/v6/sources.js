@@ -1,8 +1,9 @@
 /* Where a number came from, and the attribution models. ids are the keys for the logos in icons.js (official
    brand marks, ICONS.md). */
 
-import { APP_NAME } from './config.js';
+import { APP_NAME, APP_WORD } from './config.js';
 import { settingNow, saveSetting } from './data.js';
+import { session } from './session.js';
 
 export const SOURCES = {
   shopify: { id: 'shopify', name: 'Shopify' },
@@ -156,13 +157,20 @@ export const attributed = key => !!key && !/spend/.test(key) && /(^|_)(sales|rev
       On a platform's page its own row is the 'platform' model. Another platform's row, or a platform row on a
       mixed page, is disabled with "On its own page". Snapchat and YouTube have no read yet: "Not connected".
       Triple Attribution and + views have no backing model yet: "Not connected". */
+/** Our own (lc) rows show for a brand that has our own data (brand.lc_from). A client, or the team in "See as client", sees
+    them only once the brand's attribution switch is on our own tracking (brand.attrSource = APP_WORD): before the cutover gates pass,
+    the client's numbers stay Triple Whale's. role: the viewer's role (default: the session's). */
+export function lcShown(brand, role = session().role) {
+  if (!brand || !brand.lc_from) return false;
+  return role !== 'client' || brand.attrSource === APP_WORD;
+}
 export function pickerModels(platform = null, brand = null) {
   const c = brand && Array.isArray(brand.connections) ? brand.connections : null;
   const noTw = !!c && !c.includes('triple_whale');
   const click = ATTRIBUTION_MODELS.filter(m => !m.legacy && !m.lc && m.id !== 'platform').map(m => ({ id: m.id, label: m.label, logo: m.logo, use: m.use,
     disabled: !m.send || noTw, note: !m.send ? 'Not connected' : noTw ? 'No Triple Whale on this brand' : null }));
-  /* Our own rows: only for a brand that has lc: data (brand.lc_from). */
-  const lc = brand && brand.lc_from ? ATTRIBUTION_MODELS.filter(m => m.lc).map(m => ({ id: m.id, label: m.label, logo: m.logo, use: m.use, disabled: false, note: null })) : [];
+  /* Our own rows: lcShown (a brand with lc: data; for a client only once the brand is on our own tracking). */
+  const lc = lcShown(brand) ? ATTRIBUTION_MODELS.filter(m => m.lc).map(m => ({ id: m.id, label: m.label, logo: m.logo, use: m.use, disabled: false, note: null })) : [];
   const own = OWN_NUMBER_PLATFORMS.map(p => {
     const name = (SOURCES[p.id] || { name: p.id }).name;
     const linked = !c || c.includes(p.id);
@@ -194,8 +202,8 @@ export function setAttribution(id) {
 /** The models a brand can use: the platform's own only when the brand has no Triple Whale. */
 export function modelsFor(brand) {
   const c = brand && brand.connections;
-  /* Our own lc rows only for a brand with lc: data (brand.lc_from), with or without Triple Whale (review R2-1). */
-  const lcOk = m => !m.lc || !!(brand && brand.lc_from);
+  /* Our own lc rows: lcShown (a brand with lc: data; for a client only on our own tracking), with or without Triple Whale (review R2-1). */
+  const lcOk = m => !m.lc || lcShown(brand);
   if (Array.isArray(c) && !c.includes('triple_whale')) return { models: ATTRIBUTION_MODELS.filter(m => !m.tw && lcOk(m)), why: 'No Triple Whale on this brand, so only the platform’s own count.' };
   return { models: ATTRIBUTION_MODELS.filter(m => !m.legacy && lcOk(m)), why: null };
 }

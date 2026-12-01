@@ -13,7 +13,7 @@ import { sampleOverview, sampleBrand, sampleAnswer, samplePixel, sampleCoverage 
 import { send, loadOverview, loadBrand, loadPixel, loadCoverage, loadCompare, loadCompareAll } from '../pages/tracking/reads.js';
 import { cmpColumns, adColumns, adMark, gateRows, gateView, coverageStrip, compareBrands, pctText, AGE_NOTE, GATE_ORDER, MODEL_WORD } from '../pages/tracking/cmpmodel.js';
 import { sampleCompare, sampleCompareAll } from '../pages/tracking/sample.js';
-import { APP_NAME } from '../config.js';
+import { APP_NAME, APP_WORD } from '../config.js';
 import { brandOf } from '../session.js';
 
 await ok('the menu line: team and owner, agency view, never a client; the page is built', async () => {
@@ -288,6 +288,29 @@ await ok('lc_from rides on the brand record (the picker offers our rows only wit
   assert.equal((src.match(/if \(m\.tw \|\| m\.lc\) f\.ordersRoute/g) || []).length, 2);
   assert.match(src, /ordersRoute: m\.tw \|\| m\.lc \?/);
   assert.match(src, /src\(\/\^lc:\/\.test\(q\.model/);
+});
+
+await ok('side by side review: the age note follows the window, platforms read as names, na says why, Google says it leans', async () => {
+  const cm = await import('../pages/tracking/cmpmodel.js');
+  assert.match(cm.ageNote('30'), /counts 30 days/); assert.match(cm.ageNote('7'), /counts 7 days/); assert.equal(cm.ageNote('life'), null);
+  assert.equal(cm.platformName('google', { google: { name: 'Google' } }), 'Google'); assert.equal(cm.platformName('tiktok'), 'Tiktok');
+  assert.match(gateView('google_within_20', { state: 'na', why: 'empty', orders: 0 }, 40).text, /nothing to judge/);
+  assert.match(gateView('google_within_20', { state: 'na', why: 'off' }, 40).text, /suffix is on/);
+  assert.match(gateView('google_within_20', { state: 'fail', value: 1.3, orders: 10 }, 40).text, /cannot tie to an ad/);
+  assert.match(gateView('top_ads_within_15', { state: 'na', why: 'empty' }, 40).text, /No Meta ad spent/);
+  const page = fs.readFileSync(new URL('../pages/tracking/compare.js', import.meta.url), 'utf8');
+  assert.match(page, /platformName\(x\.platform, SOURCES\)/); assert.match(page, /ageNote\(win\)/);
+});
+
+await ok('a client sees our model rows only once the brand is on our own tracking; the team sees them with any lc_from', async () => {
+  const { lcShown } = await import('../sources.js');
+  const b = { id: 'x', lc_from: '2026-11-20', attrSource: 'tw' };
+  assert.equal(lcShown(b, 'team'), true); assert.equal(lcShown(b, 'owner'), true);
+  assert.equal(lcShown(b, 'client'), false);
+  assert.equal(lcShown({ ...b, attrSource: APP_WORD }, 'client'), true);
+  assert.equal(lcShown({ id: 'x', lc_from: null, attrSource: APP_WORD }, 'team'), false);
+  assert.equal(brandOf({ id: 'x', name: 'X', attr_source: APP_WORD }).attrSource, APP_WORD);
+  assert.equal(brandOf({ id: 'x', name: 'X' }).attrSource, 'tw');
 });
 
 const DASH = new RegExp('[' + String.fromCharCode(0x2013, 0x2014) + ']');

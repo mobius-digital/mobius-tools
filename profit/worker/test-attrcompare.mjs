@@ -19,10 +19,13 @@ function setup() {
   db.exec(`CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT)`);
   db.exec(`CREATE TABLE tw_ad_attr (act_id TEXT NOT NULL, ad_id TEXT NOT NULL, date TEXT NOT NULL, model TEXT NOT NULL, platform TEXT,
     revenue REAL NOT NULL DEFAULT 0, orders REAL NOT NULL DEFAULT 0, PRIMARY KEY (act_id, ad_id, date, model))`);
-  db.exec(`CREATE TABLE lc_order (shop TEXT, order_id TEXT, act_id TEXT, day TEXT, created_ms INTEGER)`);
+  db.exec(`CREATE TABLE lc_order (shop TEXT, order_id TEXT, act_id TEXT, day TEXT, created_ms INTEGER, join_via TEXT)`);
+  db.exec(`CREATE TABLE brands (id TEXT PRIMARY KEY)`);
+  db.exec(`INSERT INTO brands VALUES ('brand_a'), ('brand_b'), ('brand_none')`);
   db.exec(`CREATE TABLE connections (id TEXT, brand_id TEXT, kind TEXT, external_id TEXT)`);
   db.exec(`CREATE TABLE ads (act_id TEXT, ad_id TEXT, name TEXT)`);
   db.exec(`CREATE TABLE ad_daily (act_id TEXT, ad_id TEXT, date TEXT, spend REAL)`);
+  db.exec(`CREATE TABLE p_shop_orders (shop TEXT, order_id TEXT, act_id TEXT)`);
   db.exec(readFileSync(new URL('./migrations/tracking-003.sql', import.meta.url), 'utf8'));
   const attr = db.prepare(`INSERT INTO tw_ad_attr (act_id, ad_id, date, model, platform, revenue, orders) VALUES (?, ?, ?, ?, ?, ?, ?)`);
   /* brand A: Meta ads ad1 (TW 10, Locus 9), ad2 (TW 20, Locus 14), ad3 (TW 1, Locus 3); Google TW 8, Locus 6 */
@@ -40,7 +43,8 @@ function setup() {
   attr.run(B, 'ad1', '2026-11-12', 'lc:lastPlatformClick', 'meta', 7000, 70);
   /* brand NONE: Triple Whale only */
   attr.run(NONE, 'adn', '2026-11-12', 'lastPlatformClick', 'meta', 500, 5);
-  db.prepare(`INSERT INTO lc_order (shop, order_id, act_id, day, created_ms) VALUES ('a', '1', ?, '2026-10-20', 1), ('b', '1', ?, '2026-10-01', 1)`).run(A, B);
+  db.prepare(`INSERT INTO lc_order (shop, order_id, act_id, day, created_ms, join_via) VALUES ('a', '1', ?, '2026-10-20', 1, 'pixel'), ('b', '1', ?, '2026-10-01', 1, 'pixel'),
+    ('a', '0', ?, '2026-09-01', 1, 'none'), ('z', '9', ?, '2026-09-01', 1, 'none')`).run(A, B, A, NONE);   // looked at, nothing found: not Locus data
   db.prepare(`INSERT INTO connections VALUES ('meta:act_1', ?, 'meta', 'act_1'), ('meta:act_2', ?, 'meta', 'act_2'), ('meta:act_3', ?, 'meta', 'act_3')`).run(A, B, NONE);
   const spend = db.prepare(`INSERT INTO ad_daily VALUES (?, ?, ?, ?)`);
   spend.run('act_1', 'ad1', '2026-11-12', 300); spend.run('act_1', 'ad2', '2026-11-12', 500); spend.run('act_1', 'ad3', '2026-11-12', 100);
@@ -49,7 +53,7 @@ function setup() {
   const cov = db.prepare(`INSERT INTO lc_coverage (act_id, day, web_orders, joined, via_pixel, via_journey, via_none, events) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`);
   cov.run(A, '2026-11-12', 20, 18, 15, 3, 2, 400); cov.run(A, '2026-11-13', 10, 9, 8, 1, 1, 0);
   cov.run(B, '2026-11-12', 99, 1, 1, 0, 98, null);
-  const gate = T.summarize({ act: A, from: FROM, to: TO, lc_from: '2026-10-20', web_orders: 30, joined: 27, tw_orders: 39, lc_orders: 32, lc_life_orders: 36,
+  const gate = T.summarize({ act: A, from: FROM, to: TO, lc_from: '2026-10-20', first_run: '2026-10-20', web_orders: 30, joined: 27, tw_orders: 39, lc_orders: 32, lc_life_orders: 36,
     ads: [{ ad_id: 'ad1', tw_orders: 10, lc_orders: 9 }], pixel: true, pixel_days: 2, zero_event_days: ['2026-11-13'], google_on: false });
   db.prepare(`INSERT INTO settings VALUES (?, ?)`).run(`lcGate:${A}`, JSON.stringify(gate));
   return { db, env: { DB } };
@@ -121,7 +125,11 @@ await ok('coverage and gates come from the daily run; another brand\'s rows neve
   assert.equal(d.gates.checks.joined_90.orders, 30);
   assert.ok(!d.ads.some(a => a.ad_id === 'ad9'));
   assert.equal(d.platforms.find(p => p.platform === 'meta').tw_orders, 31, 'brand B\'s 70 on ad1 are not here');
-  assert.deepEqual(coverageOf([]), { web_orders: null, joined: null, pct: null, by_via: null, cross_device: null, zero_event_days: [], days: 0 });
+  const fresh = { v: 1, pass: true, at: new Date().toISOString(), checks: {} };
+  assert.equal(gatesOf(JSON.stringify(fresh)).pass, true);
+  assert.equal(gatesOf(JSON.stringify({ ...fresh, at: '2026-01-01T00:00:00Z' })).pass, false, 'a gate older than 48 hours is not a pass on the page either');
+  assert.equal(gatesOf(JSON.stringify({ ...fresh, stale: true, pass: false })).stale, true);
+  assert.deepEqual(coverageOf([]),{ web_orders: null, joined: null, pct: null, by_via: null, cross_device: null, zero_event_days: [], days: 0 });
 });
 
 await ok('all brands: one line per brand, only the brands given, no Locus data reads null', async () => {
@@ -139,7 +147,7 @@ await ok('the copies match track/worker/src/compare.js: platform CASE, within, t
   assert.equal(PLAT_SQL, T.PLAT_SQL);
   for (const [tw, lc] of [[100, 86], [100, 84], [4, 6], [4, 7], [0, 2], [0, 3], [null, 1]]) assert.equal(within(tw, lc), T.within(tw, lc));
   const flat = s => s.replace(/--[^\n]*/g, '').replace(/\s+/g, ' ').replace(/;\s*$/, '').trim();
-  assert.equal(flat(readFileSync(new URL('./migrations/tracking-003.sql', import.meta.url), 'utf8')), flat(T.COVERAGE_DDL));
+  assert.equal(flat(readFileSync(new URL('./migrations/tracking-003.sql', import.meta.url), 'utf8')), flat(`${T.COVERAGE_DDL}; ${T.ORDER_INDEX_DDL}`));
 });
 
 console.log(`\n${n} passed`);

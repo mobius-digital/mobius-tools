@@ -15,3 +15,5 @@ CREATE TABLE IF NOT EXISTS lc_coverage (
   via_person INTEGER NOT NULL DEFAULT 0, via_journey INTEGER NOT NULL DEFAULT 0, via_landing INTEGER NOT NULL DEFAULT 0,
   via_none INTEGER NOT NULL DEFAULT 0, cross_device INTEGER NOT NULL DEFAULT 0, events INTEGER,
   computed_at TEXT NOT NULL DEFAULT (datetime('now')), PRIMARY KEY (act_id, day));
+-- The lc: orders drill (hub.js) looks an order up by brand and order id.
+CREATE INDEX IF NOT EXISTS p_shop_orders_act_order ON p_shop_orders (act_id, order_id);

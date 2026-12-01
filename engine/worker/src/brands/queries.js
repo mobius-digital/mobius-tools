@@ -10,7 +10,10 @@ export const queries = {
   brandRows: { scope: 'brands',
     sql: `SELECT * FROM brands WHERE {{brands:id}} ORDER BY status = 'active' DESC, name` },
   lcFrom: { scope: 'brands',
-    sql: `SELECT act_id, MIN(day) AS d FROM lc_order WHERE {{brands:act_id}} GROUP BY act_id` },
+    sql: `SELECT b.id AS act_id, (SELECT MIN(l.day) FROM lc_order l WHERE l.act_id = b.id AND l.join_via <> 'none') AS d
+          FROM brands b WHERE {{brands:b.id}}` },
+  attrSources: { scope: 'none', why: 'each brand\'s attribution switch lives in the agency settings table; only the caller\'s brands are used',
+    sql: `SELECT key, value FROM settings WHERE key LIKE 'attrSource:%'` },
   connectionRows: { scope: 'brands',
     sql: `SELECT id, brand_id, kind, external_id, label, is_primary, status, config_json, last_sync, last_error, source
           FROM connections WHERE {{brands:brand_id}} ORDER BY kind, is_primary DESC` },
