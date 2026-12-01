@@ -2,7 +2,7 @@
 // the team, Sale day only on a peak day, Ads tabs per connected platform, the ad account list.
 import assert from 'node:assert/strict';
 import { useFixtures, ok, done, NL, CK, NOW } from './_fixtures.mjs';
-import { menuFor, lineOf, canOpen, checkPeak, peakOn, setPeak, accountsFor, HIDDEN_IDS, areasFor, agencyRail } from '../menu.js';
+import { menuFor, lineOf, canOpen, checkPeak, peakOn, setPeak, accountsFor, HIDDEN_IDS, areasFor, agencyRail, rememberBrand, rememberedBrand, PHONE_AGENCY_TABS } from '../menu.js';
 import { session, setSession } from '../session.js';
 import { readFileSync } from 'node:fs';
 import { TOP } from '../menu.js';
@@ -148,7 +148,7 @@ await ok('Customers never drops out: the rail areas keep every brand line in the
     assert.equal(areasFor('agency', 'owner', { brands, last: 'brand_b' }).brand.id, 'brand_b');
     assert.equal(areasFor('agency', 'owner', { brands, last: 'gone' }).brand.id, 'brand_a');
   } finally { setSession({ brands: before.brands }); }
-  /* the shell draws the rail, the phone tab bar and More from areasFor, never from the agency menu alone */
+  /* the shell takes the brand lines from areasFor: the brand rail and phone bar, and in the agency view the way back to the brand */
   const shell = readFileSync(new URL('../shell.js', import.meta.url), 'utf8');
   assert.match(shell, /areasFor\(/);
 });
@@ -168,6 +168,29 @@ await ok('Agency in the rail: a plain link to All brands in a brand view, every 
   assert.match(shell, /agencyRail\(/);
   assert.doesNotMatch(shell, /popover\([^)]*label: 'Agency'/);
   assert.doesNotMatch(shell, /function agencyButton/);
+});
+
+await ok('the last brand survives a reload on an agency page (its own key, never the last route)', () => {
+  const mem = new Map(), store = { getItem: k => (mem.has(k) ? mem.get(k) : null), setItem: (k, v) => mem.set(k, String(v)) };
+  rememberBrand({ view: 'brand', brand: 'summit-sticks', line: 'home', tab: 'index' }, store);
+  rememberBrand({ view: 'agency', brand: 'all', line: 'team', tab: 'index' }, store);
+  rememberBrand({ view: 'brand', brand: 'all', line: 'home', tab: 'index' }, store);
+  rememberBrand({ top: 'design', view: 'brand', brand: null }, store);
+  assert.equal(rememberedBrand(store), 'summit-sticks');
+  const brands = [{ id: 'a', slug: 'northlake-golf', name: 'Northlake Golf' }, { id: 'b', slug: 'summit-sticks', name: 'Summit Sticks' }];
+  assert.equal(areasFor('agency', 'owner', { brands, last: rememberedBrand(store) }).brand.slug, 'summit-sticks', 'after a reload the agency view still opens it');
+  const router = readFileSync(new URL('../router.js', import.meta.url), 'utf8');
+  assert.match(router, /rememberBrand\(route\)/);
+  const shell = readFileSync(new URL('../shell.js', import.meta.url), 'utf8');
+  assert.match(shell, /rememberedBrand\(\)/);
+  assert.doesNotMatch(shell, /getItem\(LS6\.last\)/, 'the shell never reads the brand out of the last route');
+});
+await ok('the phone in the agency view: All brands, Approvals, Meetings, Team and More, with a named way back to the brand', () => {
+  const ag = ids('agency', 'team').find(g => g.group === 'Agency').lines;
+  assert.ok(PHONE_AGENCY_TABS.every(id => ag.includes(id)), 'every tab is an agency line a teammate has');
+  const shell = readFileSync(new URL('../shell.js', import.meta.url), 'utf8');
+  assert.match(shell, /agencyView \? PHONE_AGENCY_TABS : PHONE_TABS/);
+  assert.match(shell, /'Back to ' \+ b\.name/);
 });
 
 done('menu');
