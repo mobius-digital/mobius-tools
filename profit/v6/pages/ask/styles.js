@@ -62,6 +62,8 @@ export const CSS = `
 .ask-p-st { margin: 0; font-size: var(--fs-13); line-height: 1.45; color: var(--ink-2); white-space: pre-line; }
 .ask-p-st.good { color: var(--good); }
 .ask-p-st.bad { color: var(--bad); }
+.ask-p-st.warn { color: var(--warn); }
+.ask-p.warn { box-shadow: inset 0 0 0 1px var(--warn-dot); background: var(--warn-bg); }
 .ask-p-st.quiet { color: var(--muted); }
 
 .ask-wait { margin: 0; display: flex; gap: var(--sp-2); align-items: center; font-size: var(--fs-13); color: var(--muted); }

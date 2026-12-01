@@ -146,6 +146,7 @@ function gate() {
 }
 
 async function signOut() {
+  try { (await import('./pages/ask/panel.js')).dropThreads(); } catch {}
   await wipeSaved();
   try { [LS.tok, LS.shared, LS.sharedExp, LS.email, LS.role].forEach(k => localStorage.removeItem(k)); sessionStorage.removeItem(LS6.asClient); } catch {}
   location.href = './';                                // v6's own sign in page

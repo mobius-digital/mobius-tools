@@ -8,6 +8,7 @@
    proposal is only words until decide(..., true) sends ask.apply { id }. */
 
 import { AI_NAME } from '../../config.js';
+import { lineOf } from '../../menu.js';
 
 /* the only two writes this folder sends (tests/ask.mjs scans for any other) */
 export const SENDS = Object.freeze(['ask.send', 'ask.apply']);
@@ -51,6 +52,15 @@ export function screenOf({ route, brand, win, title } = {}) {
 /** The ask.send body. */
 export function askBody(question, { thread = [], screen = null, runId, full = false } = {}) {
   return { question: String(question || '').trim(), history: historyOf(thread), runId: runId || newRunId(), screen, ...(full ? { full: true } : {}) };
+}
+
+/** The page's name from the route alone ("Ads > Meta", "Home"), so the panel never waits for the page to set its title. */
+export function pageTitle(route) {
+  if (!route) return '';
+  const line = lineOf(route.line);
+  if (!line) return String(route.line || '');
+  const tab = line.tabs.find(t => t.id === route.tab);
+  return tab && line.tabs.length > 1 ? line.label + ' > ' + tab.label : line.label;
 }
 
 /** "Asking with this page: Home, Northlake Golf, Last 7 days (Nov 21 to 27)" */
@@ -176,45 +186,76 @@ export function appliedWords(j, p) {
 }
 
 /* ---------- the thread ---------- */
-/** createThread({ send(body) -> reply, apply(body) -> reply, load() -> [], save(list) })
-    ask(question, { screen, full })  -> the answer card data (never throws; an error is an error card)
-    decide(answer, proposalId, yes)  -> { ok, words } | { error }: Apply sends ask.apply { id }; No thanks { id, cancel }
-    items()                          the thread, oldest first */
-export function createThread({ send, apply, load = () => [], save = () => {}, now = () => Date.now() } = {}) {
+export const TIMEOUT_MS = 120e3;
+export const NO_ANSWER = 'No answer came back. Try again.';
+/* the server refused an Apply (a second tap, an expired proposal, every item of a group failed). It may still have
+   gone through from another tab or Slack, so the card never says "Not applied": it says the server's words. */
+export const REFUSED_HINT = 'Check Changes to see whether it went through.';
+
+/** A grouped Apply's answer: the items that failed, first, then the ones that went through. null when every item
+    went through (or the answer is not a group). */
+export function partialOf(j) {
+  if (!j || !Array.isArray(j.results) || !j.results.some(r => r && r.error)) return null;
+  const bad = j.results.filter(r => r && r.error), good = j.results.filter(r => r && !r.error);
+  const lines = [
+    ...bad.map(r => 'Not done: ' + (r.summary || 'a change') + ': ' + r.error),
+    ...good.map(r => 'Done: ' + (r.summary || 'a change') + (r.note ? '. ' + r.note : '')),
+  ];
+  return { failed: bad.length, done: good.length, head: `Partly applied: ${good.length} of ${j.results.length} went through.`, lines };
+}
+
+/** createThread({ send(body) -> reply, apply(body) -> reply, load() -> [], save(list), timeoutMs })
+    ask(question, { screen, full, runId })  -> the answer card data (never throws; an error is an error card). An
+                                              answer slower than timeoutMs is an error card and frees the thread.
+    decide(answer, proposalId, yes)  -> { ok, words, tone } | { error } | { skipped: true } (already in flight or
+                                        answered: nothing is sent and the caller does nothing)
+    busy, pending (the question on its way), items() the thread, oldest first */
+export function createThread({ send, apply, load = () => [], save = () => {}, now = () => Date.now(), timeoutMs = TIMEOUT_MS } = {}) {
   let list = (load() || []).filter(a => a && a.q && Array.isArray(a.lines)).slice(-MAX_THREAD);
-  let busy = false;
+  let busy = false, pending = null;
   const deciding = new Set();
   const keep = () => { try { save(list.slice(-MAX_THREAD)); } catch {} };
   const toHistory = () => list.map(a => ({ q: a.q, text: (a.lines || []).join('\n'), error: a.error }));
   return {
     items: () => list.slice(),
     get busy() { return busy; },
-    reload() { list = (load() || []).filter(a => a && a.q && Array.isArray(a.lines)).slice(-MAX_THREAD); },
+    get pending() { return pending; },
     async ask(question, { screen = null, full = false, runId } = {}) {
       const q = String(question || '').trim();
       if (!q || busy) return null;
-      busy = true;
+      busy = true; pending = q;
       const body = askBody(q, { thread: toHistory(), screen, runId, full });
-      let a;
-      try { a = answerOf(q, await send(body), { full, now: now() }); }
-      catch (e) { a = errorAnswer(q, 'That one did not come back: ' + ((e && e.message) || 'no answer') + '.', { now: now() }); }
+      let a, timer = 0;
+      try {
+        const late = new Promise(r => { timer = setTimeout(() => r(LATE), timeoutMs); });
+        const r = await Promise.race([Promise.resolve().then(() => send(body)), late]);
+        a = r === LATE ? errorAnswer(q, NO_ANSWER, { now: now() }) : answerOf(q, r, { full, now: now() });
+      } catch (e) { a = errorAnswer(q, 'That one did not come back: ' + ((e && e.message) || 'no answer') + '.', { now: now() }); }
+      finally { clearTimeout(timer); }
       list.push(a); list = list.slice(-MAX_THREAD); keep();
-      busy = false;
+      busy = false; pending = null;
       return a;
     },
     async decide(answer, id, yes) {
       const p = answer && (answer.proposals || []).find(x => x.id === id);
-      if (!p || p.state !== 'open' || deciding.has(id)) return { error: 'Already answered.' };
+      if (!p || p.state !== 'open' || deciding.has(id)) return { skipped: true };
       deciding.add(id);
       try {
         const j = await apply(yes ? { id } : { id, cancel: true });
+        const part = yes ? partialOf(j) : null;
+        if (part) {
+          p.state = 'partial';
+          p.note = [part.head, ...part.lines].join('\n');
+          keep();
+          return { ok: true, partial: true, tone: 'warn', words: part.head + ' ' + part.lines[0] };
+        }
         p.state = yes ? 'applied' : 'declined';
         p.note = yes ? String((j && (j.note || j.summary)) || 'Done.') : 'Not applied. Nothing changed.';
         keep();
-        return { ok: true, words: yes ? appliedWords(j, p) : p.note };
+        return { ok: true, tone: 'good', words: yes ? appliedWords(j, p) : p.note };
       } catch (e) {
-        /* the server said no (a second tap, an expired proposal: HTTP 200 with { error }): the card says so for good.
-           A failed connection leaves it open to try again. */
+        /* the server said no (HTTP 200 with { error }): the card shows its words for good, never "Not applied".
+           A failed connection leaves the card open to try again. */
         if (e && e.status === 200) p.state = 'refused';
         p.note = (e && e.message) || 'That did not go through.';
         keep();
@@ -223,5 +264,6 @@ export function createThread({ send, apply, load = () => [], save = () => {}, no
     },
   };
 }
+const LATE = Symbol('late');
 
 export const ASK_TITLE = 'Ask ' + AI_NAME;

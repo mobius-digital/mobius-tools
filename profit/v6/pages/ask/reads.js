@@ -3,10 +3,11 @@
    (POST /api/ask/apply), which empties the read cache like any change.
      askSend(body)          -> the engine's reply ({ answer, proposals, ... }); a 200 with { error } throws
      askApply(id, cancel)   -> { ok, note, summary }; a refusal (a second tap) throws the server's words
-     progressOf(runId)      -> { steps, done } the live steps while an answer is on its way (never kept)
+     progressOf(runId)      -> { steps, done } the live steps while an answer is on its way (readNoStore: never kept,
+                               never cached, never read ahead)
    The sample world answers inside this folder (sample.js); data.js is not edited. */
 
-import { read, isSample, ApiError } from '../../data.js';
+import { readNoStore, isSample, ApiError } from '../../data.js';
 import { write } from '../../write.js';
 import { sampleWrite, sampleProgress } from './sample.js';
 
@@ -24,7 +25,7 @@ export const askApply = (id, cancel = false) => send('ask.apply', cancel ? { id,
 export async function progressOf(runId) {
   if (isSample()) return sampleProgress();
   try {
-    const r = await read('/api/ask/progress?id=' + encodeURIComponent(runId), { worker: 'ah', fresh: true, maxAge: 0 });
+    const r = await readNoStore('/api/ask/progress?id=' + encodeURIComponent(runId), { worker: 'ah' });
     return { steps: Array.isArray(r && r.steps) ? r.steps.map(String) : [], done: !!(r && r.done) };
   } catch { return { steps: [], done: false }; }
 }

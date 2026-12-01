@@ -60,6 +60,14 @@ the thread controller, `reads.js`, `sample.js`, `styles.js`), test `tests/ask.mj
   replaces another page's sample writer.
 - Cut (plan): Stop button, Reports cards and page, hand off cards, findings, full history page, inline charts (shown as
   text lines), page summaries (`ctx.askContext`), client mode, schedules.
+- Review fixes (same day): a refused Apply shows the server's words and "Check Changes to see whether it went through"
+  (never "Not applied"); a grouped Apply that partly fails is "Partly applied" in the warn tone, failed lines first;
+  one thread per brand id (a Map), so an answer that lands after a brand switch saves to its own brand and the busy
+  guard is per brand; a second Apply while one is in flight does nothing; `ask.send` times out after 120 seconds
+  ("No answer came back. Try again."); progress is read with `readNoStore`, one loop per thread, stopped on `done`,
+  the answer or close; the panel closes on `lx:unauthorized` and sign out drops every `ask.thread:*` setting (one line
+  in `app.js signOut`); the page name, brand and dates come from the route (`pageTitle`, "Ads > Meta"), not the tab
+  title, and repaint on `lx:range`. `router.js` unchanged.
 
 ## 2026-12-01: The write door (S0)
 

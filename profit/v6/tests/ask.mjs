@@ -13,7 +13,10 @@ import { setSession, session } from '../session.js';
 import { WRITES, setWriter } from '../write.js';
 import { setReader, read, isSample } from '../data.js';
 import { APP_NAME, AI_NAME } from '../config.js';
-import { askBody, screenOf, answerOf, createThread, canApply, openHref, askIntent, historyOf, newRunId, threadKey, contextLine, suggestionsFor, chartLines, SENDS, MAX_THREAD } from '../pages/ask/model.js';
+import { askBody, screenOf, answerOf, createThread, canApply, openHref, askIntent, historyOf, newRunId, threadKey, contextLine, suggestionsFor, chartLines, SENDS, MAX_THREAD, partialOf, pageTitle, NO_ANSWER, REFUSED_HINT } from '../pages/ask/model.js';
+import { threadOf, dropThreads } from '../pages/ask/panel.js';
+import { settingNow, saveSetting } from '../data.js';
+import { CK } from './_fixtures.mjs';
 import { send, askSend, askApply } from '../pages/ask/reads.js';
 import { SAMPLE_QUESTIONS, resetSample, sampleWrite } from '../pages/ask/sample.js';
 
@@ -95,10 +98,10 @@ await ok('a proposal is a card and sends nothing; Apply sends exactly one ask.ap
   assert.equal(a.proposals.length, 1);
   assert.deepEqual({ id: a.proposals[0].id, summary: a.proposals[0].summary, detail: a.proposals[0].detail, state: a.proposals[0].state }, { id: 'p1', summary: 'Raise Holiday Sale to $500', detail: ['Now $400', 'After $500'], state: 'open' });
   const r = await t.decide(a, 'p1', true);
-  assert.deepEqual(r, { ok: true, words: 'Budget set to $500.' });
+  assert.deepEqual(r, { ok: true, tone: 'good', words: 'Budget set to $500.' });
   assert.deepEqual(writes.slice(1), [{ name: 'ask.apply', body: { id: 'p1' } }]);
   assert.equal(a.proposals[0].state, 'applied');
-  assert.deepEqual(await t.decide(a, 'p1', true), { error: 'Already answered.' }, 'the card does not send twice');
+  assert.deepEqual(await t.decide(a, 'p1', true), { skipped: true }, 'the card does not send twice');
   assert.equal(writes.length, 2);
   /* a second tap that reaches the server (another tab, a reload): refused, and the card says so */
   const b = answerOf('again', { answer: 'x', proposals: [{ id: 'p1', summary: 'Raise' }] });
@@ -252,6 +255,119 @@ await ok('the shell has the Ask button in both rows and does not type the produc
   assert.ok(!new RegExp('\\b' + APP_NAME + '\\b').test(s));
   assert.ok(!s.includes(AI_NAME), 'the AI name is never typed out');
   assert.match(src('app.js'), /import\('\.\/pages\/ask\/panel\.js'\)\.then\(m => m\.mountAsk\(\)\)/);
+});
+
+await ok('REVIEW 1: a refused Apply shows the server words and never says "Not applied"', async () => {
+  realDoors({ 'ask.apply': { error: 'Already handled or expired.' } });
+  const t = memThread();
+  const b = answerOf('q', { answer: 'x', proposals: [{ id: 'p7', summary: 'Raise' }] });
+  const r = await t.decide(b, 'p7', true);
+  assert.equal(r.error, 'Already handled or expired.');
+  assert.equal(b.proposals[0].state, 'refused');
+  assert.equal(b.proposals[0].note, 'Already handled or expired.');
+  assert.match(REFUSED_HINT, /Check Changes/);
+  const refusedLine = src('pages/ask/panel.js').split('\n').find(l => /p\.state === 'refused'\) foot =/.test(l));
+  assert.ok(refusedLine && !/Not applied/.test(refusedLine), 'the refused card does not say Not applied');
+  assert.match(refusedLine, /REFUSED_HINT/);
+  setWriter(null); setReader(null);
+});
+
+await ok('REVIEW 2: a grouped Apply that partly fails is "partly applied", warn tone, failed lines first', async () => {
+  const j = { ok: true, group: true, summary: '2 changes', note: 'All good?', results: [
+    { ok: true, summary: 'Turn off A', note: 'Paused.' }, { error: 'Meta refused the change', summary: 'Turn off B' }] };
+  const part = partialOf(j);
+  assert.equal(part.head, 'Partly applied: 1 of 2 went through.');
+  assert.deepEqual(part.lines, ['Not done: Turn off B: Meta refused the change', 'Done: Turn off A. Paused.']);
+  assert.equal(partialOf({ ok: true, group: true, results: [{ ok: true, summary: 'A' }] }), null);
+  assert.equal(partialOf({ ok: true, note: 'x' }), null);
+  realDoors({ 'ask.apply': j });
+  const t = memThread();
+  const a = answerOf('q', { answer: 'x', proposals: [{ id: 'a,b', group: true, summary: '2 changes', items: [{ summary: 'A' }, { summary: 'B' }] }] });
+  const r = await t.decide(a, 'a,b', true);
+  assert.equal(r.ok, true); assert.equal(r.partial, true); assert.equal(r.tone, 'warn');
+  assert.match(r.words, /^Partly applied: 1 of 2 went through\. Not done: Turn off B/);
+  assert.equal(a.proposals[0].state, 'partial');
+  assert.equal(a.proposals[0].note.split('\n')[1], 'Not done: Turn off B: Meta refused the change');
+  assert.match(src('pages/ask/panel.js'), /p\.state === 'partial'\) foot = h\('p', \{ class: 'ask-p-st warn' \}/);
+  setWriter(null); setReader(null);
+});
+
+await ok('REVIEW 3: one thread per brand: an answer that lands after a brand switch saves to the brand it was asked on', async () => {
+  await useFixtures();
+  setReader(async () => ({}));            /* not sample: the writer below answers */
+  let release;
+  const writes = [];
+  setWriter(async (name, body) => { writes.push(body.question); return body.question === 'Slow' ? new Promise(r => { release = () => r({ answer: 'NL answer' }); }) : { answer: 'CK answer' }; });
+  saveSetting(threadKey(NL), null); saveSetting(threadKey(CK), null);
+  const nl = threadOf(NL), ck = threadOf(CK);
+  assert.equal(threadOf(NL), nl, 'the same thread for the same brand');
+  const slow = nl.t.ask('Slow');
+  await new Promise(r => setTimeout(r, 5));
+  assert.equal(nl.t.busy, true); assert.equal(nl.t.pending, 'Slow');
+  assert.equal(ck.t.busy, false, 'the busy guard is per brand');
+  await ck.t.ask('Fast');
+  release(); await slow;
+  assert.deepEqual(settingNow(threadKey(NL), []).map(a => a.q), ['Slow']);
+  assert.deepEqual(settingNow(threadKey(CK), []).map(a => a.q), ['Fast']);
+  assert.deepEqual(writes, ['Slow', 'Fast']);
+  assert.match(src('pages/ask/panel.js'), /const THREADS = new Map\(\)/);
+  setWriter(null); setReader(null);
+});
+
+await ok('REVIEW 4: a second Apply while the first is in flight sends nothing and returns skipped', async () => {
+  let release, n = 0;
+  setReader(async () => ({}));
+  setWriter(async () => { n++; return new Promise(r => { release = () => r({ ok: true, note: 'Done.' }); }); });
+  const t = memThread();
+  const a = answerOf('q', { answer: 'x', proposals: [{ id: 'p8', summary: 'Raise' }] });
+  const first = t.decide(a, 'p8', true);
+  await new Promise(r => setTimeout(r, 5));
+  assert.deepEqual(await t.decide(a, 'p8', true), { skipped: true });
+  assert.deepEqual(await t.decide(a, 'p8', false), { skipped: true });
+  release(); await first;
+  assert.equal(n, 1);
+  const panel = src('pages/ask/panel.js');
+  assert.match(panel, /if \(inFlight\.has\(p\.id\) \|\| p\.state !== 'open'\) return;/);
+  assert.match(panel, /if \(r\.skipped\) return;/);
+  setWriter(null); setReader(null);
+});
+
+await ok('REVIEW 5: an answer slower than the timeout is an error card and frees the thread; progress is never kept', async () => {
+  const t = createThread({ send: () => new Promise(() => {}), apply: async () => ({}), timeoutMs: 20 });
+  const a = await t.ask('Hello?');
+  assert.equal(a.error, true);
+  assert.deepEqual(a.lines, [NO_ANSWER]);
+  assert.equal(NO_ANSWER, 'No answer came back. Try again.');
+  assert.equal(t.busy, false); assert.equal(t.pending, null);
+  const reads = src('pages/ask/reads.js');
+  assert.match(reads, /readNoStore\('\/api\/ask\/progress\?id='/);
+  assert.doesNotMatch(reads, /\bread\(/);
+  const panel = src('pages/ask/panel.js');
+  assert.match(panel, /if \(pr\.done\) return;/);
+  assert.match(panel, /const run = \+\+T\.run;/, 'a new loop retires the old one');
+  assert.match(panel, /THREADS\.forEach\(stopPoll\)/, 'close stops every loop');
+});
+
+await ok('REVIEW 6: the panel closes on lx:unauthorized and sign out drops every ask.thread setting', async () => {
+  await useFixtures();
+  for (const b of session().brands) saveSetting(threadKey(b.id), [{ q: 'x', lines: ['y'] }]);
+  saveSetting(threadKey(null), [{ q: 'x', lines: ['y'] }]);
+  dropThreads();
+  for (const b of session().brands) assert.equal(settingNow(threadKey(b.id), null), null, b.id);
+  assert.equal(settingNow(threadKey(null), null), null);
+  assert.match(src('pages/ask/panel.js'), /addEventListener\('lx:unauthorized', \(\) => closeAsk\(\)\)/);
+  assert.match(src('app.js'), /async function signOut\(\) \{\s*try \{ \(await import\('\.\/pages\/ask\/panel\.js'\)\)\.dropThreads\(\); \} catch \{\}/);
+});
+
+await ok('REVIEW 7: the page name comes from the route, not the tab title, so it is right as soon as the route moves', () => {
+  assert.equal(pageTitle({ line: 'ads', tab: 'meta' }), 'Ads > Meta');
+  assert.equal(pageTitle({ line: 'home', tab: 'index' }), 'Home');
+  assert.equal(pageTitle({ line: 'plan', tab: 'pace' }), 'Plan > Pace');
+  assert.equal(pageTitle(null), '');
+  const panel = src('pages/ask/panel.js');
+  assert.match(panel, /title: pageTitle\(route\)/);
+  assert.doesNotMatch(panel, /document\.title/);
+  assert.match(panel, /addEventListener\('lx:range', onRoute\)/);
 });
 
 done('ask');
