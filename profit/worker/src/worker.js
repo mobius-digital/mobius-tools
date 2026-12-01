@@ -30,6 +30,8 @@ import { shopToken, exchangeCode, ensureTokenColumns } from './shoptoken.js';
 import { syncShopDaily, noteSyncError, ensureShopDaily, backfillShopOrders, holdsAllOrders } from './shopsync.js';
 import { ORDER_TOPICS, handleOrderWebhook, redactCustomer, dataRequest, redactShopOrders, ensureShopOrders, shopifyId } from './shoporders.js';
 import { pixelStatus, pixelOn, pixelOff, embedLink, queueRedact, ensureLcShop } from './shoppixel.js';
+import { journeyBackfill } from './shopjourney.js';
+import { attrOrder, attrCoverage, pixelList } from './attr.js';
 import { storeSwitch, markSource, sourceOf, storeTag, storeDaily, storeMode, storeSettingKey, STORE_MODES } from './storesource.js';
 import { handleScenario } from './scenario.js';
 import { handleDashboard, liveLayout } from './dashboard.js';
@@ -2895,6 +2897,11 @@ export default {
          (the owner presses Turn on inside the app, which asks Shopify); otherwise 403 needs_scopes. */
       if (path === '/api/shopify/pixel' && (request.method === 'GET' || request.method === 'POST')) {
         if ((await authKind(request, env)) !== 'admin') return json({ error: 'team only' }, 403);
+        /* ?act=all (team, own tracking PR 3): every brand with a connected store and its pixel state, from D1 only. The
+           brand guard drops the brands a teammate is not given (each row carries act_id). */
+        if (request.method === 'GET' && url.searchParams.get('act') === 'all') {
+          return json({ act: 'all', brands: await pixelList(env, await accountsFor(false).catch(() => [])) });
+        }
         const b = request.method === 'POST' ? await request.json().catch(() => ({})) : {};
         if (request.method === 'POST' && !(await isOwner(request, env))) return json({ error: 'owner only' }, 403);
         const act = await resolveBrandId(env, String(b.act || url.searchParams.get('act') || '')).catch(() => '') || String(b.act || url.searchParams.get('act') || '');
@@ -2913,7 +2920,54 @@ export default {
         return json({ act, shop: row.shop, ...(await pixelStatus(env, row.shop, { scopes: row.scopes })), embed_link: embedLink(row.shop, env.SHOPIFY_API_KEY) });
       }
 
+      /* The order join (own tracking PR 3, attr.js; rows written by the locus-track worker). Team only, one brand.
+         GET /api/attr/order?act=<brand>&order=<id>: the order, its touches oldest first, join_via.
+         GET /api/attr/coverage?act=<brand>|all&from=&to= (default the last 14 days, today included): per day, web
+         orders, joined, by source, cross device, no touch; act=all gives one line per brand. */
+      if ((path === '/api/attr/order' || path === '/api/attr/coverage') && request.method === 'GET') {
+        if ((await authKind(request, env)) !== 'admin') return json({ error: 'team only' }, 403);
+        const raw = String(url.searchParams.get('act') || '');
+        if (!raw) return json({ error: 'act is required' }, 400);
+        const act = raw === 'all' ? 'all' : (await resolveBrandId(env, raw).catch(() => '')) || raw;
+        if (path === '/api/attr/order') {
+          if (act === 'all') return json({ error: 'one brand at a time: ?act=<brand id>' }, 400);
+          const r = await attrOrder(env, act, url.searchParams.get('order'));
+          return r ? json(r) : json({ error: 'no such order for that brand' }, 404);
+        }
+        const acct = act === 'all' ? null : (await accountsFor(false)).find(a => a.act_id === act);
+        const today = localDate(acct?.tz || 'America/Chicago');
+        const DAY = /^\d{4}-\d{2}-\d{2}$/;
+        const to = DAY.test(url.searchParams.get('to') || '') ? url.searchParams.get('to') : today;
+        const from = DAY.test(url.searchParams.get('from') || '') ? url.searchParams.get('from') : addDays(to, -13);
+        if (from > to) return json({ error: 'from is after to' }, 400);
+        if (from < addDays(to, -365)) return json({ error: 'at most a year at a time' }, 400);
+        return json(await attrCoverage(env, act, from, to));
+      }
+
+      /* The Shopify journey backfill (shopjourney.js journeyBackfill) for ONE brand's store: web orders of a window of at
+       * most 92 days, their journeys into lc_journey (orders the webhooks never saw get a small row first). OWNER ONLY.
+       * ?act=<brand>&from=YYYY-MM-DD&to=YYYY-MM-DD&pages=10 (max 40, 10 orders a page); a long window answers
+       * resume_after: call again with &after=<that>. The locus-track worker joins the orders at its daily run. */
+      if (path === '/api/shopify/journeys-backfill' && request.method === 'POST') {
+        if (!(await isOwner(request, env))) return json({ error: 'owner only' }, 403);
+        const act = url.searchParams.get('act');
+        if (!act || act === 'all') return json({ error: 'one brand at a time: ?act=<brand id>' }, 400);
+        const row = await env.DB.prepare(
+          `SELECT shop, act_id, scopes FROM p_shopify WHERE act_id = ?1 AND uninstalled_at IS NULL AND access_token <> '' ORDER BY installed_at DESC LIMIT 1`,
+        ).bind(act).first().catch(() => null);
+        if (!row) return json({ error: 'no connected store for that client' }, 404);
+        try {
+          const token = await shopToken(env, row.shop);
+          const r = await journeyBackfill(env, row, { token, from: url.searchParams.get('from'), to: url.searchParams.get('to'),
+            after: url.searchParams.get('after') || null, maxPages: Number(url.searchParams.get('pages')) || 10 });
+          return json({ ok: true, act_id: row.act_id, ...r });
+        } catch (e) {
+          return json({ ok: false, shop: row.shop, act_id: row.act_id, error: e.message }, e.status === 400 ? 400 : 502);
+        }
+      }
+
       if (path === '/api/shopify/orders-sync' && request.method === 'POST') {
+
         if (!(await isOwner(request, env))) return json({ error: 'owner only' }, 403);
         const act = url.searchParams.get('act');
         if (!act || act === 'all') return json({ error: 'one brand at a time: ?act=<brand id>' }, 400);

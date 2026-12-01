@@ -12,11 +12,23 @@
  *                  the whole batch; every D1 write is idempotent. A retried batch can leave its raw lines in R2 twice:
  *                  anything that re-reads raw keys on (shop, id).
  *   scheduled()    every 15 minutes: privacy deletions (lc_redact_queue), status into p_lc_shop, the daily purge
- *                  (redact.js).
+ *                  (redact.js), then the order join of recent orders (join.js, own tracking PR 3). Daily at 11:15 UTC
+ *                  (DAILY_CRON): the order join of the last 35 days.
  */
 import { keepOnly } from './tags.js';
 import { writeBatch } from './store.js';
 import { cronTick } from './redact.js';
+import { joinTick } from './join.js';
+
+/* Must match the second line of [triggers] crons in wrangler.toml. */
+export const DAILY_CRON = '15 11 * * *';
+/** One cron run. The order join runs after the deletions, so a redacted visitor is never joined again. */
+export async function runCron(env, cron, nowMs = Date.now()) {
+  if (cron === DAILY_CRON) return { join: await joinTick(env, { mode: 'daily', now: nowMs }) };
+  const out = await cronTick(env, new Date(nowMs));
+  try { out.join = await joinTick(env, { mode: 'recent', now: nowMs }); } catch (e) { console.error('join', e?.message || e); }
+  return out;
+}
 
 export const MAX_BODY = 8 * 1024;
 const NAMES = new Set(['page_viewed', 'product_viewed', 'collection_viewed', 'search_submitted', 'product_added_to_cart', 'cart_viewed',
@@ -144,5 +156,6 @@ export default {
     return new Response('Not found', { status: 404 });
   },
   queue: consume,
-  async scheduled(event, env, ctx) { ctx.waitUntil(cronTick(env, new Date(event.scheduledTime || Date.now()))); },
+  async scheduled(event, env, ctx) { ctx.waitUntil(runCron(env, event.cron, event.scheduledTime || Date.now()).catch(e => console.error('cron', e?.message || e))); },
+
 };
