@@ -10,6 +10,8 @@ export const ORG_NAME = 'Mobius Digital';
 export const ORG_SHORT = ORG_NAME.split(' ')[0];
 /* The agency owner's first name, for the few client lines that name the person they talk to. */
 export const OWNER_FIRST = 'Cole';
+/* The build a note says it was sent from (Send a note, pages/notes/). Bump it with a release worth telling apart. */
+export const APP_VERSION = 'v6 preview 2026-12-01';
 const ORG_KEY = ORG_SHORT.toLowerCase();
 const ORG_HOST = ORG_NAME.toLowerCase().replace(/\s+/g, '-');
 

@@ -27,6 +27,8 @@ export const WRITES = Object.freeze({
   'report.skip': W('ah', 'POST', '/api/report-skip'),
   'report.link': W('ah', 'POST', '/api/report-link'),
   'points.write': W('ah', 'POST', '/api/report-read/points'),
+  'notes.send': W('ah', 'POST', '/api/notes'),
+  'notes.status': W('ah', 'PUT', '/api/notes/status'),
 });
 
 let WRITER = null;

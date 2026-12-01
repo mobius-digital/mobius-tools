@@ -16,7 +16,8 @@ import { handleAgency } from './agency.js';
 import { handleClients, clientAsk, clientOwnsRun, touchClient, meClient, claimInvite, hqSignin } from './clients.js';
 import { handleOnboard, onboardTick } from './onboard.js';
 import { listBrands, addConnection, createBrand, brandByChannel, connectionNote, KINDS as BRAND_KINDS, metaOf, isBrandId, resolveBrandId, acctOf, metaSyncRows, setTripleWhale, storagePrefix, brandOf, connGet, connSet } from './brands.js';
-import { whoIs, channelInfo, brandForChannel, readAccess, writeAccess } from './slackaccess.js';
+import { whoIs, channelInfo, brandForChannel, readAccess, writeAccess, OWNER_SLACK } from './slackaccess.js';
+import { handleNotes, notesNightTick } from './notes.js';
 import { movedTick, movedPreview } from './moved.js';
 import { ensureCreative, putCover, serveCover, assetKeyOf, creativeTick, tagTick, keyTick, adBreakdown as adSplit, adOriginal, useFetch as creativeFetch } from './creative.js';
 import { marketFor, metaDay, chatterFor, useFetch as marketFetch } from './market.js';
@@ -7848,6 +7849,11 @@ function meetingDeps() {
   };
 }
 /* reportread.js: the model (Sonnet 5.5 through this worker's claude()), and the route's helpers. */
+/* notes.js: the session, the brand lookup and ONE Slack DM to Cole (internal only). */
+function notesDeps() {
+  return { json, acctOf, sessionEmail, clientScope, getSetting,
+    slackDm: (env, text) => slackPost(env, OWNER_SLACK, text, null, { asUser: false, username: 'Locus notes' }) };
+}
 function readDeps() {
   return { claude: (env, o) => claude(env, o), json, acctOf, sessionEmail, clientScope,
     sendReport: (env, a, period, start) => sendReport(env, a, period, start),
@@ -8577,6 +8583,8 @@ const AH_APP = {
         /* The Slack index: catch up and walk back a year, a page budget at a time (slackindex.js). */
         ran.slackIndex = await backfillTick(env, idxDeps()).then(r => ({ pages: r.pages, added: r.channels.reduce((s, c) => s + (c.added || 0), 0), errors: r.channels.filter(c => c.error).length })).catch(e => ({ error: e.message }));
         /* The FYI roundup (lane.js, 2026-11-09): what nobody has to act on is one end-of-day post per brand, from 4pm Central. */
+        /* Tonight's notes (notes.js, 2026-12-01): at or after 9pm Central, once a day, ONE DM to Cole when there are notes. */
+        ran.notesNight = await notesNightTick(env, notesDeps()).catch(e => ({ error: e.message }));
         ran.fyiRoundup = await roundupTick(env, { getSetting, putSetting, listAccounts, slackPost, centralHour, centralDate, canAfford: n => subCanAfford(n) }).catch(e => ({ error: e.message }));
         ran.sync = await syncPass(env).catch(e => ({ error: e.message }));
         // Ad-level brands the nightly could not finish because Meta rate-limited it.
@@ -11319,6 +11327,12 @@ Fields: ${fields}. Rules: when the person gives a range or says "compare", make 
         return json({ rows: results });
       }
 
+      /* ---- Notes (2026-12-01, notes.js): "Send a note" on every v6 page, the team's inbox, the 9pm list. A client
+         reaches GET/POST /api/notes and GET /api/notes/shot only (brandguard CLIENT_RULES), its own notes only. ---- */
+      if (path === '/api/notes' || path.startsWith('/api/notes/')) {
+        const r = await handleNotes(request, env, path, url, notesDeps());
+        if (r) return r;
+      }
       /* ---- How we read it (2026-11-26, reportread.js): talking points, the team's view, the AI draft, approve (and
          send). TEAM ONLY: not on brandguard CLIENT_RULES, and the handler refuses a client scope again. ---- */
       if (path === '/api/report-read' || path.startsWith('/api/report-read/')) {
