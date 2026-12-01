@@ -18,7 +18,7 @@ const READ_KEYS = ['slackChannel', 'slackSendWho', 'paceAlertPct', 'marketHandle
   'dailyBriefsError', ...ON_UNLESS_OFF, ...SWITCHES];
 /* Fields the engine cannot know: three say whether a key is set on the old side, two fall back to a
    person and a chat channel that are fixed in the old code. Listed in the row's source.borrows. */
-export const BORROWED = ['slackInteractive', 'hasSlackToken', 'hasTwKey', 'buyerOwner', 'buyerChannel'];
+export const BORROWED = ['slackInteractive', 'hasSlackToken', 'hasTwKey', 'features', 'buyerOwner', 'buyerChannel'];
 
 const CHANNEL = /^[CG][A-Z0-9]{6,}$/;
 const BUYER_CHANNEL = /^[CGU][A-Z0-9]{6,}$/;
@@ -80,6 +80,7 @@ export async function readSettings(ctx) {
     dailyBriefsError: safeJson(text('dailyBriefsError'), null),
     hasSlackToken: old.hasSlackToken ?? null,
     hasTwKey: old.hasTwKey ?? null,
+    features: old.features ?? null,
   };
   for (const k of SWITCHES) out[k] = text(k) !== '0';
   return out;

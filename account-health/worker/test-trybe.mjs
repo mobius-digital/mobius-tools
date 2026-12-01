@@ -11,7 +11,7 @@ const db = new DatabaseSync(':memory:');
 const bindSql = sql => sql.replace(/\?(\d+)/g, (_, n) => ':p' + n);
 const used = sql => [...new Set([...sql.matchAll(/\?(\d+)/g)].map(m => +m[1]))];
 const vals = (sql, a) => Object.fromEntries(used(sql).map(n => ['p' + n, a[n - 1] === undefined ? null : typeof a[n - 1] === 'boolean' ? +a[n - 1] : a[n - 1]]));
-const stmt = sql => { let args = []; const st = () => db.prepare(bindSql(sql)); return { bind(...a) { args = a; return this; }, async first() { return st().get(vals(sql, args)) || null; }, async all() { return { results: st().all(vals(sql, args)) }; }, async run() { st().run(vals(sql, args)); return { success: true }; } }; };
+const stmt = sql => { let args = []; const st = () => db.prepare(bindSql(sql)); return { bind(...a) { args = a; return this; }, async first() { return st().get(vals(sql, args)) || null; }, async all() { return { results: st().all(vals(sql, args)) }; }, async run() { const r = st().run(vals(sql, args)); return { success: true, meta: { changes: Number(r.changes) } }; } }; };
 const env = { DB: { prepare: stmt } };
 db.exec(`CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT);
   CREATE TABLE p_br_doc (act_id TEXT, line_id TEXT, key TEXT, data_json TEXT, status TEXT, source TEXT, updated_at TEXT, PRIMARY KEY (act_id, line_id, key));
@@ -27,6 +27,7 @@ const sub = (n, o = {}) => ({ id: `submission_${n}`, trybe_id: `0000000${n}`.sli
   created_at: o.at || '2026-10-20T10:00:00Z', ads: { count: o.ads || 0, first_day: null, last_day: null } });
 let SUBS = [sub(1, { ads: 2 }), sub(2), sub(3, { at: '2026-11-04T10:00:00Z' }), sub(4, { status: 'pending' }), sub(5, { c: 'creator_b', cn: 'Bo', ads: 1, at: '2026-09-01T10:00:00Z' })];
 let calls = [], posts = [];
+const REMOTE = {};
 let TODAY = '2026-11-05';
 let META = [];
 const d = { metaAds: async () => META, centralDate: () => TODAY, centralHour: () => 6, canAfford: () => true,
@@ -34,6 +35,8 @@ const d = { metaAds: async () => META, centralDate: () => TODAY, centralHour: ()
   slackPost: async (e, ch, text) => { posts.push({ ch, text }); return { ts: '1' }; },
   xfetch: async (u, o) => { calls.push(u); const url = new URL(u);
     if (o.headers.Authorization !== `Bearer ${KEY}`) return new Response(JSON.stringify({ error: { type: 'invalid_api_key' } }), { status: 401 });
+    if (o.method === 'POST' && /\/submissions\/[^/]+\/(approve|reject|request-revision)$/.test(url.pathname)) { await new Promise(r => setTimeout(r, 15)); const done = url.pathname.split('/'); REMOTE[done.at(-2)] = { approve: 'approved', reject: 'rejected' }[done.at(-1)] || 'revision_requested'; return Response.json({ id: url.pathname.split('/').at(-2), status: { approve: 'approved', reject: 'rejected' }[url.pathname.split('/').pop()] || 'revision_requested' }); }
+    if (/\/submissions\/submission_[^/]+$/.test(url.pathname)) return Response.json({ id: url.pathname.split('/').pop(), status: REMOTE[url.pathname.split('/').pop()] || 'approved' });
     if (url.pathname.endsWith('/submissions')) return Response.json({ data: SUBS, has_more: false });
     if (url.pathname.endsWith('/creator-performance')) return Response.json({ data: [{ creator: { id: 'creator_b', name: 'Bo' }, activity: { last_submission_at: '2026-09-01T10:00:00Z' }, performance: { earnings_cents: 1234, trybe_gmv_cents: 5000 } }], has_more: false });
     return Response.json({ data: [], has_more: false }); } };
@@ -150,4 +153,51 @@ assert.equal((await discordWelcomeTick({}, { centralHour: () => 16, centralDate:
 assert.ok(!/[—–]/.test(welcomeText(['<@1>', '<@2>'], 's', {})));
 assert.match(followText('sample','Amy','Grunk',{hub:'h',due:'Sep 9',join:'https://x/join/g'},'s'), /join\/g$/);
 assert.ok(!/discord/i.test(followText('sold','Amy','Grunk',{hub:'h',orders:2,join:''},'s')));
+/* review (2026-12-01): two people approve the same pending video at once: one 200, one 409, Trybe paid once.
+   The row is claimed (pending -> reviewing) before anything goes to Trybe. */
+const SID = 'submission_11111111-2222-4333-8444-555555555555';
+REMOTE[SID] = 'pending';
+db.exec(`INSERT INTO p_trybe_sub (act_id, sub_id, trybe_id, creator, status, created_at) VALUES ('brand_alpha', '${SID}', '11111111', 'Ann', 'pending', '2026-11-30T10:00:00Z')`);
+const pays = () => calls.filter(u => /\/approve$/.test(u)).length;
+const pay0 = pays();
+const two = await Promise.all([R('/api/trybe/review', 'POST', { act: 'brand_alpha', id: SID, decision: 'approve' }), R('/api/trybe/review', 'POST', { act: 'brand_alpha', id: SID, decision: 'approve' })]);
+assert.deepEqual(two.map(x => x.s).sort(), [200, 409]);
+assert.match(two.find(x => x.s === 409).o.error, /already reviewed/);
+assert.equal(pays() - pay0, 1, 'the creator is paid once');
+assert.equal(db.prepare(`SELECT status FROM p_trybe_sub WHERE sub_id = ?`).get(SID).status, 'approved');
+/* a decline after the approve is refused: Trybe is read, no decision is sent */
+const n0 = calls.length;
+assert.equal((await R('/api/trybe/review', 'POST', { act: 'brand_alpha', id: SID, decision: 'reject' })).s, 409);
+assert.deepEqual(calls.slice(n0).filter(u => /\/(approve|reject|request-revision)$/.test(u)), [], 'no decision sent to Trybe, only a read');
+/* a video the sync has not stored yet: checked with Trybe first; pending there = reviewed, not pending = 409 */
+const NEW = 'submission_99999999-2222-4333-8444-555555555555', DONE = 'submission_88888888-2222-4333-8444-555555555555';
+REMOTE[NEW] = 'pending'; REMOTE[DONE] = 'approved';
+assert.equal((await R('/api/trybe/review', 'POST', { act: 'brand_alpha', id: NEW, decision: 'changes', comment: 'Show the logo' })).s, 200);
+assert.equal(db.prepare(`SELECT status FROM p_trybe_sub WHERE sub_id = ?`).get(NEW).status, 'revision_requested');
+const p1 = pays();
+assert.equal((await R('/api/trybe/review', 'POST', { act: 'brand_alpha', id: DONE, decision: 'approve' })).s, 409);
+assert.equal(pays(), p1);
+/* a stale sync during a review keeps the lock: claim, sync (Trybe still lists it pending), a second review gets 409, one approve */
+const U2 = '22222222-2222-4333-8444-555555555555', SID2 = 'submission_' + U2;
+REMOTE[SID2] = 'pending';
+SUBS = [...SUBS, sub(U2, { status: 'pending' })];
+await syncBrand(env, d, 'brand_alpha');
+const pay2 = pays();
+const first = R('/api/trybe/review', 'POST', { act: 'brand_alpha', id: SID2, decision: 'approve' });
+while (!calls.some(u => u.endsWith(SID2 + '/approve'))) await new Promise(r => setTimeout(r, 1));
+await syncBrand(env, d, 'brand_alpha');
+assert.equal(db.prepare(`SELECT status FROM p_trybe_sub WHERE sub_id = ?`).get(SID2).status, 'reviewing', 'the sync keeps the lock');
+const second = await R('/api/trybe/review', 'POST', { act: 'brand_alpha', id: SID2, decision: 'approve' });
+assert.equal(second.s, 409);
+assert.equal((await first).s, 200);
+assert.equal(pays() - pay2, 1, 'one approve');
+/* stored status stale: the sync wrote pending over a settled approve; Trybe says approved, so no second payment */
+db.prepare(`UPDATE p_trybe_sub SET status = 'pending' WHERE sub_id = ?`).run(SID2);
+assert.equal((await R('/api/trybe/review', 'POST', { act: 'brand_alpha', id: SID2, decision: 'approve' })).s, 409);
+assert.equal(pays() - pay2, 1);
+assert.equal(db.prepare(`SELECT status FROM p_trybe_sub WHERE sub_id = ?`).get(SID2).status, 'approved');
+/* a lock older than 10 minutes is let go by the sync */
+db.prepare(`UPDATE p_trybe_sub SET status = 'reviewing', synced_at = '2026-01-01T00:00:00.000Z' WHERE sub_id = ?`).run(SID2);
+await syncBrand(env, d, 'brand_alpha');
+assert.equal(db.prepare(`SELECT status FROM p_trybe_sub WHERE sub_id = ?`).get(SID2).status, 'pending');
 console.log('trybe: all checks passed');

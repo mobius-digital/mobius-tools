@@ -10,7 +10,7 @@
 import { APP_NAME, SAMPLE, SAMPLE_ROLE, QS, LS, LS6, token } from './config.js';
 import { read, fixture, setUser, wipeSaved } from './data.js';
 import { setSession, session, onSession } from './session.js';
-import { menuFor, checkPeak } from './menu.js';
+import { menuFor, checkPeak, setFeatures } from './menu.js';
 import * as router from './router.js';
 import { backAddress, clientForward, gateFor, showsRanOut, dropStale, redeemLink, readInvite, SAMPLE_INVITE } from './pages/signin/model.js';
 
@@ -112,6 +112,7 @@ async function boot() {
   let asClient = false;
   try { asClient = sessionStorage.getItem(LS6.asClient) === '1'; } catch {}
   setSession({ me, brands, asClient, counts: (me && me.counts) || {}, features: settings.features || {} });
+  setFeatures(settings.features || {});
 
   let shell = null;
   try { shell = await import('./shell.js'); } catch (e) { console.warn('The shell did not load; the plain frame draws instead.', e && e.message); }

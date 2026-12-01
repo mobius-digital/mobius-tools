@@ -82,10 +82,11 @@ export default {
   title: 'Changes',
   controls: ['range'],
   async load(ctx) {
-    if (isSample()) setWriter(sampleWrite);
     return changesFor(ctx.brand, ctx.win, { client: isClient() });
   },
   render(el, ctx, d) {
+    /* set here, not in load(): an in place update runs cleanup() (which clears it) after load */
+    if (isSample()) setWriter(sampleWrite);
     changesStyles();
     const agency = !ctx.brand;
     const label = (ctx.win && ctx.win.dates) || '';
