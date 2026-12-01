@@ -342,7 +342,7 @@ export async function dataRequest(env, shop, body) {
     /* Web pixel visitor rows (own tracking PR 2) live in the locus-track worker's database, keyed by visitor id. What
        they say about each order (the visits before it and where each came from) is under orders[].touches (PR 3). The
        raw page views stay in that database and are deleted on customers/redact. */
-    visitor_data: 'If the store turned on visit tracking, the app also holds visit records (pages viewed, carts, checkouts, campaign tags) linked to this customer number. The visits before each order, and where each came from, are listed under that order as touches.',
+    visitor_data: 'If the store turned on visit tracking, the app also holds visit records (pages viewed, carts, checkouts, campaign tags) linked to this customer number. The visits before each order, and where each came from, are listed under that order as touches; the page views themselves are available on request.',
     orders,
   };
   const r = await env.DB.prepare(`INSERT INTO p_shop_data_requests (shop, customer_id, request_id, export_json, status) VALUES (?1, ?2, ?3, ?4, 'ready')`)

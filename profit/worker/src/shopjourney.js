@@ -23,7 +23,8 @@
  * QUERY COST (Shopify refuses a query over 1,000 points before it runs; rule as in shopsync.js ordersQueryCost: an
  * object is 1, a connection is 2 plus `first` times its node). A visit node is 2 (the visit and utmParameters), so
  * moments(first: 40) is 2 + 40 * 2 = 82; an order adds itself, the summary and momentsCount: 85. Ten orders by id: 850.
- * The backfill's orders page adds totalPriceSet and shopMoney (87 each) plus 2: 872. Both are tested to stay under 1,000.
+ * The backfill's orders page adds totalPriceSet, shopMoney and customer (the id only; 88 each) plus 2: 882. Both are tested
+ * to stay under 1,000.
  * That is why 10 orders per call and 40 visits per order: momentsCount says when an order had more (rare).
  */
 import { shopGql, isAccessDenied } from './shopsync.js';
@@ -50,11 +51,11 @@ export function journeyQuery(ids) {
 export function ordersJourneyQuery() {
   return `query($q: String!, $after: String) { orders(first: ${JOURNEY_PER_CALL}, after: $after, query: $q, sortKey: CREATED_AT) {
   pageInfo { hasNextPage endCursor }
-  nodes { id createdAt sourceName test cancelledAt currencyCode totalPriceSet { shopMoney { amount } } ${SUMMARY} } } }`;
+  nodes { id createdAt sourceName test cancelledAt currencyCode customer { id } totalPriceSet { shopMoney { amount } } ${SUMMARY} } } }`;
 }
 /** Requested points (see the header): by id, and the backfill page. */
 export function journeyQueryCost({ orders = JOURNEY_PER_CALL, first = MOMENTS_FIRST, page = false } = {}) {
-  const perOrder = 1 + 1 + 1 + (2 + first * 2) + (page ? 2 : 0);
+  const perOrder = 1 + 1 + 1 + (2 + first * 2) + (page ? 3 : 0);
   return (page ? 2 : 0) + orders * perOrder;
 }
 
@@ -240,12 +241,14 @@ export async function journeyBackfill(env, row, opts = {}) {
       if (!id || !Number.isFinite(ms) || o.test || o.sourceName !== 'web' || redacted.has(id)) continue;
       const created = localIso(ms, tz);
       if (created.slice(0, 10) < opts.from || created.slice(0, 10) > opts.to) continue;
-      /* A row the webhooks never wrote: money and channel only. updated_ms 0, so any later webhook overwrites it whole;
-         DO NOTHING keeps a webhook row as it is. No customer id: this read asks for no customer field. */
+      /* A row the webhooks never wrote: money, channel and the customer's id (the number only, so customers/redact finds
+         the row by customer_id, not only through orders_to_redact). updated_ms 0, so any later webhook overwrites it
+         whole; DO NOTHING keeps a webhook row as it is. */
       inserts.push(stmts.length);
-      stmts.push(env.DB.prepare(`INSERT INTO p_shop_orders (shop, order_id, act_id, created_at, created_ms, updated_ms, cancelled_at, source_name, currency, total, test)
-          VALUES (?1, ?2, ?3, ?4, ?5, 0, ?6, 'web', ?7, ?8, 0) ON CONFLICT(shop, order_id) DO NOTHING`)
-        .bind(row.shop, id, row.act_id ?? null, created, ms, short(o.cancelledAt, 40), short(o.currencyCode, 8), Number(o.totalPriceSet?.shopMoney?.amount) || 0));
+      stmts.push(env.DB.prepare(`INSERT INTO p_shop_orders (shop, order_id, act_id, created_at, created_ms, updated_ms, cancelled_at, source_name, currency, total, test, customer_id)
+          VALUES (?1, ?2, ?3, ?4, ?5, 0, ?6, 'web', ?7, ?8, 0, ?9) ON CONFLICT(shop, order_id) DO NOTHING`)
+        .bind(row.shop, id, row.act_id ?? null, created, ms, short(o.cancelledAt, 40), short(o.currencyCode, 8), Number(o.totalPriceSet?.shopMoney?.amount) || 0,
+          shopifyId(o.customer?.id) || null));
       if (o.customerJourneySummary) {
         const j = journeyStatements(env, row.shop, id, o.customerJourneySummary, nowMs);
         stmts.push(...j.stmts); moments += j.moments;

@@ -276,10 +276,11 @@ await ok('review 4: app/uninstalled marks that shop\'s pixel off (Shopify remove
   const a = db.prepare(`SELECT enabled, pixel_id, ingest_key FROM p_lc_shop WHERE shop = ?`).get(SHOP);
   assert.equal(a.enabled, 0); assert.equal(a.pixel_id, null); assert.equal(a.ingest_key, 'k_a_0123456789abcdef');
   assert.equal(db.prepare(`SELECT enabled FROM p_lc_shop WHERE shop = ?`).get(OTHER).enabled, 1);
-  // review 7: the export says visit records are available on request, not that they were added
+  // review 7, then PR 3: the export lists each order's touches; the raw page views are available on request, not added
   await hook('customers/data_request', { shop_domain: SHOP, customer: { id: 777 } });
   const note = JSON.parse(db.prepare(`SELECT export_json FROM p_shop_data_requests ORDER BY id DESC`).get().export_json).visitor_data;
-  assert.match(note, /available on request/); assert.doesNotMatch(note, /added to this export/);
+  assert.match(note, /listed under that order as touches/); assert.match(note, /page views themselves are available on request/);
+  assert.doesNotMatch(note, /added to this export/);
 });
 console.log(`\n${n}/20 passed`);
 if (n !== 20) process.exit(1);
