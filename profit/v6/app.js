@@ -125,7 +125,7 @@ async function boot() {
     } catch (e) {
       signinUp = false;
       /* a client preview the server no longer takes: drop it and boot again on the owner's own session, in place */
-      if (e && e.status === 401 && preview()) { try { sessionStorage.removeItem(LS6.preview); sessionStorage.removeItem(LS6.asClient); } catch {} if (!preview()) return boot(); }
+      if (e && e.status === 401 && preview()) { await purgeSaved(clearSeeAs()).catch(() => {}); if (!preview()) return boot(); }
       if (e && e.status === 401) return showSignin(RAN_OUT);
       return note(`Could not reach ${APP_NAME}`, (e && e.message) || 'Check the connection and try again.', { href: location.href, label: 'Try again' });
     }
@@ -199,9 +199,10 @@ async function signOut() {
    Only a 401 on /api/me puts the sign in page up (every 401 that lands meanwhile shares the one check). */
 const checkAuth = authCheck({ readMe, onSignedOut: () => { if (!signinShown) { app.replaceChildren(); showSignin(RAN_OUT); } } });
 window.addEventListener('lx:unauthorized', () => { if (!SAMPLE && showsRanOut({ signinUp })) checkAuth(); });
-/* a 401 while the owner sees as a client: the client session ended, so the preview ends and the owner's view opens
+/* a 401 while the owner sees as a client (live by this device's clock: skew, a rotated key, the login removed): the
+   client session ended, so it ends the same way as a run out one, latch first, then clear, purge, reload
    (showsRanOut is false during a preview, so the check above leaves it to this) */
-window.addEventListener('lx:unauthorized', () => { if (!SAMPLE && preview()) { try { sessionStorage.removeItem(LS6.preview); sessionStorage.removeItem(LS6.asClient); } catch {} location.reload(); } });
+window.addEventListener('lx:unauthorized', () => { if (!SAMPLE && preview()) window.dispatchEvent(new CustomEvent('lx:preview-ended')); });
 
 /* The session keys changed in another tab (a refreshed key, a sign out, another person): swap in place, no reload. */
 let keysTimer = null;

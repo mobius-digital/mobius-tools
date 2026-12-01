@@ -174,4 +174,37 @@ await ok('app.js ends an ended preview: cleared at boot, on lx:preview-ended, on
   assert.match(src('pages/ask/panel.js'), /if \(viewOnly\(ss\) \|\| ss\.preview \|\| ss\.asClient && ss\.realRole !== 'client'\) return null;/, 'Ctrl K and lx:ask open no Ask');
 });
 
+await ok('a 401 during a live preview ends it the same way: lx:preview-ended, so the latch holds before the keys go', async () => {
+  const app = src('app.js');
+  const line = app.split('\n').find(l => l.includes("addEventListener('lx:unauthorized'") && l.includes('preview()'));
+  assert.ok(line && /window\.dispatchEvent\(new CustomEvent\('lx:preview-ended'\)\)/.test(line), line);
+  assert.ok(!/location\.reload|removeItem/.test(line), 'no direct clear or reload on that path');
+  assert.match(app, /e\.status === 401 && preview\(\)\) \{ await purgeSaved\(clearSeeAs\(\)\)/, 'a 401 at boot purges too');
+  /* in a fresh page (its own process, no latch yet): the preview is live by the clock, the latch the event sets
+     turns the token off at once, writes are held and nothing is kept, even though the preview key is still there */
+  const { execFileSync } = await import('node:child_process');
+  const { pathToFileURL } = await import('node:url');
+  const u = f => pathToFileURL(path.join(ROOT, f)).href;
+  const script = `
+    const m = new Map(), l = new Map([['pf_token', 'mds.owner']]);
+    const fake = x => ({ getItem: k => (x.has(k) ? x.get(k) : null), setItem: (k, v) => x.set(k, String(v)), removeItem: k => x.delete(k) });
+    globalThis.sessionStorage = fake(m); globalThis.localStorage = fake(l);
+    const C = await import('${u('config.js')}');
+    const D = await import('${u('data.js')}');
+    const W = await import('${u('write.js')}');
+    m.set(C.LS6.preview, JSON.stringify({ token: 'mds.client', email: 'dana@example.com', exp: Date.now() + 3600e3 }));
+    m.set(C.LS6.asClient, '1');
+    const out = { live: C.token() };
+    C.latchPreviewEnded();
+    out.after = C.token();
+    let sent = 0; W.setWriter(() => { sent++; return {}; });
+    try { await W.write('notes.send', {}); out.write = 'sent'; } catch (e) { out.write = e.status; }
+    await D.putSaved('probe', { owner: 1 });
+    out.kept = await D.getSaved('probe');
+    out.sent = sent;
+    console.log(JSON.stringify(out));`;
+  const res = JSON.parse(execFileSync(process.execPath, ['--input-type=module', '-e', script], { encoding: 'utf8' }).trim().split('\n').pop());
+  assert.deepEqual(res, { live: 'mds.client', after: '', write: 403, kept: null, sent: 0 });
+});
+
 done('roles');
