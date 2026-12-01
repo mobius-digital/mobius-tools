@@ -11,7 +11,7 @@
 import { h, swap, addStyles, skeleton, errorState, staleStamp, block, dataTable } from '../../kit.js';
 import { num } from '../../fmt.js';
 import { hubFor, klaviyoFor, orError, oldest } from './reads.js';
-import { campaignsModel, ok, DIFF_WHY } from './model.js';
+import { campaignsModel, ok, DIFF_WHY, CAMPAIGN_RESULT_DAYS, CAMPAIGN_MAX } from './model.js';
 import { localDate } from '../../window.js';
 import { footLine, klaviyoState, openSend, query, setParam, chTag, usd, rate, when, day, windowWords, notReadLine } from './sheet.js';
 import { CSS } from './styles.js';
@@ -78,7 +78,9 @@ function coming(m) {
 
 function sent(m, W) {
   const rows = m.sent, t = m.totals;
-  const cover = !m.covered && m.coverFrom ? notReadLine('Klaviyo covers from ' + day(m.coverFrom) + ': sends before that are not listed here.') : null;
+  const coverText = m.coverWhy === 'cap' ? 'Sends before ' + day(m.coverFrom) + ' are not listed (Klaviyo lists the newest ' + CAMPAIGN_MAX + ').'
+    : 'Results before ' + day(m.coverFrom) + ' are incomplete (Klaviyo keeps ' + CAMPAIGN_RESULT_DAYS + ' days of campaign results).';
+  const cover = !m.covered && m.coverFrom ? notReadLine(coverText) : null;
   if (!rows.length) return block({ title: 'Sent', range: W, source: 'Klaviyo', share: false }, h('p', { class: 'em-quiet' }, 'No campaign went out in these dates. Pick a longer range to see earlier sends.'), cover);
   const res = (r, f) => (r.notRead ? '' : f());
   const table = dataTable({ label: 'Campaigns sent', chooser: false, views: false, rows, wrapNames: false, onRow: r => open(r), sort: { by: 'sent', dir: 'desc' }, columns: [
@@ -91,7 +93,7 @@ function sent(m, W) {
     { id: 'sales', label: "Sales, Klaviyo's count", format: 'money' },
   ] });
   const diff = ok(t.diff) ? (t.diff >= 0 ? '+' : '-') + usd(Math.abs(t.diff)) : null;
-  const why = t.why === 'coverage' && m.coverFrom ? 'Not shown: Klaviyo covers from ' + day(m.coverFrom) + '.' : t.why ? DIFF_WHY[t.why] + '.' : null;
+  const why = t.why === 'coverage' && m.coverFrom ? 'Not shown: ' + (m.coverWhy === 'cap' ? 'sends before ' + day(m.coverFrom) + ' are not listed.' : 'results before ' + day(m.coverFrom) + ' are incomplete.') : t.why ? DIFF_WHY[t.why] + '.' : null;
   return block({ title: 'Sent', range: W + ' · ' + rows.length + (rows.length === 1 ? ' send' : ' sends') + ' · tap one to open it', source: 'Klaviyo', share: false, flush: true }, table.el,
     h('div', { class: 'em-tot', style: { padding: '0 var(--sp-6) var(--sp-5)' } },
       ok(t.second) ? h('p', null, 'Read from Klaviyo: ', h('b', null, usd(t.second)), ' from these ' + num(t.sends) + ' sends' + (ok(t.orders) ? ', ' + num(t.orders) + ' orders.' : '.')) : null,

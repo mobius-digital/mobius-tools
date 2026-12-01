@@ -87,6 +87,12 @@ export function shareOf(cur) {
 /** Klaviyo's daily read (what=daily) cut to the window. Klaviyo leaves a zero day out, so a read that worked counts a
     missing value as 0; a part that failed (results_note) or a metric Klaviyo does not have is null.
     -> { days, covered, coverFrom, salesRead, reason, ... } or null when there is no answer. */
+/** The Klaviyo metric names the worker reads for each daily count line (worker klaviyo.js MET). */
+export const KL_METRIC_NAMES = {
+  received: ['Received Email'], clicked: ['Clicked Email'], sms_received: ['Received SMS'], sms_clicked: ['Clicked SMS'],
+  gained: ['Subscribed to Email Marketing', 'Subscribed to List'], lost: ['Unsubscribed from Email Marketing', 'Unsubscribed', 'Unsubscribed from List'],
+  sms_gained: ['Subscribed to SMS Marketing', 'Subscribed to SMS'], sms_lost: ['Unsubscribed from SMS Marketing', 'Unsubscribed from SMS'],
+};
 export function klSums(daily, win) {
   if (!daily || daily.error || !Array.isArray(daily.days)) return null;
   const days = daily.days.filter(d => inWin(d.date, win));
@@ -94,7 +100,12 @@ export function klSums(daily, win) {
   const salesRead = !(failedNote(note) && /placed order/i.test(note));
   const missing = new Set(Array.isArray(daily.metrics_missing) ? daily.metrics_missing : []);
   const rev = k => (salesRead ? sumKey(days, k) || 0 : null);
-  const cnt = (k, metric = k) => (missing.has(metric) ? null : sumKey(days, k) || 0);
+  /* a count line that failed is named in the note as "<metric name>: <error>"; a failed note that names no line we
+     know nulls every count, so a failure never sums to 0 */
+  const low = note.toLowerCase(), named = k => (KL_METRIC_NAMES[k] || []).some(nm => low.includes(nm.toLowerCase()));
+  const knownFail = /placed order/i.test(note) || Object.keys(KL_METRIC_NAMES).some(named);
+  const lineFailed = k => failedNote(note) && (named(k) || !knownFail);
+  const cnt = (k, metric = k) => (missing.has(metric) || lineFailed(metric) ? null : sumKey(days, k) || 0);
   const coverFrom = /^\d{4}-\d{2}-\d{2}$/.test(String(daily.from || '')) ? daily.from : null;
   return {
     days, coverFrom, covered: !coverFrom || !win || win.from >= coverFrom, salesRead,
@@ -209,14 +220,14 @@ export function campaignsModel({ camps, hub, win, tz = 'America/Chicago', today 
     status: x.status || 'Draft', send_local: x.send_at ? localOf(x.send_at, zone).local : null, subject: x.subject || null }))
     .sort((a, b) => (a.send_local ? 0 : 1) - (b.send_local ? 0 : 1) || String(a.send_local || '').localeCompare(String(b.send_local || '')));
   /* coverage: 90 days of results, and only the newest 60 sends when the list is full */
-  let coverFrom = today ? addDays(today, -(CAMPAIGN_RESULT_DAYS - 1)) : null;
-  if (listed.length >= CAMPAIGN_MAX) { const oldest = listed.map(r => r.sent).filter(Boolean).sort()[0]; if (oldest && (!coverFrom || oldest > coverFrom)) coverFrom = oldest; }
+  let coverFrom = today ? addDays(today, -CAMPAIGN_RESULT_DAYS) : null, coverWhy = coverFrom ? 'days' : null;
+  if (listed.length >= CAMPAIGN_MAX) { const oldest = listed.map(r => r.sent).filter(Boolean).sort()[0]; if (oldest && (!coverFrom || oldest > coverFrom)) { coverFrom = oldest; coverWhy = 'cap'; } }
   const covered = !coverFrom || !win || win.from >= coverFrom;
   const tw = hub && !hub.error && hub.cur ? n(hub.cur.campaigns) : null;
   const resultsRead = !allFailed;
   const second = resultsRead ? sumKey(sent.filter(r => !r.notRead), 'sales') || 0 : null;
   return {
-    error: err, noKey: isNoKey(err), sent, upcoming, coverFrom, covered,
+    error: err, noKey: isNoKey(err), sent, upcoming, coverFrom, coverWhy, covered,
     reason: allFailed ? 'Klaviyo answered but did not return results for these sends, so results show as dashes.'
       : smsFailed && sent.some(r => r.notRead) ? 'Klaviyo did not return results for the text sends, so those show as dashes.' : null,
     totals: { ...twoCount(tw, second, { win, covered, read: resultsRead && !sent.some(r => r.notRead) }),

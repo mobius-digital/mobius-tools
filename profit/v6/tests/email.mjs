@@ -131,10 +131,35 @@ await ok('Klaviyo coverage: a window before the daily read or the campaign resul
   assert.equal(om.sales.diff, null); assert.equal(om.sales.why, 'coverage'); assert.equal(om.klaviyo.coverFrom, '2026-06-04');
   const camps = { campaigns: [{ id: 'a', name: 'A', send_time: '2026-11-20T18:00:00+00:00', conversion_value: 100 }] };
   const c = campaignsModel({ camps, hub: { cur: { campaigns: 900 } }, win: W('2026-07-01', '2026-11-30'), today: '2026-12-01' });
-  assert.equal(c.coverFrom, addDays('2026-12-01', -89)); assert.equal(c.covered, false); assert.equal(c.totals.diff, null); assert.equal(c.totals.why, 'coverage');
+  assert.equal(c.coverFrom, addDays('2026-12-01', -90)); assert.equal(c.coverWhy, 'days'); assert.equal(c.covered, false); assert.equal(c.totals.diff, null); assert.equal(c.totals.why, 'coverage');
   const full = { campaigns: Array.from({ length: 60 }, (_, i) => ({ id: 'c' + i, name: 'C', send_time: addDays('2026-11-30', -i) + 'T18:00:00+00:00', conversion_value: 1 })) };
-  assert.equal(campaignsModel({ camps: full, hub: null, win: W('2026-11-01', '2026-11-30'), today: '2026-12-01' }).coverFrom, addDays('2026-11-30', -59), '60 sends: the oldest listed send');
-  assert.match(src('overview.js'), /Klaviyo covers from/); assert.match(src('campaigns.js'), /Klaviyo covers from/);
+  const capped = campaignsModel({ camps: full, hub: null, win: W('2026-11-01', '2026-11-30'), today: '2026-12-01' });
+  assert.equal(capped.coverFrom, addDays('2026-11-30', -59), '60 sends: the oldest listed send'); assert.equal(capped.coverWhy, 'cap');
+  assert.match(src('overview.js'), /Klaviyo covers from/);
+  assert.match(src('campaigns.js'), /'Results before ' \+ day/); assert.match(src('campaigns.js'), /'Sends before ' \+ day/);
+});
+await ok('Last 90 days on Campaigns is fully covered: the preset starts on the first day Klaviyo keeps results', () => {
+  const win = windowFor(brand(NL), { preset: '90d' }), today = addDays(win.to, 1);
+  const camps = { campaigns: [{ id: 'a', name: 'A', send_time: addDays(today, -5) + 'T18:00:00+00:00', conversion_value: 100 }] };
+  assert.equal(win.from, addDays(today, -90));
+  const c = campaignsModel({ camps, hub: { cur: { campaigns: 120 } }, win, today });
+  assert.equal(c.covered, true, 'coverFrom ' + c.coverFrom + ' vs window ' + win.from); assert.notEqual(c.totals.why, 'coverage');
+  assert.equal(campaignsModel({ camps, hub: null, win: W(addDays(today, -90), addDays(today, -1)), today }).covered, true);
+  assert.equal(campaignsModel({ camps, hub: null, win: W(addDays(today, -91), addDays(today, -1)), today }).covered, false);
+});
+await ok('a count line named in a failed results_note is null, never 0; a failed note naming no known line nulls every count', () => {
+  const win = W('2026-11-01', '2026-11-30');
+  const days = [{ date: '2026-11-02', gained: 5, lost: 2, received: 900, clicked: 40, rev_email: 100 }];
+  const one = klSums({ from: '2026-06-01', days, results_note: 'Some lines could not be read: Clicked Email: 429 Too many requests' }, win);
+  assert.equal(one.clicked, null); assert.equal(one.received, 900); assert.equal(one.joined, 5); assert.equal(one.salesRead, true);
+  const sms = klSums({ from: '2026-06-01', days, results_note: 'Some lines could not be read: Received SMS: 500' }, win);
+  assert.equal(sms.sms_received, null); assert.equal(sms.sms_clicked, 0, 'a line that read fine with no days is 0');
+  const subs = klSums({ from: '2026-06-01', days, results_note: 'Some lines could not be read: Subscribed to List: 502; Unsubscribed: 502' }, win);
+  assert.equal(subs.joined, null); assert.equal(subs.left, null); assert.equal(subs.received, 900);
+  const unknown = klSums({ from: '2026-06-01', days, results_note: 'Some lines could not be read: Something new: 500' }, win);
+  for (const k of ['received', 'clicked', 'sms_received', 'sms_clicked', 'joined', 'left', 'sms_joined', 'sms_left']) assert.equal(unknown[k], null, k);
+  const healthy = klSums({ from: '2026-06-01', days, results_note: 'Rates are fractions.' }, win);
+  assert.equal(healthy.clicked, 40); assert.equal(healthy.sms_received, 0);
 });
 await ok('Today: no compare read and no chip or ghost (the compare would be all of yesterday)', async () => {
   const today = windowFor(brand(NL), { preset: 'today', compare: 'previous' });
