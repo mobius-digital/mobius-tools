@@ -136,4 +136,47 @@ await ok('the ad card plays on Enter and Space, Shift+Enter opens the ad', async
   assert.equal(byTag(still, 'video').length, 0);
 });
 
+await ok('a second video puts the first card back (picture and play mark), without taking focus', async () => {
+  const a = A.mediaBox(VIDEO, 'md', { io: io({ src: 'https://example.com/v/a.mp4' }, null) });
+  const b = A.mediaBox({ ...VIDEO, id: 'ad_nl_103' }, 'md', { io: io({ src: 'https://example.com/v/b.mp4' }, null) });
+  let focused = 0;
+  byTag(a, 'button')[0].focus = () => { focused++; };
+  a.play(); await settle();
+  assert.equal(byCls(a, 'ad-frame').length, 1);
+  b.play(); await settle();
+  assert.equal(byCls(a, 'ad-frame').length, 0);
+  assert.equal(byCls(a, 'ad-play').length, 1);
+  assert.ok(!a.classList.contains('playing'));
+  assert.equal(focused, 0);
+  assert.equal(byTag(b, 'video').length, 1);
+  A.stopAdMedia();
+  assert.equal(byCls(b, 'ad-frame').length, 0, 'stopAdMedia puts the picture back');
+  assert.equal(byCls(b, 'ad-play').length, 1);
+});
+await ok('a player whose card is gone never starts the file', async () => {
+  const f = A.videoPlayer(VIDEO, { io: io({ src: 'https://example.com/v/a.mp4' }, null) });
+  Object.defineProperty(f, 'isConnected', { value: false });
+  await settle();
+  assert.equal(byTag(f, 'video').length, 0);
+});
+await ok('Escape stops an inline video and puts the picture back', async () => {
+  const box = A.mediaBox(VIDEO, 'md', { io: io({ src: 'https://example.com/v/a.mp4' }, null) });
+  box.play(); await settle();
+  const frame = byCls(box, 'ad-frame')[0];
+  let stopped = false;
+  frame.dispatch('keydown', { key: 'Escape', stopPropagation() { stopped = true; } });
+  assert.ok(stopped, 'the Escape stays with the player');
+  assert.equal(byTag(box, 'video').length, 0);
+  assert.equal(byCls(box, 'ad-play').length, 1);
+});
+await ok('the stop button is a 44px target; a page change stops the video; a fresh answer waits for it', async () => {
+  const fs = await import('node:fs');
+  const css = fs.readFileSync(new URL('../app.css', import.meta.url), 'utf8');
+  assert.match(css, /\.ad-close \{[^}]*width: 32px/);
+  assert.match(css, /\.ad-close::after \{[^}]*inset: -6px/);
+  const r = fs.readFileSync(new URL('../router.js', import.meta.url), 'utf8');
+  assert.match(r, /if \(!soft\) stopAdMedia\(\);/);
+  assert.match(r, /lx:fresh', \(\) => \{ if \(document\.querySelector\('\.ad-th\.playing'\)\) return;/);
+});
+
 done('admedia');

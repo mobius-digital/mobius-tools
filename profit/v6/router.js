@@ -15,6 +15,7 @@ import { windowFor, choice } from './window.js';
 import { attribution } from './sources.js';
 import { modeFor } from './modes.js';
 import { afterShow } from './prefetch.js';
+import { stopAdMedia } from './kit/admedia.js';
 
 let SHELL = null;          // shell.js, or null (then a plain frame)
 let current = null, currentCtx = null, ticket = 0, mod = null;
@@ -111,6 +112,8 @@ function ctxFor(route, frame) {
 }
 
 async function show(route, { soft = false } = {}) {
+  /* a new page stops any video playing on the old one (kit/admedia.js) */
+  if (!soft) stopAdMedia();
   const my = ++ticket, t0 = Date.now();
   if (mod && mod.cleanup) { try { mod.cleanup(); } catch {} }
   mod = null;
@@ -185,7 +188,8 @@ export function start(shell) {
   window.addEventListener('lx:attribution', rerun('attribution'));
   window.addEventListener('lx:mode', rerun('mode'));
   /* a saved copy was drawn and a newer answer came in (reads.js): draw again, in place */
-  window.addEventListener('lx:fresh', () => { if (current && mod && mod.load) show(current, { soft: true }); });
+  /* a newer answer redraws in place, but never under a video someone is watching */
+  window.addEventListener('lx:fresh', () => { if (document.querySelector('.ad-th.playing')) return; if (current && mod && mod.load) show(current, { soft: true }); });
   if (!location.hash || location.hash === '#' || location.hash === '#/') {
     let last = null; try { last = localStorage.getItem(LS6.last); } catch {}
     history.replaceState(null, '', last && !SAMPLE ? last : href(normalise({})));

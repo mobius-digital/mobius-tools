@@ -490,6 +490,7 @@ button.mcard:active { transform: scale(.985); }
 .ad-fmsg .ic { width: 24px; height: 24px; }
 .ad-close { position: absolute; top: var(--sp-2); right: var(--sp-2); width: 32px; height: 32px; border: 0; border-radius: 50%; background: rgba(22,19,15,.72); color: #FBF8F3; display: grid; place-items: center; cursor: pointer; z-index: 1; }
 .ad-close .ic { width: 16px; height: 16px; }
+.ad-close::after { content: ''; position: absolute; inset: -6px; border-radius: 50%; }
 .lbx-stage .ad-frame { width: min(92vw, 720px); height: min(80vh, 900px); }
 /* a small picture that plays (Home's Top ads, table thumbs, the Ads panel) */
 .ad-pth { position: relative; padding: 0; border: 0; cursor: pointer; font: inherit; }

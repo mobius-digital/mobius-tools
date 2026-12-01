@@ -46,7 +46,9 @@ export async function resolveMedia(ad, { io = IO, start = 0 } = {}) {
 
 /* never two players at once */
 let stopCurrent = null;
-const stopOthers = stop => { if (stopCurrent && stopCurrent !== stop) stopCurrent(); stopCurrent = stop; };
+const stopOthers = stop => { if (stopCurrent && stopCurrent !== stop) stopCurrent(true); stopCurrent = stop; };
+/** stopAdMedia(): stop whatever video is playing and put its picture back (the router calls it on a page change). */
+export const stopAdMedia = () => { if (stopCurrent) stopCurrent(true); };
 function hush(v) { try { v.pause(); v.removeAttribute('src'); v.load(); } catch {} }
 
 /** videoPlayer(ad, { io, onClose }): the playing frame. Starts loading at once; falls through the sources when a
@@ -60,11 +62,20 @@ export function videoPlayer(ad, { io = IO, onClose } = {}) {
     x.addEventListener('click', e => { e.stopPropagation(); stop(); onClose(); });
     frame.append(x);
   }
-  /* clicks and keys inside the player stay in the player (the card behind opens the ad sheet) */
+  /* clicks and keys inside the player stay in the player (the card behind opens the ad sheet). Escape stops an
+     inline video; over the page the lightbox's own Escape closes it. */
   frame.addEventListener('click', e => e.stopPropagation());
-  frame.addEventListener('keydown', e => { if (e.key !== 'Escape') e.stopPropagation(); });
+  frame.addEventListener('keydown', e => {
+    if (e.key === 'Escape') { if (onClose) { e.stopPropagation(); stop(); onClose(); } return; }
+    e.stopPropagation();
+  });
   let video = null, alive = true;
-  function stop() { alive = false; if (video) hush(video); if (stopCurrent === stop) stopCurrent = null; }
+  /* byOther: another video started or the page changed: the picture goes back, focus stays where it is */
+  function stop(byOther) {
+    if (!alive) return;
+    alive = false; if (video) hush(video); if (stopCurrent === stop) stopCurrent = null;
+    if (byOther && onClose) onClose(true);
+  }
   frame._stop = stop;
   stopOthers(stop);
   const failed = () => swap(stage, h('div', { class: 'ad-fmsg', role: 'status' }, ic('video'), h('span', null, 'Video could not load')));
@@ -72,11 +83,17 @@ export function videoPlayer(ad, { io = IO, onClose } = {}) {
     swap(stage, ad.thumb ? h('img', { class: 'ad-fposter', src: ad.thumb, alt: '' }) : null, h('span', { class: 'ad-fload', role: 'status' }, 'Loading video'));
     const r = await resolveMedia(ad, { io, start });
     if (!alive) return;
+    /* the card was redrawn away while the file was read: never play sound from a box nobody sees */
+    if (frame.isConnected === false) { stop(); return; }
     if (r.kind === 'video') {
       video = h('video', { src: r.url, poster: ad.thumb || null, controls: true, playsinline: true, autoplay: true, preload: 'metadata', 'aria-label': ad.name || 'Video ad' });
       video.playsInline = true;
       /* an expired or unplayable file: the next source, never a broken frame */
-      video.addEventListener('error', () => { if (alive) { hush(video); video = null; from(r.index + 1); } }, { once: true });
+      video.addEventListener('error', () => {
+        if (!alive) return;
+        if (frame.isConnected === false) { stop(); return; }
+        hush(video); video = null; from(r.index + 1);
+      }, { once: true });
       swap(stage, video);
       /* the read broke the click's gesture chain, so ask to play; the controls take over if the browser says no */
       try { const p = video.play(); if (p && p.catch) p.catch(() => {}); } catch {}
@@ -117,7 +134,7 @@ export function mediaBox(ad, size = 'md', { onImage, io = IO } = {}) {
     if (!inline) return playAd(ad, { io });
     if (box.classList.contains('playing')) return;
     box.classList.add('playing');
-    const frame = videoPlayer(ad, { io, onClose: () => { box.classList.remove('playing'); swap(box, btn); try { btn.focus({ preventScroll: true }); } catch {} } });
+    const frame = videoPlayer(ad, { io, onClose: byOther => { box.classList.remove('playing'); swap(box, btn); if (!byOther) try { btn.focus({ preventScroll: true }); } catch {} } });
     swap(box, frame);
     const v = frame.querySelector && frame.querySelector('.ad-close');
     if (v && v.focus) try { v.focus({ preventScroll: true }); } catch {}
