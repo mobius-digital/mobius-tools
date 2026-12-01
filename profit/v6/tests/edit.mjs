@@ -195,6 +195,39 @@ await ok('the cap writes ride along for Undo, newest first; a cap that failed is
   setWriter(null);
 });
 
+await ok('a failed cap pass (caps: { error }) is said plainly with the set names; a set the server left alone is not counted', async () => {
+  recorder({ 'meta.check': { ok: true, dry: true, step: [], before: { daily_budget: '150000' } }, 'meta.write': { ok: true, write: 'mw_b', summary: 'x: y', caps: { error: 'Meta timed out' } } });
+  const plan = await E.checkEdit(write, E.budgetBody(NL, E.holderOf(CBO, E.treeOf(ROWS, CBO), LIVE), 2000, ''));
+  const r = await E.makeEdit(write, plan, 'Raised', { capSets: ['Black Friday | Past buyers', 'EBF | Past buyers'] });
+  assert.equal(r.warn, 'The budget changed, but the Past buyers cap was not set (Meta timed out). Set it by hand on "Black Friday | Past buyers", "EBF | Past buyers".');
+  assert.deepEqual(r.writes, ['mw_b']);
+  recorder({ 'meta.check': { ok: true, dry: true, step: [], before: { daily_budget: '150000' } }, 'meta.write': { ok: true, write: 'mw_b', caps: [{ name: 'A', cap: 100, write: 'mw_c' }, { name: 'B', cap: 100, same: true }] } });
+  const r2 = await E.makeEdit(write, await E.checkEdit(write, E.budgetBody(NL, E.holderOf(CBO, E.treeOf(ROWS, CBO), LIVE), 2000, '')), 'Raised');
+  assert.deepEqual(r2.caps.map(c => c.name), ['A']);
+  setWriter(null);
+});
+await ok("today's spend: read fresh with its read time, said when over 30 minutes old; loading is not 'did not load'", async () => {
+  const { todayReadText } = await import('../pages/ads/edit.js');
+  const now = Date.parse('2026-11-28T20:30:00Z');
+  assert.equal(todayReadText('2026-11-28T20:14:00Z', 'America/Chicago', now), ' (Meta spend today, read 2:14 PM.)');
+  assert.match(todayReadText('2026-11-28T19:30:00Z', 'America/Chicago', now), /read 1:30 PM\. That read is 60 minutes old/);
+  assert.match(todayReadText(null), /read time unknown/);
+  const t = src('pages/ads/edit.js');
+  assert.match(t, /compare: 'none', model, fresh: true/);
+  assert.match(t, /todayState === 'loading'\) ws\.push\(\{ tone: 'note', text: 'Reading today/);
+  assert.match(t, /todayState === 'failed'\) ws\.push/);
+  assert.match(t, /const waitToday = cutNow\(\) && todayState === 'loading';/, 'a cut waits for the read');
+});
+await ok('the turn-on reason is part of what was checked: an edit after the check needs a new check', () => {
+  const t = src('pages/ads/edit.js');
+  assert.match(t, /'status:' \+ move\.kind \+ \(needOver \? ':' \+ overBox\.value\.trim\(\) : ''\)/);
+  assert.match(t, /const okPlan = plan && !plan\.error && planKey === keyOf\(\);/);
+});
+await ok('phone: no Change button in the name cell; a campaign or ad set row tap opens the sheet', () => {
+  assert.match(src('pages/ads/edit.js'), /if \(isPhoneNow\(\)\) return null;/);
+  assert.match(src('pages/ads/meta-view.js'), /isPhone\(\) && \(r\.level === 'campaign' \|\| r\.level === 'adset'\)\) editRow\(r\)/);
+});
+
 /* ---------- 6. the goal read and the house rules ---------- */
 await ok('the goal read: the ad set first, then the ad with its share of the set', () => {
   const g = E.goalRead({ level: 'ad', ...E.treeOf(ROWS, AD2) }, 2.5, 40);
@@ -215,6 +248,10 @@ await ok('house rules: New people off warns; a campaign budget cut does not; the
   const early = E.warnings({ level: 'ad', ...E.treeOf(ROWS, AD2) }, { action: 'pause' }, 2.5, 40);
   assert.match(early.map(x => x.text).join(' '), /Still inside its wait window \(Day 2 of 3/);
   assert.equal(E.warnings({ level: 'ad', ...E.treeOf(ROWS, AD2) }, { action: 'resume' }, 2.5, 40).length, 0);
+  /* an old ad on a short range has little range spend: not called early (the wait window is its days live) */
+  const old = { ...AD2, age: 40, spend: 20 };
+  const set = { ...NP, children: [AD1, old] };
+  assert.equal(E.warnings({ level: 'ad', campaign: CBO, adset: set, ad: old }, { action: 'pause' }, 2.5, 40).length, 0);
 });
 
 /* ---------- 7. the row after, and the sample world ---------- */

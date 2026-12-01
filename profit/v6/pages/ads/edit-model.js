@@ -161,7 +161,9 @@ export function warnings({ level, campaign, adset, ad }, { action, dir }, goal, 
     const v = verdict(adset, goal, goalCost);
     if (share >= 0.6 && v && v.tone === 'good') out.push({ tone: 'bad', text: `Ad set first: this ad takes ${Math.round(share * 100)}% of a set that meets the goal. It is likely the opener the smaller ads close on; turning it off can sink the set. Replace it, don't kill it.` });
     const e = enoughData({ spend: ad.spend, days: ad.age }, goalCost);
-    if (e.ready === false) out.push({ tone: 'warn', text: `Still inside its wait window (${e.words}; the rule waits for 2x goal spent and 3 days).` });
+    /* judged on the ad's days live only: its spend here is the page's range, not its life, so a short range would
+       call an old ad early */
+    if (e.dayPip === false) out.push({ tone: 'warn', text: `Still inside its wait window (${e.words}; the rule waits for 2x goal spent and 3 days).` });
   }
   return out;
 }
@@ -203,8 +205,11 @@ export async function checkEdit(send, body, { sample = false } = {}) {
   return { body, dry, expect: expectOf(body.kind, dry.before), big: b.big, change: b.change };
 }
 /** The write, with the client line, the expected before and big over 50%. -> { writeId, writes (newest first), summary,
-    after, caps } or { error }. The Past buyers caps the worker set after a campaign budget ride along for Undo. */
-export async function makeEdit(send, plan, why) {
+    after, caps, warn } or { error }. The Past buyers caps the worker set after a campaign budget ride along for Undo.
+    The worker answers caps as a list (one per set, each may carry an error) or, when the whole pass failed, as one
+    { error } object: either way the budget moved and the buyer is told which caps did not. capSets: the Past buyers
+    set names the sheet expected, so a failed pass can name them. */
+export async function makeEdit(send, plan, why, { capSets = [] } = {}) {
   const line = String(why || '').trim();
   if (!line) return { error: 'Write the one line the client will read.' };
   if (!plan || plan.error) return { error: 'Check with Meta first.' };
@@ -214,8 +219,11 @@ export async function makeEdit(send, plan, why) {
   const caps = Array.isArray(w.caps) ? w.caps : [];
   const writes = [...caps.map(c => c && c.write).filter(Boolean).reverse(), w.write].filter(Boolean);
   const capFails = caps.filter(c => c && c.error).map(c => `${c.name}: ${c.error}`);
+  let warn = capFails.length ? 'The budget changed, but a Past buyers cap did not: ' + capFails.join('; ') + '. Set it by hand.' : null;
+  if (w.caps && !Array.isArray(w.caps) && w.caps.error)
+    warn = `The budget changed, but the Past buyers cap was not set (${w.caps.error}).` + (capSets.length ? ` Set it by hand on ${capSets.map(n => '"' + n + '"').join(', ')}.` : ' Set it by hand on the Past buyers sets.');
   return { writeId: w.write || null, writes, summary: String(w.summary || 'Done.').replace(/^[^:]+:\s*/, ''), after: w.after || null,
-    caps: caps.filter(c => c && !c.error), warn: capFails.length ? 'The budget changed, but a Past buyers cap did not: ' + capFails.join('; ') : null };
+    caps: caps.filter(c => c && !c.error && !c.same && c.write), warn };
 }
 
 /* ---------- the row after a write (the page shows the new value at once; the next read is fresh) ---------- */

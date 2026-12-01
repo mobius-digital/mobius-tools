@@ -365,7 +365,8 @@ export function renderMeta(el, ctx, d) {
     sort: { by: 'spend', dir: 'desc' }, presets: PRESETS_HERE.map(p => ({ label: p.label, text: p.text, columns: colsFor(p) })),
     /* read at each draw, so a search with no match says so (q changes after the table is built) */
     get empty() { return { title: q ? `No ads match "${q}"` : 'No rows on this tab', text: q ? 'Clear the search to see every row.' : 'Pick another tab.' }; },
-    onRow: r => { if (r.level === 'ad') openAd(r); },
+    /* on a phone the Change button is not in the name cell: a tap on a campaign or ad set row opens the sheet there */
+    onRow: r => { if (r.level === 'ad') openAd(r); else if (mayWriteBrand() && !failed && isPhone() && (r.level === 'campaign' || r.level === 'adset')) editRow(r); },
     onThumb: r => { if (r.level === 'ad') openAd(r); },
     onOrders: r => openOrdersPanel({ row: r, brand, win, model: d.model }),
   });
