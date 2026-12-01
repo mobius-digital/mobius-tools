@@ -6,11 +6,11 @@ import { fail } from '../platform/errors.js';
 import { addDays, monthOf, windowFor } from '../platform/time.js';
 import { safeJson } from '../platform/text.js';
 import { totals } from './money.js';
-import { buildSeries, channelsFor, goalsFor, goalsPlanned, planFor, pubAccount, wholeDays } from './series.js';
+import { buildSeries, webDays, channelsFor, goalsFor, goalsPlanned, planFor, pubAccount, wholeDays } from './series.js';
 import { spread } from './expenses.js';
 import { inlineHealth, checkIsStale } from './health.js';
-import { listAccounts, oneAccount, loadRaw, loadDays, loadCards } from './load.js';
-import { storeTag } from './storesource.js';
+import { listAccounts, oneAccount, loadRaw, loadDays, loadCards, loadShopWeb } from './load.js';
+import { storeTag, webStart, withWeb, webView, WEB_TOTAL_KEYS } from './storesource.js';
 
 const YMD = /^\d{4}-\d{2}-\d{2}$/;
 const STALE_WAIT_MS = 10 * 60e3;
@@ -123,6 +123,13 @@ export async function overview(ctx, input) {
 /** Tests only: forget that a request was sent back for a stale cost check. */
 export function forgetStale() { staleSentAt = 0; }
 
+/* Totals with their online store figures beside them, only when every row has its split (old totalsWeb). */
+function totalsWeb(rows) {
+  const t = totals(rows);
+  if (rows.length && rows.every(r => r.web_sales != null)) withWeb(t, totals(rows.map(r => webView(r))), WEB_TOTAL_KEYS, rows.some(r => r.web_est));
+  return t;
+}
+
 /** GET /pw/api/client: one brand's daily series and the totals behind it. */
 export async function client(ctx, input) {
   const acct = await oneAccount(ctx);
@@ -133,8 +140,20 @@ export async function client(ctx, input) {
   if (from === to) return ctx.forward('a single day shows its hours, which are read live from the tracker');
   const ym = monthOf(today);
   const monthStart = `${ym}-01`;
-  const raw = await loadRaw(ctx, [acct.act_id], from < monthStart ? from : monthStart, to);
-  const { rows: allRows, margin_pct, shipping, exp, store } = buildSeries(raw, acct, from < monthStart ? from : monthStart, to);
+  const seriesFrom = from < monthStart ? from : monthStart;
+  const raw = await loadRaw(ctx, [acct.act_id], seriesFrom, to);
+  const series = buildSeries(raw, acct, seriesFrom, to);
+  const { rows: allRows, margin_pct, shipping, exp, store } = series;
+  /* The online store figures beside every closed day (old webSplit, NUM-1): only when the store numbers are
+     Shopify's, from the first of seriesFrom or from that every day has its split. The window here is all closed. */
+  if (store && store.source === 'shopify') {
+    const shopRows = await loadShopWeb(ctx, acct.act_id, seriesFrom, to);
+    const start = webStart(shopRows, [seriesFrom, from], to, acct.tz || 'UTC');
+    if (start) {
+      const byDay = webDays(series, raw, acct, shopRows, start, to);
+      for (const r of allRows) if (byDay[r.date]) withWeb(r, byDay[r.date]);
+    }
+  }
   const rows = allRows.filter(r => r.date >= from && r.date <= to);
   // The plan is spread over the days gone by in the month, so it sees month to date, not the window.
   const mtdRows = allRows.filter(r => r.date >= monthStart);
@@ -144,9 +163,10 @@ export async function client(ctx, input) {
   const data = {
     account: pubAccount(acct), days: asked.days, from, to, margin_pct, rows, shipping,
     fixed: { total: fx.total, items: fx.items, ad_total: fx.ad_total, ad_items: fx.ad_items },
-    totals: totals(rows), mtd: totals(mtdRows),
+    totals: totalsWeb(rows), mtd: totalsWeb(mtdRows),
     goals: goalsFor(acct, ym), plan: planFor(acct, ym, wholeDays(mtdRows, today)),
     live_as_of: null, hours: null,
+    ...(rows.some(r => r.web_sales != null) ? { web_costs: 'scaled' } : {}),
     goals_planned: goalsPlanned(acct, ym),
     ...storeTag(store),
   };

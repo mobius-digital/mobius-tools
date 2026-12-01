@@ -192,6 +192,30 @@ await check('brand/tag takes only the brand\'s own ads; social follows ride the 
   assert.ok(CLIENT_RULES.find(r => r.m === 'POST' && r.p === '/api/social/follow').cap, 'follow is capped');
 });
 
+await check('v6 Brand settings (2026-12-01): a client reads its own Shopify connection and store source, never another brand or a store that matched no brand', async () => {
+  db.exec(`INSERT INTO p_shopify (shop, act_id, access_token, scopes) VALUES ('alpha-golf.myshopify.com', 'brand_alpha', 'shpat_alpha', 'read_orders'),
+    ('beta-socks.myshopify.com', 'brand_beta', 'shpat_beta', 'read_orders'), ('stray-store.myshopify.com', NULL, 'shpat_stray', 'read_orders')`);
+  try {
+    const team = await pf(OWNER, 'GET', '/api/connections');
+    assert.equal(team.status, 200, JSON.stringify(team.j));
+    assert.deepEqual(team.j.clients.map(c => c.act_id).sort(), ['brand_alpha', 'brand_beta']);
+    assert.equal(team.j.unmatched.length, 1, 'the team still sees the store that matched no brand');
+    const c = await pf(CLIENT, 'GET', '/api/connections');
+    assert.equal(c.status, 200, JSON.stringify(c.j));
+    assert.deepEqual(c.j.clients.map(x => x.act_id), ['brand_alpha']);
+    assert.equal(c.j.clients[0].status, 'connected');
+    assert.deepEqual(c.j.unmatched, []);
+    const text = JSON.stringify(c.j);
+    for (const leak of ['beta-socks', 'stray-store', 'shpat_']) assert.ok(!text.includes(leak), leak + ' reached the client');
+    const own = await pf(CLIENT, 'GET', '/api/store-source?act=brand_alpha&days=30');
+    assert.equal(own.status, 200, JSON.stringify(own.j));
+    assert.equal(own.j.act, 'brand_alpha');
+    for (const other of ['brand_beta', 'act_222', 'all']) assert.equal((await pf(CLIENT, 'GET', `/api/store-source?act=${other}&days=30`)).status, 403, other);
+    assert.equal((await pf(CLIENT, 'GET', '/api/store-source')).status, 403, 'no brand named');
+    assert.equal((await pf(CLIENT, 'PUT', '/api/store-source', { act: 'brand_alpha', mode: 'shopify' })).status, 403, 'the setting stays the owner');
+  } finally { db.exec(`DELETE FROM p_shopify`); }
+});
+
 /* THE BRAND EDITION: every page a single brand has answers a client for its own brand. */
 const PAGE_ROUTES = [
   // Home: Overview, Day check, P&L, Goals, Requests
@@ -246,7 +270,7 @@ await check('the agency edition stays the agency\'s: every agency-only route is 
     ['ah', 'PUT', '/api/onboard/budget', { act: 'brand_alpha', amount: 1 }], ['ah', 'POST', '/api/onboard/billing', { act: 'brand_alpha', release: 'in_1' }], ['pf', 'GET', '/api/brief-note?act=brand_alpha'], ['ah', 'GET', '/api/calendar/client-preview'], ['ah', 'GET', '/api/smoke'], ['ah', 'GET', '/api/meta-access'],
     ['ah', 'GET', '/api/google/ads-accounts'], ['ah', 'GET', '/api/tiktok/status'], ['ah', 'GET', '/api/atria/status'], ['ah', 'GET', '/api/frame/status'], ['pf', 'GET', '/api/slack-channels'],
     ['ah', 'GET', '/api/share/slack?act=brand_alpha'], ['pf', 'GET', '/api/hub/command?act=all'], ['pf', 'GET', '/api/hub/command?act=brand_alpha'], ['pf', 'GET', '/api/amb/overview'],
-    ['pf', 'GET', '/api/brand/overview'], ['pf', 'GET', '/api/connections'], ['ah', 'GET', '/api/slack-identity'],
+    ['pf', 'GET', '/api/brand/overview'], ['ah', 'GET', '/api/slack-identity'], ['pf', 'PUT', '/api/store-source', { act: 'brand_alpha', mode: 'tw' }],
     ['ah', 'PUT', '/api/settings', { briefHour: 3 }], ['ah', 'PUT', '/api/team', { email: 'x@y.com' }], ['ah', 'POST', '/api/clients/invite', { emails: ['a@b.com'], brands: ['brand_alpha'] }],
     ['ah', 'POST', '/api/clients/remove', { email: 'nick@alpha.com' }], ['ah', 'POST', '/api/report-send', { act: 'brand_alpha' }], ['pf', 'POST', '/api/brief-send', { act: 'brand_alpha' }],
     ['pf', 'POST', '/api/brief-draft', { act: 'brand_alpha' }], ['pf', 'PUT', '/api/brief-text', { act: 'brand_alpha', text: 'x' }], ['pf', 'POST', '/api/report-generate', { act: 'brand_alpha' }],

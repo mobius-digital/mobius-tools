@@ -1,27 +1,34 @@
 /* Ads page: the ad detail in the side panel (Page book: ad-detail.md), read only. Opens from a tree row with
    ?panel=ad-<id> in the address, so a link or Back holds it. Tabs: Overview, Day by day, Orders.
    Chart decisions (2026-11-29):
-     Overview     numbers, funnel, delivery, Sales by attribution model, Share of ad set spend, Spend by placement,
-                  Video retention, the copy
+     Overview     (redesign 2026-12-01) the ad big and playing in place, status and days live, six numbers (spend,
+                  sales, ROAS, cost per sale, CTR, frequency), the suggestion or the goal read beside the ad set's
+                  scorecard, a small spend and sales chart; under More numbers (drawn on first open): numbers,
+                  funnel, delivery, Sales by attribution model, Share of ad set spend, Spend by placement, Video
+                  retention, the copy
      Day by day   Spend and sales by day, CTR and frequency by day (moved from Creative > What works), Ad timeline
    Cut: "First click, last click and Meta" (its numbers are rows of Sales by attribution model).
    Numbers come from the metrics layer rows (adsTable, ads, ordersBehind) and the page's local reads (reads.js:
    adDaysAll, adCurves, adPlacements; GET only). Nothing here writes. */
 
-import { srcIcon, h, svgNode, pill, statusDot, swap, numText, gateChart } from '../../kit.js';
+import { srcIcon, h, ic, svgNode, pill, statusDot, swap, numText, gateChart, callChip, mediaBox, lightbox } from '../../kit.js';
 import { openPanel, notConnected, skeleton, errorState, empty } from '../../kit.js';
 import { hbar, BAR } from '../../kit/bar.js';
-import { playThumb } from '../../kit/admedia.js';
 import { wholeColumn, columnText } from '../../kit/number.js';
 import { pointName } from '../../kit/ember.js';
-import { ordersBehind, changes } from '../../metrics.js';
+import { ordersBehind, changes, adsTable } from '../../metrics.js';
+import { goalFor } from '../../goals.js';
 import { fmtValue, NONE } from '../../fmt.js';
 import { sourceLogo } from '../../icons.js';
 import { modelLabel, modelOf, withModel } from '../../sources.js';
 import { windowFor } from '../../window.js';
 import { dailyChart, fitChart } from './chart.js';
 import { adDaysAll, adCurves, adPlacements } from './reads.js';
-import { deliveryOf, enoughData, attrRows, sumDays, setShareRows, placementRows, medianCurve, fadeRead, fadeWords, spansFrom, adChanges } from './model.js';
+import { goalRead, sheetTiles, setCard, isLeadAd } from './model.js';
+import { session } from '../../session.js';
+import { adsStyles } from './style.js';
+import { callFor } from '../../calls.js';
+import { flattenAds, deliveryOf, attrRows, sumDays, setShareRows, placementRows, medianCurve, fadeRead, fadeWords, spansFrom, adChanges } from './model.js';
 import { setShare, attrTable, placements, retention, ctrFrequency, timeline } from './adcharts.js';
 
 const f = (v, k, cur) => (v == null ? NONE : numText(v, k, { cur }));
@@ -55,6 +62,8 @@ export function openAdPanel(o) {
   const { ad, brand, win } = o;
   const cur = brand && brand.currency;
   const model = modelLabel(o.model, 'meta');
+  /* the sheet carries its own styles: it also opens over Creative > What works, which does not load the Ads page's */
+  adsStyles();
   return openPanel({
     key: 'ad-' + ad.id, title: ad.name || 'Ad', sub: [o.campaign && o.campaign.name, o.adset && o.adset.name].filter(Boolean).join(' › '),
     source: win.dates, width: 760,
@@ -62,7 +71,12 @@ export function openAdPanel(o) {
     render(body, { tab }) {
       if (tab === 'days') return body.append(daysTab(o, cur, model));
       if (tab === 'orders') return body.append(ordersTab(o, cur, model));
-      body.append(overview(o, cur, model));
+      /* a lead ad (its own row, its ad set or its campaign says leads): read its leads and the brand's cost per lead
+         goal first, so it is never judged on ROAS and always has its verdict */
+      if (!leadOf(o)) return body.append(overview(o, cur, model));
+      body.append(skeleton('tile', 4));
+      leadFill(o).then(o2 => { if (body.isConnected && tab === 'top') swap(body, overview(o2, cur, model)); },
+        () => { if (body.isConnected) swap(body, overview({ ...o, ad: { ...o.ad, lead: true } }, cur, model)); });
     },
   });
 }
@@ -74,20 +88,117 @@ export function openOrdersPanel({ row, brand, win, model }) {
     render(body) { body.append(ordersTab({ ad: row, win }, cur, name)); } });
 }
 
+/* The Overview: the ad big and first, its name and status, the six numbers a buyer reads, the suggestion (or where
+   it stands against goal) beside its ad set's scorecard (ad set first), a small spend and sales chart, and the rest
+   folded under More numbers (drawn on first open, so its reads wait until asked). A lead ad reads leads and cost per
+   lead, never ROAS. With no picture the ad is a short strip, so the numbers still lead. */
 function overview(o, cur, model) {
-  const { ad, adset, siblings = [], goal, goalCost } = o;
+  const { ad, adset, siblings = [], goal, goalCost, goalCpl } = o;
   const del = deliveryOf(ad.status);
-  const enough = enoughData({ spend: ad.spend, days: ad.age }, goalCost);
-  const head = h('div', { class: 'adp-h' },
-    /* a video's picture plays it over the page (kit/admedia.js); a still stays as it was */
-    ad.mediaType === 'video'
-      ? playThumb(ad, ad.thumb ? h('img', { src: ad.thumb, alt: 'The ad: ' + (ad.name || '') }) : h('span', null, FORMAT[ad.mediaType], h('small', null, 'Thumbnail not read yet')), 'adp-media' + (ad.thumb ? '' : ' none'))
-      : h('div', { class: 'adp-media' + (ad.thumb ? '' : ' none') }, ad.thumb ? h('img', { src: ad.thumb, alt: 'The ad: ' + (ad.name || '') }) : h('span', null, FORMAT[ad.mediaType] || 'Ad', h('small', null, 'Thumbnail not read yet'))),
-    h('div', null,
-      h('div', { class: 'adp-tags' }, del ? statusDot(del === 'Live' ? 'good' : 'quiet', del) : null, ad.mediaType ? pill('quiet', FORMAT[ad.mediaType] || ad.mediaType) : null,
-        ad.age != null ? pill('quiet', 'Day ' + Math.round(ad.age)) : null, enough.words ? pill('quiet', enough.words) : null),
-      /* the campaign and ad set path is the sheet's subtitle; not printed twice */
-      h('p', { class: 'adp-note' }, 'Sales, ROAS and CPA by ' + model + '. Spend and delivery from Meta.')));
+  const lead = isLeadAd(ad) || leadOf(o);
+  const resultSrc = o.model === 'platform' ? 'meta' : 'triple_whale';
+  const goals = { goal, goalCost, goalCpl };
+  const adL = lead ? { ...ad, lead: true } : ad;
+  const client = isClientView();
+  const hasPic = !!(ad.thumb || ad.full || ad.videoUrl);
+  const media = mediaBox(ad, hasPic ? 'lg' : 'sm', { onImage: a => (a.thumb || a.full) && lightbox([{ kind: 'image', url: a.full || a.thumb, poster: a.thumb, name: a.name }]) });
+  const days = ad.age != null ? Math.round(ad.age) : null;
+  const link = ad.landingUrl || (ad.creative && ad.creative.link) || null;
+  const tags = h('div', { class: 'adx-tags' },
+    del ? statusDot(del === 'Live' ? 'good' : 'quiet', del) : null,
+    days != null ? pill('quiet', days + (days === 1 ? ' day live' : ' days live')) : null,
+    lead ? pill('quiet', 'Lead ad') : null,
+    link ? h('a', { class: 'adx-link', href: link, target: '_blank', rel: 'noopener noreferrer' }, hostOf(link)) : null);
+  const tiles = h('dl', { class: 'adx-key' }, sheetTiles(adL, goals, { resultSrc }).map(t => {
+    const v = t.value == null ? NONE : t.format === 'freq' ? t.value.toFixed(2) : numText(t.value, t.format, { cur });
+    const under = t.goal != null ? h('small', { class: 'adx-kg' }, 'Goal ' + numText(t.goal, t.goalFormat || t.format, { cur }), t.tone ? h('span', { class: 'sr' }, t.tone === 'good' ? ', on goal' : ', off goal') : null)
+      : t.sub ? h('small', { class: 'adx-kg' }, numText(t.sub.value, t.sub.format, { cur }) + ' in sales') : null;
+    return h('div', { class: 'adx-k' + (t.tone ? ' ' + t.tone : '') }, h('dt', null, t.src ? logo(t.src) : null, t.label), h('dd', { class: 'num' }, v), under);
+  }));
+  const srcLine = lead ? 'Spend, leads, CTR, frequency and CPM from Meta. ' + o.win.dates + '.'
+    : 'Sales, ROAS and cost per sale by ' + model + '. Spend, CTR and frequency from Meta. ' + o.win.dates + '.';
+  const hero = h('div', { class: 'adx-hero' + (hasPic ? '' : ' nopic') },
+    h('div', { class: 'adx-media' }, media, hasPic ? null : h('span', { class: 'adx-nopic' }, (FORMAT[ad.mediaType] || 'Ad') + ', no preview yet')),
+    h('div', { class: 'adx-side' }, tags, tiles, h('p', { class: 'adx-src' }, logo(lead ? 'meta' : resultSrc), h('span', null, srcLine))));
+
+  /* the suggestion when the person's mode shows them, else where the ad stands against goal (data, not advice) */
+  const read = goalRead(adL, goals);
+  const goalLine = lead ? (goalCpl != null ? 'Goal cost per lead ' + numText(goalCpl, 'money_precise', { cur }) + '.' : 'Lead ads are judged on cost per lead; none is set.')
+    : goal != null ? 'Goal ROAS ' + numText(goal, 'ratio') + (goalCost != null ? ', cost per sale ' + numText(goalCost, 'money', { cur }) : '') + '.'
+      : goalCost != null ? 'Goal cost per sale ' + numText(goalCost, 'money', { cur }) + '.' : 'No goal set for this brand.';
+  const callBox = h('section', { class: 'adx-card adx-call' },
+    h('h3', { class: 'adp-s' }, 'This ad'),
+    h('div', { class: 'adx-verdict ' + (read.state || 'none') }, h('i', { 'aria-hidden': 'true' }), h('b', null, read.words)),
+    h('p', { class: 'adp-note' }, goalLine));
+  Promise.resolve().then(() => callFor(o.brand, 'ad', ad.id)).then(c => {
+    if (!c) return;
+    /* the goal the rule judged on, when it is not the goal shown here (the call's own fact) */
+    const used = (c.facts || []).find(f => f.label === 'Goal used' && f.tone === 'warn');
+    callBox.replaceChildren(h('h3', { class: 'adp-s' }, 'Suggestion', h('small', null, c.origin === 'ai' ? 'AI' : 'Your rules')),
+      h('div', { class: 'adx-callrow' }, callChip(c)),
+      c.reason ? h('p', { class: 'adx-why', 'aria-hidden': 'true' }, c.reason) : null,
+      c.rule ? h('p', { class: 'adp-note' }, 'Rule: ' + c.rule + '.') : null,
+      used ? h('p', { class: 'adp-note adx-warn' }, used.value + '.') : null,
+      h('p', { class: 'adp-note' }, 'Against goal: ' + read.words + '. ' + goalLine));
+  }).catch(() => {});
+  const sc = setCard(adset, siblings, adL, goals);
+  const cell = (label, value, tone) => h('div', { class: tone || '' }, h('dt', null, label), h('dd', { class: 'num' }, value));
+  const sibs = siblings.filter(s => s && s.id !== ad.id).slice(0, 6);
+  const setBox = sc ? h('section', { class: 'adx-card adx-set' },
+    h('h3', { class: 'adp-s' }, 'Its ad set', h('small', null, sc.ads ? sc.ads + (sc.ads === 1 ? ' ad' : ' ads') : '')),
+    h('b', { class: 'adx-setn' }, sc.name),
+    h('dl', { class: 'adx-mini' },
+      cell('Spend', f(sc.spend, 'money', cur)),
+      sc.lead ? null : cell('ROAS', f(sc.roas, 'ratio'), sc.read.state === 'meeting' ? 'good' : sc.read.state === 'under' ? 'bad' : ''),
+      sc.lead ? null : cell(goal == null && goalCost != null ? 'CPA' : 'Sales', goal == null && goalCost != null ? f(sc.cpa, 'money_precise', cur) : f(sc.purchases, 'count')),
+      cell('This ad’s share of spend', sc.share == null ? NONE : Math.round(sc.share * 100) + '%')),
+    h('p', { class: 'adp-note' }, sc.read.words + '.'),
+    sibs.length ? h('div', { class: 'adx-sibs', role: 'list', 'aria-label': 'Other ads in this ad set' }, sibs.map(s => {
+      const b = h('button', { type: 'button', class: 'adx-sib', role: 'listitem', title: s.name || '' },
+        s.thumb ? h('img', { src: s.thumb, alt: '', loading: 'lazy' }) : h('span', { class: 'ph', 'aria-hidden': 'true' }, ic(s.mediaType === 'video' ? 'video' : 'image')),
+        h('span', { class: 'adx-sibn' }, s.name || 'Ad'));
+      if (o.onOpen) b.addEventListener('click', () => o.onOpen(s)); else b.disabled = true;
+      return b;
+    })) : null) : null;
+  const pair = h('div', { class: 'adx-pair' + (setBox ? '' : ' one') }, setBox, callBox);
+
+  /* a small spend and sales chart for the page's range (a lead ad: spend only) */
+  const chart = lazySection(lead ? 'Spend by day' : 'Spend and sales by day', o.win.dates + (lead ? ', Meta' : ', ' + model), async () => {
+    const r = await adDaysAll(o.brand, ad.id, modelOf(o.model).send || 'lastPlatformClick');
+    if (!r || r.state !== 'ok') return h('p', { class: 'adp-note' }, (r && r.stateNote) || 'The ad’s days did not load.');
+    const rows = r.days.filter(d => d.date >= o.win.from && d.date <= o.win.to).map(d => ({ date: d.date, spend: d.spend, sales: lead ? null : d.revenue, roas: null }));
+    if (!rows.length) return h('p', { class: 'adp-note' }, 'No days with spend in ' + o.win.dates + '.');
+    return fitChart(width => dailyChart({ days: rows, width, partial: !!o.win.partial, roasStrip: false, spendOnly: lead, salesLabel: 'Sales, ' + model }), panelWidth());
+  });
+
+  /* everything else, folded */
+  const more = h('details', { class: 'adx-more' }, h('summary', null, h('span', null, 'More numbers'), h('small', null, 'Funnel, delivery, attribution models, placements, retention, copy')));
+  let drawn = false;
+  more.addEventListener('toggle', () => { if (more.open && !drawn) { drawn = true; more.append(moreNumbers(o, cur, model)); } });
+
+  return h('div', { class: 'adp adx-sheet' }, hero, pair, chart, more,
+    client ? null : h('p', { class: 'adp-ro' }, 'Read only. Turning an ad off or changing a budget opens in the live app.'));
+}
+const hostOf = u => { try { const x = new URL(u); return (x.host + x.pathname).replace(/\/$/, ''); } catch { return String(u); } };
+/** Is this a lead ad? The ad row, its ad set or its campaign (a lead campaign's ads often carry no objective). */
+const leadOf = o => isLeadAd(o.ad) || isLeadAd(o.adset) || isLeadAd(o.campaign);
+/** The lead numbers a page did not hand over: the ad's leads (from the Meta tree when the row has none, as the What
+    works read does) and the brand's cost per lead goal (goals.js, Brand settings or the agency band). */
+async function leadFill(o) {
+  const ad = { ...o.ad, lead: true };
+  const [g, tree] = await Promise.all([
+    o.goalCpl != null ? null : goalFor(o.brand, 'cpl', { platform: 'meta' }).catch(() => null),
+    ad.leads != null ? null : adsTable(o.brand, 'meta', o.win, { model: o.model }).catch(() => null)]);
+  if (tree && Array.isArray(tree.campaigns)) {
+    const r = flattenAds(tree.campaigns).find(x => String(x.id) === String(ad.id));
+    if (r) { ad.leads = r.leads; if (ad.cpm == null) ad.cpm = r.cpm; }
+  }
+  return { ...o, ad, goalCpl: o.goalCpl != null ? o.goalCpl : g && g.value != null ? g.value : null };
+}
+const isClientView = () => { const s = session(); return !!s && (s.role === 'client' || !!s.asClient); };
+
+function moreNumbers(o, cur, model) {
+  const { ad, adset, siblings = [], goal, goalCost } = o;
   const resultSrc = o.model === 'platform' ? 'meta' : 'triple_whale';
   const nums = h('dl', { class: 'adp-grid' },
     stat('Ad spend', f(ad.spend, 'money', cur), 'meta'),
@@ -145,14 +256,13 @@ function overview(o, cur, model) {
     return retention({ curve, median: medianCurve(c.videos), width: panelWidth() });
   }) : section('Video retention', null, h('p', { class: 'ac-note' }, 'Still image: no video retention.'))));
 
-  return h('div', { class: 'adp' }, head,
-    section('Numbers', o.win.dates, nums),
+  return h('div', { class: 'adp' },
+    section('All numbers', o.win.dates, nums),
     section('Funnel', 'each rate on its own base', funnel),
     section('Delivery', null, delivery),
     attr, share, place, ret,
     copySection(ad.creative),
-    h('section', { class: 'nc-list' }, notConnected('Who saw it (age and gender): not connected yet'), ad.creative ? null : notConnected('The copy and landing page as run: not connected yet'), notConnected("The set's audience and exclusions: not connected yet")),
-    h('p', { class: 'adp-ro' }, 'Read only. Turning an ad off or changing a budget opens in the live app.'));
+    h('section', { class: 'nc-list' }, notConnected('Who saw it (age and gender): not connected yet'), ad.creative ? null : notConnected('The copy and landing page as run: not connected yet'), notConnected("The set's audience and exclusions: not connected yet")));
 }
 
 /** The copy and link as the ad runs, from the ad creative read. */

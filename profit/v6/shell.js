@@ -10,7 +10,7 @@
    Phone: row 1 brand, bell, profile; row 2 one chip for range, compare, model and as-of that opens one sheet;
    tab bar Home, Ads, Creative, Store, More. Nothing here writes to a worker. */
 
-import { APP_NAME, APP_WORD, AI_NAME, SAMPLE } from './config.js';
+import { APP_NAME, APP_WORD, LS6, AI_NAME, SAMPLE } from './config.js';
 import { icon, sourceLogo } from './icons.js';
 import { swap, h, ic, svgNode, tooltip, tip as tipApi } from './kit.js';
 import { popover, sheet } from './kit/overlay.js';
@@ -20,6 +20,7 @@ import { relativeTime } from './fmt.js';
 import { numText } from './kit/number.js';
 import { THEMES, themePick, themeNow, setTheme, applyTheme, watchSystem } from './theme.js';
 import { viewOnly } from './session.js';
+import { areasFor } from './menu.js';
 
 const S = { el: null, session: null, menuFor: null, onNavigate: null, onSignOut: null, route: null, ctlIds: [], head: {} };
 const PLATFORMS = ['meta', 'google', 'tiktok', 'amazon'];
@@ -35,9 +36,20 @@ const parse = route => {
   return { view, brand, line, tab };
 };
 const hrefOf = (view, brand, line, tab) => `#/${view}/${brand || 'all'}/${line}${tab ? '/' + tab : ''}`;
-const lineHref = (r, l, tab) => (l.view === 'agency' ? hrefOf('agency', 'all', l.id, tab) : hrefOf(r.view === 'agency' ? 'brand' : r.view, r.brand, l.id, tab));
+const lineHref = (r, l, tab) => (l.view === 'agency' ? hrefOf('agency', 'all', l.id, tab) : hrefOf(r.view === 'agency' ? 'brand' : r.view, r.view === 'agency' && l.brandSlug ? l.brandSlug : r.brand, l.id, tab));
 const groupsOf = (r, ss) => (S.menuFor ? S.menuFor(r.view, ss.role, { brand: ss.brand || null }) || [] : []);
-const areaLines = (r, ss) => { const g = groupsOf(r, ss).find(x => !x.group); return g ? g.lines : []; };
+/* the brand opened last: the agency view keeps that brand's lines in the rail (menu.js areasFor) */
+const lastBrand = ss => {
+  if (ss.brand && ss.brand.slug) S.lastBrand = ss.brand.slug;
+  if (!S.lastBrand) { try { const m = /^#\/brand\/([^/?]+)/.exec(localStorage.getItem(LS6.last) || ''); if (m) S.lastBrand = decodeURIComponent(m[1]); } catch {} }
+  return S.lastBrand || null;
+};
+const areaLines = (r, ss) => {
+  if (!S.menuFor) return [];
+  const a = areasFor(r.view, ss.role, { brand: ss.brand || null, brands: ss.brands || [], last: lastBrand(ss) });
+  const slug = a.brand ? a.brand.slug : null;
+  return a.lines.map(l => ({ ...l, brandSlug: slug }));
+};
 const agencyLines = (r, ss) => { const g = groupsOf(r, ss).find(x => x.group === 'Agency'); return g ? g.lines : []; };
 const previewLines = (r, ss) => { const g = groupsOf(r, ss).find(x => x.group === 'Preview'); return g ? g.lines : []; };
 

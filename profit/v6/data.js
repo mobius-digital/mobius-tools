@@ -158,9 +158,12 @@ export function samplePlan({ from, to, week, liveSales, today }) {
   if (!dates.length) return null;
   const weekSales = week.reduce((t, r) => t + (+r.sales || 0), 0);
   const days = dates.map((date, i) => {
-    /* a date inside the fixture week keeps its own day; any other date takes the week's days in turn */
+    /* a date inside the fixture week keeps its own day; any other date takes the week's day with the same weekday
+       (a pure function of the date, so a window's total is the sum of its days: the ad's days agree with its row) */
     const own = week.findIndex(r => r.date === date);
-    const pick = own >= 0 ? own : i % week.length;
+    const wd = d => new Date(d + 'T12:00:00Z').getUTCDay();
+    const same = own >= 0 ? -1 : week.findIndex(r => wd(r.date) === wd(date));
+    const pick = own >= 0 ? own : same >= 0 ? same : i % week.length;
     const base = +week[pick].sales || 0;
     const k = date === today && liveSales != null && base > 0 ? liveSales / base : 1;
     return { date, pick, k, sales: base * k };
@@ -215,6 +218,18 @@ export function applySamplePlan(json, plan, name) {
   if (out.from) out.from = plan.from;
   if (out.to) out.to = plan.to;
   if (json.window && typeof json.window === 'object') out.window = { ...json.window, from: plan.from, to: plan.to, pf: plan.pf, pt: plan.pt, span: plan.n };
+  /* NUMBERS AUDIT NUM-10 (2026-12-01): the Google tile is the Google read's days (google-ads, re-dated day by day) and
+     Google ROAS is the pass-through read's cur. Scaled by the week factor, cur drifted from its own days (Nov 24 to 30:
+     sales $17,944 over the tile's $5,350 is 3.35x, the ROAS tile read 3.21x). The Google pass-through's cur is the sum
+     of its re-dated series, the same days the Google read has, and its ratios follow. */
+  if (name === 'hub-paid-google' && Array.isArray(out.brands)) {
+    for (const b of out.brands) {
+      if (!b || !b.cur || !Array.isArray(b.series) || !b.series.length) continue;
+      for (const k of ['spend', 'revenue', 'purchases', 'impressions', 'clicks']) if (b.series.some(r => typeof r[k] === 'number')) b.cur[k] = Math.round(b.series.reduce((t, r) => t + (+r[k] || 0), 0) * 100) / 100;
+      if (b.cur.spend > 0) b.cur.roas = Math.round((b.cur.revenue / b.cur.spend) * 10000) / 10000;
+      if (b.cur.purchases > 0) b.cur.cpa = Math.round((b.cur.spend / b.cur.purchases) * 100) / 100;
+    }
+  }
   /* totals that rows carry are the sum of the rows, so a total always adds up to its days */
   if (out.totals && Array.isArray(out.rows) && out.rows.length) {
     for (const k of Object.keys(out.totals)) if (out.rows.some(r => typeof r[k] === 'number')) out.totals[k] = Math.round(out.rows.reduce((t, r) => t + (+r[k] || 0), 0) * 100) / 100;
@@ -226,11 +241,57 @@ export function applySamplePlan(json, plan, name) {
   return out;
 }
 
+/* One ad's days in the sample world, made from that ad's own row in the Meta tree: each day is the row's week
+   times that day's share of the fixture week's sales, the same plan the tree is moved by, so the ad's days add up to
+   the ad's row for any window (the sheet's tiles, its chart and its attribution table agree). The last 90 days. */
+const AD_DAY_KEYS = ['spend', 'impressions', 'reach', 'clicks', 'revenue', 'purchases', 'platform_revenue', 'platform_purchases', 'leads'];
+async function sampleAdDays(path, f, now) {
+  const q = new URLSearchParams(String(path).split('?')[1] || '');
+  const id = q.get('ads') || q.get('ad');
+  if (!id) return null;
+  const [tree, client] = await Promise.all([fixture('hub-paid-meta'), fixture('client')]);
+  let row = null;
+  const find = v => { if (row || !v || typeof v !== 'object') return; if (Array.isArray(v)) return v.forEach(find); if (String(v.id) === String(id) && 'spend' in v) { row = v; return; } Object.values(v).forEach(find); };
+  find(trimToAct(tree, f.act));
+  if (!row) return null;
+  const week = client.rows || [];
+  const weekSales = week.reduce((t, r) => t + (+r.sales || 0), 0);
+  if (!week.length || !weekSales) return null;
+  const today = sampleToday((client.account && client.account.tz) || 'America/Chicago', now);
+  const war = await fixture('season-war').catch(() => null);
+  const live = war && war.live && Array.isArray(war.live.hours) ? war.live.hours.reduce((t, h) => t + (+h.sales || 0), 0) : null;
+  const plan = samplePlan({ from: backDays(today, 89), to: today, week, liveSales: live, today });
+  if (!plan) return null;
+  const days = plan.days.map(d => {
+    const k = d.sales / weekSales, o = { date: d.date, attr_pending: false };
+    for (const key of AD_DAY_KEYS) if (typeof row[key] === 'number') o[key] = round(row[key] * k, 0.5);
+    if (o.impressions) { o.ctr = o.clicks / o.impressions; o.frequency = row.frequency; }
+    return o;
+  });
+  return asModel({ act_id: f.act || null, model: f.model || 'lastPlatformClick', ad: id, days }, f.model);
+}
+
 const wait = ms => new Promise(r => setTimeout(r, ms));
 /** A sample answer for a path, moved to the window it asks for (see samplePlan). now: the sample clock (tests). */
-export async function sampleAnswer(path, worker = 'profit', { now = Date.now() } = {}) {
+export async function sampleAnswer(path, worker = 'profit', opts = {}) {
+  const out = await sampleAnswerRaw(path, worker, opts);
+  const f = fixtureFor(path, worker);
+  return f && /^client/.test(f.name) ? sampleWeb(out) : out;
+}
+/* NUMBERS AUDIT NUM-1 (2026-12-01): the sample store reads like the real one after the online store split: every
+   sales figure carries its online store figure (web_sales, web_orders, web_new_orders). The sample brands sell on
+   their online store only, so the online store figure is the store figure and the numbers do not move; the tiles read
+   "Online store only" as a real brand's do. The node tests read fixtures through their own reader (no split). */
+export function sampleWeb(d) {
+  if (!d || typeof d !== 'object') return d;
+  const w = r => (r && typeof r === 'object' && typeof r.sales === 'number' ? { ...r, web_sales: r.sales,
+    ...(typeof r.orders === 'number' ? { web_orders: r.orders } : {}), ...(typeof r.new_orders === 'number' ? { web_new_orders: r.new_orders } : {}) } : r);
+  return { ...d, totals: w(d.totals), mtd: w(d.mtd), rows: Array.isArray(d.rows) ? d.rows.map(w) : d.rows, hours: Array.isArray(d.hours) ? d.hours.map(w) : d.hours };
+}
+async function sampleAnswerRaw(path, worker = 'profit', { now = Date.now() } = {}) {
   const f = fixtureFor(path, worker);
   if (!f) throw new ApiError('No sample fixture for ' + worker + ' ' + path, 0);
+  if (f.name === 'ad-days') { const made = await sampleAdDays(path, f, now); if (made) return made; }
   const j = await fixture(f.name);
   const own = j && j._windows && f.from && f.to && j._windows[f.from + '..' + f.to];
   const out = shapeSample(j, f);

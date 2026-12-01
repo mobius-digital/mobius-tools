@@ -29,7 +29,7 @@ db.exec(`CREATE TABLE brand_accounts (act_id TEXT, name TEXT, target_cpa REAL, t
   CREATE TABLE p_br_doc (act_id TEXT, line_id TEXT, key TEXT, data_json TEXT);
   CREATE TABLE p_br_batch (id TEXT, act_id TEXT, num TEXT, title TEXT, stage TEXT, verdict TEXT);
   CREATE TABLE connections (brand_id TEXT, kind TEXT, external_id TEXT, is_primary INTEGER, added_at TEXT);
-  CREATE TABLE ads (ad_id TEXT, act_id TEXT, name TEXT);
+  CREATE TABLE ads (ad_id TEXT, act_id TEXT, name TEXT, adset_id TEXT);   -- adset_id: schema.sql has it; batchStats reads it since d84439d5
   CREATE TABLE p_br_adtag (ad_id TEXT, act_id TEXT, batch_id TEXT);
   CREATE TABLE ad_daily (act_id TEXT, ad_id TEXT, date TEXT, spend REAL, impressions REAL, link_clicks REAL, video_3s REAL, video_thruplay REAL, add_to_cart REAL);
   CREATE TABLE tw_ad_attr (act_id TEXT, ad_id TEXT, date TEXT, model TEXT, revenue REAL, orders REAL);`);
@@ -45,7 +45,7 @@ const tests = [
 ];
 for (const t of tests) {
   db.prepare(`INSERT INTO p_br_batch VALUES (?, 'brand_alpha', ?, ?, 'live', NULL)`).run('b' + t.num, t.num, 'Test ' + t.num);
-  db.prepare(`INSERT INTO ads VALUES (?, 'act_1', ?)`).run('ad' + t.num, `${t.num} | ad`);
+  db.prepare(`INSERT INTO ads (ad_id, act_id, name, adset_id) VALUES (?, 'act_1', ?, ?)`).run('ad' + t.num, `${t.num} | ad`, 'as' + t.num);
   db.prepare(`INSERT INTO ad_daily VALUES ('act_1', ?, ?, ?, 1000, 10, 0, 0, 0)`).run('ad' + t.num, ago(t.first), t.spend);
   db.prepare(`INSERT INTO tw_ad_attr VALUES ('brand_alpha', ?, ?, 'lastPlatformClick', ?, ?)`).run('ad' + t.num, ago(t.first), t.orders * 100, t.orders);
 }
@@ -55,6 +55,8 @@ useFetch(async url => {
   const u = new URL(url); graph.push(u.pathname);
   if (u.pathname.endsWith('/adsets')) return { json: async () => ({ data: Object.entries(MIN).map(([k, v]) => ({ id: 'as' + k, name: `${k} | Test ${k}`, campaign_id: 'c1', daily_min_spend_target: String(v) })) }) };
   if (u.pathname.endsWith('/campaigns')) return { json: async () => ({ data: [{ id: 'c1', name: 'Testing', daily_budget: '20000' }] }) };
+  /* the running ads (d84439d5, 2026-11-16): a test with no ad running in Meta is left out, and its sets are the ones holding its ads */
+  if (u.pathname.endsWith('/ads')) return { json: async () => ({ data: Object.keys(MIN).map(k => ({ id: 'ad' + k, adset_id: 'as' + k })) }) };
   return { json: async () => ({}) };
 });
 await check('testMinimumsDue: judged (not a loser) or past min_days, and still set in Meta; nothing else; reads Meta live', async () => {
@@ -98,7 +100,7 @@ await check('testMinimumsDue: past min_days a set with a minimum is judged by th
     { num: '204', first: 4, spend: 40, orders: 0 }, { num: '205', first: 8, spend: 20, orders: 0 }];
   for (const t of N) {
     db.prepare(`INSERT INTO p_br_batch VALUES (?, 'brand_nudge', ?, ?, 'live', NULL)`).run('n' + t.num, t.num, 'Test ' + t.num);
-    db.prepare(`INSERT INTO ads VALUES (?, 'act_9', ?)`).run('nad' + t.num, `${t.num} A | UGC`);
+    db.prepare(`INSERT INTO ads (ad_id, act_id, name, adset_id) VALUES (?, 'act_9', ?, ?)`).run('nad' + t.num, `${t.num} A | UGC`, 'ns' + t.num);
     db.prepare(`INSERT INTO ad_daily VALUES ('act_9', ?, ?, ?, 1000, 10, 0, 0, 0)`).run('nad' + t.num, ago(t.first), t.spend);
     db.prepare(`INSERT INTO tw_ad_attr VALUES ('brand_nudge', ?, ?, 'lastPlatformClick', ?, ?)`).run('nad' + t.num, ago(t.first), t.orders * 100, t.orders);
   }
@@ -107,6 +109,7 @@ await check('testMinimumsDue: past min_days a set with a minimum is judged by th
     const u = new URL(url);
     if (u.pathname.endsWith('/adsets')) return { json: async () => ({ data: Object.entries(NM).map(([k, v]) => ({ id: 'ns' + k, name: `${k} | UGC | Carver`, campaign_id: 'c9', daily_min_spend_target: String(v) })) }) };
     if (u.pathname.endsWith('/campaigns')) return { json: async () => ({ data: [{ id: 'c9', name: '[MD] CBO', daily_budget: '50000' }] }) };
+    if (u.pathname.endsWith('/ads')) return { json: async () => ({ data: Object.keys(NM).map(k => ({ id: 'nad' + k, adset_id: 'ns' + k })) }) };
     return { json: async () => ({}) };
   });
   const r = await testMinimumsDue(env, 'brand_nudge');
