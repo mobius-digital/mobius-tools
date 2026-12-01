@@ -39,6 +39,8 @@ const AREAS = [
     [t('weekly', 'Weekly'), t('monthly', 'Monthly'), t('recaps', 'Sale recaps')]),
   L('changes', 'Changes', 'undo', 'all', 'Every change on the brand, who made it, why, and what happened after, each with Undo.'),
 ];
+const EMAIL = L('email', 'Email and SMS', 'mail', 'all', 'What email and texts bring in: sales and their share of store sales, campaigns against flows, every send, every flow and the list.', [t('overview', 'Overview'), t('campaigns', 'Campaigns'), t('flows', 'Flows')]);
+AREAS.splice(AREAS.findIndex(l => l.id === 'store') + 1, 0, EMAIL);
 /* agency extras, the team and the owner only */
 const AGENCY = [
   L('all-brands', 'All brands', 'grid', 'team', 'Today for every brand side by side: store sales, ad spend and MER against goal.', [t('index', 'All brands')], { view: 'agency' }),
