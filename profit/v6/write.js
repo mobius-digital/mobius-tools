@@ -71,12 +71,17 @@ export const WRITES = Object.freeze({
   'report.summary': W('ah', 'PUT',  '/api/report-summary'),
   'notes.send': W('ah', 'POST', '/api/notes'),
   'notes.status': W('ah', 'PUT', '/api/notes/status'),
+  /* Tracking > Tags (2026-12-01, account-health adtags.js): a check is always dry: true; apply is the owner's, after a
+     check of the same ads; google.suffix is POST /api/google/write kind url_suffix (refused until the owner turns it on) */
+  'adtags.check': W('ah', 'POST', '/api/adtags/apply'),
+  'adtags.apply': W('ah', 'POST', '/api/adtags/apply'),
+  'google.suffix': W('ah', 'POST', '/api/google/write'),
 });
 
 let WRITER = null;
 /* writes that change no number any read shows: the call's own boxes (read fresh, never from a saved copy) and the
    task parse (writes nothing). Every other write empties the read cache. */
-const KEEP_CACHE = new Set(['calls.state', 'calls.parse', 'meta.check', 'notes.send']);
+const KEEP_CACHE = new Set(['calls.state', 'calls.parse', 'meta.check', 'notes.send', 'adtags.check']);
 const after = name => { if (!KEEP_CACHE.has(name)) resetCache(); };
 /** Tests and sample pages: fn(name, body, spec) -> answer. null puts the real door back. */
 export function setWriter(fn) { WRITER = typeof fn === 'function' ? fn : null; }

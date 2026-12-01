@@ -17,7 +17,7 @@
  * Every operation goes to Google twice: once with validateOnly in the proposal (so a refusal shows on the card,
  * never at Apply), once for real. Undo replays the stored inverse operations.
  */
-import { adsCustomer, adsQuery, adsMutate, adsError, adsDropCache, adsCampaignWrite } from './google.js';
+import { adsCustomer, adsQuery, adsMutate, adsError, adsDropCache, adsCampaignWrite, adsAccountSuffix } from './google.js';
 import { recordWrite, registerUndo, doneNote, brandOf } from './extwrite.js';
 
 const P = 'google';
@@ -318,6 +318,8 @@ export function googleTools(d) {
 }
 
 registerUndo(P, async (env, d, row, u) => {
+  /* the account URL suffix (adtags.js): put the old value back, no new record */
+  if (u.suffix) { const w = await adsAccountSuffix(env, row.brand, { suffix: u.suffix.value, record: false }); return w.error ? { error: w.error } : { ok: true, note: `Undone: ${row.summary}.` }; }
   if (u.budget) {
     const w = await adsCampaignWrite(env, row.brand, { kind: 'budget', object: u.budget.campaign, amount: u.budget.amount });
     return w.error ? { error: w.error } : { ok: true, note: `Undone: ${row.summary}.` };

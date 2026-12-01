@@ -124,6 +124,9 @@ const ALLOWED = {
   'report.summary': { worker: 'ah', method: 'PUT',  path: '/api/report-summary' },
   'notes.send': { worker: 'ah', method: 'POST', path: '/api/notes' },
   'notes.status': { worker: 'ah', method: 'PUT', path: '/api/notes/status' },
+  'adtags.check': { worker: 'ah', method: 'POST', path: '/api/adtags/apply' },
+  'adtags.apply': { worker: 'ah', method: 'POST', path: '/api/adtags/apply' },
+  'google.suffix': { worker: 'ah', method: 'POST', path: '/api/google/write' },
 };
 await ok('WRITES is exactly the reviewed list and frozen', () => {
   assert.deepEqual(JSON.parse(JSON.stringify(WRITES)), ALLOWED);

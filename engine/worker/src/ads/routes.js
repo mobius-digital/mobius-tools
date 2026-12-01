@@ -55,6 +55,10 @@ export const routes = [
   forwarded('/ah/api/google/ads-changes', AH, LIVE_AD_PLATFORM, 'The change history Google keeps for one brand, last 30 days.'),
   forwarded('/ah/api/leaks', AH, 'reads ad platforms live and may call a model', 'The leak finder: wasted spend on Google and TikTok, with fixes.'),
   forwarded('/ah/api/tiktok/report', AH, LIVE_AD_PLATFORM, 'TikTok campaigns and days, as TikTok counts them.'),
+  forwarded('/ah/api/adtags/standard', 'account-health/worker/src/adtags.js', 'the tag standard lives with the tag check on the old worker',
+    'The tracking tags every new ad carries on Meta, Google and TikTok. Team only.', { team: true, client: false, brand: 'none' }),
+  forwarded('/ah/api/adtags/check', 'account-health/worker/src/adtags.js', 'live read of Meta and Google',
+    'Every live ad of one brand by tag state (standard, legacy, partial, untagged), the Google suffix and TikTok. Team only.', { team: true, client: false, brand: 'opt' }),
   forwarded('/pw/api/hub/command', HUB, 'on the stays on old list of the written plan',
     'The agency view: why each brand needs attention. Team only.', { team: true, client: false, brand: 'opt' }),
 ];
