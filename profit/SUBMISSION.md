@@ -89,7 +89,11 @@ is a one-page DPA appended to the agency agreement, not a No on this form.
 
 > Order totals, dates, discounts, returns, shipping and tax are used to calculate the
 > merchant's revenue and contribution margin. Orders are aggregated to daily and
-> monthly totals; no individual order records are retained.
+> monthly totals. Since 2026-12-01 the app also keeps one small record per order
+> (money, dates, status, sales channel, the numeric Shopify customer id and the
+> marketing source of the visit: landing page path, UTM fields and ad click ids), so
+> sales can be credited to the campaign that brought them. No name, email, phone,
+> address, line item or note is stored, and the raw order is never saved.
 
 ### Data protection details
 
@@ -97,7 +101,7 @@ All nine Level 1 requirements are met and can be attested honestly:
 
 | Requirement | How this app meets it |
 |---|---|
-| Minimum data required | Aggregates only; no customer-level rows are written |
+| Minimum data required | Daily aggregates, plus one row per order with money, dates, channel, numeric customer id and marketing source only (no name, email, phone or address) |
 | Inform merchants of purpose | Privacy policy at `tools.go-mobius-digital.com/privacy/` |
 | Limit use to stated purposes | Reporting for the merchant's own account only |
 | Respect consent / opt-out | No marketing use; read-only, no writes to the store |
@@ -106,6 +110,60 @@ All nine Level 1 requirements are met and can be attested honestly:
 | Retention periods | Deleted within 30 days of uninstall, or sooner on request |
 | Encrypt in transit | HTTPS throughout |
 | Encrypt at rest | Cloudflare D1 managed encryption |
+
+## 4b. Scopes, order webhooks and compliance added 2026-12-01
+
+### New required scopes (one line of why each; same text as `shopify.app.toml`)
+
+| Scope | Why the app needs it |
+|---|---|
+| `read_locations` | Which warehouse or store location an order ships from, so fulfillment is reported per location |
+| `read_fulfillments` | Shipped dates and tracking status, to show time from order to shipment |
+| `read_assigned_fulfillment_orders` | Orders a fulfillment service location handles, so "shipped vs waiting" is complete |
+| `read_third_party_fulfillment_orders` | Orders a 3PL (ShipBob and similar) fulfills, for the same report |
+| `read_shipping` | The store's shipping rates and zones, to compare shipping charged with what shipping costs |
+| `read_draft_orders` | Wholesale and phone orders made as drafts, so they are not mistaken for web sales |
+| `read_shopify_payments_payouts` | Payouts and fees, so the profit report uses real payment processing fees |
+| `read_shopify_payments_disputes` | Chargebacks, counted as lost revenue in the profit report |
+| `read_publications` | Which sales channels a product is published to (Online Store, Shop, TikTok), for channel reporting |
+| `read_content` | Landing pages and blog posts, to name the page a sale started on |
+| `read_themes` | The live theme's name and publish date, to mark site changes on the sales chart |
+| `read_all_orders` | Order history older than 60 days, for year-over-year reporting and customer history. GRANTED 2026-12-01 in the Dev Dashboard |
+
+Not requested on purpose: `write_pixels`, `read_customer_events` (no pixel ships), `read_gift_cards`.
+
+A store installed before this change keeps syncing what it already holds; nothing in the
+app or the syncs is gated on the new scopes. The embedded app shows the owner a "Review
+access" note until they approve, and `/api/connections` lists each store's `missing_scopes`.
+
+### Order webhooks
+
+`orders/create`, `orders/updated`, `orders/cancelled`, `refunds/create` ->
+`/shopify/webhooks/orders`. HMAC checked on the raw body first (401 on a bad one), then
+answered 200 at once with the write after the response (`ctx.waitUntil`). One row per
+order in `p_shop_orders` (upsert on shop + order id; an older update never overwrites a
+newer one) and one row per refund in `p_shop_order_refunds`. Stored: money, dates,
+financial status, sales channel, test flag, numeric customer id, landing page path,
+referring site without its query string, UTM fields, `tw_adid`, `fbclid`, `gclid`,
+`ttclid`. Never stored: name, email, phone, address, line items, notes, the landing
+page's other query keys, the raw payload.
+
+### Compliance webhooks now act on that data
+
+- `customers/redact`: deletes the customer's order rows (customer id or `orders_to_redact`),
+  those orders' refunds, and any saved data-request export for that customer.
+- `customers/data_request`: builds the export of every row held for the customer and saves
+  it in `p_shop_data_requests` (status `ready`). The team reads it at
+  `GET /api/shopify/data-requests` (owner only), sends it to the store owner, and marks it
+  `POST /api/shopify/data-requests/<id>/sent`.
+- `shop/redact`: everything about the shop, the three new tables included.
+
+### Level 2: "Do you separate test and production data?" Yes
+
+Development and preview (`wrangler dev --remote`) run against the D1 database
+`mobius-locus-test`: a schema-only copy with one fictional demo brand and no production
+rows (`preview_database_id` on the DB binding of every worker that binds the production
+database). Production data is only reached by the deployed workers.
 
 ## 5. Automated checks → Run
 

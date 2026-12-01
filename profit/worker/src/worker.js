@@ -27,7 +27,8 @@ const DASHBOARD_URL = 'https://locus.go-mobius-digital.com/profit/';
 import { handleSeason, seasonPublic } from './season.js';
 import { handleShopifyApp, REQUIRED_SCOPES, missingScopes } from './shopifyapp.js';
 import { shopToken, exchangeCode, ensureTokenColumns } from './shoptoken.js';
-import { syncShopDaily, noteSyncError, ensureShopDaily } from './shopsync.js';
+import { syncShopDaily, noteSyncError, ensureShopDaily, backfillShopOrders, holdsAllOrders } from './shopsync.js';
+import { ORDER_TOPICS, handleOrderWebhook, redactCustomer, dataRequest, redactShopOrders, ensureShopOrders } from './shoporders.js';
 import { storeSwitch, markSource, sourceOf, storeTag, storeDaily, storeMode, storeSettingKey, STORE_MODES } from './storesource.js';
 import { handleScenario } from './scenario.js';
 import { handleDashboard } from './dashboard.js';
@@ -478,6 +479,8 @@ async function redactShop(env, shop) {
   await run(`DELETE FROM p_store_view WHERE shop = ?1`, shop);
   await run(`DELETE FROM p_oauth_state WHERE shop = ?1`, shop);
   await run(`DELETE FROM p_shop_address WHERE lower(shop) = lower(?1)`, shop);
+  /* Order rows, refunds and saved data-request exports from the order webhooks (shoporders.js). */
+  await redactShopOrders(env, shop);
   /* Cohorts are the only store data kept (monthly totals, no person in them). They are filed under the brand, so
      they go when this shop was the brand's only store. */
   if (row?.act_id) {
@@ -2202,10 +2205,20 @@ export default {
         if (Array.isArray(body.current) && body.current.length && shop) {
           await env.DB.prepare(`UPDATE p_shopify SET scopes = ?2 WHERE shop = ?1`).bind(shop, body.current.map(String).join(',')).run().catch(() => {});
         }
+      } else if (ORDER_TOPICS.includes(topic)) {
+        // Order and refund webhooks (shoporders.js): one small row per order, no personal fields. Answered at once;
+        // the write runs after the response when the runtime allows it (Shopify wants a 200 within 5 seconds).
+        const work = handleOrderWebhook(env, shop, topic, body).catch(e => console.error('order webhook', shop, topic, e.message));
+        if (ctx?.waitUntil) ctx.waitUntil(work); else await work;
+      } else if (topic === 'customers/redact') {
+        // Every row held for that customer in that shop: their orders (by customer id or orders_to_redact), the
+        // orders' refunds, and any saved data-request export. Nothing else in Locus is keyed to a Shopify customer.
+        if (shop) await redactCustomer(env, shop, body);
+      } else if (topic === 'customers/data_request') {
+        // The export of every row held for the customer, saved for the team to send to the store owner
+        // (GET /api/shopify/data-requests, owner only).
+        if (shop) await dataRequest(env, shop, body);
       }
-      // customers/data_request and customers/redact: we store no customer-level personal
-      // data - the sync keeps only aggregates and anonymous customer ids - so there is
-      // nothing to return or erase. Acknowledged so Shopify records compliance.
       return json({ ok: true, topic });
     }
 
@@ -2772,7 +2785,8 @@ export default {
         /* Never SELECT *: this answer goes to the browser and the row holds the store's tokens. */
         /* orders_* (shopsync.js) exist once the first daily sync ran; before that, read the older shape. */
         const BASE_COLS = `shop, act_id, scopes, installed_at, uninstalled_at, last_sync_at, (access_token <> '') AS access_token`;
-        const { results: shops } = await env.DB.prepare(`SELECT ${BASE_COLS}, orders_sync_at, orders_days, orders_error FROM p_shopify`).all()
+        const { results: shops } = await env.DB.prepare(`SELECT ${BASE_COLS}, orders_sync_at, orders_days, orders_error, backfill_cursor, backfill_done_at, backfill_error FROM p_shopify`).all()
+          .catch(() => env.DB.prepare(`SELECT ${BASE_COLS}, orders_sync_at, orders_days, orders_error FROM p_shopify`).all())
           .catch(() => env.DB.prepare(`SELECT ${BASE_COLS} FROM p_shopify`).all())
           .catch(() => ({ results: [] }));
         const { results: addrRows } = await env.DB.prepare(`SELECT act_id, shop FROM p_shop_address`).all().catch(() => ({ results: [] }));
@@ -2811,6 +2825,9 @@ export default {
             missing_scopes: live ? missingScopes(live.scopes) : [],
             // Shopify daily store totals (p_shop_daily): when they last synced, how many days are stored, the last error
             orders_sync_at: live?.orders_sync_at ?? null, orders_days: live?.orders_days ?? 0, orders_error: live?.orders_error ?? null,
+            // the read_all_orders history backfill: not started (null) / reading from <cursor> / done
+            backfill: live ? (live.backfill_done_at ? 'done' : !holdsAllOrders(live.scopes) ? 'needs read_all_orders' : live.backfill_cursor || 'not started') : null,
+            backfill_error: live?.backfill_error ?? null,
             cohort_months: co?.n ?? 0, cohort_as_of: co?.as_of ?? null,
             install_url: installUrl(addrBy[a.act_id] || live?.shop || past?.shop || a.tw_shop),
           };
@@ -2874,6 +2891,57 @@ export default {
           await noteSyncError(env, row.shop, e.message);
           return json({ ok: false, shop: row.shop, act_id: row.act_id, error: e.message }, 502);
         }
+      }
+
+      /* The read_all_orders history backfill (shopsync.js backfillShopOrders) for ONE brand's store, one chunk per
+       * call: ?act=<brand>&pages=20 (max 200), &restart=1 starts again from the floor (3 years back). The hourly
+       * account-health tick carries on from the cursor by itself. OWNER ONLY. */
+      if (path === '/api/shopify/backfill' && request.method === 'POST') {
+        if (!(await isOwner(request, env))) return json({ error: 'owner only' }, 403);
+        const act = url.searchParams.get('act');
+        if (!act || act === 'all') return json({ error: 'one brand at a time: ?act=<brand id>' }, 400);
+        await ensureShopDaily(env);
+        const row = await env.DB.prepare(
+          `SELECT shop, act_id, scopes, backfill_cursor, backfill_done_at FROM p_shopify WHERE act_id = ?1 AND uninstalled_at IS NULL AND access_token <> '' ORDER BY installed_at DESC LIMIT 1`,
+        ).bind(act).first().catch(() => null);
+        if (!row) return json({ error: 'no connected store for that client' }, 404);
+        if (!holdsAllOrders(row.scopes)) return json({ ok: false, shop: row.shop, error: 'The store has not approved read_all_orders yet: its owner opens the app in Shopify once.' }, 409);
+        try {
+          const token = await shopToken(env, row.shop);
+          const r = await backfillShopOrders(env, row, { token, maxPages: Number(url.searchParams.get('pages')) || 20,
+            restart: url.searchParams.get('restart') === '1' });
+          return json({ ok: !r.error, ...r });
+        } catch (e) {
+          await env.DB.prepare(`UPDATE p_shopify SET backfill_error = ?2 WHERE shop = ?1`).bind(row.shop, String(e.message).slice(0, 300)).run().catch(() => {});
+          return json({ ok: false, shop: row.shop, act_id: row.act_id, error: e.message }, 502);
+        }
+      }
+
+      /* Shopify customers/data_request exports (shoporders.js dataRequest), for the team to send to the store owner.
+       * GET ?status=ready|sent|all (default ready), &id=<n> returns one with its export. POST /api/shopify/data-requests/<id>/sent
+       * marks one sent. OWNER ONLY: the export is a customer's order history. */
+      if (path === '/api/shopify/data-requests' && request.method === 'GET') {
+        if (!(await isOwner(request, env))) return json({ error: 'owner only' }, 403);
+        await ensureShopOrders(env);
+        const id = Number(url.searchParams.get('id'));
+        if (id) {
+          const r = await env.DB.prepare(`SELECT * FROM p_shop_data_requests WHERE id = ?1`).bind(id).first().catch(() => null);
+          if (!r) return json({ error: 'not found' }, 404);
+          return json({ ...r, export: safeJson(r.export_json, null), export_json: undefined });
+        }
+        const st = url.searchParams.get('status') || 'ready';
+        const { results } = await env.DB.prepare(
+          `SELECT id, shop, customer_id, request_id, requested_at, status, sent_at, length(export_json) AS export_bytes
+             FROM p_shop_data_requests ${st === 'all' ? '' : 'WHERE status = ?1'} ORDER BY requested_at DESC LIMIT 200`,
+        ).bind(...(st === 'all' ? [] : [st])).all().catch(() => ({ results: [] }));
+        return json({ requests: results });
+      }
+      let sdr;
+      if ((sdr = path.match(/^\/api\/shopify\/data-requests\/(\d+)\/sent$/)) && request.method === 'POST') {
+        if (!(await isOwner(request, env))) return json({ error: 'owner only' }, 403);
+        await ensureShopOrders(env);
+        const r = await env.DB.prepare(`UPDATE p_shop_data_requests SET status = 'sent', sent_at = datetime('now') WHERE id = ?1`).bind(Number(sdr[1])).run();
+        return json({ ok: (r.meta?.changes || 0) > 0 });
       }
 
       /* Shopify daily store totals for one brand, oldest first: ?act=<brand>&days=30. */

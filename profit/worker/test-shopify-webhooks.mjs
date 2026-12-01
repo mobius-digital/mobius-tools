@@ -7,6 +7,7 @@ import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
 import worker from './src/worker.js';
 import { makeDb } from './test-d1.mjs';
+import { REQUIRED_SCOPES } from './src/shopifyapp.js';
 
 const KEY = 'a204d4974bccc5aacf66c3f723fb5652', SECRET = 'shh-test-secret', SHOP = 'test-store.myshopify.com', OTHER = 'other-store.myshopify.com';
 const ORIGIN = 'https://mobius-profit.mobius-digital.workers.dev';
@@ -17,10 +18,13 @@ const hook = (topic, body, { hmac, shop = SHOP, method = 'POST' } = {}) => {
   const raw = typeof body === 'string' ? body : JSON.stringify(body);
   const headers = { 'Content-Type': 'application/json', 'X-Shopify-Topic': topic, 'X-Shopify-Shop-Domain': shop };
   const h = hmac === undefined ? sign(raw) : hmac; if (h !== null) headers['X-Shopify-Hmac-Sha256'] = h;
-  return worker.fetch(new Request(`${ORIGIN}/shopify/webhooks/${topic}`, { method, headers, body: method === 'POST' ? raw : undefined }), env, { waitUntil() {} });
+  const pending = [];
+  return worker.fetch(new Request(`${ORIGIN}/shopify/webhooks/${topic}`, { method, headers, body: method === 'POST' ? raw : undefined }), env, { waitUntil(p) { pending.push(p); } })
+    .then(async r => { await Promise.all(pending); return r; });
 };
 const seed = () => {
   for (const t of ['p_shopify', 'p_store_view', 'p_cohorts', 'p_oauth_state', 'p_shop_address']) db.exec(`DELETE FROM ${t}`);
+  for (const t of ['p_shop_orders', 'p_shop_order_refunds', 'p_shop_data_requests']) { try { db.exec(`DELETE FROM ${t}`); } catch {} }
   db.exec(`INSERT INTO p_shopify (shop, act_id, access_token, scopes, refresh_token, expires_at, refresh_expires_at) VALUES
     ('${SHOP}', 'brand_a', 'at1', 'read_orders', 'rt1', 1900000000, 1990000000), ('${OTHER}', 'brand_b', 'at2', 'read_orders', 'rt2', 1900000000, 1990000000)`);
   db.exec(`INSERT INTO p_store_view (token, shop) VALUES ('v1', '${SHOP}'), ('v2', '${OTHER}')`);
@@ -90,7 +94,7 @@ await ok('install: asks only the required scopes, sweeps codes older than 10 min
   seed(); db.exec(`UPDATE p_oauth_state SET created_at = datetime('now', '-11 minutes') WHERE state = 's2'`);
   const r = await worker.fetch(new Request(`${ORIGIN}/shopify/install?shop=${SHOP}`), env, { waitUntil() {} });
   assert.equal(r.status, 302); const to = new URL(r.headers.get('Location'));
-  assert.equal(to.host, SHOP); assert.equal(to.searchParams.get('scope'), 'read_orders,read_customers,read_products,read_reports,read_inventory,read_returns,read_analytics,read_discounts,read_price_rules,read_marketing_events,read_merchant_managed_fulfillment_orders');
+  assert.equal(to.host, SHOP); assert.equal(to.searchParams.get('scope'), REQUIRED_SCOPES.join(',')); assert.match(to.searchParams.get('scope'), /read_all_orders/);
   assert.doesNotMatch(to.searchParams.get('scope'), /write_|pixel|customer_events/);
   assert.equal(count('p_oauth_state', `state = 's2'`), 0, 'the stale code was swept');
   const state = to.searchParams.get('state'); assert.equal(count('p_oauth_state', `state = '${state}'`), 1);
@@ -118,5 +122,102 @@ await ok('callback: a fresh code is traded with expiring=1 and the whole token s
   const row = db.prepare(`SELECT * FROM p_shopify WHERE shop = ?`).get(SHOP);
   assert.equal(row.access_token, 'at-new'); assert.equal(row.refresh_token, 'rt-new'); assert.ok(row.expires_at > Date.now() / 1000); assert.equal(row.act_id, 'brand_a', 'matched to the brand by its typed store address');
 });
-console.log(`\n${n}/9 passed`);
-if (n !== 9) process.exit(1);
+/* ---- order webhooks + real compliance (2026-12-01, src/shoporders.js) ---- */
+const order = (over = {}) => ({
+  id: 5001, created_at: '2026-11-28T10:15:00-06:00', processed_at: '2026-11-28T10:15:01-06:00', updated_at: '2026-11-28T10:16:00-06:00',
+  cancelled_at: null, source_name: 'web', currency: 'USD', total_price: '120.50', subtotal_price: '110.00', total_discounts: '10.00',
+  total_tax: '8.50', total_shipping_price_set: { shop_money: { amount: '12.00' } }, financial_status: 'paid', test: false,
+  email: 'jane@example.com', phone: '+15555550100', contact_email: 'jane@example.com',
+  customer: { id: 777, email: 'jane@example.com', first_name: 'Jane', last_name: 'Doe', phone: '+15555550100' },
+  billing_address: { address1: '1 Main St', city: 'Austin', name: 'Jane Doe' }, shipping_address: { address1: '1 Main St', name: 'Jane Doe' },
+  landing_site: '/products/wedge?utm_source=facebook&utm_medium=paid&utm_campaign=bf26&fbclid=IwAR123&tw_adid=120001&_kx=SECRETTOKEN&email=jane%40example.com',
+  referring_site: 'https://www.google.com/search?q=jane+doe+golf', refunds: [], ...over,
+});
+const ordersRow = id => db.prepare(`SELECT * FROM p_shop_orders WHERE shop = ? AND order_id = ?`).get(SHOP, String(id));
+await ok('orders/create: one row, money + channel + UTM + ad ids kept, NO name, email, phone, address or query string', async () => {
+  seed();
+  const r = await hook('orders/create', order());
+  assert.equal(r.status, 200);
+  const o = ordersRow(5001);
+  assert.equal(o.act_id, 'brand_a'); assert.equal(o.total, 120.5); assert.equal(o.subtotal, 110); assert.equal(o.discounts, 10);
+  assert.equal(o.shipping, 12); assert.equal(o.taxes, 8.5); assert.equal(o.source_name, 'web'); assert.equal(o.customer_id, '777');
+  assert.equal(o.utm_source, 'facebook'); assert.equal(o.utm_campaign, 'bf26'); assert.equal(o.fbclid, 'IwAR123'); assert.equal(o.tw_adid, '120001');
+  assert.equal(o.landing_path, '/products/wedge'); assert.equal(o.referring_site, 'https://www.google.com/search');
+  const all = JSON.stringify(o);
+  for (const bad of ['jane', 'Jane', 'Doe', '555', 'Main St', 'Austin', 'SECRETTOKEN', 'example.com']) assert.ok(!all.includes(bad), `no ${bad} stored`);
+  assert.deepEqual(Object.keys(o).filter(k => k !== 'source_name' && /email|phone|name|address|raw|json/.test(k)), [], 'no personal or raw columns exist');
+  assert.equal(db.prepare(`SELECT orders_dirty_day FROM p_shopify WHERE shop = ?`).get(SHOP).orders_dirty_day, '2026-11-28', 'the order day is marked for re-read');
+});
+await ok('order webhooks are idempotent and an older update never overwrites a newer one', async () => {
+  seed();
+  await hook('orders/create', order());
+  await hook('orders/create', order());
+  assert.equal(count('p_shop_orders'), 1, 'a redelivery is one row');
+  await hook('orders/updated', order({ updated_at: '2026-11-29T09:00:00-06:00', financial_status: 'partially_refunded',
+    refunds: [{ id: 9001, created_at: '2026-11-29T09:00:00-06:00', transactions: [{ kind: 'refund', status: 'success', amount: '20.00' }] }] }));
+  await hook('orders/updated', order({ updated_at: '2026-11-28T11:00:00-06:00', financial_status: 'paid' }));
+  const o = ordersRow(5001);
+  assert.equal(o.financial_status, 'partially_refunded', 'the late, older update was ignored'); assert.equal(o.refunded, 20);
+  // the same refund again, now on its own webhook, plus a second refund: counted once each
+  await hook('refunds/create', { id: 9001, order_id: 5001, created_at: '2026-11-29T09:00:00-06:00', transactions: [{ kind: 'refund', status: 'success', amount: '20.00' }] });
+  await hook('refunds/create', { id: 9002, order_id: 5001, created_at: '2026-11-30T09:00:00-06:00', transactions: [{ kind: 'refund', status: 'success', amount: '5.00' }, { kind: 'refund', status: 'failure', amount: '99' }] });
+  assert.equal(ordersRow(5001).refunded, 25); assert.equal(count('p_shop_order_refunds'), 2);
+  await hook('orders/cancelled', order({ updated_at: '2026-11-30T10:00:00-06:00', cancelled_at: '2026-11-30T10:00:00-06:00' }));
+  assert.equal(ordersRow(5001).cancelled_at, '2026-11-30T10:00:00-06:00'); assert.equal(ordersRow(5001).refunded, 25, 'refunds kept on cancel');
+  // the earliest marked day wins
+  await hook('orders/create', order({ id: 5002, created_at: '2026-11-20T08:00:00-06:00', updated_at: '2026-11-20T08:00:00-06:00' }));
+  assert.equal(db.prepare(`SELECT orders_dirty_day FROM p_shopify WHERE shop = ?`).get(SHOP).orders_dirty_day, '2026-11-20');
+});
+await ok('order webhooks: bad signature 401 and nothing written; garbage body still 200', async () => {
+  seed();
+  assert.equal((await hook('orders/create', order(), { hmac: 'nope' })).status, 401);
+  assert.equal(count('p_shop_orders'), 0);
+  assert.equal((await hook('orders/create', 'not json')).status, 200);
+  assert.equal(count('p_shop_orders'), 0);
+});
+await ok('customers/redact deletes that customer\'s orders (by id and orders_to_redact), their refunds and exports; others stay', async () => {
+  seed();
+  await hook('orders/create', order());
+  await hook('orders/create', order({ id: 5003, customer: null }));                       // a guest order listed in orders_to_redact
+  await hook('orders/create', order({ id: 5004, customer: { id: 888 } }));                // someone else
+  await hook('refunds/create', { id: 9101, order_id: 5001, transactions: [{ kind: 'refund', status: 'success', amount: '1' }] });
+  await hook('refunds/create', { id: 9102, order_id: 5004, transactions: [{ kind: 'refund', status: 'success', amount: '1' }] });
+  await hook('customers/data_request', { shop_domain: SHOP, customer: { id: 777 }, orders_requested: [5001], data_request: { id: 42 } });
+  assert.equal(count('p_shop_data_requests'), 1);
+  const r = await hook('customers/redact', { shop_domain: SHOP, customer: { id: 777, email: 'jane@example.com' }, orders_to_redact: [5003] });
+  assert.equal(r.status, 200);
+  assert.equal(count('p_shop_orders'), 1); assert.ok(ordersRow(5004), 'another customer kept');
+  assert.equal(count('p_shop_order_refunds'), 1); assert.equal(count('p_shop_order_refunds', `order_id = '5004'`), 1);
+  assert.equal(count('p_shop_data_requests'), 0, 'the saved export of that customer is gone too');
+});
+await ok('customers/data_request saves an export of every row held for the customer, with refunds, no personal fields', async () => {
+  seed();
+  await hook('orders/create', order());
+  await hook('orders/create', order({ id: 5005, created_at: '2026-11-29T10:00:00-06:00', updated_at: '2026-11-29T10:00:00-06:00' }));
+  await hook('orders/create', order({ id: 5006, customer: { id: 888 } }));
+  await hook('refunds/create', { id: 9201, order_id: 5001, created_at: '2026-11-29', transactions: [{ kind: 'refund', status: 'success', amount: '7.5' }] });
+  assert.equal((await hook('customers/data_request', { shop_domain: SHOP, customer: { id: 777 }, orders_requested: [5001, 5005], data_request: { id: 43 } })).status, 200);
+  const row = db.prepare(`SELECT * FROM p_shop_data_requests`).get();
+  assert.equal(row.customer_id, '777'); assert.equal(row.request_id, '43'); assert.equal(row.status, 'ready'); assert.equal(row.shop, SHOP);
+  const exp = JSON.parse(row.export_json);
+  assert.deepEqual(exp.orders.map(o => o.order_id).sort(), ['5001', '5005']);
+  assert.equal(exp.orders.find(o => o.order_id === '5001').refunds[0].amount, 7.5);
+  assert.ok(!row.export_json.includes('jane') && !row.export_json.includes('888'));
+  // nothing held: still saved, with an empty list (the merchant still gets an answer)
+  await hook('customers/data_request', { shop_domain: SHOP, customer: { id: 999 }, orders_requested: [] });
+  assert.equal(JSON.parse(db.prepare(`SELECT export_json FROM p_shop_data_requests WHERE customer_id = '999'`).get().export_json).orders.length, 0);
+});
+await ok('shop/redact also clears order rows, refunds and data requests for that shop only', async () => {
+  seed();
+  await hook('orders/create', order());
+  await hook('refunds/create', { id: 9301, order_id: 5001, transactions: [{ kind: 'refund', status: 'success', amount: '1' }] });
+  await hook('customers/data_request', { shop_domain: SHOP, customer: { id: 777 } });
+  await hook('orders/create', order({ id: 6001 }), { shop: OTHER });
+  await hook('customers/data_request', { shop_domain: OTHER, customer: { id: 777 } });
+  assert.equal((await hook('shop/redact', { shop_domain: SHOP })).status, 200);
+  for (const t of ['p_shop_orders', 'p_shop_order_refunds', 'p_shop_data_requests']) assert.equal(count(t, `shop = '${SHOP}'`), 0, t);
+  assert.equal(count('p_shop_orders', `shop = '${OTHER}'`), 1); assert.equal(count('p_shop_data_requests', `shop = '${OTHER}'`), 1);
+});
+console.log(`\n${n}/15 passed`);
+if (n !== 15) process.exit(1);
+
