@@ -23,7 +23,7 @@ if(key===done)return;
 try{if(W.sessionStorage.getItem('_lc_ca')===key){done=key;return;}}catch(e){}
 done=key;
 var a={_lc_vid:vid};if(sid)a._lc_sid=sid;
-fetch('/cart/update.js',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({attributes:a})})
+fetch((S.routes&&S.routes.root||'/')+'cart/update.js',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({attributes:a})})
 .then(function(){try{W.sessionStorage.setItem('_lc_ca',key);}catch(e){}}).catch(function(){done='';});
 }
 function start(){run();setTimeout(run,3000);D.addEventListener('visitorConsentCollected',run);}

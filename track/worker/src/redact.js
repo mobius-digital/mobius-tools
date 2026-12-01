@@ -3,13 +3,15 @@
  *   1. Privacy deletions. The profit worker answers Shopify's customers/redact and shop/redact webhooks and leaves one
  *      row per request in lc_redact_queue (shared D1). Here:
  *        customer  the visitor ids linked to that customer (lc_id_link customer_id, and events that carry one of
- *                  their order ids) lose every event, session and id link. Raw R2 files are not rewritten: the bucket's
- *                  lifecycle rule removes every raw file after 30 days (set when the bucket is made).
+ *                  their order ids) lose every event, session and id link. Raw R2 files are not rewritten: every raw
+ *                  file is deleted after 30 days by expireRaw below (the bucket's lifecycle rule is a second lock).
  *        shop      every row of the shop in all three tables and every raw R2 file under raw/<shop>/. A big shop can
  *                  take more than one run; the request is marked done only when nothing is left.
  *      Every delete names the shop, so another store's rows are never touched.
  *   2. Status: last_event_at and events_24h per shop into p_lc_shop, so profit can show it without reading PX.
- *   3. Once a day (the 08:00 UTC run): page_viewed rows older than 90 days go (the raw file has them while it lasts).
+ *   3. Once a day (the 08:00 UTC run): page_viewed rows older than 90 days go, and raw R2 days older than 30 days go
+ *      (expireRaw: this is what keeps the 30-day promise in the privacy policy and the DPA even if the lifecycle rule
+ *      was never set). PR 3 to 5 can therefore replay at most 30 days of raw events.
  */
 import { ensureTrack } from './store.js';
 
@@ -39,9 +41,10 @@ export async function redactCustomer(env, row) {
   const shop = row.shop, cid = /^\d{1,20}$/.test(String(row.customer_id || '')) ? String(row.customer_id) : null;
   const orders = parseIds(row.order_ids);
   const vids = new Set();
+  /* Every event that carries a customer id also writes an lc_id_link row (store.js), so the link table alone finds
+     them; lc_event has no customer index and is not scanned. */
   if (cid) {
     for (const r of (await env.PX.prepare(`SELECT DISTINCT vid FROM lc_id_link WHERE shop = ?1 AND key_type = 'customer_id' AND key_value = ?2`).bind(shop, cid).all()).results) vids.add(r.vid);
-    for (const r of (await env.PX.prepare(`SELECT DISTINCT vid FROM lc_event WHERE shop = ?1 AND customer_id = ?2`).bind(shop, cid).all()).results) vids.add(r.vid);
   }
   await inChunks(orders, async part => {
     for (const r of (await env.PX.prepare(`SELECT DISTINCT vid FROM lc_event WHERE shop = ?1 AND order_id IN (${ph(part.length)})`).bind(shop, ...part).all()).results) vids.add(r.vid);
@@ -69,13 +72,45 @@ export async function drainRedactions(env, limit = 20) {
   const { results } = await env.DB.prepare(`SELECT id, shop, kind, customer_id, order_ids FROM lc_redact_queue WHERE done_at IS NULL ORDER BY id LIMIT ?1`).bind(limit).all();
   const out = [];
   for (const row of results) {
-    let done = true;
-    if (row.kind === 'shop') done = (await redactShop(env, row)).done;
-    else if (row.kind === 'customer') await redactCustomer(env, row);
-    if (done) await env.DB.prepare(`UPDATE lc_redact_queue SET done_at = datetime('now') WHERE id = ?1`).bind(row.id).run();
-    out.push({ id: row.id, kind: row.kind, done });
+    /* One request that throws must not block the ones behind it: log it, leave it open, go on. */
+    try {
+      let done = true;
+      if (row.kind === 'shop') done = (await redactShop(env, row)).done;
+      else if (row.kind === 'customer') await redactCustomer(env, row);
+      if (done) await env.DB.prepare(`UPDATE lc_redact_queue SET done_at = datetime('now') WHERE id = ?1`).bind(row.id).run();
+      out.push({ id: row.id, kind: row.kind, done });
+    } catch (e) {
+      console.error('redact request failed', row.id, e?.message || e);
+      out.push({ id: row.id, kind: row.kind, done: false, error: true });
+    }
   }
   return out;
+}
+
+/** Delete every raw R2 day folder (raw/<shop>/<YYYY-MM-DD>/) older than `days`. At most `maxPages` deletes of up to
+ *  1,000 files per run; the rest goes on the next day. */
+export async function expireRaw(env, now = new Date(), { days = 30, maxPages = 20 } = {}) {
+  if (!env.RAW) return { days: 0, files: 0 };
+  const cutoff = new Date(now.getTime() - days * 864e5).toISOString().slice(0, 10);
+  let pages = 0, files = 0, folders = 0;
+  const shops = (await env.RAW.list({ prefix: 'raw/', delimiter: '/' })).delimitedPrefixes || [];
+  for (const shopPrefix of shops) {
+    const dayPrefixes = (await env.RAW.list({ prefix: shopPrefix, delimiter: '/' })).delimitedPrefixes || [];
+    for (const dp of dayPrefixes) {
+      const day = dp.slice(shopPrefix.length, -1);
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || day >= cutoff) continue;
+      folders++;
+      for (;;) {
+        if (pages >= maxPages) return { days: folders, files, more: true };
+        const l = await env.RAW.list({ prefix: dp, limit: 1000 });
+        const keys = l.objects.map(o => o.key);
+        if (keys.length) { await env.RAW.delete(keys); files += keys.length; }
+        pages++;
+        if (!l.truncated) break;
+      }
+    }
+  }
+  return { days: folders, files };
 }
 
 /** last_event_at and events_24h for every shop with a pixel row. */
@@ -90,13 +125,17 @@ export async function writeStatus(env) {
   return shops.length;
 }
 
-/** page_viewed rows older than 90 days, a slice at a time so one run stays small. */
+/** page_viewed rows older than 90 days, shop by shop on the (shop, received_at) index, a slice at a time so one run
+ *  stays small. Shops come from the events themselves (a shop whose pixel row is gone still gets purged). */
 export async function purgeOld(env, rounds = 10) {
   let n = 0;
-  for (let i = 0; i < rounds; i++) {
-    const r = await env.PX.prepare(`DELETE FROM lc_event WHERE rowid IN (SELECT rowid FROM lc_event WHERE name = 'page_viewed' AND received_at < datetime('now', '-90 days') LIMIT 5000)`).run();
-    const c = r.meta?.changes || 0; n += c;
-    if (c < 5000) break;
+  const { results: shops } = await env.PX.prepare(`SELECT DISTINCT shop FROM lc_session`).all();
+  for (const { shop } of shops) {
+    for (let i = 0; i < rounds; i++) {
+      const r = await env.PX.prepare(`DELETE FROM lc_event WHERE rowid IN (SELECT rowid FROM lc_event WHERE shop = ?1 AND received_at < datetime('now', '-90 days') AND name = 'page_viewed' LIMIT 5000)`).bind(shop).run();
+      const c = r.meta?.changes || 0; n += c;
+      if (c < 5000) break;
+    }
   }
   return n;
 }
@@ -108,6 +147,7 @@ export async function cronTick(env, now = new Date()) {
   try { out.status = await writeStatus(env); } catch (e) { console.error('status', e?.message || e); }
   if (now.getUTCHours() === 8 && now.getUTCMinutes() < 15) {
     try { out.purged = await purgeOld(env); } catch (e) { console.error('purge', e?.message || e); }
+    try { out.raw = await expireRaw(env, now); } catch (e) { console.error('raw expiry', e?.message || e); }
   }
   return out;
 }

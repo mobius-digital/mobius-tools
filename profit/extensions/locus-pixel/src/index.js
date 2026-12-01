@@ -14,8 +14,8 @@
  */
 import { register } from '@shopify/web-pixels-extension';
 import {
-  EVENTS, VID_COOKIE, SID_COOKIE, FT_COOKIE, consentFrom, trimUrl, tagsKey, nextSession, buildPayload, newId, cookieString,
-  readCookie, emailFor, emailHash,
+  EVENTS, VID_COOKIE, SID_COOKIE, SS_COOKIE, FT_COOKIE, consentFrom, trimUrl, tagsKey, nextSession, buildPayload, newId, cookieString,
+  parseState, pickSession, emailFor, emailHash,
 } from './core.js';
 
 register(({ analytics, browser, init, settings, customerPrivacy }) => {
@@ -29,31 +29,40 @@ register(({ analytics, browser, init, settings, customerPrivacy }) => {
   const rand = typeof crypto !== 'undefined' && crypto.getRandomValues ? b => crypto.getRandomValues(b) : null;
   const subtle = typeof crypto !== 'undefined' ? crypto.subtle : null;
 
+  /* Every browser call is a Promise that can reject (storage blocked, cookies off): each one is caught here, so a
+     refusal reads as "nothing stored" and never rejects the caller. cookie.get(name) returns that cookie's value. */
   const cookie = async name => {
-    try { const v = await browser.cookie.get(name); return v && v.includes('=') ? readCookie(v, name) : (v || null); } catch { return null; }
+    try { const v = await browser.cookie.get(name); if (!v) return null; try { return decodeURIComponent(v); } catch { return v; } } catch { return null; }
   };
-  const store = (area, op, k, v) => { try { return op === 'get' ? browser[area].getItem(k) : browser[area].setItem(k, v); } catch { return null; } };
+  const setCookie = async (name, value, days) => { try { await browser.cookie.set(cookieString(name, value, days)); } catch { /* refused */ } };
+  const store = async (area, op, k, v) => {
+    try { return op === 'get' ? await browser[area].getItem(k) : await browser[area].setItem(k, v); } catch { return null; }
+  };
 
-  /* The visitor id: the embed's first-party cookie, else localStorage, else a new one. Refreshed for a year. */
+  /* The visitor id: the embed's first-party cookie, else localStorage, else a new one. Refreshed for a year. A failure
+     clears the cache, so the next event tries again instead of every event on the page being dropped. */
   let vidP = null;
   const visitor = () => (vidP ||= (async () => {
     const vid = (await cookie(VID_COOKIE)) || (await store('localStorage', 'get', VID_COOKIE)) || newId(rand);
-    await browser.cookie.set(cookieString(VID_COOKIE, vid, 365)).catch(() => {});
+    await setCookie(VID_COOKIE, vid, 365);
     await store('localStorage', 'set', VID_COOKIE, vid);
     return vid;
-  })());
+  })().catch(() => { vidP = null; return newId(rand); }));
 
-  /* One event at a time, so two quick events cannot both start a session. */
-  let chain = Promise.resolve();
+  /* The session, one event at a time (two quick events cannot both start one). State is read from the tab's
+     sessionStorage AND the _lc_ss cookie (whichever was used last), and written to both, so a product opened in a new
+     tab keeps its session. If both refuse, `mem` keeps one session for the life of this page. */
+  let chain = Promise.resolve(), mem = null;
   const session = tags => (chain = chain.then(async () => {
-    let prev = null;
-    try { prev = JSON.parse((await store('sessionStorage', 'get', '_lc_s')) || 'null'); } catch { prev = null; }
-    const now = Date.now();
-    const s = nextSession(prev, now, tags, () => newId(rand));
-    await store('sessionStorage', 'set', '_lc_s', JSON.stringify({ sid: s.sid, last: s.last, tags: s.tags }));
-    if (s.fresh || !prev) await browser.cookie.set(cookieString(SID_COOKIE, s.sid, 1)).catch(() => {});
+    const prev = pickSession(pickSession(parseState(await store('sessionStorage', 'get', '_lc_s')), parseState(await cookie(SS_COOKIE))), mem);
+    const s = nextSession(prev, Date.now(), tags, () => newId(rand));
+    mem = { sid: s.sid, last: s.last, tags: s.tags };
+    const json = JSON.stringify(mem);
+    await store('sessionStorage', 'set', '_lc_s', json);
+    await setCookie(SS_COOKIE, json, 1);
+    await setCookie(SID_COOKIE, s.sid, 1);
     return s.sid;
-  }).catch(() => newId(rand)));
+  }).catch(() => (mem ? mem.sid : (mem = { sid: newId(rand), last: Date.now(), tags: '' }).sid)));
 
   const send = async event => {
     if (!consent.a) return;

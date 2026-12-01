@@ -72,7 +72,12 @@ export async function readPixel(F, shop, token) {
   try {
     const d = await gql(F, shop, token, `{ webPixel { id settings } }`);
     return d.webPixel?.id ? d.webPixel : null;
-  } catch (e) { if (e.status === 401) throw e; return null; }
+  } catch (e) {
+    /* A GraphQL error is Shopify's "No web pixel was found for this app": none. A failed request (network, 5xx, 401)
+       is thrown, so a blip is never read as "no pixel". */
+    if (e.gql) return null;
+    throw e;
+  }
 }
 
 /** The store's row in p_lc_shop, or null. */
@@ -81,14 +86,38 @@ export async function lcRow(env, shop) {
   return env.DB.prepare(`SELECT * FROM p_lc_shop WHERE shop = ?1`).bind(shop).first();
 }
 
-/** Status for the app page and the team: { on, pixel_id, scopes_ok, last_event_at, events_24h, embed_seen_at, email_match }. */
-export async function pixelStatus(env, shop, { scopes } = {}) {
-  const row = await lcRow(env, shop).catch(() => null);
+/** Seen in the last 24 hours? embed_seen_at is a 'YYYY-MM-DD HH:MM:SS' UTC string. The embed's cookie can outlive
+ *  the embed by weeks, so an old mark does not count as on. */
+export const embedOn = (seen, now = Date.now()) => !!seen && now - Date.parse(String(seen).replace(' ', 'T') + 'Z') < 864e5;
+
+/**
+ * Status for the app page and the team: { on, pixel_id, scopes_ok, last_event_at, events_24h, embed_seen_at, embed_on,
+ * email_match }. With { token, F } it also asks Shopify whether the pixel really exists (a reinstall, or a pixel
+ * removed outside the app); when it does not, the stored id is cleared and the answer is off.
+ */
+export async function pixelStatus(env, shop, { scopes, token, F = fetch } = {}) {
+  let row = await lcRow(env, shop).catch(() => null);
+  if (row?.enabled && row.pixel_id && token && pixelScopesOk(scopes)) {
+    let live = 'unknown';
+    try { live = (await readPixel(F, shop, token)) ? 'yes' : 'no'; } catch { /* Shopify did not answer: keep what is stored */ }
+    if (live === 'no') {
+      await env.DB.prepare(`UPDATE p_lc_shop SET pixel_id = NULL WHERE shop = ?1`).bind(shop).run().catch(() => {});
+      row = { ...row, pixel_id: null };
+    }
+  }
   return {
     on: !!(row && row.enabled && row.pixel_id), pixel_id: row?.pixel_id ?? null, scopes_ok: pixelScopesOk(scopes),
     last_event_at: row?.last_event_at ?? null, events_24h: row?.events_24h ?? null, embed_seen_at: row?.embed_seen_at ?? null,
-    email_match: !!row?.email_match,
+    embed_on: embedOn(row?.embed_seen_at), email_match: !!row?.email_match,
   };
+}
+
+/** app/uninstalled: Shopify removes the app's pixel with the app, so the row must say off (a reinstall inside the 48
+ *  hours before shop/redact would otherwise show "on" with no pixel). The key is kept for the next turn on. */
+export async function pixelUninstalled(env, shop) {
+  if (!shop) return;
+  await ensureLcShop(env);
+  await env.DB.prepare(`UPDATE p_lc_shop SET enabled = 0, pixel_id = NULL WHERE shop = ?1`).bind(shop).run();
 }
 
 /**
@@ -124,15 +153,18 @@ export async function pixelOn(env, shop, { token, scopes, actId, F = fetch, endp
 export async function pixelOff(env, shop, { token, F = fetch } = {}) {
   await ensureLcShop(env);
   await env.DB.prepare(`UPDATE p_lc_shop SET enabled = 0 WHERE shop = ?1`).bind(shop).run();
-  let deleted = false;
+  /* pixel_id is cleared only when Shopify confirmed the pixel is gone (deleted now, or there was none). After a blip
+     the id stays, so the next "on" updates that pixel instead of leaving it posting to a disabled key. */
+  let deleted = false, gone = false;
   if (token) {
-    const have = await readPixel(F, shop, token).catch(() => null);
-    if (have) {
+    const have = await readPixel(F, shop, token).catch(() => undefined);
+    if (have === null) gone = true;
+    else if (have) {
       const d = await gql(F, shop, token, `mutation($id: ID!) { webPixelDelete(id: $id) { deletedWebPixelId userErrors { code field message } } }`, { id: have.id }).catch(() => null);
-      deleted = !!d?.webPixelDelete?.deletedWebPixelId;
+      deleted = gone = !!d?.webPixelDelete?.deletedWebPixelId;
     }
   }
-  await env.DB.prepare(`UPDATE p_lc_shop SET pixel_id = NULL WHERE shop = ?1`).bind(shop).run();
+  if (gone) await env.DB.prepare(`UPDATE p_lc_shop SET pixel_id = NULL WHERE shop = ?1`).bind(shop).run();
   return { on: false, deleted };
 }
 

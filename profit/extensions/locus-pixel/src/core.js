@@ -30,6 +30,23 @@ export const SESSION_IDLE_MS = 30 * 60 * 1000;
 export const VID_COOKIE = '_lc_vid';
 export const SID_COOKIE = '_lc_sid';
 export const FT_COOKIE = '_lc_ft';
+/** The session state { sid, last, tags } as a cookie too, so a new tab, or a browser that refuses sessionStorage,
+ *  keeps the same session (the plan: sessionStorage plus cookie). _lc_sid stays the bare id the embed reads. */
+export const SS_COOKIE = '_lc_ss';
+
+/** A stored session state, or null for anything that is not one. */
+export function parseState(text) {
+  try {
+    const s = JSON.parse(text || 'null');
+    return s && typeof s.sid === 'string' && /^[\w-]{1,64}$/.test(s.sid) && Number.isFinite(+s.last) ? { sid: s.sid, last: +s.last, tags: String(s.tags || '') } : null;
+  } catch { return null; }
+}
+/** Of the tab's state and the cookie's, the one used last (a new tab has only the cookie). */
+export function pickSession(a, b) {
+  if (!a) return b || null;
+  if (!b) return a;
+  return b.last > a.last ? b : a;
+}
 
 /** The events the pixel subscribes to (names from shopify.dev/docs/api/web-pixels-api/standard-events). */
 export const EVENTS = ['page_viewed', 'product_viewed', 'collection_viewed', 'search_submitted', 'product_added_to_cart', 'cart_viewed',

@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict';
 import { consume } from './src/worker.js';
 import { _resetEnsure } from './src/store.js';
-import { cronTick, drainRedactions, purgeOld } from './src/redact.js';
+import { cronTick, drainRedactions, purgeOld, expireRaw } from './src/redact.js';
 import { makeEnv, batchOf } from './test-d1.mjs';
 
 let n = 0; const ok = async (name, fn) => { await fn(); n++; console.log('PASS ', name); };
@@ -72,5 +72,45 @@ await ok('the cron writes last_event_at and events_24h per shop, and purges old 
   const quiet = await cronTick(env, new Date('2026-12-01T09:05:00Z'));
   assert.equal(quiet.purged, undefined, 'the purge runs once a day');
 });
-console.log(`\n${n}/3 passed`);
-if (n !== 3) process.exit(1);
+await ok('review 3: raw day folders older than 30 days are deleted by the daily run itself, newer ones and other files stay', async () => {
+  const { env } = await seeded();
+  env.RAW.objects.clear();
+  const put = k => env.RAW.put(k, new Uint8Array([1]));
+  await put(`raw/${A}/2026-10-01/01/a.gz`); await put(`raw/${A}/2026-10-01/02/b.gz`); await put(`raw/${A}/2026-10-31/01/c.gz`);
+  await put(`raw/${A}/2026-11-01/01/d.gz`); await put(`raw/${B}/2026-09-15/23/e.gz`); await put(`raw/${B}/2026-11-30/23/f.gz`);
+  const r = await expireRaw(env, new Date('2026-12-01T08:05:00Z'));
+  assert.deepEqual([...env.RAW.objects.keys()].sort(), [`raw/${A}/2026-11-01/01/d.gz`, `raw/${B}/2026-11-30/23/f.gz`]);
+  assert.equal(r.days, 3); assert.equal(r.files, 4);
+  // the cron runs it in the daily 08:00 slot
+  await put(`raw/${A}/2026-10-02/01/g.gz`);
+  const out = await cronTick(env, new Date('2026-12-01T08:05:00Z'));
+  assert.equal(out.raw.files, 1); assert.ok(!env.RAW.objects.has(`raw/${A}/2026-10-02/01/g.gz`));
+  // a big backlog stops at the page cap and goes on next time
+  for (let i = 0; i < 2500; i++) await put(`raw/${A}/2026-10-03/01/${String(i).padStart(5, '0')}.gz`);
+  assert.equal((await expireRaw(env, new Date('2026-12-01T08:05:00Z'), { maxPages: 1 })).more, true);
+  await expireRaw(env, new Date('2026-12-01T08:05:00Z'));
+  assert.equal([...env.RAW.objects.keys()].filter(k => k.includes('2026-10-03')).length, 0);
+});
+await ok('review 12: a request that throws is logged and left open; the ones behind it still run', async () => {
+  const { env, px, shared } = await seeded();
+  shared.exec(`INSERT INTO lc_redact_queue (shop, kind) VALUES ('${B}', 'shop')`);
+  shared.exec(`INSERT INTO lc_redact_queue (shop, kind, customer_id) VALUES ('${A}', 'customer', '888')`);
+  const realList = env.RAW.list; env.RAW.list = async () => { throw new Error('R2 down'); };
+  const r = await drainRedactions(env);
+  env.RAW.list = realList;
+  assert.deepEqual(r.map(x => [x.kind, x.done]), [['shop', false], ['customer', true]]);
+  assert.equal(count(px, 'lc_session', `shop = '${A}' AND vid = 'bob'`), 0, 'bob (customer 888) deleted although the request before it failed');
+  assert.equal(shared.prepare(`SELECT done_at FROM lc_redact_queue WHERE kind = 'shop'`).get().done_at, null, 'the failed one stays open for the next run');
+});
+await ok('review 10/11: the purge runs per shop on the index; a customer is found through lc_id_link alone', async () => {
+  const { env, px } = await seeded();
+  const plan = px.prepare(`EXPLAIN QUERY PLAN SELECT rowid FROM lc_event WHERE shop = 'a' AND received_at < datetime('now', '-90 days') AND name = 'page_viewed' LIMIT 5000`).all().map(r => r.detail).join(' ');
+  assert.match(plan, /lc_event_received|lc_event_day/, 'an index is used: ' + plan);
+  const src = (await import('node:fs')).readFileSync(new URL('./src/redact.js', import.meta.url), 'utf8');
+  assert.doesNotMatch(src, /FROM lc_event WHERE shop = \?1 AND customer_id/, 'no customer scan of lc_event');
+  const { redactCustomer } = await import('./src/redact.js');
+  const out = await redactCustomer(env, { shop: A, customer_id: '777', order_ids: null });
+  assert.equal(out.vids, 1, 'jane found by her customer id link');
+});
+console.log(`\n${n}/6 passed`);
+if (n !== 6) process.exit(1);

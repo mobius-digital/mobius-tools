@@ -33,13 +33,16 @@ export function deviceOf(ua) {
   return 'desktop';
 }
 
-/* The ingest key -> shop row, kept a minute per isolate (misses too, so a stranger's key costs one read a minute). */
+/* The ingest key -> shop row, kept a minute per isolate (misses too, so a stranger's key costs one read a minute).
+   A FAILED read is not kept: one D1 blip must not drop a store's events for a minute. */
 const KEYS = new Map();
 export const _clearKeys = () => KEYS.clear();
 export async function shopForKey(env, key, now = Date.now()) {
   const hit = KEYS.get(key);
   if (hit && hit.until > now) return hit.row;
-  const row = await env.DB.prepare(`SELECT shop, act_id, enabled, tz, email_match FROM p_lc_shop WHERE ingest_key = ?1`).bind(key).first().catch(() => null);
+  let row;
+  try { row = await env.DB.prepare(`SELECT shop, act_id, enabled, tz, email_match FROM p_lc_shop WHERE ingest_key = ?1`).bind(key).first(); }
+  catch { return null; }
   if (KEYS.size > 1000) KEYS.clear();
   KEYS.set(key, { row: row || null, until: now + 60e3 });
   return row || null;
@@ -56,6 +59,15 @@ export async function rehash(env, shop, eh) {
 const str = (v, n) => (v == null || v === '' ? null : String(v).slice(0, n));
 const idStr = v => (/^\d{1,20}$/.test(String(v ?? '')) ? String(v) : null);
 const tokStr = v => (/^[A-Za-z0-9_-]{6,120}$/.test(String(v ?? '')) ? String(v) : null);
+/** A page path as stored: no query or fragment (the browser is not trusted to have cut them), and pages that carry
+ *  one-time tokens (account activate or reset, order status links) cut back to their first part. */
+export function cleanPath(v) {
+  const p = str(v, 300);
+  if (!p) return null;
+  const s = p.replace(/[?#].*$/, '') || '/';
+  if (/^\/account\/(activate|reset)\//.test(s) || /^\/\d+\/orders\//.test(s)) return '/' + s.split('/')[1];
+  return s;
+}
 
 /** Check and clean one payload into the queue message. null = drop. Only listed fields survive. */
 export function cleanPayload(p, shop, extra) {
@@ -72,7 +84,7 @@ export function cleanPayload(p, shop, extra) {
   const value = Number.isFinite(+d.value) && d.value !== null && d.value !== '' ? +d.value : null;
   return {
     shop: shop.shop, act_id: shop.act_id || null, tz: shop.tz || null, id, n: p.n, at_ms, vid, sid, cid: str(p.cid, 100),
-    path: str(p.u?.p, 300), q, r: str(p.r, 300) ? String(p.r).replace(/[?#].*$/, '').slice(0, 300) : null,
+    path: cleanPath(p.u?.p), q, r: str(p.r, 300) ? String(p.r).replace(/[?#].*$/, '').slice(0, 300) : null,
     c: { a: c.a ? 1 : 0, m: m ? 1 : 0, s: c.s ? 1 : 0 },
     d: { product_id: idStr(d.product_id), variant_id: idStr(d.variant_id), value, currency: str(d.currency, 3), cart_token: tokStr(d.cart_token),
       checkout_token: tokStr(d.checkout_token), order_id: idStr(d.order_id), customer_id: idStr(d.customer_id) },
@@ -80,11 +92,27 @@ export function cleanPayload(p, shop, extra) {
   };
 }
 
+/** The body, read only up to max bytes: past that the read stops and null comes back, with or without a
+ *  content-length header, so a long body is never read whole. */
+export async function readCapped(request, max = MAX_BODY) {
+  if (+request.headers.get('content-length') > max || !request.body) return null;
+  const reader = request.body.getReader();
+  const parts = []; let size = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    size += value.byteLength;
+    if (size > max) { await reader.cancel().catch(() => {}); return null; }
+    parts.push(value);
+  }
+  const out = new Uint8Array(size); let at = 0;
+  for (const v of parts) { out.set(v, at); at += v.byteLength; }
+  return out;
+}
+
 async function ingest(request, env) {
-  const len = +request.headers.get('content-length') || 0;
-  if (len > MAX_BODY) return none();
-  const buf = await request.arrayBuffer().catch(() => null);
-  if (!buf || buf.byteLength > MAX_BODY || !buf.byteLength) return none();
+  const buf = await readCapped(request).catch(() => null);
+  if (!buf || !buf.byteLength) return none();
   let p;
   try { p = JSON.parse(new TextDecoder().decode(buf)); } catch { return none(); }
   const ua = request.headers.get('user-agent') || '';
@@ -122,7 +150,11 @@ export async function consume(batch, env) {
     }
     await writeBatch(env, msgs);
     const seen = [...new Set(msgs.filter(m => m.e).map(m => m.shop))];
-    for (const shop of seen) await env.DB.prepare(`UPDATE p_lc_shop SET embed_seen_at = datetime('now') WHERE shop = ?1`).bind(shop).run().catch(() => {});
+    /* At most one write an hour per store (a busy store sends many batches a minute). */
+    for (const shop of seen) {
+      await env.DB.prepare(`UPDATE p_lc_shop SET embed_seen_at = datetime('now') WHERE shop = ?1 AND (embed_seen_at IS NULL OR embed_seen_at < datetime('now', '-1 hour'))`)
+        .bind(shop).run().catch(() => {});
+    }
     batch.ackAll?.();
   } catch (e) {
     console.error('track queue failed', e?.message || e);
