@@ -114,6 +114,29 @@ CREATE TABLE IF NOT EXISTS p_oauth_state (
   created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
 
+-- Shopify order webhooks (src/shoporders.js, 2026-12-01): one row per order, no name, email, phone or address.
+-- p_shopify also gains orders_dirty_day, backfill_cursor, backfill_done_at, backfill_error (added by the code).
+CREATE TABLE IF NOT EXISTS p_shop_orders (
+  shop TEXT NOT NULL, order_id TEXT NOT NULL, act_id TEXT,
+  created_at TEXT, processed_at TEXT, updated_at TEXT, updated_ms INTEGER, cancelled_at TEXT,
+  source_name TEXT, currency TEXT, total REAL, subtotal REAL, discounts REAL, shipping REAL, taxes REAL,
+  refunded REAL NOT NULL DEFAULT 0, financial_status TEXT, test INTEGER NOT NULL DEFAULT 0, customer_id TEXT,
+  landing_path TEXT, referring_site TEXT, utm_source TEXT, utm_medium TEXT, utm_campaign TEXT, utm_content TEXT,
+  utm_term TEXT, tw_adid TEXT, fbclid TEXT, gclid TEXT, ttclid TEXT,
+  received_at TEXT NOT NULL DEFAULT (datetime('now')),
+  PRIMARY KEY (shop, order_id));
+CREATE INDEX IF NOT EXISTS p_shop_orders_customer_idx ON p_shop_orders (shop, customer_id);
+CREATE INDEX IF NOT EXISTS p_shop_orders_act_idx ON p_shop_orders (act_id, created_at);
+CREATE TABLE IF NOT EXISTS p_shop_order_refunds (
+  shop TEXT NOT NULL, refund_id TEXT NOT NULL, order_id TEXT NOT NULL, created_at TEXT, amount REAL NOT NULL DEFAULT 0,
+  PRIMARY KEY (shop, refund_id));
+CREATE INDEX IF NOT EXISTS p_shop_order_refunds_order_idx ON p_shop_order_refunds (shop, order_id);
+CREATE TABLE IF NOT EXISTS p_shop_data_requests (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, shop TEXT NOT NULL, customer_id TEXT, request_id TEXT,
+  requested_at TEXT NOT NULL DEFAULT (datetime('now')), export_json TEXT, status TEXT NOT NULL DEFAULT 'ready',
+  sent_at TEXT);
+CREATE INDEX IF NOT EXISTS p_shop_data_requests_shop_idx ON p_shop_data_requests (shop, status);
+
 -- A brand's store address, typed by the team (POST /api/connections/address). For brands with no Triple Whale shop
 -- to read it from: gives the brand an install link and lets the install match itself to the brand.
 CREATE TABLE IF NOT EXISTS p_shop_address (

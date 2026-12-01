@@ -23,13 +23,13 @@ await ok('a client gets the same brand menu, and no agency group', () => {
 });
 await ok('the team and owner add the agency group; Money is the owner only', () => {
   const team = ids('brand', 'team', { brand: ck() }).find(g => g.group === 'Agency');
-  assert.deepEqual(team.lines, ['all-brands', 'meetings', 'team', 'clients', 'approvals']);
+  assert.deepEqual(team.lines, ['all-brands', 'meetings', 'team', 'clients', 'approvals', 'notes']);
   const owner = ids('brand', 'owner', { brand: ck() }).find(g => g.group === 'Agency');
-  assert.deepEqual(owner.lines, ['all-brands', 'meetings', 'team', 'money', 'clients', 'approvals']);
-  assert.ok(menuFor('brand', 'owner').flatMap(g => g.lines).filter(l => l.view === 'agency').length === 6);
+  assert.deepEqual(owner.lines, ['all-brands', 'meetings', 'team', 'money', 'clients', 'approvals', 'notes']);
+  assert.ok(menuFor('brand', 'owner').flatMap(g => g.lines).filter(l => l.view === 'agency').length === 7);
 });
 await ok('the agency view lists the agency lines; a client never gets it', () => {
-  assert.deepEqual(ids('agency', 'team')[0].lines, ['all-brands', 'meetings', 'team', 'clients', 'approvals']);
+  assert.deepEqual(ids('agency', 'team')[0].lines, ['all-brands', 'meetings', 'team', 'clients', 'approvals', 'notes']);
   assert.deepEqual(ids('agency', 'client')[0].lines, AREAS);
 });
 await ok('the preview pages are the owner only', () => {
@@ -74,6 +74,7 @@ await ok('lines that open by address: My day, the bell, Profile, Settings, Sale 
   for (const id of ['my-day', 'notifications', 'profile', 'settings', 'sale-day']) { assert.ok(HIDDEN_IDS.includes(id), id); assert.ok(canOpen(lineOf(id), 'client'), id); }
   assert.ok(!canOpen(lineOf('money'), 'team'));
   assert.ok(!canOpen(lineOf('approvals'), 'client'));
+  assert.ok(!canOpen(lineOf('notes'), 'client'), 'Agency > Notes is the team inbox, never a client');
 });
 await ok('the engine word never shows on screen', () => {
   const all = ['owner', 'team', 'client'].flatMap(r => ['brand', 'agency'].flatMap(v => menuFor(v, r, { brand: nl() })))
