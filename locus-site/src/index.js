@@ -54,8 +54,11 @@ export default {
     const path = url.pathname;
 
     // 2. The root is the app. The hash (#/route) is kept by the browser across the redirect.
+    // Old root links that name a screen (?open=, ?season=, ?reports=, ...) were made for the old app at /profit/,
+    // which reads them; v6 does not, so they keep going there.
     if (path === '/' || path === '/index.html') {
-      return new Response(null, { status: 302, headers: { Location: V6 + url.search, 'Cache-Control': REVALIDATE } });
+      const to = url.search ? '/profit/' : V6;
+      return new Response(null, { status: 302, headers: { Location: to + url.search, 'Cache-Control': REVALIDATE } });
     }
 
     // 3. Versioned files.
