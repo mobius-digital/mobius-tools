@@ -7,7 +7,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { useFixtures, ok, done, NL } from './_fixtures.mjs';
 import { steps, stepAt, textOp, rowOp, removeOp, brandPath, topPath, boxKey, applyLocal, mergeRemote, finishPreview, clientBand, cleanLine, clientLines,
-  dueBy, taskCounts, boardColumns, queueAdd, newRid, BRAND_TEXT, BRAND_LIST, TOP_TEXT, TOP_LIST } from '../pages/meetings/model.js';
+  dueBy, taskCounts, boardColumns, queueAdd, afterSend, newRid, BRAND_TEXT, BRAND_LIST, TOP_TEXT, TOP_LIST } from '../pages/meetings/model.js';
 import { openCall, pollCall, reportFor, tasksFor, boardFor, scopeLabel } from '../pages/meetings/reads.js';
 import { sampleWrite, SAMPLE_BRANDS } from '../pages/meetings/sample.js';
 import { write, setWriter, WRITES } from '../write.js';
@@ -90,6 +90,40 @@ await ok('two people at once: person 1 types a task on X, person 2 types Tell th
     assert.equal(t.state.brands.brand_y.jobs[0].text, 'Jordan feed check on Y');
   }
   setWriter(null);
+});
+await ok('a slow save and new typing meanwhile: every op typed during the flight is kept and sent next (M1)', async () => {
+  const server = { state: {} };
+  let release;
+  setWriter((name, body) => new Promise(res => { release = () => { server.state = applyLocal(server.state, body.ops); res({ ok: true, rev: 1, state: JSON.parse(JSON.stringify(server.state)) }); }; }));
+  const C = { pending: [] };
+  const box = brandPath('brand_x', 'client'), jobs = brandPath('brand_x', 'jobs');
+  C.pending = queueAdd(C.pending, [textOp(box, 'v1')]);
+  /* the save goes out with v1 and hangs */
+  const sent = C.pending.slice();
+  const flight = write('calls.state', { id: 'c', ops: sent });
+  /* meanwhile: Enter on a task, then the text box debounce fires again with more words */
+  C.pending = queueAdd(C.pending, [rowOp(jobs, { rid: 't1', text: 'New task typed during the save' })]);
+  C.pending = queueAdd(C.pending, [textOp(box, 'v1 and more')]);
+  release(); await flight;
+  C.pending = afterSend(C.pending, sent);
+  assert.deepEqual(C.pending.map(o => (o.upsert ? 'row ' + o.upsert.text : 'set ' + o.set)), ['row New task typed during the save', 'set v1 and more']);
+  /* the next save sends them and the server ends with every word */
+  const next = C.pending.slice();
+  const f2 = write('calls.state', { id: 'c', ops: next }); release(); await f2;
+  C.pending = afterSend(C.pending, next);
+  assert.deepEqual(C.pending, []);
+  assert.equal(server.state.brands.brand_x.client, 'v1 and more');
+  assert.equal(server.state.brands.brand_x.jobs[0].text, 'New task typed during the save');
+  /* text only: v1 in the air, v2 replaces it in the queue; v2 is still sent after */
+  let q = queueAdd([], [textOp(box, 'v1')]); const s1 = q.slice();
+  q = queueAdd(q, [textOp(box, 'v2')]);
+  assert.deepEqual(afterSend(q, s1).map(o => o.set), ['v2']);
+  setWriter(null);
+});
+await ok('the page removes sent ops by identity, never by count', () => {
+  const m = src('meeting.js');
+  assert.ok(!m.includes('C.pending.slice(ops.length)'), 'no removal by count');
+  assert.ok(m.includes('afterSend(C.pending, ops)'), 'removal by identity');
 });
 await ok('a newer set on the same box replaces the older one in the queue; list ops keep their order', () => {
   let q = queueAdd([], [textOp(topPath('theme'), 'a'), rowOp(topPath('agency'), { rid: 'g1', text: 'x' })]);

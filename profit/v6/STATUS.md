@@ -28,6 +28,13 @@ Agency menu line **Meetings** (team and owner), two tabs: Team meeting (`meeting
 - Not built (plan "after"): Past tab, clock, Coming up, phone pass, typing hint. The Scoreboard is a plain table, not
   the kit `dataTable` (its cells hold a goal and a state chip).
 - Live checks after merge: not run yet (needs the deploy). See the PR for the list.
+- Review fixes (same day): sent ops leave the queue by identity, so typing during a slow save is never dropped; an
+  older poll answer is ignored; a refused batch is retried one op at a time and typing refused because the call was
+  finished is kept in this tab and goes in on Reopen; Try again and a brand switch stop the old controller; the
+  client call shows no task counts or names. Worker: a v6 Finish skips the task place hook (no calendar block, no
+  model), the old screen's whole-state save and Finish are refused on a call typed in v6 (409), Finish claims the
+  row first (two presses make each line once), deleted Tell the client lines come off the draft after a Reopen, and
+  the rev ALTER only swallows "duplicate column".
 
 ## 2026-12-01: The write door (S0)
 

@@ -207,3 +207,9 @@ export function queueAdd(queue, ops) {
   }
   return q;
 }
+/** The queue after a save lands: the ops that were sent come off by identity, so typing queued while the save was in
+    the air (including a newer set on the same box) stays queued. Pure. */
+export function afterSend(queue, sent) {
+  const out = new Set(sent || []);
+  return (queue || []).filter(op => !out.has(op));
+}

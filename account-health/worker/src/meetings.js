@@ -434,8 +434,10 @@ export async function confirm(env, d, body, who) {
       items: (raw.items || []).filter(i => i && i.on !== false).map(i => ({ text: clean(i.text, 300), detail: clean(i.detail, 2000), owner: clean(i.owner, 40), due: /^\d{4}-\d{2}-\d{2}$/.test(i.due || '') ? i.due : '', kind: KINDS.includes(i.kind) ? i.kind : 'team', area: AREAS.includes(i.area) ? i.area : '' })).filter(i => i.text),
       this_week: (raw.this_week || []).map(x => clean(x, 300)).filter(Boolean).slice(0, 6),
       need_from_client: (raw.need_from_client || []).map(x => clean(x, 300)).filter(Boolean).slice(0, 6),
+      /* v6: every Tell the client line was deleted after a Reopen, so the draft's This week is emptied too */
+      clear_this_week: raw.clear_this_week === true,
     };
-    if (!b.decisions.length && !b.items.length && !b.this_week.length && !b.need_from_client.length) continue;
+    if (!b.decisions.length && !b.items.length && !b.this_week.length && !b.need_from_client.length && !b.clear_this_week) continue;
     notes.brands.push(b);
     const r = { brand_id: act, name: act ? nameOf(act) : 'Agency', tasks: [], briefs: [], asks: [], report: null, slack: false };
     /* 1. Team items -> Locus action items (p_action). Nothing goes to Asana. A task already made from this call (Pull
@@ -443,7 +445,7 @@ export async function confirm(env, d, body, who) {
     for (const it of b.items.filter(i => i.kind === 'team')) {
       const had = made.find(k => sameText(k.text, it.text));
       if (had) { r.tasks.push({ ...it, id: had.id, already: true }); continue; }
-      try { const row = await addAction(env, { act, text: it.text, detail: it.detail, owner: it.owner, due: it.due, kind: 'team', area: it.area, source: 'meeting', source_id: m.id, created_by: who }); r.tasks.push({ ...it, id: row.id, url: row.url, assigned: !!row.owner }); }
+      try { const row = await addAction(env, { act, text: it.text, detail: it.detail, owner: it.owner, due: it.due, kind: 'team', area: it.area, source: 'meeting', source_id: m.id, created_by: who, noPlace: quiet }); r.tasks.push({ ...it, id: row.id, url: row.url, assigned: !!row.owner }); }
       catch (e) { r.tasks.push({ ...it, error: e.message }); result.warnings.push(`${r.name}: "${it.text}" was not added (${e.message}).`); }
     }
     /* 1b. Briefs -> a numbered task in the brand's Asana Creative Brief section (the team's template) and its card on
@@ -453,12 +455,12 @@ export async function confirm(env, d, body, who) {
       let made = null, why = act ? '' : 'no brand';
       if (act) { try { made = await makeBrief(env, d, act, it, m, who); } catch (e) { why = e.message; } }
       if (made) { r.briefs.push({ ...it, id: made.id, num: made.num, url: `${LOCUS}?open=production&act=${encodeURIComponent(act)}`, asana_url: made.url }); continue; }
-      try { const row = await addAction(env, { act, text: `Write a brief: ${it.text}`, detail: it.detail, owner: it.owner, due: it.due, kind: 'team', area: 'ads', source: 'meeting', source_id: m.id, created_by: who });
+      try { const row = await addAction(env, { act, text: `Write a brief: ${it.text}`, detail: it.detail, owner: it.owner, due: it.due, kind: 'team', area: 'ads', source: 'meeting', source_id: m.id, created_by: who, noPlace: quiet });
         r.tasks.push({ ...it, kind: 'team', id: row.id, url: row.url, assigned: !!row.owner }); result.warnings.push(`${r.name}: the brief "${it.text}" was not made in Asana (${why}). It is a task to write it.`); }
       catch (e) { r.briefs.push({ ...it, error: e.message }); }
     }
     /* 2. What the client hears -> the open weekly draft. */
-    if (act && (b.this_week.length || b.need_from_client.length)) {
+    if (act && (b.this_week.length || b.need_from_client.length || b.clear_this_week)) {
       const rep = await openWeekly(env, act);
       if (rep) {
         const data = safe(rep.data_json, {}) || {};

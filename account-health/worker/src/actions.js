@@ -135,6 +135,9 @@ export async function addAction(env, it) {
   await env.DB.prepare(`INSERT INTO p_action (id, act_id, text, owner, owner_email, due, kind, status, source, source_id, created_at, created_by, asana_gid, asana_url, area, detail) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, 'open', ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15)`)
     .bind(row.id, row.act_id, row.text, row.owner, row.owner_email, row.due, row.kind, row.source, row.source_id, row.created_at, row.created_by, row.asana_gid, row.asana_url, row.area, row.detail).run();
   const out = { ...row, status: 'open', url: itemUrl(row) };
+  /* noPlace (2026-12-01, the v6 Meetings Finish): no place hook (Cole's calendar block: a model call and a Google
+     Calendar write); the daily block roll places the task later */
+  if (it.noPlace === true) return out;
   return { ...out, ...(await runPlaced(env, out)) };
 }
 

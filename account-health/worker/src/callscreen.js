@@ -89,7 +89,9 @@ export async function ensureCalls(env) {
   await ensureWork(env);
   await env.DB.prepare(`ALTER TABLE p_br_batch ADD COLUMN kickoff_at TEXT`).run().catch(() => {});
   /* v6 Meetings: every save bumps rev, so a box saved by one person never overwrites another person's box. */
-  await env.DB.prepare(`ALTER TABLE p_call ADD COLUMN rev INTEGER DEFAULT 0`).run().catch(() => {});
+  /* only "already there" is swallowed: any other failure throws, so the next request tries again instead of every
+     save failing on a missing column for the life of the isolate */
+  await env.DB.prepare(`ALTER TABLE p_call ADD COLUMN rev INTEGER DEFAULT 0`).run().catch(e => { if (!/duplicate column/i.test(String((e && e.message) || e))) throw e; });
   ensured = true;
 }
 
@@ -222,7 +224,7 @@ export function applyOps(state, ops, brandIds) {
     const list = Array.isArray(holder[key]) ? holder[key] : [];
     if (op.upsert && typeof op.upsert === 'object') {
       if (!RID.test(String(op.upsert.rid || ''))) throw err(400, 'A row needs its id.');
-      const i = list.findIndex(x => x.rid === op.upsert.rid);
+      const i = list.findIndex(x => x.rid === String(op.upsert.rid));
       if (i >= 0) list[i] = rowOf(list[i], op.upsert);
       else { if (list.length >= MAX_ROWS) throw err(400, 'This list is full.'); list.push(rowOf(null, op.upsert)); }
     } else if ('remove' in op) {
@@ -231,8 +233,12 @@ export function applyOps(state, ops, brandIds) {
     } else throw err(400, 'A list takes upsert or remove.');
     holder[key] = list;
   }
+  /* the call is run from the v6 page now: the old screen's whole-state save and its Finish are refused on it */
+  s.v6 = true;
   return s;
 }
+/** The old screen's statuses a v6 save or Finish must stop on: finished, or being finished right now. */
+const closed = st => st === 'finished' || st === 'finishing';
 /** Save ops by compare and swap on rev: load, apply, write only if nobody saved in between; else reload and try
  *  again (5 tries, then 409). -> { ok, rev, state, at } */
 export async function saveOps(env, d, id, ops, who) {
@@ -241,12 +247,13 @@ export async function saveOps(env, d, id, ops, who) {
   for (let i = 0; i < 5; i++) {
     const c = await loadCall(env, id);
     if (!c) throw err(404, 'No such call.');
-    if (c.status === 'finished') throw err(400, 'This call is finished.');
+    if (!['monday', 'client'].includes(c.kind)) throw err(400, 'That call is not saved this way.');
+    if (closed(c.status)) throw err(400, 'This call is finished.');
     const next = applyOps(c.state || {}, ops, ids);
     const str = JSON.stringify(next);
     if (str.length > 400000) throw err(400, 'The call notes are too long to save.');
     const old = +c.rev || 0, at = now();
-    const r = await env.DB.prepare(`UPDATE p_call SET state_json = ?2, updated_by = ?3, updated_at = ?4, rev = ?5 + 1 WHERE id = ?1 AND COALESCE(rev, 0) = ?5 AND status != 'finished'`)
+    const r = await env.DB.prepare(`UPDATE p_call SET state_json = ?2, updated_by = ?3, updated_at = ?4, rev = ?5 + 1 WHERE id = ?1 AND COALESCE(rev, 0) = ?5 AND status = 'live'`)
       .bind(id, str, who, at, old).run();
     if (r && r.meta && r.meta.changes > 0) return { ok: true, rev: old + 1, state: next, at };
   }
@@ -425,7 +432,8 @@ async function mondayData(env, d, who) {
       asks: (asks.items || []).filter(x => x.act_id === b.act_id && x.kind === 'ask' && x.status === 'open').map(x => ({ id: x.id, title: x.title, body: x.body, created_at: x.created_at })),
     };
   }));
-  if (changed) await saveState(env, call.id, state, who);
+  /* a call run from the v6 page is never saved whole from here: the seeding would write back a copy read seconds ago */
+  if (changed && !state.v6) await saveState(env, call.id, state, who);
   return { kind: 'monday', today, monday: ms.monday, theme: ms.theme, agency_open: ms.agency_open, brands, call: { ...call, state }, team: ROSTER.map(r => r.name) };
 }
 
@@ -645,6 +653,19 @@ export async function finishCall(env, d, body, who) {
     await env.DB.prepare(`UPDATE p_call SET status = 'finished', finished_by = ?2, finished_at = ?3, result_json = ?4 WHERE id = ?1`).bind(c.id, who, now(), JSON.stringify(result)).run();
     return { ok: true, kind: 'creator', result };
   }
+  /* a call typed in the v6 page is finished there (quiet): the old screen's Finish would post and call the model */
+  if (c.state && c.state.v6 && body.v6 !== true) throw err(409, 'This call is running in the new Meetings page. Finish it there.');
+  /* claim the row first, so two Finish presses at once never make every task and ask twice */
+  const claim = await env.DB.prepare(`UPDATE p_call SET status = 'finishing' WHERE id = ?1 AND status = 'live'`).bind(c.id).run();
+  if (!(claim && claim.meta && claim.meta.changes > 0)) throw err(409, 'Someone else is finishing this call.');
+  try { return await finishTyped(env, d, body, who, c); }
+  catch (e) {
+    await env.DB.prepare(`UPDATE p_call SET status = 'live' WHERE id = ?1 AND status = 'finishing'`).bind(c.id).run().catch(() => {});
+    throw e;
+  }
+}
+/* Monday and client calls, once the row is claimed: everything typed, where it lives. */
+async function finishTyped(env, d, body, who, c) {
   const brands = await d.listBrands(env);
   const nameOf = id => brands.find(b => b.act_id === id)?.name || id;
   const st = c.state || {};
@@ -663,6 +684,9 @@ export async function finishCall(env, d, body, who) {
       if (v6) {
         const r = { brand_id: act, name: nameOf(act), read: '', client: typedLines(s.client), batches: [], plan: [], extra: [], jobs: (s.jobs || []).filter(x => x && clean(x.text, 300) && x.on !== false), asks: (s.asks || []).filter(x => x && clean(x.text, 300) && x.on !== false) };
         if (r.client.length || r.jobs.length || r.asks.length) rows.push(r);
+        /* after a Reopen, a brand whose Tell the client lines were all deleted still goes through, so the draft's
+           This week is emptied (the before and after check below drops it when it never had any) */
+        else if (c.result && typeof s.client === 'string') rows.push({ ...r, clear: true });
         continue;
       }
       const v2 = st.layout === 2;
@@ -671,7 +695,7 @@ export async function finishCall(env, d, body, who) {
       if (r.read || r.client.length || r.batches.length || r.extra.length || r.jobs.length || r.asks.length) rows.push(r);
     }
     const lines = v6 ? {} : await clientLines(env, d, rows.map(r => r.plan.length ? { ...r, batches: r.plan } : r));
-    for (const r of rows) notes.brands.push({ brand_id: r.brand_id, decisions: v6 ? [] : [...(r.read ? [r.read] : []), ...r.extra], items: [...r.jobs.map(x => item('team', x)), ...r.batches.map(x => item('brief', x)), ...r.asks.map(x => item('client_owes', x))], this_week: r.client.length ? r.client : (lines[r.brand_id] || []), need_from_client: r.asks.map(x => clean(x.text, 300)) });
+    for (const r of rows) notes.brands.push({ brand_id: r.brand_id, decisions: v6 ? [] : [...(r.read ? [r.read] : []), ...r.extra], items: [...r.jobs.map(x => item('team', x)), ...r.batches.map(x => item('brief', x)), ...r.asks.map(x => item('client_owes', x))], this_week: r.client.length ? r.client : (lines[r.brand_id] || []), need_from_client: r.asks.map(x => clean(x.text, 300)), ...(r.clear ? { clear_this_week: true } : {}) });
     const theme = clean(st.theme, 600);
     const agencyJobs = (st.agency || []).filter(x => x && clean(x.text, 300) && (!v6 || x.on !== false));
     if (v6 ? agencyJobs.length : theme || agencyJobs.length) notes.brands.unshift({ brand_id: '', decisions: theme && !v6 ? [theme] : [], items: agencyJobs.map(x => item('team', x)), this_week: [], need_from_client: [] });
@@ -695,7 +719,12 @@ export async function finishCall(env, d, body, who) {
     const made = madeKeys(prev);
     const before = safe((await env.DB.prepare(`SELECT notes_json FROM p_meeting WHERE id = ?1`).bind(mid).first().catch(() => null))?.notes_json, null);
     const sameNotes = b => { const o = (before?.brands || []).find(x => (x.brand_id || '') === (b.brand_id || '')); return !!o && JSON.stringify([o.decisions || [], o.this_week || [], o.need_from_client || []]) === JSON.stringify([b.decisions || [], b.this_week || [], b.need_from_client || []]); };
-    notes.brands = notes.brands.map(b => ({ ...b, items: b.items.filter(i => !made.has(itemKey(b.brand_id, i.text))) })).filter(b => b.items.length || !sameNotes(b));
+    /* v6: a brand whose This week lines (and asks) were all deleted since the first Finish empties the draft's This
+       week; a clear only runs where the first Finish put lines there */
+    const hadLines = b => !!((before?.brands || []).find(x => (x.brand_id || '') === (b.brand_id || '')) || {}).this_week?.length;
+    notes.brands = notes.brands.map(b => ({ ...b, items: b.items.filter(i => !made.has(itemKey(b.brand_id, i.text))),
+      ...(v6 && b.brand_id && !(b.this_week || []).length && hadLines(b) ? { clear_this_week: true } : {}) }))
+      .filter(b => (!b.clear_this_week || hadLines(b)) && (b.items.length || !sameNotes(b)));
     if (!notes.brands.length) {
       await env.DB.prepare(`UPDATE p_call SET status = 'finished', finished_by = ?2, finished_at = ?3 WHERE id = ?1`).bind(c.id, who, now()).run();
       return { ok: true, kind: c.kind, meeting: c.meeting_id || mid, result: prev, recap: prev.recap || null, nothing_new: true };
@@ -841,9 +870,12 @@ export async function handleCalls(request, env, url, path, json, d) {
       const body = await request.json().catch(() => ({}));
       const c = await loadCall(env, String(body.id || ''));
       if (!c) return json({ error: 'No such call.' }, 404);
-      if (c.status === 'finished') return json({ error: 'This call is finished.' }, 400);
+      if (closed(c.status)) return json({ error: 'This call is finished.' }, 400);
       if (Array.isArray(body.ops)) return json(await saveOps(env, d, c.id, body.ops, who));
-      await saveState(env, c.id, body.state || {}, who);
+      if (!body.state || typeof body.state !== 'object' || Array.isArray(body.state)) return json({ error: 'Nothing to save.' }, 400);
+      /* the old screen's whole-state copy would wipe every box typed in the v6 page since it loaded */
+      if (c.state && c.state.v6) return json({ error: 'This call is running in the new Meetings page. Open it there.' }, 409);
+      await saveState(env, c.id, body.state, who);
       return json({ ok: true, at: now() });
     }
     if (request.method !== 'POST') return json({ error: 'not found' }, 404);

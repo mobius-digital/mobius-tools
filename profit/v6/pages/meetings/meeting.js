@@ -30,7 +30,7 @@ import { bestAds, platformRows } from '../reports/model.js';
 import { openCall, pollCall, tasksFor, boardFor, reportFor } from './reads.js';
 import { sampleWrite } from './sample.js';
 import { steps as stepList, stepAt, slugOf, BOXES, brandPath, topPath, textOp, rowOp, removeOp, boxKey, newRid, applyLocal, mergeRemote,
-  finishPreview, clientBand, dueBy, taskCounts, boardColumns, queueAdd, cleanLine } from './model.js';
+  finishPreview, clientBand, dueBy, taskCounts, boardColumns, queueAdd, afterSend, cleanLine } from './model.js';
 import { CSS } from './styles.js';
 
 const POLL_MS = 4000, TEXT_MS = 600, RETRY_MS = 3000;
@@ -54,6 +54,9 @@ const stamp = (iso, tz = DEFAULT_TZ) => { try { return new Date(iso).toLocaleStr
 const firstName = e => { const w = String(e || '').split('@')[0].split(/[._-]/)[0]; return w ? w[0].toUpperCase() + w.slice(1) : 'the team'; };
 const KEEP = id => 'lx6_meet|' + id;
 const kept = id => { try { return JSON.parse(sessionStorage.getItem(KEEP(id)) || 'null'); } catch { return null; } };
+const PARK = id => 'lx6_meet_parked|' + id;
+const keptParked = id => { try { return JSON.parse(sessionStorage.getItem(PARK(id)) || 'null'); } catch { return null; } };
+const keepParked = (id, ops) => { try { if (ops && ops.length) sessionStorage.setItem(PARK(id), JSON.stringify(ops)); else sessionStorage.removeItem(PARK(id)); } catch {} };
 const keep = (id, ops) => { try { if (ops && ops.length) sessionStorage.setItem(KEEP(id), JSON.stringify(ops)); else sessionStorage.removeItem(KEEP(id)); } catch {} };
 
 /** The page module for one kind of call ('team' | 'client'). */
@@ -76,6 +79,7 @@ function controller(root, ctx, kind) {
     kind, call: null, brands: [], team: [], state: {}, rev: 0, pending: [], typing: new Set(), focus: null,
     saving: false, timers: new Map(), retry: null, poll: null, stopped: false, steps: [], step: null,
     paints: new Map(), cache: new Map(), act: null, today: localDate(DEFAULT_TZ), lastSaved: null, saveErr: null,
+    parked: [], single: 0, saveSeq: 0, next: null,
   };
   const page = h('div', { class: 'mt' });
   const headEl = h('div', { class: 'mt-head' }), pillsEl = h('nav', { class: 'mt-pills', 'aria-label': 'Steps' }), stepEl = h('div', { class: 'mt-step' }), footEl = h('div', { class: 'mt-foot' });
@@ -106,7 +110,12 @@ function controller(root, ctx, kind) {
     C.state = C.call.state || {};
     /* typing a save never landed for (a closed tab, the network): put it back and send it again */
     const waiting = kept(C.call.id);
-    if (Array.isArray(waiting) && waiting.length && !finished()) { C.pending = waiting; C.state = applyLocal(C.state, waiting); }
+    C.parked = keptParked(C.call.id) || [];
+    if (Array.isArray(waiting) && waiting.length) {
+      /* on a finished call it waits for a Reopen in this tab, never replayed over newer words on its own */
+      if (finished()) { C.parked = queueAdd(C.parked, waiting); keep(C.call.id, []); keepParked(C.call.id, C.parked); }
+      else { C.pending = waiting; C.state = applyLocal(C.state, waiting); }
+    }
     C.steps = stepList(isClient ? 'client' : 'team', C.brands, C.act);
     C.step = stepAt(C.steps, query().get('step'));
     swap(page, headEl, pillsEl, stepEl, footEl);
@@ -117,9 +126,11 @@ function controller(root, ctx, kind) {
     window.addEventListener('lx:query', onQuery);
   };
   C.stop = () => {
+    /* typing still in its debounce is sent (or kept in this tab), never dropped */
+    if (!C.stopped) fireTimers();
     C.stopped = true;
     clearInterval(C.poll); clearTimeout(C.retry);
-    C.timers.forEach(t => clearTimeout(t.timer));
+    if (C.next) C.next.stop();
     document.removeEventListener('visibilitychange', onVis);
     window.removeEventListener('lx:query', onQuery);
     document.body.classList.remove('mt-present');
@@ -127,11 +138,13 @@ function controller(root, ctx, kind) {
   };
   const onVis = () => { if (document.visibilityState === 'visible') tick(); };
   /* a brand picked on a client call changes ?brand= (the router does not redraw for a query change) */
-  const onQuery = () => { if (isClient && query().get('brand') && (!C.act || brandBySlug(query().get('brand'))?.id !== C.act)) { C.stop(); swap(root); const n = controller(root, ctx, kind); n.start(); Object.assign(C, { stop: n.stop }); } };
+  /* a new controller replaces this one; this one's stop() stops it too, so the page's cleanup reaches it */
+  const restart = () => { C.stop(); swap(root); C.stopped = true; const n = controller(root, ctx, kind); C.next = n; n.start(); };
+  const onQuery = () => { if (isClient && query().get('brand') && (!C.act || brandBySlug(query().get('brand'))?.id !== C.act)) restart(); };
 
   function failed(e) {
     const retry = h('button', { type: 'button', class: 'btn secondary' }, ic('refresh'), 'Try again');
-    retry.addEventListener('click', () => { C.stop(); swap(root); controller(root, ctx, kind).start(); });
+    retry.addEventListener('click', restart);
     swap(page, empty({ title: 'Could not open the call', text: (e && e.message) || 'Check the connection and try again.', icon: 'alert', action: retry }));
   }
   function pickBrand() {
@@ -149,7 +162,7 @@ function controller(root, ctx, kind) {
     swap(headEl, 
       h('h1', { class: 'mt-title' }, isClient ? 'Client call, ' + (b ? b.name : '') : 'Team meeting'),
       h('span', { class: 'mt-week' }, weekLabel()),
-      finished() ? pill('good', 'Finished ' + clock(C.call.finished_at) + ' by ' + firstName(C.call.finished_by)) : null,
+      finished() ? pill('good', 'Finished ' + clock(C.call.finished_at) + (isClient ? '' : ' by ' + firstName(C.call.finished_by))) : null,
       h('span', { class: 'sp' }), saveEl, present,
       h('p', { class: 'mt-model' }, 'Numbers from each brand\'s weekly report as it will be sent. Spend from each platform. Sales credited by Triple Whale last platform click.'));
     paintSave();
@@ -185,7 +198,7 @@ function controller(root, ctx, kind) {
     const nBrands = C.steps.filter(s => s.kind === 'brand').length;
     const where = C.step && C.step.kind === 'brand' && !isClient ? `${C.step.label}, ${C.steps.filter(s => s.kind === 'brand').indexOf(C.step) + 1} of ${nBrands} brands` : '';
     swap(footEl, back, h('span', { class: 'muted' }, where), h('span', { class: 'sp' }),
-      finished() ? null : h('span', { class: 'mt-will' }, pv.nothing ? 'Nothing typed yet' : 'Finish will make: ' + [pv.rows.reduce((a, r) => a + r.tasks, 0) + (pv.agency ? pv.agency.tasks : 0), pv.rows.reduce((a, r) => a + r.asks, 0)].map((n, k) => n ? n + (k ? (n === 1 ? ' ask' : ' asks') : (n === 1 ? ' task' : ' tasks')) : '').filter(Boolean).concat((n => (n ? [n + ' This week line' + (n === 1 ? '' : 's')] : []))(pv.rows.reduce((a, r) => a + r.client, 0))).join(', ')),
+      finished() ? null : h('span', { class: 'mt-will' }, pv.nothing ? 'Nothing typed yet' : isClient ? 'Finish files: ' + clientWords(pv.rows.reduce((a, r) => a + r.asks, 0), pv.rows.reduce((a, r) => a + r.tasks, 0)) : 'Finish will make: ' + [pv.rows.reduce((a, r) => a + r.tasks, 0) + (pv.agency ? pv.agency.tasks : 0), pv.rows.reduce((a, r) => a + r.asks, 0)].map((n, k) => n ? n + (k ? (n === 1 ? ' ask' : ' asks') : (n === 1 ? ' task' : ' tasks')) : '').filter(Boolean).concat((n => (n ? [n + ' This week line' + (n === 1 ? '' : 's')] : []))(pv.rows.reduce((a, r) => a + r.client, 0))).join(', ')),
       next);
   }
 
@@ -204,46 +217,74 @@ function controller(root, ctx, kind) {
     paintSave(); drawFoot();
     flush();
   }
+  /* send what is still in a text box's debounce (Finish, leaving the page) instead of dropping it */
+  function fireTimers() { C.timers.forEach(t => { clearTimeout(t.timer); t.fire(); }); C.timers.clear(); }
   async function flush() {
     if (C.saving || C.stopped || !C.pending.length) return;
-    C.saving = true; clearTimeout(C.retry);
-    const ops = C.pending.slice();
+    C.saving = true; C.saveSeq++; clearTimeout(C.retry); C.retry = null;
+    /* after a refused batch, the ops go one at a time so one bad box never loses the others */
+    const ops = C.single > 0 ? C.pending.slice(0, 1) : C.pending.slice();
+    let again = false;
     try {
       const r = await write('calls.state', { id: C.call.id, ops });
-      C.pending = C.pending.slice(ops.length);
+      /* by identity: typing queued while this save was in the air stays queued (M1) */
+      C.pending = afterSend(C.pending, ops);
+      if (C.single > 0) C.single--;
       keep(C.call.id, C.pending);
       C.saveErr = null; C.lastSaved = (r && r.at) || new Date().toISOString();
-      if (r && r.rev != null) C.rev = +r.rev;
+      if (r && r.rev != null) C.rev = Math.max(C.rev, +r.rev);
       if (r && r.state) { C.state = mergeRemote(C.state, applyLocal(r.state, C.pending), dirty()); repaint(); }
+      again = true;
     } catch (e) {
-      if (e && e.status === 400) {
-        /* a change the server will never take (the call finished, a bad box): drop it and say why */
-        C.pending = C.pending.slice(ops.length); keep(C.call.id, C.pending);
+      if (e && e.status === 400 && /finished/i.test(e.message || '')) {
+        /* the call was finished by someone else: keep the typing in this tab for a Reopen, never drop it */
+        C.parked = queueAdd(C.parked, C.pending); C.pending = []; C.single = 0;
+        keep(C.call.id, []); keepParked(C.call.id, C.parked);
+        C.saveErr = 'Not saved: the call was finished. Your typing is kept in this tab and goes in if the call is reopened.';
+        tick();
+      } else if (e && e.status === 400 && ops.length > 1) {
+        C.single = ops.length; again = true;
+      } else if (e && e.status === 400) {
+        C.pending = afterSend(C.pending, ops); if (C.single > 0) C.single--;
+        keep(C.call.id, C.pending);
         C.saveErr = 'Not saved: ' + (e.message || 'the server refused it');
-        if (/finished/i.test(e.message || '')) tick();
+        again = true;
       } else {
         C.saveErr = 'Not saved. Your typing is kept in this tab; retrying.';
         C.retry = setTimeout(flush, RETRY_MS);
       }
     } finally {
       C.saving = false; paintSave();
-      if (!C.saveErr && C.pending.length) flush();
+      if (again && C.pending.length && !C.retry) flush();
     }
   }
   /* the poll: another person's typing lands in every box this tab has not touched */
   async function tick() {
     if (C.stopped || !C.call || (typeof document !== 'undefined' && document.visibilityState === 'hidden') || C.saving) return;
+    const seq = C.saveSeq;
     let r;
     try { r = await pollCall(C.call.id); } catch { return; }
     if (C.stopped || !r || !r.call) return;
     const was = C.call.status;
+    /* an answer older than a save made while it was in the air would rewind the screen (S1): drop it */
+    if (r.call.status === was && (C.saving || seq !== C.saveSeq || +r.call.rev < C.rev)) return;
     const changed = +r.call.rev !== C.rev || r.call.status !== was;
     C.call = { ...C.call, ...r.call, state: undefined };
     if (!changed) return;
     C.rev = +r.call.rev || 0;
     C.state = mergeRemote(C.state, applyLocal(r.call.state || {}, C.pending), dirty());
-    if (r.call.status !== was) { drawHead(); drawPills(); drawStep(); drawFoot(); return; }
+    if (r.call.status !== was) {
+      if (r.call.status === 'live') replayParked();
+      drawHead(); drawPills(); drawStep(); drawFoot(); return;
+    }
     repaint(); drawFoot();
+  }
+  /* typing refused because the call was finished goes in once the call is open again (S4) */
+  function replayParked() {
+    if (!C.parked.length) return;
+    const ops = C.parked; C.parked = []; keepParked(C.call.id, []);
+    C.saveErr = null;
+    send(ops);
   }
   function repaint() { const d = dirty(); C.paints.forEach((paint, key) => { if (!d.has(key)) paint(); }); }
 
@@ -259,7 +300,8 @@ function controller(root, ctx, kind) {
       if (finished()) return;
       C.typing.add(key); paintSave();
       const t = C.timers.get(key); if (t) clearTimeout(t.timer);
-      C.timers.set(key, { timer: setTimeout(() => { C.timers.delete(key); C.typing.delete(key); send([textOp(path, ta.value)]); }, TEXT_MS) });
+      const fire = () => { C.timers.delete(key); C.typing.delete(key); send([textOp(path, ta.value)]); };
+      C.timers.set(key, { timer: setTimeout(fire, TEXT_MS), fire });
     });
     C.paints.set(key, () => { if (document.activeElement !== ta) ta.value = String(at(path) || ''); });
     return h('div', { class: 'mt-box' }, h('label', { for: id, class: hiddenLabel ? 'sr' : null }, box.label), ta, h('p', { class: 'mt-goes' }, box.goes));
@@ -293,7 +335,9 @@ function controller(root, ctx, kind) {
         /* owner and due from the words (read only: the parse writes nothing) */
         try {
           const p = await write('calls.parse', { text, act });
-          if (p && (p.owner || p.due)) { send([rowOp(path, { rid, owner: p.owner || '', due: p.due || '' })]); paint(); }
+          /* the row may have been removed while the parse ran: never bring it back empty */
+          const still = (at(path) || []).some(x => x && x.rid === rid);
+          if (still && p && (p.owner || p.due)) { send([rowOp(path, { rid, owner: p.owner || '', due: p.due || '' })]); paint(); }
         } catch {}
       }
     });
@@ -521,11 +565,11 @@ function controller(root, ctx, kind) {
     const btn = h('button', { type: 'button', class: 'btn primary' }, ic('check'), 'Finish the call');
     btn.addEventListener('click', async () => {
       /* typing still on its way lands first */
-      C.timers.forEach((t, key) => clearTimeout(t.timer));
-      if (C.pending.length || C.saving) { await flush(); }
+      fireTimers();
+      for (let i = 0; i < 25 && (C.pending.length || C.saving); i++) { if (!C.saving) flush(); await new Promise(r => setTimeout(r, 200)); }
       if (C.pending.length) { toast('Some typing is not saved yet. Try again in a moment.', { tone: 'warn' }); return; }
       const now = finishPreview(C.state, isClient ? 'client' : 'team', C.brands, C.act);
-      const ok = await confirm({ title: 'Finish the call?', text: now.nothing ? 'Nothing typed on this call. It is filed with nothing made.' : 'Tasks go to Tasks, asks to the client\'s Requests, Tell the client lines to the weekly report draft. Nothing is posted to Slack.', yes: 'Finish' });
+      const ok = await confirm({ title: 'Finish the call?', text: now.nothing ? 'Nothing typed on this call. It is filed with nothing made.' : isClient ? 'What we need from you goes to your Requests. What we send goes on our list. Nothing is posted to Slack.' : 'Tasks go to Tasks, asks to the client\'s Requests, Tell the client lines to the weekly report draft. Nothing is posted to Slack.', yes: 'Finish' });
       if (!ok) return;
       btn.disabled = true;
       try {
@@ -535,9 +579,11 @@ function controller(root, ctx, kind) {
       } catch (e) { btn.disabled = false; toast(e.message || 'Could not finish the call', { tone: 'bad' }); }
     });
     const list = pv.nothing ? h('p', { class: 'muted' }, 'Nothing typed on this call.')
-      : h('ul', { class: 'mt-fin' }, [...pv.rows.map(r => h('li', null, h('b', null, r.name), h('span', null, r.text))), pv.agency ? h('li', null, h('b', null, 'Agency'), h('span', null, pv.agency.text)) : null].filter(Boolean));
+      : h('ul', { class: 'mt-fin' }, [...pv.rows.map(r => h('li', null, h('b', null, r.name), h('span', null, isClient ? clientWords(r.asks, r.tasks) : r.text))), pv.agency ? h('li', null, h('b', null, 'Agency'), h('span', null, pv.agency.text)) : null].filter(Boolean));
     swap(stepEl, block({ title: 'Finish', range: 'What Finish will make', source: 'Nothing is posted to Slack', share: false }, list, h('div', { class: 'mt-foot' }, h('span', { class: 'sp' }), btn)));
   }
+  /* a client call never shows tasks, owners or our own warnings (plan 3.4): their asks and what we send, counted */
+  const clientWords = (asks, sends) => [asks ? asks + (asks === 1 ? ' thing' : ' things') + ' we need from you' : '', sends ? sends + (sends === 1 ? ' thing' : ' things') + ' we send you' : ''].filter(Boolean).join(', ') || 'Nothing new';
   function finishedView() {
     const res = C.call.result || { brands: [], agency: null, warnings: [] };
     const all = [...(res.brands || []), ...(res.agency ? [res.agency] : [])];
@@ -545,7 +591,7 @@ function controller(root, ctx, kind) {
     const reopen = h('button', { type: 'button', class: 'btn secondary' }, ic('undo'), 'Reopen');
     reopen.addEventListener('click', async () => {
       reopen.disabled = true;
-      try { await write('calls.reopen', { id: C.call.id }); C.call = { ...C.call, status: 'live', finished_at: null, finished_by: null }; drawHead(); drawPills(); drawStep(); drawFoot(); }
+      try { await write('calls.reopen', { id: C.call.id }); C.call = { ...C.call, status: 'live', finished_at: null, finished_by: null }; replayParked(); drawHead(); drawPills(); drawStep(); drawFoot(); }
       catch (e) { reopen.disabled = false; toast(e.message || 'Could not reopen', { tone: 'bad' }); }
     });
     const line = r => {
@@ -559,6 +605,13 @@ function controller(root, ctx, kind) {
         ok(r.asks) ? h('a', { href: '../?open=requests&act=' + encodeURIComponent(act) }, 'Requests') : null,
         r.report && b ? h('a', { href: `#/brand/${encodeURIComponent(b.slug)}/reports/weekly` + (r.report.period_start ? '?start=' + r.report.period_start : '') }, 'Weekly report') : null);
     };
+    if (isClient) {
+      const r = all[0] || {};
+      swap(stepEl, block({ title: 'Finished', range: C.call.finished_at ? stamp(C.call.finished_at) : '', share: false },
+        h('p', null, all.length ? clientWords(ok(r.asks), ok(r.tasks)) + '.' : 'Nothing typed on this call.'),
+        h('div', { class: 'mt-foot' }, h('span', { class: 'sp' }), reopen)));
+      return;
+    }
     swap(stepEl, block({ title: 'Finished', range: C.call.finished_at ? stamp(C.call.finished_at) + ' by ' + firstName(C.call.finished_by) : '', source: 'Nothing was posted to Slack', share: false },
       all.length ? h('ul', { class: 'mt-fin' }, all.map(line)) : h('p', { class: 'muted' }, 'Nothing typed on this call.'),
       ...(res.warnings || []).map(w => h('p', { class: 'mt-warn' }, w)),
