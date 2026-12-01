@@ -117,4 +117,46 @@ await ok('recheck leftovers: Ask, Tracking tags and the Profile Delete follow th
   assert.match(src('pages/settings/index.js'), /'A 0 or blank box uses the standard rule\.'/);
 });
 
+await ok('a preview that runs out never falls back to the owner\'s token: token() is empty, lx:preview-ended fires, every write is held while a key is left', async () => {
+  const { preview, previewEnded, token, LS6, LS } = await import('../config.js');
+  const { write, setWriter } = await import('../write.js');
+  const ss = new Map(), ls = new Map([[LS.tok, 'mds.owner']]);
+  const fake = m => ({ getItem: k => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)), removeItem: k => m.delete(k) });
+  globalThis.sessionStorage = fake(ss); globalThis.localStorage = fake(ls);
+  const fired = [];
+  globalThis.window = { dispatchEvent: e => { fired.push(e.type); return true; } };
+  const sent = [];
+  setWriter(name => { sent.push(name); return { ok: true }; });
+  try {
+    ss.set(LS6.preview, JSON.stringify({ token: 'mds.client', email: 'dana@example.com', exp: Date.now() + 3600e3 }));
+    ss.set(LS6.asClient, '1');
+    assert.equal(token(), 'mds.client', 'a live preview');
+    /* the two hours are up */
+    ss.set(LS6.preview, JSON.stringify({ token: 'mds.client', email: 'dana@example.com', exp: Date.now() - 1 }));
+    assert.equal(preview(), null); assert.equal(previewEnded(), true);
+    assert.equal(token(), '', 'not the owner\'s token under the client bar');
+    assert.ok(fired.includes('lx:preview-ended'));
+    await assert.rejects(write('notes.send', {}), e => e.status === 403 && /See as client/.test(e.message));
+    /* only the flag left (the preview key gone): still ended, still held */
+    ss.delete(LS6.preview);
+    assert.equal(previewEnded(), true); assert.equal(token(), '');
+    await assert.rejects(write('me.prefs', {}), e => e.status === 403);
+    assert.deepEqual(sent, [], 'nothing was sent');
+    /* both keys gone (app.js clearSeeAs): the owner's own token again, writes open */
+    ss.clear();
+    assert.equal(previewEnded(), false); assert.equal(token(), 'mds.owner');
+    await write('notes.send', {}); assert.deepEqual(sent, ['notes.send']);
+  } finally { setWriter(null); delete globalThis.sessionStorage; delete globalThis.localStorage; delete globalThis.window; }
+});
+
+await ok('app.js ends an ended preview: cleared at boot, on lx:preview-ended, on a timer at its end, with a toast; real mode never keeps the flag alone', () => {
+  const app = src('app.js');
+  assert.match(app, /async function boot\(\) \{\s+if \(!SAMPLE && previewEnded\(\)\) clearSeeAs\(\);/);
+  assert.match(app, /addEventListener\('lx:preview-ended', \(\) => \{ if \(seeAsEnding \|\| SAMPLE\) return; seeAsEnding = true; clearSeeAs\(\); location\.reload\(\); \}\)/);
+  assert.match(app, /if \(pv && pv\.exp\) setTimeout\(/);
+  assert.match(app, /See as client ended\. This is your own view again\./);
+  assert.match(app, /else asClient = !!pv;/);
+  assert.match(src('pages/ask/panel.js'), /if \(viewOnly\(ss\) \|\| ss\.preview \|\| ss\.asClient && ss\.realRole !== 'client'\) return null;/, 'Ctrl K and lx:ask open no Ask');
+});
+
 done('roles');

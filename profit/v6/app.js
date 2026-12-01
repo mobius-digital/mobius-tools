@@ -7,7 +7,7 @@
    Sample mode (?sample=1, &as=team, &as=client): fixtures only, no network call at all. ?sample=1&invite=1 draws the
    invite page and ?sample=1&signin=demo the plain sign in page; nothing is sent from either. */
 
-import { APP_NAME, SAMPLE, SAMPLE_ROLE, QS, LS, LS6, token, preview } from './config.js';
+import { APP_NAME, SAMPLE, SAMPLE_ROLE, QS, LS, LS6, token, preview, previewEnded } from './config.js';
 import { read, fixture, setUser, wipeSaved, resetCache } from './data.js';
 import { setSession, session, onSession } from './session.js';
 import { menuFor, checkPeak, setFeatures } from './menu.js';
@@ -79,7 +79,14 @@ async function fromLink() {
   return false;
 }
 
+/* See as client ran out (config.js previewEnded): both keys go, the owner's view opens and says so once. At boot the
+   keys are cleared in place; in an open tab (a request, or the timer at the preview's end) the tab reloads. */
+const clearSeeAs = () => { try { sessionStorage.removeItem(LS6.preview); sessionStorage.removeItem(LS6.asClient); sessionStorage.setItem(LS6.previewEnded, '1'); } catch {} };
+let seeAsEnding = false;
+window.addEventListener('lx:preview-ended', () => { if (seeAsEnding || SAMPLE) return; seeAsEnding = true; clearSeeAs(); location.reload(); });
+
 async function boot() {
+  if (!SAMPLE && previewEnded()) clearSeeAs();
   if (await fromLink()) return;
   let me, brands, settings = {};
   if (SAMPLE) {
@@ -118,8 +125,9 @@ async function boot() {
     settings = s || {};
   }
   let asClient = false;
-  try { asClient = sessionStorage.getItem(LS6.asClient) === '1'; } catch {}
   const pv = SAMPLE ? null : preview();
+  /* real mode: the client view is a live preview and nothing else (a flag left alone is cleared at boot above) */
+  if (SAMPLE) { try { asClient = sessionStorage.getItem(LS6.asClient) === '1'; } catch {} } else asClient = !!pv;
   setSession({ me, brands, asClient, preview: pv ? { email: pv.email, name: pv.name || ((me && me.client) || {}).name || '' } : null, counts: (me && me.counts) || {}, features: settings.features || {} });
   setFeatures(settings.features || {});
 
@@ -145,6 +153,11 @@ async function boot() {
   started = true;
   /* the keys changed in another tab while boot ran: act on it now */
   if (!SAMPLE && (keysDirty || token() !== builtOn)) { keysDirty = false; keysChanged().catch(() => {}); }
+  /* the preview's own end: open the owner's view then, even when nobody presses anything */
+  if (pv && pv.exp) setTimeout(() => { if (previewEnded()) window.dispatchEvent(new CustomEvent('lx:preview-ended')); }, Math.min(2147483000, Math.max(0, pv.exp - 60e3 - Date.now()) + 1000));
+  let endedSay = false;
+  try { endedSay = sessionStorage.getItem(LS6.previewEnded) === '1'; sessionStorage.removeItem(LS6.previewEnded); } catch {}
+  if (endedSay) import('./kit/overlay.js').then(O => O.toast('See as client ended. This is your own view again.')).catch(() => {});
   /* Send a note, on every page for every login (pages/notes/sheet.js) */
   import('./pages/notes/sheet.js').then(m => m.mountNoteButton()).catch(e => console.warn('The note button did not load.', e && e.message));
   /* the shared metric panel: click any number on any page, or open ?panel=<key> from a link */

@@ -12,7 +12,7 @@
    bell and sign in, the same list the worker allows it (account-health VIEWER_MAY).
    No other export on purpose: there is no generic post(path). */
 
-import { workers, token, preview } from './config.js';
+import { workers, token, preview, seeAsMarked } from './config.js';
 import { ApiError, isSample, resetCache } from './data.js';
 import { session, viewOnly } from './session.js';
 
@@ -127,7 +127,8 @@ function pathOf(spec, body) {
 export async function write(name, body = {}) {
   const spec = own(WRITES, name) ? WRITES[name] : null;
   if (!spec) throw new ApiError('Not in v6 yet', 0);
-  if (preview()) throw new ApiError(PREVIEW_HOLD, 403);
+  /* a live preview, an ended one, or only the flag left: held all the same (never the owner's token by accident) */
+  if (preview() || seeAsMarked()) throw new ApiError(PREVIEW_HOLD, 403);
   if (viewOnly(session()) && !VIEWER_NAMES.has(name)) throw new ApiError(VIEWER_HOLD, 403);
   if (WRITER) {
     const j = await WRITER(name, body, spec);
