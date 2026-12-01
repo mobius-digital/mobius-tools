@@ -48,12 +48,11 @@ async function rowToCall(r, ctx) {
   const card = r.card || {};
   if (r.kind === 'launch') return null;
   const origin = r.kind === 'ai' ? 'ai' : 'rules';
-  /* A row the AI changed carries the AI's action, why and card; the rule's own words sit in r.rule. The rules
-     view shows the rule's call, the AI view the AI's. */
+  /* A row the AI changed carries the AI's action, why, card AND move (buyerai.js applyAI overwrites do, ad_id, level,
+     suggested_budget); the rule's own words sit in r.rule, its ids are gone. So the row shows the AI's words in every
+     mode, tagged aiChanged, as v5 does: what the row shows is what Yes sends. The rule's words stay in `rule`. */
   const ruleWords = r.changed && r.rule && typeof r.rule === 'object' ? r.rule : null;
-  const aiView = ctx.mode === 'ai';
-  const useRule = ruleWords && !aiView;
-  const text = useRule ? { do: ruleWords.action || "", why: ruleWords.why || "" } : { do: card.do || r.action || '', why: card.because || r.why || '' };
+  const text = { do: card.do || r.action || '', why: card.because || r.why || '' };
   /* hard rule 2: never a spend minimum (taking one off is allowed) */
   if (r.kind !== 'minoff' && (r.kind === 'min_spend' || MINIMUM.test(text.do) || MINIMUM.test(r.action || ''))) return null;
   const brand = ctx.brand !== 'all' ? ctx.brand : brandById(r.act_id) || { id: r.act_id };
@@ -64,10 +63,14 @@ async function rowToCall(r, ctx) {
   const goal = await ctx.goals.get(gk);
   const level = card.level || r.level || 'adset';
   const objectId = String(r.ad_id || (level === 'adset' ? r.adset_id : null) || (level === 'campaign' ? r.campaign_id : null) || r.object_id || r.object || r.key);
-  let kind = r.kind === 'ai' ? (KIND[card.kind] || AI_KIND[r.ai_type] || 'keep') : useRule ? (ROW_KIND[r.kind] || KIND[r.kind] || 'keep') : (r.changed && KIND[card.kind]) || ROW_KIND[r.kind] || KIND[r.kind] || KIND[card.kind] || 'keep';
+  /* a changed row with no card of its own takes its kind from the AI's move */
+  const movedKind = r.changed && !card.kind ? (r.do === 'pause' ? 'cut' : r.do === 'budget' ? (num(r.suggested_budget) != null && num(r.budget) != null && +r.suggested_budget < +r.budget ? 'trim' : 'raise') : r.do === 'resume' ? 'raise' : 'keep') : null;
+  let kind = r.kind === 'ai' ? (KIND[card.kind] || AI_KIND[r.ai_type] || 'keep') : (r.changed && (KIND[card.kind] || movedKind)) || ROW_KIND[r.kind] || KIND[r.kind] || KIND[card.kind] || 'keep';
   let label = LABEL[kind];
-  let rule = typeof r.rule === 'string' ? r.rule : typeof r.why_rule === 'string' ? r.why_rule : ruleWords ? ruleWords.why || null : null;
-  if (r.kind === 'minoff') label = 'Take the minimum off';
+  let rule = typeof r.rule === 'string' ? r.rule : typeof r.why_rule === 'string' ? r.why_rule
+    : ruleWords ? `The rule said "${ruleWords.action || ''}"${ruleWords.why ? ' (' + String(ruleWords.why).replace(/[.\s]+$/, '') + ')' : ''}; the AI changed it` : null;
+  /* a "not picked" minimum also pauses the set, never a New people set (pages/ads/act-model.js drops the pause there) */
+  if (r.kind === 'minoff') label = r.then === 'pause' && !PROSPECTING.test([r.name, card.object, r.adset, r.set, r.campaign].filter(Boolean).join(' ')) ? 'Take the minimum off and pause' : 'Take the minimum off';
   if (r.kind === 'fix') label = 'Note';
   const facts = (card.facts || []).map(f => ({ label: f.l, value: f.v, tone: f.good ? 'good' : f.bad ? 'bad' : null }));
   /* the goal the engine judged on, against the goal the screen names */
@@ -107,30 +110,35 @@ async function rowToCall(r, ctx) {
   /* the AI tag on a rule row: { verdict, why, action, checked, reason, change } */
   const aiNote = origin === 'ai' ? text.why || null : r.ai && typeof r.ai === 'object' ? r.ai.why || r.ai.reason || null : typeof r.ai === 'string' ? r.ai : null;
   return {
-    id: String(r.key), brandId: brand.id, level, objectId, objectName: r.name || card.object || null,
+    id: String(r.key), brandId: brand.id, level, objectId, objectName: (r.changed && card.object) || r.name || card.object || null,   /* an AI-changed row's name stays the set's; its card names the ad */
     parentName: (level === 'ad' ? r.adset || r.set : level === 'adset' ? r.campaign : null) || null,
     kind, label, tone: expired || r.kind === 'fix' ? 'quiet' : TONE[kind], reason: text.why, rule, facts, goal, decided,
     window: ctx.win, origin, aiNote: aiNote || null, asOf: asOf ? new Date(asOf).toISOString() : null,
     expiresAt: expiresAt ? new Date(expiresAt).toISOString() : null, expired, handsOff,
     action: expired || handsOff ? null : action,
+    /* the buyer list row itself and its Meta move (pause, resume, budget, minoff, brief): what Yes and No send
+       (pages/ads/act-model.js rowOf). Never drawn; the hard rules above decide what a page offers. */
+    raw: r, move: r.do || null, aiChanged: !!r.changed,
   };
 }
 
 /** Every call for a brand (or 'all'), before the mode filter. */
-async function allCalls(brand, { level, platform = 'meta', win, now = Date.now() } = {}) {
+async function allCalls(brand, opts = {}) {
+  const { level, platform = 'meta', win, now = Date.now() } = opts;
   const b = brandObj(brand);
   const act = b === 'all' ? 'all' : b.id;
   const r = await load('/api/buyer-list?act=' + enc(act), 'ah', { maxAge: 60e3 });
   if (!r.data) return { calls: [], asOf: null, error: r.error ? String(r.error.message || r.error) : 'No answer' };
   const rows = (r.data.rows || []).filter(x => (x.platform || 'meta') === platform && (act === 'all' || !x.act_id || x.act_id === act));
-  const ctx = { brand: b, mode: modeFor(b === 'all' ? null : b), asOf: r.data.as_of || r.asOf, now, goals: new Map(), win: win || windowFor(b === 'all' ? null : b, { preset: '7d' }, now) };
+  const ctx = { brand: b, mode: opts.mode || modeFor(b === 'all' ? null : b), asOf: r.data.as_of || r.asOf, now, goals: new Map(), win: win || windowFor(b === 'all' ? null : b, { preset: '7d' }, now) };
   const calls = (await Promise.all(rows.map(x => rowToCall(x, ctx)))).filter(Boolean).filter(c => !level || c.level === level);
   return { calls, asOf: ctx.asOf ? new Date(asOfMs(ctx.asOf)).toISOString() : null, error: null };
 }
 
-/** The calls a page shows: { calls, asOf, mode }. */
+/** The calls a page shows: { calls, asOf, mode }. opts.mode ('rules' | 'ai') shows that mode instead of the
+    person's own (the Suggestions panel opened by a link with ?sgmode=); nothing is saved. */
 export async function callsFor(brand, opts = {}) {
-  const mode = modeFor(brandObj(brand) === 'all' ? null : brandObj(brand));
+  const mode = opts.mode || modeFor(brandObj(brand) === 'all' ? null : brandObj(brand));
   const all = await allCalls(brand, opts);
   return { calls: filterCalls(all.calls, mode), asOf: all.asOf, mode, ...(all.error ? { error: all.error } : {}) };
 }

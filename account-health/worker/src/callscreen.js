@@ -886,7 +886,7 @@ export async function handleCalls(request, env, url, path, json, d) {
     }
     if (path === '/api/calls/open' && request.method === 'GET') return json(await openForV6(env, d, url, who));
     if (path === '/api/calls/history' && request.method === 'GET') {
-      const rows = (await env.DB.prepare(`SELECT id, kind, act_id, date, title, status, finished_by, finished_at, meeting_id FROM p_call ORDER BY date DESC, started_at DESC LIMIT 30`).all()).results || [];
+      const rows = (await env.DB.prepare(`SELECT id, kind, act_id, date, title, status, finished_by, finished_at, meeting_id FROM p_call WHERE status = 'finished' AND kind IN ('monday', 'client') ORDER BY date DESC, started_at DESC LIMIT 30`).all()).results || [];
       return json({ calls: rows });
     }
     if (path === '/api/calls/state' && (request.method === 'PUT' || request.method === 'POST')) {

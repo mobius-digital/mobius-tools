@@ -70,7 +70,7 @@ function run(root, ctx) {
     const list = rows.length ? h('ul', { class: 'mt-past' }, rows.map(row => (row.type === 'call' ? callRow(row) : recordingRow(row))))
       : empty({ title: 'No past meetings yet', text: 'A meeting shows here once it is finished.', icon: 'calendar' });
     swap(page, h('div', { class: 'mt-head' }, h('h1', { class: 'mt-title mt-dup' }, 'Past meetings'), h('span', { class: 'mt-week' }, rows.length ? plural(rows.length, 'meeting') : '')),
-      block({ title: 'Finished calls and recordings', range: 'Newest first', source: 'Finished calls among the last 30 · Recordings: the last 60 days', share: false },
+      block({ title: 'Finished calls and recordings', range: 'Newest first', source: 'The last 30 finished calls · Recordings: the last 60 days', share: false },
         ...notes.map(n => h('p', { class: 'mt-err' }, ic('alert'), h('span', null, n))), list));
   }
 

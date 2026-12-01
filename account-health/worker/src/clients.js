@@ -28,9 +28,11 @@ import { clientOf, clientScope, brandsFor, CLIENT_SWITCHES, CLIENT_CAPS, capUse,
 
 const OWNER = 'cole@go-mobius-digital.com';
 const DOMAIN = 'go-mobius-digital.com';
-export const LOCUS_URL = 'https://locus.go-mobius-digital.com/profit/';
-/* New Locus (profit/v5): where an onboarding invite opens (2026-11-26). */
-export const ONBOARD_URL = LOCUS_URL + 'v5/';
+/* Where invite links, emailed sign-in links (no onboarding) and the invite email point: Locus v6 (2026-12-01), which
+   signs people in and sends a client on to v5 until v6 opens to clients. Roll back = this one line. */
+export const LOCUS_URL = 'https://locus.go-mobius-digital.com/profit/v6/';
+/* Locus v5: where an onboarding invite and a sign-in link for a login with an onboarding checklist open (2026-11-26). */
+export const ONBOARD_URL = 'https://locus.go-mobius-digital.com/profit/v5/';
 const lower = s => String(s || '').trim().toLowerCase();
 const emailOk = e => /^[^@\s,;<>]+@[^@\s,;<>]+\.[^@\s,;<>]+$/.test(e);
 const firstName = s => String(s || '').trim().split(/\s+/)[0] || '';

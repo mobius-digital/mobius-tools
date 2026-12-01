@@ -74,6 +74,9 @@ export const BUILT = new Set([
   'design/index',
   'gallery/index',
   'data/index',
+  'my-day/index',
+  'notifications/index',
+  'profile/index',
   'reports/weekly',
   'reports/monthly',
   'reports/recaps',
@@ -87,6 +90,9 @@ export const BUILT = new Set([
   'approvals/index',
   'clients/index',
   'team/index',
+  'changes/index',
+  'meetings/team',
+  'meetings/client',
   'notes/index',
 ]);
 

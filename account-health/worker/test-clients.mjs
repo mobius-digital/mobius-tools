@@ -1078,6 +1078,12 @@ await check('with no sign-in: health says ok and the time, the sign-in check kee
   assert.equal((await ah(null, 'GET', '/api/share/0123456789abcdef0123')).status, 401);
 });
 
+await check('sign-in links point at Locus v6, onboarding stays on v5 (2026-12-01)', async () => {
+  const { LOCUS_URL, ONBOARD_URL } = await import('./src/clients.js');
+  assert.ok(LOCUS_URL.endsWith('/profit/v6/'), LOCUS_URL);
+  assert.ok(ONBOARD_URL.endsWith('/profit/v5/'), ONBOARD_URL);
+});
+
 globalThis.fetch = realFetch;
 const pass = results.filter(Boolean).length;
 console.log(`\n${pass}/${results.length} passed`);

@@ -267,7 +267,7 @@ await ok('a recording\'s length is Fireflies minutes, not seconds', () => {
   assert.equal(minutes(0), ''); assert.equal(minutes(null), ''); assert.equal(minutes(-3), '');
   const s = src('past.js');
   assert.match(s, /minutes\(row\.duration\)/);
-  assert.match(s, /Finished calls among the last 30/);
+  assert.match(s, /The last 30 finished calls/);
 });
 await ok('Past call, read only: typed lines per brand and the agency; team notes never; a client call draws its three boxes', () => {
   const st = { brands: { brand_a: { client: 'Ads live Thursday\n\nGift guide wins', plan: 'Hold spend', read: 'TEAM ONLY NOTE', jobs: [{ rid: '1', text: 'Hooks', owner: 'Riley', due: '2026-12-03' }, { rid: '2', text: 'gone', on: false }], asks: [{ rid: '3', text: 'Photos' }] }, brand_z: { read: 'only notes' } },
