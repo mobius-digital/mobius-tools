@@ -8,15 +8,18 @@
    invite page and ?sample=1&signin=demo the plain sign in page; nothing is sent from either. */
 
 import { APP_NAME, SAMPLE, SAMPLE_ROLE, QS, LS, LS6, token } from './config.js';
-import { read, fixture, setUser, wipeSaved } from './data.js';
+import { read, fixture, setUser, wipeSaved, resetCache } from './data.js';
 import { setSession, session, onSession } from './session.js';
 import { menuFor, checkPeak, setFeatures } from './menu.js';
 import * as router from './router.js';
-import { backAddress, clientForward, gateFor, showsRanOut, dropStale, redeemLink, readInvite, SAMPLE_INVITE } from './pages/signin/model.js';
+import { backAddress, clientForward, gateFor, showsRanOut, redeemLink, readInvite, readMeOnce, authCheck, sessionChange, SAMPLE_INVITE } from './pages/signin/model.js';
 
 const app = document.getElementById('app');
 const hideLoader = () => { const l = document.getElementById('lx-load'); if (l) l.remove(); };
 const get = k => { try { return localStorage.getItem(k); } catch { return null; } };
+/* who is signed in, read fresh (a kept copy must never stand in for a sign in that ran out) */
+const readMe = () => read('/api/me', { worker: 'ah', fresh: true });
+let started = false;   // the shell and router are up (the app has drawn)
 document.title = APP_NAME;
 
 /** A centered note with one link: a failed boot or an invite that could not be read. */
@@ -92,14 +95,12 @@ async function boot() {
        read, a 401 is this code's to answer (signinUp), not the listener's. */
     signinUp = true;
     try {
-      me = await read('/api/me', { worker: 'ah', fresh: true });
+      /* an older own key next to a good shared session: readMeOnce drops the own key and asks once more on the
+         shared one, in place (no reload, no blank) */
+      me = await readMeOnce(readMe);
     } catch (e) {
       signinUp = false;
-      if (e && e.status === 401) {
-        /* an older own key next to a good shared session: drop the own key and start again on the shared one */
-        if (dropStale()) { location.reload(); return; }
-        return showSignin(RAN_OUT);
-      }
+      if (e && e.status === 401) return showSignin(RAN_OUT);
       return note(`Could not reach ${APP_NAME}`, (e && e.message) || 'Check the connection and try again.', { href: location.href, label: 'Try again' });
     }
     signinUp = false;
@@ -133,6 +134,7 @@ async function boot() {
   };
   onSession(peak);
   router.start(shell);
+  started = true;
   /* Send a note, on every page for every login (pages/notes/sheet.js) */
   import('./pages/notes/sheet.js').then(m => m.mountNoteButton()).catch(e => console.warn('The note button did not load.', e && e.message));
   /* the shared metric panel: click any number on any page, or open ?panel=<key> from a link */
@@ -153,7 +155,39 @@ async function signOut() {
   location.href = './';                                // v6's own sign in page
 }
 
-window.addEventListener('lx:unauthorized', () => { if (!SAMPLE && showsRanOut({ signinUp })) { app.replaceChildren(); showSignin(RAN_OUT); } });
-window.addEventListener('storage', e => { if ((e.key === LS.tok || e.key === LS.shared) && !SAMPLE) location.reload(); });
+/* A 401 on one data read is not "signed out": that read shows its own inline error, and the session itself is asked.
+   Only a 401 on /api/me puts the sign in page up (every 401 that lands meanwhile shares the one check). */
+const checkAuth = authCheck({ readMe, onSignedOut: () => { if (!signinShown) { app.replaceChildren(); showSignin(RAN_OUT); } } });
+window.addEventListener('lx:unauthorized', () => { if (!SAMPLE && showsRanOut({ signinUp })) checkAuth(); });
+
+/* The session keys changed in another tab (a refreshed key, a sign out, another person): swap in place, no reload. */
+let keysTimer = null;
+window.addEventListener('storage', e => {
+  if (SAMPLE || !(e.key === LS.tok || e.key === LS.shared || e.key === null)) return;
+  clearTimeout(keysTimer);
+  keysTimer = setTimeout(() => keysChanged().catch(() => {}), 300);   // a sign in writes several keys at once
+});
+async function keysChanged() {
+  /* the sign in page from boot (nothing drawn yet): a sign in made in the other tab opens the app here */
+  if (!started) { if (signinShown && token()) location.reload(); return; }
+  const before = session().me || {};
+  let me = null, error = null;
+  if (token()) { try { me = await readMeOnce(readMe); } catch (e) { error = e; } }
+  switch (sessionChange({ hadEmail: before.email, hasToken: !!token(), me, error })) {
+    case 'signin': if (!signinShown) { app.replaceChildren(); showSignin(RAN_OUT); } return;
+    case 'gate': return gate();
+    case 'swap': {
+      resetCache();
+      setUser(me.email || get(LS.email) || 't:' + token().slice(-16));
+      const b = await read('/api/brands', { worker: 'ah' }).catch(() => ({ brands: [] }));
+      const brands = (b.brands || []).filter(x => !x.status || x.status === 'active');
+      setSession({ me, brands, brand: null, counts: me.counts || {} });
+      /* the address made valid for the new person, the page drawn again for them */
+      router.go(router.currentRoute() || {}, { replace: true });
+      return;
+    }
+    default: return;                                  // 'same' (a refreshed key) or 'keep' (could not ask)
+  }
+}
 
 boot().catch(e => note(`Could not open ${APP_NAME}`, (e && e.message) || 'Something went wrong while starting.', { href: location.href, label: 'Try again' }));

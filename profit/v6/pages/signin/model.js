@@ -70,6 +70,51 @@ export function dropStale(ls = store()) {
 /** The "your sign in ran out" page shows only when the sign in page is not already up. */
 export const showsRanOut = ({ signinUp }) => !signinUp;
 
+/** Read who is signed in, fresh. A 401 with an older own key next to a good shared session drops the own key and
+    asks once more on the shared one, in place: no reload, nothing blanked. readMe() -> me; drop() -> true when a key
+    was dropped. Any other failure, or a second 401, is thrown. */
+export async function readMeOnce(readMe, drop = dropStale) {
+  try { return await readMe(); }
+  catch (e) {
+    if (e && e.status === 401 && drop()) return readMe();
+    throw e;
+  }
+}
+
+/** One 401 on a data read is not a signed out person: ask the session itself (readMeOnce) and only a 401 there signs
+    out. Every 401 that lands while a check runs shares that check (the check's own read fires lx:unauthorized too).
+    -> check(): Promise<'in' | 'out' | 'unknown'> ('unknown': could not ask; the page keeps its own inline error). */
+export function authCheck({ readMe, drop = dropStale, onSignedOut }) {
+  let running = null;
+  return () => {
+    if (running) return running;
+    running = (async () => {
+      try { await readMeOnce(readMe, drop); return 'in'; }
+      catch (e) {
+        if (e && e.status === 401) { if (onSignedOut) onSignedOut(); return 'out'; }
+        return 'unknown';
+      }
+    })().finally(() => { running = null; });
+    return running;
+  };
+}
+
+/** The session keys changed in another tab. What this tab does, in place (never a reload):
+      'signin'  no key left, or the new key is refused: the sign in page
+      'same'    the same person (a refreshed key): nothing to draw
+      'swap'    another person signed in there: swap the session, the brands and the page here
+      'gate'    another person who may not open v6
+      'keep'    could not ask: keep what is on screen
+    { hadEmail, hasToken, me, error } (me: the new /api/me answer, error: why it could not be read) */
+export function sessionChange({ hadEmail, hasToken, me, error, gate = gateFor }) {
+  if (!hasToken) return 'signin';
+  if (error) return error.status === 401 ? 'signin' : 'keep';
+  if (!me) return 'keep';
+  if (gate(me) !== 'in') return 'gate';
+  const was = String(hadEmail || '').toLowerCase(), now = String(me.email || '').toLowerCase();
+  return was && now && was === now ? 'same' : 'swap';
+}
+
 /* One named write. A 200 answer that says { ok: false } or { error } throws with the server's words.
    A network failure says so plainly. */
 async function send(name, body) {

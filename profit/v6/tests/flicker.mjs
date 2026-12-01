@@ -38,7 +38,7 @@ const R = await import('../router.js');
 const tick = ms => new Promise(r => setTimeout(r, ms));
 let loads = 0, renders = 0, version = 1, slow = 0, fail = false;
 const plan = [];   // per load, in order: { ms, fail } (else slow / fail)
-R._usePage('home/index', {
+const HOME = {
   title: 'Home',
   async load() {
     loads++; const p = plan.shift() || { ms: slow, fail };
@@ -48,7 +48,8 @@ R._usePage('home/index', {
     return { v };
   },
   render(el, _ctx, data) { renders++; const p = document.createElement('p'); p.textContent = 'v' + data.v; el.append(p); },
-});
+};
+R._usePage('home/index', HOME);
 
 /* what the page body held after every change: 'blank', 'skeleton' or the page's text */
 const seen = [];
@@ -145,6 +146,23 @@ await ok('someone typing in the page: the fresh answer waits until they leave th
   await tick(30);
   assert.equal(renders, r0 + 1, 'swapped once they left the field');
   assert.equal(seen.at(-1), 'v30');
+});
+
+await ok('a page module that failed to import is not kept: it shows an error, and the next visit imports again', async () => {
+  plan.length = 0; version = 40;
+  const page = await (async () => { let n = 0; return { calls: () => n, fn: async () => { n++; if (n === 1) throw new Error('Failed to fetch dynamically imported module'); return { default: HOME }; } }; })();
+  R._setImporter(page.fn);
+  const r0 = renders;
+  R.refresh();
+  await tick(40);
+  assert.equal(page.calls(), 1);
+  assert.equal(renders, r0, 'nothing drawn from a failed import');
+  assert.ok(!seen.length || seen.at(-1) !== 'skeleton', 'not left on the skeleton');
+  R.refresh();                       // the next visit (or Try again)
+  await tick(40);
+  assert.equal(page.calls(), 2, 'imported again, not the kept failure');
+  assert.equal(renders, r0 + 1);
+  assert.equal(seen.at(-1), 'v40');
 });
 
 done('flicker.mjs');
