@@ -118,10 +118,19 @@ export const BUILT = new Set([
   'plan/calendar',
 ]);
 
+let importer = key => import(`./pages/${key}.js`);
+/** A test door: swap how a page module is imported (and forget the ones kept). */
+export function _setImporter(fn) { importer = fn; MODS.clear(); }
+
 function importPage(line, tab) {
   const key = line + '/' + tab;
   if (!BUILT.has(key)) return Promise.resolve(null);
-  if (!MODS.has(key)) MODS.set(key, import(`./pages/${line}/${tab}.js`).then(m => m.default || null, e => { console.warn('No page module at pages/' + key + '.js', e && e.message); return null; }));
+  /* a failed import (a dropped connection, a deploy mid visit) is not kept: the next visit or Try again imports again */
+  if (!MODS.has(key)) MODS.set(key, importer(key).then(m => m.default || null, e => {
+    MODS.delete(key);
+    console.warn('The page module pages/' + key + '.js did not load', e && e.message);
+    throw Object.assign(new Error('This page did not load. Check the connection and try again.'), { importFailed: true });
+  }));
   return MODS.get(key);
 }
 BUILT.add('meetings/past');
@@ -181,7 +190,8 @@ async function showPage(route, { soft = false } = {}) {
   if (mod && mod.cleanup) { try { mod.cleanup(); } catch {} }
   mod = null;
   const line = lineOf(route.line, brandBySlug(route.brand)), tabDef = line.tabs.find(t => t.id === route.tab) || line.tabs[0];
-  const m = await importPage(line.id, tabDef.id);
+  let m, failed = null;
+  try { m = await importPage(line.id, tabDef.id); } catch (e) { m = null; failed = e; }
   if (my !== ticket) return;
   const controls = (m && m.controls) || [];
   const frame = SHELL ? SHELL.frame(route, { line, tab: tabDef, controls: controls.filter(c => c !== 'mode') }) : plainFrame(document.getElementById('app'));
@@ -193,6 +203,10 @@ async function showPage(route, { soft = false } = {}) {
   const el = frame.body;
   const S = await states();
   if (my !== ticket) return;
+  if (failed) {
+    el.replaceChildren(S ? S.errorState({ title: 'Could not open ' + line.label, text: failed.message, onRetry: () => show(route, { soft: true }) }) : textNode(failed.message));
+    return;
+  }
   if (!m) {
     el.replaceChildren(S ? S.empty({ title: line.label, text: line.text, icon: line.icon, action: oldLink(line, tabDef, ctx.brand) }) : textNode(line.text));
     if (!soft) scrollTop();
