@@ -43,11 +43,6 @@ export function peopleStart(saved, answer) {
 }
 /** A filtered read older than the page's base read is read again fresh (a kept copy from before "Read again"). */
 export const olderThan = (asOf, base) => asOf != null && base != null && +new Date(asOf) < +new Date(base);
-/** A counter for answers: next() before a read or write, ok(n) after; an answer from before a newer one is dropped. */
-export function gate() {
-  let n = 0;
-  return { next: () => ++n, ok: t => t === n, get now() { return n; } };
-}
 /** A link the page may draw as href: http or https only, checked with the URL parser. -> the link or null */
 export function safeHref(u) {
   const s = String(u || '').trim();
@@ -159,4 +154,42 @@ export function dayLabel(s, now = Date.now()) {
   if (t == null) return '';
   const d = new Date(t), y = new Date(now).getUTCFullYear();
   return MON[d.getUTCMonth()] + ' ' + d.getUTCDate() + (d.getUTCFullYear() !== y ? ', ' + d.getUTCFullYear() : '');
+}
+
+/** The page's data and the order rules between Read again and the two writes, with no DOM so the tests drive it.
+    first: { photos, refs, link }; readAll({ fresh }) -> the same shape; readRefs({ fresh }) -> { items };
+    send(name, body) the page's write door.
+      reread()        always applies photos and the folder link; applies the reference list only when no write landed
+                      while it ran (that write's own list is newer). -> { refsApplied }
+      save(o)         inspo.save then a fresh list; always applies its own list, marks the new tile, opens Reference ads
+      note(o)         inspo.note then a fresh list; always applies its own list
+    The write counter moves only when a write lands, so a save that fails never makes a Read again drop its list. */
+export function createFlow({ act, first = {}, view = 'photos', readAll, readRefs, send }) {
+  const S = { photos: first.photos, refs: first.refs, link: first.link, view, newId: null };
+  let writes = 0;
+  const setRefs = items => { S.refs = { ...(S.refs || {}), data: { ...((S.refs && S.refs.data) || {}), items }, error: null, asOf: Date.now() }; writes++; };
+  return {
+    state: S,
+    get writes() { return writes; },
+    async reread() {
+      const mark = writes;
+      const d = await readAll({ fresh: true });
+      S.photos = d.photos; S.link = d.link;
+      const refsApplied = mark === writes;
+      if (refsApplied) S.refs = d.refs;
+      return { refsApplied };
+    },
+    async save({ url, note = '' }) {
+      const r = await saveRef({ act, url, note, send, reread: readRefs });
+      setRefs(r.items);
+      S.newId = (r.item && r.item.id) || null;
+      S.view = 'refs';
+      return r;
+    },
+    async note({ id, note = '' }) {
+      const list = await saveNote({ id, note, send, reread: readRefs });
+      setRefs(list);
+      return list;
+    },
+  };
 }

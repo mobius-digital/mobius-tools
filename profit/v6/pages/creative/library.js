@@ -18,7 +18,7 @@ import { canWrite } from './model.js';
 import { picture, query, setParam, said } from './sheet.js';
 import { assetsFor, inspoFor, linkFor, send, why } from './lib/reads.js';
 import { sampleWrite } from './lib/sample.js';
-import { PEOPLE, STUDIO, PHOTO_CAP, REF_CAP, countRow, capLine, settingChips, photoSrc, refFace, savedBy, saveRef, saveNote, linkProblem, dayLabel, peopleStart, hasLooks, olderThan, gate, safeHref } from './lib/model.js';
+import { PEOPLE, STUDIO, PHOTO_CAP, REF_CAP, countRow, capLine, settingChips, photoSrc, refFace, savedBy, linkProblem, dayLabel, peopleStart, hasLooks, olderThan, createFlow, safeHref } from './lib/model.js';
 import { CSS } from './lib/styles.js';
 import { CSS as PR_CSS } from './styles.js';
 
@@ -84,15 +84,16 @@ function page(root, ctx, first, ticket) {
   const s = ctx.session, act = ctx.brand.id, write = canWrite(s);
   /* this render's page only: a newer render (a new brand, a redraw) or cleanup makes every later answer here stale */
   const live = () => ALIVE && ticket === TICKET;
-  /* writes and Read again each take a number; an answer from before a newer one is dropped */
-  const turn = gate();
   const base = workers().ah;
+  /* the data and the order rules between Read again and the writes (lib/model.js createFlow) */
+  const F = createFlow({ act, first, view: query().get('v') === 'refs' ? 'refs' : 'photos', readAll: o => readAll(act, o), readRefs: o => rereadRefs(o), send });
   const st = {
-    view: query().get('v') === 'refs' ? 'refs' : 'photos',
+    get view() { return F.state.view; }, set view(v) { F.state.view = v; },
     q: '', people: peopleStart(settingNow(PEOPLE_KEY, 'all'), first.photos && first.photos.data), setting: '',
     adding: false, url: '', note: '', busy: false, newId: null, pending: false,
   };
   let photos = first.photos, refs = first.refs, link = first.link;
+  const pull = () => { photos = F.state.photos; refs = F.state.refs; link = F.state.link; st.newId = F.state.newId; };
   let grid = photos;           // the filtered read the grid draws from (the base read when no filter is on)
   let gridTicket = 0, timer = null;
 
@@ -114,18 +115,16 @@ function page(root, ctx, first, ticket) {
   }
 
   const filtered = () => !!(st.q || st.people !== 'all' || st.setting);
+  /* Read again: photos, the folder link and the grid always; the reference list only when no write landed meanwhile */
   async function reread() {
-    const t = turn.next();
-    try {
-      const d = await readAll(act, { fresh: true });
-      if (!turn.ok(t) || !live()) return;
-      photos = d.photos; refs = d.refs; link = d.link;
-      clearTimeout(timer);
-      if (filtered()) { if (await readGrid({ fresh: true })) st.pending = false; }
-      else { gridTicket++; grid = photos; st.pending = false; }
-      if (!turn.ok(t) || !live()) return;
-    } catch (e) { if (turn.ok(t) && live()) toast('Could not read the library again: ' + why(e), { tone: 'bad' }); }
-    if (turn.ok(t) && live()) { drawTop(); drawBody(); }
+    try { await F.reread(); }
+    catch (e) { if (live()) toast('Could not read the library again: ' + why(e), { tone: 'bad' }); return; }
+    if (!live()) return;
+    pull();
+    clearTimeout(timer);
+    if (filtered()) { if (await readGrid({ fresh: true })) st.pending = false; }
+    else { gridTicket++; grid = photos; st.pending = false; }
+    if (live()) { drawTop(); drawBody(); }
   }
 
   function drawAdd() {
@@ -141,15 +140,12 @@ function page(root, ctx, first, ticket) {
       const bad = linkProblem(st.url);
       if (bad) { msg.textContent = bad; urlIn.focus(); return; }
       st.busy = true; saveB.setAttribute('aria-disabled', 'true');
-      const t = turn.next();
       try {
-        const r = await saveRef({ act, url: st.url, note: st.note, send, reread: rereadRefs });
+        /* the save always applies its own list and opens Reference ads */
+        const r = await F.save({ url: st.url, note: st.note });
         if (!live()) return;
-        /* a newer write or Read again answered first: it holds this save too, so leave its list */
-        if (!turn.ok(t)) { st.url = ''; st.note = ''; st.adding = false; drawAdd(); toast(said(r.already ? 'Already saved. It is on the list.' : 'Saved to Reference ads.')); return; }
-        refs = { ...refs, data: { ...(refs.data || {}), items: r.items }, error: null, asOf: Date.now() };
-        st.newId = r.item && r.item.id;
-        st.url = ''; st.note = ''; st.adding = false; st.view = 'refs'; setParam('v', 'refs');
+        pull();
+        st.url = ''; st.note = ''; st.adding = false; setParam('v', 'refs');
         toast(said(r.already ? 'Already saved. It is on the list.' : 'Saved to Reference ads.'), { tone: r.already ? undefined : 'good' });
         drawAdd(); drawTop(); drawBody();
       } catch (e) {
@@ -315,16 +311,15 @@ function page(root, ctx, first, ticket) {
       const saveB = button('Save note', { kind: 'primary', size: 'sm', onClick: async () => {
         if (saveB.getAttribute('aria-disabled') === 'true') return;
         saveB.setAttribute('aria-disabled', 'true');
-        const t = turn.next();
         try {
-          const list = await saveNote({ id: cur.id, note: ta.value, send, reread: rereadRefs });
+          /* the note save always applies its own list */
+          const list = await F.note({ id: cur.id, note: ta.value });
           if (!live()) return;
+          pull();
           const now = list.find(x => x.id === cur.id) || { ...cur, note: ta.value.trim() };
           toast(said('Note saved.'), { tone: 'good' });
           drawNote(now);
-          /* a newer write or Read again answered first: its list already holds this note */
-          if (!turn.ok(t)) return;
-          refs = { ...refs, data: { ...(refs.data || {}), items: list }, asOf: Date.now() };
+          drawTop();
           if (st.view === 'refs') drawRefs();
         } catch (e) { toast(why(e), { tone: 'bad' }); saveB.removeAttribute('aria-disabled'); }
       } });

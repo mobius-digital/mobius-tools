@@ -13,7 +13,7 @@ import { STUDIO_SOURCE } from '../config.js';
 import { canWrite } from '../pages/creative/model.js';
 import { assetsFor, inspoFor, send } from '../pages/creative/lib/reads.js';
 import { sampleWrite, sampleAssets, sampleInspo, resetSample } from '../pages/creative/lib/sample.js';
-import { assetQuery, countRow, capLine, peopleFilter, photoSrc, refFace, withSaved, saveRef, saveNote, settingChips, linkProblem, STUDIO, PHOTO_CAP, REF_CAP, peopleStart, hasLooks, olderThan, gate, safeHref } from '../pages/creative/lib/model.js';
+import { assetQuery, countRow, capLine, peopleFilter, photoSrc, refFace, withSaved, saveRef, saveNote, settingChips, linkProblem, STUDIO, PHOTO_CAP, REF_CAP, peopleStart, hasLooks, olderThan, createFlow, safeHref } from '../pages/creative/lib/model.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const src = f => fs.readFileSync(path.join(ROOT, 'pages', 'creative', f), 'utf8');
@@ -201,17 +201,85 @@ await ok('review fix 3: Read again clears the waiting grid', () => {
   assert.match(s, /if \(await readGrid\(\{ fresh: true \}\)\) st\.pending = false;/);
   assert.match(s, /else \{ gridTicket\+\+; grid = photos; st\.pending = false; \}/);
 });
-await ok('review fix 4: an answer from before a newer write or Read again is dropped; the page checks its own render ticket', () => {
-  const g = gate();
-  const a = g.next(), b = g.next();
-  assert.equal(g.ok(a), false, 'the older answer is stale');
-  assert.equal(g.ok(b), true);
+await ok('review fix 4: the page checks its own render ticket; the order rules live in createFlow', () => {
   const s = noComments(src('library.js'));
   assert.match(s, /const live = \(\) => ALIVE && ticket === TICKET;/);
   assert.match(s, /page\(root, ctx, d, my\)/);
-  assert.equal((s.match(/turn\.next\(\)/g) || []).length, 3, 'Read again, the save and the note save each take a number');
   const body = s.slice(s.indexOf('function page('));
   assert.ok(!/!ALIVE\b/.test(body), 'the page body never checks the module flag alone');
+  assert.match(body, /await F\.reread\(\)/);
+  assert.match(body, /await F\.save\(/);
+  assert.match(body, /await F\.note\(/);
+  assert.ok(!/\bsaveRef\(|\bsaveNote\(/.test(body), 'every write goes through the flow');
+  /* Read again draws whenever the page is live: no answer number on its draw */
+  assert.match(body, /if \(live\(\)\) \{ drawTop\(\); drawBody\(\); \}/);
+});
+
+/* a promise the test lets go of by hand */
+const later = () => { let go; const p = new Promise(r => { go = r; }); return { p, go }; };
+const tick = () => new Promise(r => setTimeout(r, 0));
+function flowWorld() {
+  resetSample(); sent = [];
+  const first = { photos: { data: sampleAssets(NL), asOf: 1 }, refs: { data: sampleInspo(NL), asOf: 1 }, link: null };
+  const gates = { read: null, send: null, fail: null };
+  const newPhotos = () => { const d = sampleAssets(NL); d.counts = { ...d.counts, tagged: d.counts.tagged + 5 }; return d; };
+  const F = createFlow({ act: NL, first, view: 'photos',
+    /* Read again answers what the server held when it was asked: the list before the save lands */
+    readAll: async () => { const snap = { photos: { data: newPhotos(), asOf: 2 }, refs: { data: sampleInspo(NL), asOf: 2 }, link: { url: 'https://drive.example.com/new' } }; if (gates.read) await gates.read.p; return snap; },
+    readRefs: async () => sampleInspo(NL),
+    send: async (name, body) => { sent.push({ name, body }); if (gates.fail) throw new Error(gates.fail); if (gates.send) await gates.send.p; return sampleWrite(name, body); } });
+  return { F, gates, first };
+}
+await ok('a slow save while Read again runs: the save\'s tile is shown and the page opens Reference ads', async () => {
+  /* order 1: Read again answers after the save landed (its list is older than the save) */
+  let { F, gates } = flowWorld();
+  gates.read = later(); gates.send = later();
+  const rr = F.reread(); await tick();
+  const sv = F.save({ url: 'https://ads.example.com/ad/slow-one', note: 'slow' }); await tick();
+  gates.send.go(); const r = await sv;
+  gates.read.go(); const a = await rr;
+  assert.equal(a.refsApplied, false, 'the older list from Read again is not applied');
+  assert.equal(F.state.refs.data.items[0].url, 'https://ads.example.com/ad/slow-one', 'the saved tile is first');
+  assert.equal(F.state.newId, r.item.id);
+  assert.equal(F.state.view, 'refs');
+  /* order 2: Read again answers before the save lands; the save still applies its own list last */
+  ({ F, gates } = flowWorld());
+  gates.read = later(); gates.send = later();
+  const rr2 = F.reread(); await tick();
+  const sv2 = F.save({ url: 'https://ads.example.com/ad/slow-two', note: '' }); await tick();
+  gates.read.go(); assert.equal((await rr2).refsApplied, true);
+  gates.send.go(); await sv2;
+  assert.equal(F.state.refs.data.items[0].url, 'https://ads.example.com/ad/slow-two');
+  assert.equal(F.state.view, 'refs');
+  assert.equal(F.state.refs.data.items.filter(x => x.url === 'https://ads.example.com/ad/slow-two').length, 1);
+});
+await ok('a save during Read again: photos, counts and the folder link still update', async () => {
+  const { F, gates, first } = flowWorld();
+  gates.read = later();
+  const before = countRow(first.photos.data)[0].value;
+  const rr = F.reread(); await tick();
+  await F.save({ url: 'https://ads.example.com/ad/during', note: '' });
+  gates.read.go(); await rr;
+  assert.equal(F.state.photos.asOf, 2, 'the new photo read is applied');
+  assert.equal(countRow(F.state.photos.data)[0].value, before + 5, 'the counts moved');
+  assert.equal(F.state.link.url, 'https://drive.example.com/new');
+  assert.equal(F.state.refs.data.items[0].url, 'https://ads.example.com/ad/during', 'and the save\'s list stays');
+});
+await ok('a failed save moves nothing: Read again still applies its list; a note save applies its own list', async () => {
+  const { F, gates } = flowWorld();
+  gates.read = later();
+  const w0 = F.writes;
+  const rr = F.reread(); await tick();
+  await assert.rejects(F.save({ url: 'not a link' }));
+  gates.fail = 'Pick a brand to save it to.';
+  await assert.rejects(F.save({ url: 'https://ads.example.com/ad/refused' }), /Pick a brand/);
+  gates.fail = null;
+  assert.equal(F.writes, w0, 'a refused save never moves the counter');
+  gates.read.go();
+  assert.equal((await rr).refsApplied, true, 'so Read again keeps its list');
+  const list = await F.note({ id: 'in_s03', note: 'From the note' });
+  assert.equal(F.state.refs.data.items.find(x => x.id === 'in_s03').note, 'From the note');
+  assert.equal(list.length, F.state.refs.data.items.length);
 });
 await ok('review fix 5: the stored source word comes from config.js, not the product name', () => {
   assert.equal(STUDIO, STUDIO_SOURCE);
