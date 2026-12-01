@@ -38,13 +38,13 @@ import { modelLabel, modelOf } from '../../sources.js';
 import { sourceLogo } from '../../icons.js';
 import { isSample } from '../../data.js';
 import { fmtValue, datesLabel, relativeTime, NONE } from '../../fmt.js';
-import { refresh } from '../../router.js';
+import { refresh, currentRoute } from '../../router.js';
 import { periodFor, stepPeriod, latestPeriod, periodName, nextName, startFromQuery, withStart, platformRows, spendUnread, isPlatformChange, addsUpLine, reportRowFor, reportState, bestAds, addDays, plainNote,
   fromFrozen, FROZEN_MODEL, liveMoved, everyDayRead, onPeriodDays, weekBuckets, paceMonth, tileMissing, goalName, splitDates, mergeChanges } from './model.js';
 import { reportList, reportFrozen, adsWithState, reportLayouts } from './reads.js';
 import { BLOCK, DEFAULT_ORDER, layoutOrder } from '../../kit/blocks-catalog.js';
 import { usedLayout, liveFrom } from './layout.js';
-import { openBuilder } from './builder.js';
+import { openBuilder, onReportOf } from './builder.js';
 import { reportPanel, loadPanel } from './panel.js';
 import { confirm as confirmBox, toast } from '../../kit/overlay.js';
 import { adCreatives, sourceRows, storeFunnel, changeSplit, plainStatus } from '../../metrics.js';
@@ -222,7 +222,7 @@ function layoutButton(d, { phone = false } = {}) {
     : h('button', { type: 'button', class: 'btn secondary rp-every-btn', 'aria-haspopup': 'dialog' }, ic('columns'), h('span', null, 'Report layout'));
   b.addEventListener('click', () => {
     if (d.layouts && d.layouts.state === 'error') { toast('Could not read this brand\'s report layout. Try again in a moment.', { tone: 'bad' }); return; }
-    openBuilder({ brand: d.b, current: d.layouts ? d.layouts.current : null, rows: d.layouts ? d.layouts.rows : [], currentId: d.layouts ? d.layouts.currentId : null, onDone: () => refresh() });
+    openBuilder({ brand: d.b, current: d.layouts ? d.layouts.current : null, rows: d.layouts ? d.layouts.rows : [], currentId: d.layouts ? d.layouts.currentId : null, onDone: () => { if (onReportOf(currentRoute(), d.b)) refresh(); } });
   });
   return b;
 }

@@ -9,7 +9,7 @@ import { setReader, isSample } from '../data.js';
 import { WRITES } from '../write.js';
 import { CATALOG, BLOCK, DEFAULT_ORDER, layoutOrder, clientLayout } from '../kit/blocks-catalog.js';
 import { fromSpec, toSpec, moveKey, moveTo, canMove, removeKey, addKey, available, isDefault, usedLayout, liveFrom } from '../pages/reports/layout.js';
-import { layoutSaver, saverFor, forgetSavers, startOf, linkNote, focusAfterRemove, savedWords, NOT_SAVED, SAVE_HINT, GAVE_UP, NO_LINK_NOTE, BACKOFF } from '../pages/reports/builder.js';
+import { layoutSaver, saverFor, forgetSavers, startOf, linkNote, focusAfterRemove, savedWords, NOT_SAVED, SAVE_HINT, GAVE_UP, NO_LINK_NOTE, BACKOFF, STALLED, onReportOf } from '../pages/reports/builder.js';
 import { reportLayouts, reportFrozen } from '../pages/reports/reads.js';
 import { sampleLayouts, sampleLayoutSave, sampleLayoutUse, sampleFrozenLayout, resetSampleLayouts } from '../pages/reports/sample.js';
 import { publicView, sampleAnswer } from '../pages/reports/public.js';
@@ -258,6 +258,115 @@ await ok('7: a quiet line when no block in the layout is on the client link', ()
 });
 
 /* ---------- the read, two brands ---------- */
+/* ---------- the final round (PR B round 3) ---------- */
+await ok('F1: a reopen starts from the saver only while it has unsaved work; else from the page\'s fresh read', async () => {
+  const fresh = { id: 'db_6666666666', spec: toSpec(['numbers', 'day_by_day'], NL) };
+  let release;
+  const gate = new Promise(res => { release = res; });
+  let n = 0;
+  const r = recorder(async () => { if (++n === 2) await gate; return { id: 'db_6666666666' }; });
+  const s = layoutSaver({ act: NL, send: r.send, sample: false, delay: 1 });
+  s.change(['plan', 'read']); await s.flush();
+  assert.equal(s.unsaved(), false);
+  const read = startOf({ current: fresh, rows: [fresh], currentId: fresh.id, saver: s });
+  assert.deepEqual(read.order, ['numbers', 'day_by_day'], 'nothing unsaved: the fresh read wins over this tab\'s last ask');
+  assert.equal(read.inUse, true);
+  s.change(['plan']);
+  assert.deepEqual(startOf({ current: fresh, rows: [fresh], currentId: fresh.id, saver: s }).order, ['plan'], 'a change waiting wins');
+  await until(() => r.calls.length === 2);
+  assert.equal(s.waiting(), false); assert.equal(s.unsaved(), true, 'a save on its way is unsaved work');
+  assert.deepEqual(startOf({ current: fresh, rows: [fresh], currentId: fresh.id, saver: s }).order, ['plan'], 'a save in flight wins');
+  release(); await s.flush();
+  assert.deepEqual(startOf({ current: fresh, rows: [fresh], currentId: fresh.id, saver: s }).order, ['numbers', 'day_by_day'], 'landed: the fresh read again');
+  assert.ok(/saver && saver\.known\(\) && saver\.unsaved\(\)/.test(src('../pages/reports/builder.js')));
+});
+await ok('F1: a final refusal sets the wanted order back to the last one the server took, or clears known', async () => {
+  let n = 0;
+  const r = recorder(() => { if (++n === 2) throw fail(400); return { id: 'db_7777777777' }; });
+  const s = layoutSaver({ act: NL, send: r.send, sample: false, delay: 1 });
+  s.change(['read', 'plan']); await s.flush();
+  s.change(['plan']); await sleep(10); await s.flush();
+  assert.equal(r.calls.length, 2);
+  assert.deepEqual(s.want(), ['read', 'plan'], 'back to the order the server took'); assert.equal(s.known(), true);
+  assert.equal(s.waiting(), false);
+  const reset = recorder(name => { if (name === 'layout.save') throw fail(422); return { ok: true, report_layout_id: null }; });
+  const s3 = layoutSaver({ act: NL, send: reset.send, sample: false, delay: 50 });
+  await s3.reset();
+  s3.change(['plan']); await s3.flush();
+  assert.equal(s3.want(), null, 'after a reset the server took: back to the default order'); assert.equal(s3.known(), true);
+  const solo = recorder(() => { throw fail(403); });
+  const s2 = layoutSaver({ act: NL, send: solo.send, sample: false, delay: 1 });
+  s2.change(['plan']); await sleep(10); await s2.flush();
+  assert.equal(s2.want(), null); assert.equal(s2.known(), false, 'nothing ever taken: nothing known');
+  assert.deepEqual(startOf({ saver: s2, rows: [] }).order, PAGE);
+});
+await ok('F2: a change waiting with no timer says it saves with the next change, and the drawer sends it on open', async () => {
+  assert.equal(STALLED, 'Not saved yet. It saves with your next change.');
+  const r = recorder(() => { throw fail(0); });
+  const s = layoutSaver({ act: NL, send: r.send, sample: false, delay: 1, backoff: [2], onGiveUp: () => {} });
+  s.change(['plan']);
+  assert.equal(s.stalled(), false, 'a debounce is set');
+  assert.ok(await until(() => r.calls.length === 2 && s.stalled()), 'gave up: waiting with no timer');
+  const failedReset = recorder(name => { if (name === 'layout.use') throw fail(0); return { id: 'db_8888888888' }; });
+  const s2 = layoutSaver({ act: NL, send: failedReset.send, sample: false, delay: 50 });
+  s2.change(['plan']);
+  await s2.reset().catch(() => {});
+  assert.equal(s2.stalled(), true, 'a failed reset leaves the change waiting with no timer');
+  const b = src('../pages/reports/builder.js');
+  assert.ok(/saver\.stalled\(\) \? STALLED : saver\.waiting\(\) \? NOT_SAVED : SAVE_HINT/.test(b), 'the opening line');
+  assert.ok(/s\.gaveUp \? STALLED/.test(b), 'after the retries run out');
+  assert.ok(/setStatus\(saver\.stalled\(\) \? STALLED : 'Not saved: '/.test(b), 'after a failed reset');
+  assert.ok(/if \(saver\.stalled\(\)\) saver\.flush\(\);/.test(b), 'the drawer sends a stalled change on open');
+  assert.ok(b.indexOf('if (saver.stalled()) saver.flush();') > b.indexOf('saver.attach({'), 'after the drawer hears the saver');
+});
+await ok('F3: a failed save never cuts short or pushes back a newer change\'s debounce; the retry arms only for its own order', async () => {
+  for (const [delay, backoff, at, want] of [[60, [5], 25, 1], [30, [400], 120, 2]]) {
+    let release;
+    const gate = new Promise(res => { release = res; });
+    let n = 0;
+    const r = recorder(async () => { if (++n === 1) { await gate; throw fail(0); } return { id: 'db_9999999999' }; });
+    const s = layoutSaver({ act: NL, send: r.send, sample: false, delay, backoff, onGiveUp: () => {} });
+    s.change(['plan']); s.flush();
+    await until(() => r.calls.length === 1);
+    s.change(['read', 'plan']);           // the newer change, on its own debounce
+    release();
+    await sleep(at);
+    if (want === 1) assert.equal(r.calls.length, 1, 'the debounce was not cut short by the retry');
+    else assert.equal(r.calls.length, 2, 'the debounce was not pushed back by the retry');
+    await s.flush();
+    assert.deepEqual(fromSpec(r.calls[r.calls.length - 1].body.spec), ['read', 'plan'], 'the newer order is what went');
+    assert.equal(r.calls.length, 2, 'no retry of the old order');
+    s.stop();
+  }
+});
+await ok('F4: stop() means no retry arms after it, even for a save already on its way; the change stays waiting', async () => {
+  let release;
+  const gate = new Promise(res => { release = res; });
+  const r = recorder(async () => { await gate; throw fail(0); });
+  const s = layoutSaver({ act: NL, send: r.send, sample: false, delay: 1, backoff: [2], onGiveUp: () => {} });
+  s.change(['plan']);
+  await until(() => r.calls.length === 1);
+  s.stop();
+  release();
+  await sleep(40);
+  assert.equal(r.calls.length, 1, 'nothing armed after stop');
+  assert.equal(s.waiting(), true); assert.equal(s.stalled(), true);
+  assert.ok(/if \(stopped\) return;/.test(src('../pages/reports/builder.js')));
+});
+await ok('F5: a save landing after close redraws only while the route is still that brand\'s report page', () => {
+  const b = { id: NL, slug: 'north-loop' };
+  assert.equal(onReportOf({ view: 'brand', brand: 'north-loop', line: 'reports', tab: 'weekly' }, b), true);
+  assert.equal(onReportOf({ view: 'brand', brand: 'north-loop', line: 'reports', tab: 'monthly' }, b), true);
+  assert.equal(onReportOf({ view: 'brand', brand: 'north-loop', line: 'reports', tab: 'recaps' }, b), false, 'another Reports tab');
+  assert.equal(onReportOf({ view: 'brand', brand: 'north-loop', line: 'meta', tab: 'index' }, b), false, 'another page');
+  assert.equal(onReportOf({ view: 'brand', brand: 'clark', line: 'reports', tab: 'weekly' }, b), false, 'another brand');
+  assert.equal(onReportOf({ view: 'agency', brand: 'all', line: 'reports', tab: 'weekly' }, b), false, 'the agency view');
+  assert.equal(onReportOf(null, b), false); assert.equal(onReportOf({ line: 'reports', tab: 'weekly', brand: 'north-loop' }, null), false);
+  const r = src('../pages/reports/report.js');
+  assert.ok(/import \{ refresh, currentRoute \} from '\.\.\/\.\.\/router\.js';/.test(r));
+  assert.ok(/onDone: \(\) => \{ if \(onReportOf\(currentRoute\(\), d\.b\)\) refresh\(\); \}/.test(r), 'the redraw is guarded by the route');
+  assert.equal(fs.readFileSync(new URL('../router.js', import.meta.url), 'utf8').includes('onReportOf'), false, 'router.js is untouched');
+});
 await ok('the layout read is team only: allowed false asks nothing; the team asks profit with v=6, fresh', async () => {
   const seen = [];
   setReader(async (path, o) => { seen.push([path, o.worker]); return { dashboards: [{ id: 'db_cccccccccc', act: NL, spec: toSpec(['read', 'plan'], NL) }, { id: 'db_dddddddddd', act: NL, spec: { v: 5, blocks: [] } }], report_layout_id: 'db_cccccccccc' }; });

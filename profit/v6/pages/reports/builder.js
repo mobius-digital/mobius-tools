@@ -4,7 +4,8 @@
    One layout per brand, for its weekly and monthly reports. The rows are the blocks in order: Move up, Move down,
    Remove (and drag on a desktop); "Add a block" lists what is left, grouped. Every change saves itself (400ms after
    the last one) through write.js 'layout.save' with use: true, so the brand's reports draw it at once. A failed save
-   is kept and tried again after 4, 8 and 16 seconds, then it stops and says so. "Back to the default order" (asked
+   is kept and tried again after 4, 8 and 16 seconds, then it stops and says so; it then waits for the next change
+   (or the next time the drawer opens, which sends it at once). "Back to the default order" (asked
    first, in-app) clears the brand's layout through 'layout.use' with layout_id null, in line after any save. A sent
    report keeps the layout it was sent with; only drafts and new reports follow the builder.
    The saver lives per brand for the whole tab (not per drawer): reopening the drawer picks up its row id and any
@@ -22,6 +23,8 @@ import { sampleLayoutSave, sampleLayoutUse } from './sample.js';
 export const SAVE_HINT = 'Changes save as you make them.';
 export const NOT_SAVED = 'Not saved. Kept in this tab; retrying.';
 export const GAVE_UP = 'Report layout not saved. Try again.';
+/* the status line while a change waits with no timer (the retries ran out, or a reset failed) */
+export const STALLED = 'Not saved yet. It saves with your next change.';
 export const NO_LINK_NOTE = 'No block here is on the client link, so the link shows the standard report.';
 export const LAYOUT_NAME = 'Report layout';
 /* the waits before each retry of a failed save; after the last one the saver stops and says so */
@@ -35,14 +38,17 @@ const final = e => e && e.status >= 400 && e.status < 500 && e.status !== 408 &&
 /** The autosave for one brand. send(name, body) = write.js write (swapped in tests). Hooks (swap with attach):
     onState({ kind: 'waiting'|'saving'|'saved'|'error', at, error, retrying, gaveUp }), onLanded() after every save or
     reset the server took, onGiveUp() once the retries are spent (default: a toast).
-    -> { change, flush, reset, stop, attach, setId, id, saved, landings, want, known, busy, waiting } */
+    -> { change, flush, reset, stop, attach, setId, id, saved, landings, want, known, busy, waiting, unsaved, stalled } */
 export function layoutSaver({ act, id = null, send = write, sample = isSample(), delay = 400, backoff = BACKOFF,
   onState = () => {}, onLanded = () => {}, onGiveUp = () => toast(GAVE_UP, { tone: 'bad' }) } = {}) {
   const hooks = { onState, onLanded, onGiveUp };
   let pending = null, timer = null, chain = Promise.resolve(), lid = id, didSave = false, landings = 0;
-  let gen = 0, tries = 0, resetting = false;
-  /* want = the order the team last asked for (null = the default order); known = asked for anything in this tab */
-  let want = null, known = false;
+  let gen = 0, tries = 0, resetting = false, saving = false, stopped = false;
+  /* want = the order the team last asked for (null = the default order); known = asked for anything in this tab.
+     took / tookKnown = the last order the server accepted in this tab (null = the default order, after a reset). */
+  let want = null, known = false, took = null, tookKnown = false;
+  /* a final refusal: what the tab wants goes back to what the server last took (or to "nothing asked") */
+  const rollBack = () => { want = took ? [...took] : null; known = tookKnown; };
   const state = s => { try { hooks.onState(s); } catch {} };
   const landed = () => { didSave = true; landings++; try { hooks.onLanded(); } catch {} };
   const answer = async (name, body) => {
@@ -57,49 +63,55 @@ export function layoutSaver({ act, id = null, send = write, sample = isSample(),
     pending = null;
     const body = { ...(lid ? { id: lid } : {}), act, name: LAYOUT_NAME, spec: toSpec(order, act), use: true };
     state({ kind: 'saving' });
+    saving = true;
     try {
       const j = await answer('layout.save', body);
       if (j && j.id) lid = j.id;
-      tries = 0;
+      tries = 0; took = [...order]; tookKnown = true;
       state({ kind: 'saved', at: new Date() });
       landed();
     } catch (e) {
       /* a reset started meanwhile: this order is history, never put it back */
       if (g !== gen) return;
-      if (!pending) pending = order;            // a newer change wins; else keep this one
+      const newer = !!pending;                   // a newer change came in while this one was on its way
+      if (!newer) pending = order;               // the newer change wins; this one is kept only when alone
+      /* stopped: the order stays waiting, nothing is armed */
+      if (stopped) return;
       if (final(e)) {
-        if (pending === order) pending = null;   // drop only the order the server refused, never a newer one
+        if (!newer) { pending = null; rollBack(); }   // drop only the order the server refused, never a newer one
         state({ kind: 'error', error: e, retrying: false });
         return;
       }
+      /* the newer change has its own debounce on the way: never cut it short or push it back */
+      if (newer) return;
       if (tries < backoff.length) {
         const wait = backoff[tries++];
         state({ kind: 'error', error: e, retrying: true });
         clearTimeout(timer); timer = setTimeout(run, wait);
       } else {
-        tries = 0;                               // kept: the next change or a flush tries again
+        tries = 0;                               // kept: the next change, a flush or the next open tries again
         state({ kind: 'error', error: e, retrying: false, gaveUp: true });
         try { hooks.onGiveUp(); } catch {}
       }
-    }
+    } finally { saving = false; }
   };
-  const run = () => (chain = chain.then(save));
+  const run = () => { timer = null; return (chain = chain.then(save)); };
   return {
     change(order) {
-      pending = [...order]; want = [...order]; known = true; tries = 0;
+      pending = [...order]; want = [...order]; known = true; tries = 0; stopped = false;
       clearTimeout(timer); state({ kind: 'waiting' }); timer = setTimeout(run, delay);
     },
     flush() { clearTimeout(timer); return run(); },
     /* the brand back to today's default order, in line after any save already on its way. The saved row stays, for
        the next change. A save that fails while this waits never comes back (gen). */
     reset() {
-      clearTimeout(timer);
+      clearTimeout(timer); timer = null;
       const before = pending;
       pending = null; gen++; tries = 0; resetting = true;
       const p = chain.then(async () => {
         try {
           const j = await answer('layout.use', { act, layout_id: null });
-          want = null; known = true;
+          want = null; known = true; took = null; tookKnown = true;
           state({ kind: 'saved', at: new Date() });
           landed();
           return j;
@@ -112,7 +124,7 @@ export function layoutSaver({ act, id = null, send = write, sample = isSample(),
       return p;
     },
     /* no more timers or retries; a change still waiting stays waiting */
-    stop() { clearTimeout(timer); timer = null; tries = 0; },
+    stop() { clearTimeout(timer); timer = null; tries = 0; stopped = true; },
     attach(next = {}) { for (const k of ['onState', 'onLanded', 'onGiveUp']) if (typeof next[k] === 'function') hooks[k] = next[k]; },
     setId(x) { if (!lid && x) lid = x; },
     id: () => lid,
@@ -122,6 +134,10 @@ export function layoutSaver({ act, id = null, send = write, sample = isSample(),
     known: () => known,
     busy: () => resetting,
     waiting: () => !!pending,
+    /* work the server has not had back yet: a change waiting, a save or a reset on its way */
+    unsaved: () => !!pending || saving || resetting,
+    /* a change waits and nothing is set to send it (the retries ran out, a reset failed, or stopped) */
+    stalled: () => !!pending && !timer && !saving && !resetting,
   };
 }
 
@@ -139,17 +155,23 @@ export function forgetSavers() { for (const s of SAVERS.values()) s.stop(); SAVE
 
 /** Where the drawer starts. The saved row id comes apart from the order: after "Back to the default order" the
     brand has no layout in use but keeps its row, and the next change must update that row, not make another.
-    A saver that already holds this tab's last ask wins over the page's (maybe older) read.
+    The saver's state wins only while it holds work the server has not had back (a change waiting, a save or a
+    reset on its way); otherwise the page's fresh read is the truth (another tab or a teammate may have moved it).
     -> { order, id, inUse } */
 export function startOf({ current = null, rows = [], currentId = null, saver = null } = {}) {
   const id = (current || (Array.isArray(rows) && rows[0]) || {}).id || null;
-  if (saver && saver.known()) {
+  if (saver && saver.known() && saver.unsaved()) {
     const w = saver.want() ? fromSpec(toSpec(saver.want())) : [];
     return { order: w.length ? w : [...DEFAULT_ORDER.page], id: saver.id() || id, inUse: w.length > 0 };
   }
   const from = current && currentId ? fromSpec(current.spec) : [];
   return { order: from.length ? from : [...DEFAULT_ORDER.page], id, inUse: !!currentId && from.length > 0 };
 }
+
+/** Is this route still the brand's Weekly or Monthly report page? A save that lands after the drawer closed redraws
+    only then: never a page the reader has moved on to. route = router.js currentRoute(). */
+export const onReportOf = (route, brand) => !!route && !!brand && route.view !== 'agency' && route.line === 'reports'
+  && (route.tab === 'weekly' || route.tab === 'monthly') && route.brand === brand.slug;
 
 /** The quiet line when nothing in the order reaches the client link (the link then draws the standard report). */
 export const linkNote = order => (clientLayout({ order }) ? null : NO_LINK_NOTE);
@@ -169,24 +191,27 @@ const finePointer = () => { try { return matchMedia('(pointer: fine)').matches; 
 
 /** Open the builder for a brand. current = the brand's layout row in use (reads.js reportLayouts .current) or null;
     rows = the brand's layout rows; currentId = the id in use; onDone() redraws the page after a save lands (on close
-    while the drawer is open, at once once it is closed). */
+    while the drawer is open, at once once it is closed; report.js redraws only while the route is still that brand's
+    report page). */
 export function openBuilder({ brand, current = null, rows = [], currentId = null, onDone = () => {} } = {}) {
   if (!brand || !brand.id) return null;
   const saver = saverFor(brand.id, { id: (current || rows[0] || {}).id || null });
   const start = startOf({ current, rows, currentId, saver });
   saver.setId(start.id);
   let order = start.order, inUse = start.inUse, open = true, landedOpen = false;
-  const status = h('p', { class: 'rp-bld-st muted', role: 'status', 'aria-live': 'polite' }, saver.waiting() ? NOT_SAVED : SAVE_HINT);
+  const status = h('p', { class: 'rp-bld-st muted', role: 'status', 'aria-live': 'polite' }, saver.stalled() ? STALLED : saver.waiting() ? NOT_SAVED : SAVE_HINT);
   const setStatus = (text, tone) => { status.textContent = text; status.className = 'rp-bld-st ' + (tone === 'bad' ? 'bad' : 'muted'); };
   saver.attach({
     onState(s) {
       if (!open) return;
       if (s.kind === 'waiting' || s.kind === 'saving') setStatus('Saving...');
       else if (s.kind === 'saved') setStatus(savedWords(s.at));
-      else if (s.kind === 'error') setStatus(s.retrying ? NOT_SAVED : s.gaveUp ? GAVE_UP : 'Not saved: ' + ((s.error && s.error.message) || 'the server said no') + '.', 'bad');
+      else if (s.kind === 'error') setStatus(s.retrying ? NOT_SAVED : s.gaveUp ? STALLED : 'Not saved: ' + ((s.error && s.error.message) || 'the server said no') + '.', 'bad');
     },
     onLanded() { if (open) landedOpen = true; else onDone(); },
   });
+  /* a change left waiting with nothing set to send it (the retries ran out, a reset failed): opening sends it now */
+  if (saver.stalled()) saver.flush();
   const list = h('ol', { class: 'rp-bld-list', tabindex: '-1', 'aria-label': 'Blocks on the report, in order' });
   const adds = h('div', { class: 'rp-bld-add' });
   const note = h('p', { class: 'rp-bld-note muted' }, NO_LINK_NOTE);
@@ -268,7 +293,8 @@ export function openBuilder({ brand, current = null, rows = [], currentId = null
       paint(null);
     } catch (e) {
       paint(null);
-      setStatus('Not saved: ' + ((e && e.message) || 'could not reach the server') + '.', 'bad');
+      /* the team's last change came back to wait: it saves with the next change */
+      setStatus(saver.stalled() ? STALLED : 'Not saved: ' + ((e && e.message) || 'could not reach the server') + '.', 'bad');
       toast('The default order was not saved. Try again.', { tone: 'bad' });
     }
     list.focus();
