@@ -148,8 +148,7 @@ export function openSuggest(ctx, { row = null } = {}) {
   function rowEl(call, { compact = false } = {}) {
     const c = liveCall(call);
     const raw = c.raw || {};
-    const facts = (c.facts || []).filter(f => f && f.label !== 'Goal used').slice(0, 4);
-    const used = (c.facts || []).find(f => f && f.label === 'Goal used');
+    const facts = (c.facts || []).slice(0, 4);
     const why = c.handsOff ? 'Hands off: read only' : c.expired ? 'Old read: past its window'
       : blocked(c) ? (prospecting(c) ? APP_NAME + ' will not turn off or cut a New people set. It needs new ads.' : 'No Yes here: it would not make exactly the change this row shows.') : null;
     const act = compact ? null : yesNo(c, done(call));
@@ -159,7 +158,7 @@ export function openSuggest(ctx, { row = null } = {}) {
       h('div', { class: 'sg-top' }, suggestChip(call), h('span', { class: 'sg-lv' }, LEVEL[c.level] || 'Ad set'), h('span', { class: 'sg-nm' }, c.objectName || raw.name || '')),
       c.reason ? h('p', { class: 'sg-why' }, c.reason) : null,
       facts.length && !compact ? h('div', { class: 'sg-f' }, facts.map(f => h('span', { class: f.tone || '' }, f.label + ' ', h('b', null, f.value)))) : null,
-      c.rule && !compact ? h('p', { class: 'sg-rule' }, 'Rule: ' + String(c.rule).replace(/\.+$/, '') + (c.goal && c.goal.name ? '. Judged against ' + c.goal.name : '') + (used ? '. ' + used.value : '')) : null,
+      c.rule && !compact ? h('p', { class: 'sg-rule' }, 'Rule: ' + String(c.rule).replace(/\.+$/, '') + (c.goal && c.goal.name ? '. Judged against ' + String(c.goal.name).replace(/^Goal /, 'the goal of ') : '')) : null,
       mode === 'ai' && c.aiNote && !compact ? h('p', { class: 'sg-ai' }, ic('ai'), c.aiNote) : null,
       c.aiChanged && !compact ? h('p', { class: 'sg-ai' }, ic('ai'), 'The AI changed this suggestion; the words and the move are the AI’s.') : null,
       does,

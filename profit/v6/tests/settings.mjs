@@ -48,7 +48,8 @@ await ok('done when: a goal saved here is the goal every page reads, in the same
   assert.equal(m.value, 2.8); assert.equal(m.name, 'Meta goal 2.80x');
   /* the Meta call carries that goal (calls.js asks the same resolver) */
   const c = (await callsFor(nl())).calls.find(x => x.id === 'bl_nl_1');
-  assert.equal(c.goal.name, 'Meta goal 2.80x');
+  /* the row was judged on 2.50x (the buyer list's goal_roas): it names that one goal (UL-6) and carries the saved one beside it */
+  assert.equal(c.goal.screen, 2.8); assert.equal(c.goal.name, 'Goal 2.50x');
   assert.deepEqual(sent.map(s => s[0]), ['brand.save', 'rules.save']);
   setWriter(null);
 });

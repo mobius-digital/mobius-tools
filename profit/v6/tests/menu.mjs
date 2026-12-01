@@ -42,7 +42,7 @@ await ok('area tabs', () => {
   assert.deepEqual(tabs('store'), ['Sales', 'Products', 'Website']);
   assert.deepEqual(tabs('customers'), ['Value', 'Channel overlap']);
   assert.deepEqual(tabs('plan'), ['Pace', 'Profit', 'Calendar']);
-  assert.deepEqual(tabs('reports'), ['Weekly', 'Monthly', 'Sale recaps']);
+  assert.deepEqual(tabs('reports'), ['Weekly', 'Monthly'], 'Sale recaps stays hidden while it is empty');
 });
 await ok('Email and SMS: a brand line right after Store, three tabs, everyone opens it', () => {
   const l = lineOf('email');

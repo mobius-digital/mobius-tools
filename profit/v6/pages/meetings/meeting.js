@@ -98,6 +98,8 @@ function controller(root, ctx, kind) {
   C.start = async () => {
     ctx.setHead({ title: isClient ? 'Client call' : 'Team meeting' });
     if (role === 'client') { root.append(empty({ title: 'The team\'s page', text: 'Meetings are run by the team.', icon: 'lock' })); return; }
+    /* listen before the brand picker draws: picking a brand only changes ?brand= (the router does not redraw for that) */
+    window.addEventListener('lx:query', onQuery);
     if (isSample()) setWriter(sampleWrite);
     root.append(page);
     page.append(skeleton('tile', 4));
@@ -130,7 +132,6 @@ function controller(root, ctx, kind) {
     C.poll = setInterval(tick, POLL_MS);
     C.clockTimer = setInterval(() => { if (C.clock) C.clock.paint(); }, 15e3);
     document.addEventListener('visibilitychange', onVis);
-    window.addEventListener('lx:query', onQuery);
   };
   C.stop = () => {
     /* typing still in its debounce is sent (or kept in this tab), never dropped */
@@ -446,7 +447,8 @@ function controller(root, ctx, kind) {
       if (C.stopped) return;
       const [merGoal, cacGoal] = await x.goals;
       if (r.read === 'none') {
-        head.append(isClient ? null : pill('quiet', 'Report not made yet'));
+        /* append() prints a null as the word "null": a client gets nothing here */
+        if (!isClient) head.append(pill('quiet', 'Report not made yet'));
         const make = !isClient ? h('button', { type: 'button', class: 'btn primary sm' }, 'Make it') : null;
         if (make) make.addEventListener('click', async () => {
           make.disabled = true; make.textContent = 'Making';
@@ -458,7 +460,8 @@ function controller(root, ctx, kind) {
       }
       if (r.read === 'error') { swap(body, errLine('Could not read the weekly report.', r.note)); return; }
       const f = r.frozen;
-      head.append(isClient ? null : pill(r.state.tone, r.state.text),
+      if (!isClient) head.append(pill(r.state.tone, r.state.text));
+      head.append(
         h('span', { class: 'mt-note' }, 'Numbers as they will be sent' + (r.generatedAt ? ', made ' + stamp(r.generatedAt, x.b.tz) : '')),
         h('span', { class: 'mt-note' }, title('store_sales') + ': ' + r.scope));
       const prevWord = 'Previous week';

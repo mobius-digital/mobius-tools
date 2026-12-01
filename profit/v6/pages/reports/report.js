@@ -39,7 +39,7 @@ import { sourceLogo } from '../../icons.js';
 import { isSample } from '../../data.js';
 import { fmtValue, datesLabel, relativeTime, NONE } from '../../fmt.js';
 import { refresh, currentRoute } from '../../router.js';
-import { periodFor, stepPeriod, latestPeriod, periodName, nextName, startFromQuery, withStart, platformRows, spendUnread, isPlatformChange, addsUpLine, reportRowFor, reportState, bestAds, addDays, plainNote,
+import { periodFor, stepPeriod, latestPeriod, periodName, nextName, startFromQuery, withStart, platformRows, spendUnread, isPlatformChange, addsUpLine, reportRowFor, lastSentRow, reportState, bestAds, addDays, plainNote,
   fromFrozen, FROZEN_MODEL, liveMoved, everyDayRead, onPeriodDays, weekBuckets, paceMonth, tileMissing, goalName, splitDates, mergeChanges } from './model.js';
 import { reportList, reportFrozen, adsWithState, reportLayouts } from './reads.js';
 import { BLOCK, DEFAULT_ORDER, layoutOrder } from '../../kit/blocks-catalog.js';
@@ -154,6 +154,10 @@ export function reportPage(kind) {
       const adRoasGoal = adGoal && adGoal.value != null ? null : await goalFor(b, 'roas', { platform: 'meta' }).catch(() => null);
       const row = reportRowFor(list.rows, p);
       const sent = !!(row && String(row.status || '').toLowerCase() === 'sent');
+      /* UL-7: a client reads the report the team sent, never a second set of numbers. A period with a report row that
+         is not sent yet (a draft the team is still working on) shows "not sent yet" and a link to the last one sent,
+         so the client never sees live numbers that will differ from the copy that lands on Monday. */
+      if (asClient() && row && !sent) return { b, notSent: true, p, name, lastSent: lastSentRow(list.rows, kind) };
       /* the sample world sizes its frozen copy to the sample store, so "as sent" and "live now" agree within a few percent.
          Any report row is read frozen (a draft shows the numbers that will be sent). */
       /* review N1: a draft is drawn frozen for the team only; a client (and See as client) has no draft row, so it sees
@@ -166,7 +170,8 @@ export function reportPage(kind) {
       const frozen = frozenRead && frozenRead.data ? fromFrozen(frozenRead.data) : null;
       const fit = m => sampleFit(m, p);
       const live = { store: fit(store), spend: fit(spend), mer: fit(mer), nc: fit(nc), ncCost: fit(ncCost), avg: fit(avg), ord: fit(ord), credited: by(credited), roas: by(roasM) };
-      const useFrozen = !!(frozen && ctx.attribution === FROZEN_MODEL);
+      /* a sent report reads its frozen copy for everyone; only the team may switch it to a live model */
+      const useFrozen = !!(frozen && (ctx.attribution === FROZEN_MODEL || (sent && asClient())));
       /* the goal objects ride on the live metrics (goals.js); the frozen copy keeps them */
       const shown = useFrozen ? { ...frozen, mer: { ...frozen.mer, goal: live.mer.goal }, ncCost: { ...frozen.ncCost, goal: live.ncCost.goal } } : live;
       return { b, today, p, prevP, name, win, ...shown, live, frozen, frozenRead, useFrozen, sent, row, panel, layouts, layout, ads: adList, ch, list, be, mtd, mtdWin, mtdSpend, plan, credit, funnel, pm, adGoal, adRoasGoal, attr: ctx.attribution };
@@ -174,6 +179,16 @@ export function reportPage(kind) {
     render(root, ctx, d) {
       addStyles('rp-css', CSS);
       if (d.none) { root.append(empty({ title: 'Pick a brand', text: 'Reports are made per brand. Pick one in the brand switcher.', icon: 'report' })); return; }
+      if (d.notSent) {
+        const last = d.lastSent;
+        const to = last ? base().replace(/\/(weekly|monthly)$/, '/' + last.period) + '?' + withStart(query(), last.period_start) : null;
+        root.append(h('div', { class: 'rp' }, empty({ title: 'Not sent yet', icon: 'report',
+          text: `Your ${KIND_WORD[kind].toLowerCase()} for ${d.name} is not sent yet. It comes after our call, with the numbers we checked.`,
+          action: to ? h('a', { class: 'btn secondary', href: to }, 'Open the last one sent') : null })));
+        ctx.setHead({ title: 'Reports', ownPeriod: { label: d.name, reason: 'Reports go by full week or full month' } });
+        onQ = () => refresh(); window.addEventListener('lx:query', onQ);
+        return;
+      }
       TEAM = canEdit(ctx);
       onQ = () => refresh();
       window.addEventListener('lx:query', onQ);

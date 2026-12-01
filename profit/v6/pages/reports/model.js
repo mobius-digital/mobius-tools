@@ -323,6 +323,8 @@ const WD = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 /** The row in /api/reports for a period, or null. */
 export const reportRowFor = (rows, p) => (rows || []).find(r => r && r.period === p.kind && r.period_start === p.from) || null;
+/** The newest sent report of a kind, or null (a client is sent there when the current period is not sent yet). */
+export const lastSentRow = (rows, kind) => (rows || []).filter(r => r && r.period === kind && String(r.status || '').toLowerCase() === 'sent' && r.period_start).sort((a, b) => (a.period_start < b.period_start ? 1 : -1))[0] || null;
 /** { text, tone } for the chip. Tones: good (sent), quiet, warn. tz for the sent day. */
 export function reportState(row, tz = 'America/Chicago') {
   if (!row) return { text: 'Not made yet', tone: 'quiet' };

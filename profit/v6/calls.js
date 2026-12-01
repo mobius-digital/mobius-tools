@@ -60,7 +60,7 @@ async function rowToCall(r, ctx) {
   const measure = r.metric === 'cpa' ? 'cpa' : r.metric === 'ncpa' ? 'ncpa' : r.metric === 'cpl' ? 'cpl' : 'roas';
   const gk = brand.id + '|' + measure + '|' + platform;
   if (!ctx.goals.has(gk)) ctx.goals.set(gk, goalFor(brand, measure, { platform }));
-  const goal = await ctx.goals.get(gk);
+  let goal = await ctx.goals.get(gk);
   const level = card.level || r.level || 'adset';
   const objectId = String(r.ad_id || (level === 'adset' ? r.adset_id : null) || (level === 'campaign' ? r.campaign_id : null) || r.object_id || r.object || r.key);
   /* a changed row with no card of its own takes its kind from the AI's move */
@@ -73,11 +73,10 @@ async function rowToCall(r, ctx) {
   if (r.kind === 'minoff') label = r.then === 'pause' && !PROSPECTING.test([r.name, card.object, r.adset, r.set, r.campaign].filter(Boolean).join(' ')) ? 'Take the minimum off and pause' : 'Take the minimum off';
   if (r.kind === 'fix') label = 'Note';
   const facts = (card.facts || []).map(f => ({ label: f.l, value: f.v, tone: f.good ? 'good' : f.bad ? 'bad' : null }));
-  /* the goal the engine judged on, against the goal the screen names */
+  /* one goal per row: the goal the engine judged this row on. Where it differs from the brand's goal the row names
+     only the one it used (two goals on one row read as a contradiction next to a Yes button) */
   const used = num(measure === 'roas' ? r.goal_roas : r.goal);
-  if (used > 0 && goal.value > 0 && Math.abs(used - goal.value) > 0.005) {
-    facts.push({ label: 'Goal used', value: `Judged on ${goalText(measure, used)}, goal is ${goalText(measure, goal.value)}`, tone: 'warn' });
-  }
+  if (used > 0 && !(goal.value > 0 && Math.abs(used - goal.value) <= 0.005)) goal = { ...goal, value: used, name: 'Goal ' + goalText(measure, used), rung: 'engine', screen: goal.value > 0 ? goal.value : null };
   const names = [r.name, card.object, r.adset, r.set].filter(Boolean).join(' ');
   /* hard rule 1: a prospecting set is never cut for weak ROAS */
   if ((kind === 'cut' || kind === 'trim') && (level === 'adset' || level === 'campaign') && PROSPECTING.test(names)) {
@@ -170,11 +169,12 @@ const warKind = c => (c === 'raise50' || c === 'raise25' ? 'raise' : c === 'cut'
 export async function warRoomCall(brand, { now = Date.now() } = {}) {
   const w = await warRead(brand, now);
   if (!w || !w.res.gate || !w.res.gate.light) return null;
-  const goal = await goalFor(w.b, 'store_mer', { date: localDate(w.b.tz, now) });
+  let goal = await goalFor(w.b, 'store_mer', { date: localDate(w.b.tz, now) });
   const kind = w.res.gate.light === 'green' ? 'raise' : w.res.gate.light === 'red' ? 'cut' : 'hold';
   const T = w.res.windows.today;
   const facts = [{ label: 'Store MER today', value: T.mer == null ? 'No data' : T.mer.toFixed(2) + 'x', tone: kind === 'raise' ? 'good' : kind === 'cut' ? 'bad' : null }];
-  if (okNum(w.res.goal) && goal.value > 0 && Math.abs(w.res.goal - goal.value) > 0.005) facts.push({ label: 'Goal used', value: `Judged on ${goalText('store_mer', w.res.goal)}, goal is ${goalText('store_mer', goal.value)}`, tone: 'warn' });
+  /* one goal per call: the one the War Room judged on */
+  if (okNum(w.res.goal) && w.res.goal > 0 && !(goal.value > 0 && Math.abs(w.res.goal - goal.value) <= 0.005)) goal = { ...goal, value: w.res.goal, name: 'Goal ' + goalText('store_mer', w.res.goal), rung: 'engine', screen: goal.value > 0 ? goal.value : null };
   return {
     id: 'war:' + w.b.id, brandId: w.b.id, level: 'brand', objectId: w.b.id, objectName: w.res.name || null, parentName: null,
     kind, label: w.expired ? 'Old read' : kind === 'raise' ? 'Raises allowed' : kind === 'cut' ? 'Cuts only' : 'Hold', tone: w.expired ? 'quiet' : TONE[kind],

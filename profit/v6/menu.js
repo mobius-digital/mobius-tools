@@ -36,7 +36,8 @@ const AREAS = [
   L('plan', 'Plan', 'target', 'all', 'The month against its goal and pace, profit after costs, and the calendar of sales, launches and sends.',
     [t('pace', 'Pace'), t('profit', 'Profit'), t('calendar', 'Calendar')]),
   L('reports', 'Reports', 'report', 'all', 'Weekly and monthly reports: sales, spend and MER against goal, a row per platform, best ads, what we changed and what happened.',
-    [t('weekly', 'Weekly'), t('monthly', 'Monthly'), t('recaps', 'Sale recaps')]),
+    /* Sale recaps is hidden while it has nothing to show: the recap source is not in the pipeline yet (pages/reports/recaps.js) */
+    [t('weekly', 'Weekly'), t('monthly', 'Monthly')]),
   L('changes', 'Changes', 'undo', 'all', 'Every change on the brand, who made it, why, and what happened after, each with Undo.'),
 ];
 const EMAIL = L('email', 'Email and SMS', 'mail', 'all', 'What email and texts bring in: sales and their share of store sales, campaigns against flows, every send, every flow and the list.', [t('overview', 'Overview'), t('campaigns', 'Campaigns'), t('flows', 'Flows')]);

@@ -66,7 +66,8 @@ await ok('a saved Meta goal reaches Home and the Meta call, after a reload too',
   await reload();
   assert.equal((await goalFor(nl(), 'roas', { platform: 'meta' })).value, 2.8, 'after a reload, from the saved copy');
   const c = (await callsFor(nl())).calls.find(x => x.id === 'bl_nl_1');
-  assert.equal(c.goal.name, 'Meta goal 2.80x');
+  /* the row was judged on 2.50x (the buyer list's goal_roas): it names that one goal (UL-6) and carries the saved one beside it */
+  assert.equal(c.goal.screen, 2.8); assert.equal(c.goal.name, 'Goal 2.50x');
 });
 
 await ok('costs never duplicate: the redraw after a save is the saved list, the next save starts from it', async () => {
