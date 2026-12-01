@@ -69,6 +69,13 @@ await ok('the cron writes last_event_at and events_24h per shop, and purges old 
   assert.equal(out.purged, 1, 'only the old page_viewed row goes; the old checkout_completed stays');
   assert.equal(count(px, 'lc_event', `event_id = 'a2'`), 1);
   assert.equal(await purgeOld(env), 0);
+  /* review R2-4: the shop list comes from p_lc_shop, not a scan of lc_session; a turned-off pixel row still counts */
+  px.exec(`UPDATE lc_event SET received_at = datetime('now', '-100 days') WHERE event_id = 'a3' AND name = 'page_viewed'`);
+  shared.exec(`UPDATE p_lc_shop SET enabled = 0`);
+  px.exec(`DELETE FROM lc_session`);
+  assert.equal(count(px, 'lc_event', `event_id = 'a3' AND received_at < datetime('now', '-90 days')`), 1, 'a3 is an old page view');
+  assert.equal(await purgeOld(env), 1);
+  assert.equal(count(px, 'lc_event', `event_id = 'a3'`), 0);
   const quiet = await cronTick(env, new Date('2026-12-01T09:05:00Z'));
   assert.equal(quiet.purged, undefined, 'the purge runs once a day');
 });

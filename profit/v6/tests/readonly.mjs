@@ -131,6 +131,7 @@ const ALLOWED = {
   'adtags.check': { worker: 'ah', method: 'POST', path: '/api/adtags/apply' },
   'adtags.apply': { worker: 'ah', method: 'POST', path: '/api/adtags/apply' },
   'google.suffix': { worker: 'ah', method: 'POST', path: '/api/google/write' },
+  'pixel.set': { worker: 'profit', method: 'POST', path: '/api/shopify/pixel' },
 };
 await ok('WRITES is exactly the reviewed list and frozen', () => {
   assert.deepEqual(JSON.parse(JSON.stringify(WRITES)), ALLOWED);

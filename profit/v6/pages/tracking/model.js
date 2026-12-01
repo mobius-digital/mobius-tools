@@ -1,4 +1,4 @@
-/* Agency > Tracking: the pure parts (no DOM, no network), so tests/tracking.mjs can run them.
+/* Agency > Tracking (Tags, Pixel, Coverage): the pure parts (no DOM, no network), so tests/tracking.mjs can run them.
    The tag states come from account-health adtags.js metaTagState: standard, legacy, partial, untagged.
    The staged apply: a Check (write.js 'adtags.check', always dry: true) comes first; Apply ('adtags.apply', the owner
    only) is open only after a Check of the same body, and sends only the ads that Check said are ready. */
@@ -85,6 +85,70 @@ export function stager(act, { owner = false, send } = {}) {
     last: () => st.result,
   };
   return S;
+}
+
+/* ---------- Tracking > Pixel (own tracking PR 3): profit shoppixel.js, GET /api/shopify/pixel?act=all ---------- */
+export const PIXEL_WORD = { on: 'On', quiet: 'On, no visits yet', scopes: 'Needs permission', off: 'Off' };
+export const PIXEL_TONE = { on: 'good', quiet: 'warn', scopes: 'bad', off: 'quiet' };
+export const PIXEL_HELP = {
+  on: 'Visits are arriving. Each order can be tied to the clicks before it.',
+  quiet: 'The pixel is on but no visit has arrived in 24 hours. Check the theme embed is switched on in the store.',
+  scopes: 'The store has not allowed the two pixel permissions yet. Open the Mobius Digital app inside Shopify and press Turn on there.',
+  off: 'Visit tracking is off for this store.',
+};
+/** One brand's pixel state in a word: on (visits in 24 hours), quiet (on, none), scopes (cannot turn on yet), off. */
+export function pixelState(r) {
+  if (r && r.on) return n0(r.events_24h) > 0 ? 'on' : 'quiet';
+  return r && r.scopes_ok === false ? 'scopes' : 'off';
+}
+/** Every brand with a store, the ones that need a look first (quiet, then needs permission, then off, then on). */
+export function pixelRows(brands = []) {
+  const rank = { quiet: 0, scopes: 1, off: 2, on: 3 };
+  return brands.map(b => {
+    const state = pixelState(b);
+    return { act: b.act_id, name: b.name || b.act_id, shop: b.shop, on: !!b.on, state, word: PIXEL_WORD[state], tone: PIXEL_TONE[state],
+      events24h: b.events_24h == null ? null : n0(b.events_24h), lastEvent: b.last_event_at || null, embedSeen: b.embed_seen_at || null, emailMatch: !!b.email_match };
+  }).sort((a, b) => rank[a.state] - rank[b.state] || String(a.name).localeCompare(b.name));
+}
+export function pixelTotals(rows = []) {
+  return { stores: rows.length, on: rows.filter(r => r.on).length, visits: rows.reduce((s, r) => s + (r.events24h || 0), 0), quiet: rows.filter(r => r.state === 'quiet').length };
+}
+/** The owner's Turn on / Turn off: the named write pixel.set, { act, on }. Never for the team. */
+export async function pixelSet(act, on, { owner = false, send } = {}) {
+  if (!owner) throw new Error('Only the owner can turn visit tracking on or off.');
+  if (!act) throw new Error('Which brand?');
+  return send('pixel.set', { act, on: !!on });
+}
+
+/* ---------- Tracking > Coverage (own tracking PR 3): profit attr.js, GET /api/attr/coverage ---------- */
+export const VIAS = ['pixel', 'checkout_token', 'cart_attr', 'person', 'shopify_journey', 'landing_site', 'none'];
+export const VIA_WORD = { pixel: 'Our pixel', checkout_token: 'Checkout', cart_attr: 'Cart tag', person: 'Same person', shopify_journey: 'Shopify journey', landing_site: 'Landing page only', none: 'No touch' };
+export const VIA_HELP = {
+  pixel: 'The checkout our pixel saw carried this order number.',
+  checkout_token: 'Our pixel saw the checkout this order came from.',
+  cart_attr: 'The theme embed put the visitor on the cart.',
+  person: 'Found through the same customer on another device.',
+  shopify_journey: 'Shopify\'s own record of the visits before the order.',
+  landing_site: 'Only the last landing page Shopify kept.',
+  none: 'Nothing tells where this order came from.',
+};
+/** A share as a whole percent, or null when there is nothing to divide. */
+export const pct = (a, b) => (n0(b) > 0 ? Math.round((n0(a) / n0(b)) * 100) : null);
+/** One coverage line (a day or a brand) with its shares. */
+export function coverageLine(l = {}) {
+  const via = Object.fromEntries(VIAS.map(v => [v, n0(l.via && l.via[v])]));
+  const web = n0(l.web_orders);
+  return { web, joined: n0(l.joined), noTouch: n0(l.no_touch), cross: n0(l.cross_device), paid: n0(l.with_paid), via,
+    joinedPct: pct(l.joined, web), touchedPct: web ? pct(web - n0(l.no_touch), web) : null, paidPct: pct(l.with_paid, web) };
+}
+/** act=all: one row per brand, names from the pixel list (or the id), the least covered first. */
+export function coverageBrands(answer, names = {}) {
+  return ((answer && answer.brands) || []).map(b => ({ act: b.act_id, name: names[b.act_id] || b.act_id, ...coverageLine(b) }))
+    .sort((a, b) => (a.touchedPct ?? 101) - (b.touchedPct ?? 101) || String(a.name).localeCompare(b.name));
+}
+/** One brand: per day, oldest first, and the total. */
+export function coverageDays(answer) {
+  return { days: ((answer && answer.days) || []).map(d => ({ day: d.day, ...coverageLine(d) })), total: coverageLine((answer && answer.total) || {}) };
 }
 
 /** Google: Check the account suffix (dry), then the owner may Apply when Google tags are on for the brand. */

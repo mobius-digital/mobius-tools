@@ -3,6 +3,6 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "node test-tags.mjs && node test-ingest.mjs && node test-queue.mjs && node test-redact.mjs"
+    "test": "node test-tags.mjs && node test-ingest.mjs && node test-queue.mjs && node test-redact.mjs && node test-join.mjs"
   }
 }

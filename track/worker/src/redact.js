@@ -55,7 +55,7 @@ export async function redactCustomer(env, row) {
 /** shop/redact: everything for the shop. Returns { done } (false = R2 still has files; the next run goes on). */
 export async function redactShop(env, row, { maxPages = 5 } = {}) {
   const shop = row.shop;
-  await env.PX.batch(['lc_event', 'lc_session', 'lc_id_link'].map(t => env.PX.prepare(`DELETE FROM ${t} WHERE shop = ?1`).bind(shop)));
+  await env.PX.batch(['lc_event', 'lc_session', 'lc_id_link', 'lc_join_retry'].map(t => env.PX.prepare(`DELETE FROM ${t} WHERE shop = ?1`).bind(shop)));
   if (!env.RAW || !shop) return { done: true };
   /* Each page is listed from the start again: what was listed is deleted, so no cursor is needed (and none can skip). */
   for (let i = 0; i < maxPages; i++) {
@@ -126,10 +126,12 @@ export async function writeStatus(env) {
 }
 
 /** page_viewed rows older than 90 days, shop by shop on the (shop, received_at) index, a slice at a time so one run
- *  stays small. Shops come from the events themselves (a shop whose pixel row is gone still gets purged). */
+ *  stays small. Shops come from p_lc_shop in the shared DB (review R2-4: SELECT DISTINCT shop FROM lc_session walked the
+ *  whole session index every day). Every pixel row counts, turned off or not (an uninstall keeps the row). A shop whose
+ *  row is gone went through shop/redact, whose queued deletion takes every visitor row of that shop. */
 export async function purgeOld(env, rounds = 10) {
   let n = 0;
-  const { results: shops } = await env.PX.prepare(`SELECT DISTINCT shop FROM lc_session`).all();
+  const { results: shops } = await env.DB.prepare(`SELECT shop FROM p_lc_shop ORDER BY shop`).all();
   for (const { shop } of shops) {
     for (let i = 0; i < rounds; i++) {
       const r = await env.PX.prepare(`DELETE FROM lc_event WHERE rowid IN (SELECT rowid FROM lc_event WHERE shop = ?1 AND received_at < datetime('now', '-90 days') AND name = 'page_viewed' LIMIT 5000)`).bind(shop).run();

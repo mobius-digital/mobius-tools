@@ -82,6 +82,9 @@ export const WRITES = Object.freeze({
   'adtags.check': W('ah', 'POST', '/api/adtags/apply'),
   'adtags.apply': W('ah', 'POST', '/api/adtags/apply'),
   'google.suffix': W('ah', 'POST', '/api/google/write'),
+  /* Tracking > Pixel (own tracking PR 3, profit shoppixel.js): the owner turns visit tracking on or off for one brand's
+     store, { act, on }. The worker refuses anyone else (403) and a store without the two pixel scopes (needs_scopes). */
+  'pixel.set': W('profit', 'POST', '/api/shopify/pixel'),
 });
 
 let WRITER = null;

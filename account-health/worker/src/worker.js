@@ -5,6 +5,7 @@ import { handleCommand } from './command.js';
 import { remoteRefresh as shopRemote } from './shopifywrite.js';
 import { shopToken } from '../../../profit/worker/src/shoptoken.js';
 import { shopDailyTick } from '../../../profit/worker/src/shopsync.js';
+import { shopJourneyTick } from '../../../profit/worker/src/shopjourney.js';
 import { storeSwitch, storeTag, STORE_SCOPE_LABEL, storeDaily } from '../../../profit/worker/src/storesource.js';
 /* Reports: brand setting reportScope:<brand> = 'all' keeps every channel in the store numbers (default: online store). */
 const reportScopeKey = act => `reportScope:${act}`;
@@ -8523,6 +8524,12 @@ const AH_APP = {
            last 3 days each, one at a time. Tokens refresh through the profit worker (it holds the app secret). */
         if (subCanAfford(40)) ran.shopDaily = await shopDailyTick(env, { F: xfetch, canAfford: n => subCanAfford(n),
           tokenFor: shop => shopToken(env, shop, { F: xfetch, remote: shopRemoteRefresh(env) }) }).catch(e => ({ error: e.message }));
+        /* Shopify's customer journey per web order (profit shopjourney.js -> lc_journey, own tracking PR 3): web orders of
+           the last 35 days with no journey yet, 10 per call, up to 12 calls an hour (JOURNEY_TICK_CALLS), orders under
+           3 days old first. The locus-track worker joins them. */
+        if (subCanAfford(40)) ran.shopJourney = await shopJourneyTick(env, { F: xfetch, canAfford: n => subCanAfford(n),
+          tokenFor: shop => shopToken(env, shop, { F: xfetch, remote: shopRemoteRefresh(env) }) }).catch(e => ({ error: e.message }));
+
         /* Cole's task events: catch any he deleted that the Google push missed, and keep the push channels open. */
         if (subCanAfford(30)) ran.blockSync = await blockSyncTick(env, blockDeps()).catch(e => ({ error: e.message }));
         // Whatever budget survived goes to keeping the data fresh. This used to

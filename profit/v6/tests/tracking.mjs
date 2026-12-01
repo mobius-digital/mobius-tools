@@ -7,9 +7,10 @@ import { ok, done, useFixtures, NL } from './_fixtures.mjs';
 import { WRITES, setWriter, write } from '../write.js';
 import { lineOf, canOpen, menuFor } from '../menu.js';
 import { BUILT } from '../router.js';
-import { overviewRows, totals, adRows, resultLine, stager, googleStager, WARNING } from '../pages/tracking/model.js';
-import { sampleOverview, sampleBrand, sampleAnswer } from '../pages/tracking/sample.js';
-import { send, loadOverview, loadBrand } from '../pages/tracking/reads.js';
+import { overviewRows, totals, adRows, resultLine, stager, googleStager, WARNING, pixelRows, pixelTotals, pixelState, pixelSet, PIXEL_WORD,
+  coverageBrands, coverageDays, coverageLine, pct, VIAS } from '../pages/tracking/model.js';
+import { sampleOverview, sampleBrand, sampleAnswer, samplePixel, sampleCoverage } from '../pages/tracking/sample.js';
+import { send, loadOverview, loadBrand, loadPixel, loadCoverage } from '../pages/tracking/reads.js';
 
 await ok('the menu line: team and owner, agency view, never a client; the page is built', async () => {
   await useFixtures();
@@ -131,10 +132,77 @@ await ok('the overview: brands with the most to tag first, totals, a brand not r
   assert.match(resultLine(sampleAnswer('adtags.check', { act: NL, dry: true })), /ready to tag/);
 });
 
+/* ---- Pixel and Coverage (own tracking PR 3) ---- */
+await ok('Pixel and Coverage are tabs of the tracking line, both built, after Tags', () => {
+  const l = lineOf('tracking');
+  assert.deepEqual(l.tabs.map(x => [x.id, x.label]), [['index', 'Tags'], ['pixel', 'Pixel'], ['coverage', 'Coverage']]);
+  assert.ok(BUILT.has('tracking/pixel') && BUILT.has('tracking/coverage'));
+});
+
+await ok('pixel.set is one named write to the profit worker; the reads go to /api/shopify/pixel?act=all and /api/attr/coverage', async () => {
+  assert.equal(WRITES['pixel.set'].worker, 'profit'); assert.equal(WRITES['pixel.set'].method, 'POST'); assert.equal(WRITES['pixel.set'].path, '/api/shopify/pixel');
+  const src = fs.readFileSync(new URL('../pages/tracking/reads.js', import.meta.url), 'utf8');
+  assert.match(src, /read\('\/api\/shopify\/pixel\?act=all'/);
+  assert.match(src, /read\('\/api\/attr\/coverage\?'/);
+  const px = fs.readFileSync(new URL('../pages/tracking/pixel.js', import.meta.url), 'utf8');
+  assert.match(px, /pixelSet\(r\.act, on, \{ owner, send \}\)/, 'the button goes through pixelSet, the owner check');
+});
+
+await ok('Turn on: the owner only, { act, on }, one write; the team gets an error and nothing is sent', async () => {
+  const sent = [];
+  setWriter((name, body) => { sent.push({ name, body }); return sampleAnswer(name, body); });
+  try {
+    await assert.rejects(pixelSet(NL, true, { owner: false, send }), /Only the owner/);
+    assert.equal(sent.length, 0);
+    const j = await pixelSet(NL, true, { owner: true, send });
+    assert.deepEqual(sent, [{ name: 'pixel.set', body: { act: NL, on: true } }]);
+    assert.equal(j.on, true);
+    await pixelSet(NL, 0, { owner: true, send });
+    assert.deepEqual(sent[1].body, { act: NL, on: false });
+  } finally { setWriter(null); }
+});
+
+await ok('the pixel rows: quiet and needs permission first, words and tones, totals', () => {
+  const rows = pixelRows(samplePixel().brands);
+  assert.deepEqual(rows.map(r => r.state), ['quiet', 'scopes', 'on']);
+  assert.equal(rows[0].word, PIXEL_WORD.quiet);
+  assert.equal(pixelState({ on: true, events_24h: 3 }), 'on'); assert.equal(pixelState({ on: false, scopes_ok: true }), 'off');
+  const t = pixelTotals(rows);
+  assert.equal(t.stores, 3); assert.equal(t.on, 2); assert.equal(t.visits, 1840); assert.equal(t.quiet, 1);
+});
+
+await ok('coverage: brands least covered first, shares in whole percents, per day with a total', () => {
+  const rows = coverageBrands(sampleCoverage('all'), { brand_summit_sticks: 'Summit Sticks' });
+  assert.equal(rows[0].name, 'Summit Sticks'); assert.equal(rows.at(-1).act, 'brand_northlake_golf');
+  const nl = rows.find(r => r.act === 'brand_northlake_golf');
+  assert.equal(nl.web, 412); assert.equal(nl.touchedPct, 97); assert.equal(nl.via.pixel, 301);
+  for (const r of rows) assert.equal(VIAS.reduce((s, v) => s + r.via[v], 0), r.web, 'every web order has one source');
+  const d = coverageDays(sampleCoverage(NL));
+  assert.equal(d.days.length, 14);
+  assert.equal(d.total.web, d.days.reduce((s, x) => s + x.web, 0));
+  assert.equal(coverageLine({}).touchedPct, null, 'no orders: no share');
+  assert.equal(pct(1, 3), 33);
+});
+
+await ok('sample mode: the pixel list, coverage and pixel.set send nothing', async () => {
+  await useFixtures();
+  let net = 0;
+  const was = globalThis.fetch;
+  globalThis.fetch = async () => { net++; throw new Error('no network'); };
+  try {
+    assert.equal((await loadPixel()).brands.length, 3);
+    assert.equal((await loadCoverage('all')).brands.length, 3);
+    assert.equal((await loadCoverage(NL)).days.length, 14);
+    const j = await send('pixel.set', { act: NL, on: true });
+    assert.equal(j.on, true);
+    assert.equal(net, 0);
+  } finally { globalThis.fetch = was; }
+});
+
 const DASH = new RegExp('[' + String.fromCharCode(0x2013, 0x2014) + ']');
 await ok('the Learning warning is on the page, in plain words, no em dashes', () => {
   assert.equal(WARNING, 'Meta reviews the ad again and the ad set may re-enter Learning.');
-  for (const f of ['index.js', 'tags.js', 'model.js', 'reads.js', 'sample.js']) {
+  for (const f of ['index.js', 'tags.js', 'pixel.js', 'coverage.js', 'model.js', 'reads.js', 'sample.js']) {
     const src = fs.readFileSync(new URL('../pages/tracking/' + f, import.meta.url), 'utf8');
     assert.ok(!DASH.test(src), 'dash in ' + f);
   }

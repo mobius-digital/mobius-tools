@@ -4,6 +4,7 @@
 import { DatabaseSync } from 'node:sqlite';
 import { readFileSync } from 'node:fs';
 import { TRACK_DDL } from './src/store.js';
+import { SHOP_ORDERS_DDL, ATTR_DDL } from '../../profit/worker/src/shoporders.js';
 
 function d1(db) {
   const named = sql => sql.replace(/\?(\d+)/g, (_, n) => ':p' + n);
@@ -38,6 +39,14 @@ export function makeEnv() {
   for (const s of TRACK_DDL) px.exec(s);
   const shared = new DatabaseSync(':memory:');
   shared.exec(readFileSync(new URL('../../profit/worker/migrations/tracking-001.sql', import.meta.url), 'utf8'));
+  /* The order join (PR 3) reads p_shopify, p_shop_orders, lc_journey, connections and ads, and writes lc_order and
+     lc_touch: the same table text the profit worker makes (shoporders.js), plus small copies of the other three. */
+  shared.exec(`CREATE TABLE p_shopify (shop TEXT PRIMARY KEY, act_id TEXT, access_token TEXT NOT NULL DEFAULT '', scopes TEXT,
+    installed_at TEXT NOT NULL DEFAULT (datetime('now')), uninstalled_at TEXT)`);
+  shared.exec(`CREATE TABLE connections (id TEXT PRIMARY KEY, brand_id TEXT NOT NULL, kind TEXT NOT NULL, external_id TEXT NOT NULL)`);
+  shared.exec(`CREATE TABLE ads (act_id TEXT NOT NULL, ad_id TEXT NOT NULL, name TEXT, adset_id TEXT, campaign_id TEXT, PRIMARY KEY (act_id, ad_id))`);
+  for (const s of [...SHOP_ORDERS_DDL, ...ATTR_DDL]) shared.exec(s);
+
   const objects = new Map();
   const RAW = {
     objects,

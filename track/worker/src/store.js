@@ -34,6 +34,9 @@ export const TRACK_DDL = [
   shop TEXT NOT NULL, key_type TEXT NOT NULL, key_value TEXT NOT NULL, vid TEXT NOT NULL,
   first_ms INTEGER NOT NULL, last_ms INTEGER NOT NULL, PRIMARY KEY (shop, key_type, key_value, vid))`,
   `CREATE INDEX IF NOT EXISTS lc_id_link_vid ON lc_id_link (shop, vid)`,
+  `CREATE TABLE IF NOT EXISTS lc_join_retry (
+  shop TEXT NOT NULL, order_id TEXT NOT NULL, tries INTEGER NOT NULL DEFAULT 0, error TEXT, at_ms INTEGER NOT NULL,
+  PRIMARY KEY (shop, order_id))`,
 ];
 
 let ensured = false;

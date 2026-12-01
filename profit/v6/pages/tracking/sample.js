@@ -1,4 +1,5 @@
-/* Tracking in the sample world: made up brands and ads, answers shaped like account-health adtags.js. Nothing leaves
+/* Tracking in the sample world: made up brands and ads, answers shaped like account-health adtags.js and profit
+   attr.js. Nothing leaves
    the browser: write.js answers { ok: true, sample: true } in sample mode and reads.js turns that into these answers. */
 
 import { WARNING } from './model.js';
@@ -30,8 +31,43 @@ export function sampleBrand(act) {
     snapshot: null };
 }
 
+/* Tracking > Pixel: shaped like profit attr.js pixelList. */
+const PIXEL = [
+  { act_id: 'brand_northlake_golf', name: 'Northlake Golf', shop: 'northlake-golf.myshopify.com', on: true, scopes_ok: true, last_event_at: AT, events_24h: 1840, embed_seen_at: AT, email_match: false },
+  { act_id: 'brand_copper_kettle_pets', name: 'Copper Kettle Pets', shop: 'copper-kettle.myshopify.com', on: true, scopes_ok: true, last_event_at: null, events_24h: 0, embed_seen_at: null, email_match: false },
+  { act_id: 'brand_summit_sticks', name: 'Summit Sticks', shop: 'summit-sticks.myshopify.com', on: false, scopes_ok: false, last_event_at: null, events_24h: null, embed_seen_at: null, email_match: false },
+];
+export function samplePixel() { return { act: 'all', brands: PIXEL.map(b => ({ ...b })) }; }
+
+/* Tracking > Coverage: shaped like profit attr.js attrCoverage. */
+const via = (pixel, checkout, cart, person, journey, landing, none) => ({ pixel, checkout_token: checkout, cart_attr: cart, person, shopify_journey: journey, landing_site: landing, none });
+const line = (web, v, cross, paid) => ({ web_orders: web, joined: web, no_touch: v.none, cross_device: cross, with_paid: paid, via: v });
+export function sampleCoverage(act = 'all') {
+  const from = '2026-11-18', to = '2026-12-01';
+  if (act === 'all') return { act: 'all', from, to, brands: [
+    { act_id: 'brand_northlake_golf', ...line(412, via(301, 22, 9, 14, 41, 12, 13), 31, 266) },
+    { act_id: 'brand_copper_kettle_pets', ...line(96, via(0, 0, 0, 0, 61, 18, 17), 0, 44) },
+    { act_id: 'brand_summit_sticks', ...line(38, via(0, 0, 0, 0, 0, 20, 18), 0, 12) },
+  ] };
+  const days = [];
+  const total = { web_orders: 0, joined: 0, no_touch: 0, cross_device: 0, with_paid: 0, via: via(0, 0, 0, 0, 0, 0, 0) };
+  for (let i = 0; i < 14; i++) {
+    const day = new Date(Date.parse(from + 'T12:00:00Z') + i * 864e5).toISOString().slice(0, 10);
+    const d = line(26 + (i % 5) * 3, via(19 + (i % 4), 2, 1, 1, 2 + (i % 2), 1, 1 + (i % 3 === 0 ? 1 : 0)), 2, 17 + (i % 3));
+    d.web_orders = Object.values(d.via).reduce((s, x) => s + x, 0); d.joined = d.web_orders;
+    days.push({ day, ...d });
+    for (const k of ['web_orders', 'joined', 'no_touch', 'cross_device', 'with_paid']) total[k] += d[k];
+    for (const k of Object.keys(total.via)) total.via[k] += d.via[k];
+  }
+  return { act, from, to, days, total };
+}
+
 /** The answer a sample write stands for. */
 export function sampleAnswer(name, body = {}) {
+  if (name === 'pixel.set') {
+    const b = PIXEL.find(x => x.act_id === body.act) || PIXEL[0];
+    return { act: body.act, shop: b.shop, sample: true, on: !!body.on, pixel_id: body.on ? 'gid://shopify/WebPixel/1' : null, scopes_ok: true, last_event_at: b.last_event_at, events_24h: b.events_24h, embed_seen_at: b.embed_seen_at, email_match: false };
+  }
   if (name === 'google.suffix') return { ok: true, dry: !!body.dry, sample: true, summary: 'Google Ads account URL suffix set to our tracking tags', before: { final_url_suffix: '' }, after: { final_url_suffix: 'utm_source=google&...' } };
   const want = body.ids ? new Set(body.ids.map(String)) : null;
   const pick = sampleBrand(body.act).meta.rows.filter(r => (want ? want.has(r.id) : true) && (r.state === 'untagged' || r.state === 'partial'));

@@ -2,7 +2,7 @@
 
 Made by `node engine/worker/tools/gen-lists.mjs`. Do not edit by hand.
 
-133 routes: 65 answered by the engine (ported), 68 forwarded to the old engine.
+135 routes: 65 answered by the engine (ported), 70 forwarded to the old engine.
 
 ## platform
 
@@ -73,11 +73,13 @@ Made by `node engine/worker/tools/gen-lists.mjs`. Do not edit by hand.
 | GET | `/ah/api/google/website` | team, client | need | forwarded | Website visits, carts, checkouts and pages for one brand. |
 | GET | `/ah/api/klaviyo` | team, client | need | forwarded | Email tool numbers for one brand: lists, campaigns, flows, daily joins and leaves. |
 | GET | `/ah/api/supply/client` | team, client | need | forwarded | The stock state of one brand: what is on hand, on order and running low. |
+| GET | `/pw/api/attr/coverage` | team | opt | forwarded | How many web orders were joined to their visits, per day for one brand or one line per brand, by source, cross device and no touch. |
+| GET | `/pw/api/attr/order` | team | need | forwarded | One web order of one brand with its touches, oldest first: who clicked what and when, and how the order was joined. |
 | GET | `/pw/api/customers` | team, client | need | ported | What a new customer costs, whether the first order pays it back, and the customer journey of one brand. Forwards when the brand has its own cost rules or the kept product names are over a day old. |
 | GET | `/pw/api/hub/email` | team, client | need | ported | Email and text sales, campaigns against flows and the share of store sales, by brand and by day. |
 | GET | `/pw/api/hub/stockads` | team, client | need | ported | The ad spend tied to each product over the last 30 days, from the orders each ad won. Forwards when many brands are asked at once. |
 | GET | `/pw/api/hub/store` | team, client | need | ported | Sales, orders, discounts, returns, new against returning and what sells, by brand and by day. Forwards when the kept product names are over a day old. |
-| GET | `/pw/api/shopify/pixel` | team | need | forwarded | Visit tracking on one brand's store: on or off, the last visit received, visits in 24 hours, theme embed seen. |
+| GET | `/pw/api/shopify/pixel` | team | opt | forwarded | Visit tracking on one brand's store (on or off, the last visit received, visits in 24 hours, theme embed seen), or act=all: one row per brand with a store. |
 
 ## ads
 

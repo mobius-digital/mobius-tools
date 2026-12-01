@@ -124,9 +124,36 @@ CREATE TABLE IF NOT EXISTS p_shop_orders (
   landing_path TEXT, referring_site TEXT, utm_source TEXT, utm_medium TEXT, utm_campaign TEXT, utm_content TEXT,
   utm_term TEXT, tw_adid TEXT, fbclid TEXT, gclid TEXT, ttclid TEXT,
   received_at TEXT NOT NULL DEFAULT (datetime('now')),
+  -- own tracking PR 3 (migrations/tracking-002.sql): Locus tags, more click ids, tokens for the join, the journey stamp
+  lc_src TEXT, lc_adid TEXT, lc_asid TEXT, lc_cid TEXT, gbraid TEXT, wbraid TEXT, msclkid TEXT,
+  checkout_token TEXT, cart_token TEXT, lc_vid TEXT, lc_sid TEXT, created_ms INTEGER,
+  journey_at TEXT, journey_ready INTEGER, order_index INTEGER,
   PRIMARY KEY (shop, order_id));
 CREATE INDEX IF NOT EXISTS p_shop_orders_customer_idx ON p_shop_orders (shop, customer_id);
 CREATE INDEX IF NOT EXISTS p_shop_orders_act_idx ON p_shop_orders (act_id, created_at);
+CREATE INDEX IF NOT EXISTS p_shop_orders_checkout_idx ON p_shop_orders (shop, checkout_token);
+
+-- The order join (own tracking PR 3, src/shoporders.js ATTR_DDL; written by the locus-track worker, join.js).
+-- lc_journey: Shopify's customerJourneySummary moments per order (src/shopjourney.js). lc_order: one row per joined web
+-- order. lc_touch: its touches, oldest first. No name, email, phone, address, IP or click id value in any of them.
+CREATE TABLE IF NOT EXISTS lc_journey (
+  shop TEXT NOT NULL, order_id TEXT NOT NULL, seq INTEGER NOT NULL, at_ms INTEGER NOT NULL, source TEXT,
+  source_type TEXT, landing_path TEXT, referrer_host TEXT, utm_source TEXT, utm_medium TEXT, utm_campaign TEXT,
+  utm_content TEXT, utm_term TEXT, PRIMARY KEY (shop, order_id, seq));
+CREATE TABLE IF NOT EXISTS lc_order (
+  shop TEXT NOT NULL, order_id TEXT NOT NULL, act_id TEXT, day TEXT NOT NULL, created_ms INTEGER NOT NULL,
+  total REAL, web INTEGER NOT NULL DEFAULT 1, new_customer INTEGER, vid TEXT, join_via TEXT,
+  touches INTEGER NOT NULL DEFAULT 0, paid_touches INTEGER NOT NULL DEFAULT 0, cross_device INTEGER NOT NULL DEFAULT 0,
+  joined_at TEXT NOT NULL DEFAULT (datetime('now')), PRIMARY KEY (shop, order_id));
+CREATE INDEX IF NOT EXISTS lc_order_act_day ON lc_order (act_id, day);
+CREATE TABLE IF NOT EXISTS lc_touch (
+  shop TEXT NOT NULL, order_id TEXT NOT NULL, seq INTEGER NOT NULL,
+  act_id TEXT, at_ms INTEGER NOT NULL, via TEXT NOT NULL, kind TEXT NOT NULL DEFAULT 'click',
+  channel TEXT, platform TEXT, campaign_id TEXT, adset_id TEXT, ad_id TEXT, click_id_type TEXT,
+  utm_source TEXT, utm_medium TEXT, utm_campaign TEXT, utm_content TEXT, utm_term TEXT,
+  landing_path TEXT, sid TEXT, cross_device INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (shop, order_id, seq));
+CREATE INDEX IF NOT EXISTS lc_touch_ad ON lc_touch (act_id, ad_id, at_ms);
+
 CREATE TABLE IF NOT EXISTS p_shop_order_refunds (
   shop TEXT NOT NULL, refund_id TEXT NOT NULL, order_id TEXT NOT NULL, created_at TEXT, amount REAL NOT NULL DEFAULT 0,
   PRIMARY KEY (shop, refund_id));
