@@ -29,6 +29,16 @@ profit/
 
 ## Hard rules
 
+- **Dev and preview use `mobius-locus-test`; never point dev at production (2026-12-01).** The DB binding in
+  profit/worker, account-health/worker and engine/worker carries `preview_database_id` = mobius-locus-test
+  (982d0f0a-d424-4943-b74d-d757e310d24c): a schema-only copy of mobius-account-health with one fictional demo
+  brand (`brand_test_demo`) and no production rows, so `wrangler dev --remote` never reads the real `DB`
+  (Shopify protected customer data Level 2: test and production data are separate). Plain `wrangler dev` uses a
+  local SQLite file. Deploys and `wrangler versions upload` previews still bind production. NOT covered: service
+  bindings (AUTH and friends call the deployed workers, which read production), the R2 `MEDIA` bucket, the `CAL`
+  D1 in account-health and engine, and real secrets in `.dev.vars` (a dev run can still call Meta, Triple Whale or
+  Slack for real). The test `settings` table is empty, so only `ADMIN_TOKEN` signs in. Refresh the test schema with `wrangler d1 export mobius-account-health --remote --no-data` then
+  `wrangler d1 execute mobius-locus-test --remote --file <export>`; never copy rows into it.
 - **THIS IS THE WHOLE PLATFORM (merged 2026-08-27).** Account Health's Meta
   screens are now the **Meta tab** here, in `profit/meta.js` — its own file and
   its own IIFE, because a merged single file would be ~4,400 lines and nearly
@@ -816,7 +826,7 @@ profit/
 - **Local testing without Cole's sign-in:** `profit-worker-dev` in `.claude/launch.json`
   runs `wrangler dev --remote` on :8799 with a throwaway `ADMIN_TOKEN` in the
   gitignored `profit/worker/.dev.vars`; point localStorage `pf_worker` at it. It reads
-  and writes the REAL shared D1. The Browser pane stops painting once scrolled; hide
+  and writes `mobius-locus-test` since 2026-12-01 (preview_database_id), not the real shared D1. The Browser pane stops painting once scrolled; hide
   the content above instead of scrolling to screenshot lower sections.
 
 ### 2026-10-06: the creator link rebuild (read before touching angles/ or the Ambassadors tab)
