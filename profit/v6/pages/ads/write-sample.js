@@ -7,7 +7,8 @@
      meta.undo       refuses an unknown id, one already undone or one over 24 hours; else a row with note "Undo of mw_s<n>."
      buyer.decision  marks the row decided in this tab (sampleDecided()); 'clear' takes the mark off
      buyer.disagree  { id, answer: null }; an AI row is not a rule row: { error: 'Which call?' } as the worker says
-   The fixture buyer list (pages/_sample/buyer-list.json) gives names and budgets. */
+   The fixture buyer list (pages/_sample/buyer-list.json) gives names and budgets. A by-hand change from a row (edit.js)
+   reads the page's own rows instead: sampleObjects(rows) hands them in, and a write keeps the new value there. */
 
 import { APP_NAME } from '../../config.js';
 import { fixture } from '../../data.js';
@@ -16,6 +17,7 @@ import { session } from '../../session.js';
 const LOG = [];                 // change log rows made in this tab, raw /api/activities shape, oldest first
 const WRITES = new Map();       // mw id -> the write
 const DECIDED = new Map();      // `${act}|${object}|${action}` -> { decision, write_id, note, at }
+const OBJECTS = new Map();      // the page's rows by id: { level, name, status, budget, fromRows: true }
 let n = 0;
 const TYPE = { ad: 'AD', adset: 'ADSET', campaign: 'CAMPAIGN' };
 const WORD = { ad: 'ad', adset: 'ad set', campaign: 'campaign' };
@@ -23,13 +25,20 @@ const DAY = 24 * 3600e3;
 const usd = cents => '$' + Math.round(+cents / 100).toLocaleString('en-US');
 
 /** Forget everything this tab wrote (tests). */
-export function resetSample() { LOG.length = 0; WRITES.clear(); DECIDED.clear(); n = 0; }
+export function resetSample() { LOG.length = 0; WRITES.clear(); DECIDED.clear(); OBJECTS.clear(); n = 0; }
+/** The page's campaign > ad set > ad rows, so a by-hand change dry runs on what the row shows (edit.js). */
+export function sampleObjects(rows) {
+  const walk = list => (list || []).forEach(r => { if (r && r.id && ['campaign', 'adset', 'ad'].includes(r.level)) OBJECTS.set(String(r.id), { level: r.level, name: r.name, status: r.status || null, budget: r.budget ?? null, fromRows: true }); walk(r && r.children); });
+  walk(rows);
+}
 /** The change log rows made in this tab, newest first, as GET /api/activities sends them. */
 export const sampleLog = () => LOG.slice().reverse().map(r => ({ ...r }));
 /** The decisions made in this tab: key `${act}|${object}|${action}` -> { decision, write_id, note, at }. */
 export const sampleDecided = () => new Map(DECIDED);
 
 async function rowFor(body) {
+  const o = OBJECTS.get(String(body.object || ''));
+  if (o && o.level === body.level) return o;
   const bl = await fixture('buyer-list').catch(() => ({ rows: [] }));
   const rows = (bl.rows || []).filter(r => r.act_id === body.act);
   return rows.find(r => r[body.level === 'ad' ? 'ad_id' : body.level === 'adset' ? 'adset_id' : 'campaign_id'] === body.object && r.level === body.level)
@@ -49,7 +58,8 @@ function dryOf(r, body) {
   }
   if (body.kind === 'min_spend') return { ok: true, dry: true, name, step: [{ field: 'daily_min_spend_target', from: '2000', to: '0' }], before: { daily_min_spend_target: '2000' }, detail };
   const to = body.kind === 'resume' ? 'ACTIVE' : 'PAUSED';
-  const from = to === 'ACTIVE' ? 'PAUSED' : 'ACTIVE';
+  if (r && r.fromRows && r.status === to) return { error: `${WORD[body.level] || 'ad set'} "${name}" is already ${to}.` };
+  const from = r && r.fromRows && r.status ? r.status : to === 'ACTIVE' ? 'PAUSED' : 'ACTIVE';
   return { ok: true, dry: true, name, step: [{ field: 'status', from, to }], before: { status: from }, detail };
 }
 /* the worker's own words for a write (metawrite.js: the summary, the Change Log line, the category) */
@@ -79,7 +89,8 @@ export async function sampleWrite(name, body = {}) {
   if (name === 'meta.check' || name === 'meta.write') {
     const r = await rowFor(body);
     const dry = dryOf(r, body);
-    if (name === 'meta.check') return dry;
+    if (name === 'meta.check' || dry.error) return dry;
+    if (r && r.fromRows) { const s0 = dry.step[0]; if (s0.field === 'status') r.status = s0.to; else r.budget = +s0.to / 100; }
     const id = 'mw_s' + (++n);
     const L = linesOf(body, dry);
     const at = new Date().toISOString();
@@ -96,6 +107,8 @@ export async function sampleWrite(name, body = {}) {
     if (w.undone) return { error: 'Already undone.' };
     if (Date.now() - Date.parse(w.at) >= DAY) return { error: `That write is older than 24 hours (${w.at}). Make the change again as a new card instead.` };
     w.undone = new Date().toISOString();
+    const o = OBJECTS.get(String(w.object));
+    if (o && w.before) { if (w.before.status) o.status = w.before.status; if (w.before.daily_budget != null) o.budget = +w.before.daily_budget / 100; }
     logRow({ act: w.act, level: w.level, object: w.object }, { summary: 'Undone: ' + w.summary, category: 'other', name: w.name, note: `Undo of ${w.id}.` });
     return { ok: true, note: 'Undone: ' + w.summary + '.', object: w.object, level: w.level, before: w.before, sample: true };
   }
