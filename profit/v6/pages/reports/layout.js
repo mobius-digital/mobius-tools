@@ -101,7 +101,7 @@ export function liveFrom(current, kind) {
   const tpl = current.spec.template || 'both';
   if (kind && tpl !== 'both' && tpl !== kind) return null;
   const order = fromSpec(current.spec);
-  return order.length ? { v: 1, id: current.id || null, order } : null;
+  return order.length ? { v: 1, order } : null;
 }
 
 /** The words for a key (the builder's rows). */

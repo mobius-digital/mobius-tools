@@ -325,6 +325,12 @@ export const CSS = `
 .rp-bld-st.bad { color: var(--bad); }
 .rp-bld .rp-sub { margin: var(--sp-2) 0 0; }
 .rp-bld-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--sp-2); }
+.rp-bld-list:focus { outline: none; }
+.rp-bld-list:focus-visible { outline: none; box-shadow: var(--focus); border-radius: var(--r-ctl); }
+.rp-bld-row[aria-disabled="true"] { opacity: .6; }
+.rp-bld-note { margin: 0; font-size: var(--fs-12); line-height: var(--lh-12); }
+.rp-bld-note.muted { color: var(--muted); }
+.rp-bld-note[hidden] { display: none; }
 .rp-bld-row { display: flex; align-items: center; gap: var(--sp-2); min-height: 56px; padding: var(--sp-1) var(--sp-1) var(--sp-1) var(--sp-3); border-radius: var(--r-ctl); background: var(--surface); box-shadow: inset 0 0 0 1px var(--line-strong); }
 .rp-bld-row.top { background: var(--surface-2); }
 .rp-bld-row[draggable="true"] { cursor: grab; }

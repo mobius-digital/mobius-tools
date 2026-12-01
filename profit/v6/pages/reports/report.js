@@ -222,7 +222,7 @@ function layoutButton(d, { phone = false } = {}) {
     : h('button', { type: 'button', class: 'btn secondary rp-every-btn', 'aria-haspopup': 'dialog' }, ic('columns'), h('span', null, 'Report layout'));
   b.addEventListener('click', () => {
     if (d.layouts && d.layouts.state === 'error') { toast('Could not read this brand\'s report layout. Try again in a moment.', { tone: 'bad' }); return; }
-    openBuilder({ brand: d.b, current: d.layouts ? d.layouts.current : null, currentId: d.layouts ? d.layouts.currentId : null, onDone: () => refresh() });
+    openBuilder({ brand: d.b, current: d.layouts ? d.layouts.current : null, rows: d.layouts ? d.layouts.rows : [], currentId: d.layouts ? d.layouts.currentId : null, onDone: () => refresh() });
   });
   return b;
 }

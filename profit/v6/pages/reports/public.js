@@ -190,7 +190,6 @@ export function sampleAnswer(qs) {
   /* ?layout=numbers,best_ads,read: a layout as report-view would hand it over (filtered again by publicView) */
   const lay = String(qs.get('layout') || '').split(',').map(x => x.trim()).filter(Boolean).slice(0, 24);
   const data = sampleFrozen(p, want.period === 'weekly' ? { kind: 'weekly', from: prevFrom, to: new Date(Date.parse(want.start + 'T12:00:00Z') - 864e5).toISOString().slice(0, 10) } : null, null, { layout: lay.length ? { v: 1, order: lay } : null });
-  if (data.layout) delete data.layout.id;
   return {
     share: true, preview: false, account: { name: 'Northlake Golf', currency: 'USD' },
     reports: [{ period: 'weekly', period_start: '2026-11-23', period_end: '2026-11-29', sent_at: '2026-11-30T16:10:00Z', status: 'sent' },

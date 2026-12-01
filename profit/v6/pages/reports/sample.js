@@ -57,7 +57,7 @@ export function sampleFrozen(p, prev, live = null, { layout = null } = {}) {
     this_week: ['New gift guide ads go live Thursday.', 'More budget behind the two best ads while they hold.'],
     need_from_you: ['The holiday shipping cutoff date by Friday.'],
     /* the layout frozen onto it (report builder): only when one was in use when it was made or sent */
-    ...(layout && Array.isArray(layout.order) && layout.order.length ? { layout: { v: 1, id: layout.id || null, order: [...layout.order], frozen_at: addDays(p.to, 1) + 'T15:02:00Z' } } : {}),
+    ...(layout && Array.isArray(layout.order) && layout.order.length ? { layout: { v: 1, order: [...layout.order] } } : {}),
   };
 }
 

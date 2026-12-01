@@ -374,6 +374,6 @@ await ok('report builder: a sample report as sent carries no layout unless one w
   const p = { kind: 'weekly', from: '2026-11-16', to: '2026-11-22' };
   assert.equal('layout' in sampleFrozen(p, null), false, 'reports from before layouts have no layout key');
   const f = sampleFrozen(p, null, null, { layout: { v: 1, id: 'db_0000000001', order: ['read', 'plan'] } });
-  assert.deepEqual(f.layout.order, ['read', 'plan']); assert.equal(f.layout.v, 1); assert.ok(f.layout.frozen_at);
+  assert.deepEqual(f.layout, { v: 1, order: ['read', 'plan'] }, 'a frozen layout is { v: 1, order } only');
 });
 done('reports');
