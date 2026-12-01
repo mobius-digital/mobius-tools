@@ -53,6 +53,9 @@ export const WRITES = Object.freeze({
   'mywork.done':  W('ah', 'PUT',  '/api/mywork/done'),
   'mywork.plan':  W('ah', 'POST', '/api/mywork/plan'),
   'actions.add':  W('ah', 'POST', '/api/actions'),
+  /* Creators (P6): review a creator video in Trybe (approve pays the creator), and read Trybe again now */
+  'trybe.review': W('ah', 'POST', '/api/trybe/review'),
+  'trybe.sync': W('ah', 'POST', '/api/trybe/sync'),
   'brand.save': W('ah', 'PUT', '/api/accounts/:id'),
   'rules.save': W('profit', 'PUT', '/api/brand/rules'),
   'expenses.save': W('profit', 'PUT', '/api/expenses'),

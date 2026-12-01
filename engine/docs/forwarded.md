@@ -94,6 +94,6 @@ Ported routes that take a field from one old GET.
 | GET | `/ah/api/connect-ai` | address |
 | GET | `/ah/api/meetings/monday` | brands[].open[].url and agency_open[].url (the screens address) |
 | GET | `/ah/api/meetings` | connected, webhook, meetings[].with, open[].items[].url (the screens address) |
-| GET | `/ah/api/settings` | slackInteractive, hasSlackToken, hasTwKey, buyerOwner, buyerChannel |
+| GET | `/ah/api/settings` | slackInteractive, hasSlackToken, hasTwKey, features, buyerOwner, buyerChannel |
 | GET | `/ah/api/team` | domain, owner |
 | GET | `/pw/api/client-pages` | pages[].url (the screens address in front of the token) |

@@ -9,7 +9,7 @@
      sourceLine(model, brand)    who counts what, in words, with the logo for the results
    Lead ads buy leads, not sales: they stay out of the goal state, as the worker leaves them out of its rollups. */
 
-import { modelOf, modelLabel } from '../../../sources.js';
+import { modelOf, modelLabel, pixelModel } from '../../../sources.js';
 
 const ok = v => v != null && v !== '' && isFinite(+v);
 const sum = (list, f) => list.reduce((t, x) => t + (ok(f(x)) ? +f(x) : 0), 0);
@@ -262,7 +262,8 @@ export function modelFor(modelId, brand) {
 /** -> { text, logo } */
 export function sourceLine(modelId) {
   const m = modelOf(modelId);
-  if (!m.tw) return { text: 'Sales, ROAS and cost per sale: ' + modelLabel('platform', 'meta') + '’s own count. Spend, CTR, hook and hold: Meta.', logo: 'meta' };
+  if (m.lc) return { text: 'Sales, ROAS and cost per sale: ' + m.label + '. Spend, CTR, hook and hold: Meta.', logo: 'app' };
+  if (!pixelModel(m)) return { text: 'Sales, ROAS and cost per sale: ' + modelLabel('platform', 'meta') + '’s own count. Spend, CTR, hook and hold: Meta.', logo: 'meta' };
   return { text: 'Sales, ROAS and cost per sale: Triple Whale, ' + (NAMED[m.id] || m.label.toLowerCase()) + '. Spend, CTR, hook and hold: Meta.', logo: 'triple_whale' };
 }
 
