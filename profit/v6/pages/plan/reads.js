@@ -2,7 +2,7 @@
    no fixture from sample.js (isSample() is asked before load(), as pages/meetings/reads.js does).
      Pace      profit /api/client (through metrics: store sales, ad spend, Store MER), /api/forecast?act,
                /api/plan?act&month, /api/season?act; the month plan from kit/monthpace.js monthPlan (Home's number)
-     Profit    profit /api/client?act&from&to (costs, fixed costs), /api/overview (cost_health), /api/customers?act&months=3
+     Profit    profit /api/client?act&from&to (costs, fixed costs), /api/overview (cost_health), /api/customers?act&months=3&days=90&journey=0
      Calendar  ah /api/calendar?act&from&to&lite=1 and the full answer at the same moment; the store by day (metrics);
                the change log through pages/changes/reads.js changesFor (the client-safe read for a client)
    No writes. */
@@ -40,7 +40,7 @@ export async function loadPace(brand, month, { now = Date.now() } = {}) {
   const goal = plan && plan.state === 'ok' ? { sales: plan.sales, spend: plan.spend } : planAns.data && planAns.data.goals ? { sales: planAns.data.goals.sales, spend: planAns.data.goals.spend } : null;
   const planned = planAns.data ? planAns.data.planned !== false : true;
   const pace = paceFrom({ sales, spend, mer, last7, plan: goal, forecast: forecast && forecast.data, planned, day, month, current }, { brand, win });
-  const history = planHistoryFrom(planAns.data, { win, asOf: planAns.asOf });
+  const history = planHistoryFrom(planAns.data, { win, month, asOf: planAns.asOf });
   const phases = ((((season.data && season.data.accounts) || []).find(a => !a.act_id || a.act_id === brand.id) || {}).phases || []).filter(p => p && p.status !== 'skip');
   return { brand, month, today, current, win, sales, spend, mer, last7, plan: goal, planned, planState: plan ? plan.state : null, pace, history, phases,
     forecastError: forecast && !forecast.data ? forecast.error : null, planError: planAns.data ? null : planAns.error };
@@ -77,7 +77,7 @@ async function readHealth(brand, win) {
 }
 async function readCustomers(brand) {
   if (isSample()) return { data: sampleCustomers(brand.id, localDate(brand.tz)), asOf: Date.now() - 4 * 60e3 };
-  const r = await load(`/api/customers?act=${enc(brand.id)}&months=3`, 'profit', { maxAge: 30 * 60e3 });
+  const r = await load(`/api/customers?act=${enc(brand.id)}&months=3&days=90&journey=0`, 'profit', { maxAge: 30 * 60e3 });
   return { data: r.data, asOf: r.asOf, error: errOf(r) };
 }
 /** One window's statement (the page's range or its compare window). */

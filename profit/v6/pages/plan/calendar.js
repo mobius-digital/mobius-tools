@@ -36,6 +36,7 @@ function stepper(month, today) {
     month !== cur ? button('Today', { size: 'sm', kind: 'ghost', onClick: () => go(cur) }) : null);
 }
 
+let OPEN_SHEET = null;   // the day sheet, closed when the route changes
 function openDay(d, date, client) {
   const cur = d.brand.currency || 'USD';
   const evs = d.cal.items.filter(e => e.start <= date && endOf(e) >= date);
@@ -49,8 +50,12 @@ function openDay(d, date, client) {
     h('section', null, h('h3', null, 'Sends'), sends.length ? h('ul', null, sends.map(s => h('li', null, h('b', null, s.name), h('small', null, (s.channel === 'sms' ? 'Text' : 'Email') + (s.planned ? ', planned' : ''))))) : h('p', { class: 'pl-fn' }, 'No email or text on this day.')),
     h('section', null, h('h3', null, 'Ad changes'), h('p', { class: 'pl-fn' }, nCh ? `${nCh} ${nCh === 1 ? 'change' : 'changes'} ${client ? 'we told you about' : 'in the change log'} on this day. ` : 'No ad changes on this day. '),
       h('a', { href: changesHref(d.brand) }, 'Open Changes', ic('chevron-right'))));
-  sheet({ title: dayName(date) + ', ' + date.slice(0, 4), sub: d.brand.name, body });
-  if (date <= d.today) dayNumbers(d.brand, date).then(n => swap(figs, ...[['Store sales', n.sales], ['Ad spend', n.spend], ['Store MER', n.mer]].map(([l, m]) => h('div', null, h('small', null, l), h('b', null, fig(m, cur))))))
+  OPEN_SHEET = sheet({ title: dayName(date) + ', ' + date.slice(0, 4), sub: d.brand.name, body });
+  /* a closed day already on screen: its store sales are the cell's own figure (one source, the month read) */
+  const onScreen = date < d.today && d.salesByDay.has(date) ? d.salesByDay.get(date) : null;
+  if (date <= d.today) dayNumbers(d.brand, date).then(n => onScreen == null ? n : { ...n, sales: { ...n.sales, value: onScreen, state: 'ok' },
+    mer: n.spend && n.spend.value > 0 ? { ...n.mer, value: Math.round(onScreen / n.spend.value * 100) / 100, state: 'ok' } : n.mer })
+    .then(n => swap(figs, ...[['Store sales', n.sales], ['Ad spend', n.spend], ['Store MER', n.mer]].map(([l, m]) => h('div', null, h('small', null, l), h('b', null, fig(m, cur))))))
     .catch(() => swap(figs, h('p', { class: 'pl-fn' }, 'The day did not load.')));
 }
 
@@ -151,7 +156,7 @@ export default {
     const client = isClientView({ session: ctx.session, query: hashQuery(), sample: isSample() }) || clientView();
     return loadCalendar(ctx.brand, monthFrom(hashQuery(), today, { back: 2, ahead: 4 }), { client });
   },
-  cleanup() { stopWatch(); },
+  cleanup() { stopWatch(); if (OPEN_SHEET) { try { OPEN_SHEET.close(true); } catch {} OPEN_SHEET = null; } },
   render(el, ctx, d) {
     if (d && ctx.brand) watchMonth(d.month, q => monthFrom(q, localDate(ctx.brand.tz), { back: 2, ahead: 4 }), () => refresh());
     try { render(el, ctx, d); } catch (e) { console.error(e); swap(el, errorState({ title: 'Could not draw the calendar', text: (e && e.message) || '' })); }

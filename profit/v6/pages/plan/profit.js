@@ -111,10 +111,11 @@ function breakEvenBlock(d) {
 function firstOrderBlock(d, cur) {
   addStyles('gallery-v6', GALLERY_CSS);
   const F = d.firstOrder;
-  const w = F.window && F.window.from ? F.window.from.slice(5).replace('-', '/') + ' to ' + F.window.to.slice(5).replace('-', '/') : 'Last 90 days';
+  const w = F.window && F.window.from ? F.window.from.slice(5).replace('-', '/') + ' to ' + F.window.to.slice(5).replace('-', '/') : null;
+  const days = F.window && +F.window.days > 0 ? +F.window.days : 90;
   const body = F.state === 'ok' ? gateChart('plan-first-order-profit', () => waterfall({ rows: F.rows, format: 'money', title: 'First order profit' }))
     : h('p', { class: 'pl-fn' }, F.state === 'held' ? 'Held back until the costs pass their check.' : F.stateNote === 'No new customer orders in the window' || (d.firstOrder.aov == null && d.customersError == null) ? 'Needs order history. Shopify full order history is being connected.' : F.stateNote);
-  return block({ title: 'First order profit', range: `Last 90 days (${w}) · one average first order`, source: 'New customer AOV, store margin, cost per new customer', brand: d.brand.name },
+  return block({ title: 'First order profit', range: `Last ${days} days${w ? ` (${w})` : ''} · one average first order`, source: 'New customer AOV, store margin, cost per new customer', brand: d.brand.name },
     body, F.state === 'ok' ? h('p', { class: 'pl-sent' }, F.left >= 0 ? `${money(F.left, cur)} left on an average first order after its cost. The first order pays for itself.` : `${money(-F.left, cur)} short on an average first order. It needs the repeat order.`) : null,
     F.thin ? h('p', { class: 'pl-fn' }, 'Small sample: under 50 new customers.') : null);
 }

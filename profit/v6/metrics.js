@@ -1329,7 +1329,7 @@ export function paceFrom(i = {}, ctx = {}) {
   let projection = null;
   if (i.current && sales != null) {
     const fc = i.forecast || null;
-    if (!noGoal && fc && okNum(fc.projected)) projection = { value: +fc.projected, basis: 'about', kind: 'forecast', label: 'If the rest of the budget is spent' };
+    if (!noGoal && plan.spend != null && fc && okNum(fc.projected)) projection = { value: +fc.projected, basis: 'about', kind: 'forecast', label: 'If the rest of the budget is spent' };
     else {
       const atPace = fc && fc.at_current_pace && okNum(fc.at_current_pace.sales) ? +fc.at_current_pace.sales : mp && mp.projected != null ? mp.projected : null;
       if (atPace != null) projection = { value: atPace, basis: 'about', kind: 'pace', label: 'At this pace' };
@@ -1359,10 +1359,14 @@ export function paceFrom(i = {}, ctx = {}) {
 }
 
 /** planHistoryFrom(planAnswer, ctx): the past months from /api/plan history, newest first, Store MER sum over sum.
-    -> { rows: [{ month, sales, spend, mer, profit, days, partial }], state, source, window, asOf } */
+    ctx.month ('YYYY-MM', the month on screen): only months before it count. The live history is 8 months ENDING at the
+    current month and an empty month comes as { month, empty: true }: both are dropped. No profit column: the plan's
+    cm does not know the cost check, so profit lives on the Profit page only (held there when the check fails).
+    -> { rows: [{ month, sales, spend, mer, days, partial }], state, source, window, asOf } */
 export function planHistoryFrom(answer, ctx = {}) {
-  const list = (answer && Array.isArray(answer.history) ? answer.history : []).filter(r => r && r.month);
-  const rows = list.map(r => ({ month: r.month, sales: num(r.sales), spend: num(r.spend), mer: div(num(r.sales), num(r.spend)), profit: ctx.held ? null : num(r.cm),
+  const before = ctx.month || null;
+  const list = (answer && Array.isArray(answer.history) ? answer.history : []).filter(r => r && r.month && !r.empty && (!before || r.month < before));
+  const rows = list.map(r => ({ month: r.month, sales: num(r.sales), spend: num(r.spend), mer: div(num(r.sales), num(r.spend)),
     days: num(r.days), partial: !!r.partial })).sort((a, b) => (a.month < b.month ? 1 : a.month > b.month ? -1 : 0)).slice(0, 8);
   return { rows, state: answer ? (rows.length ? 'ok' : 'pending') : 'error', stateNote: answer ? (rows.length ? null : 'No past months read yet') : 'The plan did not answer',
     source: src('app', 'Month plan and past months'), window: ctx.win || null, asOf: isoOf(ctx.asOf) };
@@ -1392,6 +1396,9 @@ export function profitStatementFrom(answer, { health = null, spend = null } = {}
   const flat = okNum(answer.margin_pct) ? +answer.margin_pct : null;
   let state = 'ok', stateNote = null;
   if (v.held) { state = 'held'; stateNote = v.reason || (v.id === 'none' ? 'No cost data to read yet' : 'The cost numbers failed their check'); }
+  /* storeRead turned sales into the online store only, but the costs and gross profit still cover every channel:
+     held until the read splits its costs by channel (no worker sends web_sales yet) */
+  else if (answer.scope && answer.scope.webOnly) { state = 'held'; stateNote = 'Costs cover every sales channel and store sales here are the online store only'; }
   else if (!okNum(t.gross_profit)) { state = 'no_costs'; stateNote = 'No product costs to read yet'; }
   const held = state !== 'ok';
   const gross = held ? null : num(t.gross_profit);

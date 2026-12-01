@@ -30,12 +30,13 @@ const HIST = [[1.0, 1.0], [0.92, 0.9], [0.71, 0.74], [0.64, 0.66], [0.6, 0.62], 
 export function samplePlanAnswer(act, month) {
   const planned = act !== SS;
   const base = act === CK ? { sales: 48000, spend: 24000 } : act === SS ? { sales: 120000, spend: 36000 } : { sales: 380000, spend: 105000 };
+  /* the live shape: 8 months ENDING at the month asked (that one partial), an empty month as { month, empty: true } */
   let m = month;
-  const history = HIST.map(([s, p]) => {
-    m = prevMonth(m);
-    const sales = r2(base.sales * 0.93 * s), spend = r2(base.spend * 0.95 * p);
-    return { month: m, days: monthLen(m), days_in_month: monthLen(m), partial: false, sales, spend, cm: act === CK ? null : r2(sales * 0.515 - spend), mer: r2(sales / spend) };
-  });
+  const row = (ym, s, p, partial) => { const sales = r2(base.sales * 0.93 * s), spend = r2(base.spend * 0.95 * p);
+    return { month: ym, days: partial ? 1 : monthLen(ym), days_in_month: monthLen(ym), partial, sales, spend, cm: r2(sales * 0.515 - spend), mer: r2(sales / spend) }; };
+  const history = [row(month, 0.03, 0.03, true)];
+  for (const [s, p] of HIST.slice(0, 6)) { m = prevMonth(m); history.push(row(m, s, p, false)); }
+  m = prevMonth(m); history.push({ month: m, empty: true });
   return { account: { act_id: act }, month, status: 'current', planned, goals: planned ? { ...base } : null, history };
 }
 
@@ -93,7 +94,12 @@ export function withSampleCosts(answer, { spendRows = null, spendTotal = null, a
   /* the days of the Ad spend metric, scaled so they add up to its value (its custom and hub rows have no days) */
   const rs = spendRows ? spendRows.reduce((a, p) => a + (ok(p.value) ? +p.value : 0), 0) : 0;
   const k = ok(spendTotal) && rs > 0 ? spendTotal / rs : 1;
-  const sp = spendRows ? new Map(spendRows.map(p => [p.date, ok(p.value) ? r2(p.value * k) : null])) : null;
+  let sp = spendRows && rs > 0 ? new Map(spendRows.map(p => [p.date, ok(p.value) ? r2(p.value * k) : null])) : null;
+  /* no day series for the metric (Copper Kettle, no Triple Whale): its total spread over the days by sales share */
+  if (!sp && ok(spendTotal)) {
+    const st = answer.rows.reduce((a, r) => a + (ok(r.sales) ? +r.sales : 0), 0);
+    if (st > 0) sp = new Map(answer.rows.map(r => [r.date, ok(r.sales) ? r2(spendTotal * r.sales / st) : null]));
+  }
   const rows = answer.rows.map(r => {
     if (!ok(r.sales)) return r;
     const s = +r.sales, spend = sp && ok(sp.get(r.date)) ? +sp.get(r.date) : +r.spend || 0;

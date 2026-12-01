@@ -55,8 +55,8 @@ export function isClientView({ session, query = '', sample = false } = {}) {
 }
 
 /* ---------- calendar ---------- */
-export const STATUS = { conf: { tone: 'good', word: 'Confirmed' }, pen: { tone: 'warn', word: 'Pencilled in' }, miss: { tone: 'bad', word: 'No offer written' } };
-export const statusWord = s => (STATUS[s] || { word: 'Pencilled in' }).word;
+export const STATUS = { conf: { tone: 'good', word: 'Confirmed' }, pen: { tone: 'warn', word: 'Penciled in' }, miss: { tone: 'bad', word: 'No offer written' } };
+export const statusWord = s => (STATUS[s] || { word: 'Penciled in' }).word;
 export const KIND_LABEL = { drop: 'Drop or launch', sale: 'Sale or offer', adpush: 'Ad push', site: 'Site change', other: 'Other' };
 /** The four layers on the month: Sales and offers, Launches, Sends, Ad changes. */
 export const LAYERS = [
@@ -69,6 +69,7 @@ export const layerOf = e => (e && (e.kind === 'sale' || e.kind === 'adpush') ? '
 /** ?layers=sales,sends -> a Set; nothing (or nothing valid) -> every layer. */
 export function layersFrom(query) {
   const v = new URLSearchParams(String(query || '')).get('layers');
+  if (v === 'none') return new Set();   // every chip off survives a reload
   const ids = String(v || '').split(',').filter(x => LAYERS.some(l => l.id === x));
   return new Set(ids.length ? ids : LAYERS.map(l => l.id));
 }

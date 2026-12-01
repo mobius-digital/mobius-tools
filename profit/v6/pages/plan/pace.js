@@ -120,10 +120,9 @@ function historyBlock(d) {
     { id: 'sales', label: 'Store sales', format: 'money' },
     { id: 'spend', label: 'Ad spend', format: 'money' },
     { id: 'mer', label: 'Store MER', format: 'ratio' },
-    { id: 'profit', label: 'Profit after ads', format: 'money' },
   ];
   const lo = shiftMonth(d.today.slice(0, 7), -8);
-  const rows = H.rows.map(r => ({ id: r.month, name: monthName(r.month) + ' ' + r.month.slice(0, 4), sales: r.sales, spend: r.spend, mer: r.mer, profit: r.profit, month: r.month }));
+  const rows = H.rows.map(r => ({ id: r.month, name: monthName(r.month) + ' ' + r.month.slice(0, 4), sales: r.sales, spend: r.spend, mer: r.mer, month: r.month }));
   const t = dataTable({ id: 'plan.pace.history', label: 'Past months', columns: cols, rows, views: false, chooser: false, currency: d.brand.currency,
     onRow: r => { if (r.month >= lo) { setParams({ m: r.month }); refresh(); } } });
   return block({ title: 'Past months', range: 'Last 8 months · open a month to see its pace', source: H.source.name, brand: d.brand.name, flush: true }, t.el);

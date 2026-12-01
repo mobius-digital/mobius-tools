@@ -49,11 +49,21 @@ await ok('paceFrom: planned false is no goal even when a goal was handed back; n
   assert.equal(P.projection.kind, 'pace');
   assert.equal(P.projection.value, 401000, 'never the budget forecast with no goal');
   assert.equal(P.tiles.find(t => t.key === 'projected').gap, null);
+  /* a sales goal with no ad budget: the forecast is the pace, so it never says "If the rest of the budget is spent" */
+  const Q = paceFrom({ sales, plan: { sales: 380000, spend: null }, forecast: { projected: 401000, at_current_pace: { sales: 401000 } }, planned: true, day, current: true }, { brand: b, win });
+  assert.equal(Q.projection.kind, 'pace'); assert.equal(Q.projection.label, 'At this pace');
 });
-await ok('planHistoryFrom: Store MER is sum over sum, newest first, 8 months', () => {
-  const H = planHistoryFrom(samplePlanAnswer(NL, '2026-12'), { win: null, asOf: NOW });
-  assert.equal(H.rows.length, 8);
+await ok('planHistoryFrom: Store MER is sum over sum, newest first; the month on screen, later months and empty months are dropped; no profit', () => {
+  const A = samplePlanAnswer(NL, '2026-12');
+  assert.equal(A.history[0].month, '2026-12', 'the live shape ends at the current month');
+  assert.ok(A.history.some(r => r.empty), 'and carries an empty month');
+  const H = planHistoryFrom(A, { win: null, month: '2026-12', asOf: NOW });
+  assert.equal(H.rows.length, 6);
+  assert.equal(H.rows[0].month, '2026-11', 'the month in progress is not a past month');
   assert.ok(H.rows[0].month > H.rows[1].month);
+  assert.ok(H.rows.every(r => !('profit' in r)), 'Pace never prints profit (the plan cm does not know the cost check)');
+  const N = planHistoryFrom(A, { win: null, month: '2026-10', asOf: NOW });
+  assert.ok(N.rows.every(r => r.month < '2026-10'), 'viewing October lists only months before it');
   cent(H.rows[0].mer, H.rows[0].sales / H.rows[0].spend, 'mer');
   hasEnvelope(H, 'planHistoryFrom');
 });
@@ -80,6 +90,9 @@ await ok('profitStatementFrom: a failed cost check holds every profit value; Sto
   const ans = withSampleCosts(await fixture('client-copper-kettle'), { act: CK });
   const S = profitStatementFrom(ans, { health: sampleCostHealth(CK) }, { win: null });
   assert.equal(S.state, 'held');
+  /* a web-only store read (web_sales) with all-channel costs is held too, never a made-up "Other costs" row */
+  const W = profitStatementFrom({ ...withSampleCosts(await fixture('client'), { act: NL }), scope: { webOnly: true } }, { health: sampleCostHealth(NL) }, { win: null });
+  assert.equal(W.state, 'held');
   assert.ok(/missing/.test(S.stateNote), 'the server reason');
   for (const r of S.rows) if (r.id !== 'sales' && r.id !== 'spend') assert.equal(r.value, null, r.id + ' held');
   assert.ok(S.rows.find(r => r.id === 'sales').value > 0);

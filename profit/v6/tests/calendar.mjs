@@ -53,6 +53,7 @@ await ok('layer filter: sales and ad pushes on Sales and offers, drops on Launch
   assert.deepEqual(filterLayers(items, new Set(['launches'])).map(e => e.id), ['d', 'w']);
   assert.equal(filterLayers(items, layersFrom('')).length, 4);
   assert.deepEqual([...layersFrom('layers=sends,changes,bogus')], ['sends', 'changes']);
+  assert.equal(layersFrom('layers=none').size, 0, 'every chip off survives a reload');
 });
 await ok('a client gets title, kind, dates and status only: no steps, ids, names, notes or offers', () => {
   const m = mergeCalendar(sampleCalendar(NL, '2026-12-01', { lite: true }), sampleCalendar(NL, '2026-12-01'));
