@@ -325,4 +325,43 @@ await check('review 12: each run starts at another shop', async () => {
   assert.equal(firsts.size, 2);
 });
 
+/* ---- round 2 ---- */
+await check('R2-1: the daily run starts at another shop each day (it fires at the same minute every day)', async () => {
+  const t = setup();
+  for (const s of ['b2.myshopify.com', 'c3.myshopify.com', 'd4.myshopify.com']) t.shared.prepare(`INSERT INTO p_shopify (shop, act_id, access_token) VALUES (?, 'brand_x', 't')`).run(s);
+  const firsts = [];
+  for (let k = 0; k < 4; k++) firsts.push((await joinTick(t.env, { mode: 'daily', now: NOW + k * 864e5, budget: 1 }))[0].shop);
+  assert.equal(new Set(firsts).size, 4, firsts.join(' '));   // 4 shops; a 15-minute turn would move by 96 a day = 0 mod 4
+});
+
+await check('R2-3: a failed chunk does not stop the shop; next run each of its orders is tried alone, the bad one stays noted', async () => {
+  const t = setup();
+  for (let i = 0; i < 80; i++) t.order(2000 + i, NOW - 7 * H - i * 60e3);   // older than 6 hours: only never-joined ones are picked
+  /* order 2005 can never be written: a lasting failure on one order */
+  t.shared.exec(`CREATE TRIGGER bad_order BEFORE INSERT ON lc_order WHEN NEW.order_id = '2005' BEGIN SELECT RAISE(ABORT, 'bad row'); END`);
+  const a = await joinOrders(t.env, { shop: SHOP, now: NOW });
+  assert.equal(a.orders, 40, 'the other chunk joined'); assert.equal(a.failed, 40); assert.match(a.error, /bad row/);
+  assert.equal(t.px.prepare(`SELECT COUNT(*) AS c FROM lc_join_retry WHERE shop = ?`).get(SHOP).c, 40);
+  const b = await joinOrders(t.env, { shop: SHOP, now: NOW });
+  assert.equal(b.orders, 39, 'the 39 good orders of the failed chunk join one by one'); assert.equal(b.failed, 1);
+  assert.deepEqual(t.px.prepare(`SELECT order_id, tries FROM lc_join_retry WHERE shop = ?`).all(SHOP).map(r => [r.order_id, r.tries]), [['2005', 2]]);
+  assert.equal(t.shared.prepare(`SELECT COUNT(*) AS c FROM lc_order`).get().c, 79);
+  /* after RETRY_MAX_TRIES the recent run leaves it to the daily run */
+  t.px.exec(`UPDATE lc_join_retry SET tries = 5`);
+  const c = await joinOrders(t.env, { shop: SHOP, now: NOW });
+  assert.equal(c.failed, undefined);
+  t.shared.exec(`DROP TRIGGER bad_order`);
+  const d = await joinOrders(t.env, { shop: SHOP, mode: 'daily', now: NOW });
+  assert.equal(d.orders >= 1, true); assert.equal(t.px.prepare(`SELECT COUNT(*) AS c FROM lc_join_retry`).get().c, 0, 'joined: the note goes');
+  assert.ok(t.lcOrder(2005));
+});
+
+await check('R2-4: sessions found only through the same person do not rule the landing out', async () => {
+  const landing = { at_ms: 120 * H, via: 'landing_site', platform: 'meta', channel: 'paid', ad_id: '999' };
+  const person = { at_ms: 5 * H, via: 'person', platform: 'google', channel: 'paid', sid: 'p', cross_device: 1 };
+  assert.deepEqual(mergeTouches({ sessions: [person], landing: { ...landing } }).map(x => x.via), ['person', 'landing_site']);
+  const pixel = { ...person, via: 'pixel', cross_device: 0 };
+  assert.deepEqual(mergeTouches({ sessions: [person, pixel], landing: { ...landing } }).map(x => x.via).sort(), ['person', 'pixel']);
+});
+
 console.log(`\n${n}/${total} passed`);

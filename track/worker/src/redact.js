@@ -55,7 +55,7 @@ export async function redactCustomer(env, row) {
 /** shop/redact: everything for the shop. Returns { done } (false = R2 still has files; the next run goes on). */
 export async function redactShop(env, row, { maxPages = 5 } = {}) {
   const shop = row.shop;
-  await env.PX.batch(['lc_event', 'lc_session', 'lc_id_link'].map(t => env.PX.prepare(`DELETE FROM ${t} WHERE shop = ?1`).bind(shop)));
+  await env.PX.batch(['lc_event', 'lc_session', 'lc_id_link', 'lc_join_retry'].map(t => env.PX.prepare(`DELETE FROM ${t} WHERE shop = ?1`).bind(shop)));
   if (!env.RAW || !shop) return { done: true };
   /* Each page is listed from the start again: what was listed is deleted, so no cursor is needed (and none can skip). */
   for (let i = 0; i < maxPages; i++) {

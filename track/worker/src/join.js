@@ -162,7 +162,9 @@ export function mergeTouches({ sessions = [], journey = [], landing = null, orde
     if (same) {
       if (!same.ad_id && landing.ad_id) Object.assign(same, { ad_id: landing.ad_id, adset_id: same.adset_id || landing.adset_id,
         campaign_id: same.campaign_id || landing.campaign_id, click_id_type: same.click_id_type || landing.click_id_type, channel: 'paid' });
-    } else if (!sessions.length) list.push(landing);
+    /* review R2-4: only sessions the pixel saw for the BUYING visitor rule the landing out; sessions found through the
+       same person on another device did not see this visit */
+    } else if (!sessions.some(s => s.via !== 'person')) list.push(landing);
   }
   list.sort((a, b) => a.at_ms - b.at_ms || rank(a.via) - rank(b.via) || String(a.sid || '').localeCompare(String(b.sid || '')));
   return list.slice(-MAX_TOUCHES).map((t, i) => ({ ...t, seq: i + 1 }));
@@ -179,6 +181,9 @@ export const IN_MAX = 90;           // values per IN list, under D1's 100 bound 
 export const MAX_VIDS = 90;         // visitors per order (review 6): the buying ones first, then the same browser, then the person
 export const RUN_QUERY_BUDGET = 600; // queries one cron run may spend on the join; cronTick's own come first
 export const CHUNK_QUERY_EST = 12;   // a chunk is started only with this many left
+export const RETRY_MAX_TRIES = 5;    // review R2-3: an order that failed this often on its own waits for the daily run
+export const MAX_FAILED_CHUNKS = 3;  // failed chunks in one run that stop the shop
+export const RETRY_KEEP_DAYS = 14;   // lc_join_retry rows older than this go at the daily sweep
 const count = (ctx, p) => { if (ctx) ctx.q = (ctx.q || 0) + 1; return p; };
 /* PX and DB reads that MUST work throw (review 6: a failed read used to look like "no pixel data" and replaced good
    touches with landing-only ones). The order is then skipped, not rewritten. */
@@ -382,7 +387,8 @@ export async function candidates(env, shop, { mode = 'recent', now = Date.now(),
 /**
  * Join these orders of one shop (or the run's candidates), CHUNK orders per read pass and per DB.batch.
  * ctx (optional, shared across shops by joinTick): { q: queries so far, budget }. -> { shop, orders, touches, queries,
- * deferred?, error? }. A chunk whose reads fail is skipped (not rewritten) and the shop stops there.
+ * deferred?, error?, failed? }. A chunk whose reads or write fail is skipped (not rewritten), its orders are noted
+ * for a one-by-one retry, and the run goes on (review R2-3).
  */
 export async function joinOrders(env, { shop, mode = 'recent', now = Date.now(), limit, orders: given, ctx: run = { q: 0, budget: RUN_QUERY_BUDGET } } = {}) {
   await ensureTrack(env);
@@ -394,10 +400,24 @@ export async function joinOrders(env, { shop, mode = 'recent', now = Date.now(),
   const actId = lc?.act_id || list.find(o => o.act_id)?.act_id || null;
   const actIds = actId ? (await all(count(run, env.DB.prepare(`SELECT external_id FROM connections WHERE brand_id = ?1 AND kind = 'meta'`).bind(actId).all()))).map(r => String(r.external_id)) : [];
   const ctx = { emailMatch: !!lc?.email_match, tz: lc?.tz || null, actId, actIds, journeys: new Map(), names: new Map(), who: null };
-  let touches = 0, n = 0;
+  let touches = 0, n = 0, failedChunks = 0, tried = 0;
   const out = { shop };
-  for (const chunk of slices(list, CHUNK)) {
-    if ((run.q || 0) + CHUNK_QUERY_EST > (run.budget ?? RUN_QUERY_BUDGET)) { out.deferred = list.length - n; break; }
+  /* Review R2-3: a chunk that fails no longer stops the shop. Its orders are noted in lc_join_retry (PX) and the run
+     goes on to the next chunk; on later runs each noted order is tried on its own, after the chunks, so one bad order
+     cannot hold 39 others back. An order that failed RETRY_MAX_TRIES times on its own is tried by the daily run only.
+     Three failed chunks in one run stop the shop (a PX outage should not spend the whole budget). */
+  const retryRows = await rowsOf(count(run, env.PX.prepare(`SELECT order_id, tries FROM lc_join_retry WHERE shop = ?1`).bind(shop).all())).catch(() => []);
+  const retry = new Map(retryRows.map(r => [String(r.order_id), Number(r.tries) || 0]));
+  const singles = list.filter(o => retry.has(String(o.order_id)) && (mode === 'daily' || retry.get(String(o.order_id)) < RETRY_MAX_TRIES));
+  const chunks = [...slices(list.filter(o => !retry.has(String(o.order_id))), CHUNK), ...singles.map(o => [o])];
+  const noteFailed = (chunk, e) => count(run, env.PX.batch(chunk.map(o => env.PX.prepare(
+    `INSERT INTO lc_join_retry (shop, order_id, tries, error, at_ms) VALUES (?1, ?2, 1, ?3, ?4)
+     ON CONFLICT(shop, order_id) DO UPDATE SET tries = lc_join_retry.tries + 1, error = excluded.error, at_ms = excluded.at_ms`)
+    .bind(shop, String(o.order_id), String(e?.message || e).slice(0, 200), now)))).catch(() => {});
+  for (const chunk of chunks) {
+    if ((run.q || 0) + CHUNK_QUERY_EST > (run.budget ?? RUN_QUERY_BUDGET)) { out.deferred = list.length - tried; break; }
+    tried += chunk.length;
+    const single = chunk.length === 1 && retry.has(String(chunk[0].order_id));
     try {
       const ids = chunk.map(o => String(o.order_id));
       ctx.journeys = new Map();
@@ -409,13 +429,17 @@ export async function joinOrders(env, { shop, mode = 'recent', now = Date.now(),
       for (const rows of ctx.journeys.values()) for (const t of touchesFromJourney(rows)) if (!t.ad_id && t.platform === 'meta' && t.utm_content && !digits(t.utm_content)) names.push(t.utm_content);
       if (names.length) await adsByName(env, actIds, names, ctx.names, run);
       const stmts = [];
-      for (const o of chunk) { const r = await joinOne(env, { ...o, shop }, ctx); stmts.push(...r.stmts); touches += r.touches.length; }
+      let t = 0;
+      for (const o of chunk) { const r = await joinOne(env, { ...o, shop }, ctx); stmts.push(...r.stmts); t += r.touches.length; }
       await count(run, env.DB.batch(stmts));
-      n += chunk.length;
+      n += chunk.length; touches += t;
+      if (single) await count(run, env.PX.prepare(`DELETE FROM lc_join_retry WHERE shop = ?1 AND order_id = ?2`).bind(shop, String(chunk[0].order_id)).run()).catch(() => {});
     } catch (e) {
       console.error('join', shop, e?.message || e);
       out.error = String(e?.message || e);
-      break;
+      out.failed = (out.failed || 0) + chunk.length;
+      await noteFailed(chunk, e);
+      if (!single && ++failedChunks >= MAX_FAILED_CHUNKS) break;
     }
   }
   return { ...out, orders: n, touches, queries: (run.q || 0) - q0 };
@@ -428,6 +452,8 @@ export async function sweepOrphans(env, shop, run = null) {
     const r = await count(run, env.DB.prepare(`DELETE FROM ${t} WHERE shop = ?1 AND order_id NOT IN (SELECT order_id FROM p_shop_orders WHERE shop = ?1)`).bind(shop).run()).catch(() => null);
     n += r?.meta?.changes || 0;
   }
+  /* retry notes (R2-3) of orders that never joined within RETRY_KEEP_DAYS: the order is gone or always fails */
+  await count(run, env.PX.prepare(`DELETE FROM lc_join_retry WHERE shop = ?1 AND at_ms < ?2`).bind(shop, Date.now() - RETRY_KEEP_DAYS * 864e5).run()).catch(() => null);
   return n;
 }
 
@@ -438,7 +464,8 @@ export async function sweepOrphans(env, shop, run = null) {
 export async function joinTick(env, { mode = 'recent', now = Date.now(), budget = RUN_QUERY_BUDGET } = {}) {
   const run = { q: 0, budget };
   const shops = await all(count(run, env.DB.prepare(`SELECT shop FROM p_shopify WHERE act_id IS NOT NULL ORDER BY shop`).all()));
-  const start = shops.length ? Math.floor(now / (15 * 60e3)) % shops.length : 0;
+  /* review R2-1: the daily run fires at the same minute every day, so it turns by the day, not by 15 minutes */
+  const start = shops.length ? Math.floor(now / (mode === 'daily' ? 864e5 : 15 * 60e3)) % shops.length : 0;
   const order = [...shops.slice(start), ...shops.slice(0, start)];
   let left = mode === 'daily' ? DAILY_LIMIT * 2 : RECENT_LIMIT;
   const out = [];

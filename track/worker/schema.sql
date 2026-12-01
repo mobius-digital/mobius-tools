@@ -33,3 +33,8 @@ CREATE TABLE IF NOT EXISTS lc_id_link (
   first_ms INTEGER NOT NULL, last_ms INTEGER NOT NULL, PRIMARY KEY (shop, key_type, key_value, vid));
 CREATE INDEX IF NOT EXISTS lc_id_link_vid ON lc_id_link (shop, vid);
 -- key_type: client_id | cart_token | checkout_token | customer_id | email_h (flag only)
+
+-- Orders of a join chunk that failed (src/join.js, review R2-3): the next run tries each one on its own. Order ids only.
+CREATE TABLE IF NOT EXISTS lc_join_retry (
+  shop TEXT NOT NULL, order_id TEXT NOT NULL, tries INTEGER NOT NULL DEFAULT 0, error TEXT, at_ms INTEGER NOT NULL,
+  PRIMARY KEY (shop, order_id));

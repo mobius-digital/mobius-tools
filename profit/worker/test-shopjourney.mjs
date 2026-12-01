@@ -239,4 +239,23 @@ await check('review 15: the data request export carries each order\'s journey ro
   assert.match(ex.visitor_data, /as journey/);
 });
 
+await check('review R2-2: a join batch that lands between the first join-row delete and the order delete is cleared too', async () => {
+  const { db, env: e } = env();
+  await journeyBackfill(e, { shop: SHOP, act_id: ACT }, { token: 'tok', F: backfillShop().F, wait: noWait, from: '2026-10-01', to: '2026-10-10', now: () => Date.parse('2026-12-01T12:00:00Z') });
+  /* the race: right before redact deletes the order rows, a join writes lc_order and lc_touch for order 2 */
+  let raced = false;
+  const DB = { ...e.DB, prepare(sql) {
+    if (!raced && /^DELETE FROM p_shop_orders/.test(sql)) {
+      raced = true;
+      db.exec(`INSERT INTO lc_order (shop, order_id, act_id, day, created_ms, vid) VALUES ('${SHOP}', '2', '${ACT}', '2026-10-06', 1, 'vrace')`);
+      db.exec(`INSERT INTO lc_touch (shop, order_id, seq, act_id, at_ms, via) VALUES ('${SHOP}', '2', 1, '${ACT}', 1, 'pixel')`);
+    }
+    return e.DB.prepare(sql);
+  } };
+  await redactCustomer({ DB }, SHOP, { customer: { id: 702 }, orders_to_redact: [] });
+  assert.ok(raced);
+  assert.equal(db.prepare(`SELECT COUNT(*) AS c FROM lc_order WHERE order_id = '2'`).get().c, 0);
+  assert.equal(db.prepare(`SELECT COUNT(*) AS c FROM lc_touch WHERE order_id = '2'`).get().c, 0);
+});
+
 console.log(`\n${n}/${total} passed`);

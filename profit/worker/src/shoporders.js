@@ -287,7 +287,7 @@ export async function redactCustomer(env, shop, body) {
   let orders = 0, refunds = 0, requests = 0;
   /* The order join rows of these orders (lc_touch, lc_order, lc_journey): no person in them, but they hang off the
      order ids, so they go with the orders. */
-  const attr = await deleteAttr(env, shop, ids);
+  let attr = await deleteAttr(env, shop, ids);
   if (cid) refunds += (await env.DB.prepare(`DELETE FROM p_shop_order_refunds WHERE shop = ?1 AND order_id IN (SELECT order_id FROM p_shop_orders WHERE shop = ?1 AND customer_id = ?2)`).bind(shop, cid).run()).meta?.changes || 0;
   for (let i = 0; i < ids.length; i += 50) {
     const part = ids.slice(i, i + 50), ph = part.map((_, j) => `?${j + 2}`).join(',');
@@ -303,6 +303,10 @@ export async function redactCustomer(env, shop, body) {
     requests += (await env.DB.prepare(`DELETE FROM p_shop_data_requests WHERE shop = ?1 AND customer_id IS NULL AND instr(export_json, ?2) > 0`)
       .bind(shop, `"order_id":"${id}"`).run()).meta?.changes || 0;
   }
+  /* Review R2-2: the join rows again, now that the order rows are gone. A join batch that landed between the first
+     pass and the order delete passed its "order still there" guard; this pass takes what it wrote. After this, the
+     guard refuses every later write for these orders. */
+  attr += await deleteAttr(env, shop, ids);
   return { orders, refunds, requests, attr };
 }
 
