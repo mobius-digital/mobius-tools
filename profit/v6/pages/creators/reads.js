@@ -28,10 +28,15 @@ export async function viewFor(act, { fresh = false } = {}) {
 export async function reviewFor(act, { fresh = false } = {}) {
   if (isSample()) {
     await wait(40);
-    try { return { data: sampleReview(act), state: 'ok', stateNote: null }; } catch (e) { return { data: null, state: 'error', stateNote: words(e) }; }
+    const started = clock();
+    try { const data = sampleReview(act); forgetBack(act, data, started); return { data, state: 'ok', stateNote: null }; } catch (e) { return { data: null, state: 'error', stateNote: words(e) }; }
   }
+  const started = clock();
   const r = await load('/api/trybe/review?act=' + enc(act), 'ah', { maxAge: 60e3, fresh });
   if (!r.data) return { data: null, state: 'error', stateNote: r.error ? words(r.error) : 'Could not read the videos waiting' };
+  /* a fresh read was taken after `started`; a kept one is as old as its asOf */
+  const asOf = typeof r.asOf === 'number' ? r.asOf : Date.parse(r.asOf || '') || 0;
+  forgetBack(act, r.data, fresh ? started : asOf);
   return { data: r.data, state: 'ok', stateNote: null };
 }
 /** The program and, when the brand has a key, the videos waiting. A brand with no key never asks for the review. */
@@ -68,40 +73,62 @@ export async function send(name, body) {
   if (j && j.error) throw new ApiError(String(j.error), 200, j);
   return j || {};
 }
-/* One review per video: brand + submission id -> { s: 'sending' | 'unknown' | 'done', t }. Approve pays the creator,
-   so a second press, a second sheet, a confirm answered after the first send, another tab of this browser, or a retry
-   after a lost answer must never send again. Kept in memory and in localStorage (shared by every tab of this
-   browser; a blocked storage leaves the memory copy). 'done' is never cleared; 'sending' and 'unknown' run out after
-   10 minutes; 'sending' is cleared when the worker said no. After a lost answer the entry is 'unknown' and the next
-   try must wait HOLD_MS, then read Trybe again, before it may send. */
+/* One review per video: brand + submission id -> { s: 'sending' | 'unknown' | 'done', t, d (the decision) }.
+   Approve pays the creator, so a second press, a second sheet, a confirm answered after the first send, another tab
+   of this browser, or a retry after a lost answer must never send again. Kept in memory and, outside the sample
+   world, in localStorage (shared by every tab of this browser; a blocked storage leaves the memory copy).
+     done, approve       90 days (a cap on growth; a stale one is safe, Approve reads Trybe first)
+     done, changes or reject   10 minutes, or until a review read taken after it still lists the id (a video sent
+                         back comes back as pending with the same id)
+     sending             10 minutes, then it reads as 'unknown' (a tab closed mid send: every decision checks first)
+     unknown             90 days; the next try waits HOLD_MS after it was set, then reads Trybe before it sends
+   'sending' is cleared when the worker said no. */
 const LEDGER_KEY = 'lx6.creators.reviews';
-const EXPIRE_MS = 10 * 60e3, HOLD_MS = 3000;
+const EXPIRE_MS = 10 * 60e3, LONG_MS = 90 * 864e5, HOLD_MS = 3000;
 const MEM = new Map();
 let clock = () => Date.now();
 const keyOf = (act, id) => String(act || '') + '|' + String(id || '');
-const store = () => { try { return typeof localStorage !== 'undefined' ? localStorage : null; } catch { return null; } };
+/* the sample world keeps the ledger in this tab's memory only */
+const store = () => { if (isSample()) return null; try { return typeof localStorage !== 'undefined' ? localStorage : null; } catch { return null; } };
 function readStore() {
   const ls = store(); if (!ls) return {};
-  try { const o = JSON.parse(ls.getItem(LEDGER_KEY) || '{}'); return o && typeof o === 'object' ? o : {}; } catch { return {}; }
+  try { const o = JSON.parse(ls.getItem(LEDGER_KEY) || '{}'); return o && typeof o === 'object' && !Array.isArray(o) ? o : {}; } catch { return {}; }
 }
 const RANK = { done: 3, sending: 2, unknown: 1 };
-const live = e => !!e && RANK[e.s] && (e.s === 'done' || clock() - (+e.t || 0) < EXPIRE_MS);
+/** An entry as it reads now: null once it ran out; a 'sending' past 10 minutes reads as 'unknown'. */
+function asNow(e) {
+  if (!e || !RANK[e.s]) return null;
+  const age = clock() - (+e.t || 0);
+  if (e.s === 'done') return age < (e.d === 'approve' ? LONG_MS : EXPIRE_MS) ? e : null;
+  if (e.s === 'sending') return age < EXPIRE_MS ? e : age < LONG_MS ? { ...e, s: 'unknown', stale: true } : null;
+  return age < LONG_MS ? e : null;
+}
 function entry(act, id) {
-  const k = keyOf(act, id), a = MEM.get(k), b = readStore()[k];
-  const ok = [a, b].filter(live);
+  const k = keyOf(act, id);
+  const ok = [MEM.get(k), readStore()[k]].map(asNow).filter(Boolean);
   if (!ok.length) return null;
   return ok.sort((x, y) => RANK[y.s] - RANK[x.s] || (+y.t || 0) - (+x.t || 0))[0];
 }
-function mark(act, id, s) {
-  const k = keyOf(act, id);
-  if (s) MEM.set(k, { s, t: clock() }); else MEM.delete(k);
+/* Write one entry. Storage is read again right before the write and merged, so another tab's entries (written since
+   this tab last looked) are kept; only entries that ran out are dropped. */
+function mark(act, id, s, d) {
+  const k = keyOf(act, id), e = s ? { s, t: clock(), ...(d ? { d } : {}) } : null;
+  if (e) MEM.set(k, e); else MEM.delete(k);
   const ls = store(); if (!ls) return;
   try {
     const o = readStore();
-    for (const [x, e] of Object.entries(o)) if (!live(e)) delete o[x];     // drop runs out as it goes
-    if (s) o[k] = { s, t: clock() }; else delete o[k];
+    for (const [x, v] of Object.entries(o)) if (!asNow(v)) delete o[x];
+    if (e) o[k] = e; else delete o[k];
     ls.setItem(LEDGER_KEY, JSON.stringify(o));
   } catch {}
+}
+/* A review read taken after a send back or a decline still lists the video: it is waiting again, forget the entry. */
+function forgetBack(act, data, readAt) {
+  const items = data && Array.isArray(data.items) ? data.items : [];
+  for (const it of items) {
+    const e = entry(act, it.id);
+    if (e && e.s === 'done' && e.d !== 'approve' && readAt > (+e.t || 0)) mark(act, it.id, null);
+  }
 }
 /** 'sending', 'unknown', 'done' or null for a brand's video. */
 export const reviewState = (id, act) => { const e = entry(act, id); return e ? e.s : null; };
@@ -127,14 +154,15 @@ export async function review({ act, id, decision, comment } = {}) {
   const prev = entry(act, body.id);
   const was = prev ? prev.s : null;
   if (was === 'done') throw new ApiError(ALREADY, 0);
-  if (was === 'sending') throw new ApiError('This video is being sent already. Wait for the answer.', 0);
+  if (was === 'sending') throw new ApiError('This video is being sent from this browser already. Wait for the answer, or try again in a few minutes.', 0);
   /* after a lost answer Trybe may still be taking it in: wait a moment before the next check may send */
   if (was === 'unknown' && clock() - (+prev.t || 0) < HOLD_MS) throw new ApiError('Trybe may still be taking the last answer. Wait a few seconds, then try again.', 0);
   mark(act, body.id, 'sending');
   /* before an approve, and before any try after a lost answer ('unknown'): is it still waiting? */
   if (decision === 'approve' || was === 'unknown') {
     const p = await stillPending(act, body.id).catch(() => null);
-    if (p === false) { mark(act, body.id, 'done'); throw new ApiError(ALREADY, 0); }
+    /* gone before this tab sent anything: someone else decided; kept 10 minutes, not as this tab's approve */
+    if (p === false) { mark(act, body.id, 'done', 'seen'); throw new ApiError(ALREADY, 0); }
     if (p === null) {
       if (was === 'unknown') mark(act, body.id, 'unknown'); else mark(act, body.id, null);
       throw new ApiError('Could not check that this video is still waiting in Trybe. Nothing was sent. Try again.', 0);
@@ -147,14 +175,14 @@ export async function review({ act, id, decision, comment } = {}) {
        right away can still show a video Trybe is about to take off), and the next try waits, then checks again. */
     if (lost(e)) {
       const p = await stillPending(act, body.id).catch(() => null);
-      if (p === false) { mark(act, body.id, 'done'); throw new ApiError(ALREADY, 0); }
+      if (p === false) { mark(act, body.id, 'done', decision); throw new ApiError(ALREADY, 0); }
       mark(act, body.id, 'unknown');
       throw new ApiError('No answer from Trybe, so it may have gone through. Wait a few seconds, then press again to check first.', 0);
     }
     mark(act, body.id, null);
     throw e;
   }
-  mark(act, body.id, 'done');
+  mark(act, body.id, 'done', decision);
   let again;
   try { again = await readAll(act, { fresh: true }); } catch (e) { again = { view: null, review: null, error: words(e) }; }
   return { answer: r, view: again.view, review: again.review, readError: again.error || again.reviewError || null };
