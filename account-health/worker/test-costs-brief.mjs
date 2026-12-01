@@ -65,7 +65,9 @@ async function capture(act = 'brand_alpha') {
   const brief = await AH.briefData(env, ACCT(act), UP);
   const report = await AH.reportData(env, ACCT(act), 'weekly', WK[0], WK[1]);
   return { brief: JSON.stringify(brief), text1: AH.buildBriefText(brief, [UP], 'Notes.'), text2: AH.buildBriefTextV2(brief, [UP], 'Headline: A day.\nNotes.'),
-    report: JSON.stringify(report), headline: AH.reportHeadline(report), _brief: brief, _report: report };
+    /* store_scope / store_scope_label (2026-12-01, the online store split) ride on every new report; with no Shopify
+       days they say 'all' and every number is as before, so the hash is taken without them. */
+    report: JSON.stringify(report, (k, v) => (k === 'store_scope' || k === 'store_scope_label' ? undefined : v)), headline: AH.reportHeadline(report), _brief: brief, _report: report };
 }
 const KEYS = ['brief', 'text1', 'text2', 'report', 'headline'];
 const first = await capture();          // taken while none of the three tables exists

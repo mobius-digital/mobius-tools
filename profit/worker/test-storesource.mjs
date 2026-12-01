@@ -4,7 +4,7 @@
  * old worker are checked against each other in engine/worker/test/metrics/storesource.test.mjs.
  *   node test-storesource.mjs   (from profit/worker) */
 import assert from 'node:assert/strict';
-import { decideStore, overlayShopify, storeSwitch, storeSwitchMany, storeDaily, storeTag, dayEndStamp, shopCoverage, sourceOf, markSource } from './src/storesource.js';
+import { decideStore, overlayShopify, storeSwitch, storeSwitchMany, storeDaily, storeTag, dayEndStamp, shopCoverage, sourceOf, markSource, webCovered, webShare } from './src/storesource.js';
 import { ensureShopDaily } from './src/shopsync.js';
 import { makeDb } from './test-d1.mjs';
 import { dailyCard, sameDaily } from '../../account-health/worker/src/clientpost.js';
@@ -154,6 +154,105 @@ await ok('client daily: the gray line names only the store source, never our syn
   assert.equal(tw, plain, 'a brand still on Triple Whale reads exactly as before');
   assert.ok(sameDaily(plain, sh) && sameDaily(sh, tw), 'only the context line differs');
   assert.ok(!sameDaily(sh, sh.replace('$1,000', '$1,100')));
+});
+
+/* ---- Online store only (2026-12-01, B-web) ---- */
+/* A day with its web split: the online store made 900 of the 1,140 total sales (Amazon and POS made the rest). */
+const webDay = (i, o = {}) => shop(i, { web_total_sales: 900, web_taxes: 45, web_shipping: 60, web_gross_sales: 950, web_refunds: 20,
+  web_sales: 855, web_orders: 7, web_new_orders: 3, ...o });
+const webRange = (a, b, skip = []) => { const out = []; for (let i = a; i <= b; i++) out.push(skip.includes(i) ? shop(i) : webDay(i)); return out; };
+const costPiv = (from, to) => {
+  const piv = twPiv(from, to);
+  for (const m of ['totalProductCosts', 'totalShippingCosts', 'totalHandlingFees', 'totalPaymentGatewayCosts']) piv[m] = {};
+  for (let d = from; d <= to; d = new Date(Date.parse(d + 'T00:00:00Z') + 864e5).toISOString().slice(0, 10)) {
+    piv.totalProductCosts[d] = 380; piv.totalShippingCosts[d] = 95; piv.totalHandlingFees[d] = 19; piv.totalPaymentGatewayCosts[d] = 38;
+  }
+  return piv;
+};
+const loadShop = async rowsIn => {
+  const { db, DB } = makeDb();
+  db.exec(`CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT)`);
+  await ensureShopDaily({ DB });
+  const cols = Object.keys(rowsIn[0]);
+  const ins = db.prepare(`INSERT OR REPLACE INTO p_shop_daily (${cols.join(',')}) VALUES (${cols.map(() => '?').join(',')})`);
+  for (const r of rowsIn) { const c = Object.keys(r); db.prepare(`INSERT OR REPLACE INTO p_shop_daily (${c.join(',')}) VALUES (${c.map(() => '?').join(',')})`).run(...c.map(k => r[k])); }
+  return { db, DB, ins };
+};
+
+await ok('web overlay: online store money, paid web orders, new web orders; whole-store costs scaled by the web share', () => {
+  const piv = costPiv(day(3), day(1));
+  overlayShopify(piv, [webDay(1), webDay(2), webDay(3)], day(3), day(1), { web: true });
+  assert.equal(piv.netSales[day(1)] - piv.totalNetTaxes[day(1)], 855, 'sales = web total sales minus web tax');
+  assert.equal(piv.totalOrders[day(1)], 7); assert.equal(piv.newCustomersOrders[day(1)], 3);
+  assert.equal(piv.totalRefunds[day(1)], 20); assert.equal(piv.totalSales[day(1)], 920); assert.equal(piv.totalShippingPrice[day(1)], 60);
+  const k = 900 / 1140;
+  assert.equal(webShare(webDay(1)), k);
+  assert.ok(Math.abs(piv.totalProductCosts[day(1)] - 380 * k) < 1e-9, 'product cost scaled to the online store share');
+  assert.ok(Math.abs(piv.totalShippingCosts[day(1)] - 95 * k) < 1e-9);
+  assert.ok(Math.abs(piv.totalHandlingFees[day(1)] - 19 * k) < 1e-9);
+  assert.ok(Math.abs(piv.totalPaymentGatewayCosts[day(1)] - 38 * k) < 1e-9);
+  assert.equal(piv.blendedAds[day(1)], 500, 'ad spend is never scaled: MER = web sales over ALL ad spend');
+  /* The margin stays honest: the product cost share of sales is the same before and after. */
+  const before = 380 / (1140 - 60), after = piv.totalProductCosts[day(1)] / 855;
+  assert.ok(Math.abs(before - after) < 0.01);
+  assert.equal(webShare({ total_sales: 0, web_total_sales: 0 }), 1, 'a day with no sales scales nothing');
+});
+
+await ok('webCovered: every day needs its split; never half a window', () => {
+  assert.equal(webCovered(webRange(1, 10), day(10), day(1)), true);
+  assert.equal(webCovered(webRange(1, 10, [5]), day(10), day(1)), false, 'one ShopifyQL day (no split) breaks the window');
+  assert.equal(webCovered(webRange(2, 10), day(10), day(1)), false, 'a missing row breaks it');
+  assert.equal(webCovered([], day(1), day(1)), false);
+});
+
+await ok('the switch without web: byte for byte as before, and no scope key; with web: scope web on a covered range', async () => {
+  const { DB } = await loadShop(webRange(1, 14));
+  const a = twPiv(day(14), day(1)), b = twPiv(day(14), day(1));
+  const plain = await storeSwitch({ DB }, { act_id: ACT, tz: TZ }, a, day(14), day(1), { now: NOW });
+  const ref = twPiv(day(14), day(1)); overlayShopify(ref, webRange(1, 14), day(14), day(1));
+  assert.deepEqual(a, ref, 'the default overlay is the whole store, unchanged');
+  assert.equal(plain.scope, undefined); assert.equal(plain.web, undefined);
+  const w = await storeSwitch({ DB }, { act_id: ACT, tz: TZ }, b, day(14), day(1), { now: NOW, web: { from: day(7), to: day(1) } });
+  assert.equal(w.scope, 'web'); assert.deepEqual(w.web, { from: day(7), to: day(1) });
+  assert.equal(b.netSales[day(3)] - b.totalNetTaxes[day(3)], 855, 'inside the web range: online store');
+  assert.equal(b.netSales[day(10)] - b.totalNetTaxes[day(10)], 1080, 'outside it (the margin days): whole store, as before');
+  assert.equal(w.all_sales[day(3)], 1080, 'the whole store sales of each web day, for the record');
+  assert.deepEqual(storeTag(w), storeTag(plain), 'the payload tag is unchanged');
+});
+
+await ok('the switch with web: not covered = scope all (whole store numbers); the later start is tried; Triple Whale never gets web', async () => {
+  /* Day 6 has no split (a ShopifyQL day): [day 10, day 1] is not covered, [day 4, day 1] is. */
+  const { DB } = await loadShop(webRange(1, 14, [6]));
+  const a = twPiv(day(14), day(1));
+  const d1 = await storeSwitch({ DB }, { act_id: ACT, tz: TZ }, a, day(14), day(1), { now: NOW, web: { from: day(10), to: day(1) } });
+  assert.equal(d1.scope, 'all'); assert.equal(d1.web, null);
+  assert.equal(a.netSales[day(3)] - a.totalNetTaxes[day(3)], 1080, 'every channel, exactly the whole-store overlay');
+  const b = twPiv(day(14), day(1));
+  const d2 = await storeSwitch({ DB }, { act_id: ACT, tz: TZ }, b, day(14), day(1), { now: NOW, web: { from: day(10), or: day(4), to: day(1) } });
+  assert.equal(d2.scope, 'web'); assert.deepEqual(d2.web, { from: day(4), to: day(1) });
+  assert.equal(b.netSales[day(4)] - b.totalNetTaxes[day(4)], 855);
+  assert.equal(b.netSales[day(8)] - b.totalNetTaxes[day(8)], 1080, 'the earlier window stays whole store: never half a window on web');
+  /* Triple Whale decision (the setting forces it): no web, scope all, pivot untouched. */
+  const { db: db2, DB: DB2 } = await loadShop(webRange(1, 14));
+  db2.prepare(`INSERT INTO settings (key, value) VALUES (?, ?)`).run(`storeSource:${ACT}`, 'tw');
+  const c = twPiv(day(14), day(1)), before = JSON.stringify(c);
+  const d3 = await storeSwitch({ DB: DB2 }, { act_id: ACT, tz: TZ }, c, day(14), day(1), { now: NOW, web: { from: day(7), to: day(1) } });
+  assert.equal(d3.source, 'triple_whale'); assert.equal(d3.scope, 'all'); assert.equal(JSON.stringify(c), before);
+});
+
+await ok('a database without the web columns yet: a web caller still gets the whole-store switch (scope all), never Triple Whale by accident', async () => {
+  const { db, DB } = makeDb();
+  db.exec(`CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT)`);
+  db.exec(`CREATE TABLE p_shop_daily (act_id TEXT NOT NULL, day TEXT NOT NULL, shop TEXT NOT NULL, gross_sales REAL, discounts REAL, returns REAL, net_sales REAL, shipping REAL, taxes REAL, total_sales REAL,
+    sales REAL, refunds REAL, orders_all INTEGER, orders INTEGER, zero_orders INTEGER, new_orders INTEGER, returning_orders INTEGER, paid_sales REAL,
+    orders_source TEXT, currency TEXT, synced_at TEXT, orders_at TEXT, PRIMARY KEY (act_id, day))`);
+  const cols = Object.keys(shop(1));
+  const ins = db.prepare(`INSERT INTO p_shop_daily (${cols.join(',')}) VALUES (${cols.map(() => '?').join(',')})`);
+  for (const r of range(1, 10)) ins.run(...cols.map(c => r[c]));
+  const piv = twPiv(day(10), day(1));
+  const d = await storeSwitch({ DB }, { act_id: ACT, tz: TZ }, piv, day(10), day(1), { now: NOW, web: { from: day(7), to: day(1) } });
+  assert.equal(d.source, 'shopify'); assert.equal(d.scope, 'all');
+  assert.equal(piv.netSales[day(3)] - piv.totalNetTaxes[day(3)], 1080);
 });
 
 console.log(`\n${n} passed`);

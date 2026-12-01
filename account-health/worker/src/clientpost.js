@@ -353,7 +353,10 @@ export function platformLines(platforms, currency = 'USD') {
    person-approved read, line breaks kept), *The numbers* (Sales, Ad spend, MER of the whole store, Amazon, contribution
    margin and net only when the caller passes them), *By platform* (Triple Whale attributed), Our work, This week, We
    need from you, the link. The rule sentence (weekSentence) only stands in when there is no read (a draft preview). */
-export function weeklyPost({ brand, period = 'weekly', start, end = null, currency = 'USD', totals = {}, previous = {}, read = null, sentence, platforms = [], this_week = [], from_you = [], url = null, amazon = null, work = null }) {
+/* scope (2026-12-01, the online store split): 'web' = the report's store numbers are the Shopify Online Store's only,
+   so the lines say so; anything else prints exactly as before. previous null = the report has no compare (its earlier
+   period was counted on every channel): no "compared with" header, no change words, no "was" figures. */
+export function weeklyPost({ brand, period = 'weekly', start, end = null, currency = 'USD', totals = {}, previous = {}, read = null, sentence, platforms = [], this_week = [], from_you = [], url = null, amazon = null, work = null, scope = null }) {
   const monthly = period === 'monthly';
   const endTxt = end ? (end.slice(5, 7) === start.slice(5, 7) ? String(+end.slice(8, 10)) : monDay(end)) : '';
   const span = monthly ? `${MONTHS[at(start).getUTCMonth()]} report` : `Weekly report, ${monDay(start)}${endTxt ? ` to ${endTxt}` : ''}`;
@@ -367,12 +370,12 @@ export function weeklyPost({ brand, period = 'weekly', start, end = null, curren
     const line = sentence === undefined ? weekSentence(totals, previous, unit) : sentence;
     if (line) L.push(`_${noDash(line)}_`);
   }
-  const t = totals || {}, p = previous || {};
+  const t = totals || {}, p = previous || {}, web = scope === 'web';
   const pct = (a, b) => { const w = changeWords(a, b); return w ? ` (${w})` : ''; };
-  L.push('', `*The numbers* (compared with the ${unit} before)`,
-    `• Sales: *${money(t.sales, currency)}*${pct(t.sales, p.sales)}`,
+  L.push('', previous === null ? '*The numbers*' : `*The numbers* (compared with the ${unit} before)`,
+    `• ${web ? 'Online store sales' : 'Sales'}: *${money(t.sales, currency)}*${pct(t.sales, p.sales)}`,
     `• Ad spend: *${money(t.spend, currency)}*${pct(t.spend, p.spend)}`);
-  if (x(t.mer)) L.push(`• MER (whole store): *${x(t.mer)}*${x(p.mer) ? ` (was ${x(p.mer)})` : ''}`);
+  if (x(t.mer)) L.push(`• MER (${web ? 'online store sales over all ad spend' : 'whole store'}): *${x(t.mer)}*${x(p.mer) ? ` (was ${x(p.mer)})` : ''}`);
   if (amazon?.cur?.orders > 0) L.push(`• Amazon: *${money(amazon.cur.sales, currency)}* (${amazon.cur.orders} orders${amazon.prev?.orders > 0 ? `, was ${money(amazon.prev.sales, currency)}` : ''})`);
   if (t.cm != null) L.push(`• Contribution margin: *${money(t.cm, currency)}*${p.cm != null ? ` (was ${money(p.cm, currency)})` : ''}`, `_${CM_WORDS}_`);
   if (t.cm != null && t.net != null) L.push(...netLines(t, currency, p.net != null ? ` (was ${money(p.net, currency)})` : ''), `_${t.ad_expense > 0 ? NET_WORDS_AD : NET_WORDS}_`);
