@@ -41,6 +41,13 @@ const CADENCE_L = { daily: 'every morning', weekdays: 'every weekday', monday: '
 export const KINDS = { question: 'Answer a question', task: 'Do a task (changes come as Apply cards)', report: 'Build a report', check: 'Run the live check', dashboard: 'Post a dashboard' };
 const MODEL_KINDS = new Set(['question', 'task', 'report']);
 export const MAX_PER_DAY = 10;
+/* A dashboard the Strategist may post on a schedule: never a v6 report layout (spec v 6) or a team_only row
+   (2026-12-01 report builder). Reads the row's columns when they are there, so an older table without them passes. */
+export const postableDash = r => {
+  if (!r || r.team_only) return false;
+  let sp = null; try { sp = JSON.parse(r.spec_json || 'null'); } catch {}
+  return !(sp && typeof sp === 'object' && Number(sp.v) === 6);
+};
 const MAX_PER_TICK = 3;
 const LOCUS = 'https://locus.go-mobius-digital.com/profit/';
 const hex = n => Array.from(crypto.getRandomValues(new Uint8Array(n))).map(b => b.toString(16).padStart(2, '0')).join('').slice(0, n);
@@ -145,7 +152,8 @@ export async function runSchedule(env, row, d, { dry = false } = {}) {
 /** The read-and-post kinds: a live check or a saved dashboard. No model call, no daily cap. */
 async function runReader(env, row, d, { dry, brand, rowAct, allowed, note, kind }) {
   if (kind === 'dashboard') {
-    const dash = row.ref ? await env.DB.prepare(`SELECT * FROM p_dashboard WHERE id = ?1`).bind(row.ref).first().catch(() => null) : null;
+    const got = row.ref ? await env.DB.prepare(`SELECT * FROM p_dashboard WHERE id = ?1`).bind(row.ref).first().catch(() => null) : null;
+    const dash = postableDash(got) ? got : null;
     if (!dash) { await note('error: that dashboard no longer exists'); return { error: 'That dashboard no longer exists.' }; }
     if (dry) return { ok: true, dry: true, channel: row.channel, channel_name: allowed.get(row.channel), text: `Posts the "${dash.name}" dashboard.` };
     if (!d.postDashboard) return { error: 'Dashboard posting is not wired here.' };
@@ -228,7 +236,8 @@ export async function handleSchedules(request, env, path, json, d) {
     const kind = KINDS[b.kind] ? b.kind : 'question';
     let ref = null;
     if (kind === 'dashboard') {
-      const dash = await env.DB.prepare(`SELECT id, name FROM p_dashboard WHERE id = ?1`).bind(String(b.ref || '')).first().catch(() => null);
+      const got = await env.DB.prepare(`SELECT * FROM p_dashboard WHERE id = ?1`).bind(String(b.ref || '')).first().catch(() => null);
+      const dash = postableDash(got) ? got : null;
       if (!dash) return json({ error: 'Pick the dashboard to post.' }, 400);
       ref = dash.id; if (!String(b.question || '').trim()) b.question = `Post the "${dash.name}" dashboard`;
     }

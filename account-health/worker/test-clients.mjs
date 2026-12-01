@@ -1078,6 +1078,171 @@ await check('with no sign-in: health says ok and the time, the sign-in check kee
   assert.equal((await ah(null, 'GET', '/api/share/0123456789abcdef0123')).status, 401);
 });
 
+/* ---------------- REPORT BUILDER ISOLATION (2026-12-01, v6 report layouts, PR A) ----------------
+   A report layout is a team-only p_dashboard row (spec v 6) picked per brand in report_config_json.layout_id and frozen
+   onto data_json.layout at make and send. A client session, a brand-limited teammate and the public report link must
+   never get a team-only row, a layout, a private block, or another brand's layout. */
+const RB = { alpha: null, beta: null };
+const v6spec = keys => ({ v: 6, kind: 'report', sections: [{ id: 's1', title: '', items: keys.map((key, i) => ({ id: 'i' + (i + 1), key, block: key, size: 'wide' })) }] });
+const rbCfg = id => JSON.parse(db.prepare(`SELECT report_config_json FROM brands WHERE id = ?`).get(id).report_config_json || '{}');
+const v6Leak = j => /"v":6|"team_only":true|report_layout_id/.test(JSON.stringify(j));
+await check('report builder (1): the owner saves a layout per brand with use:true; team only; the other config keys stay', async () => {
+  db.prepare(`UPDATE brands SET report_config_json = ? WHERE id = 'brand_alpha'`).run(JSON.stringify({ weekly: true, attr: 'lastPlatformClick', hide: ['google'] }));
+  const a = await pf(OWNER, 'PUT', '/api/dashboard', { act: 'brand_alpha', use: true, spec: v6spec(['plan', 'read', 'numbers', 'agency_margin', 'best_ads']) });
+  const b = await pf(OWNER, 'PUT', '/api/dashboard', { act: 'brand_beta', use: true, spec: v6spec(['numbers', 'day_by_day', 'changes', 'note']) });
+  assert.equal(a.status, 200, JSON.stringify(a.j)); assert.equal(b.status, 200, JSON.stringify(b.j));
+  RB.alpha = a.j.id; RB.beta = b.j.id;
+  assert.equal(db.prepare(`SELECT team_only FROM p_dashboard WHERE id = ?`).get(RB.alpha).team_only, 1);
+  assert.equal(db.prepare(`SELECT team_only FROM p_dashboard WHERE id = ?`).get(RB.beta).team_only, 1);
+  assert.deepEqual(rbCfg('brand_alpha'), { weekly: true, attr: 'lastPlatformClick', hide: ['google'], layout_id: RB.alpha });
+  assert.equal(rbCfg('brand_beta').layout_id, RB.beta);
+  assert.ok(!JSON.stringify(a.j.spec).includes('agency_margin'), 'a private block is never stored in a layout');
+  /* a client-settings save that does not name layout_id keeps it */
+  assert.equal((await pf(OWNER, 'PUT', '/api/client-settings', { act: 'brand_alpha', report_config: { weekly: true, monthly: true } })).status, 200);
+  assert.deepEqual(rbCfg('brand_alpha'), { weekly: true, monthly: true, layout_id: RB.alpha });
+  /* nor does one that names it (a stale form, or a forged clear): layout_id is the builder's, read from the row */
+  for (const lid of ['db_ffffffffff', null, '']) {
+    assert.equal((await pf(OWNER, 'PUT', '/api/client-settings', { act: 'brand_alpha', report_config: { weekly: true, monthly: true, layout_id: lid } })).status, 200);
+    assert.deepEqual(rbCfg('brand_alpha'), { weekly: true, monthly: true, layout_id: RB.alpha }, JSON.stringify(lid));
+  }
+  /* with no layout picked, the body's layout_id is still dropped */
+  assert.equal((await pf(OWNER, 'PUT', '/api/client-settings', { act: 'brand_beta', report_config: { weekly: true } })).status, 200);
+  assert.deepEqual(rbCfg('brand_beta'), { weekly: true, layout_id: RB.beta }, 'beta keeps its own');
+  db.prepare(`UPDATE brands SET report_config_json = '{bad' WHERE id = 'brand_beta'`).run();
+  assert.equal((await pf(OWNER, 'PUT', '/api/client-settings', { act: 'brand_beta', report_config: { weekly: true, layout_id: RB.alpha } })).status, 200);
+  assert.deepEqual(rbCfg('brand_beta'), { weekly: true }, 'a broken config: the body wins, minus layout_id');
+  /* a save that does not touch report_config leaves it exactly as the row has it */
+  db.prepare(`UPDATE brands SET report_config_json = ? WHERE id = 'brand_beta'`).run(JSON.stringify({ weekly: true, layout_id: RB.beta }));
+  assert.equal((await pf(OWNER, 'PUT', '/api/client-settings', { act: 'brand_beta', review_first: true })).status, 200);
+  assert.deepEqual(rbCfg('brand_beta'), { weekly: true, layout_id: RB.beta });
+});
+await check('report builder (2): a client\'s dashboard lists carry no layout, no team-only row, no report_layout_id', async () => {
+  for (const q of ['/api/dashboards?act=brand_alpha', '/api/dashboards?act=brand_alpha&v=6']) {
+    const r = await pf(CLIENT, 'GET', q);
+    assert.equal(r.status, 200, q);
+    assert.ok(!v6Leak(r.j), q + ' ' + JSON.stringify(r.j).slice(0, 200));
+    assert.ok(!(r.j.dashboards || []).some(d => d.id === RB.alpha || d.id === RB.beta), q);
+  }
+});
+await check('report builder (3): a client cannot open, change or delete a layout, or save a new one; the DB is unchanged', async () => {
+  const snap = () => JSON.stringify(db.prepare(`SELECT * FROM p_dashboard WHERE id IN (?, ?) ORDER BY id`).all(RB.alpha, RB.beta)) + JSON.stringify([rbCfg('brand_alpha'), rbCfg('brand_beta')]);
+  const before = snap();
+  const g = await pf(CLIENT, 'GET', `/api/dashboard?id=${RB.alpha}`);
+  assert.equal(g.status, 404); assert.ok(!v6Leak(g.j));
+  assert.equal((await pf(CLIENT, 'GET', `/api/dashboard?id=${RB.beta}`)).status, 403, 'another brand\'s');
+  assert.equal((await pf(CLIENT, 'PUT', '/api/dashboard', { act: 'brand_alpha', id: RB.alpha, name: 'Mine now', spec: { blocks: [{ type: 'note', text: 'x' }] } })).status, 404);
+  assert.equal((await pf(CLIENT, 'PUT', '/api/dashboard', { act: 'brand_alpha', id: RB.alpha, spec: v6spec(['read']) })).status, 403);
+  assert.equal((await pf(CLIENT, 'DELETE', `/api/dashboard?id=${RB.alpha}`)).status, 404);
+  const nv = await pf(CLIENT, 'PUT', '/api/dashboard', { act: 'brand_alpha', use: true, spec: v6spec(['read']) });
+  assert.equal(nv.status, 403); assert.match(nv.j.error, /Mobius team/);
+  assert.equal(snap(), before);
+  assert.equal(db.prepare(`SELECT COUNT(*) AS n FROM p_dashboard WHERE spec_json LIKE '%"v":6%'`).get().n, 2, 'no layout row made');
+});
+await check('report builder (4): a client cannot pick a layout; the owner cannot pick another brand\'s', async () => {
+  for (const b of [{ act: 'brand_alpha', layout_id: null }, { act: 'brand_alpha', layout_id: RB.alpha }, { act: 'brand_beta', layout_id: null }]) assert.equal((await pf(CLIENT, 'PUT', '/api/report-layout', b)).status, 403, JSON.stringify(b));
+  const x = await pf(OWNER, 'PUT', '/api/report-layout', { act: 'brand_alpha', layout_id: RB.beta });
+  assert.deepEqual([x.status, x.j.error], [400, 'That layout belongs to another brand.']);
+  assert.equal(rbCfg('brand_alpha').layout_id, RB.alpha);
+  assert.equal(rbCfg('brand_beta').layout_id, RB.beta);
+});
+await check('report builder (5): a v5 team-only dashboard is hidden from the client; an unflagged one still shows', async () => {
+  const hid = await pf(OWNER, 'PUT', '/api/dashboard', { act: 'brand_alpha', name: 'Team eyes only', team_only: true, spec: { blocks: [{ type: 'note', text: 'internal' }] } });
+  const open = await pf(OWNER, 'PUT', '/api/dashboard', { act: 'brand_alpha', name: 'Shared board', spec: { blocks: [{ type: 'note', text: 'shared' }] } });
+  assert.equal(hid.j.team_only, true); assert.equal(open.j.team_only, false);
+  const names = (await pf(CLIENT, 'GET', '/api/dashboards?act=brand_alpha')).j.dashboards.map(d => d.name);
+  assert.ok(names.includes('Shared board')); assert.ok(!names.includes('Team eyes only'));
+  assert.equal((await pf(CLIENT, 'GET', `/api/dashboard?id=${hid.j.id}`)).status, 404);
+  assert.equal((await pf(CLIENT, 'GET', `/api/dashboard?id=${open.j.id}`)).status, 200);
+  assert.ok((await pf(OWNER, 'GET', '/api/dashboards?act=brand_alpha')).j.dashboards.some(d => d.name === 'Team eyes only'), 'the team still sees it');
+});
+await check('report builder (6): a brand-limited teammate sees alpha\'s layout only; beta is refused', async () => {
+  setSetting('userBrands', { 'ahsan@go-mobius-digital.com': ['brand_alpha'] });
+  try {
+    const l = await pf(TEAM, 'GET', '/api/dashboards?act=all&v=6');
+    assert.equal(l.status, 200);
+    assert.deepEqual(l.j.dashboards.map(d => d.id), [RB.alpha]);
+    assert.ok((await pf(TEAM, 'GET', '/api/dashboards?act=all')).j.dashboards.every(d => d.act === 'brand_alpha'), 'v5 list: no other brand, no agency-wide');
+    assert.equal((await pf(TEAM, 'GET', `/api/dashboard?id=${RB.beta}`)).status, 403);
+    assert.equal((await pf(TEAM, 'GET', '/api/dashboards?act=brand_beta&v=6')).status, 403);
+    assert.equal((await pf(TEAM, 'PUT', '/api/report-layout', { act: 'brand_beta', layout_id: null })).status, 403);
+    assert.equal((await pf(TEAM, 'DELETE', `/api/dashboard?id=${RB.beta}`)).status, 403);
+    assert.equal((await pf(TEAM, 'GET', '/api/dashboards?act=brand_alpha&v=6')).j.report_layout_id, RB.alpha);
+  } finally { setSetting('userBrands', {}); }
+  assert.equal(rbCfg('brand_beta').layout_id, RB.beta);
+});
+await check('report builder (7): send freezes each brand\'s own layout onto data_json.layout (orders differ and match)', async () => {
+  const { ensureReportRead } = await import('./src/reportread.js');
+  await ensureReportRead(ahEnv);
+  db.exec(`UPDATE brands SET client_channel = 'C0CLIENTAA1' WHERE id IN ('brand_alpha', 'brand_beta')`);
+  const data = JSON.stringify({ totals: { sales: 1000, spend: 300, mer: 3.33, orders: 10, days: 7 }, previous: null, layout: { v: 1, id: 'db_stale00000', order: ['note'] } });
+  ahEnv.SLACK_USER_TOKEN = 'xoxp-test'; /* the client post goes as Cole; Slack is mocked */
+  try {
+  for (const b of ['brand_alpha', 'brand_beta']) {
+    db.prepare(`INSERT INTO reports (act_id, period, period_start, period_end, status, summary, data_json) VALUES (?, 'weekly', '2026-11-16', '2026-11-22', 'draft', NULL, ?)`).run(b, data);
+    db.prepare(`INSERT INTO p_report_read (act_id, period, period_start, read_text, status, approved_by, approved_at) VALUES (?, 'weekly', '2026-11-16', 'A good week.', 'approved', 'cole@go-mobius-digital.com', '2026-11-23T10:00:00Z')`).run(b);
+    const s = await ah(OWNER, 'POST', '/api/report-send', { act: b, period: 'weekly', start: '2026-11-16' });
+    assert.equal(s.status, 200, b + ' ' + JSON.stringify(s.j));
+  }
+  } finally { delete ahEnv.SLACK_USER_TOKEN; }
+  const frozen = b => JSON.parse(db.prepare(`SELECT data_json, status FROM reports WHERE act_id = ? AND period_start = '2026-11-16'`).get(b).data_json).layout;
+  const fa = frozen('brand_alpha'), fb = frozen('brand_beta');
+  assert.deepEqual(fa, { v: 1, order: ['read', 'numbers', 'plan', 'best_ads'] }, 'the order only: no id, no time');
+  assert.deepEqual(fb, { v: 1, order: ['numbers', 'day_by_day', 'changes'] });
+  const whole = JSON.parse(db.prepare(`SELECT data_json FROM reports WHERE act_id = 'brand_alpha' AND period_start = '2026-11-16'`).get().data_json);
+  assert.deepEqual({ ...whole, layout: undefined }, { ...JSON.parse(data), layout: undefined }, 'send writes data.layout and nothing else of data_json');
+  assert.notDeepEqual(fa.order, fb.order);
+  /* a sent report keeps what it was sent with, even when the brand's layout changes later */
+  await pf(OWNER, 'PUT', '/api/dashboard', { id: RB.alpha, act: 'brand_alpha', use: true, spec: v6spec(['numbers']) });
+  assert.deepEqual(frozen('brand_alpha').order, ['read', 'numbers', 'plan', 'best_ads']);
+  await pf(OWNER, 'PUT', '/api/dashboard', { id: RB.alpha, act: 'brand_alpha', use: true, spec: v6spec(['plan', 'read', 'numbers', 'best_ads']) });
+});
+await check('report builder (8): the public link gives exactly { v: 1, order } of link blocks; a forged private block or id never leaves', async () => {
+  const forged = { totals: { sales: 5 }, layout: { v: 1, id: 'db_x', team_only: 1, name: 'Agency', order: ['agency_margin', 'note', 'db_x', 'read', 'numbers', 'month_pace'] } };
+  db.prepare(`INSERT INTO reports (act_id, period, period_start, period_end, status, summary, data_json) VALUES ('brand_alpha', 'weekly', '2026-11-09', '2026-11-15', 'sent', 'Sent', ?)`).run(JSON.stringify(forged));
+  setSetting('reportTokens', { ...(getSetting('reportTokens') || {}), aaaaaaaaaaaaaaaaaaaa: { act_id: 'brand_alpha' }, bbbbbbbbbbbbbbbbbbbb: { act_id: 'brand_beta' } });
+  const a = await pf(null, 'GET', '/api/report-view/aaaaaaaaaaaaaaaaaaaa?period=weekly&start=2026-11-09');
+  assert.equal(a.status, 200, JSON.stringify(a.j));
+  assert.deepEqual(a.j.report.data.layout, { v: 1, order: ['read', 'numbers'] });
+  const text = JSON.stringify(a.j);
+  for (const s of ['agency_margin', '"note"', 'db_x', 'team_only', 'Agency', 'frozen_at', RB.alpha, RB.beta]) assert.ok(!text.includes(s), 'leaked ' + s);
+  const b = await pf(null, 'GET', '/api/report-view/bbbbbbbbbbbbbbbbbbbb?period=weekly&start=2026-11-16');
+  assert.deepEqual(b.j.report.data.layout, { v: 1, order: ['numbers', 'day_by_day'] }, 'beta\'s own order, link blocks only');
+  assert.ok(!JSON.stringify(b.j).includes(RB.beta) && !JSON.stringify(b.j).includes(RB.alpha));
+  /* a signed-in client reading the sent report on account-health gets the order only */
+  const c = await ah(CLIENT, 'GET', '/api/report?act=brand_alpha&period=weekly&start=2026-11-16');
+  assert.equal(c.status, 200); assert.deepEqual(c.j.data.layout, { v: 1, order: ['read', 'numbers', 'plan', 'best_ads'] });
+  assert.ok(!JSON.stringify(c.j).includes(RB.alpha));
+  /* the signed-in page keeps page-only blocks (Month pace) but never a private or unknown key, an id or a name */
+  const f = await ah(CLIENT, 'GET', '/api/report?act=brand_alpha&period=weekly&start=2026-11-09');
+  assert.equal(f.status, 200); assert.deepEqual(f.j.data.layout, { v: 1, order: ['read', 'numbers', 'month_pace'] });
+  for (const s of ['agency_margin', '"note"', 'db_x', 'team_only', 'Agency']) assert.ok(!JSON.stringify(f.j).includes(s), 'leaked ' + s);
+});
+await check('report builder (9): a sent report with no layout answers with no layout key', async () => {
+  const r = await pf(null, 'GET', '/api/report-view/aaaaaaaaaaaaaaaaaaaa?period=weekly&start=2026-09-28');
+  assert.equal(r.status, 200); assert.ok(r.j.report && r.j.report.data, JSON.stringify(r.j).slice(0, 200));
+  assert.ok(!('layout' in r.j.report.data));
+});
+await check('report builder (11): a demo session (Shopify reviewer) gets no report layout and no report_layout_id', async () => {
+  const DEMO_TOK = 'demo-reviewer-pass-1';
+  db.prepare(`INSERT INTO settings (key, value) VALUES ('demoPasswordHash', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value`).run(crypto.createHash('sha256').update(DEMO_TOK).digest('hex'));
+  try {
+    const own = await pf(OWNER, 'GET', '/api/dashboards?act=brand_alpha&v=6');
+    assert.ok(own.j.dashboards.some(d => d.id === RB.alpha) && own.j.report_layout_id === RB.alpha, 'the team still sees it');
+    for (const q of ['/api/dashboards?act=brand_alpha&v=6', '/api/dashboards?act=brand_alpha', '/api/dashboards?act=all&v=6', '/api/dashboards?act=all']) {
+      const r = await pf(DEMO_TOK, 'GET', q);
+      assert.equal(r.status, 200, q + ' ' + JSON.stringify(r.j));
+      assert.ok(!v6Leak(r.j), q + ' ' + JSON.stringify(r.j).slice(0, 200));
+    }
+    assert.equal((await pf(DEMO_TOK, 'GET', `/api/dashboard?id=${RB.alpha}`)).status, 404);
+  } finally { db.prepare(`DELETE FROM settings WHERE key = 'demoPasswordHash'`).run(); }
+});
+await check('report builder (10): brandguard.js is byte-identical, has no /api/report-layout client rule, and dashboards never post', async () => {
+  assert.equal(fs.readFileSync(path.join(here, 'src', 'brandguard.js'), 'utf8'), fs.readFileSync(path.join(root, 'profit', 'worker', 'src', 'brandguard.js'), 'utf8'));
+  const { CLIENT_RULES } = await import('./src/brandguard.js');
+  assert.ok(!CLIENT_RULES.some(r => r.p === '/api/report-layout'));
+  const p = await ah(OWNER, 'POST', '/api/dashboard-post', { id: RB.alpha, channel: 'C0123456789' });
+  assert.deepEqual([p.status, p.j.error], [400, 'A report layout does not post to Slack.']);
+});
 await check('sign-in links point at Locus v6, onboarding stays on v5 (2026-12-01)', async () => {
   const { LOCUS_URL, ONBOARD_URL } = await import('./src/clients.js');
   assert.ok(LOCUS_URL.endsWith('/profit/v6/'), LOCUS_URL);

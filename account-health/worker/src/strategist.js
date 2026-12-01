@@ -785,7 +785,8 @@ function buildViews(d) {
     dashboards: async env => {
       await env.DB.prepare(DASH_SQL).run().catch(() => {});
       const { results } = await env.DB.prepare(`SELECT p.*, a.name AS brand FROM p_dashboard p LEFT JOIN brand_accounts a ON a.act_id = p.act_id ORDER BY p.updated_at DESC`).all();
-      return { dashboards: (results || []).map(r => ({ id: r.id, name: r.name, brand: r.brand || 'agency-wide', for_who: r.for_who, spec: d.safeJson(r.spec_json, {}), schedule: r.schedule || 'none', channel: r.channel || '', pinned: !!r.pinned, by: r.created_by, updated_at: r.updated_at, last_posted: r.last_posted, open: `${LOCUS_URL}?open=dash&id=${r.id}` })), how_to_read: VIEW_BLURBS.dashboards };
+      /* A report layout (spec v 6, 2026-12-01) is the report builder's, not a dashboard: left out. */
+      return { dashboards: (results || []).filter(r => Number(d.safeJson(r.spec_json, {})?.v) !== 6).map(r => ({ id: r.id, name: r.name, brand: r.brand || 'agency-wide', for_who: r.for_who, spec: d.safeJson(r.spec_json, {}), schedule: r.schedule || 'none', channel: r.channel || '', pinned: !!r.pinned, by: r.created_by, updated_at: r.updated_at, last_posted: r.last_posted, open: `${LOCUS_URL}?open=dash&id=${r.id}` })), how_to_read: VIEW_BLURBS.dashboards };
     },
     /* Google read directly (google.js): Google Ads campaigns, GA4 website, Search Console. */
     calendar: async (env, a) => {
@@ -1000,7 +1001,7 @@ const rid = () => crypto.randomUUID().replace(/-/g, '').slice(0, 16);
 const clip = (v, n) => v == null ? null : String(v).slice(0, n);
 const SHARE_URL = 'https://locus.go-mobius-digital.com/profit/share.html?s=';
 /* The saved-dashboards table, the same statement as profit/worker/src/dashboard.js (shared D1). */
-const DASH_SQL = `CREATE TABLE IF NOT EXISTS p_dashboard (id TEXT PRIMARY KEY, act_id TEXT, name TEXT NOT NULL, for_who TEXT, spec_json TEXT NOT NULL, schedule TEXT, channel TEXT, pinned INTEGER NOT NULL DEFAULT 1, created_by TEXT, created_at TEXT NOT NULL DEFAULT (datetime('now')), updated_at TEXT NOT NULL DEFAULT (datetime('now')), last_posted TEXT)`;
+const DASH_SQL = `CREATE TABLE IF NOT EXISTS p_dashboard (id TEXT PRIMARY KEY, act_id TEXT, name TEXT NOT NULL, for_who TEXT, spec_json TEXT NOT NULL, schedule TEXT, channel TEXT, pinned INTEGER NOT NULL DEFAULT 1, created_by TEXT, created_at TEXT NOT NULL DEFAULT (datetime('now')), updated_at TEXT NOT NULL DEFAULT (datetime('now')), last_posted TEXT, team_only INTEGER NOT NULL DEFAULT 0)`;
 const LOCUS_URL = 'https://locus.go-mobius-digital.com/profit/';
 
 /* ---------------- Asana briefs (2026-10-07) ----------------
@@ -1874,10 +1875,19 @@ const ACTIONS = (d) => {
         if (input.weekly !== undefined) { next.weekly = !!input.weekly; lines.push(`weekly report ${input.weekly ? 'on' : 'off'}`); }
         if (input.monthly !== undefined) { next.monthly = !!input.monthly; lines.push(`monthly report ${input.monthly ? 'on' : 'off'}`); }
         if (!lines.length) return { error: 'Nothing to change.' };
-        return { summary: input.summary, detail: `${acct.name}: ${lines.join(', ')}. From the next report drafted.`, patch: { act_id: acct.act_id, cfg: next } };
+        const set = {};
+        if (input.hide) set.hide = next.hide;
+        if (input.weekly !== undefined) set.weekly = next.weekly;
+        if (input.monthly !== undefined) set.monthly = next.monthly;
+        return { summary: input.summary, detail: `${acct.name}: ${lines.join(', ')}. From the next report drafted.`, patch: { act_id: acct.act_id, set } };
       },
+      /* Only the keys proposed are written, merged onto the config as it is NOW (2026-12-01): the report layout
+         (layout_id, the report builder's) and any key changed since the proposal survive. An older patch carries the
+         whole config as cfg; its hide / weekly / monthly are taken, nothing else. */
       apply: async (env, patch) => {
-        await env.DB.prepare(`UPDATE brands SET report_config_json = ?2, updated_at = datetime('now') WHERE id = ?1`).bind(patch.act_id, JSON.stringify(patch.cfg)).run();
+        const src = patch.set || patch.cfg || {}, set = {};
+        for (const k of ['hide', 'weekly', 'monthly']) if (k in src) set[k] = src[k];
+        await env.DB.prepare(`UPDATE brands SET report_config_json = json_patch(CASE WHEN json_valid(report_config_json) AND json_type(report_config_json) = 'object' THEN report_config_json ELSE '{}' END, ?2), updated_at = datetime('now') WHERE id = ?1`).bind(patch.act_id, JSON.stringify(set)).run();
         return { ok: true, note: 'Report sections updated.' };
       } },
 
@@ -2044,4 +2054,4 @@ export function buildStrategist(d) {
 }
 
 /* For test-strategist.mjs only. */
-export const _test = { SQL_NO_TABLES, SQL_NO_COLUMNS, SQL_OK_COLUMNS, SQL_NO_STAR, ASANA_ACTIONS, BUILD_ACTIONS, SLACK_TOOLS, briefNotesHtml, briefNotesText, BRIEF_BLANKS, leadMath, blanksOf };
+export const _test = { ACTIONS, SQL_NO_TABLES, SQL_NO_COLUMNS, SQL_OK_COLUMNS, SQL_NO_STAR, ASANA_ACTIONS, BUILD_ACTIONS, SLACK_TOOLS, briefNotesHtml, briefNotesText, BRIEF_BLANKS, leadMath, blanksOf };

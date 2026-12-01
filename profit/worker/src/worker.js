@@ -31,7 +31,8 @@ import { syncShopDaily, noteSyncError, ensureShopDaily, backfillShopOrders, hold
 import { ORDER_TOPICS, handleOrderWebhook, redactCustomer, dataRequest, redactShopOrders, ensureShopOrders } from './shoporders.js';
 import { storeSwitch, markSource, sourceOf, storeTag, storeDaily, storeMode, storeSettingKey, STORE_MODES } from './storesource.js';
 import { handleScenario } from './scenario.js';
-import { handleDashboard } from './dashboard.js';
+import { handleDashboard, liveLayout } from './dashboard.js';
+import { clientLayout } from '../../v6/kit/blocks-catalog.js';
 import { handleInspo } from './inspo.js';
 import { snapshotPublic, handleSnapshot } from './snapshot.js';
 import { clientPagePublic, handleClientPage } from './clientpage.js';
@@ -2123,6 +2124,14 @@ export default {
             if (data) stripReportView(data, attr);
             if (data) hideUnsetGoals(data);
             if (data) clientOnlyView(data);
+            /* The report's layout (2026-12-01, report builder): a SENT report keeps the order it was sent with
+               (data.layout, frozen by account-health); a draft the team previews shows the brand's live layout. The
+               link only ever gets { v: 1, order } of blocks the link draws: never the layout's id, never a private block. */
+            if (data) {
+              const lay = row.status === 'sent' ? data.layout : await liveLayout(env, t.act_id, row.period).catch(() => null);
+              const cl = clientLayout(lay);
+              if (cl) data.layout = cl; else delete data.layout;
+            }
             report = { period: row.period, start: row.period_start, end: row.period_end,
               sent_at: row.sent_at, summary: row.summary, data, preview: row.status !== 'sent' };
           }
@@ -3218,6 +3227,15 @@ export default {
          editing them here edits them in Account Health too — one setting, two doors. */
       if (path === '/api/client-settings' && request.method === 'PUT') {
         const b = await request.json().catch(() => ({}));
+        /* report_config is REPLACED whole by this route, but layout_id is NOT this route's: the report builder owns it
+           (PUT /api/report-layout, dashboard.js setLayoutId). Whatever the body says about layout_id is dropped, and
+           the UPDATE below copies layout_id from the row as it is AT WRITE TIME, so neither a stale form nor a builder
+           save landing in between can undo the other (2026-12-01). */
+        const noLayout = next => {
+          const o = next && typeof next === 'object' && !Array.isArray(next) ? { ...next } : {};
+          delete o.layout_id;
+          return o;
+        };
         const cur = await env.DB.prepare(`SELECT * FROM brand_accounts WHERE act_id = ?1`).bind(b.act).first();
         if (!cur) return json({ error: 'unknown account' }, 404);
         // Two channels per brand and nothing more: slack_channel is INTERNAL
@@ -3231,12 +3249,17 @@ export default {
            localStorage. Empty string clears it back to null. */
         await env.DB.prepare(
           `UPDATE brands SET internal_channel = ?2, client_channel = ?3, brief_enabled = ?4,
-             report_config_json = ?5, review_first = ?6, target_cpa = ?7 WHERE id = ?1`,
+             report_config_json = CASE
+               WHEN ?5 IS NULL THEN report_config_json
+               WHEN (CASE WHEN json_valid(report_config_json) THEN json_type(report_config_json, '$.layout_id') END) = 'text'
+                 THEN json_set(?5, '$.layout_id', json_extract(report_config_json, '$.layout_id'))
+               ELSE ?5 END,
+             review_first = ?6, target_cpa = ?7 WHERE id = ?1`,
         ).bind(cur.act_id,
           'slack_channel' in b ? (b.slack_channel || null) : cur.slack_channel,
           'brief_channel' in b ? (b.brief_channel || null) : cur.brief_channel,
           'brief_enabled' in b ? (b.brief_enabled ? 1 : 0) : cur.brief_enabled,
-          'report_config' in b ? JSON.stringify(b.report_config || {}) : cur.report_config_json,
+          'report_config' in b ? JSON.stringify(noLayout(b.report_config)) : null,
           'review_first' in b ? (b.review_first ? 1 : 0) : cur.review_first,
           'target_cpa' in b ? (b.target_cpa === '' || b.target_cpa == null ? null : Math.max(0, +b.target_cpa) || null) : cur.target_cpa,
         ).run();
@@ -3273,8 +3296,11 @@ export default {
         if (ir) return ir;
       }
       /* Saved dashboards (the hub, 2026-10-07). Routes live in dashboard.js. */
-      if (path === '/api/dashboards' || path === '/api/dashboard') {
-        const dr = await handleDashboard({ path, request, env, email: await sessionEmail(env, request) });
+      /* Report layouts (2026-12-01, the v6 report builder): PUT /api/report-layout, team only (dashboard.js). The handler
+         gets the client scope and a limited teammate's brands, so a report layout or a team-only row never leaves. */
+      if (path === '/api/dashboards' || path === '/api/dashboard' || path === '/api/report-layout') {
+        /* A demo session (the Shopify reviewer) is treated as a client here: no report layout, no layout id. */
+        const dr = await handleDashboard({ path, request, env, email: await sessionEmail(env, request), client: clientScope(request) || (isDemo ? { demo: true } : null), only: await teamOnly() });
         if (dr) return dr;
       }
       /* Client report pages: push, list, revoke (clientpage.js). Admin only, never a client login. */

@@ -445,7 +445,8 @@ CREATE TABLE IF NOT EXISTS p_dashboard (
   created_by  TEXT,
   created_at  TEXT NOT NULL DEFAULT (datetime('now')),
   updated_at  TEXT NOT NULL DEFAULT (datetime('now')),
-  last_posted TEXT
+  last_posted TEXT,
+  team_only   INTEGER NOT NULL DEFAULT 0   -- dash-002 (2026-12-01): never shown to a client; every report layout
 );
 
 -- Public snapshot links (2026-10-09): one frozen card or page from Locus's Export menu, opened without a login at

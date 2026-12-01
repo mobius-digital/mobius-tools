@@ -40,6 +40,7 @@ import { netAfter, netInPosts } from '../../../profit/worker/src/expenses.js';
 import { handleRequests, createAsk } from './requests.js';
 import { handleMeetings, handleFirefliesHook, meetingsTick } from './meetings.js';
 import { handleCalls, finishCall } from './callscreen.js';
+import { stampLayout, layoutChange } from './reportlayout.js';
 import { handleActions, actionTick, handleActionButton, handleReaction, onActionDone, onActionPlaced, slackName, markDone } from './actions.js';
 import { blockActionPlaced, blockActionDone, blockRollTick, setBlockFetch, setBlockDone, handleGcalPush, blockSyncTick, blockMigrate, ensureWatches } from './blocks.js';
 import { minOffTick, handleMinOffButton, minOffOn } from './minoff.js';
@@ -1292,7 +1293,7 @@ async function screenRead(env, b) {
  * per brand and one Slack call. `POST /api/dashboard-post {id}` posts one now. */
 const DASH_POST_HOUR = 8;
 const DASH_URL = 'https://locus.go-mobius-digital.com/profit/?open=dash&id=';
-const DASH_TABLE = `CREATE TABLE IF NOT EXISTS p_dashboard (id TEXT PRIMARY KEY, act_id TEXT, name TEXT NOT NULL, for_who TEXT, spec_json TEXT NOT NULL, schedule TEXT, channel TEXT, pinned INTEGER NOT NULL DEFAULT 1, created_by TEXT, created_at TEXT NOT NULL DEFAULT (datetime('now')), updated_at TEXT NOT NULL DEFAULT (datetime('now')), last_posted TEXT)`;
+const DASH_TABLE = `CREATE TABLE IF NOT EXISTS p_dashboard (id TEXT PRIMARY KEY, act_id TEXT, name TEXT NOT NULL, for_who TEXT, spec_json TEXT NOT NULL, schedule TEXT, channel TEXT, pinned INTEGER NOT NULL DEFAULT 1, created_by TEXT, created_at TEXT NOT NULL DEFAULT (datetime('now')), updated_at TEXT NOT NULL DEFAULT (datetime('now')), last_posted TEXT, team_only INTEGER NOT NULL DEFAULT 0)`;
 const centralDate = (d = new Date()) => new Intl.DateTimeFormat('en-CA', { timeZone: BRIEF_TZ, year: 'numeric', month: '2-digit', day: '2-digit' }).format(d);
 function dashRange(acct, range, from, to) {
   /* A block's own custom dates (2026-10-10, cleaned by profit dashboard.js cleanDates). */
@@ -1429,7 +1430,10 @@ _The ad cards (sorted by ${b.sort || 'spend'}${b.group ? ', one per creative' : 
   blocks.push({ type: 'actions', elements: [{ type: 'button', text: { type: 'plain_text', text: 'Open in Locus' }, url: DASH_URL + row.id, action_id: 'noop_open' }] });
   return blocks.slice(0, 48);
 }
+/** A report layout (spec v 6, 2026-12-01) is a report's block order, not a dashboard: it never posts. */
+const dashIsV6 = row => { try { return Number(JSON.parse(row?.spec_json || '{}')?.v) === 6; } catch { return false; } };
 async function postDashboard(env, row) {
+  if (dashIsV6(row)) throw new Error('A report layout does not post to Slack.');
   if (!row.channel) throw new Error('This dashboard has no Slack channel. Set one on the dashboard in Locus.');
   const d = await dashNumbers(env, row);
   const blocks = dashBlocks(row, d);
@@ -1451,6 +1455,7 @@ async function dashboardTick(env) {
   const today = centralDate(), dow = new Date(today + 'T12:00:00Z').getUTCDay(), dom = +today.slice(8, 10);
   const out = { posted: [], skipped: 0, errors: [] };
   for (const row of results || []) {
+    if (dashIsV6(row)) { out.skipped++; continue; }
     const due = row.schedule === 'daily' || (row.schedule === 'monday' && dow === 1) || (row.schedule === 'first' && dom === 1);
     if (!due || (row.last_posted && centralDate(new Date(row.last_posted)) === today)) { out.skipped++; continue; }
     if (!subCanAfford(12)) { out.deferred = true; break; }
@@ -5333,6 +5338,8 @@ async function makeReport(env, acct, period, start, { force = false, steer } = {
   if (data.totals.sales == null) throw new Error('no Triple Whale data for this period - refresh Triple Whale data first');
   if (missing > 0 && !force) throw new Error(`Triple Whale data is missing for ${missing} of the ${expected} days - refresh Triple Whale data and regenerate (or generate anyway)`);
   data.missing_days = missing;
+  /* The brand's report layout as of now (reportlayout.js, 2026-12-01); stamped again on send. */
+  await stampLayout(env, acct, period, data);
   /* 2026-11-26: no client narrative at draft. summary stays NULL until a person approves How we read it
      (reportread.js approveRead writes it); the talking points for the call are written after the row below. */
   const summary = null;
@@ -5420,15 +5427,25 @@ async function sendReport(env, acct, period, start) {
   // unset client channel is an error you can see, not a silent redirect.
   const channel = acct.brief_channel;
   if (!channel) throw new Error('no client channel set for this brand - pick one in Settings');
+  /* The layout the client gets is the one in force at send (reportlayout.js, 2026-12-01). Only data.layout is written
+     (json_set / json_remove in the UPDATE below), never the rest of data_json, and only while the row is not sent yet:
+     a report already sent keeps its frozen data exactly. A failed lookup keeps the layout stamped at make. */
+  const lay = row.status === 'sent' ? { keep: true } : await layoutChange(env, acct, period);
   /* The new shape (2026-10-19): the four numbers with one comparison each, one sentence, This week (the Monday call +
      the calendar), From you, the link. Client-facing, so it posts as the person, not the app. */
   const text = await clientReportText(env, acct, row, data, read);
   const url = reportPageUrl(await reportToken(env, acct.act_id), period, start);
   await slackPost(env, channel, text, null, { kind: 'client_report' });
   await env.DB.prepare(
-    `UPDATE reports SET status = 'sent', sent_at = ?4, sent_channel = ?5, summary = ?6
+    `UPDATE reports SET sent_at = ?4, sent_channel = ?5, summary = ?6,
+       data_json = CASE
+         WHEN status = 'sent' OR NOT json_valid(data_json) THEN data_json
+         WHEN ?7 IS NOT NULL THEN json_set(data_json, '$.layout', json(?7))
+         WHEN ?8 = 1 THEN json_remove(data_json, '$.layout')
+         ELSE data_json END,
+       status = 'sent'
      WHERE act_id = ?1 AND period = ?2 AND period_start = ?3`,
-  ).bind(acct.act_id, period, start, new Date().toISOString(), channel, read).run();
+  ).bind(acct.act_id, period, start, new Date().toISOString(), channel, read, lay.set ? JSON.stringify(lay.set) : null, lay.clear ? 1 : 0).run();
   await slackSyncReport(env, acct, period, start).catch(() => {});
   return { ok: true, channel, url };
 }

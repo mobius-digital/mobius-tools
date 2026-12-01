@@ -222,6 +222,24 @@ await check('brief html: a given field is written, a missing one stays a bare la
   assert.deepEqual(strat._test.BRIEF_BLANKS({ kind: 'video', headline: 'H', inspo: ['u'] }), ['Primary text', 'Offer', 'Landing page', 'Creator', 'Script']);
   assert.ok(!html.includes('2014'), 'no em dash');
 });
+await check('set_report_sections: apply writes only the keys it proposed onto the config as it is NOW (layout_id survives)', async () => {
+  const a = strat._test.ACTIONS(d).find(x => x.name === 'set_report_sections');
+  db.prepare(`UPDATE brands SET report_config_json = ? WHERE id = ?`).run(JSON.stringify({ weekly: true, hide: ['google'] }), LUCKY);
+  const p = await a.propose(env, { brand: 'Lucky', hide: ['tiktok', 'amazon'], monthly: false, summary: 'Sections' });
+  assert.ok(!p.error, p.error);
+  assert.deepEqual(p.patch.set, { hide: ['tiktok', 'amazon'], monthly: false }, 'only what was asked');
+  /* the report builder picks a layout and someone turns weekly off between the proposal and the tap */
+  db.prepare(`UPDATE brands SET report_config_json = ? WHERE id = ?`).run(JSON.stringify({ weekly: false, hide: ['google'], layout_id: 'db_0123456789', attr: 'linearAll' }), LUCKY);
+  await a.apply(env, p.patch);
+  const cfg = () => JSON.parse(db.prepare(`SELECT report_config_json FROM brands WHERE id = ?`).get(LUCKY).report_config_json);
+  assert.deepEqual(cfg(), { weekly: false, hide: ['tiktok', 'amazon'], layout_id: 'db_0123456789', attr: 'linearAll', monthly: false });
+  /* an older card carries the whole config as cfg: its layout_id (or lack of one) never lands */
+  await a.apply(env, { act_id: LUCKY, cfg: { weekly: true, hide: [], layout_id: 'db_ffffffffff' } });
+  assert.deepEqual(cfg(), { weekly: true, hide: [], layout_id: 'db_0123456789', attr: 'linearAll', monthly: false });
+  db.prepare(`UPDATE brands SET report_config_json = '{bad' WHERE id = ?`).run(LUCKY);
+  await a.apply(env, { act_id: LUCKY, set: { weekly: true } });
+  assert.deepEqual(cfg(), { weekly: true }, 'a broken config starts from {}');
+});
 
 const failed = checks.filter(c => !c.pass);
 console.log(`\n${checks.length - failed.length}/${checks.length} passed`);

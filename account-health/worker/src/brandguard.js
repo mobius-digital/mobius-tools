@@ -159,7 +159,24 @@ export function capMessage(key) {
    = the body the handler gets instead (async). post(answer) = a last pass over the answer. cal = calendar route. */
 /* read_status (How we read it, on the reports list) is team only: a client row never carries it. */
 const sentOnlyList = b => { if (b && Array.isArray(b.rows)) b.rows = b.rows.filter(r => r && r.status === 'sent').map(r => { if (r && 'read_status' in r) delete r.read_status; return r; }); if (b) delete b.lastRun; return b; };
-const sentOnlyOne = b => (b && b.status === 'sent' ? b : { __deny: 404, error: 'no report for that period' });
+/* A sent report's frozen layout (data.layout, 2026-12-01 report builder) goes to a signed-in client as { v: 1, order }
+   only, of known blocks that are not private (the page-only Month pace, What we changed and Store stay; the no-login
+   link filters to link blocks on its own). The freeze stores just that and keeps private blocks out; this is the
+   second lock, for any row that holds more. This file imports nothing, so the list is written out here: keep it in
+   step with profit/v6/kit/blocks-catalog.js (and CLIENT_PAGE_BLOCKS in engine/worker/src/reports/service.js). */
+const PAGE_BLOCKS = ['read', 'numbers', 'month_pace', 'by_platform', 'day_by_day', 'best_ads', 'changes', 'plan', 'store_strip'];
+const TOP_BLOCKS = ['read', 'numbers'];
+const layoutOrderOnly = d => {
+  if (d && typeof d === 'object' && 'layout' in d) {
+    const l = d.layout, o = [];
+    const ord = l && typeof l === 'object' && !Array.isArray(l) && Array.isArray(l.order) ? l.order : [];
+    for (const k of ord) if (PAGE_BLOCKS.includes(k) && !o.includes(k)) o.push(k);
+    if (o.length) d.layout = { v: 1, order: [...o.filter(k => TOP_BLOCKS.includes(k)), ...o.filter(k => !TOP_BLOCKS.includes(k))] };
+    else delete d.layout;
+  }
+  return d;
+};
+const sentOnlyOne = b => (b && b.status === 'sent' ? (layoutOrderOnly(b.data), b) : { __deny: 404, error: 'no report for that period' });
 /* The Daily Brief page for a client: sent briefs only, and fixed costs under the same rule as every client page
    (2026-11-25). Never a category name or amount (they are the team's free text). With settings costsNetInPosts off
    (fixed.in_posts is not true) nothing about fixed costs or net profit leaves: not the month block, not a day's
@@ -172,7 +189,11 @@ export const briefSent = b => {
   if (!on && Array.isArray(b.days)) for (const d of b.days) if (d && d.a && typeof d.a === 'object') { delete d.a.fixed; delete d.a.ad_expense; delete d.a.net; }
   return b;
 };
-const ownDash = (ids) => b => { if (b && Array.isArray(b.dashboards)) b.dashboards = b.dashboards.filter(d => d && d.act && ids.has(d.act)); return b; };
+/* Dashboards for a client: its own brand's only, never a team-only row or a report layout (spec v 6, 2026-12-01). The
+   handler drops them too (dashboard.js); this is the second lock. */
+const teamDash = d => !!d && (d.team_only === true || d.team_only === 1 || (!!d.spec && typeof d.spec === 'object' && Number(d.spec.v) === 6));
+const ownDash = (ids) => b => { if (b && Array.isArray(b.dashboards)) b.dashboards = b.dashboards.filter(d => d && d.act && ids.has(d.act) && !teamDash(d)); if (b && typeof b === 'object') delete b.report_layout_id; return b; };
+const oneDash = b => (teamDash(b) ? { __deny: 404, error: 'No dashboard with that id' } : b);
 const noAgency = b => { if (b && typeof b === 'object') b.agency = []; return b; };
 /* Integrations for a client (2026-10-14, Cole saw other clients' Google Ads accounts in the pick list): no agency card,
    no pick lists (they hold every account Mobius's logins reach, with the brand each is linked to), and no paste box for
@@ -554,8 +575,8 @@ export const CLIENT_RULES = [
   R('PATCH', '/api/inspo', 'none', { own: [{ in: 'body', key: 'id', table: 'p_inspo' }] }),
   R('DELETE', '/api/inspo', 'none', { own: [{ in: 'query', key: 'id', table: 'p_inspo' }] }),
   R('GET', '/api/dashboards', 'need', { postIds: ownDash }),
-  R('GET', '/api/dashboard', 'none', { own: [{ in: 'query', key: 'id', table: 'p_dashboard' }] }),
-  R('PUT', '/api/dashboard', 'need', { own: [{ in: 'body', key: 'id', table: 'p_dashboard' }], prep: keepDashPosting }),
+  R('GET', '/api/dashboard', 'none', { own: [{ in: 'query', key: 'id', table: 'p_dashboard' }], post: oneDash }),
+  R('PUT', '/api/dashboard', 'need', { own: [{ in: 'body', key: 'id', table: 'p_dashboard' }], prep: keepDashPosting, deny: b => (b && b.spec && typeof b.spec === 'object' && Number(b.spec.v) === 6 ? 'Report layouts are for the Mobius team for now.' : null) }),
   R('DELETE', '/api/dashboard', 'none', { own: [{ in: 'query', key: 'id', table: 'p_dashboard' }] }),
   /* Public snapshot links (share.js Export): the handler checks the brand with brandsFor. */
   R('POST', '/api/snapshot'),
