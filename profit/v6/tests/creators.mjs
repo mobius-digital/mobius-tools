@@ -12,7 +12,7 @@ import { setWriter, WRITES } from '../write.js';
 import { setReader, isSample } from '../data.js';
 import { session } from '../session.js';
 import { menuFor, lineOf, canOpen, setFeatures } from '../menu.js';
-import { readAll, review, refresh, videoLink, send, reviewState, resetSent } from '../pages/creators/reads.js';
+import { readAll, review, refresh, videoLink, send, reviewState, resetSent, setClock } from '../pages/creators/reads.js';
 import { sampleWrite, sampleView, resetSample } from '../pages/creators/sample.js';
 import { reviewBody, ladder, ladderCounts, safeUrl, canWrite, byCreator, waitDays, isEarly, strip, tabCounts, personRow, videoRow, totals } from '../pages/creators/model.js';
 
@@ -78,7 +78,7 @@ await ok('an HTTP 200 answer with { error } throws the server\'s words, and the 
   fresh();
   setWriter(async () => ({ error: 'Trybe answered 409' }));
   await assert.rejects(review({ act: NL, id: ID, decision: 'approve' }), e => e.message === 'Trybe answered 409' && e.status === 200);
-  assert.equal(reviewState(ID), null, 'the worker said no: nothing is held');
+  assert.equal(reviewState(ID, NL), null, 'the worker said no: nothing is held');
   await assert.rejects(send('trybe.sync', { act: NL }), /Trybe answered 409/);
   fresh();
 });
@@ -90,12 +90,12 @@ await ok('Approve is sent once: a second press while sending, and any press afte
   setWriter(async (name, body) => { sent.push({ name, body }); await gate; return sampleWrite(name, body); });
   const first = review({ act: NL, id: ID, decision: 'approve' });
   await new Promise(r => setTimeout(r, 120));
-  assert.equal(reviewState(ID), 'sending');
+  assert.equal(reviewState(ID, NL), 'sending');
   await assert.rejects(review({ act: NL, id: ID, decision: 'approve' }), /being sent already/);
   await assert.rejects(review({ act: NL, id: ID, decision: 'reject' }), /being sent already/);
   release();
   await first;
-  assert.equal(reviewState(ID), 'done');
+  assert.equal(reviewState(ID, NL), 'done');
   await assert.rejects(review({ act: NL, id: ID, decision: 'approve' }), /Already reviewed/);
   assert.equal(sent.filter(s => s.name === 'trybe.review').length, 1, 'one write, ever');
 });
@@ -105,7 +105,7 @@ await ok('Approve is refused when a new read says the video is no longer waiting
   sent = [];
   await assert.rejects(review({ act: NL, id: ID, decision: 'approve' }), /Already reviewed/);
   assert.deepEqual(sent, []);
-  assert.equal(reviewState(ID), 'done');
+  assert.equal(reviewState(ID, NL), 'done');
 });
 
 /* the real read path: a test reader, out of the sample world */
@@ -116,33 +116,72 @@ const realR = (answers) => {
 };
 const RV = id => ({ act: NL, count: 1, items: [{ id, creator: 'Maya Torres', product: 'Ridge Belt', created_at: '2026-11-24T15:00:00Z' }] });
 const NET = () => Object.assign(new TypeError('Failed to fetch'), {});
-await ok('a lost answer: a new read decides; gone = Already reviewed, still waiting = may try again, no read = check first next time', async () => {
+await ok('a lost answer: gone = Already reviewed; otherwise held as unknown, the next try waits 3s, then checks before it sends', async () => {
   resetSent();
+  let t = 1e12; setClock(() => t);
   /* 1. the write landed but its answer was lost: Trybe no longer lists it */
   let pending = true; const writes = [];
   realR({ '/api/trybe': { act: NL, has_key: true }, '/api/trybe/review': () => (pending ? RV(ID) : { act: NL, items: [] }) });
   setWriter(async () => { writes.push(1); pending = false; throw NET(); });
   await assert.rejects(review({ act: NL, id: ID, decision: 'approve' }), /Already reviewed/);
-  assert.equal(reviewState(ID), 'done');
+  assert.equal(reviewState(ID, NL), 'done');
   assert.equal(writes.length, 1);
-  /* 2. it did not land: still waiting, so the next press may send */
+  /* 2. the re-check still lists it right away: held as unknown anyway (Trybe may be about to take it off) */
   resetSent(); pending = true;
   setWriter(async () => { writes.push(2); throw NET(); });
-  await assert.rejects(review({ act: NL, id: ID, decision: 'changes', comment: 'Shorter' }), /Failed to fetch/);
-  assert.equal(reviewState(ID), null);
-  /* 3. no answer and no read: held as unknown; the next press reads first and sends only if still waiting */
+  await assert.rejects(review({ act: NL, id: ID, decision: 'changes', comment: 'Shorter' }), /may have gone through/);
+  assert.equal(reviewState(ID, NL), 'unknown');
+  await assert.rejects(review({ act: NL, id: ID, decision: 'changes', comment: 'Shorter' }), /Wait a few seconds/, 'a try inside 3 seconds is refused');
+  assert.equal(writes.filter(w => w === 2).length, 1);
+  t += 3100;
+  setWriter(async () => { writes.push(22); return { ok: true }; });
+  await review({ act: NL, id: ID, decision: 'changes', comment: 'Shorter' });
+  assert.equal(writes.filter(w => w === 22).length, 1, 'after the wait and a check that it is still waiting, it sends');
+  assert.equal(reviewState(ID, NL), 'done');
+  /* 3. no answer and no read: unknown; the next try reads first and sends only if still waiting */
   resetSent();
   let readOk = false;
   realR({ '/api/trybe': { act: NL, has_key: true }, '/api/trybe/review': () => { if (!readOk) throw Object.assign(new Error('down'), { status: 503 }); return { act: NL, items: [] }; } });
   setWriter(async () => { writes.push(3); throw NET(); });
   await assert.rejects(review({ act: NL, id: ID, decision: 'reject' }), /may have gone through/);
-  assert.equal(reviewState(ID), 'unknown');
+  assert.equal(reviewState(ID, NL), 'unknown');
+  t += 3100;
   await assert.rejects(review({ act: NL, id: ID, decision: 'reject' }), /Could not check/, 'still no read: nothing sent');
   assert.equal(writes.filter(w => w === 3).length, 1);
-  readOk = true;
+  readOk = true; t += 3100;
   await assert.rejects(review({ act: NL, id: ID, decision: 'reject' }), /Already reviewed/, 'the read shows it went through');
   assert.equal(writes.filter(w => w === 3).length, 1, 'never sent twice');
-  await useFixtures(); resetSent();
+  setClock(null); await useFixtures(); resetSent();
+});
+await ok('the ledger is shared by every tab of the browser, by brand; done stays, sending and unknown run out after 10 minutes', async () => {
+  const mem = new Map();
+  globalThis.localStorage = { getItem: k => (mem.has(k) ? mem.get(k) : null), setItem: (k, v) => mem.set(k, String(v)), removeItem: k => mem.delete(k) };
+  try {
+    fresh();
+    let t = 2e12; setClock(() => t);
+    await review({ act: NL, id: ID, decision: 'approve' });
+    assert.equal(reviewState(ID, NL), 'done');
+    resetSent({ memory: true });                       // another tab: no memory copy, the same localStorage
+    assert.equal(reviewState(ID, NL), 'done', 'another tab sees it');
+    assert.equal(reviewState(ID, CK), null, 'keyed by brand');
+    sent = [];
+    await assert.rejects(review({ act: NL, id: ID, decision: 'approve' }), /Already reviewed/);
+    assert.deepEqual(sent, [], 'no second payment from another tab');
+    const k = JSON.parse(mem.get('lx6.creators.reviews'));
+    assert.deepEqual(Object.keys(k), [NL + '|' + ID]);
+    /* a sending entry left by a tab that closed runs out after 10 minutes; done never does */
+    const id2 = 'submission_7c3f2e4a-9d5f-4eaa-bc83-4f6daf5e3a29';
+    mem.set('lx6.creators.reviews', JSON.stringify({ ...k, [NL + '|' + id2]: { s: 'sending', t } }));
+    assert.equal(reviewState(id2, NL), 'sending');
+    t += 9 * 60e3; assert.equal(reviewState(id2, NL), 'sending');
+    t += 2 * 60e3; assert.equal(reviewState(id2, NL), null, 'expired');
+    t += 365 * 864e5; assert.equal(reviewState(ID, NL), 'done', 'done never runs out');
+    /* storage that throws leaves the memory copy working */
+    globalThis.localStorage = { getItem() { throw new Error('blocked'); }, setItem() { throw new Error('blocked'); }, removeItem() { throw new Error('blocked'); } };
+    fresh();
+    await review({ act: NL, id: ID, decision: 'reject' });
+    assert.equal(reviewState(ID, NL), 'done');
+  } finally { delete globalThis.localStorage; setClock(null); resetSent(); }
 });
 await ok('after a yes the answer comes back even when the new read fails (the page takes the video off itself)', async () => {
   resetSent();
@@ -153,10 +192,10 @@ await ok('after a yes the answer comes back even when the new read fails (the pa
   assert.deepEqual(r.answer, { ok: true, id: ID });
   assert.equal(r.view, null);
   assert.match(r.readError, /Trybe is slow/);
-  assert.equal(reviewState(ID), 'done');
+  assert.equal(reviewState(ID, NL), 'done');
   const page = fs.readFileSync(path.join(DIR, 'page.js'), 'utf8');
   assert.match(page, /filter\(x => x\.id !== id\)/, 'the page drops the reviewed video from its own list');
-  assert.match(fs.readFileSync(path.join(DIR, 'review.js'), 'utf8'), /reviewState\(x\.id\) !== 'done'/, 'a reviewed video never shows again in this tab');
+  assert.match(fs.readFileSync(path.join(DIR, 'review.js'), 'utf8'), /reviewState\(x\.id, st\.act\) !== 'done'/, 'a reviewed video never shows again in this tab');
   await useFixtures(); resetSent();
 });
 await ok('the sheet: Approve asks with Cancel first, every button is off while sending, and answer() checks the ledger', () => {
@@ -166,7 +205,7 @@ await ok('the sheet: Approve asks with Cancel first, every button is off while s
   assert.equal((s.match(/disabled: off/g) || []).length >= 4, true, 'Approve, Send back, Decline and Cancel are off while sending');
   const k = fs.readFileSync(path.join(ROOT, 'kit', 'overlay.js'), 'utf8');
   assert.match(k, /\(tone === 'bad' \? noB : yesB\)\.focus\(\)/, 'the kit confirm starts on Cancel for tone bad');
-  assert.match(fs.readFileSync(path.join(DIR, 'page.js'), 'utf8'), /reviewState\(item\.id\)/, 'a reviewed video never opens again');
+  assert.match(fs.readFileSync(path.join(DIR, 'page.js'), 'utf8'), /reviewState\(item\.id, act\)/, 'a reviewed video never opens again');
 });
 await ok('sample: approve takes the video off To review and puts it in the waiting band; Copper Kettle has no key', async () => {
   fresh();

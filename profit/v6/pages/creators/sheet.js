@@ -64,7 +64,7 @@ export function openVideo(ctx, item, { act, canWrite = false, today, onDone } = 
   /* ---------- the answers ---------- */
   const acts = h('div', { class: 'cs-ask' });
   /* one answer per video: the tab's ledger (reads.js reviewState) is checked here and again inside review() */
-  const locked = () => { const s = reviewState(item.id); return s === 'done' || s === 'sending'; };
+  const locked = () => { const s = reviewState(item.id, act); return s === 'done' || s === 'sending'; };
   async function answer(decision, comment, ok) {
     if (!st.open || st.busy || locked()) return;
     st.busy = decision;
@@ -85,7 +85,7 @@ export function openVideo(ctx, item, { act, canWrite = false, today, onDone } = 
   const ask = async (opts, then) => { if (!st.open || st.busy || locked()) return; if (await confirm(opts)) then(); };
   function drawActs() {
     if (!canWrite) { swap(acts, h('p', { class: 'cs-quiet' }, 'You can look here. Videos are reviewed by the team.')); return; }
-    const state = reviewState(item.id);
+    const state = reviewState(item.id, act);
     if (state === 'done') { swap(acts, h('p', { class: 'cs-quiet' }, 'Already reviewed in this tab.')); return; }
     const off = !!st.busy || state === 'sending';
     if (st.asking) {

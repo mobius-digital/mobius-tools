@@ -24,8 +24,10 @@ shared head and strip, `sheet.js` the video sheet, `model.js` pure parts, `reads
 - People: a row per creator with live videos, the ladder (8 squares, a line after 3: filled = their `live[]` rows
   with an ad on, outlined = their `queue[]` rows not launched), spend, sales, cost per sale against the goal,
   "Quiet 12 days" at 7 days or more. What a creator is paid is never drawn.
-- Review fixes: one review per video for the life of the tab (`reads.js` ledger, id -> sending / done / unknown,
-  checked in `review()`, in the sheet's `answer()` and when a card or sheet opens). An approve first reads the
+- Review fixes: one review per video (`reads.js` ledger, brand + id -> sending / done / unknown, in memory and in
+  localStorage `lx6.creators.reviews` so every tab of the browser shares it; done never runs out, sending and
+  unknown after 10 minutes; checked in `review()`, in the sheet's `answer()` and when a card or sheet opens). A lost
+  answer always leaves the video `unknown`, and the next try waits 3 seconds, then checks Trybe before it sends. An approve first reads the
   review list again and refuses a video no longer waiting ("Already reviewed"); a lost answer is checked the same way
   before anyone can press again. Every answer button is off with a busy state while sending; the Approve confirm
   starts on Cancel (tone 'bad'). After a yes the video comes off even when the new read fails. Only https thumbs and

@@ -68,14 +68,46 @@ export async function send(name, body) {
   if (j && j.error) throw new ApiError(String(j.error), 200, j);
   return j || {};
 }
-/* One review per video for the life of the tab: id -> 'sending' | 'done'. Approve pays the creator, so a second
-   press, a second sheet, a confirm answered after the first send, or a retry after a lost answer must never send
-   again. 'done' is never cleared; 'sending' is cleared only when the worker said no and the video is still waiting. */
-const SENT = new Map();
-/** 'sending', 'done' or null for a video id. */
-export const reviewState = id => SENT.get(String(id || '')) || null;
-/** Tests only: forget every review sent in this tab. */
-export const resetSent = () => SENT.clear();
+/* One review per video: brand + submission id -> { s: 'sending' | 'unknown' | 'done', t }. Approve pays the creator,
+   so a second press, a second sheet, a confirm answered after the first send, another tab of this browser, or a retry
+   after a lost answer must never send again. Kept in memory and in localStorage (shared by every tab of this
+   browser; a blocked storage leaves the memory copy). 'done' is never cleared; 'sending' and 'unknown' run out after
+   10 minutes; 'sending' is cleared when the worker said no. After a lost answer the entry is 'unknown' and the next
+   try must wait HOLD_MS, then read Trybe again, before it may send. */
+const LEDGER_KEY = 'lx6.creators.reviews';
+const EXPIRE_MS = 10 * 60e3, HOLD_MS = 3000;
+const MEM = new Map();
+let clock = () => Date.now();
+const keyOf = (act, id) => String(act || '') + '|' + String(id || '');
+const store = () => { try { return typeof localStorage !== 'undefined' ? localStorage : null; } catch { return null; } };
+function readStore() {
+  const ls = store(); if (!ls) return {};
+  try { const o = JSON.parse(ls.getItem(LEDGER_KEY) || '{}'); return o && typeof o === 'object' ? o : {}; } catch { return {}; }
+}
+const RANK = { done: 3, sending: 2, unknown: 1 };
+const live = e => !!e && RANK[e.s] && (e.s === 'done' || clock() - (+e.t || 0) < EXPIRE_MS);
+function entry(act, id) {
+  const k = keyOf(act, id), a = MEM.get(k), b = readStore()[k];
+  const ok = [a, b].filter(live);
+  if (!ok.length) return null;
+  return ok.sort((x, y) => RANK[y.s] - RANK[x.s] || (+y.t || 0) - (+x.t || 0))[0];
+}
+function mark(act, id, s) {
+  const k = keyOf(act, id);
+  if (s) MEM.set(k, { s, t: clock() }); else MEM.delete(k);
+  const ls = store(); if (!ls) return;
+  try {
+    const o = readStore();
+    for (const [x, e] of Object.entries(o)) if (!live(e)) delete o[x];     // drop runs out as it goes
+    if (s) o[k] = { s, t: clock() }; else delete o[k];
+    ls.setItem(LEDGER_KEY, JSON.stringify(o));
+  } catch {}
+}
+/** 'sending', 'unknown', 'done' or null for a brand's video. */
+export const reviewState = (id, act) => { const e = entry(act, id); return e ? e.s : null; };
+/** Tests only: forget this tab's memory copy (memory: true keeps localStorage, as another tab would see it), set the clock. */
+export const resetSent = ({ memory = false } = {}) => { MEM.clear(); if (!memory) { const ls = store(); try { if (ls) ls.removeItem(LEDGER_KEY); } catch {} } };
+export const setClock = fn => { clock = typeof fn === 'function' ? fn : () => Date.now(); };
 
 /** Is this video still waiting in Trybe? A new read of the review list. -> true | false | null (could not tell) */
 async function stillPending(act, id) {
@@ -92,32 +124,37 @@ const lost = e => !(e && e.status === 200) && !is4xx(e);
     (readError) so the page can take the video off by itself. -> { answer, view, review, readError } */
 export async function review({ act, id, decision, comment } = {}) {
   const body = reviewBody({ act, id, decision, comment });
-  const was = SENT.get(body.id) || null;
+  const prev = entry(act, body.id);
+  const was = prev ? prev.s : null;
   if (was === 'done') throw new ApiError(ALREADY, 0);
   if (was === 'sending') throw new ApiError('This video is being sent already. Wait for the answer.', 0);
-  SENT.set(body.id, 'sending');
+  /* after a lost answer Trybe may still be taking it in: wait a moment before the next check may send */
+  if (was === 'unknown' && clock() - (+prev.t || 0) < HOLD_MS) throw new ApiError('Trybe may still be taking the last answer. Wait a few seconds, then try again.', 0);
+  mark(act, body.id, 'sending');
   /* before an approve, and before any try after a lost answer ('unknown'): is it still waiting? */
   if (decision === 'approve' || was === 'unknown') {
     const p = await stillPending(act, body.id).catch(() => null);
-    if (p === false) { SENT.set(body.id, 'done'); throw new ApiError(ALREADY, 0); }
+    if (p === false) { mark(act, body.id, 'done'); throw new ApiError(ALREADY, 0); }
     if (p === null) {
-      if (was === 'unknown') SENT.set(body.id, 'unknown'); else SENT.delete(body.id);
+      if (was === 'unknown') mark(act, body.id, 'unknown'); else mark(act, body.id, null);
       throw new ApiError('Could not check that this video is still waiting in Trybe. Nothing was sent. Try again.', 0);
     }
   }
   let r;
   try { r = await send('trybe.review', body); }
   catch (e) {
-    /* a lost answer may still have landed: ask Trybe again before anyone can press twice */
+    /* a lost answer may still have landed: ask Trybe again. Gone = done; otherwise it stays 'unknown' (a list read
+       right away can still show a video Trybe is about to take off), and the next try waits, then checks again. */
     if (lost(e)) {
       const p = await stillPending(act, body.id).catch(() => null);
-      if (p === false) { SENT.set(body.id, 'done'); throw new ApiError(ALREADY, 0); }
-      if (p === null) { SENT.set(body.id, 'unknown'); throw new ApiError('No answer from Trybe, so it may have gone through. Press the button again to check first.', 0); }
+      if (p === false) { mark(act, body.id, 'done'); throw new ApiError(ALREADY, 0); }
+      mark(act, body.id, 'unknown');
+      throw new ApiError('No answer from Trybe, so it may have gone through. Wait a few seconds, then press again to check first.', 0);
     }
-    SENT.delete(body.id);
+    mark(act, body.id, null);
     throw e;
   }
-  SENT.set(body.id, 'done');
+  mark(act, body.id, 'done');
   let again;
   try { again = await readAll(act, { fresh: true }); } catch (e) { again = { view: null, review: null, error: words(e) }; }
   return { answer: r, view: again.view, review: again.review, readError: again.error || again.reviewError || null };

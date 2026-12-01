@@ -15,7 +15,7 @@ function drawReview(body, ctx, st) {
     return;
   }
   /* a video reviewed in this tab stays off even when a read made before Trybe caught up still lists it */
-  const items = (st.review.items || []).filter(x => reviewState(x.id) !== 'done');
+  const items = (st.review.items || []).filter(x => reviewState(x.id, st.act) !== 'done');
   if (!items.length) { swap(body, empty({ title: 'Nothing waiting for a review', text: 'New creator videos show here as they come in from Trybe.', icon: 'check' })); return; }
   const groups = byCreator(items, st.today);
   swap(body, ...groups.map(g => h('section', { class: 'cr-group', 'aria-label': g.creator },

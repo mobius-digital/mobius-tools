@@ -73,7 +73,7 @@ export function mount(el, ctx, tab, drawTab) {
     st.redraw = next => draw(next);
     st.openVideo = item => {
       /* a video reviewed (or being sent) in this tab never opens again, whatever an older read still says */
-      const sent = reviewState(item.id);
+      const sent = reviewState(item.id, act);
       if (sent === 'done' || sent === 'sending') { toast(sent === 'done' ? 'Already reviewed in this tab.' : 'This video is being sent. Wait for the answer.'); return; }
       if (SHEET) { try { SHEET.close(true); } catch {} SHEET = null; }
       SHEET = openSheet(ctx, item, { act, canWrite: st.canWrite, today: st.today, onDone: next => afterReview(item.id, next) });
