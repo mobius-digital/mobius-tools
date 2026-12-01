@@ -7,7 +7,7 @@
  *   attrCoverage(env, act, from, to)    GET /api/attr/coverage: per day, web orders, joined, by source (via),
  *                                       cross device, no touch. act 'all' (team): one line per brand for the window.
  *   pixelList(env, accounts)            GET /api/shopify/pixel?act=all: every brand with a store, the pixel state.
- * The engine ports the two attr reads (engine/worker/src/store/attr.js); keep the answers the same shape.
+ * The engine forwards the two attr reads here (engine/worker/src/store/routes.js, /pw/api/attr/order and /coverage).
  */
 import { pixelScopesOk } from './shoppixel.js';
 

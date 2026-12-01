@@ -49,4 +49,10 @@ export const routes = [
   { method: 'GET', path: '/pw/api/shopify/pixel', access: { team: true, client: false, brand: 'need' }, input: null, handler: 'forward',
     doc: 'Visit tracking on one brand\'s store: on or off, the last visit received, visits in 24 hours, theme embed seen.',
     source: { old: 'pw', file: 'profit/worker/src/shoppixel.js', engine: 'forward', why: 'reads the pixel status the profit worker keeps next to the store\'s Shopify token' } },
+  { method: 'GET', path: '/pw/api/attr/order', access: { team: true, client: false, brand: 'need' }, input: null, handler: 'forward',
+    doc: 'One web order of one brand with its touches, oldest first: who clicked what and when, and how the order was joined.',
+    source: { old: 'pw', file: 'profit/worker/src/attr.js', engine: 'forward', why: 'reads lc_order and lc_touch, which the locus-track order join writes into the shared database' } },
+  { method: 'GET', path: '/pw/api/attr/coverage', access: { team: true, client: false, brand: 'opt' }, input: null, handler: 'forward',
+    doc: 'How many web orders were joined to their visits, per day for one brand or one line per brand, by source, cross device and no touch.',
+    source: { old: 'pw', file: 'profit/worker/src/attr.js', engine: 'forward', why: 'reads lc_order, which the locus-track order join writes into the shared database' } },
 ];
