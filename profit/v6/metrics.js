@@ -80,11 +80,18 @@ export function storeRead(d) {
   if (!d || typeof d !== 'object' || d.scope) return d;
   const scope = storeScope(d);
   if (!scope.webOnly) return { ...d, scope };
-  /* web orders ride along when the read sends them (web_orders), so AOV stays web sales over web orders */
+  /* Every web_<key> the read sends takes the place of <key> (the whole store's stays as all_<key>): sales, orders,
+     new customers, AOV, CAC, MER and the costs scaled to the online store (the worker's storesource.js withWeb,
+     2026-12-01). web orders without a web AOV: AOV is web sales over web orders. */
   const fix = r => {
     if (!r || typeof r !== 'object') return r;
     const o = { ...r, all_sales: r.sales, sales: webSales(r) };
-    if (okNum(r.web_orders)) { o.all_orders = r.orders; o.orders = +r.web_orders; o.aov = div(o.sales, o.orders); }
+    for (const k of Object.keys(r)) {
+      if (!k.startsWith('web_') || k === 'web_est' || k === 'web_sales') continue;
+      const base = k.slice(4);
+      o['all_' + base] = r[base]; o[base] = r[k];
+    }
+    if (okNum(r.web_orders) && !('web_aov' in r)) o.aov = div(o.sales, o.orders);
     return o;
   };
   return { ...d, scope, totals: d.totals ? fix(d.totals) : d.totals, rows: Array.isArray(d.rows) ? d.rows.map(fix) : d.rows,
@@ -1919,16 +1926,17 @@ export const costVerdict = health => {
 export function profitStatementFrom(answer, { health = null, spend = null } = {}, ctx = {}) {
   const win = ctx.win || null;
   const t = answer && answer.totals;
-  const base = { source: storeSourceOf(answer, win), costSource: src('triple_whale', 'Costs: Triple Whale cost settings and the brand cost rules'), window: win, asOf: isoOf((answer && answer.live_as_of) || ctx.asOf) };
+  const scaled = answer && answer.scope && answer.scope.webOnly && answer.web_costs === 'scaled';
+  const base = { source: storeSourceOf(answer, win), costSource: src('triple_whale', 'Costs: Triple Whale cost settings and the brand cost rules' + (scaled ? ', each day scaled to the online store share of sales' : '')), window: win, asOf: isoOf((answer && answer.live_as_of) || ctx.asOf) };
   if (!t) return { ...base, state: 'error', stateNote: 'The store read did not answer', verdict: costVerdict(health), rows: [], totals: null, addsUp: false, flat: null, spendNote: null };
   const v = costVerdict(health);
   const sales = num(t.sales), orders = num(t.orders), adSpend = num(t.spend);
   const flat = okNum(answer.margin_pct) ? +answer.margin_pct : null;
   let state = 'ok', stateNote = null;
   if (v.held) { state = 'held'; stateNote = v.reason || (v.id === 'none' ? 'No cost data to read yet' : 'The cost numbers failed their check'); }
-  /* storeRead turned sales into the online store only, but the costs and gross profit still cover every channel:
-     held until the read splits its costs by channel (no worker sends web_sales yet) */
-  else if (answer.scope && answer.scope.webOnly) { state = 'held'; stateNote = 'Costs cover every sales channel and store sales here are the online store only'; }
+  /* storeRead turned sales into the online store only. The worker scales each day's costs to the online store's
+     share of sales (web_costs 'scaled'); a read without that keeps every channel's costs, so it is held. */
+  else if (answer.scope && answer.scope.webOnly && answer.web_costs !== 'scaled') { state = 'held'; stateNote = 'Costs cover every sales channel and store sales here are the online store only'; }
   else if (!okNum(t.gross_profit)) { state = 'no_costs'; stateNote = 'No product costs to read yet'; }
   const held = state !== 'ok';
   const gross = held ? null : num(t.gross_profit);

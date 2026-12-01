@@ -45,6 +45,16 @@ await ok('webSales finds web_sales, sales_web and by_source.web; storeScope need
   assert.equal(M.storeRead(r), r, 'a read is scoped once');
 });
 
+await ok('the worker\'s full web split (storesource.js withWeb): new customers, CAC, MER and costs are the online store too', () => {
+  const t = { sales: 100, web_sales: 60, orders: 10, web_orders: 5, new_orders: 8, web_new_orders: 4, aov: 10, web_aov: 12, cac: 5, web_cac: 10,
+    mer: 2.5, web_mer: 1.5, gross_profit: 50, web_gross_profit: 30, cogs: 40, web_cogs: 24 };
+  const r = M.storeRead({ totals: t, rows: [{ date: 'a', sales: 100, web_sales: 60, new_orders: 8, web_new_orders: 4, web_est: true }], web_costs: 'scaled' });
+  assert.deepEqual([r.totals.sales, r.totals.orders, r.totals.new_orders, r.totals.aov, r.totals.cac, r.totals.mer, r.totals.gross_profit, r.totals.cogs], [60, 5, 4, 12, 10, 1.5, 30, 24]);
+  assert.deepEqual([r.totals.all_new_orders, r.totals.all_cac, r.totals.all_mer], [8, 5, 2.5], 'the whole store stays readable as all_<key>');
+  assert.equal(r.rows[0].new_orders, 4); assert.equal(r.rows[0].web_est, true, 'the estimate flag rides along');
+  assert.equal(r.scope.id, 'web');
+});
+
 await useFixtures();
 await ok('no web split in the read (today): every channel, the one label on store sales, orders and Store MER', async () => {
   const [s, o, mer] = await Promise.all([M.storeSales(nl(), W()), M.orders(nl(), W()), M.storeMer(nl(), W())]);
