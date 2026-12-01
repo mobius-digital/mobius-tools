@@ -165,16 +165,21 @@ export function errorAnswer(q, message, { now = Date.now() } = {}) {
 }
 
 /** A read only team login (a viewer). The worker refuses every write it makes but a few (VIEWER_MAY: its own profile
-    and notices), Ask and Send a note included, so v6 does not offer them (WRITES-11). */
+    and notices), Ask included, so v6 does not offer it (WRITES-11). The same fields as session.js viewOnly in the
+    isolation PR (#450): /api/me answers access: 'viewer' there; older answers and fixtures say role viewer, viewer,
+    read_only or viewOnly. */
 export function isViewer(session) {
   const me = (session && session.me) || {};
-  return String(me.role || '').toLowerCase() === 'viewer' || String(me.access || '').toLowerCase() === 'viewer' || me.viewer === true || me.read_only === true;
+  const low = v => String(v == null ? '' : v).toLowerCase();
+  return low(me.access) === 'viewer' || low(me.role) === 'viewer' || me.viewer === true || me.read_only === true || me.viewOnly === true;
 }
 /** May this person press Apply? Never a client, "See as client" or a read only viewer. */
 export function canApply(session) {
   const s = session || {};
   if (s.role === 'client' || s.asClient) return false;
-  return !isViewer(s);
+  const me = s.me || {};
+  if (String(me.role || '').toLowerCase() === 'viewer' || String(me.access || '').toLowerCase() === 'viewer' || me.viewer === true || me.read_only === true) return false;
+  return true;
 }
 
 /** What an lx:ask event asks for: { text } asks at once, anything else only opens. */

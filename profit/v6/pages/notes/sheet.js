@@ -9,8 +9,7 @@ import { h, ic, addStyles, swap, pill } from '../../kit.js';
 import { sheet, toast, lightbox } from '../../kit/overlay.js';
 import { button } from '../../kit.js';
 import { capturePage } from '../../kit/share.js';
-import { session, onSession } from '../../session.js';
-import { isViewer } from '../ask/model.js';
+import { session } from '../../session.js';
 import { currentRoute } from '../../router.js';
 import { relativeTime } from '../../fmt.js';
 import { noteContext, noteBody, STATUS_TONE, STATUS_WORD, nightLine, MAX_TEXT } from './model.js';
@@ -26,9 +25,6 @@ export function mountNoteButton() {
   addStyles('notes', CSS);
   const b = h('button', { type: 'button', class: 'note-fab', 'aria-label': 'Send a note about this page', title: 'Send a note about this page' }, ic('edit'), h('span', null, 'Send a note'));
   b.addEventListener('click', () => openNoteSheet());
-  /* WRITES-11: a read only login cannot send a note (the worker refuses it), so it gets no button */
-  const show = () => { b.hidden = isViewer(session()); };
-  show(); try { onSession(show); } catch {}
   document.body.append(b);
 }
 
@@ -49,7 +45,6 @@ async function mineList(box) {
 }
 
 export function openNoteSheet() {
-  if (isViewer(session())) return;
   addStyles('notes', CSS);
   const s = session();
   const route = currentRoute();

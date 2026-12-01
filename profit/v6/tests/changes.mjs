@@ -73,6 +73,9 @@ await ok('WRITES-2: a write changed again since is refused and named in changed;
   const f = await undoMoves(fake, NL, r.changed, { force: true });
   assert.equal(f.ok, true); assert.deepEqual(f.changed, []);
   assert.deepEqual(sent.map(x => x.body), [{ act: NL, write: 'mw_x' }, { act: NL, write: 'mw_x', force: true }]);
+  /* a pair where one comes back and one changed since: undone names the one that came back */
+  const pair = await undoMoves(async (n, b) => (b.write === 'mw_a' ? { ok: true } : { error: 'changed', need: 'changed' }), NL, ['mw_a', 'mw_b']);
+  assert.deepEqual([pair.ok, pair.undone, pair.changed], [false, ['mw_a'], ['mw_b']]);
   assert.ok(sent.every(x => x.name === 'meta.undo'));
 });
 await ok('the agency list has a brand on every row, only the changes that matter', async () => {

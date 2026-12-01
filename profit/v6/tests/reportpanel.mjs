@@ -116,7 +116,10 @@ await ok('WRITES-7: a brand with no client channel approves the read and posts t
   assert.deepEqual(await makeActions({ ...KEY, send: r2.send, confirm: no }).approveTeam('x'), { cancelled: true }); assert.equal(r2.calls.length, 0);
   await assert.rejects(makeActions({ ...KEY, send: recorder().send, confirm: yes }).approveTeam(' '), e => e.message === EMPTY_READ);
   const r3 = recorder((n) => (n === 'report.send' ? { error: 'no internal channel set for this brand - pick one in Settings' } : { ok: true }));
-  await assert.rejects(makeActions({ ...KEY, send: r3.send, confirm: yes }).approveTeam('x'), e => /no internal channel/.test(e.message));
+  await assert.rejects(makeActions({ ...KEY, send: r3.send, confirm: yes }).approveTeam('x'), e => /no team channel set/.test(e.message) && e.answer.approved === true);
+  /* the worker answers that refusal as HTTP 400, which write() throws: still approved: true, so the panel redraws */
+  const r4 = recorder(async (n) => { if (n === 'report.send') throw Object.assign(new Error('no internal channel set for this brand - pick one in Settings'), { status: 400, body: {} }); return { ok: true }; });
+  await assert.rejects(makeActions({ ...KEY, send: r4.send, confirm: yes }).approveTeam('x'), e => /^Approved, but not posted/.test(e.message) && e.answer.approved === true);
 });
 
 await ok('a sent report renders no enabled control that changes it', () => {

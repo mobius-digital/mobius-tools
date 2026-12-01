@@ -263,13 +263,13 @@ export async function sayNoWrites(send, c, why) {
     object was changed again since ({ error, need: 'changed' }, nothing written); those ids come back in `changed` so
     the page can ask, then send them again with { force: true } (Undo anyway). */
 export async function undoMoves(send, act, writes, { force = false } = {}) {
-  const fails = [], changed = [];
+  const fails = [], changed = [], undone = [];
   for (const w of (writes || []).filter(Boolean)) {
     const r = await tryWrite(send, 'meta.undo', force ? { act, write: w, force: true } : { act, write: w });
     if (r && r.error && r.need === 'changed') changed.push(w);
-    if (!r || r.error) fails.push((r && r.error) || 'no answer');
+    if (!r || r.error) fails.push((r && r.error) || 'no answer'); else undone.push(w);
   }
-  return { ok: !fails.length, fails, changed };
+  return { ok: !fails.length, fails, changed, undone };
 }
 /** After an Undo of a Yes: the decision comes off, so the suggestion is back (v5 :292). */
 export const clearDecision = (send, c) => tryWrite(send, 'buyer.decision', decisionBody(c, { decision: 'clear' }));

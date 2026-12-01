@@ -515,6 +515,10 @@ await check('v6 writes audit (2026-12-01): WRITES-10 a limited teammate is brand
   setSetting('userBrands', { 'ahsan@go-mobius-digital.com': ['brand_beta'] });
   const other = await ah(TEAM, 'PUT', '/api/accounts/brand_alpha', { target_cpa: 41 });
   assert.equal(other.status, 403); assert.match(other.j.error, /do not have access/);
+  for (const p of ['/api/accounts/brand_alpha/', '/api/accounts/brand_alpha//', '/api/accounts/%zz']) {
+    const r = await ah(TEAM, 'PUT', p, { target_cpa: 41 });
+    assert.equal(r.status, 403, p + ' is refused, not let through or thrown');
+  }
   const own = await ran('ah', TEAM, 'PUT', '/api/accounts/brand_beta', { target_cpa: 41 });
   assert.ok(passed(own), JSON.stringify(own));
   setSetting('userBrands', {});

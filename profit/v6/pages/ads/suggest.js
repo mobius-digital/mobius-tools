@@ -178,7 +178,10 @@ export function openSuggest(ctx, { row = null } = {}) {
       h('div', { class: 'sg-dec' }, h('b', null, yes ? 'Yes' : 'No'), d.by ? h('span', null, 'by ' + nameOf(d.by)) : null, d.at ? h('span', null, relativeTime(d.at)) : null),
       d.summary || d.note ? h('p', { class: 'sg-why' }, d.summary || d.note) : null,
       undoable && !client ? h('div', { class: 'mw-act' }, h('button', { type: 'button', class: 'btn sm secondary', onclick: () => undoSheet({ act: c.brandId, writes: d.writes, what: d.summary || c.label, name: c.objectName },
-        async ok => { if (!ok) return; await clearDecision((n, b) => write(n, b), actRow(c)); noteDecision(c, { decision: null }); }) }, ic('undo'), 'Undo')) : null,
+        async (ok, info) => {
+          /* part came back (one write undone, the other changed since): afterUndo marks it, and takes the Yes off only once every write is undone */
+          if (!ok) { for (const w of (info && info.undone) || []) await afterUndo(w); return; }
+          await clearDecision((n, b) => write(n, b), actRow(c)); noteDecision(c, { decision: null }); }) }, ic('undo'), 'Undo')) : null,
       yes && !d.local && brand && !client ? h('a', { class: 'sg-note', href: '#/brand/' + encodeURIComponent(brand.slug) + '/changes/index' }, 'Undo it in Changes') : null);
   }
 

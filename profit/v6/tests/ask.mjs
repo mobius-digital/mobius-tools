@@ -138,7 +138,9 @@ await ok('ask.send keeps the read cache (one request), ask.apply empties it', as
   setWriter(null); setReader(null);
 });
 
-await ok('WRITES-11: a read only login gets no Ask button, no Ask panel and no Send a note (the worker refuses them)', () => {
+await ok('WRITES-11: a read only login (access: viewer, as /api/me answers in #450) gets no Ask button and no Ask panel', () => {
+  assert.equal(isViewer({ role: 'team', me: { access: 'viewer' } }), true, 'the /api/me field');
+  assert.equal(isViewer({ role: 'team', me: { viewOnly: true } }), true);
   assert.equal(isViewer({ role: 'team', me: { role: 'viewer' } }), true);
   assert.equal(isViewer({ role: 'team', me: { access: 'viewer' } }), true);
   assert.equal(isViewer({ role: 'team', me: { read_only: true } }), true);
@@ -146,9 +148,6 @@ await ok('WRITES-11: a read only login gets no Ask button, no Ask panel and no S
   assert.equal(isViewer(null), false);
   assert.match(src('shell.js'), /function askButton\(\) \{\r?\n  if \(isViewer\(S\.session\)\) return null;/);
   assert.match(src('pages/ask/panel.js'), /export function openAsk\([^)]*\) \{\r?\n[^\n]*\n  if \(isViewer\(session\(\)\)\) return null;/);
-  const notes = src('pages/notes/sheet.js');
-  assert.match(notes, /export function openNoteSheet\(\) \{\r?\n  if \(isViewer\(session\(\)\)\) return;/);
-  assert.match(notes, /b\.hidden = isViewer\(session\(\)\)/);
 });
 
 await ok('See as client, a client and a read only viewer get no Apply; the team and the owner do', async () => {

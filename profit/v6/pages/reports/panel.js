@@ -106,6 +106,8 @@ export const channelWords = channel => {
   const c = String(channel || '').replace(/^#/, '').trim();
   return !c || SLACK_ID.test(c) ? "the client's Slack channel" : '#' + c;
 };
+/** The read is approved; the team post did not go. Plain words, the server's reason after them. */
+export const teamPostError = m => 'Approved, but not posted in the team channel: ' + (/no internal channel/i.test(String(m || '')) ? 'this brand has no team channel set. Pick one in Brand settings.' : String(m || 'the server did not answer.'));
 export const TEAM_WORDS = 'This brand has no client channel, so the report posts in its team channel. Nothing goes to the client.';
 export const CHECK_FAILED = 'Could not check the report before sending. Try again.';
 export const CHANGED = 'The numbers changed since this page loaded (the report was redrawn). Reload the page to see them, then send.';
@@ -152,8 +154,12 @@ export function makeActions({ act, period, start, channel = null, send = write, 
       if (!(await same())) throw new Error(CHANGED);
       if (!(await confirm({ title: 'Approve and post to the team?', text: TEAM_WORDS, yes: 'Approve and post' }))) return { cancelled: true };
       checked(await send('read.approve', { ...key, text: t }));
-      const j = await send('report.send', { ...key, to: 'team' });
-      if (j && j.error) throw Object.assign(new Error(String(j.error)), { answer: { ...j, approved: true } });
+      /* the read is approved now: a refused post (an HTTP 400 throws in write(), a 200 { error } does not) carries
+         approved: true so the panel draws again and says it in a toast */
+      let j;
+      try { j = await send('report.send', { ...key, to: 'team' }); }
+      catch (e) { throw Object.assign(new Error(teamPostError(e && e.message)), { answer: { ...((e && e.body) || {}), approved: true } }); }
+      if (j && j.error) throw Object.assign(new Error(teamPostError(j.error)), { answer: { ...j, approved: true } });
       return j;
     },
     async skip() {

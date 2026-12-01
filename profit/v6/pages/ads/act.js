@@ -78,6 +78,8 @@ export async function undoWrites(act, writes, onDone) {
   toast('Undoing...', { ms: 1500 });
   const r = await M.undoMoves(send, act, writes);
   if (r.changed.length) {
+    /* some came back: say which now, before the ask (onDone(false, { undone }); a Yes comes off only when all are) */
+    if (r.undone.length) onDone && onDone(false, { undone: r.undone });
     /* changed again since: nothing written for those; ask before putting the old value back over a later change */
     const box = h('span', { class: 'mw-toast' }, h('span', null, r.fails.join(' ')));
     const t = toast(box, { tone: 'bad', ms: 12000 });
@@ -112,6 +114,8 @@ export function undoSheet({ act, write: one, writes, what, name }, onDone) {
     const r = await M.undoMoves(send, act, left, { force });
     if (r.ok) { sh.close(); toast('Undone. Meta has the old value back.', { tone: 'good' }); onDone && onDone(true); return; }
     err.textContent = r.fails.join(' '); err.hidden = false; yes.disabled = false;
+    /* some came back: the page hears which at once (onDone(false, { undone })), not only after Undo anyway */
+    if (r.undone.length) onDone && onDone(false, { undone: r.undone });
     /* only the ones changed again since are asked again, with force */
     if (r.changed.length && !force) { left = r.changed; force = true; yes.textContent = 'Undo anyway'; }
     else yes.textContent = 'Yes, undo it';
