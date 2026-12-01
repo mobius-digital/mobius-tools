@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { ok, done } from './_fixtures.mjs';
 import { setReader } from '../data.js';
 import { WRITES } from '../write.js';
-import { panelAllowed, loadPanel, panelModel, makeActions, previewUrl, sendWords, channelWords, CHANGED, EMPTY_READ, REGEN_WORDS, AI_NOTE } from '../pages/reports/panel.js';
+import { panelAllowed, loadPanel, panelModel, makeActions, previewUrl, sendWords, channelWords, CHANGED, EMPTY_READ, REGEN_WORDS, AI_NOTE, UNAPPROVE_WORDS, UNSKIP_WORDS, generateReport, TEAM_WORDS } from '../pages/reports/panel.js';
 
 const KEY = { act: 'brand_northlake_golf', period: 'weekly', start: '2026-11-23' };
 const recorder = (answer = { ok: true }) => {
@@ -64,6 +64,59 @@ await ok('send errors print the server\'s words (an approve that sent nothing an
   await assert.rejects(makeActions({ ...KEY, send: r.send, confirm: yes }).approveSend('A good week.'), e => /no client channel set/.test(e.message));
   const gate = recorder(async () => { throw new Error('Write and approve how we read it first'); });
   await assert.rejects(makeActions({ ...KEY, send: gate.send, confirm: yes }).approve('x'), e => e.message === 'Write and approve how we read it first');
+});
+
+await ok('WRITES-3: Triple Whale days missing offers Make it anyway, which resends with force: true; no sends nothing more', async () => {
+  const refuse = 'Triple Whale data is missing for 7 of the 30 days - refresh Triple Whale data and regenerate (or generate anyway)';
+  const answer = async (name, body) => { if (!body.force) throw Object.assign(new Error(refuse), { status: 400 }); return { ok: true }; };
+  let asked = null;
+  const r = recorder(answer);
+  const out = await makeActions({ ...KEY, send: r.send, confirm: async o => { asked = o; return true; } }).make();
+  assert.deepEqual(out, { ok: true });
+  assert.deepEqual(r.calls.map(c => c.body), [KEY, { ...KEY, force: true }]);
+  assert.equal(asked.title, 'Make it with 7 days missing?'); assert.equal(asked.yes, 'Make it anyway'); assert.match(asked.text, /7 of the 30 days/);
+  const r2 = recorder(answer);
+  assert.deepEqual(await generateReport(r2.send, KEY, no), { cancelled: true }); assert.equal(r2.calls.length, 1);
+  // a 200 { error } with the same words is the same ask; any other refusal throws its own words
+  const r3 = recorder(async (n, b) => (b.force ? { ok: true } : { error: refuse }));
+  assert.deepEqual(await generateReport(r3.send, KEY, yes), { ok: true }); assert.equal(r3.calls.length, 2);
+  await assert.rejects(generateReport(async () => { throw new Error('unknown brand'); }, KEY, yes), e => e.message === 'unknown brand');
+  // Regenerate goes through the same ask
+  const r4 = recorder(answer);
+  await makeActions({ ...KEY, send: r4.send, confirm: yes }).regenerate();
+  assert.equal(r4.calls.at(-1).body.force, true);
+});
+
+await ok('WRITES-6: Regenerate says an approved read goes back to draft and a Do not send report un-skips; a draft or save of an approved read asks', async () => {
+  let seen = null;
+  const cap = async o => { seen = o; return true; };
+  await makeActions({ ...KEY, send: recorder().send, confirm: cap, approved: true }).regenerate();
+  assert.equal(seen.text, REGEN_WORDS + ' ' + UNAPPROVE_WORDS);
+  await makeActions({ ...KEY, send: recorder().send, confirm: cap, skipped: true }).regenerate();
+  assert.equal(seen.text, REGEN_WORDS + ' ' + UNSKIP_WORDS);
+  for (const fn of ['draft', 'save']) {
+    const r = recorder();
+    assert.deepEqual(await makeActions({ ...KEY, send: r.send, confirm: no, approved: true })[fn]('x'), { cancelled: true });
+    assert.equal(r.calls.length, 0, fn + ' sends nothing on no');
+    seen = null; const r2 = recorder();
+    await makeActions({ ...KEY, send: r2.send, confirm: cap })[fn]('x');
+    assert.equal(seen, null, fn + ' asks nothing when not approved'); assert.equal(r2.calls.length, 1);
+  }
+  const m = panelModel({ row: { period: 'weekly', period_start: KEY.start, status: 'draft' }, read: { status: 'approved', read_text: 'A good week.' }, data: { totals: {}, store_scope: 'web' } });
+  assert.equal(m.approved, true);
+});
+
+await ok('WRITES-7: a brand with no client channel approves the read and posts to the team (report.send to: team); no sends nothing', async () => {
+  const r = recorder();
+  let asked = null;
+  await makeActions({ ...KEY, send: r.send, confirm: async o => { asked = o; return true; } }).approveTeam('  A good week.  ');
+  assert.deepEqual(r.calls, [{ name: 'read.approve', body: { ...KEY, text: 'A good week.' } }, { name: 'report.send', body: { ...KEY, to: 'team' } }]);
+  assert.equal(asked.text, TEAM_WORDS);
+  const r2 = recorder();
+  assert.deepEqual(await makeActions({ ...KEY, send: r2.send, confirm: no }).approveTeam('x'), { cancelled: true }); assert.equal(r2.calls.length, 0);
+  await assert.rejects(makeActions({ ...KEY, send: recorder().send, confirm: yes }).approveTeam(' '), e => e.message === EMPTY_READ);
+  const r3 = recorder((n) => (n === 'report.send' ? { error: 'no internal channel set for this brand - pick one in Settings' } : { ok: true }));
+  await assert.rejects(makeActions({ ...KEY, send: r3.send, confirm: yes }).approveTeam('x'), e => /no internal channel/.test(e.message));
 });
 
 await ok('a sent report renders no enabled control that changes it', () => {

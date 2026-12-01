@@ -627,7 +627,7 @@ const undoAction = d => ({
       const now = await gget(d, env, w.object, { fields: Object.keys(before).join(',') }).catch(() => null);
       if (now && Object.keys(after).some(k => String(now[k] ?? '0') !== String(after[k]))) warn = ' It has been changed again since; undoing puts back the state before your write anyway.';
     }
-    return { summary: `Undo: ${clip(w.summary, 120)}`, detail: `${created ? `Archive ${w.level === 'ad' ? 'ad' : 'ad set'} ${w.object} (made by this write).` : `Put back ${Object.entries(before).map(([k, v]) => `${k} = ${v}`).join(', ')} on ${w.name || w.object}.`} Approved by ${w.by} at ${w.at.slice(0, 16).replace('T', ' ')} UTC.${warn}${input.reason ? `\nWhy: ${clip(input.reason, 300)}` : ''}`,
+    return { changed: !!warn, summary: `Undo: ${clip(w.summary, 120)}`, detail: `${created ? `Archive ${w.level === 'ad' ? 'ad' : 'ad set'} ${w.object} (made by this write).` : `Put back ${Object.entries(before).map(([k, v]) => `${k} = ${v}`).join(', ')} on ${w.name || w.object}.`} Approved by ${w.by} at ${w.at.slice(0, 16).replace('T', ' ')} UTC.${warn}${input.reason ? `\nWhy: ${clip(input.reason, 300)}` : ''}`,
       patch: { write: w.id, object: w.object, params, act: w.act, brand: w.brand, level: w.level, name: w.name, summary: w.summary, reason: clip(input.reason, 300) } };
   },
   apply: async (env, p, h, ctx) => {
@@ -1315,7 +1315,10 @@ export async function followBuyerCaps(env, d, brand, campaignId, budget, ctx) {
   }
   return out;
 }
-/** Undo from the toast: the write must be this brand's and under 24 hours old (meta_undo's own checks). */
+/** Undo from the toast: the write must be this brand's and under 24 hours old (meta_undo's own checks).
+ *  2026-12-01 (v6 writes audit WRITES-2): when the object was changed again since the write (a hand change in Ads
+ *  Manager, another write), nothing is written and the answer is { error, need: 'changed' }; the page asks first and
+ *  sends force: true to put the old value back anyway. A made ad (archive) has nothing to compare and never asks. */
 export async function locusUndo(env, d, b, ctx) {
   await ensureTable(env);
   const w = await env.DB.prepare(`SELECT id, brand, object, level, before, after FROM p_meta_write WHERE id = ?1`).bind(String(b.write || '')).first();
@@ -1325,8 +1328,13 @@ export async function locusUndo(env, d, b, ctx) {
   const c = { ...ctx, via: 'locus' };
   const p = await act.propose(env, { write: w.id, reason: 'Undone from the toast in Locus' }, null, c);
   if (p.error) return { error: p.error };
+  if (p.changed && !b.force) return { error: 'Someone changed this again since your write (in Ads Manager or another change), so nothing was undone. Undo anyway puts back the value from before your write and overwrites that later change.', need: 'changed', object: w.object, level: w.level };
   const r = await act.apply(env, p.patch, null, c);
   if (r.error) return { error: r.error };
+  /* WRITES-9: an undone launch archived the made ad; its p_launch row says so at once (not at the next status read), so
+     the card stops counting it as live and the same file can be loaded into the same ad set again. */
+  const made = parse(w.after, {})?.created;
+  if (made && !parse(w.before, null)) await env.DB.prepare(`UPDATE p_launch SET status = 'ARCHIVED', eff_status = 'ARCHIVED', checked_at = ?2 WHERE ad_id = ?1`).bind(String(made), new Date().toISOString()).run().catch(() => {});
   return { ok: true, note: r.note, object: w.object, level: w.level, before: parse(w.before, null), after: parse(w.after, null) };
 }
 /** Live state for the Campaigns screen: status, budgets and spend limits straight from Meta, plus whether the token

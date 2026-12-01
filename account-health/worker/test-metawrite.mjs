@@ -372,6 +372,16 @@ await check('Locus screen writes (POST /api/meta/write): dry shows before and af
   assert.match(other.error, /another brand/);
   const u = await mw.locusUndo(env, d, { act: 'brand_lucky', write: r.write }, COLE);
   assert.ok(!u.error, u.error); assert.equal(objs['2300011'].daily_budget, dry.before.daily_budget);
+  /* WRITES-2: changed again since (a hand change in Ads Manager): undo refuses with need 'changed', force puts it back */
+  const before2 = objs['2300011'].daily_budget;
+  const dry2 = await mw.locusWrite(env, d, { act: 'brand_lucky', kind: 'budget', level: 'adset', object: '2300011', amount: 300, dry: true }, COLE);
+  const r2 = await mw.locusWrite(env, d, { act: 'brand_lucky', kind: 'budget', level: 'adset', object: '2300011', amount: 300, expect: dry2.before }, COLE);
+  assert.ok(!r2.error, r2.error);
+  objs['2300011'].daily_budget = '55500';   // someone moved it by hand
+  const held = await mw.locusUndo(env, d, { act: 'brand_lucky', write: r2.write }, COLE);
+  assert.equal(held.need, 'changed'); assert.match(held.error, /changed this again since/); assert.equal(objs['2300011'].daily_budget, '55500', 'nothing written');
+  const forced = await mw.locusUndo(env, d, { act: 'brand_lucky', write: r2.write, force: true }, COLE);
+  assert.ok(!forced.error, forced.error); assert.equal(objs['2300011'].daily_budget, before2);
   const ro = await mw.locusWrite(env, d, { act: 'brand_dartee', kind: 'pause', level: 'adset', object: '2300031', dry: true }, COLE);
   assert.match(ro.error, /can only read/);
   const live = await mw.metaLive(env, d, 'brand_lucky');

@@ -77,6 +77,18 @@ export async function undoWrites(act, writes, onDone) {
   if (!M.canWrite(session(), brandById(act))) return false;
   toast('Undoing...', { ms: 1500 });
   const r = await M.undoMoves(send, act, writes);
+  if (r.changed.length) {
+    /* changed again since: nothing written for those; ask before putting the old value back over a later change */
+    const box = h('span', { class: 'mw-toast' }, h('span', null, r.fails.join(' ')));
+    const t = toast(box, { tone: 'bad', ms: 12000 });
+    box.append(h('button', { type: 'button', onclick: async () => {
+      t.close();
+      const f = await M.undoMoves(send, act, r.changed, { force: true });
+      toast(f.ok ? 'Undone. Meta has the old value back.' : 'Could not undo: ' + f.fails.join(' '), { tone: f.ok ? 'good' : 'bad', ms: f.ok ? 3200 : 7000 });
+      onDone && onDone(f.ok);
+    } }, 'Undo anyway'));
+    return false;
+  }
   toast(r.ok ? 'Undone. Meta has the old value back.' : 'Could not undo: ' + r.fails.join(' '), { tone: r.ok ? 'good' : 'bad', ms: r.ok ? 3200 : 7000 });
   onDone && onDone(r.ok);
   return r.ok;
@@ -91,14 +103,18 @@ export function undoSheet({ act, write: one, writes, what, name }, onDone) {
   const sh = lifted(sheet({ title: 'Undo this change?', body: h('div', { class: 'mw' },
     h('p', { class: 'mw-why' }, what || 'This change'),
     name ? h('div', { class: 'mw-on' }, name) : null,
-    h('p', { class: 'mw-detail' }, 'Meta gets back exactly the value from before this change. If someone changed it again since, the server says so and nothing is written. Undo works for 24 hours after the change.'),
+    h('p', { class: 'mw-detail' }, 'Meta gets back exactly the value from before this change. If someone changed it again since, nothing is written and you are asked first: Undo anyway overwrites that later change. Undo works for 24 hours after the change.'),
     err,
     h('div', { class: 'mw-btns' }, btn('Cancel', { onclick: () => sh.close() }), yes)) }));
+  let left = ids, force = false;
   yes.addEventListener('click', async () => {
     yes.disabled = true; yes.textContent = 'Undoing...'; err.hidden = true;
-    const r = await M.undoMoves(send, act, ids);
-    if (r.ok) { sh.close(); toast('Undone. Meta has the old value back.', { tone: 'good' }); onDone && onDone(true); }
-    else { err.textContent = r.fails.join(' '); err.hidden = false; yes.disabled = false; yes.textContent = 'Yes, undo it'; }
+    const r = await M.undoMoves(send, act, left, { force });
+    if (r.ok) { sh.close(); toast('Undone. Meta has the old value back.', { tone: 'good' }); onDone && onDone(true); return; }
+    err.textContent = r.fails.join(' '); err.hidden = false; yes.disabled = false;
+    /* only the ones changed again since are asked again, with force */
+    if (r.changed.length && !force) { left = r.changed; force = true; yes.textContent = 'Undo anyway'; }
+    else yes.textContent = 'Yes, undo it';
   });
   return sh;
 }

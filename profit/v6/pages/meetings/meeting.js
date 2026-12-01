@@ -27,6 +27,7 @@ import { session, brandBySlug } from '../../session.js';
 import { isSample, settingNow, saveSetting } from '../../data.js';
 import { write, setWriter } from '../../write.js';
 import { bestAds, platformRows } from '../reports/model.js';
+import { generateReport } from '../reports/panel.js';
 import { openCall, pollCall, tasksFor, boardFor, reportFor } from './reads.js';
 import { sampleWrite } from './sample.js';
 import { steps as stepList, stepAt, slugOf, BOXES, brandPath, topPath, textOp, rowOp, removeOp, boxKey, newRid, applyLocal, mergeRemote,
@@ -450,7 +451,11 @@ function controller(root, ctx, kind) {
         const make = !isClient ? h('button', { type: 'button', class: 'btn primary sm' }, 'Make it') : null;
         if (make) make.addEventListener('click', async () => {
           make.disabled = true; make.textContent = 'Making';
-          try { await write('report.generate', { act: s.act, period: 'weekly', start: r.p.from }); C.cache.delete(s.act); if (C.step === s) drawStep(); }
+          try {
+            const j = await generateReport(write, { act: s.act, period: 'weekly', start: r.p.from }, confirm);
+            if (j && j.cancelled) { make.disabled = false; make.textContent = 'Make it'; return; }
+            C.cache.delete(s.act); if (C.step === s) drawStep();
+          }
           catch (e) { make.disabled = false; make.textContent = 'Make it'; toast(e.message || 'Could not make the report', { tone: 'bad' }); }
         });
         swap(body, h('div', { class: 'mt-none' }, h('p', null, isClient ? 'Your weekly report comes after our Monday call.' : 'Report not made yet for ' + datesLabel(r.p.from, r.p.to) + '.'), make));

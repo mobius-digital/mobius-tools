@@ -320,6 +320,11 @@ await check('a launch made before its test reached the library links up by numbe
 await check('undo from the toast archives a launched ad (the same metawrite undo)', async () => {
   const u = await mw.locusUndo(env, d, { act: 'brand_lucky', write: launched.write }, COLE);
   assert.ok(!u.error, u.error); assert.equal(objs[launched.ad_id].status, 'ARCHIVED');
+  /* WRITES-9: the launch row is archived at once, so loading the same ad into the same set again is not refused */
+  const row = db.prepare(`SELECT status, eff_status FROM p_launch WHERE id = ?`).get(launched.id);
+  assert.equal(row.eff_status, 'ARCHIVED'); assert.equal(row.status, 'ARCHIVED');
+  const again = await L.launchCreate(env, d, 'brand_lucky', form, COLE);
+  assert.ok(!again.duplicate, again.error); assert.ok(again.ok, again.error);
 });
 
 /* ---------------- the batch (2026-10-14): every approved ad of a Production card, the brief's copy ---------------- */

@@ -65,6 +65,16 @@ await ok('after Undo the row reads Undone and an Undone row follows', async () =
   assert.equal((await undoMoves(write, NL, ['mw_s1'])).fails[0], 'Already undone.');
   setWriter(null);
 });
+await ok('WRITES-2: a write changed again since is refused and named in changed; Undo anyway sends force: true', async () => {
+  const sent = [];
+  const fake = async (name, body) => { sent.push({ name, body }); return body.force ? { ok: true } : { error: 'Someone changed this again since your write.', need: 'changed' }; };
+  const r = await undoMoves(fake, NL, ['mw_x']);
+  assert.equal(r.ok, false); assert.deepEqual(r.changed, ['mw_x']); assert.match(r.fails[0], /changed this again since/);
+  const f = await undoMoves(fake, NL, r.changed, { force: true });
+  assert.equal(f.ok, true); assert.deepEqual(f.changed, []);
+  assert.deepEqual(sent.map(x => x.body), [{ act: NL, write: 'mw_x' }, { act: NL, write: 'mw_x', force: true }]);
+  assert.ok(sent.every(x => x.name === 'meta.undo'));
+});
 await ok('the agency list has a brand on every row, only the changes that matter', async () => {
   const d = await changesFor(null, windowFor(null, { preset: '7d' }));
   assert.equal(d.agency, true);

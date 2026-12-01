@@ -259,14 +259,17 @@ export async function sayNoWrites(send, c, why) {
   await tryWrite(send, 'buyer.decision', decisionBody(c, { decision: 'no', note: why }));
   return { ok: true, answer: j.answer || null };
 }
-/** Undo one or more writes, newest first (v5 undoWrites). -> { ok, fails }. */
-export async function undoMoves(send, act, writes) {
-  const fails = [];
+/** Undo one or more writes, newest first (v5 undoWrites). -> { ok, fails, changed }. The worker refuses a write whose
+    object was changed again since ({ error, need: 'changed' }, nothing written); those ids come back in `changed` so
+    the page can ask, then send them again with { force: true } (Undo anyway). */
+export async function undoMoves(send, act, writes, { force = false } = {}) {
+  const fails = [], changed = [];
   for (const w of (writes || []).filter(Boolean)) {
-    const r = await tryWrite(send, 'meta.undo', { act, write: w });
+    const r = await tryWrite(send, 'meta.undo', force ? { act, write: w, force: true } : { act, write: w });
+    if (r && r.error && r.need === 'changed') changed.push(w);
     if (!r || r.error) fails.push((r && r.error) || 'no answer');
   }
-  return { ok: !fails.length, fails };
+  return { ok: !fails.length, fails, changed };
 }
 /** After an Undo of a Yes: the decision comes off, so the suggestion is back (v5 :292). */
 export const clearDecision = (send, c) => tryWrite(send, 'buyer.decision', decisionBody(c, { decision: 'clear' }));

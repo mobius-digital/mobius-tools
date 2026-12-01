@@ -164,13 +164,17 @@ export function errorAnswer(q, message, { now = Date.now() } = {}) {
   return { q: String(q || '').trim(), at: now, lines: [String(message || 'That one did not come back.')], free: false, error: true, why: false, open: null, source: null, cost: null, proposals: [] };
 }
 
+/** A read only team login (a viewer). The worker refuses every write it makes but a few (VIEWER_MAY: its own profile
+    and notices), Ask and Send a note included, so v6 does not offer them (WRITES-11). */
+export function isViewer(session) {
+  const me = (session && session.me) || {};
+  return String(me.role || '').toLowerCase() === 'viewer' || String(me.access || '').toLowerCase() === 'viewer' || me.viewer === true || me.read_only === true;
+}
 /** May this person press Apply? Never a client, "See as client" or a read only viewer. */
 export function canApply(session) {
   const s = session || {};
   if (s.role === 'client' || s.asClient) return false;
-  const me = s.me || {};
-  if (String(me.role || '').toLowerCase() === 'viewer' || String(me.access || '').toLowerCase() === 'viewer' || me.viewer === true || me.read_only === true) return false;
-  return true;
+  return !isViewer(s);
 }
 
 /** What an lx:ask event asks for: { text } asks at once, anything else only opens. */

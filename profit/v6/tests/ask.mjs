@@ -13,7 +13,7 @@ import { setSession, session } from '../session.js';
 import { WRITES, setWriter } from '../write.js';
 import { setReader, read, isSample, setUser } from '../data.js';
 import { APP_NAME, AI_NAME } from '../config.js';
-import { askBody, screenOf, answerOf, createThread, canApply, openHref, askIntent, historyOf, newRunId, threadKey, contextLine, suggestionsFor, chartLines, SENDS, MAX_THREAD, partialOf, pageTitle, NO_ANSWER, REFUSED_HINT } from '../pages/ask/model.js';
+import { askBody, screenOf, answerOf, createThread, canApply, isViewer, openHref, askIntent, historyOf, newRunId, threadKey, contextLine, suggestionsFor, chartLines, SENDS, MAX_THREAD, partialOf, pageTitle, NO_ANSWER, REFUSED_HINT } from '../pages/ask/model.js';
 import { threadOf, dropThreads, forgetThreads } from '../pages/ask/panel.js';
 import { settingNow, saveSetting } from '../data.js';
 import { CK } from './_fixtures.mjs';
@@ -136,6 +136,19 @@ await ok('ask.send keeps the read cache (one request), ask.apply empties it', as
   await read('/api/hub/store?act=x', { maxAge: 60e3 });
   assert.equal(reads.length, 2, 'the read after ask.apply is new');
   setWriter(null); setReader(null);
+});
+
+await ok('WRITES-11: a read only login gets no Ask button, no Ask panel and no Send a note (the worker refuses them)', () => {
+  assert.equal(isViewer({ role: 'team', me: { role: 'viewer' } }), true);
+  assert.equal(isViewer({ role: 'team', me: { access: 'viewer' } }), true);
+  assert.equal(isViewer({ role: 'team', me: { read_only: true } }), true);
+  assert.equal(isViewer({ role: 'team', me: { role: 'team' } }), false);
+  assert.equal(isViewer(null), false);
+  assert.match(src('shell.js'), /function askButton\(\) \{\r?\n  if \(isViewer\(S\.session\)\) return null;/);
+  assert.match(src('pages/ask/panel.js'), /export function openAsk\([^)]*\) \{\r?\n[^\n]*\n  if \(isViewer\(session\(\)\)\) return null;/);
+  const notes = src('pages/notes/sheet.js');
+  assert.match(notes, /export function openNoteSheet\(\) \{\r?\n  if \(isViewer\(session\(\)\)\) return;/);
+  assert.match(notes, /b\.hidden = isViewer\(session\(\)\)/);
 });
 
 await ok('See as client, a client and a read only viewer get no Apply; the team and the owner do', async () => {
