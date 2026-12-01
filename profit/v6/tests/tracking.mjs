@@ -76,7 +76,7 @@ await ok('Google: check first, apply only for the owner with Google tags on, wit
     await assert.rejects(G.apply(), /Check the suffix first/);
     await G.check(); assert.equal(G.step(), 'apply');
     await G.apply();
-    assert.deepEqual(sent.at(-1).body, { act: NL, kind: 'url_suffix', expect: { final_url_suffix: '' } });
+    assert.deepEqual(sent.at(-1).body, { act: NL, kind: 'url_suffix', dry: false, expect: { final_url_suffix: '' } });
     assert.ok(sent.every(s => s.name === 'google.suffix'));
     assert.equal(sent.filter(s => s.body.dry).length, 2);
   } finally { setWriter(null); }

@@ -115,7 +115,7 @@ import { adsInvite as googleAdsInvite } from './google.js';
 import { useFetch as googleFetch, googleProbe, autoMatch as googleMatch, linkFor as googleLink, setLink as googleSetLink, websiteReport, websiteDrill, searchReport, adsReport, adsAds, adsTerms, adsChanges, enableApis, adsAccounts, adsCampaignWrite } from './google.js';
 import { locusWrite as metaLocusWrite, locusUndo as metaLocusUndo, metaLive, metaActs } from './metawrite.js';
 import { handleDrops, dropsTick } from './drops.js';
-import { handleAdTags, googleSuffixWrite, tagSnapshot } from './adtags.js';
+import { handleAdTags, googleSuffixWrite, tagSnapshot, metaWriteGate } from './adtags.js';
 import { handleLaunch, refreshStatus as launchRefresh } from './launch.js';
 import { handleSiteReview } from './sitereview.js';
 import { handleBuyer, buyerPostTick, buyerSettings } from './buyerlist.js';
@@ -9039,6 +9039,8 @@ Fields: ${fields}. Rules: when the person gives a range or says "compare", make 
           if (r.ok && r.after?.created) await env.DB.prepare(`UPDATE meta_adsets SET status = 'ARCHIVED' WHERE adset_id = ?1`).bind(String(r.after.created)).run().catch(() => {});
           return json(r);
         }
+        /* a tag write on a live ad is only previewed here; the real one goes through /api/adtags/apply (adtags.js) */
+        const gate = metaWriteGate(body); if (gate) return json({ error: gate }, 400);
         const r = await metaLocusWrite(env, md, { ...body, act }, { who });
         if (r.ok && !r.dry && r.after && (r.level === 'campaign' || r.level === 'adset')) await syncedRow(r.level, r.object, r.after);
         /* A Today's call made on the page counts on the morning card's calls line (all made = struck through). */

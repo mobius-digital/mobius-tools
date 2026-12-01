@@ -555,7 +555,7 @@ export async function adsMutate(env, cid, service, operations, validate = false)
 }
 export const adsError = e => gaqlErr(e);
 export async function adsDropCache(env, act) {
-  for (const p of ['gads2', 'gadad', 'gadst', 'gadlk2', 'gadch']) await env.DB.prepare(`DELETE FROM settings WHERE key LIKE ?1`).bind(`${p}:${act}:%`).run().catch(() => {});
+  for (const p of ['gads2', 'gadad', 'gadst', 'gadlk2', 'gadch', 'adtagc']) await env.DB.prepare(`DELETE FROM settings WHERE key LIKE ?1`).bind(`${p}:${act}:%`).run().catch(() => {});
 }
 /* ---------- The account final URL suffix (2026-12-01, adtags.js, Locus own tracking) ----------
    One account setting, so every click on every campaign carries the Locus tags (adtags.js GOOGLE_SUFFIX). A campaign
