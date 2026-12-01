@@ -4974,3 +4974,20 @@ team presses Reopen.
   styles it `display:flex`; it broke the table's group header row, hence `.ag-grp`).
 - Checked on a scratch page loading index.html's styles + v2.js + agency.js with the test's JSON stubbed in (deleted):
   1440 and 375, no sideways scroll, the sheet, a rating saved (the POST body). Not checked signed in on the live site.
+
+## Online store only in frozen reports (2026-12-01, B-web, v6 Meetings + Reports plan)
+- **Online store = Shopify orders whose `sourceName` is exactly `web`.** Never Amazon, TikTok Shop, Whatnot, POS or a
+  draft order. shopsync.js reads `sourceName` on the orders-money query (no cost) and writes `p_shop_daily.web_*`
+  (`web_total_sales, web_taxes, web_shipping, web_gross_sales, web_refunds, web_sales, web_orders, web_new_orders`) on
+  orders-money days only; a ShopifyQL-money day writes them NULL. Migration `migrations/shopify-002-web-split.sql`
+  (optional: `ensureShopDaily` adds the columns itself).
+- **storesource.js `storeSwitch(..., { web: { from, to, or } })`** overlays the web columns only when the whole-store
+  decision is Shopify AND `webCovered` (every day has its split); `or` is a later start to try. Whole-store costs of a
+  web day (product, shipping, handling, payment fees) are scaled by `web_total_sales / total_sales`. The decision gains
+  `scope` ('web' | 'all'), `web`, `all_sales`. Without the option nothing changes (v5, brief, hub, engine copy).
+- **account-health `reportData`** freezes `store_scope` + `store_scope_label` ("Online store only" / "All channels") and
+  `totals.all_sales`; a compare window not covered = `previous: null` + `previous_note`. Brand setting
+  `reportScope:<brand>` = `all` keeps every channel (no scope keys). Sent reports are never redrawn.
+- Post-merge job: `account-health/worker/scripts/web-backfill.mjs` (dry run by default; `--go`): 59-day orders-sync per
+  store, then report-generate for every unsent draft whose read is not approved. Tests: `node test-shopsync.mjs`,
+  `node test-storesource.mjs` (profit/worker), `test-reportweb.mjs` (account-health/worker, wasm stub loader).

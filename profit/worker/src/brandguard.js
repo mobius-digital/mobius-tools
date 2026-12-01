@@ -538,6 +538,10 @@ export const CLIENT_RULES = [
   R('GET', '/api/reports', 'need', { post: sentOnlyList }),
   R('GET', '/api/report', 'need', { post: sentOnlyOne }),
   R('POST', '/api/report-link'),
+  /* The client's report page (2026-12-01, review S2): the link's token is its own auth and names one brand; sent
+     reports only for a client (the route lists drafts to the team alone). Allowed here so a client who is signed in to
+     Locus in the same browser can open the link in Slack; before, their token got a 403 the page called a network error. */
+  RX('GET', /^\/api\/report-view\/[a-f0-9]{16,}$/, 'none'),
   /* Save to Locus (2026-10-21): a client saves and reads inspiration for its own brand. */
   R('GET', '/api/inspo', 'need'),
   R('POST', '/api/inspo', 'need'),

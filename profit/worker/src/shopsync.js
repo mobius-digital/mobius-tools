@@ -43,6 +43,18 @@
  *   The seam: once ShopifyQL answers, the run reads ShopifyQL back to the oldest day still carrying orders money, so
  *   one definition covers the window (no refund booked on its order day by orders AND on its refund day by ShopifyQL).
  *
+ * ONLINE STORE ONLY (2026-12-01, the v6 reports): the orders-money query also reads each order's `sourceName`, a plain
+ * field that adds nothing to the query cost. Orders whose sourceName is exactly 'web' (the Online Store; never Amazon,
+ * TikTok Shop, Whatnot, POS or a draft order) are summed a second time into the web_* columns, defined exactly like the
+ * unprefixed ones but over web orders only:
+ *     web_total_sales, web_taxes, web_shipping, web_gross_sales, web_refunds, web_sales (= web_total_sales - web_taxes),
+ *     web_orders (paid web orders), web_new_orders (a customer's first paid order, placed on the web; null when
+ *     customerJourneySummary was not read).
+ * web_at = when they were written (review S6): storesource.js webCovered trusts a day's split only when web_at is after
+ * the day ended, so a later run of code that does not write the split (an old worker) never leaves a half-day split
+ * looking whole. They are written only on orders-money days. A ShopifyQL-money day writes them NULL (ShopifyQL is not grouped by sales
+ * channel yet), and storesource.js webCovered then says the day has no online store split.
+ *
  * QUERY COST: Shopify refuses a query over 1,000 requested points before it runs (MAX_COST_EXCEEDED). An orders page
  * costs about 2 + first x (1 + 2 per money field + 1 for customerJourneySummary), so the orders-only query reads
  * PAGE_MONEY orders a page and the counts-only query PAGE_COUNTS (ordersQueryCost; the test holds both under 1,000).
@@ -56,6 +68,10 @@
  */
 
 export const API_VERSION = '2026-07';
+/* The online store split (see ONLINE STORE ONLY in the header). Only orders whose sourceName is exactly this count. */
+export const WEB_SOURCE = 'web';
+export const WEB_COLS = ['web_total_sales', 'web_taxes', 'web_shipping', 'web_gross_sales', 'web_refunds', 'web_sales', 'web_orders', 'web_new_orders'];
+function WEB_COLS_DDL() { return WEB_COLS.map(c => `${c} ${/orders$/.test(c) ? 'INTEGER' : 'REAL'}`); }
 export const ORDERS_WINDOW_DAYS = 60;
 
 export const SHOP_DAILY_DDL = [
@@ -69,7 +85,7 @@ export const SHOP_DAILY_DDL = [
   `CREATE INDEX IF NOT EXISTS p_shop_daily_shop_idx ON p_shop_daily (shop, day)`,
 ];
 /* Columns added after the table first shipped (each ALTER fails on its own once done). */
-const SHOP_DAILY_COLS = ['orders_at TEXT', 'money_source TEXT'];
+const SHOP_DAILY_COLS = ['orders_at TEXT', 'money_source TEXT', ...WEB_COLS_DDL(), 'web_at TEXT'];
 /* orders_sync_at = the last run that finished; orders_try_at = the last run the hourly tick started, failed or not, so a
    store that keeps failing goes to the back of the line instead of starving the healthy ones. */
 const SHOPIFY_COLS = ['orders_sync_at TEXT', 'orders_days INTEGER', 'orders_error TEXT', 'orders_try_at TEXT',
@@ -95,10 +111,15 @@ export const PAGE_MONEY = 45;
 export const PAGE_COUNTS = 200;
 
 /** Make the table and the p_shopify sync columns if they are missing. Each statement fails on its own when done. */
+/* Databases already set up in this isolate (review N3): the ALTERs fail every call once done, so run them once. */
+const READY = new WeakSet();
 export async function ensureShopDaily(env) {
+  if (env && env.DB && READY.has(env.DB)) return;
   for (const s of SHOP_DAILY_DDL) await env.DB.prepare(s).run().catch(() => {});
   for (const c of SHOP_DAILY_COLS) await env.DB.prepare(`ALTER TABLE p_shop_daily ADD COLUMN ${c}`).run().catch(() => {});
   for (const c of SHOPIFY_COLS) await env.DB.prepare(`ALTER TABLE p_shopify ADD COLUMN ${c}`).run().catch(() => {});
+  /* memo only once the newest column reads back (review R2-3): an ALTER that failed for a passing reason is tried again */
+  if (env && env.DB && await env.DB.prepare(`SELECT web_at FROM p_shop_daily LIMIT 1`).all().then(() => true, () => false)) READY.add(env.DB);
 }
 
 const num = v => { const n = Number(v); return Number.isFinite(n) ? n : 0; };
@@ -164,6 +185,8 @@ export function orderMoney(o) {
     discounts: -disc, refunds: refunded, gross_sales: gross };
 }
 
+/* A ShopifyQL-money day has no online store split: its web_* columns are written NULL. */
+const WEB_NULL = [...WEB_COLS, 'web_at'].map(c => `${c} = NULL`).join(', ');
 const MONEY_KEYS = ['gross_sales', 'discounts', 'refunds', 'shipping', 'taxes', 'total_sales'];
 const money0 = () => ({ gross_sales: 0, discounts: 0, refunds: 0, shipping: 0, taxes: 0, total_sales: 0, orders_all: 0 });
 
@@ -182,6 +205,17 @@ export function moneyFromOrders(c) {
   return { gross_sales: m.gross_sales, discounts: m.discounts, returns: round2(-m.refunds), refunds: m.refunds,
     shipping: m.shipping, taxes: m.taxes, total_sales: m.total_sales, sales: round2(m.total_sales - m.taxes),
     net_sales: round2(m.total_sales - m.shipping - m.taxes), orders_all: m.orders_all };
+}
+
+/** Is this order an Online Store order (sourceName exactly 'web')? */
+export const isWebOrder = o => !!o && o.sourceName === WEB_SOURCE;
+
+/** The web_* columns for one day: the web orders' money sums (addMoney) and counts (countOrder). `journey` false = new
+    orders were not read (null). Same definitions as moneyFromOrders and the paid-order counts. */
+export function webFromOrders(cash, counts, journey = true) {
+  const m = moneyFromOrders(cash), c = counts || { orders: 0, new_orders: 0 };
+  return { web_total_sales: m.total_sales, web_taxes: m.taxes, web_shipping: m.shipping, web_gross_sales: m.gross_sales,
+    web_refunds: m.refunds, web_sales: m.sales, web_orders: c.orders, web_new_orders: journey ? c.new_orders : null };
 }
 
 /** The calendar day of an ISO timestamp in the store's time zone. */
@@ -226,7 +260,7 @@ export function ordersQueryCost({ money = false, journey = true } = {}) {
   return 2 + (money ? PAGE_MONEY : PAGE_COUNTS) * (1 + 2 * sets + (journey ? 1 : 0));
 }
 export function ordersQuery({ money = false, journey = true } = {}) {
-  const moneyF = money ? ' ' + MONEY_FIELDS.map(M).join(' ') + ' taxesIncluded' : '';
+  const moneyF = money ? ' ' + MONEY_FIELDS.map(M).join(' ') + ' taxesIncluded sourceName' : '';
   return `query($q: String!, $after: String) { orders(first: ${money ? PAGE_MONEY : PAGE_COUNTS}, after: $after, query: $q, sortKey: CREATED_AT) {
   pageInfo { hasNextPage endCursor }
   nodes { createdAt test cancelledAt displayFinancialStatus ${M('totalPriceSet')}${moneyF}${journey ? ' customerJourneySummary { customerOrderIndex }' : ''} } } }`;
@@ -315,7 +349,8 @@ export async function syncShopDaily(env, row, opts = {}) {
     const covered = new Date(today + 'T00:00:00Z'); covered.setUTCDate(covered.getUTCDate() - (qlDays - 1));
     const clear = env.DB.prepare(
       `UPDATE p_shop_daily SET gross_sales = 0, discounts = 0, returns = 0, net_sales = 0, shipping = 0, taxes = 0,
-         total_sales = 0, sales = 0, refunds = 0, orders_all = 0, money_source = 'shopifyql', synced_at = ?3
+         total_sales = 0, sales = 0, refunds = 0, orders_all = 0, money_source = 'shopifyql', synced_at = ?3,
+         ${WEB_NULL}
        WHERE act_id = ?1 AND money_source = 'orders' AND day >= ?2`,
     ).bind(row.act_id, covered.toISOString().slice(0, 10), stamp);
     await env.DB.batch([clear, ...money.map(m => env.DB.prepare(
@@ -326,7 +361,7 @@ export async function syncShopDaily(env, row, opts = {}) {
          discounts = excluded.discounts, returns = excluded.returns, net_sales = excluded.net_sales,
          shipping = excluded.shipping, taxes = excluded.taxes, total_sales = excluded.total_sales, sales = excluded.sales,
          refunds = excluded.refunds, orders_all = excluded.orders_all, money_source = 'shopifyql',
-         currency = excluded.currency, synced_at = excluded.synced_at`,
+         currency = excluded.currency, synced_at = excluded.synced_at, ${WEB_NULL}`,
     ).bind(row.act_id, m.day, row.shop, m.gross_sales, m.discounts, m.returns, m.net_sales, m.shipping, m.taxes,
       m.total_sales, m.sales, m.refunds, m.orders_all, currency, stamp))]);
   }
@@ -338,7 +373,7 @@ export async function syncShopDaily(env, row, opts = {}) {
   const since = new Date(start + 'T00:00:00Z'); since.setUTCDate(since.getUTCDate() - 1);
   const filter = `created_at:>='${since.toISOString()}'`;
   const read = async journey => {
-    const byDay = {}, cash = {};
+    const byDay = {}, cash = {}, webDay = {}, webCash = {};
     let after = null, pages = 0, more = false, lastDay = null;
     const query = ordersQuery({ money: fromOrders, journey });
     do {
@@ -350,12 +385,13 @@ export async function syncShopDaily(env, row, opts = {}) {
         lastDay = day;
         countOrder(byDay, o, tz);
         if (fromOrders) addMoney(cash, o, tz);
+        if (fromOrders && isWebOrder(o)) { addMoney(webCash, o, tz); countOrder(webDay, o, tz); }
       }
       pages++;
       more = !!page?.pageInfo?.hasNextPage;
       after = page?.pageInfo?.endCursor || null;
     } while (more && after && pages < maxPages);
-    return { byDay, cash, pages, more, lastDay, journey };
+    return { byDay, cash, webDay, webCash, pages, more, lastDay, journey };
   };
   let got;
   try { got = await read(true); } catch (e) {
@@ -365,7 +401,7 @@ export async function syncShopDaily(env, row, opts = {}) {
       throw e2;
     }
   }
-  const { byDay, cash, pages, more, lastDay, journey } = got;
+  const { byDay, cash, webDay, webCash, pages, more, lastDay, journey } = got;
 
   /* Every day from start to today gets a row (a day with no orders is a real zero). When the page cap stopped the
      read early, the last day seen may be half counted: leave it and everything after for the next call. */
@@ -390,20 +426,22 @@ export async function syncShopDaily(env, row, opts = {}) {
     await env.DB.batch(orderDays.map(day => {
       const c = byDay[day] || zero, m = moneyFromOrders(cash[day]);
       const nr = journey ? c.new_orders : null, rr = journey ? c.returning_orders : null;
+      const w = webFromOrders(webCash[day], webDay[day], journey);
       return env.DB.prepare(
         `INSERT INTO p_shop_daily (act_id, day, shop, gross_sales, discounts, returns, net_sales, shipping, taxes, total_sales,
            sales, refunds, orders_all, orders, zero_orders, new_orders, returning_orders, paid_sales, orders_source, money_source,
-           currency, synced_at, orders_at)
-         VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,?14,?15,?16,?17,?18,'orders','orders',?19,?20,?20)
+           currency, synced_at, orders_at, web_at, ${WEB_COLS.join(', ')})
+         VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,?14,?15,?16,?17,?18,'orders','orders',?19,?20,?20,?20,${WEB_COLS.map((_, i) => `?${21 + i}`).join(',')})
          ON CONFLICT(act_id, day) DO UPDATE SET shop = excluded.shop, gross_sales = excluded.gross_sales,
            discounts = excluded.discounts, returns = excluded.returns, net_sales = excluded.net_sales,
            shipping = excluded.shipping, taxes = excluded.taxes, total_sales = excluded.total_sales, sales = excluded.sales,
            refunds = excluded.refunds, orders_all = excluded.orders_all, orders = excluded.orders,
            zero_orders = excluded.zero_orders, new_orders = excluded.new_orders, returning_orders = excluded.returning_orders,
            paid_sales = excluded.paid_sales, orders_source = 'orders', money_source = 'orders', currency = excluded.currency,
-           synced_at = excluded.synced_at, orders_at = excluded.orders_at`,
+           synced_at = excluded.synced_at, orders_at = excluded.orders_at, web_at = excluded.web_at, ${WEB_COLS.map(k => `${k} = excluded.${k}`).join(', ')}`,
       ).bind(row.act_id, day, row.shop, m.gross_sales, m.discounts, m.returns, m.net_sales, m.shipping, m.taxes,
-        m.total_sales, m.sales, m.refunds, m.orders_all, c.orders, c.zero_orders, nr, rr, c.paid_sales, currency, stamp);
+        m.total_sales, m.sales, m.refunds, m.orders_all, c.orders, c.zero_orders, nr, rr, c.paid_sales, currency, stamp,
+        ...WEB_COLS.map(k => w[k]));
     }));
   }
 
