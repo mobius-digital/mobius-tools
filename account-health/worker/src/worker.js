@@ -8,6 +8,7 @@ import { shopDailyTick } from '../../../profit/worker/src/shopsync.js';
 import { shopJourneyTick } from '../../../profit/worker/src/shopjourney.js';
 import { TW_ATTR_DELETE, TW_TOUCH_DELETE, TW_TOUCH_MIN, NOT_LC } from './twattrsql.js';
 import { storeSwitch, storeTag, STORE_SCOPE_LABEL, storeDaily } from '../../../profit/worker/src/storesource.js';
+import { creditTouches, touchId, aggKey, attrRows, orderTouchIds } from './twattr.js';
 /* Reports: brand setting reportScope:<brand> = 'all' keeps every channel in the store numbers (default: online store). */
 const reportScopeKey = act => `reportScope:${act}`;
 const NO_COMPARE_NOTE = 'No compare: the earlier period was counted on every channel.';
@@ -1759,7 +1760,8 @@ async function syncTwAttribution(env, acct, days = 7, range = null, opts = {}) {
       }
       for (const k of Object.keys(o.attribution || {})) seenModels.add(k);
       for (const model of TW_ATTR_MODELS) {
-        const tps = (o.attribution?.[model] || []).filter(t => t && t.adId);
+        /* NUM-3 (2026-12-01): a paid touch with no ad id (Performance Max) counts too (twattr.js creditTouches). */
+        const tps = creditTouches(o.attribution?.[model], twPlatform);
         if (!tps.length) continue;             // organic, direct, or a non-paid touch
         /* WEIGHTING FOLLOWS THE MODEL, and this was wrong at first.
            I split every order 1/n across its touchpoints, including the CLICK
@@ -1775,7 +1777,11 @@ async function syncTwAttribution(env, acct, days = 7, range = null, opts = {}) {
            order total: the platforms double-count each other, exactly as their
            UI shows and as the blended MER on the other tabs exists to avoid. */
         const w = LINEAR_MODELS.has(model) ? 1 / tps.length : 1;
-        if (o.order_id && TOUCH_MODELS.has(model)) for (const t of tps) touches.push([String(o.order_id), date, model, twPlatform(t.source), String(t.adId), w, t.clickDate ? String(t.clickDate).slice(0, 10) : null]);
+        if (o.order_id && TOUCH_MODELS.has(model)) {
+          /* ids unique inside the order, an id two platforms share kept apart (twattr.js orderTouchIds, NUM-4) */
+          const items = orderTouchIds(tps.map(t => { const p = twPlatform(t.source); return { id: touchId(t, p), platform: p, click: t.clickDate ? String(t.clickDate).slice(0, 10) : null }; }));
+          for (const x of items) touches.push([String(o.order_id), date, model, x.platform, x.id, w, x.click]);
+        }
         for (const t of tps) {
           /* PLATFORM COMES FROM THE TOUCHPOINT, and it is the piece that was
              missing. tw_ad_attr always held Google ad ids alongside Meta's, but
@@ -1784,10 +1790,11 @@ async function syncTwAttribution(env, acct, days = 7, range = null, opts = {}) {
              Meta" - which cannot separate Google from TikTok, and silently drops
              $419K of attributed revenue on these six brands. Storing the source
              makes a per-channel rollup a GROUP BY instead of a guess. */
-          const k = `${date}|${t.adId}|${model}`;
-          const cur = agg.get(k) || { rev: 0, ord: 0, platform: null };
+          /* platform is part of the key (NUM-4): two platforms sharing an ad id string never merge (twattr.js) */
+          const p = twPlatform(t.source);
+          const k = aggKey(date, touchId(t, p), model, p);
+          const cur = agg.get(k) || { rev: 0, ord: 0, platform: p };
           cur.rev += rev * w; cur.ord += w;
-          cur.platform ??= twPlatform(t.source);
           agg.set(k, cur);
         }
       }
@@ -1810,17 +1817,14 @@ async function syncTwAttribution(env, acct, days = 7, range = null, opts = {}) {
   await env.DB.prepare(TW_ATTR_DELETE)
     .bind(acct.act_id, start, end).run();
 
-  const rows = [...agg.entries()];
+  const rows = attrRows(agg);   // [date, ad_id, model, rev, ord, platform], ids unique per day and model
   // D1 caps a statement at 100 bound parameters; 7 columns -> 14 rows a chunk.
   for (let i = 0; i < rows.length; i += 14) {
     const chunk = rows.slice(i, i + 14);
     const sql = `INSERT INTO tw_ad_attr (act_id, date, ad_id, model, revenue, orders, platform) VALUES `
       + chunk.map((_, n) => `(?${n * 7 + 1},?${n * 7 + 2},?${n * 7 + 3},?${n * 7 + 4},?${n * 7 + 5},?${n * 7 + 6},?${n * 7 + 7})`).join(',');
     const binds = [];
-    for (const [k, v] of chunk) {
-      const [date, ad, model] = k.split('|');
-      binds.push(acct.act_id, date, ad, model, v.rev, v.ord, v.platform ?? null);
-    }
+    for (const [date, ad, model, rev, ord, platform] of chunk) binds.push(acct.act_id, date, ad, model, rev, ord, platform);
     await env.DB.prepare(sql).bind(...binds).run();
   }
   /* Order touches, same window, same delete-then-write rule as tw_ad_attr. */

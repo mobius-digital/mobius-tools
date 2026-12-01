@@ -50,6 +50,15 @@ const many = {
           AND o.date BETWEEN :from AND :to AND o.customer_id IS NOT NULL
           AND NOT EXISTS (SELECT 1 FROM tw_orders p WHERE p.act_id = o.act_id AND p.customer_id = o.customer_id AND p.date < o.date)
           GROUP BY o.act_id, o.source` },
+  /* NUM-5: the paid platforms' new customers are the new customers' orders each is credited with under
+     lastPlatformClick (old hub.js allChannelsMany, mergePaidNc). */
+  newOrdersByTouch: { scope: 'brands',
+    sql: `SELECT t.act_id, t.platform AS source, COUNT(DISTINCT t.order_id) n FROM tw_order_touch t
+          JOIN tw_orders o ON o.act_id = t.act_id AND o.order_id = t.order_id
+          WHERE {{brands:t.act_id}} AND t.act_id IN (:acts) AND t.model = 'lastPlatformClick' AND t.date BETWEEN :from AND :to
+          AND o.customer_id IS NOT NULL
+          AND NOT EXISTS (SELECT 1 FROM tw_orders p WHERE p.act_id = o.act_id AND p.customer_id = o.customer_id AND p.date < o.date)
+          GROUP BY t.act_id, t.platform` },
   /* The store source switch (profit storesource.js): any Shopify store totals or a store source setting for these
      brands? Then the all channels view goes to the old worker, which holds the switch. */
   shopAny: { scope: 'brands',
