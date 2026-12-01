@@ -51,6 +51,9 @@ const qs = (b, w) => `act=${enc(b.id)}&from=${w.from}&to=${w.to}`;
 export const WEB_FIELDS = ['web_sales', 'sales_web'];
 export const STORE_SCOPE = {
   web: { id: 'web', webOnly: true, formula: 'Online store sales, minus tax', label: 'Online store only' },
+  /* today's online store figure (and a day's hours) is the live figure scaled by Shopify's online store share so far
+     (the worker marks it web_est): said on the label, never shown as a measured number */
+  web_est: { id: 'web_est', webOnly: true, estimated: true, formula: 'Online store sales, minus tax (today estimated from the online store share so far)', label: 'Online store only, today estimated' },
   all: { id: 'all', webOnly: false, formula: 'Sales minus tax, every Shopify channel', label: 'All channels, online store split not read yet' },
 };
 /** The online store figure on one row (totals, a day or an hour), or null when the read has none. */
@@ -78,8 +81,10 @@ export function storeScope(d) {
     door for /api/client answers: metrics, goals, dayHours and the gallery read store sales through it. */
 export function storeRead(d) {
   if (!d || typeof d !== 'object' || d.scope) return d;
-  const scope = storeScope(d);
+  let scope = storeScope(d);
   if (!scope.webOnly) return { ...d, scope };
+  const est = [d.totals, ...(Array.isArray(d.rows) ? d.rows : []), ...(Array.isArray(d.hours) ? d.hours : [])].some(r => r && r.web_est);
+  if (est) scope = STORE_SCOPE.web_est;
   /* Every web_<key> the read sends takes the place of <key> (the whole store's stays as all_<key>): sales, orders,
      new customers, AOV, CAC, MER and the costs scaled to the online store (the worker's storesource.js withWeb,
      2026-12-01). web orders without a web AOV: AOV is web sales over web orders. */

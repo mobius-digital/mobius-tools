@@ -52,7 +52,17 @@ await ok('the worker\'s full web split (storesource.js withWeb): new customers, 
   assert.deepEqual([r.totals.sales, r.totals.orders, r.totals.new_orders, r.totals.aov, r.totals.cac, r.totals.mer, r.totals.gross_profit, r.totals.cogs], [60, 5, 4, 12, 10, 1.5, 30, 24]);
   assert.deepEqual([r.totals.all_new_orders, r.totals.all_cac, r.totals.all_mer], [8, 5, 2.5], 'the whole store stays readable as all_<key>');
   assert.equal(r.rows[0].new_orders, 4); assert.equal(r.rows[0].web_est, true, 'the estimate flag rides along');
-  assert.equal(r.scope.id, 'web');
+  assert.equal(r.scope.id, 'web_est', 'a read with an estimated row says so');
+  assert.equal(r.scope.label, 'Online store only, today estimated'); assert.equal(r.scope.webOnly, true);
+  const closed = M.storeRead({ totals: { sales: 10, web_sales: 7 }, rows: [{ date: 'a', sales: 10, web_sales: 7 }] });
+  assert.equal(closed.scope.id, 'web', 'closed days are measured, not estimated');
+});
+
+await ok('the sample world reads the online store path (sampleAnswer gives every store figure its online store figure)', async () => {
+  const { sampleAnswer } = await import('../data.js');
+  const d = M.storeRead(await sampleAnswer('/api/client?act=' + NL + '&from=2026-11-21&to=2026-11-27', 'profit', { now: NOW }));
+  assert.equal(d.scope.id, 'web'); assert.equal(d.scope.label, 'Online store only');
+  assert.equal(d.totals.sales, d.totals.all_sales, 'the sample brand sells online only: the numbers do not move');
 });
 
 await useFixtures();
