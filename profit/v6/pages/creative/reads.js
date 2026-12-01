@@ -1,0 +1,43 @@
+/* Creative > Production: the reads (GET only, through data.js read() and reads.js load()) and the page's one write
+   wrapper. None of these routes is in the engine, so every read goes to the account-health worker. The sample world
+   answers inside this folder (sample.js), so data.js is not edited.
+     boardFor(act, { client, fresh })   GET /api/production?act=   (a client login gets needs and coming)
+     cardFor(id)                        GET /api/production/card?id=   (always a new read)
+     photosFor()                        GET /api/production/photos  (team only; a failure is fine)
+     send(name, body)                   write.js write(name), but an answer of HTTP 200 with { error } throws the
+                                        server's words too (several of these routes refuse that way) */
+
+import { read, isSample, ApiError } from '../../data.js';
+import { load, enc } from '../../reads.js';
+import { write } from '../../write.js';
+import { sampleBoard, sampleCard } from './sample.js';
+
+const wait = ms => new Promise(r => setTimeout(r, ms));
+
+/** -> { data, asOf, state: 'ok'|'error', stateNote } */
+export async function boardFor(act, { client = false, fresh = false } = {}) {
+  if (isSample()) { await wait(60); return { data: sampleBoard(act, { client }), asOf: Date.now() - 4 * 60e3, state: 'ok', stateNote: null }; }
+  const r = await load('/api/production?act=' + enc(act), 'ah', { maxAge: 60e3, fresh });
+  if (!r.data) return { data: null, asOf: null, state: 'error', stateNote: r.error ? String(r.error.message || r.error) : 'Could not read Production' };
+  return { data: r.data, asOf: r.asOf, state: 'ok', stateNote: null };
+}
+/** One card's sheet. Throws ApiError when it cannot be read. */
+export async function cardFor(id) {
+  if (isSample()) { await wait(40); return sampleCard(id); }
+  return read('/api/production/card?id=' + enc(id), { worker: 'ah', fresh: true, maxAge: 0 });
+}
+/** The team's photos by name ({}), never a failure. */
+export async function photosFor() {
+  if (isSample()) return {};
+  try { const r = await read('/api/production/photos', { worker: 'ah', maxAge: 10 * 60e3 }); return (r && r.photos) || {}; }
+  catch { return {}; }
+}
+
+/** The one door for this page's writes. */
+export async function send(name, body) {
+  const j = await write(name, body);
+  if (j && j.error) throw new ApiError(String(j.error), 200, j);
+  return j || {};
+}
+/** The server's words for a refusal, plain. */
+export const why = e => String((e && e.message) || 'That did not save. Try again.').replace(/^HTTP 403$/, 'You can look here but not change things.');
