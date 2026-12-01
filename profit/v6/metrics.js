@@ -712,8 +712,10 @@ export function valueTilesFrom(answer, cacMetric, ctx = {}) {
   ltv.customers = p90 ? num(p90.customers) : null;
   ltv.low = ltv.customers != null && ltv.customers < LOW_N;
   const cost = cacMetric || mk('cac', b, ctx.win || hw, { value: null, state: 'pending', stateNote: 'Cost per new customer not read' });
-  const ratio = mk('customer_ltv_cost', b, hw, { label: 'LTV / cost', format: 'ratio', value: div(ltv.value, cost.value), source: src('app', '90-day LTV over cost per new customer'), asOf,
-    state: ltv.state !== 'ok' ? ltv.state : cost.state === 'error' ? 'error' : 'ok', stateNote: ltv.state !== 'ok' ? ltv.stateNote : cost.stateNote,
+  /* the ratio follows its two parts: a cost that is pending or failed makes the ratio pending or failed, never "ok" with no value */
+  const costBad = cost.value == null || ['error', 'pending', 'not_connected'].includes(cost.state);
+  const ratio = mk('customer_ltv_cost', b, hw, { label: 'LTV / cost', format: 'ratio', value: costBad ? null : div(ltv.value, cost.value), source: src('app', '90-day LTV over cost per new customer'), asOf,
+    state: ltv.state !== 'ok' ? ltv.state : costBad ? (cost.state === 'error' ? 'error' : 'pending') : 'ok', stateNote: ltv.state !== 'ok' ? ltv.stateNote : costBad ? 'Cost per new customer: ' + (cost.stateNote || 'not read yet') : null,
     definitionText: '90-day LTV over the cost per new customer of the last 90 days.', formula: '90-day LTV / Cost per new customer' });
   const repeat = mk('customer_repeat_rate', b, hw, j ? { label: 'Repeat rate', format: 'pct', value: num(j.repeat_rate_ever), source: CUST_SRC(), asOf,
     definitionText: 'Customers with two or more orders, over every customer counted.', formula: 'Customers with 2+ orders / customers' }
@@ -753,11 +755,15 @@ export function ltvCurveFrom(answer, cost, ctx = {}) {
     afterCostLabel: margin != null ? 'After product cost, from brand costs' : null, paybackDays, payback, firstAov: num(j.first_aov) };
 }
 
-/** The cohort table: the last 14 first-order months, newest first. A month under 90 days old is "too new": no 90-day LTV. */
+/** Days in the month 'YYYY-MM'. */
+const monthDays = ym => (/^\d{4}-\d{2}/.test(ym || '') ? new Date(Date.UTC(+ym.slice(0, 4), +ym.slice(5, 7), 0)).getUTCDate() : 31);
+/** The cohort table: the last 14 first-order months, newest first. A month is "too new" until EVERY customer in it is
+    90 days in: age_days (from the 1st) >= 90 + days in the month - 1. Before that the server's 90-day LTV covers the
+    early part of the month only, so it is not shown. */
 export function cohortRowsFrom(answer, ctx = {}) {
   const J = journeyOf(answer), j = J.journey;
   const rows = j ? (j.cohorts || []).slice(-14).map(c => {
-    const tooNew = !(num(c.age_days) >= 90);
+    const tooNew = !(num(c.age_days) >= 90 + monthDays(c.month) - 1);
     const ltv90 = tooNew ? null : num(c.ltv_90), cost = num(c.cac);
     return { month: c.month, customers: num(c.customers), repeatRate: num(c.repeat_rate), ltv90, ltvNow: num(c.ltv_now), cost, ltvCost: tooNew ? null : (okNum(c.ltv_cac_90) ? +c.ltv_cac_90 : div(ltv90, cost)), tooNew, uncertain: !!c.uncertain, low: !(num(c.customers) >= LOW_N) };
   }).reverse() : [];

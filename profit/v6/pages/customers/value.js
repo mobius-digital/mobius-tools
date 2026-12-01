@@ -3,7 +3,7 @@
    the Cost per new customer metric over the last 90 days (the same number as Home). The range at the top drives only
    "New vs returning customers"; every other block names its own window. Numbers come from metrics.js shapers. */
 
-import { h, block, kpiTile, lineArea, barsChart, stepChart, flowChart, dataTable, stackBar, cellBar, empty, errorState, gateChart, notConnected, numText } from '../../kit.js';
+import { h, block, kpiTile, lineArea, barsChart, stepChart, flowChart, dataTable, stackBar, cellBar, empty, errorState, gateChart, notConnected, numText, tooltip } from '../../kit.js';
 import * as M from '../../metrics.js';
 import { session } from '../../session.js';
 import { customersFor, costFor } from './reads.js';
@@ -13,6 +13,7 @@ import { monthName, ltvSentence, countedLines, NEEDS_HISTORY, hasHistory, phoneN
 import { customersStyles } from './style.js';
 
 const isClient = () => { const s = session(); return s.role === 'client' || !!s.asClient; };
+const COHORT_COST = 'That month’s ad spend over Triple Whale’s new customer orders that month (the tile above uses every platform’s spend over Shopify new customers, last 90 days)';
 const SRC_NAME = { meta: 'Meta', google: 'Google', tiktok: 'TikTok', other_ads: 'Other ads', email: 'Email and SMS', own: 'Organic and direct' };
 
 export default {
@@ -55,7 +56,8 @@ export default {
         cmp: t.ltv.customers != null ? numText(t.ltv.customers, 'count') + ' customers old enough' : '', foot: 'All order history' + (t.ltv.low ? ', thin sample' : '') }),
       kpiTile({ key: 'cac', label: 'Cost per new customer', source: t.cost.source, value: t.cost.value, format: 'money', cur, state: t.cost.state === 'error' ? 'error' : 'ok', errorText: t.cost.stateNote,
         cmp: 'Ad spend over new customers', foot: costWin }),
-      kpiTile({ key: 'customer_ltv_cost', label: 'LTV / cost', logo: 'app', value: t.ratio.value, format: 'ratio', cur, cmp: '90-day LTV over cost per new customer', foot: 'Above 1.00x: a customer pays back their cost in sales' }),
+      kpiTile({ key: 'customer_ltv_cost', label: 'LTV / cost', logo: 'app', value: t.ratio.value, format: 'ratio', cur, state: t.ratio.state === 'error' ? 'error' : 'ok', errorText: t.ratio.stateNote,
+        cmp: t.ratio.value == null && t.ratio.stateNote ? t.ratio.stateNote : '90-day LTV over cost per new customer', foot: 'Above 1.00x: a customer pays back their cost in sales' }),
       kpiTile({ key: 'customer_repeat_rate', label: 'Repeat rate', source: t.repeat.source, value: t.repeat.value, format: 'pct', cur, cmp: 'Customers with 2 or more orders', foot: 'All order history' })));
 
     /* 2. Customer LTV */
@@ -96,11 +98,11 @@ export default {
           { id: 'repeatRate', label: 'Repeat rate', format: 'pct', align: 'right', cell: r => cellBar({ value: r.repeatRate, max: maxRate, format: 'pct' }) },
           { id: 'ltv90', label: '90-day LTV', format: 'money', cell: r => (r.tooNew ? h('span', { class: 'cu-tag' }, 'Too new') : r.ltv90 == null ? '' : numText(r.ltv90, 'money', { cur })) },
           { id: 'ltvNow', label: 'LTV so far', format: 'money' },
-          { id: 'cost', label: 'Spend per Triple Whale new customer', format: 'money' },
-          { id: 'ltvCost', label: 'LTV / spend', format: 'ratio' },
+          { id: 'cost', label: 'Cost per new customer, that month', format: 'money', cell: r => { if (r.cost == null) return ''; const c = h('span', null, numText(r.cost, 'money', { cur })); tooltip(c, COHORT_COST); return c; } },
+          { id: 'ltvCost', label: 'LTV / cost', format: 'ratio', cell: r => { if (r.ltvCost == null) return ''; const c = h('span', null, numText(r.ltvCost, 'ratio')); tooltip(c, '90-day LTV over that month’s cost per new customer'); return c; } },
         ] }).el;
     });
-    if (coh) page.append(block({ title: 'Repeat rate by cohort', range: 'Last 14 first order months, newest first. Under 90 days old: too new for 90-day LTV', source: 'Triple Whale orders and spend', flush: true }, coh));
+    if (coh) page.append(block({ title: 'Repeat rate by cohort', range: 'Last 14 first order months, newest first. Too new: not every customer in the month is 90 days in. Cost per new customer here is that month’s ad spend over Triple Whale’s new customer orders that month', source: 'Triple Whale orders and spend', flush: true }, coh));
 
     /* 6. New vs returning (the range) */
     const nv = gateChart('customers-repeat-new-vs-returning-customers', () => (nvr.now ? h('div', { class: 'cu-split' },
@@ -123,7 +125,7 @@ export default {
     const src = d.answer.journey.sources || {};
     const ch = gateChart('customers-value-first-and-repeat-orders-by-channel', () => h('div', { class: 'cu-split' },
       ...[['First orders', src.first || []], ['Repeat orders', src.repeat || []]].map(([label, list]) => h('div', { class: 'cu-split-r' }, h('span', null, label),
-        stackBar({ parts: list.map(x => ({ id: ['meta', 'google', 'tiktok', 'email'].includes(x.source) ? x.source : null, label: SRC_NAME[x.source] || x.source, value: x.orders })), format: 'count', label })))), { data: 'sample' });
+        stackBar({ parts: list.map(x => ({ label: SRC_NAME[x.source] || x.source, value: x.orders })), format: 'count', label })))), { data: 'sample' });
     if (ch) page.append(block({ title: 'First and repeat orders by channel', range: 'Last click source, all order history', source: 'Triple Whale orders' }, ch));
     else missing.push('First and repeat orders by channel');
 

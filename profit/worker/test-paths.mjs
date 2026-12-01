@@ -1,7 +1,7 @@
 /* Offline checks for customer paths (src/paths.js, GET /api/hub/paths, v6 Customers > Channel overlap).
  *   node test-paths.mjs   (from profit/worker) */
 import assert from 'node:assert/strict';
-import { pathsFrom, topAds, channelOf, sourceOf } from './src/paths.js';
+import { pathsFrom, topAds, channelOf, sourceOf, trimRows, pathsWindow, pathsKey, PATHS_MAX_DAYS } from './src/paths.js';
 
 let n = 0; const ok = (name, fn) => { fn(); n++; console.log('PASS ', name); };
 
@@ -101,5 +101,32 @@ ok('platform and source names', () => {
   assert.equal(channelOf(null), 'Other ads');
   assert.equal(sourceOf('klaviyo'), 'Email and SMS');
   assert.equal(sourceOf(null), 'Organic and direct');
+});
+ok('clicks on the same day: a fixed order (channel, then ad id), whatever order the rows come in', () => {
+  const day = [T('s1', 'meta', '1202001', '2026-11-20', 60, 'meta'), T('s1', 'google', '9001', '2026-11-20', 60, 'meta')];
+  const a = pathsFrom(day), b = pathsFrom(day.slice().reverse());
+  assert.deepEqual(a.top_paths[0].path, ['Google', 'Meta']);
+  assert.deepEqual(b.top_paths, a.top_paths);
+  assert.deepEqual(b.flow, a.flow);
+  assert.deepEqual(b.roles, a.roles);
+});
+ok('trimRows: over the cap drops the split last order, keeps whole orders, says capped', () => {
+  const rows = [T('n1', 'meta', 'a', null, 1), T('n1', 'google', 'b', null, 1), T('n2', 'meta', 'a', null, 1), T('n3', 'meta', 'a', null, 1), T('n3', 'google', 'b', null, 1)];
+  const t = trimRows(rows, 3);                     // row index 3 is n3: n3 is split at the cap, so it goes
+  assert.equal(t.capped, true);
+  assert.deepEqual([...new Set(t.rows.map(r => r.order_id))], ['n1', 'n2']);
+  assert.equal(t.rows.length, 3);
+  const u = trimRows(rows, 5);
+  assert.equal(u.capped, false); assert.equal(u.rows.length, 5);
+});
+ok('pathsWindow: over 92 days keeps the last 92 and names the asked start; the memo key has no asked start', () => {
+  const add = (d, k) => { const x = new Date(d + 'T00:00:00Z'); x.setUTCDate(x.getUTCDate() + k); return x.toISOString().slice(0, 10); };
+  const long = pathsWindow({ from: '2026-07-31', to: '2026-11-27', span: 120 }, add);
+  assert.deepEqual(long, { from: '2026-08-28', to: '2026-11-27', cut: { asked_from: '2026-07-31', days: PATHS_MAX_DAYS } });
+  const longer = pathsWindow({ from: '2026-05-01', to: '2026-11-27', span: 211 }, add);
+  assert.equal(pathsKey('b', long.from, long.to), pathsKey('b', longer.from, longer.to));
+  assert.notEqual(long.cut.asked_from, longer.cut.asked_from);
+  assert.deepEqual(pathsWindow({ from: '2026-11-21', to: '2026-11-27', span: 7 }, add), { from: '2026-11-21', to: '2026-11-27', cut: null });
+  assert.notEqual(pathsKey('a', '2026-11-21', '2026-11-27'), pathsKey('b', '2026-11-21', '2026-11-27'));
 });
 console.log(`\n${n} passed`);

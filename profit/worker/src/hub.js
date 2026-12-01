@@ -31,7 +31,7 @@ import { metaOf } from './brandids.js';
 import { rulesFor, goalOf, LEAD_CPL } from './brand.js';
 import { storeSwitchMany, markSource, sourceOf, storeTag, SHOP_METRICS } from './storesource.js';
 import { memo } from './memo.js';
-import { pathsFrom, topAds, PATHS_CAP_ROWS, PATHS_MAX_DAYS } from './paths.js';
+import { pathsFrom, topAds, trimRows, pathsWindow, pathsKey, PATHS_CAP_ROWS } from './paths.js';
 /* Speed (2026-10-26): the buyer's list is built once for a page that asks for /api/hub/kept and /api/hub/today at the
    same moment (in-flight calls share, then 20 seconds), and the Agency view's command answer is kept 3 minutes. Keys
    are the exact brand list asked for, and a write clears both (memo.js). The answers are unchanged. */
@@ -101,9 +101,10 @@ export async function handleHub(ctx) {
     if (path === '/api/hub/paths') {
       if (act === 'all' || accts.length !== 1) return json({ error: 'act is required' }, 400);
       const a = accts[0]; const w = win(a);
-      let from = w.from, cut = null;
-      if (w.span > PATHS_MAX_DAYS) { from = ctx.addDays(w.to, -(PATHS_MAX_DAYS - 1)); cut = { asked_from: w.from, days: PATHS_MAX_DAYS }; }
-      return json(await memo(`paths|${a.act_id}|${from}|${w.to}`, 600e3, () => pathsFor(env, a, from, w.to, cut)));
+      /* the cut rides outside the memo: two asks with different starts share the answer, each gets its own asked_from */
+      const pw = pathsWindow(w, ctx.addDays);
+      const ans = await memo(pathsKey(a.act_id, pw.from, pw.to), 600e3, () => pathsFor(env, a, pw.from, pw.to));
+      return json({ ...ans, cut: pw.cut });
     }
     if (path === '/api/hub/customer') return json(await customerFor(env, accts[0], url.searchParams.get('customer') || ''));
     if (path === '/api/hub/find') {
@@ -1348,23 +1349,24 @@ async function ordersFor(env, a, w, model, url) {
     total: list.reduce((s, o) => s + o.total, 0), new_customers: list.filter(o => o.new).length };
 }
 /* Customer paths: one read of the touches (linearAll = every paid click on the journey) joined to the orders, the
-   store's order count, and the names of the top ads. Rows are cut at PATHS_CAP_ROWS (the last order whole) and say so. */
-async function pathsFor(env, a, from, to, cut) {
+   store's order count, and the names of the top ads. Newest orders first, so a read over PATHS_CAP_ROWS keeps the newest
+   orders (the last, maybe split, order dropped) and says capped. Within an order: click day, then platform, then ad.
+   Ad names: Meta's `ads` table only; Locus keeps no Google or TikTok ad names, so those read "Google ad 1234". */
+async function pathsFor(env, a, from, to) {
   const [touch, store] = await Promise.all([
     env.DB.prepare(`SELECT t.order_id, t.platform, t.ad_id, t.click_date, t.date, o.total, o.source
       FROM tw_order_touch t JOIN tw_orders o ON o.act_id = t.act_id AND o.order_id = t.order_id
-      WHERE t.act_id = ?1 AND t.model = 'linearAll' AND t.date BETWEEN ?2 AND ?3 ORDER BY t.order_id LIMIT ${PATHS_CAP_ROWS + 1}`).bind(a.act_id, from, to).all().then(r => r.results || []),
+      WHERE t.act_id = ?1 AND t.model = 'linearAll' AND t.date BETWEEN ?2 AND ?3 ORDER BY t.date DESC, t.order_id, t.click_date, t.platform, t.ad_id LIMIT ${PATHS_CAP_ROWS + 1}`).bind(a.act_id, from, to).all().then(r => r.results || []),
     env.DB.prepare(`SELECT COUNT(*) n FROM tw_orders WHERE act_id = ?1 AND date BETWEEN ?2 AND ?3`).bind(a.act_id, from, to).first().catch(() => null),
   ]);
-  let rows = touch, capped = false;
-  if (rows.length > PATHS_CAP_ROWS) { const lastId = rows[PATHS_CAP_ROWS].order_id; rows = rows.slice(0, PATHS_CAP_ROWS).filter(r => r.order_id !== lastId); capped = true; }
+  const { rows, capped } = trimRows(touch);
   const top = topAds(rows);
   const adNames = {};
   if (top.length) {
     const { results } = await env.DB.prepare(`SELECT ad_id, name FROM ads WHERE ad_id IN (${top.map((_, i) => `?${i + 1}`).join(',')})`).bind(...top).all().catch(() => ({ results: [] }));
     for (const r of results || []) if (r.name) adNames[r.ad_id] = r.name;
   }
-  return pathsFrom(rows, { act_id: a.act_id, from, to, cut, capped, topAds: top, adNames, storeOrders: store ? store.n : null });
+  return pathsFrom(rows, { act_id: a.act_id, from, to, capped, topAds: top, adNames, storeOrders: store ? store.n : null });
 }
 async function customerFor(env, a, customer) {
   if (!customer) return { error: 'customer required' };

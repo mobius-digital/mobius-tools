@@ -24,7 +24,7 @@ export function sampleCustomers(act = NL, from = '2026-11-21', to = '2026-11-27'
   const cohorts = MONTHS.map((month, i) => {
     const customers = [610, 720, 540, 480, 455, 530, 590, 640, 600, 575, 690, 820, 1140, 980][i];
     const age = ageOf(month), cac = [36.4, 41.2, 38.9, 35.1, 34.6, 37.8, 39.5, 40.2, 38.1, 37.4, 39.9, 42.6, 44.1, 39.8][i];
-    const ltv90 = age >= 90 ? [74, 79, 71, 70, 69, 73, 75, 76, 72, 71, 74, 76, null, null][i] : null;
+    const ltv90 = age >= 90 ? [74, 79, 71, 70, 69, 73, 75, 76, 72, 71, 74, 66, null, null][i] : null;
     const ltv365 = age >= 365 ? [104, 109][i] : null;
     const repeat = [0.34, 0.33, 0.3, 0.29, 0.28, 0.27, 0.25, 0.23, 0.2, 0.17, 0.14, 0.11, 0.06, 0.02][i];
     const ltvNow = [118, 120, 106, 101, 97, 95, 92, 88, 83, 78, 74, 70, 63, 59][i];

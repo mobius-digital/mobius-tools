@@ -5,7 +5,10 @@
  *  - Only PAID AD CLICKS are touches. Email, SMS and organic never appear in tw_order_touch; they show up only as the
  *    order's own last click source (tw_orders.source, column 3 of the flow), so the screens say "last click only".
  *  - An order's touches are put in click order (click_date, else the order date), and repeats in a row collapse:
- *    Meta, Meta, Google, Meta is the path Meta > Google > Meta.
+ *    Meta, Meta, Google, Meta is the path Meta > Google > Meta. click_date is a DAY (the sync keeps no time), so clicks
+ *    on the same day have no true order: they are put in a fixed order (channel name, then ad id) so the same rows
+ *    always give the same answer, and the page says "Clicks on the same day are in no set order". The full click time
+ *    is a later sync change.
  *  - The answer never carries a customer id or an order id: only counts, dollars, channels and ad ids and names.
  *
  * pathsFrom is pure (tested in test-paths.mjs); hub.js does the reads. */
@@ -34,21 +37,38 @@ export function sourceOf(source) {
   return 'Organic and direct';
 }
 
+/** The paths window: at most PATHS_MAX_DAYS, the last days kept. w: { from, to, span }. -> { from, to, cut } */
+export function pathsWindow(w, addDays) {
+  if (!(w.span > PATHS_MAX_DAYS)) return { from: w.from, to: w.to, cut: null };
+  return { from: addDays(w.to, -(PATHS_MAX_DAYS - 1)), to: w.to, cut: { asked_from: w.from, days: PATHS_MAX_DAYS } };
+}
+/** The memo key: the brand and the window read (who may read it is checked before, in hub.js). */
+export const pathsKey = (act, from, to) => `paths|${act}|${from}|${to}`;
+/** Rows read newest order first with LIMIT cap + 1. Over the cap: keep the first cap rows and drop the last order,
+    which may be split, so every kept order is whole. -> { rows, capped } */
+export function trimRows(rows, cap = PATHS_CAP_ROWS) {
+  if (!rows || rows.length <= cap) return { rows: rows || [], capped: false };
+  const lastId = rows[cap].order_id;
+  return { rows: rows.slice(0, cap).filter(r => r.order_id !== lastId), capped: true };
+}
+
 const num = v => (v == null || !isFinite(+v) ? 0 : +v);
 
 /** The touches grouped by order, each in click order. Rows: { order_id, platform, ad_id, click_date, date, total, source }. */
 function ordersOf(rows) {
   const by = new Map();
-  rows.forEach((r, i) => {
+  rows.forEach(r => {
     if (!r || r.order_id == null) return;
     const k = String(r.order_id);
     let o = by.get(k);
     if (!o) { o = { total: num(r.total), source: sourceOf(r.source), touches: [] }; by.set(k, o); }
     const ch = channelOf(r.platform);
-    o.touches.push({ at: String(r.click_date || r.date || ''), i, channel: ch, ad: r.ad_id != null ? String(r.ad_id) : null, platform: ch });
+    o.touches.push({ at: String(r.click_date || r.date || ''), channel: ch, ad: r.ad_id != null ? String(r.ad_id) : '', platform: ch });
   });
+  /* same day: no true order, so a fixed one (channel name, then ad id), never the row order the database hands back */
+  const cmp = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
   for (const o of by.values()) {
-    o.touches.sort((a, b) => (a.at < b.at ? -1 : a.at > b.at ? 1 : a.i - b.i));
+    o.touches.sort((a, b) => cmp(a.at, b.at) || cmp(a.channel, b.channel) || cmp(a.ad, b.ad));
     o.path = [];
     for (const t of o.touches) if (o.path[o.path.length - 1] !== t.channel) o.path.push(t.channel);
     o.set = [...new Set(o.path)];

@@ -92,14 +92,24 @@ await ok('gapBinsFrom: bins add to the repeat customers, the median sits in its 
   const p = M.gapBinsFrom({ ...C, journey: rest }, ctx);
   assert.equal(p.state, 'pending'); assert.deepEqual(p.bins, []);
 });
-await ok('cohortRowsFrom: 14 months newest first; too new months carry no 90-day LTV', () => {
+await ok('cohortRowsFrom: 14 months newest first; a month is too new until every customer in it is 90 days in', () => {
   const r = M.cohortRowsFrom(C, ctx);
   assert.equal(r.rows.length, 14);
   assert.equal(r.rows[0].month, '2026-11');
   const young = r.rows.filter(x => x.tooNew);
-  assert.deepEqual(young.map(x => x.month), ['2026-11', '2026-10']);
+  assert.deepEqual(young.map(x => x.month), ['2026-11', '2026-10', '2026-09']);   // sample history ends Nov 30: Sep is 90 days from the 1st only
   for (const y of young) { assert.equal(y.ltv90, null); assert.equal(y.ltvCost, null); }
   assert.ok(r.rows.filter(x => !x.tooNew).every(x => x.ltv90 != null));
+  /* Dec 1: the September row is 91 days from Sep 1 but Sep 30 buyers are only 62 days in -> too new until 119 */
+  const one = (month, age) => M.cohortRowsFrom({ journey: { have: true, history: {}, cohorts: [{ month, customers: 820, cac: 40, ltv_90: 70, ltv_cac_90: 1.75, age_days: age }] } }, ctx).rows[0];
+  assert.equal(one('2026-09', 91).tooNew, true);
+  assert.equal(one('2026-09', 91).ltv90, null);
+  assert.equal(one('2026-09', 118).tooNew, true);
+  assert.equal(one('2026-09', 119).tooNew, false);
+  assert.equal(one('2026-08', 120).tooNew, false);   // 31 days: 90 + 30
+  assert.equal(one('2026-08', 119).tooNew, true);
+  assert.equal(one('2026-02', 117).tooNew, false);   // 28 days: 90 + 27
+  for (const c of C.journey.cohorts) if (c.ltv_90 != null) assert.ok(c.ltv_90 <= c.ltv_now, c.month + ': 90-day LTV over LTV so far');
 });
 await ok('firstProductFlowFrom: links out of a product never exceed its customers', () => {
   const f = M.firstProductFlowFrom(C, ctx, { withNone: true });
@@ -127,6 +137,11 @@ await ok('valueTilesFrom: LTV / cost is the 90-day LTV over the cost metric', as
   assert.equal(t.ltv.value, 74);
   near(t.ratio.value, 74 / cost.value);
   near(t.repeat.value, 0.287);
+  /* a cost that is not read leaves the ratio pending with a note, never "ok" with no value */
+  const pend = M.valueTilesFrom(C, { value: null, state: 'pending', stateNote: 'Not synced' }, ctx);
+  assert.equal(pend.ratio.value, null); assert.equal(pend.ratio.state, 'pending'); assert.match(pend.ratio.stateNote, /Not synced/);
+  const bad = M.valueTilesFrom(C, { value: null, state: 'error', stateNote: 'x' }, ctx);
+  assert.equal(bad.ratio.state, 'error');
   /* the cost on the LTV line is the tile's cost */
   assert.equal(M.ltvCurveFrom(C, t.cost, ctx).cost, cost.value);
 });
