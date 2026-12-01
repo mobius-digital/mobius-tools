@@ -90,6 +90,7 @@ export const BUILT = new Set([
   'approvals/index',
   'clients/index',
   'team/index',
+  'money/index',
   'changes/index',
   'meetings/team',
   'meetings/client',
