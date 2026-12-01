@@ -40,6 +40,7 @@ export const QUIET_JOBS = [
   { id: 'todayPost', name: "Today's calls post", was: "Today's calls in each brand channel", instead: 'Meta > Suggestions' },
   { id: 'movedPost', name: 'What moved yesterday', was: 'A post on a bad day', instead: 'Nothing needed' },
   { id: 'morningLineDm', name: 'Morning line DM', was: 'The morning line as a Slack DM', instead: 'My day' },
+  { id: 'coleMorningDm', name: "Owner's morning DM", was: 'Yesterday vs plan for every brand, a 7am DM to the owner', instead: 'Home' },
   { id: 'askSchedules', name: 'Scheduled Strategist questions', was: 'Scheduled questions answered in Slack', instead: 'Nothing needed' },
   { id: 'mondayReview', name: 'Monday account review', was: 'A Monday review with Apply cards per brand', instead: 'Meta > Suggestions and the media buying call' },
   { id: 'mondayTestPost', name: 'Monday test post', was: 'The scheduled Monday test post per brand', instead: 'Nothing needed' },

@@ -316,5 +316,6 @@ export async function storeDaily(env, acct, from, to, opts = {}) {
     days.push({ date: day, sales: total - tax, total_sales: total, tax, shipping: piv.totalShippingPrice?.[day] ?? null,
       refunds: piv.totalRefunds?.[day] ?? null, orders: piv.totalOrders?.[day] ?? null, new_orders: piv.newCustomersOrders?.[day] ?? null });
   }
-  return { ...storeTag(d), mode: d.mode, days };
+  /* scope: 'web' when opts.web was asked and the online store split covered it (webStep), else 'all'. */
+  return { ...storeTag(d), mode: d.mode, scope: d.scope || 'all', days };
 }

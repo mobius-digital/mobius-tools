@@ -5,7 +5,7 @@ import { handleCommand } from './command.js';
 import { remoteRefresh as shopRemote } from './shopifywrite.js';
 import { shopToken } from '../../../profit/worker/src/shoptoken.js';
 import { shopDailyTick } from '../../../profit/worker/src/shopsync.js';
-import { storeSwitch, storeTag, STORE_SCOPE_LABEL } from '../../../profit/worker/src/storesource.js';
+import { storeSwitch, storeTag, STORE_SCOPE_LABEL, storeDaily } from '../../../profit/worker/src/storesource.js';
 /* Reports: brand setting reportScope:<brand> = 'all' keeps every channel in the store numbers (default: online store). */
 const reportScopeKey = act => `reportScope:${act}`;
 const NO_COMPARE_NOTE = 'No compare: the earlier period was counted on every channel.';
@@ -55,6 +55,7 @@ import { connectGet, connectPost, connectOverview, pendingTick as connectPending
 import { morningCardTick, previewCard, teamPost, tagOf, cardActionDone, cardCallMade, cardProdDone, cardBriefState, cardReaction, cardOn, morningHour, DEFAULT_MORNING_HOUR } from './morningcard.js';
 import { handlePrefs, morningPeople } from './prefs.js';
 import { morningTick, handleMorning } from './morning.js';
+import { coleMorningTick, handleColeMorning } from './colemorning.js';
 import { standingTick, handleStanding, handleClientUpdateButton } from './standing.js';
 import { todayTick } from './todaypost.js';
 import { laneBlocks, laneLines, lanePost, laneWho, laneOwner, fyi, roundupTick } from './lane.js';
@@ -7844,6 +7845,8 @@ function smokeDeps() {
 }
 /* What the What-moved post (moved.js) and the scheduled questions (askschedule.js) need from here. */
 /* morning.js: the numbers as the owner over the PROFIT binding, filtered per person with brandsFor. */
+/* colemorning.js: Cole's 7am DM, yesterday vs plan for every brand (2026-12-01). briefData = the month pace, storeDaily = the online store split. */
+function coleMorningDeps() { return { getSetting, putSetting, slackApi, centralDate, centralHour, addDays, listAccounts, briefData, storeDaily, ownerEmail: OWNER_EMAIL, canAfford: n => subCanAfford(n) }; }
 function morningDeps() { return { ...hubDeps(), mintSession, brandsFor, openIdsFor, morningPeople, emailAllowed, isClientEmail }; }
 /* meetings.js: Fireflies in, Asana / the weekly report / Requests / Slack out. */
 /* checkin.js: the daily check-in and the review posts. prod = what prodwork's decide needs (the Production route's deps). */
@@ -8554,6 +8557,8 @@ const AH_APP = {
         ran.moved = await movedTick(env, hubDeps()).catch(e => ({ error: e.message }));
         /* The morning line as a Slack DM to each person who switched it on (morning.js, 2026-10-11). */
         ran.morning = await morningTick(env, morningDeps()).catch(e => ({ error: e.message }));
+        /* Cole's morning DM: yesterday vs plan, every brand, 7am Central (colemorning.js, quiet job coleMorningDm). */
+        ran.coleMorning = await coleMorningTick(env, coleMorningDeps()).catch(e => ({ error: e.message }));
         /* Fireflies transcripts the webhook did not bring: read, extract, tell the Strategist channel (meetings.js). */
         ran.meetings = await meetingsTick(env, meetingDeps()).catch(e => ({ error: e.message }));
         /* Today's calls (Scale / Cut / Trim / Refresh) to each brand's internal channel, once a day from 8am (todaypost.js, 2026-10-13). */
@@ -10289,6 +10294,9 @@ Fields: ${fields}. Rules: when the person gives a range or says "compare", make 
     const ownerEmail = String(env.OWNER_EMAIL || 'cole@go-mobius-digital.com').toLowerCase();
     const adminKey = !!env.ADMIN_TOKEN && request.headers.get('Authorization') === 'Bearer ' + env.ADMIN_TOKEN;
     const isOwner = adminKey || (!!who && String(who).toLowerCase() === ownerEmail);
+
+    /* Cole's morning DM: the preview and Send now (owner only; colemorning.js). */
+    if (path === '/api/cole-morning' || path === '/api/cole-morning/send') return handleColeMorning(request, env, path, isOwner, coleMorningDeps(), json);
 
     /* ---- Team: who can sign in, and at what level ----
        `allowedEmails` (who may sign in from outside the Mobius domain) and
