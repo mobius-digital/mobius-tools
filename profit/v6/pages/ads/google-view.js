@@ -9,7 +9,7 @@ import { wholeColumn, columnText } from '../../kit/number.js';
 import { windowFor, addDays, compareWindow } from '../../window.js';
 import { block, notConnected, shareButton, skeleton, errorState, empty, dataTable } from '../../kit.js';
 import { platformSpend, creditedSales, roas, cpa, adsTable } from '../../metrics.js';
-import { modelLabel, modelOf, withModel } from '../../sources.js';
+import { modelLabel, modelOf, withModel, pixelModel } from '../../sources.js';
 import { fmtValue, relativeTime, NONE } from '../../fmt.js';
 import { dailyChart, fitChart } from './chart.js';
 import { googleCampaigns, googleTerms, googleAds, googleChanges } from './reads.js';
@@ -82,7 +82,7 @@ export function renderGoogle(el, ctx, d) {
   const gw = () => (wide ? 1000 : Math.max(300, innerWidth - 40));
   const goalLabel = goal != null ? 'Goal ' + numText(goal, 'ratio') : null;
   const chartBox = h('div', { class: 'ads-chart' }), chartActs = h('span', { class: 'ads-gt' });
-  const chartSource = dayHrs ? 'Store, Google Ads' : modelOf(ctx.attribution).tw ? 'Google Ads, pixel' : 'Google Ads';
+  const chartSource = dayHrs ? 'Store, Google Ads' : pixelModel(modelOf(ctx.attribution)) ? 'Google Ads, pixel' : 'Google Ads';
   let metaEl = null, chartRange = win.dates + ', ' + mName;
   const setRange = txt => { chartRange = txt; if (metaEl) metaEl.textContent = txt; };
   /* the title follows the grain (one chart, never a by-day and a by-week copy) */

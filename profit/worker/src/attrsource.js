@@ -37,6 +37,11 @@ export function splitModel(m) {
   return x ? { model: x[1], win: x[2] || '' } : { model: String(m || ''), win: '' };
 }
 
+/** The brand setting is read only for a request that names one brand in `act` (review 7). No act, or act=all, is
+ *  an all-brands read and stays on Triple Whale, even for a caller who sees one brand. The old hub and the engine
+ *  both key on this. */
+export const oneBrandAsked = act => typeof act === 'string' && act !== '' && act !== 'all';
+
 /** The model a screen reads: 'tw' -> the model unchanged; 'locus' -> its lc: name ('platform' stays 'platform'). */
 export function modelFor(mode, model = 'lastPlatformClick', win = '') {
   if (attrMode(mode) !== 'locus' || !TW_MODELS.includes(model)) return model;
@@ -87,11 +92,11 @@ export async function defaultModel(env, act) {
   return modelFor(await attrModeOf(env, act), 'lastPlatformClick');
 }
 
-/** GET /api/attr-source: the setting, the first day with Locus rows and 14 days of join coverage. */
+/** GET /api/attr-source: the setting, the first joined order day (lc_order, indexed) and 14 days of join coverage. */
 export async function attrSourceRead(env, acct, today) {
   const act = acct.act_id;
   const mode = await attrModeOf(env, act);
-  const first = await env.DB.prepare(`SELECT MIN(date) d FROM tw_ad_attr WHERE act_id = ?1 AND model LIKE 'lc:%'`).bind(act).first().catch(() => null);
+  const first = await env.DB.prepare(`SELECT MIN(day) d FROM lc_order WHERE act_id = ?1`).bind(act).first().catch(() => null);
   const from = addDay(today, -14), to = addDay(today, -1);
   const cov = await env.DB.prepare(`SELECT COUNT(*) orders, SUM(CASE WHEN touches > 0 THEN 1 ELSE 0 END) touched,
       SUM(CASE WHEN paid_touches > 0 THEN 1 ELSE 0 END) paid FROM lc_order WHERE act_id = ?1 AND day BETWEEN ?2 AND ?3`)
@@ -103,15 +108,37 @@ export async function attrSourceRead(env, acct, today) {
 }
 
 /** PUT /api/attr-source. -> [status, body]. The caller checked the brand; `owner` says whether the caller is the owner. */
-export async function attrSourceWrite(env, acct, body, { owner = false } = {}) {
+/** PUT /api/attr-source. -> [status, body]. The caller checked the brand; `owner` says whether the caller is the owner,
+ *  `who` names them for the Change Log line (review 12: a switch moves every ROAS on the brand, a forced one past
+ *  the checks most of all). */
+export async function attrSourceWrite(env, acct, body, { owner = false, who = 'The owner' } = {}) {
   if (!owner) return [403, { error: 'owner only' }];
   if (!ATTR_MODES.includes(body?.mode)) return [400, { error: `mode must be one of ${ATTR_MODES.join(', ')}` }];
   if (body.mode === 'locus' && body.force !== true && !gatePasses(await getSetting(env, gateSettingKey(acct.act_id)))) {
     return [409, { error: 'Locus tracking has not passed its checks for this brand yet. Send force: true to switch anyway.', gate: false }];
   }
+  const before = await attrModeOf(env, acct.act_id);
   await env.DB.prepare(`INSERT INTO settings (key, value) VALUES (?1, ?2) ON CONFLICT(key) DO UPDATE SET value = excluded.value`)
     .bind(attrSettingKey(acct.act_id), body.mode).run();
-  return [200, { ok: true, act: acct.act_id, mode: body.mode, forced: body.mode === 'locus' && body.force === true }];
+  const forced = body.mode === 'locus' && body.force === true;
+  await logSwitch(env, acct, { who, before, after: body.mode, forced });
+  return [200, { ok: true, act: acct.act_id, mode: body.mode, forced }];
+}
+
+const MODE_WORDS = { tw: 'Triple Whale', locus: 'Locus tracking' };
+/** One Change Log line (activities, the same row shape as a brand setting change in brandguard.js clientAudit).
+ *  Never fails the save. */
+async function logSwitch(env, acct, { who, before, after, forced }) {
+  try {
+    const meta = await env.DB.prepare(`SELECT external_id FROM connections WHERE brand_id = ?1 AND kind = 'meta' ORDER BY is_primary DESC LIMIT 1`)
+      .bind(acct.act_id).first().catch(() => null);
+    const summary = `${who} switched the attribution source from ${MODE_WORDS[before]} to ${MODE_WORDS[after]}${forced ? ' (forced, before the tracking checks passed)' : ''}`;
+    await env.DB.prepare(`INSERT INTO activities (id, act_id, event_time, event_type, category, summary, note, confirmed, manual, actor, object_type, object_id, extra_json)
+      VALUES (?1, ?2, ?3, 'attr_source', 'goal', ?4, ?5, 1, 1, ?6, 'BRAND', ?7, ?8)`)
+      .bind(`manual:${crypto.randomUUID()}`, meta?.external_id || acct.act_id, new Date().toISOString(), summary.slice(0, 300),
+        'Sales, ROAS and CPA on every page read the new source when no model is named. Spend does not change.', who, acct.act_id,
+        JSON.stringify({ setting: attrSettingKey(acct.act_id), before, after, forced })).run();
+  } catch (e) { console.log('attr-source change log: ' + (e?.message || e)); }
 }
 
 function addDay(d, n) { const x = new Date(`${d}T00:00:00Z`); x.setUTCDate(x.getUTCDate() + n); return x.toISOString().slice(0, 10); }

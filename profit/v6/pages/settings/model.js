@@ -274,6 +274,10 @@ export function attrView(a) {
     share: c.share == null ? null : c.share, orders: c.orders || 0, gate: !!(a && a.gate) };
 }
 
+/** The team only (review 8): a client and See as client never get the block. Its read is team only, and it names
+    Triple Whale, which stays off client screens. */
+export const attrVisible = P => !!(P && P.save);
+
 /* ---------- who may save what ---------- */
 /** session -> { save, owner }. A client and See as client save nothing; only the owner gets the store source and hands off. */
 export function perms(s) {

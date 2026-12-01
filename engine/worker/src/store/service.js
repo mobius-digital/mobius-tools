@@ -10,7 +10,7 @@ import { customerEconomics } from './economics.js';
 import { customerJourney } from './journey.js';
 import { storeMany, emailMany } from './sales.js';
 import { stockAds } from './stock.js';
-import { ALL_MODELS, attrLabel, attrMode, modelFor } from '../platform/attrsource.js';
+import { ALL_MODELS, attrLabel, attrMode, modelFor, oneBrandAsked } from '../platform/attrsource.js';
 
 /* Triple Whale's models, the platform model and the 15 Locus models (own tracking PR 4). */
 const MODELS = Object.fromEntries(ALL_MODELS.map(m => [m, attrLabel(m)]));
@@ -29,7 +29,7 @@ const orForward = run => async (ctx, input) => {
 /* The keys every hub answer starts with. With no model named, one brand whose attribution source is 'locus' reads lc:. */
 async function hubBase(ctx, query) {
   const named = Object.hasOwn(MODELS, query.model || '');
-  const mode = !named && ctx.scope.brand ? attrMode((await ctx.db.one('store.attrSource', {}))?.value) : 'tw';
+  const mode = !named && oneBrandAsked(query.act) && ctx.scope.brand ? attrMode((await ctx.db.one('store.attrSource', {}))?.value) : 'tw';
   const model = named ? query.model : modelFor(mode, 'lastPlatformClick');
   const cmp = COMPARE.includes(query.cmp) ? query.cmp : 'prev';
   return { model, model_label: MODELS[model], cmp };

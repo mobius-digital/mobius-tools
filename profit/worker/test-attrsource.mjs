@@ -16,6 +16,10 @@ const ACT = 'brand_a', TODAY = '2026-11-20';
 function setup(settings = {}) {
   const { db, DB } = makeDb();
   db.exec(`CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT)`);
+  db.exec(`CREATE TABLE connections (id TEXT, brand_id TEXT, kind TEXT, external_id TEXT, is_primary INTEGER)`);
+  db.exec(`CREATE TABLE activities (id TEXT PRIMARY KEY, act_id TEXT, event_time TEXT, event_type TEXT, category TEXT, summary TEXT, note TEXT,
+    confirmed INTEGER, manual INTEGER, actor TEXT, object_type TEXT, object_id TEXT, extra_json TEXT)`);
+  db.prepare(`INSERT INTO connections VALUES ('c1', ?, 'meta', '999', 1)`).run(ACT);
   db.exec(`CREATE TABLE tw_ad_attr (act_id TEXT NOT NULL, ad_id TEXT NOT NULL, date TEXT NOT NULL, model TEXT NOT NULL, platform TEXT,
     revenue REAL NOT NULL DEFAULT 0, orders REAL NOT NULL DEFAULT 0, PRIMARY KEY (act_id, ad_id, date, model))`);
   db.exec(`CREATE TABLE tw_order_touch (act_id TEXT NOT NULL, order_id TEXT NOT NULL, date TEXT NOT NULL, model TEXT NOT NULL,
@@ -38,8 +42,8 @@ function setup(settings = {}) {
   return { db, env: { DB } };
 }
 
-async function hub(env, query) {
-  const url = new URL(`https://x.test/api/hub/orders?act=${ACT}&from=2026-11-01&to=2026-11-19&${query}`);
+async function hub(env, query, act = ACT) {
+  const url = new URL(`https://x.test/api/hub/orders?${act ? `act=${act}&` : ''}from=2026-11-01&to=2026-11-19&${query}`);
   const accts = [{ act_id: ACT, name: 'Alpha', tz: 'America/Chicago', currency: 'USD' }];
   const res = await handleHub({ path: url.pathname, url, env, json: (d, s = 200) => ({ status: s, body: d }), accountsFor: async () => accts,
     windowFor: () => ({ from: '2026-11-01', to: '2026-11-19' }), addDays: (d, k) => new Date(Date.parse(d) + k * 864e5).toISOString().slice(0, 10),
@@ -76,7 +80,7 @@ await ok('the engine copy (engine/worker/src/platform/attrsource.js) gives the s
 await ok('GET: the mode, the first day with Locus rows, 14 days of the join, the gate', async () => {
   const { env } = setup({ 'attrSource:brand_a': 'locus' });
   const r = await P.attrSourceRead(env, { act_id: ACT }, TODAY);
-  assert.deepEqual(r, { act: ACT, mode: 'locus', modes: ['tw', 'locus'], lc_from: '2026-11-12', gate: false,
+  assert.deepEqual(r, { act: ACT, mode: 'locus', modes: ['tw', 'locus'], lc_from: '2026-11-15', gate: false,
     coverage_14d: { from: '2026-11-06', to: '2026-11-19', orders: 2, touched: 1, paid: 1, share: 0.5 } });
   const bare = await P.attrSourceRead({ DB: makeDb().DB }, { act_id: ACT }, TODAY);   // no tables: tw, nothing
   assert.equal(bare.mode, 'tw'); assert.equal(bare.lc_from, null); assert.equal(bare.coverage_14d.share, null);
@@ -91,6 +95,16 @@ await ok('PUT: owner only; locus refused without a passing gate unless forced; t
   assert.equal(s1, 409); assert.equal(b1.gate, false); assert.equal(val(), undefined);
   const [s2, b2] = await P.attrSourceWrite(env, { act_id: ACT }, { mode: 'locus', force: true }, { owner: true });
   assert.equal(s2, 200); assert.equal(b2.forced, true); assert.equal(val(), 'locus');
+  /* review 12: a Change Log line with who and forced; the refused tries wrote none */
+  const logs = () => db.prepare(`SELECT * FROM activities ORDER BY rowid`).all();
+  assert.equal(logs().length, 1);
+  const [l] = logs();
+  assert.equal(l.act_id, '999'); assert.equal(l.event_type, 'attr_source'); assert.equal(l.actor, 'The owner'); assert.equal(l.object_id, ACT);
+  assert.match(l.summary, /from Triple Whale to Locus tracking \(forced/);
+  assert.deepEqual(JSON.parse(l.extra_json), { setting: 'attrSource:brand_a', before: 'tw', after: 'locus', forced: true });
+  await P.attrSourceWrite(env, { act_id: ACT }, { mode: 'tw' }, { owner: true, who: 'cole@example.test' });
+  assert.equal(logs()[1].actor, 'cole@example.test'); assert.equal(JSON.parse(logs()[1].extra_json).forced, false);
+  await P.attrSourceWrite(env, { act_id: ACT }, { mode: 'locus', force: true }, { owner: true });
   assert.equal((await P.attrSourceWrite(env, { act_id: ACT }, { mode: 'tw' }, { owner: true }))[0], 200); assert.equal(val(), 'tw');
   db.prepare(`INSERT INTO settings (key, value) VALUES ('lcGate:brand_a', '{"pass":true}')`).run();
   assert.equal((await P.attrSourceWrite(env, { act_id: ACT }, { mode: 'locus' }, { owner: true }))[0], 200); assert.equal(val(), 'locus');
@@ -110,6 +124,10 @@ await ok('hub: a tw brand keeps lastPlatformClick and its label; a locus brand r
   const lin = await hub(setup().env, 'model=lc:linear@7');
   assert.equal(lin.model_used, 'lc:linearAll'); assert.match(lin.note, /Locus, linear \(all\), 30 days/);
   assert.equal(lin.orders[0].order_id, 'o2');
+  /* review 7: no act, or act=all, is an all-brands read: Triple Whale, even when the one brand is locus (engine: same key) */
+  for (const act of [null, 'all']) assert.equal((await hub(setup({ 'attrSource:brand_a': 'locus' }).env, '', act)).model, 'lastPlatformClick');
+  for (const v of [undefined, null, '', 'all', ACT]) assert.equal(E.oneBrandAsked(v), P.oneBrandAsked(v));
+  assert.equal(P.oneBrandAsked(ACT), true); assert.equal(P.oneBrandAsked('all'), false); assert.equal(P.oneBrandAsked(undefined), false);
 });
 
 console.log(`\n${n} passed`);

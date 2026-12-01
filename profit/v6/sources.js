@@ -122,6 +122,13 @@ export const modelOf = id => {
   if (ownOf(id)) return { ...ATTRIBUTION_MODELS.find(x => x.id === 'platform'), platform: ownOf(id) };
   return ATTRIBUTION_MODELS.find(x => x.id === DEFAULT_MODEL);
 };
+/** True for a model credited by a pixel (Triple Whale's or our own lc: rows), false for a platform's own count.
+    Every "Triple Whale or the platform's own count" branch asks this, and creditSource below, never m.tw alone
+    (review 2 of own tracking PR 4: an lc row has tw: false and must never read as the platform's own count). */
+export const pixelModel = m => !!(m && (m.lc || m.tw));
+/** The source of credited sales under a model: our own tracking, Triple Whale, or the platform's own count. */
+export const creditSource = (m, platform, platformName) => (m && m.lc ? src('app', m.label) : m && m.tw ? src('triple_whale', m.label)
+  : src(platform, `${platformName}’s own count`));
 /** True when a model has a read behind it (a disabled picker row otherwise). */
 export const modelReady = id => !!modelOf(id).send;
 /** The model label as a page prints it on a platform's page: 'Meta' for the platform's own model there. */

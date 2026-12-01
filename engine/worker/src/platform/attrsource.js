@@ -26,6 +26,11 @@ export function splitModel(m) {
   return x ? { model: x[1], win: x[2] || '' } : { model: String(m || ''), win: '' };
 }
 
+/** The brand setting is read only for a request that names one brand in `act` (review 7). No act, or act=all, is
+ *  an all-brands read and stays on Triple Whale, even for a caller who sees one brand. The old hub and the engine
+ *  both key on this. */
+export const oneBrandAsked = act => typeof act === 'string' && act !== '' && act !== 'all';
+
 export function modelFor(mode, model = 'lastPlatformClick', win = '') {
   if (attrMode(mode) !== 'locus' || !TW_MODELS.includes(model)) return model;
   return `lc:${model}${LC_WINDOWS.includes(win) ? win : ''}`;

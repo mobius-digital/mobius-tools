@@ -10,7 +10,7 @@
    Phone: row 1 brand, bell, profile; row 2 one chip for range, compare, model and as-of that opens one sheet;
    tab bar Home, Ads, Creative, Store, More. Nothing here writes to a worker. */
 
-import { APP_NAME, APP_WORD, LS6 } from './config.js';
+import { APP_NAME, APP_WORD, LS6, AI_NAME } from './config.js';
 import { icon, sourceLogo } from './icons.js';
 import { swap, h, ic, svgNode, tooltip, tip as tipApi } from './kit.js';
 import { popover, sheet } from './kit/overlay.js';
@@ -223,6 +223,14 @@ function themeButton() {
   return b;
 }
 
+/* ---------- Ask: the docked panel (pages/ask/panel.js listens for lx:ask and owns Ctrl K) ---------- */
+function askButton() {
+  const b = h('button', { type: 'button', class: 'rbtn ask-btn', 'aria-label': 'Ask ' + AI_NAME }, ic('ai'));
+  tooltip(b, 'Ask ' + AI_NAME + ' about this page (Ctrl K)');
+  b.addEventListener('click', () => { try { window.dispatchEvent(new CustomEvent('lx:ask', { detail: {} })); } catch {} });
+  return b;
+}
+
 /* ---------- the All brands MER strip (agency and team logins only; never a client) ----------
    One read (metrics.allBrandsMer: the War Room's stored check-in for every brand). Each chip opens that brand. */
 /* every as-of time in the top bar is the brand's own clock (the hero prints the brand's time too), never the browser's */
@@ -296,8 +304,8 @@ function drawTop() {
   S.ctlRow = h('div', { class: 'ctlrow', role: 'group', 'aria-label': 'Page controls' });
   S.slot = h('div', { class: 'top-slot' }, S.head.actions || null);
   const desk = h('div', { class: 'top-desk' }, brandButton(), h('span', { class: 'tsep', 'aria-hidden': 'true' }), S.ctlRow, h('span', { class: 'sp' }),
-    syncChip(false), r.top ? null : modeSwitch(), themeButton(), S.slot);
-  const phoneRow = h('div', { class: 'top-phone' }, brandButton(), h('span', { class: 'sp' }), S.head.phoneAction || null, themeButton(), bellButton(), meButton());
+    syncChip(false), r.top ? null : modeSwitch(), askButton(), themeButton(), S.slot);
+  const phoneRow = h('div', { class: 'top-phone' }, brandButton(), h('span', { class: 'sp' }), S.head.phoneAction || null, askButton(), themeButton(), bellButton(), meButton());
   const chip = h('button', { type: 'button', class: 'pchip', 'aria-haspopup': 'dialog' }, ic('calendar'), h('span', { class: 'pc-t' }, 'Dates and attribution'), ic('chevron'));
   chip.addEventListener('click', () => phoneControls());
   S.chipText = chip.querySelector('.pc-t');

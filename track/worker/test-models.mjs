@@ -73,7 +73,7 @@ await check('first and last click (30 days): the first or last touch of any chan
   const s = setup(); await run(s);
   assert.deepEqual(Object.keys(byAd(s.attr('lc:fullFirstClick'))), ['cmp:pmax1']);
   assert.deepEqual(Object.keys(byAd(s.attr('lc:fullLastClick'))), ['m2']);
-  assert.deepEqual(byAd(s.attr('lc:fullFirstClick@7')), {});                     // the 7-day first touch is direct
+  assert.deepEqual(Object.keys(byAd(s.attr('lc:fullFirstClick@7'))), ['m1']);     // the direct visit is not a touch
   assert.deepEqual(Object.keys(byAd(s.attr('lc:fullFirstClick@life'))), ['m_old']);
 });
 
@@ -84,11 +84,11 @@ await check('linear sums to the order over paid touches; linearAll splits over e
   near(Object.values(lin).reduce((a, r) => a + r.revenue, 0), 100);
   near(Object.values(lin).reduce((a, r) => a + r.orders, 0), 1);
   const all = byAd(s.attr('lc:linearAll'));
-  for (const k of ['cmp:pmax1', 'm1', 'm2']) { near(all[k].revenue, 25); near(all[k].orders, 0.25); }
+  for (const k of ['cmp:pmax1', 'm1', 'm2']) { near(all[k].revenue, 100 / 3); near(all[k].orders, 1 / 3); }   // the direct visit is not split
   const lin7 = byAd(s.attr('lc:linear@7'));
   near(lin7.m1.revenue, 50); near(lin7.m2.revenue, 50);
   const all7 = byAd(s.attr('lc:linearAll@7'));
-  near(all7.m1.revenue, 100 / 3); assert.equal(all7['cmp:pmax1'], undefined);
+  near(all7.m1.revenue, 50); near(all7.m2.revenue, 50); assert.equal(all7['cmp:pmax1'], undefined);
   const life = byAd(s.attr('lc:linear@life'));
   for (const k of ['m_old', 'cmp:pmax1', 'm1', 'm2']) near(life[k].revenue, 25);
 });
@@ -114,7 +114,7 @@ await check('the order list (tw_order_touch): the four drill models, 30 days, st
   assert.deepEqual(lpc.map(r => [r.ad_id, r.platform, r.weight, r.click_date, r.date]),
     [['cmp:pmax1', 'google', 1, '2026-10-31', '2026-11-20'], ['m2', 'meta', 1, '2026-11-19', '2026-11-20']]);
   const la = s.touches('lc:linearAll').filter(r => r.order_id === '1');
-  assert.deepEqual(la.map(r => [r.ad_id, r.weight]), [['cmp:pmax1', 0.25], ['m1', 0.25], ['m2', 0.25]]);
+  assert.deepEqual(la.map(r => [r.ad_id, +r.weight.toFixed(6)]), [['cmp:pmax1', 0.333333], ['m1', 0.333333], ['m2', 0.333333]]);
   const models = s.shared.prepare(`SELECT DISTINCT model FROM tw_order_touch ORDER BY model`).all().map(r => r.model);
   assert.deepEqual(models, ['lc:fullFirstClick', 'lc:fullLastClick', 'lc:lastPlatformClick', 'lc:linearAll']);
   assert.equal(tzOffsetMs('America/Chicago', T), -6 * H); assert.equal(tzOffsetMs(null, T), 0);
@@ -136,6 +136,50 @@ await check('a second run is identical; stale lc: rows in range go; Triple Whale
   const left = s.shared.prepare(`SELECT act_id, ad_id, model FROM tw_ad_attr WHERE revenue = 9 ORDER BY act_id, ad_id`).all().map(r => `${r.act_id}|${r.ad_id}|${r.model}`);
   assert.deepEqual(left, [`${ACT}|kept|lc:lastPlatformClick`, `${ACT}|m1|lastPlatformClick`, `${OTHER}|m1|lc:lastPlatformClick`]);
   assert.equal(s.shared.prepare(`SELECT COUNT(*) n FROM tw_order_touch WHERE model = 'lastPlatformClick'`).get().n, 1);
+});
+
+await check('review 1: an ad click, then a direct return visit, then the order: the ad keeps first, last and linearAll credit', async () => {
+  const s = setup();
+  const ins = (id, seq, ms, t) => s.shared.prepare(`INSERT INTO lc_touch (shop, order_id, seq, act_id, at_ms, via, kind, channel, platform, ad_id) VALUES (?, ?, ?, ?, ?, 'pixel', 'click', ?, ?, ?)`)
+    .run(SHOP, String(id), seq, ACT, ms, t.channel, t.platform ?? null, t.ad_id ?? null);
+  s.shared.prepare(`INSERT INTO p_shop_orders (shop, order_id, act_id, created_at, created_ms, source_name, total, test) VALUES (?, '9', ?, ?, ?, 'web', 50, 0)`).run(SHOP, ACT, new Date(T).toISOString(), T);
+  s.shared.prepare(`INSERT INTO lc_order (shop, order_id, act_id, day, created_ms, total, web) VALUES (?, '9', ?, '2026-11-20', ?, 50, 1)`).run(SHOP, ACT, T);
+  ins(9, 1, T - 2 * D, { channel: 'paid', platform: 'meta', ad_id: 'mx' });
+  ins(9, 2, T - H, { channel: 'direct' });
+  await run(s);
+  for (const m of ['lc:fullFirstClick', 'lc:fullLastClick', 'lc:linearAll']) {
+    const r = s.shared.prepare(`SELECT revenue, orders FROM tw_ad_attr WHERE act_id = ? AND model = ? AND ad_id = 'mx'`).get(ACT, m);
+    assert.equal(r.revenue, 50, m); assert.equal(r.orders, 1, m);
+  }
+});
+
+await check('review 3: an order whose day moved outside the range replaces its order-list row instead of failing the batch', async () => {
+  const s = setup(); await run(s);
+  s.shared.prepare(`UPDATE tw_order_touch SET date = '2026-10-31' WHERE order_id = '1' AND model = 'lc:fullLastClick'`).run();
+  await runModels(s.env, ACT, '2026-11-01', '2026-11-30', { tz: 'America/Chicago', now: T });   // no UNIQUE failure
+  assert.equal(s.shared.prepare(`SELECT date FROM tw_order_touch WHERE order_id = '1' AND model = 'lc:fullLastClick'`).get().date, '2026-11-20');
+});
+
+await check('reviews 4 and 5: the 15-minute run takes only the brands this join wrote, from the oldest order it rejoined; daily reaches back to a late join', async () => {
+  const s = setup();
+  s.shared.prepare(`INSERT INTO p_shopify (shop, act_id, access_token) VALUES (?, ?, 't')`).run(SHOP, ACT);
+  const NOW = T + 2 * D, recentStamp = new Date(NOW - 10 * 60e3).toISOString().slice(0, 19).replace('T', ' ');
+  s.shared.prepare(`UPDATE lc_order SET joined_at = '2026-01-01 00:00:00'`).run();
+  assert.deepEqual(await modelsTick(s.env, { mode: 'recent', now: NOW, joined: [{ shop: SHOP, orders: 1 }] }), []);   // nothing rejoined lately
+  assert.deepEqual(await modelsTick(s.env, { mode: 'recent', now: NOW, joined: [] }), []);                           // the join wrote nothing
+  s.shared.prepare(`UPDATE lc_order SET joined_at = ? WHERE order_id = '5'`).run(recentStamp);
+  const r = await modelsTick(s.env, { mode: 'recent', now: NOW, joined: [{ shop: SHOP, orders: 1 }] });
+  assert.equal(r.length, 1); assert.equal(r[0].from, '2026-11-21');
+  /* daily: an order from August joined today is modelled too */
+  s.shared.prepare(`INSERT INTO p_shop_orders (shop, order_id, act_id, created_at, created_ms, source_name, total, test) VALUES (?, '8', ?, '2026-08-01T12:00:00Z', ?, 'web', 70, 0)`)
+    .run(SHOP, ACT, Date.parse('2026-08-01T12:00:00Z'));
+  s.shared.prepare(`INSERT INTO lc_order (shop, order_id, act_id, day, created_ms, total, web, joined_at) VALUES (?, '8', ?, '2026-08-01', ?, 70, 1, ?)`)
+    .run(SHOP, ACT, Date.parse('2026-08-01T12:00:00Z'), recentStamp);
+  s.shared.prepare(`INSERT INTO lc_touch (shop, order_id, seq, act_id, at_ms, via, kind, channel, platform, ad_id) VALUES (?, '8', 1, ?, ?, 'pixel', 'click', 'paid', 'meta', 'aug')`)
+    .run(SHOP, ACT, Date.parse('2026-08-01T10:00:00Z'));
+  const d = await modelsTick(s.env, { mode: 'daily', now: NOW, joined: [{ shop: SHOP, orders: 2 }] });
+  assert.equal(d[0].from, '2026-08-01');
+  assert.equal(s.attr('lc:lastPlatformClick', 'aug').length, 1);
 });
 
 await check('the crons: the daily run and the 15-minute run write the models for every brand with joined orders', async () => {

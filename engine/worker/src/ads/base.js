@@ -2,7 +2,7 @@
 // from profit/worker/src/hub.js (handleHub: model, cmp, win; num, dates) and worker.js (windowFor)
 import { fail } from '../platform/errors.js';
 import { addDays, dayDiff, windowFor } from '../platform/time.js';
-import { ALL_MODELS, attrLabel, attrMode, modelFor } from '../platform/attrsource.js';
+import { ALL_MODELS, attrLabel, attrMode, modelFor, oneBrandAsked } from '../platform/attrsource.js';
 
 /* Triple Whale's models, the platform model and the 15 Locus models (lc:<model>[@7|@life], own tracking PR 4). */
 export const MODEL_LABEL = Object.fromEntries(ALL_MODELS.map(m => [m, attrLabel(m)]));
@@ -25,10 +25,10 @@ export const byKey = (rows, key, value) => Object.fromEntries((rows || []).map(r
 
 const named = query => Object.prototype.hasOwnProperty.call(MODEL_LABEL, query.model || '');
 
-/** The brand's attribution source ('tw' or 'locus'). Read only when it can matter: one brand named, and no model named
- *  or the platform model. Every other read is 'tw', as the old route. */
+/** The brand's attribution source ('tw' or 'locus'). Read only when it can matter: one brand named in act (the same
+ *  key as the old hub.js), and no model named or the platform model. Every other read is 'tw', as the old route. */
 export async function attrModeFor(ctx, query) {
-  if (!ctx.scope.brand || (named(query) && query.model !== 'platform')) return 'tw';
+  if (!oneBrandAsked(query.act) || !ctx.scope.brand || (named(query) && query.model !== 'platform')) return 'tw';
   const row = await ctx.db.one('ads.attrSource', {});
   return attrMode(row && row.value);
 }
