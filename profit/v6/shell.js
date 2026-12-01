@@ -157,10 +157,11 @@ function meButton() {
 }
 function bellButton() {
   const ss = S.session || {};
-  const r = parse(S.route);
-  const n = ss.counts && (ss.counts.bell || ss.counts.myDay);
-  const b = h('button', { type: 'button', class: 'rbtn', 'aria-label': n ? `Notifications, ${n} waiting` : 'Notifications' }, ic('bell'), n ? h('span', { class: 'badge', 'aria-hidden': 'true' }, String(n)) : null);
-  b.addEventListener('click', () => { location.hash = hrefOf(r.view, r.brand, 'notifications'); });
+  /* the ONE count: bell.js puts the bell's Needs you rows in counts.bell (the first draw imports it, which reads it) */
+  const n = ss.counts && ss.counts.bell;
+  if (!ss.counts || ss.counts.bell == null) import('./bell.js').catch(() => {});
+  const b = h('button', { type: 'button', class: 'rbtn', 'aria-haspopup': 'dialog', 'aria-expanded': 'false', 'aria-label': n ? `Notifications, ${n} waiting` : 'Notifications' }, ic('bell'), n ? h('span', { class: 'badge', 'aria-hidden': 'true' }, String(n)) : null);
+  b.addEventListener('click', () => { import('./bell.js').then(m => m.openBell(b)).catch(() => {}); });
   return b;
 }
 
