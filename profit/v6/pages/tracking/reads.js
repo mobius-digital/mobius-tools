@@ -1,9 +1,24 @@
-/* Tracking: the reads (GET through data.js read(), account-health /api/adtags/check) and the one write door
-   (write.js: 'adtags.check', 'adtags.apply', 'google.suffix'). The sample world answers from sample.js and sends nothing. */
+/* Tracking: the reads (GET through data.js read(): account-health /api/adtags/check, profit /api/shopify/pixel?act=all
+   and /api/attr/coverage) and the one write door (write.js: 'adtags.check', 'adtags.apply', 'google.suffix',
+   'pixel.set'). The sample world answers from sample.js and sends nothing. */
 
 import { read, isSample } from '../../data.js';
 import { write } from '../../write.js';
-import { sampleOverview, sampleBrand, sampleAnswer } from './sample.js';
+import { sampleOverview, sampleBrand, sampleAnswer, samplePixel, sampleCoverage } from './sample.js';
+
+/** Tracking > Pixel: every brand with a store and its pixel state (profit /api/shopify/pixel?act=all, D1 only). */
+export async function loadPixel() {
+  if (isSample()) return samplePixel();
+  return read('/api/shopify/pixel?act=all', { maxAge: 30e3 });
+}
+/** Tracking > Coverage: act 'all' (one line per brand) or one brand (per day). from/to YYYY-MM-DD, default the last 14 days. */
+export async function loadCoverage(act = 'all', { from, to } = {}) {
+  if (isSample()) return sampleCoverage(act);
+  const q = new URLSearchParams({ act });
+  if (from) q.set('from', from);
+  if (to) q.set('to', to);
+  return read('/api/attr/coverage?' + q.toString(), { maxAge: 60e3 });
+}
 
 /** Every brand's last nightly tag counts (no live read). -> { brands: [...] } */
 export async function loadOverview() {

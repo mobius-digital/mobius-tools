@@ -107,6 +107,8 @@ BUILT.add('settings/index');
 
 BUILT.add('creative/production');
 BUILT.add('tracking/index');
+BUILT.add('tracking/pixel');
+BUILT.add('tracking/coverage');
 
 /* ---------- the plain frame, when shell.js is not there ---------- */
 function plainFrame(el) {
@@ -155,7 +157,7 @@ async function show(route, { soft = false } = {}) {
   const ctx = ctxFor(route, frame);
   currentCtx = ctx;
   const title = (m && (typeof m.title === 'function' ? m.title(ctx) : m.title)) || line.label;
-  document.title = title + ' · ' + APP_NAME;
+  document.title = title + ' Â· ' + APP_NAME;
   frame.setHead({ title });
   const el = frame.body;
   const S = await states();
