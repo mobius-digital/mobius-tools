@@ -31,6 +31,8 @@ let OPEN = null;   // the one open sheet: { panel, stack, close, ... }
 /** sheet({ title, sub, body, side: 'auto'|'right'|'bottom', width, onClose, footer, head })
     Returns { el, close, setBody(node), push(opts), back() }. Esc, the close button or the scrim closes;
     focus is trapped and goes back to where it came from. */
+/** Close the open sheet or drawer at once (another person signed in: app.js). */
+export function closeSheet() { if (OPEN) OPEN.api.close(true); }
 export function sheet(opts = {}) { return openPanel(opts, false); }
 /** drawer(opts): the same panel with no scrim; the page stays live behind it. On a phone there is no room for a
     page behind it, so it opens as the sheet (scrim, bottom). */

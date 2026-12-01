@@ -61,6 +61,14 @@ export function dropThreads() {
   THREADS.clear();
 }
 
+/** Another person signed in (app.js): forget the threads held in memory and close the panel. The saved copies stay
+    (they are stamped with their own person). */
+export function forgetThreads() {
+  try { closeAsk(); } catch {}
+  THREADS.forEach(T => { try { clearTimeout(T.poll); T.run++; } catch {} });
+  THREADS.clear();
+}
+
 /** Once, after the shell is up. */
 export function mountAsk() {
   if (mounted || typeof document === 'undefined') return;

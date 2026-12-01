@@ -12,7 +12,7 @@ import { read, fixture, setUser, wipeSaved, resetCache } from './data.js';
 import { setSession, session, onSession } from './session.js';
 import { menuFor, checkPeak, setFeatures } from './menu.js';
 import * as router from './router.js';
-import { backAddress, clientForward, gateFor, showsRanOut, redeemLink, readInvite, readMeOnce, authCheck, sessionChange, SAMPLE_INVITE } from './pages/signin/model.js';
+import { backAddress, clientForward, gateFor, showsRanOut, redeemLink, readInvite, readMeOnce, authCheck, keysWatcher, SAMPLE_INVITE } from './pages/signin/model.js';
 
 const app = document.getElementById('app');
 const hideLoader = () => { const l = document.getElementById('lx-load'); if (l) l.remove(); };
@@ -20,6 +20,8 @@ const get = k => { try { return localStorage.getItem(k); } catch { return null; 
 /* who is signed in, read fresh (a kept copy must never stand in for a sign in that ran out) */
 const readMe = () => read('/api/me', { worker: 'ah', fresh: true });
 let started = false;   // the shell and router are up (the app has drawn)
+let builtOn = null;    // the token the session on screen was built on
+let keysDirty = false; // the keys changed while boot ran (before started)
 document.title = APP_NAME;
 
 /** A centered note with one link: a failed boot or an invite that could not be read. */
@@ -104,6 +106,7 @@ async function boot() {
       return note(`Could not reach ${APP_NAME}`, (e && e.message) || 'Check the connection and try again.', { href: location.href, label: 'Try again' });
     }
     signinUp = false;
+    builtOn = token();
     if (signinShown) return;
     if (gateFor(me) !== 'in') return gate();
     const [b, s] = await Promise.all([read('/api/brands', { worker: 'ah' }).catch(() => ({ brands: [] })), read('/api/settings', { worker: 'ah' }).catch(() => ({}))]);
@@ -135,6 +138,8 @@ async function boot() {
   onSession(peak);
   router.start(shell);
   started = true;
+  /* the keys changed in another tab while boot ran: act on it now */
+  if (!SAMPLE && (keysDirty || token() !== builtOn)) { keysDirty = false; keysChanged().catch(() => {}); }
   /* Send a note, on every page for every login (pages/notes/sheet.js) */
   import('./pages/notes/sheet.js').then(m => m.mountNoteButton()).catch(e => console.warn('The note button did not load.', e && e.message));
   /* the shared metric panel: click any number on any page, or open ?panel=<key> from a link */
@@ -167,27 +172,31 @@ window.addEventListener('storage', e => {
   clearTimeout(keysTimer);
   keysTimer = setTimeout(() => keysChanged().catch(() => {}), 300);   // a sign in writes several keys at once
 });
+const watchKeys = keysWatcher({
+  token, readMe, hadEmail: () => (session().me || {}).email, builtOn: () => builtOn, setBuiltOn: t => { builtOn = t; },
+  readBrands: async () => { const b = await read('/api/brands', { worker: 'ah', fresh: true }); return (b.brands || []).filter(x => !x.status || x.status === 'active'); },
+  readSettings: () => read('/api/settings', { worker: 'ah', fresh: true }),
+  /* nothing of the person before may stay: the read cache, the Ask threads in memory, any open sheet or panel */
+  forget: me => {
+    resetCache();
+    setUser(me.email || get(LS.email) || 't:' + token().slice(-16));   // the reads after this are the new person's
+    import('./kit.js').then(K => { try { K.closeSheet(); } catch {} try { K.closePanel(); } catch {} }).catch(() => {});
+    import('./pages/ask/panel.js').then(m => m.forgetThreads()).catch(() => {});
+  },
+  onSignin: () => { if (!signinShown) { app.replaceChildren(); showSignin(RAN_OUT); } },
+  onGate: () => gate(),
+  onReload: () => location.reload(),
+  onSwap: ({ me, brands, settings }) => {
+    setSession({ me, brands, brand: null, counts: me.counts || {}, features: settings.features || {} });
+    setFeatures(settings.features || {});
+    /* the address made valid for the new person, the page drawn again for them */
+    router.go(router.currentRoute() || {}, { replace: true });
+  },
+});
 async function keysChanged() {
   /* the sign in page from boot (nothing drawn yet): a sign in made in the other tab opens the app here */
-  if (!started) { if (signinShown && token()) location.reload(); return; }
-  const before = session().me || {};
-  let me = null, error = null;
-  if (token()) { try { me = await readMeOnce(readMe); } catch (e) { error = e; } }
-  switch (sessionChange({ hadEmail: before.email, hasToken: !!token(), me, error })) {
-    case 'signin': if (!signinShown) { app.replaceChildren(); showSignin(RAN_OUT); } return;
-    case 'gate': return gate();
-    case 'swap': {
-      resetCache();
-      setUser(me.email || get(LS.email) || 't:' + token().slice(-16));
-      const b = await read('/api/brands', { worker: 'ah' }).catch(() => ({ brands: [] }));
-      const brands = (b.brands || []).filter(x => !x.status || x.status === 'active');
-      setSession({ me, brands, brand: null, counts: me.counts || {} });
-      /* the address made valid for the new person, the page drawn again for them */
-      router.go(router.currentRoute() || {}, { replace: true });
-      return;
-    }
-    default: return;                                  // 'same' (a refreshed key) or 'keep' (could not ask)
-  }
+  if (!started) { if (signinShown && token()) location.reload(); else keysDirty = true; return; }
+  return watchKeys();
 }
 
 boot().catch(e => note(`Could not open ${APP_NAME}`, (e && e.message) || 'Something went wrong while starting.', { href: location.href, label: 'Try again' }));

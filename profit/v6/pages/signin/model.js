@@ -171,3 +171,44 @@ export async function readInvite(t) {
 
 /** ?sample=1&invite=1: the invite page with a sample client. Nothing is sent. */
 export const SAMPLE_INVITE = Object.freeze({ ok: true, name: 'Pat', email: 'pa***@example.com', brands: ['Northlake Golf'], token: 'sample' });
+
+/** The keys watcher (app.js): what to do when the session keys changed in another tab, in place.
+    d: { token(), readMe(), drop(), hadEmail(), builtOn(), setBuiltOn(t), readBrands(), readSettings(),
+         forget(me)          clear the person before's in-memory state (cache, Ask threads, open panels) before a swap,
+         onSignin(), onGate(), onReload(), onSwap({ me, brands, settings }) }
+    Runs that overlap finish in order: a run that an older one outlived returns 'stale' after any await.
+    'keep' (could not ask) on a key the session was not built on reloads: never keep one person's data under
+    another person's key. A swap whose brands cannot be read (twice) reloads too.
+    -> Promise<'signin' | 'gate' | 'same' | 'keep' | 'reload' | 'swap' | 'stale'> */
+export function keysWatcher(d) {
+  let run = 0;
+  return async function keysChanged() {
+    const my = ++run;
+    const tok = d.token();
+    let me = null, error = null;
+    if (tok) { try { me = await readMeOnce(d.readMe, d.drop || dropStale); } catch (e) { error = e; } }
+    if (my !== run) return 'stale';
+    const kind = sessionChange({ hadEmail: d.hadEmail(), hasToken: !!d.token(), me, error });
+    if (kind === 'signin') { d.onSignin(); return kind; }
+    if (kind === 'gate') { d.onGate(); return kind; }
+    if (kind === 'keep') {
+      if (d.token() !== d.builtOn()) { d.onReload(); return 'reload'; }
+      return kind;
+    }
+    if (kind === 'same') { d.setBuiltOn(d.token()); return kind; }
+    /* swap: another person */
+    d.forget(me);
+    let brands = null;
+    for (let i = 0; i < 2 && brands === null; i++) {
+      try { brands = await d.readBrands(); } catch { brands = null; }
+      if (my !== run) return 'stale';
+    }
+    if (brands === null) { d.onReload(); return 'reload'; }
+    let settings = {};
+    try { settings = (await d.readSettings()) || {}; } catch {}
+    if (my !== run) return 'stale';
+    d.onSwap({ me, brands, settings });
+    d.setBuiltOn(d.token());
+    return kind;
+  };
+}
