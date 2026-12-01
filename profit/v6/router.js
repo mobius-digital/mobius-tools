@@ -74,6 +74,7 @@ export const BUILT = new Set([
   'design/index',
   'gallery/index',
   'data/index',
+  'creative/what-works',
   'my-day/index',
   'notifications/index',
   'profile/index',

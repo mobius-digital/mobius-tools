@@ -738,6 +738,35 @@ Still open on Home:
   sample reader in data.js to scale fixtures by window, then a test that sample store_sales today equals the hourly sum.
 - router.js BUILT does not list home/index (screenshots add it at runtime).
 
+## 2026-12-01: Creative > What works (P1)
+
+Route `#/brand/<slug>/creative/what-works`, read only, Meta only. Files: `pages/creative/what-works.js` (no `load`,
+controls range, compare, attribution) and `pages/creative/ww/` (`model.js` pure parts, `reads.js`, `sample.js`,
+`styles.js`). Test: `tests/whatworks.mjs`.
+
+Built:
+- Four tiles: Ads that spent; Spend on ads meeting goal (three part bar Meeting goal / Under goal / Too early, each
+  part filters the wall); Spend on ads under 14 days old with the 12 week line from `weeks[]`; Ads fading (count,
+  share of spend held, how many still meet goal). A dash, never 0, with no ads; a failed read is an error state.
+- Ad wall (kit `adCard`): three rows, then "Show all N ads"; state chips (Meeting, Under, Too early, Fading), sort,
+  Wall / Table (`dataTable`). Group by Ad / Angle / Format / Type from the worker's `by_*` rollups with share of spend
+  over share of sales, Untagged last, under 30 sales muted "small sample"; a row filters the wall.
+- Fading ads: the 12 biggest ads aged 8+ days, one `/api/hub/ad-days` read each, 3 at a time; last 7 days vs the 7
+  before; fading = CTR down 20%+ with frequency up, close = 10 to 20%.
+- When ads tire here (cost per sale by age bucket, goal line, "crosses the goal in ..."), New ads by week (12 weeks).
+- A card opens the Ads page's ad sheet (`openAdPanel`, `?panel=ad-<id>`) over the wall; a link with the panel reopens it.
+- Reads: `metrics.ads` plus the same cached `/api/hub/creative` path through `reads.js load()` (one request) for the
+  keys `metrics.ads` drops. Goals: `goalFor` cost per sale and ROAS on Meta. A brand with no Triple Whale reads the
+  platform's own count, and the source line carries the Meta logo.
+
+Cut (per the plan): stages, hit rate, What changed, Google and TikTok tabs, Suggestions, survey strip, Cross two, the
+other group-by keys, new customer cells, near-copy brackets, Meta rankings, saved columns, Leads switch.
+
+Owed:
+- Live check: the engine's `/pw/api/hub/creative` carries `fatigue`, `weeks`, `by_angle` like the old worker.
+- Hidden browser pane: charts paint on `requestAnimationFrame`, so the by-hand check forced a paint to see both column
+  charts; check them once in a visible window.
+
 ## 2026-12-01: Reports approve and send (B-ui, v6 Meetings + Reports plan 4.2)
 
 Built:
