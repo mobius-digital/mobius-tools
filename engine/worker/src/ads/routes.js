@@ -3,6 +3,7 @@
 import { hubPaid, hubCreative } from './service.js';
 import { listActivities, listAdUpdates, listLaunches } from './changes.js';
 import { queries } from './queries.js';
+import { attrSourceGet } from './attrsource.js';
 
 export const name = 'ads';
 export { queries };
@@ -40,6 +41,15 @@ export const routes = [
     input: { query: { act: 'brand?', refresh: 'string?' } }, handler: listLaunches,
     doc: 'The ads loaded through the app with their last known state. Forwarded when refresh is asked or a learning waits to be filed.',
     source: { old: 'ah', file: 'account-health/worker/src/launch.js', engine: 'new' } },
+
+  { method: 'GET', path: '/pw/api/attr-source', access: { team: true, client: false, brand: 'need' },
+    input: { query: { act: 'brand' } }, handler: attrSourceGet,
+    doc: 'Where one brand\'s attributed numbers come from: Triple Whale or Locus tracking, the first day with Locus rows and 14 days of order coverage.',
+    source: { old: 'pw', file: 'profit/worker/src/attrsource.js', engine: 'new' } },
+  { method: 'PUT', path: '/pw/api/attr-source', access: { team: true, client: false, owner_only: true, brand: 'opt' },
+    input: null, handler: 'forward',
+    doc: 'Set a brand\'s attribution source (tw or locus). Owner only; locus waits on the brand\'s tracking checks unless forced.',
+    source: { old: 'pw', file: 'profit/worker/src/attrsource.js', engine: 'forward', why: 'a settings write the old worker owns, with its gate check' } },
 
   forwarded('/ah/api/meta/live', AH, LIVE_AD_PLATFORM, 'Campaigns, ad sets, ads and budgets as Meta has them right now.'),
   forwarded('/ah/api/pacing', AH, LIVE_AD_PLATFORM, 'Meta spend by hour today against a usual day.'),

@@ -91,6 +91,13 @@ export const ATTRIBUTION_MODELS = [
      platform's own (modelLogo). */
   { id: 'platform', label: 'Platform', logo: null, send: 'platform', revenue: 'revenue', purchases: 'purchases', tw: false,
     use: 'The platform’s own count, as its ads manager shows it.' },
+  /* Our own tracking (own tracking PR 4: track/worker/src/models.js writes lc: rows beside Triple Whale's). Offered
+     only for a brand whose data has lc: rows (brand.lc_from, the first day; GET /api/attr-source answers it), after
+     the Triple Whale rows and before each platform's own number. Spend is the same under every model. */
+  { id: 'lc_last', label: `${APP_NAME}, last click`, logo: 'app', send: 'lc:lastPlatformClick', revenue: 'revenue', purchases: 'purchases', tw: false, lc: true,
+    use: 'Our own pixel and order join: credit to the last ad clicked on each platform, 30 days.' },
+  { id: 'lc_first', label: `${APP_NAME}, first click`, logo: 'app', send: 'lc:fullFirstClick', revenue: 'revenue', purchases: 'purchases', tw: false, lc: true,
+    use: 'Our own pixel and order join: credit to the first ad clicked, 30 days.' },
   /* legacy ids a saved setting or an old link may still carry; never offered in the picker */
   { id: 'tw_last', label: 'Last click, any channel', logo: 'triple_whale', send: 'fullLastClick', revenue: 'revenue', purchases: 'purchases', tw: true, legacy: true,
     use: 'Credit to the last click on any channel.' },
@@ -145,8 +152,10 @@ export const attributed = key => !!key && !/spend/.test(key) && /(^|_)(sales|rev
 export function pickerModels(platform = null, brand = null) {
   const c = brand && Array.isArray(brand.connections) ? brand.connections : null;
   const noTw = !!c && !c.includes('triple_whale');
-  const click = ATTRIBUTION_MODELS.filter(m => !m.legacy && m.id !== 'platform').map(m => ({ id: m.id, label: m.label, logo: m.logo, use: m.use,
+  const click = ATTRIBUTION_MODELS.filter(m => !m.legacy && !m.lc && m.id !== 'platform').map(m => ({ id: m.id, label: m.label, logo: m.logo, use: m.use,
     disabled: !m.send || noTw, note: !m.send ? 'Not connected' : noTw ? 'No Triple Whale on this brand' : null }));
+  /* Our own rows: only for a brand that has lc: data (brand.lc_from). */
+  const lc = brand && brand.lc_from ? ATTRIBUTION_MODELS.filter(m => m.lc).map(m => ({ id: m.id, label: m.label, logo: m.logo, use: m.use, disabled: false, note: null })) : [];
   const own = OWN_NUMBER_PLATFORMS.map(p => {
     const name = (SOURCES[p.id] || { name: p.id }).name;
     const linked = !c || c.includes(p.id);
@@ -154,7 +163,7 @@ export function pickerModels(platform = null, brand = null) {
     if (platform === p.id) return { id: 'platform', label: name, logo: p.id, use: name + '’s own count, as its ads manager shows it.', disabled: false, note: null };
     return { id: PLAT_PREFIX + p.id, label: name, logo: p.id, use: name + '’s own count.', disabled: true, note: 'On its own page' };
   });
-  return [...click, ...own];
+  return [...click, ...lc, ...own];
 }
 /** The models for a picker on a platform's page (legacy ids left out). Kept for old callers; the picker rows come
     from pickerModels. */

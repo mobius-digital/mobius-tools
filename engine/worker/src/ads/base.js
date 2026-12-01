@@ -2,10 +2,10 @@
 // from profit/worker/src/hub.js (handleHub: model, cmp, win; num, dates) and worker.js (windowFor)
 import { fail } from '../platform/errors.js';
 import { addDays, dayDiff, windowFor } from '../platform/time.js';
+import { ALL_MODELS, attrLabel, attrMode, modelFor } from '../platform/attrsource.js';
 
-export const MODEL_LABEL = { lastPlatformClick: 'Triple Whale, last platform click', fullFirstClick: 'Triple Whale, first click',
-  fullLastClick: 'Triple Whale, last click', linear: 'Triple Whale, linear (paid)', linearAll: 'Triple Whale, linear (all)',
-  platform: 'Platform reported' };
+/* Triple Whale's models, the platform model and the 15 Locus models (lc:<model>[@7|@life], own tracking PR 4). */
+export const MODEL_LABEL = Object.fromEntries(ALL_MODELS.map(m => [m, attrLabel(m)]));
 const CMP = ['prev', 'yoy', 'none'];
 /* One statement takes at most 100 values. Past this many brands the old worker answers. */
 export const MAX_BRANDS = 40;
@@ -23,9 +23,19 @@ export function dates(from, to) {
 /** Rows as a map from one key to the row (or to one of its values). */
 export const byKey = (rows, key, value) => Object.fromEntries((rows || []).map(r => [r[key], value ? r[value] : r]));
 
-/** The model and compare switch every hub answer starts with. */
-export function switches(query) {
-  const model = Object.prototype.hasOwnProperty.call(MODEL_LABEL, query.model) ? query.model : 'lastPlatformClick';
+const named = query => Object.prototype.hasOwnProperty.call(MODEL_LABEL, query.model || '');
+
+/** The brand's attribution source ('tw' or 'locus'). Read only when it can matter: one brand named, and no model named
+ *  or the platform model. Every other read is 'tw', as the old route. */
+export async function attrModeFor(ctx, query) {
+  if (!ctx.scope.brand || (named(query) && query.model !== 'platform')) return 'tw';
+  const row = await ctx.db.one('ads.attrSource', {});
+  return attrMode(row && row.value);
+}
+
+/** The model and compare switch every hub answer starts with. With no model named, a 'locus' brand reads lc:. */
+export function switches(query, mode = 'tw') {
+  const model = named(query) ? query.model : modelFor(mode, 'lastPlatformClick');
   const cmp = CMP.includes(query.cmp) ? query.cmp : 'prev';
   return { model, model_label: MODEL_LABEL[model], cmp };
 }

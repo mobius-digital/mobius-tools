@@ -60,6 +60,7 @@ The to do list for the day the keys move to the engine. Each row is one forward 
 | GET | `/ah/api/trybe` | ah | account-health/worker/src/trybe.js | reads the creator tool live with a key held on the old side |
 | GET | `/pw/api/ad-creatives` | pw | profit/worker/src/worker.js | the old profit worker only passes this on to the old account-health worker |
 | GET | `/pw/api/assets/footage` | pw | profit/worker/src/worker.js | no old route exists: the old answer is passed through as it is |
+| PUT | `/pw/api/attr-source` | pw | profit/worker/src/attrsource.js | a settings write the old worker owns, with its gate check |
 | GET | `/pw/api/attr/coverage` | pw | profit/worker/src/attr.js | reads lc_order, which the locus-track order join writes into the shared database |
 | GET | `/pw/api/attr/order` | pw | profit/worker/src/attr.js | reads lc_order and lc_touch, which the locus-track order join writes into the shared database |
 | PUT | `/pw/api/brand/rules` | pw | profit/worker/src/brand.js | the old profit worker clears its answer cache on every write, which the engine cannot do |

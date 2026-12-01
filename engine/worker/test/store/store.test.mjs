@@ -214,3 +214,12 @@ test('the store roll and the typed margin keep the old rules', () => {
   assert.equal(marginOverride({ goals_json: '{"2026-05":{"sales":1},"default":{"cm_pct":0.2}}' }, '2026-03'), 0.2);
   assert.equal(marginOverride({ goals_json: '' }, '2026-03'), null);
 });
+
+test('hub/store: the model label follows the brand attribution source (own tracking PR 4); a named model wins', async () => {
+  const locus = { settings: [...rows().settings, { key: `attrSource:${NORTH}`, value: 'locus' }] };
+  assert.equal((await get(env(), `/pw/api/hub/store?act=${NORTH}&days=5`)).json.model, 'lastPlatformClick');
+  const r = await get(env(locus), `/pw/api/hub/store?act=${NORTH}&days=5`);
+  assert.equal(r.json.model, 'lc:lastPlatformClick');
+  assert.equal(r.json.model_label, 'Locus, last platform click, 30 days');
+  assert.equal((await get(env(locus), `/pw/api/hub/store?act=${NORTH}&days=5&model=fullFirstClick`)).json.model, 'fullFirstClick');
+});

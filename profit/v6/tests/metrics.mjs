@@ -162,5 +162,23 @@ await ok('the platform model sends model=platform; ad set names read from the ad
   const ads = await M.ads(nl(), W());
   assert.equal(typeof ads[0].adsetName, 'string');
 });
+await ok('our own models (own tracking PR 4): offered only with lc_from, they move ROAS and never spend', async () => {
+  const S = await import('../sources.js');
+  const ids = b => S.pickerModels('meta', b).map(r => r.id);
+  assert.ok(!ids(nl()).includes('lc_last'), 'hidden for a brand with no lc: rows');
+  assert.ok(!ids(null).includes('lc_last'));
+  const withLc = ids({ ...nl(), lc_from: '2026-11-20' });
+  assert.ok(withLc.includes('lc_last') && withLc.includes('lc_first'));
+  assert.ok(withLc.indexOf('lc_first') > withLc.indexOf('tw_triple_views') && withLc.indexOf('lc_last') < withLc.indexOf('platform'), 'after Triple Whale, before the platforms');
+  assert.equal(S.modelOf('lc_last').send, 'lc:lastPlatformClick'); assert.equal(S.modelOf('lc_first').send, 'lc:fullFirstClick');
+  const { calls: log } = await import('./_fixtures.mjs');
+  const before = log.length;
+  const r = await M.roas(nl(), 'meta', W(), { model: 'lc_last' });
+  assert.ok(log.slice(before).some(x => /hub\/paid.*model=lc:lastPlatformClick/.test(x)), 'ROAS asks for the lc: model');
+  const sp = await M.platformSpend(nl(), 'meta', W(), { model: 'lc_last' });
+  const tw = await M.platformSpend(nl(), 'meta', W());
+  assert.equal(sp.value, tw.value, 'spend is the same under every model');
+  assert.ok(r && 'value' in r);
+});
 
 done('metrics');

@@ -4,6 +4,7 @@ import { roas, cpa, cpm, ctr, safeDiv } from '../numbers/defs.js';
 import { num, dates, lowDay } from './base.js';
 import { metaMany, creditMany } from './metamany.js';
 import { channelRows } from './allchannels.js';
+import { modelFor } from '../platform/attrsource.js';
 
 /* The tracker's metric ids for each platform's own numbers. The first id that has a value wins. */
 const PLATFORM_METRICS = {
@@ -78,21 +79,21 @@ function platformBrand(brand, w, model, P, piv, byDate) {
 }
 
 /** Paid > Google or TikTok for every brand asked. */
-export async function platformMany(ctx, brands, w, model, platform) {
+export async function platformMany(ctx, brands, w, model, platform, mode = 'tw') {
   const P = PLATFORM_METRICS[platform];
   const acts = brands.map(b => b.act_id), lo = lowDay(w);
   const pivs = await trackerDays(ctx, acts, lo, w.to, [...new Set(idsOf(P))]);
-  const credit = await creditMany(ctx, acts, lo, w.to, model === 'platform' ? 'lastPlatformClick' : model, platform);
+  const credit = await creditMany(ctx, acts, lo, w.to, model === 'platform' ? modelFor(mode, 'lastPlatformClick') : model, platform);
   return brands.map(b => platformBrand(b, w, model, P, pivs[b.act_id] || {}, credit[b.act_id] || {}));
 }
 
 /** Paid > All channels for every brand asked. */
-export async function allChannelsMany(ctx, brands, w, model) {
+export async function allChannelsMany(ctx, brands, w, model, mode = 'tw') {
   const acts = brands.map(b => b.act_id), lo = lowDay(w);
   const meta = await metaMany(ctx, brands, w, model);
   const metrics = [...new Set([...idsOf(PLATFORM_METRICS.google), ...idsOf(PLATFORM_METRICS.tiktok), ...ALL_METRICS])];
   const pivs = await trackerDays(ctx, acts, lo, w.to, metrics);
-  const creditModel = model === 'platform' ? 'lastPlatformClick' : model;
+  const creditModel = model === 'platform' ? modelFor(mode, 'lastPlatformClick') : model;
   const google = await creditMany(ctx, acts, lo, w.to, creditModel, 'google');
   const tiktok = await creditMany(ctx, acts, lo, w.to, creditModel, 'tiktok');
   const fresh = {};

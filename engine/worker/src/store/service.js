@@ -10,10 +10,10 @@ import { customerEconomics } from './economics.js';
 import { customerJourney } from './journey.js';
 import { storeMany, emailMany } from './sales.js';
 import { stockAds } from './stock.js';
+import { ALL_MODELS, attrLabel, attrMode, modelFor } from '../platform/attrsource.js';
 
-const MODELS = { lastPlatformClick: 'Triple Whale, last platform click', fullFirstClick: 'Triple Whale, first click',
-  fullLastClick: 'Triple Whale, last click', linear: 'Triple Whale, linear (paid)', linearAll: 'Triple Whale, linear (all)',
-  platform: 'Platform reported' };
+/* Triple Whale's models, the platform model and the 15 Locus models (own tracking PR 4). */
+const MODELS = Object.fromEntries(ALL_MODELS.map(m => [m, attrLabel(m)]));
 const COMPARE = ['prev', 'yoy', 'none'];
 
 /* Run a handler. A NeedsOld thrown anywhere inside becomes a forward of this one request. */
@@ -26,9 +26,11 @@ const orForward = run => async (ctx, input) => {
   }
 };
 
-/* The keys every hub answer starts with. */
-function hubBase(query) {
-  const model = Object.hasOwn(MODELS, query.model || '') ? query.model : 'lastPlatformClick';
+/* The keys every hub answer starts with. With no model named, one brand whose attribution source is 'locus' reads lc:. */
+async function hubBase(ctx, query) {
+  const named = Object.hasOwn(MODELS, query.model || '');
+  const mode = !named && ctx.scope.brand ? attrMode((await ctx.db.one('store.attrSource', {}))?.value) : 'tw';
+  const model = named ? query.model : modelFor(mode, 'lastPlatformClick');
   const cmp = COMPARE.includes(query.cmp) ? query.cmp : 'prev';
   return { model, model_label: MODELS[model], cmp };
 }
@@ -76,7 +78,7 @@ const SHOPIFY_WHY = 'the brand has Shopify store totals or a store source settin
 async function hubRead(ctx, input, rowsFor) {
   const accts = await hubBrands(ctx);
   if (await shopifyInPlay(ctx, accts.map(a => a.act_id))) throw new NeedsOld(SHOPIFY_WHY);
-  const base = hubBase(input.query);
+  const base = await hubBase(ctx, input.query);
   const w = sharedWindow(ctx, accts, askedRange(input.query), base.cmp);
   return { data: { ...base, window: w, brands: await rowsFor(ctx, accts, w) },
     meta: { window: { from: w.from, to: w.to, tz: accts[0].tz } } };

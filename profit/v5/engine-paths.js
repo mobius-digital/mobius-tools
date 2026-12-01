@@ -34,6 +34,7 @@ export const PORTED = [
   "GET /ah/api/series",
   "GET /ah/api/settings",
   "GET /ah/api/team",
+  "GET /pw/api/attr-source",
   "GET /pw/api/brand",
   "GET /pw/api/brand/rules",
   "GET /pw/api/briefs",

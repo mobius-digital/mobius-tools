@@ -5,6 +5,8 @@
 export const APP_NAME = 'Locus';
 export const APP_WORD = APP_NAME.toLowerCase();       // the wordmark beside the mark
 export const AI_NAME = APP_NAME + ' AI';
+/* The server's name for our own attribution source (GET and PUT /api/attr-source, own tracking PR 4). */
+export const OWN_ATTR_MODE = 'locus';
 /* The agency. Typed here only. */
 export const ORG_NAME = 'Mobius Digital';
 export const ORG_SHORT = ORG_NAME.split(' ')[0];

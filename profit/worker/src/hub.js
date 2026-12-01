@@ -30,6 +30,7 @@ import { metaOf } from './brandids.js';
 import { rulesFor, goalOf, LEAD_CPL } from './brand.js';
 import { storeSwitchMany, markSource, sourceOf, storeTag, SHOP_METRICS } from './storesource.js';
 import { memo } from './memo.js';
+import { ALL_MODELS, isLocusModel, attrLabel, touchModel, sideModels, attrModeOf, modelFor } from './attrsource.js';
 /* Speed (2026-10-26): the buyer's list is built once for a page that asks for /api/hub/kept and /api/hub/today at the
    same moment (in-flight calls share, then 20 seconds), and the Agency view's command answer is kept 3 minutes. Keys
    are the exact brand list asked for, and a write clears both (memo.js). The answers are unchanged. */
@@ -39,9 +40,12 @@ const buyerListOnce = (env, ctx, accts) => memo(`bl|${accts.map(a => a.act_id).j
    (ad_daily, ads, meta_campaigns, meta_adsets, activities) stay on the Meta ad account id, so they
    are read with `act_id IN ${metaOf(n)}` (every Meta account the brand has), or joined through
    `connections` when grouped across brands. Triple Whale tables (tw_*) and p_* are the brand's. */
-const MODELS = new Set(['lastPlatformClick', 'fullFirstClick', 'fullLastClick', 'linear', 'linearAll', 'platform']);
-const MODEL_LABEL = { lastPlatformClick: 'Triple Whale, last platform click', fullFirstClick: 'Triple Whale, first click', fullLastClick: 'Triple Whale, last click', linear: 'Triple Whale, linear (paid)', linearAll: 'Triple Whale, linear (all)', platform: 'Platform reported' };
-const TOUCH_FALLBACK = { linear: 'linearAll', platform: 'lastPlatformClick' };
+/* Own tracking PR 4: the 15 Locus models (lc:<model>[@7|@life], track/worker/src/models.js) are accepted by name, and a
+   brand whose attrSource setting is 'locus' gets lc:lastPlatformClick when no model is named (attrsource.js). An explicit
+   model always wins; a 'tw' brand and every all-brands read keep lastPlatformClick. */
+const MODELS = new Set(ALL_MODELS);
+const MODEL_LABEL = Object.fromEntries(ALL_MODELS.map(m => [m, attrLabel(m)]));
+const platCredit = (model, ctx) => (model === 'platform' ? modelFor(ctx?.attrMode, 'lastPlatformClick') : model);
 const num = v => (v == null || !isFinite(+v) ? 0 : +v);
 const div = (a, b) => (b ? a / b : null);
 
@@ -49,7 +53,11 @@ export async function handleHub(ctx) {
   const { path, url, env, json } = ctx;
   if (!path.startsWith('/api/hub/')) return null;
   await checkoutCols(env);
-  const model = MODELS.has(url.searchParams.get('model')) ? url.searchParams.get('model') : 'lastPlatformClick';
+  const asked = url.searchParams.get('model');
+  const actAsked = url.searchParams.get('act') || 'all';
+  /* The brand setting is read only when it can matter: no model named, or the platform model (its Google and TikTok credit). */
+  ctx.attrMode = actAsked === 'all' || (MODELS.has(asked) && asked !== 'platform') ? 'tw' : await attrModeOf(env, actAsked);
+  const model = MODELS.has(asked) ? asked : modelFor(ctx.attrMode, 'lastPlatformClick');
   const cmp = ['prev', 'yoy', 'none'].includes(url.searchParams.get('cmp')) ? url.searchParams.get('cmp') : 'prev';
   const act = url.searchParams.get('act') || 'all';
   const all = await ctx.accountsFor();
@@ -834,7 +842,7 @@ async function adDays(env, a, ids, model) {
     const { results: ar } = await env.DB.prepare(`SELECT date, SUM(revenue) rev, SUM(orders) ord FROM tw_ad_attr WHERE act_id = ?1 AND model = ?2 AND date BETWEEN ?3 AND ?4 AND (platform = 'meta' OR platform IS NULL) AND ad_id IN (${IN2}) GROUP BY date`)
       .bind(act, model, rows[0].date, rows[rows.length - 1].date, ...ids).all();
     for (const r of ar || []) { attr[r.date] = { rev: r.rev || 0, ord: r.ord || 0 }; if (!attrLast || r.date > attrLast) attrLast = r.date; }
-    const { results: lr } = await env.DB.prepare(`SELECT MAX(date) d FROM tw_ad_attr WHERE act_id = ?1 AND model = 'lastPlatformClick'`).bind(act).all().catch(() => ({ results: [] }));
+    const { results: lr } = await env.DB.prepare(`SELECT MAX(date) d FROM tw_ad_attr WHERE act_id = ?1 AND model = ?2`).bind(act, isLocusModel(model) ? 'lc:lastPlatformClick' : 'lastPlatformClick').all().catch(() => ({ results: [] }));
     if (lr && lr[0] && lr[0].d) attrLast = lr[0].d;
   }
   const days = rows.map(r => { const m = metaMetrics(r, model === 'platform' ? null : (attr[r.date] || { rev: 0, ord: 0 }));
@@ -1026,7 +1034,7 @@ async function twPlatformMany(env, ctx, accts, w, model, platform) {
   const lo = w.pf && w.pf < w.from ? w.pf : w.from;
   const acts = accts.map(a => a.act_id);
   const pivs = await twPivotMany(env, acts, lo, w.to, ids);
-  const ats = await attrMany(env, acts, lo, w.to, model === 'platform' ? 'lastPlatformClick' : model, platform);
+  const ats = await attrMany(env, acts, lo, w.to, platCredit(model, ctx), platform);
   return accts.map(a => twPlatformFrom(ctx, a, w, model, P, pivs[a.act_id] || {}, ats[a.act_id] || {}));
 }
 async function allChannelsMany(env, ctx, accts, w, model) {
@@ -1035,7 +1043,7 @@ async function allChannelsMany(env, ctx, accts, w, model) {
   const meta = await metaMany(env, accts, w, model, ctx);
   const ids = [...new Set([...Object.values(TW_PLAT.google).flat(), ...Object.values(TW_PLAT.tiktok).flat(), 'pinterestSpend', 'pinterestAdsSpend', 'pi_adCost', 'amazonAds', 'amazonAdsConversionValue', 'klaviyoPlacedOrderSales', 'totalKlaviyoPlacedOrderTotalPriceCampaigns', 'totalKlaviyoPlacedOrderTotalPriceFlows', 'blendedAds', 'netSales', 'totalNetTaxes', 'newCustomersOrders', 'fb_ads_spend'])];
   const pivs = await twPivotMany(env, acts, lo, w.to, ids);
-  const m = model === 'platform' ? 'lastPlatformClick' : model;
+  const m = platCredit(model, ctx);
   const atG = await attrMany(env, acts, lo, w.to, m, 'google');
   const atT = await attrMany(env, acts, lo, w.to, m, 'tiktok');
   const { results: nc } = await env.DB.prepare(`SELECT o.act_id, o.source, COUNT(*) n FROM tw_orders o WHERE o.act_id IN (${inList(acts.length, 3)}) AND o.date BETWEEN ?1 AND ?2 AND o.customer_id IS NOT NULL
@@ -1186,8 +1194,9 @@ async function creativeBrand(env, a, w, model) {
   const { byAd } = await attrByAd(env, act, w.from, w.to, model, 'meta');
   /* First-click credit per ad, beside the screen's model: an ad Triple Whale credits far more on FIRST
      click starts journeys (top of funnel); one credited more on the last click closes them. */
-  const fc = model === 'fullFirstClick' ? byAd : (await attrByAd(env, act, w.from, w.to, 'fullFirstClick', 'meta')).byAd;
-  const lc = model === 'lastPlatformClick' ? byAd : (await attrByAd(env, act, w.from, w.to, 'lastPlatformClick', 'meta')).byAd;
+  const side = sideModels(model);   // Triple Whale's pair, or the Locus pair in the same window (attrsource.js)
+  const fc = model === side.first ? byAd : (await attrByAd(env, act, w.from, w.to, side.first, 'meta')).byAd;
+  const lc = model === side.last ? byAd : (await attrByAd(env, act, w.from, w.to, side.last, 'meta')).byAd;
   const { results: camps } = await env.DB.prepare(`SELECT campaign_id, name, objective FROM meta_campaigns WHERE act_id IN ${metaOf(1)}`).bind(act).all().catch(() => ({ results: [] }));
   const { results: setRows } = await env.DB.prepare(`SELECT adset_id, name FROM meta_adsets WHERE act_id IN ${metaOf(1)}`).bind(act).all().catch(() => ({ results: [] }));
   const sName = Object.fromEntries((setRows || []).map(x => [x.adset_id, x.name]));
@@ -1319,7 +1328,7 @@ function emailFrom(ctx, a, w, piv) {
 
 /* ---------- Drill: the orders behind a cell, and one customer's journey ---------- */
 async function ordersFor(env, a, w, model, url) {
-  const m = TOUCH_FALLBACK[model] || model;
+  const m = touchModel(model);
   const ad = url.searchParams.get('ad'), adset = url.searchParams.get('adset'), campaign = url.searchParams.get('campaign'), platform = url.searchParams.get('platform');
   let filter = '', bind = [a.act_id, m, w.from, w.to];
   if (ad) { filter = 'AND t.ad_id = ?5'; bind.push(ad); }
@@ -1340,7 +1349,7 @@ async function customerFor(env, a, customer) {
   if (!customer) return { error: 'customer required' };
   const { results: orders } = await env.DB.prepare(`SELECT order_id, date, total, source, products_json FROM tw_orders WHERE act_id = ?1 AND customer_id = ?2 ORDER BY date`).bind(a.act_id, customer).all();
   const ids = (orders || []).map(o => o.order_id);
-  const { results: touches } = ids.length ? await env.DB.prepare(`SELECT t.order_id, t.model, t.platform, t.click_date, x.name ad_name FROM tw_order_touch t LEFT JOIN ads x ON x.ad_id = t.ad_id WHERE t.act_id = ?1 AND t.order_id IN (${ids.map((_, i) => `?${i + 2}`).join(',')})`).bind(a.act_id, ...ids).all() : { results: [] };
+  const { results: touches } = ids.length ? await env.DB.prepare(`SELECT t.order_id, t.model, t.platform, t.click_date, x.name ad_name FROM tw_order_touch t LEFT JOIN ads x ON x.ad_id = t.ad_id WHERE t.act_id = ?1 AND t.model NOT LIKE 'lc:%' AND t.order_id IN (${ids.map((_, i) => `?${i + 2}`).join(',')})`).bind(a.act_id, ...ids).all() : { results: [] };
   return { customer, orders: (orders || []).map(o => ({ ...o, touches: (touches || []).filter(t => t.order_id === o.order_id) })), lifetime: (orders || []).reduce((s, o) => s + num(o.total), 0) };
 }
 

@@ -14,6 +14,7 @@
 
 import { numText } from '../../kit/number.js';
 import { HANDS_OFF_DEFAULT } from '../../session.js';
+import { APP_NAME, OWN_ATTR_MODE } from '../../config.js';
 
 export const SECTIONS = Object.freeze([
   { id: 'goals', label: 'Goals and ad rules' },
@@ -258,6 +259,19 @@ export const STORE_MODES = Object.freeze([
 export function storeView(a) {
   const mode = a && STORE_MODES.some(m => m.id === a.mode) ? a.mode : 'auto';
   return { mode, modeLabel: STORE_MODES.find(m => m.id === mode).label, label: (a && a.store_label) || null, source: (a && a.store_source) || null };
+}
+
+/* ---------- attribution source (own tracking PR 4) ---------- */
+export const ATTR_MODES = Object.freeze([
+  { id: 'tw', label: 'Triple Whale', hint: 'Sales, ROAS and CPA credited by Triple Whale. The default.' },
+  { id: OWN_ATTR_MODE, label: APP_NAME + ' tracking', hint: 'Our own pixel and order join. Waits until the brand passes its tracking checks.' },
+]);
+/** -> { mode, modeLabel, from, share, orders, gate } from GET /api/attr-source. */
+export function attrView(a) {
+  const mode = a && a.mode === OWN_ATTR_MODE ? OWN_ATTR_MODE : 'tw';
+  const c = (a && a.coverage_14d) || {};
+  return { mode, modeLabel: ATTR_MODES.find(m => m.id === mode).label, from: (a && a.lc_from) || null,
+    share: c.share == null ? null : c.share, orders: c.orders || 0, gate: !!(a && a.gate) };
 }
 
 /* ---------- who may save what ---------- */
