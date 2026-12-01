@@ -44,7 +44,9 @@ await check('webEstimate scales a live row by Shopify\'s web share so far (sales
 });
 await check('webHours puts the day\'s web share on every hour; no web figure leaves the hours alone', () => {
   const h = webHours([{ hour: 0, sales: 10 }, { hour: 1, sales: 30 }], { sales: 40, web_sales: 20 });
-  assert.deepEqual(h.map(x => x.web_sales), [5, 15]); assert.ok(h.every(x => x.web_est));
+  assert.deepEqual(h.map(x => x.web_sales), [5, 15]); assert.ok(h.every(x => !x.web_est), 'a closed day: its hours are not an estimate');
+  const t = webHours([{ hour: 0, sales: 10 }], { sales: 40, web_sales: 20, web_est: true });
+  assert.ok(t.every(x => x.web_est), 'today: its hours are, like the day');
   const same = [{ hour: 0, sales: 10 }];
   assert.equal(webHours(same, { sales: 10 }), same);
 });

@@ -370,7 +370,9 @@ export function webEstimate(row, shopRow) {
 export function webHours(hours, row) {
   if (!Array.isArray(hours) || !row || row.web_sales == null) return hours;
   const k = row.sales > 0 ? Math.min(1, Math.max(0, row.web_sales / row.sales)) : 1;
-  return hours.map(h => ({ ...h, web_sales: h.sales == null ? null : h.sales * k, web_est: true }));
+  /* the hours of a closed day are its measured online store total spread by the hourly shape: marked an estimate only
+     when the day itself is one (today), so Yesterday never reads "today estimated" (review round 2) */
+  return hours.map(h => ({ ...h, web_sales: h.sales == null ? null : h.sales * k, ...(row.web_est ? { web_est: true } : {}) }));
 }
 
 /** The first of `starts` from which every day to `to` has its online store split (webCovered), or null. */

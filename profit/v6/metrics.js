@@ -83,7 +83,9 @@ export function storeRead(d) {
   if (!d || typeof d !== 'object' || d.scope) return d;
   let scope = storeScope(d);
   if (!scope.webOnly) return { ...d, scope };
-  const est = [d.totals, ...(Array.isArray(d.rows) ? d.rows : []), ...(Array.isArray(d.hours) ? d.hours : [])].some(r => r && r.web_est);
+  /* the estimate is said when a day is one (today's live row): taken from the totals and rows, never the hours, which
+     only spread a day by its hourly shape (review round 2: Yesterday read "today estimated") */
+  const est = [d.totals, ...(Array.isArray(d.rows) ? d.rows : [])].some(r => r && r.web_est);
   if (est) scope = STORE_SCOPE.web_est;
   /* Every web_<key> the read sends takes the place of <key> (the whole store's stays as all_<key>): sales, orders,
      new customers, AOV, CAC, MER and the costs scaled to the online store (the worker's storesource.js withWeb,
