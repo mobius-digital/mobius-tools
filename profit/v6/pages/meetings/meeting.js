@@ -148,7 +148,13 @@ function controller(root, ctx, kind) {
   /* a brand picked on a client call changes ?brand= (the router does not redraw for a query change) */
   /* a new controller replaces this one; this one's stop() stops it too, so the page's cleanup reaches it */
   const restart = () => { C.stop(); swap(root); C.stopped = true; const n = controller(root, ctx, kind); C.next = n; n.start(); };
-  const onQuery = () => { if (isClient && query().get('brand') && (!C.act || brandBySlug(query().get('brand'))?.id !== C.act)) restart(); };
+  /* a pick, another brand, or Back to the picker (?brand= gone): the call follows the address */
+  const onQuery = () => {
+    if (!isClient) return;
+    const want = query().get('brand');
+    const id = want ? (brandBySlug(want) || {}).id || null : null;
+    if (id !== (C.act || null)) restart();
+  };
 
   function failed(e) {
     const retry = h('button', { type: 'button', class: 'btn secondary' }, ic('refresh'), 'Try again');

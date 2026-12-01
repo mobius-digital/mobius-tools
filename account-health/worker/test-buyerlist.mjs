@@ -7,7 +7,7 @@
 import { DatabaseSync } from 'node:sqlite';
 import assert from 'node:assert/strict';
 import { buildBuyerList, setState, readState, buyerMessage, buyerPostTick, buyerSettings, saveBuyerSettings, headOf, oneLine, shortWhy, DEFAULT_BUYER_CHANNEL,
-  normDays, isLaunchDay, nextLaunchDay, launchedRows, isStalled, stalledRow, cardOf, callRow, adIdOf, setDecision, readDecisions, pastTense, whatWeDidText } from './src/buyerlist.js';
+  normDays, isLaunchDay, nextLaunchDay, launchedRows, isStalled, stalledRow, cardOf, callRow, adIdOf, factNum, aiSpendOff, setDecision, readDecisions, pastTense, whatWeDidText } from './src/buyerlist.js';
 import { cardToLive } from './src/launch.js';
 
 const db = new DatabaseSync(':memory:');
@@ -296,9 +296,20 @@ await check('UL-6: the card and the rule read the same numbers; an ad id is neve
   assert.equal(c.because, '$255 in 14 days, $85 a new customer.');
   assert.equal(c.do, 'Pause this ad set');
   assert.deepEqual(c.ad_ids, ['120200000000000001']);
-  /* a read that agrees keeps its words */
-  const k = cardOf({ kind: 'cut', name: 'Hook B', action: 'Pause', why: 'x', spend: 90, days: 7, currency: 'USD', card: { facts: [{ l: 'Spend 7d', v: '$92' }], because: 'The set works; this ad does not.' } });
-  assert.equal(k.because, 'The set works; this ad does not.'); assert.equal(k.facts[0].v, '$90');
+  /* a read that agrees keeps its words and its own chips (CTR, frequency, first click: what a refresh is made on) */
+  const k = cardOf({ kind: 'refresh', name: 'Hook B', action: 'New ads', why: 'x', spend: 412, days: 7, results: 9, roas: 2.6, goal_roas: 2.5, metric: 'roas', currency: 'USD',
+    card: { facts: [{ l: 'Spend 7d', v: '$412' }, { l: 'ROAS', v: '2.6x vs 2.5x' }, { l: 'CTR', v: '1.4% was 1.9%' }, { l: 'Freq', v: '3.4' }, { l: 'First click', v: '6 sales' }], because: 'The set works; this ad does not.' } });
+  assert.equal(k.because, 'The set works; this ad does not.');
+  assert.deepEqual(k.facts.map(f => f.l), ['Spend 7d', 'ROAS', 'CTR', 'Freq', 'First click']);
+  /* only the number that disagrees is swapped */
+  const sw = cardOf({ kind: 'cut', name: 'X', action: 'Pause', why: 'x', spend: 412, days: 7, roas: 1.2, goal_roas: 2.5, metric: 'roas', currency: 'USD',
+    card: { facts: [{ l: 'Spend 7d', v: '$412' }, { l: 'ROAS', v: '2.6x' }, { l: 'CTR', v: '1.4%' }] } });
+  assert.equal(sw.facts.find(f => f.l === 'ROAS').v, '1.2x vs 2.5x'); assert.equal(sw.facts.find(f => f.l === 'CTR').v, '1.4%');
+  /* short money is read as money: "$1.2K" agrees with $1,200, so the read is not stale */
+  assert.equal(factNum('$1.2K'), 1200); assert.equal(factNum('$3.4M'), 3400000); assert.equal(factNum('$1,400'), 1400); assert.equal(factNum('2.6x vs 2.5x'), 2.6); assert.equal(factNum('none'), null);
+  assert.equal(aiSpendOff([{ l: 'Spend 7d', v: '$1.2K' }], 1200), false);
+  const kk = cardOf({ kind: 'cut', name: 'Y', action: 'Pause', why: 'rule words', spend: 1200, days: 7, currency: 'USD', card: { facts: [{ l: 'Spend 7d', v: '$1.2K' }], because: 'Read words.' } });
+  assert.equal(kk.because, 'Read words.');
   /* top_ad from the profit worker is an object */
   assert.equal(adIdOf({ ad_id: '120200000000000002', name: 'x', share: 0.7 }), '120200000000000002');
   assert.equal(adIdOf({}), null); assert.equal(adIdOf('5'), '5');

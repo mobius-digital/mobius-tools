@@ -19,6 +19,7 @@ await ok('UL-2: the client call listens for ?brand= before the picker draws, and
   assert.ok(start > 0 && listen > start && pick > listen, 'the listener is added before the picker returns');
   assert.equal(s.split("window.addEventListener('lx:query', onQuery)").length - 1, 1, 'added once');
   assert.match(s, /window\.removeEventListener\('lx:query', onQuery\)/, 'and removed on stop');
+  assert.match(s, /if \(id !== \(C\.act \|\| null\)\) restart\(\);/, 'Back to the picker (?brand= gone) restarts too');
 });
 
 await ok('UL-3: a client call never appends a null (append() prints it as the word "null")', () => {
@@ -49,9 +50,11 @@ await ok('UL-8: only models with numbers are listed (no "Not in" rows)', () => {
 
 await ok('UL-9: the orders tab repeats the cell and says which part it lists', () => {
   const o = n => Array.from({ length: n }, (_, i) => ({ id: String(i) }));
-  const p = ordersList(o(128), 456);
+  const p = ordersList(o(128), 456, true);
   assert.equal(p.cell, 456); assert.equal(p.partial, true);
-  assert.equal(p.note, 'Showing the newest 128 of 456 orders: the order list is read newest first and stops at 128.');
+  assert.equal(p.note, 'Showing the newest 128 of 456 orders: the order list stops at its newest 128.');
+  assert.equal(ordersList(o(128), 456, false).note, 'Showing 128 of the 456 orders in the cell, newest first.', 'no cause claimed when the read was not capped');
+  assert.equal(ordersList(o(14), 12).note, '14 orders listed, newest first; the cell counts 12.');
   const all = ordersList(o(12), 12);
   assert.equal(all.partial, false); assert.equal(all.note, 'All 12 orders, newest first.');
   assert.equal(ordersList(o(1), null).note, 'All 1 order, newest first.');
@@ -71,8 +74,20 @@ await ok('UL-7: a client reads only a sent report; the last one sent is one tap 
   assert.equal(lastSentRow([], 'weekly'), null);
   assert.equal(reportRowFor(rows, { kind: 'weekly', from: '2026-11-23' }).status, 'draft');
   const s = src('pages/reports/report.js');
-  assert.match(s, /if \(asClient\(\) && row && !sent\) return \{ b, notSent: true/);
+  /* decided from the week: a real client's list has sent rows only, so no draft row is needed */
+  assert.match(s, /if \(asClient\(\) && !sent && list\.state !== 'error'\) return \{ b, notSent: true/);
   assert.match(s, /sent && asClient\(\)/, 'a sent report is frozen for a client whatever the model');
+});
+
+await ok('UL-7: the sample answers a client as the worker does: sent rows only, so the gate cannot need a draft row', async () => {
+  const { reportList } = await import('../pages/reports/reads.js');
+  const { setReader } = await import('../data.js');
+  setReader(async () => ({}), { sample: true });
+  const b = { id: 'brand_northlake_golf' };
+  const team = await reportList(b, '2026-12-01'), client = await reportList(b, '2026-12-01', { client: true });
+  assert.ok(team.rows.some(r => r.status === 'draft'));
+  assert.ok(client.rows.length && client.rows.every(r => r.status === 'sent'));
+  setReader(null);
 });
 
 await ok('Reports: Sale recaps is hidden while it is empty', () => {

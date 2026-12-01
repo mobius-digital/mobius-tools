@@ -479,10 +479,11 @@ export function cardOf(r) {
     r.kind === 'launch' && r.n_ads ? fact('Approved ads', r.n_ads) : null,
   ].filter(Boolean).slice(0, 6);
   /* UL-6: the morning read can see another window than the rule (a card saying "Spend 14d $0" under a rule that
-     says "$255 in 14 days"). A rule row's own numbers lead: its facts are the rule's, and a read whose spend
-     disagrees with the rule's spend is stale, so its words give way to the rule's too. AI only rows keep the read. */
+     says "$255 in 14 days"). On a rule row the read's chips stay (CTR, frequency, first click: what a refresh call is
+     made on); only a number the rule also has and that disagrees with it is swapped for the rule's. A read whose
+     spend disagrees is stale, so its words give way to the rule's too. AI only rows keep the read as it is. */
   const stale = r.kind !== 'ai' && r.spend != null && c.facts && c.facts.length && aiSpendOff(c.facts, +r.spend);
-  const facts = r.kind !== 'ai' && ruleFacts.length ? ruleFacts : c.facts && c.facts.length ? c.facts : ruleFacts;
+  const facts = c.facts && c.facts.length ? (r.kind !== 'ai' ? mergeFacts(c.facts, ruleFacts) : c.facts) : ruleFacts;
   const decide = typeof c.decide === 'boolean' ? c.decide : !!r.do || ['raise', 'cut', 'trim', 'refresh', 'tidy', 'launch'].includes(kind);
   const ids = [...new Set([...(Array.isArray(c.ad_ids) ? c.ad_ids : []), r.ad_id, r.top_ad, r.anchor_ad].map(adIdOf).filter(id => id && !/object/i.test(id)))];
   return { kind, level, object: c.object || (r.set ? `${r.name} in ${r.set}` : r.name || ''), do: noDash((stale ? '' : c.do) || r.action || ''), facts, because: noDash((stale ? '' : c.because) || r.why_full || r.why || ''),
@@ -490,11 +491,25 @@ export function cardOf(r) {
 }
 /** Does a read's "Spend" fact disagree with the rule's spend (more than $5 and 10% apart)? */
 export function aiSpendOff(facts, spend) {
-  const f = (facts || []).find(x => x && /^spend\b/i.test(String(x.l || '')));
+  const f = (facts || []).find(x => x && factKey(x.l) === 'spend');
   if (!f || !Number.isFinite(spend)) return false;
-  const v = +String(f.v || '').replace(/[^0-9.\-]/g, '');
-  if (!Number.isFinite(v)) return false;
-  return Math.abs(v - spend) > Math.max(5, 0.1 * Math.max(v, spend));
+  return off('spend', factNum(f.v), spend);
+}
+/** The first number in a chip's value: "$1.2K" is 1200, "$3.4M" 3400000, "2.6x vs 2.5x" 2.6, "$1,400" 1400. null when none. */
+export function factNum(v) {
+  const m = /(-?)\$?\s*((?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?|\.\d+)(?:\s*([KkMm])(?![a-z]))?/.exec(String(v == null ? '' : v));
+  if (!m) return null;
+  const n = +m[2].replace(/,/g, '') * (m[3] ? (/k/i.test(m[3]) ? 1e3 : 1e6) : 1) * (m[1] ? -1 : 1);
+  return Number.isFinite(n) ? n : null;
+}
+/* which number a chip holds, so a read's chip can be set against the rule's */
+const factKey = l => { const s = String(l || ''); return /^spend\b/i.test(s) ? 'spend' : /^(sales|leads)\b/i.test(s) ? 'results' : /^roas\b/i.test(s) ? 'roas' : /^cost per\b/i.test(s) ? 'cpa' : null; };
+const TOL = { spend: 5, cpa: 2, roas: 0.05, results: 0.5 };
+const off = (k, a, b) => a != null && Number.isFinite(b) && Math.abs(a - b) > Math.max(TOL[k] || 0, 0.1 * Math.max(Math.abs(a), Math.abs(b)));
+/** The read's chips with any number the rule also has and disagrees with swapped for the rule's chip. */
+export function mergeFacts(read = [], rule = []) {
+  const byKey = new Map(rule.map(f => [factKey(f.l), f]).filter(([k]) => k));
+  return read.map(f => { const k = factKey(f && f.l); const rf = k && byKey.get(k); return rf && off(k, factNum(f.v), factNum(rf.v)) ? rf : f; });
 }
 /** Every ad behind each row (the set's ads over 7 days, biggest spend first; the row's own ad first; Triple Whale sales),
  *  with covers from R2 for the first `COVER_CAP` ads. One adNumbers read per 5 sets per brand, never per row. */

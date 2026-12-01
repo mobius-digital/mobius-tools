@@ -519,12 +519,16 @@ export function headRows(ad, picked, got = {}) {
 /** The orders tab's head line: { cell, partial, note }. cell: the count in the cell the tab was opened from. A list
     shorter than the cell says which part it shows (the read lists the newest orders only). */
 export const ORDERS_PAGE = 50;
-export function ordersList(orders = [], cellCount = null) {
+export function ordersList(orders = [], cellCount = null, capped = false) {
   const n = orders.length;
+  const N = v => v.toLocaleString('en-US');
   const cell = cellCount != null && Number.isFinite(+cellCount) ? Math.round(+cellCount) : null;
   const partial = cell != null && n < cell;
-  const note = partial ? `Showing the newest ${n.toLocaleString('en-US')} of ${cell.toLocaleString('en-US')} orders: the order list is read newest first and stops at ${n.toLocaleString('en-US')}.`
-    : `All ${n.toLocaleString('en-US')} ${n === 1 ? 'order' : 'orders'}, newest first.`;
+  /* the cause is said only when it is known: a capped read stops at its newest rows */
+  const note = partial && capped ? `Showing the newest ${N(n)} of ${N(cell)} orders: the order list stops at its newest ${N(n)}.`
+    : partial ? `Showing ${N(n)} of the ${N(cell)} orders in the cell, newest first.`
+    : cell != null && n > cell ? `${N(n)} orders listed, newest first; the cell counts ${N(cell)}.`
+    : `All ${N(n)} ${n === 1 ? 'order' : 'orders'}, newest first.`;
   return { cell, partial, note };
 }
 

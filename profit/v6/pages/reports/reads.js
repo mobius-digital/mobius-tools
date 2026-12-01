@@ -8,9 +8,10 @@ import { isSample } from '../../data.js';
 import { latestPeriod, stepPeriod, addDays } from './model.js';
 
 /** { rows: [{ period, period_start, period_end, status, sent_at, read_status }], asOf, state, stateNote } */
-export async function reportList(brand, today) {
+export async function reportList(brand, today, { client = false } = {}) {
   if (!brand || brand === 'all') return { rows: [], asOf: null, state: 'ok', stateNote: null };
-  if (isSample()) return { rows: sampleRows(today), asOf: new Date(Date.now() - 4 * 60e3).toISOString(), state: 'ok', stateNote: null };
+  /* the sample answers a client as the worker does (brandguard sentOnlyList): sent rows only, never a draft */
+  if (isSample()) return { rows: sampleRows(today).filter(r => !client || r.status === 'sent'), asOf: new Date(Date.now() - 4 * 60e3).toISOString(), state: 'ok', stateNote: null };
   const r = await load('/api/reports?act=' + enc(brand.id), 'ah', { maxAge: 5 * 60e3 });
   if (!r.data) return { rows: [], asOf: null, state: 'error', stateNote: r.error ? String(r.error.message || r.error) : 'Could not read the reports' };
   const rows = (r.data.rows || r.data.reports || []).filter(x => x && (x.period === 'weekly' || x.period === 'monthly'));
