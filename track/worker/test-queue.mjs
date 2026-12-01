@@ -80,5 +80,16 @@ await ok('a D1 failure retries the whole batch and leaves no partial rows', asyn
   const again = batchOf(list.slice(1)); await consume(again, env);
   assert.equal(again.retried, 0); assert.equal(px.prepare(`SELECT COUNT(*) n FROM lc_event`).get().n, 5);
 });
-console.log(`\n${n}/4 passed`);
-if (n !== 4) process.exit(1);
+await ok('review 14: embed_seen_at is written at most once an hour per store', async () => {
+  _resetEnsure();
+  const { env, shared } = makeEnv();
+  shared.exec(`INSERT INTO p_lc_shop (shop, act_id, ingest_key, embed_seen_at) VALUES ('${SHOP}', 'brand_north_kites', 'k0123456789abcdef', datetime('now', '-10 minutes'))`);
+  const before = shared.prepare(`SELECT embed_seen_at FROM p_lc_shop`).get().embed_seen_at;
+  await consume(batchOf([list[4]]), env);
+  assert.equal(shared.prepare(`SELECT embed_seen_at FROM p_lc_shop`).get().embed_seen_at, before, 'seen 10 minutes ago: not written again');
+  shared.exec(`UPDATE p_lc_shop SET embed_seen_at = datetime('now', '-2 hours')`);
+  await consume(batchOf([list[4]]), env);
+  assert.ok(shared.prepare(`SELECT embed_seen_at > datetime('now', '-1 minute') AS fresh FROM p_lc_shop`).get().fresh, 'seen 2 hours ago: refreshed');
+});
+console.log(`\n${n}/5 passed`);
+if (n !== 5) process.exit(1);

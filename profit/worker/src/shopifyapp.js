@@ -202,7 +202,7 @@ $('optRemove').onclick=async()=>{try{await shopify.scopes.revoke(OPT);}catch(e){
 let pxLink=null;
 function pxShow(d){if(!d||!d.available){$('pxCard').hidden=true;return;}$('pxCard').hidden=false;pxLink=d.embed_link;
  $('pxText').textContent=d.on?PX_ON:PX_OFF;$('pxOn').hidden=!!d.on;$('pxOff').hidden=!d.on;$('pxEmbed').hidden=!d.on||!pxLink;
- $('pxStatus').textContent=d.on?('Last visit received: '+(d.last_event_at||'none yet')+(d.embed_seen_at?'. Theme embed: on.':'. Theme embed: not seen yet.')):(d.error||'');}
+ $('pxStatus').textContent=d.on?('Last visit received: '+(d.last_event_at||'none yet')+(d.embed_on?'. Theme embed: on.':d.embed_seen_at?'. Theme embed: not seen in the last day.':'. Theme embed: not seen yet.')):(d.error||'');}
 async function px(method,body){try{const t=await shopify.idToken();const r=await fetch('/shopify/app/api/pixel',{method,headers:{Authorization:'Bearer '+t,'Content-Type':'application/json'},body:body?JSON.stringify(body):undefined});pxShow(await r.json());}catch(e){$('pxCard').hidden=true;}}
 $('pxOn').onclick=async()=>{try{await shopify.scopes.request(PX);}catch(e){}await px('POST',{on:true});};
 $('pxOff').onclick=()=>px('POST',{on:false});
@@ -296,7 +296,7 @@ async function appPixel(request, env, shop, access, F) {
   const scopes = (d.currentAppInstallation?.accessScopes || []).map(x => x.handle).filter(Boolean).join(',');
   if (scopes) await env.DB.prepare(`UPDATE p_shopify SET scopes = ?2 WHERE shop = ?1`).bind(shop, scopes).run().catch(() => {});
   const row = await env.DB.prepare(`SELECT act_id FROM p_shopify WHERE shop = ?1`).bind(shop).first().catch(() => null);
-  const base = () => pixelStatus(env, shop, { scopes }).then(s => ({ ...s, available: !!row?.act_id, embed_link: embedLink(shop, env.SHOPIFY_API_KEY) }));
+  const base = verify => pixelStatus(env, shop, { scopes, token: verify ? access : null, F }).then(s => ({ ...s, available: !!row?.act_id, embed_link: embedLink(shop, env.SHOPIFY_API_KEY) }));
   if (request.method === 'POST') {
     const b = await request.json().catch(() => ({}));
     try {
@@ -308,6 +308,8 @@ async function appPixel(request, env, shop, access, F) {
       return { ...(await base()), error: e.code === 'needs_scopes' ? 'Shopify did not grant the two permissions. Press Turn on again and choose Allow.' : 'Visit tracking could not be switched just now. Try again.' };
     }
   }
-  return base();
+  /* A GET also asks Shopify whether the pixel still exists (a reinstall removes it), so the card never says "on"
+     for a pixel that is gone. */
+  return base(request.method === 'GET');
 }
 export const _test = { page };

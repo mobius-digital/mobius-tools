@@ -15,8 +15,14 @@ name = "locus-track"
 main = "src/worker.js"
 compatibility_date = "2026-07-01"
 
+# Workers Logs keeps our own console.error lines. Invocation logs (one record per request with its request metadata)
+# are OFF: every pixel hit would otherwise leave a request record in Cloudflare's log store, and this worker promises
+# never to keep the IP or the user agent. Keys: developers.cloudflare.com/workers/observability/logs/workers-logs/
 [observability]
 enabled = true
+
+[observability.logs]
+invocation_logs = false
 
 # Visitor events, sessions and id links (schema.sql). The test copy is what `wrangler dev --remote` uses.
 [[d1_databases]]

@@ -47,5 +47,10 @@ ok('schema.sql holds exactly the statements the worker creates', () => {
     .split(';').map(norm).filter(Boolean);
   assert.deepEqual(file, TRACK_DDL.map(norm));
 });
-console.log(`\n${n}/3 passed`);
-if (n !== 3) process.exit(1);
+ok('review 1: wrangler.toml keeps our own logs but switches invocation logs (request metadata per hit) off', () => {
+  const toml = readFileSync(new URL('./wrangler.toml', import.meta.url), 'utf8');
+  assert.match(toml, /^\[observability\]\s*\nenabled = true$/m);
+  assert.match(toml, /^\[observability\.logs\]\s*\ninvocation_logs = false$/m);
+});
+console.log(`\n${n}/4 passed`);
+if (n !== 4) process.exit(1);

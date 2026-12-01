@@ -86,5 +86,72 @@ await ok('index.js subscribes every event in EVENTS and checks consent before se
   const block = readFileSync(new URL('../extensions/locus-embed/blocks/locus-embed.liquid', import.meta.url), 'utf8');
   assert.match(block, /"target": "head"/); assert.match(block, /"javascript": "locus-embed.js"/);
 });
-console.log(`\n${n}/6 passed`);
-if (n !== 6) process.exit(1);
+/* ---- index.js itself, run against a fake Web Pixels sandbox (review findings 5, 6 and 15) ---- */
+const { readFileSync, writeFileSync, mkdtempSync } = await import('node:fs');
+const { tmpdir } = await import('node:os');
+const { join } = await import('node:path');
+const { pathToFileURL } = await import('node:url');
+const coreUrl = new URL('../extensions/locus-pixel/src/core.js', import.meta.url).href;
+const indexSrc = readFileSync(new URL('../extensions/locus-pixel/src/index.js', import.meta.url), 'utf8')
+  .replace(`import { register } from '@shopify/web-pixels-extension';`, 'const register = globalThis.__lcRegister;')
+  .replace(`from './core.js'`, `from ${JSON.stringify(coreUrl)}`);
+const harnessDir = mkdtempSync(join(tmpdir(), 'lcpixel-'));
+let loads = 0;
+/** Load the pixel in one "tab". jar = the cookie jar (shared across tabs of one browser); storage: 'ok' | 'reject'. */
+async function tab(jar, { storage = 'ok', posts }) {
+  const mem = new Map(), session = new Map();
+  const area = m => storage === 'reject'
+    ? { getItem: () => Promise.reject(new Error('blocked')), setItem: () => Promise.reject(new Error('blocked')) }
+    : { getItem: async k => (m.has(k) ? m.get(k) : null), setItem: async (k, v) => { m.set(k, String(v)); } };
+  const browser = {
+    cookie: { get: async name => jar.get(name) ?? '', set: async str => { const [nv] = str.split(';'); const i = nv.indexOf('='); jar.set(nv.slice(0, i), nv.slice(i + 1)); return str; } },
+    localStorage: area(mem), sessionStorage: area(session),
+  };
+  const subs = {};
+  globalThis.__lcRegister = fn => fn({ analytics: { subscribe: (n2, cb) => { subs[n2] = cb; } }, browser, init: { customerPrivacy: { analyticsProcessingAllowed: true, marketingAllowed: true } },
+    settings: { accountID: 'k'.repeat(32), endpoint: 'https://track.example', em: '0' }, customerPrivacy: { subscribe() {} } });
+  const file = join(harnessDir, `index-${++loads}.mjs`);
+  writeFileSync(file, indexSrc);
+  globalThis.fetch = async (url, init) => { posts.push(JSON.parse(init.body)); return new Response(null, { status: 204 }); };
+  await import(pathToFileURL(file).href);
+  return async (name, href = 'https://shop.example/products/wedge') => {
+    subs[name]({ id: 'e' + Math.random(), name, timestamp: new Date().toISOString(), clientId: 'c', context: { document: { location: { href }, referrer: '' } }, data: {} });
+    await new Promise(r => setTimeout(r, 30));
+  };
+}
+const realFetch = globalThis.fetch;
+await ok('review 5: storage that rejects does not drop events; every event still goes, with one visitor id and one session', async () => {
+  const posts = [], jar = new Map();
+  const fire = await tab(jar, { storage: 'reject', posts });
+  await fire('page_viewed'); await fire('product_viewed'); await fire('product_added_to_cart');
+  assert.equal(posts.length, 3);
+  assert.equal(new Set(posts.map(p => p.vid)).size, 1); assert.equal(new Set(posts.map(p => p.sid)).size, 1);
+});
+await ok('review 6: a new tab (fresh sessionStorage, same cookies) keeps the session; the embed still finds _lc_sid', async () => {
+  const posts = [], jar = new Map();
+  const one = await tab(jar, { posts });
+  await one('page_viewed', 'https://shop.example/?utm_source=facebook&utm_medium=paid');
+  const two = await tab(jar, { posts });
+  await two('product_viewed', 'https://shop.example/products/wedge');
+  assert.equal(posts.length, 2); assert.equal(posts[1].sid, posts[0].sid, 'same session across tabs');
+  assert.equal(posts[1].vid, posts[0].vid);
+  assert.equal(jar.get('_lc_sid'), posts[0].sid);
+  // even with storage refused in the new tab the cookie carries the session
+  const three = await tab(jar, { storage: 'reject', posts });
+  await three('cart_viewed');
+  assert.equal(posts[2].sid, posts[0].sid);
+  // review 16: the embed writes the cart under the store's market root (/en-ca/cart/update.js), not always /cart
+  assert.match(readFileSync(new URL('../extensions/locus-embed/assets/locus-embed.js', import.meta.url), 'utf8'), /fetch\(\(S\.routes&&S\.routes\.root\|\|'\/'\)\+'cart\/update\.js'/);
+});
+await ok('review 15: cookie.get(name) is used as the value (a value with "=" in it is not lost)', async () => {
+  const posts = [], jar = new Map([['_lc_vid', 'abc=def']]);
+  const fire = await tab(jar, { posts });
+  await fire('page_viewed');
+  assert.equal(posts[0].vid, 'abc=def');
+  const { parseState, pickSession } = await import('../extensions/locus-pixel/src/core.js');
+  assert.equal(parseState('nope'), null); assert.equal(parseState('{"sid":"a b","last":1}'), null);
+  assert.deepEqual(pickSession({ sid: 'a', last: 1 }, { sid: 'b', last: 2 }), { sid: 'b', last: 2 });
+});
+globalThis.fetch = realFetch;
+console.log(`\n${n}/9 passed`);
+if (n !== 9) process.exit(1);

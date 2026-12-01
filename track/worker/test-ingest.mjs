@@ -2,7 +2,7 @@
  * CORS headers, consent enforced again on the server, email hash only for a store with the flag.
  *   node test-ingest.mjs   (from track/worker) */
 import assert from 'node:assert/strict';
-import worker, { _clearKeys, MAX_BODY, deviceOf } from './src/worker.js';
+import worker, { _clearKeys, MAX_BODY, deviceOf, cleanPath, readCapped } from './src/worker.js';
 import { makeEnv } from './test-d1.mjs';
 
 const KEY = '0123456789abcdef0123456789abcdef', OFF = 'ffffffffffffffffffffffffffffffff';
@@ -84,5 +84,34 @@ await ok('OPTIONS preflight and GET /health; other methods refused', async () =>
   assert.deepEqual(h, { ok: true, queue: 'bound' });
   assert.equal((await post(env, null, { method: 'GET' })).status, 405);
 });
-console.log(`\n${n}/7 passed`);
-if (n !== 7) process.exit(1);
+await ok('review 8: the path loses any query or fragment the browser left on it, and one-time token pages are cut back', async () => {
+  const { env } = setup();
+  await post(env, body({ u: { p: '/products/wedge?email=jane%40example.com#x', q: {} } }));
+  await post(env, body({ id: 'e2', u: { p: '/account/reset/123/abcSECRETtoken', q: {} } }));
+  await post(env, body({ id: 'e3', u: { p: '/5551234/orders/abcSECRET/authenticate', q: {} } }));
+  assert.deepEqual(env.EVENTS.sent.map(m => m.path), ['/products/wedge', '/account', '/5551234']);
+  assert.equal(cleanPath('?a=1'), '/'); assert.equal(cleanPath(''), null);
+});
+await ok('review 9: a body over 8 KB is dropped without a content-length header too (the read stops at the cap)', async () => {
+  const { env } = setup();
+  let pulled = 0;
+  const chunk = new TextEncoder().encode('x'.repeat(4096));
+  const stream = new ReadableStream({ pull(c) { pulled++; if (pulled > 50) c.close(); else c.enqueue(chunk); } });
+  const r = await worker.fetch(new Request('https://track.example/e', { method: 'POST', headers: { 'user-agent': IPHONE }, body: stream, duplex: 'half' }), env);
+  assert.equal(r.status, 204); assert.equal(env.EVENTS.sent.length, 0);
+  assert.ok(pulled < 10, `stopped early (read ${pulled} chunks of 50)`);
+  const small = new TextEncoder().encode(JSON.stringify(body()));
+  const s2 = new ReadableStream({ start(c) { c.enqueue(small); c.close(); } });
+  await worker.fetch(new Request('https://track.example/e', { method: 'POST', headers: { 'user-agent': IPHONE }, body: s2, duplex: 'half' }), env);
+  assert.equal(env.EVENTS.sent.length, 1, 'a small body with no content-length still goes through');
+  assert.equal(await readCapped(new Request('https://x.example/', { method: 'POST', body: 'abc' }), 2), null);
+});
+await ok('review 13: a failed key read is not kept, so the next event after a D1 blip goes through', async () => {
+  const { env } = setup();
+  env.DB.fail = /p_lc_shop/;
+  await post(env, body()); assert.equal(env.EVENTS.sent.length, 0);
+  env.DB.fail = null;
+  await post(env, body()); assert.equal(env.EVENTS.sent.length, 1);
+});
+console.log(`\n${n}/10 passed`);
+if (n !== 10) process.exit(1);

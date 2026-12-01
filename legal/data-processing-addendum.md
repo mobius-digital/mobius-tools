@@ -93,9 +93,10 @@ that survive the end of their engagement.
 
 Aggregated reporting data is retained while the services are active and for up to 30 days
 after they end or after the Client disconnects the data source, after which it is deleted.
-Visitor data: page view records are deleted after 90 days, raw daily copies after 30 days,
-and all visitor data within 30 days of the Client turning visit tracking off for good or
-uninstalling the app (at once on Shopify's `shop/redact` notice).
+Visitor data: page view records are deleted after 90 days and raw daily copies after 30
+days. All visitor data is deleted when the Client uninstalls the app (on Shopify's
+`shop/redact` notice, 48 hours after the uninstall). Turning visit tracking off stops new
+visitor data at once; what was already recorded is deleted on the Client's written request.
 Mobius will delete the data sooner on the Client's written request.
 
 ## 8. Assisting the Client

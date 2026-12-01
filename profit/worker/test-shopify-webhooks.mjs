@@ -268,6 +268,19 @@ await ok('customers/redact and shop/redact leave a request in lc_redact_queue; s
   await hook('customers/data_request', { shop_domain: SHOP, customer: { id: 777 } });
   assert.match(JSON.parse(db.prepare(`SELECT export_json FROM p_shop_data_requests ORDER BY id DESC`).get().export_json).visitor_data, /visit records/);
 });
-console.log(`\n${n}/19 passed`);
-if (n !== 19) process.exit(1);
+await ok('review 4: app/uninstalled marks that shop\'s pixel off (Shopify removes it with the app); the other shop stays on', async () => {
+  seed();
+  db.exec(`DELETE FROM p_lc_shop`);
+  db.exec(`INSERT INTO p_lc_shop (shop, act_id, ingest_key, enabled, pixel_id) VALUES ('${SHOP}', 'brand_a', 'k_a_0123456789abcdef', 1, 'gid://shopify/WebPixel/1'), ('${OTHER}', 'brand_b', 'k_b_0123456789abcdef', 1, 'gid://shopify/WebPixel/2')`);
+  assert.equal((await hook('app/uninstalled', { id: 1, domain: SHOP })).status, 200);
+  const a = db.prepare(`SELECT enabled, pixel_id, ingest_key FROM p_lc_shop WHERE shop = ?`).get(SHOP);
+  assert.equal(a.enabled, 0); assert.equal(a.pixel_id, null); assert.equal(a.ingest_key, 'k_a_0123456789abcdef');
+  assert.equal(db.prepare(`SELECT enabled FROM p_lc_shop WHERE shop = ?`).get(OTHER).enabled, 1);
+  // review 7: the export says visit records are available on request, not that they were added
+  await hook('customers/data_request', { shop_domain: SHOP, customer: { id: 777 } });
+  const note = JSON.parse(db.prepare(`SELECT export_json FROM p_shop_data_requests ORDER BY id DESC`).get().export_json).visitor_data;
+  assert.match(note, /available on request/); assert.doesNotMatch(note, /added to this export/);
+});
+console.log(`\n${n}/20 passed`);
+if (n !== 20) process.exit(1);
 

@@ -29,7 +29,7 @@ import { handleShopifyApp, REQUIRED_SCOPES, missingScopes } from './shopifyapp.j
 import { shopToken, exchangeCode, ensureTokenColumns } from './shoptoken.js';
 import { syncShopDaily, noteSyncError, ensureShopDaily, backfillShopOrders, holdsAllOrders } from './shopsync.js';
 import { ORDER_TOPICS, handleOrderWebhook, redactCustomer, dataRequest, redactShopOrders, ensureShopOrders, shopifyId } from './shoporders.js';
-import { pixelStatus, pixelOn, pixelOff, embedLink, queueRedact, ensureLcShop } from './shoppixel.js';
+import { pixelStatus, pixelOn, pixelOff, pixelUninstalled, embedLink, queueRedact, ensureLcShop } from './shoppixel.js';
 import { journeyBackfill } from './shopjourney.js';
 import { attrOrder, attrCoverage, pixelList } from './attr.js';
 import { storeSwitch, markSource, sourceOf, storeTag, storeDaily, storeMode, storeSettingKey, STORE_MODES } from './storesource.js';
@@ -2213,6 +2213,8 @@ export default {
         // The token is dead the moment the merchant uninstalls - stop using it.
         await env.DB.prepare(`UPDATE p_shopify SET uninstalled_at = datetime('now'), access_token = '' WHERE shop = ?1`).bind(shop).run().catch(() => {});
         await env.DB.prepare(`UPDATE p_shopify SET refresh_token = NULL, expires_at = NULL, refresh_expires_at = NULL WHERE shop = ?1`).bind(shop).run().catch(() => {});
+        // Shopify removes the app's web pixel with the app: the pixel row says off too (shoppixel.js).
+        await pixelUninstalled(env, shop).catch(() => {});
       } else if (topic === 'shop/redact') {
         // 48h after uninstall: every row about this shop goes, not only the token.
         await redactShop(env, shop);
@@ -2917,7 +2919,7 @@ export default {
             else await pixelOn(env, row.shop, { token, scopes: row.scopes, actId: row.act_id });
           } catch (e) { return json({ error: e.message, code: e.code || null }, e.status && e.status >= 400 && e.status < 600 ? e.status : 500); }
         }
-        return json({ act, shop: row.shop, ...(await pixelStatus(env, row.shop, { scopes: row.scopes })), embed_link: embedLink(row.shop, env.SHOPIFY_API_KEY) });
+        return json({ act, shop: row.shop, ...(await pixelStatus(env, row.shop, { scopes: row.scopes, token: request.method === 'GET' ? await shopToken(env, row.shop).catch(() => null) : null })), embed_link: embedLink(row.shop, env.SHOPIFY_API_KEY) });
       }
 
       /* The order join (own tracking PR 3, attr.js; rows written by the locus-track worker). Team only, one brand.

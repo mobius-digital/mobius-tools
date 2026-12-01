@@ -180,7 +180,8 @@
   <p>Shopify also relays privacy requests to us automatically. We receive and act on Shopify's
   <code>customers/data_request</code>, <code>customers/redact</code> and <code>shop/redact</code>
   webhooks. On a customer data request we export every order record we hold for that customer
-  and send it to the store owner, with a note of any visit records held for them. On a
+  and send it to the store owner, with a note that any visit records held under their
+  customer number are available on request. On a
   customer redaction we delete that customer's order records and, within a day, every visit
   record linked to them (by customer number or by their orders); raw copies expire within 30
   days. On a shop redaction, 48 hours after uninstall, we delete everything we hold for the

@@ -51,8 +51,12 @@ export function makeEnv() {
   const RAW = {
     objects,
     async put(key, body, opts) { objects.set(key, { body: body instanceof Uint8Array ? body : new Uint8Array(body), opts }); },
-    async list({ prefix = '', cursor, limit = 1000 } = {}) {
+    async list({ prefix = '', cursor, limit = 1000, delimiter } = {}) {
       const keys = [...objects.keys()].filter(k => k.startsWith(prefix)).sort();
+      if (delimiter) {   // R2: keys past the next delimiter fold into delimitedPrefixes
+        const folded = [...new Set(keys.map(k => k.slice(prefix.length)).filter(r => r.includes(delimiter)).map(r => prefix + r.slice(0, r.indexOf(delimiter) + 1)))];
+        return { objects: keys.filter(k => !k.slice(prefix.length).includes(delimiter)).map(key => ({ key })), delimitedPrefixes: folded, truncated: false };
+      }
       const start = cursor ? +cursor : 0; const page = keys.slice(start, start + limit);
       return { objects: page.map(key => ({ key })), truncated: start + limit < keys.length, cursor: String(start + limit) };
     },

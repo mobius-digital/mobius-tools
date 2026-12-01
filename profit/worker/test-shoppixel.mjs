@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
 import { makeDb } from './test-d1.mjs';
-import { pixelOn, pixelOff, pixelStatus, embedLink, pixelScopesOk, lcRow } from './src/shoppixel.js';
+import { pixelOn, pixelOff, pixelStatus, pixelUninstalled, embedOn, embedLink, pixelScopesOk, lcRow } from './src/shoppixel.js';
 import { handleShopifyApp, _test } from './src/shopifyapp.js';
 
 const SHOP = 'test-store.myshopify.com', OTHER = 'other-store.myshopify.com', KEY = 'a204d4974bccc5aacf66c3f723fb5652', SECRET = 'shh';
@@ -13,10 +13,11 @@ const env = { DB, SHOPIFY_API_KEY: KEY, SHOPIFY_API_SECRET: SECRET, TRACK_ORIGIN
 const GOOD = 'read_orders,write_pixels,read_customer_events';
 
 /* A stub Shopify: one pixel per shop, every call recorded. */
-const pixels = {}; const calls = []; let granted = GOOD.split(',');
+const pixels = {}; const calls = []; let granted = GOOD.split(','); let down = false;   // down: pixel reads answer 503
 const F = async (url, init) => {
   const shop = new URL(url).host; const { query, variables } = JSON.parse(init.body || '{}');
   calls.push({ shop, query, variables });
+  if (down && /webPixel/.test(query)) return new Response('busy', { status: 503 });
   if (/currentAppInstallation/.test(query)) return Response.json({ data: { currentAppInstallation: { accessScopes: granted.map(handle => ({ handle })) } } });
   if (/ianaTimezone/.test(query)) return Response.json({ data: { shop: { ianaTimezone: 'America/Chicago' } } });
   if (/webPixelCreate/.test(query)) { pixels[shop] = { id: 'gid://shopify/WebPixel/' + (Object.keys(pixels).length + 1), settings: JSON.stringify(variables.p.settings) }; return Response.json({ data: { webPixelCreate: { userErrors: [], webPixel: pixels[shop] } } }); }
@@ -114,5 +115,44 @@ await ok('team route: GET status for a brand, POST on and off with the owner key
     assert.equal((await call('GET', '?act=brand_zzz')).status, 404);
   } finally { globalThis.fetch = real; }
 });
-console.log(`\n${n}/7 passed`);
-if (n !== 7) process.exit(1);
+await ok('review 4: uninstall marks the pixel off; after a reinstall the card offers Turn on again; a live check clears a vanished pixel', async () => {
+  granted = GOOD.split(','); down = false;
+  await pixelOn(env, SHOP, { token: 't', scopes: GOOD, actId: 'brand_a', F });
+  const key = (await lcRow(env, SHOP)).ingest_key;
+  await pixelUninstalled(env, SHOP);
+  const row = await lcRow(env, SHOP);
+  assert.equal(row.enabled, 0); assert.equal(row.pixel_id, null); assert.equal(row.ingest_key, key, 'the key is kept');
+  delete pixels[SHOP];   // Shopify removed it with the app
+  const g = await (await app('GET')).json();
+  assert.equal(g.on, false, 'reinstalled store: not on');
+  // a pixel deleted outside the app while the row still says on: a GET with a token checks Shopify and says off
+  await pixelOn(env, SHOP, { token: 't', scopes: GOOD, actId: 'brand_a', F });
+  delete pixels[SHOP];
+  assert.equal((await pixelStatus(env, SHOP, { scopes: GOOD })).on, true, 'without a token the stored row is all we know');
+  assert.equal((await pixelStatus(env, SHOP, { scopes: GOOD, token: 't', F })).on, false);
+  assert.equal((await lcRow(env, SHOP)).pixel_id, null);
+});
+await ok('review 4/17: a Shopify blip is never read as "no pixel": status keeps on, pixelOff keeps the id', async () => {
+  await pixelOn(env, SHOP, { token: 't', scopes: GOOD, actId: 'brand_a', F });
+  const id = (await lcRow(env, SHOP)).pixel_id;
+  down = true;
+  assert.equal((await pixelStatus(env, SHOP, { scopes: GOOD, token: 't', F })).on, true);
+  const r = await pixelOff(env, SHOP, { token: 't', F });
+  assert.equal(r.deleted, false);
+  const row = await lcRow(env, SHOP); assert.equal(row.enabled, 0, 'the key is off at once'); assert.equal(row.pixel_id, id, 'the id is kept for the next turn on');
+  down = false;
+  await pixelOn(env, SHOP, { token: 't', scopes: GOOD, actId: 'brand_a', F });
+  assert.equal((await lcRow(env, SHOP)).pixel_id, id, 'turn on updates the same pixel');
+  await pixelOff(env, SHOP, { token: 't', F });
+  assert.equal((await lcRow(env, SHOP)).pixel_id, null, 'a confirmed delete clears it');
+});
+await ok('review 14: the theme embed counts as on only when seen in the last 24 hours', async () => {
+  const now = Date.parse('2026-12-01T12:00:00Z');
+  assert.equal(embedOn('2026-12-01 01:00:00', now), true); assert.equal(embedOn('2026-11-29 12:00:00', now), false); assert.equal(embedOn(null, now), false);
+  db.exec(`UPDATE p_lc_shop SET embed_seen_at = datetime('now', '-3 days') WHERE shop = '${SHOP}'`);
+  const s = await pixelStatus(env, SHOP, { scopes: GOOD });
+  assert.equal(s.embed_on, false); assert.ok(s.embed_seen_at);
+  assert.match(_test.page(KEY), /d\.embed_on\?'\. Theme embed: on\.'/);
+});
+console.log(`\n${n}/10 passed`);
+if (n !== 10) process.exit(1);
