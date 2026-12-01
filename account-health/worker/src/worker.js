@@ -7845,8 +7845,8 @@ function smokeDeps() {
 }
 /* What the What-moved post (moved.js) and the scheduled questions (askschedule.js) need from here. */
 /* morning.js: the numbers as the owner over the PROFIT binding, filtered per person with brandsFor. */
-/* colemorning.js: Cole's 7am DM, yesterday vs plan for every brand (2026-12-01). briefData = the month pace, storeDaily = the online store split. */
-function coleMorningDeps() { return { getSetting, putSetting, slackApi, centralDate, centralHour, addDays, listAccounts, briefData, storeDaily, ownerEmail: OWNER_EMAIL, canAfford: n => subCanAfford(n) }; }
+/* colemorning.js: Cole's 5am DM, yesterday vs plan for every brand (2026-12-01). briefData = the month pace, storeDaily = the online store split. */
+function coleMorningDeps() { return { getSetting, putSetting, slackApi, centralDate, centralHour, addDays, localDate, listAccounts, briefData, storeDaily, ownerEmail: OWNER_EMAIL, canAfford: n => subCanAfford(n) }; }
 function morningDeps() { return { ...hubDeps(), mintSession, brandsFor, openIdsFor, morningPeople, emailAllowed, isClientEmail }; }
 /* meetings.js: Fireflies in, Asana / the weekly report / Requests / Slack out. */
 /* checkin.js: the daily check-in and the review posts. prod = what prodwork's decide needs (the Production route's deps). */
@@ -8557,7 +8557,7 @@ const AH_APP = {
         ran.moved = await movedTick(env, hubDeps()).catch(e => ({ error: e.message }));
         /* The morning line as a Slack DM to each person who switched it on (morning.js, 2026-10-11). */
         ran.morning = await morningTick(env, morningDeps()).catch(e => ({ error: e.message }));
-        /* Cole's morning DM: yesterday vs plan, every brand, 7am Central (colemorning.js, quiet job coleMorningDm). */
+        /* Cole's morning DM: yesterday vs plan, every brand, 5am Central (colemorning.js, quiet job coleMorningDm). */
         ran.coleMorning = await coleMorningTick(env, coleMorningDeps()).catch(e => ({ error: e.message }));
         /* Fireflies transcripts the webhook did not bring: read, extract, tell the Strategist channel (meetings.js). */
         ran.meetings = await meetingsTick(env, meetingDeps()).catch(e => ({ error: e.message }));

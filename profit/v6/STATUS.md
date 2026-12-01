@@ -36,6 +36,39 @@ Agency menu line **Meetings** (team and owner), two tabs: Team meeting (`meeting
   row first (two presses make each line once), deleted Tell the client lines come off the draft after a Reopen, and
   the rev ALTER only swallows "duplicate column".
 
+## 2026-12-01: Ask panel (P7)
+
+The Ask panel, docked at the right of every page. Files: `pages/ask/` (`panel.js` the panel, `model.js` pure parts and
+the thread controller, `reads.js`, `sample.js`, `styles.js`), test `tests/ask.mjs`.
+- Opens from the top bar button (desktop and phone rows, `shell.js askButton()`), Ctrl K or Cmd K (the panel owns it and
+  toggles), and any page's `ctx.ask(text)` (router `lx:ask`; with text it asks at once, without it opens and focuses).
+  Mounted once from `app.js`; a body level aside, so a page redraw never closes it, and it follows the route: the head
+  says "about <page>" and the context line "Asking with this page: <title>, <brand>, <dates>".
+- 1280px and wider the page narrows (`body.lx-ask-on .main` padding, then a `resize` event); 768 to 1279px it lies over
+  the page; under 768px a bottom sheet over a scrim (a tap on the scrim closes it). Esc closes it.
+- Writes `ask.send` (POST `/api/ask`, in `KEEP_CACHE`: asking changes no number) and `ask.apply` (POST `/api/ask/apply`,
+  empties the read cache). Body: `question`, `history` (the last 4 good turns), `runId`, `screen` (page, route, brand,
+  dates; no page summary yet). Live steps from GET `/api/ask/progress?id=` every 2 seconds while waiting.
+- Every answer is a card (question, plain text lines, source line, Ask why with `full: true`, Open the page from a small
+  v5 line to v6 route table; an unknown line has no link). A 200 with `{ error }` is an error card with Ask again.
+- Every proposal is its own card (a grouped one lists its items, Apply all). Nothing changes until Apply: then
+  `ask.apply { id }`, a toast with the server's words and `router.refresh()`. No thanks sends `{ id, cancel: true }`.
+  A second tap the server refuses shows on the card. No Apply for a client, See as client or a read only viewer.
+- Thread per person and brand on this device (`saveSetting('ask.thread:<brand id or all>')`, the last 12).
+- Sample mode: three answers to the Home questions (plain with a chart as text, one proposal, one grouped proposal);
+  nothing is sent. The panel calls `sample.js sampleWrite` itself in sample mode instead of `setWriter`, so it never
+  replaces another page's sample writer.
+- Cut (plan): Stop button, Reports cards and page, hand off cards, findings, full history page, inline charts (shown as
+  text lines), page summaries (`ctx.askContext`), client mode, schedules.
+- Review fixes (same day): a refused Apply shows the server's words and "Check Changes to see whether it went through"
+  (never "Not applied"); a grouped Apply that partly fails is "Partly applied" in the warn tone, failed lines first;
+  one thread per brand id (a Map), so an answer that lands after a brand switch saves to its own brand and the busy
+  guard is per brand; a second Apply while one is in flight does nothing; `ask.send` times out after 120 seconds
+  ("No answer came back. Try again."); progress is read with `readNoStore`, one loop per thread, stopped on `done`,
+  the answer or close; the panel closes on `lx:unauthorized` and sign out drops every `ask.thread:*` setting (one line
+  in `app.js signOut`); the page name, brand and dates come from the route (`pageTitle`, "Ads > Meta"), not the tab
+  title, and repaint on `lx:range`. `router.js` unchanged.
+
 ## 2026-12-01: The write door (S0)
 
 v6 can now send writes, through one door only: `write.js write(name, body)`. The list of names is fixed (13: the
@@ -738,6 +771,43 @@ Still open on Home:
   sample reader in data.js to scale fixtures by window, then a test that sample store_sales today equals the hourly sum.
 - router.js BUILT does not list home/index (screenshots add it at runtime).
 
+## 2026-12-01: Creative > What works (P1)
+
+Route `#/brand/<slug>/creative/what-works`, read only, Meta only. Files: `pages/creative/what-works.js` (no `load`,
+controls range, compare, attribution) and `pages/creative/ww/` (`model.js` pure parts, `reads.js`, `sample.js`,
+`styles.js`). Test: `tests/whatworks.mjs`.
+
+Built:
+- Four tiles: Ads that spent; Spend on ads meeting goal (three part bar Meeting goal / Under goal / Too early, each
+  part filters the wall); Spend on ads under 14 days old with the 12 week line from `weeks[]`; Ads fading (count,
+  share of spend held, how many still meet goal). A dash, never 0, with no ads; a failed read is an error state.
+- Ad wall (kit `adCard`): three rows, then "Show all N ads"; state chips (Meeting, Under, Too early, Fading), sort,
+  Wall / Table (`dataTable`). Group by Ad / Angle / Format / Type from the worker's `by_*` rollups with share of spend
+  over share of sales, Untagged last, under 30 sales muted "small sample"; a row filters the wall.
+- Fading ads: the 12 biggest ads aged 8+ days, one `/api/hub/ad-days` read each, 3 at a time; last 7 days vs the 7
+  before; fading = CTR down 20%+ with frequency up, close = 10 to 20%.
+- When ads tire here (cost per sale by age bucket, goal line, "crosses the goal in ..."), New ads by week (12 weeks).
+- A card opens the Ads page's ad sheet (`openAdPanel`, `?panel=ad-<id>`) over the wall; a link with the panel reopens it.
+- Reads: `metrics.ads` plus the same cached `/api/hub/creative` path through `reads.js load()` (one request) for the
+  keys `metrics.ads` drops. Goals: `goalFor` cost per sale and ROAS on Meta. A brand with no Triple Whale reads the
+  platform's own count, and the source line carries the Meta logo.
+
+Cut (per the plan): stages, hit rate, What changed, Google and TikTok tabs, Suggestions, survey strip, Cross two, the
+other group-by keys, new customer cells, near-copy brackets, Meta rankings, saved columns, Leads switch.
+
+Review fixes (same day): thumbnails from `metrics.adCreatives` after the first draw; fading reads the 14 days ending
+at the window end (3+ rows in each half, newest row within 2 days, frequency = impressions over reach, up means +3%);
+a failed or short day read shows a dash with the reason, else "N of M checked"; a failed goal read says "Goal not
+loaded" with a retry; goal state follows the brand's `goal_metric` (ROAS at goal never under; spend floor from AOV
+over goal ROAS when there is no cost goal) and the cards color by the same measure; `lx:fresh` redraws the page when
+no sheet is open; the new-ads tile uses the weekly basis of its line; one rounding for headline and key; "400+" at
+the cap; group filters leave lead ads out; Refresh reads the days fresh and drops the old run's remaining reads.
+
+Owed:
+- Live check passed: the engine's `/pw/api/hub/creative` carries `fatigue`, `weeks`, `by_angle` like the old worker.
+- Hidden browser pane: charts paint on `requestAnimationFrame`, so the by-hand check forced a paint to see both column
+  charts; check them once in a visible window.
+
 ## 2026-12-01: Reports approve and send (B-ui, v6 Meetings + Reports plan 4.2)
 
 Built:
@@ -768,6 +838,32 @@ read (S4); See as client draws live numbers for a draft, as a real client does (
 redraws the page and keeps the server's words in a toast (N4); a stored Slack channel id is never printed as a name
 (N5). Worker side (B-web): S2 and S7 make the link's answer itself client only.
 
+## 2026-12-01: Creative > Library (P2, phase 3 plan)
+
+Built (`pages/creative/library.js`, helpers in `pages/creative/lib/`):
+- **Header**: Photos and Reference ads tabs with counts (address `?v=photos|refs`), the brand's folder link chip
+  (`GET /api/brand/assets-link`), "Read 12 min ago" from the library's `synced_at`, Read again, and one Add button.
+- **Photos**: a count row (Photos, Added in last 30 days, With people, Waiting for tags, Made in Studio; each says
+  what it covers, a dash when there is no answer), search plus People and Setting chips sent to the server
+  (`GET /api/assets?act&q&people&setting&source&limit=400`), the grid, a photo sheet (`?item=`) with facts and tags;
+  "Used in" says "No link recorded yet". The People chip is saved per person.
+- **Reference ads**: tiles (picture, or site and title when there is none or it does not load; note, saved by, date),
+  a reference sheet with Open the ad and an editable note (`inspo.note`).
+- **Add**: paste a link and a note (`inspo.save`), a fresh read, the new tile first and outlined; "Already saved"
+  adds no second tile. Two new write names: `inspo.save` (profit POST `/api/inspo`), `inspo.note` (profit PATCH).
+- No Add and no note edit for a client, See as client or a viewer. Pictures from `<ah>/assets-img/<brand>/<file>`.
+- No `load()`: reads inside render with a ticket, as Production. Sample world: 14 photos (3 untagged, 2 made in
+  Studio), 6 references (one with no picture), a folder link; saves stay in the tab.
+
+Cut (plan P2): Table and Coverage views, Used in results, reference funnel and status trail, Sync now (named only:
+`assets.sync` = ah POST `/api/assets/sync?act=:id`), folder connect, photo upload, Remove, Atria and Frame rows,
+Suggestions, paging past the caps ("Showing the newest 400" photos, "Showing the newest 200" references).
+
+Checked in the sample world at 1440 and 390, light and dark: both views, the photo sheet, a saved link first with
+"Sample: nothing was sent.", Already saved, note save, chips and search, See as client with no Add and no note box, an
+empty brand, no console errors, no sideways scroll at 390. Not checked live: the engine's `/ah/api/assets` and
+`/pw/api/inspo` answers, and PATCH `/api/inspo` through the browser on the real worker.
+
 ## 2026-12-01: Meetings after-list (B4): Past meetings, the meeting clock, the phone
 
 - **Past meetings** (`meetings/past`, third Meetings tab, team and owner; a client gets the "The team's page" state).
@@ -796,6 +892,37 @@ redraws the page and keeps the server's words in a toast (N4); a stored Slack ch
   result's name, never a raw id.
 - Checked by hand at 390x844, light and dark: `scrollWidth` 390 on Scoreboard, a brand step and Finish; the clock
   survives a reload; a past call opens read only; Pull tasks keeps two in the sample world; no console errors.
+## 2026-12-01: Agency > Money (P3, phase 3 plan), owner only, read only
+
+Built (`pages/money/`, route `#/agency/all/money/index?tab=billing|margin&month=YYYY-MM&client=<brand id>`):
+- Guard first: only the real owner (`session().realRole === 'owner'`, not See as client) sees it. Anyone else gets
+  the "Owner's page" state and nothing is read (`reads.js moneyRead` returns `{ refused }` before any read). The menu
+  line was already `who: 'owner'`, so the router sends a teammate or a client elsewhere.
+- Reads (account-health, not ported): GET `/api/agency/economics?month=` with `month` ALWAYS sent (with none the
+  worker answers the last full month); GET `/api/new-client/billing?act=` one per brand, three at a time, kept 30
+  minutes, NEVER with `sub` (a GET with `sub` saves a link). A 200 answer with `error` shows the server's words.
+- Head: the month from the answer's `months` (the current one reads "<Month> so far"), Billing | Margin, the read
+  stamp and Refresh (a fresh read).
+- Strip: Money in, Team cost (Estimate), AI cost (rows plus AI not tied to a client), Margin $ and %. No team cost
+  set: Team cost "Not set", Margin "Needs team cost". The Ledger down: "Could not read the Ledger", never $0.
+- Trust chips only for a gap: payers not matched, Asana not read, a client with no Asana project, people with no
+  cost; then the worker's `model` line. The worker's `sentence` shows only with Suggestions on.
+- Margin: a row per client, "AI not tied to a client", the totals row checked with `addsUp` (a mismatch is said); a
+  null margin, margin % or per hour is a dash. A row opens a sheet with the AI split, tasks and hours (`?client=`).
+- Billing: a row per brand (retainer, status, collection, Card on file / No card, billing day, next invoice; not
+  linked = dashes), then Upcoming money (next invoices in 30 days) and MRR (active, trial and past due retainers).
+- "Set costs" and "Move a billing day" open the current app (`?open=economics`).
+- Cut (plan): Unpaid / Needs chasing, paid strips, invoice history, billing day move, margin trend, six month grid,
+  team cost input, per hour floor, agreement dates, by day ruler.
+- Sample world: `pages/money/sample.js` (two months for four brands, one with no money in, one with no Asana
+  project, one payer not matched; three linked retainers, the rest not linked). Test `tests/money.mjs`.
+- Live check owed: the worker's billing answer per brand with real Stripe subscriptions (amounts are cents).
+- Review fixes: the next invoice date is the Central day (Stripe sends UTC); Refresh reads economics with `&fresh=1`
+  and then the plain `?month=` path new, so every later redraw (which reads the plain path) shows the new numbers; billing answers carry their read time, one older than 30 minutes is read again
+  fresh, and the Retainers card says the oldest read; team cost is "Not set" only when `people_set` is false AND the
+  team cost total is 0; a month is 01 to 12 and the page follows the month the worker answered.
+- Owed (worker side): MRR ignores `interval_count`, so a quarterly retainer counts as monthly, and a tiered price
+  (no `unit_amount`) reads $0 (`readBilling` in `account-health/worker/src/newclient.js`).
 ## 2026-12-01: Brand settings (B2, Track B plan)
 
 Built (`pages/settings/`, route `#/brand/<slug>/settings`, sections in the address `?s=goals|costs|connections|store|handsoff`):
