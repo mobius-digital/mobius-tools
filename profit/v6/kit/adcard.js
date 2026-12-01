@@ -60,7 +60,7 @@ const openMedia = ad => lightbox([{ kind: 'image', url: ad.full || ad.thumb, pos
 /** adCard(ad, { size: 'md'|'sm'|'lg', onOpen, metrics: ['spend', 'roas', 'cpa'], goal, mode }) */
 export function adCard(ad, { size = 'md', onOpen, metrics = ['spend', 'roas', 'cpa'], goal, mode = 'rules', detail } = {}) {
   const g = goal || (ad.call && ad.call.goal) || null;
-  const stats = h('div', { class: 'ad-stats' }, metrics.map(k => {
+  const stats = h('div', { class: 'ad-stats', style: { '--n': String(metrics.length || 1) } }, metrics.map(k => {
     const v = ad[k], src = STAT[k] && STAT[k].src === 'result' ? resultSrc(ad) : 'meta';
     const tone = toneOf(k, v, g);
     return h('div', { class: 'ad-st' + (tone ? ' ' + tone : '') }, h('span', { class: 'ad-k' }, logo(src, 10), STAT[k] ? STAT[k].label : k), h('b', { class: 'num' }, fmtStat(k, v)), tone && h('span', { class: 'sr' }, tone === 'good' ? ', on goal' : ', off goal'));

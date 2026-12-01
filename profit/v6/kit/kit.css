@@ -98,7 +98,7 @@ h3.eb-title { font-size: 13.5px; font-weight: 500; color: var(--ink-2); }
 .lg-sw.step { width: 16px; height: 0; border-top: 1.6px dashed var(--ch-step); border-radius: 0; }
 .lg-sw.goal { width: 14px; height: 0; border-top: 1.5px dashed var(--ch-goal); border-radius: 0; }
 .lg-sw.be { width: 14px; height: 0; border-top: 1.5px dashed var(--ch-be); border-radius: 0; }
-.chtip { position: absolute; top: 8px; z-index: 5; width: 180px; padding: 10px 12px; border-radius: 12px; background: var(--tip-bg); color: var(--tip-fg); box-shadow: var(--sh-3); pointer-events: none; opacity: 0; transform: translateY(2px); transition: opacity var(--dur-1) var(--ease-out), transform var(--dur-1) var(--ease-out); }
+.chtip { position: absolute; top: 8px; left: 0; z-index: 5; max-width: calc(100% - 8px); width: 180px; padding: 10px 12px; border-radius: 12px; background: var(--tip-bg); color: var(--tip-fg); box-shadow: var(--sh-3); pointer-events: none; opacity: 0; transform: translateY(2px); transition: opacity var(--dur-1) var(--ease-out), transform var(--dur-1) var(--ease-out); }
 .chtip.left { transform: translate(-100%, 2px); }
 .chtip.on { opacity: 1; transform: none; }
 .chtip.left.on { transform: translateX(-100%); }
@@ -284,6 +284,9 @@ h3.eb-title { font-size: 13.5px; font-weight: 500; color: var(--ink-2); }
 .hx tbody th small { display: block; color: var(--faint); font-size: var(--fs-11); }
 .hx-c { min-width: 52px; height: 30px; padding: 0 8px; text-align: center; border-radius: 6px; color: var(--ink); background: color-mix(in srgb, var(--ember-500) calc(14% + var(--a) * 72%), var(--surface-2)); outline: none; }
 .hx-c.hot { color: #1A0D04; font-weight: 600; }
+/* dark: a hot cell is lit at full ember strength so its dark text reads (audit DESIGN-13: about 1.5:1 on the dimmed mix) */
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .hx-c.hot { background: color-mix(in srgb, var(--ember-500) calc(var(--a) * 100%), var(--ember-300)); } }
+:root[data-theme="dark"] .hx-c.hot, .theme-dark .hx-c.hot { background: color-mix(in srgb, var(--ember-500) calc(var(--a) * 100%), var(--ember-300)); }
 .hx-c.nil { background: none; }
 .hx-c:focus-visible { box-shadow: var(--focus); }
 .hx.sq .hx-c { min-width: 64px; height: 44px; }

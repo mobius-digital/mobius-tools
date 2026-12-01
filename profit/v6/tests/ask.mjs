@@ -251,7 +251,8 @@ await ok('the shell has the Ask button in both rows and does not type the produc
   assert.match(s, /'aria-label': 'Ask ' \+ AI_NAME/);
   assert.match(s, /new CustomEvent\('lx:ask', \{ detail: \{\} \}\)/);
   assert.match(s, /askButton\(\), themeButton\(\), S\.slot\)/, 'desktop row');
-  assert.match(s, /askButton\(\), themeButton\(\), bellButton\(\), meButton\(\)\)/, 'phone row');
+  /* the phone row has no theme button (it is in the profile sheet; audit DESIGN-24) */
+  assert.match(s, /askButton\(\), bellButton\(\), meButton\(\)\)/, 'phone row');
   assert.ok(!new RegExp('\\b' + APP_NAME + '\\b').test(s));
   assert.ok(!s.includes(AI_NAME), 'the AI name is never typed out');
   assert.match(src('app.js'), /import\('\.\/pages\/ask\/panel\.js'\)\.then\(m => m\.mountAsk\(\)\)/);

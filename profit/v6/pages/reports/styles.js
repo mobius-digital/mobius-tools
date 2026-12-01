@@ -253,7 +253,6 @@ export const CSS = `
   .rp-pace-g { grid-template-columns: minmax(0, 1fr); gap: var(--sp-3); }
   .rp-pace-dl { gap: var(--sp-4); flex-wrap: wrap; }
   .rp-read { padding: var(--sp-3) var(--sp-4); }
-  .rp-every-btn span { display: none; }
   .rp-cover { padding: var(--sp-4); }
   .rp-pname { font-size: var(--fs-24); line-height: var(--lh-24); }
   .rp-tile { padding: var(--sp-3) var(--sp-4); }

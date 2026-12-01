@@ -2,7 +2,7 @@
    the one phone tab bar. ONE shell for every login (Cole rule 14): same rail, same bar, same phone tabs.
      mount(el, opts)   draw it once
      update(session)   redraw the rail, the bar and the counts after a session change
-     frame(route, { line, tab, controls })  -> { body, setHead({ title, sub, area, actions, asOf, sources, ownPeriod, ownModel, tabs }) }
+     frame(route, { line, tab, controls })  -> { body, setHead({ title, sub, area, actions, headActions, asOf, sources, ownPeriod, ownModel, tabs }) }
    Rail: Home, Ads, Creative, Store, Customers, Plan, Reports, Changes; the agency lines below a hairline, quieter;
    bell and the profile menu at the foot (the theme toggle lives in the profile menu).
    Top bar: brand switcher, date range, compare, attribution (only the ones the page lists), the as-of chip, the
@@ -167,6 +167,14 @@ function meButton() {
   b.addEventListener('click', () => profileMenu(b));
   return b;
 }
+/* Send a note sits in the rail foot (desktop) and the More sheet (phone), never as a floating button over the page
+   (audit DESIGN-8: the floating one covered Save bars, table totals and Next buttons). pages/notes/sheet.js listens. */
+const askNote = () => { try { window.dispatchEvent(new CustomEvent('lx:note')); } catch {} };
+function noteButton() {
+  const b = h('button', { type: 'button', class: 'rail-l rail-note', 'aria-haspopup': 'dialog', 'aria-label': 'Send a note about this page' }, ic('edit'), h('span', null, 'Note'));
+  b.addEventListener('click', askNote);
+  return b;
+}
 function bellButton() {
   const ss = S.session || {};
   /* the ONE count: bell.js puts the bell's Needs you rows in counts.bell (the first draw imports it, which reads it) */
@@ -194,7 +202,7 @@ function drawRail() {
     h('div', { class: 'rail-nav' }, areas.map(l => railLink(r, l))),
     agency.length ? h('span', { class: 'rail-sep', 'aria-hidden': 'true' }) : null,
     agency.length ? h('div', { class: 'rail-nav agency', 'aria-label': 'Agency' }, agencyButton(r, agency)) : null,
-    h('div', { class: 'rail-foot' }, bellButton(), meButton()));
+    h('div', { class: 'rail-foot' }, noteButton(), bellButton(), meButton()));
 }
 
 /* The agency lines (All brands, Team, Money, Clients, Approvals) sit behind ONE labeled rail button: five bare
@@ -317,7 +325,8 @@ function drawTop() {
   S.slot = h('div', { class: 'top-slot' }, S.head.actions || null);
   const desk = h('div', { class: 'top-desk' }, brandButton(), h('span', { class: 'tsep', 'aria-hidden': 'true' }), S.ctlRow, h('span', { class: 'sp' }),
     syncChip(false), r.top ? null : modeSwitch(), askButton(), themeButton(), S.slot);
-  const phoneRow = h('div', { class: 'top-phone' }, brandButton(), h('span', { class: 'sp' }), S.head.phoneAction || null, askButton(), themeButton(), bellButton(), meButton());
+  /* no theme button on the phone row: it is in the profile sheet, and the brand name needs the room (audit DESIGN-24) */
+  const phoneRow = h('div', { class: 'top-phone' }, brandButton(), h('span', { class: 'sp' }), S.head.phoneAction || null, askButton(), bellButton(), meButton());
   const chip = h('button', { type: 'button', class: 'pchip', 'aria-haspopup': 'dialog' }, ic('calendar'), h('span', { class: 'pc-t' }, 'Dates and attribution'), ic('chevron'));
   chip.addEventListener('click', () => phoneControls());
   S.chipText = chip.querySelector('.pc-t');
@@ -408,7 +417,8 @@ function moreSheet() {
     ag.length ? h('div', { class: 'grp' }, 'Agency') : null, ...ag.map(l => row(l)),
     pv.length ? h('div', { class: 'grp' }, 'Preview') : null, ...pv.map(l => row(l, '#/' + l.id + (r.brand && r.brand !== 'all' ? '/' + r.brand : ''))),
     h('div', { class: 'grp' }, 'Account'),
-    row({ id: 'settings', label: 'Brand settings', icon: 'gear' }, hrefOf('brand', r.brand, 'settings')));
+    row({ id: 'settings', label: 'Brand settings', icon: 'gear' }, hrefOf('brand', r.brand, 'settings')),
+    h('button', { type: 'button', onClick: () => { sh && sh.close(); setTimeout(askNote, 0); } }, ic('edit'), h('span', null, 'Send a note about this page'), ic('chevron-right', 'chev')));
   sh = sheet({ title: 'More', side: 'bottom', body: list });
 }
 
@@ -424,13 +434,15 @@ export function frame(route, { line, tab, controls = [] } = {}) {
   swap(S.headEl, head);
   const lineTabs = line && line.tabs && line.tabs.length > 1 ? tabRow(route, line, tab) : null;
   const setHead = (opts = {}) => {
-    const { title, sub, area, actions, asOf, sources, ownPeriod, ownModel, tabs: pageTabs, hideTitle, phoneAction, checking } = opts;
+    const { title, sub, area, actions, headActions, asOf, sources, ownPeriod, ownModel, tabs: pageTabs, hideTitle, phoneAction, checking } = opts;
     Object.assign(S.head, { checking: checking != null ? checking : S.head.checking, asOf: asOf != null ? asOf : S.head.asOf, sources: sources || S.head.sources, ownPeriod: ownPeriod || S.head.ownPeriod, ownModel: ownModel != null ? ownModel : S.head.ownModel, actions: actions !== undefined ? actions : S.head.actions, phoneAction: phoneAction !== undefined ? phoneAction : S.head.phoneAction });
     if (title != null) { S.title = title; document.title = title + ' · ' + APP_NAME; }
     const t = title != null ? title : S.title;
     const tabsNode = pageTabs || lineTabs;
     swap(head, hideTitle && !tabsNode && !sub ? null : h('div', { class: 'phead-r' },
-      h('div', { class: 'phead-t' }, area ? h('span', { class: 'phead-area' }, area) : null, hideTitle ? h('h1', { class: 'sr' }, t) : h('h1', { class: 'phead-title' }, t), sub ? h('p', { class: 'muted' }, sub) : null)), tabsNode || null);
+      h('div', { class: 'phead-t' }, area ? h('span', { class: 'phead-area' }, area) : null, hideTitle ? h('h1', { class: 'sr' }, t) : h('h1', { class: 'phead-title' }, t), sub ? h('p', { class: 'muted' }, sub) : null),
+      /* page buttons that belong to the page, not the bar (audit DESIGN-12: in the bar they squeezed the brand to "N...") */
+      headActions && headActions.length ? h('div', { class: 'phead-act' }, headActions) : null), tabsNode || null);
     if (hideTitle && !tabsNode && !sub) swap(head, h('h1', { class: 'sr' }, t));
     drawTop(); drawViewing();
   };

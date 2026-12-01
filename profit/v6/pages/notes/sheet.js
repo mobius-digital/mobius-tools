@@ -1,11 +1,11 @@
-/* Send a note: the small button on every page (team and client) and its sheet.
-     mountNoteButton()   once, after the shell is up (app.js)
+/* Send a note: the Note button on every page (team and client, in the shell) and its sheet.
+     mountNoteButton()   once, after the shell is up (app.js): opens the sheet on lx:note (the shell's Note button)
      openNoteSheet()     the sheet: what should change, an optional picture of the page, then the person's own notes
    The page, brand, role, person, time, build and screen size are captured when the sheet opens (model.noteContext);
    the server takes who sent it from the session. The picture is taken of what was on screen when the button was
    pressed (the sheet and the button are left out of it). Nothing is sent until Send. */
 
-import { h, ic, addStyles, swap, pill } from '../../kit.js';
+import { h, addStyles, swap, pill } from '../../kit.js';
 import { sheet, toast, lightbox } from '../../kit/overlay.js';
 import { button } from '../../kit.js';
 import { capturePage } from '../../kit/share.js';
@@ -18,14 +18,13 @@ import { CSS } from './styles.js';
 
 let mounted = false;
 
-/** The button, bottom right (above the phone tab bar). */
+/** The Note button lives in the shell (the rail foot on desktop, the More sheet on phone) and sends lx:note; no
+    floating button over the page (audit DESIGN-8: it covered Save bars, totals and Next buttons). */
 export function mountNoteButton() {
   if (mounted || typeof document === 'undefined') return;
   mounted = true;
   addStyles('notes', CSS);
-  const b = h('button', { type: 'button', class: 'note-fab', 'aria-label': 'Send a note about this page', title: 'Send a note about this page' }, ic('edit'), h('span', null, 'Send a note'));
-  b.addEventListener('click', () => openNoteSheet());
-  document.body.append(b);
+  window.addEventListener('lx:note', () => openNoteSheet());
 }
 
 /** Your own notes and their status, newest first (a client sees only these anywhere). */

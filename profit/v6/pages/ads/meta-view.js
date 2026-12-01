@@ -21,7 +21,7 @@ import { tileRow, goalUnder, srcChip, healthLine, syncedItem, shortNote, pageNow
 import { changeList } from './changes.js';
 import { openSuggest, closeSuggest, suggestOpen, sgNow, suggestChip, liveCall, openCount, onSuggest, suggestStyles } from './suggest.js';
 import { setWriter } from '../../write.js';
-import { isSample } from '../../data.js';
+import { isSample, settingNow } from '../../data.js';
 import { sampleWrite } from './write-sample.js';
 import { canWrite } from './act-model.js';
 import { META_PRESETS, presetById, deliveryOf, flattenAds, remainderRow, derive, withShares, roleOf, enoughData,
@@ -97,7 +97,7 @@ function columns(d, cur, goal, goalCost, callMap, cmpWord, openRow) {
     return h('span', { class: 'c-nm' }, h('span', { class: 'c-nmt' }, r.name || NONE), sub ? h('span', { class: 'c-sub' }, sub) : null);
   };
   const cols = [
-    { id: 'name', label: 'Name', pinned: true, format: 'text', width: isPhone() ? 168 : 300, value: r => r.name, cell: nameCell, totalCell: false },
+    { id: 'name', label: 'Name', pinned: true, format: 'text', width: isPhone() ? 168 : (typeof innerWidth === 'number' && innerWidth < 1400 ? 188 : 300), value: r => r.name, cell: nameCell, totalCell: false },
     { id: 'delivery', label: 'Delivery', sortable: true, width: 92, value: r => deliveryOf(r.status), cell: r => { const dl = deliveryOf(r.status); return dl ? h('span', { class: 'c-tag' + (dl === 'Live' ? ' live' : '') }, h('i'), dl) : ''; } },
     { id: 'budget', label: 'Budget', align: 'right', width: 96, value: r => (rem(r) ? null : r.budget), cell: r => (r.budget == null ? '' : h('span', { class: 'c-nm' }, money(r.budget, 'money', 'budget'), h('span', { class: 'c-sub' }, r.level === 'campaign' ? 'Campaign' : r.level === 'adset' ? 'Ad set' : ''))), source: 'meta', group: 'Meta delivery' },
     { id: 'spend', label: 'Spend', format: 'money', align: 'right', width: 104, source: 'meta', defKey: 'meta_spend', value: r => (rem(r) ? null : r.spend),
@@ -362,7 +362,8 @@ export function renderMeta(el, ctx, d) {
     swap(pdesc, h('span', null, preset.text), preset.missing ? notConnected(preset.missing) : null);
   };
   drawPresets();
-  if (st.preset || isPhone()) table.setColumns(colsFor(preset));
+  /* a set's own columns unless the person picked their own: all 25 at once was 3,476px in a 1,285px box (audit DESIGN-11) */
+  if (st.preset || isPhone() || !settingNow('table:ads.meta.tree:cols', null)) table.setColumns(colsFor(preset));
   const statusBox = h('span', { class: 'ads-status' });
   const drawStatus = () => {
     if (failed) { swap(statusBox); return; }

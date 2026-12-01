@@ -207,7 +207,9 @@ export function reportPage(kind) {
         ownPeriod: { label: d.name, reason: 'Reports go by full week or full month' },
         /* a phone has no room for the head buttons: the builder gets the one phone slot (a round icon button), team only */
         phoneAction: TEAM ? layoutButton(d, { phone: true }) : null,
-        actions: [TEAM ? layoutButton(d) : null, every, shareButton({ page: true, title: KIND_WORD[kind] + ', ' + d.name, range: d.win.dates, source: srcLine, brand: d.b.name, target: () => page })].filter(Boolean),
+        /* the bar keeps only Share, so the brand and the dates stay readable; layout and Every report sit by the title */
+        headActions: [TEAM ? layoutButton(d) : null, every].filter(Boolean),
+        actions: [shareButton({ page: true, title: KIND_WORD[kind] + ', ' + d.name, range: d.win.dates, source: srcLine, brand: d.b.name, target: () => page })],
       });
     },
     cleanup() { if (onQ) window.removeEventListener('lx:query', onQ); onQ = null; },
@@ -219,7 +221,7 @@ export function reportPage(kind) {
 function layoutButton(d, { phone = false } = {}) {
   const b = phone
     ? h('button', { type: 'button', class: 'rbtn', 'aria-haspopup': 'dialog', 'aria-label': 'Report layout', title: 'Report layout' }, ic('columns'))
-    : h('button', { type: 'button', class: 'btn secondary rp-every-btn', 'aria-haspopup': 'dialog' }, ic('columns'), h('span', null, 'Report layout'));
+    : h('button', { type: 'button', class: 'btn secondary rp-every-btn rp-layout', 'aria-haspopup': 'dialog' }, ic('columns'), h('span', null, 'Report layout'));
   b.addEventListener('click', () => {
     if (d.layouts && d.layouts.state === 'error') { toast('Could not read this brand\'s report layout. Try again in a moment.', { tone: 'bad' }); return; }
     openBuilder({ brand: d.b, current: d.layouts ? d.layouts.current : null, rows: d.layouts ? d.layouts.rows : [], currentId: d.layouts ? d.layouts.currentId : null, onDone: () => { if (onReportOf(currentRoute(), d.b)) refresh(); } });

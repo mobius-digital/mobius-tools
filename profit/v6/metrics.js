@@ -18,6 +18,7 @@ import { goalFor, breakEvenFor } from './goals.js';
 import { relativeTime, num as fmtCount } from './fmt.js';
 import { APP_WRITERS } from './config.js';
 import { session } from './session.js';
+import { sampleThumb } from './pages/_sample/thumbs.js';
 
 export { setReader };
 
@@ -1379,11 +1380,13 @@ export async function adsState(brand, win, opts = {}) {
   catch (e) { return { rows: [], state: 'error', stateNote: String((e && e.message) || e), asOf: null }; }
 }
 /** Thumbnails, copy and link for Meta ads, from the ad creative read (account health worker, GET). Chunks of 40 ids; a
-    failed chunk leaves those ads without a thumbnail. Sample world: none (cards show the placeholder).
+    failed chunk leaves those ads without a thumbnail. Sample world: a drawn picture per ad (pages/_sample/thumbs.js),
+    so the ad pages can be judged with pictures; no copy or link.
     -> Map(id -> { thumb, headline, body, link, cta }) */
 export async function adCreatives(ids = []) {
   const out = new Map();
-  if (isSample() || !ids.length) return out;
+  if (!ids.length) return out;
+  if (isSample()) { ids.forEach(id => out.set(String(id), { thumb: sampleThumb(id), headline: null, body: null, link: null, cta: null })); return out; }
   const parts = [];
   for (let i = 0; i < ids.length; i += 40) parts.push(ids.slice(i, i + 40));
   await Promise.all(parts.map(async p => {

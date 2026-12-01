@@ -1,8 +1,9 @@
 /* Ask panel styles: tokens only (tokens.css), no new colors, so light and dark come for free.
-   1280px and wider: the panel docks at the right and the page narrows to make room (body.lx-ask-on .main).
-   768 to 1279px: it lies over the page from the right. Under 768px: a bottom sheet over a dimmed page. */
+   1800px and wider: the panel docks at the right and the page narrows to make room (body.lx-ask-on .main).
+   768 to 1799px: it lies over the page from the right, so the top bar keeps its words (the brand, the dates) and the
+   charts keep their size (audit DESIGN-7: docked at 1280 to 1440 the bar shrank to bare icons). Under 768px: a bottom sheet over a dimmed page. */
 export const PANEL_W = 420;
-export const DOCK_MIN = 1280;
+export const DOCK_MIN = 1800;
 
 export const CSS = `
 .ask-panel { position: fixed; top: 0; right: 0; bottom: 0; width: ${PANEL_W}px; max-width: 100vw; z-index: 45; display: flex; flex-direction: column;
@@ -12,10 +13,6 @@ export const CSS = `
 @media (min-width: ${DOCK_MIN}px) {
   body.lx-ask-on .main { padding-right: ${PANEL_W}px; }
   .ask-panel { box-shadow: -1px 0 0 var(--line-strong); }
-  body.lx-ask-on .note-fab { right: calc(${PANEL_W}px + var(--sp-4)); }
-}
-@media (min-width: 768px) and (max-width: ${DOCK_MIN - 1}px) {
-  body.lx-ask-on .note-fab { display: none; }
 }
 
 .ask-h { display: flex; align-items: center; gap: var(--sp-3); padding: var(--sp-4) var(--sp-4) var(--sp-3) var(--sp-5); box-shadow: 0 1px 0 var(--line); }
@@ -74,11 +71,12 @@ export const CSS = `
 
 .ask-f { padding: var(--sp-3) var(--sp-4) var(--sp-4); box-shadow: 0 -1px 0 var(--line); display: grid; gap: var(--sp-2); background: var(--surface); }
 .ask-row { display: flex; gap: var(--sp-2); align-items: flex-end; }
-.ask-in { flex: 1; min-width: 0; min-height: 40px; max-height: 160px; resize: none; box-sizing: border-box; padding: 9px 12px; border: 0; border-radius: var(--r-ctl);
+/* the box takes the row, the button keeps its own width (audit DESIGN-6: a phone button rule stretched it) */
+.ask-in { flex: 1 1 auto; width: 0; min-width: 0; min-height: 40px; max-height: 160px; resize: none; box-sizing: border-box; padding: 9px 12px; border: 0; border-radius: var(--r-ctl);
   background: var(--surface); color: var(--ink); font: inherit; font-size: var(--fs-14); line-height: 1.45; box-shadow: inset 0 0 0 1px var(--line-strong); }
 .ask-in::placeholder { color: var(--faint); }
 .ask-in:focus-visible { outline: none; box-shadow: inset 0 0 0 1px var(--ember-500), 0 0 0 3px var(--ember-100); }
-.ask-row .btn { height: 40px; }
+.ask-row .btn { flex: none; width: auto; height: 40px; }
 .ask-note { margin: 0; font-size: var(--fs-11); line-height: var(--lh-11); color: var(--muted); }
 
 @media (max-width: 767px) {
@@ -88,7 +86,7 @@ export const CSS = `
   .ask-h { padding: var(--sp-2) var(--sp-3) var(--sp-3) var(--sp-4); }
   .ask-b { padding: var(--sp-3) var(--sp-4); }
   .ask-in { font-size: 16px; }
-  body.lx-ask-on .note-fab { display: none; }
+  .ask-row .btn { flex: none; width: auto; min-height: var(--hit); height: var(--hit); }
 }
 @media (min-width: 768px) { .ask-grab { display: none; } }
 @media print { .ask-panel, .ask-scrim { display: none; } body.lx-ask-on .main { padding-right: 0; } }

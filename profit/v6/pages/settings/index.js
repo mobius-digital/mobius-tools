@@ -13,6 +13,7 @@
 import { h, swap, ic, svgNode, addStyles, button, tabs, segmented, statusDot, pill } from '../../kit.js';
 import { block } from '../../kit/blocks.js';
 import { empty, skeleton } from '../../kit/states.js';
+import { dateField } from '../../kit/dates.js';
 import { toast, confirm, sheet } from '../../kit/overlay.js';
 import { sourceLogo } from '../../icons.js';
 import { goalFor } from '../../goals.js';
@@ -220,8 +221,10 @@ function costSheet(x, run) {
   const [nameL, name] = inp('Name', { type: 'text', maxlength: 80, value: v.name || '', placeholder: 'Warehouse rent' });
   const [catL, cat] = inp('Category', { type: 'text', maxlength: 40, value: v.category_label || v.category || '', placeholder: 'Rent, software, team' });
   const [amtL, amt] = inp('Amount', { type: 'number', inputmode: 'decimal', min: 0, step: 'any', value: v.amount === '' ? '' : String(v.amount) });
-  const [startL, start] = inp('Starts', { type: 'date', value: v.start_date || '' });
-  const [endL, end] = inp('Ends (optional)', { type: 'date', value: v.end_date || '' });
+  /* the kit day picker, never the browser's own date box (audit DESIGN-14) */
+  const dayF = (label, value, opts) => { const f = dateField({ value, label, ...opts }); return [h('div', { class: 'st6-fl' }, h('span', null, label), f), f]; };
+  const [startL, start] = dayF('Starts', v.start_date || '', { empty: 'Pick a day' });
+  const [endL, end] = dayF('Ends (optional)', v.end_date || '', { empty: 'No end date', clearLabel: 'No end date' });
   const [noteL, note] = inp('Note (optional)', { type: 'text', maxlength: 300, value: v.notes || '' });
   let kind = v.kind || 'monthly';
   const how = segmented(HOW.map(k => ({ id: k.id, label: k.label })), kind, id => { kind = id; }, { label: 'How often', size: 'sm' });

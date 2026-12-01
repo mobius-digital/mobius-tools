@@ -127,7 +127,8 @@ export function mediaBox(ad, size = 'md', { onImage, io = IO } = {}) {
   const btn = h('button', { type: 'button', class: 'ad-thb', 'aria-label': (vid ? 'Play ' : 'View ') + (ad.name || 'the ad') }, img,
     size !== 'sm' && ad.mediaType && h('span', { class: 'ad-fmt' }, FORMAT[ad.mediaType] || ad.mediaType),
     vid && h('span', { class: 'ad-play', 'aria-hidden': 'true' }, ic('play')));
-  const box = h('div', { class: 'ad-th' + (vid ? ' vid' : '') }, btn);
+  /* no picture: a short band, not a tall 4:5 gray block (audit DESIGN-15) */
+  const box = h('div', { class: 'ad-th' + (vid ? ' vid' : '') + (ad.thumb ? '' : ' nothumb') }, btn);
   const inline = vid && size !== 'sm';
   const play = () => {
     if (!vid) return onImage && onImage(ad);

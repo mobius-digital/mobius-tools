@@ -70,6 +70,11 @@ function liveStrip(d, client) {
     cards.length ? h('div', { class: 'pl-live' }, cards) : h('p', { class: 'pl-fn' }, 'Nothing is live or starting in the next 7 days.'));
 }
 
+/* a phone opens on the List (seven 46px columns cannot hold an event name, audit DESIGN-10); Month stays one tap away
+   and a picked view is kept in the address */
+const phone = () => typeof matchMedia === 'function' && matchMedia('(max-width: 767px)').matches;
+const startView = q => (/(^|&)view=/.test(String(q || '')) ? viewFrom(q) : phone() ? 'list' : 'month');
+
 function monthBlock(d, client, view, layers) {
   const box = h('div');
   const dates = monthDates(d.month);
@@ -113,7 +118,7 @@ function monthBlock(d, client, view, layers) {
     });
     return b;
   }));
-  const views = segmented([{ id: 'month', label: 'Month' }, { id: 'list', label: 'List' }], view, id => { view = id; setParams({ view: id === 'month' ? null : id }); draw(); }, { label: 'View', size: 'sm' });
+  const views = segmented([{ id: 'month', label: 'Month' }, { id: 'list', label: 'List' }], view, id => { view = id; setParams({ view: id === 'month' && !phone() ? null : id }); draw(); }, { label: 'View', size: 'sm' });
   draw();
   const salesNote = d.sales ? 'Store sales at the foot of each closed day' : 'No closed days yet this month';
   return block({ title: monthName(d.month), range: `${monthName(d.month)} ${d.month.slice(0, 4)} · ${salesNote}`, source: 'Calendar, change log, store sales', brand: d.brand.name },
@@ -141,7 +146,7 @@ function render(el, ctx, d) {
   const q = hashQuery();
   const head = h('div', { class: 'pl-tools' }, stepper(d.month, d.today), h('span', { class: 'sp' }),
     client ? null : button('Add or move a date', { href: editCalendarHref(d.brand), icon: 'calendar', kind: 'secondary', size: 'sm' }));
-  put(el, h('div', { class: 'pl' }, head, liveStrip(d, client), monthBlock(d, client, viewFrom(q), layersFrom(q)), offersBlock(d),
+  put(el, h('div', { class: 'pl' }, head, liveStrip(d, client), monthBlock(d, client, startView(q), layersFrom(q)), offersBlock(d),
     d.fullError && !client ? h('p', { class: 'pl-fn' }, 'The getting-ready steps and the sends did not load: ' + d.fullError + '. The dates are shown.') : null));
 }
 

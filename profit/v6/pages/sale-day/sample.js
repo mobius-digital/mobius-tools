@@ -8,6 +8,7 @@
 import { localDate, addDays } from '../../window.js';
 import { src } from '../../sources.js';
 import { hourIn, checkInToday } from './model.js';
+import { sampleThumb } from '../_sample/thumbs.js';
 
 const r2 = n => Math.round(n * 100) / 100;
 const AOV = 92;
@@ -145,7 +146,7 @@ export function sampleBundle({ brand, day, variant = 'live', team = true, now = 
   const metaSales = credit.rows[0].revenue, metaSpend = spendRows[0].value;
   const ads = ADS.map(([name, media, adset, share, roas], i) => {
     const spend = r2(metaSpend * share), revenue = r2(roas ? metaSales * share * (roas / 2.45) : 0), purchases = Math.round(revenue / AOV);
-    return { id: 'sd_ad_' + (i + 1), name, status: 'active', mediaType: media, thumb: null, videoUrl: null, landingUrl: null, campaign: 'BFCM 2026', adsetId: null, adsetName: adset,
+    return { id: 'sd_ad_' + (i + 1), name, status: 'active', mediaType: media, thumb: sampleThumb(name, { video: media === 'video' }), videoUrl: null, landingUrl: null, campaign: 'BFCM 2026', adsetId: null, adsetName: adset,
       spend, impressions: Math.round(spend * 62), clicks: Math.round(spend * 0.8), ctr: 0.013, cpm: 16, cpc: 1.25, frequency: 1.8, hook: null, hold: null, atc: null, checkouts: null,
       purchases, revenue, roas: spend ? revenue / spend : null, cpa: purchases ? spend / purchases : null, platformPurchases: null, platformRevenue: null, firstClickRevenue: null, lastClickRevenue: null,
       curve: null, age: 10, tags: {}, call: null, attribution: 'tw_pixel', window: win, source: src('meta'), asOf };

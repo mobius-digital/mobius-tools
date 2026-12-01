@@ -15,7 +15,7 @@ import { grainChart, phoneWidth } from '../../kit/ember.js';
 import { salesByChannel as channelTable } from '../../kit/channels.js';
 import { adCard } from '../../kit/adcard.js';
 import { empty, skeleton } from '../../kit/states.js';
-import { toast, confirm } from '../../kit/overlay.js';
+import { toast, confirm, select } from '../../kit/overlay.js';
 import { numText } from '../../kit/number.js';
 import { title } from '../../defs.js';
 import { changes, changeSplit, plainStatus, sourceRows, adsState, adCreatives } from '../../metrics.js';
@@ -691,13 +691,15 @@ function clockBar(call, kind, nSteps) {
   const fill = h('span', { class: 'mt-clock-fill' });
   const track = h('div', { class: 'mt-clock-track', role: 'progressbar', 'aria-label': 'Meeting time' }, fill);
   const label = h('span', { class: 'mt-clock-l' });
-  const pick = h('select', { class: 'mt-clock-min', 'aria-label': 'Planned minutes' }, CLOCK_MINUTES.map(m => h('option', { value: String(m) }, m + ' min')));
+  /* the kit select, never the browser's own drop down (audit DESIGN-14) */
+  const pick = select({ value: String(saved().min), label: 'Planned minutes', size: 'sm', cls: 'mt-clock-min', options: CLOCK_MINUTES.map(m => ({ value: String(m), label: m + ' min' })),
+    onChange: v => { saveSetting(CLOCK_KEY(call.id), { ...saved(), min: +v }); paint(); } });
   const start = h('button', { type: 'button', class: 'btn ghost sm' });
   const el = h('div', { class: 'mt-clock' }, track, h('div', { class: 'mt-clock-row' }, label, h('span', { class: 'sp' }), pick, start));
   const paint = () => {
     const v = saved();
     const st = clockState({ at: v.at, min: v.min, steps: nSteps, now: Date.now() });
-    pick.value = String(st.min);
+    pick.setValue(String(st.min));
     fill.style.width = (st.fill * 100).toFixed(2) + '%';
     el.classList.toggle('over', st.over);
     track.setAttribute('aria-valuemin', '0'); track.setAttribute('aria-valuemax', String(st.min)); track.setAttribute('aria-valuenow', String(Math.min(st.elapsed, st.min)));
@@ -707,7 +709,6 @@ function clockBar(call, kind, nSteps) {
     label.textContent = st.label;
     start.replaceChildren(ic(st.running ? 'undo' : 'clock'), st.running ? 'Reset' : 'Start');
   };
-  pick.addEventListener('change', () => { saveSetting(CLOCK_KEY(call.id), { ...saved(), min: +pick.value }); paint(); });
   /* Start, or Reset when running (a stale start counts as not running, so one press starts it again) */
   start.addEventListener('click', () => { const v = saved(); const on = clockState({ at: v.at, min: v.min }).running; saveSetting(CLOCK_KEY(call.id), { min: v.min, at: on ? null : new Date().toISOString() }); paint(); });
   paint();

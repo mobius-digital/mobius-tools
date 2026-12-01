@@ -83,7 +83,7 @@ await ok('fix 10: Edit layout saves each change, Done leaves, Reset to default l
   const sets = [...src.matchAll(/\blayout = (?!next\b)/g)].map(m => src.slice(m.index - 60, m.index + 40));
   assert.ok(sets.every(t => /loadLayout|resetLayout/.test(t)), 'only load and reset set the layout outside commit: ' + sets.join(' | '));
   /* reset: the kit's in-page dialog, never the browser's */
-  assert.match(src, /import \{ popover, toast, confirm \} from '\.\/overlay\.js'/);
+  assert.match(src, /import \{ popover, toast, confirm(, select)? \} from '\.\/overlay\.js'/);
   assert.match(src, /await confirm\(\{ title: 'Reset to the default layout\?'/);
   assert.doesNotMatch(src, /window\.confirm|globalThis\.confirm/);
   const reset = src.slice(src.indexOf('async function askReset'), src.indexOf('function openCatalog'));

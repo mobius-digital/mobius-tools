@@ -196,17 +196,19 @@ export function setCard(adset, siblings = [], ad = {}, goals = {}) {
   };
 }
 
-/* ---------- column presets (Page book: Ads > Meta, block 5) ---------- */
+/* ---------- column presets (Page book: Ads > Meta, block 5) ----------
+   Each set fits a 1,280px laptop with no sideways scroll (audit DESIGN-11): CPM and frequency live in Delivery,
+   orders in Performance. Any column is still one tap away in Columns. */
 export const META_PRESETS = [
   { id: 'performance', label: 'Performance', text: 'Is each campaign, ad set and ad paying back against the goal?',
-    columns: ['delivery', 'budget', 'spend', 'revenue', 'roas', 'cpa', 'purchases', 'ctr', 'cpm', 'frequency'], missing: 'CTR (outbound) and cost per outbound click: not connected yet, so CTR here is link CTR' },
+    columns: ['delivery', 'budget', 'spend', 'revenue', 'roas', 'cpa', 'purchases', 'ctr'], missing: 'CTR (outbound) and cost per outbound click: not connected yet, so CTR here is link CTR' },
   /* id 'truth' kept so old links still open it; the name is vendor neutral (rule 4) */
   { id: 'truth', label: 'Meta vs pixel', text: "Orders Meta claims beside the orders the pixel credits, and how many times higher Meta is.",
     columns: ['spend', 'platformPurchases', 'pixelPurchases', 'purchaseGap'], missing: "Meta's count split by click and view, and each ad set's attribution setting: not connected yet" },
   { id: 'delivery', label: 'Delivery', text: 'What the money bought: reach, frequency, clicks and cost per click.',
     columns: ['spend', 'impressions', 'cpm', 'clicks', 'ctr', 'cpc', 'frequency'], missing: 'Outbound clicks, and reach and frequency for 7 and 30 days per ad set: not connected yet' },
   { id: 'creative', label: 'Creative', text: 'How each ad holds attention and what it sells.',
-    columns: ['spend', 'hook', 'hold', 'ctr', 'cpm', 'purchases', 'roas', 'firstClick', 'lastClick', 'role', 'age'], missing: 'CTR (outbound): not connected yet, so CTR here is link CTR' },
+    columns: ['spend', 'hook', 'hold', 'ctr', 'roas', 'firstClick', 'lastClick', 'role', 'age'], missing: 'CTR (outbound): not connected yet, so CTR here is link CTR' },
   { id: 'funnel', label: 'Funnel', text: 'Clicks to carts to checkouts to purchases, each rate on its own base.',
     columns: ['clicks', 'atc', 'atcRate', 'checkouts', 'checkoutRate', 'purchases', 'buyRate'], missing: 'Landing page views: not connected yet' },
   { id: 'leads', label: 'Leads', text: 'Lead campaigns judged on cost per lead, never ROAS.',

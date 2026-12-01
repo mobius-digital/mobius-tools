@@ -1,14 +1,5 @@
 /* Notes styles: tokens only (tokens.css), no new colors. The note button, the sheet and the Agency > Notes inbox. */
 export const CSS = `
-.note-fab { position: fixed; right: var(--sp-4); bottom: var(--sp-4); z-index: 40; height: 36px; padding: 0 var(--sp-3) 0 10px; border: 0; border-radius: 18px;
-  display: inline-flex; align-items: center; gap: 6px; background: var(--surface); color: var(--ink); font: inherit; font-size: var(--fs-13); font-weight: 600;
-  box-shadow: var(--sh-2), inset 0 0 0 1px var(--line); cursor: pointer; }
-.note-fab:hover { background: var(--row-hover); }
-.note-fab:focus-visible { outline: none; box-shadow: var(--sh-2), inset 0 0 0 1px var(--ember-500), 0 0 0 3px var(--ember-100); }
-.note-fab .ic { width: 16px; height: 16px; color: var(--brand-ink, var(--ink)); }
-@media (max-width: 767px) { .note-fab { bottom: calc(var(--tabbar-h, 56px) + env(safe-area-inset-bottom) + var(--sp-3)); right: var(--sp-3); } .note-fab span { display: none; } .note-fab { width: 40px; height: 40px; padding: 0; justify-content: center; border-radius: 20px; } }
-body.mt-present .note-fab { display: none; }
-@media print { .note-fab { display: none; } }
 
 .nt-form { display: grid; gap: var(--sp-3); }
 .nt-about { font-size: var(--fs-12); color: var(--muted); }

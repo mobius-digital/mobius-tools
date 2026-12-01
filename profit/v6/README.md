@@ -67,6 +67,7 @@ for f in tests/[a-z]*.mjs; do node "$f"; done
 | `signin.mjs` | sign in on v6 (`pages/signin`): the session stored as v5 stores it, the address without one time tokens, one named write per button with the exact body, sample mode sends nothing, a client is sent on to v5 before the session is set, a refused link prints the server's words |
 | `stamp.mjs` | `tools/stamp.mjs`, which the GitHub Pages publish runs on the published copy: every module gets a content stamp (`?v=`) through an import map in `index.html` and `report.html`, the entry, preloads and stylesheets carry the same stamp, the module graph closes, an import of a file missing from the copy and a page stamped twice are refused, the repo copy is never stamped |
 | `syntax.mjs` | every `.js` and `.mjs` file under v6 parses as an ES module (through stdin with `--input-type=module`; a plain `node --check file.js` lets a broken page through), so one stray quote can never turn a page into the placeholder again |
+| `_sidescroll.mjs` | a browser check, outside the plain loop (needs Playwright and Chrome; `PW=<node_modules/playwright>` points at an install elsewhere): every BUILT route in the sample world at 390px, as owner, team and client, is no wider than the screen |
 
 ## The rules
 
@@ -146,7 +147,8 @@ Pages print what these return; they never work a number out.
 | Orders behind a number | `/api/hub/orders` | |
 | Change log | `/api/activities` (limit 2000, local dates) | |
 | Ad video | `/api/ad-video`, `/api/ad-original` (account-health, on Play) | no media files: "Video could not load" |
-| Ad thumbnails, landing page, status | | not read yet: needs the `/api/ad-creatives` read; cards show the placeholder |
+| Ad thumbnails | `/api/ad-creatives` (account-health) | a drawn picture per sample ad (`pages/_sample/thumbs.js`), so the ad pages can be judged with pictures |
+| Landing page, status | | not read yet in the sample world |
 | TikTok spend per brand | `/api/tiktok/report` when it answers | all brands view reads TikTok from `channels[]` through Triple Whale |
 | Design sheet | | all of `pages/design/sample.js` (the same Northlake world as the fixtures) |
 | Every page but Data and Design | | workshop placeholder |

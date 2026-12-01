@@ -55,7 +55,7 @@ function compareRange(win, kind) {
 
 /** calendar({ from, to, min, max, months, onChange, today }): pick a start then an end. Arrows move a day,
     PageUp and PageDown a month, Enter picks. Future days (after max) are disabled. Returns an element with setRange(). */
-export function calendar({ from, to, min, max, months = 2, onChange, today = iso(new Date()) } = {}) {
+export function calendar({ from, to, min, max, months = 2, onChange, today = iso(new Date()), single = false } = {}) {
   max = max || today;
   let a = from, b = to, hover = null, picking = false;
   let view = parseIso(to || today); view = new Date(view.getFullYear(), view.getMonth() - (months - 1), 1);
@@ -98,6 +98,8 @@ export function calendar({ from, to, min, max, months = 2, onChange, today = iso
   };
   const pick = d => {
     if (disabled(d)) return;
+    /* single: one tap picks the day (dateField) */
+    if (single) { a = b = d; picking = false; focusDay = d; live.textContent = longDate(d); draw(); onChange && onChange({ from: d, to: d }); return; }
     if (!picking) { a = d; b = null; picking = true; live.textContent = 'Start ' + longDate(d) + '. Pick the end date.'; }
     else { picking = false; if (d < a) { b = a; a = d; } else b = d; live.textContent = 'Range ' + longDate(a) + ' to ' + longDate(b); onChange && onChange({ from: a, to: b }); }
     focusDay = d; draw(); body.querySelector(`[data-d="${d}"]`)?.focus();
@@ -125,6 +127,28 @@ export function calendar({ from, to, min, max, months = 2, onChange, today = iso
   box.setRange = (f, t) => { a = f; b = t; picking = false; focusDay = t || f; const v = parseIso(t || f); view = new Date(v.getFullYear(), v.getMonth() - (months - 1), 1); draw(); };
   draw();
   return box;
+}
+
+/** dateField({ value, onChange, label, empty, clearLabel, max }): one day as a styled control (never the browser's own
+    date box, Cole's rule; audit DESIGN-14). A button with the day on it opens a one month calendar (a bottom sheet on a
+    phone); clearLabel adds a button that empties it (an optional end date). field.value reads and sets 'YYYY-MM-DD'. */
+export function dateField({ value = '', onChange, label = 'Date', empty = 'Pick a day', clearLabel = '', max = '2100-12-31' } = {}) {
+  let cur = value || '', pop = null;
+  const face = h('span', { class: 'sel-v' });
+  const btn = h('button', { type: 'button', class: 'sel md df', 'aria-haspopup': 'dialog', 'aria-expanded': 'false', 'aria-label': label }, ic('calendar'), face, ic('chevron', 'sel-chev'));
+  const draw = () => { face.textContent = cur ? longDate(cur) : empty; face.classList.toggle('ph', !cur); };
+  const set = v => { cur = v || ''; draw(); pop && pop.close(true); onChange && onChange(cur); };
+  btn.addEventListener('click', () => {
+    if (pop) return pop.close(true);
+    const cal = calendar({ from: cur || null, to: cur || null, months: 1, max, single: true, onChange: ({ from }) => set(from) });
+    const body = h('div', { class: 'df-pop' }, cal, clearLabel && cur ? h('div', { class: 'dp-f' }, h('span', { class: 'sp' }), button(clearLabel, { kind: 'ghost', size: 'sm', onClick: () => set('') })) : null);
+    pop = popover(btn, body, { label, placement: 'bottom-start', sheetOnPhone: true, onClose: () => { pop = null; btn.setAttribute('aria-expanded', 'false'); } });
+    btn.setAttribute('aria-expanded', 'true');
+    pop.el.querySelector('.day[tabindex="0"]')?.focus();
+  });
+  draw();
+  Object.defineProperty(btn, 'value', { configurable: true, get: () => cur, set: v => { cur = v || ''; draw(); } });
+  return btn;
 }
 
 /** datePicker({ value, presets, compare, onApply, onCancel, resolve, today, sale }): the popover body.

@@ -10,7 +10,7 @@
      -> { el, layout(), setEditing(on), redraw() } */
 
 import { h, ic } from '../kit.js';
-import { popover, toast, confirm } from './overlay.js';
+import { popover, toast, confirm, select } from './overlay.js';
 import { reduced } from '../motion.js';
 import { SIZES, loadLayout, saveLayout, resetLayout, moveTile, nudgeTile, resizeTile, stepSize, addTile, removeTile, addSection } from './layout.js';
 
@@ -72,12 +72,12 @@ export function tileGrid(o = {}) {
     const shapes = o.shapes || Object.keys(SHAPE_LABEL);
     let key = catalog[0] && catalog[0].key, shape = shapes[0];
     const name = h('input', { type: 'text', placeholder: 'Tile name (optional)', 'aria-label': 'Tile name', class: 'cat-q', maxlength: '40' });
-    const metric = h('select', { 'aria-label': 'Data point', class: 'cat-sel' }, catalog.map(c => h('option', { value: c.key }, (c.group ? c.group + ': ' : '') + c.label)));
-    metric.addEventListener('change', () => { key = metric.value; });
+    /* the kit select, never the browser's own drop down (audit DESIGN-14) */
+    const metric = select({ value: key, label: 'Data point', placeholder: 'Pick a data point', search: true, cls: 'cat-sel', options: catalog.map(c => ({ value: c.key, label: c.label, group: c.group || null })), onChange: v => { key = v; } });
     const seg = h('div', { class: 'chipset', role: 'group', 'aria-label': 'Chart shape' }, shapes.map(s => { const b = h('button', { type: 'button', 'aria-pressed': String(s === shape) }, SHAPE_LABEL[s] || s); b.addEventListener('click', () => { shape = s; seg.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', String(x === b))); }); return b; }));
     const add = h('button', { type: 'button', class: 'btn primary' }, 'Add the tile');
     add.addEventListener('click', () => { const r = addTile(layout, { key, shape, custom: true, title: name.value.trim() || null, size: shape === 'split' || shape === 'line' ? 'l' : 'm' }); commit(r.layout, 'Custom tile added'); pop.close(true); focusTile(r.id); });
-    const pop = popover(anchor, h('div', { class: 'menu-list cat custom' }, h('div', { class: 'menu-h' }, 'Custom tile'), h('label', { class: 'cat-f' }, h('span', null, 'Data point'), metric), h('div', { class: 'cat-f' }, h('span', null, 'Shape'), seg), h('label', { class: 'cat-f' }, h('span', null, 'Name'), name), add), { label: 'Make a custom tile', placement: 'bottom-end', sheetOnPhone: true });
+    const pop = popover(anchor, h('div', { class: 'menu-list cat custom' }, h('div', { class: 'menu-h' }, 'Custom tile'), h('div', { class: 'cat-f' }, h('span', null, 'Data point'), metric), h('div', { class: 'cat-f' }, h('span', null, 'Shape'), seg), h('label', { class: 'cat-f' }, h('span', null, 'Name'), name), add), { label: 'Make a custom tile', placement: 'bottom-end', sheetOnPhone: true });
     metric.focus();
   }
 
