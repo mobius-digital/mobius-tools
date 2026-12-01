@@ -56,7 +56,7 @@ function chartBlock(ctx, d) {
     const bk = bucketize(sales.series || [], g, { from: win.from, to: win.to });
     const cb = cw && sales.compareSeries ? bucketize(sales.compareSeries, g, { from: cw.from, to: cw.to }) : null;
     if (!bk.length) { swap(box, errorState({ title: 'Store sales did not load', text: sales.stateNote || 'Nothing was read for these dates.' })); return; }
-    const merB = spend.series && !spend.partial ? bucketRatio(sales.series || [], spend.series, g, { from: win.from, to: win.to }) : null;
+    const merB = spend.series ? bucketRatio(sales.series || [], spend.series, g, { from: win.from, to: win.to }) : null;
     const mer = merB && merB.some(x => x.value != null) ? bk.map(x => { const m = merB.find(y => y.key === x.key); return m ? m.value : null; }) : null;
     const series = bk.map((x, i) => ({ key: x.key, value: x.value, full: x.full, days: x.days, tick: bucketTick(x.key, g), tip: g === 'day' ? dayTag(x.key) : bucketLabel(x, g),
       cmpTip: cb && cb[i] ? (g === 'day' ? dayTag(cb[i].key) : datesLabel(cb[i].from, cb[i].to)) : null }));
@@ -76,7 +76,7 @@ function chartBlock(ctx, d) {
 function walkBlock(ctx, d) {
   const w = d.walk, cur = ctx.brand.currency;
   const range = ctx.win.dates + (w.prevTotal != null && w.rows.some(r => r.prev != null) ? ' · against the previous period' : '');
-  if (w.state !== 'ok' || !w.rows.length) return block({ title: 'Sales breakdown', range, source: 'Shopify' }, empty({ title: 'No breakdown for these dates', text: w.stateNote || 'The store read sent no gross sales.' }));
+  if (w.state !== 'ok' || !w.rows.length) return block({ title: 'Sales breakdown', range, source: (w.source && w.source.name) || 'Shopify' }, empty({ title: 'No breakdown for these dates', text: w.stateNote || 'The store read sent no gross sales.' }));
   const gross = w.rows[0].value;
   const hasPrev = w.rows.some(r => r.prev != null);
   const money = v => numText(v, 'money', { cur });
@@ -92,9 +92,9 @@ function walkBlock(ctx, d) {
     hasPrev ? h('td', { class: 'num' }, r.changePts != null ? (Math.abs(r.changePts) < 0.05 ? '0.0 pts' : (r.changePts > 0 ? '+' : '−') + Math.abs(r.changePts).toFixed(1) + ' pts') : '') : null)));
   const foot = h('tbody', null, h('tr', { class: 'total' },
     h('td', null, 'Store sales', h('span', { class: 'st-check' + (ruleOk ? '' : ' off'), title: ruleOk ? 'Equals the Store sales tile' : 'Does not equal the Store sales tile' }, ic(ruleOk ? 'check' : 'alert'), ruleOk ? 'Equals the tile' : 'Off from the tile')),
-    h('td', { class: 'num' }, money(w.total)), h('td', { class: 'bar' }), h('td', { class: 'num' }, gross ? numText(w.total / gross, 'pct') : ''),
+    h('td', { class: 'num' }, money(w.total)), h('td', { class: 'bar' }), h('td', { class: 'num' }, w.totalPctOfGross != null ? numText(w.totalPctOfGross, 'pct') : ''),
     hasPrev ? h('td', { class: 'num' }, w.prevTotal != null ? money(w.prevTotal) : '') : null, hasPrev ? h('td') : null));
-  return block({ title: 'Sales breakdown', range, source: 'Shopify' },
+  return block({ title: 'Sales breakdown', range, source: (w.source && w.source.name) || 'Shopify' },
     h('div', { class: 'st-scroll' }, h('table', { class: 'st-walk', 'aria-label': 'Sales breakdown, gross sales to store sales' }, head, body, foot)),
     h('p', { class: 'st-foot' }, ['Store sales: ' + w.includes, w.compareNote].filter(Boolean).join('. ') + '.'));
 }
@@ -115,7 +115,7 @@ function daysBlock(ctx, d) {
   const tb = dataTable({ id: 'store.sales.days', label: 'Sales by day', columns, rows, total: { ...t.total, name: 'Total' }, currency: cur, sort: { by: 'name', dir: 'asc' } });
   const off = check.off.map(o => ({ sales: 'store sales', orders: 'orders', newCustomers: 'new customers', spend: 'ad spend' }[o.key]));
   return block({ title: 'Sales by day', range: ctx.win.dates + ' · total = the tiles', source: 'Store and ad platforms', flush: true }, tb.el,
-    !check.ok ? h('p', { class: 'st-foot' }, 'The days do not add up to the total for ' + off.join(' and ') + (t.spendNote ? ': ' + t.spendNote : '') + '.') : null);
+    !check.ok ? h('p', { class: 'st-foot' }, 'The days do not add up to the total for ' + off.join(' and ') + (t.spendNote ? ': ' + t.spendNote : '') + (t.sample ? ' (a gap in the sample world’s spend by day, not in the live reads)' : '') + '.') : null);
 }
 
 function channelsBlock(ctx, d) {
@@ -128,7 +128,7 @@ function channelsBlock(ctx, d) {
     { id: 'share', label: 'Share', format: 'pct' },
   ];
   const rows = c.rows.map(r => ({ ...r, name: r.label + (r.note ? ' (' + r.note + ')' : '') }));
-  return block({ title: 'Sales by channel', range: ctx.win.dates, source: 'Shopify', flush: true },
+  return block({ title: 'Sales by channel', range: ctx.win.dates, source: 'Store read and Triple Whale', flush: true },
     dataTable({ id: 'store.sales.channels', label: 'Sales by channel', columns, rows, total: { name: 'Total', sales: c.total }, currency: ctx.brand.currency, chooser: false, views: false }).el);
 }
 
@@ -161,6 +161,6 @@ export default {
     const missing = notConnected('Orders by day and hour, and order value distribution: not connected yet. They need a read of each order; with ?sample=1 they draw on sample numbers');
     el.append(h('div', { class: 'st' },
       tiles, h('p', { class: 'st-scope' }, 'Store sales: ' + scopeOf(s).label),
-      chartBlock(ctx, d), walkBlock(ctx, d), daysBlock(ctx, d), channelsBlock(ctx, d), heat, hist, missing));
+      gateChart('store-sales-store-sales-and-store-mer', () => chartBlock(ctx, d)), gateChart('store-sales-sales-breakdown', () => walkBlock(ctx, d)), daysBlock(ctx, d), channelsBlock(ctx, d), heat, hist, missing));
   },
 };

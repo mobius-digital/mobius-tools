@@ -521,7 +521,7 @@ export async function salesWalk(brand, win, opts = {}) {
   if (b === 'all') return { ...base, ...S_STATE({ window: win, state: 'pending', stateNote: 'One brand at a time' }) };
   const [st, sales] = await Promise.all([sStoreRow(b, win, opts), storeSales(b, win, { compare: 'none', breakdown: false, series: false, goal: false, fresh: opts.fresh })]);
   const sc = st.row && st.row.cur;
-  const source = src('shopify', 'Gross, discounts, returns and shipping from the store read');
+  const source = st.row ? storeSourceOf(st.row, win) : src('shopify');
   if (!sc || !okNum(sc.gross)) return { ...base, ...S_STATE({ source, window: win, asOf: st.asOf, state: st.error ? 'error' : 'pending', stateNote: st.error ? String(st.error.message || st.error) : 'The store read has no gross sales for these dates' }) };
   const kind = compareKind(opts), cw = kind ? compareWindow(win, kind) : null;
   const pv = cw && sPrevOk(st.data, cw) ? st.row.prev : null;
@@ -540,7 +540,7 @@ export async function salesWalk(brand, win, opts = {}) {
   }
   const sum = r2(rows.reduce((t, r) => t + (r.value || 0) * r.sign, 0));
   const prevTotal = pv ? r2(['gross', 'shipping'].reduce((t, k) => t + (num(pv[k]) || 0), 0) - ['discounts', 'returns'].reduce((t, k) => t + (num(pv[k]) || 0), 0)) : null;
-  return { ...base, rows, total, prevTotal, walked, gap: okNum(total) ? r2(total - walked) : null, equalsStoreSales: okNum(total) && Math.abs(sum - total) < 0.01,
+  return { ...base, rows, total, totalPctOfGross: sPct(total, sc.gross), prevTotal, walked, gap: okNum(total) ? r2(total - walked) : null, equalsStoreSales: okNum(total) && Math.abs(sum - total) < 0.01,
     scope: sales.scope || STORE_SCOPE.all.id, includes: sales.includes || STORE_SCOPE.all.label,
     compareNote: kind && !pv ? (kind === 'previous' ? 'The store read did not send the previous period' : 'The store read sends the previous period only') : null,
     ...S_STATE({ source, window: win, asOf: st.asOf, state: total == null ? 'pending' : 'ok', stateNote: total == null ? sales.stateNote || 'Store sales not synced yet' : null }) };
@@ -552,10 +552,11 @@ async function storeMoneyLine(key, brand, win, opts = {}) {
   const L = key === 'discounts'
     ? { label: 'Discounts', field: 'discounts', den: 'Gross sales', definitionText: 'Money taken off orders by discount codes and automatic discounts.', formula: 'Discount rate = discounts / gross sales' }
     : { label: 'Refunds', field: 'returns', den: 'Store sales', definitionText: 'Money refunded on returned orders in these dates.', formula: 'Refund rate = refunds / store sales' };
-  const source = src('shopify', L.label + ' from the store read');
+  let source = src('shopify');
   if (b === 'all') return { ...mk(key, b, win, { value: null, state: 'pending', stateNote: 'One brand at a time', label: L.label, format: 'money', source }), better: 'down', rate: null };
   const [st, sales] = await Promise.all([sStoreRow(b, win, opts), storeSales(b, win, { compare: 'none', breakdown: false, series: false, goal: false, fresh: opts.fresh })]);
   const sc = st.row && st.row.cur;
+  if (st.row) source = storeSourceOf(st.row, win);
   if (!sc) return { ...mk(key, b, win, { value: null, label: L.label, format: 'money', source, state: st.error ? 'error' : 'pending', stateNote: st.error ? String(st.error.message || st.error) : 'Not in the store read for these dates' }), better: 'down', rate: null };
   const value = num(sc[L.field]);
   const den = key === 'discounts' ? num(sc.gross) : sales.value;
@@ -591,7 +592,7 @@ export async function salesByDay(brand, win, opts = {}) {
   });
   const total = { sales: sales.value, orders: ords.value, aov: div(sales.value, ords.value), newCustomers: nc.value, spend: spend.value, mer: div(sales.value, spend.value) };
   const bad = [sales, ords, nc].find(m => m.state === 'error' || m.state === 'not_connected');
-  return { key: 'sales_by_day', label: 'Sales by day', rows, total, spendNote: spend.seriesNote || null, spendMissing: spend.missing || null,
+  return { key: 'sales_by_day', label: 'Sales by day', rows, total, spendNote: spend.seriesNote || null, sample: isSample(),
     ...S_STATE({ source: sales.source, window: win, asOf: sales.asOf, state: bad ? bad.state : rows.length ? 'ok' : 'pending', stateNote: bad ? bad.stateNote : rows.length ? null : 'No days synced yet' }) };
 }
 
@@ -600,19 +601,21 @@ export async function salesByDay(brand, win, opts = {}) {
 export async function salesChannels(brand, win, opts = {}) {
   const b = full(brand); win = winOf(b, win);
   if (b === 'all') return { key: 'sales_channels', rows: [], total: null, show: false, ...S_STATE({ window: win, state: 'pending', stateNote: 'One brand at a time' }) };
-  const [st, sales] = await Promise.all([sStoreRow(b, win, opts), storeSales(b, win, { compare: 'none', breakdown: false, series: false, goal: false, fresh: opts.fresh })]);
+  const so = { compare: 'none', breakdown: false, series: false, goal: false, fresh: opts.fresh };
+  const [st, sales, ords] = await Promise.all([sStoreRow(b, win, opts), storeSales(b, win, so), orders(b, win, so)]);
   const sc = st.row && st.row.cur;
   const amazon = sc && sc.amazon ? { sales: num(sc.amazon.sales), orders: num(sc.amazon.orders) } : null;
   const tts = sc && sc.tiktok_shop ? { sales: num(sc.tiktok_shop.sales), orders: num(sc.tiktok_shop.orders) } : null;
   const show = !!((amazon && amazon.sales > 0) || (tts && tts.sales > 0));
   const scope = scopeOf(sales);
-  const rows = [{ id: 'shopify', label: 'Online store', note: scope.label, sales: sales.value, orders: num(sc && sc.orders) }];
-  if (amazon && amazon.sales > 0) rows.push({ id: 'amazon', label: 'Amazon', note: null, sales: amazon.sales, orders: amazon.orders });
-  if (tts && tts.sales > 0) rows.push({ id: 'tiktok', label: 'TikTok Shop', note: null, sales: tts.sales, orders: tts.orders });
+  const tw = src('triple_whale', 'As Triple Whale reads the channel');
+  const rows = [{ id: 'shopify', label: 'Online store', note: scope.label, sales: sales.value, orders: ords.value, source: sales.source }];
+  if (amazon && amazon.sales > 0) rows.push({ id: 'amazon', label: 'Amazon', note: null, sales: amazon.sales, orders: amazon.orders, source: tw });
+  if (tts && tts.sales > 0) rows.push({ id: 'tiktok', label: 'TikTok Shop', note: null, sales: tts.sales, orders: tts.orders, source: tw });
   const total = rows.every(r => okNum(r.sales)) ? r2(rows.reduce((t, r) => t + r.sales, 0)) : null;
   rows.forEach(r => { r.share = sPct(r.sales, total); });
   return { key: 'sales_channels', rows, total, show, scopeLabel: scope.label,
-    ...S_STATE({ source: src('shopify', 'Amazon and TikTok Shop as the store read sends them'), window: win, asOf: st.asOf, state: sc ? 'ok' : st.error ? 'error' : 'pending' }) };
+    ...S_STATE({ source: sales.source || src('shopify'), window: win, asOf: st.asOf, state: sc ? 'ok' : st.error ? 'error' : 'pending' }) };
 }
 
 /** productRowsFrom(storeAnswer, { brand, win, asOf }): the store read's top products as rows { id, title, orders,
@@ -638,71 +641,94 @@ export async function productRows(brand, win, opts = {}) {
   return s.error && !s.data ? { ...out, state: 'error', stateNote: String(s.error.message || s.error) } : out;
 }
 
-/** stockRowsFrom({ brands, state, stockads, products }, { brand, win, asOf }): the stock feed joined to product sales
-    and Meta spend by product id. brands: the what=brands answer (no feed: not_connected, never zeros). Per row:
-    onHand, daysLeft (the feed's runOutDays; 0 when out), status ok | low | out against the brand's cover days, next
-    restock, adSpend30 and ads (stockads, fixed last 30 days). spendOnLow: Meta spend on low or out rows. */
-export function stockRowsFrom({ brands = null, state = null, stockads = null, products = null } = {}, { brand, win, asOf = null } = {}) {
+/** productSpendFrom(stockads, { win, error }): Meta spend tied to each product (Triple Whale orders over the last 30
+    days, fixed), by product id. Read with or without a stock feed. -> { byId: { id: { adSpend30, ads, adIds } },
+    window: { from, to }, state ok | error | none } */
+export function productSpendFrom(stockads, { win, error = null, asOf = null } = {}) {
+  const source = src('meta', 'Meta spend tied to products through Triple Whale orders, last 30 days');
+  if (!stockads || !stockads.products) {
+    return { key: 'product_spend', byId: {}, adsWindow: null, ...S_STATE({ source, window: win, asOf, state: error ? 'error' : 'none', stateNote: error ? 'Meta spend by product did not load: ' + error : 'No Meta spend by product for this brand' }) };
+  }
+  const byId = {};
+  Object.entries(stockads.products).forEach(([id, v]) => { byId[String(id)] = { adSpend30: num(v && v.spend), ads: num(v && v.ads), adIds: [] }; });
+  Object.entries(stockads.ads || {}).forEach(([ad, list]) => (list || []).forEach(([pid]) => { const k = String(pid); if (!byId[k]) byId[k] = { adSpend30: 0, ads: 0, adIds: [] }; byId[k].adIds.push(String(ad)); }));
+  return { key: 'product_spend', byId, adsWindow: stockads.from ? { from: stockads.from, to: stockads.to } : null, ...S_STATE({ source, window: win, asOf, state: 'ok' }) };
+}
+
+/** stockRowsFrom({ brands, state, stockads, products, error }, { win, asOf, lowDays }): the stock feed by product.
+    brands: the what=brands answer (no feed: not_connected, never zeros); error: the brands or state read failed
+    ("did not load", never "not connected"). Per row: onHand, daysLeft (the feed's runOutDays; 0 when out), status:
+    out (nothing on hand, or Supply's own status out), low (days left under the brand's low line, lowDays: v5's
+    stock_low_days, default 30; Supply's cover_days is the order cover, never the low line), else ok. spendOnLow: Meta
+    spend (stockads, last 30 days) on low or out rows. */
+export function stockRowsFrom({ brands = null, state = null, stockads = null, products = null, error = null } = {}, { win, asOf = null, lowDays = 30 } = {}) {
   const source = src('shopify', 'Stock feed: the store inventory');
+  const low0 = okNum(lowDays) && +lowDays > 0 ? +lowDays : 30;
+  if (error) return { key: 'stock', rows: [], lowDays: low0, spendOnLow: null, ...S_STATE({ source, window: win, asOf, state: 'error', stateNote: 'Stock did not load: ' + error }) };
   const feed = brands && Array.isArray(brands.brands) && brands.brands.length > 0;
   if (!feed || !state || !Array.isArray(state.products)) {
-    return { key: 'stock', rows: [], cover: null, spendOnLow: null, adsState: stockads ? 'ok' : 'none', ...S_STATE({ source, window: win, asOf, state: 'not_connected', stateNote: 'No stock feed connected' }) };
+    return { key: 'stock', rows: [], lowDays: low0, spendOnLow: null, ...S_STATE({ source, window: win, asOf, state: 'not_connected', stateNote: 'No stock feed connected' }) };
   }
-  const cover = okNum(state.settings && state.settings.cover_days) ? +state.settings.cover_days : 30;
-  const coverSet = okNum(state.settings && state.settings.cover_days);
-  const spendBy = (stockads && stockads.products) || {};
+  const spend = productSpendFrom(stockads, { win });
   const titles = new Map(((products && products.rows) || []).map(p => [String(p.id), p.title]));
-  const adsBy = new Map();
-  Object.entries((stockads && stockads.ads) || {}).forEach(([ad, list]) => (list || []).forEach(([pid]) => { const k = String(pid); if (!adsBy.has(k)) adsBy.set(k, []); adsBy.get(k).push(String(ad)); }));
   const live = state.products.filter(p => p && p.status !== 'off' && p.status !== 'drop_done' && ((+p.velocity || 0) > 0.001 || (+p.onHand || 0) > 0 || (+p.incoming || 0) > 0));
   const rows = live.map(p => {
     const id = String(p.id), onHand = Math.max(0, num(p.onHand) || 0), selling = (+p.velocity || 0) > 0.001;
     const out = onHand <= 0 || p.status === 'out';
     const daysLeft = out ? 0 : selling && okNum(p.runOutDays) ? Math.round(+p.runOutDays) : null;
-    const status = out ? 'out' : daysLeft != null && daysLeft < cover ? 'low' : 'ok';
-    const sp = spendBy[id] || null;
+    const status = out ? 'out' : daysLeft != null && daysLeft < low0 ? 'low' : 'ok';
+    const sp = spend.byId[id] || null;
     return { id, title: p.title || titles.get(id) || id, onHand, perDay: num(p.velocity), daysLeft, status,
-      restock: p.incomingLands || null, incoming: num(p.incoming) || 0, adSpend30: sp ? num(sp.spend) : stockads ? 0 : null, ads: sp ? num(sp.ads) : stockads ? 0 : null, adIds: adsBy.get(id) || [],
+      restock: p.incomingLands || null, incoming: num(p.incoming) || 0, adSpend30: sp ? sp.adSpend30 : spend.state === 'ok' ? 0 : null,
       variants: (p.variants || []).map(v => ({ title: v.axis || v.title || v.sku || '', onHand: Math.max(0, num(v.onHand) || 0), daysLeft: (+v.onHand || 0) <= 0 ? 0 : okNum(v.runOutDays) ? Math.round(+v.runOutDays) : null })) };
   });
   const order = { out: 0, low: 1, ok: 2 };
   rows.sort((x, y) => order[x.status] - order[y.status] || (x.daysLeft ?? 9e9) - (y.daysLeft ?? 9e9));
-  const spendOnLow = stockads ? r2(rows.filter(r => r.status !== 'ok').reduce((t, r) => t + (r.adSpend30 || 0), 0)) : null;
+  const spendOnLow = spend.state === 'ok' ? r2(rows.filter(r => r.status !== 'ok').reduce((t, r) => t + (r.adSpend30 || 0), 0)) : null;
   const low = rows.filter(r => r.status === 'low').length, out = rows.filter(r => r.status === 'out').length;
-  return { key: 'stock', rows, cover, coverSet, spendOnLow, low, out, lowOrOut: low + out,
-    adsState: stockads ? 'ok' : 'none', adsWindow: stockads && stockads.from ? { from: stockads.from, to: stockads.to } : null,
+  return { key: 'stock', rows, lowDays: low0, spendOnLow, low, out, lowOrOut: low + out,
     ...S_STATE({ source, window: win, asOf: asOf || (state.today ? state.today + 'T12:00:00Z' : null), state: 'ok' }) };
 }
 
 /** The Analytics answer is usable: no error, sessions read. */
 const sGaOk = ga => !!(ga && !ga.error && ga.cur && okNum(ga.cur.sessions) && +ga.cur.sessions > 0);
-/** websiteFunnelFrom({ ga, storeFunnel }, { brand, win, asOf }): Sessions, Add to cart, Checkout, Orders with each
-    step's rate to sessions and the previous period. Google Analytics event counts first; without it the Triple Whale
-    pixel funnel (metrics.storeFunnel) and its source say so; neither: a state. Also the days (conversion by day) and
-    devices from Analytics. */
-export function websiteFunnelFrom({ ga = null, storeFunnel: sf = null } = {}, { win, asOf = null } = {}) {
+/** The Analytics read's state: ok, not_connected (the worker says not_linked), pending (no sessions in these dates)
+    or error (no answer, or another error: "did not load" with the reason). */
+function sGaState(ga, note) {
+  if (sGaOk(ga)) return { state: 'ok', note: null };
+  if (ga && ga.error === 'not_linked') return { state: 'not_connected', note: 'Google Analytics is not connected' };
+  if (ga && !ga.error) return { state: 'pending', note: 'Google Analytics has no sessions for these dates' };
+  const why = note || (ga && ga.error ? String(ga.error) : null);
+  return { state: 'error', note: 'Google Analytics did not load' + (why ? ': ' + why : '') };
+}
+/** websiteFunnelFrom({ ga, gaNote, storeFunnel }, { win, asOf }): Sessions, Add to cart, Checkout, Orders. Each step's
+    rate is to sessions, now and in the previous period (one base for the chart and its previous line). Google
+    Analytics event counts first; without it the Triple Whale pixel funnel (metrics.storeFunnel), its source naming
+    why (not connected, or did not load); neither: the Analytics state. Also conversion by day and devices. */
+export function websiteFunnelFrom({ ga = null, gaNote = null, storeFunnel: sf = null } = {}, { win, asOf = null } = {}) {
   const chg = (a, b) => (okNum(a) && okNum(b) && +b !== 0 ? +a / +b - 1 : null);
   const step = (id, label, value, sessions, prev, prevSessions) => ({ id, label, value: num(value), rate: sPct(value, sessions), prev: num(prev), prevRate: sPct(prev, prevSessions),
     change: chg(value, prev), rateChange: chg(sPct(value, sessions), sPct(prev, prevSessions)) });
-  if (sGaOk(ga)) {
+  const gs = sGaState(ga, gaNote);
+  if (gs.state === 'ok') {
     const c = ga.cur, p = ga.prev && okNum(ga.prev.sessions) ? ga.prev : null;
     const steps = [step('sessions', 'Sessions', c.sessions, c.sessions, p && p.sessions, p && p.sessions), step('carts', 'Add to cart', c.addToCarts, c.sessions, p && p.addToCarts, p && p.sessions),
       step('checkouts', 'Checkout', c.checkouts, c.sessions, p && p.checkouts, p && p.sessions), step('orders', 'Orders', c.ecommercePurchases, c.sessions, p && p.ecommercePurchases, p && p.sessions)].filter(s => s.value != null);
     const days = (ga.days || []).map(d => ({ date: d.date, sessions: num(d.sessions), orders: num(d.ecommercePurchases ?? d.purchases), rate: sPct(d.ecommercePurchases ?? d.purchases, d.sessions) }));
     const prevDays = (ga.prev_days || []).map(d => ({ date: d.date, sessions: num(d.sessions), orders: num(d.ecommercePurchases ?? d.purchases), rate: sPct(d.ecommercePurchases ?? d.purchases, d.sessions) }));
     const devices = (ga.devices || []).map(d => ({ id: String(d.device || 'other'), label: d.device ? String(d.device).charAt(0).toUpperCase() + String(d.device).slice(1) : 'Other', sessions: num(d.sessions), orders: num(d.ecommercePurchases), conversion: sPct(d.ecommercePurchases, d.sessions), atcRate: sPct(d.addToCarts, d.sessions) }));
-    return { key: 'website_funnel', via: 'google_analytics', steps, days, prevDays, devices, hasPrev: !!p,
+    return { key: 'website_funnel', via: 'google_analytics', base: 'sessions', steps, days, prevDays, devices, hasPrev: !!p, gaState: 'ok', gaNote: null,
       ...S_STATE({ source: src('google_analytics', 'Event counts'), window: win, asOf, state: 'ok' }) };
   }
   if (sf && sf.state === 'ok') {
     const pr = sf.prev || null;
     const steps = [step('sessions', 'Sessions', sf.sessions, sf.sessions, pr && pr.sessions, pr && pr.sessions), step('carts', 'Add to cart', sf.carts, sf.sessions, pr && pr.carts, pr && pr.sessions),
       step('orders', 'Orders', sf.orders, sf.sessions, pr && pr.orders, pr && pr.sessions)].filter(s => s.value != null);
-    return { key: 'website_funnel', via: 'pixel', steps, days: [], prevDays: [], devices: [], hasPrev: !!pr, gaNote: ga && ga.error ? 'Google Analytics is not connected' : null,
-      ...S_STATE({ source: src('triple_whale', 'Google Analytics is not connected: sessions and add to carts from the Triple Whale pixel, orders from the store'), window: win, asOf: asOf || sf.asOf, state: 'ok' }) };
+    return { key: 'website_funnel', via: 'pixel', base: 'sessions', steps, days: [], prevDays: [], devices: [], hasPrev: !!pr, gaState: gs.state, gaNote: gs.note,
+      ...S_STATE({ source: src('triple_whale', gs.note + ': sessions and add to carts from the Triple Whale pixel, orders from the store'), window: win, asOf: asOf || sf.asOf, state: 'ok' }) };
   }
-  return { key: 'website_funnel', via: null, steps: [], days: [], prevDays: [], devices: [], hasPrev: false,
-    ...S_STATE({ source: src('google_analytics'), window: win, asOf, state: 'not_connected', stateNote: 'Google Analytics is not connected and the pixel read has no sessions' }) };
+  return { key: 'website_funnel', via: null, base: 'sessions', steps: [], days: [], prevDays: [], devices: [], hasPrev: false, gaState: gs.state, gaNote: gs.note,
+    ...S_STATE({ source: src('google_analytics'), window: win, asOf, state: gs.state === 'error' ? 'error' : gs.state, stateNote: gs.note + (sf && sf.state === 'error' ? '. The pixel read did not load either' : '. The pixel read has no sessions') }) };
 }
 
 /** A landing page's key: the path with the query and trailing slash dropped. */
@@ -711,49 +737,61 @@ export function pagePath(u) {
   try { return strip(new URL(u).pathname); } catch { return strip(String(u || '').split(/[?#]/)[0]); }
 }
 const sHost = u => { try { return new URL(u).host.replace(/^www\./, '').toLowerCase(); } catch { return ''; } };
-/** landingRowsFrom({ ga, creative, links, model }, { brand, win, asOf }): one row per landing page (query dropped):
-    sessions, conversion, add to cart rate, bounce and page sales from Analytics; the Meta ads whose link points there
-    with their spend, credited sales and ROAS (sum over sum, the model named). creative: the ads (metrics.ads rows or
-    hub/creative ads); links: Map or object id -> link. unreadSpend: the spend of ads whose link was not read (rows'
-    ad spend + unreadSpend = every ad's spend). */
-export function landingRowsFrom({ ga = null, creative = [], links = null, model = null } = {}, { win, asOf = null } = {}) {
+/** landingRowsFrom({ ga, gaNote, creative, adsState, adsNote, links, model }, { win, asOf }): one row per landing page
+    (query and trailing slash dropped; Analytics rows on one key add up: sessions, add to carts, orders, page sales,
+    previous sessions, and engagement weighted by sessions): conversion, add to cart rate, bounce and page sales from
+    Analytics; the Meta ads whose link points there with their spend, credited sales and ROAS (sum over sum, the model
+    named). unreadSpend: the spend of ads whose link was not read (rows' ad spend + unreadSpend = every ad's spend).
+    A failed ads read: adsState 'error', spend null (never $0). */
+export function landingRowsFrom({ ga = null, gaNote = null, creative = [], adsState = 'ok', adsNote = null, links = null, model = null } = {}, { win, asOf = null } = {}) {
   const m = modelOf(model || attribution());
+  const adsFailed = adsState === 'error';
   const linkOf = id => { const v = links instanceof Map ? links.get(String(id)) : links ? links[String(id)] : null; return v && typeof v === 'object' ? v.link || null : v || null; };
   const thumbOf = id => { const v = links instanceof Map ? links.get(String(id)) : links ? links[String(id)] : null; return v && typeof v === 'object' ? v.thumb || null : null; };
-  const ads = (creative || []).filter(a => a && okNum(a.spend) && +a.spend > 0).map(a => ({ id: String(a.id), name: a.name, spend: +a.spend, revenue: num(a.revenue ?? a[m.revenue]), purchases: num(a.purchases),
+  const ads = adsFailed ? [] : (creative || []).filter(a => a && okNum(a.spend) && +a.spend > 0).map(a => ({ id: String(a.id), name: a.name, spend: +a.spend, revenue: num(a.revenue ?? a[m.revenue]), purchases: num(a.purchases),
     roas: div(a.revenue ?? a[m.revenue], a.spend), status: a.status || null, adsetName: a.adsetName || null, thumb: a.thumb || thumbOf(a.id), mediaType: a.mediaType || a.media_type || null, link: linkOf(a.id) || a.landingUrl || a.landing_url || null }));
   const hosts = new Map();
   ads.forEach(a => { if (a.link) { const hst = sHost(a.link); if (hst) hosts.set(hst, (hosts.get(hst) || 0) + 1); } });
   const home = [...hosts.entries()].sort((x, y) => y[1] - x[1])[0]?.[0] || '';
   const rows = new Map();
-  const hasGa = sGaOk(ga);
-  if (hasGa) for (const r of ga.landing || []) {
+  const gs = sGaState(ga, gaNote);
+  const add = (a, b) => (a == null && b == null ? null : (a || 0) + (b || 0));
+  if (gs.state === 'ok') for (const r of ga.landing || []) {
     if (!r || !r.page || r.page === '(not set)') continue;
     const key = pagePath(r.page);
+    const sess = num(r.sessions), eng = okNum(r.engagementRate) && okNum(sess) ? +r.engagementRate * sess : null;
     const prev = rows.get(key);
-    if (prev) { prev.sessions = (prev.sessions || 0) + (num(r.sessions) || 0); continue; }
-    rows.set(key, { page: key, gaPage: r.page, title: r.pageTitle || r.title || null, sessions: num(r.sessions), carts: num(r.addToCarts), orders: num(r.ecommercePurchases), pageSales: num(r.purchaseRevenue),
-      engaged: num(r.engagementRate), prevSessions: r.prev ? num(r.prev.sessions) : null, outside: false, ads: [] });
+    if (prev) {
+      prev.sessions = add(prev.sessions, sess); prev.carts = add(prev.carts, num(r.addToCarts)); prev.orders = add(prev.orders, num(r.ecommercePurchases));
+      prev.pageSales = add(prev.pageSales, num(r.purchaseRevenue)); prev.prevSessions = add(prev.prevSessions, r.prev ? num(r.prev.sessions) : null);
+      prev.engagedSessions = prev.engagedSessions != null && eng != null ? prev.engagedSessions + eng : null; prev.merged = (prev.merged || 1) + 1;
+      continue;
+    }
+    rows.set(key, { page: key, gaPage: r.page, title: r.pageTitle || r.title || null, sessions: sess, carts: num(r.addToCarts), orders: num(r.ecommercePurchases), pageSales: num(r.purchaseRevenue),
+      engagedSessions: eng, prevSessions: r.prev ? num(r.prev.sessions) : null, outside: false, ads: [] });
   }
   let unreadSpend = 0, unread = 0;
   for (const a of ads) {
     if (!a.link) { unreadSpend += a.spend; unread++; continue; }
     const hst = sHost(a.link), pg = pagePath(a.link);
     const key = !home || hst === home ? pg : hst + pg;
-    if (!rows.has(key)) rows.set(key, { page: key, gaPage: null, title: null, sessions: null, carts: null, orders: null, pageSales: null, engaged: null, prevSessions: null, outside: !!home && hst !== home, ads: [] });
+    if (!rows.has(key)) rows.set(key, { page: key, gaPage: null, title: null, sessions: null, carts: null, orders: null, pageSales: null, engagedSessions: null, prevSessions: null, outside: !!home && hst !== home, ads: [] });
     rows.get(key).ads.push(a);
   }
   const list = [...rows.values()].map(r => {
     r.ads.sort((x, y) => y.spend - x.spend);
     const adSpend = r.ads.length ? r2(r.ads.reduce((t, a) => t + a.spend, 0)) : null;
     const adSales = r.ads.length && r.ads.some(a => okNum(a.revenue)) ? r2(r.ads.reduce((t, a) => t + (a.revenue || 0), 0)) : null;
-    return { ...r, conversion: sPct(r.orders, r.sessions), atcRate: sPct(r.carts, r.sessions), bounce: okNum(r.engaged) ? r2((1 - r.engaged) * 10000) / 10000 : null,
+    const engaged = sPct(r.engagedSessions, r.sessions);
+    return { ...r, engaged, conversion: sPct(r.orders, r.sessions), atcRate: sPct(r.carts, r.sessions), bounce: engaged != null ? r2((1 - engaged) * 10000) / 10000 : null,
       adSpend, adSales, roas: div(adSales, adSpend), adCount: r.ads.length };
   }).sort((x, y) => (y.sessions || 0) - (x.sessions || 0) || (y.adSpend || 0) - (x.adSpend || 0));
-  const totalSpend = r2(ads.reduce((t, a) => t + a.spend, 0));
-  return { key: 'landing_pages', rows: list, site: home ? 'https://' + home : null, unreadSpend: r2(unreadSpend), unread, totalSpend, model: m.id, modelLabel: modelLabel(m.id, 'meta'),
-    gaState: hasGa ? 'ok' : 'not_connected', gaNote: hasGa ? null : 'Google Analytics is not connected',
-    ...S_STATE({ source: src('google_analytics', 'Pages: Google Analytics; ads: Meta spend, sales by ' + m.label), window: win, asOf, state: list.length ? 'ok' : hasGa ? 'pending' : 'not_connected', stateNote: list.length ? null : hasGa ? 'No landing pages in these dates' : 'Google Analytics is not connected' }) };
+  const totalSpend = adsFailed ? null : r2(ads.reduce((t, a) => t + a.spend, 0));
+  const state = list.length ? 'ok' : gs.state === 'ok' ? 'pending' : gs.state;
+  return { key: 'landing_pages', rows: list, site: home ? 'https://' + home : null, unreadSpend: adsFailed ? null : r2(unreadSpend), unread: adsFailed ? null : unread, totalSpend,
+    model: m.id, modelLabel: modelLabel(m.id, 'meta'), modelSource: m.tw ? 'triple_whale' : 'meta',
+    gaState: gs.state, gaNote: gs.note, adsState: adsFailed ? 'error' : 'ok', adsNote: adsFailed ? 'Meta ads did not load' + (adsNote ? ': ' + adsNote : '') : null,
+    ...S_STATE({ source: src('google_analytics', 'Pages: Google Analytics; ads: Meta spend, sales by ' + m.label), window: win, asOf, state, stateNote: list.length ? null : gs.state === 'ok' ? 'No landing pages in these dates' : gs.note }) };
 }
 
 /* ======================= ratios over the store ======================= */

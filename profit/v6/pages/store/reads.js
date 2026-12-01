@@ -10,7 +10,7 @@
                top spend first), ah /api/google/website-drill when a page's sheet opens
    Never /api/shopify/daily (not on the client allowlist). */
 
-import { isSample } from '../../data.js';
+import { isSample, settingNow } from '../../data.js';
 import { load, enc } from '../../reads.js';
 import * as M from '../../metrics.js';
 import { goalFor } from '../../goals.js';
@@ -39,27 +39,33 @@ export async function salesRead(brand, win, { compare = 'none' } = {}) {
   return { sales, orders, aov, nc, disc, refunds, spend, mer, walk, days, channels, goal, hours, cmpHours };
 }
 
-/** Store > Products: product sales, the stock feed (brands first, state only with a feed) and Meta spend by product. */
+/** Store > Products: product sales, the stock feed (brands first, state only with a feed), Meta spend by product
+    (read with or without a feed). A failed read carries its reason ("did not load"), never "not connected". */
 export async function productsRead(brand, win) {
   const act = brand.id;
+  const lowDays = +settingNow(`brand:${act}.stock_low_days`, 30) || 30;
   let products = await M.productRows(brand, win);
   if (isSample() && !products.rows.length && sampleStoreProducts(act)) products = M.productRowsFrom(sampleStoreProducts(act), { brand, win, asOf: Date.now() - 4 * 60e3 });
-  let brands = null, state = null, stockads = null, supplyNote = null, asOf = null;
+  let brands = null, state = null, stockads = null, stockErr = null, adsErr = null, asOf = null;
   if (isSample()) {
     const today = localDate(brand.tz);
     brands = sampleSupplyBrands(act);
-    if (brands.brands.length) { state = sampleSupplyState(act, today); stockads = sampleStockAds(act, today); }
+    if (brands.brands.length) state = sampleSupplyState(act, today);
+    stockads = sampleStockAds(act, today);
   } else {
-    const b = await load(`/api/supply/client?act=${enc(act)}&what=brands`, 'ah', { maxAge: 10 * 60e3 });
-    brands = b.data; supplyNote = errNote(b);
-    if (brands && Array.isArray(brands.brands) && brands.brands.length) {
-      const [s, a] = await Promise.all([load(`/api/supply/client?act=${enc(act)}&what=state`, 'ah', { maxAge: 10 * 60e3 }), load(`/api/hub/stockads?act=${enc(act)}`, 'profit', { maxAge: 30 * 60e3 })]);
-      state = s.data && !s.data.error ? s.data : null; supplyNote = errNote(s) || (s.data && s.data.error) || null; asOf = iso(s.asOf);
-      stockads = a.data && Array.isArray(a.data.brands) ? a.data.brands.find(x => x && x.act_id === act) || a.data.brands[0] || null : null;
+    const [b, a] = await Promise.all([load(`/api/supply/client?act=${enc(act)}&what=brands`, 'ah', { maxAge: 10 * 60e3 }), load(`/api/hub/stockads?act=${enc(act)}`, 'profit', { maxAge: 30 * 60e3 })]);
+    brands = b.data; stockErr = errNote(b);
+    stockads = a.data && Array.isArray(a.data.brands) ? a.data.brands.find(x => x && x.act_id === act) || null : null;
+    adsErr = errNote(a) || (a.data && !stockads ? 'no row for this brand' : null);
+    if (!stockErr && brands && Array.isArray(brands.brands) && brands.brands.length) {
+      const s = await load(`/api/supply/client?act=${enc(act)}&what=state`, 'ah', { maxAge: 10 * 60e3 });
+      state = s.data && !s.data.error ? s.data : null; asOf = iso(s.asOf);
+      stockErr = errNote(s) || (s.data && s.data.error ? String(s.data.error) : null) || (!state ? 'no answer' : null);
     }
   }
-  const stock = M.stockRowsFrom({ brands, state, stockads, products }, { brand, win, asOf });
-  return { products, stock, stockads, supplyNote };
+  const spend = M.productSpendFrom(stockads, { win, error: adsErr });
+  const stock = M.stockRowsFrom({ brands, state, stockads, products, error: stockErr }, { win, asOf, lowDays });
+  return { products, stock, spend };
 }
 
 /** The Meta ads behind a product's row (names and numbers from the ads read, the ids from stockads). */
@@ -101,8 +107,8 @@ export async function websiteRead(brand, win, { model } = {}) {
   }
   const [sf, ads] = await Promise.all([M.storeFunnel(brand, win), M.adsState(brand, win, { model })]);
   const links = ads.rows.length ? await adLinks(ads.rows) : new Map();
-  const funnel = M.websiteFunnelFrom({ ga, storeFunnel: sf }, { brand, win, asOf });
-  const landing = M.landingRowsFrom({ ga, creative: ads.rows, links, model }, { brand, win, asOf });
+  const funnel = M.websiteFunnelFrom({ ga, gaNote, storeFunnel: sf }, { brand, win, asOf });
+  const landing = M.landingRowsFrom({ ga, gaNote, creative: ads.rows, adsState: ads.state, adsNote: ads.stateNote, links, model }, { brand, win, asOf });
   return { ga, gaNote, funnel, landing, adsState: ads.state, adsNote: ads.stateNote };
 }
 

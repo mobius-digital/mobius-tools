@@ -43,17 +43,18 @@ export function productColumns({ stock = true, ads = true } = {}) {
   return [{ id: 'title', label: 'Product', format: 'text', pinned: true }, ...sales, ...(stock ? st : []), ...(ad && ads ? ad : [])];
 }
 
-/** One products table row from the sales row and the stock row of the same product id. */
-export function productRow(p, s) {
+/** One products table row from the sales row, the stock row and the Meta spend of the same product id. */
+export function productRow(p, s, sp) {
+  const ad = sp && sp.state === 'ok' ? sp.byId[(p || s).id] || { adSpend30: 0, ads: 0, adIds: [] } : null;
   return { id: p ? p.id : s.id, name: (p && p.title) || (s && s.title), title: (p && p.title) || (s && s.title), orders: p ? p.orders : null, sales: p ? p.sales : null, share: p ? p.share : null,
     onHand: s ? s.onHand : null, daysLeft: s ? s.daysLeft : null, status: s ? s.status : null, statusWord: s ? statusOf(s.status).word : null, restock: s ? s.restock : null, incoming: s ? s.incoming : null,
-    adSpend30: s ? s.adSpend30 : null, ads: s ? s.ads : null, adIds: s ? s.adIds : [], variants: s ? s.variants : [], stock: s || null };
+    adSpend30: ad ? ad.adSpend30 : null, ads: ad ? ad.ads : null, adIds: ad ? ad.adIds : [], variants: s ? s.variants : [], stock: s || null };
 }
-/** Every product in either read, sales order first, stock only rows after. */
-export function productTable(products, stock) {
+/** Every product in either read, sales order first, stock only rows after. spend: metrics.productSpendFrom. */
+export function productTable(products, stock, spend = null) {
   const byId = new Map(((stock && stock.rows) || []).map(r => [r.id, r]));
-  const rows = ((products && products.rows) || []).map(p => productRow(p, byId.get(p.id)));
+  const rows = ((products && products.rows) || []).map(p => productRow(p, byId.get(p.id), spend));
   const seen = new Set(rows.map(r => r.id));
-  ((stock && stock.rows) || []).forEach(s => { if (!seen.has(s.id)) rows.push(productRow(null, s)); });
+  ((stock && stock.rows) || []).forEach(s => { if (!seen.has(s.id)) rows.push(productRow(null, s, spend)); });
   return rows;
 }
