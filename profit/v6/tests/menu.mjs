@@ -23,13 +23,13 @@ await ok('a client gets the same brand menu, and no agency group', () => {
 });
 await ok('the team and owner add the agency group; Money is the owner only', () => {
   const team = ids('brand', 'team', { brand: ck() }).find(g => g.group === 'Agency');
-  assert.deepEqual(team.lines, ['all-brands', 'team', 'clients', 'approvals']);
+  assert.deepEqual(team.lines, ['all-brands', 'meetings', 'team', 'clients', 'approvals']);
   const owner = ids('brand', 'owner', { brand: ck() }).find(g => g.group === 'Agency');
-  assert.deepEqual(owner.lines, ['all-brands', 'team', 'money', 'clients', 'approvals']);
-  assert.ok(menuFor('brand', 'owner').flatMap(g => g.lines).filter(l => l.view === 'agency').length === 5);
+  assert.deepEqual(owner.lines, ['all-brands', 'meetings', 'team', 'money', 'clients', 'approvals']);
+  assert.ok(menuFor('brand', 'owner').flatMap(g => g.lines).filter(l => l.view === 'agency').length === 6);
 });
 await ok('the agency view lists the agency lines; a client never gets it', () => {
-  assert.deepEqual(ids('agency', 'team')[0].lines, ['all-brands', 'team', 'clients', 'approvals']);
+  assert.deepEqual(ids('agency', 'team')[0].lines, ['all-brands', 'meetings', 'team', 'clients', 'approvals']);
   assert.deepEqual(ids('agency', 'client')[0].lines, AREAS);
 });
 await ok('the preview pages are the owner only', () => {
@@ -77,7 +77,8 @@ await ok('lines that open by address: My day, the bell, Profile, Settings, Sale 
 });
 await ok('the engine word never shows on screen', () => {
   const all = ['owner', 'team', 'client'].flatMap(r => ['brand', 'agency'].flatMap(v => menuFor(v, r, { brand: nl() })))
-    .flatMap(g => [g.group || '', ...g.lines.flatMap(l => [l.label, l.text, ...l.tabs.map(t => t.label)])]);
+    /* the Meetings line's Client call tab is a meeting with a client, not the engine's word: the one exception */
+    .flatMap(g => [g.group || '', ...g.lines.flatMap(l => [l.label, l.text, ...l.tabs.filter(t => !(l.id === 'meetings' && t.id === 'client')).map(t => t.label)])]);
   for (const id of ['sale-day', ...HIDDEN_IDS]) { const l = lineOf(id); all.push(l.label, l.text); }
   assert.deepEqual(all.filter(t => /\bcalls?\b/i.test(t)), []);
 });
@@ -89,6 +90,15 @@ await ok('#/gallery is a top route for the owner and its page is in the router B
   assert.ok(ids('brand', 'owner').find(g => g.group === 'Preview').lines.includes('gallery'));
   const src = readFileSync(new URL('../router.js', import.meta.url), 'utf8');
   assert.match(src, /'gallery\/index'/);
+});
+
+await ok('Meetings: an agency line for the team and owner, Team meeting and Client call, both pages built', () => {
+  const l = lineOf('meetings');
+  assert.ok(l && l.view === 'agency' && canOpen(l, 'team') && canOpen(l, 'owner') && !canOpen(l, 'client'));
+  assert.deepEqual(l.tabs.map(t => [t.id, t.label]), [['team', 'Team meeting'], ['client', 'Client call']]);
+  assert.ok(!ids('brand', 'client').flatMap(g => g.lines).includes('meetings'));
+  const src = readFileSync(new URL('../router.js', import.meta.url), 'utf8');
+  assert.match(src, /'meetings\/team'/); assert.match(src, /'meetings\/client'/);
 });
 
 done('menu');

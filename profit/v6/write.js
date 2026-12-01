@@ -4,7 +4,7 @@
               (a reviewer sees it). Every write goes straight to an old worker (ah or profit), never the engine.
      write(name, body)   JSON body, the session token, the worker's answer back. 401 fires lx:unauthorized.
               A non 2xx answer throws ApiError(server words, status, answer). After a success the read cache is
-              reset, so the next read is new.
+              reset, so the next read is new (not for calls.state and calls.parse).
      setWriter(fn)       tests and sample pages: swap the door for fn(name, body, spec). In sample mode with no
               writer set, every write answers { ok: true, sample: true } and sends nothing.
    No other export on purpose: there is no generic post(path). */
@@ -30,6 +30,10 @@ export const WRITES = Object.freeze({
 });
 
 let WRITER = null;
+/* writes that change no number any read shows: the call's own boxes (read fresh, never from a saved copy) and the
+   task parse (writes nothing). Every other write empties the read cache. */
+const KEEP_CACHE = new Set(['calls.state', 'calls.parse']);
+const after = name => { if (!KEEP_CACHE.has(name)) resetCache(); };
 /** Tests and sample pages: fn(name, body, spec) -> answer. null puts the real door back. */
 export function setWriter(fn) { WRITER = typeof fn === 'function' ? fn : null; }
 
@@ -42,7 +46,7 @@ export async function write(name, body = {}) {
   if (!spec) throw new ApiError('Not in v6 yet', 0);
   if (WRITER) {
     const j = await WRITER(name, body, spec);
-    resetCache();
+    after(name);
     return j;
   }
   if (isSample()) return { ok: true, sample: true };
@@ -56,6 +60,6 @@ export async function write(name, body = {}) {
     if (res.status === 401 && hasWin) window.dispatchEvent(new CustomEvent('lx:unauthorized'));
     throw new ApiError((j && j.error) || 'HTTP ' + res.status, res.status, j);
   }
-  resetCache();
+  after(name);
   return j;
 }

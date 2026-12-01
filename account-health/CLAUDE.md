@@ -3052,3 +3052,22 @@ day, `settings.creatorEngineDay`) for brands on suggest. Screen: Ads > Trybe > C
   {act} (plan now, read only), GET /api/creator-engine/all. Strategist: view creator_sets, knowledge topic creator-graduate.
 - A yes in the review is applied by Claude through Locus meta_write (a move = copy_ad + pause), with the row's client_why.
 - Tests: `node test-creatorengine.mjs` (Graph mocked; checks no write call ever leaves the engine).
+
+## v6 Meetings: open, op saves, quiet Finish (2026-12-01)
+
+For the v6 Meetings page (`profit/v6/pages/meetings`). Code: `src/callscreen.js`, `src/meetings.js`; tests:
+`node test-callscreen.mjs` (applyOps, the rev swap with two writers on node:sqlite, a v6 Finish with Slack and the
+model trapped, an empty v6 Finish, the old Finish unchanged).
+- `GET /api/calls/open?kind=monday|client&act=` opens the call row and nothing else (no Slack, no model, no report
+  reads). Answers `{ call: { id, kind, act_id, date, title, status, state, rev, ... }, brands: [{ act_id, name, strat }],
+  team }`. Brands in `CALL_ORDER` with `CALL_STRAT` (copied from the old screen), paused brands out (moved.js SKIP),
+  unlisted brands last by name. `?id=` re-reads one row (the page polls it every 4 seconds).
+- `PUT /api/calls/state {id, ops}` saves one box at a time: `{ path, set }` (text), `{ path, upsert: { rid, text, owner,
+  due, on } }` or `{ path, remove: rid }` (lists). Paths: `['brands', <act>, 'client'|'plan'|'read'|'jobs'|'asks']`,
+  `['theme']`, `['news']`, `['agency']`, `['promised']`, `['asks']`; anything else, or a brand not on the list, is a 400.
+  Saved by compare and swap on `p_call.rev` (new column, added in `ensureCalls`): 5 tries, then 409. Rows written
+  before rids existed get a stable rid from their place and words. `{id, state}` (the old screen) still works and
+  also bumps rev.
+- `POST /api/calls/finish {id, v6: true}` reads only Tasks, the client asks and Tell the client (Monday) or the asks
+  and promised lines (client call); no Sonnet This week fallback, no Daily Brief note, no recap, and an empty call
+  finishes. It calls `confirm` with `quiet: true`: no report card sync, no roundup line, no How we read it draft.

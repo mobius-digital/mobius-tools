@@ -79,6 +79,16 @@ await ok('after a success the read cache is reset, so the next read is new', asy
   assert.notDeepEqual(c, a, 'the read after a write is new');
   globalThis.fetch = NO_NET;
 });
+await ok('a call box save and a task parse keep the read cache (they change no number a read shows)', async () => {
+  setWriter(null); setReader(null);
+  let reads = 0;
+  globalThis.fetch = async (url, init = {}) => (init.method ? answer(200, { ok: true }) : answer(200, { n: ++reads }));
+  const a = await read('/api/hub/store?act=x', { maxAge: 60e3 });
+  await write('calls.state', { id: 'c', ops: [] });
+  await write('calls.parse', { text: 'x' });
+  assert.deepEqual(await read('/api/hub/store?act=x', { maxAge: 60e3 }), a);
+  globalThis.fetch = NO_NET;
+});
 await ok('a failed write leaves the cache alone', async () => {
   setWriter(null); setReader(null);
   let reads = 0;
