@@ -283,7 +283,52 @@ export const aov = (b, w, o) => storeMetric('aov', b, w, o);
    series and campaigns join. The prev block is left out (a day's prev is the day before), so compares take their
    own read. Every day must answer, or the window stays failed: a partial sum is never shown as the whole. */
 const ADD = ['spend', 'impressions', 'reach', 'clicks', 'atc', 'checkouts', 'purchases', 'revenue', 'platform_purchases', 'platform_revenue', 'leads', 'sales_spend', 'lead_spend'];
+
+/* NUMBERS AUDIT NUM-2 and NUM-11 (2026-12-01): Meta's campaign rows (ad_daily) for the last closed day are pulled
+   before the brand's day ends, so they ran 6% to 15% short of what the account spent (Bonk Nov 30 $2,896 against
+   $3,086). The hub sends Meta's own account total by day beside them (meta_account: { spend, days, synced_at,
+   short_days }). A day whose campaign rows are short reads the account total: spend (and the sales campaign spend, in
+   proportion) rises by the gap, ROAS and CPA are on the settled spend, and `settling` says which days are still
+   syncing. The as-of is the last Meta sync (synced_at, UTC), not the time the page fetched. */
+export function settleMeta(row) {
+  const ma = row && row.meta_account;
+  if (!row || !row.cur || !ma || !Array.isArray(ma.short_days) || !ma.short_days.length || !ma.days) return row;
+  const by = new Map((row.series || []).map(d => [d.date, d]));
+  /* The settled total is each day at the higher of its campaign rows and Meta's account total, and spend never drops
+     below what cur already holds. Today the hub already answers with the account total while the series is empty
+     (its live fallback): the gap is then 0, never the whole day twice (review 2026-12-01: Bonk today read $4,526
+     for $2,263). */
+  const settled = (row.series || []).reduce((t, d) => t + (ma.short_days.includes(d.date) ? Math.max(num(d.spend), num(ma.days[d.date])) : num(d.spend)), 0)
+    + ma.short_days.filter(d => !by.has(d)).reduce((t, d) => t + num(ma.days[d]), 0);
+  const gap = r2(Math.max(num(row.cur.spend), settled) - num(row.cur.spend));
+  if (!(gap > 0.005)) return row;
+  const series = (row.series || []).map(d => (ma.short_days.includes(d.date) ? { ...d, spend: num(ma.days[d.date]), ad_rows_spend: d.spend } : d));
+  for (const d of ma.short_days) if (!by.has(d)) series.push({ date: d, spend: num(ma.days[d]), ad_rows_spend: 0, purchases: 0, revenue: 0 });
+  series.sort((x, y) => (x.date < y.date ? -1 : 1));
+  const was = num(row.cur.spend), spend = r2(was + gap);
+  const cur = { ...row.cur, spend, ad_rows_spend: was };
+  if (okNum(row.cur.sales_spend) && was > 0) cur.sales_spend = r2(+row.cur.sales_spend * spend / was);
+  if (okNum(row.cur.lead_spend) && was > 0) cur.lead_spend = r2(+row.cur.lead_spend * spend / was);
+  const base = okNum(cur.sales_spend) ? cur.sales_spend : spend;
+  if ('roas' in cur) cur.roas = div(cur.revenue, base);
+  if ('cpa' in cur) cur.cpa = div(base, cur.purchases);
+  return { ...row, cur, series, settling: { days: ma.short_days.slice(), gap: r2(gap) } };
+}
+/** The time Meta's numbers in a hub row were last synced, or the fetch time when the read does not say. Only for a
+    window that ends inside the sync's 3 day re-pull: an older closed day is final, so its old sync time is not stale. */
+export const metaAsOf = (row, fallback, win) => {
+  if (win && win.to && Date.parse(win.to + 'T00:00:00Z') < Date.now() - 4 * 864e5) return fallback;
+  const t = row && row.meta_account && row.meta_account.synced_at;
+  const ms = t ? Date.parse(String(t).replace(' ', 'T') + (/[zZ]|[+-]\d\d:?\d\d$/.test(String(t)) ? '' : 'Z')) : NaN;
+  return Number.isFinite(ms) ? ms : fallback;
+};
+const SHORT_NOTE = s => `Meta's account total. Campaign rows for ${s.days.join(', ')} are still syncing`;
+
 async function paidRow(b, platform, win, send, opts = {}) {
+  const r = await paidRowRaw(b, platform, win, send, opts);
+  return platform === 'meta' && r.row ? { ...r, row: settleMeta(r.row) } : r;
+}
+async function paidRowRaw(b, platform, win, send, opts = {}) {
   const paid = await loadPaid(b, platform, win, send, opts);
   const row = brandRow(paid.data, b);
   const preview = isSample() || (typeof location !== 'undefined' && /^(localhost|127\.0\.0\.1|\[::1\])$/i.test(location.hostname));
@@ -363,6 +408,9 @@ export async function platformSpend(brand, platform, win, opts = {}) {
     }
     if (!row) return paid.error ? errMetric(key, b, win, paid.error, source) : mk(key, b, win, { value: null, source });
     f.value = num(row.cur && row.cur.spend);
+    /* the last Meta sync is the as-of (NUM-11); a day still syncing reads Meta's account total (settleMeta, NUM-2) */
+    f.asOf = metaAsOf(row, paid.asOf, win);
+    if (row.settling) f.source = src('meta', SHORT_NOTE(row.settling));
   }
   if (row && !f.series && opts.series !== false) f.series = seriesOf(row.series, r => num(r.spend));
   if (row && opts.breakdown !== false) {
@@ -373,7 +421,7 @@ export async function platformSpend(brand, platform, win, opts = {}) {
         { id: 'sales_ads', label: 'Sales ads', value: num(row.cur.sales_spend), source, children: sumBreakdown(sales, num(row.cur.sales_spend), 'money').rows },
         { id: 'lead_ads', label: 'Lead ads', value: num(row.cur.lead_spend), source, children: sumBreakdown(leads, num(row.cur.lead_spend), 'money').rows },
       ], f.value, 'money');
-    } else f.breakdown = sumBreakdown(campaignRows(row, 'spend', source), f.value, 'money', { other: 'Campaigns not listed' });
+    } else f.breakdown = sumBreakdown(campaignRows(row, 'spend', source), f.value, 'money', { other: row.settling ? 'Campaign rows still syncing' : 'Campaigns not listed' });
   }
   if (cw && win.preset !== 'today') {
     if (row && row.prev && paid.data && paidPrevOk(paid.data, cw)) f.compare = compareOf(key, f.value, num(row.prev.spend), kind, cw);
@@ -948,11 +996,11 @@ async function platformRatio(kind, brand, platform, win, opts = {}) {
   const spendOf = x => num(platform === 'meta' && okNum(x.sales_spend) ? x.sales_spend : x.spend);
   const pick = x => (kind === 'roas' ? div(x[m.revenue], spendOf(x)) : div(spendOf(x), x[m.purchases]));
   const value = pick(row.cur);
-  const f = { value, source, asOf: paid.asOf, attribution: m.id };
+  const f = { value, source, asOf: platform === 'meta' ? metaAsOf(row, paid.asOf, win) : paid.asOf, attribution: m.id };
   if (opts.breakdown !== false) {
     const salesOnly = platform === 'meta' && okNum(row.cur.sales_spend) && +row.cur.sales_spend !== +row.cur.spend;
     const spendPart = { id: 'spend', label: PNAME[platform] + ' spend' + (salesOnly ? ', sales campaigns only' : ''), value: spendOf(row.cur), format: 'money',
-      source: platform === 'meta' ? src('meta', salesOnly ? 'Sales campaigns only. Lead ads are left out.' : null) : src(platform, `${PNAME[platform]} Ads spend, read through Triple Whale`) };
+      source: platform === 'meta' ? src('meta', [salesOnly ? 'Sales campaigns only. Lead ads are left out.' : null, row.settling ? SHORT_NOTE(row.settling) : null].filter(Boolean).join('. ') || null) : src(platform, `${PNAME[platform]} Ads spend, read through Triple Whale`) };
     const credPart = kind === 'roas'
       ? { id: 'credited', label: 'Sales', value: num(row.cur[m.revenue]), format: 'money', source: credit }
       : { id: 'purchases', label: 'Credited purchases', value: num(row.cur[m.purchases]), format: 'count', source: credit };
