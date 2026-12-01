@@ -9,8 +9,8 @@
 
 import { h, ic, swap, button, pill, drawer, toast, confirm } from '../../kit.js';
 import { isSample } from '../../data.js';
-import { review, videoLink, why } from './reads.js';
-import { waitWords, waitDays } from './model.js';
+import { review, videoLink, why, reviewState } from './reads.js';
+import { waitWords, waitDays, safeUrl } from './model.js';
 
 const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 export const day = s => (/^\d{4}-\d{2}-\d{2}/.test(String(s || '')) ? MON[+String(s).slice(5, 7) - 1] + ' ' + (+String(s).slice(8, 10)) : '');
@@ -42,16 +42,18 @@ export function openVideo(ctx, item, { act, canWrite = false, today, onDone } = 
     stopVideo();
     const play = h('button', { type: 'button', class: 'cs-play', 'aria-label': 'Play the video' }, ic('play'));
     play.addEventListener('click', () => { st.tries = 0; start(); });
-    swap(stage, item.thumb ? h('img', { src: item.thumb, alt: '', style: { position: 'absolute', inset: '0', width: '100%', height: '100%', objectFit: 'cover' }, referrerpolicy: 'no-referrer' }) : null,
+    const thumb = safeUrl(item.thumb);
+    swap(stage, thumb ? h('img', { src: thumb, alt: '', style: { position: 'absolute', inset: '0', width: '100%', height: '100%', objectFit: 'cover' }, referrerpolicy: 'no-referrer' }) : null,
       h('div', { style: { position: 'relative' } }, play), note ? h('p', { class: 'cs-note', role: 'status' }, note) : null);
   }
   async function start() {
     swap(stage, h('span', { class: 'spin', 'aria-label': 'Loading the video' }));
-    let url = null;
-    try { url = await videoLink(act, item.id); }
-    catch (e) { if (st.open) still('Could not load this video. ' + why(e)); return; }
+    let raw = null;
+    try { raw = await videoLink(act, item.id); }
+    catch (e) { if (st.open) still(+e.status === 404 ? why(e) : 'Could not load this video. ' + why(e)); return; }
     if (!st.open) return;
-    if (!url) { still(isSample() ? 'Sample: there is no video file here.' : 'Trybe has no file for this video.'); return; }
+    const url = safeUrl(raw);
+    if (!url) { still(isSample() ? 'Sample: there is no video file here.' : raw ? 'Could not load this video: its link is not a secure one.' : 'Trybe has no file for this video.'); return; }
     vid = h('video', { src: url, controls: true, autoplay: true, playsinline: true, preload: 'metadata', 'aria-label': 'Video by ' + item.creator });
     /* the link may have run out between the read and the play: read it once more, then say so */
     vid.addEventListener('error', () => { if (!st.open) return; if (st.tries < 1) { st.tries++; start(); } else still('Could not load this video.'); }, { once: true });
@@ -61,51 +63,54 @@ export function openVideo(ctx, item, { act, canWrite = false, today, onDone } = 
 
   /* ---------- the answers ---------- */
   const acts = h('div', { class: 'cs-ask' });
-  async function answer(btn, decision, comment, ok) {
-    if (st.busy) return;
-    st.busy = true;
-    if (btn) btn.setAttribute('aria-disabled', 'true');
+  /* one answer per video: the tab's ledger (reads.js reviewState) is checked here and again inside review() */
+  const locked = () => { const s = reviewState(item.id); return s === 'done' || s === 'sending'; };
+  async function answer(decision, comment, ok) {
+    if (!st.open || st.busy || locked()) return;
+    st.busy = decision;
+    drawActs();
     try {
       const r = await review({ act, id: item.id, decision, comment });
-      toast(ok + (isSample() ? ' Sample: nothing was sent.' : ''), { tone: 'good' });
       st.busy = false;
-      sh.close();
+      toast(ok + (isSample() ? ' Sample: nothing was sent.' : ''), { tone: 'good' });
+      if (st.open) sh.close();
       if (onDone) onDone(r);
     } catch (e) {
       st.busy = false;
-      if (btn) btn.removeAttribute('aria-disabled');
       toast(why(e), { tone: 'bad' });
       if (st.open) drawActs();
     }
   }
+  /* a confirm answered after the sheet closed, or after the same video was sent from somewhere else, does nothing */
+  const ask = async (opts, then) => { if (!st.open || st.busy || locked()) return; if (await confirm(opts)) then(); };
   function drawActs() {
     if (!canWrite) { swap(acts, h('p', { class: 'cs-quiet' }, 'You can look here. Videos are reviewed by the team.')); return; }
+    const state = reviewState(item.id);
+    if (state === 'done') { swap(acts, h('p', { class: 'cs-quiet' }, 'Already reviewed in this tab.')); return; }
+    const off = !!st.busy || state === 'sending';
     if (st.asking) {
       const ta = h('textarea', { class: 'cs-ta', rows: '3', placeholder: 'Say what to change so the creator knows', 'aria-label': 'What should change' });
       ta.value = st.note;
-      /* off until a note is typed (aria-disabled, so it stays in the tab order and says why) */
-      const sendB = button('Send back', { kind: 'primary', size: 'sm', icon: 'send' });
-      const gate = () => { if (ta.value.trim()) sendB.removeAttribute('aria-disabled'); else sendB.setAttribute('aria-disabled', 'true'); };
-      gate();
-      ta.addEventListener('input', () => { st.note = ta.value; gate(); });
-      sendB.addEventListener('click', () => {
-        const text = ta.value.trim();
-        if (!text) { ta.focus(); return; }
-        answer(sendB, 'changes', text, 'Sent back to ' + item.creator + ' with your note.');
-      });
-      setTimeout(() => ta.focus(), 30);
-      swap(acts, ta, h('div', { class: 'cs-acts' }, sendB, button('Cancel', { kind: 'ghost', size: 'sm', onClick: () => { st.asking = false; drawActs(); } })));
+      if (off) ta.setAttribute('readonly', '');
+      const draw = () => swap(row, button(st.busy === 'changes' ? 'Sending' : 'Send back', { kind: 'primary', size: 'sm', icon: 'send', busy: st.busy === 'changes', disabled: off || !ta.value.trim(),
+        onClick: () => { const text = ta.value.trim(); if (!text) { ta.focus(); return; } answer('changes', text, 'Sent back to ' + item.creator + ' with your note.'); } }),
+        button('Cancel', { kind: 'ghost', size: 'sm', disabled: off, onClick: () => { st.asking = false; drawActs(); } }));
+      const row = h('div', { class: 'cs-acts' });
+      /* the Send back button is off until a note is typed */
+      ta.addEventListener('input', () => { const had = !!st.note.trim(); st.note = ta.value; if (had !== !!ta.value.trim()) draw(); });
+      draw();
+      if (!off) setTimeout(() => ta.focus(), 30);
+      swap(acts, ta, row);
       return;
     }
-    const ok = button('Approve', { kind: 'primary', icon: 'check', onClick: async () => {
-      if (!(await confirm({ title: 'Approve this video?', text: 'Approving pays ' + item.creator + ' for this video. It then waits to be loaded as an ad.', yes: 'Approve and pay' }))) return;
-      answer(ok, 'approve', '', 'Approved. ' + item.creator + ' is paid and the video waits to load.');
-    } });
-    const back = button('Send back', { onClick: () => { st.asking = true; drawActs(); } });
-    const no = button('Decline', { kind: 'ghost', onClick: async () => {
-      if (!(await confirm({ title: 'Decline this video?', text: 'This cannot be undone. ' + item.creator + ' is told it was declined.', yes: 'Decline', tone: 'bad' }))) return;
-      answer(no, 'reject', '', 'Declined.');
-    } });
+    const ok = button(st.busy === 'approve' ? 'Approving' : 'Approve', { kind: 'primary', icon: 'check', busy: st.busy === 'approve', disabled: off,
+      /* tone 'bad' puts the first focus on Cancel: Enter twice never pays */
+      onClick: () => ask({ title: 'Approve this video?', text: 'Approving pays ' + item.creator + ' for this video. It then waits to be loaded as an ad.', yes: 'Approve and pay', tone: 'bad' },
+        () => answer('approve', '', 'Approved. ' + item.creator + ' is paid and the video waits to load.')) });
+    const back = button('Send back', { disabled: off, onClick: () => { st.asking = true; drawActs(); } });
+    const no = button(st.busy === 'reject' ? 'Declining' : 'Decline', { kind: 'ghost', busy: st.busy === 'reject', disabled: off,
+      onClick: () => ask({ title: 'Decline this video?', text: 'This cannot be undone. ' + item.creator + ' is told it was declined.', yes: 'Decline', tone: 'bad' },
+        () => answer('reject', '', 'Declined.')) });
     swap(acts, h('div', { class: 'cs-acts' }, ok, back, no));
   }
   drawActs();

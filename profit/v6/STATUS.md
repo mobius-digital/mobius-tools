@@ -21,9 +21,18 @@ shared head and strip, `sheet.js` the video sheet, `model.js` pure parts, `reads
 - Videos: the approved videos waiting to load (read only; loading stays on Creative > Production), then the live
   videos with Meta delivery and Triple Whale results, "Early" under the wait window (less than 2x the goal cost per
   sale spent), a totals row worked from the sums.
-- People: a row per creator with live videos, the ladder (8 squares, a line after 3: filled = live videos, outlined
-  = approved not live), spend, sales, cost per sale against the goal, "Quiet 12 days" at 7 days or more. What a
-  creator is paid is never drawn.
+- People: a row per creator with live videos, the ladder (8 squares, a line after 3: filled = their `live[]` rows
+  with an ad on, outlined = their `queue[]` rows not launched), spend, sales, cost per sale against the goal,
+  "Quiet 12 days" at 7 days or more. What a creator is paid is never drawn.
+- Review fixes: one review per video for the life of the tab (`reads.js` ledger, id -> sending / done / unknown,
+  checked in `review()`, in the sheet's `answer()` and when a card or sheet opens). An approve first reads the
+  review list again and refuses a video no longer waiting ("Already reviewed"); a lost answer is checked the same way
+  before anyone can press again. Every answer button is off with a busy state while sending; the Approve confirm
+  starts on Cancel (tone 'bad'). After a yes the video comes off even when the new read fails. Only https thumbs and
+  video links are drawn. A 404 on the video link says "Press Refresh to read it from Trybe"; no 4xx is retried.
+- Owed, outside v6 (blocked in this PR): the engine's `readSettings` must pass `features` through (else the line
+  never shows in production), and the ah `POST /api/trybe/review` should refuse a video whose stored status is not
+  pending.
 - Writes: `trybe.review` (ah POST `/api/trybe/review`), `trybe.sync` (ah POST `/api/trybe/sync`). Sample world:
   Northlake Golf (5 videos from 3 creators, 6 live, 2 waiting, 4 creators); every other brand has no key.
 - Cut (plan): bar checks, frame stops, near-copy brackets, Load from the band, Own set / Pool grouping and budgets,

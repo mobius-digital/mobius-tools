@@ -3,8 +3,9 @@
      SUB_ID, reviewBody(...)      the exact trybe.review body, or a refusal before anything is sent
      waitDays(iso, today)         whole days a video has waited
      byCreator(items, today)      the To review cards grouped by creator, oldest first
-     ladder(creator)              8 squares: filled = live videos, outlined = approved not live, the line at 3
-     isEarly(row, goal)           a live video still under its wait window (less than 2x the goal cost per sale spent)
+     ladder(ladderCounts(c, view)) 8 squares: filled = live[] rows with an ad on, outlined = queue[] not launched, line at 3
+     safeUrl(u)                   https links only (thumbs, video files)
+     isEarly(row, goal)           spent less than 2x the goal cost per sale in the last 30 days (the 3 day half is not checked)
      strip(view, goal)            the program strip numbers: creator spend, cost per sale vs goal, sales, waiting to load
      tabCounts(view, review)      the counts beside the three tabs
      personRow(c), videoRow(v)    only the fields the page draws (never earnings, never a creator's pay) */
@@ -53,14 +54,28 @@ export function byCreator(items = [], today) {
 }
 
 export const LADDER_CAP = 8, LADDER_LINE = 3;
-/** The ladder squares for one creator: filled = live videos, outlined = approved and not live, the rest empty.
-    Capped at 8 (an ad set holds 8); the line sits after square 3 (3 live = their own ad set). */
-export function ladder(c = {}) {
-  const live = Math.max(0, Math.round(+c.videos || 0));
-  const approved = Math.max(live, Math.round(+c.approved || 0));
-  const filled = Math.min(live, LADDER_CAP);
-  const outlined = Math.min(approved - live, LADDER_CAP - filled);
-  return { filled, outlined, empty: LADDER_CAP - filled - outlined, cap: LADDER_CAP, line: LADDER_LINE, live, approved, own: live >= LADDER_LINE, over: live > LADDER_CAP };
+const sameCreator = (row, c) => (c.creator_id != null && row.creator_id != null ? row.creator_id === c.creator_id : String(row.creator || '') === String(c.name || ''));
+/** A creator's ladder counts from the brand's own lists: live = their live[] videos with an ad on now (on > 0),
+    waiting = their queue[] videos approved and not loaded yet (state 'not_launched'). */
+export function ladderCounts(c = {}, view = {}) {
+  return {
+    live: (view.live || []).filter(v => sameCreator(v, c) && (+v.on || 0) > 0).length,
+    waiting: (view.queue || []).filter(q => sameCreator(q, c) && q.state === 'not_launched').length,
+  };
+}
+/** The ladder squares: filled = live, outlined = approved and waiting to load, the rest empty. Capped at 8 (a set
+    holds 8, filled first); the line sits after square 3 (3 live = their own ad set). */
+export function ladder({ live = 0, waiting = 0 } = {}) {
+  const l = Math.max(0, Math.round(+live || 0)), w = Math.max(0, Math.round(+waiting || 0));
+  const filled = Math.min(l, LADDER_CAP);
+  const outlined = Math.min(w, LADDER_CAP - filled);
+  return { filled, outlined, empty: LADDER_CAP - filled - outlined, cap: LADDER_CAP, line: LADDER_LINE, live: l, waiting: w, own: l >= LADDER_LINE, over: l + w > LADDER_CAP };
+}
+
+/** Only an https link is drawn (a thumb, a video file); anything else falls back to the plain picture. */
+export function safeUrl(u) {
+  const s = String(u || '').trim();
+  return /^https:\/\/[^\s"'<>]+$/i.test(s) ? s : null;
 }
 
 /** A live video under its wait window: less than 2x the goal cost per sale spent. With no goal, nothing is Early. */
@@ -93,13 +108,13 @@ export function tabCounts(view = {}, review = null) {
 }
 
 /** One People row: only what the page draws. Earnings and pay are never copied over. */
-export function personRow(c = {}) {
-  return { creator_id: c.creator_id, name: c.name || 'Creator', avatar: c.avatar || null, videos: n(c.videos) || 0, approved: n(c.approved) || 0,
-    spend: n(c.spend), orders: n(c.orders), cpa: n(c.cpa), quiet_days: n(c.quiet_days), ladder: ladder(c) };
+export function personRow(c = {}, view = {}) {
+  return { creator_id: c.creator_id, name: c.name || 'Creator', videos: n(c.videos) || 0,
+    spend: n(c.spend), orders: n(c.orders), cpa: n(c.cpa), quiet_days: n(c.quiet_days), ladder: ladder(ladderCounts(c, view)) };
 }
 /** One Videos row: Meta delivery (spend, ads on) and Triple Whale results (sales, cost per sale, ROAS). */
 export function videoRow(v = {}, goal = null) {
-  return { sub_id: v.sub_id, creator: v.creator || 'Creator', product: v.product || '', angle: v.angle || '', thumb: v.thumb || null, art: v.art || null, line: v.line || '',
+  return { sub_id: v.sub_id, creator: v.creator || 'Creator', product: v.product || '', angle: v.angle || '', thumb: safeUrl(v.thumb), art: v.art || null, line: v.line || '',
     adset: v.adset || '', ads: n(v.ads) || 0, on: n(v.on) || 0, spend: n(v.spend) || 0, orders: n(v.orders) || 0, revenue: n(v.revenue) || 0,
     cpa: n(v.cpa), roas: n(v.roas), early: isEarly(v, goal) };
 }

@@ -12,9 +12,9 @@ import { setWriter, WRITES } from '../write.js';
 import { setReader, isSample } from '../data.js';
 import { session } from '../session.js';
 import { menuFor, lineOf, canOpen, setFeatures } from '../menu.js';
-import { readAll, review, refresh, videoLink, send } from '../pages/creators/reads.js';
+import { readAll, review, refresh, videoLink, send, reviewState, resetSent } from '../pages/creators/reads.js';
 import { sampleWrite, sampleView, resetSample } from '../pages/creators/sample.js';
-import { reviewBody, ladder, canWrite, byCreator, waitDays, isEarly, strip, tabCounts, personRow, videoRow, totals } from '../pages/creators/model.js';
+import { reviewBody, ladder, ladderCounts, safeUrl, canWrite, byCreator, waitDays, isEarly, strip, tabCounts, personRow, videoRow, totals } from '../pages/creators/model.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const DIR = path.join(ROOT, 'pages', 'creators');
@@ -26,7 +26,7 @@ const ID = 'submission_5a1f0c2e-7b3d-4c8e-9a61-2f4b8d3c1e07';
 
 let sent = [];
 const spy = async (name, body) => { sent.push({ name, body: JSON.parse(JSON.stringify(body)) }); return sampleWrite(name, body); };
-const fresh = () => { resetSample(); sent = []; setWriter(spy); };
+const fresh = () => { resetSample(); resetSent(); sent = []; setWriter(spy); };
 
 await ok('menu: no Creators line unless creatorProgram is exactly true; canOpen refuses it by address', () => {
   for (const f of [{}, { creatorProgram: false }, { creatorProgram: 'true' }, { creatorProgram: 1 }, null]) {
@@ -74,11 +74,99 @@ await ok('Send back with no note, a bad id or a made up decision is refused befo
   assert.deepEqual(sent, [], 'nothing was sent');
   assert.equal(reviewBody({ act: NL, id: ID, decision: 'changes', comment: 'Shorter ' + String.fromCharCode(0x2014) + ' and louder' }).comment, 'Shorter ,  and louder', 'no long dash goes out');
 });
-await ok('an HTTP 200 answer with { error } throws the server\'s words', async () => {
+await ok('an HTTP 200 answer with { error } throws the server\'s words, and the video may be tried again', async () => {
+  fresh();
   setWriter(async () => ({ error: 'Trybe answered 409' }));
   await assert.rejects(review({ act: NL, id: ID, decision: 'approve' }), e => e.message === 'Trybe answered 409' && e.status === 200);
+  assert.equal(reviewState(ID), null, 'the worker said no: nothing is held');
   await assert.rejects(send('trybe.sync', { act: NL }), /Trybe answered 409/);
   fresh();
+});
+
+/* ---------- one payment per video ---------- */
+await ok('Approve is sent once: a second press while sending, and any press after, is refused with no write', async () => {
+  fresh();
+  let release; const gate = new Promise(r => { release = r; });
+  setWriter(async (name, body) => { sent.push({ name, body }); await gate; return sampleWrite(name, body); });
+  const first = review({ act: NL, id: ID, decision: 'approve' });
+  await new Promise(r => setTimeout(r, 120));
+  assert.equal(reviewState(ID), 'sending');
+  await assert.rejects(review({ act: NL, id: ID, decision: 'approve' }), /being sent already/);
+  await assert.rejects(review({ act: NL, id: ID, decision: 'reject' }), /being sent already/);
+  release();
+  await first;
+  assert.equal(reviewState(ID), 'done');
+  await assert.rejects(review({ act: NL, id: ID, decision: 'approve' }), /Already reviewed/);
+  assert.equal(sent.filter(s => s.name === 'trybe.review').length, 1, 'one write, ever');
+});
+await ok('Approve is refused when a new read says the video is no longer waiting', async () => {
+  fresh();
+  await sampleWrite('trybe.review', { act: NL, id: ID, decision: 'approve' });   // reviewed somewhere else
+  sent = [];
+  await assert.rejects(review({ act: NL, id: ID, decision: 'approve' }), /Already reviewed/);
+  assert.deepEqual(sent, []);
+  assert.equal(reviewState(ID), 'done');
+});
+
+/* the real read path: a test reader, out of the sample world */
+const realR = (answers) => {
+  const seen = [];
+  setReader(async p => { seen.push(p); const k = Object.keys(answers).find(a => p.startsWith(a + '?')); if (!k) throw Object.assign(new Error('No such route ' + p), { status: 404 }); const a = answers[k]; return typeof a === 'function' ? a(p, seen) : JSON.parse(JSON.stringify(a)); });
+  return seen;
+};
+const RV = id => ({ act: NL, count: 1, items: [{ id, creator: 'Maya Torres', product: 'Ridge Belt', created_at: '2026-11-24T15:00:00Z' }] });
+const NET = () => Object.assign(new TypeError('Failed to fetch'), {});
+await ok('a lost answer: a new read decides; gone = Already reviewed, still waiting = may try again, no read = check first next time', async () => {
+  resetSent();
+  /* 1. the write landed but its answer was lost: Trybe no longer lists it */
+  let pending = true; const writes = [];
+  realR({ '/api/trybe': { act: NL, has_key: true }, '/api/trybe/review': () => (pending ? RV(ID) : { act: NL, items: [] }) });
+  setWriter(async () => { writes.push(1); pending = false; throw NET(); });
+  await assert.rejects(review({ act: NL, id: ID, decision: 'approve' }), /Already reviewed/);
+  assert.equal(reviewState(ID), 'done');
+  assert.equal(writes.length, 1);
+  /* 2. it did not land: still waiting, so the next press may send */
+  resetSent(); pending = true;
+  setWriter(async () => { writes.push(2); throw NET(); });
+  await assert.rejects(review({ act: NL, id: ID, decision: 'changes', comment: 'Shorter' }), /Failed to fetch/);
+  assert.equal(reviewState(ID), null);
+  /* 3. no answer and no read: held as unknown; the next press reads first and sends only if still waiting */
+  resetSent();
+  let readOk = false;
+  realR({ '/api/trybe': { act: NL, has_key: true }, '/api/trybe/review': () => { if (!readOk) throw Object.assign(new Error('down'), { status: 503 }); return { act: NL, items: [] }; } });
+  setWriter(async () => { writes.push(3); throw NET(); });
+  await assert.rejects(review({ act: NL, id: ID, decision: 'reject' }), /may have gone through/);
+  assert.equal(reviewState(ID), 'unknown');
+  await assert.rejects(review({ act: NL, id: ID, decision: 'reject' }), /Could not check/, 'still no read: nothing sent');
+  assert.equal(writes.filter(w => w === 3).length, 1);
+  readOk = true;
+  await assert.rejects(review({ act: NL, id: ID, decision: 'reject' }), /Already reviewed/, 'the read shows it went through');
+  assert.equal(writes.filter(w => w === 3).length, 1, 'never sent twice');
+  await useFixtures(); resetSent();
+});
+await ok('after a yes the answer comes back even when the new read fails (the page takes the video off itself)', async () => {
+  resetSent();
+  let after = false;
+  realR({ '/api/trybe': () => { if (after) throw Object.assign(new Error('Trybe is slow'), { status: 503 }); return { act: NL, has_key: true }; }, '/api/trybe/review': () => RV(ID) });
+  setWriter(async () => { after = true; return { ok: true, id: ID }; });
+  const r = await review({ act: NL, id: ID, decision: 'reject' });
+  assert.deepEqual(r.answer, { ok: true, id: ID });
+  assert.equal(r.view, null);
+  assert.match(r.readError, /Trybe is slow/);
+  assert.equal(reviewState(ID), 'done');
+  const page = fs.readFileSync(path.join(DIR, 'page.js'), 'utf8');
+  assert.match(page, /filter\(x => x\.id !== id\)/, 'the page drops the reviewed video from its own list');
+  assert.match(fs.readFileSync(path.join(DIR, 'review.js'), 'utf8'), /reviewState\(x\.id\) !== 'done'/, 'a reviewed video never shows again in this tab');
+  await useFixtures(); resetSent();
+});
+await ok('the sheet: Approve asks with Cancel first, every button is off while sending, and answer() checks the ledger', () => {
+  const s = fs.readFileSync(path.join(DIR, 'sheet.js'), 'utf8');
+  assert.match(s, /yes: 'Approve and pay', tone: 'bad'/, 'tone bad puts the first focus on Cancel');
+  assert.match(s, /if \(!st\.open \|\| st\.busy \|\| locked\(\)\) return;/);
+  assert.equal((s.match(/disabled: off/g) || []).length >= 4, true, 'Approve, Send back, Decline and Cancel are off while sending');
+  const k = fs.readFileSync(path.join(ROOT, 'kit', 'overlay.js'), 'utf8');
+  assert.match(k, /\(tone === 'bad' \? noB : yesB\)\.focus\(\)/, 'the kit confirm starts on Cancel for tone bad');
+  assert.match(fs.readFileSync(path.join(DIR, 'page.js'), 'utf8'), /reviewState\(item\.id\)/, 'a reviewed video never opens again');
 });
 await ok('sample: approve takes the video off To review and puts it in the waiting band; Copper Kettle has no key', async () => {
   fresh();
@@ -118,37 +206,58 @@ await ok('after a review and after Refresh both reads are new', async () => {
   const seen = real({ '/api/trybe': VIEW, '/api/trybe/review': REVIEW });
   const writes = [];
   setWriter(async (name, body) => { writes.push(name); return { ok: true, id: body.id }; });
+  resetSent();
   await readAll(NL);
   await readAll(NL);
   assert.equal(seen.length, 2, 'a second plain read comes from the cache');
   await review({ act: NL, id: ID, decision: 'approve' });
-  assert.deepEqual(seen.slice(2), ['/api/trybe?act=' + NL, '/api/trybe/review?act=' + NL]);
+  assert.deepEqual(seen.slice(2), ['/api/trybe/review?act=' + NL, '/api/trybe?act=' + NL, '/api/trybe/review?act=' + NL], 'a new pending check, then both reads');
   await refresh(NL);
-  assert.deepEqual(seen.slice(4), ['/api/trybe?act=' + NL, '/api/trybe/review?act=' + NL]);
+  assert.deepEqual(seen.slice(5), ['/api/trybe?act=' + NL, '/api/trybe/review?act=' + NL]);
   assert.deepEqual(writes, ['trybe.review', 'trybe.sync']);
 });
-await ok('the video link is read new every time and tried once more on a failure', async () => {
+await ok('the video link is read new every time, tried once more after a network or server failure, never after a 4xx', async () => {
   let n = 0;
-  const seen = real({ '/api/trybe/video': () => { n++; if (n === 1) throw Object.assign(new Error('Trybe answered 502'), { status: 400 }); return { url: 'https://cdn.example.com/v' + n + '.mp4' }; } });
-  assert.equal(await videoLink(NL, ID), 'https://cdn.example.com/v2.mp4', 'one retry after a failure');
+  const seen = real({ '/api/trybe/video': () => { n++; if (n === 1) throw Object.assign(new Error('Bad gateway'), { status: 502 }); return { url: 'https://cdn.example.com/v' + n + '.mp4' }; } });
+  assert.equal(await videoLink(NL, ID), 'https://cdn.example.com/v2.mp4', 'one retry after a server failure');
   assert.equal(await videoLink(NL, ID), 'https://cdn.example.com/v3.mp4', 'never a kept link');
   assert.equal(seen.length, 3);
   assert.ok(seen.every(p => p === '/api/trybe/video?act=' + NL + '&sub=' + ID));
-  real({ '/api/trybe/video': () => { throw Object.assign(new Error('No such video.'), { status: 404 }); } });
-  const before = Date.now();
-  await assert.rejects(videoLink(NL, ID), /No such video/);
-  assert.ok(Date.now() - before < 2000);
+  const s404 = real({ '/api/trybe/video': () => { throw Object.assign(new Error('No such video.'), { status: 404 }); } });
+  await assert.rejects(videoLink(NL, ID), e => e.status === 404 && /Press Refresh to read it from Trybe/.test(e.message));
+  assert.equal(s404.length, 1, 'a 404 is not tried again');
+  const s400 = real({ '/api/trybe/video': () => { throw Object.assign(new Error('No Trybe key for this brand yet.'), { status: 400 }); } });
+  await assert.rejects(videoLink(NL, ID), /No Trybe key/);
+  assert.equal(s400.length, 1, 'a 400 is not tried again');
   await useFixtures();
 });
+await ok('only https links are drawn for thumbs and video files', () => {
+  assert.equal(safeUrl('https://cdn.example.com/a.mp4'), 'https://cdn.example.com/a.mp4');
+  for (const bad of ['http://cdn.example.com/a.mp4', 'javascript:alert(1)', 'data:video/mp4;base64,AA', '//cdn.example.com/a', '', null, 'https://x.example.com/a"onerror=1'])
+    assert.equal(safeUrl(bad), null, String(bad));
+  assert.equal(videoRow({ thumb: 'http://cdn.example.com/t.jpg' }).thumb, null);
+  for (const f of ['page.js', 'sheet.js']) assert.match(fs.readFileSync(path.join(DIR, f), 'utf8'), /safeUrl\(/, f + ' passes links through safeUrl');
+});
 
-await ok('the ladder: filled = live, outlined = approved not live, 8 squares, the line at 3', () => {
-  assert.deepEqual(ladder({ videos: 3, approved: 4 }), { filled: 3, outlined: 1, empty: 4, cap: 8, line: 3, live: 3, approved: 4, own: true, over: false });
-  assert.deepEqual(ladder({ videos: 1, approved: 1 }).filled + ladder({ videos: 1, approved: 1 }).empty, 8);
-  const big = ladder({ videos: 10, approved: 12 });
+await ok('the ladder: filled = live[] rows with an ad on, outlined = queue[] not launched, 8 squares, the line at 3', () => {
+  const view = {
+    live: [{ creator_id: 'a', on: 2 }, { creator_id: 'a', on: 1 }, { creator_id: 'a', on: 0 }, { creator_id: 'a', on: 1 }, { creator_id: 'b', on: 1 }],
+    queue: [{ creator_id: 'a', state: 'not_launched' }, { creator_id: 'a', state: 'no_spend' }, { creator_id: 'b', state: 'not_launched' }, { creator_id: 'b', state: 'not_launched' }],
+  };
+  assert.deepEqual(ladderCounts({ creator_id: 'a' }, view), { live: 3, waiting: 1 }, 'an ad off and a no-spend row do not count');
+  assert.deepEqual(ladderCounts({ creator_id: 'b' }, view), { live: 1, waiting: 2 });
+  assert.deepEqual(ladderCounts({ name: 'Ann' }, { live: [{ creator: 'Ann', on: 1 }], queue: [] }), { live: 1, waiting: 0 }, 'by name when there is no id');
+  assert.deepEqual(ladder({ live: 3, waiting: 1 }), { filled: 3, outlined: 1, empty: 4, cap: 8, line: 3, live: 3, waiting: 1, own: true, over: false });
+  const big = ladder({ live: 10, waiting: 2 });
   assert.equal(big.filled, 8); assert.equal(big.outlined, 0); assert.equal(big.empty, 0); assert.ok(big.over);
-  assert.deepEqual([ladder({ videos: 6, approved: 11 }).filled, ladder({ videos: 6, approved: 11 }).outlined], [6, 2], 'capped at 8 in all');
-  assert.equal(ladder({ videos: 2, approved: 0 }).outlined, 0, 'approved is never under live');
+  assert.deepEqual([ladder({ live: 6, waiting: 5 }).filled, ladder({ live: 6, waiting: 5 }).outlined], [6, 2], 'capped at 8 in all, filled first');
   assert.equal(ladder({}).empty, 8);
+  assert.equal(personRow({ creator_id: 'a', videos: 4 }, view).ladder.filled, 3, 'People uses the lists, not creators[].videos');
+});
+await ok('the Videos footnote says the 3 day half is not checked and spend is the last 30 days', () => {
+  const v = fs.readFileSync(path.join(DIR, 'videos.js'), 'utf8');
+  assert.match(v, /in the last ' \+ days \+ ' days/);
+  assert.match(v, /3 days live, is not checked here/);
 });
 await ok('To review is grouped by creator, oldest first; the wait in days', () => {
   const g = byCreator([

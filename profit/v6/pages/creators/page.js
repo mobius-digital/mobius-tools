@@ -13,7 +13,8 @@ import { setWriter } from '../../write.js';
 import { localDate } from '../../window.js';
 import { readAll, refresh, why } from './reads.js';
 import { sampleWrite } from './sample.js';
-import { canWrite as mayWrite, strip, tabCounts } from './model.js';
+import { canWrite as mayWrite, strip, tabCounts, safeUrl } from './model.js';
+import { reviewState } from './reads.js';
 import { openVideo as openSheet } from './sheet.js';
 import { CSS } from './styles.js';
 
@@ -71,9 +72,21 @@ export function mount(el, ctx, tab, drawTab) {
     swap(root, top, stripNode(st), body);
     st.redraw = next => draw(next);
     st.openVideo = item => {
+      /* a video reviewed (or being sent) in this tab never opens again, whatever an older read still says */
+      const sent = reviewState(item.id);
+      if (sent === 'done' || sent === 'sending') { toast(sent === 'done' ? 'Already reviewed in this tab.' : 'This video is being sent. Wait for the answer.'); return; }
       if (SHEET) { try { SHEET.close(true); } catch {} SHEET = null; }
-      SHEET = openSheet(ctx, item, { act, canWrite: st.canWrite, today: st.today, onDone: next => { if (live() && next && next.view) draw(next); } });
+      SHEET = openSheet(ctx, item, { act, canWrite: st.canWrite, today: st.today, onDone: next => afterReview(item.id, next) });
     };
+    /* after a yes: the new reads when they came; when the read failed the video still comes off here, and the page
+       says the read failed. A page that has gone (another route) draws nothing: its next visit reads new. */
+    function afterReview(id, next) {
+      if (!live()) return;
+      if (next && next.view && next.review) { draw(next); return; }
+      const review = st.review ? { ...st.review, items: (st.review.items || []).filter(x => x.id !== id) } : st.review;
+      draw({ view: (next && next.view) || st.view, review, reviewError: st.reviewError });
+      if (next && next.readError) toast('Saved, but the page could not read Trybe again: ' + next.readError + ' Press Refresh.', { tone: 'warn', ms: 8000 });
+    }
     drawTab(body, ctx, st);
   };
   const fail = e => { if (live()) swap(root, errorState({ title: 'Could not load Creators', text: (e && e.message) || 'Check the connection and try again.', onRetry: () => mount(el, ctx, tab, drawTab) })); };
@@ -104,8 +117,9 @@ function stripNode(st) {
 /** The 9:16 picture: the real thumb, or the sample's own color with the creator's initial. */
 export function pic(item, { wide = false } = {}) {
   const el = h('div', { class: 'cr-pic' + (wide ? ' wide' : ''), style: item && item.art ? { background: item.art } : null });
-  if (item && item.thumb) {
-    const img = h('img', { src: item.thumb, alt: '', loading: 'lazy', decoding: 'async', referrerpolicy: 'no-referrer' });
+  const thumb = item && safeUrl(item.thumb);
+  if (thumb) {
+    const img = h('img', { src: thumb, alt: '', loading: 'lazy', decoding: 'async', referrerpolicy: 'no-referrer' });
     img.addEventListener('error', () => img.replaceWith(h('span', { class: 'cr-in' }, initial(item))), { once: true });
     el.append(img);
   } else el.append(h('span', { class: 'cr-in', 'aria-hidden': 'true' }, initial(item)));

@@ -43,15 +43,21 @@ export async function readAll(act, { fresh = false } = {}) {
   return { view: v.data, review: r.state === 'ok' ? r.data : null, reviewError: r.state === 'ok' ? null : r.stateNote, asOf: v.asOf, error: null };
 }
 
+const is4xx = e => !!e && +e.status >= 400 && +e.status < 500;
 /** The video's file link. Trybe's link lasts 20 minutes, so it is read when someone presses play, never kept, and
-    tried once more on a failure. -> url (string) or null when there is no file. Throws after the second failure. */
+    tried once more after a network or server failure (never after a 4xx: the same ask gets the same no). A 404 means
+    the video is not in the brand's last read. -> url (string) or null when there is no file. */
 export async function videoLink(act, sub) {
   if (isSample()) { await wait(40); return sampleVideo(act, sub).url; }
   const path = '/api/trybe/video?act=' + enc(act) + '&sub=' + enc(sub);
   let last = null;
   for (let i = 0; i < 2; i++) {
     try { const j = await read(path, { worker: 'ah', fresh: true, maxAge: 0 }); return (j && j.url) || null; }
-    catch (e) { last = e; }
+    catch (e) {
+      last = e;
+      if (+e.status === 404) throw new ApiError('This video is not in the last read. Press Refresh to read it from Trybe.', 404);
+      if (is4xx(e)) break;
+    }
   }
   throw last;
 }
@@ -62,12 +68,59 @@ export async function send(name, body) {
   if (j && j.error) throw new ApiError(String(j.error), 200, j);
   return j || {};
 }
-/** Review one video. The body is checked first (a refusal sends nothing); after a success both reads are new. */
+/* One review per video for the life of the tab: id -> 'sending' | 'done'. Approve pays the creator, so a second
+   press, a second sheet, a confirm answered after the first send, or a retry after a lost answer must never send
+   again. 'done' is never cleared; 'sending' is cleared only when the worker said no and the video is still waiting. */
+const SENT = new Map();
+/** 'sending', 'done' or null for a video id. */
+export const reviewState = id => SENT.get(String(id || '')) || null;
+/** Tests only: forget every review sent in this tab. */
+export const resetSent = () => SENT.clear();
+
+/** Is this video still waiting in Trybe? A new read of the review list. -> true | false | null (could not tell) */
+async function stillPending(act, id) {
+  const r = await reviewFor(act, { fresh: true });
+  if (r.state !== 'ok' || !r.data || !Array.isArray(r.data.items)) return null;
+  return r.data.items.some(x => x.id === id);
+}
+const ALREADY = 'Already reviewed. This video is no longer waiting in Trybe.';
+/* the network, not the worker: no answer, a status 0, or a server error */
+const lost = e => !(e && e.status === 200) && !is4xx(e);
+
+/** Review one video. The body is checked first (a refusal sends nothing); an approve first checks with a new read
+    that the video is still waiting. After a yes both reads are new; when that read fails the answer still comes back
+    (readError) so the page can take the video off by itself. -> { answer, view, review, readError } */
 export async function review({ act, id, decision, comment } = {}) {
   const body = reviewBody({ act, id, decision, comment });
-  const r = await send('trybe.review', body);
-  const again = await readAll(act, { fresh: true });
-  return { answer: r, ...again };
+  const was = SENT.get(body.id) || null;
+  if (was === 'done') throw new ApiError(ALREADY, 0);
+  if (was === 'sending') throw new ApiError('This video is being sent already. Wait for the answer.', 0);
+  SENT.set(body.id, 'sending');
+  /* before an approve, and before any try after a lost answer ('unknown'): is it still waiting? */
+  if (decision === 'approve' || was === 'unknown') {
+    const p = await stillPending(act, body.id).catch(() => null);
+    if (p === false) { SENT.set(body.id, 'done'); throw new ApiError(ALREADY, 0); }
+    if (p === null) {
+      if (was === 'unknown') SENT.set(body.id, 'unknown'); else SENT.delete(body.id);
+      throw new ApiError('Could not check that this video is still waiting in Trybe. Nothing was sent. Try again.', 0);
+    }
+  }
+  let r;
+  try { r = await send('trybe.review', body); }
+  catch (e) {
+    /* a lost answer may still have landed: ask Trybe again before anyone can press twice */
+    if (lost(e)) {
+      const p = await stillPending(act, body.id).catch(() => null);
+      if (p === false) { SENT.set(body.id, 'done'); throw new ApiError(ALREADY, 0); }
+      if (p === null) { SENT.set(body.id, 'unknown'); throw new ApiError('No answer from Trybe, so it may have gone through. Press the button again to check first.', 0); }
+    }
+    SENT.delete(body.id);
+    throw e;
+  }
+  SENT.set(body.id, 'done');
+  let again;
+  try { again = await readAll(act, { fresh: true }); } catch (e) { again = { view: null, review: null, error: words(e) }; }
+  return { answer: r, view: again.view, review: again.review, readError: again.error || again.reviewError || null };
 }
 /** Read Trybe again now (the worker pulls from Trybe), then both reads new. */
 export async function refresh(act) {

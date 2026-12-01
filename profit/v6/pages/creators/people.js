@@ -15,12 +15,12 @@ export function ladderNode(l) {
     sq.push(h('i', { class: i < l.filled ? 'on' : i < l.filled + l.outlined ? 'ap' : null }));
     if (i === l.line - 1) sq.push(h('span', { class: 'tk' }));
   }
-  const words = l.live + ' live of ' + l.approved + ' approved' + (l.own ? ', enough for their own ad set' : ', ' + (l.line - l.live) + ' more live for their own ad set');
+  const words = l.live + ' live, ' + l.waiting + ' approved and waiting to load' + (l.own ? ', enough for their own ad set' : ', ' + (l.line - l.live) + ' more live for their own ad set');
   return h('span', { class: 'cr-lad', role: 'img', 'aria-label': words, title: words }, sq);
 }
 
 function drawPeople(body, ctx, st) {
-  const rows = (st.view.creators || []).map(personRow);
+  const rows = (st.view.creators || []).map(c => personRow(c, st.view));
   if (!rows.length) { swap(body, empty({ title: 'No creator has a video running yet', text: 'A creator shows here once one of their approved videos spends.', icon: 'users' })); return; }
   const th = (label, source) => h('th', { scope: 'col' }, label, source || null);
   const quiet = r => (r.quiet_days == null ? h('span', { class: 'muted' }, 'No video date') : r.quiet_days >= 7 ? pill('warn', 'Quiet ' + r.quiet_days + ' days')
@@ -31,7 +31,7 @@ function drawPeople(body, ctx, st) {
     h('tbody', null, rows.map(r => h('tr', null,
       h('td', null, h('b', null, r.name)),
       h('td', null, h('div', { style: { display: 'grid', gap: '2px', justifyItems: 'end' } }, ladderNode(r.ladder),
-        h('span', { class: 'muted', style: { fontSize: 'var(--fs-12)' } }, r.ladder.live + ' live, ' + r.ladder.approved + ' approved'))),
+        h('span', { class: 'muted', style: { fontSize: 'var(--fs-12)' } }, r.ladder.live + ' live, ' + r.ladder.waiting + ' waiting'))),
       h('td', null, r.spend != null ? money(r.spend) : 'No spend'),
       h('td', null, r.orders != null ? num(r.orders) : '0'),
       h('td', null, h('div', { style: { display: 'inline-flex', gap: '6px', alignItems: 'center' } },
@@ -40,7 +40,7 @@ function drawPeople(body, ctx, st) {
   swap(body, h('section', { class: 'cr-group', 'aria-label': 'Creators' },
     h('h2', { class: 'cr-h' }, 'Creators with videos running', h('span', null, String(rows.length))),
     h('div', { class: 'cr-wrap' }, table),
-    h('p', { class: 'cr-foot' }, 'The ladder: a filled square is a live video, an outlined one is approved and not live yet. Three live videos earns a creator their own ad set; a set holds eight. ' +
+    h('p', { class: 'cr-foot' }, 'The ladder: a filled square is a live video with an ad on now, an outlined one is approved and waiting to load. Three live videos earns a creator their own ad set; a set holds eight. ' +
       (st.goal ? 'Cost per sale is read against the goal of ' + money(st.goal) + '.' : 'No goal cost per sale is set in Brand settings.'))));
 }
 

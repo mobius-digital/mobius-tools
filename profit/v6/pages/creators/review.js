@@ -7,13 +7,15 @@ import { h, swap, empty, pill } from '../../kit.js';
 import { mount, cleanup, pic } from './page.js';
 import { byCreator, waitWords } from './model.js';
 import { query, setParam } from './sheet.js';
+import { reviewState } from './reads.js';
 
 function drawReview(body, ctx, st) {
   if (!st.review) {
     swap(body, empty({ title: 'Could not read the videos waiting', text: st.reviewError || 'Trybe did not answer. Press Refresh to try again.', icon: 'alert' }));
     return;
   }
-  const items = st.review.items || [];
+  /* a video reviewed in this tab stays off even when a read made before Trybe caught up still lists it */
+  const items = (st.review.items || []).filter(x => reviewState(x.id) !== 'done');
   if (!items.length) { swap(body, empty({ title: 'Nothing waiting for a review', text: 'New creator videos show here as they come in from Trybe.', icon: 'check' })); return; }
   const groups = byCreator(items, st.today);
   swap(body, ...groups.map(g => h('section', { class: 'cr-group', 'aria-label': g.creator },
