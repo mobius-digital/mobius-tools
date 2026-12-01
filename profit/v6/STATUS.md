@@ -796,6 +796,37 @@ redraws the page and keeps the server's words in a toast (N4); a stored Slack ch
   result's name, never a raw id.
 - Checked by hand at 390x844, light and dark: `scrollWidth` 390 on Scoreboard, a brand step and Finish; the clock
   survives a reload; a past call opens read only; Pull tasks keeps two in the sample world; no console errors.
+## 2026-12-01: Agency > Money (P3, phase 3 plan), owner only, read only
+
+Built (`pages/money/`, route `#/agency/all/money/index?tab=billing|margin&month=YYYY-MM&client=<brand id>`):
+- Guard first: only the real owner (`session().realRole === 'owner'`, not See as client) sees it. Anyone else gets
+  the "Owner's page" state and nothing is read (`reads.js moneyRead` returns `{ refused }` before any read). The menu
+  line was already `who: 'owner'`, so the router sends a teammate or a client elsewhere.
+- Reads (account-health, not ported): GET `/api/agency/economics?month=` with `month` ALWAYS sent (with none the
+  worker answers the last full month); GET `/api/new-client/billing?act=` one per brand, three at a time, kept 30
+  minutes, NEVER with `sub` (a GET with `sub` saves a link). A 200 answer with `error` shows the server's words.
+- Head: the month from the answer's `months` (the current one reads "<Month> so far"), Billing | Margin, the read
+  stamp and Refresh (a fresh read).
+- Strip: Money in, Team cost (Estimate), AI cost (rows plus AI not tied to a client), Margin $ and %. No team cost
+  set: Team cost "Not set", Margin "Needs team cost". The Ledger down: "Could not read the Ledger", never $0.
+- Trust chips only for a gap: payers not matched, Asana not read, a client with no Asana project, people with no
+  cost; then the worker's `model` line. The worker's `sentence` shows only with Suggestions on.
+- Margin: a row per client, "AI not tied to a client", the totals row checked with `addsUp` (a mismatch is said); a
+  null margin, margin % or per hour is a dash. A row opens a sheet with the AI split, tasks and hours (`?client=`).
+- Billing: a row per brand (retainer, status, collection, Card on file / No card, billing day, next invoice; not
+  linked = dashes), then Upcoming money (next invoices in 30 days) and MRR (active, trial and past due retainers).
+- "Set costs" and "Move a billing day" open the current app (`?open=economics`).
+- Cut (plan): Unpaid / Needs chasing, paid strips, invoice history, billing day move, margin trend, six month grid,
+  team cost input, per hour floor, agreement dates, by day ruler.
+- Sample world: `pages/money/sample.js` (two months for four brands, one with no money in, one with no Asana
+  project, one payer not matched; three linked retainers, the rest not linked). Test `tests/money.mjs`.
+- Live check owed: the worker's billing answer per brand with real Stripe subscriptions (amounts are cents).
+- Review fixes: the next invoice date is the Central day (Stripe sends UTC); Refresh reads economics with `&fresh=1`
+  and then the plain `?month=` path new, so every later redraw (which reads the plain path) shows the new numbers; billing answers carry their read time, one older than 30 minutes is read again
+  fresh, and the Retainers card says the oldest read; team cost is "Not set" only when `people_set` is false AND the
+  team cost total is 0; a month is 01 to 12 and the page follows the month the worker answered.
+- Owed (worker side): MRR ignores `interval_count`, so a quarterly retainer counts as monthly, and a tiered price
+  (no `unit_amount`) reads $0 (`readBilling` in `account-health/worker/src/newclient.js`).
 ## 2026-12-01: Brand settings (B2, Track B plan)
 
 Built (`pages/settings/`, route `#/brand/<slug>/settings`, sections in the address `?s=goals|costs|connections|store|handsoff`):
