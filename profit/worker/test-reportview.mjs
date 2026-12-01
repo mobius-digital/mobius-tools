@@ -31,6 +31,7 @@ await ok('S7: the client answer carries no internal ad name, preview link, forec
     assert.ok(!text.includes(s), 'leaked: ' + s);
   }
   for (const k of ['forecast', 'pacing', 'store_label', 'store_source']) assert.ok(!(k in d), k);
+  assert.ok(!('standout' in d.ads), 'the standout line goes whole (R2-1)');
   assert.equal(d.ads.top[0].name, 'The putter that fixes your stroke', 'an ad is named by what it shows');
   assert.equal(d.ads.top[1].name, 'Video ad');
   assert.equal(d.totals.sales, 41000); assert.equal(d.store_scope, 'web'); assert.equal(d.chart.length, 1, 'what the page draws stays');
