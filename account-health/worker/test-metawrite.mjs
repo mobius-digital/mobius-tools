@@ -386,6 +386,18 @@ await check('Locus screen writes (POST /api/meta/write): dry shows before and af
   assert.equal(held.need, 'changed'); assert.match(held.error, /changed this again since/); assert.equal(objs['2300011'].daily_budget, '55500', 'nothing written');
   const forced = await mw.locusUndo(env, d, { act: 'brand_lucky', write: r2.write, force: true }, COLE);
   assert.ok(!forced.error, forced.error); assert.equal(objs['2300011'].daily_budget, before2);
+  /* WRITES-13 re-check: a Yes that made two writes (budget, then pause) comes off only once both are undone */
+  objs['2300098'] = { ...objs['2300011'], id: '2300098', name: '498 | UGC', status: 'ACTIVE', effective_status: 'ACTIVE', daily_budget: '20000' };
+  const d1 = await mw.locusWrite(env, d, { act: 'brand_lucky', kind: 'budget', level: 'adset', object: '2300098', amount: 250, dry: true }, COLE);
+  const w1 = await mw.locusWrite(env, d, { act: 'brand_lucky', kind: 'budget', level: 'adset', object: '2300098', amount: 250, expect: d1.before }, COLE);
+  const w2 = await mw.locusWrite(env, d, { act: 'brand_lucky', kind: 'pause', level: 'adset', object: '2300098', expect: { status: 'ACTIVE' } }, COLE);
+  assert.ok(w1.write && w2.write, JSON.stringify([w1, w2]));
+  db.prepare(`INSERT INTO p_buyer_decision (brand, object, action, day, decision, write_id, at) VALUES ('brand_lucky', '2300098', 'cut', '2026-12-01', 'yes', ?, 'now')`).run(w1.write);
+  const yesLeft = () => db.prepare(`SELECT COUNT(*) AS n FROM p_buyer_decision WHERE object = '2300098'`).get().n;
+  assert.ok(!(await mw.locusUndo(env, d, { act: 'brand_lucky', write: w2.write }, COLE)).error);
+  assert.equal(yesLeft(), 1, 'only the pause is undone: the Yes stands');
+  assert.ok(!(await mw.locusUndo(env, d, { act: 'brand_lucky', write: w1.write }, COLE)).error);
+  assert.equal(yesLeft(), 0, 'both undone: the Yes comes off');
   const ro = await mw.locusWrite(env, d, { act: 'brand_dartee', kind: 'pause', level: 'adset', object: '2300031', dry: true }, COLE);
   assert.match(ro.error, /can only read/);
   const live = await mw.metaLive(env, d, 'brand_lucky');
