@@ -8,7 +8,7 @@ import { shopDailyTick } from '../../../profit/worker/src/shopsync.js';
 import { shopJourneyTick } from '../../../profit/worker/src/shopjourney.js';
 import { TW_ATTR_DELETE, TW_TOUCH_DELETE, TW_TOUCH_MIN, NOT_LC } from './twattrsql.js';
 import { storeSwitch, storeTag, STORE_SCOPE_LABEL, storeDaily, dayEndStamp } from '../../../profit/worker/src/storesource.js';
-import { adDayShort } from './adsettle.js';
+import { adDayShort, noteTry, AD_SETTLE_MAX_TRIES } from './adsettle.js';
 /* Reports: brand setting reportScope:<brand> = 'all' keeps every channel in the store numbers (default: online store). */
 const reportScopeKey = act => `reportScope:${act}`;
 const NO_COMPARE_NOTE = 'No compare: the earlier period was counted on every channel.';
@@ -1102,6 +1102,8 @@ async function syncAdDaily(env, acct, { maxSlices = 2 } = {}) {
 async function adSettlePass(env) {
   if (await metaBackedOff(env)) return undefined;
   const done = safeJson(await getSetting(env, 'adSettled'), {}) || {};
+  /* failed pulls per account and day: after AD_SETTLE_MAX_TRIES the day is left to the next nightly (review 2026-12-01) */
+  const tries = safeJson(await getSetting(env, 'adSettleTries'), {}) || {};
   const out = [];
   for (const a of await metaSyncRows(env)) {
     if (!a.ads_backfill_done) continue;
@@ -1118,11 +1120,14 @@ async function adSettlePass(env) {
       done[a.act_id] = y;
       out.push({ name: a.name, day: y, was: +(ad && ad.s) || 0, account: +di.s });
     } catch (e) {
-      out.push({ name: a.name, error: e.message });
+      const n = noteTry(tries, a.act_id, y);
+      if (n >= AD_SETTLE_MAX_TRIES) done[a.act_id] = y;
+      out.push({ name: a.name, error: e.message, tries: n });
       if (await noteMetaError(env, e).catch(() => false)) break;
     }
   }
   await putSetting(env, 'adSettled', JSON.stringify(done)).catch(() => {});
+  await putSetting(env, 'adSettleTries', JSON.stringify(tries)).catch(() => {});
   return out.length ? out : undefined;
 }
 

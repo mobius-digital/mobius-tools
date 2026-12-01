@@ -10,7 +10,7 @@ const OBJ_LEADS = /^(OUTCOME_LEADS|LEAD_GENERATION)$/;
 /** Meta's own account total by day beside the ad rows (NUMBERS AUDIT NUM-2, NUM-11, 2026-12-01; the old
  *  metaAccountCheck in profit/worker/src/hub.js). The ad rows of the last closed day are pulled before the day ends;
  *  daily_insights is synced through the day. short_days = days whose ad rows are short by more than $1 and 0.5%. */
-export function metaAccountCheck(series, acctRows) {
+export function metaAccountCheck(series, acctRows, since = null) {
   if (!acctRows || !acctRows.length) return null;
   const days = {}; let spend = 0, at = null;
   for (const r of acctRows) {
@@ -19,7 +19,8 @@ export function metaAccountCheck(series, acctRows) {
   }
   const ad = {};
   for (const d of series || []) ad[d.date] = num(d.spend);
-  const short_days = Object.keys(days).filter(d => days[d] - (ad[d] || 0) > Math.max(1, 0.005 * days[d])).sort();
+  /* only the days the sync still re-pulls (since = 3 days before today): an older day is final (review 2026-12-01) */
+  const short_days = Object.keys(days).filter(d => (!since || d >= since) && days[d] - (ad[d] || 0) > Math.max(1, 0.005 * days[d])).sort();
   return { spend, days, synced_at: at, short_days };
 }
 

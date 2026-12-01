@@ -4,6 +4,7 @@ import { roas, cpa, cpm, ctr } from '../numbers/defs.js';
 import { num, byKey, twoWindows, creditByAd } from './base.js';
 import { metaMetrics, withLeads, leadSplit, objKind, PENDING, metaAccountCheck } from './metamath.js';
 import { adGoals } from './goals.js';
+import { addDays } from '../platform/time.js';
 
 const SUMMED = ['spend', 'impr', 'reach', 'clicks', 'clicks_all', 'atc', 'p_ord', 'p_rev', 'v3', 'thru', 'plays', 'leads'];
 const NO_CREDIT = { byAd: {}, byDate: {} };
@@ -117,7 +118,7 @@ async function detail(ctx, act, w, model) {
     /* The account's own changes in the window (budget, launches, pauses), for chart markers. */
     changes: await ctx.db.all('ads.chartChanges', cur),
     /* Meta's own account total by day beside the ad rows, and when it was synced (NUM-2, NUM-11). */
-    meta_account: metaAccountCheck(series, await ctx.db.all('ads.metaAccountDays', cur)) };
+    meta_account: metaAccountCheck(series, await ctx.db.all('ads.metaAccountDays', cur), w.today ? addDays(w.today, -3) : null) };
 }
 
 /** One brand in full. */

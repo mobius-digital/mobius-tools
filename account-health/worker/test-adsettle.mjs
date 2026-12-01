@@ -4,7 +4,7 @@
  * Checks: adDayShort (when the hourly tick re-pulls yesterday), metaAccountCheck in the profit hub and its engine copy
  * agree and name the short day. */
 import assert from 'node:assert/strict';
-import { adDayShort } from './src/adsettle.js';
+import { adDayShort, noteTry, AD_SETTLE_MAX_TRIES } from './src/adsettle.js';
 import { metaAccountCheck } from '../../profit/worker/src/hub.js';
 import { metaAccountCheck as engineCheck } from '../../engine/worker/src/ads/metamath.js';
 
@@ -28,6 +28,23 @@ ok('metaAccountCheck: the account total by day, the last sync and the short day;
   assert.equal(a.synced_at, '2026-12-01 18:00:00');
   assert.deepEqual(engineCheck(series, acct), a);
   assert.equal(metaAccountCheck(series, []), null, 'no account rows: nothing to say');
+});
+
+ok('a failed re-pull is counted per account and day, capped, and a new day starts over', () => {
+  const tries = {};
+  assert.equal(noteTry(tries, 'act_1', '2026-11-30'), 1);
+  assert.equal(noteTry(tries, 'act_1', '2026-11-30'), 2);
+  assert.equal(noteTry(tries, 'act_1', '2026-11-30'), AD_SETTLE_MAX_TRIES, 'the third failure marks the day done');
+  assert.equal(noteTry(tries, 'act_1', '2026-12-01'), 1, 'the next day starts at 1');
+  assert.equal(noteTry(tries, 'act_2', '2026-12-01'), 1, 'per account');
+});
+
+ok('short days only inside the re-pull window: an old day is final, never "still syncing" for good', () => {
+  const series = [{ date: '2026-11-20', spend: 90 }, { date: '2026-11-30', spend: 2896.12 }];
+  const acct = [{ date: '2026-11-20', spend: 100, synced_at: '2026-11-21 06:00:00' }, { date: '2026-11-30', spend: 3086.06, synced_at: '2026-12-01 18:00:00' }];
+  assert.deepEqual(metaAccountCheck(series, acct, '2026-11-28').short_days, ['2026-11-30']);
+  assert.deepEqual(engineCheck(series, acct, '2026-11-28').short_days, ['2026-11-30']);
+  assert.deepEqual(metaAccountCheck(series, acct).short_days, ['2026-11-20', '2026-11-30'], 'no since: every day, as before');
 });
 
 console.log(`\n${n} passed`);

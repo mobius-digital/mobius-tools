@@ -33,6 +33,18 @@ ok('sales campaign spend rises in proportion; ROAS and CPA are on the settled sa
   assert.ok(s.cur.roas < 2, 'ROAS was flattered by the short day');
 });
 
+ok('today, no ad rows yet: the hub already answers with the account total, so spend is not doubled', () => {
+  /* live: /api/hub/paid?platform=meta Bonk 2026-12-01 answers cur.spend 2263 (its live fallback) and series [] */
+  const today = { act_id: 'brand_bonk_golf', cur: { spend: 2263, revenue: 1245, purchases: 21, roas: 0.55, cpa: 107.76 }, series: [],
+    meta_account: { spend: 2263, days: { '2026-12-01': 2263 }, synced_at: '2026-12-01 20:00:00', short_days: ['2026-12-01'] } };
+  const s = M.settleMeta(today);
+  assert.equal(s, today, 'returned as it came');
+  assert.equal(s.cur.spend, 2263); assert.equal(s.cur.roas, 0.55);
+  /* the same day with part of the ad rows in: only the missing part is added */
+  const part = { ...today, cur: { ...today.cur, spend: 2000 }, series: [{ date: '2026-12-01', spend: 2000 }] };
+  close(M.settleMeta(part).cur.spend, 2263, 'up to the account total, not 2000 + 2263');
+});
+
 ok('nothing short, or no account total: the row is returned as it came', () => {
   const r = row(); r.meta_account.short_days = [];
   assert.equal(M.settleMeta(r), r);

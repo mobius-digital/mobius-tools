@@ -983,7 +983,7 @@ async function metaBrand(env, a, w, model, detail) {
   /* Meta's own account total by day (daily_insights, synced through the day) beside the ad rows (NUM-2, NUM-11). */
   const { results: acctDays } = await env.DB.prepare(`SELECT date, SUM(spend) spend, MAX(synced_at) synced_at FROM daily_insights WHERE act_id IN ${metaOf(1)} AND date BETWEEN ?2 AND ?3 GROUP BY date`)
     .bind(act, w.from, w.to).all().catch(() => ({ results: [] }));
-  out.meta_account = metaAccountCheck(out.series, acctDays || []);
+  out.meta_account = metaAccountCheck(out.series, acctDays || [], w.today ? addDaysISO(w.today, -3) : null);
   return out;
 }
 
@@ -994,7 +994,8 @@ async function metaBrand(env, a, w, model, detail) {
    short of the account total by more than $1 and 0.5%. v6 shows the account total for those days and says the
    campaign rows are still syncing; synced_at (the last Meta sync of the window, UTC) is the as-of, so a stale read
    says stale. The engine copy is engine/worker/src/ads/metamath.js metaAccountCheck. */
-export function metaAccountCheck(series, acctRows) {
+const addDaysISO = (d, n) => { const t = new Date(d + 'T12:00:00Z'); t.setUTCDate(t.getUTCDate() + n); return t.toISOString().slice(0, 10); };
+export function metaAccountCheck(series, acctRows, since = null) {
   if (!acctRows || !acctRows.length) return null;
   const days = {}; let spend = 0, at = null;
   for (const r of acctRows) {
@@ -1003,7 +1004,8 @@ export function metaAccountCheck(series, acctRows) {
   }
   const ad = {};
   for (const d of series || []) ad[d.date] = num(d.spend);
-  const short_days = Object.keys(days).filter(d => days[d] - (ad[d] || 0) > Math.max(1, 0.005 * days[d])).sort();
+  /* only the days the sync still re-pulls (since = 3 days before today): an older day is final (review 2026-12-01) */
+  const short_days = Object.keys(days).filter(d => (!since || d >= since) && days[d] - (ad[d] || 0) > Math.max(1, 0.005 * days[d])).sort();
   return { spend, days, synced_at: at, short_days };
 }
 

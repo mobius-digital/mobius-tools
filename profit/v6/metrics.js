@@ -280,9 +280,14 @@ export function settleMeta(row) {
   const ma = row && row.meta_account;
   if (!row || !row.cur || !ma || !Array.isArray(ma.short_days) || !ma.short_days.length || !ma.days) return row;
   const by = new Map((row.series || []).map(d => [d.date, d]));
-  let gap = 0;
-  for (const d of ma.short_days) gap += num(ma.days[d]) - num(by.get(d) && by.get(d).spend);
-  if (!(gap > 0)) return row;
+  /* The settled total is each day at the higher of its campaign rows and Meta's account total, and spend never drops
+     below what cur already holds. Today the hub already answers with the account total while the series is empty
+     (its live fallback): the gap is then 0, never the whole day twice (review 2026-12-01: Bonk today read $4,526
+     for $2,263). */
+  const settled = (row.series || []).reduce((t, d) => t + (ma.short_days.includes(d.date) ? Math.max(num(d.spend), num(ma.days[d.date])) : num(d.spend)), 0)
+    + ma.short_days.filter(d => !by.has(d)).reduce((t, d) => t + num(ma.days[d]), 0);
+  const gap = r2(Math.max(num(row.cur.spend), settled) - num(row.cur.spend));
+  if (!(gap > 0.005)) return row;
   const series = (row.series || []).map(d => (ma.short_days.includes(d.date) ? { ...d, spend: num(ma.days[d.date]), ad_rows_spend: d.spend } : d));
   for (const d of ma.short_days) if (!by.has(d)) series.push({ date: d, spend: num(ma.days[d]), ad_rows_spend: 0, purchases: 0, revenue: 0 });
   series.sort((x, y) => (x.date < y.date ? -1 : 1));
