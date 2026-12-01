@@ -4,6 +4,7 @@ export const CSS = `
 .mn{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--sp-5);min-width:0}
 .mn>*{min-width:0}
 .mn .ab-scroll{display:block;overflow-x:auto}
+.mn-stamp{margin:0 0 0 auto;font-size:var(--fs-12);color:var(--muted)}
 .mn-top{display:flex;flex-wrap:wrap;align-items:center;gap:var(--sp-3);min-width:0}
 .mn-top .sp{flex:1}
 .mn-top .tabs{margin:0}

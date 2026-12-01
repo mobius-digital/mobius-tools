@@ -11,10 +11,11 @@
 
 import { addsUp } from '../../kit/layout.js';
 import { money } from '../../fmt.js';
+import { localDate } from '../../window.js';
 
 export const TABS = [{ id: 'billing', label: 'Billing' }, { id: 'margin', label: 'Margin' }];
 export const tabOf = id => (TABS.some(t => t.id === id) ? id : TABS[0].id);
-export const MONTH_RE = /^\d{4}-\d{2}$/;
+export const MONTH_RE = /^\d{4}-(0[1-9]|1[0-2])$/;
 
 /** Only the real owner sees the page. A teammate, a client and the owner in See as client do not. */
 export const canSeeMoney = s => !!s && s.realRole === 'owner' && s.role === 'owner' && !s.asClient;
@@ -32,7 +33,8 @@ export function monthOptions(econ, month) {
 const num = v => (v != null && v !== '' && isFinite(+v) ? +v : null);
 const r2 = n => Math.round(n * 100) / 100;
 const ledgerOk = econ => !(econ && econ.ledger && econ.ledger.ok === false);
-const peopleSet = econ => !!(econ && econ.people_set);
+/* team cost counts as not set only when the worker says none is set AND the team cost total is 0 */
+const peopleSet = econ => !!(econ && (econ.people_set || (num(econ.totals && econ.totals.team_cost) || 0) > 0));
 
 /** The totals strip. -> { money_in, team, ai, margin, margin_pct, ledger, people } with null where it cannot be read. */
 export function strip(econ) {
@@ -93,6 +95,9 @@ export function marginTable(econ) {
 /* ---------- billing ---------- */
 const STATUS = { active: ['good', 'Active'], trialing: ['quiet', 'Trial'], past_due: ['bad', 'Past due'], unpaid: ['bad', 'Unpaid'], canceled: ['quiet', 'Canceled'], incomplete: ['warn', 'Incomplete'], incomplete_expired: ['quiet', 'Expired'], paused: ['quiet', 'Paused'] };
 export const statusOf = s => { const x = STATUS[s]; return x ? { tone: x[0], text: x[1] } : { tone: 'quiet', text: s ? String(s).replace(/_/g, ' ') : 'Unknown' }; };
+/* Stripe sends UTC; the billing day is a Central day, so the invoice date is the Central day too */
+export const BILLING_TZ = 'America/Chicago';
+export const dayOf = iso => { const t = Date.parse(iso); return isFinite(t) ? localDate(BILLING_TZ, t) : String(iso || '').slice(0, 10); };
 const dollars = c => (num(c) == null ? null : r2(num(c) / 100));
 
 /** One row per brand. answers: { [brandId]: { state: 'ok'|'error', data, error } }.
@@ -109,7 +114,7 @@ export function billingRows(brands, answers = {}) {
     return { ...base, state: 'ok', customer: bi.customer_name || null, retainer: dollars(bi.amount), interval: bi.interval || 'month', status: bi.status || null,
       collection: bi.collection === 'send_invoice' ? 'Invoice' : bi.collection === 'charge_automatically' ? 'Auto charge' : null,
       card: !!bi.card_on_file, billing_day: num(bi.billing_day), cancel_at: bi.cancel_at || null,
-      next: bi.next_invoice && bi.next_invoice.date ? { date: String(bi.next_invoice.date).slice(0, 10), amount: dollars(bi.next_invoice.amount_due) } : null };
+      next: bi.next_invoice && bi.next_invoice.date ? { date: dayOf(bi.next_invoice.date), amount: dollars(bi.next_invoice.amount_due) } : null };
   });
 }
 

@@ -12,8 +12,8 @@ import { setReader, resetCache } from '../data.js';
 import { session, setSession } from '../session.js';
 import { menuFor, lineOf, canOpen } from '../menu.js';
 import { BUILT } from '../router.js';
-import { canSeeMoney, monthOptions, strip, trust, marginTable, billingRows, upcoming, tabOf } from '../pages/money/model.js';
-import { economicsFor, billingFor, moneyRead, billingBrands, econPath, billingPath } from '../pages/money/reads.js';
+import { canSeeMoney, monthOptions, strip, trust, marginTable, billingRows, upcoming, tabOf, dayOf, MONTH_RE } from '../pages/money/model.js';
+import { economicsFor, billingFor, moneyRead, billingBrands, econPath, billingPath, oldestAsOf } from '../pages/money/reads.js';
 import { sampleEconomics, sampleBilling } from '../pages/money/sample.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -133,7 +133,7 @@ await ok('a margin that cannot be worked out is a dash; no team cost reads "Need
   const t = marginTable(e);
   const none = t.rows.find(r => r.id === 'brand_fairway_supply');
   assert.equal(none.revenue, 0); assert.equal(none.margin_pct, null); assert.equal(none.per_hour, null);
-  const unset = { ...e, people_set: false, rows: e.rows.map(r => ({ ...r, team_cost: 0, margin: r.revenue - r.ai_cost, margin_pct: r.revenue > 0 ? 99.5 : null })) };
+  const unset = { ...e, people_set: false, totals: { ...e.totals, team_cost: 0 }, rows: e.rows.map(r => ({ ...r, team_cost: 0, margin: r.revenue - r.ai_cost, margin_pct: r.revenue > 0 ? 99.5 : null })) };
   const s = strip(unset);
   assert.equal(s.team, null); assert.equal(s.teamText, 'Not set');
   assert.equal(s.margin, null); assert.equal(s.margin_pct, null); assert.equal(s.marginText, 'Needs team cost');
@@ -195,6 +195,56 @@ await ok('billing rows: cents to dollars, not linked is a dash, Upcoming money a
   assert.equal(up.mrr, 10000, 'active, trial and past due');
   assert.equal(upcoming(rows, today, 10).list.length, 1);
   assert.equal(billingRows(brands, {})[0].state, 'loading');
+});
+
+/* ---------- review fixes ---------- */
+await ok('the next invoice day is the Central day, not the UTC date (and counts inside 30 days)', () => {
+  const today = '2026-11-14';
+  const b = sampleBilling('brand_northlake_golf', today);
+  b.billing.next_invoice.date = '2026-12-15T01:00:00Z';
+  const rows = billingRows([{ id: 'brand_northlake_golf', name: 'Northlake Golf' }], { brand_northlake_golf: { state: 'ok', data: b } });
+  assert.equal(rows[0].next.date, '2026-12-14');
+  const up = upcoming(rows, today, 30);
+  assert.deepEqual(up.list.map(x => x.date), ['2026-12-14'], 'Dec 14 is 30 days out: inside');
+  assert.equal(dayOf('2026-12-15T07:00:00Z'), '2026-12-15');
+});
+await ok('Refresh asks the worker for fresh numbers (&fresh=1); a kept answer is used without a read', async () => {
+  asRole('owner'); realReader();
+  await economicsFor(MONTH, { fresh: true });
+  assert.deepEqual(seen, ['ah /api/agency/economics?month=2026-11&fresh=1']);
+  assert.equal(econPath(MONTH, { fresh: true }), '/api/agency/economics?month=2026-11&fresh=1');
+  seen = [];
+  const kept = { data: sampleEconomics(MONTH, '2026-12'), asOf: 123 };
+  let got = null;
+  const d = await moneyRead(session(), { month: MONTH, tab: 'margin', kept, onEcon: e => { got = e; } });
+  assert.deepEqual(seen, [], 'nothing read: the kept Refresh answer is used');
+  assert.equal(got, kept); assert.equal(d.asOf, 123);
+  const page = src('index.js');
+  assert.match(page, /kept: fresh \? null : st\.kept\[asked\]/);
+  assert.match(page, /if \(fresh\) st\.kept\[asked\] = e/);
+});
+await ok('billing carries its read time; an answer older than 30 minutes is read again fresh; the oldest is stamped', async () => {
+  asRole('owner');
+  const b = await billingFor('brand_northlake_golf');
+  assert.ok(b.asOf, 'asOf on a billing answer');
+  assert.equal(oldestAsOf({ a: { asOf: 300 }, b: { asOf: 100 }, c: { asOf: null }, d: { asOf: 200 } }), 100);
+  assert.equal(oldestAsOf({}), null);
+  assert.match(src('reads.js'), /Date\.now\(\) - r\.asOf > BILLING_MAX_AGE\) r = await load\(billingPath\(act\), 'ah', \{ maxAge: BILLING_MAX_AGE, fresh: true \}\)/);
+  assert.match(src('index.js'), /'Oldest read ' \+ relativeTime\(t\)/);
+});
+await ok('team cost reads "Not set" only when people_set is false AND the team cost total is 0', () => {
+  const e = sampleEconomics(MONTH, MONTH);
+  const setButFlagOff = { ...e, people_set: false };
+  const s = strip(setButFlagOff);
+  assert.equal(s.teamText, null); assert.equal(s.team, e.totals.team_cost); assert.equal(s.marginText, null);
+  assert.ok(marginTable(setButFlagOff).rows.some(r => r.team_cost > 0));
+  const none = { ...e, people_set: false, totals: { ...e.totals, team_cost: 0 } };
+  assert.equal(strip(none).teamText, 'Not set'); assert.equal(strip(none).marginText, 'Needs team cost');
+});
+await ok('a month is 01 to 12 only; the page shows the month the worker answered', () => {
+  for (const m of ['2026-01', '2026-09', '2026-12']) assert.ok(MONTH_RE.test(m), m);
+  for (const m of ['2026-00', '2026-13', '2026-99', '2026-1', 'x']) assert.ok(!MONTH_RE.test(m), m);
+  assert.match(src('index.js'), /MONTH_RE\.test\(String\(got \|\| ''\)\) && got !== st\.month\) \{ st\.month = got;/);
 });
 
 await ok('the sample world lives in pages/money/sample.js only; no innerHTML; the page has no load()', () => {

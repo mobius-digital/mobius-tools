@@ -17,7 +17,8 @@ import { sampleEconomics, sampleBilling } from './sample.js';
 const TZ = 'America/Chicago';
 const wait = ms => new Promise(r => setTimeout(r, ms));
 export const thisMonth = (now = Date.now()) => localDate(TZ, now).slice(0, 7);
-export const econPath = month => '/api/agency/economics?month=' + enc(month);
+/* fresh: &fresh=1 asks the worker to read the Ledger and Asana again (it keeps them 1 hour and 30 minutes) */
+export const econPath = (month, { fresh = false } = {}) => '/api/agency/economics?month=' + enc(month) + (fresh ? '&fresh=1' : '');
 export const billingPath = act => '/api/new-client/billing?act=' + enc(act);
 const said = e => String((e && e.message) || e || 'Could not read this');
 
@@ -25,20 +26,25 @@ const said = e => String((e && e.message) || e || 'Could not read this');
 export async function economicsFor(month, { fresh = false, now = Date.now() } = {}) {
   if (!MONTH_RE.test(String(month))) throw new Error('Pick a month');
   if (isSample()) { await wait(60); return { data: sampleEconomics(month, thisMonth(now)), asOf: Date.now() - 4 * 60e3 }; }
-  const r = await load(econPath(month), 'ah', { maxAge: 10 * 60e3, fresh });
+  const r = await load(econPath(month, { fresh }), 'ah', { maxAge: 10 * 60e3, fresh });
   if (!r.data) throw new Error(r.error ? said(r.error) : 'Agency money did not answer');
   if (r.data.error) throw new Error(String(r.data.error));
   return { data: r.data, asOf: r.asOf };
 }
 
-/** -> { state: 'ok'|'error', data, error } (never throws) */
+export const BILLING_MAX_AGE = 30 * 60e3;
+/** -> { state: 'ok'|'error', data, error, asOf } (never throws). A kept answer older than 30 minutes is read again
+    fresh once (the session cache would otherwise paint a copy up to 6 hours old). */
 export async function billingFor(act, { fresh = false, now = Date.now() } = {}) {
-  if (isSample()) { await wait(40); return { state: 'ok', data: sampleBilling(act, localDate(TZ, now)), error: null }; }
-  const r = await load(billingPath(act), 'ah', { maxAge: 30 * 60e3, fresh });
-  if (!r.data) return { state: 'error', data: null, error: said(r.error) };
-  if (r.data.error) return { state: 'error', data: null, error: String(r.data.error) };
-  return { state: 'ok', data: r.data, error: null };
+  if (isSample()) { await wait(40); return { state: 'ok', data: sampleBilling(act, localDate(TZ, now)), error: null, asOf: Date.now() - 4 * 60e3 }; }
+  let r = await load(billingPath(act), 'ah', { maxAge: BILLING_MAX_AGE, fresh });
+  if (!fresh && r.data && r.asOf && Date.now() - r.asOf > BILLING_MAX_AGE) r = await load(billingPath(act), 'ah', { maxAge: BILLING_MAX_AGE, fresh: true });
+  if (!r.data) return { state: 'error', data: null, error: said(r.error), asOf: null };
+  if (r.data.error) return { state: 'error', data: null, error: String(r.data.error), asOf: r.asOf || null };
+  return { state: 'ok', data: r.data, error: null, asOf: r.asOf || null };
 }
+/** The oldest read among the billing answers (the Retainers card's stamp). */
+export const oldestAsOf = answers => Object.values(answers || {}).map(a => a && a.asOf).filter(Boolean).reduce((m, t) => (m == null || t < m ? t : m), null);
 
 /** Every brand's billing, three reads at a time. onOne(id, answer) as each lands. -> { [id]: answer } */
 export async function billingAll(brands, { fresh = false, onOne, concurrency = 3, now } = {}) {
@@ -53,10 +59,12 @@ export async function billingAll(brands, { fresh = false, onOne, concurrency = 3
 export const billingBrands = s => ((s && s.brands) || []).filter(b => b && b.id && b.status !== 'demo');
 
 /** The page's reads behind the owner guard. onEcon(economics answer) as soon as it lands, onBilling(id, answer) per
-    brand. -> { refused } | { econ, asOf, billing } (billing null on the Margin tab: it is not read there) */
-export async function moneyRead(s, { month, tab = 'billing', fresh = false, now, onEcon, onBilling } = {}) {
+    brand. kept: an economics answer the page already holds for this month (from a Refresh with &fresh=1); it is used
+    instead of a read, so the plain cached path never paints an older answer over it.
+    -> { refused } | { econ, asOf, billing } (billing null on the Margin tab: it is not read there) */
+export async function moneyRead(s, { month, tab = 'billing', fresh = false, now, onEcon, onBilling, kept = null } = {}) {
   if (!canSeeMoney(s)) return { refused: true };
-  const ep = economicsFor(month, { fresh, now }).then(e => { if (onEcon) onEcon(e); return e; });
+  const ep = (kept && kept.data ? Promise.resolve(kept) : economicsFor(month, { fresh, now })).then(e => { if (onEcon) onEcon(e); return e; });
   const bp = tab === 'billing' ? billingAll(billingBrands(s), { fresh, now, onOne: onBilling }) : Promise.resolve(null);
   const [e, billing] = await Promise.all([ep, bp]);
   return { econ: e.data, asOf: e.asOf, billing };

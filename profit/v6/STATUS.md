@@ -821,6 +821,12 @@ Built (`pages/money/`, route `#/agency/all/money/index?tab=billing|margin&month=
 - Sample world: `pages/money/sample.js` (two months for four brands, one with no money in, one with no Asana
   project, one payer not matched; three linked retainers, the rest not linked). Test `tests/money.mjs`.
 - Live check owed: the worker's billing answer per brand with real Stripe subscriptions (amounts are cents).
+- Review fixes: the next invoice date is the Central day (Stripe sends UTC); Refresh reads economics with `&fresh=1`
+  and keeps that answer in the page; billing answers carry their read time, one older than 30 minutes is read again
+  fresh, and the Retainers card says the oldest read; team cost is "Not set" only when `people_set` is false AND the
+  team cost total is 0; a month is 01 to 12 and the page follows the month the worker answered.
+- Owed (worker side): MRR ignores `interval_count`, so a quarterly retainer counts as monthly, and a tiered price
+  (no `unit_amount`) reads $0 (`readBilling` in `account-health/worker/src/newclient.js`).
 ## 2026-12-01: Brand settings (B2, Track B plan)
 
 Built (`pages/settings/`, route `#/brand/<slug>/settings`, sections in the address `?s=goals|costs|connections|store|handsoff`):

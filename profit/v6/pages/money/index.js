@@ -17,12 +17,12 @@
 import { h, put, swap, ic, addStyles, tabs, pill, statusDot } from '../../kit.js';
 import { empty, skeleton, errorState, staleStamp } from '../../kit/states.js';
 import { sheet, select } from '../../kit/overlay.js';
-import { money } from '../../fmt.js';
+import { money, relativeTime } from '../../fmt.js';
 import { APP_NAME } from '../../config.js';
 import { localDate } from '../../window.js';
 import { style as abStyle } from '../all-brands/style.js';
 import { TABS, tabOf, MONTH_RE, canSeeMoney, monthOptions, monthName, strip, trust, marginTable, billingRows, upcoming, statusOf } from './model.js';
-import { moneyRead, billingBrands, thisMonth } from './reads.js';
+import { moneyRead, billingBrands, thisMonth, oldestAsOf } from './reads.js';
 import { CSS } from './styles.js';
 
 const query = () => new URLSearchParams(String(location.hash).split('?')[1] || '');
@@ -59,7 +59,7 @@ export default {
     const q = query();
     const st = {
       tab: tabOf(q.get('tab')), month: MONTH_RE.test(q.get('month') || '') ? q.get('month') : thisMonth(),
-      econ: null, asOf: null, econErr: null, answers: {}, busy: false, run: 0,
+      econ: null, asOf: null, econErr: null, answers: {}, busy: false, run: 0, kept: {},
       suggestions: ctx.mode && ctx.mode !== 'data',
     };
     const root = h('div', { class: 'mn' });
@@ -73,9 +73,19 @@ export default {
       st.busy = true; st.econErr = null;
       if (fresh || !st.econ || st.econ.month !== st.month) { st.econ = null; drawStrip(); drawPanel(); }
       drawTop();
+      const asked = st.month;
       moneyRead(ctx.session, {
-        month: st.month, tab: st.tab, fresh,
-        onEcon: e => { if (!live() || r !== st.run) return; st.econ = e.data; st.asOf = e.asOf; drawAll(); },
+        month: asked, tab: st.tab, fresh, kept: fresh ? null : st.kept[asked],
+        onEcon: e => {
+          if (!live() || r !== st.run) return;
+          /* a Refresh answer (&fresh=1) is kept in the page, so the plain cached read never paints over it */
+          if (fresh) st.kept[asked] = e;
+          st.econ = e.data; st.asOf = e.asOf;
+          /* the worker answers the last full month for a month it will not give (a future one): show the month it sent */
+          const got = e.data && e.data.month;
+          if (MONTH_RE.test(String(got || '')) && got !== st.month) { st.month = got; if (fresh) st.kept[got] = e; setParam('month', got === thisMonth() ? null : got); }
+          drawAll();
+        },
         onBilling: (id, a) => { if (!live() || r !== st.run) return; st.answers[id] = a; if (st.tab === 'billing') drawPanel(); },
       }).then(() => { if (!live() || r !== st.run) return; st.busy = false; drawTop(); },
         e => { if (!live() || r !== st.run) return; st.busy = false; st.econErr = (e && e.message) || 'Check the connection and try again.'; drawAll(); });
@@ -199,7 +209,8 @@ export default {
           cell(r.next, r.next ? day(r.next.date) + ', ' + usd(r.next.amount) : ''),
         ]);
       const reading = rows.some(r => r.state === 'loading');
-      const table = h('section', { class: 'ab-card' }, h('header', null, h('h3', null, 'Retainers'), h('p', null, 'From Stripe. A dash means no subscription is linked to the brand.')),
+      const table = h('section', { class: 'ab-card' }, h('header', null, h('h3', null, 'Retainers'), h('p', null, 'From Stripe. A dash means no subscription is linked to the brand.'),
+        (t => (t ? h('p', { class: 'mn-stamp' }, 'Oldest read ' + relativeTime(t)) : null))(oldestAsOf(st.answers))),
         brands.length ? h('div', { class: 'ab-scroll' }, h('table', { class: 'ab-t mn-t', 'aria-label': 'Retainers' }, h('thead', null, head), h('tbody', null, rows.map(row))))
           : h('div', { style: { padding: '0 20px 16px' } }, empty({ title: 'No brands', text: 'There are no brands on this account yet.', icon: 'wallet' })),
         h('div', { class: 'mn-foot' }, h('span', null, rows.filter(r => r.state === 'ok').length + ' of ' + rows.length + ' linked'), h('span', { class: 'sp' }), oldLink('Move a billing day in the current ' + APP_NAME)));
