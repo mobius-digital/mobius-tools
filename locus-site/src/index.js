@@ -13,7 +13,7 @@
 
 const APEX = 'mobiuslocus.com';
 const V6 = '/profit/v6/';
-const VERSIONED = /^\/_v\/([A-Za-z0-9]{6,40})(\/.*)$/;
+const VERSIONED = /^\/_v\/([A-Za-z0-9]{3,40})(\/.*)$/;
 const ABSOLUTE = /^(?:[a-z][a-z0-9+.-]*:|\/\/|\/|#|data:)/i;
 const YEAR = 'public, max-age=31536000, immutable';
 const REVALIDATE = 'no-cache';
@@ -24,8 +24,10 @@ const withHeaders = (res, set) => {
   return new Response(res.body, { status: res.status, statusText: res.statusText, headers: h });
 };
 
-/** v6's HTML pages: the app shell and the public report page. */
-const isV6Html = path => path === V6 || (path.startsWith(V6) && path.endsWith('.html') && !path.slice(V6.length).includes('/'));
+/** v6's top-level pages: the app shell (/profit/v6/) and files right under it (report, report.html: assets serve
+ *  .html without the extension). The response's content type decides whether it is rewritten. Only src/href tags are
+ *  versioned; an inline module's import (report.html) stays unversioned and revalidates. */
+const isV6Html = path => path.startsWith(V6) && !path.slice(V6.length).includes('/');
 
 /** Rewrites one relative script/style URL in a v6 page to its versioned address. */
 class Versioner {
@@ -70,17 +72,31 @@ export default {
       return withHeaders(res, { 'Cache-Control': YEAR, 'X-Locus-Build': build });
     }
 
-    // 4. Everything else, straight from the assets.
-    const res = await env.ASSETS.fetch(request);
-    const type = res.headers.get('Content-Type') || '';
-    if (res.status === 200 && isV6Html(path) && type.includes('text/html')) {
-      const out = new HTMLRewriter()
-        .on('script[src]', new Versioner('src', url, build))
-        .on('link[href][rel="stylesheet"]', new Versioner('href', url, build))
-        .on('link[href][rel="modulepreload"]', new Versioner('href', url, build))
-        .transform(res);
-      return withHeaders(out, { 'Cache-Control': REVALIDATE, 'X-Locus-Build': build });
+    // 4. v6's pages: always the full rewritten page. The asset's ETag hashes the file BEFORE the rewrite, so a 304 on
+    // it would keep a browser on the old build's /_v/ addresses after any deploy that did not touch the HTML.
+    if (isV6Html(path)) {
+      const fresh = new Headers(request.headers);
+      fresh.delete('If-None-Match');
+      fresh.delete('If-Modified-Since');
+      const res = await env.ASSETS.fetch(new Request(request.url, { method: request.method, headers: fresh, redirect: 'manual' }));
+      if (res.status === 200 && (res.headers.get('Content-Type') || '').includes('text/html')) {
+        const out = new HTMLRewriter()
+          .on('script[src]', new Versioner('src', url, build))
+          .on('link[href][rel="stylesheet"]', new Versioner('href', url, build))
+          .on('link[href][rel="modulepreload"]', new Versioner('href', url, build))
+          .transform(res);
+        const h = { 'Cache-Control': REVALIDATE, 'X-Locus-Build': build };
+        const r = withHeaders(out, h);
+        r.headers.delete('ETag');
+        r.headers.delete('Last-Modified');
+        return r;
+      }
+      if (res.status === 200) return withHeaders(res, { 'Cache-Control': REVALIDATE });
+      return res;
     }
+
+    // 5. Everything else, straight from the assets.
+    const res = await env.ASSETS.fetch(request);
     if (res.status === 200 || res.status === 304) return withHeaders(res, { 'Cache-Control': REVALIDATE });
     return res;
   },

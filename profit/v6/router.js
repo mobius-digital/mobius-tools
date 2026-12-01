@@ -131,11 +131,17 @@ function importPage(line, tab) {
   }));
   return MODS.get(key);
 }
-function reloadForNewBuild() {
+/* Reload only when the server now answers with a DIFFERENT build than the one this app was loaded from: a network blip
+   or a broken page module never reloads, and a failed check does nothing. */
+async function reloadForNewBuild() {
   try {
-    if (!/\/_v\/[A-Za-z0-9]+\//.test(import.meta.url)) return;
+    const mine = (String(import.meta.url).match(/\/_v\/([A-Za-z0-9]+)\//) || [])[1];
+    if (!mine) return;
     const k = 'lx6_build_reload', last = +sessionStorage.getItem(k) || 0;
     if (Date.now() - last < 60e3) return;
+    const r = await fetch(location.pathname, { method: 'HEAD', cache: 'no-store' });
+    const live = r.ok ? r.headers.get('X-Locus-Build') : '';
+    if (!live || live === mine) return;
     sessionStorage.setItem(k, String(Date.now()));
     location.reload();
   } catch {}
