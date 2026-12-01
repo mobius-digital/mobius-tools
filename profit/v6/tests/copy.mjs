@@ -197,4 +197,15 @@ await ok('COPY-7 (re-check): one short scope word inside a line, the long one on
   assert.match(src('pages/settings/index.js'), /P\.save \? 'What this brand is judged on\. Blank means Not set\.' : 'What your brand is judged on\.'/);
 });
 
+await ok('COPY-5 (round 2): a half-done sentence keeps its first clause; no broken sentence after a redaction', () => {
+  const eq = (inp, out) => assert.equal(cleanError(inp), out, inp);
+  eq('The report is made, but the talking points did not come: the model is overloaded right now', 'The report is made, but the talking points did not come: busy right now. Try again in a moment.');
+  eq('Not saved: brand_id is required', 'Not saved: a field is missing.');
+  eq('cole@example.com is not allowed to change that', 'This login is not allowed to change that');
+  eq('brand_alpha has no store', 'This brand has no store');
+  eq('Could not save the budget (HTTP 500) so nothing changed', 'Could not save the budget so nothing changed');
+  eq('d1_error: d1 db is overloaded. too many resources', 'Busy right now. Try again in a moment.');
+  eq('KV GET failed: 401 Unauthorized', 'Something went wrong on our side. Try again in a minute.');
+});
+
 done('copy');

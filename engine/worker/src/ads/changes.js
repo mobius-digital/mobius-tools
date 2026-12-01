@@ -2,6 +2,7 @@
 // from account-health/worker/src/worker.js (GET /api/activities, GET /api/ad-updates) and launch.js (launchList)
 import { fail } from '../platform/errors.js';
 import { safeJson } from '../platform/text.js';
+import { clientActivities } from './clientrows.js';
 
 const WRITE_ID = /\b(mw_[0-9a-f]+)/;
 const writeIdOf = row => (String(row.note || '').match(WRITE_ID) || [])[1];
@@ -17,7 +18,9 @@ export async function listActivities(ctx, input) {
   const rows = ctx.scope.brand
     ? await ctx.db.all('ads.activitiesOne', { act: ctx.scope.brand, from, to, limit })
     : await ctx.db.all('ads.activitiesAll', { from, to, limit });
-  return { rows: foldEchoes(rows) };
+  /* a client reads the changes made for them only: no names, no team notes, no undone rows (clientrows.js) */
+  const client = !!(ctx.caller && ctx.caller.kind === 'client');
+  return { rows: foldEchoes(client ? clientActivities(rows) : rows) };
 }
 
 /* EVERY CHANGE ONCE (2026-11-28). A change made through Locus is logged twice: Locus's own row (id `manual:...`, with

@@ -50,36 +50,43 @@ function plainTail(t) {
   if (/^[{[]/.test(t)) return 'The answer was too big to read here.';
   return null;
 }
-/** Take out what a person should never read: API paths, ids, uuids, emails, model keys. The words around them stay. */
+/* an id or an email that opens a sentence is said in words, so the sentence never starts mid-air */
+const ID_AT_START = [[/^[\w.+-]+@[\w-]+(\.[\w-]+)+\b/, 'This login'], [/^act_\d+\b/i, 'This ad account'], [/^brand_[a-z0-9_]+\b/i, 'This brand'],
+  [/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b/i, 'This brand'], [/^mw_[0-9a-z]+\b/i, 'This change'], [/^\d{12,}\b/, 'This item']];
+/** Take out what a person should never read: API paths, ids, uuids, emails, model keys, a stray HTTP code. The words
+    around them stay, and a sentence that opened with one of them opens with plain words instead. */
 function redact(s) {
-  return s
+  let t = s;
+  /* a missing field named by its key ("brand_id is required") reads as a missing field */
+  if (/^[a-z]+(_[a-z0-9]+)+ (is|are) (required|missing)\b/i.test(t)) return 'A field is missing.';
+  for (const [re, word] of ID_AT_START) if (re.test(t)) { t = t.replace(re, word); break; }
+  return t
     .replace(/(https?:\/\/[^\s]*)?\/api\/[^\s,;)]*/g, '')
     .replace(/\b[\w.+-]+@[\w-]+(\.[\w-]+)+\b/g, '')
     .replace(/\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b/gi, '')
     .replace(/\b(act_\d+|brand_[a-z0-9_]+|mw_[0-9a-z]+)\b/gi, '')
     .replace(/(?<![$\d,.])\b\d{12,}\b/g, '')
     .replace(/\b(lastPlatformClick|fullFirstClick|fullLastClick|firstClick|lastClick|linearAll|linear_all|tripleAttribution)\b/g, '')
-    .replace(/\(\s*\)/g, '').replace(/\s+([,.;:!?])(?=\s|$)/g, '$1').replace(/\s{2,}/g, ' ').replace(/:\s*$/, '').trim();
+    .replace(/[(,]?\s*\b(HTTP|status) \d{3}\b(\s+[A-Z][a-z]+(\s[A-Z][a-z]+)*)?\s*\)?/g, ' ')
+    .replace(/\(\s*\)/g, '').replace(/\s+([,.;:!?])(?=\s|$)/g, '$1').replace(/\s{2,}/g, ' ').replace(/[:,]\s*$/, '').trim();
 }
 /* a plain sentence after a lead clause starts lower case; a name (the product, Meta) keeps its capital */
-const lowerFirst = t => (/^(That|Busy|Something|This|The) /.test(t) ? t.charAt(0).toLowerCase() + t.slice(1) : t);
+const lowerFirst = t => (/^(That|Busy|Something|This|The|A) /.test(t) ? t.charAt(0).toLowerCase() + t.slice(1) : t);
 /** cleanError(msg) -> the same sentence with the machine parts taken out. */
 export function cleanError(msg) {
   const s = String(msg == null ? '' : msg).trim();
   if (!s) return NOT_LOADED;
-  const whole = plainTail(s);
-  if (whole) return whole;
-  /* "<what happened>: <why>": only the why can be machine words; the lead clause is always kept */
-  const i = s.lastIndexOf(': ');
+  /* "<what happened>: <why>": the first clause is a person's sentence unless it is itself machine words
+     ("d1_error: ...", "TypeError: ...", "KV GET failed: ..."); only the why can be swapped for plain words */
+  const i = s.indexOf(': ');
   if (i > 0) {
-    const lead = redact(s.slice(0, i)), tail = s.slice(i + 2).trim();
-    const plain = plainTail(tail);
-    if (plain) return lead ? lead + ': ' + lowerFirst(plain) : plain;
-    const rest = redact(tail);
-    if (lead && rest) return lead + ': ' + rest;
-    return lead ? lead + ': ' + lowerFirst(NOT_LOADED) : rest || NOT_LOADED;
+    const head = s.slice(0, i);
+    if (!plainTail(head)) {
+      const lead = redact(head), rest = cleanError(s.slice(i + 2).trim());
+      return lead ? lead + ': ' + lowerFirst(rest) : rest;
+    }
   }
-  return redact(s) || NOT_LOADED;
+  return plainTail(s) || redact(s) || NOT_LOADED;
 }
 /** The kit's own states: a string is cleaned, an element is left as it is. */
 export const screenText = t => (typeof t === 'string' ? cleanError(t) : t);
