@@ -11,7 +11,7 @@ await useFixtures();
 const nl = () => session().brands.find(b => b.id === NL);
 const ck = () => session().brands.find(b => b.id === CK);
 const ids = (view, role, o) => menuFor(view, role, o).map(g => ({ group: g.group, lines: g.lines.map(l => l.id) }));
-const AREAS = ['home', 'ads', 'creative', 'store', 'customers', 'plan', 'reports', 'changes'];
+const AREAS = ['home', 'ads', 'creative', 'store', 'email', 'customers', 'plan', 'reports', 'changes'];
 
 await ok('the brand menu is the areas, in order', () => {
   const m = ids('brand', 'owner', { brand: ck() });
@@ -43,6 +43,18 @@ await ok('area tabs', () => {
   assert.deepEqual(tabs('customers'), ['Value', 'Channel overlap']);
   assert.deepEqual(tabs('plan'), ['Pace', 'Profit', 'Calendar']);
   assert.deepEqual(tabs('reports'), ['Weekly', 'Monthly', 'Sale recaps']);
+});
+await ok('Email and SMS: a brand line right after Store, three tabs, everyone opens it', () => {
+  const l = lineOf('email');
+  assert.equal(l.label, 'Email and SMS');
+  assert.deepEqual(l.tabs.map(t => [t.id, t.label]), [['overview', 'Overview'], ['campaigns', 'Campaigns'], ['flows', 'Flows']]);
+  for (const role of ['owner', 'team', 'client']) {
+    const lines = ids('brand', role, { brand: nl() })[0].lines;
+    assert.equal(lines[lines.indexOf('store') + 1], 'email', role);
+    assert.ok(canOpen(l, role), role);
+  }
+  const src = readFileSync(new URL('../router.js', import.meta.url), 'utf8');
+  for (const tab of ['overview', 'campaigns', 'flows']) assert.match(src, new RegExp(`'email/${tab}'`));
 });
 await ok('Ads: a tab per platform with its logo; a brand shows the ones it has connected', () => {
   assert.deepEqual(lineOf('ads').tabs.map(t => t.id), ['meta', 'google', 'tiktok', 'amazon']);
