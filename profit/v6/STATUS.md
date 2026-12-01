@@ -773,12 +773,14 @@ redraws the page and keeps the server's words in a toast (N4); a stored Slack ch
 Built:
 - **The sign in page** (`pages/signin/index.js`, a port of v5 `pages/_signin.js` cut to the MVP): one column, Google's
   own button in a popup (our own button only while it loads; "Google's button did not load. Try again." when it
-  cannot), "Email me a sign in link" with a "Check your inbox" state and Resend, and the invite page
-  (`?invite=<token>`): "<Name>, make your login", the brands, Google or "Email me a code" and a 6 digit field.
+  cannot), "Email me a sign-in link" with a "Check your inbox" state and Resend, and the invite page
+  (`?invite=<token>`): "<Name>, make your login", the brands, Google, "Email me a code" and a 6 digit field, or
+  "Email me a sign-in link" to the invite's own address (the invite email names that button).
   Plain error lines in the server's own words. After a sign in the same address reloads with its hash.
 - **`pages/signin/model.js`**: `keepSession` (the five shared keys, exactly as v5), `backAddress`, `clientForward`,
   `gateFor`, and one function per way in. Five new write names in `write.js`: `auth.google`, `auth.link`,
-  `auth.redeem`, `auth.code`, `auth.verify` (all ah, all public routes). The invite is read with `read()`.
+  `auth.redeem`, `auth.code`, `auth.verify` (all ah, all public routes). The invite is read with
+  `readNoStore()` (new in `data.js`): never kept in memory, sessionStorage or IndexedDB (the path carries a 30 day token).
 - **`app.js`**: no token draws the sign in page; `?signin=<token>` redeems and reloads; `?invite=<token>` opens the
   invite page; a 401 opens the sign in page with "Your sign in ran out. Sign in again to carry on." (not while the
   sign in page is up); sign out lands on `./`. **The gate stays closed**: a client, or any role not team or owner, is
@@ -787,6 +789,13 @@ Built:
 
 Cut: the example card, "Start a brand", "Used last time", the welcome sheet, the teammate invite header, the old
 Google hop page.
+
+Review fixes (Fable, 2026-12-01): `/api/me` is read fresh and boot stops (after `/api/me` and again before the shell
+mounts) when the sign in page is already up, so a kept copy can never draw the app over it; `showSignin` lets a later
+try show the page when it failed to load; v5's `dropStale()` is ported (an older own `pf_token` next to a different
+shared session is dropped once on a 401 and the page reloads on the shared one); the invite page has the sign-in link
+button; the invite read is not kept. The worker change that points emailed links at v6 is its own PR (B3b), merged
+only after this page is live.
 
 Checked in the sample world only: `?sample=1&invite=1` and `?sample=1&signin=demo` draw, nothing is sent, 390 wide.
 Not verified live (needs the deployed build): one real team Google sign in on `/profit/v6/`, and one emailed link

@@ -12,7 +12,7 @@ import { read, fixture, setUser, wipeSaved } from './data.js';
 import { setSession, session, onSession } from './session.js';
 import { menuFor, checkPeak } from './menu.js';
 import * as router from './router.js';
-import { backAddress, clientForward, gateFor, showsRanOut, redeemLink, readInvite, SAMPLE_INVITE } from './pages/signin/model.js';
+import { backAddress, clientForward, gateFor, showsRanOut, dropStale, redeemLink, readInvite, SAMPLE_INVITE } from './pages/signin/model.js';
 
 const app = document.getElementById('app');
 const hideLoader = () => { const l = document.getElementById('lx-load'); if (l) l.remove(); };
@@ -40,10 +40,16 @@ let signinUp = false, signinShown = false;
 async function showSignin(message, more) {
   if (signinShown) return;
   signinShown = signinUp = true;
-  const page = (await import('./pages/signin/index.js')).default;
-  document.title = 'Sign in | ' + APP_NAME;
-  hideLoader();
-  page.render(app, { message, sample: SAMPLE, ...(more || {}), onDone: () => { history.replaceState(null, '', backAddress()); location.reload(); } });
+  try {
+    const page = (await import('./pages/signin/index.js')).default;
+    document.title = 'Sign in | ' + APP_NAME;
+    hideLoader();
+    page.render(app, { message, sample: SAMPLE, ...(more || {}), onDone: () => { history.replaceState(null, '', backAddress()); location.reload(); } });
+  } catch (e) {
+    /* the page did not load or draw: let a later try show it, and say so now */
+    signinShown = signinUp = false;
+    note('Could not open the sign in page', (e && e.message) || 'Check the connection and try again.', { href: location.href, label: 'Try again' });
+  }
 }
 
 /* A link in the address. True when it took over the screen. */
@@ -82,12 +88,22 @@ async function boot() {
     setUser(get(LS.email) || 't:' + token().slice(-16));
     /* a client is known before /api/me answers: say so at once */
     if (get(LS.role) === 'client') return gate();
+    /* read fresh: a kept copy of /api/me must never let the shell draw over a sign in that ran out. While it is
+       read, a 401 is this code's to answer (signinUp), not the listener's. */
+    signinUp = true;
     try {
-      me = await read('/api/me', { worker: 'ah' });
+      me = await read('/api/me', { worker: 'ah', fresh: true });
     } catch (e) {
-      if (e && e.status === 401) return showSignin(RAN_OUT);
+      signinUp = false;
+      if (e && e.status === 401) {
+        /* an older own key next to a good shared session: drop the own key and start again on the shared one */
+        if (dropStale()) { location.reload(); return; }
+        return showSignin(RAN_OUT);
+      }
       return note(`Could not reach ${APP_NAME}`, (e && e.message) || 'Check the connection and try again.', { href: location.href, label: 'Try again' });
     }
+    signinUp = false;
+    if (signinShown) return;
     if (gateFor(me) !== 'in') return gate();
     const [b, s] = await Promise.all([read('/api/brands', { worker: 'ah' }).catch(() => ({ brands: [] })), read('/api/settings', { worker: 'ah' }).catch(() => ({}))]);
     brands = (b.brands || []).filter(x => !x.status || x.status === 'active');
@@ -99,6 +115,8 @@ async function boot() {
 
   let shell = null;
   try { shell = await import('./shell.js'); } catch (e) { console.warn('The shell did not load; the plain frame draws instead.', e && e.message); }
+  /* a 401 on any read since /api/me put the sign in page up: never draw the app over it */
+  if (signinShown) return;
   hideLoader();
   if (shell) {
     shell.mount(app, { session: session(), menuFor, onNavigate: () => {}, onSignOut: signOut });
