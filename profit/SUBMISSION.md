@@ -139,14 +139,16 @@ access" note until they approve, and `/api/connections` lists each store's `miss
 ### Order webhooks
 
 `orders/create`, `orders/updated`, `orders/cancelled`, `refunds/create` ->
-`/shopify/webhooks/orders`. HMAC checked on the raw body first (401 on a bad one), then
-answered 200 at once with the write after the response (`ctx.waitUntil`). One row per
+`/shopify/webhooks/orders`. HMAC checked on the raw body first (401 on a bad one), then a
+few D1 statements and 200 (500 when the write fails, so Shopify retries; the write is idempotent). One row per
 order in `p_shop_orders` (upsert on shop + order id; an older update never overwrites a
 newer one) and one row per refund in `p_shop_order_refunds`. Stored: money, dates,
 financial status, sales channel, test flag, numeric customer id, landing page path,
 referring site without its query string, UTM fields, `tw_adid`, `fbclid`, `gclid`,
 `ttclid`. Never stored: name, email, phone, address, line items, notes, the landing
-page's other query keys, the raw payload.
+page's other query keys, the raw payload. A UTM value that looks like an email or phone
+number is dropped, and account / order-status / checkout paths keep only their first
+segment.
 
 ### Compliance webhooks now act on that data
 
@@ -158,12 +160,16 @@ page's other query keys, the raw payload.
   `POST /api/shopify/data-requests/<id>/sent`.
 - `shop/redact`: everything about the shop, the three new tables included.
 
-### Level 2: "Do you separate test and production data?" Yes
+### Level 2: "Do you separate test and production data?" Yes, for the store data
 
-Development and preview (`wrangler dev --remote`) run against the D1 database
-`mobius-locus-test`: a schema-only copy with one fictional demo brand and no production
-rows (`preview_database_id` on the DB binding of every worker that binds the production
-database). Production data is only reached by the deployed workers.
+The store data (`p_shopify`, `p_shop_orders`, `p_shop_daily` and the rest) lives in one
+D1 database. Remote development (`wrangler dev --remote`) binds that database to
+`mobius-locus-test` instead: a schema-only copy with one fictional demo brand and no
+production rows (`preview_database_id` on the DB binding of every worker that binds the
+production database). Plain `wrangler dev` uses a local SQLite file. Deployed workers are
+the only thing that reads the production database directly. Not covered by this and to
+be said honestly if asked: a dev worker still calls the deployed workers through service
+bindings, and the calendar database and the media bucket have no test copy.
 
 ## 5. Automated checks → Run
 

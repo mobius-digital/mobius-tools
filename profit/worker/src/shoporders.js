@@ -51,7 +51,9 @@ export async function ensureShopOrders(env) {
   if (env?.DB && READY.has(env.DB)) return;
   for (const s of SHOP_ORDERS_DDL) await env.DB.prepare(s).run().catch(() => {});
   for (const c of ['orders_dirty_day TEXT']) await env.DB.prepare(`ALTER TABLE p_shopify ADD COLUMN ${c}`).run().catch(() => {});
-  if (env?.DB) READY.add(env.DB);
+  /* memo only once all three tables read back, so a CREATE that failed for a passing reason is tried again */
+  const ok = await env.DB.prepare(`SELECT (SELECT 1 FROM p_shop_orders LIMIT 1), (SELECT 1 FROM p_shop_order_refunds LIMIT 1), (SELECT 1 FROM p_shop_data_requests LIMIT 1)`).all().then(() => true, () => false);
+  if (env?.DB && ok) READY.add(env.DB);
 }
 
 export const ORDER_TOPICS = ['orders/create', 'orders/updated', 'orders/cancelled', 'refunds/create'];
@@ -64,20 +66,29 @@ const short = (v, n = 200) => (v == null || v === '' ? null : String(v).slice(0,
 /** The query keys kept from a landing page address. Everything else in the query string is dropped. */
 export const AD_KEYS = ['utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'utm_term', 'tw_adid', 'fbclid', 'gclid', 'ttclid'];
 
+/* A value that could be a person: an email address, a phone number, or a long token. Dropped, never stored. */
+const PERSONAL = /@|%40|\+\d[\d\s().-]{7,}\d|\(\d{3}\)|\d{10,}|[A-Za-z0-9]{32,}/;
+/* A path is stricter about what it drops: product handles carry dates and sizes, so only an email or a long token. */
+const PERSONAL_PATH = /@|%40|[A-Za-z0-9]{32,}/;
+const cleanValue = v => (v && !PERSONAL.test(v) ? short(v) : null);
+/* Paths that carry a customer's own token (account activation, order status, checkout): only the first segment kept. */
+const PRIVATE_PATH = /^\/(account|accounts|checkouts?|orders|\d+\/orders|\d+\/checkouts|tools\/recurring|apps\/[^/]+\/account)(\/|$)/i;
 /** landing_site ("/products/x?utm_source=fb&fbclid=..." or a full URL) -> { landing_path, utm_*, ad ids }. */
 export function parseLanding(landing) {
   const out = Object.fromEntries([['landing_path', null], ...AD_KEYS.map(k => [k, null])]);
   if (!landing) return out;
   let u;
   try { u = new URL(String(landing), 'https://shop.invalid'); } catch { return out; }
-  out.landing_path = short(u.pathname, 300);
-  for (const k of AD_KEYS) { const v = u.searchParams.get(k); if (v) out[k] = short(v); }
+  const path = u.pathname;
+  out.landing_path = PRIVATE_PATH.test(path) ? '/' + path.split('/')[1] : PERSONAL_PATH.test(path) ? null : short(path, 300);
+  /* Ad click ids are opaque and long by design: kept as they are. UTM fields are free text: cleaned. */
+  for (const k of AD_KEYS) { const v = u.searchParams.get(k); if (v) out[k] = k.startsWith('utm_') ? cleanValue(v) : short(v); }
   return out;
 }
 /** The referring site without its query string or fragment (a search query or a token can sit there). */
 export function referrer(ref) {
   if (!ref) return null;
-  try { const u = new URL(String(ref)); return short(u.origin + u.pathname, 300); } catch { return null; }
+  try { const u = new URL(String(ref)); return PERSONAL_PATH.test(u.pathname) ? short(u.origin, 300) : short(u.origin + u.pathname, 300); } catch { return null; }
 }
 
 /** The money refunded by one refund: its successful refund transactions. */
@@ -145,6 +156,10 @@ export async function handleOrderWebhook(env, shop, topic, body) {
   const shopRow = await env.DB.prepare(`SELECT act_id FROM p_shopify WHERE shop = ?1`).bind(shop).first().catch(() => null);
   const row = orderRow(shop, shopRow?.act_id, body);
   if (!row.order_id) return { skipped: 'no order id' };
+  /* What the day's totals depend on, before and after: an edit that moves none of it (a tag, a note, a fulfillment)
+     does not send the day back for a re-read. */
+  const MONEY_SQL = `SELECT total, subtotal, discounts, shipping, taxes, refunded, financial_status, cancelled_at, test, source_name, created_at FROM p_shop_orders WHERE shop = ?1 AND order_id = ?2`;
+  const before = await env.DB.prepare(MONEY_SQL).bind(shop, row.order_id).first();
   const ph = COLS.map((_, i) => `?${i + 1}`).join(', ');
   const set = COLS.filter(c => c !== 'shop' && c !== 'order_id').map(c => c === 'act_id' ? `act_id = COALESCE(excluded.act_id, p_shop_orders.act_id)` : `${c} = excluded.${c}`).join(', ');
   await env.DB.prepare(`INSERT INTO p_shop_orders (${COLS.join(', ')}) VALUES (${ph})
@@ -153,9 +168,11 @@ export async function handleOrderWebhook(env, shop, topic, body) {
     .bind(...COLS.map(c => row[c])).run();
   for (const r of Array.isArray(body.refunds) ? body.refunds : []) await saveRefund(env, shop, row.order_id, r);
   await sumRefunds(env, shop, row.order_id);
+  const after = await env.DB.prepare(MONEY_SQL).bind(shop, row.order_id).first();
   const day = dayOf(row.created_at);
-  await markDirty(env, shop, day);
-  return { order_id: row.order_id, day };
+  const changed = !before || JSON.stringify(before) !== JSON.stringify(after);
+  if (changed) await markDirty(env, shop, day);
+  return { order_id: row.order_id, day, changed };
 }
 
 /** customers/redact: every row held for that customer in that shop, gone. Returns counts. */
@@ -166,6 +183,7 @@ export async function redactCustomer(env, shop, body) {
   const own = cid ? (await env.DB.prepare(`SELECT order_id FROM p_shop_orders WHERE shop = ?1 AND customer_id = ?2`).bind(shop, cid).all().catch(() => ({ results: [] }))).results.map(r => r.order_id) : [];
   const ids = [...new Set([...listed, ...own])];
   let orders = 0, refunds = 0, requests = 0;
+  if (cid) refunds += (await env.DB.prepare(`DELETE FROM p_shop_order_refunds WHERE shop = ?1 AND order_id IN (SELECT order_id FROM p_shop_orders WHERE shop = ?1 AND customer_id = ?2)`).bind(shop, cid).run()).meta?.changes || 0;
   for (let i = 0; i < ids.length; i += 50) {
     const part = ids.slice(i, i + 50), ph = part.map((_, j) => `?${j + 2}`).join(',');
     refunds += (await env.DB.prepare(`DELETE FROM p_shop_order_refunds WHERE shop = ?1 AND order_id IN (${ph})`).bind(shop, ...part).run()).meta?.changes || 0;
@@ -174,6 +192,11 @@ export async function redactCustomer(env, shop, body) {
   if (cid) {
     orders += (await env.DB.prepare(`DELETE FROM p_shop_orders WHERE shop = ?1 AND customer_id = ?2`).bind(shop, cid).run()).meta?.changes || 0;
     requests += (await env.DB.prepare(`DELETE FROM p_shop_data_requests WHERE shop = ?1 AND customer_id = ?2`).bind(shop, cid).run()).meta?.changes || 0;
+  }
+  /* An export saved without a customer id (the request named orders only) goes when it holds a redacted order. */
+  for (const id of ids) {
+    requests += (await env.DB.prepare(`DELETE FROM p_shop_data_requests WHERE shop = ?1 AND customer_id IS NULL AND instr(export_json, ?2) > 0`)
+      .bind(shop, `"order_id":"${id}"`).run()).meta?.changes || 0;
   }
   return { orders, refunds, requests };
 }

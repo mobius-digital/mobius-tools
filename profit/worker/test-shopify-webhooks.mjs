@@ -218,6 +218,37 @@ await ok('shop/redact also clears order rows, refunds and data requests for that
   for (const t of ['p_shop_orders', 'p_shop_order_refunds', 'p_shop_data_requests']) assert.equal(count(t, `shop = '${SHOP}'`), 0, t);
   assert.equal(count('p_shop_orders', `shop = '${OTHER}'`), 1); assert.equal(count('p_shop_data_requests', `shop = '${OTHER}'`), 1);
 });
-console.log(`\n${n}/15 passed`);
-if (n !== 15) process.exit(1);
+await ok('an edit that moves no money (a tag, a fulfillment) stores the newer row but does not send the day back for a re-read', async () => {
+  seed();
+  await hook('orders/create', order());
+  db.exec(`UPDATE p_shopify SET orders_dirty_day = NULL`);
+  await hook('orders/updated', order({ updated_at: '2026-11-29T09:00:00-06:00', tags: 'vip' }));
+  assert.equal(db.prepare(`SELECT orders_dirty_day FROM p_shopify WHERE shop = ?`).get(SHOP).orders_dirty_day, null);
+  await hook('orders/updated', order({ updated_at: '2026-11-29T10:00:00-06:00', total_price: '100.00' }));
+  assert.equal(db.prepare(`SELECT orders_dirty_day FROM p_shopify WHERE shop = ?`).get(SHOP).orders_dirty_day, '2026-11-28', 'a money change does');
+});
+await ok('free text that could be a person is dropped: an email or phone in a UTM field, a private account or order-status path', async () => {
+  seed();
+  await hook('orders/create', order({ id: 7001, landing_site: '/account/activate/123/abcdef?utm_source=klaviyo&utm_term=jane%40example.com&utm_content=%2B1%20555%20555%200100&utm_campaign=bf-2026-11-28' }));
+  const o = ordersRow(7001);
+  assert.equal(o.landing_path, '/account'); assert.equal(o.utm_term, null); assert.equal(o.utm_content, null);
+  assert.equal(o.utm_source, 'klaviyo'); assert.equal(o.utm_campaign, 'bf-2026-11-28', 'a date in a campaign name is not a phone number');
+  await hook('orders/create', order({ id: 7002, landing_site: '/products/carver-02-black-60-56-52-set-2026' }));
+  assert.equal(ordersRow(7002).landing_path, '/products/carver-02-black-60-56-52-set-2026', 'product handles are kept');
+});
+await ok('customers/redact also removes an export saved with no customer id that holds a redacted order; a failed write answers 500', async () => {
+  seed();
+  await hook('orders/create', order({ id: 8001, customer: null }));
+  await hook('customers/data_request', { shop_domain: SHOP, customer: {}, orders_requested: [8001] });
+  assert.equal(count('p_shop_data_requests', 'customer_id IS NULL'), 1);
+  await hook('customers/redact', { shop_domain: SHOP, customer: {}, orders_to_redact: [8001] });
+  assert.equal(count('p_shop_data_requests'), 0); assert.equal(count('p_shop_orders'), 0);
+  // a database that refuses the write: 500, so Shopify retries (the upsert is idempotent)
+  const bad = { ...env, DB: { prepare(sql) { const st = DB.prepare(sql); if (/INSERT INTO p_shop_orders/.test(sql)) return { bind() { return this; }, run: async () => { throw new Error('D1 down'); } }; return st; }, batch: DB.batch } };
+  const raw = JSON.stringify(order({ id: 8002 }));
+  const r = await worker.fetch(new Request(`${ORIGIN}/shopify/webhooks/orders`, { method: 'POST', headers: { 'X-Shopify-Topic': 'orders/create', 'X-Shopify-Shop-Domain': SHOP, 'X-Shopify-Hmac-Sha256': sign(raw) }, body: raw }), bad, { waitUntil() {} });
+  assert.equal(r.status, 500);
+});
+console.log(`\n${n}/18 passed`);
+if (n !== 18) process.exit(1);
 

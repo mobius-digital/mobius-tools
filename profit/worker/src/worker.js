@@ -2206,10 +2206,11 @@ export default {
           await env.DB.prepare(`UPDATE p_shopify SET scopes = ?2 WHERE shop = ?1`).bind(shop, body.current.map(String).join(',')).run().catch(() => {});
         }
       } else if (ORDER_TOPICS.includes(topic)) {
-        // Order and refund webhooks (shoporders.js): one small row per order, no personal fields. Answered at once;
-        // the write runs after the response when the runtime allows it (Shopify wants a 200 within 5 seconds).
-        const work = handleOrderWebhook(env, shop, topic, body).catch(e => console.error('order webhook', shop, topic, e.message));
-        if (ctx?.waitUntil) ctx.waitUntil(work); else await work;
+        // Order and refund webhooks (shoporders.js): one small row per order, no personal fields. A handful of D1
+        // statements, well inside Shopify's 5 seconds; awaited so a failed write answers 500 and Shopify retries it
+        // (the upserts are idempotent).
+        try { await handleOrderWebhook(env, shop, topic, body); }
+        catch (e) { console.error('order webhook', shop, topic, e.message); return new Response('Try again', { status: 500 }); }
       } else if (topic === 'customers/redact') {
         // Every row held for that customer in that shop: their orders (by customer id or orders_to_redact), the
         // orders' refunds, and any saved data-request export. Nothing else in Locus is keyed to a Shopify customer.

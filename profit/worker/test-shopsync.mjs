@@ -435,7 +435,7 @@ await ok('the tick reads a store an order webhook marked first, reaches back to 
   const F = async (url, init) => { seen.push(url); return fakeShop()(url.replace(/https:\/\/[^/]+/, `https://${SHOP}`), init); };
   const out = await shopDailyTick({ DB }, { F, now, limit: 1, tokenFor: async () => 'tok' });
   assert.equal(out.stores[0].shop, SHOP, 'the marked store goes first even though the other was tried longer ago');
-  assert.ok(out.stores[0].order_days >= 11, 'read back to Nov 10');
+  assert.ok(out.stores[0].reread && out.stores[0].reread.from <= '2026-11-10', 'a second pass read back to Nov 10'); assert.ok(out.stores[0].order_days <= 3, 'the normal read stays 3 days');
   assert.equal(db.prepare(`SELECT orders_dirty_day FROM p_shopify WHERE shop = ?`).get(SHOP).orders_dirty_day, null);
 });
 
@@ -443,13 +443,13 @@ await ok('backfill: needs read_all_orders; reads oldest first in chunks with a c
   const { db, DB } = makeDb(); put(db, { scopes: 'read_orders' }); await ensureShopDaily({ DB });
   const none = await backfillShopOrders({ DB }, { shop: SHOP, act_id: ACT, scopes: 'read_orders' }, { token: 'tok', F: fakeShop(), wait, now });
   assert.match(none.skipped, /read_all_orders/);
-  assert.equal(backfillEnd('2026-11-20'), '2026-09-21');
+  assert.equal(backfillEnd('2026-11-20'), '2026-11-19');
   assert.equal(await backfillFloor(async () => ({ shop: { createdAt: '2019-03-01T12:00:00Z' }, orders: { nodes: [] } }), 'UTC'), '2019-03-01', 'no orders: the store creation day');
   const scopes = 'read_orders,read_all_orders';
   db.prepare(`UPDATE p_shopify SET scopes = ? WHERE shop = ?`).run(scopes, SHOP);
   const orders = [
     money('2023-11-25T18:00:00Z'), money('2023-11-26T19:00:00Z'), money('2024-01-02T18:00:00Z', { extra: { sourceName: 'web' } }),
-    money('2025-06-01T18:00:00Z'), money('2026-10-30T18:00:00Z'),            // inside the 60-day window: not the backfill's job
+    money('2025-06-01T18:00:00Z'), money('2026-10-30T18:00:00Z'),            // recent: the backfill reads up to yesterday, so no hole
   ];
   /* Like Shopify, the orders list honours the created_at range in the query (fakeShop alone ignores it). */
   const F = async (url, init) => {
@@ -464,13 +464,13 @@ await ok('backfill: needs read_all_orders; reads oldest first in chunks with a c
   assert.equal(db.prepare(`SELECT backfill_cursor FROM p_shopify WHERE shop = ?`).get(SHOP).backfill_cursor, a.cursor);
   assert.equal(db.prepare(`SELECT backfill_done_at FROM p_shopify WHERE shop = ?`).get(SHOP).backfill_done_at, null);
   let b, guard = 0;
-  do { b = await backfillShopOrders({ DB }, row(), { token: 'tok', F, wait, now, maxPages: 1 }); } while (!b.done && !b.error && ++guard < 10);
-  assert.ok(b.done, 'reaches the window'); assert.equal(b.until, '2026-09-21');
+  do { b = await backfillShopOrders({ DB }, row(), { token: 'tok', F, wait, now, maxPages: 1 }); } while (!b.done && !b.error && ++guard < 40);
+  assert.ok(b.done, 'reaches the window'); assert.equal(b.until, '2026-11-19');
   assert.ok(db.prepare(`SELECT backfill_done_at FROM p_shopify WHERE shop = ?`).get(SHOP).backfill_done_at);
   const d = day => rows(db).find(x => x.day === day);
   assert.equal(d('2023-11-25').orders, 1); assert.equal(d('2023-11-26').total_sales, 108); assert.equal(d('2023-11-25').money_source, 'orders');
   assert.equal(d('2024-01-02').web_orders, 1); assert.equal(d('2025-06-01').orders, 1);
-  assert.equal(d('2026-10-29'), undefined, 'nothing written inside the regular window');
+  assert.equal(d('2026-10-30').orders, 1, 'recent days too, up to yesterday'); assert.equal(d('2026-11-20'), undefined, 'not today');
   assert.equal(d('2024-07-04').orders, 0, 'a day with no orders is a real zero');
 });
 
@@ -487,11 +487,35 @@ await ok('backfill keeps ShopifyQL money on a day that has it and only writes th
 
 await ok('the hourly tick carries the backfill on behind the regular read, only for stores holding read_all_orders', async () => {
   const { db, DB } = makeDb(); put(db, { scopes: 'read_orders,read_all_orders' }); put(db, { shop: 'b.myshopify.com', act_id: 'brand_b' });
+  put(db, { shop: 'c.myshopify.com', act_id: 'brand_c', scopes: 'read_orders,read_all_orders' });
   const F = async (url, init) => fakeShop({ orders: [money('2024-05-05T18:00:00Z')] })(url.replace(/https:\/\/[^/]+/, `https://${SHOP}`), init);
   const out = await shopDailyTick({ DB }, { F, now, tokenFor: async () => 'tok' });
-  assert.equal(out.stores.find(s => s.shop === SHOP).backfill, 'done');
+  const chunks = out.stores.filter(s => s.backfill);
+  assert.equal(chunks.length, 1, 'one history chunk per tick, however many stores hold read_all_orders');
+  assert.equal(chunks[0].backfill, '2025-06-09', 'a chunk covers at most 400 days, then leaves a cursor');
   assert.equal(out.stores.find(s => s.shop === 'b.myshopify.com').backfill, undefined);
-  assert.equal(rows(db).find(x => x.day === '2024-05-05').orders, 1);
+  assert.equal(rows(db).find(x => x.day === '2024-05-05' && x.act_id === (chunks[0].shop === SHOP ? ACT : 'brand_c')).orders, 1);
+  /* A chunk that failed waits for a person: the tick leaves it alone. */
+  db.prepare(`UPDATE p_shopify SET backfill_error = 'too busy', orders_try_at = NULL, orders_sync_at = NULL WHERE shop IN (?, 'c.myshopify.com')`).run(SHOP);
+  db.prepare(`UPDATE p_shopify SET orders_try_at = '2026-11-20 18:00:00' WHERE shop = 'b.myshopify.com'`).run();
+  const again = await shopDailyTick({ DB }, { F, now, tokenFor: async () => 'tok' });
+  assert.equal(again.stores.filter(s => s.backfill).length, 0);
+});
+
+await ok('an order-webhook re-read cut short by the page cap puts the mark back where it stopped; a finished backfill is not re-run', async () => {
+  const { db, DB } = makeDb(); put(db); await ensureShopDaily({ DB });
+  db.prepare(`UPDATE p_shopify SET orders_dirty_day = '2026-10-01' WHERE shop = ?`).run(SHOP);
+  const many = Array.from({ length: 60 }, (_, i) => money(`2026-10-${String(1 + Math.floor(i / 3)).padStart(2, '0')}T18:00:00Z`));
+  const F = async (url, init) => fakeShop({ orders: many, per: 3 })(url, init);
+  const out = await shopDailyTick({ DB }, { F, now, canAfford: n => n <= 12, tokenFor: async () => 'tok' });
+  assert.ok(out.stores[0].reread.resume_from, 'cut short');
+  assert.equal(db.prepare(`SELECT orders_dirty_day FROM p_shopify WHERE shop = ?`).get(SHOP).orders_dirty_day, out.stores[0].reread.resume_from);
+  /* a mark older than the orders list can reach is dropped, not kept forever */
+  db.prepare(`UPDATE p_shopify SET orders_dirty_day = '2026-01-01', orders_try_at = NULL, orders_sync_at = NULL WHERE shop = ?`).run(SHOP);
+  await shopDailyTick({ DB }, { F, now, tokenFor: async () => 'tok' });
+  assert.equal(db.prepare(`SELECT orders_dirty_day FROM p_shopify WHERE shop = ?`).get(SHOP).orders_dirty_day, null);
+  const done = await backfillShopOrders({ DB }, { shop: SHOP, act_id: ACT, scopes: 'read_orders,read_all_orders', backfill_done_at: '2026-11-20 00:00:00' }, { token: 'tok', F, wait, now });
+  assert.equal(done.already, true);
 });
 
 console.log(`\n${n} passed`);

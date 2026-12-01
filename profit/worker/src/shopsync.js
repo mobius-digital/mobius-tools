@@ -496,7 +496,7 @@ export async function shopDailyTick(env, { tokenFor, F = fetch, canAfford = () =
   const cutoff = stampOf(now() - minMinutes * 60000), hold = stampOf(now() - DENIED_HOLD_HOURS * 3600000);
   const { results } = await env.DB.prepare(
     `SELECT shop, act_id, scopes, orders_denied_at, orders_error, orders_wide_at, orders_dirty_day,
-            backfill_cursor, backfill_done_at FROM p_shopify
+            backfill_cursor, backfill_done_at, backfill_error FROM p_shopify
      WHERE act_id IS NOT NULL AND uninstalled_at IS NULL AND access_token <> ''
        AND COALESCE(orders_try_at, orders_sync_at, '') < ?1
        AND NOT (COALESCE(orders_error, '') LIKE 'Needs read_%' AND COALESCE(orders_denied_at, '') >= ?3
@@ -504,6 +504,7 @@ export async function shopDailyTick(env, { tokenFor, F = fetch, canAfford = () =
      ORDER BY (orders_dirty_day IS NULL) ASC, COALESCE(orders_try_at, orders_sync_at, '') ASC LIMIT ?2`,
   ).bind(cutoff, limit, hold).all().catch(() => ({ results: [] }));
   const out = [];
+  let backfilled = false;   // one history chunk per tick at most (review: the tick's budget does not see D1 calls)
   for (const row of results) {
     /* Money from orders: the brand says so, or ShopifyQL was refused (held or not: past the hold the run asks again,
        and a refusal still lands on the orders list). */
@@ -517,23 +518,42 @@ export async function shopDailyTick(env, { tokenFor, F = fetch, canAfford = () =
     try {
       const token = await tokenFor(row.shop);
       if (!token) { await noteSyncError(env, row.shop, 'not connected: the store has to open the app once'); out.push({ shop: row.shop, error: 'not connected' }); continue; }
-      /* An order webhook marked an older day (a refund or an edit on an older order): reach back to it, up to 60 days. */
-      const days = Math.min(ORDERS_WINDOW_DAYS, Math.max(wide ? 14 : 3, daysBack(row.orders_dirty_day, now()) + 2));
-      const r = await syncShopDaily(env, row, { token, F, days, maxPages, now });
-      if (row.orders_dirty_day && !r.resume_from) {
-        await env.DB.prepare(`UPDATE p_shopify SET orders_dirty_day = NULL WHERE shop = ?1 AND orders_dirty_day >= ?2`)
-          .bind(row.shop, r.orders_from).run().catch(() => {});
-      }
+      /* The normal read first, always the same size, so recent days never wait on an older re-read. */
+      const r = await syncShopDaily(env, row, { token, F, days: wide ? 14 : 3, maxPages, now });
       /* Stamp the wide read only when it covered all 14 days; a read the page cap cut short goes again next hour. */
       if (wide && r.money_source === 'orders' && !r.resume_from) {
         await env.DB.prepare(`UPDATE p_shopify SET orders_wide_at = ?2 WHERE shop = ?1`).bind(row.shop, stampOf(now())).run().catch(() => {});
       }
       out.push({ shop: r.shop, money_source: r.money_source, money_days: r.money_days, order_days: r.order_days,
         ...(r.resume_from ? { resume_from: r.resume_from } : {}), ...(r.access ? { access: r.access } : {}) });
-      /* The read_all_orders history backfill goes on a chunk at a time behind the hourly read, while the budget lasts. */
-      if (holdsAllOrders(row.scopes) && !row.backfill_done_at) {
-        const bp = [16, 8].find(p => canAfford(p * 3 + 4));   // a chunk may read up to 3x its pages (one very busy day)
+      /* An order webhook changed money on an older day (a refund, a cancel, an edit): re-read from that day in a pass of
+         its own. The mark is taken (cleared only if it still holds the value read, so a webhook landing meanwhile keeps
+         its own mark) and, when the page cap cuts the pass short, put back at the day it stopped so the next hour moves
+         on from there. Days past what the orders list can reach (60 days, 400 with read_all_orders) are dropped. */
+      const dirty = row.orders_dirty_day;
+      if (dirty) {
+        await env.DB.prepare(`UPDATE p_shopify SET orders_dirty_day = NULL WHERE shop = ?1 AND orders_dirty_day = ?2`).bind(row.shop, dirty).run().catch(() => {});
+        const reach = holdsAllOrders(row.scopes) ? 400 : ORDERS_WINDOW_DAYS;
+        const back = daysBack(dirty, now()) + 2;
+        const dp = [20, 8].find(p => canAfford(p + 4));
+        if (back > (wide ? 14 : 3) && back <= reach + 2 && dp) {
+          const d = await syncShopDaily(env, row, { token, F, days: Math.min(reach, back), maxPages: dp, now }).catch(e => ({ error: e.message }));
+          if (d.resume_from || d.error) {
+            const again = d.resume_from || dirty;
+            await env.DB.prepare(`UPDATE p_shopify SET orders_dirty_day = ?2 WHERE shop = ?1 AND (orders_dirty_day IS NULL OR orders_dirty_day > ?2)`).bind(row.shop, again).run().catch(() => {});
+          }
+          out[out.length - 1].reread = d.error ? { error: d.error } : { from: d.orders_from, ...(d.resume_from ? { resume_from: d.resume_from } : {}) };
+        } else if (back > (wide ? 14 : 3) && back <= reach + 2) {
+          await env.DB.prepare(`UPDATE p_shopify SET orders_dirty_day = ?2 WHERE shop = ?1 AND (orders_dirty_day IS NULL OR orders_dirty_day > ?2)`).bind(row.shop, dirty).run().catch(() => {});
+        }
+      }
+      /* The read_all_orders history backfill: one chunk per tick, behind the regular read, while the budget lasts.
+         A store whose last chunk failed waits for someone to run it by hand (POST /api/shopify/backfill). */
+      if (!backfilled && holdsAllOrders(row.scopes) && !row.backfill_done_at && !row.backfill_error) {
+        /* a chunk may read up to 3x its pages (one very busy day), plus up to BACKFILL_MAX_DAYS / 100 D1 batches */
+        const bp = [16, 8].find(p => canAfford(p * 3 + 4 + Math.ceil(BACKFILL_MAX_DAYS / 100)));
         if (bp) {
+          backfilled = true;
           const b = await backfillShopOrders(env, row, { token, F, maxPages: bp, now }).catch(e => ({ error: e.message }));
           out[out.length - 1].backfill = b.done ? 'done' : b.error || b.cursor || b.skipped || null;
         }
@@ -573,8 +593,11 @@ export async function backfillFloor(gql, tz) {
   const first = d?.orders?.nodes?.[0]?.createdAt || d?.shop?.createdAt;
   return first ? dayIn(first, tz) : null;
 }
-/** The last day the backfill reads: the day before the regular sync's 60-day window. */
-export const backfillEnd = today => addDay(today, -ORDERS_WINDOW_DAYS);
+/** The last day the backfill reads: yesterday, so a newly connected store has no hole between its history and the hourly
+    3-day read (review). Recent days it writes are the same figures the regular sync writes. */
+export const backfillEnd = today => addDay(today, -1);
+/** At most this many days per chunk, so one chunk's D1 batches stay bounded on a store with sparse orders. */
+export const BACKFILL_MAX_DAYS = 400;
 
 const MONEY_COLS = ['gross_sales', 'discounts', 'returns', 'net_sales', 'shipping', 'taxes', 'total_sales', 'sales', 'refunds', 'orders_all'];
 
@@ -593,15 +616,18 @@ export async function backfillShopOrders(env, row, opts = {}) {
   const tz = info?.shop?.ianaTimezone || 'UTC', currency = info?.shop?.currencyCode || null;
   const today = dayIn(new Date(now()).toISOString(), tz);
   const end = backfillEnd(today);
+  /* A finished store stays finished unless restart is asked (review: a bare re-run used to read the whole history again). */
+  if (row.backfill_done_at && !opts.restart) return { shop: row.shop, done: true, already: true };
   const cursor = !opts.restart && /^\d{4}-\d{2}-\d{2}$/.test(String(row.backfill_cursor || '')) ? row.backfill_cursor : null;
   /* No cursor yet: start at the store's first order. A store with no orders at all is done at once. */
   const start = cursor || (await backfillFloor(gql, tz)) || addDay(end, 1);
   const save = (cursor, done, err) => env.DB.prepare(`UPDATE p_shopify SET backfill_cursor = ?2, backfill_done_at = ?3, backfill_error = ?4 WHERE shop = ?1`)
     .bind(row.shop, cursor, done, err).run().catch(() => {});
   if (start > end) { await save(null, stamp, null); return { shop: row.shop, from: start, until: end, days: 0, pages: 0, done: true }; }
+  const last = addDay(start, BACKFILL_MAX_DAYS - 1) < end ? addDay(start, BACKFILL_MAX_DAYS - 1) : end;   // this chunk's last day
 
   /* created_at in UTC, a day wide on both sides (the store's offset is not known to the filter); dayIn drops the rest. */
-  const filter = `created_at:>='${addDay(start, -1)}T00:00:00Z' AND created_at:<'${addDay(end, 2)}T00:00:00Z'`;
+  const filter = `created_at:>='${addDay(start, -1)}T00:00:00Z' AND created_at:<'${addDay(last, 2)}T00:00:00Z'`;
   const read = async journey => {
     const byDay = {}, cash = {}, webDay = {}, webCash = {};
     let after = null, pages = 0, more = false, lastDay = null;
@@ -610,7 +636,7 @@ export async function backfillShopOrders(env, row, opts = {}) {
       const page = (await gql(query, { q: filter, after }))?.orders;
       for (const o of page?.nodes || []) {
         const day = dayIn(o.createdAt, tz);
-        if (day < start || day > end) continue;
+        if (day < start || day > last) continue;
         lastDay = day;
         countOrder(byDay, o, tz); addMoney(cash, o, tz);
         if (isWebOrder(o)) { addMoney(webCash, o, tz); countOrder(webDay, o, tz); }
@@ -635,7 +661,7 @@ export async function backfillShopOrders(env, row, opts = {}) {
     await save(start, null, msg);
     return { shop: row.shop, from: start, until: end, days: 0, pages, cursor: start, error: msg };
   }
-  const stop = more ? lastDay : addDay(end, 1);
+  const stop = more ? lastDay : addDay(last, 1);
   const days = [];
   for (let d = start; d < stop; d = nextDay(d)) days.push(d);
   const zero = { orders: 0, zero_orders: 0, new_orders: 0, returning_orders: 0, paid_sales: 0 };
@@ -661,7 +687,8 @@ export async function backfillShopOrders(env, row, opts = {}) {
       ).bind(row.act_id, day, row.shop, ...cols.map(k => v[k] ?? null), currency, stamp);
     }));
   }
-  await save(more ? lastDay : null, more ? null : stamp, null);
-  return { shop: row.shop, from: start, until: more ? addDay(lastDay, -1) : end, days: days.length, pages,
-    ...(more ? { cursor: lastDay } : { done: true }), ...(journey ? {} : { new_vs_returning: 'not read' }) };
+  const next = more ? lastDay : last < end ? addDay(last, 1) : null;
+  await save(next, next ? null : stamp, null);
+  return { shop: row.shop, from: start, until: addDay(stop, -1), days: days.length, pages,
+    ...(next ? { cursor: next } : { done: true }), ...(journey ? {} : { new_vs_returning: 'not read' }) };
 }
