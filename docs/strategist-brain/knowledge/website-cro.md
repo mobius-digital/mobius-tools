@@ -171,7 +171,7 @@ Cart abandonment is around 70% across studies (Baymard). Top stated reason is ex
 - Rule: **the first screen of the page must repeat the ad's promise in the ad's words** and show the product the ad showed. If the ad says "the belt that holds your ball marker on the green", the page headline cannot be a generic brand line.
 - One angle (doctrine: angle = the argument) gets one page variant at most. Concepts (how it is shown) share the angle's page.
 - Offer in the ad must be live and visible on the page. An ad with "free hat with any club" landing on a PDP that never mentions the hat loses the click's intent.
-- Track it: every ad carries `utm_content={{ad.name}}` so GA4 Landing page x session manual ad content shows which angle's page holds people.
+- Track it: every new ad carries the Locus tag standard (account-health adtags.js): `utm_content={{ad.id}}` and `lc_adid={{ad.id}}`, so GA4 Landing page x session manual ad content ties each page to one ad; look the id up in Locus to see its angle. Older ads still carry `utm_content={{ad.name}}`.
 
 ---
 

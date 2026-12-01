@@ -33,6 +33,7 @@ import { serveFile } from './prodwork.js';
 import { recordWrite, registerUndo, doneNote } from './extwrite.js';
 import { frameFileDownload } from './frame.js';
 import { lockFor } from './drops.js';
+import { urlTagsAction, metaTags } from './adtags.js';
 
 const GRAPH = 'https://graph.facebook.com/v23.0';
 const BUSINESS_ID = '695359915477596';
@@ -464,7 +465,7 @@ Why: ${clip(input.reason, 300)}`,
 const CTAS = ['SHOP_NOW', 'LEARN_MORE', 'ORDER_NOW', 'BUY_NOW', 'GET_OFFER', 'SIGN_UP', 'SUBSCRIBE', 'DOWNLOAD', 'CONTACT_US', 'SEE_MORE', 'NO_BUTTON'];
 /* Triple Whale + UTM tags on every new ad (2026-10-27; the 2026-10-20 tag pass): without tw_adid Triple Whale cannot
    credit the ad, and a partnership ad cannot be edited afterwards, so the tags go on at launch. */
-export const TW_URL_TAGS = 'utm_source=facebook&utm_medium=paid&utm_campaign={{campaign.name}}&utm_term={{adset.name}}&utm_content={{ad.name}}&tw_source={{site_source_name}}&tw_adid={{ad.id}}';
+export const TW_URL_TAGS = metaTags(); // 2026-12-01: the Locus tag standard (adtags.js), Triple Whale tags kept
 const ENHANCEMENTS = ['text_optimizations', 'enhance_cta', 'video_auto_crop', 'adapt_to_placement', 'add_text_overlay', 'creative_stickers', 'inline_comment'];
 /** The Facebook page (and Instagram account) an ad set's ads already run as; else the account's promotable page. */
 async function pageFor(env, d, act, adsetId) {
@@ -1239,7 +1240,7 @@ registerUndo('drive', async (env, d, row, u) => {
 /* ---------------- assembly ---------------- */
 export function metaActions(d) {
   return [statusAction(d, 'meta_pause', 'PAUSED'), statusAction(d, 'meta_resume', 'ACTIVE'), budgetAction(d), minSpendAction(d), renameAction(d), duplicateAction(d), copyAdAction(d), createAdAction(d), undoAction(d),
-    bidAction(d), targetingAction(d), scheduleAction(d), createCampaignAction(d), createAdsetAction(d), adCopyAction(d)];
+    bidAction(d), targetingAction(d), scheduleAction(d), createCampaignAction(d), createAdsetAction(d), adCopyAction(d), urlTagsAction(d)];
 }
 /** Everything here for strategist.js: `tools` (reads) and `actions` (Apply cards). */
 export function writeTools(d) { return [...metaTools(d), ...driveTools(d)]; }
@@ -1251,7 +1252,7 @@ export function writeActions(d) { return [...metaActions(d), ...asanaActions(d),
    are one code path. Two calls: dry (the confirm modal shows the summary and detail), then the write itself, which
    proposes again from a fresh read and refuses when the before-state is not what the modal showed (`expect`). The
    person typed the exact budget, so a step over 50% is allowed (big) and the modal says so. */
-const KIND = { pause: 'meta_pause', resume: 'meta_resume', budget: 'meta_budget', min_spend: 'meta_min_spend', rename: 'meta_rename', duplicate: 'meta_duplicate_adset', create_adset: 'meta_create_adset', schedule: 'meta_schedule', ad_copy: 'meta_ad_copy', copy_ad: 'meta_copy_ad' };
+const KIND = { pause: 'meta_pause', resume: 'meta_resume', budget: 'meta_budget', min_spend: 'meta_min_spend', rename: 'meta_rename', duplicate: 'meta_duplicate_adset', create_adset: 'meta_create_adset', schedule: 'meta_schedule', ad_copy: 'meta_ad_copy', copy_ad: 'meta_copy_ad', url_tags: 'meta_url_tags' };
 export const LOCUS_KINDS = Object.keys(KIND);
 function locusInput(b) {
   const lv = ['campaign', 'adset', 'ad'].includes(b.level) ? b.level : undefined;
@@ -1266,6 +1267,7 @@ function locusInput(b) {
   if (b.kind === 'schedule') return { ...base, ...(b.start ? { start: String(b.start) } : {}), ...(b.end ? { end: String(b.end) } : {}) };
   /* 2026-11-02: new words or a new landing page on one ad (a copy of its creative; Meta reviews it again). */
   if (b.kind === 'ad_copy') return { ...base, ...Object.fromEntries(['primary_text', 'headline', 'description', 'link', 'cta'].filter(k => b[k] != null && b[k] !== '').map(k => [k, String(b[k])])) };
+  if (b.kind === 'url_tags') return { ...base, level: 'ad' };
   if (b.kind === 'copy_ad') return { ...base, adset: String(b.adset || ''), ...(b.paused ? { paused: true } : {}) };
   if (b.kind === 'duplicate') return { ...base, new_name: b.name, ...(b.daily_budget != null && b.daily_budget !== '' ? { daily_budget: +b.daily_budget } : {}) };
   return base;
@@ -1358,5 +1360,5 @@ export async function metaLive(env, d, brandId, opt = {}) {
   return out;
 }
 /* Read helpers for launch.js (Launch to Meta, 2026-10-10): the same Graph reads and the brand's Meta accounts. */
-export { gget, gall, metaActs, brandOf };
+export { gget, gall, metaActs, brandOf, prep, record, validate };
 export const _test = { findObject, driveIdOf, targetingSummary, WRITE_SQL, resetTable: () => { tabled = false; } };

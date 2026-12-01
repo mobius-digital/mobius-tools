@@ -2,7 +2,7 @@
 
 Made by `node engine/worker/tools/gen-lists.mjs`. Do not edit by hand.
 
-130 routes: 65 answered by the engine (ported), 65 forwarded to the old engine.
+132 routes: 65 answered by the engine (ported), 67 forwarded to the old engine.
 
 ## platform
 
@@ -85,6 +85,8 @@ Made by `node engine/worker/tools/gen-lists.mjs`. Do not edit by hand.
 | GET | `/ah/api/activities` | team, client | need | ported | The change log: every change on the ad accounts, newest first, for one brand or every brand of the caller. |
 | GET | `/ah/api/ad-creatives` | team, client | need | forwarded | The picture, video and landing page of the named ads. |
 | GET | `/ah/api/ad-updates` | team, client | need | ported | The ad changes of one brand that carry a reason written for the client, with before and after, newest first. |
+| GET | `/ah/api/adtags/check` | team | opt | forwarded | Every live ad of one brand by tag state (standard, legacy, partial, untagged), the Google suffix and TikTok. Team only. |
+| GET | `/ah/api/adtags/standard` | team | none | forwarded | The tracking tags every new ad carries on Meta, Google and TikTok. Team only. |
 | GET | `/ah/api/buyer-list` | team, client | need | forwarded | The ad calls of today from the ad rules, with the ads behind each. |
 | GET | `/ah/api/google/ads-ads` | team, client | need | forwarded | Google Ads ads and asset groups, top by spend. |
 | GET | `/ah/api/google/ads-changes` | team, client | need | forwarded | The change history Google keeps for one brand, last 30 days. |

@@ -5,7 +5,7 @@
    Brand menu (the SAME for owner, team and client; a client keeps the attribution picker):
      (Sale day)   pins on top only on the brand's sale peak days (a sale of 10 days or fewer that is on today)
      Home | Ads (Meta, Google, TikTok, Amazon) | Creative | Store | Customers | Plan | Reports | Changes
-   Agency extras (team and owner only): All brands, Meetings, Team, Money, Clients, Approvals, Notes. They open the agency view.
+   Agency extras (team and owner only): All brands, Meetings, Team, Money, Clients, Approvals, Notes, Tracking. They open the agency view.
    Approvals and notices also live in the bell and My day (top bar), never as a brand menu line.
    The word on screen is "Suggestions", never the engine's word.
 
@@ -49,6 +49,7 @@ const AGENCY = [
   L('clients', 'Clients', 'board', 'team', 'Every client, their logins, asks and what is waiting to send.', [t('index', 'Clients')], { view: 'agency' }),
   L('approvals', 'Approvals', 'check', 'team', 'Everything waiting for a yes across brands, one row each.', [t('index', 'Approvals')], { view: 'agency' }),
   L('notes', 'Notes', 'edit', 'team', 'Every note sent from the app by the team and clients, by page, with its status. The 9pm fix run takes the new ones.', [t('index', 'Notes')], { view: 'agency' }),
+  L('tracking', 'Tracking', 'target', 'team', 'Our own tracking: is every live ad tagged so a sale can be tied to it, per brand, on Meta, Google and TikTok.', [t('index', 'Tags')], { view: 'agency' }),
 ];
 /* the preview's own pages, the owner only */
 const PREVIEW = { group: 'Preview', lines: [
