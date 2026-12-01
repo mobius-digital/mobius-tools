@@ -58,7 +58,7 @@ export function rowView(call, src = {}) {
   /* the set's scorecard: the tree's set row (the page's own numbers); the list's sum only when the tree has no set */
   const sumList = k => (list.length ? list.reduce((t, a) => t + (n(a[k]) || 0), 0) : null);
   const set = setNode ? { name: setNode.name, spend: n(setNode.spend), revenue: n(setNode.revenue), sales: n(setNode.purchases), roas: n(setNode.roas) ?? div(setNode.revenue, setNode.spend), cpa: n(setNode.cpa) ?? div(setNode.spend, setNode.purchases), ads: kids.length || (raw.ads && raw.ads.n) || null }
-    : list.length ? { name: raw.adset || raw.set || null, spend: sumList('spend'), revenue: sumList('revenue'), sales: sumList('sales'), roas: div(sumList('revenue'), sumList('spend')), cpa: div(sumList('spend'), sumList('sales')), ads: (raw.ads && raw.ads.n) || list.length, partial: true }
+    : list.length ? { name: raw.adset || raw.set || null, spend: sumList('spend'), revenue: sumList('revenue'), sales: sumList('sales'), roas: div(sumList('revenue'), sumList('spend')), cpa: div(sumList('spend'), sumList('sales')), ads: (raw.ads && raw.ads.n) || list.length, listed: list.length, days: (raw.ads && raw.ads.days) || 7, partial: true }
     : null;
   if (set) {
     const own = call.level === 'ad' ? n((treeAd && treeAd.spend) ?? (listAd && listAd.spend) ?? raw.spend) : null;
@@ -111,8 +111,10 @@ const nameOf = v => { const s = String(v || ''); return s.includes('@') ? s.spli
 /** The picture: a tap opens the ad (onOpen); no media is a plain box, never a made up image. */
 export function rowPicture(v, onOpen) {
   const ad = v.ad;
-  const inner = ad && ad.thumb ? h('img', { src: ad.thumb, alt: 'The ad: ' + (ad.name || ''), loading: 'lazy', width: 64, height: 80 })
-    : h('span', { class: 'sg-ph' }, ic(ad && ad.mediaType === 'video' ? 'video' : 'image'));
+  const box = () => h('span', { class: 'sg-ph' }, ic(ad && ad.mediaType === 'video' ? 'video' : 'image'));
+  const inner = ad && ad.thumb ? h('img', { src: ad.thumb, alt: 'The ad: ' + (ad.name || ''), loading: 'lazy', width: 64, height: 80 }) : box();
+  /* a picture that does not load (an expired link) becomes the plain box, never a broken image */
+  if (ad && ad.thumb) inner.addEventListener('error', () => { const p = inner.parentNode; inner.replaceWith(box()); if (p) { p.classList.add('none'); const pl = p.querySelector('.sg-play'); if (pl) pl.remove(); } }, { once: true });
   if (!ad || !onOpen) return h('span', { class: 'sg-pic' + (ad && ad.thumb ? '' : ' none') }, inner, ad && ad.mediaType === 'video' && ad.thumb ? h('span', { class: 'sg-play', 'aria-hidden': 'true' }, ic('play')) : null);
   const b = h('button', { type: 'button', class: 'sg-pic' + (ad.thumb ? '' : ' none'), 'aria-label': 'Open the ad ' + (ad.name || '') }, inner,
     ad.mediaType === 'video' && ad.thumb ? h('span', { class: 'sg-play', 'aria-hidden': 'true' }, ic('play')) : null);
@@ -129,13 +131,15 @@ export function setCardEl(v, call, cur, range) {
   const val = roasRow ? s.roas : s.cpa;
   const good = g && val != null ? (roasRow ? val >= g.value : val <= g.value) : null;
   const level = call.level === 'adset' ? 'This ad set' : 'Its ad set';
-  return h('div', { class: 'sg-set' },
-    h('span', { class: 'sg-set-h' }, level, s.name && call.level !== 'adset' ? h('b', null, s.name) : null, range ? h('small', null, range) : null),
+  /* the set is not in the page's read: the buyer list's top ads only, over its own 7 days, said as such, never the set's total */
+  const when = s.partial ? `top ${s.listed} of ${s.ads} ads, last ${s.days || 7} days` : range;
+  return h('div', { class: 'sg-set' + (s.partial ? ' partial' : '') },
+    h('span', { class: 'sg-set-h' }, level, s.name && call.level !== 'adset' ? h('b', null, s.name) : null, when ? h('small', null, when) : null),
     h('span', null, 'Spend ', h('b', null, money(s.spend, cur))),
     h('span', { class: good == null ? '' : good ? 'good' : 'bad' }, roasRow ? 'ROAS ' : 'Cost per sale ', h('b', null, roasRow ? ratio(val) : money(val, cur))),
     h('span', null, 'Sales ', h('b', null, s.sales == null ? 'No data' : numText(s.sales, 'count'))),
-    s.ads ? h('span', null, h('b', null, String(s.ads)), s.ads === 1 ? ' ad' : ' ads') : null,
-    s.share != null ? h('span', null, 'This ad ', h('b', null, pct(s.share)), ' of its spend') : null);
+    s.ads && !s.partial ? h('span', null, h('b', null, String(s.ads)), s.ads === 1 ? ' ad' : ' ads') : null,
+    s.share != null && !s.partial ? h('span', null, 'This ad ', h('b', null, pct(s.share)), ' of its spend') : null);
 }
 
 /** CTR, CPM, frequency, role: one line. */
@@ -164,7 +168,15 @@ const pump = () => { while (RUNNING < 3 && QUEUE.length) { const job = QUEUE.shi
 const queued = fn => new Promise((res, rej) => { QUEUE.push(() => fn().then(res, rej)); pump(); });
 
 /** Cost per sale by day, 14 days, against the goal cost: a box that fills when its read answers. */
-export function cpaSparkEl(v, brand, goalCost, cur, model) {
+/** The cost per sale the row's one goal stands for: a cost goal as it is; a ROAS goal at the days' own order value
+    (AOV / goal ROAS), so the line is judged the way the row was. */
+export function sparkGoal(goal, days = []) {
+  if (!goal || !(goal.value > 0)) return null;
+  if (goal.measure === 'cpa' || goal.measure === 'ncpa' || goal.measure === 'cpl') return goal.value;
+  const rev = (days || []).reduce((t, d) => t + (+d.revenue || 0), 0), n = (days || []).reduce((t, d) => t + (+d.purchases || 0), 0);
+  return n > 0 && rev > 0 ? rev / n / goal.value : null;
+}
+export function cpaSparkEl(v, brand, goal, cur, model) {
   const box = h('div', { class: 'sg-spark' }, h('span', { class: 'sg-spark-l' }, 'Cost per sale by day, ' + DAYS + ' days'), h('span', { class: 'sg-spark-c muted' }, 'Reading'));
   if (!v.ids.length || !brand || brand === 'all') { box.lastChild.textContent = 'No ads to read'; return box; }
   const win = windowFor(brand, { preset: DAYS + 'd' });
@@ -174,20 +186,21 @@ export function cpaSparkEl(v, brand, goalCost, cur, model) {
     const vals = rows.map(r => r.cpa);
     if (vals.filter(x => x != null).length < 2) { swap(box.lastChild, 'Too few days with a sale to draw'); return; }
     const last = rows.filter(r => r.cpa != null).slice(-1)[0];
+    const goalCost = sparkGoal(goal, days);
     const over = goalCost > 0 && last ? last.cpa > goalCost : null;
     const label = `Cost per sale by day, ${win.dates}${goalCost > 0 ? ', goal ' + money(goalCost, cur) : ''}; last ${money(last.cpa, cur)}`;
     box.lastChild.replaceWith(h('span', { class: 'sg-spark-c' }, sparkline(vals, { goal: goalCost > 0 ? goalCost : undefined, tone: 'brand', width: 132, height: 30, label }),
       h('b', { class: over == null ? '' : over ? 'bad' : 'good' }, money(last.cpa, cur)),
-      goalCost > 0 ? h('small', { class: 'muted' }, 'goal ' + money(goalCost, cur)) : null,
+      goalCost > 0 ? h('small', { class: 'muted' }, 'goal ' + money(goalCost, cur) + (goal && goal.measure === 'roas' ? ' (' + numText(goal.value, 'ratio') + ' ROAS)' : '')) : null,
       v.idsPartial ? h('small', { class: 'muted' }, 'top ' + v.ids.length + ' of ' + v.idsPartial + ' ads') : null));
   }, () => swap(box.lastChild, 'Days did not load'));
   return box;
 }
 
 export const SGROW_CSS = `
-.sg-r.wpic{grid-template-columns:64px minmax(0,1fr);column-gap:12px}
-.sg-r.wpic>.sg-pic{grid-row:1 / span 20;align-self:start}
-.sg-r.wpic>:not(.sg-pic){grid-column:2}
+.sg-r.wpic{display:flex;align-items:flex-start;gap:12px}
+.sg-r.wpic>.sg-pic{flex:none}
+.sg-main{display:grid;gap:6px;min-width:0;flex:1}
 .sg-pic{position:relative;display:block;width:64px;height:80px;border-radius:10px;overflow:hidden;background:var(--surface-2,transparent);box-shadow:inset 0 0 0 1px var(--line);padding:0;border:0;cursor:pointer}
 span.sg-pic{cursor:default}
 .sg-pic img{width:100%;height:100%;object-fit:cover;display:block}
@@ -212,5 +225,5 @@ span.sg-pic{cursor:default}
 .sg-last{margin:0;display:flex;align-items:flex-start;gap:6px;font-size:12.5px;color:var(--muted)}
 .sg-last svg{width:13px;height:13px;flex:none;margin-top:2px}
 .sg-last b{color:var(--ink);font-weight:500}
-@media (max-width:767px){.sg-r.wpic{grid-template-columns:52px minmax(0,1fr)}.sg-pic{width:52px;height:65px}}
+@media (max-width:767px){.sg-pic{width:52px;height:65px}}
 `;

@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { ok, done, useFixtures, NL } from './_fixtures.mjs';
-import { treeIndex, rowView, lastChangeOf, cpaDays } from '../pages/ads/sgrow.js';
+import { treeIndex, rowView, lastChangeOf, cpaDays, sparkGoal } from '../pages/ads/sgrow.js';
 import { sampleAnswer } from '../data.js';
 import { setSession } from '../session.js';
 
@@ -80,6 +80,39 @@ await ok('sample world: Wedges | Broad has 50 ads with creator names over 90 cha
   const bl = JSON.parse(readFileSync(new URL('../pages/_sample/buyer-list.json', import.meta.url), 'utf8'));
   const row = bl.rows.find(r => r.key === 'bl_nl_7');
   assert.equal(row.ads.n, 50); assert.equal(row.ads.ads.length, 8);
+});
+
+await ok('re-check: the line is judged on the row\'s one goal; a ROAS goal at the days\' own order value', () => {
+  const days = [{ revenue: 300, purchases: 3 }, { revenue: 500, purchases: 5 }];
+  assert.equal(sparkGoal({ measure: 'roas', value: 2.5 }, days), 40, 'AOV $100 at 2.5x is $40 a sale');
+  assert.equal(sparkGoal({ measure: 'cpa', value: 35 }, days), 35);
+  assert.equal(sparkGoal(null, days), null); assert.equal(sparkGoal({ measure: 'roas', value: 2.5 }, []), null);
+});
+
+await ok('re-check: a set read from the list only is a partial, said as top N of M ads over its own days', () => {
+  const raw = { ad_id: '9', adset_id: 's', adset: 'Broad', ads: { n: 50, days: 7, ads: [{ ad_id: '9', spend: 50, sales: 1, revenue: 80 }, { ad_id: '8', spend: 150, sales: 4, revenue: 400 }] } };
+  const v = rowView({ level: 'ad', objectId: '9', raw }, {});
+  assert.equal(v.set.partial, true); assert.equal(v.set.listed, 2); assert.equal(v.set.ads, 50); assert.equal(v.set.days, 7);
+  const s = src('pages/ads/sgrow.js');
+  assert.ok(s.includes('`top ${s.listed} of ${s.ads} ads, last ${s.days || 7} days`'));
+  assert.ok(s.includes('s.share != null && !s.partial'), 'no share of a partial sum');
+});
+
+await ok('re-check: a row picture that fails becomes the plain box; the row is one column beside it, no empty grid rows', () => {
+  const s = src('pages/ads/sgrow.js');
+  assert.ok(s.includes("inner.addEventListener('error'"));
+  assert.ok(!/span 20/.test(s));
+  assert.ok(src('pages/ads/suggest.js').includes("h('div', { class: 'sg-main' }, parts)"));
+});
+
+await ok('re-check: the sample days for a set add up to the tree\'s numbers for those ads', async () => {
+  const days = (await sampleAnswer('/api/hub/ad-days?act=brand_northlake_golf&ads=ad_nl_121,ad_nl_122&model=lastPlatformClick', 'profit')).days;
+  const j = JSON.parse(readFileSync(new URL('../pages/_sample/hub-paid-meta.json', import.meta.url), 'utf8'));
+  const ads = j.brands[0].campaigns.flatMap(c => c.adsets).flatMap(x => x.ads).filter(a => a.id === 'ad_nl_121' || a.id === 'ad_nl_122');
+  const want = ads.reduce((t, a) => t + a.spend, 0);
+  /* the days cover the last 90 days on the tree's week shape: the last 7 match the tree's week */
+  const last7 = days.slice(-7).reduce((t, d) => t + d.spend, 0);
+  assert.ok(last7 > 0 && Math.abs(last7 - want) / want < 0.35, last7 + ' vs ' + want);
 });
 
 await ok('UL-4: the waiting count is the open count whatever the page mode; a client and a hands off brand get none', async () => {
