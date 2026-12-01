@@ -27,6 +27,15 @@ await ok('the walk uses the online store\'s own gross, discounts and refunds whe
   assert.match(M.REFUNDS_DEF, /order.s day/); assert.match(M.REFUNDS_DEF, /Cancelled orders are left out/);
 });
 
+await ok('the compare is on the same scope: online store now against online store before, or no compare at all', () => {
+  const cur = { gross: 132292, discounts: 105044, web: { gross: 45549, discounts: 22883 } };
+  const sc = M.walkCurFor(cur, 'web');
+  assert.equal(M.walkPrevFor(cur, { gross: 90000, discounts: 70000 }, sc), null, 'every channel before: no compare (Grunk 79% against 50% read as a false drop)');
+  const before = { gross: 80000, discounts: 60000, web: { gross: 30000, discounts: 12000 } };
+  assert.equal(M.walkPrevFor(cur, before, sc), before.web);
+  assert.equal(M.walkPrevFor(cur, before, M.walkCurFor(cur, 'all')), before, 'every channel now: every channel before, as before');
+});
+
 await ok('products: the note says what is counted and how many rows; a gift or add-on is marked', () => {
   const answer = { brands: [{ act_id: 'b1', cur: { orders: 2008 }, product_orders: 1229, product_rows_max: 12,
     products: [{ id: 1, title: 'Hole Out Divot Tool', gift: true, orders: 501, revenue: 10 }, { id: 2, title: 'Smoke Show', orders: 281, revenue: 900 }] }] };

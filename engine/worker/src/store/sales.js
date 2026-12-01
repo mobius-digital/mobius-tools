@@ -3,7 +3,7 @@
 import { aov, cvr, pct, safeDiv } from '../numbers/defs.js';
 import { safeJson } from '../platform/text.js';
 import { num, soft, pivotsOf, sumMetric, daysBetween, TRACKER_STORE } from './shared.js';
-import { productTitles, isGiftTitle, giftIds } from './titles.js';
+import { productTitles, productPrices, isGift, giftIds } from './titles.js';
 
 /* Visits and carts are worked out from the tracker's daily cost per visit, cost per cart and spend. */
 function visitsAndCarts(piv, from, to) {
@@ -71,9 +71,11 @@ async function storeBrand(ctx, a, w, piv) {
     'no order rows could be read, the products list is left empty as the old route did');
   const top = topProducts(orders);
   const titles = await soft(productTitles(ctx, a, top.map(t => t.id)), {}, 'product names could not be read, ids are shown instead');
-  const gifts = await soft(giftIds(ctx, a), new Set(), 'the gift list could not be read, gifts are named by title only');
+  const prices = await soft(productPrices(ctx, a, top.map(t => t.id)), {}, 'product prices could not be read, gifts are marked by the list only');
+  const gifts = await soft(giftIds(ctx, a), new Set(), 'the gift list could not be read, gifts are marked by price only');
   return { act_id: a.act_id, name: a.name, currency: a.currency, cur, prev, series, prev_series,
-    products: top.map(t => { const title = titles[t.id] || `Product ${t.id}`; return { ...t, title, ...(gifts.has(String(t.id)) || isGiftTitle(title) ? { gift: true } : {}) }; }),
+    products: top.map(t => { const title = titles[t.id] || `Product ${t.id}`, price = prices[t.id] ?? null;
+      return { ...t, title, price, gift: isGift(t.id, price, gifts) }; }),
     product_orders: orders.length, product_rows_max: 12,
     ...TRACKER_STORE };
 }

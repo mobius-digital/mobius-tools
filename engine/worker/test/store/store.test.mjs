@@ -50,9 +50,9 @@ function rows() {
     daily_insights: [{ act_id: NORTH_AD_ACCOUNT, date: day(-2), spend: 120 }],
     p_cost_health: [{ act_id: NORTH, verdict: 'good' }, { act_id: RIVER, verdict: 'broken' }],
     connections: [{ id: 'tw:north', brand_id: NORTH, kind: 'triple_whale', external_id: 'north-kites.shop.test', is_primary: 1 }],
-    settings: [{ key: `productTitles:${NORTH}`, value: JSON.stringify({ at: Date.now(), map: { p1: 'Red Kite', p2: 'Blue Kite' } }) },
+    settings: [{ key: `productTitles:${NORTH}`, value: JSON.stringify({ at: Date.now(), map: { p1: 'Red Kite', p2: 'Blue Kite' }, prices: { p1: 24, p2: 2 } }) },
       { key: `productNames:${NORTH}`, value: JSON.stringify({ p3: 'Old Kite' }) },
-      { key: `productTitles:${RIVER}`, value: JSON.stringify({ at: Date.now(), map: { rp1: 'River Leaf Tin' } }) }] };
+      { key: `productTitles:${RIVER}`, value: JSON.stringify({ at: Date.now(), map: { rp1: 'River Leaf Tin' }, prices: { rp1: 12 } }) }] };
 }
 
 const env = (more = {}) => makeEnv({ ...GROUPS, rows: { ...rows(), ...more } });

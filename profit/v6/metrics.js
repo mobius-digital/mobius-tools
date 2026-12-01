@@ -518,6 +518,10 @@ const sPrevOk = (data, cw) => !!cw && prevMatches(data && data.window && data.wi
    discounts for $43,617 of online sales. Without cur.web it is every channel, as before. */
 const walkCur = (sc, salesScope) => (sc && sc.web && okNum(sc.web.gross) && salesScope && (STORE_SCOPE[salesScope] || {}).webOnly ? sc.web : sc);
 export const walkCurFor = walkCur;
+/* the window before on the same scope (review 2026-12-01): the online store walk compares with the online store before,
+   never with every channel; no online store block before = no compare */
+const walkPrev = (cur, prev, sc) => (sc === cur ? prev : prev && prev.web && okNum(prev.web.gross) ? prev.web : null);
+export const walkPrevFor = walkPrev;
 /* NUM-6: refunds land on the ORDER's day (Shopify orders money, as Triple Whale's refund_money), and cancelled
    orders are left out of sales and refunds alike (Triple Whale counts a cancelled order's refund: 6 of Bonk's 10
    refunds, Nov 24 to 30, 4 of them Amazon orders). */
@@ -535,7 +539,7 @@ export async function salesWalk(brand, win, opts = {}) {
   const source = st.row ? storeSourceOf(st.row, win) : src('shopify');
   if (!sc || !okNum(sc.gross)) return { ...base, ...S_STATE({ source, window: win, asOf: st.asOf, state: st.error ? 'error' : 'pending', stateNote: st.error ? String(st.error.message || st.error) : 'The store read has no gross sales for these dates' }) };
   const kind = compareKind(opts), cw = kind ? compareWindow(win, kind) : null;
-  const pv = cw && sPrevOk(st.data, cw) ? st.row.prev : null;
+  const pv = cw && sPrevOk(st.data, cw) ? walkPrev(st.row.cur, st.row.prev, sc) : null;
   const parts = [['gross', 'Gross sales', 'gross', 1], ['discounts', 'Discounts', 'discounts', -1], ['returns', 'Refunds', 'returns', -1], ['shipping', 'Shipping charged', 'shipping', 1]];
   const rows = parts.map(([id, label, f, sign]) => {
     const value = num(sc[f]), prev = pv ? num(pv[f]) : null;
@@ -573,7 +577,7 @@ async function storeMoneyLine(key, brand, win, opts = {}) {
   const den = key === 'discounts' ? num(sc.gross) : sales.value;
   const rate = sPct(value, den);
   const kind = compareKind(opts), cw = kind ? compareWindow(win, kind) : null;
-  const pv = cw && sPrevOk(st.data, cw) ? st.row.prev : null;
+  const pv = cw && sPrevOk(st.data, cw) ? walkPrev(st.row.cur, st.row.prev, sc) : null;
   let compare = null;
   if (pv) {
     const then = num(pv[L.field]);
@@ -638,9 +642,12 @@ export function productRowsFrom(answer, { brand, win, asOf = null } = {}) {
   /* NUM-8 (2026-12-01): say what the table counts. Products added to the cart on the orders Triple Whale's pixel
      followed (Bonk, 30 days: 1,229 of the store's 2,008 orders), the first 3 per order, the top 12 only; a free gift or
      an add-on in the cart (Bonk's divot tool, Grunk's return protection) is marked, not left to lead the table. */
-  const pOrders = row && okNum(row.product_orders) ? +row.product_orders : null, sOrders = row && row.cur && okNum(row.cur.orders) ? +row.cur.orders : null;
+  const pOrders = row && okNum(row.product_orders) ? +row.product_orders : null;
+  /* the store's orders on the same scope as the Orders tile: the online store's when the read has its block */
+  const webO = row && row.cur && row.cur.web && okNum(row.cur.web.orders) ? +row.cur.web.orders : null;
+  const sOrders = webO != null ? webO : row && row.cur && okNum(row.cur.orders) ? +row.cur.orders : null;
   const max = row && okNum(row.product_rows_max) ? +row.product_rows_max : 12;
-  const note = `About: what was added to the cart on ${pOrders != null ? fmtCount(pOrders) + ' ' : ''}orders Triple Whale's pixel followed${sOrders != null ? ' (of ' + fmtCount(sOrders) + ' store orders)' : ''}, first 3 items per order, top ${max}. Free gifts and add-ons are marked`;
+  const note = `About: what was added to the cart on ${pOrders != null ? fmtCount(pOrders) + ' ' : ''}orders Triple Whale's pixel followed${sOrders != null ? ' (of ' + fmtCount(sOrders) + (webO != null ? ' online store orders)' : ' store orders)') : ''}, first 3 items per order, top ${max}. Free gifts and add-ons are marked`;
   const source = src('triple_whale', note);
   if (!list) return { key: 'products', rows: [], total: null, approx: true, note: source.note, ...S_STATE({ source, window: win, asOf, state: 'pending', stateNote: 'No products in the store read for these dates' }) };
   const rows = list.map(p => ({ id: String(p.id), title: (p.title || String(p.id)) + (p.gift ? ' (free gift or add-on)' : ''), gift: !!p.gift, orders: num(p.orders), sales: num(p.revenue ?? p.sales) }));
