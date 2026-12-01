@@ -971,6 +971,37 @@ Review fixes (Fable, 2026-12-01, PR 402):
   sent as a number and "1e3" style text is refused; a line already gone toasts "Already removed."
 - Goal boxes: ROAS and times-the-goal boxes 0 to 20, whole days and results, text that is not a number refused.
 - Re-review: `goneError` and `errText` moved to `model.js`, so editing a line a teammate removed is refused instead of throwing a ReferenceError; a measure change resets every platform goal, typed ones too; a 401 or 403 part way keeps the names of what saved.
+## 2026-12-01: Sale day (P4, phase 3 plan), read only
+
+Brand line **Sale day** (`sale-day/index`): pinned on peak days (`menu.js`), opens by address any day. Files:
+`pages/sale-day/` (`index.js` the page, no `load`, `controls: ['attribution']`; `model.js` pure parts; `reads.js`;
+`sample.js`; `styles.js`), test `tests/saleday.mjs`. Router: `BUILT` adds `sale-day/index`. No write, no backend change.
+- Seven blocks: the header (sale name, "Day 3 of 5" pips where a finished pip opens that day as `?day=YYYY-MM-DD`,
+  brand clock, one Updated stamp, the attribution in words), the scoreboard (Today and This sale on ONE store MER scale with goal and break-even drawn once; sales against the day goal with the
+  plan by now; ad spend against the day budget with the share of the day gone; Orders, AOV, New customers, CAC, New
+  customer MER), today by the hour (`hourlyChart`, running MER rebased onto the day's store MER, goal and break-even
+  lines), channels (kit `salesByChannel` on `metrics.sourceRows`, rows add up to the store), the day table (Goal,
+  Actual, Gap, Spend, MER, today "so far", Total), what changed (8 newest, read only, link to Changes), top ads (five
+  `adCard`s by credited sales). After the sale: "This sale ended Nov 30. Final numbers." and the day table leads.
+- Reads: `metrics.js` only (`storeMer`, `storeSales`, `adSpend`, `orders`, `aov`, `newCustomers`, `cac`,
+  `newCustomerMer`, `dayHours`, `creditBySource`, `changes`, `adsState`, `sourceRows`, `rebaseMer`), `goalFor` and
+  `breakEvenFor` for `store_mer`, `calls.warRoomCall` (team, today) for the check-in time, and pw
+  `/api/season/war?act=&live=1` for the sale, plan and live hours (the same path `todayByHour` reads).
+- "Since the 8am hour" (team, today, a check-in made today and not expired): the live hours from the check-in's hour,
+  Triple Whale live, every channel, NOT store MER, so it sits apart below a rule in its own table; under 10 orders it
+  reads "Too few orders yet". A client never reads `/api/standing`.
+- Review fixes (same day): an earlier day's or expired check-in is dropped; the worker's `live.day` (Central) is used
+  only when `war.today` is the brand's today and `live.in_sale`, else the plan row with no plan by now; "No sale in
+  the plan" when the sale is not set, has no sale phase and no revenue plan; before the sale no This sale row and no
+  pace bars; the day table's total gap counts finished days only and says so, and prints the spend series note;
+  Channels says when spend, store sales or credited sales did not load; the one Updated stamp is the oldest read.
+- Sample: `?sample=1#/brand/northlake-golf/sale-day` is day 3 of 5 (dates follow today); the recap is
+  `?sample=1#/brand/northlake-golf/sale-day/index?sale=after`.
+- Cut (plan P4): Problems, campaigns tree and budget edit, event lane, Store today, Suggestions, rolling 6h window,
+  last year by hour, vs goal corridor, phase strip, email timeline, claimed vs store.
+- Open: the hold line (`ladder.hold`) is not drawn on the scale (goal and break-even only); a past sale day's hours
+  show only where `/api/client` stores them; live checks after merge not run (needs the deploy).
+
 ## 2026-12-01: Creative > Production (B1, Track B plan)
 
 Built (`pages/creative/`: `production.js`, `model.js`, `reads.js`, `sample.js`, `sheet.js`, `load.js`, `review.js`,
