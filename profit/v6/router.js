@@ -71,6 +71,7 @@ export function refresh() { if (current) show(current, { soft: true }); }
    trying the import (a missing module is a 404 and a console error). Add a page here when its file lands. */
 export const BUILT = new Set([
   'home/index',
+  'sale-day/index',
   'design/index',
   'gallery/index',
   'data/index',
