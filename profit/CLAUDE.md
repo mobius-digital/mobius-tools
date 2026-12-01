@@ -29,6 +29,13 @@ profit/
 
 ## Hard rules
 
+- **Dev and preview use `mobius-locus-test`; never point dev at production (2026-12-01).** The DB binding in
+  profit/worker, account-health/worker and engine/worker carries `preview_database_id` = mobius-locus-test
+  (982d0f0a-d424-4943-b74d-d757e310d24c): a schema-only copy of mobius-account-health with one fictional demo
+  brand (`brand_test_demo`) and no production rows, so `wrangler dev --remote` never reads real store data
+  (Shopify protected customer data Level 2: test and production data are separate). Deploys still bind
+  production. Refresh the test schema with `wrangler d1 export mobius-account-health --remote --no-data` then
+  `wrangler d1 execute mobius-locus-test --remote --file <export>`; never copy rows into it.
 - **THIS IS THE WHOLE PLATFORM (merged 2026-08-27).** Account Health's Meta
   screens are now the **Meta tab** here, in `profit/meta.js` — its own file and
   its own IIFE, because a merged single file would be ~4,400 lines and nearly
