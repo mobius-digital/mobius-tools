@@ -291,8 +291,9 @@ export function toast(text, { tone, undo, ms } = {}) {
 }
 
 /* ---------- lightbox ---------- */
-/** lightbox([{ kind: 'image'|'video', url, poster, name }], { index }): media full size. Arrows step, Esc closes. */
-export function lightbox(media, { index = 0 } = {}) {
+/** lightbox([{ kind: 'image'|'video', url, poster, name } or { node, name }], { index, onClose }): media full size.
+    Arrows step, Esc closes. A `node` item shows that element as it is (kit/admedia.js's player). */
+export function lightbox(media, { index = 0, onClose } = {}) {
   const from = document.activeElement;
   let i = index;
   const stage = h('div', { class: 'lbx-stage' });
@@ -305,7 +306,7 @@ export function lightbox(media, { index = 0 } = {}) {
   box.addEventListener('click', e => { if (e.target === box || e.target === stage) close(); });
   const draw = () => {
     const m = media[i] || {};
-    const node = m.kind === 'video'
+    const node = m.node ? m.node : m.kind === 'video'
       ? h('video', { src: m.url, poster: m.poster || null, controls: true, autoplay: true, playsinline: true, 'aria-label': m.name || 'Video' })
       : m.url ? h('img', { src: m.url, alt: m.name || 'Ad image' }) : h('div', { class: 'lbx-none' }, ic(m.kind === 'video' ? 'video' : 'image'), 'No media file for this ad');
     swap(stage, node);
@@ -321,6 +322,7 @@ export function lightbox(media, { index = 0 } = {}) {
   async function close() {
     document.removeEventListener('keydown', key, true);
     lockScroll(false);
+    if (onClose) try { onClose(); } catch {}
     await leave(box, 'fade'); box.remove();
     if (from && from.focus) from.focus({ preventScroll: true });
   }

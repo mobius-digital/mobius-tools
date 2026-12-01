@@ -15,6 +15,7 @@ export * from './kit/metric.js';
 export * from './kit/dates.js';
 export * from './kit/table.js';
 export * from './kit/adcard.js';
+export { mediaBox, playAd, playThumb, videoPlayer } from './kit/admedia.js';
 export * from './kit/ember.js';
 export { storeSalesMarkup, storeSalesBars, straightLineMarkup, straightLine } from './kit/storesales.js';
 export * from './kit/blocks.js';

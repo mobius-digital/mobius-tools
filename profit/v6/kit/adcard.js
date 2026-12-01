@@ -1,9 +1,11 @@
 /* The ad card (one card everywhere), the ad detail body, and the call chip (spec 5.7).
-   The thumb opens the lightbox; anything else opens the detail in a sheet. Neither leaves the page.
+   A video's picture plays it in place and a still's opens the lightbox (kit/admedia.js); anything else opens the
+   detail in a sheet. Neither leaves the page.
    v6 never sends an action: the Yes button is drawn disabled with the reason. */
 
 import { srcIcon, swap, h, ic, svgNode, button, tooltip, pill, statusDot, valueText, modelName } from '../kit.js';
 import { sheet, lightbox } from './overlay.js';
+import { mediaBox, isVideo } from './admedia.js';
 import { lineChart, legend } from './charts.js';
 import { skeleton, errorState, empty } from './states.js';
 import { sourceLogo } from '../icons.js';
@@ -51,16 +53,9 @@ export function callChip(call, { onOpen } = {}) {
   return el;
 }
 
-function thumbBox(ad, size) {
-  const media = ad.thumb ? h('img', { src: ad.thumb, alt: '', loading: 'lazy', width: size === 'sm' ? 48 : 320, height: size === 'sm' ? 60 : 400 })
-    : h('span', { class: 'ph' }, ic(ad.mediaType === 'video' ? 'video' : ad.mediaType === 'carousel' ? 'carousel' : 'image'), size !== 'sm' && h('span', null, 'No preview'));
-  const b = h('button', { type: 'button', class: 'ad-th', 'aria-label': (ad.mediaType === 'video' ? 'Play ' : 'View ') + ad.name }, media,
-    size !== 'sm' && ad.mediaType && h('span', { class: 'ad-fmt' }, FORMAT[ad.mediaType] || ad.mediaType),
-    ad.mediaType === 'video' && h('span', { class: 'ad-play', 'aria-hidden': 'true' }, ic('play')));
-  b.addEventListener('click', e => { e.stopPropagation(); openMedia(ad); });
-  return b;
-}
-const openMedia = ad => lightbox([{ kind: ad.mediaType === 'video' ? 'video' : 'image', url: ad.mediaType === 'video' ? ad.videoUrl : (ad.full || ad.thumb), poster: ad.thumb, name: ad.name }]);
+/* The picture: kit/admedia.js (a video plays in place, a still opens the lightbox as before). */
+const thumbBox = (ad, size) => mediaBox(ad, size, { onImage: openMedia });
+const openMedia = ad => lightbox([{ kind: 'image', url: ad.full || ad.thumb, poster: ad.thumb, name: ad.name }]);
 
 /** adCard(ad, { size: 'md'|'sm'|'lg', onOpen, metrics: ['spend', 'roas', 'cpa'], goal, mode }) */
 export function adCard(ad, { size = 'md', onOpen, metrics = ['spend', 'roas', 'cpa'], goal, mode = 'rules', detail } = {}) {
@@ -72,12 +67,20 @@ export function adCard(ad, { size = 'md', onOpen, metrics = ['spend', 'roas', 'c
   }));
   const name = h('span', { class: 'ad-n' }, ad.name);
   const open = () => onOpen ? onOpen(ad) : openAd(ad, { goal: g, mode, ...(detail || {}) });
-  const card = h('article', { class: 'adc ' + size + (ad.status && ad.status !== 'active' ? ' off' : ''), tabindex: '0', 'aria-label': ad.name },
-    thumbBox(ad, size),
+  const vid = isVideo(ad);
+  const media = thumbBox(ad, size);
+  const card = h('article', { class: 'adc ' + size + (ad.status && ad.status !== 'active' ? ' off' : ''), tabindex: '0', 'aria-label': ad.name,
+    'aria-keyshortcuts': vid ? 'Enter Space Shift+Enter' : null, title: vid ? 'Enter plays the video, Shift+Enter opens the ad' : null },
+    media,
     h('div', { class: 'ad-b' }, name, size === 'sm' && h('span', { class: 'ad-meta muted' }, ad.adsetName || ''), stats, mode !== 'data' && ad.call && h('div', { class: 'ad-call' }, callChip(ad.call))));
   tooltip(name, ad.name);
   card.addEventListener('click', open);
-  card.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target === card) { e.preventDefault(); open(); } });
+  /* a video card: Enter and Space play it where it sits, Shift+Enter opens the ad. A still: Enter opens the ad. */
+  card.addEventListener('keydown', e => {
+    if (e.target !== card) return;
+    if (vid && (e.key === ' ' || (e.key === 'Enter' && !e.shiftKey))) { e.preventDefault(); media.play(); return; }
+    if (e.key === 'Enter') { e.preventDefault(); open(); }
+  });
   return card;
 }
 

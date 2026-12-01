@@ -46,6 +46,7 @@ for f in tests/[a-z]*.mjs; do node "$f"; done
 | `theme.mjs` | the theme pick resolves and saves per person; small text tokens pass 4.5:1 on every surface in light and dark; every source has its own color and none is the app orange |
 | `public.mjs` | sample world only, no ids or keys, no dashes, the product name in `config.js` only |
 | `layer.mjs` | Meta sales campaign spend by day, the ads list state, the last year table compare, the running MER, the sample world by window, the bullet scale, the running estimate, the week compare |
+| `admedia.mjs` | video ads play in place: play mark and poster, the source order (ad url, `/api/ad-video`, `/api/ad-original`), fall through, "Video could not load", stills untouched, Enter and Space |
 | `home.mjs` | Home's sums (now in `metrics.js`); sample store sales today equal the hourly sum |
 
 ## The rules
@@ -74,7 +75,7 @@ for f in tests/[a-z]*.mjs; do node "$f"; done
 | Routing and menu | `router.js`, `menu.js`, `app.js` | shell |
 | Shell | `shell.js`, `index.html` | shell |
 | Look | `tokens.css`, `app.css`, `kit/kit.css`, `theme.js`, `icons.js`, `motion.js` | kit |
-| Components | `kit.js`, `kit/ember.js`, `kit/blocks.js`, `kit/tiles.js`, `kit/layout.js`, `kit/panel.js`, `kit/share.js`, `kit/export.js`, `kit/query.js`, `kit/metric.js`, `kit/table.js`, `kit/charts.js`, `kit/dates.js`, `kit/overlay.js`, `kit/adcard.js`, `kit/states.js` | kit |
+| Components | `kit.js`, `kit/ember.js`, `kit/blocks.js`, `kit/tiles.js`, `kit/layout.js`, `kit/panel.js`, `kit/share.js`, `kit/export.js`, `kit/query.js`, `kit/metric.js`, `kit/table.js`, `kit/charts.js`, `kit/dates.js`, `kit/overlay.js`, `kit/adcard.js`, `kit/admedia.js`, `kit/states.js` | kit |
 | Pages | `pages/data/index.js`, `pages/design/index.js` + `pages/design/sample.js` | pages |
 | Sample world | `pages/_sample/*.json` | foundation (fixtures follow the real worker shapes) |
 | Tests | `tests/*.mjs` | everyone |
@@ -112,7 +113,7 @@ Pages print what these return; they never work a number out.
 - Kit: `metricCard`, `metricGrid`, `metricSheet`, `dataTable`, `attributionPicker`, `columnChooser`, `dateButton`,
   `compareButton`, `datePicker`, `calendar`, `sheet`, `drawer`, `popover`, `select`, `menuButton`, `toast`,
   `lightbox`, `confirm`, `barChart`, `lineChart`, `sparkline`, `stackedBar`, `legend`, `adCard`, `adDetail`,
-  `openAd`, `callChip`, `empty`, `skeleton`, `errorState`, `staleStamp`, `aiNote`, `tooltip`, `modelName`.
+  `openAd`, `mediaBox`, `playAd`, `playThumb`, `videoPlayer`, `callChip`, `empty`, `skeleton`, `errorState`, `staleStamp`, `aiNote`, `tooltip`, `modelName`.
 
 ## Sample vs real
 
@@ -124,7 +125,8 @@ Pages print what these return; they never work a number out.
 | Calls | `/api/buyer-list`, `/api/standing`, `/api/activities` | |
 | Orders behind a number | `/api/hub/orders` | |
 | Change log | `/api/activities` (limit 2000, local dates) | |
-| Ad thumbnails, video, landing page, status | | not read yet: needs the `/api/ad-creatives` read; cards show the placeholder |
+| Ad video | `/api/ad-video`, `/api/ad-original` (account-health, on Play) | no media files: "Video could not load" |
+| Ad thumbnails, landing page, status | | not read yet: needs the `/api/ad-creatives` read; cards show the placeholder |
 | TikTok spend per brand | `/api/tiktok/report` when it answers | all brands view reads TikTok from `channels[]` through Triple Whale |
 | Design sheet | | all of `pages/design/sample.js` (the same Northlake world as the fixtures) |
 | Every page but Data and Design | | workshop placeholder |

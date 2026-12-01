@@ -1,5 +1,19 @@
 # v6 status
 
+## 2026-11-30: Video ads play in place (Reports, Home top ads, ad sheet, tables, Ads panel)
+
+Cole, live: video ads in Reports Best ads did not play. One kit part now does it everywhere: `kit/admedia.js`.
+- A video card shows its thumbnail with the play mark. A click (or Enter or Space on the focused card) plays it
+  right there in an inline `<video controls playsinline>`; the X puts the picture back. Shift+Enter opens the ad.
+  Still images are unchanged (a click opens the picture).
+- Small pictures (Home Top ads rows, table thumbs, small cards, the Ads page panel) play over the page.
+- The file, in order: the ad's own url (the design sheet), GET `/api/ad-video?ad=<id>` on account-health (its
+  `src`, read fresh), then GET `/api/ad-original?ad=<id>` (the full size still, said as such). A file that will
+  not play falls through. Nothing answering says "Video could not load", never a broken frame.
+- Reads live in data.js (`adVideo`, `adOriginal`), GET only. Sample mode has no media files, so sample videos say
+  "Video could not load" (the design sheet plays its own clip). Test: `tests/admedia.mjs`.
+- The number panel shows no ad cards today, so nothing changed there.
+
 ## 2026-11-30: Audit fix pass (Home, Ads, number panel, Reports) on top of Cole's 10 fixes
 
 Read only (GET through data.js read()); no new reads. All 25 test files pass.
