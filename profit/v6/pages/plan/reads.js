@@ -1,0 +1,145 @@
+/* Plan: the reads (GET only, through metrics.js and reads.js load()). The sample world answers the routes that have
+   no fixture from sample.js (isSample() is asked before load(), as pages/meetings/reads.js does).
+     Pace      profit /api/client (through metrics: store sales, ad spend, Store MER), /api/forecast?act,
+               /api/plan?act&month, /api/season?act; the month plan from kit/monthpace.js monthPlan (Home's number)
+     Profit    profit /api/client?act&from&to (costs, fixed costs), /api/overview (cost_health), /api/customers?act&months=3
+     Calendar  ah /api/calendar?act&from&to&lite=1 and the full answer at the same moment; the store by day (metrics);
+               the change log through pages/changes/reads.js changesFor (the client-safe read for a client)
+   No writes. */
+
+import { isSample } from '../../data.js';
+import { load, enc } from '../../reads.js';
+import { storeSales, adSpend, storeMer, storeRead, paceFrom, planHistoryFrom, profitStatementFrom, profitByDayFrom, breakEvenMerFrom, firstOrderProfitFrom, eventResults, breakEven } from '../../metrics.js';
+import { windowFor, compareWindow, localDate, addDays } from '../../window.js';
+import { monthPlan } from '../../kit/monthpace.js';
+import { changesFor } from '../changes/reads.js';
+import { monthLen, mergeCalendar, forViewer, pastOffers } from './model.js';
+import { sampleForecast, samplePlanAnswer, sampleSeason, sampleCalendar, sampleCostHealth, withSampleCosts, sampleCustomers } from './sample.js';
+
+const wait = ms => new Promise(r => setTimeout(r, ms));
+const errOf = r => (r && r.error ? String(r.error.message || r.error) : null);
+
+/* ======================= Pace ======================= */
+/** month: 'YYYY-MM' (the current month or one before it). -> everything the Pace page draws. */
+export async function loadPace(brand, month, { now = Date.now() } = {}) {
+  const today = localDate(brand.tz, now), cur = today.slice(0, 7);
+  const current = month === cur;
+  const first = month + '-01', last = month + '-' + String(monthLen(month)).padStart(2, '0');
+  const day = current ? today : last;
+  /* the month so far: the 1st through today (today so far included), the same window Home's Month pace reads */
+  const win = windowFor(brand, { preset: 'custom', from: first, to: day }, now);
+  const O = { compare: 'none', goal: false, breakdown: false, series: true };
+  const [sales, spend, mer, last7, plan, planAns, season] = await Promise.all([
+    storeSales(brand, win, O), adSpend(brand, win, { ...O, breakdown: true }), storeMer(brand, win, { compare: 'none', breakdown: false, series: true }),
+    current ? storeSales(brand, windowFor(brand, { preset: '7d' }, now), { compare: 'none', goal: false, breakdown: false, series: false }) : null,
+    monthPlan(brand, day), readPlan(brand, month), readSeason(brand),
+  ]);
+  const forecast = current ? await readForecast(brand, { mtd: sales.value, last7: last7 && last7.value, plan, day }) : null;
+  /* the goal for the month: Home's month plan; /api/plan's goals stand in for a past month the brand record does not
+     carry; planned: false always wins (nobody typed a goal for this month) */
+  const goal = plan && plan.state === 'ok' ? { sales: plan.sales, spend: plan.spend } : planAns.data && planAns.data.goals ? { sales: planAns.data.goals.sales, spend: planAns.data.goals.spend } : null;
+  const planned = planAns.data ? planAns.data.planned !== false : true;
+  const pace = paceFrom({ sales, spend, mer, last7, plan: goal, forecast: forecast && forecast.data, planned, day, month, current }, { brand, win });
+  const history = planHistoryFrom(planAns.data, { win, asOf: planAns.asOf });
+  const phases = ((((season.data && season.data.accounts) || []).find(a => !a.act_id || a.act_id === brand.id) || {}).phases || []).filter(p => p && p.status !== 'skip');
+  return { brand, month, today, current, win, sales, spend, mer, last7, plan: goal, planned, planState: plan ? plan.state : null, pace, history, phases,
+    forecastError: forecast && !forecast.data ? forecast.error : null, planError: planAns.data ? null : planAns.error };
+}
+async function readPlan(brand, month) {
+  if (isSample()) { await wait(40); return { data: samplePlanAnswer(brand.id, month), asOf: Date.now() - 4 * 60e3, error: null }; }
+  const r = await load(`/api/plan?act=${enc(brand.id)}&month=${month}`, 'profit', { maxAge: 10 * 60e3 });
+  return { data: r.data, asOf: r.asOf, error: errOf(r) };
+}
+async function readForecast(brand, s) {
+  if (isSample()) return { data: sampleForecast(brand.id, s), error: null };
+  const r = await load(`/api/forecast?act=${enc(brand.id)}`, 'profit', { maxAge: 10 * 60e3 });
+  return { data: r.data, error: errOf(r) };
+}
+async function readSeason(brand) {
+  if (isSample()) return { data: sampleSeason(brand.id), error: null };
+  const r = await load(`/api/season?act=${enc(brand.id)}`, 'profit', { maxAge: 10 * 60e3 });
+  return { data: r.data, error: errOf(r) };
+}
+
+/* ======================= Profit ======================= */
+async function readClient(brand, win, spend) {
+  const r = await load(`/api/client?act=${enc(brand.id)}&from=${win.from}&to=${win.to}`, 'profit', { maxAge: win.partial ? 60e3 : 5 * 60e3 });
+  let d = r.data ? storeRead(r.data) : null;
+  /* the fixture has sales and spend only: costs are worked from its own days; spend = the Ad spend metric's days */
+  if (d && isSample()) d = withSampleCosts(d, { spendRows: spend && spend.series, spendTotal: spend && spend.value, act: brand.id });
+  return { data: d, asOf: r.asOf, error: errOf(r) };
+}
+async function readHealth(brand, win) {
+  if (isSample()) return sampleCostHealth(brand.id);
+  const r = await load(`/api/overview?from=${win.from}&to=${win.to}&cmp=prev`, 'profit', { maxAge: 5 * 60e3 });
+  const a = ((r.data && r.data.accounts) || []).find(x => x.act_id === brand.id);
+  return a ? a.cost_health || null : null;
+}
+async function readCustomers(brand) {
+  if (isSample()) return { data: sampleCustomers(brand.id, localDate(brand.tz)), asOf: Date.now() - 4 * 60e3 };
+  const r = await load(`/api/customers?act=${enc(brand.id)}&months=3`, 'profit', { maxAge: 30 * 60e3 });
+  return { data: r.data, asOf: r.asOf, error: errOf(r) };
+}
+/** One window's statement (the page's range or its compare window). */
+async function statementFor(brand, win, health) {
+  const O = { compare: 'none', goal: false, breakdown: false, series: true };
+  const spend = await adSpend(brand, win, O);
+  const c = await readClient(brand, win, spend);
+  const st = profitStatementFrom(c.data, { health, spend }, { brand, win, asOf: c.asOf });
+  const days = profitByDayFrom(c.data && c.data.rows, { held: st.state !== 'ok', stateNote: st.stateNote, win, asOf: c.asOf });
+  return { client: c, statement: st, days, spend };
+}
+export async function loadProfit(brand, win, compare) {
+  const cw = compare && compare !== 'none' && win.preset !== 'today' ? compareWindow(win, compare) : null;
+  const health = await readHealth(brand, win);
+  const [now, then, sales, mer, be, cust] = await Promise.all([
+    statementFor(brand, win, health), cw ? statementFor(brand, cw, health) : null,
+    storeSales(brand, win, { compare: cw ? compare : 'none', goal: false, breakdown: false, series: true }),
+    storeMer(brand, win, { compare: 'none', breakdown: false, series: false }),
+    breakEven(brand, 'store_mer'), readCustomers(brand),
+  ]);
+  const held = now.statement.state !== 'ok';
+  return { brand, win, cw, health, now, then, sales, mer, breakEven: be,
+    rangeBreakEven: breakEvenMerFrom(now.statement.totals, { win, asOf: now.client.asOf }),
+    firstOrder: firstOrderProfitFrom(cust.data, { held, stateNote: now.statement.stateNote, asOf: cust.asOf }), customersError: cust.error || null };
+}
+
+/* ======================= Calendar ======================= */
+/** The calendar answer for a month (two months back to five ahead are read, as v5): lite and full at once. */
+export async function readCalendar(brand, today) {
+  if (isSample()) { await wait(40); return mergeCalendar(sampleCalendar(brand.id, today, { lite: true }), sampleCalendar(brand.id, today)); }
+  const from = addDays(today.slice(0, 8) + '01', -62), to = addDays(today, 150);
+  const q = `/api/calendar?act=${enc(brand.id)}&from=${from}&to=${to}`;
+  const [lite, full] = await Promise.all([load(q + '&lite=1', 'ah', { maxAge: 5 * 60e3 }), load(q, 'ah', { maxAge: 5 * 60e3 })]);
+  if (!lite.data && !full.data) return { error: errOf(full) || errOf(lite) || 'The calendar did not answer', items: [], emails: [], planned: [] };
+  const m = mergeCalendar(lite.data, full.data);
+  return { ...m, fullError: full.data ? null : errOf(full) };
+}
+export async function loadCalendar(brand, month, { client = false, now = Date.now() } = {}) {
+  const today = localDate(brand.tz, now);
+  const first = month + '-01', last = month + '-' + String(monthLen(month)).padStart(2, '0');
+  const yest = addDays(today, -1);
+  /* the store by day for the closed days of the month on screen */
+  const closedTo = last < yest ? last : yest;
+  const salesWin = first <= closedTo ? windowFor(brand, { preset: 'custom', from: first, to: closedTo }, now) : null;
+  const monthWin = windowFor(brand, { preset: 'custom', from: first, to: last < today ? last : today }, now);
+  const [cal, sales, ch] = await Promise.all([
+    readCalendar(brand, today),
+    salesWin ? storeSales(brand, salesWin, { compare: 'none', goal: false, breakdown: false, series: true }) : null,
+    first <= today ? changesFor(brand, monthWin, { client, now }).catch(() => null) : null,
+  ]);
+  const view = forViewer(cal, { client });
+  const past = pastOffers(view.items, today);
+  const results = await Promise.all(past.map(e => eventResults(brand, e, { now }).catch(e2 => ({ state: 'error', stateNote: String(e2 && e2.message || e2) }))));
+  const changesByDay = {};
+  for (const r of (ch && ch.rows) || []) { const d = localDate(brand.tz, Date.parse(r.at)); changesByDay[d] = (changesByDay[d] || 0) + 1; }
+  return { brand, month, today, cal: view, error: cal.error || null, fullError: cal.fullError || null, sales, salesByDay: new Map(((sales && sales.series) || []).map(p => [p.date, p.value])),
+    changesByDay, changesState: ch ? ch.state : null, offers: past.map((e, i) => ({ event: e, result: results[i] })) };
+}
+/** One day for the day sheet: store sales, ad spend and Store MER (a closed day or today so far). */
+export async function dayNumbers(brand, date, { now = Date.now() } = {}) {
+  const win = windowFor(brand, { preset: 'custom', from: date, to: date }, now);
+  const O = { compare: 'none', goal: false, breakdown: false, series: false };
+  const [sales, spend, mer] = await Promise.all([storeSales(brand, win, O), adSpend(brand, win, O), storeMer(brand, win, O)]);
+  return { win, sales, spend, mer };
+}
