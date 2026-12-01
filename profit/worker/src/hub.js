@@ -1339,6 +1339,14 @@ function emailFrom(ctx, a, w, piv) {
 }
 
 /* ---------- Drill: the orders behind a cell, and one customer's journey ---------- */
+/* Locus credits a click with no ad id to cmp:<campaign id> (Performance Max) or plat:<platform>: name those in words. */
+const PLAT_NAME = { meta: 'Meta', google: 'Google', tiktok: 'TikTok', pinterest: 'Pinterest', snapchat: 'Snapchat', bing: 'Microsoft' };
+export function adKeyName(id) {
+  const s = String(id ?? '');
+  if (s.startsWith('cmp:')) return `Campaign ${s.slice(4)}, no ad id`;
+  if (s.startsWith('plat:')) return `${PLAT_NAME[s.slice(5)] || s.slice(5)} click, no ad id`;
+  return s;
+}
 async function ordersFor(env, a, w, model, url) {
   const m = touchModel(model);
   const ad = url.searchParams.get('ad'), adset = url.searchParams.get('adset'), campaign = url.searchParams.get('campaign'), platform = url.searchParams.get('platform');
@@ -1347,14 +1355,30 @@ async function ordersFor(env, a, w, model, url) {
   else if (adset) { filter = `AND t.ad_id IN (SELECT ad_id FROM ads WHERE adset_id = ?5 AND act_id IN (SELECT external_id FROM connections WHERE brand_id = ?1 AND kind = 'meta'))`; bind.push(adset); }
   else if (campaign) { filter = `AND t.ad_id IN (SELECT ad_id FROM ads WHERE campaign_id = ?5 AND act_id IN (SELECT external_id FROM connections WHERE brand_id = ?1 AND kind = 'meta'))`; bind.push(campaign); }
   else if (platform) { filter = 'AND t.platform = ?5'; bind.push(platform); }
-  const { results } = await env.DB.prepare(`SELECT t.order_id, t.date, t.ad_id, t.weight, t.click_date, o.total, o.customer_id, o.products_json, x.name ad_name,
+  /* A Locus model's orders are the store's own (p_shop_orders, from the order webhooks): tw_orders holds only the
+     orders Triple Whale synced. The order lookup uses p_shop_orders_act_order (act_id, order_id). New customer: no
+     earlier paying order of that customer in the same store (p_shop_orders_customer_idx), the prior count only:
+     lc_order.new_customer's base is not checked against a known first order yet. */
+  const from = isLocusModel(m)
+    ? `SELECT t.order_id, t.date, t.ad_id, t.weight, t.click_date, o.total, o.customer_id, NULL products_json, x.name ad_name,
+      (SELECT COUNT(*) FROM p_shop_orders p WHERE p.shop = o.shop AND p.customer_id = o.customer_id AND p.created_at < o.created_at
+         AND COALESCE(p.test, 0) = 0 AND p.total > 0) prior
+    FROM tw_order_touch t LEFT JOIN p_shop_orders o ON o.act_id = t.act_id AND o.order_id = t.order_id LEFT JOIN ads x ON x.ad_id = t.ad_id`
+    : `SELECT t.order_id, t.date, t.ad_id, t.weight, t.click_date, o.total, o.customer_id, o.products_json, x.name ad_name,
       (SELECT COUNT(*) FROM tw_orders p WHERE p.act_id = o.act_id AND p.customer_id = o.customer_id AND p.date < o.date) prior
-    FROM tw_order_touch t LEFT JOIN tw_orders o ON o.act_id = t.act_id AND o.order_id = t.order_id LEFT JOIN ads x ON x.ad_id = t.ad_id
+    FROM tw_order_touch t LEFT JOIN tw_orders o ON o.act_id = t.act_id AND o.order_id = t.order_id LEFT JOIN ads x ON x.ad_id = t.ad_id`;
+  const { results } = await env.DB.prepare(`${from}
     WHERE t.act_id = ?1 AND t.model = ?2 AND t.date BETWEEN ?3 AND ?4 ${filter} ORDER BY t.date DESC LIMIT 300`).bind(...bind).all().catch(e => ({ results: [], error: e.message }));
   const byOrder = {};
-  for (const r of results || []) { const o = byOrder[r.order_id] ||= { order_id: r.order_id, date: r.date, total: num(r.total), customer_id: r.customer_id, new: r.customer_id ? !r.prior : null, ads: [], click_date: r.click_date }; o.ads.push(r.ad_name || r.ad_id); }
+  for (const r of results || []) { const o = byOrder[r.order_id] ||= { order_id: r.order_id, date: r.date, total: num(r.total), customer_id: r.customer_id, new: r.customer_id ? !r.prior : null, ads: [], click_date: r.click_date }; o.ads.push(r.ad_name || adKeyName(r.ad_id)); }
   const list = Object.values(byOrder);
-  return { model_used: m, note: m !== model ? `Orders are listed under ${MODEL_LABEL[m]}; ${MODEL_LABEL[model]} keeps no per-order list.` : null, orders: list,
+  const notes = [m !== model ? `Orders are listed under ${MODEL_LABEL[m]}; ${MODEL_LABEL[model]} keeps no per-order list.` : null];
+  if (isLocusModel(m)) {
+    /* p_shop_orders reaches back only to the order webhooks or the backfill start, so a buyer from before then reads new */
+    const first = await env.DB.prepare(`SELECT MIN(created_at) AS d FROM p_shop_orders WHERE act_id = ?1`).bind(a.act_id).first().catch(() => null);
+    notes.push(`New customer is judged only against store orders since ${first?.d ? String(first.d).slice(0, 10) : 'the store sync began'}; a repeat buyer from before then reads as new.`);
+  }
+  return { model_used: m, note: notes.filter(Boolean).join(' ') || null, orders: list,
     total: list.reduce((s, o) => s + o.total, 0), new_customers: list.filter(o => o.new).length };
 }
 /* Customer paths: one read of the touches (linearAll = every paid click on the journey) joined to the orders, the

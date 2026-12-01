@@ -14,19 +14,25 @@
  *   scheduled()    every 15 minutes: privacy deletions (lc_redact_queue), status into p_lc_shop, the daily purge
  *                  (redact.js), then the order join of recent orders (join.js, own tracking PR 3). Daily at 11:15 UTC
  *                  (DAILY_CRON): the order join of the last 35 days. Each join is followed by the lc: attribution
- *                  models over the same days (models.js, own tracking PR 4).
+ *                  models over the same days (models.js, own tracking PR 4). Daily at 11:30 UTC (COMPARE_CRON), on its
+ *                  own budget: the side by side (compare.js, own tracking PR 5), lc_coverage for 35 days and the gate
+ *                  summary lcGate:<brand>.
  */
 import { keepOnly } from './tags.js';
 import { writeBatch } from './store.js';
 import { cronTick } from './redact.js';
 import { joinTick } from './join.js';
 import { modelsTick } from './models.js';
+import { compareTick } from './compare.js';
 
-/* Must match the second line of [triggers] crons in wrangler.toml. */
+/* Must match the second and third lines of [triggers] crons in wrangler.toml. */
 export const DAILY_CRON = '15 11 * * *';
+export const COMPARE_CRON = '30 11 * * *';
 /** One cron run. The order join runs after the deletions, so a redacted visitor is never joined again, and the lc: models
-    (models.js) run after the join, so they read the touches it just wrote. */
+    (models.js) run after the join, so they read the touches it just wrote. The side by side (compare.js) has its own
+    cron line 15 minutes later, so a long join can never starve it. */
 export async function runCron(env, cron, nowMs = Date.now()) {
+  if (cron === COMPARE_CRON) return { compare: await compareTick(env, { now: nowMs }) };
   if (cron === DAILY_CRON) {
     const out = { join: await joinTick(env, { mode: 'daily', now: nowMs }) };
     out.models = await modelsTick(env, { mode: 'daily', now: nowMs, joined: out.join });

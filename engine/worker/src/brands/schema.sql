@@ -80,3 +80,10 @@ CREATE TABLE IF NOT EXISTS tw_ad_attr (
   act_id TEXT NOT NULL, date TEXT NOT NULL, ad_id TEXT NOT NULL, model TEXT NOT NULL,
   revenue REAL NOT NULL DEFAULT 0, orders REAL NOT NULL DEFAULT 0, platform TEXT,
   PRIMARY KEY (act_id, date, ad_id, model));
+
+-- The order join's per order row (profit/worker/migrations/tracking-002.sql); brands reads only MIN(day) for lc_from.
+CREATE TABLE IF NOT EXISTS lc_order (
+  shop TEXT NOT NULL, order_id TEXT NOT NULL, act_id TEXT, day TEXT NOT NULL, created_ms INTEGER NOT NULL,
+  total REAL, web INTEGER NOT NULL DEFAULT 1, new_customer INTEGER, vid TEXT, join_via TEXT,
+  touches INTEGER NOT NULL DEFAULT 0, paid_touches INTEGER NOT NULL DEFAULT 0, cross_device INTEGER NOT NULL DEFAULT 0,
+  joined_at TEXT NOT NULL DEFAULT (datetime('now')), PRIMARY KEY (shop, order_id));

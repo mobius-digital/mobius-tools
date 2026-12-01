@@ -50,6 +50,12 @@ export const routes = [
     input: null, handler: 'forward',
     doc: 'Set a brand\'s attribution source (tw or locus). Owner only; locus waits on the brand\'s tracking checks unless forced.',
     source: { old: 'pw', file: 'profit/worker/src/attrsource.js', engine: 'forward', why: 'a settings write the old worker owns, with its gate check' } },
+  { method: 'GET', path: '/pw/api/attr/compare', access: { team: true, client: false, brand: 'need' }, input: null, handler: 'forward',
+    doc: 'Locus tracking against Triple Whale for one brand: per platform, the top 20 Meta ads by spend, order coverage, per day and the cutover checks.',
+    source: { old: 'pw', file: 'profit/worker/src/attrcompare.js', engine: 'forward', why: 'reads lc_coverage, lc_order and the gate summary the locus-track worker writes, like the other order join reads' } },
+  { method: 'GET', path: '/pw/api/attr/compare-all', access: { team: true, client: false, brand: 'opt' }, input: null, handler: 'forward',
+    doc: 'Locus tracking against Triple Whale, one line per brand: orders both ways, order coverage and the cutover checks.',
+    source: { old: 'pw', file: 'profit/worker/src/attrcompare.js', engine: 'forward', why: 'reads lc_coverage, lc_order and the gate summary the locus-track worker writes, like the other order join reads' } },
 
   forwarded('/ah/api/meta/live', AH, LIVE_AD_PLATFORM, 'Campaigns, ad sets, ads and budgets as Meta has them right now.'),
   forwarded('/ah/api/pacing', AH, LIVE_AD_PLATFORM, 'Meta spend by hour today against a usual day.'),

@@ -27,7 +27,13 @@ function setup(settings = {}) {
   db.exec(`CREATE TABLE tw_orders (act_id TEXT, order_id TEXT, customer_id TEXT, date TEXT, total REAL, products_json TEXT, source TEXT)`);
   db.exec(`CREATE TABLE ads (act_id TEXT, ad_id TEXT, name TEXT, adset_id TEXT, campaign_id TEXT)`);
   db.exec(`CREATE TABLE lc_order (shop TEXT, order_id TEXT, act_id TEXT, day TEXT, created_ms INTEGER, total REAL, web INTEGER DEFAULT 1,
-    touches INTEGER DEFAULT 0, paid_touches INTEGER DEFAULT 0)`);
+    touches INTEGER DEFAULT 0, paid_touches INTEGER DEFAULT 0, new_customer INTEGER)`);
+  /* A Locus model's orders come from the store's own rows (own tracking PR 5), not tw_orders. */
+  db.exec(`CREATE TABLE p_shop_orders (shop TEXT, order_id TEXT, act_id TEXT, created_at TEXT, total REAL, customer_id TEXT, test INTEGER NOT NULL DEFAULT 0)`);
+  db.prepare(`INSERT INTO p_shop_orders VALUES ('s', 'o2', ?, '2026-11-18T10:00:00-06:00', 61.5, 'c2', 0), ('s', 'o0', ?, '2026-11-01T10:00:00-06:00', 20, 'c2', 0),
+    ('s', 'o5', ?, '2026-11-18T10:00:00-06:00', 30, 'c5', 0), ('s', 'o4', ?, '2026-11-02T10:00:00-06:00', 0, 'c5', 0), ('s', 'o3', ?, '2026-11-03T10:00:00-06:00', 40, 'c5', 1)`).run(ACT, ACT, ACT, ACT, ACT);
+  /* o5's customer has only a $0 order and a test order before it: still new */
+  db.prepare(`INSERT INTO tw_order_touch (act_id, order_id, date, model, platform, ad_id, weight) VALUES (?, 'o5', '2026-11-18', 'lc:lastPlatformClick', 'google', 'cmp:777', 1)`).run(ACT);
   for (const [k, v] of Object.entries(settings)) db.prepare(`INSERT INTO settings (key, value) VALUES (?, ?)`).run(k, v);
   const touch = db.prepare(`INSERT INTO tw_order_touch (act_id, order_id, date, model, platform, ad_id, weight) VALUES (?, ?, ?, ?, 'meta', ?, ?)`);
   touch.run(ACT, 'o1', '2026-11-18', 'lastPlatformClick', 'ad_tw', 1);
@@ -62,7 +68,11 @@ await ok('modes and names: anything but locus is tw; 15 lc: names; the label say
   assert.equal(P.attrLabel('platform'), 'Platform reported');
   assert.equal(P.attrLabel('nope'), null);
   assert.equal(P.touchModel('lc:fullFirstClick@life'), 'lc:fullFirstClick'); assert.equal(P.touchModel('linear'), 'linearAll');
-  assert.equal(P.gatePasses('{"pass":true}'), true); assert.equal(P.gatePasses('{"pass":false}'), false); assert.equal(P.gatePasses(null), false);
+  const NOW = Date.parse('2026-11-20T12:00:00Z'), fresh = JSON.stringify({ pass: true, at: '2026-11-19T11:30:00Z' });
+  assert.equal(P.gatePasses(fresh, NOW), true); assert.equal(P.gatePasses('{"pass":false}', NOW), false); assert.equal(P.gatePasses(null, NOW), false);
+  assert.equal(P.gatePasses('{"pass":true}', NOW), false, 'no at: not a pass');
+  assert.equal(P.gatePasses(JSON.stringify({ pass: true, at: '2026-11-18T11:00:00Z' }), NOW), false, 'older than 48 hours: not a pass');
+  for (const t of [fresh, '{"pass":true}', null]) assert.equal(P.gatePasses(t, NOW), E.gatePasses(t, NOW), 'the engine copy agrees');
 });
 
 await ok('the engine copy (engine/worker/src/platform/attrsource.js) gives the same answers', () => {
@@ -104,6 +114,8 @@ await ok('PUT: owner only; locus refused without a passing gate unless forced; t
   await P.attrSourceWrite(env, { act_id: ACT }, { mode: 'locus', force: true }, { owner: true });
   assert.equal((await P.attrSourceWrite(env, { act_id: ACT }, { mode: 'tw' }, { owner: true }))[0], 200); assert.equal(val(), 'tw');
   db.prepare(`INSERT INTO settings (key, value) VALUES ('lcGate:brand_a', '{"pass":true}')`).run();
+  assert.equal((await P.attrSourceWrite(env, { act_id: ACT }, { mode: 'locus' }, { owner: true }))[0], 409, 'a pass with no at is refused');
+  db.prepare(`UPDATE settings SET value = ? WHERE key = 'lcGate:brand_a'`).run(JSON.stringify({ pass: true, at: new Date().toISOString() }));
   assert.equal((await P.attrSourceWrite(env, { act_id: ACT }, { mode: 'locus' }, { owner: true }))[0], 200); assert.equal(val(), 'locus');
 });
 
@@ -113,7 +125,14 @@ await ok('hub: a tw brand keeps lastPlatformClick and its label; a locus brand r
   assert.equal(tw.model_used, 'lastPlatformClick'); assert.deepEqual(tw.orders.map(o => o.order_id), ['o1']);
   const lc = await hub(setup({ 'attrSource:brand_a': 'locus' }).env, '');
   assert.equal(lc.model, 'lc:lastPlatformClick'); assert.equal(lc.model_label, 'Locus, last platform click, 30 days');
-  assert.deepEqual(lc.orders.map(o => o.order_id), ['o2']);
+  const lcBy = Object.fromEntries(lc.orders.map(o => [o.order_id, o]));
+  assert.deepEqual(Object.keys(lcBy).sort(), ['o2', 'o5']);
+  assert.equal(lcBy.o2.total, 61.5, 'the store total, not Triple Whale');
+  assert.equal(lcBy.o2.new, false, 'c2 bought before, in the store rows');
+  assert.equal(lcBy.o5.new, true, 'a $0 order and a test order before it do not count');
+  assert.deepEqual(lcBy.o5.ads, ['Campaign 777, no ad id'], 'a cmp: key reads in words');
+  assert.match(lc.note, /New customer is judged only against store orders since 2026-11-01/, 'the drill says how far back new customer looks');
+  assert.equal(tw.note, null, 'a Triple Whale drill has no such note');
   const named = await hub(setup({ 'attrSource:brand_a': 'locus' }).env, 'model=fullFirstClick');
   assert.equal(named.model, 'fullFirstClick');
   const lin = await hub(setup().env, 'model=lc:linear@7');

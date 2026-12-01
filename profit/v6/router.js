@@ -140,6 +140,7 @@ BUILT.add('creative/production');
 BUILT.add('tracking/index');
 BUILT.add('tracking/pixel');
 BUILT.add('tracking/coverage');
+BUILT.add('tracking/compare');
 
 /* ---------- the plain frame, when shell.js is not there ---------- */
 function plainFrame(el) {

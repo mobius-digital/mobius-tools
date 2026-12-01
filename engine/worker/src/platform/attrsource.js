@@ -59,6 +59,12 @@ export function sideModels(m) {
   return { first: `lc:fullFirstClick${win}`, last: `lc:lastPlatformClick${win}` };
 }
 
-export function gatePasses(text) {
-  try { return JSON.parse(text)?.pass === true; } catch { return false; }
+/* pass: true written within the last 48 hours (at); a stale summary does not pass. */
+export const GATE_MAX_AGE_MS = 48 * 3600e3;
+export function gatePasses(text, now = Date.now()) {
+  try {
+    const g = JSON.parse(text);
+    const at = Date.parse(g?.at);
+    return g?.pass === true && Number.isFinite(at) && now - at <= GATE_MAX_AGE_MS && at - now <= 3600e3;
+  } catch { return false; }
 }

@@ -2,7 +2,7 @@
 
 Made by `node engine/worker/tools/gen-lists.mjs`. Do not edit by hand.
 
-Every statement the engine can run. 188 in all, 12 of them writes.
+Every statement the engine can run. 190 in all, 12 of them writes.
 
 | Name | Scope | Write | Why no brand | SQL |
 |---|---|---|---|---|
@@ -93,6 +93,7 @@ Every statement the engine can run. 188 in all, 12 of them writes.
 | brands.adTags | brand |  |  | `SELECT ad_id, batch_id FROM p_br_adtag WHERE act_id = {{brand_id}}` |
 | brands.ads | brand |  |  | `SELECT ad_id, name, created_time, status, media_type FROM ads WHERE act_id IN (SELECT external_id FROM connections WHERE brand_id = {{brand_id}} AND kind = 'meta')` |
 | brands.angles | brand |  |  | `SELECT * FROM p_br_angle WHERE act_id = {{brand_id}} ORDER BY created_at` |
+| brands.attrSources | none |  | each brand's attribution switch lives in the agency settings table; only the caller's brands are used | `SELECT key, value FROM settings WHERE key LIKE 'attrSource:%'` |
 | brands.batches | brand |  |  | `SELECT * FROM p_br_batch WHERE act_id = {{brand_id}}` |
 | brands.brandAccount | brand |  |  | `SELECT act_id, name, currency, tz, target_cpa, target_roas, tw_shop, meta_act FROM brand_accounts WHERE act_id = {{brand_id}}` |
 | brands.brandRows | brands |  |  | `SELECT * FROM brands WHERE {{brands:id}} ORDER BY status = 'active' DESC, name` |
@@ -100,6 +101,7 @@ Every statement the engine can run. 188 in all, 12 of them writes.
 | brands.concepts | brand |  |  | `SELECT * FROM p_br_concept WHERE act_id = {{brand_id}} ORDER BY created_at` |
 | brands.connectionRows | brands |  |  | `SELECT id, brand_id, kind, external_id, label, is_primary, status, config_json, last_sync, last_error, source FROM connections WHERE {{brands:brand_id}} ORDER BY kind, is_primary DESC` |
 | brands.docs | brand |  |  | `SELECT * FROM p_br_doc WHERE act_id = {{brand_id}}` |
+| brands.lcFrom | brands |  |  | `SELECT b.id AS act_id, (SELECT MIN(l.day) FROM lc_order l WHERE l.act_id = b.id AND l.join_via <> 'none') AS d FROM brands b WHERE {{brands:b.id}}` |
 | brands.lines | brand |  |  | `SELECT * FROM p_br_line WHERE act_id = {{brand_id}} ORDER BY sort, created_at` |
 | brands.metaAvailable | brands |  |  | `SELECT act_id, name, currency, tz, account_status FROM accounts WHERE {{brands:act_id}} AND act_id NOT IN (SELECT external_id FROM connections WHERE kind = 'meta') ORDER BY name` |
 | brands.onboard | brand |  |  | `SELECT * FROM p_br_onboard WHERE act_id = {{brand_id}}` |
