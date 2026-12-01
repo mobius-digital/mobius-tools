@@ -83,6 +83,8 @@ export const BUILT = new Set([
   'reports/weekly',
   'reports/monthly',
   'reports/recaps',
+  'customers/value',
+  'customers/overlap',
   'ads/meta',
   'ads/google',
   'ads/tiktok',

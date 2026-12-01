@@ -12,6 +12,9 @@ import { soft, pivotOf } from './shared.js';
 import { productTitles } from './titles.js';
 
 const HORIZONS = [30, 60, 90, 180, 365];
+/* Days from first to second order, binned (v6 Customers > Value, 2026-12-01). Same lines in profit/worker/src/worker.js. */
+const GAP_BINS = [[0, 7], [8, 30], [31, 60], [61, 90], [91, 180], [181, 365], [366, null]];
+const gapBuckets = repeaters => GAP_BINS.map(([from, to]) => ({ from, to, customers: repeaters.filter(c => c.gap >= from && (to == null || c.gap <= to)).length }));
 const NO_ORDERS = 'No order history from Triple Whale yet. It fills in overnight once the brand has a Triple Whale shop.';
 
 const avg = a => (a.length ? a.reduce((x, y) => x + y, 0) / a.length : null);
@@ -188,7 +191,7 @@ export async function customerJourney(ctx, acct, winFrom, winTo) {
     customers: people.length, certain_customers: certain.length, guest_orders: guestOrders, guest_revenue: guestRev, orders: rows.length,
     first_aov: avg(certain.map(c => c.orders[0].total)), returning_aov: avg(repeatOrders.map(o => o.total)),
     repeat_rate_ever: certain.length ? pct(repeaters.length, certain.length) : null,
-    days_to_second: median(repeaters.map(c => c.gap)),
+    days_to_second: median(repeaters.map(c => c.gap)), gap_buckets: gapBuckets(repeaters),
     orders_per_customer_365: year.length ? avg(year.map(c => c.orders.filter(o => dayDiff(c.first, o.date) <= 365).length)) : null,
     curve, ltv_cac: lc365 ? { horizon: 365, ...lc365 } : lc90 ? { horizon: 90, ...lc90 } : null,
     cohorts: cohorts.slice(-14), products: await productsOf(ctx, acct, certain),

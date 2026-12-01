@@ -971,6 +971,229 @@ export async function metaDaily(brand, win, opts = {}) {
 }
 export const cpa = (b, p, w, o) => platformRatio('cpa', b, p, w, o);
 
+/* ======================= customers (v6 Customers > Value and Channel overlap) =======================
+   Pure shapers over two reads the page's own reads.js makes (pages/customers/reads.js):
+     /api/customers?act&months=12&days=90&from&to   (the journey: Triple Whale order rows, tw_orders)
+     /api/hub/paths?act&from&to                     (paid ad clicks behind each order, tw_order_touch linearAll)
+   ctx = { brand, win, asOf }. Every return carries source, window and asOf; a number that cannot be read is null with
+   a state, never 0. LTV here is sales per customer (Triple Whale order totals), days since the first order. */
+const CUST_SRC = note => src('triple_whale', note || 'Order rows');
+const custAsOf = ctx => (ctx && ctx.asOf ? new Date(ctx.asOf).toISOString() : null);
+const custB = ctx => (ctx && ctx.brand ? brandObj(ctx.brand) : { id: null });
+/** The journey's own window: every customer in the order history (first 60 days of history left out of the curve). */
+function historyWin(j, ctx) {
+  const h = (j && j.history) || {};
+  const w = (ctx && ctx.win) || {};
+  return { from: h.from || null, to: h.to || null, label: 'All order history', dates: h.from && h.to ? h.from + ' to ' + h.to : 'All order history', tz: w.tz || DEFAULT_TZ, partial: false };
+}
+/** The journey block of a /api/customers answer, or a state. */
+export function journeyOf(answer) {
+  const j = answer && answer.journey;
+  if (!answer) return { state: 'error', stateNote: 'Could not read customers', journey: null };
+  if (!j) return { state: 'pending', stateNote: 'No customer journey in this answer', journey: null };
+  if (j.have === false) return { state: 'not_connected', stateNote: j.reason || 'Needs order history', journey: null };
+  return { state: 'ok', stateNote: null, journey: j };
+}
+const LOW_N = 30;
+
+/** Four tiles: 90-day LTV, Cost per new customer (the existing cac metric, last 90 days), LTV / cost, Repeat rate. */
+export function valueTilesFrom(answer, cacMetric, ctx = {}) {
+  const b = custB(ctx), J = journeyOf(answer), j = J.journey;
+  const hw = historyWin(j, ctx), asOf = custAsOf(ctx);
+  const fail = f => ({ ...f, state: J.state, stateNote: J.stateNote });
+  const p90 = j ? (j.curve || []).find(p => +p.days === 90) : null;
+  const ltv = mk('customer_ltv_90', b, hw, j ? { label: '90-day LTV', format: 'money', value: p90 ? num(p90.ltv) : null, source: CUST_SRC(), asOf,
+    definitionText: 'What a new customer spent in their first 90 days, first order included, among customers at least 90 days old.', formula: 'Sales from a customer in 90 days / customers' }
+    : fail({ label: '90-day LTV', format: 'money', value: null, source: CUST_SRC() }));
+  ltv.customers = p90 ? num(p90.customers) : null;
+  ltv.low = ltv.customers != null && ltv.customers < LOW_N;
+  const cost = cacMetric || mk('cac', b, ctx.win || hw, { value: null, state: 'pending', stateNote: 'Cost per new customer not read' });
+  /* the ratio follows its two parts: a cost that is pending or failed makes the ratio pending or failed, never "ok" with no value */
+  const costBad = cost.value == null || ['error', 'pending', 'not_connected'].includes(cost.state);
+  const ratio = mk('customer_ltv_cost', b, hw, { label: 'LTV / cost', format: 'ratio', value: costBad ? null : div(ltv.value, cost.value), source: src('app', '90-day LTV over cost per new customer'), asOf,
+    state: ltv.state !== 'ok' ? ltv.state : costBad ? (cost.state === 'error' ? 'error' : 'pending') : 'ok', stateNote: ltv.state !== 'ok' ? ltv.stateNote : costBad ? 'Cost per new customer: ' + (cost.stateNote || 'not read yet') : null,
+    definitionText: '90-day LTV over the cost per new customer of the last 90 days.', formula: '90-day LTV / Cost per new customer' });
+  const repeat = mk('customer_repeat_rate', b, hw, j ? { label: 'Repeat rate', format: 'pct', value: num(j.repeat_rate_ever), source: CUST_SRC(), asOf,
+    definitionText: 'Customers with two or more orders, over every customer counted.', formula: 'Customers with 2+ orders / customers' }
+    : fail({ label: 'Repeat rate', format: 'pct', value: null, source: CUST_SRC() }));
+  return { ltv, cost, ratio, repeat, state: J.state, stateNote: J.stateNote };
+}
+
+/** The LTV curve: one point per horizon (30, 60, 90, 180, 365), the cost line, the after product cost line when the
+    brand has a margin, and the payback day where that line crosses the cost (by interpolation, "about"). */
+export function ltvCurveFrom(answer, cost, ctx = {}) {
+  const J = journeyOf(answer), j = J.journey;
+  const base = { source: CUST_SRC(), window: historyWin(j, ctx), asOf: custAsOf(ctx), state: J.state, stateNote: J.stateNote };
+  if (!j) return { ...base, points: [], cost: null, margin: null, paybackDays: null, payback: 'none' };
+  const margin = okNum(answer.margin_pct) && +answer.margin_pct > 0 ? +answer.margin_pct : null;
+  const c = cost && okNum(cost.value) ? +cost.value : okNum(cost) ? +cost : null;
+  const points = (j.curve || []).map(p => ({ days: +p.days, label: 'Day ' + p.days, ltv: num(p.ltv), customers: num(p.customers), repeat: num(p.repeat_rate),
+    low: !(num(p.customers) >= LOW_N), afterCost: margin != null && okNum(p.ltv) ? +p.ltv * margin : null })).sort((a, b2) => a.days - b2.days);
+  let paybackDays = null, payback = 'none';
+  if (margin != null && c != null) {
+    const firstAc = okNum(j.first_aov) ? +j.first_aov * margin : null;
+    if (firstAc != null && firstAc >= c) { paybackDays = 0; payback = 'first_order'; }
+    else {
+      let prev = firstAc != null ? { days: 0, v: firstAc } : null;
+      for (const p of points) {
+        if (p.afterCost == null) continue;
+        if (p.afterCost >= c) {
+          paybackDays = prev && p.afterCost > prev.v ? Math.round(prev.days + ((c - prev.v) / (p.afterCost - prev.v)) * (p.days - prev.days)) : p.days;
+          payback = 'about';
+          break;
+        }
+        prev = { days: p.days, v: p.afterCost };
+      }
+      if (payback === 'none') payback = points.some(p => p.afterCost != null) ? 'never' : 'none';
+    }
+  }
+  return { ...base, points, cost: c, costLabel: c != null ? 'Cost per new customer ' + '$' + c.toFixed(2) : null, margin,
+    afterCostLabel: margin != null ? 'After product cost, from brand costs' : null, paybackDays, payback, firstAov: num(j.first_aov) };
+}
+
+/** Days in the month 'YYYY-MM'. */
+const monthDays = ym => (/^\d{4}-\d{2}/.test(ym || '') ? new Date(Date.UTC(+ym.slice(0, 4), +ym.slice(5, 7), 0)).getUTCDate() : 31);
+/** The cohort table: the last 14 first-order months, newest first. A month is "too new" until EVERY customer in it is
+    90 days in: age_days (from the 1st) >= 90 + days in the month - 1. Before that the server's 90-day LTV covers the
+    early part of the month only, so it is not shown. */
+export function cohortRowsFrom(answer, ctx = {}) {
+  const J = journeyOf(answer), j = J.journey;
+  const rows = j ? (j.cohorts || []).slice(-14).map(c => {
+    const tooNew = !(num(c.age_days) >= 90 + monthDays(c.month) - 1);
+    const ltv90 = tooNew ? null : num(c.ltv_90), cost = num(c.cac);
+    return { month: c.month, customers: num(c.customers), repeatRate: num(c.repeat_rate), ltv90, ltvNow: num(c.ltv_now), cost, ltvCost: tooNew ? null : (okNum(c.ltv_cac_90) ? +c.ltv_cac_90 : div(ltv90, cost)), tooNew, uncertain: !!c.uncertain, low: !(num(c.customers) >= LOW_N) };
+  }).reverse() : [];
+  return { rows, source: CUST_SRC('Cohorts by first order month; cost: Triple Whale spend over its new customers that month'), window: historyWin(j, ctx), asOf: custAsOf(ctx), state: J.state, stateNote: J.stateNote };
+}
+
+/** Repeat rate by days since the first order: one step per horizon. */
+export function repeatStepsFrom(answer, ctx = {}) {
+  const J = journeyOf(answer), j = J.journey;
+  const series = j ? (j.curve || []).map(p => ({ label: 'Day ' + p.days, days: +p.days, value: num(p.repeat_rate), n: num(p.customers) })).sort((a, b2) => a.days - b2.days) : [];
+  return { series, source: CUST_SRC(), window: historyWin(j, ctx), asOf: custAsOf(ctx), state: J.state, stateNote: J.stateNote };
+}
+
+/** Days from first to second order, binned (journey.gap_buckets), and the median. Pending when the server has no bins yet. */
+export function gapBinsFrom(answer, ctx = {}) {
+  const J = journeyOf(answer), j = J.journey;
+  const base = { source: CUST_SRC('Customers with 2 or more orders'), window: historyWin(j, ctx), asOf: custAsOf(ctx) };
+  if (!j) return { ...base, bins: [], median: null, total: null, medianBin: -1, state: J.state, stateNote: J.stateNote };
+  if (!Array.isArray(j.gap_buckets)) return { ...base, bins: [], median: num(j.days_to_second), total: null, medianBin: -1, state: 'pending', stateNote: 'Days to second order by bucket is not on this brand yet' };
+  const bins = j.gap_buckets.map(g => ({ from: +g.from, to: g.to == null ? null : +g.to, count: num(g.customers) || 0, label: g.to == null ? g.from + '+' : g.from + ' to ' + g.to }));
+  const median = num(j.days_to_second);
+  const medianBin = median == null ? -1 : bins.findIndex(b2 => median >= b2.from && (b2.to == null || median <= b2.to));
+  return { ...base, bins, median, medianBin, total: bins.reduce((t, b2) => t + b2.count, 0), state: 'ok', stateNote: null };
+}
+
+/** First product -> second product (2 columns) from products.first[].then[]. withNone adds "Other or no second order". */
+export function firstProductFlowFrom(answer, ctx = {}, { withNone = false, thumbs = null } = {}) {
+  const J = journeyOf(answer), j = J.journey;
+  const base = { source: CUST_SRC('Products in the cart before the order; top 8 first products, top 3 next'), window: historyWin(j, ctx), asOf: custAsOf(ctx), state: J.state, stateNote: J.stateNote };
+  const first = j && j.products ? j.products.first || [] : [];
+  const links = [], rows = [];
+  for (const p of first) {
+    const n = num(p.customers) || 0;
+    let used = 0;
+    for (const t of p.then || []) { const v = Math.min(num(t.customers) || 0, n - used); if (v > 0) { links.push({ from: '1:' + p.name, to: '2:' + t.name, value: v }); used += v; } }
+    if (withNone && n - used > 0) links.push({ from: '1:' + p.name, to: '2:Other or no second order', value: n - used });
+    rows.push({ id: p.id, name: p.name, customers: n, share: num(p.share), repeat90: num(p.repeat_rate) });
+  }
+  const tot = new Map();
+  links.forEach(l => { for (const id of [l.from, l.to]) tot.set(id, tot.get(id) || { i: 0, o: 0 }); tot.get(l.from).o += l.value; tot.get(l.to).i += l.value; });
+  const columns = [1, 2].map(c => [...tot.entries()].filter(([id]) => id.startsWith(c + ':'))
+    .map(([id, v]) => ({ id, label: id.slice(2), value: Math.max(v.i, v.o), thumb: thumbs ? thumbs[id.slice(2)] || null : null }))
+    .sort((a, b2) => (/^Other or no/.test(a.label) - /^Other or no/.test(b2.label)) || b2.value - a.value));
+  return { ...base, columns, links, rows, coverage: j && j.products ? num(j.products.coverage) : null };
+}
+
+/** New vs returning in the range (the journey's window block: orders and sales from people who bought before it). */
+export function newVsReturningFrom(window, prevWindow, ctx = {}) {
+  const one = w => (w && okNum(w.orders) ? { from: w.from, to: w.to, orders: { total: +w.orders, returning: num(w.returning_orders) || 0, new: +w.orders - (num(w.returning_orders) || 0) },
+    sales: { total: num(w.revenue), returning: num(w.returning_revenue) || 0, new: okNum(w.revenue) ? +w.revenue - (num(w.returning_revenue) || 0) : null }, returningShare: num(w.returning_share) } : null);
+  const now = one(window), prev = one(prevWindow);
+  return { now, prev, source: CUST_SRC('Returning = bought before the range opened'), window: (ctx && ctx.win) || null, asOf: custAsOf(ctx),
+    state: now ? 'ok' : 'pending', stateNote: now ? null : 'No orders in this range yet' };
+}
+
+/* ---------- channel overlap (/api/hub/paths) ---------- */
+const CH_ID = { Meta: 'meta', Google: 'google', TikTok: 'tiktok', Pinterest: 'pinterest', 'Email and SMS': 'email', 'Organic and direct': 'direct' };
+export const channelId = name => CH_ID[name] || 'other';
+function pathsState(paths) {
+  if (!paths) return { state: 'error', stateNote: 'Could not read the paths' };
+  if (paths.error) return { state: 'error', stateNote: String(paths.error) };
+  if (!okNum(paths.orders)) return { state: 'pending', stateNote: 'No paths for this range yet' };
+  return { state: 'ok', stateNote: null };
+}
+const pathsWin = (paths, ctx) => (paths && paths.from && paths.to ? { ...((ctx && ctx.win) || {}), from: paths.from, to: paths.to } : (ctx && ctx.win) || null);
+
+/** Claimed vs real: each channel claims every order it touched; the real count is each order once.
+    doublePct = (claimed - real) / real. matrixPct: share of the ROW channel's orders that also touched the COLUMN
+    channel; a cell under 30 orders keeps its count only (no percent). */
+export function overlapFrom(paths, ctx = {}) {
+  const S = pathsState(paths);
+  const base = { source: CUST_SRC('Paid ad clicks per order, Triple Whale linear (all)'), window: pathsWin(paths, ctx), asOf: custAsOf(ctx), ...S };
+  if (S.state !== 'ok') return { ...base, claimed: null, real: null, doublePct: null, store: null, rows: [], matrixPct: { labels: [], values: [], counts: [] }, low: false };
+  const C = paths.channels || [], M = paths.matrix || [];
+  const rows = (paths.solo || []).map(r => ({ channel: r.channel, id: channelId(r.channel), touched: num(r.orders) || 0, solo: num(r.solo) || 0, shared: num(r.shared) || 0, revenue: num(r.revenue) }));
+  const claimed = rows.reduce((t, r) => t + r.touched, 0), real = +paths.orders;
+  const keep = C.map((_, i) => i).filter(i => (M[i] || [])[i] > 0);
+  const counts = keep.map(i => keep.map(k => M[i][k]));
+  const values = keep.map(i => keep.map(k => (M[i][i] && M[i][k] >= LOW_N ? M[i][k] / M[i][i] : null)));
+  return { ...base, claimed, real, doublePct: real ? (claimed - real) / real : null, store: num(paths.store_orders), revenue: num(paths.revenue),
+    rows, matrixPct: { labels: keep.map(i => C[i]), values, counts }, low: real < LOW_N, capped: !!paths.capped, cut: paths.cut || null };
+}
+
+/** The ribbon: columns and links for kit flowChart. by 'channel': first ad click -> last ad click -> order source
+    (3 columns); by 'ad': first ad -> last ad (2 columns), ads past the top `top` folded into "Other ads".
+    Link sums equal orders; every node's value is the larger of what flows in and out. */
+export function pathFlowFrom(paths, { by = 'channel', thumbs = null, top = 8 } = {}, ctx = {}) {
+  const S = pathsState(paths);
+  const base = { source: CUST_SRC('Paid ad clicks only; email and organic are the order’s last click only'), window: pathsWin(paths, ctx), asOf: custAsOf(ctx), ...S, by };
+  if (S.state !== 'ok') return { ...base, columns: [], links: [], orders: null, columnLabels: [] };
+  const raw = by === 'ad' ? paths.ad_flow || [] : paths.flow || [];
+  const keyOf = n => (by === 'ad' ? n.col + ':' + n.id : n.col + ':' + n.name);
+  /* fold ads past the top N per column into Other ads (the server folds too; this keeps any answer honest) */
+  let keepIds = null;
+  if (by === 'ad') {
+    const score = new Map();
+    raw.forEach(l => { for (const n of [l.from, l.to]) if (n.id !== 'other') score.set(n.col + ':' + n.id, (score.get(n.col + ':' + n.id) || 0) + (num(l.orders) || 0)); });
+    keepIds = new Set([1, 2].flatMap(c => [...score.entries()].filter(([k]) => k.startsWith(c + ':')).sort((a, b2) => b2[1] - a[1]).slice(0, top).map(([k]) => k)));
+  }
+  const nodeOf = n => (by === 'ad' && (n.id === 'other' || !keepIds.has(keyOf(n))) ? { key: n.col + ':other', label: 'Other ads', platform: null, adId: null } : { key: keyOf(n), label: n.name, platform: n.platform || n.name, adId: by === 'ad' ? n.id : null });
+  const linkMap = new Map(), info = new Map();
+  raw.forEach(l => {
+    const a = nodeOf(l.from), z = nodeOf(l.to), v = num(l.orders) || 0;
+    if (!v) return;
+    info.set(a.key, a); info.set(z.key, z);
+    const k = a.key + '>' + z.key;
+    linkMap.set(k, { from: a.key, to: z.key, value: (linkMap.has(k) ? linkMap.get(k).value : 0) + v });
+  });
+  const links = [...linkMap.values()];
+  const tot = new Map();
+  links.forEach(l => { for (const id of [l.from, l.to]) if (!tot.has(id)) tot.set(id, { i: 0, o: 0 }); tot.get(l.from).o += l.value; tot.get(l.to).i += l.value; });
+  const ncol = by === 'ad' ? 2 : 3;
+  const columns = Array.from({ length: ncol }, (_, c) => [...tot.entries()].filter(([id]) => id.startsWith((c + 1) + ':')).map(([id, v]) => {
+    const n = info.get(id);
+    return { id, label: n.label, value: Math.max(v.i, v.o), thumb: thumbs && n.adId ? thumbs[n.adId] || null : null, logo: by === 'channel' ? channelId(n.label) : n.platform ? channelId(n.platform) : null };
+  }).sort((a, b2) => (a.label === 'Other ads') - (b2.label === 'Other ads') || b2.value - a.value));
+  return { ...base, columns, links, orders: +paths.orders,
+    columnLabels: by === 'ad' ? ['First ad clicked', 'Last ad clicked'] : ['First ad click', 'Last ad click', 'Order source'] };
+}
+
+/** The ranked paths: shares add to 100% ("Other paths" folds the rest of the orders). */
+export function pathRowsFrom(paths, ctx = {}) {
+  const S = pathsState(paths);
+  const base = { source: CUST_SRC('Repeats in a row collapsed: Meta, Meta, Google reads Meta then Google'), window: pathsWin(paths, ctx), asOf: custAsOf(ctx), ...S };
+  if (S.state !== 'ok') return { ...base, rows: [], total: null };
+  const total = +paths.orders;
+  const top = (paths.top_paths || []).filter(p => Array.isArray(p.path) && p.path.length);
+  const rows = top.map(p => ({ label: p.path.join(' then '), chain: p.path.map(c => ({ id: channelId(c), label: c })), value: num(p.orders) || 0, revenue: num(p.revenue) }));
+  const shown = rows.reduce((t, r) => t + r.value, 0);
+  if (total > shown) rows.push({ label: 'Other paths', chain: null, value: total - shown, revenue: null, other: true });
+  rows.forEach(r => { r.share = total ? r.value / total : null; });
+  return { ...base, rows, total };
+}
+
 /* ======================= by key ======================= */
 const BY_KEY = {
   store_sales: storeSales, orders, new_customers: newCustomers, aov, ad_spend: adSpend, store_mer: storeMer, new_customer_mer: newCustomerMer, cac,
