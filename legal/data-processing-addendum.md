@@ -26,6 +26,7 @@ Client connects:
 | Shopify | Order counts and first-order dates | Reporting new versus returning customers and how customer value develops |
 | Shopify | Product and variant costs | Gross margin reporting |
 | Advertising platforms | Campaign spend and performance | Managing and reporting on advertising |
+| Mobius web pixel and theme embed (only if the Client turns visit tracking on) | Visits, pages and products viewed, carts and checkout steps of shoppers who gave consent, under a random visitor id | Crediting each sale to the ad, email or link that brought it |
 
 Mobius processes this data **only** to provide the agreed services to that Client. It is
 never pooled with another client's data, never sold, never rented, never used for
@@ -33,13 +34,31 @@ Mobius's own marketing, and never used to train machine-learning models.
 
 ## 3. What Mobius stores
 
-**Mobius does not store customer-level personal data.** Customer and order data is read,
-aggregated in memory, and only aggregate figures are written to Mobius systems — monthly
-and daily totals such as revenue, order counts, ad spend, and the number of customers who
-first purchased in a given month together with their combined spend.
+Mobius stores daily and monthly totals (revenue, order counts, ad spend, the number of
+customers who first purchased in a given month and their combined spend) and **one record
+per order without personal details**: money, dates, status, sales channel, the numeric
+Shopify customer id, and the campaign tags, landing page and referring site of the visit.
 
 Mobius does **not** store customer names, email addresses, postal addresses, telephone
-numbers, payment details, or individual order or customer records.
+numbers or payment details.
+
+**Visitor data (only when the Client turns on visit tracking).** The Mobius web pixel and
+theme embed record, for shoppers who allowed analytics in the Client's cookie banner: a
+random visitor id and session id (also kept in first-party cookies on the Client's own
+website for up to a year, and on the cart), Shopify's anonymous browser id, pages and
+products viewed, cart and checkout steps, order and product numbers, amounts, the numeric
+Shopify customer id, the page path with only campaign tags and ad click ids (ad click ids
+only with marketing consent), the referring site without its query, the country and the
+kind of device. These are pseudonymous personal data. Mobius never records the IP address,
+the full browser description (user agent), names or email addresses, and removes every
+other part of a web address in the shopper's browser before anything is sent. Email
+matching is off; it is switched on for a Client only on the Client's written instruction,
+and then only a one-way hash of the email, made in the shopper's browser and keyed again
+with a Mobius secret, is stored.
+
+The Client remains responsible for its cookie banner and for telling its shoppers, in its
+own privacy notice, that it uses this analytics service. The pixel does not run for a
+shopper who has not given consent through the Client's Shopify consent settings.
 
 ## 4. Sub-processors
 
@@ -74,16 +93,23 @@ that survive the end of their engagement.
 
 Aggregated reporting data is retained while the services are active and for up to 30 days
 after they end or after the Client disconnects the data source, after which it is deleted.
+Visitor data: page view records are deleted after 90 days, raw daily copies after 30 days,
+and all visitor data within 30 days of the Client turning visit tracking off for good or
+uninstalling the app (at once on Shopify's `shop/redact` notice).
 Mobius will delete the data sooner on the Client's written request.
 
 ## 8. Assisting the Client
 
-Because Mobius holds no customer-level personal data, there is normally nothing to
-retrieve, correct or erase in response to an individual's request. Where assistance is
-nonetheless needed, Mobius will provide it, at no charge, within a reasonable period.
+Mobius holds order records and, where visit tracking is on, visitor data keyed by a random
+id and the numeric Shopify customer id, never by name or email. Mobius will help the Client
+answer an individual's request to access or erase this data, at no charge, within a
+reasonable period.
 
 Mobius receives and acts on Shopify's mandatory `customers/data_request`,
-`customers/redact` and `shop/redact` notifications.
+`customers/redact` and `shop/redact` notifications. A `customers/redact` notice deletes the
+customer's order records at once and every visit record linked to that customer number or
+their orders within a day; raw daily copies expire within 30 days. A `shop/redact` notice
+deletes everything held for the store, visitor data and raw copies included.
 
 ## 9. Personal data breach
 

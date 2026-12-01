@@ -60,6 +60,10 @@
         money, dates, status, sales channel, the anonymous Shopify customer number and how the
         visit arrived (campaign tags and landing page). Names, emails, addresses and phone
         numbers are never written to our database.</li>
+      <li><b>Visit tracking is off unless the store turns it on.</b> When it is on, the app counts
+        visits, carts and checkouts on the store under a random visitor id, only for shoppers who
+        allowed it in the store's cookie banner. No names, emails, IP addresses or full browser
+        details are stored.</li>
       <li>We never sell, rent or share your data, and we do not use it to train models.</li>
       <li>Uninstalling the app immediately stops all access. Your data is deleted within
         30 days, or sooner on request.</li>
@@ -102,7 +106,10 @@
   </ul>
   <p>Optional, and off unless the store owner turns them on inside the app:
   <code>write_products</code> and <code>write_discounts</code>, used only when the brand's team
-  asks Locus to change a product's status or price, or to create or switch off a discount code.</p>
+  asks Locus to change a product's status or price, or to create or switch off a discount code.
+  <code>write_pixels</code> and <code>read_customer_events</code>, used only when the store owner
+  presses "Turn on visit tracking": they let the app switch on its own web pixel and receive the
+  visit and checkout events that pixel measures (see Visit tracking below).</p>
   <p>Shopify's protected customer data rules also apply: the app may read a customer's name,
   email, phone and address while it processes an order (for example to tell a new customer
   from a returning one), but it does not store them.</p>
@@ -122,11 +129,39 @@
   <p>We do <b>not</b> store customer names, email addresses, postal addresses, phone numbers,
   payment details or the raw order data Shopify sends.</p>
 
+  <h2>Visit tracking (only when the store turns it on)</h2>
+  <p>A store can turn on the app's own web pixel and a small theme embed. They measure which
+  ad, email or link brought a shopper, so each sale can be credited to what brought it. This
+  is what they record, and only for shoppers who allowed analytics in the store's cookie
+  banner (the pixel itself waits for marketing consent too, and ad click ids are kept only with
+  it). If a shopper says no, nothing is recorded for them.</p>
+  <ul>
+    <li>A random visitor id and session id, kept in first-party cookies on the store's own
+      website (for up to a year) and in the browser's storage, and the same ids on the cart so
+      an order can be matched to the visit. Shopify's own anonymous browser id is kept too.</li>
+    <li>The pages viewed, products viewed or added to the cart, and checkout steps, with time,
+      product and order numbers, amounts, the cart and checkout tokens and the numeric Shopify
+      customer id.</li>
+    <li>Where the visit came from: the page path and only the campaign tags and ad click ids
+      (for example <code>utm_source</code> or <code>gclid</code>). Every other part of the web
+      address is removed in the shopper's browser before anything is sent. The referring site is
+      kept as its address without any query.</li>
+    <li>The country (from the connection) and the kind of device (phone, tablet or desktop).</li>
+  </ul>
+  <p>We do <b>not</b> store the IP address, the full browser description (user agent), names,
+  email addresses or any other part of a web address. Email matching is switched off: if it
+  is ever switched on for a store, only a one-way scrambled code (hash) of the email is made in
+  the shopper's browser and scrambled again with our own secret key; the email itself is never
+  sent or stored.</p>
+
   <h2>Where it is stored, and for how long</h2>
   <p>Data is held in Cloudflare D1 (a managed SQL database) and processed by Cloudflare
   Workers, encrypted at rest. Testing uses a separate database with fictional data, never
   store data. Access is restricted to Mobius Digital staff who need it. Reporting
-  data is retained while the app is installed and for up to 30 days afterwards, then deleted.</p>
+  data is retained while the app is installed and for up to 30 days afterwards, then deleted.
+  Visit tracking records are kept in a separate Cloudflare database. Page view records are
+  deleted after 90 days; a raw copy of each day's visit records is kept in Cloudflare storage
+  for 30 days so reports can be rebuilt, then deleted automatically.</p>
 
   <h2>Who else sees it</h2>
   <p>Your data is visible to Mobius Digital staff working on your account, and to you. We use
@@ -145,9 +180,11 @@
   <p>Shopify also relays privacy requests to us automatically. We receive and act on Shopify's
   <code>customers/data_request</code>, <code>customers/redact</code> and <code>shop/redact</code>
   webhooks. On a customer data request we export every order record we hold for that customer
-  and send it to the store owner. On a customer redaction we delete that customer's order
-  records. On a shop redaction, 48 hours after uninstall, we delete everything we hold for
-  the store.</p>
+  and send it to the store owner, with a note of any visit records held for them. On a
+  customer redaction we delete that customer's order records and, within a day, every visit
+  record linked to them (by customer number or by their orders); raw copies expire within 30
+  days. On a shop redaction, 48 hours after uninstall, we delete everything we hold for the
+  store, visit records and raw copies included.</p>
 
   <h2>Uninstalling</h2>
   <p>Uninstalling the app from your Shopify admin revokes the access token immediately and we

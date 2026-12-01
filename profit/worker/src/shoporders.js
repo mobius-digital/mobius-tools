@@ -223,6 +223,9 @@ export async function dataRequest(env, shop, body) {
   const exp = {
     shop, customer_id: cid, request_id: shopifyId(body?.data_request?.id), orders_requested: asked,
     note: 'Every record this app holds for the customer. The app stores no name, email, phone or address.',
+    /* Web pixel visitor rows (own tracking PR 2) live in the locus-track worker's database, keyed by visitor id; PR 3
+       joins them into this export. Until then this line says they exist. */
+    visitor_data: 'If the store turned on visit tracking, the app also holds visit records (pages viewed, carts, checkouts, campaign tags) linked to this customer number. They are added to this export by the tracking service.',
     orders,
   };
   const r = await env.DB.prepare(`INSERT INTO p_shop_data_requests (shop, customer_id, request_id, export_json, status) VALUES (?1, ?2, ?3, ?4, 'ready')`)

@@ -249,6 +249,25 @@ await ok('customers/redact also removes an export saved with no customer id that
   const r = await worker.fetch(new Request(`${ORIGIN}/shopify/webhooks/orders`, { method: 'POST', headers: { 'X-Shopify-Topic': 'orders/create', 'X-Shopify-Shop-Domain': SHOP, 'X-Shopify-Hmac-Sha256': sign(raw) }, body: raw }), bad, { waitUntil() {} });
   assert.equal(r.status, 500);
 });
-console.log(`\n${n}/18 passed`);
-if (n !== 18) process.exit(1);
+/* ---- own tracking PR 2: visitor rows from the web pixel are deleted by the track worker from lc_redact_queue ---- */
+await ok('customers/redact and shop/redact leave a request in lc_redact_queue; shop/redact drops the ingest key of that shop only', async () => {
+  seed();
+  try { db.exec(`DELETE FROM lc_redact_queue`); db.exec(`DELETE FROM p_lc_shop`); } catch {}
+  await hook('customers/redact', { shop_domain: SHOP, customer: { id: 777 }, orders_to_redact: [5003, 'gid://shopify/Order/5004'] });
+  const c = db.prepare(`SELECT * FROM lc_redact_queue WHERE kind = 'customer'`).get();
+  assert.equal(c.shop, SHOP); assert.equal(c.customer_id, '777'); assert.deepEqual(JSON.parse(c.order_ids), ['5003', '5004']); assert.equal(c.done_at, null);
+  db.exec(`INSERT INTO p_lc_shop (shop, act_id, ingest_key) VALUES ('${SHOP}', 'brand_a', 'k_a_0123456789abcdef'), ('${OTHER}', 'brand_b', 'k_b_0123456789abcdef')`);
+  await hook('shop/redact', { shop_domain: SHOP });
+  assert.equal(count('lc_redact_queue', `kind = 'shop' AND shop = '${SHOP}'`), 1);
+  assert.equal(count('p_lc_shop', `shop = '${SHOP}'`), 0); assert.equal(count('p_lc_shop', `shop = '${OTHER}'`), 1, 'another shop keeps its key');
+  // a bad signature queues nothing
+  const before = count('lc_redact_queue');
+  assert.equal((await hook('customers/redact', { shop_domain: SHOP, customer: { id: 1 } }, { hmac: 'bad' })).status, 401);
+  assert.equal(count('lc_redact_queue'), before);
+  // the data request export says visitor records exist
+  await hook('customers/data_request', { shop_domain: SHOP, customer: { id: 777 } });
+  assert.match(JSON.parse(db.prepare(`SELECT export_json FROM p_shop_data_requests ORDER BY id DESC`).get().export_json).visitor_data, /visit records/);
+});
+console.log(`\n${n}/19 passed`);
+if (n !== 19) process.exit(1);
 

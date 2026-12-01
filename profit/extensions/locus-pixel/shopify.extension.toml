@@ -1,0 +1,35 @@
+# Locus web pixel (2026-12-01, own tracking PR 2). App pixel in Shopify's strict sandbox: measures visits and checkouts
+# so sales can be credited to the ads that brought them. Format: shopify.dev/docs/apps/build/marketing-analytics/build-web-pixels
+# `uid` is written by the Shopify CLI on the first `shopify app deploy`; commit the line it adds.
+name = "locus-pixel"
+type = "web_pixel_extension"
+runtime_context = "strict"
+
+# The pixel runs only when the shopper allowed analytics AND marketing, and it counts as a sale of data (no run after
+# an opt-out). All four purposes must be declared to override Shopify's defaults.
+[customer_privacy]
+analytics = true
+marketing = true
+preferences = false
+sale_of_data = "enabled"
+
+# Set per store by the profit worker (shoppixel.js webPixelCreate / webPixelUpdate). The only field type pixels
+# support is single_line_text_field.
+[settings]
+type = "object"
+
+[settings.fields.accountID]
+name = "Ingest key"
+description = "This store's Locus ingest key"
+type = "single_line_text_field"
+validations = [ { name = "min", value = "16" } ]
+
+[settings.fields.endpoint]
+name = "Endpoint"
+description = "Where events are sent"
+type = "single_line_text_field"
+
+[settings.fields.em]
+name = "Email matching"
+description = "1 = send a hash of the checkout email, 0 = off"
+type = "single_line_text_field"

@@ -1,0 +1,12 @@
+{% comment %}
+  Locus visit tracking. The script (assets/locus-embed.js) loads async in the head, waits for the store's cookie
+  consent and does nothing until the shopper allows analytics. No markup, no settings.
+{% endcomment %}
+{% schema %}
+{
+  "name": "Locus visit tracking",
+  "target": "head",
+  "javascript": "locus-embed.js",
+  "settings": []
+}
+{% endschema %}
