@@ -42,7 +42,9 @@ export async function klaviyoFor(brand, what, { id = null, fresh = false } = {})
   const r = await get(klPath(brand.id, what, id), 'ah', { fresh, maxAge: what === 'flow' ? 30 * 60e3 : 10 * 60e3 });
   if (r.error) return { data: null, asOf: null, error: r.error };
   if (r.data && r.data.error) return { data: null, asOf: r.asOf, error: String(r.data.error) };
-  return { data: r.data, asOf: r.asOf, error: null };
+  /* the worker keeps Klaviyo answers for hours: its cached_at is when Klaviyo was really read */
+  const kept = r.data && r.data.cached_at ? Date.parse(r.data.cached_at) : NaN;
+  return { data: r.data, asOf: isFinite(kept) ? kept : r.asOf, error: null };
 }
 
 /** The answer a model takes: the data, or { error } so each source keeps its own state. */

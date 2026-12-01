@@ -75,14 +75,14 @@ function campaigns(act) {
   const f = factor(act), k = shift();
   return { timezone: 'America/Chicago', campaigns: SENT.map(([id, name, sent, channel, rec, open, click, sales, orders, unsub, preview]) => {
     const d = moved(sent, k), rcp = Math.round(rec * f);
-    return { id, message_id: id + 'm', channel, name, subject: name, preview, status: 'Sent', sent: d, send_time: d + 'T' + (channel === 'sms' ? '18:05' : '17:00') + ':00',
+    return { id, message_id: id + 'm', channel, name, subject: name, preview, status: 'Sent', sent: d, /* Klaviyo answers in UTC: 5pm Central is 23:00 UTC */ send_time: d + 'T' + (channel === 'sms' ? '23:05' : '23:00') + ':00+00:00',
       audiences: { included: channel === 'sms' ? ['list_text'] : ['list_news', 'seg_engaged'], excluded: ['seg_unengaged'] },
       recipients: rcp, delivered: Math.round(rcp * 0.991), open_rate: open, click_rate: click, conversions: Math.round(orders * SCALE * f), conversion_value: r2(sales * SCALE * f),
       conversion_rate: rcp ? Math.round(orders * SCALE * f) / rcp : null, unsubscribe_rate: unsub };
   }).reverse(),
   upcoming: [
-    { id: 'u1', channel: 'email', name: 'Holiday gift guide', subject: 'Holiday gift guide', status: 'Scheduled', send_at: addDays(today(), 1) + 'T17:00:00' },
-    { id: 'u2', channel: 'sms', name: 'Gift guide (text)', subject: 'Gift guide (text)', status: 'Scheduled', send_at: addDays(today(), 1) + 'T17:05:00' },
+    { id: 'u1', channel: 'email', name: 'Holiday gift guide', subject: 'Holiday gift guide', status: 'Scheduled', send_at: addDays(today(), 1) + 'T23:00:00+00:00' },
+    { id: 'u2', channel: 'sms', name: 'Gift guide (text)', subject: 'Gift guide (text)', status: 'Scheduled', send_at: addDays(today(), 1) + 'T23:05:00+00:00' },
     { id: 'u3', channel: 'email', name: 'Last day to ship for the holidays', status: 'Draft', send_at: null },
   ],
   results_note: 'conversion_value is revenue attributed to the campaign by Klaviyo (Placed Order), not Triple Whale.' };

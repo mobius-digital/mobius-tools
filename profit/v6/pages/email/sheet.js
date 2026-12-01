@@ -5,7 +5,7 @@
 
 import { h, ic, swap, drawer, empty, button, tooltip, pill, srcIcon, stackBar } from '../../kit.js';
 import { money, num, pct, datesLabel } from '../../fmt.js';
-import { sendFacts, audienceText, HOW_COUNTED, ok } from './model.js';
+import { sendFacts, audienceText, HOW_COUNTED, TW_TIP, ok } from './model.js';
 
 const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 export const day = s => (/^\d{4}-\d{2}-\d{2}/.test(String(s || '')) ? MON[+String(s).slice(5, 7) - 1] + ' ' + (+String(s).slice(8, 10)) : '');
@@ -39,18 +39,21 @@ export function klaviyoState(brand, { noKey, error }, what = 'These numbers') {
     action: button('Open Brand settings', { href: settingsHref(brand), size: 'sm', icon: 'gear' }) });
   return empty({ title: 'Klaviyo did not answer', icon: 'alert', text: String(error || 'Try again in a minute.') });
 }
-/** The line every tab ends on: how each number is counted, and that the two counts are never added. */
-export function footLine(extra) {
+/** The line every tab ends on: how each number is counted. Both are Klaviyo's credit, so never added. */
+export function footLine(extra, { share = false } = {}) {
   return h('footer', { class: 'em-foot' },
-    h('p', null, srcIcon('triple_whale', { size: 12 }), ' ', HOW_COUNTED.lead),
+    h('p', null, srcIcon('triple_whale', { size: 12, tip: TW_TIP }), ' ', HOW_COUNTED.lead),
     h('p', null, srcIcon('klaviyo', { size: 12 }), ' ', HOW_COUNTED.second),
     h('p', null, HOW_COUNTED.never),
+    share ? h('p', null, HOW_COUNTED.share) : null,
     extra ? h('p', null, extra) : null);
 }
+/** A plain-words line for a part Klaviyo did not return (never shown on a healthy read). */
+export const notReadLine = text => (text ? h('p', { class: 'em-warn', role: 'status' }, ic('alert'), ' ', text) : null);
 /** A tile: label with its source logo, the big value, a line under it, an optional part (a bar) and a foot. */
 export function tile({ label, source, value, under, part, foot, state }) {
   return h('div', { class: 'em-tile' + (state ? ' ' + state : '') },
-    h('div', { class: 'em-tl' }, source ? srcIcon(source, { size: 14 }) : null, h('span', null, label)),
+    h('div', { class: 'em-tl' }, source ? srcIcon(source, { size: 14, tip: source === 'triple_whale' ? TW_TIP : undefined }) : null, h('span', null, label)),
     h('div', { class: 'em-tv num' }, value),
     under ? h('div', { class: 'em-tu' }, under) : null,
     part || null,
@@ -104,16 +107,16 @@ export function openSend(r) {
   const f = sendFacts(r), sms = r.channel === 'sms';
   const body = h('div', { class: 'em-send' },
     h('section', { class: 'em-msg' },
-      h('small', null, sms ? 'Text' : 'Email', r.send_time ? ', sent ' + when(r.send_time) : r.sent ? ', sent ' + day(r.sent) : ''),
+      h('small', null, sms ? 'Text' : 'Email', r.send_local ? ', sent ' + when(r.send_local) : r.sent ? ', sent ' + day(r.sent) : ''),
       h('b', null, r.subject || r.name),
       r.preview ? h('p', null, r.preview) : null),
     kv([
-      ['Sent', when(r.send_time) || day(r.sent) || 'Not read'],
+      ['Sent', when(r.send_local) || day(r.sent) || 'Not read'],
       ['Audience', audienceText(r.audiences) || 'Not read'],
-      ['Sent to', ok(r.recipients) ? num(r.recipients) + ' people' : 'No data'],
+      ['Sent to', ok(r.recipients) ? num(r.recipients) + ' people' : r.notRead ? 'Not read' : 'No data'],
     ]),
     h('h3', { class: 'em-h3' }, 'Results', pill('quiet', "Klaviyo's count")),
-    kv([
+    r.notRead ? notReadLine('Klaviyo did not return results for this send, so none are shown. They are not zero.') : kv([
       !sms && ['Opened', rate(r.open_rate) + (ok(f.opened) ? ', ' + num(f.opened) + ' people' : '')],
       ['Clicked', rate(r.click_rate, 2) + (ok(f.clicked) ? ', ' + num(f.clicked) + ' people' : '')],
       ['Orders', count(r.orders)],

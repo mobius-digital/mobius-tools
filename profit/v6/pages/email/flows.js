@@ -1,15 +1,16 @@
 /* Email and SMS > Flows. "Are the always-on emails and texts there, and earning?"
-   Header: flows are read on Klaviyo's last 90 days, whatever dates are picked. The five core flows (Welcome,
-   Abandoned cart, Browse abandonment, Post purchase, Win back) as slots, matched by trigger where Klaviyo gives one
-   that names it, else by name (and the slot says which). Then every flow with its status and results; a row opens to
-   its messages (Klaviyo what=flow&id=, read on first open).
+   Header: flows are read on Klaviyo's last 90 days, so the page has no date range or compare. The five core flows
+   (Welcome, Abandoned cart, Browse abandonment, Post purchase, Win back) as slots, matched by trigger and name, then
+   name alone, then trigger alone ("by trigger only"); the slot says which. Then every flow with its status and
+   results; a row opens to its messages (Klaviyo what=flow&id=, read on first open). Results Klaviyo did not return
+   are dashes with the reason, never zeros.
    Reads: Klaviyo what=flows_report and what=flow. Read only; no load(). */
 
 import { h, swap, addStyles, skeleton, errorState, staleStamp, block, dataTable, statusDot, toast } from '../../kit.js';
 import { money } from '../../fmt.js';
 import { klaviyoFor, oldest } from './reads.js';
 import { flowsModel, flowMessages, ok } from './model.js';
-import { footLine, klaviyoState, usd, rate } from './sheet.js';
+import { footLine, klaviyoState, usd, rate, notReadLine } from './sheet.js';
 import { CSS } from './styles.js';
 
 let TICKET = 0, ALIVE = false;
@@ -25,7 +26,7 @@ const channelWords = ch => (ch && ch.length ? ch.map(c => (c === 'sms' ? 'Text' 
 
 export default {
   title: 'Email and SMS',
-  controls: ['range', 'compare'],
+  controls: [],
   render(el, ctx) {
     addStyles('em-css', CSS);
     ctx.setHead({ ownModel: true });
@@ -42,14 +43,15 @@ export default {
 
 function draw(root, ctx, d, refresh, my) {
   const m = d.model;
-  const top = h('div', { class: 'em-top' }, h('span', null, h('b', null, LAST_90), ', whatever dates are picked at the top.'), h('span', { class: 'sp' }), staleStamp({ asOf: d.asOf, onRefresh: refresh }));
+  const top = h('div', { class: 'em-top' }, h('span', null, h('b', null, LAST_90), '.'), h('span', { class: 'sp' }), staleStamp({ asOf: d.asOf, onRefresh: refresh }));
   if (m.error) { swap(root, top, block({ title: 'Flows', range: 'Last 90 days', source: 'Klaviyo', share: false }, klaviyoState(ctx.brand, m, 'Flows')), footLine()); return; }
   const tableBox = h('div');
-  swap(root, top, core(m), block({ title: 'Every flow', range: "Last 90 days · Klaviyo's count · tap a flow for its messages", source: 'Klaviyo', share: false, flush: true }, tableBox),
-    footLine(m.note ? 'Klaviyo says: ' + m.note : null));
+  swap(root, top, notReadLine(m.reason), core(m), block({ title: 'Every flow', range: "Last 90 days · Klaviyo's count · tap a flow for its messages", source: 'Klaviyo', share: false, flush: true }, tableBox),
+    footLine());
   flowTable(tableBox, ctx, m.rows, my);
 }
 
+const HOW = { both: 'Matched by trigger and name', name: 'Matched by name', trigger: 'Matched by trigger only' };
 function core(m) {
   return block({ title: 'The five core flows', range: 'Live or not, and what each made in the last 90 days', source: 'Klaviyo', share: false },
     h('div', { class: 'em-core' }, m.core.map(c => {
@@ -58,8 +60,8 @@ function core(m) {
         h('b', null, c.label),
         f ? flowStatus(f.status) : statusDot('bad', 'Not found'),
         f ? h('span', { title: f.name }, f.name) : h('span', null, 'No flow by this name'),
-        f ? h('span', { class: 'num' }, usd(f.sales || 0) + ' sales') : null,
-        h('small', null, f ? (c.how === 'trigger' ? 'Matched by trigger: ' + f.trigger : 'Matched by name') : 'Looked for by trigger and name'));
+        f ? h('span', { class: 'num' }, f.notRead ? 'Sales not read' : usd(f.sales || 0) + ' sales') : null,
+        h('small', null, f ? HOW[c.how] + (c.how === 'trigger' ? ': ' + f.trigger : '') : 'Looked for by name and trigger'));
     })));
 }
 
@@ -71,8 +73,8 @@ function flowTable(box, ctx, rows, my) {
     { id: 'status', label: 'Status', format: 'text', cell: r => (r.msg ? (r.channel === 'sms' ? 'Text' : 'Email') : busy.has(r.id) ? 'Reading' : flowStatus(r.status)) },
     { id: 'channels', label: 'Sends by', format: 'text', value: r => (r.msg ? null : channelWords(r.channels)), cell: r => (r.msg ? '' : channelWords(r.channels)) },
     { id: 'recipients', label: 'Messages', format: 'count' },
-    { id: 'open_rate', label: 'Opened', format: 'pct', cell: r => (r.channel === 'sms' || (r.channels && r.channels.length === 1 && r.channels[0] === 'sms') ? 'Text' : rate(r.open_rate)) },
-    { id: 'click_rate', label: 'Clicked', format: 'pct', cell: r => rate(r.click_rate) },
+    { id: 'open_rate', label: 'Opened', format: 'pct', cell: r => (r.notRead ? '' : r.channel === 'sms' || (r.channels && r.channels.length === 1 && r.channels[0] === 'sms') ? 'Text' : rate(r.open_rate)) },
+    { id: 'click_rate', label: 'Clicked', format: 'pct', cell: r => (r.notRead ? '' : rate(r.click_rate)) },
     { id: 'orders', label: 'Orders', format: 'count' },
     { id: 'sales', label: "Sales, Klaviyo's count", format: 'money' },
     { id: 'per_message', label: 'Per message', format: 'money_precise', cell: r => (ok(r.per_message) ? money(r.per_message, { cents: true }) : '') },

@@ -898,7 +898,14 @@ test `tests/email.mjs`.
 - Live check done by reading the code: `cur.email` is Triple Whale's metric `klaviyoPlacedOrderSales`, which is
   Klaviyo's own placed order credit as Triple Whale imports it (profit `worker.js` channelsFor comment, engine
   `numbers/catalog.js`), not Triple Whale's pixel. The lead keeps the "Triple Whale" source and its definition says
-  "Klaviyo's credit, as Triple Whale carries it". Not checked against a live answer.
+  "Klaviyo's credit, read through Triple Whale". Not checked against a live answer.
+- Review fixes (Fable review of PR 423): both numbers are labeled as Klaviyo's credit read two ways, and the gap is a
+  "Timing difference" hidden on windows with today in them, under $50 or 2%, or before Klaviyo's coverage (daily from
+  its `from`, campaigns 90 days of results and the newest 60 sends). Klaviyo send times are UTC and are dated in the
+  account zone. A results read that failed (HTTP 200 with results_note) shows dashes and a plain reason, never zeros.
+  Welcome slot: trigger and name, then name, then trigger only. Share says "all Shopify sales (not tax)". No compare
+  on Today. "Biggest list", net line "email subscribers, whole account". asOf uses the worker's `cached_at`.
+  Controls: Overview range and compare, Campaigns range, Flows none.
 - Cut: all writes, rendered emails, 48h curve, deliverability, Needs a look, By audience, send time grid, A/B,
   products and codes, signup forms, list health, Attentive (one line), Suggestions.
 

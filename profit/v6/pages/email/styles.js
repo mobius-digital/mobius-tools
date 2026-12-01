@@ -67,6 +67,8 @@ export const CSS = `
 .em-slot small { font-size: var(--fs-11); color: var(--muted); }
 .em-slot.miss { background: transparent; box-shadow: inset 0 0 0 1px var(--line); }
 .em-quiet { margin: 0; font-size: var(--fs-12); color: var(--muted); }
+.em-warn { display: flex; align-items: center; gap: 6px; margin: 0; font-size: var(--fs-12); color: var(--ink-2); }
+.em-warn svg { width: 14px; height: 14px; color: var(--warn); flex: none; }
 .em-send { display: grid; gap: var(--sp-4); }
 .em-msg { display: grid; gap: 6px; padding: var(--sp-3) var(--sp-4); border: 1px solid var(--line); border-radius: var(--r-card); }
 .em-msg small { font-size: var(--fs-12); color: var(--muted); }
