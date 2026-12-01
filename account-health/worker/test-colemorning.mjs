@@ -34,7 +34,7 @@ function deps(over = {}) {
     settings, posts,
     getSetting: async (env, k) => settings[k] ?? null,
     putSetting: async (env, k, v) => { settings[k] = v; },
-    centralDate: () => '2026-11-18', centralHour: () => 7, addDays,
+    centralDate: () => '2026-11-18', centralHour: () => 5, addDays,
     listAccounts: async () => ACCTS,
     briefData: async (env, a, upTo) => a.act_id === 'brand_quiet' ? bd(a.act_id, upTo, { none: true })
       : a.act_id === 'brand_dartee_golf' ? bd(a.act_id, upTo, { sales: 2000, spend: 1000, mtdSales: 20000 })
@@ -110,9 +110,9 @@ await ok('Monday: adds last week, across a month boundary', async () => {
   assert.match(b.message.text, /Last week 5\.80x\./);   // 2900 a day online / 500 a day spend
 });
 
-await ok('tick: 7am gate, sends once, quiet switch, waits for missing data until 9am', async () => {
-  let d = deps({ centralHour: () => 6 });
-  assert.match((await coleMorningTick(env, d)).skipped, /before 7am/);
+await ok('tick: 5am gate, sends once, quiet switch, waits for missing data until 7am', async () => {
+  let d = deps({ centralHour: () => 4 });
+  assert.match((await coleMorningTick(env, d)).skipped, /before 5am/);
   d = deps();
   const r = await coleMorningTick(env, d);
   assert.equal(r.status, 'sent');
@@ -127,9 +127,22 @@ await ok('tick: 7am gate, sends once, quiet switch, waits for missing data until
   const w = deps(miss);
   assert.ok((await coleMorningTick(env, w)).waiting);
   assert.equal(w.posts.length, 0);
-  const w9 = deps({ ...miss, centralHour: () => 9 });
+  const w9 = deps({ ...miss, centralHour: () => 7 });
   assert.equal((await coleMorningTick(env, w9)).status, 'sent');
   assert.match(w9.posts.find(p => p[0] === 'chat.postMessage')[1].text, /no numbers for yesterday yet/);
+});
+
+await ok('tick: a yesterday synced before the brand midnight waits until 7am', async () => {
+  const lateEnv = { DB: { prepare: sql => ({ bind: () => ({ all: async () => ({ results: /synced_at/.test(sql) ? [{ act_id: 'brand_dartee_golf', synced_at: '2026-11-17 22:00:00' }] : [] }) }) }) } };
+  const localDate = (tz, t) => t.toISOString().slice(0, 10);
+  const w = deps({ localDate });
+  const r = await coleMorningTick(lateEnv, w);
+  assert.deepEqual(r.waiting, ['Dartee Golf']);
+  assert.equal(w.posts.length, 0);
+  const w7 = deps({ localDate, centralHour: () => 7 });
+  assert.equal((await coleMorningTick(lateEnv, w7)).status, 'sent');
+  const fresh = { DB: { prepare: sql => ({ bind: () => ({ all: async () => ({ results: /synced_at/.test(sql) ? [{ act_id: 'brand_dartee_golf', synced_at: '2026-11-18 09:00:00' }] : [] }) }) }) } };
+  assert.equal((await coleMorningTick(fresh, deps({ localDate }))).status, 'sent');
 });
 
 await ok('tick: out of budget mid build defers, never a partial DM', async () => {

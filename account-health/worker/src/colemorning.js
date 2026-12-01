@@ -1,6 +1,6 @@
 /* COLE'S MORNING DM (2026-12-01). Cole had no morning update once the Black Friday check-ins ended Nov 30: the 5am
  * "Your work today" DM is task counts, the morning line DM and the morning card are off, and the Daily Brief is the
- * client's message. This is HIS: one Slack DM at 7am Central, every day, "yesterday vs plan" for every active brand.
+ * client's message. This is HIS: one Slack DM at 5am Central, every day (Cole 2026-12-01: 5am, not 7am), "yesterday vs plan" for every active brand.
  *
  *   Top line   the agency total yesterday (online store sales, all ad spend, MER) and how many brands are behind plan.
  *   Monday     one more line with last week (Mon to Sun) for the agency, and each brand line ends with its week MER.
@@ -20,8 +20,8 @@
  *   One thing   = briefData's day issues (severity broken) first, else moved.js movesFor (the Day check rule: a move
  *                 of 25%+ and 1.5+ standard deviations against the brand's last 28 days), a bad move before a good one.
  *
- * Gate: hourly tick, from COLE_HOUR (7) Central until noon, once per Central day (settings `coleMorningDone` =
- * {date, status, tries, at, ts, error}). Until 9am it waits for every brand's yesterday to land; at 9 it sends what
+ * Gate: hourly tick, from COLE_HOUR (5) Central until noon, once per Central day (settings `coleMorningDone` =
+ * {date, status, tries, at, ts, error}). Until 7am it waits for every brand's yesterday to land; at 7 it sends what
  * it has. A failed send is tried again next hour, 3 tries a day. Switch: quiet job `coleMorningDm` (jobflags.js),
  * on unless the owner saves it 'off'. Goes to the owner (OWNER_EMAIL) only, as the Locus bot, never a channel.
  * Skipped brands: paused ones and The Golf Sock (moved.js SKIP), Synergy's two stores, Harborline, demo brands, and a
@@ -30,8 +30,8 @@ import { jobOn } from './jobflags.js';
 import { dmPerson } from './morning.js';
 import { movesFor, SKIP } from './moved.js';
 
-export const COLE_HOUR = 7;
-const WAIT_UNTIL = 9;      // until this Central hour the DM waits for every brand's yesterday
+export const COLE_HOUR = 5;
+const WAIT_UNTIL = 7;      // until this Central hour the DM waits for every brand's yesterday
 const MAX_TRIES = 3;
 export const SKIP_ALSO = /synergy|dental fresh|veterinary formula|harborline/i;
 export const V6_HOME = 'https://locus.go-mobius-digital.com/profit/v6/';
@@ -136,6 +136,22 @@ async function movePivots(env, acts, from, to) {
   for (const r of results || []) ((out[r.act_id] ??= {})[r.metric] ??= {})[r.date] = r.value;
   return out;
 }
+/** When each brand's `day` row was last written (tw_daily totalSales synced_at), one query. */
+async function syncedAt(env, acts, day) {
+  if (!acts.length) return {};
+  const inl = Array.from({ length: acts.length }, (_, i) => `?${i + 2}`).join(',');
+  const { results } = await env.DB.prepare(`SELECT act_id, synced_at FROM tw_daily WHERE date = ?1 AND metric = 'totalSales' AND act_id IN (${inl})`)
+    .bind(day, ...acts).all().catch(() => ({ results: [] }));
+  return Object.fromEntries((results || []).map(r => [r.act_id, r.synced_at]));
+}
+/* Whole = the row was written after the brand's own midnight ended `day` (the same test as moved.js movedAll).
+   No localDate dep or no stamp = trusted, as before. */
+export function dayWhole(stamp, tz, day, localDate) {
+  if (!stamp || !localDate) return true;
+  const t = new Date(String(stamp).replace(' ', 'T') + (/Z$|[+-]\d\d:?\d\d$/.test(String(stamp)) ? '' : 'Z'));
+  if (isNaN(t)) return true;
+  return localDate(tz || 'America/Chicago', t) > day;
+}
 
 /** Everything the DM needs, read now. d = { listAccounts, briefData, storeDaily, addDays, centralDate }. */
 export async function buildColeMorning(env, d, today = d.centralDate()) {
@@ -143,6 +159,7 @@ export async function buildColeMorning(env, d, today = d.centralDate()) {
   const wFrom = d.addDays(y, -6);
   const accts = eligible(await d.listAccounts(env, true));
   const piv = await movePivots(env, accts.map(a => a.act_id), d.addDays(y, -29), y);
+  const stamps = d.localDate ? await syncedAt(env, accts.map(a => a.act_id), y) : {};
   const rows = [];
   for (const a of accts) {
     /* Never a partial DM: out of budget = the tick tries again next hour. */
@@ -186,12 +203,14 @@ export async function buildColeMorning(env, d, today = d.centralDate()) {
       }
       week = n ? { sales: ws, spend: wp, mer: wp > 0 ? ws / wp : null } : null;
     }
-    rows.push({ act_id: a.act_id, name: a.name, month: ym, has, scope: sales[y] != null ? scope : 'all', sales: ySales, spend: ySpend,
+    /* A day synced before the brand's own midnight is still partial: waited for like a missing one (review 2026-12-01). */
+    const partial = has && !dayWhole(stamps[a.act_id], a.tz, y, d.localDate);
+    rows.push({ act_id: a.act_id, name: a.name, month: ym, has, partial, scope: sales[y] != null ? scope : 'all', sales: ySales, spend: ySpend,
       mer, gMer, pace, week, look: lookAt({ has, issues: ay && ay.issues, moves, mer, gMer }) });
   }
   const wk = monday ? rows.reduce((t, r) => r.week ? { sales: t.sales + r.week.sales, spend: t.spend + r.week.spend } : t, { sales: 0, spend: 0 }) : null;
   const week = wk ? { from: wFrom, to: y, ...wk } : null;
-  return { date: y, today, monday, rows, missing: rows.filter(r => !r.has).map(r => r.name), message: messageOf(rows, { y, monday, week }) };
+  return { date: y, today, monday, rows, missing: rows.filter(r => !r.has || r.partial).map(r => r.name), message: messageOf(rows, { y, monday, week }) };
 }
 
 /** The hourly tick. d = buildColeMorning's deps + { getSetting, putSetting, centralHour, slackApi, ownerEmail }. */
