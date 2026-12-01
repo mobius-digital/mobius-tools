@@ -118,7 +118,8 @@ export async function ensureShopDaily(env) {
   for (const s of SHOP_DAILY_DDL) await env.DB.prepare(s).run().catch(() => {});
   for (const c of SHOP_DAILY_COLS) await env.DB.prepare(`ALTER TABLE p_shop_daily ADD COLUMN ${c}`).run().catch(() => {});
   for (const c of SHOPIFY_COLS) await env.DB.prepare(`ALTER TABLE p_shopify ADD COLUMN ${c}`).run().catch(() => {});
-  if (env && env.DB) READY.add(env.DB);
+  /* memo only once the newest column reads back (review R2-3): an ALTER that failed for a passing reason is tried again */
+  if (env && env.DB && await env.DB.prepare(`SELECT web_at FROM p_shop_daily LIMIT 1`).all().then(() => true, () => false)) READY.add(env.DB);
 }
 
 const num = v => { const n = Number(v); return Number.isFinite(n) ? n : 0; };

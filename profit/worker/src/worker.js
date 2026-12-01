@@ -122,7 +122,8 @@ export function clientOnlyView(data) {
   const ads = data.ads;
   if (ads && typeof ads === 'object') {
     for (const k of ['top', 'all']) if (Array.isArray(ads[k])) ads[k].forEach(ad);
-    if (ads.standout && typeof ads.standout === 'object') delete ads.standout.name;
+    /* the old archive prints standout's name in a sentence: the whole line goes (review R2-1) */
+    delete ads.standout;
   }
   for (const k of ['forecast', 'pacing', 'store_label', 'store_source']) delete data[k];
   for (const t of [data.totals, data.previous]) if (t && typeof t === 'object') delete t.all_sales;
