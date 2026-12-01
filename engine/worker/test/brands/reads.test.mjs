@@ -139,7 +139,7 @@ test('leak: a client gets no scan stamp, no unclaimed ad account, no channel and
   const acc = await call(env, 'GET', '/ah/api/accounts', { token });
   assert.deepEqual(acc.json.accounts.map(a => a.act_id), [NORTH]);
   assert.ok(!('lastDiscover' in acc.json));
-  assert.deepEqual(acc.json.meta_available, []);
+  assert.ok(!('meta_available' in acc.json), 'the unclaimed ad account list is the agency\'s');
   for (const key of ['slack_channel', 'brief_channel', 'internal_channel', 'client_channel', 'report_config_json', 'storage_prefix']) {
     assert.ok(!(key in acc.json.accounts[0]), `a client got ${key}`);
   }
