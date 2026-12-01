@@ -767,3 +767,145 @@ reports when the asked one is not sent (S3); no "Live now" between an online sto
 read (S4); See as client draws live numbers for a draft, as a real client does (N1); an approve whose send failed
 redraws the page and keeps the server's words in a toast (N4); a stored Slack channel id is never printed as a name
 (N5). Worker side (B-web): S2 and S7 make the link's answer itself client only.
+
+## 2026-12-01: Meetings after-list (B4): Past meetings, the meeting clock, the phone
+
+- **Past meetings** (`meetings/past`, third Meetings tab, team and owner; a client gets the "The team's page" state).
+  One list, newest first: finished team meetings and client calls (ah GET `/api/calls/history`) and recordings
+  (ah GET `/api/meetings?open=0`); a recording a call's Finish made is not listed twice. A call opens read only on
+  the same page (`?call=<id>`, ah GET `/api/calls/open?id=`): the Finish result block (shared with the live page as
+  `finishedBlock` in `meeting.js`) and the lines typed on the call, team notes left out. Reopen stays on the live page.
+  A recording has **Pull tasks**: new writes `meetings.pull` (POST `/api/meetings/pull {id}`, suggests, makes nothing)
+  and `meetings.keep` (POST `/api/meetings/keep {id, items}`, one press, ticked items only, five at most).
+- **The clock**: a 4px track under the pills, planned 30/45/60/90 minutes (60 team, 30 client), elapsed fill, a tick
+  at each step's even share, "12 of 60 min", warn tone when over; Start and Reset. Kept per person in this browser
+  (`saveSetting('meet.clock:' + call.id)`), so a reload keeps it running. Hidden on a finished call. Pure
+  `clockState` in `model.js`.
+- **Phone (767px and down)**: only the pill row (and the best ads strip) scroll sideways; tiles two columns with
+  Store sales and MER full width; By platform, What we changed, Last week's tasks and Being made fold closed with the
+  count in the summary; the Scoreboard is two line rows; the typed band stays in flow; a sticky foot above the tab bar
+  with Back, "3 of 9 brands" and Next (pure `pager`); 44px targets; Present and the repeated title hidden.
+- Cut (plan): Coming up strip, Suggestions panel, typing hint, brand order setting, a server kept clock,
+  `result_json` on the history route.
+- Review fixes: recording length is Fireflies minutes; the team's Finish block on a past client call (links, not
+  filed counts, warnings, who) and team words for its typed lines; Pull keeps the worker's text as suggested plus
+  detail and area; `/api/calls/history` answers the last 30 calls of any kind or state, so the page picks the
+  finished ones, hides recordings any call made and `live_` rows, and says "Finished calls among the last 30" (a
+  `WHERE status = 'finished'` on the worker route is the real fix later); the clock is hidden in Present and a start
+  over 3 hours old counts as not started; a brand missing from the session falls back to the call title or the
+  result's name, never a raw id.
+- Checked by hand at 390x844, light and dark: `scrollWidth` 390 on Scoreboard, a brand step and Finish; the clock
+  survives a reload; a past call opens read only; Pull tasks keeps two in the sample world; no console errors.
+## 2026-12-01: Brand settings (B2, Track B plan)
+
+Built (`pages/settings/`, route `#/brand/<slug>/settings`, sections in the address `?s=goals|costs|connections|store|handsoff`):
+- **Goals and ad rules**, one sheet: goal measure (cost per sale, per new customer, ROAS, per lead), Goal ROAS, goal cost
+  per sale, per new customer, per lead, Meta, Google and TikTok goals, then the ad rules as sentences with number boxes.
+  Blank reads "Not set". Save opens a confirm with every before and after, then sends `brand.save` (ah PUT
+  `/api/accounts/:id`, one per changed brand goal) and `rules.save` (pw PUT `/api/brand/rules`, changed keys only), reads
+  `/api/brands` fresh and puts it in the session, so `goals.js` and every page read the new goal at once. Under it,
+  "What each page reads": the live `goalFor` answers for sales (month or sale plan), store MER, Meta ROAS and Meta CPA.
+- **Costs**: where each cost comes from (GET `/api/expenses` sources) and the fixed cost lines with add, edit, remove
+  (`expenses.save`, the list read fresh right before each save, max 60).
+- **Connections**: one row per source from `/api/brands`; Shopify from `/api/connections` (Connected, Open the app in
+  Shopify once with the missing scopes named, Removed, Not connected), orders days, last read, last error, install link.
+- **Store source**: mode and label; the three way control for the owner only (`store.source`).
+- **Hands off**: state ("Not saved. The server default applies." when never saved) and one switch, owner only: a fresh
+  GET `/api/accounts`, then `brand.save { id, goals: { ...current, hands_off } }`; refused when the fresh read failed.
+- `write.js`: four names and `pathOf` (`:id` filled from `body.id || body.act`, refused unless it matches
+  `^[\w-]{3,80}$`). `session.js brandOf` reads `hands_off` from `goals` or `goals_json` too. Router:
+  `BUILT.add('settings/index')`.
+- Sample world (`sample.js`): costs, connections, store source, goals objects; `sampleWrite` changes the world in this
+  tab and puts a reader in front of the fixtures for `/api/brands`, `/api/accounts`, `/api/brand/rules`, left on after
+  the page closes so Home and Ads show the saved goal.
+
+Cut (per plan): status strip, goal rulers, break-even block, product cost table and sheet upload, 14 day data strips,
+spend limit and payment status, brand basics, people and logins, history, billing, Used on chips, Sync now, tracking
+health.
+
+Checked in the sample world: Meta goal 2.20x to 2.80x on the page, then Home marks 2.73x and 2.78x ads "under goal" and
+Ads > Meta reads "ROAS goal 2.80x" in the same tab; `&as=team` has no store source or hands off control; `&as=client`
+has no input or button; 390 wide with no sideways scroll on every section; add a cost and hands off on both work.
+Not verified on real data (needs the deployed workers): the four writes against the live ah and profit workers.
+
+Review fixes (Fable, 2026-12-01, PR 402):
+- After every save, what was written is read again with `{ fresh: true }` (rules, brands, accounts, expenses, store
+  source). `write.js` empties the memory copies but the IndexedDB copy kept the old answer and the next plain read
+  painted from it (costs duplicated, hands off stuck, the Meta goal missing from Home and the calls for minutes). The
+  fresh read replaces both. `tests/settings-cache.mjs` proves it with a fake IndexedDB, a reload included.
+- A goal measure change clears the platform goals still in the old unit (sent as 0) and the confirm lists each; a
+  platform goal prints as a ratio only when the measure is ROAS, money otherwise.
+- Hands off: the server's default list (`profit/worker/src/handsoff.js`) is mirrored in `session.js`
+  (`HANDS_OFF_DEFAULT`, a test checks they match); `brandOf` and the page use it when the brand never saved the flag
+  ("Hands off (server default)"), and the switch flips the effective state. The save refuses unless the fresh goals is
+  an object.
+- A goal save that stops part way reads the brands fresh anyway and names what did save.
+- Costs: the Remove confirm says past months change too; the sheet stays open until the save lands; the amount is
+  sent as a number and "1e3" style text is refused; a line already gone toasts "Already removed."
+- Goal boxes: ROAS and times-the-goal boxes 0 to 20, whole days and results, text that is not a number refused.
+- Re-review: `goneError` and `errText` moved to `model.js`, so editing a line a teammate removed is refused instead of throwing a ReferenceError; a measure change resets every platform goal, typed ones too; a 401 or 403 part way keeps the names of what saved.
+## 2026-12-01: Creative > Production (B1, Track B plan)
+
+Built (`pages/creative/`: `production.js`, `model.js`, `reads.js`, `sample.js`, `sheet.js`, `load.js`, `review.js`,
+`styles.js`; `tests/production.mjs`):
+- **Board**: Brief, Making, Review, Ready (Scheduled sits there with a mark), Live; Off is not drawn. Three count tiles
+  that filter (Needs review, Ready to load, Late, from the server's `needs_client` and `late`; a live card is never
+  late), a Mine chip saved with `saveSetting`, "Due this week N of M ready", the read stamp with refresh.
+- **Card drawer** (`?card=<id>` in the address): ads with versions, the brief as plain lines, notes, Move to, Who has
+  it, Approve, Ask for changes, Open for review again, Approve all, Add a note, Send to the client and Take back
+  (confirm first), Copy client link, Load into Meta on a Ready card.
+- **Load**: prep, ad set and button, tick ads (12 at most, a held ad cannot be ticked), "Check N first (nothing is
+  written)" then "Load N into Meta, paused"; a changed body resets to Check. The card moves to Live only when the
+  create answer says `card: { to: 'live' }`; the page never sends a move to Live. Undo shows only once `meta.undo`
+  is in `write.js` (Track A); until then the Ads Manager link alone.
+- **Client view** (client login, See as client, `?as=client`): what waits on the client, one ad at a time, Approve and
+  Request changes through `prod.decide`; in See as client both are drawn off. No owner names.
+- 9 write names in `write.js` (`prod.*`, `launch.*`), all ah POST. Sample world: `setWriter(sampleWrite)` on load,
+  `setWriter(null)` on cleanup; changes stay in the tab.
+
+Cut (plan B1): the Ready to load tab, Live results and the Off archive, flow numbers, Suggestions, table view, week
+strip, stage history, drag and drop, upload a version, new card (a link to the current app), Frame folder, reference
+ads, mark a note fixed, the due date field.
+
+Notes: `kit/query.js setQuery` only writes its own keys (by, cmp, panel, view), so the page keeps `?card=` with its own
+replaceState helper (as Meetings does). Not checked on real data: the real board, card, prep, preview and create
+answers (sample world only).
+
+Review fixes (Fable, 2026-12-01): the page reads inside render (no load()), so a newer saved read never closes an
+open card, and leaving keeps ?card=; one card drawer at a time and one Load at a time; a new ad set reads prep again
+(ad set links follow, typed links stay); the button list matches the worker (Subscribe, Contact us); the check shows
+the button and the server's warnings; a card error after loading is said; a refused Move or owner change draws the
+saved value again (typed words in the change box and the note box are kept); an idea sent to the client is answered
+on the client page with no file_id, and the client page reads the first three cards it can answer.
+## 2026-12-01: Sign in on v6 (B3, Track B plan)
+
+Built:
+- **The sign in page** (`pages/signin/index.js`, a port of v5 `pages/_signin.js` cut to the MVP): one column, Google's
+  own button in a popup (our own button only while it loads; "Google's button did not load. Try again." when it
+  cannot), "Email me a sign-in link" with a "Check your inbox" state and Resend, and the invite page
+  (`?invite=<token>`): "<Name>, make your login", the brands, Google, "Email me a code" and a 6 digit field, or
+  "Email me a sign-in link" to the invite's own address (the invite email names that button).
+  Plain error lines in the server's own words. After a sign in the same address reloads with its hash.
+- **`pages/signin/model.js`**: `keepSession` (the five shared keys, exactly as v5), `backAddress`, `clientForward`,
+  `gateFor`, and one function per way in. Five new write names in `write.js`: `auth.google`, `auth.link`,
+  `auth.redeem`, `auth.code`, `auth.verify` (all ah, all public routes). The invite is read with
+  `readNoStore()` (new in `data.js`): never kept in memory, sessionStorage or IndexedDB (the path carries a 30 day token).
+- **`app.js`**: no token draws the sign in page; `?signin=<token>` redeems and reloads; `?invite=<token>` opens the
+  invite page; a 401 opens the sign in page with "Your sign in ran out. Sign in again to carry on." (not while the
+  sign in page is up); sign out lands on `./`. **The gate stays closed**: a client, or any role not team or owner, is
+  sent on to `../v5/` with the same params and hash and no token, before the session is set.
+- `config.js`: `GOOGLE_CLIENT_ID`, `GOOGLE_SCRIPT`, `SIGNIN_LINK_MIN`.
+
+Cut: the example card, "Start a brand", "Used last time", the welcome sheet, the teammate invite header, the old
+Google hop page.
+
+Review fixes (Fable, 2026-12-01): `/api/me` is read fresh and boot stops (after `/api/me` and again before the shell
+mounts) when the sign in page is already up, so a kept copy can never draw the app over it; `showSignin` lets a later
+try show the page when it failed to load; v5's `dropStale()` is ported (an older own `pf_token` next to a different
+shared session is dropped once on a 401 and the page reloads on the shared one); the invite page has the sign-in link
+button; the invite read is not kept. The worker change that points emailed links at v6 is its own PR (B3b), merged
+only after this page is live.
+
+Checked in the sample world only: `?sample=1&invite=1` and `?sample=1&signin=demo` draw, nothing is sent, 390 wide.
+Not verified live (needs the deployed build): one real team Google sign in on `/profit/v6/`, and one emailed link
+opened end to end (a client lands on v5).

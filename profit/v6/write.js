@@ -16,6 +16,12 @@ const W = (worker, method, path) => Object.freeze({ worker, method, path });
 export const WRITES = Object.freeze({
   'calls.state': W('ah', 'PUT', '/api/calls/state'),
   'calls.parse': W('ah', 'POST', '/api/calls/parse'),
+  /* sign in (pages/signin): public routes, no session yet */
+  'auth.google': W('ah', 'POST', '/api/google-login'),
+  'auth.link': W('ah', 'POST', '/api/clients/login-link'),
+  'auth.redeem': W('ah', 'POST', '/api/clients/signin'),
+  'auth.code': W('ah', 'POST', '/api/clients/code'),
+  'auth.verify': W('ah', 'POST', '/api/clients/code/verify'),
   'calls.finish': W('ah', 'POST', '/api/calls/finish'),
   'calls.reopen': W('ah', 'POST', '/api/calls/reopen'),
   'actions.done': W('ah', 'POST', '/api/actions/done'),
@@ -26,26 +32,52 @@ export const WRITES = Object.freeze({
   'buyer.state':    W('ah', 'POST', '/api/buyer-list/state'),    // fallback when decision fails, as v5
   'buyer.disagree': W('ah', 'POST', '/api/buyer-list/disagree'),
   'buyer.decide':   W('ah', 'POST', '/api/buyer-list/decide'),
+  'prod.move': W('ah', 'POST', '/api/production/move'),
+  'prod.field': W('ah', 'POST', '/api/production/field'),
+  'prod.decide': W('ah', 'POST', '/api/production/decide'),
+  'prod.comment': W('ah', 'POST', '/api/production/comment'),
+  'prod.send': W('ah', 'POST', '/api/production/send'),
+  'prod.share': W('ah', 'POST', '/api/production/share'),
+  'launch.prep': W('ah', 'POST', '/api/launch/batch-prep'),
+  'launch.preview': W('ah', 'POST', '/api/launch/batch-preview'),
+  'launch.create': W('ah', 'POST', '/api/launch/batch-create'),
   'report.generate': W('ah', 'POST', '/api/report-generate'),
   'read.draft': W('ah', 'POST', '/api/report-read/draft'),
   'read.save': W('ah', 'PUT', '/api/report-read'),
+  'brand.save': W('ah', 'PUT', '/api/accounts/:id'),
+  'rules.save': W('profit', 'PUT', '/api/brand/rules'),
+  'expenses.save': W('profit', 'PUT', '/api/expenses'),
+  'store.source': W('profit', 'PUT', '/api/store-source'),
   'read.approve': W('ah', 'POST', '/api/report-read/approve'),
   'report.send': W('ah', 'POST', '/api/report-send'),
+  'meetings.pull': W('ah', 'POST', '/api/meetings/pull'),
+  'meetings.keep': W('ah', 'POST', '/api/meetings/keep'),
   'report.skip': W('ah', 'POST', '/api/report-skip'),
   'report.link': W('ah', 'POST', '/api/report-link'),
   'points.write': W('ah', 'POST', '/api/report-read/points'),
+  'notes.send': W('ah', 'POST', '/api/notes'),
+  'notes.status': W('ah', 'PUT', '/api/notes/status'),
 });
 
 let WRITER = null;
 /* writes that change no number any read shows: the call's own boxes (read fresh, never from a saved copy) and the
    task parse (writes nothing). Every other write empties the read cache. */
-const KEEP_CACHE = new Set(['calls.state', 'calls.parse', 'meta.check']);
+const KEEP_CACHE = new Set(['calls.state', 'calls.parse', 'meta.check', 'notes.send']);
 const after = name => { if (!KEEP_CACHE.has(name)) resetCache(); };
 /** Tests and sample pages: fn(name, body, spec) -> answer. null puts the real door back. */
 export function setWriter(fn) { WRITER = typeof fn === 'function' ? fn : null; }
 
 const hasWin = typeof window !== 'undefined';
 const own = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
+
+/* A path with ':id' takes the brand from the body (body.id, else body.act), checked before any request. Paths with no
+   ':id' are sent as listed. */
+function pathOf(spec, body) {
+  if (!spec.path.includes(':id')) return spec.path;
+  const id = String((body && (body.id || body.act)) || '');
+  if (!/^[\w-]{3,80}$/.test(id)) throw new ApiError('Pick a brand first', 0);
+  return spec.path.replace(':id', encodeURIComponent(id));
+}
 
 /** Send one named write. -> the worker's JSON answer. */
 export async function write(name, body = {}) {
@@ -57,7 +89,7 @@ export async function write(name, body = {}) {
     return j;
   }
   if (isSample()) return { ok: true, sample: true };
-  const res = await fetch(workers()[spec.worker] + spec.path, {
+  const res = await fetch(workers()[spec.worker] + pathOf(spec, body), {
     method: spec.method,
     headers: { Authorization: 'Bearer ' + token(), 'Content-Type': 'application/json' },
     body: JSON.stringify(body == null ? {} : body),

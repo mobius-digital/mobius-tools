@@ -10,6 +10,8 @@ export const ORG_NAME = 'Mobius Digital';
 export const ORG_SHORT = ORG_NAME.split(' ')[0];
 /* The agency owner's first name, for the few client lines that name the person they talk to. */
 export const OWNER_FIRST = 'Cole';
+/* The build a note says it was sent from (Send a note, pages/notes/). Bump it with a release worth telling apart. */
+export const APP_VERSION = 'v6 preview 2026-12-01';
 const ORG_KEY = ORG_SHORT.toLowerCase();
 const ORG_HOST = ORG_NAME.toLowerCase().replace(/\s+/g, '-');
 
@@ -81,3 +83,10 @@ export const SAMPLE_ROLE = ['team', 'client'].includes(QS.get('as')) ? QS.get('a
 
 /* v5, one folder over: the live app this weekend. v6 links to it for sign in and for anyone but the owner. */
 export const V5 = '../v5/';
+
+/* ---- Sign in (pages/signin). Copied from v5 config.js. ---- */
+/* Google's sign in client for this site. Public by design: the same id the live pages use. */
+export const GOOGLE_CLIENT_ID = '1095210859237-eqn8nsr9p3mcui7cuq17l3jas4dgpl8a.apps.googleusercontent.com';
+export const GOOGLE_SCRIPT = 'https://accounts.google.com/gsi/client';
+/* An emailed sign in link works once, for this many minutes (the worker's own rule). */
+export const SIGNIN_LINK_MIN = 20;
