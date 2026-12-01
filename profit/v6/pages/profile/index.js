@@ -44,7 +44,7 @@ export async function saveOff(catalog, { client = false, morning = null } = {}) 
   const r = await saveAccount(del.name, del.body, { client });
   if (morning === true) saveSetting(MORNING_KEY, true);
   try { await saveAccount(pref.name, pref.body, { client }); return { ...(r || {}), morning_dm: false }; }
-  catch (e) { return { ...(r || {}), partial: 'Every outside channel is off, but the morning summary DM could not be switched off (' + why(e) + '). Tap Off again to retry.' }; }
+  catch (e) { return { ...(r || {}), partial: 'Every outside channel is off, but the morning summary DM could not be switched off (' + why(e) + '). Use the switch below.' }; }
 }
 /** One channel on or off. Leaving Off brings the morning line DM back when Off had switched it off. */
 export async function saveChannel(before, types, id, on, { client = false } = {}) {
