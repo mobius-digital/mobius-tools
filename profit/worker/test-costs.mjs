@@ -20,8 +20,8 @@ import { fileURLToPath } from 'node:url';
 const CAPTURE = process.argv.includes('--capture');
 /* The answers of the commit before this change, for the same seed and the same frozen clock (sha256, first 16).
    overview re-pinned 2026-12-01 (was 'f5035864888475f7'): 15965cfa "Copy: American spelling everywhere" changed the
-   shipping note from "fulfilment" to "fulfillment" (costs.js). That one word is the whole difference in the answer;
-   checked by diffing the overview answer of 63b05b93 and e6b9e5ce, the commits either side of the merge that brought it in. */
+   uncosted shipping note in src/worker.js from "fulfilment" to "fulfillment". That one word is the whole difference
+   in the answer; checked by diffing the overview answer of 63b05b93 and e6b9e5ce, the commits either side of the merge that brought it in. */
 const MAIN = {
   client: 'ab2ca84498a572c4', overview: '979bef29a8a35d50', drill: 'd8301beaacb11a5b', kept: 'c42dc8bd8b92dcb6', profit: '97417201b1dbb0e3', profit_mtd: '87329c101a7cf256', costs_old: '200035a7a73a6a4d',
 };

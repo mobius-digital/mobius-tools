@@ -1,7 +1,9 @@
 /* Every path the new screens call must be in the route table. A path with no row still works (it is
    piped to the old worker and logged as unlisted), but it is not checked and not documented, so the
-   build names it. Both screen folders are read: profit/v5 (calls through api()) and profit/v6 (reads
-   through load()/read(), writes through the WRITES list in write.js; its tests folder is skipped).
+   build names it. Both screen folders are read (profit/v6's tests folder is skipped). Calls through api()
+   (v5) and the WRITES list in v6 write.js (W(worker, method, path)) are checked with their worker and
+   method. Any other '/api/...' string, which is how every v6 read is written, is only checked loosely:
+   it passes when any row has that path, whatever its method or worker.
    Run: node engine/worker/tools/check-paths.mjs          exits 1 when a path is missing
         node engine/worker/tools/check-paths.mjs --warn   prints them and exits 0 */
 import { readFileSync, readdirSync, statSync, existsSync } from 'node:fs';
