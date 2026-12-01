@@ -186,6 +186,8 @@ body:not(.mt-present) .mt-dup { display: none; }
 
 /* Present: the call on a shared screen */
 body.mt-present .rail, body.mt-present .top, body.mt-present .tabbar, body.mt-present .mstrip, body.mt-present .phead { display: none !important; }
+/* the rail is hidden, so the shell is one column (it collapsed into the 76px rail column) */
+body.mt-present .shell { grid-template-columns: minmax(0, 1fr); background: none; }
 body.mt-present .mt { font-size: 16px; }
 body.mt-present .mt-box textarea, body.mt-present .mt-box input, body.mt-present .mt-list li, body.mt-present .mt-ch li, body.mt-present .mt-sb { font-size: 16px; }
 body.mt-present .mt-notes { display: none; }

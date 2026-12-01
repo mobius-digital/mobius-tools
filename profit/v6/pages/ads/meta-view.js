@@ -102,7 +102,7 @@ function columns(d, cur, goal, goalCost, callMap, cmpWord, openRow) {
     return h('span', { class: 'c-nm' }, h('span', { class: 'c-nmt' }, dot, r.name || NONE), sub ? h('span', { class: 'c-sub' }, sub) : null);
   };
   const cols = [
-    { id: 'name', label: 'Name', pinned: true, format: 'text', width: isPhone() ? 168 : (typeof innerWidth === 'number' && innerWidth < 1400 ? 204 : 300), value: r => r.name, cell: nameCell, totalCell: false },
+    { id: 'name', label: 'Name', pinned: true, format: 'text', width: isPhone() ? 168 : (typeof innerWidth === 'number' && innerWidth < 1400 ? 204 : innerWidth < 1600 ? 264 : 300), value: r => r.name, cell: nameCell, totalCell: false },
     { id: 'delivery', label: 'Delivery', sortable: true, width: 92, value: r => deliveryOf(r.status), cell: r => { const dl = deliveryOf(r.status); return dl ? h('span', { class: 'c-tag' + (dl === 'Live' ? ' live' : '') }, h('i'), dl) : ''; } },
     { id: 'budget', label: 'Budget', align: 'right', width: 96, value: r => (rem(r) ? null : r.budget), cell: r => (r.budget == null ? '' : h('span', { class: 'c-nm' }, money(r.budget, 'money', 'budget'), h('span', { class: 'c-sub' }, r.level === 'campaign' ? 'Campaign' : r.level === 'adset' ? 'Ad set' : ''))), source: 'meta', group: 'Meta delivery' },
     { id: 'spend', label: 'Spend', format: 'money', align: 'right', width: 104, source: 'meta', defKey: 'meta_spend', value: r => (rem(r) ? null : r.spend),
@@ -332,7 +332,8 @@ export function renderMeta(el, ctx, d) {
   const allRows = [...baseRows, ...baseRows.flatMap(c => c.children || []), ...flattenAds(baseRows), ...(total ? [total] : [])];
   const whole = Object.fromEntries(['budget', 'spend', 'revenue', 'platformRevenue', 'firstClick', 'lastClick', 'cpa', 'cpm', 'cpc', 'cpl'].map(k => [k, wholeColumn(allRows.map(r => (k === 'cpa' ? r.cpaShown : r[k])), 'money')]));
   const cols = columns({ resultsSource: resultsSrc, model: d.model, pixel: pixelModel(model), whole }, cur, goal, goalCost, callMap, tableCmp ? cmpShort : null, openRow);
-  const colsFor = p => (isPhone() ? phoneOrder(p.columns) : p.columns);
+  /* 1440 and wider has room for the budget on Performance too */
+  const colsFor = p => (isPhone() ? phoneOrder(p.columns) : p.id === 'performance' && typeof innerWidth === 'number' && innerWidth >= 1440 ? ['budget', ...p.columns] : p.columns);
   /* one walk for the rows and the tab counts: the count on a tab is the number of rows under it */
   const rowsNow = () => {
     const g = groupOf();

@@ -286,7 +286,8 @@ export const HOME_CSS = `
 .hm-chtbl tbody tr { cursor: pointer; }
 .hm-chtbl tbody tr:focus-visible { outline: none; box-shadow: var(--focus); }
 @media (hover: hover) { .hm-chtbl tbody tr:hover { background: var(--surface-2); } }
-.hm-chtbl .hm-ch-t { white-space: nowrap; }
+/* the time may wrap under the day, so the table fits a half tile at 1280 (it scrolled 10px inside the tile) */
+.hm-chtbl .hm-ch-t { white-space: normal; min-width: 64px; }
 .hm-chtbl .hm-ch-who { color: var(--ink-2); font-size: var(--fs-12); min-width: 90px; }
 .hm-chtbl .hm-ch-what { min-width: 200px; white-space: normal; }
 .hm-ch-wi { display: inline-flex; gap: 6px; align-items: flex-start; }

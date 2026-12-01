@@ -199,7 +199,7 @@ export function setCard(adset, siblings = [], ad = {}, goals = {}) {
 /* ---------- column presets (Page book: Ads > Meta, block 5) ----------
    Each set fits a 1,280px laptop with no sideways scroll, rows opened to ad sets and ads (audit DESIGN-11): Live / Off is
    a dot by the name and the attribution model is said once over the table, which leaves room for CPM and frequency on
-   Performance (budgets have their own set). Any column is still one tap away in Columns. */
+   Performance (budgets have their own set, and join Performance at 1440 and wider). Any column is still one tap away in Columns. */
 export const META_PRESETS = [
   { id: 'performance', label: 'Performance', text: 'Is each campaign, ad set and ad paying back against the goal?',
     columns: ['spend', 'revenue', 'roas', 'cpa', 'purchases', 'ctr', 'cpm', 'frequency'], missing: 'CTR (outbound) and cost per outbound click: not connected yet, so CTR here is link CTR' },
@@ -215,7 +215,7 @@ export const META_PRESETS = [
   { id: 'leads', label: 'Leads', text: 'Lead campaigns judged on cost per lead, never ROAS.',
     columns: ['delivery', 'spend', 'leads', 'cpl', 'ctr', 'cpm'], missing: 'Leads that bought, revenue per lead and form completion: not connected yet' },
   { id: 'budget', label: 'Budget', text: 'Budgets as Meta holds them now, and the spend in this window.',
-    columns: ['delivery', 'budget', 'spend', 'purchases', 'cpa', 'enough'], missing: 'Learning stage, bid strategy, spend caps and active ads of 50: not connected yet' },
+    columns: ['delivery', 'budget', 'spend', 'roas', 'purchases', 'cpa', 'enough'], missing: 'Learning stage, bid strategy, spend caps and active ads of 50: not connected yet' },
   { id: 'audience', label: 'Audience', text: 'Who each ad set is allowed to reach.',
     columns: ['delivery', 'spend', 'purchases', 'cpa'], missing: 'Includes, excludes, Advantage+ audience, geo, age, audience size and the new vs existing split: not connected yet' },
 ];
