@@ -618,6 +618,12 @@ export const CLIENT_RULES = [
   RX('PUT', /^\/api\/accounts\/(brand_[a-z0-9_]+|act_\d+)$/, 'path', { fields: BRAND_FIELDS, audit: 'brand settings' }),
   R('GET', '/api/integrations', 'none', { post: clientIntegrations }),
   R('PUT', '/api/brand-links', 'need', { fields: LINK_FIELDS }),
+  /* Brand settings in v6 (2026-12-01): the brand's own Shopify connection and where its store numbers come from.
+     Reads only; changing either stays the team's (PUT /api/store-source is owner only in the handler, the connection
+     writes have no client rule). /api/connections lists every brand: a client keeps its own rows, and never the stores
+     that matched no brand (other brands' shops). */
+  R('GET', '/api/connections', 'none', { postIds: ids => b => { if (b && Array.isArray(b.clients)) b.clients = b.clients.filter(x => x && ids.has(x.act_id)); if (b && typeof b === 'object') b.unmatched = []; return b; } }),
+  R('GET', '/api/store-source'),
 
   /* ---- the assistant: the SAME engine as the team (clients.js clientAsk), pinned to the brand, $2 a day ---- */
   R('POST', '/api/ask'),

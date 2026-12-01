@@ -56,6 +56,10 @@ git ls-files -z -- "${FOLDERS[@]}" \
 
 cp "$HERE/_headers" "$OUT/_headers"
 
+# v6 has no bundler: every module gets a content stamp (?v=) through an import map, so a deploy never mixes old and new
+# modules in one browser (profit/v6/tools/stamp.mjs says how). The tool itself stays out of the build.
+node "$ROOT/profit/v6/tools/stamp.mjs" "$OUT/profit/v6"
+
 if [ "$SITE" = "locus" ]; then
   # Same four lines publish-locus.yml writes today: the Locus address opens Locus.
   cat > "$OUT/index.html" <<'HTML'

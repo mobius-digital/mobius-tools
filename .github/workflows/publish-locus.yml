@@ -39,6 +39,12 @@ jobs:
           HTML
           touch /tmp/site/.nojekyll
 
+      # v6 has no bundler: give every module a content stamp (?v=) through an import map, so a deploy never mixes old
+      # and new modules in one browser (profit/v6/tools/stamp.mjs says how). Fails the publish if a page cannot be
+      # stamped.
+      - name: Stamp the v6 modules
+        run: node /tmp/site/profit/v6/tools/stamp.mjs /tmp/site/profit/v6
+
       - name: Publish to mobius-digital/locus
         uses: peaceiris/actions-gh-pages@v4
         with:
