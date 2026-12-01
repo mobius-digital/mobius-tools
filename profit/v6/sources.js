@@ -194,6 +194,8 @@ export function setAttribution(id) {
 /** The models a brand can use: the platform's own only when the brand has no Triple Whale. */
 export function modelsFor(brand) {
   const c = brand && brand.connections;
-  if (Array.isArray(c) && !c.includes('triple_whale')) return { models: ATTRIBUTION_MODELS.filter(m => !m.tw), why: 'No Triple Whale on this brand, so only the platform’s own count.' };
-  return { models: ATTRIBUTION_MODELS.filter(m => !m.legacy), why: null };
+  /* Our own lc rows only for a brand with lc: data (brand.lc_from), with or without Triple Whale (review R2-1). */
+  const lcOk = m => !m.lc || !!(brand && brand.lc_from);
+  if (Array.isArray(c) && !c.includes('triple_whale')) return { models: ATTRIBUTION_MODELS.filter(m => !m.tw && lcOk(m)), why: 'No Triple Whale on this brand, so only the platform’s own count.' };
+  return { models: ATTRIBUTION_MODELS.filter(m => !m.legacy && lcOk(m)), why: null };
 }

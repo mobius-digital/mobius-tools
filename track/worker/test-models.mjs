@@ -163,7 +163,7 @@ await check('review 3: an order whose day moved outside the range replaces its o
 await check('reviews 4 and 5: the 15-minute run takes only the brands this join wrote, from the oldest order it rejoined; daily reaches back to a late join', async () => {
   const s = setup();
   s.shared.prepare(`INSERT INTO p_shopify (shop, act_id, access_token) VALUES (?, ?, 't')`).run(SHOP, ACT);
-  const NOW = T + 2 * D, recentStamp = new Date(NOW - 10 * 60e3).toISOString().slice(0, 19).replace('T', ' ');
+  const NOW = T + 2 * D + 20 * 60e3, recentStamp = new Date(NOW - 10 * 60e3).toISOString().slice(0, 19).replace('T', ' ');
   s.shared.prepare(`UPDATE lc_order SET joined_at = '2026-01-01 00:00:00'`).run();
   assert.deepEqual(await modelsTick(s.env, { mode: 'recent', now: NOW, joined: [{ shop: SHOP, orders: 1 }] }), []);   // nothing rejoined lately
   assert.deepEqual(await modelsTick(s.env, { mode: 'recent', now: NOW, joined: [] }), []);                           // the join wrote nothing
@@ -178,8 +178,25 @@ await check('reviews 4 and 5: the 15-minute run takes only the brands this join 
   s.shared.prepare(`INSERT INTO lc_touch (shop, order_id, seq, act_id, at_ms, via, kind, channel, platform, ad_id) VALUES (?, '8', 1, ?, ?, 'pixel', 'click', 'paid', 'meta', 'aug')`)
     .run(SHOP, ACT, Date.parse('2026-08-01T10:00:00Z'));
   const d = await modelsTick(s.env, { mode: 'daily', now: NOW, joined: [{ shop: SHOP, orders: 2 }] });
-  assert.equal(d[0].from, '2026-08-01');
+  /* review R2-3: the old day runs alone, then the normal 35 days: never one statement from August to today */
+  assert.deepEqual(d.map(x => [x.from, x.to]), [['2026-08-01', '2026-08-01'], ['2026-10-18', '2026-11-23']]);
   assert.equal(s.attr('lc:lastPlatformClick', 'aug').length, 1);
+  const rr = await modelsTick(s.env, { mode: 'recent', now: NOW, joined: [{ shop: SHOP, orders: 2 }] });
+  assert.deepEqual(rr.map(x => [x.from, x.to]), [['2026-08-01', '2026-08-01'], ['2026-11-21', '2026-11-23']]);
+});
+
+await check('review R2-2: the first 15-minute tick of each hour also runs every brand over 3 days, so a failed run is retried', async () => {
+  const s = setup();
+  s.shared.prepare(`UPDATE lc_order SET joined_at = '2026-01-01 00:00:00'`).run();
+  const HOUR = Date.parse('2026-11-22T18:05:00Z'), LATER = Date.parse('2026-11-22T18:35:00Z');
+  assert.deepEqual(await modelsTick(s.env, { mode: 'recent', now: LATER, joined: [] }), []);
+  const h = await modelsTick(s.env, { mode: 'recent', now: HOUR, joined: [] });
+  assert.equal(h.length, 1); assert.equal(h[0].act, ACT); assert.equal(h[0].from, '2026-11-19');
+  /* one failing brand does not stop the others, and its error is reported */
+  s.env.DB.fail = /^DELETE FROM tw_ad_attr/;
+  const bad = await modelsTick(s.env, { mode: 'recent', now: HOUR, joined: [] });
+  assert.match(bad[0].error, /D1 down/);
+  s.env.DB.fail = null;
 });
 
 await check('the crons: the daily run and the 15-minute run write the models for every brand with joined orders', async () => {

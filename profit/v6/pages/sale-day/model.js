@@ -243,6 +243,7 @@ export function attrWords(id) {
   const m = modelOf(id);
   if (m.id === 'tw_pixel') return 'Triple Whale, last platform click';
   if (m.id === 'tw_first') return 'Triple Whale, first click';
+  if (m.lc) return m.label;
   if (m.tw) return 'Triple Whale, ' + String(m.label || '').toLowerCase();
   return (m.platform ? m.platform.charAt(0).toUpperCase() + m.platform.slice(1) : 'Each platform') + ', its own count';
 }

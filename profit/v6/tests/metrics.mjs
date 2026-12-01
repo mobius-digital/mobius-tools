@@ -187,5 +187,28 @@ await ok('our own models (own tracking PR 4): offered only with lc_from, they mo
   assert.equal(S.pixelModel(S.modelOf('lc_first')), true); assert.equal(S.pixelModel(S.modelOf('platform')), false);
   assert.equal(S.creditSource(S.modelOf('lc_last'), 'meta', 'Meta').id, 'app');
 });
+await ok('review R2-1: no .tw branch in v6 outside sources.js that does not also ask about our own lc models', async () => {
+  const fs = await import('node:fs'); const path = await import('node:path');
+  const { fileURLToPath } = await import('node:url');
+  const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+  /* Allowed: the orders drill and the "No Triple Whale" refusal are Triple Whale only; SRC.tw and m.tw.error are not models. */
+  const ALLOWED = /ordersRoute|has\(b, 'triple_whale'\)|SRC\.tw\b|\.tw\.error/;
+  const bad = [];
+  const walk = d => { for (const n of fs.readdirSync(d)) { const p = path.join(d, n);
+    if (fs.statSync(p).isDirectory()) { if (n !== 'tests' && n !== 'node_modules') walk(p); continue; }
+    if (!n.endsWith('.js') || p === path.join(root, 'sources.js')) continue;
+    fs.readFileSync(p, 'utf8').split(/\r?\n/).forEach((l, i) => {
+      if (/\.tw\b/.test(l) && !/\.lc\b|pixelModel|creditSource/.test(l) && !ALLOWED.test(l)) {
+        const prev = fs.readFileSync(p, 'utf8').split(/\r?\n/).slice(Math.max(0, i - 3), i).join(' ');
+        if (!/\.lc\b/.test(prev)) bad.push(path.relative(root, p) + ':' + (i + 1));
+      }
+    }); } };
+  walk(root);
+  assert.deepEqual(bad, []);
+  const S = await import('../sources.js');
+  const ids = b => S.modelsFor(b).models.map(m => m.id);
+  assert.ok(!ids({ connections: ['meta'] }).includes('lc_last')); assert.ok(ids({ connections: ['meta'], lc_from: '2026-11-20' }).includes('lc_last'));
+  assert.ok(!ids({ connections: ['meta', 'triple_whale'] }).includes('lc_first')); assert.ok(ids({ connections: ['triple_whale'], lc_from: '2026-11-20' }).includes('lc_first'));
+});
 
 done('metrics');

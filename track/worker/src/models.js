@@ -124,8 +124,9 @@ export async function runModels(env, act, from, to, { tz = null, now = Date.now(
 const stampOf = ms => new Date(ms).toISOString().slice(0, 19).replace('T', ' ');
 const ph = (n, from = 1) => Array.from({ length: n }, (_, i) => `?${i + from}`).join(', ');
 
-/* The brands the join wrote in this run (joinTick's answer: one row per shop with orders > 0), each with the
-   earliest order day it rejoined since `since` (lc_order.joined_at, read through the (act_id, day) index). */
+/* The brands the join wrote in this run (joinTick's answer: one row per shop with orders > 0), each with the order
+   days it rejoined since `since` (lc_order.joined_at, read through the (act_id, day) index), oldest first. */
+export const MAX_OLD_DAYS = 20;
 async function joinedBrands(env, joined, since) {
   const shops = [...new Set((joined || []).filter(r => r && r.shop && r.orders > 0).map(r => r.shop))];
   if (!shops.length) return [];
@@ -134,38 +135,59 @@ async function joinedBrands(env, joined, since) {
   const out = [];
   for (const r of results || []) {
     if (!r.act_id) continue;
-    const lo = await env.DB.prepare(`SELECT MIN(day) d FROM lc_order WHERE act_id = ?1 AND joined_at >= ?2`).bind(r.act_id, since).first();
-    if (lo && lo.d) out.push({ act_id: r.act_id, tz: r.tz, lo: lo.d });
+    const { results: d } = await env.DB.prepare(`SELECT DISTINCT day FROM lc_order WHERE act_id = ?1 AND joined_at >= ?2 ORDER BY day LIMIT 60`).bind(r.act_id, since).all();
+    if (d && d.length) out.push({ act_id: r.act_id, tz: r.tz, days: d.map(x => x.day) });
   }
   return out;
 }
 
+/** The runs for one brand: each rejoined day older than `floor` alone (review R2-3: one old order must not stretch
+ *  the window statements over every order from that day to today), then [from, to] when `from` is set. */
+function runsFor(r, floor, from, to) {
+  const old = (r.days || []).filter(d => d < floor).slice(0, MAX_OLD_DAYS).map(d => [d, d]);
+  return from ? [...old, [from, to]] : old;
+}
+
 /** The cron, after the join (pass joinTick's answer as `joined`).
- *  'recent' (every 15 minutes, review 4): only the brands this join run wrote, from the earliest order day it rejoined.
- *  'daily': every brand with orders in the last 35 days, from 35 days back, or further back when the daily join
- *  rejoined an older order (review 5).
- *  With no `joined` given, 'recent' falls back to every brand over the last 3 days. */
+ *  'recent' (every 15 minutes, review 4): only the brands this join run wrote, from the earliest order day it rejoined
+ *  inside the last 3 days. Once an hour (the tick at minute 0 to 14) every brand with orders in the last 3 days runs
+ *  too, so a failed run is retried without waiting for the next join or the daily run (review R2-2).
+ *  'daily': every brand with orders in the last 35 days, from 35 days back.
+ *  In both, a rejoined order older than the range is modelled on its own day, alone (reviews 5 and R2-3).
+ *  With no `joined` given, 'recent' runs every brand over the last 3 days. */
 export async function modelsTick(env, { mode = 'recent', now = Date.now(), joined = null } = {}) {
   const daily = mode === 'daily';
   const floor = new Date(now - (daily ? DAILY_DAYS : RECENT_DAYS) * 864e5).toISOString().slice(0, 10);
   const to = new Date(now + 864e5).toISOString().slice(0, 10);        // a zone ahead of UTC is already on tomorrow
   const since = stampOf(now - (daily ? 25 * 3600e3 : 60 * 60e3));
   const late = joined ? await joinedBrands(env, joined, since) : [];
-  let list;
-  if (!daily && joined) list = late.map(r => ({ act_id: r.act_id, tz: r.tz, from: r.lo }));
-  else {
+  const hourly = !daily && Math.floor(now / (15 * 60e3)) % 4 === 0;
+  const byAct = new Map();
+  for (const r of late) {
+    const recent = r.days.filter(d => d >= floor);
+    byAct.set(r.act_id, { act_id: r.act_id, tz: r.tz, runs: runsFor(r, floor, daily ? floor : recent[0] || null, to) });
+  }
+  if (daily || !joined || hourly) {
     const { results } = await env.DB.prepare(`SELECT l.act_id, MAX(s.tz) tz FROM lc_order l LEFT JOIN p_lc_shop s ON s.act_id = l.act_id
        WHERE l.day >= ?1 AND l.act_id IS NOT NULL GROUP BY l.act_id ORDER BY l.act_id`).bind(floor).all();
-    const lateOf = Object.fromEntries(late.map(r => [r.act_id, r.lo]));
-    list = (results || []).map(r => ({ act_id: r.act_id, tz: r.tz,
-      from: daily ? (lateOf[r.act_id] && lateOf[r.act_id] < floor ? lateOf[r.act_id] : floor) : localDay(now - RECENT_DAYS * 864e5, r.tz) }));
-    for (const r of late) if (!list.some(x => x.act_id === r.act_id)) list.push({ act_id: r.act_id, tz: r.tz, from: r.lo });
+    for (const r of results || []) {
+      const from = daily ? floor : localDay(now - RECENT_DAYS * 864e5, r.tz);
+      const cur = byAct.get(r.act_id);
+      if (!cur) byAct.set(r.act_id, { act_id: r.act_id, tz: r.tz, runs: [[from, to]] });
+      else {
+        const old = cur.runs.filter(([x, y]) => x === y && x < floor);
+        const span = cur.runs.find(([x, y]) => !(x === y && x < floor));
+        cur.runs = [...old, [span && span[0] < from ? span[0] : from, to]];
+      }
+    }
   }
   const out = [];
-  for (const r of list) {
-    try { out.push(await runModels(env, r.act_id, r.from, to, { tz: r.tz, now })); } catch (e) {
-      console.error('models', r.act_id, e?.message || e);
-      out.push({ act: r.act_id, error: String(e?.message || e) });
+  for (const r of byAct.values()) {
+    for (const [lo, hi] of r.runs) {
+      try { out.push(await runModels(env, r.act_id, lo, hi, { tz: r.tz, now })); } catch (e) {
+        console.error('models', r.act_id, lo, hi, e?.message || e);
+        out.push({ act: r.act_id, from: lo, to: hi, error: String(e?.message || e) });
+      }
     }
   }
   return out;

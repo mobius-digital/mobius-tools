@@ -789,7 +789,7 @@ export function landingRowsFrom({ ga = null, gaNote = null, creative = [], adsSt
   const totalSpend = adsFailed ? null : r2(ads.reduce((t, a) => t + a.spend, 0));
   const state = list.length ? 'ok' : gs.state === 'ok' ? 'pending' : gs.state;
   return { key: 'landing_pages', rows: list, site: home ? 'https://' + home : null, unreadSpend: adsFailed ? null : r2(unreadSpend), unread: adsFailed ? null : unread, totalSpend,
-    model: m.id, modelLabel: modelLabel(m.id, 'meta'), modelSource: m.tw ? 'triple_whale' : 'meta',
+    model: m.id, modelLabel: modelLabel(m.id, 'meta'), modelSource: creditSource(m, 'meta', PNAME.meta).id,
     gaState: gs.state, gaNote: gs.note, adsState: adsFailed ? 'error' : 'ok', adsNote: adsFailed ? 'Meta ads did not load' + (adsNote ? ': ' + adsNote : '') : null,
     ...S_STATE({ source: src('google_analytics', 'Pages: Google Analytics; ads: Meta spend, sales by ' + m.label), window: win, asOf, state, stateNote: list.length ? null : gs.state === 'ok' ? 'No landing pages in these dates' : gs.note }) };
 }
