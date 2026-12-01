@@ -326,7 +326,7 @@ function ordersTab(o, cur, model) {
     if (!r.orders.length) return swap(box, empty({ title: 'No orders credited to this row in ' + o.win.dates }));
     /* UL-9: the head repeats the cell it was opened from; when the list is shorter, it says so in plain words
        ("the newest 128 of 456") and pages the list, never a second total that reads as a contradiction */
-    const L = ordersList(r.orders, o.ad.purchases);
+    const L = ordersList(r.orders, o.ad.purchases, !!r.capped);
     const nNew = r.orders.filter(x => x.isNew).length;
     const tbody = h('tbody');
     let shown = 0;

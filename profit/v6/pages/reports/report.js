@@ -131,7 +131,7 @@ export function reportPage(kind) {
         storeSales(b, win, o), adSpend(b, win, o), storeMer(b, win, o), newCustomers(b, win, o), cac(b, win, o), aov(b, win, o), orders(b, win, o),
         Promise.all(plat.map(id => creditedSales(b, id, win, { ...o, breakdown: false }))),
         Promise.all(plat.map(id => roas(b, id, win, { ...o, breakdown: false, series: false }))),
-        adsWithState(b, win, o), allChanges(b, p.from, p.to), reportList(b, today), breakEvenFor(b, 'store_mer').catch(() => null),
+        adsWithState(b, win, o), allChanges(b, p.from, p.to), reportList(b, today, { client: asClient() }), breakEvenFor(b, 'store_mer').catch(() => null),
         mtdWin ? storeSales(b, mtdWin, { compare: 'none', breakdown: false, series: false }) : null,
       ]);
       /* Month pace: ad spend so far and its plan (one plan number per month, the same read Home uses); Sales by
@@ -154,10 +154,11 @@ export function reportPage(kind) {
       const adRoasGoal = adGoal && adGoal.value != null ? null : await goalFor(b, 'roas', { platform: 'meta' }).catch(() => null);
       const row = reportRowFor(list.rows, p);
       const sent = !!(row && String(row.status || '').toLowerCase() === 'sent');
-      /* UL-7: a client reads the report the team sent, never a second set of numbers. A period with a report row that
-         is not sent yet (a draft the team is still working on) shows "not sent yet" and a link to the last one sent,
-         so the client never sees live numbers that will differ from the copy that lands on Monday. */
-      if (asClient() && row && !sent) return { b, notSent: true, p, name, lastSent: lastSentRow(list.rows, kind) };
+      /* UL-7: a client reads the report the team sent, never a second set of numbers. Decided from the week, not the
+         row: a client's list holds sent rows only (the worker strips drafts, brandguard sentOnlyList), so any period
+         with no sent report shows "Not sent yet" and a link to the last one sent, never live numbers for a week the
+         team may be drafting. */
+      if (asClient() && !sent && list.state !== 'error') return { b, notSent: true, p, name, lastSent: lastSentRow(list.rows, kind) };
       /* the sample world sizes its frozen copy to the sample store, so "as sent" and "live now" agree within a few percent.
          Any report row is read frozen (a draft shows the numbers that will be sent). */
       /* review N1: a draft is drawn frozen for the team only; a client (and See as client) has no draft row, so it sees
@@ -183,7 +184,7 @@ export function reportPage(kind) {
         const last = d.lastSent;
         const to = last ? base().replace(/\/(weekly|monthly)$/, '/' + last.period) + '?' + withStart(query(), last.period_start) : null;
         root.append(h('div', { class: 'rp' }, empty({ title: 'Not sent yet', icon: 'report',
-          text: `Your ${KIND_WORD[kind].toLowerCase()} for ${d.name} is not sent yet. It comes after our call, with the numbers we checked.`,
+          text: `Your ${KIND_WORD[kind].toLowerCase()} for ${d.name} is not sent yet. It comes after our call, with the numbers we checked.` + (last ? '' : ' The first one is on its way.'),
           action: to ? h('a', { class: 'btn secondary', href: to }, 'Open the last one sent') : null })));
         ctx.setHead({ title: 'Reports', ownPeriod: { label: d.name, reason: 'Reports go by full week or full month' } });
         onQ = () => refresh(); window.addEventListener('lx:query', onQ);
