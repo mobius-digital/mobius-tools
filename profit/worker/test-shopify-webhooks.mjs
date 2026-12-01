@@ -8,6 +8,7 @@ import crypto from 'node:crypto';
 import worker from './src/worker.js';
 import { makeDb } from './test-d1.mjs';
 import { REQUIRED_SCOPES } from './src/shopifyapp.js';
+import { handleOrderWebhook, ORDER_NEW_COLS } from './src/shoporders.js';
 
 const KEY = 'a204d4974bccc5aacf66c3f723fb5652', SECRET = 'shh-test-secret', SHOP = 'test-store.myshopify.com', OTHER = 'other-store.myshopify.com';
 const ORIGIN = 'https://mobius-profit.mobius-digital.workers.dev';
@@ -282,6 +283,63 @@ await ok('review 4: app/uninstalled marks that shop\'s pixel off (Shopify remove
   assert.match(note, /listed under that order as touches/); assert.match(note, /page views themselves are available on request/);
   assert.doesNotMatch(note, /added to this export/);
 });
-console.log(`\n${n}/20 passed`);
-if (n !== 20) process.exit(1);
-
+/* ---- own tracking PR 3: the ad id exception, the join columns, a database made before them, redact of the join rows ---- */
+await ok('PR 3: a 17-digit ad id in utm_content is kept on a facebook click; 10 digits with no paid source and an email are dropped', async () => {
+  seed();
+  await hook('orders/create', order({ id: 5101, landing_site: '/p?utm_source=facebook&utm_medium=paid&utm_content=12020000000000001&utm_term=jane%40example.com' }));
+  const a = ordersRow(5101);
+  assert.equal(a.utm_content, '12020000000000001', 'the exact ad id on a paid click is kept');
+  assert.equal(a.utm_term, null, 'an email is still dropped');
+  await hook('orders/create', order({ id: 5102, landing_site: '/p?utm_source=newsletter&utm_content=5125550100' }));
+  assert.equal(ordersRow(5102).utm_content, null, '10 digits with no paid source reads as a phone number: dropped');
+  assert.equal(ordersRow(5102).utm_source, 'newsletter');
+});
+await ok('PR 3: the new columns are filled (lc_ tags, click ids, checkout and cart tokens, cart attributes, created_ms)', async () => {
+  seed();
+  await hook('orders/create', order({ id: 5103, checkout_token: 'ck_0123456789', cart_token: 'ct_0123456789',
+    landing_site: '/p?utm_source=google&gclid=G1&gbraid=GB1&wbraid=WB1&msclkid=MS1&lc_src=meta&lc_adid=120200000000000001&lc_asid=120200000000000002&lc_cid=120200000000000003',
+    note_attributes: [{ name: '_lc_vid', value: 'v_abcdef123' }, { name: '_lc_sid', value: 's_abcdef123' }, { name: 'gift', value: 'yes' }] }));
+  const o = ordersRow(5103);
+  assert.equal(o.lc_src, 'meta'); assert.equal(o.lc_adid, '120200000000000001'); assert.equal(o.lc_asid, '120200000000000002'); assert.equal(o.lc_cid, '120200000000000003');
+  assert.equal(o.gbraid, 'GB1'); assert.equal(o.wbraid, 'WB1'); assert.equal(o.msclkid, 'MS1');
+  assert.equal(o.checkout_token, 'ck_0123456789'); assert.equal(o.cart_token, 'ct_0123456789');
+  assert.equal(o.lc_vid, 'v_abcdef123'); assert.equal(o.lc_sid, 's_abcdef123');
+  assert.equal(o.created_ms, Date.parse('2026-11-28T10:15:00-06:00'));
+  await hook('orders/create', order({ id: 5104, landing_site: '/p?lc_adid=not-a-number', note_attributes: [{ name: '_lc_vid', value: 'bad value!' }] }));
+  assert.equal(ordersRow(5104).lc_adid, null); assert.equal(ordersRow(5104).lc_vid, null);
+});
+await ok('PR 3: a p_shop_orders made before the new columns gets them before the first insert', async () => {
+  const { db: old, DB: oldDB } = makeDb();
+  old.exec(`CREATE TABLE p_shop_orders (
+    shop TEXT NOT NULL, order_id TEXT NOT NULL, act_id TEXT,
+    created_at TEXT, processed_at TEXT, updated_at TEXT, updated_ms INTEGER, cancelled_at TEXT,
+    source_name TEXT, currency TEXT, total REAL, subtotal REAL, discounts REAL, shipping REAL, taxes REAL,
+    refunded REAL NOT NULL DEFAULT 0, financial_status TEXT, test INTEGER NOT NULL DEFAULT 0, customer_id TEXT,
+    landing_path TEXT, referring_site TEXT, utm_source TEXT, utm_medium TEXT, utm_campaign TEXT, utm_content TEXT,
+    utm_term TEXT, tw_adid TEXT, fbclid TEXT, gclid TEXT, ttclid TEXT,
+    received_at TEXT NOT NULL DEFAULT (datetime('now')), PRIMARY KEY (shop, order_id))`);
+  old.exec(`INSERT INTO p_shopify (shop, act_id, access_token) VALUES ('${SHOP}', 'brand_a', 'at1')`);
+  const r = await handleOrderWebhook({ DB: oldDB }, SHOP, 'orders/create', order({ id: 5105, checkout_token: 'ck_0123456789' }));
+  assert.equal(r.order_id, '5105');
+  const cols = old.prepare(`PRAGMA table_info(p_shop_orders)`).all().map(c => c.name);
+  for (const c of ORDER_NEW_COLS.map(x => x.split(' ')[0])) assert.ok(cols.includes(c), `${c} added`);
+  assert.equal(old.prepare(`SELECT checkout_token FROM p_shop_orders WHERE order_id = '5105'`).get().checkout_token, 'ck_0123456789');
+});
+await ok("PR 3: customers/redact clears lc_touch, lc_order and lc_journey of that customer's orders; others stay", async () => {
+  seed();
+  for (const t of ['lc_touch', 'lc_order', 'lc_journey']) db.exec(`DELETE FROM ${t}`);
+  await hook('orders/create', order());
+  await hook('orders/create', order({ id: 5004, customer: { id: 888 } }));
+  for (const id of ['5001', '5004']) {
+    db.exec(`INSERT INTO lc_order (shop, order_id, act_id, day, created_ms) VALUES ('${SHOP}', '${id}', 'brand_a', '2026-11-28', 1)`);
+    db.exec(`INSERT INTO lc_touch (shop, order_id, seq, act_id, at_ms, via) VALUES ('${SHOP}', '${id}', 1, 'brand_a', 1, 'pixel')`);
+    db.exec(`INSERT INTO lc_journey (shop, order_id, seq, at_ms) VALUES ('${SHOP}', '${id}', 1, 1)`);
+  }
+  assert.equal((await hook('customers/redact', { shop_domain: SHOP, customer: { id: 777 }, orders_to_redact: [] })).status, 200);
+  for (const t of ['lc_touch', 'lc_order', 'lc_journey']) {
+    assert.equal(count(t, `order_id = '5001'`), 0, `${t} of the redacted order gone`);
+    assert.equal(count(t, `order_id = '5004'`), 1, `${t} of another customer kept`);
+  }
+});
+console.log(`\n${n}/24 passed`);
+if (n !== 24) process.exit(1);
