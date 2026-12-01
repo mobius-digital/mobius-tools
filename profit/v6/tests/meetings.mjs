@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { useFixtures, ok, done, NL } from './_fixtures.mjs';
 import { steps, stepAt, textOp, rowOp, removeOp, brandPath, topPath, boxKey, applyLocal, mergeRemote, finishPreview, clientBand, cleanLine, clientLines,
   dueBy, taskCounts, boardColumns, queueAdd, afterSend, newRid, BRAND_TEXT, BRAND_LIST, TOP_TEXT, TOP_LIST,
-  clockState, clockDefault, CLOCK_MINUTES, pager, pastList, typedLines, keepBody } from '../pages/meetings/model.js';
+  clockState, clockDefault, CLOCK_MINUTES, pager, pastList, typedLines, keepBody, minutes } from '../pages/meetings/model.js';
 import { openCall, pollCall, reportFor, tasksFor, boardFor, scopeLabel, historyFor, recordingsFor } from '../pages/meetings/reads.js';
 import { CSS } from '../pages/meetings/styles.js';
 import { sampleWrite, SAMPLE_BRANDS } from '../pages/meetings/sample.js';
@@ -255,6 +255,19 @@ await ok('Past list: finished team and client calls and recordings, newest first
   assert.ok(rows.filter(r => r.type === 'call').every(r => r.open), 'a call opens');
   assert.equal(rows[0].open, false, 'a recording has no read only call to open');
   assert.deepEqual(pastList([], []), []);
+  /* history is the last 30 calls of any kind or state: a recording made by a call now reopened (live), or a live_ row
+     a call screen wrote, is still the call, never a second row */
+  const again = pastList([{ id: 'monday:2026-11-30', kind: 'monday', status: 'live', meeting_id: 'm9' }, { id: 'kick:2', kind: 'kickoff', status: 'finished', meeting_id: 'm8' }],
+    [{ id: 'm9', title: 'x', date: '2026-11-30' }, { id: 'm8', title: 'y', date: '2026-11-30' }, { id: 'live_abc', title: 'z', date: '2026-11-30' }, { id: 'm7', title: 'kept', date: '2026-11-29' }]);
+  assert.deepEqual(again.map(r => r.id), ['m7']);
+});
+await ok('a recording\'s length is Fireflies minutes, not seconds', () => {
+  assert.equal(minutes(31), '31 min');
+  assert.equal(minutes(44.6), '45 min');
+  assert.equal(minutes(0), ''); assert.equal(minutes(null), ''); assert.equal(minutes(-3), '');
+  const s = src('past.js');
+  assert.match(s, /minutes\(row\.duration\)/);
+  assert.match(s, /Finished calls among the last 30/);
 });
 await ok('Past call, read only: typed lines per brand and the agency; team notes never; a client call draws its three boxes', () => {
   const st = { brands: { brand_a: { client: 'Ads live Thursday\n\nGift guide wins', plan: 'Hold spend', read: 'TEAM ONLY NOTE', jobs: [{ rid: '1', text: 'Hooks', owner: 'Riley', due: '2026-12-03' }, { rid: '2', text: 'gone', on: false }], asks: [{ rid: '3', text: 'Photos' }] }, brand_z: { read: 'only notes' } },
@@ -264,14 +277,26 @@ await ok('Past call, read only: typed lines per brand and the agency; team notes
   assert.deepEqual(g[0].rows.map(r => [r.label, r.lines]), [['Tell the client this week', ['Ads live Thursday', 'Gift guide wins']], ['This week\'s plan', ['Hold spend']], ['Tasks', ['Hooks (Riley, 2026-12-03)']], ['What we need from the client', ['Photos']]]);
   assert.ok(!JSON.stringify(g).includes('TEAM ONLY NOTE'));
   const c = typedLines({ news: 'New store', asks: [{ rid: 'k', text: 'Logo files' }], promised: [{ rid: 'p', text: 'Mockups' }], brands: { brand_a: { jobs: [{ rid: 'j', text: 'internal' }] } } }, 'client');
-  assert.deepEqual(c[0].rows.map(r => r.label), ['Your news', 'What we need from you', 'What we are sending you']);
+  assert.deepEqual(c[0].rows.map(r => r.label), ['Their news', 'What we need from the client', 'What we are sending them'], 'the team\'s words on the team\'s page');
   assert.ok(!JSON.stringify(c).includes('internal'));
   assert.deepEqual(typedLines({}, 'team'), []);
+  /* a brand missing from the session: never its raw id */
+  const lost = typedLines({ brands: { brand_gone: { jobs: [{ rid: 'x', text: 'Something' }] } } }, 'team', {});
+  assert.equal(lost[0].name, 'Another brand');
+  assert.ok(!JSON.stringify(lost).includes('brand_gone'));
+});
+await ok('a past call head and groups fall back to the call title and the result names, never a raw id or a trailing comma', () => {
+  const p = src('past.js');
+  assert.match(p, /b \? 'Client call, ' \+ b\.name : call\.title \|\| 'Client call'/);
+  assert.match(p, /fromResult = Object\.fromEntries\(\(\(call\.result && call\.result\.brands\) \|\| \[\]\)/);
+  assert.match(p, /\{ \.\.\.fromResult, \.\.\.nameMap\(\) \}/);
+  assert.doesNotMatch(p, /row\.kind !== 'client'/, '"by <who>" shows on a client call row too');
 });
 await ok('the past page opens a finished call through GET /api/calls/open?id= and reuses the Finish block; no Reopen there', () => {
   const p = src('past.js');
   assert.match(p, /pollCall\(id\)/);
-  assert.match(p, /finishedBlock\(call, \{ client, brandOf \}\)/);
+  assert.match(p, /finishedBlock\(call, \{ client: false, brandOf \}\)/, 'the team\'s Finish block, even for a client call');
+  assert.doesNotMatch(p, /finishedBlock\(call, \{ client[,:] (?!false)/);
   assert.doesNotMatch(p, /calls\.reopen|calls\.state|calls\.finish/);
   assert.match(p, /role\) === 'client'/, 'a client gets the team\'s page state');
   const m = src('meeting.js');
@@ -290,6 +315,13 @@ await ok('clockState: planned minutes, elapsed fill, a tick per step, over goes 
   assert.deepEqual(CLOCK_MINUTES, [30, 45, 60, 90]);
   assert.deepEqual([clockDefault('team'), clockDefault('client')], [60, 30]);
   assert.deepEqual(clockState({ at: 'nonsense', min: 45 }).running, false);
+  /* a start left over from an earlier day: not started */
+  assert.equal(clockState({ at, min: 60, now: t + 2.9 * 3600e3 }).running, true);
+  const stale = clockState({ at, min: 60, now: t + 3 * 3600e3 + 1 });
+  assert.deepEqual([stale.running, stale.fill, stale.label], [false, 0, '60 min planned']);
+  /* hidden in Present */
+  assert.match(CSS, /body\.mt-present \.mt-clock-slot \{ display: none; \}/);
+  assert.match(src('meeting.js'), /const on = clockState\(\{ at: v\.at, min: v\.min \}\)\.running/, 'a stale start counts as not running for Start');
 });
 await ok('the clock is kept per person per call (saveSetting meet.clock:<id>) and hidden on a finished call', () => {
   const m = src('meeting.js');
@@ -334,8 +366,10 @@ await ok('Pull tasks: meetings.pull then one meetings.keep with only the ticked 
   const k = await write('meetings.keep', body);
   assert.deepEqual(sent.map(x => x[0]), ['meetings.pull', 'meetings.keep']);
   assert.deepEqual(sent[1][1], { id: 'm_s1', items: [
-    { text: 'Cut a 15 second version of the founder video', owner: 'Riley', due: '', act: 'brand_northlake_golf' },
-    { text: 'Try the gift guide headline on the swing video', owner: 'Casey', due: '', act: 'brand_northlake_golf' }] });
+    { text: 'Cut a 15 second version of the founder video', detail: 'The first cut runs long.', owner: 'Riley', due: '', act: 'brand_northlake_golf', area: 'creative' },
+    { text: 'Try the gift guide headline on the swing video', detail: '', owner: 'Casey', due: '', act: 'brand_northlake_golf', area: '' }] });
+  /* the text goes back exactly as suggested (the worker matches kept tasks by text) */
+  assert.equal(keepBody('x', [{ text: '  Raise it  now ' }], new Set([0])).items[0].text, '  Raise it  now ');
   assert.equal(k.made.length, 2);
   /* pulled again: only the one not kept */
   assert.deepEqual((await write('meetings.pull', { id: 'm_s1' })).items.map(x => x.text), ['Ask for the winter colors photos']);

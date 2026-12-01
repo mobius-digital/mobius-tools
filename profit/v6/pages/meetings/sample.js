@@ -83,15 +83,15 @@ export function sampleRecordings() {
   seedPast();
   const t = new Date().toISOString().slice(0, 10), d1 = addDays(t, -2), d2 = addDays(t, -9);
   return [
-    { id: 'm_s1', title: 'Northlake Golf creative review', date: d1, at: d1 + 'T17:00:00.000Z', duration: 1860, kind: 'client', status: 'new', with: ['Dana'], made: null },
-    { id: 'm_s2', title: 'Monday call', date: addDays(mondayOf(t), -7), at: addDays(mondayOf(t), -7) + 'T15:42:00.000Z', duration: 2700, kind: 'monday', status: 'confirmed', with: [], made: { tasks: 4, asks: 1, briefs: 0, report: 1 } },
-    { id: 'm_s3', title: 'Tallgrass Apparel kickoff', date: d2, at: d2 + 'T19:30:00.000Z', duration: 2400, kind: 'client', status: 'confirmed', with: ['Morgan', 'Lee'], made: { tasks: 2, asks: 1, briefs: 1, report: 0 } },
+    { id: 'm_s1', title: 'Northlake Golf creative review', date: d1, at: d1 + 'T17:00:00.000Z', duration: 31, kind: 'client', status: 'new', with: ['Dana'], made: null },
+    { id: 'm_s2', title: 'Monday call', date: addDays(mondayOf(t), -7), at: addDays(mondayOf(t), -7) + 'T15:42:00.000Z', duration: 45, kind: 'monday', status: 'confirmed', with: [], made: { tasks: 4, asks: 1, briefs: 0, report: 1 } },
+    { id: 'm_s3', title: 'Tallgrass Apparel kickoff', date: d2, at: d2 + 'T19:30:00.000Z', duration: 40, kind: 'client', status: 'confirmed', with: ['Morgan', 'Lee'], made: { tasks: 2, asks: 1, briefs: 1, report: 0 } },
   ];
 }
 const PULLS = new Map();
 const PULL_SUGGEST = {
   m_s1: [
-    { act: 'brand_northlake_golf', text: 'Cut a 15 second version of the founder video', owner: 'Riley', due: '', sure: true },
+    { act: 'brand_northlake_golf', text: 'Cut a 15 second version of the founder video', detail: 'The first cut runs long.', owner: 'Riley', due: '', area: 'creative', sure: true },
     { act: 'brand_northlake_golf', text: 'Ask for the winter colors photos', owner: '', due: '', sure: true },
     { act: 'brand_northlake_golf', text: 'Try the gift guide headline on the swing video', owner: 'Casey', due: '', sure: false },
   ],

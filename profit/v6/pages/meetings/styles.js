@@ -186,4 +186,5 @@ body.mt-present .rail, body.mt-present .top, body.mt-present .tabbar, body.mt-pr
 body.mt-present .mt { font-size: 16px; }
 body.mt-present .mt-box textarea, body.mt-present .mt-box input, body.mt-present .mt-list li, body.mt-present .mt-ch li, body.mt-present .mt-sb { font-size: 16px; }
 body.mt-present .mt-notes { display: none; }
+body.mt-present .mt-clock-slot { display: none; }
 `;

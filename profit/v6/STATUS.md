@@ -787,5 +787,12 @@ redraws the page and keeps the server's words in a toast (N4); a stored Slack ch
   with Back, "3 of 9 brands" and Next (pure `pager`); 44px targets; Present and the repeated title hidden.
 - Cut (plan): Coming up strip, Suggestions panel, typing hint, brand order setting, a server kept clock,
   `result_json` on the history route.
+- Review fixes: recording length is Fireflies minutes; the team's Finish block on a past client call (links, not
+  filed counts, warnings, who) and team words for its typed lines; Pull keeps the worker's text as suggested plus
+  detail and area; `/api/calls/history` answers the last 30 calls of any kind or state, so the page picks the
+  finished ones, hides recordings any call made and `live_` rows, and says "Finished calls among the last 30" (a
+  `WHERE status = 'finished'` on the worker route is the real fix later); the clock is hidden in Present and a start
+  over 3 hours old counts as not started; a brand missing from the session falls back to the call title or the
+  result's name, never a raw id.
 - Checked by hand at 390x844, light and dark: `scrollWidth` 390 on Scoreboard, a brand step and Finish; the clock
   survives a reload; a past call opens read only; Pull tasks keeps two in the sample world; no console errors.

@@ -13,7 +13,7 @@ import { isSample, ApiError } from '../../data.js';
 import { write, setWriter } from '../../write.js';
 import { historyFor, recordingsFor, pollCall } from './reads.js';
 import { sampleWrite, SAMPLE_BRANDS } from './sample.js';
-import { pastList, typedLines, keepBody } from './model.js';
+import { pastList, typedLines, keepBody, minutes } from './model.js';
 import { finishedBlock, stamp, firstName, dayWord } from './meeting.js';
 import { CSS } from './styles.js';
 
@@ -22,7 +22,6 @@ const base = () => String(location.hash || '#/agency/all/meetings/past').split('
 /* a worker that answers 200 with { error } still said no */
 const checked = r => { if (r && r.error) throw new ApiError(String(r.error), 200, r); return r; };
 const plural = (n, one, many = one + 's') => `${n} ${n === 1 ? one : many}`;
-const minutes = s => (s ? Math.max(1, Math.round(+s / 60)) + ' min' : '');
 
 function brandOf(act) {
   const b = act ? brandBySlug(act) : null;
@@ -71,14 +70,14 @@ function run(root, ctx) {
     const list = rows.length ? h('ul', { class: 'mt-past' }, rows.map(row => (row.type === 'call' ? callRow(row) : recordingRow(row))))
       : empty({ title: 'No past meetings yet', text: 'A meeting shows here once it is finished.', icon: 'calendar' });
     swap(page, h('div', { class: 'mt-head' }, h('h1', { class: 'mt-title mt-dup' }, 'Past meetings'), h('span', { class: 'mt-week' }, rows.length ? plural(rows.length, 'meeting') : '')),
-      block({ title: 'Finished calls and recordings', range: 'Newest first', source: 'Calls: the last 30 · Recordings: the last 60 days', share: false },
+      block({ title: 'Finished calls and recordings', range: 'Newest first', source: 'Finished calls among the last 30 · Recordings: the last 60 days', share: false },
         ...notes.map(n => h('p', { class: 'mt-err' }, ic('alert'), h('span', null, n))), list));
   }
 
   function callRow(row) {
     const b = row.kind === 'client' ? brandOf(row.act) : null;
     const name = (row.kind === 'client' ? (b ? b.name + ' client call' : 'Client call') : 'Team meeting') + (row.date ? ', ' + dayWord(row.date) : '');
-    const sub = [row.at ? 'Finished ' + stamp(row.at) : 'Finished', row.who && row.kind !== 'client' ? 'by ' + firstName(row.who) : ''].filter(Boolean).join(' · ');
+    const sub = [row.at ? 'Finished ' + stamp(row.at) : 'Finished', row.who ? 'by ' + firstName(row.who) : ''].filter(Boolean).join(' · ');
     return h('li', null, h('a', { class: 'mt-past-row', href: base() + '?call=' + encodeURIComponent(row.id), title: row.title },
       h('span', { class: 'mt-past-t' }, name), h('span', { class: 'mt-past-s' }, sub), h('span', { class: 'mt-past-r' }, pill('good', 'Finished'), ic('chevron'))));
   }
@@ -143,19 +142,22 @@ function run(root, ctx) {
     if (!call) { swap(page, back, empty({ title: 'No such call', icon: 'empty' })); return; }
     const client = call.kind === 'client';
     const b = client ? brandOf(call.act_id) : null;
-    const head = h('div', { class: 'mt-head' }, h('h1', { class: 'mt-title' }, client ? 'Client call, ' + (b ? b.name : '') : 'Team meeting'),
+    const head = h('div', { class: 'mt-head' }, h('h1', { class: 'mt-title' }, client ? (b ? 'Client call, ' + b.name : call.title || 'Client call') : 'Team meeting'),
       h('span', { class: 'mt-week' }, dayWord(call.date)), pill('quiet', 'Read only'));
     if (call.status !== 'finished') {
       const live = h('a', { class: 'btn secondary sm', href: '#/agency/all/meetings/' + (client ? 'client' + (b ? '?brand=' + encodeURIComponent(b.slug) : '') : 'team') }, 'Open the meeting');
       swap(page, back, head, block({ title: 'Not finished', share: false }, h('p', { class: 'muted' }, 'This call is open again. It runs on the meeting page.'), live));
       return;
     }
-    const groups = typedLines(call.state, client ? 'client' : 'team', nameMap(), dayWord);
+    /* names: the session's brands, else the name the Finish result carries; never a raw brand id */
+    const fromResult = Object.fromEntries(((call.result && call.result.brands) || []).filter(r => r && r.brand_id && r.name).map(r => [r.brand_id, r.name]));
+    const groups = typedLines(call.state, client ? 'client' : 'team', { ...fromResult, ...nameMap() }, dayWord);
     const typed = block({ title: 'Typed on this call', range: 'As it was when the call finished', source: client ? 'The call' : 'The call · Team notes are not shown here', share: false },
       groups.length ? h('div', { class: 'mt-typed' }, groups.map(g => h('div', null, client ? null : h('h3', null, g.name),
         h('dl', null, g.rows.map(row => [h('dt', null, row.label), h('dd', null, row.lines.length > 1 ? h('ul', null, row.lines.map(l => h('li', null, l))) : row.lines[0])]).flat()))))
         : h('p', { class: 'muted' }, 'Nothing typed on this call.'));
-    swap(page, back, head, finishedBlock(call, { client, brandOf }), typed);
+    /* the team's page: the team's Finish block (links, not filed counts, warnings, who) even for a client call */
+    swap(page, back, head, finishedBlock(call, { client: false, brandOf }), typed);
   }
 
   return () => {

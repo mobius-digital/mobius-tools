@@ -708,7 +708,8 @@ function clockBar(call, kind, nSteps) {
     start.replaceChildren(ic(st.running ? 'undo' : 'clock'), st.running ? 'Reset' : 'Start');
   };
   pick.addEventListener('change', () => { saveSetting(CLOCK_KEY(call.id), { ...saved(), min: +pick.value }); paint(); });
-  start.addEventListener('click', () => { const v = saved(); saveSetting(CLOCK_KEY(call.id), { min: v.min, at: v.at ? null : new Date().toISOString() }); paint(); });
+  /* Start, or Reset when running (a stale start counts as not running, so one press starts it again) */
+  start.addEventListener('click', () => { const v = saved(); const on = clockState({ at: v.at, min: v.min }).running; saveSetting(CLOCK_KEY(call.id), { min: v.min, at: on ? null : new Date().toISOString() }); paint(); });
   paint();
   return { el, paint };
 }
