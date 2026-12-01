@@ -6,6 +6,7 @@
    undone (pages/ads/act-model.js writeOf, undoneSet). */
 
 import { writeOf, undoneSet } from '../ads/act-model.js';
+import { plainStatus } from '../../metrics.js';
 
 export const CAT = { budget: 'Budget', new_campaign: 'New campaign', campaign_paused: 'Turned off', campaign_relaunched: 'Turned back on', bid_strategy: 'Bid strategy',
   targeting: 'Audience', new_creative: 'New ad', new_adset: 'New ad set', ad_paused: 'Ad turned off', ad_relaunched: 'Ad turned back on', adset_paused: 'Ad set turned off',
@@ -37,11 +38,28 @@ export function teamRows(rows, { names = {} } = {}) {
     const app = APP.test(String(a.eventType || '')), write = writeOf(a);
     const cat = a.manual && !a.category ? 'manual' : a.category;
     return { id: a.id, at: a.at, brandId: a.brandId || null, brandName: a.brandName || names[a.brandId] || null, who: a.actor || null, app, write,
-      undone: !!(write && undone.has(write)), by_hand: !!a.manual && !app, cat, what: a.summary || catWord(cat), name: a.objectName || '', level: LEVEL(a.objectType),
+      undone: !!(write && undone.has(write)), by_hand: !!a.manual && !app, cat, what: plainStatus(a.summary || catWord(cat)), name: a.objectName || '', level: LEVEL(a.objectType),
       why: a.reason || a.clientWhy || '', clientWhy: a.clientWhy || '', matters: !!a.manual || MATTERS.has(cat), platform: platOf(a),
       via: app ? 'in the app' : a.manual ? 'added by hand' : '' };
   });
 }
+/* ---------- the one client filter ----------
+   Every surface a client (or See as client) reads changes on runs its rows through clientChanges(): Home's Changes
+   tile, Ads "Changes on Meta", Sale day "What changed today" and the Changes page. Only a change with a line written
+   for the client, never an "Undone:" row, never a write that was later undone, never a dismissed row, and the actor
+   is always "Our team" (no staff names, no tool names). */
+export const CLIENT_ACTOR = 'Our team';
+const isUndoRow = a => /^\s*Undone:/i.test(String(a.summary || '')) || /\bUndo of\b/i.test(String(a.note || ''));
+/** metrics.changes() rows -> the rows a client may read, in the same shape. */
+export function clientChanges(rows) {
+  const all = (rows || []).filter(a => a && a.confirmed !== -1);
+  const undone = undoneSet(all);
+  return all.filter(a => String(a.clientWhy || '').trim() && !isUndoRow(a) && !(writeOf(a) && undone.has(writeOf(a))))
+    .map(a => ({ ...a, actor: CLIENT_ACTOR, reason: a.clientWhy, note: null }));
+}
+/** "3 changes made for you" / "1 change made for you". */
+export const clientCount = n => `${n} ${n === 1 ? 'change' : 'changes'} made for you`;
+
 /** The agency list: only the changes that matter, each with its brand. -> { rows, other } */
 export function agencyRows(rows, opts) {
   const all = teamRows(rows, opts);
@@ -54,7 +72,7 @@ export const clientRows = rows => (rows || []).filter(r => r.clientWhy && !r.und
     name: r.name, level: r.level, why: r.clientWhy, matters: true, platform: r.platform }));
 /** The client's own read, GET /api/ad-updates (v5 :46). */
 export const fromUpdates = (changes = []) => changes.filter(c => (c.platform || 'meta') === 'meta')
-  .map(c => ({ id: c.id, at: c.at, brandId: null, brandName: null, who: null, via: '', app: false, write: null, undone: false, cat: c.category, what: c.summary || catWord(c.category),
+  .map(c => ({ id: c.id, at: c.at, brandId: null, brandName: null, who: null, via: '', app: false, write: null, undone: false, cat: c.category, what: plainStatus(c.summary || catWord(c.category)),
     name: c.name || '', level: LEVEL(c.level), why: c.why || '', matters: true, platform: 'meta' }));
 
 /** Rows for a kind filter and the matters toggle. */

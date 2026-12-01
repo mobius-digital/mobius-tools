@@ -81,7 +81,7 @@ await ok('a client sees only rows with a client line, never a name, never an und
   assert.equal(d.client, true);
   assert.ok(d.rows.length >= 1);
   assert.ok(d.rows.every(r => r.who === null && r.via === '' && r.why && !r.write && !r.undone));
-  assert.ok(!d.rows.some(r => /Write mw_|From the Buyer list/.test(r.why)), 'the team reason never shows');
+  assert.ok(!d.rows.some(r => /Write mw_|From the Buyer list|From a suggestion/.test(r.why)), 'the team reason never shows');
   setSession({ asClient: false });
   const t = teamRows([fromRaw({ id: 'a', act_id: NL, event_time: '2026-11-29T10:00:00Z', event_type: 'locus_write', actor: 'Sam Rivera', category: 'budget', summary: 'Budget', reason: 'internal', client_why: 'We raised it.', note: 'Write mw_x1.' }),
     fromRaw({ id: 'b', act_id: NL, event_time: '2026-11-29T11:00:00Z', actor: 'Sam Rivera', category: 'budget', summary: 'Budget', reason: 'internal only' })]);

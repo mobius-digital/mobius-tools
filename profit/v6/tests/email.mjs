@@ -65,7 +65,7 @@ await ok('labels: both numbers are Klaviyo credit; the lead is read through Trip
   assert.match(src('overview.js'), /Timing difference/);
   assert.match(src('sheet.js'), /srcIcon\('triple_whale', \{ size: 12, tip: TW_TIP \}\)/, 'the logo tooltip does not say pixel');
 });
-await ok('share of store sales = cur.email / cur.revenue, labeled all Shopify sales without tax; a missing store read says so', () => {
+await ok('share of store sales = cur.email / cur.revenue, labeled store sales (all channels); a missing store read says so', () => {
   assert.equal(shareOf({ email: 250, revenue: 1000 }), 0.25);
   assert.equal(shareOf({ email: 250, revenue: null }), null);
   assert.equal(shareOf({ email: 250, revenue: 0 }), null);
@@ -75,7 +75,7 @@ await ok('share of store sales = cur.email / cur.revenue, labeled all Shopify sa
   assert.equal(overviewModel({ hub: { error: 'down' }, cmp: null, daily: null, ov: null, win }).share.state, 'tw-not-read');
   assert.equal(overviewModel({ hub: { cur: { email: null, revenue: 900 } }, cmp: null, daily: null, ov: null, win }).share.state, 'email-not-read');
   const o = src('overview.js');
-  assert.match(o, /all Shopify sales \(not tax\)/); assert.match(o, /'store-not-read': 'Store sales not read/);
+  assert.match(o, /store sales \(all channels\)/); assert.ok(!/all Shopify sales/.test(o)); assert.match(o, /'store-not-read': 'Store sales not read/);
   assert.match(HOW_COUNTED.share, /tax and shipping/);
 });
 await ok('flows against campaigns: the Triple Whale read first; empty, Klaviyo daily, and the note says so', () => {

@@ -24,6 +24,21 @@ export const SECTIONS = Object.freeze([
   { id: 'handsoff', label: 'Hands off' },
 ]);
 export const sectionOf = id => (SECTIONS.some(s => s.id === id) ? id : 'goals');
+/* team-only tabs: a client (and See as client) never sees Store source or Hands off */
+const TEAM_ONLY = new Set(['store', 'handsoff']);
+/** The tabs one viewer sees. P from perms(): a viewer who cannot save is a client. */
+export const sectionsFor = P => (P && P.save ? SECTIONS : SECTIONS.filter(s => !TEAM_ONLY.has(s.id)));
+/** The section in the address, when this viewer may see it; else Goals. */
+export const sectionFor = (id, P) => (sectionsFor(P).some(s => s.id === id) ? id : 'goals');
+
+/* the agency standard for each ad rule: a 0 or blank box uses it (v5 how-we-run-ads standard) */
+export const RULE_STANDARD = Object.freeze({ cr_judge_x: 2, cr_min_days: 3, cr_scale_buys: 3, cr_cut_zero_x: 3, cr_cut_spend_x: 3, cr_cut_cpa_x: 1.5, judge_days: 7 });
+/** An ad rule as read only text inside a sentence: the brand's value, else the standard in use, never "Not set". */
+export function ruleText(key, v) {
+  if (isSet(v)) return valueText(key, v);
+  const std = RULE_STANDARD[key];
+  return std != null ? valueText(key, std) + ' (agency standard)' : 'the agency standard';
+}
 
 /* the goal measure: what the brand is judged on (rules doc goal_metric) */
 export const GOAL_METRICS = Object.freeze([

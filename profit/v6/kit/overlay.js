@@ -6,6 +6,7 @@ import { swap, h, put, ic, iconButton, button, nextId, tooltip, sourceBadge } fr
 import { enter, leave } from '../motion.js';
 import { sourceLogo } from '../icons.js';
 import { svgNode } from '../kit.js';
+import { screenText } from './states.js';
 
 const phone = () => innerWidth < 768;
 const FOCUSABLE = 'a[href],button:not([disabled]),input:not([disabled]),[tabindex]:not([tabindex="-1"]),video[controls]';
@@ -270,7 +271,7 @@ export function toast(text, { tone, undo, ms } = {}) {
   const box = toastRegion();
   const stay = tone === 'bad';
   const life = ms || (undo ? 8000 : 5000);
-  const msg = h('span', { class: 'toast-t' }, text);
+  const msg = h('span', { class: 'toast-t' }, screenText(text));
   const el = h('div', { class: 'toast' + (tone ? ' ' + tone : ''), role: stay ? 'alert' : 'status' },
     tone === 'bad' ? ic('alert') : tone === 'good' ? ic('check') : null, msg);
   let timer = 0, left = life, started = 0, done = false;

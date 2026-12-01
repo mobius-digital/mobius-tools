@@ -193,8 +193,8 @@ const ratio = (a, b) => (a != null && b ? a / b : null);
 /* The store sales scope frozen into a report (account-health reportData, 2026-12-01): 'web' = the Shopify Online Store
    only; anything else (or a report made before the split) counts every channel. */
 export const FROZEN_SCOPE = {
-  web: { id: 'web', label: 'Online store only', webOnly: true },
-  all: { id: 'all', label: 'All channels', webOnly: false },
+  web: { id: 'web', label: 'Online store only', webOnly: true, name: 'Online store sales' },
+  all: { id: 'all', label: 'Every Shopify sales channel', webOnly: false, name: 'Store sales (all channels)' },
 };
 export const frozenScope = data => (data && data.store_scope === 'web' ? FROZEN_SCOPE.web : FROZEN_SCOPE.all);
 export function fromFrozen(data, { sourceName = 'Report as sent' } = {}) {

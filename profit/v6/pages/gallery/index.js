@@ -253,7 +253,7 @@ function build(D) {
     { id: 'c', name: 'Creator videos', level: 'campaign', spend: 210, purchases: 0, revenue: 0, roas: 0, cpa: null, platformPurchases: 2 }];
   const maxSp = Math.max(1, ...tree.map(r => r.spend || 0));
   const treeTable = dataTable({ id: 'gallery.meta.tree', label: 'Meta campaigns', views: false, wrapNames: true, rows: tree, zeroFlag: { key: 'purchases', label: 'No sales' }, sort: { by: 'spend', dir: 'desc' },
-    columns: [{ id: 'name', label: 'Campaign', pinned: true, format: 'text' }, { id: 'spend', label: 'Spend', format: 'money', cell: r => cellBar({ value: r.spend, max: maxSp, format: 'money' }) }, { id: 'purchases', label: 'Sales', format: 'count' },
+    columns: [{ id: 'name', label: 'Campaign', pinned: true, format: 'text' }, { id: 'spend', label: 'Spend', format: 'money', cell: r => cellBar({ value: r.spend, max: maxSp, format: 'money' }) }, { id: 'purchases', label: 'Orders', format: 'count' },
       { id: 'roas', label: 'ROAS', format: 'ratio', cell: r => h('span', { class: 'gx-rc' }, h('span', { class: 'num' }, numText(r.roas, 'ratio')), miniBullet({ value: r.roas, goal: roasG })) }, { id: 'cpa', label: 'Cost per sale', format: 'money' }] });
   const truth = tree.filter(r => r.platformPurchases != null).slice(0, 6).map(r => ({ ...r, children: null }));
   const gapMax = Math.max(1, ...truth.map(r => div(r.platformPurchases, r.purchases) || 0));
@@ -382,7 +382,7 @@ function build(D) {
   const addetail = [
     item({ title: 'The ad’s life', range: 'Since launch', source: 'On and off spans, its ad set, and dated changes on one ruler', real: false, answers: 'When was the ad on, and what changed around it?', page: 'Ad detail header', wide: true }, P.lanes({ ...S.sampleAdLife, width: WW(), title: 'The ad’s life' })),
     item({ title: 'Sales by attribution window', range: 'Last 7 days', source: 'Meta windows next to Triple Whale last click', real: false, answers: 'How much does the count depend on the window?', page: 'Ad detail, Truth check', flush: true },
-      dataTable({ id: 'gallery.ad.windows', label: 'Attribution windows', views: false, chooser: false, rows: S.sampleWindows, columns: [{ id: 'window', label: 'Window', pinned: true, format: 'text' }, { id: 'sales', label: 'Sales', format: 'count', cell: r => cellBar({ value: r.sales, max: 44, format: 'count' }) }, { id: 'cpa', label: 'Cost per sale', format: 'money' }] }).el),
+      dataTable({ id: 'gallery.ad.windows', label: 'Attribution windows', views: false, chooser: false, rows: S.sampleWindows, columns: [{ id: 'window', label: 'Window', pinned: true, format: 'text' }, { id: 'sales', label: 'Orders', format: 'count', cell: r => cellBar({ value: r.sales, max: 44, format: 'count' }) }, { id: 'cpa', label: 'Cost per sale', format: 'money' }] }).el),
     item({ title: 'Its ad set', range: 'Last 7 days', source: 'Share of the ad set’s spend per ad · the tick marks 70%, where one ad is the set’s anchor', real: false, answers: 'Is this ad the anchor of its set?', page: 'Ad detail, ad set first' },
       P2.segBars({ bars: [{ label: 'Ad set spend', parts: S.sampleSetSpend.map((x, i) => ({ label: x.label, value: x.value, cls: ['s0', 's1', 's2', 's3'][i] })), tick: 0.7, tickLabel: '70%' }], format: 'pct', max: 1, labelW: 110, title: 'Share of the ad set' })),
     item({ title: 'Video retention', range: 'Last 7 days', source: 'Share still watching at each quarter · gray: the median of the brand’s videos', real: false, answers: 'Where do people stop watching, against our usual video?', page: 'Ad detail' },

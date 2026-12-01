@@ -72,14 +72,14 @@ const ADS = [
   ['Putter cover | UGC', 'video', 'Black Friday | New people', 0.11, 1.6], ['Holiday tee | Still 1', 'image', 'Past buyers', 0.05, 2.7], ['Bundle | Carousel', 'image', 'Black Friday | New people', 0.04, 0],
 ];
 const CHANGES = [
-  [7.2, 'Pat Doyle', 'Budget: campaign "BFCM 2026" budget $6,000/day to $7,500/day (+25%)', 'BFCM 2026', 'budget'],
-  [8.75, 'Sam Rivera', 'Paused ad "Bundle | Carousel 2"', 'Bundle | Carousel 2', 'status'],
+  [7.2, 'Pat Doyle', 'Budget: campaign "BFCM 2026" budget $6,000/day to $7,500/day (+25%)', 'BFCM 2026', 'budget', 'Sales ran ahead of the goal this morning, so we gave the sale campaign more budget.'],
+  [8.75, 'Sam Rivera', 'Paused ad "Bundle | Carousel 2"', 'Bundle | Carousel 2', 'status', 'This ad spent with no sale, so we turned it off.'],
   [9.5, 'Pat Doyle', 'Turned on ad "Gift guide | Creator Jo"', 'Gift guide | Creator Jo', 'status'],
   [10.4, 'Strategist', 'Budget: ad set "Past buyers" spend cap $600/day to $750/day', 'Past buyers', 'budget'],
   [11.1, 'Sam Rivera', 'Google: campaign "Search | Brand" budget $400/day to $500/day', 'Search | Brand', 'budget'],
   [12.3, 'Pat Doyle', 'Paused ad "Holiday tee | Still 3"', 'Holiday tee | Still 3', 'status'],
   [13.6, 'Sam Rivera', 'Budget: campaign "BFCM 2026" budget $7,500/day to $8,400/day (+12%)', 'BFCM 2026', 'budget'],
-  [15.2, 'Pat Doyle', 'Turned on ad "Belt stack | Still 4"', 'Belt stack | Still 4', 'status'],
+  [15.2, 'Pat Doyle', 'Turned on ad "Belt stack | Still 4"', 'Belt stack | Still 4', 'status', 'We turned on a new ad to keep the sale fresh.'],
   [17.4, 'Sam Rivera', 'Klaviyo: sent "Last call: 50% off the second belt"', 'Email', 'email'],
   [19.1, 'Pat Doyle', 'Budget: ad set "Past buyers" spend cap $750/day to $900/day', 'Past buyers', 'budget'],
 ];
@@ -113,7 +113,7 @@ export function sampleBundle({ brand, day, variant = 'live', team = true, now = 
     orders: metric('orders', 'Orders', D.orders, 'count', f),
     aov: metric('aov', 'AOV', D.sales / D.orders, 'money_precise', f),
     newCustomers: metric('new_customers', 'New customers', nc, 'count', { ...f, source: src('triple_whale') }),
-    cac: metric('cac', 'CAC', D.spend / nc, 'money_precise', { ...f, source: src('app') }),
+    cac: metric('cac', 'Cost per new customer', D.spend / nc, 'money_precise', { ...f, source: src('app') }),
     ncMer: metric('new_customer_mer', 'New customer MER', newRev / D.spend, 'ratio', { ...f, source: src('app') }),
   };
   const sS = sumK(daysSoFar, 'sales'), sP = sumK(daysSoFar, 'spend');
@@ -129,7 +129,7 @@ export function sampleBundle({ brand, day, variant = 'live', team = true, now = 
   let cs = 0, cp = 0;
   const mer = hs.map((v, i) => { if (v == null) return null; cs += v; cp += hp[i]; return cp >= Math.max(20, 0.03 * D.spend) ? r2(cs / cp) : null; });
   const hours = { date: shown, today: isToday, sales: hs, spend: hp, mer, now: isToday ? D.hours.length - 1 : null, total: D.sales, spendTotal: D.spend, orders: D.orders, asOf,
-    source: isToday ? src('triple_whale', 'Live, Shopify takes over after midnight', 'Triple Whale live') : src('shopify'), scope: 'all', scopeLabel: 'All channels, online store split not read yet',
+    source: isToday ? src('triple_whale', 'Live, Shopify takes over after midnight', 'Triple Whale live') : src('shopify'), scope: 'all', scopeLabel: 'Every Shopify sales channel. Online store only is coming.',
     state: isToday ? 'partial_day' : 'ok', stateNote: isToday ? 'Today so far' : null };
   const credit = { rows: [
     { id: 'meta', label: 'Meta', revenue: r2(spendRows[0].value * 2.45), nc: Math.round(nc * 0.5), platformRevenue: r2(spendRows[0].value * 3.1) },
@@ -140,7 +140,7 @@ export function sampleBundle({ brand, day, variant = 'live', team = true, now = 
   const nowH = isToday ? hourIn(now, tz) + 0.5 : 24;
   const offset = (() => { const p = new Intl.DateTimeFormat('en-US', { timeZone: tz, timeZoneName: 'longOffset' }).formatToParts(new Date(shown + 'T12:00:00Z')).find(x => x.type === 'timeZoneName'); const m = /GMT([+-])(\d{2}):(\d{2})/.exec(p ? p.value : ''); return m ? (m[1] === '-' ? -1 : 1) * (+m[2] * 60 + +m[3]) : -360; })();
   const at = hh => new Date(Date.parse(shown + 'T00:00:00Z') + Math.round(hh * 60 - offset) * 60e3).toISOString();
-  const changes = { rows: CHANGES.filter(c => c[0] < nowH).map((c, i) => ({ id: 'sd_' + shown + '_' + i, at: at(c[0]), actor: c[1], summary: c[2], objectName: c[3], category: c[4], objectType: null, folded: 0 })).reverse(),
+  const changes = { rows: CHANGES.filter(c => c[0] < nowH).map((c, i) => ({ id: 'sd_' + shown + '_' + i, at: at(c[0]), actor: c[1], summary: c[2], objectName: c[3], category: c[4], clientWhy: c[5] || null, objectType: null, folded: 0 })).reverse(),
     capped: false, asOf, state: 'ok', stateNote: null };
   const metaSales = credit.rows[0].revenue, metaSpend = spendRows[0].value;
   const ads = ADS.map(([name, media, adset, share, roas], i) => {

@@ -4,7 +4,7 @@
    the changes made in the last 7 days (links to the agency Changes page). A totals strip on top. A row opens the
    brand's Home. Numbers come from metrics.js, so each row equals that brand's Home. No writes. */
 
-import { h, put, swap, statusDot, empty, errorState } from '../../kit.js';
+import { h, put, swap, statusDot, empty, errorState, cleanError } from '../../kit.js';
 import { numText } from '../../kit/number.js';
 import { canOpen } from '../approvals/model.js';
 import { brandRows, unread, changesHref } from './model.js';
@@ -16,7 +16,7 @@ import { style } from './style.js';
 import { NONE } from '../../fmt.js';
 const x = v => (v == null ? NONE : numText(v, 'ratio'));
 const fig = m => (m && m.value != null && m.state !== 'error' && m.state !== 'not_connected' ? numText(m.value, m.format, { cur: m.currency }) : null);
-const cellOf = (m, title) => { const t = fig(m); return t != null ? t : h('span', { class: 'ab-q', title: (m && m.stateNote) || title || null }, m && m.state === 'not_connected' ? 'Not connected' : 'Not synced'); };
+const cellOf = (m, title) => { const t = fig(m); return t != null ? t : h('span', { class: 'ab-q', title: (m && m.stateNote ? cleanError(m.stateNote) : title) || null }, m && m.state === 'not_connected' ? 'Not connected' : 'Not synced'); };
 
 function rail(r) {
   const g = r.goal && r.goal.value;
@@ -42,7 +42,7 @@ function render(el, ctx, d) {
   const wk = d.week ? d.week.dates : 'Last 7 days';
   const under = rows.filter(r => r.status.id === 'under').length;
   const missing = unread(rows);
-  const srcLine = m => !m ? 'Not read' : m.state !== 'ok' && m.state !== 'partial_day' && m.stateNote ? m.stateNote
+  const srcLine = m => !m ? 'Not read' : m.state !== 'ok' && m.state !== 'partial_day' && m.stateNote ? cleanError(m.stateNote)
     : [m.source && m.source.name, m.asOf ? 'as of ' + relativeTime(m.asOf) : null].filter(Boolean).join(', ');
   const tot = (label, m, extra) => h('div', { class: 'ab-fig' }, h('span', { class: 'l' }, label), h('span', { class: 'v' }, cellOf(m)), h('span', { class: 's' }, srcLine(m)), extra ? h('span', { class: 's' }, extra) : null);
   const waitHref = approvalsHref(''), chHref = changesHref();

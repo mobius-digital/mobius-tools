@@ -7,7 +7,7 @@ import { h, ic, swap, segmented, tooltip, numText, grainFor, grainToggle, lastLo
 import { hbar, stackBar, cellBar, BAR } from '../../kit/bar.js';
 import { wholeColumn, columnText } from '../../kit/number.js';
 import { windowFor, addDays, compareWindow } from '../../window.js';
-import { block, notConnected, shareButton, skeleton, errorState, empty, dataTable } from '../../kit.js';
+import { block, notConnected, shareButton, skeleton, errorState, empty, dataTable, cleanError } from '../../kit.js';
 import { platformSpend, creditedSales, roas, cpa, adsTable } from '../../metrics.js';
 import { modelLabel, modelOf, withModel, pixelModel } from '../../sources.js';
 import { fmtValue, relativeTime, NONE } from '../../fmt.js';
@@ -57,7 +57,7 @@ export function renderGoogle(el, ctx, d) {
     { label: 'Bid strategy and status', value: 'not connected yet', tone: 'unread' },
     { label: 'Impression share', value: 'not connected yet', tone: 'unread' },
     { label: 'Merchant Center feed', value: 'not connected yet', tone: 'unread' },
-    ...([spend, sales].filter(m => m.state === 'error').map(m => ({ label: (m.source ? m.source.name : 'A read') + ' did not answer', value: null, tip: shortNote(m.stateNote).replace(/^./, c => c.toUpperCase()), tone: 'bad', icon: 'alert' }))),
+    ...([spend, sales].filter(m => m.state === 'error').map(m => ({ label: (m.source ? m.source.name : 'A read') + ' did not answer', value: null, tip: cleanError(shortNote(m.stateNote)).replace(/^./, c => c.toUpperCase()), tone: 'bad', icon: 'alert' }))),
   ]);
 
   /* the tiles: the same five as Meta (Ad spend, Sales, ROAS, Orders, CPA), the goal under ROAS and CPA. Orders and CPA

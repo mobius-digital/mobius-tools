@@ -4,7 +4,7 @@
    notes stay out. Reopen lives on the meeting page only. A recording offers Pull tasks: POST /api/meetings/pull
    suggests up to five, the ticked ones are kept with one POST /api/meetings/keep. Team and owner only. */
 
-import { h, ic, pill, addStyles, swap } from '../../kit.js';
+import { h, ic, pill, addStyles, swap, cleanError } from '../../kit.js';
 import { block } from '../../kit/blocks.js';
 import { empty, skeleton } from '../../kit/states.js';
 import { toast } from '../../kit/overlay.js';
@@ -66,7 +66,7 @@ function run(root, ctx) {
     const [hist, rec] = await Promise.all([historyFor(), recordingsFor()]);
     if (stopped || my !== seq) return;
     const rows = pastList(hist.calls, rec.meetings);
-    const notes = [hist.state === 'error' ? 'Could not read the past calls. ' + (hist.stateNote || '') : '', rec.state === 'error' ? 'Could not read the recordings. ' + (rec.stateNote || '') : ''].filter(Boolean);
+    const notes = [hist.state === 'error' ? 'Could not read the past calls. ' + (hist.stateNote ? cleanError(hist.stateNote) : '') : '', rec.state === 'error' ? 'Could not read the recordings. ' + (rec.stateNote ? cleanError(rec.stateNote) : '') : ''].filter(Boolean);
     const list = rows.length ? h('ul', { class: 'mt-past' }, rows.map(row => (row.type === 'call' ? callRow(row) : recordingRow(row))))
       : empty({ title: 'No past meetings yet', text: 'A meeting shows here once it is finished.', icon: 'calendar' });
     swap(page, h('div', { class: 'mt-head' }, h('h1', { class: 'mt-title mt-dup' }, 'Past meetings'), h('span', { class: 'mt-week' }, rows.length ? plural(rows.length, 'meeting') : '')),

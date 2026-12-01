@@ -8,6 +8,7 @@ import { AI_NAME } from '../config.js';
 
 /** empty({ title, text, action, icon }): what is missing in plain words, one line on what to do, one action at most. */
 export function empty({ title = 'Nothing here yet', text, action, icon = 'empty' } = {}) {
+  text = text && screenText(text);
   return h('div', { class: 'empty', role: 'status' }, h('span', { class: 'empty-i' }, ic(icon)), h('h3', null, title), text && h('p', null, text), action || null);
 }
 
@@ -26,8 +27,33 @@ export function skeleton(kind = 'line', n = 1) {
   return box;
 }
 
+/* ---------- one error text for the screen ----------
+   Every error that reaches the screen goes through cleanError(): errorState, notConnected and toast call it on their
+   text, and a page that prints a caught error prints cleanError(e.message). A worker's own words never reach a person
+   when they hold an API path, an id, a model key, an HTTP code or a raw answer. */
+const LABEL = /^([A-Z][A-Za-z&' ]{1,30}):\s+/;
+const PLUMBING = /^HTTP \d+|\bHTTP \d{3}\b|No sample fixture|\/api\/|\b(brand|act|mw|ad|adset|cmp)_[a-z0-9_]{3,}|\b(lastPlatformClick|firstClick|lastClick|linearAll|linear_all|tripleAttribution|fullFirstClick)\b|[?&][a-z_]+=[^\s&]*/;
+/** cleanError(msg, { long }) -> one plain line. long: true keeps a long human sentence (the kit's own states). */
+export function cleanError(msg, { long = false } = {}) {
+  const s = String(msg == null ? '' : msg).trim();
+  if (!s) return 'That did not load. Try again in a minute.';
+  /* the browser's own network words ("Failed to fetch", "NetworkError", "Load failed") read as plain words */
+  if (/failed to fetch|networkerror|load failed|network request failed|err_/i.test(s)) return 'Could not reach the server. Try again.';
+  /* a busy or tired backend reads as plain words, never its own error text (d1_error, 502, rate limits) */
+  if (/d1_error|overloaded|too many resources|rate.?limit|\b(429|502|503|504)\b|bad gateway|gateway time|service unavailable/i.test(s)) return 'Busy right now. Try again in a moment.';
+  /* the preview's own refusals */
+  if (/v6 is read only|not in v6 yet/i.test(s)) return 'This cannot be changed here yet.';
+  /* an API path, an id, a model key or an HTTP code: say what did not load, keep a leading name ("TikTok: ...") */
+  if (PLUMBING.test(s)) { const m = LABEL.exec(s); return (m && !PLUMBING.test(m[1]) ? m[1] + ': ' : '') + 'That did not load. Try again in a minute.'; }
+  if (/^[{[]/.test(s) || (!long && s.length > 160)) return 'The answer was too big to read here.';
+  return s;
+}
+/** The kit's own states: a string is cleaned, an element is left as it is. */
+export const screenText = t => (typeof t === 'string' ? cleanError(t, { long: true }) : t);
+
 /** errorState({ title, text, onRetry, savedAt }): what failed, the retry, and the saved copy note when there is one. */
 export function errorState({ title = 'Could not load this', text, onRetry, savedAt } = {}) {
+  text = text && screenText(text);
   return h('div', { class: 'errst', role: 'alert' },
     h('span', { class: 'empty-i bad' }, ic('alert')),
     h('div', null, h('h3', null, title), text && h('p', null, text), savedAt && h('p', { class: 'muted' }, 'Showing numbers from ' + new Date(savedAt).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }))),

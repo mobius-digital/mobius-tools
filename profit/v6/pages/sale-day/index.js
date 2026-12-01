@@ -7,7 +7,7 @@
    for an older render is dropped. Reads: ./reads.js. Pure parts: ./model.js. Sample world: ./sample.js
    (?sample=1, and &sale=after in the address for the recap). */
 
-import { h, swap, ic, addStyles, skeleton, errorState, empty, staleStamp, block, adCard, hourlyChart } from '../../kit.js';
+import { h, swap, ic, addStyles, skeleton, errorState, empty, staleStamp, block, adCard, hourlyChart, cleanError } from '../../kit.js';
 import { hbar } from '../../kit/bar.js';
 import { salesByChannel } from '../../kit/channels.js';
 import { isSample } from '../../data.js';
@@ -127,8 +127,8 @@ function scoreboardBlock(b, st, { team, tz, dayWords }) {
     h('div', { class: 'sd-pace-h' }, h('span', null, title)),
     p ? hbar({ value: p.value, max: p.max, tick: p.tick, tickLabel: tickName, height: 12, label: title }) : null,
     h('p', { class: 'sd-pace-t' }, p ? p.text : 'No day goal in the sale plan.'));
-  const cells = [['Orders', b.dayM.orders], ['AOV', b.dayM.aov], ['New customers', b.dayM.newCustomers], ['CAC', b.dayM.cac], ['New customer MER', b.dayM.ncMer]].map(([l, m]) =>
-    h('div', { class: 'sd-cell' }, h('span', null, l), h('b', { class: 'num' }, val(m) || 'No data'), m && m.value == null && m.stateNote ? h('small', null, m.stateNote) : m && m.includes ? h('small', null, m.includes) : null));
+  const cells = [['Orders', b.dayM.orders], ['AOV', b.dayM.aov], ['New customers', b.dayM.newCustomers], ['Cost per new customer', b.dayM.cac], ['New customer MER', b.dayM.ncMer]].map(([l, m]) =>
+    h('div', { class: 'sd-cell' }, h('span', null, l), h('b', { class: 'num' }, val(m) || 'No data'), m && m.value == null && m.stateNote ? h('small', null, cleanError(m.stateNote)) : m && m.includes ? h('small', null, m.includes) : null));
   return block({ title: 'Scoreboard', range: `${dayWords}${b.isToday ? ' so far' : ''} · MER = store sales over ad spend · ${scope.label}`, source: 'Store: ' + ((b.dayM.sales.source && b.dayM.sales.source.name) || 'Shopify') + ' · Spend: each platform', share: false },
     merScale(sb),
     before ? h('p', { class: 'sd-note' }, `The sale starts ${SD.monthDay(b.sale.start)}: pace against the day goals starts then.`)
@@ -200,7 +200,7 @@ function channelsBlock(b, ctx, { dayWords }) {
   if (store.state === 'error') notes.push(h('span', { class: 'sd-warn' }, 'Store sales could not load, so there is no remainder row'));
   if (creditFailed) notes.push(h('span', { class: 'sd-warn' }, 'Credited sales could not load' + (b.credit && b.credit.stateNote ? ': ' + b.credit.stateNote : '')));
   if (b.credit && b.credit.pending) notes.push(h('span', null, 'Today is still being credited'));
-  if (!storeOff) notes.push(h('span', null, 'Store sales: ' + M.scopeOf(store).label));
+  if (!storeOff) notes.push(h('span', null, M.scopeOf(store).name + ': ' + M.scopeOf(store).label));
   const body = t.rows.length ? salesByChannel({ t, model: ctx.attribution, spendFails, links, label: 'Channels', partial: !!b.isToday }) : h('p', { class: 'sd-empty' }, 'No spend and no sales on this day.');
   return block({ title: 'Channels', range: `${dayWords}${b.isToday ? ' so far' : ''} · rows add up to the store`, source: 'Spend: each platform · Total: store sales', flush: true, share: false },
     h('div', { class: 'sd-ch' }, body, h('div', { class: 'sd-notes' }, notes)));
@@ -236,7 +236,7 @@ function changesBlock(b, { tz, brand, dayWords }) {
   const rows = SD.recentChanges(b.changes && b.changes.rows, 8);
   const link = h('a', { class: 'sd-link', href: `#/brand/${encodeURIComponent(brand.slug)}/changes/index` }, 'All changes', ic('chevron-right'));
   const body = b.changes && b.changes.state === 'error' ? h('p', { class: 'sd-empty' }, 'Changes could not load: ' + (b.changes.stateNote || 'try again'))
-    : rows.length ? h('ol', { class: 'sd-chg' }, rows.map(r => h('li', null, h('time', { datetime: r.at }, SD.clock(Date.parse(r.at), tz)), h('span', { class: 'sd-chg-s' }, M.wholeMoney(r.summary)), h('small', null, r.actor || ''))))
+    : rows.length ? h('ol', { class: 'sd-chg' }, rows.map(r => h('li', null, h('time', { datetime: r.at }, SD.clock(Date.parse(r.at), tz)), h('span', { class: 'sd-chg-s' }, M.plainStatus(M.wholeMoney(r.summary))), h('small', null, r.actor || ''))))
       : h('p', { class: 'sd-empty' }, 'No changes on this day.');
   return block({ title: b.isToday ? 'What changed today' : 'What changed, ' + dayWords, range: 'The 8 newest, read only', actions: [link], share: false }, body);
 }

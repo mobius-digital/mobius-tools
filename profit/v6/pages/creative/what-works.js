@@ -197,7 +197,7 @@ function draw(root, ctx, { data, goals, model, fresh, alive, refresh }) {
         { id: 'name', label: 'Ad', format: 'text', pinned: true, sortable: false, cell: r => h('span', null, r.name) },
         { id: 'goal', label: 'Goal', format: 'text', value: r => { const s = goalState(r, goals); return s ? STATE_LABEL[s] : null; } },
         { id: 'spend', label: 'Spend', format: 'money', source: 'meta' },
-        { id: 'purchases', label: 'Sales', format: 'count', source: line.logo },
+        { id: 'purchases', label: 'Orders', format: 'count', source: line.logo },
         { id: 'roas', label: 'ROAS', format: 'ratio', source: line.logo },
         { id: 'cpa', label: 'Cost per sale', format: 'money', source: line.logo },
         { id: 'ctr', label: 'CTR', format: 'pct', source: 'meta' },

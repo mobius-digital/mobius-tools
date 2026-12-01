@@ -12,7 +12,7 @@
    onDone({ decision: 'yes' | 'no' | null, write_id, writes, summary, note }); null = undone. Nobody who may not
    write (a client, See as client, a viewer, a hands off brand) gets a sheet. */
 
-import { h, sheet, toast, addStyles } from '../../kit.js';
+import { h, sheet, toast, addStyles, cleanError } from '../../kit.js';
 import { write } from '../../write.js';
 import { read, isSample } from '../../data.js';
 import { session } from '../../session.js';
@@ -174,7 +174,7 @@ export async function sayYes(call, onDone) {
       if (!overWrap.querySelector('.btn')) overWrap.append(btn('Check again', { onclick: e => { e.preventDefault(); if (overBox.value.trim().length >= 4) dryRun(); else overBox.focus(); } }));
       return;
     }
-    if (r.error) { plan = r; err.textContent = r.error; err.hidden = false; ba.replaceChildren(); bigLine.hidden = true; return; }
+    if (r.error) { plan = r; err.textContent = cleanError(r.error); err.hidden = false; ba.replaceChildren(); bigLine.hidden = true; return; }
     plan = r;
     if (r.from != null) from = r.from;
     if (!whyBox.dataset.typed) whyBox.value = M.clientLine(c, amount, from);
@@ -192,7 +192,7 @@ export async function sayYes(call, onDone) {
           const lb = M.liveBudget(c, live);
           if (lb.error) throw new Error(lb.error);
           from = lb.from; start = M.startAmount(c, lb.from);
-        } catch (e) { status.hidden = true; err.textContent = (e && e.message) || 'Meta did not answer.'; err.hidden = false; return sh; }
+        } catch (e) { status.hidden = true; err.textContent = cleanError((e && e.message) || 'Meta did not answer.'); err.hidden = false; return sh; }
       }
     }
     amountBox.value = start ? String(start) : ''; amountWrap.hidden = false;
@@ -209,7 +209,7 @@ export async function sayYes(call, onDone) {
     if (!why) { err.textContent = 'Write the line the client will read.'; err.hidden = false; return; }
     writing = true; yes.disabled = true; const was = yes.textContent; yes.textContent = 'Writing to Meta...'; err.hidden = true;
     const r = await M.makeMove(send, c, plan, why);
-    if (r.error) { writing = false; err.textContent = r.error; err.hidden = false; yes.textContent = was; ready(); return; }
+    if (r.error) { writing = false; err.textContent = cleanError(r.error); err.hidden = false; yes.textContent = was; ready(); return; }
     sh.close();
     if (r.warn) toast(r.warn, { tone: 'bad', ms: 8000 });
     doneToast(r.summary, r.writes.length ? () => undoWrites(c.act_id, r.writes, async ok => {
@@ -255,7 +255,7 @@ export function sayNo(call, onDone) {
     if (!M.decidable(call) || !mayWrite(call)) { err.textContent = whyNot(call); err.hidden = false; return; }
     go.disabled = true; go.textContent = 'Saving...'; err.hidden = true;
     const r = await M.sayNoWrites(send, c, why);
-    if (r.error) { err.textContent = r.error; err.hidden = false; go.disabled = false; go.textContent = 'Say no'; return; }
+    if (r.error) { err.textContent = cleanError(r.error); err.hidden = false; go.disabled = false; go.textContent = 'Say no'; return; }
     sh.close();
     toast(r.answer ? 'Saved. ' + r.answer : 'Saved as no.', { ms: r.answer ? 9000 : 3000 });
     onDone && onDone({ decision: 'no', note: why, by: me() });

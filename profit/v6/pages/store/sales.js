@@ -160,7 +160,7 @@ export default {
     const [heat, hist] = sampleCharts(ctx);
     const missing = notConnected('Orders by day and hour, and order value distribution: not connected yet. They need a read of each order; with ?sample=1 they draw on sample numbers');
     el.append(h('div', { class: 'st' },
-      tiles, h('p', { class: 'st-scope' }, 'Store sales: ' + scopeOf(s).label),
+      tiles, h('p', { class: 'st-scope' }, scopeOf(s).name + ': ' + scopeOf(s).label),
       gateChart('store-sales-store-sales-and-store-mer', () => chartBlock(ctx, d)), gateChart('store-sales-sales-breakdown', () => walkBlock(ctx, d)), daysBlock(ctx, d), channelsBlock(ctx, d), heat, hist, missing));
   },
 };

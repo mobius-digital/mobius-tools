@@ -9,7 +9,7 @@
                On Month to date the goal is the whole month's and its name says "full month".
      none      value null, 'No goal set'. Never a default, never sample data.
    A store MER goal and an ad ROAS goal are different measures: store_mer never takes target_roas silently. When
-   only the brand ROAS goal exists it comes back as rung 'brand' named 'Goal ROAS 2.5x (no store goal set)'.
+   only the brand ROAS goal exists it comes back as rung 'brand' named 'Store MER goal 2.50x, from Brand settings'.
    Goal = { measure, value, format, name, rung, source, setBy, setAt } */
 
 import { numText } from './kit/number.js';
@@ -103,9 +103,10 @@ export async function goalFor(brand, measure, { platform, date, from, preset, no
     }
   }
 
-  /* store MER with only an ad ROAS goal: say what it is compared with */
+  /* store MER with no sale or month plan: the brand goal in Brand settings is the Store MER goal (Cole's goal rule:
+     one goal ROAS per brand, the store floor too). Named as a Store MER goal, never as a ROAS goal on an MER tile. */
   if (measure === 'store_mer' && num(rec.target_roas) > 0) {
-    return goal(measure, +rec.target_roas, 'brand', `Goal ROAS ${goalText('roas', rec.target_roas)} (no store goal set)`, src('app', 'Brand settings'));
+    return goal(measure, +rec.target_roas, 'brand', `Store MER goal ${goalText('store_mer', rec.target_roas)}, from Brand settings`, src('app', 'Brand settings'), { fromRoas: true });
   }
   return none(measure);
 }

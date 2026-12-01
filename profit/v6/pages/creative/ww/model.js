@@ -223,7 +223,7 @@ export function groupRows(rows = []) {
 
 /* ---------- the wall ---------- */
 export const SORTS = [
-  { value: 'spend', label: 'Spend' }, { value: 'purchases', label: 'Sales' }, { value: 'roas', label: 'ROAS' },
+  { value: 'spend', label: 'Spend' }, { value: 'purchases', label: 'Orders' }, { value: 'roas', label: 'ROAS' },
   { value: 'cpa', label: 'Cost per sale' }, { value: 'ctr', label: 'CTR' }, { value: 'age', label: 'Newest' },
 ];
 /** Sort a copy: cost per sale and age low first, the rest high first; no value last. */

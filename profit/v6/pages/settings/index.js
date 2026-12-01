@@ -22,7 +22,7 @@ import { setWriter } from '../../write.js';
 import { DEFAULT_TZ } from '../../window.js';
 import { APP_NAME } from '../../config.js';
 import { SECTIONS, sectionOf, GOAL_METRICS, NAMES, PLATFORM_KEYS, goalSheet, goalChanges, changeLines, badChanges, valueText, isSet, handsOffState, costSources, lineText, HOW, howOf,
-  amountOk, errText, goneError, connectionRows, STORE_MODES, storeView, ATTR_MODES, attrView, attrVisible, perms, MAX_LINES } from './model.js';
+  amountOk, errText, goneError, connectionRows, STORE_MODES, storeView, ATTR_MODES, attrView, attrVisible, perms, MAX_LINES, sectionsFor, sectionFor, ruleText } from './model.js';
 import { brandsRead, accountsRead, rulesRead, expensesRead, connectionsRead, storeRead, attrRead, saveGoals, saveHandsOff, saveExpenses, saveStore, saveAttr } from './reads.js';
 import { sampleWrite } from './sample.js';
 import { CSS } from './styles.js';
@@ -54,8 +54,8 @@ export default {
     const P = perms(session());
     const page = h('div', { class: 'st6' });
     const body = h('div', { class: 'st6-body' });
-    let cur = sectionOf(query().get('s'));
-    const bar = tabs(SECTIONS.map(s => ({ id: s.id, label: s.label })), cur, id => { cur = id; setParam('s', id); draw(); }, { label: 'Settings sections', controls: 'st6-panel' });
+    let cur = sectionFor(query().get('s'), P);
+    const bar = tabs(sectionsFor(P).map(s => ({ id: s.id, label: s.label })), cur, id => { cur = id; setParam('s', id); draw(); }, { label: 'Settings sections', controls: 'st6-panel' });
     body.id = 'st6-panel';
     page.append(...[bar, P.save ? null : h('p', { class: 'st6-ro' }, ic('lock'), 'Read only. The team changes these settings.'), body].filter(Boolean));
     root.append(page);
@@ -145,7 +145,7 @@ async function goalsSection(S) {
       edit('goal_' + p, u))));
   }
   drawPlatforms();
-  const rule = (key, o = {}) => edit(key, { width: 48, ...o });
+  const rule = (key, o = {}) => (P.save ? edit(key, { width: 48, ...o }) : h('b', { class: 'st6-v' }, ruleText(key, after[key])));
   const say = (...parts) => h('p', { class: 'st6-say' }, parts);
 
   /* what every page reads now: the resolver's own answers */
@@ -163,20 +163,20 @@ async function goalsSection(S) {
   swap(box,
     block({ title: 'Goals', range: 'What this brand is judged on. Blank means Not set.', share: false },
       h('div', { class: 'st6-rows' },
-        row('Goal measure', 'Ad calls judge every ad set on this measure.', measure),
-        row(NAMES.target_roas, 'Sales Triple Whale credits to the ads, divided by their spend.', edit('target_roas', { suffix: 'x', step: 0.05, width: 64 })),
+        row('Goal measure', 'Suggestions judge every ad set on this measure.', measure),
+        row(NAMES.target_roas, 'Sales Triple Whale credits to the ads, divided by their spend. Also the Store MER goal when no sale or month plan sets one.', edit('target_roas', { suffix: 'x', step: 0.05, width: 64 })),
         row(NAMES.target_cpa, 'Ad spend for one sale.', edit('target_cpa', { prefix: '$', width: 64 })),
         row(NAMES.goal_ncpa, 'Ad spend for one new customer.', edit('goal_ncpa', { prefix: '$', width: 64 })),
         row(NAMES.goal_cpl, 'Ad spend for one lead.', edit('goal_cpl', { prefix: '$', step: 0.05, width: 64 }))),
       h('h3', { class: 'st6-sub' }, 'Platform goals'), plat),
-    block({ title: 'Ad rules', range: 'A 0 or blank box uses the agency standard.', share: false },
-      say(h('b', null, 'Wait. '), 'Make no call on an ad set until it has spent ', rule('cr_judge_x', { suffix: 'x', step: 0.5 }), ' its goal and run ', rule('cr_min_days', { suffix: 'days' }), '.'),
+    block({ title: 'Ad rules', range: P.save ? 'A 0 or blank box uses the agency standard.' : 'The rules our team uses to judge your ads.', share: false },
+      say(h('b', null, 'Wait. '), 'Make no suggestion on an ad set until it has spent ', rule('cr_judge_x', { suffix: 'x', step: 0.5 }), ' its goal and run ', rule('cr_min_days', { suffix: 'days' }), '.'),
       say(h('b', null, 'Scale '), 'an ad set with ', rule('cr_scale_buys'), ' or more results on goal.'),
       say(h('b', null, 'Cut '), 'when it spent ', rule('cr_cut_zero_x', { suffix: 'x', step: 0.5 }), ' the goal with no result, or ', rule('cr_cut_spend_x', { suffix: 'x', step: 0.5 }), ' the goal at more than ',
         rule('cr_cut_cpa_x', { suffix: 'x', step: 0.1 }), ' the goal cost. Never while its ROAS beats the goal ROAS.'),
       say(h('b', null, 'A new test '), 'is judged after ', rule('judge_days', { suffix: 'days' }), ' or once it has spent ', rule('judge_spend', { prefix: '$', width: 64 }), '.')),
     P.save ? h('div', { class: 'st6-bar' }, sayN, h('span', { class: 'sp' }), saveBtn, fail) : null,
-    block({ title: 'What each page reads', range: 'The goal Home, Ads and Reports show now. Month and sale goals are set on their own plans.', share: false }, reads));
+    block({ title: 'What each page reads', range: 'The goal each page shows now. A sale or a month plan replaces it while it runs.', share: false }, reads));
   paint();
   return box;
 }

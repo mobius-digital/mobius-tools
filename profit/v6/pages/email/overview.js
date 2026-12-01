@@ -83,7 +83,7 @@ function tiles(m, b, cmpWord) {
   const SHARE_WHY = { 'tw-not-read': 'Triple Whale not read', 'store-not-read': 'Store sales not read for these dates', 'email-not-read': 'No email or SMS sales read' };
   const t2 = tile({ label: 'Share of store sales', source: 'triple_whale', state: ok(sh.value) ? null : 'none',
     value: ok(sh.value) ? pct(sh.value, { digits: 1 }) : 'No data',
-    under: ok(sh.value) ? [h('span', null, 'of ', h('b', null, usd(sh.revenue)), ' all Shopify sales (not tax)'), ok(pts) ? h('span', { class: pts >= 0 ? 'em-up-t' : 'em-dn-t' }, (pts >= 0 ? '+' : '') + pts + ' pts') : null]
+    under: ok(sh.value) ? [h('span', null, 'of ', h('b', null, usd(sh.revenue)), ' store sales (all channels)'), ok(pts) ? h('span', { class: pts >= 0 ? 'em-up-t' : 'em-dn-t' }, (pts >= 0 ? '+' : '') + pts + ' pts') : null]
       : h('span', null, SHARE_WHY[sh.state] || 'Not read'),
     foot: 'Klaviyo counts tax and shipping; store sales here do not' });
   const sp = m.split;

@@ -46,10 +46,11 @@ await ok('sale: a window that only ends in the sale gets no sale goal', async ()
   const g = await goalFor(nl(), 'sales', { date: IN_SALE, from: '2026-10-30' });
   assert.notEqual(g.rung, 'sale');
 });
-await ok('store_mer never takes target_roas silently', async () => {
+await ok('store_mer with no plan: the Brand settings goal, named as a Store MER goal, never as a ROAS goal', async () => {
   await useFixtures({ client: j => ({ ...j, goals_planned: false }) });
   const g = await goalFor(nl(), 'store_mer', { date: AFTER, now: DEC });
-  assert.equal(g.rung, 'brand'); assert.equal(g.value, 2.5); assert.equal(g.name, 'Goal ROAS 2.50x (no store goal set)');
+  assert.equal(g.rung, 'brand'); assert.equal(g.value, 2.5); assert.equal(g.name, 'Store MER goal 2.50x, from Brand settings');
+  assert.ok(!/ROAS/.test(g.name), 'no ROAS word on a Store MER goal'); assert.equal(g.source.note, 'Brand settings');
 });
 await ok('none: value null and No goal set, never a default', async () => {
   await useFixtures({ client: j => ({ ...j, goals_planned: false }), 'brand-rules': noRules });

@@ -256,7 +256,7 @@ function cover(d, ctx, st, srcLine, busy, top = ['numbers', 'read'], chip = null
   const sameBasis = !d.useFrozen || d.frozen.scope.id !== 'web' || scopeOf(d.live.store).webOnly === true;
   const moved = d.useFrozen && sameBasis ? liveMoved(s.value, d.live.store.value) : null;
   const left = h('div', { class: 'rp-cv-l' }, head,
-    heroNumber({ value: s.value, format: 'money', label: title('store_sales'), sub: s.value != null ? (d.useFrozen ? d.frozen.scope.label : scopeOf(s).label) : null }),
+    heroNumber({ value: s.value, format: 'money', label: d.useFrozen ? (d.frozen.scope.name || title('store_sales')) : scopeOf(s).name, sub: s.value != null ? (d.useFrozen ? d.frozen.scope.label : scopeOf(s).label) : null }),
     h('div', { class: 'rp-vs' }, s.compare ? changeChip({ key: 'store_sales', value: s.value, prev: s.compare.value, label: 'vs ' + datesLabel(d.prevP.from, d.prevP.to) }) : null,
       h('span', { class: 'muted' }, s.compare ? `${PREV_WORD[d.p.kind]} ${whole(s.compare.value)}` : d.useFrozen && d.frozen.noCompare ? d.frozen.previousNote : 'No earlier period to compare')),
     salesBars(d),

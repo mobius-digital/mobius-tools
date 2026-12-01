@@ -8,7 +8,7 @@
    Every number comes from metrics.js (profitStatementFrom, profitByDayFrom, breakEvenMerFrom, firstOrderProfitFrom
    and the store Metrics). Read only. */
 
-import { h, put, swap, ic, addStyles, empty, errorState, statusDot } from '../../kit.js';
+import { h, put, swap, ic, addStyles, empty, errorState, statusDot, cleanError } from '../../kit.js';
 import { block, clientView } from '../../kit/blocks.js';
 import { kpiTile, changeChip } from '../../kit/tile.js';
 import { barsChart, bullet } from '../../kit/ember.js';
@@ -88,7 +88,7 @@ function dayChart(d, cur) {
   const D = d.now.days;
   if (D.state === 'held') return block({ title: 'Profit after ads by day', range: d.win.dates + ' · by day', source: 'Gross profit minus ad spend', brand: d.brand.name }, h('p', { class: 'pl-fn' }, 'Held back until the costs pass their check.'));
   const series = (D.series || []).map(p => ({ label: p.date, value: p.value }));
-  if (series.filter(p => p.value != null).length < 1) return block({ title: 'Profit after ads by day', range: d.win.dates, brand: d.brand.name }, h('p', { class: 'pl-fn' }, D.stateNote || 'No days to draw yet.'));
+  if (series.filter(p => p.value != null).length < 1) return block({ title: 'Profit after ads by day', range: d.win.dates, brand: d.brand.name }, h('p', { class: 'pl-fn' }, D.stateNote ? cleanError(D.stateNote) : 'No days to draw yet.'));
   const prev = d.then && d.then.days && d.then.days.series ? d.then.days.series.map(p => ({ value: p.value, label: dayName(p.date) })) : null;
   const chart = gateChart('plan-profit-after-ads-by-day', () => barsChart({ series, compare: prev && prev.length === series.length ? prev : null, compareLabel: d.cw ? d.cw.dates : null, format: 'money', width: 960, height: 260,
     title: 'Profit after ads by day', lit: -1, tick: p => dayName(p.label), tipLabel: p => dayName(p.label), seriesLabel: 'Profit after ads' }));
@@ -102,7 +102,7 @@ function breakEvenBlock(d) {
   const R = d.rangeBreakEven;
   return block({ title: 'Break-even', range: d.win.dates + ' · Store MER', source: 'Store sales over all ad spend', brand: d.brand.name },
     h('div', { class: 'pl-be' },
-      m.value != null ? bullet({ value: m.value, goal: g, breakEven: be, label: 'Store MER', width: 520 }) : h('p', { class: 'pl-fn' }, m.stateNote || 'No Store MER for these dates'),
+      m.value != null ? bullet({ value: m.value, goal: g, breakEven: be, label: 'Store MER', width: 520 }) : h('p', { class: 'pl-fn' }, m.stateNote ? cleanError(m.stateNote) : 'No Store MER for these dates'),
       h('dl', null, h('dt', null, 'Store MER'), h('dd', null, ratio(m.value)),
         h('dt', null, 'Break-even MER, this range'), h('dd', null, ratio(R.value)),
         h('dt', null, R.note), h('dd', { class: 'pl-fn', style: { fontWeight: 400, fontSize: '12px' } }, g != null ? 'Goal ' + ratio(g) : 'No MER goal set'))));

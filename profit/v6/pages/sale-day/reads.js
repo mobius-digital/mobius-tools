@@ -21,6 +21,7 @@ import { modelOf } from '../../sources.js';
 import { pickDay, dayOf, hasSale, oldestAsOf, checkInToday } from './model.js';
 import { spendFailures } from '../home/homedata.js';
 import { sampleBundle } from './sample.js';
+import { clientChanges } from '../changes/model.js';
 
 const wait = ms => new Promise(r => setTimeout(r, ms));
 /** The team sees the check-in row; a client (or See as client) never reads it. */
@@ -29,9 +30,14 @@ export const isTeam = s => !!s && s.role !== 'client' && !s.asClient;
 /** The page's one read. */
 export async function bundle(ctx, { day = null, fresh = false, variant = 'live', now = Date.now() } = {}) {
   const team = isTeam(ctx.session);
-  if (isSample()) { await wait(60); return sampleBundle({ brand: ctx.brand, day, variant, team, now }); }
-  return liveBundle(ctx.brand, { day, team, model: ctx.attribution, fresh, now });
+  let b;
+  if (isSample()) { await wait(60); b = sampleBundle({ brand: ctx.brand, day, variant, team, now }); }
+  else b = await liveBundle(ctx.brand, { day, team, model: ctx.attribution, fresh, now });
+  return team ? b : forClient(b);
 }
+/** A client (or See as client) reads "What changed today" through the one client filter: only the changes made for
+    them, actor "Our team" (pages/changes/model.js clientChanges). */
+export const forClient = b => (b && b.changes && Array.isArray(b.changes.rows) ? { ...b, changes: { ...b.changes, rows: clientChanges(b.changes.rows) } } : b);
 
 /** The sale plan and today's live hours. -> the war answer, or throws */
 export async function warFor(brand, { fresh = false } = {}) {

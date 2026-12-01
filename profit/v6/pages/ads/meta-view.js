@@ -19,6 +19,8 @@ import { metaPaidRow, adCreatives, metaPacing } from './reads.js';
 import { openAdPanel, openOrdersPanel } from './detail.js';
 import { tileRow, goalUnder, srcChip, healthLine, syncedItem, shortNote, pageNow, setPage, fmtv, platformEmpty, pageCompare, hintAbove, treeFailed, dayHourChart } from './shared.js';
 import { changeList } from './changes.js';
+import { clientChanges } from '../changes/model.js';
+import { clientView } from '../../kit/blocks.js';
 import { openSuggest, closeSuggest, suggestOpen, sgNow, suggestChip, liveCall, openCount, onSuggest, suggestStyles } from './suggest.js';
 import { setWriter } from '../../write.js';
 import { isSample } from '../../data.js';
@@ -429,9 +431,10 @@ export function renderMeta(el, ctx, d) {
   /* echoes folded the way Home folds them (metrics.foldChanges + foldSame): one change per object within 2 minutes, no
      status echoes, and the tool's echo or 'Relaunched' line of the same change within 5 minutes */
   /* team and app actions by default; Meta's own events ("Ad delivered", "Account billed") behind the toggle */
-  const metaRows = d.ch && d.ch.rows ? foldSame(foldChanges(d.ch.rows.filter(r => !/google|klaviyo|shopify|tiktok/i.test((r.category || '') + ' ' + (r.objectType || '')))).rows) : null;
+  const chClient = clientView();
+  const metaRows = d.ch && d.ch.rows ? foldSame(foldChanges((chClient ? clientChanges : x => x)(d.ch.rows).filter(r => !/google|klaviyo|shopify|tiktok/i.test((r.category || '') + ' ' + (r.objectType || '')))).rows) : null;
   const chBody = !d.ch || d.ch.state === 'error' ? notConnected('The change log did not answer, so changes are not shown')
-    : changeList({ rows: metaRows.map(r => ({ at: r.at, who: r.actor, what: r.summary || r.objectName || '', why: r.clientWhy || r.reason || null })), platform: 'Meta', tz: brand.tz, limit: 10, empty: 'No Meta changes from ' + win.dates + '.' });
+    : changeList({ rows: metaRows.map(r => ({ at: r.at, who: r.actor, what: r.summary || r.objectName || '', why: r.clientWhy || r.reason || null })), platform: 'Meta', tz: brand.tz, limit: 10, empty: 'No Meta changes from ' + win.dates + '.', client: chClient });
   const allLink = h('a', { class: 'ads-more', href: '#/brand/' + encodeURIComponent(brand.slug) + '/changes/index' }, 'All changes', ic('chevron-right'));
   const chBlock = block({ title: 'Changes on Meta', range: win.dates, brand: brand.name, actions: [srcChip('Change log' + (d.ch && d.ch.asOf ? ', read ' + relativeTime(d.ch.asOf) : '')), allLink] }, chBody);
 

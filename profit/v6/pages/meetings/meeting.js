@@ -8,7 +8,7 @@
    Finish sends v6: true: nothing is posted to Slack and no model is called.
    The page has no load(): it loads inside render, so a newer saved read (lx:fresh) never redraws a call mid typing. */
 
-import { h, ic, pill, addStyles, svgNode, swap } from '../../kit.js';
+import { h, ic, pill, addStyles, svgNode, swap, cleanError } from '../../kit.js';
 import { block } from '../../kit/blocks.js';
 import { kpiTile } from '../../kit/tile.js';
 import { grainChart, phoneWidth } from '../../kit/ember.js';
@@ -273,7 +273,7 @@ function controller(root, ctx, kind) {
       } else if (e && e.status === 400) {
         C.pending = afterSend(C.pending, ops); if (C.single > 0) C.single--;
         keep(C.call.id, C.pending);
-        C.saveErr = C.refused = 'Not saved: ' + (e.message || 'the server refused it');
+        C.saveErr = C.refused = 'Not saved: ' + cleanError(e.message || 'it was refused');
         again = true;
       } else {
         C.saveErr = 'Not saved. Your typing is kept in this tab; retrying.';
@@ -435,7 +435,7 @@ function controller(root, ctx, kind) {
       e => { if (!C.stopped) swap(body, errLine('Could not load ' + (o.title || 'this') + '.', e && e.message)); });
     return el;
   }
-  const errLine = (text, note) => h('p', { class: 'mt-err' }, ic('alert'), h('span', null, text, note ? ' ' + note : ''));
+  const errLine = (text, note) => h('p', { class: 'mt-err' }, ic('alert'), h('span', null, text, note ? ' ' + cleanError(note) : ''));
 
   function brandStep(s) {
     const x = loadBrand(s.act);

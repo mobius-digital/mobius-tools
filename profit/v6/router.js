@@ -221,7 +221,7 @@ async function showPage(route, { soft = false } = {}) {
     try { data = await m.load(ctx); }
     catch (e) {
       if (my !== ticket || (e && e.name === 'AbortError')) return;
-      el.replaceChildren(S ? S.errorState({ title: 'Could not load ' + title, text: (e && e.message) || 'Check the connection and try again.', onRetry: () => show(route, { soft: true }) }) : textNode(String(e && e.message)));
+      el.replaceChildren(S ? S.errorState({ title: 'Could not load ' + title, text: (e && e.message) || 'Check the connection and try again.', onRetry: () => show(route, { soft: true }) }) : textNode('That did not load. Try again in a minute.'));
       return;
     }
     if (my !== ticket) return;

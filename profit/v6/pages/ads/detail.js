@@ -15,6 +15,8 @@ import { playThumb } from '../../kit/admedia.js';
 import { wholeColumn, columnText } from '../../kit/number.js';
 import { pointName } from '../../kit/ember.js';
 import { ordersBehind, changes } from '../../metrics.js';
+import { clientView } from '../../kit/blocks.js';
+import { clientChanges } from '../changes/model.js';
 import { fmtValue, NONE } from '../../fmt.js';
 import { sourceLogo } from '../../icons.js';
 import { modelLabel, modelOf, withModel } from '../../sources.js';
@@ -189,7 +191,7 @@ function daysTab(o, cur, model) {
       const from = all[0].date, to = all[all.length - 1].date;
       const w = windowFor(o.brand, { preset: 'custom', from, to });
       const ch = await changes(o.brand, w).catch(() => null);
-      const list = ch && ch.state === 'ok' ? adChanges(ch.rows, { adId: o.ad.id, adsetId: o.adset && o.adset.id }).slice().reverse() : [];
+      const list = ch && ch.state === 'ok' ? adChanges(clientView() ? clientChanges(ch.rows) : ch.rows, { adId: o.ad.id, adsetId: o.adset && o.adset.id }).slice().reverse() : [];
       return h('div', null, timeline({ spans: spansFrom(all), changes: list.map(c => ({ at: c.at, actor: c.actor, summary: c.summary || c.objectName || '' })), from, to, tz: o.brand.tz, logRead: !!(ch && ch.state === 'ok') }),
         !ch || ch.state !== 'ok' ? notConnected('The change log did not answer, so changes are not marked') : null);
     }) : null));

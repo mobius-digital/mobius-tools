@@ -15,6 +15,7 @@ import { pointName } from '../../kit/ember.js';
 import { fmtValue, NONE } from '../../fmt.js';
 import { clientView } from '../../kit/blocks.js';
 import { APP_NAME } from '../../config.js';
+import { plainStatus } from '../../metrics.js';
 import { retentionPoints, RETENTION_STEPS } from './model.js';
 
 const r1 = n => Math.round(n * 10) / 10;
@@ -163,6 +164,7 @@ export function timeline({ spans = [], changes = [], from, to, tz, logRead = tru
   const onRow = h('div', { class: 'tl-row' }, h('span', { class: 'tl-l' }, 'On'),
     h('div', { class: 'tl-track' }, spans.map(s => { const el = h('b', { class: 'bk bk-data tl-span', style: { left: pos(dayT(s.from)) + '%', width: Math.max(0.6, pos(dayT(s.to) + 864e5) - pos(dayT(s.from))) + '%' } });
       tooltip(el, () => [h('b', null, pointName(s.from) + (s.to !== s.from ? ' to ' + pointName(s.to) : '')), h('span', null, s.days + (s.days === 1 ? ' day' : ' days') + ' with spend')]); return el; })));
+  changes = changes.map(c => ({ ...c, summary: plainStatus(c.summary || '') }));
   const marks = changes.map(c => {
     const d = localDay(c.at);
     const b = h('button', { type: 'button', class: 'tl-mk', style: { left: pos(dayT(d) + 432e5) + '%' }, 'aria-label': when(c.at) + ': ' + (c.summary || 'Change') });

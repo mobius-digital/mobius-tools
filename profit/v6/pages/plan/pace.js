@@ -7,7 +7,7 @@
    The page has no range control: it goes by month (?m=YYYY-MM steps back up to 8 months). Every number comes from
    metrics.js (paceFrom and the store Metrics); the page prints. Read only. */
 
-import { h, put, swap, iconButton, ic, addStyles, empty, errorState } from '../../kit.js';
+import { h, put, swap, iconButton, ic, addStyles, empty, errorState, cleanError } from '../../kit.js';
 import { block, notConnected, clientView } from '../../kit/blocks.js';
 import { kpiTile } from '../../kit/tile.js';
 import { lineArea } from '../../kit/ember.js';
@@ -114,7 +114,7 @@ function platformBlock(d) {
 
 function historyBlock(d) {
   const H = d.history;
-  if (!H.rows.length) return block({ title: 'Past months', range: 'Past months', source: 'Month plan', brand: d.brand.name }, h('p', { class: 'pl-fn' }, H.stateNote || 'No past months read yet'));
+  if (!H.rows.length) return block({ title: 'Past months', range: 'Past months', source: 'Month plan', brand: d.brand.name }, h('p', { class: 'pl-fn' }, H.stateNote ? cleanError(H.stateNote) : 'No past months read yet'));
   const cols = [
     { id: 'name', label: 'Month', format: 'text' },
     { id: 'sales', label: 'Store sales', format: 'money' },

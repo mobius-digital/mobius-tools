@@ -293,7 +293,7 @@ await ok('the goal bullet: labels clamp inside, and two close ticks take two row
 await ok('goal names follow the one number rule: ratios two decimals, money kept', () => {
   const f = (x, k) => numText(x, k);
   assert.equal(goalName({ name: 'November goal 2.5x', value: 2.5, format: 'ratio' }, f), 'November goal 2.50x');
-  assert.equal(goalName({ name: 'Goal ROAS 2.5x (no store goal set)', value: 2.5, format: 'ratio' }, f), 'Goal ROAS 2.50x (no store goal set)');
+  assert.equal(goalName({ name: 'Store MER goal 2.5x, from Brand settings', value: 2.5, format: 'ratio' }, f), 'Store MER goal 2.50x, from Brand settings');
   assert.equal(goalName({ name: 'Goal CPA $25', value: 25, format: 'money' }, f), 'Goal CPA $25');
 });
 await ok('a change under half a percent is flat', () => {
@@ -332,9 +332,9 @@ await ok('the client view in the sample: ?as=client turns team-only parts off', 
 /* ---- 2026-12-01, B-ui: the online store scope and the no-compare report ---- */
 await ok('fromFrozen: the scope follows store_scope (a report from before the split counts every channel)', () => {
   const base = { totals: { sales: 1000, spend: 400, mer: 2.5 }, previous: { sales: 800, spend: 400, mer: 2 } };
-  assert.deepEqual(fromFrozen({ ...base, store_scope: 'web' }).scope, { id: 'web', label: 'Online store only', webOnly: true });
-  assert.equal(fromFrozen({ ...base, store_scope: 'all' }).scope.label, 'All channels');
-  assert.equal(fromFrozen(base).scope.label, 'All channels');
+  assert.deepEqual(fromFrozen({ ...base, store_scope: 'web' }).scope, { id: 'web', label: 'Online store only', webOnly: true, name: 'Online store sales' });
+  assert.equal(fromFrozen({ ...base, store_scope: 'all' }).scope.label, 'Every Shopify sales channel');
+  assert.equal(fromFrozen(base).scope.label, 'Every Shopify sales channel');
   assert.equal(fromFrozen(base).noCompare, false); assert.equal(fromFrozen(base).previousNote, null);
 });
 await ok('fromFrozen: previous null means no compare on any number, with the report\'s own note', () => {

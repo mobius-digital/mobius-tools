@@ -109,17 +109,8 @@ export async function spendFailures(brand, win) {
   return list.filter((p, i) => got[i].state === 'error').map(p => NAME[p]);
 }
 
-/** An error message fit for the screen: a cut short or raw answer reads as one plain line. */
-export function cleanError(msg) {
-  const s = String(msg || '').trim();
-  if (!s) return 'The read did not answer.';
-  /* a busy or tired backend reads as plain words, never its own error text (d1_error, 502, rate limits) */
-  /* the browser's own network words ("Failed to fetch", "NetworkError", "Load failed") read as plain words */
-  if (/failed to fetch|networkerror|load failed|network request failed|err_/i.test(s)) return 'Could not reach the server. Try again.';
-  if (/d1_error|overloaded|too many resources|rate.?limit|\b(429|502|503|504)\b|bad gateway|gateway time|service unavailable/i.test(s)) return 'Busy right now. Try again in a moment.';
-  if (/^[{[]/.test(s) || s.length > 160) return 'The answer was too big to read here.';
-  return s;
-}
+/** An error message fit for the screen: the kit's one cleanError (kit/states.js). */
+export { cleanError } from '../../kit/states.js';
 
 /* ======================= more pure parts (round 5) ======================= */
 

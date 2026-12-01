@@ -1,0 +1,163 @@
+// node tests/copy.mjs (from profit/v6). The copy rules the copy audit (P1) asks the code to keep:
+//   COPY-2  no "Buyer list" anywhere on screen or in a change reason
+//   COPY-3  Meta's raw status words never reach a change row ("ACTIVE to PAUSED" reads "On to Off")
+//   COPY-4  one client filter (pages/changes/model.js clientChanges) for every client surface: only rows with a
+//           client line, never an undone row, never a staff name; Home, Ads, Sale day and Changes all use it
+//   COPY-5  one cleanError (kit/states.js): no API path, id, model key or HTTP code reaches the screen
+//   COPY-6  Orders for a count, Sales for dollars
+//   COPY-7  one store sales name per scope; COPY-8 the Store MER goal is never named as a ROAS goal
+//   COPY-9  one name per number: Cost per new customer (not CAC), Returns (not Refunds), Sales (not Sales value)
+//   COPY-10 the client's Brand settings: whole sentences, no team-only tabs
+import assert from 'node:assert/strict';
+import { readFileSync, readdirSync, statSync } from 'node:fs';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { useFixtures, ok, done, NL } from './_fixtures.mjs';
+import { session, setSession } from '../session.js';
+import { clientChanges, clientCount, CLIENT_ACTOR, teamRows, fromRaw, fromUpdates } from '../pages/changes/model.js';
+import { changesFor } from '../pages/changes/reads.js';
+import { forClient } from '../pages/sale-day/reads.js';
+import { cleanError } from '../kit/states.js';
+import { cleanError as homeClean } from '../pages/home/homedata.js';
+import { bodyOf } from '../pages/ads/act-model.js';
+import { STORE_SCOPE } from '../metrics.js';
+import { FROZEN_SCOPE } from '../pages/reports/model.js';
+import { goalFor } from '../goals.js';
+import { windowFor } from '../window.js';
+import { sectionsFor, sectionFor, ruleText, RULE_STANDARD, perms } from '../pages/settings/model.js';
+import { fixture } from '../data.js';
+
+await useFixtures();
+const nl = () => session().brands.find(b => b.id === NL);
+const src = p => readFileSync(new URL('../' + p, import.meta.url), 'utf8');
+/** every .js file under profit/v6, tests and the owner-only preview pages left out */
+function sources() {
+  const root = fileURLToPath(new URL('../', import.meta.url));
+  const out = [];
+  const walk = d => { for (const f of readdirSync(d)) { const p = join(d, f); if (statSync(p).isDirectory()) { if (!/^(tests|node_modules)$/.test(f)) walk(p); } else if (/\.js$/.test(f)) out.push([p.slice(root.length).replace(/\\/g, '/'), readFileSync(p, 'utf8')]); } };
+  walk(root);
+  return out;
+}
+
+await ok('COPY-2: no "Buyer list" in any source string, and a Yes writes "From a suggestion" as its reason', () => {
+  const hits = sources().filter(([p, s]) => /['"`][^'"`\n]*Buyer list/.test(s) && !/^calls(-war)?\.js$/.test(p)).map(([p]) => p);
+  assert.deepEqual(hits, []);
+  const b = bodyOf({ act_id: NL, do: 'pause', level: 'ad', ad_id: '1', action: 'Turn off', why: 'No sale.' });
+  assert.equal(b.reason, 'From a suggestion: Turn off. No sale.');
+});
+
+await ok('COPY-3: a change row never carries ACTIVE, PAUSED or another raw Meta status word', () => {
+  const raw = { id: 'x', act_id: NL, event_time: '2026-11-27T15:00:00Z', summary: 'Turn off ad "Wedge | Video": ACTIVE to PAUSED', category: 'ad_paused', object_type: 'AD' };
+  const [t] = teamRows([fromRaw(raw)]);
+  assert.equal(t.what, 'Turn off ad "Wedge | Video": On to Off');
+  const [u] = fromUpdates([{ id: 'u', at: raw.event_time, summary: 'Ad set PENDING_REVIEW to ACTIVE', category: 'review' }]);
+  assert.ok(!/ACTIVE|PAUSED|PENDING_REVIEW/.test(u.what), u.what);
+  /* the pages print plainStatus over the summary (aria labels too) */
+  assert.match(src('pages/home/index.js'), /'aria-label': `\$\{M\.plainStatus\(/);
+  assert.match(src('pages/sale-day/index.js'), /M\.plainStatus\(M\.wholeMoney\(r\.summary\)\)/);
+});
+
+/* the log: a write with a client line, a write later undone (and its "Undone:" row), a row with no client line,
+   a Meta event, a dismissed row */
+const LOG = [
+  { id: '1', at: '2026-11-27T15:00:00Z', actor: 'pat.doyle@example.com', eventType: 'locus_write', note: 'Write mw_a1.', summary: 'Budget: $200/day to $260/day', category: 'budget', clientWhy: 'Sales ran ahead of the goal, so we raised the budget.', manual: true },
+  { id: '2', at: '2026-11-27T16:00:00Z', actor: 'sam.rivera@example.com', eventType: 'locus_write', note: 'Write mw_b2.', summary: 'Budget: $100/day to $150/day', category: 'budget', clientWhy: 'More budget on the winner.', manual: true },
+  { id: '3', at: '2026-11-27T17:00:00Z', actor: 'sam.rivera@example.com', eventType: 'locus_write', note: 'Undo of mw_b2.', summary: 'Undone: Budget: $100/day to $150/day', category: 'other', clientWhy: null, manual: true },
+  { id: '4', at: '2026-11-27T18:00:00Z', actor: 'Strategist', eventType: 'strategist_write', note: 'Write mw_c3.', summary: 'New ad', category: 'new_creative', clientWhy: null, manual: true },
+  { id: '5', at: '2026-11-27T19:00:00Z', actor: 'Meta', summary: 'Ad delivered', category: 'other', clientWhy: null },
+  { id: '6', at: '2026-11-27T20:00:00Z', actor: 'Pat Doyle', summary: 'Turned off ad "Old"', category: 'ad_paused', clientWhy: 'This ad stopped selling.', confirmed: -1 },
+];
+
+await ok('COPY-4: clientChanges keeps only rows with a client line, drops undone writes and their Undone rows, names no one', () => {
+  const rows = clientChanges(LOG);
+  assert.deepEqual(rows.map(r => r.id), ['1']);
+  assert.ok(rows.every(r => r.actor === CLIENT_ACTOR && r.actor === 'Our team'));
+  assert.ok(rows.every(r => r.reason === r.clientWhy && r.note === null), 'the team reason and the write note never ride along');
+  assert.equal(clientCount(1), '1 change made for you'); assert.equal(clientCount(3), '3 changes made for you');
+});
+
+await ok('COPY-4: the Changes page, Sale day, Home and Ads all read a client list through clientChanges', async () => {
+  setSession({ asClient: true });
+  try {
+    const d = await changesFor(nl(), windowFor(nl(), { preset: '7d' }), { client: true });
+    assert.ok(d.rows.every(r => r.who == null && !r.undone && r.why), 'no names, no undone rows, a client line on each');
+    const all = (await fixture('activities')).rows;
+    const allowed = new Set(clientChanges(all.map(fromRaw)).map(r => r.id));
+    assert.ok(d.rows.every(r => allowed.has(r.id)));
+    const sd = forClient({ changes: { rows: LOG, state: 'ok' } });
+    assert.deepEqual(sd.changes.rows.map(r => [r.id, r.actor]), [['1', 'Our team']]);
+  } finally { setSession({ asClient: false }); }
+  /* the other two surfaces call the same function for a client */
+  assert.match(src('pages/home/index.js'), /client \? clientChanges\(all\) : all/);
+  assert.match(src('pages/ads/meta-view.js'), /chClient \? clientChanges/);
+  assert.match(src('pages/ads/detail.js'), /clientView\(\) \? clientChanges\(ch\.rows\)/);
+  assert.match(src('pages/changes/reads.js'), /clientRows\(teamRows\(clientChanges\(raw\)/);
+  assert.match(src('pages/sale-day/reads.js'), /return team \? b : forClient\(b\)/);
+  /* the client never reads "team changes" */
+  assert.match(src('pages/ads/changes.js'), /client \? clientCount\(team\.length\)/);
+});
+
+await ok('COPY-5: one cleanError; no API path, id, model key or HTTP code reaches the screen', () => {
+  assert.equal(homeClean, cleanError, 'Home uses the kit one');
+  const tip = 'TikTok: No sample fixture for profit /api/hub/paid?platform=tiktok&act=brand_fairway_supply&from=2026-11-24&to=2026-11-30&cmp=prev&model=lastPlatformClick';
+  assert.equal(cleanError(tip), 'TikTok: That did not load. Try again in a minute.');
+  assert.equal(cleanError('HTTP 500'), 'That did not load. Try again in a minute.');
+  assert.equal(cleanError('Not in v6 yet'), 'This cannot be changed here yet.');
+  assert.equal(cleanError('v6 is read only'), 'This cannot be changed here yet.');
+  assert.equal(cleanError('Write mw_ab12cd failed'), 'That did not load. Try again in a minute.');
+  assert.equal(cleanError('HTTP 502 Bad Gateway'), 'Busy right now. Try again in a moment.');
+  assert.equal(cleanError('Timed out'), 'Timed out');
+  const long = 'A long plain sentence the kit itself wrote, '.repeat(5);
+  assert.equal(cleanError(long, { long: true }), long.trim(), 'the kit keeps a long human sentence');
+  for (const bad of ['/api/x', 'brand_northlake_golf', 'lastPlatformClick', 'HTTP 404']) assert.ok(!cleanError('x ' + bad).includes(bad), bad);
+  /* errorState, notConnected, empty and toast clean their text */
+  assert.match(src('kit/states.js'), /export function errorState[^]*?text = text && screenText\(text\)/);
+  assert.match(src('kit/states.js'), /export function empty[^]*?text = text && screenText\(text\)/);
+  assert.match(src('kit/blocks.js'), /missingText\(screenText\(text\)\)/);
+  assert.match(src('kit/overlay.js'), /toast-t' \}, screenText\(text\)/);
+});
+
+await ok('COPY-6 and COPY-9: Orders for counts, Sales for dollars, Cost per new customer, Returns', () => {
+  const ad = src('kit/adcard.js');
+  assert.match(ad, /purchases: \{ label: 'Orders', format: 'count'/); assert.match(ad, /revenue: \{ label: 'Sales', format: 'money'/);
+  const hits = sources().filter(([, s]) => /label: 'Sales', format: 'count'|'Sales value'|\['CAC',|label: 'CAC'|'Refunds'/.test(s)).map(([p]) => p);
+  assert.deepEqual(hits, []);
+  assert.match(src('pages/creative/ww/model.js'), /\{ value: 'purchases', label: 'Orders' \}/);
+  assert.match(src('metrics.js'), /label: 'Returns', field: 'returns'[^\n]*Return rate = returns \/ store sales/);
+});
+
+await ok('COPY-7: one store sales name per scope, on Home, Reports and the client report', () => {
+  assert.equal(STORE_SCOPE.web.name, 'Online store sales'); assert.equal(STORE_SCOPE.all.name, 'Store sales (all channels)');
+  assert.equal(FROZEN_SCOPE.web.name, STORE_SCOPE.web.name); assert.equal(FROZEN_SCOPE.all.name, STORE_SCOPE.all.name);
+  assert.ok(!/not read yet/.test(STORE_SCOPE.all.label));
+  assert.match(src('metrics.js'), /label: scope\.webOnly \? 'Online store' : 'All Shopify channels'/, 'Sales by channel never calls every channel "Online store"');
+  assert.ok(!/all Shopify sales \(not tax\)/.test(src('pages/email/overview.js')));
+});
+
+await ok('COPY-8: the Store MER goal is never named as a ROAS goal', async () => {
+  await useFixtures({ client: j => ({ ...j, goals_planned: false }) });
+  const g = await goalFor(nl(), 'store_mer', { date: '2026-11-27', now: Date.parse('2026-12-02T18:00:00Z') });
+  if (g.value != null && g.rung === 'brand') { assert.match(g.name, /^Store MER goal /); assert.ok(!/ROAS/.test(g.name)); }
+  assert.match(src('pages/settings/index.js'), /'The goal each page shows now\. A sale or a month plan replaces it while it runs\.'/);
+  await useFixtures();
+});
+
+await ok('COPY-10: a client reads whole sentences and no team-only tabs on Brand settings', () => {
+  const client = perms({ role: 'client' }), seeAs = perms({ role: 'owner', asClient: true }), team = perms({ role: 'team' });
+  for (const P of [client, seeAs]) {
+    assert.deepEqual(sectionsFor(P).map(s => s.id), ['goals', 'costs', 'connections']);
+    assert.equal(sectionFor('handsoff', P), 'goals'); assert.equal(sectionFor('store', P), 'goals');
+  }
+  assert.deepEqual(sectionsFor(team).map(s => s.id), ['goals', 'costs', 'connections', 'store', 'handsoff']);
+  assert.equal(ruleText('cr_judge_x', null), '2x (agency standard)');
+  assert.equal(ruleText('cr_min_days', 0), '3 days (agency standard)');
+  assert.equal(ruleText('cr_min_days', 5), '5 days');
+  assert.equal(ruleText('judge_spend', null), 'the agency standard');
+  for (const k of Object.keys(RULE_STANDARD)) assert.ok(!/Not set/.test(ruleText(k, null)), k);
+  const s = src('pages/settings/index.js');
+  assert.match(s, /'The rules our team uses to judge your ads\.'/);
+  assert.match(s, /'Suggestions judge every ad set on this measure\.'/);
+  assert.ok(!/Ad calls judge|Make no call/.test(s));
+});
+
+done('copy');

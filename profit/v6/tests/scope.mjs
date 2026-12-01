@@ -25,7 +25,9 @@ const withWeb = j => {
 await ok('one label pair: web only reads "Online store only", no split reads the same words everywhere', () => {
   assert.equal(M.STORE_SCOPE.web.label, 'Online store only');
   assert.equal(M.STORE_SCOPE.web.formula, 'Online store sales, minus tax');
-  assert.match(M.STORE_SCOPE.all.label, /online store split not read yet/);
+  assert.equal(M.STORE_SCOPE.all.label, 'Every Shopify sales channel. Online store only is coming.');
+  assert.equal(M.STORE_SCOPE.web.name, 'Online store sales', 'one name when web only');
+  assert.equal(M.STORE_SCOPE.all.name, 'Store sales (all channels)', 'one name otherwise');
   assert.equal(CATALOG.store_sales.formula, M.STORE_SCOPE.all.formula, 'the catalog says what the read gives today');
   assert.equal(M.scopeOf(null), M.STORE_SCOPE.all);
 });

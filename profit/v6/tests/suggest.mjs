@@ -33,14 +33,14 @@ const ROWS = {
   minoff: { act_id: A, key: 'k5', kind: 'minoff', object: '555555', level: 'adset', name: 'Past buyers', action: 'Take the minimum off and pause', why: 'Not picked.', do: 'minoff', then: 'pause', adset_id: '555555', card: null },
 };
 await ok('bodyOf equals v5 for pause ad, pause ad set, budget up, budget down, minoff', () => {
-  assert.deepEqual(bodyOf(ROWS.pauseAd), { act: A, kind: 'pause', level: 'ad', object: '111111', reason: 'From the Buyer list: Turn off. Spent $1,400 at 1.50x.' });
-  assert.deepEqual(bodyOf(ROWS.pauseSet), { act: A, kind: 'pause', level: 'adset', object: '222222', reason: 'From the Buyer list: Turn off. Under goal for 7 days.' });
-  assert.deepEqual(bodyOf(ROWS.budgetUp, 1875), { act: A, kind: 'budget', level: 'campaign', object: '333333', reason: 'From the Buyer list: Raise budget to $1,875/day. ROAS 2.67x.', amount: 1875 });
-  assert.deepEqual(bodyOf(ROWS.budgetDown, 80), { act: A, kind: 'budget', level: 'adset', object: '444444', reason: 'From the Buyer list: Lower the budget. Cost per sale over goal.', amount: 80 });
-  assert.deepEqual(bodyOf(ROWS.minoff), { act: A, kind: 'min_spend', level: 'adset', object: '555555', reason: 'From the Buyer list: Take the minimum off and pause. Not picked.', min: 0 });
+  assert.deepEqual(bodyOf(ROWS.pauseAd), { act: A, kind: 'pause', level: 'ad', object: '111111', reason: 'From a suggestion: Turn off. Spent $1,400 at 1.50x.' });
+  assert.deepEqual(bodyOf(ROWS.pauseSet), { act: A, kind: 'pause', level: 'adset', object: '222222', reason: 'From a suggestion: Turn off. Under goal for 7 days.' });
+  assert.deepEqual(bodyOf(ROWS.budgetUp, 1875), { act: A, kind: 'budget', level: 'campaign', object: '333333', reason: 'From a suggestion: Raise budget to $1,875/day. ROAS 2.67x.', amount: 1875 });
+  assert.deepEqual(bodyOf(ROWS.budgetDown, 80), { act: A, kind: 'budget', level: 'adset', object: '444444', reason: 'From a suggestion: Lower the budget. Cost per sale over goal.', amount: 80 });
+  assert.deepEqual(bodyOf(ROWS.minoff), { act: A, kind: 'min_spend', level: 'adset', object: '555555', reason: 'From a suggestion: Take the minimum off and pause. Not picked.', min: 0 });
   const long = bodyOf({ ...ROWS.pauseAd, why: 'x'.repeat(400) });
   assert.equal(long.reason.length, 280);
-  assert.equal(bodyOf({ ...ROWS.pauseAd, why: null }).reason, 'From the Buyer list: Turn off. ');
+  assert.equal(bodyOf({ ...ROWS.pauseAd, why: null }).reason, 'From a suggestion: Turn off. ');
 });
 await ok('expectOf equals v5', () => {
   assert.deepEqual(expectOf('pause', { status: 'ACTIVE' }), { status: 'ACTIVE' });
@@ -84,7 +84,7 @@ await ok('Yes on a budget row sends meta.check, meta.write, buyer.decision, in o
   const why = clientLine(c, 1875, plan.from);
   const r = await makeMove(write, c, plan, why);
   assert.deepEqual(seen.map(s => s.name), ['meta.check', 'meta.write', 'buyer.decision']);
-  const reason = 'From the Buyer list: Raise budget to $1,875/day. ROAS 2.67x over 7 days, over the 2.2x Meta goal, on 391 sales.';
+  const reason = 'From a suggestion: Raise budget to $1,875/day. ROAS 2.67x over 7 days, over the 2.2x Meta goal, on 391 sales.';
   assert.deepEqual(seen[0].body, { act: NL, kind: 'budget', level: 'campaign', object: 'cmp_nl_bfcm', reason, amount: 1875, dry: true });
   assert.deepEqual(seen[1].body, { act: NL, kind: 'budget', level: 'campaign', object: 'cmp_nl_bfcm', reason, amount: 1875, client_why: why, expect: { daily_budget: '150000' } });
   assert.ok(!('big' in seen[1].body), 'under 50%: no big key');
@@ -309,7 +309,7 @@ await ok('M1: an AI-changed row shows the AI words and move in rules mode, tagge
   const c = await call('bl_nl_9');
   assert.equal(c.aiChanged, true); assert.equal(c.level, 'ad'); assert.equal(c.objectId, 'ad_nl_141');
   assert.match(c.action.summary, /Turn off ad Irons 3/); assert.match(c.rule, /The rule said "Turn off"/);
-  assert.deepEqual(bodyOf(actRow(c)), { act: NL, kind: 'pause', level: 'ad', object: 'ad_nl_141', reason: 'From the Buyer list: Turn off ad Irons 3, keep the set. Irons 3 took most of the spend at 0.6x; the other two ads in the set sell.' });
+  assert.deepEqual(bodyOf(actRow(c)), { act: NL, kind: 'pause', level: 'ad', object: 'ad_nl_141', reason: 'From a suggestion: Turn off ad Irons 3, keep the set. Irons 3 took most of the spend at 0.6x; the other two ads in the set sell.' });
   /* the second probe: the row names $120 but the row's amount is $400: no Yes */
   const odd = { ...c, kind: 'raise', action: { kind: 'raise', summary: 'Raise budget to $120/day' }, raw: { ...c.raw, do: 'budget', level: 'adset', ad_id: null, adset_id: 'as_nl_ir', suggested_budget: 400 }, level: 'adset', objectId: 'as_nl_ir' };
   assert.equal(moveOf(odd), null); assert.equal(decidable(odd), false); assert.equal(blocked(odd), true);

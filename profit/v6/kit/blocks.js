@@ -18,6 +18,7 @@ import { sourceLogo } from '../icons.js';
 import { bigNumber } from './number.js';
 import { session } from '../session.js';
 import { APP_NAME } from '../config.js';
+import { screenText } from './states.js';
 
 /** block(opts, ...kids): the Ember section card. opts.range is the subtitle (dates, items, sort and model, rule 1);
     opts.source is the plain source ("Spend: each platform · Sales: pixel"), drawn as a chip in the card head, never
@@ -114,7 +115,7 @@ export const clientView = () => { const s = session(); return !!s && (s.role ===
     "needs a data source"). Never a sample number in its place. A part no read serves yet ("<thing>: not connected
     yet") is TEAM ONLY and says it plainly ("Not in <app> yet: <thing>"); a client never sees it (null). */
 export const notConnected = (text = 'Not connected yet') => {
-  const m = missingText(text);
+  const m = missingText(screenText(text));
   if (m.missing && clientView()) return null;
   return h('p', { class: 'notconn' + (m.missing ? ' team' : ''), title: m.missing ? 'Team only: a part with no read yet, not an error' : null }, ic(m.missing ? 'clock' : 'plug'), h('span', null, m.text));
 };

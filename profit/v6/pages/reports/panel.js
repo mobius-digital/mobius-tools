@@ -10,7 +10,7 @@
    Every write is one named write through write.js (makeActions). A sent report is read only. Send errors print the
    server's own words. Pure parts (panelAllowed, panelModel, makeActions, previewUrl) run in node: tests/reportpanel.mjs. */
 
-import { h, ic, pill } from '../../kit.js';
+import { h, ic, pill, cleanError } from '../../kit.js';
 import { write } from '../../write.js';
 import { OWNER_FIRST } from '../../config.js';
 import { reportState, frozenScope } from './model.js';
@@ -47,7 +47,7 @@ export function panelModel({ row = null, read = null, data = null, tz = 'America
   const state = reportState(row ? { ...row, read_status: rs } : null, tz);
   const who = isSent ? null : rs === 'approved' && read && read.approved_by ? 'Approved by ' + read.approved_by : null;
   const sc = frozenScope(data);
-  const scope = { id: sc.id, label: 'Store sales: ' + sc.label, warn: made && !!data && sc.id !== 'web' ? 'Store sales count every channel in this report' : null };
+  const scope = { id: sc.id, label: (sc.name || 'Store sales') + ': ' + sc.label, warn: made && !!data && sc.id !== 'web' ? 'Store sales count every channel in this report' : null };
   const pts = read && read.points && Array.isArray(read.points.points) ? read.points : null;
   const open = made && !isSent;
   const draft = read ? (read.draft || read.read_text || '') : '';
@@ -144,7 +144,7 @@ export function reportPanel(d, deps = {}) {
   const acts = makeActions({ act: d.b.id, period: d.p.kind, start: d.p.from, channel: d.b.client_channel || null, confirm, same });
   let box = null;
   const err = h('p', { class: 'rpp-err', role: 'alert', hidden: true });
-  const say = e => { err.hidden = false; err.textContent = (e && e.message) || 'That did not work.'; };
+  const say = e => { err.hidden = false; err.textContent = cleanError((e && e.message) || 'That did not work.'); };
   const busyAll = on => box.querySelectorAll('button,textarea').forEach(x => { if (on) { x.dataset.was = x.disabled ? '1' : ''; x.disabled = true; } else x.disabled = x.dataset.was === '1'; });
   const run = (fn, done) => async () => {
     err.hidden = true; busyAll(true);

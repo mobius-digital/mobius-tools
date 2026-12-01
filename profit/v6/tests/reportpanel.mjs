@@ -88,7 +88,7 @@ await ok('a draft enables the writes; Not sent cannot be sent; no row: only Make
 
 await ok('the scope line: Online store only, or a warn line when the report counts every channel', () => {
   const web = panelModel({ row: { status: 'draft' }, data: { totals: {}, store_scope: 'web' } });
-  assert.equal(web.scope.label, 'Store sales: Online store only'); assert.equal(web.scope.warn, null);
+  assert.equal(web.scope.label, 'Online store sales: Online store only'); assert.equal(web.scope.warn, null);
   const all = panelModel({ row: { status: 'draft' }, data: { totals: {}, store_scope: 'all' } });
   assert.equal(all.scope.warn, 'Store sales count every channel in this report');
   const old = panelModel({ row: { status: 'draft' }, data: { totals: {} } });

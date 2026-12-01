@@ -10,7 +10,7 @@
                        { notify: { preset: 'off' } } when the catalog lists it (notify.js offWrites)
    Every account write goes through bell.js bellWrite (then the count again). Sample mode answers in the tab. */
 
-import { h, button, card, segmented, toast, empty, toggle } from '../../kit.js';
+import { h, button, card, segmented, toast, empty, toggle, cleanError } from '../../kit.js';
 import { session } from '../../session.js';
 import { MODES, modeFor, setMode } from '../../modes.js';
 import { THEMES, themePick, setTheme } from '../../theme.js';
@@ -36,7 +36,7 @@ export async function saveAccount(name, body, { client = false } = {}) {
 /* Off switches the morning line DM off too (notify.js offWrites). Whether it was on is kept on this device, so
    leaving Off (turning an outside channel back on) switches it on again; the switch on the card shows it either way. */
 export const MORNING_KEY = 'profile.morningBeforeOff';
-const why = e => (e && e.message) || 'no answer';
+const why = e => cleanError((e && e.message) || 'no answer');
 /** Off: me.delivery, then me.prefs { morning_dm: false }. A failed first write throws (nothing changed). A failed
     second write is the true state, said in words: { ...answer, partial }. -> the delivery answer plus morning_dm. */
 export async function saveOff(catalog, { client = false, morning = null } = {}) {

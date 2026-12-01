@@ -68,9 +68,9 @@ export function publicView(answer, { linkOf = () => '#', asked = false } = {}) {
   };
   const tile = (key, label, m, format, sub, opts = {}) => ({ key, label, value: numText(m.value, format, { cur }), change: change(m, opts.plain), sub: sub || null });
   const tiles = [
-    tile('store_sales', scope.id === 'web' ? 'Online store sales' : 'Store sales', f.store, 'money', scope.label),
+    tile('store_sales', scope.name, f.store, 'money', scope.label),
     tile('ad_spend', 'Ad spend', f.spend, 'money', 'Every ad platform', { plain: true }),
-    tile('store_mer', 'Store MER', f.mer, 'ratio', scope.id === 'web' ? 'Online store sales / all ad spend' : 'Store sales / all ad spend'),
+    tile('store_mer', 'Store MER', f.mer, 'ratio', scope.name + ' / all ad spend'),
     tile('new_customers', 'New customers', f.nc, 'count', 'First orders'),
     tile('cac', 'Cost per new customer', f.ncCost, 'money', 'Ad spend / new customers', { plain: true }),
   ];
@@ -104,8 +104,9 @@ export function publicView(answer, { linkOf = () => '#', asked = false } = {}) {
     unit, earlier,
     /* the sections in order: link blocks only, never a private one (kit/blocks-catalog.js) */
     order: layoutOrder(d.layout, 'link', { client: true }),
-    foot: (scope.id === 'web' ? 'Store sales are your online store only: Amazon, TikTok Shop, Whatnot and in-person sales are not in them. ' : '')
-      + 'Store MER is store sales over all ad spend on every platform. Platform sales are Triple Whale attributed (last platform click) and overlap. Each report is a fixed snapshot of the period it covers.',
+    storeName: scope.name,
+    foot: (scope.id === 'web' ? 'Online store sales are your online store only: Amazon, TikTok Shop, Whatnot and in-person sales are not in them. ' : '')
+      + 'Store MER is ' + scope.name.toLowerCase() + ' over all ad spend on every platform. Platform sales are Triple Whale attributed (last platform click) and overlap. Each report is a fixed snapshot of the period it covers.',
   };
 }
 
@@ -157,7 +158,7 @@ export function renderPublic(root, v) {
       h('tbody', null, v.platforms.map(p => h('tr', null, h('th', { scope: 'row' }, p.label), h('td', { class: 'n num' }, p.spend),
         p.note && !p.sales ? h('td', { class: 'pr-quiet', colspan: '2' }, p.note) : [h('td', { class: 'n num' }, p.sales || ''), h('td', { class: 'n num' }, p.roas || (p.note || ''))]))))),
       h('p', { class: 'pr-note' }, 'Platform sales are Triple Whale attributed and overlap, so they add up to more than the store.')) : null,
-    day_by_day: () => chart ? h('section', null, lab('Day by day'), h('p', { class: 'pr-legend' }, h('i', { class: 'k-sales' }), 'Store sales', h('i', { class: 'k-spend' }), 'Ad spend'), chart) : null,
+    day_by_day: () => chart ? h('section', null, lab('Day by day'), h('p', { class: 'pr-legend' }, h('i', { class: 'k-sales' }), v.storeName || 'Store sales', h('i', { class: 'k-spend' }), 'Ad spend'), chart) : null,
     best_ads: () => v.ads.length ? h('section', null, lab('Best ads'), h('div', { class: 'pr-ads' }, v.ads.map(x => h('article', { class: 'pr-ad' },
       h('div', { class: 'pr-pic' }, x.thumb ? h('img', { src: x.thumb, alt: '', loading: 'lazy', referrerpolicy: 'no-referrer' }) : null, x.video ? h('span', { class: 'pr-vid' }, 'Video') : null),
       h('div', { class: 'pr-ab' }, h('b', null, x.title), h('span', { class: 'pr-quiet num' }, `${x.spend} spent${x.roas ? ', ' + x.roas + ' ROAS' : ''}`))))),

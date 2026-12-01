@@ -101,7 +101,7 @@ export function moveText(c, amount, cur = 'USD') {
 }
 
 /* ---------- the bodies, exactly as v5 builds them ---------- */
-const reasonOf = c => `From the Buyer list: ${c.action}. ${c.why || ''}`.slice(0, 280);
+const reasonOf = c => `From a suggestion: ${c.action}. ${c.why || ''}`.slice(0, 280);
 /** v5 bodyOf(): what meta.check and meta.write carry. */
 export function bodyOf(c, amount) {
   const kind = c.do === 'minoff' ? 'min_spend' : c.do;

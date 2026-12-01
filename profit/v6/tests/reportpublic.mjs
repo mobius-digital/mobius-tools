@@ -62,9 +62,10 @@ await ok('the Store sales label follows store_scope', () => {
   assert.equal(web.tiles[0].label, 'Online store sales'); assert.equal(web.tiles[0].sub, 'Online store only'); assert.equal(web.scope, 'Online store only');
   assert.match(web.foot, /online store only/);
   const all = publicView(answer({ store_scope: 'all' }));
-  assert.equal(all.tiles[0].label, 'Store sales'); assert.equal(all.tiles[0].sub, 'All channels');
+  assert.equal(all.tiles[0].label, 'Store sales (all channels)'); assert.equal(all.tiles[0].sub, 'Every Shopify sales channel');
+  assert.ok(all.foot.startsWith('Store MER is store sales (all channels) over'), 'tile, legend and footer use one name');
   const old = publicView(answer({ store_scope: undefined, store_scope_label: undefined }));
-  assert.equal(old.tiles[0].sub, 'All channels', 'a report from before the split counts every channel');
+  assert.equal(old.tiles[0].sub, 'Every Shopify sales channel', 'a report from before the split counts every channel');
 });
 
 await ok('the preview bar only on preview: true; drafts in the list only for a signed in team member', () => {

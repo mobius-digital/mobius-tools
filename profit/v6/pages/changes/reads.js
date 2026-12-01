@@ -10,7 +10,7 @@ import { changes } from '../../metrics.js';
 import { session } from '../../session.js';
 import { localDate, addDays, DEFAULT_TZ } from '../../window.js';
 import { sampleLog } from '../ads/write-sample.js';
-import { fromRaw, teamRows, agencyRows, clientRows, fromUpdates } from './model.js';
+import { fromRaw, teamRows, agencyRows, clientRows, clientChanges, fromUpdates } from './model.js';
 
 /** The window with its end moved to today when it ends earlier. */
 export function throughToday(win, tz, now = Date.now()) {
@@ -37,7 +37,7 @@ export async function changesFor(brand, win, { client = false, now = Date.now() 
   }
   const names = Object.fromEntries((session().brands || []).map(b => [b.id, b.name]));
   const head = { ...base, state: m.state === 'error' && !raw.length ? 'error' : 'ok', stateNote: m.stateNote || null, asOf: m.asOf || null, capped: !!m.capped };
-  if (client) return { ...head, rows: clientRows(teamRows(raw, { names })) };
+  if (client) return { ...head, rows: clientRows(teamRows(clientChanges(raw), { names })) };
   if (!brand) { const a = agencyRows(raw, { names }); return { ...head, rows: a.rows, other: a.other }; }
   return { ...head, rows: teamRows(raw, { names }) };
 }

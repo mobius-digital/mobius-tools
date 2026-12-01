@@ -35,6 +35,7 @@ import { sourceName } from '../../icons.js';
 import * as M from '../../metrics.js';
 import { session } from '../../session.js';
 import * as HD from './homedata.js';
+import { clientChanges, clientCount } from '../changes/model.js';
 import { HOME_CSS } from './style.js';
 
 /* one number rule (kit/number.js): $1,000 and up without cents, under $1,000 with cents, ratios 2 decimals */
@@ -515,7 +516,7 @@ class HomePage {
     next.addEventListener('click', () => { if (on) setChoice(on); });
     const partial = win.to === this.today;
     const hero = storeOff ? h('div', { class: 'hero' }, h('span', { class: 'hero-l' }, 'Store sales'), notConnected('The store is not connected. Connect Shopify or Triple Whale in brand settings.'))
-      : heroNumber({ value: tot.sales, format: 'money', label: partial ? 'Store sales · today so far included' : 'Store sales', sub: tot.sales != null ? [win.dates, srcText(ss), M.scopeOf(sales).label].filter(Boolean).join(' · ') : null });
+      : heroNumber({ value: tot.sales, format: 'money', label: partial ? M.scopeOf(sales).name + ' · today so far included' : M.scopeOf(sales).name, sub: tot.sales != null ? [win.dates, srcText(ss), M.scopeOf(sales).label].filter(Boolean).join(' · ') : null });
     fitHero(hero, tot.sales);
     const cmpName = cw ? datesLabel(cw.from, cw.to) : null;
     const asked = this.opts.compare && this.opts.compare !== 'none';
@@ -616,7 +617,7 @@ class HomePage {
           h('span', null, isToday ? `To ${hourLabel(same.hours)}: ${cents(same.now)} vs ${cents(same.then)} ${cmpName}` : `${cmpName} ${cents(same.then)}`))
         : h('div', { class: 'hm-cmp muted' }, d.sales && cd && cd.state === 'pending' ? `No hourly numbers stored for ${cmpName}` : '');
     const hero = storeOff ? h('div', { class: 'hero' }, h('span', { class: 'hero-l' }, 'Store sales'), notConnected('The store is not connected. Connect Shopify or Triple Whale in brand settings.'))
-      : heroNumber({ value: d.total, format: 'money', label: isToday ? 'Store sales · live' : 'Store sales', live: isToday, sub: d.total != null ? [rangeT, srcText(d.source), M.scopeOf(d).label].filter(Boolean).join(' · ') : null });
+      : heroNumber({ value: d.total, format: 'money', label: isToday ? M.scopeOf(d).name + ' · live' : M.scopeOf(d).name, live: isToday, sub: d.total != null ? [rangeT, srcText(d.source), M.scopeOf(d).label].filter(Boolean).join(' · ') : null });
     fitHero(hero, d.total);
     const off = v => (storeOff ? 'Not connected' : v);
     const statsEl = h('div', { class: 'hm-stats' },
@@ -729,7 +730,7 @@ class HomePage {
         }
         if (!series || series.filter(p => p.value != null).length < 2) return notConnected(m.value != null ? `Store MER ${ratio(m.value)} for these dates. Pick a longer range for a line.` : HD.cleanError(m.stateNote) || 'No MER for these dates');
         return h('div', { class: 'hm-mer' }, straightLine({ series, marks, format: 'ratio', width: isPhone() ? 420 : 560, height: 220, title: `Store MER ${grainLabel(g)}, ${win.dates}`, seriesLabel: 'Store MER' }),
-          h('p', { class: 'hm-fn muted' }, 'Store sales: ' + M.scopeOf(m).label));
+          h('p', { class: 'hm-fn muted' }, M.scopeOf(m).name + ': ' + M.scopeOf(m).label));
       }, 'Store MER'));
     return h('div', { class: 'hb-blk' }, el);
   }
@@ -751,7 +752,7 @@ class HomePage {
         ];
         return h('div', { class: 'hm-pace' }, monthPaceRows({ rows, day: today, label: 'Month pace' }),
           !plan.sales && !plan.spend ? h('p', { class: 'hm-fn' }, 'No month plan set. Set it in Plan.') : null,
-          h('p', { class: 'hm-fn muted' }, 'Store sales: ' + M.scopeOf(sales).label));
+          h('p', { class: 'hm-fn muted' }, M.scopeOf(sales).name + ': ' + M.scopeOf(sales).label));
       }, 'month pace'));
     return h('div', { class: 'hb-blk' }, el);
   }
@@ -780,7 +781,7 @@ class HomePage {
         if (sFails.length) notes.push(h('span', { class: 'hm-warn' }, `${sFails.join(' and ')} spend did not load`));
         if (store.state === 'error') notes.push(h('span', { class: 'hm-warn' }, 'Store sales could not load, so there is no remainder row'));
         if (credit.pending && HD.connected(b, 'triple_whale')) notes.push(h('span', { class: 'muted' }, 'Sales so far: today is still being credited'));
-        if (!storeOff && store.state !== 'error') notes.push(h('span', { class: 'muted' }, 'Store sales: ' + M.scopeOf(store).label));
+        if (!storeOff && store.state !== 'error') notes.push(h('span', { class: 'muted' }, M.scopeOf(store).name + ': ' + M.scopeOf(store).label));
         [spend, store].forEach(m => m.source && this.noteSource(m.source.id === 'mixed' ? 'mixed' : m.source.id, m.source.id === 'mixed' ? 'Ad platforms' : m.source.name, m.asOf, m.state));
         return h('div', { class: 'hm-src' }, salesByChannel({ t, model: model.id, spendFails: sFails, links, label: 'Sales by channel', partial: !!win.partial }), notes.length ? h('div', { class: 'hm-src-notes' }, notes) : null);
       }, 'sales by channel'));
@@ -906,10 +907,10 @@ class HomePage {
       const list0 = showMeta ? rows : team;
       const cap = size === 'wide' ? 8 : 6;
       /* an empty window carries no zero counts in its sub line */
-      el.querySelector('.eb-meta').textContent = !rows.length ? winText(win) : `${winText(win)} · ${team.length} team change${team.length === 1 ? '' : 's'}${client || !metaN ? '' : ` · ${metaN} Meta event${metaN === 1 ? '' : 's'}${showMeta ? '' : ' hidden'}`} · newest first`;
-      if (!list0.length) { box.replaceChildren(h('p', { class: 'muted hm-empty' }, (showMeta ? 'No changes in this window.' : 'No team changes in this window.') + (billing ? ` ${billing} billing ${billing === 1 ? 'row is' : 'rows are'} in All changes.` : ''))); return; }
+      el.querySelector('.eb-meta').textContent = !rows.length ? winText(win) : client ? `${winText(win)} · ${clientCount(team.length)} · newest first` : `${winText(win)} · ${team.length} team change${team.length === 1 ? '' : 's'}${!metaN ? '' : ` · ${metaN} Meta event${metaN === 1 ? '' : 's'}${showMeta ? '' : ' hidden'}`} · newest first`;
+      if (!list0.length) { box.replaceChildren(h('p', { class: 'muted hm-empty' }, (showMeta ? 'No changes in this window.' : client ? 'No changes made for you in this window.' : 'No team changes in this window.') + (billing && !client ? ` ${billing} billing ${billing === 1 ? 'row is' : 'rows are'} in All changes.` : ''))); return; }
       const tr = r => {
-        const row = h('tr', { class: isMeta(r) ? 'meta' : null, tabindex: '0', role: 'button', 'aria-label': `${HD.wholeMoney(r.summary || 'Change')}, ${r.actor || ''}, ${when(r)}. Open the details.` },
+        const row = h('tr', { class: isMeta(r) ? 'meta' : null, tabindex: '0', role: 'button', 'aria-label': `${M.plainStatus(HD.wholeMoney(r.summary || 'Change'))}, ${r.actor || ''}, ${when(r)}. Open the details.` },
           h('td', { class: 'hm-ch-t' }, when(r)),
           h('td', { class: 'hm-ch-who' }, r.actor || ''),
           h('td', { class: 'hm-ch-what' }, h('span', { class: 'hm-ch-wi' }, HD.changePlatform(r) ? srcIcon(HD.changePlatform(r), { size: 14, tip: 'Changed on ' + sourceName(HD.changePlatform(r)) + ', from the change log.' }) : null, M.plainStatus(HD.wholeMoney(r.summary || r.category || 'Change')))),
@@ -929,7 +930,7 @@ class HomePage {
       if (c.state === 'error') throw new Error(c.stateNote || 'The change log did not answer');
       /* billing rows and Meta's delivery and billing notices are not changes */
       const all = c.rows.filter(r => r.category !== 'billing' && !HD.isNoise(r));
-      const { rows, echoes } = HD.foldChanges(all);
+      const { rows, echoes } = HD.foldChanges(client ? clientChanges(all) : all);
       got = { rows: HD.foldSame(rows), echoes, billing: c.rows.length - all.length, capped: c.capped };
       paint();
       return box;

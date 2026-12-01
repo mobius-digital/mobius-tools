@@ -5,7 +5,7 @@
    the server takes who sent it from the session. The picture is taken of what was on screen when the button was
    pressed (the sheet and the button are left out of it). Nothing is sent until Send. */
 
-import { h, ic, addStyles, swap, pill } from '../../kit.js';
+import { h, ic, addStyles, swap, pill, cleanError } from '../../kit.js';
 import { sheet, toast, lightbox } from '../../kit/overlay.js';
 import { button } from '../../kit.js';
 import { capturePage } from '../../kit/share.js';
@@ -40,7 +40,7 @@ async function mineList(box) {
       h('small', null, [n.page_label, relativeTime(n.created_at)].filter(Boolean).join(' · ')),
       n.reply ? h('div', { class: 'nt-reply' }, n.reply) : null))));
   } catch (e) {
-    swap(box, h('p', { class: 'nt-when' }, 'Your notes could not load: ' + ((e && e.message) || 'try again later.')));
+    swap(box, h('p', { class: 'nt-when' }, 'Your notes could not load: ' + cleanError((e && e.message) || 'try again later.')));
   }
 }
 
@@ -79,7 +79,7 @@ export function openNoteSheet() {
     err.textContent = '';
     if (check.checked && shotState === 'taking') await take;
     const b = noteBody(ctx, ta.value, check.checked ? shot : null);
-    if (b.error) { err.textContent = b.error; ta.focus(); return; }
+    if (b.error) { err.textContent = cleanError(b.error); ta.focus(); return; }
     busy = true; send.setAttribute('aria-busy', 'true');
     try {
       await sendNote(b.body, ctx);
@@ -87,7 +87,7 @@ export function openNoteSheet() {
       toast('Note sent. Its status shows under Your notes.', { tone: 'good' });
       mineList(mine);
     } catch (e) {
-      err.textContent = (e && e.message) || 'The note did not send. Try again.';
+      err.textContent = cleanError((e && e.message) || 'The note did not send. Try again.');
     } finally { busy = false; send.removeAttribute('aria-busy'); }
   } });
   sheet({ title: 'Send a note', sub: 'One thing on this page that should work better.', body, footer: send, width: 480 });
