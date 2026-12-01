@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { makeEnv } from './test-d1.mjs';
 import { ATTR_DDL, mergeTouches, touchesFromJourney, touchFromLanding, joinOrders, joinTick, candidates, resolveAdByName,
-  SAME_VISIT_MS, _resetAttr } from './src/join.js';
+  SAME_VISIT_MS, _resetAttr, visitorsOf } from './src/join.js';
 import { ATTR_DDL as PROFIT_ATTR_DDL } from '../../profit/worker/src/shoporders.js';
 
 let n = 0, total = 0;
@@ -62,13 +62,21 @@ await check('mergeTouches: a journey moment within 5 minutes of a session on the
   assert.deepEqual(out.map(t => [t.seq, t.via, t.platform]), [[1, 'shopify_journey', 'google'], [2, 'pixel', 'meta']]);
 });
 
-await check('mergeTouches: the landing fills the last touch\'s ad id on the same visit, else it is its own touch', () => {
-  const last = { at_ms: 10 * H, via: 'shopify_journey', platform: 'meta', channel: 'organic_social', ad_id: null };
-  const landing = { at_ms: 11 * H, via: 'landing_site', platform: 'meta', channel: 'paid', ad_id: '999', adset_id: '998', campaign_id: '997' };
-  const a = mergeTouches({ journey: [{ ...last }], landing: { ...landing }, orderMs: 11 * H });
+await check('mergeTouches (review 5): the landing fills the ad id of the latest touch on its platform, however old; its own touch only when no touch is on that platform, never with pixel sessions', () => {
+  const metaJ = { at_ms: 10 * H, via: 'shopify_journey', platform: 'meta', channel: 'organic_social', ad_id: null };
+  const googleJ = { at_ms: 100 * H, via: 'shopify_journey', platform: 'google', channel: 'paid', ad_id: null };
+  const landing = { at_ms: 120 * H, via: 'landing_site', platform: 'meta', channel: 'paid', ad_id: '999', adset_id: '998', campaign_id: '997' };
+  const a = mergeTouches({ journey: [{ ...metaJ }], landing: { ...landing }, orderMs: 11 * H });
   assert.equal(a.length, 1); assert.equal(a[0].ad_id, '999'); assert.equal(a[0].channel, 'paid');
-  const b = mergeTouches({ journey: [{ ...last }], landing: { ...landing }, orderMs: 40 * H });
-  assert.equal(b.length, 2);
+  /* older Meta, newer Google: the Meta landing is the Meta visit, not a new last click */
+  const b = mergeTouches({ journey: [{ ...metaJ }, { ...googleJ }], landing: { ...landing }, orderMs: 120 * H });
+  assert.deepEqual(b.map(t => [t.platform, t.ad_id]), [['meta', '999'], ['google', null]]);
+  assert.equal(b.filter(t => t.channel === 'paid').length, 2, 'paid touches not doubled');
+  const c = mergeTouches({ journey: [{ ...googleJ }], landing: { ...landing } });
+  assert.deepEqual(c.map(t => t.via), ['shopify_journey', 'landing_site'], 'no Meta touch: the landing is its own');
+  const d = mergeTouches({ sessions: [{ at_ms: 5 * H, via: 'pixel', platform: 'google', channel: 'paid', sid: 's' }], landing: { ...landing } });
+  assert.deepEqual(d.map(t => t.via), ['pixel'], 'never added after pixel sessions');
+  assert.equal(mergeTouches({ landing: { ...landing } }).length, 1);
 });
 
 await check('touchesFromJourney and touchFromLanding: an ad id in utm_content on a paid source; direct has no platform', () => {
@@ -182,6 +190,139 @@ await check('candidates: new, changed and young orders only; test and POS never;
   assert.deepEqual((await candidates(t.env, SHOP, { now: NOW })).map(o => o.order_id), ['10']);
   const daily = await candidates(t.env, SHOP, { mode: 'daily', now: NOW });
   assert.deepEqual(daily.map(o => o.order_id), ['10']);
+});
+
+/* ---- review fixes ---- */
+/** Count D1 queries the way the limit does: every .all/.first/.run is one, a batch is one. */
+function counting(env) {
+  const c = { n: 0 };
+  const wrap = D => ({ ...D, prepare(sql) { const st = D.prepare(sql); const w = { sql, bind(...a) { st.bind(...a); return w; },
+    async all() { c.n++; return st.all(); }, async first() { c.n++; return st.first(); }, async run() { c.n++; return st.run(); }, _st: st }; return w; },
+    async batch(list) { c.n++; const before = c.n; const r = await D.batch(list.map(x => x._st || x)); c.n = before; return r; } });
+  return { c, env: { ...env, PX: wrap(env.PX), DB: wrap(env.DB) } };
+}
+
+await check('review 2: a chunk of 40 pixel orders costs a handful of queries, not 2 to 5 per order; a run stops at its budget', async () => {
+  const t = setup();
+  for (let i = 0; i < 80; i++) {
+    const oms = NOW - H - i * 60e3;
+    t.order(1000 + i, oms, { checkout_token: 'ck' + i, customer_id: String(5000 + i) });
+    t.event('ev' + i, 'checkout_completed', 'pv' + i, oms, { order_id: String(1000 + i) });
+    t.session('ps' + i, 'pv' + i, oms - 600e3, metaClick);
+    t.link('client_id', 'c' + i, 'pv' + i);
+  }
+  await joinOrders(t.env, { shop: SHOP, now: NOW, orders: [] });   // tables made, nothing to do
+  const { c, env } = counting(t.env);
+  const run = { q: 0, budget: 1000 };
+  const r = await joinOrders(env, { shop: SHOP, now: NOW, ctx: run });
+  assert.equal(r.orders, 80); assert.equal(t.shared.prepare(`SELECT COUNT(*) AS c FROM lc_order`).get().c, 80);
+  assert.ok(c.n <= 3 + 2 * 9, `${c.n} queries for 2 chunks of 40`);
+  assert.equal(r.queries, c.n, 'the run counter matches what D1 would count');
+  /* a small budget: the run stops between chunks and says how many are left */
+  t.shared.exec(`DELETE FROM lc_order`);
+  const small = await joinOrders(t.env, { shop: SHOP, now: NOW, ctx: { q: 0, budget: 20 } });
+  assert.equal(small.orders, 40); assert.equal(small.deferred, 40);
+});
+
+await check('review 1: the daily run joins a 60-day-old never-joined order (a journey backfill), and one whose journey came after its join', async () => {
+  const t = setup();
+  t.order(60, NOW - 60 * 864e5);
+  t.journey(60, 1, NOW - 60 * 864e5 - H, { utm_source: 'google', utm_medium: 'cpc' });
+  assert.deepEqual((await candidates(t.env, SHOP, { now: NOW })).map(o => o.order_id), [], 'not a recent order');
+  assert.deepEqual((await candidates(t.env, SHOP, { mode: 'daily', now: NOW })).map(o => o.order_id), ['60']);
+  await joinTick(t.env, { mode: 'daily', now: NOW });
+  assert.equal(t.lcOrder(60).join_via, 'shopify_journey');
+  assert.deepEqual((await candidates(t.env, SHOP, { mode: 'daily', now: NOW })).map(o => o.order_id), []);
+  t.shared.prepare(`UPDATE p_shop_orders SET journey_at = '2099-01-01 00:00:00' WHERE order_id = '60'`).run();
+  assert.deepEqual((await candidates(t.env, SHOP, { mode: 'daily', now: NOW })).map(o => o.order_id), ['60']);
+});
+
+await check('review 13: strength order on one order: pixel beats checkout_token beats cart_attr', async () => {
+  const t = setup();
+  const oms = NOW - H;
+  t.order(70, oms, { checkout_token: 'ck70', lc_vid: 'vc' });
+  t.event('e70a', 'checkout_completed', 'vp', oms, { order_id: '70' });
+  t.event('e70b', 'checkout_started', 'vk', oms - 60e3, { checkout_token: 'ck70' });
+  t.session('s70p', 'vp', oms - 3 * H); t.session('s70k', 'vk', oms - 2 * H); t.session('s70c', 'vc', oms - 4 * H);
+  await joinOrders(t.env, { shop: SHOP, now: NOW });
+  assert.equal(t.lcOrder(70).join_via, 'pixel'); assert.equal(t.lcOrder(70).vid, 'vp');
+  assert.deepEqual(Object.fromEntries(t.touches(70).map(x => [x.sid, x.via])), { s70c: 'cart_attr', s70p: 'pixel', s70k: 'checkout_token' });
+});
+
+await check('review 13: another shop\'s orders and visitor rows are untouched', async () => {
+  const t = setup();
+  const OTHER = 'other-store.myshopify.com';
+  t.shared.prepare(`INSERT INTO p_shopify (shop, act_id, access_token) VALUES (?, 'brand_other', 't')`).run(OTHER);
+  t.shared.prepare(`INSERT INTO p_shop_orders (shop, order_id, act_id, created_at, created_ms, updated_ms, source_name, total, test, received_at) VALUES (?, '71', 'brand_other', '2026-11-30T05:00:00-06:00', ?, ?, 'web', 5, 0, '2026-11-30 11:00:00')`).run(OTHER, NOW - H, NOW - H);
+  t.px.prepare(`INSERT INTO lc_event (shop, event_id, name, at_ms, day, vid, sid, order_id) VALUES (?, 'x', 'checkout_completed', ?, '2026-11-30', 'vx', 'sx', '71')`).run(OTHER, NOW - H);
+  t.order(71, NOW - H);   // same order number in this shop, no pixel data here
+  await joinOrders(t.env, { shop: SHOP, now: NOW });
+  assert.equal(t.lcOrder(71).join_via, 'none', 'the other shop\'s checkout event is not this order\'s');
+  assert.equal(t.shared.prepare(`SELECT COUNT(*) AS c FROM lc_order WHERE shop = ?`).get(OTHER).c, 0);
+});
+
+await check('review 6: a failed PX read skips the chunk and keeps the good touches; review 10: a redacted order is never written back', async () => {
+  const t = setup();
+  const oms = NOW - H;
+  t.order(80, oms, { landing_path: '/p', utm_source: 'google', utm_medium: 'cpc' });
+  t.event('e80', 'checkout_completed', 'v80', oms, { order_id: '80' });
+  t.session('s80', 'v80', oms - H, metaClick);
+  await joinOrders(t.env, { shop: SHOP, now: NOW });
+  assert.equal(t.lcOrder(80).join_via, 'pixel');
+  t.env.PX.fail = /lc_event/;
+  const r = await joinOrders(t.env, { shop: SHOP, now: NOW, orders: [t.shared.prepare(`SELECT * FROM p_shop_orders WHERE order_id = '80'`).get()] });
+  t.env.PX.fail = null;
+  assert.match(r.error, /D1 down/); assert.equal(r.orders, 0);
+  assert.equal(t.lcOrder(80).join_via, 'pixel', 'not replaced by landing-only touches');
+  assert.equal(t.touches(80)[0].sid, 's80');
+  /* the order row is gone (customers/redact) between the read and the write: nothing is written back */
+  const row = t.shared.prepare(`SELECT * FROM p_shop_orders WHERE order_id = '80'`).get();
+  t.shared.exec(`DELETE FROM lc_touch; DELETE FROM lc_order; DELETE FROM p_shop_orders WHERE order_id = '80'`);
+  await joinOrders(t.env, { shop: SHOP, now: NOW, orders: [row] });
+  assert.equal(t.lcOrder(80), undefined); assert.equal(t.touches(80).length, 0);
+});
+
+await check('review 10: the daily run sweeps join rows whose order is gone', async () => {
+  const t = setup();
+  t.order(81, NOW - H);
+  await joinOrders(t.env, { shop: SHOP, now: NOW });
+  t.shared.prepare(`INSERT INTO lc_order (shop, order_id, act_id, day, created_ms, vid) VALUES (?, '999', ?, '2026-11-01', 1, 'vgone')`).run(SHOP, ACT);
+  t.shared.prepare(`INSERT INTO lc_touch (shop, order_id, seq, act_id, at_ms, via) VALUES (?, '999', 1, ?, 1, 'pixel')`).run(SHOP, ACT);
+  t.journey(999, 1, 1);
+  const out = await joinTick(t.env, { mode: 'daily', now: NOW });
+  assert.equal(out.find(x => x.swept)?.swept, 3);
+  assert.equal(t.lcOrder(999), undefined); assert.ok(t.lcOrder(81));
+});
+
+await check('review 11 + 16: new_customer reads order_index <= 1; a unique ad name fills ad, ad set and campaign', async () => {
+  const t = setup();
+  t.shared.prepare(`INSERT INTO ads (act_id, ad_id, name, adset_id, campaign_id) VALUES (?, '7101', 'Solo', '7102', '7103')`).run(META);
+  t.order(90, NOW - H, { order_index: 0 }); t.order(91, NOW - H, { order_index: 1 }); t.order(92, NOW - H, { order_index: 2 }); t.order(93, NOW - H);
+  t.journey(90, 1, NOW - 2 * H, { utm_source: 'facebook', utm_medium: 'paid', utm_content: 'Solo' });
+  await joinOrders(t.env, { shop: SHOP, now: NOW });
+  assert.deepEqual([90, 91, 92, 93].map(i => t.lcOrder(i).new_customer), [1, 1, 0, null]);
+  const [x] = t.touches(90);
+  assert.deepEqual([x.ad_id, x.adset_id, x.campaign_id], ['7101', '7102', '7103']);
+});
+
+await check('review 6: one order\'s visitors are capped at 90, the buying one first', async () => {
+  const t = setup();
+  t.order(95, NOW - H, { customer_id: '9595', lc_vid: 'vbuy' });
+  t.session('sbuy', 'vbuy', NOW - 2 * H);
+  for (let i = 0; i < 130; i++) t.link('customer_id', '9595', 'vp' + String(i).padStart(3, '0'));
+  const who = await visitorsOf(t.env, SHOP, t.shared.prepare(`SELECT * FROM p_shop_orders WHERE order_id = '95'`).get());
+  assert.equal(who.cross.size, 130);
+  assert.equal(who.vids.length, 90); assert.equal(who.vids[0], 'vbuy');
+  await joinOrders(t.env, { shop: SHOP, now: NOW });
+  assert.equal(t.lcOrder(95).join_via, 'cart_attr');
+});
+
+await check('review 12: each run starts at another shop', async () => {
+  const t = setup();
+  t.shared.prepare(`INSERT INTO p_shopify (shop, act_id, access_token) VALUES ('a-first.myshopify.com', 'brand_a', 't')`).run();
+  const firsts = new Set();
+  for (let k = 0; k < 2; k++) { const out = await joinTick(t.env, { now: NOW + k * 15 * 60e3, budget: 1 }); firsts.add(out[0].shop); }
+  assert.equal(firsts.size, 2);
 });
 
 console.log(`\n${n}/${total} passed`);
