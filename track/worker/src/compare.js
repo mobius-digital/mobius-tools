@@ -121,6 +121,17 @@ export function summarize(x) {
     days_run: run, first_run: x.first_run || null, lc_from: x.lc_from || null, pixel_from: x.pixel_from || null };
 }
 
+/** The Google state from the nightly tag snapshot. account-health adtags.js tagSnapshot stores
+    JSON.stringify(brandSummary(...)) through worker.js putSetting, which binds the string as it is: ONE level of JSON,
+    { at, meta, google: { state, overrides }, tiktok }. A value encoded twice (a string holding JSON) is read too. */
+export function tagSnapGoogle(raw) {
+  try {
+    let v = raw == null ? null : JSON.parse(raw);
+    if (typeof v === 'string') v = JSON.parse(v);
+    return v && typeof v === 'object' && v.google && typeof v.google.state === 'string' ? v.google.state : null;
+  } catch { return null; }
+}
+
 /* ---------- reads ---------- */
 const all = p => p.then(r => r.results || []);
 const soft = p => p.then(r => r.results || [], () => []);
@@ -197,8 +208,7 @@ export async function gateNumbers(env, act, to) {
   /* Google counts once the owner allowed the suffix (adtagsGoogleOk) AND the last nightly tag check saw it on the account
      (adtags:<brand> snapshot, google.state 'ok'): the permission alone is not proof it was applied. */
   const setting = async k => (await env.DB.prepare(`SELECT value FROM settings WHERE key = ?1`).bind(k).first().catch(() => null))?.value ?? null;
-  let snapState = null;
-  try { snapState = JSON.parse(await setting(`adtags:${act}`) || 'null')?.google?.state || null; } catch { snapState = null; }
+  const snapState = tagSnapGoogle(await setting(`adtags:${act}`));
   const googleOn = String(await setting(`adtagsGoogleOk:${act}`) || '') === '1' && snapState === 'ok';
   const pixelDays = cov.filter(r => r.events != null);
   return { act, from, to, lc_from: first?.d || null, pixel_from: px?.d || null,
@@ -210,8 +220,12 @@ export async function gateNumbers(env, act, to) {
 }
 
 /** The gate summary of one brand over the 14 days ending `to` (yesterday in the cron). Does not write. */
-export async function gateSummary(env, act, to, { now = Date.now(), first_run = null } = {}) {
-  return summarize({ ...(await gateNumbers(env, act, to)), first_run, at: new Date(now).toISOString() });
+export async function gateSummary(env, act, to, { now = Date.now(), first_run = null, start = false } = {}) {
+  const x = await gateNumbers(env, act, to);
+  /* start: the daily run starts the clock on this run, but only once the brand has Locus data (lc_from); a brand that
+     connects its store months later starts then, not on the first tick it was listed. */
+  const fr = first_run || (start && x.lc_from && x.lc_from <= to ? to : null);
+  return summarize({ ...x, first_run: fr, at: new Date(now).toISOString() });
 }
 
 const readGate = async (env, act) => {
@@ -232,7 +246,7 @@ async function tzOf(env, act) {
 /** The daily run (its own cron, COMPARE_CRON in worker.js): every brand in the brands table plus every brand with a stored
     gate (a brand with no store answers zero coverage). Coverage for 35 days through today, then the gates over the 14
     days ending yesterday into settings lcGate:<brand>. first_run is carried over from the stored gate (set on the first
-    write), so the 28 days count from when the comparison began. A brand that fails keeps its checks but loses its pass
+    run that finds Locus data, lc_from), so the 28 days count from when the comparison began. A brand that fails keeps its checks but loses its pass
     (pass: false, stale: true); the reader also refuses a gate older than 48 hours. One brand failing does not stop the
     others. */
 export async function compareTick(env, { now = Date.now() } = {}) {
@@ -248,7 +262,7 @@ export async function compareTick(env, { now = Date.now() } = {}) {
       const today = localDay(now, tz), to = addDays(today, -1);
       const rows = await coverageRows(env, act, addDays(today, -(COVER_DAYS - 1)), today);
       await writeCoverage(env, rows);
-      const g = await gateSummary(env, act, to, { now, first_run: prev?.first_run || to });
+      const g = await gateSummary(env, act, to, { now, first_run: prev?.first_run || null, start: true });
       await writeGate(env, act, g);
       out.push({ act, days: rows.length, pass: g.pass, days_run: g.days_run });
     } catch (e) {

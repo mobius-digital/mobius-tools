@@ -5,7 +5,7 @@
  * daily cron runs it last. */
 import assert from 'node:assert/strict';
 import { makeEnv } from './test-d1.mjs';
-import { coverageRows, coverageDay, gateSummary, summarize, compareTick, within, daysRun, gateKey, _resetCompare } from './src/compare.js';
+import { coverageRows, coverageDay, gateSummary, summarize, compareTick, within, daysRun, gateKey, tagSnapGoogle, _resetCompare } from './src/compare.js';
 import { runCron, DAILY_CRON, COMPARE_CRON } from './src/worker.js';
 import { readFileSync } from 'node:fs';
 import { gatePasses } from '../../profit/worker/src/attrsource.js';
@@ -227,6 +227,40 @@ await check('the side by side has its own cron line after the daily join; the da
   const toml = readFileSync(new URL('./wrangler.toml', import.meta.url), 'utf8');
   assert.match(toml, /crons = \["\*\/15 \* \* \* \*", "15 11 \* \* \*", "30 11 \* \* \*"\]/);
   assert.equal(COMPARE_CRON, '30 11 * * *');
+});
+
+await check('first_run starts only once the brand has Locus data, then stays', async () => {
+  const s = setup({ pixelSince: null });
+  const now = Date.parse('2026-11-21T18:00:00Z');
+  s.order(ACT, '2026-11-15', null);                                 // web orders, nothing joined yet
+  await compareTick(s.env, { now });
+  let g = JSON.parse(s.shared.prepare(`SELECT value FROM settings WHERE key = ?`).get(gateKey(ACT)).value);
+  assert.equal(g.first_run, null); assert.equal(g.days_run, 0);
+  s.order(ACT, '2026-11-18', 'shopify_journey');                     // the first joined order
+  await compareTick(s.env, { now });
+  g = JSON.parse(s.shared.prepare(`SELECT value FROM settings WHERE key = ?`).get(gateKey(ACT)).value);
+  assert.equal(g.first_run, '2026-11-20'); assert.equal(g.days_run, 1);
+  await compareTick(s.env, { now: now + 864e5 });
+  g = JSON.parse(s.shared.prepare(`SELECT value FROM settings WHERE key = ?`).get(gateKey(ACT)).value);
+  assert.equal(g.first_run, '2026-11-20', 'carried'); assert.equal(g.days_run, 2);
+});
+
+await check('the tag snapshot as account-health stores it (one level of JSON from tagSnapshot + putSetting) gives google.state', async () => {
+  /* the shape of adtags.js brandSummary, stored as tagSnapshot does: putSetting(env, key, JSON.stringify(s)), bound as is */
+  const summary = { at: '2026-11-20T09:00:00.000Z', meta: { live: 12, standard: 3, legacy: 7, partial: 1, untagged: 1 },
+    google: { state: 'ok', overrides: 0 }, tiktok: { connected: false, untagged: null } };
+  const stored = JSON.stringify(summary);
+  assert.equal(tagSnapGoogle(stored), 'ok');
+  assert.equal(tagSnapGoogle(JSON.stringify(stored)), 'ok', 'a double encoded value reads the same');
+  assert.equal(tagSnapGoogle(JSON.stringify({ ...summary, google: { state: 'not_connected', overrides: 0 } })), 'not_connected');
+  assert.equal(tagSnapGoogle(JSON.stringify({ error: 'boom' })), null); assert.equal(tagSnapGoogle(null), null); assert.equal(tagSnapGoogle('not json'), null);
+  const s = setup();
+  s.order(ACT, '2026-11-15', 'pixel');
+  s.shared.prepare(`INSERT INTO tw_ad_attr VALUES (?, 'g', '2026-11-15', 'lastPlatformClick', 'google', 100, 10)`).run(ACT);
+  s.shared.prepare(`INSERT INTO tw_ad_attr VALUES (?, 'g', '2026-11-15', 'lc:lastPlatformClick', 'google', 100, 10)`).run(ACT);
+  s.shared.prepare(`INSERT INTO settings VALUES (?, '1'), (?, ?)`).run(`adtagsGoogleOk:${ACT}`, `adtags:${ACT}`, stored);
+  const g = await gateSummary(s.env, ACT, '2026-11-20', { first_run: '2026-10-01' });
+  assert.equal(g.checks.google_within_20.state, 'pass');
 });
 
 console.log(`\n${n} of ${total} passed`);

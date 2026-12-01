@@ -1,7 +1,7 @@
 /* Where a number came from, and the attribution models. ids are the keys for the logos in icons.js (official
    brand marks, ICONS.md). */
 
-import { APP_NAME, APP_WORD } from './config.js';
+import { APP_NAME, OWN_ATTR_MODE } from './config.js';
 import { settingNow, saveSetting } from './data.js';
 import { session } from './session.js';
 
@@ -158,11 +158,11 @@ export const attributed = key => !!key && !/spend/.test(key) && /(^|_)(sales|rev
       mixed page, is disabled with "On its own page". Snapchat and YouTube have no read yet: "Not connected".
       Triple Attribution and + views have no backing model yet: "Not connected". */
 /** Our own (lc) rows show for a brand that has our own data (brand.lc_from). A client, or the team in "See as client", sees
-    them only once the brand's attribution switch is on our own tracking (brand.attrSource = APP_WORD): before the cutover gates pass,
+    them only once the brand's attribution switch is on our own tracking (brand.attrSource = OWN_ATTR_MODE): before the cutover gates pass,
     the client's numbers stay Triple Whale's. role: the viewer's role (default: the session's). */
 export function lcShown(brand, role = session().role) {
   if (!brand || !brand.lc_from) return false;
-  return role !== 'client' || brand.attrSource === APP_WORD;
+  return role !== 'client' || brand.attrSource === OWN_ATTR_MODE;
 }
 export function pickerModels(platform = null, brand = null) {
   const c = brand && Array.isArray(brand.connections) ? brand.connections : null;

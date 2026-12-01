@@ -1372,7 +1372,13 @@ async function ordersFor(env, a, w, model, url) {
   const byOrder = {};
   for (const r of results || []) { const o = byOrder[r.order_id] ||= { order_id: r.order_id, date: r.date, total: num(r.total), customer_id: r.customer_id, new: r.customer_id ? !r.prior : null, ads: [], click_date: r.click_date }; o.ads.push(r.ad_name || adKeyName(r.ad_id)); }
   const list = Object.values(byOrder);
-  return { model_used: m, note: m !== model ? `Orders are listed under ${MODEL_LABEL[m]}; ${MODEL_LABEL[model]} keeps no per-order list.` : null, orders: list,
+  const notes = [m !== model ? `Orders are listed under ${MODEL_LABEL[m]}; ${MODEL_LABEL[model]} keeps no per-order list.` : null];
+  if (isLocusModel(m)) {
+    /* p_shop_orders reaches back only to the order webhooks or the backfill start, so a buyer from before then reads new */
+    const first = await env.DB.prepare(`SELECT MIN(created_at) AS d FROM p_shop_orders WHERE act_id = ?1`).bind(a.act_id).first().catch(() => null);
+    notes.push(`New customer is judged only against store orders since ${first?.d ? String(first.d).slice(0, 10) : 'the store sync began'}; a repeat buyer from before then reads as new.`);
+  }
+  return { model_used: m, note: notes.filter(Boolean).join(' ') || null, orders: list,
     total: list.reduce((s, o) => s + o.total, 0), new_customers: list.filter(o => o.new).length };
 }
 /* Customer paths: one read of the touches (linearAll = every paid click on the journey) joined to the orders, the

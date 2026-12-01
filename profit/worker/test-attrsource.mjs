@@ -131,6 +131,8 @@ await ok('hub: a tw brand keeps lastPlatformClick and its label; a locus brand r
   assert.equal(lcBy.o2.new, false, 'c2 bought before, in the store rows');
   assert.equal(lcBy.o5.new, true, 'a $0 order and a test order before it do not count');
   assert.deepEqual(lcBy.o5.ads, ['Campaign 777, no ad id'], 'a cmp: key reads in words');
+  assert.match(lc.note, /New customer is judged only against store orders since 2026-11-01/, 'the drill says how far back new customer looks');
+  assert.equal(tw.note, null, 'a Triple Whale drill has no such note');
   const named = await hub(setup({ 'attrSource:brand_a': 'locus' }).env, 'model=fullFirstClick');
   assert.equal(named.model, 'fullFirstClick');
   const lin = await hub(setup().env, 'model=lc:linear@7');

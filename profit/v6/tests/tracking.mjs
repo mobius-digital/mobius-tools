@@ -13,7 +13,7 @@ import { sampleOverview, sampleBrand, sampleAnswer, samplePixel, sampleCoverage 
 import { send, loadOverview, loadBrand, loadPixel, loadCoverage, loadCompare, loadCompareAll } from '../pages/tracking/reads.js';
 import { cmpColumns, adColumns, adMark, gateRows, gateView, coverageStrip, compareBrands, pctText, AGE_NOTE, GATE_ORDER, MODEL_WORD } from '../pages/tracking/cmpmodel.js';
 import { sampleCompare, sampleCompareAll } from '../pages/tracking/sample.js';
-import { APP_NAME, APP_WORD } from '../config.js';
+import { APP_NAME, OWN_ATTR_MODE } from '../config.js';
 import { brandOf } from '../session.js';
 
 await ok('the menu line: team and owner, agency view, never a client; the page is built', async () => {
@@ -307,9 +307,11 @@ await ok('a client sees our model rows only once the brand is on our own trackin
   const b = { id: 'x', lc_from: '2026-11-20', attrSource: 'tw' };
   assert.equal(lcShown(b, 'team'), true); assert.equal(lcShown(b, 'owner'), true);
   assert.equal(lcShown(b, 'client'), false);
-  assert.equal(lcShown({ ...b, attrSource: APP_WORD }, 'client'), true);
-  assert.equal(lcShown({ id: 'x', lc_from: null, attrSource: APP_WORD }, 'team'), false);
-  assert.equal(brandOf({ id: 'x', name: 'X', attr_source: APP_WORD }).attrSource, APP_WORD);
+  assert.equal(lcShown({ ...b, attrSource: OWN_ATTR_MODE }, 'client'), true);
+  assert.equal(lcShown({ id: 'x', lc_from: null, attrSource: OWN_ATTR_MODE }, 'team'), false);
+  assert.equal(brandOf({ id: 'x', name: 'X', attr_source: OWN_ATTR_MODE }).attrSource, OWN_ATTR_MODE);
+  /* the mode is a data key (config OWN_ATTR_MODE), never the product word, so a rename cannot hide the rows */
+  for (const f of ['../session.js', '../sources.js']) assert.doesNotMatch(fs.readFileSync(new URL(f, import.meta.url), 'utf8'), /APP_WORD/, f);
   assert.equal(brandOf({ id: 'x', name: 'X' }).attrSource, 'tw');
 });
 
