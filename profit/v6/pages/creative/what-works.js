@@ -100,7 +100,7 @@ function draw(root, ctx, { data, goals, model, fresh, alive, refresh }) {
   const openAd = ad => {
     const siblings = ads.filter(a => a.adsetId && a.adsetId === ad.adsetId);
     const setSpend = ad.adset && ad.adset.spend != null ? ad.adset.spend : siblings.reduce((t, a) => t + (a.spend || 0), 0);
-    const adset = ad.adsetId ? { id: ad.adsetId, name: (ad.adset && ad.adset.name) || ad.adsetName || 'Ad set', spend: setSpend, roas: ad.adset ? ad.adset.roas : null } : null;
+    const adset = ad.adsetId ? { id: ad.adsetId, name: (ad.adset && ad.adset.name) || ad.adsetName || 'Ad set', spend: setSpend, roas: ad.adset ? ad.adset.roas : null, cpa: ad.adset ? ad.adset.cpa : null, purchases: ad.adset ? ad.adset.purchases : null } : null;
     openAdPanel({ ad, adset, campaign: ad.campaign ? { name: ad.campaign } : null, siblings, goal: goals.roas, goalCost: goals.cpa, brand, win, model, onOpen: openAd });
   };
 

@@ -92,14 +92,22 @@ test('on the account-health paths and the engine own paths the old side is asked
 });
 
 test('a kept answer never outlives the end of the session', async () => {
-  const exp = Date.now() + 40;
-  const env = makeEnv({ sql: SCHEMA, old: { 'GET /api/me': () => (Date.now() < exp
-    ? { email: 'team@agency.test', exp, master: false, role: 'team' }
-    : new Response(JSON.stringify({ error: 'unauthorized' }), { status: 401 })) } });
-  const token = 'tok_short_lived_session';
-  assert.equal((await identify(at('/pw/api/probe/one', token), env)).kind, 'team');
-  await new Promise(done => setTimeout(done, 60));
-  assert.equal((await identify(at('/pw/api/probe/one', token), env)).kind, 'nobody');
+  /* A fixed clock, moved by hand: a real 40 ms session raced the first check on a slow machine. */
+  const realNow = Date.now;
+  let now = realNow();
+  Date.now = () => now;
+  try {
+    const exp = now + 40;
+    const env = makeEnv({ sql: SCHEMA, old: { 'GET /api/me': () => (Date.now() < exp
+      ? { email: 'team@agency.test', exp, master: false, role: 'team' }
+      : new Response(JSON.stringify({ error: 'unauthorized' }), { status: 401 })) } });
+    const token = 'tok_short_lived_session';
+    assert.equal((await identify(at('/pw/api/probe/one', token), env)).kind, 'team');
+    now += 60;
+    assert.equal((await identify(at('/pw/api/probe/one', token), env)).kind, 'nobody');
+  } finally {
+    Date.now = realNow;
+  }
 });
 
 test('the admin key with no name is the owner, because the old side says so', async () => {

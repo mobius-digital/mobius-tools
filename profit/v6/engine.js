@@ -6,7 +6,9 @@
 import { workers, LS6, ENGINE_DEFAULT, SAMPLE } from './config.js';
 import { PORTED } from '../v5/engine-paths.js';
 
-const READ_MS = 12e3;
+/* How long a ported read waits on the engine before the old worker is asked (12 s until 2026-12-01: a slow or stuck
+   engine held every ported read that long before the fallback even started). */
+const READ_MS = 6e3;
 const get = k => { try { return localStorage.getItem(k); } catch { return null; } };
 
 /** 'new' or 'old' for this browser. Sample mode never asks an engine. */
@@ -29,7 +31,9 @@ export function ported(which, path) {
   return EXACT.has('GET ' + p) || SHAPES.some(re => re.test(p));
 }
 
-/* The engine is left alone for a minute after three misses in a row. */
+/* The engine is left alone for a minute after three misses in a row. A miss: no answer in time, a 5xx, or a refusal
+   (400, 401, 403) the old worker is then asked again for, so each one doubled the read. A 404 goes to the old worker
+   too but is not counted: the engine is up, it just has no such row. */
 let downs = 0, restUntil = 0;
 const health = up => { if (up) downs = 0; else if (++downs >= 3) { downs = 0; restUntil = Date.now() + 60e3; } };
 
@@ -48,7 +52,7 @@ export async function tryEngine(which, path, init) {
   if (engineMode() !== 'new' || Date.now() < restUntil || !ported(which, path)) return null;
   try {
     const res = await timed(workers().engine + prefix(which) + path, init, READ_MS);
-    health(res.status < 500);
+    health(res.ok || res.status === 404);
     const j = await res.json().catch(() => undefined);
     if (res.ok && j && typeof j === 'object') {
       if (j.meta && j.meta.engine && !Array.isArray(j)) delete j.meta;
