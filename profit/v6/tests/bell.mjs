@@ -37,6 +37,9 @@ function v5Bell(a, brands) {
   return { needs: [...alerts, ...rest, ...mine.needs, ...agency], watching: [...mine.watching, ...x.watching], done: [...mine.done, ...x.done] };
 }
 const words = rows => rows.map(r => [[].concat(r.text).map(p => (p && p.b) || p).join(''), r.brand, r.by, r.when].join(' | '));
+/* the ad suggestion row: the copy rule ("Suggestions") and the mode decide its words, so only its count, place and
+   brand are compared with v5; every other row is compared word for word */
+const shape = rows => rows.map(r => (r.kind === 'calls' ? ['SUGGESTIONS', r.n, r.brand, r.when].join(' | ') : words([r])[0]));
 
 resetSample();
 for (const p of PEOPLE) {
@@ -45,7 +48,8 @@ for (const p of PEOPLE) {
     const a = await answers(p.email);
     const v5 = v5Bell(a, BRANDS);
     const v6 = M.bellFrom({ mywork: a.mywork, notices: a.notices, waiting: M.waitingFrom(a.waiting, BRANDS, { built: BUILT }) }, { brands: BRANDS, built: BUILT });
-    for (const k of ['needs', 'watching', 'done']) assert.deepEqual(words(v6[k]), words(v5[k]), k);
+    for (const k of ['needs', 'watching', 'done']) assert.deepEqual(shape(v6[k]), shape(v5[k]), k);
+    assert.ok(v6.needs.some(r => r.kind === 'calls'), 'the sample has ad suggestion rows');
     const loaded = await loadBell(bellArgs());
     assert.equal(M.countOf(loaded), v5.needs.length);
     assert.ok(v5.needs.length > 0, 'the sample person has something waiting');
@@ -99,8 +103,8 @@ await ok('one failed source leaves the rest and names itself', async () => {
   assert.ok(/could not be read/.test(b.error));
   assert.ok(b.needs.some(r => r.agency), 'the agency rows stay');
   breakSample('mywork', false); forgetWaiting();
-  /* and v5 says the same on a missing answer */
-  assert.deepEqual(M.waitingFrom({}, BRANDS).failed, V5.waitingFrom({}, BRANDS).failed);
+  /* and v5 says the same on a missing answer (its "ad calls" reads "ad suggestions" here, the copy rule) */
+  assert.deepEqual(M.waitingFrom({}, BRANDS).failed, V5.waitingFrom({}, BRANDS).failed.map(x => (x === 'ad calls' ? 'ad suggestions' : x)));
 });
 await ok('every address is a v6 page or a ../v5/ page or an outside link', async () => {
   const hrefs = [];
@@ -110,6 +114,9 @@ await ok('every address is a v6 page or a ../v5/ page or an outside link', async
   }
   hrefs.push(M.hrefFor({ to: 'alert', page: 'a-status/index' }, BRANDS), M.hrefFor({ v5: '#/brand/northlake-golf/meta/live-now' }, BRANDS));
   assert.ok(hrefs.length > 20);
+  /* an ad row for a brand not in the session falls back to v5 until Approvals is built (plan 0.7) */
+  assert.equal(M.hrefFor({ to: 'calls', act_id: 'brand_unknown' }, BRANDS, new Set()), '../v5/#/agency/all/a-meta/suggestions');
+  assert.equal(M.hrefFor({ to: 'calls', act_id: 'brand_unknown' }, BRANDS, new Set(['approvals/index'])), '#/agency/all/approvals/index');
   for (const u of hrefs) {
     assert.ok(typeof u === 'string' && u, 'an address');
     if (/^https?:\/\//.test(u)) continue;
@@ -119,6 +126,7 @@ await ok('every address is a v6 page or a ../v5/ page or an outside link', async
     const line = lineOf(m[3]);
     assert.ok(line, 'a v6 line: ' + u);
     assert.ok(line.id === 'ads' || line.tabs.some(t => t.id === m[4]), 'a v6 tab: ' + u);
+    assert.ok(BUILT.has(m[3] + '/' + m[4]), 'a built v6 page, never the placeholder: ' + u);
   }
 });
 await ok('ticking a task drops the count by one, or leaves it while the grouped row holds the rest', async () => {
@@ -161,6 +169,25 @@ await ok('answering a notice moves it to Done today and the count drops', async 
   assert.deepEqual(M.noticeAnswers({ id: 'x', kind: 'alert', state: 'open' })[1].body, { id: 'x', done: true });
   assert.deepEqual(M.noticeAnswers({ id: 'x', kind: 'tell', state: 'done' }), []);
   setWriter(null);
+});
+
+await ok('ad suggestion rows: v5 count and grouping, "Suggestions" words by mode, never "calls"', async () => {
+  const a = await R.waitingAnswers();
+  const v5 = V5.waitingFrom(a, BRANDS).items.filter(i => i.kind === 'calls');
+  for (const mode of ['data', 'rules', 'ai']) {
+    const v6 = M.waitingFrom(a, BRANDS, { built: BUILT, modeOf: () => mode }).items.filter(i => i.kind === 'calls');
+    assert.deepEqual(v6.map(i => [i.act_id, i.n, i.min]), v5.map(i => [i.act_id, i.n, i.min]), mode);
+    for (const i of v6) {
+      assert.ok(!/\bcalls?\b/i.test([i.text, i.by, i.btn.label].join(' ')), mode + ': ' + i.text + ' / ' + i.btn.label);
+      assert.ok(/suggestion/.test(i.text) && /^Suggestions/.test(i.by));
+      if (mode === 'data') { assert.equal(i.btn.label, 'See the numbers'); assert.ok(!/sg=/.test(i.btn.href), 'Data only opens no Suggestions panel'); }
+      else { assert.equal(i.btn.label, 'Decide ' + i.n + (i.n === 1 ? ' suggestion' : ' suggestions')); assert.ok(i.btn.href.endsWith('?sg=side&sgmode=' + mode)); }
+    }
+  }
+  /* per brand: the brand's own mode wins */
+  const mixed = M.waitingFrom(a, BRANDS, { modeOf: id => (id === 'brand_summit_sticks' ? 'rules' : 'data') }).items.filter(i => i.kind === 'calls');
+  assert.deepEqual(mixed.map(i => i.btn.label), ['See the numbers', 'Decide 1 suggestion']);
+  assert.deepEqual(M.suggestionWords(3, 1, 'rules'), { text: '3 ad suggestions waiting on Yes or No', by: 'Suggestions, 1 test minimum due off', label: 'Decide 3 suggestions' });
 });
 
 done('bell');

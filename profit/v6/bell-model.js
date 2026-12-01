@@ -6,7 +6,7 @@
      fromRequests(rq, b)     a client login: GET /api/requests?act=<brand>
      noticeRows(n, o)        GET /api/notices: open alerts first and urgent; proposal and release wait for an answer;
                              held rows go to Watching; a client never sees an alert
-     waitingFrom(answers)    what waits on the team across every brand (ad calls, client updates, War Room, creative,
+     waitingFrom(answers)    what waits on the team across every brand (ad suggestions, client updates, War Room, creative,
                              client requests); a failed source is left out and named in `failed`
      waitingRows(w)          the waiting list as Needs you rows (agency: true)
      mergeBell(base, x)      v5 withNotices order: alerts, other notices, my own list, agency waiting
@@ -45,7 +45,8 @@ export function hrefFor(t, brands = [], built = new Set()) {
   switch (t.to) {
     case 'my-day': return agency('my-day');
     case 'notifications': return agency('notifications', t.row ? 'row=' + enc(t.row) : '');
-    case 'calls': return slug ? '#/brand/' + enc(slug) + '/ads/meta?sg=side&sgmode=rules' : agency('approvals');
+    case 'calls': return slug ? '#/brand/' + enc(slug) + '/ads/meta' + (t.mode === 'data' ? '' : '?sg=side&sgmode=' + (t.mode === 'ai' ? 'ai' : 'rules'))
+      : linkFor('approvals/index', built, agency('approvals'), '#/agency/all/a-meta/suggestions');
     case 'send': return linkFor('approvals/index', built, agency('approvals', 'kind=messages'), '#/agency/all/a-to-send/index');
     case 'war': return V5 + '#/agency/all/a-black-friday/war-room';
     case 'review': return V5 + (slug ? '#/brand/' + enc(slug) + '/production/board' : '#/agency/all/a-production/pipeline');
@@ -162,8 +163,19 @@ export function mergeBell(base, x) {
 
 /* ---------- what waits on the team across every brand ---------- */
 const nameOf = (brands, id, fallback) => { const b = brandById(brands, id); return (b && b.name) || fallback || ''; };
-/** The answers folded into items. (v5 bell.js:237-302) */
-export function waitingFrom({ calls, standing, briefs, reports, board, requests } = {}, brands = [], { built, now = Date.now() } = {}) {
+/* The ad suggestion row: the count and grouping are v5's (one row per brand, rows not decided, not launch, not Google or
+   TikTok); the words follow the copy rule ("Suggestions", never the engine's word) and the person's Suggestions mode
+   for that brand (modes.js): Data only reads "See the numbers", My rules and Rules + AI read "Decide N suggestions". */
+export function suggestionWords(n, min, mode) {
+  const data = mode !== 'rules' && mode !== 'ai';
+  return {
+    text: many(n, 'ad suggestion') + (data ? ' waiting on the team' : ' waiting on Yes or No'),
+    by: min ? 'Suggestions, ' + many(min, 'test minimum') + ' due off' : 'Suggestions',
+    label: data ? 'See the numbers' : 'Decide ' + many(n, 'suggestion'),
+  };
+}
+/** The answers folded into items. (v5 bell.js:237-302) modeOf(brandId) -> 'data' | 'rules' | 'ai' (default Data only). */
+export function waitingFrom({ calls, standing, briefs, reports, board, requests } = {}, brands = [], { built, now = Date.now(), modeOf = () => 'data' } = {}) {
   const items = [], failed = [];
   const link = t => hrefFor(t, brands, built);
   if (calls && Array.isArray(calls.rows)) {
@@ -173,10 +185,11 @@ export function waitingFrom({ calls, standing, briefs, reports, board, requests 
       const o = by.get(r.act_id) || { n: 0, min: 0, brand: r.brand || '' }; o.n++; if (r.kind === 'minoff') o.min++; by.set(r.act_id, o);
     }
     for (const [id, o] of [...by.entries()].sort((a, b) => b[1].n - a[1].n)) {
-      items.push({ id: 'calls|' + id, kind: 'calls', n: o.n, min: o.min, act_id: id, brand: nameOf(brands, id, o.brand), text: many(o.n, 'ad call') + ' waiting on Yes or No',
-        by: o.min ? 'Ad calls, ' + many(o.min, 'test minimum') + ' due off' : 'Ad calls', btn: { label: 'Make the calls', href: link({ to: 'calls', act_id: id }), primary: true } });
+      const mode = modeOf(id), w = suggestionWords(o.n, o.min, mode);
+      items.push({ id: 'calls|' + id, kind: 'calls', n: o.n, min: o.min, act_id: id, mode, brand: nameOf(brands, id, o.brand), text: w.text,
+        by: w.by, btn: { label: w.label, href: link({ to: 'calls', act_id: id, mode }), primary: mode !== 'data' } });
     }
-  } else failed.push('ad calls');
+  } else failed.push('ad suggestions');
   const bOk = briefs && Array.isArray(briefs.rows), rOk = reports && Array.isArray(reports.rows);
   if (bOk || rOk) {
     const wait = r => r && (r.status === 'draft' || r.status === 'error');
@@ -247,7 +260,9 @@ export function bellFrom(a = {}, { role = 'team', asClient = false, brand = null
   const mine = a.mywork ? fromMyWork(a.mywork, { brands, built }) : { needs: [], watching: [], done: [] };
   const out = mergeBell({ ...mine, needs: [...mine.needs, ...waitingRows(a.waiting)] }, x);
   const failed = (a.waiting && a.waiting.failed) || [];
-  return { ...out, failed, ...(a.myworkError ? { error: 'Your own list could not be read just now: ' + a.myworkError } : {}) };
+  /* who and which day the worker says it is (the roster name and its own date), for My day's "+ Task" (v5 :263) */
+  const mw = a.mywork || {};
+  return { ...out, failed, person: mw.person || null, today: mw.today || null, ...(a.myworkError ? { error: 'Your own list could not be read just now: ' + a.myworkError } : {}) };
 }
 
 /** The ONE count: rows in Needs you, not items. */

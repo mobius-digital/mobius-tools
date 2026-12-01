@@ -12,7 +12,7 @@ import { APP_NAME } from '../config.js';
 import * as N from '../pages/profile/notify.js';
 import * as V5 from '../../v5/pages/profile/_notify.js';
 import { resetProfileSample, sampleDelivery } from '../pages/profile/sample.js';
-import { saveOff, saveAccount } from '../pages/profile/index.js';
+import page, { saveOff, saveChannel, saveMorning, MORNING_KEY } from '../pages/profile/index.js';
 import { savedColumns, deleteColumns, tableName } from '../pages/profile/reads.js';
 import { saveView } from '../kit/layout.js';
 import { saveSetting, settingNow } from '../data.js';
@@ -158,9 +158,12 @@ await ok('Off is selected exactly when every outside channel is off', () => {
 });
 await ok('picking Off sends the channels body, then morning_dm off (the morning line DM reads only that)', async () => {
   resetProfileSample();
+  saveSetting(MORNING_KEY, null);
   const sent = [];
   setWriter(async (name, body) => { sent.push({ name, body }); return { ok: true }; });
-  await saveOff(sampleDelivery().catalog);
+  const r = await saveOff(sampleDelivery().catalog, { morning: true });
+  assert.equal(r.morning_dm, false);
+  assert.equal(r.partial, undefined);
   assert.deepEqual(sent, [
     { name: 'me.delivery', body: { notify: { channels: { slack_dm: false, email: false, push: false } } } },
     { name: 'me.prefs', body: { morning_dm: false } },
@@ -180,15 +183,69 @@ await ok('with a real off preset in the catalog, Off sends { notify: { preset: "
   setWriter(null);
   resetProfileSample();
 });
-await ok('a preset, a channel and a cell save the v5 bodies', async () => {
+await ok('leaving Off brings the morning DM back; it stays off when it was off before', async () => {
   resetProfileSample();
+  const types = sampleDelivery().catalog.types;
   const sent = [];
   setWriter(async (name, body) => { sent.push({ name, body }); return { ok: true }; });
-  await saveAccount('me.delivery', { notify: { preset: 'everything' } });
-  await saveAccount('me.delivery', { notify: { channels: { slack_dm: false, email: true, push: false } } });
-  await saveAccount('me.delivery', { notify: { preset: 'custom', types: { outage: { slack_dm: false, email: false, push: false } } } });
-  assert.deepEqual(sent.map(s => s.name), ['me.delivery', 'me.delivery', 'me.delivery']);
-  assert.equal(sampleDelivery().notify.preset, 'custom');
+  /* on before Off */
+  const before = normalNotify(sampleDelivery().notify, types);
+  await saveOff(sampleDelivery().catalog, { morning: true });
+  const off = normalNotify(sampleDelivery().notify, types);
+  assert.equal(N.isOff(off), true);
+  assert.equal((await import('../pages/profile/sample.js')).samplePrefs().prefs.morning_dm, false);
+  sent.length = 0;
+  const r = await saveChannel(off, types, 'slack_dm', true);
+  assert.deepEqual(sent, [
+    { name: 'me.delivery', body: { notify: { channels: { slack_dm: true, email: false, push: false } } } },
+    { name: 'me.prefs', body: { morning_dm: true } },
+  ]);
+  assert.equal(r.morning_dm, true);
+  assert.equal((await import('../pages/profile/sample.js')).samplePrefs().prefs.morning_dm, true, 'restored');
+  assert.equal(settingNow(MORNING_KEY, null), null, 'remembered once, then forgotten');
+  /* a channel change that does not leave Off, or Off when the DM was already off, sends no prefs write */
+  sent.length = 0;
+  await saveChannel(applyChannels(off, types, { slack_dm: true }), types, 'email', true);
+  await saveOff(sampleDelivery().catalog, { morning: false });
+  await saveChannel(normalNotify(sampleDelivery().notify, types), types, 'slack_dm', true);
+  assert.deepEqual(sent.map(s => s.name), ['me.delivery', 'me.delivery', 'me.prefs', 'me.delivery']);
+  assert.deepEqual(sent[2].body, { morning_dm: false });
+  /* the switch on the card */
+  sent.length = 0;
+  await saveMorning(true);
+  assert.deepEqual(sent, [{ name: 'me.prefs', body: { morning_dm: true } }]);
+  assert.ok(before);
+  setWriter(null);
+});
+await ok('Off half saved: channels off, the morning DM write failed: the true state, not a revert', async () => {
+  resetProfileSample();
+  setWriter(async name => { if (name === 'me.prefs') throw new Error('prefs are down'); return { ok: true }; });
+  const r = await saveOff(sampleDelivery().catalog, { morning: true });
+  assert.equal(N.isOff(normalNotify(r.notify, sampleDelivery().catalog.types)), true, 'the answer says Off');
+  assert.ok(/could not be switched off \(prefs are down\)/.test(r.partial), r.partial);
+  /* a failed first write throws: nothing changed, the page reverts */
+  setWriter(async () => { throw new Error('delivery is down'); });
+  await assert.rejects(saveOff(sampleDelivery().catalog), /delivery is down/);
+  setWriter(null);
+});
+await ok('Profile load reads the morning DM setting', async () => {
+  resetProfileSample();
+  const d = await page.load({ brand: null });
+  assert.equal(d.morning, true);
+  assert.ok(d.delivery && d.delivery.catalog);
+});
+await ok('a preset, a channel and a cell: the bodies the page builds are v5\'s', async () => {
+  resetProfileSample();
+  const types = sampleDelivery().catalog.types;
+  const st = normalNotify(sampleDelivery().notify, types);
+  assert.deepEqual(N.presetBody('everything'), { notify: { preset: 'everything' } });
+  assert.deepEqual(N.channelBody(st, 'email', true), { notify: { channels: { slack_dm: true, email: true, push: false } } });
+  const next = applyCell(st, types, 'outage', 'slack_dm', false);
+  assert.deepEqual(N.cellBody(next, 'outage'), { notify: { preset: 'custom', types: { outage: { slack_dm: false, email: false, push: false } } } });
+  const sent = [];
+  setWriter(async (name, body) => { sent.push({ name, body }); return { ok: true }; });
+  await saveChannel(st, types, 'email', true);
+  assert.deepEqual(sent, [{ name: 'me.delivery', body: { notify: { channels: { slack_dm: true, email: true, push: false } } } }]);
   setWriter(null);
 });
 

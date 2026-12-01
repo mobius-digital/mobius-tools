@@ -8,11 +8,10 @@
      mywork.plan  { text } or { out: true }                                         the check-in plan, "I'm out today" */
 
 import { h, ic, button, card, count, field, sheet, toast, statusDot } from '../../kit.js';
-import { isSample } from '../../data.js';
 import { loadBell, bellArgs, setCount, bellWrite, rowNode } from '../../bell.js';
 import { split, weekRows, tickOf, addTaskBody, planBody, planLines, OUT, mine, countOf, countWords } from './model.js';
 import { plans } from './reads.js';
-import { samplePerson } from './sample.js';
+import { localDate, DEFAULT_TZ } from '../../window.js';
 import { css } from './style.js';
 
 const TICKED = [];           // rows ticked in this tab: a ticked task leaves the worker's list, so Done today keeps it here
@@ -28,9 +27,15 @@ async function loadData() {
   const email = (args.me || {}).email;
   const [bell, pl] = await Promise.all([loadBell(args), team ? plans(email) : null]);
   setCount(bell);
-  const person = isSample() ? samplePerson(email) : { name: (args.me || {}).name || '', email };
-  return { bell, board: pl && pl.data, team, person, today: new Date().toISOString().slice(0, 10) };
+  /* who and which day come from the /api/mywork answer (the roster name and the worker's own date), as v5 does
+     (my-day/index.js:69, :263): the real /api/me carries no name, and the browser's UTC date is tomorrow after 6pm Central */
+  const p = bell.person || {};
+  const person = { name: p.name || (args.me || {}).name || '', role: p.role || '', email };
+  return { bell, board: pl && pl.data, team, person, today: bell.today || localDate(DEFAULT_TZ) };
 }
+/** The "+ Task" body this page sends for this day and person (v5 my-day/index.js:263). */
+export const taskBody = (d, text, brand) => addTaskBody({ text, owner: d.person.name, today: d.today, brand });
+export { loadData };
 
 /* a write, with the button busy while it runs and the failure said in words */
 async function act(btn, name, body, said) {
@@ -90,12 +95,14 @@ function askOut() {
     h('div', { class: 'md-acts' }, yes, button('Cancel', { kind: 'ghost', onClick: () => s.close() }))) });
 }
 function addTask(d, brand) {
+  /* a task with no owner lands on nobody's list: without the roster name, say so instead of saving it */
+  if (!d.person.name) return toast('Your own list could not be read just now, so a task cannot be added. Try again in a minute.', { tone: 'bad' });
   const f = field({ label: 'What needs doing?', placeholder: 'Send the recut brief', maxlength: 200 });
   const input = f.querySelector('input');
   const add = button('Add to today', { kind: 'primary', onClick: async () => {
     const text = input.value.trim();
     if (!text) return input.focus();
-    if (await act(add, 'actions.add', addTaskBody({ text, owner: d.person.name, today: d.today, brand }), 'Added to today.')) s.close();
+    if (await act(add, 'actions.add', taskBody(d, text, brand), 'Added to today.')) s.close();
   } });
   input.addEventListener('keydown', e => { if (e.key === 'Enter') add.click(); });
   const s = sheet({ title: 'Add a task', body: h('div', { class: 'md-form' }, f, add) });

@@ -127,6 +127,12 @@ const presetList = catalog => (catalog && Array.isArray(catalog.presets) ? catal
 export const hasOffPreset = catalog => presetList(catalog).some(p => p && p.id === 'off');
 /** The state after Off: every outside channel off (the cells read off; a custom list keeps its cells). */
 export const applyOff = (notify, catalog) => applyChannels(notify, (catalog && catalog.types) || catalog, OFF_CHANNELS);
+/* The bodies each tap on the page sends (v5 delivery.js:230, :249, :268), so tests check what the page builds. */
+export const presetBody = id => ({ notify: { preset: id } });
+export const channelBody = (notify, id, on) => ({ notify: { channels: { ...Object.fromEntries(CHANNELS.map(c => [c, !!(notify && notify.channels && notify.channels[c])])), [id]: !!on } } });
+export const cellBody = (next, typeId) => ({ notify: { preset: 'custom', types: { [typeId]: next.types[typeId] } } });
+/** Turning an outside channel on while every channel is off leaves Off. */
+export const leavesOff = (before, after) => isOff(before) && !isOff(after);
 /** The writes Off sends, in order: [{ name, body }]. */
 export function offWrites(catalog) {
   const delivery = hasOffPreset(catalog) ? { notify: { preset: 'off' } } : { notify: { channels: { ...OFF_CHANNELS } } };

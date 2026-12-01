@@ -21,6 +21,7 @@ import { BUILT } from './router.js';
 import { bellFrom, countOf, waitingFrom } from './bell-model.js';
 import * as R from './pages/my-day/reads.js';
 import { sampleApply } from './pages/my-day/sample.js';
+import { modeFor } from './modes.js';
 import { h, avatar, ic, button, drawer, tabs, empty, skeleton } from './kit.js';
 import { css } from './pages/my-day/style.js';
 
@@ -38,7 +39,7 @@ export async function loadWaiting({ brands = [], role = 'team', asClient = false
   const none = { at: Date.now(), items: [], failed: [] };
   if (role === 'client' || asClient) return none;
   if (WAIT && Date.now() - WAIT.at < WAIT_TTL) return WAIT.p;
-  const p = R.waitingAnswers().then(a => waitingFrom(a, brands, { built: BUILT })).catch(() => none);
+  const p = R.waitingAnswers().then(a => waitingFrom(a, brands, { built: BUILT, modeOf: id => modeFor({ id }) })).catch(() => none);
   WAIT = { at: Date.now(), p };
   return p;
 }
@@ -98,8 +99,12 @@ export async function bellWrite(name, body = {}) {
   return j;
 }
 
-/* the first import in a browser reads the count once (the shell's first bell draw imports this file) */
-if (typeof document !== 'undefined') setTimeout(() => { refreshCount().catch(() => {}); }, 0);
+/* the first import in a browser reads the count once (the shell's first bell draw imports this file); a Suggestions
+   mode change rewords the ad suggestion rows (the count stays) */
+if (typeof document !== 'undefined') {
+  setTimeout(() => { refreshCount().catch(() => {}); }, 0);
+  window.addEventListener('lx:mode', () => { forgetWaiting(); refreshCount().catch(() => {}); });
+}
 
 /* ---------- drawing (browser only) ---------- */
 export const EMPTY = {

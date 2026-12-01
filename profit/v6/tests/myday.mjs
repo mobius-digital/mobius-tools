@@ -10,7 +10,7 @@ import { loadBell, bellArgs, bellWrite, forgetWaiting } from '../bell.js';
 import { countOf } from '../bell-model.js';
 import { split, weekRows, tickOf, addTaskBody, planBody, planLines, OUT, mine } from '../pages/my-day/model.js';
 import { resetSample, PEOPLE, samplePlans } from '../pages/my-day/sample.js';
-import page from '../pages/my-day/index.js';
+import page, { taskBody } from '../pages/my-day/index.js';
 import { session, setSession } from '../session.js';
 import { setWriter, WRITES } from '../write.js';
 
@@ -44,19 +44,37 @@ await ok('tick: a task is actions.done { id, done }; a setup line mywork.done { 
   assert.equal(tickOf({ source: 'slack', id: 'slack:C:1' }), null);
   assert.equal(tickOf({ source: 'card', id: 'card:c:1' }), null);
 });
-await ok('the write bodies match plan 2.4 and go through write.js names', async () => {
+await ok('"+ Task" takes owner and date from /api/mywork, not the session (a real /api/me has no name)', async () => {
+  resetSample();
+  forgetWaiting();
+  /* the real /api/me answers { email, exp, master, role }: no name */
+  setSession({ me: { email: 'avery@example.com', role: 'team' }, asClient: false });
+  const d = await page.load({});
+  const today = (await import('../pages/my-day/reads.js').then(R => R.myWork('avery@example.com'))).data.today;
+  assert.equal(d.person.name, 'Avery Chen', 'the roster name from the mywork answer');
+  assert.equal(d.today, today, 'the worker\'s date, not the browser\'s UTC date');
+  const nl = session().brands.find(b => b.id === 'brand_northlake_golf');
+  assert.deepEqual(taskBody(d, ' Send the recut brief ', nl),
+    { text: 'Send the recut brief', owner: 'Avery Chen', due: today, act: 'brand_northlake_golf', kind: 'team', source: 'manual' });
+  assert.deepEqual(taskBody(d, 'x', null).act, '');
+});
+await ok('the write bodies the page builds match plan 2.4 and go through write.js names', async () => {
   resetSample();
   as('sam@example.com');
   const sent = [];
   setWriter(async (name, body) => { sent.push({ name, body: JSON.parse(JSON.stringify(body)) }); return { ok: true }; });
   const nl = session().brands.find(b => b.id === 'brand_northlake_golf');
-  await bellWrite('actions.add', addTaskBody({ text: ' Send the recut brief ', owner: 'Sam Rivera', today: '2026-12-01', brand: nl }));
+  const d = await page.load({});
+  /* every body below is made by the page's own code from the page's own data */
+  const grouped = d.bell.needs.find(r => r.items);
+  const late = grouped.items.find(i => i.ref === 'tk_s1');
+  await bellWrite('actions.add', taskBody(d, ' Send the recut brief ', nl));
   await bellWrite('mywork.plan', planBody('- Northlake Golf: brief batch 16\n\n* Harbor & Pine: recut'));
   await bellWrite('mywork.plan', { ...OUT });
   await bellWrite('mywork.done', tickOf({ source: 'onboard', id: 'onb:brand_x:goal' }).body);
-  await bellWrite('actions.done', tickOf({ source: 'task', ref: 'tk_s1', link: '' }).body);
+  await bellWrite('actions.done', tickOf(late).body);
   assert.deepEqual(sent, [
-    { name: 'actions.add', body: { text: 'Send the recut brief', owner: 'Sam Rivera', due: '2026-12-01', act: 'brand_northlake_golf', kind: 'team', source: 'manual' } },
+    { name: 'actions.add', body: { text: 'Send the recut brief', owner: 'Sam Rivera', due: d.today, act: 'brand_northlake_golf', kind: 'team', source: 'manual' } },
     { name: 'mywork.plan', body: { text: 'Northlake Golf: brief batch 16\nHarbor & Pine: recut' } },
     { name: 'mywork.plan', body: { out: true } },
     { name: 'mywork.done', body: { key: 'onb:brand_x:goal', done: true } },
@@ -73,7 +91,7 @@ await ok('in the sample world a write moves the page: an added task joins the ta
   as('avery@example.com');
   setWriter(async () => ({ ok: true }));
   const before = countOf((await page.load({})).bell);
-  await bellWrite('actions.add', addTaskBody({ text: 'Check the new hooks', owner: 'Avery Chen', today: '2026-12-01', brand: null }));
+  await bellWrite('actions.add', taskBody(await page.load({}), 'Check the new hooks', null));
   const d = await page.load({});
   assert.equal(countOf(d.bell), before, 'one task row and the new task fold into one row');
   assert.equal(d.bell.needs.find(r => r.items).text, '2 tasks due today');
