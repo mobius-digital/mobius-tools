@@ -51,7 +51,7 @@ export default {
     if (!brand) { root.append(empty({ title: 'Pick a brand', text: 'Brand settings are kept per brand.', icon: 'gear' })); return; }
     let stopped = false;
     STOP = () => { stopped = true; };
-    const P = perms(session());
+    const P = perms(session(), brand);
     const page = h('div', { class: 'st6' });
     const body = h('div', { class: 'st6-body' });
     /* a client and See as client get Goals and Costs only: Connections, Store source and Hands off are the agency's */
@@ -59,7 +59,7 @@ export default {
     let cur = sectionFor(query().get('s'), session());
     const bar = tabs(list.map(s => ({ id: s.id, label: s.label })), cur, id => { cur = id; setParam('s', id); draw(); }, { label: 'Settings sections', controls: 'st6-panel' });
     body.id = 'st6-panel';
-    page.append(...[bar, P.save ? null : h('p', { class: 'st6-ro' }, ic('lock'), 'Read only. The team changes these settings.'), body].filter(Boolean));
+    page.append(bar, body);
     root.append(page);
     const ctxS = { brand, P, redraw: () => draw(), alive: () => !stopped };
     async function draw() {
@@ -205,13 +205,13 @@ async function costsSection(S) {
     if (!(await confirm({ title: 'Remove ' + x.name + '?', text: 'Removing a line takes it out of every month, past months too, so past profit changes. To stop counting it from now on, edit it and give it an end date instead.', yes: 'Remove', tone: 'bad' }))) return;
     run(list => { if (!list.some(y => String(y.id) === String(x.id))) throw goneError('Already removed.'); return list.filter(y => String(y.id) !== String(x.id)); }, 'Removed.');
   };
-  const add = h('div', { class: 'st6-acts' }, P.save ? button('Add a cost', { kind: 'secondary', icon: 'plus', onClick: () => costSheet(null, run), disabled: items.length >= MAX_LINES, title: items.length >= MAX_LINES ? 'Up to ' + MAX_LINES + ' lines. Remove an old one first.' : null }) : null);
+  const add = h('div', { class: 'st6-acts' }, P.team ? button('Add a cost', { kind: 'secondary', icon: 'plus', onClick: () => costSheet(null, run), disabled: items.length >= MAX_LINES, title: items.length >= MAX_LINES ? 'Up to ' + MAX_LINES + ' lines. Remove an old one first.' : null }) : null);
   return h('div', { class: 'st6-stack' },
     block({ title: 'Where each cost comes from', range: 'Last 30 whole days', share: false },
       src.length ? h('div', { class: 'st6-rows' }, src.map(s => row(s.name, s.value, statusDot(s.tone, s.from)))) : h('p', { class: 'muted' }, 'Not read yet.')),
     block({ title: 'Fixed costs', range: items.length + (items.length === 1 ? ' line' : ' lines') + ', up to ' + MAX_LINES, share: false },
       items.length ? h('div', { class: 'st6-rows' }, items.map(x => row(x.name, [x.category_label || x.category || 'Other', ' · ', 'from ', x.start_date, x.end_date ? ' to ' + x.end_date : '', x.is_ad_spend ? ' · counts as ad spend' : ''].join(''),
-        h('span', { class: 'st6-line' }, h('b', null, lineText(x)), P.save ? button('Edit', { kind: 'ghost', size: 'sm', onClick: () => costSheet(x, run) }) : null, P.save ? button('Remove', { kind: 'ghost', size: 'sm', onClick: () => remove(x) }) : null))))
+        h('span', { class: 'st6-line' }, h('b', null, lineText(x)), P.team ? button('Edit', { kind: 'ghost', size: 'sm', onClick: () => costSheet(x, run) }) : null, P.team ? button('Remove', { kind: 'ghost', size: 'sm', onClick: () => remove(x) }) : null))))
         : h('p', { class: 'muted' }, 'No fixed costs yet.'),
       add, fail));
 }

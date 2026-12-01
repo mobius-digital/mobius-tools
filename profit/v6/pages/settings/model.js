@@ -9,11 +9,11 @@
      itemBody / nextExpenses        a fixed cost line as PUT /api/expenses takes it; the whole list with one change,
                                     refused over 60 lines
      connectionRows(brand, shop)    one row per source: /api/brands connections, Shopify from /api/connections
-     perms(session)                 who may save what: the owner all, the team goals and costs, a client nothing
+     perms(session, brand)          who may save what: the owner all, the team goals and costs, a client its own goals
      costSources(sources)           "Where each cost comes from", from GET /api/expenses sources */
 
 import { numText } from '../../kit/number.js';
-import { HANDS_OFF_DEFAULT, can } from '../../session.js';
+import { HANDS_OFF_DEFAULT, can, viewOnly } from '../../session.js';
 import { APP_NAME, OWN_ATTR_MODE } from '../../config.js';
 
 export const SECTIONS = Object.freeze([
@@ -139,7 +139,9 @@ export function goalWrites(id, before, after) {
   const bad = badChanges(list);
   if (bad.length) throw new Error(bad.join(' '));
   const out = [];
-  for (const c of list.filter(x => x.where === 'brand')) out.push(['brand.save', { id, [c.key]: isSet(c.to) ? +c.to : '' }]);
+  /* act, not id: write.js puts it in the path all the same, and a client login may send only the brand fields plus
+     act (brandguard BRAND_FIELDS); an id key would be refused for a client */
+  for (const c of list.filter(x => x.where === 'brand')) out.push(['brand.save', { act: id, [c.key]: isSet(c.to) ? +c.to : '' }]);
   const rules = {};
   for (const c of list.filter(x => x.where === 'rules')) rules[c.key] = c.key === 'goal_metric' ? c.to : isSet(c.to) ? +c.to : 0;
   if (Object.keys(rules).length) out.push(['rules.save', { act: id, rules }]);
@@ -276,13 +278,24 @@ export function attrView(a) {
 
 /** The team only (review 8): a client and See as client never get the block. Its read is team only, and it names
     Triple Whale, which stays off client screens. */
-export const attrVisible = P => !!(P && P.save);
+export const attrVisible = P => !!(P && P.team);
 
 /* ---------- who may save what ---------- */
-/** session -> { save, owner }. A client, See as client and a view only teammate save nothing (session.js can); only
-    the owner gets the store source and hands off. */
-export function perms(s) {
-  return { save: can(s), owner: can(s, 'owner') };
+/** (session, brand) -> { save, team, owner }.
+    save: Goals and ad rules. The team (session.js can), and a real client login on its own brand (Cole, 2026-11-26:
+    clients change their own goals and ad rules; the server already lets them and logs it in the Change Log as the
+    client). Never See as client (the flag or a preview), a view only or look and approve login, or a hands off brand.
+    team: Costs and the attribution block, the team only. owner: the store source and hands off. */
+export function perms(s, brand = null) {
+  return { save: can(s) || clientMayEditGoals(s, brand), team: can(s), owner: can(s, 'owner') };
+}
+/** A real client login changing its own brand's goals and ad rules (see perms). */
+export function clientMayEditGoals(s, brand) {
+  if (!s || s.role !== 'client' || s.realRole !== 'client' || s.asClient || s.preview) return false;
+  const me = s.me || {};
+  if (viewOnly(s) || (me.client && (me.client.readOnly === true || me.client.hq === true))) return false;
+  if (!brand || !brand.id || brand.handsOff) return false;
+  return (s.brands || []).some(b => b && b.id === brand.id);
 }
 /* The sections a client and See as client get (2026-12-01 audit, ISO-4): Connections, Store source and Hands off are
    the agency's (their reads are team only, so they would only fail). */

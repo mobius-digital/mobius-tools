@@ -93,7 +93,7 @@ const bad = (msg, status = 400) => new ApiError(msg, status, { error: msg });
 export async function sampleWrite(name, body = {}) {
   const w = await world();
   if (name === 'brand.save') {
-    const b = w.brands.find(x => x.id === body.id);
+    const b = w.brands.find(x => x.id === (body.id || body.act));   // the path brand: write.js takes id, else act
     if (!b) throw bad('unknown account', 404);
     for (const k of ['target_roas', 'target_cpa']) if (k in body) b[k] = body[k] === '' ? null : +body[k];
     if (body.goals && typeof body.goals === 'object') b.goals_json = JSON.stringify(body.goals);
