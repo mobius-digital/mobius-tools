@@ -421,6 +421,10 @@ export async function confirm(env, d, body, who) {
   const notes = { kind: m.kind, summary: clean(body.summary, 2000), brands: [] };
   const result = { brands: [], agency: null, warnings: [] };
   const readJobs = [];
+  /* QUIET (2026-12-01, the v6 Meetings Finish): no Slack at all (no report card redraw, no roundup line) and no model
+     call (no How we read it draft; a person presses Draft the read in Reports). Tasks, briefs, asks, This week and
+     the p_meeting row are written exactly as before. */
+  const quiet = body.quiet === true;
   const made = await alreadyMade(env, m.id);
   for (const raw of (Array.isArray(body.brands) ? body.brands : [])) {
     const act = String(raw.brand_id || '');
@@ -430,8 +434,10 @@ export async function confirm(env, d, body, who) {
       items: (raw.items || []).filter(i => i && i.on !== false).map(i => ({ text: clean(i.text, 300), detail: clean(i.detail, 2000), owner: clean(i.owner, 40), due: /^\d{4}-\d{2}-\d{2}$/.test(i.due || '') ? i.due : '', kind: KINDS.includes(i.kind) ? i.kind : 'team', area: AREAS.includes(i.area) ? i.area : '' })).filter(i => i.text),
       this_week: (raw.this_week || []).map(x => clean(x, 300)).filter(Boolean).slice(0, 6),
       need_from_client: (raw.need_from_client || []).map(x => clean(x, 300)).filter(Boolean).slice(0, 6),
+      /* v6: every Tell the client line was deleted after a Reopen, so the draft's This week is emptied too */
+      clear_this_week: raw.clear_this_week === true,
     };
-    if (!b.decisions.length && !b.items.length && !b.this_week.length && !b.need_from_client.length) continue;
+    if (!b.decisions.length && !b.items.length && !b.this_week.length && !b.need_from_client.length && !b.clear_this_week) continue;
     notes.brands.push(b);
     const r = { brand_id: act, name: act ? nameOf(act) : 'Agency', tasks: [], briefs: [], asks: [], report: null, slack: false };
     /* 1. Team items -> Locus action items (p_action). Nothing goes to Asana. A task already made from this call (Pull
@@ -439,7 +445,7 @@ export async function confirm(env, d, body, who) {
     for (const it of b.items.filter(i => i.kind === 'team')) {
       const had = made.find(k => sameText(k.text, it.text));
       if (had) { r.tasks.push({ ...it, id: had.id, already: true }); continue; }
-      try { const row = await addAction(env, { act, text: it.text, detail: it.detail, owner: it.owner, due: it.due, kind: 'team', area: it.area, source: 'meeting', source_id: m.id, created_by: who }); r.tasks.push({ ...it, id: row.id, url: row.url, assigned: !!row.owner }); }
+      try { const row = await addAction(env, { act, text: it.text, detail: it.detail, owner: it.owner, due: it.due, kind: 'team', area: it.area, source: 'meeting', source_id: m.id, created_by: who, noPlace: quiet }); r.tasks.push({ ...it, id: row.id, url: row.url, assigned: !!row.owner }); }
       catch (e) { r.tasks.push({ ...it, error: e.message }); result.warnings.push(`${r.name}: "${it.text}" was not added (${e.message}).`); }
     }
     /* 1b. Briefs -> a numbered task in the brand's Asana Creative Brief section (the team's template) and its card on
@@ -449,34 +455,37 @@ export async function confirm(env, d, body, who) {
       let made = null, why = act ? '' : 'no brand';
       if (act) { try { made = await makeBrief(env, d, act, it, m, who); } catch (e) { why = e.message; } }
       if (made) { r.briefs.push({ ...it, id: made.id, num: made.num, url: `${LOCUS}?open=production&act=${encodeURIComponent(act)}`, asana_url: made.url }); continue; }
-      try { const row = await addAction(env, { act, text: `Write a brief: ${it.text}`, detail: it.detail, owner: it.owner, due: it.due, kind: 'team', area: 'ads', source: 'meeting', source_id: m.id, created_by: who });
+      try { const row = await addAction(env, { act, text: `Write a brief: ${it.text}`, detail: it.detail, owner: it.owner, due: it.due, kind: 'team', area: 'ads', source: 'meeting', source_id: m.id, created_by: who, noPlace: quiet });
         r.tasks.push({ ...it, kind: 'team', id: row.id, url: row.url, assigned: !!row.owner }); result.warnings.push(`${r.name}: the brief "${it.text}" was not made in Asana (${why}). It is a task to write it.`); }
       catch (e) { r.briefs.push({ ...it, error: e.message }); }
     }
     /* 2. What the client hears -> the open weekly draft. */
-    if (act && (b.this_week.length || b.need_from_client.length)) {
+    if (act && (b.this_week.length || b.need_from_client.length || b.clear_this_week)) {
       const rep = await openWeekly(env, act);
       if (rep) {
         const data = safe(rep.data_json, {}) || {};
         data.this_week = b.this_week; data.need_from_you = b.need_from_client; data.this_week_from = { meeting: m.id, title: m.title, at: now() };
         await env.DB.prepare(`UPDATE reports SET data_json = ?4 WHERE act_id = ?1 AND period = ?2 AND period_start = ?3`).bind(rep.act_id, rep.period, rep.period_start, JSON.stringify(data)).run();
-        r.report = { period_start: rep.period_start, status: rep.status };
+        r.report = { period_start: rep.period_start, status: rep.status, ...(b.clear_this_week && !b.this_week.length ? { cleared: true } : {}) };
         /* 2026-11-26 (the client reports rebuild): the confirm NO LONGER SENDS any report, for any brand. The team's
            view is drafted into How we read it below; a person approves and sends it (reportread.js). The card is
            redrawn here so it carries the new This week text. */
-        if (d.slackSyncReport) await d.slackSyncReport(env, act, rep.period_start, 'weekly').catch(() => {});
-      } else result.warnings.push(`${r.name}: no weekly report draft is open, so "This week" was not added to a report. It is in the Slack note.`);
+        if (!quiet && d.slackSyncReport) await d.slackSyncReport(env, act, rep.period_start, 'weekly').catch(() => {});
+      } else if (!(b.clear_this_week && !b.this_week.length)) result.warnings.push(quiet ? `${r.name}: No weekly report draft is open, so This week was not added to a report.` : `${r.name}: no weekly report draft is open, so "This week" was not added to a report. It is in the Slack note.`);
     }
     /* 2b. The team's view -> How we read it, for every open draft (weekly and monthly) of the brand: the brand's notes
        are stored as the team view (source 'meeting') and the read is drafted after the loop. */
-    if (act && d.draftReportRead) for (const rep of await openDrafts(env, act, m.date)) readJobs.push({ r, act, rep, b });
+    if (!quiet && act && d.draftReportRead) for (const rep of await openDrafts(env, act, m.date)) readJobs.push({ r, act, rep, b });
     /* 3. What the client owes -> a Requests item the client ticks off. */
     if (act) for (const it of b.items.filter(i => i.kind === 'client_owes')) {
+      /* quiet (v6): a Finish cut off after some asks were made, run again, finds them instead of asking twice */
+      const had = quiet ? await env.DB.prepare(`SELECT id FROM p_request WHERE act_id = ?1 AND kind = 'ask' AND title = ?2 AND body LIKE ?3 LIMIT 1`).bind(act, it.text.slice(0, 140), `Agreed on ${m.date}%`).first().catch(() => null) : null;
+      if (had) { r.asks.push({ ...it, id: had.id, already: true }); continue; }
       try { r.asks.push({ ...it, id: await d.createAsk(env, act, it.text, `Agreed on ${m.date}${m.title ? ` (${m.title})` : ''}.${it.due ? ` Needed by ${it.due}.` : ''}`, who) }); }
       catch (e) { r.asks.push({ ...it, error: e.message }); }
     }
     /* 4. One note per brand in its internal channel; agency-wide to the Strategist channel. */
-    const ch = act ? chanOf(act) : await getSetting(env, 'strategistChannel');
+    const ch = quiet ? null : act ? chanOf(act) : await getSetting(env, 'strategistChannel');
     if (ch) {
       /* 2026-10-20 (the tasks audit; Cole: the post after a call is "so weird", nobody reads a five-section note): ONE short
          reply. What the call made, as counts with the owners tagged, up to three decisions, and the link. The tasks

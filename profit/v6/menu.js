@@ -5,7 +5,7 @@
    Brand menu (the SAME for owner, team and client; a client keeps the attribution picker):
      (Sale day)   pins on top only on the brand's sale peak days (a sale of 10 days or fewer that is on today)
      Home | Ads (Meta, Google, TikTok, Amazon) | Creative | Store | Customers | Plan | Reports | Changes
-   Agency extras (team and owner only): All brands, Team, Money, Clients, Approvals. They open the agency view.
+   Agency extras (team and owner only): All brands, Meetings, Team, Money, Clients, Approvals. They open the agency view.
    Approvals and notices also live in the bell and My day (top bar), never as a brand menu line.
    The word on screen is "Suggestions", never the engine's word.
 
@@ -42,6 +42,8 @@ const AREAS = [
 /* agency extras, the team and the owner only */
 const AGENCY = [
   L('all-brands', 'All brands', 'grid', 'team', 'Today for every brand side by side: store sales, ad spend and MER against goal.', [t('index', 'All brands')], { view: 'agency' }),
+  L('meetings', 'Meetings', 'calendar', 'team', 'The Monday team meeting brand by brand, and a client meeting for one brand: the weekly report as it will be sent, what we changed, what is being made, and what the meeting decided.',
+    [t('team', 'Team meeting'), t('client', 'Client call')], { view: 'agency' }),
   L('team', 'Team', 'users', 'team', 'Who runs which brand and what is open with each person.', [t('index', 'Team')], { view: 'agency' }),
   L('money', 'Money', 'wallet', 'owner', 'Retainers, fees and margin per client.', [t('index', 'Money')], { view: 'agency' }),
   L('clients', 'Clients', 'board', 'team', 'Every client, their logins, asks and what is waiting to send.', [t('index', 'Clients')], { view: 'agency' }),
