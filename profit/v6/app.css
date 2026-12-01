@@ -787,7 +787,10 @@ button.mcard:active { transform: scale(.985); }
   /* audit DESIGN-16: sheet and menu rows, pickers and chips reach 44px on touch */
   .menu-i, .bsw-i, .bsw input, .chipset button, .theme-seg button, .ptabs .ptab, .pl-chip, .sd-pip, .ask-try { min-height: var(--hit); }
   .sheet-h button { min-width: var(--hit); min-height: var(--hit); }
-  .sd-pip { min-width: var(--hit); }
+  /* page styles load after this file, so these carry :root to win (re-check: sale day pips stayed 32px) */
+  :root .sd-pip { min-width: var(--hit); min-height: var(--hit); }
+  :root .chip, :root .ads-presets button, :root .pf-pill, :root .pf-t .pf-pill, :root .sd-dl, :root .ni-row .inp { min-height: var(--hit); }
+  :root .top-phone .brand-sw { height: var(--hit); }
   .st6-num { min-height: var(--hit); }
   button.th-in { position: relative; }
   button.th-in::after { content: ''; position: absolute; left: 0; right: 0; top: 50%; height: var(--hit); transform: translateY(-50%); }

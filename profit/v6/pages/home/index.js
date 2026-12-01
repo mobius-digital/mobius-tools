@@ -234,11 +234,11 @@ class HomePage {
     switch (t.key) {
       case 'blk_hourly': return this.hourlyBlock();
       case 'blk_pace': return this.paceBlock();
-      case 'blk_mer': return this.merBlock();
+      case 'blk_mer': return this.merBlock(size);
       case 'blk_sources': return this.sourcesBlock();
       case 'blk_ads': return this.adsBlock();
       case 'blk_spendsrc': return this.spendSrcBlock();
-      case 'blk_newcust': return this.newCustBlock();
+      case 'blk_newcust': return this.newCustBlock(size);
       case 'blk_changes': return this.changesBlock(size);
       case 'blk_coming': return this.comingBlock();
       default: return this.metricTile(t.key, size);
@@ -701,7 +701,8 @@ class HomePage {
   /** Store MER (review.json "Store MER", was "Store MER by week"): one straight line at the picker grain (hour on one
       day: the running MER rebased onto the day's Store MER), dots on points, no fill, goal and break-even as thin
       dashed labeled lines. Each point is store sales over all ad spend for its slot, never a mean of daily MERs. */
-  merBlock() {
+  /* size: the tile's size; a Wide tile is drawn at its own width, never a half chart stretched (re-check 452-1) */
+  merBlock(size) {
     const b = this.b, win = this.win;
     const g = this.grainInfo().grain;
     const el = block({ title: 'Store MER', range: `${win.dates} · ${grainLabel(g)}`, source: 'Store sales / all ad spend', brand: b.name },
@@ -730,7 +731,7 @@ class HomePage {
           series = br.map(x => ({ value: x.value, tick: bucketTick(x.key, g), tip: bucketLabel(x, g) + (x.full === false ? ` (${x.days} days)` : '') }));
         }
         if (!series || series.filter(p => p.value != null).length < 2) return notConnected(m.value != null ? `Store MER ${ratio(m.value)} for these dates. Pick a longer range for a line.` : HD.cleanError(m.stateNote) || 'No MER for these dates');
-        return h('div', { class: 'hm-mer' }, straightLine({ series, marks, format: 'ratio', width: isPhone() ? 420 : 560, height: 220, title: `Store MER ${grainLabel(g)}, ${win.dates}`, seriesLabel: 'Store MER' }),
+        return h('div', { class: 'hm-mer' }, straightLine({ series, marks, format: 'ratio', width: isPhone() ? 420 : size === 'wide' ? 1180 : 560, height: 220, title: `Store MER ${grainLabel(g)}, ${win.dates}`, seriesLabel: 'Store MER' }),
           h('p', { class: 'hm-fn muted' }, 'Store sales: ' + M.scopeOf(m).label));
       }, 'Store MER'));
     return h('div', { class: 'hb-blk' }, el);
@@ -963,7 +964,7 @@ class HomePage {
   }
 
   /* ======================= new customers ======================= */
-  newCustBlock() {
+  newCustBlock(size) {
     const b = this.b, win = this.win, model = this.model;
     const holder = h('div', { class: 'hb-blk' });
     const one = win.from === win.to;
@@ -980,7 +981,7 @@ class HomePage {
           const g = info.grain, bk = bucketize(m.series, g, { from: win.from, to: win.to });
           const cw = m.compare && m.compare.window && m.compare.window.from ? m.compare.window : null;
           const cb = cw && m.compareSeries ? bucketize(m.compareSeries, g, { from: cw.from, to: cw.to }) : null;
-          chart = grainChart({ grain: g, series: bk, compare: cb ? bk.map((x, i) => (cb[i] ? cb[i].value : null)) : null, compareLabel: cw ? datesLabel(cw.from, cw.to) : 'Compare', format: 'count', width: isPhone() ? 420 : 720, height: isPhone() ? 160 : 200, lit: -1, title: 'New customers ' + grainLabel(g) }).el;
+          chart = grainChart({ grain: g, series: bk, compare: cb ? bk.map((x, i) => (cb[i] ? cb[i].value : null)) : null, compareLabel: cw ? datesLabel(cw.from, cw.to) : 'Compare', format: 'count', width: isPhone() ? 420 : size === 'wide' ? 1180 : 720, height: isPhone() ? 160 : 200, lit: -1, title: 'New customers ' + grainLabel(g) }).el;
         }
         const LBL = { meta: 'Meta', google: 'Google', tiktok: 'TikTok', email: 'Email and SMS', amazon: 'Amazon' };
         const rows = (credit.rows || []).filter(r => r.nc > 0 && r.id !== 'rest').sort((x, y) => y.nc - x.nc);

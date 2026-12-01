@@ -119,8 +119,9 @@ a.mt-past-row .mt-past-r > .ic { width: 16px; height: 16px; color: var(--muted);
 .mt-typed dd ul { margin: 0; padding-left: 1.1em; }
 .mt-back { display: inline-flex; align-items: center; gap: 6px; font-size: var(--fs-13); min-height: 32px; }
 
-/* the page head already says the title; the in-page copy printed it twice (audit DESIGN-30c) */
-.mt-dup { display: none; }
+/* the page head already says the title; the in-page copy printed it twice (audit DESIGN-30c). Present mode hides the
+   page head, so there the in-page title stays */
+body:not(.mt-present) .mt-dup { display: none; }
 @media (max-width: 1099px) { .mt-tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); } .mt-ads { grid-template-columns: repeat(2, minmax(0, 1fr)); } .mt-cols { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 /* the phone (B4): one column, only the pill row (and the best ads strip) moves sideways, nothing else; 44px targets */
 @media (max-width: 767px) {
