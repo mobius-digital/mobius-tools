@@ -5,7 +5,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { ok, done } from './_fixtures.mjs';
-import { publicView, loadPublic, BAD_TOKEN, NET_ERROR, NOT_SENT, NO_REPORT } from '../pages/reports/public.js';
+import { publicView, loadPublic, BAD_TOKEN, NET_ERROR, NOT_SENT, NO_REPORT, SIGNED_IN } from '../pages/reports/public.js';
 import { fromFrozen } from '../pages/reports/model.js';
 import { numText } from '../kit/number.js';
 import { ApiError } from '../data.js';
@@ -87,6 +87,8 @@ await ok('a bad token, a dead link and a network error each get one plain line',
   assert.deepEqual((await loadPublic(qs(''), { reader: async () => ({}) })).gate.text, BAD_TOKEN);
   const dead = await loadPublic(qs('t=0123456789abcdef0123'), { reader: async () => { throw new ApiError('This report link is no longer valid.', 404); } });
   assert.equal(dead.gate.text, BAD_TOKEN);
+  const held = await loadPublic(qs('t=0123456789abcdef0123'), { reader: async () => { throw new ApiError('Finish setting up first.', 403); } });
+  assert.equal(held.gate.text, SIGNED_IN, 'R2-4: a refused login is told why, never a network error');
   const net = await loadPublic(qs('t=0123456789abcdef0123'), { reader: async () => { throw new TypeError('Failed to fetch'); } });
   assert.equal(net.gate.text, NET_ERROR);
   let asked = null;

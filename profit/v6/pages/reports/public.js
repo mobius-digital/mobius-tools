@@ -12,7 +12,7 @@ import { h, s } from '../../kit.js';
 import { numText } from '../../kit/number.js';
 import { datesLabel } from '../../fmt.js';
 import { read, isSample, ApiError } from '../../data.js';
-import { ORG_NAME } from '../../config.js';
+import { ORG_NAME, APP_NAME } from '../../config.js';
 import { fromFrozen, frozenScope } from './model.js';
 import { sampleFrozen } from './sample.js';
 
@@ -20,6 +20,7 @@ const TOKEN_RE = /^[a-f0-9]{16,}$/i;
 export const BAD_TOKEN = 'This report link is no longer valid.';
 export const NO_REPORT = 'Your first report shows here as soon as it is sent. This link stays the same, so keep it handy.';
 export const NET_ERROR = 'The report could not load. Check your connection and try again.';
+export const SIGNED_IN = 'Your ' + APP_NAME + ' login cannot open this link yet. Open it in a private window, or sign out and open it again.';
 export const NOT_SENT = 'This report is not sent yet. Your sent reports are below.';
 const PAID = { meta: 'Meta', google: 'Google', tiktok: 'TikTok', pinterest: 'Pinterest' };
 const ATTR = 'lastPlatformClick';
@@ -194,6 +195,8 @@ export async function loadPublic(qs, { reader = read } = {}) {
     return { answer: await reader('/api/report-view/' + tok + sel, { worker: 'profit', fresh: true, maxAge: 0 }) };
   } catch (e) {
     if (e instanceof ApiError && e.status === 404) return { gate: { title: 'Report unavailable', text: BAD_TOKEN } };
+    /* review R2-4: a login still in Get started (or a one-step login) is refused before the route; say so plainly */
+    if (e instanceof ApiError && (e.status === 401 || e.status === 403)) return { gate: { title: 'Report unavailable', text: SIGNED_IN } };
     return { gate: { title: 'Report unavailable', text: NET_ERROR }, retry: true };
   }
 }

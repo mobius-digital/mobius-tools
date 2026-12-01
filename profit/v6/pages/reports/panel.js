@@ -83,6 +83,7 @@ export const channelWords = channel => {
   const c = String(channel || '').replace(/^#/, '').trim();
   return !c || SLACK_ID.test(c) ? "the client's Slack channel" : '#' + c;
 };
+export const CHECK_FAILED = 'Could not check the report before sending. Try again.';
 export const CHANGED = 'The numbers changed since this page loaded (the report was redrawn). Reload the page to see them, then send.';
 
 /** The words of the Approve and send confirm: the client channel and who it posts as. */
@@ -138,7 +139,8 @@ export function reportPanel(d, deps = {}) {
   const m = panelModel({ row: d.row, read, data, tz: d.b.tz, sent: d.frozenRead ? { at: d.frozenRead.sentAt, channel: d.frozenRead.sentChannel } : null });
   /* the numbers on screen are the report's generated_at; a fresh read before sending must still say the same */
   const shown = d.frozenRead && d.frozenRead.data ? d.frozenRead.data.generated_at || null : null;
-  const same = deps.fresh ? async () => { const r = await deps.fresh(); return !!(r && r.data) && (r.data.generated_at || null) === shown; } : async () => true;
+  /* review R2-2: a re-read that fails is not a change: it says it could not check */
+  const same = deps.fresh ? async () => { let r = null; try { r = await deps.fresh(); } catch { r = null; } if (!r || !r.data) throw new Error(CHECK_FAILED); return (r.data.generated_at || null) === shown; } : async () => true;
   const acts = makeActions({ act: d.b.id, period: d.p.kind, start: d.p.from, channel: d.b.client_channel || null, confirm, same });
   let box = null;
   const err = h('p', { class: 'rpp-err', role: 'alert', hidden: true });
