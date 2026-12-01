@@ -98,6 +98,8 @@ test('customers: the journey counts people, guests, product names and the window
   assert.equal(j.guest_orders, 1);
   assert.equal(j.orders, 6);
   assert.equal(j.days_to_second, 20);
+  /* gap_buckets (v6 Customers > Value): the one repeat customer (20 days) sits in 8 to 30; bins add up to the repeaters */
+  assert.deepEqual(j.gap_buckets.map(b => [b.from, b.to, b.customers]), [[0, 7, 0], [8, 30, 1], [31, 60, 0], [61, 90, 0], [91, 180, 0], [181, 365, 0], [366, null, 0]]);
   assert.equal(j.products.first[0].name, 'Blue Kite');
   assert.equal(j.products.next[0].name, 'Old Kite');
   assert.deepEqual(j.window, { from: day(-10), to: day(-1), orders: 2, returning_orders: 1, returning_share: 0.5, revenue: 140, returning_revenue: 90 });
