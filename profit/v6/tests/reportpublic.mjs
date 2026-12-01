@@ -121,4 +121,16 @@ await ok('review S3: a period that is not sent still lists the client\'s sent re
   assert.equal(first.note, NO_REPORT, 'no sent report at all: the first one is on its way');
 });
 
+await ok('report builder: no layout = the sections as before; a layout reorders; private or page-only blocks never print', async () => {
+  const { DEFAULT_ORDER } = await import('../kit/blocks-catalog.js');
+  assert.deepEqual(publicView(answer()).order, [...DEFAULT_ORDER.link], 'How we read it, The numbers, By platform, Day by day, Best ads, This week');
+  assert.deepEqual(DEFAULT_ORDER.link, ['read', 'numbers', 'by_platform', 'day_by_day', 'best_ads', 'plan']);
+  assert.deepEqual(publicView(answer({ layout: { v: 1, order: ['numbers', 'best_ads', 'read'] } })).order, ['numbers', 'read', 'best_ads']);
+  const forged = publicView(answer({ layout: { v: 1, id: 'db_9999999999', name: 'Secret layout', order: ['agency_margin', 'note', 'changes', 'month_pace', 'store_strip'] } }));
+  assert.deepEqual(forged.order, [...DEFAULT_ORDER.link], 'nothing a client may see: today\'s order');
+  assert.ok(!JSON.stringify(forged).includes('db_9999999999') && !JSON.stringify(forged).includes('Secret layout'));
+  const src = fs.readFileSync(new URL('../pages/reports/public.js', import.meta.url), 'utf8');
+  assert.ok(/import \{ layoutOrder \} from '\.\.\/\.\.\/kit\/blocks-catalog\.js'/.test(src), 'the catalog is the only new import');
+  assert.ok(/layoutOrder\(\{ order: Array\.isArray\(v\.order\) \? v\.order : \[\] \}, 'link', \{ client: true \}\)/.test(src), 'the renderer filters the order once more');
+});
 done('reportpublic');

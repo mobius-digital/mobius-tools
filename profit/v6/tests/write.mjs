@@ -100,4 +100,16 @@ await ok('a failed write leaves the cache alone', async () => {
   globalThis.fetch = NO_NET;
 });
 
+await ok('the report builder writes: layout.save and layout.use are PUTs to the profit worker', async () => {
+  setReader(null); setWriter(null);
+  const seen = [];
+  globalThis.fetch = async (url, init) => { seen.push({ url: String(url), init }); return answer(200, { id: 'db_0123456789', report_layout_id: 'db_0123456789' }); };
+  await write('layout.save', { act: 'brand_northlake_golf', name: 'Report layout', spec: { v: 6, kind: 'report', sections: [] }, use: true });
+  await write('layout.use', { act: 'brand_northlake_golf', layout_id: null });
+  assert.equal(seen[0].url, workers().profit + '/api/dashboard'); assert.equal(seen[0].init.method, 'PUT');
+  assert.equal(JSON.parse(seen[0].init.body).use, true);
+  assert.equal(seen[1].url, workers().profit + '/api/report-layout'); assert.equal(seen[1].init.method, 'PUT');
+  assert.deepEqual(JSON.parse(seen[1].init.body), { act: 'brand_northlake_golf', layout_id: null });
+  globalThis.fetch = NO_NET;
+});
 done('write');

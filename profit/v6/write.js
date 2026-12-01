@@ -27,6 +27,10 @@ export const WRITES = Object.freeze({
   'report.skip': W('ah', 'POST', '/api/report-skip'),
   'report.link': W('ah', 'POST', '/api/report-link'),
   'points.write': W('ah', 'POST', '/api/report-read/points'),
+  /* the report builder (2026-12-01): save a brand's report layout (a v6 report spec, team only; use: true makes it the
+     brand's layout), and pick or clear it (layout_id null = today's default order) */
+  'layout.save': W('profit', 'PUT', '/api/dashboard'),
+  'layout.use': W('profit', 'PUT', '/api/report-layout'),
 });
 
 let WRITER = null;

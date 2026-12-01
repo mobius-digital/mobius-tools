@@ -83,6 +83,8 @@ const ALLOWED = {
   'report.skip': { worker: 'ah', method: 'POST', path: '/api/report-skip' },
   'report.link': { worker: 'ah', method: 'POST', path: '/api/report-link' },
   'points.write': { worker: 'ah', method: 'POST', path: '/api/report-read/points' },
+  'layout.save': { worker: 'profit', method: 'PUT', path: '/api/dashboard' },
+  'layout.use': { worker: 'profit', method: 'PUT', path: '/api/report-layout' },
 };
 await ok('WRITES is exactly the reviewed list and frozen', () => {
   assert.deepEqual(JSON.parse(JSON.stringify(WRITES)), ALLOWED);

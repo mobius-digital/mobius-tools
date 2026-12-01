@@ -34,13 +34,14 @@ function sampleRows(today) {
    (`summary`). Read for ANY report row (2026-12-01, plan decision 5): a draft draws the numbers that will be sent,
    never live ones; live numbers only when no row exists. LOCAL HELPER, listed as open (belongs in metrics.js as reportAsSent).
    Sample world: made by sample.js (invented, adds up). */
-import { sampleFrozen, SAMPLE_SUMMARY, sampleRead } from './sample.js';
+import { sampleFrozen, SAMPLE_SUMMARY, sampleRead, sampleLayouts, sampleFrozenLayout } from './sample.js';
+import { liveFrom } from './layout.js';
 /** { data, summary, sentAt, asOf, state, stateNote }. opts.fresh (review S1): read it new, never a kept copy. A sent
     report never changes (kept 30 minutes); a draft does (a teammate's Regenerate, the Slack Rewrite, the backfill), so
     the Reports page reads a draft fresh. */
 export async function reportFrozen(brand, p, prev, sampleLive = null, { fresh = false } = {}) {
   if (!brand || brand === 'all') return { data: null, summary: null, state: 'ok', stateNote: null };
-  if (isSample()) return { data: sampleFrozen(p, prev, sampleLive), summary: SAMPLE_SUMMARY, sentAt: addDays(p.to, 1) + 'T15:02:00Z', asOf: new Date(Date.now() - 4 * 60e3).toISOString(), state: 'ok', stateNote: null };
+  if (isSample()) return { data: sampleFrozen(p, prev, sampleLive, { layout: sampleFrozenLayout(brand.id, p, sampleLiveLayout(brand.id, p.kind)) }), summary: SAMPLE_SUMMARY, sentAt: addDays(p.to, 1) + 'T15:02:00Z', asOf: new Date(Date.now() - 4 * 60e3).toISOString(), state: 'ok', stateNote: null };
   const r = await load(`/api/report?act=${enc(brand.id)}&period=${enc(p.kind)}&start=${enc(p.from)}`, 'ah', fresh ? { maxAge: 0, fresh: true } : { maxAge: 30 * 60e3 });
   if (!r.data || !r.data.data) return { data: null, summary: null, state: 'error', stateNote: r.error ? String(r.error.message || r.error) : 'The report as sent did not come back' };
   return { data: r.data.data, summary: r.data.summary || null, sentAt: r.data.sent_at || null, sentChannel: r.data.sent_channel || null, status: r.data.status || null, asOf: r.asOf ? new Date(r.asOf).toISOString() : null, state: 'ok', stateNote: null };
@@ -63,3 +64,22 @@ export async function reportRead(brand, p, row = null) {
   if (!r.data) return { read: null, state: 'error', stateNote: r.error ? String(r.error.message || r.error) : 'Could not read how we read it' };
   return { read: r.data, state: 'ok', stateNote: null };
 }
+
+/* ---------- the brand's report layouts (team only, report builder) ----------
+   profit GET /api/dashboards?act=<brand>&v=6: the brand's v6 report layouts (always team only) and report_layout_id,
+   the one in use for its weekly and monthly reports. TEAM ONLY: a client login, the team's "See as client" and the
+   no-login link never ask (allowed: false answers empty without a read; the server refuses a client too). Read fresh:
+   the builder saves as you go. Sample world: sample.js keeps them in this tab.
+   -> { rows, currentId, current, state, stateNote } */
+export async function reportLayouts(brand, { allowed = false } = {}) {
+  const none = { rows: [], currentId: null, current: null, state: 'ok', stateNote: null };
+  if (!allowed || !brand || brand === 'all' || !brand.id) return none;
+  const j = isSample() ? sampleLayouts(brand.id) : null;
+  const r = j ? { data: j } : await load('/api/dashboards?act=' + enc(brand.id) + '&v=6', 'profit', { maxAge: 0, fresh: true });
+  if (!r.data) return { ...none, state: 'error', stateNote: r.error ? String(r.error.message || r.error) : 'Could not read the report layouts' };
+  const rows = (Array.isArray(r.data.dashboards) ? r.data.dashboards : []).filter(x => x && x.spec && Number(x.spec.v) === 6 && x.spec.kind === 'report' && (x.act == null || x.act === brand.id));
+  const currentId = typeof r.data.report_layout_id === 'string' && r.data.report_layout_id ? r.data.report_layout_id : null;
+  return { rows, currentId, current: currentId ? rows.find(x => x.id === currentId) || null : null, state: 'ok', stateNote: null };
+}
+/* the sample brand's live layout for a period kind (what a report made now would freeze) */
+const sampleLiveLayout = (act, kind) => { const j = sampleLayouts(act); return liveFrom(j.dashboards.find(x => x.id === j.report_layout_id), kind); };

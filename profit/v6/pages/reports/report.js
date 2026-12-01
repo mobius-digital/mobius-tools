@@ -11,7 +11,12 @@
    2026-12-01 (v6 Meetings + Reports plan 4.2): a DRAFT draws its frozen numbers too (the numbers that will be sent,
    "Numbers as they will be sent, made <time>"); live numbers only when no report row exists. The team panel
    (panel.js) replaces the old preview editor: Draft the read, edit, approve, send, all through write.js. It is
-   never drawn and its team-only read is never asked for in "See as client" or for a client. */
+   never drawn and its team-only read is never asked for in "See as client" or for a client.
+   2026-12-01 (report builder PR B): the page draws its blocks in a LAYOUT's order (kit/blocks-catalog.js layoutOrder).
+   A sent report draws the layout frozen onto it (data.layout); a draft, or dates with no report yet, draw the brand's
+   live layout for the team; a client and See as client never read layouts (a sent report's frozen order only, private
+   blocks left out). No layout = today's order, drawn exactly as before. How we read it and The numbers sit in the
+   cover (the top zone); the rest follow in order. The team gets a "Report layout" button (builder.js). */
 
 import { h, ic, svgNode, pill, addStyles } from '../../kit.js';
 import { block, heroNumber, notConnected, clientView } from '../../kit/blocks.js';
@@ -36,7 +41,10 @@ import { fmtValue, datesLabel, relativeTime, NONE } from '../../fmt.js';
 import { refresh } from '../../router.js';
 import { periodFor, stepPeriod, latestPeriod, periodName, nextName, startFromQuery, withStart, platformRows, spendUnread, isPlatformChange, addsUpLine, reportRowFor, reportState, bestAds, addDays, plainNote,
   fromFrozen, FROZEN_MODEL, liveMoved, everyDayRead, onPeriodDays, weekBuckets, paceMonth, tileMissing, goalName, splitDates, mergeChanges } from './model.js';
-import { reportList, reportFrozen, adsWithState } from './reads.js';
+import { reportList, reportFrozen, adsWithState, reportLayouts } from './reads.js';
+import { BLOCK, DEFAULT_ORDER, layoutOrder } from '../../kit/blocks-catalog.js';
+import { usedLayout, liveFrom } from './layout.js';
+import { openBuilder } from './builder.js';
 import { reportPanel, loadPanel } from './panel.js';
 import { confirm as confirmBox, toast } from '../../kit/overlay.js';
 import { adCreatives, sourceRows, storeFunnel, changeSplit, plainStatus } from '../../metrics.js';
@@ -152,14 +160,16 @@ export function reportPage(kind) {
          the live numbers for those dates, as a real client does. A draft is read fresh (review S1). */
       const frozenRead = row && (sent || canEdit(ctx)) ? await reportFrozen(b, p, prevP, isSample() ? { store: sampleFit(store, p), spend: sampleFit(spend, p) } : null, { fresh: !sent }) : null;
       /* the team panel's read (talking points, the draft read): team only, never asked for a client or See as client */
-      const panel = await loadPanel(b, p, row, { allowed: canEdit(ctx) });
+      /* the brand's report layouts: team only, never asked for a client or See as client (reads.js) */
+      const [panel, layouts] = await Promise.all([loadPanel(b, p, row, { allowed: canEdit(ctx) }), reportLayouts(b, { allowed: canEdit(ctx) })]);
+      const layout = usedLayout({ sent, team: canEdit(ctx), frozen: frozenRead && frozenRead.data ? frozenRead.data.layout : null, live: liveFrom(layouts.current, kind) });
       const frozen = frozenRead && frozenRead.data ? fromFrozen(frozenRead.data) : null;
       const fit = m => sampleFit(m, p);
       const live = { store: fit(store), spend: fit(spend), mer: fit(mer), nc: fit(nc), ncCost: fit(ncCost), avg: fit(avg), ord: fit(ord), credited: by(credited), roas: by(roasM) };
       const useFrozen = !!(frozen && ctx.attribution === FROZEN_MODEL);
       /* the goal objects ride on the live metrics (goals.js); the frozen copy keeps them */
       const shown = useFrozen ? { ...frozen, mer: { ...frozen.mer, goal: live.mer.goal }, ncCost: { ...frozen.ncCost, goal: live.ncCost.goal } } : live;
-      return { b, today, p, prevP, name, win, ...shown, live, frozen, frozenRead, useFrozen, sent, row, panel, ads: adList, ch, list, be, mtd, mtdWin, mtdSpend, plan, credit, funnel, pm, adGoal, adRoasGoal, attr: ctx.attribution };
+      return { b, today, p, prevP, name, win, ...shown, live, frozen, frozenRead, useFrozen, sent, row, panel, layouts, layout, ads: adList, ch, list, be, mtd, mtdWin, mtdSpend, plan, credit, funnel, pm, adGoal, adRoasGoal, attr: ctx.attribution };
     },
     render(root, ctx, d) {
       addStyles('rp-css', CSS);
@@ -178,7 +188,14 @@ export function reportPage(kind) {
       /* the team panel sits under the cover; a client and "See as client" never get it */
       const teamPanel = TEAM ? reportPanel(d, { refresh: () => refresh(), confirm: confirmBox, toast, sample: isSample(),
         fresh: () => reportFrozen(d.b, d.p, d.prevP, null, { fresh: true }) }) : null;
-      page.append(...[cover(d, ctx, st, srcLine, busy), teamPanel, pace(d), salesByChannel(d, ctx, model), dayByDay(d), bestAdsBlock(d), changed(d), learnedPlan(d, ctx), storeStrip(d)].filter(Boolean));
+      /* the blocks in the layout's order: the top zone (our read, the numbers) inside the cover, the rest under the
+         team panel. No layout = DEFAULT_ORDER.page = the order this page always drew. */
+      const order = layoutOrder(d.layout, 'page', { client: !TEAM });
+      const top = order.filter(k => BLOCK[k].zone === 'top');
+      const BODY = { month_pace: () => pace(d), by_platform: () => salesByChannel(d, ctx, model), day_by_day: () => dayByDay(d), best_ads: () => bestAdsBlock(d),
+        changes: () => changed(d), plan: () => learnedPlan(d, ctx), store_strip: () => storeStrip(d) };
+      const own = k => Object.prototype.hasOwnProperty.call(BODY, k);
+      page.append(...[cover(d, ctx, st, srcLine, busy, top, layoutChip(d, order)), teamPanel, ...order.filter(own).map(k => BODY[k]())].filter(Boolean));
 
       const every = h('button', { type: 'button', class: 'btn secondary rp-every-btn', 'aria-haspopup': 'dialog' }, ic('report'), h('span', null, 'Every report'));
       every.addEventListener('click', () => openEvery(d, kind, busy));
@@ -188,15 +205,39 @@ export function reportPage(kind) {
           ? [{ id: 'app', name: asSent(d), asOf: d.frozen.generatedAt, state: 'ok' }]
           : [{ id: d.store.source ? d.store.source.id : 'shopify', name: storeSrc, asOf: d.store.asOf, state: d.store.state }, { id: 'meta', name: 'Meta', asOf: d.spend.asOf, state: d.spend.state }],
         ownPeriod: { label: d.name, reason: 'Reports go by full week or full month' },
-        actions: [every, shareButton({ page: true, title: KIND_WORD[kind] + ', ' + d.name, range: d.win.dates, source: srcLine, brand: d.b.name, target: () => page })],
+        /* a phone has no room for the head buttons: the builder gets the one phone slot (a round icon button), team only */
+        phoneAction: TEAM ? layoutButton(d, { phone: true }) : null,
+        actions: [TEAM ? layoutButton(d) : null, every, shareButton({ page: true, title: KIND_WORD[kind] + ', ' + d.name, range: d.win.dates, source: srcLine, brand: d.b.name, target: () => page })].filter(Boolean),
       });
     },
     cleanup() { if (onQ) window.removeEventListener('lx:query', onQ); onQ = null; },
   };
 }
 
+/* ---------- the report layout (team only) ---------- */
+/* the head button that opens the builder (builder.js); never drawn for a client or See as client */
+function layoutButton(d, { phone = false } = {}) {
+  const b = phone
+    ? h('button', { type: 'button', class: 'rbtn', 'aria-haspopup': 'dialog', 'aria-label': 'Report layout', title: 'Report layout' }, ic('columns'))
+    : h('button', { type: 'button', class: 'btn secondary rp-every-btn', 'aria-haspopup': 'dialog' }, ic('columns'), h('span', null, 'Report layout'));
+  b.addEventListener('click', () => {
+    if (d.layouts && d.layouts.state === 'error') { toast('Could not read this brand\'s report layout. Try again in a moment.', { tone: 'bad' }); return; }
+    openBuilder({ brand: d.b, current: d.layouts ? d.layouts.current : null, currentId: d.layouts ? d.layouts.currentId : null, onDone: () => refresh() });
+  });
+  return b;
+}
+/* the chip beside the state: the team sees when this report is not in today's order ("Layout as sent" on a sent one) */
+function layoutChip(d, order) {
+  if (!TEAM || !d.layout) return null;
+  const def = DEFAULT_ORDER.page;
+  if (order.length === def.length && order.every((k, i) => k === def[i])) return null;
+  return h('span', { class: 'rp-lay-chip', title: d.sent ? 'This report keeps the layout it was sent with' : 'This brand\'s report layout, set in Report layout' }, ic('columns'), d.sent ? 'Layout as sent' : 'Custom layout');
+}
+
 /* ---------- 1. the cover ---------- */
-function cover(d, ctx, st, srcLine, busy) {
+/* top = the top zone keys in order ('numbers', 'read'; either may be gone). The default ['numbers', 'read'] draws the
+   cover exactly as before: the tiles, then our read in the right column (a long read full width under it). */
+function cover(d, ctx, st, srcLine, busy, top = ['numbers', 'read'], chip = null) {
   const prev = stepPeriod(d.p, -1, d.today), next = stepPeriod(d.p, 1, d.today);
   const step = (p, dir) => {
     if (!p) return h('span', { class: 'rp-step off', 'aria-hidden': 'true' }, ic(dir < 0 ? 'chevron-left' : 'chevron-right'));
@@ -208,7 +249,7 @@ function cover(d, ctx, st, srcLine, busy) {
   const asOf = d.useFrozen ? d.frozen.generatedAt : s.asOf;
   const head = h('div', { class: 'rp-cv-head' },
     h('p', { class: 'rp-eyebrow' }, KIND_WORD[d.p.kind], ' · ', d.b.name),
-    h('div', { class: 'rp-period' }, step(prev, -1), h('h2', { class: 'rp-pname' }, d.name), step(next, 1), TEAM || d.sent ? pill(st.tone, st.text) : null),
+    h('div', { class: 'rp-period' }, step(prev, -1), h('h2', { class: 'rp-pname' }, d.name), step(next, 1), TEAM || d.sent ? pill(st.tone, st.text) : null, chip),
     h('p', { class: 'rp-dates muted' }, asOf ? (d.useFrozen ? (d.sent ? 'Numbers as sent, made ' : 'Numbers as they will be sent, made ') : 'Numbers as of ') + stamp(asOf, d.b.tz) : 'Not read yet'));
   /* review S4: an online store report is never compared with a live read of every channel (the gap is Amazon and the
      other channels, not refunds) */
@@ -229,16 +270,19 @@ function cover(d, ctx, st, srcLine, busy) {
   const sg = spendUnread(d.spend);
   const gap = sg.length ? `Leaves out ${sg.join(' and ')} spend (not read)` : null;
   const cacGoal = d.ncCost.goal && d.ncCost.goal.value != null ? d.ncCost.goal : null;
-  const tiles = h('div', { class: 'rp-tiles' },
+  const hasNum = top.includes('numbers'), hasRead = top.includes('read');
+  const tiles = !hasNum ? null : h('div', { class: 'rp-tiles' },
     tile(d.spend, d, { key: 'ad_spend', gap, foot: 'Each platform' }),
     tile(d.mer, d, { key: 'store_mer', gap, goal: goalMer, foot: ['Store sales / all ad spend', goalMer ? gName(goalMer) : 'No goal set', be ? 'Break-even ' + rx(be.value) : null].filter(Boolean).join(' · '), missing: tileMissing('store_mer', { spend: spendV }) }),
     tile(d.nc, d, { key: 'new_customers', foot: d.useFrozen ? asSent(d) : d.nc.source ? d.nc.source.name : '' }),
     tile(d.ncCost, d, { key: 'cac', gap, goal: cacGoal, foot: ['Ad spend / new customers', cacGoal ? gName(cacGoal) : null].filter(Boolean).join(' · '), missing: tileMissing('cac', { spend: spendV, newCustomers: ncV }) }));
   /* a long read (past about 8 lines) runs full width under the cover so the left column never ends in a hole */
-  const txt = readText(d);
+  const txt = hasRead ? readText(d) : null;
   const longRead = !!txt && (txt.length > 420 || txt.split('\n').length > 7);
-  const right = h('div', { class: 'rp-cv-r' }, tiles, longRead ? null : ourRead(d, ctx));
-  return block({ title: null, glow: true, hero: true, cls: 'rp-cover', share: false }, h('div', { class: 'rp-cv' }, left, right), longRead ? h('div', { class: 'rp-cv-read' }, ourRead(d, ctx)) : null);
+  const kids = top.map(k => (k === 'numbers' ? tiles : k === 'read' && !longRead ? ourRead(d, ctx) : null)).filter(Boolean);
+  /* nothing left for the right column (both taken off, or only a long read): the cover is one column */
+  const right = kids.length ? h('div', { class: 'rp-cv-r' }, ...kids) : null;
+  return block({ title: null, glow: true, hero: true, cls: 'rp-cover', share: false }, h('div', { class: right ? 'rp-cv' : 'rp-cv rp-cv-solo' }, left, right), longRead ? h('div', { class: 'rp-cv-read' }, ourRead(d, ctx)) : null);
 }
 function frozenLine(d, ctx, moved) {
   if (!d.row) return h('p', { class: 'rp-frz muted' }, 'Live numbers for these dates: no report is made for them yet.');

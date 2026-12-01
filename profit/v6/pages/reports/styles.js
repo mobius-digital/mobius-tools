@@ -314,4 +314,46 @@ export const CSS = `
 .rpp-btns { display: flex; flex-wrap: wrap; gap: var(--sp-2); align-items: center; }
 .rpp-err { margin: 0; padding: var(--sp-2) var(--sp-3); border-radius: var(--r-ctl); background: var(--bad-bg); color: var(--bad); font-size: var(--fs-13, 13px); }
 .rpp-err[hidden] { display: none; }
+/* report layout (builder.js, 2026-12-01): the chip beside the state, the one-column cover, the builder drawer */
+.rp-cv.rp-cv-solo { grid-template-columns: minmax(0, 1fr); }
+.rp-lay-chip { display: inline-flex; align-items: center; gap: 4px; font-size: var(--fs-12); line-height: var(--lh-12); color: var(--ink-2); background: var(--surface-2); box-shadow: inset 0 0 0 1px var(--line-strong); border-radius: var(--r-pill); padding: 3px 9px; }
+.rp-lay-chip .ic { width: 12px; height: 12px; }
+.rp-bld { display: flex; flex-direction: column; gap: var(--sp-3); }
+.rp-bld-p { margin: 0; font-size: var(--fs-13); line-height: var(--lh-13); color: var(--ink-2); }
+.rp-bld-st { margin: 0; font-size: var(--fs-12); line-height: var(--lh-12); min-height: var(--lh-12); }
+.rp-bld-st.muted { color: var(--muted); }
+.rp-bld-st.bad { color: var(--bad); }
+.rp-bld .rp-sub { margin: var(--sp-2) 0 0; }
+.rp-bld-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--sp-2); }
+.rp-bld-row { display: flex; align-items: center; gap: var(--sp-2); min-height: 56px; padding: var(--sp-1) var(--sp-1) var(--sp-1) var(--sp-3); border-radius: var(--r-ctl); background: var(--surface); box-shadow: inset 0 0 0 1px var(--line-strong); }
+.rp-bld-row.top { background: var(--surface-2); }
+.rp-bld-row[draggable="true"] { cursor: grab; }
+.rp-bld-row.lifted { opacity: .5; }
+.rp-bld-row.over { box-shadow: inset 0 0 0 2px var(--brand); }
+.rp-bld-grip { display: inline-flex; color: var(--faint); flex: none; }
+.rp-bld-grip .ic { width: 16px; height: 16px; }
+.rp-bld-n { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.rp-bld-n b { font-size: var(--fs-14); line-height: var(--lh-14); font-weight: 600; color: var(--ink); }
+.rp-bld-m { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: var(--fs-12); line-height: var(--lh-12); color: var(--muted); }
+.rp-bld-chip { font-size: var(--fs-11); line-height: var(--lh-11); color: var(--ink-2); background: var(--surface-3); border-radius: var(--r-pill); padding: 1px 8px; }
+.rp-bld-acts { display: flex; gap: 2px; flex: none; }
+.rp-bld-b { width: 44px; height: 44px; display: inline-flex; align-items: center; justify-content: center; border: 0; border-radius: var(--r-ctl); background: none; color: var(--ink-2); cursor: pointer; }
+.rp-bld-b .ic { width: 16px; height: 16px; }
+.rp-bld-b:hover:not(:disabled) { background: var(--row-hover); color: var(--ink); }
+.rp-bld-b:focus-visible, .rp-bld-addb:focus-visible { outline: none; box-shadow: var(--focus); }
+.rp-bld-b:disabled { color: var(--faint); opacity: .45; cursor: default; }
+.rp-bld-add { display: flex; flex-direction: column; gap: var(--sp-3); }
+.rp-bld-g h4 { margin: 0 0 var(--sp-1); font-size: var(--fs-12); line-height: var(--lh-12); font-weight: 600; color: var(--muted); }
+.rp-bld-gb { display: flex; flex-wrap: wrap; gap: var(--sp-2); }
+.rp-bld-addb { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 var(--sp-3); border: 0; border-radius: var(--r-ctl); background: var(--surface); box-shadow: inset 0 0 0 1px var(--line-strong); color: var(--ink); font: inherit; font-size: var(--fs-13); cursor: pointer; }
+.rp-bld-addb .ic { width: 14px; height: 14px; color: var(--brand-ink, var(--ink-2)); }
+.rp-bld-addb small { font-size: var(--fs-11); color: var(--muted); }
+.rp-bld-addb:hover { background: var(--row-hover); }
+.rp-bld-none { margin: 0; font-size: var(--fs-13); }
+.rp-bld-f { display: flex; justify-content: flex-start; padding-top: var(--sp-3); border-top: 1px solid var(--line); margin-top: var(--sp-2); }
+.rp-bld-reset { min-height: 44px; }
+@media (max-width: 767px) {
+  .rp-bld-row { padding-left: var(--sp-2); }
+  .rp-bld-acts { gap: 0; }
+}
 `;
