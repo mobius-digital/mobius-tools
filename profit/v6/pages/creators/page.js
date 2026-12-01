@@ -55,7 +55,7 @@ export function mount(el, ctx, tab, drawTab) {
     /* no key: no counts beside the tabs (there is nothing to count, not zero) */
     ctx.setHead({ tabs: tabRow(ctx, tab, st.view.has_key ? tabCounts(st.view, st.review) : {}) });
     if (!st.view.has_key) {
-      swap(root, empty({ title: 'No creator program connected for this brand', text: 'Creator videos show here once the brand has a Trybe key. It is added in Brand settings in the current app.', icon: 'video' }));
+      swap(root, empty({ title: ctx.brand.name + ' is not on Trybe', text: 'Creator videos, creators and payouts show here once the brand runs a Trybe creator program and its Trybe key is saved in Brand settings.', icon: 'video' }));
       return;
     }
     const top = h('div', { class: 'cr-top' });

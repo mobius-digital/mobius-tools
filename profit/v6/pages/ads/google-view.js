@@ -162,7 +162,7 @@ function typeTable({ rows, spend, goal, cur }) {
   const all = rem ? [...types, rem] : types;
   const whole = wholeColumn(all.map(r => r.spend).concat(total.spend), 'money');
   const n = (id, label, format, x = {}) => ({ id, label, format, align: 'right', ...x, value: r => (r.level === 'remainder' ? null : r[id]) });
-  return dataTable({ id: 'ads.google.types', label: 'Google by campaign type', currency: cur, sort: { by: 'spend', dir: 'desc' }, rows: all, total, wrapNames: true,
+  return dataTable({ rowHeight: 'roomy', id: 'ads.google.types', label: 'Google by campaign type', currency: cur, sort: { by: 'spend', dir: 'desc' }, rows: all, total, wrapNames: true,
     columns: [
       { id: 'name', label: 'Campaign type', pinned: true, format: 'text', width: 200, value: r => r.name, cell: r => h('span', { class: 'c-nm' }, h('span', { class: 'c-nmt' }, r.name), r.campaigns > 1 ? h('span', { class: 'c-sub' }, r.campaigns + ' campaigns') : null), totalCell: false },
       { id: 'spend', label: 'Spend', format: 'money', align: 'right', width: 150, source: 'google', value: r => r.spend,
@@ -189,7 +189,7 @@ function campaignsView({ win, cur, rows, spend, camps, goal }) {
   let status = 'all', q = '';
   const keep = r => (status === 'all' || (deliveryOf(r.status) || 'Off') === status) && matches(r.name, q);
   const shown = () => { const f = rows.filter(keep); return rem && status === 'all' && !q ? [...f, rem] : f; };
-  const t = dataTable({ id: 'ads.google.campaigns', label: 'Google campaigns', currency: cur, sort: { by: 'spend', dir: 'desc' }, total: { ...total, roas: listedSpend ? total.value / listedSpend : null },
+  const t = dataTable({ rowHeight: 'roomy', id: 'ads.google.campaigns', label: 'Google campaigns', currency: cur, sort: { by: 'spend', dir: 'desc' }, total: { ...total, roas: listedSpend ? total.value / listedSpend : null },
     wrapNames: true, zeroFlag: { test: r => zeroResult(r, 'conversions'), label: 'No sales' },
     rows: shown(), empty: { title: 'No campaigns on this tab', text: 'Pick another tab or clear the search.' },
     columns: [
@@ -236,7 +236,7 @@ async function termsView({ brand, win, cur, rows: campRows = [] }) {
   const n = (id, label, format) => ({ id, label, format, align: 'right', value: x => x[id] });
   let filter = null;
   const shown = () => (filter === 'sold' ? rows.filter(x => +x.conversions > 0) : filter === 'none' ? rows.filter(x => !(+x.conversions > 0)) : filter === 'hidden' ? [] : rows);
-  const t = dataTable({ id: 'ads.google.terms', label: 'Search terms', currency: cur, rows: shown(), sort: { by: 'spend', dir: 'desc' },
+  const t = dataTable({ rowHeight: 'roomy', id: 'ads.google.terms', label: 'Search terms', currency: cur, rows: shown(), sort: { by: 'spend', dir: 'desc' },
     wrapNames: true, zeroFlag: { test: x => zeroResult(x, 'conversions'), label: 'No sale' },
     empty: { title: 'Google does not list these terms', text: 'Search spend Google keeps back from the term report. Pick another part of the bar.' },
     columns: [{ id: 'name', label: 'Search term', pinned: true, format: 'text', width: 260, value: x => x.name, cell: x => h('span', { class: 'c-nm' }, h('span', { class: 'c-nmt' }, x.name), h('span', { class: 'c-sub' }, [x.campaign, x.adGroup].filter(Boolean).join(' › '))) },
@@ -270,7 +270,7 @@ async function pmaxView({ brand, win, cur }) {
   const g = (r.groups || []).map((x, i) => ({ id: 'g' + i, name: x.name || 'Asset group', campaign: x.campaign || null, strength: x.strength || null, spend: num(x.spend), clicks: num(x.clicks), conversions: num(x.conversions), value: num(x.value) }));
   const n = (id, label, format) => ({ id, label, format, align: 'right', value: x => x[id] });
   const list = !g.length ? h('p', { class: 'muted' }, r.groupsError ? 'Asset groups: ' + r.groupsError : 'No Performance Max asset groups spent in this window.') :
-    dataTable({ id: 'ads.google.pmax', label: 'Performance Max asset groups', currency: cur, rows: g, sort: { by: 'spend', dir: 'desc' }, wrapNames: true,
+    dataTable({ rowHeight: 'roomy', id: 'ads.google.pmax', label: 'Performance Max asset groups', currency: cur, rows: g, sort: { by: 'spend', dir: 'desc' }, wrapNames: true,
       zeroFlag: { test: x => zeroResult(x, 'conversions'), label: 'No sales' },
       columns: [{ id: 'name', label: 'Asset group', pinned: true, format: 'text', width: 260, value: x => x.name, cell: x => h('span', { class: 'c-nm' }, h('span', { class: 'c-nmt' }, x.name), x.campaign ? h('span', { class: 'c-sub' }, x.campaign) : null) },
         { id: 'strength', label: 'Strength', value: x => x.strength, cell: x => x.strength || '' }, n('spend', 'Spend', 'money'), n('clicks', 'Clicks', 'count'), n('conversions', 'Orders, Google', 'count'), n('value', withModel('Sales', 'platform', 'google'), 'money')] }).el;
@@ -288,7 +288,7 @@ async function adsView({ brand, win, cur }) {
   });
   if (!a.length) return empty({ title: 'No ads from ' + win.dates });
   const n = (id, label, format) => ({ id, label, format, align: 'right', value: x => x[id] });
-  const t = dataTable({ id: 'ads.google.ads', label: 'Google ads', currency: cur, rows: a, sort: { by: 'spend', dir: 'desc' }, wrapNames: true,
+  const t = dataTable({ rowHeight: 'roomy', id: 'ads.google.ads', label: 'Google ads', currency: cur, rows: a, sort: { by: 'spend', dir: 'desc' }, wrapNames: true,
     zeroFlag: { test: x => zeroResult(x, 'conversions'), label: 'No sales' },
     columns: [{ id: 'name', label: 'Ad', pinned: true, format: 'text', width: 300, value: x => x.name, cell: x => h('span', { class: 'c-nm' }, h('span', { class: 'c-nmt' }, x.name), x.path ? h('span', { class: 'c-sub' }, x.path) : null, x.heads ? h('span', { class: 'g-heads' }, x.heads) : null) },
       { id: 'strength', label: 'Strength', value: x => x.strength, cell: x => x.strength || '' }, n('spend', 'Spend', 'money'), n('clicks', 'Clicks', 'count'), n('conversions', 'Orders, Google', 'count'), n('value', withModel('Sales', 'platform', 'google'), 'money')] });
