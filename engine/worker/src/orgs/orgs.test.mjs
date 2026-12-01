@@ -11,7 +11,7 @@ const sample = name => JSON.parse(readFileSync(new URL(`./samples/${name}.json`,
 const old = {
   'GET /api/team': () => ({ domain: 'agency.test', owner: 'owner@agency.test', members: [] }),
   'GET /api/clients': () => ({ clients: [], locus: 'https://app.agency.test/' }),
-  'GET /api/settings': () => ({ slackInteractive: true, hasSlackToken: true, hasTwKey: false, buyerOwner: 'Pat', buyerChannel: 'C0AGENCY003' }),
+  'GET /api/settings': () => ({ slackInteractive: true, hasSlackToken: true, hasTwKey: false, features: { creatorProgram: true }, buyerOwner: 'Pat', buyerChannel: 'C0AGENCY003' }),
 };
 const opts = { groups: ['orgs'], old };
 const world = (rows = {}) => makeEnv({ ...opts, rows });
@@ -187,10 +187,18 @@ test('GET /ah/api/settings: same shape as the sample, and the old fallbacks when
     marketHandles: '', marketChatter: true, seasonTab: { label: 'Black Friday', mode: 'auto' }, dailyBriefsChannel: '',
     briefClientStyle: 'short', todayPost: true, actionRemind: true, minOffPost: true, buyerOwner: 'Pat', buyerChannel: 'C0AGENCY003',
     buyerPost: true, launchDays: 'mon,thu', buyerAI: true, morningHour: 5, morningCard: true, dailyBriefsError: null,
-    hasSlackToken: true, hasTwKey: false, checkinAutoApprove: true, askInClientChannels: true, slackIndexClient: true };
+    hasSlackToken: true, hasTwKey: false, features: { creatorProgram: true }, checkinAutoApprove: true, askInClientChannels: true, slackIndexClient: true };
   const { meta, ...got } = r.json;
   assert.deepEqual(got, want);
   assert.equal(meta.engine, 'new');
+});
+
+test('GET /ah/api/settings: features is null when the old worker sends none', async () => {
+  const env = makeEnv({ ...opts, old: { ...old, 'GET /api/settings': () => ({ slackInteractive: true, hasSlackToken: true, hasTwKey: false }) } });
+  const r = await call(env, 'GET', '/ah/api/settings', { token: TEAM });
+  assert.equal(r.status, 200);
+  assert.ok('features' in r.json);
+  assert.equal(r.json.features, null);
 });
 
 test('GET /ah/api/settings: stored values are read the old way', async () => {
