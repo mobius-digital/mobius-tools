@@ -90,9 +90,14 @@ scopes = "read_orders,read_customers,read_products,read_reports,read_inventory,r
 # updates" inside the app (worker/src/shopifyapp.js OPTIONAL_SCOPES, App Bridge shopify.scopes.request).
 #   write_products   change a product's status, title, tags, price
 #   write_discounts  create a discount code, or switch one off / on
-# Do NOT add write_pixels or read_customer_events until the app ships a pixel: access with nothing to show for it
-# is what gets an app sent back.
-optional_scopes = [ "write_products", "write_discounts" ]
+# 2026-12-01: write_pixels and read_customer_events, optional too; ships with extensions/locus-pixel (and the theme
+# embed extensions/locus-embed). Asked only when the owner presses "Turn on visit tracking" in the app (shoppixel.js).
+#   write_pixels  turn on the app's own web pixel, which measures visits and checkouts so sales can be credited to ads
+#   read_customer_events  receive the storefront and checkout events that pixel subscribes to
+# Optional is allowed for any scope that is not also required and needs no Shopify approval (neither of these does):
+# shopify.dev/docs/apps/build/authentication-authorization/app-installation/manage-access-scopes
+# shopify.dev/docs/api/usage/access-scopes ("Creating or updating a pixel needs write_pixels and read_customer_events")
+optional_scopes = [ "write_products", "write_discounts", "write_pixels", "read_customer_events" ]
 
 # false = Shopify MANAGED installation (2026-11-15): Shopify shows the grant screen from these scopes, then opens the
 # embedded app, which swaps its session token for an offline token (token exchange, worker/src/shopifyapp.js). The

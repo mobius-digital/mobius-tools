@@ -19,6 +19,7 @@
  * sentence about an agency, no button that contacts one. Support contact lives in the App Store listing.
  */
 import { shopToken, exchangeSessionToken } from './shoptoken.js';
+import { pixelStatus, pixelOn, pixelOff, embedLink } from './shoppixel.js';
 /** The REQUIRED scopes, asked at install. ONE list: worker.js SHOPIFY_SCOPES is this joined, and `scopes` in
  *  profit/shopify.app.toml must be the same (test-shopifyapp.mjs checks it), or the next `shopify app deploy` undoes
  *  a scope change made in the Dev Dashboard. A store installed before a change is asked for the new ones by Shopify
@@ -38,8 +39,12 @@ export const holdsScope = (granted, s) => {
 };
 /** Required scopes a store does not hold yet (an empty list when it holds them all). */
 export const missingScopes = granted => REQUIRED_SCOPES.filter(s => !holdsScope(granted, s));
-/** Asked for inside the app, only by a store that wants them (shopify.app.toml optional_scopes). */
-export const OPTIONAL_SCOPES = ['write_products', 'write_discounts'];
+/** Asked for inside the app, only by a store that wants them (shopify.app.toml optional_scopes). Two separate asks:
+ *  product and discount updates (WRITE_SCOPES, 2026-11-24) and visit tracking (PIXEL_SCOPES, 2026-12-01: the app's
+ *  own web pixel, extensions/locus-pixel, switched on per store by shoppixel.js). */
+export const WRITE_SCOPES = ['write_products', 'write_discounts'];
+export const PIXEL_SCOPES = ['write_pixels', 'read_customer_events'];
+export const OPTIONAL_SCOPES = [...WRITE_SCOPES, ...PIXEL_SCOPES];
 const API = '2026-07';
 const SHOP_RE = /^[a-zA-Z0-9][a-zA-Z0-9-]*\.myshopify\.com$/;
 const enc = new TextEncoder();
@@ -131,6 +136,8 @@ export async function appReport(env, shop, token, days, F) {
 const ACCESS_NOTE = 'This app now reads more of your store (order history, fulfillment, shipping, payouts and store content) so the numbers are complete. Please review and approve the updated read access. Everything below keeps working meanwhile.';
 const OPT_OFF = 'This app only reads your store. If you also want it to update products (status, title, tags, price) and create or switch off discount codes, you can allow that here. It is off until you turn it on, and you can remove it again at any time.';
 const OPT_ON = 'This app can update products (status, title, tags, price) and create or switch off discount codes in your store. You can remove this access at any time.';
+const PX_OFF = 'Measure visits, carts and checkouts on your store so each sale can be credited to the ad or email that brought it. Turning it on asks Shopify for two permissions (web pixel and customer events). It follows the cookie consent on your store: nothing is measured for a shopper who has not allowed it. No names, emails, addresses or IP addresses are stored.';
+const PX_ON = 'Visit tracking is on. Last step: switch on the app embed in your theme (it puts a visitor id on the cart so each order can be matched to its visit), then press Save in the theme editor.';
 /** The page. App Bridge reads the API key from the meta tag and hands out session tokens; nothing is stored. */
 function page(apiKey) {
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
@@ -156,6 +163,9 @@ table{width:100%;border-collapse:collapse}td,th{text-align:left;padding:7px 4px;
 <div class="card" id="optCard" style="margin-top:12px" hidden><div class="k">Optional access</div>
 <p style="margin:6px 0 10px" id="optText">This app only reads your store. If you also want it to update products (status, title, tags, price) and create or switch off discount codes, you can allow that here. It is off until you turn it on, and you can remove it again at any time.</p>
 <button id="optAllow">Allow product and discount updates</button><button id="optRemove" hidden>Remove this access</button></div>
+<div class="card" id="pxCard" style="margin-top:12px" hidden><div class="k">Visit tracking</div>
+<p style="margin:6px 0 10px" id="pxText"></p><p class="muted" id="pxStatus" style="margin:0 0 10px"></p>
+<button class="primary" id="pxOn">Turn on visit tracking</button> <button id="pxEmbed" hidden>Open theme editor</button> <button id="pxOff" hidden>Turn off</button></div>
 <p class="muted" id="status">Loading...</p></main>
 <script>
 const $=id=>document.getElementById(id);const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -174,7 +184,7 @@ async function load(){$('status').textContent='Loading...';try{
 }catch(e){$('status').textContent='Could not load. Try Refresh.';}}
 $('refresh').onclick=load;$('days').onchange=load;
 /* Optional access: asked for here, by the store, never at install. The card stays hidden if App Bridge cannot say. */
-const API_KEY=${JSON.stringify(apiKey)};const ACCESS_NOTE=${JSON.stringify(ACCESS_NOTE)};const OPT=${JSON.stringify(OPTIONAL_SCOPES)};const OPT_OFF=${JSON.stringify(OPT_OFF)};const OPT_ON=${JSON.stringify(OPT_ON)};
+const API_KEY=${JSON.stringify(apiKey)};const ACCESS_NOTE=${JSON.stringify(ACCESS_NOTE)};const OPT=${JSON.stringify(WRITE_SCOPES)};const PX=${JSON.stringify(PIXEL_SCOPES)};const PX_OFF=${JSON.stringify(PX_OFF)};const PX_ON=${JSON.stringify(PX_ON)};const OPT_OFF=${JSON.stringify(OPT_OFF)};const OPT_ON=${JSON.stringify(OPT_ON)};
 async function opt(){try{const q=await shopify.scopes.query();const has=OPT.every(x=>(q.granted||[]).includes(x));
  $('optCard').hidden=false;$('optAllow').hidden=has;$('optRemove').hidden=!has;$('optText').textContent=has?OPT_ON:OPT_OFF;
 }catch(e){$('optCard').hidden=true;}}
@@ -187,7 +197,17 @@ $('accessBtn').onclick=async()=>{try{await shopify.scopes.request(missing);await
  const shop=String((shopify.config&&shopify.config.shop)||'').split('.myshopify.com')[0];if(shop)open('https://admin.shopify.com/store/'+encodeURIComponent(shop)+'/oauth/install?client_id='+encodeURIComponent(API_KEY),'_top');};
 $('optAllow').onclick=async()=>{try{await shopify.scopes.request(OPT);}catch(e){}await tell();opt();};
 $('optRemove').onclick=async()=>{try{await shopify.scopes.revoke(OPT);}catch(e){}await tell();opt();};
-load().then(tell);opt();
+/* Visit tracking (the app's web pixel): shown only for a store the app can track for. Turn on asks Shopify for the two
+   pixel permissions, then the server switches the pixel on (webPixelCreate). The theme embed is the owner's last step. */
+let pxLink=null;
+function pxShow(d){if(!d||!d.available){$('pxCard').hidden=true;return;}$('pxCard').hidden=false;pxLink=d.embed_link;
+ $('pxText').textContent=d.on?PX_ON:PX_OFF;$('pxOn').hidden=!!d.on;$('pxOff').hidden=!d.on;$('pxEmbed').hidden=!d.on||!pxLink;
+ $('pxStatus').textContent=d.on?('Last visit received: '+(d.last_event_at||'none yet')+(d.embed_on?'. Theme embed: on.':d.embed_seen_at?'. Theme embed: not seen in the last day.':'. Theme embed: not seen yet.')):(d.error||'');}
+async function px(method,body){try{const t=await shopify.idToken();const r=await fetch('/shopify/app/api/pixel',{method,headers:{Authorization:'Bearer '+t,'Content-Type':'application/json'},body:body?JSON.stringify(body):undefined});pxShow(await r.json());}catch(e){$('pxCard').hidden=true;}}
+$('pxOn').onclick=async()=>{try{await shopify.scopes.request(PX);}catch(e){}await px('POST',{on:true});};
+$('pxOff').onclick=()=>px('POST',{on:false});
+$('pxEmbed').onclick=()=>{if(pxLink)open(pxLink,'_top');};
+load().then(tell);opt();px('GET');
 </script></body></html>`;
 }
 
@@ -216,7 +236,7 @@ export async function handleShopifyApp(request, env, url, { F = fetch, saveToken
     if (url.searchParams.get('embedded') !== '1') return Response.redirect(`https://${shop}/admin/apps/${env.SHOPIFY_API_KEY}`, 302);
     return new Response(page(env.SHOPIFY_API_KEY), { headers: { 'Content-Type': 'text/html; charset=utf-8', 'Content-Security-Policy': frame, 'Cache-Control': 'no-store' } });
   }
-  if (url.pathname === '/shopify/app/api/report' || url.pathname === '/shopify/app/api/scopes') {
+  if (url.pathname === '/shopify/app/api/report' || url.pathname === '/shopify/app/api/scopes' || url.pathname === '/shopify/app/api/pixel') {
     const json = (o, s = 200) => new Response(JSON.stringify(o), { status: s, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } });
     const tok = String(request.headers.get('Authorization') || '').replace(/^Bearer\s+/i, '');
     const v = await verifySessionToken(env, tok);
@@ -249,6 +269,7 @@ export async function handleShopifyApp(request, env, url, { F = fetch, saveToken
         if (scopes) await env.DB.prepare(`UPDATE p_shopify SET scopes = ?2 WHERE shop = ?1`).bind(v.shop, scopes).run().catch(() => {});
         return json({ ok: true, scopes: scopes ? scopes.split(',') : [], missing: scopes ? missingScopes(scopes) : [] });
       }
+      if (url.pathname === '/shopify/app/api/pixel') return json(await appPixel(request, env, v.shop, access, F));
       try { return json(await appReport(env, v.shop, access, url.searchParams.get('days'), F)); }
       catch (e) {
         /* 401: the stored token is dead (reinstalled, or access taken back). Anything else that left the report with
@@ -266,5 +287,29 @@ export async function handleShopifyApp(request, env, url, { F = fetch, saveToken
     }
   }
   return null;
+}
+/** GET: the store's visit tracking state. POST {on}: turn it on (needs the two pixel scopes, which the page has just
+ *  asked for) or off. The granted scopes are read from Shopify, never taken from the page. Only a store matched to a
+ *  brand can turn it on (available: false hides the card). */
+async function appPixel(request, env, shop, access, F) {
+  const d = await gql(F, shop, access, `{ currentAppInstallation { accessScopes { handle } } }`);
+  const scopes = (d.currentAppInstallation?.accessScopes || []).map(x => x.handle).filter(Boolean).join(',');
+  if (scopes) await env.DB.prepare(`UPDATE p_shopify SET scopes = ?2 WHERE shop = ?1`).bind(shop, scopes).run().catch(() => {});
+  const row = await env.DB.prepare(`SELECT act_id FROM p_shopify WHERE shop = ?1`).bind(shop).first().catch(() => null);
+  const base = verify => pixelStatus(env, shop, { scopes, token: verify ? access : null, F }).then(s => ({ ...s, available: !!row?.act_id, embed_link: embedLink(shop, env.SHOPIFY_API_KEY) }));
+  if (request.method === 'POST') {
+    const b = await request.json().catch(() => ({}));
+    try {
+      if (b.on === false) await pixelOff(env, shop, { token: access, F });
+      else await pixelOn(env, shop, { token: access, scopes, actId: row?.act_id, F });
+    } catch (e) {
+      if (e.status === 401) throw e;
+      console.error('pixel switch failed', shop, e.code || e.status || '', e.message || '');
+      return { ...(await base()), error: e.code === 'needs_scopes' ? 'Shopify did not grant the two permissions. Press Turn on again and choose Allow.' : 'Visit tracking could not be switched just now. Try again.' };
+    }
+  }
+  /* A GET also asks Shopify whether the pixel still exists (a reinstall removes it), so the card never says "on"
+     for a pixel that is gone. */
+  return base(request.method === 'GET');
 }
 export const _test = { page };

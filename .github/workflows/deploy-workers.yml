@@ -75,6 +75,9 @@ jobs:
           fi
           for d in ${{ steps.changed.outputs.dirs }}; do
             [ -f "$d/wrangler.toml" ] || { echo "skip $d (no wrangler.toml)"; continue; }
+            # A worker whose Cloudflare resources are not made yet (a TODO-CREATE id in its wrangler.toml, like
+            # track/worker until its D1, queue and bucket exist) is skipped, not deployed into a failure.
+            if grep -q 'TODO-CREATE' "$d/wrangler.toml"; then echo "::warning::skip $d (wrangler.toml still has TODO-CREATE ids)"; continue; fi
             echo "::group::deploying $d"
             if [ "$d" = "ledger/worker" ]; then
               node ledger/worker/test-regressions.cjs

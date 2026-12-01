@@ -73,6 +73,7 @@ The to do list for the day the keys move to the engine. Each row is one forward 
 | GET | `/pw/api/requests` | pw | profit/worker/src/worker.js | no old route on this side: the old answer is passed through so the screens see what they saw before |
 | GET | `/pw/api/season/war` | pw | profit/worker/src/season.js | protected file (season.js) and it reads the tracker live |
 | GET | `/pw/api/season` | pw | profit/worker/src/season.js | protected file (season.js): forwarded, never ported |
+| GET | `/pw/api/shopify/pixel` | pw | profit/worker/src/shoppixel.js | reads the pixel status the profit worker keeps next to the store's Shopify token |
 
 ## Borrowed fields
 

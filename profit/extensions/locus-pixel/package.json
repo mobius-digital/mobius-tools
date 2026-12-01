@@ -1,0 +1,10 @@
+{
+  "name": "locus-pixel",
+  "private": true,
+  "type": "module",
+  "version": "1.0.0",
+  "main": "src/index.js",
+  "devDependencies": {
+    "@shopify/web-pixels-extension": "^2.0.0"
+  }
+}

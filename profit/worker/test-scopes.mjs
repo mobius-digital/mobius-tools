@@ -2,7 +2,7 @@
 // or the next `shopify app deploy` undoes a change made in the Dev Dashboard. Run: node test-scopes.mjs
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { REQUIRED_SCOPES, OPTIONAL_SCOPES, holdsScope, missingScopes } from './src/shopifyapp.js';
+import { REQUIRED_SCOPES, OPTIONAL_SCOPES, WRITE_SCOPES, PIXEL_SCOPES, holdsScope, missingScopes } from './src/shopifyapp.js';
 const toml = readFileSync(new URL('../shopify.app.toml', import.meta.url), 'utf8');
 const req = (toml.match(/^scopes\s*=\s*"([^"]*)"/m) || [])[1];
 assert.ok(req, 'toml has a scopes line');
@@ -28,6 +28,14 @@ const ADDED = ['read_locations', 'read_fulfillments', 'read_assigned_fulfillment
   'read_content', 'read_themes', 'read_all_orders'];
 for (const s of ADDED) { assert.ok(REQUIRED_SCOPES.includes(s), s + ' required'); assert.ok(req.split(',').includes(s), s + ' in toml'); assert.match(toml, new RegExp('^#\\s+' + s + '\\s+\\S', 'm'), s + ' has a why line'); }
 for (const s of ['write_pixels', 'read_customer_events', 'read_gift_cards']) assert.ok(!req.includes(s) && !REQUIRED_SCOPES.includes(s), s + ' not asked');
+// 2026-12-01 (own tracking PR 2): the two pixel scopes are OPTIONAL, each with a why line, and never required.
+for (const s of ['write_pixels', 'read_customer_events']) {
+  assert.ok(OPTIONAL_SCOPES.includes(s), s + ' optional'); assert.ok(!REQUIRED_SCOPES.includes(s), s + ' not required');
+  assert.match(toml, new RegExp('^#\\s+' + s + '\\s+\\S', 'm'), s + ' has a why line');
+}
+assert.deepEqual(OPTIONAL_SCOPES, [...WRITE_SCOPES, ...PIXEL_SCOPES], 'optional = product/discount writes + pixel');
+assert.doesNotMatch(toml, /Do NOT add write_pixels/, 'the old do-not-add line is gone');
+assert.match(toml, /^use_legacy_install_flow = false$/m, 'managed installation stays on');
 assert.equal(new Set(REQUIRED_SCOPES).size, REQUIRED_SCOPES.length, 'no scope listed twice');
 // a store that approved only the first eleven is told exactly the twelve new ones, and nothing throws
 assert.deepEqual(missingScopes(REQUIRED_SCOPES.slice(0, 11).join(',')), ADDED, 'the twelve new scopes are what an existing store is missing');

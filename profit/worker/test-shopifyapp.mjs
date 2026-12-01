@@ -98,7 +98,7 @@ await ok('no token yet (fresh managed install): exchanged with expiring=1, the w
   assert.equal(tokenCalls.at(-1).subject_token, tok); assert.equal(tokenCalls.at(-1).subject_token_type, 'urn:ietf:params:oauth:token-type:id_token');
 });
 await ok('optional access: asked for in the app, not at install; the store\'s answer is read back from Shopify and stored', async () => {
-  assert.deepEqual(OPTIONAL_SCOPES, ['write_products', 'write_discounts']);
+  assert.deepEqual(OPTIONAL_SCOPES, ['write_products', 'write_discounts', 'write_pixels', 'read_customer_events']);
   const html = await (await call(`/shopify/app?shop=${SHOP}&embedded=1`)).text();
   assert.match(html, /shopify\.scopes\.request\(OPT\)/); assert.match(html, /shopify\.scopes\.revoke\(OPT\)/); assert.match(html, /Allow product and discount updates/);
   setRow({ access_token: 'tok', scopes: 'read_orders,read_products' }); ordersMode = 'ok';
