@@ -65,6 +65,28 @@ await ok('Apply waits for a Check of the same body, sends only the ready ads, dr
   } finally { setWriter(null); }
 });
 
+await ok('a Check remembers the locked ads and the next Check leaves them out; Apply still works', async () => {
+  const sent = [];
+  setWriter((name, body) => { sent.push({ name, body }); return sampleAnswer(name, body); });
+  try {
+    const S = stager(NL, { owner: true, send });
+    const r = await S.check();
+    const locked = r.rows.filter(x => x.result === 'locked').map(x => String(x.id));
+    assert.ok(locked.length, 'the sample has a locked ad');
+    assert.ok(!('skip' in sent[0].body));
+    await S.check();
+    assert.deepEqual(sent[1].body.skip, locked);
+    assert.equal(S.step(), 'apply');
+    await S.apply();
+    assert.ok(!('skip' in sent.at(-1).body), 'apply sends the ready ids only');
+  } finally { setWriter(null); }
+});
+
+await ok('a Google Apply reads the brand again', () => {
+  const src = fs.readFileSync(new URL('../pages/tracking/tags.js', import.meta.url), 'utf8');
+  assert.match(src, /if \(applying\) \{ toast\('Google suffix set\.', \{ tone: 'good' \}\); reload\(\); return; \}/);
+});
+
 await ok('Google: check first, apply only for the owner with Google tags on, with the before value as expect', async () => {
   const sent = [];
   setWriter((name, body) => { sent.push({ name, body }); return sampleAnswer(name, body); });

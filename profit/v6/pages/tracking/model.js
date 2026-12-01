@@ -55,7 +55,8 @@ export function resultLine(r) {
 
 /** The staged apply for one brand. send(name, body) -> answer. owner: the owner may Apply. */
 export function stager(act, { owner = false, send } = {}) {
-  const st = { checked: null, result: null, busy: false };
+  /* skip: ads a Check answered locked; "Check the next 10" leaves them out so a run never sticks behind them */
+  const st = { checked: null, result: null, busy: false, skip: new Set() };
   const bodyOf = (ids = null) => ({ act, platform: 'meta', ...(ids && ids.length ? { ids: ids.map(String) } : {}) });
   const key = ids => JSON.stringify(bodyOf(ids));
   const S = {
@@ -63,8 +64,9 @@ export function stager(act, { owner = false, send } = {}) {
     /** 'check' or 'apply': the button to show for these ids (null = the next untagged and partial ads) */
     step: (ids = null) => (owner && st.checked === key(ids) ? 'apply' : 'check'),
     async check(ids = null) {
-      const r = await send('adtags.check', { ...bodyOf(ids), dry: true });
+      const r = await send('adtags.check', { ...bodyOf(ids), ...(!ids && st.skip.size ? { skip: [...st.skip] } : {}), dry: true });
       st.checked = key(ids); st.result = r;
+      for (const x of (r && r.rows) || []) if (x.result === 'locked') st.skip.add(String(x.id));
       return r;
     },
     readyIds: () => ((st.result && st.result.rows) || []).filter(x => x.result === 'ready').map(x => String(x.id)),
@@ -78,6 +80,7 @@ export function stager(act, { owner = false, send } = {}) {
       try { const r = await send('adtags.apply', { ...bodyOf(ready), dry: false }); st.checked = null; st.result = r; return r; }
       finally { st.busy = false; }
     },
+    skipped: () => [...st.skip],
     reset() { st.checked = null; st.result = null; },
     last: () => st.result,
   };

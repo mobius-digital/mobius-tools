@@ -26,12 +26,10 @@ export function metaTags({ keepTw = true } = {}) {
   ].join('&');
 }
 export const META_TAGS = metaTags();
-/** The Google Ads account final URL suffix. Google has no campaign name macro, so utm_campaign is the campaign id.
- *  Auto-tagging (gclid) stays on. */
+/** Google Ads account final URL suffix. No campaign name macro, so utm_campaign is the id. Auto-tagging stays on. */
 export const GOOGLE_SUFFIX = 'utm_source=google&utm_medium=cpc&utm_campaign={campaignid}&utm_content={creative}&utm_term={keyword}'
   + '&lc_src=google&lc_adid={creative}&lc_asid={adgroupid}&lc_cid={campaignid}&lc_nw={network}&lc_dev={device}';
-/** TikTok, pasted on the landing page URL. UNVERIFIED: these macro names are from TikTok's docs and have not been
- *  checked against a live click yet (research item). No TikTok write exists in this PR. */
+/** TikTok, pasted on the landing page URL. UNVERIFIED macro names (TikTok docs, no live click yet). No TikTok write. */
 export const TIKTOK_TAGS = 'utm_source=tiktok&utm_medium=paid&utm_campaign=__CAMPAIGN_NAME__&utm_term=__AID_NAME__'
   + '&utm_content=__CID__&lc_src=tiktok&lc_adid=__CID__&lc_asid=__AID__&lc_cid=__CAMPAIGN_ID__';
 export const TIKTOK_UNVERIFIED = 'TikTok macro names are not checked against a live click yet.';
@@ -223,25 +221,29 @@ export function urlTagsAction(d) {
       if (bad) return { error: bad, locked: LOCK_RE.test(bad) };
       const line = `Tag ad "${ad.name}" with the Locus standard`;
       return { summary: `${r.brand.name}: ${line}`,
-        detail: `Tags before: ${was || '(none)'}\nTags after: ${next}\nCreative ${c.id} -> a copy on the same post (likes and comments stay).\n${LEARNING_WARNING}\nWhy: ${clip(input.reason, 300)}`,
+        detail: `Tags before: ${was || '(none)'}\nTags after: ${next}\nCreative ${c.id} -> a copy on the same post (likes and comments stay).\n${LEARNING_WARNING}${input.force ? '\nForced past Learning.' : ''}\nWhy: ${clip(input.reason, 300)}`,
         patch: { action: 'meta_url_tags', act: r.act, brand: r.brand.act_id, level: 'ad', id: r.obj.id, name: r.obj.name, adset,
           reason: clip(input.reason, 300), client_why: input.client_why ? clip(input.client_why, 600) : null, proposer: ctx?.who || null,
-          old: c.id, params, before: { url_tags: was, creative: c.id }, after: { url_tags: next }, logLine: `${line}: creative ${c.id} -> tagged copy` } };
+          old: c.id, params, force: !!input.force, before: { url_tags: was, creative: c.id }, after: { url_tags: next }, logLine: `${line}: creative ${c.id} -> tagged copy` } };
     },
     apply: async (env, p, h, ctx) => {
       const M = await mw();
+      const held = await setGuard(env, d, M, p.brand, p.adset, { ...ctx, adtagsForce: !!(p.force || ctx?.adtagsForce) }); // again: a card may be tapped later
+      if (held) return held;
       const now = await M.gget(d, env, p.id, { fields: 'creative{id}' });
       if (now.creative?.id !== p.old) return { error: `"${p.name}" changed creative since this card was made. Nothing was written; ask again.` };
       const cr = await M.gpost(d, env, `${p.act}/adcreatives`, p.params);
       await M.gpost(d, env, p.id, { creative: { creative_id: cr.id } });
-      const wid = await M.record(env, p, ctx, { before: { creative: { creative_id: p.old } }, after: { creative: { creative_id: cr.id } }, summary: p.logLine, category: 'creative' });
+      let wid;
+      try { wid = await M.record(env, p, ctx, { before: { creative: { creative_id: p.old } }, after: { creative: { creative_id: cr.id } }, summary: p.logLine, category: 'creative' }); }
+      catch (e) { return { ok: true, write: null, unrecorded: true, note: `Ad "${p.name}" now carries the standard tags (creative ${cr.id}), but the Change Log write failed (${e.message}): undo it by hand in Ads Manager (old creative ${p.old}).` }; }
       return { ok: true, write: wid, note: `Ad "${p.name}" now carries the standard tags (creative ${cr.id}). ${LEARNING_WARNING} Logged (undo: ${wid}; an undo swaps the creative back and Meta reviews the ad again).` };
     },
   };
 }
 
 /* ---------------- the staged apply ---------------- */
-/** body { act, platform: 'meta', ids?, states?, include_legacy?, limit?, dry?, force?, reason?, client_why? }, ctx { who }.
+/** body { act, platform: 'meta', ids?, states?, include_legacy?, limit?, dry?, force?, reason?, client_why? }, ctx { who }. skip: ad ids to leave out (the page sends those a Check found locked).
  *  dry defaults to true: every ad is proposed (Meta checks it with validate_only) and nothing is written. The ad set cap
  *  and the Learning skip live in the write's own guard (setGuard), shared with the card path. */
 export async function applyBatch(env, d, body = {}, ctx = {}) {
@@ -260,7 +262,8 @@ export async function applyBatch(env, d, body = {}, ctx = {}) {
   if (bad) return { error: `Could not read every ad of this brand (${bad.error}). Nothing was written.` };
   const ids = Array.isArray(body.ids) && body.ids.length ? new Set(body.ids.map(String)) : null;
   /* only ACTIVE ads are tagged; every live ad (in review too) maps a past write to its ad set */
-  const pool = check.rows.filter(r => r.effective_status === 'ACTIVE' && (!ids || ids.has(r.id)) && states.includes(r.state));
+  const skip = new Set((Array.isArray(body.skip) ? body.skip : []).map(String));
+  const pool = check.rows.filter(r => r.effective_status === 'ACTIVE' && (!ids || ids.has(r.id)) && !skip.has(r.id) && states.includes(r.state));
   const sets = new Map(check.rows.map(r => [r.id, r.adset_id]));
   /* fail closed before anything: the day's writes must be countable and each one's ad set known */
   let done;
@@ -272,20 +275,21 @@ export async function applyBatch(env, d, body = {}, ctx = {}) {
     catch (e) { return { error: `Could not read the ad set of ad ${id}, tagged in the last 24 hours (${e.message}). Nothing was written.` }; }
   }
   const extra = new Map();
-  const c = { ...ctx, adtagsSets: sets, adtagsExtra: dry ? extra : null, adtagsLearning: new Map(), adtagsForce: !!body.force };
+  const c = { ...ctx, adtagsSets: sets, adtagsExtra: extra, adtagsLearning: new Map(), adtagsForce: !!body.force };
   const out = [];
   let picked = 0, tries = 0;
   for (const row of pool) {
     const base = { id: row.id, name: row.name, adset_id: row.adset_id, adset: row.adset, state: row.state };
     if (picked >= limit || tries >= limit * 3) { out.push({ ...base, result: 'later', why: picked >= limit ? `Over ${limit} ads in one call. Run again for the rest.` : 'Too many ads could not be tagged in this run. Run again for the rest.' }); continue; }
+    if (row.link_utms) /* known locked from the check: no try, no Graph call */ { out.push({ ...base, result: 'locked', why: 'UTM tags are written into the link. Take the UTMs out of the link in Ads Manager first.' }); continue; }
     tries++;
     let r;
     try { r = await M.locusWrite(env, d, { act, kind: 'url_tags', level: 'ad', object: row.id, dry, reason: clip(body.reason || 'Locus tag standard (staged apply)', 300), ...(body.client_why ? { client_why: body.client_why } : {}) }, c); }
     catch (e) { r = { error: e.message }; }
     if (r.error) { out.push({ ...base, result: r.need === 'wait' ? 'skipped' : r.locked ? 'locked' : 'error', why: r.error }); continue; }
     picked++;
-    if (dry) extra.set(row.adset_id, (extra.get(row.adset_id) || 0) + 1);
-    out.push({ ...base, result: dry ? 'ready' : 'done', ...(dry ? { detail: r.detail } : { write: r.write || null }) });
+    if (dry || !r.write) /* dry picks and unrecorded writes; recorded ones are counted from D1 */ extra.set(row.adset_id, (extra.get(row.adset_id) || 0) + 1);
+    out.push({ ...base, result: dry ? 'ready' : 'done', ...(dry ? { detail: r.detail } : { write: r.write || null, ...(r.write ? {} : { why: r.note }) }) });
   }
   return { ok: true, dry, act, states, limit, picked, warning: LEARNING_WARNING, rows: out, counts: check.counts, ...(check.truncated ? { truncated: true } : {}) };
 }
