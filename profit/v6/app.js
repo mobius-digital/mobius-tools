@@ -186,6 +186,7 @@ const watchKeys = keysWatcher({
   onSignin: () => { if (!signinShown) { app.replaceChildren(); showSignin(RAN_OUT); } },
   onGate: () => gate(),
   onReload: () => location.reload(),
+  onSame: me => setUser(me.email || get(LS.email) || 't:' + token().slice(-16)),
   onSwap: ({ me, brands, settings }) => {
     setSession({ me, brands, brand: null, counts: me.counts || {}, features: settings.features || {} });
     setFeatures(settings.features || {});

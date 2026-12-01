@@ -175,7 +175,7 @@ export const SAMPLE_INVITE = Object.freeze({ ok: true, name: 'Pat', email: 'pa**
 /** The keys watcher (app.js): what to do when the session keys changed in another tab, in place.
     d: { token(), readMe(), drop(), hadEmail(), builtOn(), setBuiltOn(t), readBrands(), readSettings(),
          forget(me)          clear the person before's in-memory state (cache, Ask threads, open panels) before a swap,
-         onSignin(), onGate(), onReload(), onSwap({ me, brands, settings }) }
+         onSignin(), onGate(), onReload(), onSwap({ me, brands, settings }), onSame(me) }
     Runs that overlap finish in order: a run that an older one outlived returns 'stale' after any await.
     'keep' (could not ask) on a key the session was not built on reloads: never keep one person's data under
     another person's key. A swap whose brands cannot be read (twice) reloads too.
@@ -195,7 +195,9 @@ export function keysWatcher(d) {
       if (d.token() !== d.builtOn()) { d.onReload(); return 'reload'; }
       return kind;
     }
-    if (kind === 'same') { d.setBuiltOn(d.token()); return kind; }
+    /* the same person as on screen: the cache owner back to them too (A -> B -> A: an overtaken swap to B already
+       set the owner to B) */
+    if (kind === 'same') { if (d.onSame) d.onSame(me); d.setBuiltOn(d.token()); return kind; }
     /* swap: another person */
     d.forget(me);
     let brands = null;
