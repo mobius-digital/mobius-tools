@@ -121,8 +121,24 @@ export const BUILT = new Set([
 function importPage(line, tab) {
   const key = line + '/' + tab;
   if (!BUILT.has(key)) return Promise.resolve(null);
-  if (!MODS.has(key)) MODS.set(key, import(`./pages/${line}/${tab}.js`).then(m => m.default || null, e => { console.warn('No page module at pages/' + key + '.js', e && e.message); return null; }));
+  if (!MODS.has(key)) MODS.set(key, import(`./pages/${line}/${tab}.js`).then(m => m.default || null, e => {
+    console.warn('No page module at pages/' + key + '.js', e && e.message);
+    // Forget the failure so a retry can work (SPEED-3), and when the app was loaded from an older deploy
+    // (/_v/<build>/ answers 404 for an old build), reload once so the whole app comes from the new one.
+    MODS.delete(key);
+    reloadForNewBuild();
+    return null;
+  }));
   return MODS.get(key);
+}
+function reloadForNewBuild() {
+  try {
+    if (!/\/_v\/[A-Za-z0-9]+\//.test(import.meta.url)) return;
+    const k = 'lx6_build_reload', last = +sessionStorage.getItem(k) || 0;
+    if (Date.now() - last < 60e3) return;
+    sessionStorage.setItem(k, String(Date.now()));
+    location.reload();
+  } catch {}
 }
 BUILT.add('meetings/past');
 BUILT.add('settings/index');
