@@ -338,6 +338,8 @@ await ok('P2 re-check: the last "prev", "read" and raw dates, plurals, and a rea
   const { dayText, isoDays } = await import('../fmt.js');
   assert.equal(dayText('2026-09-01'), 'Sep 1'); assert.equal(isoDays('Monday call 2026-11-16'), 'Monday call Nov 16');
   assert.match(src('pages/settings/index.js'), /'from ', dayText\(x\.start_date\)/);
+  assert.match(src('pages/meetings/past.js'), /title: isoDays\(row\.title\)/);
+  assert.ok(!/replace\('T', ' '\)\.slice\(0, 16\)/.test(src('pages/tracking/pixel.js')), 'pixel times in the app form');
   /* the stamp is the data's own time: the oldest read (Approvals) or the read's record (Tracking), never page-open */
   assert.match(src('pages/approvals/reads.js'), /answers\.asOf = Number\.isFinite\(at\) \? at : null/);
   assert.ok(!/asOf: Date\.now\(\) \}/.test(src('pages/approvals/index.js')));

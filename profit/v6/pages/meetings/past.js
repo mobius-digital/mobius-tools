@@ -79,7 +79,7 @@ function run(root, ctx) {
     const b = row.kind === 'client' ? brandOf(row.act) : null;
     const name = (row.kind === 'client' ? (b ? b.name + ' client call' : 'Client call') : 'Team meeting') + (row.date ? ', ' + dayWord(row.date) : '');
     const sub = [row.at ? 'Finished ' + stamp(row.at) : 'Finished', row.who ? 'by ' + firstName(row.who) : ''].filter(Boolean).join(' · ');
-    return h('li', null, h('a', { class: 'mt-past-row', href: base() + '?call=' + encodeURIComponent(row.id), title: row.title },
+    return h('li', null, h('a', { class: 'mt-past-row', href: base() + '?call=' + encodeURIComponent(row.id), title: isoDays(row.title) },
       h('span', { class: 'mt-past-t' }, name), h('span', { class: 'mt-past-s' }, sub), h('span', { class: 'mt-past-r' }, pill('good', 'Finished'), ic('chevron'))));
   }
 

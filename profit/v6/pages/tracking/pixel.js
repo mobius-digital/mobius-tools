@@ -5,6 +5,7 @@
 import { h, swap, button, pill, empty } from '../../kit.js';
 import { sheet, toast, confirm } from '../../kit/overlay.js';
 import { numText } from '../../kit/number.js';
+import { dayText } from '../../fmt.js';
 import { style as abStyle } from '../all-brands/style.js';
 import { style as apStyle } from '../approvals/style.js';
 import { pixelRows, pixelTotals, pixelSet, PIXEL_HELP } from './model.js';
@@ -12,7 +13,8 @@ import { loadPixel, send } from './reads.js';
 
 const fig = (label, value, sub) => h('div', { class: 'ab-fig' }, h('span', { class: 'l' }, label), h('span', { class: 'v' }, value), sub ? h('span', { class: 's' }, sub) : null);
 const num = v => (v == null ? '' : numText(v, 'count'));
-const when = iso => (iso ? String(iso).replace('T', ' ').slice(0, 16) : 'Never');
+/* the app's one form: 'Nov 30, 3:12 PM' (a day alone reads 'Nov 30') */
+const when = iso => { if (!iso) return 'Never'; const s = String(iso), day = dayText(s.slice(0, 10)); if (s.length <= 10) return day; const t = Date.parse(s.includes('T') || s.includes(' ') ? s.replace(' ', 'T') : s); return isFinite(t) ? day + ', ' + new Date(t).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }) : day; };
 
 export function pixelPage(el, ctx, data) {
   const rows = pixelRows((data && data.brands) || []);
