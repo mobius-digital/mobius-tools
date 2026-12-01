@@ -27,12 +27,14 @@ export const WRITES = Object.freeze({
   'report.skip': W('ah', 'POST', '/api/report-skip'),
   'report.link': W('ah', 'POST', '/api/report-link'),
   'points.write': W('ah', 'POST', '/api/report-read/points'),
+  'notes.send': W('ah', 'POST', '/api/notes'),
+  'notes.status': W('ah', 'PUT', '/api/notes/status'),
 });
 
 let WRITER = null;
-/* writes that change no number any read shows: the call's own boxes (read fresh, never from a saved copy) and the
-   task parse (writes nothing). Every other write empties the read cache. */
-const KEEP_CACHE = new Set(['calls.state', 'calls.parse']);
+/* writes that change no number any read shows: the call's own boxes (read fresh, never from a saved copy), the
+   task parse (writes nothing) and a note (the notes are read fresh). Every other write empties the read cache. */
+const KEEP_CACHE = new Set(['calls.state', 'calls.parse', 'notes.send']);
 const after = name => { if (!KEEP_CACHE.has(name)) resetCache(); };
 /** Tests and sample pages: fn(name, body, spec) -> answer. null puts the real door back. */
 export function setWriter(fn) { WRITER = typeof fn === 'function' ? fn : null; }
