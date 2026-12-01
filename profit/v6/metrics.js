@@ -1301,7 +1301,7 @@ export async function adCreatives(ids = []) {
   const parts = [];
   for (let i = 0; i < ids.length; i += 40) parts.push(ids.slice(i, i + 40));
   await Promise.all(parts.map(async p => {
-    const r = await load(`/api/ad-creatives?ads=${enc(p.join(','))}`, 'ah', { maxAge: 6 * 3600e3 });
+    const r = await load(`/api/ad-creatives?ads=${enc(p.join(','))}${session().brand ? `&act=${enc(session().brand.id)}` : ''}`, 'ah', { maxAge: 6 * 3600e3 });   // &act: a client read is refused without its brand (ISO-3)
     Object.entries((r.data && r.data.assets) || {}).forEach(([id, v]) => { if (v) out.set(String(id), { thumb: v.thumb || v.image || v.cover || null, headline: v.headline || null, body: v.body || null, link: v.link || null, cta: v.cta || null }); });
   }));
   return out;

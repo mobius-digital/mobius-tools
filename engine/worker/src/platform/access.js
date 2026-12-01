@@ -41,7 +41,7 @@ const ONB_MAY = new Set([
   'POST /api/onboard/handoff', 'GET /api/brand/assets-link', 'PUT /api/brand/assets-link', 'GET /api/notices',
 ]);
 const SETUP_MAY = new Set([
-  'GET /api/brands', 'GET /api/requests', 'POST /api/requests', 'POST /api/requests/reply',
+  'GET /api/brands', 'GET /api/requests', 'POST /api/requests', 'POST /api/requests/reply', 'GET /api/notes', 'POST /api/notes',
   'GET /api/me/prefs', 'PUT /api/me/prefs', 'GET /api/me/delivery', 'PUT /api/me/delivery', 'POST /api/notices/done',
 ]);
 
@@ -118,10 +118,11 @@ async function clientBrand(row, caller, req, held) {
 }
 
 /* What a look and approve client login (not a pinned one) may still send: approve or ask for changes,
-   comment, its own requests, its own prefs and bell, and reading. Same list as the old brand guard. */
+   comment, its own requests and notes, its own prefs and bell, and reading. Same list as the old brand guard
+   (brandguard.js READONLY_CLIENT_MAY); account-health test-clients.mjs fails when the two drift. */
 const READONLY_CLIENT_MAY = new Set([
   'POST /api/production/decide', 'POST /api/production/comment', 'POST /api/production/comment/delete',
-  'POST /api/requests', 'POST /api/requests/reply', 'POST /api/requests/decide', 'POST /api/requests/done',
+  'POST /api/requests', 'POST /api/requests/reply', 'POST /api/requests/decide', 'POST /api/requests/done', 'POST /api/notes',
   'PUT /api/me/prefs', 'POST /api/me/morning', 'PUT /api/me/delivery', 'POST /api/notices/done', 'PUT /api/clients/me',
   'POST /api/read', 'POST /api/daycheck', 'POST /api/summarise',
 ]);

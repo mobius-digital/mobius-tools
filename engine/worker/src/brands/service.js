@@ -30,11 +30,12 @@ export async function listBrands(ctx) {
 }
 
 /** GET /ah/api/accounts: the brands in the old row shape, the ad accounts no brand has yet, and when the
- *  last scan for ad accounts ran. A client never gets the scan stamp (the old noDiscover pass). */
+ *  last scan for ad accounts ran. A client gets neither the scan stamp nor the unclaimed ad accounts (the old
+ *  noDiscover pass): that list is the agency's (2026-12-01 audit, ISO-5). */
 export async function listAccounts(ctx) {
   const [rows, free] = await ctx.db.batch([['brands.accountRows'], ['brands.metaAvailable']]);
   const accounts = rows.map(a => ({ ...a, budgets: safeJson(a.budgets_json, {}), goals: safeJson(a.goals_json, {}) }));
-  if (isClient(ctx)) return { accounts, meta_available: free };
+  if (isClient(ctx)) return { accounts };
   return { accounts, meta_available: free, lastDiscover: await ctx.settings.getJson('lastDiscover', null) };
 }
 

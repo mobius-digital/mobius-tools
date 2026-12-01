@@ -3,8 +3,9 @@
  * daily caps, the Supply proxy for a brand's own stock changes, and the auth changes in both workers. Drives the REAL account-health and profit
  * workers in node against an in-memory SQLite (node:sqlite), the profit worker's AUTH binding wired to the
  * account-health worker exactly as in production (no SESSION_SECRET on profit), Google and Gmail mocked.
- *   node test-clients.mjs      (from account-health/worker)
+ *   node test-clients.mjs      (from account-health/worker; it loads ./stubwasm.mjs itself, so src/standingimg.js's .wasm import works in node)
  */
+import './stubwasm.mjs';
 import { DatabaseSync } from 'node:sqlite';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -572,7 +573,8 @@ await check('invite links (2026-11-06): any Google account claims an invite once
 
 await check('the 2026-10-27 audit: act_id alone is written back as act (no fall-through to every brand), an upload-typed body is refused off the upload routes, Creators / Today\'s calls / Social routes a client opens answer', async () => {
   /* act_id only: the calendar used to answer every brand's dates (its handler reads `act`). */
-  const cal = await ah(CLIENT, 'GET', '/api/calendar?act_id=brand_alpha');
+  /* A fixed window: the fixture dates are in Nov 2026 and the default window (today - 21 days) would age them out. */
+  const cal = await ah(CLIENT, 'GET', '/api/calendar?act_id=brand_alpha&from=2026-10-01&to=2026-12-31');
   assert.equal(cal.status, 200, JSON.stringify(cal.j));
   const items = cal.j.items || cal.j.events || [];
   assert.ok(items.some(e => e.name === 'Alpha drop'), 'its own date is there');
@@ -1268,6 +1270,54 @@ await check('sign-in links point at Locus v6, onboarding stays on v5 (2026-12-01
   const { LOCUS_URL, ONBOARD_URL } = await import('./src/clients.js');
   assert.ok(LOCUS_URL.endsWith('/profit/v6/'), LOCUS_URL);
   assert.ok(ONBOARD_URL.endsWith('/profit/v5/'), ONBOARD_URL);
+});
+
+/* ---------------- the 2026-12-01 isolation audit (ISO-3, ISO-5, ISO-9, ISO-12) ---------------- */
+await check('ISO-5: /api/accounts gives a client no meta_available (the agency\'s unclaimed ad accounts, any id prefix); the owner keeps it', async () => {
+  db.exec(`INSERT OR IGNORE INTO accounts (act_id, name) VALUES ('demo_harborline', 'Harborline Supply'), ('act_999', 'Unclaimed Co')`);
+  const own = await ah(OWNER, 'GET', '/api/accounts');
+  assert.equal(own.status, 200, JSON.stringify(own.j));
+  assert.ok((own.j.meta_available || []).some(a => a.act_id === 'demo_harborline'), 'the owner still sees the unclaimed list');
+  const c = await ah(CLIENT, 'GET', '/api/accounts');
+  assert.equal(c.status, 200, JSON.stringify(c.j));
+  assert.ok(!('meta_available' in c.j), 'a client got meta_available');
+  assert.ok(!('lastDiscover' in c.j));
+  assert.ok(!JSON.stringify(c.j).includes('Harborline') && !JSON.stringify(c.j).includes('Unclaimed Co'), 'another account name reached a client');
+  db.exec(`DELETE FROM accounts WHERE act_id IN ('demo_harborline', 'act_999')`);
+});
+
+await check('ISO-3: a client reads ad pictures only with its brand named, and v6 metrics.js names it', async () => {
+  const bare = await ah(CLIENT, 'GET', '/api/ad-creatives?ads=9001');
+  assert.equal(bare.status, 403, 'the rule needs a brand'); assert.match(bare.j.error, /Pick your brand/);
+  assert.ok(passed(await ran('ah', CLIENT, 'GET', '/api/ad-creatives?ads=9001&act=brand_alpha')), 'its own ad with its brand');
+  assert.equal((await ah(CLIENT, 'GET', '/api/ad-creatives?ads=9002&act=brand_alpha')).status, 403, 'another brand\'s ad under its own brand');
+  const line = fs.readFileSync(path.join(root, 'profit', 'v6', 'metrics.js'), 'utf8').split('\n').find(l => l.includes('/api/ad-creatives?ads='));
+  assert.ok(line && /&act=\$\{enc\(session\(\)\.brand\.id\)\}/.test(line), 'v6 adCreatives sends &act=<brand id>');
+});
+
+await check('ISO-9: a failed read of the client list is a 503 for a non-team login, never "not a client"; team and owner are not held', async () => {
+  /* The same DB with the clientUsers read failing the way D1 does when it is overloaded. */
+  const failing = { ...DB, prepare(sql) { const st = DB.prepare(sql); const bind = st.bind.bind(st); st.bind = (...a) => { bind(...a); if (/FROM settings WHERE key/.test(sql) && a[0] === 'clientUsers') st.first = async () => { throw new Error('D1 DB is overloaded'); }; return st; }; return st; } };
+  const env = { ...ahEnv, DB: failing };
+  const get = async (tok, p) => { const r = await AH.fetch(new Request('https://ah.test' + p, { headers: { Authorization: 'Bearer ' + tok } }), env, ctx); let j = null; try { j = await r.json(); } catch {} return { status: r.status, j }; };
+  const c = await get(CLIENT, '/api/accounts');
+  assert.equal(c.status, 503, JSON.stringify(c.j)); assert.match(c.j.error, /could not check your access/);
+  assert.equal((await get(CLIENT, '/api/brands')).status, 503);
+  assert.equal((await get(OWNER, '/api/accounts')).status, 200, 'the owner never reads the client list');
+  assert.notEqual((await get(TEAM, '/api/accounts')).status, 503, 'a teammate on the domain never reads the client list');
+  const { brandsFor } = await import('./src/brandguard.js');
+  const only = await brandsFor(env, 'nick@alpha.com');
+  assert.ok(only instanceof Set && only.size === 0, 'brandsFor answers no brands, never null (= every brand)');
+  assert.equal((await ah(CLIENT, 'GET', '/api/accounts')).status, 200, 'the same login works when the read works');
+});
+
+await check('ISO-12: the engine\'s client lists match brandguard.js (Get started hold, setup, look and approve)', async () => {
+  const bg = await import('./src/brandguard.js');
+  const src = fs.readFileSync(path.join(root, 'engine', 'worker', 'src', 'platform', 'access.js'), 'utf8');
+  const setOf = name => { const m = new RegExp(`const ${name} = new Set\\(\\[([\\s\\S]*?)\\]\\)`).exec(src); assert.ok(m, name); return [...m[1].matchAll(/'([^']+)'/g)].map(x => x[1]).sort(); };
+  assert.deepEqual(setOf('SETUP_MAY'), [...bg.SETUP_MAY].sort(), 'SETUP_MAY');
+  assert.deepEqual(setOf('READONLY_CLIENT_MAY'), [...bg.READONLY_CLIENT_MAY].sort(), 'READONLY_CLIENT_MAY');
+  assert.deepEqual(setOf('ONB_MAY'), bg.CLIENT_RULES.filter(r => r.onb && r.p).map(r => `${r.m} ${r.p}`).sort(), 'ONB_MAY = the onb: true rules');
 });
 
 globalThis.fetch = realFetch;
