@@ -5,7 +5,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { ok, done } from './_fixtures.mjs';
-import { publicView, loadPublic, BAD_TOKEN, NET_ERROR } from '../pages/reports/public.js';
+import { publicView, loadPublic, BAD_TOKEN, NET_ERROR, NOT_SENT, NO_REPORT } from '../pages/reports/public.js';
 import { fromFrozen } from '../pages/reports/model.js';
 import { numText } from '../kit/number.js';
 import { ApiError } from '../data.js';
@@ -107,6 +107,16 @@ await ok('public.js and report.html import none of the banned modules, and never
   const v5 = fs.readFileSync(new URL('../../v5/report.html', import.meta.url), 'utf8');
   assert.match(v5, /location\.replace\('\.\.\/v6\/report\.html' \+ location\.search/);
   assert.match(v5, /<a id="go" href="\.\.\/v6\/report\.html">/);
+});
+
+await ok('review S3: a period that is not sent still lists the client\'s sent reports, with a plain line', () => {
+  const a = { account: { name: 'Northlake Golf' }, preview: false, report: null,
+    reports: [{ period: 'weekly', period_start: '2026-11-16', period_end: '2026-11-22', status: 'sent', sent_at: '2026-11-23T16:00:00Z' }] };
+  const v = publicView(a, { asked: true, linkOf: x => '?t=x&start=' + x.period_start });
+  assert.equal(v.state, 'none'); assert.equal(v.note, NOT_SENT); assert.equal(v.earlier.length, 1);
+  assert.equal(v.earlier[0].href, '?t=x&start=2026-11-16');
+  const first = publicView({ ...a, reports: [] }, { asked: true });
+  assert.equal(first.note, NO_REPORT, 'no sent report at all: the first one is on its way');
 });
 
 done('reportpublic');

@@ -20,6 +20,7 @@ const TOKEN_RE = /^[a-f0-9]{16,}$/i;
 export const BAD_TOKEN = 'This report link is no longer valid.';
 export const NO_REPORT = 'Your first report shows here as soon as it is sent. This link stays the same, so keep it handy.';
 export const NET_ERROR = 'The report could not load. Check your connection and try again.';
+export const NOT_SENT = 'This report is not sent yet. Your sent reports are below.';
 const PAID = { meta: 'Meta', google: 'Google', tiktok: 'TikTok', pinterest: 'Pinterest' };
 const ATTR = 'lastPlatformClick';
 const DASHES = new RegExp('\\s*[' + String.fromCharCode(0x2013, 0x2014) + ']\\s*', 'g');
@@ -39,7 +40,7 @@ const lines = v => (Array.isArray(v) ? v : []).map(x => (typeof x === 'string' ?
  * earlier report. -> { state: 'ok' | 'none', brand, title, meta, preview, read, scope, tiles, noCompare, platforms,
  *    days, ads, thisWeek, needFromYou, earlier, foot }
  */
-export function publicView(answer, { linkOf = () => '#' } = {}) {
+export function publicView(answer, { linkOf = () => '#', asked = false } = {}) {
   const a = answer && typeof answer === 'object' ? answer : {};
   const brand = clean((a.account && a.account.name) || 'Your brand');
   const cur = (a.account && a.account.currency) || 'USD';
@@ -48,7 +49,8 @@ export function publicView(answer, { linkOf = () => '#' } = {}) {
     .filter(x => x && (x.period === 'weekly' || x.period === 'monthly') && /^\d{4}-\d{2}-\d{2}$/.test(String(x.period_start)) && (x.status === 'sent' || (a.preview === true && x.status !== 'skipped')))
     .slice(0, 24).map(x => ({ label: periodTitle(x.period, x.period_start, x.period_end || x.period_start) + (x.status !== 'sent' ? ' (not sent yet)' : ''),
       note: x.sent_at ? 'Sent ' + dateWords(x.sent_at) : '', href: linkOf(x), on: !!(r && x.period === r.period && x.period_start === r.start) }));
-  if (!r || !r.data || !r.data.totals) return { state: 'none', brand, earlier };
+  /* No report to draw (review S3): a period that is not sent (yet) still lists the sent ones. */
+  if (!r || !r.data || !r.data.totals) return { state: 'none', brand, earlier, note: asked && earlier.length ? NOT_SENT : NO_REPORT };
   const d = r.data, f = fromFrozen(d);
   const money = v => numText(v, 'money', { cur });
   const unit = r.period === 'monthly' ? 'month' : 'week';
@@ -119,11 +121,16 @@ function dayChart(days, cur) {
   return svg;
 }
 
+const olderNav = list => h('nav', { class: 'pr-older', 'aria-label': 'Earlier reports' }, list.map(x =>
+  h('a', { href: x.href, class: x.on ? 'on' : null, 'aria-current': x.on ? 'page' : null }, h('span', null, x.label), h('span', { class: 'pr-quiet' }, x.on ? 'Open now' : x.note))));
+
 /** Draw a view into root. */
 export function renderPublic(root, v) {
   document.title = v.state === 'ok' ? `${v.brand}, ${v.title}` : `${v.brand}, reports`;
   if (v.state !== 'ok') {
-    root.replaceChildren(h('div', { class: 'pr-gate' }, h('p', { class: 'pr-brand' }, v.brand), h('h1', null, 'No reports yet'), h('p', null, NO_REPORT)));
+    const some = (v.earlier || []).length > 0;
+    root.replaceChildren(...[h('div', { class: 'pr-gate' + (some ? ' pr-gate-s' : '') }, h('p', { class: 'pr-brand' }, v.brand), h('h1', null, some ? 'Your reports' : 'No reports yet'), h('p', null, v.note || NO_REPORT)),
+      some ? h('section', null, lab('Sent reports'), olderNav(v.earlier)) : null].filter(Boolean));
     return;
   }
   const tiles = h('div', { class: 'pr-tiles' }, v.tiles.map(t => h('div', { class: 'pr-tile' + (t.key === 'store_sales' ? ' pr-hero' : '') },
@@ -149,8 +156,7 @@ export function renderPublic(root, v) {
       h('div', { class: 'pr-ab' }, h('b', null, x.title), h('span', { class: 'pr-quiet num' }, `${x.spend} spent${x.roas ? ', ' + x.roas + ' ROAS' : ''}`))))),
       h('p', { class: 'pr-note' }, 'ROAS here is Triple Whale attributed.')) : null,
     plans,
-    v.earlier.length > 1 ? h('section', null, lab('Earlier reports'), h('nav', { class: 'pr-older', 'aria-label': 'Earlier reports' }, v.earlier.map(x =>
-      h('a', { href: x.href, class: x.on ? 'on' : null, 'aria-current': x.on ? 'page' : null }, h('span', null, x.label), h('span', { class: 'pr-quiet' }, x.on ? 'Open now' : x.note))))) : null,
+    v.earlier.length > 1 ? h('section', null, lab('Earlier reports'), olderNav(v.earlier)) : null,
     h('p', { class: 'pr-foot' }, v.foot),
   ].filter(Boolean));
 }
@@ -197,5 +203,5 @@ export async function startPublic(root, qs = new URLSearchParams(location.search
   const got = await loadPublic(qs);
   if (got.gate) return renderGate(root, got.gate.title, got.gate.text);
   const keep = ['t', 'sample'].filter(k => qs.get(k)).map(k => `${k}=${encodeURIComponent(qs.get(k))}`).join('&');
-  renderPublic(root, publicView(got.answer, { linkOf: x => `?${keep}&period=${x.period}&start=${x.period_start}` }));
+  renderPublic(root, publicView(got.answer, { linkOf: x => `?${keep}&period=${x.period}&start=${x.period_start}`, asked: !!(qs.get('period') && qs.get('start')) }));
 }

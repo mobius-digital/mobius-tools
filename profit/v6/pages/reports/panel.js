@@ -67,24 +67,37 @@ export function panelModel({ row = null, read = null, data = null, tz = 'America
 }
 
 /** The client's link for this report: the v6 page with the period. page = report.link's answer (page or token). */
-export function previewUrl(answer, period, start, { sample = false } = {}) {
-  if (sample || (answer && answer.sample)) return `report.html?sample=1&period=${encodeURIComponent(period)}&start=${encodeURIComponent(start)}`;
+/* withPeriod false (review S3): the client link of a report that is not sent opens the brand's newest SENT report
+   (the client could never open the draft itself, and would see "No reports yet"). Preview keeps the period. */
+export function previewUrl(answer, period, start, { sample = false, withPeriod = true } = {}) {
+  const sel = withPeriod && period && start ? `&period=${encodeURIComponent(period)}&start=${encodeURIComponent(start)}` : '';
+  if (sample || (answer && answer.sample)) return `report.html?sample=1${sel}`;
   const tok = answer && (answer.token || (/[?&]t=([a-f0-9]{16,})/i.exec(String(answer.page || answer.url || '')) || [])[1]);
   if (!tok) return null;
-  return `report.html?t=${encodeURIComponent(tok)}&period=${encodeURIComponent(period)}&start=${encodeURIComponent(start)}`;
+  return `report.html?t=${encodeURIComponent(tok)}${sel}`;
 }
+
+/* A stored Slack channel is an id (C06...), not a name (review N5): say "the client's Slack channel" then. */
+const SLACK_ID = /^[CGD][A-Z0-9]{6,}$/;
+export const channelWords = channel => {
+  const c = String(channel || '').replace(/^#/, '').trim();
+  return !c || SLACK_ID.test(c) ? "the client's Slack channel" : '#' + c;
+};
+export const CHANGED = 'The numbers changed since this page loaded (the report was redrawn). Reload the page to see them, then send.';
 
 /** The words of the Approve and send confirm: the client channel and who it posts as. */
 export function sendWords(channel) {
-  const where = channel ? `#${String(channel).replace(/^#/, '')}` : "the client's Slack channel";
+  const where = channelWords(channel);
   return `This posts the report in ${where} as the sender set for client reports (${OWNER_FIRST} unless changed in Settings), with the link. The report then freezes.`;
 }
 
 /**
  * The panel's writes, one named write each. send = write.js write (a test passes its own); confirm(o) -> Promise<bool>.
  * Every method resolves to the server's answer, { cancelled: true } when the person said no, or throws the server's words.
+ * same() -> Promise<bool> (review S1): Approve and send asks it first and refuses when the report's numbers are not the
+ * ones on the screen (a teammate's Regenerate, the Slack Rewrite or the backfill redrew it), so what is sent was seen.
  */
-export function makeActions({ act, period, start, channel = null, send = write, confirm = async () => true } = {}) {
+export function makeActions({ act, period, start, channel = null, send = write, confirm = async () => true, same = async () => true } = {}) {
   const key = { act, period, start };
   const checked = j => { if (j && j.ok === false && j.error) throw Object.assign(new Error(j.error), { answer: j }); return j; };
   return {
@@ -94,6 +107,7 @@ export function makeActions({ act, period, start, channel = null, send = write, 
     async approveSend(text) {
       const t = String(text == null ? '' : text).trim();
       if (!t) throw new Error(EMPTY_READ);
+      if (!(await same())) throw new Error(CHANGED);
       if (!(await confirm({ title: 'Approve and send?', text: sendWords(channel), yes: 'Approve and send' }))) return { cancelled: true };
       return checked(await send('read.approve', { ...key, text: t, send: true }));
     },
@@ -122,7 +136,10 @@ export function reportPanel(d, deps = {}) {
   const read = d.panel && d.panel.read;
   const data = d.frozenRead && d.frozenRead.data;
   const m = panelModel({ row: d.row, read, data, tz: d.b.tz, sent: d.frozenRead ? { at: d.frozenRead.sentAt, channel: d.frozenRead.sentChannel } : null });
-  const acts = makeActions({ act: d.b.id, period: d.p.kind, start: d.p.from, channel: d.b.client_channel || null, confirm });
+  /* the numbers on screen are the report's generated_at; a fresh read before sending must still say the same */
+  const shown = d.frozenRead && d.frozenRead.data ? d.frozenRead.data.generated_at || null : null;
+  const same = deps.fresh ? async () => { const r = await deps.fresh(); return !!(r && r.data) && (r.data.generated_at || null) === shown; } : async () => true;
+  const acts = makeActions({ act: d.b.id, period: d.p.kind, start: d.p.from, channel: d.b.client_channel || null, confirm, same });
   let box = null;
   const err = h('p', { class: 'rpp-err', role: 'alert', hidden: true });
   const say = e => { err.hidden = false; err.textContent = (e && e.message) || 'That did not work.'; };
@@ -130,8 +147,13 @@ export function reportPanel(d, deps = {}) {
   const run = (fn, done) => async () => {
     err.hidden = true; busyAll(true);
     try { const j = await fn(); if (j && j.cancelled) return; if (done) done(j); refresh(); }
-    catch (e) { say(e); }
-    finally { busyAll(false); }
+    catch (e) {
+      /* approved but not sent (review N4): the read IS approved now, so the page is drawn again; the server's words stay
+         in a toast that waits to be closed */
+      if (e && e.answer && e.answer.approved) { toast(e.message, { tone: 'bad' }); refresh(); return; }
+      say(e);
+    }
+    finally { if (box && box.isConnected) busyAll(false); }
   };
   const btn = (label, icon, on, fn, kind = 'secondary') => {
     const b = h('button', { type: 'button', class: 'btn ' + kind + ' sm', disabled: !on }, icon ? ic(icon) : null, h('span', null, label));
@@ -139,7 +161,7 @@ export function reportPanel(d, deps = {}) {
     return b;
   };
 
-  const sentLine = m.sent ? h('p', { class: 'rpp-sent' }, ic('lock'), h('span', null, `Sent ${m.sent.at ? dayOf(m.sent.at, d.b.tz) : ''}${m.sent.channel ? ' to #' + String(m.sent.channel).replace(/^#/, '') : ''}. Everything here is read only.`)) : null;
+  const sentLine = m.sent ? h('p', { class: 'rpp-sent' }, ic('lock'), h('span', null, `Sent ${m.sent.at ? dayOf(m.sent.at, d.b.tz) : ''}${m.sent.channel && !SLACK_ID.test(String(m.sent.channel).replace(/^#/, '')) ? ' to #' + String(m.sent.channel).replace(/^#/, '') : m.sent.channel ? " in the client's Slack channel" : ''}. Everything here is read only.`)) : null;
   const head = h('div', { class: 'rpp-head' },
     h('h2', { class: 'rpp-t' }, 'Approve and send'),
     pill(m.state.tone, m.state.text), m.who ? h('span', { class: 'muted rpp-who' }, m.who) : null);
@@ -170,15 +192,15 @@ export function reportPanel(d, deps = {}) {
     err.hidden = true;
     try {
       const j = await acts.link();
-      const url = previewUrl(j, d.p.kind, d.p.from, { sample });
+      const url = previewUrl(j, d.p.kind, d.p.from, { sample, withPeriod: preview || !!m.sent });
       if (!url) throw new Error('The link did not come back. Try again.');
       const abs = new URL(url, location.href).href;
       if (preview) window.open(abs, '_blank', 'noopener');
-      else { await navigator.clipboard.writeText(abs); toast('Client link copied', { tone: 'good' }); }
+      else { await navigator.clipboard.writeText(abs); toast(m.sent ? 'Client link copied' : 'Client link copied. It opens their newest sent report; this one shows there once it is sent.', { tone: 'good' }); }
     } catch (e) { say(e); }
   };
   const row1 = h('div', { class: 'rpp-btns' },
-    btn('Approve and send', 'send', m.controls.approveSend, run(() => acts.approveSend(ta.value), j => toast(j && j.sent && j.sent.channel ? `Sent to #${j.sent.channel}` : 'Sent', { tone: 'good' })), 'primary'),
+    btn('Approve and send', 'send', m.controls.approveSend, run(() => acts.approveSend(ta.value), j => toast(j && j.sent && j.sent.channel ? `Sent to ${channelWords(j.sent.channel)}` : 'Sent', { tone: 'good' })), 'primary'),
     btn('Approve only', 'check', m.controls.approve, run(() => acts.approve(ta.value))),
     btn('Do not send', 'close', m.controls.skip, run(() => acts.skip())),
     btn('Regenerate', 'refresh', m.controls.regenerate, run(() => acts.regenerate())));

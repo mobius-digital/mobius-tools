@@ -148,7 +148,9 @@ export function reportPage(kind) {
       const sent = !!(row && String(row.status || '').toLowerCase() === 'sent');
       /* the sample world sizes its frozen copy to the sample store, so "as sent" and "live now" agree within a few percent.
          Any report row is read frozen (a draft shows the numbers that will be sent). */
-      const frozenRead = row ? await reportFrozen(b, p, prevP, isSample() ? { store: sampleFit(store, p), spend: sampleFit(spend, p) } : null) : null;
+      /* review N1: a draft is drawn frozen for the team only; a client (and See as client) has no draft row, so it sees
+         the live numbers for those dates, as a real client does. A draft is read fresh (review S1). */
+      const frozenRead = row && (sent || canEdit(ctx)) ? await reportFrozen(b, p, prevP, isSample() ? { store: sampleFit(store, p), spend: sampleFit(spend, p) } : null, { fresh: !sent }) : null;
       /* the team panel's read (talking points, the draft read): team only, never asked for a client or See as client */
       const panel = await loadPanel(b, p, row, { allowed: canEdit(ctx) });
       const frozen = frozenRead && frozenRead.data ? fromFrozen(frozenRead.data) : null;
@@ -174,7 +176,8 @@ export function reportPage(kind) {
       const busy = () => { page.classList.add('rp-busy'); page.setAttribute('aria-busy', 'true'); };
 
       /* the team panel sits under the cover; a client and "See as client" never get it */
-      const teamPanel = TEAM ? reportPanel(d, { refresh: () => refresh(), confirm: confirmBox, toast, sample: isSample() }) : null;
+      const teamPanel = TEAM ? reportPanel(d, { refresh: () => refresh(), confirm: confirmBox, toast, sample: isSample(),
+        fresh: () => reportFrozen(d.b, d.p, d.prevP, null, { fresh: true }) }) : null;
       page.append(...[cover(d, ctx, st, srcLine, busy), teamPanel, pace(d), salesByChannel(d, ctx, model), dayByDay(d), bestAdsBlock(d), changed(d), learnedPlan(d, ctx), storeStrip(d)].filter(Boolean));
 
       const every = h('button', { type: 'button', class: 'btn secondary rp-every-btn', 'aria-haspopup': 'dialog' }, ic('report'), h('span', null, 'Every report'));
@@ -207,7 +210,10 @@ function cover(d, ctx, st, srcLine, busy) {
     h('p', { class: 'rp-eyebrow' }, KIND_WORD[d.p.kind], ' · ', d.b.name),
     h('div', { class: 'rp-period' }, step(prev, -1), h('h2', { class: 'rp-pname' }, d.name), step(next, 1), TEAM || d.sent ? pill(st.tone, st.text) : null),
     h('p', { class: 'rp-dates muted' }, asOf ? (d.useFrozen ? (d.sent ? 'Numbers as sent, made ' : 'Numbers as they will be sent, made ') : 'Numbers as of ') + stamp(asOf, d.b.tz) : 'Not read yet'));
-  const moved = d.useFrozen ? liveMoved(s.value, d.live.store.value) : null;
+  /* review S4: an online store report is never compared with a live read of every channel (the gap is Amazon and the
+     other channels, not refunds) */
+  const sameBasis = !d.useFrozen || d.frozen.scope.id !== 'web' || scopeOf(d.live.store).webOnly === true;
+  const moved = d.useFrozen && sameBasis ? liveMoved(s.value, d.live.store.value) : null;
   const left = h('div', { class: 'rp-cv-l' }, head,
     heroNumber({ value: s.value, format: 'money', label: title('store_sales'), sub: s.value != null ? (d.useFrozen ? d.frozen.scope.label : scopeOf(s).label) : null }),
     h('div', { class: 'rp-vs' }, s.compare ? changeChip({ key: 'store_sales', value: s.value, prev: s.compare.value, label: 'vs ' + datesLabel(d.prevP.from, d.prevP.to) }) : null,

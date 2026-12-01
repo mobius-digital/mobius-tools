@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { ok, done } from './_fixtures.mjs';
 import { setReader } from '../data.js';
 import { WRITES } from '../write.js';
-import { panelAllowed, loadPanel, panelModel, makeActions, previewUrl, sendWords, EMPTY_READ, REGEN_WORDS, AI_NOTE } from '../pages/reports/panel.js';
+import { panelAllowed, loadPanel, panelModel, makeActions, previewUrl, sendWords, channelWords, CHANGED, EMPTY_READ, REGEN_WORDS, AI_NOTE } from '../pages/reports/panel.js';
 
 const KEY = { act: 'brand_northlake_golf', period: 'weekly', start: '2026-11-23' };
 const recorder = (answer = { ok: true }) => {
@@ -119,6 +119,25 @@ await ok('the preview link is the v6 page with the period; the AI line says a pe
   assert.equal(previewUrl({ ok: true, url: 'https://example.com/profit/?reports=0123456789abcdef0123' }, 'monthly', '2026-11-01'), null, 'the old archive link has no t=');
   assert.equal(previewUrl({ ok: true, sample: true }, 'weekly', KEY.start), 'report.html?sample=1&period=weekly&start=2026-11-23');
   assert.match(AI_NOTE, /Drafted by AI/); assert.match(AI_NOTE, /then approve/);
+});
+
+await ok('review S1: Approve and send refuses, before any confirm or write, when the report was redrawn since the page loaded', async () => {
+  const r = recorder(); let asked = 0;
+  await assert.rejects(makeActions({ ...KEY, send: r.send, confirm: async () => { asked++; return true; }, same: async () => false }).approveSend('A good week.'), e => e.message === CHANGED);
+  assert.equal(r.calls.length, 0); assert.equal(asked, 0);
+  const r2 = recorder();
+  await makeActions({ ...KEY, send: r2.send, confirm: yes, same: async () => true }).approveSend('A good week.');
+  assert.equal(r2.calls.length, 1);
+});
+
+await ok('review S3 and N5: an unsent report\'s client link carries no period; a stored channel id is never printed as a name', () => {
+  const ans = { ok: true, token: '0123456789abcdef0123' };
+  assert.equal(previewUrl(ans, 'weekly', KEY.start, { withPeriod: false }), 'report.html?t=0123456789abcdef0123');
+  assert.equal(previewUrl({ sample: true }, 'weekly', KEY.start, { withPeriod: false }), 'report.html?sample=1');
+  assert.equal(channelWords('C06JSQY5G87'), "the client's Slack channel");
+  assert.equal(channelWords('#northlake-golf'), '#northlake-golf');
+  assert.equal(channelWords(null), "the client's Slack channel");
+  assert.ok(!/C06JSQY5G87/.test(sendWords('C06JSQY5G87')));
 });
 
 done('reportpanel');

@@ -345,7 +345,9 @@ await ok('fromFrozen: previous null means no compare on any number, with the rep
 });
 await ok('a draft row draws its frozen numbers; live numbers only when no row exists; the fake editor is gone', () => {
   const src = fs.readFileSync(new URL('../pages/reports/report.js', import.meta.url), 'utf8');
-  assert.ok(/const frozenRead = row \? await reportFrozen\(/.test(src), 'any report row is read frozen');
+  assert.ok(/const frozenRead = row && \(sent \|\| canEdit\(ctx\)\) \? await reportFrozen\(/.test(src), 'any report row is read frozen for the team (a client never has a draft row)');
+  assert.ok(/\{ fresh: !sent \}/.test(src), 'a draft is read fresh (review S1)');
+  assert.ok(/const moved = d\.useFrozen && sameBasis \?/.test(src), 'Live now only on the same basis (review S4)');
   assert.ok(!/nothing typed here is saved/i.test(src), 'the preview editor is gone');
   assert.ok(/Numbers as they will be sent, made /.test(src));
   assert.ok(/loadPanel\(b, p, row, \{ allowed: canEdit\(ctx\) \}\)/.test(src), 'the team read is asked only when the panel is allowed');

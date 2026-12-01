@@ -724,3 +724,10 @@ Approve only, Preview, Approve and send on a brand Cole names, an old v5 link, t
 network tab, Do not send then Send refused, Store sales equal across the link, the meeting and the Slack post).
 Checked in the sample world only: the panel draws, Approve only runs with no network, See as client has no panel and no
 textarea, report.html and the v5 forward at desktop and 390 dark.
+
+Review fixes (Fable, 2026-12-01): a draft is read fresh and Approve and send refuses when the report was redrawn since
+the page loaded (S1); Copy client link on an unsent report opens the newest sent one, and the client page lists the sent
+reports when the asked one is not sent (S3); no "Live now" between an online store report and a live every-channel
+read (S4); See as client draws live numbers for a draft, as a real client does (N1); an approve whose send failed
+redraws the page and keeps the server's words in a toast (N4); a stored Slack channel id is never printed as a name
+(N5). Worker side (B-web): S2 and S7 make the link's answer itself client only.
