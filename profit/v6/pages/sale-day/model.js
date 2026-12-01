@@ -71,7 +71,8 @@ export function saleName(war, day) {
 
 /** The day table. plan: [{ date, revenue, spend }] (the sale plan's day goals); sales and spend: [{ date, value }]
     (metrics storeSales and adSpend series over the sale so far). A future day carries its goal only. Gap = actual
-    minus goal. The total row: every day's goal, and the actual, gap and spend of the days that have numbers.
+    minus goal. The total row: every day's goal, the actual and spend of the days that have numbers, and the gap of
+    the FINISHED days only (gapDays says how many).
     -> { rows: [{ date, label, goal, actual, gap, spend, mer, today, future }], total } */
 export function dayTable({ plan = [], sales = [], spend = [], today, sale } = {}) {
   const goalOf = new Map((plan || []).filter(p => p && p.date).map(p => [p.date, okNum(p.revenue) ? +p.revenue : null]));
@@ -88,7 +89,9 @@ export function dayTable({ plan = [], sales = [], spend = [], today, sale } = {}
   });
   const sum = (k, f = () => true) => { const v = rows.filter(f).map(r => r[k]).filter(okNum); return v.length ? r2(v.reduce((a, b) => a + b, 0)) : null; };
   const actual = sum('actual'), sp = sum('spend');
-  return { rows, total: { goal: sum('goal'), actual, gap: sum('gap'), spend: sp, mer: r2(div(actual, sp)) } };
+  /* the total gap counts finished days only (today's part day against a whole day goal is not a miss yet) */
+  const done = r => !r.future && !r.today && r.gap != null;
+  return { rows, total: { goal: sum('goal'), actual, gap: sum('gap', done), gapDays: rows.filter(done).length, spend: sp, mer: r2(div(actual, sp)) } };
 }
 
 /** The clock in brand time: '8:41am'. */
@@ -113,24 +116,43 @@ export function dayShare(at, tz) {
   } catch { return null; }
 }
 
-/** The store since the last check-in: the live hours from the check-in's hour on. hours: [{ hour, sales, spend,
-    orders }] (/api/season/war live.hours). -> { label, at, sales, spend, orders, mer, hours } or null */
+/** A check-in the page may use: made today in brand time and not expired. */
+export function checkInToday(call, today, tz) {
+  if (!call || !call.asOf || call.expired) return false;
+  const at = Date.parse(call.asOf);
+  return isFinite(at) && localDayOf(at, tz) === today;
+}
+function localDayOf(at, tz) {
+  try {
+    const p = Object.fromEntries(new Intl.DateTimeFormat('en-CA', { timeZone: tz || 'America/Chicago', year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(new Date(at)).map(x => [x.type, x.value]));
+    return `${p.year}-${p.month}-${p.day}`;
+  } catch { return null; }
+}
+
+/** Since the last check-in: the live hours from the check-in's hour on. hours: [{ hour, sales, spend, orders }]
+    (/api/season/war live.hours, Triple Whale live: every channel's sales over Triple Whale's spend, NOT store MER).
+    -> { label, checkIn, at, sales, spend, orders, mer, hours, source } or null */
 export function sinceWindow(hours, at, tz) {
   if (!Array.isArray(hours) || !hours.length || !okNum(at)) return null;
   const h0 = hourIn(at, tz);
   const in_ = hours.filter(x => x && okNum(x.hour) && +x.hour >= h0);
   const s = k => r2(in_.reduce((t, x) => t + (+x[k] || 0), 0));
   const sales = s('sales'), spend = s('spend'), orders = in_.some(x => okNum(x.orders)) ? Math.round(s('orders')) : null;
-  return { label: `Since ${clock(at, tz)} check-in`, at, sales, spend, orders, mer: r2(div(sales, spend)), hours: in_.length };
+  const hw = h0 === 0 ? '12am' : h0 < 12 ? h0 + 'am' : h0 === 12 ? '12pm' : (h0 - 12) + 'pm';
+  /* whole hours from the check-in's hour: the label names the hour, never the minute */
+  return { label: `Since the ${hw} hour`, checkIn: clock(at, tz), at, sales, spend, orders, mer: r2(div(sales, spend)), hours: in_.length,
+    source: 'Triple Whale live, every channel, by the hour' };
 }
 
 /** The fewest orders a short window needs before its MER is printed. */
 export const FEW_ORDERS = 10;
 
-/** The scoreboard's MER rows on ONE scale. day / sale: Metrics (metrics storeMer for the day and the sale so far);
-    since: sinceWindow() or null (the team only, today only, when the check-in read has one); goal / breakEven:
-    numbers or null. -> { rows: [{ id, label, value, status, tooFew, state, stateNote, sub }], max, goal, breakEven } */
-export function scoreboard({ day, sale, since = null, goal = null, breakEven = null, isToday = true, dayLabel = 'Today', team = false } = {}) {
+/** The scoreboard. rows: the STORE MER rows on one scale (day: metrics storeMer for the day; sale: the sale so far,
+    left out before the sale starts). live: the since check-in row, kept APART from the store rows because it is
+    Triple Whale live (every channel, Triple Whale spend), the team only and today only; under 10 orders it reads
+    "Too few orders yet". goal / breakEven: numbers or null. The scale (max) holds every value and both marks.
+    -> { rows: [{ id, label, value, status, state, stateNote, thick }], live, max, goal, breakEven } */
+export function scoreboard({ day, sale, since = null, goal = null, breakEven = null, isToday = true, dayLabel = 'Today', team = false, before = false } = {}) {
   const rows = [];
   const status = v => (v == null ? null : okNum(goal) && v >= goal ? 'Over goal' : okNum(breakEven) && v < breakEven ? 'Under break-even' : okNum(goal) ? 'Under goal' : null);
   const fromMetric = (id, label, m, extra = {}) => {
@@ -138,16 +160,46 @@ export function scoreboard({ day, sale, since = null, goal = null, breakEven = n
     rows.push({ id, label, value: v, status: status(v), tooFew: false, state: (m && m.state) || 'error', stateNote: (m && m.stateNote) || null, ...extra });
   };
   fromMetric('day', isToday ? 'Today' : dayLabel, day, { thick: true });
+  if (!before) fromMetric('sale', 'This sale', sale);
+  let live = null;
   if (team && isToday && since) {
     const few = !(since.orders >= FEW_ORDERS);
-    rows.push({ id: 'since', label: since.label, value: few ? null : since.mer, status: few ? null : status(since.mer), tooFew: few, state: 'partial_day',
-      stateNote: null, sub: `${since.orders == null ? 'Orders not read' : since.orders + (since.orders === 1 ? ' order' : ' orders')}, ${usd(since.spend)} spend` });
+    live = { id: 'since', label: since.label, value: few ? null : since.mer, status: few ? null : status(since.mer), tooFew: few, state: 'partial_day', stateNote: null,
+      sub: `${since.source || 'Triple Whale live, every channel, by the hour'} · check-in ${since.checkIn || ''} · ${since.orders == null ? 'orders not read' : since.orders + (since.orders === 1 ? ' order' : ' orders')}, ${usd(since.spend)} spend` };
   }
-  fromMetric('sale', 'This sale', sale);
-  const vals = [...rows.map(r => r.value), goal, breakEven].filter(okNum).map(Number);
+  const vals = [...rows.map(r => r.value), live && live.value, goal, breakEven].filter(okNum).map(Number);
   const top = vals.length ? Math.max(...vals) * 1.15 : 4;
   const max = Math.max(1, top >= 2 ? Math.ceil(top) : Math.ceil(top * 2) / 2);
-  return { rows, max, goal: okNum(goal) ? +goal : null, breakEven: okNum(breakEven) ? +breakEven : null };
+  return { rows, live, max, goal: okNum(goal) ? +goal : null, breakEven: okNum(breakEven) ? +breakEven : null };
+}
+
+/** The day's goal and budget. The war answer's live.day is worked out on the worker's own (Central) day, so it is
+    used only when that day is the brand's today and the worker says the sale is on; otherwise the plan row for the
+    day on screen, with no plan by now. -> { goal, budget, planNow, live } */
+export function dayPlanFor(war, day, today) {
+  const L = war && war.live;
+  if (day === today && war && war.today === today && L && L.in_sale && L.day && okNum(L.day.goal)) {
+    return { goal: +L.day.goal, budget: okNum(L.day.spend_budget) ? +L.day.spend_budget : null, planNow: okNum(L.day.plan_now) ? +L.day.plan_now : null, live: true };
+  }
+  const p = ((war && war.plan) || []).find(x => x && x.date === day) || {};
+  return { goal: okNum(p.revenue) ? +p.revenue : null, budget: okNum(p.spend) ? +p.spend : null, planNow: null, live: false };
+}
+
+/** Is there a sale at all? The worker always answers a sale window (a default around Black Friday when nothing is
+    set), so: a set sale, or a sale phase, or a plan with revenue goals. */
+export const SALE_KEYS = ['access', 'bf', 'planb', 'cm'];
+export function hasSale(war) {
+  if (!war || war.empty || !war.sale) return false;
+  if (war.sale.set) return true;
+  if ((war.phases || []).some(p => p && SALE_KEYS.includes(p.key))) return true;
+  return (war.plan || []).some(p => p && +p.revenue > 0);
+}
+
+/** The oldest read time among the page's reads (ms or ISO), so the one Updated stamp never claims a fresher page
+    than its oldest part. */
+export function oldestAsOf(list) {
+  const t = (list || []).map(v => (v == null ? NaN : typeof v === 'number' ? v : Date.parse(v))).filter(v => isFinite(v) && v > 0);
+  return t.length ? new Date(Math.min(...t)).toISOString() : null;
 }
 
 /** Sales against the day goal. planNow: the plan by this hour (today), null on a closed day.

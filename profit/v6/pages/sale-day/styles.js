@@ -56,6 +56,10 @@ export const CSS = `
 .sd-tk.go { border-left: 2px solid var(--ch-goal); }
 .sd-mer-axis { grid-column: 2; display: flex; justify-content: space-between; font-size: var(--fs-11); color: var(--faint); font-variant-numeric: tabular-nums; }
 .sd-mer-c0 { grid-column: 1; }
+/* the Triple Whale live row since the check-in: apart from the store rows, under a rule, a lighter fill */
+.sd-live { margin-top: var(--sp-3); padding-top: var(--sp-3); border-top: 1px dashed var(--line-strong); }
+.sd-live .sd-fill, .sd-live .sd-fill.mid, .sd-live .sd-fill.bad { background: var(--data-2); }
+.sd-live .sd-mer-l small { color: var(--ink-2); }
 
 .sd-paces { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sp-4) var(--sp-6); margin-bottom: var(--sp-5); }
 .sd-pace { display: grid; gap: 6px; min-width: 0; }

@@ -7,7 +7,7 @@
 
 import { localDate, addDays } from '../../window.js';
 import { src } from '../../sources.js';
-import { hourIn } from './model.js';
+import { hourIn, checkInToday } from './model.js';
 
 const r2 = n => Math.round(n * 100) / 100;
 const AOV = 92;
@@ -54,7 +54,7 @@ export function sampleWar({ variant = 'live', tz = 'America/Chicago', now = Date
     const i = 2, H = hourIn(now, tz);
     const hours = hoursFor(i, H);
     const cum = SHARE.slice(0, H + 1).reduce((a, b) => a + b, 0);
-    out.live = { date: today, as_of: new Date(now - 4 * 60e3).toISOString(), hours,
+    out.live = { date: today, in_sale: true, as_of: new Date(now - 4 * 60e3).toISOString(), hours,
       today: { sales: sumK(hours, 'sales'), spend: sumK(hours, 'spend'), orders: sumK(hours, 'orders') },
       day: { goal: GOALS[i], spend_budget: SPEND[i], plan_now: r2(GOALS[i] * cum) } };
   }
@@ -150,12 +150,14 @@ export function sampleBundle({ brand, day, variant = 'live', team = true, now = 
       purchases, revenue, roas: spend ? revenue / spend : null, cpa: purchases ? spend / purchases : null, platformPurchases: null, platformRevenue: null, firstClickRevenue: null, lastClickRevenue: null,
       curve: null, age: 10, tags: {}, call: null, attribution: 'tw_pixel', window: win, source: src('meta'), asOf };
   });
-  /* the check-in: today, the team only. 8:41am when the day is past 10am, else 100 minutes ago */
+  /* the check-in: today, the team only. 8:41am when the day is past 10am, else 100 minutes ago; before 1:40am the
+     last check-in was yesterday's, which the page never reads as today's (checkInToday) */
   let call = null;
   if (team && isToday) {
     const mins = minutesIn(now, tz);
     const atMs = mins >= 600 ? now - (mins - 521) * 60e3 : now - 100 * 60e3;
-    call = { asOf: new Date(atMs).toISOString(), label: 'Hold' };
+    const c = { asOf: new Date(atMs).toISOString(), label: 'Hold', expired: false };
+    call = checkInToday(c, today, tz) ? c : null;
   }
   return { war, sale, today, day: shown, isToday, dayM, saleM, hours, credit, changes, ads: { rows: ads, state: 'ok', stateNote: null, asOf }, call,
     goal: { value: 2.6, name: 'Sale goal 2.60x', rung: 'sale' }, breakEven: { value: 2.0, name: 'Break-even 2.00x' }, asOf };

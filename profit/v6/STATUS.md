@@ -850,8 +850,7 @@ Brand line **Sale day** (`sale-day/index`): pinned on peak days (`menu.js`), ope
 `pages/sale-day/` (`index.js` the page, no `load`, `controls: ['attribution']`; `model.js` pure parts; `reads.js`;
 `sample.js`; `styles.js`), test `tests/saleday.mjs`. Router: `BUILT` adds `sale-day/index`. No write, no backend change.
 - Seven blocks: the header (sale name, "Day 3 of 5" pips where a finished pip opens that day as `?day=YYYY-MM-DD`,
-  brand clock, one Updated stamp, the attribution in words), the scoreboard (Today, "Since 8:41am check-in" for the
-  team on today, This sale on ONE MER scale with goal and break-even drawn once; sales against the day goal with the
+  brand clock, one Updated stamp, the attribution in words), the scoreboard (Today and This sale on ONE store MER scale with goal and break-even drawn once; sales against the day goal with the
   plan by now; ad spend against the day budget with the share of the day gone; Orders, AOV, New customers, CAC, New
   customer MER), today by the hour (`hourlyChart`, running MER rebased onto the day's store MER, goal and break-even
   lines), channels (kit `salesByChannel` on `metrics.sourceRows`, rows add up to the store), the day table (Goal,
@@ -861,8 +860,14 @@ Brand line **Sale day** (`sale-day/index`): pinned on peak days (`menu.js`), ope
   `newCustomerMer`, `dayHours`, `creditBySource`, `changes`, `adsState`, `sourceRows`, `rebaseMer`), `goalFor` and
   `breakEvenFor` for `store_mer`, `calls.warRoomCall` (team, today) for the check-in time, and pw
   `/api/season/war?act=&live=1` for the sale, plan and live hours (the same path `todayByHour` reads).
-- The since check-in row sums the live hours from the check-in's hour (Triple Whale live, orders ride along); under
-  10 orders it reads "Too few orders yet". A client never reads `/api/standing`.
+- "Since the 8am hour" (team, today, a check-in made today and not expired): the live hours from the check-in's hour,
+  Triple Whale live, every channel, NOT store MER, so it sits apart below a rule in its own table; under 10 orders it
+  reads "Too few orders yet". A client never reads `/api/standing`.
+- Review fixes (same day): an earlier day's or expired check-in is dropped; the worker's `live.day` (Central) is used
+  only when `war.today` is the brand's today and `live.in_sale`, else the plan row with no plan by now; "No sale in
+  the plan" when the sale is not set, has no sale phase and no revenue plan; before the sale no This sale row and no
+  pace bars; the day table's total gap counts finished days only and says so, and prints the spend series note;
+  Channels says when spend, store sales or credited sales did not load; the one Updated stamp is the oldest read.
 - Sample: `?sample=1#/brand/northlake-golf/sale-day` is day 3 of 5 (dates follow today); the recap is
   `?sample=1#/brand/northlake-golf/sale-day/index?sale=after`.
 - Cut (plan P4): Problems, campaigns tree and budget edit, event lane, Store today, Suggestions, rolling 6h window,

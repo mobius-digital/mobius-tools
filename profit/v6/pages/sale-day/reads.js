@@ -18,7 +18,7 @@ import * as M from '../../metrics.js';
 import { goalFor, breakEvenFor } from '../../goals.js';
 import { warRoomCall } from '../../calls.js';
 import { modelOf } from '../../sources.js';
-import { pickDay, dayOf } from './model.js';
+import { pickDay, dayOf, hasSale, oldestAsOf, checkInToday } from './model.js';
 import { sampleBundle } from './sample.js';
 
 const wait = ms => new Promise(r => setTimeout(r, ms));
@@ -41,7 +41,7 @@ export async function warFor(brand, { fresh = false } = {}) {
 
 export async function liveBundle(brand, { day = null, team = false, model, fresh = false, now = Date.now() } = {}) {
   const war = await warFor(brand, { fresh });
-  if (war.empty || !war.sale) return { war, sale: null, today: localDate(brand.tz, now), day: null, none: true };
+  if (!hasSale(war)) return { war, sale: null, today: localDate(brand.tz, now), day: null, none: true };
   const today = localDate(brand.tz, now), sale = war.sale;
   const shown = pickDay(sale, today, day), isToday = shown === today;
   const win = windowFor(brand, isToday ? { preset: 'today' } : { preset: 'custom', from: shown, to: shown }, now);
@@ -62,7 +62,11 @@ export async function liveBundle(brand, { day = null, team = false, model, fresh
     breakEvenFor(brand, 'store_mer'),
     team && isToday ? warRoomCall(brand, { now }).catch(() => null) : Promise.resolve(null),
   ]);
-  return { war, sale, today, day: shown, isToday, asOf: war._asOf,
+  /* dayHours, creditBySource, changes and the check-in take no fresh flag: the one stamp is the OLDEST read time */
+  const asOf = oldestAsOf([war._asOf, mer.asOf, spend.asOf, saleMer.asOf, hours && hours.asOf, credit && credit.asOf, changes && changes.asOf, ads && ads.asOf]);
+  return { war, sale, today, day: shown, isToday, asOf,
     dayM: { mer, sales, spend, orders, aov, newCustomers, cac, ncMer }, saleM: { mer: saleMer, sales: saleSales, spend: saleSpend },
-    hours, credit, changes, ads, goal, breakEven, call };
+    hours, credit, changes, ads, goal, breakEven,
+    /* an earlier day's or an expired check-in is never read as today's */
+    call: checkInToday(call, today, brand.tz) ? call : null };
 }

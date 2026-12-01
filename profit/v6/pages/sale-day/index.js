@@ -76,7 +76,7 @@ function draw(root, ctx, b, { redraw }) {
   const dayWords = b.isToday ? 'Today' : SD.dayName(b.day);
   const blocks = {
     header: () => header(b, st, { tz, open, ctx, redraw }),
-    scoreboard: () => scoreboardBlock(b, { team, tz, dayWords }),
+    scoreboard: () => scoreboardBlock(b, st, { team, tz, dayWords }),
     hours: () => hoursBlock(b, { dayWords }),
     channels: () => channelsBlock(b, ctx, { dayWords }),
     days: () => daysBlock(b, st, { open }),
@@ -111,16 +111,18 @@ function header(b, st, { tz, open, ctx, redraw }) {
 }
 
 /* ---------- 2. scoreboard ---------- */
-function scoreboardBlock(b, { team, tz, dayWords }) {
-  const since = team && b.isToday && b.call && b.call.asOf && b.war.live ? SD.sinceWindow(b.war.live.hours, Date.parse(b.call.asOf), tz) : null;
-  const sb = SD.scoreboard({ day: b.dayM.mer, sale: b.saleM.mer, since, goal: b.goal && b.goal.value, breakEven: b.breakEven && b.breakEven.value, isToday: b.isToday, dayLabel: dayWords, team });
+function scoreboardBlock(b, st, { team, tz, dayWords }) {
+  /* the check-in row: the team, today, a check-in made today and not expired, and live hours for the brand's today */
+  const since = team && b.isToday && SD.checkInToday(b.call, b.today, tz) && b.war.live && b.war.today === b.today
+    ? SD.sinceWindow(b.war.live.hours, Date.parse(b.call.asOf), tz) : null;
+  const before = st.state === 'before';
+  const sb = SD.scoreboard({ day: b.dayM.mer, sale: b.saleM.mer, since, goal: b.goal && b.goal.value, breakEven: b.breakEven && b.breakEven.value, isToday: b.isToday, dayLabel: dayWords, team, before });
   const scope = M.scopeOf(b.dayM.mer);
-  /* pace: today against the plan by now; a finished day against its whole goal */
-  const pd = (b.war.plan || []).find(p => p.date === b.day) || {};
-  const live = b.isToday && b.war.live && b.war.live.day ? b.war.live.day : null;
+  /* pace: the worker's live day only on the brand's own today in the sale (dayPlanFor), else the plan row; none before the sale */
+  const dp = SD.dayPlanFor(b.war, b.day, b.today);
   const share = b.isToday ? SD.dayShare(Date.now(), tz) : null;
-  const sp = SD.salesPace({ sales: b.dayM.sales.value, goal: live ? live.goal : pd.revenue, planNow: live ? live.plan_now : null });
-  const pp = SD.spendPace({ spend: b.dayM.spend.value, budget: live ? live.spend_budget : pd.spend, dayShare: share });
+  const sp = SD.salesPace({ sales: b.dayM.sales.value, goal: dp.goal, planNow: dp.planNow });
+  const pp = SD.spendPace({ spend: b.dayM.spend.value, budget: dp.budget, dayShare: share });
   const paceRow = (title, p, tickName) => h('div', { class: 'sd-pace' },
     h('div', { class: 'sd-pace-h' }, h('span', null, title)),
     p ? hbar({ value: p.value, max: p.max, tick: p.tick, tickLabel: tickName, height: 12, label: title }) : null,
@@ -129,11 +131,26 @@ function scoreboardBlock(b, { team, tz, dayWords }) {
     h('div', { class: 'sd-cell' }, h('span', null, l), h('b', { class: 'num' }, val(m) || 'No data'), m && m.value == null && m.stateNote ? h('small', null, m.stateNote) : m && m.includes ? h('small', null, m.includes) : null));
   return block({ title: 'Scoreboard', range: `${dayWords}${b.isToday ? ' so far' : ''} · MER = store sales over ad spend · ${scope.label}`, source: 'Store: ' + ((b.dayM.sales.source && b.dayM.sales.source.name) || 'Shopify') + ' · Spend: each platform', share: false },
     merScale(sb),
-    h('div', { class: 'sd-paces' }, paceRow('Sales against the day goal', sp, 'Plan by now'), paceRow('Ad spend against the day budget', pp, 'Share of the day gone')),
+    before ? h('p', { class: 'sd-note' }, `The sale starts ${SD.monthDay(b.sale.start)}: pace against the day goals starts then.`)
+      : h('div', { class: 'sd-paces' }, paceRow('Sales against the day goal', sp, 'Plan by now'), paceRow('Ad spend against the day budget', pp, 'Share of the day gone')),
     h('div', { class: 'sd-cells' }, cells));
 }
 
-/** The MER rows on one scale: goal and break-even drawn once through every row, named once at the top. */
+/** One MER row: label, bar on the shared scale with the goal and break-even ticks, value and status word. */
+function merRow(r, P, marks) {
+  const tone = r.status === 'Over goal' ? 'good' : r.status === 'Under break-even' ? 'bad' : r.status ? 'mid' : '';
+  return [
+    h('div', { class: 'sd-mer-l', role: 'rowheader' }, h('b', null, r.label), r.sub ? h('small', null, r.sub) : null),
+    h('div', { class: 'sd-mer-t' + (r.thick ? ' thick' : ''), role: 'cell' },
+      r.tooFew ? h('span', { class: 'sd-few' }, 'Too few orders yet')
+        : r.value == null ? h('span', { class: 'sd-few' }, r.stateNote || 'No data')
+          : h('i', { class: 'sd-fill ' + tone, style: { width: P(r.value) } }),
+      marks.map(([v, , c]) => h('i', { class: 'sd-tk ' + c, style: { left: P(v) }, 'aria-hidden': 'true' }))),
+    h('div', { class: 'sd-mer-v', role: 'cell' }, h('b', { class: 'num' }, r.value == null ? '' : SD.merText(r.value)), r.status ? h('span', { class: 'sd-st ' + tone }, r.status) : null)];
+}
+
+/** The store MER rows on one scale: goal and break-even drawn once through every row, named once at the top. The
+    Triple Whale live row since the check-in sits below a rule in its own table, on the same scale. */
 function merScale(sb) {
   const P = v => pctOf(v, sb.max) + '%';
   const marks = [[sb.breakEven, 'Break-even', 'be'], [sb.goal, 'Goal', 'go']].filter(m => m[0] != null);
@@ -142,20 +159,11 @@ function merScale(sb) {
   grid.append(h('span', { class: 'sd-mer-c0', 'aria-hidden': 'true' }),
     h('div', { class: 'sd-mer-marks', 'aria-hidden': 'true' }, marks.map(([v, l, c]) => h('span', { class: 'sd-mk ' + c + (near ? (c === 'be' ? ' left' : ' right') : pctOf(v, sb.max) > 80 ? ' left' : ''), style: { left: P(v) } }, `${l} ${SD.merText(v)}`))),
     h('span', { 'aria-hidden': 'true' }));
-  sb.rows.forEach(r => {
-    const tone = r.status === 'Over goal' ? 'good' : r.status === 'Under break-even' ? 'bad' : r.status ? 'mid' : '';
-    grid.append(
-      h('div', { class: 'sd-mer-l', role: 'rowheader' }, h('b', null, r.label), r.sub ? h('small', null, r.sub) : null),
-      h('div', { class: 'sd-mer-t' + (r.thick ? ' thick' : ''), role: 'cell' },
-        r.tooFew ? h('span', { class: 'sd-few' }, 'Too few orders yet')
-          : r.value == null ? h('span', { class: 'sd-few' }, r.stateNote || 'No data')
-            : h('i', { class: 'sd-fill ' + tone, style: { width: P(r.value) } }),
-        marks.map(([v, , c]) => h('i', { class: 'sd-tk ' + c, style: { left: P(v) }, 'aria-hidden': 'true' }))),
-      h('div', { class: 'sd-mer-v', role: 'cell' }, h('b', { class: 'num' }, r.value == null ? '' : SD.merText(r.value)), r.status ? h('span', { class: 'sd-st ' + tone }, r.status) : null));
-  });
+  sb.rows.forEach(r => grid.append(...merRow(r, P, marks)));
   grid.append(h('span', { 'aria-hidden': 'true' }), h('div', { class: 'sd-mer-axis', 'aria-hidden': 'true' }, h('span', null, '0x'), h('span', null, SD.merText(sb.max))), h('span', { 'aria-hidden': 'true' }));
+  const live = sb.live ? h('div', { class: 'sd-mer sd-live', role: 'table', 'aria-label': 'Triple Whale live since the check-in, every channel, not store MER' }, ...merRow(sb.live, P, marks)) : null;
   const note = sb.goal == null ? h('p', { class: 'sd-note' }, 'No MER goal set for this brand. ', h('a', { href: `#/brand/${encodeURIComponent((LAST && LAST.ctx.brand.slug) || '')}/settings/index` }, 'Set a goal')) : null;
-  return h('div', { class: 'sd-merwrap' }, grid, note);
+  return h('div', { class: 'sd-merwrap' }, grid, live, note);
 }
 
 /* ---------- 3. by the hour ---------- */
@@ -179,14 +187,20 @@ function channelsBlock(b, ctx, { dayWords }) {
   const spend = b.dayM.spend, store = b.dayM.sales, nc = b.dayM.newCustomers;
   const spendRows = spend.breakdown ? spend.breakdown.rows.filter(r => !r.negative).map(r => ({ id: r.id, label: r.label, value: r.value })) : [];
   const storeOff = store.state === 'not_connected' || store.state === 'error';
+  const NAME = { meta: 'Meta', google: 'Google', tiktok: 'TikTok' };
+  const spendFails = (spend.missing || []).map(id => NAME[id] || id);
+  const creditFailed = !b.credit || b.credit.state === 'error';
   const t = M.sourceRows({ spend: spendRows, credit: storeOff ? [] : (b.credit && b.credit.rows) || [], store: storeOff ? null : store.value, newCustomers: storeOff ? null : nc.value, outside: ['amazon'] });
   const slug = encodeURIComponent(ctx.brand.slug);
   const links = Object.fromEntries(['meta', 'google', 'tiktok', 'amazon'].map(id => [id, `#/brand/${slug}/ads/${id}`]));
   const notes = [h('span', null, 'Credited sales: ' + SD.attrWords(ctx.attribution))];
   if (t.over) notes.push(h('span', { class: 'sd-warn' }, `Platforms claim ${usd(t.credited)}, the store sold ${usd(t.total.sales)}: ${usd(t.over)} is claimed by more than one platform`));
+  if (spendFails.length) notes.push(h('span', { class: 'sd-warn' }, `${spendFails.join(' and ')} spend did not load`));
+  if (store.state === 'error') notes.push(h('span', { class: 'sd-warn' }, 'Store sales could not load, so there is no remainder row'));
+  if (creditFailed) notes.push(h('span', { class: 'sd-warn' }, 'Credited sales could not load' + (b.credit && b.credit.stateNote ? ': ' + b.credit.stateNote : '')));
   if (b.credit && b.credit.pending) notes.push(h('span', null, 'Today is still being credited'));
   if (!storeOff) notes.push(h('span', null, 'Store sales: ' + M.scopeOf(store).label));
-  const body = t.rows.length ? salesByChannel({ t, model: ctx.attribution, links, label: 'Channels', partial: !!b.isToday }) : h('p', { class: 'sd-empty' }, 'No spend and no sales on this day.');
+  const body = t.rows.length ? salesByChannel({ t, model: ctx.attribution, spendFails, links, label: 'Channels', partial: !!b.isToday }) : h('p', { class: 'sd-empty' }, 'No spend and no sales on this day.');
   return block({ title: 'Channels', range: `${dayWords}${b.isToday ? ' so far' : ''} · rows add up to the store`, source: 'Spend: each platform · Total: store sales', flush: true, share: false },
     h('div', { class: 'sd-ch' }, body, h('div', { class: 'sd-notes' }, notes)));
 }
@@ -207,11 +221,13 @@ function daysBlock(b, st, { open }) {
     h('thead', null, h('tr', null, ['Day', 'Goal', 'Actual', 'Gap', 'Spend', 'MER'].map((c, i) => h('th', { scope: 'col', class: i ? 'n' : '' }, c)))),
     h('tbody', null, T.rows.map(tr)),
     h('tfoot', null, h('tr', null, h('th', { scope: 'row' }, 'Total'), h('td', { class: 'n' }, usd(T.total.goal)), h('td', { class: 'n' }, usd(T.total.actual)),
-      h('td', { class: 'n ' + (T.total.gap == null ? '' : T.total.gap >= 0 ? 'up' : 'down') }, gap(T.total.gap)), h('td', { class: 'n' }, usd(T.total.spend)), h('td', { class: 'n' }, SD.merText(T.total.mer)))));
+      h('td', { class: 'n ' + (T.total.gap == null ? '' : T.total.gap >= 0 ? 'up' : 'down'), title: 'Finished days only' }, gap(T.total.gap)), h('td', { class: 'n' }, usd(T.total.spend)), h('td', { class: 'n' }, SD.merText(T.total.mer)))));
   const goalNote = b.goal && b.goal.value != null ? `MER goal ${SD.merText(b.goal.value)}` : 'No MER goal set';
   const beNote = b.breakEven && b.breakEven.value != null ? `, break-even ${SD.merText(b.breakEven.value)}` : '';
   return block({ title: st.state === 'after' ? 'The sale, day by day' : 'Day goals', range: `${SD.monthDay(b.sale.start)} to ${SD.monthDay(b.sale.end)} · Goal: the sale plan · ${goalNote}${beNote}`, source: 'Store sales and ad spend by day', flush: true, share: false },
-    h('div', { class: 'sd-tw' }, table));
+    h('div', { class: 'sd-tw' }, table,
+      h('p', { class: 'sd-note' }, T.total.gapDays ? `Total gap: the ${T.total.gapDays} finished ${T.total.gapDays === 1 ? 'day' : 'days'} only${T.rows.some(r => r.today) ? ', not today so far' : ''}.` : 'Total gap: no finished day yet.'),
+      b.saleM.spend.seriesNote ? h('p', { class: 'sd-note' }, b.saleM.spend.seriesNote + '.') : null));
 }
 
 /* ---------- 6. what changed ---------- */

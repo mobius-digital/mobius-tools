@@ -11,7 +11,8 @@ import { ok, done, useFixtures, NL, NOW, calls } from './_fixtures.mjs';
 import { session } from '../session.js';
 import { windowFor } from '../window.js';
 import * as M from '../metrics.js';
-import { dayOf, pickDay, pips, dayTable, scoreboard, sinceWindow, salesPace, spendPace, topAds, recentChanges, blockOrder, attrWords, saleName, FEW_ORDERS } from '../pages/sale-day/model.js';
+import { dayOf, pickDay, pips, dayTable, scoreboard, sinceWindow, salesPace, spendPace, topAds, recentChanges, blockOrder, attrWords, saleName, FEW_ORDERS,
+  checkInToday, dayPlanFor, hasSale, oldestAsOf } from '../pages/sale-day/model.js';
 import { liveBundle } from '../pages/sale-day/reads.js';
 import { sampleBundle, sampleWar } from '../pages/sale-day/sample.js';
 
@@ -44,7 +45,7 @@ await ok('the day on screen: a finished pip opens its day; a future or outside d
   assert.deepEqual(p.map(x => x.on), [false, true, false, false, false]);
 });
 
-await ok('day table: Gap = actual minus goal, the total adds up, future days carry the goal only, today so far', () => {
+await ok('day table: Gap = actual minus goal, the total gap counts finished days only, future days carry the goal only', () => {
   const plan = [['2026-11-26', 20000], ['2026-11-27', 30000], ['2026-11-28', 25000], ['2026-11-29', 15000], ['2026-11-30', 10000]].map(([date, revenue]) => ({ date, revenue }));
   const sales = [{ date: '2026-11-26', value: 21500 }, { date: '2026-11-27', value: 27000 }, { date: '2026-11-28', value: 9000 }];
   const spend = [{ date: '2026-11-26', value: 7000 }, { date: '2026-11-27', value: 9000 }, { date: '2026-11-28', value: 3000 }];
@@ -59,7 +60,11 @@ await ok('day table: Gap = actual minus goal, the total adds up, future days car
   const sum = k => T.rows.reduce((t, r) => t + (r[k] || 0), 0);
   assert.equal(T.total.goal, 100000);
   assert.equal(T.total.actual, sum('actual'));
-  assert.equal(T.total.gap, sum('gap'));
+  assert.equal(T.total.gap, 1500 - 3000, 'finished days only: today so far is not in the total gap');
+  assert.equal(T.total.gapDays, 2);
+  const after = dayTable({ plan, sales: [...sales, { date: '2026-11-29', value: 16000 }, { date: '2026-11-30', value: 9000 }], spend, today: '2026-12-01', sale: SALE });
+  assert.equal(after.total.gapDays, 5, 'after the sale every day is finished');
+  assert.equal(after.total.gap, after.rows.reduce((t, r) => t + r.gap, 0));
   assert.equal(T.total.spend, sum('spend'));
   assert.equal(T.total.mer, Math.round((57500 / 19000) * 100) / 100);
   assert.equal(T.rows[0].mer, Math.round((21500 / 7000) * 100) / 100);
@@ -81,20 +86,24 @@ await ok('the scoreboard: Today MER is metrics storeMer for today, and the rows 
   assert.deepEqual(words.rows.map(r => r.status), ['Over goal', 'Under break-even']);
 });
 
+const few0 = s => scoreboard({ day: { value: 3 }, sale: { value: 3 }, since: s, team: true });
 await ok('a short window under 10 orders says "Too few orders yet"; 10 or more prints its MER', () => {
   const hours = Array.from({ length: 14 }, (_, i) => ({ hour: i, sales: 300, spend: 100, orders: 1 }));
   const at = Date.parse('2026-11-28T14:41:00Z');           // 8:41am Central
   const s = sinceWindow(hours, at, 'America/Chicago');
-  assert.equal(s.label, 'Since 8:41am check-in');
+  assert.equal(s.label, 'Since the 8am hour');
+  assert.equal(s.checkIn, '8:41am');
+  assert.match(few0(s).live.sub, /^Triple Whale live, every channel, by the hour/);
   assert.equal(s.hours, 6); assert.equal(s.orders, 6); assert.equal(s.mer, 3);
   const few = scoreboard({ day: { value: 3, state: 'ok' }, sale: { value: 3, state: 'ok' }, since: s, goal: 2.6, team: true });
-  const row = few.rows.find(r => r.id === 'since');
+  assert.equal(few.rows.some(r => r.id === 'since'), false, 'the live row is never one of the store MER rows');
+  const row = few.live;
   assert.equal(row.tooFew, true); assert.equal(row.value, null);
   assert.ok(FEW_ORDERS === 10);
   const many = sinceWindow(hours.map(x => ({ ...x, orders: 2 })), at, 'America/Chicago');
-  const row2 = scoreboard({ day: { value: 3 }, sale: { value: 3 }, since: many, goal: 2.6, team: true }).rows.find(r => r.id === 'since');
+  const row2 = scoreboard({ day: { value: 3 }, sale: { value: 3 }, since: many, goal: 2.6, team: true }).live;
   assert.equal(row2.tooFew, false); assert.equal(row2.value, 3);
-  assert.equal(scoreboard({ day: { value: 3 }, sale: { value: 3 }, since: many, isToday: false, team: true }).rows.some(r => r.id === 'since'), false, 'a finished day has no check-in row');
+  assert.equal(scoreboard({ day: { value: 3 }, sale: { value: 3 }, since: many, isToday: false, team: true }).live, null, 'a finished day has no check-in row');
 });
 
 await ok('a client model has no check-in row and never reads the check-in; the team reads it', async () => {
@@ -105,8 +114,8 @@ await ok('a client model has no check-in row and never reads the check-in; the t
   assert.equal(calls.some(c => c.includes('/api/standing')), false, 'no standing read for a client');
   const since = bc.call ? sinceWindow(bc.war.live.hours, Date.parse(bc.call.asOf), 'America/Chicago') : null;
   const sb = scoreboard({ day: bc.dayM.mer, sale: bc.saleM.mer, since, goal: bc.goal.value, breakEven: bc.breakEven.value, isToday: bc.isToday, team: false });
-  assert.equal(sb.rows.some(r => r.id === 'since'), false);
-  assert.equal(scoreboard({ day: { value: 3 }, sale: { value: 3 }, since: { label: 'x', orders: 50, mer: 3, spend: 1 }, team: false }).rows.some(r => r.id === 'since'), false);
+  assert.equal(sb.live, null);
+  assert.equal(scoreboard({ day: { value: 3 }, sale: { value: 3 }, since: { label: 'x', orders: 50, mer: 3, spend: 1 }, team: false }).live, null);
   await useFixtures({ role: 'owner' });
   calls.length = 0;
   const bt = await liveBundle(nl(), { team: true, model: 'tw_pixel', now: NOW });
@@ -184,6 +193,45 @@ await ok('read only: no load(), no write import, no innerHTML, no fetch, never t
   assert.deepEqual(page.controls, ['attribution']);
   assert.equal(typeof page.render, 'function'); assert.equal(typeof page.cleanup, 'function');
   assert.match(fs.readFileSync(path.join(ROOT, 'router.js'), 'utf8'), /'sale-day\/index'/);
+});
+
+await ok('an earlier day check-in or an expired one is never read as today', () => {
+  const tz = 'America/Chicago';
+  assert.equal(checkInToday({ asOf: '2026-11-28T14:41:00Z' }, '2026-11-28', tz), true);
+  assert.equal(checkInToday({ asOf: '2026-11-28T03:30:00Z' }, '2026-11-28', tz), false, '9:30pm Nov 27 in Chicago is yesterday');
+  assert.equal(checkInToday({ asOf: '2026-11-28T14:41:00Z', expired: true }, '2026-11-28', tz), false);
+  assert.equal(checkInToday(null, '2026-11-28', tz), false);
+  /* the sample world before 1:40am: the 100 minutes back check-in falls on yesterday and is dropped */
+  const early = Date.parse('2026-11-28T06:30:00Z');       // 12:30am Central
+  assert.equal(sampleBundle({ brand: { tz }, team: true, now: early }).call, null);
+  assert.ok(sampleBundle({ brand: { tz }, team: true, now: NOW }).call);
+});
+
+await ok('the worker\'s live day is used only on the brand\'s own today in the sale; else the plan row, no plan by now', () => {
+  const war = { today: '2026-11-28', plan: [{ date: '2026-11-28', revenue: 30000, spend: 9000 }, { date: '2026-11-27', revenue: 26000, spend: 7800 }],
+    live: { in_sale: true, day: { goal: 31000, spend_budget: 9500, plan_now: 12000 } } };
+  assert.deepEqual(dayPlanFor(war, '2026-11-28', '2026-11-28'), { goal: 31000, budget: 9500, planNow: 12000, live: true });
+  assert.deepEqual(dayPlanFor({ ...war, today: '2026-11-27' }, '2026-11-28', '2026-11-28'), { goal: 30000, budget: 9000, planNow: null, live: false }, 'the worker is on another day');
+  assert.deepEqual(dayPlanFor({ ...war, live: { ...war.live, in_sale: false } }, '2026-11-28', '2026-11-28'), { goal: 30000, budget: 9000, planNow: null, live: false }, 'a dry run day');
+  assert.deepEqual(dayPlanFor(war, '2026-11-27', '2026-11-28'), { goal: 26000, budget: 7800, planNow: null, live: false }, 'a finished day');
+});
+
+await ok('no sale in the plan: the worker default window alone is not a sale', () => {
+  assert.equal(hasSale({ sale: { start: '2026-11-26', end: '2026-11-30' }, phases: [], plan: [{ date: '2026-11-26', revenue: null }] }), false);
+  assert.equal(hasSale({ sale: { start: '2026-11-26', end: '2026-11-30', set: 1 } }), true);
+  assert.equal(hasSale({ sale: { start: '2026-11-26', end: '2026-11-30' }, phases: [{ key: 'bf' }] }), true);
+  assert.equal(hasSale({ sale: { start: '2026-11-26', end: '2026-11-30' }, plan: [{ revenue: 5000 }] }), true);
+  assert.equal(hasSale({ empty: true }), false);
+});
+
+await ok('before the sale: no This sale row', () => {
+  const sb = scoreboard({ day: { value: 3 }, sale: { value: 3 }, before: true });
+  assert.deepEqual(sb.rows.map(r => r.id), ['day']);
+});
+
+await ok('the one Updated stamp is the oldest read time', () => {
+  assert.equal(oldestAsOf([Date.parse('2026-11-28T18:00:00Z'), '2026-11-28T17:00:00.000Z', null, 'nope']), '2026-11-28T17:00:00.000Z');
+  assert.equal(oldestAsOf([null]), null);
 });
 
 done('saleday');
