@@ -78,12 +78,12 @@ export async function productAds(brand, win, ids) {
 
 /** Each ad's link: the ad creative read, up to 3 calls (the worker reads at most 10 new creatives from Meta per call),
     top spend first. Sample: sample.js. -> Map(id -> { link, thumb }) */
-export async function adLinks(ads) {
+export async function adLinks(ads, brand = null) {
   if (isSample()) return sampleAdLinks();
   const out = new Map();
   let want = ads.filter(a => a.spend > 0 && /^\d{5,25}$/.test(a.id)).sort((x, y) => y.spend - x.spend).slice(0, 30).map(a => a.id);
   for (let round = 0; round < 3 && want.length; round++) {
-    const got = await M.adCreatives(want);
+    const got = await M.adCreatives(want, brand);
     if (!got.size) break;
     got.forEach((v, id) => out.set(id, v));
     want = want.filter(id => !got.has(id));
@@ -106,7 +106,7 @@ export async function websiteRead(brand, win, { model } = {}) {
     ga = r.data; gaNote = errNote(r); asOf = iso(r.asOf);
   }
   const [sf, ads] = await Promise.all([M.storeFunnel(brand, win), M.adsState(brand, win, { model })]);
-  const links = ads.rows.length ? await adLinks(ads.rows) : new Map();
+  const links = ads.rows.length ? await adLinks(ads.rows, brand) : new Map();
   const funnel = M.websiteFunnelFrom({ ga, gaNote, storeFunnel: sf }, { brand, win, asOf });
   const landing = M.landingRowsFrom({ ga, gaNote, creative: ads.rows, adsState: ads.state, adsNote: ads.stateNote, links, model }, { brand, win, asOf });
   return { ga, gaNote, funnel, landing, adsState: ads.state, adsNote: ads.stateNote };

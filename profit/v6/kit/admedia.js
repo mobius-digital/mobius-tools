@@ -124,6 +124,8 @@ export function mediaBox(ad, size = 'md', { onImage, io = IO } = {}) {
   const vid = isVideo(ad);
   const img = ad.thumb ? h('img', { src: ad.thumb, alt: '', loading: 'lazy', width: size === 'sm' ? 48 : 320, height: size === 'sm' ? 60 : 400 })
     : h('span', { class: 'ph' }, ic(vid ? 'video' : ad.mediaType === 'carousel' ? 'carousel' : 'image'), size !== 'sm' && h('span', null, 'No preview'));
+  /* a picture that does not load (an expired link) falls back to the plain box, never a broken image */
+  if (ad.thumb) img.addEventListener('error', () => img.replaceWith(h('span', { class: 'ph' }, ic(vid ? 'video' : ad.mediaType === 'carousel' ? 'carousel' : 'image'), size !== 'sm' && h('span', null, 'No preview'))), { once: true });
   const btn = h('button', { type: 'button', class: 'ad-thb', 'aria-label': (vid ? 'Play ' : 'View ') + (ad.name || 'the ad') }, img,
     size !== 'sm' && ad.mediaType && h('span', { class: 'ad-fmt' }, FORMAT[ad.mediaType] || ad.mediaType),
     vid && h('span', { class: 'ad-play', 'aria-hidden': 'true' }, ic('play')));

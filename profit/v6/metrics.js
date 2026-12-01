@@ -1379,16 +1379,25 @@ export async function adsState(brand, win, opts = {}) {
   catch (e) { return { rows: [], state: 'error', stateNote: String((e && e.message) || e), asOf: null }; }
 }
 /** Thumbnails, copy and link for Meta ads, from the ad creative read (account health worker, GET). Chunks of 40 ids; a
-    failed chunk leaves those ads without a thumbnail. Sample world: none (cards show the placeholder).
-    -> Map(id -> { thumb, headline, body, link, cta }) */
-export async function adCreatives(ids = []) {
+    failed chunk leaves those ads without a thumbnail. brand (optional): the read names its brand (&act=), so the
+    worker answers only that brand's ads. Sample world: a stand-in 4:5 picture per ad (pages/_sample/art.js), so every
+    creative surface is laid out against a picture. -> Map(id -> { thumb, mediaType, headline, body, link, cta }) */
+export async function adCreatives(ids = [], brand = null) {
   const out = new Map();
-  if (isSample() || !ids.length) return out;
+  ids = [...new Set((ids || []).filter(Boolean).map(String))];
+  if (!ids.length) return out;
+  if (isSample()) {
+    const { sampleArt } = await import('./pages/_sample/art.js');
+    for (const id of ids) out.set(id, { thumb: sampleArt(id), mediaType: null, headline: null, body: null, link: null, cta: null });
+    return out;
+  }
+  const b = brand && brand !== 'all' ? full(brand) : null;
+  const act = b && b.id ? '&act=' + enc(b.id) : '';
   const parts = [];
   for (let i = 0; i < ids.length; i += 40) parts.push(ids.slice(i, i + 40));
   await Promise.all(parts.map(async p => {
-    const r = await load(`/api/ad-creatives?ads=${enc(p.join(','))}${session().brand ? `&act=${enc(session().brand.id)}` : ''}`, 'ah', { maxAge: 6 * 3600e3 });   // &act: a client read is refused without its brand (ISO-3)
-    Object.entries((r.data && r.data.assets) || {}).forEach(([id, v]) => { if (v) out.set(String(id), { thumb: v.thumb || v.image || v.cover || null, headline: v.headline || null, body: v.body || null, link: v.link || null, cta: v.cta || null }); });
+    const r = await load(`/api/ad-creatives?ads=${enc(p.join(','))}${act}`, 'ah', { maxAge: 6 * 3600e3 });   // &act: a client read is refused without its brand (ISO-3)
+    Object.entries((r.data && r.data.assets) || {}).forEach(([id, v]) => { if (v) out.set(String(id), { thumb: v.thumb || v.image || v.cover || null, mediaType: v.media_type || null, headline: v.headline || null, body: v.body || null, link: v.link || null, cta: v.cta || null }); });
   }));
   return out;
 }

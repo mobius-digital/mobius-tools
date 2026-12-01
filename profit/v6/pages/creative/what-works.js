@@ -227,7 +227,7 @@ function draw(root, ctx, { data, goals, model, fresh, alive, refresh }) {
     const ids = list.filter(a => !a.thumb && !asked.has(a.id)).map(a => a.id);
     if (!ids.length) return;
     ids.forEach(id => asked.add(id));
-    thumbsFor(ids).then(m => {
+    thumbsFor(ids, brand).then(m => {
       if (!alive() || !m.size) return;
       m.forEach((t, id) => thumbs.set(id, t));
       if (!applyThumbs(ads, m)) return;

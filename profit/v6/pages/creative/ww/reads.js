@@ -60,8 +60,8 @@ export function aovOf(ads) {
   return n > 0 ? rev / n : null;
 }
 /** Thumbnails for these ads: Map(id -> thumb). Never a failure (an ad with none keeps its placeholder). */
-export async function thumbsFor(ids) {
-  const m = await adCreatives(ids).catch(() => new Map());
+export async function thumbsFor(ids, brand = null) {
+  const m = await adCreatives(ids, brand).catch(() => new Map());
   const out = new Map();
   m.forEach((v, k) => { if (v && v.thumb) out.set(String(k), v.thumb); });
   return out;

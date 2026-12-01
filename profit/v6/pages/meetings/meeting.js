@@ -420,7 +420,7 @@ function controller(root, ctx, kind) {
         if (!w) return { rows: [], state: 'ok' };
         const st = await adsState(b, w, { model: FROZEN_MODEL });
         const best = bestAds(st.rows, { n: 4, floor: 50 });
-        const cre = best.length ? await adCreatives(best.map(a => a.id)).catch(() => new Map()) : new Map();
+        const cre = best.length ? await adCreatives(best.map(a => a.id), b).catch(() => new Map()) : new Map();
         return { ...st, rows: best.map(a => (cre.has(a.id) && cre.get(a.id).thumb ? { ...a, thumb: cre.get(a.id).thumb } : a)) };
       }).catch(e => ({ rows: [], state: 'error', stateNote: e.message })),
     };

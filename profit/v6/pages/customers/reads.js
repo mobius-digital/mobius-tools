@@ -46,9 +46,9 @@ export async function pathsFor(brand, win) {
 }
 
 /** { adId: picture } for the ads in the flow. Live: Meta ads only (the creative read). */
-export async function adThumbs(ids) {
+export async function adThumbs(ids, brand = null) {
   if (isSample()) return sampleAdThumbs();
-  const m = await M.adCreatives((ids || []).filter(id => id && id !== 'other')).catch(() => new Map());
+  const m = await M.adCreatives((ids || []).filter(id => id && id !== 'other'), brand).catch(() => new Map());
   const out = {};
   m.forEach((v, k) => { if (v && v.thumb) out[k] = v.thumb; });
   return out;

@@ -147,7 +147,7 @@ export function reportPage(kind) {
       /* thumbnails for the ads that spent most (the ad creative read, GET); an ad without one keeps the placeholder */
       if (adList && adList.rows && adList.rows.length) {
         const top = adList.rows.slice().sort((x, y) => (y.spend || 0) - (x.spend || 0)).slice(0, 12).map(a => a.id);
-        const cre = await adCreatives(top).catch(() => new Map());
+        const cre = await adCreatives(top, b).catch(() => new Map());
         if (cre.size) adList.rows = adList.rows.map(a => (cre.has(a.id) && cre.get(a.id).thumb ? { ...a, thumb: cre.get(a.id).thumb } : a));
       }
       const adGoal = await goalFor(b, 'cpa', { platform: 'meta' }).catch(() => null);

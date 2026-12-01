@@ -63,7 +63,7 @@ export async function loadMeta(ctx) {
     return c && c.state !== 'error' && (c.series || []).length ? c.series : null;
   };
   let creatives, hours = null, cmpSeries = null;
-  [creatives, hours, cmpSeries] = await Promise.all([adCreatives(adIds).catch(() => new Map()),
+  [creatives, hours, cmpSeries] = await Promise.all([adCreatives(adIds, b).catch(() => new Map()),
     win.days === 1 && win.partial ? metaPacing(b).catch(() => null) : null, cmpRead().catch(() => null)]);
   return { spend, sales, ro, cp, tree, adList, ch, calls, model, noTw, paid, creatives, hours, cmpSeries: (sales.compareSeries && sales.compareSeries.length ? sales.compareSeries : cmpSeries) };
 }

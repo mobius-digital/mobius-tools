@@ -79,7 +79,7 @@ async function loadAll(ctx) {
   /* thumbnails: the creative read, for the ads the wall and the stages table show */
   if (ads7.ok && Array.isArray(ads7.v) && ads7.v.length) {
     const top = ads7.v.slice().sort((p, q) => (q.spend || 0) - (p.spend || 0)).slice(0, 16);
-    const cre = await adCreatives(top.map(a => a.id)).catch(() => new Map());
+    const cre = await adCreatives(top.map(a => a.id), b).catch(() => new Map());
     top.forEach(a => { const c = cre.get(String(a.id)); if (c && c.thumb && !a.thumb) a.thumb = c.thumb; });
   }
   return { b, ab, y, tz, today, d90, store7, hy, hlw, metaY, ads7, meta7: meta7d, ch, standing, goal, be, roasGoal, journeys: jr, credit7, season, hToday, allHours };
