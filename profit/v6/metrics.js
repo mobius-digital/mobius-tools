@@ -1275,7 +1275,7 @@ export async function ads(brand, win, opts = {}) {
       campaign: a.campaign || null, adsetId: a.adset_id ? String(a.adset_id) : a.adset && a.adset.id ? String(a.adset.id) : null,
       adsetName: a.adset && typeof a.adset === 'object' ? a.adset.name || null : a.adset || null,
       spend, impressions: num(a.impressions), clicks: num(a.clicks), ctr: num(a.ctr), cpm: num(a.cpm), cpc: num(a.cpc), frequency: num(a.frequency), hook: num(a.hook), hold: num(a.hold),
-      atc: num(a.atc), checkouts: num(a.checkouts), purchases, revenue, roas: div(revenue, spend), cpa: div(spend, purchases),
+      atc: num(a.atc), checkouts: num(a.checkouts), leads: num(a.leads), purchases, revenue, roas: div(revenue, spend), cpa: div(spend, purchases),
       platformPurchases: num(a.platform_purchases), platformRevenue: num(a.platform_revenue), firstClickRevenue: num(a.fc_rev), lastClickRevenue: num(a.lc_rev),
       curve: Array.isArray(a.curve) ? a.curve.map(num) : null,
       age: num(a.age), tags: { format: (a.tags && a.tags.format) || a.format || null, angle: a.angle || null, hook: (a.tags && a.tags.hook) || null, person: (a.tags && a.tags.person) || null,

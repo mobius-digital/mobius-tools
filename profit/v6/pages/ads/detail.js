@@ -16,7 +16,8 @@ import { openPanel, notConnected, skeleton, errorState, empty } from '../../kit.
 import { hbar, BAR } from '../../kit/bar.js';
 import { wholeColumn, columnText } from '../../kit/number.js';
 import { pointName } from '../../kit/ember.js';
-import { ordersBehind, changes } from '../../metrics.js';
+import { ordersBehind, changes, adsTable } from '../../metrics.js';
+import { goalFor } from '../../goals.js';
 import { fmtValue, NONE } from '../../fmt.js';
 import { sourceLogo } from '../../icons.js';
 import { modelLabel, modelOf, withModel } from '../../sources.js';
@@ -27,7 +28,7 @@ import { goalRead, sheetTiles, setCard, isLeadAd } from './model.js';
 import { session } from '../../session.js';
 import { adsStyles } from './style.js';
 import { callFor } from '../../calls.js';
-import { deliveryOf, attrRows, sumDays, setShareRows, placementRows, medianCurve, fadeRead, fadeWords, spansFrom, adChanges } from './model.js';
+import { flattenAds, deliveryOf, attrRows, sumDays, setShareRows, placementRows, medianCurve, fadeRead, fadeWords, spansFrom, adChanges } from './model.js';
 import { setShare, attrTable, placements, retention, ctrFrequency, timeline } from './adcharts.js';
 
 const f = (v, k, cur) => (v == null ? NONE : numText(v, k, { cur }));
@@ -70,7 +71,12 @@ export function openAdPanel(o) {
     render(body, { tab }) {
       if (tab === 'days') return body.append(daysTab(o, cur, model));
       if (tab === 'orders') return body.append(ordersTab(o, cur, model));
-      body.append(overview(o, cur, model));
+      /* a lead ad (its own row, its ad set or its campaign says leads): read its leads and the brand's cost per lead
+         goal first, so it is never judged on ROAS and always has its verdict */
+      if (!leadOf(o)) return body.append(overview(o, cur, model));
+      body.append(skeleton('tile', 4));
+      leadFill(o).then(o2 => { if (body.isConnected && tab === 'top') swap(body, overview(o2, cur, model)); },
+        () => { if (body.isConnected) swap(body, overview({ ...o, ad: { ...o.ad, lead: true } }, cur, model)); });
     },
   });
 }
@@ -89,9 +95,10 @@ export function openOrdersPanel({ row, brand, win, model }) {
 function overview(o, cur, model) {
   const { ad, adset, siblings = [], goal, goalCost, goalCpl } = o;
   const del = deliveryOf(ad.status);
-  const lead = isLeadAd(ad);
+  const lead = isLeadAd(ad) || leadOf(o);
   const resultSrc = o.model === 'platform' ? 'meta' : 'triple_whale';
   const goals = { goal, goalCost, goalCpl };
+  const adL = lead ? { ...ad, lead: true } : ad;
   const client = isClientView();
   const hasPic = !!(ad.thumb || ad.full || ad.videoUrl);
   const media = mediaBox(ad, hasPic ? 'lg' : 'sm', { onImage: a => (a.thumb || a.full) && lightbox([{ kind: 'image', url: a.full || a.thumb, poster: a.thumb, name: a.name }]) });
@@ -102,7 +109,7 @@ function overview(o, cur, model) {
     days != null ? pill('quiet', days + (days === 1 ? ' day live' : ' days live')) : null,
     lead ? pill('quiet', 'Lead ad') : null,
     link ? h('a', { class: 'adx-link', href: link, target: '_blank', rel: 'noopener noreferrer' }, hostOf(link)) : null);
-  const tiles = h('dl', { class: 'adx-key' }, sheetTiles(ad, goals, { resultSrc }).map(t => {
+  const tiles = h('dl', { class: 'adx-key' }, sheetTiles(adL, goals, { resultSrc }).map(t => {
     const v = t.value == null ? NONE : t.format === 'freq' ? t.value.toFixed(2) : numText(t.value, t.format, { cur });
     const under = t.goal != null ? h('small', { class: 'adx-kg' }, 'Goal ' + numText(t.goal, t.goalFormat || t.format, { cur }), t.tone ? h('span', { class: 'sr' }, t.tone === 'good' ? ', on goal' : ', off goal') : null)
       : t.sub ? h('small', { class: 'adx-kg' }, numText(t.sub.value, t.sub.format, { cur }) + ' in sales') : null;
@@ -115,7 +122,7 @@ function overview(o, cur, model) {
     h('div', { class: 'adx-side' }, tags, tiles, h('p', { class: 'adx-src' }, logo(lead ? 'meta' : resultSrc), h('span', null, srcLine))));
 
   /* the suggestion when the person's mode shows them, else where the ad stands against goal (data, not advice) */
-  const read = goalRead(ad, goals);
+  const read = goalRead(adL, goals);
   const goalLine = lead ? (goalCpl != null ? 'Goal cost per lead ' + numText(goalCpl, 'money_precise', { cur }) + '.' : 'Lead ads are judged on cost per lead; none is set.')
     : goal != null ? 'Goal ROAS ' + numText(goal, 'ratio') + (goalCost != null ? ', cost per sale ' + numText(goalCost, 'money', { cur }) : '') + '.'
       : goalCost != null ? 'Goal cost per sale ' + numText(goalCost, 'money', { cur }) + '.' : 'No goal set for this brand.';
@@ -134,7 +141,7 @@ function overview(o, cur, model) {
       used ? h('p', { class: 'adp-note adx-warn' }, used.value + '.') : null,
       h('p', { class: 'adp-note' }, 'Against goal: ' + read.words + '. ' + goalLine));
   }).catch(() => {});
-  const sc = setCard(adset, siblings, ad, goals);
+  const sc = setCard(adset, siblings, adL, goals);
   const cell = (label, value, tone) => h('div', { class: tone || '' }, h('dt', null, label), h('dd', { class: 'num' }, value));
   const sibs = siblings.filter(s => s && s.id !== ad.id).slice(0, 6);
   const setBox = sc ? h('section', { class: 'adx-card adx-set' },
@@ -161,7 +168,7 @@ function overview(o, cur, model) {
     if (!r || r.state !== 'ok') return h('p', { class: 'adp-note' }, (r && r.stateNote) || 'The ad’s days did not load.');
     const rows = r.days.filter(d => d.date >= o.win.from && d.date <= o.win.to).map(d => ({ date: d.date, spend: d.spend, sales: lead ? null : d.revenue, roas: null }));
     if (!rows.length) return h('p', { class: 'adp-note' }, 'No days with spend in ' + o.win.dates + '.');
-    return fitChart(width => dailyChart({ days: rows, width, partial: !!o.win.partial, roasStrip: false, salesLabel: 'Sales, ' + model }), panelWidth());
+    return fitChart(width => dailyChart({ days: rows, width, partial: !!o.win.partial, roasStrip: false, spendOnly: lead, salesLabel: 'Sales, ' + model }), panelWidth());
   });
 
   /* everything else, folded */
@@ -173,6 +180,21 @@ function overview(o, cur, model) {
     client ? null : h('p', { class: 'adp-ro' }, 'Read only. Turning an ad off or changing a budget opens in the live app.'));
 }
 const hostOf = u => { try { const x = new URL(u); return (x.host + x.pathname).replace(/\/$/, ''); } catch { return String(u); } };
+/** Is this a lead ad? The ad row, its ad set or its campaign (a lead campaign's ads often carry no objective). */
+const leadOf = o => isLeadAd(o.ad) || isLeadAd(o.adset) || isLeadAd(o.campaign);
+/** The lead numbers a page did not hand over: the ad's leads (from the Meta tree when the row has none, as the What
+    works read does) and the brand's cost per lead goal (goals.js, Brand settings or the agency band). */
+async function leadFill(o) {
+  const ad = { ...o.ad, lead: true };
+  const [g, tree] = await Promise.all([
+    o.goalCpl != null ? null : goalFor(o.brand, 'cpl', { platform: 'meta' }).catch(() => null),
+    ad.leads != null ? null : adsTable(o.brand, 'meta', o.win, { model: o.model }).catch(() => null)]);
+  if (tree && Array.isArray(tree.campaigns)) {
+    const r = flattenAds(tree.campaigns).find(x => String(x.id) === String(ad.id));
+    if (r) { ad.leads = r.leads; if (ad.cpm == null) ad.cpm = r.cpm; }
+  }
+  return { ...o, ad, goalCpl: o.goalCpl != null ? o.goalCpl : g && g.value != null ? g.value : null };
+}
 const isClientView = () => { const s = session(); return !!s && (s.role === 'client' || !!s.asClient); };
 
 function moreNumbers(o, cur, model) {

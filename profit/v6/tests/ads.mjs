@@ -268,6 +268,20 @@ await ok('the ad sheet: a lead ad reads leads and cost per lead, never ROAS; too
   assert.equal(goalRead({ spend: 900, roas: null, cpa: null, purchases: null, age: 9 }, { goalCost: 35 }).state, null, 'an unknown count is never under');
   assert.equal(goalRead({ spend: 900, roas: null, cpa: null, purchases: 0, age: 9 }, { goalCost: 35 }).state, 'under', '2x goal cost with zero sales');
 });
+await ok('a lead ad is known from its campaign too, and the sheet reads its leads and the cost per lead goal before drawing', async () => {
+  const { isLeadAd } = await import('../pages/ads/model.js');
+  assert.equal(isLeadAd({ id: 'cmp', objective: 'leads' }), true, 'a lead campaign row');
+  assert.equal(isLeadAd({ id: 'ad', purchases: 4, leads: 2400 }), false, 'an ad row alone does not say');
+  const src = readFileSync(new URL('../pages/ads/detail.js', import.meta.url), 'utf8');
+  assert.match(src, /const leadOf = o => isLeadAd\(o\.ad\) \|\| isLeadAd\(o\.adset\) \|\| isLeadAd\(o\.campaign\)/);
+  assert.match(src, /goalFor\(o\.brand, 'cpl', \{ platform: 'meta' \}\)/, 'the brand lead goal (Brand settings or the agency band)');
+  assert.match(src, /adsTable\(o\.brand, 'meta', o\.win/, 'leads from the Meta tree when the row has none');
+  /* the sample lead ad: $1,800 for 2,400 leads against the $0.75 agency band */
+  const t = sheetTiles({ lead: true, spend: 1800, leads: 2400, roas: 0.17, cpa: 450, age: 20 }, { goal: 2.2, goalCost: 35, goalCpl: 0.75 });
+  assert.deepEqual(t.map(x => x.key), ['spend', 'leads', 'cpl', 'ctr', 'frequency', 'cpm']);
+  assert.equal(t[2].tone, 'good');
+  assert.equal(goalRead({ lead: true, spend: 1800, leads: 2400, age: 20 }, { goalCpl: 0.75 }).state, 'meeting');
+});
 await ok('the sheet: a client never reads the live app line; What works hands the set its sales and cost per sale', () => {
   const src = readFileSync(new URL('../pages/ads/detail.js', import.meta.url), 'utf8');
   assert.match(src, /client \? null : h\('p', \{ class: 'adp-ro' \}/);
