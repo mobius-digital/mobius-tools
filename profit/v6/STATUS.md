@@ -768,6 +768,32 @@ read (S4); See as client draws live numbers for a draft, as a real client does (
 redraws the page and keeps the server's words in a toast (N4); a stored Slack channel id is never printed as a name
 (N5). Worker side (B-web): S2 and S7 make the link's answer itself client only.
 
+## 2026-12-01: Creative > Library (P2, phase 3 plan)
+
+Built (`pages/creative/library.js`, helpers in `pages/creative/lib/`):
+- **Header**: Photos and Reference ads tabs with counts (address `?v=photos|refs`), the brand's folder link chip
+  (`GET /api/brand/assets-link`), "Read 12 min ago" from the library's `synced_at`, Read again, and one Add button.
+- **Photos**: a count row (Photos, Added in last 30 days, With people, Waiting for tags, Made in Studio; each says
+  what it covers, a dash when there is no answer), search plus People and Setting chips sent to the server
+  (`GET /api/assets?act&q&people&setting&source&limit=400`), the grid, a photo sheet (`?item=`) with facts and tags;
+  "Used in" says "No link recorded yet". The People chip is saved per person.
+- **Reference ads**: tiles (picture, or site and title when there is none or it does not load; note, saved by, date),
+  a reference sheet with Open the ad and an editable note (`inspo.note`).
+- **Add**: paste a link and a note (`inspo.save`), a fresh read, the new tile first and outlined; "Already saved"
+  adds no second tile. Two new write names: `inspo.save` (profit POST `/api/inspo`), `inspo.note` (profit PATCH).
+- No Add and no note edit for a client, See as client or a viewer. Pictures from `<ah>/assets-img/<brand>/<file>`.
+- No `load()`: reads inside render with a ticket, as Production. Sample world: 14 photos (3 untagged, 2 made in
+  Studio), 6 references (one with no picture), a folder link; saves stay in the tab.
+
+Cut (plan P2): Table and Coverage views, Used in results, reference funnel and status trail, Sync now (named only:
+`assets.sync` = ah POST `/api/assets/sync?act=:id`), folder connect, photo upload, Remove, Atria and Frame rows,
+Suggestions, paging past the caps ("Showing the newest 400" photos, "Showing the newest 200" references).
+
+Checked in the sample world at 1440 and 390, light and dark: both views, the photo sheet, a saved link first with
+"Sample: nothing was sent.", Already saved, note save, chips and search, See as client with no Add and no note box, an
+empty brand, no console errors, no sideways scroll at 390. Not checked live: the engine's `/ah/api/assets` and
+`/pw/api/inspo` answers, and PATCH `/api/inspo` through the browser on the real worker.
+
 ## 2026-12-01: Meetings after-list (B4): Past meetings, the meeting clock, the phone
 
 - **Past meetings** (`meetings/past`, third Meetings tab, team and owner; a client gets the "The team's page" state).

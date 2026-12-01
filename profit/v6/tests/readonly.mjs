@@ -96,6 +96,8 @@ const ALLOWED = {
   'launch.prep': { worker: 'ah', method: 'POST', path: '/api/launch/batch-prep' },
   'launch.preview': { worker: 'ah', method: 'POST', path: '/api/launch/batch-preview' },
   'launch.create': { worker: 'ah', method: 'POST', path: '/api/launch/batch-create' },
+  'inspo.save': { worker: 'profit', method: 'POST', path: '/api/inspo' },
+  'inspo.note': { worker: 'profit', method: 'PATCH', path: '/api/inspo' },
   'report.generate': { worker: 'ah', method: 'POST', path: '/api/report-generate' },
   'read.draft': { worker: 'ah', method: 'POST', path: '/api/report-read/draft' },
   'read.save': { worker: 'ah', method: 'PUT', path: '/api/report-read' },

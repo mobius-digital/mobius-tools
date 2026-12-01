@@ -41,6 +41,9 @@ export const WRITES = Object.freeze({
   'launch.prep': W('ah', 'POST', '/api/launch/batch-prep'),
   'launch.preview': W('ah', 'POST', '/api/launch/batch-preview'),
   'launch.create': W('ah', 'POST', '/api/launch/batch-create'),
+  /* Creative > Library: save a reference ad (answer { item, already }) and change its note */
+  'inspo.save': W('profit', 'POST', '/api/inspo'),
+  'inspo.note': W('profit', 'PATCH', '/api/inspo'),
   'report.generate': W('ah', 'POST', '/api/report-generate'),
   'read.draft': W('ah', 'POST', '/api/report-read/draft'),
   'read.save': W('ah', 'PUT', '/api/report-read'),
