@@ -794,3 +794,10 @@ ads, mark a note fixed, the due date field.
 Notes: `kit/query.js setQuery` only writes its own keys (by, cmp, panel, view), so the page keeps `?card=` with its own
 replaceState helper (as Meetings does). Not checked on real data: the real board, card, prep, preview and create
 answers (sample world only).
+
+Review fixes (Fable, 2026-12-01): the page reads inside render (no load()), so a newer saved read never closes an
+open card, and leaving keeps ?card=; one card drawer at a time and one Load at a time; a new ad set reads prep again
+(ad set links follow, typed links stay); the button list matches the worker (Subscribe, Contact us); the check shows
+the button and the server's warnings; a card error after loading is said; a refused Move or owner change draws the
+saved value again (typed words in the change box and the note box are kept); an idea sent to the client is answered
+on the client page with no file_id, and the client page reads the first three cards it can answer.

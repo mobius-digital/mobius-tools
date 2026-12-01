@@ -7,7 +7,7 @@
    Reads: pages/creative/reads.js. Writes: write.js names through reads.js send(). Sample mode: sample.js, with
    setWriter(sampleWrite) on load and setWriter(null) on cleanup, so nothing leaves the tab. */
 
-import { h, swap, ic, addStyles, empty, staleStamp, toast } from '../../kit.js';
+import { h, swap, ic, addStyles, empty, skeleton, errorState, staleStamp, toast } from '../../kit.js';
 import { APP_NAME } from '../../config.js';
 import { isSample, settingNow, saveSetting } from '../../data.js';
 import { setWriter } from '../../write.js';
@@ -36,34 +36,43 @@ async function readAll(ctx, { fresh = false } = {}) {
   return { client: false, board: b.data || {}, asOf: b.asOf, photos };
 }
 
+/* No load(): the page reads inside render (as Meetings does), so a newer saved read (lx:fresh) never redraws the
+   board under an open card. Each render gets a ticket; an answer for an older ticket is dropped. */
+let TICKET = 0;
 export default {
   title: 'Production',
   controls: [],
-  async load(ctx) {
+  render(el, ctx) {
+    addStyles('pr-css', CSS);
+    const my = ++TICKET;
     ALIVE = true;
     if (isSample()) setWriter(sampleWrite);
-    if (!ctx.brand) return { none: true };
-    return readAll(ctx);
-  },
-  render(el, ctx, data) {
-    addStyles('pr-css', CSS);
-    const root = h('div', { class: 'pr' });
+    const root = h('div', { class: 'pr' }, skeleton('tile', 3), skeleton('row', 5));
     swap(el, root);
-    if (!data || data.none) {
-      swap(root, empty({ title: 'Pick a brand', text: 'Production shows one brand\'s cards. Pick a brand at the top.', icon: 'board' }));
+    if (!ctx.brand) {
+      swap(root, empty({ title: 'Pick a brand', text: "Production shows one brand's cards. Pick a brand at the top.", icon: 'board' }));
       return;
     }
-    if (data.client) {
-      /* a real client login answers; See as client sees the buttons off */
-      const s = ctx.session;
-      renderReview(root, data, { canAnswer: s.realRole === 'client' && !s.asClient, today: data.today });
-      return;
-    }
-    teamBoard(root, ctx, data);
+    const draw = data => {
+      if (my !== TICKET || !ALIVE) return;
+      if (data.client) {
+        /* a real client login answers; See as client sees the buttons off */
+        const s = ctx.session;
+        renderReview(root, data, { canAnswer: s.realRole === 'client' && !s.asClient, today: data.today });
+        return;
+      }
+      teamBoard(root, ctx, data);
+    };
+    const fail = e => {
+      if (my !== TICKET || !ALIVE) return;
+      swap(root, errorState({ title: 'Could not load Production', text: (e && e.message) || 'Check the connection and try again.', onRetry: () => this.render(el, ctx) }));
+    };
+    readAll(ctx).then(draw, fail);
   },
   cleanup() {
     ALIVE = false;
-    if (SHEET) { try { SHEET.close(true); } catch {} SHEET = null; }
+    TICKET++;
+    if (SHEET) { try { SHEET.leave(); } catch {} SHEET = null; }
     if (isSample()) setWriter(null);
   },
 };
@@ -117,6 +126,8 @@ function teamBoard(root, ctx, data) {
     return b;
   }
   function open(c) {
+    /* one card at a time: the open one closes before another opens (never a stack of drawers) */
+    if (SHEET) { try { SHEET.close(true); } catch {} SHEET = null; }
     SHEET = openCard(ctx, c, { act, today, team, canWrite: write, onChange: reread });
   }
   function draw() {

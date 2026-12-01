@@ -11,7 +11,8 @@ import { setWriter, WRITES } from '../write.js';
 import { isSample } from '../data.js';
 import { boardFor, send } from '../pages/creative/reads.js';
 import { sampleWrite, sampleBoard, resetSample } from '../pages/creative/sample.js';
-import { createLoad, cardOutcome, counts, shown, isLate, canWrite, clientLists, boardColumns, briefLines, dueThisWeek, MAX_GO } from '../pages/creative/model.js';
+import { createLoad, cardOutcome, counts, shown, isLate, canWrite, clientLists, boardColumns, briefLines, dueThisWeek, MAX_GO, CTAS, reviewKind, decideBody } from '../pages/creative/model.js';
+import { loadReview } from '../pages/creative/review.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 await useFixtures();
@@ -164,6 +165,64 @@ await ok('every write on the Production page goes through write.js with a name o
     assert.ok(Object.prototype.hasOwnProperty.call(WRITES, n), n + ' is on the list');
   }
 });
+await ok('changing the ad set reads prep again: an ad set link not typed over follows, a typed link stays, Check again', async () => {
+  const prep = { suggested: 's1', why: 'Its own ad set.', set: { id: 's1', count: 4 }, adsets: [{ id: 's1' }, { id: 's2' }], ads: [
+    { file_id: 'a', ad: '1-1', name: 'a', missing: [], link: { value: 'https://one.example.com/set', source: 'set' } },
+    { file_id: 'b', ad: '1-2', name: 'b', missing: [], link: { value: 'https://one.example.com/typed', source: 'set' } },
+    { file_id: 'c', ad: '1-3', name: 'c', missing: [], link: { value: 'https://one.example.com/brief', source: 'shared' } },
+    { file_id: 'd', ad: '1-4', name: 'd', missing: [], link: { value: '', source: 'none' } }] };
+  const L = createLoad({ act: NL, cardId: 'c1', prep, send: async () => ({ ok: true, rows: [{ ok: true }] }) });
+  L.setLink('b', 'https://one.example.com/mine');
+  await L.check();
+  L.setAdset('s2');
+  const q = { set: { id: 's2', count: 9 }, why: 'Your pick.', ads: [
+    { file_id: 'a', link: { value: 'https://two.example.com/set', source: 'set' } }, { file_id: 'b', link: { value: 'https://two.example.com/set', source: 'set' } },
+    { file_id: 'c', link: { value: 'https://one.example.com/brief', source: 'shared' } }, { file_id: 'd', link: { value: 'https://two.example.com/set', source: 'set' } }] };
+  L.applyPrep(q);
+  assert.equal(L.state.links.a, 'https://two.example.com/set', 'an ad set link follows the new ad set');
+  assert.equal(L.state.links.b, 'https://one.example.com/mine', 'a typed link stays');
+  assert.equal(L.state.links.c, 'https://one.example.com/brief', 'a brief link stays');
+  assert.equal(L.state.links.d, 'https://two.example.com/set', 'an empty link takes the ad set link');
+  assert.equal(prep.set.id, 's2');
+  assert.equal(prep.why, 'Its own ad set.', 'the suggested why is kept for when the pick goes back');
+  assert.equal(L.step(), 'check');
+  assert.equal(L.body().adset, 's2');
+});
+await ok('the button list matches the worker; a card error from cardToLive is said, not dropped', () => {
+  assert.deepEqual(CTAS.map(c => c[0]), ['SHOP_NOW', 'LEARN_MORE', 'ORDER_NOW', 'BUY_NOW', 'GET_OFFER', 'SIGN_UP', 'SUBSCRIBE', 'CONTACT_US', 'SEE_MORE', 'NO_BUTTON']);
+  const ah = fs.readFileSync(path.join(ROOT, '..', '..', 'account-health', 'worker', 'src', 'launch.js'), 'utf8');
+  assert.match(ah, /const CTAS = \['SHOP_NOW', 'LEARN_MORE', 'ORDER_NOW', 'BUY_NOW', 'GET_OFFER', 'SIGN_UP', 'SUBSCRIBE', 'CONTACT_US', 'SEE_MORE', 'NO_BUTTON'\]/);
+  assert.deepEqual(cardOutcome({ card: { error: 'Asana timed out' } }), { to: 'error', why: 'The ads are in Meta but the card did not move: Asana timed out' });
+  assert.deepEqual(cardOutcome({}), { to: null, why: null });
+});
+await ok('an idea sent to the client is answerable: no file_id, the words with changes; the first three answerable cards are read', async () => {
+  assert.equal(reviewKind({ what: 'idea' }, { ads: [] }), 'idea');
+  assert.equal(reviewKind({ what: 'ad' }, { ads: [] }), null, 'ads sent but no files yet');
+  assert.equal(reviewKind({ what: 'ad' }, { ads: [{}] }), 'ads');
+  assert.equal(reviewKind({ what: 'idea' }, null), null);
+  assert.deepEqual(decideBody({ id: 'c', ok: true }), { id: 'c', ok: true, reset: false, body: '' });
+  assert.deepEqual(decideBody({ id: 'c', ok: false, note: 'More gifts' }), { id: 'c', ok: false, reset: false, body: 'More gifts' });
+  assert.deepEqual(decideBody({ id: 'c', fileId: 'f1', ok: true }), { id: 'c', file_id: 'f1', ok: true, reset: false, body: '' });
+  fresh();
+  const data = await loadReview(sampleBoard(NL, { client: true }));
+  assert.deepEqual(Object.keys(data.sheets).sort(), ['card_434', 'card_438']);
+  const r = await send('prod.decide', decideBody({ id: 'card_438', ok: false, note: 'Swap the travel kit for the towel' }));
+  assert.equal(r.ok, true);
+  assert.deepEqual(sent.map(s => Object.keys(s.body).sort()), [['body', 'id', 'ok', 'reset']], 'no file_id on an idea');
+  /* a client list where the first waiting cards have no files yet still reaches the answerable ones */
+  const many = { client: true, needs: [{ id: 'x1', what: 'ad' }, { id: 'x2', what: 'ad' }, { id: 'card_434', what: 'ad' }], coming: [] };
+  const d2 = await loadReview(many);
+  assert.deepEqual(Object.keys(d2.sheets), ['card_434']);
+});
+const page = (await import('../pages/creative/production.js')).default;
+await ok('the page reads inside render (no load), so a newer saved read never redraws under an open card', () => {
+  const src = fs.readFileSync(path.join(ROOT, 'pages', 'creative', 'production.js'), 'utf8');
+  assert.ok(page && typeof page.render === 'function' && !('load' in page), 'the page module loads and has render, no load');
+  assert.ok(!/^\s*(async\s+)?load\s*\(/m.test(src), 'no load() on the page module');
+  assert.match(src, /SHEET\.leave\(\)/, 'cleanup keeps ?card=');
+  assert.match(src, /SHEET\.close\(true\)[\s\S]*SHEET = openCard/, 'the open card closes before another opens');
+});
+
 await ok('sample mode with no writer sends nothing', async () => {
   setWriter(null);
   globalThis.fetch = async () => { throw new Error('no network in tests'); };

@@ -66,10 +66,12 @@ export function mark(c, today) {
 /** openCard(ctx, card, { act, today, team, canWrite, onChange }): the drawer. onChange runs after a write landed. */
 export function openCard(ctx, card, { act, today, team = [], canWrite = false, onChange } = {}) {
   const box = h('div', { class: 'ps' }, skeleton('title'), skeleton('row', 4));
-  const state = { ad: 0, asking: null, cur: null, open: true };
+  const state = { ad: 0, asking: null, cur: null, open: true, loadAt: 0 };
   setParam('card', card.id);
   const sh = drawer({ title: 'Card ' + (card.num || '') + ', ' + (card.title || 'Untitled card'), body: box, width: 640,
-    onClose: () => { state.open = false; if (query().get('card') === card.id) setParam('card', null); } });
+    onClose: () => { state.open = false; if (!state.leaving && query().get('card') === card.id) setParam('card', null); } });
+  /* the page is going away (a new route, a redraw): close but keep ?card= so the next draw opens it again */
+  sh.leave = () => { state.leaving = true; sh.close(true); };
 
   const paint = () => { if (state.open && state.cur) swap(box, ...body(state.cur)); };
   const reread = async () => {
@@ -90,7 +92,8 @@ export function openCard(ctx, card, { act, today, team = [], canWrite = false, o
       return r;
     } catch (e) {
       toast(why(e), { tone: 'bad' });
-      if (btn && btn.isConnected) btn.removeAttribute('aria-disabled');
+      /* a refused Move or owner change: draw the saved values again, never the unsaved pick */
+      paint();
       return null;
     }
   }
@@ -118,14 +121,17 @@ export function openCard(ctx, card, { act, today, team = [], canWrite = false, o
     if (!ad.file_id) return null;
     if (state.asking === ad.file_id) {
       const ta = h('textarea', { class: 'ps-ta', rows: '3', placeholder: 'Say what needs to change', 'aria-label': 'What should change' });
+      ta.value = state.askText || '';
+      ta.addEventListener('input', () => { state.askText = ta.value; });
       setTimeout(() => ta.focus(), 30);
       const sendB = button('Send it back', { kind: 'primary', size: 'sm', onClick: async () => {
         const text = ta.value.trim();
         if (!text) { ta.focus(); toast('Say what needs to change.'); return; }
-        state.asking = null;
-        await run(sendB, 'prod.decide', { id, file_id: ad.file_id, ok: false, reset: false, body: text }, 'Sent back to be fixed. The card moved to Making.');
+        /* the words stay in the box until the server took them */
+        const r = await run(sendB, 'prod.decide', { id, file_id: ad.file_id, ok: false, reset: false, body: text }, 'Sent back to be fixed. The card moved to Making.');
+        if (r) { state.asking = null; state.askText = ''; paint(); }
       } });
-      return h('div', { class: 'ps-ad-ask' }, ta, h('div', { class: 'ps-acts' }, sendB, button('Cancel', { kind: 'ghost', size: 'sm', onClick: () => { state.asking = null; paint(); } })));
+      return h('div', { class: 'ps-ad-ask' }, ta, h('div', { class: 'ps-acts' }, sendB, button('Cancel', { kind: 'ghost', size: 'sm', onClick: () => { state.asking = null; state.askText = ''; paint(); } })));
     }
     if (ad.status === 'review' || !ad.status) {
       const ok = button('Approve', { kind: 'primary', size: 'sm', icon: 'check', onClick: async () => {
@@ -163,7 +169,12 @@ export function openCard(ctx, card, { act, today, team = [], canWrite = false, o
       if (!(await confirm({ title: 'Approve all ' + waiting + ' ads?', text: (c.needs_client ? 'It is waiting on the client. Approving here answers for them. ' : '') + 'Every ad still waiting is approved and the card moves to Ready.', yes: 'Approve all' }))) return;
       await run(allB, 'prod.decide', { id, all: true }, 'Every ad is approved. The card moved to Ready.');
     } }) : null;
-    const loadB = c.board === 'ready' ? button('Load into Meta', { kind: 'primary', icon: 'meta', onClick: () => openLoad({ sheet: sh, act, card: { ...card, ...c }, onDone: async () => { await reread(); if (onChange) await onChange(); } }) }) : null;
+    /* one Load at a time: a second press (or a double click) while the Load step is up does nothing */
+    const loadB = c.board === 'ready' ? button('Load into Meta', { kind: 'primary', icon: 'meta', onClick: () => {
+      if (!box.isConnected || Date.now() - state.loadAt < 1500) return;
+      state.loadAt = Date.now();
+      openLoad({ sheet: sh, act, card: { ...card, ...c }, onDone: async () => { await reread(); if (onChange) await onChange(); } });
+    } }) : null;
     const shareB = button('Copy client link', { icon: 'link', onClick: async () => {
       const r = await run(shareB, 'prod.share', { id }, 'Client link made.');
       if (!r || !r.url) return;
@@ -190,10 +201,14 @@ export function openCard(ctx, card, { act, today, team = [], canWrite = false, o
     let add = null;
     if (canWrite) {
       const ta = h('textarea', { class: 'ps-ta', rows: '3', placeholder: 'Write a note for the team', 'aria-label': 'Add a note' });
+      ta.value = state.note || '';
+      ta.addEventListener('input', () => { state.note = ta.value; });
       const post = button('Add a note', { kind: 'primary', size: 'sm', onClick: async () => {
         const text = ta.value.trim();
         if (!text) { ta.focus(); toast('Write the note first.'); return; }
-        await run(post, 'prod.comment', { id: card.id, body: text }, r => (r && r.mentions && r.mentions.length ? 'Note added. The people named were told in Slack.' : 'Note added.'));
+        state.note = '';
+        const r = await run(post, 'prod.comment', { id: card.id, body: text }, x => (x && x.mentions && x.mentions.length ? 'Note added. The people named were told in Slack.' : 'Note added.'));
+        if (!r) { state.note = text; paint(); }
       } });
       add = h('div', { class: 'ps-add' }, ta, h('div', { class: 'ps-acts' }, post));
     }

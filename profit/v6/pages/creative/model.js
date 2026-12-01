@@ -119,6 +119,18 @@ export function briefLines(html) {
 }
 export const lineOf = (lines, re) => (lines.find(l => re.test(l.label)) || {}).text || '';
 
+/** What the client can answer on a waiting card: 'ads' (one ad at a time), 'idea' (the idea itself, no ads yet) or null. */
+export function reviewKind(need, sheet) {
+  if (!sheet) return null;
+  if ((sheet.ads || []).length) return 'ads';
+  const what = (need && need.what) || (sheet.card && sheet.card.needs_client) || '';
+  return what === 'idea' ? 'idea' : null;
+}
+/** The client's answer: one ad (file_id) or the whole idea (no file_id). Changes carry the words. */
+export function decideBody({ id, fileId = null, ok, note = '' }) {
+  return { id, ...(fileId ? { file_id: fileId } : {}), ok: !!ok, reset: false, body: ok ? '' : String(note || '') };
+}
+
 const AD_STATE = { approved: ['good', 'Approved'], changes: ['warn', 'Changes asked'], review: ['quiet', 'To review'] };
 export const adState = a => AD_STATE[a && a.status] || AD_STATE.review;
 /** The file to show for an ad: its newest version. */
@@ -126,7 +138,7 @@ export const fileOf = (sheet, ad) => ((sheet && sheet.files) || []).find(f => f.
 
 /* ---------- Load into Meta ---------- */
 export const MAX_GO = 12;
-export const CTAS = Object.freeze([['SHOP_NOW', 'Shop now'], ['LEARN_MORE', 'Learn more'], ['ORDER_NOW', 'Order now'], ['BUY_NOW', 'Buy now'], ['GET_OFFER', 'Get offer'], ['SIGN_UP', 'Sign up'], ['SEE_MORE', 'See more'], ['NO_BUTTON', 'No button']]);
+export const CTAS = Object.freeze([['SHOP_NOW', 'Shop now'], ['LEARN_MORE', 'Learn more'], ['ORDER_NOW', 'Order now'], ['BUY_NOW', 'Buy now'], ['GET_OFFER', 'Get offer'], ['SIGN_UP', 'Sign up'], ['SUBSCRIBE', 'Subscribe'], ['CONTACT_US', 'Contact us'], ['SEE_MORE', 'See more'], ['NO_BUTTON', 'No button']]);
 export const MISSING_SAY = Object.freeze({ headline: 'No headline in the brief', primary_text: 'No primary text in the brief', cards: 'A carousel needs 2 to 10 cards', video: 'A carousel takes pictures, not video' });
 export const canTick = a => !!a && !(a.missing || []).length;
 
@@ -159,6 +171,20 @@ export function createLoad({ act, cardId, prep, send }) {
       return null;
     },
     setAdset(id) { st.adset = id; L.reset(); },
+    /** A new prep answer for the ad set picked: a link that came from the ad set (or was empty) and was not typed over
+        takes the new ad set's link; the ad set line follows. -> P */
+    applyPrep(q) {
+      for (const a of (q && q.ads) || []) {
+        const old = ads.find(x => x.file_id === a.file_id);
+        if (!old) continue;
+        const src = (old.link && old.link.source) || 'none';
+        if ((src === 'set' || src === 'none') && st.links[a.file_id] === ((old.link && old.link.value) || '')) st.links[a.file_id] = (a.link && a.link.value) || '';
+        old.link = a.link;
+      }
+      if (q && q.set) P.set = q.set;
+      L.reset();
+      return P;
+    },
     setCta(v) { st.cta = v; L.reset(); },
     setName(id, v) { st.names[id] = v; L.reset(); },
     setLink(id, v) { st.links[id] = v; L.reset(); },
@@ -206,5 +232,6 @@ export function cardOutcome(r) {
   if (!c) return { to: null, why: null };
   if (c.to === 'live') return { to: 'live', why: null };
   if (c.held) return { to: 'held', why: c.why || 'Some approved ads are not in Meta yet, so the card stays in Ready.' };
+  if (c.error) return { to: 'error', why: 'The ads are in Meta but the card did not move: ' + c.error };
   return { to: c.to || null, why: null };
 }

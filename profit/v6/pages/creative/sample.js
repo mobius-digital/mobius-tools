@@ -36,7 +36,7 @@ function world() {
   const d = n => addDays(t, n);
   const row = (o) => ({ act_id: NL, brand: 'Northlake Golf', late: false, launch_on: '', needs_client: '', approved_by: null, since: d(-10), off_on: null, versions: 0, open_notes: 0, thumb: null, ...o });
   const cards = [
-    row({ id: 'card_438', num: '438', title: 'Holiday gift guide', board: 'brief', format: 'Carousel', assignee: 'Sam Rivera', due: d(3), art: ART.warm }),
+    row({ id: 'card_438', num: '438', title: 'Holiday gift guide', board: 'brief', format: 'Carousel', assignee: 'Sam Rivera', due: d(3), art: ART.warm, needs_client: 'idea', client_sent_at: iso(d(-1)), client_due: d(2) }),
     row({ id: 'card_437', num: '437', title: 'Shopping photos, belts', board: 'brief', format: 'Static', assignee: '', due: d(4) }),
     row({ id: 'card_431', num: '431', title: 'The belt that does more than a $150 one', board: 'making', format: 'Video', assignee: 'Riley Chen', due: d(2), art: ART.green }),
     row({ id: 'card_430', num: '430', title: 'Christmas order by ads', board: 'making', format: 'Static', assignee: 'Casey Brooks', due: d(-2), late: true, art: ART.warm }),
@@ -67,6 +67,8 @@ function world() {
         { id: 'n1', who: 'Avery', kind: 'change_request', body: 'Make the buckle bigger and move the price up.', file_id: 'f434_4_1', created_at: iso(d(-2), 15), parent_id: null, fixed: false },
         { id: 'n2', who: 'Casey Brooks', kind: 'comment', body: 'Sent to the client for a yes.', created_at: iso(d(-3), 17), parent_id: null },
       ] },
+    card_438: { brief: { v: 2, format: 'Carousel', sizes: ['Feed 4:5'], html: '<p><strong>Idea:</strong> Five gifts under $60 for the golfer who has everything, one per card.</p><p><strong>Offer:</strong> Free gift wrap on every order this week.</p><p><strong>Must show:</strong> The Ridge belt, the ball marker set, the travel kit.</p>' },
+      files: [], ads: [], comments: [] },
     card_435: { brief: { ...brief('Holiday countdown, three days left.', 'Three days left', 'The Ridge belt sale ends Sunday.'), format: 'Video', sizes: ['Story 9:16'] },
       files: files('435', 1, ART.slate, 'Sam Rivera', { 1: 2 }).map(f => ({ ...f, video: true, name: 'Northlake_435-1_9x16_v2.mp4', mime: 'video/mp4', px: '1080 x 1920' })), ads: ads('435', 1, 'review', 'Sam Rivera', { 1: 2 }), comments: [] },
     card_424: { brief: brief('30% off every belt, Cyber week only.', 'Cyber week: 30% off every belt', 'Every Northlake belt is 30% off until Friday.'),
@@ -179,6 +181,14 @@ export async function sampleWrite(name, body = {}) {
     if (name === 'prod.share') return { ok: true, url: 'https://northlake.example.com/review/' + c.num, sample: true };
     if (name === 'prod.decide') {
       if (!s) return { error: 'This card has no ads yet.' };
+      /* an idea sent with no ads: one answer for the whole idea (the worker takes it with no file_id) */
+      if (!body.file_id && !body.all && !s.ads.length) {
+        if (!c.needs_client && !c.client_sent_at) return { error: 'This card is not waiting for your OK.' };
+        if (!body.ok && !body.reset && !String(body.body || '').trim()) return { error: 'Say what needs to change.' };
+        s.comments.push({ id: 'n' + Date.now(), who: 'Client', kind: body.ok ? 'approval' : 'change_request', body: body.ok ? 'Approved the idea.' : String(body.body), created_at: new Date().toISOString(), parent_id: null, fixed: false });
+        c.needs_client = '';
+        return { ok: true, all_approved: !!body.ok, ads: [], sample: true };
+      }
       if (body.all) s.ads.forEach(a => { if (a.status !== 'approved') Object.assign(a, { status: 'approved', by: 'Sam Rivera' }); });
       else {
         const a = s.ads.find(x => x.file_id === body.file_id);

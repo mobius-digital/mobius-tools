@@ -41,7 +41,19 @@ export function openLoad({ sheet, act, card, onDone } = {}) {
     };
     const adsetSel = select({ label: 'Ad set', value: L.state.adset,
       options: (P.adsets || []).map(s => ({ value: s.id, label: s.name, note: (s.status === 'ACTIVE' ? 'On' : 'Off') + (s.campaign ? ', ' + s.campaign : '') + (s.id === P.suggested ? ', suggested' : '') })),
-      onChange: v => { L.setAdset(v); setMsg(''); sync(); } });
+      onChange: async v => {
+        L.setAdset(v); setMsg(''); whyEl.textContent = 'Your pick. Reading the links this ad set already uses.';
+        busy = true; sync();
+        try {
+          const q = await send('launch.prep', { act, card_id: card.id, adset: v });
+          if (L.state.adset !== v) return;
+          L.applyPrep(q);
+          whyEl.textContent = v === P.suggested ? (P.why || '') : 'Your pick.';
+          swap(rows, (P.ads || []).map(row));
+        } catch (e) { setMsg(why(e), 'bad'); }
+        finally { busy = false; sync(); }
+      } });
+    const whyEl = h('small', null, P.why || '');
     const ctaSel = select({ label: 'Button', value: L.state.cta, options: CTAS.map(([k, l]) => ({ value: k, label: l })), onChange: v => { L.setCta(v); setMsg(''); sync(); } });
     const field = (label, f) => h('div', { class: 'ld-f' }, h('span', { class: 'ps-cap' }, label),
       h('p', { class: f && f.value ? '' : 'none' }, (f && f.value) || 'Not in the brief yet'), h('small', null, SRC_SAY[(f && f.source) || 'none'] || ''));
@@ -77,7 +89,7 @@ export function openLoad({ sheet, act, card, onDone } = {}) {
         if (L.step() === 'check') {
           setMsg(`Checking ${plural(L.picked.size, 'ad')} with Meta. Nothing is written.`);
           const r = await L.check();
-          swap(dryBox, dryView(r));
+          swap(dryBox, dryView(r, L.state.cta));
           const bad = (r.rows || []).filter(x => !x.ok);
           setMsg(bad.length ? `${plural(bad.length, 'ad')} would fail. Leave ${bad.length === 1 ? 'it' : 'them'} out or fix the brief.` : 'Looks right? Load them. They go in switched off and spend nothing until someone turns them on.', bad.length ? 'bad' : 'ok');
         } else {
@@ -96,7 +108,7 @@ export function openLoad({ sheet, act, card, onDone } = {}) {
       (P.warnings || []).length ? h('div', { class: 'ld-warn' }, P.warnings.map(w => h('p', null, w))) : null,
       P.can === false ? h('p', { class: 'ld-msg bad' }, 'Our Meta login can read this ad account but cannot change it, so loading is off until that is fixed in Meta.') : null,
       h('div', { class: 'ld-where' },
-        h('div', { class: 'ld-f' }, h('span', { class: 'ps-cap' }, 'Ad set it goes into'), adsetSel, h('small', null, P.why || '')),
+        h('div', { class: 'ld-f' }, h('span', { class: 'ps-cap' }, 'Ad set it goes into'), adsetSel, whyEl),
         h('div', { class: 'ld-f' }, h('span', { class: 'ps-cap' }, 'Button'), ctaSel, h('small', null, 'The same button on every ad.'))),
       h('div', null, h('h3', null, 'The ads'), h('p', { class: 'ps-quiet' }, `Only approved ads are listed, up to ${MAX_GO} in one go. An ad with no headline in its brief is held back.`)),
       rows, dryBox, msg,
@@ -104,12 +116,16 @@ export function openLoad({ sheet, act, card, onDone } = {}) {
     sync();
   }
 
-  function dryView(r) {
+  function dryView(r, cta) {
+    const okRow = (r.rows || []).find(x => x.ok);
+    const btn = (CTAS.find(c => c[0] === ((okRow && okRow.cta) || cta)) || [0, (okRow && okRow.cta) || cta])[1];
     return h('div', { class: 'ld-dry' },
+      (r.warnings || []).length ? h('div', { class: 'ld-warn' }, r.warnings.map(w => h('p', null, w))) : null,
       h('div', { class: 'ld-ba' },
         h('div', null, h('span', { class: 'ps-cap' }, 'Before'), h('p', null, h('b', null, (r.before && r.before.adset) || 'The ad set')), h('p', null, plural((r.before && r.before.ads) || 0, 'ad'))),
         h('div', null, h('span', { class: 'ps-cap' }, 'After'), h('p', null, h('b', null, (r.after && r.after.adset) || 'The ad set')), h('p', null, plural((r.after && r.after.ads) || 0, 'ad')))),
-      h('ul', null, (r.rows || []).map(x => (x.ok ? h('li', null, h('b', null, x.name), ', new and paused') : h('li', { class: 'bad' }, h('b', null, x.name || 'An ad'), ': ' + (x.error || 'would fail'))))));
+      h('ul', null, (r.rows || []).map(x => (x.ok ? h('li', null, h('b', null, x.name), ', new and paused') : h('li', { class: 'bad' }, h('b', null, x.name || 'An ad'), ': ' + (x.error || 'would fail'))))),
+      okRow ? h('small', null, 'Button: ' + btn) : null);
   }
 
   async function result(r) {
@@ -125,14 +141,14 @@ export function openLoad({ sheet, act, card, onDone } = {}) {
         h('div', null, x.ok ? statusDot('good', 'Made') : statusDot('bad', 'Not made'), ' ', h('b', null, x.name || 'An ad'), x.ok ? null : ': ' + (x.error || '')),
         h('div', { class: 'ps-acts' }, x.ok && x.ads_manager ? h('a', { class: 'btn secondary sm', href: x.ads_manager, target: '_blank', rel: 'noopener' }, ic('external'), h('span', { class: 'btn-l' }, 'Ads Manager')) : null, undo));
     };
-    const where = out.to === 'live' ? 'The card is in Live now.' : out.to === 'held' ? out.why : '';
+    const where = out.to === 'live' ? 'The card is in Live now.' : out.to === 'held' || out.to === 'error' ? out.why : '';
     swap(box,
       h('h3', null, ok.length ? `Made ${plural(ok.length, 'ad')} in Meta, paused` : 'Nothing was made'),
       h('p', { class: 'ps-quiet' }, [ok.length ? `In "${r.adset || 'the ad set'}". Nothing spends until someone turns ${ok.length === 1 ? 'it' : 'them'} on.` : '',
         bad.length ? `${bad.length} not made; the reason is beside each.` : '', where].filter(Boolean).join(' ')),
       h('div', null, (r.rows || []).map(line)),
       h('div', { class: 'ld-foot' }, button('Done', { kind: 'primary', onClick: () => sheet.close() })));
-    toast(said(ok.length ? `Made ${plural(ok.length, 'ad')}, paused. ${where}` : 'Nothing was made.'), { tone: ok.length ? 'good' : 'bad' });
+    toast(said(ok.length ? `Made ${plural(ok.length, 'ad')}, paused. ${where}` : 'Nothing was made.'), { tone: ok.length && out.to !== 'error' ? 'good' : 'bad' });
     if (onDone) { try { await onDone(r); } catch {} }
   }
 }
