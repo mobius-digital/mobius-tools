@@ -343,6 +343,42 @@ export async function prefetch({ brandId, cur, targets, since = 0, signal = null
 /** Reads on the way right now (prefetch waits for the page's own reads to finish). */
 export const readsInFlight = () => CACHE.inflightCount();
 
+/* ---------- ad media (kit/admedia.js plays a video ad in place) ----------
+   Both are GETs to account-health with the session token, read only when Play is pressed, the same reads the
+   current app makes:
+     adVideo(id)     GET /api/ad-video?ad=<id>     -> { src, preview, reason } (src: Meta's signed mp4, short lived,
+                     so it is always read fresh, never from a saved copy)
+     adOriginal(id)  GET /api/ad-original?ad=<id>  -> an object URL for the ad's full size still (the answer is an
+                     image, and an <img> cannot send the token, so it is read here and handed over as a blob)
+   Sample mode has no media: both throw, and the card says the video could not load. A test reader answers both
+   (the image one with { worker, as: 'image' }). */
+const MEDIA = new Map();
+export async function adVideo(adId) {
+  const id = String(adId || '');
+  if (!id) throw new ApiError('ad is required', 0);
+  return read('/api/ad-video?ad=' + encodeURIComponent(id), { worker: 'ah', fresh: true, maxAge: 0 });
+}
+export async function adOriginal(adId) {
+  const id = String(adId || '');
+  if (!id) throw new ApiError('ad is required', 0);
+  const path = '/api/ad-original?ad=' + encodeURIComponent(id);
+  if (READER) return READER(path, { worker: 'ah', as: 'image' });
+  if (SAMPLE) throw new ApiError('No sample image for ' + path, 0);
+  if (MEDIA.has(path)) return MEDIA.get(path);
+  const p = (async () => {
+    const res = await fetch(workers().ah + path, { headers: { Authorization: 'Bearer ' + token() } });
+    if (!res.ok) {
+      if (res.status === 401 && hasWin) window.dispatchEvent(new CustomEvent('lx:unauthorized'));
+      throw new ApiError('HTTP ' + res.status, res.status);
+    }
+    if (!/^image\//i.test(res.headers.get('content-type') || '')) throw new ApiError('Not an image', res.status);
+    return URL.createObjectURL(await res.blob());
+  })();
+  p.catch(() => MEDIA.delete(path));
+  MEDIA.set(path, p);
+  return p;
+}
+
 /* ---------- the saved copy ---------- */
 let dbp = null;
 function db() {

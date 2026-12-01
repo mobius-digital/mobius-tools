@@ -465,11 +465,35 @@ button.mcard:active { transform: scale(.985); }
 .adc.off .ad-th { opacity: .7; }
 .ad-th { position: relative; padding: 0; border: 0; border-radius: var(--r-ctl); overflow: hidden; background: var(--bg-sunk); aspect-ratio: 4 / 5; display: grid; place-items: center; width: 100%; }
 .ad-th img { width: 100%; height: 100%; object-fit: cover; }
+.ad-thb { position: relative; display: grid; place-items: center; width: 100%; height: 100%; padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; border-radius: inherit; }
+.ad-thb:focus-visible { outline: 2px solid var(--ember-500); outline-offset: -2px; }
 .ad-th .ph { display: grid; place-items: center; gap: var(--sp-1); color: var(--muted); font-size: var(--fs-12); }
 .ad-th .ph .ic { width: 28px; height: 28px; }
 .ad-fmt { position: absolute; top: var(--sp-2); left: var(--sp-2); height: 20px; padding: 0 var(--sp-2); border-radius: var(--r-chip); background: rgba(22,19,15,.72); color: #FBF8F3; font-size: var(--fs-11); font-weight: 600; display: inline-flex; align-items: center; }
 .ad-play { position: absolute; width: 40px; height: 40px; border-radius: 50%; background: rgba(22,19,15,.6); color: #FBF8F3; display: grid; place-items: center; }
 .ad-play .ic { width: 16px; height: 16px; fill: currentColor; stroke: none; transform: translateX(1px); }
+/* a video with no picture yet: the play mark leads, the words sit under it */
+.ad-th.vid .ph .ic { display: none; }
+.ad-th.vid .ph { padding-top: 72px; }
+.ad-pth > .ic { opacity: 0; }
+.ad-play.sm { width: 22px; height: 22px; }
+.ad-play.sm .ic { width: 10px; height: 10px; }
+/* a video playing in place (kit/admedia.js) */
+.ad-th.playing { cursor: default; background: #000; }
+.ad-frame { position: relative; width: 100%; height: 100%; min-height: 120px; display: grid; place-items: center; background: #000; border-radius: inherit; overflow: hidden; }
+.ad-fst { position: relative; width: 100%; height: 100%; display: grid; place-items: center; }
+.ad-fst video, .ad-fst .ad-fstill { width: 100%; height: 100%; object-fit: contain; background: #000; }
+.ad-fst .ad-fposter { width: 100%; height: 100%; object-fit: cover; opacity: .5; }
+.ad-fload { position: absolute; padding: 2px var(--sp-2); border-radius: var(--r-chip); background: rgba(22,19,15,.72); color: #FBF8F3; font-size: var(--fs-12); }
+.ad-fnote { position: absolute; left: var(--sp-2); right: var(--sp-2); bottom: var(--sp-2); padding: 2px var(--sp-2); border-radius: var(--r-chip); background: rgba(22,19,15,.72); color: #FBF8F3; font-size: var(--fs-11); text-align: center; }
+.ad-fmsg { display: grid; place-items: center; gap: var(--sp-1); padding: var(--sp-3); color: rgba(245,241,234,.8); font-size: var(--fs-12); text-align: center; }
+.ad-fmsg .ic { width: 24px; height: 24px; }
+.ad-close { position: absolute; top: var(--sp-2); right: var(--sp-2); width: 32px; height: 32px; border: 0; border-radius: 50%; background: rgba(22,19,15,.72); color: #FBF8F3; display: grid; place-items: center; cursor: pointer; z-index: 1; }
+.ad-close .ic { width: 16px; height: 16px; }
+.lbx-stage .ad-frame { width: min(92vw, 720px); height: min(80vh, 900px); }
+/* a small picture that plays (Home's Top ads, table thumbs, the Ads panel) */
+.ad-pth { position: relative; padding: 0; border: 0; cursor: pointer; font: inherit; }
+.ad-pth .ad-play { position: absolute; inset: 0; margin: auto; }
 .ad-b { display: grid; gap: var(--sp-2); padding: 0 var(--sp-1) var(--sp-1); min-width: 0; }
 .ad-n { font-weight: 500; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; min-height: 40px; }
 .ad-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--sp-1); }

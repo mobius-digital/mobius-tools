@@ -11,6 +11,7 @@
 import { srcIcon, h, svgNode, pill, statusDot, swap, numText, gateChart } from '../../kit.js';
 import { openPanel, notConnected, skeleton, errorState, empty } from '../../kit.js';
 import { hbar, BAR } from '../../kit/bar.js';
+import { playThumb } from '../../kit/admedia.js';
 import { wholeColumn, columnText } from '../../kit/number.js';
 import { pointName } from '../../kit/ember.js';
 import { ordersBehind, changes } from '../../metrics.js';
@@ -78,7 +79,10 @@ function overview(o, cur, model) {
   const del = deliveryOf(ad.status);
   const enough = enoughData({ spend: ad.spend, days: ad.age }, goalCost);
   const head = h('div', { class: 'adp-h' },
-    h('div', { class: 'adp-media' + (ad.thumb ? '' : ' none') }, ad.thumb ? h('img', { src: ad.thumb, alt: 'The ad: ' + (ad.name || '') }) : h('span', null, FORMAT[ad.mediaType] || 'Ad', h('small', null, 'Thumbnail not read yet'))),
+    /* a video's picture plays it over the page (kit/admedia.js); a still stays as it was */
+    ad.mediaType === 'video'
+      ? playThumb(ad, ad.thumb ? h('img', { src: ad.thumb, alt: 'The ad: ' + (ad.name || '') }) : h('span', null, FORMAT[ad.mediaType], h('small', null, 'Thumbnail not read yet')), 'adp-media' + (ad.thumb ? '' : ' none'))
+      : h('div', { class: 'adp-media' + (ad.thumb ? '' : ' none') }, ad.thumb ? h('img', { src: ad.thumb, alt: 'The ad: ' + (ad.name || '') }) : h('span', null, FORMAT[ad.mediaType] || 'Ad', h('small', null, 'Thumbnail not read yet'))),
     h('div', null,
       h('div', { class: 'adp-tags' }, del ? statusDot(del === 'Live' ? 'good' : 'quiet', del) : null, ad.mediaType ? pill('quiet', FORMAT[ad.mediaType] || ad.mediaType) : null,
         ad.age != null ? pill('quiet', 'Day ' + Math.round(ad.age)) : null, enough.words ? pill('quiet', enough.words) : null),
