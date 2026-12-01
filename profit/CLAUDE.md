@@ -414,6 +414,22 @@ profit/
   justification, not a checkbox. Today's cohorts avoid this because ShopifyQL
   aggregates are not subject to the window - but anything that reads raw historical
   orders (product-level profit, most likely) will need it, and the approval takes time.
+  **GRANTED 2026-12-01** and now a required scope. A store holding it gets its WHOLE order history backfilled into
+  `p_shop_daily` (shopsync.js `backfillShopOrders`): from the store's first order (Cole), oldest first, one chunk per call, cursor in
+  `p_shopify.backfill_cursor`, done stamp `backfill_done_at`, up to yesterday, at most 400 days per chunk. A day with
+  ShopifyQL money keeps it (only counts are written). The hourly tick runs ONE chunk per tick (across all stores) and
+  skips a store whose `backfill_error` is set until someone runs it by hand; a finished store is not re-read unless
+  `&restart=1`. By hand (OWNER ONLY):
+  `POST /api/shopify/backfill?act=<brand>&pages=20` (`&restart=1` from the first order). Never run it against production
+  from a dev session.
+- **Order webhooks (2026-12-01, src/shoporders.js).** orders/create, orders/updated, orders/cancelled, refunds/create
+  -> `/shopify/webhooks/orders`: one row per order in `p_shop_orders` (money, dates, channel, numeric customer id,
+  landing path, UTM + ad click ids; NEVER a name, email, phone, address, line item or the raw payload), refunds per
+  refund id in `p_shop_order_refunds`. Awaited (500 on a failed write, so Shopify retries). A webhook that changed the
+  order's money or status marks `p_shopify.orders_dirty_day`; the hourly tick reads that store first, runs its normal
+  3-day read, then a separate re-read from the marked day (put back where the page cap stopped it; a day past what the
+  orders list can reach is dropped). customers/redact and customers/data_request act on these rows for real (exports in
+  `p_shop_data_requests`, read at `GET /api/shopify/data-requests`, owner only); shop/redact clears all three.
 - **Shopify webhooks are configured in `profit/shopify.app.toml`, not in a dashboard
   form.** Cole went looking for the form and there isn't one any more; `shopify app
   deploy` pushes the scopes and webhook subscriptions from that file. `embedded` is TRUE
