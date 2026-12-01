@@ -1335,9 +1335,17 @@ async function ordersFor(env, a, w, model, url) {
   else if (adset) { filter = `AND t.ad_id IN (SELECT ad_id FROM ads WHERE adset_id = ?5 AND act_id IN (SELECT external_id FROM connections WHERE brand_id = ?1 AND kind = 'meta'))`; bind.push(adset); }
   else if (campaign) { filter = `AND t.ad_id IN (SELECT ad_id FROM ads WHERE campaign_id = ?5 AND act_id IN (SELECT external_id FROM connections WHERE brand_id = ?1 AND kind = 'meta'))`; bind.push(campaign); }
   else if (platform) { filter = 'AND t.platform = ?5'; bind.push(platform); }
-  const { results } = await env.DB.prepare(`SELECT t.order_id, t.date, t.ad_id, t.weight, t.click_date, o.total, o.customer_id, o.products_json, x.name ad_name,
+  /* A Locus model's orders are the store's own (p_shop_orders, from the order webhooks): tw_orders holds only the
+     orders Triple Whale synced. New customer: the order join's own flag, else no earlier order of that customer. */
+  const from = isLocusModel(m)
+    ? `SELECT t.order_id, t.date, t.ad_id, t.weight, t.click_date, o.total, o.customer_id, NULL products_json, x.name ad_name,
+      COALESCE(1 - l.new_customer, (SELECT COUNT(*) FROM p_shop_orders p WHERE p.act_id = o.act_id AND p.customer_id = o.customer_id AND p.created_at < o.created_at)) prior
+    FROM tw_order_touch t LEFT JOIN p_shop_orders o ON o.act_id = t.act_id AND o.order_id = t.order_id
+      LEFT JOIN lc_order l ON l.shop = o.shop AND l.order_id = o.order_id LEFT JOIN ads x ON x.ad_id = t.ad_id`
+    : `SELECT t.order_id, t.date, t.ad_id, t.weight, t.click_date, o.total, o.customer_id, o.products_json, x.name ad_name,
       (SELECT COUNT(*) FROM tw_orders p WHERE p.act_id = o.act_id AND p.customer_id = o.customer_id AND p.date < o.date) prior
-    FROM tw_order_touch t LEFT JOIN tw_orders o ON o.act_id = t.act_id AND o.order_id = t.order_id LEFT JOIN ads x ON x.ad_id = t.ad_id
+    FROM tw_order_touch t LEFT JOIN tw_orders o ON o.act_id = t.act_id AND o.order_id = t.order_id LEFT JOIN ads x ON x.ad_id = t.ad_id`;
+  const { results } = await env.DB.prepare(`${from}
     WHERE t.act_id = ?1 AND t.model = ?2 AND t.date BETWEEN ?3 AND ?4 ${filter} ORDER BY t.date DESC LIMIT 300`).bind(...bind).all().catch(e => ({ results: [], error: e.message }));
   const byOrder = {};
   for (const r of results || []) { const o = byOrder[r.order_id] ||= { order_id: r.order_id, date: r.date, total: num(r.total), customer_id: r.customer_id, new: r.customer_id ? !r.prior : null, ads: [], click_date: r.click_date }; o.ads.push(r.ad_name || r.ad_id); }

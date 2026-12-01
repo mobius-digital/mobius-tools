@@ -57,6 +57,17 @@ test('GET /ah/api/brands: the same answer as the old code on the same rows', asy
   assert.ok(!('config_json' in mine.json.brands[0].connections[0]));
 });
 
+test('GET /ah/api/brands: lc_from is the first day of a joined order (own tracking PR 5), the same as the old code', async () => {
+  const env = world();
+  for (const [shop, id, act, day] of [['n', '1', NORTH, '2026-11-20'], ['n', '2', NORTH, '2026-11-18'], ['r', '1', 'brand_someone_else', '2026-10-01']]) {
+    await env.DB.prepare(`INSERT INTO lc_order (shop, order_id, act_id, day, created_ms) VALUES (?1, ?2, ?3, ?4, 1)`).bind(shop, id, act, day).run();
+  }
+  const mine = await call(env, 'GET', '/ah/api/brands', { token: asCaller('owner') });
+  assert.deepEqual(noMeta(mine.json), plain({ brands: await oldListBrands({ DB: env.DB }), kinds: OLD_KINDS }));
+  const by = Object.fromEntries(mine.json.brands.map(b => [b.id, b.lc_from]));
+  assert.equal(by[NORTH], '2026-11-18'); assert.equal(by[RIVER], null);
+});
+
 test('GET /ah/api/accounts: the same answer as the old code on the same rows', async () => {
   const env = world();
   const mine = await call(env, 'GET', '/ah/api/accounts', { token: asCaller('team') });

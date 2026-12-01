@@ -126,7 +126,12 @@ export async function listBrands(env, { includePaused = true } = {}) {
   const conns = (await env.DB.prepare(`SELECT id, brand_id, kind, external_id, label, is_primary, status, config_json, last_sync, last_error, source FROM connections ORDER BY kind, is_primary DESC`).all()).results || [];
   const by = {};
   for (const c of conns) (by[c.brand_id] ||= []).push({ ...c, config: safeJson(c.config_json, {}), config_json: undefined });
-  return brands.map(b => ({ ...b, connections: by[b.id] || [] }));
+  /* lc_from: the first day of a web order the Locus order join holds (own tracking PR 5). The v6 model picker offers the
+     Locus rows only for a brand that has one. One grouped read on lc_order's (act_id, day) index; no table before the
+     first join reads as none. */
+  const lc = (await env.DB.prepare(`SELECT act_id, MIN(day) AS d FROM lc_order WHERE act_id IS NOT NULL GROUP BY act_id`).all().catch(() => ({ results: [] }))).results || [];
+  const lcFrom = Object.fromEntries(lc.map(r => [r.act_id, r.d]));
+  return brands.map(b => ({ ...b, connections: by[b.id] || [], lc_from: lcFrom[b.id] || null }));
 }
 
 /** Attach an outside account to a brand by hand (source 'locus', so the mirror leaves it alone). */

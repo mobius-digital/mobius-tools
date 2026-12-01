@@ -23,7 +23,10 @@ function setup(settings = {}) {
   db.exec(`CREATE TABLE tw_orders (act_id TEXT, order_id TEXT, customer_id TEXT, date TEXT, total REAL, products_json TEXT, source TEXT)`);
   db.exec(`CREATE TABLE ads (act_id TEXT, ad_id TEXT, name TEXT, adset_id TEXT, campaign_id TEXT)`);
   db.exec(`CREATE TABLE lc_order (shop TEXT, order_id TEXT, act_id TEXT, day TEXT, created_ms INTEGER, total REAL, web INTEGER DEFAULT 1,
-    touches INTEGER DEFAULT 0, paid_touches INTEGER DEFAULT 0)`);
+    touches INTEGER DEFAULT 0, paid_touches INTEGER DEFAULT 0, new_customer INTEGER)`);
+  /* A Locus model's orders come from the store's own rows (own tracking PR 5), not tw_orders. */
+  db.exec(`CREATE TABLE p_shop_orders (shop TEXT, order_id TEXT, act_id TEXT, created_at TEXT, total REAL, customer_id TEXT)`);
+  db.prepare(`INSERT INTO p_shop_orders VALUES ('s', 'o2', ?, '2026-11-18T10:00:00-06:00', 61.5, 'c2'), ('s', 'o0', ?, '2026-11-01T10:00:00-06:00', 20, 'c2')`).run(ACT, ACT);
   for (const [k, v] of Object.entries(settings)) db.prepare(`INSERT INTO settings (key, value) VALUES (?, ?)`).run(k, v);
   const touch = db.prepare(`INSERT INTO tw_order_touch (act_id, order_id, date, model, platform, ad_id, weight) VALUES (?, ?, ?, ?, 'meta', ?, ?)`);
   touch.run(ACT, 'o1', '2026-11-18', 'lastPlatformClick', 'ad_tw', 1);
@@ -100,6 +103,8 @@ await ok('hub: a tw brand keeps lastPlatformClick and its label; a locus brand r
   const lc = await hub(setup({ 'attrSource:brand_a': 'locus' }).env, '');
   assert.equal(lc.model, 'lc:lastPlatformClick'); assert.equal(lc.model_label, 'Locus, last platform click, 30 days');
   assert.deepEqual(lc.orders.map(o => o.order_id), ['o2']);
+  assert.equal(lc.orders[0].total, 61.5, 'the store total, not Triple Whale');
+  assert.equal(lc.orders[0].new, false, 'c2 bought before, in the store rows');
   const named = await hub(setup({ 'attrSource:brand_a': 'locus' }).env, 'model=fullFirstClick');
   assert.equal(named.model, 'fullFirstClick');
   const lin = await hub(setup().env, 'model=lc:linear@7');

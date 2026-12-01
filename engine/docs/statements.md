@@ -2,7 +2,7 @@
 
 Made by `node engine/worker/tools/gen-lists.mjs`. Do not edit by hand.
 
-Every statement the engine can run. 188 in all, 12 of them writes.
+Every statement the engine can run. 189 in all, 12 of them writes.
 
 | Name | Scope | Write | Why no brand | SQL |
 |---|---|---|---|---|
@@ -100,6 +100,7 @@ Every statement the engine can run. 188 in all, 12 of them writes.
 | brands.concepts | brand |  |  | `SELECT * FROM p_br_concept WHERE act_id = {{brand_id}} ORDER BY created_at` |
 | brands.connectionRows | brands |  |  | `SELECT id, brand_id, kind, external_id, label, is_primary, status, config_json, last_sync, last_error, source FROM connections WHERE {{brands:brand_id}} ORDER BY kind, is_primary DESC` |
 | brands.docs | brand |  |  | `SELECT * FROM p_br_doc WHERE act_id = {{brand_id}}` |
+| brands.lcFrom | brands |  |  | `SELECT act_id, MIN(day) AS d FROM lc_order WHERE {{brands:act_id}} GROUP BY act_id` |
 | brands.lines | brand |  |  | `SELECT * FROM p_br_line WHERE act_id = {{brand_id}} ORDER BY sort, created_at` |
 | brands.metaAvailable | brands |  |  | `SELECT act_id, name, currency, tz, account_status FROM accounts WHERE {{brands:act_id}} AND act_id NOT IN (SELECT external_id FROM connections WHERE kind = 'meta') ORDER BY name` |
 | brands.onboard | brand |  |  | `SELECT * FROM p_br_onboard WHERE act_id = {{brand_id}}` |

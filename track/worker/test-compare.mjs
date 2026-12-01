@@ -1,0 +1,150 @@
+/* Own tracking PR 5: the daily side by side (src/compare.js).  node test-compare.mjs
+ * Real SQL over node:sqlite (test-d1.mjs): coverage counts by source, a day with orders and no events is listed (and no
+ * events is null before the pixel and for a brand without one), the gates need 28 days of run, no Locus rows is "not
+ * yet", the gate summary shape the attribution switch reads, a daily rewrite can turn a pass back to false, and the
+ * daily cron runs it last. */
+import assert from 'node:assert/strict';
+import { makeEnv } from './test-d1.mjs';
+import { coverageRows, coverageDay, gateSummary, summarize, compareTick, within, daysRun, gateKey, _resetCompare } from './src/compare.js';
+import { runCron, DAILY_CRON } from './src/worker.js';
+import { gatePasses } from '../../profit/worker/src/attrsource.js';
+
+let n = 0, total = 0;
+async function check(name, fn) {
+  total++;
+  try { await fn(); n++; console.log('PASS ', name); } catch (e) { console.log('FAIL ', name, '\n      ', e?.stack || e); process.exitCode = 1; }
+}
+const SHOP = 'demo-store.myshopify.com', ACT = 'brand_demo', OTHER = 'brand_other', SHOP2 = 'other-store.myshopify.com';
+
+function setup({ pixelSince = '2026-11-01 06:00:00' } = {}) {
+  _resetCompare();
+  const { px, shared, env } = makeEnv();
+  shared.exec(`CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT)`);
+  shared.exec(`CREATE TABLE tw_ad_attr (act_id TEXT NOT NULL, ad_id TEXT NOT NULL, date TEXT NOT NULL, model TEXT NOT NULL, platform TEXT,
+    revenue REAL NOT NULL DEFAULT 0, orders REAL NOT NULL DEFAULT 0, PRIMARY KEY (act_id, ad_id, date, model))`);
+  shared.exec(`CREATE TABLE ad_daily (act_id TEXT, ad_id TEXT, date TEXT, spend REAL)`);
+  if (pixelSince) shared.prepare(`INSERT INTO p_lc_shop (shop, act_id, ingest_key, tz, created_at) VALUES (?, ?, 'k_0123456789abcdef', 'America/Chicago', ?)`).run(SHOP, ACT, pixelSince);
+  let id = 0;
+  const order = (act, day, via, { test = 0, source = 'web', cross = 0, shop = act === ACT ? SHOP : SHOP2 } = {}) => {
+    const oid = String(++id);
+    shared.prepare(`INSERT INTO p_shop_orders (shop, order_id, act_id, created_at, source_name, total, test) VALUES (?, ?, ?, ?, ?, 50, ?)`)
+      .run(shop, oid, act, `${day}T12:00:00-06:00`, source, test);
+    if (via) shared.prepare(`INSERT INTO lc_order (shop, order_id, act_id, day, created_ms, total, join_via, cross_device) VALUES (?, ?, ?, ?, 1, 50, ?, ?)`).run(shop, oid, act, day, via, cross);
+  };
+  const event = (day, k) => { for (let i = 0; i < k; i++) px.prepare(`INSERT INTO lc_event (shop, event_id, name, at_ms, day, vid, sid) VALUES (?, ?, 'page_viewed', 1, ?, 'v', 's')`).run(SHOP, `${day}-${i}`, day); };
+  return { px, shared, env, order, event };
+}
+
+await check('coverage by source: joined, each via, none, cross device; test and non web orders left out', async () => {
+  const s = setup();
+  for (const v of ['pixel', 'pixel', 'checkout_token', 'cart_attr', 'person', 'shopify_journey', 'landing_site', 'none']) s.order(ACT, '2026-11-20', v);
+  s.order(ACT, '2026-11-20', null);                                   // never joined: none
+  s.order(ACT, '2026-11-20', 'pixel', { cross: 1 });
+  s.order(ACT, '2026-11-20', 'pixel', { test: 1 }); s.order(ACT, '2026-11-20', 'pixel', { source: 'pos' });
+  s.order(OTHER, '2026-11-20', 'pixel');
+  s.event('2026-11-20', 3);
+  const d = await coverageDay(s.env, ACT, '2026-11-20');
+  assert.equal(d.web_orders, 10); assert.equal(d.joined, 8);
+  assert.equal(d.via_pixel, 3); assert.equal(d.via_checkout, 1); assert.equal(d.via_cart, 1); assert.equal(d.via_person, 1);
+  assert.equal(d.via_journey, 1); assert.equal(d.via_landing, 1); assert.equal(d.via_none, 2); assert.equal(d.cross_device, 1);
+  assert.equal(d.events, 3);
+});
+
+await check('a day with orders and no events is listed; no events is null before the pixel and for a brand without one', async () => {
+  const s = setup({ pixelSince: '2026-11-18 12:00:00' });
+  s.order(ACT, '2026-11-17', 'shopify_journey'); s.order(ACT, '2026-11-19', 'pixel'); s.order(ACT, '2026-11-20', 'pixel');
+  s.event('2026-11-19', 4);
+  const rows = await coverageRows(s.env, ACT, '2026-11-17', '2026-11-20');
+  assert.deepEqual(rows.map(r => r.events), [null, 0, 4, 0]);
+  s.shared.exec(`CREATE TABLE IF NOT EXISTS lc_coverage (act_id TEXT)`); // compareTick makes the real one; dropped below
+  s.shared.exec(`DROP TABLE lc_coverage`);
+  s.shared.prepare(`INSERT INTO tw_ad_attr VALUES (?, 'a1', '2026-11-19', 'lc:lastPlatformClick', 'meta', 50, 1)`).run(ACT);
+  await compareTick(s.env, { now: Date.parse('2026-11-21T18:00:00Z') });
+  const g = JSON.parse(s.shared.prepare(`SELECT value FROM settings WHERE key = ?`).get(gateKey(ACT)).value);
+  assert.deepEqual(g.checks.no_zero_event_day.days, ['2026-11-20'], 'the 18th had no orders, the 17th was before the pixel');
+  assert.equal(g.checks.no_zero_event_day.state, 'fail');
+  const none = setup({ pixelSince: null });
+  none.order(ACT, '2026-11-19', 'shopify_journey');
+  assert.deepEqual((await coverageRows(none.env, ACT, '2026-11-19', '2026-11-19')).map(r => r.events), [null]);
+});
+
+await check('the gates: pass only after 28 days of run; under that a gate that holds reads not yet', () => {
+  const base = { act: ACT, from: '2026-11-07', to: '2026-11-20', web_orders: 100, joined: 95, tw_orders: 50, lc_orders: 48, lc_life_orders: 50,
+    ads: [{ ad_id: 'a', tw_orders: 10, lc_orders: 9 }, { ad_id: 'b', tw_orders: 1, lc_orders: 3 }], pixel: true, pixel_days: 14, zero_event_days: [],
+    google_on: false };
+  const young = summarize({ ...base, lc_from: '2026-10-25' });
+  assert.equal(young.days_run, 27); assert.equal(young.pass, false);
+  assert.ok(['joined_90', 'account_within_10', 'top_ads_within_15', 'no_zero_event_day'].every(k => young.checks[k].state === 'not_yet'));
+  const old = summarize({ ...base, lc_from: '2026-10-24' });
+  assert.equal(old.days_run, 28); assert.equal(old.pass, true);
+  assert.equal(old.checks.joined_90.state, 'pass'); assert.equal(old.checks.joined_90.orders, 100); assert.equal(old.checks.joined_90.value, 0.95);
+  assert.equal(old.checks.google_within_20.state, 'na'); assert.equal(old.checks.google_within_20.ok, null);
+  assert.equal(old.checks.top_ads_within_15.within, 2);
+  assert.equal(old.checks.account_within_10.life_ratio, 1);
+  const off = summarize({ ...base, lc_from: '2026-10-01', lc_orders: 40 });
+  assert.equal(off.checks.account_within_10.state, 'fail'); assert.equal(off.pass, false);
+  const google = summarize({ ...base, lc_from: '2026-10-01', google_on: true, google_tw: 10, google_lc: 7 });
+  assert.equal(google.checks.google_within_20.state, 'fail');
+  assert.equal(daysRun('2026-11-01', '2026-11-28'), 28); assert.equal(daysRun(null, '2026-11-28'), 0);
+  assert.equal(within(10, 12), true); assert.equal(within(20, 14), false);
+});
+
+await check('no Locus rows: every gate not yet, never a zero; a non pixel brand has no event gate', () => {
+  const g = summarize({ act: ACT, from: '2026-11-07', to: '2026-11-20', lc_from: null, web_orders: 40, joined: 0, tw_orders: 12, lc_orders: 0,
+    lc_life_orders: 0, ads: [{ ad_id: 'a', tw_orders: 5, lc_orders: 0 }], pixel: false, pixel_days: 0, zero_event_days: [], google_on: false });
+  assert.equal(g.pass, false); assert.equal(g.days_run, 0);
+  for (const k of ['joined_90', 'account_within_10', 'top_ads_within_15']) assert.equal(g.checks[k].state, 'not_yet', k);
+  assert.equal(g.checks.account_within_10.lc_orders, null, 'no Locus rows is null, not 0');
+  assert.equal(g.checks.no_zero_event_day.state, 'na');
+});
+
+await check('the daily run: lc_coverage for 35 days and lcGate:<brand> as { v: 1, pass, at, from, to, checks }; a pass turns back to false', async () => {
+  const s = setup({ pixelSince: '2026-09-01 12:00:00' });
+  const now = Date.parse('2026-11-21T18:00:00Z');
+  /* 35 days: 10 web orders a day, all joined by the pixel, events every day; Locus credits the same as Triple Whale */
+  for (let i = 1; i <= 34; i++) {
+    const day = new Date(now - i * 864e5).toISOString().slice(0, 10);
+    for (let k = 0; k < 2; k++) s.order(ACT, day, 'pixel');
+    s.event(day, 5);
+    s.shared.prepare(`INSERT INTO lc_order (shop, order_id, act_id, day, created_ms) VALUES ('x', ?, ?, ?, 1)`).run('lc' + i, ACT, day);
+    s.shared.prepare(`INSERT INTO tw_ad_attr VALUES (?, 'a1', ?, 'lastPlatformClick', NULL, 100, 2)`).run(ACT, day);
+    s.shared.prepare(`INSERT INTO tw_ad_attr VALUES (?, 'a1', ?, 'lc:lastPlatformClick', 'meta', 100, 2)`).run(ACT, day);
+  }
+  s.shared.prepare(`INSERT INTO ad_daily VALUES ('act_9', 'a1', '2026-11-15', 100)`).run();
+  s.shared.prepare(`INSERT INTO connections VALUES ('meta:act_9', ?, 'meta', 'act_9')`).run(ACT);
+  const out = await compareTick(s.env, { now });
+  assert.equal(out.length, 1); assert.equal(out[0].days, 35);
+  assert.equal(s.shared.prepare(`SELECT COUNT(*) n FROM lc_coverage WHERE act_id = ?`).get(ACT).n, 35);
+  const text = s.shared.prepare(`SELECT value FROM settings WHERE key = ?`).get(gateKey(ACT)).value;
+  const g = JSON.parse(text);
+  assert.equal(g.v, 1); assert.equal(g.from, '2026-11-07'); assert.equal(g.to, '2026-11-20'); assert.ok(g.at);
+  assert.deepEqual(Object.keys(g.checks).sort(), ['account_within_10', 'google_within_20', 'joined_90', 'no_zero_event_day', 'top_ads_within_15']);
+  assert.equal(g.checks.top_ads_within_15.ads, 1);
+  assert.equal(g.pass, true); assert.equal(gatePasses(text), true, 'profit attrsource.js reads this as a pass');
+  /* the same run a day later with Locus now far under Triple Whale: the pass turns false */
+  s.shared.prepare(`UPDATE tw_ad_attr SET orders = 1 WHERE model = 'lc:lastPlatformClick'`).run();
+  await compareTick(s.env, { now });
+  assert.equal(gatePasses(s.shared.prepare(`SELECT value FROM settings WHERE key = ?`).get(gateKey(ACT)).value), false);
+  /* a brand with no web orders left keeps getting rewritten */
+  s.shared.prepare(`INSERT INTO settings VALUES (?, '{"pass":true}')`).run(gateKey('brand_gone'));
+  await compareTick(s.env, { now });
+  assert.equal(gatePasses(s.shared.prepare(`SELECT value FROM settings WHERE key = ?`).get(gateKey('brand_gone')).value), false);
+});
+
+await check('gateSummary reads the brand\'s own rows only', async () => {
+  const s = setup();
+  s.shared.prepare(`INSERT INTO tw_ad_attr VALUES (?, 'a1', '2026-11-15', 'lastPlatformClick', 'meta', 100, 9)`).run(OTHER);
+  const g = await gateSummary(s.env, ACT, '2026-11-20');
+  assert.equal(g.checks.account_within_10.orders, null);
+  assert.equal(g.lc_from, null);
+});
+
+await check('the daily cron runs the side by side after the join and the models', async () => {
+  const s = setup();
+  s.order(ACT, '2026-11-20', 'pixel');
+  const out = await runCron(s.env, DAILY_CRON, Date.parse('2026-11-21T11:15:00Z'));
+  assert.ok(Array.isArray(out.compare));
+  assert.ok(s.shared.prepare(`SELECT value FROM settings WHERE key = ?`).get(gateKey(ACT)));
+});
+
+console.log(`\n${n} of ${total} passed`);

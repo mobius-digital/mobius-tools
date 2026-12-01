@@ -49,6 +49,9 @@ export function brandOf(b) {
     /* ad accounts per platform, { meta: [{ id, name }] }, when the record carries them (the Ads account picker) */
     accounts: b.accounts && typeof b.accounts === 'object' ? b.accounts : null,
     target_roas: b.target_roas ?? null, target_cpa: b.target_cpa ?? null, client_channel: b.client_channel ?? null,
+    /* the first day of a joined web order in our own tracking (/api/brands lc_from, own tracking PR 5): the model picker
+       offers our own model rows only when it is set */
+    lc_from: b.lc_from || null,
   };
 }
 

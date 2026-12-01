@@ -62,6 +62,55 @@ export function sampleCoverage(act = 'all') {
   return { act, from, to, days, total };
 }
 
+/* Tracking > Side by side: shaped like profit attrcompare.js compare and compareAll. Summit Sticks has no lc: rows:
+   every lc_* is null and every gate is not yet. */
+const chk = (state, extra = {}) => ({ state, ok: state === 'na' ? null : state === 'pass', ...extra });
+const GATES_NL = { v: 1, pass: false, at: AT, from: '2026-11-17', to: '2026-11-30', days_run: 31, lc_from: '2026-10-31', checks: {
+  joined_90: chk('pass', { value: 0.97, need: 0.9, orders: 412 }),
+  account_within_10: chk('fail', { value: 0.82, need: 0.1, orders: 288, lc_orders: 236, life_ratio: 0.91 }),
+  top_ads_within_15: chk('fail', { value: 0.85, need: 1, ads: 20, within: 17, orders: 201, misses: ['9100003', '9100006', '9100007'] }),
+  no_zero_event_day: chk('pass', { value: 0, need: 0, days: [], orders: 412 }),
+  google_within_20: chk('na', { value: null, need: 0.2, orders: 41 }),
+} };
+const GATES_CK = { ...GATES_NL, days_run: 12, lc_from: '2026-11-19', checks: {
+  joined_90: chk('fail', { value: 0.82, need: 0.9, orders: 96 }), account_within_10: chk('not_yet', { value: 0.94, need: 0.1, orders: 51, lc_orders: 48, life_ratio: 0.94 }),
+  top_ads_within_15: chk('not_yet', { value: 1, need: 1, ads: 9, within: 9, orders: 40, misses: [] }), no_zero_event_day: chk('na', { value: null, days: [], orders: 96 }),
+  google_within_20: chk('na', { value: null, orders: 4 }) } };
+const NOT_YET = { days_run: 0, pass: false, at: null, lc_from: null, checks: {} };
+export function sampleCompareAll() {
+  return { act: 'all', from: '2026-11-17', to: '2026-11-30', model: 'lastPlatformClick', lc_model: 'lc:lastPlatformClick', tw_window: 'lifetime', brands: [
+    { act_id: 'brand_northlake_golf', name: 'Northlake Golf', tw_orders: 288, lc_orders: 236, ratio_orders: 236 / 288, web_orders: 412, joined: 399, coverage_pct: 399 / 412, zero_event_days: 0, lc_from: '2026-10-31', gates: GATES_NL },
+    { act_id: 'brand_copper_kettle_pets', name: 'Copper Kettle Pets', tw_orders: 51, lc_orders: 48, ratio_orders: 48 / 51, web_orders: 96, joined: 79, coverage_pct: 79 / 96, zero_event_days: 0, lc_from: '2026-11-19', gates: GATES_CK },
+    { act_id: 'brand_summit_sticks', name: 'Summit Sticks', tw_orders: 22, lc_orders: null, ratio_orders: null, web_orders: null, joined: null, coverage_pct: null, zero_event_days: 0, lc_from: null, gates: NOT_YET },
+  ] };
+}
+const SAMPLE_ADS = ADS.map(([id, name], i) => [id, name, 900 - i * 90, 30 - i * 3]);
+export function sampleCompare(act, { win = '30', model = 'lastPlatformClick' } = {}) {
+  const from = '2026-11-17', to = '2026-11-30';
+  const none = act === 'brand_summit_sticks';
+  const k = win === 'life' ? 0.91 : win === '7' ? 0.7 : 0.82;
+  const lc = v => (none ? null : Math.round(v * k));
+  const plat = (platform, tw, rev) => ({ platform, tw_orders: tw, tw_revenue: rev, lc_orders: lc(tw), lc_revenue: none ? null : Math.round(rev * k),
+    ratio_orders: none ? null : lc(tw) / tw, ratio_revenue: none ? null : k });
+  const ads = SAMPLE_ADS.map(([ad_id, name, spend, tw], i) => {
+    const l = none ? null : tw - (i % 3 === 2 ? 6 : 1);
+    return { ad_id, name, platform: 'meta', spend, tw_orders: tw, lc_orders: l, diff: l == null ? null : l - tw, within: l == null ? null : Math.abs(l - tw) <= Math.max(2, 0.15 * tw) };
+  });
+  const days = [];
+  for (let i = 0; i < 14; i++) {
+    const day = new Date(Date.parse(from + 'T12:00:00Z') + i * 864e5).toISOString().slice(0, 10);
+    days.push({ day, tw_orders: 18 + (i % 5), lc_orders: none ? null : 15 + (i % 4) });
+  }
+  const platforms = [plat('meta', 247, 31120), plat('google', 41, 4980)];
+  return { act, from, to, model, win, tw_model: model, lc_model: `lc:${model}${win === '7' ? '@7' : win === 'life' ? '@life' : ''}`,
+    lc_from: none ? null : '2026-10-31', pixel_from: none ? null : '2026-11-01', tw_window: 'lifetime',
+    totals: { tw_orders: 288, lc_orders: none ? null : lc(288), tw_revenue: 36100, lc_revenue: none ? null : Math.round(36100 * k), ratio_orders: none ? null : lc(288) / 288 },
+    platforms, ads, days,
+    coverage: none ? { web_orders: null, joined: null, pct: null, by_via: null, cross_device: null, zero_event_days: [], days: 0 }
+      : { web_orders: 412, joined: 399, pct: 399 / 412, by_via: via(301, 22, 9, 14, 41, 12, 13), cross_device: 31, zero_event_days: [], days: 14 },
+    gates: none ? NOT_YET : act === 'brand_copper_kettle_pets' ? GATES_CK : GATES_NL };
+}
+
 /** The answer a sample write stands for. */
 export function sampleAnswer(name, body = {}) {
   if (name === 'pixel.set') {

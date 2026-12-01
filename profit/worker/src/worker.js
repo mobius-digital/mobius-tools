@@ -34,6 +34,7 @@ import { journeyBackfill } from './shopjourney.js';
 import { attrOrder, attrCoverage, pixelList } from './attr.js';
 import { storeSwitch, markSource, sourceOf, storeTag, storeDaily, storeMode, storeSettingKey, STORE_MODES } from './storesource.js';
 import { attrSourceRead, attrSourceWrite } from './attrsource.js';
+import { compare, compareAll } from './attrcompare.js';
 import { handleScenario } from './scenario.js';
 import { handleDashboard, liveLayout } from './dashboard.js';
 import { clientLayout } from '../../v6/kit/blocks-catalog.js';
@@ -2945,6 +2946,31 @@ export default {
         if (from > to) return json({ error: 'from is after to' }, 400);
         if (from < addDays(to, -365)) return json({ error: 'at most a year at a time' }, 400);
         return json(await attrCoverage(env, act, from, to));
+      }
+
+      /* Locus against Triple Whale (attrcompare.js, own tracking PR 5). Team only, read only.
+         GET /api/attr/compare?act=<brand>&from=&to=&win=30|7|life&model=lastPlatformClick (default the 14 days ending
+         yesterday): per platform, the top 20 Meta ads by spend, coverage, per day and the gates.
+         GET /api/attr/compare-all?from=&to=: one line per brand (each carries act_id for the brand guard). */
+      if ((path === '/api/attr/compare' || path === '/api/attr/compare-all') && request.method === 'GET') {
+        if ((await authKind(request, env)) !== 'admin') return json({ error: 'team only' }, 403);
+        const accts = await accountsFor(false);
+        let acct = null;
+        if (path === '/api/attr/compare') {
+          const raw = String(url.searchParams.get('act') || '');
+          if (!raw || raw === 'all') return json({ error: 'one brand at a time: ?act=<brand id>' }, 400);
+          const act = (await resolveBrandId(env, raw).catch(() => '')) || raw;
+          acct = accts.find(a => a.act_id === act);
+          if (!acct) return json({ error: 'unknown account' }, 404);
+        }
+        const DAY = /^\d{4}-\d{2}-\d{2}$/;
+        const to = DAY.test(url.searchParams.get('to') || '') ? url.searchParams.get('to') : addDays(localDate(acct?.tz || 'America/Chicago'), -1);
+        const from = DAY.test(url.searchParams.get('from') || '') ? url.searchParams.get('from') : addDays(to, -13);
+        if (from > to) return json({ error: 'from is after to' }, 400);
+        if (from < addDays(to, -91)) return json({ error: 'at most 92 days at a time' }, 400);
+        if (!acct) return json(await compareAll(env, accts, { from, to }));
+        const [status, out] = await compare(env, acct, { from, to, win: url.searchParams.get('win') || '30', model: url.searchParams.get('model') || 'lastPlatformClick' });
+        return json(out, status);
       }
 
       /* The Shopify journey backfill (shopjourney.js journeyBackfill) for ONE brand's store: web orders of a window of at

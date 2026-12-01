@@ -9,6 +9,8 @@ export const queries = {
   /* GET /ah/api/brands */
   brandRows: { scope: 'brands',
     sql: `SELECT * FROM brands WHERE {{brands:id}} ORDER BY status = 'active' DESC, name` },
+  lcFrom: { scope: 'brands',
+    sql: `SELECT act_id, MIN(day) AS d FROM lc_order WHERE {{brands:act_id}} GROUP BY act_id` },
   connectionRows: { scope: 'brands',
     sql: `SELECT id, brand_id, kind, external_id, label, is_primary, status, config_json, last_sync, last_error, source
           FROM connections WHERE {{brands:brand_id}} ORDER BY kind, is_primary DESC` },

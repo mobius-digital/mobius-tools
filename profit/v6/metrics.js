@@ -581,7 +581,7 @@ export async function creditedSales(brand, platform, win, opts = {}) {
   const f = { value, source, asOf: paid.asOf, attribution: m.id };
   if (opts.series !== false) f.series = seriesOf(row.series, r => num(r[m.revenue]));
   if (opts.breakdown !== false) f.breakdown = sumBreakdown(campaignRows(row, m.revenue, source), value, 'money', { other: 'Ads now off or not matched', otherSource: source });
-  if (m.tw) f.ordersRoute = { brandId: b.id, from: win.from, to: win.to, model: m.send, by: 'platform', id: platform };
+  if (m.tw || m.lc) f.ordersRoute = { brandId: b.id, from: win.from, to: win.to, model: m.send, by: 'platform', id: platform };
   const kind = compareKind(opts), cw = kind && win.preset !== 'today' ? compareWindow(win, kind) : null;
   if (cw) {
     if (row.prev && paidPrevOk(paid.data, cw)) f.compare = compareOf(key, value, num(row.prev[m.revenue]), kind, cw);
@@ -637,7 +637,7 @@ async function platformRatio(kind, brand, platform, win, opts = {}) {
       if (spS && crS) f.parts = kind === 'roas' ? { num: crS, den: spS } : { num: spS, den: crS };
     }
   }
-  if (m.tw) f.ordersRoute = { brandId: b.id, from: win.from, to: win.to, model: m.send, by: 'platform', id: platform };
+  if (m.tw || m.lc) f.ordersRoute = { brandId: b.id, from: win.from, to: win.to, model: m.send, by: 'platform', id: platform };
   const ck = compareKind(opts), cw = ck && win.preset !== 'today' ? compareWindow(win, ck) : null;
   if (cw) {
     if (row.prev && paidPrevOk(paid.data, cw)) f.compare = compareOf(key, value, pick(row.prev), ck, cw);
@@ -720,7 +720,7 @@ export async function adsTable(brand, platform, win, opts = {}) {
       spend, impressions: num(x.impressions), clicks: num(x.clicks), ctr: num(x.ctr), cpm: num(x.cpm), cpc: num(x.cpc), frequency: num(x.frequency),
       hook: num(x.hook), hold: num(x.hold), atc: num(x.atc), checkouts: num(x.checkouts), leads: num(x.leads),
       purchases, revenue, roas: div(revenue, spend), cpa: div(spend, purchases), platformPurchases: num(x.platform_purchases), platformRevenue: num(x.platform_revenue),
-      compare: null, ordersRoute: m.tw ? { brandId: b.id, from: win.from, to: win.to, model: m.send, by: level, id: String(x.id) } : null, children: null,
+      compare: null, ordersRoute: m.tw || m.lc ? { brandId: b.id, from: win.from, to: win.to, model: m.send, by: level, id: String(x.id) } : null, children: null,
     };
     const pv = on ? prevOf(x) : null;
     if (pv) {
@@ -822,7 +822,7 @@ export async function ordersBehind(q) {
     total: num(d.total), newCustomers: num(d.new_customers), modelUsed: d.model_used || null, note: d.note || null,
     /* The server lists the newest 300 TOUCH rows, then groups them by order, so a capped list can hold fewer than
        300 orders. Capped is read from the touch count; the page says "the newest 300 touches". */
-    asOf: r.asOf ? new Date(r.asOf).toISOString() : null, source: src('triple_whale', d.note || null),
+    asOf: r.asOf ? new Date(r.asOf).toISOString() : null, source: src(/^lc:/.test(q.model || '') ? 'app' : 'triple_whale', d.note || null),
     capped: (d.orders || []).reduce((t, o) => t + Math.max(1, (o.ads || []).length), 0) >= 300,
   };
 }
