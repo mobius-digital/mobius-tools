@@ -1805,6 +1805,219 @@ export function runningEstimate(today, ref, through) {
   return out;
 }
 
+/* ======================= plan: pace, profit, calendar (v6 track P) =======================
+   The numbers behind Plan > Pace, Profit and Calendar. Pure shapers take the answers the page's reads.js read
+   (/api/forecast, /api/plan, /api/season, /api/customers and /api/calendar have no sample fixture) plus Metrics from
+   this file; one loader (eventResults) reads the store numbers over an event's dates. Every return carries source,
+   window, asOf and state; a number that cannot be read is null, never 0. Ratios are sum over sum. */
+const monthLen = ym => new Date(Date.UTC(+String(ym).slice(0, 4), +String(ym).slice(5, 7), 0)).getUTCDate();
+const isoOf = a => (a == null ? null : isFinite(Date.parse(a)) ? new Date(a).toISOString() : isFinite(+a) ? new Date(+a).toISOString() : null);
+const mval = m => (m && m.state !== 'error' && m.state !== 'not_connected' && okNum(m.value) ? +m.value : null);
+const near = (a, b, tol = 0.01) => okNum(a) && okNum(b) && Math.abs(+a - +b) <= tol;
+
+/** paceFrom({ sales, spend, mer, last7, plan, forecast, planned, day, month, current }, { brand, win, asOf })
+    sales, spend, mer: the month so far as Metrics (sales with its series by day); last7: Store sales for the last 7
+    closed days (a Metric, or null); plan: { sales, spend }, the month plan (kit/monthpace.js monthPlan, the number Home
+    prints); forecast: the /api/forecast answer (the current month only); planned: /api/plan's flag, false = nobody
+    typed a goal for this month, so there is no goal even when /api/client hands back an earlier month's (v5 rule);
+    day: the last day read (today on the month in progress); current: the month is in progress.
+    -> { state: 'ok' | 'no_goal', month, dim, dayN, tiles, running, planLine, projection, projectionLine, need,
+         needSpend, runRate, perDay, pace, source, window, asOf } */
+export function paceFrom(i = {}, ctx = {}) {
+  const day = i.day || (ctx.win && ctx.win.to) || null;
+  const ym = i.month || (day ? day.slice(0, 7) : null);
+  const dim = ym ? monthLen(ym) : null;
+  const noGoal = i.planned === false || !(i.plan && okNum(i.plan.sales) && +i.plan.sales > 0);
+  const plan = noGoal ? null : { sales: +i.plan.sales, spend: okNum(i.plan.spend) && +i.plan.spend > 0 ? +i.plan.spend : null };
+  const sales = mval(i.sales), spend = mval(i.spend), mer = mval(i.mer), last7 = mval(i.last7);
+  const dates = dim ? Array.from({ length: dim }, (_, k) => ym + '-' + String(k + 1).padStart(2, '0')) : [];
+  const by = new Map(((i.sales && i.sales.series) || []).filter(p => p && p.date).map(p => [p.date, p.value]));
+  /* the running total: each day read added to the one before; a day not read yet keeps the line where it was */
+  let run = 0, started = false;
+  const running = dates.map(d => {
+    if (!day || d > day) return { date: d, value: null };
+    const v = by.get(d);
+    if (okNum(v)) { run += +v; started = true; }
+    return { date: d, value: started ? r2(run) : null };
+  });
+  const lastRun = lastPoint(running.map(p => p.value));
+  const mp = day ? monthPace({ mtd: sales, plan: plan && plan.sales, day, last7: i.current ? last7 : null }) : null;
+  const planLine = plan ? dates.map((d, k) => ({ date: d, value: r2(plan.sales * (k + 1) / dim) })) : null;
+  /* where the month lands: the forecast (spending the rest of the budget) when the month has a goal, else the pace
+     so far carried to the month end. The current month only; both are estimates ("about"). */
+  let projection = null;
+  if (i.current && sales != null) {
+    const fc = i.forecast || null;
+    if (!noGoal && plan.spend != null && fc && okNum(fc.projected)) projection = { value: +fc.projected, basis: 'about', kind: 'forecast', label: 'If the rest of the budget is spent' };
+    else {
+      const atPace = fc && fc.at_current_pace && okNum(fc.at_current_pace.sales) ? +fc.at_current_pace.sales : mp && mp.projected != null ? mp.projected : null;
+      if (atPace != null) projection = { value: atPace, basis: 'about', kind: 'pace', label: 'At this pace' };
+    }
+  }
+  const at = dates.indexOf(day);
+  const projectionLine = projection && at >= 0 && at < dim - 1 && lastRun != null
+    ? dates.map((d, k) => ({ date: d, value: k < at ? null : r2(lastRun + (projection.value - lastRun) * (k - at) / (dim - 1 - at)) })) : null;
+  const left = mp ? mp.left : day && dim ? dim - +day.slice(8, 10) : null;
+  const needSpend = plan && plan.spend != null && spend != null && left > 0 ? r2(Math.max(0, plan.spend - spend) / left) : null;
+  const goalMer = i.mer && i.mer.goal && okNum(i.mer.goal.value) ? +i.mer.goal.value : null;
+  const tiles = [
+    { key: 'store_sales', label: 'Store sales', value: sales, format: 'money', plan: plan ? plan.sales : null, planToDate: mp ? mp.paceToDate : null, share: mp ? mp.share : null, state: i.sales ? i.sales.state : 'pending' },
+    { key: 'ad_spend', label: 'Ad spend', value: spend, format: 'money', plan: plan ? plan.spend : null, share: plan && plan.spend && spend != null ? spend / plan.spend : null, state: i.spend ? i.spend.state : 'pending' },
+    { key: 'store_mer', label: 'Store MER', value: mer, format: 'ratio', goal: goalMer, goalName: i.mer && i.mer.goal ? i.mer.goal.name : null, state: i.mer ? i.mer.state : 'pending' },
+    { key: 'projected', label: i.current ? 'Projected month end' : 'Month end', value: i.current ? (projection ? projection.value : null) : sales, format: 'money', basis: i.current ? 'about' : 'final',
+      goal: plan ? plan.sales : null, gap: plan && (i.current ? projection : sales != null) ? r2((i.current ? projection.value : sales) - plan.sales) : null, state: i.current ? (projection ? 'ok' : 'pending') : (i.sales ? i.sales.state : 'pending') },
+  ];
+  return {
+    state: noGoal ? 'no_goal' : 'ok', month: ym, dim, dayN: day ? +day.slice(8, 10) : null, current: !!i.current, plan,
+    tiles, running, runningEnd: lastRun, runningMatches: lastRun == null || sales == null || near(lastRun, sales, 0.5),
+    planLine, projection, projectionLine,
+    need: mp ? mp.need : null, needSpend, runRate: mp ? mp.runRate : null, perDay: mp ? mp.perDay : null, left, pace: mp,
+    source: (i.sales && i.sales.source) || src('shopify'), window: (i.sales && i.sales.window) || ctx.win || null,
+    asOf: (i.sales && i.sales.asOf) || isoOf(ctx.asOf) || null,
+  };
+}
+
+/** dayFiguresFrom({ sales, spend, mer }, onScreen): one day's figures for the calendar day sheet (pure). When the day's
+    store sales are already on screen (the month read's cell), that figure wins and Store MER is worked from it and the
+    day's ad spend, so the sheet and the cell agree. -> { sales, spend, mer } (the metric objects, values replaced) */
+export function dayFiguresFrom(n, onScreen = null) {
+  if (!n || !okNum(onScreen)) return n;
+  const spend = n.spend && okNum(n.spend.value) ? +n.spend.value : null;
+  const mer = div(+onScreen, spend);
+  return { ...n, sales: { ...(n.sales || {}), value: +onScreen, state: 'ok' },
+    mer: mer != null ? { ...(n.mer || {}), value: r2(mer), state: 'ok' } : n.mer };
+}
+
+/** planHistoryFrom(planAnswer, ctx): the past months from /api/plan history, newest first, Store MER sum over sum.
+    ctx.month ('YYYY-MM', the month on screen): only months before it count. The live history is 8 months ENDING at the
+    current month and an empty month comes as { month, empty: true }: both are dropped. No profit column: the plan's
+    cm does not know the cost check, so profit lives on the Profit page only (held there when the check fails).
+    -> { rows: [{ month, sales, spend, mer, days, partial }], state, source, window, asOf } */
+export function planHistoryFrom(answer, ctx = {}) {
+  const before = ctx.month || null;
+  const list = (answer && Array.isArray(answer.history) ? answer.history : []).filter(r => r && r.month && !r.empty && (!before || r.month < before));
+  const rows = list.map(r => ({ month: r.month, sales: num(r.sales), spend: num(r.spend), mer: div(num(r.sales), num(r.spend)),
+    days: num(r.days), partial: !!r.partial })).sort((a, b) => (a.month < b.month ? 1 : a.month > b.month ? -1 : 0)).slice(0, 8);
+  return { rows, state: answer ? (rows.length ? 'ok' : 'pending') : 'error', stateNote: answer ? (rows.length ? null : 'No past months read yet') : 'The plan did not answer',
+    source: src('app', 'Month plan and past months'), window: ctx.win || null, asOf: isoOf(ctx.asOf) };
+}
+
+const COST_ROWS = [['cogs', 'Product cost'], ['ship_cost', 'Delivery'], ['handling', 'Handling'], ['fees', 'Payment fees']];
+const VERDICT = { good: 'Complete', noisy: 'Complete, some days flagged', broken: 'Held back', none: 'Held back: no cost data', override: 'Flat margin in use' };
+/** The cost check in words (/api/overview accounts[].cost_health). */
+export const costVerdict = health => {
+  const v = health && health.verdict;
+  return { id: v || 'unknown', word: VERDICT[v] || 'Not checked', held: v === 'broken' || v === 'none', reason: (health && health.reason) || null };
+};
+
+/** profitStatementFrom(clientAnswer, { health, spend }, { brand, win, asOf }): where each dollar of store sales went.
+    Rows Store sales, Product cost, Delivery, Handling, Payment fees, Gross profit, Ad spend, Profit after ads, Fixed
+    costs, Net profit; each with dollars, % of store sales and per order. Ad spend is the store read's own spend
+    (totals.spend), with spendGap's note when it differs from the Ad spend metric (`spend`). A failed cost check holds
+    every profit value (null, state 'held', the server's reason); Store sales and Ad spend still print.
+    -> { state: 'ok' | 'held' | 'no_costs' | 'error', stateNote, verdict, rows, totals, addsUp, flat, spendNote, source, costSource, window, asOf } */
+export function profitStatementFrom(answer, { health = null, spend = null } = {}, ctx = {}) {
+  const win = ctx.win || null;
+  const t = answer && answer.totals;
+  const base = { source: storeSourceOf(answer, win), costSource: src('triple_whale', 'Costs: Triple Whale cost settings and the brand cost rules'), window: win, asOf: isoOf((answer && answer.live_as_of) || ctx.asOf) };
+  if (!t) return { ...base, state: 'error', stateNote: 'The store read did not answer', verdict: costVerdict(health), rows: [], totals: null, addsUp: false, flat: null, spendNote: null };
+  const v = costVerdict(health);
+  const sales = num(t.sales), orders = num(t.orders), adSpend = num(t.spend);
+  const flat = okNum(answer.margin_pct) ? +answer.margin_pct : null;
+  let state = 'ok', stateNote = null;
+  if (v.held) { state = 'held'; stateNote = v.reason || (v.id === 'none' ? 'No cost data to read yet' : 'The cost numbers failed their check'); }
+  /* storeRead turned sales into the online store only, but the costs and gross profit still cover every channel:
+     held until the read splits its costs by channel (no worker sends web_sales yet) */
+  else if (answer.scope && answer.scope.webOnly) { state = 'held'; stateNote = 'Costs cover every sales channel and store sales here are the online store only'; }
+  else if (!okNum(t.gross_profit)) { state = 'no_costs'; stateNote = 'No product costs to read yet'; }
+  const held = state !== 'ok';
+  const gross = held ? null : num(t.gross_profit);
+  const cm = held ? null : okNum(t.cm) ? +t.cm : gross != null && adSpend != null ? r2(gross - adSpend) : null;
+  const fx = answer.fixed && typeof answer.fixed === 'object' ? answer.fixed : null;
+  const fixed = held || !fx || !okNum(fx.total) ? null : +fx.total;
+  const net = cm != null && fixed != null && fixed > 0 ? r2(cm - fixed) : null;
+  const costs = [];
+  if (!held) {
+    if (flat != null) costs.push({ id: 'flat', label: `Product, delivery and fees (flat ${Math.round(flat * 100)}%)`, value: sales != null && gross != null ? r2(sales - gross) : null, flat: true });
+    else {
+      for (const [k, label] of COST_ROWS) if (okNum(t[k]) && +t[k] !== 0) costs.push({ id: k, label, value: +t[k] });
+      const named = costs.reduce((a, c) => a + c.value, 0);
+      const rest = sales != null && gross != null ? r2(sales - gross - named) : null;
+      if (rest != null && Math.abs(rest) > 0.5) costs.push({ id: 'other', label: 'Other costs', value: rest });
+    }
+  } else for (const [k, label] of COST_ROWS) costs.push({ id: k, label, value: null });
+  const gap = spendGap({ store: adSpend, platforms: mval(spend) });
+  const row = (id, label, value, kind, extra = {}) => ({ id, label, value, kind, pct: div(value, sales), perOrder: div(value, orders), ...extra });
+  const rows = [
+    row('sales', 'Store sales', sales, 'total'),
+    ...costs.map(c => row(c.id, c.label, c.value, 'cost', c.flat ? { flat: true } : {})),
+    row('gross_profit', 'Gross profit', gross, 'sub'),
+    row('spend', 'Ad spend', adSpend, 'cost', gap && gap.show ? { note: gap.note } : {}),
+    row('cm', 'Profit after ads', cm, 'sub'),
+    row('fixed', 'Fixed costs', fixed, 'cost', fixed == null && !held ? { note: 'No fixed costs set' } : {}),
+    row('net', 'Net profit', net, 'sub', net == null && !held ? { note: 'Add fixed costs to see net profit' } : {}),
+  ];
+  const costSum = costs.reduce((a, c) => a + (c.value || 0), 0);
+  const addsUp = !held && sales != null && gross != null && near(sales - costSum, gross) && cm != null && adSpend != null && near(gross - adSpend, cm) && (net == null || near(cm - fixed, net));
+  return { ...base, state, stateNote, verdict: v, rows, flat,
+    totals: { sales, orders, gross, spend: adSpend, cm, fixed, net, fixedItems: fx && Array.isArray(fx.items) ? fx.items : [], adItems: fx && Array.isArray(fx.ad_items) ? fx.ad_items : [] },
+    addsUp, spendNote: gap && gap.show ? gap.note : null };
+}
+
+/** profitByDayFrom(rows, { held, win, asOf }): Profit after ads by day (gross profit minus ad spend); the days sum to
+    Profit after ads. -> { state, series: [{ date, value }], total, lossDays, source, window, asOf } */
+export function profitByDayFrom(rows, ctx = {}) {
+  const base = { source: src('triple_whale', 'Gross profit minus ad spend, by day'), window: ctx.win || null, asOf: isoOf(ctx.asOf) };
+  if (ctx.held) return { ...base, state: 'held', stateNote: ctx.stateNote || 'Held back until the costs pass their check', series: null, total: null, lossDays: null };
+  const series = (Array.isArray(rows) ? rows : []).filter(r => r && r.date).map(r => ({ date: r.date, value: okNum(r.gross_profit) && okNum(r.spend) ? r2(+r.gross_profit - +r.spend) : null }));
+  const vals = series.map(p => p.value).filter(v => v != null);
+  return { ...base, state: vals.length ? 'ok' : 'pending', stateNote: vals.length ? null : 'No costs by day yet', series,
+    total: vals.length ? r2(vals.reduce((a, b) => a + b, 0)) : null, lossDays: vals.filter(v => v < 0).length, days: vals.length };
+}
+
+/** breakEvenMerFrom(totals, ctx): the Store MER where ad spend eats all of gross profit, from this range's costs:
+    store sales over gross profit. null on no gross profit. */
+export function breakEvenMerFrom(totals, ctx = {}) {
+  const sales = totals ? num(totals.sales) : null, gross = totals ? num(totals.gross != null ? totals.gross : totals.gross_profit) : null;
+  const value = gross != null && gross > 0 ? div(sales, gross) : null;
+  return { key: 'break_even_mer', label: 'Break-even MER', value: value == null ? null : r2(value), format: 'ratio', note: "From this range's costs",
+    definition: { text: 'The Store MER where ad spend takes all of the gross profit.', formula: 'Store sales / Gross profit' },
+    state: value == null ? 'pending' : 'ok', stateNote: value == null ? 'No gross profit in this range' : null, source: src('app', "Store sales over gross profit, this range's costs"), window: ctx.win || null, asOf: isoOf(ctx.asOf) };
+}
+
+/** firstOrderProfitFrom(customersAnswer, ctx): one first order, dollar by dollar, from /api/customers headline:
+    new customer AOV, minus product, delivery and fees (AOV x (1 - margin)), minus cost per new customer.
+    -> { state, rows: [{ label, value, kind }], left, aov, cac, margin, thin, source, window, asOf } */
+export function firstOrderProfitFrom(answer, ctx = {}) {
+  const hd = answer && answer.headline;
+  const w = answer && answer.window ? { from: answer.window.from, to: answer.window.to, days: answer.window.days } : ctx.win || null;
+  const base = { source: src('triple_whale', 'New and returning split, store costs'), window: w, asOf: isoOf(ctx.asOf) };
+  const aov = hd ? num(hd.new_aov) : null, margin = hd ? num(hd.margin) : null, cac = hd ? num(hd.cac) : null;
+  if (ctx.held) return { ...base, state: 'held', stateNote: ctx.stateNote || 'Held back until the costs pass their check', rows: null, left: null, aov, cac, margin: null, thin: null };
+  if (aov == null || !(aov > 0) || margin == null || cac == null) {
+    return { ...base, state: answer ? 'pending' : 'error', stateNote: !answer ? 'The customer read did not answer' : aov == null || !(aov > 0) ? 'No new customer orders in the window' : margin == null ? 'No margin to read yet' : 'No cost per new customer yet', rows: null, left: null, aov, cac, margin, thin: hd ? !!hd.thin : null };
+  }
+  const costs = r2(aov * (1 - margin)), left = r2(aov * margin - cac);
+  return { ...base, state: 'ok', stateNote: null, aov: r2(aov), cac: r2(cac), margin, left, thin: !!hd.thin,
+    rows: [{ label: 'First order', value: r2(aov), kind: 'total' }, { label: 'Product, delivery and fees', value: -costs }, { label: 'Cost per new customer', value: -r2(cac) }, { label: 'Left on the first order', value: left, kind: 'total' }] };
+}
+
+/** eventResults(brand, event, { now }): the store over an event's dates, clipped to yesterday (today is not over).
+    -> { state: 'ok' | 'not_started' | 'error', window, clipped, sales, spend, mer, source, asOf } (Metrics) */
+export async function eventResults(brand, event, { now = Date.now() } = {}) {
+  const b = full(brand);
+  const tz = (b && b !== 'all' && b.tz) || DEFAULT_TZ;
+  const yest = addDays(localDate(tz, now), -1);
+  const from = event && event.start, end = event && (event.end || event.start);
+  if (!from || from > yest) return { state: 'not_started', window: null, clipped: false, sales: null, spend: null, mer: null, source: src('shopify'), asOf: null };
+  const to = end > yest ? yest : end;
+  const win = windowFor(b, { preset: 'custom', from, to }, now);
+  const O = { compare: 'none', series: false, breakdown: false, goal: false };
+  const [sales, spend, mer] = await Promise.all([storeSales(b, win, O), adSpend(b, win, O), storeMer(b, win, O)]);
+  const bad = [sales, spend].find(m => m.state === 'error');
+  return { state: bad ? 'error' : 'ok', stateNote: bad ? bad.stateNote : null, window: win, clipped: to !== end, sales, spend, mer, source: sales.source, asOf: [sales.asOf, spend.asOf].filter(Boolean).sort()[0] || null };
+}
+
 /* ---------- grain, break-even, all brands MER (batch 1b foundation) ---------- */
 export { grainFor, compareRange, stepUnit, stepPoint, bucketStart, bucketize, bucketRatio, bucketLabel, bucketTick, grainLabel, rangeDays, GRAINS } from './kit/grain.js';
 /** breakEven(brand, measure): the break-even mark for a chart or bullet. store_mer = the sale plan ladder's be

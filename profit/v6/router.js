@@ -99,6 +99,9 @@ export const BUILT = new Set([
   'meetings/team',
   'meetings/client',
   'notes/index',
+  'plan/pace',
+  'plan/profit',
+  'plan/calendar',
 ]);
 
 function importPage(line, tab) {

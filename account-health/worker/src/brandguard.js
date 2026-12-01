@@ -238,6 +238,15 @@ const noOurs = b => { if (!b || typeof b !== 'object') return b; const fix = d =
 const verdictForClient = b => { if (b && typeof b === 'object' && 'headline' in b) { b.headline = b.client_line || ''; b.why = ''; delete b.todo; delete b.scope; } return b; };
 const noDiscover = b => { if (b && typeof b === 'object') delete b.lastDiscover; return b; };
 
+/* The calendar for a client (2026-12-01, v6 Plan review): its own dates without the team's workings: the getting-ready
+   steps (team names, Klaviyo and Asana notes) become [], who last edited, the Asana task ids and the ticks go; a
+   planned send loses the team board link and the push time. offer, notes and assets stay (the client edit sheet). */
+export const calendarForClient = b => {
+  if (!b || typeof b !== 'object') return b;
+  for (const e of Array.isArray(b.items) ? b.items : []) { if (e && typeof e === 'object') { e.steps = []; delete e.updated_by; delete e.asana; delete e.ticks; } }
+  for (const p of Array.isArray(b.planned) ? b.planned : []) { if (p && typeof p === 'object') { delete p.source; delete p.pushed; } }
+  return b;
+};
 const R = (m, p, act = 'need', more = {}) => ({ m, p, act, ...more });
 const RX = (m, re, act, more = {}) => ({ m, re, act, ...more });
 const S_ = (p, more = {}) => R('POST', '/api/studio/' + p, 'opt', { own: [{ in: 'body', key: 'id', ...AD }, { in: 'body', key: 'parent_id', ...AD }, { in: 'body', key: 'base_id', ...AD }, { in: 'body', key: 'batch_id', ...BATCH }], ...(studioCost[p] ? { cap: ['clientStudio', studioCost[p]] } : {}), ...more });
@@ -550,7 +559,7 @@ export const CLIENT_RULES = [
 
   /* ---- CALENDAR: read, add, edit, move, set the end, note, remove and put back. Never tick the team's work steps
      or make Asana tasks (Mobius's Asana). The handler checks each date's own brand. ---- */
-  R('GET', '/api/calendar'),
+  R('GET', '/api/calendar', 'need', { post: calendarForClient }),
   R('GET', '/api/calendar/history', 'none', { cal: true }),
   R('POST', '/api/calendar/event', 'need', { cal: true }),
   R('DELETE', '/api/calendar/event', 'none', { cal: true }),

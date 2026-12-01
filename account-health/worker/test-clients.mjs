@@ -468,6 +468,27 @@ await check('calendar: add, note, remove and put back its own brand\'s dates; ne
   assert.equal(cal.db.prepare(`SELECT status FROM events WHERE id = 'ev_b'`).get().status, 'tentative');
 });
 
+await check('calendar read: a client gets its own dates without the team workings (steps, who edited, Asana, ticks, send board links)', async () => {
+  const soon = new Date(Date.now() + 30 * 864e5).toISOString().slice(0, 10);
+  cal.db.prepare(`INSERT INTO events (id, brand_id, name, type, status, launch_date, channels, locus_brand, updated_by, asana, ticks, notes) VALUES ('ev_c', 'alpha', 'Alpha winter sale', 'promo', 'tentative', ?, '{}', 'brand_alpha', 'Ahsan', '{"briefs":"1200000000000001"}', '{"photos":{"by":"Ahsan"}}', 'Client note')`).run(soon);
+  const team = await ah(OWNER, 'GET', '/api/calendar?act=brand_alpha');
+  assert.equal(team.status, 200);
+  const tc = team.j.items.find(e => e.id === 'ev_c');
+  assert.ok(tc && tc.updated_by === 'Ahsan' && tc.steps.length > 0, 'the team still sees the workings');
+  const r = await ah(CLIENT, 'GET', '/api/calendar?act=brand_alpha');
+  assert.equal(r.status, 200);
+  const c = r.j.items.find(e => e.id === 'ev_c');
+  assert.ok(c, 'its own date is there'); assert.equal(c.name, 'Alpha winter sale'); assert.equal(c.notes, 'Client note', 'notes stay (the client edit sheet)');
+  for (const e of r.j.items) { assert.deepEqual(e.steps || [], []); for (const k of ['updated_by', 'asana', 'ticks']) assert.ok(!(k in e), `${e.id} keeps ${k}`); }
+  const s = JSON.stringify(r.j); for (const bad of ['Ahsan', '1200000000000001', 'Ticked by']) assert.ok(!s.includes(bad), `client calendar leaks ${bad}`);
+  /* Planned sends: the board link and the push time go (no Klaviyo board in the test world, so the guard's post directly). */
+  const { calendarForClient } = await import('./src/brandguard.js');
+  const out = calendarForClient({ items: [{ id: 'x', steps: [{ who: 'Ahsan' }], updated_by: 'Ahsan', asana: {}, ticks: {} }], planned: [{ name: 'BF email', date: '2026-11-27', channel: 'email', planned: true, source: 'https://board', pushed: '2026-11-20' }] });
+  assert.deepEqual(out.items[0], { id: 'x', steps: [] });
+  assert.deepEqual(out.planned[0], { name: 'BF email', date: '2026-11-27', channel: 'email', planned: true });
+  cal.db.exec(`DELETE FROM events WHERE id = 'ev_c'`);
+});
+
 await check('a removed or brand-less client gets nothing; a team guest is never treated as a client', async () => {
   assert.equal((await ah(EMPTY, 'GET', '/api/reports?act=brand_alpha')).status, 401);
   assert.equal((await pf(EMPTY, 'GET', '/api/overview?days=30')).status, 401);
