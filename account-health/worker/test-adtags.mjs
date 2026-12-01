@@ -41,10 +41,11 @@ const OLD_TW = 'utm_source=facebook&utm_medium=paid&utm_campaign={{campaign.name
 const objs = {}, creatives = {};
 const sets = { 5001: 'ACTIVE', 5002: 'ACTIVE', 5003: 'LEARNING', 5004: 'ACTIVE', 5005: 'ACTIVE' };
 let n = 0;
-function ad(id, set, { tags = '', link = 'https://example.com/kite', status = 'ACTIVE', story = true, refuse = false } = {}) {
+function ad(id, set, { tags = '', link = 'https://example.com/kite', status = 'ACTIVE', story = true, refuse = false, swapFail = false, afsTags = '' } = {}) {
   const cid = 'CR' + id;
-  creatives[cid] = { id: cid, name: 'cr ' + id, url_tags: tags || undefined, effective_object_story_id: story ? 'PAGE1_' + id : undefined, object_story_spec: { page_id: 'PAGE1', link_data: { link } }, _refuse: refuse };
-  objs[id] = { id: String(id), name: 'Ad ' + id, status, effective_status: status, adset_id: String(set), campaign_id: '4001', account_id: '111', creative: cid };
+  creatives[cid] = { id: cid, name: 'cr ' + id, url_tags: tags || undefined, effective_object_story_id: story ? 'PAGE1_' + id : undefined, object_story_spec: { page_id: 'PAGE1', link_data: { link } },
+    ...(afsTags ? { asset_feed_spec: { link_urls: [{ website_url: link, url_tags: afsTags }] } } : {}), _refuse: refuse };
+  objs[id] = { id: String(id), name: 'Ad ' + id, status, effective_status: status, adset_id: String(set), campaign_id: '4001', account_id: '111', creative: cid, _swapFail: swapFail };
 }
 ad(9997001, 5001);                                            // untagged
 ad(9997002, 5001, { tags: 'utm_source=fb&trybe_adid=ab12cd34' });   // partial, keeps trybe_adid
@@ -57,6 +58,14 @@ for (const id of [9997011, 9997012, 9997013, 9997014]) ad(id, 5004);   // 4 unta
 for (const id of [9997021, 9997022, 9997023, 9997024, 9997025, 9997026, 9997027, 9997028]) ad(id, 5000 + (id % 3) + 6);  // more sets: the per call cap
 for (const id of [9997021, 9997022, 9997023, 9997024, 9997025, 9997026, 9997027, 9997028]) sets[objs[id].adset_id] = 'ACTIVE';
 ad(9997030, 5001, { status: 'PAUSED' });                      // not live: never listed
+ad(9997031, 5009);                                            // its ad set's Learning state cannot be read
+ad(9997032, 5010, { swapFail: true });                        // the creative swap itself throws
+ad(9997033, 5011);
+ad(9997034, 5012);                                            // undone writes still count toward its ad set
+ad(9997035, 5013, { afsTags: at.metaTags() });                // standard tags only in asset_feed_spec
+ad(9997036, 5014, { refuse: 'rate' });                        // Meta refuses for a rate limit: an error, not a lock
+for (const s of [5010, 5011, 5012, 5013, 5014]) sets[s] = 'ACTIVE';
+let lastAdsQuery = null;
 
 const posts = [];
 const J = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { 'Content-Type': 'application/json' } });
@@ -75,6 +84,7 @@ async function graph(url, init = {}) {
     posts.push({ path: p, body: b });
     if (p === `${ACT}/adcreatives`) {
       const src = Object.values(creatives).find(c => c.effective_object_story_id === b.object_story_id);
+      if (src && src._refuse === 'rate') return J({ error: { message: 'User request limit reached' } }, 400);
       if (src && src._refuse) return J({ error: { message: 'Invalid parameter', error_user_msg: 'This ad is a creator partnership ad and cannot be edited.' } }, 400);
       if (b.execution_options) return J({ success: true });
       const id = 'CRN' + (++n);
@@ -83,13 +93,16 @@ async function graph(url, init = {}) {
     }
     const o = objs[p];
     if (!o) return J({ error: { message: 'Unsupported post request' } }, 400);
-    if (b.creative) o.creative = JSON.parse(b.creative).creative_id;
+    if (b.creative && o._swapFail) return J({ error: { message: 'An unknown error occurred' } }, 500);
+    /* a creative swap sends the ad back through review, like Meta does */
+    if (b.creative) { o.creative = JSON.parse(b.creative).creative_id; o.effective_status = 'PENDING_REVIEW'; }
     return J({ success: true });
   }
   const q = Object.fromEntries(u.searchParams);
   if (p === 'me/permissions') return J({ data: [{ permission: 'ads_management', status: 'granted' }] });
   if (p === ACT) return J({ id: ACT, name: 'North Kites', user_tasks: ['MANAGE', 'ADVERTISE'] });
   if (p === `${ACT}/ads`) {
+    lastAdsQuery = q;
     const flt = q.filtering ? JSON.parse(q.filtering) : [];
     let rows = Object.values(objs);
     for (const f of flt) if (f.field === 'effective_status') rows = rows.filter(o => f.value.includes(o.effective_status));
@@ -164,6 +177,8 @@ await check('metaTagState: standard, legacy, partial, untagged, and a hard-coded
   assert.equal(at.metaTagState('utm_source=fb', 'https://x.com'), 'partial');
   assert.equal(at.metaTagState('', 'https://x.com/p?utm_source=ig&utm_medium=paid'), 'partial');
   assert.equal(at.metaTagState('', 'https://x.com/p?ref=1'), 'untagged');
+  assert.equal(at.metaTagState(at.META_TAGS, 'https://x.com/p?utm_source=ig'), 'partial', 'a link with our keys is never standard');
+  assert.equal(at.metaTagState(at.META_TAGS, 'https://x.com/p?ref=1'), 'standard', 'other link keys are fine');
   assert.equal(at.metaTagState('', ''), 'untagged');
 });
 
@@ -173,8 +188,12 @@ await check('metaTagCheck lists live ads only, with state, ad set and counts', a
   assert.ok(!r.rows.some(x => x.id === '9997030'), 'a paused ad is not listed');
   const st = Object.fromEntries(r.rows.map(x => [x.id, x.state]));
   assert.equal(st['9997001'], 'untagged'); assert.equal(st['9997002'], 'partial'); assert.equal(st['9997003'], 'legacy'); assert.equal(st['9997004'], 'standard'); assert.equal(st['9997005'], 'partial');
-  assert.equal(r.counts.live, r.rows.length); assert.equal(r.counts.standard, 1); assert.equal(r.counts.legacy, 1);
+  assert.equal(r.counts.live, r.rows.length); assert.equal(r.counts.standard, 2); assert.equal(r.counts.legacy, 1);
   assert.equal(r.rows.find(x => x.id === '9997001').adset, 'Set 5001');
+  assert.equal(lastAdsQuery.limit, '100', 'pages of 100');
+  assert.ok(JSON.parse(lastAdsQuery.filtering)[0].value.includes('PENDING_REVIEW'), 'ads in review are read too');
+  assert.equal(r.rows.find(x => x.id === '9997005').link_utms, true);
+  assert.equal(st['9997035'], 'standard', 'asset_feed_spec tags are read');
 });
 
 await check('meta_url_tags propose: before and after creative, the Learning warning, nothing written', async () => {
@@ -205,6 +224,8 @@ await check('meta_url_tags apply refuses when the creative changed since the car
   const u = await mw.locusUndo(env, d, { act: BRAND, write: r.write }, OWNER);
   assert.ok(u.ok, u.error);
   assert.equal(objs[9997001].creative, 'CR9997001');
+  assert.equal(objs[9997001].effective_status, 'PENDING_REVIEW', 'the swap sent it back through review');
+  objs[9997001].effective_status = 'ACTIVE';
   db.exec(`DELETE FROM p_meta_write`);
 });
 
@@ -238,9 +259,13 @@ await check('applyBatch caps: 10 per call, 3 per ad set per day, Learning skippe
   assert.ok(r.rows.some(x => x.result === 'later'));
   assert.equal(writes().length, 10);
   assert.ok(!r.rows.some(x => x.id === '9997003'), 'legacy untouched');
-  /* the same day again: the per ad set count carries over */
-  const again = await at.applyBatch(env, d, { act: BRAND, ids: ['9997014'] }, OWNER);
-  assert.equal(again.rows[0].result, 'skipped');
+  assert.equal(by['9997005'].result, 'locked'); assert.match(by['9997005'].why, /Take the UTMs out of the link/);
+  /* the tagged ads are in review now (not ACTIVE): their writes still count, so a second real run adds nothing to set 5004 */
+  assert.equal(objs[9997011].effective_status, 'PENDING_REVIEW');
+  const again = await at.applyBatch(env, d, { act: BRAND, dry: false, ids: ['9997014', '9997011'] }, OWNER);
+  assert.equal(again.rows.length, 1, 'an ad in review is not picked');
+  assert.equal(again.rows[0].id, '9997014'); assert.equal(again.rows[0].result, 'skipped');
+  assert.equal(writes().length, 10);
 });
 
 await check('applyBatch: legacy only when asked; a real run needs a name', async () => {
@@ -260,19 +285,31 @@ await check('Google: suffix refused without adtagsGoogleOk; dry allowed; expect;
   const dry = await at.googleSuffixWrite(env, d, BRAND, { dry: true }, OWNER);
   assert.ok(dry.ok && dry.dry); assert.equal(dry.after.final_url_suffix, at.GOOGLE_SUFFIX);
   await d.putSetting(env, `adtagsGoogleOk:${BRAND}`, '1');
-  const stale = await at.googleSuffixWrite(env, d, BRAND, { expect: { final_url_suffix: 'x=1' } }, OWNER);
+  const stale = await at.googleSuffixWrite(env, d, BRAND, { dry: false, expect: { final_url_suffix: 'x=1' } }, OWNER);
   assert.ok(stale.stale);
+  const plain = await at.googleSuffixWrite(env, d, BRAND, {}, OWNER);
+  assert.ok(plain.dry, 'no dry key = a dry run');
+  const noExpect = await at.googleSuffixWrite(env, d, BRAND, { dry: false }, OWNER);
+  assert.match(noExpect.error, /Check the suffix first/);
   const v = await at.googleSuffixWrite(env, d, BRAND, { validate: true }, OWNER);
   assert.ok(v.validated);
   const m = gcalls.filter(c => /:mutate/.test(c.url));
   assert.equal(m.length, 1); assert.equal(m[0].body.validateOnly, true); assert.equal(m[0].body.operation.updateMask, 'final_url_suffix');
   assert.equal(gSuffix, '', 'validate changed nothing');
-  const w = await at.googleSuffixWrite(env, d, BRAND, {}, OWNER);
+  assert.equal(gcalls.filter(c => /:mutate/.test(c.url)).length, 1, 'dry, stale and no-expect never mutate');
+  await d.putSetting(env, `adtagc:${BRAND}:all`, '{"at":"x"}');
+  const w = await at.googleSuffixWrite(env, d, BRAND, { dry: false, expect: { final_url_suffix: '' } }, OWNER);
   assert.ok(w.ok && w.write, w.error); assert.equal(gSuffix, at.GOOGLE_SUFFIX);
+  assert.equal(await d.getSetting(env, `adtagc:${BRAND}:all`), null, 'the 15 minute check cache is dropped');
   const row = db.prepare(`SELECT * FROM p_ext_write WHERE id = ?`).get(w.write);
   assert.equal(JSON.parse(row.undo).suffix.value, '');
   const ext = await import('./src/extwrite.js');
   await import('./src/googlewrite.js');
+  gSuffix = 'someone=else';
+  const moved = await ext._test.UNDO.google(env, d, row, JSON.parse(row.undo), OWNER);
+  assert.match(moved.error || '', /changed since/, 'undo refuses when the account no longer holds what we wrote');
+  assert.equal(gSuffix, 'someone=else');
+  gSuffix = at.GOOGLE_SUFFIX;
   const r = await ext._test.UNDO.google(env, d, row, JSON.parse(row.undo), OWNER);
   assert.ok(r.ok, r.error); assert.equal(gSuffix, '');
 });
@@ -325,7 +362,11 @@ await check('routes: team reads, the owner applies, a client is refused, apply i
   const cl = await at.handleAdTags(req('GET'), env, U('/api/adtags/standard'), '/api/adtags/standard', json, h(false, true));
   assert.equal(cl.status, 403);
   const team = await at.handleAdTags(req('POST', { act: BRAND }), env, U('/api/adtags/apply'), '/api/adtags/apply', json, h(false));
-  assert.equal(team.status, 403);
+  assert.equal(team.status, 200); assert.equal(team.o.dry, true, 'the team may run a Check');
+  const teamReal = await at.handleAdTags(req('POST', { act: BRAND, dry: false, by: 'Team' }), env, U('/api/adtags/apply'), '/api/adtags/apply', json, h(false));
+  assert.equal(teamReal.status, 403, 'only the owner applies');
+  const teamOk = await at.handleAdTags(req('PUT', { act: BRAND, ok: true }), env, U('/api/adtags/google-ok'), '/api/adtags/google-ok', json, h(false));
+  assert.equal(teamOk.status, 403, 'only the owner turns Google on');
   const before = writes().length;
   const own = await at.handleAdTags(req('POST', { act: BRAND, by: 'Owner via test' }), env, U('/api/adtags/apply'), '/api/adtags/apply', json, h(true));
   assert.equal(own.o.dry, true, JSON.stringify(own.o).slice(0, 300)); assert.equal(writes().length, before);
@@ -338,6 +379,61 @@ await check('metawrite.js stays a small edit (protected file): the new kind and 
   const src = fs.readFileSync(path.join(here, 'src', 'metawrite.js'), 'utf8');
   assert.match(src, /url_tags: 'meta_url_tags'/); assert.match(src, /import \{ urlTagsAction, metaTags \} from '\.\/adtags\.js'/);
   assert.match(src, /if \(b\.kind === 'url_tags'\) return \{ \.\.\.base, level: 'ad' \}/);
+});
+
+await check('/api/meta/write only previews a tag write (metaWriteGate), and worker.js uses the gate', () => {
+  assert.match(at.metaWriteGate({ kind: 'url_tags', object: '9997001' }), /adtags\/apply/);
+  assert.match(at.metaWriteGate({ kind: 'url_tags', dry: false }), /adtags\/apply/);
+  assert.equal(at.metaWriteGate({ kind: 'url_tags', dry: true }), null);
+  assert.equal(at.metaWriteGate({ kind: 'budget' }), null);
+  const src = fs.readFileSync(path.join(here, 'src', 'worker.js'), 'utf8');
+  assert.match(src, /const gate = metaWriteGate\(body\); if \(gate\) return json\(\{ error: gate \}, 400\);\s*const r = await metaLocusWrite/);
+});
+
+await check('the card path shares the guard: Learning and the per ad set cap refuse; force passes Learning', async () => {
+  const act = mw.metaActions(d).find(a => a.name === 'meta_url_tags');
+  const l = await act.propose(env, { brand: BRAND, target: '9997006', reason: 't' }, null, OWNER);
+  assert.equal(l.need, 'wait'); assert.match(l.error, /Learning/);
+  const f = await act.propose(env, { brand: BRAND, target: '9997006', reason: 't', force: true }, null, OWNER);
+  assert.ok(!f.error, f.error);
+  const cap = await act.propose(env, { brand: BRAND, target: '9997014', reason: 't' }, null, OWNER);
+  assert.equal(cap.need, 'wait'); assert.match(cap.error, /3 ads in this ad set/);
+});
+
+await check('Learning state that cannot be read is a skip; a thrown write is an error and the batch goes on', async () => {
+  const u = await at.applyBatch(env, d, { act: BRAND, ids: ['9997031'] }, OWNER);
+  assert.equal(u.rows[0].result, 'skipped'); assert.match(u.rows[0].why, /Could not read the ad set's Learning state/);
+  const r = await at.applyBatch(env, d, { act: BRAND, dry: false, ids: ['9997032', '9997033'] }, OWNER);
+  const by = Object.fromEntries(r.rows.map(x => [x.id, x]));
+  assert.equal(by['9997032'].result, 'error'); assert.equal(by['9997033'].result, 'done');
+});
+
+await check('a rate limit at validate is an error, not a lock; undone writes still count toward the cap', async () => {
+  const r = await at.applyBatch(env, d, { act: BRAND, ids: ['9997036'] }, OWNER);
+  assert.equal(r.rows[0].result, 'error'); assert.match(r.rows[0].why, /limit/);
+  const ins = db.prepare(`INSERT INTO p_meta_write (id, act, brand, level, object, name, action, at, undone) VALUES (?, ?, ?, 'ad', '9997034', 'x', 'meta_url_tags', ?, 'undone')`);
+  for (const i of [1, 2, 3]) ins.run('mw_u' + i, ACT, BRAND, new Date().toISOString());
+  const c = await at.applyBatch(env, d, { act: BRAND, ids: ['9997034'] }, OWNER);
+  assert.equal(c.rows[0].result, 'skipped');
+  db.exec(`DELETE FROM p_meta_write WHERE id LIKE 'mw_u%'`);
+});
+
+await check('fails closed: a failed count or an unknown ad set of a past write writes nothing', async () => {
+  const bad = { ...env, DB: { prepare(sql) { if (/FROM p_meta_write/.test(sql)) return { bind() { return this; }, async all() { throw new Error('D1 overloaded'); } }; return DB.prepare(sql); } } };
+  const a = await at.applyBatch(bad, d, { act: BRAND, dry: false }, OWNER);
+  assert.match(a.error, /Could not count/);
+  db.prepare(`INSERT INTO p_meta_write (id, act, brand, level, object, name, action, at) VALUES ('mw_ghost', ?, ?, 'ad', '8888888', 'x', 'meta_url_tags', ?)`).run(ACT, BRAND, new Date().toISOString());
+  const before = writes().length;
+  const b = await at.applyBatch(env, d, { act: BRAND, dry: false }, OWNER);
+  assert.match(b.error, /Could not read the ad set of ad 8888888/);
+  assert.equal(writes().length, before);
+  db.exec(`DELETE FROM p_meta_write WHERE id = 'mw_ghost'`);
+});
+
+await check('tags in asset_feed_spec are read by the write like the check: already standard', async () => {
+  const act = mw.metaActions(d).find(a => a.name === 'meta_url_tags');
+  const p = await act.propose(env, { brand: BRAND, target: '9997035', reason: 't' }, null, OWNER);
+  assert.match(p.error, /already has the standard tags/);
 });
 
 const failed = checks.filter(c => !c.pass);

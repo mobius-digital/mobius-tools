@@ -55,7 +55,7 @@ function brandBody(r, d, { owner, reload }) {
       if (S.step(ids) === 'apply') {
         const n = S.readyIds().length;
         if (!(await confirm({ title: `Tag ${n} live ad${n === 1 ? '' : 's'}?`, text: WARNING, yes: 'Apply tags' }))) return;
-        showResult(await S.apply(ids)); toast('Tags applied. Undo is in Changes for 24 hours.', { tone: 'good' }); reload();
+        showResult(await S.apply(ids)); toast('Tags applied. Undo is in Changes for 24 hours; an undo swaps the creative back and Meta reviews the ad again.', { tone: 'good' }); reload();
       } else { showResult(await S.check(ids)); }
     } catch (e) { say(e); }
     drawList(); swap(next, nextBtn());
@@ -73,7 +73,10 @@ function brandBody(r, d, { owner, reload }) {
   const gOut = h('p', { class: 'ap-where' });
   const gBtn = h('span');
   const drawG = () => swap(gBtn, button(G.step() === 'apply' ? 'Apply the suffix' : 'Check the suffix', { size: 'sm', kind: G.step() === 'apply' ? 'primary' : 'secondary', onClick: async () => {
-    try { const res = G.step() === 'apply' ? await G.apply() : await G.check(); swap(gOut, res.summary || (res.dry ? 'Checked.' : 'Done.')); } catch (e) { say(e); }
+    try {
+      if (G.step() === 'apply' && !(await confirm({ title: 'Set the Google Ads account URL suffix?', text: 'Every click on every campaign carries our tracking tags from now on. A campaign with its own suffix keeps its own.', yes: 'Apply the suffix' }))) return;
+      const res = G.step() === 'apply' ? await G.apply() : await G.check(); swap(gOut, res.summary || (res.dry ? 'Checked.' : 'Done.'));
+    } catch (e) { say(e); }
     drawG();
   } }));
   if (g.connected) drawG();
@@ -83,6 +86,7 @@ function brandBody(r, d, { owner, reload }) {
     h('p', { class: 'ap-lab' }, 'Meta'),
     h('div', { class: 'ap-acts', style: { justifyContent: 'flex-start', flexWrap: 'wrap' } }, ['standard', 'legacy', 'partial', 'untagged'].map(k => pill(STATE_TONE[k], `${num(c[k] || 0)} ${STATE_WORD[k]}`))),
     h('div', { class: 'ap-btns' }, next, button('Read again', { kind: 'ghost', onClick: reload })),
+    meta.truncated ? h('p', { class: 'ap-note' }, 'This brand has more live ads than one read covers. The list shows the first ones.') : null,
     out, list,
     h('p', { class: 'ap-lab' }, 'Google'),
     h('p', { class: 'ap-where' }, g.connected === false ? 'No Google Ads account connected.' : g.error ? g.error : `${GOOGLE_WORD[g.state] || g.state}.${g.state === 'ok' ? '' : ' One account setting tags every click.'}${d.google_ok ? '' : ' Off until the owner turns it on after Radhesh confirms.'}`),

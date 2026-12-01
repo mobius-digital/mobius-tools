@@ -1,16 +1,9 @@
-/**
- * AD TAGS (2026-12-01, Locus own tracking 1/5). One tag standard for Meta, Google and TikTok, a check that lists every
- * live ad by tag state per brand, and a staged apply that is dry by default.
- *
- * Why so careful: the Oct 20 bulk url_tags pass put 62 live Lucky ads back into Learning and MER fell 2.09 -> 1.25.
- * So nothing here touches a live ad unless the owner sends dry: false, only untagged and partial ads are picked by
- * default, at most 10 ads per call and 3 per ad set per day, an ad set in Learning is skipped, and every write goes
- * through metawrite.js locusWrite (brand check, Manage check, p_meta_write, Change Log, undo). New ads get the tags at
- * launch: metawrite.js TW_URL_TAGS = metaTags().
- *
- * metawrite.js is imported only inside functions (await import), because metawrite.js imports this file and calls
- * metaTags() while it loads.
- */
+/* AD TAGS (2026-12-01, Locus own tracking 1/5): one tag standard for Meta, Google and TikTok, a check of every live ad
+   by tag state per brand, and a staged apply that is dry by default. Why so careful: the Oct 20 bulk url_tags pass put
+   62 live Lucky ads back into Learning and MER fell 2.09 -> 1.25. So a live ad is touched only on the owner's dry: false,
+   untagged and partial only by default, 10 ads per call, 3 per ad set a day, Learning sets skipped, every write through
+   metawrite.js locusWrite (brand and Manage checks, p_meta_write, Change Log, undo). New ads: TW_URL_TAGS = metaTags().
+   metawrite.js is imported only inside functions, because it imports this file and calls metaTags() while it loads. */
 import { adsCustomer, adsQuery, adsError, adsAccountSuffix } from './google.js';
 import { tiktokStatus, tiktokLink, tt } from './tiktok.js';
 
@@ -48,9 +41,7 @@ export const LEARNING_WARNING = 'Meta reviews the ad again and the ad set may re
 export function parseTags(str) {
   const m = new Map();
   for (const part of String(str || '').replace(/^[?&]+/, '').split('&')) {
-    if (!part) continue;
-    const i = part.indexOf('=');
-    const k = (i < 0 ? part : part.slice(0, i)).trim();
+    const i = part.indexOf('='), k = (i < 0 ? part : part.slice(0, i)).trim();
     if (k && !m.has(k)) m.set(k, i < 0 ? '' : part.slice(i + 1));
   }
   return m;
@@ -70,15 +61,22 @@ export function linkOf(c = {}) {
   return s.link_data?.link || s.video_data?.call_to_action?.value?.link || s.template_data?.link
     || c.asset_feed_spec?.link_urls?.[0]?.website_url || '';
 }
+const linkQuery = link => (String(link || '').includes('?') ? parseTags(String(link).split('?')[1].split('#')[0]) : new Map());
+/** Does the landing page link itself carry a key the standard owns (utm_*, lc_*, tw_*)? */
+export const linkHasOurTags = link => [...linkQuery(link).keys()].some(k => OURS.test(k));
+/** The url_tags of a creative, read the same way by the check and the write. */
+export const tagsOf = (c = {}) => c.url_tags || c.asset_feed_spec?.link_urls?.[0]?.url_tags || '';
 /** 'standard' | 'legacy' | 'partial' | 'untagged'.
  *  standard: lc_adid and utm_content are the ad id, plus source, medium and campaign.
  *  legacy:   an ad id tag is there (tw_adid or lc_adid) but not the standard: our pixel can credit it, the Shopify
  *            journey only by ad name.
- *  partial:  some UTMs, no ad id (a hard-coded ?utm_ in the link counts).
+ *  partial:  some UTMs, no ad id, or the link itself hard-codes tags we own (then it is never standard).
  *  untagged: nothing. */
 export function metaTagState(urlTags, link) {
   const t = parseTags(urlTags);
-  const q = String(link || '').includes('?') ? parseTags(String(link).split('?')[1].split('#')[0]) : new Map();
+  const q = linkQuery(link);
+  /* the link itself hard-codes tags we own: after tagging the landing URL would carry both sets, so it is never standard */
+  if ([...q.keys()].some(k => OURS.test(k))) return 'partial';
   const get = k => (t.has(k) ? t.get(k) : q.get(k));
   const has = k => t.has(k) || q.has(k);
   if (get('lc_adid') === ID && get('utm_content') === CONTENT() && has('utm_source') && has('utm_medium') && has('utm_campaign')) return 'standard';
@@ -91,27 +89,34 @@ const countOf = rows => Object.fromEntries([['live', rows.length], ...STATES.map
 
 /* ---------------- the checks (reads only) ---------------- */
 const AD_FIELDS = 'id,name,effective_status,adset_id,campaign_id,adset{name},creative{id,url_tags,effective_object_story_id,object_story_spec,asset_feed_spec}';
-/** Every ACTIVE ad of the brand's Meta accounts with its tag state. -> { accounts, rows, counts } */
+/* Every status Meta still counts as live. A creative swap puts an ad back in review (PENDING_REVIEW / IN_PROCESS), so
+   the ad set cap must still see those ads; only ACTIVE ones are picked for tagging. */
+export const LIVE_STATUSES = ['ACTIVE', 'IN_PROCESS', 'WITH_ISSUES', 'PENDING_REVIEW', 'PREAPPROVED'];
+const PAGE = 100, PAGES = 15;
+/** Every live ad of the brand's Meta accounts with its tag state. -> { accounts, rows, counts, truncated } */
 export async function metaTagCheck(env, d, brandId) {
   const M = await mw();
   const metas = await M.metaActs(env, brandId);
   if (!metas.length) return { connected: false, rows: [], counts: countOf([]) };
   const rows = [], accounts = [];
+  let truncated = false;
   for (const m of metas) {
     let ads;
-    try {
-      ads = await M.gall(d, env, `${m.act}/ads`, { fields: AD_FIELDS, filtering: [{ field: 'effective_status', operator: 'IN', value: ['ACTIVE'] }], limit: '200' }, 5);
-    } catch (e) { accounts.push({ act: m.act, name: m.name, error: e.message }); continue; }
-    accounts.push({ act: m.act, name: m.name, ads: ads.length });
+    try { ads = await M.gall(d, env, `${m.act}/ads`, { fields: AD_FIELDS, filtering: [{ field: 'effective_status', operator: 'IN', value: LIVE_STATUSES }], limit: String(PAGE) }, PAGES); }
+    catch (e) { accounts.push({ act: m.act, name: m.name, error: e.message }); continue; }
+    /* gall stops at PAGES pages: a full last page means there may be more we did not read */
+    const cut = ads.length >= PAGE * PAGES;
+    truncated = truncated || cut;
+    accounts.push({ act: m.act, name: m.name, ads: ads.length, ...(cut ? { truncated: true } : {}) });
     for (const a of ads) {
       const c = a.creative || {};
-      const tags = c.url_tags || c.asset_feed_spec?.link_urls?.[0]?.url_tags || '';
+      const tags = tagsOf(c);
       const link = linkOf(c);
-      rows.push({ id: String(a.id), name: a.name, act: m.act, adset_id: String(a.adset_id || ''), adset: a.adset?.name || null, campaign_id: String(a.campaign_id || ''),
-        creative: c.id || null, post: c.effective_object_story_id || null, tags: clip(tags, 600), link: clip(link, 300), state: metaTagState(tags, link) });
+      rows.push({ id: String(a.id), name: a.name, act: m.act, effective_status: a.effective_status || null, adset_id: String(a.adset_id || ''), adset: a.adset?.name || null, campaign_id: String(a.campaign_id || ''),
+        creative: c.id || null, post: c.effective_object_story_id || null, tags: clip(tags, 600), link: clip(link, 300), state: metaTagState(tags, link), ...(linkHasOurTags(link) ? { link_utms: true } : {}) });
     }
   }
-  return { connected: true, accounts, rows, counts: countOf(rows) };
+  return { connected: true, accounts, rows, counts: countOf(rows), ...(truncated ? { truncated: true } : {}) };
 }
 
 const PMAX_SHOP = new Set(['SHOPPING', 'PERFORMANCE_MAX']);
@@ -151,6 +156,43 @@ export async function tiktokTagCheck(env, act, d) {
   } catch (e) { return { connected: true, linked: true, error: e.message, paste: TIKTOK_TAGS, unverified: TIKTOK_UNVERIFIED }; }
 }
 
+/* ---------------- the guard every tag write passes (the card path and the staged apply) ----------------
+   At most MAX_PER_SET_DAY tag writes per ad set in the last 24 hours (undone writes count: an undo is a second creative
+   swap on the same set), and no ad set in Learning (or whose Learning state cannot be read) unless forced. Fails closed:
+   a failed count is a refusal. ctx may carry memos from applyBatch: adtagsSets (ad id -> ad set id), adtagsExtra (dry
+   picks of this run per ad set), adtagsLearning (ad set id -> status), adtagsForce. */
+export const MAX_PER_CALL = 10, MAX_PER_SET_DAY = 3;
+const wait = (why, text) => ({ error: text, need: 'wait', held: { why } });
+async function tagWritesToday(env, brand) {
+  const since = new Date(Date.now() - 864e5).toISOString();
+  return (await env.DB.prepare(`SELECT object FROM p_meta_write WHERE brand = ?1 AND action = 'meta_url_tags' AND at >= ?2`).bind(brand, since).all()).results || [];
+}
+async function setGuard(env, d, M, brand, adsetId, ctx = {}) {
+  let rows;
+  try { rows = await tagWritesToday(env, brand); }
+  catch (e) { return wait('unknown', `Could not count today's tag writes (${e.message}). Nothing was written.`); }
+  const sets = ctx.adtagsSets || new Map();
+  let n = (ctx.adtagsExtra && ctx.adtagsExtra.get(adsetId)) || 0;
+  for (const w of rows) {
+    const id = String(w.object);
+    if (!sets.has(id)) {
+      try { sets.set(id, String((await M.gget(d, env, id, { fields: 'adset_id' })).adset_id || '')); }
+      catch (e) { return wait('unknown', `Could not read the ad set of ad ${id}, tagged in the last 24 hours (${e.message}). Nothing was written.`); }
+    }
+    if (sets.get(id) === adsetId) n++;
+  }
+  if (n >= MAX_PER_SET_DAY) return wait('cap', `${MAX_PER_SET_DAY} ads in this ad set were tagged in the last 24 hours.`);
+  if (ctx.adtagsForce) return null;
+  const memo = ctx.adtagsLearning || new Map();
+  if (!memo.has(adsetId)) memo.set(adsetId, await M.gget(d, env, adsetId, { fields: 'learning_stage_info' }).then(a => a.learning_stage_info?.status || null).catch(() => 'UNKNOWN'));
+  if (memo.get(adsetId) === 'LEARNING') return wait('learning', 'The ad set is in Learning. Wait until it leaves Learning.');
+  if (memo.get(adsetId) === 'UNKNOWN') return wait('learning', 'Could not read the ad set\'s Learning state.');
+  return null;
+}
+/* Meta refusals that mean "we may not edit this ad" (a creator partnership, no Page permission, a Shop ad). Anything
+   else (a rate limit, a token error) is an error, not a lock. */
+const LOCK_RE = /permission|partner|branded content|shop|not authori[sz]ed|cannot be edited|can't be edited|not allowed to edit/i;
+
 /* ---------------- the write: one ad's url_tags (an action like metawrite's) ---------------- */
 /* The method of the Oct 20 pass: Meta cannot edit a creative, so a new creative is made on the SAME post
    (object_story_id = the ad's effective_object_story_id, so likes and comments stay; asset_feed_spec kept when real)
@@ -159,26 +201,30 @@ export async function tiktokTagCheck(env, act, d) {
 export function urlTagsAction(d) {
   return {
     name: 'meta_url_tags',
-    description: `Put the Locus tag standard on one live Meta ad (a copy of its creative on the same post, so likes and comments stay; tags we do not own, like trybe_adid, are kept). ${LEARNING_WARNING} Use the staged apply (/api/adtags/apply) for more than one ad.`,
-    input_schema: { type: 'object', properties: { brand: { type: 'string' }, target: { type: 'string', description: 'The ad id.' }, reason: { type: 'string' } }, required: ['brand', 'target', 'reason'] },
+    description: `Put the Locus tag standard on one live Meta ad (a copy of its creative on the same post, so likes and comments stay; tags we do not own, like trybe_adid, are kept). ${LEARNING_WARNING} At most 3 per ad set a day; ad sets in Learning are refused. Use the staged apply (/api/adtags/apply) for more than one ad.`,
+    input_schema: { type: 'object', properties: { brand: { type: 'string' }, target: { type: 'string', description: 'The ad id.' }, reason: { type: 'string' }, force: { type: 'boolean', description: 'Only when Cole said to tag an ad set that is in Learning.' } }, required: ['brand', 'target', 'reason'] },
     propose: async (env, input, h, ctx) => {
       const M = await mw();
       const r = await M.prep(env, d, { ...input, level: 'ad' }, ctx, 'ad'); if (r.error) return r;
       const ad = await M.gget(d, env, r.obj.id, { fields: 'name,adset_id,creative{id,name,url_tags,effective_object_story_id,object_story_id,object_story_spec,asset_feed_spec}' });
       const c = ad.creative || {};
+      const adset = String(ad.adset_id || r.obj.adset_id || '');
+      const held = await setGuard(env, d, M, r.brand.act_id, adset, { ...ctx, adtagsForce: !!(input.force || ctx?.adtagsForce) });
+      if (held) return held;
       const story = c.effective_object_story_id || c.object_story_id;
       if (!story) return { error: `"${ad.name}" has no post behind its creative, so a tagged copy cannot keep its likes and comments. Tag it in Ads Manager.`, locked: true };
-      const was = c.url_tags || '';
+      if (linkHasOurTags(linkOf(c))) return { error: `"${ad.name}" has UTM tags written into its link. Take the UTMs out of the link in Ads Manager first.`, locked: true };
+      const was = tagsOf(c);
       const next = mergeTags(was, metaTags());
       if (metaTagState(was, linkOf(c)) === 'standard' || next === was) return { error: `"${ad.name}" already has the standard tags.` };
       const afsReal = c.asset_feed_spec && ['images', 'videos', 'bodies', 'titles', 'link_urls'].some(k => Array.isArray(c.asset_feed_spec[k]) && c.asset_feed_spec[k].length);
       const params = { name: clip(`${c.name || ad.name} (tags ${new Date().toISOString().slice(0, 10)})`, 300), object_story_id: story, url_tags: next, ...(afsReal ? { asset_feed_spec: c.asset_feed_spec } : {}) };
       const bad = await M.validate(d, env, `${r.act}/adcreatives`, params);
-      if (bad) return { error: bad, locked: true };
+      if (bad) return { error: bad, locked: LOCK_RE.test(bad) };
       const line = `Tag ad "${ad.name}" with the Locus standard`;
       return { summary: `${r.brand.name}: ${line}`,
         detail: `Tags before: ${was || '(none)'}\nTags after: ${next}\nCreative ${c.id} -> a copy on the same post (likes and comments stay).\n${LEARNING_WARNING}\nWhy: ${clip(input.reason, 300)}`,
-        patch: { action: 'meta_url_tags', act: r.act, brand: r.brand.act_id, level: 'ad', id: r.obj.id, name: r.obj.name, adset: String(ad.adset_id || r.obj.adset_id || ''),
+        patch: { action: 'meta_url_tags', act: r.act, brand: r.brand.act_id, level: 'ad', id: r.obj.id, name: r.obj.name, adset,
           reason: clip(input.reason, 300), client_why: input.client_why ? clip(input.client_why, 600) : null, proposer: ctx?.who || null,
           old: c.id, params, before: { url_tags: was, creative: c.id }, after: { url_tags: next }, logLine: `${line}: creative ${c.id} -> tagged copy` } };
     },
@@ -189,15 +235,15 @@ export function urlTagsAction(d) {
       const cr = await M.gpost(d, env, `${p.act}/adcreatives`, p.params);
       await M.gpost(d, env, p.id, { creative: { creative_id: cr.id } });
       const wid = await M.record(env, p, ctx, { before: { creative: { creative_id: p.old } }, after: { creative: { creative_id: cr.id } }, summary: p.logLine, category: 'creative' });
-      return { ok: true, write: wid, note: `Ad "${p.name}" now carries the standard tags (creative ${cr.id}). ${LEARNING_WARNING} Logged (undo: ${wid}).` };
+      return { ok: true, write: wid, note: `Ad "${p.name}" now carries the standard tags (creative ${cr.id}). ${LEARNING_WARNING} Logged (undo: ${wid}; an undo swaps the creative back and Meta reviews the ad again).` };
     },
   };
 }
 
 /* ---------------- the staged apply ---------------- */
-export const MAX_PER_CALL = 10, MAX_PER_SET_DAY = 3;
 /** body { act, platform: 'meta', ids?, states?, include_legacy?, limit?, dry?, force?, reason?, client_why? }, ctx { who }.
- *  dry defaults to true: every ad is proposed (Meta checks it with validate_only) and nothing is written. */
+ *  dry defaults to true: every ad is proposed (Meta checks it with validate_only) and nothing is written. The ad set cap
+ *  and the Learning skip live in the write's own guard (setGuard), shared with the card path. */
 export async function applyBatch(env, d, body = {}, ctx = {}) {
   const M = await mw();
   if ((body.platform || 'meta') !== 'meta') return { error: 'Only Meta tags can be applied here. Google is one account setting (Brand settings); TikTok is pasted by hand.' };
@@ -210,31 +256,43 @@ export async function applyBatch(env, d, body = {}, ctx = {}) {
   const limit = Math.min(MAX_PER_CALL, Math.max(1, Math.floor(+body.limit || MAX_PER_CALL)));
   const check = await metaTagCheck(env, d, act);
   if (!check.connected) return { error: 'This brand has no Meta ad account connected.' };
+  const bad = (check.accounts || []).find(a => a.error);
+  if (bad) return { error: `Could not read every ad of this brand (${bad.error}). Nothing was written.` };
   const ids = Array.isArray(body.ids) && body.ids.length ? new Set(body.ids.map(String)) : null;
-  const pool = check.rows.filter(r => (!ids || ids.has(r.id)) && states.includes(r.state));
-  const setOf = new Map(check.rows.map(r => [r.id, r.adset_id]));
-  /* today = the last 24 hours of tag writes on this brand, counted per ad set */
-  const since = new Date(Date.now() - 864e5).toISOString();
-  const done = (await env.DB.prepare(`SELECT object FROM p_meta_write WHERE brand = ?1 AND action = 'meta_url_tags' AND undone IS NULL AND at >= ?2`).bind(act, since).all().catch(() => ({ results: [] }))).results || [];
-  const perSet = new Map();
-  for (const w of done) { const s = setOf.get(String(w.object)); if (s) perSet.set(s, (perSet.get(s) || 0) + 1); }
-  const learning = new Map();
+  /* only ACTIVE ads are tagged; every live ad (in review too) maps a past write to its ad set */
+  const pool = check.rows.filter(r => r.effective_status === 'ACTIVE' && (!ids || ids.has(r.id)) && states.includes(r.state));
+  const sets = new Map(check.rows.map(r => [r.id, r.adset_id]));
+  /* fail closed before anything: the day's writes must be countable and each one's ad set known */
+  let done;
+  try { done = await tagWritesToday(env, act); } catch (e) { return { error: `Could not count today's tag writes (${e.message}). Nothing was written.` }; }
+  for (const w of done) {
+    const id = String(w.object);
+    if (sets.has(id)) continue;
+    try { sets.set(id, String((await M.gget(d, env, id, { fields: 'adset_id' })).adset_id || '')); }
+    catch (e) { return { error: `Could not read the ad set of ad ${id}, tagged in the last 24 hours (${e.message}). Nothing was written.` }; }
+  }
+  const extra = new Map();
+  const c = { ...ctx, adtagsSets: sets, adtagsExtra: dry ? extra : null, adtagsLearning: new Map(), adtagsForce: !!body.force };
   const out = [];
-  let picked = 0;
+  let picked = 0, tries = 0;
   for (const row of pool) {
     const base = { id: row.id, name: row.name, adset_id: row.adset_id, adset: row.adset, state: row.state };
-    if (picked >= limit) { out.push({ ...base, result: 'later', why: `Over ${limit} ads in one call. Run again for the rest.` }); continue; }
-    if ((perSet.get(row.adset_id) || 0) >= MAX_PER_SET_DAY) { out.push({ ...base, result: 'skipped', why: `${MAX_PER_SET_DAY} ads in this ad set were tagged in the last 24 hours.` }); continue; }
-    if (!learning.has(row.adset_id)) learning.set(row.adset_id, await M.gget(d, env, row.adset_id, { fields: 'learning_stage_info' }).then(a => a.learning_stage_info?.status || null).catch(() => null));
-    if (learning.get(row.adset_id) === 'LEARNING' && !body.force) { out.push({ ...base, result: 'skipped', why: 'The ad set is in Learning. Wait until it leaves Learning.' }); continue; }
-    const r = await M.locusWrite(env, d, { act, kind: 'url_tags', level: 'ad', object: row.id, dry,
-      reason: clip(body.reason || 'Locus tag standard (staged apply)', 300), ...(body.client_why ? { client_why: body.client_why } : {}) }, ctx);
-    if (r.error) { out.push({ ...base, result: r.locked ? 'locked' : 'error', why: r.error }); continue; }
+    if (picked >= limit || tries >= limit * 3) { out.push({ ...base, result: 'later', why: picked >= limit ? `Over ${limit} ads in one call. Run again for the rest.` : 'Too many ads could not be tagged in this run. Run again for the rest.' }); continue; }
+    tries++;
+    let r;
+    try { r = await M.locusWrite(env, d, { act, kind: 'url_tags', level: 'ad', object: row.id, dry, reason: clip(body.reason || 'Locus tag standard (staged apply)', 300), ...(body.client_why ? { client_why: body.client_why } : {}) }, c); }
+    catch (e) { r = { error: e.message }; }
+    if (r.error) { out.push({ ...base, result: r.need === 'wait' ? 'skipped' : r.locked ? 'locked' : 'error', why: r.error }); continue; }
     picked++;
-    perSet.set(row.adset_id, (perSet.get(row.adset_id) || 0) + 1);
+    if (dry) extra.set(row.adset_id, (extra.get(row.adset_id) || 0) + 1);
     out.push({ ...base, result: dry ? 'ready' : 'done', ...(dry ? { detail: r.detail } : { write: r.write || null }) });
   }
-  return { ok: true, dry, act, states, limit, picked, warning: LEARNING_WARNING, rows: out, counts: check.counts };
+  return { ok: true, dry, act, states, limit, picked, warning: LEARNING_WARNING, rows: out, counts: check.counts, ...(check.truncated ? { truncated: true } : {}) };
+}
+
+/** /api/meta/write may only preview a tag write (the real one: POST /api/adtags/apply). -> null, or the refusal. */
+export function metaWriteGate(body = {}) {
+  return body.kind === 'url_tags' && body.dry !== true ? 'Tags on live ads go through POST /api/adtags/apply (owner, dry first).' : null;
 }
 
 /* ---------------- the nightly snapshot and the route reads ---------------- */
@@ -276,12 +334,16 @@ export async function tagCheck(env, d, act, platform = 'all', fresh = false) {
   return { ...res, cached: false, snapshot };
 }
 /** Google: the account suffix write is refused unless the owner turned it on for the brand (D4: Radhesh's OK first).
- *  A dry run is allowed (it only reads). The suffix is always the standard. */
-export async function googleSuffixWrite(env, d, act, b, ctx) {
+ *  Dry unless the body says dry: false (or validate: true); a dry run is allowed (it only reads). A real write must carry
+ *  expect.final_url_suffix (what the check showed). The suffix is always the standard. */
+export async function googleSuffixWrite(env, d, act, b = {}, ctx) {
+  const validate = !!b.validate;
+  const dry = b.dry !== false && !validate;
   const on = String(await d.getSetting(env, `adtagsGoogleOk:${act}`).catch(() => null) || '') === '1';
-  if (!b.dry && !String(ctx?.who || '').trim()) return { error: 'Say who is making this change: add "by" to the body.' };
-  if (!b.dry && !on) return { error: 'Google tags are off for this brand. The owner turns them on after Radhesh confirms no review or learning reset.', need: 'adtagsGoogleOk' };
-  return adsAccountSuffix(env, act, { dry: !!b.dry, validate: !!b.validate, expect: b.expect, reason: b.reason, suffix: GOOGLE_SUFFIX }, ctx);
+  if (!dry && !String(ctx?.who || '').trim()) return { error: 'Say who is making this change: add "by" to the body.' };
+  if (!dry && !on) return { error: 'Google tags are off for this brand. The owner turns them on after Radhesh confirms no review or learning reset.', need: 'adtagsGoogleOk' };
+  if (!dry && !validate && !(b.expect && 'final_url_suffix' in b.expect)) return { error: 'Check the suffix first: a real write must carry expect.final_url_suffix from the check.' };
+  return adsAccountSuffix(env, act, { dry, validate, expect: b.expect, reason: b.reason, suffix: GOOGLE_SUFFIX }, ctx);
 }
 
 /* ---------------- routes (worker.js mounts this) ----------------
@@ -312,7 +374,9 @@ export async function handleAdTags(request, env, url, path, json, h) {
       return json({ ...r, google_ok: String(await h.md.getSetting(env, `adtagsGoogleOk:${act}`).catch(() => null) || '') === '1' });
     }
     if (!act) return json({ error: 'Pick a brand first.' }, 400);
-    if (!(await h.isOwner(request, env))) return json({ error: 'Only the owner can do this.' }, 403);
+    /* the team may Check (a dry run); only a real apply (dry: false) and the Google switch are the owner's */
+    const real = (path === '/api/adtags/apply' && body.dry === false) || path === '/api/adtags/google-ok';
+    if (real && !(await h.isOwner(request, env))) return json({ error: 'Only the owner can do this.' }, 403);
     const who = email || clip(String(body.by || '').trim(), 80);
     if (path === '/api/adtags/apply' && request.method === 'POST') {
       if (body.dry === false && !who) return json({ error: 'Say who is making this change: add "by", e.g. "Cole via Claude chat".' }, 400);

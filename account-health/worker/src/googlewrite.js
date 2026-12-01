@@ -318,8 +318,8 @@ export function googleTools(d) {
 }
 
 registerUndo(P, async (env, d, row, u) => {
-  /* the account URL suffix (adtags.js): put the old value back, no new record */
-  if (u.suffix) { const w = await adsAccountSuffix(env, row.brand, { suffix: u.suffix.value, record: false }); return w.error ? { error: w.error } : { ok: true, note: `Undone: ${row.summary}.` }; }
+  /* the account URL suffix (adtags.js): put the old value back only if the account still holds what we wrote; no new record */
+  if (u.suffix) { let wrote = ''; try { wrote = JSON.parse(row.after || '{}').final_url_suffix ?? ''; } catch {} const w = await adsAccountSuffix(env, row.brand, { suffix: u.suffix.value, record: false, expect: { final_url_suffix: wrote } }); return w.error ? { error: w.error } : { ok: true, note: `Undone: ${row.summary}.` }; }
   if (u.budget) {
     const w = await adsCampaignWrite(env, row.brand, { kind: 'budget', object: u.budget.campaign, amount: u.budget.amount });
     return w.error ? { error: w.error } : { ok: true, note: `Undone: ${row.summary}.` };
