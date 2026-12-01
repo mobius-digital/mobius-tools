@@ -52,6 +52,8 @@ export const mayWrite = call => M.canWrite(session(), call ? brandOf(call) : nul
 const brandById = id => (session().brands || []).find(b => b.id === id) || null;
 const me = () => { const m = session().me || {}; return m.email || m.name || 'you'; };
 
+/* why a Yes or No that was open is refused at the click: the real reason */
+const whyNot = call => (!mayWrite(call) ? 'You can no longer make changes on this brand.' : M.expiredNow(call) ? 'This suggestion is past its window. Read the list again.' : 'This suggestion was already answered.');
 /* a plain button whose disabled state can change after it is drawn (the kit button fixes it at creation) */
 function btn(label, { primary = false, onclick, aria } = {}) {
   const b = h('button', { type: 'button', class: 'btn md ' + (primary ? 'primary' : 'secondary'), 'aria-label': aria || null }, label);
@@ -182,7 +184,7 @@ export async function sayYes(call, onDone) {
   /* a budget: the suggestion's own number, else the live budget plus 20%. The box stays editable. */
   if (c.do === 'budget') {
     let start = M.startAmount(c, null);
-    if (!start) {
+    if (!start && c.dir !== 'down') {
       if (sample) start = Math.round((c.budget || 20) * 1.2);
       else {
         try {
@@ -193,7 +195,7 @@ export async function sayYes(call, onDone) {
         } catch (e) { status.hidden = true; err.textContent = (e && e.message) || 'Meta did not answer.'; err.hidden = false; return sh; }
       }
     }
-    amountBox.value = String(start); amountWrap.hidden = false;
+    amountBox.value = start ? String(start) : ''; amountWrap.hidden = false;
     let t = null;
     amountBox.addEventListener('input', () => { clearTimeout(t); checking = true; plan = null; yes.disabled = true; t = setTimeout(dryRun, 500); });
   }
@@ -202,7 +204,7 @@ export async function sayYes(call, onDone) {
   yes.addEventListener('click', async () => {
     if (!plan || plan.error || checking || writing) return;
     /* the suggestion may have passed its window while the sheet was open */
-    if (!M.decidable(call) || !mayWrite(call)) { err.textContent = 'This suggestion is past its window. Read the list again.'; err.hidden = false; yes.disabled = true; return; }
+    if (!M.decidable(call) || !mayWrite(call)) { err.textContent = whyNot(call); err.hidden = false; yes.disabled = true; return; }
     const why = whyBox.value.trim();
     if (!why) { err.textContent = 'Write the line the client will read.'; err.hidden = false; return; }
     writing = true; yes.disabled = true; const was = yes.textContent; yes.textContent = 'Writing to Meta...'; err.hidden = true;
@@ -250,7 +252,7 @@ export function sayNo(call, onDone) {
   go.addEventListener('click', async () => {
     const why = box.value.trim();
     if (why.length < 4) return;
-    if (!M.decidable(call) || !mayWrite(call)) { err.textContent = 'This suggestion is past its window. Read the list again.'; err.hidden = false; return; }
+    if (!M.decidable(call) || !mayWrite(call)) { err.textContent = whyNot(call); err.hidden = false; return; }
     go.disabled = true; go.textContent = 'Saving...'; err.hidden = true;
     const r = await M.sayNoWrites(send, c, why);
     if (r.error) { err.textContent = r.error; err.hidden = false; go.disabled = false; go.textContent = 'Say no'; return; }

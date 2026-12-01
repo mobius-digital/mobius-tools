@@ -18,7 +18,8 @@ import { relativeTime } from '../../fmt.js';
 import { setPage } from './shared.js';
 import { sections, withLocal, canUndo, UNDO_MS } from './act-model.js';
 import { yesNo, undoSheet, mayWrite } from './act.js';
-import { clearDecision, actRow, moveOf, blocked, moveText, decidable, canWrite } from './act-model.js';
+import { clearDecision, actRow, moveOf, blocked, moveText, decidable, canWrite, prospecting } from './act-model.js';
+import { APP_NAME } from '../../config.js';
 import { localDate } from '../../window.js';
 import { write } from '../../write.js';
 
@@ -150,10 +151,10 @@ export function openSuggest(ctx, { row = null } = {}) {
     const facts = (c.facts || []).filter(f => f && f.label !== 'Goal used').slice(0, 4);
     const used = (c.facts || []).find(f => f && f.label === 'Goal used');
     const why = c.handsOff ? 'Hands off: read only' : c.expired ? 'Old read: past its window'
-      : blocked(c) ? 'Make this one in Ads Manager: Yes here would not make exactly the change this row shows.' : null;
+      : blocked(c) ? (prospecting(c) ? APP_NAME + ' will not turn off or cut a New people set. It needs new ads.' : 'No Yes here: it would not make exactly the change this row shows.') : null;
     const act = compact ? null : yesNo(c, done(call));
     /* what Yes does, printed from the body the write sends (shown = sent) */
-    const does = !compact && act && moveOf(c) ? h('p', { class: 'sg-does' }, moveText(actRow(c), (c.raw || {}).suggested_budget || undefined, (c.raw || {}).currency || 'USD')) : null;
+    const does = !compact && act ? h('p', { class: 'sg-does' }, moveText(actRow(c), (c.raw || {}).suggested_budget || undefined, (c.raw || {}).currency || 'USD')) : null;
     return h('div', { class: 'sg-r' + (c.level === 'adset' ? ' set' : ''), id: rowId(c.id), dataset: { key: c.id } },
       h('div', { class: 'sg-top' }, suggestChip(call), h('span', { class: 'sg-lv' }, LEVEL[c.level] || 'Ad set'), h('span', { class: 'sg-nm' }, c.objectName || raw.name || '')),
       c.reason ? h('p', { class: 'sg-why' }, c.reason) : null,

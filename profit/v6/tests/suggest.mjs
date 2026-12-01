@@ -9,7 +9,7 @@ import { setMode } from '../modes.js';
 import { callsFor, toDecide } from '../calls.js';
 import { sampleWrite, resetSample, sampleDecided } from '../pages/ads/write-sample.js';
 import { canWrite, bodyOf, expectOf, decisionBody, clientLine, isBig, BIG, actRow, moveOf, decidable, sections, groupBySet,
-  checkMove, makeMove, sayNoWrites, undoMoves, clearDecision, recordYes, disagreeBody, hasMove, blocked, moveText, prospecting } from '../pages/ads/act-model.js';
+  checkMove, makeMove, sayNoWrites, undoMoves, clearDecision, recordYes, disagreeBody, hasMove, blocked, moveText, prospecting, startAmount } from '../pages/ads/act-model.js';
 
 await useFixtures();
 setMode('rules');
@@ -294,7 +294,10 @@ for (const mode of ['rules', 'ai']) {
       if (c.kind === 'raise' || c.kind === 'scale') assert.ok(['budget', 'resume'].includes(w.kind), c.id);
       if (c.kind === 'cut') assert.ok(['pause', 'budget'].includes(w.kind), c.id);
       if (w.kind === 'budget') { const d = dollarsIn(c.action && c.action.summary); if (d != null) assert.equal(w.amount, d, c.id + ': the amount the row names'); }
-      assert.ok(moveText(row, amount).includes(c.objectName), c.id + ': the move line names the object');
+      /* a name the move line prints is the row's own object, never the ad set printed as the ad */
+      const printed = (/"([^"]+)"/.exec(moveText(row, amount)) || [])[1] || null;
+      if (printed) assert.equal(printed, c.objectName, c.id + ': the move line names the object the row names');
+      if (w.level === 'ad') assert.notEqual(printed, raw.adset, c.id + ': never the set as the ad');
       if (raw.changed) assert.equal(c.aiChanged, true);
       setWriter(null);
     }
@@ -387,5 +390,39 @@ await ok('an Undo from Changes clears a minimum and pause Yes only once both wri
   assert.equal(liveCall(c).decided, null, 'both undone: the suggestion is back');
   assert.deepEqual(seen.map(s => s.name + ':' + s.body.decision), ['buyer.decision:clear']);
   setWriter(null);
+});
+
+await ok('R2-1: an AI-changed row that moved to one ad names the ad, never the set as the ad', async () => {
+  const c = await call('bl_nl_9');
+  assert.equal(c.raw.name, 'Irons | Broad', 'the fixture is worker-shaped: name stays the set');
+  assert.equal(c.objectName, 'Irons 3 | Static', 'the card names the ad');
+  const t = moveText(actRow(c));
+  assert.equal(t, 'Yes turns off the ad.');
+  assert.doesNotMatch(t, /Irons \| Broad/);
+  const plain = await call('bl_nl_1');
+  assert.equal(moveText(actRow(plain)), 'Yes turns off the ad "Driver drop | UGC".', 'an ad row with its own name prints it');
+});
+await ok('R2-2: a Cut or Trim budget row with no number starts empty, refuses a raise, and never says raised', async () => {
+  const trim = { ...base, kind: 'trim', level: 'adset', objectId: 'as_w', objectName: 'Wedges | Broad', action: { kind: 'trim', summary: 'Lower the budget' },
+    raw: { kind: 'trim', do: 'budget', act_id: NL, object: 'as_w', level: 'adset', adset_id: 'as_w', name: 'Wedges | Broad', budget: 100 } };
+  const row = actRow(trim);
+  assert.equal(row.dir, 'down');
+  assert.equal(startAmount(row, 100), null, 'no +20% seed');
+  recorder({ 'meta.check': b => ({ ok: true, dry: true, step: [{ field: 'daily_budget', from: '10000', to: String(Math.round(b.amount * 100)) }], before: { daily_budget: '10000' } }) });
+  assert.match((await checkMove(write, row, { amount: 120, sample: true })).error, /lowers the budget/);
+  assert.match((await checkMove(write, row, { amount: 100, sample: true })).error, /lowers the budget/, 'the same amount is not a cut');
+  const ok80 = await checkMove(write, row, { amount: 80, sample: true });
+  assert.ok(!ok80.error); assert.equal(ok80.from, 100);
+  assert.match(clientLine(row, 80, 100), /^We lowered the budget/);
+  assert.match(clientLine(row, 120, 100), /^We lowered the budget/, 'a Trim row never says raised');
+  assert.match(clientLine(row, 120, null), /^We lowered the budget/);
+  /* the mirror: a Raise row typed lower is refused */
+  const up = actRow(await call('bl_nl_3'));
+  assert.equal(up.dir, 'up');
+  assert.match((await checkMove(write, up, { amount: 50, sample: true })).error, /raises the budget/);
+  setWriter(null);
+});
+await ok('a record-only row prints what Yes does before the click', () => {
+  assert.equal(moveText({ ...ROWS.pauseAd, do: null }), 'Yes saves your answer, nothing changes in Meta.');
 });
 done('suggest');

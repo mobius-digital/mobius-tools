@@ -110,7 +110,7 @@ async function rowToCall(r, ctx) {
   /* the AI tag on a rule row: { verdict, why, action, checked, reason, change } */
   const aiNote = origin === 'ai' ? text.why || null : r.ai && typeof r.ai === 'object' ? r.ai.why || r.ai.reason || null : typeof r.ai === 'string' ? r.ai : null;
   return {
-    id: String(r.key), brandId: brand.id, level, objectId, objectName: r.name || card.object || null,
+    id: String(r.key), brandId: brand.id, level, objectId, objectName: (r.changed && card.object) || r.name || card.object || null,   /* an AI-changed row's name stays the set's; its card names the ad */
     parentName: (level === 'ad' ? r.adset || r.set : level === 'adset' ? r.campaign : null) || null,
     kind, label, tone: expired || r.kind === 'fix' ? 'quiet' : TONE[kind], reason: text.why, rule, facts, goal, decided,
     window: ctx.win, origin, aiNote: aiNote || null, asOf: asOf ? new Date(asOf).toISOString() : null,

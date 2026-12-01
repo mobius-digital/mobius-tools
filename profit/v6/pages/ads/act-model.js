@@ -83,13 +83,15 @@ export const blocked = (call, now = Date.now()) => !!call && !expiredNow(call, n
     dropped on a New people set. */
 export function actRow(call) {
   const c = rowOf(call), m = moveOf(call);
-  return { ...c, do: m, then: m === 'minoff' && c.then === 'pause' && !prospecting(call) ? 'pause' : null };
+  const dir = m === 'budget' ? (call.kind === 'cut' || call.kind === 'trim' ? 'down' : 'up') : null;
+  return { ...c, do: m, dir, then: m === 'minoff' && c.then === 'pause' && !prospecting(call) ? 'pause' : null };
 }
 /** The one line the row and the sheet print for what Yes does, from the same body the write sends. */
 export function moveText(c, amount, cur = 'USD') {
-  if (!hasMove(c)) return 'Yes saves your answer. Nothing changes in Meta.';
+  if (!hasMove(c)) return 'Yes saves your answer, nothing changes in Meta.';
   const b = bodyOf(c, amount), lv = LEVEL_WORD[b.level] || 'ad set';
-  const name = (b.level === 'ad' ? c.ad || c.name : b.level === 'adset' ? (c.level === 'adset' ? c.name : c.adset) || c.name : (c.level === 'campaign' ? c.name : c.campaign) || c.name) || '';
+  /* an ad's own name only: an AI-changed row keeps the ad set's name in `name` (buyerai.js applyAI), never print it as the ad */
+  const name = (b.level === 'ad' ? c.ad || (c.name && c.name !== c.adset && c.name !== c.set ? c.name : '') : b.level === 'adset' ? (c.level === 'adset' ? c.name : c.adset) || c.name : (c.level === 'campaign' ? c.name : c.campaign) || c.name) || '';
   const on = `the ${lv}${name ? ' "' + name + '"' : ''}`;
   if (b.kind === 'pause') return `Yes turns off ${on}.`;
   if (b.kind === 'resume') return `Yes turns ${on} back on.`;
@@ -145,7 +147,7 @@ export function clientLine(c, amount, from) {
   if (c.do === 'resume') return `We turned ${one} back on because it was selling well.`;
   if (c.do === 'minoff') return 'We took the set spend floor off an ad set so Meta can put the money where the sales come from.';
   if (c.do === 'budget') {
-    const down = from != null && amount != null && amount < from;
+    const down = c.dir === 'down' || (c.dir !== 'up' && from != null && amount != null && amount < from);
     return down ? `We lowered the budget on ${lv === 'campaign' ? 'a campaign' : 'an ad set'} that cost more per sale than the goal.`
       : `We raised the budget on ${lv === 'campaign' ? 'a campaign' : 'an ad set'} that is selling under the goal cost.`;
   }
@@ -166,6 +168,8 @@ export const noError = m => (/which call/i.test(m || '') ? 'This row is not one 
 /** The start amount in the budget box: the suggestion's own number, else the live budget plus 20% (v5 :237-255). */
 export function startAmount(c, live) {
   if (c.suggested_budget > 0) return Math.round(c.suggested_budget);
+  /* a Cut or Trim with no number of its own: the box starts empty, never at +20% */
+  if (c.dir === 'down') return null;
   return live > 0 ? Math.round(live * 1.2) : null;
 }
 /** The live budget of the row's ad set (or campaign) from GET /api/meta/live: { from } or { error }. */
@@ -214,6 +218,9 @@ export async function checkMove(send, c, { amount, over = '', sample = false, no
   if (c.do === 'budget' && dry.before) { const k = dry.before.daily_budget != null ? 'daily_budget' : 'lifetime_budget'; from = dry.before[k] != null ? +dry.before[k] / 100 : null; }
   /* hard rule 1: a New people set's budget is never cut, whatever is typed */
   if (noCut && c.do === 'budget' && from != null && amount < from) return { error: 'A New people set is never cut. Raise it or leave it as it is.' };
+  /* the amount goes the way the row says: a Cut or Trim lowers, a Raise or Scale raises */
+  if (c.do === 'budget' && from != null && c.dir === 'down' && amount >= from) return { error: `This suggestion lowers the budget. Type an amount under the current ${valueText('daily_budget', Math.round(from * 100))}.` };
+  if (c.do === 'budget' && from != null && c.dir === 'up' && amount <= from) return { error: `This suggestion raises the budget. Type an amount over the current ${valueText('daily_budget', Math.round(from * 100))}.` };
   const b = isBig(dry.step);
   return { body, dry, over, expect: expectOf(body.kind, dry.before), from, big: b.big, change: b.change };
 }
