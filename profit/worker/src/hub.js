@@ -980,7 +980,31 @@ async function metaBrand(env, a, w, model, detail) {
   const { results: changes } = await env.DB.prepare(`SELECT substr(event_time,1,10) date, category, summary, actor, object_name FROM activities WHERE act_id IN ${metaOf(1)} AND substr(event_time,1,10) BETWEEN ?2 AND ?3
     AND category IN ('budget','new_campaign','campaign_paused','campaign_relaunched','bid_strategy','new_creative','new_adset','manual') ORDER BY event_time DESC LIMIT 60`).bind(act, w.from, w.to).all().catch(() => ({ results: [] }));
   out.changes = changes || [];
+  /* Meta's own account total by day (daily_insights, synced through the day) beside the ad rows (NUM-2, NUM-11). */
+  const { results: acctDays } = await env.DB.prepare(`SELECT date, SUM(spend) spend, MAX(synced_at) synced_at FROM daily_insights WHERE act_id IN ${metaOf(1)} AND date BETWEEN ?2 AND ?3 GROUP BY date`)
+    .bind(act, w.from, w.to).all().catch(() => ({ results: [] }));
+  out.meta_account = metaAccountCheck(out.series, acctDays || []);
   return out;
+}
+
+/* NUMBERS AUDIT NUM-2 and NUM-11 (2026-12-01). The ad rows (ad_daily) of the last closed day are pulled by the nightly
+   walk at 03:30 UTC, before the brands' day ends (9:30pm Central), so until the next pull they stop short of what the
+   account spent; Meta's own account total by day (daily_insights) is synced through the day and is right. This puts the
+   two side by side: { spend, days: { date: spend }, synced_at, short_days }, short_days = the days whose ad rows are
+   short of the account total by more than $1 and 0.5%. v6 shows the account total for those days and says the
+   campaign rows are still syncing; synced_at (the last Meta sync of the window, UTC) is the as-of, so a stale read
+   says stale. The engine copy is engine/worker/src/ads/metamath.js metaAccountCheck. */
+export function metaAccountCheck(series, acctRows) {
+  if (!acctRows || !acctRows.length) return null;
+  const days = {}; let spend = 0, at = null;
+  for (const r of acctRows) {
+    days[r.date] = num(r.spend); spend += num(r.spend);
+    if (r.synced_at && (!at || String(r.synced_at) > at)) at = String(r.synced_at);
+  }
+  const ad = {};
+  for (const d of series || []) ad[d.date] = num(d.spend);
+  const short_days = Object.keys(days).filter(d => days[d] - (ad[d] || 0) > Math.max(1, 0.005 * days[d])).sort();
+  return { spend, days, synced_at: at, short_days };
 }
 
 /* THE AD GOAL ON THE META SCREENS (2026-10-22, Cole: "I changed it to ROAS but nothing changed"). goals.cpa / goals.roas
