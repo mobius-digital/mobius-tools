@@ -7851,7 +7851,7 @@ function meetingDeps() {
 /* reportread.js: the model (Sonnet 5.5 through this worker's claude()), and the route's helpers. */
 /* notes.js: the session, the brand lookup and ONE Slack DM to Cole (internal only). */
 function notesDeps() {
-  return { json, acctOf, sessionEmail, clientScope, getSetting,
+  return { json, acctOf, sessionEmail, clientScope, getSetting, brandsFor, canAfford: n => subCanAfford(n),
     slackDm: (env, text) => slackPost(env, OWNER_SLACK, text, null, { asUser: false, username: 'Locus notes' }) };
 }
 function readDeps() {

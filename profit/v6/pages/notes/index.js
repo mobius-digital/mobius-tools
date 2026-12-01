@@ -3,7 +3,7 @@
    A status change (and an optional reply the sender reads) goes through write.js 'notes.status'. */
 
 import { h, addStyles, swap, pill, button } from '../../kit.js';
-import { select, toast } from '../../kit/overlay.js';
+import { select, toast, lightbox } from '../../kit/overlay.js';
 import { empty } from '../../kit/states.js';
 import { relativeTime } from '../../fmt.js';
 import { inbox, whoLine, STATUSES, STATUS_WORD, STATUS_TONE } from './model.js';
@@ -15,11 +15,17 @@ const VIEWS = [['today', 'Today'], ['open', 'Open'], ['all', 'All']];
 const LS = 'lx6_notes_view';
 const viewNow = () => { try { const v = localStorage.getItem(LS); return VIEWS.some(x => x[0] === v) ? v : 'today'; } catch { return 'today'; } };
 
+/* A picture is up to about 1MB: it loads only when someone opens it, then stays in this page's memory. */
+const SHOTS = new Map();
 function shotButton(n) {
-  const b = h('button', { type: 'button', class: 'ni-shot', disabled: n.has_shot ? null : true, 'aria-label': n.has_shot ? 'Open the picture' : 'No picture' }, n.has_shot ? 'Loading...' : 'No picture');
+  const b = h('button', { type: 'button', class: 'ni-shot', disabled: n.has_shot ? null : true, 'aria-label': n.has_shot ? 'Open the picture' : 'No picture' }, n.has_shot ? 'See picture' : 'No picture');
   if (n.has_shot) {
-    b.addEventListener('click', () => showShot(n.id));
-    loadShot(n.id).then(url => { if (url) swap(b, h('img', { src: url, alt: 'Picture sent with the note', loading: 'lazy' })); else swap(b, 'Picture gone'); }, () => swap(b, 'Picture'));
+    const thumb = url => swap(b, h('img', { src: url, alt: 'Picture sent with the note' }));
+    if (SHOTS.has(n.id)) thumb(SHOTS.get(n.id));
+    b.addEventListener('click', async () => {
+      if (!SHOTS.has(n.id)) { const url = await loadShot(n.id).catch(() => null); if (url) { SHOTS.set(n.id, url); thumb(url); } }
+      if (SHOTS.has(n.id)) lightbox([{ kind: 'image', url: SHOTS.get(n.id), name: 'Picture sent with the note' }]); else showShot(n.id);
+    });
   }
   return b;
 }
