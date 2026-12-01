@@ -12,7 +12,7 @@
 
 import { APP_NAME, LS6, SAMPLE } from './config.js';
 import { session, setSession, brandBySlug } from './session.js';
-import { lineOf, canOpen, menuFor, TOP, HIDDEN_IDS, AD_PLATFORMS } from './menu.js';
+import { lineOf, canOpen, menuFor, TOP, HIDDEN_IDS, AD_PLATFORMS, rememberBrand } from './menu.js';
 import { windowFor, choice } from './window.js';
 import { attribution } from './sources.js';
 import { modeFor } from './modes.js';
@@ -200,6 +200,7 @@ async function showPage(route, { soft = false } = {}) {
   }
   mod = m;
   try { localStorage.setItem(LS6.last, href(route)); } catch {}
+  rememberBrand(route);
   if (m.load) {
     el.replaceChildren(S ? S.skeleton('tile', 6) : textNode(''));
     let data;

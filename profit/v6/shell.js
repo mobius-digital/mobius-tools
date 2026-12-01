@@ -19,7 +19,7 @@ import { attributionPicker } from './kit/table.js';
 import { relativeTime } from './fmt.js';
 import { numText } from './kit/number.js';
 import { THEMES, themePick, themeNow, setTheme, applyTheme, watchSystem } from './theme.js';
-import { areasFor } from './menu.js';
+import { areasFor, agencyRail, rememberedBrand, PHONE_AGENCY_TABS } from './menu.js';
 
 const S = { el: null, session: null, menuFor: null, onNavigate: null, onSignOut: null, route: null, ctlIds: [], head: {} };
 const PLATFORMS = ['meta', 'google', 'tiktok', 'amazon'];
@@ -40,8 +40,7 @@ const groupsOf = (r, ss) => (S.menuFor ? S.menuFor(r.view, ss.role, { brand: ss.
 /* the brand opened last: the agency view keeps that brand's lines in the rail (menu.js areasFor) */
 const lastBrand = ss => {
   if (ss.brand && ss.brand.slug) S.lastBrand = ss.brand.slug;
-  if (!S.lastBrand) { try { const m = /^#\/brand\/([^/?]+)/.exec(localStorage.getItem(LS6.last) || ''); if (m) S.lastBrand = decodeURIComponent(m[1]); } catch {} }
-  return S.lastBrand || null;
+  return S.lastBrand || rememberedBrand() || null;
 };
 const areaLines = (r, ss) => {
   if (!S.menuFor) return [];
@@ -189,28 +188,41 @@ function drawRail() {
   const ss = S.session || {};
   const r = parse(S.route);
   const areas = areaLines(r, ss), agency = agencyLines(r, ss);
+  const ag = agency.length ? agencyRail(r.view, ss.role, { brand: ss.brand || null }) : null;
+  /* the agency view: the agency lines ARE the rail, and one door below the hairline goes back to a brand */
+  if (ag && ag.mode === 'lines') {
+    swap(S.rail,
+      h('a', { class: 'rail-logo', href: hrefOf('agency', 'all', 'all-brands'), 'aria-label': APP_NAME + ' home' }, svgNode(LOGO)),
+      h('div', { class: 'rail-nav', 'aria-label': 'Agency' }, ag.lines.map(l => railLink(r, l))),
+      h('span', { class: 'rail-sep', 'aria-hidden': 'true' }),
+      h('div', { class: 'rail-nav agency' }, brandDoor(r, ss)),
+      h('div', { class: 'rail-foot' }, bellButton(), meButton()));
+    return;
+  }
   swap(S.rail,
-    h('a', { class: 'rail-logo', href: hrefOf(r.view === 'agency' ? 'agency' : 'brand', r.brand, r.view === 'agency' ? 'all-brands' : 'home'), 'aria-label': APP_NAME + ' home' }, svgNode(LOGO)),
+    h('a', { class: 'rail-logo', href: hrefOf('brand', r.brand, 'home'), 'aria-label': APP_NAME + ' home' }, svgNode(LOGO)),
     h('div', { class: 'rail-nav' }, areas.map(l => railLink(r, l))),
-    agency.length ? h('span', { class: 'rail-sep', 'aria-hidden': 'true' }) : null,
-    agency.length ? h('div', { class: 'rail-nav agency', 'aria-label': 'Agency' }, agencyButton(r, agency)) : null,
+    ag ? h('span', { class: 'rail-sep', 'aria-hidden': 'true' }) : null,
+    ag ? h('div', { class: 'rail-nav agency', 'aria-label': 'Agency' }, agencyLink(ag)) : null,
     h('div', { class: 'rail-foot' }, bellButton(), meButton()));
 }
+/* Back to a brand from the agency view: the brand the brand lines point at when there are any, else the brand of
+   the last brand page opened, else the first brand. */
+function brandDoor(r, ss) {
+  const b = doorBrand(ss);
+  if (!b) return null;
+  const a = h('a', { class: 'rail-l rail-door', href: hrefOf('brand', b.slug, 'home'), dataset: { line: 'brand' } },
+    h('span', { class: 'bm', 'aria-hidden': 'true' }, initials(b.name)), h('span', null, 'Brand'));
+  tooltip(a, 'Back to ' + b.name);
+  return a;
+}
+/* the brand the agency view goes back to: the one opened last (kept across reloads), else the first */
+const doorBrand = ss => areasFor('agency', ss.role, { brands: ss.brands || [], last: lastBrand(ss) }).brand;
 
-/* The agency lines (All brands, Team, Money, Clients, Approvals) sit behind ONE labeled rail button: five bare
-   icons read as noise, and labels for all five did not fit the slim rail. The menu lists each with its name. */
-function agencyButton(r, lines) {
-  const on = lines.some(l => l.id === r.line);
-  const b = h('button', { type: 'button', class: 'rail-l' + (on ? ' on' : ''), 'aria-haspopup': 'menu', 'aria-expanded': 'false', 'aria-current': on ? 'page' : null }, ic('grid'), h('span', null, 'Agency'));
-  b.addEventListener('click', () => {
-    let pop = null;
-    const list = h('div', { class: 'menu-list', role: 'menu' }, h('div', { class: 'menu-h' }, 'Agency'),
-      lines.map(l => h('a', { class: 'menu-i', role: 'menuitem', href: lineHref(r, l), 'aria-current': l.id === r.line ? 'page' : null, onClick: () => pop && pop.close(false) }, ic(l.icon || 'grid'), h('span', null, l.label))));
-    pop = popover(b, list, { label: 'Agency', placement: 'bottom-start', sheetOnPhone: true, onClose: () => b.setAttribute('aria-expanded', 'false') });
-    b.setAttribute('aria-expanded', 'true');
-    list.querySelector('a')?.focus();
-  });
-  return b;
+/* The agency lines sit behind ONE labeled rail link in a brand view: it opens All brands as a normal page in the
+   main area (a popover there read as a stray side panel). The agency view lists every agency line in the rail. */
+function agencyLink(ag) {
+  return h('a', { class: 'rail-l', href: ag.href, dataset: { line: 'agency' } }, ic('grid'), h('span', null, ag.label));
 }
 
 /* ---------- theme: a visible sun / moon in the top bar (the profile menu keeps its own) ---------- */
@@ -390,8 +402,9 @@ async function phoneControls() {
 function drawTabbar() {
   const ss = S.session || {};
   const r = parse(S.route);
-  const areas = areaLines(r, ss);
-  const tabs = PHONE_TABS.map(id => areas.find(l => l.id === id)).filter(Boolean);
+  const agencyView = r.view === 'agency' && agencyLines(r, ss).length;
+  const pool = agencyView ? agencyLines(r, ss) : areaLines(r, ss);
+  const tabs = (agencyView ? PHONE_AGENCY_TABS : PHONE_TABS).map(id => pool.find(l => l.id === id)).filter(Boolean);
   const inMore = !tabs.some(l => l.id === r.line) && !(r.line === 'sale-day');
   swap(S.tabbar, ...tabs.map(l => { const on = l.id === r.line || (l.id === 'home' && r.line === 'sale-day'); return h('a', { class: 'tb-i' + (on ? ' on' : ''), href: lineHref(r, l), 'aria-current': on ? 'page' : null }, ic(l.icon || 'grid'), h('span', null, l.label)); }),
     (() => { const b = h('button', { type: 'button', class: 'tb-i' + (inMore ? ' on' : ''), 'aria-haspopup': 'dialog' }, ic('more'), h('span', null, 'More')); b.addEventListener('click', moreSheet); return b; })());
@@ -399,16 +412,32 @@ function drawTabbar() {
 function moreSheet() {
   const ss = S.session || {};
   const r = parse(S.route);
-  const areas = areaLines(r, ss).filter(l => !PHONE_TABS.includes(l.id) && l.id !== 'sale-day');
-  const row = (l, href) => h('a', { href: href || lineHref(r, l), onClick: () => sh && sh.close() }, ic(l.icon || 'grid'), h('span', null, l.label), ic('chevron-right', 'chev'));
   const ag = agencyLines(r, ss), pv = previewLines(r, ss);
+  const agencyView = r.view === 'agency' && ag.length;
+  const row = (l, href) => h('a', { href: href || lineHref(r, l), onClick: () => sh && sh.close() }, ic(l.icon || 'grid'), h('span', null, l.label), ic('chevron-right', 'chev'));
   let sh = null;
-  const list = h('div', { class: 'more-list' }, areas.map(l => row(l)),
-    row({ id: 'my-day', label: 'My day', icon: 'day' }, hrefOf(r.view, r.brand, 'my-day')),
-    ag.length ? h('div', { class: 'grp' }, 'Agency') : null, ...ag.map(l => row(l)),
-    pv.length ? h('div', { class: 'grp' }, 'Preview') : null, ...pv.map(l => row(l, '#/' + l.id + (r.brand && r.brand !== 'all' ? '/' + r.brand : ''))),
-    h('div', { class: 'grp' }, 'Account'),
-    row({ id: 'settings', label: 'Brand settings', icon: 'gear' }, hrefOf('brand', r.brand, 'settings')));
+  let list;
+  if (agencyView) {
+    /* the agency view: the agency lines not in the tab bar, then a named way back to the brand and its lines */
+    const b = doorBrand(ss);
+    const areas = areaLines(r, ss).filter(l => l.id !== 'sale-day');
+    list = h('div', { class: 'more-list' }, ag.filter(l => !PHONE_AGENCY_TABS.includes(l.id)).map(l => row(l)),
+      row({ id: 'my-day', label: 'My day', icon: 'day' }, hrefOf('agency', 'all', 'my-day')),
+      b ? h('div', { class: 'grp' }, b.name) : null,
+      b ? h('a', { class: 'more-door', href: hrefOf('brand', b.slug, 'home'), onClick: () => sh && sh.close() }, h('span', { class: 'bm', 'aria-hidden': 'true' }, initials(b.name)), h('span', null, 'Back to ' + b.name), ic('chevron-right', 'chev')) : null,
+      ...areas.filter(l => l.id !== 'home').map(l => row(l)),
+      pv.length ? h('div', { class: 'grp' }, 'Preview') : null, ...pv.map(l => row(l, '#/' + l.id + (b ? '/' + b.slug : ''))),
+      h('div', { class: 'grp' }, 'Account'),
+      row({ id: 'settings', label: 'Brand settings', icon: 'gear' }, hrefOf('brand', b ? b.slug : 'all', 'settings')));
+  } else {
+    const areas = areaLines(r, ss).filter(l => !PHONE_TABS.includes(l.id) && l.id !== 'sale-day');
+    list = h('div', { class: 'more-list' }, areas.map(l => row(l)),
+      row({ id: 'my-day', label: 'My day', icon: 'day' }, hrefOf(r.view, r.brand, 'my-day')),
+      ag.length ? h('div', { class: 'grp' }, 'Agency') : null, ...ag.map(l => row(l)),
+      pv.length ? h('div', { class: 'grp' }, 'Preview') : null, ...pv.map(l => row(l, '#/' + l.id + (r.brand && r.brand !== 'all' ? '/' + r.brand : ''))),
+      h('div', { class: 'grp' }, 'Account'),
+      row({ id: 'settings', label: 'Brand settings', icon: 'gear' }, hrefOf('brand', r.brand, 'settings')));
+  }
   sh = sheet({ title: 'More', side: 'bottom', body: list });
 }
 
