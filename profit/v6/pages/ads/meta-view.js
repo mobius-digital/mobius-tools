@@ -23,6 +23,7 @@ import { openSuggest, closeSuggest, suggestOpen, sgNow, suggestChip, liveCall, o
 import { setWriter } from '../../write.js';
 import { isSample } from '../../data.js';
 import { sampleWrite } from './write-sample.js';
+import { canWrite } from './act-model.js';
 import { META_PRESETS, presetById, deliveryOf, flattenAds, remainderRow, derive, withShares, roleOf, enoughData,
   levelRows, levelCounts, LEVEL_WORD, reconcile, salesSpendDays, chartDays, compareFrom, trackingWords, phoneOrder, grainDays, hoursFromCum, zeroResult, tileSeries } from './model.js';
 
@@ -189,6 +190,8 @@ export function renderMeta(el, ctx, d) {
   if (isSample()) setWriter(sampleWrite);
   suggestStyles();
   const openRow = call => openSuggest(ctx, { row: call ? call.id : null });
+  /* "N to decide" only for someone who may write here; anyone else reads a plain count */
+  const mayWriteBrand = () => canWrite(ctx.session, brand);
 
   /* head: the as-of chip and the page share */
   const resultsSrc = tree.resultsSource || sales.source;
@@ -408,7 +411,7 @@ export function renderMeta(el, ctx, d) {
   const sgChip = callMap ? h('button', { type: 'button', class: 'c-chip ads-sgbtn', 'aria-haspopup': 'dialog' }) : null;
   const drawSg = () => {
     if (!sgChip) return;
-    const all = d.calls.calls || [], n = openCount(all);
+    const all = d.calls.calls || [], n = mayWriteBrand() ? openCount(all) : 0;
     swap(sgChip, brand.handsOff ? ic('lock') : null, brand.handsOff ? all.length + (all.length === 1 ? ' suggestion' : ' suggestions') + ', hands off' : n ? n + ' to decide' : all.length + (all.length === 1 ? ' suggestion' : ' suggestions'));
     sgChip.setAttribute('aria-label', 'Open Suggestions: ' + sgChip.textContent);
   };

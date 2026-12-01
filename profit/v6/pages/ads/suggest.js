@@ -18,7 +18,8 @@ import { relativeTime } from '../../fmt.js';
 import { setPage } from './shared.js';
 import { sections, withLocal, canUndo, UNDO_MS } from './act-model.js';
 import { yesNo, undoSheet, mayWrite } from './act.js';
-import { clearDecision, actRow } from './act-model.js';
+import { clearDecision, actRow, moveOf, blocked, moveText, decidable, canWrite } from './act-model.js';
+import { localDate } from '../../window.js';
 import { write } from '../../write.js';
 
 const CSS = `
@@ -47,6 +48,7 @@ const CSS = `
 .sg-rule,.sg-ai{margin:0;font-size:12px;color:var(--muted)}
 .sg-ai{display:flex;gap:6px;align-items:flex-start}.sg-ai svg{width:14px;height:14px;flex:none;margin-top:1px}
 .sg-note{font-size:12.5px;color:var(--muted)}
+.sg-does{margin:0;font-size:13px;font-weight:600;color:var(--ink)}
 .sg-dec{display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-size:12.5px;color:var(--muted)}
 .sg-dec b{color:var(--ink);font-weight:600}
 .sg-early summary{cursor:pointer;font-weight:600;font-size:15px;list-style:revert;padding:4px 0}
@@ -60,30 +62,36 @@ const CSS = `
 `;
 export const suggestStyles = () => addStyles('sg-css', CSS);
 
-/* this tab's own decisions, by call id: { decision: 'yes'|'no'|null, by, at, note, writes, summary } */
+/* this tab's own decisions, by call id: { decision: 'yes'|'no'|null, by, at, day, note, writes, undone, summary, row }.
+   Suggestions are read for one Central day: an entry from an earlier day is dropped (a tab left open overnight). */
 const OVERLAY = new Map();
+const today = () => localDate('America/Chicago');
+function pruneOverlay() { const d = today(); for (const [k, o] of OVERLAY) if (!o || o.day !== d) OVERLAY.delete(k); return OVERLAY; }
 const LISTENERS = new Set();
 const changed = () => LISTENERS.forEach(fn => { try { fn(); } catch {} });
 /** fn() after any decision or Undo made in this tab. Returns an unsubscribe. */
 export function onSuggest(fn) { LISTENERS.add(fn); return () => LISTENERS.delete(fn); }
 /** The call with this tab's own decision on top. */
-export const liveCall = call => (call ? withLocal(call, OVERLAY.get(call.id)) : call);
+export const liveCall = call => (call ? withLocal(call, pruneOverlay().get(call.id)) : call);
 /** The number to decide in a list of calls, with this tab's decisions applied. */
-export const openCount = calls => sections(calls || [], OVERLAY).count;
+export const openCount = calls => sections(calls || [], pruneOverlay()).count;
 /** Record a decision made on this tab (act.js onDone answers). */
 export function noteDecision(call, res) {
   if (!call) return;
-  if (!res || res.decision == null) OVERLAY.set(call.id, { decision: null });
-  else OVERLAY.set(call.id, { decision: res.decision, by: res.by || null, at: new Date().toISOString(), note: res.note || null, writes: res.writes || [], summary: res.summary || null, row: actRow(call) });
+  if (!res || res.decision == null) OVERLAY.set(call.id, { decision: null, day: today() });
+  else OVERLAY.set(call.id, { decision: res.decision, by: res.by || null, at: new Date().toISOString(), day: today(), note: res.note || null, writes: res.writes || [], undone: [], summary: res.summary || null, row: actRow(call) });
   changed();
 }
 /** A write was undone from Changes: a Yes made in this tab for it comes off, so its suggestion is back (as the
-    toast's Undo does). */
+    toast's Undo does). A minimum and pause pair comes off only once both of its writes are undone. */
 export async function afterUndo(writeId) {
-  for (const [id, o] of OVERLAY) {
+  if (!canWrite(session())) return;
+  for (const [id, o] of pruneOverlay()) {
     if (!o || !o.decision || !(o.writes || []).includes(writeId)) continue;
+    o.undone = [...new Set([...(o.undone || []), writeId])];
+    if (!o.writes.every(w => o.undone.includes(w))) continue;
     if (o.row) await clearDecision((n, b) => write(n, b), o.row);
-    OVERLAY.set(id, { decision: null });
+    OVERLAY.set(id, { decision: null, day: today() });
   }
   changed();
 }
@@ -104,6 +112,7 @@ export function suggestChip(call, { onOpen } = {}) {
   const c = liveCall(call);
   const shown = c.decided ? { ...c, label: c.decided.decision === 'yes' ? 'Done' : 'Said no', tone: 'quiet' } : c;
   const el = callChip(shown, onOpen ? { onOpen: () => onOpen(call) } : {});
+  if (c.aiChanged && c.origin !== 'ai') { el.prepend(ic('ai', 'lk')); el.setAttribute('aria-label', 'Changed by the AI: ' + shown.label); }
   if (c.handsOff) { el.prepend(ic('lock', 'lk')); el.setAttribute('aria-label', 'Hands off, read only: ' + shown.label); }
   return el;
 }
@@ -140,14 +149,19 @@ export function openSuggest(ctx, { row = null } = {}) {
     const raw = c.raw || {};
     const facts = (c.facts || []).filter(f => f && f.label !== 'Goal used').slice(0, 4);
     const used = (c.facts || []).find(f => f && f.label === 'Goal used');
-    const why = !c.handsOff && !c.expired ? null : c.handsOff ? 'Hands off: read only' : 'Old read: past its window';
+    const why = c.handsOff ? 'Hands off: read only' : c.expired ? 'Old read: past its window'
+      : blocked(c) ? 'Make this one in Ads Manager: Yes here would not make exactly the change this row shows.' : null;
     const act = compact ? null : yesNo(c, done(call));
+    /* what Yes does, printed from the body the write sends (shown = sent) */
+    const does = !compact && act && moveOf(c) ? h('p', { class: 'sg-does' }, moveText(actRow(c), (c.raw || {}).suggested_budget || undefined, (c.raw || {}).currency || 'USD')) : null;
     return h('div', { class: 'sg-r' + (c.level === 'adset' ? ' set' : ''), id: rowId(c.id), dataset: { key: c.id } },
       h('div', { class: 'sg-top' }, suggestChip(call), h('span', { class: 'sg-lv' }, LEVEL[c.level] || 'Ad set'), h('span', { class: 'sg-nm' }, c.objectName || raw.name || '')),
       c.reason ? h('p', { class: 'sg-why' }, c.reason) : null,
       facts.length && !compact ? h('div', { class: 'sg-f' }, facts.map(f => h('span', { class: f.tone || '' }, f.label + ' ', h('b', null, f.value)))) : null,
       c.rule && !compact ? h('p', { class: 'sg-rule' }, 'Rule: ' + String(c.rule).replace(/\.+$/, '') + (c.goal && c.goal.name ? '. Judged against ' + c.goal.name : '') + (used ? '. ' + used.value : '')) : null,
       mode === 'ai' && c.aiNote && !compact ? h('p', { class: 'sg-ai' }, ic('ai'), c.aiNote) : null,
+      c.aiChanged && !compact ? h('p', { class: 'sg-ai' }, ic('ai'), 'The AI changed this suggestion; the words and the move are the AI’s.') : null,
+      does,
       act || (why ? h('span', { class: 'sg-note' }, why) : !compact && !client && mayWrite(c) && !act ? h('span', { class: 'sg-note' }, 'Nothing to change in Meta from this one') : null));
   }
   function groupEl(g, opts) {
@@ -179,9 +193,11 @@ export function openSuggest(ctx, { row = null } = {}) {
       brand.handsOff ? h('span', { class: 'sg-chipline sg-lock' }, ic('lock'), 'Hands off, read only') : null);
     if (!data) { swap(body, h('div', { class: 'sg' }, head, skeleton('row', 5))); return; }
     if (data.error && !(data.calls || []).length) { swap(body, h('div', { class: 'sg' }, head, errorState({ title: 'Suggestions did not load', text: data.error, onRetry: load }))); return; }
-    const S = sections(data.calls, OVERLAY);
+    const S = sections(data.calls, pruneOverlay());
+    const writer = canWrite(session(), brand);
+    const shown = S.groups.reduce((t, g) => t + g.rows.length, 0);
     const parts = [head,
-      h('h3', { class: 'sg-h3' }, S.count + ' to decide', h('small', null, 'by ad set, the set first')),
+      h('h3', { class: 'sg-h3' }, writer ? S.count + ' to decide' : shown + (shown === 1 ? ' suggestion' : ' suggestions'), h('small', null, 'by ad set, the set first')),
       ...(S.groups.length ? S.groups.map(g => groupEl(g)) : [h('p', { class: 'sg-none' }, 'Nothing to decide today.')])];
     if (S.early.length) parts.push(h('details', { class: 'sg-early', open: focus && S.early.some(c => c.id === focus) ? true : null },
       h('summary', null, 'Too early to judge', h('small', null, S.early.length + ', judged after 2x the goal cost is spent')),

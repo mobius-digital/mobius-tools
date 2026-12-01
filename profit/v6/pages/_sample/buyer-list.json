@@ -341,6 +341,61 @@
    }
   },
   {
+   "act_id": "brand_northlake_golf",
+   "brand": "Northlake Golf",
+   "currency": "USD",
+   "platform": "meta",
+   "key": "bl_nl_9",
+   "kind": "cut",
+   "level": "ad",
+   "object": "as_nl_ir",
+   "adset_id": "as_nl_ir",
+   "adset": "Irons | Broad",
+   "ad_id": "ad_nl_141",
+   "name": "Irons 3 | Static",
+   "campaign": "Evergreen | CBO",
+   "campaign_id": "cmp_nl_ev",
+   "metric": "roas",
+   "roas": 1.1,
+   "goal_roas": 2.5,
+   "spend": 900,
+   "results": 8,
+   "changed": true,
+   "rule": {
+    "action": "Turn off",
+    "why": "The ad set spent 3x the goal cost under the goal ROAS.",
+    "do": "pause"
+   },
+   "action": "Turn off ad Irons 3, keep the set",
+   "why": "Irons 3 took most of the spend at 0.6x; the other two ads in the set sell.",
+   "do": "pause",
+   "then": null,
+   "ai": {
+    "verdict": "change",
+    "why": "Irons 3 took most of the spend at 0.6x; the other two ads in the set sell.",
+    "action": "Turn off ad Irons 3, keep the set",
+    "checked": null
+   },
+   "card": {
+    "kind": "cut",
+    "level": "ad",
+    "do": "Turn off ad Irons 3, keep the set",
+    "object": "Irons 3 | Static",
+    "because": "Irons 3 took most of the spend at 0.6x; the other two ads in the set sell.",
+    "facts": [
+     {
+      "l": "Spend, 7 days",
+      "v": "$900"
+     },
+     {
+      "l": "ROAS",
+      "v": "1.10x",
+      "bad": true
+     }
+    ]
+   }
+  },
+  {
    "act_id": "brand_summit_sticks",
    "brand": "Summit Sticks",
    "currency": "USD",

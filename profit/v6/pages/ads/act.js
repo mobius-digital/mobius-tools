@@ -21,6 +21,7 @@ import * as M from './act-model.js';
 const CSS = `
 .mw{display:grid;gap:14px}
 .mw-on{color:var(--muted);font-size:13.5px;overflow-wrap:anywhere}
+.mw-does{margin:0;font-size:14px;font-weight:600;color:var(--ink)}
 .mw-why{margin:0;font-size:14px;line-height:1.45;color:var(--ink-2)}
 .mw-ba{display:flex;flex-wrap:wrap;align-items:baseline;gap:8px;font-size:17px;font-variant-numeric:tabular-nums;min-height:22px}
 .mw-ba span{color:var(--muted)}.mw-ba b{font-weight:600}.mw-ba i{font-style:normal;color:var(--faint,var(--muted))}
@@ -48,6 +49,7 @@ const send = (name, body) => write(name, body);
 const brandOf = call => (session().brands || []).find(b => b.id === (call.brandId || (call.raw || {}).act_id)) || null;
 /** May this person write on this call's brand now? */
 export const mayWrite = call => M.canWrite(session(), call ? brandOf(call) : null);
+const brandById = id => (session().brands || []).find(b => b.id === id) || null;
 const me = () => { const m = session().me || {}; return m.email || m.name || 'you'; };
 
 /* a plain button whose disabled state can change after it is drawn (the kit button fixes it at creation) */
@@ -70,6 +72,7 @@ export function doneToast(text, undo) {
 
 /** Undo one or more writes (newest first). onDone(true) when every one came back. */
 export async function undoWrites(act, writes, onDone) {
+  if (!M.canWrite(session(), brandById(act))) return false;
   toast('Undoing...', { ms: 1500 });
   const r = await M.undoMoves(send, act, writes);
   toast(r.ok ? 'Undone. Meta has the old value back.' : 'Could not undo: ' + r.fails.join(' '), { tone: r.ok ? 'good' : 'bad', ms: r.ok ? 3200 : 7000 });
@@ -80,6 +83,7 @@ export async function undoWrites(act, writes, onDone) {
 export function undoSheet({ act, write: one, writes, what, name }, onDone) {
   css();
   const ids = (writes && writes.length ? writes : [one]).filter(Boolean);
+  if (!ids.length || !M.canWrite(session(), brandById(act))) return null;
   const err = h('p', { class: 'mw-err', hidden: true });
   const yes = btn('Yes, undo it', { primary: true });
   const sh = lifted(sheet({ title: 'Undo this change?', body: h('div', { class: 'mw' },
@@ -104,7 +108,11 @@ export async function sayYes(call, onDone) {
   const c = M.actRow(call);
   if (!M.hasMove(c)) return recordOnly(c, onDone);
   const sample = isSample();
+  const noCut = M.prospecting(call);
   const cur = c.currency || 'USD';
+  /* what Yes does, from the same body the write sends; the pause after a minimum is its own second line */
+  const doesLine = h('p', { class: 'mw-does' }, M.moveText(c, c.do === 'budget' ? M.startAmount(c, null) : undefined, cur));
+  const thenLine = c.then === 'pause' ? h('p', { class: 'mw-held' }, 'Then, as a second write: the ad set is turned off (On to Off). Undo puts both back.') : null;
   const status = h('p', { class: 'mw-detail', role: 'status' }, 'Checking with Meta...');
   const ba = h('div', { class: 'mw-ba' }), detail = h('p', { class: 'mw-detail' }), bigLine = h('p', { class: 'mw-big', hidden: true });
   const err = h('p', { class: 'mw-err', hidden: true, role: 'alert' });
@@ -120,7 +128,7 @@ export async function sayYes(call, onDone) {
   const sh = lifted(sheet({ title: (c.action || 'Make this change') + '?', body: h('div', { class: 'mw' },
     h('div', { class: 'mw-on' }, [c.brand, c.name].filter(Boolean).join(', ')),
     c.why ? h('p', { class: 'mw-why' }, c.why) : null,
-    amountWrap, ba, status, bigLine, detail, heldLine, overWrap, whyWrap, err,
+    doesLine, amountWrap, ba, status, bigLine, thenLine, detail, heldLine, overWrap, whyWrap, err,
     h('p', { class: 'mw-detail' }, 'Written to Meta and logged in Changes. Undo for 24 hours.'),
     h('div', { class: 'mw-btns' }, btn('Cancel', { onclick: () => sh.close() }), yes)) }));
 
@@ -151,7 +159,8 @@ export async function sayYes(call, onDone) {
     let amount;
     if (c.do === 'budget') { amount = Math.round(+amountBox.value); if (!(amount > 0)) { status.textContent = 'Type the new amount.'; plan = null; return; } }
     const over = needOver ? overBox.value.trim() : '';
-    const r = await M.checkMove(send, c, { amount, over, sample });
+    doesLine.textContent = M.moveText(c, amount, cur);
+    const r = await M.checkMove(send, c, { amount, over, sample, noCut });
     if (my !== seq) return;
     status.hidden = true;
     if (r.need === 'over_pause') {
@@ -192,6 +201,8 @@ export async function sayYes(call, onDone) {
 
   yes.addEventListener('click', async () => {
     if (!plan || plan.error || checking || writing) return;
+    /* the suggestion may have passed its window while the sheet was open */
+    if (!M.decidable(call) || !mayWrite(call)) { err.textContent = 'This suggestion is past its window. Read the list again.'; err.hidden = false; yes.disabled = true; return; }
     const why = whyBox.value.trim();
     if (!why) { err.textContent = 'Write the line the client will read.'; err.hidden = false; return; }
     writing = true; yes.disabled = true; const was = yes.textContent; yes.textContent = 'Writing to Meta...'; err.hidden = true;
@@ -239,6 +250,7 @@ export function sayNo(call, onDone) {
   go.addEventListener('click', async () => {
     const why = box.value.trim();
     if (why.length < 4) return;
+    if (!M.decidable(call) || !mayWrite(call)) { err.textContent = 'This suggestion is past its window. Read the list again.'; err.hidden = false; return; }
     go.disabled = true; go.textContent = 'Saving...'; err.hidden = true;
     const r = await M.sayNoWrites(send, c, why);
     if (r.error) { err.textContent = r.error; err.hidden = false; go.disabled = false; go.textContent = 'Say no'; return; }

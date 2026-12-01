@@ -48,12 +48,11 @@ async function rowToCall(r, ctx) {
   const card = r.card || {};
   if (r.kind === 'launch') return null;
   const origin = r.kind === 'ai' ? 'ai' : 'rules';
-  /* A row the AI changed carries the AI's action, why and card; the rule's own words sit in r.rule. The rules
-     view shows the rule's call, the AI view the AI's. */
+  /* A row the AI changed carries the AI's action, why, card AND move (buyerai.js applyAI overwrites do, ad_id, level,
+     suggested_budget); the rule's own words sit in r.rule, its ids are gone. So the row shows the AI's words in every
+     mode, tagged aiChanged, as v5 does: what the row shows is what Yes sends. The rule's words stay in `rule`. */
   const ruleWords = r.changed && r.rule && typeof r.rule === 'object' ? r.rule : null;
-  const aiView = ctx.mode === 'ai';
-  const useRule = ruleWords && !aiView;
-  const text = useRule ? { do: ruleWords.action || "", why: ruleWords.why || "" } : { do: card.do || r.action || '', why: card.because || r.why || '' };
+  const text = { do: card.do || r.action || '', why: card.because || r.why || '' };
   /* hard rule 2: never a spend minimum (taking one off is allowed) */
   if (r.kind !== 'minoff' && (r.kind === 'min_spend' || MINIMUM.test(text.do) || MINIMUM.test(r.action || ''))) return null;
   const brand = ctx.brand !== 'all' ? ctx.brand : brandById(r.act_id) || { id: r.act_id };
@@ -64,10 +63,14 @@ async function rowToCall(r, ctx) {
   const goal = await ctx.goals.get(gk);
   const level = card.level || r.level || 'adset';
   const objectId = String(r.ad_id || (level === 'adset' ? r.adset_id : null) || (level === 'campaign' ? r.campaign_id : null) || r.object_id || r.object || r.key);
-  let kind = r.kind === 'ai' ? (KIND[card.kind] || AI_KIND[r.ai_type] || 'keep') : useRule ? (ROW_KIND[r.kind] || KIND[r.kind] || 'keep') : (r.changed && KIND[card.kind]) || ROW_KIND[r.kind] || KIND[r.kind] || KIND[card.kind] || 'keep';
+  /* a changed row with no card of its own takes its kind from the AI's move */
+  const movedKind = r.changed && !card.kind ? (r.do === 'pause' ? 'cut' : r.do === 'budget' ? (num(r.suggested_budget) != null && num(r.budget) != null && +r.suggested_budget < +r.budget ? 'trim' : 'raise') : r.do === 'resume' ? 'raise' : 'keep') : null;
+  let kind = r.kind === 'ai' ? (KIND[card.kind] || AI_KIND[r.ai_type] || 'keep') : (r.changed && (KIND[card.kind] || movedKind)) || ROW_KIND[r.kind] || KIND[r.kind] || KIND[card.kind] || 'keep';
   let label = LABEL[kind];
-  let rule = typeof r.rule === 'string' ? r.rule : typeof r.why_rule === 'string' ? r.why_rule : ruleWords ? ruleWords.why || null : null;
-  if (r.kind === 'minoff') label = 'Take the minimum off';
+  let rule = typeof r.rule === 'string' ? r.rule : typeof r.why_rule === 'string' ? r.why_rule
+    : ruleWords ? `The rule said "${ruleWords.action || ''}"${ruleWords.why ? ' (' + String(ruleWords.why).replace(/[.\s]+$/, '') + ')' : ''}; the AI changed it` : null;
+  /* a "not picked" minimum also pauses the set, never a New people set (pages/ads/act-model.js drops the pause there) */
+  if (r.kind === 'minoff') label = r.then === 'pause' && !PROSPECTING.test([r.name, card.object, r.adset, r.set, r.campaign].filter(Boolean).join(' ')) ? 'Take the minimum off and pause' : 'Take the minimum off';
   if (r.kind === 'fix') label = 'Note';
   const facts = (card.facts || []).map(f => ({ label: f.l, value: f.v, tone: f.good ? 'good' : f.bad ? 'bad' : null }));
   /* the goal the engine judged on, against the goal the screen names */
@@ -115,7 +118,7 @@ async function rowToCall(r, ctx) {
     action: expired || handsOff ? null : action,
     /* the buyer list row itself and its Meta move (pause, resume, budget, minoff, brief): what Yes and No send
        (pages/ads/act-model.js rowOf). Never drawn; the hard rules above decide what a page offers. */
-    raw: r, move: r.do || null,
+    raw: r, move: r.do || null, aiChanged: !!r.changed,
   };
 }
 

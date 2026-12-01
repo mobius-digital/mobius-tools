@@ -32,25 +32,71 @@ export function rowOf(call) {
   const r = (call && call.raw) || {};
   return { key: r.key, kind: r.kind, act_id: r.act_id || (call && call.brandId), brand: r.brand, currency: r.currency, object: r.object, level: r.level, name: r.name, set: r.set,
     action: r.action, why: r.why, why_full: r.why_full, stake: r.stake, do: r.do || null, then: r.then || null, meta_act: r.meta_act, adset_id: r.adset_id, adset: r.adset,
-    ad_id: r.ad_id, ad: r.ad, campaign_id: r.campaign_id, suggested_budget: r.suggested_budget, budget: r.budget, goal: r.goal, goal_roas: r.goal_roas, metric: r.metric,
+    ad_id: r.ad_id, ad: r.ad, campaign_id: r.campaign_id, campaign: r.campaign, suggested_budget: r.suggested_budget, budget: r.budget, goal: r.goal, goal_roas: r.goal_roas, metric: r.metric,
     role: r.role, ai: r.ai || null, card: r.card ? { do: r.card.do } : null };
 }
 
-/** The Meta move a Call may make, after the hard rules: a cut or trim only pauses, a raise or scale only changes a
-    budget or turns back on, a minimum only comes off. A call the rules turned into Wait or Needs new ads (a New
-    people set, a thin spend) never moves anything, whatever the row's own `do` says. null = record only. */
-export function moveOf(call) {
-  if (!call || call.expired || call.handsOff) return null;
+/* ---------- what Yes may write: the row's own move, held to what the row shows and to the hard rules ----------
+   The rule for a write that moves real money: what the row shows is exactly what Yes sends.
+     1. the write hits the object the row names, at the row's level (bodyOf works out the target; a mismatch, such as
+        an AI card that reads "ad" on a row whose write would pause the ad set, gets no Yes)
+     2. the move goes the way the row's word says: Cut, Trim or a stalled Hold pauses or lowers; Raise or Scale raises
+        or turns back on; a minimum row only takes a minimum off
+     3. a budget the row names in dollars ("Raise budget to $1,875/day") is the amount the box starts from
+     4. hard rules: a New people or prospecting set or campaign is never turned off or cut (a pause, a budget cut, the
+        pause after a minimum); nothing inside its wait window (Wait rows) and never a minimum added
+   A row whose move fails any of these keeps its words and gets no Yes ("Make this one in Ads Manager"). */
+const PROSPECTING = /new people|prospect/i;
+const namesOf = (call, raw) => [raw.name, raw.adset, raw.set, raw.campaign, call && call.objectName, call && call.parentName, raw.card && raw.card.object].filter(Boolean).join(' ');
+/** True when the row's set or campaign is a New people / prospecting one (by every name the row carries). */
+export const prospecting = call => PROSPECTING.test(namesOf(call, (call && call.raw) || {}));
+/** The level and object a write on this row hits (as bodyOf works it out). */
+export function targetOf(raw) { const b = bodyOf({ ...raw, do: raw.do }, 0); return { level: b.level, object: b.object == null ? null : String(b.object) }; }
+const WAY = { pause: ['cut', 'trim', 'hold'], budget: ['raise', 'scale', 'cut', 'trim'], resume: ['raise', 'scale'] };
+const dollars = t => { const m = /\$([\d,]+(?:\.\d+)?)/.exec(String(t || '')); return m ? +m[1].replace(/,/g, '') : null; };
+/** Past its window now (the window is read once; a panel left open past midnight must not write on it). */
+export const expiredNow = (call, now = Date.now()) => !!call && (!!call.expired || (!!call.expiresAt && Date.parse(call.expiresAt) <= now));
+/** The Meta move a Call may make, or null. */
+export function moveOf(call, now = Date.now()) {
+  if (!call || expiredNow(call, now) || call.handsOff || call.kind === 'wait') return null;
   const raw = call.raw || {}, d = raw.do || null;
-  if ((call.kind === 'cut' || call.kind === 'trim') && d === 'pause') return d;
-  if ((call.kind === 'raise' || call.kind === 'scale') && (d === 'budget' || d === 'resume')) return d;
-  if (raw.kind === 'minoff' && d === 'minoff') return d;
-  return null;
+  if (!hasMove(raw)) return null;
+  if (d === 'minoff') { if (raw.kind !== 'minoff') return null; }
+  else if (!(WAY[d] || []).includes(call.kind)) return null;
+  const t = targetOf(raw);
+  if (!t.object || t.level !== call.level || t.object !== String(call.objectId)) return null;
+  const down = d === 'pause' || (d === 'budget' && (call.kind === 'cut' || call.kind === 'trim'));
+  if (down && t.level !== 'ad' && prospecting(call)) return null;
+  if (d === 'budget') {
+    const named = dollars(call.action ? call.action.summary : raw.action);
+    if (named != null && raw.suggested_budget > 0 && Math.abs(named - raw.suggested_budget) > 0.5) return null;
+  }
+  return d;
 }
-/** A call someone can say Yes or No to now: open (not expired, hands off or decided) with an action or a move. */
-export const decidable = call => !!call && !call.expired && !call.handsOff && !call.decided && !!(call.action || moveOf(call));
-/** The row Yes and No send: the buyer list row, with `do` held to the move the hard rules allow. */
-export function actRow(call) { const c = rowOf(call); return { ...c, do: moveOf(call) }; }
+/** A call someone can say Yes or No to now: open (not expired, hands off or decided) with a move Yes will make, or
+    with an action and no Meta move at all (Yes then only records it). A row whose move the rules blocked: none. */
+export const decidable = (call, now = Date.now()) => !!call && !expiredNow(call, now) && !call.handsOff && !call.decided
+  && (!!moveOf(call, now) || (!!call.action && !hasMove(call.raw || {})));
+/** Open, with a Meta move the rules or the shown words would not let Yes make: the row says so instead of a Yes. */
+export const blocked = (call, now = Date.now()) => !!call && !expiredNow(call, now) && !call.handsOff && !call.decided && hasMove(call.raw || {}) && !moveOf(call, now);
+/** The row Yes and No send: the buyer list row, with `do` held to the allowed move and the pause after a minimum
+    dropped on a New people set. */
+export function actRow(call) {
+  const c = rowOf(call), m = moveOf(call);
+  return { ...c, do: m, then: m === 'minoff' && c.then === 'pause' && !prospecting(call) ? 'pause' : null };
+}
+/** The one line the row and the sheet print for what Yes does, from the same body the write sends. */
+export function moveText(c, amount, cur = 'USD') {
+  if (!hasMove(c)) return 'Yes saves your answer. Nothing changes in Meta.';
+  const b = bodyOf(c, amount), lv = LEVEL_WORD[b.level] || 'ad set';
+  const name = (b.level === 'ad' ? c.ad || c.name : b.level === 'adset' ? (c.level === 'adset' ? c.name : c.adset) || c.name : (c.level === 'campaign' ? c.name : c.campaign) || c.name) || '';
+  const on = `the ${lv}${name ? ' "' + name + '"' : ''}`;
+  if (b.kind === 'pause') return `Yes turns off ${on}.`;
+  if (b.kind === 'resume') return `Yes turns ${on} back on.`;
+  if (b.kind === 'min_spend') return `Yes takes the spend minimum off ${on}${c.then === 'pause' ? ', then turns it off' : ''}.`;
+  if (b.kind === 'budget') return `Yes sets the budget on ${on}` + (amount > 0 ? ' to ' + valueText('daily_budget', Math.round(amount * 100), cur) : '') + '.';
+  return '';
+}
 
 /* ---------- the bodies, exactly as v5 builds them ---------- */
 const reasonOf = c => `From the Buyer list: ${c.action}. ${c.why || ''}`.slice(0, 280);
@@ -155,7 +201,8 @@ const errText = e => (e && e.message) || 'The server did not answer.';
 const tryWrite = async (send, name, body) => { try { return await send(name, body); } catch (e) { return { ...((e && e.body) || {}), error: errText(e) }; } };
 
 /** Yes, step 1: the dry run. -> { body, dry, over, expect, from, big, change } or { error[, need, held] }. */
-export async function checkMove(send, c, { amount, over = '', sample = false } = {}) {
+export async function checkMove(send, c, { amount, over = '', sample = false, noCut = false } = {}) {
+  if (!hasMove(c)) return { error: 'Nothing to change in Meta on this one.' };
   const body = bodyOf(c, amount);
   if (!sample && !/^\d{6,}$/.test(String(body.object || ''))) return { error: 'There is no id to change here. Open it in Ads Manager.' };
   const dry = await tryWrite(send, 'meta.check', { ...body, ...(over ? { over_pause: over } : {}), dry: true });
@@ -165,6 +212,8 @@ export async function checkMove(send, c, { amount, over = '', sample = false } =
   }
   let from = null;
   if (c.do === 'budget' && dry.before) { const k = dry.before.daily_budget != null ? 'daily_budget' : 'lifetime_budget'; from = dry.before[k] != null ? +dry.before[k] / 100 : null; }
+  /* hard rule 1: a New people set's budget is never cut, whatever is typed */
+  if (noCut && c.do === 'budget' && from != null && amount < from) return { error: 'A New people set is never cut. Raise it or leave it as it is.' };
   const b = isBig(dry.step);
   return { body, dry, over, expect: expectOf(body.kind, dry.before), from, big: b.big, change: b.change };
 }
@@ -240,11 +289,11 @@ export function groupBySet(rows) {
   return [...groups.values()].map(g => ({ ...g, rows: g.rows.slice().sort((a, b) => rank(a) - rank(b)) }));
 }
 /** The panel: { count, toDecide, groups (every open row, by ad set), early (Wait), decided }. */
-export function sections(calls, overlay = new Map()) {
+export function sections(calls, overlay = new Map(), now = Date.now()) {
   const live = (calls || []).map(c => withLocal(c, overlay.get(c.id)));
   const decided = live.filter(c => c.decided);
   const early = live.filter(c => !c.decided && c.kind === 'wait');
   const open = live.filter(c => !c.decided && c.kind !== 'wait');
-  const toDecide = open.filter(decidable);
+  const toDecide = open.filter(c => decidable(c, now));
   return { count: toDecide.length, toDecide, groups: groupBySet(open), early, decided };
 }

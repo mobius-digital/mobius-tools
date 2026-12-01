@@ -9,7 +9,7 @@ import { setMode } from '../modes.js';
 import { callsFor, toDecide } from '../calls.js';
 import { sampleWrite, resetSample, sampleDecided } from '../pages/ads/write-sample.js';
 import { canWrite, bodyOf, expectOf, decisionBody, clientLine, isBig, BIG, actRow, moveOf, decidable, sections, groupBySet,
-  checkMove, makeMove, sayNoWrites, undoMoves, clearDecision, recordYes, disagreeBody } from '../pages/ads/act-model.js';
+  checkMove, makeMove, sayNoWrites, undoMoves, clearDecision, recordYes, disagreeBody, hasMove, blocked, moveText, prospecting } from '../pages/ads/act-model.js';
 
 await useFixtures();
 setMode('rules');
@@ -269,4 +269,123 @@ await ok('every write goes through the reviewed names', async () => {
   setWriter(null); resetSample();
 });
 
+
+/* ---------- fix round: what the row shows is exactly what Yes sends ---------- */
+const dollarsIn = t => { const m = /\$([\d,]+(?:\.\d+)?)/.exec(String(t || '')); return m ? +m[1].replace(/,/g, '') : null; };
+for (const mode of ['rules', 'ai']) {
+  await ok(`shown = sent for every fixture row, every brand (${mode})`, async () => {
+    setMode(mode);
+    const { calls } = await callsFor('all');
+    let writes = 0;
+    for (const c of calls) {
+      const raw = c.raw || {};
+      if (!decidable(c)) { assert.ok(!moveOf(c) || c.decided, c.id + ': a row with no Yes has no move'); continue; }
+      const m = moveOf(c);
+      if (!m) { assert.ok(!hasMove(raw), c.id + ': record only only when the row has no Meta move'); continue; }
+      const row = actRow(c);
+      const amount = m === 'budget' ? raw.suggested_budget || Math.round((raw.budget || 20) * 1.2) : undefined;
+      const seen = recorder({ 'meta.check': b => sampleWrite('meta.check', b), 'meta.write': () => ({ ok: true, write: 'mw_x' + (++writes), summary: 'x' }) });
+      const plan = await checkMove(write, row, { amount, sample: true });
+      assert.ok(!plan.error, c.id + ': ' + plan.error);
+      await makeMove(write, row, plan, 'x');
+      const w = seen.find(s => s.name === 'meta.write').body;
+      assert.equal(w.object, String(c.objectId), c.id + ': the write hits the object the row names');
+      assert.equal(w.level, c.level, c.id + ': at the level the row names');
+      if (c.kind === 'raise' || c.kind === 'scale') assert.ok(['budget', 'resume'].includes(w.kind), c.id);
+      if (c.kind === 'cut') assert.ok(['pause', 'budget'].includes(w.kind), c.id);
+      if (w.kind === 'budget') { const d = dollarsIn(c.action && c.action.summary); if (d != null) assert.equal(w.amount, d, c.id + ': the amount the row names'); }
+      assert.ok(moveText(row, amount).includes(c.objectName), c.id + ': the move line names the object');
+      if (raw.changed) assert.equal(c.aiChanged, true);
+      setWriter(null);
+    }
+    assert.ok(writes >= 3, 'the fixture rows were written');
+  });
+}
+setMode('rules');
+await ok('M1: an AI-changed row shows the AI words and move in rules mode, tagged', async () => {
+  const c = await call('bl_nl_9');
+  assert.equal(c.aiChanged, true); assert.equal(c.level, 'ad'); assert.equal(c.objectId, 'ad_nl_141');
+  assert.match(c.action.summary, /Turn off ad Irons 3/); assert.match(c.rule, /The rule said "Turn off"/);
+  assert.deepEqual(bodyOf(actRow(c)), { act: NL, kind: 'pause', level: 'ad', object: 'ad_nl_141', reason: 'From the Buyer list: Turn off ad Irons 3, keep the set. Irons 3 took most of the spend at 0.6x; the other two ads in the set sell.' });
+  /* the second probe: the row names $120 but the row's amount is $400: no Yes */
+  const odd = { ...c, kind: 'raise', action: { kind: 'raise', summary: 'Raise budget to $120/day' }, raw: { ...c.raw, do: 'budget', level: 'adset', ad_id: null, adset_id: 'as_nl_ir', suggested_budget: 400 }, level: 'adset', objectId: 'as_nl_ir' };
+  assert.equal(moveOf(odd), null); assert.equal(decidable(odd), false); assert.equal(blocked(odd), true);
+});
+const base = { id: 'p1', brandId: NL, expired: false, handsOff: false, decided: null, expiresAt: null };
+await ok('M2: the pause after a minimum never turns off a New people set; where it stays, both steps show', async () => {
+  const np = { ...base, kind: 'hold', level: 'adset', objectId: 'as_nl_np', objectName: 'Black Friday | New people', action: null,
+    raw: { kind: 'minoff', do: 'minoff', then: 'pause', act_id: NL, object: 'as_nl_np', level: 'adset', adset_id: 'as_nl_np', name: 'Black Friday | New people', action: 'Take the minimum off and pause' } };
+  assert.equal(prospecting(np), true); assert.equal(moveOf(np), 'minoff');
+  const row = actRow(np);
+  assert.equal(row.then, null, 'the pause is dropped');
+  assert.doesNotMatch(moveText(row), /turns it off/);
+  const seen = recorder({ 'meta.check': { ok: true, dry: true, step: [{ field: 'daily_min_spend_target', from: '2000', to: '0' }], before: { daily_min_spend_target: '2000' } }, 'meta.write': { ok: true, write: 'mw_m' } });
+  await makeMove(write, row, await checkMove(write, row, { sample: true }), 'x');
+  assert.deepEqual(seen.map(s => s.name + ':' + s.body.kind), ['meta.check:min_spend', 'meta.write:min_spend', 'buyer.decision:undefined']);
+  setWriter(null);
+  const wb = await call('bl_nl_7');
+  assert.equal(wb.label, 'Take the minimum off and pause');
+  assert.equal(actRow(wb).then, 'pause');
+  assert.match(moveText(actRow(wb)), /takes the spend minimum off the ad set "Wedges \| Broad", then turns it off/);
+});
+await ok('S1: the New people guard looks at what the write hits, not the label level', async () => {
+  const s1 = { ...base, kind: 'cut', level: 'ad', objectId: 'as_hol', objectName: 'Holiday | New people', action: { kind: 'cut', summary: 'Turn off' },
+    raw: { kind: 'cut', do: 'pause', act_id: NL, object: 'as_hol', level: 'adset', adset_id: 'as_hol', name: 'Holiday | New people' } };
+  assert.equal(moveOf(s1), null, 'the write would pause the set the row calls an ad');
+  assert.equal(moveOf({ ...s1, level: 'adset' }), null, 'a New people set is never paused');
+  assert.equal(decidable(s1), false); assert.equal(blocked(s1), true);
+  assert.equal(moveOf({ ...s1, level: 'adset', objectName: 'Holiday | Broad', raw: { ...s1.raw, name: 'Holiday | Broad' } }), 'pause', 'any other set can be paused');
+});
+await ok('S2: a row whose move the rules blocked gets no Yes, not a silent record', async () => {
+  const s2 = { ...base, kind: 'trim', level: 'adset', objectId: 'as_np', objectName: 'BF | New people', action: { kind: 'trim', summary: 'Lower budget to $60/day' },
+    raw: { kind: 'trim', do: 'budget', act_id: NL, object: 'as_np', level: 'adset', adset_id: 'as_np', name: 'BF | New people', suggested_budget: 60 } };
+  assert.equal(decidable(s2), false); assert.equal(blocked(s2), true);
+  const keep = { ...s2, kind: 'keep', action: null, objectName: 'Wedges', raw: { ...s2.raw, kind: 'mixed', name: 'Wedges' } };
+  assert.equal(decidable(keep), false, 'a Keep row with a budget move');
+  const note = { ...keep, action: { kind: 'cut', summary: 'Look closer' }, kind: 'cut', raw: { ...keep.raw, do: 'brief' } };
+  assert.equal(decidable(note), true, 'no Meta move at all: Yes records it'); assert.equal(moveOf(note), null);
+});
+await ok('v5 parity: a budget decrease and a stalled set pause can be written, never on New people', async () => {
+  const dec = { ...base, kind: 'trim', level: 'adset', objectId: 'as_w', objectName: 'Wedges | Broad', action: { kind: 'trim', summary: 'Lower budget to $60/day' },
+    raw: { kind: 'trim', do: 'budget', act_id: NL, object: 'as_w', level: 'adset', adset_id: 'as_w', name: 'Wedges | Broad', suggested_budget: 60, budget: 100 } };
+  assert.equal(moveOf(dec), 'budget'); assert.equal(decidable(dec), true);
+  const stalled = { ...base, kind: 'hold', level: 'adset', objectId: 'as_s', objectName: 'Old set', action: null,
+    raw: { kind: 'stalled', do: 'pause', act_id: NL, object: 'as_s', level: 'adset', adset_id: 'as_s', name: 'Old set' } };
+  assert.equal(moveOf(stalled), 'pause'); assert.equal(decidable(stalled), true);
+  /* a New people set's budget is raised, never cut, whatever is typed */
+  const raise = { ...dec, kind: 'raise', objectName: 'BF | New people', raw: { ...dec.raw, kind: 'scale', name: 'BF | New people', suggested_budget: 150 }, action: { kind: 'raise', summary: 'Raise budget to $150/day' } };
+  assert.equal(moveOf(raise), 'budget');
+  recorder({ 'meta.check': { ok: true, dry: true, step: [{ field: 'daily_budget', from: '10000', to: '8000' }], before: { daily_budget: '10000' } } });
+  const r = await checkMove(write, actRow(raise), { amount: 80, sample: true, noCut: prospecting(raise) });
+  assert.match(r.error, /never cut/);
+  setWriter(null);
+});
+await ok('S3: a suggestion past its window cannot be answered, even from a panel left open', async () => {
+  const c = await call('bl_nl_3');
+  assert.equal(decidable(c), true);
+  const past = { ...c, expiresAt: new Date(Date.now() - 1000).toISOString() };
+  assert.equal(decidable(past), false); assert.equal(moveOf(past), null);
+  assert.equal(decidable(c, Date.parse(c.expiresAt) + 1), false, 'checked against the clock at the click');
+});
+await ok('a row with no real id is refused before any write outside the sample', async () => {
+  const seen = recorder();
+  const r = await checkMove(write, actRow(await call('bl_nl_7')), { sample: false });
+  assert.match(r.error, /no id to change here/); assert.deepEqual(seen, []);
+  setWriter(null);
+});
+
+await ok('an Undo from Changes clears a minimum and pause Yes only once both writes are undone', async () => {
+  const { noteDecision, afterUndo, liveCall } = await import('../pages/ads/suggest.js');
+  const c = await call('bl_nl_7');
+  const seen = recorder();
+  noteDecision(c, { decision: 'yes', writes: ['mw_p', 'mw_m'], by: 'sam@example.com' });
+  assert.equal(liveCall(c).decided.decision, 'yes');
+  await afterUndo('mw_m');
+  assert.equal(liveCall(c).decided.decision, 'yes', 'the pause still stands');
+  assert.deepEqual(seen, []);
+  await afterUndo('mw_p');
+  assert.equal(liveCall(c).decided, null, 'both undone: the suggestion is back');
+  assert.deepEqual(seen.map(s => s.name + ':' + s.body.decision), ['buyer.decision:clear']);
+  setWriter(null);
+});
 done('suggest');

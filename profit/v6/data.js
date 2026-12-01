@@ -317,7 +317,7 @@ export async function readRec(path, opts = {}) {
   }, {
     maxAge, maxStale: MAX_STALE, wait: fresh, persist: !sample, onChange: freshAnswer,
     /* nothing kept this session: the IndexedDB copy from an earlier visit paints first */
-    seed: sample ? null : () => getSaved('r|' + which(worker) + '|' + path),
+    seed: sample ? null : async () => { const s = await getSaved('r|' + which(worker) + '|' + path); return s && s.asOf >= WRITE_MARK ? s : null; },
   });
   return { data: rec.data, asOf: rec.asOf, cached: rec.cached };
 }
@@ -428,8 +428,17 @@ export async function putSaved(key, data) {
 }
 /** Wipe every saved copy (sign out). */
 export async function wipeSaved() { MEM.clear(); CACHE.clear(); await idb('readwrite', s => s.clear()); }
-/** Forget the memory copies (tests, and a hard refresh). */
-export function resetCache() { MEM.clear(); INFLIGHT.clear(); CACHE.clear(); RECENT.length = 0; }
+/* The write mark: when the memory copies were last forgotten (after every write, write.js). A saved IndexedDB copy
+   from before it was read before the write and is never painted again; one saved after it is. Kept in this tab's
+   sessionStorage so a reload in the same tab honors it. */
+const MARK_KEY = 'lx6_write_mark';
+let WRITE_MARK = (() => { try { return +sessionStorage.getItem(MARK_KEY) || 0; } catch { return 0; } })();
+/** Forget the memory copies (tests, a hard refresh, and after every write). Saved copies older than now stop seeding. */
+export function resetCache() {
+  MEM.clear(); INFLIGHT.clear(); CACHE.clear(); RECENT.length = 0;
+  WRITE_MARK = Date.now();
+  try { sessionStorage.setItem(MARK_KEY, String(WRITE_MARK)); } catch {}
+}
 
 const INFLIGHT = new Map();
 /** Stale while revalidate, the same contract as v5:
