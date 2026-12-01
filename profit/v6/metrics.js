@@ -498,6 +498,302 @@ export async function adSpend(brand, win, opts = {}) {
   return mk(key, b, win, f);
 }
 
+/* ======================= Store: sales walk, by day, channels, products, stock, website (track S) =======================
+   Store > Sales, Products and Website read through these. Loaders (load()) only on routes with a sample fixture
+   (/api/client, /api/hub/store); the rest are pure shapers named ...From, fed by pages/store/reads.js. Every return
+   carries source, window, asOf and state; a number that cannot be read is null with a state, never 0. */
+const S_STATE = (f = {}) => ({ source: f.source || null, window: f.window || null, asOf: f.asOf ? new Date(f.asOf).toISOString() : null, state: f.state || 'ok', stateNote: f.stateNote || null });
+const sPct = (a, b) => (okNum(a) && okNum(b) && +b !== 0 ? +a / +b : null);
+/** The store read's own row for this brand and window: { row, data, asOf, error }. */
+async function sStoreRow(b, win, opts = {}) {
+  const s = await loadStore(b, win, opts);
+  return { row: brandRow(s.data, b), data: s.data, asOf: s.asOf, error: s.error };
+}
+/** The hub store read's previous block covers this compare window (the server sends the previous period only). */
+const sPrevOk = (data, cw) => !!cw && prevMatches(data && data.window && data.window.pf, data && data.window && data.window.pt, cw, 'previous');
+
+/** salesWalk(brand, win, { compare }): Gross sales, minus Discounts, minus Returns, plus Shipping charged, equals
+    Store sales. rows: [{ id, label, value, sign, pctOfGross, prev, changePts }], total (the Store sales tile),
+    equalsStoreSales (the rows, an "Other" row included, land on the tile). An "Other" row only on a real gap. */
+export async function salesWalk(brand, win, opts = {}) {
+  const b = full(brand); win = winOf(b, win);
+  const base = { key: 'sales_walk', label: 'Sales breakdown', rows: [], total: null, equalsStoreSales: false, gap: null, compareNote: null, scope: STORE_SCOPE.all.id, includes: STORE_SCOPE.all.label };
+  if (b === 'all') return { ...base, ...S_STATE({ window: win, state: 'pending', stateNote: 'One brand at a time' }) };
+  const [st, sales] = await Promise.all([sStoreRow(b, win, opts), storeSales(b, win, { compare: 'none', breakdown: false, series: false, goal: false, fresh: opts.fresh })]);
+  const sc = st.row && st.row.cur;
+  const source = st.row ? storeSourceOf(st.row, win) : src('shopify');
+  if (!sc || !okNum(sc.gross)) return { ...base, ...S_STATE({ source, window: win, asOf: st.asOf, state: st.error ? 'error' : 'pending', stateNote: st.error ? String(st.error.message || st.error) : 'The store read has no gross sales for these dates' }) };
+  const kind = compareKind(opts), cw = kind ? compareWindow(win, kind) : null;
+  const pv = cw && sPrevOk(st.data, cw) ? st.row.prev : null;
+  const parts = [['gross', 'Gross sales', 'gross', 1], ['discounts', 'Discounts', 'discounts', -1], ['returns', 'Returns', 'returns', -1], ['shipping', 'Shipping charged', 'shipping', 1]];
+  const rows = parts.map(([id, label, f, sign]) => {
+    const value = num(sc[f]), prev = pv ? num(pv[f]) : null;
+    const share = sPct(value, sc.gross), pshare = pv ? sPct(prev, pv.gross) : null;
+    return { id, label, value, sign, pctOfGross: share, prev, changePts: share != null && pshare != null ? r2((share - pshare) * 100) : null };
+  });
+  const walked = r2(rows.reduce((t, r) => t + (r.value || 0) * r.sign, 0));
+  const total = sales.value;
+  if (okNum(total) && Math.abs(total - walked) > 0.5) {
+    const g = r2(total - walked);
+    const scp = sales.scope ? STORE_SCOPE[sales.scope] || STORE_SCOPE.all : STORE_SCOPE.all;
+    rows.push({ id: 'other', label: scp.webOnly ? 'Other channels and not matched' : 'Not matched', value: Math.abs(g), sign: g < 0 ? -1 : 1, pctOfGross: sPct(Math.abs(g), sc.gross), prev: null, changePts: null });
+  }
+  const sum = r2(rows.reduce((t, r) => t + (r.value || 0) * r.sign, 0));
+  const prevTotal = pv ? r2(['gross', 'shipping'].reduce((t, k) => t + (num(pv[k]) || 0), 0) - ['discounts', 'returns'].reduce((t, k) => t + (num(pv[k]) || 0), 0)) : null;
+  return { ...base, rows, total, totalPctOfGross: sPct(total, sc.gross), prevTotal, walked, gap: okNum(total) ? r2(total - walked) : null, equalsStoreSales: okNum(total) && Math.abs(sum - total) < 0.01,
+    scope: sales.scope || STORE_SCOPE.all.id, includes: sales.includes || STORE_SCOPE.all.label,
+    compareNote: kind && !pv ? (kind === 'previous' ? 'The store read did not send the previous period' : 'The store read sends the previous period only') : null,
+    ...S_STATE({ source, window: win, asOf: st.asOf, state: total == null ? 'pending' : 'ok', stateNote: total == null ? sales.stateNote || 'Store sales not synced yet' : null }) };
+}
+
+/* Discounts and refunds: dollars as the value, the rate as parts (part over whole); lower is better. */
+async function storeMoneyLine(key, brand, win, opts = {}) {
+  const b = full(brand); win = winOf(b, win);
+  const L = key === 'discounts'
+    ? { label: 'Discounts', field: 'discounts', den: 'Gross sales', definitionText: 'Money taken off orders by discount codes and automatic discounts.', formula: 'Discount rate = discounts / gross sales' }
+    : { label: 'Refunds', field: 'returns', den: 'Store sales', definitionText: 'Money refunded on returned orders in these dates.', formula: 'Refund rate = refunds / store sales' };
+  let source = src('shopify');
+  if (b === 'all') return { ...mk(key, b, win, { value: null, state: 'pending', stateNote: 'One brand at a time', label: L.label, format: 'money', source }), better: 'down', rate: null };
+  const [st, sales] = await Promise.all([sStoreRow(b, win, opts), storeSales(b, win, { compare: 'none', breakdown: false, series: false, goal: false, fresh: opts.fresh })]);
+  const sc = st.row && st.row.cur;
+  if (st.row) source = storeSourceOf(st.row, win);
+  if (!sc) return { ...mk(key, b, win, { value: null, label: L.label, format: 'money', source, state: st.error ? 'error' : 'pending', stateNote: st.error ? String(st.error.message || st.error) : 'Not in the store read for these dates' }), better: 'down', rate: null };
+  const value = num(sc[L.field]);
+  const den = key === 'discounts' ? num(sc.gross) : sales.value;
+  const rate = sPct(value, den);
+  const kind = compareKind(opts), cw = kind ? compareWindow(win, kind) : null;
+  const pv = cw && sPrevOk(st.data, cw) ? st.row.prev : null;
+  let compare = null;
+  if (pv) {
+    const then = num(pv[L.field]);
+    const delta = okNum(value) && okNum(then) ? value - then : null;
+    compare = { kind, window: cw, value: then, delta: r2(delta), deltaPct: delta != null && then ? delta / Math.abs(then) : null, better: delta == null || delta === 0 ? null : delta < 0 };
+  }
+  const m = mk(key, b, win, { value, label: L.label, format: 'money', source, asOf: st.asOf, definitionText: L.definitionText, formula: L.formula, compare,
+    compareNote: kind && !pv ? 'Compare: the store read sends the previous period only' : null,
+    parts: { num: value, den, denLabel: L.den } });
+  return { ...m, better: 'down', rate, rateLabel: L.label === 'Discounts' ? 'of gross sales' : 'of store sales' };
+}
+export const discounts = (b, w, o) => storeMoneyLine('discounts', b, w, o);
+export const refunds = (b, w, o) => storeMoneyLine('refunds', b, w, o);
+
+/** salesByDay(brand, win, opts): { rows: [{ date, sales, orders, aov, newCustomers, spend, mer }], total } from the
+    same metrics as the tiles (store sales, orders, new customers, ad spend), so the total row IS the tiles. AOV and
+    MER per day and in the total are sum over sum. */
+export async function salesByDay(brand, win, opts = {}) {
+  const b = full(brand); win = winOf(b, win);
+  const o = { compare: 'none', breakdown: false, goal: false, series: true, fresh: opts.fresh };
+  const [sales, ords, nc, spend] = await Promise.all([storeSales(b, win, o), orders(b, win, o), newCustomers(b, win, o), adSpend(b, win, o)]);
+  const by = (m, d) => { const p = (m.series || []).find(x => x.date === d); return p ? p.value : null; };
+  const dates = [...new Set([...(sales.series || []), ...(ords.series || [])].map(p => p.date))].filter(Boolean).sort();
+  const rows = dates.map(date => {
+    const s = by(sales, date), n = by(ords, date), sp = by(spend, date);
+    return { date, sales: s, orders: n, aov: div(s, n), newCustomers: by(nc, date), spend: sp, mer: div(s, sp) };
+  });
+  const total = { sales: sales.value, orders: ords.value, aov: div(sales.value, ords.value), newCustomers: nc.value, spend: spend.value, mer: div(sales.value, spend.value) };
+  const bad = [sales, ords, nc].find(m => m.state === 'error' || m.state === 'not_connected');
+  return { key: 'sales_by_day', label: 'Sales by day', rows, total, spendNote: spend.seriesNote || null, sample: isSample(),
+    ...S_STATE({ source: sales.source, window: win, asOf: sales.asOf, state: bad ? bad.state : rows.length ? 'ok' : 'pending', stateNote: bad ? bad.stateNote : rows.length ? null : 'No days synced yet' }) };
+}
+
+/** salesChannels(brand, win): Online store (store sales, with its scope label), Amazon and TikTok Shop from the store
+    read. show is false unless Amazon or TikTok Shop sold something. */
+export async function salesChannels(brand, win, opts = {}) {
+  const b = full(brand); win = winOf(b, win);
+  if (b === 'all') return { key: 'sales_channels', rows: [], total: null, show: false, ...S_STATE({ window: win, state: 'pending', stateNote: 'One brand at a time' }) };
+  const so = { compare: 'none', breakdown: false, series: false, goal: false, fresh: opts.fresh };
+  const [st, sales, ords] = await Promise.all([sStoreRow(b, win, opts), storeSales(b, win, so), orders(b, win, so)]);
+  const sc = st.row && st.row.cur;
+  const amazon = sc && sc.amazon ? { sales: num(sc.amazon.sales), orders: num(sc.amazon.orders) } : null;
+  const tts = sc && sc.tiktok_shop ? { sales: num(sc.tiktok_shop.sales), orders: num(sc.tiktok_shop.orders) } : null;
+  const show = !!((amazon && amazon.sales > 0) || (tts && tts.sales > 0));
+  const scope = scopeOf(sales);
+  const tw = src('triple_whale', 'As Triple Whale reads the channel');
+  const rows = [{ id: 'shopify', label: 'Online store', note: scope.label, sales: sales.value, orders: ords.value, source: sales.source }];
+  if (amazon && amazon.sales > 0) rows.push({ id: 'amazon', label: 'Amazon', note: null, sales: amazon.sales, orders: amazon.orders, source: tw });
+  if (tts && tts.sales > 0) rows.push({ id: 'tiktok', label: 'TikTok Shop', note: null, sales: tts.sales, orders: tts.orders, source: tw });
+  const total = rows.every(r => okNum(r.sales)) ? r2(rows.reduce((t, r) => t + r.sales, 0)) : null;
+  rows.forEach(r => { r.share = sPct(r.sales, total); });
+  return { key: 'sales_channels', rows, total, show, scopeLabel: scope.label,
+    ...S_STATE({ source: sales.source || src('shopify'), window: win, asOf: st.asOf, state: sc ? 'ok' : st.error ? 'error' : 'pending' }) };
+}
+
+/** productRowsFrom(storeAnswer, { brand, win, asOf }): the store read's top products as rows { id, title, orders,
+    sales, share } (share of the listed products' sales). approx: Triple Whale orders, first 3 items per cart, top 12. */
+export function productRowsFrom(answer, { brand, win, asOf = null } = {}) {
+  const b = brandObj(brand);
+  const row = answer && Array.isArray(answer.brands) ? answer.brands.find(x => !x.act_id || (b !== 'all' && x.act_id === b.id)) || null : null;
+  const list = row && Array.isArray(row.products) ? row.products : null;
+  const source = src('triple_whale', 'About: Triple Whale orders, first 3 items per cart, top 12');
+  if (!list) return { key: 'products', rows: [], total: null, approx: true, note: source.note, ...S_STATE({ source, window: win, asOf, state: 'pending', stateNote: 'No products in the store read for these dates' }) };
+  const rows = list.map(p => ({ id: String(p.id), title: p.title || String(p.id), orders: num(p.orders), sales: num(p.revenue ?? p.sales) }));
+  const total = r2(rows.reduce((t, r) => t + (r.sales || 0), 0));
+  rows.forEach(r => { r.share = sPct(r.sales, total); });
+  rows.sort((x, y) => (y.sales || 0) - (x.sales || 0));
+  return { key: 'products', rows, total, sold: rows.filter(r => r.orders > 0).length, top: rows[0] || null, approx: true, note: source.note, ...S_STATE({ source, window: win, asOf, state: rows.length ? 'ok' : 'pending', stateNote: rows.length ? null : 'No product sold in these dates' }) };
+}
+/** productRows(brand, win): the store read (/api/hub/store) through productRowsFrom. */
+export async function productRows(brand, win, opts = {}) {
+  const b = full(brand); win = winOf(b, win);
+  if (b === 'all') return productRowsFrom(null, { brand: b, win });
+  const s = await loadStore(b, win, opts);
+  const out = productRowsFrom(s.data, { brand: b, win, asOf: s.asOf });
+  return s.error && !s.data ? { ...out, state: 'error', stateNote: String(s.error.message || s.error) } : out;
+}
+
+/** productSpendFrom(stockads, { win, error }): Meta spend tied to each product (Triple Whale orders over the last 30
+    days, fixed), by product id. Read with or without a stock feed. -> { byId: { id: { adSpend30, ads, adIds } },
+    window: { from, to }, state ok | error | none } */
+export function productSpendFrom(stockads, { win, error = null, asOf = null } = {}) {
+  const source = src('meta', 'Meta spend tied to products through Triple Whale orders, last 30 days');
+  if (!stockads || !stockads.products) {
+    return { key: 'product_spend', byId: {}, adsWindow: null, ...S_STATE({ source, window: win, asOf, state: error ? 'error' : 'none', stateNote: error ? 'Meta spend by product did not load: ' + error : 'No Meta spend by product for this brand' }) };
+  }
+  const byId = {};
+  Object.entries(stockads.products).forEach(([id, v]) => { byId[String(id)] = { adSpend30: num(v && v.spend), ads: num(v && v.ads), adIds: [] }; });
+  Object.entries(stockads.ads || {}).forEach(([ad, list]) => (list || []).forEach(([pid]) => { const k = String(pid); if (!byId[k]) byId[k] = { adSpend30: 0, ads: 0, adIds: [] }; byId[k].adIds.push(String(ad)); }));
+  return { key: 'product_spend', byId, adsWindow: stockads.from ? { from: stockads.from, to: stockads.to } : null, ...S_STATE({ source, window: win, asOf, state: 'ok' }) };
+}
+
+/** stockRowsFrom({ brands, state, stockads, products, error }, { win, asOf, lowDays }): the stock feed by product.
+    brands: the what=brands answer (no feed: not_connected, never zeros); error: the brands or state read failed
+    ("did not load", never "not connected"). Per row: onHand, daysLeft (the feed's runOutDays; 0 when out), status:
+    out (nothing on hand, or Supply's own status out), low (days left under the brand's low line, lowDays: v5's
+    stock_low_days, default 30; Supply's cover_days is the order cover, never the low line), else ok. spendOnLow: Meta
+    spend (stockads, last 30 days) on low or out rows. */
+export function stockRowsFrom({ brands = null, state = null, stockads = null, products = null, error = null } = {}, { win, asOf = null, lowDays = 30 } = {}) {
+  const source = src('shopify', 'Stock feed: the store inventory');
+  const low0 = okNum(lowDays) && +lowDays > 0 ? +lowDays : 30;
+  if (error) return { key: 'stock', rows: [], lowDays: low0, spendOnLow: null, ...S_STATE({ source, window: win, asOf, state: 'error', stateNote: 'Stock did not load: ' + error }) };
+  const feed = brands && Array.isArray(brands.brands) && brands.brands.length > 0;
+  if (!feed || !state || !Array.isArray(state.products)) {
+    return { key: 'stock', rows: [], lowDays: low0, spendOnLow: null, ...S_STATE({ source, window: win, asOf, state: 'not_connected', stateNote: 'No stock feed connected' }) };
+  }
+  const spend = productSpendFrom(stockads, { win });
+  const titles = new Map(((products && products.rows) || []).map(p => [String(p.id), p.title]));
+  const live = state.products.filter(p => p && p.status !== 'off' && p.status !== 'drop_done' && ((+p.velocity || 0) > 0.001 || (+p.onHand || 0) > 0 || (+p.incoming || 0) > 0));
+  const rows = live.map(p => {
+    const id = String(p.id), onHand = Math.max(0, num(p.onHand) || 0), selling = (+p.velocity || 0) > 0.001;
+    const out = onHand <= 0 || p.status === 'out';
+    const daysLeft = out ? 0 : selling && okNum(p.runOutDays) ? Math.round(+p.runOutDays) : null;
+    const status = out ? 'out' : daysLeft != null && daysLeft < low0 ? 'low' : 'ok';
+    const sp = spend.byId[id] || null;
+    return { id, title: p.title || titles.get(id) || id, onHand, perDay: num(p.velocity), daysLeft, status,
+      restock: p.incomingLands || null, incoming: num(p.incoming) || 0, adSpend30: sp ? sp.adSpend30 : spend.state === 'ok' ? 0 : null,
+      variants: (p.variants || []).map(v => ({ title: v.axis || v.title || v.sku || '', onHand: Math.max(0, num(v.onHand) || 0), daysLeft: (+v.onHand || 0) <= 0 ? 0 : okNum(v.runOutDays) ? Math.round(+v.runOutDays) : null })) };
+  });
+  const order = { out: 0, low: 1, ok: 2 };
+  rows.sort((x, y) => order[x.status] - order[y.status] || (x.daysLeft ?? 9e9) - (y.daysLeft ?? 9e9));
+  const spendOnLow = spend.state === 'ok' ? r2(rows.filter(r => r.status !== 'ok').reduce((t, r) => t + (r.adSpend30 || 0), 0)) : null;
+  const low = rows.filter(r => r.status === 'low').length, out = rows.filter(r => r.status === 'out').length;
+  return { key: 'stock', rows, lowDays: low0, spendOnLow, low, out, lowOrOut: low + out,
+    ...S_STATE({ source, window: win, asOf: asOf || (state.today ? state.today + 'T12:00:00Z' : null), state: 'ok' }) };
+}
+
+/** The Analytics answer is usable: no error, sessions read. */
+const sGaOk = ga => !!(ga && !ga.error && ga.cur && okNum(ga.cur.sessions) && +ga.cur.sessions > 0);
+/** The Analytics read's state: ok, not_connected (the worker says not_linked), pending (no sessions in these dates)
+    or error (no answer, or another error: "did not load" with the reason). */
+function sGaState(ga, note) {
+  if (sGaOk(ga)) return { state: 'ok', note: null };
+  if (ga && ga.error === 'not_linked') return { state: 'not_connected', note: 'Google Analytics is not connected' };
+  if (ga && !ga.error) return { state: 'pending', note: 'Google Analytics has no sessions for these dates' };
+  const why = note || (ga && ga.error ? String(ga.error) : null);
+  return { state: 'error', note: 'Google Analytics did not load' + (why ? ': ' + why : '') };
+}
+/** websiteFunnelFrom({ ga, gaNote, storeFunnel }, { win, asOf }): Sessions, Add to cart, Checkout, Orders. Each step's
+    rate is to sessions, now and in the previous period (one base for the chart and its previous line). Google
+    Analytics event counts first; without it the Triple Whale pixel funnel (metrics.storeFunnel), its source naming
+    why (not connected, or did not load); neither: the Analytics state. Also conversion by day and devices. */
+export function websiteFunnelFrom({ ga = null, gaNote = null, storeFunnel: sf = null } = {}, { win, asOf = null } = {}) {
+  const chg = (a, b) => (okNum(a) && okNum(b) && +b !== 0 ? +a / +b - 1 : null);
+  const step = (id, label, value, sessions, prev, prevSessions) => ({ id, label, value: num(value), rate: sPct(value, sessions), prev: num(prev), prevRate: sPct(prev, prevSessions),
+    change: chg(value, prev), rateChange: chg(sPct(value, sessions), sPct(prev, prevSessions)) });
+  const gs = sGaState(ga, gaNote);
+  if (gs.state === 'ok') {
+    const c = ga.cur, p = ga.prev && okNum(ga.prev.sessions) ? ga.prev : null;
+    const steps = [step('sessions', 'Sessions', c.sessions, c.sessions, p && p.sessions, p && p.sessions), step('carts', 'Add to cart', c.addToCarts, c.sessions, p && p.addToCarts, p && p.sessions),
+      step('checkouts', 'Checkout', c.checkouts, c.sessions, p && p.checkouts, p && p.sessions), step('orders', 'Orders', c.ecommercePurchases, c.sessions, p && p.ecommercePurchases, p && p.sessions)].filter(s => s.value != null);
+    const days = (ga.days || []).map(d => ({ date: d.date, sessions: num(d.sessions), orders: num(d.ecommercePurchases ?? d.purchases), rate: sPct(d.ecommercePurchases ?? d.purchases, d.sessions) }));
+    const prevDays = (ga.prev_days || []).map(d => ({ date: d.date, sessions: num(d.sessions), orders: num(d.ecommercePurchases ?? d.purchases), rate: sPct(d.ecommercePurchases ?? d.purchases, d.sessions) }));
+    const devices = (ga.devices || []).map(d => ({ id: String(d.device || 'other'), label: d.device ? String(d.device).charAt(0).toUpperCase() + String(d.device).slice(1) : 'Other', sessions: num(d.sessions), orders: num(d.ecommercePurchases), conversion: sPct(d.ecommercePurchases, d.sessions), atcRate: sPct(d.addToCarts, d.sessions) }));
+    return { key: 'website_funnel', via: 'google_analytics', base: 'sessions', steps, days, prevDays, devices, hasPrev: !!p, gaState: 'ok', gaNote: null,
+      ...S_STATE({ source: src('google_analytics', 'Event counts'), window: win, asOf, state: 'ok' }) };
+  }
+  if (sf && sf.state === 'ok') {
+    const pr = sf.prev || null;
+    const steps = [step('sessions', 'Sessions', sf.sessions, sf.sessions, pr && pr.sessions, pr && pr.sessions), step('carts', 'Add to cart', sf.carts, sf.sessions, pr && pr.carts, pr && pr.sessions),
+      step('orders', 'Orders', sf.orders, sf.sessions, pr && pr.orders, pr && pr.sessions)].filter(s => s.value != null);
+    return { key: 'website_funnel', via: 'pixel', base: 'sessions', steps, days: [], prevDays: [], devices: [], hasPrev: !!pr, gaState: gs.state, gaNote: gs.note,
+      ...S_STATE({ source: src('triple_whale', gs.note + ': sessions and add to carts from the Triple Whale pixel, orders from the store'), window: win, asOf: asOf || sf.asOf, state: 'ok' }) };
+  }
+  return { key: 'website_funnel', via: null, base: 'sessions', steps: [], days: [], prevDays: [], devices: [], hasPrev: false, gaState: gs.state, gaNote: gs.note,
+    ...S_STATE({ source: src('google_analytics'), window: win, asOf, state: gs.state === 'error' ? 'error' : gs.state, stateNote: gs.note + (sf && sf.state === 'error' ? '. The pixel read did not load either' : '. The pixel read has no sessions') }) };
+}
+
+/** A landing page's key: the path with the query and trailing slash dropped. */
+export function pagePath(u) {
+  const strip = p => (p && p !== '/' ? p.replace(/\/+$/, '') || '/' : '/');
+  try { return strip(new URL(u).pathname); } catch { return strip(String(u || '').split(/[?#]/)[0]); }
+}
+const sHost = u => { try { return new URL(u).host.replace(/^www\./, '').toLowerCase(); } catch { return ''; } };
+/** landingRowsFrom({ ga, gaNote, creative, adsState, adsNote, links, model }, { win, asOf }): one row per landing page
+    (query and trailing slash dropped; Analytics rows on one key add up: sessions, add to carts, orders, page sales,
+    previous sessions, and engagement weighted by sessions): conversion, add to cart rate, bounce and page sales from
+    Analytics; the Meta ads whose link points there with their spend, credited sales and ROAS (sum over sum, the model
+    named). unreadSpend: the spend of ads whose link was not read (rows' ad spend + unreadSpend = every ad's spend).
+    A failed ads read: adsState 'error', spend null (never $0). */
+export function landingRowsFrom({ ga = null, gaNote = null, creative = [], adsState = 'ok', adsNote = null, links = null, model = null } = {}, { win, asOf = null } = {}) {
+  const m = modelOf(model || attribution());
+  const adsFailed = adsState === 'error';
+  const linkOf = id => { const v = links instanceof Map ? links.get(String(id)) : links ? links[String(id)] : null; return v && typeof v === 'object' ? v.link || null : v || null; };
+  const thumbOf = id => { const v = links instanceof Map ? links.get(String(id)) : links ? links[String(id)] : null; return v && typeof v === 'object' ? v.thumb || null : null; };
+  const ads = adsFailed ? [] : (creative || []).filter(a => a && okNum(a.spend) && +a.spend > 0).map(a => ({ id: String(a.id), name: a.name, spend: +a.spend, revenue: num(a.revenue ?? a[m.revenue]), purchases: num(a.purchases),
+    roas: div(a.revenue ?? a[m.revenue], a.spend), status: a.status || null, adsetName: a.adsetName || null, thumb: a.thumb || thumbOf(a.id), mediaType: a.mediaType || a.media_type || null, link: linkOf(a.id) || a.landingUrl || a.landing_url || null }));
+  const hosts = new Map();
+  ads.forEach(a => { if (a.link) { const hst = sHost(a.link); if (hst) hosts.set(hst, (hosts.get(hst) || 0) + 1); } });
+  const home = [...hosts.entries()].sort((x, y) => y[1] - x[1])[0]?.[0] || '';
+  const rows = new Map();
+  const gs = sGaState(ga, gaNote);
+  const add = (a, b) => (a == null && b == null ? null : (a || 0) + (b || 0));
+  if (gs.state === 'ok') for (const r of ga.landing || []) {
+    if (!r || !r.page || r.page === '(not set)') continue;
+    const key = pagePath(r.page);
+    const sess = num(r.sessions), eng = okNum(r.engagementRate) && okNum(sess) ? +r.engagementRate * sess : null;
+    const prev = rows.get(key);
+    if (prev) {
+      prev.sessions = add(prev.sessions, sess); prev.carts = add(prev.carts, num(r.addToCarts)); prev.orders = add(prev.orders, num(r.ecommercePurchases));
+      prev.pageSales = add(prev.pageSales, num(r.purchaseRevenue)); prev.prevSessions = add(prev.prevSessions, r.prev ? num(r.prev.sessions) : null);
+      prev.engagedSessions = prev.engagedSessions != null && eng != null ? prev.engagedSessions + eng : null; prev.merged = (prev.merged || 1) + 1;
+      continue;
+    }
+    rows.set(key, { page: key, gaPage: r.page, title: r.pageTitle || r.title || null, sessions: sess, carts: num(r.addToCarts), orders: num(r.ecommercePurchases), pageSales: num(r.purchaseRevenue),
+      engagedSessions: eng, prevSessions: r.prev ? num(r.prev.sessions) : null, outside: false, ads: [] });
+  }
+  let unreadSpend = 0, unread = 0;
+  for (const a of ads) {
+    if (!a.link) { unreadSpend += a.spend; unread++; continue; }
+    const hst = sHost(a.link), pg = pagePath(a.link);
+    const key = !home || hst === home ? pg : hst + pg;
+    if (!rows.has(key)) rows.set(key, { page: key, gaPage: null, title: null, sessions: null, carts: null, orders: null, pageSales: null, engagedSessions: null, prevSessions: null, outside: !!home && hst !== home, ads: [] });
+    rows.get(key).ads.push(a);
+  }
+  const list = [...rows.values()].map(r => {
+    r.ads.sort((x, y) => y.spend - x.spend);
+    const adSpend = r.ads.length ? r2(r.ads.reduce((t, a) => t + a.spend, 0)) : null;
+    const adSales = r.ads.length && r.ads.some(a => okNum(a.revenue)) ? r2(r.ads.reduce((t, a) => t + (a.revenue || 0), 0)) : null;
+    const engaged = sPct(r.engagedSessions, r.sessions);
+    return { ...r, engaged, conversion: sPct(r.orders, r.sessions), atcRate: sPct(r.carts, r.sessions), bounce: engaged != null ? r2((1 - engaged) * 10000) / 10000 : null,
+      adSpend, adSales, roas: div(adSales, adSpend), adCount: r.ads.length };
+  }).sort((x, y) => (y.sessions || 0) - (x.sessions || 0) || (y.adSpend || 0) - (x.adSpend || 0));
+  const totalSpend = adsFailed ? null : r2(ads.reduce((t, a) => t + a.spend, 0));
+  const state = list.length ? 'ok' : gs.state === 'ok' ? 'pending' : gs.state;
+  return { key: 'landing_pages', rows: list, site: home ? 'https://' + home : null, unreadSpend: adsFailed ? null : r2(unreadSpend), unread: adsFailed ? null : unread, totalSpend,
+    model: m.id, modelLabel: modelLabel(m.id, 'meta'), modelSource: m.tw ? 'triple_whale' : 'meta',
+    gaState: gs.state, gaNote: gs.note, adsState: adsFailed ? 'error' : 'ok', adsNote: adsFailed ? 'Meta ads did not load' + (adsNote ? ': ' + adsNote : '') : null,
+    ...S_STATE({ source: src('google_analytics', 'Pages: Google Analytics; ads: Meta spend, sales by ' + m.label), window: win, asOf, state, stateNote: list.length ? null : gs.state === 'ok' ? 'No landing pages in these dates' : gs.note }) };
+}
+
 /* ======================= ratios over the store ======================= */
 async function storeRatio(key, brand, win, opts, topFn, bottomFn) {
   const b = full(brand); win = winOf(b, win);
@@ -674,6 +970,229 @@ export async function metaDaily(brand, win, opts = {}) {
     window: (paid.data && paid.data.window) || null, asOf: paid.asOf ? new Date(paid.asOf).toISOString() : null, state: 'ok', stateNote: null };
 }
 export const cpa = (b, p, w, o) => platformRatio('cpa', b, p, w, o);
+
+/* ======================= customers (v6 Customers > Value and Channel overlap) =======================
+   Pure shapers over two reads the page's own reads.js makes (pages/customers/reads.js):
+     /api/customers?act&months=12&days=90&from&to   (the journey: Triple Whale order rows, tw_orders)
+     /api/hub/paths?act&from&to                     (paid ad clicks behind each order, tw_order_touch linearAll)
+   ctx = { brand, win, asOf }. Every return carries source, window and asOf; a number that cannot be read is null with
+   a state, never 0. LTV here is sales per customer (Triple Whale order totals), days since the first order. */
+const CUST_SRC = note => src('triple_whale', note || 'Order rows');
+const custAsOf = ctx => (ctx && ctx.asOf ? new Date(ctx.asOf).toISOString() : null);
+const custB = ctx => (ctx && ctx.brand ? brandObj(ctx.brand) : { id: null });
+/** The journey's own window: every customer in the order history (first 60 days of history left out of the curve). */
+function historyWin(j, ctx) {
+  const h = (j && j.history) || {};
+  const w = (ctx && ctx.win) || {};
+  return { from: h.from || null, to: h.to || null, label: 'All order history', dates: h.from && h.to ? h.from + ' to ' + h.to : 'All order history', tz: w.tz || DEFAULT_TZ, partial: false };
+}
+/** The journey block of a /api/customers answer, or a state. */
+export function journeyOf(answer) {
+  const j = answer && answer.journey;
+  if (!answer) return { state: 'error', stateNote: 'Could not read customers', journey: null };
+  if (!j) return { state: 'pending', stateNote: 'No customer journey in this answer', journey: null };
+  if (j.have === false) return { state: 'not_connected', stateNote: j.reason || 'Needs order history', journey: null };
+  return { state: 'ok', stateNote: null, journey: j };
+}
+const LOW_N = 30;
+
+/** Four tiles: 90-day LTV, Cost per new customer (the existing cac metric, last 90 days), LTV / cost, Repeat rate. */
+export function valueTilesFrom(answer, cacMetric, ctx = {}) {
+  const b = custB(ctx), J = journeyOf(answer), j = J.journey;
+  const hw = historyWin(j, ctx), asOf = custAsOf(ctx);
+  const fail = f => ({ ...f, state: J.state, stateNote: J.stateNote });
+  const p90 = j ? (j.curve || []).find(p => +p.days === 90) : null;
+  const ltv = mk('customer_ltv_90', b, hw, j ? { label: '90-day LTV', format: 'money', value: p90 ? num(p90.ltv) : null, source: CUST_SRC(), asOf,
+    definitionText: 'What a new customer spent in their first 90 days, first order included, among customers at least 90 days old.', formula: 'Sales from a customer in 90 days / customers' }
+    : fail({ label: '90-day LTV', format: 'money', value: null, source: CUST_SRC() }));
+  ltv.customers = p90 ? num(p90.customers) : null;
+  ltv.low = ltv.customers != null && ltv.customers < LOW_N;
+  const cost = cacMetric || mk('cac', b, ctx.win || hw, { value: null, state: 'pending', stateNote: 'Cost per new customer not read' });
+  /* the ratio follows its two parts: a cost that is pending or failed makes the ratio pending or failed, never "ok" with no value */
+  const costBad = cost.value == null || ['error', 'pending', 'not_connected'].includes(cost.state);
+  const ratio = mk('customer_ltv_cost', b, hw, { label: 'LTV / cost', format: 'ratio', value: costBad ? null : div(ltv.value, cost.value), source: src('app', '90-day LTV over cost per new customer'), asOf,
+    state: ltv.state !== 'ok' ? ltv.state : costBad ? (cost.state === 'error' ? 'error' : 'pending') : 'ok', stateNote: ltv.state !== 'ok' ? ltv.stateNote : costBad ? 'Cost per new customer: ' + (cost.stateNote || 'not read yet') : null,
+    definitionText: '90-day LTV over the cost per new customer of the last 90 days.', formula: '90-day LTV / Cost per new customer' });
+  const repeat = mk('customer_repeat_rate', b, hw, j ? { label: 'Repeat rate', format: 'pct', value: num(j.repeat_rate_ever), source: CUST_SRC(), asOf,
+    definitionText: 'Customers with two or more orders, over every customer counted.', formula: 'Customers with 2+ orders / customers' }
+    : fail({ label: 'Repeat rate', format: 'pct', value: null, source: CUST_SRC() }));
+  return { ltv, cost, ratio, repeat, state: J.state, stateNote: J.stateNote };
+}
+
+/** The LTV curve: one point per horizon (30, 60, 90, 180, 365), the cost line, the after product cost line when the
+    brand has a margin, and the payback day where that line crosses the cost (by interpolation, "about"). */
+export function ltvCurveFrom(answer, cost, ctx = {}) {
+  const J = journeyOf(answer), j = J.journey;
+  const base = { source: CUST_SRC(), window: historyWin(j, ctx), asOf: custAsOf(ctx), state: J.state, stateNote: J.stateNote };
+  if (!j) return { ...base, points: [], cost: null, margin: null, paybackDays: null, payback: 'none' };
+  const margin = okNum(answer.margin_pct) && +answer.margin_pct > 0 ? +answer.margin_pct : null;
+  const c = cost && okNum(cost.value) ? +cost.value : okNum(cost) ? +cost : null;
+  const points = (j.curve || []).map(p => ({ days: +p.days, label: 'Day ' + p.days, ltv: num(p.ltv), customers: num(p.customers), repeat: num(p.repeat_rate),
+    low: !(num(p.customers) >= LOW_N), afterCost: margin != null && okNum(p.ltv) ? +p.ltv * margin : null })).sort((a, b2) => a.days - b2.days);
+  let paybackDays = null, payback = 'none';
+  if (margin != null && c != null) {
+    const firstAc = okNum(j.first_aov) ? +j.first_aov * margin : null;
+    if (firstAc != null && firstAc >= c) { paybackDays = 0; payback = 'first_order'; }
+    else {
+      let prev = firstAc != null ? { days: 0, v: firstAc } : null;
+      for (const p of points) {
+        if (p.afterCost == null) continue;
+        if (p.afterCost >= c) {
+          paybackDays = prev && p.afterCost > prev.v ? Math.round(prev.days + ((c - prev.v) / (p.afterCost - prev.v)) * (p.days - prev.days)) : p.days;
+          payback = 'about';
+          break;
+        }
+        prev = { days: p.days, v: p.afterCost };
+      }
+      if (payback === 'none') payback = points.some(p => p.afterCost != null) ? 'never' : 'none';
+    }
+  }
+  return { ...base, points, cost: c, costLabel: c != null ? 'Cost per new customer ' + '$' + c.toFixed(2) : null, margin,
+    afterCostLabel: margin != null ? 'After product cost, from brand costs' : null, paybackDays, payback, firstAov: num(j.first_aov) };
+}
+
+/** Days in the month 'YYYY-MM'. */
+const monthDays = ym => (/^\d{4}-\d{2}/.test(ym || '') ? new Date(Date.UTC(+ym.slice(0, 4), +ym.slice(5, 7), 0)).getUTCDate() : 31);
+/** The cohort table: the last 14 first-order months, newest first. A month is "too new" until EVERY customer in it is
+    90 days in: age_days (from the 1st) >= 90 + days in the month - 1. Before that the server's 90-day LTV covers the
+    early part of the month only, so it is not shown. */
+export function cohortRowsFrom(answer, ctx = {}) {
+  const J = journeyOf(answer), j = J.journey;
+  const rows = j ? (j.cohorts || []).slice(-14).map(c => {
+    const tooNew = !(num(c.age_days) >= 90 + monthDays(c.month) - 1);
+    const ltv90 = tooNew ? null : num(c.ltv_90), cost = num(c.cac);
+    return { month: c.month, customers: num(c.customers), repeatRate: num(c.repeat_rate), ltv90, ltvNow: num(c.ltv_now), cost, ltvCost: tooNew ? null : (okNum(c.ltv_cac_90) ? +c.ltv_cac_90 : div(ltv90, cost)), tooNew, uncertain: !!c.uncertain, low: !(num(c.customers) >= LOW_N) };
+  }).reverse() : [];
+  return { rows, source: CUST_SRC('Cohorts by first order month; cost: Triple Whale spend over its new customers that month'), window: historyWin(j, ctx), asOf: custAsOf(ctx), state: J.state, stateNote: J.stateNote };
+}
+
+/** Repeat rate by days since the first order: one step per horizon. */
+export function repeatStepsFrom(answer, ctx = {}) {
+  const J = journeyOf(answer), j = J.journey;
+  const series = j ? (j.curve || []).map(p => ({ label: 'Day ' + p.days, days: +p.days, value: num(p.repeat_rate), n: num(p.customers) })).sort((a, b2) => a.days - b2.days) : [];
+  return { series, source: CUST_SRC(), window: historyWin(j, ctx), asOf: custAsOf(ctx), state: J.state, stateNote: J.stateNote };
+}
+
+/** Days from first to second order, binned (journey.gap_buckets), and the median. Pending when the server has no bins yet. */
+export function gapBinsFrom(answer, ctx = {}) {
+  const J = journeyOf(answer), j = J.journey;
+  const base = { source: CUST_SRC('Customers with 2 or more orders'), window: historyWin(j, ctx), asOf: custAsOf(ctx) };
+  if (!j) return { ...base, bins: [], median: null, total: null, medianBin: -1, state: J.state, stateNote: J.stateNote };
+  if (!Array.isArray(j.gap_buckets)) return { ...base, bins: [], median: num(j.days_to_second), total: null, medianBin: -1, state: 'pending', stateNote: 'Days to second order by bucket is not on this brand yet' };
+  const bins = j.gap_buckets.map(g => ({ from: +g.from, to: g.to == null ? null : +g.to, count: num(g.customers) || 0, label: g.to == null ? g.from + '+' : g.from + ' to ' + g.to }));
+  const median = num(j.days_to_second);
+  const medianBin = median == null ? -1 : bins.findIndex(b2 => median >= b2.from && (b2.to == null || median <= b2.to));
+  return { ...base, bins, median, medianBin, total: bins.reduce((t, b2) => t + b2.count, 0), state: 'ok', stateNote: null };
+}
+
+/** First product -> second product (2 columns) from products.first[].then[]. withNone adds "Other or no second order". */
+export function firstProductFlowFrom(answer, ctx = {}, { withNone = false, thumbs = null } = {}) {
+  const J = journeyOf(answer), j = J.journey;
+  const base = { source: CUST_SRC('Products in the cart before the order; top 8 first products, top 3 next'), window: historyWin(j, ctx), asOf: custAsOf(ctx), state: J.state, stateNote: J.stateNote };
+  const first = j && j.products ? j.products.first || [] : [];
+  const links = [], rows = [];
+  for (const p of first) {
+    const n = num(p.customers) || 0;
+    let used = 0;
+    for (const t of p.then || []) { const v = Math.min(num(t.customers) || 0, n - used); if (v > 0) { links.push({ from: '1:' + p.name, to: '2:' + t.name, value: v }); used += v; } }
+    if (withNone && n - used > 0) links.push({ from: '1:' + p.name, to: '2:Other or no second order', value: n - used });
+    rows.push({ id: p.id, name: p.name, customers: n, share: num(p.share), repeat90: num(p.repeat_rate) });
+  }
+  const tot = new Map();
+  links.forEach(l => { for (const id of [l.from, l.to]) tot.set(id, tot.get(id) || { i: 0, o: 0 }); tot.get(l.from).o += l.value; tot.get(l.to).i += l.value; });
+  const columns = [1, 2].map(c => [...tot.entries()].filter(([id]) => id.startsWith(c + ':'))
+    .map(([id, v]) => ({ id, label: id.slice(2), value: Math.max(v.i, v.o), thumb: thumbs ? thumbs[id.slice(2)] || null : null }))
+    .sort((a, b2) => (/^Other or no/.test(a.label) - /^Other or no/.test(b2.label)) || b2.value - a.value));
+  return { ...base, columns, links, rows, coverage: j && j.products ? num(j.products.coverage) : null };
+}
+
+/** New vs returning in the range (the journey's window block: orders and sales from people who bought before it). */
+export function newVsReturningFrom(window, prevWindow, ctx = {}) {
+  const one = w => (w && okNum(w.orders) ? { from: w.from, to: w.to, orders: { total: +w.orders, returning: num(w.returning_orders) || 0, new: +w.orders - (num(w.returning_orders) || 0) },
+    sales: { total: num(w.revenue), returning: num(w.returning_revenue) || 0, new: okNum(w.revenue) ? +w.revenue - (num(w.returning_revenue) || 0) : null }, returningShare: num(w.returning_share) } : null);
+  const now = one(window), prev = one(prevWindow);
+  return { now, prev, source: CUST_SRC('Returning = bought before the range opened'), window: (ctx && ctx.win) || null, asOf: custAsOf(ctx),
+    state: now ? 'ok' : 'pending', stateNote: now ? null : 'No orders in this range yet' };
+}
+
+/* ---------- channel overlap (/api/hub/paths) ---------- */
+const CH_ID = { Meta: 'meta', Google: 'google', TikTok: 'tiktok', Pinterest: 'pinterest', 'Email and SMS': 'email', 'Organic and direct': 'direct' };
+export const channelId = name => CH_ID[name] || 'other';
+function pathsState(paths) {
+  if (!paths) return { state: 'error', stateNote: 'Could not read the paths' };
+  if (paths.error) return { state: 'error', stateNote: String(paths.error) };
+  if (!okNum(paths.orders)) return { state: 'pending', stateNote: 'No paths for this range yet' };
+  return { state: 'ok', stateNote: null };
+}
+const pathsWin = (paths, ctx) => (paths && paths.from && paths.to ? { ...((ctx && ctx.win) || {}), from: paths.from, to: paths.to } : (ctx && ctx.win) || null);
+
+/** Claimed vs real: each channel claims every order it touched; the real count is each order once.
+    doublePct = (claimed - real) / real. matrixPct: share of the ROW channel's orders that also touched the COLUMN
+    channel; a cell under 30 orders keeps its count only (no percent). */
+export function overlapFrom(paths, ctx = {}) {
+  const S = pathsState(paths);
+  const base = { source: CUST_SRC('Paid ad clicks per order, Triple Whale linear (all)'), window: pathsWin(paths, ctx), asOf: custAsOf(ctx), ...S };
+  if (S.state !== 'ok') return { ...base, claimed: null, real: null, doublePct: null, store: null, rows: [], matrixPct: { labels: [], values: [], counts: [] }, low: false };
+  const C = paths.channels || [], M = paths.matrix || [];
+  const rows = (paths.solo || []).map(r => ({ channel: r.channel, id: channelId(r.channel), touched: num(r.orders) || 0, solo: num(r.solo) || 0, shared: num(r.shared) || 0, revenue: num(r.revenue) }));
+  const claimed = rows.reduce((t, r) => t + r.touched, 0), real = +paths.orders;
+  const keep = C.map((_, i) => i).filter(i => (M[i] || [])[i] > 0);
+  const counts = keep.map(i => keep.map(k => M[i][k]));
+  const values = keep.map(i => keep.map(k => (M[i][i] && M[i][k] >= LOW_N ? M[i][k] / M[i][i] : null)));
+  return { ...base, claimed, real, doublePct: real ? (claimed - real) / real : null, store: num(paths.store_orders), revenue: num(paths.revenue),
+    rows, matrixPct: { labels: keep.map(i => C[i]), values, counts }, low: real < LOW_N, capped: !!paths.capped, cut: paths.cut || null };
+}
+
+/** The ribbon: columns and links for kit flowChart. by 'channel': first ad click -> last ad click -> order source
+    (3 columns); by 'ad': first ad -> last ad (2 columns), ads past the top `top` folded into "Other ads".
+    Link sums equal orders; every node's value is the larger of what flows in and out. */
+export function pathFlowFrom(paths, { by = 'channel', thumbs = null, top = 8 } = {}, ctx = {}) {
+  const S = pathsState(paths);
+  const base = { source: CUST_SRC('Paid ad clicks only; email and organic are the order’s last click only'), window: pathsWin(paths, ctx), asOf: custAsOf(ctx), ...S, by };
+  if (S.state !== 'ok') return { ...base, columns: [], links: [], orders: null, columnLabels: [] };
+  const raw = by === 'ad' ? paths.ad_flow || [] : paths.flow || [];
+  const keyOf = n => (by === 'ad' ? n.col + ':' + n.id : n.col + ':' + n.name);
+  /* fold ads past the top N per column into Other ads (the server folds too; this keeps any answer honest) */
+  let keepIds = null;
+  if (by === 'ad') {
+    const score = new Map();
+    raw.forEach(l => { for (const n of [l.from, l.to]) if (n.id !== 'other') score.set(n.col + ':' + n.id, (score.get(n.col + ':' + n.id) || 0) + (num(l.orders) || 0)); });
+    keepIds = new Set([1, 2].flatMap(c => [...score.entries()].filter(([k]) => k.startsWith(c + ':')).sort((a, b2) => b2[1] - a[1]).slice(0, top).map(([k]) => k)));
+  }
+  const nodeOf = n => (by === 'ad' && (n.id === 'other' || !keepIds.has(keyOf(n))) ? { key: n.col + ':other', label: 'Other ads', platform: null, adId: null } : { key: keyOf(n), label: n.name, platform: n.platform || n.name, adId: by === 'ad' ? n.id : null });
+  const linkMap = new Map(), info = new Map();
+  raw.forEach(l => {
+    const a = nodeOf(l.from), z = nodeOf(l.to), v = num(l.orders) || 0;
+    if (!v) return;
+    info.set(a.key, a); info.set(z.key, z);
+    const k = a.key + '>' + z.key;
+    linkMap.set(k, { from: a.key, to: z.key, value: (linkMap.has(k) ? linkMap.get(k).value : 0) + v });
+  });
+  const links = [...linkMap.values()];
+  const tot = new Map();
+  links.forEach(l => { for (const id of [l.from, l.to]) if (!tot.has(id)) tot.set(id, { i: 0, o: 0 }); tot.get(l.from).o += l.value; tot.get(l.to).i += l.value; });
+  const ncol = by === 'ad' ? 2 : 3;
+  const columns = Array.from({ length: ncol }, (_, c) => [...tot.entries()].filter(([id]) => id.startsWith((c + 1) + ':')).map(([id, v]) => {
+    const n = info.get(id);
+    return { id, label: n.label, value: Math.max(v.i, v.o), thumb: thumbs && n.adId ? thumbs[n.adId] || null : null, logo: by === 'channel' ? channelId(n.label) : n.platform ? channelId(n.platform) : null };
+  }).sort((a, b2) => (a.label === 'Other ads') - (b2.label === 'Other ads') || b2.value - a.value));
+  return { ...base, columns, links, orders: +paths.orders,
+    columnLabels: by === 'ad' ? ['First ad clicked', 'Last ad clicked'] : ['First ad click', 'Last ad click', 'Order source'] };
+}
+
+/** The ranked paths: shares add to 100% ("Other paths" folds the rest of the orders). */
+export function pathRowsFrom(paths, ctx = {}) {
+  const S = pathsState(paths);
+  const base = { source: CUST_SRC('Repeats in a row collapsed: Meta, Meta, Google reads Meta then Google'), window: pathsWin(paths, ctx), asOf: custAsOf(ctx), ...S };
+  if (S.state !== 'ok') return { ...base, rows: [], total: null };
+  const total = +paths.orders;
+  const top = (paths.top_paths || []).filter(p => Array.isArray(p.path) && p.path.length);
+  const rows = top.map(p => ({ label: p.path.join(' then '), chain: p.path.map(c => ({ id: channelId(c), label: c })), value: num(p.orders) || 0, revenue: num(p.revenue) }));
+  const shown = rows.reduce((t, r) => t + r.value, 0);
+  if (total > shown) rows.push({ label: 'Other paths', chain: null, value: total - shown, revenue: null, other: true });
+  rows.forEach(r => { r.share = total ? r.value / total : null; });
+  return { ...base, rows, total };
+}
 
 /* ======================= by key ======================= */
 const BY_KEY = {
@@ -1284,6 +1803,219 @@ export function runningEstimate(today, ref, through) {
   out[through - 1] = r2(t);
   for (let i = through; i < 24; i++) { t += (+ref[i] || 0) * k; out[i] = r2(t); }
   return out;
+}
+
+/* ======================= plan: pace, profit, calendar (v6 track P) =======================
+   The numbers behind Plan > Pace, Profit and Calendar. Pure shapers take the answers the page's reads.js read
+   (/api/forecast, /api/plan, /api/season, /api/customers and /api/calendar have no sample fixture) plus Metrics from
+   this file; one loader (eventResults) reads the store numbers over an event's dates. Every return carries source,
+   window, asOf and state; a number that cannot be read is null, never 0. Ratios are sum over sum. */
+const monthLen = ym => new Date(Date.UTC(+String(ym).slice(0, 4), +String(ym).slice(5, 7), 0)).getUTCDate();
+const isoOf = a => (a == null ? null : isFinite(Date.parse(a)) ? new Date(a).toISOString() : isFinite(+a) ? new Date(+a).toISOString() : null);
+const mval = m => (m && m.state !== 'error' && m.state !== 'not_connected' && okNum(m.value) ? +m.value : null);
+const near = (a, b, tol = 0.01) => okNum(a) && okNum(b) && Math.abs(+a - +b) <= tol;
+
+/** paceFrom({ sales, spend, mer, last7, plan, forecast, planned, day, month, current }, { brand, win, asOf })
+    sales, spend, mer: the month so far as Metrics (sales with its series by day); last7: Store sales for the last 7
+    closed days (a Metric, or null); plan: { sales, spend }, the month plan (kit/monthpace.js monthPlan, the number Home
+    prints); forecast: the /api/forecast answer (the current month only); planned: /api/plan's flag, false = nobody
+    typed a goal for this month, so there is no goal even when /api/client hands back an earlier month's (v5 rule);
+    day: the last day read (today on the month in progress); current: the month is in progress.
+    -> { state: 'ok' | 'no_goal', month, dim, dayN, tiles, running, planLine, projection, projectionLine, need,
+         needSpend, runRate, perDay, pace, source, window, asOf } */
+export function paceFrom(i = {}, ctx = {}) {
+  const day = i.day || (ctx.win && ctx.win.to) || null;
+  const ym = i.month || (day ? day.slice(0, 7) : null);
+  const dim = ym ? monthLen(ym) : null;
+  const noGoal = i.planned === false || !(i.plan && okNum(i.plan.sales) && +i.plan.sales > 0);
+  const plan = noGoal ? null : { sales: +i.plan.sales, spend: okNum(i.plan.spend) && +i.plan.spend > 0 ? +i.plan.spend : null };
+  const sales = mval(i.sales), spend = mval(i.spend), mer = mval(i.mer), last7 = mval(i.last7);
+  const dates = dim ? Array.from({ length: dim }, (_, k) => ym + '-' + String(k + 1).padStart(2, '0')) : [];
+  const by = new Map(((i.sales && i.sales.series) || []).filter(p => p && p.date).map(p => [p.date, p.value]));
+  /* the running total: each day read added to the one before; a day not read yet keeps the line where it was */
+  let run = 0, started = false;
+  const running = dates.map(d => {
+    if (!day || d > day) return { date: d, value: null };
+    const v = by.get(d);
+    if (okNum(v)) { run += +v; started = true; }
+    return { date: d, value: started ? r2(run) : null };
+  });
+  const lastRun = lastPoint(running.map(p => p.value));
+  const mp = day ? monthPace({ mtd: sales, plan: plan && plan.sales, day, last7: i.current ? last7 : null }) : null;
+  const planLine = plan ? dates.map((d, k) => ({ date: d, value: r2(plan.sales * (k + 1) / dim) })) : null;
+  /* where the month lands: the forecast (spending the rest of the budget) when the month has a goal, else the pace
+     so far carried to the month end. The current month only; both are estimates ("about"). */
+  let projection = null;
+  if (i.current && sales != null) {
+    const fc = i.forecast || null;
+    if (!noGoal && plan.spend != null && fc && okNum(fc.projected)) projection = { value: +fc.projected, basis: 'about', kind: 'forecast', label: 'If the rest of the budget is spent' };
+    else {
+      const atPace = fc && fc.at_current_pace && okNum(fc.at_current_pace.sales) ? +fc.at_current_pace.sales : mp && mp.projected != null ? mp.projected : null;
+      if (atPace != null) projection = { value: atPace, basis: 'about', kind: 'pace', label: 'At this pace' };
+    }
+  }
+  const at = dates.indexOf(day);
+  const projectionLine = projection && at >= 0 && at < dim - 1 && lastRun != null
+    ? dates.map((d, k) => ({ date: d, value: k < at ? null : r2(lastRun + (projection.value - lastRun) * (k - at) / (dim - 1 - at)) })) : null;
+  const left = mp ? mp.left : day && dim ? dim - +day.slice(8, 10) : null;
+  const needSpend = plan && plan.spend != null && spend != null && left > 0 ? r2(Math.max(0, plan.spend - spend) / left) : null;
+  const goalMer = i.mer && i.mer.goal && okNum(i.mer.goal.value) ? +i.mer.goal.value : null;
+  const tiles = [
+    { key: 'store_sales', label: 'Store sales', value: sales, format: 'money', plan: plan ? plan.sales : null, planToDate: mp ? mp.paceToDate : null, share: mp ? mp.share : null, state: i.sales ? i.sales.state : 'pending' },
+    { key: 'ad_spend', label: 'Ad spend', value: spend, format: 'money', plan: plan ? plan.spend : null, share: plan && plan.spend && spend != null ? spend / plan.spend : null, state: i.spend ? i.spend.state : 'pending' },
+    { key: 'store_mer', label: 'Store MER', value: mer, format: 'ratio', goal: goalMer, goalName: i.mer && i.mer.goal ? i.mer.goal.name : null, state: i.mer ? i.mer.state : 'pending' },
+    { key: 'projected', label: i.current ? 'Projected month end' : 'Month end', value: i.current ? (projection ? projection.value : null) : sales, format: 'money', basis: i.current ? 'about' : 'final',
+      goal: plan ? plan.sales : null, gap: plan && (i.current ? projection : sales != null) ? r2((i.current ? projection.value : sales) - plan.sales) : null, state: i.current ? (projection ? 'ok' : 'pending') : (i.sales ? i.sales.state : 'pending') },
+  ];
+  return {
+    state: noGoal ? 'no_goal' : 'ok', month: ym, dim, dayN: day ? +day.slice(8, 10) : null, current: !!i.current, plan,
+    tiles, running, runningEnd: lastRun, runningMatches: lastRun == null || sales == null || near(lastRun, sales, 0.5),
+    planLine, projection, projectionLine,
+    need: mp ? mp.need : null, needSpend, runRate: mp ? mp.runRate : null, perDay: mp ? mp.perDay : null, left, pace: mp,
+    source: (i.sales && i.sales.source) || src('shopify'), window: (i.sales && i.sales.window) || ctx.win || null,
+    asOf: (i.sales && i.sales.asOf) || isoOf(ctx.asOf) || null,
+  };
+}
+
+/** dayFiguresFrom({ sales, spend, mer }, onScreen): one day's figures for the calendar day sheet (pure). When the day's
+    store sales are already on screen (the month read's cell), that figure wins and Store MER is worked from it and the
+    day's ad spend, so the sheet and the cell agree. -> { sales, spend, mer } (the metric objects, values replaced) */
+export function dayFiguresFrom(n, onScreen = null) {
+  if (!n || !okNum(onScreen)) return n;
+  const spend = n.spend && okNum(n.spend.value) ? +n.spend.value : null;
+  const mer = div(+onScreen, spend);
+  return { ...n, sales: { ...(n.sales || {}), value: +onScreen, state: 'ok' },
+    mer: mer != null ? { ...(n.mer || {}), value: r2(mer), state: 'ok' } : n.mer };
+}
+
+/** planHistoryFrom(planAnswer, ctx): the past months from /api/plan history, newest first, Store MER sum over sum.
+    ctx.month ('YYYY-MM', the month on screen): only months before it count. The live history is 8 months ENDING at the
+    current month and an empty month comes as { month, empty: true }: both are dropped. No profit column: the plan's
+    cm does not know the cost check, so profit lives on the Profit page only (held there when the check fails).
+    -> { rows: [{ month, sales, spend, mer, days, partial }], state, source, window, asOf } */
+export function planHistoryFrom(answer, ctx = {}) {
+  const before = ctx.month || null;
+  const list = (answer && Array.isArray(answer.history) ? answer.history : []).filter(r => r && r.month && !r.empty && (!before || r.month < before));
+  const rows = list.map(r => ({ month: r.month, sales: num(r.sales), spend: num(r.spend), mer: div(num(r.sales), num(r.spend)),
+    days: num(r.days), partial: !!r.partial })).sort((a, b) => (a.month < b.month ? 1 : a.month > b.month ? -1 : 0)).slice(0, 8);
+  return { rows, state: answer ? (rows.length ? 'ok' : 'pending') : 'error', stateNote: answer ? (rows.length ? null : 'No past months read yet') : 'The plan did not answer',
+    source: src('app', 'Month plan and past months'), window: ctx.win || null, asOf: isoOf(ctx.asOf) };
+}
+
+const COST_ROWS = [['cogs', 'Product cost'], ['ship_cost', 'Delivery'], ['handling', 'Handling'], ['fees', 'Payment fees']];
+const VERDICT = { good: 'Complete', noisy: 'Complete, some days flagged', broken: 'Held back', none: 'Held back: no cost data', override: 'Flat margin in use' };
+/** The cost check in words (/api/overview accounts[].cost_health). */
+export const costVerdict = health => {
+  const v = health && health.verdict;
+  return { id: v || 'unknown', word: VERDICT[v] || 'Not checked', held: v === 'broken' || v === 'none', reason: (health && health.reason) || null };
+};
+
+/** profitStatementFrom(clientAnswer, { health, spend }, { brand, win, asOf }): where each dollar of store sales went.
+    Rows Store sales, Product cost, Delivery, Handling, Payment fees, Gross profit, Ad spend, Profit after ads, Fixed
+    costs, Net profit; each with dollars, % of store sales and per order. Ad spend is the store read's own spend
+    (totals.spend), with spendGap's note when it differs from the Ad spend metric (`spend`). A failed cost check holds
+    every profit value (null, state 'held', the server's reason); Store sales and Ad spend still print.
+    -> { state: 'ok' | 'held' | 'no_costs' | 'error', stateNote, verdict, rows, totals, addsUp, flat, spendNote, source, costSource, window, asOf } */
+export function profitStatementFrom(answer, { health = null, spend = null } = {}, ctx = {}) {
+  const win = ctx.win || null;
+  const t = answer && answer.totals;
+  const base = { source: storeSourceOf(answer, win), costSource: src('triple_whale', 'Costs: Triple Whale cost settings and the brand cost rules'), window: win, asOf: isoOf((answer && answer.live_as_of) || ctx.asOf) };
+  if (!t) return { ...base, state: 'error', stateNote: 'The store read did not answer', verdict: costVerdict(health), rows: [], totals: null, addsUp: false, flat: null, spendNote: null };
+  const v = costVerdict(health);
+  const sales = num(t.sales), orders = num(t.orders), adSpend = num(t.spend);
+  const flat = okNum(answer.margin_pct) ? +answer.margin_pct : null;
+  let state = 'ok', stateNote = null;
+  if (v.held) { state = 'held'; stateNote = v.reason || (v.id === 'none' ? 'No cost data to read yet' : 'The cost numbers failed their check'); }
+  /* storeRead turned sales into the online store only, but the costs and gross profit still cover every channel:
+     held until the read splits its costs by channel (no worker sends web_sales yet) */
+  else if (answer.scope && answer.scope.webOnly) { state = 'held'; stateNote = 'Costs cover every sales channel and store sales here are the online store only'; }
+  else if (!okNum(t.gross_profit)) { state = 'no_costs'; stateNote = 'No product costs to read yet'; }
+  const held = state !== 'ok';
+  const gross = held ? null : num(t.gross_profit);
+  const cm = held ? null : okNum(t.cm) ? +t.cm : gross != null && adSpend != null ? r2(gross - adSpend) : null;
+  const fx = answer.fixed && typeof answer.fixed === 'object' ? answer.fixed : null;
+  const fixed = held || !fx || !okNum(fx.total) ? null : +fx.total;
+  const net = cm != null && fixed != null && fixed > 0 ? r2(cm - fixed) : null;
+  const costs = [];
+  if (!held) {
+    if (flat != null) costs.push({ id: 'flat', label: `Product, delivery and fees (flat ${Math.round(flat * 100)}%)`, value: sales != null && gross != null ? r2(sales - gross) : null, flat: true });
+    else {
+      for (const [k, label] of COST_ROWS) if (okNum(t[k]) && +t[k] !== 0) costs.push({ id: k, label, value: +t[k] });
+      const named = costs.reduce((a, c) => a + c.value, 0);
+      const rest = sales != null && gross != null ? r2(sales - gross - named) : null;
+      if (rest != null && Math.abs(rest) > 0.5) costs.push({ id: 'other', label: 'Other costs', value: rest });
+    }
+  } else for (const [k, label] of COST_ROWS) costs.push({ id: k, label, value: null });
+  const gap = spendGap({ store: adSpend, platforms: mval(spend) });
+  const row = (id, label, value, kind, extra = {}) => ({ id, label, value, kind, pct: div(value, sales), perOrder: div(value, orders), ...extra });
+  const rows = [
+    row('sales', 'Store sales', sales, 'total'),
+    ...costs.map(c => row(c.id, c.label, c.value, 'cost', c.flat ? { flat: true } : {})),
+    row('gross_profit', 'Gross profit', gross, 'sub'),
+    row('spend', 'Ad spend', adSpend, 'cost', gap && gap.show ? { note: gap.note } : {}),
+    row('cm', 'Profit after ads', cm, 'sub'),
+    row('fixed', 'Fixed costs', fixed, 'cost', fixed == null && !held ? { note: 'No fixed costs set' } : {}),
+    row('net', 'Net profit', net, 'sub', net == null && !held ? { note: 'Add fixed costs to see net profit' } : {}),
+  ];
+  const costSum = costs.reduce((a, c) => a + (c.value || 0), 0);
+  const addsUp = !held && sales != null && gross != null && near(sales - costSum, gross) && cm != null && adSpend != null && near(gross - adSpend, cm) && (net == null || near(cm - fixed, net));
+  return { ...base, state, stateNote, verdict: v, rows, flat,
+    totals: { sales, orders, gross, spend: adSpend, cm, fixed, net, fixedItems: fx && Array.isArray(fx.items) ? fx.items : [], adItems: fx && Array.isArray(fx.ad_items) ? fx.ad_items : [] },
+    addsUp, spendNote: gap && gap.show ? gap.note : null };
+}
+
+/** profitByDayFrom(rows, { held, win, asOf }): Profit after ads by day (gross profit minus ad spend); the days sum to
+    Profit after ads. -> { state, series: [{ date, value }], total, lossDays, source, window, asOf } */
+export function profitByDayFrom(rows, ctx = {}) {
+  const base = { source: src('triple_whale', 'Gross profit minus ad spend, by day'), window: ctx.win || null, asOf: isoOf(ctx.asOf) };
+  if (ctx.held) return { ...base, state: 'held', stateNote: ctx.stateNote || 'Held back until the costs pass their check', series: null, total: null, lossDays: null };
+  const series = (Array.isArray(rows) ? rows : []).filter(r => r && r.date).map(r => ({ date: r.date, value: okNum(r.gross_profit) && okNum(r.spend) ? r2(+r.gross_profit - +r.spend) : null }));
+  const vals = series.map(p => p.value).filter(v => v != null);
+  return { ...base, state: vals.length ? 'ok' : 'pending', stateNote: vals.length ? null : 'No costs by day yet', series,
+    total: vals.length ? r2(vals.reduce((a, b) => a + b, 0)) : null, lossDays: vals.filter(v => v < 0).length, days: vals.length };
+}
+
+/** breakEvenMerFrom(totals, ctx): the Store MER where ad spend eats all of gross profit, from this range's costs:
+    store sales over gross profit. null on no gross profit. */
+export function breakEvenMerFrom(totals, ctx = {}) {
+  const sales = totals ? num(totals.sales) : null, gross = totals ? num(totals.gross != null ? totals.gross : totals.gross_profit) : null;
+  const value = gross != null && gross > 0 ? div(sales, gross) : null;
+  return { key: 'break_even_mer', label: 'Break-even MER', value: value == null ? null : r2(value), format: 'ratio', note: "From this range's costs",
+    definition: { text: 'The Store MER where ad spend takes all of the gross profit.', formula: 'Store sales / Gross profit' },
+    state: value == null ? 'pending' : 'ok', stateNote: value == null ? 'No gross profit in this range' : null, source: src('app', "Store sales over gross profit, this range's costs"), window: ctx.win || null, asOf: isoOf(ctx.asOf) };
+}
+
+/** firstOrderProfitFrom(customersAnswer, ctx): one first order, dollar by dollar, from /api/customers headline:
+    new customer AOV, minus product, delivery and fees (AOV x (1 - margin)), minus cost per new customer.
+    -> { state, rows: [{ label, value, kind }], left, aov, cac, margin, thin, source, window, asOf } */
+export function firstOrderProfitFrom(answer, ctx = {}) {
+  const hd = answer && answer.headline;
+  const w = answer && answer.window ? { from: answer.window.from, to: answer.window.to, days: answer.window.days } : ctx.win || null;
+  const base = { source: src('triple_whale', 'New and returning split, store costs'), window: w, asOf: isoOf(ctx.asOf) };
+  const aov = hd ? num(hd.new_aov) : null, margin = hd ? num(hd.margin) : null, cac = hd ? num(hd.cac) : null;
+  if (ctx.held) return { ...base, state: 'held', stateNote: ctx.stateNote || 'Held back until the costs pass their check', rows: null, left: null, aov, cac, margin: null, thin: null };
+  if (aov == null || !(aov > 0) || margin == null || cac == null) {
+    return { ...base, state: answer ? 'pending' : 'error', stateNote: !answer ? 'The customer read did not answer' : aov == null || !(aov > 0) ? 'No new customer orders in the window' : margin == null ? 'No margin to read yet' : 'No cost per new customer yet', rows: null, left: null, aov, cac, margin, thin: hd ? !!hd.thin : null };
+  }
+  const costs = r2(aov * (1 - margin)), left = r2(aov * margin - cac);
+  return { ...base, state: 'ok', stateNote: null, aov: r2(aov), cac: r2(cac), margin, left, thin: !!hd.thin,
+    rows: [{ label: 'First order', value: r2(aov), kind: 'total' }, { label: 'Product, delivery and fees', value: -costs }, { label: 'Cost per new customer', value: -r2(cac) }, { label: 'Left on the first order', value: left, kind: 'total' }] };
+}
+
+/** eventResults(brand, event, { now }): the store over an event's dates, clipped to yesterday (today is not over).
+    -> { state: 'ok' | 'not_started' | 'error', window, clipped, sales, spend, mer, source, asOf } (Metrics) */
+export async function eventResults(brand, event, { now = Date.now() } = {}) {
+  const b = full(brand);
+  const tz = (b && b !== 'all' && b.tz) || DEFAULT_TZ;
+  const yest = addDays(localDate(tz, now), -1);
+  const from = event && event.start, end = event && (event.end || event.start);
+  if (!from || from > yest) return { state: 'not_started', window: null, clipped: false, sales: null, spend: null, mer: null, source: src('shopify'), asOf: null };
+  const to = end > yest ? yest : end;
+  const win = windowFor(b, { preset: 'custom', from, to }, now);
+  const O = { compare: 'none', series: false, breakdown: false, goal: false };
+  const [sales, spend, mer] = await Promise.all([storeSales(b, win, O), adSpend(b, win, O), storeMer(b, win, O)]);
+  const bad = [sales, spend].find(m => m.state === 'error');
+  return { state: bad ? 'error' : 'ok', stateNote: bad ? bad.stateNote : null, window: win, clipped: to !== end, sales, spend, mer, source: sales.source, asOf: [sales.asOf, spend.asOf].filter(Boolean).sort()[0] || null };
 }
 
 /* ---------- grain, break-even, all brands MER (batch 1b foundation) ---------- */
