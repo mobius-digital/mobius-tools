@@ -1,20 +1,25 @@
 /* Boot: read the session, fill session.js, mount the shell, start the router.
-   No token and not sample mode: a plain sign in notice pointing at v5 (v6 has no sign in page yet).
-   v6 is a PREVIEW: in real mode only the owner opens it; anyone else gets a short note and a link to v5.
-   Sample mode (?sample=1, &as=team, &as=client): fixtures only, no network call at all. */
+   No token and not sample mode: v6's own sign in page (pages/signin). ?signin=<token> (an emailed link) signs
+   straight in; ?invite=<token> opens the sign in page with whose invite it is.
+   v6 is a PREVIEW: in real mode only the team and the owner open it. Anyone else (a client, any other role) is sent
+   on to v5 with the same params and hash before the session is set; the keys are shared, so v5 opens signed in.
+   Do not let a client past that line before phase 5.
+   Sample mode (?sample=1, &as=team, &as=client): fixtures only, no network call at all. ?sample=1&invite=1 draws the
+   invite page and ?sample=1&signin=demo the plain sign in page; nothing is sent from either. */
 
-import { APP_NAME, SAMPLE, SAMPLE_ROLE, LS, LS6, V5, token } from './config.js';
+import { APP_NAME, SAMPLE, SAMPLE_ROLE, QS, LS, LS6, token } from './config.js';
 import { read, fixture, setUser, wipeSaved } from './data.js';
 import { setSession, session, onSession } from './session.js';
 import { menuFor, checkPeak } from './menu.js';
 import * as router from './router.js';
+import { backAddress, clientForward, gateFor, showsRanOut, redeemLink, readInvite, SAMPLE_INVITE } from './pages/signin/model.js';
 
 const app = document.getElementById('app');
 const hideLoader = () => { const l = document.getElementById('lx-load'); if (l) l.remove(); };
 const get = k => { try { return localStorage.getItem(k); } catch { return null; } };
 document.title = APP_NAME;
 
-/** A centered note with one link: sign in, the preview gate, or a failed boot. */
+/** A centered note with one link: a failed boot or an invite that could not be read. */
 function note(title, text, link) {
   hideLoader();
   const box = document.createElement('div');
@@ -29,7 +34,42 @@ function note(title, text, link) {
   app.replaceChildren(box);
 }
 
+const RAN_OUT = 'Your sign in ran out. Sign in again to carry on.';
+/* signinUp: the sign in page is up, or a sign in is under way; a 401 then does not open the "ran out" page. */
+let signinUp = false, signinShown = false;
+async function showSignin(message, more) {
+  if (signinShown) return;
+  signinShown = signinUp = true;
+  const page = (await import('./pages/signin/index.js')).default;
+  document.title = 'Sign in | ' + APP_NAME;
+  hideLoader();
+  page.render(app, { message, sample: SAMPLE, ...(more || {}), onDone: () => { history.replaceState(null, '', backAddress()); location.reload(); } });
+}
+
+/* A link in the address. True when it took over the screen. */
+async function fromLink() {
+  const once = QS.get('signin'), invite = QS.get('invite');
+  if (SAMPLE && invite) { await showSignin('', { invite: SAMPLE_INVITE }); return true; }
+  if (SAMPLE && once) { await showSignin(''); return true; }
+  if (SAMPLE || (!once && !invite)) return false;
+  if (once) {
+    signinUp = true;
+    history.replaceState(null, '', backAddress());     // the token leaves the address bar before anything else
+    try { await redeemLink(once); } catch (e) { await showSignin(e.message); return true; }
+    location.reload();
+    return true;
+  }
+  const inv = await readInvite(invite);
+  if (inv.ok) { await showSignin('', { invite: inv }); return true; }
+  /* could not ask: the invite may be fine, keep it in the address and offer a retry */
+  if (inv.retry) { note('Could not open your invite', inv.error + ' Your invite link still works.', { href: location.href, label: 'Try again' }); return true; }
+  history.replaceState(null, '', backAddress());     // the worker said this invite is dead: drop it
+  if (!token()) { await showSignin(inv.error); return true; }
+  return false;
+}
+
 async function boot() {
+  if (await fromLink()) return;
   let me, brands, settings = {};
   if (SAMPLE) {
     const [m, b, s] = await Promise.all([fixture('me'), fixture('brands'), fixture('settings')]);
@@ -38,17 +78,17 @@ async function boot() {
     brands = SAMPLE_ROLE === 'client' ? b.brands.slice(0, 1) : b.brands;
     settings = s;
   } else {
-    if (!token()) return note('Sign in first', `This is a preview of the next ${APP_NAME}. Sign in on the current app, then come back to this page.`, { href: '../', label: 'Sign in' });
+    if (!token()) return showSignin();
     setUser(get(LS.email) || 't:' + token().slice(-16));
     /* a client is known before /api/me answers: say so at once */
     if (get(LS.role) === 'client') return gate();
     try {
       me = await read('/api/me', { worker: 'ah' });
     } catch (e) {
-      if (e && e.status === 401) return note('Your sign in ran out', 'Sign in again on the current app, then come back.', { href: '../', label: 'Sign in' });
+      if (e && e.status === 401) return showSignin(RAN_OUT);
       return note(`Could not reach ${APP_NAME}`, (e && e.message) || 'Check the connection and try again.', { href: location.href, label: 'Try again' });
     }
-    if (me.role === 'client' || (me.role !== 'owner' && me.role !== 'team')) return gate();
+    if (gateFor(me) !== 'in') return gate();
     const [b, s] = await Promise.all([read('/api/brands', { worker: 'ah' }).catch(() => ({ brands: [] })), read('/api/settings', { worker: 'ah' }).catch(() => ({}))]);
     brands = (b.brands || []).filter(x => !x.status || x.status === 'active');
     settings = s || {};
@@ -80,19 +120,19 @@ async function boot() {
   import('./pages/metric/index.js').catch(e => console.warn('The metric panel did not load.', e && e.message));
 }
 
-/** Anyone but the owner, in real mode. */
+/** Anyone but the team and the owner, in real mode: on to v5, same params and hash, no token. The gate stays closed. */
 function gate() {
-  note(`${APP_NAME} preview`, `This is an early preview of the next ${APP_NAME}, open to the team while it is built. Everything you use today is on the current app.`,
-    { href: '../', label: `Open ${APP_NAME}` });
+  hideLoader();
+  location.replace(clientForward());
 }
 
 async function signOut() {
   await wipeSaved();
   try { [LS.tok, LS.shared, LS.sharedExp, LS.email, LS.role].forEach(k => localStorage.removeItem(k)); sessionStorage.removeItem(LS6.asClient); } catch {}
-  location.href = '../';
+  location.href = './';                                // v6's own sign in page
 }
 
-window.addEventListener('lx:unauthorized', () => note('Your sign in ran out', 'Sign in again on the current app, then come back.', { href: '../', label: 'Sign in' }));
+window.addEventListener('lx:unauthorized', () => { if (!SAMPLE && showsRanOut({ signinUp })) { app.replaceChildren(); showSignin(RAN_OUT); } });
 window.addEventListener('storage', e => { if ((e.key === LS.tok || e.key === LS.shared) && !SAMPLE) location.reload(); });
 
 boot().catch(e => note(`Could not open ${APP_NAME}`, (e && e.message) || 'Something went wrong while starting.', { href: location.href, label: 'Try again' }));

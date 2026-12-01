@@ -1,0 +1,117 @@
+/* Sign in, the parts with no DOM (pages/signin/index.js draws them; app.js uses them for a link in the address).
+   The ways in are the ones the ah worker offers. There is no password route: a person signs in as themselves.
+     auth.google   Google's own button answers a credential; { credential, invite? } -> a session
+     auth.link     an emailed one time link, for invited clients only; { email } or { invite }
+     auth.redeem   ?signin=<token> from that email; { t } -> a session
+     auth.code     an invite's 6 digit code by email; { invite }
+     auth.verify   { invite, code } -> a session
+   Every one is a named write in write.js. Sample mode sends nothing.
+   The session is stored exactly as v5 and the live app store it (keepSession), so every tool on this address sees
+   the same sign in. A client signs in here and is sent on to v5 (clientForward): v6 is the team's until phase 5.
+   Nothing typed here is logged or kept: an email goes into the one request and nowhere else. */
+
+import { LS, V5 } from '../../config.js';
+import { write } from '../../write.js';
+import { read, isSample, ApiError } from '../../data.js';
+
+const OFFLINE = 'Could not reach the sign in service. Check the connection and try again.';
+const store = () => (typeof localStorage !== 'undefined' ? localStorage : null);
+const here = () => (typeof location !== 'undefined' ? location : { pathname: '/', search: '', hash: '' });
+
+/** Store a session the way v5 does: the app's key, the shared keys, and the client mark only for a client. */
+export function keepSession(j, ls = store()) {
+  if (!j || !j.token) throw new Error('The sign in did not finish. Try again.');
+  try {
+    ls.setItem(LS.tok, j.token);
+    ls.setItem(LS.shared, j.token);
+    ls.setItem(LS.email, j.email || '');
+    ls.setItem(LS.sharedExp, String(j.exp || 0));
+    if (j.role === 'client') ls.setItem(LS.role, 'client'); else ls.removeItem(LS.role);
+  } catch { throw new Error('This browser would not save the sign in. Turn off private mode and try again.'); }
+  return j;
+}
+
+/* the query without the one time tokens */
+function cleanQuery(search) {
+  const q = new URLSearchParams(search || '');
+  q.delete('signin'); q.delete('invite');
+  const qs = q.toString();
+  return qs ? '?' + qs : '';
+}
+
+/** The address the person first asked for, without a one time token: path, other params and the hash kept. */
+export function backAddress(loc = here()) {
+  return loc.pathname + cleanQuery(loc.search) + (loc.hash || '');
+}
+
+/** Where a client goes: v5, one folder over, same params and hash, never a token. Keys are shared, so v5 opens
+    signed in. */
+export function clientForward(loc = here()) {
+  return V5 + cleanQuery(loc.search) + (loc.hash || '');
+}
+
+/** v6 is open to the team and the owner only. Anyone else ('client', a viewer, a role v6 does not know) is sent on
+    to v5 before the session is set. -> 'in' or 'forward' */
+export function gateFor(me) {
+  const role = me && me.role;
+  return role === 'owner' || role === 'team' ? 'in' : 'forward';
+}
+
+/** The "your sign in ran out" page shows only when the sign in page is not already up. */
+export const showsRanOut = ({ signinUp }) => !signinUp;
+
+/* One named write. A 200 answer that says { ok: false } or { error } throws with the server's words.
+   A network failure says so plainly. */
+async function send(name, body) {
+  let j;
+  try { j = await write(name, body); }
+  catch (e) { throw e instanceof ApiError ? e : new ApiError(OFFLINE, 0); }
+  if (j && (j.error || j.ok === false)) throw new ApiError(j.error || 'Something went wrong. Try again.', 0, j);
+  return j || {};
+}
+const SAMPLE_ANSWER = Object.freeze({ ok: true, sample: true });
+
+/** Google answered: sign in with its credential (and the invite when there is one). */
+export async function googleSignIn(credential, invite) {
+  if (!credential) throw new ApiError('Google did not finish. Try again.', 0);
+  if (isSample()) return SAMPLE_ANSWER;
+  return keepSession(await send('auth.google', invite ? { credential, invite } : { credential }));
+}
+
+/** Email a one time sign in link: to a typed email, or to the invite's own email. -> { ok, to } */
+export async function emailLink({ email, invite } = {}) {
+  if (!invite && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(String(email || '').trim())) throw new ApiError('Type your email, like you@example.com.', 0);
+  if (isSample()) return SAMPLE_ANSWER;
+  return send('auth.link', invite ? { invite } : { email: String(email).trim() });
+}
+
+/** Redeem ?signin=<token> from the email and store the session. */
+export async function redeemLink(t) {
+  if (isSample()) return SAMPLE_ANSWER;
+  return keepSession(await send('auth.redeem', { t }));
+}
+
+/** An invite's 6 digit code, emailed. -> { ok, to } */
+export async function sendCode(invite) {
+  if (isSample()) return SAMPLE_ANSWER;
+  return send('auth.code', { invite });
+}
+
+/** Check the 6 digit code and store the session. */
+export async function verifyCode(invite, code) {
+  const c = String(code || '').replace(/\D/g, '');
+  if (c.length !== 6) throw new ApiError('Type the 6 digit code from the email.', 0);
+  if (isSample()) return SAMPLE_ANSWER;
+  return keepSession(await send('auth.verify', { invite, code: c }));
+}
+
+/** Whose invite is this? Always answers: { ok, name, email (masked), brands, token } or { ok: false, error }.
+    When the worker could not be asked at all the answer carries retry: true: the invite may be fine, keep it. */
+export async function readInvite(t) {
+  if (isSample()) return SAMPLE_INVITE;
+  try { return { ...(await read('/api/clients/invite-info?t=' + encodeURIComponent(t), { worker: 'ah', fresh: true })), token: t }; }
+  catch { return { ok: false, retry: true, error: 'Could not read this invite. Check the connection and try again.' }; }
+}
+
+/** ?sample=1&invite=1: the invite page with a sample client. Nothing is sent. */
+export const SAMPLE_INVITE = Object.freeze({ ok: true, name: 'Pat', email: 'pa***@example.com', brands: ['Northlake Golf'], token: 'sample' });
