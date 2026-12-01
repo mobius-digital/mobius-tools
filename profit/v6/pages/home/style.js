@@ -148,7 +148,7 @@ export const HOME_CSS = `
 .hm-undo .ic { width: 13px; height: 13px; }
 .hm-up li { display: grid; grid-template-columns: 44px minmax(0, 1fr); gap: var(--sp-3); align-items: center; padding: var(--sp-2) 0; }
 .hm-up-d { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 10px; background: var(--surface-2); box-shadow: inset 0 0 0 1px var(--line-strong); line-height: 1; }
-.hm-up-d small { font-size: 10px; color: var(--muted); font-weight: 600; letter-spacing: .04em; }
+.hm-up-d small { font-size: 11px; color: var(--muted); font-weight: 600; letter-spacing: .04em; }
 .hm-up-d b { font-size: 17px; font-weight: 600; }
 .hm-up-d.sale { box-shadow: inset 0 0 0 1px var(--ember-500); background: var(--ember-50); }
 .hm-up-d.sale b { color: var(--brand-ink); }
@@ -308,7 +308,7 @@ export const HOME_CSS = `
 .hm-tl-ruler, .hm-tl-body { position: relative; margin-left: 0; }
 .hm-tl-ruler { height: 30px; box-shadow: inset 0 -1px 0 var(--line); }
 .hm-tl-day { position: absolute; top: 0; display: grid; justify-items: center; line-height: 1.1; }
-.hm-tl-day small { font-size: 10px; color: var(--muted); }
+.hm-tl-day small { font-size: 11px; color: var(--muted); }
 .hm-tl-day b { font-size: 12px; font-weight: 500; font-variant-numeric: tabular-nums; }
 .hm-tl-day.now b { color: var(--brand-ink); font-weight: 700; }
 .hm-tl-body { display: grid; gap: var(--sp-3); padding-top: 2px; }

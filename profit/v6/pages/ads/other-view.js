@@ -10,7 +10,7 @@ import { block, notConnected, shareButton, dataTable, gateChart } from '../../ki
 import { platformSpend, creditedSales, roas, cpa, adsTable, adSpend } from '../../metrics.js';
 import { modelLabel, withModel } from '../../sources.js';
 import { tiktokCampaigns } from './reads.js';
-import { tileRow, goalUnder, srcChip, healthLine, syncedItem, fmtv, platformEmpty, pageCompare } from './shared.js';
+import { tileRow, goalUnder, srcChip, healthLine, syncedItem, fmtv, platformEmpty, pageCompare, shortNote } from './shared.js';
 import { zeroResult } from './model.js';
 
 export async function loadTiktok(ctx) {
@@ -41,13 +41,15 @@ export function renderTiktok(el, ctx, d) {
   const resultSrcId = sales.source && sales.source.id;
   const series = s => ((s && s.series) || []).map(p => p.value);
   const labels = ((spend && spend.series) || []).map(p => p.date);
+  /* a failed tile says why, not only "Could not load" (audit DESIGN-28); Refresh is in the top bar */
+  const why = m => (m && m.state === 'error' ? 'Not read: ' + shortNote(m.stateNote) : undefined);
   const tiles = tileRow({ name: 'TikTok', logo: 'tiktok', sub: win.dates + ', ' + mName, cur, cmpWord: pc.today ? null : pc.word, labels, trendKind: 'day', extra: noGoal,
     tiles: [
-      { key: 'tiktok_spend', label: 'Ad spend', logo: 'tiktok', value: spend.value, format: 'money', compare: pc.keep(spend.compare), trend: series(spend), state: spend.state === 'error' ? 'error' : 'ok' },
-      { key: 'tiktok_sales', label: 'Sales', logo: resultSrcId, value: sales.value, format: 'money', compare: pc.keep(sales.compare), trend: series(sales).length === labels.length ? series(sales) : null, state: sales.state === 'error' ? 'error' : 'ok' },
-      { key: 'tiktok_roas', label: 'ROAS', value: ro.value, format: 'ratio', compare: pc.keep(ro.compare), goal, goalText: goalUnder(goal, 'ratio', cur) || 'No TikTok goal set', state: ro.state === 'error' ? 'error' : 'ok' },
+      { key: 'tiktok_spend', label: 'Ad spend', logo: 'tiktok', value: spend.value, format: 'money', compare: pc.keep(spend.compare), trend: series(spend), state: spend.state === 'error' ? 'error' : 'ok', errorText: why(spend) },
+      { key: 'tiktok_sales', label: 'Sales', logo: resultSrcId, value: sales.value, format: 'money', compare: pc.keep(sales.compare), trend: series(sales).length === labels.length ? series(sales) : null, state: sales.state === 'error' ? 'error' : 'ok', errorText: why(sales) },
+      { key: 'tiktok_roas', label: 'ROAS', value: ro.value, format: 'ratio', compare: pc.keep(ro.compare), goal, goalText: goalUnder(goal, 'ratio', cur) || 'No TikTok goal set', state: ro.state === 'error' ? 'error' : 'ok', errorText: why(ro) },
       { key: 'tiktok_orders', label: 'Orders', logo: resultSrcId, value: t.purchases ?? null, format: 'count' },
-      { key: 'tiktok_cpa', label: 'CPA', value: cp ? cp.value : null, format: 'money_precise', compare: cp ? pc.keep(cp.compare) : null, goal: goalCost, goalText: goalUnder(goalCost, 'money', cur) || 'No TikTok goal set', state: cp && cp.state === 'error' ? 'error' : 'ok' },
+      { key: 'tiktok_cpa', label: 'CPA', value: cp ? cp.value : null, format: 'money_precise', compare: cp ? pc.keep(cp.compare) : null, goal: goalCost, goalText: goalUnder(goalCost, 'money', cur) || 'No TikTok goal set', state: cp && cp.state === 'error' ? 'error' : 'ok', errorText: why(cp) },
     ] });
   const num = v => (v == null || v === '' || !isFinite(+v) ? null : +v);
   const rows = (camps.rows || []).map((c, i) => {

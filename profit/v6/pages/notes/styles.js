@@ -39,6 +39,7 @@ export const CSS = `
 .ni-shot { width: 112px; height: 70px; border: 0; padding: 0; border-radius: 6px; background: var(--bg-sunk); color: var(--muted); font: inherit; font-size: var(--fs-11); cursor: pointer; overflow: hidden; box-shadow: inset 0 0 0 1px var(--line); }
 .ni-shot img { width: 100%; height: 100%; object-fit: cover; object-position: top; display: block; }
 .ni-shot[disabled] { cursor: default; }
+.ni-shot.none { display: block; height: auto; background: none; box-shadow: none; cursor: default; color: var(--faint); padding-top: 2px; }
 .ni-body { display: grid; gap: 4px; min-width: 0; }
 .ni-body p { margin: 0; font-size: var(--fs-14); color: var(--ink); overflow-wrap: anywhere; white-space: pre-line; }
 .ni-meta { font-size: var(--fs-12); color: var(--muted); }
@@ -46,5 +47,5 @@ export const CSS = `
 .ni-reply { display: flex; gap: var(--sp-2); align-items: center; }
 .ni-reply input { flex: 1; min-width: 0; }
 .ni-side { display: grid; gap: var(--sp-2); justify-items: end; }
-@media (max-width: 767px) { .ni-row { grid-template-columns: minmax(0, 1fr); } .ni-shot { width: 100%; height: 140px; } .ni-side { justify-items: start; } }
+@media (max-width: 767px) { .ni-row { grid-template-columns: minmax(0, 1fr); } .ni-shot { width: 100%; height: 140px; } .ni-shot.none { height: auto; } .ni-side { justify-items: start; } }
 `;

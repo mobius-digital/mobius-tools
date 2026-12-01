@@ -46,6 +46,7 @@ a.ab-fig:hover{box-shadow:var(--sh-2)}
 .ab-figs small{font-size:var(--fs-12);color:var(--muted)}
 .ab-figs b{font-size:var(--fs-14);font-variant-numeric:tabular-nums}
 .ab-note{margin:0;font-size:var(--fs-13);color:var(--muted)}
+.ab-note{margin:0;font-size:var(--fs-12)}
 .ab-warn{margin:0;padding:10px 14px;border-radius:12px;background:var(--warn-bg);color:var(--warn);font-size:var(--fs-13)}
 @media (max-width:759px){
   .ab-scroll{display:none}

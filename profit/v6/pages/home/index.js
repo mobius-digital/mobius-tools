@@ -93,9 +93,11 @@ export const DEFAULTS = { items: [
   { key: 'blk_hourly', size: 'wide' },
   ...SUMMARY_KEYS.map(key => ({ key, size: 's' })),
   { key: 'blk_spendsrc', size: 'l' },
-  { key: 'blk_mer', size: 'l' }, { key: 'blk_pace', size: 'l' },
+  /* the two line charts get a full row each (Cole: never two main charts side by side; audit DESIGN-19) */
+  { key: 'blk_mer', size: 'wide' },
+  { key: 'blk_pace', size: 'l' }, { key: 'blk_ads', size: 'l' },
   { key: 'blk_sources', size: 'wide' },
-  { key: 'blk_ads', size: 'l' }, { key: 'blk_newcust', size: 'l' },
+  { key: 'blk_newcust', size: 'wide' },
   { key: 'blk_changes', size: 'l' }, { key: 'blk_coming', size: 'l' },
 ] };
 

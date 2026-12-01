@@ -56,7 +56,8 @@ export function storeSalesMarkup(o = {}) {
     const yM = m => base - (m / mMax) * plotH;
     s += '<g class="ss-merg">';
     for (let m = 1; m <= mMax; m++) s += `<text class="ch-ax ch-ax2" x="${W - padR + 6}" y="${r1(yM(m)) + 3.5}">${numText(m, 'ratio')}</text>`;
-    if (o.goal) { const y = r1(yM(+o.goal)); s += `<g class="hc-mk go"><line x1="${padL - 6}" x2="${W - padR}" y1="${y}" y2="${y}"/><text x="${padL + 2}" y="${y - 5}">${esc('Store MER goal ' + numText(+o.goal, 'ratio'))}</text></g>`; }
+    /* the goal's name is in the legend; printed on the line it sat on top of the first bars (audit DESIGN-17) */
+    if (o.goal) { const y = r1(yM(+o.goal)); s += `<g class="hc-mk go"><title>${esc('Store MER goal ' + numText(+o.goal, 'ratio'))}</title><line x1="${padL - 6}" x2="${W - padR}" y1="${y}" y2="${y}"/></g>`; }
     const pts = mer.map((m, i) => (m == null ? null : [r1(cx(i)), r1(yM(Math.min(m, mMax)))])).filter(Boolean);
     if (pts.length > 1) s += `<path class="hc-mer" d="${monotonePath(pts)}"/>`;
     pts.forEach(p => { s += `<circle class="hc-merend" cx="${p[0]}" cy="${p[1]}" r="2.6"/>`; });

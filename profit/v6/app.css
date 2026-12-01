@@ -239,7 +239,7 @@ html.scroll-lock .toasts { left: calc((100vw - var(--sheet-w)) / 2); }
 .band { display: grid; gap: var(--sp-3); }
 .band-h { display: flex; align-items: center; gap: var(--sp-3); flex-wrap: wrap; }
 .band-n { font-size: var(--fs-12); color: var(--muted); }
-.ava { display: inline-grid; place-items: center; border-radius: 50%; background: var(--ember-100); color: var(--brand-ink); font-weight: 600; flex: none; object-fit: cover; }
+.ava { display: inline-grid; place-items: center; border-radius: 50%; background: var(--ember-100); color: color-mix(in srgb, var(--brand-ink) 80%, var(--ink)); font-weight: 600; flex: none; object-fit: cover; }
 
 /* ---------- metric card ---------- */
 .mgrid { display: grid; grid-template-columns: repeat(var(--cols, 6), minmax(0, 1fr)); gap: var(--sp-3); align-items: stretch; }
@@ -611,21 +611,21 @@ button.mcard:active { transform: scale(.985); }
 .rail-logo { width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; flex: none; margin-bottom: 14px; background: radial-gradient(120% 120% at 30% 20%, #FF9A45, #FF4D00 60%, #C93A00); box-shadow: inset 0 0 0 1px rgba(255,170,110,.35), 0 8px 24px -6px rgba(255,90,10,.55); }
 .rail-logo svg { width: 22px; height: 22px; }
 .rail-nav { display: flex; flex-direction: column; gap: 2px; width: 100%; padding: 0 var(--sp-2); }
-.rail-l { position: relative; display: flex; flex-direction: column; align-items: center; gap: 5px; padding: 9px 0 8px; border-radius: 12px; color: var(--faint); font-size: 10.5px; line-height: 12px; font-weight: 500; letter-spacing: .01em; text-align: center; text-decoration: none; transition: color var(--dur-1) var(--ease-out), background-color var(--dur-1) var(--ease-out); }
+.rail-l { position: relative; display: flex; flex-direction: column; align-items: center; gap: 5px; padding: 9px 0 8px; border-radius: 12px; color: var(--faint); font-size: 11px; line-height: 12px; font-weight: 500; letter-spacing: .01em; text-align: center; text-decoration: none; transition: color var(--dur-1) var(--ease-out), background-color var(--dur-1) var(--ease-out); }
 .rail-l .ic { width: 20px; height: 20px; }
 .rail-l .src-logo { width: 18px; height: 18px; }
 @media (hover: hover) { .rail-l:hover { color: var(--ink); background: var(--surface-2); text-decoration: none; } }
 .rail-l.on { color: var(--ink); background: linear-gradient(180deg, var(--surface-3), var(--surface-2)); box-shadow: inset 0 1px 0 var(--hi), 0 0 0 1px var(--line); }
 .rail-l.on .ic { color: var(--ember-500); filter: drop-shadow(0 0 6px rgba(255,122,26,.5)); }
 .rail-sep { width: 32px; height: 1px; background: var(--line-strong); margin: var(--sp-3) 0 var(--sp-2); flex: none; }
-.rail-nav.agency .rail-l { padding: 6px 0; font-size: 10px; }
+.rail-nav.agency .rail-l { padding: 6px 0; font-size: 11px; }
 .rail-nav.agency .rail-l .ic { width: 16px; height: 16px; }
 .rail-foot { margin-top: auto; padding-top: var(--sp-4); display: flex; flex-direction: column; align-items: center; gap: var(--sp-2); width: 100%; }
-.rail-foot .rail-note { width: calc(100% - 2 * var(--sp-2)); border: 0; background: none; font: inherit; font-size: 10.5px; cursor: pointer; }
+.rail-foot .rail-note { width: calc(100% - 2 * var(--sp-2)); border: 0; background: none; font: inherit; font-size: 11px; cursor: pointer; }
 .rbtn { position: relative; width: 38px; height: 38px; border-radius: 12px; display: grid; place-items: center; color: var(--ink-2); background: none; border: 0; }
 @media (hover: hover) { .rbtn:hover { background: var(--surface-2); color: var(--ink); } }
 .rbtn .ic { width: 20px; height: 20px; }
-.rbtn .badge { position: absolute; top: 3px; right: 1px; min-width: 16px; height: 16px; padding: 0 4px; border-radius: var(--r-pill); background: var(--grad); color: var(--on-brand); font-size: 10px; line-height: 16px; font-weight: 700; text-align: center; box-shadow: 0 0 0 2px var(--rail); }
+.rbtn .badge { position: absolute; top: 3px; right: 1px; min-width: 16px; height: 16px; padding: 0 4px; border-radius: var(--r-pill); background: var(--grad); color: var(--on-brand); font-size: 11px; line-height: 16px; font-weight: 700; text-align: center; box-shadow: 0 0 0 2px var(--rail); }
 .me-btn { width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; padding: 0; border: 0; background: var(--surface-3); color: var(--ink-2); font-size: 12px; font-weight: 600; box-shadow: inset 0 0 0 1px var(--line-strong); }
 @media (hover: hover) { .me-btn:hover { color: var(--ink); box-shadow: inset 0 0 0 1px var(--ember-500); } }
 
@@ -766,9 +766,15 @@ button.mcard:active { transform: scale(.985); }
   *, *::before, *::after { animation-duration: 1ms !important; animation-delay: 0s !important; animation-iteration-count: 1 !important; scroll-behavior: auto !important; }
   .btn:active, .mcard:active, .adc:active, .ask:active { transform: none !important; }
   .chart svg.first .bars { animation: none; }
+  /* nothing slides or lifts: a transition may only fade (audit DESIGN-29: panel slides, tab indicators, tile lift,
+     folds and switches still moved) */
+  *, *::before, *::after { transition-property: opacity, color, background-color, border-color, box-shadow, fill, stroke !important; }
+  .tile.t-open:hover { transform: none !important; }
 }
-:root[data-motion="reduced"] *, :root[data-motion="reduced"] *::before { animation-duration: 1ms !important; animation-delay: 0s !important; animation-iteration-count: 1 !important; }
-:root[data-motion="reduced"] .btn:active, :root[data-motion="reduced"] .mcard:active, :root[data-motion="reduced"] .adc:active { transform: none !important; }
+:root[data-motion="reduced"] *, :root[data-motion="reduced"] *::before, :root[data-motion="reduced"] *::after { animation-duration: 1ms !important; animation-delay: 0s !important; animation-iteration-count: 1 !important; scroll-behavior: auto !important;
+  transition-property: opacity, color, background-color, border-color, box-shadow, fill, stroke !important; }
+:root[data-motion="reduced"] .btn:active, :root[data-motion="reduced"] .mcard:active, :root[data-motion="reduced"] .adc:active, :root[data-motion="reduced"] .ask:active, :root[data-motion="reduced"] .tile.t-open:hover { transform: none !important; }
+:root[data-motion="reduced"] .chart svg.first .bars { animation: none; }
 /* touch and tablet (audit: tap targets under 44px): the small controls get a 44px box or a 44px hit area */
 @media (max-width: 1099px), (pointer: coarse) {
   .tgl, .cbl, .linkish { min-height: var(--hit); }
@@ -778,6 +784,13 @@ button.mcard:active { transform: scale(.985); }
   .seg button::after, .tabs [role=tab]::after, .mg-handle::after, .tree-t::after, .cell-link::after, .lg-i::after { content: ''; position: absolute; left: 0; right: 0; top: 50%; height: var(--hit); transform: translateY(-50%); }
   .tabs [role=tab][aria-selected="true"]::after { top: auto; height: 2px; transform: none; }
   .tree-t::after, .mg-handle::after { left: 50%; width: var(--hit); transform: translate(-50%, -50%); }
+  /* audit DESIGN-16: sheet and menu rows, pickers and chips reach 44px on touch */
+  .menu-i, .bsw-i, .bsw input, .chipset button, .theme-seg button, .ptabs .ptab, .pl-chip, .sd-pip, .ask-try { min-height: var(--hit); }
+  .sheet-h button { min-width: var(--hit); min-height: var(--hit); }
+  .sd-pip { min-width: var(--hit); }
+  .st6-num { min-height: var(--hit); }
+  button.th-in { position: relative; }
+  button.th-in::after { content: ''; position: absolute; left: 0; right: 0; top: 50%; height: var(--hit); transform: translateY(-50%); }
 }
 
 /* Line tabs in the page head (shell tabRow): links styled as the kit tabs; Ads carries the platform logos */
@@ -789,7 +802,7 @@ button.mcard:active { transform: scale(.985); }
 /* Sale day, pinned on top on a peak day */
 .rail-l.rail-sale .ic { color: var(--brand-ink); }
 /* agency lines: one labeled button that opens their menu; short screens tighten the rail */
-.rail-nav.agency button.rail-l { width: 100%; border: 0; background: none; font: inherit; font-size: 10.5px; cursor: pointer; }
+.rail-nav.agency button.rail-l { width: 100%; border: 0; background: none; font: inherit; font-size: 11px; cursor: pointer; }
 .rail-nav.agency .rail-l { padding: 7px 0; }
 @media (max-height: 940px) { .rail { padding-top: 12px; } .rail-logo { margin-bottom: 8px; } .rail-l { padding: 6px 0 5px; gap: 3px; } .rail-sep { margin: 6px 0 4px; } .rail-foot { padding-top: 8px; } }
 @media (max-height: 760px) { .rail { padding-top: 8px; padding-bottom: 8px; } .rail-logo { width: 34px; height: 34px; margin-bottom: 6px; } .rail-l { padding: 4px 0 3px; gap: 2px; } .rail-l .ic { width: 18px; height: 18px; } .rail-foot { padding-top: 6px; gap: 4px; } }

@@ -69,7 +69,9 @@ const CSS = `
 .ads-presets button[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--ember-500); font-weight: 500; }
 @media (hover: hover) { .ads-presets button:hover { color: var(--ink); } }
 .ads-pdesc { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; padding: 10px var(--sp-5) 6px; font-size: var(--fs-12); color: var(--muted); }
-.ads-pdesc .notconn { padding: 4px 10px; }
+.ads-pdesc:empty { display: none; }
+.ads-miss { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); }
+.ads-miss .ic { width: 13px; height: 13px; flex: none; }
 .ads-search { height: 32px; width: 220px; max-width: 100%; padding: 0 10px; border-radius: var(--r-ctl); border: 0; background: var(--surface-2); box-shadow: inset 0 0 0 1px var(--line-strong); color: var(--ink); font: inherit; font-size: var(--fs-13); }
 .ads-search:focus-visible { outline: none; box-shadow: var(--focus); }
 .ads .dtable .tbl-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; padding: 4px var(--sp-5) var(--sp-3); }
@@ -181,7 +183,7 @@ const CSS = `
 .adp-media { width: 96px; height: 120px; border-radius: 10px; background: var(--surface-3); display: grid; place-items: center; text-align: center; color: var(--faint); font-size: 11px; padding: 8px; overflow: hidden; }
 .adp-media img { width: 100%; height: 100%; object-fit: cover; }
 .adp-media.none span { display: grid; gap: 4px; color: var(--muted); font-size: 12px; }
-.adp-media.none small { color: var(--faint); font-size: 10.5px; line-height: 13px; }
+.adp-media.none small { color: var(--faint); font-size: 11px; line-height: 13px; }
 .adp-copy { display: grid; gap: 6px; padding: 10px 12px; border-radius: 10px; box-shadow: 0 0 0 1px var(--line); font-size: 12.5px; }
 .adp-copy b { font-weight: 600; color: var(--ink); }
 .adp-copy p { margin: 0; color: var(--ink-2); white-space: pre-line; }
@@ -285,7 +287,7 @@ const CSS = `
 .kpi .kgl { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-top: 4px; font-size: 11.5px; color: var(--muted); }
 .kpi .kmb { display: inline-flex; border-radius: 4px; }
 .kpi .kmb:focus-visible { outline: none; box-shadow: var(--focus); }
-.c-under { font-size: 10.5px; font-weight: 600; color: var(--muted); letter-spacing: .01em; }
+.c-under { font-size: 11px; font-weight: 600; color: var(--muted); letter-spacing: .01em; }
 .c-gb .mbul { flex: none; }
 .ads .tbl .c-nm { display: flex; flex-direction: column; min-width: 0; white-space: normal; }
 .ads .tbl .c-nmt { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; line-height: 17px; }
@@ -398,7 +400,7 @@ const CSS = `
 .ac-r.nc { color: var(--faint); }
 .ac-b { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: center; min-width: 0; }
 .ac-b.muted { display: block; color: var(--faint); font-size: 12px; }
-.ac-tag { display: inline-flex; align-items: center; height: 18px; padding: 0 7px; border-radius: var(--r-pill); font-size: 10.5px; font-weight: 600; background: var(--surface-3); color: var(--ink-2); flex: none; }
+.ac-tag { display: inline-flex; align-items: center; height: 18px; padding: 0 7px; border-radius: var(--r-pill); font-size: 11px; font-weight: 600; background: var(--surface-3); color: var(--ink-2); flex: none; }
 .ac-roas { display: inline-flex; align-items: center; gap: 6px; justify-content: flex-end; min-width: 0; }
 .ac-roas .c-under { min-width: 30px; }
 .ac-roas .bk-h { width: 40px; flex: none; }
@@ -410,7 +412,7 @@ const CSS = `
 .ac .ac-end { fill: var(--ink-2); font-weight: 600; }
 .lg-sw.ac-sw-line { background: var(--data); height: 2px; } .lg-sw.ac-sw-med { background: var(--data-cmp); height: 2px; }
 .ac-steps { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; font-size: 11.5px; }
-.ac-steps span { display: grid; gap: 1px; } .ac-steps small { color: var(--muted); font-size: 10.5px; } .ac-steps b { font-weight: 600; color: var(--ink); }
+.ac-steps span { display: grid; gap: 1px; } .ac-steps small { color: var(--muted); font-size: 11px; } .ac-steps b { font-weight: 600; color: var(--ink); }
 .ac-panel { display: grid; gap: 2px; } .ac-pt { font-size: 11.5px; color: var(--muted); font-weight: 500; }
 .adp-sh { align-items: center; } .adp-th { width: 28px; height: 28px; border-radius: 4px; object-fit: cover; flex: none; }
 .tl { gap: 6px; }

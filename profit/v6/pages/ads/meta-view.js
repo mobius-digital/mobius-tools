@@ -8,7 +8,7 @@
 import { h, ic, tooltip, segmented, swap, delta, numText, miniBullet, goalStatus, grainFor, grainToggle, grainChart, pointName, lastLoadedChart, gateChart, trendKind } from '../../kit.js';
 import { hbar, BAR } from '../../kit/bar.js';
 import { wholeColumn, columnText } from '../../kit/number.js';
-import { block, dataTable, breakdownPicker, setQuery, crossNow, onQuery, openFromAddress, notConnected, shareButton, empty } from '../../kit.js';
+import { block, dataTable, breakdownPicker, setQuery, crossNow, onQuery, openFromAddress, notConnected, shareButton, empty, clientView } from '../../kit.js';
 import { platformSpend, creditedSales, roas, cpa, adsTable, ads, changes, foldChanges, foldSame } from '../../metrics.js';
 import { callsFor } from '../../calls.js';
 import { modelLabel, modelOf, withModel, pixelModel } from '../../sources.js';
@@ -22,6 +22,7 @@ import { changeList } from './changes.js';
 import { openSuggest, closeSuggest, suggestOpen, sgNow, suggestChip, liveCall, openCount, onSuggest, suggestStyles } from './suggest.js';
 import { setWriter } from '../../write.js';
 import { isSample, settingNow } from '../../data.js';
+import { APP_NAME } from '../../config.js';
 import { sampleWrite } from './write-sample.js';
 import { canWrite } from './act-model.js';
 import { META_PRESETS, presetById, deliveryOf, flattenAds, remainderRow, derive, withShares, roleOf, enoughData,
@@ -363,8 +364,10 @@ export function renderMeta(el, ctx, d) {
   const pdesc = h('div', { class: 'ads-pdesc' });
   const drawPresets = () => {
     swap(presetTabs, ...PRESETS_HERE.map(p => { const b = h('button', { type: 'button', role: 'tab', 'aria-selected': String(p.id === preset.id) }, p.label); b.addEventListener('click', () => { preset = p; setPage({ preset: p.id }); table.setColumns(colsFor(p), { save: false }); drawPresets(); }); return b; }));
-    /* the attribution model said once for the whole table, not in three headers */
-    swap(pdesc, h('span', null, preset.text), h('span', { class: 'ads-model' }, 'Sales, orders, ROAS and CPA: ' + modelLabel(d.model, 'meta')), preset.missing ? notConnected(preset.missing) : null);
+    /* no question line over the table (Cole: no questions as headers). One quiet line: the attribution model, said once
+       for the whole table, and for the team what is not read yet (not a gray chip) */
+    swap(pdesc, h('span', { class: 'ads-model' }, 'Sales, orders, ROAS and CPA: ' + modelLabel(d.model, 'meta')),
+      preset.missing && !clientView() ? h('span', { class: 'ads-miss' }, ic('info'), h('span', null, 'Not in ' + APP_NAME + ' yet: ' + preset.missing)) : null);
   };
   drawPresets();
   /* a set's own columns unless the person picked their own: all 25 at once was 3,476px in a 1,285px box (audit DESIGN-11) */

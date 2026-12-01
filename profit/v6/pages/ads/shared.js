@@ -74,6 +74,8 @@ export const goalUnder = (g, format, cur) => (g == null ? null : 'Goal ' + numTe
 /** items: [{ label, value, tone: 'ok'|'bad'|'unread', icon }]. Problems first; every check not read or not connected
     yet folds into ONE chip, "N checks not read yet", on desktop and phone alike; hover or focus lists them. */
 export function healthLine(items, right) {
+  /* a client sees the read status only when something failed: the sync plumbing is the team's (audit usefulness, Ads) */
+  if (clientView() && !right && !items.some(i => i.tone === 'bad')) return null;
   /* a check no read serves yet ("not connected yet") is team only and says so plainly (kit/blocks.js missingText) */
   items = items.filter(i => !(i.value && /not connected yet/i.test(i.value) && clientView()))
     .map(i => (i.value && /^not connected yet$/i.test(i.value) ? { ...i, value: (t => t.charAt(0).toLowerCase() + t.slice(1))(missingText('not connected yet').text.replace(/\.$/, '')) } : i));

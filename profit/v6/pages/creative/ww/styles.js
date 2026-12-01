@@ -7,7 +7,7 @@ export const CSS = `
 .ww-top .sp { flex: 1; }
 .ww-src { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
 .ww-src svg { flex: none; }
-.ww-tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--sp-3); }
+.ww-tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--sp-3); }
 .ww-tile { display: grid; gap: 6px; align-content: start; padding: var(--sp-3) var(--sp-4); border-radius: var(--r-card); background: var(--surface); box-shadow: var(--sh-1); min-width: 0; }
 .ww-tile > span { font-size: var(--fs-13); color: var(--ink-2); }
 .ww-tile > b { font-family: var(--display); font-size: var(--fs-24); line-height: var(--lh-24); font-weight: 600; font-variant-numeric: tabular-nums; }
@@ -55,6 +55,7 @@ export const CSS = `
 .ww-tbl tr:last-child td { border-bottom: 0; }
 .ww-ad { display: inline-flex; align-items: center; gap: 8px; border: 0; background: none; padding: 0; color: var(--ink); font: inherit; text-align: left; cursor: pointer; min-height: 32px; }
 .ww-ad img, .ww-ad span.ph { width: 32px; height: 32px; border-radius: 6px; object-fit: cover; background: var(--surface-3); flex: none; }
+.ww-fade td:has(> .ww-ad) { min-width: 180px; }  /* the name never wraps one word per line on a phone (audit DESIGN-23) */
 .ww-ad:focus-visible { outline: 2px solid var(--ember-500); outline-offset: 2px; }
 .ww-fade td .dn { color: var(--bad); }
 .ww-note { font-size: var(--fs-12); color: var(--muted); }

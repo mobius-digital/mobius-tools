@@ -141,7 +141,7 @@ g.gx-on .gx-lane { fill: color-mix(in srgb, var(--ember-500) 40%, var(--surface-
 .gx-in { font-size: 11px; font-weight: 600; fill: var(--ink); paint-order: stroke; stroke: var(--surface); stroke-width: 3px; stroke-linejoin: round; font-family: var(--sans); pointer-events: none; font-variant-numeric: tabular-nums; }
 .gx-in.dk { fill: var(--ink); paint-order: stroke; stroke: var(--surface); stroke-width: 3px; }
 .gx-tick line { stroke: var(--ink); stroke-width: 2; }
-.gx-tick text, .gx-dropt { font-size: 10.5px; font-weight: 600; fill: var(--ink-2); font-family: var(--sans); }
+.gx-tick text, .gx-dropt { font-size: 11px; font-weight: 600; fill: var(--ink-2); font-family: var(--sans); }
 .gx-drop { stroke: var(--ink); stroke-width: 1.2; stroke-dasharray: 3 3; }
 .gx-step { fill: none; stroke: var(--ember-500); stroke-width: 2.2; stroke-linejoin: round; }
 .gx-step.thin { stroke-width: 1.2; stroke-dasharray: 3 3; }
@@ -156,7 +156,7 @@ g.gx-on .gx-lane { fill: color-mix(in srgb, var(--ember-500) 40%, var(--surface-
 .gx-end { font-size: 11px; fill: var(--muted); font-family: var(--sans); }
 .gx-end.on { fill: var(--ink); font-weight: 600; }
 .gx-cost line { stroke: var(--ink-2); stroke-width: 1.4; stroke-dasharray: 6 4; }
-.gx-cost text { font-size: 10.5px; font-weight: 600; fill: var(--ink-2); font-family: var(--sans); paint-order: stroke; stroke: var(--surface); stroke-width: 4px; }
+.gx-cost text { font-size: 11px; font-weight: 600; fill: var(--ink-2); font-family: var(--sans); paint-order: stroke; stroke: var(--surface); stroke-width: 4px; }
 .gx-lg-pick { flex-wrap: wrap; }
 .gx-lgb { border: 0; background: none; cursor: pointer; padding: 2px 6px; border-radius: var(--r-pill); color: var(--muted); font: inherit; }
 .gx-lgb.on { color: var(--ink); font-weight: 600; background: var(--selected); }

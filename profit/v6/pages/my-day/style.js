@@ -9,7 +9,7 @@ const CSS = `
 .bl-tabs .tabs { overflow-x: auto; scrollbar-width: none; }
 .bl-list { display: grid; min-width: 0; }
 .bl-foot { display: flex; justify-content: flex-end; }
-.bl-foot .btn { flex: none; white-space: nowrap; }
+.bl-foot .btn { flex: none; display: inline-flex; flex-wrap: nowrap; align-items: center; white-space: nowrap; }
 .bl-note { margin: var(--sp-2) 0 0; font-size: var(--fs-12); color: var(--muted); }
 .bl-row { display: flex; align-items: center; gap: var(--sp-3); padding: var(--sp-3) 0; border-top: 1px solid var(--line); min-width: 0; }
 .bl-row:first-child { border-top: 0; }
@@ -62,7 +62,9 @@ const CSS = `
   .bl-row { flex-wrap: wrap; }
   .bl-go { width: 100%; justify-content: flex-start; padding-left: 44px; }
   .bl-sub { margin-left: 0; }
-  .bl-foot .btn { flex: 1 1 auto; }
+  /* the whole width, arrow on the same line, clear of the home bar (audit DESIGN-30e) */
+  .bl-foot { padding-bottom: env(safe-area-inset-bottom); }
+  .bl-foot .btn { flex: 1 1 auto; width: 100%; justify-content: center; height: auto; min-height: var(--hit); }
 }
 `;
 export const css = () => addStyles('lx6-myday-css', CSS);

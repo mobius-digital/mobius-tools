@@ -56,7 +56,7 @@ button.mx-part:focus-visible { box-shadow: var(--focus); outline: none; }
 .mx-legend .sw-h { background: repeating-linear-gradient(45deg, var(--data-2) 0 2.4px, transparent 2.4px 6px); box-shadow: inset 0 0 0 1px var(--data-2); }
 .mx-bars { width: 100%; height: auto; display: block; overflow: visible; }
 /* bars: the kit's one bar (kit/bar.js, svg .bk-data / .bk-cmp / .bk-wait in kit.css); nothing here repaints them */
-.mx-bars .mx-dl { fill: var(--muted); font-size: 10px; }
+.mx-bars .mx-dl { fill: var(--muted); font-size: 11px; }
 .mx-bars .mx-dl.now { fill: var(--ch-now); font-weight: 600; }
 .mx-bars .mx-b.on { opacity: 1; stroke: var(--ink); stroke-width: 1.5; }
 .mx-bars .mx-wknd { fill: var(--ink); opacity: .035; }
@@ -69,7 +69,7 @@ button.mx-part:focus-visible { box-shadow: var(--focus); outline: none; }
 .mx-barhd { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 6px var(--sp-3); margin-bottom: 6px; padding-right: 118px; min-height: 28px; }
 .mx-barhd .mx-legend { margin-bottom: 0; }
 .mx-val .bn { line-height: 1.05; }
-.mx-bars .mx-lbl { fill: var(--ink-2); font-size: 10.5px; font-weight: 600; font-variant-numeric: tabular-nums; paint-order: stroke; stroke: var(--surface); stroke-width: 3px; stroke-linejoin: round; }
+.mx-bars .mx-lbl { fill: var(--ink-2); font-size: 11px; font-weight: 600; font-variant-numeric: tabular-nums; paint-order: stroke; stroke: var(--surface); stroke-width: 3px; stroke-linejoin: round; }
 .mx-bars .mx-last { fill: var(--ch-now); font-weight: 600; }
 .mx-bars .mx-lane { fill: var(--surface-2); }
 .mx-bars .mx-chg rect { fill: var(--ink-2); }
@@ -127,7 +127,7 @@ button.mx-part:focus-visible { box-shadow: var(--focus); outline: none; }
 .mx-hist { display: flex; align-items: flex-end; gap: 4px; height: 40px; margin-top: 6px; }
 .mx-hist div { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 3px; min-width: 0; }
 .mx-hist i { display: block; width: 100%; background: linear-gradient(180deg, var(--data-hi), var(--data-lo)); border-radius: var(--bar-r) var(--bar-r) 0 0; min-height: 1px; }
-.mx-hist span { font-size: 9.5px; color: var(--muted); white-space: nowrap; }
+.mx-hist span { font-size: 11px; color: var(--muted); white-space: nowrap; }
 .mx-wf { position: relative; display: inline-block; width: 90px; height: 10px; vertical-align: middle; }
 /* waterfall: what adds is the data orange, what takes away (discounts, returns) light orange, the total orange */
 .mx-wf i { position: absolute; top: 0; height: 10px; border-radius: var(--bar-r); background: linear-gradient(180deg, var(--data-hi), var(--data-lo)); }
@@ -211,7 +211,7 @@ button.mx-part:focus-visible { box-shadow: var(--focus); outline: none; }
 .mx-incv { padding: var(--sp-5) 0; display: flex; flex-direction: column; align-items: flex-start; gap: 6px; font-size: var(--fs-13); color: var(--ink-2); }
 .mx-incv p { margin: 0; }
 .mx-hist { height: 52px; margin-top: 12px; }
-.mx-hist b { font-size: 10px; font-weight: 600; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.mx-hist b { font-size: 11px; font-weight: 600; color: var(--ink-2); font-variant-numeric: tabular-nums; }
 .mx-hist div { border-radius: 3px; cursor: default; }
 .mx-hist div:focus-visible { outline: none; box-shadow: var(--focus); }
 .mx-hist div:hover i { opacity: 1; }

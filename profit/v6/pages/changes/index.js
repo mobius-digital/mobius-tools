@@ -90,7 +90,7 @@ export default {
     changesStyles();
     const agency = !ctx.brand;
     const label = (ctx.win && ctx.win.dates) || '';
-    ctx.setHead({ title: 'Changes', sub: agency ? 'Every brand' : null, asOf: d.asOf, area: 'Changes',
+    ctx.setHead({ title: 'Changes', sub: agency ? 'Every brand' : null, asOf: d.asOf,
       sources: [{ id: 'meta', name: d.client ? 'Changes we made' : 'Meta change log', asOf: d.asOf ? Date.parse(d.asOf) : null, state: d.state === 'error' ? 'error' : 'ok' }] });
     if (d.state === 'error') { el.append(errorState({ title: 'The change list did not answer', text: d.stateNote || 'Nothing was read. Try again in a minute.' })); return; }
     const all = d.rows || [];
@@ -98,10 +98,7 @@ export default {
     let key = !d.client && !agency && keyRows.length > 0 && keyRows.length < all.length;
     let kind = 'all', shown = 80;
     const c = counts(all);
-    const stat = (t, v, sub) => h('div', { class: 'cg-stat' }, h('small', null, t), h('b', null, String(v)), sub ? h('span', null, sub) : null);
-    const stats = h('div', { class: 'cg-stats' },
-      stat(d.client ? 'Changes made for you' : 'Changes', c.total, agency ? `across ${c.brands} brand${c.brands === 1 ? '' : 's'}` : d.client ? null : `${c.matters} that matter`),
-      stat('Budgets moved', c.budget), stat('Turned off', c.off), stat('New ads and sets', c.fresh));
+    /* the counts sit on the filter chips themselves; a row of count tiles repeated them (audit usefulness, Changes) */
     const list = h('div', { class: 'cg' });
     const bar = h('div', { class: 'cg-bar' });
     const redraw = () => {
@@ -114,16 +111,16 @@ export default {
     const drawBar = () => swap(bar,
       !d.client && !agency && keyRows.length && keyRows.length < all.length
         ? segmented([{ id: 'key', label: `Changes that matter ${keyRows.length}` }, { id: 'all', label: `Everything ${all.length}` }], key ? 'key' : 'all', id => { key = id === 'key'; shown = 80; redraw(); }, { label: 'Which changes', size: 'sm' }) : null,
-      segmented(KINDS.filter(k => k[0] === 'all' || all.some(r => k[2](r.cat || ''))).map(([id, l]) => ({ id, label: l })), kind, id => { kind = id; shown = 80; redraw(); }, { label: 'Kind of change', size: 'sm' }),
+      segmented(KINDS.filter(k => k[0] === 'all' || all.some(r => k[2](r.cat || ''))).map(([id, l, t]) => ({ id, label: `${l} ${id === 'all' ? all.length : all.filter(r => t(r.cat || '')).length}` })), kind, id => { kind = id; shown = 80; redraw(); }, { label: 'Kind of change', size: 'sm' }),
       h('span', { class: 'sp' }),
-      h('p', { class: 'cg-note' }, [label ? label + ' through today' : 'Through today', d.agency && d.other ? `${d.other} small edits, like renames, left out` : null,
+      h('p', { class: 'cg-note' }, [label ? label + ' through today' : 'Through today', agency ? `${c.brands} brand${c.brands === 1 ? '' : 's'}` : null, d.agency && d.other ? `${d.other} small edits, like renames, left out` : null,
         d.capped ? 'Partial list' : null, d.asOf ? 'read ' + relativeTime(d.asOf) : null].filter(Boolean).join(', ')));
     if (!all.length) {
       el.append(h('div', { class: 'cg' }, empty({ title: 'No changes on these dates', text: d.client ? 'When we change your ads, the change and the reason show here.' : agency && d.other ? `${d.other} small edits, like renames, were left out. Pick a longer range at the top.` : 'Pick a longer range at the top to see earlier changes.' })));
       return;
     }
     drawBar(); redraw();
-    el.append(h('div', { class: 'cg' }, stats, bar, list));
+    el.append(h('div', { class: 'cg' }, bar, list));
   },
   cleanup() { if (isSample()) setWriter(null); },
 };

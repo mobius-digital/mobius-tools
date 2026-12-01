@@ -108,7 +108,7 @@ const CSS = `
   .pl-cal > .hd { padding: 4px 2px; text-align: center; font-size: 11px; }
   .pl-cd { min-height: 58px; padding: 3px; gap: 2px; }
   .pl-ev { font-size: 0; height: 5px; padding: 0; border-radius: 2px; }
-  .pl-ev.chg { font-size: 10px; height: auto; }
+  .pl-ev.chg { font-size: 11px; height: auto; }
   .pl-cd .ft { display: none; }
   .pl-st .pc, .pl-st .po { display: none; }
   .pl-st td.trk { width: 30%; min-width: 60px; }

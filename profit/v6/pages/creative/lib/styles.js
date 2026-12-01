@@ -16,6 +16,8 @@ export const CSS = `
 .lb-add-f { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: var(--sp-3); align-items: start; }
 .lb-acts { display: flex; gap: var(--sp-2); flex-wrap: wrap; align-items: center; }
 .lb-msg { font-size: var(--fs-13); color: var(--bad); min-height: 1em; }
+.lb-countline { margin: 0; display: flex; flex-wrap: wrap; gap: 4px 18px; font-size: var(--fs-13); color: var(--muted); }
+.lb-countline b { color: var(--ink); font-weight: 600; font-variant-numeric: tabular-nums; }
 .lb-counts { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: var(--sp-3); padding: var(--sp-3) var(--sp-4); border-radius: var(--r-card); background: var(--surface); box-shadow: var(--sh-1); }
 .lb-count { display: grid; gap: 2px; min-width: 0; }
 .lb-count b { font-family: var(--display); font-size: var(--fs-24); line-height: var(--lh-24); font-weight: 600; font-variant-numeric: tabular-nums; color: var(--ink); }

@@ -62,6 +62,8 @@ a.sbc-ch:hover b { text-decoration: underline; }
   .sbc td.n { text-align: left; }
   .sbc td::before { content: attr(data-l); font-size: 11px; color: var(--muted); font-weight: 400; }
   .sbc td:empty, .sbc td.gray:empty { display: none; }
+  /* a phone shows only the cells that hold a number: "None / None / None" made each channel a tall block (audit DESIGN-22) */
+  .sbc td:has(> .sbc-none) { display: none; }
   .sbc td.gray { grid-column: 1 / -1; }
   .sbc .cbar { min-width: 0; justify-items: start; }
   .sbc-cap { display: block; padding: var(--sp-2) 4px 0; }

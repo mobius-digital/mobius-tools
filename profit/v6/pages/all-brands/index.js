@@ -72,7 +72,8 @@ function render(el, ctx, d) {
       h('span', null, h('small', null, 'Changes 7 days'), h('b', null, countLink(r.changes, r.changesHref, 'changes')))))));
   put(el, h('div', { class: 'ab' }, strip,
     d.failed && d.failed.length ? h('p', { class: 'ab-warn' }, 'Not read just now: ' + d.failed.join(', ') + '. Those counts show 0.') : null,
-    missing.length ? h('p', { class: 'ab-warn' }, 'Not read in full on their own row (not synced, not connected or not read): ' + missing.join(', ') + '. The totals are the agency read of every brand, so they are more than the rows below add up to.') : null,
+    /* each such row already says Not synced or Not connected; one short line instead of a yellow paragraph (audit DESIGN-30f) */
+    missing.length ? h('p', { class: 'ab-note muted' }, 'Totals include ' + missing.join(', ') + ', not read in full on their own rows.') : null,
     h('section', { class: 'ab-card' }, h('header', null, h('h3', null, 'Every brand'), h('p', null, 'Worst first: not connected, then under its MER goal. Store MER is store sales over all ad spend, ' + wk + '.')),
       h('div', { class: 'ab-scroll' }, table), list)));
 }

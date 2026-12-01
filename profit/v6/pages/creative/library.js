@@ -213,8 +213,9 @@ function page(root, ctx, first, ticket) {
       }));
       return;
     }
-    const counts = h('div', { class: 'lb-counts', role: 'group', 'aria-label': 'The library in numbers' }, countRow(d).map(c =>
-      h('div', { class: 'lb-count' }, h('b', null, c.value == null ? '-' : num(c.value)), h('span', null, c.label), h('small', null, c.note))));
+    /* one line of counts, not a row of five tiles that said little (audit usefulness, Library) */
+    const counts = h('p', { class: 'lb-countline', 'aria-label': 'The library in numbers' }, countRow(d).filter(c => c.value != null && (c.value > 0 || c.id === 'photos'))
+      .map(c => h('span', null, h('b', null, num(c.value)), ' ' + c.label.charAt(0).toLowerCase() + c.label.slice(1))));
     const qBox = h('input', { class: 'inp', type: 'search', placeholder: 'Search: man in a polo, buckle close up', 'aria-label': 'Search the photos', value: st.q });
     qBox.addEventListener('input', () => { st.q = qBox.value; refilter(); });
     const chip = (label, on, n, pick) => h('button', { type: 'button', class: 'chip', 'aria-pressed': String(on), onClick: pick }, label, n != null ? h('i', null, String(n)) : null);

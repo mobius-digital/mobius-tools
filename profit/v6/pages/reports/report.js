@@ -260,7 +260,6 @@ function cover(d, ctx, st, srcLine, busy, top = ['numbers', 'read'], chip = null
     heroNumber({ value: s.value, format: 'money', label: title('store_sales'), sub: s.value != null ? (d.useFrozen ? d.frozen.scope.label : scopeOf(s).label) : null }),
     h('div', { class: 'rp-vs' }, s.compare ? changeChip({ key: 'store_sales', value: s.value, prev: s.compare.value, label: 'vs ' + datesLabel(d.prevP.from, d.prevP.to) }) : null,
       h('span', { class: 'muted' }, s.compare ? `${PREV_WORD[d.p.kind]} ${whole(s.compare.value)}` : d.useFrozen && d.frozen.noCompare ? d.frozen.previousNote : 'No earlier period to compare')),
-    salesBars(d),
     stateNote(s),
     frozenLine(d, ctx, moved),
     h('p', { class: 'rp-model muted' }, srcLine + '.'));
@@ -283,7 +282,9 @@ function cover(d, ctx, st, srcLine, busy, top = ['numbers', 'read'], chip = null
   const kids = top.map(k => (k === 'numbers' ? tiles : k === 'read' && !longRead ? ourRead(d, ctx) : null)).filter(Boolean);
   /* nothing left for the right column (both taken off, or only a long read): the cover is one column */
   const right = kids.length ? h('div', { class: 'rp-cv-r' }, ...kids) : null;
-  return block({ title: null, glow: true, hero: true, cls: 'rp-cover', share: false }, h('div', { class: right ? 'rp-cv' : 'rp-cv rp-cv-solo' }, left, right), longRead ? h('div', { class: 'rp-cv-read' }, ourRead(d, ctx)) : null);
+  /* the store sales chart runs the full width of the cover under the number and the tiles (Cole: one main chart per
+     full width row; audit DESIGN-18: beside the tiles it was a third of the row) */
+  return block({ title: null, glow: true, hero: true, cls: 'rp-cover', share: false }, h('div', { class: right ? 'rp-cv' : 'rp-cv rp-cv-solo' }, left, right), salesBars(d), longRead ? h('div', { class: 'rp-cv-read' }, ourRead(d, ctx)) : null);
 }
 function frozenLine(d, ctx, moved) {
   if (!d.row) return h('p', { class: 'rp-frz muted' }, 'Live numbers for these dates: no report is made for them yet.');
@@ -305,7 +306,7 @@ function salesBars(d) {
   const cmp = pd ? s.series.map((_, i) => (pd.series[i] ? { date: pd.series[i].date, value: pd.series[i].value } : null)) : null;
   const c = grainChart({ store: true, grain: 'day', series: s.series.map(x => ({ key: x.date, date: x.date, label: x.date, value: x.value })), compare: cmp,
     seriesLabel: datesLabel(d.p.from, d.p.to), compareLabel: datesLabel(d.prevP.from, d.prevP.to) + (pd && pd.live ? ' (live)' : ''),
-    format: 'money', width: phoneWidth() ? 360 : 560, height: phoneWidth() ? 220 : 200, lit: -1, phone: false, title: `${title('store_sales')} ${grainWord(d.p)}, ${d.win.dates}` });
+    format: 'money', width: phoneWidth() ? 360 : 1120, height: phoneWidth() ? 220 : 240, lit: -1, phone: false, title: `${title('store_sales')} ${grainWord(d.p)}, ${d.win.dates}` });
   return h('div', { class: 'rp-cv-bars' }, h('h3', { class: 'rp-sub' }, title('store_sales')), c.el);
 }
 /* The shared tile (kit/tile.js): name, change chip colored by meaning, number, the previous period, the trend by day
@@ -369,6 +370,8 @@ function pace(d) {
   const salesPlan = pl.sales;
   const spendV = weekly ? (fp && num(fp.mtd_spend) != null ? num(fp.mtd_spend) : d.mtdSpend && d.mtdSpend.value) : d.spend.value;
   const spendPlan = pl.spend;
+  /* a weekly report with no month plan has nothing to pace against: no block (it printed "No plan set" twice) */
+  if (weekly && salesPlan == null && spendPlan == null) return null;
   const day = weekly ? d.pm.to : d.p.to;
   const mName = monthName(day);
   const range = weekly ? `${mName}, ${datesLabel(d.pm.from, d.pm.to)}` : d.win.dates;
@@ -529,6 +532,8 @@ function changed(d) {
 function learnedPlan(d, ctx) {
   const nxt = d.p.kind === 'monthly' ? 'Plan for ' + nextName(d.p) : 'Plan for ' + datesLabel(addDays(d.p.to, 1), addDays(d.p.to, 7));
   const card = (title, src, ph) => block({ title, source: src, share: false }, h('p', { class: 'rp-read-ph muted' }, ph));
+  /* a client never sees empty "lands here after the call" cards */
+  if (!TEAM) return null;
   return h('div', { class: 'rp-row ' + (TEAM ? 'rp-row-3' : 'rp-row-2') },
     card('What we learned', 'Written by the team', 'Lessons land here after the call, one per line with its number.'),
     card(nxt, 'Written by the team', 'The plan lands here after the call, one dated step per line with who owns it.'),

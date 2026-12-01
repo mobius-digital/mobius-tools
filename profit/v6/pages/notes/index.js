@@ -18,7 +18,9 @@ const viewNow = () => { try { const v = localStorage.getItem(LS); return VIEWS.s
 /* A picture is up to about 1MB: it loads only when someone opens it, then stays in this page's memory. */
 const SHOTS = new Map();
 function shotButton(n) {
-  const b = h('button', { type: 'button', class: 'ni-shot', disabled: n.has_shot ? null : true, 'aria-label': n.has_shot ? 'Open the picture' : 'No picture' }, n.has_shot ? 'See picture' : 'No picture');
+  /* no picture: a short word, not a 112px gray box (audit usefulness, Notes) */
+  if (!n.has_shot) return h('span', { class: 'ni-shot none' }, 'No picture');
+  const b = h('button', { type: 'button', class: 'ni-shot', 'aria-label': 'Open the picture' }, 'See picture');
   if (n.has_shot) {
     const thumb = url => swap(b, h('img', { src: url, alt: 'Picture sent with the note' }));
     if (SHOTS.has(n.id)) thumb(SHOTS.get(n.id));

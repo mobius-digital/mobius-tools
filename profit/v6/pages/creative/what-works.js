@@ -1,5 +1,5 @@
 /* Creative > What works. "Which ads and ideas meet goal here, and which are tiring?" Meta only, read only.
-   1. Four tiles: Ads that spent; Spend on ads meeting goal (Meeting goal / Under goal / Too early, each part filters
+   1. Three tiles: Spend on ads meeting goal (Meeting goal / Under goal / Too early, each part filters
       the wall); Spend on ads under 14 days old (the worker's weekly basis, same as its 12 week line); Ads fading.
    2. The ad wall (kit adCard), three rows then "Show all N ads"; state chips, sort, Wall / Table.
    3. Group by Ad / Angle / Format / Type: the worker's rollups, share of spend over share of sales; a row filters the wall.
@@ -112,8 +112,7 @@ function draw(root, ctx, { data, goals, model, fresh, alive, refresh }) {
   const tilesEl = h('div', { class: 'ww-tiles', role: 'group', 'aria-label': 'Creative health' });
   const fadeTile = h('div', { class: 'ww-tile' }, h('span', null, 'Ads fading'), h('b', null, ads.length ? '…' : DASH), h('small', null, ads.length ? 'Checking the biggest ads' : 'No ads spent in ' + win.dates));
   function drawTiles() {
-    const t1 = h('div', { class: 'ww-tile' }, h('span', null, 'Ads that spent'), h('b', null, countText(tiles.count, tiles.capped)),
-      h('small', null, tiles.capped ? 'The 400 biggest ads, ' + win.dates : win.dates));
+    /* no "Ads that spent" count: Cole called it out (Nov 26), a count of ads is not a read of them */
     const split = tiles.split;
     const parts = split ? split.parts.filter(p => p.spend > 0) : [];
     const bar = parts.length ? h('div', { class: 'ww-split', role: 'group', 'aria-label': 'Spend by goal state' }, parts.map(p => {
@@ -137,7 +136,7 @@ function draw(root, ctx, { data, goals, model, fresh, alive, refresh }) {
     const t3 = h('div', { class: 'ww-tile' }, h('span', null, 'Spend on ads under 14 days old'), h('b', null, pctText(freshV)),
       wk.some(w => w.fresh != null) ? sparkline(wk.map(w => w.fresh), { width: 160, height: 28, label: 'Share of spend on new ads, last 12 weeks' }) : null,
       h('small', null, wk.length ? 'Last 7 days; the line is 12 weeks' : 'No weekly read'));
-    swap(tilesEl, t1, t2, t3, fadeTile);
+    swap(tilesEl, t2, t3, fadeTile);
   }
   function drawFadeTile() {
     if (!st.fadeRows) return;
@@ -146,7 +145,8 @@ function draw(root, ctx, { data, goals, model, fresh, alive, refresh }) {
     if (s.n == null) { swap(fadeTile, h('span', null, 'Ads fading'), h('b', null, DASH), h('small', null, s.note)); return; }
     swap(fadeTile, h('span', null, 'Ads fading'), h('b', null, String(s.n)),
       h('small', null, `${s.checked} of ${s.picked} checked` + (s.n ? ', holding ' + pctText(s.share) + ' of spend' : '')),
-      shown.length ? h('div', { class: 'ww-thumbs' }, shown.map(r => (r.ad.thumb ? h('img', { src: r.ad.thumb, alt: '', loading: 'lazy' }) : h('span', { 'aria-hidden': 'true' })))) : null,
+      /* only real pictures: an ad with no thumbnail drew an empty gray square */
+      shown.some(r => r.ad.thumb) ? h('div', { class: 'ww-thumbs' }, shown.filter(r => r.ad.thumb).map(r => h('img', { src: r.ad.thumb, alt: '', loading: 'lazy' }))) : null,
       s.n && hasGoal(goals) ? h('small', null, `${s.meeting} of ${s.n} also meet goal`) : null);
   }
 
