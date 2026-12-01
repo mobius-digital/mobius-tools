@@ -12,9 +12,28 @@ import { read, isSample } from '../../data.js';
 import { load, enc } from '../../reads.js';
 import { reportList, reportFrozen } from '../reports/reads.js';
 import { fromFrozen, latestPeriod, stepPeriod, reportState } from '../reports/model.js';
-import { sampleOpen, samplePoll, sampleTasks, sampleBoard } from './sample.js';
+import { sampleOpen, samplePoll, sampleTasks, sampleBoard, sampleHistory, sampleRecordings } from './sample.js';
 
 const wait = ms => new Promise(r => setTimeout(r, ms));
+
+/* Past meetings (B4)
+     historyFor()      ah GET /api/calls/history: the last 30 calls (the page keeps the finished ones)
+     recordingsFor()   ah GET /api/meetings?open=0: recordings of the last 60 days, read only
+   A past call opens with pollCall(id) (GET /api/calls/open?id=), the whole row. */
+/** -> { calls, state, stateNote } */
+export async function historyFor({ fresh = false } = {}) {
+  if (isSample()) { await wait(60); return { calls: sampleHistory(), state: 'ok', stateNote: null }; }
+  const r = await load('/api/calls/history', 'ah', { maxAge: 30e3, fresh });
+  if (!r.data) return { calls: [], state: 'error', stateNote: r.error ? String(r.error.message || r.error) : 'Could not read the past calls' };
+  return { calls: r.data.calls || [], state: 'ok', stateNote: null };
+}
+/** -> { meetings, state, stateNote } */
+export async function recordingsFor({ fresh = false } = {}) {
+  if (isSample()) return { meetings: sampleRecordings(), state: 'ok', stateNote: null };
+  const r = await load('/api/meetings?open=0', 'ah', { maxAge: 60e3, fresh });
+  if (!r.data) return { meetings: [], state: 'error', stateNote: r.error ? String(r.error.message || r.error) : 'Could not read the recordings' };
+  return { meetings: r.data.meetings || [], state: 'ok', stateNote: null };
+}
 
 export async function openCall(kind, act, today) {
   if (isSample()) { await wait(120); return sampleOpen(kind, act, today); }

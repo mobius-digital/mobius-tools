@@ -69,7 +69,7 @@ export function refresh() { if (current) show(current, { soft: true }); }
 
 /* The page modules that exist in this build. Any other line opens the shared workshop placeholder without
    trying the import (a missing module is a 404 and a console error). Add a page here when its file lands. */
-export const BUILT = new Set(['home/index', 'design/index', 'gallery/index', 'data/index', 'reports/weekly', 'reports/monthly', 'reports/recaps', 'ads/meta', 'ads/google', 'ads/tiktok', 'ads/amazon', 'meetings/team', 'meetings/client']);
+export const BUILT = new Set(['home/index', 'design/index', 'gallery/index', 'data/index', 'reports/weekly', 'reports/monthly', 'reports/recaps', 'ads/meta', 'ads/google', 'ads/tiktok', 'ads/amazon', 'meetings/team', 'meetings/client', 'notes/index']);
 
 function importPage(line, tab) {
   const key = line + '/' + tab;
@@ -77,6 +77,10 @@ function importPage(line, tab) {
   if (!MODS.has(key)) MODS.set(key, import(`./pages/${line}/${tab}.js`).then(m => m.default || null, e => { console.warn('No page module at pages/' + key + '.js', e && e.message); return null; }));
   return MODS.get(key);
 }
+BUILT.add('meetings/past');
+BUILT.add('settings/index');
+
+BUILT.add('creative/production');
 
 /* ---------- the plain frame, when shell.js is not there ---------- */
 function plainFrame(el) {

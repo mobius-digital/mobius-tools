@@ -25,7 +25,7 @@ application_url = "https://mobius-profit.mobius-digital.workers.dev/shopify/app"
 # (managed installation, use_legacy_install_flow = false below, since 2026-11-15).
 embedded = true
 
-# The three MANDATORY compliance webhooks, plus app/uninstalled and app/scopes_update. App-specific subscriptions
+# The three MANDATORY compliance webhooks, plus app/uninstalled, app/scopes_update and the order webhooks. App-specific subscriptions
 # (anything with `topics =`) are only accepted because use_legacy_install_flow is false. Every one is answered by
 # /shopify/webhooks/* in worker/src/worker.js, which checks the signature on the raw body first (bad = 401).
 [webhooks]
@@ -40,6 +40,12 @@ api_version = "2026-07"
   [[webhooks.subscriptions]]
   uri = "https://mobius-profit.mobius-digital.workers.dev/shopify/webhooks/app/scopes_update"
   topics = [ "app/scopes_update" ]
+
+  # Orders (2026-12-01): one small row per order in p_shop_orders (money, dates, channel, numeric customer id, landing
+  # page UTM fields; never a name, email, phone or address) and the order day is marked for the hourly re-read.
+  [[webhooks.subscriptions]]
+  uri = "https://mobius-profit.mobius-digital.workers.dev/shopify/webhooks/orders"
+  topics = [ "orders/create", "orders/updated", "orders/cancelled", "refunds/create" ]
 
   [[webhooks.subscriptions]]
   uri = "https://mobius-profit.mobius-digital.workers.dev/shopify/webhooks/customers/data_request"
@@ -67,9 +73,19 @@ api_version = "2026-07"
 #   read_price_rules the rules behind those codes, so a sale's discount is named (2026-11-26)
 #   read_marketing_events which marketing activity Shopify credits with a visit or sale (2026-11-26)
 #   read_merchant_managed_fulfillment_orders  shipped vs waiting orders for the store report (2026-11-26)
-# "Read all orders" (orders older than 60 days) is NOT a scope line: it is a separate request in the Dev Dashboard
-# (Settings > Access requests). Add read_all_orders here only after Shopify grants it.
-scopes = "read_orders,read_customers,read_products,read_reports,read_inventory,read_returns,read_analytics,read_discounts,read_price_rules,read_marketing_events,read_merchant_managed_fulfillment_orders"
+#   read_locations  which warehouse or store location an order ships from, so fulfillment is reported per location (2026-12-01)
+#   read_fulfillments  shipped dates and tracking status, to show time from order to shipment (2026-12-01)
+#   read_assigned_fulfillment_orders  orders a fulfillment service location handles, so shipped vs waiting is whole (2026-12-01)
+#   read_third_party_fulfillment_orders  orders a 3PL (ShipBob and similar) fulfills, same report (2026-12-01)
+#   read_shipping  the store's shipping rates and zones, to compare shipping charged with what shipping costs (2026-12-01)
+#   read_draft_orders  wholesale and phone orders made as drafts, so they are not mistaken for web sales (2026-12-01)
+#   read_shopify_payments_payouts  payouts and fees, so the profit report uses real payment fees (2026-12-01)
+#   read_shopify_payments_disputes  chargebacks, counted as lost revenue in the profit report (2026-12-01)
+#   read_publications  which sales channels a product is on (Online Store, Shop, TikTok), for channel reporting (2026-12-01)
+#   read_content  landing pages and blog posts, to name the page a sale started on (2026-12-01)
+#   read_themes  the live theme's name and publish date, to mark site changes on the sales chart (2026-12-01)
+#   read_all_orders  full order history past 60 days, for year-over-year and customer history (granted 2026-12-01)
+scopes = "read_orders,read_customers,read_products,read_reports,read_inventory,read_returns,read_analytics,read_discounts,read_price_rules,read_marketing_events,read_merchant_managed_fulfillment_orders,read_locations,read_fulfillments,read_assigned_fulfillment_orders,read_third_party_fulfillment_orders,read_shipping,read_draft_orders,read_shopify_payments_payouts,read_shopify_payments_disputes,read_publications,read_content,read_themes,read_all_orders"
 # OPTIONAL since 2026-11-24: nothing is written to a store unless its owner presses "Allow product and discount
 # updates" inside the app (worker/src/shopifyapp.js OPTIONAL_SCOPES, App Bridge shopify.scopes.request).
 #   write_products   change a product's status, title, tags, price
