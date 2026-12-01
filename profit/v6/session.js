@@ -25,11 +25,17 @@ export function connectionsOf(list) {
   return [...new Set(ids)];
 }
 
+/* the brand's goals object: /api/accounts sends it parsed (goals), /api/brands sends the row (goals_json) */
+function goalsOf(b) {
+  if (b.goals && typeof b.goals === 'object') return b.goals;
+  try { const g = JSON.parse(b.goals_json || 'null'); return g && typeof g === 'object' ? g : {}; } catch { return {}; }
+}
+
 /** A brand record from /api/brands (or a client's me.client.brands) in the v6 shape. */
 export function brandOf(b) {
   const id = b.id || b.act_id;
   /* Hands off: the brand record's own flag when the worker has one, else this browser's setting (owner only sets it). */
-  const flag = b.hands_off ?? b.handsOff;
+  const flag = b.hands_off ?? b.handsOff ?? goalsOf(b).hands_off;
   return {
     id, slug: b.slug || slugOf(b.name), name: b.name || id, color: b.color || null, tz: b.tz || DEFAULT_TZ, currency: b.currency || 'USD',
     status: b.status || 'active', handsOff: flag != null ? !!flag : !!settingNow('handsOff:' + id, false),

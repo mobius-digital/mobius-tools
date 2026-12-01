@@ -767,3 +767,36 @@ reports when the asked one is not sent (S3); no "Live now" between an online sto
 read (S4); See as client draws live numbers for a draft, as a real client does (N1); an approve whose send failed
 redraws the page and keeps the server's words in a toast (N4); a stored Slack channel id is never printed as a name
 (N5). Worker side (B-web): S2 and S7 make the link's answer itself client only.
+
+## 2026-12-01: Brand settings (B2, Track B plan)
+
+Built (`pages/settings/`, route `#/brand/<slug>/settings`, sections in the address `?s=goals|costs|connections|store|handsoff`):
+- **Goals and ad rules**, one sheet: goal measure (cost per sale, per new customer, ROAS, per lead), Goal ROAS, goal cost
+  per sale, per new customer, per lead, Meta, Google and TikTok goals, then the ad rules as sentences with number boxes.
+  Blank reads "Not set". Save opens a confirm with every before and after, then sends `brand.save` (ah PUT
+  `/api/accounts/:id`, one per changed brand goal) and `rules.save` (pw PUT `/api/brand/rules`, changed keys only), reads
+  `/api/brands` fresh and puts it in the session, so `goals.js` and every page read the new goal at once. Under it,
+  "What each page reads": the live `goalFor` answers for sales (month or sale plan), store MER, Meta ROAS and Meta CPA.
+- **Costs**: where each cost comes from (GET `/api/expenses` sources) and the fixed cost lines with add, edit, remove
+  (`expenses.save`, the list read fresh right before each save, max 60).
+- **Connections**: one row per source from `/api/brands`; Shopify from `/api/connections` (Connected, Open the app in
+  Shopify once with the missing scopes named, Removed, Not connected), orders days, last read, last error, install link.
+- **Store source**: mode and label; the three way control for the owner only (`store.source`).
+- **Hands off**: state ("Not saved. The server default applies." when never saved) and one switch, owner only: a fresh
+  GET `/api/accounts`, then `brand.save { id, goals: { ...current, hands_off } }`; refused when the fresh read failed.
+- `write.js`: four names and `pathOf` (`:id` filled from `body.id || body.act`, refused unless it matches
+  `^[\w-]{3,80}$`). `session.js brandOf` reads `hands_off` from `goals` or `goals_json` too. Router:
+  `BUILT.add('settings/index')`.
+- Sample world (`sample.js`): costs, connections, store source, goals objects; `sampleWrite` changes the world in this
+  tab and puts a reader in front of the fixtures for `/api/brands`, `/api/accounts`, `/api/brand/rules`, left on after
+  the page closes so Home and Ads show the saved goal.
+
+Cut (per plan): status strip, goal rulers, break-even block, product cost table and sheet upload, 14 day data strips,
+spend limit and payment status, brand basics, people and logins, history, billing, Used on chips, Sync now, tracking
+health.
+
+Checked in the sample world: Meta goal 2.20x to 2.80x on the page, then Home marks 2.73x and 2.78x ads "under goal" and
+Ads > Meta reads "ROAS goal 2.80x" in the same tab; `&as=team` has no store source or hands off control; `&as=client`
+has no input or button; 390 wide with no sideways scroll on every section; add a cost and hands off on both work.
+Not verified on real data (needs the deployed workers): the four writes against the live ah and profit workers.
+
