@@ -31,7 +31,7 @@ function totals(chart) {
 
 /** The sample frozen report for a period { kind, from, to }, with its previous period. live = { store, spend } (the
     sample's live metrics placed on the period's days) sizes it to the sample store, so frozen and live agree. */
-export function sampleFrozen(p, prev, live = null) {
+export function sampleFrozen(p, prev, live = null, { layout = null } = {}) {
   const rnd = seed(p.kind + p.from);
   const chart = days(p.from, p.to, rnd, 1, live);
   const prevChart = prev ? days(prev.from, prev.to, seed(prev.kind + prev.from), 0.94, live) : null;
@@ -56,8 +56,42 @@ export function sampleFrozen(p, prev, live = null) {
     store_scope: 'web', store_scope_label: 'Online store only',
     this_week: ['New gift guide ads go live Thursday.', 'More budget behind the two best ads while they hold.'],
     need_from_you: ['The holiday shipping cutoff date by Friday.'],
+    /* the layout frozen onto it (report builder): only when one was in use when it was made or sent */
+    ...(layout && Array.isArray(layout.order) && layout.order.length ? { layout: { v: 1, order: [...layout.order] } } : {}),
   };
 }
+
+/* ---------- the report layouts, sample world only (report builder) ----------
+   What profit GET /api/dashboards?act=&v=6, PUT /api/dashboard and PUT /api/report-layout keep, held in this tab:
+   rows per brand and the brand's chosen layout id. Writes in the sample world send nothing (write.js), so the
+   builder hands its body here as well. A sent sample report keeps the layout that was in use the first time it was
+   read (as a real one keeps the layout in use when it was sent): later builder changes never move it. */
+const LAYOUTS = new Map();      // act -> { rows: [dashRow], currentId }
+const FROZEN = new Map();       // act|kind|start -> layout or null
+let SEQ = 0;
+const store = act => { if (!LAYOUTS.has(act)) LAYOUTS.set(act, { rows: [], currentId: null }); return LAYOUTS.get(act); };
+/** The answer GET /api/dashboards?act=&v=6 would give. */
+export function sampleLayouts(act) { const s = store(act); return { dashboards: s.rows.map(r => structuredClone(r)), report_layout_id: s.currentId }; }
+/** PUT /api/dashboard with a v6 spec: upsert, and use: true makes it the brand's layout. -> the saved row + report_layout_id */
+export function sampleLayoutSave(act, body = {}) {
+  const s = store(act);
+  const now = new Date().toISOString();
+  let row = body.id ? s.rows.find(r => r.id === body.id) : null;
+  if (!row) { row = { id: 'db_' + (0x5a0000000 + ++SEQ).toString(16).padStart(10, '0').slice(-10), act, name: 'Report layout', for_who: '', spec: null, schedule: '', channel: '', pinned: false, team_only: true, by: 'sample', created_at: now }; s.rows.unshift(row); }
+  row.spec = structuredClone(body.spec || null); row.name = String(body.name || 'Report layout'); row.updated_at = now;
+  if (body.use === true) s.currentId = row.id;
+  return { ...structuredClone(row), report_layout_id: s.currentId };
+}
+/** PUT /api/report-layout: pick or clear (null) the brand's layout. */
+export function sampleLayoutUse(act, id) { const s = store(act); s.currentId = id && s.rows.some(r => r.id === id) ? id : null; return { ok: true, report_layout_id: s.currentId }; }
+/** The layout a sent sample report keeps: the live one at its first read, then never again. */
+export function sampleFrozenLayout(act, p, live) {
+  const k = act + '|' + p.kind + '|' + p.from;
+  if (!FROZEN.has(k)) FROZEN.set(k, live ? structuredClone(live) : null);
+  return FROZEN.get(k);
+}
+/** Tests: forget every sample layout. */
+export function resetSampleLayouts() { LAYOUTS.clear(); FROZEN.clear(); }
 
 /* The team-only answer of ah GET /api/report-read (talking points, the draft read), sample world only. */
 export function sampleRead(row) {

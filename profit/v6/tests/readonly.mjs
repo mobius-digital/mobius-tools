@@ -116,6 +116,8 @@ const ALLOWED = {
   'report.skip': { worker: 'ah', method: 'POST', path: '/api/report-skip' },
   'report.link': { worker: 'ah', method: 'POST', path: '/api/report-link' },
   'points.write': { worker: 'ah', method: 'POST', path: '/api/report-read/points' },
+  'layout.save': { worker: 'profit', method: 'PUT', path: '/api/dashboard' },
+  'layout.use': { worker: 'profit', method: 'PUT', path: '/api/report-layout' },
   'brief.send':     { worker: 'ah', method: 'POST', path: '/api/brief-send' },
   'brief.skip':     { worker: 'ah', method: 'POST', path: '/api/brief-skip' },
   'brief.post':     { worker: 'ah', method: 'PUT',  path: '/api/brief-client-post' },

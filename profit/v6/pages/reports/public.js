@@ -6,7 +6,11 @@
    and ad set names, ad names (internal codes), the change log, talking points, team notes, the plan, cross-brand
    figures. Numbers come from fromFrozen (model.js), the same function the Reports page draws a frozen report with, so
    the page and the team panel print the same number.
-   This file never imports session.js, router.js, shell.js, write.js or kit/blocks.js (tests/reportpublic.mjs). */
+   This file never imports session.js, router.js, shell.js, write.js or kit/blocks.js (tests/reportpublic.mjs).
+   2026-12-01 (report builder): the sections follow the report's layout (data.layout, which report-view hands over
+   as { v: 1, order } of link blocks only). layoutOrder('link', { client: true }) filters it again here, and the
+   renderer prints only the sections it owns, so a team-only or private block in a layout is never drawn. No layout =
+   today's order (How we read it, The numbers, By platform, Day by day, Best ads, This week). */
 
 import { h, s } from '../../kit.js';
 import { numText } from '../../kit/number.js';
@@ -15,6 +19,7 @@ import { read, isSample, ApiError } from '../../data.js';
 import { ORG_NAME, APP_NAME } from '../../config.js';
 import { fromFrozen, frozenScope } from './model.js';
 import { sampleFrozen } from './sample.js';
+import { layoutOrder } from '../../kit/blocks-catalog.js';
 
 const TOKEN_RE = /^[a-f0-9]{16,}$/i;
 export const BAD_TOKEN = 'This report link is no longer valid.';
@@ -97,6 +102,8 @@ export function publicView(answer, { linkOf = () => '#', asked = false } = {}) {
     platforms, days, ads,
     thisWeek: lines(d.this_week), needFromYou: lines(d.need_from_you),
     unit, earlier,
+    /* the sections in order: link blocks only, never a private one (kit/blocks-catalog.js) */
+    order: layoutOrder(d.layout, 'link', { client: true }),
     foot: (scope.id === 'web' ? 'Store sales are your online store only: Amazon, TikTok Shop, Whatnot and in-person sales are not in them. ' : '')
       + 'Store MER is store sales over all ad spend on every platform. Platform sales are Triple Whale attributed (last platform click) and overlap. Each report is a fixed snapshot of the period it covers.',
   };
@@ -141,22 +148,28 @@ export function renderPublic(root, v) {
   const list = (t, items) => items.length ? h('div', null, lab(t), h('ul', { class: 'pr-ul' }, items.map(x => h('li', null, x)))) : null;
   const plans = v.thisWeek.length || v.needFromYou.length ? h('section', { class: 'pr-lists' }, list(v.unit === 'month' ? 'This month' : 'This week', v.thisWeek), list('We need from you', v.needFromYou)) : null;
   const chart = dayChart(v.days, v.cur);
-  root.replaceChildren(...[
-    v.preview ? h('p', { class: 'pr-preview', role: 'note' }, h('b', null, 'Preview, not sent yet. '), 'Only the team sees this. The client sees this page once the report is sent.') : null,
-    h('header', { class: 'pr-head' }, h('p', { class: 'pr-brand' }, v.brand), h('h1', { class: 'pr-title' }, v.title), h('p', { class: 'pr-meta' }, v.meta)),
-    h('section', { class: 'pr-read' }, lab('How we read it'), v.read.length ? h('div', { class: 'pr-read-t' }, v.read.map(x => (x ? h('p', null, x) : null))) : h('p', { class: 'pr-quiet' }, 'Our read of this period is on its way.')),
-    h('section', null, lab('The numbers'), tiles, v.noCompare ? h('p', { class: 'pr-note' }, v.noCompare) : null),
-    v.platforms.length ? h('section', null, lab('By platform'), h('div', { class: 'pr-tw' }, h('table', { class: 'pr-t' },
+  /* every section this page can print, by catalog key; anything else in an order prints nothing */
+  const SECTIONS = {
+    read: () => h('section', { class: 'pr-read' }, lab('How we read it'), v.read.length ? h('div', { class: 'pr-read-t' }, v.read.map(x => (x ? h('p', null, x) : null))) : h('p', { class: 'pr-quiet' }, 'Our read of this period is on its way.')),
+    numbers: () => h('section', null, lab('The numbers'), tiles, v.noCompare ? h('p', { class: 'pr-note' }, v.noCompare) : null),
+    by_platform: () => v.platforms.length ? h('section', null, lab('By platform'), h('div', { class: 'pr-tw' }, h('table', { class: 'pr-t' },
       h('thead', null, h('tr', null, h('th', { scope: 'col' }, 'Platform'), h('th', { scope: 'col', class: 'n' }, 'Spend'), h('th', { scope: 'col', class: 'n' }, 'Sales'), h('th', { scope: 'col', class: 'n' }, 'ROAS'))),
       h('tbody', null, v.platforms.map(p => h('tr', null, h('th', { scope: 'row' }, p.label), h('td', { class: 'n num' }, p.spend),
         p.note && !p.sales ? h('td', { class: 'pr-quiet', colspan: '2' }, p.note) : [h('td', { class: 'n num' }, p.sales || ''), h('td', { class: 'n num' }, p.roas || (p.note || ''))]))))),
       h('p', { class: 'pr-note' }, 'Platform sales are Triple Whale attributed and overlap, so they add up to more than the store.')) : null,
-    chart ? h('section', null, lab('Day by day'), h('p', { class: 'pr-legend' }, h('i', { class: 'k-sales' }), 'Store sales', h('i', { class: 'k-spend' }), 'Ad spend'), chart) : null,
-    v.ads.length ? h('section', null, lab('Best ads'), h('div', { class: 'pr-ads' }, v.ads.map(x => h('article', { class: 'pr-ad' },
+    day_by_day: () => chart ? h('section', null, lab('Day by day'), h('p', { class: 'pr-legend' }, h('i', { class: 'k-sales' }), 'Store sales', h('i', { class: 'k-spend' }), 'Ad spend'), chart) : null,
+    best_ads: () => v.ads.length ? h('section', null, lab('Best ads'), h('div', { class: 'pr-ads' }, v.ads.map(x => h('article', { class: 'pr-ad' },
       h('div', { class: 'pr-pic' }, x.thumb ? h('img', { src: x.thumb, alt: '', loading: 'lazy', referrerpolicy: 'no-referrer' }) : null, x.video ? h('span', { class: 'pr-vid' }, 'Video') : null),
       h('div', { class: 'pr-ab' }, h('b', null, x.title), h('span', { class: 'pr-quiet num' }, `${x.spend} spent${x.roas ? ', ' + x.roas + ' ROAS' : ''}`))))),
       h('p', { class: 'pr-note' }, 'ROAS here is Triple Whale attributed.')) : null,
-    plans,
+    plan: () => plans,
+  };
+  /* the view's order, filtered once more (link blocks, never private; empty or bad = today's order) */
+  const order = layoutOrder({ order: Array.isArray(v.order) ? v.order : [] }, 'link', { client: true });
+  root.replaceChildren(...[
+    v.preview ? h('p', { class: 'pr-preview', role: 'note' }, h('b', null, 'Preview, not sent yet. '), 'Only the team sees this. The client sees this page once the report is sent.') : null,
+    h('header', { class: 'pr-head' }, h('p', { class: 'pr-brand' }, v.brand), h('h1', { class: 'pr-title' }, v.title), h('p', { class: 'pr-meta' }, v.meta)),
+    ...order.filter(k => Object.prototype.hasOwnProperty.call(SECTIONS, k)).map(k => SECTIONS[k]()),
     v.earlier.length > 1 ? h('section', null, lab('Earlier reports'), olderNav(v.earlier)) : null,
     h('p', { class: 'pr-foot' }, v.foot),
   ].filter(Boolean));
@@ -174,7 +187,9 @@ export function sampleAnswer(qs) {
   const end = want.period === 'monthly' ? new Date(Date.UTC(+want.start.slice(0, 4), +want.start.slice(5, 7), 0)).toISOString().slice(0, 10) : new Date(Date.parse(want.start + 'T12:00:00Z') + 6 * 864e5).toISOString().slice(0, 10);
   const p = { kind: want.period, from: want.start, to: end };
   const prevFrom = new Date(Date.parse(want.start + 'T12:00:00Z') - 7 * 864e5).toISOString().slice(0, 10);
-  const data = sampleFrozen(p, want.period === 'weekly' ? { kind: 'weekly', from: prevFrom, to: new Date(Date.parse(want.start + 'T12:00:00Z') - 864e5).toISOString().slice(0, 10) } : null);
+  /* ?layout=numbers,best_ads,read: a layout as report-view would hand it over (filtered again by publicView) */
+  const lay = String(qs.get('layout') || '').split(',').map(x => x.trim()).filter(Boolean).slice(0, 24);
+  const data = sampleFrozen(p, want.period === 'weekly' ? { kind: 'weekly', from: prevFrom, to: new Date(Date.parse(want.start + 'T12:00:00Z') - 864e5).toISOString().slice(0, 10) } : null, null, { layout: lay.length ? { v: 1, order: lay } : null });
   return {
     share: true, preview: false, account: { name: 'Northlake Golf', currency: 'USD' },
     reports: [{ period: 'weekly', period_start: '2026-11-23', period_end: '2026-11-29', sent_at: '2026-11-30T16:10:00Z', status: 'sent' },

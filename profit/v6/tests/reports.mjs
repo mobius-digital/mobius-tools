@@ -357,4 +357,23 @@ await ok('a draft row draws its frozen numbers; live numbers only when no row ex
   assert.equal(f.scope.id, 'web'); assert.ok(f.store.value > 0);
 });
 
+await ok('report builder: the page draws in the layout order; no layout = today\'s order, drawn as before', async () => {
+  const { DEFAULT_ORDER, BLOCK } = await import('../kit/blocks-catalog.js');
+  const src = fs.readFileSync(new URL('../pages/reports/report.js', import.meta.url), 'utf8');
+  assert.ok(/const order = layoutOrder\(d\.layout, 'page', \{ client: !TEAM \}\)/.test(src));
+  /* every body block of today's order has its drawer in BODY, and the cover's default top pair is today's */
+  const body = src.slice(src.indexOf('const BODY = {'), src.indexOf('};', src.indexOf('const BODY = {')));
+  const keys = [...body.matchAll(/([a-z_]+): \(\) =>/g)].map(m => m[1]);
+  assert.deepEqual(keys, DEFAULT_ORDER.page.filter(k => BLOCK[k].zone !== 'top'), 'BODY lists the body blocks in today\'s order');
+  assert.deepEqual(DEFAULT_ORDER.page.filter(k => BLOCK[k].zone === 'top'), ['numbers', 'read']);
+  assert.ok(/function cover\(d, ctx, st, srcLine, busy, top = \['numbers', 'read'\], chip = null\)/.test(src), 'the cover defaults to the tiles then our read');
+  assert.ok(/teamPanel, \.\.\.order\.filter\(own\)/.test(src), 'the team panel stays right under the cover');
+  assert.ok(/'Layout as sent' : 'Custom layout'/.test(src) && /if \(!TEAM \|\| !d\.layout\) return null/.test(src), 'the layout chip is team only and absent with no layout');
+});
+await ok('report builder: a sample report as sent carries no layout unless one was in use', () => {
+  const p = { kind: 'weekly', from: '2026-11-16', to: '2026-11-22' };
+  assert.equal('layout' in sampleFrozen(p, null), false, 'reports from before layouts have no layout key');
+  const f = sampleFrozen(p, null, null, { layout: { v: 1, id: 'db_0000000001', order: ['read', 'plan'] } });
+  assert.deepEqual(f.layout, { v: 1, order: ['read', 'plan'] }, 'a frozen layout is { v: 1, order } only');
+});
 done('reports');
