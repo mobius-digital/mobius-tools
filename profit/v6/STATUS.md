@@ -800,3 +800,19 @@ Ads > Meta reads "ROAS goal 2.80x" in the same tab; `&as=team` has no store sour
 has no input or button; 390 wide with no sideways scroll on every section; add a cost and hands off on both work.
 Not verified on real data (needs the deployed workers): the four writes against the live ah and profit workers.
 
+Review fixes (Fable, 2026-12-01, PR 402):
+- After every save, what was written is read again with `{ fresh: true }` (rules, brands, accounts, expenses, store
+  source). `write.js` empties the memory copies but the IndexedDB copy kept the old answer and the next plain read
+  painted from it (costs duplicated, hands off stuck, the Meta goal missing from Home and the calls for minutes). The
+  fresh read replaces both. `tests/settings-cache.mjs` proves it with a fake IndexedDB, a reload included.
+- A goal measure change clears the platform goals still in the old unit (sent as 0) and the confirm lists each; a
+  platform goal prints as a ratio only when the measure is ROAS, money otherwise.
+- Hands off: the server's default list (`profit/worker/src/handsoff.js`) is mirrored in `session.js`
+  (`HANDS_OFF_DEFAULT`, a test checks they match); `brandOf` and the page use it when the brand never saved the flag
+  ("Hands off (server default)"), and the switch flips the effective state. The save refuses unless the fresh goals is
+  an object.
+- A goal save that stops part way reads the brands fresh anyway and names what did save.
+- Costs: the Remove confirm says past months change too; the sheet stays open until the save lands; the amount is
+  sent as a number and "1e3" style text is refused; a line already gone toasts "Already removed."
+- Goal boxes: ROAS and times-the-goal boxes 0 to 20, whole days and results, text that is not a number refused.
+

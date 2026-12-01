@@ -13,6 +13,7 @@
      costSources(sources)           "Where each cost comes from", from GET /api/expenses sources */
 
 import { numText } from '../../kit/number.js';
+import { HANDS_OFF_DEFAULT } from '../../session.js';
 
 export const SECTIONS = Object.freeze([
   { id: 'goals', label: 'Goals and ad rules' },
@@ -37,9 +38,13 @@ export const RULE_NUMBERS = Object.freeze(['goal_ncpa', 'goal_cpl', 'goal_meta',
   'cr_judge_x', 'cr_min_days', 'cr_scale_buys', 'cr_cut_zero_x', 'cr_cut_spend_x', 'cr_cut_cpa_x', 'judge_days', 'judge_spend']);
 export const RULE_KEYS = Object.freeze(['goal_metric', ...RULE_NUMBERS]);
 
-/* how each value prints, and its plain name */
-const KIND = { target_roas: 'ratio', goal_meta: 'ratio', goal_google: 'ratio', goal_tiktok: 'ratio', cr_judge_x: 'x', cr_cut_zero_x: 'x', cr_cut_spend_x: 'x', cr_cut_cpa_x: 'x',
+/* how each value prints, and its plain name. A platform goal is in the brand's goal measure (platformKind). */
+const KIND = { target_roas: 'ratio', cr_judge_x: 'x', cr_cut_zero_x: 'x', cr_cut_spend_x: 'x', cr_cut_cpa_x: 'x',
   target_cpa: 'money', goal_ncpa: 'money', goal_cpl: 'cents', judge_spend: 'money', cr_min_days: 'days', judge_days: 'days', cr_scale_buys: 'count' };
+export const PLATFORM_KEYS = Object.freeze(['goal_meta', 'goal_google', 'goal_tiktok']);
+/** A platform goal's unit in a goal measure: a ratio for ROAS, money for a cost (cents for cost per lead). */
+export const platformKind = measure => (measure === 'roas' ? 'ratio' : measure === 'cpl' ? 'cents' : 'money');
+const kindOf = (key, measure) => (PLATFORM_KEYS.includes(key) ? platformKind(measure || 'cpa') : KIND[key] || 'count');
 export const NAMES = Object.freeze({
   goal_metric: 'Goal measure', target_roas: 'Goal ROAS', target_cpa: 'Goal cost per sale', goal_ncpa: 'Goal cost per new customer', goal_cpl: 'Goal cost per lead',
   goal_meta: 'Meta goal', goal_google: 'Google goal', goal_tiktok: 'TikTok goal',
@@ -47,15 +52,18 @@ export const NAMES = Object.freeze({
   cr_cut_spend_x: 'Cut when spent, times the goal', cr_cut_cpa_x: 'Cut when over the goal cost by', judge_days: 'Judge a test after days', judge_spend: 'Judge a test after spend',
 });
 
-const isNum = v => v !== null && v !== undefined && v !== '' && isFinite(+v);
+const isNum = v => v !== null && v !== undefined && v !== '' && typeof v !== 'boolean' && isFinite(+v);
 /** A value the sheet treats as set: a number over 0 (0 or blank is "Not set", the worker's own default). */
 export const isSet = v => isNum(v) && +v > 0;
+/* typed text that is not a number (a number box with bad input hands the page NaN) */
+const isBad = v => v !== null && v !== undefined && v !== '' && !isNum(v);
 
-/** 'Not set', '2.50x', '$35', '$0.75', '3 days', '1.5x'. */
-export function valueText(key, v) {
+/** 'Not set', '2.50x', '$35', '$0.75', '3 days', '1.5x'. measure: the goal measure a platform goal is in. */
+export function valueText(key, v, measure) {
   if (key === 'goal_metric') return (GOAL_METRICS.find(m => m.id === v) || { label: 'Cost per sale' }).label;
+  if (isBad(v)) return 'Not a number';
   if (!isSet(v)) return 'Not set';
-  const k = KIND[key] || 'count', n = +v;
+  const k = kindOf(key, measure), n = +v;
   if (k === 'ratio') return numText(n, 'ratio');
   if (k === 'x') return String(Math.round(n * 100) / 100) + 'x';
   if (k === 'money') return '$' + (n % 1 ? n.toFixed(2) : n.toLocaleString('en-US'));
@@ -74,32 +82,61 @@ export function goalSheet(brand = {}, rules = {}) {
 }
 
 /* a typed value as the worker takes it: blank is '' on the brand row (the worker then clears it), 0 in the rules doc
-   (0 puts that rule back on the agency standard) */
-const same = (a, b) => (isSet(a) ? +a : null) === (isSet(b) ? +b : null);
-/** The fields that changed: [{ key, name, from, to, where: 'brand' | 'rules' }] in sheet order. */
-export function goalChanges(before = {}, after = {}) {
-  const out = [];
-  if ((after.goal_metric || 'cpa') !== (before.goal_metric || 'cpa')) out.push({ key: 'goal_metric', name: NAMES.goal_metric, from: before.goal_metric, to: after.goal_metric, where: 'rules' });
-  for (const k of BRAND_KEYS) if (!same(before[k], after[k])) out.push({ key: k, name: NAMES[k], from: before[k], to: after[k], where: 'brand' });
-  for (const k of RULE_NUMBERS) if (!same(before[k], after[k])) out.push({ key: k, name: NAMES[k], from: before[k], to: after[k], where: 'rules' });
+   (0 puts that rule back on the agency standard). Text that is not a number is never the same as anything. */
+const same = (a, b) => !isBad(a) && !isBad(b) && (isSet(a) ? +a : null) === (isSet(b) ? +b : null);
+
+/** The values a save sends. A goal measure change clears every platform goal still holding its old number (it was
+    in the old unit: 2.2 as a ROAS is not $2.20 a sale); one typed again after the change is kept. */
+export function effectiveAfter(before = {}, after = {}) {
+  const out = { ...after };
+  if ((after.goal_metric || 'cpa') !== (before.goal_metric || 'cpa')) {
+    for (const k of PLATFORM_KEYS) if (isSet(before[k]) && same(before[k], after[k])) out[k] = null;
+  }
   return out;
 }
-/** Plain lines for the confirm: "Goal ROAS: 2.50x to 3.00x". */
-export const changeLines = list => list.map(c => `${c.name}: ${valueText(c.key, c.from)} to ${valueText(c.key, c.to)}`);
 
-/** A value the sheet refuses before any write, or null: a negative number, or not a number. */
-export function badValue(key, v) {
+/** The fields that changed, in sheet order: [{ key, name, from, to, where: 'brand' | 'rules', fromMeasure, toMeasure, cleared }] */
+export function goalChanges(before = {}, after0 = {}) {
+  const after = effectiveAfter(before, after0);
+  const fm = before.goal_metric || 'cpa', tm = after.goal_metric || 'cpa';
+  const out = [];
+  const add = (k, where, extra = {}) => out.push({ key: k, name: NAMES[k], from: before[k], to: after[k], where, fromMeasure: fm, toMeasure: tm, ...extra });
+  if (tm !== fm) add('goal_metric', 'rules');
+  for (const k of BRAND_KEYS) if (!same(before[k], after[k])) add(k, 'brand');
+  for (const k of RULE_NUMBERS) {
+    if (same(before[k], after[k])) continue;
+    add(k, 'rules', PLATFORM_KEYS.includes(k) && tm !== fm && !isSet(after[k]) && isSet(before[k]) ? { cleared: true } : {});
+  }
+  return out;
+}
+/** Plain lines for the confirm: "Goal ROAS: 2.50x to 3.00x", "Meta goal: 2.20x to Not set (cleared: it was a ROAS goal)". */
+export const changeLines = list => list.map(c => `${c.name}: ${valueText(c.key, c.from, c.fromMeasure)} to ${valueText(c.key, c.to, c.toMeasure)}`
+  + (c.cleared ? ` (cleared: it was a ${(GOAL_METRICS.find(m => m.id === c.fromMeasure) || {}).label} goal)` : ''));
+
+/* the sane range of each box: [max, whole number only] */
+const RANGE = { target_roas: [20], cr_judge_x: [20], cr_cut_zero_x: [20], cr_cut_spend_x: [20], cr_cut_cpa_x: [20],
+  cr_min_days: [365, true], judge_days: [365, true], cr_scale_buys: [1000, true], target_cpa: [100000], goal_ncpa: [100000], goal_cpl: [10000], judge_spend: [1000000] };
+/** A value the sheet refuses before any write, or null: not a number, below 0, over its range, a part day.
+    measure: the goal measure the platform goals are in. */
+export function badValue(key, v, measure) {
   if (key === 'goal_metric') return ['cpa', 'ncpa', 'roas', 'cpl'].includes(v) ? null : 'Pick a goal measure.';
   if (v === null || v === undefined || v === '') return null;
-  if (!isFinite(+v)) return NAMES[key] + ' is not a number.';
-  if (+v < 0) return NAMES[key] + ' cannot be below 0.';
+  if (!isNum(v)) return NAMES[key] + ' is not a number.';
+  const n = +v;
+  if (n < 0) return NAMES[key] + ' cannot be below 0.';
+  const [max, whole] = PLATFORM_KEYS.includes(key) ? [measure === 'roas' ? 20 : 100000] : RANGE[key] || [1000000];
+  if (n > max) return `${NAMES[key]} cannot be over ${valueText(key, max, measure)}.`;
+  if (whole && n % 1) return NAMES[key] + ' is a whole number.';
   return null;
 }
+/** Every refusal in a set of changes (empty when it can be saved). */
+export const badChanges = list => list.map(c => badValue(c.key, c.to, c.toMeasure)).filter(Boolean);
 
 /** The writes a goal save sends, in order: [[name, body]]. Throws on a bad value, before any write. */
 export function goalWrites(id, before, after) {
   const list = goalChanges(before, after);
-  for (const c of list) { const bad = badValue(c.key, c.to); if (bad) throw new Error(bad); }
+  const bad = badChanges(list);
+  if (bad.length) throw new Error(bad.join(' '));
   const out = [];
   for (const c of list.filter(x => x.where === 'brand')) out.push(['brand.save', { id, [c.key]: isSet(c.to) ? +c.to : '' }]);
   const rules = {};
@@ -107,18 +144,23 @@ export function goalWrites(id, before, after) {
   if (Object.keys(rules).length) out.push(['rules.save', { act: id, rules }]);
   return out;
 }
+/** The plain names one write saved: brand.save { id, target_roas } -> ['Goal ROAS']. */
+export const savedNames = (name, body) => Object.keys(name === 'rules.save' ? (body && body.rules) || {} : body || {}).filter(k => k in NAMES).map(k => NAMES[k]);
 
 /* ---------- hands off ---------- */
-/** -> { on, saved }: saved false when the brand never saved it (the server default then applies). */
-export function handsOffState(goals) {
+const flagOf = v => (v === true || v === 1 || v === 'true' ? true : v === false || v === 0 || v === 'false' ? false : null);
+/** -> { on, saved }: saved false when the brand never saved it; then the server's own default list decides
+    (profit/worker/src/handsoff.js HANDS_OFF_DEFAULT, mirrored in session.js). */
+export function handsOffState(goals, id) {
   const g = goals && typeof goals === 'object' ? goals : {};
-  const v = g.hands_off;
-  const saved = v === true || v === false || v === 1 || v === 0 || v === 'true' || v === 'false';
-  return { on: saved ? v === true || v === 1 || v === 'true' : false, saved };
+  const f = flagOf(g.hands_off);
+  return { on: f != null ? f : HANDS_OFF_DEFAULT.includes(String(id || '')), saved: f != null };
 }
-/** The brand.save body: the whole goals object as read fresh, with hands_off set. Every other key is kept. */
+const plainObject = g => !!g && typeof g === 'object' && !Array.isArray(g);
+/** The brand.save body: the whole goals object as read fresh, with hands_off set. Every other key is kept.
+    Throws unless the fresh goals is an object: never { hands_off } alone. */
 export function handsOffBody(id, goals, on) {
-  if (!goals || typeof goals !== 'object') throw new Error('The brand could not be read fresh. Nothing was saved.');
+  if (!plainObject(goals)) throw new Error('The brand could not be read fresh. Nothing was saved.');
   return { id, goals: { ...goals, hands_off: !!on } };
 }
 
@@ -132,8 +174,10 @@ export const HOW = Object.freeze([
 ]);
 export const howOf = id => HOW.find(k => k.id === id) || HOW[0];
 /** A line as PUT /api/expenses takes it (the worker's clean() reads exactly these). */
-export const itemBody = x => ({ ...(x.id ? { id: x.id } : {}), name: x.name, category: x.category_label || x.category || '', kind: x.kind, amount: x.amount,
+export const itemBody = x => ({ ...(x.id ? { id: x.id } : {}), name: x.name, category: x.category_label || x.category || '', kind: x.kind, amount: +x.amount,
   start_date: x.start_date, end_date: x.end_date || null, is_ad_spend: !!x.is_ad_spend, notes: x.notes || '' });
+/** Typed amount text the worker reads as the same number: digits with at most one point ("1e3" and "-5" refused). */
+export const amountOk = t => /^(\d+(\.\d+)?|\.\d+)$/.test(String(t == null ? '' : t).trim());
 /** The whole list with one change applied to the list read fresh: change(items) -> items. Refused over 60 lines. */
 export function nextExpenses(fresh, change) {
   const next = change((fresh || []).slice());

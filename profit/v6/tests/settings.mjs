@@ -8,7 +8,8 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { useFixtures, ok, done, NL, CK } from './_fixtures.mjs';
 import { goalSheet, goalWrites, goalChanges, changeLines, handsOffState, handsOffBody, nextExpenses, connectionRows, shopifyState, perms, storeView, costSources, valueText,
-  RULE_KEYS, MAX_LINES } from '../pages/settings/model.js';
+  badValue, amountOk, itemBody, RULE_KEYS, MAX_LINES } from '../pages/settings/model.js';
+import { HANDS_OFF_DEFAULT, brandOf } from '../session.js';
 import { rulesRead, brandsRead, accountsRead, connectionsRead, saveGoals, saveHandsOff, saveExpenses, saveStore, send } from '../pages/settings/reads.js';
 import { sampleWrite, resetSample } from '../pages/settings/sample.js';
 import { setWriter, WRITES } from '../write.js';
@@ -64,7 +65,7 @@ await ok('the bodies are exact: brand.save { id, goal }, rules.save { act, rules
   /* nothing changed: nothing sent */
   sent.length = 0;
   const b1 = await sheetNow();
-  assert.deepEqual(await saveGoals(nl(), b1, { ...b1 }), { sent: [] });
+  assert.deepEqual(await saveGoals(nl(), b1, { ...b1 }), { sent: [], saved: [] });
   assert.deepEqual(sent, []);
   /* the goal measure goes to the rules doc; a blank rule is 0 (the agency standard) */
   assert.deepEqual(goalWrites(NL, { goal_metric: 'roas', judge_days: 7 }, { goal_metric: 'cpa', judge_days: null }), [['rules.save', { act: NL, rules: { goal_metric: 'cpa', judge_days: 0 } }]]);
@@ -172,6 +173,94 @@ await ok('connections: the four Shopify states and the missing scopes by name', 
   /* the real connection objects: kind google_ads, a disconnected row, an error */
   const real = connectionRows({ connections: [{ kind: 'meta', status: 'active', label: 'US account' }, { kind: 'google_ads', status: 'disconnected' }, { kind: 'klaviyo', status: 'active', last_error: 'Key expired' }] }, null);
   assert.deepEqual(real.map(r => [r.id, r.label]), [['shopify', 'Not connected'], ['meta', 'Connected'], ['google', 'Not connected'], ['klaviyo', 'Needs a look']]);
+  setWriter(null);
+});
+
+await ok('a goal measure change clears the platform goals still in the old unit, and the confirm says so', () => {
+  const b = { goal_metric: 'roas', goal_meta: 2.2, goal_google: 3, goal_tiktok: null };
+  assert.deepEqual(goalWrites(NL, b, { ...b, goal_metric: 'cpa' }), [['rules.save', { act: NL, rules: { goal_metric: 'cpa', goal_meta: 0, goal_google: 0 } }]]);
+  assert.deepEqual(changeLines(goalChanges(b, { ...b, goal_metric: 'cpa' })), ['Goal measure: ROAS to Cost per sale',
+    'Meta goal: 2.20x to Not set (cleared: it was a ROAS goal)', 'Google goal: 3.00x to Not set (cleared: it was a ROAS goal)']);
+  /* one typed again in the new unit is kept, and printed as money */
+  assert.deepEqual(goalWrites(NL, b, { ...b, goal_metric: 'cpa', goal_meta: 40 }), [['rules.save', { act: NL, rules: { goal_metric: 'cpa', goal_meta: 40, goal_google: 0 } }]]);
+  assert.equal(changeLines(goalChanges(b, { ...b, goal_metric: 'cpa', goal_meta: 40 }))[1], 'Meta goal: 2.20x to $40');
+  /* no measure change: nothing cleared */
+  assert.deepEqual(goalWrites(NL, b, { ...b }), []);
+});
+
+await ok('a platform goal prints in its goal measure: a ratio for ROAS, money for a cost', () => {
+  assert.equal(valueText('goal_meta', 2.2, 'roas'), '2.20x');
+  assert.equal(valueText('goal_meta', 40, 'cpa'), '$40');
+  assert.equal(valueText('goal_google', 55, 'ncpa'), '$55');
+  assert.equal(valueText('goal_tiktok', 0.6, 'cpl'), '$0.60');
+  assert.equal(valueText('goal_meta', null, 'cpa'), 'Not set');
+});
+
+await ok('goal boxes: sane bounds, whole days, and text that is not a number is refused (never saved as Not set)', () => {
+  assert.match(badValue('target_roas', 25), /cannot be over 20\.00x/);
+  assert.equal(badValue('target_roas', 20), null);
+  assert.match(badValue('goal_meta', 25, 'roas'), /over/);
+  assert.equal(badValue('goal_meta', 25, 'cpa'), null, 'a $25 Meta cost goal is fine');
+  assert.match(badValue('cr_min_days', 2.5), /whole number/);
+  assert.match(badValue('judge_days', 1.5), /whole number/);
+  assert.match(badValue('cr_scale_buys', 2.5), /whole number/);
+  assert.match(badValue('target_cpa', NaN), /not a number/);
+  assert.match(badValue('target_cpa', 'abc'), /not a number/);
+  /* a box with bad text is a change (not "no change" and not "Not set") and the save refuses it before any write */
+  const b = { goal_metric: 'cpa', target_cpa: null };
+  assert.equal(goalChanges(b, { ...b, target_cpa: NaN }).length, 1);
+  assert.throws(() => goalWrites(NL, b, { ...b, target_cpa: NaN }), /not a number/);
+  assert.throws(() => goalWrites(NL, { cr_min_days: 3 }, { cr_min_days: 2.5 }), /whole number/);
+  assert.equal(valueText('target_cpa', NaN), 'Not a number');
+});
+
+await ok('a goal save that stops part way names what saved and still reads the brands fresh', async () => {
+  await fresh();
+  setWriter(async (name, body, spec) => { if (name === 'rules.save') throw new ApiError('Server busy', 503); sent.push([name, body]); return sampleWrite(name, body, spec); });
+  const b0 = await sheetNow();
+  await assert.rejects(saveGoals(nl(), b0, { ...b0, target_roas: 3, goal_meta: 2.8 }),
+    e => e instanceof ApiError && /Server busy/.test(e.message) && /Saved before it stopped: Goal ROAS/.test(e.message) && e.saved.includes('Goal ROAS'));
+  assert.equal(nl().target_roas, 3, 'the session holds what did save');
+  assert.equal((await goalFor(nl(), 'roas', { platform: 'meta' })).value, 2.2, 'the part that failed is not shown as saved');
+  setWriter(null);
+});
+
+await ok('hands off: the server default list matches the worker, and decides when never saved', async () => {
+  const src = fs.readFileSync(path.join(ROOT, '..', 'worker', 'src', 'handsoff.js'), 'utf8');
+  const m = src.match(/HANDS_OFF_DEFAULT\s*=\s*Object\.freeze\(\[([^\]]*)\]\)/);
+  assert.ok(m, 'the worker list is found');
+  const worker = [...m[1].matchAll(/'([^']+)'/g)].map(x => x[1]);
+  assert.deepEqual([...HANDS_OFF_DEFAULT], worker);
+  const id = HANDS_OFF_DEFAULT[0];
+  assert.deepEqual(handsOffState({}, id), { on: true, saved: false });
+  assert.deepEqual(handsOffState({ hands_off: false }, id), { on: false, saved: true });
+  assert.deepEqual(handsOffState({}, NL), { on: false, saved: false });
+  assert.equal(brandOf({ id, name: 'X' }).handsOff, true, 'never saved: the default');
+  assert.equal(brandOf({ id, name: 'X', goals_json: '{"hands_off":false}' }).handsOff, false, 'a saved flag wins');
+  assert.equal(brandOf({ id: NL, name: 'X', goals_json: '{"hands_off":"true"}' }).handsOff, true);
+});
+
+await ok('hands off refuses unless the fresh goals is an object: never { hands_off } alone', async () => {
+  await fresh();
+  const b = nl();
+  for (const goals of [null, undefined, [], 'x']) {
+    setReader(async p => (p === '/api/accounts' ? { accounts: [{ act_id: NL, goals }] } : {}), { sample: false });
+    await assert.rejects(saveHandsOff(b, true), /nothing was saved/);
+  }
+  assert.deepEqual(sent, []);
+  setWriter(null);
+});
+
+await ok('costs: the amount is a number, "1e3" style text refused, a line already gone says so and sends nothing', async () => {
+  for (const t of ['1200', '49.50', '0', '.5']) assert.ok(amountOk(t), t);
+  for (const t of ['1e3', '-5', '', '12,000', '1.2.3', 'abc', ' ']) assert.ok(!amountOk(t), JSON.stringify(t));
+  assert.equal(itemBody({ name: 'x', kind: 'monthly', amount: '40', start_date: '2026-12-01' }).amount, 40);
+  await fresh();
+  await assert.rejects(saveExpenses(nl(), list => { if (!list.some(y => y.id === 999)) throw Object.assign(new Error('Already removed.'), { gone: true }); return list; }), e => e.gone && e.message === 'Already removed.');
+  assert.deepEqual(sent, []);
+  const page = fs.readFileSync(path.join(DIR, 'index.js'), 'utf8');
+  assert.match(page, /past months too/, 'the Remove confirm says past months change');
+  assert.match(page, /if \(bad\) \{ err\.textContent = bad; err\.hidden = false; \} else sh\.close\(\)/, 'the sheet closes only after the save lands');
   setWriter(null);
 });
 

@@ -12,14 +12,16 @@
      saveHandsOff(brand, on)          a fresh /api/accounts read, then brand.save { id, goals } with every key kept
      saveExpenses(brand, change)      a fresh /api/expenses read, the change, then expenses.save (max 60 lines)
      saveStore(brand, mode)           store.source { act, mode } (the owner only; the worker checks too)
-   After a goal or hands off save the brand list is read fresh and put in the session, so goals.js (brandRecord reads
-   the session brand) and every page show the new value at once. */
+   AFTER EVERY SAVE what was written is read again with { fresh: true }. write.js empties the memory copies, but the
+   saved copy in this browser (IndexedDB) still holds the answer from before the save and the next plain read would
+   paint from it: a fresh read replaces both, so the page, goals.js (rules), Home, Ads and the calls read the new
+   value at once. The brand list read fresh also goes into the session (goals.js brandRecord reads the session brand). */
 
 import { ApiError, isSample, read } from '../../data.js';
 import { load, enc } from '../../reads.js';
 import { write } from '../../write.js';
 import { setSession, session } from '../../session.js';
-import { goalWrites, handsOffBody, nextExpenses } from './model.js';
+import { goalWrites, handsOffBody, nextExpenses, savedNames } from './model.js';
 import { sampleGet, sampleOwns } from './sample.js';
 
 async function get(path, worker, { fresh = false } = {}) {
@@ -57,21 +59,36 @@ export async function refreshBrands(id) {
   return true;
 }
 
-/** -> { sent: [names] } */
+/** -> { sent: [names], saved: [plain names] }. A write that fails part way throws with what did save named; the
+    brands and rules are read fresh either way once anything went out. */
 export async function saveGoals(brand, before, after) {
   const writes = goalWrites(brand.id, before, after);
-  const sent = [];
-  for (const [name, body] of writes) { await send(name, body); sent.push(name); }
-  if (sent.length) await refreshBrands(brand.id);
-  return { sent };
+  const sent = [], saved = [];
+  try {
+    for (const [name, body] of writes) { await send(name, body); sent.push(name); saved.push(...savedNames(name, body)); }
+  } catch (e) {
+    if (saved.length) {
+      const err = new ApiError(String((e && e.message) || 'No answer from the server.') + ' Saved before it stopped: ' + saved.join(', ') + '. The rest was not saved.', e && e.status, e && e.body);
+      err.saved = saved.slice();
+      throw err;
+    }
+    throw e;
+  } finally {
+    if (sent.length) {
+      if (sent.includes('rules.save')) await rulesRead(brand.id, { fresh: true });
+      await refreshBrands(brand.id);
+    }
+  }
+  return { sent, saved };
 }
 
 export async function saveHandsOff(brand, on) {
   const r = await accountsRead({ fresh: true });
   const row = r.data && (r.data.accounts || []).find(a => a.act_id === brand.id);
-  if (!row) throw new ApiError('The brand could not be read fresh, so nothing was saved. Try again.', 0);
-  await send('brand.save', handsOffBody(brand.id, row.goals || {}, on));
-  await refreshBrands(brand.id);
+  const g = row && row.goals;
+  if (!g || typeof g !== 'object' || Array.isArray(g)) throw new ApiError('The brand could not be read fresh, so nothing was saved. Try again.', 0);
+  try { await send('brand.save', handsOffBody(brand.id, g, on)); }
+  finally { await accountsRead({ fresh: true }); await refreshBrands(brand.id); }
   return { on: !!on };
 }
 
@@ -80,7 +97,11 @@ export async function saveExpenses(brand, change) {
   const r = await expensesRead(brand.id, { fresh: true });
   if (!r.data) throw new ApiError('The cost list could not be read fresh, so nothing was saved. Try again.', 0);
   const items = nextExpenses(r.data.items || [], change);
-  return send('expenses.save', { act: brand.id, items });
+  try { return await send('expenses.save', { act: brand.id, items }); }
+  finally { await expensesRead(brand.id, { fresh: true }); }
 }
 
-export const saveStore = (brand, mode) => send('store.source', { act: brand.id, mode });
+export async function saveStore(brand, mode) {
+  try { return await send('store.source', { act: brand.id, mode }); }
+  finally { await storeRead(brand.id, { fresh: true }); }
+}

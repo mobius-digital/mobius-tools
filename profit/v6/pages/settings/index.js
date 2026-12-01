@@ -19,8 +19,8 @@ import { session } from '../../session.js';
 import { isSample } from '../../data.js';
 import { setWriter } from '../../write.js';
 import { DEFAULT_TZ } from '../../window.js';
-import { SECTIONS, sectionOf, GOAL_METRICS, NAMES, goalSheet, goalChanges, changeLines, valueText, isSet, handsOffState, costSources, lineText, HOW, howOf,
-  connectionRows, STORE_MODES, storeView, perms, MAX_LINES } from './model.js';
+import { SECTIONS, sectionOf, GOAL_METRICS, NAMES, PLATFORM_KEYS, goalSheet, goalChanges, changeLines, badChanges, valueText, isSet, handsOffState, costSources, lineText, HOW, howOf,
+  amountOk, connectionRows, STORE_MODES, storeView, perms, MAX_LINES } from './model.js';
 import { brandsRead, accountsRead, rulesRead, expensesRead, connectionsRead, storeRead, saveGoals, saveHandsOff, saveExpenses, saveStore } from './reads.js';
 import { sampleWrite } from './sample.js';
 import { CSS } from './styles.js';
@@ -80,10 +80,11 @@ export default {
 const row = (label, hint, control) => h('div', { class: 'st6-row' }, h('div', { class: 't' }, h('div', { class: 'k' }, label), hint ? h('div', { class: 'hint' }, hint) : null), h('div', { class: 'c' }, control));
 function numBox(value, { prefix, suffix, step = 1, label, onInput, width }) {
   const input = h('input', { class: 'st6-num', type: 'number', inputmode: 'decimal', step, min: 0, value: isSet(value) ? String(value) : '', placeholder: 'Not set', 'aria-label': label, style: width ? { width: width + 'px' } : null });
-  input.addEventListener('input', () => onInput(input.value === '' ? null : +input.value));
+  /* text a number box cannot read (the browser hands '' with badInput) is NaN, so it is refused, never saved as Not set */
+  input.addEventListener('input', () => onInput(input.validity && input.validity.badInput ? NaN : input.value === '' ? null : +input.value));
   return h('span', { class: 'st6-box' }, prefix ? h('i', null, prefix) : null, input, suffix ? h('i', null, suffix) : null);
 }
-const shown = (key, v) => h('b', { class: 'st6-v' + (isSet(v) || key === 'goal_metric' ? '' : ' none') }, valueText(key, v));
+const shown = (key, v, measure) => h('b', { class: 'st6-v' + (isSet(v) || key === 'goal_metric' ? '' : ' none') }, valueText(key, v, measure));
 const failLine = () => h('p', { class: 'st6-err', role: 'alert', hidden: true });
 const showFail = (el, e) => { el.textContent = 'Not saved: ' + errText(e); el.hidden = false; };
 
@@ -108,23 +109,36 @@ async function goalsSection(S) {
   async function doSave() {
     const list = goalChanges(before, after);
     if (!list.length || busy) return;
+    const bad = badChanges(list);
+    if (bad.length) { showFail(fail, new Error(bad.join(' '))); return; }
     const ok = await confirm({ title: 'Save these goals?', text: changeLines(list).join('. ') + '. Every page and every person reads the new values right away.' + (isSample() ? ' Sample world: nothing is sent.' : ''), yes: 'Save ' + list.length + (list.length === 1 ? ' change' : ' changes') });
     if (!ok) return;
     busy = true; fail.hidden = true;
     try { await saveGoals(brand, before, after); toast(said()); if (S.alive()) S.redraw(); }
-    catch (e) { showFail(fail, e); }
+    catch (e) {
+      /* part of it saved: the page is redrawn from what is now saved and the toast names what did and did not */
+      if (e && e.saved && e.saved.length) { toast('Not all saved: ' + errText(e), { tone: 'bad', ms: 9000 }); if (S.alive()) S.redraw(); }
+      else showFail(fail, e);
+    }
     busy = false;
   }
-  const edit = (key, o) => (P.save ? numBox(after[key], { ...o, label: NAMES[key], onInput: v => { after[key] = v; paint(); } }) : shown(key, after[key]));
+  const touched = new Set();
+  const edit = (key, o) => (P.save ? numBox(after[key], { ...o, label: NAMES[key], onInput: v => { after[key] = v; touched.add(key); fail.hidden = true; paint(); } }) : shown(key, after[key], after.goal_metric));
   const unitOf = () => (after.goal_metric === 'roas' ? { suffix: 'x', step: 0.05, width: 64 } : { prefix: '$', step: 1, width: 64 });
 
   const measure = P.save
-    ? segmented(GOAL_METRICS.map(m => ({ id: m.id, label: m.label })), after.goal_metric, id => { after.goal_metric = id; paint(); drawPlatforms(); }, { label: 'Goal measure' })
+    ? segmented(GOAL_METRICS.map(m => ({ id: m.id, label: m.label })), after.goal_metric, id => {
+      after.goal_metric = id;
+      /* a platform goal is in the goal measure: one not typed again is cleared on a change (and back on undo) */
+      for (const k of PLATFORM_KEYS) if (!touched.has(k)) after[k] = id === before.goal_metric ? before[k] : null;
+      paint(); drawPlatforms();
+    }, { label: 'Goal measure' })
     : shown('goal_metric', after.goal_metric);
   const plat = h('div', { class: 'st6-rows' });
   function drawPlatforms() {
     const u = unitOf();
-    swap(plat, ['meta', 'google', 'tiktok'].map(p => row(h('span', { class: 'st6-pl' }, logo(p), NAMES['goal_' + p]),
+    const cleared = after.goal_metric !== before.goal_metric && PLATFORM_KEYS.some(k => isSet(before[k]) && !touched.has(k));
+    swap(plat, cleared ? h('p', { class: 'st6-warn' }, ic('alert'), 'The platform goals were in the old goal measure, so saving clears them. Type new ones in the new measure, or leave them blank.') : null, ['meta', 'google', 'tiktok'].map(p => row(h('span', { class: 'st6-pl' }, logo(p), NAMES['goal_' + p]),
       'Used instead of the brand goal for ' + NAMES['goal_' + p].replace(' goal', '') + ' ads, in the goal measure (' + (GOAL_METRICS.find(m => m.id === after.goal_metric) || {}).label + ').',
       edit('goal_' + p, u))));
   }
@@ -172,14 +186,20 @@ async function costsSection(S) {
   if (!r.data) return empty({ title: 'Costs did not load', text: errText(r.error), icon: 'alert' });
   const items = r.data.items || [], src = costSources(r.data.sources);
   const fail = failLine();
-  const run = async (change, ok) => {
+  /* -> null when saved, else the words to show. A line someone else already removed is said plainly. */
+  const run = async (change, ok, { inSheet = false } = {}) => {
     fail.hidden = true;
-    try { const j = await saveExpenses(brand, change); toast(ok + ' ' + said(j)); if (S.alive()) S.redraw(); return true; }
-    catch (e) { showFail(fail, e); toast('Not saved: ' + errText(e), { tone: 'bad' }); return false; }
+    try { const j = await saveExpenses(brand, change); toast(ok + ' ' + said(j)); if (S.alive()) S.redraw(); return null; }
+    catch (e) {
+      if (e && e.gone) { toast(e.message); if (S.alive()) S.redraw(); return null; }
+      if (!inSheet) { showFail(fail, e); toast('Not saved: ' + errText(e), { tone: 'bad' }); }
+      return 'Not saved: ' + errText(e);
+    }
   };
+  const gone = msg => Object.assign(new Error(msg), { gone: true });
   const remove = async x => {
-    if (!(await confirm({ title: 'Remove ' + x.name + '?', text: 'Profit stops counting it from today on every page.', yes: 'Remove', tone: 'bad' }))) return;
-    run(list => list.filter(y => String(y.id) !== String(x.id)), 'Removed.');
+    if (!(await confirm({ title: 'Remove ' + x.name + '?', text: 'Removing a line takes it out of every month, past months too, so past profit changes. To stop counting it from now on, edit it and give it an end date instead.', yes: 'Remove', tone: 'bad' }))) return;
+    run(list => { if (!list.some(y => String(y.id) === String(x.id))) throw gone('Already removed.'); return list.filter(y => String(y.id) !== String(x.id)); }, 'Removed.');
   };
   const add = h('div', { class: 'st6-acts' }, P.save ? button('Add a cost', { kind: 'secondary', icon: 'plus', onClick: () => costSheet(null, run), disabled: items.length >= MAX_LINES, title: items.length >= MAX_LINES ? 'Up to ' + MAX_LINES + ' lines. Remove an old one first.' : null }) : null);
   return h('div', { class: 'st6-stack' },
@@ -207,13 +227,22 @@ function costSheet(x, run) {
   const ad = h('input', { type: 'checkbox', class: 'cbx', checked: v.is_ad_spend ? true : null });
   const err = h('p', { class: 'st6-err', role: 'alert', hidden: true });
   const go = button(isNew ? 'Add the cost' : 'Save the cost', { kind: 'primary', onClick: async () => {
+    if (go.getAttribute('aria-busy')) return;
     const line = { ...(x && x.id ? { id: x.id } : {}), name: name.value.trim(), category: cat.value.trim(), kind, amount: amt.value, start_date: start.value, end_date: end.value || null, is_ad_spend: ad.checked, notes: note.value.trim() };
     if (!line.name) { err.textContent = 'Give the cost a name.'; err.hidden = false; return; }
-    if (line.amount === '' || !(+line.amount >= 0)) { err.textContent = 'The amount is not a number.'; err.hidden = false; return; }
+    if ((amt.validity && amt.validity.badInput) || !amountOk(line.amount)) { err.textContent = 'Type the amount as a plain number, like 1200 or 49.50.'; err.hidden = false; return; }
+    line.amount = +line.amount;
     if (howOf(kind).unit === 'pct' && +line.amount > 100) { err.textContent = 'A percentage cannot be more than 100.'; err.hidden = false; return; }
     if (!line.start_date) { err.textContent = 'Pick the date it starts.'; err.hidden = false; return; }
-    sh.close();
-    run(list => (isNew ? [...list, line] : list.map(y => (String(y.id) === String(x.id) ? { ...y, ...line, category_label: line.category } : y))), isNew ? 'Added.' : 'Saved.');
+    /* the sheet stays open until the save lands; a refusal shows in it */
+    err.hidden = true; go.setAttribute('aria-busy', 'true');
+    const bad = await run(list => {
+      if (isNew) return [...list, line];
+      if (!list.some(y => String(y.id) === String(x.id))) throw gone('This line was removed by someone else. Nothing was saved.');
+      return list.map(y => (String(y.id) === String(x.id) ? { ...y, ...line, category_label: line.category } : y));
+    }, isNew ? 'Added.' : 'Saved.', { inSheet: true });
+    go.removeAttribute('aria-busy');
+    if (bad) { err.textContent = bad; err.hidden = false; } else sh.close();
   } });
   const sh = sheet({ title: isNew ? 'Add a fixed cost' : 'Edit ' + x.name, body: h('div', { class: 'st6-form' }, nameL, catL, h('div', { class: 'st6-fl' }, h('span', null, 'How often'), how), amtL,
     h('div', { class: 'st6-two' }, startL, endL), h('label', { class: 'cbl' }, ad, h('span', null, 'Counts as ad spend')), noteL, err, h('div', { class: 'st6-acts' }, go)) });
@@ -271,7 +300,7 @@ async function handsOffSection(S) {
   const r = await accountsRead();
   const row0 = r.data && (r.data.accounts || []).find(a => a.act_id === brand.id);
   if (!row0) return empty({ title: 'Hands off did not load', text: r.error ? errText(r.error) : 'The brand was not in the answer.', icon: 'alert' });
-  const st = handsOffState(row0.goals);
+  const st = handsOffState(row0.goals, brand.id);
   const fail = failLine();
   const flip = async () => {
     const on = !st.on;
@@ -283,7 +312,7 @@ async function handsOffSection(S) {
   };
   return h('div', { class: 'st6-stack' }, block({ title: 'Hands off', range: 'No calls are made on a hands off brand', share: false },
     h('div', { class: 'st6-rows' },
-      row('State', st.saved ? 'Saved on the brand.' : 'Not saved. The server default applies.', h('b', null, st.saved ? (st.on ? 'Hands off' : 'Calls on') : 'Server default')),
+      row('State', st.saved ? 'Saved on the brand.' : 'Not saved. The server default applies.', h('b', null, (st.on ? 'Hands off' : 'Calls on') + (st.saved ? '' : ' (server default)'))),
       P.owner ? row('Change it', 'The owner only. Asks first.', button(st.on ? 'Turn hands off off' : 'Turn hands off on', { kind: 'secondary', onClick: flip })) : null),
     P.owner ? fail : h('p', { class: 'st6-ro' }, ic('lock'), 'Only the owner changes hands off.')));
 }
