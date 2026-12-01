@@ -43,21 +43,23 @@
 <div class="wrap">
   <a class="back" href="../">&larr; Mobius Tools</a>
   <h1>Privacy <em>Policy</em></h1>
-  <p class="meta">Mobius Digital — Shopify application &middot; Last updated 24 August 2026</p>
+  <p class="meta">Mobius Digital — Shopify application &middot; Last updated 1 December 2026</p>
 
-  <p>Mobius Digital is a private reporting app built and operated by Mobius Digital LLC for the
+  <p>Mobius Digital is a reporting app built and operated by Mobius Digital LLC for the
   ecommerce brands we work with. It reads data from a connected Shopify store so we can
-  report on that store's revenue, costs and customer economics. It is not listed on the
-  Shopify App Store and is not offered to the general public.</p>
+  report on that store's sales, costs, profit and customer economics, and so the brand's own
+  team can see those reports.</p>
 
   <div class="card key">
     <h2>The short version</h2>
     <ul>
-      <li>We read orders, customers, products and aggregated analytics from your store.
-        We never write to it.</li>
-      <li><b>We do not store individual customer records.</b> Customer data is aggregated
-        into monthly totals as it is processed; names, emails, addresses and phone numbers
-        are never written to our database.</li>
+      <li>We read orders, customers, products, fulfillment, payouts and Shopify's own analytics
+        from your store. We change nothing in your store unless you switch on the optional
+        product and discount updates inside the app.</li>
+      <li><b>We keep one record per order, without personal details.</b> It holds the order's
+        money, dates, status, sales channel, the anonymous Shopify customer number and how the
+        visit arrived (campaign tags and landing page). Names, emails, addresses and phone
+        numbers are never written to our database.</li>
       <li>We never sell, rent or share your data, and we do not use it to train models.</li>
       <li>Uninstalling the app immediately stops all access. Your data is deleted within
         30 days, or sooner on request.</li>
@@ -71,35 +73,59 @@
   remains the data controller.</p>
 
   <h2>What the app accesses</h2>
-  <p>When you install the app you grant four read-only permissions:</p>
+  <p>When you install the app you grant these read-only permissions:</p>
   <ul>
-    <li><code>read_orders</code> — order totals, dates, discounts, returns, shipping and tax,
-      so we can report revenue and contribution margin.</li>
-    <li><code>read_customers</code> — order counts and first-order dates, so we can report
-      how many customers are new versus returning and how customer value develops over time.</li>
-    <li><code>read_products</code> — product and variant costs, so we can report gross margin.</li>
-    <li><code>read_reports</code> — access to Shopify's own analytics queries. We use it for one
-      thing: grouping customers by the month they first purchased, so we can report how customer
-      value develops over time. It returns aggregated totals, never individual records.</li>
+    <li><code>read_orders</code> and <code>read_all_orders</code>: orders, totals, dates,
+      discounts, returns, shipping and tax for the store's full history, so we can report
+      revenue, profit and year-over-year results.</li>
+    <li><code>read_customers</code>: order counts and first-order dates, so we can report
+      new versus returning customers and customer value over time.</li>
+    <li><code>read_products</code>, <code>read_inventory</code>, <code>read_locations</code>:
+      products, prices, stock and cost per item, by location, for margin and stock reporting.</li>
+    <li><code>read_reports</code> and <code>read_analytics</code>: Shopify's own sales,
+      session and cohort reports.</li>
+    <li><code>read_returns</code>: refund and return detail, so sales are shown net of returns.</li>
+    <li><code>read_discounts</code>, <code>read_price_rules</code>: which discount code drove a
+      sale and the rule behind it.</li>
+    <li><code>read_marketing_events</code>: the marketing activity Shopify credits with a visit or sale.</li>
+    <li><code>read_fulfillments</code>, <code>read_merchant_managed_fulfillment_orders</code>,
+      <code>read_assigned_fulfillment_orders</code>, <code>read_third_party_fulfillment_orders</code>:
+      shipped versus waiting orders, including orders shipped by a fulfillment partner.</li>
+    <li><code>read_shipping</code>: shipping rates and zones, to compare shipping charged with
+      shipping cost.</li>
+    <li><code>read_draft_orders</code>: draft and wholesale orders, so they are kept apart from web sales.</li>
+    <li><code>read_shopify_payments_payouts</code>, <code>read_shopify_payments_disputes</code>:
+      payment fees and chargebacks, for true profit.</li>
+    <li><code>read_publications</code>: which sales channel an order or product belongs to.</li>
+    <li><code>read_content</code>, <code>read_themes</code>: landing page names and when the
+      live theme changed, to explain changes in sales.</li>
   </ul>
-  <p>The app requests no write permissions and cannot modify, create or delete anything in
-  your store.</p>
+  <p>Optional, and off unless the store owner turns them on inside the app:
+  <code>write_products</code> and <code>write_discounts</code>, used only when the brand's team
+  asks Locus to change a product's status or price, or to create or switch off a discount code.</p>
+  <p>Shopify's protected customer data rules also apply: the app may read a customer's name,
+  email, phone and address while it processes an order (for example to tell a new customer
+  from a returning one), but it does not store them.</p>
 
   <h2>What we actually store</h2>
   <p>This is the part most policies leave vague, so to be specific. We store:</p>
   <ul>
     <li>Your store's <code>myshopify.com</code> domain and the access token issued at install.</li>
-    <li><b>Aggregated figures only</b> — monthly totals such as revenue, ad spend, order
-      counts, and the number of customers who first purchased in a given month together
-      with their combined spend.</li>
+    <li><b>One record per order</b>, kept up to date by Shopify's order webhooks: order number,
+      dates, status, totals (subtotal, discounts, shipping, tax, refunds), currency, sales
+      channel, the numeric Shopify customer id, and the campaign tags, landing page and
+      referring site of the visit. Values that look like an email address or phone number are
+      dropped before saving.</li>
+    <li><b>Daily and monthly totals</b>: sales, orders, new and returning customers, ad spend
+      and similar figures.</li>
   </ul>
   <p>We do <b>not</b> store customer names, email addresses, postal addresses, phone numbers,
-  payment details, or individual order or customer records. Customer-level data is read from
-  Shopify, aggregated in memory, and only the totals are written down.</p>
+  payment details or the raw order data Shopify sends.</p>
 
   <h2>Where it is stored, and for how long</h2>
   <p>Data is held in Cloudflare D1 (a managed SQL database) and processed by Cloudflare
-  Workers. Access is restricted to Mobius Digital staff who need it. Aggregated reporting
+  Workers, encrypted at rest. Testing uses a separate database with fictional data, never
+  store data. Access is restricted to Mobius Digital staff who need it. Reporting
   data is retained while the app is installed and for up to 30 days afterwards, then deleted.</p>
 
   <h2>Who else sees it</h2>
@@ -118,12 +144,14 @@
   respond within 30 days.</p>
   <p>Shopify also relays privacy requests to us automatically. We receive and act on Shopify's
   <code>customers/data_request</code>, <code>customers/redact</code> and <code>shop/redact</code>
-  webhooks. Because we hold no customer-level personal data, there is normally nothing to
-  return or erase in response to a customer request; shop data is deleted on a shop redaction.</p>
+  webhooks. On a customer data request we export every order record we hold for that customer
+  and send it to the store owner. On a customer redaction we delete that customer's order
+  records. On a shop redaction, 48 hours after uninstall, we delete everything we hold for
+  the store.</p>
 
   <h2>Uninstalling</h2>
   <p>Uninstalling the app from your Shopify admin revokes the access token immediately and we
-  stop reading your store at once. Remaining aggregated data is deleted within 30 days, or
+  stop reading your store at once. Remaining data is deleted within 30 days, or
   straight away if you email us.</p>
 
   <h2>Security</h2>
