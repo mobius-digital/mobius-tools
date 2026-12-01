@@ -7,6 +7,8 @@
      finishPreview(state, kind, brands)  what Finish will make, per brand
      clientBand(state)          the only keys a client call draws
      cleanLine(text)            a typed line tidied (spaces, dashes)
+     clockState, pager          the meeting clock and the phone foot (B4)
+     pastList, typedLines, keepBody   Past meetings: the list, a finished call's typed lines, the Pull tasks body (B4)
    The page never works a number out here: every number on a meeting is the brand's weekly report as it will be sent. */
 
 /* The boxes. Text boxes take { set }; list boxes take { upsert } or { remove }. Same list as the worker (callscreen.js
@@ -213,3 +215,85 @@ export function afterSend(queue, sent) {
   const out = new Set(sent || []);
   return (queue || []).filter(op => !out.has(op));
 }
+
+/* ---------- the clock (B4): planned minutes, kept per person in this browser (saveSetting) ---------- */
+export const CLOCK_MINUTES = Object.freeze([30, 45, 60, 90]);
+/** The planned minutes a call starts with: 60 for the team meeting, 30 for a client call. */
+export const clockDefault = kind => (kind === 'client' ? 30 : 60);
+export const CLOCK_STALE_MS = 3 * 3600e3;
+/** The clock at a moment. at: ISO start (null = not started), min: planned minutes, steps: how many steps the call
+    has (a tick at each step's even share), now: ms. Pure.
+    -> { running, min, elapsed (whole minutes), fill 0..1, over, ticks [0..1], label } */
+export function clockState({ at = null, min, steps = 0, now = Date.now() } = {}) {
+  const plan = CLOCK_MINUTES.includes(+min) ? +min : 60;
+  const n = Math.max(0, Math.floor(+steps || 0));
+  const ticks = n > 1 ? Array.from({ length: n - 1 }, (_, i) => (i + 1) / n) : [];
+  const t0 = at ? Date.parse(at) : NaN;
+  /* a clock started more than 3 hours ago is left over from an earlier call: not started */
+  if (!isFinite(t0) || now - t0 > CLOCK_STALE_MS) return { running: false, min: plan, elapsed: 0, fill: 0, over: false, ticks, label: `${plan} min planned` };
+  const ms = Math.max(0, now - t0);
+  const elapsed = Math.floor(ms / 60e3);
+  const over = ms > plan * 60e3;
+  return { running: true, min: plan, elapsed, fill: Math.min(1, ms / (plan * 60e3)), over, ticks,
+    label: over ? `${elapsed} of ${plan} min, ${elapsed - plan} over` : `${elapsed} of ${plan} min` };
+}
+
+/* ---------- the phone foot (B4) ---------- */
+/** Where a step sits in the walk, for the sticky foot on a phone. Pure.
+    -> { index, prev, next, label } label: "3 of 9 brands" on a brand step of a team meeting, else the step's name */
+export function pager(list = [], id) {
+  const i = Math.max(0, list.findIndex(s => s && s.id === id));
+  const s = list[i] || null;
+  const brands = list.filter(x => x && x.kind === 'brand');
+  const label = !s ? '' : s.kind === 'brand' && brands.length > 1 ? `${brands.indexOf(s) + 1} of ${brands.length} brands` : s.label;
+  return { index: i, prev: i > 0 ? list[i - 1] : null, next: i < list.length - 1 ? list[i + 1] : null, label };
+}
+
+/* ---------- Past meetings (B4) ---------- */
+/** One list, newest first: finished calls (GET /api/calls/history) and recordings (GET /api/meetings). The history
+    route answers the last 30 calls of any kind and status, so the finished team and client calls are picked here. A
+    recording any call made (its meeting_id, whatever the call's state now) or a live_ row a call screen wrote is the
+    call, not a second row. Pure.
+    -> [{ type: 'call'|'recording', id, title, date, kind, who, at, open, made, with, duration, status }] */
+export function pastList(calls = [], meetings = []) {
+  const all = (calls || []).filter(Boolean);
+  const done = all.filter(c => c.status === 'finished' && ['monday', 'client'].includes(c.kind));
+  const fromCalls = new Set(all.map(c => c.meeting_id).filter(Boolean).map(String));
+  const rows = [
+    ...done.map(c => ({ type: 'call', id: String(c.id), title: c.title || 'Call', date: c.date || '', kind: c.kind, act: c.act_id || '', who: c.finished_by || '', at: c.finished_at || '', open: true })),
+    ...(meetings || []).filter(m => m && m.id && !fromCalls.has(String(m.id)) && !String(m.id).startsWith('live_')).map(m => ({ type: 'recording', id: String(m.id), title: m.title || 'Recording', date: m.date || '', kind: m.kind || '', at: m.at || '',
+      status: m.status || '', duration: m.duration || null, with: Array.isArray(m.with) ? m.with : [], made: m.made || null, open: false })),
+  ];
+  return rows.sort((a, b) => String(b.date).localeCompare(String(a.date)) || String(b.at).localeCompare(String(a.at)));
+}
+/** A finished call's typed lines, read only, for the team: per brand the This week lines, the plan, tasks and asks;
+    the agency tasks. A client call: their news, what we need from the client and what we are sending them (team
+    words). Team notes are left out. A brand with no name in names is "Another brand", never its id. Pure.
+    -> [{ name, rows: [{ label, lines: [string] }] }] */
+export function typedLines(state, kind, names = {}, day = d => d) {
+  const s = state || {};
+  const items = arr => live(arr).map(x => cleanLine(x.text) + (x.owner ? ` (${x.owner}${x.due ? ', ' + day(x.due) : ''})` : x.due ? ` (${day(x.due)})` : ''));
+  const textLines = t => String(t == null ? '' : t).split(/\r?\n/).map(cleanLine).filter(Boolean);
+  const rowsOf = list => list.map(([label, lines]) => ({ label, lines })).filter(r => r.lines.length);
+  if (kind === 'client') {
+    const rows = rowsOf([['Their news', textLines(s.news)], ['What we need from the client', items(s.asks)], ['What we are sending them', items(s.promised)]]);
+    return rows.length ? [{ name: 'Typed on this call', rows }] : [];
+  }
+  const out = [];
+  for (const [act, one] of Object.entries(s.brands || {})) {
+    const rows = rowsOf([[BOXES.client.label, clientLines(one && one.client)], [BOXES.plan.label, textLines(one && one.plan)], [BOXES.jobs.label, items(one && one.jobs)], [BOXES.asks.label, items(one && one.asks)]]);
+    if (rows.length) out.push({ name: names[act] || 'Another brand', rows });
+  }
+  const ag = rowsOf([[BOXES.agency.label, items(s.agency)]]);
+  if (ag.length) out.push({ name: 'Agency', rows: ag });
+  return out;
+}
+/** Pull tasks: the body POST /api/meetings/keep takes, from the suggestions and the ticks (indexes; five at most, as
+    the worker keeps). The text goes back exactly as the worker suggested it (it matches kept tasks by text), with the
+    detail and area. -> { id, items: [{ text, detail, owner, due, act, area }] } */
+export function keepBody(id, items = [], ticked = new Set()) {
+  return { id: String(id), items: (items || []).filter((x, i) => x && String(x.text || '').trim() && ticked.has(i)).slice(0, 5)
+    .map(x => ({ text: String(x.text), detail: String(x.detail || ''), owner: String(x.owner || ''), due: /^\d{4}-\d{2}-\d{2}$/.test(x.due || '') ? x.due : '', act: String(x.act || ''), area: String(x.area || '') })) };
+}
+/** A recording's length. Fireflies keeps it in minutes (meetings.js reads m.duration as minutes). */
+export const minutes = m => (+m > 0 ? Math.round(+m) + ' min' : '');

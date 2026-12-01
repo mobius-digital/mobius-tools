@@ -98,6 +98,8 @@ const ALLOWED = {
   'store.source': { worker: 'profit', method: 'PUT', path: '/api/store-source' },
   'read.approve': { worker: 'ah', method: 'POST', path: '/api/report-read/approve' },
   'report.send': { worker: 'ah', method: 'POST', path: '/api/report-send' },
+  'meetings.pull': { worker: 'ah', method: 'POST', path: '/api/meetings/pull' },
+  'meetings.keep': { worker: 'ah', method: 'POST', path: '/api/meetings/keep' },
   'report.skip': { worker: 'ah', method: 'POST', path: '/api/report-skip' },
   'report.link': { worker: 'ah', method: 'POST', path: '/api/report-link' },
   'points.write': { worker: 'ah', method: 'POST', path: '/api/report-read/points' },

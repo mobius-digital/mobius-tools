@@ -768,6 +768,34 @@ read (S4); See as client draws live numbers for a draft, as a real client does (
 redraws the page and keeps the server's words in a toast (N4); a stored Slack channel id is never printed as a name
 (N5). Worker side (B-web): S2 and S7 make the link's answer itself client only.
 
+## 2026-12-01: Meetings after-list (B4): Past meetings, the meeting clock, the phone
+
+- **Past meetings** (`meetings/past`, third Meetings tab, team and owner; a client gets the "The team's page" state).
+  One list, newest first: finished team meetings and client calls (ah GET `/api/calls/history`) and recordings
+  (ah GET `/api/meetings?open=0`); a recording a call's Finish made is not listed twice. A call opens read only on
+  the same page (`?call=<id>`, ah GET `/api/calls/open?id=`): the Finish result block (shared with the live page as
+  `finishedBlock` in `meeting.js`) and the lines typed on the call, team notes left out. Reopen stays on the live page.
+  A recording has **Pull tasks**: new writes `meetings.pull` (POST `/api/meetings/pull {id}`, suggests, makes nothing)
+  and `meetings.keep` (POST `/api/meetings/keep {id, items}`, one press, ticked items only, five at most).
+- **The clock**: a 4px track under the pills, planned 30/45/60/90 minutes (60 team, 30 client), elapsed fill, a tick
+  at each step's even share, "12 of 60 min", warn tone when over; Start and Reset. Kept per person in this browser
+  (`saveSetting('meet.clock:' + call.id)`), so a reload keeps it running. Hidden on a finished call. Pure
+  `clockState` in `model.js`.
+- **Phone (767px and down)**: only the pill row (and the best ads strip) scroll sideways; tiles two columns with
+  Store sales and MER full width; By platform, What we changed, Last week's tasks and Being made fold closed with the
+  count in the summary; the Scoreboard is two line rows; the typed band stays in flow; a sticky foot above the tab bar
+  with Back, "3 of 9 brands" and Next (pure `pager`); 44px targets; Present and the repeated title hidden.
+- Cut (plan): Coming up strip, Suggestions panel, typing hint, brand order setting, a server kept clock,
+  `result_json` on the history route.
+- Review fixes: recording length is Fireflies minutes; the team's Finish block on a past client call (links, not
+  filed counts, warnings, who) and team words for its typed lines; Pull keeps the worker's text as suggested plus
+  detail and area; `/api/calls/history` answers the last 30 calls of any kind or state, so the page picks the
+  finished ones, hides recordings any call made and `live_` rows, and says "Finished calls among the last 30" (a
+  `WHERE status = 'finished'` on the worker route is the real fix later); the clock is hidden in Present and a start
+  over 3 hours old counts as not started; a brand missing from the session falls back to the call title or the
+  result's name, never a raw id.
+- Checked by hand at 390x844, light and dark: `scrollWidth` 390 on Scoreboard, a brand step and Finish; the clock
+  survives a reload; a past call opens read only; Pull tasks keeps two in the sample world; no console errors.
 ## 2026-12-01: Brand settings (B2, Track B plan)
 
 Built (`pages/settings/`, route `#/brand/<slug>/settings`, sections in the address `?s=goals|costs|connections|store|handsoff`):

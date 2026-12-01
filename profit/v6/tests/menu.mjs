@@ -96,10 +96,10 @@ await ok('#/gallery is a top route for the owner and its page is in the router B
 await ok('Meetings: an agency line for the team and owner, Team meeting and Client call, both pages built', () => {
   const l = lineOf('meetings');
   assert.ok(l && l.view === 'agency' && canOpen(l, 'team') && canOpen(l, 'owner') && !canOpen(l, 'client'));
-  assert.deepEqual(l.tabs.map(t => [t.id, t.label]), [['team', 'Team meeting'], ['client', 'Client call']]);
+  assert.deepEqual(l.tabs.map(t => [t.id, t.label]), [['team', 'Team meeting'], ['client', 'Client call'], ['past', 'Past meetings']]);
   assert.ok(!ids('brand', 'client').flatMap(g => g.lines).includes('meetings'));
   const src = readFileSync(new URL('../router.js', import.meta.url), 'utf8');
-  assert.match(src, /'meetings\/team'/); assert.match(src, /'meetings\/client'/);
+  assert.match(src, /'meetings\/team'/); assert.match(src, /'meetings\/client'/); assert.match(src, /BUILT\.add\('meetings\/past'\)/);
 });
 
 done('menu');
