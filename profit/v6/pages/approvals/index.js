@@ -245,10 +245,11 @@ export default {
   controls: [],
   async load(ctx) {
     if (!canOpen(ctx.session)) return { refused: true };
-    if (isSample()) setWriter(sampleWrite);
     return { answers: await loadApprovals(), today: localDate('America/Chicago') };
   },
   render(el, ctx, d) {
+    /* set here, not in load(): an in place update runs cleanup() (which clears it) after load */
+    if (isSample()) setWriter(sampleWrite);
     style();
     ctx.setHead({ title: 'Approvals' });
     if (!d || d.refused) return put(el, empty({ title: 'The team\'s page', text: 'Approvals are for the team.', icon: 'lock' }));

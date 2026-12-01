@@ -21,7 +21,8 @@ import { stopAdMedia } from './kit/admedia.js';
 
 let SHELL = null;          // shell.js, or null (then a plain frame)
 let current = null, currentCtx = null, currentFrame = null, ticket = 0, mod = null;
-let busy = false, again = false;   // a load is running; a newer answer landed while it ran
+let busy = 0, again = false;   // loads running now (page loads and updates overlap); a newer answer landed while one ran
+let heldFor = null;            // the page body an update is held on while someone types in it
 const MODS = new Map();
 
 export const parse = hash => {
@@ -163,9 +164,9 @@ function ctxFor(route, frame) {
 export function _usePage(key, m) { BUILT.add(key); MODS.set(key, Promise.resolve(m)); }
 
 async function show(route, { soft = false } = {}) {
-  busy = true;
-  try { await showPage(route, { soft }); } finally { busy = false; }
-  if (again) { again = false; update(); }
+  busy++;
+  try { await showPage(route, { soft }); } finally { busy--; }
+  if (!busy && again) { again = false; update(); }
 }
 
 async function showPage(route, { soft = false } = {}) {
@@ -217,7 +218,7 @@ async function showPage(route, { soft = false } = {}) {
 async function update() {
   if (!current || !mod || !mod.load || !currentFrame) return;
   if (busy) { again = true; return; }
-  busy = true;
+  busy++;
   const my = ++ticket, m = mod, route = current, frame = currentFrame;
   try {
     const ctx = ctxFor(route, frame);
@@ -226,6 +227,8 @@ async function update() {
     if (my !== ticket || m !== mod || frame !== currentFrame) return;
     /* never under a video someone is watching */
     if (typeof document !== 'undefined' && document.querySelector && document.querySelector('.ad-th.playing')) return;
+    /* never under someone typing in the page (a notes box, the post box, a sheet): wait until they leave the field */
+    if (typingIn(frame.body)) { holdUntilFocusOut(frame.body); return; }
     if (m.cleanup) { try { m.cleanup(); } catch {} }
     currentCtx = ctx;
     const el = frame.body, y = typeof window !== 'undefined' ? window.scrollY : 0;
@@ -233,9 +236,28 @@ async function update() {
     m.render(el, ctx, data);
     if (typeof window !== 'undefined' && window.scrollY !== y) { try { window.scrollTo(0, y); } catch {} }
   } finally {
-    busy = false;
-    if (again) { again = false; update(); }
+    busy--;
+    if (!busy && again) { again = false; update(); }
   }
+}
+/* The focused element is a field inside the page body. */
+function typingIn(el) {
+  const a = typeof document !== 'undefined' ? document.activeElement : null;
+  if (!a || a === el || !el || typeof el.contains !== 'function' || !el.contains(a)) return false;
+  return /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName || '') || !!a.isContentEditable;
+}
+/* Try the update again once focus leaves the field (and the page on screen is still this one). */
+function holdUntilFocusOut(el) {
+  if (heldFor === el || typeof el.addEventListener !== 'function') return;
+  heldFor = el;
+  const off = () => {
+    setTimeout(() => {
+      if (typingIn(el)) return;            // focus moved to another field on the page: keep waiting
+      el.removeEventListener('focusout', off); heldFor = null;
+      if (currentFrame && currentFrame.body === el) update();
+    }, 0);
+  };
+  el.addEventListener('focusout', off);
 }
 const textNode = t => { const p = document.createElement('p'); p.textContent = t || ''; return p; };
 function scrollTop() { try { window.scrollTo(0, 0); } catch {} }

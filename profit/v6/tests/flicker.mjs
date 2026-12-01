@@ -10,7 +10,9 @@ class Node_ {
   setAttribute(k, v) { this.attrs[k] = String(v); if (k === 'class') this.className = String(v); }
   getAttribute(k) { return k in this.attrs ? this.attrs[k] : null; }
   removeAttribute(k) { delete this.attrs[k]; }
-  addEventListener() {} removeEventListener() {}
+  addEventListener(t, f) { (this.ls ||= []).push([t, f]); } removeEventListener(t, f) { this.ls = (this.ls || []).filter(x => x[0] !== t || x[1] !== f); }
+  fire(t) { for (const [k, f] of [...(this.ls || [])]) if (k === t) f({ type: t, target: this }); }
+  contains(n) { return n === this || this.children.some(c => c.contains && c.contains(n)); }
   append(...n) { for (const x of n.flat()) if (x != null && x !== false) this.children.push(typeof x === 'object' ? x : Object.assign(new Node_('#text'), { textContent: String(x) })); if (this.onChange) this.onChange(this); }
   appendChild(n) { this.append(n); return n; }
   replaceChildren(...n) { this.children = []; this.append(...n); }
@@ -25,7 +27,7 @@ const app = new Node_('div'); app.id = 'app';
 globalThis.window = win;
 globalThis.location = { hash: '', search: '?sample=1', hostname: '127.0.0.1' };
 globalThis.history = { replaceState: (_s, _t, url) => { location.hash = url; } };
-globalThis.document = { title: '', createElement: t => new Node_(t), createElementNS: (_ns, t) => new Node_(t), createTextNode: t => Object.assign(new Node_('#text'), { textContent: t }), getElementById: id => (id === 'app' ? app : null), querySelector: () => null, querySelectorAll: () => [], body: new Node_('body') };
+globalThis.document = { title: '', createElement: t => new Node_(t), createElementNS: (_ns, t) => new Node_(t), createTextNode: t => Object.assign(new Node_('#text'), { textContent: t }), getElementById: id => (id === 'app' ? app : null), querySelector: () => null, querySelectorAll: () => [], activeElement: null, body: new Node_('body') };
 globalThis.BroadcastChannel = undefined;
 globalThis.scrollTo = () => {};
 
@@ -35,9 +37,16 @@ const R = await import('../router.js');
 
 const tick = ms => new Promise(r => setTimeout(r, ms));
 let loads = 0, renders = 0, version = 1, slow = 0, fail = false;
+const plan = [];   // per load, in order: { ms, fail } (else slow / fail)
 R._usePage('home/index', {
   title: 'Home',
-  async load() { loads++; if (fail) throw new Error('offline'); const v = version; if (slow) await tick(slow); return { v }; },
+  async load() {
+    loads++; const p = plan.shift() || { ms: slow, fail };
+    if (p.fail && !p.ms) throw new Error('offline');
+    const v = version; if (p.ms) await tick(p.ms);
+    if (p.fail) throw new Error('offline');
+    return { v };
+  },
   render(el, _ctx, data) { renders++; const p = document.createElement('p'); p.textContent = 'v' + data.v; el.append(p); },
 });
 
@@ -91,6 +100,51 @@ await ok('a failed load behind leaves the page as it is', async () => {
   fail = false;
   assert.deepEqual(seen, [], 'nothing on screen changed: ' + seen.join(','));
   assert.equal(renders, before);
+});
+
+const body = () => app.children.find(c => c.id === 'content');
+
+/* Fable 12-01: loads overlap. A superseded load must not mark the router idle while a newer one still runs, or the
+   next fresh answer cancels that newer page load and (if it fails) leaves the skeleton up for good. */
+await ok('two page loads in a row, then a fresh answer that fails: the page still ends drawn, not on the skeleton', async () => {
+  version = 10; seen.length = 0;
+  plan.push({ ms: 40 }, { ms: 150 }, { ms: 20, fail: true });
+  R.refresh();                       // load 1 (superseded)
+  await tick(10);
+  R.refresh();                       // load 2, the one that counts
+  await tick(70);                    // load 1 has finished (dropped); load 2 still running
+  window.dispatchEvent(new CustomEvent('lx:fresh'));
+  await tick(400);
+  assert.equal(plan.length, 0, 'every planned load ran');
+  assert.equal(seen.at(-1), 'v10', 'ends on the page, got: ' + seen.join(','));
+});
+
+await ok('an update, then a page load, then a fresh answer that fails: the page still ends drawn', async () => {
+  version = 20; seen.length = 0;
+  plan.push({ ms: 40 }, { ms: 150 }, { ms: 20, fail: true });
+  window.dispatchEvent(new CustomEvent('lx:fresh'));   // update
+  await tick(10);
+  R.refresh();                                         // page load, the one that counts
+  await tick(70);                                      // the update finished (dropped); the page load still runs
+  window.dispatchEvent(new CustomEvent('lx:fresh'));   // fails
+  await tick(400);
+  assert.equal(seen.at(-1), 'v20', 'ends on the page, got: ' + seen.join(','));
+});
+
+await ok('someone typing in the page: the fresh answer waits until they leave the field, then swaps in', async () => {
+  plan.length = 0; version = 30; seen.length = 0;
+  const input = document.createElement('input'); body().children.push(input);
+  document.activeElement = input;
+  const r0 = renders;
+  window.dispatchEvent(new CustomEvent('lx:fresh'));
+  await tick(30);
+  assert.equal(renders, r0, 'no swap while typing');
+  assert.ok(body().contains(input), 'the field stays on screen');
+  document.activeElement = null;
+  body().fire('focusout');
+  await tick(30);
+  assert.equal(renders, r0 + 1, 'swapped once they left the field');
+  assert.equal(seen.at(-1), 'v30');
 });
 
 done('flicker.mjs');
