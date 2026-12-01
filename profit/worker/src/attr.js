@@ -33,18 +33,23 @@ export async function attrOrder(env, act, orderId) {
 }
 
 const emptyVia = () => Object.fromEntries(VIAS.map(v => [v, 0]));
-/** Per day for one brand, or per brand for act 'all'. Days are the store's own day (the order's created_at date). */
+const dayAfter = d => { const x = new Date(d + 'T00:00:00Z'); x.setUTCDate(x.getUTCDate() + 1); return x.toISOString().slice(0, 10); };
+/** Per day for one brand, or per brand for act 'all'. Days are the store's own day (the order's created_at date).
+ *  joined = an lc_order row whose join_via is not 'none' (review 14). The window is created_at >= from AND < the day
+ *  after to, so one brand reads p_shop_orders_act_idx (act_id, created_at); act=all still walks every web order of
+ *  the window (one row per brand, team only). */
 export async function attrCoverage(env, act, from, to) {
   const all = act === 'all';
   const res = await rows(env.DB.prepare(
-    `SELECT ${all ? 'o.act_id' : 'substr(o.created_at, 1, 10)'} AS k, COUNT(*) AS web_orders, SUM(l.order_id IS NOT NULL) AS joined,
+    `SELECT ${all ? 'o.act_id' : 'substr(o.created_at, 1, 10)'} AS k, COUNT(*) AS web_orders,
+            SUM(CASE WHEN l.order_id IS NOT NULL AND COALESCE(l.join_via, 'none') <> 'none' THEN 1 ELSE 0 END) AS joined,
             SUM(CASE WHEN l.order_id IS NULL OR l.touches = 0 THEN 1 ELSE 0 END) AS no_touch,
             SUM(COALESCE(l.cross_device, 0)) AS cross_device, SUM(CASE WHEN l.paid_touches > 0 THEN 1 ELSE 0 END) AS with_paid,
             ${VIAS.map(v => `SUM(CASE WHEN l.join_via = '${v}' THEN 1 ELSE 0 END) AS via_${v}`).join(', ')}
        FROM p_shop_orders o LEFT JOIN lc_order l ON l.shop = o.shop AND l.order_id = o.order_id
       WHERE ${all ? 'o.act_id IS NOT NULL' : 'o.act_id = ?3'} AND o.source_name = 'web' AND o.test = 0
-        AND substr(o.created_at, 1, 10) BETWEEN ?1 AND ?2
-      GROUP BY k ORDER BY k`).bind(from, to, ...(all ? [] : [act])).all());
+        AND o.created_at >= ?1 AND o.created_at < ?2
+      GROUP BY k ORDER BY k`).bind(from, dayAfter(to), ...(all ? [] : [act])).all());
   const line = r => {
     const via = emptyVia();
     for (const v of VIAS) via[v] = Number(r['via_' + v]) || 0;

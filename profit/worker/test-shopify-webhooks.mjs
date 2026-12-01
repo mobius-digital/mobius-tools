@@ -298,15 +298,16 @@ await ok('PR 3: the new columns are filled (lc_ tags, click ids, checkout and ca
   seed();
   await hook('orders/create', order({ id: 5103, checkout_token: 'ck_0123456789', cart_token: 'ct_0123456789',
     landing_site: '/p?utm_source=google&gclid=G1&gbraid=GB1&wbraid=WB1&msclkid=MS1&lc_src=meta&lc_adid=120200000000000001&lc_asid=120200000000000002&lc_cid=120200000000000003',
-    note_attributes: [{ name: '_lc_vid', value: 'v_abcdef123' }, { name: '_lc_sid', value: 's_abcdef123' }, { name: 'gift', value: 'yes' }] }));
+    note_attributes: [{ name: '_lc_vid', value: '4f1c2a9e-7b3d-4c8a-9e21-0d5f6a7b8c9d' }, { name: '_lc_sid', value: '1733000000000a3f9c2e1' }, { name: 'gift', value: 'yes' }] }));
   const o = ordersRow(5103);
   assert.equal(o.lc_src, 'meta'); assert.equal(o.lc_adid, '120200000000000001'); assert.equal(o.lc_asid, '120200000000000002'); assert.equal(o.lc_cid, '120200000000000003');
   assert.equal(o.gbraid, 'GB1'); assert.equal(o.wbraid, 'WB1'); assert.equal(o.msclkid, 'MS1');
   assert.equal(o.checkout_token, 'ck_0123456789'); assert.equal(o.cart_token, 'ct_0123456789');
-  assert.equal(o.lc_vid, 'v_abcdef123'); assert.equal(o.lc_sid, 's_abcdef123');
+  assert.equal(o.lc_vid, '4f1c2a9e-7b3d-4c8a-9e21-0d5f6a7b8c9d'); assert.equal(o.lc_sid, '1733000000000a3f9c2e1');
   assert.equal(o.created_ms, Date.parse('2026-11-28T10:15:00-06:00'));
-  await hook('orders/create', order({ id: 5104, landing_site: '/p?lc_adid=not-a-number', note_attributes: [{ name: '_lc_vid', value: 'bad value!' }] }));
-  assert.equal(ordersRow(5104).lc_adid, null); assert.equal(ordersRow(5104).lc_vid, null);
+  await hook('orders/create', order({ id: 5104, landing_site: '/p?lc_adid=not-a-number', note_attributes: [{ name: '_lc_vid', value: '15125550100' }, { name: '_lc_sid', value: '1733000000000123456' }] }));
+  assert.equal(ordersRow(5104).lc_adid, null);
+  assert.equal(ordersRow(5104).lc_vid, null, 'review 15: a phone number in the cart attribute is refused'); assert.equal(ordersRow(5104).lc_sid, null, 'digits only: refused');
 });
 await ok('PR 3: a p_shop_orders made before the new columns gets them before the first insert', async () => {
   const { db: old, DB: oldDB } = makeDb();

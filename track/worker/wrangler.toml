@@ -60,4 +60,3 @@ dead_letter_queue = "locus-track-dlq"
 # (src/join.js, own tracking PR 3). Daily 11:15 UTC: the order join of the last 35 days (DAILY_CRON in src/worker.js).
 [triggers]
 crons = ["*/15 * * * *", "15 11 * * *"]
-

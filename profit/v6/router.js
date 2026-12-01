@@ -157,7 +157,7 @@ async function show(route, { soft = false } = {}) {
   const ctx = ctxFor(route, frame);
   currentCtx = ctx;
   const title = (m && (typeof m.title === 'function' ? m.title(ctx) : m.title)) || line.label;
-  document.title = title + ' Â· ' + APP_NAME;
+  document.title = title + ' · ' + APP_NAME;
   frame.setHead({ title });
   const el = frame.body;
   const S = await states();

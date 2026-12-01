@@ -2969,7 +2969,6 @@ export default {
       }
 
       if (path === '/api/shopify/orders-sync' && request.method === 'POST') {
-
         if (!(await isOwner(request, env))) return json({ error: 'owner only' }, 403);
         const act = url.searchParams.get('act');
         if (!act || act === 'all') return json({ error: 'one brand at a time: ?act=<brand id>' }, 400);
