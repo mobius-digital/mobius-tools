@@ -27,7 +27,7 @@ const DASHBOARD_URL = 'https://locus.go-mobius-digital.com/profit/';
 import { handleSeason, seasonPublic } from './season.js';
 import { handleShopifyApp, REQUIRED_SCOPES, missingScopes } from './shopifyapp.js';
 import { shopToken, exchangeCode, ensureTokenColumns } from './shoptoken.js';
-import { syncShopDaily, noteSyncError, ensureShopDaily, backfillShopOrders, holdsAllOrders } from './shopsync.js';
+import { syncShopDaily, noteSyncError, ensureShopDaily, backfillShopOrders, holdsAllOrders, shopGql } from './shopsync.js';
 import { ORDER_TOPICS, handleOrderWebhook, redactCustomer, dataRequest, redactShopOrders, ensureShopOrders, shopifyId } from './shoporders.js';
 import { pixelStatus, pixelOn, pixelOff, pixelUninstalled, embedLink, queueRedact, ensureLcShop } from './shoppixel.js';
 import { journeyBackfill } from './shopjourney.js';
@@ -1542,19 +1542,45 @@ async function productTitles(env, acct, ids) {
      listing. settings productNames:<act> = {"<id>": "name"} names them by hand and wins. */
   let manual = {};
   try { const row = await env.DB.prepare(`SELECT value FROM settings WHERE key = ?1`).bind(`productNames:${acct.act_id}`).first(); manual = row ? JSON.parse(row.value) : {}; } catch { manual = {}; }
-  const fresh = cache && cache.at && Date.now() - cache.at < 24 * 3600e3 && ids.every(id => id in cache.map || id in manual);
+  /* prices ride along (review 2026-12-01): the lowest variant price, for the products table's gift and add-on mark */
+  const fresh = cache && cache.at && cache.prices && Date.now() - cache.at < 24 * 3600e3 && ids.every(id => id in cache.map || id in manual);
   if (fresh) return { ...cache.map, ...manual };
-  const map = { ...(cache?.map || {}) };
+  const map = { ...(cache?.map || {}) }, prices = { ...(cache?.prices || {}) };
+  const low = vs => { const p = (vs || []).map(v => +v.price).filter(Number.isFinite); return p.length ? Math.min(...p) : null; };
   for (let page = 1; page <= 4; page++) {
     const r = await fetch(`https://${acct.tw_shop}/products.json?limit=250&page=${page}`, { headers: { 'User-Agent': 'Mozilla/5.0 Locus' } }).catch(() => null);
     if (!r || !r.ok) break;
     const j = await r.json().catch(() => ({}));
     const ps = j.products || [];
-    for (const p of ps) if (p.id != null) map[String(p.id)] = p.title || '';
+    for (const p of ps) if (p.id != null) { map[String(p.id)] = p.title || ''; const lp = low(p.variants); if (lp != null) prices[String(p.id)] = lp; }
     if (ps.length < 250) break;
   }
-  try { await env.DB.prepare(`INSERT INTO settings (key, value) VALUES (?1, ?2) ON CONFLICT(key) DO UPDATE SET value = excluded.value`).bind(key, JSON.stringify({ at: Date.now(), map })).run(); } catch { /* cache only */ }
+  /* NUM-8 (2026-12-01): an unlisted product (Grunk's "Free Unlimited Return" protection line, its top row) is not in the
+     public listing and read "Product 10566101139649". Ask the store's own Admin API (Locus's Shopify app, read_products)
+     for the ids still missing. No app token: they stay as they were. */
+  const missing = ids.map(String).filter(id => !(id in map) && !(id in manual) && /^\d+$/.test(id));
+  if (missing.length) {
+    const tok = await shopToken(env, acct.tw_shop).catch(() => null);
+    if (tok) {
+      const d = await shopGql(fetch, acct.tw_shop, tok)(`query($ids: [ID!]!) { nodes(ids: $ids) { ... on Product { legacyResourceId title priceRangeV2 { minVariantPrice { amount } } } } }`,
+        { ids: missing.slice(0, 50).map(id => `gid://shopify/Product/${id}`) }).catch(() => null);
+      for (const n of (d && d.nodes) || []) if (n && n.legacyResourceId) {
+        map[String(n.legacyResourceId)] = n.title || '';
+        const amt = +(n.priceRangeV2 && n.priceRangeV2.minVariantPrice && n.priceRangeV2.minVariantPrice.amount);
+        if (Number.isFinite(amt)) prices[String(n.legacyResourceId)] = amt;
+      }
+    }
+  }
+  try { await env.DB.prepare(`INSERT INTO settings (key, value) VALUES (?1, ?2) ON CONFLICT(key) DO UPDATE SET value = excluded.value`).bind(key, JSON.stringify({ at: Date.now(), map, prices })).run(); } catch { /* cache only */ }
   return { ...map, ...manual };
+}
+/** The lowest variant price of each product id that productTitles has read (its cached copy), { id: price }. */
+async function productPrices(env, acct, ids) {
+  if (!acct.tw_shop || !ids.length) return {};
+  const row = await env.DB.prepare(`SELECT value FROM settings WHERE key = ?1`).bind(`productTitles:${acct.act_id}`).first().catch(() => null);
+  let c = null; try { c = row ? JSON.parse(row.value) : null; } catch { c = null; }
+  const out = {}; for (const id of ids) if (c && c.prices && c.prices[String(id)] != null) out[String(id)] = +c.prices[String(id)];
+  return out;
 }
 const median = a => { if (!a.length) return null; const s = a.slice().sort((x, y) => x - y); const m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; };
 const dayDiff = (a, b) => Math.round((Date.parse(b + 'T12:00:00Z') - Date.parse(a + 'T12:00:00Z')) / 86400e3);
@@ -3468,7 +3494,7 @@ export default {
       /* Locus v2 data layer (2026-10-07). Routes live in hub.js. */
       if (path.startsWith('/api/hub/')) {
         const hr = await handleHub({ path, url, request, env, json, accountsFor: async () => { const cs = clientScope(request); const all = await accountsFor(); return cs ? all.filter(a => cs.ids.has(a.act_id)) : all; }, windowFor, addDays, localDate,
-          twDay: (acct, date) => twDay(env, request, acct, date), liveRow, productTitles: (acct, ids) => productTitles(env, acct, ids),
+          twDay: (acct, date) => twDay(env, request, acct, date), liveRow, productTitles: (acct, ids) => productTitles(env, acct, ids), productPrices: (acct, ids) => productPrices(env, acct, ids),
           /* The tile drill-downs (2026-10-09) price contribution margin exactly like /api/overview. */
           econ: dayEconomics, totals, marginOverride, monthOf, loadExpenses, spread, applyAdSpend, loadCostRules });
         if (hr) return hr;
