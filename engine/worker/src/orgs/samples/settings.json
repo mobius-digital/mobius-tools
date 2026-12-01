@@ -25,6 +25,9 @@
   "dailyBriefsError": null,
   "hasSlackToken": true,
   "hasTwKey": true,
+  "features": {
+    "creatorProgram": true
+  },
   "checkinAutoApprove": true,
   "askInClientChannels": true,
   "slackIndexClient": true

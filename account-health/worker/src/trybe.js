@@ -1537,11 +1537,36 @@ export async function handleTrybe(request, env, url, path, json, h) {
       if (!verb || !/^submission_[0-9a-f-]{36}$/.test(id)) return json({ error: 'Give the video id and approve, reject or changes.' }, 400);
       const comment = noDash(String(b.comment || '')).trim().slice(0, 1000);
       if (verb === 'request-revision' && !comment) return json({ error: 'Say what to change so the creator knows.' }, 400);
-      const r = await (d.xfetch || fetch)(`${API}/submissions/${encodeURIComponent(id)}/${verb}`, { method: 'POST', headers: { Authorization: `Bearer ${k.key}`, 'Content-Type': 'application/json', 'User-Agent': 'locus-trybe' }, body: JSON.stringify(comment ? { comment } : {}) });
-      const j = await r.json().catch(() => null);
-      if (!r.ok) return json({ error: (j && j.error && j.error.message) || `Trybe answered ${r.status}` }, 400);
-      await env.DB.prepare(`UPDATE p_trybe_sub SET status = ?3, approved_seen = CASE WHEN ?3 = 'approved' THEN COALESCE(approved_seen, ?4) ELSE approved_seen END WHERE act_id = ?1 AND sub_id = ?2`)
-        .bind(act, id, j?.status || null, new Date().toISOString().slice(0, 10)).run().catch(() => {});
+      /* One review per video (2026-12-01): the row is claimed (pending -> reviewing) in one conditional UPDATE before
+         anything is sent to Trybe, so two people pressing Approve at once can never both pay the creator. A video the
+         daily sync has not stored yet is checked with Trybe first and stored as it is there. A plain no from Trybe puts
+         the row back to pending; a lost answer is settled by reading Trybe again, and if that read fails too the row
+         stays reviewing until the next sync (Refresh) writes Trybe's own status. */
+      await ensureTrybe(env);
+      const taken = 'This video was already reviewed. Refresh to see its state.';
+      const has = await env.DB.prepare(`SELECT status FROM p_trybe_sub WHERE act_id = ?1 AND sub_id = ?2`).bind(act, id).first();
+      if (!has) {
+        let s; try { s = await trybeGet(d, k.key, `/submissions/${encodeURIComponent(id)}`); } catch (e) { return json({ error: e.message }, 400); }
+        if (!s || s.status !== 'pending') return json({ error: taken }, 409);
+        await env.DB.prepare(UPSERT.replace(/ON CONFLICT[\s\S]*$/, 'ON CONFLICT(act_id, sub_id) DO NOTHING')).bind(act, id, s.trybe_id || null, s.creator?.id || null, s.creator?.name || null, 'pending', s.media_type || null,
+          s.program?.name || null, (s.products || []).map(p => p.name).filter(Boolean).join(', ') || null, (s.angles || [])[0]?.name || null, clip(s.transcript?.text, 2000) || null,
+          s.thumbnail_url || null, s.created_at || null, +(s.ads?.count || 0), s.ads?.first_day || null, s.ads?.last_day || null, null, new Date().toISOString()).run();
+      }
+      const claim = await env.DB.prepare(`UPDATE p_trybe_sub SET status = 'reviewing' WHERE act_id = ?1 AND sub_id = ?2 AND status = 'pending'`).bind(act, id).run();
+      if (!(claim && claim.meta && claim.meta.changes === 1)) return json({ error: taken }, 409);
+      const settle = st => env.DB.prepare(`UPDATE p_trybe_sub SET status = ?3, approved_seen = CASE WHEN ?3 = 'approved' THEN COALESCE(approved_seen, ?4) ELSE approved_seen END WHERE act_id = ?1 AND sub_id = ?2 AND status = 'reviewing'`)
+        .bind(act, id, st, new Date().toISOString().slice(0, 10)).run().catch(() => {});
+      const recheck = async () => { const s = await trybeGet(d, k.key, `/submissions/${encodeURIComponent(id)}`).catch(() => null); if (s && s.status) await settle(s.status); };
+      let r, j;
+      try {
+        r = await (d.xfetch || fetch)(`${API}/submissions/${encodeURIComponent(id)}/${verb}`, { method: 'POST', headers: { Authorization: `Bearer ${k.key}`, 'Content-Type': 'application/json', 'User-Agent': 'locus-trybe' }, body: JSON.stringify(comment ? { comment } : {}) });
+        j = await r.json().catch(() => null);
+      } catch (e) { await recheck(); return json({ error: 'Trybe did not answer. Refresh before trying again.' }, 502); }
+      if (!r.ok) {
+        if (r.status >= 500) await recheck(); else await settle('pending');
+        return json({ error: (j && j.error && j.error.message) || `Trybe answered ${r.status}` }, 400);
+      }
+      await settle(j?.status || { approve: 'approved', reject: 'rejected', 'request-revision': 'revision_requested' }[verb]);
       const who = email || 'someone';
       const meta = await env.DB.prepare(`SELECT meta_act FROM brand_accounts WHERE act_id = ?1`).bind(act).first().catch(() => null);
       await env.DB.prepare(`INSERT INTO activities (id, act_id, event_time, event_type, category, summary, reason, note, confirmed, manual, actor, object_type, object_id, object_name)
