@@ -113,24 +113,29 @@ async function rowToCall(r, ctx) {
     window: ctx.win, origin, aiNote: aiNote || null, asOf: asOf ? new Date(asOf).toISOString() : null,
     expiresAt: expiresAt ? new Date(expiresAt).toISOString() : null, expired, handsOff,
     action: expired || handsOff ? null : action,
+    /* the buyer list row itself and its Meta move (pause, resume, budget, minoff, brief): what Yes and No send
+       (pages/ads/act-model.js rowOf). Never drawn; the hard rules above decide what a page offers. */
+    raw: r, move: r.do || null,
   };
 }
 
 /** Every call for a brand (or 'all'), before the mode filter. */
-async function allCalls(brand, { level, platform = 'meta', win, now = Date.now() } = {}) {
+async function allCalls(brand, opts = {}) {
+  const { level, platform = 'meta', win, now = Date.now() } = opts;
   const b = brandObj(brand);
   const act = b === 'all' ? 'all' : b.id;
   const r = await load('/api/buyer-list?act=' + enc(act), 'ah', { maxAge: 60e3 });
   if (!r.data) return { calls: [], asOf: null, error: r.error ? String(r.error.message || r.error) : 'No answer' };
   const rows = (r.data.rows || []).filter(x => (x.platform || 'meta') === platform && (act === 'all' || !x.act_id || x.act_id === act));
-  const ctx = { brand: b, mode: modeFor(b === 'all' ? null : b), asOf: r.data.as_of || r.asOf, now, goals: new Map(), win: win || windowFor(b === 'all' ? null : b, { preset: '7d' }, now) };
+  const ctx = { brand: b, mode: opts.mode || modeFor(b === 'all' ? null : b), asOf: r.data.as_of || r.asOf, now, goals: new Map(), win: win || windowFor(b === 'all' ? null : b, { preset: '7d' }, now) };
   const calls = (await Promise.all(rows.map(x => rowToCall(x, ctx)))).filter(Boolean).filter(c => !level || c.level === level);
   return { calls, asOf: ctx.asOf ? new Date(asOfMs(ctx.asOf)).toISOString() : null, error: null };
 }
 
-/** The calls a page shows: { calls, asOf, mode }. */
+/** The calls a page shows: { calls, asOf, mode }. opts.mode ('rules' | 'ai') shows that mode instead of the
+    person's own (the Suggestions panel opened by a link with ?sgmode=); nothing is saved. */
 export async function callsFor(brand, opts = {}) {
-  const mode = modeFor(brandObj(brand) === 'all' ? null : brandObj(brand));
+  const mode = opts.mode || modeFor(brandObj(brand) === 'all' ? null : brandObj(brand));
   const all = await allCalls(brand, opts);
   return { calls: filterCalls(all.calls, mode), asOf: all.asOf, mode, ...(all.error ? { error: all.error } : {}) };
 }

@@ -115,7 +115,7 @@ export function lineOf(id, brand) {
 export const canOpen = (line, role) => !!line && canSee(line.who, role);
 /** Lines that open by address even when they are not in the menu: the top bar and account menu lines, and Sale day
     (a link to it still opens on a day it is not pinned, and shows the sale's last numbers). */
-export const HIDDEN_IDS = [...HIDDEN.map(l => l.id), SALE_DAY.id];
+export const HIDDEN_IDS = [...HIDDEN.map(l => l.id), SALE_DAY.id, 'changes'];
 /** The top routes, with no view or brand: #/design, #/data and #/gallery. */
 export const TOP = ['design', 'data', 'gallery'];
 

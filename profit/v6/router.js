@@ -81,6 +81,7 @@ export const BUILT = new Set([
   'ads/google',
   'ads/tiktok',
   'ads/amazon',
+  'changes/index',
   'meetings/team',
   'meetings/client',
 ]);

@@ -880,11 +880,16 @@ export async function changes(brand, win) {
       if (writer(twin.actor)) { twin.actor = a.actor; twin.manual = !!a.manual; }
       twin.clientWhy = twin.clientWhy || a.client_why || null;
       twin.reason = twin.reason || a.reason || null;
+      /* an app write keeps its write id and event type whichever row came first */
+      if (/^(locus_write|strategist_write)$/.test(String(a.event_type || ''))) { twin.note = a.note || twin.note; twin.eventType = a.event_type; }
+      else twin.note = twin.note || a.note || null;
       continue;
     }
     kept.push({ id: String(a.id), brandId: a.act_id || null, brandName: a.account_name || null, at: a.event_time, actor: a.actor || null, objectType: a.object_type || null,
       objectId: String(a.object_id || ''), objectName: a.object_name || null, category: a.category || null, summary: a.summary || '', reason: a.reason || null,
-      manual: !!a.manual, clientWhy: a.client_why || null, folded: 0 });
+      manual: !!a.manual, clientWhy: a.client_why || null, folded: 0,
+      /* the change log's own fields (Changes: the write id in the note, made in the app, dismissed) */
+      note: a.note || null, eventType: a.event_type || null, confirmed: a.confirmed ?? null });
   }
   kept.reverse();
   const byCategory = {};

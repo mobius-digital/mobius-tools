@@ -44,7 +44,12 @@
       "v": "24"
      }
     ]
-   }
+   },
+   "object": "ad_nl_103",
+   "action": "Turn off",
+   "why": "Spent $1,400 in 7 days at 1.50x, under the 2.5x goal ROAS.",
+   "do": "pause",
+   "then": null
   },
   {
    "act_id": "brand_northlake_golf",
@@ -81,7 +86,12 @@
       "bad": true
      }
     ]
-   }
+   },
+   "object": "as_nl_np",
+   "action": "Turn off",
+   "why": "ROAS 2.12x in 7 days, under the 2.2x Meta goal.",
+   "do": "pause",
+   "then": null
   },
   {
    "act_id": "brand_northlake_golf",
@@ -123,7 +133,12 @@
       "v": "$1,500/day"
      }
     ]
-   }
+   },
+   "object": "cmp_nl_bfcm",
+   "action": "Raise budget to $1,875/day",
+   "why": "ROAS 2.67x over 7 days, over the 2.2x Meta goal, on 391 sales.",
+   "do": "budget",
+   "then": null
   },
   {
    "act_id": "brand_northlake_golf",
@@ -160,7 +175,12 @@
       "v": "2"
      }
     ]
-   }
+   },
+   "object": "ad_nl_122",
+   "action": "Turn off",
+   "why": "No sales on $40 after 2 days.",
+   "do": "pause",
+   "then": null
   },
   {
    "act_id": "brand_northlake_golf",
@@ -183,7 +203,11 @@
     "object": "Black Friday | Past buyers",
     "because": "The set spends under its share.",
     "facts": []
-   }
+   },
+   "object": "as_nl_pb",
+   "action": "Add a $50 minimum",
+   "why": "The set spends under its share.",
+   "then": null
   },
   {
    "act_id": "brand_northlake_golf",
@@ -220,7 +244,101 @@
    },
    "ai_type": "other",
    "from": "morning read",
-   "why": "Click rate fell from 1.4% to 1.1% while frequency rose to 3.2."
+   "why": "Click rate fell from 1.4% to 1.1% while frequency rose to 3.2.",
+   "object": "ad_nl_131",
+   "action": "Make new ads",
+   "do": "brief",
+   "then": null
+  },
+  {
+   "act_id": "brand_northlake_golf",
+   "brand": "Northlake Golf",
+   "currency": "USD",
+   "platform": "meta",
+   "key": "bl_nl_7",
+   "kind": "minoff",
+   "level": "adset",
+   "object": "as_nl_wb",
+   "adset_id": "as_nl_wb",
+   "adset": "Wedges | Broad",
+   "name": "Wedges | Broad",
+   "campaign": "Evergreen | CBO",
+   "metric": "roas",
+   "spend": 620,
+   "results": 9,
+   "min": 20,
+   "nudge": "not_picked",
+   "action": "Take the minimum off and pause",
+   "why": "Meta spent past the $20 a day floor on the other sets; this one was not picked.",
+   "do": "minoff",
+   "then": "pause",
+   "rule": "A set floor Meta did not pick",
+   "card": {
+    "kind": "tidy",
+    "level": "adset",
+    "do": "Take the minimum off and pause",
+    "object": "Wedges | Broad",
+    "because": "Meta spent past the $20 a day floor on the other sets; this one was not picked.",
+    "facts": [
+     {
+      "l": "Spend, 7 days",
+      "v": "$620"
+     },
+     {
+      "l": "Floor",
+      "v": "$20 a day"
+     }
+    ]
+   }
+  },
+  {
+   "act_id": "brand_northlake_golf",
+   "brand": "Northlake Golf",
+   "currency": "USD",
+   "platform": "meta",
+   "key": "bl_nl_8",
+   "kind": "cut",
+   "level": "ad",
+   "object": "ad_nl_109",
+   "ad_id": "ad_nl_109",
+   "name": "Driver drop | Static",
+   "adset": "Black Friday | New people",
+   "adset_id": "as_nl_np",
+   "campaign": "BFCM 2026",
+   "campaign_id": "cmp_nl_bfcm",
+   "metric": "roas",
+   "roas": 0,
+   "goal_roas": 2.5,
+   "spend": 310,
+   "results": 0,
+   "action": "Turn off",
+   "why": "0 sales on $310.",
+   "do": "pause",
+   "then": null,
+   "rule": "Spent 3x the goal cost with no sale",
+   "decided": {
+    "decision": "yes",
+    "by": "sam@example.com",
+    "at": "2026-11-28T12:40:00Z"
+   },
+   "card": {
+    "kind": "cut",
+    "level": "ad",
+    "do": "Turn off",
+    "object": "Driver drop | Static",
+    "because": "0 sales on $310.",
+    "facts": [
+     {
+      "l": "Spend, 7 days",
+      "v": "$310"
+     },
+     {
+      "l": "Sales",
+      "v": "0",
+      "bad": true
+     }
+    ]
+   }
   },
   {
    "act_id": "brand_summit_sticks",
@@ -253,7 +371,12 @@
       "good": true
      }
     ]
-   }
+   },
+   "object": "cmp_ss_bf",
+   "action": "Raise budget to $375/day",
+   "why": "ROAS 3.40x over 7 days, over the 3.0x goal.",
+   "do": "budget",
+   "then": null
   }
  ],
  "quiet": [],

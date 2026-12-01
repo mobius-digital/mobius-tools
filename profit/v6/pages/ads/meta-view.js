@@ -1,8 +1,9 @@
 /* Ads > Meta: the Meta tiles, "Spend and sales by day", "Campaigns" (the Ads Manager tree, campaign > ad set > ad, in
    the kit table with column presets incl. "Meta vs pixel", saved views, the column picker, status tabs, search, group
    by), the health line, the changes, and the ad detail in the side panel. Chart decisions 2026-11-29. The attribution
-   picker is the top bar's (rule 4 names); every Sales, ROAS and CPA column names its model. Read only: no switch,
-   budget or Undo control is drawn; they open in the live app. */
+   picker is the top bar's (rule 4 names); every Sales, ROAS and CPA column names its model. No switch or budget
+   control is drawn in the table: a change is made from a suggestion (the Suggestion column's chip and the count chip
+   open the Suggestions panel, suggest.js; Yes, No and Undo are act.js). ?sg=side opens the panel on load. */
 
 import { h, ic, tooltip, segmented, swap, delta, numText, miniBullet, goalStatus, grainFor, grainToggle, grainChart, pointName, lastLoadedChart, gateChart, trendKind } from '../../kit.js';
 import { hbar, BAR } from '../../kit/bar.js';
@@ -18,10 +19,16 @@ import { metaPaidRow, adCreatives, metaPacing } from './reads.js';
 import { openAdPanel, openOrdersPanel } from './detail.js';
 import { tileRow, goalUnder, srcChip, healthLine, syncedItem, shortNote, pageNow, setPage, fmtv, platformEmpty, pageCompare, hintAbove, treeFailed, dayHourChart } from './shared.js';
 import { changeList } from './changes.js';
+import { openSuggest, closeSuggest, suggestOpen, sgNow, suggestChip, liveCall, openCount, onSuggest, suggestStyles } from './suggest.js';
+import { setWriter } from '../../write.js';
+import { isSample } from '../../data.js';
+import { sampleWrite } from './write-sample.js';
 import { META_PRESETS, presetById, deliveryOf, flattenAds, remainderRow, derive, withShares, roleOf, enoughData,
   levelRows, levelCounts, LEVEL_WORD, reconcile, salesSpendDays, chartDays, compareFrom, trackingWords, phoneOrder, grainDays, hoursFromCum, zeroResult, tileSeries } from './model.js';
 
-let offQuery = null;
+let offQuery = null, offSuggest = null;
+/** The page is going: the panel closes and sample mode puts the real write door back. */
+export function cleanupMeta() { closeSuggest(); if (offSuggest) { offSuggest(); offSuggest = null; } if (isSample()) setWriter(null); }
 const isPhone = () => typeof innerWidth !== 'undefined' && innerWidth < 768;
 const NO_TW = 'This brand has no Triple Whale, so only Meta’s own count is available.';
 
@@ -69,7 +76,7 @@ function cmpLine(cp, format, cur, word, whole = false) {
   const prev = cp.value == null ? '' : whole && /^money/.test(format) ? columnText(cp.value, format, { cur, whole: true }) : fmtv(cp.value, format, cur);
   return h('span', { class: 'cell-cmp' }, h('span', { class: 'num' }, cp.value == null ? '' : word + ' ' + prev), delta(cp, { format }));
 }
-function columns(d, cur, goal, goalCost, callMap, cmpWord) {
+function columns(d, cur, goal, goalCost, callMap, cmpWord, openRow) {
   const rem = r => r.level === 'remainder';
   /* rule 5: a money column holding $1,000 or more anywhere (every level and the total) prints whole dollars on every row */
   const W = d.whole || {};
@@ -132,8 +139,9 @@ function columns(d, cur, goal, goalCost, callMap, cmpWord) {
     { id: 'enough', label: 'Enough data', group: 'Rules', value: r => (r.level === 'ad' ? enoughData({ spend: r.spend, days: r.age }, goalCost).words : null),
       cell: r => { if (r.level !== 'ad') return ''; const e = enoughData({ spend: r.spend, days: r.age }, goalCost); if (!e.words) return ''; return h('span', { class: 'c-pips', title: null }, h('i', { class: e.spendPip ? 'on' : '' }), h('i', { class: e.dayPip ? 'on' : '' }), e.words); } },
   ];
-  if (callMap) cols.splice(1, 0, { id: 'suggestion', label: 'Suggestion', width: 110, value: r => (callMap.get(r.id) || {}).label || null,
-    cell: r => { const c = callMap.get(r.id); if (!c) return ''; const el = h('span', { class: 'c-chip ' + (c.tone || '') }, c.label); tooltip(el, [c.reason, c.rule ? 'Rule: ' + c.rule : null].filter(Boolean).join('. ')); return el; } });
+  /* the chip is a button: it opens the Suggestions panel on that row (a decision made there shows here at once) */
+  if (callMap) cols.splice(1, 0, { id: 'suggestion', label: 'Suggestion', width: 120, value: r => { const c = liveCall(callMap.get(r.id)); return c ? (c.decided ? (c.decided.decision === 'yes' ? 'Done' : 'Said no') : c.label) : null; },
+    cell: r => { const c = callMap.get(r.id); if (!c) return ''; return suggestChip(c, { onOpen: openRow }); } });
   return cols;
 }
 
@@ -177,6 +185,10 @@ export function renderMeta(el, ctx, d) {
     compare: tree.total.compare && pc.table ? { ...tree.total.compare, purchases: purchCmp, cpa: pc.keep(cp.compare) } : null } : null;
   const REM_KEYS = ['spend', 'revenue', 'purchases', 'leads'];
   const callMap = d.calls && d.calls.calls ? new Map(d.calls.calls.filter(c => c.objectId).map(c => [String(c.objectId), c])) : null;
+  /* sample mode: Yes, No and Undo run against the sample writer (nothing is sent); cleanupMeta puts the door back */
+  if (isSample()) setWriter(sampleWrite);
+  suggestStyles();
+  const openRow = call => openSuggest(ctx, { row: call ? call.id : null });
 
   /* head: the as-of chip and the page share */
   const resultsSrc = tree.resultsSource || sales.source;
@@ -311,7 +323,7 @@ export function renderMeta(el, ctx, d) {
   const groupOf = () => { const by = crossNow({ by: 'campaign' }).by; return by === 'ad' ? 'ad' : by === 'adset' ? 'adset' : 'campaign'; };
   const allRows = [...baseRows, ...baseRows.flatMap(c => c.children || []), ...flattenAds(baseRows), ...(total ? [total] : [])];
   const whole = Object.fromEntries(['budget', 'spend', 'revenue', 'platformRevenue', 'firstClick', 'lastClick', 'cpa', 'cpm', 'cpc', 'cpl'].map(k => [k, wholeColumn(allRows.map(r => (k === 'cpa' ? r.cpaShown : r[k])), 'money')]));
-  const cols = columns({ resultsSource: resultsSrc, model: d.model, pixel: !!model.tw, whole }, cur, goal, goalCost, callMap, tableCmp ? cmpShort : null);
+  const cols = columns({ resultsSource: resultsSrc, model: d.model, pixel: !!model.tw, whole }, cur, goal, goalCost, callMap, tableCmp ? cmpShort : null, openRow);
   const colsFor = p => (isPhone() ? phoneOrder(p.columns) : p.columns);
   /* one walk for the rows and the tab counts: the count on a tab is the number of rows under it */
   const rowsNow = () => {
@@ -385,13 +397,30 @@ export function renderMeta(el, ctx, d) {
   /* Rows changed from the address (Back, a pasted link): redraw the rows, not the page */
   let lastBy = groupOf();
   if (offQuery) offQuery();
-  offQuery = onQuery(() => { const g = groupOf(); if (g !== lastBy && table.el.isConnected) { lastBy = g; redraw(); } });
+  offQuery = onQuery(() => {
+    const g = groupOf(); if (g !== lastBy && table.el.isConnected) { lastBy = g; redraw(); }
+    /* a pasted link with ?sg=side on this same page opens the Suggestions panel */
+    if (table.el.isConnected && sgNow().sg === 'side' && !suggestOpen()) openSuggest(ctx);
+  });
   /* "Campaigns" (chart decision, keep): the goal printed once in the subtitle, every result column names its model */
   const goalLine = [goal != null ? 'ROAS goal ' + numText(goal, 'ratio') : null, goalCost != null ? 'CPA goal ' + numText(goalCost, 'money', { cur }) : null].filter(Boolean).join(', ');
+  /* the count chip: how many suggestions wait for a Yes or No (this tab's decisions applied); it opens the panel */
+  const sgChip = callMap ? h('button', { type: 'button', class: 'c-chip ads-sgbtn', 'aria-haspopup': 'dialog' }) : null;
+  const drawSg = () => {
+    if (!sgChip) return;
+    const all = d.calls.calls || [], n = openCount(all);
+    swap(sgChip, brand.handsOff ? ic('lock') : null, brand.handsOff ? all.length + (all.length === 1 ? ' suggestion' : ' suggestions') + ', hands off' : n ? n + ' to decide' : all.length + (all.length === 1 ? ' suggestion' : ' suggestions'));
+    sgChip.setAttribute('aria-label', 'Open Suggestions: ' + sgChip.textContent);
+  };
+  if (sgChip) { sgChip.addEventListener('click', () => openSuggest(ctx)); drawSg(); }
   const treeBlock = block({ title: 'Campaigns', range: [win.dates, mName, goalLine].filter(Boolean).join(', '), brand: brand.name, flush: true, cls: 'ads-tree',
-    actions: [callMap ? h('span', { class: 'c-chip' }, (d.calls.calls || []).length + ' suggestions') : null, srcChip(model.tw ? 'Meta, pixel' : 'Meta')].filter(Boolean) }, presetTabs, pdesc, table.el, foot);
+    actions: [sgChip, srcChip(model.tw ? 'Meta, pixel' : 'Meta')].filter(Boolean) }, presetTabs, pdesc, table.el, foot);
   treeEl.set = g => { treeBlock.dataset.rows = g; };
   treeEl.set(groupOf());
+
+  /* a decision in the panel: the count chip and the Suggestion column follow at once */
+  if (offSuggest) offSuggest();
+  offSuggest = onSuggest(() => { if (!table.el.isConnected) return; drawSg(); table.update(rowsNow()); });
 
   /* 5. changes */
   /* echoes folded the way Home folds them (metrics.foldChanges + foldSame): one change per object within 2 minutes, no
@@ -409,6 +438,8 @@ export function renderMeta(el, ctx, d) {
     chartBlock,
     treeBlock, chBlock));
 
+  /* a link with ?sg=side opens the Suggestions panel (on ?sgrow=<key> when set) */
+  if (sgNow().sg === 'side') openSuggest(ctx);
   /* a link with ?panel=ad-<id> opens that ad */
   openFromAddress(k => { if (/^ad-/.test(k)) { const id = k.slice(3); const a = flattenAds(baseRows).find(x => x.id === id); if (a) openAd(a); } });
 }

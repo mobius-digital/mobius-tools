@@ -71,7 +71,7 @@ await ok('a long event is not a peak', async () => {
   await useFixtures();
 });
 await ok('lines that open by address: My day, the bell, Profile, Settings, Sale day', () => {
-  for (const id of ['my-day', 'notifications', 'profile', 'settings', 'sale-day']) { assert.ok(HIDDEN_IDS.includes(id), id); assert.ok(canOpen(lineOf(id), 'client'), id); }
+  for (const id of ['my-day', 'notifications', 'profile', 'settings', 'sale-day', 'changes']) { assert.ok(HIDDEN_IDS.includes(id), id); assert.ok(canOpen(lineOf(id), 'client'), id); }
   assert.ok(!canOpen(lineOf('money'), 'team'));
   assert.ok(!canOpen(lineOf('approvals'), 'client'));
 });
