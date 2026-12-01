@@ -118,11 +118,17 @@ export async function forgetKey(env, act) {
 const keyedBrands = async env => ((await env.DB.prepare(`SELECT act_id FROM p_br_doc WHERE line_id = '' AND key = 'trybe'`).all().catch(() => ({ results: [] }))).results || []).map(r => r.act_id);
 
 /* ---------- the sync ---------- */
+/* A review in flight (POST /api/trybe/review claimed the row and stamped synced_at) is kept by the sync for 10
+   minutes, so a read of Trybe taken before the review landed cannot reopen the row for a second approve. The lock
+   keeps its own stamp, so it runs out 10 minutes after the claim whatever the sync does. */
+const REVIEW_LOCK = `p_trybe_sub.status = 'reviewing' AND p_trybe_sub.synced_at > strftime('%Y-%m-%dT%H:%M:%fZ', 'now', '-10 minutes')`;
 const UPSERT = `INSERT INTO p_trybe_sub (act_id, sub_id, trybe_id, creator_id, creator, status, media, program, product, angle, transcript, thumb, created_at, ads_count, ads_first, ads_last, approved_seen, synced_at)
   VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18)
-  ON CONFLICT(act_id, sub_id) DO UPDATE SET trybe_id = excluded.trybe_id, creator_id = excluded.creator_id, creator = excluded.creator, status = excluded.status, media = excluded.media,
+  ON CONFLICT(act_id, sub_id) DO UPDATE SET trybe_id = excluded.trybe_id, creator_id = excluded.creator_id, creator = excluded.creator,
+    status = CASE WHEN ${REVIEW_LOCK} THEN 'reviewing' ELSE excluded.status END, media = excluded.media,
     program = excluded.program, product = excluded.product, angle = excluded.angle, transcript = excluded.transcript, thumb = excluded.thumb, created_at = excluded.created_at,
-    ads_count = excluded.ads_count, ads_first = excluded.ads_first, ads_last = excluded.ads_last, synced_at = excluded.synced_at,
+    ads_count = excluded.ads_count, ads_first = excluded.ads_first, ads_last = excluded.ads_last,
+    synced_at = CASE WHEN ${REVIEW_LOCK} THEN p_trybe_sub.synced_at ELSE excluded.synced_at END,
     approved_seen = CASE WHEN excluded.status = 'approved' THEN COALESCE(p_trybe_sub.approved_seen, excluded.approved_seen) ELSE NULL END`;
 const CR_UPSERT = `INSERT INTO p_trybe_creator (act_id, creator_id, name, avatar, joined_at, last_sub_at, last_ad_day, earnings, gmv, synced_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)
   ON CONFLICT(act_id, creator_id) DO UPDATE SET name = excluded.name, avatar = excluded.avatar, joined_at = excluded.joined_at, last_sub_at = excluded.last_sub_at, last_ad_day = excluded.last_ad_day,
@@ -1544,7 +1550,15 @@ export async function handleTrybe(request, env, url, path, json, h) {
          stays reviewing until the next sync (Refresh) writes Trybe's own status. */
       await ensureTrybe(env);
       const taken = 'This video was already reviewed. Refresh to see its state.';
-      const has = await env.DB.prepare(`SELECT status FROM p_trybe_sub WHERE act_id = ?1 AND sub_id = ?2`).bind(act, id).first();
+      const fresh = new Date(Date.now() - 10 * 60 * 1000).toISOString();
+      const has = await env.DB.prepare(`SELECT status, synced_at FROM p_trybe_sub WHERE act_id = ?1 AND sub_id = ?2`).bind(act, id).first();
+      if (has && has.status === 'reviewing' && String(has.synced_at || '') > fresh) return json({ error: taken }, 409);
+      if (has && has.status !== 'pending') {
+        /* Stored as reviewed (or a lock that ran out): Trybe decides. A video sent back and resubmitted is pending again there. */
+        let s; try { s = await trybeGet(d, k.key, `/submissions/${encodeURIComponent(id)}`); } catch (e) { return json({ error: e.message }, 400); }
+        await env.DB.prepare(`UPDATE p_trybe_sub SET status = ?4 WHERE act_id = ?1 AND sub_id = ?2 AND status IS ?3`).bind(act, id, has.status, s?.status || has.status).run();
+        if (!s || s.status !== 'pending') return json({ error: taken }, 409);
+      }
       if (!has) {
         let s; try { s = await trybeGet(d, k.key, `/submissions/${encodeURIComponent(id)}`); } catch (e) { return json({ error: e.message }, 400); }
         if (!s || s.status !== 'pending') return json({ error: taken }, 409);
@@ -1552,10 +1566,13 @@ export async function handleTrybe(request, env, url, path, json, h) {
           s.program?.name || null, (s.products || []).map(p => p.name).filter(Boolean).join(', ') || null, (s.angles || [])[0]?.name || null, clip(s.transcript?.text, 2000) || null,
           s.thumbnail_url || null, s.created_at || null, +(s.ads?.count || 0), s.ads?.first_day || null, s.ads?.last_day || null, null, new Date().toISOString()).run();
       }
-      const claim = await env.DB.prepare(`UPDATE p_trybe_sub SET status = 'reviewing' WHERE act_id = ?1 AND sub_id = ?2 AND status = 'pending'`).bind(act, id).run();
+      const claim = await env.DB.prepare(`UPDATE p_trybe_sub SET status = 'reviewing', synced_at = ?3 WHERE act_id = ?1 AND sub_id = ?2 AND status = 'pending'`).bind(act, id, new Date().toISOString()).run();
       if (!(claim && claim.meta && claim.meta.changes === 1)) return json({ error: taken }, 409);
       const settle = st => env.DB.prepare(`UPDATE p_trybe_sub SET status = ?3, approved_seen = CASE WHEN ?3 = 'approved' THEN COALESCE(approved_seen, ?4) ELSE approved_seen END WHERE act_id = ?1 AND sub_id = ?2 AND status = 'reviewing'`)
         .bind(act, id, st, new Date().toISOString().slice(0, 10)).run().catch(() => {});
+      /* The lock is ours: send only if Trybe itself still says pending (our stored status can be stale). */
+      { let s; try { s = await trybeGet(d, k.key, `/submissions/${encodeURIComponent(id)}`); } catch (e) { await settle('pending'); return json({ error: e.message }, 400); }
+        if (!s || s.status !== 'pending') { await settle((s && s.status) || 'pending'); return json({ error: taken }, 409); } }
       const recheck = async () => { const s = await trybeGet(d, k.key, `/submissions/${encodeURIComponent(id)}`).catch(() => null); if (s && s.status) await settle(s.status); };
       let r, j;
       try {
