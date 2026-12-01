@@ -83,6 +83,10 @@ export const BUILT = new Set([
   'ads/amazon',
   'meetings/team',
   'meetings/client',
+  'all-brands/index',
+  'approvals/index',
+  'clients/index',
+  'team/index',
 ]);
 
 function importPage(line, tab) {
