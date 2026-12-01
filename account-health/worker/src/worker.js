@@ -5,7 +5,12 @@ import { handleCommand } from './command.js';
 import { remoteRefresh as shopRemote } from './shopifywrite.js';
 import { shopToken } from '../../../profit/worker/src/shoptoken.js';
 import { shopDailyTick } from '../../../profit/worker/src/shopsync.js';
-import { storeSwitch, storeTag } from '../../../profit/worker/src/storesource.js';
+import { storeSwitch, storeTag, STORE_SCOPE_LABEL } from '../../../profit/worker/src/storesource.js';
+/* Reports: brand setting reportScope:<brand> = 'all' keeps every channel in the store numbers (default: online store). */
+const reportScopeKey = act => `reportScope:${act}`;
+const NO_COMPARE_NOTE = 'No compare: the earlier period was counted on every channel.';
+/* The keys the Monday call writes onto a draft's data_json (meetings.js confirm); makeReport carries them over a redraw. */
+const CALL_KEYS = ['this_week', 'need_from_you', 'this_week_from'];
 import { monthPlanned, defaultCovers } from './goalplan.js';
 import { handleAgency } from './agency.js';
 import { handleClients, clientAsk, clientOwnsRun, touchClient, meClient, claimInvite, hqSignin } from './clients.js';
@@ -3636,8 +3641,9 @@ async function clientReportText(env, acct, row, data, read = null) {
   const askOf = a => ({ text: a.title, asked: String(a.created_at || '').slice(0, 10) || null, due: (String(a.body || '').match(/Needed by (\d{4}-\d{2}-\d{2})/) || [])[1] || null });
   return weeklyPost({
     brand: acct.name, period, start, end: row.period_end, currency: data?.account?.currency || acct.currency, totals, previous,
-    read, platforms: reportPlatforms(data),
-    sentence: read ? null : weekSentence(data?.totals, data?.previous, period === 'monthly' ? 'month' : 'week'),
+    read, platforms: reportPlatforms(data), scope: data?.store_scope ?? null,
+    /* No compare (an online store report whose earlier period was counted on every channel): no change sentence. */
+    sentence: read ? null : data?.previous == null ? null : weekSentence(data?.totals, data?.previous, period === 'monthly' ? 'month' : 'week'),
     amazon: (() => { const c = (data?.channels || []).find(x => x.id === 'amazon'); return c ? { cur: c.cur ? { sales: c.cur.sales, orders: c.cur.orders } : null, prev: c.prev ? { sales: c.prev.sales, orders: c.prev.orders } : null } : null; })(),
     work: period === 'weekly' ? await adsWork(env, acct.act_id, start, row.period_end || addDays(start, 6)).catch(() => null) : null,
     this_week: [...(Array.isArray(data?.this_week) ? data.this_week : []), ...(cal?.going_live || [])],
@@ -4740,8 +4746,17 @@ async function reportData(env, acct, period, start, end) {
   ).bind(acct.act_id, histFrom, end).all();
   const piv = {};
   for (const r of twRows) (piv[r.metric] ??= {})[r.date] = r.value;
-  /* Store numbers from Shopify when its days cover the whole report window (storesource.js); else untouched. */
-  const storeSrc = await storeSwitch(env, acct, piv, histFrom, end);
+  /* Store numbers from Shopify when its days cover the whole report window (storesource.js); else untouched.
+     ONLINE STORE ONLY (2026-12-01, v6 reports): the report's store sales, MER, orders, AOV, new customers and cost per
+     new customer are the Shopify Online Store's (orders with sourceName 'web'; never Amazon, TikTok Shop, Whatnot or
+     POS) when its split covers the current window, the compare window and month to date. Only the current window and
+     month to date covered (a compare window older than Shopify's 60 day orders read): web for the current window, no
+     compare. Else every channel, exactly as before. Brand setting reportScope:<brand> = 'all' keeps every channel. */
+  const webOn = (await getSetting(env, reportScopeKey(acct.act_id)).catch(() => null)) !== 'all';
+  const curFrom = start < monthStart ? start : monthStart;
+  const storeSrc = await storeSwitch(env, acct, piv, histFrom, end, webOn ? { web: { from: prevStart < curFrom ? prevStart : curFrom, or: curFrom, to: end } } : {});
+  const scope = webOn && storeSrc?.scope === 'web' ? 'web' : 'all';
+  const noCompare = scope === 'web' && storeSrc.web.from > prevStart;
   const { results: metaRows } = await env.DB.prepare(
     `SELECT date, SUM(spend) AS spend, SUM(impressions) AS impressions, SUM(clicks) AS clicks, SUM(link_clicks) AS link_clicks, SUM(purchases) AS purchases, SUM(revenue) AS revenue FROM daily_insights
      WHERE act_id IN ${metaOf(1)} AND date >= ?2 AND date <= ?3 GROUP BY date`,
@@ -5225,10 +5240,18 @@ async function reportData(env, acct, period, start, end) {
     };
   })();
 
+  /* The whole store's sales over the current window, kept on the totals for the record (a web report only). */
+  if (scope === 'web') {
+    let all = 0, any = false;
+    for (const d of curDates) { const v = storeSrc.all_sales?.[d]; if (v != null) { all += v; any = true; } }
+    cur.all_sales = any ? all : null;
+  }
   return {
     account: { act_id: acct.act_id, name: acct.name, currency: acct.currency },
     period, start, end, prev_start: prevStart, prev_end: prevEnd,
-    totals: cur, previous: prev, forecast, pacing, weeks, channels, ads,
+    totals: cur, previous: noCompare ? null : prev, forecast, pacing, weeks, channels, ads,
+    ...(webOn ? { store_scope: scope, store_scope_label: STORE_SCOPE_LABEL[scope] } : {}),
+    ...(noCompare ? { previous_note: NO_COMPARE_NOTE } : {}),
     attr,
     changes, changes_total: evs.length,
     chart: days.map(r => ({ date: r.date, sales: r.sales, spend: r.spend })),
@@ -5295,10 +5318,15 @@ async function makeReport(env, acct, period, start, { force = false, steer } = {
   const end = period === 'weekly' ? addDays(start, 6)
     : `${monthOf(start)}-${String(daysInMonth(start)).padStart(2, '0')}`;
   const prior = await env.DB.prepare(
-    `SELECT status FROM reports WHERE act_id = ?1 AND period = ?2 AND period_start = ?3`,
+    `SELECT status, data_json FROM reports WHERE act_id = ?1 AND period = ?2 AND period_start = ?3`,
   ).bind(acct.act_id, period, start).first();
   if (prior?.status === 'sent') throw new Error('this report was already sent to the client - sent reports are frozen');
   const data = await reportData(env, acct, period, start, end);
+  /* The call's lines ride over a redraw (2026-12-01, review M1): the Monday call's Finish (meetings.js confirm) writes
+     this_week, need_from_you and this_week_from onto the draft's data_json, and reportData never makes them, so a
+     Regenerate, the Slack Rewrite or the web backfill would wipe them. They are carried from the row being replaced. */
+  const was = safeJson(prior?.data_json, null);
+  if (was && typeof was === 'object') for (const k of CALL_KEYS) if (was[k] !== undefined && data[k] === undefined) data[k] = was[k];
   const expected = Math.round((new Date(end + 'T12:00:00Z') - new Date(start + 'T12:00:00Z')) / 86400e3) + 1;
   const missing = expected - (data.totals.days ?? 0);
   if (data.totals.sales == null) throw new Error('no Triple Whale data for this period - refresh Triple Whale data first');
@@ -11383,7 +11411,9 @@ Fields: ${fields}. Rules: when the person gives a range or says "compare", make 
         const b = await request.json().catch(() => ({}));
         const acct = await acctOf(env, b.act);
         if (!acct) return json({ error: 'unknown account' }, 404);
-        return json({ ok: true, url: `${DASHBOARD_URL}?reports=${await reportToken(env, acct.act_id)}` });
+        /* page (2026-12-01) = the client's report page (profit/v6/report.html); url = the old archive link, kept. */
+        const tok = await reportToken(env, acct.act_id);
+        return json({ ok: true, url: `${DASHBOARD_URL}?reports=${tok}`, page: reportPageUrl(tok), token: tok });
       }
 
       if (path === '/api/summarise' && request.method === 'POST') {
@@ -11405,7 +11435,7 @@ Fields: ${fields}. Rules: when the person gives a range or says "compare", make 
 /* For the offline dashboard checks (test-dashrange.mjs). */
 export { dashNumbers, dashBlocks, dashRange };
 /* For the offline cost checks (test-costs-brief.mjs). */
-export { econDay, briefData, reportData, buildBriefText, buildBriefTextV2, reportHeadline, spendFor, clientReportText, storePeriod, reportCard };
+export { econDay, briefData, reportData, buildBriefText, buildBriefTextV2, reportHeadline, spendFor, clientReportText, storePeriod, reportCard, makeReport };
 /** A creator link on the AUTO board (profit amb.js autoBoard, migration amb-004) also shows the
  *  brand's top-ranked video ads. The ranked ids are cached on the brand row, so the slug authorizes
  *  exactly those ads on a LIVE page, the same rule as proof. Empty for a hand-picked board. */

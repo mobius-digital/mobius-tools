@@ -29,7 +29,9 @@
 export const READ_MODEL = 'claude-sonnet-5-5';
 const ATTR_MODEL = 'lastPlatformClick';
 const LOCUS_V5 = 'https://locus.go-mobius-digital.com/profit/v5/';
-const PAGE = 'https://locus.go-mobius-digital.com/profit/v5/report.html';
+/* The client's report page (2026-12-01): the v6 page. profit/v5/report.html forwards there, so every link already sent
+   keeps working. */
+const PAGE = 'https://locus.go-mobius-digital.com/profit/v6/report.html';
 
 const SQL = `CREATE TABLE IF NOT EXISTS p_report_read (
   act_id       TEXT NOT NULL,
@@ -71,7 +73,7 @@ export const MAX_NOTES = 30000;
 
 /** The v5 Reports page of a brand (where a person approves the read). */
 export const readLink = act => `${LOCUS_V5}#/brand/${encodeURIComponent(String(act || '').replace(/^brand_/, '').replace(/_/g, '-'))}/reports/index`;
-/** The public report page a client opens (profit/v5/report.html). The token is the brand's report archive token. */
+/** The public report page a client opens (profit/v6/report.html). The token is the brand's report archive token. */
 export const reportPageUrl = (token, period, start) => `${PAGE}?t=${encodeURIComponent(token)}${period && start ? `&period=${encodeURIComponent(period)}&start=${encodeURIComponent(start)}` : ''}`;
 
 export async function readRow(env, act, period, start) {
@@ -143,9 +145,14 @@ export function readFacts(data) {
      goal, plan or projection, only no_goal_set, so the client read never states an inherited goal or "behind goal". */
   const unset = [...new Set([...Object.entries(data.forecast?.months || {}).filter(([, m]) => m && m.planned === false).map(([ym]) => ym),
     ...(data.pacing?.planned === false && data.pacing.month ? [data.pacing.month] : [])])].sort();
+  /* No compare (2026-12-01): an online store report whose earlier period was counted on every channel carries
+     previous: null. The model then gets no period before at all, only the note, so the read never compares. */
+  const noPrev = data.previous == null;
   return {
     brand: data.account?.name || null, currency: data.account?.currency || 'USD', period: data.period, from: data.start, to: data.end,
-    period_before: { from: data.prev_start, to: data.prev_end },
+    ...(data.store_scope === 'web' ? { store_sales: 'online store only (Shopify web orders): Amazon, TikTok Shop, Whatnot and in-person sales are not in sales, orders or MER' } : {}),
+    period_before: noPrev ? null : { from: data.prev_start, to: data.prev_end },
+    ...(noPrev ? { no_compare: data.previous_note || 'No compare with the period before.' } : {}),
     totals: tot(data.totals), totals_before: tot(data.previous),
     platforms, other_channels: other, top_meta_ads: ads,
     month_pacing: !data.pacing ? null : data.pacing.planned === false ? { month: data.pacing.month, sales_to_date: r0(data.pacing.mtd_sales) }
@@ -156,7 +163,9 @@ export function readFacts(data) {
   };
 }
 
-const RULES_NUMBERS = `MER is the whole store: all store sales over all ad spend on every platform. Never compare MER with a platform ROAS or a platform ROAS goal; MER is always higher because it counts every channel. Platform sales and ROAS are Triple Whale attributed (last platform click) and overlap across platforms. Use ONLY the numbers given; never invent or extrapolate one. A platform marked too_few_orders has no readable ROAS: say its orders have not landed, do not quote the ratio. A month listed in no_goal_set has no goal: never mention a goal, plan, target or being ahead or behind for it.`;
+const RULES_NUMBERS = `MER is the whole store: all store sales over all ad spend on every platform (when store_sales says online store only, MER is online store sales over all ad spend, and you say "online store sales").`
+  + ` When no_compare is given there is no period before: never say up, down, more, less or compare with an earlier period.`
+  + ` Never compare MER with a platform ROAS or a platform ROAS goal; MER is always higher because it counts every channel. Platform sales and ROAS are Triple Whale attributed (last platform click) and overlap across platforms. Use ONLY the numbers given; never invent or extrapolate one. A platform marked too_few_orders has no readable ROAS: say its orders have not landed, do not quote the ratio. A month listed in no_goal_set has no goal: never mention a goal, plan, target or being ahead or behind for it.`;
 
 const POINTS_SYSTEM = `You prepare the Mobius Digital team (an ads agency) for its weekly call about one client brand. You get the period's frozen numbers as JSON. Write TALKING POINTS for the team. These are team-only: the client never sees them.
 Return ONLY a JSON object, no prose around it:
