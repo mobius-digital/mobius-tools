@@ -19,6 +19,7 @@ import { metaPaidRow, adCreatives, metaPacing } from './reads.js';
 import { openAdPanel, openOrdersPanel } from './detail.js';
 import { tileRow, goalUnder, srcChip, healthLine, syncedItem, shortNote, pageNow, setPage, fmtv, platformEmpty, pageCompare, hintAbove, treeFailed, dayHourChart } from './shared.js';
 import { changeList } from './changes.js';
+import { treeIndex } from './sgrow.js';
 import { openSuggest, closeSuggest, suggestOpen, sgNow, suggestChip, liveCall, openCount, onSuggest, suggestStyles } from './suggest.js';
 import { setWriter } from '../../write.js';
 import { isSample } from '../../data.js';
@@ -189,7 +190,10 @@ export function renderMeta(el, ctx, d) {
   /* sample mode: Yes, No and Undo run against the sample writer (nothing is sent); cleanupMeta puts the door back */
   if (isSample()) setWriter(sampleWrite);
   suggestStyles();
-  const openRow = call => openSuggest(ctx, { row: call ? call.id : null });
+  /* what each suggestion row draws beside its words (UL-5): the tree, the change log, the goal cost, the ad sheet */
+  const sgSrc = {};
+  const openSg = (row = null) => openSuggest(ctx, { row, src: sgSrc });
+  const openRow = call => openSg(call ? call.id : null);
   /* "N to decide" only for someone who may write here; anyone else reads a plain count */
   const mayWriteBrand = () => canWrite(ctx.session, brand);
 
@@ -343,6 +347,8 @@ export function renderMeta(el, ctx, d) {
     const ad = (s && s.children.find(a => a.id === r.id)) || r;
     openAdPanel({ ad, adset: s, campaign: c, siblings: s ? s.children : [], goal, goalCost, brand, win, model: d.model, onOpen: openAd });
   };
+  Object.assign(sgSrc, { index: treeIndex(baseRows), changes: d.ch && d.ch.rows ? d.ch.rows : [], changesRange: win.dates, goalCost, model: d.model,
+    openAd: id => { const a = flattenAds(baseRows).find(x => String(x.id) === String(id)); if (a) openAd(a); } });
   /* a brand with no Triple Whale has no pixel to compare: the Meta vs pixel set is not offered */
   const PRESETS_HERE = META_PRESETS.filter(p => pixelModel(model) || p.id !== 'truth');
   const table = dataTable({
@@ -403,7 +409,7 @@ export function renderMeta(el, ctx, d) {
   offQuery = onQuery(() => {
     const g = groupOf(); if (g !== lastBy && table.el.isConnected) { lastBy = g; redraw(); }
     /* a pasted link with ?sg=side on this same page opens the Suggestions panel */
-    if (table.el.isConnected && sgNow().sg === 'side' && !suggestOpen()) openSuggest(ctx);
+    if (table.el.isConnected && sgNow().sg === 'side' && !suggestOpen()) openSg();
   });
   /* "Campaigns" (chart decision, keep): the goal printed once in the subtitle, every result column names its model */
   const goalLine = [goal != null ? 'ROAS goal ' + numText(goal, 'ratio') : null, goalCost != null ? 'CPA goal ' + numText(goalCost, 'money', { cur }) : null].filter(Boolean).join(', ');
@@ -415,7 +421,7 @@ export function renderMeta(el, ctx, d) {
     swap(sgChip, brand.handsOff ? ic('lock') : null, brand.handsOff ? all.length + (all.length === 1 ? ' suggestion' : ' suggestions') + ', hands off' : n ? n + ' to decide' : all.length + (all.length === 1 ? ' suggestion' : ' suggestions'));
     sgChip.setAttribute('aria-label', 'Open Suggestions: ' + sgChip.textContent);
   };
-  if (sgChip) { sgChip.addEventListener('click', () => openSuggest(ctx)); drawSg(); }
+  if (sgChip) { sgChip.addEventListener('click', () => openSg()); drawSg(); }
   const treeBlock = block({ title: 'Campaigns', range: [win.dates, mName, goalLine].filter(Boolean).join(', '), brand: brand.name, flush: true, cls: 'ads-tree',
     actions: [sgChip, srcChip(pixelModel(model) ? 'Meta, pixel' : 'Meta')].filter(Boolean) }, presetTabs, pdesc, table.el, foot);
   treeEl.set = g => { treeBlock.dataset.rows = g; };
@@ -442,7 +448,7 @@ export function renderMeta(el, ctx, d) {
     treeBlock, chBlock));
 
   /* a link with ?sg=side opens the Suggestions panel (on ?sgrow=<key> when set) */
-  if (sgNow().sg === 'side') openSuggest(ctx);
+  if (sgNow().sg === 'side') openSg();
   /* a link with ?panel=ad-<id> opens that ad */
   openFromAddress(k => { if (/^ad-/.test(k)) { const id = k.slice(3); const a = flattenAds(baseRows).find(x => x.id === id); if (a) openAd(a); } });
 }

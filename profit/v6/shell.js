@@ -59,6 +59,7 @@ export function mount(el, opts = {}) {
   S.rail = h('nav', { class: 'rail', 'aria-label': 'Menu' });
   S.top = h('header', { class: 'top' });
   S.viewing = h('div', { class: 'viewing', role: 'status' });
+  S.sgline = h('div', { class: 'sgline', role: 'status' });
   S.strip = h('div', { class: 'mstrip', hidden: true });
   S.headEl = h('div', { class: 'phead' });
   S.body = h('div', { class: 'pbody', id: 'content', tabindex: '-1' });
@@ -66,7 +67,7 @@ export function mount(el, opts = {}) {
   S.tabbar = h('nav', { class: 'tabbar', 'aria-label': 'Main' });
   const shell = h('div', { class: 'shell' },
     h('a', { class: 'skip', href: '#content', onClick: e => { e.preventDefault(); S.body.focus(); } }, 'Skip to content'),
-    S.rail, h('div', { class: 'main' }, S.top, S.strip, S.viewing, S.page), S.tabbar);
+    S.rail, h('div', { class: 'main' }, S.top, S.strip, S.viewing, S.sgline, S.page), S.tabbar);
   swap(el, shell);
   S.shell = shell;
   drawAll();
@@ -81,13 +82,66 @@ export function mount(el, opts = {}) {
     const b = pick && S.top.querySelector(pick);
     if (b && b.offsetParent) { e.preventDefault(); b.click(); }
   });
-  for (const ev of ['lx:attribution', 'lx:mode', 'lx:range', 'lx:theme']) addEventListener(ev, () => { drawTop(); drawViewing(); });
+  for (const ev of ['lx:attribution', 'lx:mode', 'lx:range', 'lx:theme']) addEventListener(ev, () => { drawTop(); drawViewing(); drawSgLine(); });
+  /* a Yes or No in the Suggestions panel: the counts follow (UL-4) */
+  import('./pages/ads/suggest.js').then(M => M.onSuggest(() => refreshSg(true))).catch(() => {});
   return { body: S.body };
 }
 
 /** update(session): redraw the menu, the bar and the counts after a session change. */
 export function update(session) { if (session) S.session = session; drawAll(); }
-function drawAll() { drawRail(); drawTop(); drawTabbar(); drawViewing(); drawStrip(); }
+function drawAll() { drawRail(); drawTop(); drawTabbar(); drawViewing(); drawStrip(); refreshSg(); }
+
+/* ---------- Suggestions waiting (UL-4) ----------
+   One count for the brand on screen: what waits for a Yes or No on Meta, whatever the page's mode. It shows on the
+   top bar's Suggestions switch, on Ads in the rail and the phone tab bar, and (Suggestions on, a page without its own
+   panel) as a line under the bar with one tap to the list. Team and owner who may write; never a client. */
+const sgOf = () => { const b = (S.session || {}).brand; const v = S.sg; return v && b && v.brandId === b.id ? v.n : 0; };
+const sgHref = () => { const b = (S.session || {}).brand; return b ? hrefOf('brand', b.slug, 'ads', 'meta') + '?sg=side' : null; };
+const onSgPage = () => { const r = parse(S.route); return r.line === 'ads' && r.tab === 'meta'; };
+let sgTicket = 0;
+function refreshSg(force) {
+  const b = (S.session || {}).brand;
+  if (!b || !b.id) { S.sg = null; return; }
+  if (!force && S.sg && S.sg.brandId === b.id && Date.now() - S.sg.at < 60e3) return drawSgBits();
+  const my = ++sgTicket;
+  import('./pages/ads/suggest.js').then(M => M.sgWaiting(b)).then(r => {
+    if (my !== sgTicket) return;
+    S.sg = r ? { brandId: b.id, n: r.n, at: Date.now() } : { brandId: b.id, n: 0, at: Date.now() };
+    drawSgBits();
+  }).catch(() => {});
+}
+function drawSgBits() {
+  const n = sgOf();
+  for (const el of [S.rail, S.tabbar]) {
+    const a = el && el.querySelector('[data-line="ads"]');
+    if (!a) continue;
+    let badge = a.querySelector('.sgn');
+    if (!n) { if (badge) badge.remove(); continue; }
+    if (!badge) { badge = h('span', { class: 'sgn' }); a.append(badge); }
+    badge.textContent = String(n);
+    badge.setAttribute('aria-label', n + ' suggestions to decide');
+  }
+  const sw = S.top && S.top.querySelector('.tseg .sg-sw');
+  if (sw) { const old = sw.querySelector('.sgn'); if (old) old.remove(); if (n) sw.append(h('span', { class: 'sgn', 'aria-label': n + ' to decide' }, String(n))); }
+  drawSgLine();
+}
+/** Suggestions on, from the top bar switch or the phone sheet: the mode, then the list (UL-4). */
+function toSuggestions() {
+  const cur = (() => { try { return S.modeNow ? S.modeNow() : 'data'; } catch { return 'data'; } })();
+  const to = sgOf() ? sgHref() : null;
+  if (onSgPage()) { try { const q = new URLSearchParams(String(location.hash).split('?')[1] || ''); q.set('sg', 'side'); history.replaceState(null, '', String(location.hash).split('?')[0] + '?' + q.toString()); } catch {} }
+  return import('./modes.js').then(M => { M.setMode(cur === 'data' ? 'rules' : cur); if (!onSgPage() && to) location.hash = to; }).catch(() => {});
+}
+function drawSgLine() {
+  if (!S.sgline) return;
+  const n = sgOf(), mode = S.modeNow ? S.modeNow() : 'data';
+  const r = parse(S.route);
+  /* Home always carries the count for the team (Cole's first look of the day); other pages only with Suggestions on */
+  if (!n || onSgPage() || r.view !== 'brand' || (mode === 'data' && r.line !== 'home')) return swap(S.sgline);
+  swap(S.sgline, ic('sparkle'), h('span', null, h('b', null, n + (n === 1 ? ' suggestion' : ' suggestions')), ' to decide on Meta'),
+    h('a', { class: 'btn sm primary', href: sgHref() }, 'Open them'));
+}
 
 /* ---------- brand switcher ---------- */
 function brandButton() {
@@ -180,8 +234,9 @@ function bellButton() {
 /* ---------- the rail ---------- */
 function railLink(r, l, quiet) {
   const on = l.id === r.line;
+  const n = l.id === 'ads' ? sgOf() : 0;
   const a = h('a', { class: 'rail-l' + (on ? ' on' : '') + (l.id === 'sale-day' ? ' rail-sale' : ''), href: lineHref(r, l, l.tabs && l.tabs[0] && l.tabs.length > 1 ? l.tabs[0].id : ''), 'aria-current': on ? 'page' : null, dataset: { line: l.id } },
-    ic(l.icon || 'grid'), h('span', null, l.label));
+    ic(l.icon || 'grid'), h('span', null, l.label), n ? h('span', { class: 'sgn', 'aria-label': n + ' suggestions to decide' }, String(n)) : null);
   if (quiet) tooltip(a, l.text || l.label);
   return a;
 }
@@ -292,10 +347,13 @@ function modeSwitch() {
   /* the switch's tip closes on the click (the bar redraws under it and the tip would stay over the strip) */
   const set = id => { try { tipApi.hide(true); } catch {} return import('./modes.js').then(M => { M.setMode(id); }).catch(() => {}); };
   const b1 = h('button', { type: 'button', 'aria-pressed': String(cur === 'data') }, 'Data only');
-  const b2 = h('button', { type: 'button', 'aria-pressed': String(cur !== 'data') }, 'Suggestions');
+  const n = sgOf();
+  const b2 = h('button', { type: 'button', class: 'sg-sw', 'aria-pressed': String(cur !== 'data') }, 'Suggestions', n ? h('span', { class: 'sgn', 'aria-label': n + ' to decide' }, String(n)) : null);
   b1.addEventListener('click', () => set('data'));
-  b2.addEventListener('click', () => set(cur === 'data' ? 'rules' : cur));
-  tooltip(b2, () => (parse(S.route).line === 'home' ? 'Home has no suggestions. They show on the pages that have them, below the numbers. Nothing is changed for you.' : 'Suggestions show inside the pages that have them, below the numbers. Nothing is changed for you.'));
+  /* UL-4: the switch leads to the list. On Ads > Meta it opens the panel; anywhere else with suggestions waiting it
+     goes there; nothing waiting turns the mode on and says so. Nothing is changed in an ad account. */
+  b2.addEventListener('click', () => { try { tipApi.hide(true); } catch {} toSuggestions(); });
+  tooltip(b2, () => (sgOf() ? sgOf() + ' waiting on Meta. Opens the list; nothing is changed until you say Yes.' : 'Nothing waiting on this brand. Suggestions show on Ads > Meta when there are some.'));
   return h('div', { class: 'tseg', role: 'group', 'aria-label': 'Data only or Suggestions' }, b1, b2);
 }
 /** The as-of chip: one dot and the newest time; hover lists every source the page reads. */
@@ -371,6 +429,7 @@ async function drawControls(ids, route) {
 }
 
 /* the phone sheet behind row 2: dates, compare, attribution, the mode, then the sources */
+let PSHEET = null;
 async function phoneControls() {
   const ids = S.ctlIds || [];
   const W = await import('./window.js'), Src = await import('./sources.js'), M = await import('./modes.js');
@@ -380,10 +439,10 @@ async function phoneControls() {
   if (ids.includes('range') && !S.head.ownPeriod) { const box = h('div', { class: 'chipset' }); set(box, W.PRESETS.filter(p => p.id !== 'custom'), W.choice().preset, id => W.setChoice({ preset: id })); parts.push(h('section', null, h('h4', null, 'Dates'), box)); }
   if (ids.includes('compare')) { const box = h('div', { class: 'chipset' }); set(box, [{ id: 'none', label: 'No compare' }, { id: 'previous', label: W.choice().preset === 'today' ? 'Same hours yesterday' : 'Previous period' }, { id: 'week', label: W.choice().preset === 'today' ? 'Same hours last week' : 'A week back' }, { id: 'year', label: 'Previous year' }], W.choice().compare, id => W.setChoice({ compare: id })); parts.push(h('section', null, h('h4', null, 'Compare'), box)); }
   if (ids.includes('attribution') && !S.head.ownModel) { const box = h('div', { class: 'chipset' }); set(box, Src.pickerModels(platformOf(S.route), brand), Src.attribution(), id => Src.setAttribution(id)); parts.push(h('section', null, h('h4', null, 'Attribution'), box, h('p', { class: 'muted', style: { marginTop: '8px' } }, 'Changes Sales, ROAS and CPA. Never Ad spend, CPM, CTR or hook rate.'))); }
-  { const box = h('div', { class: 'chipset' }); set(box, [{ id: 'data', label: 'Data only' }, { id: 'rules', label: 'Suggestions' }], M.modeFor(brand) === 'data' ? 'data' : 'rules', id => M.setMode(id)); parts.push(h('section', null, h('h4', null, 'Show'), box)); }
+  { const box = h('div', { class: 'chipset' }); set(box, [{ id: 'data', label: 'Data only' }, { id: 'rules', label: 'Suggestions' }], M.modeFor(brand) === 'data' ? 'data' : 'rules', id => { if (id === 'data') M.setMode(id); else { if (PSHEET) PSHEET.close(); toSuggestions(); } }); parts.push(h('section', null, h('h4', null, 'Show'), box)); }
   const src = (S.head.sources || []).filter(x => x && x.id);
   if (src.length) parts.push(h('section', null, h('h4', null, 'Sources'), h('div', { class: 'more-list' }, src.map(x => h('div', { class: 'menu-i' }, svgNode(sourceLogo(x.id, 16)), h('span', null, x.name || x.id), h('small', null, x.asOf ? zoneTime(x.asOf) : 'not read'))))));
-  sheet({ title: 'Dates and attribution', side: 'bottom', body: h('div', { class: 'psheet' }, parts) });
+  PSHEET = sheet({ title: 'Dates and attribution', side: 'bottom', body: h('div', { class: 'psheet' }, parts) });
 }
 
 /* ---------- the phone tab bar: the same five for everyone ---------- */
@@ -393,7 +452,7 @@ function drawTabbar() {
   const areas = areaLines(r, ss);
   const tabs = PHONE_TABS.map(id => areas.find(l => l.id === id)).filter(Boolean);
   const inMore = !tabs.some(l => l.id === r.line) && !(r.line === 'sale-day');
-  swap(S.tabbar, ...tabs.map(l => { const on = l.id === r.line || (l.id === 'home' && r.line === 'sale-day'); return h('a', { class: 'tb-i' + (on ? ' on' : ''), href: lineHref(r, l), 'aria-current': on ? 'page' : null }, ic(l.icon || 'grid'), h('span', null, l.label)); }),
+  swap(S.tabbar, ...tabs.map(l => { const on = l.id === r.line || (l.id === 'home' && r.line === 'sale-day'); const n = l.id === 'ads' ? sgOf() : 0; return h('a', { class: 'tb-i' + (on ? ' on' : ''), href: lineHref(r, l), 'aria-current': on ? 'page' : null, dataset: { line: l.id } }, ic(l.icon || 'grid'), h('span', null, l.label), n ? h('span', { class: 'sgn', 'aria-label': n + ' suggestions to decide' }, String(n)) : null); }),
     (() => { const b = h('button', { type: 'button', class: 'tb-i' + (inMore ? ' on' : ''), 'aria-haspopup': 'dialog' }, ic('more'), h('span', null, 'More')); b.addEventListener('click', moreSheet); return b; })());
 }
 function moreSheet() {
@@ -418,7 +477,7 @@ export function frame(route, { line, tab, controls = [] } = {}) {
   S.ctlIds = controls;
   S.head = {};
   import('./modes.js').then(M => { S.modeNow = () => M.modeFor((S.session || {}).brand); drawTop(); }).catch(() => {});
-  drawRail(); drawTabbar(); drawTop(); drawViewing(); drawStrip();
+  drawRail(); drawTabbar(); drawTop(); drawViewing(); drawStrip(); refreshSg();
   swap(S.body);
   const head = h('div', { class: 'phead-in' });
   swap(S.headEl, head);

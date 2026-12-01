@@ -645,6 +645,17 @@ button.mcard:active { transform: scale(.985); }
 .ctlrow { display: contents; }
 .viewing { display: flex; align-items: center; gap: var(--sp-2); max-width: var(--content-max); width: 100%; margin: var(--sp-2) auto 0; padding: 0 var(--pad-page); font-size: var(--fs-12); color: var(--muted); }
 .viewing:empty { display: none; }
+/* Suggestions waiting (UL-4): the count on the switch, on Ads in the rail and tab bar, and the line under the bar */
+.sgn { display: inline-grid; place-items: center; min-width: 18px; height: 18px; padding: 0 5px; margin-left: 6px; border-radius: var(--r-pill); background: var(--grad); color: var(--on-brand); font-size: 10.5px; font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; vertical-align: 1px; }
+.rail-l { position: relative; }
+.rail-l .sgn { position: absolute; top: 2px; right: 6px; margin: 0; box-shadow: 0 0 0 2px var(--rail); }
+.tb-i { position: relative; }
+.tb-i .sgn { position: absolute; top: 2px; left: calc(50% + 6px); margin: 0; box-shadow: 0 0 0 2px var(--surface); }
+.sgline { display: flex; align-items: center; gap: var(--sp-2); max-width: var(--content-max); width: 100%; margin: var(--sp-3) auto 0; padding: 10px var(--pad-page); font-size: var(--fs-13, 13px); color: var(--ink); }
+.sgline:empty { display: none; }
+.sgline > svg { width: 16px; height: 16px; color: var(--brand, var(--data)); flex: none; }
+.sgline > span { flex: 1; min-width: 0; }
+.sgline b { font-weight: 600; }
 
 .page { width: 100%; max-width: var(--content-max); margin: 0 auto; padding: var(--sp-5) var(--pad-page) var(--sp-10); display: grid; gap: var(--sp-5); align-content: start; }
 .phead:empty { display: none; }

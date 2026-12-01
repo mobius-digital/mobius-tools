@@ -22,6 +22,8 @@ import { clearDecision, actRow, moveOf, blocked, moveText, decidable, canWrite, 
 import { APP_NAME } from '../../config.js';
 import { localDate } from '../../window.js';
 import { write } from '../../write.js';
+import { rowView, rowPicture, setCardEl, deliveryEl, lastChangeEl, cpaSparkEl, SGROW_CSS } from './sgrow.js';
+import { modeFor } from '../../modes.js';
 
 const CSS = `
 .sg{display:grid;gap:18px}
@@ -61,7 +63,7 @@ const CSS = `
 .c-chip .lk,.call .lk{width:12px;height:12px;margin-right:2px;vertical-align:-1px}
 .ads-sgbtn{border:0;cursor:pointer;font:inherit}
 `;
-export const suggestStyles = () => addStyles('sg-css', CSS);
+export const suggestStyles = () => { addStyles('sg-css', CSS); addStyles('sg-row-css', SGROW_CSS); };
 
 /* this tab's own decisions, by call id: { decision: 'yes'|'no'|null, by, at, day, note, writes, undone, summary, row }.
    Suggestions are read for one Central day: an entry from an earlier day is dropped (a tab left open overnight). */
@@ -118,9 +120,22 @@ export function suggestChip(call, { onOpen } = {}) {
   return el;
 }
 
-let OPEN = null, KEEP = false;
-/** Open the panel. ctx: the page's (brand, win, mode). row: a buyer list key to open on. onChange(): a decision. */
-export function openSuggest(ctx, { row = null } = {}) {
+/** The number waiting for a Yes or No on a brand's Meta (this tab's decisions applied), whatever the page's mode:
+    the count the top bar, the rail and Home print (UL-4). null for someone who may not write here or a hands off brand. */
+export async function sgWaiting(brand, s = session()) {
+  if (!brand || brand === 'all' || typeof brand !== 'object' || !canWrite(s, brand)) return null;
+  const mode = modeFor(brand) === 'ai' ? 'ai' : 'rules';
+  const r = await callsFor(brand, { mode });
+  if (r.error && !(r.calls || []).length) return null;
+  return { n: openCount(r.calls), platform: 'meta', label: 'Meta' };
+}
+
+let OPEN = null, KEEP = false, SRC = null;
+/** Open the panel. ctx: the page's (brand, win, mode). row: a buyer list key to open on. src: what the rows draw
+    beside their words (the page's Meta tree index, change log rows, goal cost, openAd), sgrow.js rowView. */
+export function openSuggest(ctx, { row = null, src = null } = {}) {
+  if (src) SRC = src;
+  const S = src || SRC || {};
   suggestStyles();
   const brand = ctx.brand;
   const q = sgNow();
@@ -149,15 +164,28 @@ export function openSuggest(ctx, { row = null } = {}) {
     const c = liveCall(call);
     const raw = c.raw || {};
     const facts = (c.facts || []).slice(0, 4);
+    /* UL-5: the ad, its ad set, cost per sale by day, role, delivery and the last change, beside the words */
+    const v = compact ? null : rowView(c, S);
+    const cur = raw.currency || (brand && brand.currency) || 'USD';
+    const goalCost = c.goal && (c.goal.measure === 'cpa' || c.goal.measure === 'ncpa') && c.goal.value > 0 ? c.goal.value : S.goalCost;
+    const openAd = v && S.openAd && c.level === 'ad' ? id => S.openAd(id) : v && S.openAd && v.ad ? id => S.openAd(id) : null;
+    const nameEl = openAd && c.level === 'ad'
+      ? h('button', { type: 'button', class: 'sg-nmb', onclick: () => openAd(String(raw.ad_id || c.objectId)) }, c.objectName || raw.name || '')
+      : h('span', { class: 'sg-nm' }, c.objectName || raw.name || '');
     const why = c.handsOff ? 'Hands off: read only' : c.expired ? 'Old read: past its window'
       : blocked(c) ? (prospecting(c) ? APP_NAME + ' will not turn off or cut a New people set. It needs new ads.' : 'No Yes here: it would not make exactly the change this row shows.') : null;
     const act = compact ? null : yesNo(c, done(call));
     /* what Yes does, printed from the body the write sends (shown = sent) */
     const does = !compact && act ? h('p', { class: 'sg-does' }, moveText(actRow(c), (c.raw || {}).suggested_budget || undefined, (c.raw || {}).currency || 'USD')) : null;
-    return h('div', { class: 'sg-r' + (c.level === 'adset' ? ' set' : ''), id: rowId(c.id), dataset: { key: c.id } },
-      h('div', { class: 'sg-top' }, suggestChip(call), h('span', { class: 'sg-lv' }, LEVEL[c.level] || 'Ad set'), h('span', { class: 'sg-nm' }, c.objectName || raw.name || '')),
+    return h('div', { class: 'sg-r' + (c.level === 'adset' ? ' set' : '') + (v ? ' wpic' : ''), id: rowId(c.id), dataset: { key: c.id } },
+      v ? rowPicture(v, openAd) : null,
+      h('div', { class: 'sg-top' }, suggestChip(call), h('span', { class: 'sg-lv' }, LEVEL[c.level] || 'Ad set'), nameEl),
       c.reason ? h('p', { class: 'sg-why' }, c.reason) : null,
       facts.length && !compact ? h('div', { class: 'sg-f' }, facts.map(f => h('span', { class: f.tone || '' }, f.label + ' ', h('b', null, f.value)))) : null,
+      v ? deliveryEl(v, cur) : null,
+      v ? cpaSparkEl(v, brand, goalCost, cur, S.model) : null,
+      v ? setCardEl(v, c, cur, S.changesRange) : null,
+      v ? lastChangeEl(v, S.changesRange || undefined) : null,
       c.rule && !compact ? h('p', { class: 'sg-rule' }, 'Rule: ' + String(c.rule).replace(/\.+$/, '') + (c.goal && c.goal.name ? '. Judged against ' + String(c.goal.name).replace(/^Goal /, 'the goal of ') : '')) : null,
       mode === 'ai' && c.aiNote && !compact ? h('p', { class: 'sg-ai' }, ic('ai'), c.aiNote) : null,
       c.aiChanged && !compact ? h('p', { class: 'sg-ai' }, ic('ai'), 'The AI changed this suggestion; the words and the move are the AI’s.') : null,
