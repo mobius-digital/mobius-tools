@@ -303,6 +303,12 @@ export const CLIENT_RULES = [
   R('GET', '/api/quarter'),
   R('GET', '/api/rhythm'),
   R('GET', '/api/goal-suggest'),
+  /* Notes (notes.js, 2026-12-01): "Send a note" on every v6 page. A client sends a note on its own brand and reads back
+     only the notes it sent (the handler holds it to its own email and brands); the inbox, status and nightly routes
+     are the team's. */
+  R('POST', '/api/notes', 'need', { fields: ['page', 'page_label', 'text', 'shot', 'version', 'viewport'] }),
+  R('GET', '/api/notes', 'opt'),
+  R('GET', '/api/notes/shot', 'none'),
   /* Requests and approvals (requests.js): the handler checks every item id against the brand. */
   R('GET', '/api/requests'),
   R('POST', '/api/requests'),
@@ -668,7 +674,7 @@ const CLIENT_NO = 'Your Locus login has everything about your own brand. That pa
    its own requests, its own prefs and bell, and reading. Every other write is refused. */
 const READONLY_CLIENT_MAY = new Set([
   'POST /api/production/decide', 'POST /api/production/comment', 'POST /api/production/comment/delete',
-  'POST /api/requests', 'POST /api/requests/reply', 'POST /api/requests/decide', 'POST /api/requests/done',
+  'POST /api/requests', 'POST /api/requests/reply', 'POST /api/requests/decide', 'POST /api/requests/done', 'POST /api/notes',
   'PUT /api/me/prefs', 'POST /api/me/morning', 'PUT /api/me/delivery', 'POST /api/notices/done', 'PUT /api/clients/me',
   'POST /api/read', 'POST /api/daycheck', 'POST /api/summarise',
 ]);
@@ -687,7 +693,7 @@ export const onbSteps = row => (!row.extras ? ['connect'] : ONB_STEPS.filter(k =
 /** Is this p_onboard row holding its brand? `steps` = its steps_json, read. */
 export const onbHeld = (row, steps) => !!row && !!row.gate && !row.finished_at && onbSteps(row).some(k => !((steps || {})[k] || {}).done_at);
 export const SETUP_MAY = new Set([
-  'GET /api/brands', 'GET /api/requests', 'POST /api/requests', 'POST /api/requests/reply',
+  'GET /api/brands', 'GET /api/requests', 'POST /api/requests', 'POST /api/requests/reply', 'GET /api/notes', 'POST /api/notes',
   'GET /api/me/prefs', 'PUT /api/me/prefs', 'GET /api/me/delivery', 'PUT /api/me/delivery', 'POST /api/notices/done',
 ]);
 export const GATED = 'Finish setting up first.';

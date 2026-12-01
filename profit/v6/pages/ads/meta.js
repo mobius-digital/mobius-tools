@@ -1,5 +1,6 @@
-/* Ads > Meta (route #/brand/<brand>/ads/meta). One Ads page with platform tabs; this file is the Meta tab. Read only. */
-import { loadMeta, renderMeta } from './meta-view.js';
+/* Ads > Meta (route #/brand/<brand>/ads/meta). One Ads page with platform tabs; this file is the Meta tab. Writes
+   only from a suggestion (the Suggestions panel, suggest.js and act.js). */
+import { loadMeta, renderMeta, cleanupMeta } from './meta-view.js';
 import { adsStyles } from './style.js';
 
 export default {
@@ -12,4 +13,5 @@ export default {
     if (d && d.noBrand) { el.append(Object.assign(document.createElement('p'), { className: 'muted', textContent: 'Pick a brand to see its ads.' })); return; }
     renderMeta(el, ctx, d);
   },
+  cleanup() { cleanupMeta(); },
 };

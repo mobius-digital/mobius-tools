@@ -112,4 +112,22 @@ await ok('the report builder writes: layout.save and layout.use are PUTs to the 
   assert.deepEqual(JSON.parse(seen[1].init.body), { act: 'brand_northlake_golf', layout_id: null });
   globalThis.fetch = NO_NET;
 });
+await ok('a path with :id takes the brand from the body; a bad id is refused before any request', async () => {
+  setReader(null); setWriter(null);
+  const seen = [];
+  globalThis.fetch = async (url, init) => { seen.push({ url: String(url), init }); return answer(200, { ok: true }); };
+  await write('brand.save', { id: 'brand_northlake_golf', target_roas: 3 });
+  assert.equal(seen[0].url, workers().ah + '/api/accounts/brand_northlake_golf');
+  assert.equal(seen[0].init.method, 'PUT');
+  assert.deepEqual(JSON.parse(seen[0].init.body), { id: 'brand_northlake_golf', target_roas: 3 });
+  /* a path with no :id is sent as listed */
+  await write('rules.save', { act: 'brand_northlake_golf', rules: { goal_meta: 2.8 } });
+  assert.equal(seen[1].url, workers().profit + '/api/brand/rules');
+  for (const body of [{}, { id: '../x' }, { id: 'a/b' }, { id: 'ab' }, { id: 'x'.repeat(81) }, { id: 'brand one' }]) {
+    await assert.rejects(write('brand.save', body), e => e instanceof ApiError && e.status === 0 && e.message === 'Pick a brand first');
+  }
+  assert.equal(seen.length, 2, 'nothing was sent for a bad id');
+  globalThis.fetch = NO_NET;
+});
+
 done('write');
