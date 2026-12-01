@@ -729,7 +729,9 @@ button.mcard:active { transform: scale(.985); }
   .sel { min-height: var(--hit); }
   /* a segmented row wider than the phone wraps to a second line instead of widening the page; no scroller, so the
      44px hit area round each button is never cut */
-  .seg { max-width: 100%; flex-wrap: wrap; }
+  .seg { max-width: 100%; flex-wrap: wrap; row-gap: 12px; }
+  /* rows far enough apart that two 44px hit areas never overlap (a 24px button needs 20px) */
+  .seg.sm { row-gap: 20px; }
 }
 .tb-i { position: relative; display: grid; justify-items: center; align-content: center; gap: 3px; font-size: var(--fs-11); color: var(--ink-2); min-height: var(--hit); background: none; border: 0; text-decoration: none; }
 .tb-i:hover { text-decoration: none; }

@@ -62,6 +62,12 @@ for (const role of roles) {
         return r.width > 0 && r.height > 0 && r.right > edge + 1 && cs.visibility !== 'hidden' && +cs.opacity > 0.05 && !el.closest('[aria-hidden="true"]') && !/glow/.test(String(el.className)) && cs.position !== 'fixed' && !inScroller(el); })
         .slice(0, 3).map(el => el.tagName.toLowerCase() + '.' + String(el.className).split(' ')[0] + ' ' + Math.round(el.getBoundingClientRect().right));
     });
+    /* a tap at the top and bottom edge of each segmented button lands on that button (wrapped rows must not steal taps) */
+    const stolen = await page.evaluate(() => { const bad = [];
+      for (const b of document.querySelectorAll('.seg button')) { const r = b.getBoundingClientRect(); if (!r.width || r.bottom < 0 || r.top > innerHeight) continue;
+        const x = r.left + r.width / 2; for (const y of [r.top + 1, r.bottom - 1]) { const e = document.elementFromPoint(x, y); if (e && e !== b && !b.contains(e) && e.closest('.seg')) bad.push(b.textContent.trim().slice(0, 16)); } }
+      return [...new Set(bad)].slice(0, 3); });
+    if (stolen.length) { fail++; console.log(`FAIL ${role} ${key}: a tap on the edge of ${stolen.join(', ')} lands on another button`); continue; }
     if (wide > width + 1) { fail++; console.log(`FAIL ${role} ${key}: the page is ${wide}px on a ${width}px screen`); }
     else if (cut.length) { fail++; console.log(`FAIL ${role} ${key}: cut at the right edge: ${cut.join(', ')}`); }
     else { pass++; console.log(`ok   ${role} ${key}`); }
