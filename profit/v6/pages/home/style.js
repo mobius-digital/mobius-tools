@@ -325,4 +325,15 @@ export const HOME_CSS = `
 .hm-tl-bar.change { background: var(--ink-2); border-radius: 50%; top: 7px; bottom: auto; height: 10px; width: 10px !important; margin-left: -5px; }
 .hm-tl-name { position: absolute; top: 0; line-height: 24px; font-size: var(--fs-12); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--ink); }
 .hm-tl-name.out { max-width: none; }
+/* v7 change log (blocks7 era): a list, not a table */
+.hm-chlog { list-style: none; margin: 0; padding: 0; display: grid; }
+.hm-chlog > li { display: grid; grid-template-columns: 124px minmax(0, 1fr); gap: var(--sp-3); align-items: baseline; padding: 10px var(--sp-2); border-radius: var(--r-chip); cursor: pointer; box-shadow: inset 0 -1px 0 var(--line); outline: none; transition: background-color 120ms ease; }
+.hm-chlog > li:last-child { box-shadow: none; }
+@media (hover: hover) and (pointer: fine) { .hm-chlog > li:hover { background: var(--line); } }
+.hm-chlog > li:focus-visible { box-shadow: var(--focus); }
+.hm-chlog > li.meta { color: var(--muted); }
+.hm-chlog-t { font-size: var(--fs-12); color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.hm-chlog-w { display: grid; gap: 2px; min-width: 0; }
+.hm-chlog-w b { font-weight: 500; font-size: var(--fs-13); display: inline-flex; gap: 6px; align-items: center; }
+.hm-chlog-w small { font-size: var(--fs-12); color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 `;

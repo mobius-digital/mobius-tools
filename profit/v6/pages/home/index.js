@@ -37,6 +37,7 @@ import * as M from '../../metrics.js';
 import { session } from '../../session.js';
 import * as HD from './homedata.js';
 import { HOME_CSS } from './style.js';
+import { salesSplit7, spendRank7, paceChart7, adsRank7, fold } from './blocks7.js';
 import { NET_KEY, v7Defaults, seedStep, seededKey, netProfitView, costsHref } from './netprofit.js';
 import { profitFor } from '../plan/reads.js';
 import { isClientView, linkFor } from '../plan/model.js';
@@ -287,8 +288,8 @@ class HomePage {
       onReset: () => saveSetting(seededKey(this.b.id), null),
       shapes: ['number', 'spark', 'bars', 'line', 'split'],
       toolbar: [h('span', { class: 'hm-tb-note' }, winText(this.win))],
-      /* the new look's even grid: the Store MER line reads best across the whole row (kit/layout.js evenSpans) */
-      isFull: t => t.key === 'blk_mer' || (!!t.custom && ['line', 'split', 'bars'].includes(t.shape)),
+      /* the new look's even grid: Store MER, Month pace and Ad spend read best across the whole row (one main chart a row, kit/layout.js evenSpans) */
+      isFull: t => ['blk_mer', 'blk_pace', 'blk_spendsrc'].includes(t.key) || (!!t.custom && ['line', 'split', 'bars'].includes(t.shape)),
       render: (t, { size }) => this.tile(t, size),
       onOpen: t => { if (!/^blk_/.test(t.key)) this.openMetric(t.key); } });
     page.append(grid.el);
@@ -855,14 +856,17 @@ class HomePage {
     const el = block({ title: 'Month pace', range: `${datesLabel(first, today)}, today so far included`, source: 'Store sales and ad spend · Plan: the month plan', brand: b.name },
       slot('card', async () => {
         const wm = windowFor(b, { preset: 'custom', from: first, to: today });
-        const o = { compare: 'none', goal: false, breakdown: false, series: false };
+        const v7 = isV7();
+        const o = { compare: 'none', goal: false, breakdown: false, series: v7 };
         const [sales, spend, plan, fails] = await Promise.all([this.metric('store_sales', wm, o), this.metric('ad_spend', wm, o), monthPlan(b, today), this.spendFail(wm)]);
         const storeOff = !HD.connected(b, 'shopify', 'triple_whale') || sales.state === 'not_connected';
         const rows = [
           { label: 'Store sales', kind: 'sales', value: storeOff ? null : sales.value, plan: plan.sales, missing: storeOff ? 'Not connected' : HD.cleanError(sales.stateNote) },
           { label: 'Ad spend', kind: 'spend', value: fails.length ? null : spend.value, plan: plan.spend, missing: fails.length ? fails.join(' and ') + ' spend did not load' : 'No data' },
         ];
-        return h('div', { class: 'hm-pace' }, monthPaceRows({ rows, day: today, label: 'Month pace' }),
+        /* v7: month to date against the even pace and the plan line, ad spend as one bar to its plan */
+        const pace = v7 ? paceChart7({ rows, day: today, series: storeOff ? null : sales.series, width: isPhone() ? 420 : 1240, height: isPhone() ? 180 : 240 }) : monthPaceRows({ rows, day: today, label: 'Month pace' });
+        return h('div', { class: 'hm-pace' }, pace,
           !plan.sales && !plan.spend ? h('p', { class: 'hm-fn' }, 'No month plan set. Set it in Plan.') : null,
           h('p', { class: 'hm-fn muted' }, 'Store sales: ' + M.scopeOf(sales).label));
       }, 'month pace'));
@@ -875,7 +879,7 @@ class HomePage {
   sourcesBlock() {
     const b = this.b, win = this.win, model = this.model;
     const holder = h('div', { class: 'hb-blk' });
-    const el = block({ title: 'Sales by channel', range: `${winText(win)} · ${modelLabel(model.id, 'meta')}`, source: 'Spend: each platform · Total: store sales', brand: b.name, flush: true,
+    const el = block({ title: 'Sales by channel', range: `${winText(win)} · ${modelLabel(model.id, 'meta')}`, source: 'Spend: each platform · Total: store sales', brand: b.name, flush: !isV7(),
       actions: [h('a', { class: 'hm-link', href: `#/brand/${encodeURIComponent(b.slug)}/ads/index` }, 'Open Ads', ic('chevron-right'))] },
       slot('row', async () => {
         const o = { compare: 'none', series: false, goal: false };
@@ -895,7 +899,9 @@ class HomePage {
         if (credit.pending && HD.connected(b, 'triple_whale')) notes.push(h('span', { class: 'muted' }, 'Sales so far: today is still being credited'));
         if (!storeOff && store.state !== 'error') notes.push(h('span', { class: 'muted' }, 'Store sales: ' + M.scopeOf(store).label));
         [spend, store].forEach(m => m.source && this.noteSource(m.source.id === 'mixed' ? 'mixed' : m.source.id, m.source.id === 'mixed' ? 'Ad platforms' : m.source.name, m.asOf, m.state));
-        return h('div', { class: 'hm-src' }, salesByChannel({ t, model: model.id, spendFails: sFails, links, label: 'Sales by channel', partial: !!win.partial }), notes.length ? h('div', { class: 'hm-src-notes' }, notes) : null);
+        const view = isV7() ? salesSplit7({ t, model: model.id, spendFails: sFails, links, label: 'Sales by channel', partial: !!win.partial })
+          : salesByChannel({ t, model: model.id, spendFails: sFails, links, label: 'Sales by channel', partial: !!win.partial });
+        return h('div', { class: 'hm-src' }, view, notes.length ? h('div', { class: 'hm-src-notes' }, notes) : null);
       }, 'sales by channel'));
     holder.append(el);
     return holder;
@@ -955,6 +961,8 @@ class HomePage {
         h('tbody', null, top.map(row)),
         h('tfoot', null, h('tr', null, h('th', { scope: 'row' }, `Top ${top.length} of ${list.length} ads with spend`), h('td', { class: 'num' }, fS(sum('spend'))), h('td', { class: 'num' }, fR(sum('revenue'))), h('td', { class: 'num' }, sum('spend') ? ratio(sum('revenue') / sum('spend')) : ''), h('td', { class: 'num' }, String(sum('purchases'))))));
       const note = this._adsNote; this._adsNote = null;
+      /* v7: ranked bars of credited sales, spend and ROAS beside; the table folded */
+      if (isV7()) return h('div', null, adsRank7({ ads: top, thumb, goal: gv, model: model.id }), fold('Show the table', h('div', { class: 'hm-scroll' }, tbl)), note);
       return h('div', null, h('div', { class: 'hm-scroll' }, tbl), note);
     }, 'top ads'));
     holder.append(el);
@@ -1034,7 +1042,17 @@ class HomePage {
       const tbl = h('table', { class: 'hm-tbl hm-chtbl' },
         h('thead', null, h('tr', null, h('th', { scope: 'col' }, 'When'), h('th', { scope: 'col' }, 'Who'), h('th', { scope: 'col' }, 'What'), h('th', { scope: 'col' }, 'On'))),
         h('tbody', null, list0.slice(0, cap).map(tr)));
-      box.replaceChildren(h('div', { class: 'hm-scroll' }, tbl), list0.length > cap ? h('p', { class: 'hm-fn' }, `${list0.length - cap} more in All changes`) : h('span'), capped && !client ? h('p', { class: 'hm-fn warn' }, 'The change log holds more rows than one read brings back.') : h('span'));
+      /* v7: a log reads as a list (time, what, who and on what under it), never a table */
+      const v7list = () => h('ol', { class: 'hm-chlog' }, list0.slice(0, cap).map(r => {
+        const li = h('li', { class: isMeta(r) ? 'meta' : null, tabindex: '0', role: 'button', 'aria-label': `${HD.wholeMoney(r.summary || 'Change')}, ${r.actor || ''}, ${when(r)}. Open the details.` },
+          h('span', { class: 'hm-chlog-t' }, when(r)),
+          h('span', { class: 'hm-chlog-w' }, h('b', null, HD.changePlatform(r) ? srcIcon(HD.changePlatform(r), { size: 14 }) : null, M.plainStatus(HD.wholeMoney(r.summary || r.category || 'Change'))),
+            h('small', null, [r.actor, r.objectType && r.objectType.toLowerCase() !== 'account' ? r.objectName : null].filter(Boolean).join(' · '))));
+        li.addEventListener('click', () => open(r));
+        li.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(r); } });
+        return li;
+      }));
+      box.replaceChildren(isV7() ? v7list() : h('div', { class: 'hm-scroll' }, tbl), list0.length > cap ? h('p', { class: 'hm-fn' }, `${list0.length - cap} more in All changes`) : h('span'), capped && !client ? h('p', { class: 'hm-fn warn' }, 'The change log holds more rows than one read brings back.') : h('span'));
     };
     tgl.addEventListener('click', () => { showMeta = !showMeta; tgl.setAttribute('aria-pressed', String(showMeta)); saveSetting('home:changes:meta', showMeta); if (got) paint(); });
     body.append(slot('row', async () => {
@@ -1064,6 +1082,16 @@ class HomePage {
         const rows = (m.breakdown && m.breakdown.rows || []).filter(r => !r.negative && r.value > 0).sort((x, y) => y.value - x.value)
           .map(r => ({ id: r.id, label: r.id === 'extra' ? 'Other ad costs' : r.label, logo: r.id === 'extra' ? 'app' : r.id, value: r.value }));
         if (!rows.length) return h('p', { class: 'muted hm-empty' }, 'No ad spend in this window.');
+        if (isV7()) {
+          /* v7: ranked bars with share, each platform's ROAS beside (credited sales by the model in use), the total and
+             Store MER at the foot. Spend stays the platforms' own; the rows are metrics.js sourceRows */
+          const o = { compare: 'none', series: false, goal: false };
+          const [store, mer, credit] = await Promise.all([this.metric('store_sales', win, o), this.metric('store_mer', win, o), HD.creditBySource(b, win, this.model.send).catch(() => ({ rows: [] }))]);
+          const storeOff = !HD.connected(b, 'shopify', 'triple_whale') || store.state === 'not_connected';
+          const t = HD.sourceRows({ spend: rows.map(r => ({ id: r.id, label: r.label, value: r.value })), credit: storeOff ? [] : credit.rows || [], store: storeOff ? null : store.value, outside: ['amazon'] });
+          return h('div', { class: 'hm-sc' }, spendRank7({ t, total: m.value, fails, mer: storeOff || mer.value == null ? null : mer.value, model: this.model.id }),
+            fails.length ? h('p', { class: 'hm-fn warn' }, fails.join(' and ') + ' spend did not load') : null);
+        }
         const bl = barList({ rows, format: 'money', share: true, label: 'Ad spend by platform', cur: b.currency });
         const total = h('div', { class: 'hm-sp-tot' }, h('span', null, 'Total'), fails.length ? h('b', { class: 'hm-warn', title: fails.join(' and ') + ' spend did not load' }, 'Incomplete') : h('b', { class: 'num' }, money(m.value)));
         return h('div', { class: 'hm-sc' }, bl.el, total, bl.note ? h('p', { class: 'hm-fn muted' }, bl.note) : null,

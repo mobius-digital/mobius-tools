@@ -248,7 +248,7 @@ await ok('Home: every row fills: number tiles share out the last row, list block
   const tiles = read('kit/tiles.js');
   assert.match(tiles, /const even = isV7\(\) && !editing;/, 'the even grid is the new look only');
   assert.doesNotMatch(tiles.slice(tiles.indexOf('const even'), tiles.indexOf('const even') + 700), /commit\(|saveLayout\(/, 'nothing is saved by the even grid');
-  assert.match(read('pages/home/index.js'), /isFull: t => t\.key === 'blk_mer'/);
+  assert.match(read('pages/home/index.js'), /isFull: t => \['blk_mer', 'blk_pace', 'blk_spendsrc'\]\.includes\(t\.key\)/);
   const css = read('v7.css');
   assert.match(css, /\.tgrid\.v7-even \{ gap: var\(--sp-4\); grid-auto-flow: row dense; \}/);
   assert.match(css, /\.tgrid\.v7-even > \.tile \{ align-self: stretch; padding: var\(--sp-5\) var\(--sp-6\); grid-column: span var\(--v7d, 3\); \}/, 'one padding, the span from evenSpans');
