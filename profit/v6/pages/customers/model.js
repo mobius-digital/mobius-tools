@@ -57,3 +57,70 @@ export function rangeNote(range, dates) {
 /** Phone width: the flow opens on its Table. */
 export const phoneNow = () => typeof matchMedia === 'function' && matchMedia('(max-width: 600px)').matches;
 export const chartWidth = (w = 1240) => (phoneNow() ? 380 : w);
+
+/* ---------- v7 Customers: the plain sentences (2026-12-02). Words only; the numbers come from metrics.js. ---------- */
+export const nth = n => n + (n % 10 === 1 && n % 100 !== 11 ? 'st' : n % 10 === 2 && n % 100 !== 12 ? 'nd' : n % 10 === 3 && n % 100 !== 13 ? 'rd' : 'th');
+const pctText = v => Math.round(v * 100) + '%';
+/* a range in a sentence: 'within 30 days of', '30 to 59 days after', '180 or more days after' */
+export const rangePhrase = (r, what) => (r.from === 0 && r.to != null ? `within ${r.to + 1} days of ${what}` : r.to == null ? `${r.from} or more days after ${what}` : `${r.from} to ${r.to} days after ${what}`);
+
+/** "About 3 in 10 customers buy again." (a share under 1 in 10 reads as a percent) */
+export function repeatLead(rate) {
+  if (rate == null || !isFinite(rate)) return '';
+  const tens = Math.round(rate * 10);
+  return rate >= 0.1 && tens >= 1 ? `About ${tens} in 10 customers buy again.` : `${pctText(rate)} of customers buy again.`;
+}
+
+/** The sentence over the timing chart: when the 2nd order most often lands (the tallest bar). */
+export function timingSentence(tm) {
+  const s2 = tm && tm.series ? tm.series.find(s => s.order === 2) : null;
+  if (!s2) return '';
+  return `Most often, people buy again ${rangePhrase(tm.ranges[s2.top], 'their first order')}.`;
+}
+
+/** The line under it: how the 3rd and 4th orders differ from the 2nd. */
+export function timingFollow(tm) {
+  if (!tm || !tm.series) return '';
+  const s2 = tm.series.find(s => s.order === 2), s3 = tm.series.find(s => s.order === 3);
+  if (!s2 || !s3 || s3.total < 30) return '';
+  if (s3.top === s2.top) return `The ${nth(3)} order keeps the same rhythm: most often ${rangePhrase(tm.ranges[s3.top], 'the ' + nth(2))}.`;
+  return `Then they come back ${s3.top < s2.top ? 'sooner' : 'later'}: the ${nth(3)} order most often lands ${rangePhrase(tm.ranges[s3.top], 'the ' + nth(2))}.`;
+}
+
+/** "First-time Tour Wedge 56 buyers most often buy Range Glove next (136 of 420 who came back), about 28 days later." */
+export function journeySentence(row, by = 'product') {
+  if (!row) return '';
+  const who = by === 'category' ? `People whose first order was ${row.name}` : `First-time ${row.name} buyers`;
+  const x = (row.next || [])[0];
+  if (!x) return row.cameBack ? `${numText(row.cameBack, 'count')} ${row.name} buyers came back; no next ${by === 'category' ? 'category' : 'product'} stands out yet.` : '';
+  const what = x.same ? (by === 'category' ? `more ${x.name}` : `${x.name} again`) : x.name;
+  const of = row.cameBack != null ? ` (${numText(x.customers, 'count')} of ${numText(row.cameBack, 'count')} who came back)` : ` (${numText(x.customers, 'count')} customers)`;
+  const when = x.medianDays != null ? `, about ${Math.round(x.medianDays)} days later` : '';
+  return `${who} most often buy ${what} next${of}${when}.`;
+}
+
+/** The whole page in one paragraph: who comes back, when, what they buy next. */
+export function storySentence(rate, tm, pj) {
+  const parts = [repeatLead(rate)];
+  const s2 = tm && tm.series ? tm.series.find(s => s.order === 2) : null;
+  const row = pj && pj.rows ? pj.rows.find(r => r.next && r.next.some(x => !x.same)) : null;
+  const x = row ? row.next.find(n => !n.same) : null;
+  if (s2) parts.push(`Most often they come back ${rangePhrase(tm.ranges[s2.top], 'their first order')}` + (x ? `, and first-time ${row.name} buyers most often add ${x.name}.` : '.'));
+  else if (x) parts.push(`First-time ${row.name} buyers most often add ${x.name} next.`);
+  return parts.filter(Boolean).join(' ');
+}
+
+const KIND = { cross: 'Cross-sell', again: 'Buy again', timing: 'Timing', lift: 'Win back' };
+/** One suggestion as { kind, title, why }. Always worded as a suggestion; nothing here is sent or scheduled. */
+export function ideaText(i) {
+  const half = i.median != null ? `, half of them within ${Math.round(i.median)} days` : '';
+  if (i.kind === 'cross') return { kind: KIND.cross, title: `Email first-time ${i.subject} buyers a ${i.offer} offer around day ${i.day}.`,
+    why: `${numText(i.customers, 'count')} of the ${numText(i.of, 'count')} who came back bought ${i.offer} in their ${nth(2)} order (${pctText(i.share)})${half}.` };
+  if (i.kind === 'again') return { kind: KIND.again, title: `Remind first-time ${i.subject} buyers to stock up again around day ${i.day}.`,
+    why: `${numText(i.customers, 'count')} of the ${numText(i.of, 'count')} who came back bought ${i.subject} again (${pctText(i.share)})${half}.` };
+  if (i.kind === 'timing') return { kind: KIND.timing, title: `Send the first come-back email around day ${i.day}, before most ${nth(2)} orders land.`,
+    why: `The ${nth(2)} order most often lands ${rangePhrase(i.rangeObj, 'the first')} (${numText(i.customers, 'count')} of ${numText(i.of, 'count')} people).` };
+  if (i.kind === 'lift') return { kind: KIND.lift, title: `Give first-time ${i.subject} buyers a reason to come back` + (i.offer ? `, such as a ${i.offer} offer.` : '.'),
+    why: `Only ${pctText(i.share)} of ${numText(i.customers, 'count')} first-time ${i.subject} buyers came back, against ${pctText(i.storeRate)} across the store.` };
+  return { kind: '', title: '', why: '' };
+}

@@ -1257,6 +1257,117 @@ export function firstProductFlowFrom(answer, ctx = {}, { withNone = false, thumb
   return { ...base, columns, links, rows, coverage: j && j.products ? num(j.products.coverage) : null };
 }
 
+/* ---------- v7 Customers: repeat timing, what they buy next, what to offer next (2026-12-02) ---------- */
+/* The time buckets every order number shares (Wellcopy's "time between orders"): 30 days each (equal widths, so the
+   tallest bar is honestly the most common time), then 180+. The server's 15 day bins fold into
+   these by their middle day, and each bucket is labeled from the bins it really holds, so an older answer with other
+   bins (gap_buckets: 0-7, 8-30, ...) still reads true. */
+const TIMING_EDGES = [[0, 29], [30, 59], [60, 89], [90, 119], [120, 149], [150, 179], [180, null]];
+const timingLabel = (from, to) => (to == null ? `${from}+ days` : `${from} to ${to} days`);
+
+/** Days from one order to the next, for the 2nd, 3rd and 4th order, in the same buckets. Counts and the share of that
+ *  order's customers in each bucket (bars are compared by share: far fewer people place a 4th order). Falls back to
+ *  gap_buckets as the 2nd order on an older answer. */
+export function repeatTimingFrom(answer, ctx = {}) {
+  const J = journeyOf(answer), j = J.journey;
+  const base = { source: CUST_SRC('Days from each order to the one before it, customers first seen after the first 60 days'), window: historyWin(j, ctx), asOf: custAsOf(ctx) };
+  if (!j) return { ...base, ranges: [], series: [], state: J.state, stateNote: J.stateNote };
+  const raw = Array.isArray(j.gap_by_order) && j.gap_by_order.length ? j.gap_by_order
+    : Array.isArray(j.gap_buckets) ? [{ order: 2, median_days: j.days_to_second, buckets: j.gap_buckets }] : [];
+  const groups = raw.filter(g => g && Array.isArray(g.buckets) && g.buckets.some(b2 => (num(b2.customers) || 0) > 0));
+  if (!groups.length) return { ...base, ranges: [], series: [], state: 'pending', stateNote: 'No repeat orders yet' };
+  const at = bk => { const mid = bk.to == null ? +bk.from + 1 : (+bk.from + +bk.to) / 2; const i = TIMING_EDGES.findIndex(([f, t]) => mid >= f - 0.5 && (t == null || mid <= t + 0.5)); return i < 0 ? TIMING_EDGES.length - 1 : i; };
+  const span = TIMING_EDGES.map(() => ({ from: Infinity, to: -Infinity, open: false, used: false }));
+  for (const g of groups) for (const bk of g.buckets) { const s = span[at(bk)]; s.used = true; s.from = Math.min(s.from, +bk.from); if (bk.to == null) s.open = true; else s.to = Math.max(s.to, +bk.to); }
+  const keep = span.map((s, i) => (s.used ? i : -1)).filter(i => i >= 0);
+  const ranges = keep.map(i => { const s = span[i]; const to = s.open ? null : s.to; return { from: s.from, to, label: timingLabel(s.from, to) }; });
+  const series = groups.map(g => {
+    const all = TIMING_EDGES.map(() => 0);
+    for (const bk of g.buckets) all[at(bk)] += num(bk.customers) || 0;
+    const counts = keep.map(i => all[i]);
+    const total = counts.reduce((t, n) => t + n, 0);
+    const top = counts.reduce((m, n, i) => (n > counts[m] ? i : m), 0);
+    return { order: +g.order, total, counts, shares: counts.map(n => (total ? n / total : null)), top, median: num(g.median_days) };
+  }).filter(s => s.total > 0).sort((a, b2) => a.order - b2.order);
+  return { ...base, ranges, series, state: 'ok', stateNote: null };
+}
+
+/** What first-time buyers of each product (or category) buy in their second order. by: 'product' | 'category'.
+ *  rows[]: { key, name, customers, cameBack, backRate, medianDays, next: [{ key, name, customers, share, medianDays, same }] },
+ *  share = of the customers who came back (a second order can hold more than one product, so shares can add past 100%).
+ *  From journey.products.flow; an older answer without it falls back to products.first[].then (no days, no came back). */
+export function productJourneyFrom(answer, ctx = {}, { by = 'product' } = {}) {
+  const J = journeyOf(answer), j = J.journey;
+  const base = { by, source: CUST_SRC('Products in the first and second order; gifts and add-ons under $5 left out'), window: historyWin(j, ctx), asOf: custAsOf(ctx) };
+  if (!j) return { ...base, rows: [], hasCategories: false, full: false, state: J.state, stateNote: J.stateNote };
+  const flow = j.products && j.products.flow;
+  const hasCategories = !!(flow && Array.isArray(flow.categories) && flow.categories.length);
+  let rows = [];
+  if (flow && Array.isArray(flow.products)) {
+    const list = by === 'category' && hasCategories ? flow.categories : flow.products;
+    rows = list.map(r => {
+      const back = num(r.came_back);
+      return { key: String(r.id != null ? r.id : r.name), name: r.name, category: r.category || null, customers: num(r.customers), cameBack: back,
+        backRate: div(back, r.customers), medianDays: num(r.median_days),
+        next: (r.next || []).map(x => ({ key: String(x.id != null ? x.id : x.name), name: x.name, customers: num(x.customers), share: div(x.customers, back), medianDays: num(x.median_days), same: !!x.same })) };
+    });
+  } else if (j.products && Array.isArray(j.products.first) && by === 'product') {
+    rows = j.products.first.map(p => ({ key: String(p.id), name: p.name, category: null, customers: num(p.customers), cameBack: null, backRate: null, medianDays: null,
+      next: (p.then || []).map(t => ({ key: String(t.id), name: t.name, customers: num(t.customers), share: null, medianDays: null, same: false })) }));
+  }
+  rows = rows.filter(r => r.customers > 0);
+  return { ...base, rows, hasCategories, full: !!flow, state: rows.length ? 'ok' : 'pending', stateNote: rows.length ? null : 'No product history yet' };
+}
+
+/* the day to send by: a little before half the people have already done it, on a 5 day step, never before day 7 */
+export const sendDay = median => (okNum(median) ? Math.max(7, Math.round((+median * 0.85) / 5) * 5) : null);
+const IDEA_MIN_BACK = 20, IDEA_MIN_PAIR = 5, IDEA_MIN_SHARE = 0.1;
+
+/** What to offer next: up to four suggestions built only from the numbers above, each with the numbers behind it.
+ *  kind: 'cross' (first X buyers add Y), 'again' (they buy X again), 'timing' (when the follow-up should land),
+ *  'lift' (a big first product whose buyers rarely return). Suggestions only: nothing is sent or scheduled. */
+export function nextOfferIdeasFrom(answer, ctx = {}) {
+  const J = journeyOf(answer), j = J.journey;
+  const base = { source: CUST_SRC('Built from repeat timing and the product journey'), window: historyWin(j, ctx), asOf: custAsOf(ctx) };
+  if (!j) return { ...base, ideas: [], state: J.state, stateNote: J.stateNote };
+  const pj = productJourneyFrom(answer, ctx, { by: 'product' });
+  const tm = repeatTimingFrom(answer, ctx);
+  const ideas = [], used = new Set();
+  const rows = pj.full ? pj.rows : [];
+  /* cross-sell: the biggest first products whose returners most often add a different product */
+  for (const r of rows) {
+    if (ideas.filter(i => i.kind === 'cross').length >= 2) break;
+    if (!(r.cameBack >= IDEA_MIN_BACK)) continue;
+    const x = r.next.find(n => !n.same && n.customers >= IDEA_MIN_PAIR && n.share >= IDEA_MIN_SHARE);
+    if (!x) continue;
+    const median = x.medianDays != null ? x.medianDays : r.medianDays;
+    ideas.push({ kind: 'cross', subject: r.name, offer: x.name, day: sendDay(median), median, customers: x.customers, of: r.cameBack, share: x.share });
+    used.add(r.key);
+  }
+  /* buy again: a first product people most often buy again themselves */
+  for (const r of rows) {
+    if (ideas.some(i => i.kind === 'again')) break;
+    if (!(r.cameBack >= IDEA_MIN_BACK)) continue;
+    const x = r.next.find(n => n.same && n.customers >= IDEA_MIN_PAIR && n.share >= 0.2);
+    if (!x) continue;
+    const median = x.medianDays != null ? x.medianDays : r.medianDays;
+    ideas.push({ kind: 'again', subject: r.name, offer: r.name, day: sendDay(median), median, customers: x.customers, of: r.cameBack, share: x.share });
+  }
+  /* timing: when most 2nd orders land, from the timing chart */
+  const s2 = tm.series.find(s => s.order === 2);
+  if (s2 && s2.total >= IDEA_MIN_BACK) {
+    const rg = tm.ranges[s2.top];
+    ideas.push({ kind: 'timing', subject: null, offer: null, day: Math.max(7, rg.from - 5), median: s2.median, customers: s2.counts[s2.top], of: s2.total, share: s2.shares[s2.top], range: rg.label, rangeObj: rg });
+  }
+  /* lift: a big first product whose buyers come back far less than the store's buyers do */
+  const rate = num(j.repeat_rate_ever);
+  if (rate != null) {
+    const big = rows.filter(r => r.customers >= 100 && r.backRate != null && r.backRate < rate * 0.7 && !used.has(r.key)).sort((a, b2) => b2.customers - a.customers)[0];
+    if (big) { const x = big.next.find(n => !n.same && n.customers >= IDEA_MIN_PAIR); ideas.push({ kind: 'lift', subject: big.name, offer: x ? x.name : null, day: null, median: big.medianDays, customers: big.customers, of: null, share: big.backRate, storeRate: rate }); }
+  }
+  return { ...base, ideas: ideas.slice(0, 4), state: 'ok', stateNote: null };
+}
+
 /** New vs returning in the range (the journey's window block: orders and sales from people who bought before it). */
 export function newVsReturningFrom(window, prevWindow, ctx = {}) {
   const one = w => (w && okNum(w.orders) ? { from: w.from, to: w.to, orders: { total: +w.orders, returning: num(w.returning_orders) || 0, new: +w.orders - (num(w.returning_orders) || 0) },

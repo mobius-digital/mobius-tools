@@ -42,7 +42,8 @@ import { clientLayout } from '../../v6/kit/blocks-catalog.js';
 import { handleInspo } from './inspo.js';
 import { snapshotPublic, handleSnapshot } from './snapshot.js';
 import { clientPagePublic, handleClientPage } from './clientpage.js';
-import { handleHub } from './hub.js';
+import { handleHub, isGift, giftIds } from './hub.js';
+import { productFlow, flowIds, flowNameIds, nameFlow } from './productflow.js';
 import { handleExpenses, loadExpenses, spread, applyAdSpend, netAfter, netInPosts } from './expenses.js';
 import { handleCosts, costsPage, loadCostRules, ruleCosts, shippingRuled, partlyCosted } from './costs.js';
 // The account-health worker is the Mobius auth server (it mints the Google sessions).
@@ -1552,16 +1553,17 @@ async function productTitles(env, acct, ids) {
   let manual = {};
   try { const row = await env.DB.prepare(`SELECT value FROM settings WHERE key = ?1`).bind(`productNames:${acct.act_id}`).first(); manual = row ? JSON.parse(row.value) : {}; } catch { manual = {}; }
   /* prices ride along (review 2026-12-01): the lowest variant price, for the products table's gift and add-on mark */
-  const fresh = cache && cache.at && cache.prices && Date.now() - cache.at < 24 * 3600e3 && ids.every(id => id in cache.map || id in manual);
+  /* types ride along too (2026-12-02): the store's product type, for the category view of what customers buy next */
+  const fresh = cache && cache.at && cache.prices && cache.types && Date.now() - cache.at < 24 * 3600e3 && ids.every(id => id in cache.map || id in manual);
   if (fresh) return { ...cache.map, ...manual };
-  const map = { ...(cache?.map || {}) }, prices = { ...(cache?.prices || {}) };
+  const map = { ...(cache?.map || {}) }, prices = { ...(cache?.prices || {}) }, types = { ...(cache?.types || {}) };
   const low = vs => { const p = (vs || []).map(v => +v.price).filter(Number.isFinite); return p.length ? Math.min(...p) : null; };
   for (let page = 1; page <= 4; page++) {
     const r = await fetch(`https://${acct.tw_shop}/products.json?limit=250&page=${page}`, { headers: { 'User-Agent': 'Mozilla/5.0 Locus' } }).catch(() => null);
     if (!r || !r.ok) break;
     const j = await r.json().catch(() => ({}));
     const ps = j.products || [];
-    for (const p of ps) if (p.id != null) { map[String(p.id)] = p.title || ''; const lp = low(p.variants); if (lp != null) prices[String(p.id)] = lp; }
+    for (const p of ps) if (p.id != null) { map[String(p.id)] = p.title || ''; const lp = low(p.variants); if (lp != null) prices[String(p.id)] = lp; if (p.product_type) types[String(p.id)] = String(p.product_type); }
     if (ps.length < 250) break;
   }
   /* NUM-8 (2026-12-01): an unlisted product (Grunk's "Free Unlimited Return" protection line, its top row) is not in the
@@ -1571,17 +1573,26 @@ async function productTitles(env, acct, ids) {
   if (missing.length) {
     const tok = await shopToken(env, acct.tw_shop).catch(() => null);
     if (tok) {
-      const d = await shopGql(fetch, acct.tw_shop, tok)(`query($ids: [ID!]!) { nodes(ids: $ids) { ... on Product { legacyResourceId title priceRangeV2 { minVariantPrice { amount } } } } }`,
+      const d = await shopGql(fetch, acct.tw_shop, tok)(`query($ids: [ID!]!) { nodes(ids: $ids) { ... on Product { legacyResourceId title productType priceRangeV2 { minVariantPrice { amount } } } } }`,
         { ids: missing.slice(0, 50).map(id => `gid://shopify/Product/${id}`) }).catch(() => null);
       for (const n of (d && d.nodes) || []) if (n && n.legacyResourceId) {
         map[String(n.legacyResourceId)] = n.title || '';
+        if (n.productType) types[String(n.legacyResourceId)] = String(n.productType);
         const amt = +(n.priceRangeV2 && n.priceRangeV2.minVariantPrice && n.priceRangeV2.minVariantPrice.amount);
         if (Number.isFinite(amt)) prices[String(n.legacyResourceId)] = amt;
       }
     }
   }
-  try { await env.DB.prepare(`INSERT INTO settings (key, value) VALUES (?1, ?2) ON CONFLICT(key) DO UPDATE SET value = excluded.value`).bind(key, JSON.stringify({ at: Date.now(), map, prices })).run(); } catch { /* cache only */ }
+  try { await env.DB.prepare(`INSERT INTO settings (key, value) VALUES (?1, ?2) ON CONFLICT(key) DO UPDATE SET value = excluded.value`).bind(key, JSON.stringify({ at: Date.now(), map, prices, types })).run(); } catch { /* cache only */ }
   return { ...map, ...manual };
+}
+/** The store product type of each product id that productTitles has read (its cached copy), { id: type }. */
+async function productTypes(env, acct, ids) {
+  if (!acct.tw_shop || !ids.length) return {};
+  const row = await env.DB.prepare(`SELECT value FROM settings WHERE key = ?1`).bind(`productTitles:${acct.act_id}`).first().catch(() => null);
+  let c = null; try { c = row ? JSON.parse(row.value) : null; } catch { c = null; }
+  const out = {}; for (const id of ids) if (c && c.types && c.types[String(id)]) out[String(id)] = c.types[String(id)];
+  return out;
 }
 /** The lowest variant price of each product id that productTitles has read (its cached copy), { id: price }. */
 async function productPrices(env, acct, ids) {
@@ -1682,6 +1693,14 @@ async function customerJourney(env, acct, winFrom, winTo) {
       repeat_rate: (() => { const m = certain.filter(c => c.orders[0].products.includes(id) && c.at[90] != null); return m.length >= 10 ? m.filter(c => c.repeatAt[90]).length / m.length : null; })() })),
     next: nextTop.map(([id, n]) => ({ id, name: name(id), customers: n })),
   };
+  /* first product -> second order, by product and category, gifts left out (additive, v7 Customers 2026-12-02) */
+  try {
+    const all = flowIds(certain);
+    const [prices, gifts, types] = await Promise.all([productPrices(env, acct, all).catch(() => ({})), giftIds(env, acct.act_id).catch(() => new Set()), productTypes(env, acct, all).catch(() => ({}))]);
+    const raw = productFlow(certain, { isGift: id => isGift(id, prices[id], gifts), typeOf: id => types[id] });
+    const more = flowNameIds(raw).filter(id => !(id in titles));
+    products.flow = nameFlow(raw, { ...titles, ...(more.length ? await productTitles(env, acct, more).catch(() => ({})) : {}) });
+  } catch { /* the flow is extra: the rest of the journey still answers */ }
 
   /* Where orders come from: first orders vs repeat orders, by last-platform-click source,
      grouped into what a strategist decides on: paid (which platform), email and SMS, or on

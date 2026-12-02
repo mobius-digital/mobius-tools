@@ -9,7 +9,8 @@ import { cpa, pct, safeDiv } from '../numbers/defs.js';
 import { safeJson } from '../platform/text.js';
 import { dayIn, addDays, monthOf, dayDiff } from '../platform/time.js';
 import { soft, pivotOf } from './shared.js';
-import { productTitles } from './titles.js';
+import { productTitles, productPrices, productTypes, giftIds, isGift } from './titles.js';
+import { productFlow, flowIds, flowNameIds, nameFlow } from './productflow.js';
 
 const HORIZONS = [30, 60, 90, 180, 365];
 /* Days from first to second order, binned (v6 Customers > Value, 2026-12-01). Same lines in profit/worker/src/worker.js. */
@@ -146,7 +147,14 @@ async function productsOf(ctx, acct, certain) {
     const m = certain.filter(c => c.orders[0].products.includes(id) && c.at[90] != null);
     return m.length >= 10 ? m.filter(c => c.repeatAt[90]).length / m.length : null;
   };
-  return { coverage: certain.length ? pct(withProducts, certain.length) : null,
+  /* first product -> second order, by product and category, gifts left out (additive, v7 Customers) */
+  const all = flowIds(certain);
+  const prices = await soft(productPrices(ctx, acct, all), {}, 'product prices could not be read, gifts are marked by the list only');
+  const gifts = await soft(giftIds(ctx, acct), new Set(), 'the gift list could not be read, gifts are marked by price only');
+  const types = await soft(productTypes(ctx, acct, all), {}, 'product types could not be read, no category view');
+  const raw = productFlow(certain, { isGift: id => isGift(id, prices[id], gifts), typeOf: id => types[id] });
+  const flowTitles = await soft(productTitles(ctx, acct, flowNameIds(raw)), {}, 'product names could not be read, ids are shown instead');
+  return { coverage: certain.length ? pct(withProducts, certain.length) : null, flow: nameFlow(raw, { ...titles, ...flowTitles }),
     first: firstTop.map(([id, n]) => ({ id, name: name(id), customers: n, share: withProducts ? pct(n, withProducts) : null,
       then: top(nextBy[id] || {}, 3).map(([id2, n2]) => ({ id: id2, name: name(id2), customers: n2 })),
       repeat_rate: backIn90(id) })),

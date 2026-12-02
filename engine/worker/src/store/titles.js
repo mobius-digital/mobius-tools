@@ -32,6 +32,17 @@ export async function productPrices(ctx, acct, ids) {
   return out;
 }
 
+/** The kept store product type per product id (old worker productTitles keeps `types` beside the names since
+ *  2026-12-02), { id: type }. {} until the old worker has renewed its copy. */
+export async function productTypes(ctx, acct, ids) {
+  if (!acct.tw_shop || !ids.length) return {};
+  const rows = await ctx.db.all('store.productNames', { act: acct.act_id });
+  const cache = safeJson((rows.find(r => r.key === `productTitles:${acct.act_id}`) || {}).value, null);
+  const out = {};
+  for (const id of ids) if (cache && cache.types && cache.types[String(id)]) out[String(id)] = cache.types[String(id)];
+  return out;
+}
+
 /** NUM-8 (2026-12-01; old hub.js isGift, giftIds): a free gift or an add-on in the cart is flagged by id in settings
  *  productGifts:<brand>, or by a near $0 price (under $5). Never by title: a real "Gift Set" is a product. */
 export const GIFT_PRICE_UNDER = 5;
