@@ -10,6 +10,7 @@
      Hands off            the brand's flag and one switch, the owner only
    A client and See as client read the page and save nothing. Every write is a name in write.js (reads.js send). */
 
+import { isV7 } from '../../look.js';
 import { h, swap, ic, svgNode, addStyles, button, tabs, segmented, statusDot, pill } from '../../kit.js';
 import { block } from '../../kit/blocks.js';
 import { empty, skeleton } from '../../kit/states.js';
@@ -258,13 +259,13 @@ async function connectionsSection(S) {
   const [br, cr] = await Promise.all([brandsRead(), connectionsRead()]);
   const rec = (br.data && (br.data.brands || []).find(b => b.id === brand.id)) || brand;
   const shop = cr.data ? (cr.data.clients || []).find(c => c.act_id === brand.id) || null : null;
-  const rows = connectionRows(rec, shop);
+  const rows = connectionRows(rec, shop, { plain: isV7() });
   const tz = brand.tz || DEFAULT_TZ;
   return h('div', { class: 'st6-stack' },
     block({ title: 'Connections', range: 'Every source this brand reads', share: false },
       cr.error && !cr.data ? h('p', { class: 'st6-warn' }, ic('alert'), 'The Shopify read did not answer: ' + errText(cr.error)) : null,
       h('div', { class: 'st6-rows' }, rows.map(c => h('div', { class: 'st6-con' },
-        h('div', { class: 'nm' }, logo(c.id), h('span', null, h('b', null, c.name), c.note ? h('small', null, c.note) : null)),
+        h('div', { class: 'nm' }, logo(c.logo || c.id), h('span', null, h('b', null, c.name), c.note ? h('small', null, c.note) : null)),
         h('div', { class: 'st' }, statusDot(c.tone, c.label),
           c.missing && c.missing.length ? h('div', { class: 'scopes' }, c.missing.map(s => pill('warn', s))) : null),
         h('div', { class: 'meta' },

@@ -75,6 +75,17 @@ await check('not connected: a plain error that names the fix, no call to Klaviyo
   assert.match(r.error, /Brand settings > Integrations > Klaviyo/); assert.equal(calls.length, n);
 });
 
+await check('a good cached read stamps the Klaviyo connection (Connections "Last read")', async () => {
+  if (!(await kv.keyFor(env, 'act_1'))) await kv.storeKey(env, 'act_1', 'pk_goodkeygoodkeygoodkey123');
+  await kv.bust(env, 'act_1');
+  db.exec(`UPDATE connections SET last_sync = '2026-10-07T12:46:30.319Z' WHERE kind = 'klaviyo' AND external_id = 'ACC1'`);
+  const before = db.prepare(`SELECT last_sync FROM connections WHERE kind = 'klaviyo' AND external_id = 'ACC1'`).get();
+  assert.equal(before.last_sync, '2026-10-07T12:46:30.319Z');
+  await kv.klaviyoView(env, 'act_1', 'overview');
+  const after = db.prepare(`SELECT last_sync FROM connections WHERE kind = 'klaviyo' AND external_id = 'ACC1'`).get();
+  assert.ok(Date.parse(after.last_sync) > Date.parse('2026-12-01T00:00:00Z'), after.last_sync);
+  assert.match(after.last_sync, /Z$/);
+});
 const failed = checks.filter(c => !c.pass);
 console.log(`\n${checks.length - failed.length}/${checks.length} passed`);
 process.exit(failed.length ? 1 : 0);

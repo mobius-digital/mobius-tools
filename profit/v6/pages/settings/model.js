@@ -219,6 +219,12 @@ export function costSources(s) {
 /* ---------- connections ---------- */
 const KIND_NAME = { shopify: 'Shopify', triple_whale: 'Triple Whale', meta: 'Meta', google: 'Google', google_ads: 'Google', tiktok: 'TikTok', tiktok_ads: 'TikTok', amazon: 'Amazon', klaviyo: 'Klaviyo', pinterest: 'Pinterest' };
 const KIND_SOURCE = { google_ads: 'google', tiktok_ads: 'tiktok' };
+/* The new look (2026-12-02): proper names and the nearest logo for sources the old list showed as raw ids (gsc, ga4,
+   asana). An unknown id is shown title-cased, never raw. */
+const KIND_FULL = { ...KIND_NAME, google: 'Google Ads', google_ads: 'Google Ads', ga4: 'Google Analytics', gsc: 'Google Search Console', asana: 'Asana', drive: 'Google Drive',
+  frame: 'Frame.io', air: 'Air', slack: 'Slack', attentive: 'Attentive', snapchat: 'Snapchat', postscript: 'Postscript', gorgias: 'Gorgias', recharge: 'Recharge', youtube: 'YouTube' };
+const KIND_LOGO = { ga4: 'google_analytics', gsc: 'google' };
+const titleCase = id => String(id).replace(/[_-]+/g, ' ').replace(/(^|\s)([a-z])/g, (m, sp, ch) => sp + ch.toUpperCase());
 /** Shopify's state from one /api/connections client row: connected, scopes, reauth, removed or none. */
 export function shopifyState(c) {
   if (!c) return { state: 'none', tone: 'quiet', label: 'Not connected', note: 'Install the app in Shopify to read store sales from Shopify.' };
@@ -230,7 +236,7 @@ export function shopifyState(c) {
   return { state: 'none', tone: 'quiet', label: 'Not connected', missing: [], note: 'Install the app in Shopify to read store sales from Shopify.' };
 }
 /** One row per source: { id, name, tone, label, note, missing, lastSync, error, days, install } */
-export function connectionRows(brand, shop) {
+export function connectionRows(brand, shop, { plain = false } = {}) {
   const list = (brand && Array.isArray(brand.connections) ? brand.connections : []).map(c => (typeof c === 'string' ? { kind: c } : c)).filter(c => c && c.kind);
   const rows = [];
   const seen = new Set();
@@ -240,12 +246,12 @@ export function connectionRows(brand, shop) {
     seen.add(id);
     const st = String(c.status || 'connected').toLowerCase();
     const bad = st === 'disconnected' || st === 'error' || !!c.last_error;
-    rows.push({ id, name: KIND_NAME[c.kind] || c.kind, tone: st === 'disconnected' ? 'bad' : bad ? 'warn' : 'good', label: st === 'disconnected' ? 'Not connected' : bad ? 'Needs a look' : 'Connected',
+    rows.push({ id, logo: plain ? KIND_LOGO[id] || id : id, name: plain ? KIND_FULL[c.kind] || titleCase(c.kind) : KIND_NAME[c.kind] || c.kind, tone: st === 'disconnected' ? 'bad' : bad ? 'warn' : 'good', label: st === 'disconnected' ? 'Not connected' : bad ? 'Needs a look' : 'Connected',
       note: c.label || null, missing: [], lastSync: c.last_sync || null, error: c.last_error || null, days: null, install: null });
   }
   const s = shopifyState(shop);
   const hadShop = list.some(c => c.kind === 'shopify');
-  rows.unshift({ id: 'shopify', name: 'Shopify', tone: s.tone, label: s.label, note: s.note || (shop && shop.shop) || (hadShop ? 'Read through Triple Whale' : null), missing: s.missing || [], state: s.state,
+  rows.unshift({ id: 'shopify', logo: 'shopify', name: 'Shopify', tone: s.tone, label: s.label, note: s.note || (shop && shop.shop) || (hadShop ? 'Read through Triple Whale' : null), missing: s.missing || [], state: s.state,
     lastSync: shop ? shop.orders_sync_at || shop.last_sync_at || null : null, error: shop ? shop.orders_error || null : null, days: shop ? +shop.orders_days || 0 : null,
     install: shop && s.state !== 'connected' ? shop.install_url || null : null });
   return rows;

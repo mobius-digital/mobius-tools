@@ -12,6 +12,7 @@
      changeTone(key, change)                      -> 'good' | 'bad' | 'flat'
      changeChip({ key, change, value, prev, label })   -> the chip (kit/blocks.js deltaChip) with the meaning color
      kpiTile({ key, label, logo, value, format, cur, change, chip, cmp, chart, trend, foot, state, goal, size, dataset })
+       none: the words a missing value reads (default 'No data'), for a value that is missing for a known reason.
        -> <div class="ht"> ; chart: a node the page drew (its own trend), or trend: { series: [values], labels,
           ghost, ghostLabel, format, goal, goalLabel } for the plain spark */
 
@@ -85,7 +86,7 @@ export function kpiTile(o = {}) {
   let val;
   if (st === 'not_connected') val = h('div', { class: 'ht-v' }, h('span', { class: 'hm-off' }, ic('plug'), 'Not connected', o.connectHref !== false ? h('a', { class: 'hm-conn', href: o.connectHref || '#/settings/connections' }, 'Connect') : null));
   else if (st === 'error') val = h('div', { class: 'ht-v' }, h('span', { class: 'hm-off' }, ic('alert'), o.errorText || 'Could not load'));
-  else val = h('div', { class: 'ht-v' }, bigNumber({ value: o.value, format: o.format, cur: o.cur, size: 'tile', label: o.label, tone: status === 'under' ? 'muted' : null }),
+  else val = h('div', { class: 'ht-v' }, bigNumber({ value: o.value, format: o.format, cur: o.cur, size: 'tile', label: o.label, tone: status === 'under' ? 'muted' : null, none: o.none }),
     status === 'under' ? (better === 'down' ? h('span', { class: 'hm-under' }, ic('arrow-up'), 'over goal') : h('span', { class: 'hm-under' }, ic('arrow-down'), 'under goal')) : null);
   let chart = o.chart || null;
   if (!chart && live && o.trend && (o.trend.series || []).filter(v => v != null).length > 1) {
