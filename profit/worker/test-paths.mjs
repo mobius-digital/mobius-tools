@@ -24,6 +24,15 @@ const ROWS = [
 
 const out = pathsFrom(ROWS, { storeOrders: 20, act_id: 'brand_test', from: '2026-11-01', to: '2026-11-20' });
 
+ok('exact channel sets add up to the orders and agree with the matrix diagonal', () => {
+  const total = out.sets.reduce((t, x) => t + x.orders, 0);
+  assert.equal(total, out.orders);
+  out.channels.forEach((c, i) => {
+    const inSets = out.sets.filter(x => x.set.includes(c)).reduce((t, x) => t + x.orders, 0);
+    assert.equal(inSets, out.matrix[i][i]);
+  });
+  out.sets.forEach(x => assert.deepEqual(x.set, [...x.set].sort((a, b) => out.channels.indexOf(a) - out.channels.indexOf(b))));
+});
 ok('counts orders, not rows, and keeps the store count', () => {
   assert.equal(out.orders, 6);
   assert.equal(out.store_orders, 20);
