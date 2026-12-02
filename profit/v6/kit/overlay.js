@@ -147,9 +147,11 @@ export function popover(anchor, body, { placement = 'bottom-start', onClose, min
 /* ---------- select (a button that opens a listbox) ---------- */
 const optIcon = o => o.logo ? svgNode(sourceLogo(o.logo, 16)) : o.icon ? (typeof o.icon === 'string' ? ic(o.icon) : o.icon) : o.dot ? h('i', { class: 'opt-dot', style: { background: o.dot }, 'aria-hidden': 'true' }) : null;
 
-/** select({ value, options: [{ value, label, logo, icon, dot, note, group }], onChange, label, placeholder, search, size })
-    A combobox: Up, Down, Home, End, type to jump, Enter picks, Esc closes, Tab closes and moves on. */
-export function select({ value, options = [], onChange, label = 'Choose', placeholder = 'Choose', search = false, size = 'md', showLabel = false, cls = '' } = {}) {
+/** select({ value, options: [{ value, label, logo, icon, dot, note, group }], onChange, label, placeholder, search, size, help })
+    A combobox: Up, Down, Home, End, type to jump, Enter picks, Esc closes, Tab closes and moves on.
+    help(option) -> node | null: a panel beside the list that follows the active row (hover or arrow keys), like
+    Triple Whale's model picker. Without help nothing changes. */
+export function select({ value, options = [], onChange, label = 'Choose', placeholder = 'Choose', search = false, size = 'md', showLabel = false, cls = '', help = null } = {}) {
   let cur = value, pop = null, active = -1, list = [], q = '';
   const listId = nextId('lb');
   const face = h('span', { class: 'sel-face' });
@@ -165,10 +167,12 @@ export function select({ value, options = [], onChange, label = 'Choose', placeh
     active = Math.max(0, Math.min(list.length - 1, i));
     list.forEach((n, j) => n.classList.toggle('act', j === active));
     const n = list[active]; if (!n) return;
+    if (aside) swap(aside, help(n._o) || null);
     (useSearch ? pop.el.querySelector('input') : btn).setAttribute('aria-activedescendant', n.id);
     n.scrollIntoView({ block: 'nearest' });
   };
   const box = h('div', { class: 'lb', id: listId, role: 'listbox', 'aria-label': label });
+  const aside = typeof help === 'function' ? h('div', { class: 'lb-help', 'aria-live': 'polite' }) : null;
   const drawList = () => {
     swap(box); list = [];
     let group = null;
@@ -181,7 +185,7 @@ export function select({ value, options = [], onChange, label = 'Choose', placeh
       n.addEventListener('pointerdown', e => e.preventDefault());
       n.addEventListener('click', () => !o.disabled && pick(o.value));
       n.addEventListener('pointermove', () => setActive(list.indexOf(n)));
-      n._v = o.value; list.push(n); box.append(n);
+      n._v = o.value; n._o = o; list.push(n); box.append(n);
     });
   };
   const keys = e => {
@@ -210,7 +214,8 @@ export function select({ value, options = [], onChange, label = 'Choose', placeh
       inp.addEventListener('keydown', keys);
       body.append(h('div', { class: 'lb-s' }, ic('search'), inp));
     }
-    body.append(box);
+    if (aside) { body.classList.add('has-help'); body.append(h('div', { class: 'lb-main' }, box), aside); }
+    else body.append(box);
     pop = popover(btn, body, { minWidth: 'anchor', role: 'presentation', onClose: () => { pop = null; btn.setAttribute('aria-expanded', 'false'); }, sheetOnPhone: true });
     btn.setAttribute('aria-expanded', 'true');
     setActive(Math.max(0, list.findIndex(n => n._v === cur)));

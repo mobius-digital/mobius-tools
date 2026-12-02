@@ -3,6 +3,7 @@
    feed; Ads from Meta, fixed last 30 days), sales by product ranked, and a sheet per product with its sizes and ads.
    Read only. Reads: reads.js productsRead, productAds. */
 
+import { fixedLine } from '../../sources.js';
 import { h, ic, numText, kpiTile, dataTable, empty, errorState, gateChart, barList, hbar, sheet, adCard, srcIcon, skeleton, swap } from '../../kit.js';
 import { block } from '../../kit/blocks.js';
 import { pointName } from '../../kit/ember.js';
@@ -36,6 +37,8 @@ function openProduct(ctx, r, stock) {
 export default {
   title: 'Products',
   controls: ['range'],
+  /* the v7 attribution line: the ad cards' ROAS is Triple Whale, last platform click (metrics.ads, default model) */
+  attrLine: fixedLine('tw_pixel'),
   async load(ctx) {
     if (!ctx.brand) return { agency: true };
     return productsRead(ctx.brand, ctx.win);

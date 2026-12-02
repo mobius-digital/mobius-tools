@@ -124,3 +124,52 @@
 :root[data-look="v7"] .tile.dragging { transform-origin: 50% 50%; scale: 1.02; }
 /* the Net profit tile with no product cost has no trend, and still stands as tall as its row */
 :root[data-look="v7"] .tgrid:not(.editing) .tile:has(.ht[data-np]) { align-self: stretch; }
+
+/* ---------- the attribution line (shell.js drawAttr; Northbeam): model, window, data and Change, under the page head ----------
+   One quiet sentence, not a toolbar: no box, no fill, the labels muted and the values in ink. Pages with no credited
+   numbers draw nothing (sources.js attrLineFor). */
+.v7-attr-slot[hidden] { display: none; }
+:root[data-look="v7"] .v7-attr-slot { margin-top: calc(var(--sp-5) * -1 + var(--sp-2)); }
+:root[data-look="v7"] .phead:has(> .sr:only-child) + .v7-attr-slot { margin-top: 0; }
+:root[data-look="v7"] .v7-attr { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 0; margin: 0; max-width: none; font-size: 12.5px; line-height: 20px; color: var(--muted); }
+:root[data-look="v7"] .va-p { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
+:root[data-look="v7"] .va-p + .va-p::before { content: ''; flex: none; width: 3px; height: 3px; margin: 0 10px; border-radius: 50%; background: var(--line-strong); }
+:root[data-look="v7"] .va-k { color: var(--muted); }
+:root[data-look="v7"] .va-p b { font-weight: 600; color: var(--ink-2); }
+:root[data-look="v7"] .va-p b[tabindex] { cursor: help; text-decoration: underline dotted var(--line-strong); text-underline-offset: 3px; }
+:root[data-look="v7"] .va-p .src-logo, :root[data-look="v7"] .va-p svg { flex: none; width: 14px; height: 14px; }
+:root[data-look="v7"] .va-t { color: var(--muted); font-variant-numeric: tabular-nums; }
+:root[data-look="v7"] .va-ch { margin-left: 8px; height: 26px; padding: 0 9px; border: 0; border-radius: 7px; background: transparent; color: var(--brand-ink);
+  font: inherit; font-weight: 600; cursor: pointer; transition: background-color 140ms ease, transform 140ms var(--ease-out); }
+@media (hover: hover) and (pointer: fine) { :root[data-look="v7"] .va-ch:hover { background: var(--surface-2); } }
+:root[data-look="v7"] .va-ch:active { transform: scale(.97); }
+:root[data-look="v7"] .va-ch:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+:root[data-look="v7"] .va-p b[tabindex]:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: 3px; }
+@media (max-width: 767px) {
+  /* the phone: two short rows, the window and data on the second, Change at the end */
+  :root[data-look="v7"] .v7-attr-slot { margin-top: calc(var(--sp-5) * -1 + var(--sp-1)); }
+  :root[data-look="v7"] .v7-attr { font-size: 12px; column-gap: 14px; }
+  /* a wrapped row never starts with a dot: the phone spaces the parts instead */
+  :root[data-look="v7"] .va-p + .va-p::before { display: none; }
+  :root[data-look="v7"] .va-ch { margin-left: 2px; padding: 0 6px; }
+}
+@media (prefers-reduced-motion: reduce) { :root[data-look="v7"] .va-ch { transition: none; } }
+
+/* ---------- the model picker's help panel (kit/overlay.js select help; Triple Whale's Best for / Use when) ----------
+   The list on the left, the help for the row under the pointer or the arrow keys on the right; stacked on a phone.
+   It swaps with no motion: it follows the pointer dozens of times a minute. */
+:root[data-look="v7"] .lb-wrap.has-help { grid-template-columns: minmax(230px, auto) 248px; gap: 0; align-items: stretch; }
+:root[data-look="v7"] .lb-wrap.has-help .lb-main { min-width: 0; padding-right: var(--sp-1); }
+:root[data-look="v7"] .lb-help { padding: 10px 12px 12px 14px; box-shadow: inset 1px 0 0 var(--line); }
+:root[data-look="v7"] .mh { display: grid; gap: 8px; font-size: 12.5px; line-height: 1.45; color: var(--ink-2); }
+:root[data-look="v7"] .mh-t { font-size: 13px; font-weight: 600; color: var(--ink); }
+:root[data-look="v7"] .mh p { margin: 0; display: grid; gap: 1px; text-wrap: pretty; }
+:root[data-look="v7"] .mh p > span { font-size: 11px; font-weight: 600; letter-spacing: .01em; color: var(--muted); }
+:root[data-look="v7"] .mh p.mh-n { color: var(--muted); }
+@media (max-width: 767px) {
+  :root[data-look="v7"] .lb-wrap.has-help { grid-template-columns: 1fr; }
+  :root[data-look="v7"] .lb-wrap.has-help .lb-main { padding-right: 0; }
+  :root[data-look="v7"] .lb-help { box-shadow: inset 0 1px 0 var(--line); padding: 12px 8px 4px; }
+}
+/* the phone sheet: the picked model's help under the chips */
+:root[data-look="v7"] .v7-mhelp:not(:empty) { margin-top: 12px; padding: 12px 14px; border-radius: 10px; background: var(--surface-2); }
