@@ -140,10 +140,14 @@ async function g4By(env, P, dim, from, to, pfrom, pto, limit, filter) {
 export async function websiteReport(env, act, from, to, pfrom, pto) {
   const link = await linkFor(env, act);
   if (!link.ga4) return { error: 'not_linked', what: 'ga4' };
-  return cached(env, `g4v3:${act}:${link.ga4}:${from}:${to}:${pfrom || ''}`, 3600e3, async () => {
+  return cached(env, `g4v4:${act}:${link.ga4}:${from}:${to}:${pfrom || ''}`, 3600e3, async () => {
     const P = link.ga4; const range = [{ startDate: from, endDate: to }];
     const day = (f, t) => ga4(env, P, { dateRanges: [{ startDate: f, endDate: t }], dimensions: [{ name: 'date' }], metrics: G4DAY.map(name => ({ name })), orderBys: [{ dimension: { dimensionName: 'date' } }] });
-    const [tot, prev, byDay, prevDay, chan, land, dev, nvr, src] = await Promise.all([
+    /* 2026-12-02: GA4's addToCarts and checkouts metrics are EVENT counts (every click, every app that fires the event;
+       Dartee read 11.8x its real carts). Visits with the event, by day, are what Triple Whale and the leak finder count:
+       added as atcSessions / checkoutSessions on cur, prev and each day. The event fields stay for old readers. */
+    const visits = (f, t) => ga4(env, P, { dateRanges: [{ startDate: f, endDate: t }], dimensions: [{ name: 'date' }, { name: 'eventName' }], metrics: [{ name: 'sessions' }], dimensionFilter: { filter: { fieldName: 'eventName', inListFilter: { values: ['add_to_cart', 'begin_checkout'] } } } });
+    const [tot, prev, byDay, prevDay, chan, land, dev, nvr, src, vis, pvis] = await Promise.all([
       ga4(env, P, { dateRanges: range, metrics: G4M.map(name => ({ name })) }),
       pfrom ? ga4(env, P, { dateRanges: [{ startDate: pfrom, endDate: pto }], metrics: G4M.map(name => ({ name })) }).catch(() => null) : null,
       day(from, to),
@@ -153,11 +157,18 @@ export async function websiteReport(env, act, from, to, pfrom, pto) {
       g4By(env, P, 'deviceCategory', from, to, pfrom, pto, 5),
       g4By(env, P, 'newVsReturning', from, to, pfrom, pto, 3).catch(() => []),
       g4By(env, P, 'sessionSourceMedium', from, to, pfrom, pto, 25),
+      visits(from, to).catch(() => null),
+      pfrom ? visits(pfrom, pto).catch(() => null) : null,
     ]);
+    const byVisit = j => { const m = new Map(); if (!j) return null;
+      for (const r of rowsOf(j, ['date', 'event'], ['sessions'])) { const d = ymd(r.date), o = m.get(d) || { atcSessions: 0, checkoutSessions: 0 }; o[r.event === 'add_to_cart' ? 'atcSessions' : 'checkoutSessions'] += r.sessions || 0; m.set(d, o); }
+      return m; };
+    const withVisits = (o, m) => { if (!o || !m) return o; let a = 0, c = 0; for (const v of m.values()) { a += v.atcSessions; c += v.checkoutSessions; } return { ...o, atcSessions: a, checkoutSessions: c }; };
+    const vm = byVisit(vis), pvm = byVisit(pvis);
     const one = j => rowsOf(j, [], G4M)[0] || {};
-    const days = j => j ? rowsOf(j, ['date'], G4DAY).map(r => ({ ...r, date: ymd(r.date), purchases: r.ecommercePurchases, revenue: r.purchaseRevenue })) : [];
+    const days = (j, m) => j ? rowsOf(j, ['date'], G4DAY).map(r => { const d = ymd(r.date), v = m && (m.get(d) || { atcSessions: 0, checkoutSessions: 0 }); return { ...r, date: d, purchases: r.ecommercePurchases, revenue: r.purchaseRevenue, ...(v || {}) }; }) : [];
     const ren = (rows, k) => rows.map(r => { const o = { [k]: r.k, ...r }; delete o.k; return o; });
-    return { property: P, cur: one(tot), prev: prev ? one(prev) : null, days: days(byDay), prev_days: days(prevDay),
+    return { property: P, cur: withVisits(one(tot), vm), prev: prev ? withVisits(one(prev), pvm) : null, days: days(byDay, vm), prev_days: days(prevDay, pvm),
       channels: ren(chan, 'group'), landing: ren(land, 'page'), devices: ren(dev, 'device'), nvr: ren(nvr.filter(r => r.k && r.k !== '(not set)'), 'kind'), sources: ren(src, 'source') };
   });
 }

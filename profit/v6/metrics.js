@@ -835,20 +835,24 @@ function sGaState(ga, note) {
     rate is to sessions, now and in the previous period (one base for the chart and its previous line). Google
     Analytics event counts first; without it the Triple Whale pixel funnel (metrics.storeFunnel), its source naming
     why (not connected, or did not load); neither: the Analytics state. Also conversion by day and devices. */
-export function websiteFunnelFrom({ ga = null, gaNote = null, storeFunnel: sf = null } = {}, { win, asOf = null } = {}) {
+export function websiteFunnelFrom({ ga = null, gaNote = null, storeFunnel: sf = null } = {}, { win, asOf = null, visits = false } = {}) {
   const chg = (a, b) => (okNum(a) && okNum(b) && +b !== 0 ? +a / +b - 1 : null);
   const step = (id, label, value, sessions, prev, prevSessions) => ({ id, label, value: num(value), rate: sPct(value, sessions), prev: num(prev), prevRate: sPct(prev, prevSessions),
     change: chg(value, prev), rateChange: chg(sPct(value, sessions), sPct(prev, prevSessions)) });
   const gs = sGaState(ga, gaNote);
   if (gs.state === 'ok') {
     const c = ga.cur, p = ga.prev && okNum(ga.prev.sessions) ? ga.prev : null;
-    const steps = [step('sessions', 'Sessions', c.sessions, c.sessions, p && p.sessions, p && p.sessions), step('carts', 'Add to cart', c.addToCarts, c.sessions, p && p.addToCarts, p && p.sessions),
-      step('checkouts', 'Checkout', c.checkouts, c.sessions, p && p.checkouts, p && p.sessions), step('orders', 'Orders', c.ecommercePurchases, c.sessions, p && p.ecommercePurchases, p && p.sessions)].filter(s => s.value != null);
+    /* visits (the new look, 2026-12-02): visits with an add to cart / a checkout (the worker's atcSessions), what Triple
+       Whale counts; GA4's addToCarts is an event count (every click), 3x to 12x higher. Old answers fall back to events. */
+    const byVisit = !!visits && okNum(c.atcSessions);
+    const cart = o => o && (byVisit ? o.atcSessions : o.addToCarts), chk = o => o && (byVisit ? o.checkoutSessions : o.checkouts);
+    const steps = [step('sessions', 'Sessions', c.sessions, c.sessions, p && p.sessions, p && p.sessions), step('carts', 'Add to cart', cart(c), c.sessions, cart(p), p && p.sessions),
+      step('checkouts', 'Checkout', chk(c), c.sessions, chk(p), p && p.sessions), step('orders', 'Orders', c.ecommercePurchases, c.sessions, p && p.ecommercePurchases, p && p.sessions)].filter(s => s.value != null);
     const days = (ga.days || []).map(d => ({ date: d.date, sessions: num(d.sessions), orders: num(d.ecommercePurchases ?? d.purchases), rate: sPct(d.ecommercePurchases ?? d.purchases, d.sessions) }));
     const prevDays = (ga.prev_days || []).map(d => ({ date: d.date, sessions: num(d.sessions), orders: num(d.ecommercePurchases ?? d.purchases), rate: sPct(d.ecommercePurchases ?? d.purchases, d.sessions) }));
     const devices = (ga.devices || []).map(d => ({ id: String(d.device || 'other'), label: d.device ? String(d.device).charAt(0).toUpperCase() + String(d.device).slice(1) : 'Other', sessions: num(d.sessions), orders: num(d.ecommercePurchases), conversion: sPct(d.ecommercePurchases, d.sessions), atcRate: sPct(d.addToCarts, d.sessions) }));
     return { key: 'website_funnel', via: 'google_analytics', base: 'sessions', steps, days, prevDays, devices, hasPrev: !!p, gaState: 'ok', gaNote: null,
-      ...S_STATE({ source: src('google_analytics', 'Event counts'), window: win, asOf, state: 'ok' }) };
+      ...S_STATE({ source: src('google_analytics', byVisit ? 'Visits with each step' : 'Event counts'), window: win, asOf, state: 'ok' }) };
   }
   if (sf && sf.state === 'ok') {
     const pr = sf.prev || null;

@@ -146,4 +146,30 @@ await ok('fix 9: First click and Last click are live; Triple Attribution and + v
   assert.equal(by('Triple Attribution + views').disabled, true);
 });
 
+await ok('a tile with a missing value for a known reason says the reason (Plan > Profit net profit with no fixed costs)', () => {
+  const words = n => (n == null ? '' : n.nodeType === 3 ? String(n.text) : typeof n === 'string' ? n : (n.children || []).map(words).join(''));
+  assert.match(words(kpiTile({ key: 'net_profit', label: 'Net profit', value: null, format: 'money' })), /No data/);
+  const t = kpiTile({ key: 'net_profit', label: 'Net profit', value: null, format: 'money', none: 'No fixed costs', cmp: 'Add fixed costs in Brand settings' });
+  assert.match(words(t), /No fixed costs/); assert.ok(!/No data/.test(words(t)));
+  assert.match(words(t), /Add fixed costs in Brand settings/);
+});
+
+await ok('add to cart counts visits with the event in the new look, events in the old (GA4 addToCarts is an event count)', () => {
+  const ga = { cur: { sessions: 1000, addToCarts: 400, checkouts: 90, ecommercePurchases: 20, atcSessions: 100, checkoutSessions: 40 }, prev: { sessions: 800, addToCarts: 200, checkouts: 50, ecommercePurchases: 10, atcSessions: 80, checkoutSessions: 30 }, days: [] };
+  const step = (f, id) => f.steps.find(s => s.id === id);
+  const v7 = M.websiteFunnelFrom({ ga }, { win: W(), visits: true });
+  assert.equal(step(v7, 'carts').value, 100); assert.equal(step(v7, 'carts').prev, 80); assert.equal(step(v7, 'checkouts').value, 40);
+  const v6 = M.websiteFunnelFrom({ ga }, { win: W() });
+  assert.equal(step(v6, 'carts').value, 400); assert.equal(step(v6, 'checkouts').value, 90);
+  const old = M.websiteFunnelFrom({ ga: { ...ga, cur: { sessions: 1000, addToCarts: 400, checkouts: 90, ecommercePurchases: 20 } } }, { win: W(), visits: true });
+  assert.equal(step(old, 'carts').value, 400);
+});
+
+await ok('connections show proper names in the new look and the raw list in the old', async () => {
+  const { connectionRows } = await import('../pages/settings/model.js');
+  const names = o => connectionRows({ connections: ['ga4', 'gsc', 'weird_thing'] }, null, o).map(r => r.name);
+  assert.deepEqual(names({ plain: true }), ['Shopify', 'Google Analytics', 'Google Search Console', 'Weird Thing']);
+  assert.deepEqual(names(), ['Shopify', 'ga4', 'gsc', 'weird_thing']);
+});
+
 done('sourcefix');
