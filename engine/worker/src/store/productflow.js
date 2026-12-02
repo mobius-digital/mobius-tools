@@ -93,23 +93,27 @@ export function productFlow(everyone, { isGift = () => false, typeOf = () => nul
 export const flowNameIds = flow => [...new Set((flow.products || []).flatMap(p => [p.id, ...p.next.map(x => x.id)]))];
 
 /* Not sold now (2026-12-02, Cole: never offer a product the store no longer sells). A product is retired when the
-   store's own status says so (statuses: { id: 'active' | 'archived' | 'draft' }, kept beside the titles; an id the
-   store no longer lists has none), when it has no title at all, or when its name says so ("LGW01 Gold wedge, Carver 01,
-   retired", a name typed by hand in productNames). Without any status (an older kept copy) only the name decides. */
-export const RETIRED_NAME = /retired|discontinued|archived/i;
-export function isRetired(id, name, statuses) {
+   store's own status says so (statuses: { id: 'active' | 'archived' | 'draft' }, kept beside the titles), when it has no
+   title at all, or when its name says so ("LGW01 Gold wedge, Carver 01, retired", a name typed by hand in productNames).
+   An id with NO status is retired only when the read was complete (complete: the whole public listing was read and the
+   Admin API answered every id missing from it, so it is truly unlisted). A partial read (a failed page, the 1,000
+   product cap, no app token, an Admin error) leaves an unknown status as sold: a product on sale is never hidden. */
+export const RETIRED_NAME = /\b(retired|discontinued|archived)\b/i;
+export function isRetired(id, name, statuses, complete = false) {
   if (!name || RETIRED_NAME.test(name)) return true;
-  if (statuses && Object.keys(statuses).length) return String(statuses[String(id)] || '').toLowerCase() !== 'active';
-  return false;
+  const st = statuses ? statuses[String(id)] : undefined;
+  if (st) return String(st).toLowerCase() !== 'active';
+  return !!complete && !!statuses && Object.keys(statuses).length > 0;
 }
 /* retired: true rides on a row only when it is retired (additive: every other row keeps its exact shape) */
-export const retiredMark = (id, name, statuses) => (isRetired(id, name, statuses) ? { retired: true } : {});
+export const retiredMark = (id, name, statuses, complete = false) => (isRetired(id, name, statuses, complete) ? { retired: true } : {});
 
 /** Adds name to every product row from a { id: title } map; an id with no title reads as retired. statuses (optional,
- *  { id: status }) marks the products the store no longer sells with retired: true. */
-export function nameFlow(flow, titles, statuses = null) {
+ *  { id: status }) and complete (the read behind them was whole) mark the products the store no longer sells with
+ *  retired: true. */
+export function nameFlow(flow, titles, statuses = null, complete = false) {
   const title = id => (titles && titles[id]) || '';
   const name = id => title(id) || `Retired product (${id})`;
-  const mark = id => retiredMark(id, title(id), statuses);
+  const mark = id => retiredMark(id, title(id), statuses, complete);
   return { ...flow, products: (flow.products || []).map(p => ({ ...p, name: name(p.id), ...mark(p.id), next: p.next.map(x => ({ ...x, name: name(x.id), ...mark(x.id) })) })) };
 }

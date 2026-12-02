@@ -1262,7 +1262,7 @@ export function firstProductFlowFrom(answer, ctx = {}, { withNone = false, thumb
    Shopify status (archived, draft, or no longer listed); an older answer without the mark falls back to the name
    ("LGW01 Gold wedge, Carver 01, retired", or the worker's "Retired product (id)" stand-in). It may still be a first
    product (people did buy it); it is never what a suggestion offers or the next product a sentence names. */
-export const RETIRED_NAME = /retired|discontinued|archived/i;
+export const RETIRED_NAME = /\b(retired|discontinued|archived)\b/i;   /* the same words as the workers' productflow.js */
 export const notSold = p => !!p && (p.retired === true || RETIRED_NAME.test(String(p.name || '')));
 /* The time buckets every order number shares (Wellcopy's "time between orders"): 30 days each (equal widths, so the
    tallest bar is honestly the most common time), then 180+. The server's 15 day bins fold into

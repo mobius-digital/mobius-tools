@@ -146,7 +146,8 @@ async function productsOf(ctx, acct, certain) {
   const titles = cat ? cat.titles : {};
   const name = id => titles[id] || `Retired product (${id})`;
   const statuses = cat && cat.statuses ? cat.statuses : {};
-  const sold = id => retiredMark(id, titles[id], statuses);
+  const complete = !!(cat && cat.statusComplete);
+  const sold = id => retiredMark(id, titles[id], statuses, complete);
   const withProducts = certain.filter(c => c.orders[0].products.length).length;
   const backIn90 = id => {
     const m = certain.filter(c => c.orders[0].products.includes(id) && c.at[90] != null);
@@ -157,7 +158,7 @@ async function productsOf(ctx, acct, certain) {
   let flow;
   try {
     const { prices = {}, types = {}, gifts = new Set() } = cat || {};
-    flow = nameFlow(productFlow(certain, { isGift: id => isGift(id, prices[id], gifts), typeOf: id => types[id] }), titles, statuses);
+    flow = nameFlow(productFlow(certain, { isGift: id => isGift(id, prices[id], gifts), typeOf: id => types[id] }), titles, statuses, complete);
   } catch (e) { swallowed('the product flow could not be built, the rest of the journey answers', e); flow = undefined; }
   return { coverage: certain.length ? pct(withProducts, certain.length) : null, flow,
     first: firstTop.map(([id, n]) => ({ id, name: name(id), ...sold(id), customers: n, share: withProducts ? pct(n, withProducts) : null,

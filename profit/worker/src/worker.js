@@ -1555,32 +1555,40 @@ async function productTitles(env, acct, ids) {
   /* prices ride along (review 2026-12-01): the lowest variant price, for the products table's gift and add-on mark */
   /* types ride along too (2026-12-02): the store's product type, for the category view of what customers buy next */
   /* and the store status (2026-12-02): 'active' for every product in the public listing, the Admin API's own status
-     (active / archived / draft) for the rest it can read; an id with none is not sold now (productflow isRetired) */
+     (active / archived / draft) for the rest it can read. statusComplete: the whole listing was read (it ended on a
+     short page) and the Admin API answered every id missing from it; only then does an id with no status read as not
+     sold (productflow isRetired). Any partial read leaves unknown ids as sold. */
   const fresh = cache && cache.at && cache.prices && cache.types && cache.status && Date.now() - cache.at < 24 * 3600e3 && ids.every(id => id in cache.map || id in manual);
   if (fresh) return { ...cache.map, ...manual };
   const map = { ...(cache?.map || {}) }, prices = { ...(cache?.prices || {}) }, types = { ...(cache?.types || {}) };
   /* statuses read today carry over (a second read for a few more ids keeps the Admin API's answers); an older copy's
      statuses are dropped, so a product archived since is never still read as sold */
-  const status = { ...(cache && cache.status && Date.now() - cache.at < 24 * 3600e3 ? cache.status : {}) };
+  const carried = cache && cache.status && Date.now() - cache.at < 24 * 3600e3 ? cache.status : {};
+  const status = { ...carried };
+  let listingDone = false, adminOk = true;
   const low = vs => { const p = (vs || []).map(v => +v.price).filter(Number.isFinite); return p.length ? Math.min(...p) : null; };
   for (let page = 1; page <= 4; page++) {
     const r = await fetch(`https://${acct.tw_shop}/products.json?limit=250&page=${page}`, { headers: { 'User-Agent': 'Mozilla/5.0 Locus' } }).catch(() => null);
     if (!r || !r.ok) break;
-    const j = await r.json().catch(() => ({}));
-    const ps = j.products || [];
+    const j = await r.json().catch(() => null);
+    if (!j || !Array.isArray(j.products)) break;
+    const ps = j.products;
     for (const p of ps) if (p.id != null) { map[String(p.id)] = p.title || ''; status[String(p.id)] = 'active'; const lp = low(p.variants); if (lp != null) prices[String(p.id)] = lp; if (p.product_type) types[String(p.id)] = String(p.product_type); }
-    if (ps.length < 250) break;
+    if (ps.length < 250) { listingDone = true; break; }
   }
   /* NUM-8 (2026-12-01): an unlisted product (Grunk's "Free Unlimited Return" protection line, its top row) is not in the
      public listing and read "Product 10566101139649". Ask the store's own Admin API (Locus's Shopify app, read_products)
      for the ids still missing. No app token: they stay as they were. */
-  const missing = ids.map(String).filter(id => !(id in status) && !(id in manual) && /^\d+$/.test(id));
+  /* hand-named ids are asked too (their status still says whether they are sold); in batches of 50 (the nodes limit) */
+  const missing = ids.map(String).filter(id => !(id in status) && /^\d+$/.test(id));
   if (missing.length) {
     const tok = await shopToken(env, acct.tw_shop).catch(() => null);
-    if (tok) {
+    if (!tok) adminOk = false;
+    for (let i = 0; tok && i < missing.length; i += 50) {
       const d = await shopGql(fetch, acct.tw_shop, tok)(`query($ids: [ID!]!) { nodes(ids: $ids) { ... on Product { legacyResourceId title status productType priceRangeV2 { minVariantPrice { amount } } } } }`,
-        { ids: missing.slice(0, 50).map(id => `gid://shopify/Product/${id}`) }).catch(() => null);
-      for (const n of (d && d.nodes) || []) if (n && n.legacyResourceId) {
+        { ids: missing.slice(i, i + 50).map(id => `gid://shopify/Product/${id}`) }).catch(() => null);
+      if (!d || !Array.isArray(d.nodes)) { adminOk = false; continue; }
+      for (const n of d.nodes) if (n && n.legacyResourceId) {
         map[String(n.legacyResourceId)] = n.title || '';
         if (n.status) status[String(n.legacyResourceId)] = String(n.status).toLowerCase();
         if (n.productType) types[String(n.legacyResourceId)] = String(n.productType);
@@ -1592,7 +1600,7 @@ async function productTitles(env, acct, ids) {
   /* review 2026-12-02: an id neither listing knows (a retired product) is kept as a miss ('' reads as retired), so the
      next load within the day is fresh instead of reading the store again */
   for (const id of ids.map(String)) if (!(id in map) && !(id in manual)) map[id] = '';
-  try { await env.DB.prepare(`INSERT INTO settings (key, value) VALUES (?1, ?2) ON CONFLICT(key) DO UPDATE SET value = excluded.value`).bind(key, JSON.stringify({ at: Date.now(), map, prices, types, status })).run(); } catch { /* cache only */ }
+  try { await env.DB.prepare(`INSERT INTO settings (key, value) VALUES (?1, ?2) ON CONFLICT(key) DO UPDATE SET value = excluded.value`).bind(key, JSON.stringify({ at: Date.now(), map, prices, types, status, statusComplete: listingDone && adminOk && (!Object.keys(carried).length || !!cache.statusComplete) })).run(); } catch { /* cache only */ }
   return { ...map, ...manual };
 }
 /** The store product type of each product id that productTitles has read (its cached copy), { id: type }. */
@@ -1603,13 +1611,13 @@ async function productTypes(env, acct, ids) {
   const out = {}; for (const id of ids) if (c && c.types && c.types[String(id)]) out[String(id)] = c.types[String(id)];
   return out;
 }
-/** The store status of every product productTitles has read (its cached copy), { id: 'active' | 'archived' | 'draft' };
- *  {} on an older copy (then only the name says a product is retired). */
+/** The store status of every product productTitles has read (its cached copy): { statuses: { id: 'active' | 'archived'
+ *  | 'draft' }, complete } ({} and false on an older copy: then only the name says a product is retired). */
 async function productStatuses(env, acct) {
-  if (!acct.tw_shop) return {};
+  if (!acct.tw_shop) return { statuses: {}, complete: false };
   const row = await env.DB.prepare(`SELECT value FROM settings WHERE key = ?1`).bind(`productTitles:${acct.act_id}`).first().catch(() => null);
   let c = null; try { c = row ? JSON.parse(row.value) : null; } catch { c = null; }
-  return (c && c.status) || {};
+  return { statuses: (c && c.status) || {}, complete: !!(c && c.statusComplete) };
 }
 /** The lowest variant price of each product id that productTitles has read (its cached copy), { id: price }. */
 async function productPrices(env, acct, ids) {
@@ -1702,8 +1710,8 @@ async function customerJourney(env, acct, winFrom, winTo) {
   const ids = [...new Set([...firstTop.map(x => x[0]), ...nextTop.map(x => x[0]), ...firstTop.flatMap(([f]) => top(nextBy[f] || {}, 3).map(x => x[0]))])];
   const titles = await productTitles(env, acct, ids).catch(() => ({}));
   const name = id => titles[id] || `Retired product (${id})`;
-  const statuses = await productStatuses(env, acct).catch(() => ({}));
-  const sold = id => retiredMark(id, titles[id], statuses);
+  let st = await productStatuses(env, acct).catch(() => ({ statuses: {}, complete: false }));
+  const sold = id => retiredMark(id, titles[id], st.statuses, st.complete);
   const firstOrdersWithProducts = certain.filter(c => c.orders[0].products.length).length;
   const products = {
     coverage: certain.length ? firstOrdersWithProducts / certain.length : null,
@@ -1725,7 +1733,9 @@ async function customerJourney(env, acct, winFrom, winTo) {
       const late = await productPrices(env, acct, more).catch(() => ({}));
       if (more.some(id => prices[id] == null && isGift(id, late[id], gifts))) { Object.assign(prices, late); raw = productFlow(certain, { isGift: id => isGift(id, prices[id], gifts), typeOf: id => types[id] }); }
     }
-    products.flow = nameFlow(raw, { ...titles, ...named }, await productStatuses(env, acct).catch(() => ({})));
+    /* read again only when the extra ids made productTitles renew its copy */
+    if (more.length) st = await productStatuses(env, acct).catch(() => st);
+    products.flow = nameFlow(raw, { ...titles, ...named }, st.statuses, st.complete);
   } catch { /* the flow is extra: the rest of the journey still answers */ }
 
   /* Where orders come from: first orders vs repeat orders, by last-platform-click source,
@@ -3632,3 +3642,5 @@ export default {
 };
 /* For the offline cost checks (test-costs.mjs). */
 export { dayEconomics };
+/* offline tests only (test-productstatus.mjs): the product title, price, type and status read */
+export const _productRead = { productTitles: (env, acct, ids) => productTitles(env, acct, ids), productStatuses: (env, acct) => productStatuses(env, acct) };

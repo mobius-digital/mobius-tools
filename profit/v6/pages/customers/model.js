@@ -2,6 +2,7 @@
    words, labels and the order things are shown in. Pure: runs in node for tests/customers.mjs. */
 
 import { numText } from '../../kit/number.js';
+import { notSold } from '../../metrics.js';
 
 const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 export const monthName = ym => (ym && /^\d{4}-\d{2}/.test(ym) ? MON[+ym.slice(5, 7) - 1] + ' ' + ym.slice(0, 4) : String(ym || ''));
@@ -113,7 +114,7 @@ export function timingFollow(tm) {
 
 /** Not sold now (the worker's retired mark, or a name that says so). Such a product can be a first product, never the
  *  next product a sentence names or what a suggestion offers. */
-export const noLongerSold = x => !!x && (x.retired === true || /retired|discontinued|archived/i.test(String(x.name || '')));
+export const noLongerSold = notSold;   /* one copy of the rule: metrics.js */
 /** The first next product a sentence may name: a real name the store still sells, 5 or more customers. */
 export const namedNext = row => ((row && row.next) || []).find(x => realName(x.name) && !noLongerSold(x) && x.customers >= MIN_PAIR) || null;
 

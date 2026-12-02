@@ -69,7 +69,8 @@ ok('retired: the store status decides; without one, a missing title or a "retire
   assert.equal(old.products.find(p => p.id === 'wedge').next.find(x => x.id === 'towel').retired, true); // no title
   assert.equal(P.isRetired('x', 'Old Putter, discontinued', null), true);
   assert.equal(P.isRetired('x', 'Stryker', { x: 'active' }), false);
-  assert.equal(P.isRetired('x', 'Stryker', { y: 'active' }), true);         // the store no longer lists it
+  assert.equal(P.isRetired('x', 'Stryker', { y: 'active' }), false);        // no status, partial read: still sold
+  assert.equal(P.isRetired('x', 'Stryker', { y: 'active' }, true), true);   // no status after a whole read: unlisted
   assert.equal(P.isRetired('x', 'Stryker', { x: 'draft' }), true);
 });
 ok('the engine copy gives the same answer', () => {
