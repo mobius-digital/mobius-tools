@@ -12,6 +12,7 @@ import { klaviyoFor, oldest } from './reads.js';
 import { flowsModel, flowMessages, ok, FLOWS_ATTR } from './model.js';
 import { footLine, klaviyoState, usd, rate, notReadLine } from './sheet.js';
 import { CSS } from './styles.js';
+import { isV7 } from '../../look.js';
 
 let TICKET = 0, ALIVE = false;
 export const LAST_90 = "Flows are read on Klaviyo's last 90 days";
@@ -44,7 +45,7 @@ export default {
 
 function draw(root, ctx, d, refresh, my) {
   const m = d.model;
-  const top = h('div', { class: 'em-top' }, h('span', null, h('b', null, LAST_90), '.'), h('span', { class: 'sp' }), staleStamp({ asOf: d.asOf, onRefresh: refresh }));
+  const top = h('div', { class: 'em-top' }, h('span', null, h('b', null, LAST_90), '.'), h('span', { class: 'sp' }), (isV7() ? null : staleStamp({ asOf: d.asOf, onRefresh: refresh })));
   if (m.error) { swap(root, top, block({ title: 'Flows', range: 'Last 90 days', source: 'Klaviyo', share: false }, klaviyoState(ctx.brand, m, 'Flows')), footLine()); return; }
   const tableBox = h('div');
   swap(root, top, notReadLine(m.reason), core(m), block({ title: 'Every flow', range: "Last 90 days · Klaviyo's count · tap a flow for its messages", source: 'Klaviyo', share: false, flush: true }, tableBox),

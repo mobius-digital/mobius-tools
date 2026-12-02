@@ -15,6 +15,7 @@ import { campaignsModel, ok, DIFF_WHY, CAMPAIGN_RESULT_DAYS, CAMPAIGN_MAX, EMAIL
 import { localDate } from '../../window.js';
 import { footLine, klaviyoState, openSend, query, setParam, chTag, usd, rate, when, day, windowWords, notReadLine } from './sheet.js';
 import { CSS } from './styles.js';
+import { isV7 } from '../../look.js';
 
 let TICKET = 0, ALIVE = false, SHEET = null;
 
@@ -54,7 +55,7 @@ function open(r) {
 
 function draw(root, ctx, d, refresh) {
   const m = d.model, W = windowWords(ctx.win);
-  const top = h('div', { class: 'em-top' }, h('span', null, W), h('span', { class: 'sp' }), staleStamp({ asOf: d.asOf, onRefresh: refresh }));
+  const top = h('div', { class: 'em-top' }, h('span', null, W), h('span', { class: 'sp' }), (isV7() ? null : staleStamp({ asOf: d.asOf, onRefresh: refresh })));
   if (m.error) {
     swap(root, top, block({ title: 'Campaigns', range: W, source: 'Klaviyo', share: false }, klaviyoState(ctx.brand, m, 'Campaigns')), footLine());
     return;

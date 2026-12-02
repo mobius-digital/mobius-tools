@@ -14,6 +14,7 @@ import { hubFor, klaviyoFor, orError, oldest } from './reads.js';
 import { overviewModel, ok, DIFF_WHY, EMAIL_ATTR } from './model.js';
 import { tile, footLine, klaviyoState, dayColumns, mirrorColumns, splitBar, usd, windowWords, notReadLine, day } from './sheet.js';
 import { CSS } from './styles.js';
+import { isV7 } from '../../look.js';
 
 let TICKET = 0, ALIVE = false;
 
@@ -57,7 +58,7 @@ function draw(root, ctx, d, refresh) {
   const m = d.model, b = ctx.brand, win = ctx.win, W = windowWords(win);
   const cmpWord = d.cw ? d.cw.label || 'Compare' : null;
   const top = h('div', { class: 'em-top' }, h('span', null, W), d.dropped ? h('span', { class: 'em-quiet' }, 'No compare on Today: it would set all of yesterday against part of today.') : null,
-    h('span', { class: 'sp' }), staleStamp({ asOf: d.asOf, onRefresh: refresh }));
+    h('span', { class: 'sp' }), (isV7() ? null : staleStamp({ asOf: d.asOf, onRefresh: refresh })));
   swap(root, top, tiles(m, b, cmpWord), twoReads(m), byDay(m, W, cmpWord), h('div', { class: 'em-grid2' }, channels(m, b, W), growth(m, b, W)), footLine(null, { share: true }));
 }
 

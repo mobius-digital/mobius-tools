@@ -282,26 +282,26 @@ export function fixedLine(id, platform = null) {
   const w = modelWindow(id, platform);
   return { model: modelPlain(id, platform), logo: modelLogo(id, platform), window: w.label, windowTip: w.tip, source: modelSource(id, platform) };
 }
-/** attrLineFor({ look, controls, attr, model, platform, sources, asOf }): the line over a page's numbers, or null.
+/** attrLineFor({ look, controls, attr, model, platform }): the line over a page's numbers, or null.
       look      'v7' draws it; 'v6' (the old look) never does.
       controls  the page's controls: a page with the attribution picker shows numbers credited by the model in use.
       attr      the page module's attrLine: false (no credited numbers, e.g. Amazon is spend only) or a fixed model
                 { model, logo, window, windowTip, source: { id, name } } for a page that counts one way (Channel overlap,
                 Email and SMS). A fixed line has no Change.
-      sources   the head's sources ([{ id, name, asOf }]): the credit source's asOf is the freshness, else asOf.
-    -> { model, logo, window, windowTip, source: { id, name }, asOf, change } */
-export function attrLineFor({ look, controls = [], attr = null, model = DEFAULT_MODEL, platform = null, sources = [], asOf = null } = {}) {
+    The data part names the source only: no read time (Cole, Dec 2: one Refresh at the top of the page, its tooltip
+    carries every source's time; no "read N min ago" inside the page).
+    -> { model, logo, window, windowTip, source: { id, name }, change } */
+export function attrLineFor({ look, controls = [], attr = null, model = DEFAULT_MODEL, platform = null } = {}) {
   if (look !== 'v7' || attr === false) return null;
   const fixed = attr && typeof attr === 'object' ? attr : null;
   if (!fixed && !(controls || []).includes('attribution')) return null;
-  const at = id => { const s = (sources || []).find(x => x && x.id === id && x.asOf != null); return s ? s.asOf : null; };
   if (fixed) {
     const source = fixed.source || { id: 'triple_whale', name: 'Triple Whale' };
-    return { model: fixed.model, logo: fixed.logo || source.id, window: fixed.window, windowTip: fixed.windowTip || null, source, asOf: at(source.id) ?? asOf ?? null, change: false };
+    return { model: fixed.model, logo: fixed.logo || source.id, window: fixed.window, windowTip: fixed.windowTip || null, source, change: false };
   }
   /* the platform model on a page with every platform names each platform's own count: that is what its reads sent */
   const id = model;
   const w = modelWindow(id, platform);
   const source = modelSource(id, platform);
-  return { model: modelPlain(id, platform), logo: modelLogo(id, platform) || source.id, window: w.label, windowTip: w.tip, source, asOf: at(source.id) ?? asOf ?? null, change: true };
+  return { model: modelPlain(id, platform), logo: modelLogo(id, platform) || source.id, window: w.label, windowTip: w.tip, source, change: true };
 }

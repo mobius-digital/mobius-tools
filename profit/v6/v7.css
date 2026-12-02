@@ -138,7 +138,6 @@
 :root[data-look="v7"] .va-p b { font-weight: 600; color: var(--ink-2); }
 :root[data-look="v7"] .va-p b[tabindex] { cursor: help; text-decoration: underline dotted var(--line-strong); text-underline-offset: 3px; }
 :root[data-look="v7"] .va-p .src-logo, :root[data-look="v7"] .va-p svg { flex: none; width: 14px; height: 14px; }
-:root[data-look="v7"] .va-t { color: var(--muted); font-variant-numeric: tabular-nums; }
 :root[data-look="v7"] .va-ch { margin-left: 8px; height: 26px; padding: 0 9px; border: 0; border-radius: 7px; background: transparent; color: var(--brand-ink);
   font: inherit; font-weight: 600; cursor: pointer; transition: background-color 140ms ease, transform 140ms var(--ease-out); }
 @media (hover: hover) and (pointer: fine) { :root[data-look="v7"] .va-ch:hover { background: var(--surface-2); } }
