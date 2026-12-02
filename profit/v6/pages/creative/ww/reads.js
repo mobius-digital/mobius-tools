@@ -98,21 +98,32 @@ export async function fadingFor(brand, ads, model, { to, fresh = false, alive = 
   return rows.filter(Boolean);
 }
 
-/** The new look's watch list. -> [{ ad, read, state, lines, failed }] in pick order (spend, biggest first). */
-export async function watchFor(brand, ads, { to, min = WATCH_MIN, fresh = false, alive = () => true, onRows } = {}) {
+/** A read that gives up: the answer, or TIMED_OUT after ms (the read itself is left to finish or not). */
+export const TIMED_OUT = Symbol('timed out');
+export const WATCH_TIMEOUT = 20e3;
+export function inTime(p, ms) {
+  let t;
+  return Promise.race([p, new Promise(r => { t = setTimeout(() => r(TIMED_OUT), ms); })]).finally(() => clearTimeout(t));
+}
+
+/** The new look's watch list. -> [{ ad, read, state, lines, failed }] in pick order (spend, biggest first). A batch (or a
+    one-ad fallback read) with no answer in timeoutMs is "Not read" for each of its ads, so the list always finishes
+    and an unread ad is never counted as steady. */
+export async function watchFor(brand, ads, { to, min = WATCH_MIN, fresh = false, alive = () => true, onRows, timeoutMs = WATCH_TIMEOUT } = {}) {
   const pick = watchPick(ads, min);
   const got = new Map();
   const emit = () => { if (onRows && alive()) onRows(pick.filter(a => got.has(String(a.id))).map(a => got.get(String(a.id)))); };
   let fallback = 0;
   const one = async ad => {
-    const d = await adDaysFor(brand, ad.id, 'platform', { to, fresh });
-    got.set(String(ad.id), d.state === 'ok' ? watchRow(ad, d.days.filter(x => x.date <= to), to) : failedRow(ad));
+    const d = await inTime(adDaysFor(brand, ad.id, 'platform', { to, fresh }), timeoutMs);
+    got.set(String(ad.id), d === TIMED_OUT ? failedRow(ad, 'Not read') : d.state === 'ok' ? watchRow(ad, d.days.filter(x => x.date <= to), to) : failedRow(ad));
     emit();
   };
   await runLimited(chunk(pick, WATCH_CHUNK), WATCH_PARALLEL, async part => {
     let r;
-    try { r = await adDaysEach(brand, part.map(a => a.id), { to, fresh }); }
+    try { r = await inTime(adDaysEach(brand, part.map(a => a.id), { to, fresh }), timeoutMs); }
     catch (e) { r = { ads: new Map(), state: 'error', status: null }; }
+    if (r === TIMED_OUT) { for (const ad of part) got.set(String(ad.id), failedRow(ad, 'Not read')); emit(); return; }
     if (r.state !== 'ok' && r.status === 404) {
       /* capped: at most FADE_MAX one-ad reads in all, the biggest first; the rest are not read, and say so */
       const take = part.slice(0, Math.max(0, FADE_MAX - fallback));

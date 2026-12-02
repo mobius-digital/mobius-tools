@@ -415,6 +415,39 @@ await ok('Net profit removed as the first change in the new look stays gone afte
   saveSetting(key, null); saveSetting(NP.seededKey(brand), null);
 });
 
+await ok('Reset layout, then an old look save, then the new look: Net profit is back', async () => {
+  const L = await import('../kit/layout.js');
+  const { settingNow, saveSetting } = await import('../data.js');
+  const brand = 'brand_np_reset', key = L.layoutKey('home', brand);
+  const oldDflt = { items: ['store_sales', 'orders'].map(k => ({ key: k, size: 's' })) };
+  const oldCat = ['store_sales', 'orders'].map(k => ({ key: k })), newCat = [...oldCat, { key: 'net_profit' }];
+  const v7Load = () => {
+    const st = NP.seedStep({ saved: settingNow(key, null), seeded: !!settingNow(NP.seededKey(brand), null) });
+    if (st.save) L.saveLayout('home', brand, st.save);
+    if (st.mark) saveSetting(NP.seededKey(brand), true);
+    return L.loadLayout('home', brand, NP.v7Defaults(oldDflt), newCat, ['net_profit']);
+  };
+  saveSetting(key, null); saveSetting(NP.seededKey(brand), null);
+  /* the new look: an edit saves and marks the tile placed */
+  let v = v7Load();
+  L.saveLayout('home', brand, L.resizeTile(v, v.items[0].id, 'm')); saveSetting(NP.seededKey(brand), true);
+  /* Reset layout in the new look: what tiles.js does, with Home's onReset */
+  const src = fs.readFileSync(new URL('../pages/home/index.js', import.meta.url), 'utf8');
+  assert.ok(src.includes('onReset: () => saveSetting(seededKey(this.b.id), null),'), 'Home clears the mark on reset');
+  const kit = fs.readFileSync(new URL('../kit/tiles.js', import.meta.url), 'utf8');
+  assert.ok(kit.includes('if (o.onReset) o.onReset(layout); else if (o.onSave) o.onSave(layout);'), 'reset calls onReset, not onSave');
+  L.resetLayout('home', brand, NP.v7Defaults(oldDflt), newCat); saveSetting(NP.seededKey(brand), null);
+  /* an old look edit saves the old defaults (no Net profit in its catalog) */
+  const o = L.loadLayout('home', brand, oldDflt, oldCat, ['net_profit']);
+  L.saveLayout('home', brand, L.resizeTile(o, o.items[1].id, 'm'));
+  assert.ok(!settingNow(key, null).items.some(t => t.key === 'net_profit'));
+  /* the new look again: the tile is back, after Store sales, and the old look's change kept */
+  v = v7Load();
+  assert.deepEqual(v.items.map(t => t.key), ['store_sales', 'net_profit', 'orders']);
+  assert.equal(v.items[2].size, 'm');
+  saveSetting(key, null); saveSetting(NP.seededKey(brand), null);
+});
+
 await ok('the old look does not change: same defaults, catalog, keys; Net profit only behind isV7', () => {
   const src = fs.readFileSync(new URL('../pages/home/index.js', import.meta.url), 'utf8');
   assert.ok(src.includes("const keysNow = () => (isV7() ? [...METRIC_KEYS, NET_KEY] : METRIC_KEYS);"));

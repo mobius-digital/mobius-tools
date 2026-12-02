@@ -282,6 +282,9 @@ class HomePage {
     /* keep: the old look saves the one shared layout without dropping the new look's Net profit tile */
     const grid = tileGrid({ id: 'home', brandId: this.b.id, catalog: catalogNow(), defaults: defaultsNow(), pins, keep: [NET_KEY],
       onSave: v7 ? () => saveSetting(seededKey(this.b.id), true) : null,
+      /* a reset (either look) clears the placed mark: the defaults carry Net profit again, and a later old look save
+         without it gets it seeded back on the next new look visit */
+      onReset: () => saveSetting(seededKey(this.b.id), null),
       shapes: ['number', 'spark', 'bars', 'line', 'split'],
       toolbar: [h('span', { class: 'hm-tb-note' }, winText(this.win))],
       render: (t, { size }) => this.tile(t, size),

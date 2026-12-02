@@ -24,7 +24,7 @@ import { localDate, adRowsWindow } from '../../window.js';
 import { openAdPanel } from '../ads/detail.js';
 import { creativeFor, goalsFor, fadingFor, watchFor, thumbsFor, aovOf } from './ww/reads.js';
 import { drawWatch, watchTileText } from './ww/watch-view.js';
-import { WATCH_MIN, MIN_OPTIONS } from './ww/watch.js';
+import { WATCH_MIN, MIN_OPTIONS, paintLater } from './ww/watch.js';
 import { isV7 } from '../../look.js';
 import { tileModel, goalState, STATES, STATE_LABEL, groupRows, groupOf, groupName, GROUPS, SORTS, sortAds, filterAds, firstRows,
   fadingSummary, sourceLine, modelFor, tireColumns, crossesAt, weekColumns, hasGoal, cardGoal, goalWords, countText, meetingText, freshNow, rebindFadeRows, applyThumbs, DASH, FADE_MAX } from './ww/model.js';
@@ -330,13 +330,12 @@ function draw(root, ctx, { data, goals, model, fresh, alive, refresh }) {
      remaining reads stop when a newer run starts */
   /* the new look: every ad with $50+ spend, 50 a read, 2 reads at a time; each batch draws as it lands (one frame) */
   if (ads.length && V7) {
-    let frame = 0;
-    const paint = rows => {
+    /* a timer, not requestAnimationFrame: a hidden tab or pane never runs a frame, and a frame that never ran held
+       every later draw back, so the watch list stayed on "Checking" (2026-12-02, Lucky) */
+    const paint = paintLater(rows => {
       st.watchRows = rows;
       st.fading = new Set(rows.filter(r => r.state === 'fading').map(r => r.ad.id));
-      if (frame) return;
-      frame = requestAnimationFrame(() => { frame = 0; if (alive()) { drawFadeTile(); drawFading(); drawChips(); } });
-    };
+    }, () => { if (alive()) { drawFadeTile(); drawFading(); drawChips(); } });
     watchFor(brand, ads, { to: today, fresh, alive, onRows: paint }).then(rows => { if (alive()) paint(rows); },
       () => { if (alive()) { st.watchRows = null; swap(fadeEl, h('p', { class: 'ww-note' }, 'Could not read the days, so no ad is called fading.')); swap(fadeTile, h('span', null, 'Ads fading'), h('b', null, DASH), h('small', null, 'Could not read the days')); } });
   } else if (ads.length) {
