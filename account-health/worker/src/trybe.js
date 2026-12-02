@@ -1004,7 +1004,9 @@ export async function trybeTick(env, d, { force = false } = {}) {
   const missing = brands.filter(b => !all.some(a => a.act === b.act_id)).map(b => ({ act: b.act_id, name: noDash(String(b.name || '')) }));
   await putSetting(env, ASKS_KEY, JSON.stringify({ date: today, monday, brands: all, missing })).catch(e => out.errors.push(`asks: ${e.message}`));
   out.asks = asks.length; if (missing.length) out.asks_missing = missing.length;
-  out.discord = await discordWeekly(env, today, { d }).catch(e => ({ error: e.message }));
+  /* No automatic creator Discord posts (Cole 2026-12-02): the Monday post and Friday winners no longer go out on the
+     tick. POST /api/trybe/discord-weekly with a kind still posts one by hand. */
+  out.discord = { skipped: 'auto posts off (Cole 2026-12-02)' };
   /* The Tue/Wed/Thu "Question of the day" is OFF (Cole 2026-11-19: the bot asking questions every day felt weird).
      It no longer runs on the tick; POST /api/trybe/discord-daily still posts one by hand. The 5pm welcome and the
      Monday / Friday posts are unchanged. Talk in the servers comes from the team, in their own words. */
