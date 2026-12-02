@@ -55,7 +55,7 @@ function rows() {
     daily_insights: [{ act_id: NORTH_AD_ACCOUNT, date: day(-2), spend: 120 }],
     p_cost_health: [{ act_id: NORTH, verdict: 'good' }, { act_id: RIVER, verdict: 'broken' }],
     connections: [{ id: 'tw:north', brand_id: NORTH, kind: 'triple_whale', external_id: 'north-kites.shop.test', is_primary: 1 }],
-    settings: [{ key: `productTitles:${NORTH}`, value: JSON.stringify({ at: Date.now(), map: { p1: 'Red Kite', p2: 'Blue Kite' }, prices: { p1: 24, p2: 2 } }) },
+    settings: [{ key: `productTitles:${NORTH}`, value: JSON.stringify({ at: Date.now(), map: { p1: 'Red Kite', p2: 'Blue Kite' }, prices: { p1: 24, p2: 2 }, types: { p1: 'KITES' } }) },
       { key: `productNames:${NORTH}`, value: JSON.stringify({ p3: 'Old Kite' }) },
       { key: `productTitles:${RIVER}`, value: JSON.stringify({ at: Date.now(), map: { rp1: 'River Leaf Tin' }, prices: { rp1: 12 } }) }] };
 }
@@ -107,6 +107,10 @@ test('customers: the journey counts people, guests, product names and the window
   assert.deepEqual(j.gap_buckets.map(b => [b.from, b.to, b.customers]), [[0, 7, 0], [8, 30, 1], [31, 60, 0], [61, 90, 0], [91, 180, 0], [181, 365, 0], [366, null, 0]]);
   assert.equal(j.products.first[0].name, 'Blue Kite');
   assert.equal(j.products.next[0].name, 'Old Kite');
+  /* products.flow (v7 Customers): the $2 Blue Kite is an add-on, left out; c2's first order held only it, so c2 is out */
+  assert.deepEqual(j.products.flow.products, [{ id: 'p1', category: 'Kites', customers: 1, came_back: 1, median_days: 20, name: 'Red Kite',
+    next: [{ id: 'p3', category: null, customers: 1, median_days: 20, same: false, name: 'Old Kite' }] }]);
+  assert.deepEqual(j.products.flow.categories, [{ name: 'Kites', customers: 1, came_back: 1, median_days: 20, next: [{ name: 'No category', customers: 1, median_days: 20, same: false }] }]);
   assert.deepEqual(j.window, { from: day(-10), to: day(-1), orders: 2, returning_orders: 1, returning_share: 0.5, revenue: 140, returning_revenue: 90 });
   assert.equal(j.curve.find(c => c.days === 30).customers, 1);
 });

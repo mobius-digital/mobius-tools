@@ -13,8 +13,8 @@
   "margin_pct": null,
   "window": {
     "days": 5,
-    "from": "2026-11-20",
-    "to": "2026-11-24"
+    "from": "2026-11-15",
+    "to": "2026-11-19"
   },
   "headline": {
     "cac": 25,
@@ -69,10 +69,10 @@
   "journey": {
     "have": true,
     "history": {
-      "from": "2026-05-09",
-      "to": "2026-11-22",
+      "from": "2026-05-04",
+      "to": "2026-11-17",
       "days": 198,
-      "reliable_from": "2026-07-08",
+      "reliable_from": "2026-07-03",
       "complete": false
     },
     "customers": 3,
@@ -135,7 +135,7 @@
           {
             "from": 15,
             "to": 29,
-            "customers": 0
+            "customers": 1
           },
           {
             "from": 30,
@@ -196,8 +196,8 @@
       },
       {
         "order": 3,
-        "customers": 0,
-        "median_days": null,
+        "customers": 1,
+        "median_days": 77,
         "buckets": [
           {
             "from": 0,
@@ -227,7 +227,7 @@
           {
             "from": 75,
             "to": 89,
-            "customers": 0
+            "customers": 1
           },
           {
             "from": 90,
@@ -388,14 +388,14 @@
         "cac": null,
         "ltv_cac_90": null,
         "ltv_cac_365": null,
-        "age_days": 205,
+        "age_days": 200,
         "ltv_by_month": [
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
+          40,
+          40,
+          40,
+          40,
+          40,
+          40,
           null,
           null,
           null,
@@ -418,11 +418,11 @@
         "cac": null,
         "ltv_cac_90": null,
         "ltv_cac_365": null,
-        "age_days": 113,
+        "age_days": 108,
         "ltv_by_month": [
-          null,
-          null,
-          null,
+          140,
+          140,
+          140,
           null,
           null,
           null,
@@ -448,7 +448,7 @@
         "cac": 25,
         "ltv_cac_90": null,
         "ltv_cac_365": null,
-        "age_days": 21,
+        "age_days": 16,
         "ltv_by_month": [
           null,
           null,
@@ -467,6 +467,45 @@
     ],
     "products": {
       "coverage": 1,
+      "flow": {
+        "min_price": 5,
+        "products": [
+          {
+            "id": "p1",
+            "category": "Kites",
+            "customers": 1,
+            "came_back": 1,
+            "median_days": 20,
+            "next": [
+              {
+                "id": "p3",
+                "category": null,
+                "customers": 1,
+                "median_days": 20,
+                "same": false,
+                "name": "Old Kite"
+              }
+            ],
+            "name": "Red Kite"
+          }
+        ],
+        "categories": [
+          {
+            "name": "Kites",
+            "customers": 1,
+            "came_back": 1,
+            "median_days": 20,
+            "next": [
+              {
+                "name": "No category",
+                "customers": 1,
+                "median_days": 20,
+                "same": false
+              }
+            ]
+          }
+        ]
+      },
       "first": [
         {
           "id": "p2",
@@ -532,8 +571,8 @@
       ]
     },
     "window": {
-      "from": "2026-11-20",
-      "to": "2026-11-24",
+      "from": "2026-11-15",
+      "to": "2026-11-19",
       "orders": 2,
       "returning_orders": 1,
       "returning_share": 0.5,

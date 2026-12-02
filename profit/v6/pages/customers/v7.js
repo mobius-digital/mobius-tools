@@ -1,29 +1,35 @@
-/* Customers, v7 look (Cole's Dec 1 walkthrough). Drawn by pages/customers/value.js when html[data-look="v7"] is on.
-   Benchmarks: Wellcopy / Lifetimely "time between orders" (repeat timing), Peel (LTV by cohort grid, audience
-   overlap Venn), Triple Whale (cohorts with payback).
+/* Customers, v7 look (Cole's Dec 1 walkthrough; the flagship page of the new look, Dec 2). Drawn by
+   pages/customers/value.js when html[data-look="v7"] is on.
+   Benchmarks: Wellcopy and Lifetimely "time between orders" (repeat timing by order number), Peel (LTV by cohort grid,
+   audience overlap, "what to send next" ideas), Triple Whale (Product Journey from a chosen first product, cohorts with
+   payback, Channel Overlap).
 
-   Top to bottom, every block saying the window it uses in its head (Cole: "unclear what window it uses"):
+   The story reads top to bottom: who comes back, when, what they buy next, what to do about it, then the detail.
+     story        one paragraph from the numbers below ("About 3 in 10 customers buy again. Most often ...")
      tiles        90-day LTV, cost to win a customer, LTV / cost, repeat rate
-     worth        what a customer is worth over time (days spaced as days) against what one costs to win, payback marked
-     timing       days to the 2nd, 3rd and 4th order side by side: 15 day bins, the running total, the median
-     overlap      a Venn of the two biggest ad channels: orders only one touched, orders both touched (the range)
+     timing       days to the 2nd, 3rd and 4th order as bars side by side in the same 30 day buckets, a sentence on top
+     journey      what first-time buyers of a product (or category) buy in their 2nd order: pick a first product, its
+                  flow to the next ones (customers, share of the ones who came back, days later), a sentence on top
+     ideas        what to offer next: labeled suggestions built from the two blocks above, never sent or scheduled
+     worth        what a customer is worth over time against what one costs to win, payback marked
      cohorts      the cohort grid: sales per customer by month since the first order, shaded, payback month outlined
-   Numbers come from metrics.js shapers and the /api/customers answer; nothing is worked out beyond shares and the
-   customer-weighted average row. */
+     overlap      the channel Venn and the ranked ad paths
+   Every block says the window it uses in its head (Cole: "unclear what window it uses"). Numbers come from metrics.js
+   shapers and the /api/customers answer; nothing is worked out here beyond shares and the cohort average row. */
 
-import { h, addStyles, svgNode } from '../../kit.js';
+import { h, addStyles, svgNode, segmented } from '../../kit.js';
 import { numText } from '../../kit/number.js';
 import * as M from '../../metrics.js';
-import { sized, hoverLayer, esc, linesChart, V7_CSS } from '../metric/v7.js';
-import { monthName } from './model.js';
+import { sized, hoverLayer, esc, linesChart, barPath, niceMax, axisText, V7_CSS } from '../metric/v7.js';
+import { monthName, nth, storySentence, timingSentence, timingFollow, journeySentence, ideaText, monthWords, realName } from './model.js';
 import { sourceLogo } from '../../icons.js';
 
 const okN = v => v != null && v !== '' && isFinite(+v);
 const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const longDate = d => (d && /^\d{4}-\d{2}-\d{2}/.test(d) ? MON[+d.slice(5, 7) - 1] + ' ' + +d.slice(8, 10) + ', ' + d.slice(0, 4) : '');
-const ORD = { 2: '2nd order', 3: '3rd order', 4: '4th order' };
 const CH = { meta: 'Meta', google: 'Google', tiktok: 'TikTok', pinterest: 'Pinterest' };
 const chId = name => { const n = String(name || '').toLowerCase(); return Object.keys(CH).find(k => n.includes(k)) || null; };
+const pct = v => (okN(v) ? Math.round(v * 100) + '%' : '');
 
 function sec(title, when, ...kids) {
   return h('section', { class: 'cv-sec' }, h('header', { class: 'cv-h' }, h('h2', null, title), when ? h('span', { class: 'cv-when' }, when) : null), ...kids);
@@ -41,19 +47,42 @@ export function renderV7(el, ctx, d) {
   const mctx = { brand: ctx.brand, win: ctx.win, asOf: d.asOf };
   const tiles = M.valueTilesFrom(d.answer, d.cost, mctx);
   const curve = M.ltvCurveFrom(d.answer, tiles.cost, mctx);
+  const timing = M.repeatTimingFrom(d.answer, mctx);
+  const journey = M.productJourneyFrom(d.answer, mctx, { by: 'product' });
+  const ideas = M.nextOfferIdeasFrom(d.answer, mctx);
   const hist = j.history || {};
   const allHist = 'All order history, ' + longDate(hist.from) + ' to ' + longDate(hist.to);
   const page = h('div', { class: 'cv' });
+
+  /* the story: the page in one paragraph, from the same numbers as the blocks under it */
+  const story = storySentence(tiles.repeat.value, timing, journey);
+  if (story) page.append(h('p', { class: 'cv-story' }, story));
 
   /* the tiles: headline numbers in the app's data orange (Cole's one orange rule); green or red only for the one goal
      state (LTV over cost) */
   const t = tiles;
   const ratioTone = okN(t.ratio.value) ? (t.ratio.value >= 1 ? 'good' : 'bad') : null;
   page.append(h('div', { class: 'cv-tiles' },
+    tile('Repeat rate', okN(t.repeat.value) ? numText(t.repeat.value, 'pct') : 'Not in yet', 'Customers who ordered 2 or more times'),
     tile('90-day LTV', okN(t.ltv.value) ? numText(t.ltv.value, 'money', { cur }) : 'Not in yet', 'Sales per customer in their first 90 days'),
     tile('Cost to win a customer', okN(t.cost.value) ? numText(t.cost.value, 'money', { cur }) : 'Not in yet', 'Ad spend over new customers, last 90 days'),
-    tile('LTV / cost', okN(t.ratio.value) ? numText(t.ratio.value, 'ratio') : 'Not in yet', okN(t.ratio.value) ? (t.ratio.value >= 1 ? 'Pays back their cost within 90 days' : 'Not paid back within 90 days') : (t.ratio.stateNote || ''), ratioTone),
-    tile('Repeat rate', okN(t.repeat.value) ? numText(t.repeat.value, 'pct') : 'Not in yet', 'Customers who ordered 2 or more times')));
+    tile('LTV / cost', okN(t.ratio.value) ? numText(t.ratio.value, 'ratio') : 'Not in yet', okN(t.ratio.value) ? (t.ratio.value >= 1 ? 'Pays back their cost within 90 days' : 'Not paid back within 90 days') : (t.ratio.stateNote || ''), ratioTone)));
+
+  /* when they come back: 2nd, 3rd and 4th order side by side in the same buckets (Wellcopy), a sentence on top */
+  if (timing.state === 'ok' && timing.series.length) {
+    const say = timingSentence(timing), follow = timingFollow(timing);
+    page.append(sec('When customers buy again', allHist,
+      say ? h('p', { class: 'cv-lead' }, say) : null,
+      timingChart(timing),
+      follow ? h('p', { class: 'cv-say' }, follow) : null,
+      timing.series.length === 1 ? h('p', { class: 'cv-say muted' }, 'The 3rd and 4th order show here after the next customer data update.') : null));
+  }
+
+  /* what they buy next: pick a first product, see what the ones who came back bought in their 2nd order */
+  if (journey.state === 'ok') page.append(journeySection(d.answer, mctx, journey));
+
+  /* what to offer next: suggestions only, built from the two blocks above */
+  if (ideas.ideas.length) page.append(ideasSection(ideas.ideas));
 
   /* worth vs cost: days spaced as days from the first order, the payback day marked on the chart */
   if (curve.points.filter(p => okN(p.ltv) && !p.low).length >= 1) {
@@ -78,70 +107,182 @@ export function renderV7(el, ctx, d) {
         curve.margin != null ? { cls: 'aft', label: 'After product cost', value: numText(pts[i].afterCost, 'money', { cur }) } : null].filter(Boolean),
         note: cost != null && okN(pts[i].ltv) ? (pts[i].ltv >= cost ? numText(pts[i].ltv / cost, 'ratio') + ' the cost to win' : 'Under the cost to win') : null }) });
     page.append(sec('What a customer is worth over time', allHist,
+      payback ? h('p', { class: 'cv-lead' }, payback) : null,
       h('div', { class: 'cv-lg' }, h('span', null, h('i', { class: 'sw cur' }), 'Sales per customer'), curve.margin != null ? h('span', null, h('i', { class: 'sw aft' }), 'After product cost') : null, cost != null ? h('span', null, h('i', { class: 'sw dash' }), 'Cost to win a customer, last 90 days') : null),
-      chart, payback ? h('p', { class: 'cv-say' }, payback) : null));
+      chart));
   }
-
-  /* when they buy again: plain counts in five ranges, one card per order number, a sentence on top (Cole: "Most
-     people who buy again do it 31 to 60 days later"). No percentages, no medians. */
-  const byOrder = (j.gap_by_order && j.gap_by_order.length ? j.gap_by_order : [{ order: 2, customers: (j.gap_buckets || []).reduce((s2, x) => s2 + (+x.customers || 0), 0), buckets: j.gap_buckets || [] }])
-    .filter(g => g && g.buckets && g.buckets.length && g.customers > 0);
-  if (byOrder.length) {
-    const one = byOrder.length === 1;
-    page.append(sec('When customers buy again', allHist,
-      h('div', { class: 'cv-rt' + (one ? ' one' : '') }, byOrder.map(g => againCard(g))),
-      one ? h('p', { class: 'cv-say muted' }, 'The 3rd and 4th order show here after the next customer data update.') : null));
-  }
-
-  /* which ads buyers clicked: the order paths ranked with plain counts, the way Triple Whale's Customer Journey lists
-     them (Triple Whale and Peel do not use a Venn for channels; this reads faster) */
-  const ov = d.paths ? M.overlapFrom(d.paths, mctx) : null;
-  const paths = ov && ov.state === 'ok' ? pathList(ov) : null;
-  /* the Venn first (Triple Whale's Channel Overlap), the ranked paths under it */
-  const venn = d.paths ? vennPicker(d.paths, cur) : null;
-  if (venn) page.append(sec('Which ad channels reached the same buyers', (ctx.win.label ? ctx.win.label + ', ' : '') + (ctx.win.dates || '') + ', orders with an ad click', venn));
-  if (paths) page.append(sec('Which ads buyers clicked before they ordered', (ctx.win.label ? ctx.win.label + ', ' : '') + (ctx.win.dates || '') + ', orders with an ad click', paths));
 
   /* the cohort grid */
   const grid = cohortGrid(j.cohorts || [], cur);
   if (grid) page.append(sec('Sales per customer, by first order month', grid.dataset.range + '. Each row is the customers whose first order was that month (30 or more)', grid));
 
+  /* the channels: the Venn first (Triple Whale's Channel Overlap), the ranked paths under it */
+  const ov = d.paths ? M.overlapFrom(d.paths, mctx) : null;
+  const paths = ov && ov.state === 'ok' ? pathList(ov) : null;
+  const venn = d.paths ? vennPicker(d.paths, cur) : null;
+  if (venn) page.append(sec('Which ad channels reached the same buyers', (ctx.win.label ? ctx.win.label + ', ' : '') + (ctx.win.dates || '') + ', orders with an ad click', venn));
+  if (paths) page.append(sec('Which ads buyers clicked before they ordered', (ctx.win.label ? ctx.win.label + ', ' : '') + (ctx.win.dates || '') + ', orders with an ad click', paths));
+
   el.append(page);
 }
 
-/* five plain ranges, whatever bins the server sent (15 day bins, or the older 7 / 30 / 60 / 90 / 180 / 365 ones) */
-const RANGES = [
-  { from: 0, to: 30, label: 'Within a month' },
-  { from: 31, to: 60, label: '1 to 2 months' },
-  { from: 61, to: 90, label: '2 to 3 months' },
-  { from: 91, to: 180, label: '3 to 6 months' },
-  { from: 181, to: null, label: 'Over 6 months' },
-];
-const WORDS = { 'Within a month': 'within a month', '1 to 2 months': '1 to 2 months later', '2 to 3 months': '2 to 3 months later', '3 to 6 months': '3 to 6 months later', 'Over 6 months': 'over 6 months later' };
-/** A bin goes to the range its middle day falls in. */
-function rangesOf(buckets) {
-  const out = RANGES.map(r => ({ ...r, n: 0 }));
-  for (const bk of buckets || []) {
-    const mid = bk.to == null ? bk.from + 1 : (bk.from + bk.to) / 2;
-    const r = out.find(x => mid >= x.from - 0.5 && (x.to == null || mid <= x.to + 0.5)) || out[out.length - 1];
-    r.n += +bk.customers || 0;
-  }
-  return out;
+/* ---------- repeat timing: bars side by side by order number ---------- */
+/* One hue, the vivid step for the 2nd order, deeper for the 3rd and 4th; every step 3:1 or more against the card in both
+   themes (light #E2661A 3.4, #A8400A, #6E2504 on #FFFFFF; dark #FFA060, #DA6A22, #A84D14 3.3 on #151311), and the
+   dataviz ordinal check passes in both. Text never wears these colors. */
+const ORDER_CLS = { 2: 'o2', 3: 'o3', 4: 'o4' };
+function timingChart(tm) {
+  /* Cole: plain counts of people, no percentages, no medians. Bars are people per bucket per order number. */
+  const n = tm.ranges.length, S = tm.series, k = S.length;
+  const max = Math.max(...S.flatMap(s => s.counts.filter(okN)));
+  const { top, step } = niceMax(max);
+  const L = 44, R = 8, T = 22, H = 300;
+  const short = r => (r.to == null ? r.from + '+' : r.from + '-' + r.to);
+  const geo = W => { const pw = W - L - R, slot = pw / n; const tilt = slot < 46; return { pw, slot, tilt, B: tilt ? 70 : 50 }; };
+  const draw = W => {
+    const { pw, slot, tilt, B } = geo(W), ph = H - T - B, gap = 2;
+    const bw = Math.max(4, Math.min(26, (slot * 0.74 - gap * (k - 1)) / k));
+    const y = v => T + ph - (v / top) * ph;
+    let s = `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="People by days since the order before, for the ${esc(S.map(x => nth(x.order)).join(', '))} order">`;
+    for (let v = 0; v <= top + 1e-9; v += step) s += `<line class="v7c-g${v === 0 ? ' base' : ''}" x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}"/><text class="v7c-ax" x="${L - 8}" y="${y(v) + 4}" text-anchor="end">${esc(axisText(v, 'count'))}</text>`;
+    const base = T + ph;
+    for (let i = 0; i < n; i++) {
+      const cx = L + slot * i + slot / 2, x0 = cx - (k * bw + (k - 1) * gap) / 2;
+      S.forEach((sr, si) => {
+        const v = sr.counts[i];
+        if (!okN(v) || v <= 0) return;
+        const hh = Math.max(1, (v / top) * ph);
+        s += `<path class="cv-tb ${ORDER_CLS[sr.order] || 'o4'}" data-i="${i}" d="${barPath(x0 + si * (bw + gap), y(v), bw, hh)}"/>`;
+        /* one direct label: the tallest bar of the 2nd order, as a count */
+        if (si === 0 && i === sr.top && bw >= 16) s += `<text class="cv-tbv" x="${x0 + bw / 2}" y="${y(v) - 6}" text-anchor="middle">${esc(numText(v, 'count'))}</text>`;
+      });
+      /* ticks: the whole range when the slot is wide, a short one, tilted, on a phone */
+      s += tilt ? `<text class="v7c-ax" transform="translate(${cx + 3},${base + 12}) rotate(-40)" text-anchor="end">${esc(short(tm.ranges[i]))}</text>`
+        : `<text class="v7c-ax" x="${cx}" y="${base + 17}" text-anchor="middle">${esc(slot < 80 ? short(tm.ranges[i]) : tm.ranges[i].label.replace(/ days$/, ''))}</text>`;
+    }
+    s += `<text class="v7c-ax cv-axt" x="${L + pw / 2}" y="${H - 4}" text-anchor="middle">Days since the order before</text>`;
+    return s + '</svg>';
+  };
+  const chart = sized(draw, { height: H, hover: (box, svg, tip, W) => {
+    const { slot, B } = geo(W);
+    hoverLayer(box, svg, tip, { n, x: i => L + slot * i + slot / 2, plotTop: T, plotBottom: H - B, rows: i => ({
+      title: tm.ranges[i].label + ' after the order before',
+      lines: S.map(sr => ({ cls: ORDER_CLS[sr.order] || 'o4', label: nth(sr.order) + ' order', value: numText(sr.counts[i], 'count') + ' people' })) }) });
+    box.setAttribute('aria-label', 'Repeat timing chart. Arrow keys move along the time buckets.');
+  } });
+  const legend = h('div', { class: 'cv-lg cv-tlg' }, S.map(sr => h('span', null, h('i', { class: 'sw ' + (ORDER_CLS[sr.order] || 'o4') }), h('b', null, nth(sr.order) + ' order'), h('span', { class: 'muted' }, 'of ' + numText(sr.total, 'count') + ' people'))));
+  /* the table view under the chart: every count, for a screen reader and for anyone who wants the numbers */
+  const table = h('details', { class: 'cv-fold' }, h('summary', null, 'See the numbers'),
+    h('div', { class: 'cv-gwrap' }, h('table', { class: 'cv-gt cv-tt' },
+      h('thead', null, h('tr', null, h('th', { class: 'l' }, 'Days since the order before'), S.map(sr => h('th', null, nth(sr.order) + ' order')))),
+      h('tbody', null, tm.ranges.map((r, i) => h('tr', null, h('th', { class: 'l', scope: 'row' }, r.label), S.map(sr => h('td', { class: 'num' }, numText(sr.counts[i], 'count')))))),
+      h('tfoot', null, h('tr', null, h('th', { class: 'l', scope: 'row' }, 'People'), S.map(sr => h('td', { class: 'num' }, numText(sr.total, 'count'))))))));
+  return h('div', { class: 'cv-timing' }, legend, chart, table);
 }
-/* one order number: "Most people who place a 2nd order do it within a month", then five rows with counts */
-function againCard(g) {
-  const rows = rangesOf(g.buckets);
-  const total = rows.reduce((t, r) => t + r.n, 0);
-  const top = rows.reduce((m, r) => (r.n > m.n ? r : m), rows[0]);
-  const max = Math.max(1, ...rows.map(r => r.n));
-  const nth = ORD[g.order] || 'order ' + g.order;
-  return h('div', { class: 'cv-ag' },
-    h('div', { class: 'cv-ag-h' }, h('span', null, nth[0].toUpperCase() + nth.slice(1)), h('span', { class: 'muted' }, numText(total, 'count') + ' people')),
-    h('p', { class: 'cv-ag-say' }, 'The biggest group places its ' + nth + ' ', h('b', null, WORDS[top.label]), ' (' + numText(top.n, 'count') + ' of ' + numText(total, 'count') + ' people).'),
-    h('div', { class: 'cv-ag-rows', role: 'list' }, rows.map(r => h('div', { class: 'cv-ag-r' + (r === top ? ' is-top' : ''), role: 'listitem' },
-      h('span', { class: 'cv-ag-l' }, r.label),
-      h('span', { class: 'cv-ag-t' }, h('i', { style: { width: Math.max(r.n ? 2 : 0, (r.n / max) * 100) + '%' } })),
-      h('b', { class: 'num' }, numText(r.n, 'count'))))));
+
+/* ---------- what they buy next ---------- */
+function journeySection(answer, mctx, first) {
+  let by = 'product', pick = null;
+  const body = h('div', { class: 'cv-jr' });
+  const lead = h('p', { class: 'cv-lead', 'aria-live': 'polite' });
+  const head = h('header', { class: 'cv-h' }, h('h2', null, 'What they buy next'), h('span', { class: 'cv-when' }, 'All order history. A customer’s first order, then their 2nd order'));
+  const toggle = first.hasCategories ? segmented([{ id: 'product', label: 'Products' }, { id: 'category', label: 'Categories' }], 'product', id => { by = id; pick = null; draw(); }, { label: 'Group by', size: 'sm' }) : null;
+  if (toggle) head.append(h('span', { class: 'cv-hx' }, toggle));
+  const note = h('p', { class: 'cv-say muted' }, 'Gifts and add-ons under $5 are left out. A 2nd order can hold more than one product, so the shares can add up past 100%.');
+  const draw = () => {
+    const pj = by === 'product' ? first : M.productJourneyFrom(answer, mctx, { by });
+    const rows = pj.rows.slice(0, 6);
+    if (!rows.length) { body.replaceChildren(h('p', { class: 'cv-say muted' }, 'No product history yet.')); lead.textContent = ''; return; }
+    const sel = rows.find(r => r.key === pick) || rows[0];
+    pick = sel.key;
+    lead.textContent = journeySentence(sel, by);
+    const list = h('div', { class: 'cv-jl', role: 'radiogroup', 'aria-label': by === 'product' ? 'First product' : 'First category' }, rows.map(r => {
+      const on = r.key === sel.key;
+      const b = h('button', { type: 'button', role: 'radio', 'aria-checked': String(on), tabindex: on ? '0' : '-1', class: 'cv-jli' + (on ? ' on' : ''), dataset: { key: r.key } },
+        h('span', { class: 'cv-jln' }, r.name),
+        h('span', { class: 'cv-jlm' }, numText(r.customers, 'count') + ' first-time buyers'),
+        r.backRate != null ? h('span', { class: 'cv-jlr' }, h('span', { class: 'cv-jlt' }, h('i', { style: { width: Math.max(2, r.backRate * 100) + '%' } })), h('b', { class: 'num' }, pct(r.backRate) + ' came back')) : null);
+      b.addEventListener('click', () => { pick = r.key; draw(); body.querySelector('.cv-jli.on')?.focus(); });
+      return b;
+    }));
+    list.addEventListener('keydown', e => {
+      const i = rows.findIndex(r => r.key === pick);
+      const jx = e.key === 'ArrowDown' || e.key === 'ArrowRight' ? (i + 1) % rows.length : e.key === 'ArrowUp' || e.key === 'ArrowLeft' ? (i - 1 + rows.length) % rows.length : -1;
+      if (jx < 0) return; e.preventDefault(); pick = rows[jx].key; draw(); body.querySelector('.cv-jli.on')?.focus();
+    });
+    body.replaceChildren(list, h('div', { class: 'cv-jf' }, flowPicture(sel, by)));
+  };
+  draw();
+  return h('section', { class: 'cv-sec' }, head, lead, body, note);
+}
+
+/* One first product to the products the ones who came back bought next (Triple Whale's Product Journey). The node on
+   the left is exactly the people who came back (the number in the caption). Each ribbon is as thick as the people who
+   bought that product next; "Something else" holds the returners left over, so the heights add up to the printed
+   numbers. A 2nd order can hold two of the listed products: when the ribbons add up past the returners, their left
+   ends are scaled into the node and the right ends keep their true size. */
+function flowPicture(row, by) {
+  const next = row.next.filter(x => realName(x.name)).slice(0, 5);
+  if (!next.length) return h('p', { class: 'cv-say muted' }, 'Nobody who came back bought a listed product yet.');
+  const listed = next.reduce((t, x) => t + (x.customers || 0), 0);
+  const back = row.cameBack != null ? row.cameBack : listed;
+  const other = Math.max(0, back - listed);
+  const items = [...next.map((x, i) => ({ ...x, top: i === 0 })), ...(other > 0 ? [{ name: by === 'category' ? 'Something else' : 'Something else', customers: other, other: true }] : [])];
+  const H = Math.max(280, items.length * 64 + 48);
+  const draw = W => {
+    const narrow = W < 560;
+    const lx = narrow ? 4 : 8, nw = 10, T = 30, gapR = 12, room = narrow ? 150 : 250;
+    const rx = Math.max(Math.round(W * 0.38), W - room - nw - 10);
+    const rightTotal = items.reduce((t, x) => t + x.customers, 0);
+    const scale = (H - T - 12 - gapR * (items.length - 1)) / Math.max(rightTotal, back);
+    const leftH = back * scale, squeeze = rightTotal > back ? back / rightTotal : 1;
+    let s = `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(row.name)}: what the ${esc(numText(back, 'count'))} who came back bought next">`;
+    s += `<text class="cv-fh" x="${lx}" y="16">${esc(numText(back, 'count'))} came back</text><text class="cv-fh" x="${rx}" y="16">${esc(by === 'product' ? 'In their 2nd order' : 'Category in their 2nd order')}</text>`;
+    let ly = T, ry = T;
+    /* label spots: each at its node's middle, pushed down so labels never sit on each other (2 lines wide, 3 on a phone) */
+    const lineH = 16, block = narrow ? 3 * lineH : 2 * lineH;
+    const mids = []; { let yy = T; items.forEach(x => { const hr = Math.max(2, x.customers * scale); mids.push(yy + hr / 2); yy += hr + gapR; }); }
+    const spot = []; mids.forEach((m, i) => { spot.push(Math.max(m, i ? spot[i - 1] + block + 6 : T + block / 2)); });
+    const over = spot.length ? spot[spot.length - 1] + block / 2 - (H - 4) : 0;
+    if (over > 0) for (let i = spot.length - 1; i >= 0; i--) spot[i] = Math.max(T + block / 2, Math.min(spot[i] - over, i < spot.length - 1 ? spot[i + 1] - block - 6 : Infinity));
+    items.forEach((x, idx) => {
+      const hr = Math.max(2, x.customers * scale), hl = Math.max(1, x.customers * scale * squeeze);
+      const c = (lx + nw + rx) / 2, cls = x.other ? ' other' : x.top ? ' top' : '';
+      s += `<path class="cv-rib${cls}" d="M${lx + nw},${ly} C${c},${ly} ${c},${ry} ${rx},${ry} L${rx},${ry + hr} C${c},${ry + hr} ${c},${ly + hl} ${lx + nw},${ly + hl} Z"><title>${esc((x.other ? 'Something else or nothing listed' : x.name) + ': ' + numText(x.customers, 'count') + ' people')}</title></path>`;
+      s += `<rect class="cv-fn${cls}" x="${rx}" y="${ry}" width="${nw}" height="${hr}" rx="2"/>`;
+      const ty = spot[idx], tx = rx + nw + 10;
+      const name = x.other ? 'Something else' : x.same ? x.name + (by === 'product' ? ' again' : '') : x.name;
+      const count = numText(x.customers, 'count') + ' people' + (x.share != null && !x.other ? ', ' + pct(x.share) : '');
+      const when = x.medianDays != null && !x.other ? monthWords(x.medianDays) : '';
+      const fit = (str, px) => (str.length * px > room ? str.slice(0, Math.max(4, Math.floor(room / px) - 1)) + '…' : str);
+      if (Math.abs(ty - (ry + hr / 2)) > 2) s += `<path class="cv-vlead" d="M${rx + nw + 2} ${(ry + hr / 2).toFixed(1)} L${tx - 3} ${(ty - block / 2 + 8).toFixed(1)}"/>`;
+      const y0 = ty - block / 2 + 12;
+      s += `<text class="cv-fl${x.other ? ' other' : ''}" x="${tx}" y="${y0}">${esc(fit(name, 7.6))}</text>`;
+      if (narrow) s += `<text class="cv-fs" x="${tx}" y="${y0 + lineH}">${esc(fit(count, 6.6))}</text>` + (when ? `<text class="cv-fs" x="${tx}" y="${y0 + 2 * lineH}">${esc(fit(when, 6.6))}</text>` : '');
+      else s += `<text class="cv-fs" x="${tx}" y="${y0 + lineH}">${esc(fit(count + (when ? ', ' + when : ''), 6.6))}</text>`;
+      ly += hl; ry += hr + gapR;
+    });
+    s += `<rect class="cv-fn top" x="${lx}" y="${T}" width="${nw}" height="${leftH}" rx="2"/>`;
+    return s + '</svg>';
+  };
+  const pic = sized(draw, { height: H });
+  pic.classList.add('cv-flow');
+  const when = row.medianDays != null ? ', usually ' + monthWords(row.medianDays) : '';
+  const leftNote = h('p', { class: 'cv-fcap' }, h('b', null, realName(row.name) ? row.name : 'A product the store no longer lists'),
+    row.cameBack != null ? ' · ' + numText(row.cameBack, 'count') + ' of ' + numText(row.customers, 'count') + ' first-time buyers came back' + when : '');
+  return h('div', { class: 'cv-fwrap' }, leftNote, pic);
+}
+
+/* ---------- what to offer next ---------- */
+function ideasSection(list) {
+  return sec('What to offer next', 'Suggestions from the numbers above. Nothing here sends or schedules anything',
+    h('ol', { class: 'cv-ideas' }, list.map(i => {
+      const x = ideaText(i);
+      return h('li', { class: 'cv-idea' },
+        h('span', { class: 'cv-itag' }, 'Suggestion', h('span', { class: 'muted' }, ' · ' + x.kind)),
+        h('p', { class: 'cv-it' }, x.title),
+        h('p', { class: 'cv-iw' }, x.why));
+    })));
 }
 
 /* the order paths, ranked: only one ad channel, two together, and the rest; counts of orders, biggest first */
@@ -451,13 +592,6 @@ svg.hov .cv-vc:not(.on) { opacity: .35; }
 .sw.bar { background: var(--data); }
 .sw.cum, .v7c-l .sw.cum { background: var(--v7-cmp); border-radius: 50%; }
 .sw.med { width: 0; height: 12px; border-radius: 0; border-left: 2px dashed var(--ink); }
-.cv-rt { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
-.cv-rt.one { grid-template-columns: minmax(0, 1fr); max-width: 620px; }
-.cv-rp { display: grid; gap: 4px; padding: 16px 16px 10px; border-radius: 14px; box-shadow: inset 0 0 0 1px var(--line); min-width: 0; }
-.cv-rph { display: flex; justify-content: space-between; gap: 8px; font-size: 12.5px; font-weight: 600; color: var(--ink); }
-.cv-rph .muted { font-weight: 400; }
-.cv-rpm { display: flex; align-items: baseline; gap: 2px; margin-bottom: 4px; font-size: 13px; color: var(--ink-2); }
-.cv-rpm b { font-family: 'Bricolage Grotesque', inherit; font-size: 30px; font-weight: 600; color: var(--ink); letter-spacing: -.01em; margin-right: 4px; }
 .cv-bar { fill: var(--data); transition: opacity 120ms ease; }
 .cv-cum { fill: none; stroke: var(--v7-cmp); stroke-width: 2; stroke-linejoin: round; }
 .cv-cumd { fill: var(--surface); stroke: var(--v7-cmp); stroke-width: 2; }
@@ -511,6 +645,60 @@ svg.hov .cv-vc:not(.on) { opacity: .35; }
 .cv-gt td.cv-e { background: var(--surface-2); }
 .cv-gt tfoot th, .cv-gt tfoot td { padding-top: 10px; font-weight: 650; color: var(--ink); text-align: right; box-shadow: inset 0 1px 0 var(--line-strong); border-radius: 0; }
 .cv-gt tfoot th.l { text-align: left; }
-@media (max-width: 1100px) { .cv-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } .cv-rt { grid-template-columns: minmax(0, 1fr); } .cv-venn { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 1100px) { .cv-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } .cv-venn { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 600px) { .cv-sec { padding: 16px; } .cv-tv { font-size: 26px; } .cv-tile { padding: 14px; } .cv-tiles { gap: 10px; } }
+/* v7 Customers flagship (2026-12-02): the story, the lead sentences, repeat timing, the product journey, the ideas */
+.cv { --cv-o2: #E2661A; --cv-o3: #A8400A; --cv-o4: #6E2504; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .cv { --cv-o2: #FFA060; --cv-o3: #DA6A22; --cv-o4: #A84D14; } }
+:root[data-theme="dark"] .cv { --cv-o2: #FFA060; --cv-o3: #DA6A22; --cv-o4: #A84D14; }
+.cv-story { margin: 6px 0 4px; max-width: 60ch; font-family: 'Bricolage Grotesque', inherit; font-size: 23px; line-height: 1.32; font-weight: 500; letter-spacing: -.012em; color: var(--ink); text-wrap: pretty; }
+.cv-lead { margin: 0; max-width: 70ch; font-size: 15.5px; line-height: 1.45; font-weight: 600; color: var(--ink); text-wrap: pretty; }
+.cv-h .cv-hx { margin-left: auto; }
+.cv-timing { display: grid; gap: 10px; }
+.cv-tlg { gap: 8px 20px; font-size: 12.5px; }
+.cv-tlg b { font-weight: 600; color: var(--ink); }
+.sw.o2, .v7c-l .sw.o2 { background: var(--cv-o2); } .sw.o3, .v7c-l .sw.o3 { background: var(--cv-o3); } .sw.o4, .v7c-l .sw.o4 { background: var(--cv-o4); }
+.cv-tb { transition: opacity 120ms ease; }
+.cv-tb.o2 { fill: var(--cv-o2); } .cv-tb.o3 { fill: var(--cv-o3); } .cv-tb.o4 { fill: var(--cv-o4); }
+.cv-timing svg:has(.cv-tb.on) .cv-tb:not(.on) { opacity: .4; }
+.cv-tbv { fill: var(--ink); font-size: 11.5px; font-weight: 650; font-variant-numeric: tabular-nums; }
+.cv-axt { fill: var(--muted); }
+.cv-fold { font-size: 13px; }
+.cv-fold summary { cursor: pointer; width: max-content; padding: 4px 0; font-weight: 600; color: var(--ink-2); }
+.cv-fold[open] summary { margin-bottom: 8px; }
+.cv-tt { max-width: 640px; }
+.cv-jr { display: grid; grid-template-columns: minmax(220px, 300px) minmax(0, 1fr); gap: 28px; align-items: start; }
+.cv-jl { display: grid; gap: 4px; align-content: start; }
+.cv-jli { display: grid; gap: 5px; padding: 10px 12px; border: 0; border-radius: 12px; background: transparent; color: var(--ink); font: inherit; text-align: left; cursor: pointer; box-shadow: inset 0 0 0 1px transparent; transition: background-color 160ms ease, box-shadow 160ms ease, transform 120ms var(--ease-out, ease-out); }
+@media (hover: hover) and (pointer: fine) { .cv-jli:not(.on):hover { background: var(--surface-2); } }
+.cv-jli:active { transform: scale(.985); }
+.cv-jli.on { background: color-mix(in oklab, var(--data) 8%, var(--surface)); box-shadow: inset 0 0 0 1.5px color-mix(in oklab, var(--data) 55%, transparent); }
+.cv-jli:focus-visible { outline: 2px solid var(--data); outline-offset: 2px; }
+.cv-jln { font-size: 14px; font-weight: 600; line-height: 1.3; }
+.cv-jlm { font-size: 12px; color: var(--muted); }
+.cv-jlr { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 10px; font-size: 12px; color: var(--ink-2); }
+.cv-jlr b { font-weight: 600; }
+.cv-jlt { height: 6px; border-radius: 99px; background: var(--surface-3); overflow: hidden; }
+.cv-jlt i { display: block; height: 100%; border-radius: 99px; background: var(--data); }
+.cv-jf { min-width: 0; }
+.cv-fwrap { display: grid; gap: 8px; min-width: 0; }
+.cv-fcap { margin: 0; font-size: 13px; color: var(--ink-2); }
+.cv-fcap b { color: var(--ink); font-weight: 650; }
+.cv-rib { fill: color-mix(in oklab, var(--data) 20%, transparent); transition: fill 160ms ease; }
+.cv-rib.top { fill: color-mix(in oklab, var(--data) 46%, transparent); }
+@media (hover: hover) and (pointer: fine) { .cv-rib:hover { fill: color-mix(in oklab, var(--data) 64%, transparent); } }
+.cv-fn { fill: var(--data-2); } .cv-fn.top { fill: var(--data); } .cv-fn.other { fill: var(--data-cmp); }
+.cv-rib.other { fill: color-mix(in oklab, var(--muted) 14%, transparent); } .cv-fl.other { fill: var(--ink-2); font-weight: 500; }
+.cv-fh { fill: var(--muted); font-size: 11.5px; font-weight: 500; }
+.cv-fl { fill: var(--ink); font-size: 13px; font-weight: 600; }
+.cv-fs { fill: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+.cv-ideas { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.cv-idea { display: grid; gap: 6px; align-content: start; padding: 16px 18px; border-radius: 14px; background: var(--surface-2); box-shadow: inset 0 0 0 1px var(--line); min-width: 0; }
+.cv-itag { font-size: 12px; font-weight: 650; color: var(--ink-2); }
+.cv-itag .muted { font-weight: 500; }
+.cv-it { margin: 0; font-size: 15px; line-height: 1.4; font-weight: 600; color: var(--ink); text-wrap: pretty; }
+.cv-iw { margin: 0; font-size: 13px; line-height: 1.45; color: var(--muted); text-wrap: pretty; }
+@media (max-width: 900px) { .cv-jr { grid-template-columns: minmax(0, 1fr); gap: 16px; } .cv-jl { grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); } }
+@media (max-width: 760px) { .cv-ideas { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 600px) { .cv-story { font-size: 19px; } .cv-lead { font-size: 14.5px; } .cv-h .cv-hx { margin-left: 0; } .cv-jl { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; } .cv-jli { padding: 8px 10px; box-shadow: inset 0 0 0 1px var(--line); } .cv-jlm, .cv-jlt { display: none; } .cv-jlr { grid-template-columns: minmax(0, 1fr); } .cv-jlr b { font-weight: 500; color: var(--muted); } }
 `;

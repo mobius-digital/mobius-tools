@@ -1397,7 +1397,7 @@ async function storeBrand(env, ctx, a, w, piv) {
    gift product). Never by title: a real "Gift Set" or "Sugar Free" product is a product (review 2026-12-01). */
 export const GIFT_PRICE_UNDER = 5;
 export const isGift = (id, price, gifts) => (!!gifts && gifts.has(String(id))) || (price != null && Number.isFinite(+price) && +price < GIFT_PRICE_UNDER);
-async function giftIds(env, act) {
+export async function giftIds(env, act) {
   const r = await env.DB.prepare(`SELECT value FROM settings WHERE key = ?1`).bind(`productGifts:${act}`).first().catch(() => null);
   try { const v = JSON.parse(r?.value || '[]'); return new Set((Array.isArray(v) ? v : []).map(String)); } catch { return new Set(); }
 }

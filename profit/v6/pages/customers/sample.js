@@ -17,6 +17,14 @@ const MONTHS = ['2025-10', '2025-11', '2025-12', '2026-01', '2026-02', '2026-03'
 const HIST_TO = '2026-11-30';
 const ageOf = ym => Math.round((Date.parse(HIST_TO + 'T00:00:00Z') - Date.parse(ym + '-01T00:00:00Z')) / 864e5);
 
+/* the product flow: [product, first buyers, came back, median days to the 2nd order, [[next product, customers, median days]]] */
+const CATS = ['Wedges', 'Wedges', 'Gloves', 'Towels', 'Accessories', 'Head covers'];
+const FLOW = [[0, 1450, 420, 41, [[2, 136, 28], [1, 98, 52], [0, 61, 74], [3, 44, 39], [5, 30, 60]]], [1, 980, 270, 46, [[0, 81, 49], [2, 63, 31], [5, 29, 66], [3, 22, 40]]],
+  [2, 760, 250, 33, [[2, 104, 36], [3, 41, 30], [0, 33, 45], [4, 18, 27]]], [3, 520, 120, 38, [[2, 31, 35], [4, 20, 33], [3, 17, 58]]],
+  [4, 340, 70, 35, [[3, 14, 29], [2, 11, 40]]], [5, 210, 26, 52, [[0, 8, 61], [2, 6, 44]]]];
+const CAT_FLOW = [['Wedges', 2310, 650, 43, [['Gloves', 199, 29], ['Wedges', 240, 58], ['Towels', 66, 39], ['Head covers', 59, 62]]], ['Gloves', 760, 250, 33, [['Gloves', 104, 36], ['Towels', 41, 30], ['Wedges', 33, 45], ['Accessories', 18, 27]]],
+  ['Towels', 520, 120, 38, [['Gloves', 31, 35], ['Accessories', 20, 33], ['Towels', 17, 58]]], ['Accessories', 340, 70, 35, [['Towels', 14, 29], ['Gloves', 11, 40]]], ['Head covers', 210, 26, 52, [['Wedges', 8, 61], ['Gloves', 6, 44]]]];
+
 /** The /api/customers answer. from/to: the range (the window block). */
 export function sampleCustomers(act = NL, from = '2026-11-21', to = '2026-11-27') {
   const account = { act_id: act, name: act === CK ? 'Copper Kettle Pets' : act === NL ? 'Northlake Golf' : 'Summit Sticks', currency: 'USD', tz: 'America/Chicago' };
@@ -57,7 +65,13 @@ export function sampleCustomers(act = NL, from = '2026-11-21', to = '2026-11-27'
       products: { coverage: 0.91,
         first: first.map(([i, n, rr, then]) => ({ id: PRODUCTS[i].id, name: PRODUCTS[i].name, customers: n, share: n / firstSum,
           then: then.map(([k, m]) => ({ id: PRODUCTS[k].id, name: PRODUCTS[k].name, customers: m })), repeat_rate: rr })),
-        next: [[1, 182], [3, 159], [0, 120]].map(([k, m]) => ({ id: PRODUCTS[k].id, name: PRODUCTS[k].name, customers: m })) },
+        next: [[1, 182], [3, 159], [0, 120]].map(([k, m]) => ({ id: PRODUCTS[k].id, name: PRODUCTS[k].name, customers: m })),
+        /* the product flow (worker productflow.js): first product -> second order, gifts out, days between */
+        flow: { min_price: 5,
+          products: FLOW.map(([i, n, back, med, next]) => ({ id: PRODUCTS[i].id, name: PRODUCTS[i].name, category: CATS[i], customers: n, came_back: back, median_days: med,
+            next: next.map(([k, m, d]) => ({ id: PRODUCTS[k].id, name: PRODUCTS[k].name, category: CATS[k], customers: m, median_days: d, same: k === i })) })),
+          categories: CAT_FLOW.map(([name, n, back, med, next]) => ({ name, customers: n, came_back: back, median_days: med,
+            next: next.map(([nm, m, d]) => ({ name: nm, customers: m, median_days: d, same: nm === name })) })) } },
       sources: { first: [['meta', 5180], ['google', 2350], ['own', 1120], ['email', 480], ['tiktok', 290]].map(([source, orders]) => ({ source, orders, share: orders / 9420 })),
         repeat: [['email', 2410], ['own', 1630], ['meta', 1150], ['google', 760], ['tiktok', 90]].map(([source, orders]) => ({ source, orders, share: orders / 6040 })) },
       window: { from, to, orders: 1039, returning_orders: 411, returning_share: 411 / 1039, revenue: 90500, returning_revenue: 35850 },

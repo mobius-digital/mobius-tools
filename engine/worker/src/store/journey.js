@@ -9,7 +9,9 @@ import { cpa, pct, safeDiv } from '../numbers/defs.js';
 import { safeJson } from '../platform/text.js';
 import { dayIn, addDays, monthOf, dayDiff } from '../platform/time.js';
 import { soft, pivotOf } from './shared.js';
-import { productTitles } from './titles.js';
+import { swallowed } from '../platform/log.js';
+import { productCatalog, isGift } from './titles.js';
+import { productFlow, nameFlow } from './productflow.js';
 
 const HORIZONS = [30, 60, 90, 180, 365];
 /* Days from first to second order, binned (v6 Customers > Value, 2026-12-01). Same lines in profit/worker/src/worker.js. */
@@ -139,14 +141,23 @@ async function productsOf(ctx, acct, certain) {
   const firstTop = top(firstCount, 8), nextTop = top(nextCount, 8);
   const ids = [...new Set([...firstTop.map(x => x[0]), ...nextTop.map(x => x[0]),
     ...firstTop.flatMap(([f]) => top(nextBy[f] || {}, 3).map(x => x[0]))])];
-  const titles = await soft(productTitles(ctx, acct, ids), {}, 'product names could not be read, ids are shown instead');
+  /* one read of the kept product copy: names, prices, types and gifts (an old copy goes to the old worker, as before) */
+  const cat = ids.length ? await soft(productCatalog(ctx, acct), null, 'product names could not be read, ids are shown instead') : null;
+  const titles = cat ? cat.titles : {};
   const name = id => titles[id] || `Retired product (${id})`;
   const withProducts = certain.filter(c => c.orders[0].products.length).length;
   const backIn90 = id => {
     const m = certain.filter(c => c.orders[0].products.includes(id) && c.at[90] != null);
     return m.length >= 10 ? m.filter(c => c.repeatAt[90]).length / m.length : null;
   };
-  return { coverage: certain.length ? pct(withProducts, certain.length) : null,
+  /* first product -> second order, by product and category, gifts left out (additive, v7 Customers). Extra: a failure
+     here leaves the flow out and the rest of the journey answers, like the old worker. */
+  let flow;
+  try {
+    const { prices = {}, types = {}, gifts = new Set() } = cat || {};
+    flow = nameFlow(productFlow(certain, { isGift: id => isGift(id, prices[id], gifts), typeOf: id => types[id] }), titles);
+  } catch (e) { swallowed('the product flow could not be built, the rest of the journey answers', e); flow = undefined; }
+  return { coverage: certain.length ? pct(withProducts, certain.length) : null, flow,
     first: firstTop.map(([id, n]) => ({ id, name: name(id), customers: n, share: withProducts ? pct(n, withProducts) : null,
       then: top(nextBy[id] || {}, 3).map(([id2, n2]) => ({ id: id2, name: name(id2), customers: n2 })),
       repeat_rate: backIn90(id) })),
