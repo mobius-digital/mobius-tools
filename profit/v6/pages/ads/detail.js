@@ -31,6 +31,13 @@ import { adsStyles } from './style.js';
 import { callFor } from '../../calls.js';
 import { flattenAds, deliveryOf, attrRows, sumDays, setShareRows, placementRows, medianCurve, fadeRead, fadeWords, spansFrom, adChanges } from './model.js';
 import { setShare, attrTable, placements, retention, ctrFrequency, timeline } from './adcharts.js';
+import { isV7 } from '../../look.js';
+import { panel, dayChart, dayRows, onOffSegments, onOffTimeline, daysFold, setStrip, isOnOff } from './adpop-v7.js';
+/* the new look's styles load with this module (the page that opens the pop-out), only in the new look, so the panel
+   never draws before its styles; every rule also sits behind html[data-look="v7"] .adx-v7 */
+const V7_STYLES = isV7() ? import('./adpop-v7-style.js').then(m => { m.adpopV7Styles(); }).catch(() => {}) : null;
+let v7Ready = false;
+if (V7_STYLES) V7_STYLES.then(() => { v7Ready = true; });
 
 const f = (v, k, cur) => (v == null ? NONE : numText(v, k, { cur }));
 const logo = id => srcIcon(id, { size: 12 });
@@ -58,6 +65,18 @@ function lazySection(title, sub, load) {
   return sec;
 }
 
+/** The new look: &adtab=days (or orders) in the address opens the pop-out on that tab, so a link can land on Day by day. */
+function tabFromAddress() {
+  try { const q = new URLSearchParams(String(location.hash || '').split('?')[1] || ''); const t = q.get('adtab'); return t === 'days' || t === 'orders' ? t : undefined; } catch { return undefined; }
+}
+/** The new look's lazy section: a white chart panel (adpop-v7.js panel) that fills when its read answers. */
+function lazyPanel(title, sub, load) {
+  const body = h('div', null, skeleton('line', 3));
+  const sec = panel(title, sub, body);
+  Promise.resolve().then(load).then(n => { if (n) swap(body, n); else sec.remove(); }, e => swap(body, errorState({ text: String((e && e.message) || e) })));
+  return sec;
+}
+
 /** openAdPanel({ ad, adset, campaign, siblings, goal, goalCost, brand, win, model, onOpen }) */
 export function openAdPanel(o) {
   const { ad, brand, win } = o;
@@ -69,9 +88,12 @@ export function openAdPanel(o) {
     key: 'ad-' + ad.id, title: ad.name || 'Ad', sub: [o.campaign && o.campaign.name, o.adset && o.adset.name].filter(Boolean).join(' › '),
     source: win.dates, width: 760,
     tabs: [{ id: 'top', label: 'Overview' }, { id: 'days', label: 'Day by day' }, { id: 'orders', label: 'Orders' }],
+    tab: isV7() ? tabFromAddress() : undefined,
     render(body, { tab }) {
-      if (tab === 'days') return body.append(daysTab(o, cur, model));
-      if (tab === 'orders') return body.append(ordersTab(o, cur, model));
+      /* the new look: wait for its styles (already loading with this module) so nothing flashes unstyled */
+      if (V7_STYLES && !v7Ready) { V7_STYLES.then(() => { if (body.isConnected) { body.replaceChildren(); this.render(body, { tab }); } }); return; }
+      if (tab === 'days') return body.append(isV7() ? daysTabV7(o, cur, model) : daysTab(o, cur, model));
+      if (tab === 'orders') { const t = ordersTab(o, cur, model); if (isV7()) t.classList.add('adx-v7'); return body.append(t); }
       /* a lead ad (its own row, its ad set or its campaign says leads): read its leads and the brand's cost per lead
          goal first, so it is never judged on ROAS and always has its verdict */
       if (!leadOf(o)) return body.append(overview(o, cur, model));
@@ -163,8 +185,14 @@ function overview(o, cur, model) {
     })) : null) : null;
   const pair = h('div', { class: 'adx-pair' + (setBox ? '' : ' one') }, setBox, callBox);
 
-  /* a small spend and sales chart for the page's range (a lead ad: spend only) */
-  const chart = lazySection(lead ? 'Spend by day' : 'Spend and sales by day', o.win.dates + (lead ? ', Meta' : ', ' + model), async () => {
+  /* a small spend and sales chart for the page's range (a lead ad: spend only); the new look draws it on a white panel */
+  const chart = isV7() ? lazyPanel(lead ? 'Spend by day' : 'Spend and sales by day', o.win.dates + (lead ? ', Meta' : ', ' + model), async () => {
+    const r = await adDaysAll(o.brand, ad.id, modelOf(o.model).send || 'lastPlatformClick');
+    if (!r || r.state !== 'ok') return h('p', { class: 'v7-note' }, (r && r.stateNote) || 'The ad’s days did not load.');
+    const rows = dayRows(r.days, o.win);
+    if (!rows.length) return h('p', { class: 'v7-note' }, 'No days with spend in ' + o.win.dates + '.');
+    return fitChart(width => dayChart({ rows, width, height: 150, partial: !!o.win.partial, spendOnly: lead, salesLabel: 'Sales, ' + model, cur, goal }), panelWidth());
+  }) : lazySection(lead ? 'Spend by day' : 'Spend and sales by day', o.win.dates + (lead ? ', Meta' : ', ' + model), async () => {
     const r = await adDaysAll(o.brand, ad.id, modelOf(o.model).send || 'lastPlatformClick');
     if (!r || r.state !== 'ok') return h('p', { class: 'adp-note' }, (r && r.stateNote) || 'The ad’s days did not load.');
     const rows = r.days.filter(d => d.date >= o.win.from && d.date <= o.win.to).map(d => ({ date: d.date, spend: d.spend, sales: lead ? null : d.revenue, roas: null }));
@@ -177,7 +205,7 @@ function overview(o, cur, model) {
   let drawn = false;
   more.addEventListener('toggle', () => { if (more.open && !drawn) { drawn = true; more.append(moreNumbers(o, cur, model)); } });
 
-  return h('div', { class: 'adp adx-sheet' }, hero, pair, chart, more,
+  return h('div', { class: 'adp adx-sheet' + (isV7() ? ' adx-v7' : '') }, hero, pair, chart, more,
     client ? null : h('p', { class: 'adp-ro' }, 'Read only. Turning an ad off or changing a budget opens in the live app.'));
 }
 const hostOf = u => { try { const x = new URL(u); return (x.host + x.pathname).replace(/\/$/, ''); } catch { return String(u); } };
@@ -313,6 +341,54 @@ function daysTab(o, cur, model) {
     swap(box, ...[chart, ctr, tl, table].filter(Boolean));
     if (!days.length) box.prepend(empty({ title: 'No days with spend in ' + o.win.dates }));
   }, e => swap(box, errorState({ text: String((e && e.message) || e) })));
+  return box;
+}
+
+/* The new look's Day by day (Cole, Dec 1: charts before tables, a clear on and off, no cream): the ad set strip (ad set
+   first), spend and sales by day as a chart with the day table folded under it, the ad's On and Off stretches with
+   their dates and the changes that explain them, then CTR and frequency on white with the last 7 days ruled off.
+   The same reads and the same numbers as daysTab. */
+function daysTabV7(o, cur, model) {
+  const box = h('div', { class: 'adp adx-v7' }, skeleton('chart'));
+  const send = modelOf(o.model).send || 'lastPlatformClick';
+  const lead = isLeadAd(o.ad) || leadOf(o);
+  const sc = setCard(o.adset, o.siblings || [], lead ? { ...o.ad, lead: true } : o.ad, { goal: o.goal, goalCost: o.goalCost, goalCpl: o.goalCpl });
+  const strip = setStrip(sc, { goal: o.goal, goalCost: o.goalCost, cur });
+  adDaysAll(o.brand, o.ad.id, send).then(r => {
+    if (r.state !== 'ok') return swap(box, strip, errorState({ text: r.stateNote || 'The ad’s days did not load' }));
+    const all = r.days;
+    const days = all.filter(d => d.date >= o.win.from && d.date <= o.win.to);
+    /* 1. Spend and sales by day, the table folded under it */
+    const rows = dayRows(all, o.win);
+    const chart = rows.length ? panel(lead ? 'Spend by day' : 'Spend and sales by day', o.win.dates + (lead ? ', Meta' : ', ' + model),
+      fitChart(width => dayChart({ rows, width, partial: !!o.win.partial, spendOnly: lead, salesLabel: 'Sales, ' + model, cur, goal: o.goal }), panelWidth()),
+      daysFold({ days, model, cur })) : null;
+    /* 2. On and off since launch: every day from the first spend to the last read day (or to the window's end when
+          the ad is off now), each stretch labeled with its dates; the Change Log says why where it can */
+    const live = deliveryOf(o.ad.status) === 'Live';
+    const lastRead = all.length ? all[all.length - 1].date : null;
+    const end = lastRead && !live && o.ad.status && o.win.to > lastRead ? o.win.to : lastRead;
+    const segs = onOffSegments(all, { to: end });
+    const tl = gateChart('ad-detail-ad-timeline', () => (segs.length ? lazyPanel('On and off', 'Since launch' + (all.length >= 90 ? ', last 90 days' : ''), async () => {
+      const from = segs[0].from, to = segs[segs.length - 1].to;
+      const w = windowFor(o.brand, { preset: 'custom', from, to });
+      const ch = await changes(o.brand, w).catch(() => null);
+      /* the ad's own rows, and its ad set's on or off by the Change Log's category (never by the words in a summary) */
+      const set = o.adset && o.adset.id != null ? String(o.adset.id) : null;
+      const list = ch && ch.state === 'ok' ? (ch.rows || []).filter(c => c && (String(c.objectId) === String(o.ad.id) || (set && String(c.objectId) === set && isOnOff(c)))).slice().reverse() : [];
+      return onOffTimeline({ segments: segs, changes: list.map(c => ({ at: c.at, actor: c.actor, category: c.category || null, summary: c.summary || c.objectName || '' })), tz: o.brand.tz, cur, logRead: !!(ch && ch.state === 'ok') });
+    }) : null));
+    /* 3. CTR and frequency by day */
+    const fade = fadeRead(all);
+    /* every date on the axis, as in the day chart: an Off day keeps its place (no reading, no squeezed axis) */
+    const byDate = new Map(days.map(x => [x.date, x]));
+    const cf = rows.map(rw => byDate.get(rw.date) || { date: rw.date, ctr: null, frequency: null }).map(x => ({ ...x, ctr: x.ctr != null ? x.ctr : x.impressions ? (x.clicks || 0) / x.impressions : null }));
+    const cfOk = cf.some(x => x.ctr != null) && cf.some(x => x.frequency != null);
+    const ctr = gateChart('ad-detail-ctr-and-frequency-by-day', () => (cfOk ? panel('CTR and frequency by day', o.win.dates + ', Meta',
+      ctrFrequency({ days: cf, fade, words: fadeWords(fade), width: panelWidth() - 36, rule: true })) : null));
+    swap(box, ...[strip, chart, tl, ctr].filter(Boolean));
+    if (!days.length) box.append(empty({ title: 'No days with spend in ' + o.win.dates }));
+  }, e => swap(box, strip, errorState({ text: String((e && e.message) || e) })));
   return box;
 }
 

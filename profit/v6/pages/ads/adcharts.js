@@ -94,18 +94,29 @@ export function placements({ data, cur } = {}) {
 }
 
 /* ---------- small SVG line chart (retention, CTR, frequency) ---------- */
-function lineSvg({ series, labels, W = 640, H = 150, yMax, yTicks = [], yFmt, shadeFrom = null, title, endLabels = false }) {
+function lineSvg({ series, labels, W = 640, H = 150, yMax, yTicks = [], yFmt, shadeFrom = null, title, endLabels = false, rule = false }) {
   const padL = 44, padR = endLabels ? 56 : 14, top = 10, bot = 22;
   const n = labels.length;
   const X = i => padL + (n < 2 ? 0 : (i / (n - 1)) * (W - padL - padR));
   const Y = v => top + (1 - v / (yMax || 1)) * (H - top - bot);
   let s = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(title)}">`;
-  if (shadeFrom != null && shadeFrom < n) { const x0 = shadeFrom > 0 ? (X(shadeFrom - 1) + X(shadeFrom)) / 2 : padL; s += `<rect class="ac-shade" x="${r1(x0)}" y="${top}" width="${r1(W - padR - x0)}" height="${r1(H - top - bot)}"/>`; }
+  if (shadeFrom != null && shadeFrom < n) {
+    const x0 = shadeFrom > 0 ? (X(shadeFrom - 1) + X(shadeFrom)) / 2 : padL;
+    /* the new look marks the last 7 days with a labeled rule, never a filled block (Cole, Dec 1: no cream) */
+    s += rule ? (shadeFrom > 0 ? `<line class="ac-rule" x1="${r1(x0)}" x2="${r1(x0)}" y1="${top}" y2="${H - bot}"/><text class="ac-rule-t" x="${r1(x0) + 4}" y="${H - bot - 5}">Last 7 days</text>` : '')
+      : `<rect class="ac-shade" x="${r1(x0)}" y="${top}" width="${r1(W - padR - x0)}" height="${r1(H - top - bot)}"/>`;
+  }
   yTicks.forEach(t => { const y = r1(Y(t)); s += `<line class="ch-gl" x1="${padL}" x2="${W - padR}" y1="${y}" y2="${y}"/><text class="ch-ax" x="${padL - 6}" y="${y + 3.5}" text-anchor="end">${esc(yFmt(t))}</text>`; });
   s += `<line class="ch-base" x1="${padL}" x2="${W - padR}" y1="${H - bot + 0.5}" y2="${H - bot + 0.5}"/>`;
   series.forEach(sr => {
     const pts = sr.values.map((v, i) => (v == null ? null : [X(i), Y(v)])).filter(Boolean);
-    if (pts.length) s += `<path class="${sr.cls}" d="${monotonePath(pts)}"/>`;
+    if (rule) {
+      /* the new look: an Off day (no reading) breaks the line, as the day chart does; a lone day is a dot */
+      let run = [];
+      const flush = () => { if (run.length > 1) s += `<path class="${sr.cls}" d="${monotonePath(run)}"/>`; else if (run.length === 1) s += `<circle class="ac-lone ${sr.cls}-dot" cx="${r1(run[0][0])}" cy="${r1(run[0][1])}" r="2.6"/>`; run = []; };
+      sr.values.forEach((v, i) => { if (v == null) flush(); else run.push([X(i), Y(v)]); });
+      flush();
+    } else if (pts.length) s += `<path class="${sr.cls}" d="${monotonePath(pts)}"/>`;
     if (sr.dots) pts.forEach(p => { s += `<circle class="${sr.cls}-dot" cx="${r1(p[0])}" cy="${r1(p[1])}" r="2.6"/>`; });
     if (endLabels) {
       const first = sr.values.findIndex(v => v != null), last = sr.values.length - 1 - [...sr.values].reverse().findIndex(v => v != null);
@@ -133,20 +144,21 @@ export function retention({ curve, median, width = 640 } = {}) {
 }
 
 /* ---------- CTR and frequency by day ---------- */
-/** ctrFrequency({ days: [{ date, ctr, frequency }], fade (model.fadeRead), words, width }) */
-export function ctrFrequency({ days = [], fade = null, words = null, width = 640 } = {}) {
+/** ctrFrequency({ days: [{ date, ctr, frequency }], fade (model.fadeRead), words, width, rule }). rule (the new look):
+    the last 7 days marked by a labeled rule instead of a shaded block. */
+export function ctrFrequency({ days = [], fade = null, words = null, width = 640, rule = false } = {}) {
   if (days.length < 2) return h('p', { class: 'ac-note' }, 'Not enough days in this range to draw a line.');
   const labels = days.map(d => pointName(d.date));
   const shadeFrom = fade ? days.findIndex(d => d.date >= fade.from) : null;
   const ctrMax = Math.max(1e-6, ...days.map(d => d.ctr || 0)) * 1.2, fMax = Math.max(1, ...days.map(d => d.frequency || 0)) * 1.15;
-  const p1 = lineSvg({ title: 'CTR by day', W: width, H: 130, labels, yMax: ctrMax, yTicks: [ctrMax / 1.2 / 2, ctrMax / 1.2], yFmt: v => fmtValue(v, 'pct'), shadeFrom: shadeFrom >= 0 ? shadeFrom : null, endLabels: true,
+  const p1 = lineSvg({ title: 'CTR by day', W: width, H: 130, labels, yMax: ctrMax, yTicks: [ctrMax / 1.2 / 2, ctrMax / 1.2], yFmt: v => fmtValue(v, 'pct'), shadeFrom: shadeFrom >= 0 ? shadeFrom : null, endLabels: true, rule,
     series: [{ values: days.map(d => d.ctr), cls: 'ac-line' }] });
-  const p2 = lineSvg({ title: 'Frequency by day', W: width, H: 130, labels, yMax: fMax, yTicks: [fMax / 1.15 / 2, fMax / 1.15], yFmt: v => (+v).toFixed(2), shadeFrom: shadeFrom >= 0 ? shadeFrom : null, endLabels: true,
+  const p2 = lineSvg({ title: 'Frequency by day', W: width, H: 130, labels, yMax: fMax, yTicks: [fMax / 1.15 / 2, fMax / 1.15], yFmt: v => (+v).toFixed(2), shadeFrom: shadeFrom >= 0 ? shadeFrom : null, endLabels: true, rule,
     series: [{ values: days.map(d => d.frequency), cls: 'ac-line2' }] });
   return h('div', { class: 'ac' },
     h('div', { class: 'ac-panel' }, h('span', { class: 'ac-pt' }, 'CTR (link)'), h('div', { class: 'ac-svg' }, p1)),
     h('div', { class: 'ac-panel' }, h('span', { class: 'ac-pt' }, 'Frequency'), h('div', { class: 'ac-svg' }, p2)),
-    h('p', { class: 'ac-note' }, fade ? h('span', null, 'Last 7 days shaded. ', words ? h('b', null, words) : null, ', last 7 days against the 7 before.') : 'The fading read needs 14 days of this ad.'));
+    h('p', { class: 'ac-note' }, fade ? h('span', null, rule ? null : 'Last 7 days shaded. ', words ? h('b', null, words) : null, ', last 7 days against the 7 before.') : 'The fading read needs 14 days of this ad.'));
 }
 
 /* ---------- Ad timeline ---------- */
