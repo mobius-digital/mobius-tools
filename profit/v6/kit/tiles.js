@@ -21,7 +21,8 @@ const SHAPE_LABEL = { number: 'Number', spark: 'Number and line', bars: 'Bars by
 export function tileGrid(o = {}) {
   const gid = o.id || 'home';
   const catalog = o.catalog || [];
-  let layout = loadLayout(gid, o.brandId, o.defaults || { items: [] }, catalog);
+  /* o.keep: keys saved in this layout that this grid does not draw (kit/layout.js normalise); they are kept on save */
+  let layout = loadLayout(gid, o.brandId, o.defaults || { items: [] }, catalog, o.keep || []);
   let editing = false;
   const live = h('div', { class: 'sr', 'aria-live': 'polite' });
   const grid = h('div', { class: 'tgrid', role: 'list', 'aria-label': 'Tiles' });

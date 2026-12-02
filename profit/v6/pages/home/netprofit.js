@@ -1,7 +1,7 @@
 /* The v7 Home Net profit tile, the pure parts (no DOM: tests/home.mjs runs them in node). The number is metrics.js
    netProfitFrom over pages/plan/reads.js profitFor, the same statements Plan > Profit draws. The old look never draws
    this tile: index.js asks isV7() before any of it.
-     v7Defaults(defaults)            the v7 default layout: Net profit right after Store sales, AOV closing the row
+     v7Defaults(defaults)            the v7 default layout: Net profit right after Store sales
      seedNetProfit(layout)           a layout saved before the tile: Net profit goes in once, after Store sales
      netProfitView(m, { client })    what the tile says in each state (never blank; the Costs link for the team only)
      costsHref(slug, at)             Brand settings at Costs (at 'fixed': scrolled to the fixed cost lines) */
@@ -10,14 +10,13 @@ import { PROFIT_CATALOG } from '../../defs.js';
 
 export const NET_KEY = 'net_profit';
 
-/** The v7 default Home layout from the shared one: Net profit after Store sales, and AOV after Cost per new customer
-    so the summary row stays whole (8 small tiles: two rows of 4 on a desktop, 4 rows of 2 on a phone). */
+/** The v7 default Home layout from the shared one: Net profit right after Store sales, nothing else added (Cole: less
+    on Home, the row reflows). */
 export function v7Defaults(defaults) {
   const items = [];
   for (const t of (defaults && defaults.items) || []) {
     items.push({ ...t });
     if (t.key === 'store_sales') items.push({ key: NET_KEY, size: t.size || 's' });
-    if (t.key === 'cac' && !(defaults.items || []).some(x => x.key === 'aov')) items.push({ key: 'aov', size: t.size || 's' });
   }
   if (!items.some(t => t.key === NET_KEY)) items.unshift({ key: NET_KEY, size: 's' });
   return { ...defaults, items };

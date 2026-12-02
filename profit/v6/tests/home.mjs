@@ -348,12 +348,12 @@ await ok('the Costs link lands on Brand settings > Costs, at the fixed cost line
   const st = fs.readFileSync(new URL('../pages/settings/index.js', import.meta.url), 'utf8');
   assert.ok(st.includes("fixedBlock.id = 'st6-fixed'") && st.includes("query().get('at') === 'fixed'"), 'settings scrolls to the fixed costs block once');
 });
-await ok('Net profit tile placement: after Store sales by default, once into a saved layout, AOV keeps the row whole', () => {
+await ok('Net profit tile placement: after Store sales by default, nothing else added, once into a saved layout', () => {
   const src = fs.readFileSync(new URL('../pages/home/index.js', import.meta.url), 'utf8');
   const dflt = { items: [{ key: 'blk_hourly', size: 'wide' }, ...['store_sales', 'orders', 'ad_spend', 'store_mer', 'new_customer_mer', 'cac'].map(key => ({ key, size: 's' })), { key: 'blk_spendsrc', size: 'l' }] };
   const v7 = NP.v7Defaults(dflt);
-  assert.deepEqual(v7.items.map(t => t.key), ['blk_hourly', 'store_sales', 'net_profit', 'orders', 'ad_spend', 'store_mer', 'new_customer_mer', 'cac', 'aov', 'blk_spendsrc']);
-  assert.equal(v7.items.filter(t => t.size === 's').length % 4, 0, 'small tiles fill whole rows of 4');
+  assert.deepEqual(v7.items.map(t => t.key), ['blk_hourly', 'store_sales', 'net_profit', 'orders', 'ad_spend', 'store_mer', 'new_customer_mer', 'cac', 'blk_spendsrc']);
+  assert.ok(!v7.items.some(t => t.key === 'aov'), 'no filler tile: the row reflows');
   assert.equal(dflt.items.length, 8, 'the shared defaults are not changed in place');
   const saved = { v: 1, items: [{ id: 'a', key: 'ad_spend', size: 's' }, { id: 'b', key: 'store_sales', size: 'm' }] };
   assert.deepEqual(NP.seedNetProfit(saved).items.map(t => t.key), ['ad_spend', 'store_sales', 'net_profit']);
@@ -364,6 +364,32 @@ await ok('Net profit tile placement: after Store sales by default, once into a s
   assert.ok(/if \(key === NET_KEY\) return this\.profitTile\(size, opt\);/.test(src), 'a pinned or custom Net profit tile draws the same tile');
   assert.ok(/if \(key === NET_KEY\) \{ location\.hash = linkFor\('plan\/profit'/.test(src), 'the tile opens Plan > Profit');
 });
+await ok('Net profit survives the old look: new look visit, old look save, new look again, the tile is still there', async () => {
+  const L = await import('../kit/layout.js');
+  const { settingNow, saveSetting } = await import('../data.js');
+  const brand = 'brand_np_roundtrip', key = L.layoutKey('home', brand);
+  const oldCat = ['store_sales', 'orders', 'ad_spend'].map(k => ({ key: k })), newCat = [...oldCat, { key: 'net_profit' }];
+  const dflt = { items: ['store_sales', 'orders', 'ad_spend'].map(k => ({ key: k, size: 's' })) };
+  saveSetting(key, null);
+  /* 1. the new look draws its defaults; a move there saves the layout with the tile */
+  let v = L.loadLayout('home', brand, NP.v7Defaults(dflt), newCat, ['net_profit']);
+  L.saveLayout('home', brand, L.moveTile(v, v.items[3].id, 0));
+  assert.deepEqual(settingNow(key).items.map(t => t.key), ['ad_spend', 'store_sales', 'net_profit', 'orders']);
+  /* 2. the old look loads it without drawing Net profit, and a move there saves it back in its place */
+  let o = L.loadLayout('home', brand, dflt, oldCat, ['net_profit']);
+  assert.deepEqual(o.items.map(t => t.key), ['ad_spend', 'store_sales', 'orders'], 'the old look draws what it always drew');
+  L.saveLayout('home', brand, L.resizeTile(o, o.items[2].id, 'm'));
+  /* 3. the new look again */
+  v = L.loadLayout('home', brand, NP.v7Defaults(dflt), newCat, ['net_profit']);
+  assert.deepEqual(v.items.map(t => t.key), ['ad_spend', 'store_sales', 'net_profit', 'orders'], 'Net profit is still there');
+  assert.equal(v.items[3].size, 'm', 'the old look\'s change kept');
+  /* a first new look visit with nothing saved sets no seeded flag (the defaults carry the tile) */
+  const src = fs.readFileSync(new URL('../pages/home/index.js', import.meta.url), 'utf8');
+  assert.ok(/if \(!saved\) return;\s+const next = seedNetProfit\(saved\);/.test(src), 'the flag waits for a saved layout');
+  assert.ok(src.includes('keep: [NET_KEY]'), 'both looks keep the tile on save');
+  saveSetting(key, null);
+});
+
 await ok('the old look does not change: same defaults, catalog, keys; Net profit only behind isV7', () => {
   const src = fs.readFileSync(new URL('../pages/home/index.js', import.meta.url), 'utf8');
   assert.ok(src.includes("const keysNow = () => (isV7() ? [...METRIC_KEYS, NET_KEY] : METRIC_KEYS);"));

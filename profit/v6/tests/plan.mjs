@@ -269,4 +269,11 @@ await ok('profitFor reads what loadProfit reads for the statements and nothing e
   assert.ok(r.now.statement && r.now.days);
 });
 
+await ok('Net profit sparkline: fixed costs spread over the days with a number, so the line adds up', () => {
+  const st = { state: 'ok', flat: null, rows: [{ id: 'cogs', value: 10 }], totals: { sales: 1000, cm: 300, fixed: 90, net: 210 } };
+  const m = netProfitFrom({ now: { statement: st, days: { series: [{ date: 'a', value: 100 }, { date: 'b', value: null }, { date: 'c', value: 200 }] } } }, {});
+  assert.deepEqual(m.series.map(p => p.value), [55, null, 155]);
+  cent(m.series.reduce((a, p) => a + (p.value || 0), 0), m.value, 'adds up to net profit');
+});
+
 done('plan.mjs');

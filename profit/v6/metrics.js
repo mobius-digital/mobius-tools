@@ -2287,7 +2287,9 @@ export function netProfitFrom({ now = null, then = null, cw = null } = {}, ctx =
     const s = x && x.days && Array.isArray(x.days.series) ? x.days.series : null;
     if (!s || !s.length || value == null) return null;
     const t = x.statement && x.statement.totals;
-    const perDay = mode === 'net' && t && okNum(t.fixed) ? +t.fixed / s.length : 0;
+    const n = s.filter(p => okNum(p.value)).length;
+    /* fixed costs spread over the days that have a number, so the line adds up to the value */
+    const perDay = mode === 'net' && t && okNum(t.fixed) && n > 0 ? +t.fixed / n : 0;
     return s.map(p => ({ date: p.date, value: okNum(p.value) ? r2(+p.value - perDay) : null }));
   };
   const prev = cw && value != null && then ? lineOf(then.statement, mode) : null;

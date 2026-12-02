@@ -279,7 +279,8 @@ class HomePage {
       toggle: t => { const k = pinned(); const on = !k.includes(t.key); saveSetting(pinKey, on ? [...k, t.key] : k.filter(x => x !== t.key)); drawPins(); return on; } } : null;
     if (pinsBox) { page.append(pinsBox); drawPins(); }
     if (v7) this.seedNetProfit();
-    const grid = tileGrid({ id: 'home', brandId: this.b.id, catalog: catalogNow(), defaults: defaultsNow(), pins,
+    /* keep: the old look saves the one shared layout without dropping the new look's Net profit tile */
+    const grid = tileGrid({ id: 'home', brandId: this.b.id, catalog: catalogNow(), defaults: defaultsNow(), pins, keep: [NET_KEY],
       shapes: ['number', 'spark', 'bars', 'line', 'split'],
       toolbar: [h('span', { class: 'hm-tb-note' }, winText(this.win))],
       render: (t, { size }) => this.tile(t, size),
@@ -409,7 +410,7 @@ class HomePage {
     /* the source only: no grain caption (Triple Whale prints none) */
     const foot = x.foot || srcText(m.source);
     return kpiTile({ key, label: m.label, logo: m.source && m.source.id, source: m.source, formula: m.definition && m.definition.formula, value: m.value, format: m.format, cur: m.currency, chip, cmp, chart, foot, state: st, goal, size,
-      ...(x.definition ? { definition: x.definition } : {}), ...(x.none ? { none: x.none } : {}), ...(x.errorText ? { errorText: x.errorText } : {}),
+      ...(x.definition ? { definition: x.definition } : {}), ...(x.dataset ? { dataset: x.dataset } : {}), ...(x.none ? { none: x.none } : {}), ...(x.errorText ? { errorText: x.errorText } : {}),
       trendKind: x.hourly ? 'hour' : x.last7 ? 'last7' : series.length ? 'grain' : 'none' });
   }
   /** The trend itself: a small line (Small, Medium), or at Large and Wide the same points as a full chart with axes,
@@ -470,8 +471,10 @@ class HomePage {
   seedNetProfit() {
     const flag = 'home:netprofit-seeded:' + this.b.id;
     if (settingNow(flag, null)) return;
+    /* no saved layout: the v7 defaults carry the tile, and the flag waits until a saved layout holds it */
     const saved = settingNow(layoutKey('home', this.b.id), null);
-    const next = saved ? seedNetProfit(saved) : null;
+    if (!saved) return;
+    const next = seedNetProfit(saved);
     if (next) saveLayout('home', this.b.id, next);
     saveSetting(flag, true);
   }
@@ -490,7 +493,7 @@ class HomePage {
       const m0 = await this.netProfit();
       const m = { ...m0, label };
       const v = netProfitView(m, { client: this.isClient() });
-      const x = { open: () => this.openMetric(NET_KEY), shape: opt.shape || null, definition: v.definition, none: v.none, errorText: v.errorText };
+      const x = { open: () => this.openMetric(NET_KEY), shape: opt.shape || null, definition: v.definition, none: v.none, errorText: v.errorText, dataset: { np: m.mode || '' } };
       if (v.state === 'ok' && v.value != null) Object.assign(x, await this.trendFor(NET_KEY, m));
       if (v.note) x.cmp = this.profitNote(v.note);
       return this.tileView(NET_KEY, { ...m, value: v.value, state: v.state, compare: v.value == null ? null : m.compare }, size, x);
