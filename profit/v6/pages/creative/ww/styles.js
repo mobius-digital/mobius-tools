@@ -71,4 +71,50 @@ export const CSS = `
   .ww-under { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .ww-tools .chip { min-height: 32px; }
 }
+/* the new look's fatigue watch list (watch-view.js) */
+.wl-tools { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); }
+.wl-tools .sp { flex: 1; }
+.wl-tools .muted { font-size: var(--fs-13); }
+.wl-prog { margin: 0; display: flex; align-items: center; gap: var(--sp-3); font-size: var(--fs-12); color: var(--muted); font-variant-numeric: tabular-nums; }
+.wl-bar { flex: 0 0 120px; height: 3px; border-radius: var(--r-pill); background: var(--data-track); overflow: hidden; }
+.wl-bar i { display: block; height: 100%; background: var(--data); transition: width 240ms var(--ease-out); }
+.wl { display: grid; border-radius: var(--r-card); background: var(--surface); box-shadow: var(--sh-1); overflow: hidden; }
+.wl-row { display: grid; grid-template-columns: minmax(180px, 1.5fr) minmax(150px, 1fr) minmax(150px, 1fr) 84px minmax(200px, 1.5fr); align-items: center; gap: var(--sp-4); padding: 10px var(--sp-4); border-bottom: 1px solid var(--line); min-width: 0; }
+.wl-row:last-child { border-bottom: 0; }
+.wl-row.head { padding-top: 8px; padding-bottom: 8px; font-size: var(--fs-12); color: var(--muted); font-weight: 500; }
+.wl-row .r { text-align: right; }
+.wl-ad, .wl-m, .wl-do { min-width: 0; }
+.wl-name { display: grid; gap: 1px; min-width: 0; }
+.wl-name b { font-weight: 600; font-size: var(--fs-13); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wl-name small { font-size: var(--fs-12); color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wl-m { display: grid; grid-template-columns: auto; gap: 2px; }
+.wl-k { display: none; font-size: var(--fs-11); color: var(--muted); }
+.wl-n { font-size: var(--fs-12); color: var(--ink-2); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.wl-n em { font-style: normal; color: var(--muted); }
+.wl-n em.dn { color: var(--bad); font-weight: 600; }
+.wl-spark { display: block; overflow: visible; }
+.wl-spark.none { width: 120px; height: 30px; }
+.wl-spark .wl-late { fill: var(--bg-sunk); }
+.wl-spark .wl-avg { stroke: var(--line-strong); stroke-width: 1; stroke-dasharray: 2 2; }
+.wl-spark .wl-line { fill: none; stroke: var(--slate); stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
+.wl-spark .wl-end { fill: var(--slate); stroke: var(--surface); stroke-width: 1.5; }
+.wl-spark.bad .wl-line { stroke: var(--bad); }
+.wl-spark.bad .wl-end { fill: var(--bad); }
+.wl-spark .wl-hit { fill: transparent; }
+@media (hover: hover) { .wl-spark .wl-hit:hover { fill: color-mix(in srgb, var(--data) 10%, transparent); } }
+.wl-spend { font-variant-numeric: tabular-nums; font-size: var(--fs-13); }
+.wl-do { display: flex; align-items: flex-start; gap: var(--sp-2); font-size: var(--fs-13); line-height: 1.35; }
+.wl-do .pill { flex: none; }
+.wl-say.muted { color: var(--muted); }
+@media (max-width: 1100px) { .wl-row { grid-template-columns: minmax(150px, 1.3fr) minmax(130px, 1fr) minmax(130px, 1fr) 72px minmax(170px, 1.3fr); gap: var(--sp-3); } }
+@media (max-width: 767px) {
+  .wl-tools .muted { display: none; }
+  .wl-row { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-areas: "ad spend" "ctr freq" "do do"; gap: var(--sp-2) var(--sp-3); padding: 12px var(--sp-3); }
+  .wl-row.head { display: none; }
+  .wl-ad { grid-area: ad; } .wl-spend { grid-area: spend; align-self: start; }
+  .wl-m:nth-child(2) { grid-area: ctr; } .wl-m:nth-child(3) { grid-area: freq; }
+  .wl-do { grid-area: do; }
+  .wl-k { display: block; }
+  .wl-spark { width: 100%; max-width: 160px; }
+}
 `;

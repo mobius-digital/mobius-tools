@@ -72,3 +72,68 @@ export function sampleDays(adId, { to } = {}) {
     return { date: day(end, i - 13), spend: Math.round(impressions * 0.016), impressions, reach: Math.round(impressions / sh.freq[i]), clicks: Math.round(impressions * c), ctr: c, frequency: sh.freq[i], revenue: null, purchases: null, attr_pending: false };
   });
 }
+
+/* ---------- the new look's fatigue watch list (v7 only) ----------
+   The shared fixture has 9 ads; the watch list wants a real account's spread. sampleWatchAds adds 40 more Northlake ads
+   (AdRows, the shape creativeFor answers) from $24 to $2,950, and sampleWatchDays draws 14 days for any ad: most steady,
+   six fading (one above goal, one the main ad of a working ad set, the rest under goal), four close, and the young ones
+   with too few days. Sample only; the old look never reads these. */
+const SETS = [
+  { id: 'as_nl_np', name: 'Black Friday | New people', campaign: 'BFCM 2026' },
+  { id: 'as_nl_pb', name: 'Black Friday | Past buyers', campaign: 'BFCM 2026' },
+  { id: 'as_nl_wb', name: 'Evergreen | Wedges broad', campaign: 'Evergreen' },
+  { id: 'as_nl_pt', name: 'Evergreen | Putters', campaign: 'Evergreen' },
+  { id: 'as_nl_cr', name: 'Creators | Shared pool', campaign: 'Creators' },
+];
+const NAMES = ['Wedge spin test', 'Founder story', 'Gift guide still', 'Bundle unboxing', 'Range day UGC', 'Putter roll close', 'Grip swap how to', 'Before and after chips',
+  'Review wall', 'Course vlog cut', 'Holiday box still', 'Spin rate chart', 'Bunker save', 'Pro shop walk', 'Dad gift still', 'Carry distance test', 'Putter face macro',
+  'Slow motion strike', 'Creator duo', 'Price drop still', 'Green read tip', 'Muddy lie test', 'Weekend round recap', 'Grind options', 'Customer quote card',
+  'Three wedge set', 'Shaft options still', 'Short game drill', 'Night range', 'Lob shot trick', 'Black finish still', 'Raw finish macro', 'Bag drop', 'Gift card still',
+  'Chipping ladder', 'Fitting talk', 'Swing slow mo', 'Unbox and hit', 'Putting mirror', 'Stocking stuffer'];
+const rnd = seed => { let x = 0; for (const c of String(seed)) x = (x * 31 + c.charCodeAt(0)) >>> 0; return () => ((x = (x * 1664525 + 1013904223) >>> 0) / 2 ** 32); };
+/* the ads with a shape: fading (f) or close (c) */
+const WATCH_SHAPE = { ad_nl_201: 'f', ad_nl_203: 'f', ad_nl_206: 'f', ad_nl_210: 'f', ad_nl_215: 'f', ad_nl_204: 'c', ad_nl_208: 'c', ad_nl_219: 'c' };
+
+/** 40 extra AdRows for Northlake (the window ends `to`). */
+export function sampleWatchAds({ to } = {}) {
+  const end = to || '2026-11-27';
+  return NAMES.map((name, i) => {
+    const r = rnd('w' + i);
+    const id = 'ad_nl_' + (201 + i);
+    const spend = Math.round(2950 * Math.pow(0.885, i) + 8 * r());
+    const age = id === 'ad_nl_210' ? 30 : i % 7 === 6 ? 4 + Math.round(r() * 5) : 10 + Math.round(r() * 50);
+    const set = SETS[i % SETS.length];
+    /* 201 beats goal (keep it running); 203 sits under goal as the main ad of a working set; the rest vary */
+    const roas = id === 'ad_nl_201' ? 3.1 : id === 'ad_nl_203' ? 1.7 : id === 'ad_nl_206' || id === 'ad_nl_215' ? 1.4 : +(1.2 + r() * 2.2).toFixed(2);
+    const revenue = Math.round(spend * roas), purchases = Math.max(0, Math.round(revenue / 92));
+    const impressions = Math.round(spend / 0.016), clicks = Math.round(impressions * (0.008 + r() * 0.008));
+    return {
+      id, name, status: 'ACTIVE', mediaType: i % 3 === 0 ? 'video' : 'image', thumb: null, videoUrl: null, landingUrl: null, campaign: set.campaign, adsetId: set.id, adsetName: set.name,
+      spend, impressions, clicks, ctr: clicks / impressions, cpm: 16, cpc: spend / clicks, frequency: +(1.6 + r()).toFixed(2), hook: null, hold: null, atc: null, checkouts: null, leads: null,
+      purchases, revenue, roas: revenue / spend, cpa: purchases ? spend / purchases : null, platformPurchases: null, platformRevenue: null, firstClickRevenue: null, lastClickRevenue: null, curve: null,
+      age, tags: { format: null, angle: null, hook: null, person: null, product: null, offer: null }, call: null, attribution: 'tw_pixel', window: null, source: null, asOf: null,
+      obj: 'sales', format: i % 3 === 0 ? 'Video' : 'Static', angle: null, firstSpend: day(end, -age),
+      setShare: id === 'ad_nl_203' ? 0.72 : +(0.05 + r() * 0.3).toFixed(2), setRank: id === 'ad_nl_203' ? 1 : 2 + (i % 4), ltv90: null,
+      adset: { id: set.id, name: set.name, spend: spend * 3, roas: id === 'ad_nl_203' ? 2.6 : +(1.5 + r() * 1.5).toFixed(2), cpa: null, purchases: null },
+    };
+  });
+}
+
+/** 14 sample days for any ad (null days for an ad younger than that: it only has `age` days). */
+export function sampleWatchDays(adId, { to, age = 30 } = {}) {
+  const own = sampleDays(adId, { to });
+  if (own) return own;
+  const end = to || '2026-11-27';
+  const r = rnd('d' + adId);
+  const shape = WATCH_SHAPE[adId] || null;
+  const base = 0.009 + r() * 0.008, f0 = 1.5 + r() * 0.8;
+  const n = Math.min(14, Math.max(1, Math.round(+age || 30)));
+  return Array.from({ length: n }, (_, k) => {
+    const i = 14 - n + k, late = i >= 7;
+    const drop = shape === 'f' ? 0.66 + r() * 0.08 : shape === 'c' ? 0.85 + r() * 0.04 : 0.97 + r() * 0.08;
+    const ctr = base * (late ? drop : 1) * (0.96 + r() * 0.08);
+    const freq = f0 * (late && shape ? 1.18 + r() * 0.1 : 1 + (r() - 0.5) * 0.04) + i * 0.01;
+    const impressions = 9000 + Math.round(r() * 6000);
+    return { date: day(end, i - 13), spend: Math.round(impressions * 0.016), impressions, reach: Math.round(impressions / freq), clicks: Math.round(impressions * ctr), ctr, frequency: freq };
+  });
+}

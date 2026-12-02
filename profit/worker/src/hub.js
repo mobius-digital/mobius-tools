@@ -28,6 +28,7 @@
  *   GET /api/hub/command?act=all      the agency command center: why each brand needs attention (team only)
  */
 import { metaOf } from './brandids.js';
+import { eachAsk, adDaysEach } from './addayseach.js';
 import { rulesFor, goalOf, LEAD_CPL } from './brand.js';
 import { storeSwitchMany, markSource, sourceOf, storeTag, SHOP_METRICS, readShop, webCovered, overlayShopify, cancelledRoll, readCancelled } from './storesource.js';
 import { memo } from './memo.js';
@@ -99,6 +100,12 @@ export async function handleHub(ctx) {
       const ids = String(url.searchParams.get('ads') || '').split(',').filter(x => /^\d{5,25}$/.test(x)).slice(0, 25);
       if (!ids.length) return json({ error: 'ads is required' }, 400);
       return json({ ...base, ...(await adDays(env, accts[0], ids, model)) });
+    }
+    if (path === '/api/hub/ad-days-each') {
+      if (act === 'all' || accts.length !== 1) return json({ error: 'act is required' }, 400);
+      const a = accts[0]; const ask = eachAsk(url.searchParams, ctx.localDate(a.tz));
+      if (ask.error) return json({ error: ask.error }, 400);
+      return json({ ...base, ...(await adDaysEach(env, a, ask)) });
     }
     if (path === '/api/hub/store') return json({ ...base, window: w0, brands: await storeMany(env, ctx, accts, w0) });
     if (path === '/api/hub/email') return json({ ...base, window: w0, brands: await emailMany(env, ctx, accts, w0) });
