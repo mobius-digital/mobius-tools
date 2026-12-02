@@ -159,7 +159,7 @@ const ACTIVITY_BACKFILL_DAYS = 90;
 // One platform: the Meta screens are now a tab inside Mobius (was the separate
 // Account Health dashboard, which is kept only as a redirect). This worker is
 // unchanged - it still owns the Meta sync, both crons and every secret.
-const DASHBOARD_URL = 'https://locus.go-mobius-digital.com/profit/';
+const DASHBOARD_URL = 'https://mobiuslocus.com/profit/';
 
 /* ------------------------------------------------------------------ */
 /*  SUBREQUEST BUDGET - the thing this worker never had                */
@@ -1337,7 +1337,7 @@ async function screenRead(env, b) {
  * Runs inside the hourly tick after the cheaper jobs; one dashboard costs a few D1 reads
  * per brand and one Slack call. `POST /api/dashboard-post {id}` posts one now. */
 const DASH_POST_HOUR = 8;
-const DASH_URL = 'https://locus.go-mobius-digital.com/profit/?open=dash&id=';
+const DASH_URL = 'https://mobiuslocus.com/profit/?open=dash&id=';
 const DASH_TABLE = `CREATE TABLE IF NOT EXISTS p_dashboard (id TEXT PRIMARY KEY, act_id TEXT, name TEXT NOT NULL, for_who TEXT, spec_json TEXT NOT NULL, schedule TEXT, channel TEXT, pinned INTEGER NOT NULL DEFAULT 1, created_by TEXT, created_at TEXT NOT NULL DEFAULT (datetime('now')), updated_at TEXT NOT NULL DEFAULT (datetime('now')), last_posted TEXT, team_only INTEGER NOT NULL DEFAULT 0)`;
 const centralDate = (d = new Date()) => new Intl.DateTimeFormat('en-CA', { timeZone: BRIEF_TZ, year: 'numeric', month: '2-digit', day: '2-digit' }).format(d);
 function dashRange(acct, range, from, to) {
@@ -3661,7 +3661,7 @@ async function adsWork(env, act, start, end) {
   const ch = (await env.DB.prepare(`SELECT COUNT(*) n FROM activities a JOIN connections c ON c.kind = 'meta' AND c.external_id = a.act_id
       WHERE c.brand_id = ?1 AND substr(a.event_time, 1, 10) BETWEEN ?2 AND ?3 AND a.confirmed <> -1 AND TRIM(COALESCE(a.client_why, '')) <> ''`).bind(act, start, end).first().catch(() => null))?.n || 0;
   return { ads: await n(start, end), ads_prev: await n(addDays(start, -7), addDays(start, -1)), changes: ch,
-    updates_url: `https://locus.go-mobius-digital.com/profit/?open=adupdates&act=${encodeURIComponent(act)}` };
+    updates_url: `https://mobiuslocus.com/profit/?open=adupdates&act=${encodeURIComponent(act)}` };
 }
 /** How we read it for a preview or a team post: the approved read, else the draft, else none. */
 async function readForPreview(env, act, period, start) {
@@ -6932,7 +6932,7 @@ async function runAskTap(env, job, execCtx) {
   const res = await engine.applyProposal(env, String(job.askp || ''), h(), { cancel: !!job.cancel, ctx: { ...askCaller(env, 'Bearer ' + (env.ADMIN_TOKEN || ''), execCtx), who, whoId: job.user?.id || null } }).catch(e => ({ error: String(e.message || e) }));
   /* A note that carries a Locus or share link (a saved dashboard, a scenario, a Studio batch) gets it as a button too. */
   const done = res.group ? (res.error ? '⚠️ ' + res.error : res.note) : res.error ? '⚠️ ' + res.error : res.cancelled ? '✓ Left as it was.' : `✓ ${res.note || res.summary || 'Applied.'}`;
-  const link = !res.error && !res.cancelled ? (String(res.note || '').match(/https:\/\/(?:tools\.go-mobius-digital\.com|mobius-[a-z-]+\.mobius-digital\.workers\.dev|next\.frame\.io|f\.io)\/[^\s)]+/) || [])[0]?.replace(/[.,;]+$/, '') : null;
+  const link = !res.error && !res.cancelled ? (String(res.note || '').match(/https:\/\/(?:mobiuslocus\.com|(?:tools|locus)\.go-mobius-digital\.com|mobius-[a-z-]+\.mobius-digital\.workers\.dev|next\.frame\.io|f\.io)\/[^\s)]+/) || [])[0]?.replace(/[.,;]+$/, '') : null;
   await askTapSay(job, { replace_original: true, text: done, ...(link || res.group ? { blocks: [{ type: 'section', text: { type: 'mrkdwn', text: done.slice(0, 2900) } },
     ...(link ? [{ type: 'actions', elements: [{ type: 'button', action_id: 'noop_open', style: 'primary', text: { type: 'plain_text', text: /\?open=dash/.test(link) ? 'Open the dashboard' : 'Open it' }, url: link }] }] : [])] } : {}) });
   return res;
@@ -9253,7 +9253,7 @@ Fields: ${fields}. Rules: when the person gives a range or says "compare", make 
       const sl = (s, n) => String(s || '').replace(/[\u2014\u2013]/g, ', ').replace(/[\r\n]+/g, ' ').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').trim().slice(0, n);
       const title = sl(body.title, 140) || 'Locus';
       const filename = (String(body.filename || '').toLowerCase().replace(/[^a-z0-9.-]+/g, '-').replace(/^-+/, '').slice(0, 140) || 'locus') .replace(/(\.png)?$/, '.png');
-      const link = /^https:\/\/tools\.go-mobius-digital\.com\/profit\/[^\s<>|]*$/.test(String(body.link || '')) ? String(body.link) : '';
+      const link = /^https:\/\/(?:mobiuslocus\.com|(?:tools|locus)\.go-mobius-digital\.com)\/profit\/[^\s<>|]*$/.test(String(body.link || '')) ? String(body.link) : '';
       const by = email ? email.split('@')[0].replace(/^./, c => c.toUpperCase()) : null;
       const comment = [sl(body.text, 500), `*${title}*${body.page ? ` · ${sl(body.page, 60)}` : ''} · ${sl(a.name, 80)}${body.dates ? ` · ${sl(body.dates, 120)}` : ''}`,
         to === 'internal' && link ? `<${link}|Open it in Locus>${by ? ` · shared by ${sl(by, 40)}` : ''}` : (by && to === 'internal' ? `Shared by ${sl(by, 40)}` : '')].filter(Boolean).join('\n');
@@ -9443,7 +9443,7 @@ Fields: ${fields}. Rules: when the person gives a range or says "compare", make 
       if (path === '/api/ask/usage') return json(await usageSummary(env, Math.min(90, Number(url.searchParams.get('days')) || 30)));
       /* Access checks: Meta permissions per ad account, the app in each brand channel; grant Manage to itself (metaaccess.js). */
       /* Connect links for every live brand: what is missing and the link to send (connect.js). */
-      if (path === '/api/ask/connect') return json(await connectOverview(env, 'https://tools.go-mobius-digital.com'));
+      if (path === '/api/ask/connect') return json(await connectOverview(env, 'https://mobiuslocus.com'));
       /* You need to do (todo.js): every onboarding step on Mobius, per brand, cleared live when done. */
       if (path === '/api/ask/todo' && request.method === 'GET') return json(await todoList(env, url.searchParams.get('act')));
       if (path === '/api/ask/todo/shopify-sent' && request.method === 'POST') { const o = await markShopifySent(env, String(body.run || '')); return o.error ? json(o, 404) : json(o); }
@@ -9535,7 +9535,7 @@ Fields: ${fields}. Rules: when the person gives a range or says "compare", make 
        Returns the URL rather than streaming it, so the browser talks straight
        to the CDN and seeking/range requests work properly. */
     /* ---- YOUR ADS (2026-10-03): the client's own page of every ad we ran for them.
-       locus.go-mobius-digital.com/yourads/?t=<the brand's report token> (the same stable token as their
+       mobiuslocus.com/yourads/?t=<the brand's report token> (the same stable token as their
        report archive). Public by token, like the archive; only that brand's ads, newest first, no money.
        /thumb serves one ad's image (cached creative), ?dl=1 as a download. ---- */
     /* ---- SEASON META (2026-11-19): the live Meta structure for a client's Black Friday page.
@@ -9639,7 +9639,7 @@ Fields: ${fields}. Rules: when the person gives a range or says "compare", make 
       if (!(await isAdmin(request, env))) return json({ error: 'unauthorized' }, 401);
       const act = url.searchParams.get('act') || '';
       if (!isBrandId(act)) return json({ error: 'act is required' }, 400);
-      return json({ url: `https://locus.go-mobius-digital.com/yourads/?t=${await reportToken(env, act)}` });
+      return json({ url: `https://mobiuslocus.com/yourads/?t=${await reportToken(env, act)}` });
     }
     if (path === '/api/ad-video') {
       const adId = url.searchParams.get('ad');

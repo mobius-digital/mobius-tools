@@ -34,7 +34,7 @@ const STORES = [
 
 const API_VERSION = '2026-01';
 const HISTORY_DAYS = 800;          // rolling window of daily history kept in KV (2+ years, for seasonality once read_all_orders is granted)
-const DASHBOARD_URL = 'https://tools.go-mobius-digital.com/supply/';
+const DASHBOARD_URL = 'https://mobiuslocus.com/supply/';
 
 /* Velocity blend: three windows, recency-weighted. */
 const WINDOWS = [

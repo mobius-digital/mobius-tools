@@ -30,7 +30,7 @@ import { marketLine, metaDay, chatterFor } from './market.js';
 import { liveOn } from './calendar.js';
 import { fyi } from './lane.js';
 import { jobOn } from './jobflags.js';
-const LOCUS = 'https://locus.go-mobius-digital.com/profit/';
+const LOCUS = 'https://mobiuslocus.com/profit/';
 export const MOVED_HOUR = 8;
 const MOVED_LAST_HOUR = 13;
 /* Paused brands and the test account never get a post (memory: paused-brands, golf-sock-paused). */

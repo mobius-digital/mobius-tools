@@ -166,7 +166,7 @@ function notConnectedCard(id, title) {
    and returned by /api/boot; these three are the default for Cole. A per-person
    list across deployments (Step D) only exists once Cashew is sold. */
 const BOOKS_DEFAULT = [
-  { id: 'mobius', name: 'Mobius Digital', edition: 'service', url: 'https://tools.go-mobius-digital.com/ledger/' },
+  { id: 'mobius', name: 'Mobius Digital', edition: 'service', url: 'https://mobiuslocus.com/ledger/' },
   { id: 'lucky', name: 'Lucky Golf', edition: 'product', url: 'https://ledger.luckygolf.com/' },
   { id: 'tally', name: 'Home', edition: 'household', url: 'https://tally.scwetzler.workers.dev/' },
 ];

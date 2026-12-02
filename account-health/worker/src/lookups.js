@@ -35,7 +35,7 @@ export const SETTING = 'freeLookups';
    tokens on prompts under 100,000 tokens; cache reads a tenth of input, 5 minute cache writes 1.25 times input). */
 export const ROUTER_MODEL = 'claude-haiku-5-5';
 const PRICE = { in: 0.10, out: 0.50, read: 0.01, write: 0.125 };
-const APP = 'https://locus.go-mobius-digital.com/profit/';
+const APP = 'https://mobiuslocus.com/profit/';
 export const REVENUE_DEF = 'Revenue is store net sales less tax, from Triple Whale.';
 const ATTR = 'lastPlatformClick';
 

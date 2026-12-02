@@ -43,7 +43,7 @@ async function putDoc(env, act, data) {
 }
 async function dc(token, method, path, body, auth = true) {
   for (let i = 0; i < 4; i++) {
-    const headers = { 'Content-Type': 'application/json', 'User-Agent': 'LocusCreators (https://locus.go-mobius-digital.com, 1)' };
+    const headers = { 'Content-Type': 'application/json', 'User-Agent': 'LocusCreators (https://mobiuslocus.com, 1)' };
     if (auth) headers.Authorization = `Bot ${token}`;
     const r = await fetch(API + path, { method, headers, body: body ? JSON.stringify(body) : undefined });
     if (r.status === 429) { const j = await r.json().catch(() => ({})); await new Promise(z => setTimeout(z, Math.min(5000, Math.ceil((j.retry_after || 1) * 1000)))); continue; }
@@ -299,7 +299,7 @@ export async function handleDiscord(request, env, url, path, body, json, mustAcc
       await putDoc(env, acct.act_id, next);
       return json({ ok: true, ...pub(next, token, agency?.bot, b) });
     }
-    const brandOf = () => ({ row: b, name: b.display_name || acct.name, hub: `https://locus.go-mobius-digital.com/angles/${b.slug}/`, skip: safeJson(b.checklist_json, {})?.skip || [] });
+    const brandOf = () => ({ row: b, name: b.display_name || acct.name, hub: `https://mobiuslocus.com/angles/${b.slug}/`, skip: safeJson(b.checklist_json, {})?.skip || [] });
     if (path === '/api/amb/discord/look' && method === 'PUT') {
       const s = (k, n) => noDash(body[k]).trim().slice(0, n);
       const look = { mascot: s('mascot', 32), avatar: s('avatar', 500), emoji: s('emoji', 16), color: s('color', 7), icon: s('icon', 500) };

@@ -29,7 +29,7 @@ import { laneBlocks, laneWho } from './lane.js';
 import { houseMessage } from './house.js';
 import { jobOn } from './jobflags.js';
 
-const LOCUS = 'https://locus.go-mobius-digital.com/profit/';
+const LOCUS = 'https://mobiuslocus.com/profit/';
 const ORIGIN = 'https://mobius-account-health.mobius-digital.workers.dev';
 export const DEFAULT_CHANNEL = 'C0CC92YD8CU';
 export const DEFAULT_PEOPLE = {

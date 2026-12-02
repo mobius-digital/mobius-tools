@@ -36,7 +36,7 @@ export const PLATFORMS = [
    (the old Pulse settings had them switched off too). */
 const ALERT_ON = new Set(['meta', 'google-ads', 'shopify']);
 const OUTAGES_CHANNEL = 'C0BHXMYRE5V';   // #outages
-const LOCUS = 'https://locus.go-mobius-digital.com/profit/';
+const LOCUS = 'https://mobiuslocus.com/profit/';
 const RANK = { operational: 0, degraded: 1, outage: 2, unknown: 0.5 };
 const HISTORY_CAP = 300;
 const K = { state: 'pulse:state', history: 'pulse:history', lastRun: 'pulse:lastRun' };
@@ -78,7 +78,7 @@ const PARSE = { statuspage: parseStatuspage, metastatus: parseMetastatus, google
 async function poll(p, F) {
   const ctrl = new AbortController(), t = setTimeout(() => ctrl.abort(), 15000);
   try {
-    const r = await F(p.url, { signal: ctrl.signal, headers: { 'User-Agent': 'MobiusLocus/1.0 (+https://locus.go-mobius-digital.com)' }, cf: { cacheTtl: 0 } });
+    const r = await F(p.url, { signal: ctrl.signal, headers: { 'User-Agent': 'MobiusLocus/1.0 (+https://mobiuslocus.com)' }, cf: { cacheTtl: 0 } });
     if (!r.ok) throw new Error(`HTTP ${r.status}`);
     const services = PARSE[p.type](await r.json(), p);
     return { id: p.id, name: p.name, ok: true, worst: services.reduce((w, s) => RANK[s.state] > RANK[w] ? s.state : w, 'operational'), services };
@@ -161,7 +161,7 @@ export async function pulseTick(env, { F = fetch, slackApi, urgent } = {}) {
     if (!slackApi) break;
     const p = PLATFORMS.find(x => x.id === pid), id = `pulse:alert:${Date.now()}:${pid}`;
     const card = alertCard(p, list, { button: id, team: true });
-    const r = await slackApi(env, 'chat.postMessage', { channel: OUTAGES_CHANNEL, username: 'Locus', icon_url: 'https://tools.go-mobius-digital.com/favicon.png', unfurl_links: false, ...card });
+    const r = await slackApi(env, 'chat.postMessage', { channel: OUTAGES_CHANNEL, username: 'Locus', icon_url: 'https://mobiuslocus.com/favicon.png', unfurl_links: false, ...card });
     await put(env, id, { pid, list, channel: r?.channel || OUTAGES_CHANNEL, ts: r?.ts || null, at: now });
     posted.push({ pid, ok: !!r?.ok, error: r?.ok ? undefined : r?.error });
   }
@@ -226,7 +226,7 @@ export async function pulseButton(env, ctx, payload, { slackApi, ACK, F = (...x)
       /* Who it comes from = the client_outage sender (sender.js): Locus (today's, the app as "Mobius Digital") or Cole. */
       const body = { channel: c.client_channel, unfurl_links: false, ...card };
       const r = sender && sender.who === 'cole' ? await postAs(sender, body, F)
-        : await slackApi(env, 'chat.postMessage', { ...body, username: 'Mobius Digital', icon_url: 'https://tools.go-mobius-digital.com/favicon.png' });
+        : await slackApi(env, 'chat.postMessage', { ...body, username: 'Mobius Digital', icon_url: 'https://mobiuslocus.com/favicon.png' });
       (r?.ok ? ok : bad).push(r?.ok ? c.name : `${c.name} (${r?.error || 'failed'})`);
     }
     a.result = { ok, bad }; await put(env, id, a);

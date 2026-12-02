@@ -40,7 +40,7 @@ export const LANES = ['MEDIA BUYING', 'CREATIVE', 'CREATORS', 'CLIENT', 'EMAIL',
 export const ROUNDUP_HOUR = 16;          // 4pm Central; settings.fyiRoundupHour overrides
 const ROUNDUP_PER_LANE = 8;              // lines a lane shows before "and N more"
 const KEEP_DAYS = 14;                    // posted (or stuck) FYI rows older than this are deleted
-const LOCUS = 'https://locus.go-mobius-digital.com/profit/';
+const LOCUS = 'https://mobiuslocus.com/profit/';
 const ALIAS = {
   media: 'MEDIA BUYING', 'media buying': 'MEDIA BUYING', buying: 'MEDIA BUYING', buyer: 'MEDIA BUYING', ads: 'MEDIA BUYING',
   creative: 'CREATIVE', 'creative strategy': 'CREATIVE', strat: 'CREATIVE', brief: 'CREATIVE', production: 'CREATIVE', organic: 'CREATIVE',

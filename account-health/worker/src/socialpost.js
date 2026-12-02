@@ -46,7 +46,7 @@ let F = fetch;
 export function useFetch(f) { F = f; }
 const SELF = 'https://mobius-account-health.mobius-digital.workers.dev';
 const PROFIT_ORIGIN = 'https://mobius-profit.mobius-digital.workers.dev';
-const LOCUS = 'https://locus.go-mobius-digital.com/profit/';
+const LOCUS = 'https://mobiuslocus.com/profit/';
 const G = 'https://graph.facebook.com/v23.0';
 const TT = 'https://open.tiktokapis.com/v2';
 const HAIKU = 'claude-haiku-5-5';
@@ -175,7 +175,7 @@ async function ttCall(env, acc, path, body) {
 
 /* ---- YouTube (Google OAuth, per brand) ---- */
 const YT_SCOPES = 'https://www.googleapis.com/auth/youtube.upload https://www.googleapis.com/auth/youtube.readonly';
-/* YouTube's sign-in address. GOOGLE_YT_REDIRECT (a var) = the bridge page on tools.go-mobius-digital.com, which Google can
+/* YouTube's sign-in address. GOOGLE_YT_REDIRECT (a var) = the bridge page on tools.go-mobius-digital.com/oauth/google/ (registered with Google; that address forwards to the same page on mobiuslocus.com), which Google can
    verify; unset = the worker's own callback, as before. The two must match in the Google Cloud client. */
 const ytRedirect = env => env.GOOGLE_YT_REDIRECT || `${SELF}/social/google/callback`;
 async function ytStart(env, act, email) {

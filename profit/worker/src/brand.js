@@ -472,7 +472,7 @@ export async function handlePublic(request, env, url, path, json) {
     const links = /^https:\/\//.test(prof.drive || '') ? { drive: prof.drive } : {};
     /* The services agreement is signed on its own page once Cole has sent it (p_contract, account-health). */
     const contract = await env.DB.prepare(`SELECT status FROM p_contract WHERE token = ?1`).bind(row.token).first().catch(() => null);
-    if (contract) links.sign = `https://tools.go-mobius-digital.com/onboard/sign.html?t=${row.token}`;
+    if (contract) links.sign = `https://mobiuslocus.com/onboard/sign.html?t=${row.token}`;
     /* The first invoice's own Stripe page, once Cole has sent it (p_newclient, account-health). */
     const nc = await env.DB.prepare(`SELECT steps_json FROM p_newclient WHERE token = ?1`).bind(row.token).first().catch(() => null);
     const inv = safeJson(nc?.steps_json, {}).stripe;
@@ -483,13 +483,13 @@ export async function handlePublic(request, env, url, path, json) {
        where a typed store or ad account waits for the team's tick: the old connect link is never handed out for it.
        No such table yet = no such brand. */
     const onb = /^brand_[a-z0-9_]+$/.test(row.act_id || '') ? await env.DB.prepare(`SELECT 1 AS x FROM p_onboard WHERE act_id = ?1`).bind(row.act_id).first().catch(() => null) : null;
-    if (onb) links.locus = 'https://locus.go-mobius-digital.com/profit/v5/';
+    if (onb) links.locus = 'https://mobiuslocus.com/profit/v5/';
     else if (/^brand_[a-z0-9_]+$/.test(row.act_id || '')) {
       const t = safeJson((await env.DB.prepare(`SELECT value FROM settings WHERE key = 'connectTokens'`).first().catch(() => null))?.value, {});
       let tok = Object.keys(t).find(k => t[k] === row.act_id);
       if (!tok) { tok = crypto.randomUUID().replace(/-/g, '').slice(0, 20); t[tok] = row.act_id;
         await env.DB.prepare(`INSERT INTO settings (key, value) VALUES ('connectTokens', ?1) ON CONFLICT(key) DO UPDATE SET value = excluded.value`).bind(JSON.stringify(t)).run().catch(() => { tok = null; }); }
-      if (tok) links.connect = `https://tools.go-mobius-digital.com/onboard/connect.html?c=${tok}`;
+      if (tok) links.connect = `https://mobiuslocus.com/onboard/connect.html?c=${tok}`;
     }
     return json({ brand: row.name, links, answers: safeJson(row.answers_json, {}), prefill: safeJson(row.prefill_json, {}), status: row.status, step: row.step, submitted_at: row.submitted_at });
   }

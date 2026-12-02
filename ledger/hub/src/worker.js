@@ -18,7 +18,7 @@
  */
 
 const BOOKS = {
-  mobius: { app: 'https://tools.go-mobius-digital.com', api: 'https://mobius-ledger.mobius-digital.workers.dev', home: '/ledger/' },
+  mobius: { app: 'https://mobiuslocus.com', api: 'https://mobius-ledger.mobius-digital.workers.dev', home: '/ledger/' },
   lucky: { app: 'https://lucky-ledger.lucky-golf-showroom.workers.dev', api: 'https://lucky-ledger.lucky-golf-showroom.workers.dev', home: '/' },
   home: { app: 'https://tally.scwetzler.workers.dev', api: 'https://tally.scwetzler.workers.dev', home: '/' },
 };
@@ -75,7 +75,7 @@ export default {
     const id = pickBooks(request), b = BOOKS[id];
 
     /* Mobius sign-in: Google only allows the client's own origins, so HQ signs in on
-       tools.go-mobius-digital.com and hands the session back to /__cashew/signin. */
+       mobiuslocus.com and hands the session back to /__cashew/signin. */
     if (id === 'mobius' && url.pathname.startsWith('/hq/')) {
       const then = safePath(url.searchParams.get('next')) || b.home;
       const back = url.origin + '/__cashew/signin?then=' + encodeURIComponent(then);

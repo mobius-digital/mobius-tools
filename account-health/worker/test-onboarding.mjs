@@ -651,7 +651,7 @@ await check('team lines on My day: the owner sees every line, the brand\'s team 
   assert.ok(kinds.includes('client_waiting'), kinds.join(','));
   const conn = lines.find(i => i.onboard.kind === 'client_waiting' && i.onboard.step === 'connect');
   assert.match(conn.text, /^Northlake Golf has not connected .+, 8 days$/); assert.equal(conn.bucket, 'late'); assert.equal(conn.onboard.remind, true);
-  assert.equal(conn.link, 'https://locus.go-mobius-digital.com/profit/v5/#/brand/northlake-golf/get-started/index');
+  assert.equal(conn.link, 'https://mobiuslocus.com/profit/v5/#/brand/northlake-golf/get-started/index');
   assert.ok(kinds.includes('pay'), 'the invoice line (owner)');
   assert.ok(kinds.includes('goal'), 'the client typed a goal and the brand has none');
   for (const l of lines) noDashes(l.text);

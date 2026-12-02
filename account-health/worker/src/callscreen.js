@@ -515,7 +515,7 @@ async function creatorData(env, d, act, who) {
   const week = safe(row?.week_json, null) || {};
   const out = {
     kind: 'creator', today, act_id: act, name: b.name, when: b.when, lucky: act === LUCKY,
-    hub: row?.slug ? `https://locus.go-mobius-digital.com/angles/${row.slug}/` : null,
+    hub: row?.slug ? `https://mobiuslocus.com/angles/${row.slug}/` : null,
     week: { title: week.title || '', offer: week.offer || null, call: week.call || null, daily: week.daily || [], selling: week.selling || [], same: week.same || null },
     winners: [], ideas: [], campaigns: [], warn: [], call, team: ROSTER.map(r => r.name),
   };

@@ -100,7 +100,7 @@ await check('the weekly, new order: title, How we read it (line breaks kept), Th
   const t = weeklyPost({ brand: 'Sample Golf Co', period: 'weekly', start: '2026-10-12', end: '2026-10-18', totals: { ...TOTALS, amer: 1.2 }, previous: { ...PREV, amer: 1.41 }, read,
     platforms: [{ name: 'Google', spend: 405, roas: 1.1, low_signal: true }, { name: 'Meta', spend: 2700, roas: 2.4 }, { name: 'TikTok', spend: 0, roas: null }, { name: 'Pinterest', spend: 60, roas: null }],
     this_week: ['Splatter Collection goes live Friday; the drop email goes today', 'Three Splatter ads into testing by Thursday'],
-    from_you: [{ text: 'Is Splatter full price or a deal?', asked: '2026-10-13', due: '2026-10-22' }, 'Photos for Splatter Collection (live Fri Oct 23)'], url: 'https://locus.go-mobius-digital.com/profit/v5/report.html?t=abc' });
+    from_you: [{ text: 'Is Splatter full price or a deal?', asked: '2026-10-13', due: '2026-10-22' }, 'Photos for Splatter Collection (live Fri Oct 23)'], url: 'https://mobiuslocus.com/profit/v5/report.html?t=abc' });
   assert.equal(t, [
     '*Sample Golf Co \u00b7 Weekly report, Oct 12 to 18*',
     '', '*How we read it*',
@@ -124,7 +124,7 @@ await check('the weekly, new order: title, How we read it (line breaks kept), Th
     '', '*We need from you*',
     '\u2022 Is Splatter full price or a deal? (asked Oct 13, needed by Oct 22)',
     '\u2022 Photos for Splatter Collection (live Fri Oct 23)',
-    '', '<https://locus.go-mobius-digital.com/profit/v5/report.html?t=abc|Open the full report>'].join('\n'));
+    '', '<https://mobiuslocus.com/profit/v5/report.html?t=abc|Open the full report>'].join('\n'));
   assert.ok(!/aMER|vs plan|Hey Team|Profit|quieter|\u25B2|\u25BC|[\u2014\u2013]/.test(t), 'no aMER, no rule sentence, no plan comparison, no arrows, no em dashes');
   const dashed = weeklyPost({ brand: 'Sample Golf Co', start: '2026-10-12', end: '2026-10-18', totals: TOTALS, previous: PREV, read: 'Good week \u2014 sales up.' });
   assert.ok(dashed.includes('\nGood week, sales up.\n'), 'a dash in the read becomes a comma');
@@ -243,7 +243,7 @@ await check('a brand whose internal channel is its client channel has no interna
 /* ---------------- the weekly "Our work" block ---------------- */
 await check('weekly report: Our work this week shows new ads and client-readable changes', async () => {
   const { workLines } = await import('./src/clientpost.js');
-  const w = { ads: 12, ads_prev: 8, changes: 5, updates_url: 'https://locus.go-mobius-digital.com/profit/?open=adupdates&act=brand_x' };
+  const w = { ads: 12, ads_prev: 8, changes: 5, updates_url: 'https://mobiuslocus.com/profit/?open=adupdates&act=brand_x' };
   const L = workLines(w);
   assert.ok(L[0].includes('New ads launched: *12*') && L[0].includes('8 the week before'), L[0]);
   assert.ok(L[1].includes('Changes we made to your ads: *5*') && L[1].includes('open=adupdates'), L[1]);
