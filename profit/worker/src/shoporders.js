@@ -60,7 +60,7 @@ export const SHOP_ORDERS_DDL = [
 /* The columns PR 3 added to p_shop_orders (2026-12-01). A table made before that gets each with its own ALTER. */
 export const ORDER_NEW_COLS = ['lc_src TEXT', 'lc_adid TEXT', 'lc_asid TEXT', 'lc_cid TEXT', 'gbraid TEXT', 'wbraid TEXT', 'msclkid TEXT',
   'checkout_token TEXT', 'cart_token TEXT', 'lc_vid TEXT', 'lc_sid TEXT', 'created_ms INTEGER',
-  'journey_at TEXT', 'journey_ready INTEGER', 'order_index INTEGER'];
+  'journey_at TEXT', 'journey_ready INTEGER', 'order_index INTEGER', 'order_number TEXT'];
 
 /* The order join tables (own tracking PR 3). Same text in migrations/tracking-002.sql and, as a copy, in
    track/worker/src/join.js (ATTR_DDL there; track/worker/test-join.mjs checks the two are the same). */
@@ -210,11 +210,13 @@ export function orderRow(shop, actId, o) {
        attributes _lc_vid and _lc_sid arrive as note_attributes. Confirm both on one test order before relying on them. */
     checkout_token: token(o.checkout_token), cart_token: token(o.cart_token),
     lc_vid: lcId(noteAttr(o, '_lc_vid')), lc_sid: lcId(noteAttr(o, '_lc_sid')), created_ms: Number.isFinite(made) ? made : null,
+    /* the order number as Shopify shows it (#1234; v7 Ads > Orders, 2026-12-02). Not a personal field. */
+    order_number: short(o.name, 40),
   };
 }
 const COLS = ['shop', 'order_id', 'act_id', 'created_at', 'processed_at', 'updated_at', 'updated_ms', 'cancelled_at',
   'source_name', 'currency', 'total', 'subtotal', 'discounts', 'shipping', 'taxes', 'financial_status', 'test',
-  'customer_id', 'landing_path', 'referring_site', ...AD_KEYS, 'checkout_token', 'cart_token', 'lc_vid', 'lc_sid', 'created_ms'];
+  'customer_id', 'landing_path', 'referring_site', ...AD_KEYS, 'checkout_token', 'cart_token', 'lc_vid', 'lc_sid', 'created_ms', 'order_number'];
 
 /** The store day an order belongs to: Shopify sends created_at with the store's own offset, so its date part is it. */
 const dayOf = iso => (/^\d{4}-\d{2}-\d{2}/.test(String(iso || '')) ? String(iso).slice(0, 10) : null);

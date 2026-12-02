@@ -23,9 +23,9 @@ ok('paid sources are dropped, the rest add up, biggest first', () => {
 ok('source keys and paid sources', () => {
   assert.equal(sourceKey(''), 'organic');
   assert.equal(sourceKey(' Shop_App '), 'shop_app');
-  for (const s of ['meta', 'facebook-ads', 'google-ads', 'google', 'tiktok', 'pinterest', 'instagram']) assert.ok(isPaidSource(s), s);
+  for (const s of ['meta', 'facebook-ads', 'google-ads', 'google', 'tiktok', 'pinterest', 'instagram', 'snapchat', 'snapchat-ads']) assert.ok(isPaidSource(s), s);
   /* a platform with no paid row, or a word that only contains one, is an unpaid row */
-  for (const s of ['klaviyo', 'attentive', 'organic', 'postpilot', 'shop_app', 'direct', 'youtube', 'bing', 'snapchat', 'reddit', 'organic-google']) assert.ok(!isPaidSource(s), s);
+  for (const s of ['klaviyo', 'attentive', 'organic', 'postpilot', 'shop_app', 'direct', 'youtube', 'bing', 'reddit', 'organic-google']) assert.ok(!isPaidSource(s), s);
 });
 ok('the order list never carries a customer or order id', () => {
   const l = listFrom([{ date: '2026-11-02', total: 50.555, prior: 0, customer_id: 'c1', order_id: 'o1' }, { date: '2026-11-01', total: 20, prior: 2 }, { date: '2026-11-01', total: 9, prior: null }]);
@@ -45,7 +45,7 @@ ok('the window: 92 days at most, never before the first touch', () => {
 });
 ok('the reads leave out orders with a paid touch under last platform click and are GETs only', () => {
   for (const q of [UNPAID_SQL, UNPAID_LIST_SQL]) {
-    assert.match(q, /NOT EXISTS \(SELECT 1 FROM tw_order_touch t WHERE t\.act_id = o\.act_id AND t\.order_id = o\.order_id AND t\.model = 'lastPlatformClick' AND t\.platform IN \('meta','google','tiktok','pinterest'\)\)/);
+    assert.match(q, /NOT EXISTS \(SELECT 1 FROM tw_order_touch t WHERE t\.act_id = o\.act_id AND t\.order_id = o\.order_id AND t\.model = 'lastPlatformClick' AND \(t\.platform IN \('meta','google','tiktok','pinterest'\) OR t\.platform LIKE 'snapchat%'\)\)/);
     assert.match(q, /^SELECT/); assert.doesNotMatch(q, /INSERT|UPDATE|DELETE/i);
   }
   assert.doesNotMatch(UNPAID_LIST_SQL, /customer_id\s*(,|FROM)/);
