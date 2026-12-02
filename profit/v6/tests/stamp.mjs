@@ -7,7 +7,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { ok, done } from './_fixtures.mjs';
-import { stamp, stampPage, modulesOf, specifiersIn, buildOf, freshScript } from '../tools/stamp.mjs';
+import { stamp, stampPage, modulesOf, specifiersIn, buildOf, freshScript, extrasOf } from '../tools/stamp.mjs';
 import vm from 'node:vm';
 
 const V6 = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -103,6 +103,15 @@ await ok('fresh page: the build goes into build.json and the page, and a page fr
   assert.equal(await run('aaaa', 'aaaa', 'https://x/profit/v6/?v7=1#/brand/a/home'), null, 'same build: stays');
   assert.equal(await run('aaaa', 'bbbb', 'https://x/profit/v6/?v7=1#/brand/a/home'), 'https://x/profit/v6/?v7=1&_b=bbbb#/brand/a/home', 'newer build: one reload, hash kept');
   assert.equal(await run('aaaa', 'bbbb', 'https://x/profit/v6/?_b=bbbb#/x'), null, 'already asked for that build: never loops');
+  assert.equal(await run('aaaa', 'bbbb', 'https://x/profit/v6/?signin=tok#/x'), null, 'a one-time sign-in link is never reloaded');
+  assert.equal(await run('aaaa', 'bbbb', 'https://x/profit/v6/?invite=tok'), null, 'nor an invite link');
+  /* a stylesheet change alone gives a new build */
+  const css = extrasOf(COPY).find(([n]) => n.endsWith('.css'));
+  assert.ok(css, 'the copy has a stylesheet');
+  const b1 = buildOf(modulesOf(COPY), extrasOf(COPY));
+  const f = path.join(COPY, css[0]), kept = fs.readFileSync(f);
+  fs.appendFileSync(f, ' /* x */');
+  try { assert.notEqual(buildOf(modulesOf(COPY), extrasOf(COPY)), b1); } finally { fs.writeFileSync(f, kept); }
   void build;
 });
 
