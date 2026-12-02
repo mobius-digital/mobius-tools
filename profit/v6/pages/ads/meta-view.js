@@ -1,9 +1,10 @@
 /* Ads > Meta: the Meta tiles, "Spend and sales by day", "Campaigns" (the Ads Manager tree, campaign > ad set > ad, in
    the kit table with column presets incl. "Meta vs pixel", saved views, the column picker, status tabs, search, group
    by), the health line, the changes, and the ad detail in the side panel. Chart decisions 2026-11-29. The attribution
-   picker is the top bar's (rule 4 names); every Sales, ROAS and CPA column names its model. No switch or budget
-   control is drawn in the table: a change is made from a suggestion (the Suggestion column's chip and the count chip
-   open the Suggestions panel, suggest.js; Yes, No and Undo are act.js). ?sg=side opens the panel on load. */
+   picker is the top bar's (rule 4 names); every Sales, ROAS and CPA column names its model. A change is made from a
+   suggestion (the Suggestion column's chip and the count chip open the Suggestions panel, suggest.js; Yes, No and Undo
+   are act.js), or by hand from any row: someone who may write gets a Change button in the name cell and in the ad
+   detail (on or off, daily budget; edit.js, edit-model.js). ?sg=side opens the panel on load. */
 
 import { h, ic, tooltip, segmented, swap, delta, numText, miniBullet, goalStatus, grainFor, grainToggle, grainChart, pointName, lastLoadedChart, gateChart, trendKind } from '../../kit.js';
 import { hbar, BAR } from '../../kit/bar.js';
@@ -22,7 +23,9 @@ import { changeList } from './changes.js';
 import { openSuggest, closeSuggest, suggestOpen, sgNow, suggestChip, liveCall, openCount, onSuggest, suggestStyles } from './suggest.js';
 import { setWriter } from '../../write.js';
 import { isSample } from '../../data.js';
-import { sampleWrite } from './write-sample.js';
+import { sampleWrite, sampleObjects } from './write-sample.js';
+import { editButton, openEdit, adEditActions } from './edit.js';
+import { applyEdit } from './edit-model.js';
 import { canWrite } from './act-model.js';
 import { META_PRESETS, presetById, deliveryOf, flattenAds, remainderRow, derive, withShares, roleOf, enoughData,
   levelRows, levelCounts, LEVEL_WORD, reconcile, salesSpendDays, chartDays, compareFrom, trackingWords, phoneOrder, grainDays, hoursFromCum, zeroResult, tileSeries } from './model.js';
@@ -81,7 +84,7 @@ function cmpLine(cp, format, cur, word, whole = false) {
   const prev = cp.value == null ? '' : whole && /^money/.test(format) ? columnText(cp.value, format, { cur, whole: true }) : fmtv(cp.value, format, cur);
   return h('span', { class: 'cell-cmp' }, h('span', { class: 'num' }, cp.value == null ? '' : word + ' ' + prev), delta(cp, { format }));
 }
-function columns(d, cur, goal, goalCost, callMap, cmpWord, openRow) {
+function columns(d, cur, goal, goalCost, callMap, cmpWord, openRow, editFor) {
   const rem = r => r.level === 'remainder';
   /* rule 5: a money column holding $1,000 or more anywhere (every level and the total) prints whole dollars on every row */
   const W = d.whole || {};
@@ -98,7 +101,10 @@ function columns(d, cur, goal, goalCost, callMap, cmpWord, openRow) {
   const nameCell = r => {
     if (rem(r)) return h('span', { class: 'c-nm' }, r.name);
     const sub = r.level === 'ad' && r.adsetName ? r.campaignName + ' › ' + r.adsetName : r.level === 'adset' && r.campaignName ? r.campaignName : null;
-    return h('span', { class: 'c-nm' }, h('span', { class: 'c-nmt' }, r.name || NONE), sub ? h('span', { class: 'c-sub' }, sub) : null);
+    const nm = h('span', { class: 'c-nm' }, h('span', { class: 'c-nmt' }, r.name || NONE), sub ? h('span', { class: 'c-sub' }, sub) : null);
+    /* the by-hand Change button (edit.js), only for someone who may write here */
+    const eb = editFor ? editFor(r) : null;
+    return eb ? h('span', { class: 'me-nm' }, nm, eb) : nm;
   };
   const cols = [
     { id: 'name', label: 'Name', pinned: true, format: 'text', width: isPhone() ? 168 : 300, value: r => r.name, cell: nameCell, totalCell: false },
@@ -180,6 +186,8 @@ export function renderMeta(el, ctx, d) {
     return out;
   };
   const baseRows = withShares((rowsTree.campaigns || []).map(enrich).map(derive), rowsTree.total && rowsTree.total.spend);
+  /* sample mode: a by-hand change dry runs on what these rows show (nothing is sent) */
+  if (isSample()) sampleObjects(baseRows);
   /* one compare word with the top bar; a part day (Today) shows no compare that is not the same hours */
   const pc = pageCompare(ctx, 'Meta');
   const cmpWord = pc.word, cmpShort = pc.short, tableCmp = pc.table && !yest ? cmpWord : null;
@@ -334,7 +342,12 @@ export function renderMeta(el, ctx, d) {
   const groupOf = () => { const by = crossNow({ by: 'campaign' }).by; return by === 'ad' ? 'ad' : by === 'adset' ? 'adset' : 'campaign'; };
   const allRows = [...baseRows, ...baseRows.flatMap(c => c.children || []), ...flattenAds(baseRows), ...(total ? [total] : [])];
   const whole = Object.fromEntries(['budget', 'spend', 'revenue', 'platformRevenue', 'firstClick', 'lastClick', 'cpa', 'cpm', 'cpc', 'cpl'].map(k => [k, wholeColumn(allRows.map(r => (k === 'cpa' ? r.cpaShown : r[k])), 'money')]));
-  const cols = columns({ resultsSource: resultsSrc, model: d.model, pixel: pixelModel(model), whole }, cur, goal, goalCost, callMap, tableCmp ? cmpShort : null, openRow);
+  /* a change by hand (edit.js): the row shows the new status or budget at once, and Undo puts it back */
+  const moved = e => { if (applyEdit(baseRows, e) && table.el.isConnected) { table.update(rowsNow()); drawStatus(); drawFoot(); } };
+  const editOpts = { brand, rows: baseRows, win, model: d.model, goal, goalCost, onDone: moved, onUndo: moved };
+  const editRow = r => openEdit({ ...editOpts, row: r });
+  const editFor = mayWriteBrand() && !failed ? r => editButton(r, brand, editRow) : null;
+  const cols = columns({ resultsSource: resultsSrc, model: d.model, pixel: pixelModel(model), whole }, cur, goal, goalCost, callMap, tableCmp ? cmpShort : null, openRow, editFor);
   const colsFor = p => (isPhone() ? phoneOrder(p.columns) : p.columns);
   /* one walk for the rows and the tab counts: the count on a tab is the number of rows under it */
   const rowsNow = () => {
@@ -349,7 +362,8 @@ export function renderMeta(el, ctx, d) {
     const c = baseRows.find(x => (x.children || []).some(s => (s.children || []).some(a => a.id === r.id)));
     const s = c && c.children.find(x => (x.children || []).some(a => a.id === r.id));
     const ad = (s && s.children.find(a => a.id === r.id)) || r;
-    openAdPanel({ ad, adset: s, campaign: c, siblings: s ? s.children : [], goal, goalCost, brand, win: rw, model: d.model, onOpen: openAd });
+    openAdPanel({ ad, adset: s, campaign: c, siblings: s ? s.children : [], goal, goalCost, brand, win: rw, model: d.model, onOpen: openAd,
+      actions: mayWriteBrand() ? () => adEditActions({ ...editOpts, row: ad }) : null });
   };
   /* a brand with no Triple Whale has no pixel to compare: the Meta vs pixel set is not offered */
   const PRESETS_HERE = META_PRESETS.filter(p => pixelModel(model) || p.id !== 'truth');
@@ -359,7 +373,8 @@ export function renderMeta(el, ctx, d) {
     sort: { by: 'spend', dir: 'desc' }, presets: PRESETS_HERE.map(p => ({ label: p.label, text: p.text, columns: colsFor(p) })),
     /* read at each draw, so a search with no match says so (q changes after the table is built) */
     get empty() { return { title: q ? `No ads match "${q}"` : 'No rows on this tab', text: q ? 'Clear the search to see every row.' : 'Pick another tab.' }; },
-    onRow: r => { if (r.level === 'ad') openAd(r); },
+    /* on a phone the Change button is not in the name cell: a tap on a campaign or ad set row opens the sheet there */
+    onRow: r => { if (r.level === 'ad') openAd(r); else if (mayWriteBrand() && !failed && isPhone() && (r.level === 'campaign' || r.level === 'adset')) editRow(r); },
     onThumb: r => { if (r.level === 'ad') openAd(r); },
     onOrders: r => openOrdersPanel({ row: r, brand, win: rw, model: d.model }),
   });
@@ -399,6 +414,8 @@ export function renderMeta(el, ctx, d) {
   let st0 = 0;
   search.addEventListener('input', () => { clearTimeout(st0); st0 = setTimeout(() => { q = search.value.trim(); setPage({ q }); redraw(); }, 160); });
   const groupCtl = breakdownPicker({ value: groupOf(), options: ['campaign', 'adset', 'ad'], label: 'Rows', rowsOnly: true, onChange: by => { setQuery({ by: by === 'none' ? null : by }); redraw(); } });
+  /* phone: the Change button is not drawn in the name cell; one line says a row tap opens it */
+  if (editFor && isPhone()) table.el.prepend(h('p', { class: 'me-hint' }, 'Tap a campaign or ad set to change it. Tap an ad to open it.'));
   const tools = table.el.querySelector('.tbl-tools');
   if (tools) { const sp = tools.querySelector('.sp'); tools.prepend(statusBox, search); if (sp) sp.after(groupCtl); }
   drawStatus();

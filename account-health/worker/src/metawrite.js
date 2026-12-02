@@ -1386,6 +1386,24 @@ export async function metaLive(env, d, brandId, opt = {}) {
     out.adsets = Object.fromEntries(Object.entries(out.adsets).filter(([, v]) => v.campaign === cid));
     out.ads = Object.fromEntries(Object.entries(out.ads).filter(([, v]) => v.campaign === cid));
   }
+  /* 2026-12-01 (v6 by-hand change sheet): today's spend so far, live from Meta, for at most two objects of this brand
+     (the campaign and the ad set whose budget may be cut), so the sheet can say a cut under it stops the object until
+     midnight. One insights GET each, date_preset today (the ad account's own day). The synced spend table walks
+     campaigns once a night, so it cannot answer this. -> today: { <id>: { level, spend, at } | { level, error } }. */
+  if (opt.today) {
+    out.today = {};
+    const ids = String(opt.today).split(',').map(x => x.trim()).filter(x => /^\d{6,}$/.test(x)).slice(0, 2);
+    for (const id of ids) {
+      const level = out.campaigns[id] ? 'campaign' : out.adsets[id] ? 'adset' : null;
+      if (!level) { out.today[id] = { error: 'Not one of this brand\u2019s campaigns or ad sets.' }; continue; }
+      try {
+        const j = await gget(d, env, `${id}/insights`, { fields: 'spend', date_preset: 'today', level });
+        const row = (j && j.data && j.data[0]) || null;
+        /* no row = no delivery today yet: Meta sends an empty list, so the spend is 0 */
+        out.today[id] = { level, spend: row && row.spend != null ? +row.spend : 0, at: new Date().toISOString() };
+      } catch (e) { out.today[id] = { level, error: e.message }; }
+    }
+  }
   out.can = out.accounts.some(a => a.can);
   return out;
 }

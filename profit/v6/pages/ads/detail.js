@@ -9,7 +9,8 @@
      Day by day   Spend and sales by day, CTR and frequency by day (moved from Creative > What works), Ad timeline
    Cut: "First click, last click and Meta" (its numbers are rows of Sales by attribution model).
    Numbers come from the metrics layer rows (adsTable, ads, ordersBehind) and the page's local reads (reads.js:
-   adDaysAll, adCurves, adPlacements; GET only). Nothing here writes. */
+   adDaysAll, adCurves, adPlacements; GET only). Nothing here writes: for someone who may write, the page hands in
+   o.actions (edit.js adEditActions: on or off, the budget), drawn in place of the read only line. */
 
 import { srcIcon, h, ic, svgNode, pill, statusDot, swap, numText, gateChart, callChip, mediaBox, lightbox } from '../../kit.js';
 import { openPanel, notConnected, skeleton, errorState, empty } from '../../kit.js';
@@ -262,7 +263,8 @@ function moreNumbers(o, cur, model) {
     section('Delivery', null, delivery),
     attr, share, place, ret,
     copySection(ad.creative),
-    h('section', { class: 'nc-list' }, notConnected('Who saw it (age and gender): not connected yet'), ad.creative ? null : notConnected('The copy and landing page as run: not connected yet'), notConnected("The set's audience and exclusions: not connected yet")));
+    h('section', { class: 'nc-list' }, notConnected('Who saw it (age and gender): not connected yet'), ad.creative ? null : notConnected('The copy and landing page as run: not connected yet'), notConnected("The set's audience and exclusions: not connected yet")),
+    (o.actions && o.actions()) || h('p', { class: 'adp-ro' }, 'Read only. Turning an ad off or changing a budget opens in the live app.'));
 }
 
 /** The copy and link as the ad runs, from the ad creative read. */
