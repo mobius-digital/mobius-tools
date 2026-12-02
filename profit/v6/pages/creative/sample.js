@@ -3,7 +3,9 @@
    is sent anywhere. Dates follow today, so Late and "Due this week" read the same on any day.
      sampleBoard(act)      GET /api/production?act=        (a client gets needs and coming, as the worker answers)
      sampleCard(id)        GET /api/production/card?id=
-     sampleWrite(name, b)  write.js setWriter: move, field, decide, comment, send, share, launch.prep, preview, create
+     sampleWrite(name, b)  write.js setWriter: move, field, decide, comment, send, share, launch.prep, preview, create,
+                           and the new look's comment edit and delete, Mentions opened and Update (a new version)
+     sampleMentions()      GET /api/production/mentions?act=all: the comments that @mention the sample person (Sam)
      resetSample()         a clean world (tests) */
 
 import { localDate } from '../../window.js';
@@ -52,10 +54,12 @@ function world() {
   const brief = (offer, head, text) => ({ v: 2, format: 'Static', sizes: ['Feed 4:5', 'Story 9:16'],
     html: `<p><strong>Idea:</strong> The Ridge belt as the gift a golfer actually wears.</p><p><strong>Offer:</strong> ${offer}</p><p><strong>Must show:</strong> The real belt and buckle, the Northlake logo.</p>` +
       (head ? `<p><strong>Headline:</strong> ${head}</p>` : '') + `<p><strong>Text:</strong> ${text}</p><p><strong>Goes to:</strong> northlake.example.com/collections/holiday</p>` });
+  /* every version of each ad (the newest is the one the ad points at), so the card shows its version history */
   const files = (num, n, art, by, vers = {}) => Array.from({ length: n }, (_, i) => {
     const ad = num + '-' + (i + 1), v = vers[i + 1] || 1;
-    return { id: `f${num}_${i + 1}_${v}`, kind: 'version', ad, version: v, name: `Northlake_${ad}_4x5_v${v}.jpg`, mime: 'image/jpeg', size: 268000, by, created_at: iso(d(-2)), px: '1080 x 1350', art, url: null, thumb: null, video: false };
-  });
+    return Array.from({ length: v }, (_, k) => ({ id: `f${num}_${i + 1}_${k + 1}`, kind: 'version', ad, version: k + 1, name: `Northlake_${ad}_4x5_v${k + 1}.jpg`, mime: 'image/jpeg', size: 268000,
+      by: k + 1 < v ? 'Riley Chen' : by, created_at: iso(d(-2 - 2 * (v - k - 1))), px: '1080 x 1350', art, url: null, thumb: null, video: false }));
+  }).flat();
   const ads = (num, n, status, by, vers = {}) => Array.from({ length: n }, (_, i) => {
     const v = vers[i + 1] || 1, s = typeof status === 'function' ? status(i + 1) : status;
     return { ad: num + '-' + (i + 1), file_id: `f${num}_${i + 1}_${v}`, status: s, version: v, versions: v, by: s === 'review' ? null : by, open: 0 };
@@ -67,20 +71,24 @@ function world() {
         { id: 'n1', who: 'Avery', kind: 'change_request', body: 'Make the buckle bigger and move the price up.', file_id: 'f434_4_1', created_at: iso(d(-2), 15), parent_id: null, fixed: false },
         { id: 'n2', who: 'Casey Brooks', kind: 'comment', body: 'Sent to the client for a yes.', created_at: iso(d(-3), 17), parent_id: null },
         { id: 'n4', who: 'Casey Brooks', kind: 'reply', body: 'On it. @Avery new version by tomorrow.', created_at: iso(d(-2), 16), parent_id: 'n1' },
+        { id: 'n5', who: 'Avery', kind: 'comment', body: '@Sam can you check the buckle on 434-4 before it goes back to the client?', created_at: iso(d(-1), 11), parent_id: null },
+        { id: 'n8', who: 'Sam Rivera', kind: 'comment', body: 'The client wants the price bigger on all four. @Casey can you do that today?', created_at: iso(d(-1), 15), edited_at: iso(d(-1), 16), parent_id: null },
       ] },
     card_438: { brief: { v: 2, format: 'Carousel', sizes: ['Feed 4:5'], html: '<p><strong>Idea:</strong> Five gifts under $60 for the golfer who has everything, one per card.</p><p><strong>Offer:</strong> Free gift wrap on every order this week.</p><p><strong>Must show:</strong> The Ridge belt, the ball marker set, the travel kit.</p>' },
       files: [], ads: [], comments: [] },
     card_435: { brief: { ...brief('Holiday countdown, three days left.', 'Three days left', 'The Ridge belt sale ends Sunday.'), format: 'Video', sizes: ['Story 9:16'] },
-      files: files('435', 1, ART.slate, 'Sam Rivera', { 1: 2 }).map(f => ({ ...f, video: true, name: 'Northlake_435-1_9x16_v2.mp4', mime: 'video/mp4', px: '1080 x 1920' })), ads: ads('435', 1, 'review', 'Sam Rivera', { 1: 2 }), comments: [] },
+      files: files('435', 1, ART.slate, 'Sam Rivera', { 1: 2 }).map(f => ({ ...f, video: true, name: `Northlake_435-1_9x16_v${f.version}.mp4`, mime: 'video/mp4', px: '1080 x 1920' })), ads: ads('435', 1, 'review', 'Sam Rivera', { 1: 2 }),
+      comments: [{ id: 'n7', who: 'Riley Chen', kind: 'comment', body: 'Cut the intro to two seconds. @Sam does that work for the client?', created_at: iso(d(-3), 14), parent_id: null }] },
     card_424: { brief: brief('30% off every belt, Cyber week only.', 'Cyber week: 30% off every belt', 'Every Northlake belt is 30% off until Friday.'),
       files: files('424', 3, ART.cm, 'Jordan Lee'), ads: ads('424', 3, 'approved', 'Avery'), comments: [] },
     card_426: { brief: brief('Free gift wrap on every belt.', 'Free gift wrap on every belt', 'Free gift wrap on every Ridge belt, this week only.'),
       files: files('426', 3, ART.gift, 'Jordan Lee'), ads: ads('426', 3, 'approved', 'Avery'),
-      comments: [{ id: 'n3', who: 'Jordan Lee', kind: 'comment', body: 'Ad 426-3 is a test with its own headline, still to write.', created_at: iso(d(-1), 14), parent_id: null }] },
+      comments: [{ id: 'n3', who: 'Jordan Lee', kind: 'comment', body: 'Ad 426-3 is a test with its own headline, still to write.', created_at: iso(d(-1), 14), parent_id: null },
+        { id: 'n6', who: 'Jordan Lee', kind: 'comment', body: '@Sam the 426-3 headline is yours. Something about free gift wrap?', created_at: iso(d(-1), 18), parent_id: null }] },
   };
   /* 426-3 has its own heading in the brief with no headline: it is approved but cannot be loaded */
   const held = { card_426: { '426-3': ['headline'] } };
-  W = { today: t, cards, sheets, held, loaded: {}, made: 0 };
+  W = { today: t, cards, sheets, held, loaded: {}, made: 0, seen: iso(d(-2), 12) };
   return W;
 }
 /** A clean world (tests). */
@@ -93,7 +101,30 @@ function sheetOf(id) {
   const s = world().sheets[id];
   const card = { ...c, owner: c.assignee || '', share: null, brief_url: null };
   if (!s) return { card, brief: { html: '', format: c.format, blank: true }, files: [], comments: [], ads: [], thin: true };
-  return { card, ...copy(s) };
+  const out = copy(s);
+  out.comments = out.comments.map(mark);
+  return { card, ...out };
+}
+/* the sample person is Sam Rivera (pages/_sample/me.json): their own comments carry Edit and Delete, as the worker's do */
+const ME = 'Sam Rivera';
+const FIXED = ['approval', 'change_request', 'reopen', 'system'];
+const mark = x => { const mine = x.who === ME && !x.deleted; return { ...x, mine, can_edit: mine && !FIXED.includes(x.kind), can_delete: mine && !FIXED.includes(x.kind) }; };
+
+/** GET /api/production/mentions?act=all in the sample world: the comments that @mention Sam, newest first. */
+export function sampleMentions() {
+  const w = world();
+  const out = [];
+  for (const [id, s] of Object.entries(w.sheets)) {
+    const c = cardRow(id);
+    if (!c) continue;
+    for (const x of s.comments) {
+      if (x.who === ME || x.deleted || !/@sam\b/i.test(x.body || '')) continue;
+      out.push({ id: x.id, card_id: id, act_id: c.act_id, brand: c.brand, num: c.num, title: c.title, who: x.who, body: x.body, kind: x.kind, file_id: x.file_id || null, parent_id: x.parent_id || null,
+        created_at: x.created_at, edited: !!x.edited_at, unread: !w.seen || x.created_at > w.seen });
+    }
+  }
+  out.sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)));
+  return copy({ person: 'Sam', mentions: out, unread: out.filter(m => m.unread).length, seen_at: w.seen, sample: true });
 }
 /* the server's Ready rule: every ad approved moves a card in review to Ready and clears the client's flag */
 function settle(id) {
@@ -172,6 +203,9 @@ export async function sampleWrite(name, body = {}) {
     w.cards.push({ act_id: String(body.act), brand: body.act === NL ? 'Northlake Golf' : '', id, num, title: text, board: 'brief', format: 'Static', assignee: String(body.owner || ''), due: /^\d{4}-\d{2}-\d{2}$/.test(body.due || '') ? body.due : '', late: false, launch_on: '', needs_client: '', approved_by: null, since: w.today, off_on: null, versions: 0, open_notes: 0, thumb: null });
     return { ok: true, id, num: +num, url: null, local: true, by: 'Sam Rivera', sample: true };
   }
+  if (name === 'prod.mentionsseen') { w.seen = new Date().toISOString(); return { ok: true, seen_at: w.seen, sample: true }; }
+  if (name === 'prod.upload') return sampleUpload(body);
+  if (name === 'prod.commentedit' || name === 'prod.commentdelete') return sampleComment(name, body);
   if (name.startsWith('prod.')) {
     const c = cardRow(body.id), s = w.sheets[body.id];
     if (!c) throw fail('No such card.', 404);
@@ -192,7 +226,7 @@ export async function sampleWrite(name, body = {}) {
     }
     if (name === 'prod.comment') {
       if (!String(body.body || '').trim()) return { error: 'Write the note first.' };
-      if (s) s.comments.push({ id: 'n' + Date.now(), who: 'Sam Rivera', kind: 'comment', body: String(body.body), created_at: new Date().toISOString(), parent_id: null });
+      if (s) s.comments.push({ id: 'n' + Date.now() + '_' + (w.n = (w.n || 0) + 1), who: 'Sam Rivera', kind: body.parent_id ? 'reply' : 'comment', body: String(body.body), created_at: new Date().toISOString(), parent_id: body.parent_id || null });
       c.open_notes = (c.open_notes || 0) + 1;
       return { ok: true, mentions: [], sample: true };
     }
@@ -253,4 +287,47 @@ export async function sampleWrite(name, body = {}) {
     return { ok: true, made: rows.length, failed: 0, adset: k.set.name, rows, card, sample: true };
   }
   return { ok: true, sample: true };
+}
+
+/* Update: the worker's fileRow, the next version of the picked ad (the card's first ad when none is picked), a history
+   line on the card, and a card in Brief or Making moves to Review. */
+function sampleUpload(body) {
+  const w = world();
+  const q = body.query || {}, c = cardRow(q.id), file = body.file || {};
+  if (!c) throw fail('No such card.', 404);
+  if (!/^(image|video)\//.test(String(file.type || ''))) return { error: 'Upload an image or a video.' };
+  const s = w.sheets[c.id] || (w.sheets[c.id] = { brief: { v: 2, html: '', format: c.format, sizes: [] }, files: [], ads: [], comments: [] });
+  const ad = /^\d{1,4}-\d{1,2}$/.test(String(q.ad || '')) ? String(q.ad) : c.num + '-1';
+  const version = Math.max(0, ...s.files.filter(f => f.kind === 'version' && f.ad === ad).map(f => f.version || 0)) + 1;
+  const prev = s.files.filter(f => f.ad === ad).pop();
+  const f = { id: `f${c.num}_${ad.split('-')[1]}_${version}_${++w.made}`, kind: 'version', ad, version, name: String(file.name || q.name || 'file'), mime: file.type, size: file.size || 0, by: ME,
+    created_at: new Date().toISOString(), art: (prev && prev.art) || c.art || null, url: null, thumb: null, video: /^video\//.test(file.type) };
+  s.files.push(f);
+  const a = s.ads.find(x => x.ad === ad);
+  if (a) Object.assign(a, { file_id: f.id, version, versions: version, status: 'review', by: null });
+  else { s.ads.push({ ad, file_id: f.id, status: 'review', version, versions: 1, by: null, open: 0 }); s.ads.sort((x, y) => x.ad.localeCompare(y.ad, undefined, { numeric: true })); }
+  s.comments.push({ id: 'n' + Date.now(), who: ME, kind: 'system', body: `Uploaded v${version} of ${ad} (${f.name}).`, created_at: f.created_at, parent_id: null });
+  c.versions = (c.versions || 0) + 1;
+  let moved = null;
+  if (c.board === 'brief' || c.board === 'making') { c.board = 'review'; moved = 'review'; }
+  return { ok: true, file: copy(f), moved, sample: true };
+}
+/* Edit or delete your own comment: the author only; a delete with replies leaves a placeholder (soft) */
+function sampleComment(name, body) {
+  const w = world();
+  let s = null, x = null;
+  for (const sh of Object.values(w.sheets)) { const hit = sh.comments.find(y => y.id === body.comment_id); if (hit) { s = sh; x = hit; break; } }
+  if (!x || x.deleted) throw fail('That comment is gone.', 404);
+  if (x.who !== ME || FIXED.includes(x.kind)) throw fail('Only the person who wrote it can change it.', 403);
+  if (name === 'prod.commentedit') {
+    const text = String(body.body || '').trim();
+    if (!text) return { error: 'Write the comment, or delete it.' };
+    Object.assign(x, { body: text, edited_at: new Date().toISOString() });
+    return { ok: true, id: x.id, edited_at: x.edited_at, sample: true };
+  }
+  const kids = s.comments.filter(y => y.parent_id === x.id);
+  if (body.soft && kids.length) { Object.assign(x, { deleted: true, body: 'Comment deleted.' }); return { ok: true, deleted: 1, soft: true, sample: true }; }
+  s.comments = s.comments.filter(y => y.id !== x.id && y.parent_id !== x.id);
+  s.comments.push({ id: 'n' + Date.now(), who: ME, kind: 'system', body: 'Sam Rivera deleted a comment.', created_at: new Date().toISOString(), parent_id: null });
+  return { ok: true, deleted: 1 + kids.length, sample: true };
 }

@@ -46,7 +46,11 @@ The to do list for the day the keys move to the engine. Each row is one forward 
 | GET | `/ah/api/overview` | ah | account-health/worker/src/worker.js | On the stays on old list of the written plan: it reads the ad account sync state and budgets the old worker keeps. |
 | GET | `/ah/api/pacing` | ah | account-health/worker/src/worker.js | reads an ad platform live with a key the old worker holds |
 | GET | `/ah/api/production/card` | ah | account-health/worker/src/prodwork.js | file links are signed with a key on the old side, a first open reads the brief from the task tool, and it asks the video service whether a conversion is ready |
+| POST | `/ah/api/production/comment/edit` | ah | account-health/worker/src/prodwork.js | a write that does more than rows: the copy in the task tool is changed too, with a key on the old side |
+| POST | `/ah/api/production/mentions/seen` | ah | account-health/worker/src/prodwork.js | the read stamp sits in the settings table under one key the old side owns |
+| GET | `/ah/api/production/mentions` | ah | account-health/worker/src/prodwork.js | the name matcher and the team list are kept in old code, and a client's name comes from the client logins kept there |
 | GET | `/ah/api/production/photos` | ah | account-health/worker/src/prodwork.js | the roster is kept in old code, a missing photo is looked up in the chat app, and the result is saved back |
+| POST | `/ah/api/production/upload` | ah | account-health/worker/src/prodwork.js | the file goes into the media store, which only the old side is bound to, and file links are signed with a key there |
 | GET | `/ah/api/production` | ah | account-health/worker/src/production.js | each card picture is a signed file link and the signing key is on the old side, and the team list is a roster kept in old code |
 | GET | `/ah/api/pulse/status` | ah | account-health/worker/src/pulse.js | on the stays on old list of the written plan: the outage monitor is a timed job there |
 | GET | `/ah/api/standing` | ah | account-health/worker/src/standing.js | protected file (standing.js): forwarded, never ported |

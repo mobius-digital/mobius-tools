@@ -122,6 +122,7 @@ async function clientBrand(row, caller, req, held) {
    (brandguard.js READONLY_CLIENT_MAY); account-health test-clients.mjs fails when the two drift. */
 const READONLY_CLIENT_MAY = new Set([
   'POST /api/production/decide', 'POST /api/production/comment', 'POST /api/production/comment/delete',
+  'POST /api/production/comment/edit', 'POST /api/production/mentions/seen',
   'POST /api/requests', 'POST /api/requests/reply', 'POST /api/requests/decide', 'POST /api/requests/done', 'POST /api/notes',
   'PUT /api/me/prefs', 'POST /api/me/morning', 'PUT /api/me/delivery', 'POST /api/notices/done', 'PUT /api/clients/me',
   'POST /api/read', 'POST /api/daycheck', 'POST /api/summarise',
