@@ -105,7 +105,12 @@ export function storeRead(d) {
     hours: Array.isArray(d.hours) ? d.hours.map(fix) : d.hours, mtd: d.mtd && webSales(d.mtd) != null ? fix(d.mtd) : d.mtd };
 }
 /** The store sales scope a metric's read used (the label every surface prints). */
-export const scopeOf = m => (m && m.scope && (STORE_SCOPE[m.scope] || STORE_SCOPE[m.scope.id])) || STORE_SCOPE.all;
+export const scopeOf = m => {
+  const sc = (m && m.scope && (STORE_SCOPE[m.scope] || STORE_SCOPE[m.scope.id])) || STORE_SCOPE.all;
+  /* the Include switch added Amazon or TikTok Shop: the label names them ("Online store and Amazon") */
+  if (m && Array.isArray(m.channelsIncluded) && m.channelsIncluded.length) return { ...sc, label: String(sc.label || 'Store').replace(/ only$/i, '') + ' and ' + m.channelsIncluded.join(' and ') };
+  return sc;
+};
 
 /* ---------- loaders (shared, cached, deduped) ---------- */
 const loadClient = (b, w, o = {}) => load(`/api/client?${qs(b, w)}`, 'profit', { maxAge: age(w), fresh: o.fresh }).then(r => (r.data ? { ...r, data: storeRead(r.data) } : r));
@@ -273,7 +278,7 @@ async function storeMetric(key, brand, win, opts = {}) {
   /* Include Amazon and TikTok Shop (the person's switch, like Triple Whale's page settings): their sales join Store
      sales, and so Store MER, as totals for the window and the compare window. The daily bars stay the online store,
      and seriesNote says so. Nothing is added when the store read has no Amazon or TikTok Shop sales. */
-  if (key === 'store_sales' && f.value != null) {
+  if (key === 'store_sales' && f.value != null && !opts.noInclude) {
     const inc = includeChannels();
     if (inc.length) {
       const extra = async w => {
@@ -922,7 +927,8 @@ export function landingRowsFrom({ ga = null, gaNote = null, creative = [], adsSt
 /* ======================= ratios over the store ======================= */
 async function storeRatio(key, brand, win, opts, topFn, bottomFn) {
   const b = full(brand); win = winOf(b, win);
-  const inner = { ...opts, breakdown: false, goal: false };
+  /* noInclude: Store MER is the online store over all ad spend (Cole's rule), whatever the Include switch says */
+  const inner = { ...opts, breakdown: false, goal: false, noInclude: true };
   const [top, bottom] = await Promise.all([topFn(b, win, inner), bottomFn(b, win, inner)]);
   const n = top, d = bottom;
   const value = div(top.value, bottom.value);

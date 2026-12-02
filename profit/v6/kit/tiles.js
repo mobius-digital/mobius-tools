@@ -149,13 +149,23 @@ export function tileGrid(o = {}) {
       const move = ev => {
         node.style.transform = `translate(${ev.clientX - x0}px, ${ev.clientY - y0}px)`;
         const over = document.elementFromPoint(ev.clientX, ev.clientY)?.closest('.tile:not(.dragging):not(.t-ph)');
-        if (over && over.parentElement === grid) { const rr = over.getBoundingClientRect(); const before = ev.clientY < rr.top + rr.height / 2 || (ev.clientY < rr.bottom && ev.clientX < rr.left + rr.width / 2); before ? over.before(ph) : over.after(ph); }
+        if (over && over.parentElement === grid) {
+          const rr = over.getBoundingClientRect(); const before = ev.clientY < rr.top + rr.height / 2 || (ev.clientY < rr.bottom && ev.clientX < rr.left + rr.width / 2);
+          if ((before && over.previousElementSibling === ph) || (!before && over.nextElementSibling === ph)) return;
+          /* FLIP: the other tiles slide to make room (160ms, transform only) instead of jumping */
+          const others = [...grid.children].filter(c => c !== node && c !== ph);
+          const first = reduced() ? null : new Map(others.map(c => [c, c.getBoundingClientRect()]));
+          before ? over.before(ph) : over.after(ph);
+          if (first) others.forEach(c => { const a = first.get(c), b = c.getBoundingClientRect(); const dx = a.left - b.left, dy = a.top - b.top; if (!dx && !dy) return;
+            c.style.transition = 'none'; c.style.transform = `translate(${dx}px, ${dy}px)`;
+            requestAnimationFrame(() => { c.style.transition = 'transform 160ms cubic-bezier(.23, 1, .32, 1)'; c.style.transform = ''; setTimeout(() => { c.style.transition = ''; }, 180); }); });
+        }
       };
       const up = () => {
         grip.removeEventListener('pointermove', move); grip.removeEventListener('pointerup', up); grip.removeEventListener('pointercancel', up);
         const to = [...grid.children].filter(c => c !== node).indexOf(ph);
         const rEnd = ph.getBoundingClientRect();
-        const settle = () => { node.removeAttribute('style'); node.classList.remove('dragging'); ph.remove(); commit(moveTile(layout, t.id, to), `${labelOf(t)} moved to position ${to + 1}`); focusTile(t.id); };
+        const settle = () => { node.removeAttribute('style'); node.classList.remove('dragging'); ph.remove(); commit(moveTile(layout, t.id, to), `${labelOf(t)} moved to position ${to + 1}`); if (!isV7()) focusTile(t.id); };
         if (reduced()) return settle();
         node.style.transition = 'transform 180ms cubic-bezier(.23, 1, .32, 1)';
         node.style.transform = `translate(${rEnd.left - r0.left}px, ${rEnd.top - r0.top}px)`;

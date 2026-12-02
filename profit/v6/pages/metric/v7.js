@@ -309,6 +309,7 @@ async function drawCompare(el, S, m, { fmt, cur, oneDay, goal }) {
   const cmpOn = S.cmp !== 'none';
   const cw = cmpOn ? compareWindow(S.win, S.cmp) : null;
   const names = { cur: winText(S.win), prev: cw ? cw.dates : null };
+  /* the legend names the compare only when a compare line is drawn (set again below once the series is known) */
   /* one day: by the hour, running total, against the compare day's same hours (Triple Whale's compare) */
   if (oneDay && ['store_sales', 'ad_spend', 'store_mer'].includes(S.key) && S.brand && S.brand !== 'all') {
     const [d, c] = await Promise.all([M.dayHours(S.brand, S.win.from), cw ? M.dayHours(S.brand, cw.from).catch(() => null) : null]);
@@ -341,7 +342,7 @@ async function drawCompare(el, S, m, { fmt, cur, oneDay, goal }) {
   }
   const curV = series.map(p => (okN(p.value) ? +p.value : null));
   let prevV = prevS ? series.map((_, i) => (prevS[i] && okN(prevS[i].value) ? +prevS[i].value : null)) : null;
-  if (prevV && !prevV.some(okN)) { prevV = null; prevS = null; }
+  if (prevV && (!prevV.some(okN) || prevV.every((v, i) => v === curV[i]))) { prevV = null; prevS = null; }
   const labels = series.map(p => shortDay(p.date));
   const tip = (vals, pvals) => (i, v, pv) => ({ title: dayName(series[i].date), lines: [{ cls: 'cur', label: 'This period', value: numText(v, fmt, { cur }) }, pvals ? { cls: 'cmp', label: prevS[i] ? shortDay(prevS[i].date) : 'Compare', value: numText(pv, fmt, { cur }) } : null].filter(Boolean), note: deltaNote(v, pv, fmt) });
   if (ratio || !SUMS.has(fmt)) {

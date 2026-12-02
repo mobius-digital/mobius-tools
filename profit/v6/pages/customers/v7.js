@@ -134,7 +134,7 @@ function againCard(g) {
   const nth = ORD[g.order] || 'order ' + g.order;
   return h('div', { class: 'cv-ag' },
     h('div', { class: 'cv-ag-h' }, h('span', null, nth[0].toUpperCase() + nth.slice(1)), h('span', { class: 'muted' }, numText(total, 'count') + ' people')),
-    h('p', { class: 'cv-ag-say' }, 'Most people who place a ' + nth + ' do it ', h('b', null, WORDS[top.label]), ' (' + numText(top.n, 'count') + ' people).'),
+    h('p', { class: 'cv-ag-say' }, 'The biggest group places its ' + nth + ' ', h('b', null, WORDS[top.label]), ' (' + numText(top.n, 'count') + ' of ' + numText(total, 'count') + ' people).'),
     h('div', { class: 'cv-ag-rows', role: 'list' }, rows.map(r => h('div', { class: 'cv-ag-r' + (r === top ? ' is-top' : ''), role: 'listitem' },
       h('span', { class: 'cv-ag-l' }, r.label),
       h('span', { class: 'cv-ag-t' }, h('i', { style: { width: Math.max(r.n ? 2 : 0, (r.n / max) * 100) + '%' } })),
