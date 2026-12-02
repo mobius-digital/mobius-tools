@@ -45,7 +45,8 @@ export function renderV7(el, ctx, d) {
   const allHist = 'All order history, ' + longDate(hist.from) + ' to ' + longDate(hist.to);
   const page = h('div', { class: 'cv' });
 
-  /* the tiles: ink numbers; green or red only for the one goal state (LTV over cost) */
+  /* the tiles: headline numbers in the app's data orange (Cole's one orange rule); green or red only for the one goal
+     state (LTV over cost) */
   const t = tiles;
   const ratioTone = okN(t.ratio.value) ? (t.ratio.value >= 1 ? 'good' : 'bad') : null;
   page.append(h('div', { class: 'cv-tiles' },
@@ -108,34 +109,39 @@ function repeatPanel(g, shares) {
   const med = okN(g.median_days) ? Math.round(+g.median_days) : null;
   let run = 0;
   const cum = shares.map(v => (run += v));
-  const H = 220, L = 34, R = 10, T = 18, B = 28;
+  /* two panels on one x axis, one y axis each: the share per bin on top (own scale, a % on each bar), the running
+     total under it on 0 to 100%; the median marker runs through both */
+  const maxS = Math.max(...shares, 0.0001);
+  const H = 250, L = 34, R = 10, T = 22, B = 26, H1 = 120, GAP = 14;
   const draw = W => {
-    const pw = W - L - R, ph = H - T - B, slot = pw / n, bw = Math.max(4, Math.min(22, slot * 0.66));
-    const y = v => T + ph - (v / top) * ph, cx = i => L + slot * i + slot / 2;
+    const pw = W - L - R, slot = pw / n, bw = Math.max(4, Math.min(22, slot * 0.66));
+    const yb = v => T + H1 - (v / maxS) * H1, top2 = T + H1 + GAP, h2 = H - B - top2, yc = v => top2 + h2 - v * h2, cx = i => L + slot * i + slot / 2;
     let s = `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(ORD[g.order] || 'Order ' + g.order)}: days since the order before">`;
-    [0, 0.5, 1].forEach(v => { s += `<line class="v7c-g${v === 0 ? ' base' : ''}" x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}"/><text class="v7c-ax" x="${L - 6}" y="${y(v) + 4}" text-anchor="end">${Math.round(v * 100)}%</text>`; });
+    s += `<line class="v7c-g base" x1="${L}" x2="${W - R}" y1="${yb(0)}" y2="${yb(0)}"/>`;
     shares.forEach((v, i) => {
-      const hh = Math.max(v > 0 ? 2 : 0, (v / top) * ph);
+      const hh = Math.max(v > 0 ? 2 : 0, (v / maxS) * H1);
       if (!hh) return;
-      const x = cx(i) - bw / 2, yy = y(0) - hh, r = Math.min(3, bw / 2, hh);
+      const x = cx(i) - bw / 2, yy = yb(0) - hh, r = Math.min(3, bw / 2, hh);
       s += `<path class="cv-bar" data-i="${i}" d="M${x},${yy + hh}V${yy + r}Q${x},${yy} ${x + r},${yy}H${x + bw - r}Q${x + bw},${yy} ${x + bw},${yy + r}V${yy + hh}Z"/>`;
+      if (slot >= 20 && v >= 0.01) s += `<text class="cv-bv" x="${cx(i)}" y="${yy - 4}" text-anchor="middle">${Math.round(v * 100)}%</text>`;
     });
+    [0, 0.5, 1].forEach(v => { s += `<line class="v7c-g${v === 0 ? ' base' : ''}" x1="${L}" x2="${W - R}" y1="${yc(v)}" y2="${yc(v)}"/><text class="v7c-ax" x="${L - 6}" y="${yc(v) + 4}" text-anchor="end">${Math.round(v * 100)}%</text>`; });
+    s += `<path class="cv-cum" d="${cum.map((v, i) => (i ? 'L' : 'M') + cx(i).toFixed(1) + ',' + yc(v).toFixed(1)).join('')}"/>`;
+    cum.forEach((v, i) => { s += `<circle class="cv-cumd" data-i="${i}" cx="${cx(i)}" cy="${yc(v)}" r="2.6"/>`; });
     const every = slot < 26 ? 2 : 1;
-    bk.forEach((b, i) => { if (i % every === 0 || i === n - 1) s += `<text class="v7c-ax" x="${cx(i)}" y="${H - 10}" text-anchor="middle">${esc(tick(b))}</text>`; });
-    s += `<path class="cv-cum" d="${cum.map((v, i) => (i ? 'L' : 'M') + cx(i).toFixed(1) + ',' + y(v).toFixed(1)).join('')}"/>`;
-    cum.forEach((v, i) => { s += `<circle class="cv-cumd" data-i="${i}" cx="${cx(i)}" cy="${y(v)}" r="3"/>`; });
+    bk.forEach((b, i) => { if (i % every === 0 || i === n - 1) s += `<text class="v7c-ax" x="${cx(i)}" y="${H - 8}" text-anchor="middle">${esc(tick(b))}</text>`; });
     if (med != null) {
       const bi = bk.findIndex(b => med >= b.from && (b.to == null || med <= b.to));
       if (bi >= 0) {
         const b = bk[bi], frac = b.to == null ? 0.5 : (med - b.from + 0.5) / (b.to - b.from + 1), mx = L + slot * (bi + frac), right = mx > W * 0.7;
-        s += `<line class="cv-med" x1="${mx}" x2="${mx}" y1="${T - 4}" y2="${y(0)}"/><text class="cv-medt" x="${mx + (right ? -6 : 6)}" y="${T + 6}" text-anchor="${right ? 'end' : 'start'}">Median ${med}d</text>`;
+        s += `<line class="cv-med" x1="${mx}" x2="${mx}" y1="${T - 8}" y2="${yc(0)}"/><text class="cv-medt" x="${mx + (right ? -6 : 6)}" y="${T - 10}" text-anchor="${right ? 'end' : 'start'}">Median ${med}d</text>`;
       }
     }
     return s + '</svg>';
   };
   const chart = sized(draw, { height: H, hover: (box, svg, tip, W) => {
     const slot = (W - L - R) / n;
-    hoverLayer(box, svg, tip, { n, x: i => L + slot * i + slot / 2, plotTop: T, plotBottom: H - B, rows: i => ({ title: (bk[i].to == null ? bk[i].from + '+ days' : bk[i].from + ' to ' + bk[i].to + ' days'), lines: [
+    hoverLayer(box, svg, tip, { n, x: i => L + slot * i + slot / 2, plotTop: T - 8, plotBottom: H - B, rows: i => ({ title: (bk[i].to == null ? bk[i].from + '+ days' : bk[i].from + ' to ' + bk[i].to + ' days'), lines: [
       { cls: 'cur', label: 'In these days', value: Math.round(shares[i] * 100) + '%' }, { cls: 'cum', label: 'By then', value: Math.round(cum[i] * 100) + '%' }],
       note: numText(+bk[i].customers || 0, 'count') + ' customers' }) });
   } });
@@ -204,7 +210,7 @@ function cohortGrid(cohorts, cur) {
   const lo = Math.min(...vals), hi = Math.max(...vals);
   const tOf = v => (hi > lo ? (v - lo) / (hi - lo) : 0.5);
   const shade = v => `color-mix(in oklab, var(--data) ${Math.round(10 + tOf(v) * 80)}%, var(--surface))`;
-  const ink = v => (tOf(v) > 0.8 ? 'var(--on-brand)' : 'var(--ink)');
+  const ink = v => (tOf(v) > 0.72 ? 'var(--on-brand)' : 'var(--ink)');
   const cell = (v, extra, title) => (okN(v) ? h('td', { class: 'cv-c num' + (extra || ''), style: { background: shade(+v), color: ink(+v) }, title }, '$' + Math.round(+v).toLocaleString('en-US')) : h('td', { class: 'cv-e' }));
   const head = h('tr', null, h('th', { class: 'l' }, 'First order'), h('th', null, 'Customers'), h('th', null, 'Cost to win'), cols.map(c => h('th', null, c.label)));
   const body = rows.map(r => {
@@ -229,7 +235,7 @@ const CSS = `
 .cv-tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
 .cv-tile { display: grid; gap: 6px; padding: 18px 20px; border-radius: var(--r-card); background: var(--surface); box-shadow: var(--sh-1); min-width: 0; }
 .cv-tl { font-size: 12.5px; color: var(--muted); font-weight: 500; }
-.cv-tv { font-family: 'Bricolage Grotesque', inherit; font-size: 32px; line-height: 1.05; font-weight: 600; letter-spacing: -.015em; color: var(--ink); }
+.cv-tv { font-family: 'Bricolage Grotesque', inherit; font-size: 32px; line-height: 1.05; font-weight: 600; letter-spacing: -.015em; color: var(--data); }
 .cv-tile.good .cv-tv { color: var(--good); } .cv-tile.bad .cv-tv { color: var(--bad); }
 .cv-ts { font-size: 12.5px; color: var(--ink-2); }
 .cv-sec { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; padding: 22px 24px 20px; border-radius: var(--r-card); background: var(--surface); box-shadow: var(--sh-1); min-width: 0; }
@@ -258,6 +264,7 @@ const CSS = `
 .cv-cum { fill: none; stroke: var(--v7-cmp); stroke-width: 2; stroke-linejoin: round; }
 .cv-cumd { fill: var(--surface); stroke: var(--v7-cmp); stroke-width: 2; }
 .cv-med { stroke: var(--ink); stroke-width: 1.5; stroke-dasharray: 3 3; }
+.cv-bv { fill: var(--ink-2); font-size: 10px; font-weight: 600; font-variant-numeric: tabular-nums; }
 .cv-medt { fill: var(--ink); font-size: 11px; font-weight: 650; paint-order: stroke; stroke: var(--surface); stroke-width: 4px; }
 .cv-axl { font-size: 11px; color: var(--muted); text-align: center; }
 .cv-venn { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 24px; align-items: center; }
