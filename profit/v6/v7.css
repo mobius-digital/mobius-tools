@@ -203,3 +203,51 @@
   :root[data-look="v7"] .tgrid.v7-even > .tile { padding: var(--sp-4); grid-column: span var(--v7p, 1); }
   :root[data-look="v7"] .hm-pins-g > .tile { padding: var(--sp-4); }
 }
+
+/* ---------- the one chart tooltip (kit/hovertip.js) ----------
+   A small calm box beside the point (Triple Whale's white box), a guide and a dot that snap to the bucket. It glides
+   between buckets on transform and opacity only (140ms ease-out); the first show and keyboard moves jump. Text wears
+   the text tokens; only the swatch carries the series color. Only new-look charts ever create these elements. */
+.vtip { position: fixed; left: 0; top: 0; z-index: 96; min-width: 128px; max-width: min(300px, calc(100vw - 16px)); padding: 8px 10px 9px;
+  border-radius: 10px; background: var(--vtip-bg, var(--surface)); color: var(--ink); font-size: 12px; line-height: 16px;
+  box-shadow: 0 0 0 1px var(--line-strong), 0 1px 2px rgba(28,20,10,.06), 0 10px 24px -10px rgba(28,20,10,.22);
+  pointer-events: none; opacity: 0; will-change: transform;
+  transition: transform 140ms var(--ease-out), opacity 80ms ease-out; }
+.vtip.on { opacity: 1; transition: transform 140ms var(--ease-out), opacity 120ms var(--ease-out); }
+.vtip.snap, .vtip.snap.on { transition: opacity 120ms var(--ease-out); }
+.vtip-t { color: var(--muted); font-size: 11.5px; line-height: 15px; white-space: nowrap; margin-bottom: 5px; }
+.vtip-g { display: grid; grid-template-columns: 10px minmax(0, auto) auto; align-items: center; column-gap: 7px; row-gap: 3px; }
+.vtip-g.four { grid-template-columns: 10px minmax(0, auto) auto auto; }
+.vtip-n { color: var(--ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.vtip-v { color: var(--ink); font-weight: 600; text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; padding-left: 8px; }
+.vtip-d { color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; text-align: right; font-size: 11.5px; }
+.vtip-x { color: var(--muted); font-size: 11.5px; margin-top: 4px; }
+.vtip-g + .vtip-x { margin-top: 6px; padding-top: 6px; box-shadow: inset 0 1px 0 var(--line); }
+/* swatches: a short stroke for a line, a rounded square for a bar, a dashed stroke for the compare period */
+.vtip-sw { display: block; width: 10px; height: 10px; border-radius: 3px; }
+.vtip-sw.k-bar, .vtip-sw.k-data { background: var(--data); }
+.vtip-sw.k-part { background: var(--data-2); }
+.vtip-sw.k-slate { background: var(--slate); }
+.vtip-sw.k-line { height: 2.5px; border-radius: 2px; background: var(--data); }
+.vtip-sw.k-line2 { height: 2.5px; border-radius: 2px; background: var(--slate); }
+.vtip-sw.k-dash { height: 0; border-radius: 0; border-top: 2px dashed var(--ch-step); }
+.vtip-sw.k-goal { height: 0; border-radius: 0; border-top: 2px dashed var(--ch-goal, var(--data)); }
+.vtip-sw.k-muted { background: var(--data-cmp); }
+.vtip-sw.k-bad { height: 2.5px; border-radius: 2px; background: var(--bad); }
+.vtip-sw.k-none { background: none; }
+/* the guide and the dot: drawn inside the chart's box, above the svg, never catching the pointer */
+.vtip-guide { position: absolute; left: 0; top: 0; width: 1px; margin-left: -0.5px; background: color-mix(in srgb, var(--ink) 22%, transparent);
+  pointer-events: none; opacity: 0; z-index: 2; transition: transform 140ms var(--ease-out), opacity 80ms ease-out; }
+.vtip-dot { position: absolute; left: -5px; top: -5px; width: 10px; height: 10px; border-radius: 50%; background: var(--surface);
+  box-shadow: inset 0 0 0 2.5px var(--data), 0 0 0 2px var(--surface); pointer-events: none; opacity: 0; z-index: 3;
+  transition: transform 140ms var(--ease-out), opacity 80ms ease-out; }
+.vtip-dot.k-slate { box-shadow: inset 0 0 0 2.5px var(--slate), 0 0 0 2px var(--surface); }
+.vtip-dot.k-bad { box-shadow: inset 0 0 0 2.5px var(--bad), 0 0 0 2px var(--surface); }
+.vtip-dot.k-part { box-shadow: inset 0 0 0 2.5px var(--data-2), 0 0 0 2px var(--surface); }
+.vtip-guide.on, .vtip-dot.on { opacity: 1; }
+.vtip-guide.snap, .vtip-dot.snap { transition: opacity 80ms ease-out; }
+@media (prefers-reduced-motion: reduce) { .vtip, .vtip.on, .vtip-guide, .vtip-dot { transition: opacity 120ms ease-out; } }
+html[data-motion="reduced"] .vtip, html[data-motion="reduced"] .vtip-guide, html[data-motion="reduced"] .vtip-dot { transition: opacity 120ms ease-out; }
+/* dark: the box lifts a step above the card it sits on */
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --vtip-bg: var(--surface-3); } }
+:root[data-theme="dark"], .theme-dark { --vtip-bg: var(--surface-3); }

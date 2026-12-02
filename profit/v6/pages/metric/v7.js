@@ -21,13 +21,15 @@ import { changeChip, betterOf } from '../../kit/tile.js';
 import { compareWindow } from '../../window.js';
 import { compareOptions, winText, csvOf } from './logic.js';
 import { shareButton } from '../../kit/share.js';
+import { chartHover, tipTitle as bucketName } from '../../kit/hovertip.js';
 
 const NS = 'http://www.w3.org/2000/svg';
 export const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const okN = v => v != null && v !== '' && isFinite(+v);
 const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const DOW = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
-const dayName = d => { const t = new Date(d + 'T12:00:00Z'); return DOW[t.getUTCDay()] + ' ' + MON[t.getUTCMonth()] + ' ' + t.getUTCDate(); };
+/* a tooltip's day: 'Nov 27 (Fri)' (kit/hovertip.js, the same in every new-look chart) */
+const dayName = d => bucketName(d, 'day');
 const shortDay = d => { const t = new Date(d + 'T12:00:00Z'); return MON[t.getUTCMonth()] + ' ' + t.getUTCDate(); };
 const hourName = hr => (hr % 12 || 12) + (hr < 12 ? 'am' : 'pm');
 const SUMS = new Set(['money', 'money_precise', 'count']);
@@ -55,27 +57,15 @@ export function niceMax(max) {
 }
 export const axisText = (v, f) => (f === 'ratio' ? (+v).toFixed(1) + 'x' : f === 'pct' ? Math.round(v * 100) + '%' : f === 'count' ? (v >= 1000 ? (v / 1000).toFixed(v % 1000 ? 1 : 0) + 'K' : String(Math.round(v))) : v >= 1000 ? '$' + (v / 1000).toFixed(v % 1000 ? 1 : 0) + 'K' : '$' + Math.round(v));
 
-/** The hover: a crosshair band over the nearest point, and a tip with every series at that point. */
-export function hoverLayer(box, svg, tip, { n, x, plotTop, plotBottom, rows }) {
-  const band = document.createElementNS(NS, 'line');
-  band.setAttribute('class', 'v7c-x'); band.setAttribute('y1', plotTop); band.setAttribute('y2', plotBottom); band.style.opacity = '0';
-  svg.append(band);
-  const at = i => {
-    band.setAttribute('x1', x(i)); band.setAttribute('x2', x(i)); band.style.opacity = '1';
-    svg.querySelectorAll('[data-i]').forEach(el => el.classList.toggle('on', +el.dataset.i === i));
-    const r = rows(i);
-    tip.replaceChildren(...[h('b', null, r.title), ...r.lines.filter(Boolean).map(l => h('span', { class: 'v7c-l' }, h('i', { class: 'sw ' + l.cls }), h('span', null, l.label), h('b', { class: 'num' }, l.value))), r.note ? h('span', { class: 'v7c-n' }, r.note) : null].filter(Boolean));
-    tip.classList.add('on');
-    const bw = box.clientWidth, tw = tip.offsetWidth, px = x(i);
-    tip.style.transform = `translate(${Math.max(0, Math.min(bw - tw, px + 14 + tw > bw ? px - tw - 14 : px + 14))}px, 8px)`;
-  };
-  const off = () => { band.style.opacity = '0'; tip.classList.remove('on'); svg.querySelectorAll('[data-i].on').forEach(el => el.classList.remove('on')); };
-  const pick = e => { const b = svg.getBoundingClientRect(); const px = e.clientX - b.left; let best = 0, d = Infinity; for (let i = 0; i < n; i++) { const dd = Math.abs(x(i) - px); if (dd < d) { d = dd; best = i; } } at(best); };
-  svg.addEventListener('pointermove', pick); svg.addEventListener('pointerdown', pick); svg.addEventListener('pointerleave', off);
-  box.tabIndex = 0; box.setAttribute('aria-label', 'Chart. Arrow keys move along the days.');
-  let cur = -1;
-  box.addEventListener('keydown', e => { if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return; e.preventDefault(); cur = Math.max(0, Math.min(n - 1, cur + (e.key === 'ArrowRight' ? 1 : -1))); at(cur); });
-  box.addEventListener('blur', off);
+/** The hover: the one shared box (kit/hovertip.js) with its guide and dot over the nearest point, every series at
+    that point. rows(i) -> { title, lines: [{ cls: 'cur' | 'cmp', label, value }], note }; y(i): the dot's y in svg px
+    (null: no dot); sw: the swatch for 'cur' and 'cmp' lines ({ cur: 'bar', cmp: 'muted' } for columns). */
+export function hoverLayer(box, svg, tip, { n, x, y, plotTop, plotBottom, rows, sw = { cur: 'line', cmp: 'dash' } }) {
+  if (tip) tip.remove();
+  const H = () => svg.getBoundingClientRect().height || +svg.getAttribute('height') || 1;
+  return chartHover(box, svg, { n, xPx: i => x(i), yPx: y ? i => y(i) : null, plotPx: () => [plotTop, plotBottom].map(v => v * (H() / (+svg.getAttribute('height') || H()))),
+    onMove: i => svg.querySelectorAll('[data-i]').forEach(el => el.classList.toggle('on', +el.dataset.i === i)),
+    content: i => { const r = rows(i); return { title: r.title, rows: (r.lines || []).filter(Boolean).map(l => ({ name: l.label, value: l.value, sw: sw[l.cls] || l.cls })), notes: [r.note] }; } });
 }
 
 /** Columns by day: this period in orange, the compare period as a slim gray column beside it. */
@@ -101,7 +91,8 @@ export function columnsChart({ cur, prev, labels, tipTitle, format, goal, height
   };
   return sized(draw, { height: H, hover: (box, svg, tip, W) => {
     const pw = W - L - R, slot = pw / n;
-    hoverLayer(box, svg, tip, { n, x: i => L + slot * i + slot / 2, plotTop: T, plotBottom: H - B, rows: i => tipTitle(i, cur[i], prev ? prev[i] : null) });
+    const ph = H - T - B, y = v => T + ph - (v / top) * ph;
+    hoverLayer(box, svg, tip, { n, x: i => L + slot * i + slot / 2, y: i => (okN(cur[i]) && cur[i] > 0 ? y(cur[i]) : null), plotTop: T, plotBottom: H - B, sw: { cur: 'bar', cmp: 'muted' }, rows: i => tipTitle(i, cur[i], prev ? prev[i] : null) });
   } });
 }
 /* a column with a 4px round top and a square foot on the baseline */
@@ -153,8 +144,8 @@ export function linesChart({ cur, prev, labels, tipTitle, format, goal, goalLabe
     return s + '</svg>';
   };
   return sized(draw, { height: H, hover: (box, svg, tip, W) => {
-    const pw = W - L - R;
-    hoverLayer(box, svg, tip, { n, x: i => xAt(pw, i), plotTop: T, plotBottom: H - B, rows: i => tipTitle(i, cur[i], prev ? prev[i] : null) });
+    const pw = W - L - R, ph = H - T - B, y = v => T + ph - ((v - lo) / (top - lo)) * ph;
+    hoverLayer(box, svg, tip, { n, x: i => xAt(pw, i), y: i => (okN(cur[i]) ? y(cur[i]) : null), plotTop: T, plotBottom: H - B, sw: { cur: 'line', cmp: prevSolid ? 'part' : 'dash', aft: 'part' }, rows: i => tipTitle(i, cur[i], prev ? prev[i] : null) });
   } });
 }
 

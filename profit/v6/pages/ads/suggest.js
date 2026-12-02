@@ -132,7 +132,8 @@ export function openSuggest(ctx, { row = null } = {}) {
   const path0 = String(location.hash).split('?')[0];
   let body = null, data = null, live = true;
   const off = onSuggest(() => draw());
-  const panel = openPanel({ title: 'Suggestions', sub: (brand ? brand.name + ', ' : '') + 'Meta', width: 520,
+  /* more: false: the Suggestions panel has no Copy link / CSV / picture menu (a list of calls, not a chart or table) */
+  const panel = openPanel({ title: 'Suggestions', sub: (brand ? brand.name + ', ' : '') + 'Meta', width: 520, more: false,
     render: b => { body = b; draw(); },
     onClose: () => { live = false; off(); if (OPEN === panel) OPEN = null; if (!KEEP && String(location.hash).split('?')[0] === path0) setPage({ sg: null, sgmode: null, sgrow: null }); } });
   OPEN = panel;

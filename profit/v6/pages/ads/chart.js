@@ -11,6 +11,8 @@ import { barRect, barSwatch } from '../../kit/bar.js';
 import { niceStep, pointName } from '../../kit/ember.js';
 import { monotonePath } from '../../kit/curve.js';
 import { bucketLabel, bucketTick } from '../../kit/grain.js';
+import { isV7 } from '../../look.js';
+import { chartHover, tipTitle, deltaPct } from '../../kit/hovertip.js';
 
 const r1 = n => Math.round(n * 10) / 10;
 const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -80,6 +82,23 @@ export function dailyChart(o = {}) {
   s += `<line class="adc-cur" x1="0" x2="0" y1="${top}" y2="${y2 + H2}"/></svg>`;
   const svg = svgNode(s);
   const wrap = h('div', { class: 'chwrap adc', tabindex: '0', 'aria-label': title + '. Use the arrow keys to read each day.' }, svg);
+  if (isV7()) {
+    /* the new look: the one shared box (kit/hovertip.js), the guide over the whole day, the dot on the sales line */
+    chartHover(wrap, svg, { n, xAt: i => X(i) / W, plot: [top / H, (y2 + H2) / H],
+      yAt: i => { const d = D[i]; const v = !o.spendOnly && d.sales != null ? d.sales : d.spend; return v == null ? null : Y(v) / H; },
+      dotKind: 'data',
+      content: i => {
+        const d = D[i], part = o.partial && i === n - 1;
+        const t = (grain === 'day' ? tipTitle(d.date, 'day') : nameOf(d)) + (part ? ', so far' : '');
+        return { title: t, rows: [
+          { name: 'Ad spend', value: money(d.spend), sw: part ? 'part' : 'bar' },
+          o.spendOnly ? null : { name: o.salesLabel || 'Sales', value: money(d.sales), sw: 'line', delta: d.compareSales != null && d.sales != null ? deltaPct(d.sales, d.compareSales) : null },
+          d.compareSales != null ? { name: o.compareLabel || 'Previous period', value: money(d.compareSales), sw: 'dash' } : null,
+          strip ? { name: o.ratioLabel || 'ROAS', value: d.roas == null ? 'No data' : numText(d.roas, 'ratio'), sw: 'none' } : null,
+          d.salesSpend != null && d.spend != null && Math.abs(d.salesSpend - d.spend) > 0.5 ? { name: 'Spend, sales campaigns', value: money(d.salesSpend), sw: 'none' } : null] };
+      } });
+    return h('div', { class: 'adcbox' }, legendOf(), wrap);
+  }
   const tip = h('div', { class: 'chtip', role: 'status', 'aria-live': 'polite' });
   wrap.append(tip);
   const cur = svg.querySelector('.adc-cur');
@@ -108,14 +127,16 @@ export function dailyChart(o = {}) {
     if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') { e.preventDefault(); show((at < 0 ? n - 1 : at) + (e.key === 'ArrowRight' ? 1 : -1)); }
     else if (e.key === 'Home') { e.preventDefault(); show(0); } else if (e.key === 'End') { e.preventDefault(); show(n - 1); } else if (e.key === 'Escape') hide();
   });
+  return h('div', { class: 'adcbox' }, legendOf(), wrap);
+  function legendOf() {
   const lg = (sw, t) => h('span', { class: 'lg-i' }, sw, h('span', null, t));
-  const legend = h('div', { class: 'ch-legend' }, lg(barSwatch('data'), 'Ad spend'),
+  return h('div', { class: 'ch-legend' }, lg(barSwatch('data'), 'Ad spend'),
     /* no sales on any day (the sales read failed): the legend never promises a line it does not draw */
     o.spendOnly ? null : D.some(d => d.sales != null) ? lg(h('i', { class: 'lg-sw line adc-sw-sales', 'aria-hidden': 'true' }), o.salesLabel || 'Sales') : h('span', { class: 'lg-i muted' }, 'Sales did not load'),
     D.some(d => d.compareSales != null) ? lg(h('i', { class: 'lg-sw step', 'aria-hidden': 'true' }), 'Dashed: ' + (o.compareLabel || 'Previous period')) : null,
     o.partial ? lg(barSwatch('wait'), 'Today so far') : null,
     strip && goal != null ? lg(h('i', { class: 'lg-sw goal', 'aria-hidden': 'true' }), goalWords(o.goalLabel, goal)) : null);
-  return h('div', { class: 'adcbox' }, legend, wrap);
+  }
 }
 
 /** The goal words with the goal in the one number rule: "Meta goal 2x" reads "Meta goal 2.00x". */

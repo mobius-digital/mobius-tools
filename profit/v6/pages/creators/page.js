@@ -36,6 +36,8 @@ export function syncOnRefresh({ alive = ALIVE, v7 = isV7(), sendFn = send } = {}
   return SYNC.pending;
 }
 if (typeof addEventListener === 'function') addEventListener('lx:refresh', () => { syncOnRefresh(); });
+/** The error is the last asked brand's (SYNC.last.act): a page drawn for another brand drops it. */
+export function clearSyncErrorFor(act) { if (SYNC.error && (!SYNC.last || SYNC.last.act !== act)) SYNC.error = null; }
 const TABS = [['review', 'To review'], ['videos', 'Videos'], ['people', 'People']];
 
 /** A source mark: the logo and its name, so a number always says where it is from. */
@@ -63,6 +65,8 @@ export function mount(el, ctx, tab, drawTab) {
   swap(el, root);
   if (!ctx.brand) { swap(root, empty({ title: 'Pick a brand', text: "Creators shows one brand's creator program. Pick a brand at the top.", icon: 'video' })); return; }
   const act = ctx.brand.id, s = ctx.session;
+  /* a failed Trybe sync belongs to the brand it was asked for: switching brands clears it off the Refresh dot */
+  clearSyncErrorFor(act);
   const st = { act, slug: ctx.route.brand, canWrite: mayWrite(s), goal: +ctx.brand.target_cpa > 0 ? +ctx.brand.target_cpa : null, today: localDate(ctx.brand.tz), busy: false };
   const live = () => my === TICKET && ALIVE;
 

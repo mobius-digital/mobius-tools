@@ -21,6 +21,7 @@ import { h, addStyles, svgNode, segmented } from '../../kit.js';
 import { numText } from '../../kit/number.js';
 import * as M from '../../metrics.js';
 import { sized, hoverLayer, esc, linesChart, barPath, niceMax, axisText, V7_CSS } from '../metric/v7.js';
+import { tipAt, hideFor } from '../../kit/hovertip.js';
 import { monthName, nth, storySentence, timingSentence, timingFollow, journeySentence, ideaText, monthWords, realName, namedNext, noLongerSold, phoneNow } from './model.js';
 import { sourceLogo } from '../../icons.js';
 
@@ -167,7 +168,7 @@ function timingChart(tm) {
   };
   const chart = sized(draw, { height: H, hover: (box, svg, tip, W) => {
     const { slot, B } = geo(W);
-    hoverLayer(box, svg, tip, { n, x: i => L + slot * i + slot / 2, plotTop: T, plotBottom: H - B, rows: i => ({
+    hoverLayer(box, svg, tip, { n, x: i => L + slot * i + slot / 2, plotTop: T, plotBottom: H - B, sw: { o2: 'var(--cv-o2)', o3: 'var(--cv-o3)', o4: 'var(--cv-o4)' }, rows: i => ({
       title: tm.ranges[i].label + ' after the order before',
       lines: S.map(sr => ({ cls: ORDER_CLS[sr.order] || 'o4', label: nth(sr.order) + ' order', value: numText(sr.counts[i], 'count') + ' people' + (okN(sr.shares[i]) ? ', ' + pct(sr.shares[i]) : '') })),
       note: 'Share of each order’s buyers' }) });
@@ -473,24 +474,22 @@ function vennOverlap(paths, cur, pick, phone = false) {
   else if (extentR > W || extentL < 0) { const x0 = extentL < 0 ? Math.floor(extentL - 6) : 0, w2 = Math.ceil(Math.max(W, extentR + 6) - x0);
     svg = svg.replace(`viewBox="0 0 ${W} ${H}" width="${W}"`, `viewBox="${x0} 0 ${w2} ${H}" width="${w2}"`); }
   const pic = h('div', { class: 'cv-vpic' }, svgNode(svg));
-  const tip = h('div', { class: 'v7c-tip' });
-  pic.append(tip);
   const svgEl = pic.querySelector('svg');
+  /* hover a region: the one shared box (kit/hovertip.js) beside the pointer; gone when the pointer leaves */
+  const clear = () => { svgEl.classList.remove('hov'); svgEl.querySelectorAll('.cv-vc.on').forEach(c => c.classList.remove('on')); };
   const hover = e => {
     const b = svgEl.getBoundingClientRect(), vb = svgEl.viewBox.baseVal; const x = vb.x + (e.clientX - b.left) * (vb.width / b.width), y = vb.y + (e.clientY - b.top) * (vb.height / b.height);
     const m = maskAt(x, y), r = m ? region.get(m) : null;
     svgEl.querySelectorAll('.cv-vc').forEach((c, i) => c.classList.toggle('on', !!(m & (1 << i))));
     svgEl.classList.toggle('hov', !!m);
-    if (!r) { tip.classList.remove('on'); return; }
-    tip.replaceChildren(h('b', null, regionName(m)), h('span', { class: 'v7c-l' }, h('i', { class: 'sw cur' }), h('span', null, 'Orders'), h('b', { class: 'num' }, numText(r.orders, 'count'))),
-      r.revenue != null ? h('span', { class: 'v7c-l' }, h('i', { class: 'sw cmp' }), h('span', null, 'Sales'), h('b', { class: 'num' }, numText(r.revenue, 'money', { cur }))) : null,
-      h('span', { class: 'v7c-n' }, Math.round((r.orders / Math.max(1, total)) * 100) + '% of the orders in the picture'));
-    tip.classList.add('on');
-    const pw = pic.clientWidth, tw = tip.offsetWidth, px = e.clientX - pic.getBoundingClientRect().left, py = e.clientY - pic.getBoundingClientRect().top;
-    tip.style.transform = `translate(${Math.max(0, Math.min(pw - tw, px + 14))}px, ${Math.max(0, py - 10)}px)`;
+    if (!r) { hideFor(pic); return; }
+    tipAt(pic, { title: regionName(m), rows: [{ name: 'Orders', value: numText(r.orders, 'count'), sw: 'bar' },
+      r.revenue != null ? { name: 'Sales', value: numText(r.revenue, 'money', { cur }), sw: 'none' } : null],
+      notes: [Math.round((r.orders / Math.max(1, total)) * 100) + '% of the orders in the picture'] }, { x: e.clientX, y: e.clientY, onOff: clear, key: m });
   };
   svgEl.addEventListener('pointermove', hover);
-  svgEl.addEventListener('pointerleave', () => { tip.classList.remove('on'); svgEl.classList.remove('hov'); svgEl.querySelectorAll('.cv-vc.on').forEach(c => c.classList.remove('on')); });
+  svgEl.addEventListener('pointerup', e => { if (e.pointerType === 'touch') hover(e); });
+  svgEl.addEventListener('pointerleave', e => { if (e.pointerType !== 'touch') { hideFor(pic); clear(); } });
   /* the side: one line per region, biggest first, so the numbers read without the picture too */
   const rows = [...region].filter(([, r]) => r.orders > 0).sort((a, b) => b[1].orders - a[1].orders);
   const shared = rows.filter(([m]) => m & (m - 1)).reduce((t, [, r]) => t + r.orders, 0);

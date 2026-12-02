@@ -6,16 +6,16 @@
 import { h, swap, pill, select, segmented, ic } from '../../../kit.js';
 import { money, pct, NONE } from '../../../fmt.js';
 import { watchSummary, verdict, sortWatch, MIN_OPTIONS, WATCH_FIRST } from './watch.js';
+import { chartHover, tipTitle } from '../../../kit/hovertip.js';
 
 const NS = 'http://www.w3.org/2000/svg';
 const svg = (tag, attrs = {}, ...kids) => { const e = document.createElementNS(NS, tag); for (const [k, v] of Object.entries(attrs)) if (v != null) e.setAttribute(k, v); kids.forEach(k => k && e.append(k)); return e; };
 const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-const dayName = iso => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso || ''); return m ? MON[+m[2] - 1] + ' ' + +m[3] : String(iso || ''); };
 const ok = v => v != null && isFinite(+v);
 const avg = list => { const v = list.filter(ok); return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null; };
 
 /** A 14 day line: the last 7 days shaded, a hairline at each half's average, gaps where the ad did not run. */
-function dayLine(values, dates, { fmt, label, bad = false, before = null, after = null, width = 120, height = 30 }) {
+function dayLine(values, dates, { fmt, label, name = '', bad = false, before = null, after = null, width = 120, height = 30 }) {
   const box = svg('svg', { class: 'wl-spark' + (bad ? ' bad' : ''), width, height, viewBox: `0 0 ${width} ${height}`, role: 'img', 'aria-label': label });
   const n = values.length, pts = values.filter(ok);
   const pad = 3, step = (width - pad * 2) / (n - 1), X = i => pad + i * step;
@@ -33,10 +33,16 @@ function dayLine(values, dates, { fmt, label, bad = false, before = null, after 
   box.append(svg('path', { class: 'wl-line', d }));
   let last = -1; values.forEach((v, i) => { if (ok(v)) last = i; });
   if (last >= 0) box.append(svg('circle', { class: 'wl-end', cx: X(last).toFixed(1), cy: Y(values[last]).toFixed(1), r: 2.5 }));
-  /* hover: one target per day, wider than the mark */
-  values.forEach((v, i) => box.append(svg('rect', { class: 'wl-hit', x: (X(i) - step / 2).toFixed(1), y: 0, width: step.toFixed(1), height },
-    svg('title', {}, document.createTextNode(dayName(dates[i]) + ': ' + (ok(v) ? fmt(v) : 'no delivery'))))));
-  return box;
+  /* hover: the one shared box (kit/hovertip.js): the day, its value, and the 7 day average it belongs to; the guide
+     and dot snap to the nearest day (no native title tooltips: they open late and sit on the line) */
+  const wrap = document.createElement('span');
+  wrap.className = 'wl-sw'; wrap.tabIndex = 0; wrap.setAttribute('aria-label', label + '. Use the arrow keys to read each day.');
+  wrap.append(box);
+  chartHover(wrap, box, { n, xAt: i => X(i) / width, yAt: i => (ok(values[i]) ? Y(values[i]) / height : null), dotKind: bad ? 'bad' : 'slate',
+    content: i => ({ title: tipTitle(dates[i], 'day'), rows: [
+      { name: name || 'Value', value: ok(values[i]) ? fmt(values[i]) : 'No delivery', sw: bad ? 'bad' : 'line2' },
+      i < 7 ? (ok(before) ? { name: '7 days before, average', value: fmt(before), sw: 'dash' } : null) : (ok(after) ? { name: 'Last 7 days, average', value: fmt(after), sw: 'dash' } : null)] }) });
+  return wrap;
 }
 
 const pct2 = v => (ok(v) ? pct(v, { digits: 2 }) : NONE);
@@ -83,7 +89,7 @@ export function drawWatch(el, st, o) {
       h('span', { class: 'wl-name' }, h('b', null, a.name), h('small', null, [a.adsetName, a.age != null ? Math.round(a.age) + ' days live' : null].filter(Boolean).join(', '))));
     name.addEventListener('click', () => o.onOpen(a));
     const cell = (kind, vals, fmt, before, after, ch, bad) => h('span', { class: 'wl-m' }, h('span', { class: 'wl-k' }, kind),
-      L ? dayLine(vals, L.dates, { fmt, bad, before, after, label: `${kind}, last 14 days: ${f ? fmt(before) + ' the 7 days before, ' + fmt(after) + ' the last 7' : 'too few days'}` }) : h('span', { class: 'wl-spark none' }),
+      L ? dayLine(vals, L.dates, { fmt, bad, before, after, name: kind, label: `${kind}, last 14 days: ${f ? fmt(before) + ' the 7 days before, ' + fmt(after) + ' the last 7' : 'too few days'}` }) : h('span', { class: 'wl-spark none' }),
       h('span', { class: 'wl-n' }, f ? `${fmt(before)} to ${fmt(after)}` : NONE, f && ok(ch) ? h('em', { class: bad ? 'dn' : '' }, ' ' + change(ch)) : null));
     return h('div', { class: 'wl-row' + (fading ? ' fading' : '') },
       h('span', { class: 'wl-ad' }, name),
