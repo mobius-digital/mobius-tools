@@ -239,8 +239,8 @@ function vennOverlap(paths, cur, pick) {
     P.push({ x: cx, y: Math.sqrt(cy2) });
   }
   /* fit into the drawing box */
-  /* three circles: a 180 wide callout column is kept on the right from the start, so small parts never shrink the text */
-  const Wc = 560, W = kk === 3 ? 740 : 560, H = kk === 3 ? 440 : 320, pad = 40;
+  /* three circles: a 110 wide callout column (logos + a count) is kept on the right from the start, so small parts never shrink the text */
+  const Wc = 560, W = kk === 3 ? 670 : 560, H = kk === 3 ? 440 : 320, pad = 40;
   const minX = Math.min(...P.map((p, i) => p.x - R[i])), maxX = Math.max(...P.map((p, i) => p.x + R[i]));
   const minY = Math.min(...P.map((p, i) => p.y - R[i])), maxY = Math.max(...P.map((p, i) => p.y + R[i]));
   const sc = Math.min((Wc - 2 * pad) / (maxX - minX), (H - 2 * pad) / (maxY - minY));
@@ -258,7 +258,7 @@ function vennOverlap(paths, cur, pick) {
   const total = [...region.values()].reduce((t, r) => t + r.orders, 0);
   let svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" style="max-width:100%;height:auto" role="img" aria-label="Orders by the ad channels they clicked: ${esc(top.join(', '))}"><defs>`;
   C.forEach((c, i) => { const v = 'var(' + (VCOL[name(i)] || '--muted') + ')';
-    svg += `<radialGradient id="${uid}-${i}" cx="50%" cy="42%" r="62%"><stop offset="0%" style="stop-color:${v};stop-opacity:.10"/><stop offset="72%" style="stop-color:${v};stop-opacity:.26"/><stop offset="100%" style="stop-color:${v};stop-opacity:.40"/></radialGradient>`; });
+    svg += `<radialGradient id="${uid}-${i}" cx="50%" cy="42%" r="62%"><stop offset="0%" style="stop-color:${v};stop-opacity:.18"/><stop offset="72%" style="stop-color:${v};stop-opacity:.34"/><stop offset="100%" style="stop-color:${v};stop-opacity:.50"/></radialGradient>`; });
   svg += '</defs><g class="cv-vcs">';
   C.forEach((c, i) => { svg += `<circle class="cv-vc" cx="${c.x.toFixed(1)}" cy="${c.y.toFixed(1)}" r="${c.r.toFixed(1)}" fill="url(#${uid}-${i})" style="--vc: var(${VCOL[name(i)] || '--muted'})"/>`; });
   svg += '</g>';
@@ -273,7 +273,8 @@ function vennOverlap(paths, cur, pick) {
     const count = esc(numText(r.orders, 'count'));
     const idx = single ? Math.log2(m) : -1, lid = single ? chId(top[idx]) : null;
     const needW = single ? 78 : 40, needH = single ? (lid ? 70 : 42) : 24;
-    if (area >= needW * needH * 1.6 && !clash(rx, ry, needW, needH)) {
+    const fits = [[-needW / 2, 0], [needW / 2, 0], [0, -needH / 2], [0, needH / 2]].every(([dx, dy]) => maskAt(rx + dx, ry + dy) === m);
+    if (area >= needW * needH * 1.6 && fits && !clash(rx, ry, needW, needH)) {
       placed.push({ x: rx, y: ry, w: needW, h: needH });
       if (single && lid) svg += logoAt(lid, rx, ry - 24, 22);
       svg += `<text class="cv-vn" x="${rx.toFixed(1)}" y="${(single ? ry + (lid ? 10 : 2) : ry + 6).toFixed(1)}" text-anchor="middle">${count}</text>`;
@@ -286,7 +287,8 @@ function vennOverlap(paths, cur, pick) {
      sorted top to bottom so leader lines never cross, each line led by the channel logo(s). */
   if (outsideList.length) {
     const right = Math.max(...C.map(c => c.x + c.r)), left = Math.min(...C.map(c => c.x - c.r));
-    const onRight = W - right >= 150 || W - right >= left;
+    const midParts = outsideList.reduce((t, o) => t + o.rx, 0) / outsideList.length;
+    const onRight = W - right >= 150 || midParts >= (left + right) / 2;
     const colX = onRight ? right + 30 : left - 30;
     const items = outsideList.sort((p, q) => p.ry - q.ry);
     let y = -Infinity;
@@ -297,14 +299,15 @@ function vennOverlap(paths, cur, pick) {
       const lx = colX, lw = ids.length * 16;
       svg += `<path class="cv-vlead" d="M${o.rx.toFixed(1)} ${o.ry.toFixed(1)} L${(onRight ? lx - 6 : lx + 6).toFixed(1)} ${o.ly.toFixed(1)}"/><circle class="cv-vdot" cx="${o.rx.toFixed(1)}" cy="${o.ry.toFixed(1)}" r="2.5"/>`;
       ids.forEach((id, k) => { const x = onRight ? lx + k * 16 + 7 : lx - lw + k * 16 + 7; svg += logoAt(id, x, o.ly, 13); });
-      const words = o.single ? `${o.count} ${esc(top[o.idx])} only` : `${o.count} in ${esc(top.filter((_, i) => o.m & (1 << i)).join(' + '))}`;
-      const tw = words.length * 6.6 + lw + 8; extentR = Math.max(extentR, onRight ? lx + tw : lx); extentL = Math.min(extentL, onRight ? lx : lx - tw);
-      svg += `<text class="cv-vo" x="${(onRight ? lx + lw + 4 : lx - lw - 4).toFixed(1)}" y="${(o.ly + 4).toFixed(1)}" text-anchor="${onRight ? 'start' : 'end'}">${words}</text>`;
+      const words = o.single ? `${o.count} only` : o.count;
+      const tw = words.length * 7.2 + lw + 8; extentR = Math.max(extentR, onRight ? lx + tw : lx); extentL = Math.min(extentL, onRight ? lx : lx - tw);
+      svg += `<g class="cv-vcall"><title>${esc(o.single ? top[o.idx] + ' only' : top.filter((_, i) => o.m & (1 << i)).join(' and '))}: ${o.count}</title>`;
+      svg += `<text class="cv-vo" x="${(onRight ? lx + lw + 4 : lx - lw - 4).toFixed(1)}" y="${(o.ly + 4).toFixed(1)}" text-anchor="${onRight ? 'start' : 'end'}">${words}</text></g>`;
     }
   }
   svg += '</svg>';
   /* the callout column can run past the circles' box: widen the picture to hold it (it scales down to fit) */
-  if (extentR > W || extentL < 0) { const x0 = Math.min(0, Math.floor(extentL - 6)), w2 = Math.ceil(Math.max(W, extentR + 6) - x0);
+  if (extentR > W || extentL < 0) { const x0 = extentL < 0 ? Math.floor(extentL - 6) : 0, w2 = Math.ceil(Math.max(W, extentR + 6) - x0);
     svg = svg.replace(`viewBox="0 0 ${W} ${H}" width="${W}"`, `viewBox="${x0} 0 ${w2} ${H}" width="${w2}"`); }
   const pic = h('div', { class: 'cv-vpic' }, svgNode(svg));
   const tip = h('div', { class: 'v7c-tip' });
@@ -421,10 +424,10 @@ svg.hov .cv-vc:not(.on) { opacity: .35; }
 .cv-vlogo { pointer-events: none; }
 .cv-vlead { fill: none; stroke: var(--muted); stroke-width: 1; opacity: .7; }
 .cv-vdot { fill: var(--ink-2); }
-.cv-vo { fill: var(--ink-2); font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums; paint-order: stroke; stroke: var(--surface); stroke-width: 3px; }
+.cv-vo { fill: var(--ink-2); font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; paint-order: stroke; stroke: var(--surface); stroke-width: 3px; }
 .cv-vchip .num { font-weight: 650; color: var(--ink); margin-left: 2px; font-variant-numeric: tabular-nums; }
 .cv-venn3 .cv-vside { display: grid; gap: 12px; }
-@media (max-width: 1000px) { .cv-venn3 { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 1000px) { .cv-venn3, .cv-venn3.three { grid-template-columns: minmax(0, 1fr); } }
 .cv { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; min-width: 0; }
 .cv > *, .cv-sec > * { min-width: 0; }
 .cv-tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
