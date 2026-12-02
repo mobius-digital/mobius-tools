@@ -15,6 +15,13 @@ const HORIZONS = [30, 60, 90, 180, 365];
 /* Days from first to second order, binned (v6 Customers > Value, 2026-12-01). Same lines in profit/worker/src/worker.js. */
 const GAP_BINS = [[0, 7], [8, 30], [31, 60], [61, 90], [91, 180], [181, 365], [366, null]];
 const gapBuckets = repeaters => GAP_BINS.map(([from, to]) => ({ from, to, customers: repeaters.filter(c => c.gap >= from && (to == null || c.gap <= to)).length }));
+
+/* Repeat timing by order number (Wellcopy style): for the 2nd, 3rd and 4th order, the days since the order before it,
+   in the same bins, with the median. Additive: gap_buckets above stays the 2nd order. */
+const gapByOrder = people => [2, 3, 4].map(n => {
+  const g = people.filter(c => c.orders.length >= n).map(c => dayDiff(c.orders[n - 2].date, c.orders[n - 1].date));
+  return { order: n, customers: g.length, median_days: median(g), buckets: GAP_BINS.map(([from, to]) => ({ from, to, customers: g.filter(d => d >= from && (to == null || d <= to)).length })) };
+});
 const NO_ORDERS = 'No order history from Triple Whale yet. It fills in overnight once the brand has a Triple Whale shop.';
 
 const avg = a => (a.length ? a.reduce((x, y) => x + y, 0) / a.length : null);
@@ -72,6 +79,14 @@ async function cacByMonth(ctx, acct, histFrom) {
 }
 
 /* One row per first order month. */
+/* Cumulative sales per customer by month since the first order (month k = the first 30k days), for the cohort
+   grid. A month is null until every customer in the cohort is that old. Additive (v7 Customers). */
+const ltvByMonth = (cs, histTo) => Array.from({ length: 12 }, (_, i) => {
+  const d = 30 * (i + 1);
+  if (!cs.length || cs.some(c => dayDiff(c.first, histTo) < d)) return null;
+  return cs.reduce((a, c) => a + c.orders.filter(o => dayDiff(c.first, o.date) <= d).reduce((t, o) => t + o.total, 0), 0) / cs.length;
+});
+
 function cohortsOf(people, cacOf, histTo) {
   const byMonth = {};
   for (const c of people) (byMonth[monthOf(c.first)] ??= []).push(c);
@@ -88,7 +103,7 @@ function cohortsOf(people, cacOf, histTo) {
       repeat_rate: cs.length ? pct(back, cs.length) : null, orders: cs.reduce((a, c) => a + c.n, 0), revenue: rev,
       ltv_now: cs.length ? safeDiv(rev, cs.length) : null, ltv_90: ltv90, ltv_365: ltv365, cac,
       ltv_cac_90: ltv90 != null && cac ? safeDiv(ltv90, cac) : null, ltv_cac_365: ltv365 != null && cac ? safeDiv(ltv365, cac) : null,
-      age_days: dayDiff(`${ym}-01`, histTo) };
+      age_days: dayDiff(`${ym}-01`, histTo), ltv_by_month: ltvByMonth(cs, histTo) };
   });
 }
 
@@ -191,7 +206,7 @@ export async function customerJourney(ctx, acct, winFrom, winTo) {
     customers: people.length, certain_customers: certain.length, guest_orders: guestOrders, guest_revenue: guestRev, orders: rows.length,
     first_aov: avg(certain.map(c => c.orders[0].total)), returning_aov: avg(repeatOrders.map(o => o.total)),
     repeat_rate_ever: certain.length ? pct(repeaters.length, certain.length) : null,
-    days_to_second: median(repeaters.map(c => c.gap)), gap_buckets: gapBuckets(repeaters),
+    days_to_second: median(repeaters.map(c => c.gap)), gap_buckets: gapBuckets(repeaters), gap_by_order: gapByOrder(certain),
     orders_per_customer_365: year.length ? avg(year.map(c => c.orders.filter(o => dayDiff(c.first, o.date) <= 365).length)) : null,
     curve, ltv_cac: lc365 ? { horizon: 365, ...lc365 } : lc90 ? { horizon: 90, ...lc90 } : null,
     cohorts: cohorts.slice(-14), products: await productsOf(ctx, acct, certain),

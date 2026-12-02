@@ -27,6 +27,8 @@ import { hbar, BAR } from '../../kit/bar.js';
 import { title as titleOf } from '../../defs.js';
 import { pointName } from '../../kit/ember.js';
 import { CSS } from './styles.js';
+import { isV7 } from '../../look.js';
+import { mountV7, V7_CSS } from './v7.js';
 import { dayBars, goalBullet, chartOrTable } from './bars.js';
 import { breakEvenFor } from '../../goals.js';
 import { infoFor, isMetricKey, tabsFor, compareOptions, okCompare, goodFlag, goalText, farFromGoal, comparisonRows, maxAbs, withThen, changeAddsUp,
@@ -123,6 +125,12 @@ async function mount(body) {
   if (!S) return;
   S.body = body;
   const my = S.run = ++RUN;
+  /* v7 look (look.js): the same state and reads, drawn by pages/metric/v7.js */
+  if (isV7()) {
+    addStyles('mx-v7-styles', V7_CSS);
+    const st = S;
+    return mountV7(body, st, { read: k => read(k), redraw, writeAddress, again: readAgain, logo: (s, size) => logo(s, size) }).finally(() => { if (S === st && my === st.run) st.fresh = false; });
+  }
   const top = h('div', { class: 'mx-top' });
   const view = h('div', { class: 'mx-view', role: 'tabpanel', id: 'mx-view', tabindex: '-1' });
   const foot = h('div', { class: 'mx-foot no-export' });
@@ -832,6 +840,8 @@ if (typeof window !== 'undefined' && !window.__lxMetricPanel) {
   /* registered once for the module, never per open (a closing panel used to remove the new panel's listeners) */
   addEventListener('lx:range', onRange);
   addEventListener('lx:attribution', onModel);
+  /* v7: the one Refresh in the top bar reads the open panel again too */
+  addEventListener('lx:refresh', () => { if (S) readAgain(); });
   addEventListener('keydown', () => { KEYBOARD = true; }, true);
   addEventListener('pointerdown', () => { KEYBOARD = false; }, true);
   addEventListener('lx:metric', e => { const d = (e && e.detail) || {}; if (d.key) openMetric(d.key, d); });

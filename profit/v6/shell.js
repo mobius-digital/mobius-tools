@@ -20,6 +20,8 @@ import { relativeTime } from './fmt.js';
 import { numText } from './kit/number.js';
 import { THEMES, themePick, themeNow, setTheme, applyTheme, watchSystem } from './theme.js';
 import { viewOnly } from './session.js';
+import { isV7, setLook } from './look.js';
+import { resetCache } from './data.js';
 import { isViewer } from './pages/ask/model.js';
 import { areasFor, agencyRail, rememberedBrand, PHONE_AGENCY_TABS } from './menu.js';
 
@@ -306,7 +308,9 @@ function drawStrip() {
     const chips = res.rows.map(x => {
       const cur = r.view === 'brand' && !!ss.brand && ss.brand.id === x.id;
       const slug = ((ss.brands || []).find(b => b.id === x.id) || {}).slug || x.id;
-      const a = h('a', { class: 'ms-i' + (x.status === 'under' ? ' under' : '') + (cur ? ' on' : ''), href: hrefOf('brand', slug, 'home'), 'aria-current': cur ? 'page' : null,
+      /* v7 colors the chip by goal state (v7.css): met, under, or no goal / no data */
+      const st = x.mer == null ? 'none' : x.status === 'under' ? 'under' : x.goal != null ? 'met' : 'none';
+      const a = h('a', { class: 'ms-i' + (x.status === 'under' ? ' under' : '') + (cur ? ' on' : '') + ' st-' + st, href: hrefOf('brand', slug, 'home'), 'aria-current': cur ? 'page' : null,
         'aria-label': x.name + ': store MER ' + merText(x.mer) + (x.goal != null ? ', goal ' + merText(x.goal) : '') + (x.status === 'under' ? ', under goal' : '') },
         h('span', { class: 'ms-n' }, x.name), h('b', { class: 'num' }, merText(x.mer)),
         x.status === 'under' ? h('small', { class: 'ms-u' }, 'under') : null);
@@ -345,13 +349,41 @@ function syncChip(compact) {
   if (list.length) tooltip(b, list.map(x => `${(x.name || x.id)} ${x.asOf ? zoneTime(x.asOf) : 'not read'}${x.state && x.state !== 'ok' ? ', ' + x.state.replace('_', ' ') : ''}`).join('\n'));
   return b;
 }
+/* ---------- v7: one Refresh for the whole page, and the look switch (look.js) ---------- */
+/** The one Refresh (v7, Cole Dec 1): forgets every saved copy and redraws the page and any open pop-up from fresh
+    reads. A green dot when every source the page reads is current, amber when one is behind; hover gives each
+    source's time. No time is printed anywhere else on the page. */
+function refreshButton(compact) {
+  const head = S.head || {};
+  const list = (head.sources || []).filter(x => x && x.id);
+  const behind = list.some(x => x.state && x.state !== 'ok');
+  const b = h('button', { type: 'button', class: 'v7-refresh' + (compact ? ' compact' : ''), 'aria-label': 'Refresh every number on this page' },
+    h('span', { class: 'v7-dot' + (behind ? ' behind' : head.checking ? ' checking' : ''), 'aria-hidden': 'true' }), ic('refresh'), compact ? null : h('span', null, 'Refresh'));
+  tooltip(b, () => (list.length ? list.map(x => `${x.name || x.id}: ${x.asOf ? zoneTime(x.asOf) : 'not read yet'}${x.state && x.state !== 'ok' ? ' (' + String(x.state).replace('_', ' ') + ')' : ''}`).join('\n') : 'Read every number on this page again'));
+  b.addEventListener('click', () => {
+    b.classList.add('spinning');
+    try { resetCache(); } catch {}
+    try { window.dispatchEvent(new CustomEvent('lx:refresh')); } catch {}
+    import('./router.js').then(R => R.refresh()).catch(() => {});
+    setTimeout(() => b.classList.remove('spinning'), 900);
+  });
+  return b;
+}
+/** "Try the new look" (v6) or "New look" with the way back (v7). Per person; reloads into the other look. */
+function lookButton() {
+  const on = isV7();
+  const b = h('button', { type: 'button', class: 'v7-look' + (on ? ' on' : ''), 'aria-pressed': String(on) }, ic('sparkle'), h('span', null, on ? 'New look' : 'Try the new look'));
+  tooltip(b, on ? 'You are on the new look. Click to go back to the current one.' : 'See the redesigned pages. Only you see it; click again to go back.');
+  b.addEventListener('click', () => setLook(on ? 'v6' : 'v7'));
+  return b;
+}
 function drawTop() {
   const r = parse(S.route);
   S.ctlRow = h('div', { class: 'ctlrow', role: 'group', 'aria-label': 'Page controls' });
   S.slot = h('div', { class: 'top-slot' }, S.head.actions || null);
   const desk = h('div', { class: 'top-desk' }, brandButton(), h('span', { class: 'tsep', 'aria-hidden': 'true' }), S.ctlRow, h('span', { class: 'sp' }),
-    syncChip(false), r.top ? null : modeSwitch(), askButton(), themeButton(), S.slot);
-  const phoneRow = h('div', { class: 'top-phone' }, brandButton(), h('span', { class: 'sp' }), S.head.phoneAction || null, askButton(), themeButton(), bellButton(), meButton());
+    isV7() ? null : syncChip(false), r.top ? null : modeSwitch(), lookButton(), isV7() ? refreshButton(false) : null, askButton(), themeButton(), S.slot);
+  const phoneRow = h('div', { class: 'top-phone' }, brandButton(), h('span', { class: 'sp' }), S.head.phoneAction || null, isV7() ? refreshButton(true) : null, askButton(), themeButton(), bellButton(), meButton());
   const chip = h('button', { type: 'button', class: 'pchip', 'aria-haspopup': 'dialog' }, ic('calendar'), h('span', { class: 'pc-t' }, 'Dates and attribution'), ic('chevron'));
   chip.addEventListener('click', () => phoneControls());
   S.chipText = chip.querySelector('.pc-t');

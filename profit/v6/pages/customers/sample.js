@@ -29,7 +29,9 @@ export function sampleCustomers(act = NL, from = '2026-11-21', to = '2026-11-27'
     const repeat = [0.34, 0.33, 0.3, 0.29, 0.28, 0.27, 0.25, 0.23, 0.2, 0.17, 0.14, 0.11, 0.06, 0.02][i];
     const ltvNow = [118, 120, 106, 101, 97, 95, 92, 88, 83, 78, 74, 70, 63, 59][i];
     return { month, customers, uncertain: false, repeat_customers: Math.round(customers * repeat), repeat_rate: repeat, orders: Math.round(customers * (1 + repeat * 1.4)),
-      revenue: customers * ltvNow, ltv_now: ltvNow, ltv_90: ltv90, ltv_365: ltv365, cac, ltv_cac_90: ltv90 != null ? ltv90 / cac : null, ltv_cac_365: ltv365 != null ? ltv365 / cac : null, age_days: age };
+      revenue: customers * ltvNow, ltv_now: ltvNow, ltv_90: ltv90, ltv_365: ltv365, cac, ltv_cac_90: ltv90 != null ? ltv90 / cac : null, ltv_cac_365: ltv365 != null ? ltv365 / cac : null, age_days: age,
+      /* month k = the first 30k days; null until the whole cohort is that old (the server rule) */
+      ltv_by_month: Array.from({ length: 12 }, (_, k) => (age >= 30 * (k + 1) + 30 ? Math.round((58 + (ltvNow - 58) * (1 - Math.exp(-(k + 1) / 5)) * (1 + (13 - i) * 0.012)) * 100) / 100 : null)) };
   });
   const gap = [[0, 7, 180], [8, 30, 520], [31, 60, 610], [61, 90, 430], [91, 180, 540], [181, 365, 340], [366, null, 80]];
   const first = [[0, 1450, 0.2, [[1, 92], [2, 61], [3, 38]]], [1, 980, 0.18, [[0, 70], [3, 41], [4, 22]]], [2, 760, 0.24, [[3, 66], [0, 30], [5, 21]]],
@@ -45,6 +47,8 @@ export function sampleCustomers(act = NL, from = '2026-11-21', to = '2026-11-27'
       customers: 11840, certain_customers: 9420, guest_orders: 312, guest_revenue: 21400, orders: 15980,
       first_aov: 58, returning_aov: 71.4, repeat_rate_ever: 0.287, days_to_second: 64, orders_per_customer_365: 1.46,
       gap_buckets: gap.map(([f, t, n]) => ({ from: f, to: t, customers: n })),
+      gap_by_order: [[2, 64, gap.map(g => g[2])], [3, 52, [140, 380, 420, 260, 300, 150, 30]], [4, 45, [90, 260, 250, 140, 150, 60, 10]]]
+        .map(([order, median_days, ns]) => ({ order, median_days, customers: ns.reduce((t, n) => t + n, 0), buckets: gap.map(([f, t], j) => ({ from: f, to: t, customers: ns[j] })) })),
       curve: [[30, 9180, 61, 0.08], [60, 8810, 68, 0.13], [90, 8420, 74, 0.17], [180, 7110, 88, 0.24], [365, 4390, 106, 0.31]]
         .map(([days, customers, ltv, repeat_rate]) => ({ days, customers, ltv, repeat_rate })),
       ltv_cac: { horizon: 365, ltv: 106, cac: 38.7, ratio: 2.74, customers: 1330 },
