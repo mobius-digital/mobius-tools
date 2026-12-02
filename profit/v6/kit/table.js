@@ -215,7 +215,9 @@ export function dataTable(spec) {
     slice.forEach((it, ri) => {
       const { r, depth, k, has } = it;
       const zero = zeroTest && zeroTest(r);
-      const tr = h('tr', { class: `lvl${depth}${r.muted ? ' muted' : ''}${zero ? ' zero' : ''}`, 'aria-level': rows.some(x => x.children) ? String(depth + 1) : null, 'aria-expanded': has ? String(open.has(k)) : null, dataset: { k } });
+      /* rowClass(row): an extra class per row (the v7 tables: a paused row is quiet); none unless the page asks */
+      const extra = spec.rowClass ? spec.rowClass(r) : '';
+      const tr = h('tr', { class: `lvl${depth}${r.muted ? ' muted' : ''}${zero ? ' zero' : ''}${extra ? ' ' + extra : ''}`, 'aria-level': rows.some(x => x.children) ? String(depth + 1) : null, 'aria-expanded': has ? String(open.has(k)) : null, dataset: { k } });
       vc.forEach((c, ci) => {
         const right = c.align === 'right' || (c.format && c.format !== 'text' && !c.cell);
         if (ci === 0) {

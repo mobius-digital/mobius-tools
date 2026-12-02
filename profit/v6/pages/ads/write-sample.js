@@ -7,6 +7,8 @@
      meta.undo       refuses an unknown id, one already undone or one over 24 hours; else a row with note "Undo of mw_s<n>."
      buyer.decision  marks the row decided in this tab (sampleDecided()); 'clear' takes the mark off
      buyer.disagree  { id, answer: null }; an AI row is not a rule row: { error: 'Which call?' } as the worker says
+     google.check    answers like google.js adsCampaignWrite (pause, resume, budget; a shared budget refused) on the
+     google.write    Google campaigns the page hands in with sampleGoogle(rows) (the new look's switch and budget)
    The fixture buyer list (pages/_sample/buyer-list.json) gives names and budgets. A by-hand change from a row (edit.js)
    reads the page's own rows instead: sampleObjects(rows) hands them in, and a write keeps the new value there. */
 
@@ -25,7 +27,36 @@ const DAY = 24 * 3600e3;
 const usd = cents => '$' + Math.round(+cents / 100).toLocaleString('en-US');
 
 /** Forget everything this tab wrote (tests). */
-export function resetSample() { LOG.length = 0; WRITES.clear(); DECIDED.clear(); OBJECTS.clear(); n = 0; }
+export function resetSample() { LOG.length = 0; WRITES.clear(); DECIDED.clear(); OBJECTS.clear(); GOOGLE.clear(); n = 0; }
+/* Google campaigns the page shows (v7 tables): google.check and google.write answer like adsCampaignWrite on them */
+const GOOGLE = new Map();       // campaign id -> { name, status, budget, shared }
+/** The Google campaign rows on the page, so a switch or a budget dry runs on what the row shows. */
+export function sampleGoogle(rows) { (rows || []).forEach(r => { if (r && r.id) GOOGLE.set(String(r.id), { name: r.name, status: String(r.status || 'ENABLED').toUpperCase(), budget: r.budget ?? null, shared: !!r.budgetShared }); }); }
+const gMoney = v => '$' + (+v).toLocaleString('en-US', { minimumFractionDigits: v % 1 ? 2 : 0, maximumFractionDigits: 2 });
+/* google.js adsCampaignWrite, in this tab: the same refusals and words (pause, resume, budget only) */
+function googleAnswer(name, b) {
+  const c = GOOGLE.get(String(b.object || ''));
+  if (!c) return { error: 'No such campaign in this brand’s Google Ads account.' };
+  let before, after, summary;
+  if (b.kind === 'pause' || b.kind === 'resume') {
+    const to = b.kind === 'pause' ? 'PAUSED' : 'ENABLED';
+    if (c.status === to) return { error: `"${c.name}" is already ${to.toLowerCase()}.` };
+    before = { status: c.status }; after = { status: to };
+    summary = `${b.kind === 'pause' ? 'Pause' : 'Turn on'} Google campaign "${c.name}": ${c.status.toLowerCase()} → ${to.toLowerCase()}`;
+  } else if (b.kind === 'budget') {
+    if (c.shared) return { error: `"${c.name}" uses a shared budget, which would move every campaign on it. Change it in Google Ads > Shared library.` };
+    const from = +c.budget, to = Math.round(+b.amount * 100) / 100;
+    if (!(to > 0)) return { error: 'The new budget must be more than zero.' };
+    if (Math.abs(to - from) < 0.005) return { error: `The budget is already ${gMoney(from)}.` };
+    before = { budget: from }; after = { budget: to };
+    const pc = from ? Math.round((to - from) / from * 100) : null;
+    summary = `Google campaign "${c.name}" daily budget ${gMoney(from)} → ${gMoney(to)}${pc != null ? ` (${pc >= 0 ? '+' : ''}${pc}%)` : ''}`;
+  } else return { error: 'Unknown change.' };
+  if (b.expect && Object.entries(b.expect).some(([k, v]) => k in before && String(before[k]) !== String(v))) return { error: `"${c.name}" changed since you opened this. Nothing was written; look again.`, stale: true };
+  if (name === 'google.check' || b.dry) return { ok: true, dry: true, summary, name: c.name, before, after, sample: true };
+  if (after.status) c.status = after.status; if (after.budget != null) c.budget = after.budget;
+  return { ok: true, summary, name: c.name, before, after, sample: true };
+}
 /** The page's campaign > ad set > ad rows, so a by-hand change dry runs on what the row shows (edit.js). */
 export function sampleObjects(rows) {
   const walk = list => (list || []).forEach(r => { if (r && r.id && ['campaign', 'adset', 'ad'].includes(r.level)) OBJECTS.set(String(r.id), { level: r.level, name: r.name, status: r.status || null, budget: r.budget ?? null, fromRows: true }); walk(r && r.children); });
@@ -112,6 +143,7 @@ export async function sampleWrite(name, body = {}) {
     logRow({ act: w.act, level: w.level, object: w.object }, { summary: 'Undone: ' + w.summary, category: 'other', name: w.name, note: `Undo of ${w.id}.` });
     return { ok: true, note: 'Undone: ' + w.summary + '.', object: w.object, level: w.level, before: w.before, sample: true };
   }
+  if (name === 'google.check' || name === 'google.write') return googleAnswer(name, body);
   if (name === 'buyer.decision') {
     const k = `${body.act}|${body.object}|${body.action}`;
     if (body.decision === 'clear') DECIDED.delete(k);

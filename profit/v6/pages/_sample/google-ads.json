@@ -45,5 +45,63 @@
    "clicks": 643,
    "impressions": 20571
   }
+ ],
+ "campaigns": [
+  {
+   "id": "20240001",
+   "name": "Brand Search",
+   "status": "ENABLED",
+   "type": "SEARCH",
+   "budget": 171,
+   "budget_total": null,
+   "budget_shared": false,
+   "spend": 1200,
+   "impressions": 60000,
+   "clicks": 660,
+   "conversions": 72,
+   "value": 6400
+  },
+  {
+   "id": "20240002",
+   "name": "PMax | All products",
+   "status": "ENABLED",
+   "type": "PERFORMANCE_MAX",
+   "budget": 400,
+   "budget_total": null,
+   "budget_shared": false,
+   "spend": 2800,
+   "impressions": 200000,
+   "clicks": 2400,
+   "conversions": 112,
+   "value": 9900
+  },
+  {
+   "id": "20240003",
+   "name": "Shopping | Clubs",
+   "status": "ENABLED",
+   "type": "SHOPPING",
+   "budget": 114,
+   "budget_total": null,
+   "budget_shared": true,
+   "spend": 800,
+   "impressions": 53333,
+   "clicks": 693,
+   "conversions": 26,
+   "value": 2300
+  },
+  {
+   "id": "20240004",
+   "name": "Search | Wedges",
+   "status": "PAUSED",
+   "type": "SEARCH",
+   "budget": 60,
+   "budget_total": null,
+   "budget_shared": false,
+   "spend": 0,
+   "impressions": 0,
+   "clicks": 0,
+   "conversions": 0,
+   "value": 0
+  }
  ]
 }

@@ -4,7 +4,12 @@
    picker is the top bar's (rule 4 names); every Sales, ROAS and CPA column names its model. A change is made from a
    suggestion (the Suggestion column's chip and the count chip open the Suggestions panel, suggest.js; Yes, No and Undo
    are act.js), or by hand from any row: someone who may write gets a Change button in the name cell and in the ad
-   detail (on or off, daily budget; edit.js, edit-model.js). ?sg=side opens the panel on load. */
+   detail (on or off, daily budget; edit.js, edit-model.js). ?sg=side opens the panel on load.
+   The new look (look.js isV7, the plan, step 3): Triple Whale's plain table. Rows carry numbers only (no share bars,
+   goal bars or ticks; the goal read is the word "under" or "over" on the number), an on or off switch in the name cell
+   and the daily budget edited in place for someone who may write (v7-table.js, v7-write.js; the same meta.check and
+   meta.write door, so every change is in the Change Log with Undo), paused rows quiet, and a campaign's or an ad set's
+   name opens its drill-in with the day by day charts (rowpanel.js). The old look is untouched. */
 
 import { h, ic, tooltip, segmented, swap, delta, numText, miniBullet, goalStatus, grainFor, grainToggle, grainChart, pointName, lastLoadedChart, gateChart, trendKind } from '../../kit.js';
 import { hbar, BAR } from '../../kit/bar.js';
@@ -25,7 +30,13 @@ import { setWriter } from '../../write.js';
 import { isSample } from '../../data.js';
 import { sampleWrite, sampleObjects } from './write-sample.js';
 import { editButton, openEdit, adEditActions } from './edit.js';
-import { applyEdit } from './edit-model.js';
+import { applyEdit, treeOf } from './edit-model.js';
+import { isV7 } from '../../look.js';
+import { v7Styles, goalNum, onOff, budgetCell } from './v7-table.js';
+import { goalTone, carriesBudget, canSwitch, switchState, controlsFor } from './v7-model.js';
+import { metaSwitch, metaBudgetCheck } from './v7-write.js';
+import { openRowPanel } from './rowpanel.js';
+import { editStyles } from './edit.js';
 import { canWrite } from './act-model.js';
 import { META_PRESETS, presetById, deliveryOf, flattenAds, remainderRow, derive, withShares, roleOf, enoughData,
   levelRows, levelCounts, LEVEL_WORD, reconcile, salesSpendDays, chartDays, compareFrom, trackingWords, phoneOrder, grainDays, hoursFromCum, zeroResult, tileSeries } from './model.js';
@@ -34,6 +45,7 @@ let offQuery = null, offSuggest = null;
 /** The page is going: the panel closes and sample mode puts the real write door back. */
 export function cleanupMeta() { closeSuggest(); if (offSuggest) { offSuggest(); offSuggest = null; } if (isSample()) setWriter(null); }
 const isPhone = () => typeof innerWidth !== 'undefined' && innerWidth < 768;
+const LEVEL_NAME = { campaign: 'campaign', adset: 'ad set', ad: 'ad' };
 const NO_TW = 'This brand has no Triple Whale, so only Meta’s own count is available.';
 
 /* ---------- load ---------- */
@@ -84,7 +96,7 @@ function cmpLine(cp, format, cur, word, whole = false) {
   const prev = cp.value == null ? '' : whole && /^money/.test(format) ? columnText(cp.value, format, { cur, whole: true }) : fmtv(cp.value, format, cur);
   return h('span', { class: 'cell-cmp' }, h('span', { class: 'num' }, cp.value == null ? '' : word + ' ' + prev), delta(cp, { format }));
 }
-function columns(d, cur, goal, goalCost, callMap, cmpWord, openRow, editFor) {
+function columns(d, cur, goal, goalCost, callMap, cmpWord, openRow, editFor, v7 = null) {
   const rem = r => r.level === 'remainder';
   /* rule 5: a money column holding $1,000 or more anywhere (every level and the total) prints whole dollars on every row */
   const W = d.whole || {};
@@ -94,29 +106,34 @@ function columns(d, cur, goal, goalCost, callMap, cmpWord, openRow, editFor) {
     value: r => (rem(r) ? null : r[id]),
     cell: r => (r[id] == null ? (rem(r) ? '' : h('span', { class: 'c-dash' }, NONE)) : money(r[id], format, id)) });
   /* the share of spend under the number: the kit's one bar, the track = 100% of the parent's spend (a campaign: of all spend) */
-  const share = r => (r.share != null && r.level !== 'total' && !rem(r) ? hbar({ value: r.share, max: 1, height: BAR.cell }) : null);
+  const share = r => (!v7 && r.share != null && r.level !== 'total' && !rem(r) ? hbar({ value: r.share, max: 1, height: BAR.cell }) : null);
   /* the table's goal read (the kit's miniBullet: goal tick, muted fill under goal) and the word, never color alone */
   const gbar = (v, g, lowerBetter) => (v == null || g == null ? null : miniBullet({ value: v, goal: g, better: lowerBetter ? 'down' : 'up', width: 44 }));
   const under = (v, g, lowerBetter) => (goalStatus(v, g, lowerBetter ? 'down' : 'up') === 'under' ? h('span', { class: 'c-under' }, lowerBetter ? 'over' : 'under') : null);
+  /* v7: the number alone, the goal read as the word on it (a total reads no verdict) */
+  const plainGoal = (text, v, g, lowerBetter, r) => goalNum(text, r.level === 'total' ? {} : goalTone(v, g, lowerBetter));
+  /* v7: an ad set or ad in a lead campaign reads "Lead ads", never a red ROAS or CPA (v6 keeps its own reading) */
+  const leadRow = r => !!r.lead || !!(v7 && v7.isLead && v7.isLead(r));
   const nameCell = r => {
     if (rem(r)) return h('span', { class: 'c-nm' }, r.name);
     const sub = r.level === 'ad' && r.adsetName ? r.campaignName + ' › ' + r.adsetName : r.level === 'adset' && r.campaignName ? r.campaignName : null;
     const nm = h('span', { class: 'c-nm' }, h('span', { class: 'c-nmt' }, r.name || NONE), sub ? h('span', { class: 'c-sub' }, sub) : null);
+    if (v7) { const sw = v7.toggleFor(r); return sw ? h('span', { class: 'v7-row' }, sw, nm) : nm; }
     /* the by-hand Change button (edit.js), only for someone who may write here */
     const eb = editFor ? editFor(r) : null;
     return eb ? h('span', { class: 'me-nm' }, nm, eb) : nm;
   };
   const cols = [
-    { id: 'name', label: 'Name', pinned: true, format: 'text', width: isPhone() ? 168 : 300, value: r => r.name, cell: nameCell, totalCell: false },
+    { id: 'name', label: 'Name', pinned: true, format: 'text', width: isPhone() ? (v7 ? 200 : 168) : 300, value: r => r.name, cell: nameCell, totalCell: false },
     { id: 'delivery', label: 'Delivery', sortable: true, width: 92, value: r => deliveryOf(r.status), cell: r => { const dl = deliveryOf(r.status); return dl ? h('span', { class: 'c-tag' + (dl === 'Live' ? ' live' : '') }, h('i'), dl) : ''; } },
-    { id: 'budget', label: 'Budget', align: 'right', width: 96, value: r => (rem(r) ? null : r.budget), cell: r => (r.budget == null ? '' : h('span', { class: 'c-nm' }, money(r.budget, 'money', 'budget'), h('span', { class: 'c-sub' }, r.level === 'campaign' ? 'Campaign' : r.level === 'adset' ? 'Ad set' : ''))), source: 'meta', group: 'Meta delivery' },
+    { id: 'budget', label: v7 ? 'Daily budget' : 'Budget', align: 'right', width: v7 ? 112 : 96, value: r => (rem(r) ? null : r.budget), cell: r => (r.budget == null ? '' : v7 ? (v7.budgetFor(r) || money(r.budget, 'money', 'budget')) : h('span', { class: 'c-nm' }, money(r.budget, 'money', 'budget'), h('span', { class: 'c-sub' }, r.level === 'campaign' ? 'Campaign' : r.level === 'adset' ? 'Ad set' : ''))), source: 'meta', group: 'Meta delivery' },
     { id: 'spend', label: 'Spend', format: 'money', align: 'right', width: 104, source: 'meta', defKey: 'meta_spend', value: r => (rem(r) ? null : r.spend),
       cell: r => (r.spend == null ? '' : withCmp(h('span', { class: 'c-sp' }, h('span', null, money(r.spend, 'money', 'spend')), share(r)), r, 'spend', 'money')) },
     num('revenue', withModel('Sales', d.model, 'meta'), 'money', { source: d.resultsSource.id, group: 'Results', orders: r => !!r.ordersRoute }),
     { id: 'roas', label: withModel('ROAS', d.model, 'meta'), format: 'ratio', align: 'right', width: 132, value: r => (rem(r) ? null : r.roasShown),
-      cell: r => (r.lead ? h('span', { class: 'c-dash' }, 'Lead ads') : r.roasShown == null ? (rem(r) ? '' : h('span', { class: 'c-dash' }, NONE)) : h('span', { class: 'c-gb' }, gbar(r.roasShown, goal, false), h('span', null, numText(r.roasShown, 'ratio')), r.level === 'total' ? null : under(r.roasShown, goal, false))) },
+      cell: r => (leadRow(r) ? h('span', { class: 'c-dash' }, 'Lead ads') : r.roasShown == null ? (rem(r) ? '' : h('span', { class: 'c-dash' }, NONE)) : v7 ? plainGoal(numText(r.roasShown, 'ratio'), r.roasShown, goal, false, r) : h('span', { class: 'c-gb' }, gbar(r.roasShown, goal, false), h('span', null, numText(r.roasShown, 'ratio')), r.level === 'total' ? null : under(r.roasShown, goal, false))) },
     { id: 'cpa', label: withModel('CPA', d.model, 'meta'), format: 'money_precise', align: 'right', width: 112, value: r => (rem(r) ? null : r.cpaShown),
-      cell: r => (r.lead || r.cpaShown == null ? (rem(r) ? '' : h('span', { class: 'c-dash' }, NONE)) : withCmp(h('span', { class: 'c-gb' }, gbar(r.cpaShown, goalCost, true), h('span', null, money(r.cpaShown, 'money', 'cpa')), r.level === 'total' ? null : under(r.cpaShown, goalCost, true)), r, 'cpa', 'money_precise')) },
+      cell: r => (leadRow(r) || r.cpaShown == null ? (rem(r) ? '' : h('span', { class: 'c-dash' }, NONE)) : withCmp(v7 ? plainGoal(money(r.cpaShown, 'money', 'cpa'), r.cpaShown, goalCost, true, r) : h('span', { class: 'c-gb' }, gbar(r.cpaShown, goalCost, true), h('span', null, money(r.cpaShown, 'money', 'cpa')), r.level === 'total' ? null : under(r.cpaShown, goalCost, true)), r, 'cpa', 'money_precise')) },
     { ...num('purchases', 'Orders', 'count', { source: d.resultsSource.id, group: 'Results', orders: r => !!r.ordersRoute }),
       cell: r => (r.purchases == null ? (rem(r) ? '' : h('span', { class: 'c-dash' }, NONE)) : withCmp(h('span', null, fmtv(r.purchases, 'count')), r, 'purchases', 'count')) },
     num('impressions', 'Impressions', 'count', { source: 'meta' }),
@@ -346,8 +363,25 @@ export function renderMeta(el, ctx, d) {
   const moved = e => { if (applyEdit(baseRows, e) && table.el.isConnected) { table.update(rowsNow()); drawStatus(); drawFoot(); } };
   const editOpts = { brand, rows: baseRows, win, model: d.model, goal, goalCost, onDone: moved, onUndo: moved };
   const editRow = r => openEdit({ ...editOpts, row: r });
-  const editFor = mayWriteBrand() && !failed ? r => editButton(r, brand, editRow) : null;
-  const cols = columns({ resultsSource: resultsSrc, model: d.model, pixel: pixelModel(model), whole }, cur, goal, goalCost, callMap, tableCmp ? cmpShort : null, openRow, editFor);
+  /* the new look: no pencil; the switch and the budget sit in the row, the full sheet stays one tap away in the drill-in */
+  const V7 = isV7();
+  const editFor = !V7 && mayWriteBrand() && !failed ? r => editButton(r, brand, editRow) : null;
+  let v7cells = null;
+  if (V7) {
+    v7Styles(); editStyles();
+    const ctl = controlsFor(ctx.session, brand, { failed });
+    const v7o = { brand, rows: baseRows, win, model: d.model, goal, goalCost, editOpts, onDone: moved, onUndo: moved };
+    /* the rows under a lead campaign (its ad sets and ads carry no objective of their own) */
+    const leadIds = new Set(baseRows.filter(c => c.lead).flatMap(c => [...(c.children || []), ...flattenAds([c])]).map(x => String(x.id)));
+    v7cells = {
+      isLead: r => leadIds.has(String(r.id)),
+      toggleFor: r => (ctl && ['campaign', 'adset', 'ad'].includes(r.level) && canSwitch(r)
+        ? onOff({ on: switchState(r.status).on, name: r.name, level: LEVEL_NAME[r.level], onToggle: () => metaSwitch(v7o, r) }) : null),
+      budgetFor: r => (ctl && carriesBudget(r, treeOf(baseRows, r).campaign)
+        ? budgetCell({ value: r.budget, cur, whole: !!whole.budget, name: r.name, check: amt => metaBudgetCheck(v7o, r, amt) }) : null),
+    };
+  }
+  const cols = columns({ resultsSource: resultsSrc, model: d.model, pixel: pixelModel(model), whole }, cur, goal, goalCost, callMap, tableCmp ? cmpShort : null, openRow, editFor, v7cells);
   const colsFor = p => (isPhone() ? phoneOrder(p.columns) : p.columns);
   /* one walk for the rows and the tab counts: the count on a tab is the number of rows under it */
   const rowsNow = () => {
@@ -365,16 +399,33 @@ export function renderMeta(el, ctx, d) {
     openAdPanel({ ad, adset: s, campaign: c, siblings: s ? s.children : [], goal, goalCost, brand, win: rw, model: d.model, onOpen: openAd,
       actions: mayWriteBrand() ? () => adEditActions({ ...editOpts, row: ad }) : null });
   };
+  /* v7: a campaign's or an ad set's name opens its drill-in (the charts that left the rows) */
+  const openRowV7 = r => {
+    const t = treeOf(baseRows, r);
+    const node = (r.level === 'campaign' ? t.campaign : t.adset) || r;
+    openRowPanel({ row: node, campaign: t.campaign, brand, win: rw, model: d.model, goal, goalCost, onOpenAd: openAd,
+      actions: mayWriteBrand() && !failed ? () => rowChange(node, t.campaign) : null });
+  };
+  /* the drill-in's foot for someone who may write: the full sheet (goal read, house rules, the why) */
+  const rowChange = (node, camp) => {
+    const on = switchState(node.status).on;
+    const b = (label, start) => { const x = h('button', { type: 'button', class: 'btn md secondary' }, label); x.addEventListener('click', () => openEdit({ ...editOpts, row: node, start })); return x; };
+    return h('section', { class: 'me-acts', 'aria-label': 'Change this ' + LEVEL_NAME[node.level] },
+      h('h3', null, 'Change'),
+      h('div', { class: 'row' }, canSwitch(node) ? b(on ? 'Turn off' : 'Turn on', 'status') : null, carriesBudget(node, camp) ? b('Daily budget', 'budget') : null),
+      h('p', null, 'A dry run with Meta first, then the write. Logged in Changes with Undo for 24 hours.'));
+  };
   /* a brand with no Triple Whale has no pixel to compare: the Meta vs pixel set is not offered */
   const PRESETS_HERE = META_PRESETS.filter(p => pixelModel(model) || p.id !== 'truth');
   const table = dataTable({
     id: 'ads.meta.tree', label: 'Meta campaigns, ad sets and ads', columns: cols, rows: failed ? [] : rowsNow(), total: failed ? null : total, currency: cur, compare: !!tableCmp,
+    ...(V7 ? { rowHeight: 'roomy', rowClass: r => (['campaign', 'adset', 'ad'].includes(r.level) && deliveryOf(r.status) === 'Off' ? 'v7-off' : '') } : {}),
     wrapNames: true, zeroFlag: { test: r => zeroResult(r, 'purchases'), label: 'No sales' },
     sort: { by: 'spend', dir: 'desc' }, presets: PRESETS_HERE.map(p => ({ label: p.label, text: p.text, columns: colsFor(p) })),
     /* read at each draw, so a search with no match says so (q changes after the table is built) */
     get empty() { return { title: q ? `No ads match "${q}"` : 'No rows on this tab', text: q ? 'Clear the search to see every row.' : 'Pick another tab.' }; },
     /* on a phone the Change button is not in the name cell: a tap on a campaign or ad set row opens the sheet there */
-    onRow: r => { if (r.level === 'ad') openAd(r); else if (mayWriteBrand() && !failed && isPhone() && (r.level === 'campaign' || r.level === 'adset')) editRow(r); },
+    onRow: r => { if (r.level === 'ad') openAd(r); else if (V7 && (r.level === 'campaign' || r.level === 'adset')) openRowV7(r); else if (mayWriteBrand() && !failed && isPhone() && (r.level === 'campaign' || r.level === 'adset')) editRow(r); },
     onThumb: r => { if (r.level === 'ad') openAd(r); },
     onOrders: r => openOrdersPanel({ row: r, brand, win: rw, model: d.model }),
   });
@@ -470,5 +521,8 @@ export function renderMeta(el, ctx, d) {
   /* a link with ?sg=side opens the Suggestions panel (on ?sgrow=<key> when set) */
   if (sgNow().sg === 'side') openSuggest(ctx);
   /* a link with ?panel=ad-<id> opens that ad */
-  openFromAddress(k => { if (/^ad-/.test(k)) { const id = k.slice(3); const a = flattenAds(baseRows).find(x => x.id === id); if (a) openAd(a); } });
+  openFromAddress(k => {
+    if (/^ad-/.test(k)) { const id = k.slice(3); const a = flattenAds(baseRows).find(x => x.id === id); if (a) openAd(a); }
+    else if (V7 && /^row-/.test(k)) { const id = k.slice(4); const r = [...baseRows, ...baseRows.flatMap(c => c.children || [])].find(x => String(x.id) === id); if (r) openRowV7(r); }
+  });
 }

@@ -132,6 +132,8 @@ const ALLOWED = {
   'adtags.check': { worker: 'ah', method: 'POST', path: '/api/adtags/apply' },
   'adtags.apply': { worker: 'ah', method: 'POST', path: '/api/adtags/apply' },
   'google.suffix': { worker: 'ah', method: 'POST', path: '/api/google/write' },
+  'google.check': { worker: 'ah', method: 'POST', path: '/api/google/write' },
+  'google.write': { worker: 'ah', method: 'POST', path: '/api/google/write' },
   'pixel.set': { worker: 'profit', method: 'POST', path: '/api/shopify/pixel' },
   'clients.preview': { worker: 'ah', method: 'POST', path: '/api/clients/preview' },
 };

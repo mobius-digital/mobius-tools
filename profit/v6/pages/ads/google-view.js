@@ -1,7 +1,10 @@
 /* Ads > Google: the Google tiles (the same five as Meta), "Spend and sales by day", "Google by campaign type", then one
    tabbed body: Campaigns | Search terms ("Search term spend" on top) | Performance Max | Ads | Changes (the tab rides in
    the address). Chart decisions 2026-11-29. Spend is Google's own; the tiles' sales are credited by the model picked in
-   the top bar; the tables are Google's own count, and every Sales, ROAS and CPA column names its model. Read only. */
+   the top bar; the tables are Google's own count, and every Sales, ROAS and CPA column names its model. Read only in
+   the old look. The new look (look.js isV7, the plan, step 3): plain tables (no spend bars or goal ticks; the goal read
+   is the word "under" on the number), and for someone who may write a campaign's on or off switch and its daily budget
+   edited in place (v7-write.js: POST /api/google/write, pause, resume and budget only; a shared budget is not offered). */
 
 import { h, ic, swap, segmented, tooltip, numText, grainFor, grainToggle, lastLoadedChart, pointName, gateChart, trendKind } from '../../kit.js';
 import { hbar, stackBar, cellBar, BAR } from '../../kit/bar.js';
@@ -16,6 +19,16 @@ import { googleCampaigns, googleTerms, googleAds, googleChanges } from './reads.
 import { googleRows, byType, typeRowOf, termRows, searchSplit, remainderRow, sumRows, deliveryOf, chartDays, matches, grainDays, zeroResult, tileSeries } from './model.js';
 import { changeList } from './changes.js';
 import { tileRow, goalUnder, srcChip, healthLine, syncedItem, shortNote, pageNow, setPage, fmtv, platformEmpty, pageCompare, hintAbove, dayHourChart } from './shared.js';
+import { isV7 } from '../../look.js';
+import { isSample } from '../../data.js';
+import { setWriter } from '../../write.js';
+import { sampleWrite, sampleGoogle } from './write-sample.js';
+import { v7Styles, goalNum, onOff, budgetCell } from './v7-table.js';
+import { goalTone, switchState, controlsFor, googleBudgetOk } from './v7-model.js';
+import { googleSwitch, googleBudgetCheck } from './v7-write.js';
+
+/** The page is going: sample mode puts the real write door back (the new look's switches use the sample writer). */
+export function cleanupGoogle() { if (isSample()) setWriter(null); }
 
 const G = 'Google';
 export async function loadGoogle(ctx) {
@@ -44,6 +57,10 @@ export function renderGoogle(el, ctx, d) {
   const noGoal = g => (g && g.notLoaded ? 'Goal not loaded' : goal == null && goalCost == null ? 'No goal set' : null);
   const rows = googleRows(camps.rows);
   const t = (tree && tree.total) || {};
+  /* the new look: who sees a campaign's switch and budget; sample mode answers them in this tab (nothing is sent) */
+  const V7 = isV7();
+  const v7 = V7 ? { ctl: controlsFor(ctx.session, brand) } : null;
+  if (V7) { v7Styles(); if (isSample()) { setWriter(sampleWrite); sampleGoogle(rows); } }
   ctx.setHead({
     asOf: spend.asOf,
     sources: [{ id: 'google', name: 'Google Ads', asOf: spend.asOf ? Date.parse(spend.asOf) : null, state: spend.state }, { id: sales.source ? sales.source.id : 'triple_whale', name: (sales.source ? sales.source.name : 'Triple Whale') + ' (results)', asOf: sales.asOf ? Date.parse(sales.asOf) : null, state: sales.state }],
@@ -130,7 +147,7 @@ export function renderGoogle(el, ctx, d) {
      of Google spend as the one orange bar; Sales, ROAS (goal tick) and CPA are Google's own count, named. The total row
      is the tiles' spend, so a remainder row holds spend not in a listed campaign. */
   const typeBody = !rows.length ? (camps.state === 'ok' ? h('p', { class: 'muted' }, 'No campaigns spent in this window.') : notConnected(camps.stateNote || 'Campaigns: not read'))
-    : typeTable({ rows, spend, goal, cur });
+    : typeTable({ rows, spend, goal, cur, v7 });
   const typeBlock = gateChart('ads-google-by-campaign-type', () => block({ title: 'Google by campaign type', range: win.dates + ', sorted by spend, ' + G, brand: brand.name, flush: true, cls: 'g-typeblock', actions: [srcChip('Google Ads')] }, typeBody));
 
   /* tabs */
@@ -142,7 +159,7 @@ export function renderGoogle(el, ctx, d) {
   const drawBody = () => {
     swap(body, skeleton('line', 6));
     const views = { campaigns: campaignsView, terms: termsView, pmax: pmaxView, ads: adsView, changes: changesView };
-    Promise.resolve(views[tab]({ brand, win, cur, rows, spend, goal, camps, tz: brand.tz })).then(n => swap(body, n), e => swap(body, errorState({ text: String((e && e.message) || e) })));
+    Promise.resolve(views[tab]({ brand, win, cur, rows, spend, goal, camps, tz: brand.tz, v7 })).then(n => swap(body, n), e => swap(body, errorState({ text: String((e && e.message) || e) })));
   };
   drawTabs(); drawBody();
 
@@ -153,7 +170,7 @@ export function renderGoogle(el, ctx, d) {
 
 /** "Google by campaign type" as a table: Search, Performance Max, Shopping, Brand search, YouTube, Display, sorted by
     spend. Spend with its share of Google spend (track = 100%), Sales, ROAS with the goal tick, CPA. */
-function typeTable({ rows, spend, goal, cur }) {
+function typeTable({ rows, spend, goal, cur, v7 = null }) {
   const types = byType(rows);
   const total = { name: 'Total', spend: spend.value != null ? spend.value : sumRows(types, ['spend']).spend, ...sumRows(types, ['value', 'conversions']) };
   const listed = sumRows(types, ['spend']).spend;
@@ -166,14 +183,14 @@ function typeTable({ rows, spend, goal, cur }) {
     columns: [
       { id: 'name', label: 'Campaign type', pinned: true, format: 'text', width: 200, value: r => r.name, cell: r => h('span', { class: 'c-nm' }, h('span', { class: 'c-nmt' }, r.name), r.campaigns > 1 ? h('span', { class: 'c-sub' }, r.campaigns + ' campaigns') : null), totalCell: false },
       { id: 'spend', label: 'Spend', format: 'money', align: 'right', width: 150, source: 'google', value: r => r.spend,
-        cell: r => (r.spend == null ? '' : r.level === 'remainder' || r.name === 'Total' ? columnText(r.spend, 'money', { cur, whole }) : cellBar({ value: r.spend, max: total.spend || listed, format: 'money', cur, whole })) },
+        cell: r => (r.spend == null ? '' : v7 || r.level === 'remainder' || r.name === 'Total' ? columnText(r.spend, 'money', { cur, whole }) : cellBar({ value: r.spend, max: total.spend || listed, format: 'money', cur, whole })) },
       n('value', withModel('Sales', 'platform', 'google'), 'money', { source: 'google' }),
-      { ...n('roas', withModel('ROAS', 'platform', 'google'), 'ratio'), cell: r => (r.roas == null ? '' : roasCell(r.roas, goal, r.name === 'Total')) },
+      { ...n('roas', withModel('ROAS', 'platform', 'google'), 'ratio'), cell: r => (r.roas == null ? '' : v7 ? plainRoas(r.roas, goal, r.name === 'Total') : roasCell(r.roas, goal, r.name === 'Total')) },
       n('cpa', withModel('CPA', 'platform', 'google'), 'money_precise'),
     ] }).el;
 }
 
-function campaignsView({ win, cur, rows, spend, camps, goal }) {
+function campaignsView({ brand, win, cur, rows, spend, camps, goal, v7 = null }) {
   if (!rows.length) return camps.state === 'ok' ? empty({ title: 'No campaigns spent from ' + win.dates }) : notConnected(camps.stateNote || 'Campaigns: not read');
   const total = { name: 'Total', spend: spend.value, ...sumRows(rows, ['clicks', 'impressions', 'conversions', 'value']) };
   total.spend = spend.value;
@@ -189,16 +206,33 @@ function campaignsView({ win, cur, rows, spend, camps, goal }) {
   let status = 'all', q = '';
   const keep = r => (status === 'all' || (deliveryOf(r.status) || 'Off') === status) && matches(r.name, q);
   const shown = () => { const f = rows.filter(keep); return rem && status === 'all' && !q ? [...f, rem] : f; };
+  /* v7: a write lands on the row at once (the next read is fresh), Undo puts it back */
+  const ctl = !!(v7 && v7.ctl);
+  const moved = e => { const r = rows.find(x => String(x.id) === String(e.id)); if (!r) return; if (e.status) r.status = e.status; if (e.budget != null) r.budget = e.budget; if (t.el.isConnected) { t.update(shown()); drawSeg(); } };
+  const go = { brand, onDone: moved, onUndo: moved };
+  const nameCell = r => {
+    const nm = h('span', { class: 'c-nm' }, h('span', { class: 'c-nmt' }, r.name), r.type ? h('span', { class: 'c-sub' }, typeRowOf(r)) : null);
+    if (!ctl || r.level === 'remainder' || !switchState(r.status).can) return nm;
+    return h('span', { class: 'v7-row' }, onOff({ on: switchState(r.status).on, name: r.name, level: 'Google campaign', onToggle: next => googleSwitch(go, r, next) }), nm);
+  };
+  /* v7: whole dollars, like the spend beside it */
+  const budgetWhole = v7 ? true : wholeColumn(rows.map(x => x.budget), 'money');
+  const budgetOf = r => {
+    if (r.budget == null) return '';
+    if (v7 && ctl && googleBudgetOk(r)) return budgetCell({ value: r.budget, cur, whole: budgetWhole, name: r.name, check: amt => googleBudgetCheck(go, r, amt) });
+    return h('span', { class: 'c-nm' }, columnText(r.budget, 'money', { cur, whole: budgetWhole }), r.budgetShared ? h('span', { class: 'c-sub' }, 'Shared') : null);
+  };
   const t = dataTable({ rowHeight: 'roomy', id: 'ads.google.campaigns', label: 'Google campaigns', currency: cur, sort: { by: 'spend', dir: 'desc' }, total: { ...total, roas: listedSpend ? total.value / listedSpend : null },
     wrapNames: true, zeroFlag: { test: r => zeroResult(r, 'conversions'), label: 'No sales' },
+    ...(v7 ? { rowClass: r => (r.level !== 'remainder' && r.name !== 'Total' && deliveryOf(r.status) === 'Off' ? 'v7-off' : '') } : {}),
     rows: shown(), empty: { title: 'No campaigns on this tab', text: 'Pick another tab or clear the search.' },
     columns: [
-      { id: 'name', label: 'Campaign', pinned: true, format: 'text', width: 260, value: r => r.name, cell: r => h('span', { class: 'c-nm' }, h('span', { class: 'c-nmt' }, r.name), r.type ? h('span', { class: 'c-sub' }, typeRowOf(r)) : null), totalCell: false },
+      { id: 'name', label: 'Campaign', pinned: true, format: 'text', width: 260, value: r => r.name, cell: v7 ? nameCell : r => h('span', { class: 'c-nm' }, h('span', { class: 'c-nmt' }, r.name), r.type ? h('span', { class: 'c-sub' }, typeRowOf(r)) : null), totalCell: false },
       { id: 'delivery', label: 'Status', value: r => deliveryOf(r.status), cell: r => { const dl = deliveryOf(r.status); return dl ? h('span', { class: 'c-tag' + (dl === 'Live' ? ' live' : '') }, h('i'), dl) : ''; } },
-      { ...n('budget', 'Budget a day', 'money', { source: 'google' }), cell: r => (r.budget == null ? '' : h('span', { class: 'c-nm' }, columnText(r.budget, 'money', { cur, whole: wholeColumn(rows.map(x => x.budget), 'money') }), r.budgetShared ? h('span', { class: 'c-sub' }, 'Shared') : null)) },
-      { ...n('spend', 'Spend', 'money', { source: 'google' }), width: 120, cell: r => (r.spend == null ? '' : r.level === 'remainder' || r.name === 'Total' ? columnText(r.spend, 'money', { cur, whole }) : cellBar({ value: r.spend, max: total.spend || listedSpend, format: 'money', cur, whole })) },
+      { ...n('budget', v7 ? 'Daily budget' : 'Budget a day', 'money', { source: 'google' }), ...(v7 ? { width: 112 } : {}), cell: v7 ? budgetOf : r => (r.budget == null ? '' : h('span', { class: 'c-nm' }, columnText(r.budget, 'money', { cur, whole: wholeColumn(rows.map(x => x.budget), 'money') }), r.budgetShared ? h('span', { class: 'c-sub' }, 'Shared') : null)) },
+      { ...n('spend', 'Spend', 'money', { source: 'google' }), width: 120, cell: r => (r.spend == null ? '' : v7 || r.level === 'remainder' || r.name === 'Total' ? columnText(r.spend, 'money', { cur, whole }) : cellBar({ value: r.spend, max: total.spend || listedSpend, format: 'money', cur, whole })) },
       n('value', withModel('Sales', 'platform', 'google'), 'money', { source: 'google' }), n('conversions', 'Orders, Google', 'count', { source: 'google' }),
-      { ...n('roas', withModel('ROAS', 'platform', 'google'), 'ratio'), cell: r => (r.roas == null ? '' : roasCell(r.roas, goal, r.level === 'total' || r.name === 'Total')) }, n('cpa', withModel('CPA', 'platform', 'google'), 'money_precise'),
+      { ...n('roas', withModel('ROAS', 'platform', 'google'), 'ratio'), cell: r => (r.roas == null ? '' : v7 ? plainRoas(r.roas, goal, r.level === 'total' || r.name === 'Total') : roasCell(r.roas, goal, r.level === 'total' || r.name === 'Total')) }, n('cpa', withModel('CPA', 'platform', 'google'), 'money_precise'),
       n('impressions', 'Impressions', 'count', { source: 'google' }), n('clicks', 'Clicks', 'count', { source: 'google' }), n('ctr', 'CTR', 'pct'), n('cpc', 'Cost per click', 'money_precise'),
     ] });
   const count = s => rows.filter(r => (s === 'all' || (deliveryOf(r.status) || 'Off') === s) && matches(r.name, q)).length;
@@ -305,6 +339,8 @@ async function changesView({ brand, win }) {
 }
 
 const num = v => (v == null || v === '' || !isFinite(+v) ? null : +v);
+/** v7: the ROAS number alone, the goal read as the word "under" on it (a total reads none). */
+const plainRoas = (v, goal, total) => goalNum(numText(v, 'ratio'), total ? {} : goalTone(v, goal));
 /** A ROAS cell: the number, the goal tick on the kit's one bar (an outline under goal) and the word under goal
     (never color alone). */
 function roasCell(v, goal, total) {

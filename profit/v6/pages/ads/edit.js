@@ -102,7 +102,7 @@ export function editButton(row, brand, open) {
 
 /* ---------- reads the sheet makes (GET only) ---------- */
 /** Meta's live status, budgets and minimums for one campaign (GET /api/meta/live). Sample: the page's own rows. */
-async function liveFor(brand, tree) {
+export async function liveFor(brand, tree) {
   if (isSample()) return E.liveFromTree(tree.campaign);
   /* today=: the campaign's and the ad set's spend today, live from Meta (either may hold the budget) */
   const ids = [tree.campaign.id, tree.adset && tree.adset.id].filter(Boolean).join(',');
