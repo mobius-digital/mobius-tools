@@ -104,6 +104,13 @@ await ok('the sentence: missing data is left out, never guessed', () => {
   /* days not synced yet: said, not hidden */
   assert.match(salesSentence({ sales: m(12000, 0.12, { state: 'pending' }), orders: m(200, 0.1), aov: m(60, 0.01) }, W7), /Not every day has synced yet\.$/);
 });
+await ok('the sentence: with Amazon or TikTok Shop included, only the headline (orders and AOV are the online store only)', () => {
+  const sales = m(12000, 0.12, { channelsIncluded: ['Amazon'] });
+  assert.equal(salesSentence({ sales, orders: m(200, 0.1), aov: m(60, 0.01), nc: m(80, 0.2) }, W7), 'Sales are up 12% on the week before.');
+  assert.equal(salesSentence({ sales: m(10000, 0.004, { channelsIncluded: ['TikTok Shop'] }), orders: m(220, 0.08), aov: m(45, -0.077) }, W7), 'Sales are flat on the week before.');
+  assert.equal(salesSentence({ sales: m(12345, undefined, { channelsIncluded: ['Amazon'] }), orders: m(210, undefined), aov: m(58.79, undefined) }, W7), 'Store sales were $12,345.');
+  assert.match(src('pages/store/sales7.js'), /card\('Orders and AOV', mixed \? 'Online store only' : 'Store sales = orders × AOV'/, 'the equation label goes when it is not true');
+});
 await ok('the sentence names the compare period plainly', () => {
   assert.equal(compareWords({ days: 7 }, { kind: 'previous' }), 'the week before');
   assert.equal(compareWords({ days: 1 }, { kind: 'previous' }), 'the day before');
@@ -111,6 +118,7 @@ await ok('the sentence names the compare period plainly', () => {
   assert.equal(compareWords({ days: 14 }, { kind: 'previous' }), 'the previous 14 days');
   assert.equal(compareWords({ days: 7 }, { kind: 'week' }), 'the same days a week earlier');
   assert.equal(compareWords({ days: 30 }, { kind: 'year' }), 'the same days last year');
+  assert.equal(compareWords({ days: 1 }, { kind: 'year', sameHours: true }), 'the same hours last year');
   assert.equal(compareWords({ days: 7 }, null), 'the compare period');
 });
 await ok('split parts: shares of the parts own sum, empty parts left out', () => {

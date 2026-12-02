@@ -138,15 +138,19 @@ export function renderSalesV7(el, ctx, d, { tileFor, walkBlock, hourChart, sampl
         if (!bk.length || !bk.some(b => okN(b.value))) return null;
         const v = bk.map(b => (okN(b.value) ? +b.value : null));
         const p = cb ? bk.map((_, i) => (cb[i] && okN(cb[i].value) ? +cb[i].value : null)) : null;
+        const pp = p && p.some(okN) ? p : null;
         return h('div', { class: 'st7-mini' }, headline(m, null),
-          linesChart({ cur: v, prev: p && p.some(okN) ? p : null, labels: bk.map(b => bucketTick(b, g)), format, height: 170, fill: false, fit: format !== 'count', names: { cur: m.label, prev: cw ? cw.dates : null },
+          h('div', { class: 'st7-lg' }, h('span', null, h('i', { class: 'sw ln' }), win.dates), pp && cw ? h('span', null, h('i', { class: 'sw dsh' }), cw.dates) : null),
+          linesChart({ cur: v, prev: pp, labels: bk.map(b => bucketTick(b, g)), format, height: 170, fill: false, fit: format !== 'count', names: { cur: m.label, prev: cw ? cw.dates : null },
             tipTitle: tipFor({ bk, cb, g, name: m.label, cmpName: cmpName || 'Before', format, cur }) }));
       };
       pair.replaceChildren(...[line(o, O.bk, O.cb, 'count'), line(d.aov, A, AC, 'money_precise')].filter(Boolean));
     };
     draw();
     page.append(card('Store sales ' + (cw ? 'against ' + (cw.kind === 'year' ? 'last year' : cw.kind === 'week' ? 'a week back' : 'the period before') : 'by day'), null, h('div', { class: 'st7-row' }, when, segBox), main));
-    const pairCard = card('Orders and AOV', 'Store sales = orders × AOV', pair);
+    /* orders and AOV are the online store's: the equation only holds when Store sales is the online store alone */
+    const mixed = Array.isArray(s.channelsIncluded) && s.channelsIncluded.length > 0;
+    const pairCard = card('Orders and AOV', mixed ? 'Online store only' : 'Store sales = orders × AOV', pair);
     if (pair.children.length) page.append(pairCard);
   }
 
@@ -189,6 +193,8 @@ ${V} .st7-lg span { display: inline-flex; align-items: center; gap: 6px; }
 ${V} .st7-lg .sw { display: inline-block; width: 10px; height: 10px; border-radius: 3px; }
 ${V} .st7-lg .sw.bar { background: var(--data); }
 ${V} .st7-lg .sw.cmpc { background: var(--v7-cmp); width: 5px; }
+${V} .st7-lg .sw.ln { height: 0; width: 14px; border-radius: 0; border-top: 2.25px solid var(--data); }
+${V} .st7-lg .sw.dsh { height: 0; width: 14px; border-radius: 0; border-top: 2px dashed var(--v7-cmp); }
 ${V} .st7-note { margin: 0; font-size: 12px; color: var(--muted); }
 ${V} .st7-lead { margin: 0; font-size: 15px; line-height: 1.45; font-weight: 600; color: var(--ink); }
 ${V} .st7-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 28px; }

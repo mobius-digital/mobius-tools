@@ -80,7 +80,7 @@ export function compareWords(win, cw) {
   const kind = cw && cw.kind;
   if (kind === 'previous') return cw.sameHours ? 'the same hours yesterday' : n === 1 ? 'the day before' : n === 7 ? 'the week before' : n ? `the previous ${n} days` : 'the period before';
   if (kind === 'week') return cw.sameHours ? 'the same hours last week' : n === 1 ? 'the same day last week' : 'the same days a week earlier';
-  if (kind === 'year') return n === 1 ? 'the same day last year' : 'the same days last year';
+  if (kind === 'year') return cw.sameHours ? 'the same hours last year' : n === 1 ? 'the same day last year' : 'the same days last year';
   return 'the compare period';
 }
 
@@ -91,7 +91,10 @@ export function salesSentence(d, win, { money = v => '$' + Math.round(v).toLocal
   if (!s || s.state === 'not_connected') return null;
   if (!fin(s.value)) return s.state === 'error' ? 'Store sales did not load for these dates.' : 'No store sales have come in for these dates yet.';
   const late = s.state === 'pending' ? ' Not every day has synced yet.' : '';
-  const o = d.orders, a = d.aov, n = d.nc;
+  /* the Include switch put Amazon or TikTok Shop into Store sales, but orders and AOV stay the online store's: say only
+     the headline then, never which part drove it */
+  const mixed = Array.isArray(s.channelsIncluded) && s.channelsIncluded.length > 0;
+  const o = mixed ? null : d.orders, a = mixed ? null : d.aov, n = mixed ? null : d.nc;
   const c = s.compare;
   const mv = c ? moveOf(c.deltaPct) : null;
   if (!mv) {
