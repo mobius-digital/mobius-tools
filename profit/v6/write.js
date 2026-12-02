@@ -42,6 +42,10 @@ export const WRITES = Object.freeze({
   'prod.comment': W('ah', 'POST', '/api/production/comment'),
   'prod.send': W('ah', 'POST', '/api/production/send'),
   'prod.share': W('ah', 'POST', '/api/production/share'),
+  /* Production in the new look (board7.js): New card = the current app's pair, create the card (POST /api/production/brief
+     { act, text, owner, due } -> { id, num }) then save its brief and type (POST /api/production/save { id, brief }). */
+  'prod.create': W('ah', 'POST', '/api/production/brief'),
+  'prod.save': W('ah', 'POST', '/api/production/save'),
   'launch.prep': W('ah', 'POST', '/api/launch/batch-prep'),
   'launch.preview': W('ah', 'POST', '/api/launch/batch-preview'),
   'launch.create': W('ah', 'POST', '/api/launch/batch-create'),

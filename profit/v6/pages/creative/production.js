@@ -5,7 +5,8 @@
    loads into Meta from there (load.js). A client, See as client, or ?as=client in the sample world gets the review
    page instead (review.js). New cards and uploads stay in the current app for now.
    Reads: pages/creative/reads.js. Writes: write.js names through reads.js send(). Sample mode: sample.js, with
-   setWriter(sampleWrite) on load and setWriter(null) on cleanup, so nothing leaves the tab. */
+   setWriter(sampleWrite) on load and setWriter(null) on cleanup, so nothing leaves the tab.
+   The new look (look.js isV7) draws the team board from board7.js instead; this file's own board is the old look. */
 
 import { h, swap, ic, addStyles, empty, skeleton, errorState, staleStamp, toast } from '../../kit.js';
 import { APP_NAME } from '../../config.js';
@@ -18,6 +19,8 @@ import { boardColumns, counts, shown, dueThisWeek, FILTERS, canWrite, isLate } f
 import { openCard, picture, mark, day, plural, query, setParam, oldCardLink } from './sheet.js';
 import { loadReview, renderReview } from './review.js';
 import { CSS } from './styles.js';
+import { isV7 } from '../../look.js';
+import { teamBoard7 } from './board7.js';
 
 const MINE = 'production.mine';
 let SHEET = null, ALIVE = false;
@@ -59,6 +62,12 @@ export default {
         /* a real client login answers; See as client sees the buttons off */
         const s = ctx.session;
         renderReview(root, data, { canAnswer: s.realRole === 'client' && !s.asClient, today: data.today });
+        return;
+      }
+      /* the new look (look.js isV7): Board, List and Calendar, the side panel and New card (board7.js) */
+      if (isV7()) {
+        teamBoard7(root, ctx, data, { canWrite: canWrite(ctx.session), alive: () => my === TICKET && ALIVE,
+          reread: () => readAll(ctx, { fresh: true }), keep: sh => { SHEET = sh; } });
         return;
       }
       teamBoard(root, ctx, data);

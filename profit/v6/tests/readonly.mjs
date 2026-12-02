@@ -95,6 +95,8 @@ const ALLOWED = {
   'prod.comment': { worker: 'ah', method: 'POST', path: '/api/production/comment' },
   'prod.send': { worker: 'ah', method: 'POST', path: '/api/production/send' },
   'prod.share': { worker: 'ah', method: 'POST', path: '/api/production/share' },
+  'prod.create': { worker: 'ah', method: 'POST', path: '/api/production/brief' },
+  'prod.save': { worker: 'ah', method: 'POST', path: '/api/production/save' },
   'launch.prep': { worker: 'ah', method: 'POST', path: '/api/launch/batch-prep' },
   'launch.preview': { worker: 'ah', method: 'POST', path: '/api/launch/batch-preview' },
   'launch.create': { worker: 'ah', method: 'POST', path: '/api/launch/batch-create' },

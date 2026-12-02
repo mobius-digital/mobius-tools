@@ -161,11 +161,34 @@ function checkBody(b) {
     the same way, so the page's send() is tested against it. */
 export async function sampleWrite(name, body = {}) {
   const w = world();
+  /* New card (the new look): the worker's localBrief, the next number on the brand, in Brief */
+  if (name === 'prod.create') {
+    if (!String(body.act || '')) return { error: 'Pick the brand.' };
+    const text = String(body.text || '').trim().slice(0, 300);
+    if (!text) return { error: 'Name the brief.' };
+    const num = String(Math.max(0, ...w.cards.filter(c => c.act_id === body.act).map(c => +c.num || 0)) + 1);
+    const id = 'card_' + num;
+    w.cards.push({ act_id: String(body.act), brand: body.act === NL ? 'Northlake Golf' : '', id, num, title: text, board: 'brief', format: 'Static', assignee: String(body.owner || ''), due: /^\d{4}-\d{2}-\d{2}$/.test(body.due || '') ? body.due : '', late: false, launch_on: '', needs_client: '', approved_by: null, since: w.today, off_on: null, versions: 0, open_notes: 0, thumb: null });
+    return { ok: true, id, num: +num, url: null, local: true, by: 'Sam Rivera', sample: true };
+  }
   if (name.startsWith('prod.')) {
     const c = cardRow(body.id), s = w.sheets[body.id];
     if (!c) throw fail('No such card.', 404);
     if (name === 'prod.move') { c.board = String(body.to || c.board); if (c.board !== 'review') c.needs_client = ''; return { ok: true, to: c.board, sample: true }; }
-    if (name === 'prod.field') { if ('owner' in body) c.assignee = String(body.owner || ''); if ('due' in body) c.due = String(body.due || ''); return { ok: true, sample: true }; }
+    if (name === 'prod.field') {
+      if ('owner' in body) c.assignee = String(body.owner || '');
+      if ('due' in body) c.due = String(body.due || '');
+      if ('launch_on' in body) c.launch_on = String(body.launch_on || '');
+      if ('title' in body) { if (!String(body.title || '').trim()) return { error: 'Name the card.' }; c.title = String(body.title).trim(); }
+      if ('format' in body) { if (!['Static', 'Video', 'UGC', 'Carousel'].includes(body.format)) return { error: 'Pick a format.' }; c.format = body.format; if (s) s.brief.format = body.format; }
+      return { ok: true, sample: true };
+    }
+    if (name === 'prod.save') {
+      const b = body.brief || {};
+      w.sheets[c.id] = { ...(s || { files: [], ads: [], comments: [] }), brief: { v: 2, html: String(b.html || ''), format: b.format || c.format, sizes: b.sizes || [] } };
+      if (b.format) c.format = b.format;
+      return { ok: true, brief: w.sheets[c.id].brief, sample: true };
+    }
     if (name === 'prod.comment') {
       if (!String(body.body || '').trim()) return { error: 'Write the note first.' };
       if (s) s.comments.push({ id: 'n' + Date.now(), who: 'Sam Rivera', kind: 'comment', body: String(body.body), created_at: new Date().toISOString(), parent_id: null });
