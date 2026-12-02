@@ -13,6 +13,8 @@
      changeChip({ key, change, value, prev, label })   -> the chip (kit/blocks.js deltaChip) with the meaning color
      kpiTile({ key, label, logo, value, format, cur, change, chip, cmp, chart, trend, foot, state, goal, size, dataset })
        none: the words a missing value reads (default 'No data'), for a value that is missing for a known reason.
+       cmp: the compare line, words or a node (the Net profit tile's "Before fixed costs" with its Costs link).
+       definition: { definition, formula } for the v7 hover, when the tile's key reads one other than its catalog entry.
        -> <div class="ht"> ; chart: a node the page drew (its own trend), or trend: { series: [values], labels,
           ghost, ghostLabel, format, goal, goalLabel } for the plain spark */
 
@@ -22,7 +24,7 @@ import { bigNumber } from './number.js';
 import { deltaChip } from './blocks.js';
 import { spark } from './ember.js';
 import { goalStatus } from './ember.js';
-import { CATALOG } from '../defs.js';
+import { CATALOG, PROFIT_CATALOG } from '../defs.js';
 
 /** The metrics with an hourly read: the live and stored day carry store sales and ad spend by hour, so these two
     and their ratio (Store MER) trend by the hour on a one day range. Every other metric has no hourly read. */
@@ -44,6 +46,7 @@ const EXTRA_BETTER = { cpa: 'down', roas: 'up', sales: 'up', ltv: 'up', repeat_r
 export function betterOf(key) {
   if (!key) return null;
   if (CATALOG[key]) return CATALOG[key].better;
+  if (PROFIT_CATALOG[key]) return PROFIT_CATALOG[key].better;
   if (key in EXTRA_BETTER) return EXTRA_BETTER[key];
   const kind = String(key).replace(/^(meta|google|tiktok|snapchat|youtube|amazon)_/, '');
   if (/spend$/.test(kind)) return null;
@@ -80,7 +83,7 @@ export function kpiTile(o = {}) {
   const big = o.size === 'l' || o.size === 'wide';
   const lab = h('span', { class: 'ht-l' }, o.label);
   /* v7: the name explains itself on hover, the way Triple Whale's tiles do: what it is, then the equation */
-  const def = isV7() && o.key ? CATALOG[o.key] : null;
+  const def = isV7() && o.key ? o.definition || CATALOG[o.key] || PROFIT_CATALOG[o.key] || null : null;
   if (def && (def.definition || def.formula)) { lab.classList.add('ht-l-def'); lab.tabIndex = 0; tooltip(lab, () => [h('b', null, o.label), def.definition ? h('span', null, def.definition) : null, def.formula ? h('span', { class: 'tip-eq' }, o.label + ' = ' + def.formula) : null].filter(Boolean)); }
   const head = h('div', { class: 'ht-h' }, logoOf(o), lab, h('span', { class: 'sp' }), chip);
   let val;
@@ -95,7 +98,7 @@ export function kpiTile(o = {}) {
   }
   const foot = o.foot || '';
   return h('div', { class: 'ht' + (status === 'under' ? ' miss' : '') + (st === 'error' ? ' err' : '') + (big ? ' ht-big' : ''), dataset: { key: o.key || '', trend: o.trendKind || 'none', ...(o.dataset || {}) } },
-    head, val, h('p', { class: 'ht-cmp num', title: o.cmp || null }, o.cmp || ' '),
+    head, val, h('p', { class: 'ht-cmp num', title: typeof o.cmp === 'string' ? o.cmp || null : null }, o.cmp || ' '),
     chart ? h('div', { class: 'ht-c' + (big ? ' big' : '') }, chart) : null,
     h('p', { class: 'ht-f', title: foot || null }, foot));
 }

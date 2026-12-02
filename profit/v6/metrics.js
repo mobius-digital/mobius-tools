@@ -11,7 +11,7 @@
 
 import { load, brandObj, enc, num, okNum } from './reads.js';
 import { isSample, setReader, settingNow } from './data.js';
-import { CATALOG } from './defs.js';
+import { CATALOG, PROFIT_CATALOG } from './defs.js';
 import { src, SOURCES, attribution, modelOf, modelLabel, creditSource } from './sources.js';
 import { windowFor, compareWindow, choice, addDays, localDate, DEFAULT_TZ } from './window.js';
 import { goalFor, breakEvenFor } from './goals.js';
@@ -2256,6 +2256,49 @@ export function profitByDayFrom(rows, ctx = {}) {
   const vals = series.map(p => p.value).filter(v => v != null);
   return { ...base, state: vals.length ? 'ok' : 'pending', stateNote: vals.length ? null : 'No costs by day yet', series,
     total: vals.length ? r2(vals.reduce((a, b) => a + b, 0)) : null, lossDays: vals.filter(v => v < 0).length, days: vals.length };
+}
+
+/** netProfitFrom({ now, then, cw }, { brand, win }): the v7 Home Net profit tile as one Metric, from the same
+    statements Plan > Profit draws (pages/plan/reads.js profitFor: now and then are { statement, days }).
+    mode, so the tile is never blank:
+      'net'       fixed costs set: Net profit (Profit after ads minus fixed costs)
+      'after_ads' no fixed costs: Profit after ads, said "Before fixed costs" on the tile
+      'no_cogs'   no product cost read (no gross profit, or no product cost line with no flat margin): value null, the
+                  tile says what is missing instead of a number that leaves product cost out
+      'held'      the cost check failed (Plan holds every profit figure back); 'error' the store read did not answer
+    series: Profit after ads by day, less the fixed costs spread evenly over the days, so the days add up to the value.
+    The compare reads the same line in the compare window (net with net, after ads with after ads); its change is only
+    worked out against a profit above $0 (Plan > Profit's rule: a percent change from a loss reads backwards). */
+export function netProfitFrom({ now = null, then = null, cw = null } = {}, ctx = {}) {
+  const S = now && now.statement, T = S && S.totals;
+  const win = ctx.win || (S && S.window) || null;
+  const lineOf = (st, mode) => (st && st.state === 'ok' && st.totals ? (mode === 'net' ? st.totals.net : st.totals.cm) : null);
+  /* profitStatementFrom lists a cost row only when it is not $0, so no 'cogs' row with no flat margin = no product cost */
+  const noCogs = st => st.state === 'no_costs' || (st.state === 'ok' && st.flat == null && num(st.totals.sales) > 0 && !(st.rows || []).some(r => r.id === 'cogs' && okNum(r.value) && +r.value > 0));
+  let mode, state = 'ok', stateNote = null;
+  if (!S || S.state === 'error') { mode = 'error'; state = 'error'; stateNote = (S && S.stateNote) || 'The store read did not answer'; }
+  else if (S.state === 'held') { mode = 'held'; state = 'error'; stateNote = S.stateNote; }
+  else if (noCogs(S)) { mode = 'no_cogs'; stateNote = 'No product costs to read yet'; }
+  else mode = T.net != null ? 'net' : 'after_ads';
+  const def = PROFIT_CATALOG[mode === 'after_ads' ? 'profit_after_ads' : 'net_profit'];
+  const raw = mode === 'net' || mode === 'after_ads' ? lineOf(S, mode) : null;
+  const value = okNum(raw) ? +raw : null;
+  const seriesOf = x => {
+    const s = x && x.days && Array.isArray(x.days.series) ? x.days.series : null;
+    if (!s || !s.length || value == null) return null;
+    const t = x.statement && x.statement.totals;
+    const perDay = mode === 'net' && t && okNum(t.fixed) ? +t.fixed / s.length : 0;
+    return s.map(p => ({ date: p.date, value: okNum(p.value) ? r2(+p.value - perDay) : null }));
+  };
+  const prev = cw && value != null && then ? lineOf(then.statement, mode) : null;
+  const compare = cw ? { kind: cw.kind || null, window: cw, value: okNum(prev) ? +prev : null, delta: okNum(prev) ? r2(value - prev) : null,
+    deltaPct: okNum(prev) && +prev > 0 ? (value - prev) / prev : null, better: okNum(prev) && value !== +prev ? value > +prev : null } : null;
+  return { key: 'net_profit', label: 'Net profit', mode, value, format: 'money', currency: cur(ctx.brand || {}),
+    source: (S && S.costSource) || src('triple_whale', 'Costs: Triple Whale cost settings and the brand cost rules'), window: win, asOf: (S && S.asOf) || null,
+    state: state === 'ok' && mode !== 'no_cogs' && value == null ? 'pending' : state, stateNote,
+    compare, series: seriesOf(now), compareSeries: cw && then ? seriesOf(then) : null,
+    fixed: T && okNum(T.fixed) ? +T.fixed : null, sales: T ? T.sales : null,
+    definition: { text: def.definition, formula: def.formula }, defKey: def.key };
 }
 
 /** breakEvenMerFrom(totals, ctx): the Store MER where ad spend eats all of gross profit, from this range's costs:

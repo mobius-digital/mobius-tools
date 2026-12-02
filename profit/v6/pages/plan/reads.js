@@ -3,6 +3,7 @@
      Pace      profit /api/client (through metrics: store sales, ad spend, Store MER), /api/forecast?act,
                /api/plan?act&month, /api/season?act; the month plan from kit/monthpace.js monthPlan (Home's number)
      Profit    profit /api/client?act&from&to (costs, fixed costs), /api/overview (cost_health), /api/customers?act&months=3&days=90&journey=0
+               (profitFor: the same statements alone, for the v7 Home Net profit tile)
      Calendar  ah /api/calendar?act&from&to&lite=1 and the full answer at the same moment; the store by day (metrics);
                the change log through pages/changes/reads.js changesFor (the client-safe read for a client)
    No writes. */
@@ -14,7 +15,7 @@ import { windowFor, compareWindow, localDate, addDays } from '../../window.js';
 import { monthPlan } from '../../kit/monthpace.js';
 import { changesFor } from '../changes/reads.js';
 import { monthLen, mergeCalendar, forViewer, pastOffers } from './model.js';
-import { sampleForecast, samplePlanAnswer, sampleSeason, sampleCalendar, sampleCostHealth, withSampleCosts, sampleCustomers } from './sample.js';
+import { sampleForecast, samplePlanAnswer, sampleSeason, sampleCalendar, sampleCostHealth, withSampleCosts, sampleCustomers, sampleCostsFlag } from './sample.js';
 
 const wait = ms => new Promise(r => setTimeout(r, ms));
 const errOf = r => (r && r.error ? String(r.error.message || r.error) : null);
@@ -66,7 +67,7 @@ async function readClient(brand, win, spend) {
   const r = await load(`/api/client?act=${enc(brand.id)}&from=${win.from}&to=${win.to}`, 'profit', { maxAge: win.partial ? 60e3 : 5 * 60e3 });
   let d = r.data ? storeRead(r.data) : null;
   /* the fixture has sales and spend only: costs are worked from its own days; spend = the Ad spend metric's days */
-  if (d && isSample()) d = withSampleCosts(d, { spendRows: spend && spend.series, spendTotal: spend && spend.value, act: brand.id });
+  if (d && isSample()) d = withSampleCosts(d, { spendRows: spend && spend.series, spendTotal: spend && spend.value, act: brand.id, costs: sampleCostsFlag() });
   return { data: d, asOf: r.asOf, error: errOf(r) };
 }
 async function readHealth(brand, win) {
@@ -102,6 +103,15 @@ export async function loadProfit(brand, win, compare) {
   return { brand, win, cw, health, now, then, sales, mer, breakEven: be,
     rangeBreakEven: breakEvenMerFrom(now.statement.totals, { win, asOf: now.client.asOf }),
     firstOrder: firstOrderProfitFrom(cust.data, { held, stateNote: now.statement.stateNote, asOf: cust.asOf }), customersError: cust.error || null };
+}
+
+/** The statements behind Profit's tiles for a window and its compare, nothing else (the v7 Home Net profit tile,
+    shaped by metrics.js netProfitFrom): the same reads and cost check as loadProfit, so the two pages agree. */
+export async function profitFor(brand, win, compare) {
+  const cw = compare && compare !== 'none' && win.preset !== 'today' ? compareWindow(win, compare) : null;
+  const health = await readHealth(brand, win);
+  const [now, then] = await Promise.all([statementFor(brand, win, health), cw ? statementFor(brand, cw, health) : null]);
+  return { now, then, cw };
 }
 
 /* ======================= Calendar ======================= */

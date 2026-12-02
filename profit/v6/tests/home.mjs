@@ -313,4 +313,68 @@ await ok('Home draws one tile set and none of the cut charts', () => {
   assert.ok(!/Store sales by day this month|Spend and sales by source/.test(src));
 });
 
+/* ---------- v7: the Net profit tile (pages/home/netprofit.js, the page wiring behind isV7) ---------- */
+const NP = await import('../pages/home/netprofit.js');
+const TK = await import('../kit/tile.js');
+const DF = await import('../defs.js');
+await ok('Net profit tile: net with fixed costs; "Before fixed costs" with the Add fixed costs link; missing product costs in words', () => {
+  const net = NP.netProfitView({ mode: 'net', value: 12345 });
+  assert.equal(net.state, 'ok'); assert.equal(net.value, 12345); assert.equal(net.note, null, 'the usual compare line');
+  const aa = NP.netProfitView({ mode: 'after_ads', value: 30244 });
+  assert.equal(aa.value, 30244, 'never blank: profit after ads');
+  assert.equal(aa.note.text, 'Before fixed costs');
+  assert.deepEqual(aa.note.link, { text: 'Add fixed costs', at: 'fixed' });
+  assert.ok(/no fixed costs/i.test(aa.definition.definition) && !/Fixed costs/.test(aa.definition.formula.replace('(no fixed costs set)', '')), 'the hover says fixed costs are not taken off');
+  const nc = NP.netProfitView({ mode: 'no_cogs', value: null });
+  assert.equal(nc.value, null, 'no wrong number'); assert.equal(nc.none, 'No product costs');
+  assert.deepEqual(nc.note.link, { text: 'Add product costs to see profit', at: null });
+  const held = NP.netProfitView({ mode: 'held', value: null });
+  assert.equal(held.state, 'error'); assert.equal(held.errorText, 'Held back'); assert.ok(held.note.link);
+  assert.equal(NP.netProfitView({ mode: 'error', stateNote: 'down' }).errorText, 'Could not load');
+});
+await ok('Net profit tile, client view: the number and "Before fixed costs", no settings link anywhere', () => {
+  const aa = NP.netProfitView({ mode: 'after_ads', value: 30244 }, { client: true });
+  assert.equal(aa.value, 30244); assert.equal(aa.note.text, 'Before fixed costs'); assert.equal(aa.note.link, null);
+  const nc = NP.netProfitView({ mode: 'no_cogs', value: null }, { client: true });
+  assert.equal(nc.note.link, null); assert.equal(nc.note.text, 'Product costs are not set');
+  for (const mode of ['net', 'after_ads', 'no_cogs', 'held', 'error']) { const v = NP.netProfitView({ mode, value: 1 }, { client: true }); assert.ok(!v.note || !v.note.link, mode + ' has no link for a client'); }
+  const src = fs.readFileSync(new URL('../pages/home/index.js', import.meta.url), 'utf8');
+  assert.match(src, /netProfitView\(m, \{ client: this\.isClient\(\) \}\)/);
+  assert.match(src, /isClient\(\) \{ return clientView\(\) \|\| isClientView\(\{ session: session\(\), query: queryNow\(\), sample: isSample\(\) \}\); \}/, 'a client login, See as client, or ?as=client in the sample world');
+});
+await ok('the Costs link lands on Brand settings > Costs, at the fixed cost lines for fixed costs', () => {
+  assert.equal(NP.costsHref('northlake-golf', 'fixed'), '#/brand/northlake-golf/settings/index?s=costs&at=fixed');
+  assert.equal(NP.costsHref('northlake-golf', null), '#/brand/northlake-golf/settings/index?s=costs');
+  const st = fs.readFileSync(new URL('../pages/settings/index.js', import.meta.url), 'utf8');
+  assert.ok(st.includes("fixedBlock.id = 'st6-fixed'") && st.includes("query().get('at') === 'fixed'"), 'settings scrolls to the fixed costs block once');
+});
+await ok('Net profit tile placement: after Store sales by default, once into a saved layout, AOV keeps the row whole', () => {
+  const src = fs.readFileSync(new URL('../pages/home/index.js', import.meta.url), 'utf8');
+  const dflt = { items: [{ key: 'blk_hourly', size: 'wide' }, ...['store_sales', 'orders', 'ad_spend', 'store_mer', 'new_customer_mer', 'cac'].map(key => ({ key, size: 's' })), { key: 'blk_spendsrc', size: 'l' }] };
+  const v7 = NP.v7Defaults(dflt);
+  assert.deepEqual(v7.items.map(t => t.key), ['blk_hourly', 'store_sales', 'net_profit', 'orders', 'ad_spend', 'store_mer', 'new_customer_mer', 'cac', 'aov', 'blk_spendsrc']);
+  assert.equal(v7.items.filter(t => t.size === 's').length % 4, 0, 'small tiles fill whole rows of 4');
+  assert.equal(dflt.items.length, 8, 'the shared defaults are not changed in place');
+  const saved = { v: 1, items: [{ id: 'a', key: 'ad_spend', size: 's' }, { id: 'b', key: 'store_sales', size: 'm' }] };
+  assert.deepEqual(NP.seedNetProfit(saved).items.map(t => t.key), ['ad_spend', 'store_sales', 'net_profit']);
+  assert.equal(NP.seedNetProfit({ items: [{ key: 'net_profit', size: 'l' }] }), null, 'already there: nothing changes');
+  assert.equal(NP.seedNetProfit({ items: [{ key: 'orders' }] }).items[0].key, 'net_profit', 'no Store sales: first');
+  assert.ok(/seedNetProfit\(\) \{\s+const flag = 'home:netprofit-seeded:'/.test(src), 'seeded once per brand, so a removed tile stays removed');
+  assert.ok(/can: t => keysNow\(\)\.includes\(t\.key\)/.test(src), 'pinnable like the others');
+  assert.ok(/if \(key === NET_KEY\) return this\.profitTile\(size, opt\);/.test(src), 'a pinned or custom Net profit tile draws the same tile');
+  assert.ok(/if \(key === NET_KEY\) \{ location\.hash = linkFor\('plan\/profit'/.test(src), 'the tile opens Plan > Profit');
+});
+await ok('the old look does not change: same defaults, catalog, keys; Net profit only behind isV7', () => {
+  const src = fs.readFileSync(new URL('../pages/home/index.js', import.meta.url), 'utf8');
+  assert.ok(src.includes("const keysNow = () => (isV7() ? [...METRIC_KEYS, NET_KEY] : METRIC_KEYS);"));
+  assert.ok(src.includes("const catalogNow = () => (isV7() ? [...CATALOG_LIST, { key: NET_KEY"));
+  assert.ok(src.includes("const defaultsNow = () => (isV7() ? v7Defaults(DEFAULTS) : DEFAULTS);"));
+  assert.ok(src.includes("if (v7) this.seedNetProfit();"));
+  assert.ok(!/METRIC_KEYS = \[[^\]]*net_profit/.test(src) && !/export const DEFAULTS = \{ items: \[[^;]*net_profit/.test(src), 'the shared keys and defaults carry no Net profit');
+  assert.equal(DF.CATALOG.net_profit, undefined, 'not in CATALOG: the Data page and the metric sheet list the same metrics as before');
+  assert.equal(DF.defOf('net_profit').label, 'Net profit');
+  assert.equal(TK.betterOf('net_profit'), 'up');
+  assert.equal(TK.changeTone('net_profit', -0.2), 'bad');
+});
+
 done('home');
