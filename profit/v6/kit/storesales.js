@@ -12,6 +12,7 @@
    arrow keys. */
 
 import { h, svgNode } from '../kit.js';
+import { isV7 } from '../look.js';
 import { columnMarkup, stepMarkup } from './bar.js';
 import { monotonePath } from './curve.js';
 import { niceStep, chartTip, legendItem } from './ember.js';
@@ -70,7 +71,8 @@ export function storeSalesMarkup(o = {}) {
 /** storeSalesBars({ series, compare, compareLabel, seriesLabel, mer, goal, showMer, onToggle, lit, width, height, title })
     -> { el, svg } (a click on a bar is the page's to handle: data-i on each bar) */
 export function storeSalesBars(o = {}) {
-  let showMer = !!o.showMer;
+  /* v7: one axis only, so no Store MER line on a right axis */
+  let showMer = !isV7() && !!o.showMer;
   const m = storeSalesMarkup({ ...o, showMer });
   const svg = svgNode(m.svg);
   const wrap = h('div', { class: 'chwrap', tabindex: '0', 'aria-label': (o.title || 'Store sales') + '. Use the arrow keys to read each bar.' }, svg);
@@ -89,7 +91,7 @@ export function storeSalesBars(o = {}) {
     legendItem('sq bar', o.seriesLabel || 'This period'),
     C ? legendItem('step', 'Dashed: ' + (o.compareLabel || 'Compare')) : null,
     partial ? h('span', { class: 'lg-i' }, h('i', { class: 'lg-sw bar ss-part', 'aria-hidden': 'true' }), h('span', null, 'Part week or month')) : null,
-    mer ? legendItem('line', 'Store MER (right axis)', { on: showMer, onChange: v => { showMer = v; svg.classList.toggle('no-mer', !v); o.onToggle && o.onToggle(v); } }) : null,
+    mer && !isV7() ? legendItem('line', 'Store MER (right axis)', { on: showMer, onChange: v => { showMer = v; svg.classList.toggle('no-mer', !v); o.onToggle && o.onToggle(v); } }) : null,
     mer && o.goal ? legendItem('goal', 'Store MER goal ' + numText(+o.goal, 'ratio')) : null);
   return { el: h('div', { class: 'labox' }, legend, wrap), svg, wrap };
 }

@@ -16,6 +16,7 @@
    Sources are told apart by logo or name, never by bar color. */
 
 import { h, svgNode, nextId, tooltip, srcIcon } from '../kit.js';
+import { isV7 } from '../look.js';
 import { fmtValue } from '../fmt.js';
 import { numText } from './number.js';
 import { bucketLabel, bucketTick } from './grain.js';
@@ -255,7 +256,8 @@ export function hourlyMarkup(o = {}, uid = 'hc0') {
 }
 export function hourlyChart(o = {}) {
   const { svg: markup, hours, last, mer, promo, dots, nowH, cx, W, unit } = hourlyMarkup(o, nextId('hc'));
-  let showMer = promo || o.showMer !== false, showLast = promo || o.showLast !== false;
+  /* v7: one axis only (dataviz), so no Store MER line on a right axis; MER has its own tile and pop-up */
+  let showMer = !isV7() && (promo || o.showMer !== false), showLast = promo || o.showLast !== false;
   const svg = svgNode(markup);
   const wrap = h('div', { class: 'chwrap hc', tabindex: '0', 'aria-label': (o.title || 'Sales by hour') + '. Use the arrow keys to read each hour.' }, svg);
   const apply = () => { svg.classList.toggle('no-mer', !showMer); svg.classList.toggle('no-last', !showLast); };
@@ -273,7 +275,7 @@ export function hourlyChart(o = {}) {
   const legend = h('div', { class: 'ch-legend', role: 'group', 'aria-label': 'Chart lines' },
     dots ? legendItem('dot', `${o.dayLabel || 'Today'}, 1 dot = ${fmtValue(unit, o.format || 'money')}`) : legendItem('sq bar', o.dayLabel || 'Today'),
     last ? legendItem('step', 'Dashed: ' + (o.lastLabel || 'Last week'), promo ? null : { on: showLast, onChange: v => { showLast = v; apply(); o.onToggle && o.onToggle({ mer: showMer, last: showLast }); } }) : null,
-    mer ? legendItem('line', 'Store MER (right axis)', promo ? null : { on: showMer, onChange: v => { showMer = v; apply(); o.onToggle && o.onToggle({ mer: showMer, last: showLast }); } }) : null,
+    mer && !isV7() ? legendItem('line', 'Store MER (right axis)', promo ? null : { on: showMer, onChange: v => { showMer = v; apply(); o.onToggle && o.onToggle({ mer: showMer, last: showLast }); } }) : null,
     mer && o.goal ? legendItem('goal', `Store MER goal ${rx(o.goal)}`) : null,
     mer && o.breakEven ? legendItem('be', `Break-even ${rx(o.breakEven)}`) : null);
   const el = h('div', { class: 'hcbox' + (promo ? ' promo' : '') }, legend, wrap);

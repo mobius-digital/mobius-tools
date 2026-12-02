@@ -11,6 +11,9 @@ import { productThumbs } from './sample.js';
 import { isSample } from '../../data.js';
 import { monthName, ltvSentence, countedLines, NEEDS_HISTORY, hasHistory, phoneNow, chartWidth } from './model.js';
 import { customersStyles } from './style.js';
+import { isV7 } from '../../look.js';
+import { renderV7 } from './v7.js';
+import { pathsFor } from './reads.js';
 
 const isClient = () => { const s = session(); return s.role === 'client' || !!s.asClient; };
 const COHORT_COST = 'That month’s ad spend over Triple Whale’s new customer orders that month (the tile above uses every platform’s spend over the store’s new customers, last 90 days)';
@@ -22,8 +25,9 @@ export default {
   async load(ctx) {
     if (!ctx.brand) return { agency: true };
     if (!hasHistory(ctx.brand)) return { noHistory: true };
-    const [c, cost] = await Promise.all([customersFor(ctx.brand, ctx.win), costFor(ctx.brand).catch(() => null)]);
-    return { ...c, cost };
+    /* v7 also reads the paths for the channel Venn (the same read as Channel overlap) */
+    const [c, cost, p] = await Promise.all([customersFor(ctx.brand, ctx.win), costFor(ctx.brand).catch(() => null), isV7() ? pathsFor(ctx.brand, ctx.win).catch(() => null) : null]);
+    return { ...c, cost, paths: p && p.state === 'ok' ? p.paths : null };
   },
   render(el, ctx, d) {
     customersStyles();
@@ -36,6 +40,7 @@ export default {
     if (J.state === 'not_connected') { el.append(empty({ title: NEEDS_HISTORY.title, text: J.stateNote || NEEDS_HISTORY.text, icon: 'clock' })); return; }
     if (J.state !== 'ok') { el.append(empty({ title: 'No customer history yet', text: J.stateNote })); return; }
 
+    if (isV7()) { renderV7(el, ctx, d); return; }
     const mctx = { brand: ctx.brand, win: ctx.win, asOf: d.asOf };
     const cur = ctx.brand.currency || 'USD';
     const tiles = M.valueTilesFrom(d.answer, d.cost, mctx);

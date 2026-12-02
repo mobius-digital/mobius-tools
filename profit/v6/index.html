@@ -12,7 +12,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" crossorigin="anonymous" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,300..700&family=Onest:wght@400;500;600;700&display=swap">
-<script>/* first paint: the saved theme pick (theme.js keeps this copy), or ?theme= */try{var t=new URLSearchParams(location.search).get("theme")||localStorage.getItem("lx6_theme");if(t==="light"||t==="dark")document.documentElement.dataset.theme=t;}catch(e){}</script>
+<script>/* first paint: the saved theme pick (theme.js keeps this copy), or ?theme= */try{var t=new URLSearchParams(location.search).get("theme")||localStorage.getItem("lx6_theme");if(t==="light"||t==="dark")document.documentElement.dataset.theme=t;}catch(e){}try{var v=new URLSearchParams(location.search).get("v7");if(v==="1"||(v!=="0"&&localStorage.getItem("lx6_look")==="v7"))document.documentElement.dataset.look="v7";}catch(e){}</script>
 <style>
 /* first paint only: the page colors, the loader and the preview gate. Everything else is tokens.css and app.css. */
 html,body{margin:0;background:#FCFBFA;color:#1D1915;font-family:'Onest',system-ui,-apple-system,'Segoe UI',sans-serif}
@@ -45,6 +45,7 @@ html[data-theme="dark"],html[data-theme="dark"] body{background:#0E0C0B;color:#F
 <link rel="stylesheet" href="tokens.css">
 <link rel="stylesheet" href="app.css">
 <link rel="stylesheet" href="kit/kit.css">
+<link rel="stylesheet" href="v7.css">
 <link rel="modulepreload" href="config.js">
 <link rel="modulepreload" href="data.js">
 <link rel="modulepreload" href="session.js">

@@ -145,6 +145,8 @@ async function boot() {
   setSession({ me, brands, asClient, preview: pv ? { email: pv.email, name: pv.name || ((me && me.client) || {}).name || '' } : null, counts: (me && me.counts) || {}, features: settings.features || {} });
   setFeatures(settings.features || {});
 
+  /* the look (v6 or v7) for this person, before the shell draws (look.js) */
+  try { (await import('./look.js')).applyLook(); } catch {}
   let shell = null;
   try { shell = await import('./shell.js'); } catch (e) { console.warn('The shell did not load; the plain frame draws instead.', e && e.message); }
   /* a 401 on any read since /api/me put the sign in page up: never draw the app over it */

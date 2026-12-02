@@ -1,0 +1,76 @@
+/* v7: the design-led redo (Cole's Dec 1 walkthrough). Everything here sits behind html[data-look="v7"] (look.js),
+   except the two top bar buttons that switch to it. v6 stays exactly as it is for everyone who has not switched.
+   The kit rules, in order: one Refresh at the top; no time stamps or "read again" in tiles and blocks; no page help
+   footer; quiet section menus (⋯); tables that breathe; the Store MER strip colored by goal state. */
+
+/* ---------- the switch (both looks) ---------- */
+.v7-look { display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 12px; border: 0; border-radius: var(--r-pill);
+  background: var(--surface); color: var(--brand-ink); font-size: 12.5px; font-weight: 600; white-space: nowrap; flex: none;
+  box-shadow: inset 0 0 0 1px var(--ember-200); transition: transform 160ms var(--ease-out), background-color 160ms ease; }
+.v7-look .ic { width: 14px; height: 14px; }
+.v7-look:active { transform: scale(.97); }
+@media (hover: hover) { .v7-look:hover { background: var(--ember-50); } }
+.v7-look.on { color: var(--muted); box-shadow: inset 0 0 0 1px var(--line-strong); font-weight: 500; }
+.v7-look.on .ic { color: var(--brand); }
+@media (max-width: 1100px) { .v7-look span { display: none; } .v7-look { width: 34px; padding: 0; justify-content: center; } }
+@media (max-width: 767px) { .top-desk .v7-look { display: none; } }
+
+/* ---------- one Refresh ---------- */
+.v7-refresh { position: relative; display: inline-flex; align-items: center; gap: 8px; height: 34px; padding: 0 14px 0 12px; border: 0; border-radius: var(--r-pill);
+  background: var(--surface); color: var(--ink); font-size: 12.5px; font-weight: 600; white-space: nowrap; flex: none;
+  box-shadow: inset 0 0 0 1px var(--line-strong); transition: transform 160ms var(--ease-out), background-color 160ms ease; }
+.v7-refresh .ic { width: 15px; height: 15px; color: var(--ink-2); }
+.v7-refresh:active { transform: scale(.97); }
+@media (hover: hover) { .v7-refresh:hover { background: var(--surface-2); } }
+.v7-refresh.spinning .ic { animation: spin 700ms linear 1; }
+.v7-refresh.compact { width: 34px; padding: 0; justify-content: center; gap: 0; }
+.v7-refresh.compact .v7-dot { position: absolute; top: 5px; right: 5px; }
+.v7-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--good); box-shadow: 0 0 0 3px var(--good-bg); flex: none; }
+.v7-dot.behind { background: var(--warn-dot); box-shadow: 0 0 0 3px var(--warn-bg); }
+.v7-dot.checking { background: var(--faint); box-shadow: none; }
+@media (prefers-reduced-motion: reduce) { .v7-refresh.spinning .ic { animation: none; } }
+
+/* ---------- no time stamps, no per block "read again", no help footers ---------- */
+:root[data-look="v7"] .stamp,
+:root[data-look="v7"] .ms-at,
+:root[data-look="v7"] .tb-saved,
+:root[data-look="v7"] .page-help,
+:root[data-look="v7"] .cu-counted { display: none !important; }
+/* tiles: label, number, change, small trend. The source line under the trend goes (the logo in the head says it). */
+:root[data-look="v7"] .ht-f { display: none; }
+:root[data-look="v7"] .ht-cmp:empty, :root[data-look="v7"] .ht-cmp:not(:empty) { color: var(--muted); }
+
+/* ---------- no Edit layout: fixed rows (Cole: "feels odd") ---------- */
+:root[data-look="v7"] .tb-btn[aria-pressed] { display: none; }
+
+/* ---------- block heads: the source chip and the share icon are quiet; the share is a ⋯ (kit/share.js) ---------- */
+:root[data-look="v7"] .eb-src { display: none; }
+:root[data-look="v7"] .shr-btn:not(.page) { box-shadow: none; color: var(--faint); }
+@media (hover: hover) { :root[data-look="v7"] .shr-btn:not(.page):hover { color: var(--ink); background: var(--surface-2); } }
+
+/* ---------- tables that breathe: white card, hairline rows, nothing touches a rounded corner ---------- */
+:root[data-look="v7"] .tbl { background: var(--surface); }
+:root[data-look="v7"] .tbl thead th { background: var(--surface); font-size: 11.5px; font-weight: 500; color: var(--muted); letter-spacing: .01em; padding-top: 10px; padding-bottom: 10px; box-shadow: inset 0 -1px 0 var(--line-strong); }
+:root[data-look="v7"] .tbl tbody tr { box-shadow: inset 0 -1px 0 var(--line); }
+:root[data-look="v7"] .tbl tbody tr:last-child { box-shadow: none; }
+:root[data-look="v7"] .tbl td, :root[data-look="v7"] .tbl th { padding-top: 11px; padding-bottom: 11px; }
+:root[data-look="v7"] .dtable { border-radius: 0; padding-bottom: 4px; }
+:root[data-look="v7"] .eb .dtable { margin-left: calc(var(--sp-2) * -1); margin-right: calc(var(--sp-2) * -1); }
+
+/* ---------- the Store MER strip: color says the goal state, not a word ---------- */
+:root[data-look="v7"] .ms-u { display: none; }
+:root[data-look="v7"] .ms-i { position: relative; padding-left: 22px; }
+:root[data-look="v7"] .ms-i::before { content: ''; position: absolute; left: 10px; top: 50%; width: 7px; height: 7px; margin-top: -3.5px; border-radius: 50%; background: var(--dot-off); }
+:root[data-look="v7"] .ms-i.st-met::before { background: var(--good); }
+:root[data-look="v7"] .ms-i.st-under::before { background: var(--bad); }
+:root[data-look="v7"] .ms-i.st-met b { color: var(--good); }
+:root[data-look="v7"] .ms-i.st-under b { color: var(--bad); }
+:root[data-look="v7"] .ms-i.under { box-shadow: inset 0 0 0 1px var(--line); }
+
+/* ---------- v7 data tokens: the compare series is a cool gray beside the orange (dataviz: compare = gray) ---------- */
+:root { --v7-cmp: #A9B1BC; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --v7-cmp: #6E7784; } }
+:root[data-theme="dark"] { --v7-cmp: #6E7784; }
+
+/* phone: the top row holds brand, Refresh, Ask, bell and you; the theme sits in the profile menu */
+@media (max-width: 767px) { :root[data-look="v7"] .top-phone .thm-btn { display: none; } }
