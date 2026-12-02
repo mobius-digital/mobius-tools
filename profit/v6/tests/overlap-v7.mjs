@@ -159,4 +159,50 @@ await ok('Customer value (new look) links to Channel overlap instead of drawing 
   assert.doesNotMatch(val, /pathsFor/);
 });
 
+/* ---------- Home at phone width (folded in, Dec 2): new look only ---------- */
+await ok('Home: no "None" in the new look (ROAS, sales, spend, empty cells); plain words instead', () => {
+  const b7 = read('pages/home/blocks7.js');
+  assert.doesNotMatch(b7, /'None'/);
+  assert.match(b7, /'ROAS ', h\('b', null, r\.roas != null \? numText\(r\.roas, 'ratio'\) : 'No sales'\)/);
+  assert.match(read('kit/channels.js'), /isV7\(\) \? \(/);
+});
+
+await ok('Sales by channel: every channel its own source color, fixed by the channel (never by rank), the rest neutral', async () => {
+  const { chColor } = await import('../pages/home/blocks7.js');
+  const ids = ['meta', 'google', 'tiktok', 'email'];
+  const cs = ids.map(id => chColor({ id }));
+  assert.equal(new Set(cs).size, ids.length, 'no repeats');
+  assert.equal(chColor({ id: 'meta' }), 'var(--src-meta)');
+  assert.equal(chColor({ id: 'direct', remainder: true }), 'var(--src-other)');
+  const { stackBar } = await import('../kit/bar.js');
+  const el = stackBar({ parts: [{ label: 'Meta', value: 3, color: 'var(--src-meta)' }, { label: 'Google', value: 1, color: 'var(--src-google)' }], format: 'count' });
+  const segs = el.all(n => n.tagName === 'B' && n.has('bk'));
+  assert.deepEqual(segs.map(s => s.style.background), ['var(--src-meta)', 'var(--src-google)']);
+});
+
+await ok('Store MER: in the new look the goal name steps off the line; the old look keeps its place', async () => {
+  const { straightLineMarkup } = await import('../kit/storesales.js');
+  /* the last segment crosses the goal (3.9 then 3.5 around a 3.62 goal); the first two points sit above it */
+  const series = [3.9, 3.95, 3.7, 3.6, 3.75, 3.5, 3.9].map((value, i) => ({ value, tick: String(i) }));
+  const o = { series, marks: [{ value: 3.62, label: 'Goal 3.62x', kind: 'go' }], format: 'ratio', width: 1240, height: 240 };
+  const at = svg => { const m = /<text x="([\d.]+)" y="([\d.]+)" text-anchor="(start|end)">Goal/.exec(svg); return { x: +m[1], y: +m[2], a: m[3] }; };
+  look('v7'); const n7 = straightLineMarkup(o); const p7 = at(n7.svg); look('v6'); const p6 = at(straightLineMarkup(o).svg);
+  const gy = n7.Y(3.62);
+  assert.equal(p6.y < gy, true, 'old look: above the mark');
+  /* new look: the name's band is clear of the end segment it sits beside */
+  const pts = series.map((p, i) => n7.Y(p.value));
+  const seg = p7.a === 'start' ? pts.slice(0, 2) : pts.slice(-2);
+  const band = p7.y < gy ? [gy - 16, gy - 1] : [gy + 1, gy + 16];
+  assert.ok(Math.max(...seg) < band[0] || Math.min(...seg) > band[1], 'the line stays out of the name');
+});
+
+await ok('Home 520: the hero share button keeps its row, a tile chip never wraps, a stretched tile draws its line at full width', () => {
+  const css = read('v7.css');
+  assert.match(css, /\.hm-hr \.eb-h:has\(> \.eb-r > \.shr-btn:only-child\) \{ flex-wrap: nowrap; \}/);
+  assert.match(css, /:root\[data-look="v7"\] \.ht-h \{ flex-wrap: nowrap; \}/);
+  assert.match(read('kit/ember.js'), /export function sparkFit/);
+  assert.match(read('kit/tile.js'), /chart = sparkFit\(draw\)/);
+  assert.match(read('pages/home/index.js'), /return sparkFit\(width => spark/);
+});
+
 done('overlap-v7.mjs');

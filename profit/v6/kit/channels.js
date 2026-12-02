@@ -16,6 +16,7 @@ import { cellBar, SCALE_NOTE } from './bar.js';
 import { numText, wholeColumn, columnText } from './number.js';
 import { sourceLogo } from '../icons.js';
 import { modelLabel } from '../sources.js';
+import { isV7 } from '../look.js';
 
 const NAME = { meta: 'Meta', google: 'Google', tiktok: 'TikTok', snapchat: 'Snapchat', pinterest: 'Pinterest', youtube: 'YouTube', amazon: 'Amazon ads', email: 'Email and SMS', extra: 'Custom ad spend' };
 const LOGO = { email: 'klaviyo', extra: 'app', direct: null };
@@ -86,7 +87,7 @@ export function salesByChannel({ t, model = 'tw_pixel', spendFails = [], links =
   const spendCell = r => (r.spend == null ? (fails.includes(r.label) ? h('span', { class: 'sbc-warn' }, 'Did not load') : '') : cellBar({ value: r.spend, max: maxS, format: 'money', whole: wS }));
   /* an empty cell says so in a muted word with a tip ("Not yet" on a window that holds today, else "None"), never a
      blank that reads as missing; a row with nothing credited shows no ROAS (0.00x on a part day is not a result) */
-  const dash = tip => h('span', { class: 'sbc-none', title: tip }, partial ? 'Not yet' : 'None');
+  const dash = tip => h('span', { class: 'sbc-none', title: tip }, partial ? 'Not yet' : isV7() ? (/ROAS|Nothing credited/.test(tip) ? 'No sales' : /new customer/i.test(tip) ? 'No new customers' : /spend/i.test(tip) ? 'No spend' : '-') : 'None');
   const noSales = r => !(+r.sales > 0);
   const tr = r => h('tr', { class: r.remainder ? 'rest' : null },
     h('th', { scope: 'row' }, nameCell(r)),

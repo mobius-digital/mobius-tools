@@ -125,8 +125,16 @@ export function straightLineMarkup(o = {}) {
   const ends = pts.filter(Boolean), first = ends[0], last = ends[ends.length - 1];
   placed.forEach(m => {
     const y = r1(m.y);
-    const left = first && last ? Math.abs(first[1] - m.y) > Math.abs(last[1] - m.y) : false;
-    s += `<g class="hc-mk ${m.kind === 'be' ? 'be' : 'go'}"><line x1="${padL}" x2="${W - padR}" y1="${y}" y2="${y}"/><text x="${left ? padL + 2 : W - padR - 2}" y="${r1(y + (m.dy || -5))}" text-anchor="${left ? 'start' : 'end'}">${esc(m.label)}</text></g>`;
+    let left = first && last ? Math.abs(first[1] - m.y) > Math.abs(last[1] - m.y) : false, dy = m.dy || -5;
+    /* new look: the name never sits on the line. Try above then below the mark, at the end the rule picked and then the
+       other end; a side is clear when the end segment (end point and its neighbor) stays out of the name's band */
+    if (isV7() && !m.dy && ends.length) {
+      const seg = l => (l ? ends.slice(0, 2) : ends.slice(-2)).map(p => p[1]);
+      const clear = (l, up) => { const ys = seg(l), lo = Math.min(...ys), hi = Math.max(...ys); return up ? hi < y - 16 || lo > y - 1 : hi < y + 1 || lo > y + 16; };
+      const pick = [[left, true], [left, false], [!left, true], [!left, false]].find(([l, up]) => clear(l, up));
+      if (pick) { left = pick[0]; dy = pick[1] ? -5 : 13; }
+    }
+    s += `<g class="hc-mk ${m.kind === 'be' ? 'be' : 'go'}"><line x1="${padL}" x2="${W - padR}" y1="${y}" y2="${y}"/><text x="${left ? padL + 2 : W - padR - 2}" y="${r1(y + dy)}" text-anchor="${left ? 'start' : 'end'}">${esc(m.label)}</text></g>`;
   });
   /* a monotone cubic through the points; a gap stays a gap */
   const d = monotonePath(pts);

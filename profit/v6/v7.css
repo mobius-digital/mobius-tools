@@ -251,3 +251,14 @@ html[data-motion="reduced"] .vtip, html[data-motion="reduced"] .vtip-guide, html
 /* dark: the box lifts a step above the card it sits on */
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --vtip-bg: var(--surface-3); } }
 :root[data-theme="dark"], .theme-dark { --vtip-bg: var(--surface-3); }
+
+/* Home at phone width (Dec 2): the hero's share button stays on its title row when it is the only control there,
+   and a tile's delta chip stays beside its label (the label wraps to a second line first) */
+@media (max-width: 767px) {
+  :root[data-look="v7"] .hm-hr .eb-h:has(> .eb-r > .shr-btn:only-child) { flex-wrap: nowrap; }
+  :root[data-look="v7"] .hm-hr .eb-h:has(> .eb-r > .shr-btn:only-child) > .eb-t { flex: 1 1 auto; min-width: 0; }
+  :root[data-look="v7"] .hm-hr .eb-h:has(> .eb-r > .shr-btn:only-child) > .eb-r { flex: 0 0 auto; }
+}
+:root[data-look="v7"] .ht-h { flex-wrap: nowrap; }
+:root[data-look="v7"] .ht-h .ht-l { white-space: normal; overflow: visible; line-height: 1.25; }
+:root[data-look="v7"] .ht-h .dchip { flex: none; }

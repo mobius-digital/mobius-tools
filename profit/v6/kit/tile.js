@@ -22,7 +22,7 @@ import { h, ic, svgNode, srcIcon, tooltip } from '../kit.js';
 import { isV7 } from '../look.js';
 import { bigNumber } from './number.js';
 import { deltaChip } from './blocks.js';
-import { spark } from './ember.js';
+import { spark, sparkFit } from './ember.js';
 import { goalStatus } from './ember.js';
 import { CATALOG, PROFIT_CATALOG } from '../defs.js';
 
@@ -94,7 +94,8 @@ export function kpiTile(o = {}) {
   let chart = o.chart || null;
   if (!chart && live && o.trend && (o.trend.series || []).filter(v => v != null).length > 1) {
     const t = o.trend;
-    chart = spark(t.series, { labels: t.labels || t.series.map((_, i) => String(i + 1)), ghost: t.ghost || null, ghostLabel: t.ghostLabel, goal: t.goal, goalLabel: t.goalLabel, format: t.format || o.format, width: 280, height: 52, label: o.label + (t.caption ? ', ' + t.caption.toLowerCase() : '') });
+    const draw = width => spark(t.series, { labels: t.labels || t.series.map((_, i) => String(i + 1)), ghost: t.ghost || null, ghostLabel: t.ghostLabel, goal: t.goal, goalLabel: t.goalLabel, format: t.format || o.format, width, height: 52, label: o.label + (t.caption ? ', ' + t.caption.toLowerCase() : '') });
+    chart = sparkFit(draw);
   }
   const foot = o.foot || '';
   return h('div', { class: 'ht' + (status === 'under' ? ' miss' : '') + (st === 'error' ? ' err' : '') + (big ? ' ht-big' : ''), dataset: { key: o.key || '', trend: o.trendKind || 'none', ...(o.dataset || {}) } },
