@@ -31,7 +31,8 @@ await ok('the four new writes are on the reviewed list, to the account-health wo
   const prod = src('../../account-health/worker/src/prodwork.js');
   for (const p of ['comment/edit', 'comment/delete', 'mentions', 'mentions/seen', 'upload']) assert.match(prod, new RegExp(`path === '/api/production/${p}'`), p + ' is a worker route');
   const eng = src('../../engine/worker/src/production/routes.js');
-  for (const p of ['mentions', 'comment/edit', 'mentions/seen', 'upload']) assert.match(eng, new RegExp(`path: '/ah/api/production/${p}'`), p + ' has an engine row (forwarded)');
+  for (const p of ['mentions', 'comment/edit', 'mentions/seen']) assert.match(eng, new RegExp(`path: '/ah/api/production/${p}'`), p + ' has an engine row (forwarded)');
+  assert.ok(!/path: '\/ah\/api\/production\/upload'/.test(eng), 'no row for upload: it is piped, so the file streams');
 });
 
 await ok('Mentions: the comments that @mention me, newest first, unread marked; opening marks them read; the chip counts unread', async () => {

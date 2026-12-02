@@ -10,7 +10,8 @@ import { DatabaseSync } from 'node:sqlite';
 import assert from 'node:assert/strict';
 import { handleProduction, moveCard, formatOf } from './src/production.js';
 import { useFetch as frameFetch } from './src/frame.js';
-import { mentionedPeople, clientSees, isAuthor, adPick, getCard, DELETED_WORDS } from './src/prodwork.js';
+import { mentionedPeople, clientSees, isAuthor, adPick, adFor, getCard, adsOf, addComment, DELETED_WORDS } from './src/prodwork.js';
+import { listBoard } from './src/production.js';
 
 frameFetch(async () => new Response('{}', { status: 200 }));
 const db = new DatabaseSync(':memory:');
@@ -63,9 +64,13 @@ await check('the mentions matcher: @First name and a longer word on a 4+ letter 
   assert.deepEqual(names('@Ravo'), ['Ravo']);
   assert.deepEqual(mentionedPeople('hey @Nick and @nicky', [{ name: 'Nick' }]).map(p => p.name), ['Nick']);
   assert.deepEqual(mentionedPeople('hey @Nic', [{ name: 'Nick' }]), [], 'a shorter word is not the name');
+  assert.deepEqual(names('write to x@cole.com or will@william.io'), [], 'never inside an email address');
+  assert.deepEqual(names('(@Cole) and "@William", @Ahsan.'), ['Cole', 'William', 'Ahsan'], 'after punctuation it still counts');
   assert.equal(isAuthor({ author_email: 'A@x.com' }, 'a@X.com'), true);
   assert.equal(isAuthor({ author_email: null }, 'a@x.com'), false, 'a review-link guest has no email');
   assert.equal(adPick(' 48-3 '), '48-3'); assert.equal(adPick('48'), ''); assert.equal(adPick('x-1'), '');
+  assert.equal(adFor({ num: '48' }, '48-3'), '48-3'); assert.equal(adFor({ num: '48' }, ''), '');
+  assert.throws(() => adFor({ num: '48' }, '12-1'), /belongs to another card/);
 });
 
 let ahsanNote, willNote, sys;
@@ -144,7 +149,9 @@ await check('mentions: every brand\'s comments that @mention me, newest first, n
   assert.equal(one.body.mentions.length, 1, 'one brand');
   const seen = await call('/api/production/mentions/seen', { method: 'POST', body: {}, email: WILL });
   assert.equal(seen.status, 200); assert.ok(seen.body.seen_at);
-  db.prepare(`UPDATE settings SET value = ? WHERE key = 'prodMentionSeen'`).run(JSON.stringify({ [WILL]: '2026-12-01 09:30:00' }));
+  assert.ok(db.prepare(`SELECT value FROM settings WHERE key = ?`).get('prodMentionSeen:' + WILL), 'one key per person');
+  assert.equal(db.prepare(`SELECT COUNT(*) n FROM settings WHERE key = 'prodMentionSeen'`).get().n, 0, 'no shared map');
+  db.prepare(`UPDATE settings SET value = ? WHERE key = ?`).run(JSON.stringify('2026-12-01 09:30:00'), 'prodMentionSeen:' + WILL);
   const after = await call('/api/production/mentions', { email: WILL });
   assert.deepEqual(after.body.mentions.map(m => m.unread), [true, false], 'only the newer one is unread');
   assert.equal(after.body.unread, 1);
@@ -198,6 +205,44 @@ await check('upload: a new version on the ad picked in the app stacks as v1, v2,
   assert.equal(db.prepare(`SELECT COUNT(*) n FROM p_work_comment WHERE body LIKE 'Uploaded%48-3%'`).get().n, 0, 'no log flag, no history line');
   const cl = await call('/api/production/upload?id=a1&name=x.png&ad=48-2', { method: 'POST', raw: Buffer.from('X'), type: 'image/png', client: true });
   assert.equal(cl.status, 403, 'a client never uploads');
+});
+
+await check('the Slack DM path still DMs @First name, and never an email address in the text', async () => {
+  const d2 = { ...d, slackApi: async (e, method, args) => { if (method === 'users.lookupByEmail') return { ok: true, user: { id: 'U_' + args.email.split('@')[0].toUpperCase() } }; return { ok: true }; } };
+  const out = await addComment(env, d2, { id: 'a1', body: '@William look, and mail ahsan@go-mobius-digital.com' }, COLE, null, { wait: true });
+  assert.deepEqual(out.mentions.map(m => m.name), ['William']);
+});
+
+await check('edit keeps the old words on the history; a soft delete writes its line too; history lines are never mentions', async () => {
+  const id = (await comment('a1', 'First words @Ahsan', WILL)).body.id;
+  await call('/api/production/comment/edit', { method: 'POST', body: { comment_id: id, body: 'Second words' }, email: WILL });
+  assert.ok(db.prepare(`SELECT 1 FROM p_work_comment WHERE kind = 'system' AND body = 'William edited a comment. It said: "First words @Ahsan"'`).get());
+  assert.equal((await call('/api/production/mentions', { email: AHSAN })).body.mentions.length, 0, 'the history line does not mention Ahsan');
+  await comment('a1', 'reply', AHSAN, { parent_id: id });
+  await call('/api/production/comment/delete', { method: 'POST', body: { comment_id: id, soft: true }, email: WILL });
+  assert.ok(db.prepare(`SELECT 1 FROM p_work_comment WHERE kind = 'system' AND body = 'William deleted a comment (its replies stay).'`).get());
+});
+
+await check('a deleted note is never open: the board badge and the ad\'s open count leave it out', async () => {
+  const up = await call('/api/production/upload?id=a1&name=48-5.png', { method: 'POST', raw: Buffer.from('N'), type: 'image/png', email: WILL });
+  const fid = up.body.file.id;
+  const note = (await call('/api/production/comment', { method: 'POST', body: { id: 'a1', body: 'Move the logo', file_id: fid }, email: WILL })).body.id;
+  await comment('a1', 'ok', AHSAN, { parent_id: note });
+  const openNow = async () => (await listBoard(env, { ...d, moveCard, formatOf, origin: 'https://ah.test' }, { act: 'brand_alpha' })).cards.find(c => c.id === 'a1').open_notes;
+  const adOpen = async () => (await getCard(env, { ...d, moveCard, formatOf }, 'https://ah.test', 'a1', null, WILL)).ads.find(a => a.ad === '48-5').open;
+  const before = await openNow();
+  assert.equal(await adOpen(), 1);
+  await call('/api/production/comment/delete', { method: 'POST', body: { comment_id: note, soft: true }, email: WILL });
+  assert.equal(await openNow(), before - 1, 'the board badge drops it');
+  assert.equal(await adOpen(), 0, 'the ad drops it');
+  assert.deepEqual(adsOf([{ id: 'f', kind: 'version', ad: 'x', version: 1 }], [{ file_id: 'f', kind: 'note', deleted_at: '2026-12-02' }]).map(a => a.open), [0], 'raw rows with deleted_at (launch, buyer list) too');
+});
+
+await check('upload: an ad of another card is refused before anything is stored', async () => {
+  const before = R2.size;
+  const r = await call('/api/production/upload?id=a1&name=x.png&ad=7-1', { method: 'POST', raw: Buffer.from('X'), type: 'image/png', email: WILL });
+  assert.equal(r.status, 400); assert.match(r.body.error, /belongs to another card/);
+  assert.equal(R2.size, before);
 });
 
 console.log(`\n${n} passed, ${bad} failed`);

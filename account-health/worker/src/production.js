@@ -96,7 +96,7 @@ export async function listBoard(env, d, { act = 'all' } = {}) {
   /* Production v2: each card's newest version (a picture for the card) and its open notes. */
   if (out.length) {
     const fl = await inChunks(env, `SELECT id, batch_id, version, mime FROM p_work_file WHERE kind = 'version' AND deleted_at IS NULL AND batch_id IN ({IN}) ORDER BY created_at, rowid`, out.map(c => c.id));
-    const nt = await inChunks(env, `SELECT batch_id, COUNT(*) AS n FROM p_work_comment WHERE kind IN ('note', 'change_request') AND fixed_at IS NULL AND batch_id IN ({IN}) GROUP BY batch_id`, out.map(c => c.id));
+    const nt = await inChunks(env, `SELECT batch_id, COUNT(*) AS n FROM p_work_comment WHERE kind IN ('note', 'change_request') AND fixed_at IS NULL AND deleted_at IS NULL AND batch_id IN ({IN}) GROUP BY batch_id`, out.map(c => c.id));
     for (const c of out) {
       const mine = fl.filter(f => f.batch_id === c.id);
       const v = mine.filter(f => /^image\//.test(f.mime || '')).pop();   // the newest picture of any ad (versions are per ad)

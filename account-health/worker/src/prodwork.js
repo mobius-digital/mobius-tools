@@ -766,7 +766,7 @@ export function adsOf(files, comments, opts = {}) {
     const calls = comments.filter(c => c.file_id === top.id && ['approval', 'change_request', 'reopen'].includes(c.kind));
     const last = calls[calls.length - 1];
     const status = !last || last.kind === 'reopen' ? 'review' : last.kind === 'approval' ? 'approved' : 'changes';
-    const notes = comments.filter(c => ids.has(c.file_id) && !c.parent_id && ['note', 'change_request'].includes(c.kind));
+    const notes = comments.filter(c => ids.has(c.file_id) && !c.parent_id && !c.deleted && !c.deleted_at && ['note', 'change_request'].includes(c.kind));   // a deleted note is never open
     return { ad, file_id: top.id, version: top.version, versions: mine.length, status, by: last && status !== 'review' ? last.who : null, at: last && status !== 'review' ? last.created_at : null,
       open: notes.filter(c => !c.fixed).length, notes: notes.length, created_at: top.created_at,
       ...(cards ? { carousel: true, cards: cards.map(c => ({ file_id: c.f.id, k: c.k, version: c.f.version })) } : {}) };
@@ -948,7 +948,7 @@ async function notifyComment(env, d, r, { id, text, kind, fileId, at, name, role
 /** The @First name matcher (the Slack DM above and the Mentions list read the same): each @word in the text, matched to
  *  a person by first name, or by a longer word that starts with a name of 4+ letters ("@Coles"). Each person once. */
 export function mentionedPeople(text, people = ROSTER) {
-  const words = [...new Set([...String(text || '').matchAll(/@([A-Za-z][A-Za-z'-]{1,20})/g)].map(m => m[1].toLowerCase()))];
+  const words = [...new Set([...String(text || '').matchAll(/(?<![\w.+-])@([A-Za-z][A-Za-z'-]{1,20})/g)].map(m => m[1].toLowerCase()))];   // not inside an email (x@cole.com)
   const out = [];
   for (const n of words) {
     const p = people.find(x => x && x.name && (x.name.toLowerCase() === n || (x.name.length >= 4 && n.startsWith(x.name.toLowerCase()))));
@@ -998,7 +998,7 @@ export async function deleteComment(env, d, body, who, scope) {
   const soft = body.soft === true && kids.length > 0;
   if (soft) await env.DB.prepare(`UPDATE p_work_comment SET body = '', deleted_at = datetime('now'), edited_by = ?2 WHERE id = ?1`).bind(c.id, scope ? 'Client' : nameOfEmail(who)).run();
   else await env.DB.prepare(`DELETE FROM p_work_comment WHERE id = ?1 OR parent_id = ?1`).bind(c.id).run();
-  if (body.soft === true && !soft) await addComment(env, d, { id: r.id, body: `${scope ? 'The client' : nameOfEmail(who)} deleted a comment.`, kind: 'system' }, who, null, { quiet: true }).catch(() => {});
+  if (body.soft === true) await addComment(env, d, { id: r.id, body: `${scope ? 'The client' : nameOfEmail(who)} deleted a comment${soft ? ' (its replies stay)' : ''}.`, kind: 'system' }, who, null, { quiet: true }).catch(() => {});
   const stories = (soft ? [c] : [c, ...kids]).map(x => x.asana_story_gid).filter(g => g && !/^asana:/.test(g));
   if (stories.length && d && d.asana) {
     const gone = Promise.all(stories.map(g => d.asana(env, `/stories/${g}`, { method: 'DELETE' }).catch(() => null)));
@@ -1021,6 +1021,8 @@ export async function editComment(env, d, body, who, scope) {
   if (!text) throw err(400, 'Write the comment, or delete it.');
   if (text === c.body) return { ok: true, id: c.id, unchanged: true };
   await env.DB.prepare(`UPDATE p_work_comment SET body = ?2, edited_at = datetime('now'), edited_by = ?3 WHERE id = ?1`).bind(c.id, text, scope ? (c.author_name || 'Client') : nameOfEmail(who)).run();
+  /* the words before the edit stay on the card's history */
+  await addComment(env, d, { id: r.id, body: `${scope ? (c.author_name || 'The client') : nameOfEmail(who)} edited a comment. It said: "${clean(c.body, 600)}"`, kind: 'system' }, who, null, { quiet: true }).catch(() => {});
   if (c.asana_story_gid && !/^asana:/.test(c.id) && !scope && d && d.asana && await mirrorOn(env)) {
     const p = d.asana(env, `/stories/${c.asana_story_gid}`, { method: 'PUT', body: { text: `From Locus, ${c.author_name || nameOfEmail(who)}: ${text}` } }).catch(() => null);
     if (d.waitUntil) d.waitUntil(p); else await p;
@@ -1040,7 +1042,8 @@ export function clientSees(row, ids) {
   return CLIENT_SEES.has(row.board_stage || boardOf(row.asana_section, row.stage));
 }
 const stamp = s => String(s || '').replace('T', ' ').slice(0, 19);
-const MENTION_SEEN = 'prodMentionSeen';
+/* one settings key per person (prodMentionSeen:<email>), so two people opening Mentions at once never race on a map */
+const seenKey = email => `prodMentionSeen:${String(email || '').toLowerCase()}`;
 /** The comments that @mention the signed-in person, newest first, on cards they may see (the same matcher as the
  *  Slack DM). unread = newer than the last time they opened Mentions (one stamp per person in settings). A client is
  *  matched by its own first name, on its own brands' cards that clientSees() lets through, with the team as "Mobius". */
@@ -1049,7 +1052,7 @@ export async function listMentions(env, d, { act = 'all', who, scope } = {}) {
   const client = !!scope;
   const email = String(who || '').toLowerCase();
   const person = client ? { name: firstName((scope && scope.name) || '') } : ROSTER.find(x => x.email && x.email === email) || null;
-  const seenAt = ((await getJson(env, MENTION_SEEN, {})) || {})[email] || null;
+  const seenAt = email ? (await getJson(env, seenKey(email), null)) : null;
   const base = { person: person ? person.name || null : null, mentions: [], unread: 0, seen_at: seenAt };
   if (!person || !person.name || !email) return base;
   const brands = d && d.listBrands ? await d.listBrands(env) : [];
@@ -1062,7 +1065,7 @@ export async function listMentions(env, d, { act = 'all', who, scope } = {}) {
     const got = (await env.DB.prepare(`SELECT c.id, c.batch_id, c.act_id, c.author_email, c.author_name, c.author_role, c.body, c.kind, c.file_id, c.parent_id, c.created_at, c.edited_at, c.deleted_at,
         b.num, b.title, b.board_stage, b.asana_section, b.stage
       FROM p_work_comment c JOIN p_br_batch b ON b.id = c.batch_id
-      WHERE c.act_id IN (${part.map((_, j) => `?${j + 2}`).join(', ')}) AND c.deleted_at IS NULL AND c.body LIKE ?1
+      WHERE c.act_id IN (${part.map((_, j) => `?${j + 2}`).join(', ')}) AND c.deleted_at IS NULL AND c.kind != 'system' AND c.body LIKE ?1
       ORDER BY c.created_at DESC LIMIT 300`).bind(`%@${person.name}%`, ...part).all()).results || [];
     rows.push(...got);
   }
@@ -1078,10 +1081,9 @@ export async function listMentions(env, d, { act = 'all', who, scope } = {}) {
 export async function markMentionsSeen(env, who) {
   const email = String(who || '').toLowerCase();
   if (!/@/.test(email)) throw err(400, 'Sign in first.');
-  const map = (await getJson(env, MENTION_SEEN, {})) || {};
-  map[email] = new Date().toISOString().replace('T', ' ').slice(0, 19);
-  await putJson(env, MENTION_SEEN, map);
-  return { ok: true, seen_at: map[email] };
+  const at = new Date().toISOString().replace('T', ' ').slice(0, 19);
+  await putJson(env, seenKey(email), at);
+  return { ok: true, seen_at: at };
 }
 
 /** Tick a note as fixed (the team), or untick it. */
@@ -1222,8 +1224,16 @@ const fileMime = (mime, name) => {
 /** The file row once the bytes are in R2: version per ad, the card to Review, Stream for a MOV. */
 /** An ad picked in the app ("48-3"), or '' (then the file name decides, as before). The Locus MCP sends it too. */
 export const adPick = v => (/^\d{1,4}-\d{1,2}$/.test(String(v || '').trim()) ? String(v).trim() : '');
+/** The picked ad, checked against the card before any bytes are stored: '' when none was picked; an ad numbered for
+ *  another card ("12-1" on card 48) is refused. */
+export function adFor(r, v) {
+  const ad = adPick(v);
+  if (!ad) return '';
+  if (String(parseInt(ad, 10)) !== String(parseInt(r.num, 10) || '')) throw err(400, `Ad ${ad} belongs to another card. Pick an ad of card ${r.num}.`);
+  return ad;
+}
 async function fileRow(env, d, origin, r, { id, key, kind, name, mime, size, ad: picked = '', log = false }, who) {
-  const ad = kind === 'version' ? (adPick(picked) || adOf(name, r.num)) : null;
+  const ad = kind === 'version' ? (adFor(r, picked) || adOf(name, r.num)) : null;
   let version = null;
   if (kind === 'version') version = ((await env.DB.prepare(`SELECT MAX(version) AS v FROM p_work_file WHERE batch_id = ?1 AND kind = 'version' AND COALESCE(ad, '') = ?2`).bind(r.id, ad || '').first())?.v || 0) + 1;
   await env.DB.prepare(`INSERT INTO p_work_file (id, batch_id, act_id, kind, version, ad, r2_key, name, mime, size, by_email, by_name) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12)`)
@@ -1255,6 +1265,7 @@ export async function uploadFile(request, env, d, url, who) {
   const r = await rowOf(env, url.searchParams.get('id'));
   if (!env.MEDIA) throw err(500, 'The file store is not connected on the worker.');
   const kind = kindOf(url.searchParams.get('kind'));
+  if (kind === 'version') adFor(r, url.searchParams.get('ad'));   // refused before the file is stored
   const mime = fileMime(request.headers.get('Content-Type'), url.searchParams.get('name'));
   if (!/^(image|video)\//.test(mime)) throw err(400, 'Upload an image or a video.');
   const len = +request.headers.get('Content-Length') || 0;
@@ -1271,6 +1282,7 @@ export async function uploadStart(env, url) {
   const r = await rowOf(env, url.searchParams.get('id'));
   if (!env.MEDIA || !env.MEDIA.createMultipartUpload) throw err(500, 'The file store is not connected on the worker.');
   const kind = kindOf(url.searchParams.get('kind'));
+  if (kind === 'version') adFor(r, url.searchParams.get('ad'));
   const mime = fileMime(url.searchParams.get('type'), url.searchParams.get('name'));
   if (!/^(image|video)\//.test(mime)) throw err(400, 'Upload an image or a video.');
   const name = fileName(url.searchParams.get('name'), kind, mime);

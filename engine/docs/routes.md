@@ -2,7 +2,7 @@
 
 Made by `node engine/worker/tools/gen-lists.mjs`. Do not edit by hand.
 
-143 routes: 66 answered by the engine (ported), 77 forwarded to the old engine.
+142 routes: 66 answered by the engine (ported), 76 forwarded to the old engine.
 
 ## platform
 
@@ -123,7 +123,6 @@ Made by `node engine/worker/tools/gen-lists.mjs`. Do not edit by hand.
 | POST | `/ah/api/production/mentions/seen` | team, client | none | forwarded | Mark every mention up to now as read for the signed in person. |
 | GET | `/ah/api/production/mentions` | team, client | opt | forwarded | The comments that mention the signed in person by first name, newest first, each marked read or unread. A client sees only its own brand's cards on the stages its own production list shows. |
 | GET | `/ah/api/production/photos` | team | none | forwarded | The photo of each person on the team, by name, for the faces on cards. |
-| POST | `/ah/api/production/upload` | team | none | forwarded | Upload a new version of an ad on a card, the file itself as the body. It stacks as the next version and is written on the card's history. |
 | GET | `/ah/api/production` | team, client | need | forwarded | The production board: every open card of a brand or of all brands. A client gets its own Needs you and Coming up lists. |
 | GET | `/ah/api/requests` | team, client | need | ported | Requests and approvals of one brand or of every brand: each item, its thread, what it points at, and how many wait on each side. |
 | GET | `/pw/api/assets/footage` | team | opt | forwarded | The footage library of one brand. No old route exists yet, so the old answer is passed through as it is. |

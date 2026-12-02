@@ -102,14 +102,10 @@ export const routes = [
     input: null,
     handler: 'forward',
     doc: 'Mark every mention up to now as read for the signed in person.',
-    source: fwd('ah', `${AH}prodwork.js`, 'the read stamp sits in the settings table under one key the old side owns') },
+    source: fwd('ah', `${AH}prodwork.js`, 'the read stamp sits in the settings table, one key per person, which the old side owns') },
 
-  { method: 'POST', path: '/ah/api/production/upload',
-    access: { team: true, client: false, brand: 'none', own: [{ in: 'query', key: 'id', table: 'p_br_batch' }] },
-    input: null,
-    handler: 'forward',
-    doc: 'Upload a new version of an ad on a card, the file itself as the body. It stacks as the next version and is written on the card\'s history.',
-    source: fwd('ah', `${AH}prodwork.js`, 'the file goes into the media store, which only the old side is bound to, and file links are signed with a key there') },
+  /* POST /ah/api/production/upload has NO row on purpose: an unlisted path is piped untouched, so a file of up to 95 MB
+     streams through; a forward row would read the whole body into memory first. */
 
   { method: 'POST', path: '/ah/api/actions',
     access: { team: true, client: false, brand: 'opt' },
