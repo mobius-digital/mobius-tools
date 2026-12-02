@@ -14,6 +14,7 @@
 
 import { localDate } from './window.js';
 import { saleOn } from './goals.js';
+import { LS6 } from './config.js';
 
 const t = (id, label, logo) => ({ id, label, logo: logo || null });
 const L = (id, label, icon, who, text, tabs = [t('index', label)], extra = {}) => ({ id, label, icon, who, text, tabs, ...extra });
@@ -129,6 +130,29 @@ export function areasFor(view, role, { brand, brands = [], last, now } = {}) {
   const b = brand || (last && list.find(x => x.slug === last || x.id === last)) || list[0] || null;
   const g = menuFor('brand', role, { brand: b, now }).find(x => !x.group);
   return { brand: b, lines: g ? g.lines : [] };
+}
+/** The last brand opened, kept under its own key (LS6.brand): the last route (LS6.last) holds an agency address
+    once an agency page is open, so it cannot say which brand to go back to after a reload. */
+const storeOf = s => s || (typeof localStorage !== 'undefined' ? localStorage : null);
+export function rememberBrand(route, store) {
+  const s = storeOf(store);
+  if (!s || !route || route.top || route.view !== 'brand' || !route.brand || route.brand === 'all') return;
+  try { s.setItem(LS6.brand, route.brand); } catch {}
+}
+export function rememberedBrand(store) {
+  const s = storeOf(store);
+  try { return (s && s.getItem(LS6.brand)) || null; } catch { return null; }
+}
+/** The phone tab bar in the agency view: these four agency lines, then More. */
+export const PHONE_AGENCY_TABS = ['all-brands', 'approvals', 'meetings', 'team'];
+/** How the rail shows the agency lines. In a brand view: ONE link, "Agency", that opens All brands as a normal page
+    (never a popover over the page). In the agency view: every agency line as its own rail link, so the rail is the
+    agency menu. A client gets none. -> { mode: 'link', href, label } | { mode: 'lines', lines } | null */
+export function agencyRail(view, role, { brand, now } = {}) {
+  const g = menuFor(view, role, { brand, now }).find(x => x.group === 'Agency');
+  if (!g || !g.lines.length) return null;
+  if (view === 'agency') return { mode: 'lines', lines: g.lines };
+  return { mode: 'link', href: '#/agency/all/' + g.lines[0].id, label: 'Agency' };
 }
 /** A line by id, from any menu (the router uses it; who can open it is checked there). */
 export function lineOf(id, brand) {

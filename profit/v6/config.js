@@ -36,6 +36,7 @@ export const LS = {
 export const LS6 = {
   set: 'lx6_set',              // the per person settings store, one JSON object per person (data.js settingNow / saveSetting)
   last: 'lx6_last',            // the last route
+  brand: 'lx6_brand',          // the slug of the last brand page opened (the agency view's way back to it)
   engine: 'lx6_engine',        // 'new' (default) or 'old' for this browser
   asClient: 'lx6_as_client',   // "See as client" (sessionStorage)
   preview: 'lx6_preview',      // "See as client" in real mode: a chosen client login's session (sessionStorage, this tab)
