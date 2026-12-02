@@ -296,6 +296,16 @@ await ok('a Google write is logged (xw_ id, google_write row with client_why) an
   assert.equal(AM.platformOfWrite(id), 'Google'); assert.equal(AM.undoneText([id]), 'Undone. Google has the old value back.');
   assert.equal(AM.writeOf({ event_type: 'slack_write', note: 'Write xw_abc.' }), null, 'other platforms are not undone from here');
   assert.equal(AM.writeOf({ event_type: 'locus_write', note: 'Write xw_abc.' }), null);
+  /* review: Undo only on a Google campaign budget or on/off with a numeric id (the worker refuses the rest) */
+  const g = (o) => AM.writeOf({ event_type: 'google_write', note: 'Write xw_abc.', object_type: 'GOOGLE_CAMPAIGN', object_id: '111', category: 'budget', ...o });
+  assert.equal(g({}), 'xw_abc');
+  assert.equal(g({ category: 'campaign_relaunched' }), 'xw_abc');
+  assert.equal(g({ category: 'bid_strategy' }), null, 'a target change');
+  assert.equal(g({ category: 'name' }), null, 'a rename');
+  assert.equal(g({ object_type: 'GOOGLE_KEYWORD', category: 'campaign_paused' }), null, 'a keyword');
+  assert.equal(g({ object_type: 'GOOGLE_NEGATIVE', category: 'targeting' }), null, 'a negative');
+  assert.equal(g({ object_id: 'customers/1/campaigns/111', category: 'campaign_paused' }), null, 'a Strategist status on a resource name');
+  assert.equal(AM.writeOf({ eventType: 'google_write', note: 'Write xw_abc.', objectType: 'GOOGLE_CAMPAIGN', objectId: '111', category: 'campaign_paused' }), 'xw_abc', 'the metrics row shape too');
   const u = await AM.undoMoves((n, b) => sampleWrite(n, b), NL, [id]);
   assert.ok(u.ok, JSON.stringify(u));
   assert.ok(AM.undoneSet(sampleLog()).has(id), 'an "Undo of xw_" row marks it undone');

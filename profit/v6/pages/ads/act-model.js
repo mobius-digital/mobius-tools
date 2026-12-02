@@ -196,8 +196,14 @@ export function undoneSet(rows) {
 export const writeOf = a => {
   const t = String((a && (a.event_type || a.eventType)) || '');
   const id = /^(locus_write|strategist_write|google_write)$/.test(t) ? (WRITE_RE.exec(String(a.note || '')) || [])[1] || null : null;
-  return id && (t === 'google_write') === /^xw_/.test(id) ? id : null;
+  if (!id || (t === 'google_write') !== /^xw_/.test(id)) return null;
+  return t === 'google_write' && !googleUndoable(a) ? null : id;
 };
+/* Google: only a campaign budget or on/off on a numeric campaign id (the worker's googlewrite.js undoableGoogle rule);
+   keywords, negatives, ad text, targets, renames and the URL suffix are not undone from the Change Log. */
+const G_CATS = /^(budget|campaign_paused|campaign_relaunched)$/;
+const googleUndoable = a => String(a.object_type || a.objectType || '').toUpperCase() === 'GOOGLE_CAMPAIGN'
+  && /^\d+$/.test(String(a.object_id ?? a.objectId ?? '')) && G_CATS.test(String(a.category || ''));
 /** The platform a write id belongs to, in words: an xw_ id is Google's, an mw_ id Meta's. */
 export const platformOfWrite = w => (/^xw_/.test(String(w || '')) ? 'Google' : 'Meta');
 /** The toast after an undo: which platform has the old value back. */

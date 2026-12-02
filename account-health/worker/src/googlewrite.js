@@ -355,6 +355,8 @@ export async function googleLocusWrite(env, act, b, ctx) {
   } catch (e) { return { ...r, warn: `Done in Google Ads, but the Change Log line was not saved: ${e.message}` }; }
   return { ...r, write: id, note: doneNote(`${r.summary}.`, id) };
 }
+/** A Google write the Change Log may undo: a campaign budget or a campaign on/off, on a numeric campaign id. */
+export const undoableGoogle = w => !!w && w.platform === P && /^google_(budget|status)$/.test(String(w.action || '')) && /^\d+$/.test(String(w.object || ''));
 /** Undo from the Change Log or the toast (POST /api/meta/undo with an xw_ id, worker.js): the write must be this
  *  brand's Google change and under 24 hours old (undo_change's own checks). A campaign changed again since (in Google
  *  Ads or by another change) is not touched: { error, need: 'changed' }, and force: true puts the old value back
@@ -365,14 +367,20 @@ export async function googleLocusUndo(env, d, b, ctx) {
   if (!w) return { error: 'Nothing to undo by that id.' };
   if (w.platform !== P) return { error: 'Only Google and Meta changes can be undone from here.' };
   if (b.act && w.brand !== b.act) return { error: 'That change belongs to another brand.' };
+  /* review 2026-12-02: only a campaign's budget or on/off can come back from here, the writes that can be checked
+     against the live campaign first. Keywords, negatives, ad text, targets, renames, ad group / keyword status and the
+     owner's URL suffix are undone by the Strategist (undo_change) or by hand. */
+  if (!undoableGoogle(w)) return { error: 'Only a Google campaign budget or on/off change can be undone here. Ask the Strategist (undo_change) or change it back in Google Ads.' };
   const u = undoActions(d)[0];
   const c = { ...ctx, via: 'locus' };
   const p = await u.propose(env, { write: w.id, reason: 'Undone in Locus' }, null, c);
   if (p.error) return { error: p.error };
-  if (!b.force && /^google_(budget|status)$/.test(w.action) && /^\d+$/.test(String(w.object || ''))) {
+  if (!b.force) {
     let after = {}; try { after = JSON.parse(w.after || '{}') || {}; } catch {}
+    /* fails closed: no live read, no undo (force still puts the old value back) */
     const now = await adsCampaignNow(env, w.brand, w.object).catch(() => null);
-    const moved = now && ((after.status && now.status !== after.status) || (after.budget != null && now.budget != null && Math.abs(now.budget - after.budget) >= 0.005));
+    if (!now) return { error: 'Could not read the campaign from Google; try again.' };
+    const moved = (after.status && now.status !== after.status) || (after.budget != null && now.budget != null && Math.abs(now.budget - after.budget) >= 0.005);
     if (moved) return { error: 'Someone changed this again since your write (in Google Ads or another change), so nothing was undone. Undo anyway puts back the value from before your write and overwrites that later change.', need: 'changed', object: w.object, level: 'campaign' };
   }
   const r = await u.apply(env, p.patch, null, c);

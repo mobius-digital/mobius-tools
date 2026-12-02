@@ -11201,7 +11201,9 @@ Fields: ${fields}. Rules: when the person gives a range or says "compare", make 
         }
         const X = new Map();
         const { results: ext } = await env.DB.prepare(`SELECT id, platform, object, name, action, before, after, undone, at FROM p_ext_write WHERE brand = ?1 AND at BETWEEN ?2 AND ?3`).bind(act, from, to).all().catch(() => ({ results: [] }));
-        for (const w of ext) X.set(`${w.object}|${String(w.at).slice(0, 16)}`, w);
+        /* by its id first (2026-12-02: two Google writes on one campaign in one minute must not trade places), else the
+           object and minute, for older rows whose note has no id */
+        for (const w of ext) { X.set(w.id, w); X.set(`${w.object}|${String(w.at).slice(0, 16)}`, w); }
         const J = s => { try { return s ? JSON.parse(s) : null; } catch { return null; } };
         const plat = r => /^google/i.test(r.event_type || '') || /^GOOGLE/.test(r.object_type || '') ? 'google' : /^tiktok/i.test(r.event_type || '') || /^TIKTOK/.test(r.object_type || '') ? 'tiktok' : /trybe/i.test(r.event_type || '') ? 'trybe' : 'meta';
         const lvl = t => { const s = String(t || '').toUpperCase(); return /ADSET|AD_SET|ADGROUP|AD_GROUP/.test(s) ? 'adset' : /CAMPAIGN/.test(s) ? 'campaign' : /(^|_)AD$/.test(s) ? 'ad' : 'account'; };
@@ -11209,10 +11211,12 @@ Fields: ${fields}. Rules: when the person gives a range or says "compare", make 
         for (const r of acts) {
           const mw = W.get((String(r.note || '').match(/\b(mw_[0-9a-f]+)/) || [])[1]);
           if (mw && mw.undone) continue;                    // undone in Locus: it did not happen
-          const p = plat(r), xw = p !== 'meta' ? X.get(`${r.object_id}|${String(r.event_time).slice(0, 16)}`) : null;
+          const xid = (String(r.note || '').match(/\bWrite (xw_[0-9a-zA-Z]+)/) || [])[1];
+          const p = plat(r), xw = p !== 'meta' ? (xid ? X.get(xid) : X.get(`${r.object_id}|${String(r.event_time).slice(0, 16)}`)) : null;
           if (xw && xw.undone) continue;
-          /* Meta's own log brings a second row for a Locus write; once both are confirmed, keep one per object per minute */
-          const k = `${r.object_id}|${String(r.event_time).slice(0, 16)}|${r.category}`;
+          /* Meta's own log brings a second row for a Locus write; once both are confirmed, keep one per object per minute
+             (a row with its own xw_ id is its own change) */
+          const k = xid || `${r.object_id}|${String(r.event_time).slice(0, 16)}|${r.category}`;
           if (seen.has(k)) continue; seen.add(k);
           changes.push({ id: r.id, at: r.event_time, platform: p, level: mw ? mw.level : lvl(r.object_type), object_id: r.object_id, name: (mw && mw.name) || r.object_name || (xw && xw.name) || '',
             category: r.category, action: mw ? mw.action : xw ? xw.action : null, field: mw ? mw.field : null, summary: r.summary, why: r.reason,

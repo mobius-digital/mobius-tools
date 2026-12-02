@@ -154,6 +154,21 @@ test('ad-updates: a change undone in the app is left out', async () => {
   assert.deepEqual(r.json.changes.map(c => c.id), ['ev3']);
 });
 
+test('ad-updates: Google rows match their write by the xw_ id in the note, not by object and minute', async () => {
+  const rows = seedRows();
+  const act = rows.activities.find(a => a.id === 'ev3');
+  rows.activities.push({ ...act, id: 'ev4', event_time: '2026-01-08T11:30:40', note: 'Write xw_2. Undo within 24h with undo_change.', client_why: 'Raised it again.' });
+  act.note = 'Write xw_1. Undo within 24h with undo_change.';
+  rows.p_ext_write.push({ id: 'xw_2', platform: 'google', brand: NORTH, object: 'g1', name: 'Search', action: 'google_budget', before: { budget: 50 }, after: { budget: 60 }, at: '2026-01-08T11:30:41' });
+  const both = await get(makeEnv({ ...OPTS, rows }), `/ah/api/ad-updates?act=${NORTH}&from=2026-01-01&to=2026-01-31`);
+  assert.deepEqual(both.json.changes.map(c => c.id), ['ev4', 'ev3', 'ev1'], 'two writes in one minute are two changes');
+  assert.deepEqual(both.json.changes[0].after, { budget: 60 });
+  assert.deepEqual(both.json.changes[1].after, { budget: 50 });
+  rows.p_ext_write[0].undone = '2026-01-08T12:00:00Z';
+  const r = await get(makeEnv({ ...OPTS, rows }), `/ah/api/ad-updates?act=${NORTH}&from=2026-01-01&to=2026-01-31`);
+  assert.deepEqual(r.json.changes.map(c => c.id), ['ev4', 'ev1'], 'only the undone write drops out');
+});
+
 test('launch/list: read here, forwarded for a refresh or when a learning waits to be filed', async () => {
   const all = await get(env(), '/ah/api/launch/list');
   assert.equal(all.engine, 'new');
