@@ -47,8 +47,9 @@ export function sampleCustomers(act = NL, from = '2026-11-21', to = '2026-11-27'
       customers: 11840, certain_customers: 9420, guest_orders: 312, guest_revenue: 21400, orders: 15980,
       first_aov: 58, returning_aov: 71.4, repeat_rate_ever: 0.287, days_to_second: 64, orders_per_customer_365: 1.46,
       gap_buckets: gap.map(([f, t, n]) => ({ from: f, to: t, customers: n })),
-      gap_by_order: [[2, 64, gap.map(g => g[2])], [3, 52, [140, 380, 420, 260, 300, 150, 30]], [4, 45, [90, 260, 250, 140, 150, 60, 10]]]
-        .map(([order, median_days, ns]) => ({ order, median_days, customers: ns.reduce((t, n) => t + n, 0), buckets: gap.map(([f, t], j) => ({ from: f, to: t, customers: ns[j] })) })),
+      /* 15 day bins to 180, then 180+ (the server's gap_by_order bins) */
+      gap_by_order: [[2, 64, [210, 260, 300, 330, 310, 260, 220, 190, 160, 130, 110, 90, 130]], [3, 52, [190, 230, 250, 220, 180, 150, 110, 90, 70, 55, 45, 35, 55]], [4, 45, [140, 170, 160, 130, 100, 75, 55, 40, 30, 22, 15, 10, 13]]]
+        .map(([order, median_days, ns]) => ({ order, median_days, customers: ns.reduce((t, n) => t + n, 0), buckets: ns.map((n, j) => ({ from: j * 15, to: j < 12 ? j * 15 + 14 : null, customers: n })) })),
       curve: [[30, 9180, 61, 0.08], [60, 8810, 68, 0.13], [90, 8420, 74, 0.17], [180, 7110, 88, 0.24], [365, 4390, 106, 0.31]]
         .map(([days, customers, ltv, repeat_rate]) => ({ days, customers, ltv, repeat_rate })),
       ltv_cac: { horizon: 365, ltv: 106, cac: 38.7, ratio: 2.74, customers: 1330 },

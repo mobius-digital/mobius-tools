@@ -4,23 +4,23 @@
 
    Top to bottom, every block saying the window it uses in its head (Cole: "unclear what window it uses"):
      tiles        90-day LTV, cost to win a customer, LTV / cost, repeat rate
-     worth        what a customer is worth over time against what one costs to win (and payback, with product costs)
-     timing       days to the 2nd, 3rd and 4th order, side by side, one scale, the median on each
+     worth        what a customer is worth over time (days spaced as days) against what one costs to win, payback marked
+     timing       days to the 2nd, 3rd and 4th order side by side: 15 day bins, the running total, the median
      overlap      a Venn of the two biggest ad channels: orders only one touched, orders both touched (the range)
-     cohorts      the cohort grid: sales per customer by month since the first order, shaded, payback outlined
-   Numbers come from metrics.js shapers and the /api/customers answer; nothing is worked out beyond shares. */
+     cohorts      the cohort grid: sales per customer by month since the first order, shaded, payback month outlined
+   Numbers come from metrics.js shapers and the /api/customers answer; nothing is worked out beyond shares and the
+   customer-weighted average row. */
 
-import { h, addStyles, svgNode, empty } from '../../kit.js';
+import { h, addStyles, svgNode } from '../../kit.js';
 import { numText } from '../../kit/number.js';
 import * as M from '../../metrics.js';
-import { sized, niceMax, hoverLayer, esc, linesChart, V7_CSS } from '../metric/v7.js';
+import { sized, hoverLayer, esc, linesChart, V7_CSS } from '../metric/v7.js';
 import { monthName } from './model.js';
 import { sourceLogo } from '../../icons.js';
 
 const okN = v => v != null && v !== '' && isFinite(+v);
 const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const longDate = d => (d && /^\d{4}-\d{2}-\d{2}/.test(d) ? MON[+d.slice(5, 7) - 1] + ' ' + +d.slice(8, 10) + ', ' + d.slice(0, 4) : '');
-const binLabel = b => (b.to == null ? b.from + '+' : b.from + '-' + b.to);
 const ORD = { 2: '2nd order', 3: '3rd order', 4: '4th order' };
 const CH = { meta: 'Meta', google: 'Google', tiktok: 'TikTok', pinterest: 'Pinterest' };
 const chId = name => { const n = String(name || '').toLowerCase(); return Object.keys(CH).find(k => n.includes(k)) || null; };
@@ -32,7 +32,7 @@ function tile(label, value, line, tone) {
   return h('div', { class: 'cv-tile' + (tone ? ' ' + tone : '') }, h('span', { class: 'cv-tl' }, label), h('b', { class: 'cv-tv num' }, value), h('span', { class: 'cv-ts' }, line));
 }
 
-/** render(el, ctx, d, { cur }) -> appends the page. d: { answer, cost, paths } from value.js load(). */
+/** renderV7(el, ctx, d): appends the page. d: { answer, cost, paths } from value.js load(). */
 export function renderV7(el, ctx, d) {
   addStyles('mx-v7-styles', V7_CSS);
   addStyles('cv7-styles', CSS);
@@ -45,26 +45,28 @@ export function renderV7(el, ctx, d) {
   const allHist = 'All order history, ' + longDate(hist.from) + ' to ' + longDate(hist.to);
   const page = h('div', { class: 'cv' });
 
-  /* the tiles */
+  /* the tiles: ink numbers; green or red only for the one goal state (LTV over cost) */
   const t = tiles;
   const ratioTone = okN(t.ratio.value) ? (t.ratio.value >= 1 ? 'good' : 'bad') : null;
   page.append(h('div', { class: 'cv-tiles' },
     tile('90-day LTV', okN(t.ltv.value) ? numText(t.ltv.value, 'money', { cur }) : 'Not in yet', 'Sales per customer in their first 90 days'),
     tile('Cost to win a customer', okN(t.cost.value) ? numText(t.cost.value, 'money', { cur }) : 'Not in yet', 'Ad spend over new customers, last 90 days'),
-    tile('LTV / cost', okN(t.ratio.value) ? numText(t.ratio.value, 'ratio') : 'Not in yet', okN(t.ratio.value) ? (t.ratio.value >= 1 ? 'A customer pays back their cost in 90 days' : 'Not paid back in 90 days') : (t.ratio.stateNote || ''), ratioTone),
+    tile('LTV / cost', okN(t.ratio.value) ? numText(t.ratio.value, 'ratio') : 'Not in yet', okN(t.ratio.value) ? (t.ratio.value >= 1 ? 'Pays back their cost within 90 days' : 'Not paid back within 90 days') : (t.ratio.stateNote || ''), ratioTone),
     tile('Repeat rate', okN(t.repeat.value) ? numText(t.repeat.value, 'pct') : 'Not in yet', 'Customers who ordered 2 or more times')));
 
-  /* worth vs cost */
+  /* worth vs cost: days spaced as days from the first order, the payback day marked on the chart */
   if (curve.points.length > 1) {
-    const pts = curve.points;
-    const labels = pts.map(p => 'Day ' + p.days);
+    const first = okN(j.first_aov) ? +j.first_aov : null;
+    const pts = [...(first != null ? [{ days: 0, ltv: first, afterCost: curve.margin != null ? first * curve.margin : null, customers: null }] : []), ...curve.points];
+    const labels = pts.map(p => (p.days === 0 ? 'First order' : 'Day ' + p.days));
     const cost = curve.cost;
     const payback = curve.payback === 'first_order' ? 'The first order already pays back the cost to win, after product cost.'
-      : curve.payback === 'about' ? `Paid back in about ${curve.paybackDays} days, after product cost.`
+      : curve.payback === 'about' ? `After product cost, a new customer pays back what they cost to win in about ${curve.paybackDays} days.`
       : curve.payback === 'never' ? 'Not paid back within a year, after product cost.'
       : curve.margin == null ? 'Add product costs in Brand settings to see when a customer pays back.' : '';
-    const chart = linesChart({ cur: pts.map(p => p.ltv), prev: curve.margin != null ? pts.map(p => p.afterCost) : null, prevSolid: true, labels, format: 'money', goal: cost, goalLabel: 'Cost to win',
-      names: { cur: 'Sales per customer' }, height: 260, fill: true,
+    const marker = curve.payback === 'about' && cost != null ? { x: curve.paybackDays, y: cost, label: 'Paid back, day ' + curve.paybackDays } : null;
+    const chart = linesChart({ cur: pts.map(p => p.ltv), prev: curve.margin != null ? pts.map(p => p.afterCost) : null, prevSolid: true, labels, xs: pts.map(p => p.days), format: 'money',
+      goal: cost, goalLabel: 'Cost to win', names: { cur: 'Sales per customer' }, height: 280, fill: false, marker,
       tipTitle: i => ({ title: labels[i] + (pts[i].customers != null ? ', ' + numText(pts[i].customers, 'count') + ' customers' : ''), lines: [{ cls: 'cur', label: 'Sales per customer', value: numText(pts[i].ltv, 'money', { cur }) },
         curve.margin != null ? { cls: 'aft', label: 'After product cost', value: numText(pts[i].afterCost, 'money', { cur }) } : null].filter(Boolean),
         note: cost != null && okN(pts[i].ltv) ? (pts[i].ltv >= cost ? numText(pts[i].ltv / cost, 'ratio') + ' the cost to win' : 'Under the cost to win') : null }) });
@@ -78,11 +80,10 @@ export function renderV7(el, ctx, d) {
     .filter(g => g && g.buckets && g.buckets.length && g.customers > 0);
   if (byOrder.length) {
     const share = g => g.buckets.map(b => (g.customers ? (+b.customers || 0) / g.customers : 0));
-    const top = niceMax(Math.max(...byOrder.flatMap(share))).top;
-    const panels = byOrder.map(g => repeatPanel(g, share(g), top));
     const one = byOrder.length === 1;
     page.append(sec('How long until they buy again', allHist + ', days since the order before',
-      h('div', { class: 'cv-rt' + (one ? ' one' : '') }, panels),
+      h('div', { class: 'cv-lg' }, h('span', null, h('i', { class: 'sw bar' }), one ? 'Share of 2nd orders in each range' : 'Share of these orders, each 15 days'), h('span', null, h('i', { class: 'sw cum' }), 'Running total'), h('span', null, h('i', { class: 'sw med' }), 'Median')),
+      h('div', { class: 'cv-rt' + (one ? ' one' : '') }, byOrder.map(g => repeatPanel(g, share(g)))),
       one ? h('p', { class: 'cv-say muted' }, 'The 3rd and 4th order show here after the next customer data update.') : null));
   }
 
@@ -98,36 +99,53 @@ export function renderV7(el, ctx, d) {
   el.append(page);
 }
 
-/* one order number's timing: % of those customers in each bin, the median as the headline, one scale for all three */
-function repeatPanel(g, shares, top) {
-  const n = shares.length, labels = g.buckets.map(binLabel);
+/* one order number's timing, Lifetimely / Wellcopy style: the share of those customers in each bin (bars, one tint),
+   the running total (a line with dots on the same 0 to 100% axis), and a marker at the median day. The bins come
+   from the server; gap_by_order uses equal 15 day bins, so equal widths are honest. */
+function repeatPanel(g, shares) {
+  const n = shares.length, bk = g.buckets, top = 1;
+  const tick = b => (b.to == null ? b.from + '+' : String(b.from));
   const med = okN(g.median_days) ? Math.round(+g.median_days) : null;
-  const medBin = med == null ? -1 : g.buckets.findIndex(b => med >= b.from && (b.to == null || med <= b.to));
-  const H = 190, L = 8, R = 8, T = 22, B = 28;
+  let run = 0;
+  const cum = shares.map(v => (run += v));
+  const H = 220, L = 34, R = 10, T = 18, B = 28;
   const draw = W => {
-    const pw = W - L - R, ph = H - T - B, slot = pw / n, bw = Math.min(30, slot * 0.66);
-    const y = v => T + ph - (v / top) * ph;
+    const pw = W - L - R, ph = H - T - B, slot = pw / n, bw = Math.max(4, Math.min(22, slot * 0.66));
+    const y = v => T + ph - (v / top) * ph, cx = i => L + slot * i + slot / 2;
     let s = `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(ORD[g.order] || 'Order ' + g.order)}: days since the order before">`;
-    s += `<line class="v7c-g base" x1="${L}" x2="${W - R}" y1="${y(0)}" y2="${y(0)}"/>`;
+    [0, 0.5, 1].forEach(v => { s += `<line class="v7c-g${v === 0 ? ' base' : ''}" x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}"/><text class="v7c-ax" x="${L - 6}" y="${y(v) + 4}" text-anchor="end">${Math.round(v * 100)}%</text>`; });
     shares.forEach((v, i) => {
-      const cx = L + slot * i + slot / 2, hh = Math.max(v > 0 ? 2 : 0, (v / top) * ph);
-      if (hh) { const x = cx - bw / 2, yy = y(0) - hh, r = Math.min(4, bw / 2, hh); s += `<path class="cv-bar${i === medBin ? ' med' : ''}" data-i="${i}" d="M${x},${yy + hh}V${yy + r}Q${x},${yy} ${x + r},${yy}H${x + bw - r}Q${x + bw},${yy} ${x + bw},${yy + r}V${yy + hh}Z"/>`; }
-      if (v >= 0.005) s += `<text class="cv-bv" x="${cx}" y="${y(v) - 6}" text-anchor="middle">${Math.round(v * 100)}%</text>`;
-      s += `<text class="v7c-ax" x="${cx}" y="${H - 10}" text-anchor="middle">${esc(labels[i])}</text>`;
+      const hh = Math.max(v > 0 ? 2 : 0, (v / top) * ph);
+      if (!hh) return;
+      const x = cx(i) - bw / 2, yy = y(0) - hh, r = Math.min(3, bw / 2, hh);
+      s += `<path class="cv-bar" data-i="${i}" d="M${x},${yy + hh}V${yy + r}Q${x},${yy} ${x + r},${yy}H${x + bw - r}Q${x + bw},${yy} ${x + bw},${yy + r}V${yy + hh}Z"/>`;
     });
+    const every = slot < 26 ? 2 : 1;
+    bk.forEach((b, i) => { if (i % every === 0 || i === n - 1) s += `<text class="v7c-ax" x="${cx(i)}" y="${H - 10}" text-anchor="middle">${esc(tick(b))}</text>`; });
+    s += `<path class="cv-cum" d="${cum.map((v, i) => (i ? 'L' : 'M') + cx(i).toFixed(1) + ',' + y(v).toFixed(1)).join('')}"/>`;
+    cum.forEach((v, i) => { s += `<circle class="cv-cumd" data-i="${i}" cx="${cx(i)}" cy="${y(v)}" r="3"/>`; });
+    if (med != null) {
+      const bi = bk.findIndex(b => med >= b.from && (b.to == null || med <= b.to));
+      if (bi >= 0) {
+        const b = bk[bi], frac = b.to == null ? 0.5 : (med - b.from + 0.5) / (b.to - b.from + 1), mx = L + slot * (bi + frac), right = mx > W * 0.7;
+        s += `<line class="cv-med" x1="${mx}" x2="${mx}" y1="${T - 4}" y2="${y(0)}"/><text class="cv-medt" x="${mx + (right ? -6 : 6)}" y="${T + 6}" text-anchor="${right ? 'end' : 'start'}">Median ${med}d</text>`;
+      }
+    }
     return s + '</svg>';
   };
   const chart = sized(draw, { height: H, hover: (box, svg, tip, W) => {
     const slot = (W - L - R) / n;
-    hoverLayer(box, svg, tip, { n, x: i => L + slot * i + slot / 2, plotTop: T, plotBottom: H - B, rows: i => ({ title: labels[i] + ' days', lines: [{ cls: 'cur', label: 'Customers', value: numText(+g.buckets[i].customers || 0, 'count') }],
-      note: Math.round(shares[i] * 100) + '% of ' + (ORD[g.order] || 'these') + 's came this long after the order before' }) });
+    hoverLayer(box, svg, tip, { n, x: i => L + slot * i + slot / 2, plotTop: T, plotBottom: H - B, rows: i => ({ title: (bk[i].to == null ? bk[i].from + '+ days' : bk[i].from + ' to ' + bk[i].to + ' days'), lines: [
+      { cls: 'cur', label: 'In these days', value: Math.round(shares[i] * 100) + '%' }, { cls: 'cum', label: 'By then', value: Math.round(cum[i] * 100) + '%' }],
+      note: numText(+bk[i].customers || 0, 'count') + ' customers' }) });
   } });
   return h('div', { class: 'cv-rp' }, h('div', { class: 'cv-rph' }, h('span', null, ORD[g.order] || 'Order ' + g.order), h('span', { class: 'muted' }, numText(g.customers, 'count') + ' customers')),
     h('div', { class: 'cv-rpm' }, med != null ? [h('b', { class: 'num' }, String(med)), h('span', null, med === 1 ? ' day, median' : ' days, median')] : h('span', { class: 'muted' }, 'No median yet')),
     chart, h('span', { class: 'cv-axl' }, 'Days since the order before'));
 }
 
-/* the Venn: two circles sized by orders touched, overlapping by the orders both touched (area-true by bisection) */
+/* the Venn: two circles sized by orders touched, overlapping by the orders both touched (area-true by bisection), the
+   counts inside, one size in both themes */
 function vennBlock(ov) {
   const { labels, counts } = ov.matrixPct || {};
   if (!labels || labels.length < 2) return null;
@@ -135,20 +153,28 @@ function vennBlock(ov) {
   const [a, b] = order;
   const nA = counts[a][a] || 0, nB = counts[b][b] || 0, both = Math.min(counts[a][b] || 0, nA, nB);
   if (!nA || !nB) return null;
-  const S = 120 / Math.sqrt(Math.max(nA, nB));
+  const S = 110 / Math.sqrt(Math.max(nA, nB));
   const rA = Math.sqrt(nA) * S, rB = Math.sqrt(nB) * S;
-  const lens = (d) => { if (d >= rA + rB) return 0; if (d <= Math.abs(rA - rB)) return Math.PI * Math.min(rA, rB) ** 2;
+  const lens = d => {
+    if (d >= rA + rB) return 0;
+    if (d <= Math.abs(rA - rB)) return Math.PI * Math.min(rA, rB) ** 2;
     const x = (d * d + rA * rA - rB * rB) / (2 * d * rA), y = (d * d + rB * rB - rA * rA) / (2 * d * rB);
-    return rA * rA * Math.acos(Math.max(-1, Math.min(1, x))) + rB * rB * Math.acos(Math.max(-1, Math.min(1, y))) - 0.5 * Math.sqrt(Math.max(0, (-d + rA + rB) * (d + rA - rB) * (d - rA + rB) * (d + rA + rB))); };
+    return rA * rA * Math.acos(Math.max(-1, Math.min(1, x))) + rB * rB * Math.acos(Math.max(-1, Math.min(1, y))) - 0.5 * Math.sqrt(Math.max(0, (-d + rA + rB) * (d + rA - rB) * (d - rA + rB) * (d + rA + rB)));
+  };
   const want = both * S * S * Math.PI;
   let lo = Math.abs(rA - rB), hi = rA + rB;
   for (let k = 0; k < 60; k++) { const mid = (lo + hi) / 2; if (lens(mid) > want) lo = mid; else hi = mid; }
   const dist = (lo + hi) / 2;
-  const W = Math.max(360, rA + rB + dist + 40), H = Math.max(rA, rB) * 2 + 24;
-  const cxA = 20 + rA, cxB = cxA + dist, cy = H / 2;
+  const H = Math.max(rA, rB) * 2 + 24, W = Math.max(rA + dist + rB + 24, 300);
+  const cxA = (W - (rA + dist + rB)) / 2 + rA, cxB = cxA + dist, cy = H / 2;
   const nameA = CH[chId(labels[a])] || labels[a], nameB = CH[chId(labels[b])] || labels[b];
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="100%" style="max-width:${W}px" role="img" aria-label="${esc(nameA)} and ${esc(nameB)} overlap">
-    <circle class="cv-va" cx="${cxA}" cy="${cy}" r="${rA}"/><circle class="cv-vb" cx="${cxB}" cy="${cy}" r="${rB}"/></svg>`;
+  const xOnlyA = Math.max(cxA - rA * 0.5, (cxA - rA + (cxB - rB)) / 2), xBoth = (Math.max(cxA - rA, cxB - rB) + Math.min(cxA + rA, cxB + rB)) / 2, xOnlyB = Math.min(cxB + rB * 0.5, (cxA + rA + cxB + rB) / 2);
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" style="max-width:100%;height:auto" role="img" aria-label="${esc(nameA)} and ${esc(nameB)}: ${nA - both} only ${esc(nameA)}, ${both} both, ${nB - both} only ${esc(nameB)}">
+    <circle class="cv-va" cx="${cxA}" cy="${cy}" r="${rA}"/><circle class="cv-vb" cx="${cxB}" cy="${cy}" r="${rB}"/>
+    <text class="cv-vl" x="${cxA}" y="${cy - rA * 0.5}" text-anchor="middle">${esc(nameA)}</text><text class="cv-vl" x="${cxB}" y="${cy - rB * 0.5}" text-anchor="middle">${esc(nameB)}</text>
+    <text class="cv-vn" x="${xOnlyA}" y="${cy + 6}" text-anchor="middle">${esc(numText(nA - both, 'count'))}</text>
+    <text class="cv-vn" x="${xBoth}" y="${cy + 6}" text-anchor="middle">${esc(numText(both, 'count'))}</text>
+    <text class="cv-vn" x="${xOnlyB}" y="${cy + 6}" text-anchor="middle">${esc(numText(nB - both, 'count'))}</text></svg>`;
   const pct = (x, n) => (n ? Math.round((x / n) * 100) + '%' : '');
   const logo = id => { const n = id ? svgNode(sourceLogo(id, 16)) : null; if (n) n.setAttribute('aria-hidden', 'true'); return n; };
   const stat = (cls, title, n, sub) => h('div', { class: 'cv-vs ' + cls }, h('span', { class: 'cv-vk' }, title), h('b', { class: 'num' }, numText(n, 'count')), h('span', { class: 'muted' }, sub));
@@ -164,41 +190,49 @@ function vennBlock(ov) {
       others.length ? h('ul', { class: 'cv-vo' }, others) : null));
 }
 
-/* the cohort grid: months since first order across, cumulative sales per customer, shaded; outlined once paid back */
+/* the cohort grid (Peel / Triple Whale style): oldest first so the triangle reads down, months since first order
+   across, cumulative sales per customer shaded, the month each cohort paid back its cost to win outlined, and the
+   average weighted by customers */
 function cohortGrid(cohorts, cur) {
-  const rows = cohorts.filter(c => c && c.customers > 0).slice(-12);
-  if (!rows.length) return null;
-  const hasMonths = rows.some(r => Array.isArray(r.ltv_by_month) && r.ltv_by_month.some(okN));
+  const has = r => Array.isArray(r.ltv_by_month) && r.ltv_by_month.some(okN);
+  const hasMonths = cohorts.some(has);
   const cols = hasMonths ? Array.from({ length: 12 }, (_, i) => ({ id: i, label: 'Month ' + (i + 1), get: r => (r.ltv_by_month || [])[i] }))
     : [{ id: 'ltv_90', label: 'Day 90', get: r => r.ltv_90 }, { id: 'ltv_365', label: 'Day 365', get: r => r.ltv_365 }, { id: 'ltv_now', label: 'So far', get: r => r.ltv_now }];
+  const rows = cohorts.filter(c => c && c.customers > 0 && cols.some(col => okN(col.get(c)))).slice(-12);
+  if (!rows.length) return null;
   const vals = rows.flatMap(r => cols.map(c => c.get(r))).filter(okN).map(Number);
-  if (!vals.length) return null;
   const lo = Math.min(...vals), hi = Math.max(...vals);
-  const shade = v => { const t = hi > lo ? (v - lo) / (hi - lo) : 0.5; return `color-mix(in oklab, var(--data) ${Math.round(8 + t * 72)}%, var(--surface))`; };
-  const ink = v => ((hi > lo ? (v - lo) / (hi - lo) : 0.5) > 0.62 ? 'var(--on-brand)' : 'var(--ink)');
+  const tOf = v => (hi > lo ? (v - lo) / (hi - lo) : 0.5);
+  const shade = v => `color-mix(in oklab, var(--data) ${Math.round(10 + tOf(v) * 80)}%, var(--surface))`;
+  const ink = v => (tOf(v) > 0.8 ? 'var(--on-brand)' : 'var(--ink)');
+  const cell = (v, extra, title) => (okN(v) ? h('td', { class: 'cv-c num' + (extra || ''), style: { background: shade(+v), color: ink(+v) }, title }, '$' + Math.round(+v).toLocaleString('en-US')) : h('td', { class: 'cv-e' }));
   const head = h('tr', null, h('th', { class: 'l' }, 'First order'), h('th', null, 'Customers'), h('th', null, 'Cost to win'), cols.map(c => h('th', null, c.label)));
-  const body = rows.slice().reverse().map(r => h('tr', null,
-    h('th', { class: 'l', scope: 'row' }, monthName(r.month)),
-    h('td', { class: 'num' }, numText(r.customers, 'count')),
-    h('td', { class: 'num' }, okN(r.cac) ? numText(r.cac, 'money', { cur }) : ''),
-    cols.map(c => { const v = c.get(r); if (!okN(v)) return h('td', { class: 'cv-e' });
-      const paid = okN(r.cac) && +v >= +r.cac;
-      return h('td', { class: 'cv-c num' + (paid ? ' paid' : ''), style: { background: shade(+v), color: ink(+v) }, title: monthName(r.month) + ', ' + c.label + ': ' + numText(v, 'money', { cur }) + ' per customer' + (paid ? ', paid back' : '') }, numText(v, 'money_precise', { cur }).replace(/\.\d+$/, '')); })));
+  const body = rows.map(r => {
+    const paidAt = okN(r.cac) ? cols.findIndex(c => okN(c.get(r)) && +c.get(r) >= +r.cac) : -1;
+    return h('tr', null, h('th', { class: 'l', scope: 'row' }, monthName(r.month)), h('td', { class: 'num' }, numText(r.customers, 'count')), h('td', { class: 'num' }, okN(r.cac) ? numText(r.cac, 'money', { cur }) : ''),
+      cols.map((c, i) => cell(c.get(r), i === paidAt ? ' paid' : '', monthName(r.month) + ', ' + c.label + ': ' + numText(c.get(r), 'money', { cur }) + ' per customer' + (i === paidAt ? ', paid back here' : ''))));
+  });
+  const avg = cols.map(c => { let t = 0, n = 0; rows.forEach(r => { const v = c.get(r); if (okN(v)) { t += +v * r.customers; n += r.customers; } }); return n ? t / n : null; });
+  let cn = 0, ct = 0;
+  rows.forEach(r => { if (okN(r.cac)) { ct += +r.cac * r.customers; cn += r.customers; } });
+  const foot = h('tr', { class: 'cv-avg' }, h('th', { class: 'l', scope: 'row' }, 'Average'), h('td', { class: 'num' }, numText(rows.reduce((t, r) => t + r.customers, 0), 'count')), h('td', { class: 'num' }, cn ? numText(ct / cn, 'money', { cur }) : ''),
+    avg.map(v => (okN(v) ? h('td', { class: 'num' }, '$' + Math.round(v).toLocaleString('en-US')) : h('td'))));
   return h('div', { class: 'cv-grid' },
-    h('div', { class: 'cv-gwrap' }, h('table', { class: 'cv-gt' }, h('thead', null, head), h('tbody', null, body))),
-    h('div', { class: 'cv-lg' }, h('span', null, h('i', { class: 'sw ramp' }), 'Darker = more sales per customer'), h('span', null, h('i', { class: 'sw paid' }), 'Outlined = paid back the cost to win'),
-      hasMonths ? h('span', null, 'Blank = the cohort is not that old yet') : null));
+    h('div', { class: 'cv-gwrap' }, h('table', { class: 'cv-gt' }, h('thead', null, head), h('tbody', null, body), h('tfoot', null, foot))),
+    h('div', { class: 'cv-lg' }, h('span', null, h('i', { class: 'sw ramp' }), 'Stronger color = more sales per customer'), h('span', null, h('i', { class: 'sw paid' }), 'Outlined = the month it paid back its cost to win'),
+      hasMonths ? h('span', null, 'Blank = not that old yet') : null));
 }
 
 const CSS = `
-.cv { display: grid; gap: 20px; }
+.cv { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; min-width: 0; }
+.cv > *, .cv-sec > * { min-width: 0; }
 .cv-tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
 .cv-tile { display: grid; gap: 6px; padding: 18px 20px; border-radius: var(--r-card); background: var(--surface); box-shadow: var(--sh-1); min-width: 0; }
 .cv-tl { font-size: 12.5px; color: var(--muted); font-weight: 500; }
-.cv-tv { font-family: 'Bricolage Grotesque', inherit; font-size: 32px; line-height: 1.05; font-weight: 600; letter-spacing: -.015em; color: var(--data); }
+.cv-tv { font-family: 'Bricolage Grotesque', inherit; font-size: 32px; line-height: 1.05; font-weight: 600; letter-spacing: -.015em; color: var(--ink); }
 .cv-tile.good .cv-tv { color: var(--good); } .cv-tile.bad .cv-tv { color: var(--bad); }
 .cv-ts { font-size: 12.5px; color: var(--ink-2); }
-.cv-sec { display: grid; gap: 14px; padding: 22px 24px 20px; border-radius: var(--r-card); background: var(--surface); box-shadow: var(--sh-1); min-width: 0; }
+.cv-sec { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; padding: 22px 24px 20px; border-radius: var(--r-card); background: var(--surface); box-shadow: var(--sh-1); min-width: 0; }
 .cv-h { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 14px; }
 .cv-h h2 { margin: 0; font-size: 16px; font-weight: 650; color: var(--ink); letter-spacing: -.005em; }
 .cv-when { font-size: 12.5px; color: var(--muted); }
@@ -206,33 +240,39 @@ const CSS = `
 .cv-say.muted, .cv .muted { color: var(--muted); }
 .cv-lg { display: flex; flex-wrap: wrap; gap: 8px 18px; font-size: 12px; color: var(--muted); }
 .cv-lg span { display: inline-flex; align-items: center; gap: 6px; }
-.sw.aft { background: var(--data-2); }
+.sw.aft, .v7c-l .sw.aft { background: var(--data-2); }
 .sw.dash { height: 0; width: 14px; border-radius: 0; border-top: 2px dashed var(--ink-2); }
 .sw.ramp { background: linear-gradient(90deg, color-mix(in oklab, var(--data) 10%, var(--surface)), var(--data)); width: 22px; }
 .sw.paid { background: var(--surface); box-shadow: inset 0 0 0 2px var(--ink); }
-.v7c-l .sw.aft { background: var(--data-2); }
+.sw.bar { background: var(--data); }
+.sw.cum, .v7c-l .sw.cum { background: var(--v7-cmp); border-radius: 50%; }
+.sw.med { width: 0; height: 12px; border-radius: 0; border-left: 2px dashed var(--ink); }
 .cv-rt { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
-.cv-rt.one { grid-template-columns: minmax(0, 1fr); max-width: 560px; }
+.cv-rt.one { grid-template-columns: minmax(0, 1fr); max-width: 620px; }
 .cv-rp { display: grid; gap: 4px; padding: 16px 16px 10px; border-radius: 14px; box-shadow: inset 0 0 0 1px var(--line); min-width: 0; }
 .cv-rph { display: flex; justify-content: space-between; gap: 8px; font-size: 12.5px; font-weight: 600; color: var(--ink); }
 .cv-rph .muted { font-weight: 400; }
 .cv-rpm { display: flex; align-items: baseline; gap: 2px; margin-bottom: 4px; font-size: 13px; color: var(--ink-2); }
-.cv-rpm b { font-family: 'Bricolage Grotesque', inherit; font-size: 30px; font-weight: 600; color: var(--data); letter-spacing: -.01em; margin-right: 4px; }
-.cv-bar { fill: color-mix(in oklab, var(--data) 45%, var(--surface)); transition: opacity 120ms ease; }
-.cv-bar.med { fill: var(--data); }
-.cv-bv { fill: var(--ink-2); font-size: 10.5px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.cv-rpm b { font-family: 'Bricolage Grotesque', inherit; font-size: 30px; font-weight: 600; color: var(--ink); letter-spacing: -.01em; margin-right: 4px; }
+.cv-bar { fill: var(--data); transition: opacity 120ms ease; }
+.cv-cum { fill: none; stroke: var(--v7-cmp); stroke-width: 2; stroke-linejoin: round; }
+.cv-cumd { fill: var(--surface); stroke: var(--v7-cmp); stroke-width: 2; }
+.cv-med { stroke: var(--ink); stroke-width: 1.5; stroke-dasharray: 3 3; }
+.cv-medt { fill: var(--ink); font-size: 11px; font-weight: 650; paint-order: stroke; stroke: var(--surface); stroke-width: 4px; }
 .cv-axl { font-size: 11px; color: var(--muted); text-align: center; }
-.cv-venn { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 24px; align-items: center; }
-.cv-vpic { display: grid; place-items: center; }
-.cv-va { fill: color-mix(in oklab, var(--src-meta) 22%, transparent); stroke: var(--src-meta); stroke-width: 1.5; }
-.cv-vb { fill: color-mix(in oklab, var(--src-google) 22%, transparent); stroke: var(--src-google); stroke-width: 1.5; }
+.cv-venn { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 24px; align-items: center; }
+.cv-vpic { display: grid; place-items: center; min-width: 0; }
+.cv-va { fill: color-mix(in oklab, var(--src-meta) 20%, transparent); stroke: var(--src-meta); stroke-width: 1.5; }
+.cv-vb { fill: color-mix(in oklab, var(--src-google) 20%, transparent); stroke: var(--src-google); stroke-width: 1.5; }
+.cv-vn { fill: var(--ink); font-size: 17px; font-weight: 700; font-variant-numeric: tabular-nums; paint-order: stroke; stroke: var(--surface); stroke-width: 4px; }
+.cv-vl { fill: var(--ink-2); font-size: 12px; font-weight: 600; }
 .cv-vside { display: grid; gap: 10px; }
 .cv-vs { display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; padding: 12px 14px; border-radius: 12px; box-shadow: inset 0 0 0 1px var(--line); }
 .cv-vs .cv-vk { font-size: 12.5px; font-weight: 600; color: var(--ink); display: inline-flex; align-items: center; gap: 8px; }
 .cv-vs .cv-vk::before { content: ''; width: 10px; height: 10px; border-radius: 3px; }
 .cv-vs.a .cv-vk::before { background: var(--src-meta); }
 .cv-vs.b .cv-vk::before { background: var(--src-google); }
-.cv-vs.ab .cv-vk::before { background: linear-gradient(90deg, var(--src-meta) 50%, var(--src-google) 50%); }
+.cv-vs.ab .cv-vk::before { background: color-mix(in oklab, var(--src-meta) 50%, var(--src-google)); }
 .cv-vs b { font-size: 20px; font-weight: 650; text-align: right; grid-row: span 2; align-self: center; }
 .cv-vs .muted { font-size: 12px; }
 .cv-vo { list-style: none; margin: 4px 0 0; padding: 0; display: grid; gap: 6px; font-size: 12.5px; }
@@ -244,8 +284,10 @@ const CSS = `
 .cv-gt thead th.l { color: var(--muted); font-weight: 500; }
 .cv-gt td { padding: 7px 8px; text-align: right; white-space: nowrap; color: var(--ink-2); border-radius: 6px; }
 .cv-gt td.cv-c { font-weight: 600; }
-.cv-gt td.cv-c.paid { box-shadow: inset 0 0 0 1.5px var(--ink); }
+.cv-gt td.cv-c.paid { box-shadow: inset 0 0 0 2px var(--ink); }
 .cv-gt td.cv-e { background: var(--surface-2); }
+.cv-gt tfoot th, .cv-gt tfoot td { padding-top: 10px; font-weight: 650; color: var(--ink); text-align: right; box-shadow: inset 0 1px 0 var(--line-strong); border-radius: 0; }
+.cv-gt tfoot th.l { text-align: left; }
 @media (max-width: 1100px) { .cv-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } .cv-rt { grid-template-columns: minmax(0, 1fr); } .cv-venn { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 600px) { .cv-sec { padding: 16px; } .cv-tv { font-size: 26px; } .cv-tile { padding: 14px; } .cv-tiles { gap: 10px; } }
 `;

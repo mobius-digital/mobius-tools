@@ -108,32 +108,52 @@ export function columnsChart({ cur, prev, labels, tipTitle, format, goal, height
 export function barPath(x, y, w, hh) { const r = Math.min(4, w / 2, hh); return `M${x},${y + hh}V${y + r}Q${x},${y} ${x + r},${y}H${x + w - r}Q${x + w},${y} ${x + w},${y + r}V${y + hh}Z`; }
 
 /** Lines: this period (orange, a soft fill under it) against the compare period (gray, dashed). */
-export function linesChart({ cur, prev, labels, tipTitle, format, goal, goalLabel = 'Goal', height = 240, names, fill = true, prevSolid = false }) {
+export function linesChart({ cur, prev, labels, tipTitle, format, goal, goalLabel = 'Goal', height = 240, names, fill = true, prevSolid = false, xs = null, fit = false, marker = null }) {
   const n = Math.max(cur.length, prev ? prev.length : 0);
-  const max = Math.max(...cur.filter(okN), ...(prev || []).filter(okN), okN(goal) ? goal : 0);
-  const { top, step } = niceMax(max * 1.04);
-  const L = 46, R = 8, T = 10, B = 26, H = height;
+  const all = [...cur.filter(okN), ...(prev || []).filter(okN), ...(okN(goal) ? [goal] : [])].map(Number);
+  const max = Math.max(...all, 0);
+  /* a ratio line is read for its shape: fit the axis to the values (and the goal) instead of starting at zero */
+  let lo = 0;
+  const span = fit && all.length ? Math.max(...all) - Math.min(...all) : 0;
+  const nm = fit && all.length ? niceMax(Math.max(span, max * 0.15)) : niceMax(max * 1.04);
+  const step = nm.step;
+  if (fit && all.length) lo = Math.max(0, Math.floor((Math.min(...all) - step * 0.5) / step) * step);
+  const top = fit && all.length ? Math.ceil((max + step * 0.25) / step) * step : nm.top;
+  const L = 46, R = 8, T = 12, B = 26, H = height;
+  /* x: even steps, or real positions when xs is given (days 0 to 365 spaced as days) */
+  const xAt = (pw, i) => (xs ? L + (pw * (xs[i] - xs[0])) / Math.max(1, xs[xs.length - 1] - xs[0]) : L + (n === 1 ? pw / 2 : (pw * i) / (n - 1)));
   const draw = W => {
     const pw = W - L - R, ph = H - T - B;
-    const x = i => L + (n === 1 ? pw / 2 : (pw * i) / (n - 1)), y = v => T + ph - (v / top) * ph;
+    const x = i => xAt(pw, i), y = v => T + ph - ((v - lo) / (top - lo)) * ph;
     const path = a => { let d = '', pen = false; a.forEach((v, i) => { if (!okN(v)) { pen = false; return; } d += (pen ? 'L' : 'M') + x(i).toFixed(1) + ',' + y(v).toFixed(1); pen = true; }); return d; };
-    let s = `<svg xmlns="${NS}" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(names.cur)} against ${esc(names.prev || 'nothing')}">`;
-    s += `<defs><linearGradient id="v7fill" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--data)" stop-opacity=".22"/><stop offset="1" stop-color="var(--data)" stop-opacity="0"/></linearGradient></defs>`;
-    for (let v = 0; v <= top + 1e-9; v += step) s += `<line class="v7c-g${v === 0 ? ' base' : ''}" x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}"/><text class="v7c-ax" x="${L - 8}" y="${y(v) + 4}" text-anchor="end">${esc(axisText(v, format))}</text>`;
-    const every = Math.ceil(n / Math.max(2, Math.floor(pw / 56)));
-    for (let i = 0; i < n; i++) if (i % every === 0 || i === n - 1) s += `<text class="v7c-ax" x="${x(i)}" y="${H - 8}" text-anchor="${i === 0 && n > 1 ? 'start' : i === n - 1 && n > 1 ? 'end' : 'middle'}">${esc(labels[i] || '')}</text>`;
-    if (okN(goal)) s += `<line class="v7c-goal" x1="${L}" x2="${W - R}" y1="${y(goal)}" y2="${y(goal)}"/><text class="v7c-gl" x="${W - R}" y="${y(goal) - 5}" text-anchor="end">${esc(goalLabel)} ${esc(numText(goal, format))}</text>`;
-    if (prev) s += `<path class="v7c-pl${prevSolid ? ' solid' : ''}" d="${path(prev)}"/>`;
+    let s = `<svg xmlns="${NS}" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(names.cur)}${names.prev ? ' against ' + esc(names.prev) : ''}">`;
+    s += `<defs><linearGradient id="v7fill" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--data)" stop-opacity=".18"/><stop offset="1" stop-color="var(--data)" stop-opacity="0"/></linearGradient></defs>`;
+    for (let v = lo; v <= top + 1e-9; v += step) s += `<line class="v7c-g${v === lo ? ' base' : ''}" x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}"/><text class="v7c-ax" x="${L - 8}" y="${y(v) + 4}" text-anchor="end">${esc(axisText(v, format))}</text>`;
+    const every = xs ? 1 : Math.ceil(n / Math.max(2, Math.floor(pw / 56)));
+    let lastX = -1e9;
+    for (let i = 0; i < n; i++) {
+      if (!(i % every === 0 || i === n - 1)) continue;
+      if (xs && x(i) - lastX < 44 && i !== n - 1) continue;
+      lastX = x(i);
+      s += `<text class="v7c-ax" x="${x(i)}" y="${H - 8}" text-anchor="${i === 0 && n > 1 ? 'start' : i === n - 1 && n > 1 ? 'end' : 'middle'}">${esc(labels[i] || '')}</text>`;
+    }
+    if (okN(goal)) s += `<line class="v7c-goal" x1="${L}" x2="${W - R}" y1="${y(goal)}" y2="${y(goal)}"/><text class="v7c-gl" x="${W - R}" y="${y(goal) - 6}" text-anchor="end">${esc(goalLabel)} ${esc(numText(goal, format))}</text>`;
     const lastCur = cur.reduce((k, v, i) => (okN(v) ? i : k), -1);
-    if (fill && lastCur > 0) { const first = cur.findIndex(okN); s += `<path fill="url(#v7fill)" d="${path(cur)}L${x(lastCur)},${y(0)}L${x(first)},${y(0)}Z"/>`; }
+    if (fill && lastCur > 0) { const first = cur.findIndex(okN); s += `<path fill="url(#v7fill)" d="${path(cur)}L${x(lastCur)},${y(lo)}L${x(first)},${y(lo)}Z"/>`; }
+    if (prev) s += `<path class="v7c-pl${prevSolid ? ' solid' : ''}" d="${path(prev)}"/>`;
     s += `<path class="v7c-cl" d="${path(cur)}"/>`;
-    for (let i = 0; i < n; i++) { if (okN(cur[i])) s += `<circle class="v7c-dot" data-i="${i}" cx="${x(i)}" cy="${y(cur[i])}" r="4"/>`; if (prev && okN(prev[i])) s += `<circle class="v7c-dot cmp" data-i="${i}" cx="${x(i)}" cy="${y(prev[i])}" r="3.5"/>`; }
+    for (let i = 0; i < n; i++) { if (okN(cur[i])) s += `<circle class="v7c-dot" data-i="${i}" cx="${x(i)}" cy="${y(cur[i])}" r="4"/>`; if (prev && okN(prev[i])) s += `<circle class="v7c-dot cmp${prevSolid ? ' aft' : ''}" data-i="${i}" cx="${x(i)}" cy="${y(prev[i])}" r="3.5"/>`; }
     if (lastCur >= 0) s += `<circle class="v7c-end" cx="${x(lastCur)}" cy="${y(cur[lastCur])}" r="4.5"/>`;
+    /* a marked moment (payback): a dot on the line and its words */
+    if (marker && okN(marker.x) && okN(marker.y) && xs) {
+      const mx = L + (pw * (marker.x - xs[0])) / Math.max(1, xs[xs.length - 1] - xs[0]), my = y(marker.y);
+      s += `<line class="v7c-mk" x1="${mx}" x2="${mx}" y1="${my}" y2="${y(lo)}"/><circle class="v7c-mkd" cx="${mx}" cy="${my}" r="5.5"/><text class="v7c-mkt" x="${mx + 9}" y="${my - 10}">${esc(marker.label)}</text>`;
+    }
     return s + '</svg>';
   };
   return sized(draw, { height: H, hover: (box, svg, tip, W) => {
     const pw = W - L - R;
-    hoverLayer(box, svg, tip, { n, x: i => L + (n === 1 ? pw / 2 : (pw * i) / (n - 1)), plotTop: T, plotBottom: H - B, rows: i => tipTitle(i, cur[i], prev ? prev[i] : null) });
+    hoverLayer(box, svg, tip, { n, x: i => xAt(pw, i), plotTop: T, plotBottom: H - B, rows: i => tipTitle(i, cur[i], prev ? prev[i] : null) });
   } });
 }
 
@@ -300,7 +320,7 @@ async function drawCompare(el, S, m, { fmt, cur, oneDay, goal }) {
     if (a && a.some(okN)) {
       const labels = a.map((_, i) => hourName(i));
       el.replaceChildren(secHead(ratio ? 'Running ' + m.label + ' by the hour' : m.label + ' so far, by the hour', names, !!b),
-        linesChart({ cur: a, prev: b, labels, format: fmt, goal: ratio ? goal : null, names, fill: !ratio,
+        linesChart({ cur: a, prev: b, labels, format: fmt, goal: ratio ? goal : null, names, fill: !ratio, fit: ratio,
           tipTitle: (i, v, pv) => ({ title: 'By ' + hourName(i + 1 > 23 ? 23 : i + 1), lines: [{ cls: 'cur', label: shortDay(S.win.from), value: numText(v, fmt, { cur }) }, b ? { cls: 'cmp', label: shortDay(cw.from), value: numText(pv, fmt, { cur }) } : null].filter(Boolean), note: deltaNote(v, pv, fmt) }) }));
       return;
     }
@@ -319,7 +339,7 @@ async function drawCompare(el, S, m, { fmt, cur, oneDay, goal }) {
   const labels = series.map(p => shortDay(p.date));
   const tip = (vals, pvals) => (i, v, pv) => ({ title: dayName(series[i].date), lines: [{ cls: 'cur', label: 'This period', value: numText(v, fmt, { cur }) }, pvals ? { cls: 'cmp', label: prevS[i] ? shortDay(prevS[i].date) : 'Compare', value: numText(pv, fmt, { cur }) } : null].filter(Boolean), note: deltaNote(v, pv, fmt) });
   if (ratio || !SUMS.has(fmt)) {
-    el.replaceChildren(secHead(m.label + ' by day', names, !!prevV), linesChart({ cur: curV, prev: prevV, labels, format: fmt, goal, names, fill: false, tipTitle: tip(curV, prevV) }));
+    el.replaceChildren(secHead(m.label + ' by day', names, !!prevV), linesChart({ cur: curV, prev: prevV, labels, format: fmt, goal, names, fill: false, fit: true, tipTitle: tip(curV, prevV) }));
     return;
   }
   /* a sum: by day as columns, or the running total as lines (the switch remembers per panel) */
@@ -338,6 +358,7 @@ async function drawCompare(el, S, m, { fmt, cur, oneDay, goal }) {
 function deltaNote(v, pv, fmt) {
   if (!okN(v) || !okN(pv) || !+pv) return null;
   const d = v / pv - 1;
+  if (Math.abs(d) < 0.005) return 'No change';
   return (d >= 0 ? 'Up ' : 'Down ') + Math.abs(Math.round(d * 100)) + '%' + (fmt === 'ratio' ? '' : ', ' + (v - pv >= 0 ? '+' : '-') + numText(Math.abs(v - pv), fmt));
 }
 function secHead(title, names, withCmp, right) {
@@ -399,8 +420,8 @@ export const V7_CSS = `
 .v7-op { color: var(--muted); font-size: 16px; }
 .v7-goal { display: grid; gap: 8px; max-width: 520px; }
 .v7-goal-t { position: relative; height: 8px; border-radius: 99px; background: var(--surface-3); }
-.v7-goal-t .fillv { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 99px; background: var(--grad-h); }
-.v7-goal.miss .v7-goal-t .fillv { background: linear-gradient(90deg, var(--data-2), var(--data)); }
+.v7-goal-t .fillv { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 99px; background: var(--good); }
+.v7-goal.miss .v7-goal-t .fillv { background: var(--bad); }
 .v7-goal-t .tick { position: absolute; top: -4px; bottom: -4px; width: 2px; margin-left: -1px; border-radius: 2px; background: var(--ink); }
 .v7-goal-t .tick.be { background: var(--muted); }
 .v7-goal-l { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 12.5px; color: var(--muted); }
@@ -441,7 +462,11 @@ export const V7_CSS = `
 .v7c-dot.on { opacity: 1; }
 .v7c-end { fill: var(--data); stroke: var(--surface); stroke-width: 2; }
 .v7c-goal { stroke: var(--ink-2); stroke-width: 1.25; stroke-dasharray: 4 4; }
-.v7c-gl { fill: var(--ink-2); font-size: 11px; font-weight: 600; }
+.v7c-gl { fill: var(--ink-2); font-size: 11px; font-weight: 600; paint-order: stroke; stroke: var(--surface); stroke-width: 4px; }
+.v7c-dot.aft { stroke: var(--data-2); }
+.v7c-mk { stroke: var(--ink-2); stroke-width: 1; stroke-dasharray: 2 3; }
+.v7c-mkd { fill: var(--surface); stroke: var(--ink); stroke-width: 2.5; }
+.v7c-mkt { fill: var(--ink); font-size: 12px; font-weight: 650; paint-order: stroke; stroke: var(--surface); stroke-width: 4px; }
 .v7c-x { stroke: var(--line-strong); stroke-width: 1; pointer-events: none; transition: opacity 100ms ease; }
 .v7c svg:hover .v7c-bar:not(.on), .v7c svg:hover .v7c-cmp:not(.on) { opacity: .55; }
 .v7c-tip { position: absolute; left: 0; top: 0; z-index: 2; display: grid; gap: 4px; min-width: 170px; padding: 10px 12px; border-radius: 10px; background: var(--tip-bg); color: var(--tip-fg); font-size: 12px; pointer-events: none; opacity: 0; transition: opacity 120ms ease; box-shadow: var(--sh-2); }
@@ -471,7 +496,9 @@ export const V7_CSS = `
 .v7-sk i.tall { height: 240px; width: 100%; }
 @media (max-width: 767px) {
   .v7-mx .mp-h { flex-wrap: wrap; }
-  .v7-hc { order: 3; width: 100%; justify-content: flex-start; margin-left: 0; flex-wrap: nowrap; }
+  .v7-hc { order: 3; width: 100%; justify-content: flex-start; margin-left: 0; flex-wrap: wrap; }
+  .v7-hc .v7-win { flex: 1 1 100%; }
+  .v7-hc .v7-cmp { flex: 1 1 auto; }
   .v7-win { min-width: 0; overflow: hidden; } .v7-win span { overflow: hidden; text-overflow: ellipsis; }
   .v7-lg { flex-wrap: wrap; gap: 4px 12px; } .v7-lg span { white-space: normal; }
   .v7-big { font-size: 42px; }

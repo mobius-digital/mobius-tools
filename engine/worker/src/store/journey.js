@@ -18,9 +18,11 @@ const gapBuckets = repeaters => GAP_BINS.map(([from, to]) => ({ from, to, custom
 
 /* Repeat timing by order number (Wellcopy style): for the 2nd, 3rd and 4th order, the days since the order before it,
    in the same bins, with the median. Additive: gap_buckets above stays the 2nd order. */
+/* equal 15 day bins to 180, then 180+, so the bars can be drawn at equal width honestly */
+const ORDER_BINS = [...Array.from({ length: 12 }, (_, i) => [i * 15, i * 15 + 14]), [180, null]];
 const gapByOrder = people => [2, 3, 4].map(n => {
   const g = people.filter(c => c.orders.length >= n).map(c => dayDiff(c.orders[n - 2].date, c.orders[n - 1].date));
-  return { order: n, customers: g.length, median_days: median(g), buckets: GAP_BINS.map(([from, to]) => ({ from, to, customers: g.filter(d => d >= from && (to == null || d <= to)).length })) };
+  return { order: n, customers: g.length, median_days: median(g), buckets: ORDER_BINS.map(([from, to]) => ({ from, to, customers: g.filter(d => d >= from && (to == null || d <= to)).length })) };
 });
 const NO_ORDERS = 'No order history from Triple Whale yet. It fills in overnight once the brand has a Triple Whale shop.';
 
