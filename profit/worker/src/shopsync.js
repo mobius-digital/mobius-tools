@@ -58,7 +58,7 @@
  * CANCELLED ORDERS (2026-12-02): cancelled orders stay out of sales and refunds (above), and the page says how many were
  * left out ("2 cancelled orders ($289) not counted", under Refunds on Store > Sales). On every orders-money day the read
  * also writes cancelled_orders / cancelled_sales (a non-test order with cancelledAt, counted on its createdAt day in the
- * store's time zone, valued at its totalPriceSet, any payment state) and web_cancelled_orders / web_cancelled_sales (the
+ * store's time zone, valued at the money paid and given back, totalRefundedSet, so a never-paid cancel counts as $0) and web_cancelled_orders / web_cancelled_sales (the
  * same over sourceName 'web'). A ShopifyQL-money day writes all four NULL: ShopifyQL books a cancelled order as a sale and
  * a return, so on that day the cancelled orders ARE counted, and "not counted" would be false. NULL = not known there.
  * Rows only carry them once the day is read again by code that writes them (the hourly 3 days, the daily 14-day re-read
@@ -218,12 +218,13 @@ export function addMoney(byDay, o, tz) {
 }
 
 /** Add one cancelled order (not a test, cancelledAt set) to the per-day cancelled sums: { orders, sales } by createdAt
-    day in the store's time zone, valued at totalPriceSet. Anything else is not counted here. */
+    day in the store's time zone. `sales` is the money actually paid and given back (totalRefundedSet), so a cancel
+    that was never paid adds to the count and $0 to the money (2026-12-02: the parent session, for Cole). */
 export function addCancelled(byDay, o, tz) {
   if (!o || o.test || !o.cancelledAt) return;
   const c = (byDay[dayIn(o.createdAt, tz)] ??= { orders: 0, sales: 0 });
   c.orders++;
-  c.sales = round2(c.sales + amt(o.totalPriceSet));
+  c.sales = round2(c.sales + amt(o.totalRefundedSet));
 }
 
 /** The cancelled columns for one orders-money day (a day with none is a real zero). */
