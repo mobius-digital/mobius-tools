@@ -41,7 +41,8 @@ const many = {
           AND model = :model AND date BETWEEN :from AND :to AND ${META_ATTR} GROUP BY act_id, date` },
   attrPlatformMany: { scope: 'brands',
     sql: `SELECT act_id, date, SUM(revenue) rev, SUM(orders) ord FROM tw_ad_attr WHERE {{brands:act_id}} AND act_id IN (:acts)
-          AND model = :model AND date BETWEEN :from AND :to AND platform = :platform GROUP BY act_id, date` },
+          AND model = :model AND date BETWEEN :from AND :to AND (platform = :platform OR (:platform = 'snapchat' AND platform LIKE 'snapchat%'))
+          GROUP BY act_id, date` },
   trackerDaysMany: { scope: 'brands',
     sql: `SELECT act_id, date, metric, value FROM tw_daily WHERE {{brands:act_id}} AND act_id IN (:acts)
           AND date BETWEEN :from AND :to AND metric IN (:metrics)` },

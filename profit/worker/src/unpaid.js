@@ -4,9 +4,9 @@
  *
  * How it is read:
  *  - An order counts here only when Triple Whale gave it NO touch under last platform click on a platform that has a
- *    paid row (tw_order_touch, model lastPlatformClick, platform meta, google, tiktok or pinterest) and its own last click
+ *    paid row (tw_order_touch, model lastPlatformClick, platform meta, google, tiktok, pinterest or snapchat) and its own last click
  *    source (tw_orders.source) is not one of those platforms. So no order is in a paid row and here at once, and an order
- *    credited only to a platform with no paid row (Snapchat, an "other ads" source) lands here under its own source.
+ *    credited only to a platform with no paid row (YouTube, an "other ads" source) lands here under its own source.
  *  - The window starts no earlier than the brand's first last platform click touch (the touch backfill walks back a
  *    slice a night): before that every order would read as unpaid. The answer's `cut` says where it starts.
  *  - The source is the order's own last platform click source as Triple Whale names it (klaviyo, attentive, shop_app,
@@ -21,14 +21,22 @@
 export const SOURCES_MAX_DAYS = 92;
 export const SOURCES_MODEL = 'lastPlatformClick';
 /* The platforms that have a paid row on All channels (hub.js channelRows). Anchored: an order whose own source is a
-   platform with no paid row (YouTube, Bing, Snapchat, Reddit...) or a word that only contains one is an unpaid row. */
-export const PAID_PLATFORMS = ['meta', 'google', 'tiktok', 'pinterest'];
-const PAID = /^(meta|facebook|instagram|google|tiktok|pinterest)(|[-_ ]|ads?|$)/;
-const PAID_IN = PAID_PLATFORMS.map(p => `'${p}'`).join(',');
+   platform with no paid row (YouTube, Bing, Reddit...) or a word that only contains one is an unpaid row.
+   Snapchat (2026-12-02) has a paid row now (its spend from Triple Whale), so its orders leave the unpaid rows. Triple
+   Whale files Snapchat touches under the raw source ('snapchat-ads'), so a touch is matched by prefix. */
+export const PAID_PLATFORMS = ['meta', 'google', 'tiktok', 'pinterest', 'snapchat'];
+const PAID = /^(meta|facebook|instagram|google|tiktok|pinterest|snapchat)(\b|[-_ ]|ads?\b|$)/;
+const PAID_IN = PAID_PLATFORMS.filter(p => p !== 'snapchat').map(p => `'${p}'`).join(',');
+export const PAID_TOUCH = `(t.platform IN (${PAID_IN}) OR t.platform LIKE 'snapchat%')`;
 
 const num = v => (v == null || !isFinite(+v) ? 0 : +v);
-/** tw_orders.source as one key: lower case, trimmed, 40 characters at most; empty is 'organic'. */
-export const sourceKey = raw => String(raw == null ? '' : raw).trim().toLowerCase().slice(0, 40) || 'organic';
+/** tw_orders.source as one key: lower case, trimmed, 40 characters at most; empty is 'organic'. A Shopify app's untemplated
+    source name ('{{Site Source Name}}', seen live on Lucky 2026-12-02) is 'other_app' (the page says "Other app"). */
+export const OTHER_APP = 'other_app';
+const TEMPLATED = /\{\{|\}\}/;
+export const sourceKey = raw => { const s = String(raw == null ? '' : raw).trim().toLowerCase(); return TEMPLATED.test(s) ? OTHER_APP : s.slice(0, 40) || 'organic'; };
+/* The same key in SQL (the drill-in's &source= match). */
+export const SOURCE_KEY_SQL = `CASE WHEN o.source LIKE '%{{%' OR o.source LIKE '%}}%' THEN '${'other_app'}' ELSE COALESCE(NULLIF(SUBSTR(LOWER(TRIM(o.source)), 1, 40), ''), 'organic') END`;
 /** True for a source that is an ad platform (its orders belong to the paid rows, never here). */
 export const isPaidSource = raw => PAID.test(sourceKey(raw));
 
@@ -71,11 +79,11 @@ export const FIRST_TOUCH_SQL = `SELECT MIN(date) d FROM tw_order_touch WHERE act
 /* The reads (hub.js). No paid touch under last platform click, grouped by the order's own source. */
 export const UNPAID_SQL = `SELECT o.source, COUNT(*) n, SUM(o.total) rev FROM tw_orders o
   WHERE o.act_id = ?1 AND o.date BETWEEN ?2 AND ?3 AND o.total > 0
-    AND NOT EXISTS (SELECT 1 FROM tw_order_touch t WHERE t.act_id = o.act_id AND t.order_id = o.order_id AND t.model = '${SOURCES_MODEL}' AND t.platform IN (${PAID_IN}))
+    AND NOT EXISTS (SELECT 1 FROM tw_order_touch t WHERE t.act_id = o.act_id AND t.order_id = o.order_id AND t.model = '${SOURCES_MODEL}' AND ${PAID_TOUCH})
   GROUP BY o.source`;
 export const UNPAID_LIST_SQL = `SELECT o.date, o.total, CASE WHEN o.customer_id IS NULL THEN NULL ELSE
     (SELECT COUNT(*) FROM tw_orders p WHERE p.act_id = o.act_id AND p.customer_id = o.customer_id AND p.date < o.date) END prior
   FROM tw_orders o
-  WHERE o.act_id = ?1 AND o.date BETWEEN ?2 AND ?3 AND o.total > 0 AND COALESCE(NULLIF(LOWER(TRIM(o.source)), ''), 'organic') = ?4
-    AND NOT EXISTS (SELECT 1 FROM tw_order_touch t WHERE t.act_id = o.act_id AND t.order_id = o.order_id AND t.model = '${SOURCES_MODEL}' AND t.platform IN (${PAID_IN}))
+  WHERE o.act_id = ?1 AND o.date BETWEEN ?2 AND ?3 AND o.total > 0 AND ${SOURCE_KEY_SQL} = ?4
+    AND NOT EXISTS (SELECT 1 FROM tw_order_touch t WHERE t.act_id = o.act_id AND t.order_id = o.order_id AND t.model = '${SOURCES_MODEL}' AND ${PAID_TOUCH})
   ORDER BY o.date DESC LIMIT 100`;

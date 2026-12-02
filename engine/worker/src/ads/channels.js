@@ -11,6 +11,9 @@ const PLATFORM_METRICS = {
   google: { spend: ['ga_adCost'], impr: ['totalGoogleAdsImpressions'], clicks: ['totalGoogleAdsClicks'], roas: ['ga_ROAS'], cpa: ['googleAllCpa'] },
   tiktok: { spend: ['tiktok_spend', 'tiktokAdsSpend', 'tk_adCost'], impr: ['tiktokImpressions'], ctr: ['tiktokCtr'],
     roas: ['tiktok_complete_payment_roas'], purchases: ['tiktokPurchases'], cpm: ['averageTiktokCpm'] },
+  /* read only through the tracker (2026-12-02, v7 Ads > All channels; old hub.js TW_PLAT): spend, impressions, clicks */
+  pinterest: { spend: ['pinterestSpend', 'pinterestAdsSpend', 'pi_adCost'], impr: ['pinterestImpressions'], clicks: ['pinterestClicks'] },
+  snapchat: { spend: ['snapchatSpend', 'snapchatAdsSpend', 'sc_adCost'], impr: ['snapchatImpressions'], clicks: ['snapchatClicks'] },
 };
 const ALL_METRICS = ['pinterestSpend', 'pinterestAdsSpend', 'pi_adCost', 'amazonAds', 'amazonAdsConversionValue', 'klaviyoPlacedOrderSales',
   'totalKlaviyoPlacedOrderTotalPriceCampaigns', 'totalKlaviyoPlacedOrderTotalPriceFlows', 'blendedAds', 'netSales', 'totalNetTaxes',
@@ -78,6 +81,16 @@ function platformBrand(brand, w, model, P, piv, byDate) {
     source: 'via Triple Whale' };
 }
 
+/** A platform read only through the tracker (Pinterest, Snapchat): impressions and clicks null when the tracker sends none
+    for the window (old hub.js twOnlyFrom). */
+export function trackerOnly(brand, w, model, P, piv, byDate) {
+  const out = platformBrand(brand, w, model, P, piv, byDate);
+  const seen = (ids, from, to) => (ids || []).some(id => Object.keys(piv[id] || {}).some(d => d >= from && d <= to && piv[id][d] != null));
+  const fix = (m, from, to) => { if (!m) return m; if (!seen(P.impr, from, to)) m.impressions = null; if (!seen(P.clicks, from, to)) m.clicks = null; return m; };
+  fix(out.cur, w.from, w.to); if (w.pf) fix(out.prev, w.pf, w.pt);
+  return out;
+}
+
 /** Paid > Google or TikTok for every brand asked. */
 export async function platformMany(ctx, brands, w, model, platform, mode = 'tw') {
   const P = PLATFORM_METRICS[platform];
@@ -90,9 +103,16 @@ export async function platformMany(ctx, brands, w, model, platform, mode = 'tw')
 /** The paid platforms' new customers from the touch counts (NUMBERS AUDIT NUM-5, 2026-12-01; old hub.js mergePaidNc):
  *  one order credited to two platforms is a new customer for both, as in Triple Whale. Email and organic keep
  *  tw_orders.source. Mutates and returns ncBy. */
-export const PAID_NC = ['meta', 'google', 'tiktok', 'pinterest'];
+export const PAID_NC = ['meta', 'google', 'tiktok', 'pinterest', 'snapchat'];
 export function mergePaidNc(ncBy, touchRows) {
-  for (const r of touchRows) if (PAID_NC.includes(r.source)) (ncBy[r.act_id] ??= {})[r.source] = r.n;
+  const merged = {};
+  for (const r of touchRows) {
+    const k = /^snapchat/.test(String(r.source || '')) ? 'snapchat' : r.source;
+    if (!PAID_NC.includes(k)) continue;
+    const key = r.act_id + '|' + k;
+    merged[key] = (merged[key] || 0) + (+r.n || 0);
+    (ncBy[r.act_id] ??= {})[k] = merged[key];
+  }
   return ncBy;
 }
 
@@ -100,11 +120,13 @@ export function mergePaidNc(ncBy, touchRows) {
 export async function allChannelsMany(ctx, brands, w, model, mode = 'tw') {
   const acts = brands.map(b => b.act_id), lo = lowDay(w);
   const meta = await metaMany(ctx, brands, w, model);
-  const metrics = [...new Set([...idsOf(PLATFORM_METRICS.google), ...idsOf(PLATFORM_METRICS.tiktok), ...ALL_METRICS])];
+  const metrics = [...new Set([...idsOf(PLATFORM_METRICS.google), ...idsOf(PLATFORM_METRICS.tiktok), ...idsOf(PLATFORM_METRICS.pinterest), ...idsOf(PLATFORM_METRICS.snapchat), ...ALL_METRICS])];
   const pivs = await trackerDays(ctx, acts, lo, w.to, metrics);
   const creditModel = model === 'platform' ? modelFor(mode, 'lastPlatformClick') : model;
   const google = await creditMany(ctx, acts, lo, w.to, creditModel, 'google');
   const tiktok = await creditMany(ctx, acts, lo, w.to, creditModel, 'tiktok');
+  const pinterest = await creditMany(ctx, acts, lo, w.to, creditModel, 'pinterest');
+  const snapchat = await creditMany(ctx, acts, lo, w.to, creditModel, 'snapchat');
   const fresh = {};
   for (const r of await ctx.db.all('ads.newOrdersBySource', { acts, from: w.from, to: w.to })) (fresh[r.act_id] ??= {})[r.source] = r.n;
   mergePaidNc(fresh, await ctx.db.all('ads.newOrdersByTouch', { acts, from: w.from, to: w.to }));
@@ -112,6 +134,8 @@ export async function allChannelsMany(ctx, brands, w, model, mode = 'tw') {
     const piv = pivs[b.act_id] || {};
     const g = platformBrand(b, w, model, PLATFORM_METRICS.google, piv, google[b.act_id] || {});
     const t = platformBrand(b, w, model, PLATFORM_METRICS.tiktok, piv, tiktok[b.act_id] || {});
-    return channelRows(b, w, meta[i], g, t, piv, fresh[b.act_id] || {});
+    const more = { pinterest: trackerOnly(b, w, model, PLATFORM_METRICS.pinterest, piv, pinterest[b.act_id] || {}),
+      snapchat: trackerOnly(b, w, model, PLATFORM_METRICS.snapchat, piv, snapchat[b.act_id] || {}) };
+    return channelRows(b, w, meta[i], g, t, piv, fresh[b.act_id] || {}, more);
   });
 }

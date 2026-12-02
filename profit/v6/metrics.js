@@ -2422,9 +2422,13 @@ export const CHANNEL_INFO = {
   postscript: { label: 'Postscript', logo: null, page: 'email' },
   shop_app: { label: 'Shop app', logo: null },
   postpilot: { label: 'PostPilot', logo: null },
+  other_app: { label: 'Other app', logo: null },
+  other_ads: { label: 'Other ads', logo: null, ads: true },
   organic: { label: 'Organic, direct and not attributed', logo: null },
 };
-const unpaidKey = s => { const k = String(s || 'organic').toLowerCase(); return k === 'shop' ? 'shop_app' : k; };
+/* A Shopify app's untemplated source name ('{{Site Source Name}}', live on Lucky 2026-12-02) is "Other app". The worker
+   sends 'other_app' already (unpaid.js sourceKey); this keeps an older answer from printing the braces. */
+const unpaidKey = s => { const k = String(s || 'organic').toLowerCase(); return /\{\{|\}\}/.test(k) ? 'other_app' : k === 'shop' ? 'shop_app' : k; };
 const titleWord = s => String(s || '').replace(/[_-]+/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
 /** The words behind a dash, one per reason. */
 export const CHANNEL_WHY = {
@@ -2434,6 +2438,8 @@ export const CHANNEL_WHY = {
   klaviyoCount: 'Klaviyo’s own order count is not read here; its own sales are',
   amazonOwn: 'Triple Whale does not credit Amazon ads; the sales are Amazon’s own number',
   pinterestCredit: 'Pinterest’s results are not read yet, only its spend',
+  twOnly: 'No platform count: this platform is read through Triple Whale only, so the count is Triple Whale’s',
+  twDelivery: 'Triple Whale sends no impressions or clicks for this platform',
   lastClickOnly: 'Unpaid sources are read on Last click only (one source is kept per order)',
   pending: 'Triple Whale’s credit lands overnight',
   sourcesDown: 'The unpaid sources read did not answer',
@@ -2467,8 +2473,14 @@ export function channelRowsFrom({ all = null, sources = null, sourcesError = nul
       x.platformSales = num(r.revenue); x.twSales = null; x.twPurchases = null;
       x.why.twSales = x.why.twPurchases = x.why.platformPurchases = CHANNEL_WHY.amazonOwn; x.why.cpm = x.why.cpc = 'Amazon’s delivery is not read here';
     }
-    if (r.id === 'pinterest') { x.why.twSales = x.why.twPurchases = x.why.platformSales = x.why.platformPurchases = CHANNEL_WHY.pinterestCredit; x.why.cpm = x.why.cpc = 'Pinterest’s delivery is not read here'; }
-    if (pending && ['meta', 'google', 'tiktok'].includes(r.id)) { x.twSales = x.twPurchases = null; x.why.twSales = x.why.twPurchases = CHANNEL_WHY.pending; }
+    if (r.count_source === 'tw') {
+      /* Pinterest and Snapchat (2026-12-02): spend, impressions and clicks as Triple Whale carries them, Triple Whale's credit */
+      x.countSource = 'tw'; x.platformPurchases = null; x.platformSales = null; x.why.platformPurchases = x.why.platformSales = CHANNEL_WHY.twOnly;
+      if (r.impressions == null) { x.impressions = null; x.why.cpm = CHANNEL_WHY.twDelivery; }
+      if (r.clicks == null) { x.clicks = null; x.why.cpc = CHANNEL_WHY.twDelivery; }
+      if (r.revenue == null) { x.twSales = x.twPurchases = null; x.why.twSales = x.why.twPurchases = CHANNEL_WHY.pinterestCredit; }
+    } else if (r.id === 'pinterest') { x.why.twSales = x.why.twPurchases = x.why.platformSales = x.why.platformPurchases = CHANNEL_WHY.pinterestCredit; x.why.cpm = x.why.cpc = 'Pinterest’s delivery is not read here'; }
+    if (pending && ['meta', 'google', 'tiktok', 'pinterest', 'snapchat'].includes(r.id) && !(x.countSource && x.why.twSales)) { x.twSales = x.twPurchases = null; x.why.twSales = x.why.twPurchases = CHANNEL_WHY.pending; }
     out.push(x);
   }
   /* the unpaid rows: Triple Whale's last platform click orders with no paid ad touch */
@@ -2559,4 +2571,85 @@ export async function channelOrders(brand, win, source) {
   const list = r.data && Array.isArray(r.data.list) ? r.data.list.map(o => ({ date: o.date, total: num(o.total), new: o.new == null ? null : !!o.new })) : null;
   return { list: list || [], state: list ? 'ok' : r.error ? 'error' : 'pending', stateNote: r.error ? String(r.error.message || r.error) : null,
     asOf: r.asOf ? new Date(r.asOf).toISOString() : null, cut: (r.data && r.data.cut) || null };
+}
+
+/* ======================= Ads > Orders (v7, 2026-12-02) =======================
+   Each order with its click path, like Triple Whale's Attribution > Live Orders and its order journey. Two reads:
+     /api/hub/orders-paths   a page of the newest orders: number, day, time, total, new or returning, the channels each
+                             touched (paid ad clicks first clicked first, the order's own unpaid source last), the credit
+     /api/hub/order-path     one order: every touch oldest first, days before the order, campaign, ad set and ad names,
+                             landing page, the touch that got the credit under the picked model, the order line
+   Never a customer id, name or email: an order is its number and "New customer" or "Returning". Read only.
+   orderRowsFrom, pathStepsFrom and sampleOrdersPage are pure (tests/orders.mjs). */
+export const ORDER_FILTERS = ['meta', 'google', 'tiktok', 'snapchat', 'pinterest', 'klaviyo', 'attentive', 'shop_app', 'organic'];
+/** A channel id as { id, label, logo }. */
+export function channelMeta(id) {
+  const k = unpaidKey(id);
+  const info = CHANNEL_INFO[k] || { label: titleWord(k), logo: null };
+  return { id: k, label: k === 'google' ? 'Google' : info.label, logo: info.logo || null, paid: ['meta', 'google', 'tiktok', 'snapchat', 'pinterest', 'microsoft', 'bing', 'reddit', 'applovin', 'youtube', 'other_ads'].includes(k) };
+}
+const whoWord = v => (v == null ? null : v ? 'New customer' : 'Returning');
+/** The order's number as Shopify shows it, or its Shopify order id when the store has not sent one. */
+export const orderLabel = o => (o.name ? String(o.name) : 'Order ' + o.order_id);
+
+/** The worker's page -> { orders: [{ id, label, hasNumber, date, time, total, products, who, channels, credited, clicks }], next }. */
+export function orderRowsFrom(ans) {
+  const list = ans && Array.isArray(ans.orders) ? ans.orders : [];
+  return { orders: list.map(o => ({ id: String(o.order_id), label: orderLabel(o), hasNumber: !!o.name, date: o.date, time: o.time || null, total: num(o.total),
+    products: num(o.products), who: whoWord(o.new), clicks: num(o.clicks) || 0,
+    channels: (o.channels || []).map(channelMeta), credited: (o.credited || []).map(c => channelMeta(c).id) })), next: (ans && ans.next) || null };
+}
+
+/** The sample world: the fixture is every order of the week; filter, search and page it the way the worker does. */
+export function sampleOrdersPage(ans, { channel = null, who = null, q = null, cursor = null, limit = 25 } = {}) {
+  let list = (ans && ans.orders) || [];
+  if (q) { const s = String(q).replace(/^#/, ''); list = list.filter(o => o.order_id === s || o.name === '#' + s || o.name === s); }
+  if (channel) list = list.filter(o => (o.channels || []).includes(channel));
+  if (who) list = list.filter(o => (who === 'new' ? o.new === true : o.new === false));
+  if (cursor) { const [d, id] = String(cursor).split('~'); list = list.filter(o => o.date < d || (o.date === d && o.order_id < id)); }
+  const page = list.slice(0, limit);
+  return { ...ans, orders: page, next: list.length > limit ? `${page[page.length - 1].date}~${page[page.length - 1].order_id}` : null };
+}
+
+/** ordersPaths(brand, win, { model, channel, who, q, cursor, limit }): one page. -> { orders, next, state, stateNote, asOf, cut, model } */
+export async function ordersPaths(brand, win, opts = {}) {
+  const b = full(brand);
+  if (b === 'all') return { orders: [], next: null, state: 'pending', stateNote: 'One brand at a time', model: null };
+  win = winOf(b, win);
+  const m = modelOf(opts.model || attribution());
+  const send = m.send || 'lastPlatformClick';
+  const ask = { channel: opts.channel || null, who: opts.who || null, q: opts.q ? String(opts.q).trim().replace(/^#/, '').slice(0, 40) : null, cursor: opts.cursor || null, limit: Math.min(50, opts.limit || 25) };
+  const extra = Object.entries(ask).filter(([, v]) => v != null && v !== '').map(([k, v]) => `&${k}=${enc(v)}`).join('');
+  const r = await load(`/api/hub/orders-paths?${qs(b, win)}&model=${send}${isSample() ? '' : extra}`, 'profit', { maxAge: age(win), fresh: opts.fresh });
+  const data = r.data && !r.data.error ? (isSample() ? sampleOrdersPage(r.data, ask) : r.data) : null;
+  const made = orderRowsFrom(data);
+  return { ...made, state: data ? 'ok' : 'error', stateNote: data ? null : (r.data && r.data.error) || (r.error ? String(r.error.message || r.error) : 'no answer'),
+    asOf: r.asOf ? new Date(r.asOf).toISOString() : null, cut: (data && data.cut) || null, window: win, currency: cur(b),
+    model: { id: m.id, label: modelLabel(m.id), send, logo: m.logo || null } };
+}
+
+/** One order's steps for the page: { kind, channel: { id, label, logo }, when ("3 days before"), day, path: [campaign,
+    ad set, ad], adId, landing, credited, share }, oldest first, the order's own source last. */
+export function pathStepsFrom(ans) {
+  const steps = ans && Array.isArray(ans.steps) ? ans.steps : [];
+  const when = s => (s.kind === 'source' ? 'Last click before buying' : s.days_before == null ? null : s.days_before === 0 ? 'Same day' : s.days_before === 1 ? '1 day before' : s.days_before + ' days before');
+  return steps.map(s => ({ kind: s.kind, channel: channelMeta(s.channel), when: when(s), day: s.day || null,
+    path: [s.campaign, s.adset, s.ad].map(x => (x == null || x === '' ? null : String(x))), adId: s.ad_id || null, landing: s.landing || null,
+    credited: !!s.credited, share: s.share == null ? null : num(s.share) }));
+}
+
+/** orderPath(brand, orderId, { model }): one order's click path. -> { order, steps, state, stateNote, model, note } */
+export async function orderPath(brand, orderId, opts = {}) {
+  const b = full(brand);
+  const m = modelOf(opts.model || attribution());
+  const send = m.send || 'lastPlatformClick';
+  const r = await load(`/api/hub/order-path?act=${enc(b.id)}&order=${enc(orderId)}&model=${send}`, 'profit', { maxAge: 5 * 60e3 });
+  let d = r.data && !r.data.error ? r.data : null;
+  if (d && d._byOrder) d = d._byOrder[String(orderId)] || null;      // the sample world keeps every order in one file
+  const o = d && d.order;
+  return { order: o ? { id: String(o.order_id), label: orderLabel(o), hasNumber: !!o.name, date: o.date, time: o.time || null, total: num(o.total), currency: o.currency || cur(b),
+      products: num(o.products), who: whoWord(o.new), landing: o.landing || null } : null,
+    steps: pathStepsFrom(d), note: (d && d.note) || null, capped: !!(d && d.capped),
+    state: o ? 'ok' : 'error', stateNote: o ? null : (r.data && r.data.error) || (r.error ? String(r.error.message || r.error) : 'No such order'),
+    model: { id: m.id, label: modelLabel(m.id), send } };
 }

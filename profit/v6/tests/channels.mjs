@@ -122,7 +122,7 @@ await ok('the tab is in the new look only; the old look keeps its four platform 
   assert.deepEqual(lineOf('ads', null).tabs.map(t => t.id), AD_PLATFORMS.map(t => t.id));
   globalThis.location = { search: '?v7=1', href: 'http://x/?v7=1' };
   try {
-    assert.deepEqual(tabsNow(), ['channels', 'meta', 'google'], 'new look: All channels first');
+    assert.deepEqual(tabsNow(), ['channels', 'orders', 'meta', 'google'], 'new look: All channels first, then Orders');
   } finally { delete globalThis.location; }
   assert.ok(BUILT.has('ads/channels'));
 });

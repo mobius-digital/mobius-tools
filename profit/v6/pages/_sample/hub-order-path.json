@@ -1,0 +1,1444 @@
+{
+ "act_id": "brand_northlake_golf",
+ "model_label": "Triple Whale pixel",
+ "_byOrder": {
+  "7471100062517": {
+   "order": {
+    "order_id": "7471100062517",
+    "name": "#4809",
+    "date": "2026-11-27",
+    "time": "2026-11-27T22:04:00-06:00",
+    "total": 101.5,
+    "currency": "USD",
+    "products": 1,
+    "new": true,
+    "landing": "/collections/wedges"
+   },
+   "steps": [
+    {
+     "kind": "click",
+     "channel": "meta",
+     "day": "2026-11-19",
+     "days_before": 8,
+     "ad_id": "ad_nl_101",
+     "ad": "BF Bundle | Video A",
+     "adset": "Black Friday | New people",
+     "campaign": "BFCM 2026",
+     "landing": "/",
+     "credited": true,
+     "share": null
+    }
+   ],
+   "credited_model": "lastPlatformClick",
+   "capped": false,
+   "note": null
+  },
+  "7471100062504": {
+   "order": {
+    "order_id": "7471100062504",
+    "name": "#4808",
+    "date": "2026-11-27",
+    "time": "2026-11-27T19:21:00-06:00",
+    "total": 212,
+    "currency": "USD",
+    "products": 3,
+    "new": false,
+    "landing": "/pages/black-friday"
+   },
+   "steps": [
+    {
+     "kind": "click",
+     "channel": "meta",
+     "day": "2026-11-27",
+     "days_before": 0,
+     "ad_id": "ad_nl_111",
+     "ad": "Past buyer | Gift guide",
+     "adset": "Black Friday | Past buyers",
+     "campaign": "BFCM 2026",
+     "landing": "/products/tour-wedge-56",
+     "credited": false,
+     "share": null
+    },
+    {
+     "kind": "click",
+     "channel": "google",
+     "day": "2026-11-27",
+     "days_before": 0,
+     "ad_id": "g_nl_201",
+     "ad": null,
+     "adset": null,
+     "campaign": null,
+     "landing": null,
+     "credited": true,
+     "share": null
+    }
+   ],
+   "credited_model": "lastPlatformClick",
+   "capped": false,
+   "note": null
+  },
+  "7471100062491": {
+   "order": {
+    "order_id": "7471100062491",
+    "name": "#4807",
+    "date": "2026-11-27",
+    "time": "2026-11-27T16:38:00-06:00",
+    "total": 96,
+    "currency": "USD",
+    "products": 1,
+    "new": true,
+    "landing": "/products/tour-wedge-56"
+   },
+   "steps": [
+    {
+     "kind": "click",
+     "channel": "google",
+     "day": "2026-11-22",
+     "days_before": 5,
+     "ad_id": "g_nl_202",
+     "ad": null,
+     "adset": null,
+     "campaign": null,
+     "landing": null,
+     "credited": true,
+     "share": null
+    }
+   ],
+   "credited_model": "lastPlatformClick",
+   "capped": false,
+   "note": null
+  },
+  "7471100062478": {
+   "order": {
+    "order_id": "7471100062478",
+    "name": "#4806",
+    "date": "2026-11-27",
+    "time": "2026-11-27T13:55:00-06:00",
+    "total": 212,
+    "currency": "USD",
+    "products": 2,
+    "new": true,
+    "landing": "/"
+   },
+   "steps": [
+    {
+     "kind": "click",
+     "channel": "meta",
+     "day": "2026-11-25",
+     "days_before": 2,
+     "ad_id": "ad_nl_111",
+     "ad": "Past buyer | Gift guide",
+     "adset": "Black Friday | Past buyers",
+     "campaign": "BFCM 2026",
+     "landing": "/pages/black-friday",
+     "credited": false,
+     "share": null
+    },
+    {
+     "kind": "source",
+     "channel": "klaviyo",
+     "day": null,
+     "days_before": null,
+     "ad_id": null,
+     "ad": null,
+     "adset": null,
+     "campaign": null,
+     "landing": null,
+     "credited": true,
+     "share": null
+    }
+   ],
+   "credited_model": "lastPlatformClick",
+   "capped": false,
+   "note": null
+  },
+  "7471100062452": {
+   "order": {
+    "order_id": "7471100062452",
+    "name": "#4804",
+    "date": "2026-11-27",
+    "time": "2026-11-27T10:12:00-06:00",
+    "total": 64,
+    "currency": "USD",
+    "products": 2,
+    "new": false,
+    "landing": "/pages/black-friday"
+   },
+   "steps": [
+    {
+     "kind": "source",
+     "channel": "organic",
+     "day": null,
+     "days_before": null,
+     "ad_id": null,
+     "ad": null,
+     "adset": null,
+     "campaign": null,
+     "landing": null,
+     "credited": true,
+     "share": null
+    }
+   ],
+   "credited_model": "lastPlatformClick",
+   "capped": false,
+   "note": null
+  },
+  "7471100062439": {
+   "order": {
+    "order_id": "7471100062439",
+    "name": "#4803",
+    "date": "2026-11-27",
+    "time": "2026-11-27T07:29:00-06:00",
+    "total": 267,
+    "currency": "USD",
+    "products": 2,
+    "new": true,
+    "landing": "/products/tour-wedge-56"
+   },
+   "steps": [
+    {
+     "kind": "click",
+     "channel": "meta",
+     "day": "2026-11-22",
+     "days_before": 5,
+     "ad_id": "ad_nl_121",
+     "ad": "Wedge spin | Video",
+     "adset": "CBO Wedges | Broad",
+     "campaign": "Evergreen",
+     "landing": "/collections/wedges",
+     "credited": false,
+     "share": null
+    },
+    {
+     "kind": "click",
+     "channel": "meta",
+     "day": "2026-11-24",
+     "days_before": 3,
+     "ad_id": "ad_nl_111",
+     "ad": "Past buyer | Gift guide",
+     "adset": "Black Friday | Past buyers",
+     "campaign": "BFCM 2026",
+     "landing": "/products/forged-putter",
+     "credited": false,
+     "share": null
+    },
+    {
+     "kind": "click",
+     "channel": "google",
+     "day": "2026-11-26",
+     "days_before": 1,
+     "ad_id": "g_nl_202",
+     "ad": null,
+     "adset": null,
+     "campaign": null,
+     "landing": null,
+     "credited": true,
+     "share": null
+    }
+   ],
+   "credited_model": "lastPlatformClick",
+   "capped": false,
+   "note": null
+  },
+  "7471100062413": {
+   "order": {
+    "order_id": "7471100062413",
+    "name": "#4801",
+    "date": "2026-11-26",
+    "time": "2026-11-26T22:04:00-06:00",
+    "total": 96,
+    "currency": "USD",
+    "products": 3,
+    "new": true,
+    "landing": "/collections/wedges"
+   },
+   "steps": [
+    {
+     "kind": "click",
+     "channel": "tiktok",
+     "day": "2026-11-21",
+     "days_before": 5,
+     "ad_id": "t_nl_301",
+     "ad": null,
+     "adset": null,
+     "campaign": null,
+     "landing": null,
+     "credited": false,
+     "share": null
+    },
+    {
+     "kind": "click",
+     "channel": "meta",
+     "day": "2026-11-24",
+     "days_before": 2,
+     "ad_id": "ad_nl_121",
+     "ad": "Wedge spin | Video",
+     "adset": "CBO Wedges | Broad",
+     "campaign": "Evergreen",
+     "landing": "/collections/wedges",
+     "credited": true,
+     "share": null
+    }
+   ],
+   "credited_model": "lastPlatformClick",
+   "capped": false,
+   "note": null
+  },
+  "7471100062400": {
+   "order": {
+    "order_id": "7471100062400",
+    "name": "#4800",
+    "date": "2026-11-26",
+    "time": "2026-11-26T19:21:00-06:00",
+    "total": 76.5,
+    "currency": "USD",
+    "products": 1,
+    "new": false,
+    "landing": "/collections/wedges"
+   },
+   "steps": [
+    {
+     "kind": "source",
+     "channel": "klaviyo",
+     "day": null,
+     "days_before": null,
+     "ad_id": null,
+     "ad": null,
+     "adset": null,
+     "campaign": null,
+     "landing": null,
+     "credited": true,
+     "share": null
+    }
+   ],
+   "credited_model": "lastPlatformClick",
+   "capped": false,
+   "note": null
+  },
+  "7471100062374": {
+   "order": {
+    "order_id": "7471100062374",
+    "name": null,
+    "date": "2026-11-26",
+    "time": null,
+    "total": 194.6,
+    "currency": "USD",
+    "products": 2,
+    "new": true,
+    "landing": null
+   },
+   "steps": [
+    {
+     "kind": "click",
+     "channel": "google",
+     "day": "2026-11-18",
+     "days_before": 8,
+     "ad_id": "g_nl_201",
+     "ad": null,
+     "adset": null,
+     "campaign": null,
+     "landing": null,
+     "credited": false,
+     "share": null
+    },
+    {
+     "kind": "click",
+     "channel": "meta",
+     "day": "2026-11-26",
+     "days_before": 0,
+     "ad_id": "ad_nl_121",
+     "ad": "Wedge spin | Video",
+     "adset": "CBO Wedges | Broad",
+     "campaign": "Evergreen",
+     "landing": "/collections/wedges",
+     "credited": true,
+     "share": null
+    }
+   ],
+   "credited_model": "lastPlatformClick",
+   "capped": false,
+   "note": null
+  },
+  "7471100062335": {
+   "order": {
+    "order_id": "7471100062335",
+    "name": "#4795",
+    "date": "2026-11-26",
+    "time": "2026-11-26T13:55:00-06:00",
+    "total": 279.5,
+    "currency": "USD",
+    "products": 3,
+    "new": true,
+    "landing": "/pages/black-friday"
+   },
+   "steps": [
+    {
+     "kind": "click",
+     "channel": "snapchat",
+     "day": "2026-11-21",
+     "days_before": 5,
+     "ad_id": null,
+     "ad": "No ad id",
+     "adset": null,
+     "campaign": null,
+     "landing": null,
+     "credited": true,
+     "share": null
+    }
+   ],
+   "credited_model": "lastPlatformClick",
+   "capped": false,
+   "note": null
+  },
+  "7471100062322": {
+   "order": {
+    "order_id": "7471100062322",
+    "name": "#4794",
+    "date": "2026-11-26",
+    "time": "2026-11-26T10:12:00-06:00",
+    "total": 130.5,
+    "currency": "USD",
+    "products": 3,
+    "new": null,
+    "landing": "/collections/wedges"
+   },
+   "steps": [
+    {
+     "kind": "click",
+     "channel": "meta",
+     "day": "2026-11-18",
+     "days_before": 8,
+     "ad_id": "ad_nl_101",
+     "ad": "BF Bundle | Video A",
+     "adset": "Black Friday | New people",
+     "campaign": "BFCM 2026",
+     "landing": "/collections/wedges",
+     "credited": true,
+     "share": null
+    }
+   ],
+   "credited_model": "lastPlatformClick",
+   "capped": false,
+   "note": null
+  },
+  "7471100062270": {
+   "order": {
+    "order_id": "7471100062270",
+    "name": "#4790",
+    "date": "2026-11-25",
+    "time": "2026-11-25T22:04:00-06:00",
+    "total": 129,
+    "currency": "USD",
+    "products": 3,
+    "new": true,
+    "landing": "/collections/wedges"
+   },
+   "steps": [
+    {
+     "kind": "source",
+     "channel": "attentive",
+     "day": null,
+     "days_before": null,
+     "ad_id": null,
+     "ad": null,
+     "adset": null,
+     "campaign": null,
+     "landing": null,
+     "credited": true,
+     "share": null
+    }
+   ],
+   "credited_model": "lastPlatformClick",
+   "capped": false,
+   "note": null
+  },
+  "7471100062244": {
+   "order": {
+    "order_id": "7471100062244",
+    "name": "#4788",
+    "date": "2026-11-25",
+    "time": "2026-11-25T19:21:00-06:00",
+    "total": 267,
+    "currency": "USD",
+    "products": 3,
+    "new": true,
+    "landing": "/pages/black-friday"
+   },
+   "steps": [
+    {
+     "kind": "source",
+     "channel": "shop_app",
+     "day": null,
+     "days_before": null,
+     "ad_id": null,
+     "ad": null,
+     "adset": null,
+     "campaign": null,
+     "landing": null,
+     "credited": true,
+     "share": null
+    }
+   ],
+   "credited_model": "lastPlatformClick",
+   "capped": false,
+   "note": null
+  },
+  "7471100062218": {
+   "order": {
+    "order_id": "7471100062218",
+    "name": "#4786",
+    "date": "2026-11-25",
+    "time": "2026-11-25T16:38:00-06:00",
+    "total": 118,
+    "currency": "USD",
+    "products": 1,
+    "new": false,
+    "landing": "/products/forged-putter"
+   },
+   "steps": [
+    {
+     "kind": "click",
+     "channel": "meta",
+     "day": "2026-11-17",
+     "days_before": 8,
+     "ad_id": "ad_nl_111",
+     "ad": "Past buyer | Gift guide",
+     "adset": "Black Friday | Past buyers",
+     "campaign": "BFCM 2026",
+     "landing": "/products/forged-putter",
+     "credited": false,
+     "share": null
+    },
+    {
+     "kind": "click",
+     "channel": "google",
+     "day": "2026-11-24",
+     "days_before": 1,
+     "ad_id": "g_nl_201",
+     "ad": null,
+     "adset": null,
+     "campaign": null,
+     "landing": null,
+     "credited": false,
+     "share": null
+    },
+    {
+     "kind": "source",
+     "channel": "klaviyo",
+     "day": null,
+     "days_before": null,
+     "ad_id": null,
+     "ad": null,
+     "adset": null,
+     "campaign": null,
+     "landing": null,
+     "credited": true,
+     "share": null
+    }
+   ],
+   "credited_model": "lastPlatformClick",
+   "capped": false,
+   "note": null
+  },
+  "7471100062166": {
+   "order": {
+    "order_id": "7471100062166",
+    "name": "#4782",
+    "date": "2026-11-25",
+    "time": "2026-11-25T13:55:00-06:00",
+    "total": 216.99,
+    "currency": "USD",
+    "products": 1,
+    "new": true,
+    "landing": "/products/forged-putter"
+   },
+   "steps": [
+    {
+     "kind": "source",
+     "channel": "other_app",
+     "day": null,
+     "days_before": null,
+     "ad_id": null,
+     "ad": null,
+     "adset": null,
+     "campaign": null,
+     "landing": null,
+     "credited": true,
+     "share": null
+    }
+   ],
+   "credited_model": "lastPlatformClick",
+   "capped": false,
+   "note": null
+  },
+  "7471100062127": {
+   "order": {
+    "order_id": "7471100062127",
+    "name": "#4779",
+    "date": "2026-11-25",
+    "time": "2026-11-25T10:12:00-06:00",
+    "total": 153.99,
+    "currency": "USD",
+    "products": 1,
+    "new": true,
+    "landing": "/products/tour-wedge-56"
+   },
+   "steps": [
+    {
+     "kind": "click",
+     "channel": "google",
+     "day": "2026-11-17",
+     "days_before": 8,
+     "ad_id": "g_nl_202",
+     "ad": null,
+     "adset": null,
+     "campaign": null,
+     "landing": null,
+     "credited": true,
+     "share": null
+    }
+   ],
+   "credited_model": "lastPlatformClick",
+   "capped": false,
+   "note": null
+  },
+  "7471100062114": {
+   "order": {
+    "order_id": "7471100062114",
+    "name": "#4778",
+    "date": "2026-11-25",
+    "time": "2026-11-25T07:29:00-06:00",
+    "total": 89,
+    "currency": "USD",
+    "products": 1,
+    "new": false,
+    "landing": "/collections/wedges"
+   },
+   "steps": [
+    {
+     "kind": "click",
+     "channel": "meta",
+     "day": "2026-11-24",
+     "days_before": 1,
+     "ad_id": "ad_nl_102",
+     "ad": "BF Bundle | Static",
+     "adset": "Black Friday | New people",
+     "campaign": "BFCM 2026",
+     "landing": "/",
+     "credited": true,
+     "share": null
+    }
+   ],
+   "credited_model": "lastPlatformClick",
+   "capped": false,
+   "note": null
+  },
+  "7471100062075": {
+   "order": {
+    "order_id": "7471100062075",
+    "name": null,
+    "date": "2026-11-24",
+    "time": null,
+    "total": 54,
+    "currency": "USD",
+    "products": 1,
+    "new": true,
+    "landing": null
+   },
+   "steps": [
+    {
+     "kind": "click",
+     "channel": "meta",
+     "day": "2026-11-19",
+     "days_before": 5,
+     "ad_id": "ad_nl_103",
+     "ad": "Driver drop | UGC",
+     "adset": "Black Friday | New people",
+     "campaign": "BFCM 2026",
+     "landing": null,
+     "credited": false,
+     "share": null
+    },
+    {
+     "kind": "click",
+     "channel": "google",
+     "day": "2026-11-21",
+     "days_before": 3,
+     "ad_id": "g_nl_202",
+     "ad": null,
+     "adset": null,
+     "campaign": null,
+     "landing": null,
+     "credited": true,
+     "share": null
+    }
+   ],
+   "credited_model": "lastPlatformClick",
+   "capped": false,
+   "note": null
+  },
+  "7471100062062": {
+   "order": {
+    "order_id": "7471100062062",
+    "name": "#4774",
+    "date": "2026-11-24",
+    "time": "2026-11-24T19:21:00-06:00",
+    "total": 194.6,
+    "currency": "USD",
+    "products": 3,
+    "new": true,
+    "landing": "/pages/black-friday"
+   },
+   "steps": [
+    {
+     "kind": "click",
+     "channel": "google",
+     "day": "2026-11-21",
+     "days_before": 3,
+     "ad_id": "g_nl_202",
+     "ad": null,
+     "adset": null,
+     "campaign": null,
+     "landing": null,
+     "credited": true,
+     "share": null
+    }
+   ],
+   "credited_model": "lastPlatformClick",
+   "capped": false,
+   "note": null
+  },
+  "7471100062010": {
+   "order": {
+    "order_id": "7471100062010",
+    "name": "#4770",
+    "date": "2026-11-24",
+    "time": "2026-11-24T16:38:00-06:00",
+    "total": 149,
+    "currency": "USD",
+    "products": 3,
+    "new": false,
+    "landing": "/products/tour-wedge-56"
+   },
+   "steps": [
+    {
+     "kind": "click",
+     "channel": "meta",
+     "day": "2026-11-23",
+     "days_before": 1,
+     "ad_id": "ad_nl_101",
+     "ad": "BF Bundle | Video A",
+     "adset": "Black Friday | New people",
+     "campaign": "BFCM 2026",
+     "landing": null,
+     "credited": false,
+     "share": null
+    },
+    {
+     "kind": "source",
+     "channel": "klaviyo",
+     "day": null,
+     "days_before": null,
+     "ad_id": null,
+     "ad": null,
+     "adset": null,
+     "campaign": null,
+     "landing": null,
+     "credited": true,
+     "share": null
+    }
+   ],
+   "credited_model": "lastPlatformClick",
+   "capped": false,
+   "note": null
+  },
+  "7471100061997": {
+   "order": {
+    "order_id": "7471100061997",
+    "name": "#4769",
+    "date": "2026-11-24",
+    "time": "2026-11-24T13:55:00-06:00",
+    "total": 129,
+    "currency": "USD",
+    "products": 1,
+    "new": true,
+    "landing": "/pages/black-friday"
+   },
+   "steps": [
+    {
+     "kind": "source",
+     "channel": "organic",
+     "day": null,
+     "days_before": null,
+     "ad_id": null,
+     "ad": null,
+     "adset": null,
+     "campaign": null,
+     "landing": null,
+     "credited": true,
+     "share": null
+    }
+   ],
+   "credited_model": "lastPlatformClick",
+   "capped": false,
+   "note": null
+  },
+  "7471100061971": {
+   "order": {
+    "order_id": "7471100061971",
+    "name": "#4767",
+    "date": "2026-11-24",
+    "time": "2026-11-24T10:12:00-06:00",
+    "total": 212,
+    "currency": "USD",
+    "products": 2,
+    "new": null,
+    "landing": "/products/forged-putter"
+   },
+   "steps": [
+    {
+     "kind": "click",
+     "channel": "meta",
+     "day": "2026-11-19",
+     "days_before": 5,
+     "ad_id": "ad_nl_101",
+     "ad": "BF Bundle | Video A",
+     "adset": "Black Friday | New people",
+     "campaign": "BFCM 2026",
+     "landing": null,
+     "credited": false,
+     "share": null
+    },
+    {
+     "kind": "click",
+     "channel": "meta",
+     "day": "2026-11-22",
+     "days_before": 2,
+     "ad_id": "ad_nl_121",
+     "ad": "Wedge spin | Video",
+     "adset": "CBO Wedges | Broad",
+     "campaign": "Evergreen",
+     "landing": "/collections/wedges",
+     "credited": false,
+     "share": null
+    },
+    {
+     "kind": "click",
+     "channel": "google",
+     "day": "2026-11-24",
+     "days_before": 0,
+     "ad_id": "g_nl_202",
+     "ad": null,
+     "adset": null,
+     "campaign": null,
+     "landing": null,
+     "credited": true,
+     "share": null
+    }
+   ],
+   "credited_model": "lastPlatformClick",
+   "capped": false,
+   "note": null
+  },
+  "7471100061958": {
+   "order": {
+    "order_id": "7471100061958",
+    "name": "#4766",
+    "date": "2026-11-23",
+    "time": "2026-11-23T22:04:00-06:00",
+    "total": 76.5,
+    "currency": "USD",
+    "products": 1,
+    "new": false,
+    "landing": "/collections/wedges"
+   },
+   "steps": [
+    {
+     "kind": "click",
+     "channel": "tiktok",
+     "day": "2026-11-20",
+     "days_before": 3,
+     "ad_id": "t_nl_301",
+     "ad": null,
+     "adset": null,
+     "campaign": null,
+     "landing": null,
+     "credited": false,
+     "share": null
+    },
+    {
+     "kind": "click",
+     "channel": "meta",
+     "day": "2026-11-20",
+     "days_before": 3,
+     "ad_id": "ad_nl_111",
+     "ad": "Past buyer | Gift guide",
+     "adset": "Black Friday | Past buyers",
+     "campaign": "BFCM 2026",
+     "landing": "/products/tour-wedge-56",
+     "credited": true,
+     "share": null
+    }
+   ],
+   "credited_model": "lastPlatformClick",
+   "capped": false,
+   "note": null
+  },
+  "7471100061919": {
+   "order": {
+    "order_id": "7471100061919",
+    "name": "#4763",
+    "date": "2026-11-23",
+    "time": "2026-11-23T19:21:00-06:00",
+    "total": 182.1,
+    "currency": "USD",
+    "products": 1,
+    "new": true,
+    "landing": "/products/tour-wedge-56"
+   },
+   "steps": [
+    {
+     "kind": "source",
+     "channel": "klaviyo",
+     "day": null,
+     "days_before": null,
+     "ad_id": null,
+     "ad": null,
+     "adset": null,
+     "campaign": null,
+     "landing": null,
+     "credited": true,
+     "share": null
+    }
+   ],
+   "credited_model": "lastPlatformClick",
+   "capped": false,
+   "note": null
+  },
+  "7471100061880": {
+   "order": {
+    "order_id": "7471100061880",
+    "name": "#4760",
+    "date": "2026-11-23",
+    "time": "2026-11-23T16:38:00-06:00",
+    "total": 89,
+    "currency": "USD",
+    "products": 2,
+    "new": true,
+    "landing": "/products/tour-wedge-56"
+   },
+   "steps": [
+    {
+     "kind": "click",
+     "channel": "google",
+     "day": "2026-11-18",
+     "days_before": 5,
+     "ad_id": "g_nl_201",
+     "ad": null,
+     "adset": null,
+     "campaign": null,
+     "landing": null,
+     "credited": false,
+     "share": null
+    },
+    {
+     "kind": "click",
+     "channel": "meta",
+     "day": "2026-11-21",
+     "days_before": 2,
+     "ad_id": "ad_nl_103",
+     "ad": "Driver drop | UGC",
+     "adset": "Black Friday | New people",
+     "campaign": "BFCM 2026",
+     "landing": "/products/tour-wedge-56",
+     "credited": true,
+     "share": null
+    }
+   ],
+   "credited_model": "lastPlatformClick",
+   "capped": false,
+   "note": null
+  },
+  "7471100061841": {
+   "order": {
+    "order_id": "7471100061841",
+    "name": "#4757",
+    "date": "2026-11-23",
+    "time": "2026-11-23T13:55:00-06:00",
+    "total": 96,
+    "currency": "USD",
+    "products": 3,
+    "new": false,
+    "landing": "/products/tour-wedge-56"
+   },
+   "steps": [
+    {
+     "kind": "click",
+     "channel": "snapchat",
+     "day": "2026-11-22",
+     "days_before": 1,
+     "ad_id": null,
+     "ad": "No ad id",
+     "adset": null,
+     "campaign": null,
+     "landing": null,
+     "credited": true,
+     "share": null
+    }
+   ],
+   "credited_model": "lastPlatformClick",
+   "capped": false,
+   "note": null
+  },
+  "7471100061815": {
+   "order": {
+    "order_id": "7471100061815",
+    "name": null,
+    "date": "2026-11-23",
+    "time": null,
+    "total": 224.5,
+    "currency": "USD",
+    "products": 2,
+    "new": true,
+    "landing": null
+   },
+   "steps": [
+    {
+     "kind": "click",
+     "channel": "meta",
+     "day": "2026-11-21",
+     "days_before": 2,
+     "ad_id": "ad_nl_101",
+     "ad": "BF Bundle | Video A",
+     "adset": "Black Friday | New people",
+     "campaign": "BFCM 2026",
+     "landing": null,
+     "credited": true,
+     "share": null
+    }
+   ],
+   "credited_model": "lastPlatformClick",
+   "capped": false,
+   "note": null
+  },
+  "7471100061763": {
+   "order": {
+    "order_id": "7471100061763",
+    "name": "#4751",
+    "date": "2026-11-23",
+    "time": "2026-11-23T07:29:00-06:00",
+    "total": 118,
+    "currency": "USD",
+    "products": 2,
+    "new": true,
+    "landing": "/products/forged-putter"
+   },
+   "steps": [
+    {
+     "kind": "source",
+     "channel": "attentive",
+     "day": null,
+     "days_before": null,
+     "ad_id": null,
+     "ad": null,
+     "adset": null,
+     "campaign": null,
+     "landing": null,
+     "credited": true,
+     "share": null
+    }
+   ],
+   "credited_model": "lastPlatformClick",
+   "capped": false,
+   "note": null
+  },
+  "7471100061724": {
+   "order": {
+    "order_id": "7471100061724",
+    "name": "#4748",
+    "date": "2026-11-22",
+    "time": "2026-11-22T22:04:00-06:00",
+    "total": 129,
+    "currency": "USD",
+    "products": 1,
+    "new": false,
+    "landing": "/pages/black-friday"
+   },
+   "steps": [
+    {
+     "kind": "source",
+     "channel": "shop_app",
+     "day": null,
+     "days_before": null,
+     "ad_id": null,
+     "ad": null,
+     "adset": null,
+     "campaign": null,
+     "landing": null,
+     "credited": true,
+     "share": null
+    }
+   ],
+   "credited_model": "lastPlatformClick",
+   "capped": false,
+   "note": null
+  },
+  "7471100061698": {
+   "order": {
+    "order_id": "7471100061698",
+    "name": "#4746",
+    "date": "2026-11-22",
+    "time": "2026-11-22T19:21:00-06:00",
+    "total": 182.1,
+    "currency": "USD",
+    "products": 3,
+    "new": true,
+    "landing": "/collections/wedges"
+   },
+   "steps": [
+    {
+     "kind": "click",
+     "channel": "meta",
+     "day": "2026-11-20",
+     "days_before": 2,
+     "ad_id": "ad_nl_111",
+     "ad": "Past buyer | Gift guide",
+     "adset": "Black Friday | Past buyers",
+     "campaign": "BFCM 2026",
+     "landing": null,
+     "credited": false,
+     "share": null
+    },
+    {
+     "kind": "click",
+     "channel": "google",
+     "day": "2026-11-21",
+     "days_before": 1,
+     "ad_id": "g_nl_201",
+     "ad": null,
+     "adset": null,
+     "campaign": null,
+     "landing": null,
+     "credited": false,
+     "share": null
+    },
+    {
+     "kind": "source",
+     "channel": "klaviyo",
+     "day": null,
+     "days_before": null,
+     "ad_id": null,
+     "ad": null,
+     "adset": null,
+     "campaign": null,
+     "landing": null,
+     "credited": true,
+     "share": null
+    }
+   ],
+   "credited_model": "lastPlatformClick",
+   "capped": false,
+   "note": null
+  },
+  "7471100061685": {
+   "order": {
+    "order_id": "7471100061685",
+    "name": "#4745",
+    "date": "2026-11-22",
+    "time": "2026-11-22T16:38:00-06:00",
+    "total": 76.5,
+    "currency": "USD",
+    "products": 1,
+    "new": true,
+    "landing": "/products/forged-putter"
+   },
+   "steps": [
+    {
+     "kind": "source",
+     "channel": "other_app",
+     "day": null,
+     "days_before": null,
+     "ad_id": null,
+     "ad": null,
+     "adset": null,
+     "campaign": null,
+     "landing": null,
+     "credited": true,
+     "share": null
+    }
+   ],
+   "credited_model": "lastPlatformClick",
+   "capped": false,
+   "note": null
+  },
+  "7471100061659": {
+   "order": {
+    "order_id": "7471100061659",
+    "name": "#4743",
+    "date": "2026-11-22",
+    "time": "2026-11-22T13:55:00-06:00",
+    "total": 153.99,
+    "currency": "USD",
+    "products": 3,
+    "new": false,
+    "landing": "/products/forged-putter"
+   },
+   "steps": [
+    {
+     "kind": "click",
+     "channel": "google",
+     "day": "2026-11-22",
+     "days_before": 0,
+     "ad_id": "g_nl_202",
+     "ad": null,
+     "adset": null,
+     "campaign": null,
+     "landing": null,
+     "credited": true,
+     "share": null
+    }
+   ],
+   "credited_model": "lastPlatformClick",
+   "capped": false,
+   "note": null
+  },
+  "7471100061646": {
+   "order": {
+    "order_id": "7471100061646",
+    "name": "#4742",
+    "date": "2026-11-22",
+    "time": "2026-11-22T10:12:00-06:00",
+    "total": 89,
+    "currency": "USD",
+    "products": 1,
+    "new": null,
+    "landing": "/"
+   },
+   "steps": [
+    {
+     "kind": "click",
+     "channel": "meta",
+     "day": "2026-11-21",
+     "days_before": 1,
+     "ad_id": "ad_nl_101",
+     "ad": "BF Bundle | Video A",
+     "adset": "Black Friday | New people",
+     "campaign": "BFCM 2026",
+     "landing": "/products/forged-putter",
+     "credited": true,
+     "share": null
+    }
+   ],
+   "credited_model": "lastPlatformClick",
+   "capped": false,
+   "note": null
+  },
+  "7471100061594": {
+   "order": {
+    "order_id": "7471100061594",
+    "name": "#4738",
+    "date": "2026-11-21",
+    "time": "2026-11-21T22:04:00-06:00",
+    "total": 129,
+    "currency": "USD",
+    "products": 3,
+    "new": true,
+    "landing": "/products/tour-wedge-56"
+   },
+   "steps": [
+    {
+     "kind": "click",
+     "channel": "meta",
+     "day": "2026-11-16",
+     "days_before": 5,
+     "ad_id": "ad_nl_102",
+     "ad": "BF Bundle | Static",
+     "adset": "Black Friday | New people",
+     "campaign": "BFCM 2026",
+     "landing": "/pages/black-friday",
+     "credited": false,
+     "share": null
+    },
+    {
+     "kind": "click",
+     "channel": "google",
+     "day": "2026-11-16",
+     "days_before": 5,
+     "ad_id": "g_nl_201",
+     "ad": null,
+     "adset": null,
+     "campaign": null,
+     "landing": null,
+     "credited": true,
+     "share": null
+    }
+   ],
+   "credited_model": "lastPlatformClick",
+   "capped": false,
+   "note": null
+  },
+  "7471100061568": {
+   "order": {
+    "order_id": "7471100061568",
+    "name": "#4736",
+    "date": "2026-11-21",
+    "time": "2026-11-21T19:21:00-06:00",
+    "total": 58.99,
+    "currency": "USD",
+    "products": 1,
+    "new": false,
+    "landing": "/"
+   },
+   "steps": [
+    {
+     "kind": "click",
+     "channel": "google",
+     "day": "2026-11-20",
+     "days_before": 1,
+     "ad_id": "g_nl_202",
+     "ad": null,
+     "adset": null,
+     "campaign": null,
+     "landing": null,
+     "credited": true,
+     "share": null
+    }
+   ],
+   "credited_model": "lastPlatformClick",
+   "capped": false,
+   "note": null
+  },
+  "7471100061529": {
+   "order": {
+    "order_id": "7471100061529",
+    "name": null,
+    "date": "2026-11-21",
+    "time": null,
+    "total": 130.5,
+    "currency": "USD",
+    "products": 2,
+    "new": true,
+    "landing": null
+   },
+   "steps": [
+    {
+     "kind": "click",
+     "channel": "meta",
+     "day": "2026-11-20",
+     "days_before": 1,
+     "ad_id": "ad_nl_101",
+     "ad": "BF Bundle | Video A",
+     "adset": "Black Friday | New people",
+     "campaign": "BFCM 2026",
+     "landing": null,
+     "credited": false,
+     "share": null
+    },
+    {
+     "kind": "source",
+     "channel": "klaviyo",
+     "day": null,
+     "days_before": null,
+     "ad_id": null,
+     "ad": null,
+     "adset": null,
+     "campaign": null,
+     "landing": null,
+     "credited": true,
+     "share": null
+    }
+   ],
+   "credited_model": "lastPlatformClick",
+   "capped": false,
+   "note": null
+  },
+  "7471100061477": {
+   "order": {
+    "order_id": "7471100061477",
+    "name": "#4729",
+    "date": "2026-11-21",
+    "time": "2026-11-21T13:55:00-06:00",
+    "total": 279.5,
+    "currency": "USD",
+    "products": 1,
+    "new": true,
+    "landing": "/"
+   },
+   "steps": [
+    {
+     "kind": "source",
+     "channel": "organic",
+     "day": null,
+     "days_before": null,
+     "ad_id": null,
+     "ad": null,
+     "adset": null,
+     "campaign": null,
+     "landing": null,
+     "credited": true,
+     "share": null
+    }
+   ],
+   "credited_model": "lastPlatformClick",
+   "capped": false,
+   "note": null
+  },
+  "7471100061451": {
+   "order": {
+    "order_id": "7471100061451",
+    "name": "#4727",
+    "date": "2026-11-21",
+    "time": "2026-11-21T10:12:00-06:00",
+    "total": 212,
+    "currency": "USD",
+    "products": 1,
+    "new": false,
+    "landing": "/collections/wedges"
+   },
+   "steps": [
+    {
+     "kind": "click",
+     "channel": "meta",
+     "day": "2026-11-16",
+     "days_before": 5,
+     "ad_id": "ad_nl_101",
+     "ad": "BF Bundle | Video A",
+     "adset": "Black Friday | New people",
+     "campaign": "BFCM 2026",
+     "landing": null,
+     "credited": false,
+     "share": null
+    },
+    {
+     "kind": "click",
+     "channel": "meta",
+     "day": "2026-11-18",
+     "days_before": 3,
+     "ad_id": "ad_nl_102",
+     "ad": "BF Bundle | Static",
+     "adset": "Black Friday | New people",
+     "campaign": "BFCM 2026",
+     "landing": "/products/forged-putter",
+     "credited": false,
+     "share": null
+    },
+    {
+     "kind": "click",
+     "channel": "google",
+     "day": "2026-11-20",
+     "days_before": 1,
+     "ad_id": "g_nl_201",
+     "ad": null,
+     "adset": null,
+     "campaign": null,
+     "landing": null,
+     "credited": true,
+     "share": null
+    }
+   ],
+   "credited_model": "lastPlatformClick",
+   "capped": false,
+   "note": null
+  }
+ }
+}

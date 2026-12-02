@@ -39,6 +39,8 @@ export const ROUTE_FIXTURES = [
   { worker: 'profit', path: '/api/hub/ad-days-each', fixture: 'ad-days-each', byAct: true },
   { worker: 'profit', path: '/api/hub/orders', fixture: 'hub-orders', byAct: true },
   { worker: 'profit', path: '/api/hub/sources', fixture: q => (q.get('source') ? 'hub-sources-list' : 'hub-sources'), byAct: true, known: ['hub-sources', 'hub-sources-list'] },
+  { worker: 'profit', path: '/api/hub/orders-paths', fixture: 'hub-orders-paths', byAct: true },
+  { worker: 'profit', path: '/api/hub/order-path', fixture: 'hub-order-path', byAct: true },
   { worker: 'profit', path: '/api/hub/live', fixture: 'hub-live', byAct: true },
   { worker: 'profit', path: '/api/season/war', fixture: 'season-war', byAct: true },
   { worker: 'profit', path: '/api/brand/rules', fixture: 'brand-rules', byAct: true },

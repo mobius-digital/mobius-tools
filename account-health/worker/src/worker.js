@@ -1699,6 +1699,8 @@ async function ensureOrdersTable(env) {
   await env.DB.prepare(`CREATE TABLE IF NOT EXISTS tw_orders (act_id TEXT NOT NULL, order_id TEXT NOT NULL, customer_id TEXT, date TEXT NOT NULL,
     total REAL NOT NULL DEFAULT 0, currency TEXT, products_json TEXT, source TEXT, synced_at TEXT NOT NULL DEFAULT (datetime('now')), PRIMARY KEY (act_id, order_id))`).run();
   await env.DB.prepare(`CREATE INDEX IF NOT EXISTS tw_orders_cust ON tw_orders (act_id, customer_id, date)`).run().catch(() => {});
+  /* v7 Ads > Orders (2026-12-02): the order list reads by brand and day (profit orderpaths.js adds the same index) */
+  await env.DB.prepare(`CREATE INDEX IF NOT EXISTS tw_orders_act_date ON tw_orders (act_id, date)`).run().catch(() => {});
   ordersTabled = true;
 }
 async function storeTwOrders(env, acct, list) {

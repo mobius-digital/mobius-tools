@@ -109,9 +109,11 @@ export function setPeak(brandId, on, day) { PEAK.set(brandId, { on: !!on, day })
 /* The new look only (look.js): "All channels" leads Ads, one table of every source (pages/ads/channels.js). The old look
    keeps its four platform tabs, unchanged. */
 export const ALL_CHANNELS_TAB = t('channels', 'All channels');
+/* The new look only (2026-12-02): "Orders", each order with its click path (pages/ads/orders.js), beside All channels. */
+export const ORDERS_TAB = t('orders', 'Orders');
 const tabsFor = (line, brand) => {
   if (line.id !== 'ads') return line.tabs;
-  const lead = isV7() ? [ALL_CHANNELS_TAB] : [];
+  const lead = isV7() ? [ALL_CHANNELS_TAB, ORDERS_TAB] : [];
   if (!brand || !Array.isArray(brand.connections)) return [...lead, ...line.tabs];
   const on = line.tabs.filter(x => brand.connections.includes(x.id));
   return [...lead, ...(on.length ? on : line.tabs)];
