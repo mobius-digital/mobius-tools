@@ -127,7 +127,7 @@ await ok('edit.js draws no Change button and opens no sheet for someone who may 
   assert.match(t, /export function adEditActions[\s\S]*?if \(!mayEdit\(o\.brand\)\) return null/);
   assert.match(t, /if \(!mayEdit\(brand\)\) \{ err\.textContent = 'You can no longer make changes/, 'checked again at the click');
   const mv = src('pages/ads/meta-view.js');
-  assert.match(mv, /const editFor = mayWriteBrand\(\) && !failed \?/);
+  assert.match(mv, /const editFor = !V7 && mayWriteBrand\(\) && !failed \?/);
   assert.match(mv, /actions: mayWriteBrand\(\) \? \(\) => adEditActions/);
 });
 

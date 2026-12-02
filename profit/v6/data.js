@@ -250,10 +250,19 @@ async function sampleAdDays(path, f, now) {
   const id = q.get('ads') || q.get('ad');
   if (!id) return null;
   const [tree, client] = await Promise.all([fixture('hub-paid-meta'), fixture('client')]);
-  let row = null;
-  const find = v => { if (row || !v || typeof v !== 'object') return; if (Array.isArray(v)) return v.forEach(find); if (String(v.id) === String(id) && 'spend' in v) { row = v; return; } Object.values(v).forEach(find); };
-  find(trimToAct(tree, f.act));
-  if (!row) return null;
+  /* one ad, or several (a campaign's or an ad set's drill-in asks for its ads comma separated; the worker sums them by day) */
+  const ids = String(id).split(',').filter(Boolean);
+  const found = [];
+  const t0 = trimToAct(tree, f.act);
+  for (const one of ids) {
+    let hit = null;
+    const find = v => { if (hit || !v || typeof v !== 'object') return; if (Array.isArray(v)) return v.forEach(find); if (String(v.id) === one && 'spend' in v) { hit = v; return; } Object.values(v).forEach(find); };
+    find(t0);
+    if (hit) found.push(hit);
+  }
+  if (!found.length) return null;
+  const row = found.length === 1 ? found[0] : Object.fromEntries(AD_DAY_KEYS.filter(k => found.some(r => typeof r[k] === 'number')).map(k => [k, found.reduce((t, r) => t + (typeof r[k] === 'number' ? r[k] : 0), 0)]));
+  if (found.length > 1) row.frequency = found[0].frequency;
   const week = client.rows || [];
   const weekSales = week.reduce((t, r) => t + (+r.sales || 0), 0);
   if (!week.length || !weekSales) return null;

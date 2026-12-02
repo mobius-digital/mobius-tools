@@ -88,6 +88,11 @@ export const WRITES = Object.freeze({
   'adtags.check': W('ah', 'POST', '/api/adtags/apply'),
   'adtags.apply': W('ah', 'POST', '/api/adtags/apply'),
   'google.suffix': W('ah', 'POST', '/api/google/write'),
+  /* Ads > Google in the new look (v7 tables): a campaign's switch and daily budget, the same route and bodies as v5
+     (google.js adsCampaignWrite: pause, resume, budget). google.check always carries dry: true; Google keeps its own
+     change history, and undo is the same write back to the before value. */
+  'google.check': W('ah', 'POST', '/api/google/write'),
+  'google.write': W('ah', 'POST', '/api/google/write'),
   /* Tracking > Pixel (own tracking PR 3, profit shoppixel.js): the owner turns visit tracking on or off for one brand's
      store, { act, on }. The worker refuses anyone else (403) and a store without the two pixel scopes (needs_scopes). */
   'pixel.set': W('profit', 'POST', '/api/shopify/pixel'),
@@ -104,7 +109,7 @@ const VIEWER_HOLD = 'Your account has view-only access, so this cannot be change
 let WRITER = null;
 /* writes that change no number any read shows: the call's own boxes (read fresh, never from a saved copy) and the
    task parse (writes nothing). Every other write empties the read cache. */
-const KEEP_CACHE = new Set(['calls.state', 'calls.parse', 'meta.check', 'notes.send', 'ask.send', 'adtags.check']);
+const KEEP_CACHE = new Set(['calls.state', 'calls.parse', 'meta.check', 'google.check', 'notes.send', 'ask.send', 'adtags.check']);
 const after = name => { if (!KEEP_CACHE.has(name)) resetCache(); };
 /** Tests and sample pages: fn(name, body, spec) -> answer. null puts the real door back. */
 export function setWriter(fn) { WRITER = typeof fn === 'function' ? fn : null; }
