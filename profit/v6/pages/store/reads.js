@@ -109,7 +109,7 @@ export async function websiteRead(brand, win, { model } = {}) {
   const [sf, ads] = await Promise.all([M.storeFunnel(brand, win), M.adsState(brand, win, { model })]);
   const links = ads.rows.length ? await adLinks(ads.rows) : new Map();
   const funnel = M.websiteFunnelFrom({ ga, gaNote, storeFunnel: sf }, { brand, win, asOf, visits: isV7() });
-  const landing = M.landingRowsFrom({ ga, gaNote, creative: ads.rows, adsState: ads.state, adsNote: ads.stateNote, links, model }, { brand, win, asOf });
+  const landing = M.landingRowsFrom({ ga, gaNote, creative: ads.rows, adsState: ads.state, adsNote: ads.stateNote, links, model }, { brand, win, asOf, visits: isV7() });
   return { ga, gaNote, funnel, landing, adsState: ads.state, adsNote: ads.stateNote };
 }
 

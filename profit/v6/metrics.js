@@ -844,13 +844,14 @@ export function websiteFunnelFrom({ ga = null, gaNote = null, storeFunnel: sf = 
     const c = ga.cur, p = ga.prev && okNum(ga.prev.sessions) ? ga.prev : null;
     /* visits (the new look, 2026-12-02): visits with an add to cart / a checkout (the worker's atcSessions), what Triple
        Whale counts; GA4's addToCarts is an event count (every click), 3x to 12x higher. Old answers fall back to events. */
-    const byVisit = !!visits && okNum(c.atcSessions);
-    const cart = o => o && (byVisit ? o.atcSessions : o.addToCarts), chk = o => o && (byVisit ? o.checkoutSessions : o.checkouts);
+    const byVisit = !!visits;
+    const vis = (o, k) => (o && okNum(o[k]) ? o[k] : null);
+    const cart = o => o && (byVisit ? vis(o, 'atcSessions') : o.addToCarts), chk = o => o && (byVisit ? vis(o, 'checkoutSessions') : o.checkouts);
     const steps = [step('sessions', 'Sessions', c.sessions, c.sessions, p && p.sessions, p && p.sessions), step('carts', 'Add to cart', cart(c), c.sessions, cart(p), p && p.sessions),
       step('checkouts', 'Checkout', chk(c), c.sessions, chk(p), p && p.sessions), step('orders', 'Orders', c.ecommercePurchases, c.sessions, p && p.ecommercePurchases, p && p.sessions)].filter(s => s.value != null);
     const days = (ga.days || []).map(d => ({ date: d.date, sessions: num(d.sessions), orders: num(d.ecommercePurchases ?? d.purchases), rate: sPct(d.ecommercePurchases ?? d.purchases, d.sessions) }));
     const prevDays = (ga.prev_days || []).map(d => ({ date: d.date, sessions: num(d.sessions), orders: num(d.ecommercePurchases ?? d.purchases), rate: sPct(d.ecommercePurchases ?? d.purchases, d.sessions) }));
-    const devices = (ga.devices || []).map(d => ({ id: String(d.device || 'other'), label: d.device ? String(d.device).charAt(0).toUpperCase() + String(d.device).slice(1) : 'Other', sessions: num(d.sessions), orders: num(d.ecommercePurchases), conversion: sPct(d.ecommercePurchases, d.sessions), atcRate: sPct(d.addToCarts, d.sessions) }));
+    const devices = (ga.devices || []).map(d => ({ id: String(d.device || 'other'), label: d.device ? String(d.device).charAt(0).toUpperCase() + String(d.device).slice(1) : 'Other', sessions: num(d.sessions), orders: num(d.ecommercePurchases), conversion: sPct(d.ecommercePurchases, d.sessions), atcRate: sPct(byVisit ? vis(d, 'atcSessions') : d.addToCarts, d.sessions) }));
     return { key: 'website_funnel', via: 'google_analytics', base: 'sessions', steps, days, prevDays, devices, hasPrev: !!p, gaState: 'ok', gaNote: null,
       ...S_STATE({ source: src('google_analytics', byVisit ? 'Visits with each step' : 'Event counts'), window: win, asOf, state: 'ok' }) };
   }
@@ -877,7 +878,9 @@ const sHost = u => { try { return new URL(u).host.replace(/^www\./, '').toLowerC
     Analytics; the Meta ads whose link points there with their spend, credited sales and ROAS (sum over sum, the model
     named). unreadSpend: the spend of ads whose link was not read (rows' ad spend + unreadSpend = every ad's spend).
     A failed ads read: adsState 'error', spend null (never $0). */
-export function landingRowsFrom({ ga = null, gaNote = null, creative = [], adsState = 'ok', adsNote = null, links = null, model = null } = {}, { win, asOf = null } = {}) {
+export function landingRowsFrom({ ga = null, gaNote = null, creative = [], adsState = 'ok', adsNote = null, links = null, model = null } = {}, { win, asOf = null, visits = false } = {}) {
+  /* visits (new look): a page's add to carts are visits with one (atcSessions), like the funnel; null when that read failed */
+  const cartsOf = r => (visits ? (okNum(r.atcSessions) ? num(r.atcSessions) : null) : num(r.addToCarts));
   const m = modelOf(model || attribution());
   const adsFailed = adsState === 'error';
   const linkOf = id => { const v = links instanceof Map ? links.get(String(id)) : links ? links[String(id)] : null; return v && typeof v === 'object' ? v.link || null : v || null; };
@@ -896,12 +899,12 @@ export function landingRowsFrom({ ga = null, gaNote = null, creative = [], adsSt
     const sess = num(r.sessions), eng = okNum(r.engagementRate) && okNum(sess) ? +r.engagementRate * sess : null;
     const prev = rows.get(key);
     if (prev) {
-      prev.sessions = add(prev.sessions, sess); prev.carts = add(prev.carts, num(r.addToCarts)); prev.orders = add(prev.orders, num(r.ecommercePurchases));
+      prev.sessions = add(prev.sessions, sess); prev.carts = add(prev.carts, cartsOf(r)); prev.orders = add(prev.orders, num(r.ecommercePurchases));
       prev.pageSales = add(prev.pageSales, num(r.purchaseRevenue)); prev.prevSessions = add(prev.prevSessions, r.prev ? num(r.prev.sessions) : null);
       prev.engagedSessions = prev.engagedSessions != null && eng != null ? prev.engagedSessions + eng : null; prev.merged = (prev.merged || 1) + 1;
       continue;
     }
-    rows.set(key, { page: key, gaPage: r.page, title: r.pageTitle || r.title || null, sessions: sess, carts: num(r.addToCarts), orders: num(r.ecommercePurchases), pageSales: num(r.purchaseRevenue),
+    rows.set(key, { page: key, gaPage: r.page, title: r.pageTitle || r.title || null, sessions: sess, carts: cartsOf(r), orders: num(r.ecommercePurchases), pageSales: num(r.purchaseRevenue),
       engagedSessions: eng, prevSessions: r.prev ? num(r.prev.sessions) : null, outside: false, ads: [] });
   }
   let unreadSpend = 0, unread = 0;

@@ -34,7 +34,7 @@ function funnelView(ctx, d) {
   const f = d.funnel, win = ctx.win, phone = isPhone();
   if (f.state === 'error') return [errorState({ title: 'Visits did not load', text: f.stateNote })];
   if (f.state !== 'ok') return [empty({ title: 'No visits read', text: f.stateNote, icon: 'plug' })];
-  const src = f.via === 'google_analytics' ? 'Google Analytics, event counts' : 'Triple Whale pixel';
+  const src = f.via === 'google_analytics' ? 'Google Analytics, ' + (f.source && f.source.note ? String(f.source.note).toLowerCase() : 'event counts') : 'Triple Whale pixel';
   const cmp = ctx.compare === 'previous' && f.hasPrev;
   /* one base: every step and its previous period as a share of sessions (metrics.websiteFunnelFrom) */
   const rows = f.steps.map(st => ({ label: st.label, value: st.value, prev: cmp ? st.prev : null,

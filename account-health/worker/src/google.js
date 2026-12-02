@@ -113,7 +113,7 @@ async function cached(env, key, ttlMs, fn) {
   const row = await env.DB.prepare(`SELECT value FROM settings WHERE key = ?1`).bind(key).first().catch(() => null);
   if (row?.value) { try { const v = JSON.parse(row.value); if (v.at && Date.now() - Date.parse(v.at) < ttlMs) return { ...v.data, cached_at: v.at }; } catch {} }
   const data = await fn();
-  if (!data?.error) await env.DB.prepare(`INSERT INTO settings (key, value) VALUES (?1, ?2) ON CONFLICT(key) DO UPDATE SET value = excluded.value`).bind(key, JSON.stringify({ at: new Date().toISOString(), data })).run().catch(() => {});
+  if (!data?.error && !data?._nocache) await env.DB.prepare(`INSERT INTO settings (key, value) VALUES (?1, ?2) ON CONFLICT(key) DO UPDATE SET value = excluded.value`).bind(key, JSON.stringify({ at: new Date().toISOString(), data })).run().catch(() => {});
   return data;
 }
 const num = v => v == null ? null : +v;
@@ -140,14 +140,18 @@ async function g4By(env, P, dim, from, to, pfrom, pto, limit, filter) {
 export async function websiteReport(env, act, from, to, pfrom, pto) {
   const link = await linkFor(env, act);
   if (!link.ga4) return { error: 'not_linked', what: 'ga4' };
-  return cached(env, `g4v4:${act}:${link.ga4}:${from}:${to}:${pfrom || ''}`, 3600e3, async () => {
+  return cached(env, `g4v5:${act}:${link.ga4}:${from}:${to}:${pfrom || ''}`, 3600e3, async () => {
     const P = link.ga4; const range = [{ startDate: from, endDate: to }];
     const day = (f, t) => ga4(env, P, { dateRanges: [{ startDate: f, endDate: t }], dimensions: [{ name: 'date' }], metrics: G4DAY.map(name => ({ name })), orderBys: [{ dimension: { dimensionName: 'date' } }] });
     /* 2026-12-02: GA4's addToCarts and checkouts metrics are EVENT counts (every click, every app that fires the event;
-       Dartee read 11.8x its real carts). Visits with the event, by day, are what Triple Whale and the leak finder count:
-       added as atcSessions / checkoutSessions on cur, prev and each day. The event fields stay for old readers. */
-    const visits = (f, t) => ga4(env, P, { dateRanges: [{ startDate: f, endDate: t }], dimensions: [{ name: 'date' }, { name: 'eventName' }], metrics: [{ name: 'sessions' }], dimensionFilter: { filter: { fieldName: 'eventName', inListFilter: { values: ['add_to_cart', 'begin_checkout'] } } } });
-    const [tot, prev, byDay, prevDay, chan, land, dev, nvr, src, vis, pvis] = await Promise.all([
+       Dartee read 11.8x its real carts). Visits with the event are what Triple Whale and the leak finder (leakFunnel)
+       count: read the same way (sessions by eventName over the whole window, no date split) for the totals, each device
+       and each landing page, added as atcSessions / checkoutSessions beside the event fields (kept for old readers).
+       A failed visits read is not cached (_nocache), so the new look never sits on event counts for an hour. */
+    const EVF = { filter: { fieldName: 'eventName', inListFilter: { values: ['add_to_cart', 'begin_checkout'] } } };
+    const vranges = pfrom ? [{ startDate: from, endDate: to, name: 'cur' }, { startDate: pfrom, endDate: pto, name: 'prev' }] : [{ startDate: from, endDate: to, name: 'cur' }];
+    const visits = dim => ga4(env, P, { dateRanges: vranges, dimensions: [...(dim ? [{ name: dim }] : []), { name: 'eventName' }], metrics: [{ name: 'sessions' }], dimensionFilter: EVF, limit: 5000 });
+    const [tot, prev, byDay, prevDay, chan, land, dev, nvr, src, vTot, vDev, vLand] = await Promise.all([
       ga4(env, P, { dateRanges: range, metrics: G4M.map(name => ({ name })) }),
       pfrom ? ga4(env, P, { dateRanges: [{ startDate: pfrom, endDate: pto }], metrics: G4M.map(name => ({ name })) }).catch(() => null) : null,
       day(from, to),
@@ -157,19 +161,29 @@ export async function websiteReport(env, act, from, to, pfrom, pto) {
       g4By(env, P, 'deviceCategory', from, to, pfrom, pto, 5),
       g4By(env, P, 'newVsReturning', from, to, pfrom, pto, 3).catch(() => []),
       g4By(env, P, 'sessionSourceMedium', from, to, pfrom, pto, 25),
-      visits(from, to).catch(() => null),
-      pfrom ? visits(pfrom, pto).catch(() => null) : null,
+      visits(null).catch(() => null),
+      visits('deviceCategory').catch(() => null),
+      visits('landingPage').catch(() => null),
     ]);
-    const byVisit = j => { const m = new Map(); if (!j) return null;
-      for (const r of rowsOf(j, ['date', 'event'], ['sessions'])) { const d = ymd(r.date), o = m.get(d) || { atcSessions: 0, checkoutSessions: 0 }; o[r.event === 'add_to_cart' ? 'atcSessions' : 'checkoutSessions'] += r.sessions || 0; m.set(d, o); }
+    const multi = vranges.length > 1;
+    /* key -> { cur: { atcSessions, checkoutSessions }, prev: {...} } */
+    const vmap = (j, keyed) => { if (!j) return null; const m = new Map();
+      const dims = [...(keyed ? ['k'] : []), 'event', ...(multi ? ['range'] : [])];
+      for (const r of rowsOf(j, dims, ['sessions'])) {
+        const k = keyed ? r.k : '', rg = r.range || 'cur', o = m.get(k) || { cur: { atcSessions: 0, checkoutSessions: 0 }, prev: { atcSessions: 0, checkoutSessions: 0 } };
+        o[rg][r.event === 'add_to_cart' ? 'atcSessions' : 'checkoutSessions'] += r.sessions || 0; m.set(k, o);
+      }
       return m; };
-    const withVisits = (o, m) => { if (!o || !m) return o; let a = 0, c = 0; for (const v of m.values()) { a += v.atcSessions; c += v.checkoutSessions; } return { ...o, atcSessions: a, checkoutSessions: c }; };
-    const vm = byVisit(vis), pvm = byVisit(pvis);
+    const mt = vmap(vTot, false), md = vmap(vDev, true), ml = vmap(vLand, true);
+    const zero = { atcSessions: 0, checkoutSessions: 0 };
+    const addV = (o, m, k, rg) => (o && m ? { ...o, ...((m.get(k) || {})[rg] || zero) } : o);
     const one = j => rowsOf(j, [], G4M)[0] || {};
-    const days = (j, m) => j ? rowsOf(j, ['date'], G4DAY).map(r => { const d = ymd(r.date), v = m && (m.get(d) || { atcSessions: 0, checkoutSessions: 0 }); return { ...r, date: d, purchases: r.ecommercePurchases, revenue: r.purchaseRevenue, ...(v || {}) }; }) : [];
-    const ren = (rows, k) => rows.map(r => { const o = { [k]: r.k, ...r }; delete o.k; return o; });
-    return { property: P, cur: withVisits(one(tot), vm), prev: prev ? withVisits(one(prev), pvm) : null, days: days(byDay, vm), prev_days: days(prevDay, pvm),
-      channels: ren(chan, 'group'), landing: ren(land, 'page'), devices: ren(dev, 'device'), nvr: ren(nvr.filter(r => r.k && r.k !== '(not set)'), 'kind'), sources: ren(src, 'source') };
+    const days = j => j ? rowsOf(j, ['date'], G4DAY).map(r => ({ ...r, date: ymd(r.date), purchases: r.ecommercePurchases, revenue: r.purchaseRevenue })) : [];
+    const ren = (rows, k, m) => rows.map(r => { const o = { [k]: r.k, ...r }; delete o.k; if (!m) return o; const v = m.get(r.k); Object.assign(o, (v && v.cur) || zero); if (o.prev) o.prev = { ...o.prev, ...((v && v.prev) || zero) }; return o; });
+    const out = { property: P, cur: addV(one(tot), mt, '', 'cur'), prev: prev ? addV(one(prev), mt, '', 'prev') : null, days: days(byDay), prev_days: days(prevDay),
+      channels: ren(chan, 'group'), landing: ren(land, 'page', ml), devices: ren(dev, 'device', md), nvr: ren(nvr.filter(r => r.k && r.k !== '(not set)'), 'kind'), sources: ren(src, 'source') };
+    if (!mt || !md || !ml) { out._nocache = true; out.visits_error = 'Google Analytics did not answer the visits read'; }
+    return out;
   });
 }
 /** One slice of the website, drilled: its days (and the window before), its funnel, and the other side of it (a source's

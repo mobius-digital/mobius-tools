@@ -124,7 +124,7 @@ async function cached(env, key, fn, bg) {
       if (!badData(data)) {
         const at = new Date().toISOString();
         await env.DB.prepare(`INSERT INTO settings (key, value) VALUES (?1, ?2) ON CONFLICT(key) DO UPDATE SET value = excluded.value`).bind(key, JSON.stringify({ at, data })).run().catch(() => {});
-        await stampRead(env, data.account_id, at);
+        await stampRead(env, data.account_id, at, String(key).split(':')[1] || null);
       }
       return data;
     };
@@ -141,9 +141,11 @@ async function cached(env, key, fn, bg) {
 /* THE CONNECTIONS STAMP (2026-12-02): Brand settings > Connections shows `connections.last_sync` as "Last read". Nothing
    wrote it after the key was pasted (Lucky still said Oct 7 while the Email page read Klaviyo hourly), so every good
    Klaviyo read now stamps it, as an ISO time (the page parses it as UTC). A failed read leaves it alone. */
-export async function stampRead(env, accountId, at = new Date().toISOString()) {
-  if (!accountId || !env?.DB) return;
-  await env.DB.prepare(`UPDATE connections SET last_sync = ?2 WHERE kind = 'klaviyo' AND external_id = ?1`).bind(String(accountId), at).run().catch(() => {});
+export async function stampRead(env, accountId, at = new Date().toISOString(), act = null) {
+  if ((!accountId && !act) || !env?.DB) return;
+  /* a key saved without an account id was stored as klaviyo_<act> (saveKey's connSet): match that too */
+  await env.DB.prepare(`UPDATE connections SET last_sync = ?2 WHERE kind = 'klaviyo' AND external_id IN (?1, ?3)`)
+    .bind(String(accountId || ''), at, act ? `klaviyo_${act}` : '').run().catch(() => {});
 }
 /** `bg` (optional) is the request's waitUntil: with it an expired copy is answered at once and refreshed behind. */
 const CACHED = new Set(['campaigns', 'flows_report', 'overview', 'daily', 'templates', 'audiences']);

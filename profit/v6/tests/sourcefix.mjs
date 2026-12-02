@@ -162,7 +162,7 @@ await ok('add to cart counts visits with the event in the new look, events in th
   const v6 = M.websiteFunnelFrom({ ga }, { win: W() });
   assert.equal(step(v6, 'carts').value, 400); assert.equal(step(v6, 'checkouts').value, 90);
   const old = M.websiteFunnelFrom({ ga: { ...ga, cur: { sessions: 1000, addToCarts: 400, checkouts: 90, ecommercePurchases: 20 } } }, { win: W(), visits: true });
-  assert.equal(step(old, 'carts').value, 400);
+  assert.equal(step(old, 'carts'), undefined, 'a failed visits read shows no add to cart step, never the event count');
 });
 
 await ok('connections show proper names in the new look and the raw list in the old', async () => {
