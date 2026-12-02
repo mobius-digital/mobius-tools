@@ -126,13 +126,14 @@ export function sampleWatchDays(adId, { to, age = 30 } = {}) {
   const end = to || '2026-11-27';
   const r = rnd('d' + adId);
   const shape = WATCH_SHAPE[adId] || null;
-  const base = 0.009 + r() * 0.008, f0 = 1.5 + r() * 0.8;
+  /* daily frequency (impressions over that day's reach) runs about 1.0 to 1.3 in real accounts */
+    const base = 0.009 + r() * 0.008, f0 = 1.04 + r() * 0.12;
   const n = Math.min(14, Math.max(1, Math.round(+age || 30)));
   return Array.from({ length: n }, (_, k) => {
     const i = 14 - n + k, late = i >= 7;
     const drop = shape === 'f' ? 0.66 + r() * 0.08 : shape === 'c' ? 0.85 + r() * 0.04 : 0.97 + r() * 0.08;
     const ctr = base * (late ? drop : 1) * (0.96 + r() * 0.08);
-    const freq = f0 * (late && shape ? 1.18 + r() * 0.1 : 1 + (r() - 0.5) * 0.04) + i * 0.01;
+    const freq = f0 * (late && shape ? 1.1 + r() * 0.06 : 1 + (r() - 0.5) * 0.02) + i * 0.002;
     const impressions = 9000 + Math.round(r() * 6000);
     return { date: day(end, i - 13), spend: Math.round(impressions * 0.016), impressions, reach: Math.round(impressions / freq), clicks: Math.round(impressions * ctr), ctr, frequency: freq };
   });

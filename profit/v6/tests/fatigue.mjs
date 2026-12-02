@@ -42,6 +42,7 @@ await ok('an unread ad is never counted, fading or not; a failed ad is failed, n
   const steady = watchRow(ads[1], DAYS14(0.012, 0.012, 2, 2), TO);
   const few = watchRow(ads[2], DAYS14(0.012, 0.012, 2, 2).slice(-5), TO);
   assert.equal(few.state, 'few');
+  assert.equal(verdict(few, G).text, 'Not enough recent days to judge.');
   const s2 = watchSummary([fade, steady, few, failedRow(ads[3])], ads);
   assert.deepEqual([s2.read, s2.judged, s2.fading, s2.few, s2.failed, s2.unread, s2.done], [3, 2, 1, 1, 1, 0, true]);
   assert.ok(Math.abs(s2.share - 900 / 1900) < 1e-9, 'share of all spend');
@@ -105,14 +106,18 @@ await ok('batching: 50 ads a read through /api/hub/ad-days-each, 2 at a time, ea
   resetCache();
   const bad = await watchFor(brand(), ads.slice(0, 60), { to: TO });
   assert.deepEqual([watchSummary(bad, ads.slice(0, 60)).failed, watchSummary(bad, ads.slice(0, 60)).fading, watchSummary(bad, ads.slice(0, 60)).judged], [60, 0, 0]);
-  /* a worker without the route (404): one ad-days read per ad, still every ad */
+  /* a 404 (no route, or an unknown brand): one ad-days read per ad for the 12 biggest only, the rest Not read */
   const old = [];
   setReader(async p => { old.push(p); if (p.startsWith('/api/hub/ad-days-each')) throw Object.assign(new Error('Not found'), { status: 404 }); return { days: DAYS14(0.012, 0.012, 2, 2) }; }, { sample: false });
   resetCache();
-  const fb = await watchFor(brand(), ads.slice(0, 7), { to: TO });
-  assert.equal(fb.length, 7);
-  assert.equal(old.filter(p => p.startsWith('/api/hub/ad-days?')).length, 7);
-  assert.equal(watchSummary(fb, ads.slice(0, 7)).judged, 7);
+  const steps = [];
+  const fb = await watchFor(brand(), ads, { to: TO, onRows: r => steps.push(r.length) });
+  assert.equal(fb.length, 137);
+  assert.equal(old.filter(p => p.startsWith('/api/hub/ad-days?')).length, 12, 'capped at 12 one-ad reads');
+  const fs2 = watchSummary(fb, ads);
+  assert.deepEqual([fs2.judged, fs2.failed, fs2.fading], [12, 125, 0]);
+  assert.ok(fb.filter(r => r.failed).every(r => r.note === 'Not read' && verdict(r, G).text === 'Not read.'));
+  assert.ok(steps.length >= 12, 'progress after each one-ad read');
   /* a newer run stops the reads not yet started */
   resetCache();
   let live = true; const asked = [];

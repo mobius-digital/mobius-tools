@@ -21,7 +21,10 @@ function dayLine(values, dates, { fmt, label, bad = false, before = null, after 
   const pad = 3, step = (width - pad * 2) / (n - 1), X = i => pad + i * step;
   box.append(svg('rect', { class: 'wl-late', x: X(6.5).toFixed(1), y: 0, width: (width - X(6.5)).toFixed(1), height }));
   if (pts.length < 2) return box;
-  const lo = Math.min(...pts), hi = Math.max(...pts), span = hi - lo || hi || 1;
+  /* the span never goes under half the mean, so a flat line stays flat instead of zigzagging across the box */
+  const mean = pts.reduce((a, b) => a + b, 0) / pts.length;
+  const span = Math.max(Math.max(...pts) - Math.min(...pts), 0.5 * Math.abs(mean)) || 1;
+  const lo = (Math.max(...pts) + Math.min(...pts)) / 2 - span / 2;
   const Y = v => height - pad - ((v - lo) / span) * (height - pad * 2);
   const avgLine = (v, i0, i1) => (ok(v) ? box.append(svg('line', { class: 'wl-avg', x1: X(i0).toFixed(1), x2: X(i1).toFixed(1), y1: Y(v).toFixed(1), y2: Y(v).toFixed(1) })) : null);
   avgLine(before, 0, 6); avgLine(after, 7, n - 1);
@@ -45,9 +48,9 @@ export function watchTileText(rows, ads, min, cur) {
   const s = watchSummary(rows, ads, min);
   if (!s.watched) return { big: '-', lines: ['No ad spent ' + money(min, { cur }) + ' or more'], s };
   if (!s.done) return { big: s.read ? String(s.fading) : '…', lines: [`Checked ${s.read + s.failed} of ${s.watched}` + (s.fading ? ', fading so far' : '')], s };
-  if (!s.judged) return { big: '-', lines: [s.failed ? 'Could not read the days' : 'Too new to judge'], s };
+  if (!s.judged) return { big: '-', lines: [s.failed ? 'Could not read the days' : 'Not enough recent days to judge'], s };
   const lines = [`of ${s.judged} checked` + (s.fading ? ', holding ' + pct(s.share) + ' of spend' : '')];
-  const left = [s.few ? `${s.few} too new to judge` : null, s.failed ? `${s.failed} could not be read` : null].filter(Boolean);
+  const left = [s.few ? `${s.few} without enough recent days` : null, s.failed ? `${s.failed} could not be read` : null].filter(Boolean);
   if (left.length) lines.push(left.join(', '));
   return { big: String(s.fading), lines, s };
 }
@@ -60,7 +63,7 @@ export function drawWatch(el, st, o) {
     onChange: v => { st.watchMin = +v; st.watchAll = false; o.onChange('min'); } });
   const sortSeg = segmented([{ id: 'spend', label: 'Spend' }, { id: 'drop', label: 'CTR drop' }], st.watchSort, v => { st.watchSort = v; o.onChange('sort'); }, { label: 'Sort by', size: 'sm' });
   const progress = h('p', { class: 'wl-prog', role: 'status', 'aria-live': 'polite' },
-    s.done ? `Checked all ${s.watched} ads.` + (s.few ? ` ${s.few} too new to judge.` : '') + (s.failed ? ` ${s.failed} could not be read.` : '') : `Checked ${s.read + s.failed} of ${s.watched}. The rest are still reading, and none is counted until it is.`,
+    s.done ? `Checked all ${s.watched} ads.` + (s.few ? ` ${s.few} without enough recent days to judge.` : '') + (s.failed ? ` ${s.failed} could not be read.` : '') : `Checked ${s.read + s.failed} of ${s.watched}. The rest are still reading, and none is counted until it is.`,
     !s.done ? h('span', { class: 'wl-bar', 'aria-hidden': 'true' }, h('i', { style: { width: (s.watched ? ((s.read + s.failed) / s.watched) * 100 : 0).toFixed(1) + '%' } })) : null);
   const tools = h('div', { class: 'wl-tools' }, minSel, h('span', { class: 'sp' }), h('span', { class: 'muted' }, 'Sort by'), sortSeg);
   const mine = rows.filter(r => r.ad && +r.ad.spend >= st.watchMin);
@@ -73,7 +76,7 @@ export function drawWatch(el, st, o) {
   }
   const list = sortWatch(mine, st.watchSort);
   const shown = st.watchAll ? list : list.slice(0, WATCH_FIRST);
-  const head = h('div', { class: 'wl-row head', 'aria-hidden': 'true' }, h('span', null, 'Ad'), h('span', null, 'CTR, 14 days'), h('span', null, 'Frequency, 14 days'), h('span', { class: 'r' }, 'Spend'), h('span', null, 'What to do'));
+  const head = h('div', { class: 'wl-row head', 'aria-hidden': 'true' }, h('span', null, 'Ad'), h('span', null, 'CTR, 14 days'), h('span', null, 'Daily frequency, 14 days'), h('span', { class: 'r' }, 'Spend'), h('span', null, 'What to do'));
   const body = shown.map(r => {
     const a = r.ad, f = r.read, L = r.lines, v = verdict(r, o.goals), fading = r.state === 'fading';
     const name = h('button', { type: 'button', class: 'ww-ad' }, a.thumb ? h('img', { src: a.thumb, alt: '', loading: 'lazy' }) : h('span', { class: 'ph', 'aria-hidden': 'true' }),
@@ -85,7 +88,7 @@ export function drawWatch(el, st, o) {
     return h('div', { class: 'wl-row' + (fading ? ' fading' : '') },
       h('span', { class: 'wl-ad' }, name),
       cell('CTR', L ? L.ctr : [], pct2, f && f.ctrBefore, f && f.ctrAfter, f && f.ctr, fading),
-      cell('Frequency', L ? L.frequency : [], f2, f && f.freqBefore, f && f.freqAfter, f && f.frequency, false),
+      cell('Daily frequency', L ? L.frequency : [], f2, f && f.freqBefore, f && f.freqAfter, f && f.frequency, false),
       h('span', { class: 'wl-spend r' }, money(a.spend, { cur: o.cur })),
       h('span', { class: 'wl-do' }, fading ? pill('bad', 'Fading') : null, v.text ? h('span', { class: v.action ? 'wl-say' : 'wl-say muted' }, v.text) : h('span', { class: 'wl-say muted' }, 'Steady')));
   });

@@ -22,7 +22,8 @@ export function eachAsk(params, today) {
   const d = Math.round(+params.get('days'));
   const days = Number.isFinite(d) && d >= 7 && d <= 28 ? d : EACH_DAYS;
   const t = params.get('to');
-  const to = ISO.test(t || '') && (!today || t <= today) ? t : today;
+  const real = ISO.test(t || '') && !Number.isNaN(Date.parse(t + 'T12:00:00Z')) && new Date(t + 'T12:00:00Z').toISOString().slice(0, 10) === t;
+  const to = real && (!today || t <= today) ? t : today;
   return { ids, to, from: shift(to, -(days - 1)), days };
 }
 

@@ -14,6 +14,9 @@ await ok('the ask: digits only, deduped, 14 days ending at to, never past today'
   assert.equal(eachAsk(P({ ads: '12345', to: '2027-01-01' }), '2026-12-02').to, '2026-12-02', 'a future to is today');
   assert.equal(eachAsk(P({ ads: '12345', days: '3' }), '2026-12-02').days, 14, 'days outside 7..28 is 14');
   assert.equal(eachAsk(P({ ads: '' }), '2026-12-02').error, 'ads is required');
+  const bad = eachAsk(P({ ads: '12345', to: '2026-13-01' }), '2026-12-02');
+  assert.deepEqual([bad.to, bad.from], ['2026-12-02', '2026-11-19'], 'a date that is not a date is today, never a throw');
+  assert.equal(eachAsk(P({ ads: '12345', to: '2026-02-30' }), '2026-12-02').to, '2026-12-02');
 });
 await ok(`over ${EACH_MAX} ads is refused, never cut short (a cut ad would read as "not fading")`, () => {
   assert.equal(eachAsk(P({ ads: ids(EACH_MAX).join(',') }), '2026-12-02').ids.length, EACH_MAX);

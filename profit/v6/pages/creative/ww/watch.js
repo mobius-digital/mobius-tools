@@ -46,7 +46,7 @@ export function watchRow(ad, days, to) {
   const read = fadeRead(days || [], to);
   return { ad, read, state: fadeState(read), lines: lines(days, to), failed: false };
 }
-export const failedRow = ad => ({ ad, read: null, state: 'failed', lines: null, failed: true });
+export const failedRow = (ad, note = null) => ({ ad, read: null, state: 'failed', lines: null, failed: true, note });
 
 /** The tile and the progress line, over the ads at or over `min`. Only rows that came back count:
     -> { watched, read, judged, fading, close, few, failed, unread, done, share, fadingSpend } */
@@ -77,8 +77,8 @@ export function mainOfWorkingSet(ad, goals) {
     out, and the cut call belongs to the daily ad calls on cost. */
 export function verdict(row, goals) {
   if (!row) return { action: null, text: '' };
-  if (row.state === 'failed') return { action: null, text: 'Could not read the days.' };
-  if (row.state === 'few') return { action: null, text: 'Too new to judge: under 14 days of delivery.' };
+  if (row.state === 'failed') return { action: null, text: row.note === 'Not read' ? 'Not read.' : 'Could not read the days.' };
+  if (row.state === 'few') return { action: null, text: 'Not enough recent days to judge.' };
   if (row.state === 'close') return { action: 'watch', text: 'Watch: CTR is slipping. Nothing to change yet.' };
   if (row.state !== 'fading') return { action: null, text: '' };
   const base = 'Refresh: make a new version.';

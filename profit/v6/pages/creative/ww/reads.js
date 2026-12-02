@@ -11,8 +11,9 @@
      watchFor(brand, ads, { to, min, fresh, alive, onRows })  the new look's watch list: EVERY ad with $50+ spend, 50 ads
                                                 a read (GET /api/hub/ad-days-each through metrics.adDaysEach), 2 reads at a
                                                 time; onRows(rows so far) after each read. A batch that fails is one failed
-                                                row per ad, never "not fading"; a worker without the route (404) falls back
-                                                to one /api/hub/ad-days read per ad, 3 at a time.
+                                                row per ad, never "not fading"; a 404 (a worker without the route, or an
+                                                unknown brand) falls back to one /api/hub/ad-days read per ad, 3 at a time,
+                                                for the 12 biggest ads only (FADE_MAX); the rest are "Not read".
      thumbsFor(ids)                             metrics.adCreatives: thumbnails (the creative read has none)
    Sample: the shared fixture answers through load(); this folder's sample.js adds the keys the fixture lacks. */
 
@@ -102,15 +103,25 @@ export async function watchFor(brand, ads, { to, min = WATCH_MIN, fresh = false,
   const pick = watchPick(ads, min);
   const got = new Map();
   const emit = () => { if (onRows && alive()) onRows(pick.filter(a => got.has(String(a.id))).map(a => got.get(String(a.id)))); };
+  let fallback = 0;
   const one = async ad => {
     const d = await adDaysFor(brand, ad.id, 'platform', { to, fresh });
     got.set(String(ad.id), d.state === 'ok' ? watchRow(ad, d.days.filter(x => x.date <= to), to) : failedRow(ad));
+    emit();
   };
   await runLimited(chunk(pick, WATCH_CHUNK), WATCH_PARALLEL, async part => {
     let r;
     try { r = await adDaysEach(brand, part.map(a => a.id), { to, fresh }); }
     catch (e) { r = { ads: new Map(), state: 'error', status: null }; }
-    if (r.state !== 'ok' && r.status === 404) { await runLimited(part, 3, one, alive); emit(); return; }
+    if (r.state !== 'ok' && r.status === 404) {
+      /* capped: at most FADE_MAX one-ad reads in all, the biggest first; the rest are not read, and say so */
+      const take = part.slice(0, Math.max(0, FADE_MAX - fallback));
+      fallback += take.length;
+      for (const ad of part.slice(take.length)) got.set(String(ad.id), failedRow(ad, 'Not read'));
+      await runLimited(take, 3, one, alive);
+      emit();
+      return;
+    }
     for (const ad of part) {
       const id = String(ad.id);
       const days = isSample() ? sampleWatchDays(id, { to, age: ad.age }) : r.ads.get(id);
