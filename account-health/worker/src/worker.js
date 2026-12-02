@@ -136,6 +136,7 @@ import { houseMessage } from './house.js';
 import { deliveryMessage, lowToday, spendHigh, completedDayNormal, highAlertText, lowAlertText, DELIVERY_FLOOR, DELIVERY_MIN_SPEND } from './delivery.js';
 import { raiseAlert, clearAlert, urgentSweep } from './urgent.js';
 import { OWNER_EMAIL } from './extwrite.js';
+import { googleLocusWrite, googleLocusUndo } from './googlewrite.js';
 import { jobOn, featureOn, jobsView, cleanJobs, cleanFeatures, featureSaved } from './jobflags.js';
 import { keepNewMeta } from './movelines.js';
 import { alarmsPass, alarmCfg, cleanAlarmCfg } from './alarms.js';
@@ -9101,7 +9102,11 @@ Fields: ${fields}. Rules: when the person gives a range or says "compare", make 
         /* v6 writes audit WRITES-5 (2026-12-01): a real URL suffix write is the owner's, as /api/adtags/apply is; the
            team may still run it dry */
         if (path === '/api/google/write' && body.kind === 'url_suffix' && body.dry === false && !body.validate && !(await suffixOwner())) return json({ error: 'Only the owner can change the Google URL suffix.' }, 403);
-        if (path === '/api/google/write') return json(body.kind === 'url_suffix' ? await googleSuffixWrite(env, md, act, body, { who }) : await adsCampaignWrite(env, act, body));
+        /* 2026-12-02: a campaign pause, resume or budget is logged like a Meta write (googlewrite.js googleLocusWrite: a
+           p_ext_write row with the undo, a Change Log line as the person, client_why for Ads > Updates) */
+        if (path === '/api/google/write') return json(body.kind === 'url_suffix' ? await googleSuffixWrite(env, md, act, body, { who }) : await googleLocusWrite(env, act, body, { who: who || undefined }));
+        /* an xw_ id is a Google write (the Change Log and the toast send every undo here): googlewrite.js googleLocusUndo */
+        if (path === '/api/meta/undo' && /^xw_/.test(String(body.write || ''))) return json(await googleLocusUndo(env, md, { act, write: body.write, force: body.force === true }, { who }));
         if (path === '/api/meta/undo') {
           const r = await metaLocusUndo(env, md, { act, write: body.write, force: body.force === true }, { who });
           if (r.ok && r.before && (r.level === 'campaign' || r.level === 'adset')) await syncedRow(r.level, r.object, r.before);
@@ -11197,7 +11202,9 @@ Fields: ${fields}. Rules: when the person gives a range or says "compare", make 
         }
         const X = new Map();
         const { results: ext } = await env.DB.prepare(`SELECT id, platform, object, name, action, before, after, undone, at FROM p_ext_write WHERE brand = ?1 AND at BETWEEN ?2 AND ?3`).bind(act, from, to).all().catch(() => ({ results: [] }));
-        for (const w of ext) X.set(`${w.object}|${String(w.at).slice(0, 16)}`, w);
+        /* by its id first (2026-12-02: two Google writes on one campaign in one minute must not trade places), else the
+           object and minute, for older rows whose note has no id */
+        for (const w of ext) { X.set(w.id, w); X.set(`${w.object}|${String(w.at).slice(0, 16)}`, w); }
         const J = s => { try { return s ? JSON.parse(s) : null; } catch { return null; } };
         const plat = r => /^google/i.test(r.event_type || '') || /^GOOGLE/.test(r.object_type || '') ? 'google' : /^tiktok/i.test(r.event_type || '') || /^TIKTOK/.test(r.object_type || '') ? 'tiktok' : /trybe/i.test(r.event_type || '') ? 'trybe' : 'meta';
         const lvl = t => { const s = String(t || '').toUpperCase(); return /ADSET|AD_SET|ADGROUP|AD_GROUP/.test(s) ? 'adset' : /CAMPAIGN/.test(s) ? 'campaign' : /(^|_)AD$/.test(s) ? 'ad' : 'account'; };
@@ -11205,10 +11212,12 @@ Fields: ${fields}. Rules: when the person gives a range or says "compare", make 
         for (const r of acts) {
           const mw = W.get((String(r.note || '').match(/\b(mw_[0-9a-f]+)/) || [])[1]);
           if (mw && mw.undone) continue;                    // undone in Locus: it did not happen
-          const p = plat(r), xw = p !== 'meta' ? X.get(`${r.object_id}|${String(r.event_time).slice(0, 16)}`) : null;
+          const xid = (String(r.note || '').match(/\bWrite (xw_[0-9a-zA-Z]+)/) || [])[1];
+          const p = plat(r), xw = p !== 'meta' ? (xid ? X.get(xid) : X.get(`${r.object_id}|${String(r.event_time).slice(0, 16)}`)) : null;
           if (xw && xw.undone) continue;
-          /* Meta's own log brings a second row for a Locus write; once both are confirmed, keep one per object per minute */
-          const k = `${r.object_id}|${String(r.event_time).slice(0, 16)}|${r.category}`;
+          /* Meta's own log brings a second row for a Locus write; once both are confirmed, keep one per object per minute
+             (a row with its own xw_ id is its own change) */
+          const k = xid || `${r.object_id}|${String(r.event_time).slice(0, 16)}|${r.category}`;
           if (seen.has(k)) continue; seen.add(k);
           changes.push({ id: r.id, at: r.event_time, platform: p, level: mw ? mw.level : lvl(r.object_type), object_id: r.object_id, name: (mw && mw.name) || r.object_name || (xw && xw.name) || '',
             category: r.category, action: mw ? mw.action : xw ? xw.action : null, field: mw ? mw.field : null, summary: r.summary, why: r.reason,

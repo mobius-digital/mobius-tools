@@ -45,27 +45,34 @@ export async function ensureExt(env) {
   tabled = true;
 }
 const approver = ctx => ctx?.who || 'someone in Locus';
-/** The Change Log line, filed by the brand's Meta account (a brand with none keeps it under its own id). */
-export async function logLine(env, brand, { platform, summary, reason, ctx, category, objectType, object, name, note }) {
+/** The Change Log line, filed by the brand's Meta account (a brand with none keeps it under its own id).
+ *  clientWhy (2026-12-02): the plain line the client reads on Ads > Updates, as metawrite.js logChange writes it;
+ *  without one the row stays team only, as before. */
+let whyCol = false;
+export async function logLine(env, brand, { platform, summary, reason, ctx, category, objectType, object, name, note, clientWhy = null }) {
   let file = brand || 'agency';
   if (brand) {
     const b = await env.DB.prepare(`SELECT meta_act FROM brand_accounts WHERE act_id = ?1`).bind(brand).first().catch(() => null);
     if (b?.meta_act) file = b.meta_act;
   }
   const locus = ctx?.via === 'locus';
-  await env.DB.prepare(`INSERT INTO activities (id, act_id, event_time, event_type, category, summary, reason, note, confirmed, manual, actor, object_type, object_id, object_name)
-    VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, 1, 1, ?9, ?10, ?11, ?12)`)
+  /* "<who> in Locus", once: "someone in Locus" is not doubled (metawrite.js locusActor) */
+  const by = approver(ctx), actor = locus ? (/\bLocus\b/i.test(by) ? by : `${by} in Locus`) : `the Strategist, for ${by}`;
+  const why = clientWhy ? clip(clientWhy, 600) : null;
+  if (why && !whyCol) { await env.DB.prepare(`ALTER TABLE activities ADD COLUMN client_why TEXT`).run().catch(() => {}); whyCol = true; }
+  await env.DB.prepare(`INSERT INTO activities (id, act_id, event_time, event_type, category, summary, reason, note, confirmed, manual, actor, object_type, object_id, object_name${why ? ', client_why' : ''})
+    VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, 1, 1, ?9, ?10, ?11, ?12${why ? ', ?13' : ''})`)
     .bind(`manual:${crypto.randomUUID()}`, file, new Date().toISOString(), `${platform}_write`, category || 'other', clip(summary, 500), reason || null, note || null,
-      locus ? `${approver(ctx)} in Locus` : `the Strategist, for ${approver(ctx)}`, objectType || null, object ? String(object) : null, name || null).run().catch(() => {});
+      actor, objectType || null, object ? String(object) : null, name || null, ...(why ? [why] : [])).run().catch(() => {});
 }
 /** One write: the row (for undo) and the Change Log line. `undo` null = the platform cannot undo it (the note says so). */
-export async function recordWrite(env, { platform, brand, object, name, action, before, after, undo, summary, reason, category, objectType, ctx }) {
+export async function recordWrite(env, { platform, brand, object, name, action, before, after, undo, summary, reason, category, objectType, ctx, clientWhy = null }) {
   await ensureExt(env);
   const id = rid('xw_');
   await env.DB.prepare(`INSERT INTO p_ext_write (id, platform, brand, object, name, action, before, after, undo, summary, by, at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12)`)
     .bind(id, platform, brand || null, object ? String(object) : null, name || null, action, before == null ? null : JSON.stringify(before), after == null ? null : JSON.stringify(after),
       undo ? JSON.stringify(undo) : null, clip(summary, 500), approver(ctx), new Date().toISOString()).run();
-  await logLine(env, brand, { platform, summary, reason, ctx, category, objectType, object, name, note: `Write ${id}. ${undo ? `Undo within ${UNDO_HOURS}h with undo_change.` : 'This one cannot be undone from Locus.'}` });
+  await logLine(env, brand, { platform, summary, reason, ctx, category, objectType, object, name, clientWhy, note: `Write ${id}. ${undo ? `Undo within ${UNDO_HOURS}h with undo_change.` : 'This one cannot be undone from Locus.'}` });
   return id;
 }
 /** The note every apply ends with. */
@@ -164,4 +171,4 @@ export function accessTool(d, probes) {
     },
   }];
 }
-export const _test = { reset: () => { tabled = false; }, UNDO };
+export const _test = { reset: () => { tabled = false; whyCol = false; }, UNDO };

@@ -100,8 +100,9 @@ await ok('a client sees only rows with a client line, never a name, never an und
     fromRaw({ id: 'b', act_id: NL, event_time: '2026-11-29T11:00:00Z', actor: 'Sam Rivera', category: 'budget', summary: 'Budget', reason: 'internal only' })]);
   const cr = clientRows(t);
   assert.deepEqual(cr.map(r => [r.id, r.who, r.why]), [['a', null, 'We raised it.']]);
-  const up = fromUpdates([{ id: 1, at: '2026-11-29T10:00:00Z', platform: 'meta', category: 'budget', summary: 'Budget up', why: 'We raised it.', name: 'BFCM', level: 'campaign' }, { id: 2, platform: 'google' }]);
-  assert.equal(up.length, 1); assert.equal(up[0].who, null); assert.equal(up[0].level, 'Campaign');
+  const up = fromUpdates([{ id: 1, at: '2026-11-29T10:00:00Z', platform: 'meta', category: 'budget', summary: 'Budget up', why: 'We raised it.', name: 'BFCM', level: 'campaign' }, { id: 2, platform: 'google' }, { id: 3, platform: 'tiktok' }]);
+  /* 2026-12-02: Google changes made from a table carry a client line too; TikTok's never come through */
+  assert.equal(up.length, 2); assert.equal(up[0].who, null); assert.equal(up[0].level, 'Campaign'); assert.equal(up[1].platform, 'google');
 });
 await ok('day groups newest first, filters and counts', () => {
   const rows = teamRows([

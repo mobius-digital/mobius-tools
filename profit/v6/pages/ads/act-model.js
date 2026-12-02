@@ -181,16 +181,33 @@ export function liveBudget(c, live) {
 }
 
 /* ---------- Changes: which rows can be undone ---------- */
-const WRITE_RE = /\bWrite (mw_[0-9a-zA-Z]+)/;
-const UNDO_RE = /\bUndo of (mw_[0-9a-zA-Z]+)/;
+/* mw_ = a Meta write (metawrite.js p_meta_write); xw_ = a Google campaign write from a table (2026-12-02, account-health
+   googlewrite.js googleLocusWrite: a google_write row with "Write xw_..."). Both undo through meta.undo, which hands an
+   xw_ id to the Google undo. Other xw_ writes (Slack, Shopify, TikTok) are not undone from here. */
+const WRITE_RE = /\bWrite ((?:mw|xw)_[0-9a-zA-Z]+)/;
+const UNDO_RE = /\bUndo of ((?:mw|xw)_[0-9a-zA-Z]+)/;
 /** From change log rows (raw /api/activities or metrics.changes rows): the write ids already undone. */
 export function undoneSet(rows) {
   const s = new Set();
   for (const a of rows || []) { const m = UNDO_RE.exec(String((a && a.note) || '')); if (m) s.add(m[1]); }
   return s;
 }
-/** The write id on one change log row, when it is a change made through the app. */
-export const writeOf = a => (a && /^(locus_write|strategist_write)$/.test(String(a.event_type || a.eventType || '')) ? (WRITE_RE.exec(String(a.note || '')) || [])[1] || null : null);
+/** The write id on one change log row, when it is a change made through the app (a Meta write, or a Google one). */
+export const writeOf = a => {
+  const t = String((a && (a.event_type || a.eventType)) || '');
+  const id = /^(locus_write|strategist_write|google_write)$/.test(t) ? (WRITE_RE.exec(String(a.note || '')) || [])[1] || null : null;
+  if (!id || (t === 'google_write') !== /^xw_/.test(id)) return null;
+  return t === 'google_write' && !googleUndoable(a) ? null : id;
+};
+/* Google: only a campaign budget or on/off on a numeric campaign id (the worker's googlewrite.js undoableGoogle rule);
+   keywords, negatives, ad text, targets, renames and the URL suffix are not undone from the Change Log. */
+const G_CATS = /^(budget|campaign_paused|campaign_relaunched)$/;
+const googleUndoable = a => String(a.object_type || a.objectType || '').toUpperCase() === 'GOOGLE_CAMPAIGN'
+  && /^\d+$/.test(String(a.object_id ?? a.objectId ?? '')) && G_CATS.test(String(a.category || ''));
+/** The platform a write id belongs to, in words: an xw_ id is Google's, an mw_ id Meta's. */
+export const platformOfWrite = w => (/^xw_/.test(String(w || '')) ? 'Google' : 'Meta');
+/** The toast after an undo: which platform has the old value back. */
+export const undoneText = writes => 'Undone. ' + platformOfWrite((writes || [])[0]) + ' has the old value back.';
 /** True when this change can still be undone: made in the app, under 24 hours old, not undone, by someone who may write. */
 export function canUndo(row, session, now = Date.now(), brand = null) {
   if (!row || !row.write || row.undone || !canWrite(session, brand)) return false;

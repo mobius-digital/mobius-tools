@@ -408,6 +408,20 @@ export async function adsChanges(env, act, from, to) {
    change. Google keeps its own change history (the Changes job reads it), so nothing else is logged here; undo is
    the same write back to the before value. `validate: true` asks Google to check the write without making it. A refusal (access level, permission) comes back as { error } in
    Google's words, never thrown. */
+/** One campaign's live status and daily budget (dollars), for the Change Log's undo check (googlewrite.js
+ *  googleLocusUndo): a campaign changed again since a write is asked about before the old value goes back. */
+export async function adsCampaignNow(env, act, object) {
+  const link = await linkFor(env, act);
+  if (!link.ads) return null;
+  const cid = String(link.ads).replace(/\D/g, ''), id = String(object || '').replace(/\D/g, '');
+  if (!id) return null;
+  const j = await adsSearch(env, cid, `SELECT campaign.id, campaign.name, campaign.status, campaign_budget.amount_micros FROM campaign WHERE campaign.id = ${id}`);
+  const row = (j.results || [])[0];
+  if (!row) return null;
+  const m = row.campaignBudget?.amountMicros;
+  return { status: row.campaign.status, budget: m != null ? +m / 1e6 : null, name: row.campaign.name };
+}
+
 export async function adsCampaignWrite(env, act, b) {
   const link = await linkFor(env, act);
   if (!link.ads) return { error: 'This brand has no Google Ads customer ID.' };

@@ -21,7 +21,7 @@ export const KINDS = [['all', 'All'], ['budget', 'Budgets', c => c === 'budget' 
   ['new', 'New ads and sets', c => /^new_/.test(c)], ['audience', 'Audience', c => c === 'targeting']];
 export const LEVEL = t => { const s = String(t || '').toUpperCase(); return /ADSET|AD_SET/.test(s) ? 'Ad set' : /CAMPAIGN/.test(s) ? 'Campaign' : /(^|_)AD$/.test(s) ? 'Ad' : /ACCOUNT/.test(s) ? 'Account' : ''; };
 export const platOf = r => (/^google/i.test(r.eventType || '') || /^GOOGLE/.test(r.objectType || '') ? 'google' : /^tiktok/i.test(r.eventType || '') || /^TIKTOK/.test(r.objectType || '') ? 'tiktok' : 'meta');
-const APP = /^(locus_write|strategist_write)$/;
+const APP = /^(locus_write|strategist_write|google_write)$/;
 
 /** A raw /api/activities row in the metrics.changes() row shape (the sample log adds rows in the raw shape). */
 export const fromRaw = a => ({ id: String(a.id), brandId: a.act_id || null, brandName: a.account_name || null, at: a.event_time, actor: a.actor || null, objectType: a.object_type || null,
@@ -52,10 +52,11 @@ export function agencyRows(rows, opts) {
 export const clientRows = rows => (rows || []).filter(r => r.clientWhy && !r.undone)
   .map(r => ({ id: r.id, at: r.at, brandId: r.brandId, brandName: r.brandName, who: null, via: '', app: false, write: null, undone: false, cat: r.cat, what: r.what,
     name: r.name, level: r.level, why: r.clientWhy, matters: true, platform: r.platform }));
-/** The client's own read, GET /api/ad-updates (v5 :46). */
-export const fromUpdates = (changes = []) => changes.filter(c => (c.platform || 'meta') === 'meta')
+/** The client's own read, GET /api/ad-updates (v5 :46). Meta and Google (2026-12-02: a Google campaign change made from a
+    table carries its client line too); TikTok's never come through this route. */
+export const fromUpdates = (changes = []) => changes.filter(c => ['meta', 'google'].includes(c.platform || 'meta'))
   .map(c => ({ id: c.id, at: c.at, brandId: null, brandName: null, who: null, via: '', app: false, write: null, undone: false, cat: c.category, what: c.summary || catWord(c.category),
-    name: c.name || '', level: LEVEL(c.level), why: c.why || '', matters: true, platform: 'meta' }));
+    name: c.name || '', level: LEVEL(c.level), why: c.why || '', matters: true, platform: c.platform || 'meta' }));
 
 /** Rows for a kind filter and the matters toggle. */
 export function filterRows(rows, { kind = 'all', key = false } = {}) {
