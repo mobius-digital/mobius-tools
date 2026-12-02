@@ -14,6 +14,8 @@ import { scopeOf, rebaseMer } from '../../metrics.js';
 import { salesRead } from './reads.js';
 import { sampleOrderHeat, sampleOrderValues } from './sample.js';
 import { storeStyles } from './style.js';
+import { isV7 } from '../../look.js';
+import { renderSalesV7 } from './sales7.js';
 
 const isPhone = () => typeof matchMedia === 'function' && matchMedia('(max-width: 600px)').matches;
 const LIVE = ['ok', 'stale', 'partial_day'];
@@ -147,7 +149,7 @@ export default {
   controls: ['range', 'compare'],
   async load(ctx) {
     if (!ctx.brand) return { agency: true };
-    return salesRead(ctx.brand, ctx.win, { compare: ctx.compare });
+    return salesRead(ctx.brand, ctx.win, { compare: ctx.compare, v7: isV7() });
   },
   render(el, ctx, d) {
     storeStyles();
@@ -155,6 +157,12 @@ export default {
     const s = d.sales;
     ctx.setHead({ title: 'Sales', asOf: s.asOf, sources: [{ id: s.source ? s.source.id : 'shopify', name: s.source ? s.source.name : 'Shopify', asOf: s.asOf ? Date.parse(s.asOf) : null, state: s.state === 'error' ? 'error' : 'ok' }] });
     if (s.state === 'not_connected') { el.append(empty({ title: 'The store is not connected', text: 'Connect Shopify or Triple Whale in Brand settings to see store sales.', icon: 'plug' })); return; }
+    /* the new look: its own page (sales7.js), sharing this look's tiles, walk and hour chart */
+    if (isV7()) {
+      renderSalesV7(el, ctx, d, { tileFor, walkBlock: () => gateChart('store-sales-sales-breakdown', () => walkBlock(ctx, d)),
+        hourChart: () => gateChart('store-sales-store-sales-and-store-mer', () => chartBlock(ctx, d)), sampleCharts: () => sampleCharts(ctx) });
+      return;
+    }
     const cmpWord = s.compare && s.compare.window ? 'vs ' + s.compare.window.dates : null;
     const tiles = tileRow([tileFor(s, { cmpWord }), tileFor(d.orders, { cmpWord }), tileFor(d.aov, { cmpWord }), tileFor(d.nc, { cmpWord }),
       tileFor(d.disc, { foot: rateFoot(d.disc), better: 'down', cmpWord }), tileFor(d.refunds, { foot: rateFoot(d.refunds), better: 'down', cmpWord })]);

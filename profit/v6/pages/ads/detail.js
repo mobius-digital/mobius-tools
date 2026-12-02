@@ -33,11 +33,15 @@ import { flattenAds, deliveryOf, attrRows, sumDays, setShareRows, placementRows,
 import { setShare, attrTable, placements, retention, ctrFrequency, timeline } from './adcharts.js';
 import { isV7 } from '../../look.js';
 import { panel, dayChart, dayRows, onOffSegments, onOffTimeline, daysFold, setStrip, isOnOff } from './adpop-v7.js';
-/* the new look's styles load with this module (the page that opens the pop-out), only in the new look, so the panel
-   never draws before its styles; every rule also sits behind html[data-look="v7"] .adx-v7 */
-const V7_STYLES = isV7() ? import('./adpop-v7-style.js').then(m => { m.adpopV7Styles(); }).catch(() => {}) : null;
-let v7Ready = false;
-if (V7_STYLES) V7_STYLES.then(() => { v7Ready = true; });
+/* the new look's styles load the first time a pop-out draws in the new look (read per render, so switching looks
+   without a reload still gets them), and the panel waits for them so it never draws unstyled; every rule also sits
+   behind html[data-look="v7"] .adx-v7, so the old look never loads or sees them */
+let v7Styles = null, v7Ready = false;
+export function v7StylesNow(v7 = isV7()) {
+  if (!v7) return null;
+  if (!v7Styles) v7Styles = import('./adpop-v7-style.js').then(m => { m.adpopV7Styles(); }).catch(() => {}).then(() => { v7Ready = true; });
+  return v7Styles;
+}
 
 const f = (v, k, cur) => (v == null ? NONE : numText(v, k, { cur }));
 const logo = id => srcIcon(id, { size: 12 });
@@ -91,7 +95,8 @@ export function openAdPanel(o) {
     tab: isV7() ? tabFromAddress() : undefined,
     render(body, { tab }) {
       /* the new look: wait for its styles (already loading with this module) so nothing flashes unstyled */
-      if (V7_STYLES && !v7Ready) { V7_STYLES.then(() => { if (body.isConnected) { body.replaceChildren(); this.render(body, { tab }); } }); return; }
+      const v7s = v7StylesNow();
+      if (v7s && !v7Ready) { v7s.then(() => { if (body.isConnected) { body.replaceChildren(); this.render(body, { tab }); } }); return; }
       if (tab === 'days') return body.append(isV7() ? daysTabV7(o, cur, model) : daysTab(o, cur, model));
       if (tab === 'orders') { const t = ordersTab(o, cur, model); if (isV7()) t.classList.add('adx-v7'); return body.append(t); }
       /* a lead ad (its own row, its ad set or its campaign says leads): read its leads and the brand's cost per lead

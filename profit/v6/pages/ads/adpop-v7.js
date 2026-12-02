@@ -11,7 +11,8 @@
    Numbers are the page's own: spend from Meta, sales and orders by the attribution model in use, ROAS = sales / spend
    per day (as the old day chart worked it out). Nothing here reads or writes. */
 
-import { h, svgNode, tooltip, numText } from '../../kit.js';
+import { h, svgNode, numText } from '../../kit.js';
+import { markHover } from '../../kit/hovertip.js';
 import { barRect } from '../../kit/bar.js';
 import { niceStep, pointName } from '../../kit/ember.js';
 import { monotonePath } from '../../kit/curve.js';
@@ -189,14 +190,24 @@ const whenOf = (at, tz) => { try { return new Date(at).toLocaleString('en-US', {
 /** The changes with the brand's day on each: [{ at, actor, summary }] -> [{ day, at, actor, summary }]. */
 export const changesWithDay = (changes = [], tz) => (changes || []).map(c => ({ ...c, day: localDayOf(c.at, tz) }));
 
+/** Where a change mark sits: the stretch that holds its day (index) and the day's middle as a share of that stretch
+    (left, 0..100). A day outside every stretch lands on the nearest end. */
+export function markAt(segments, day) {
+  const n = segments.length;
+  if (!n) return { seg: -1, left: 0 };
+  let i = segments.findIndex(x => day >= x.from && day <= x.to);
+  if (i < 0) i = day < segments[0].from ? 0 : n - 1;
+  const x = segments[i];
+  const k = Math.max(0, Math.min(x.days - 1, Math.round((Date.parse(day + 'T00:00:00Z') - Date.parse(x.from + 'T00:00:00Z')) / 864e5)));
+  return { seg: i, left: Math.round(((k + 0.5) / x.days) * 10000) / 100 };
+}
+
 /** onOffTimeline({ segments, changes: [{ at, actor, summary, category }], tz, cur, logRead }) -> node */
 export function onOffTimeline({ segments = [], changes = [], tz, cur, logRead = true } = {}) {
   if (!segments.length) return h('p', { class: 'v7-note' }, 'No days with spend yet.');
   const ch = changesWithDay(changes, tz);
   const from = segments[0].from, to = segments[segments.length - 1].to;
   const total = segments.reduce((t, x) => t + x.days, 0) || 1;
-  const t0 = Date.parse(from + 'T00:00:00Z');
-  const pos = day => Math.max(0, Math.min(100, ((Date.parse(day + 'T00:00:00Z') - t0) / 864e5 + 0.5) / total * 100));
   const stateWord = x => (x.state === 'on' ? 'On' : 'Off');
   const daysWord = k => k + (k === 1 ? ' day' : ' days');
   const why = x => { const c = offReason(x, ch); return c ? (x.state === 'off' ? 'Turned off ' : 'Turned on ') + pointName(c.day) + (c.actor ? ' by ' + c.actor : '') : null; };
@@ -206,18 +217,22 @@ export function onOffTimeline({ segments = [], changes = [], tz, cur, logRead = 
       const share = x.days / total;
       const seg = h('div', { class: 'v7-seg ' + x.state, style: { flexGrow: String(x.days) } },
         share >= 0.08 ? h('span', { class: 'v7-seg-t' }, h('b', null, stateWord(x)), share >= 0.3 ? h('span', null, rangeText(x.from, x.to)) : null) : null);
-      tooltip(seg, () => [h('b', null, stateWord(x) + ', ' + rangeText(x.from, x.to)), h('span', null, daysWord(x.days) + (x.state === 'on' ? ', ' + numText(x.spend, 'money', { cur }) + ' spent' : ', no spend')), why(x) ? h('span', null, why(x)) : null]);
+      markHover(seg, () => ({ title: stateWord(x) + ', ' + rangeText(x.from, x.to), rows: [], notes: [daysWord(x.days) + (x.state === 'on' ? ', ' + numText(x.spend, 'money', { cur }) + ' spent' : ', no spend'), why(x)] }));
       return seg;
     }));
   const detail = h('p', { class: 'v7-note v7-pick', 'aria-live': 'polite' });
   const marks = ch.filter(c => c.day >= from && c.day <= to).map(c => {
-    const b = h('button', { type: 'button', class: 'v7-mk', style: { left: pos(c.day) + '%' }, 'aria-label': whenOf(c.at, tz) + ': ' + (c.summary || 'Change') });
+    const at = markAt(segments, c.day);
+    const b = h('button', { type: 'button', class: 'v7-mk', style: { left: at.left + '%' }, 'data-seg': String(at.seg), 'aria-label': whenOf(c.at, tz) + ': ' + (c.summary || 'Change') });
     const say = () => detail.replaceChildren(h('b', null, whenOf(c.at, tz)), ' ' + (c.summary || 'Change') + (c.actor ? ', by ' + c.actor : ''));
     b.addEventListener('click', say); b.addEventListener('focus', say);
-    tooltip(b, () => [h('b', null, whenOf(c.at, tz)), h('span', null, (c.summary || 'Change') + (c.actor ? ', by ' + c.actor : ''))]);
+    markHover(b, () => ({ title: whenOf(c.at, tz), rows: [], notes: [(c.summary || 'Change') + (c.actor ? ', by ' + c.actor : '')] }));
     return b;
   });
-  const rail = marks.length ? h('div', { class: 'v7-tl-rail', 'aria-label': 'Changes from the Change Log' }, marks) : null;
+  /* the rail mirrors the bar's stretches (same grow, same minimum widths), and each mark sits inside the stretch that
+     holds its day at that day's middle, so a tiny Off stretch widened to its minimum never pushes a mark off its day */
+  const rail = marks.length ? h('div', { class: 'v7-tl-rail', 'aria-label': 'Changes from the Change Log' },
+    segments.map((x, i) => h('div', { class: 'v7-rseg ' + x.state, style: { flexGrow: String(x.days) } }, marks.filter(b => b.getAttribute('data-seg') === String(i))))) : null;
   const axis = h('div', { class: 'v7-tl-axis' }, h('span', null, pointName(from)), h('span', null, pointName(to)));
   const list = h('ol', { class: 'v7-segs' }, segments.slice().reverse().map(x => h('li', { class: x.state },
     h('i', { 'aria-hidden': 'true' }), h('b', null, stateWord(x)), h('span', { class: 'v7-segd' }, rangeText(x.from, x.to)),

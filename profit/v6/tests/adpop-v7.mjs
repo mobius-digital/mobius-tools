@@ -191,8 +191,8 @@ await ok('the old look is unchanged: no v7 code runs, its timeline, shaded CTR c
   assert.equal(isV7(), false, 'node is the old look');
   const d = src('pages/ads/detail.js');
   assert.match(d, /tab === 'days'\) return body\.append\(isV7\(\) \? daysTabV7\(o, cur, model\) : daysTab\(o, cur, model\)\)/);
-  assert.match(d, /const V7_STYLES = isV7\(\) \? import\('\.\/adpop-v7-style\.js'\)/);
-  assert.match(d, /if \(V7_STYLES && !v7Ready\)/, 'the panel waits for its styles in the new look');
+  assert.match(d, /if \(!v7\) return null;\s+if \(!v7Styles\) v7Styles = import\('\.\/adpop-v7-style\.js'\)/, 'the styles load only in the new look');
+  assert.match(d, /const v7s = v7StylesNow\(\);\s+if \(v7s && !v7Ready\)/, 'the panel waits for its styles in the new look');
   assert.doesNotMatch(d, /^import .*adpop-v7-style/m, 'the styles never load in the old look');
   assert.match(d, /tab: isV7\(\) \? tabFromAddress\(\) : undefined/);
   /* the old daysTab still draws its open table and the old timeline */
@@ -229,6 +229,59 @@ await ok('every new look rule sits behind html[data-look="v7"] .adx-v7, with no 
   assert.ok(flat.length > 20);
   for (const sel of flat) for (const one of sel.split(',')) assert.match(one.trim().replace(/^@media[^{]*/, ''), /^:root\[data-look="v7"\](:not\(\[data-theme="light"\]\))?(\[data-theme="dark"\])? \.adx-v7/, one);
   assert.doesNotMatch(css, /surface-3|bg-sunk|--rail/);
+});
+
+await ok('fold-in: the look is read per render, so switching looks without a reload still gets the styles', () => {
+  const d = src('pages/ads/detail.js');
+  /* nothing at module level decides the look: no top-level isV7() call outside a function */
+  const top = d.split(/\r?\n/).filter(l => /^(const|let|var|if) /.test(l) && /isV7\(\)/.test(l));
+  assert.deepEqual(top, [], 'no module-level look read');
+  assert.match(d, /export function v7StylesNow\(v7 = isV7\(\)\)/);
+  const render = d.slice(d.indexOf('render(body, { tab }) {'), d.indexOf("if (tab === 'days')"));
+  assert.match(render, /v7StylesNow\(\)/, 'read inside render');
+});
+
+await ok('fold-in: the timeline hovers use the one shared box (markHover), never the delayed tooltip()', () => {
+  const a = src('pages/ads/adpop-v7.js');
+  assert.doesNotMatch(a, /tooltip\(/, 'adpop-v7.js has no delayed tooltip');
+  assert.equal((a.match(/markHover\(/g) || []).length, 2, 'the stretch and the change mark');
+  const c = src('pages/ads/adcharts.js');
+  const tl = c.slice(c.indexOf('export function timeline('));
+  assert.equal((tl.match(/if \(isV7\(\)\) markHover\(/g) || []).length, 2, 'the new look: both timeline hovers are markHover');
+  assert.equal((tl.match(/else tooltip\(/g) || []).length, 2, 'the old look keeps its tooltip');
+  /* the hover content: the stretch's dates, its days and spend, and why */
+  const node = V.onOffTimeline({ segments: V.onOffSegments(DAYS), changes: [{ at: '2026-11-03T22:00:00Z', actor: 'Cole', category: 'ad_paused', summary: 'Turn off' }], tz: 'America/Chicago', cur: 'USD' });
+  const seg = node.byClass('v7-seg')[1];
+  assert.ok(seg.listeners.pointerenter && seg.listeners.focus, 'the stretch is wired to the shared box');
+  const mk = node.byClass('v7-mk')[0];
+  assert.ok(mk.listeners.pointerenter && mk.listeners.click, 'the mark is wired to the shared box and still says the change on click');
+});
+
+await ok('fold-in: a change mark stays on its true day even when a tiny Off stretch is widened to its minimum', () => {
+  /* 20 days on, 1 day off, 20 days on: the Off stretch is far under 30px of a 680px bar and gets widened */
+  const days = [];
+  for (let i = 1; i <= 41; i++) { const d = '2026-10-' + String(i).padStart(2, '0'); if (i <= 31) days.push({ date: d, spend: i === 21 ? 0 : 50, revenue: 0, purchases: 0 }); }
+  for (let i = 1; i <= 10; i++) days.push({ date: '2026-11-' + String(i).padStart(2, '0'), spend: 50, revenue: 0, purchases: 0 });
+  const segs = V.onOffSegments(days);
+  assert.deepEqual(segs.map(x => [x.state, x.days]), [['on', 20], ['off', 1], ['on', 20]]);
+  /* the mark on the Off day sits in the Off stretch, at its middle; one on Nov 10 at the last day's middle */
+  assert.deepEqual(V.markAt(segs, '2026-10-21'), { seg: 1, left: 50 });
+  assert.deepEqual(V.markAt(segs, '2026-10-01'), { seg: 0, left: 2.5 });
+  assert.deepEqual(V.markAt(segs, '2026-11-10'), { seg: 2, left: 97.5 });
+  assert.deepEqual(V.markAt(segs, '2026-09-01'), { seg: 0, left: 2.5 }, 'before the first stretch: its first day');
+  const node = V.onOffTimeline({ segments: segs, changes: [{ at: '2026-10-21T18:00:00Z', actor: 'Cole', category: 'ad_paused', summary: 'Turn off' }, { at: '2026-10-22T18:00:00Z', actor: 'Cole', category: 'ad_resumed', summary: 'Turn on' }], tz: 'America/Chicago', cur: 'USD' });
+  const rail = node.byClass('v7-tl-rail')[0];
+  const rsegs = rail.children;
+  assert.deepEqual(rsegs.map(r => [r.className, r.style.flexGrow]), node.byClass('v7-seg').map(x => [x.className.replace('v7-seg', 'v7-rseg'), x.style.flexGrow]), 'the rail mirrors the bar stretch for stretch');
+  assert.equal(rsegs[1].children.length, 1, 'the pause sits inside the Off stretch');
+  assert.equal(rsegs[1].children[0].style.left, '50%');
+  assert.equal(rsegs[2].children.length, 1, 'the resume sits inside the On stretch after it');
+  assert.equal(rsegs[2].children[0].style.left, '2.5%');
+  /* the CSS gives the rail stretches the same minimum widths as the bar's */
+  const css = ADPOP_V7_CSS;
+  assert.match(css, /\.v7-seg \{[^}]*min-width: 4px/); assert.match(css, /\.v7-rseg \{[^}]*min-width: 4px/);
+  assert.match(css, /\.v7-seg\.off \{[^}]*min-width: 30px/); assert.match(css, /\.v7-rseg\.off \{[^}]*min-width: 30px/);
+  assert.match(css, /\.v7-tl-rail \{[^}]*display: flex; gap: 2px/); assert.match(css, /\.v7-tl-track \{[^}]*gap: 2px/);
 });
 
 await ok('no dashes in the new code and copy', () => {
