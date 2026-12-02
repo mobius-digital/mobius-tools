@@ -36,6 +36,8 @@ ${R} .ch-dot svg { width: 14px; height: 14px; }
 ${R} .ch-nm .c-nmt { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 ${R} .ch-nil { color: var(--faint); cursor: help; font-variant-numeric: tabular-nums; }
 ${R} .ch-tw { font-variant-numeric: tabular-nums; }
+${R} .ch-paid { cursor: help; font-variant-numeric: tabular-nums; }
+${R} .ch-paid small { font-size: 10.5px; font-weight: 600; color: var(--muted); margin-right: 4px; }
 ${R} .ch-tbl .tbl tbody tr { cursor: pointer; }
 @media (hover: hover) and (pointer: fine) {
   ${R} .ch-tbl .tbl tbody tr:hover .c-nmt { color: var(--brand-ink); text-decoration: underline; text-decoration-color: var(--line-strong); text-underline-offset: 3px; }
@@ -90,7 +92,7 @@ export default {
       h('span', { class: 'ch-part' }, t.model && t.model.logo ? svgNode(sourceLogo(t.model.logo, 14)) : null, h('span', null, 'Results: ', h('b', null, mName))),
       h('span', { class: 'ch-part' }, h('b', null, win.dates)),
       h('span', { class: 'ch-part' }, 'Spend, CPM and CPC from each platform'),
-      h('span', { class: 'ch-part' }, t.lastClick ? 'Unpaid sources: orders with no paid ad click' : 'Unpaid sources need Last click'),
+      h('span', { class: 'ch-part' }, !t.lastClick ? 'Unpaid sources need Last click' : t.cut && t.cut.from ? 'Unpaid sources from ' + pointName(t.cut.from) + ': orders with no paid ad click' : t.cut ? 'Unpaid sources: not read for these dates' : 'Unpaid sources: orders with no paid ad click'),
       change);
 
     const rows = t.rows, total = t.total;
@@ -99,7 +101,9 @@ export default {
     const text = (k, v, format) => (format === 'ratio' ? numText(v, 'ratio') : format === 'count' ? fmtCount(v) : columnText(v, 'money', { cur, whole: W[k] }));
     const cellFor = (k, format) => (r, o = {}) => {
       const v = r[k];
-      if (v == null) return o.total ? nil(null) : nil(r.why && r.why[k]);
+      if (v == null) return o.total ? nil(r.why && r.why[k]) : nil(r.why && r.why[k]);
+      /* the total's ROAS and CPA are the paid rows' only, and say so */
+      if (o.total && r.why && r.why[k]) { const s = h('span', { class: 'ch-paid', tabindex: '0' }, h('small', null, 'Paid ads '), text(k, v, format)); tooltip(s, r.why[k]); return s; }
       return text(k, v, format);
     };
     /* Hyros: the platform's count beside ours, said in words on hover of the credited cell */
@@ -131,12 +135,19 @@ export default {
       ],
       onRow: r => openRow(r, ctx, win, cur),
     });
-    const notes = h('p', { class: 'ch-notes' }, [...(t.notes || []), t.cut ? `Unpaid sources cover the last ${t.cut.days} days of the window.` : null].filter(Boolean).join(' '));
+    const notes = h('p', { class: 'ch-notes' }, [...(t.notes || []), cutNote(t.cut)].filter(Boolean).join(' '));
     el.append(h('div', { class: 'ads' },
       block({ title: 'All channels', range: win.dates + ', ' + mName, brand: brand.name, flush: true, cls: 'ch-tbl', actions: [srcChip('Each platform, Triple Whale')] },
         h('div', { style: { padding: '14px 14px 0' } }, line), table.el, h('div', { style: { padding: '0 14px 14px' } }, notes))));
   },
 };
+
+/** Where the unpaid rows start, when not at the window's first day. */
+function cutNote(cut) {
+  if (!cut) return null;
+  if (!cut.from) return 'No unpaid sources for these dates: Triple Whale’s order touches are not read this far back yet.';
+  return 'Unpaid sources from ' + pointName(cut.from) + (cut.why === 'days' ? ' (92 days at most).' : ', the first day Triple Whale’s order touches are read.');
+}
 
 const fmtCount = v => {
   const x = +v;
@@ -152,7 +163,7 @@ function openRow(r, ctx, win, cur) {
   const body = h('div', null, skeleton('line', 6));
   sheet({ title: r.label, sub: win.dates + ', orders with no paid ad click, Triple Whale', body });
   channelOrders(ctx.brand, win, r.id).then(o => {
-    if (o.state !== 'ok') { swap(body, errorState({ text: 'The orders did not load. ' + (o.stateNote || '') })); return; }
+    if (o.state !== 'ok') { swap(body, errorState({ text: 'Could not load orders. ' + (o.stateNote || '') })); return; }
     if (!o.list.length) { swap(body, empty({ title: 'No orders from this source in these dates' })); return; }
     swap(body, h('table', { class: 'ch-orders' },
       h('thead', null, h('tr', null, h('th', null, 'Day'), h('th', null, 'Customer'), h('th', { class: 'r' }, 'Order total'))),

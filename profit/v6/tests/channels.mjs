@@ -56,7 +56,10 @@ await ok('the total adds up: sums of the rows, ratios from the sums', async () =
   const T = t.total;
   for (const k of ['spend', 'platformPurchases', 'twPurchases', 'platformSales', 'twSales']) near(T[k], sum(t.rows, k), k);
   near(T.spend, 19800 + 4800); near(T.twSales, 48800 + 15400 + 14600 + 7900 + 1150 + 880 + 410);
-  near(T.roas, T.twSales / T.spend); near(T.cpa, T.spend / T.twPurchases); near(T.aov, T.twSales / T.twPurchases);
+  /* ROAS and CPA on the total are the paid rows' only, and carry the words that say so */
+  near(T.roas, (48800 + 15400) / (19800 + 4800), 'paid roas'); near(T.cpa, (19800 + 4800) / (545 + 177), 'paid cpa');
+  assert.ok(T.why.roas.startsWith('Paid ads total')); assert.ok(T.why.cpa.startsWith('Paid ads total'));
+  near(T.aov, T.twSales / T.twPurchases);
   near(T.cpm, T.spend * 1000 / (1164706 + 300000)); near(T.cpc, T.spend / (16306 + 3300));
 });
 
@@ -81,6 +84,10 @@ await ok('a missing read is a dash with a why, never a number', () => {
   const o = t.rows.find(r => r.id === 'organic');
   assert.equal(o.label, 'Email, SMS, organic and direct'); assert.equal(o.twSales, null);
   assert.equal(t.total.cpm, null); assert.equal(t.total.twSales, 300);
+  /* an order credited only to a platform with no paid row lands as its own unpaid row, spend not read */
+  const sn = channelRowsFrom({ all: { rows: [] }, sources: { sources: [{ source: 'snapchat', orders: 2, revenue: 90 }, { source: 'youtube', orders: 1, revenue: 40 }] } });
+  assert.equal(sn.rows.find(r => r.id === 'snapchat').twSales, 90); assert.equal(sn.rows.find(r => r.id === 'snapchat').why.spend, CHANNEL_WHY.adsNoSpend);
+  assert.equal(sn.total.roas, null, 'no paid rows, no total ROAS');
   /* pending today: Triple Whale's credit is not a 0 */
   const p = channelRowsFrom({ all: { rows: [{ id: 'meta', spend: 10, revenue: null, purchases: null, impressions: 5, clicks: 1, platform_purchases: 1 }], paid: { attr_pending: true } }, sources: { sources: [] } });
   assert.equal(p.rows[0].twSales, null); assert.equal(p.rows[0].why.twSales, CHANNEL_WHY.pending);
@@ -94,6 +101,12 @@ await ok('a brand with no sources answer shows the one dashed unpaid row', async
   const t = await allChannels(b, WEEK(b), { model: 'tw_pixel' });
   const o = t.rows.find(r => r.id === 'organic');
   assert.ok(o && o.twSales == null && o.why.twSales);
+});
+
+await ok('a window cut at the first touch day says so', () => {
+  const src = read('pages/ads/channels.js');
+  assert.match(src, /'Unpaid sources from ' \+ pointName\(cut\.from\)/);
+  assert.match(src, /Could not load orders/);
 });
 
 await ok('the drill-in reads one source, with no customer or order id', async () => {

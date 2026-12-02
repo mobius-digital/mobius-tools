@@ -364,6 +364,7 @@ export const CLIENT_RULES = [
   R('GET', '/api/hub/drill'),
   R('GET', '/api/hub/orders'),
   R('GET', '/api/hub/paths'),
+  R('GET', '/api/hub/sources'),
   R('GET', '/api/hub/customer'),
   R('GET', '/api/hub/creative'),
   R('GET', '/api/hub/ad-days'),

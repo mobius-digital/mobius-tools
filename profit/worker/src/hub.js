@@ -35,7 +35,7 @@ import { storeSwitchMany, markSource, sourceOf, storeTag, SHOP_METRICS, readShop
 import { memo } from './memo.js';
 import { ALL_MODELS, isLocusModel, attrLabel, touchModel, sideModels, attrModeOf, modelFor, oneBrandAsked } from './attrsource.js';
 import { pathsFrom, topAds, trimRows, pathsWindow, pathsKey, PATHS_CAP_ROWS } from './paths.js';
-import { unpaidFrom, listFrom, sourcesWindow, sourceKey, UNPAID_SQL, UNPAID_LIST_SQL } from './unpaid.js';
+import { unpaidFrom, listFrom, sourcesWindow, sourceKey, UNPAID_SQL, UNPAID_LIST_SQL, FIRST_TOUCH_SQL } from './unpaid.js';
 /* Speed (2026-10-26): the buyer's list is built once for a page that asks for /api/hub/kept and /api/hub/today at the
    same moment (in-flight calls share, then 20 seconds), and the Agency view's command answer is kept 3 minutes. Keys
    are the exact brand list asked for, and a write clears both (memo.js). The answers are unchanged. */
@@ -126,13 +126,19 @@ export async function handleHub(ctx) {
     /* v7 Ads > All channels (2026-12-02): the unpaid rows. One brand, last platform click only (unpaid.js). Memo keyed like paths. */
     if (path === '/api/hub/sources') {
       if (act === 'all' || accts.length !== 1) return json({ error: 'act is required' }, 400);
-      const a = accts[0]; const sw = sourcesWindow(win(a), ctx.addDays);
+      const a = accts[0];
+      const first = await memo(`sources-first|${a.act_id}`, 600e3, () => env.DB.prepare(FIRST_TOUCH_SQL).bind(a.act_id).first().then(r => (r && r.d) || null));
+      const sw = sourcesWindow(win(a), ctx.addDays, first);
       const one = url.searchParams.get('source');
       if (one != null) {
         const k = sourceKey(one);
-        const { results } = await env.DB.prepare(UNPAID_LIST_SQL).bind(a.act_id, sw.from, sw.to, k).all().catch(() => ({ results: [] }));
-        return json({ act_id: a.act_id, from: sw.from, to: sw.to, cut: sw.cut, source: k, list: listFrom(results) });
+        if (sw.empty) return json({ act_id: a.act_id, from: sw.from, to: sw.to, cut: sw.cut, source: k, list: [] });
+        try {
+          const list = await memo(`sources-list|${a.act_id}|${sw.from}|${sw.to}|${k}`, 600e3, async () => listFrom((await env.DB.prepare(UNPAID_LIST_SQL).bind(a.act_id, sw.from, sw.to, k).all()).results));
+          return json({ act_id: a.act_id, from: sw.from, to: sw.to, cut: sw.cut, source: k, list });
+        } catch (e) { return json({ error: 'Could not load orders: ' + (e?.message || e) }, 500); }
       }
+      if (sw.empty) return json({ ...unpaidFrom([], { act_id: a.act_id, from: sw.from, to: sw.to }), cut: sw.cut });
       const ans = await memo(`sources|${a.act_id}|${sw.from}|${sw.to}`, 600e3, async () => {
         const { results } = await env.DB.prepare(UNPAID_SQL).bind(a.act_id, sw.from, sw.to).all();
         return unpaidFrom(results, { act_id: a.act_id, from: sw.from, to: sw.to });

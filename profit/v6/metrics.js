@@ -2410,7 +2410,12 @@ export const CHANNEL_INFO = {
   google: { label: 'Google Ads', logo: 'google', tab: 'google' },
   tiktok: { label: 'TikTok', logo: 'tiktok', tab: 'tiktok' },
   pinterest: { label: 'Pinterest', logo: 'pinterest', tab: null },
-  snapchat: { label: 'Snapchat', logo: 'snapchat', tab: null },
+  snapchat: { label: 'Snapchat', logo: 'snapchat', tab: null, ads: true },
+  youtube: { label: 'YouTube', logo: 'youtube', ads: true },
+  bing: { label: 'Microsoft Ads', logo: null, ads: true },
+  microsoft: { label: 'Microsoft Ads', logo: null, ads: true },
+  reddit: { label: 'Reddit', logo: null, ads: true },
+  applovin: { label: 'AppLovin', logo: null, ads: true },
   amazon: { label: 'Amazon ads', logo: 'amazon', tab: 'amazon' },
   klaviyo: { label: 'Klaviyo', logo: 'klaviyo', page: 'email' },
   attentive: { label: 'Attentive', logo: 'attentive', page: 'email' },
@@ -2433,6 +2438,8 @@ export const CHANNEL_WHY = {
   pending: 'Triple Whale’s credit lands overnight',
   sourcesDown: 'The unpaid sources read did not answer',
   none: 'Nothing to divide by',
+  adsNoSpend: 'An ad platform whose spend is not read here: Triple Whale orders only',
+  paidTotal: 'Paid ads total: the paid rows only (their Triple Whale sales and purchases over their spend). Email, SMS and organic have no spend',
 };
 
 /** The All channels rows and total. all: the brand row of /api/hub/paid?platform=all ({ rows, paid }) or null.
@@ -2476,7 +2483,7 @@ export function channelRowsFrom({ all = null, sources = null, sourcesError = nul
   if (email && num(email.revenue) != null && !unpaid.has('klaviyo')) unpaid.set('klaviyo', null);
   for (const [id, v] of unpaid) {
     const x = row(id, 'unpaid', {});
-    x.why.spend = x.why.cpm = x.why.cpc = CHANNEL_WHY.noSpend;
+    x.why.spend = x.why.cpm = x.why.cpc = (CHANNEL_INFO[id] || {}).ads ? CHANNEL_WHY.adsNoSpend : CHANNEL_WHY.noSpend;
     x.why.platformPurchases = id === 'klaviyo' ? CHANNEL_WHY.klaviyoCount : CHANNEL_WHY.noPlatformCount;
     if (id === 'klaviyo' && email && num(email.revenue) != null) x.platformSales = num(email.revenue); else x.why.platformSales = CHANNEL_WHY.noPlatformCount;
     if (!lastClick) x.why.twPurchases = x.why.twSales = CHANNEL_WHY.lastClickOnly;
@@ -2497,7 +2504,7 @@ export function channelRowsFrom({ all = null, sources = null, sourcesError = nul
     x.roas = x.spend > 0 ? div(x.twSales, x.spend) : null;
     x.cpa = x.spend > 0 ? div(x.spend, x.twPurchases) : null;
     x.aov = div(x.twSales, x.twPurchases);
-    if (x.kind === 'unpaid') x.why.roas = x.why.cpa = CHANNEL_WHY.noSpend;
+    if (x.kind === 'unpaid') x.why.roas = x.why.cpa = x.why.spend;
     for (const k of ['cpm', 'cpc', 'roas', 'cpa', 'aov']) if (x[k] == null && !x.why[k]) x.why[k] = x.why.twSales && k !== 'cpm' && k !== 'cpc' ? x.why.twSales : CHANNEL_WHY.none;
   }
   /* paid first by spend, then unpaid by credited sales, organic last */
@@ -2509,9 +2516,15 @@ export function channelRowsFrom({ all = null, sources = null, sourcesError = nul
     platformPurchases: add('platformPurchases'), twPurchases: add('twPurchases'), platformSales: add('platformSales'), twSales: add('twSales') };
   total.cpm = div(add('spend', dRows) * 1000, total.impressions);
   total.cpc = div(add('spend', cRows), total.clicks);
-  total.roas = total.spend > 0 ? div(total.twSales, total.spend) : null;
-  total.cpa = total.spend > 0 ? div(total.spend, total.twPurchases) : null;
+  /* ROAS and CPA on the total are the PAID rows' only: unpaid sales and orders have no spend behind them */
+  const paid = out.filter(r => r.kind === 'paid' && okNum(r.spend) && r.spend > 0);
+  const pSpend = add('spend', paid), pSales = add('twSales', paid.filter(r => okNum(r.twSales))), pOrders = add('twPurchases', paid.filter(r => okNum(r.twPurchases)));
+  const sSales = add('spend', paid.filter(r => okNum(r.twSales))), sOrders = add('spend', paid.filter(r => okNum(r.twPurchases)));
+  total.roas = sSales > 0 ? div(pSales, sSales) : null;
+  total.cpa = sOrders > 0 ? div(sOrders, pOrders) : null;
+  total.paidSpend = pSpend;
   total.aov = div(total.twSales, total.twPurchases);
+  total.why = { roas: CHANNEL_WHY.paidTotal, cpa: CHANNEL_WHY.paidTotal };
   const notes = ['An order credited to two ad platforms counts in each, as in Triple Whale, so the total can run over the store’s orders.'];
   return { rows: out, total, notes, pending, lastClick };
 }
