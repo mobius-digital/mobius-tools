@@ -1,0 +1,269 @@
+// node tests/email-v7.mjs (from profit/v6). Email / SMS in the new look (pages/email/v7.js, v7-model.js, calendar.js):
+// the send calendar places each send on its day in the STORE's time zone (never Klaviyo's account zone), Sunday first,
+// with scheduled sends; the email shows in a sandboxed frame with no scripts; every tab draws its chart before its
+// table and the Overview's tables fold under the charts (drawn on first open); the menu line reads "Email / SMS" with a
+// Calendar tab in the new look only; the old look is unchanged (its label, tabs, titles and draw path).
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { useFixtures, ok, done, NL } from './_fixtures.mjs';
+
+/* a tiny DOM, enough for h(), svgNode() and the shared tooltip wiring (the adpop-v7 test's) */
+class El {
+  constructor(tag) { this.tagName = String(tag).toUpperCase(); this.attrs = {}; this.children = []; this.style = { setProperty: (k, v) => { this.style[k] = v; } }; this.dataset = {}; this.listeners = {}; this.parent = null;
+    const cls = new Set(); this.classList = { add: c => { cls.add(c); this.attrs.class = ((this.attrs.class || '') + ' ' + c).trim(); }, remove: c => cls.delete(c), toggle: (c, on) => ((on === undefined ? !cls.has(c) : on) ? cls.add(c) : cls.delete(c)), contains: c => cls.has(c) || (this.attrs.class || '').split(' ').includes(c) }; }
+  setAttribute(k, v) { this.attrs[k] = String(v); }
+  getAttribute(k) { return k in this.attrs ? this.attrs[k] : null; }
+  hasAttribute(k) { return k in this.attrs; }
+  removeAttribute(k) { delete this.attrs[k]; }
+  append(...k) { k.forEach(c => { if (c && c.nodeType === 1) c.parent = this; }); this.children.push(...k.filter(c => c != null)); }
+  prepend(...k) { this.children.unshift(...k); }
+  replaceChildren(...k) { this.children = []; this.append(...k); }
+  remove() { if (this.parent) this.parent.children = this.parent.children.filter(c => c !== this); this.parent = null; }
+  get isConnected() { return true; }
+  addEventListener(t, f) { (this.listeners[t] = this.listeners[t] || []).push(f); }
+  async fire(t, e = {}) { for (const f of (this.listeners[t] || []).slice()) await f({ stopPropagation() {}, preventDefault() {}, target: this, currentTarget: this, ...e }); }
+  focus() {} matches() { return false; } getBoundingClientRect() { return { left: 0, top: 0, width: 680, height: 240 }; }
+  get clientWidth() { return 680; }
+  get nodeType() { return 1; }
+  set innerHTML(v) { this._html = String(v); }
+  get innerHTML() { return this._html || ''; }
+  get content() { const e = new El('svg'); e._html = this._html; return { firstChild: e }; }
+  set textContent(v) { this.children = [{ nodeType: 3, text: String(v) }]; }
+  get textContent() { return this.children.map(c => (c && c.nodeType === 1 ? c.textContent : c ? c.text || '' : '')).join(''); }
+  get className() { return this.attrs.class || ''; }
+  set className(v) { this.attrs.class = v; }
+  all(fn) { const out = []; const walk = n => n.children.forEach(c => { if (c && c.nodeType === 1) { if (fn(c)) out.push(c); walk(c); } }); walk(this); return out; }
+  byClass(c) { return this.all(x => x.className.split(' ').includes(c)); }
+  querySelector(sel) { return sel.startsWith('.') ? this.byClass(sel.slice(1))[0] || null : this.all(c => c.tagName === sel.toUpperCase())[0] || null; }
+  querySelectorAll(sel) { return sel.startsWith('.') ? this.byClass(sel.slice(1)) : this.all(c => c.tagName === sel.toUpperCase()); }
+  closest() { return null; }
+}
+globalThis.document = { createElement: t => new El(t), createElementNS: (ns, t) => new El(t), createTextNode: t => ({ nodeType: 3, text: String(t) }), getElementById: () => null, body: new El('body'), head: new El('head'), documentElement: new El('html'), addEventListener() {}, removeEventListener() {}, contains: () => true, activeElement: null };
+globalThis.requestAnimationFrame = f => setTimeout(f, 0);
+globalThis.innerWidth = 1440; globalThis.innerHeight = 900; globalThis.addEventListener = () => {}; globalThis.removeEventListener = () => {};
+
+await useFixtures();
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const DIR = path.join(ROOT, 'pages', 'email');
+const src = f => fs.readFileSync(path.join(DIR, f), 'utf8');
+const strip = s => s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
+const { session } = await import('../session.js');
+const { windowFor } = await import('../window.js');
+const VM = await import('../pages/email/v7-model.js');
+const V = await import('../pages/email/v7.js');
+const { lineOf } = await import('../menu.js');
+const { isV7 } = await import('../look.js');
+const { overviewModel, flowsModel, campaignsModel } = await import('../pages/email/model.js');
+const { messageFor, PATHS } = await import('../pages/email/reads.js');
+const brand = id => session().brands.find(b => b.id === id);
+/* the look switch reads the address: ?v7=1 is the new look, none is the old one */
+const look = on => { globalThis.location = { search: on ? '?v7=1' : '', hash: '#/', pathname: '/', href: 'http://x/' + (on ? '?v7=1' : '') }; };
+const unlook = () => { delete globalThis.location; };
+
+/* ---------- the send calendar ---------- */
+const CAMPS = {
+  timezone: 'America/New_York',
+  campaigns: [
+    /* 05:30 UTC Nov 2: 11:30pm Nov 1 in Chicago (the store), 12:30am Nov 2 in New York (Klaviyo's account) */
+    { id: 'late', message_id: 'late_m', channel: 'email', name: 'Late send', subject: 'After midnight in New York', send_time: '2026-11-02T05:30:00+00:00', recipients: 1000, conversion_value: 420, conversions: 6, open_rate: 0.4, click_rate: 0.01 },
+    { id: 'txt', channel: 'sms', name: 'Text', send_time: '2026-11-15T23:05:00+00:00', recipients: 400, conversion_value: 80, conversions: 1, click_rate: 0.05 },
+    { id: 'oct', channel: 'email', name: 'October', send_time: '2026-10-30T23:00:00+00:00', recipients: 900, conversion_value: 300, conversions: 4 },
+  ],
+  upcoming: [{ id: 'up1', channel: 'email', name: 'Gift guide', status: 'Scheduled', send_at: '2026-11-28T23:00:00+00:00' }],
+};
+await ok('calendar: a send sits on its day in the store time zone, not Klaviyo\'s account zone', () => {
+  const cal = VM.calendarModel({ camps: CAMPS, tz: 'America/Chicago', month: '2026-11', today: '2026-11-20' });
+  const cells = cal.weeks.flat();
+  const on = id => cells.filter(c => c.sends.some(s => s.id === id)).map(c => c.date);
+  assert.deepEqual(on('late'), ['2026-11-01'], 'Chicago 11:30pm Nov 1');
+  assert.deepEqual(on('txt'), ['2026-11-15']);
+  assert.deepEqual(on('oct'), [], 'an October send is not in November');
+  const ny = VM.calendarModel({ camps: CAMPS, tz: 'America/New_York', month: '2026-11', today: '2026-11-20' }).weeks.flat();
+  assert.deepEqual(ny.filter(c => c.sends.some(s => s.id === 'late')).map(c => c.date), ['2026-11-02'], 'a New York store sees it on Nov 2');
+  const late = cells.find(c => c.date === '2026-11-01').sends[0];
+  assert.equal(late.send_local, '2026-11-01T23:30');
+  assert.equal(late.message_id, 'late_m', 'the message id rides along for the email preview');
+});
+await ok('calendar: Sunday first, whole weeks, the month marked, today marked, scheduled sends on their day, the total is Klaviyo\'s count', () => {
+  const cal = VM.calendarModel({ camps: CAMPS, tz: 'America/Chicago', month: '2026-11', today: '2026-11-20' });
+  assert.equal(cal.label, 'November 2026');
+  assert.ok(cal.weeks.every(w => w.length === 7));
+  assert.equal(cal.weeks[0][0].date, '2026-11-01', 'Nov 1 2026 is a Sunday');
+  assert.equal(cal.weeks[cal.weeks.length - 1][6].date, '2026-12-05');
+  assert.equal(cal.weeks.flat().filter(c => c.inMonth).length, 30);
+  assert.deepEqual(cal.weeks.flat().filter(c => c.today).map(c => c.date), ['2026-11-20']);
+  assert.deepEqual(cal.weeks.flat().filter(c => c.upcoming.length).map(c => c.date), ['2026-11-28']);
+  assert.equal(cal.count, 2); assert.equal(cal.upcomingCount, 1);
+  assert.equal(cal.total, 500, '420 + 80, never Triple Whale');
+  assert.equal(cal.first, '2026-10'); assert.equal(cal.last, '2026-11');
+  const dec = VM.calendarModel({ camps: CAMPS, tz: 'America/Chicago', month: '2026-12', today: '2026-11-20' });
+  assert.equal(dec.weeks[0][0].date, '2026-11-29');
+  assert.equal(dec.count, 0); assert.equal(dec.total, null, 'no sends is no figure, not $0');
+  assert.equal(VM.addMonths('2026-12', 1), '2027-01'); assert.equal(VM.addMonths('2026-01', -1), '2025-12');
+});
+await ok('calendar: a Klaviyo error or no key says so; results not read are not zeros', () => {
+  const nk = VM.calendarModel({ camps: { error: 'Klaviyo is not connected for this brand.' }, tz: 'America/Chicago', month: '2026-11' });
+  assert.ok(nk.noKey && nk.error);
+  const bad = VM.calendarModel({ camps: { ...CAMPS, results_note: 'Results could not be read: 429' }, tz: 'America/Chicago', month: '2026-11', today: '2026-11-20' });
+  assert.equal(bad.total, null);
+  assert.ok(bad.weeks.flat().flatMap(c => c.sends).every(s => s.notRead && s.sales === null));
+});
+
+/* ---------- the email itself ---------- */
+await ok('the email frame: srcdoc in a sandbox with no allow-scripts and no allow-same-origin', () => {
+  assert.ok(!/allow-scripts/.test(VM.FRAME_SANDBOX) && !/allow-same-origin/.test(VM.FRAME_SANDBOX) && !/allow-forms|allow-top-navigation/.test(VM.FRAME_SANDBOX));
+  const f = V.emailFrame('<html><head></head><body><p onclick="x()">Hi</p><script>alert(1)</script></body></html>', 'The email');
+  assert.equal(f.tagName, 'IFRAME');
+  assert.equal(f.getAttribute('sandbox'), VM.FRAME_SANDBOX);
+  assert.equal(f.getAttribute('referrerpolicy'), 'no-referrer');
+  const doc = f.getAttribute('srcdoc');
+  assert.ok(!/<script/i.test(doc) && !/onclick/i.test(doc), 'scripts and handlers are taken out');
+  assert.match(doc, /<head><base target="_blank">/);
+  assert.equal(f.getAttribute('src'), null, 'never a src');
+  for (const file of fs.readdirSync(DIR).filter(x => x.endsWith('.js'))) assert.ok(!/allow-scripts|allow-same-origin/.test(strip(src(file))), file + ' never grants scripts');
+  const s = VM.safeDoc('<a href="javascript:evil()">x</a><meta http-equiv="refresh" content="0;url=http://bad"><iframe src="http://bad"></iframe>');
+  assert.ok(!/javascript:|refresh|<iframe/i.test(s));
+});
+await ok('the email is read from Klaviyo with the message id (what=message&kind=campaign), and the sample answers it', async () => {
+  const n = PATHS.length;
+  const r = await messageFor(brand(NL), 'c11m');
+  assert.ok(!r.error && r.data.subject && r.data.html && r.data.preview);
+  assert.match(PATHS.slice(n)[0], /^ah \/api\/klaviyo\?act=brand_northlake_golf&what=message&id=c11m&kind=campaign$/);
+  const t = await messageFor(brand(NL), 'c6m');
+  assert.equal(t.data.channel, 'sms'); assert.ok(t.data.text && !t.data.html);
+});
+
+/* ---------- charts before tables ---------- */
+const kids = n => n.children.filter(c => c && c.nodeType === 1);
+const isChart = n => n.byClass('v7c').length > 0;
+const isTable = n => /tbl-stub|eb-flush/.test(n.className) || n.byClass('tbl-stub').length > 0 || n.tagName === 'TABLE';
+const hubOf = () => ({ cur: { email: 1000, campaigns: 600, flows: 400, revenue: 8000 }, series: ['2026-11-21', '2026-11-22', '2026-11-23'].map((date, i) => ({ date, campaigns: 200 + i, flows: 100, email: 300 + i })) });
+await ok('Overview: the sentence, then two charts, then the tables folded (drawn only when opened)', async () => {
+  look(true);
+  const win = { from: '2026-11-21', to: '2026-11-23', dates: 'Nov 21 to 23', days: 3 };
+  const m = overviewModel({ hub: hubOf(), cmp: null, daily: { error: 'x' }, ov: { error: 'x' }, win });
+  const root = new El('div'); let built = 0;
+  const stub = () => { built++; return h0('section', 'tbl-stub'); };
+  const h0 = (t, c) => { const e = new El(t); e.className = c; return e; };
+  V.overviewV7(root, { brand: brand(NL), win }, { model: m, cw: null, store: { series: [{ date: '2026-11-21', value: 3000 }, { date: '2026-11-22', value: 2500 }], state: 'ok' } },
+    { windowWords: () => 'Nov 21 to 23', twoReads: stub, channels: stub, growth: stub });
+  const page = kids(root)[0], parts = kids(page);
+  assert.equal(parts[0].className, 'emv-say');
+  assert.match(parts[0].textContent, /^Email and SMS brought in \$1,0\d\d, 1[23]\.\d% of store sales\./);
+  assert.ok(isChart(parts[1]) && isChart(parts[2]), 'two charts first');
+  assert.equal(parts[3].tagName, 'DETAILS'); assert.equal(parts.length, 4);
+  assert.equal(built, 0, 'no table is drawn before the fold opens');
+  parts[3].open = true; await parts[3].fire('toggle');
+  assert.equal(built, 3, 'the two reads, email against SMS and list growth, under the charts');
+  unlook();
+});
+await ok('Campaigns: revenue per send on top, the compact table below; Flows: sorted bars on top, the table below', () => {
+  look(true);
+  const win = { from: '2026-11-01', to: '2026-11-30', dates: 'Nov' };
+  const cm = campaignsModel({ camps: CAMPS, hub: null, win, tz: 'America/Chicago', today: '2026-11-20' });
+  const root = new El('div');
+  const stubT = cls => () => { const e = new El('section'); e.className = cls; return e; };
+  V.campaignsV7(root, { brand: brand(NL), win }, { model: cm }, { windowWords: () => 'Nov', coming: stubT('coming'), table: stubT('tbl-stub') });
+  const cp = kids(kids(root)[0]);
+  const ci = cp.findIndex(isChart), ti = cp.findIndex(isTable);
+  assert.ok(ci === 0 && ti > ci, 'the chart leads, the table follows');
+  assert.deepEqual(VM.sendSeries(cm.sent).map(r => r.id), ['late', 'txt'], 'oldest first');
+  const fm = flowsModel({ flows: [{ id: 'a', name: 'Cart', status: 'live', revenue: 100 }, { id: 'b', name: 'Welcome', status: 'live', revenue: 300 }, { id: 'c', name: 'Win back', status: 'manual', revenue: 0 }] });
+  const fr = new El('div'); let tableAt = -1;
+  V.flowsV7(fr, { brand: brand(NL) }, { model: fm }, { flowTable: box => { box.className = 'tbl-stub'; } });
+  const fp = kids(kids(fr)[0]);
+  tableAt = fp.findIndex(isTable);
+  assert.ok(fp[0].byClass('emv-fb').length === 1 && tableAt > 0, 'bars first, the table last');
+  const fb = VM.flowBars(fm.rows);
+  assert.deepEqual(fb.bars.map(b => b.name), ['Welcome', 'Cart']); assert.equal(fb.idle, 1); assert.equal(fb.bars[0].share, 0.75);
+  unlook();
+});
+await ok('store days: the share is email over store sales that day; a day with no store read has no share', () => {
+  const rows = VM.storeDays([{ date: 'a', total: 100 }, { date: 'b', total: 50 }], [{ date: 'a', value: 400 }]);
+  assert.deepEqual(rows, [{ date: 'a', email: 100, store: 400, share: 0.25 }, { date: 'b', email: 50, store: null, share: null }]);
+});
+
+await ok('campaigns against flows on a live-shaped answer (Lucky): Triple Whale campaigns null and zero days, Klaviyo daily split', () => {
+  look(true);
+  const win = { from: '2026-11-21', to: '2026-11-23', dates: 'Nov 21 to 23', days: 3 };
+  const hub = { cur: { email: 900, campaigns: null, flows: null, revenue: 9000 }, series: ['2026-11-21', '2026-11-22', '2026-11-23'].map(date => ({ date, campaigns: 0, flows: 0, email: 300 })) };
+  const daily = { from: '2026-06-01', results_note: 'ok', days: [{ date: '2026-11-21', rev_email: 280, rev_sms: 10, rev_campaign: 200, rev_flow: 90 }, { date: '2026-11-23', rev_email: 250, rev_sms: 0, rev_campaign: 0, rev_flow: 250 }] };
+  const m = overviewModel({ hub, cmp: null, daily, ov: null, win });
+  assert.equal(m.split.by, 'klaviyo');
+  const rows = VM.splitDays(m);
+  assert.deepEqual(rows, [{ date: '2026-11-21', campaigns: 200, flows: 90, total: 290 }, { date: '2026-11-22', campaigns: 0, flows: 0, total: 0 }, { date: '2026-11-23', campaigns: 0, flows: 250, total: 250 }], 'Klaviyo days on the window, a day Klaviyo left out is 0');
+  const root = new El('div');
+  const stub = () => new El('section');
+  V.overviewV7(root, { brand: brand(NL), win }, { model: m, cw: null, store: { series: [], state: 'ok' } }, { windowWords: () => 'Nov', twoReads: stub, channels: stub, growth: stub });
+  const two = kids(kids(root)[0])[2];
+  assert.ok(isChart(two), 'the split chart draws from Klaviyo');
+  assert.ok(!/Not split/.test(two.textContent), 'no hatched Not split days');
+  /* no split by day anywhere: no chart, never a row of zeros */
+  const none = overviewModel({ hub, cmp: null, daily: { ...daily, days: [] }, ov: null, win });
+  none.split = { campaigns: 1, flows: 1, by: 'klaviyo', note: 'x' };
+  assert.equal(VM.splitDays(none), null);
+  const r2 = new El('div');
+  V.overviewV7(r2, { brand: brand(NL), win }, { model: none, cw: null, store: null }, { windowWords: () => 'Nov', twoReads: stub, channels: stub, growth: stub });
+  assert.ok(!isChart(kids(kids(r2)[0])[2]), 'the chart is dropped');
+  unlook();
+});
+await ok('the email\'s links: template tags and relative links are inert, images only from http(s) or data', () => {
+  const s = VM.safeDoc('<head></head><a href="[unsubscribe_tag]">u</a><a href="/account">r</a><a href=\'{% manage_preferences %}\'>p</a><a href="https://shop.example/x?a=1&amp;b=2">ok</a><a href="mailto:a@example.com">m</a><img src="logo.png"><img src="https://cdn.example/a.png"><form action="/x"></form><td background="bg.jpg">');
+  assert.ok(!/unsubscribe_tag|\/account|manage_preferences|logo\.png|action=|bg\.jpg/.test(s), s);
+  assert.match(s, /href="https:\/\/shop\.example\/x\?a=1&amp;b=2"/);
+  assert.match(s, /href="mailto:a@example\.com"/);
+  assert.match(s, /src="https:\/\/cdn\.example\/a\.png"/);
+});
+await ok('the new look dates Campaigns sends in the store time zone, the same as the Calendar; the old look keeps Klaviyo\'s', async () => {
+  const { readCampaigns } = await import('../pages/email/campaigns.js');
+  const ctx = { brand: { ...brand(NL), tz: 'America/Los_Angeles' }, win: { from: '2026-10-01', to: '2026-12-31', days: 92 } };
+  look(true);
+  const v7 = (await readCampaigns(ctx)).model.sent.find(r => r.id === 'c11');
+  unlook();
+  const v6 = (await readCampaigns(ctx)).model.sent.find(r => r.id === 'c11');
+  assert.match(v7.send_local, /T15:00$/, '23:00 UTC is 3pm in Los Angeles');
+  assert.match(v6.send_local, /T17:00$/, 'the old look keeps Klaviyo\'s Chicago zone');
+});
+await ok('the old look has no Calendar: #/.../email/calendar normalises to Overview, and the page sends it there', async () => {
+  unlook();
+  const { normalise } = await import('../router.js');
+  assert.equal(normalise({ view: 'brand', brand: 'northlake-golf', line: 'email', tab: 'calendar' }).tab, 'overview');
+  look(true);
+  assert.equal(normalise({ view: 'brand', brand: 'northlake-golf', line: 'email', tab: 'calendar' }).tab, 'calendar');
+  unlook();
+  assert.match(src('calendar.js'), /if \(!isV7\(\)\) \{ try \{ location\.replace\(String\(location\.hash\)\.replace\('\/email\/calendar', '\/email\/overview'\)\)/);
+});
+
+/* ---------- the menu label, and the old look unchanged ---------- */
+await ok('menu: the new look reads "Email / SMS" with Overview, Calendar, Campaigns, Flows', () => {
+  look(true);
+  assert.ok(isV7());
+  const l = lineOf('email');
+  assert.equal(l.label, 'Email / SMS');
+  assert.deepEqual(l.tabs.map(t => t.id), ['overview', 'calendar', 'campaigns', 'flows']);
+  unlook();
+});
+await ok('the old look is unchanged: "Email and SMS", three tabs, its own titles and draw path', async () => {
+  unlook();
+  assert.ok(!isV7());
+  const l = lineOf('email');
+  assert.equal(l.label, 'Email and SMS');
+  assert.deepEqual(l.tabs.map(t => t.id), ['overview', 'campaigns', 'flows'], 'no Calendar tab, so #/…/email/calendar opens Overview');
+  for (const f of ['overview', 'campaigns', 'flows']) {
+    const p = (await import('../pages/email/' + f + '.js')).default;
+    assert.equal(typeof p.title === 'function' ? p.title() : p.title, 'Email and SMS', f);
+  }
+  /* each page hands off to the new look only behind isV7(), before any old-look drawing */
+  assert.match(src('overview.js'), /if \(isV7\(\)\) \{ overviewV7\(root, ctx, d, /);
+  assert.match(src('campaigns.js'), /if \(isV7\(\)\) \{\s+campaignsV7\(/);
+  assert.match(src('flows.js'), /if \(isV7\(\)\) \{ flowsV7\(/);
+  assert.match(src('overview.js'), /isV7\(\) \? Promise\.all\(\[readOverview\(ctx, \{ fresh \}\), storeDaysFor\(ctx, fresh\)\]\)/, 'the store read is the new look only');
+  /* the v7 styles sit under their own classes */
+  const css = (await import('../pages/email/v7-style.js')).EMV_CSS;
+  const sels = css.replace(/\/\*[\s\S]*?\*\//g, '').replace(/@media[^{]*\{/g, '').split('}').map(b => b.split('{')[0].trim()).filter(Boolean);
+  assert.ok(sels.every(s => s.split(',').every(x => /\.emv|\.v7c|^:root/.test(x.trim()) || /^\s*$/.test(x))), 'every rule is .emv-scoped');
+});
+
+done('email-v7');

@@ -189,6 +189,7 @@ export function overviewModel({ hub, cmp, daily, ov, win }) {
     days: salesByDay(tw, cmp && !cmp.error ? cmp : null),
     channels: emailVsSms(kl),
     growth: listDays(kl),
+    klDays: kl && kl.salesRead ? kl.days : [],   /* the new look's campaigns and flows by day when Klaviyo gives the split */
   };
 }
 
@@ -198,7 +199,8 @@ const RESULT_KEYS = ['recipients', 'delivered', 'open_rate', 'click_rate', 'orde
 const sentRow = (x, tz) => {
   const at = localOf(x.send_time || x.sent, tz);
   return {
-    id: String(x.id), name: x.name || x.subject || 'Untitled campaign', subject: x.subject || null, preview: x.preview || x.preview_text || null,
+    id: String(x.id), message_id: x.message_id ? String(x.message_id) : null, send_time: x.send_time || null,
+    name: x.name || x.subject || 'Untitled campaign', subject: x.subject || null, preview: x.preview || x.preview_text || null,
     channel: x.channel === 'sms' ? 'sms' : 'email', sent: at.date || day(x.sent) || null, send_local: at.local,
     audiences: x.audiences || null, recipients: n(x.recipients), delivered: n(x.delivered), open_rate: x.channel === 'sms' ? null : n(x.open_rate), click_rate: n(x.click_rate),
     orders: n(x.conversions), sales: n(x.conversion_value), order_rate: n(x.conversion_rate), unsub_rate: n(x.unsubscribe_rate),

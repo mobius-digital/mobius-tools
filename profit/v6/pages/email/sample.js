@@ -122,6 +122,29 @@ function overview(act) {
     biggest_lists: [['Newsletter', 21840], ['Customers', 9216], ['Black Friday early access', 6412], ['Text club', 4124], ['Giveaway entrants', 3980]].map(([name, p]) => ({ name, profiles: Math.round(p * k) })) };
 }
 
+/* what=message: the sample world's email, drawn from the send's own subject and preview (a sample page, not a real
+   design). A text send answers its text. */
+const escS = t => String(t == null ? '' : t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+function message(id) {
+  const row = SENT.find(x => x[0] === id || x[0] + 'm' === id);
+  if (!row) return { error: 'That campaign has no message.' };
+  const [cid, name, , channel, , , , , , , preview] = row;
+  const o = { kind: 'campaign', id: cid + 'm', channel, name, subject: name, preview, from_label: 'Northlake Golf', from_email: 'hello@example.com' };
+  if (channel === 'sms') { o.text = preview; return o; }
+  const btn = 'display:inline-block;padding:14px 28px;background:#1f3d2b;color:#fff;text-decoration:none;border-radius:4px;font:600 15px Georgia,serif';
+  o.html = '<!doctype html><html><head><meta charset="utf-8"><title>' + escS(name) + '</title></head>'
+    + '<body style="margin:0;background:#efebe4;font-family:Georgia,serif;color:#1d1d1b">'
+    + '<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="center" style="padding:24px 12px">'
+    + '<table role="presentation" width="600" cellpadding="0" cellspacing="0" style="max-width:600px;width:100%;background:#fff">'
+    + '<tr><td style="padding:22px;text-align:center;letter-spacing:.3em;font:700 13px Arial,sans-serif;border-bottom:1px solid #e5e0d8">NORTHLAKE GOLF</td></tr>'
+    + '<tr><td style="background:#1f3d2b;height:260px;text-align:center;color:#f4efe6;font:700 34px Georgia,serif;padding:0 40px">' + escS(name) + '</td></tr>'
+    + '<tr><td style="padding:32px 40px 8px;font-size:17px;line-height:1.55">' + escS(preview) + '</td></tr>'
+    + '<tr><td style="padding:16px 40px 36px;text-align:center"><a href="https://example.com" style="' + btn + '">Shop the belts</a></td></tr>'
+    + '<tr><td style="padding:18px 40px;background:#f7f4ef;font:12px Arial,sans-serif;color:#6b665e;text-align:center">Sample email for the sample brand. Unsubscribe</td></tr>'
+    + '</table></td></tr></table></body></html>';
+  return o;
+}
+
 /** The answer for one path, as the worker would give it (a Klaviyo "no key" is HTTP 200 with { error }). */
 export function sampleGet(path) {
   const [p, qs] = String(path).split('?');
@@ -138,6 +161,7 @@ export function sampleGet(path) {
     if (what === 'campaigns') return campaigns(act);
     if (what === 'flows_report') return flowsReport(act);
     if (what === 'flow') return flow(act, q.get('id'));
+    if (what === 'message') return message(q.get('id'));
     return overview(act);
   }
   throw new Error('No sample answer for ' + p);

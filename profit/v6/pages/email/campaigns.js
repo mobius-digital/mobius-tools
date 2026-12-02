@@ -16,19 +16,22 @@ import { localDate } from '../../window.js';
 import { footLine, klaviyoState, openSend, query, setParam, chTag, usd, rate, when, day, windowWords, notReadLine } from './sheet.js';
 import { CSS } from './styles.js';
 import { isV7 } from '../../look.js';
+import { campaignsV7, openSendV7, closeSend, MENU_LABEL } from './v7.js';
 
 let TICKET = 0, ALIVE = false, SHEET = null;
 
 export async function readCampaigns(ctx, { fresh = false } = {}) {
   const [camps, hub] = await Promise.all([klaviyoFor(ctx.brand, 'campaigns', { fresh }), hubFor(ctx.brand, ctx.win, { fresh })]);
   const tz = (ctx.brand && ctx.brand.tz) || 'America/Chicago';
-  return { asOf: oldest([camps, hub]), sources: headSources([{ id: 'klaviyo', name: 'Klaviyo', reads: [camps] }, { id: 'triple_whale', name: 'Triple Whale', reads: [hub] }]), model: campaignsModel({ camps: orError(camps), hub: orError(hub), win: ctx.win, tz, today: localDate(tz) }) };
+  return { asOf: oldest([camps, hub]), sources: headSources([{ id: 'klaviyo', name: 'Klaviyo', reads: [camps] }, { id: 'triple_whale', name: 'Triple Whale', reads: [hub] }]), model: campaignsModel({ camps: storeZone(orError(camps), tz), hub: orError(hub), win: ctx.win, tz, today: localDate(tz) }) };
 }
+/* the new look dates every send in the store's time zone, the same as the Calendar; the old look keeps Klaviyo's */
+const storeZone = (camps, tz) => (isV7() && camps && !camps.error ? { ...camps, timezone: tz } : camps);
 /** Klaviyo's page for one campaign. */
 export const klaviyoLink = id => 'https://www.klaviyo.com/campaign/' + encodeURIComponent(id) + '/wizard';
 
 export default {
-  title: 'Email and SMS',
+  title: () => (isV7() ? MENU_LABEL : 'Email and SMS'),
   controls: ['range'],
   attrLine: EMAIL_ATTR,
   render(el, ctx) {
@@ -45,6 +48,7 @@ export default {
   cleanup() {
     ALIVE = false; TICKET++;
     if (SHEET) { try { SHEET.leave(); } catch {} SHEET = null; }
+    closeSend();
   },
 };
 
@@ -57,6 +61,12 @@ function draw(root, ctx, d, refresh) {
   /* the reads go to the top bar in the new look only (its Refresh dot); the old look keeps its own stamp and no chip */
   ctx.setHead({ ownModel: true, ...(isV7() ? { asOf: d.asOf, sources: d.sources } : {}) });
   const m = d.model, W = windowWords(ctx.win);
+  if (isV7()) {
+    campaignsV7(root, ctx, d, { windowWords, coming, table: sentTable });
+    const want = query().get('send'), r = want && !m.error && m.sent.find(x => x.id === want);
+    if (r) openSendV7(r, ctx.brand); else if (want) setParam('send', null);
+    return;
+  }
   const top = h('div', { class: 'em-top' }, h('span', null, W), h('span', { class: 'sp' }), (isV7() ? null : staleStamp({ asOf: d.asOf, onRefresh: refresh })));
   if (m.error) {
     swap(root, top, block({ title: 'Campaigns', range: W, source: 'Klaviyo', share: false }, klaviyoState(ctx.brand, m, 'Campaigns')), footLine());
@@ -80,14 +90,10 @@ function coming(m) {
     })) : h('p', { class: 'em-quiet' }, 'No campaign is scheduled or in draft in Klaviyo.'));
 }
 
-function sent(m, W) {
-  const rows = m.sent, t = m.totals;
-  const coverText = m.coverWhy === 'cap' ? 'Sends before ' + day(m.coverFrom) + ' are not listed (Klaviyo lists the newest ' + CAMPAIGN_MAX + ').'
-    : 'Results before ' + day(m.coverFrom) + ' are incomplete (Klaviyo keeps ' + CAMPAIGN_RESULT_DAYS + ' days of campaign results).';
-  const cover = !m.covered && m.coverFrom ? notReadLine(coverText) : null;
-  if (!rows.length) return block({ title: 'Sent', range: W, source: 'Klaviyo', share: false }, h('p', { class: 'em-quiet' }, 'No campaign went out in these dates. Pick a longer range to see earlier sends.'), cover);
+/* the Sent table's columns (both looks) */
+function sentColumns() {
   const res = (r, f) => (r.notRead ? '' : f());
-  const table = dataTable({ label: 'Campaigns sent', chooser: false, views: false, rows, wrapNames: false, onRow: r => open(r), sort: { by: 'sent', dir: 'desc' }, columns: [
+  return [
     { id: 'name', label: 'Campaign', format: 'text', cell: r => h('span', { class: 'em-name' }, h('span', null, r.name, chTag(r.channel)), r.subject && r.subject !== r.name ? h('small', null, r.subject) : null) },
     { id: 'sent', label: 'Sent', format: 'text', value: r => r.send_local || r.sent, cell: r => day(r.sent) },
     { id: 'recipients', label: 'Sent to', format: 'count' },
@@ -95,7 +101,21 @@ function sent(m, W) {
     { id: 'click_rate', label: 'Clicked', format: 'pct', cell: r => res(r, () => rate(r.click_rate, 2)) },
     { id: 'orders', label: 'Orders', format: 'count' },
     { id: 'sales', label: "Sales, Klaviyo's count", format: 'money' },
-  ] });
+  ];
+}
+/** The new look's compact Sent table: the same columns, no totals foot. A row opens the email pop-up. */
+function sentTable(m, W, onOpen) {
+  const t = dataTable({ label: 'Campaigns sent', chooser: false, views: false, rows: m.sent, wrapNames: false, onRow: onOpen, sort: { by: 'sent', dir: 'desc' }, columns: sentColumns() });
+  return block({ title: 'Every send', range: W + ' · ' + m.sent.length + (m.sent.length === 1 ? ' send' : ' sends') + " · Klaviyo's count", source: 'Klaviyo', share: false, flush: true }, t.el);
+}
+
+function sent(m, W) {
+  const rows = m.sent, t = m.totals;
+  const coverText = m.coverWhy === 'cap' ? 'Sends before ' + day(m.coverFrom) + ' are not listed (Klaviyo lists the newest ' + CAMPAIGN_MAX + ').'
+    : 'Results before ' + day(m.coverFrom) + ' are incomplete (Klaviyo keeps ' + CAMPAIGN_RESULT_DAYS + ' days of campaign results).';
+  const cover = !m.covered && m.coverFrom ? notReadLine(coverText) : null;
+  if (!rows.length) return block({ title: 'Sent', range: W, source: 'Klaviyo', share: false }, h('p', { class: 'em-quiet' }, 'No campaign went out in these dates. Pick a longer range to see earlier sends.'), cover);
+  const table = dataTable({ label: 'Campaigns sent', chooser: false, views: false, rows, wrapNames: false, onRow: r => open(r), sort: { by: 'sent', dir: 'desc' }, columns: sentColumns() });
   const diff = ok(t.diff) ? (t.diff >= 0 ? '+' : '-') + usd(Math.abs(t.diff)) : null;
   const why = t.why === 'coverage' && m.coverFrom ? 'Not shown: ' + (m.coverWhy === 'cap' ? 'sends before ' + day(m.coverFrom) + ' are not listed.' : 'results before ' + day(m.coverFrom) + ' are incomplete.') : t.why ? DIFF_WHY[t.why] + '.' : null;
   return block({ title: 'Sent', range: W + ' · ' + rows.length + (rows.length === 1 ? ' send' : ' sends') + ' · tap one to open it', source: 'Klaviyo', share: false, flush: true }, table.el,
