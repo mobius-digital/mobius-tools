@@ -1,0 +1,49 @@
+{
+ "act_id": "brand_northlake_golf",
+ "from": "2026-11-21",
+ "to": "2026-11-27",
+ "cut": null,
+ "source": "organic",
+ "list": [
+  {
+   "date": "2026-11-27",
+   "total": 129.0,
+   "new": true
+  },
+  {
+   "date": "2026-11-27",
+   "total": 84.5,
+   "new": false
+  },
+  {
+   "date": "2026-11-26",
+   "total": 212.0,
+   "new": true
+  },
+  {
+   "date": "2026-11-26",
+   "total": 64.0,
+   "new": null
+  },
+  {
+   "date": "2026-11-25",
+   "total": 96.0,
+   "new": true
+  },
+  {
+   "date": "2026-11-24",
+   "total": 158.0,
+   "new": false
+  },
+  {
+   "date": "2026-11-23",
+   "total": 72.0,
+   "new": true
+  },
+  {
+   "date": "2026-11-22",
+   "total": 118.0,
+   "new": true
+  }
+ ]
+}

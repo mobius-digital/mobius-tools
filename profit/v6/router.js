@@ -96,6 +96,7 @@ export const BUILT = new Set([
   'email/flows',
   'customers/value',
   'customers/overlap',
+  'ads/channels',
   'ads/meta',
   'ads/google',
   'ads/tiktok',
