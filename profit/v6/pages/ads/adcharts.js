@@ -15,6 +15,8 @@ import { pointName } from '../../kit/ember.js';
 import { fmtValue, NONE } from '../../fmt.js';
 import { clientView } from '../../kit/blocks.js';
 import { APP_NAME } from '../../config.js';
+import { isV7 } from '../../look.js';
+import { markHover } from '../../kit/hovertip.js';
 import { retentionPoints, RETENTION_STEPS } from './model.js';
 
 const r1 = n => Math.round(n * 10) / 10;
@@ -174,13 +176,18 @@ export function timeline({ spans = [], changes = [], from, to, tz, logRead = tru
   const detail = h('p', { class: 'ac-note ac-pick', 'aria-live': 'polite' }, changes.length ? 'Pick a mark to read the change.' : logRead ? 'No changes logged for this ad.' : '');
   const onRow = h('div', { class: 'tl-row' }, h('span', { class: 'tl-l' }, 'On'),
     h('div', { class: 'tl-track' }, spans.map(s => { const el = h('b', { class: 'bk bk-data tl-span', style: { left: pos(dayT(s.from)) + '%', width: Math.max(0.6, pos(dayT(s.to) + 864e5) - pos(dayT(s.from))) + '%' } });
-      tooltip(el, () => [h('b', null, pointName(s.from) + (s.to !== s.from ? ' to ' + pointName(s.to) : '')), h('span', null, s.days + (s.days === 1 ? ' day' : ' days') + ' with spend')]); return el; })));
+      const spanTitle = pointName(s.from) + (s.to !== s.from ? ' to ' + pointName(s.to) : ''), spanDays = s.days + (s.days === 1 ? ' day' : ' days') + ' with spend';
+      /* the new look: the one shared box, at once, beside the span (kit/hovertip.js); the old look keeps its tooltip */
+      if (isV7()) markHover(el, () => ({ title: spanTitle, rows: [], notes: [spanDays] }));
+      else tooltip(el, () => [h('b', null, spanTitle), h('span', null, spanDays)]);
+      return el; })));
   const marks = changes.map(c => {
     const d = localDay(c.at);
     const b = h('button', { type: 'button', class: 'tl-mk', style: { left: pos(dayT(d) + 432e5) + '%' }, 'aria-label': when(c.at) + ': ' + (c.summary || 'Change') });
     const show = () => { detail.replaceChildren(h('b', null, when(c.at)), ' ' + (c.summary || 'Change') + (c.actor ? ', by ' + c.actor : '')); };
     b.addEventListener('click', show); b.addEventListener('focus', show);
-    tooltip(b, () => [h('b', null, when(c.at)), h('span', null, c.summary || 'Change')]);
+    if (isV7()) markHover(b, () => ({ title: when(c.at), rows: [], notes: [c.summary || 'Change'] }));
+    else tooltip(b, () => [h('b', null, when(c.at)), h('span', null, c.summary || 'Change')]);
     return b;
   });
   const labels = h('ol', { class: 'tl-list' }, changes.slice(0, 8).map(c => h('li', null, h('span', { class: 'num' }, pointName(localDay(c.at))), ' ' + (c.summary || 'Change'))));

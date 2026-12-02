@@ -60,7 +60,10 @@ ${V} .v7-seg-t { display: flex; gap: 6px; align-items: baseline; padding: 0 10px
 ${V} .v7-seg-t b { font-weight: 650; }
 ${V} .v7-seg.on .v7-seg-t span { opacity: .8; }
 ${V} .v7-seg.off .v7-seg-t span { color: var(--muted); }
-${V} .v7-tl-rail { position: relative; height: 14px; margin-top: -4px; }
+${V} .v7-tl-rail { position: relative; height: 14px; margin-top: -4px; display: flex; gap: 2px; min-width: 0; }
+/* the rail's stretches match the bar's (.v7-seg: basis 0, 4px, an Off stretch 30px), so a mark keeps its day */
+${V} .v7-rseg { position: relative; flex-basis: 0; min-width: 4px; }
+${V} .v7-rseg.off { min-width: 30px; }
 ${V} .v7-mk { position: absolute; top: 0; width: 12px; height: 12px; margin-left: -6px; padding: 0; border: 0; border-radius: 50%; background: var(--surface); box-shadow: inset 0 0 0 2px var(--ink-2); cursor: pointer; transition: transform 140ms var(--ease-out), background-color 140ms ease; }
 ${V} .v7-mk::after { content: ''; position: absolute; inset: -8px; }
 ${V} .v7-mk:active { transform: scale(.9); }

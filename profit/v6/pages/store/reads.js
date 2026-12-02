@@ -20,12 +20,13 @@ import { sampleSupplyBrands, sampleSupplyState, sampleStockAds, sampleStoreProdu
 const errNote = r => (r && r.error ? String(r.error.message || r.error) : null);
 const iso = t => (t ? new Date(t).toISOString() : null);
 
-/** Store > Sales: every number the page prints. */
-export async function salesRead(brand, win, { compare = 'none' } = {}) {
+/** Store > Sales: every number the page prints. v7 (the new look) also reads the orders' new and returning split
+    (the same orders read with its breakdown on; the numbers are the same). */
+export async function salesRead(brand, win, { compare = 'none', v7 = false } = {}) {
   const o = { compare, goal: false };
   const oneDay = win.days === 1;
   const [sales, orders, aov, nc, disc, refunds, spend, mer, walk, days, channels, goal] = await Promise.all([
-    M.storeSales(brand, win, { ...o, breakdown: false }), M.orders(brand, win, { ...o, breakdown: false }), M.aov(brand, win, { ...o, breakdown: false }), M.newCustomers(brand, win, { ...o, breakdown: false }),
+    M.storeSales(brand, win, { ...o, breakdown: false }), M.orders(brand, win, { ...o, breakdown: !!v7 }), M.aov(brand, win, { ...o, breakdown: false }), M.newCustomers(brand, win, { ...o, breakdown: false }),
     M.discounts(brand, win, { compare }), M.refunds(brand, win, { compare }),
     M.adSpend(brand, win, { compare: 'none', goal: false, breakdown: false }), M.storeMer(brand, win, { compare: 'none', goal: false, breakdown: false }),
     M.salesWalk(brand, win, { compare }), M.salesByDay(brand, win), M.salesChannels(brand, win),
