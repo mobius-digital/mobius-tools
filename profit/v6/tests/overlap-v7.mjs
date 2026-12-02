@@ -163,8 +163,8 @@ await ok('Customer value (new look) links to Channel overlap instead of drawing 
 await ok('Home: no "None" in the new look (ROAS, sales, spend, empty cells); plain words instead', () => {
   const b7 = read('pages/home/blocks7.js');
   assert.doesNotMatch(b7, /'None'/);
-  assert.match(b7, /'ROAS ', h\('b', null, r\.roas != null \? numText\(r\.roas, 'ratio'\) : 'No sales'\)/);
-  assert.match(read('kit/channels.js'), /isV7\(\) \? \(/);
+  assert.match(b7, /emptyWord\('roas', r, partial\)/);
+  assert.match(read('kit/channels.js'), /export function emptyWord/);
 });
 
 await ok('Sales by channel: every channel its own source color, fixed by the channel (never by rank), the rest neutral', async () => {
@@ -203,6 +203,56 @@ await ok('Home 520: the hero share button keeps its row, a tile chip never wraps
   assert.match(read('kit/ember.js'), /export function sparkFit/);
   assert.match(read('kit/tile.js'), /chart = sparkFit\(draw\)/);
   assert.match(read('pages/home/index.js'), /return sparkFit\(width => spark/);
+});
+
+await ok('the empty word follows the cause: no spend, no sales, no new customers; a real zero prints as a number', async () => {
+  const { emptyWord, roasOf } = await import('../kit/channels.js');
+  /* sales but no spend (Email and SMS): ROAS and cost per new customer say No spend, never No sales */
+  const email = { spend: null, sales: 9800, nc: 18, cpn: null };
+  assert.equal(emptyWord('roas', email), 'No spend');
+  assert.equal(emptyWord('cpn', email), 'No spend');
+  assert.equal(emptyWord('spend', email), 'No spend');
+  assert.equal(emptyWord('sales', email), null);
+  assert.equal(emptyWord('roas', { spend: 0, sales: 500 }), 'No spend');
+  /* spend, sales missing: No sales */
+  const gone = { spend: 400, sales: null, nc: null, cpn: null };
+  assert.equal(emptyWord('sales', gone), 'No sales');
+  assert.equal(emptyWord('roas', gone), 'No sales');
+  assert.equal(emptyWord('nc', gone), 'No new customers');
+  assert.equal(emptyWord('cpn', gone), 'No new customers');
+  /* a real zero stays a number: $0 sales, 0.00x ROAS, 0 spend */
+  const zero = { spend: 400, sales: 0, nc: 0, cpn: null };
+  assert.equal(emptyWord('sales', zero), null);
+  assert.equal(emptyWord('roas', zero), null);
+  assert.equal(roasOf(zero), 0);
+  assert.equal(emptyWord('spend', { spend: 0 }), null);
+  assert.equal(emptyWord('nc', zero), null);
+  /* today still being credited: Not yet */
+  assert.equal(emptyWord('sales', gone, true), 'Not yet');
+  assert.equal(emptyWord('roas', zero, true), 'Not yet');
+});
+
+await ok('Home rows read the cause: Email and SMS with sales and no spend reads ROAS No spend; Top ads with no sales data says No data once', async () => {
+  look('v7');
+  const B7 = await import('../pages/home/blocks7.js');
+  const t = { rows: [{ id: 'meta', label: 'Meta', spend: 100, sales: 0, roas: 0 }, { id: 'email', label: 'Email and SMS', spend: null, sales: 9800, roas: null }], total: { spend: 100, sales: 9800 }, store: 20000 };
+  const el = B7.salesSplit7({ t });
+  const txt = dump(el);
+  assert.match(txt, /ROAS\s+No spend/);
+  const emailRow = el.all(n => n.has('h7-rank'))[0].children.map(dump).find(x => x.includes('Email'));
+  assert.equal((emailRow.match(/No spend/g) || []).length, 1, 'said once in the row, not twice');
+  assert.match(txt, /ROAS\s+0\.00x/, 'a real zero');
+  assert.doesNotMatch(txt, /ROAS\s+No sales/);
+  const ads = B7.adsRank7({ ads: [{ name: 'A', spend: 50, revenue: null, roas: null }] });
+  const at = dump(ads);
+  assert.equal((at.match(/No data/g) || []).length, 1);
+  assert.doesNotMatch(at, /No sales|ROAS/);
+  look('v6');
+});
+
+await ok('Channel overlap: no help footnote under the paths (shares rounded can sum past 100%)', () => {
+  assert.doesNotMatch(read('pages/customers/overlap-v7.js'), /add to 100%\. Clicks/);
+  assert.doesNotMatch(draw('v7').text, /Shares are of every order/);
 });
 
 done('overlap-v7.mjs');

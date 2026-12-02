@@ -64,8 +64,7 @@ function pathRows(rank, cur) {
     h('div', { class: 'ov-ph', 'aria-hidden': 'true' }, h('span'), h('span', null, 'Path'), h('span'), h('span', { class: 'ov-n' }, 'Orders'), h('span', { class: 'ov-sh' }, 'Share'), h('span', { class: 'ov-rv' }, 'Sales')),
     h('ol', { class: 'ov-pl' },
       ...rank.rows.map((r, i) => row(i + 1, chainOf(r), r.label, r, i === 0 ? 'ov-top' : null)),
-      rank.other ? row('', h('span', { class: 'ov-ch ov-oth' }, rank.other.label), rank.other.label, { ...rank.other, revenue: null }, 'other') : null),
-    h('p', { class: 'cv-say muted' }, 'Ad clicks in the order they happened; repeat clicks on one channel in a row count once. Shares are of every order with an ad click and add to 100%. Clicks on the same day are in no set order.'));
+      rank.other ? row('', h('span', { class: 'ov-ch ov-oth' }, rank.other.label), rank.other.label, { ...rank.other, revenue: null }, 'other') : null));
 }
 
 /** renderOverlapV7(page, ctx, P, ov, when): appends the v7 blocks to the page box overlap.js built. */

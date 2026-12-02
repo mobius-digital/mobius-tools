@@ -17,7 +17,7 @@ import { sourceLogo } from '../../icons.js';
 import { hbar, stackBar } from '../../kit/bar.js';
 import { numText, wholeColumn, columnText } from '../../kit/number.js';
 import { chartHover, tipTitle } from '../../kit/hovertip.js';
-import { channelRows, salesByChannel } from '../../kit/channels.js';
+import { channelRows, salesByChannel, emptyWord, roasOf } from '../../kit/channels.js';
 import { paceRow, paceWord, monthGone, monthPaceRows } from '../../kit/monthpace.js';
 import { modelLabel } from '../../sources.js';
 import { fmtValue } from '../../fmt.js';
@@ -119,18 +119,19 @@ export function salesSplit7({ t, model = 'tw_pixel', links = {}, spendFails = []
   const stack = m.parts.length ? stackBar({ parts: m.parts, total: m.total, format: 'money', label: 'Store sales by channel', height: 14 }) : null;
   const list = h('ol', { class: 'bk-list h7-rank', 'aria-label': `${label}, ranked by sales` }, m.rows.map(r => {
     const share = r.salesShare != null ? pctText(r.salesShare) : null;
-    const salesTxt = +r.sales > 0 ? columnText(r.sales, 'money', { whole: wS }) : partial ? 'Not yet' : 'No sales';
+    const salesTxt = emptyWord('sales', r, partial) || columnText(+r.sales, 'money', { whole: wS });
+    const roasTxt = emptyWord('roas', r, partial) || numText(roasOf(r), 'ratio');
     const li = h('li', { tabindex: '0', class: r.outside ? 'h7-out' : null },
       nameCell({ ...r, note: r.outside ? 'Not in store sales' : null }, links[r.id]),
       h('span', { class: 'bk-bars' }, hbar({ value: +r.sales || 0, max })),
       h('span', { class: 'h7-v' }, salesTxt, share && +r.sales > 0 ? h('small', null, share) : null),
-      h('span', { class: 'h7-side' }, h('span', null, 'ROAS ', h('b', null, r.roas != null && +r.sales > 0 ? numText(r.roas, 'ratio') : 'No sales')),
-        h('span', null, r.spend != null ? 'Spend ' + columnText(r.spend, 'money', { whole: wP }) : spendFails.includes(r.label) ? 'Spend did not load' : 'No spend')));
+      h('span', { class: 'h7-side' }, h('span', null, 'ROAS ', h('b', null, roasTxt)),
+        r.spend != null ? h('span', null, 'Spend ' + columnText(r.spend, 'money', { whole: wP })) : spendFails.includes(r.label) ? h('span', null, 'Spend did not load') : roasTxt === 'No spend' ? null : h('span', null, 'No spend')));
     tooltip(li, () => ({ title: r.label, rows: [
       { name: 'Sales, ' + mName, value: +r.sales > 0 ? numText(r.sales, 'money') : salesTxt, sw: 'bar' },
       share ? { name: 'Share of store sales', value: share } : null,
       { name: 'Spend', value: r.spend != null ? numText(r.spend, 'money') : 'No spend' },
-      r.roas != null && +r.sales > 0 ? { name: 'ROAS, ' + mName, value: numText(r.roas, 'ratio') } : null,
+      { name: 'ROAS, ' + mName, value: roasTxt },
       r.nc != null ? { name: 'New customers', value: numText(r.nc, 'count') } : null].filter(Boolean) }), { delay: 0 });
     return li;
   }));
@@ -145,7 +146,7 @@ export function spendRankModel(t, total) {
   const tot = ok(total) ? +total : t && t.total ? t.total.spend : null;
   return ((t && t.rows) || []).filter(r => !r.remainder && +r.spend > 0).sort((a, b) => b.spend - a.spend)
     .map(r => ({ id: r.id, label: r.id === 'extra' ? 'Other ad costs' : r.label, logo: r.id === 'extra' ? 'app' : r.id, value: +r.spend,
-      share: tot > 0 ? r.spend / tot : null, roas: +r.sales > 0 ? r.roas : null }));
+      share: tot > 0 ? r.spend / tot : null, roas: +r.sales > 0 ? r.roas : null, sales: r.sales }));
 }
 
 export function spendRank7({ t, total, fails = [], mer = null, model = 'tw_pixel' } = {}) {
@@ -158,7 +159,7 @@ export function spendRank7({ t, total, fails = [], mer = null, model = 'tw_pixel
     const li = h('li', { tabindex: '0' }, nameCell(r),
       h('span', { class: 'bk-bars' }, hbar({ value: r.value, max })),
       h('span', { class: 'h7-v' }, columnText(r.value, 'money', { whole }), r.share != null ? h('small', null, pctText(r.share)) : null),
-      h('span', { class: 'h7-side' }, h('span', null, 'ROAS ', h('b', null, r.roas != null ? numText(r.roas, 'ratio') : 'No sales'))));
+      h('span', { class: 'h7-side' }, h('span', null, 'ROAS ', h('b', null, r.roas != null ? numText(r.roas, 'ratio') : emptyWord('roas', { spend: r.value, sales: r.sales }) || numText(0, 'ratio')))));
     tooltip(li, () => ({ title: r.label, rows: [{ name: 'Spend', value: numText(r.value, 'money'), sw: 'bar' },
       r.share != null ? { name: 'Share of ad spend', value: pctText(r.share) } : null,
       { name: 'ROAS, ' + mName, value: r.roas != null ? numText(r.roas, 'ratio') : 'No sales credited' }].filter(Boolean) }), { delay: 0 });
@@ -251,7 +252,7 @@ export function adsRank7({ ads = [], thumb, goal = null, model = 'tw_pixel' } = 
         h('span', { class: 'h7-ad' }, h('span', { class: 'bk-nm' }, a.name || 'Ad'), a.adsetName || a.campaign ? h('small', null, a.adsetName || a.campaign) : null)),
       h('span', { class: 'bk-bars' }, hbar({ value: +a.revenue || 0, max })),
       h('span', { class: 'h7-v' }, a.revenue != null ? columnText(a.revenue, 'money', { whole: wR }) : 'No data'),
-      h('span', { class: 'h7-side' }, h('span', { class: under ? 'h7-under' : null }, 'ROAS ', h('b', null, a.roas != null ? numText(a.roas, 'ratio') : 'No sales'), under ? ' under goal' : ''),
+      h('span', { class: 'h7-side' }, a.revenue == null ? null : h('span', { class: under ? 'h7-under' : null }, 'ROAS ', h('b', null, a.roas != null ? numText(a.roas, 'ratio') : emptyWord('roas', { spend: a.spend, sales: a.revenue }) || numText(roasOf({ spend: a.spend, sales: a.revenue }), 'ratio')), under ? ' under goal' : ''),
         h('span', null, 'Spend ' + columnText(a.spend, 'money', { whole: wS }))));
     tooltip(li, () => ({ title: a.name || 'Ad', rows: [
       { name: 'Sales, ' + mName, value: a.revenue != null ? numText(a.revenue, 'money') : 'No data', sw: 'bar' },
