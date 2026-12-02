@@ -6,6 +6,11 @@
    4. Fading: the 12 biggest ads aged 8+ days, one day read each (3 at a time), the last 7 days to the window's end vs
       the 7 before. A failed or too-short read is never counted as "not fading".
    5. When ads tire here: cost per sale by age, with the goal line.  6. New ads by week, 12 weeks.
+   New look (look.js isV7) only: 4 is the fatigue watch list instead (ww/watch.js, ww/watch-view.js): EVERY ad with
+      $50+ spend (a minimum spend control, $50 up), 50 ads a read through /api/hub/ad-days-each, 2 reads at a time, with
+      "Checked N of M" as they land; each row has a 14 day CTR line and a frequency line, the change, spend, a red chip
+      only when fading, and Refresh words, never Cut (above goal or the main ad of a working set: keep it running).
+      The old look keeps the 12 ad check exactly as it was.
    Goal state follows the brand's goal measure (Brand settings goal_metric); a failed goal read says "Goal not loaded".
    Thumbnails come after the first draw (metrics.adCreatives; the creative read has none).
    A card opens the Ads page's ad sheet (pages/ads/detail.js openAdPanel, ?panel=ad-<id>) over the wall.
@@ -17,12 +22,15 @@ import { fmtValue, money, pct, NONE } from '../../fmt.js';
 import { settingNow, saveSetting } from '../../data.js';
 import { localDate, adRowsWindow } from '../../window.js';
 import { openAdPanel } from '../ads/detail.js';
-import { creativeFor, goalsFor, fadingFor, thumbsFor, aovOf } from './ww/reads.js';
+import { creativeFor, goalsFor, fadingFor, watchFor, thumbsFor, aovOf } from './ww/reads.js';
+import { drawWatch, watchTileText } from './ww/watch-view.js';
+import { WATCH_MIN, MIN_OPTIONS } from './ww/watch.js';
+import { isV7 } from '../../look.js';
 import { tileModel, goalState, STATES, STATE_LABEL, groupRows, groupOf, groupName, GROUPS, SORTS, sortAds, filterAds, firstRows,
   fadingSummary, sourceLine, modelFor, tireColumns, crossesAt, weekColumns, hasGoal, cardGoal, goalWords, countText, meetingText, freshNow, rebindFadeRows, applyThumbs, DASH, FADE_MAX } from './ww/model.js';
 import { CSS } from './ww/styles.js';
 
-const VIEW = 'whatworks.view', SORT = 'whatworks.sort';
+const VIEW = 'whatworks.view', SORT = 'whatworks.sort', WMIN = 'whatworks.watchMin', WSORT = 'whatworks.watchSort';
 let ALIVE = false, TICKET = 0, ON_FRESH = null, KEEP = null, WAIT = null;
 const phone = () => typeof innerWidth !== 'undefined' && innerWidth < 768;
 const playing = () => typeof document !== 'undefined' && !!document.querySelector('.ad-th.playing');
@@ -70,7 +78,7 @@ function run(el, ctx, fresh) {
   const fail = e => put(errorState({ title: 'Could not load What works', text: (e && e.message) || 'Check the connection and try again.', onRetry: () => run(el, ctx, true) }));
   /* today alone has no ad rows until the night read: the page reads yesterday and says so (window.js adRowsWindow) */
   const rowsWin = adRowsWindow(ctx.win);
-  creativeFor(ctx.brand, rowsWin, model, { fresh }).then(async data => {
+  creativeFor(ctx.brand, rowsWin, model, { fresh, watch: isV7() }).then(async data => {
     if (!alive()) return;
     if (data.state === 'error') { fail(new Error(data.stateNote)); return; }
     data.win = rowsWin;
@@ -82,7 +90,7 @@ function run(el, ctx, fresh) {
 }
 
 function draw(root, ctx, { data, goals, model, fresh, alive, refresh }) {
-  const brand = ctx.brand, win = data.win || ctx.win, cur = brand.currency;
+  const brand = ctx.brand, win = data.win || ctx.win, cur = brand.currency, V7 = isV7();
   const ads = data.ads.filter(a => a.spend != null && a.spend > 0);
   const tiles = tileModel({ state: data.state, ads: data.ads }, goals);
   const keepKey = [brand.id, win.from, win.to, model].join('|');
@@ -93,7 +101,9 @@ function draw(root, ctx, { data, goals, model, fresh, alive, refresh }) {
   applyThumbs(ads, thumbs);
   const lastFade = kept ? rebindFadeRows(kept.fadeRows, ads) : null;
   const st = kept ? { ...kept, states: new Set(kept.states), fadeRows: lastFade, fading: lastFade ? new Set(lastFade.filter(r => r.state === 'fading').map(r => r.ad.id)) : null }
-    : { states: new Set(), group: 'ad', key: null, sort: settingNow(SORT, 'spend'), view: settingNow(VIEW, 'wall'), all: false, fading: null, fadeRows: null };
+    : { states: new Set(), group: 'ad', key: null, sort: settingNow(SORT, 'spend'), view: settingNow(VIEW, 'wall'), all: false, fading: null, fadeRows: null,
+      watchRows: null, watchMin: MIN_OPTIONS.includes(+settingNow(WMIN, WATCH_MIN)) ? +settingNow(WMIN, WATCH_MIN) : WATCH_MIN, watchSort: settingNow(WSORT, 'spend') === 'drop' ? 'drop' : 'spend', watchAll: false };
+  if (kept && kept.watchRows) { st.watchRows = rebindFadeRows(kept.watchRows, ads); if (V7) st.fading = new Set(st.watchRows.filter(r => r.state === 'fading').map(r => r.ad.id)); }
   KEEP = { key: keepKey, st, thumbs };
   const today = win.to || localDate(brand.tz);
   const line = sourceLine(model);
@@ -114,7 +124,7 @@ function draw(root, ctx, { data, goals, model, fresh, alive, refresh }) {
 
   /* 1. tiles */
   const tilesEl = h('div', { class: 'ww-tiles', role: 'group', 'aria-label': 'Creative health' });
-  const fadeTile = h('div', { class: 'ww-tile' }, h('span', null, 'Ads fading'), h('b', null, ads.length ? '…' : DASH), h('small', null, ads.length ? 'Checking the biggest ads' : 'No ads spent in ' + win.dates));
+  const fadeTile = h('div', { class: 'ww-tile' }, h('span', null, 'Ads fading'), h('b', null, ads.length ? '…' : DASH), h('small', null, ads.length ? (V7 ? 'Checking every ad with $50+ spend' : 'Checking the biggest ads') : 'No ads spent in ' + win.dates));
   function drawTiles() {
     const t1 = h('div', { class: 'ww-tile' }, h('span', null, 'Ads that spent'), h('b', null, countText(tiles.count, tiles.capped)),
       h('small', null, tiles.capped ? 'The 400 biggest ads, ' + win.dates : win.dates));
@@ -144,6 +154,14 @@ function draw(root, ctx, { data, goals, model, fresh, alive, refresh }) {
     swap(tilesEl, t1, t2, t3, fadeTile);
   }
   function drawFadeTile() {
+    if (V7) {
+      if (!st.watchRows) return;
+      const t = watchTileText(st.watchRows, ads, st.watchMin, cur);
+      const shown = st.watchRows.filter(r => r.state === 'fading' && r.ad.spend >= st.watchMin).slice(0, 4);
+      swap(fadeTile, h('span', null, 'Ads fading'), h('b', null, t.big), t.lines.map(x => h('small', null, x)),
+        shown.length ? h('div', { class: 'ww-thumbs' }, shown.map(r => (r.ad.thumb ? h('img', { src: r.ad.thumb, alt: '', loading: 'lazy' }) : h('span', { 'aria-hidden': 'true' })))) : null);
+      return;
+    }
     if (!st.fadeRows) return;
     const s = fadingSummary(st.fadeRows, ads, goals);
     const shown = st.fadeRows.filter(r => r.state === 'fading').slice(0, 4);
@@ -242,9 +260,19 @@ function draw(root, ctx, { data, goals, model, fresh, alive, refresh }) {
 
   /* 4. fading */
   const fadeEl = h('div', null, skeleton('row', 3));
-  const fadeHead = h('h2', null, 'Fading ads', h('small', null, 'Checking the ' + FADE_MAX + ' biggest ads'));
+  const fadeHead = V7 ? h('h2', null, 'Fatigue watch', h('small', null, 'Checking every ad with $50 or more spent')) : h('h2', null, 'Fading ads', h('small', null, 'Checking the ' + FADE_MAX + ' biggest ads'));
   const pctText2 = v => (v == null ? NONE : pct(v, { digits: 2 }));
   function drawFading() {
+    if (V7) {
+      if (!st.watchRows) return;
+      swap(fadeHead, 'Fatigue watch', h('small', null, `Every ad with ${money(st.watchMin, { cur })} or more spent in ${win.dates}. CTR and frequency, last 7 days to ${win.to ? day(win.to) : 'today'} vs the 7 before.`));
+      drawWatch(fadeEl, st, { ads, goals, cur, win, onOpen: openAd, retry: refresh, onChange: what => {
+        if (what === 'min') saveSetting(WMIN, String(st.watchMin));
+        if (what === 'sort') saveSetting(WSORT, st.watchSort);
+        drawFadeTile(); drawFading(); drawChips();
+      } });
+      return;
+    }
     if (!st.fadeRows) return;
     const rows = st.fadeRows;
     const s = fadingSummary(rows, ads, goals);
@@ -296,11 +324,22 @@ function draw(root, ctx, { data, goals, model, fresh, alive, refresh }) {
   drawTiles(); drawTools(); drawGroups(); drawWall();
   fillThumbs(sortAds(ads, 'spend').slice(0, THUMBS_FIRST));
   /* a redraw shows the last fading rows at once; the new reads replace them when they land */
-  if (st.fadeRows) { drawFadeTile(); drawFading(); }
+  if (st.fadeRows || st.watchRows) { drawFadeTile(); drawFading(); }
 
   /* the fading check: after the page is up, 3 reads at a time; a Refresh reads the days fresh and this run's
      remaining reads stop when a newer run starts */
-  if (ads.length) {
+  /* the new look: every ad with $50+ spend, 50 a read, 2 reads at a time; each batch draws as it lands (one frame) */
+  if (ads.length && V7) {
+    let frame = 0;
+    const paint = rows => {
+      st.watchRows = rows;
+      st.fading = new Set(rows.filter(r => r.state === 'fading').map(r => r.ad.id));
+      if (frame) return;
+      frame = requestAnimationFrame(() => { frame = 0; if (alive()) { drawFadeTile(); drawFading(); drawChips(); } });
+    };
+    watchFor(brand, ads, { to: today, fresh, alive, onRows: paint }).then(rows => { if (alive()) paint(rows); },
+      () => { if (alive()) { st.watchRows = null; swap(fadeEl, h('p', { class: 'ww-note' }, 'Could not read the days, so no ad is called fading.')); swap(fadeTile, h('span', null, 'Ads fading'), h('b', null, DASH), h('small', null, 'Could not read the days')); } });
+  } else if (ads.length) {
     fadingFor(brand, ads, model, { to: today, fresh, alive }).then(rows => {
       if (!alive()) return;
       st.fadeRows = rows;

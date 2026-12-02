@@ -1598,6 +1598,28 @@ export async function adDays(brand, adId, win, opts = {}) {
   return out;
 }
 
+/** Many Meta ads, each day by day (the fatigue watch list): GET /api/hub/ad-days-each, at most AD_DAYS_EACH_MAX ids a
+    read, Meta delivery only for the `days` days ending at `to`. CTR is link clicks over impressions and frequency is
+    impressions over reach, per day. -> { ads: Map(id -> [{ date, spend, impressions, reach, clicks, ctr, frequency }]),
+    state: 'ok'|'error', status, stateNote, asOf }. Every asked id the worker answered is in the map ([] = read, nothing
+    ran); an id missing from the answer stays missing, so it is never taken for a read ad. */
+export const AD_DAYS_EACH_MAX = 50;
+export async function adDaysEach(brand, ids = [], opts = {}) {
+  const b = full(brand);
+  const list = [...new Set((ids || []).map(String))];
+  if (!list.length) return { ads: new Map(), state: 'ok', status: null, stateNote: null, asOf: null };
+  if (list.length > AD_DAYS_EACH_MAX) throw new Error('at most ' + AD_DAYS_EACH_MAX + ' ads per read');
+  const r = await load(`/api/hub/ad-days-each?act=${enc(b.id)}&ads=${enc(list.join(','))}&to=${enc(opts.to || '')}&days=${opts.days || 14}`, 'profit', { maxAge: 10 * 60e3, fresh: opts.fresh });
+  const ads = new Map();
+  const got = (r.data && r.data.ads) || null;
+  if (got) for (const id of list) {
+    if (!Array.isArray(got[id])) continue;
+    ads.set(id, got[id].map(d => { const impressions = num(d.impressions), reach = num(d.reach), clicks = num(d.clicks);
+      return { date: d.date, spend: num(d.spend), impressions, reach, clicks, ctr: impressions ? clicks / impressions : null, frequency: reach ? impressions / reach : null }; }));
+  }
+  return { ads, state: got ? 'ok' : 'error', status: r.error ? r.error.status || null : null, stateNote: r.error ? String(r.error.message || r.error) : got ? null : 'Could not read the days', asOf: r.asOf ? new Date(r.asOf).toISOString() : null };
+}
+
 /** Meta's placement split for one ad in the window (account health /api/ad-breakdown, GET, cached a day there).
     -> { rows: [{ key, spend, impressions, clicks, meta_purchases }], state, stateNote } */
 export async function adPlacements(adId, win) {

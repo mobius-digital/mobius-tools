@@ -133,7 +133,7 @@ await ok('second review: zero-sale ads with no spend floor are Too early; redraw
   assert.match(src, /if \(playing\(\)\) \{ setTimeout\(paint/, 'a late thumbnail never redraws under a playing video');
   assert.match(src, /WAIT = setInterval\([\s\S]*?!panelOpen\(\) && !playing\(\)\) \{ stopWait\(\); run\(/, 'a skipped lx:fresh redraws when the sheet closes');
   assert.match(src, /KEEP = \{ key: keepKey, st, thumbs \}/);
-  assert.match(src, /if \(st\.fadeRows\) \{ drawFadeTile\(\); drawFading\(\); \}/, 'the last fading rows stay until the new ones land');
+  assert.match(src, /if \(st\.fadeRows \|\| st\.watchRows\) \{ drawFadeTile\(\); drawFading\(\); \}/, 'the last fading rows stay until the new ones land');
 });
 await ok('same rounding in the headline and key, 400+ at the cap, the weekly basis for new ads, lead ads out of a group filter', () => {
   const s = stateSplit([{ spend: 333, age: 10, cpa: 20 }, { spend: 333, age: 10, cpa: 90 }, { spend: 334, age: 1, cpa: 20 }], G);
