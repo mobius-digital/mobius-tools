@@ -11,8 +11,9 @@ import { useFixtures, ok, done, NL } from './_fixtures.mjs';
 import { resetCache, setReader } from '../data.js';
 import { session } from '../session.js';
 import { goalsOf } from '../pages/creative/ww/model.js';
-import { creativeFor, watchFor } from '../pages/creative/ww/reads.js';
-import { watchPick, watchRow, failedRow, watchSummary, verdict, sortWatch, mainOfWorkingSet, WATCH_MIN } from '../pages/creative/ww/watch.js';
+import { creativeFor, watchFor, WATCH_TIMEOUT } from '../pages/creative/ww/reads.js';
+import { watchTileText } from '../pages/creative/ww/watch-view.js';
+import { watchPick, watchRow, failedRow, watchSummary, verdict, sortWatch, mainOfWorkingSet, paintLater, WATCH_MIN } from '../pages/creative/ww/watch.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 await useFixtures();
@@ -141,6 +142,56 @@ await ok('the old look is untouched: the watch list draws only behind isV7()', (
   assert.match(src, /if \(ads\.length && V7\) \{[\s\S]*?watchFor\(/);
   assert.match(src, /\} else if \(ads\.length\) \{\s*fadingFor\(/);
   assert.match(src, /creativeFor\(ctx\.brand, rowsWin, model, \{ fresh, watch: isV7\(\) \}\)/);
+});
+
+await ok('over 100 ads: every batch lands and the list draws to the end with no animation frame (a hidden pane never runs one)', async () => {
+  assert.equal(typeof globalThis.requestAnimationFrame, 'undefined', 'node has no frames, like a hidden tab');
+  const ads = Array.from({ length: 163 }, (_, i) => W(String(7000000 + i), 3000 - i * 15));
+  setReader(async p => {
+    await new Promise(r => setTimeout(r, 2 + Math.random() * 6));
+    const ids = new URLSearchParams(p.split('?')[1]).get('ads').split(',');
+    return { ads: Object.fromEntries(ids.map(id => [id, DAYS14(0.012, id.endsWith('3') ? 0.008 : 0.012, 1.1, id.endsWith('3') ? 1.3 : 1.1)])) };
+  }, { sample: false });
+  resetCache();
+  let shown = null, draws = 0;
+  const paint = paintLater(rows => { shown = rows; }, () => { draws++; });
+  const rows = await watchFor(brand(), ads, { to: TO, onRows: paint });
+  paint(rows);
+  await new Promise(r => setTimeout(r, 80));
+  assert.ok(draws >= 1, 'the timer drew');
+  const s = watchSummary(shown, ads);
+  assert.equal(s.watched, 163);
+  assert.equal(s.done, true, 'all 4 batches counted');
+  assert.equal(s.read, 163);
+  assert.ok(s.fading > 0);
+  const src = fs.readFileSync(path.join(ROOT, 'pages', 'creative', 'what-works.js'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+  assert.ok(!/requestAnimationFrame/.test(src), 'What works draws the watch list on a timer, never a frame');
+  await useFixtures();
+});
+
+await ok('a batch that stalls: after the timeout its ads are Not read, the list finishes, nothing unread counts as steady', async () => {
+  assert.equal(WATCH_TIMEOUT, 20e3, '20 seconds on the page');
+  const ads = Array.from({ length: 120 }, (_, i) => W(String(8000000 + i), 2500 - i * 10));
+  let n = 0;
+  setReader(async p => {
+    const k = n++;
+    if (k === 1) return new Promise(() => {});   /* the second batch never answers */
+    const ids = new URLSearchParams(p.split('?')[1]).get('ads').split(',');
+    return { ads: Object.fromEntries(ids.map(id => [id, DAYS14(0.012, 0.012, 1.1, 1.1)])) };
+  }, { sample: false });
+  resetCache();
+  const seen = [];
+  const t0 = Date.now();
+  const rows = await watchFor(brand(), ads, { to: TO, timeoutMs: 60, onRows: r => seen.push(r) });
+  assert.ok(Date.now() - t0 < 2000, 'finishes instead of waiting forever');
+  const s = watchSummary(rows, ads);
+  assert.deepEqual([s.watched, s.done, s.read, s.failed, s.fading, s.judged], [120, true, 70, 50, 0, 70]);
+  assert.ok(rows.filter(r => r.failed).every(r => r.note === 'Not read' && r.state === 'failed'), 'stalled ads are Not read, never steady');
+  assert.equal(rows.filter(r => r.state === 'steady').length, 70);
+  const t = watchTileText(rows, ads, 50, 'USD');
+  assert.ok(!/Checking|Checked \d+ of \d+$/.test(t.lines[0]), 'the tile stops saying Checking: ' + t.lines.join(' | '));
+  assert.ok(t.lines.some(x => /50 not read/.test(x)), t.lines.join(' | '));
+  await useFixtures();
 });
 
 done('fatigue');

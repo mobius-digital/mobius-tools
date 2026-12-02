@@ -90,6 +90,18 @@ export function verdict(row, goals) {
   return { action: 'refresh', text: base };
 }
 
+/** Fold a burst of batch answers into one draw. take(rows) keeps the newest rows at once; draw() runs once per burst on a
+    timer (never requestAnimationFrame, which a hidden tab never runs). -> paint(rows) */
+export function paintLater(take, draw, wait = (f, ms) => setTimeout(f, ms), ms = 30) {
+  let pending = false;
+  return rows => {
+    take(rows);
+    if (pending) return;
+    pending = true;
+    wait(() => { pending = false; draw(); }, ms);
+  };
+}
+
 /** Sort a copy: 'spend' biggest first; 'drop' the biggest CTR fall first, rows with no read last (by spend). */
 export function sortWatch(rows, by = 'spend') {
   const sp = (a, b) => (b.ad.spend || 0) - (a.ad.spend || 0);

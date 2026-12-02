@@ -50,7 +50,7 @@ export function watchTileText(rows, ads, min, cur) {
   if (!s.done) return { big: s.read ? String(s.fading) : '…', lines: [`Checked ${s.read + s.failed} of ${s.watched}` + (s.fading ? ', fading so far' : '')], s };
   if (!s.judged) return { big: '-', lines: [s.failed ? 'Could not read the days' : 'Not enough recent days to judge'], s };
   const lines = [`of ${s.judged} checked` + (s.fading ? ', holding ' + pct(s.share) + ' of spend' : '')];
-  const left = [s.few ? `${s.few} without enough recent days` : null, s.failed ? `${s.failed} could not be read` : null].filter(Boolean);
+  const left = [s.few ? `${s.few} without enough recent days` : null, s.failed ? `${s.failed} not read` : null].filter(Boolean);
   if (left.length) lines.push(left.join(', '));
   return { big: String(s.fading), lines, s };
 }
@@ -63,7 +63,7 @@ export function drawWatch(el, st, o) {
     onChange: v => { st.watchMin = +v; st.watchAll = false; o.onChange('min'); } });
   const sortSeg = segmented([{ id: 'spend', label: 'Spend' }, { id: 'drop', label: 'CTR drop' }], st.watchSort, v => { st.watchSort = v; o.onChange('sort'); }, { label: 'Sort by', size: 'sm' });
   const progress = h('p', { class: 'wl-prog', role: 'status', 'aria-live': 'polite' },
-    s.done ? `Checked all ${s.watched} ads.` + (s.few ? ` ${s.few} without enough recent days to judge.` : '') + (s.failed ? ` ${s.failed} could not be read.` : '') : `Checked ${s.read + s.failed} of ${s.watched}. The rest are still reading, and none is counted until it is.`,
+    s.done ? (s.failed ? `Checked ${s.read} of ${s.watched} ads. ${s.failed} not read, so not counted.` : `Checked all ${s.watched} ads.`) + (s.few ? ` ${s.few} without enough recent days to judge.` : '') : `Checked ${s.read + s.failed} of ${s.watched}. The rest are still reading, and none is counted until it is.`,
     !s.done ? h('span', { class: 'wl-bar', 'aria-hidden': 'true' }, h('i', { style: { width: (s.watched ? ((s.read + s.failed) / s.watched) * 100 : 0).toFixed(1) + '%' } })) : null);
   const tools = h('div', { class: 'wl-tools' }, minSel, h('span', { class: 'sp' }), h('span', { class: 'muted' }, 'Sort by'), sortSeg);
   const mine = rows.filter(r => r.ad && +r.ad.spend >= st.watchMin);
