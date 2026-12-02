@@ -6,7 +6,7 @@
 import { h, swap, button, pill, empty } from '../../kit.js';
 import { sheet, toast, confirm } from '../../kit/overlay.js';
 import { numText } from '../../kit/number.js';
-import { overviewRows, totals, adRows, resultLine, stager, googleStager, STATE_WORD, STATE_TONE, STATE_HELP, GOOGLE_WORD, GOOGLE_TONE, WARNING, RULES, TIKTOK_NOTE } from './model.js';
+import { overviewRows, totals, adRows, resultLine, applyToast, stager, googleStager, STATE_WORD, STATE_TONE, STATE_HELP, GOOGLE_WORD, GOOGLE_TONE, WARNING, RULES, TIKTOK_NOTE } from './model.js';
 import { loadBrand, send } from './reads.js';
 import { can } from '../../session.js';
 
@@ -58,7 +58,7 @@ function brandBody(r, d, { owner, may = true, reload }) {
       if (S.step(ids) === 'apply') {
         const n = S.readyIds().length;
         if (!(await confirm({ title: `Tag ${n} live ad${n === 1 ? '' : 's'}?`, text: WARNING, yes: 'Apply tags' }))) return;
-        showResult(await S.apply(ids)); toast('Tags applied. Undo is in Changes for 24 hours; an undo swaps the creative back and Meta reviews the ad again.', { tone: 'good' }); reload();
+        const res = await S.apply(ids); showResult(res); const t = applyToast(res); toast(t.text, { tone: t.tone }); reload();
       } else { showResult(await S.check(ids)); }
     } catch (e) { say(e); }
     drawList(); swap(next, nextBtn());

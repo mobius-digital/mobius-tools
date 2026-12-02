@@ -138,6 +138,5 @@ export async function sampleWrite(name, body = {}) {
     const r = report(); if (!r) throw new ApiError('There is no unsent report for that period (a sent report is frozen).', 400);
     r.status = 'skipped'; return { ok: true, skipped: true, sample: true };
   }
-  if (name === 'report.summary') { w.summaries[body.act + '|' + body.period + '|' + body.start] = body.summary || ''; return { ok: true, sample: true }; }
   return { ok: true, sample: true };
 }

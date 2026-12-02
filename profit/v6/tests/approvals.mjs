@@ -131,16 +131,15 @@ await ok('the click handlers: two clicks give one write (team post, Send, Save, 
   assert.deepEqual(seen, ['brief.send']);
   setWriter(null);
 });
-await ok('Edit sends brief.post or report.summary; reset sends { text: \'\', reset: true }', async () => {
+await ok('Edit sends brief.post; reset sends { text: \'\', reset: true }; report.summary is gone (WRITES-25)', async () => {
   const a = answers(), seen = rec();
   const b = item(a, i => i.kind === 'brief' && i.act_id === NL), r = item(a, i => i.kind === 'report' && i.act_id === NL && i.period === 'weekly');
   await makeSend(b).savePost('New words');
   await makeSend(b).resetPost();
-  await makeSend(r).saveSummary('Our read');
+  assert.equal(makeSend(r).saveSummary, undefined);
   assert.deepEqual(seen, [
     { name: 'brief.post', body: { act: NL, date: b.day, text: 'New words' } },
     { name: 'brief.post', body: { act: NL, date: b.day, text: '', reset: true } },
-    { name: 'report.summary', body: { act: NL, period: 'weekly', start: r.day, summary: 'Our read' } },
   ]);
   setWriter(null);
 });

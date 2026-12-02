@@ -369,7 +369,9 @@ export const CLIENT_RULES = [
   R('GET', '/api/hub/ad-days'),
   R('GET', '/api/meta/live'),
   /* Meta, Google and Klaviyo changes go through the SAME propose / confirm path the team uses (metawrite.js,
-     google.js, klaviyowrite.js); the handler re-checks the brand with brandsFor, which answers the client's brands. */
+     google.js, klaviyowrite.js); the handler re-checks the brand with brandsFor, which answers the client's brands.
+     2026-12-01: a real Meta or Google write is refused for every client login before these rules (CLIENT_AD_WRITES);
+     only a dry run gets here. */
   R('GET', '/api/meta/write'),
   R('POST', '/api/meta/write'),
   R('POST', '/api/meta/undo'),
@@ -697,6 +699,21 @@ const CLIENT_NO = 'Your Locus login has everything about your own brand. That pa
 
 /* What a read-only client login (not Lucky HQ) may still send: approve or ask for changes, comment,
    its own requests, its own prefs and bell, and reading. Every other write is refused. */
+/* Ad platform writes (Cole 2026-12-01, v6 writes audit WRITES-8): no client login changes ads at the server, full
+   access included. Clients approve and ask; the team makes the change. Meta (write, undo, load an ad, and the load's
+   prep and preview, which upload a video into the ad account) and Google (the campaign and URL suffix writes, the
+   leak finder's negative keywords). Refused by route. The Lucky HQ pass (hq: true, Lucky's own staff on the team's
+   Calls page) keeps its buttons. Cole can reverse this by emptying the set. */
+export const CLIENT_AD_WRITES = new Set([
+  'POST /api/meta/write', 'POST /api/meta/undo', 'POST /api/launch/prep', 'POST /api/launch/preview', 'POST /api/launch/create',
+  'POST /api/google/write', 'POST /api/leaks/apply', 'POST /api/leaks/undo', 'POST /api/adtags/apply',
+  'POST /api/buyer-list/decision', 'POST /api/buyer-list/decide',
+]);
+export const CLIENT_AD_WRITE_NO = 'Changes to your ads are made by the Mobius team. Approve it or ask for it in Requests, and we make the change.';
+/* A dry run stays open only on the two routes whose handlers honor dry (a Meta check, the Google suffix check); every
+   other route on the list ignores dry and would write, so it is refused whatever the body says. */
+const DRY_OK = new Set(['POST /api/meta/write', 'POST /api/google/write']);
+const adWriteDry = async request => { try { const b = await request.clone().json(); return !!b && b.dry === true; } catch { return false; } };
 export const READONLY_CLIENT_MAY = new Set([
   'POST /api/production/decide', 'POST /api/production/comment', 'POST /api/production/comment/delete',
   'POST /api/requests', 'POST /api/requests/reply', 'POST /api/requests/decide', 'POST /api/requests/done', 'POST /api/notes',
@@ -821,7 +838,8 @@ async function guardClient(request, env, client, handle, CORS) {
   const out = (status, error) => new Response(JSON.stringify({ error }), { status, headers: { 'Content-Type': 'application/json', ...CORS } });
   let match = null;
   const rule = CLIENT_RULES.find(r => r.m === m && (!r.hq || client.hq === true) && (r.p ? r.p === path : (match = path.match(r.re))));
-  if (!rule) return out(403, CLIENT_NO);
+  const adWrite = CLIENT_AD_WRITES.has(m + ' ' + path) && client.hq !== true && !(DRY_OK.has(m + ' ' + path) && await adWriteDry(request));
+  if (!rule) return out(403, adWrite ? CLIENT_AD_WRITE_NO : CLIENT_NO);
   if (client.onlyOnboard && !rule.onb) return out(403, 'Your login is for one setup job. Open your link to finish it.');
   if (client.readOnly === true && m !== 'GET' && m !== 'HEAD') {
     if (client.hq === true) return out(403, 'You can read Ads here. Pressing calls, launching and changing ads is switched off for you in Lucky HQ (Settings, People).');
@@ -847,6 +865,8 @@ async function guardClient(request, env, client, handle, CORS) {
       ids = { of, all };
     }
   }
+  /* after the Get started hold, so a client still setting up hears "finish setting up" (gated) first */
+  if (adWrite) return out(403, CLIENT_AD_WRITE_NO);
   /* A brand that is theirs but held answers "finish setting up"; anything else is not theirs. */
   const noBrand = v => (heldIds && heldIds.has(v) ? gated() : out(403, 'You do not have access to that brand.'));
   /* The brand named by the request: the query's act, the JSON body's act / act_id / screen.act_id, or the path. */
@@ -976,6 +996,13 @@ export async function guardBrands(request, env, sessionEmail, handle, CORS = {})
   const deny = () => new Response(JSON.stringify({ error: 'You do not have access to that brand. Ask Cole to add it to your brands (Settings > Team).' }), { status: 403, headers: { 'Content-Type': 'application/json', ...CORS } });
   const q = url.searchParams.get('act');
   if (q && q !== 'all' && !only.has(q)) return deny();
+  /* v6 writes audit WRITES-10 (2026-12-01): brand settings name the brand in the path (PUT /api/accounts/<brand>),
+     not the body, so the path is checked too. */
+  const pa = (url.pathname.replace(/\/+$/, '') || '/').match(/^\/api\/accounts\/([^/]+)$/);
+  if (pa && request.method !== 'GET') {
+    let id = null; try { id = decodeURIComponent(pa[1]); } catch { id = null; }   // a malformed % is refused, never thrown
+    if (!id || !only.has(id)) return deny();
+  }
   if (request.method !== 'GET' && (request.headers.get('Content-Type') || '').includes('json')) {
     try { const b = await request.clone().json(); if (b && typeof b === 'object') for (const v of [b.act, b.act_id]) if (v !== undefined && v !== null && v !== '' && v !== 'all' && (typeof v !== 'string' || !only.has(v))) return deny(); } catch {}
   }

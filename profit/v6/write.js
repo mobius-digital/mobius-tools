@@ -71,7 +71,6 @@ export const WRITES = Object.freeze({
   'meetings.keep': W('ah', 'POST', '/api/meetings/keep'),
   'report.skip': W('ah', 'POST', '/api/report-skip'),
   'report.link': W('ah', 'POST', '/api/report-link'),
-  'points.write': W('ah', 'POST', '/api/report-read/points'),
   /* the report builder (2026-12-01): save a brand's report layout (a v6 report spec, team only; use: true makes it the
      brand's layout), and pick or clear it (layout_id null = today's default order) */
   'layout.save': W('profit', 'PUT', '/api/dashboard'),
@@ -79,7 +78,6 @@ export const WRITES = Object.freeze({
   'brief.send':     W('ah', 'POST', '/api/brief-send'),
   'brief.skip':     W('ah', 'POST', '/api/brief-skip'),
   'brief.post':     W('ah', 'PUT',  '/api/brief-client-post'),
-  'report.summary': W('ah', 'PUT',  '/api/report-summary'),
   /* Ask (pages/ask/panel.js): a question, and Apply or No thanks on a proposal card */
   'ask.send':  W('ah', 'POST', '/api/ask'),
   'ask.apply': W('ah', 'POST', '/api/ask/apply'),
@@ -111,11 +109,15 @@ const after = name => { if (!KEEP_CACHE.has(name)) resetCache(); };
 /** Tests and sample pages: fn(name, body, spec) -> answer. null puts the real door back. */
 export function setWriter(fn) { WRITER = typeof fn === 'function' ? fn : null; }
 
+/* WRITES-4: the sign in writes are public routes. They go with no Authorization header: a client who still holds a
+   session would otherwise be judged by the client allowlist, which has no row for them (403). */
+const PUBLIC = Object.freeze(new Set(['auth.google', 'auth.link', 'auth.redeem', 'auth.code', 'auth.verify']));
 const hasWin = typeof window !== 'undefined';
 const own = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
 
 /* A path with ':id' takes the brand from the body (body.id, else body.act), checked before any request. Paths with no
-   ':id' are sent as listed. */
+   ':id' are sent as listed. WRITES-10: the id rides in the path only; it is taken out of the sent body (the worker
+   checks the path's brand, and a client's brand fields have no `id`). */
 function pathOf(spec, body) {
   if (!spec.path.includes(':id')) return spec.path;
   const id = String((body && (body.id || body.act)) || '');
@@ -136,10 +138,13 @@ export async function write(name, body = {}) {
     return j;
   }
   if (isSample()) return { ok: true, sample: true };
-  const res = await fetch(workers()[spec.worker] + pathOf(spec, body), {
+  const url = workers()[spec.worker] + pathOf(spec, body);
+  let sent = body == null ? {} : body;
+  if (spec.path.includes(':id') && sent && typeof sent === 'object' && own(sent, 'id')) { const { id, ...rest } = sent; sent = rest; }
+  const res = await fetch(url, {
     method: spec.method,
-    headers: { Authorization: 'Bearer ' + token(), 'Content-Type': 'application/json' },
-    body: JSON.stringify(body == null ? {} : body),
+    headers: PUBLIC.has(name) ? { 'Content-Type': 'application/json' } : { Authorization: 'Bearer ' + token(), 'Content-Type': 'application/json' },
+    body: JSON.stringify(sent),
   });
   const j = await res.json().catch(() => ({}));
   if (!res.ok) {

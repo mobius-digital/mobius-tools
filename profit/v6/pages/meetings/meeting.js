@@ -27,6 +27,7 @@ import { session, brandBySlug, can } from '../../session.js';
 import { isSample, settingNow, saveSetting } from '../../data.js';
 import { write, setWriter } from '../../write.js';
 import { bestAds, platformRows } from '../reports/model.js';
+import { generateReport, madeWords } from '../reports/panel.js';
 import { openCall, pollCall, tasksFor, boardFor, reportFor } from './reads.js';
 import { sampleWrite } from './sample.js';
 import { steps as stepList, stepAt, slugOf, BOXES, brandPath, topPath, textOp, rowOp, removeOp, boxKey, newRid, applyLocal, mergeRemote,
@@ -62,6 +63,11 @@ const keepParked = (id, ops) => { try { if (ops && ops.length) sessionStorage.se
 const keep = (id, ops) => { try { if (ops && ops.length) sessionStorage.setItem(KEEP(id), JSON.stringify(ops)); else sessionStorage.removeItem(KEEP(id)); } catch {} };
 
 /** The page module for one kind of call ('team' | 'client'). */
+
+/** WRITES-26: the call's status after Reopen is the worker's answer (a Finish still running stays 'finishing'), never
+    assumed 'live'. An answer with no status (sample mode) is 'live'. */
+export const reopenedStatus = j => (j && typeof j.status === 'string' && j.status ? j.status : 'live');
+
 export function meetingPage(kind) {
   let C = null;
   return {
@@ -452,7 +458,12 @@ function controller(root, ctx, kind) {
         const make = !isClient ? h('button', { type: 'button', class: 'btn primary sm' }, 'Make it') : null;
         if (make) make.addEventListener('click', async () => {
           make.disabled = true; make.textContent = 'Making';
-          try { await write('report.generate', { act: s.act, period: 'weekly', start: r.p.from }); C.cache.delete(s.act); if (C.step === s) drawStep(); }
+          try {
+            const j = await generateReport(write, { act: s.act, period: 'weekly', start: r.p.from }, confirm);
+            if (j && j.cancelled) { make.disabled = false; make.textContent = 'Make it'; return; }
+            const w = madeWords(j); if (w) toast(w, { tone: 'bad' });
+            C.cache.delete(s.act); if (C.step === s) drawStep();
+          }
           catch (e) { make.disabled = false; make.textContent = 'Make it'; toast(e.message || 'Could not make the report', { tone: 'bad' }); }
         });
         swap(body, h('div', { class: 'mt-none' }, h('p', null, isClient ? 'Your weekly report comes after our Monday call.' : 'Report not made yet for ' + datesLabel(r.p.from, r.p.to) + '.'), make));
@@ -608,7 +619,7 @@ function controller(root, ctx, kind) {
       const reopen = staleFinish() ? h('button', { type: 'button', class: 'btn secondary' }, ic('undo'), 'Reopen') : null;
       if (reopen) reopen.addEventListener('click', async () => {
         reopen.disabled = true;
-        try { await write('calls.reopen', { id: C.call.id }); C.call = { ...C.call, status: 'live' }; replayParked(); drawHead(); drawPills(); drawStep(); drawFoot(); }
+        try { const j = await write('calls.reopen', { id: C.call.id }); C.call = { ...C.call, status: reopenedStatus(j) }; replayParked(); drawHead(); drawPills(); drawStep(); drawFoot(); }
         catch (e) { reopen.disabled = false; toast(e.message || 'Could not reopen', { tone: 'bad' }); }
       });
       swap(stepEl, block({ title: 'Finish', range: reopen ? 'The last Finish was cut off' : 'Finishing the call', share: false },
@@ -642,7 +653,7 @@ function controller(root, ctx, kind) {
     const reopen = h('button', { type: 'button', class: 'btn secondary' }, ic('undo'), 'Reopen');
     reopen.addEventListener('click', async () => {
       reopen.disabled = true;
-      try { await write('calls.reopen', { id: C.call.id }); C.call = { ...C.call, status: 'live', finished_at: null, finished_by: null }; replayParked(); drawHead(); drawPills(); drawStep(); drawFoot(); }
+      try { const j = await write('calls.reopen', { id: C.call.id }); const st = reopenedStatus(j); C.call = { ...C.call, status: st, ...(st === 'live' ? { finished_at: null, finished_by: null } : {}) }; replayParked(); drawHead(); drawPills(); drawStep(); drawFoot(); }
       catch (e) { reopen.disabled = false; toast(e.message || 'Could not reopen', { tone: 'bad' }); }
     });
     swap(stepEl, finishedBlock(C.call, { client: isClient, brandOf, actions: [reopen] }));

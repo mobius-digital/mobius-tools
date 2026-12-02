@@ -20,6 +20,7 @@ import { relativeTime } from './fmt.js';
 import { numText } from './kit/number.js';
 import { THEMES, themePick, themeNow, setTheme, applyTheme, watchSystem } from './theme.js';
 import { viewOnly } from './session.js';
+import { isViewer } from './pages/ask/model.js';
 import { areasFor } from './menu.js';
 
 const S = { el: null, session: null, menuFor: null, onNavigate: null, onSignOut: null, route: null, ctlIds: [], head: {} };
@@ -254,6 +255,7 @@ function themeButton() {
 
 /* ---------- Ask: the docked panel (pages/ask/panel.js listens for lx:ask and owns Ctrl K) ---------- */
 function askButton() {
+  if (isViewer(S.session)) return null;   // WRITES-11: a read only login has no Ask
   /* Ask sends (ask.send): a view only teammate and See as client get no button (2026-12-01 recheck) */
   const ss = S.session || {};
   if (viewOnly(ss) || ss.preview) return null;

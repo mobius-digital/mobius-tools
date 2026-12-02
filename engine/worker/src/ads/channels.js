@@ -87,6 +87,15 @@ export async function platformMany(ctx, brands, w, model, platform, mode = 'tw')
   return brands.map(b => platformBrand(b, w, model, P, pivs[b.act_id] || {}, credit[b.act_id] || {}));
 }
 
+/** The paid platforms' new customers from the touch counts (NUMBERS AUDIT NUM-5, 2026-12-01; old hub.js mergePaidNc):
+ *  one order credited to two platforms is a new customer for both, as in Triple Whale. Email and organic keep
+ *  tw_orders.source. Mutates and returns ncBy. */
+export const PAID_NC = ['meta', 'google', 'tiktok', 'pinterest'];
+export function mergePaidNc(ncBy, touchRows) {
+  for (const r of touchRows) if (PAID_NC.includes(r.source)) (ncBy[r.act_id] ??= {})[r.source] = r.n;
+  return ncBy;
+}
+
 /** Paid > All channels for every brand asked. */
 export async function allChannelsMany(ctx, brands, w, model, mode = 'tw') {
   const acts = brands.map(b => b.act_id), lo = lowDay(w);
@@ -98,6 +107,7 @@ export async function allChannelsMany(ctx, brands, w, model, mode = 'tw') {
   const tiktok = await creditMany(ctx, acts, lo, w.to, creditModel, 'tiktok');
   const fresh = {};
   for (const r of await ctx.db.all('ads.newOrdersBySource', { acts, from: w.from, to: w.to })) (fresh[r.act_id] ??= {})[r.source] = r.n;
+  mergePaidNc(fresh, await ctx.db.all('ads.newOrdersByTouch', { acts, from: w.from, to: w.to }));
   return brands.map((b, i) => {
     const piv = pivs[b.act_id] || {};
     const g = platformBrand(b, w, model, PLATFORM_METRICS.google, piv, google[b.act_id] || {});

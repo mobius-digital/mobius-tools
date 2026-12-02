@@ -1,5 +1,5 @@
 /* Ads > Meta (route #/brand/<brand>/ads/meta). One Ads page with platform tabs; this file is the Meta tab. Writes
-   only from a suggestion (the Suggestions panel, suggest.js and act.js). */
+   from a suggestion (the Suggestions panel, suggest.js and act.js) or by hand from a row (edit.js). */
 import { loadMeta, renderMeta, cleanupMeta } from './meta-view.js';
 import { adsStyles } from './style.js';
 
