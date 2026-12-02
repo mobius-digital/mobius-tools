@@ -58,7 +58,8 @@ const PAGES = [
   { page: '/products/milled-putter', title: 'Milled Putter', s: 0.08, o: 0.10, e: 0.57 },
   { page: '/products/rope-hat', title: 'Rope Hat', s: 0.06, o: 0.04, e: 0.39 },
 ];
-const block = c => c ? { sessions: c.sessions, addToCarts: c.carts, checkouts: round((c.carts || 0) * 0.63), ecommercePurchases: c.orders, purchaseRevenue: c.revenue, engagementRate: 0.58 } : null;
+/* atcSessions / checkoutSessions: visits with the event (what the page reads); addToCarts: GA4's click count, about 3x */
+const block = c => c ? { sessions: c.sessions, addToCarts: round((c.carts || 0) * 3.1), atcSessions: c.carts, checkouts: round((c.carts || 0) * 0.9), checkoutSessions: round((c.carts || 0) * 0.63), ecommercePurchases: c.orders, purchaseRevenue: c.revenue, engagementRate: 0.58 } : null;
 
 /** /api/google/website, Analytics shaped, made from the hub store read of the same window (its sessions, carts and
     orders), so the two funnels agree. storeRow: the hub store brand row; null (Copper Kettle) answers not linked. */
@@ -67,9 +68,9 @@ export function sampleWebsite(storeRow) {
   const c = storeRow.cur, cur = block(c), prev = block(storeRow.prev);
   const cartRate = c.sessions ? c.carts / c.sessions : 0;
   const days = (storeRow.series || []).map(d => ({ date: d.date, sessions: d.sessions, addToCarts: round(d.sessions * cartRate), checkouts: round(d.sessions * cartRate * 0.63), ecommercePurchases: d.orders, purchases: d.orders, purchaseRevenue: d.revenue, revenue: d.revenue }));
-  const landing = PAGES.map(p => ({ page: p.page, pageTitle: p.title, sessions: round(c.sessions * p.s), engagementRate: p.e, addToCarts: round(c.carts * p.o * 1.05), checkouts: round(c.carts * p.o * 0.63),
+  const landing = PAGES.map(p => ({ page: p.page, pageTitle: p.title, sessions: round(c.sessions * p.s), engagementRate: p.e, addToCarts: round(c.carts * p.o * 3.2), atcSessions: round(c.carts * p.o * 1.05), checkouts: round(c.carts * p.o * 0.63), checkoutSessions: round(c.carts * p.o * 0.5),
     ecommercePurchases: round(c.orders * p.o), purchaseRevenue: round(c.revenue * p.o), prev: prev ? { sessions: round(prev.sessions * p.s) } : null }));
-  const devices = [['mobile', 0.71, 0.82], ['desktop', 0.26, 1.45], ['tablet', 0.03, 0.9]].map(([device, s, k]) => ({ device, sessions: round(c.sessions * s), addToCarts: round(c.carts * s), ecommercePurchases: round(c.orders * s * k) }));
+  const devices = [['mobile', 0.71, 0.82], ['desktop', 0.26, 1.45], ['tablet', 0.03, 0.9]].map(([device, s, k]) => ({ device, sessions: round(c.sessions * s), addToCarts: round(c.carts * s * 3.1), atcSessions: round(c.carts * s), ecommercePurchases: round(c.orders * s * k) }));
   const n = days.length, ks = prev && c.sessions ? prev.sessions / c.sessions : null, ko = prev && c.orders ? prev.ecommercePurchases / c.orders : null;
   const prev_days = ks ? days.map(d => ({ date: plus(d.date, -n), sessions: round(d.sessions * ks), ecommercePurchases: round(d.ecommercePurchases * ko), purchases: round(d.ecommercePurchases * ko) })) : [];
   return { property: 'sample', cur, prev, days, prev_days, landing, devices, channels: [] };

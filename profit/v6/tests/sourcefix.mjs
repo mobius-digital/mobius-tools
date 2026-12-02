@@ -154,7 +154,7 @@ await ok('a tile with a missing value for a known reason says the reason (Plan >
   assert.match(words(t), /Add fixed costs in Brand settings/);
 });
 
-await ok('add to cart counts visits with the event in the new look, events in the old (GA4 addToCarts is an event count)', () => {
+await ok('add to cart counts visits with the event (both looks); clicks only when a caller asks for them (GA4 addToCarts is an event count)', () => {
   const ga = { cur: { sessions: 1000, addToCarts: 400, checkouts: 90, ecommercePurchases: 20, atcSessions: 100, checkoutSessions: 40 }, prev: { sessions: 800, addToCarts: 200, checkouts: 50, ecommercePurchases: 10, atcSessions: 80, checkoutSessions: 30 }, days: [] };
   const step = (f, id) => f.steps.find(s => s.id === id);
   const v7 = M.websiteFunnelFrom({ ga }, { win: W(), visits: true });

@@ -15,7 +15,7 @@ import { CATALOG } from './defs.js';
 import { src, SOURCES, attribution, modelOf, modelLabel, creditSource } from './sources.js';
 import { windowFor, compareWindow, choice, addDays, localDate, DEFAULT_TZ } from './window.js';
 import { goalFor, breakEvenFor } from './goals.js';
-import { relativeTime, num as fmtCount } from './fmt.js';
+import { relativeTime, num as fmtCount, money as fmtMoney } from './fmt.js';
 import { APP_WRITERS } from './config.js';
 import { session } from './session.js';
 
@@ -632,6 +632,15 @@ export const walkPrevFor = walkPrev;
    orders are left out of sales and refunds alike (Triple Whale counts a cancelled order's refund: 6 of Bonk's 10
    refunds, Nov 24 to 30, 4 of them Amazon orders). */
 export const REFUNDS_DEF = 'Money refunded on the orders placed in these dates, on the order’s day. Cancelled orders are left out of sales and refunds.';
+/** The line under Refunds (2026-12-02): "2 cancelled orders ($289) not counted", or null when the window has none or the
+    count is not known. c = the store read's cancelled block ({ orders, sales }) on the same scope as the walk (walkCur:
+    the online store's when store sales are the online store only). Whole dollars. Triple Whale counts a cancelled
+    order's refund, so this is why our Refunds can read under theirs (Lucky Nov 25 to Dec 1: $0 against $790). */
+export function cancelledLine(c, currency = 'USD') {
+  if (!c || !okNum(c.orders) || +c.orders <= 0) return null;
+  const n = +c.orders;
+  return `${fmtCount(n)} cancelled order${n === 1 ? '' : 's'}${okNum(c.sales) ? ' (' + fmtMoney(+c.sales, { cur: currency, cents: false }) + ')' : ''} not counted`;
+}
 
 /** salesWalk(brand, win, { compare }): Gross sales, minus Discounts, minus Returns, plus Shipping charged, equals
     Store sales. rows: [{ id, label, value, sign, pctOfGross, prev, changePts }], total (the Store sales tile),
@@ -652,6 +661,9 @@ export async function salesWalk(brand, win, opts = {}) {
     const share = sPct(value, sc.gross), pshare = pv ? sPct(prev, pv.gross) : null;
     return { id, label, value, sign, pctOfGross: share, prev, changePts: share != null && pshare != null ? r2((share - pshare) * 100) : null };
   });
+  /* the cancelled orders left out of Refunds, on the walk's own scope (sc is the online store's block when it is) */
+  const cxNote = cancelledLine(sc.cancelled, cur(b));
+  if (cxNote) Object.assign(rows.find(r => r.id === 'returns'), { note: cxNote, noteDef: REFUNDS_DEF, cancelled: { orders: +sc.cancelled.orders, sales: num(sc.cancelled.sales) } });
   const walked = r2(rows.reduce((t, r) => t + (r.value || 0) * r.sign, 0));
   const total = sales.value;
   if (okNum(total) && Math.abs(total - walked) > 0.5) {
@@ -842,12 +854,13 @@ export function websiteFunnelFrom({ ga = null, gaNote = null, storeFunnel: sf = 
   const gs = sGaState(ga, gaNote);
   if (gs.state === 'ok') {
     const c = ga.cur, p = ga.prev && okNum(ga.prev.sessions) ? ga.prev : null;
-    /* visits (the new look, 2026-12-02): visits with an add to cart / a checkout (the worker's atcSessions), what Triple
-       Whale counts; GA4's addToCarts is an event count (every click), 3x to 12x higher. Old answers fall back to events. */
+    /* visits (both looks since 2026-12-02): visits with an add to cart / a checkout (the worker's atcSessions), what Triple
+       Whale counts; GA4's addToCarts is an event count (every click), 3x to 12x higher. A missing visit count drops the
+       step (the tile reads Not read); it never falls back to clicks. visits: false is kept for callers that want clicks. */
     const byVisit = !!visits;
     const vis = (o, k) => (o && okNum(o[k]) ? o[k] : null);
     const cart = o => o && (byVisit ? vis(o, 'atcSessions') : o.addToCarts), chk = o => o && (byVisit ? vis(o, 'checkoutSessions') : o.checkouts);
-    const steps = [step('sessions', 'Sessions', c.sessions, c.sessions, p && p.sessions, p && p.sessions), step('carts', 'Add to cart', cart(c), c.sessions, cart(p), p && p.sessions),
+    const steps = [step('sessions', 'Sessions', c.sessions, c.sessions, p && p.sessions, p && p.sessions), { ...step('carts', 'Add to cart', cart(c), c.sessions, cart(p), p && p.sessions), events: byVisit ? num(c.addToCarts) : null },
       step('checkouts', 'Checkout', chk(c), c.sessions, chk(p), p && p.sessions), step('orders', 'Orders', c.ecommercePurchases, c.sessions, p && p.ecommercePurchases, p && p.sessions)].filter(s => s.value != null);
     const days = (ga.days || []).map(d => ({ date: d.date, sessions: num(d.sessions), orders: num(d.ecommercePurchases ?? d.purchases), rate: sPct(d.ecommercePurchases ?? d.purchases, d.sessions) }));
     const prevDays = (ga.prev_days || []).map(d => ({ date: d.date, sessions: num(d.sessions), orders: num(d.ecommercePurchases ?? d.purchases), rate: sPct(d.ecommercePurchases ?? d.purchases, d.sessions) }));
