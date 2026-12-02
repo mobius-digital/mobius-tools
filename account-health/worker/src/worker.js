@@ -136,6 +136,7 @@ import { houseMessage } from './house.js';
 import { deliveryMessage, lowToday, spendHigh, completedDayNormal, highAlertText, lowAlertText, DELIVERY_FLOOR, DELIVERY_MIN_SPEND } from './delivery.js';
 import { raiseAlert, clearAlert, urgentSweep } from './urgent.js';
 import { OWNER_EMAIL } from './extwrite.js';
+import { googleLocusWrite, googleLocusUndo } from './googlewrite.js';
 import { jobOn, featureOn, jobsView, cleanJobs, cleanFeatures, featureSaved } from './jobflags.js';
 import { keepNewMeta } from './movelines.js';
 import { alarmsPass, alarmCfg, cleanAlarmCfg } from './alarms.js';
@@ -9100,7 +9101,11 @@ Fields: ${fields}. Rules: when the person gives a range or says "compare", make 
         /* v6 writes audit WRITES-5 (2026-12-01): a real URL suffix write is the owner's, as /api/adtags/apply is; the
            team may still run it dry */
         if (path === '/api/google/write' && body.kind === 'url_suffix' && body.dry === false && !body.validate && !(await suffixOwner())) return json({ error: 'Only the owner can change the Google URL suffix.' }, 403);
-        if (path === '/api/google/write') return json(body.kind === 'url_suffix' ? await googleSuffixWrite(env, md, act, body, { who }) : await adsCampaignWrite(env, act, body));
+        /* 2026-12-02: a campaign pause, resume or budget is logged like a Meta write (googlewrite.js googleLocusWrite: a
+           p_ext_write row with the undo, a Change Log line as the person, client_why for Ads > Updates) */
+        if (path === '/api/google/write') return json(body.kind === 'url_suffix' ? await googleSuffixWrite(env, md, act, body, { who }) : await googleLocusWrite(env, act, body, { who: who || undefined }));
+        /* an xw_ id is a Google write (the Change Log and the toast send every undo here): googlewrite.js googleLocusUndo */
+        if (path === '/api/meta/undo' && /^xw_/.test(String(body.write || ''))) return json(await googleLocusUndo(env, md, { act, write: body.write, force: body.force === true }, { who }));
         if (path === '/api/meta/undo') {
           const r = await metaLocusUndo(env, md, { act, write: body.write, force: body.force === true }, { who });
           if (r.ok && r.before && (r.level === 'campaign' || r.level === 'adset')) await syncedRow(r.level, r.object, r.before);

@@ -222,6 +222,53 @@ await check('google: pause a campaign (validateOnly first), negative + keywords 
   const tro = await A.google_target.propose(env, { brand: 'Dartee Golf', target: '111', roas: 4, reason: 'x' }, null, COLE); assert.match(tro.error, /no Google Ads account/);
 });
 
+await check('google from a Locus table: a Change Log row with client_why and an undo the Change Log can run (2026-12-02)', async () => {
+  const gw = await import('./src/googlewrite.js');
+  const LB = (await d.listAccounts(env)).find(a => a.name === 'Lucky Golf').act_id;
+  const n0 = ext().length;
+  const dry = await gw.googleLocusWrite(env, LB, { kind: 'pause', object: '111', dry: true }, { who: 'cole@go-mobius-digital.com' });
+  assert.ok(dry.ok && dry.dry); assert.equal(ext().length, n0, 'a dry run logs nothing');
+  const r = await gw.googleLocusWrite(env, LB, { kind: 'pause', object: '111', expect: { status: 'ENABLED' }, client_why: 'Turned off the Google campaign "Lucky | Search Brand".' }, { who: 'cole@go-mobius-digital.com' });
+  assert.ok(r.ok, JSON.stringify(r)); assert.match(r.write, /^xw_/); assert.match(r.note, /Change Log/);
+  const w = ext().at(-1);
+  assert.equal(w.id, r.write); assert.equal(w.platform, 'google'); assert.equal(w.object, '111'); assert.equal(w.action, 'google_status'); assert.equal(w.brand, LB);
+  assert.deepEqual(JSON.parse(w.before), { status: 'ENABLED' }); assert.deepEqual(JSON.parse(w.after), { status: 'PAUSED' });
+  const log = lastLog();
+  assert.equal(log.event_type, 'google_write'); assert.equal(log.object_type, 'GOOGLE_CAMPAIGN'); assert.equal(log.object_id, '111'); assert.equal(log.object_name, 'Lucky | Search Brand');
+  assert.equal(log.category, 'campaign_paused'); assert.equal(log.act_id, LUCKY, 'filed under the brand\'s Meta account, as Ads > Updates reads it');
+  assert.equal(log.actor, 'cole@go-mobius-digital.com in Locus'); assert.match(log.note, new RegExp('Write ' + r.write));
+  assert.equal(log.client_why, 'Turned off the Google campaign "Lucky | Search Brand".'); assert.match(log.summary, /enabled → paused/);
+  /* undo from the Change Log: the live campaign is what we wrote, so the old status goes back and the row reads undone */
+  GROW.campaign.campaign.status = 'PAUSED';
+  const u = await gw.googleLocusUndo(env, d, { act: LB, write: r.write }, { who: 'cole@go-mobius-digital.com' });
+  assert.ok(u.ok, JSON.stringify(u)); assert.equal(u.platform, 'google');
+  assert.equal(gCalls.at(-1).body.operations[0].update.status, 'ENABLED');
+  assert.ok(ext().find(x => x.id === r.write).undone, 'p_ext_write marks it undone');
+  assert.match(lastLog().note, new RegExp('Undo of ' + r.write)); assert.match(lastLog().summary, /^Undone: /);
+  const again = await gw.googleLocusUndo(env, d, { act: LB, write: r.write }, {}); assert.match(again.error, /already undone/);
+  GROW.campaign.campaign.status = 'ENABLED';
+  /* a budget with cents, no client line: still logged for the team, client_why empty */
+  const b = await gw.googleLocusWrite(env, LB, { kind: 'budget', object: '111', amount: 171.5 }, { who: 'noma@go-mobius-digital.com' });
+  assert.ok(b.ok, JSON.stringify(b)); assert.match(b.summary, /\$100 → \$171\.50/);
+  assert.equal(lastLog().category, 'budget'); assert.equal(lastLog().client_why, null);
+  assert.deepEqual(JSON.parse(ext().at(-1).undo), { budget: { campaign: '111', amount: 100 } });
+  /* someone moved it again in Google Ads (now $150): nothing is written until Undo anyway */
+  GROW.campaign.campaignBudget.amountMicros = '150000000';
+  const nMut = gCalls.filter(c => /:mutate$/.test(c.url)).length;
+  const ch = await gw.googleLocusUndo(env, d, { act: LB, write: b.write }, { who: 'noma@go-mobius-digital.com' });
+  assert.equal(ch.need, 'changed'); assert.match(ch.error, /changed this again/);
+  assert.equal(gCalls.filter(c => /:mutate$/.test(c.url)).length, nMut, 'nothing sent to Google');
+  const other = await gw.googleLocusUndo(env, d, { act: 'brand_dartee', write: b.write }, {}); assert.match(other.error, /another brand/);
+  const f = await gw.googleLocusUndo(env, d, { act: LB, write: b.write, force: true }, { who: 'noma@go-mobius-digital.com' });
+  assert.ok(f.ok, JSON.stringify(f)); assert.equal(gCalls.at(-1).body.operations[0].update.amountMicros, '100000000');
+  GROW.campaign.campaignBudget.amountMicros = '100000000';
+  /* the route: /api/google/write goes through googleLocusWrite and an xw_ id on /api/meta/undo through googleLocusUndo */
+  const wk = fs.readFileSync(path.join(here, 'src', 'worker.js'), 'utf8');
+  assert.match(wk, /: await googleLocusWrite\(env, act, body, \{ who: who \|\| undefined \}\)\);/);
+  assert.match(wk, /path === '\/api\/meta\/undo' && \/\^xw_\/\.test\(String\(body\.write \|\| ''\)\)\) return json\(await googleLocusUndo\(/);
+  for (const f2 of ['googlewrite.js', 'extwrite.js']) assert.ok(!/[\u2014\u2013]/.test(fs.readFileSync(path.join(here, 'src', f2), 'utf8')), 'no dashes in ' + f2);
+});
+
 await check('meta: bid, targeting (validate_only first) and new ad copy refusals; writes go to p_meta_write with meta_undo', async () => {
   const b = await run('meta_bid', { brand: 'Lucky Golf', target: '2300011', level: 'adset', strategy: 'cost_cap', amount: 45, reason: 'test' });
   assert.ok(b.r.ok, JSON.stringify(b)); assert.ok(metaPosts.some(x => x.path === '2300011' && x.body.execution_options));

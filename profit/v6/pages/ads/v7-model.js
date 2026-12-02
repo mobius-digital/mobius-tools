@@ -9,7 +9,8 @@
      controlsFor(session, brand)   who sees switches and budget cells (the act-model rule: never a client, a viewer,
                                    See as client or a hands off brand)
      clientWhy(...)                the plain line the client reads on their Updates page for a change made in a row
-     googleBody / googleUndo       the /api/google/write bodies (pause, resume, budget only; the worker refuses the rest) */
+     googleBody / googleUndo       the /api/google/write bodies (pause, resume, budget only; the worker refuses the rest)
+     budgetText(v, cur)            a budget in a cell or the confirm: cents when it has them ($171.50), else whole ($171) */
 
 import { canWrite, BIG } from './act-model.js';
 
@@ -23,6 +24,7 @@ const usd = (v, cur = 'USD') => {
   catch { return '$' + (whole ? Math.round(n) : n.toFixed(2)); }
 };
 export { usd as moneyText };
+export const budgetText = (v, cur = 'USD') => (v == null || v === '' || !isFinite(+v) ? '' : usd(v, cur));
 
 /** The goal read on a number, as words (never color alone). lower: a lower number is better (CPA, cost per lead).
     -> { tone: 'under' | 'met' | null, word: 'under' | 'over' | null }. A total row or no goal reads nothing. */
@@ -88,11 +90,15 @@ export function clientWhy({ kind, level, name, from = null, to = null, cur = 'US
 }
 
 /* ---------- Google (POST /api/google/write, account-health google.js adsCampaignWrite): pause, resume, budget ---------- */
-/** The body for a Google row change. dry: Google answers what it would do (before, after) and writes nothing. */
-export function googleBody(act, row, kind, { amount = null, dry = false, expect = null } = {}) {
-  return { act, kind, object: String(row.id), ...(kind === 'budget' ? { amount: Math.round(+amount * 100) / 100 } : {}), ...(expect ? { expect } : {}), ...(dry ? { dry: true } : {}) };
+/** The body for a Google row change. dry: Google answers what it would do (before, after) and writes nothing.
+    expect: the old value the dry run read (the worker refuses when Google moved since). why: the client line (client_why),
+    sent with the real write only; the worker logs it in the Change Log and the client's Updates page (2026-12-02). */
+export function googleBody(act, row, kind, { amount = null, dry = false, expect = null, why = '' } = {}) {
+  return { act, kind, object: String(row.id), ...(kind === 'budget' ? { amount: Math.round(+amount * 100) / 100 } : {}), ...(expect ? { expect } : {}), ...(dry ? { dry: true } : {}),
+    ...(why && !dry ? { client_why: String(why) } : {}) };
 }
-/** Undo on Google is the same write back to the before value (Google keeps its own change history). */
+/** The fallback undo when a write came back with no log id (the sample world before the log): the same write back.
+    A logged write (write: 'xw_...') undoes through meta.undo instead, so the Change Log marks it undone. */
 export function googleUndo(act, row, before) {
   if (before && before.budget != null) return { act, kind: 'budget', object: String(row.id), amount: +before.budget };
   const on = String((before && before.status) || '').toUpperCase() === 'ENABLED';

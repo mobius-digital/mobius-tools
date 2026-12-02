@@ -86,12 +86,12 @@ export async function undoWrites(act, writes, onDone) {
     box.append(h('button', { type: 'button', onclick: async () => {
       t.close();
       const f = await M.undoMoves(send, act, r.changed, { force: true });
-      toast(f.ok ? 'Undone. Meta has the old value back.' : 'Could not undo: ' + f.fails.join(' '), { tone: f.ok ? 'good' : 'bad', ms: f.ok ? 3200 : 7000 });
+      toast(f.ok ? M.undoneText(writes) : 'Could not undo: ' + f.fails.join(' '), { tone: f.ok ? 'good' : 'bad', ms: f.ok ? 3200 : 7000 });
       onDone && onDone(f.ok);
     } }, 'Undo anyway'));
     return false;
   }
-  toast(r.ok ? 'Undone. Meta has the old value back.' : 'Could not undo: ' + r.fails.join(' '), { tone: r.ok ? 'good' : 'bad', ms: r.ok ? 3200 : 7000 });
+  toast(r.ok ? M.undoneText(writes) : 'Could not undo: ' + r.fails.join(' '), { tone: r.ok ? 'good' : 'bad', ms: r.ok ? 3200 : 7000 });
   onDone && onDone(r.ok);
   return r.ok;
 }
@@ -105,14 +105,14 @@ export function undoSheet({ act, write: one, writes, what, name }, onDone) {
   const sh = lifted(sheet({ title: 'Undo this change?', body: h('div', { class: 'mw' },
     h('p', { class: 'mw-why' }, what || 'This change'),
     name ? h('div', { class: 'mw-on' }, name) : null,
-    h('p', { class: 'mw-detail' }, 'Meta gets back exactly the value from before this change. If someone changed it again since, nothing is written and you are asked first: Undo anyway overwrites that later change. Undo works for 24 hours after the change.'),
+    h('p', { class: 'mw-detail' }, M.platformOfWrite(ids[0]) + ' gets back exactly the value from before this change. If someone changed it again since, nothing is written and you are asked first: Undo anyway overwrites that later change. Undo works for 24 hours after the change.'),
     err,
     h('div', { class: 'mw-btns' }, btn('Cancel', { onclick: () => sh.close() }), yes)) }));
   let left = ids, force = false;
   yes.addEventListener('click', async () => {
     yes.disabled = true; yes.textContent = 'Undoing...'; err.hidden = true;
     const r = await M.undoMoves(send, act, left, { force });
-    if (r.ok) { sh.close(); toast('Undone. Meta has the old value back.', { tone: 'good' }); onDone && onDone(true); return; }
+    if (r.ok) { sh.close(); toast(M.undoneText(ids), { tone: 'good' }); onDone && onDone(true); return; }
     err.textContent = r.fails.join(' '); err.hidden = false; yes.disabled = false;
     /* some came back: the page hears which at once (onDone(false, { undone })), not only after Undo anyway */
     if (r.undone.length) onDone && onDone(false, { undone: r.undone });

@@ -38,7 +38,7 @@ function openChange(r, d, ctx, redraw) {
       kv('Why', r.why || (d.client ? '' : h('span', { class: 'cg-quiet' }, 'No reason written yet'))),
       !d.client && r.clientWhy && r.clientWhy !== r.why ? kv('Client reads', r.clientWhy) : null,
       r.write && !d.client ? kv('Write id', r.write) : null,
-      r.undone && !d.client ? kv('Undo', 'This change was undone. Meta has the old value back.') : null,
+      r.undone && !d.client ? kv('Undo', 'This change was undone. ' + (r.platform === 'google' ? 'Google' : 'Meta') + ' has the old value back.') : null,
     ].filter(Boolean)),
     undoable ? button('Undo this change', { kind: 'primary', icon: 'undo', onClick: () => { sh.close(); undo(r, ctx, redraw); } }) : null) });
   return sh;

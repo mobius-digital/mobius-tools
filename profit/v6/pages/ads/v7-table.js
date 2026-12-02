@@ -9,7 +9,7 @@
 import { h, addStyles, toast } from '../../kit.js';
 import { popover } from '../../kit/overlay.js';
 import { columnText } from '../../kit/number.js';
-import { budgetStep } from './v7-model.js';
+import { budgetStep, budgetText } from './v7-model.js';
 
 const R = ':root[data-look="v7"]';
 const CSS = `
@@ -97,11 +97,13 @@ export function onOff({ on, name, level = 'campaign', disabled = false, onToggle
 }
 
 /** The inline daily budget. check(amount) -> Promise<{ error } | { lines: [{ tone, text }], big, commit() }>: the dry run
-    and the warnings; commit() -> Promise<boolean> makes the write (the page redraws the row on success). */
+    and the warnings; commit() -> Promise<boolean> makes the write (the page redraws the row on success).
+    whole: true (whole dollars), false (the column rule), or 'cents' (2026-12-02, Google: $171.50 in the cell and the
+    confirm, whole dollars only when the budget is whole). */
 export function budgetCell({ value, cur, whole = false, name = '', check }) {
   v7Styles();
   const box = h('span', { class: 'v7-bwrap' });
-  const text = () => columnText(value, 'money', { cur, whole });
+  const text = () => (whole === 'cents' ? budgetText(value, cur) : columnText(value, 'money', { cur, whole }));
   const rest = () => {
     const b = h('button', { type: 'button', class: 'v7-bud num', 'aria-label': 'Daily budget ' + text() + (name ? ' on ' + name : '') + '. Change it', title: 'Change the daily budget' }, text());
     b.addEventListener('click', e => { e.stopPropagation(); edit(); });
@@ -132,11 +134,11 @@ export function budgetCell({ value, cur, whole = false, name = '', check }) {
       if (!r.big && !(r.lines || []).length) { go(); return; }
       /* a step over 50% or a house rule says so first; nothing is sent until Set */
       hint.textContent = s.pct;
-      const whole = v => columnText(v, 'money', { cur, whole: true });
-      const set = h('button', { type: 'button', class: 'btn md primary' + (r.big ? ' v7-red' : '') }, 'Set ' + whole(s.amount) + ' a day');
+      const fmt = v => (whole === 'cents' ? budgetText(v, cur) : columnText(v, 'money', { cur, whole: true }));
+      const set = h('button', { type: 'button', class: 'btn md primary' + (r.big ? ' v7-red' : '') }, 'Set ' + fmt(s.amount) + ' a day');
       const no = h('button', { type: 'button', class: 'btn md secondary' }, 'Cancel');
       const body = h('div', { class: 'v7-cf' },
-        h('b', null, whole(value), h('span', null, ' to '), whole(s.amount), h('span', null, ' a day, ' + s.pct)),
+        h('b', null, fmt(value), h('span', null, ' to '), fmt(s.amount), h('span', null, ' a day, ' + s.pct)),
         ...(r.lines || []).map(l => h('p', { class: l.tone === 'bad' ? 'bad' : '' }, l.text)),
         h('div', { class: 'row' }, no, set));
       let settled = false;

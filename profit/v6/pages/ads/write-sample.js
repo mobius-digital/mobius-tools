@@ -8,7 +8,8 @@
      buyer.decision  marks the row decided in this tab (sampleDecided()); 'clear' takes the mark off
      buyer.disagree  { id, answer: null }; an AI row is not a rule row: { error: 'Which call?' } as the worker says
      google.check    answers like google.js adsCampaignWrite (pause, resume, budget; a shared budget refused) on the
-     google.write    Google campaigns the page hands in with sampleGoogle(rows) (the new look's switch and budget)
+     google.write    Google campaigns the page hands in with sampleGoogle(rows) (the new look's switch and budget); a write
+                     answers write: 'xw_s<n>' and logs a google_write row, which meta.undo puts back (googlewrite.js)
    The fixture buyer list (pages/_sample/buyer-list.json) gives names and budgets. A by-hand change from a row (edit.js)
    reads the page's own rows instead: sampleObjects(rows) hands them in, and a write keeps the new value there. */
 
@@ -55,7 +56,13 @@ function googleAnswer(name, b) {
   if (b.expect && Object.entries(b.expect).some(([k, v]) => k in before && String(before[k]) !== String(v))) return { error: `"${c.name}" changed since you opened this. Nothing was written; look again.`, stale: true };
   if (name === 'google.check' || b.dry) return { ok: true, dry: true, summary, name: c.name, before, after, sample: true };
   if (after.status) c.status = after.status; if (after.budget != null) c.budget = after.budget;
-  return { ok: true, summary, name: c.name, before, after, sample: true };
+  /* logged like googlewrite.js googleLocusWrite: an xw_ id, a google_write row with client_why, undo through meta.undo */
+  const id = 'xw_s' + (++n);
+  WRITES.set(id, { id, platform: 'google', act: b.act, level: 'campaign', object: String(b.object), name: c.name, summary, before, at: new Date().toISOString(), undone: null });
+  const row = logRow({ ...b, level: 'campaign' }, { summary, category: b.kind === 'budget' ? 'budget' : b.kind === 'pause' ? 'campaign_paused' : 'campaign_relaunched', name: c.name, client_why: b.client_why,
+    note: `Write ${id}. Undo within 24h with undo_change.` });
+  row.event_type = 'google_write'; row.object_type = 'GOOGLE_CAMPAIGN';
+  return { ok: true, summary, name: c.name, before, after, write: id, note: `${summary}. Logged in the Change Log (undo: ${id}).`, sample: true };
 }
 /** The page's campaign > ad set > ad rows, so a by-hand change dry runs on what the row shows (edit.js). */
 export function sampleObjects(rows) {
@@ -138,6 +145,13 @@ export async function sampleWrite(name, body = {}) {
     if (w.undone) return { error: 'Already undone.' };
     if (Date.now() - Date.parse(w.at) >= DAY) return { error: `That write is older than 24 hours (${w.at}). Make the change again as a new card instead.` };
     w.undone = new Date().toISOString();
+    if (w.platform === 'google') {
+      const g = GOOGLE.get(String(w.object));
+      if (g && w.before) { if (w.before.status) g.status = w.before.status; if (w.before.budget != null) g.budget = w.before.budget; }
+      const row = logRow({ act: w.act, level: 'campaign', object: w.object }, { summary: 'Undone: ' + w.summary, category: 'other', name: w.name, note: `Undo of ${w.id}.` });
+      row.event_type = 'google_write'; row.object_type = 'GOOGLE_CAMPAIGN';
+      return { ok: true, note: 'Undone: ' + w.summary + '.', object: w.object, level: 'campaign', platform: 'google', before: w.before, sample: true };
+    }
     const o = OBJECTS.get(String(w.object));
     if (o && w.before) { if (w.before.status) o.status = w.before.status; if (w.before.daily_budget != null) o.budget = +w.before.daily_budget / 100; }
     logRow({ act: w.act, level: w.level, object: w.object }, { summary: 'Undone: ' + w.summary, category: 'other', name: w.name, note: `Undo of ${w.id}.` });
