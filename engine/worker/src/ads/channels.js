@@ -7,13 +7,13 @@ import { channelRows } from './allchannels.js';
 import { modelFor } from '../platform/attrsource.js';
 
 /* The tracker's metric ids for each platform's own numbers. The first id that has a value wins. */
-const PLATFORM_METRICS = {
+export const PLATFORM_METRICS = {
   google: { spend: ['ga_adCost'], impr: ['totalGoogleAdsImpressions'], clicks: ['totalGoogleAdsClicks'], roas: ['ga_ROAS'], cpa: ['googleAllCpa'] },
   tiktok: { spend: ['tiktok_spend', 'tiktokAdsSpend', 'tk_adCost'], impr: ['tiktokImpressions'], ctr: ['tiktokCtr'],
     roas: ['tiktok_complete_payment_roas'], purchases: ['tiktokPurchases'], cpm: ['averageTiktokCpm'] },
   /* read only through the tracker (2026-12-02, v7 Ads > All channels; old hub.js TW_PLAT): spend, impressions, clicks */
   pinterest: { spend: ['pinterestSpend', 'pinterestAdsSpend', 'pi_adCost'], impr: ['pinterestImpressions'], clicks: ['pinterestClicks'] },
-  snapchat: { spend: ['snapchatSpend', 'snapchatAdsSpend', 'sc_adCost'], impr: ['snapchatImpressions'], clicks: ['snapchatClicks'] },
+  snapchat: { spend: ['totalSnapchatSpend', 'snapchatSpend', 'snapchatAdsSpend', 'sc_adCost'], impr: ['snapchatImpressions'], clicks: ['snapchat_swipes', 'snapchatClicks'] },
 };
 const ALL_METRICS = ['pinterestSpend', 'pinterestAdsSpend', 'pi_adCost', 'amazonAds', 'amazonAdsConversionValue', 'klaviyoPlacedOrderSales',
   'totalKlaviyoPlacedOrderTotalPriceCampaigns', 'totalKlaviyoPlacedOrderTotalPriceFlows', 'blendedAds', 'netSales', 'totalNetTaxes',

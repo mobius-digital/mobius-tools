@@ -7,7 +7,8 @@ import { readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import * as OP from './src/orderpaths.js';
 import { sourceKey, isPaidSource, UNPAID_SQL, UNPAID_LIST_SQL, unpaidFrom } from './src/unpaid.js';
-import { twRow, mergePaidNc } from './src/hub.js';
+import { twRow, mergePaidNc, twOnlyFrom, TW_PLAT } from './src/hub.js';
+import { trackerOnly, PLATFORM_METRICS } from '../../engine/worker/src/ads/channels.js';
 import { twRow as engineTwRow } from '../../engine/worker/src/ads/allchannels.js';
 
 let n = 0; const ok = async (name, fn) => { await fn(); n++; console.log('PASS ', name); };
@@ -164,6 +165,73 @@ await ok('Snapchat is a paid row: its orders leave the unpaid rows, its spend an
   }
   assert.deepEqual(mergePaidNc({}, [{ act_id: A, source: 'snapchat-ads', n: 2 }, { act_id: A, source: 'snapchat', n: 1 }, { act_id: A, source: 'meta', n: 4 }]), { [A]: { snapchat: 3, meta: 4 } });
   for (const f of ['./src/hub.js', '../../engine/worker/src/ads/channels.js']) assert.match(readFileSync(new URL(f, import.meta.url), 'utf8'), /snapchatSpend/, f);
+});
+
+/* review fixes (Fable, PR 481): the live tw_daily ids, unpaid touches, Organic folded, store calendar days */
+await ok('Snapchat reads the ids live tw_daily has: totalSnapchatSpend, snapchatImpressions, snapchat_swipes (both copies)', () => {
+  const piv = { totalSnapchatSpend: { '2026-11-25': 300, '2026-11-26': 244.41 }, snapchatImpressions: { '2026-11-25': 20000, '2026-11-26': 17296 }, snapchat_swipes: { '2026-11-25': 200, '2026-11-26': 192 } };
+  const addDays = (d, k) => { const t = new Date(d + 'T12:00:00Z'); t.setUTCDate(t.getUTCDate() + k); return t.toISOString().slice(0, 10); };
+  const w = { from: '2026-11-25', to: '2026-11-26', pf: null, pt: null, span: 2, today: '2026-12-02' };
+  const byDate = { '2026-11-25': { rev: 3100, ord: 12 } };
+  const a = { act_id: A, name: 'X', currency: 'USD' };
+  const p = twOnlyFrom({ addDays }, a, w, 'lastPlatformClick', TW_PLAT.snapchat, piv, byDate);
+  assert.equal(p.cur.spend, 544.41, 'not $0 against the credit'); assert.equal(p.cur.impressions, 37296); assert.equal(p.cur.clicks, 392); assert.equal(p.cur.revenue, 3100);
+  const e = trackerOnly(a, w, 'lastPlatformClick', PLATFORM_METRICS.snapchat, piv, byDate);
+  assert.equal(e.cur.spend, 544.41); assert.equal(e.cur.clicks, 392); assert.equal(e.cur.impressions, 37296);
+  for (const P of [TW_PLAT, PLATFORM_METRICS]) { assert.equal(P.snapchat.spend[0], 'totalSnapchatSpend'); assert.equal(P.snapchat.clicks[0], 'snapchat_swipes'); }
+});
+
+const B = 'brand_y';
+const OB = (id, date, total, source) => db.prepare(`INSERT INTO tw_orders (act_id, order_id, customer_id, date, total, products_json, source) VALUES (?,?,?,?,?,?,?)`).run(B, id, 'k' + id, date, total, '["p"]', source);
+const TB = (id, date, model, platform, ad, click) => db.prepare(`INSERT INTO tw_order_touch VALUES (?,?,?,?,?,?,?,?)`).run(B, id, date, model, platform, ad, 1, click);
+OB('6001', '2026-11-26', 70, 'klaviyo');            // a Meta click, then a Klaviyo touch that got the credit
+TB('6001', '2026-11-26', 'linearAll', 'fb-sitelink-12', 'fbsl', '2026-11-22'); TB('6001', '2026-11-26', 'linearAll', 'klaviyo', 'klaviyo:(no ad)', '2026-11-25');
+TB('6001', '2026-11-26', 'lastPlatformClick', 'klaviyo', 'klaviyo:(no ad)', '2026-11-25');
+OB('6002', '2026-11-26', 50, 'shop_app'); TB('6002', '2026-11-26', 'linearAll', 'copytopasteboard', 'x1', '2026-11-26'); TB('6002', '2026-11-26', 'linearAll', '{{site_source_name}}', 'x2', '2026-11-26');
+OB('6003', '2026-11-25', 40, 'organic_and_social'); OB('6004', '2026-11-25', 30, 'excluded'); OB('6005', '2026-11-24', 20, 'direct'); OB('6006', '2026-11-24', 10, 'non-attributed');
+const pageB = (s, model = 'lastPlatformClick') => {
+  const a = ask(s), q = OP.listSql(a);
+  const rows = all(q.sql, B, '2026-11-21', '2026-11-27', ...q.binds);
+  const ids = rows.slice(0, a.limit).map(r => r.order_id);
+  return OP.listFrom(rows, ids.length ? all(OP.touchesSql(ids.length), B, model, ...ids) : [], [], { limit: a.limit, model });
+};
+await ok('unpaid touches keep their own channel (never "Other ads"); fb- is Meta; the credited Klaviyo step is the ringed one', () => {
+  const p = pageB('');
+  const o1 = p.orders.find(o => o.order_id === '6001');
+  assert.deepEqual(o1.channels, ['meta', 'klaviyo']); assert.deepEqual(o1.credited, ['klaviyo']);
+  assert.deepEqual(p.orders.find(o => o.order_id === '6002').channels, ['copytopasteboard', 'other_app', 'shop_app']);
+  assert.ok(!JSON.stringify(p).includes('other_ads'));
+  const one = OP.pathFrom(all(OP.ORDER_SQL, B, '6001')[0], all(OP.ORDER_TOUCHES_SQL, B, '6001'), {});
+  assert.deepEqual(one.steps.map(s => [s.kind, s.channel, s.credited]), [['click', 'meta', false], ['visit', 'klaviyo', true]], 'no second Klaviyo step for the source');
+  assert.equal(one.steps[1].ad_id, null); assert.equal(one.steps[1].ad, null);
+  /* the source equal to the last touch, nothing credited by a row: the last touch is the credited one */
+  const two = OP.pathFrom({ order_id: 'z', date: '2026-11-26', total: 1, source: 'attentive' }, [{ model: 'linearAll', platform: 'attentive', ad_id: 'a', click_date: '2026-11-26' }], {});
+  assert.deepEqual(two.steps.map(s => [s.channel, s.credited]), [['attentive', true]]);
+  for (const s of ['shop_app', 'klaviyo', 'copytopasteboard', 'attentive', 'redo', 'influencers']) assert.equal(OP.channelOfTouch(s), s);
+  assert.equal(OP.channelOfTouch('{{site_source_name}}'), 'other_app'); assert.equal(OP.channelOfTouch('fb-sitelink-3'), 'meta'); assert.equal(OP.channelOfTouch('fbclid-x'), 'fbclid-x');
+});
+await ok('Organic folds organic_and_social, excluded, direct and non-attributed: the logo and the filter', () => {
+  for (const s of ['organic_and_social', 'excluded', 'direct', 'non-attributed', null, '']) assert.equal(OP.channelOfSource(s), 'organic', String(s));
+  const p = pageB('channel=organic');
+  assert.deepEqual(p.orders.map(o => o.order_id), ['6004', '6003', '6006', '6005']);
+  for (const o of p.orders) assert.deepEqual(o.channels, ['organic']);
+  /* an unpaid channel also finds orders whose journey touched it */
+  assert.deepEqual(pageB('channel=copytopasteboard').orders.map(o => o.order_id), ['6002']);
+  assert.deepEqual(pageB('channel=klaviyo').orders.map(o => o.order_id), ['6001']);
+  assert.deepEqual(pageB('channel=meta').orders.map(o => o.order_id), ['6001'], 'an fb-sitelink touch is Meta in the filter too');
+});
+await ok('days before on the store calendar: the midnight case and a clock change', () => {
+  /* ordered 12:05am Nov 27 store time, clicked late Nov 26: the day before, by the store's dates */
+  const p = OP.pathFrom({ order_id: 'm', date: '2026-11-27', total: 1, source: 'meta' }, [{ model: 'linearAll', platform: 'meta', ad_id: '1', click_date: '2026-11-26' }],
+    { shop: { created_at: '2026-11-27T00:05:00-06:00' } });
+  assert.equal(p.steps[0].days_before, 1);
+  /* Triple Whale's order day can lag a store-time order; the store's created_at day wins */
+  const q = OP.pathFrom({ order_id: 'm', date: '2026-11-26', total: 1, source: 'meta' }, [{ model: 'linearAll', platform: 'meta', ad_id: '1', click_date: '2026-11-26' }],
+    { shop: { created_at: '2026-11-27T00:05:00-06:00' } });
+  assert.equal(q.steps[0].days_before, 1);
+  assert.equal(OP.daysBefore('2026-10-31', '2026-11-02'), 2, 'daylight saving ends Nov 1');
+  assert.equal(OP.daysBefore('2026-11-27', '2026-11-27'), 0);
+  assert.equal(OP.storeDay('2026-11-27T23:59:00-06:00', 'x'), '2026-11-27'); assert.equal(OP.storeDay(null, '2026-11-20'), '2026-11-20');
 });
 
 console.log(`\n${n} passed`);

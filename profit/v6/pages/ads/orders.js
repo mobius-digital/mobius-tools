@@ -270,9 +270,10 @@ async function openPath(o, ctx, cur, mName) {
 /** The panel's body: a summary line, the timeline oldest first, the order at the end, one note. */
 export function journey(p, cur, mName, thumbs = {}) {
   const ord = p.order;
-  const clicks = p.steps.filter(s => s.kind === 'click').length;
+  const clicks = p.steps.filter(s => s.kind === 'click').length, visits = p.steps.filter(s => s.kind === 'visit').length;
   const sum = h('p', { class: 'oj-sum' },
     h('span', null, h('b', null, String(clicks)), clicks === 1 ? ' ad click' : ' ad clicks'),
+    visits ? h('span', null, h('b', null, String(visits)), visits === 1 ? ' other visit' : ' other visits') : null,
     h('span', null, 'Credit: ', h('b', null, mName)));
   const tl = h('ol', { class: 'oj-tl', 'aria-label': 'Click path, oldest first' });
   for (const s of p.steps) {
@@ -280,7 +281,7 @@ export function journey(p, cur, mName, thumbs = {}) {
     const thumb = s.adId && thumbs[s.adId] ? h('img', { class: 'oj-th', src: thumbs[s.adId], alt: '', width: 40, height: 40, loading: 'lazy' }) : null;
     const path = crumbs.length
       ? h('div', { class: 'oj-path' }, thumb, h('p', { class: 'oj-crumbs' }, ...crumbs.flatMap((c, i) => [i ? h('span', { class: 'sep', 'aria-hidden': 'true' }, '›') : null, h('span', { class: i === crumbs.length - 1 && s.path[2] ? 'ad' : null }, c)]).filter(Boolean)))
-      : s.kind === 'click' ? h('p', { class: 'oj-muted' }, s.adId ? `${s.channel.label} ad ${s.adId} (ad names are kept for Meta only)` : 'No ad named in the click') : h('p', { class: 'oj-muted' }, 'The order’s own last source: no ad click after it');
+      : s.kind === 'visit' ? h('p', { class: 'oj-muted' }, 'A visit from ' + s.channel.label + ', not an ad') : s.kind === 'click' ? h('p', { class: 'oj-muted' }, s.adId ? `${s.channel.label} ad ${s.adId} (ad names are kept for Meta only)` : 'No ad named in the click') : h('p', { class: 'oj-muted' }, 'The order’s own last source: no ad click after it');
     tl.append(h('li', { class: 'oj-st' + (s.credited ? ' cred' : '') },
       h('span', { class: 'oj-node', 'aria-hidden': 'true' }, logoNode(s.channel)),
       h('div', { class: 'oj-body' },
@@ -297,7 +298,7 @@ export function journey(p, cur, mName, thumbs = {}) {
       ord.landing ? h('p', { class: 'oj-land' }, 'Visit started on ', h('code', null, ord.landing)) : null)));
   const note = h('p', { class: 'oj-note' }, [
     p.note,
-    'Clicks are kept by day, so two on the same day are in no set order.',
+    'Days are the store’s calendar days; clicks are kept by day, so two on the same day are in no set order.',
     ord.hasNumber ? null : 'Shown by its Shopify order id: the store has not sent its order number yet.',
     p.capped ? 'Only the first 60 clicks are shown.' : null,
   ].filter(Boolean).join(' '));

@@ -29,23 +29,30 @@ export const LIST_DEFAULT = 25, LIST_MAX = 50, TOUCH_MAX = 60;
 export const TIMELINE_MODEL = 'linearAll';
 
 /* The channels a touch or a source can be: the id the page draws a logo for. */
-const PLATFORM_OF = [[/^(meta|facebook|instagram)/, 'meta'], [/^(google|youtube)/, 'google'], [/^tiktok/, 'tiktok'], [/^pinterest/, 'pinterest'], [/^snapchat/, 'snapchat'],
+const PLATFORM_OF = [[/^(meta|facebook|instagram|fb\b|fb[-_])/, 'meta'], [/^(google|youtube)/, 'google'], [/^tiktok/, 'tiktok'], [/^pinterest/, 'pinterest'], [/^snapchat/, 'snapchat'],
   [/^(bing|microsoft)/, 'microsoft'], [/^reddit/, 'reddit'], [/^applovin/, 'applovin']];
-/** A touch's platform (tw_order_touch.platform) as one channel id. */
+/* Triple Whale's words for "no source we can name" (live on Lucky, 2026-12-02): one channel, Organic, never a logo of
+   its own reading "Excluded" or "Non Attributed". */
+export const ORGANIC_KEYS = ['organic', 'organic_and_social', 'excluded', 'direct', 'non-attributed', 'non_attributed', 'not-attributed', 'not_attributed', 'none', '(direct)'];
+const unpaidOf = raw => { const k = sourceKey(raw); return ORGANIC_KEYS.includes(k) ? 'organic' : k; };
+/** A touch's platform (tw_order_touch.platform) as one channel id. linearAll also carries unpaid touches (shop_app,
+    klaviyo, attentive, copytopasteboard, redo, influencers, '{{site_source_name}}'): those keep their own key. */
 export function channelOfTouch(platform) {
   const s = String(platform || '').trim().toLowerCase();
   if (!s) return 'meta';                                   // Meta's old rows carry no platform (attrMany reads NULL as Meta)
   for (const [re, id] of PLATFORM_OF) if (re.test(s)) return id;
-  return 'other_ads';
+  return unpaidOf(s);
 }
-/** An order's own source (tw_orders.source) as one channel id: an ad platform's id, or the unpaid key (sourceKey). */
+/** An order's own source (tw_orders.source) as one channel id: an ad platform's id, or the unpaid key. */
 export function channelOfSource(source) {
   const k = sourceKey(source);
   if (isPaidSource(k)) return channelOfTouch(k);
-  return k;
+  return unpaidOf(k);
 }
+/** True for an ad platform's channel id (a click), false for an unpaid one (a visit). */
+export const isAdChannel = id => ['meta', 'google', 'tiktok', 'pinterest', 'snapchat', 'microsoft', 'reddit', 'applovin'].includes(id);
 export const PAID_CHANNELS = ['meta', 'google', 'tiktok', 'pinterest', 'snapchat'];
-const PLAT_SQL = { meta: `(t.platform = 'meta' OR t.platform IS NULL)`, google: `t.platform = 'google'`, tiktok: `t.platform = 'tiktok'`, pinterest: `t.platform = 'pinterest'`, snapchat: `t.platform LIKE 'snapchat%'` };
+const PLAT_SQL = { meta: `(t.platform = 'meta' OR t.platform IS NULL OR t.platform LIKE 'fb-%')`, google: `t.platform = 'google'`, tiktok: `t.platform = 'tiktok'`, pinterest: `t.platform = 'pinterest'`, snapchat: `t.platform LIKE 'snapchat%'` };
 const SRC_SQL = { meta: `(LOWER(o.source) LIKE 'meta%' OR LOWER(o.source) LIKE 'facebook%' OR LOWER(o.source) LIKE 'instagram%')`, google: `LOWER(o.source) LIKE 'google%'`,
   tiktok: `LOWER(o.source) LIKE 'tiktok%'`, pinterest: `LOWER(o.source) LIKE 'pinterest%'`, snapchat: `LOWER(o.source) LIKE 'snapchat%'` };
 
@@ -90,7 +97,13 @@ export function listSql(ask, { names = true } = {}) {
   if (ask.who === 'new') where.push(`o.customer_id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM tw_orders p WHERE p.act_id = o.act_id AND p.customer_id = o.customer_id AND p.date < o.date)`);
   if (ask.who === 'returning') where.push(`EXISTS (SELECT 1 FROM tw_orders p WHERE p.act_id = o.act_id AND p.customer_id = o.customer_id AND p.date < o.date)`);
   if (ask.channel && PLAT_SQL[ask.channel]) where.push(`(EXISTS (SELECT 1 FROM tw_order_touch t WHERE t.act_id = o.act_id AND t.order_id = o.order_id AND t.model = '${TIMELINE_MODEL}' AND ${PLAT_SQL[ask.channel]}) OR ${SRC_SQL[ask.channel]})`);
-  else if (ask.channel) where.push(`${SOURCE_KEY_SQL} = ${bind(ask.channel)}`);
+  else if (ask.channel) {
+    /* an unpaid channel: the order's own source, or an unpaid touch on its journey; Organic folds Triple Whale's words */
+    const keys = ask.channel === 'organic' ? ORGANIC_KEYS : [ask.channel];
+    const ins = keys.map(k => bind(k)).join(', ');
+    const touchKey = `CASE WHEN t.platform LIKE '%{{%' OR t.platform LIKE '%}}%' THEN 'other_app' ELSE LOWER(TRIM(t.platform)) END`;
+    where.push(`(${SOURCE_KEY_SQL} IN (${ins}) OR EXISTS (SELECT 1 FROM tw_order_touch t WHERE t.act_id = o.act_id AND t.order_id = o.order_id AND t.model = '${TIMELINE_MODEL}' AND ${touchKey} IN (${ins})))`);
+  }
   const sql = `SELECT o.order_id, o.date, o.total, o.source, o.products_json, CASE WHEN o.customer_id IS NULL THEN NULL ELSE ${PRIOR} END prior
   FROM tw_orders o WHERE ${where.join(' AND ')} ORDER BY o.date DESC, o.order_id DESC LIMIT ${ask.limit + 1}`;
   return { sql, binds };
@@ -132,7 +145,10 @@ export function listFrom(rows, touches, names, { limit = LIST_DEFAULT, model = '
   return { orders, next: more ? cursorOf(page[page.length - 1]) : null };
 }
 
-/** Days from a click to the order ("3 days before"). */
+/** Days from a click to the order ("3 days before"), counted on the store's calendar: both days are the store's own
+    dates (Triple Whale's click_date and order date are in the shop's time zone, and a Shopify created_at carries the
+    store's offset, so its date part is the store's day). Noon UTC on each side keeps a daylight saving change out. */
+export const storeDay = (createdAt, fallback) => (/^\d{4}-\d{2}-\d{2}T/.test(String(createdAt || '')) ? String(createdAt).slice(0, 10) : fallback);
 export function daysBefore(clickDay, orderDay) {
   if (!DAY.test(String(clickDay || '')) || !DAY.test(String(orderDay || ''))) return null;
   return Math.round((Date.parse(orderDay + 'T12:00:00Z') - Date.parse(clickDay + 'T12:00:00Z')) / 864e5);
@@ -166,16 +182,22 @@ export function pathFrom(o, touches, { names = {}, shop = null, lc = [], model =
   const ads = names.ads || {}, sets = names.adsets || {}, camps = names.campaigns || {};
   const lcByAd = new Map();
   for (const x of lc || []) if (x && x.ad_id && x.landing_path && !lcByAd.has(String(x.ad_id))) lcByAd.set(String(x.ad_id), x.landing_path);
+  const orderDay = storeDay(shop && shop.created_at, o.date);
   const steps = line.map(t => {
     const channel = channelOfTouch(t.platform), id = String(t.ad_id ?? '');
-    const ad = ads[id] || null, no = noAdWords(id);
+    const paid = isAdChannel(channel);
+    const ad = paid ? ads[id] || null : null, no = paid ? noAdWords(id) : null;
     const w = cred.get(`${channel}|${t.ad_id}`);
-    return { kind: 'click', channel, day: t.click_date || null, days_before: daysBefore(t.click_date, o.date),
-      ad_id: no ? null : id, ad: ad ? ad.name || null : no, adset: ad && ad.adset_id ? sets[ad.adset_id] || null : null, campaign: ad && ad.campaign_id ? camps[ad.campaign_id] || null : null,
+    return { kind: paid ? 'click' : 'visit', channel, day: t.click_date || null, days_before: daysBefore(t.click_date, orderDay),
+      ad_id: !paid || no ? null : id, ad: ad ? ad.name || null : no, adset: ad && ad.adset_id ? sets[ad.adset_id] || null : null, campaign: ad && ad.campaign_id ? camps[ad.campaign_id] || null : null,
       landing: lcByAd.get(id) || null, credited: w != null, share: w != null && w < 0.999 ? Math.round(w * 1000) / 1000 : null };
   });
   const own = channelOfSource(o.source);
-  if (!PAID_CHANNELS.includes(own)) {
+  const last = steps[steps.length - 1];
+  if (last && last.channel === own) {
+    /* the order's own source is the last touch already: that step is the one, credited on last click when nothing else is */
+    if (!cred.size && model === 'lastPlatformClick') last.credited = true;
+  } else if (!PAID_CHANNELS.includes(own)) {
     const credited = !cred.size && model === 'lastPlatformClick';
     steps.push({ kind: 'source', channel: own, day: null, days_before: null, ad_id: null, ad: null, adset: null, campaign: null, landing: null, credited, share: null });
   }

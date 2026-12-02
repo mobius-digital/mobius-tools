@@ -2423,6 +2423,9 @@ export const CHANNEL_INFO = {
   shop_app: { label: 'Shop app', logo: null },
   postpilot: { label: 'PostPilot', logo: null },
   other_app: { label: 'Other app', logo: null },
+  copytopasteboard: { label: 'Copied link', logo: null },
+  redo: { label: 'Redo', logo: null },
+  influencers: { label: 'Influencers', logo: null },
   other_ads: { label: 'Other ads', logo: null, ads: true },
   organic: { label: 'Organic, direct and not attributed', logo: null },
 };
@@ -2583,8 +2586,10 @@ export async function channelOrders(brand, win, source) {
    orderRowsFrom, pathStepsFrom and sampleOrdersPage are pure (tests/orders.mjs). */
 export const ORDER_FILTERS = ['meta', 'google', 'tiktok', 'snapchat', 'pinterest', 'klaviyo', 'attentive', 'shop_app', 'organic'];
 /** A channel id as { id, label, logo }. */
+/* Triple Whale's words for no nameable source are one channel on the Orders tab (orderpaths.js ORGANIC_KEYS) */
+const ORGANIC_WORDS = ['organic_and_social', 'excluded', 'direct', 'non-attributed', 'non_attributed', 'not-attributed', 'not_attributed', 'none', '(direct)'];
 export function channelMeta(id) {
-  const k = unpaidKey(id);
+  const k0 = unpaidKey(id), k = ORGANIC_WORDS.includes(k0) ? 'organic' : k0;
   const info = CHANNEL_INFO[k] || { label: titleWord(k), logo: null };
   return { id: k, label: k === 'google' ? 'Google' : info.label, logo: info.logo || null, paid: ['meta', 'google', 'tiktok', 'snapchat', 'pinterest', 'microsoft', 'bing', 'reddit', 'applovin', 'youtube', 'other_ads'].includes(k) };
 }
@@ -2632,7 +2637,7 @@ export async function ordersPaths(brand, win, opts = {}) {
     ad set, ad], adId, landing, credited, share }, oldest first, the order's own source last. */
 export function pathStepsFrom(ans) {
   const steps = ans && Array.isArray(ans.steps) ? ans.steps : [];
-  const when = s => (s.kind === 'source' ? 'Last click before buying' : s.days_before == null ? null : s.days_before === 0 ? 'Same day' : s.days_before === 1 ? '1 day before' : s.days_before + ' days before');
+  const when = s => (s.kind === 'source' ? 'Last source before buying' : s.days_before == null ? null : s.days_before === 0 ? 'Same day' : s.days_before === 1 ? '1 day before' : s.days_before + ' days before');
   return steps.map(s => ({ kind: s.kind, channel: channelMeta(s.channel), when: when(s), day: s.day || null,
     path: [s.campaign, s.adset, s.ad].map(x => (x == null || x === '' ? null : String(x))), adId: s.ad_id || null, landing: s.landing || null,
     credited: !!s.credited, share: s.share == null ? null : num(s.share) }));

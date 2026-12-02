@@ -1190,13 +1190,13 @@ async function emailMany(env, ctx, accts, w) {
 }
 
 /* ---------- Paid > Google / TikTok (through Triple Whale's platform rows) ---------- */
-const TW_PLAT = {
+export const TW_PLAT = {
   google: { spend: ['ga_adCost'], impr: ['totalGoogleAdsImpressions'], clicks: ['totalGoogleAdsClicks'], roas: ['ga_ROAS'], cpa: ['googleAllCpa'] },
   tiktok: { spend: ['tiktok_spend', 'tiktokAdsSpend', 'tk_adCost'], impr: ['tiktokImpressions'], ctr: ['tiktokCtr'], roas: ['tiktok_complete_payment_roas'], purchases: ['tiktokPurchases'], cpm: ['averageTiktokCpm'] },
   /* Paid rows with no platform API in Locus (2026-12-02, v7 Ads > All channels): spend, impressions and clicks as Triple
      Whale carries them (tw_daily), the credit from Triple Whale (tw_ad_attr). No platform count: Triple Whale's only. */
   pinterest: { spend: ['pinterestSpend', 'pinterestAdsSpend', 'pi_adCost'], impr: ['pinterestImpressions'], clicks: ['pinterestClicks'] },
-  snapchat: { spend: ['snapchatSpend', 'snapchatAdsSpend', 'sc_adCost'], impr: ['snapchatImpressions'], clicks: ['snapchatClicks'] },
+  snapchat: { spend: ['totalSnapchatSpend', 'snapchatSpend', 'snapchatAdsSpend', 'sc_adCost'], impr: ['snapchatImpressions'], clicks: ['snapchat_swipes', 'snapchatClicks'] },
 };
 /** A platform read only through Triple Whale (Pinterest, Snapchat): twPlatformFrom, with impressions and clicks null when
     Triple Whale sends none for the window (a dash with a why on the page, never a 0). Same in the engine (ads/channels.js). */

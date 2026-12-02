@@ -99,7 +99,7 @@ await ok('the panel: oldest first, days before, campaign > ad set > ad, landing 
   assert.equal(imgs.length, 1, 'the ad picture when the creative read has it');
   /* an unpaid source is the last step and says so */
   const k = M.pathStepsFrom({ steps: [{ kind: 'click', channel: 'meta', days_before: 3, day: '2026-11-20', campaign: 'A', adset: null, ad: 'X', credited: false }, { kind: 'source', channel: 'klaviyo', credited: true }] });
-  assert.deepEqual(k.map(s => [s.when, s.channel.label, s.credited]), [['3 days before', 'Meta', false], ['Last click before buying', 'Klaviyo', true]]);
+  assert.deepEqual(k.map(s => [s.when, s.channel.label, s.credited]), [['3 days before', 'Meta', false], ['Last source before buying', 'Klaviyo', true]]);
   assert.deepEqual(k[0].path, ['A', null, 'X']);
 });
 
@@ -160,6 +160,16 @@ await ok('All channels: Snapchat and Pinterest are paid rows read through Triple
   const sum = k => t.rows.map(r => r[k]).filter(v => v != null).reduce((a, b) => a + b, 0);
   for (const k of ['spend', 'twPurchases', 'twSales']) assert.ok(Math.abs(t.total[k] - sum(k)) < 0.011, k);
   assert.ok(Math.abs(t.total.roas - (300 + 267 + 0) / (100 + 544.41 + 20)) < 1e-9);
+});
+
+await ok('unpaid touches are visits with their own name, Organic folds the no source words, no "Other ads"', () => {
+  for (const w of ['excluded', 'organic_and_social', 'direct', 'non-attributed']) assert.equal(M.channelMeta(w).label, 'Organic, direct and not attributed', w);
+  assert.equal(M.channelMeta('copytopasteboard').label, 'Copied link'); assert.equal(M.channelMeta('{{site_source_name}}').label, 'Other app');
+  const p = { order: { label: '#1', date: '2026-11-26', total: 70, products: 1, who: 'New customer', hasNumber: true }, note: null, capped: false,
+    steps: M.pathStepsFrom({ steps: [{ kind: 'click', channel: 'meta', days_before: 4, day: '2026-11-22', ad_id: '1', ad: 'X', credited: false }, { kind: 'visit', channel: 'klaviyo', days_before: 1, day: '2026-11-25', credited: true }] }) };
+  assert.deepEqual(p.steps.map(x => [x.kind, x.when, x.credited]), [['click', '4 days before', false], ['visit', '1 day before', true]]);
+  const t = text(journey(p, 'USD', 'Last click', {}));
+  assert.match(t, /A visit from Klaviyo, not an ad/); assert.match(t, /1 other visit/); assert.match(t, /store’s calendar days/);
 });
 
 done('orders.mjs');
