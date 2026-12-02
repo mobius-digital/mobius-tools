@@ -15,6 +15,7 @@
 import { localDate } from './window.js';
 import { saleOn } from './goals.js';
 import { LS6 } from './config.js';
+import { isV7 } from './look.js';
 
 const t = (id, label, logo) => ({ id, label, logo: logo || null });
 const L = (id, label, icon, who, text, tabs = [t('index', label)], extra = {}) => ({ id, label, icon, who, text, tabs, ...extra });
@@ -105,10 +106,15 @@ export async function checkPeak(brand, now = Date.now()) {
 export function setPeak(brandId, on, day) { PEAK.set(brandId, { on: !!on, day }); }
 
 /* ---------- the menu ---------- */
+/* The new look only (look.js): "All channels" leads Ads, one table of every source (pages/ads/channels.js). The old look
+   keeps its four platform tabs, unchanged. */
+export const ALL_CHANNELS_TAB = t('channels', 'All channels');
 const tabsFor = (line, brand) => {
-  if (line.id !== 'ads' || !brand || !Array.isArray(brand.connections)) return line.tabs;
+  if (line.id !== 'ads') return line.tabs;
+  const lead = isV7() ? [ALL_CHANNELS_TAB] : [];
+  if (!brand || !Array.isArray(brand.connections)) return [...lead, ...line.tabs];
   const on = line.tabs.filter(x => brand.connections.includes(x.id));
-  return on.length ? on : line.tabs;
+  return [...lead, ...(on.length ? on : line.tabs)];
 };
 const shape = (l, brand) => ({ ...l, tabs: tabsFor(l, brand), count: null });
 

@@ -38,6 +38,7 @@ export const ROUTE_FIXTURES = [
   { worker: 'profit', path: '/api/hub/ad-days', fixture: 'ad-days', byAct: true },
   { worker: 'profit', path: '/api/hub/ad-days-each', fixture: 'ad-days-each', byAct: true },
   { worker: 'profit', path: '/api/hub/orders', fixture: 'hub-orders', byAct: true },
+  { worker: 'profit', path: '/api/hub/sources', fixture: q => (q.get('source') ? 'hub-sources-list' : 'hub-sources'), byAct: true, known: ['hub-sources', 'hub-sources-list'] },
   { worker: 'profit', path: '/api/hub/live', fixture: 'hub-live', byAct: true },
   { worker: 'profit', path: '/api/season/war', fixture: 'season-war', byAct: true },
   { worker: 'profit', path: '/api/brand/rules', fixture: 'brand-rules', byAct: true },
@@ -137,7 +138,7 @@ export async function fixture(name) {
    read (store sales today = the sum of the hours), and every total is the sum of those days, scaled from the week by
    the same factor (ratios are left alone: both parts scale together). A fixture's own `_windows` block wins. Sample
    only; the worker never sees this. */
-const SCALE_FIXTURES = /^(client|overview|hub-store|hub-paid-(all|meta|google)|google-ads|hub-creative)$/;
+const SCALE_FIXTURES = /^(client|overview|hub-store|hub-paid-(all|meta|google)|hub-sources|google-ads|hub-creative)$/;
 const RATIO_KEYS = /^(mer|amer|aov|new_aov|cac|roas|cpa|ctr|cpm|cpc|frequency|hook|hold|conversion|cvr|rate|share|pct|margin|ncpa|cpl|target_cpa|target_roas|budget|age|hour|span|days|daily_budget|min_spend|cap)$|_(rate|pct|share|roas|cpa|ctr|mer)$/;
 const SKIP_KEYS = new Set(['goals', 'goal', 'goals_list', 'goals_saved', 'plan', 'hours', 'account', 'tags', '_windows', 'window', 'prev_window', 'mtd']);
 const dayList = (from, to) => { const out = []; for (let d = from; d && d <= to && out.length < 400; d = nextDayISO(d)) out.push(d); return out; };

@@ -31,7 +31,10 @@
      "platform_revenue": 390,
      "prev_revenue": 90,
      "prev_spend": 60,
-     "nc": 1
+     "nc": 1,
+     "impressions": 0,
+     "clicks": 0,
+     "platform_purchases": 0
     },
     {
      "id": "google",
@@ -42,7 +45,10 @@
      "platform_revenue": 450,
      "prev_revenue": 0,
      "prev_spend": 100,
-     "nc": 0
+     "nc": 0,
+     "impressions": 0,
+     "clicks": 0,
+     "platform_purchases": 0
     },
     {
      "id": "tiktok",
@@ -53,7 +59,10 @@
      "platform_revenue": 144,
      "prev_revenue": 0,
      "prev_spend": 80,
-     "nc": 0
+     "nc": 0,
+     "impressions": 0,
+     "clicks": 0,
+     "platform_purchases": 0
     },
     {
      "id": "amazon",

@@ -18,6 +18,7 @@
  *   GET /api/hub/orders?act=&model=&ad=|adset=|campaign=|platform=&days|from&to
  *   GET /api/hub/customer?act=&customer=
  *   GET /api/hub/paths?act=&from&to   the paid ad clicks behind each order: overlap, paths, flow (paths.js, v6 Customers)
+ *   GET /api/hub/sources?act=&from&to[&source=]   sales no ad platform was credited with, by source (unpaid.js, v7 Ads > All channels)
  *   GET /api/hub/live?act=           today so far, live from Triple Whale (the top-bar chip; also /api/hub/today?live=1)
  *   GET /api/hub/today?act=          the media buyer's list: ad set calls over the last 7 days of attribution
  *   GET /api/hub/yesterday?act=      a verdict per brand per day for 14 days, and the detail behind the last one
@@ -34,6 +35,7 @@ import { storeSwitchMany, markSource, sourceOf, storeTag, SHOP_METRICS, readShop
 import { memo } from './memo.js';
 import { ALL_MODELS, isLocusModel, attrLabel, touchModel, sideModels, attrModeOf, modelFor, oneBrandAsked } from './attrsource.js';
 import { pathsFrom, topAds, trimRows, pathsWindow, pathsKey, PATHS_CAP_ROWS } from './paths.js';
+import { unpaidFrom, listFrom, sourcesWindow, sourceKey, UNPAID_SQL, UNPAID_LIST_SQL, FIRST_TOUCH_SQL } from './unpaid.js';
 /* Speed (2026-10-26): the buyer's list is built once for a page that asks for /api/hub/kept and /api/hub/today at the
    same moment (in-flight calls share, then 20 seconds), and the Agency view's command answer is kept 3 minutes. Keys
    are the exact brand list asked for, and a write clears both (memo.js). The answers are unchanged. */
@@ -120,6 +122,28 @@ export async function handleHub(ctx) {
       const pw = pathsWindow(w, ctx.addDays);
       const ans = await memo(pathsKey(a.act_id, pw.from, pw.to), 600e3, () => pathsFor(env, a, pw.from, pw.to));
       return json({ ...ans, cut: pw.cut });
+    }
+    /* v7 Ads > All channels (2026-12-02): the unpaid rows. One brand, last platform click only (unpaid.js). Memo keyed like paths. */
+    if (path === '/api/hub/sources') {
+      if (act === 'all' || accts.length !== 1) return json({ error: 'act is required' }, 400);
+      const a = accts[0];
+      const first = await memo(`sources-first|${a.act_id}`, 600e3, () => env.DB.prepare(FIRST_TOUCH_SQL).bind(a.act_id).first().then(r => (r && r.d) || null));
+      const sw = sourcesWindow(win(a), ctx.addDays, first);
+      const one = url.searchParams.get('source');
+      if (one != null) {
+        const k = sourceKey(one);
+        if (sw.empty) return json({ act_id: a.act_id, from: sw.from, to: sw.to, cut: sw.cut, source: k, list: [] });
+        try {
+          const list = await memo(`sources-list|${a.act_id}|${sw.from}|${sw.to}|${k}`, 600e3, async () => listFrom((await env.DB.prepare(UNPAID_LIST_SQL).bind(a.act_id, sw.from, sw.to, k).all()).results));
+          return json({ act_id: a.act_id, from: sw.from, to: sw.to, cut: sw.cut, source: k, list });
+        } catch (e) { return json({ error: 'Could not load orders: ' + (e?.message || e) }, 500); }
+      }
+      if (sw.empty) return json({ ...unpaidFrom([], { act_id: a.act_id, from: sw.from, to: sw.to }), cut: sw.cut });
+      const ans = await memo(`sources|${a.act_id}|${sw.from}|${sw.to}`, 600e3, async () => {
+        const { results } = await env.DB.prepare(UNPAID_SQL).bind(a.act_id, sw.from, sw.to).all();
+        return unpaidFrom(results, { act_id: a.act_id, from: sw.from, to: sw.to });
+      });
+      return json({ ...ans, cut: sw.cut });
     }
     if (path === '/api/hub/customer') return json(await customerFor(env, accts[0], url.searchParams.get('customer') || ''));
     if (path === '/api/hub/find') {
@@ -1166,6 +1190,9 @@ function twPlatformFrom(ctx, a, w, model, P, piv, byDate) {
 }
 
 /* ---------- Paid > All channels ---------- */
+/** The platform's own delivery and count on a paid row (2026-12-02, v7 Ads > All channels: CPM, CPC and the platform's
+    purchases beside Triple Whale's). Additive keys; the engine copy is engine/worker/src/ads/allchannels.js delivery. */
+export const delivery = c => ({ impressions: c?.impressions ?? null, clicks: c?.clicks ?? null, platform_purchases: c?.platform_purchases ?? null });
 function channelRows(ctx, a, w, meta, g, t, piv, ncBy) {
   const rng = (from, to) => ({
     pin: sumM(piv, 'pinterestSpend', from, to) ?? sumM(piv, 'pinterestAdsSpend', from, to) ?? sumM(piv, 'pi_adCost', from, to),
@@ -1175,9 +1202,9 @@ function channelRows(ctx, a, w, meta, g, t, piv, ncBy) {
   });
   const cr = rng(w.from, w.to), pr = w.pf ? rng(w.pf, w.pt) : null;
   const rows = [
-    { id: 'meta', label: 'Meta', spend: meta.cur.spend, revenue: meta.cur.revenue, purchases: meta.cur.purchases, platform_revenue: meta.cur.platform_revenue, prev_revenue: meta.prev?.revenue ?? null, prev_spend: meta.prev?.spend ?? null, nc: ncBy.meta || 0 },
-    { id: 'google', label: 'Google', spend: g.cur.spend, revenue: g.cur.revenue, purchases: g.cur.purchases, platform_revenue: g.cur.platform_revenue, prev_revenue: g.prev?.revenue ?? null, prev_spend: g.prev?.spend ?? null, nc: ncBy.google || 0 },
-    { id: 'tiktok', label: 'TikTok', spend: t.cur.spend, revenue: t.cur.revenue, purchases: t.cur.purchases, platform_revenue: t.cur.platform_revenue, prev_revenue: t.prev?.revenue ?? null, prev_spend: t.prev?.spend ?? null, nc: ncBy.tiktok || 0 },
+    { id: 'meta', label: 'Meta', spend: meta.cur.spend, revenue: meta.cur.revenue, purchases: meta.cur.purchases, platform_revenue: meta.cur.platform_revenue, prev_revenue: meta.prev?.revenue ?? null, prev_spend: meta.prev?.spend ?? null, nc: ncBy.meta || 0, ...delivery(meta.cur) },
+    { id: 'google', label: 'Google', spend: g.cur.spend, revenue: g.cur.revenue, purchases: g.cur.purchases, platform_revenue: g.cur.platform_revenue, prev_revenue: g.prev?.revenue ?? null, prev_spend: g.prev?.spend ?? null, nc: ncBy.google || 0, ...delivery(g.cur) },
+    { id: 'tiktok', label: 'TikTok', spend: t.cur.spend, revenue: t.cur.revenue, purchases: t.cur.purchases, platform_revenue: t.cur.platform_revenue, prev_revenue: t.prev?.revenue ?? null, prev_spend: t.prev?.spend ?? null, nc: ncBy.tiktok || 0, ...delivery(t.cur) },
     { id: 'pinterest', label: 'Pinterest', spend: cr.pin, revenue: null, purchases: null, platform_revenue: null, prev_revenue: null, prev_spend: pr?.pin ?? null, nc: ncBy.pinterest || 0 },
     { id: 'amazon', label: 'Amazon ads', spend: cr.amzSpend, revenue: cr.amzRev, purchases: null, platform_revenue: null, prev_revenue: pr?.amzRev ?? null, prev_spend: pr?.amzSpend ?? null, nc: 0 },
     { id: 'email', label: 'Email and SMS', spend: null, revenue: cr.email, purchases: null, platform_revenue: null, prev_revenue: pr?.email ?? null, prev_spend: null, campaigns: cr.camp, flows: cr.flows, nc: ncBy.klaviyo || 0 },

@@ -2395,3 +2395,168 @@ export async function allBrandsMer() {
 /* Meta's raw status words read as the app's words ("ACTIVE -> PAUSED" is "On -> Off") */
 const STATUS_WORD = { ACTIVE: 'On', PAUSED: 'Off', ARCHIVED: 'Archived', DELETED: 'Deleted', PENDING_REVIEW: 'In review', DISAPPROVED: 'Rejected', IN_PROCESS: 'Processing', PENDING_PROCESS: 'Processing', CAMPAIGN_PAUSED: 'Campaign off', ADSET_PAUSED: 'Ad set off' };
 export const plainStatus = t => String(t).replace(/\b(ACTIVE|PAUSED|ARCHIVED|DELETED|PENDING_REVIEW|DISAPPROVED|IN_PROCESS|PENDING_PROCESS|CAMPAIGN_PAUSED|ADSET_PAUSED)\b/g, w => STATUS_WORD[w]);
+
+/* ======================= Ads > All channels (v7, 2026-12-02) =======================
+   One row per source, paid and unpaid, like Triple Whale's Attribution > All channels. Two reads:
+     /api/hub/paid?platform=all   the paid rows: each platform's own spend, impressions, clicks, purchases and sales
+                                  (platform_*), and the credited purchases and sales on the picked model
+     /api/hub/sources             the unpaid rows: orders with no paid ad touch under last platform click, by the order's
+                                  own source (Klaviyo, Attentive, Shop app, organic...), Triple Whale's order totals
+   Spend, CPM and CPC come from the platforms; purchases, sales, ROAS, CPA and AOV in the credited columns follow the
+   picked model. A cell that cannot be read is null with a why (the page shows a dash and the why on hover).
+   channelRowsFrom is pure (tests/channels.mjs); allChannels does the reads. */
+export const CHANNEL_INFO = {
+  meta: { label: 'Meta', logo: 'meta', tab: 'meta' },
+  google: { label: 'Google Ads', logo: 'google', tab: 'google' },
+  tiktok: { label: 'TikTok', logo: 'tiktok', tab: 'tiktok' },
+  pinterest: { label: 'Pinterest', logo: 'pinterest', tab: null },
+  snapchat: { label: 'Snapchat', logo: 'snapchat', tab: null, ads: true },
+  youtube: { label: 'YouTube', logo: 'youtube', ads: true },
+  bing: { label: 'Microsoft Ads', logo: null, ads: true },
+  microsoft: { label: 'Microsoft Ads', logo: null, ads: true },
+  reddit: { label: 'Reddit', logo: null, ads: true },
+  applovin: { label: 'AppLovin', logo: null, ads: true },
+  amazon: { label: 'Amazon ads', logo: 'amazon', tab: 'amazon' },
+  klaviyo: { label: 'Klaviyo', logo: 'klaviyo', page: 'email' },
+  attentive: { label: 'Attentive', logo: 'attentive', page: 'email' },
+  postscript: { label: 'Postscript', logo: null, page: 'email' },
+  shop_app: { label: 'Shop app', logo: null },
+  postpilot: { label: 'PostPilot', logo: null },
+  organic: { label: 'Organic, direct and not attributed', logo: null },
+};
+const unpaidKey = s => { const k = String(s || 'organic').toLowerCase(); return k === 'shop' ? 'shop_app' : k; };
+const titleWord = s => String(s || '').replace(/[_-]+/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
+/** The words behind a dash, one per reason. */
+export const CHANNEL_WHY = {
+  noSpend: 'Not an ad channel: no spend',
+  noDelivery: 'Not in this read yet: the worker update that sends impressions, clicks and the platform count is not live',
+  noPlatformCount: 'No platform count for this source',
+  klaviyoCount: 'Klaviyo’s own order count is not read here; its own sales are',
+  amazonOwn: 'Triple Whale does not credit Amazon ads; the sales are Amazon’s own number',
+  pinterestCredit: 'Pinterest’s results are not read yet, only its spend',
+  lastClickOnly: 'Unpaid sources are read on Last click only (one source is kept per order)',
+  pending: 'Triple Whale’s credit lands overnight',
+  sourcesDown: 'The unpaid sources read did not answer',
+  none: 'Nothing to divide by',
+  adsNoSpend: 'An ad platform whose spend is not read here: Triple Whale orders only',
+  paidTotal: 'Paid ads total: the paid rows only (their Triple Whale sales and purchases over their spend). Email, SMS and organic have no spend',
+};
+
+/** The All channels rows and total. all: the brand row of /api/hub/paid?platform=all ({ rows, paid }) or null.
+    sources: the /api/hub/sources answer or null; sourcesError: why it is null. send: the model's send value.
+    -> { rows: [{ id, label, logo, kind, tab, page, spend, impressions, clicks, cpm, cpc, platformPurchases,
+         twPurchases, platformSales, twSales, roas, cpa, aov, why: { column: text } }], total, notes, pending, lastClick } */
+export function channelRowsFrom({ all = null, sources = null, sourcesError = null, send = 'lastPlatformClick' } = {}) {
+  const pending = !!(all && all.paid && all.paid.attr_pending);
+  const lastClick = send === 'lastPlatformClick';
+  const out = [];
+  const row = (id, kind, x) => {
+    const info = CHANNEL_INFO[id] || { label: titleWord(id), logo: null };
+    return { id, label: info.label, logo: info.logo || null, kind, tab: info.tab || null, page: info.page || null,
+      spend: null, impressions: null, clicks: null, platformPurchases: null, twPurchases: null, platformSales: null, twSales: null, why: {}, ...x };
+  };
+  let email = null;
+  for (const r of (all && all.rows) || []) {
+    if (!r || r.id === 'rest') continue;
+    if (r.id === 'email') { email = r; continue; }
+    const delivery = 'impressions' in r || 'clicks' in r;
+    const x = row(r.id, 'paid', { spend: num(r.spend), impressions: num(r.impressions), clicks: num(r.clicks),
+      platformPurchases: num(r.platform_purchases), platformSales: num(r.platform_revenue), twPurchases: num(r.purchases), twSales: num(r.revenue) });
+    if (!delivery) { x.why.cpm = x.why.cpc = CHANNEL_WHY.noDelivery; if (r.platform_purchases === undefined) x.why.platformPurchases = CHANNEL_WHY.noDelivery; }
+    if (r.id === 'amazon') {
+      x.platformSales = num(r.revenue); x.twSales = null; x.twPurchases = null;
+      x.why.twSales = x.why.twPurchases = x.why.platformPurchases = CHANNEL_WHY.amazonOwn; x.why.cpm = x.why.cpc = 'Amazon’s delivery is not read here';
+    }
+    if (r.id === 'pinterest') { x.why.twSales = x.why.twPurchases = x.why.platformSales = x.why.platformPurchases = CHANNEL_WHY.pinterestCredit; x.why.cpm = x.why.cpc = 'Pinterest’s delivery is not read here'; }
+    if (pending && ['meta', 'google', 'tiktok'].includes(r.id)) { x.twSales = x.twPurchases = null; x.why.twSales = x.why.twPurchases = CHANNEL_WHY.pending; }
+    out.push(x);
+  }
+  /* the unpaid rows: Triple Whale's last platform click orders with no paid ad touch */
+  const list = sources && Array.isArray(sources.sources) ? sources.sources : null;
+  const unpaid = new Map();
+  if (list) for (const s of list) {
+    const id = unpaidKey(s.source);
+    const prev = unpaid.get(id);
+    unpaid.set(id, { orders: (prev ? prev.orders : 0) + (num(s.orders) || 0), revenue: r2((prev ? prev.revenue : 0) + (num(s.revenue) || 0)) });
+  }
+  /* Klaviyo's own sales (hub/paid's email row) sit beside Triple Whale's on the Klaviyo row */
+  if (email && num(email.revenue) != null && !unpaid.has('klaviyo')) unpaid.set('klaviyo', null);
+  for (const [id, v] of unpaid) {
+    const x = row(id, 'unpaid', {});
+    x.why.spend = x.why.cpm = x.why.cpc = (CHANNEL_INFO[id] || {}).ads ? CHANNEL_WHY.adsNoSpend : CHANNEL_WHY.noSpend;
+    x.why.platformPurchases = id === 'klaviyo' ? CHANNEL_WHY.klaviyoCount : CHANNEL_WHY.noPlatformCount;
+    if (id === 'klaviyo' && email && num(email.revenue) != null) x.platformSales = num(email.revenue); else x.why.platformSales = CHANNEL_WHY.noPlatformCount;
+    if (!lastClick) x.why.twPurchases = x.why.twSales = CHANNEL_WHY.lastClickOnly;
+    else if (v) { x.twPurchases = v.orders; x.twSales = v.revenue; }
+    else x.why.twPurchases = x.why.twSales = list ? 'No orders from this source without a paid ad touch' : CHANNEL_WHY.sourcesDown + (sourcesError ? ': ' + sourcesError : '');
+    out.push(x);
+  }
+  if (!list && !out.some(r => r.id === 'organic')) {
+    const x = row('organic', 'unpaid', { label: 'Email, SMS, organic and direct' });
+    x.why.spend = x.why.cpm = x.why.cpc = CHANNEL_WHY.noSpend;
+    x.why.platformPurchases = x.why.platformSales = CHANNEL_WHY.noPlatformCount;
+    x.why.twPurchases = x.why.twSales = CHANNEL_WHY.sourcesDown + (sourcesError ? ': ' + sourcesError : '');
+    out.push(x);
+  }
+  for (const x of out) {
+    x.cpm = x.why.cpm ? null : div(x.spend * 1000, x.impressions);
+    x.cpc = x.why.cpc ? null : div(x.spend, x.clicks);
+    x.roas = x.spend > 0 ? div(x.twSales, x.spend) : null;
+    x.cpa = x.spend > 0 ? div(x.spend, x.twPurchases) : null;
+    x.aov = div(x.twSales, x.twPurchases);
+    if (x.kind === 'unpaid') x.why.roas = x.why.cpa = x.why.spend;
+    for (const k of ['cpm', 'cpc', 'roas', 'cpa', 'aov']) if (x[k] == null && !x.why[k]) x.why[k] = x.why.twSales && k !== 'cpm' && k !== 'cpc' ? x.why.twSales : CHANNEL_WHY.none;
+  }
+  /* paid first by spend, then unpaid by credited sales, organic last */
+  const rank = r => (r.kind === 'paid' ? 0 : r.id === 'organic' ? 2 : 1);
+  out.sort((a, b) => rank(a) - rank(b) || (a.kind === 'paid' ? (b.spend || 0) - (a.spend || 0) : (b.twSales || 0) - (a.twSales || 0)));
+  const add = (k, rows = out) => { const v = rows.map(r => r[k]).filter(okNum); return v.length ? r2(v.reduce((t, n) => t + +n, 0)) : null; };
+  const dRows = out.filter(r => okNum(r.impressions) && okNum(r.spend) && !r.why.cpm), cRows = out.filter(r => okNum(r.clicks) && okNum(r.spend) && !r.why.cpc);
+  const total = { id: 'total', label: 'Total', spend: add('spend'), impressions: add('impressions', dRows), clicks: add('clicks', cRows),
+    platformPurchases: add('platformPurchases'), twPurchases: add('twPurchases'), platformSales: add('platformSales'), twSales: add('twSales') };
+  total.cpm = div(add('spend', dRows) * 1000, total.impressions);
+  total.cpc = div(add('spend', cRows), total.clicks);
+  /* ROAS and CPA on the total are the PAID rows' only: unpaid sales and orders have no spend behind them */
+  const paid = out.filter(r => r.kind === 'paid' && okNum(r.spend) && r.spend > 0);
+  const pSpend = add('spend', paid), pSales = add('twSales', paid.filter(r => okNum(r.twSales))), pOrders = add('twPurchases', paid.filter(r => okNum(r.twPurchases)));
+  const sSales = add('spend', paid.filter(r => okNum(r.twSales))), sOrders = add('spend', paid.filter(r => okNum(r.twPurchases)));
+  total.roas = sSales > 0 ? div(pSales, sSales) : null;
+  total.cpa = sOrders > 0 ? div(sOrders, pOrders) : null;
+  total.paidSpend = pSpend;
+  total.aov = div(total.twSales, total.twPurchases);
+  total.why = { roas: CHANNEL_WHY.paidTotal, cpa: CHANNEL_WHY.paidTotal };
+  const notes = ['An order credited to two ad platforms counts in each, as in Triple Whale, so the total can run over the store’s orders.'];
+  return { rows: out, total, notes, pending, lastClick };
+}
+
+/** allChannels(brand, win, opts): the All channels table for one brand (opts.model: the picked model id). -> the
+    channelRowsFrom answer plus { state, stateNote, asOf, window, currency, model: { id, label, send, logo }, cut } */
+export async function allChannels(brand, win, opts = {}) {
+  const b = full(brand);
+  if (b === 'all') return { rows: [], total: null, notes: [], state: 'pending', stateNote: 'One brand at a time', window: win, model: null };
+  win = winOf(b, win);
+  const m = modelOf(opts.model || attribution());
+  const send = m.send || 'lastPlatformClick';
+  const [paid, srcs] = await Promise.all([
+    load(`/api/hub/paid?platform=all&${qs(b, win)}&cmp=prev&model=${send}`, 'profit', { maxAge: age(win), fresh: opts.fresh }),
+    load(`/api/hub/sources?${qs(b, win)}`, 'profit', { maxAge: age(win), fresh: opts.fresh }),
+  ]);
+  const all = paid.data && Array.isArray(paid.data.brands) ? paid.data.brands.find(x => !x.act_id || x.act_id === b.id) || null : null;
+  const srcOk = srcs.data && Array.isArray(srcs.data.sources) ? srcs.data : null;
+  const sErr = srcOk ? null : srcs.error ? String(srcs.error.message || srcs.error) : 'no answer';
+  const made = channelRowsFrom({ all, sources: srcOk, sourcesError: sErr, send });
+  return { ...made, state: paid.error ? 'error' : all ? 'ok' : 'pending', stateNote: paid.error ? String(paid.error.message || paid.error) : null,
+    window: win, currency: cur(b), asOf: [paid.asOf, srcOk ? srcs.asOf : null].filter(Boolean).map(t => new Date(t).toISOString()).sort()[0] || null,
+    model: { id: m.id, label: modelLabel(m.id), send, logo: m.logo || null }, cut: srcOk && srcOk.cut ? srcOk.cut : null };
+}
+
+/** channelOrders(brand, win, source): one unpaid source's newest orders (date, total, new customer; no customer or order
+    id), the All channels drill-in. -> { list, state, stateNote, asOf, cut } */
+export async function channelOrders(brand, win, source) {
+  const b = full(brand);
+  win = winOf(b, win);
+  const r = await load(`/api/hub/sources?${qs(b, win)}&source=${enc(source)}`, 'profit', { maxAge: age(win) });
+  const list = r.data && Array.isArray(r.data.list) ? r.data.list.map(o => ({ date: o.date, total: num(o.total), new: o.new == null ? null : !!o.new })) : null;
+  return { list: list || [], state: list ? 'ok' : r.error ? 'error' : 'pending', stateNote: r.error ? String(r.error.message || r.error) : null,
+    asOf: r.asOf ? new Date(r.asOf).toISOString() : null, cut: (r.data && r.data.cut) || null };
+}

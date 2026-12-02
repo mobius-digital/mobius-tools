@@ -27,7 +27,10 @@
      "platform_revenue": 56200,
      "prev_revenue": 44200,
      "prev_spend": 18100,
-     "nc": 330
+     "nc": 330,
+     "impressions": 1164706,
+     "clicks": 16306,
+     "platform_purchases": 613
     },
     {
      "id": "google",
@@ -38,7 +41,10 @@
      "platform_revenue": 18600,
      "prev_revenue": 13900,
      "prev_spend": 4400,
-     "nc": 96
+     "nc": 96,
+     "impressions": 300000,
+     "clicks": 3300,
+     "platform_purchases": 210
     },
     {
      "id": "email",

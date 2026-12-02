@@ -17,9 +17,12 @@ function range(piv, from, to) {
     blended: s('blendedAds'), revenue: (s('netSales') ?? 0) - (s('totalNetTaxes') ?? 0), nc: s('newCustomersOrders') };
 }
 
+/* The platform's own delivery and count on a paid row (2026-12-02, v7 Ads > All channels). Same as hub.js delivery. */
+export const delivery = c => ({ impressions: c?.impressions ?? null, clicks: c?.clicks ?? null, platform_purchases: c?.platform_purchases ?? null });
+
 function platformRow(id, label, p, nc) {
   return { id, label, spend: p.cur.spend, revenue: p.cur.revenue, purchases: p.cur.purchases, platform_revenue: p.cur.platform_revenue,
-    prev_revenue: p.prev?.revenue ?? null, prev_spend: p.prev?.spend ?? null, nc: nc || 0 };
+    prev_revenue: p.prev?.revenue ?? null, prev_spend: p.prev?.spend ?? null, nc: nc || 0, ...delivery(p.cur) };
 }
 
 function rowsOf(meta, g, t, cur, prev, fresh) {
