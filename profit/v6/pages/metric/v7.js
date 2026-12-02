@@ -281,6 +281,7 @@ function headControls(S, io) {
   const more = menuButton('More', [
     { label: 'Copy link', icon: 'link', onPick: async () => { try { await navigator.clipboard.writeText(location.href); toast('Link copied'); } catch { toast('This browser would not copy the link', { tone: 'bad' }); } } },
     { label: 'Download CSV', icon: 'arrow-down', onPick: () => downloadCsv(S) },
+    ...(['store_mer', 'new_customer_mer', 'cac'].includes(S.key) && S.brand && S.brand.slug ? [{ label: 'Edit costs', icon: 'edit', onPick: () => { location.hash = `#/brand/${encodeURIComponent(S.brand.slug)}/settings/index?s=costs`; } }] : []),
     { label: 'Copy as a picture', icon: 'image', onPick: () => { const b = shareButton({ target: () => S.body.querySelector('.v7m'), title: (S.m && S.m.label) || '', range: winText(S.win), brand: S.brand && S.brand.name }); b.style.display = 'none'; document.body.append(b); b.click(); setTimeout(() => b.remove(), 30000); } },
   ], { iconOnly: true, icon: 'more', size: 'sm' });
   box.replaceChildren(win, cmp, more);

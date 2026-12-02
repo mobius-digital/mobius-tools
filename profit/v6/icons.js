@@ -53,6 +53,7 @@ const ICON = {
   lock: p('M7 11V8a5 5 0 0 1 10 0v3M5 11h14v9H5z'),
   plug: p('M9 3v5M15 3v5M6 8h12v3a6 6 0 0 1-12 0zM12 17v4'),
   clock: '<circle cx="12" cy="12" r="9"/>' + p('M12 7v5l3 2'),
+  pin: '<path d="M15 4l5 5-3 1-3.5 3.5L13 18l-7-7 4.5-.5L14 7z"/><path d="M9 15l-4.5 4.5"/>',
   drag: '<circle cx="9" cy="6" r="1.3"/><circle cx="15" cy="6" r="1.3"/><circle cx="9" cy="12" r="1.3"/><circle cx="15" cy="12" r="1.3"/><circle cx="9" cy="18" r="1.3"/><circle cx="15" cy="18" r="1.3"/>',
   sun: '<circle cx="12" cy="12" r="4"/>' + p('M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4'),
   moon: p('M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5z'),

@@ -15,7 +15,8 @@
        -> <div class="ht"> ; chart: a node the page drew (its own trend), or trend: { series: [values], labels,
           ghost, ghostLabel, format, goal, goalLabel } for the plain spark */
 
-import { h, ic, svgNode, srcIcon } from '../kit.js';
+import { h, ic, svgNode, srcIcon, tooltip } from '../kit.js';
+import { isV7 } from '../look.js';
 import { bigNumber } from './number.js';
 import { deltaChip } from './blocks.js';
 import { spark } from './ember.js';
@@ -76,7 +77,11 @@ export function kpiTile(o = {}) {
   const goal = o.goal != null && isFinite(+o.goal) ? +o.goal : null;
   const status = o.status !== undefined ? o.status : live && o.value != null && goal != null ? goalStatus(o.value, goal, better === 'down' ? 'down' : 'up') : null;
   const big = o.size === 'l' || o.size === 'wide';
-  const head = h('div', { class: 'ht-h' }, logoOf(o), h('span', { class: 'ht-l' }, o.label), h('span', { class: 'sp' }), chip);
+  const lab = h('span', { class: 'ht-l' }, o.label);
+  /* v7: the name explains itself on hover, the way Triple Whale's tiles do: what it is, then the equation */
+  const def = isV7() && o.key ? CATALOG[o.key] : null;
+  if (def && (def.definition || def.formula)) { lab.classList.add('ht-l-def'); lab.tabIndex = 0; tooltip(lab, () => [h('b', null, o.label), def.definition ? h('span', null, def.definition) : null, def.formula ? h('span', { class: 'tip-eq' }, o.label + ' = ' + def.formula) : null].filter(Boolean)); }
+  const head = h('div', { class: 'ht-h' }, logoOf(o), lab, h('span', { class: 'sp' }), chip);
   let val;
   if (st === 'not_connected') val = h('div', { class: 'ht-v' }, h('span', { class: 'hm-off' }, ic('plug'), 'Not connected', o.connectHref !== false ? h('a', { class: 'hm-conn', href: o.connectHref || '#/settings/connections' }, 'Connect') : null));
   else if (st === 'error') val = h('div', { class: 'ht-v' }, h('span', { class: 'hm-off' }, ic('alert'), o.errorText || 'Could not load'));

@@ -12,6 +12,7 @@
 import { h, ic } from '../kit.js';
 import { popover, toast, confirm } from './overlay.js';
 import { reduced } from '../motion.js';
+import { isV7 } from '../look.js';
 import { SIZES, loadLayout, saveLayout, resetLayout, moveTile, nudgeTile, resizeTile, stepSize, addTile, removeTile, addSection } from './layout.js';
 
 const SIZE_LABEL = { s: 'S', m: 'M', l: 'L', wide: 'Wide' };
@@ -108,7 +109,18 @@ export function tileGrid(o = {}) {
     /* customize: ONE outline on the tile and the controls in a strip on top of it (never a box inside a box, never
        over the content's own share button) */
     const strip = editing ? h('div', { class: 't-edit no-export' }, grip, h('span', { class: 't-name' }, labelOf(t)), h('span', { class: 'sp' }), tools) : null;
-    const node = h('div', { class: `tile sz-${t.size}${isSec ? ' t-sec' : ''}${editing ? ' editing' : ''}`, role: 'listitem', dataset: { id: t.id, i: String(index) }, 'aria-label': labelOf(t) }, strip, body);
+    /* v7 (Triple Whale's Summary): no edit mode. Hovering a tile shows its drag handle and, for a number, its pin; a
+       drop saves at once (the same commit as Edit layout); the keyboard moves it from the handle too */
+    const v7 = isV7() && !editing && !isSec;
+    let hov = null;
+    if (v7) {
+      const pinOn = o.pins && o.pins.isOn(t);
+      const pin = o.pins && o.pins.can(t) ? h('button', { type: 'button', class: 't-pin' + (pinOn ? ' on' : ''), 'aria-pressed': String(!!pinOn), 'aria-label': (pinOn ? 'Unpin ' : 'Pin ') + labelOf(t) }, ic('pin')) : null;
+      if (pin) pin.addEventListener('click', e => { e.stopPropagation(); const on = o.pins.toggle(t); pin.classList.toggle('on', on); pin.setAttribute('aria-pressed', String(on)); pin.setAttribute('aria-label', (on ? 'Unpin ' : 'Pin ') + labelOf(t)); say(labelOf(t) + (on ? ' pinned' : ' unpinned')); });
+      hov = h('div', { class: 't-hov no-export' }, grip, pin);
+    }
+    const node = h('div', { class: `tile sz-${t.size}${isSec ? ' t-sec' : ''}${editing ? ' editing' : ''}${v7 ? ' v7t' : ''}`, role: 'listitem', dataset: { id: t.id, i: String(index) }, 'aria-label': labelOf(t) }, strip, hov, body);
+    if (v7) wireGrip(grip, node, t);
     if (!isSec && o.onOpen && !editing) { node.classList.add('t-open'); node.tabIndex = 0; node.addEventListener('click', e => { if (e.target.closest('button, a, input, select, [contenteditable]')) return; o.onOpen(t); }); node.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target === node) o.onOpen(t); }); }
     if (editing) wireGrip(grip, node, t);
     return node;
