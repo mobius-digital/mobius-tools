@@ -145,6 +145,62 @@ await ok('placement: right of the guide and above the dot; flips at all four edg
   ch.wrap.remove(); HT.hideTip();
 });
 
+await ok('the box keeps its 12px gap from the guide in a moved or scaled container (a pop-up sliding in)', () => {
+  /* a pop-up at x 900 scaled to 0.5: the wrap is 400px wide in its own px, 200px on screen */
+  const wrap = new El('div'); wrap.rect = { left: 900, top: 200, width: 200, height: 100 }; wrap.w = 400; wrap.h = 200;
+  const svg = new El('svg'); svg.rect = { left: 900, top: 200, width: 200, height: 100 };
+  wrap.append(svg); document.body.append(wrap);
+  const c = HT.chartHover(wrap, svg, { n: 4, xAt: i => (i + 0.5) / 4, yAt: () => 0.5, content: () => ({ title: 'Nov 27 (Fri)', rows: [{ name: 'Sales', value: '$1', sw: 'bar' }] }) });
+  c.show(1, { glide: false });
+  const gx = 900 + 0.375 * 200, dy = 250;
+  const b = tipBox();
+  assert.equal(b.left - gx, HT.GAP, 'the box starts 12px right of the guide on screen');
+  assert.equal(b.top + b.h, dy - HT.GAP, 'and ends 12px above the dot');
+  const g = wrap.querySelector('.vtip-guide'), d = wrap.querySelector('.vtip-dot');
+  assert.match(g.style.transform, /translate3d\(150px, 0px/, 'the guide in the box\'s own px (75 on screen / 0.5)');
+  assert.match(d.style.transform, /translate3d\(150px, 100px/, 'the dot too');
+  /* the sheet slides 16px left under a still bucket: the next move places the box again, the gap holds */
+  wrap.rect = { ...wrap.rect, left: 884 }; svg.rect = { ...svg.rect, left: 884 };
+  fireDoc('pointermove', { clientX: 884 + 0.375 * 200, clientY: 230 }); svg.fire('pointermove', { clientX: 884 + 0.375 * 200, clientY: 230 });
+  assert.equal(c.at(), 1); assert.equal(tipBox().left - (884 + 0.375 * 200), HT.GAP, 'no drift after the slide');
+  wrap.remove(); HT.hideTip();
+});
+
+await ok('a mark reads beside itself, never inside a tall mark', () => {
+  const B = { left: 8, top: 8, right: 1432, bottom: 892 };
+  const r = { left: 600, right: 640, top: 100, bottom: 800 };
+  let p = HT.placeTip({ x: r.right, xl: r.left, y: 450, mid: true, w: 170, h: 60, chart: r, bounds: B });
+  assert.equal(p.left, 652); assert.equal(p.top, 420, 'centered on the middle, right of the mark');
+  p = HT.placeTip({ x: 1420, xl: 1380, y: 450, mid: true, w: 170, h: 60, chart: { left: 1380, right: 1420, top: 100, bottom: 800 }, bounds: B });
+  assert.equal(p.side, 'left'); assert.equal(p.left + 170, 1380 - HT.GAP, 'left of the mark near the edge');
+  const el = new El('rect'); el.rect = { left: 600, top: 100, width: 40, height: 700 }; document.body.append(el);
+  HT.markHover(el, { title: 'Nov 27 (Fri)', rows: [{ name: 'Sales', value: '$1' }] });
+  el.fire('pointerenter', { pointerType: 'mouse' });
+  const b = tipBox();
+  assert.ok(b.left >= 640 || b.left + b.w <= 600, 'outside the mark');
+  el.fire('pointerleave', { pointerType: 'mouse' }); assert.ok(!tip().on);
+  el.remove();
+});
+
+await ok('a chart drawn again into the same box: listeners bind once, a still pointer keeps its reading', async () => {
+  const wrap = new El('div'); wrap.rect = { left: 100, top: 100, width: 400, height: 200 };
+  document.body.append(wrap);
+  const draw = () => { const s = new El('svg'); s.rect = { left: 100, top: 100, width: 400, height: 200 }; wrap.replaceChildren(s); return HT.chartHover(wrap, s, { n: 8, xAt: i => (i + 0.5) / 8, content: i => ({ title: 'B' + i, rows: [] }) }); };
+  const a = draw();
+  fireDoc('pointermove', { clientX: 100 + 2.5 * 50, clientY: 150 }); a.ctl.target.fire('pointermove', { clientX: 225, clientY: 150 });
+  assert.equal(a.at(), 2); assert.ok(tip().on);
+  const b = draw(); draw(); const c = draw();
+  assert.equal(wrap.listeners.focus.length, 1, 'focus bound once'); assert.equal(wrap.listeners.keydown.length, 1); assert.equal(wrap.listeners.blur.length, 1);
+  await new Promise(r => setTimeout(r, 5));
+  assert.ok(tip().on, 'the pointer never moved: the new drawing shows the same bucket');
+  assert.equal(c.at(), 2); assert.equal(tip().owner, c.ctl);
+  assert.equal(b.at(), -1);
+  /* the pointer had left: a redraw does not bring it back */
+  fireDoc('pointermove', { clientX: 5, clientY: 5 }); assert.ok(!tip().on);
+  draw(); await new Promise(r => setTimeout(r, 5)); assert.ok(!tip().on);
+  wrap.remove();
+});
+
 await ok('it always goes away: pointerleave, scroll, blur, tab switch, Escape, pointercancel, resize, route change', () => {
   const ch = makeChart();
   const cases = [
@@ -287,6 +343,8 @@ await ok('every new-look chart hover goes through the shared tooltip', () => {
     'pages/creative/ww/watch-view.js': /chartHover/, 'pages/gallery/parts.js': /chartHover/ };
   for (const [f, re] of Object.entries(uses)) assert.match(read(f), re, f);
   assert.doesNotMatch(read('pages/creative/ww/watch-view.js'), /svg\('title'/, 'no native title tooltips on the fatigue lines');
+  assert.doesNotMatch(read('pages/customers/v7.js'), /<title>/, 'no native title tooltips on the journey ribbons or overlap callouts');
+  assert.match(read('pages/customers/v7.js'), /markHover\(el,/);
   assert.doesNotMatch(read('pages/metric/v7.js'), /tip\.classList\.add\('on'\)/, 'the metric pop-up no longer draws its own box');
 });
 

@@ -92,18 +92,21 @@ export function deltaText(d) {
 /** Where the box goes. x: the guide's x, y: the dot's y (viewport px); w, h: the box; chart and bounds: rects
     ({ left, right, top, bottom }). The box sits right of the guide and above the dot; it flips left when the right
     side would cross the chart (or the bounds), below when there is no room above, and is clamped inside the bounds.
+    mid: true puts the box beside a mark instead (vertically centered on y, never above or below it), and xl is the
+    mark's left edge for the left side (x its right edge), so the box never sits inside a tall mark.
     -> { left, top, side: 'right' | 'left', below } */
-export function placeTip({ x, y, w, h, chart, bounds, gap = GAP }) {
+export function placeTip({ x, xl = x, y, w, h, chart, bounds, gap = GAP, mid = false }) {
   const B = bounds, C = chart || bounds;
-  const fitsR = lim => x + gap + w <= lim, fitsL = lim => x - gap - w >= lim;
+  const fitsR = lim => x + gap + w <= lim, fitsL = lim => xl - gap - w >= lim;
   let side;
   if (fitsR(Math.min(C.right, B.right))) side = 'right';
   else if (fitsL(Math.max(C.left, B.left))) side = 'left';
   else if (fitsR(B.right)) side = 'right';
   else if (fitsL(B.left)) side = 'left';
-  else side = B.right - x >= x - B.left ? 'right' : 'left';
-  let left = side === 'right' ? x + gap : x - gap - w;
+  else side = B.right - x >= xl - B.left ? 'right' : 'left';
+  let left = side === 'right' ? x + gap : xl - gap - w;
   left = Math.max(B.left, Math.min(B.right - w, left));
+  if (mid) return { left: Math.round(left), top: Math.round(Math.max(B.top, Math.min(B.bottom - h, y - h / 2))), side, below: false };
   const up = y - gap - h, down = y + gap;
   let below;
   if (up >= Math.max(C.top, B.top)) below = false;
@@ -180,6 +183,7 @@ function hideNow() {
   T.on = false;
   T.el.classList.remove('on');
   T.el.setAttribute('aria-hidden', 'true');
+  if (MO) { MO.disconnect(); MO = null; }
 }
 
 /* is the pointer at (x, y) still over the owner's target? A 1px slack keeps the edge pixel inside. */
@@ -261,7 +265,7 @@ function present(ctl, model, anchor, chartRect, { glide = true } = {}) {
   T.ctl = ctl;
   renderModel(el, typeof model === 'string' ? legacyModel(model, ctl.legacy || {}) : model || { title: '', rows: [] }, ctl.wrap);
   const w = el.offsetWidth || 180, h = el.offsetHeight || 60;
-  const p = placeTip({ x: anchor.x, y: anchor.y, w, h, chart: chartRect, bounds: viewport() });
+  const p = placeTip({ x: anchor.x, xl: anchor.xl, y: anchor.y, mid: anchor.mid, w, h, chart: chartRect, bounds: viewport() });
   const snap = !was || !glide || still();
   el.classList.toggle('snap', snap);
   el.dataset.side = p.side; el.dataset.below = p.below ? '1' : '0';
@@ -270,7 +274,17 @@ function present(ctl, model, anchor, chartRect, { glide = true } = {}) {
   el.classList.add('on');
   el.setAttribute('aria-hidden', 'false');
   T.on = true;
+  watchRedraw();
   return p;
+}
+
+/* a chart redrawn under a pointer that has not moved: the old drawing leaves the page, so its box goes with it (a
+   redraw in the same box hands the reading to the new drawing, see chartHover). Watched only while the box shows. */
+let MO = null;
+function watchRedraw() {
+  if (MO || typeof MutationObserver !== 'function' || typeof document === 'undefined') return;
+  MO = new MutationObserver(() => { if (T.on && T.ctl && !(T.ctl.target && T.ctl.target.isConnected) && !pinned()) hideNow(); });
+  MO.observe(document.body, { childList: true, subtree: true });
 }
 
 /* ---------- bucket charts ---------- */
@@ -280,9 +294,9 @@ export function chartHover(wrap, target, o = {}) {
   const n = () => (typeof o.n === 'function' ? o.n() : o.n) || 0;
   let at = -1, guide = null, dot = null;
   const ctl = { wrap, target, kbd: false, legacy: o.legacy };
-  /* a chart drawn again in the same box (a resize) drops the box the old drawing owned: no orphan readout */
-  let repin = -1;
-  if (T.ctl && T.ctl.wrap === wrap) { if (pinned() && T.ctl.at) repin = T.ctl.at(); hideNow(); }
+  /* a chart drawn again in the same box (a resize, a new read) takes over the reading: the old drawing's box goes,
+     and the new drawing shows the same bucket again when the pointer is still over it (or the shot hook pinned it) */
+  if (T.ctl && T.ctl.wrap === wrap) { if (T.on && T.ctl.at) wrap.__vrepin = T.ctl.at(); hideNow(); }
   const parts = () => {
     if (guide && guide.parentNode === wrap) return;
     try { if (getComputedStyle(wrap).position === 'static') wrap.style.position = 'relative'; } catch {}
@@ -308,14 +322,16 @@ export function chartHover(wrap, target, o = {}) {
     parts();
     const plot = o.plotPx ? o.plotPx(tr).map(v => v / tr.height) : o.plot || [0, 1];
     const gx = xIn(i, tr), gy = yIn(i, tr);
-    const lx = tr.left - wr.left + gx, top = tr.top - wr.top + plot[0] * tr.height, ht = (plot[1] - plot[0]) * tr.height;
+    /* the guide and dot live inside wrap: a scaled box (a pop-up opening) draws them in its own px */
+    const sx = wrap.offsetWidth ? wr.width / wrap.offsetWidth : 1, sy = wrap.offsetHeight ? wr.height / wrap.offsetHeight : 1;
+    const lx = (tr.left - wr.left + gx) / (sx || 1), top = (tr.top - wr.top + plot[0] * tr.height) / (sy || 1), ht = ((plot[1] - plot[0]) * tr.height) / (sy || 1);
     const snap = !same || !glide || still();
     guide.classList.toggle('snap', snap); dot.classList.toggle('snap', snap);
     guide.style.height = Math.max(0, ht) + 'px';
     guide.style.transform = `translate3d(${Math.round(lx * 2) / 2}px, ${Math.round(top)}px, 0)`;
     guide.classList.add('on');
     if (gy != null) {
-      dot.style.transform = `translate3d(${Math.round(lx * 2) / 2}px, ${Math.round(tr.top - wr.top + gy)}px, 0)`;
+      dot.style.transform = `translate3d(${Math.round(lx * 2) / 2}px, ${Math.round((tr.top - wr.top + gy) / (sy || 1))}px, 0)`;
       dot.classList.add('on');
     } else dot.classList.remove('on');
     /* the box's anchor: the dot, or (no dot) the pointer's height inside the plot, or the plot's middle */
@@ -331,43 +347,66 @@ export function chartHover(wrap, target, o = {}) {
     const N = n(), f = (e.clientX - r.left) / r.width;
     return nearestIndex(f, N, i => xIn(i, r) / r.width);
   };
+  let py0 = null;
   const move = e => {
     const i = indexAt(e);
     if (i == null) return;
     const showing = T.on && T.ctl === ctl;
-    if (showing && i === at) return;
-    show(i, { py: e.clientY });
+    /* the same bucket: place it again where the chart is now (a pop-up still sliding in, a page that moved), at the
+       same height, so the box never drifts from its guide; a new bucket takes the pointer's height */
+    if (!(showing && i === at)) py0 = e.clientY;
+    show(i, { py: py0 });
   };
-  target.addEventListener('pointermove', move);
-  target.addEventListener('pointerleave', e => { if (e.pointerType !== 'touch') hide(); });
-  target.addEventListener('pointercancel', hide);
-  /* touch: a tap reads the nearest bucket and keeps it until a tap elsewhere; a vertical pan still scrolls */
+  /* listeners bind once per element: a chart that draws again into the same box (metric/v7.js sized) swaps the
+     handlers below instead of stacking new ones */
+  bindOnce(target, 'vt', {
+    pointermove: move,
+    pointerleave: e => { if (e.pointerType !== 'touch') hide(); },
+    pointercancel: hide,
+    /* touch: a tap reads the nearest bucket and keeps it until a tap elsewhere; a vertical pan still scrolls */
+    pointerup: e => { if (e.pointerType !== 'touch' && e.pointerType !== 'pen') return; const i = indexAt(e); if (i != null) { py0 = e.clientY; show(i, { glide: false, py: py0 }); } } });
   try { target.style.touchAction = 'pan-y'; } catch {}
-  target.addEventListener('pointerup', e => { if (e.pointerType !== 'touch' && e.pointerType !== 'pen') return; const i = indexAt(e); if (i != null) show(i, { glide: false, py: e.clientY }); });
   /* keyboard: focus opens on start, Left / Right / Home / End move without a glide (keyboard moves never animate) */
-  wrap.addEventListener('focus', () => { let fv = false; try { fv = wrap.matches(':focus-visible'); } catch {} if (fv) show(at < 0 ? (o.start != null ? o.start : n() - 1) : at, { glide: false, kbd: true }); });
-  wrap.addEventListener('blur', hide);
-  wrap.addEventListener('keydown', e => {
-    const N = n(), cur = at < 0 ? (o.start != null ? o.start : N - 1) : at;
-    const j = e.key === 'ArrowRight' ? cur + 1 : e.key === 'ArrowLeft' ? cur - 1 : e.key === 'Home' ? 0 : e.key === 'End' ? N - 1 : null;
-    if (j == null) { if (e.key === 'Escape') hide(); return; }
-    e.preventDefault(); show(j, { glide: false, kbd: true });
-  });
+  bindOnce(wrap, 'vw', {
+    focus: () => { let fv = false; try { fv = wrap.matches(':focus-visible'); } catch {} if (fv) show(at < 0 ? (o.start != null ? o.start : n() - 1) : at, { glide: false, kbd: true }); },
+    blur: hide,
+    keydown: e => {
+      const N = n(), cur = at < 0 ? (o.start != null ? o.start : N - 1) : at;
+      const j = e.key === 'ArrowRight' ? cur + 1 : e.key === 'ArrowLeft' ? cur - 1 : e.key === 'Home' ? 0 : e.key === 'End' ? N - 1 : null;
+      if (j == null) { if (e.key === 'Escape') hide(); return; }
+      e.preventDefault(); show(j, { glide: false, kbd: true });
+    } });
   const api = { show, hide, at: () => at, ctl, n };
-  REG.push(api); if (REG.length > 200) REG.shift();
-  /* the screenshot hook keeps its pin through a redraw */
-  if (repin >= 0) setTimeout(() => show(repin, { glide: false }), 50);
+  if (demoOn()) { REG.push(api); if (REG.length > 200) REG.shift(); }
+  /* a redraw under a still pointer (or the shot hook's pin) reads the same bucket off the newest drawing */
+  wrap.__vcur = api;
+  if (wrap.__vrepin >= 0) setTimeout(() => {
+    if (wrap.__vcur !== api) return;
+    const k = wrap.__vrepin; wrap.__vrepin = -1;
+    if (k >= 0 && (pinned() || (T.px != null && inside(ctl, T.px, T.py)))) show(k, { glide: false });
+  }, 0);
   demoSoon();
   return api;
+}
+
+/* bindOnce(el, key, { type: handler }): the first call adds one listener per type; later calls only swap handlers */
+function bindOnce(el, key, handlers) {
+  const k = '__' + key;
+  const had = !!el[k];
+  el[k] = handlers;
+  if (had) return;
+  Object.keys(handlers).forEach(t => el.addEventListener(t, e => { const hs = el[k]; if (hs && hs[t]) hs[t](e); }));
 }
 
 /* ---------- the screenshot hook: ?hoverdemo=<n | last | .selector>&hoverat=<i | last> ----------
    Pins one new-look chart's tooltip open after the page draws (headless shots cannot hover). n counts the charts on
    the page top to bottom; a selector ('.mp', '.ht') picks the k-th chart inside it (hovern, default 0). Timers only, no rAF. */
 const REG = [];
-let DEMO = 0;
+let DEMO = 0, WANT = null;
+/* the registry exists only for the hook: off unless the address asks for a pinned shot */
+const demoOn = () => { if (WANT == null) { try { WANT = /[?&]hoverdemo=/.test(String(location.search) + '&' + String(location.hash).split('?')[1]); } catch { WANT = false; } } return WANT; };
 function demoSoon() {
-  if (DEMO || typeof location === 'undefined' || typeof setTimeout !== 'function') return;
+  if (DEMO || !demoOn() || typeof setTimeout !== 'function') return;
   let q; try { q = new URLSearchParams(location.search + '&' + (String(location.hash).split('?')[1] || '')); } catch { return; }
   const which = q.get('hoverdemo'); if (which == null) return;
   DEMO = 1;
@@ -413,8 +452,9 @@ export function tipAt(wrap, content, { x, y, chart, kbd = false, onOff, key = nu
 /** hideFor(wrap): hide the box if wrap's chart owns it. */
 export function hideFor(wrap) { if (T.ctl && T.ctl.wrap === wrap) hideTip(); }
 
-/** markHover(el, content): one mark's readout beside it (the kit tooltip's chart marks in the new look). content:
-    a model, legacy html, or the kit tooltip's text / nodes (or a function returning any of them). */
+/** markHover(el, content): one mark's readout BESIDE it, right of the mark (left near the edge), centered on its
+    middle, never inside a tall mark (the kit tooltip's chart marks in the new look). content: a model, legacy html,
+    or the kit tooltip's text / nodes (or a function returning any of them). */
 export function markHover(el, content) {
   const ctl = { wrap: el, target: el, kbd: false, _off: () => {} };
   const show = kbd => {
@@ -423,7 +463,7 @@ export function markHover(el, content) {
     const model = c && typeof c === 'object' && !c.nodeType && !Array.isArray(c) && ('rows' in c || 'title' in c) ? c : typeof c === 'string' && /class="t[123]/.test(c) ? c : nodesModel(c);
     const r = el.getBoundingClientRect();
     ctl.kbd = kbd;
-    present(ctl, model, { x: r.left + r.width / 2, y: r.top }, { left: r.left, right: r.right, top: r.top, bottom: r.bottom }, { glide: !kbd });
+    present(ctl, model, { x: r.right, xl: r.left, y: r.top + r.height / 2, mid: true }, { left: r.left, right: r.right, top: r.top, bottom: r.bottom }, { glide: !kbd });
   };
   el.addEventListener('pointerenter', e => { if (e.pointerType !== 'touch') show(false); });
   el.addEventListener('pointerleave', e => { if (e.pointerType !== 'touch' && T.ctl === ctl) hideTip(); });
