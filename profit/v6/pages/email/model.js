@@ -189,6 +189,7 @@ export function overviewModel({ hub, cmp, daily, ov, win }) {
     days: salesByDay(tw, cmp && !cmp.error ? cmp : null),
     channels: emailVsSms(kl),
     growth: listDays(kl),
+    klDays: kl && kl.salesRead ? kl.days : [],   /* the new look's campaigns and flows by day when Klaviyo gives the split */
   };
 }
 

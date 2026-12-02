@@ -23,8 +23,10 @@ let TICKET = 0, ALIVE = false, SHEET = null;
 export async function readCampaigns(ctx, { fresh = false } = {}) {
   const [camps, hub] = await Promise.all([klaviyoFor(ctx.brand, 'campaigns', { fresh }), hubFor(ctx.brand, ctx.win, { fresh })]);
   const tz = (ctx.brand && ctx.brand.tz) || 'America/Chicago';
-  return { asOf: oldest([camps, hub]), sources: headSources([{ id: 'klaviyo', name: 'Klaviyo', reads: [camps] }, { id: 'triple_whale', name: 'Triple Whale', reads: [hub] }]), model: campaignsModel({ camps: orError(camps), hub: orError(hub), win: ctx.win, tz, today: localDate(tz) }) };
+  return { asOf: oldest([camps, hub]), sources: headSources([{ id: 'klaviyo', name: 'Klaviyo', reads: [camps] }, { id: 'triple_whale', name: 'Triple Whale', reads: [hub] }]), model: campaignsModel({ camps: storeZone(orError(camps), tz), hub: orError(hub), win: ctx.win, tz, today: localDate(tz) }) };
 }
+/* the new look dates every send in the store's time zone, the same as the Calendar; the old look keeps Klaviyo's */
+const storeZone = (camps, tz) => (isV7() && camps && !camps.error ? { ...camps, timezone: tz } : camps);
 /** Klaviyo's page for one campaign. */
 export const klaviyoLink = id => 'https://www.klaviyo.com/campaign/' + encodeURIComponent(id) + '/wizard';
 

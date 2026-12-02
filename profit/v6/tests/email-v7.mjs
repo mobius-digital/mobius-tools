@@ -185,6 +185,57 @@ await ok('store days: the share is email over store sales that day; a day with n
   assert.deepEqual(rows, [{ date: 'a', email: 100, store: 400, share: 0.25 }, { date: 'b', email: 50, store: null, share: null }]);
 });
 
+await ok('campaigns against flows on a live-shaped answer (Lucky): Triple Whale campaigns null and zero days, Klaviyo daily split', () => {
+  look(true);
+  const win = { from: '2026-11-21', to: '2026-11-23', dates: 'Nov 21 to 23', days: 3 };
+  const hub = { cur: { email: 900, campaigns: null, flows: null, revenue: 9000 }, series: ['2026-11-21', '2026-11-22', '2026-11-23'].map(date => ({ date, campaigns: 0, flows: 0, email: 300 })) };
+  const daily = { from: '2026-06-01', results_note: 'ok', days: [{ date: '2026-11-21', rev_email: 280, rev_sms: 10, rev_campaign: 200, rev_flow: 90 }, { date: '2026-11-23', rev_email: 250, rev_sms: 0, rev_campaign: 0, rev_flow: 250 }] };
+  const m = overviewModel({ hub, cmp: null, daily, ov: null, win });
+  assert.equal(m.split.by, 'klaviyo');
+  const rows = VM.splitDays(m);
+  assert.deepEqual(rows, [{ date: '2026-11-21', campaigns: 200, flows: 90, total: 290 }, { date: '2026-11-22', campaigns: 0, flows: 0, total: 0 }, { date: '2026-11-23', campaigns: 0, flows: 250, total: 250 }], 'Klaviyo days on the window, a day Klaviyo left out is 0');
+  const root = new El('div');
+  const stub = () => new El('section');
+  V.overviewV7(root, { brand: brand(NL), win }, { model: m, cw: null, store: { series: [], state: 'ok' } }, { windowWords: () => 'Nov', twoReads: stub, channels: stub, growth: stub });
+  const two = kids(kids(root)[0])[2];
+  assert.ok(isChart(two), 'the split chart draws from Klaviyo');
+  assert.ok(!/Not split/.test(two.textContent), 'no hatched Not split days');
+  /* no split by day anywhere: no chart, never a row of zeros */
+  const none = overviewModel({ hub, cmp: null, daily: { ...daily, days: [] }, ov: null, win });
+  none.split = { campaigns: 1, flows: 1, by: 'klaviyo', note: 'x' };
+  assert.equal(VM.splitDays(none), null);
+  const r2 = new El('div');
+  V.overviewV7(r2, { brand: brand(NL), win }, { model: none, cw: null, store: null }, { windowWords: () => 'Nov', twoReads: stub, channels: stub, growth: stub });
+  assert.ok(!isChart(kids(kids(r2)[0])[2]), 'the chart is dropped');
+  unlook();
+});
+await ok('the email\'s links: template tags and relative links are inert, images only from http(s) or data', () => {
+  const s = VM.safeDoc('<head></head><a href="[unsubscribe_tag]">u</a><a href="/account">r</a><a href=\'{% manage_preferences %}\'>p</a><a href="https://shop.example/x?a=1&amp;b=2">ok</a><a href="mailto:a@example.com">m</a><img src="logo.png"><img src="https://cdn.example/a.png"><form action="/x"></form><td background="bg.jpg">');
+  assert.ok(!/unsubscribe_tag|\/account|manage_preferences|logo\.png|action=|bg\.jpg/.test(s), s);
+  assert.match(s, /href="https:\/\/shop\.example\/x\?a=1&amp;b=2"/);
+  assert.match(s, /href="mailto:a@example\.com"/);
+  assert.match(s, /src="https:\/\/cdn\.example\/a\.png"/);
+});
+await ok('the new look dates Campaigns sends in the store time zone, the same as the Calendar; the old look keeps Klaviyo\'s', async () => {
+  const { readCampaigns } = await import('../pages/email/campaigns.js');
+  const ctx = { brand: { ...brand(NL), tz: 'America/Los_Angeles' }, win: { from: '2026-10-01', to: '2026-12-31', days: 92 } };
+  look(true);
+  const v7 = (await readCampaigns(ctx)).model.sent.find(r => r.id === 'c11');
+  unlook();
+  const v6 = (await readCampaigns(ctx)).model.sent.find(r => r.id === 'c11');
+  assert.match(v7.send_local, /T15:00$/, '23:00 UTC is 3pm in Los Angeles');
+  assert.match(v6.send_local, /T17:00$/, 'the old look keeps Klaviyo\'s Chicago zone');
+});
+await ok('the old look has no Calendar: #/.../email/calendar normalises to Overview, and the page sends it there', async () => {
+  unlook();
+  const { normalise } = await import('../router.js');
+  assert.equal(normalise({ view: 'brand', brand: 'northlake-golf', line: 'email', tab: 'calendar' }).tab, 'overview');
+  look(true);
+  assert.equal(normalise({ view: 'brand', brand: 'northlake-golf', line: 'email', tab: 'calendar' }).tab, 'calendar');
+  unlook();
+  assert.match(src('calendar.js'), /if \(!isV7\(\)\) \{ try \{ location\.replace\(String\(location\.hash\)\.replace\('\/email\/calendar', '\/email\/overview'\)\)/);
+});
+
 /* ---------- the menu label, and the old look unchanged ---------- */
 await ok('menu: the new look reads "Email / SMS" with Overview, Calendar, Campaigns, Flows', () => {
   look(true);

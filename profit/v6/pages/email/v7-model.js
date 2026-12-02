@@ -85,6 +85,21 @@ export function storeDays(days, storeSeries) {
     return { date: r.date, email, store, share: email != null && store != null && store > 0 ? email / store : null };
   });
 }
+/** Campaigns and flows by day, from the read that gave the split (m.split.by): Triple Whale's series when it splits,
+    else Klaviyo's daily read (rev_campaign, rev_flow; a day Klaviyo left out of a good read is 0), on the window's
+    days. null when no day is split (Lucky live: Triple Whale's campaigns null and every day 0), so no chart of zeros. */
+export function splitDays(m) {
+  const sp = m && m.split;
+  if (!sp) return null;
+  const days = m.days || [];
+  const has = rows => rows.some(r => (r.campaigns || 0) + (r.flows || 0) > 0);
+  if (sp.by === 'tw') return days.length && has(days) ? days : null;
+  const kl = new Map((m.klDays || []).map(d => [d.date, d]));
+  const axis = days.length ? days.map(r => r.date) : [...kl.keys()].sort();
+  const rows = axis.map(date => { const d = kl.get(date) || {}; const c = n(d.rev_campaign) || 0, f = n(d.rev_flow) || 0; return { date, campaigns: c, flows: f, total: c + f }; });
+  return rows.length && has(rows) ? rows : null;
+}
+
 /** The one sentence on top: what email and SMS made, its share, the split and the day to look at. Only numbers the
     page already shows; a part that is not read is left out of the sentence. usd: the page's money format. */
 export function headline(m, rows, { usd, cmpWord = null } = {}) {
@@ -124,6 +139,16 @@ export function flowBars(rows) {
 /** The frame's sandbox: links may open a new tab; nothing in the email can run (no allow-scripts) or reach this app
     (no allow-same-origin), submit a form or move the page. */
 export const FRAME_SANDBOX = 'allow-popups allow-popups-to-escape-sandbox';
+/* A link or image in a srcdoc frame resolves against THIS app's address, so a template tag ("[unsubscribe_tag]",
+   "{% unsubscribe %}") or a relative path would open a page of this app. Only absolute http(s) (and mailto:, tel: for links,
+   data:image for images) stay; anything else is dropped, so the link is inert and the image is not fetched. */
+const OK_LINK = /^(https?:\/\/|mailto:|tel:)/i, OK_IMG = /^(https?:\/\/|data:image\/)/i;
+function safeUrlAttr(attr, raw) {
+  const v = String(raw).replace(/^["']|["']$/g, '').trim(), a = attr.toLowerCase();
+  if (a === 'srcset') return v.split(',').every(p => OK_IMG.test(p.trim())) ? ' srcset="' + v.replace(/"/g, '&quot;') + '"' : '';
+  const good = a === 'href' ? OK_LINK.test(v) : a === 'action' ? false : OK_IMG.test(v);
+  return good ? ' ' + attr + '="' + v.replace(/"/g, '&quot;') + '"' : '';
+}
 /** The email's HTML for srcdoc: scripts, frames, refreshes and inline handlers taken out (the sandbox already stops
     them; this keeps the copy clean), links opening in a new tab. */
 export function safeDoc(html) {
@@ -132,7 +157,7 @@ export function safeDoc(html) {
     .replace(/<(iframe|object|embed)\b[\s\S]*?(<\/\1\s*>|>)/gi, '')
     .replace(/<meta\b[^>]*http-equiv\s*=\s*["']?refresh[^>]*>/gi, '')
     .replace(/\son[a-z]+\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/gi, '')
-    .replace(/(href|src)\s*=\s*(["'])\s*javascript:[^"']*\2/gi, '$1="#"');
+    .replace(/\s(href|src|srcset|action|background|poster)\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/gi, (all, attr, raw) => safeUrlAttr(attr, raw));
   const base = '<base target="_blank">';
   return /<head\b[^>]*>/i.test(s) ? s.replace(/<head\b([^>]*)>/i, '<head$1>' + base) : base + s;
 }

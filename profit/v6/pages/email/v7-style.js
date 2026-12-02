@@ -118,6 +118,8 @@ export const EMV_CSS = `
 @media (max-width: 900px) { .emv-send { grid-template-columns: minmax(0, 1fr); } .emv-side { position: static; } }
 @media (max-width: 767px) {
   .emv-calbox { padding: 16px; }
+  .emv-bar { display: none; }
+  .emv-stage { padding: 8px; }
   .emv-mnav .sp { display: none; }
   .emv-stats.inline { width: 100%; }
   .emv-dow { display: none; }

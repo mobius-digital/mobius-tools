@@ -21,7 +21,7 @@ import { tipTitle } from '../../kit/hovertip.js';
 import { ok, sendFacts, audienceText } from './model.js';
 import { usd, rate, when, day, setParam, query, klaviyoState, notReadLine } from './sheet.js';
 import { messageFor } from './reads.js';
-import { storeDays, headline, sendSeries, flowBars, calendarModel, addMonths, monthOf, shortDay, safeDoc, FRAME_SANDBOX } from './v7-model.js';
+import { storeDays, splitDays, headline, sendSeries, flowBars, calendarModel, addMonths, monthOf, shortDay, safeDoc, FRAME_SANDBOX } from './v7-model.js';
 import { EMV_CSS } from './v7-style.js';
 
 const NS = 'http://www.w3.org/2000/svg';
@@ -123,7 +123,7 @@ export function sendChart(series, onOpen) {
         { cls: 'none', label: 'Sent', value: when(r.send_local) || day(r.sent) },
         { cls: r.channel === 'sms' ? 'sms' : 'cur', label: "Sales, Klaviyo's count", value: r.notRead ? 'Not read' : usd(r.value) },
         { cls: 'none', label: 'Sent to', value: ok(r.recipients) ? num(r.recipients) : 'No data' },
-        { cls: 'none', label: 'Orders', value: ok(r.orders) ? num(r.orders) : 'No data' }], note: 'Tap to see the email' }; } }); } });
+        { cls: 'none', label: 'Orders', value: ok(r.orders) ? num(r.orders) : 'No data' }] }; } }); } });
   box.classList.add('emv-click');
   box.addEventListener('click', () => { const i = api && api.at ? api.at() : -1; if (i >= 0 && series[i]) onOpen(series[i]); });
   box.addEventListener('keydown', e => { if (e.key !== 'Enter') return; const i = api && api.at ? api.at() : -1; if (i >= 0 && series[i]) onOpen(series[i]); });
@@ -153,13 +153,15 @@ export function overviewV7(root, ctx, d, parts) {
     m.tw.error ? notReadLine('Triple Whale did not answer: ' + m.tw.error) : any ? storeChart(rows) : h('p', { class: 'emv-quiet' }, 'No email or SMS sales came through for these dates.'),
     any ? legend([['store', 'Store sales'], ['data', "Email and SMS, Klaviyo's credit"]]) : null,
     d.store && d.store.state === 'error' ? notReadLine('Store sales by day were not read: ' + (d.store.stateNote || 'the store read failed') + '.') : null);
-  const sp = m.split;
+  const sp = m.split, split = splitDays(m);
   const two = block({ title: 'Campaigns against flows', range: W, share: false },
     sp ? h('div', { class: 'emv-stats' }, stat('Campaigns', usd(sp.campaigns) + '  ' + Math.round((sp.campaigns / (sp.campaigns + sp.flows)) * 100) + '%', 'data'),
       stat('Flows', usd(sp.flows) + '  ' + Math.round((sp.flows / (sp.campaigns + sp.flows)) * 100) + '%', 'part')) : null,
     sp && sp.by === 'klaviyo' ? h('p', { class: 'emv-quiet' }, sp.note) : null,
-    any ? splitChart(m.days) : h('p', { class: 'emv-quiet' }, 'Neither Triple Whale nor Klaviyo split these dates.'),
-    any ? legend([['data', 'Campaigns'], ['part', 'Flows']].concat(m.days.some(r => (r.total || 0) - (r.campaigns || 0) - (r.flows || 0) > 0.5) ? [['rest', 'Not split']] : [])) : null);
+    /* the days come from whichever read gave the split (Triple Whale's series or Klaviyo's daily read); no split by
+       day means no chart, never a row of zeros */
+    split ? splitChart(split) : sp ? null : h('p', { class: 'emv-quiet' }, 'Neither Triple Whale nor Klaviyo split these dates.'),
+    split ? legend([['data', 'Campaigns'], ['part', 'Flows']].concat(split.some(r => (r.total || 0) - (r.campaigns || 0) - (r.flows || 0) > 0.5) ? [['rest', 'Not split']] : [])) : null);
   const more = fold("The numbers: Klaviyo's credit read two ways, email against SMS, list growth", () => [parts.twoReads(m), parts.channels(m, ctx.brand, W), parts.growth(m, ctx.brand, W)]);
   swap(root, h('div', { class: 'emv' }, say, one, two, more));
 }
@@ -173,7 +175,7 @@ export function campaignsV7(root, ctx, d, parts) {
   const open = r => openSendV7(r, ctx.brand);
   const read = series.filter(r => ok(r.value));
   const best = read.slice().sort((a, b) => b.value - a.value)[0];
-  const chart = block({ title: 'Sales per send', range: W + " · Klaviyo's count · tap a send to see the email", share: false },
+  const chart = block({ title: 'Sales per send', range: W + " · Klaviyo's count", share: false },
     series.length ? h('div', { class: 'emv-stats' }, stat('Sends', num(series.length)), stat("Sales, Klaviyo's count", ok(m.totals.second) ? usd(m.totals.second) : 'Not read', 'data'),
       best ? stat('Best send', usd(best.value) + ', ' + shortDay(best.sent)) : null) : null,
     series.length ? sendChart(series, open) : h('p', { class: 'emv-quiet' }, 'No campaign went out in these dates. Pick a longer range to see earlier sends.'),
@@ -202,7 +204,7 @@ export function flowsV7(root, ctx, d, parts) {
   }));
   const tableBox = h('div');
   swap(root, h('div', { class: 'emv' }, chart, block({ title: 'The five core flows', range: 'Live or not', share: false }, core),
-    block({ title: 'Every flow', range: "Last 90 days · Klaviyo's count · tap a flow for its messages", share: false, flush: true }, tableBox)));
+    block({ title: 'Every flow', range: "Last 90 days · Klaviyo's count", share: false, flush: true }, tableBox)));
   parts.flowTable(tableBox);
 }
 

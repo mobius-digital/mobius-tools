@@ -31,6 +31,8 @@ export default {
   controls: [],
   attrLine: FLOWS_ATTR,
   render(el, ctx) {
+    /* the new look's tab only: the old look has no Calendar, so its address opens Overview (the router does the same) */
+    if (!isV7()) { try { location.replace(String(location.hash).replace('/email/calendar', '/email/overview')); } catch {} return; }
     addStyles('em-css', CSS);
     ctx.setHead({ ownModel: true });
     const my = ++TICKET; ALIVE = true;
