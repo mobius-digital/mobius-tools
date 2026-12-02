@@ -103,6 +103,8 @@ export function pathsFrom(rows, opts = {}) {
   const solo = channels.map(c => ({ channel: c, orders: 0, solo: 0, shared: 0, revenue: 0 }));
   const roles = channels.map(c => ({ channel: c, opens: 0, assists: 0, closes: 0 }));
   const paths = new Map(), flow = new Map(), adFlow = new Map();
+  /* exact channel sets (the Venn regions): orders whose paid clicks were exactly these channels, in channel order */
+  const sets = new Map();
   const link = (m, key, make) => { const x = m.get(key) || make(); x.orders++; m.set(key, x); };
 
   const keep = new Set(opts.topAds || topAds(rows || []));
@@ -118,6 +120,9 @@ export function pathsFrom(rows, opts = {}) {
       if (o.set.length === 1) s.solo++; else s.shared++;
       for (const d of o.set) matrix[i][at.get(d)]++;
     }
+    const sk = [...o.set].sort((x, y) => at.get(x) - at.get(y)).join('+');
+    const st = sets.get(sk) || { set: sk.split('+'), orders: 0, revenue: 0 };
+    st.orders++; st.revenue += o.total; sets.set(sk, st);
     const first = o.path[0], last = o.path[o.path.length - 1];
     roles[at.get(first)].opens++;
     roles[at.get(last)].closes++;
@@ -132,7 +137,7 @@ export function pathsFrom(rows, opts = {}) {
   }
 
   const byOrders = (x, y) => y.orders - x.orders;
-  return { ...head, channels, matrix, solo, roles,
+  return { ...head, channels, matrix, solo, roles, sets: [...sets.values()].sort(byOrders),
     top_paths: [...paths.values()].sort((x, y) => y.orders - x.orders || y.revenue - x.revenue).slice(0, TOP_PATHS),
     flow: [...flow.values()].sort(byOrders), ad_flow: [...adFlow.values()].sort(byOrders) };
 }

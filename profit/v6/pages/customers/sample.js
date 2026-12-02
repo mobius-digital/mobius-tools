@@ -101,8 +101,10 @@ export function samplePaths(act = NL, from = '2026-11-21', to = '2026-11-27') {
   const flow = new Map(), adFlow = new Map();
   const add = (m, k, make, v) => { const x = m.get(k) || make(); x.orders += v; m.set(k, x); };
   let revenue = 0;
+  const sets = new Map();
   for (const [p, n, aov] of GROUPS) {
     const set = [...new Set(p)], rev = n * aov; revenue += rev;
+    { const k = [...set].sort((x, y) => at(x) - at(y)).join('+'); const st = sets.get(k) || { set: k.split('+'), orders: 0, revenue: 0 }; st.orders += n; st.revenue += rev; sets.set(k, st); }
     for (const c of set) { const s = solo[at(c)]; s.orders += n; s.revenue += rev; if (set.length === 1) s.solo += n; else s.shared += n; for (const d of set) matrix[at(c)][at(d)] += n; }
     const first = p[0], last = p[p.length - 1];
     roles[at(first)].opens += n; roles[at(last)].closes += n;
@@ -123,5 +125,5 @@ export function samplePaths(act = NL, from = '2026-11-21', to = '2026-11-27') {
   }
   const top = [...GROUPS].sort((a, b) => b[1] - a[1]).slice(0, 12).map(([path, n, aov]) => ({ path, orders: n, revenue: n * aov }));
   const byOrders = (a, b) => b.orders - a.orders;
-  return { ...head, store_orders: 6120, orders, revenue, channels, matrix, solo, roles, top_paths: top, flow: [...flow.values()].sort(byOrders), ad_flow: [...adFlow.values()].sort(byOrders) };
+  return { ...head, store_orders: 6120, orders, revenue, channels, matrix, solo, roles, sets: [...sets.values()].sort((x, y) => y.orders - x.orders), top_paths: top, flow: [...flow.values()].sort(byOrders), ad_flow: [...adFlow.values()].sort(byOrders) };
 }

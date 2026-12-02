@@ -97,6 +97,9 @@ export function renderV7(el, ctx, d) {
      them (Triple Whale and Peel do not use a Venn for channels; this reads faster) */
   const ov = d.paths ? M.overlapFrom(d.paths, mctx) : null;
   const paths = ov && ov.state === 'ok' ? pathList(ov) : null;
+  /* the Venn first (Triple Whale's Channel Overlap), the ranked paths under it */
+  const venn = d.paths ? vennOverlap(d.paths, cur) : null;
+  if (venn) page.append(sec('Which ad channels reached the same buyers', (ctx.win.label ? ctx.win.label + ', ' : '') + (ctx.win.dates || '') + ', orders with an ad click', venn));
   if (paths) page.append(sec('Which ads buyers clicked before they ordered', (ctx.win.label ? ctx.win.label + ', ' : '') + (ctx.win.dates || '') + ', orders with an ad click', paths));
 
   /* the cohort grid */
@@ -176,6 +179,116 @@ function pathList(ov) {
     ov.doublePct != null && ov.doublePct > 0 ? h('p', { class: 'cv-say muted' }, 'Added up, the ad channels claim ' + Math.round(ov.doublePct * 100) + '% more orders than really happened.') : null);
 }
 
+/* The channel overlap Venn (Triple Whale's Channel Overlap; Cole wants it back). Up to three ad channels, the ones
+   that touched the most orders, as circles sized by the orders they touched (area true) and placed so each pair
+   overlaps by the orders both touched. Every region carries its exact count from the paths answer's `sets` (orders
+   whose paid clicks were exactly those channels); orders that touched only other channels are left out and said so.
+   Hover a region: which channels, the orders and the sales. */
+const VCOL = { Meta: '--src-meta', Google: '--src-google', TikTok: '--src-tiktok', Pinterest: '--src-pinterest', Snapchat: '--src-snapchat' };
+function vennOverlap(paths, cur) {
+  const chans = (paths && paths.channels) || [];
+  if (chans.length < 2) return null;
+  const top = chans.slice(0, 3);
+  const k = top.length;
+  /* region counts by membership mask over the top channels (bit i = top[i]) */
+  const region = new Map();
+  let outside = 0;
+  const sets = Array.isArray(paths.sets) && paths.sets.length ? paths.sets : null;
+  if (sets) {
+    for (const s of sets) {
+      let mask = 0;
+      (s.set || []).forEach(c => { const i = top.indexOf(c); if (i >= 0) mask |= 1 << i; });
+      if (!mask) { outside += +s.orders || 0; continue; }
+      const r = region.get(mask) || { orders: 0, revenue: 0 };
+      r.orders += +s.orders || 0; r.revenue += +s.revenue || 0; region.set(mask, r);
+    }
+  } else {
+    /* an older answer without sets: two channels from the matrix only */
+    const m = paths.matrix || [];
+    const a = (m[0] || [])[0] || 0, b = (m[1] || [])[1] || 0, ab = Math.min((m[0] || [])[1] || 0, a, b);
+    region.set(1, { orders: a - ab, revenue: null }); region.set(2, { orders: b - ab, revenue: null }); region.set(3, { orders: ab, revenue: null });
+    top.length = 2;
+  }
+  const kk = top.length;
+  const tot = i => [...region].filter(([m]) => m & (1 << i)).reduce((t, [, r]) => t + r.orders, 0);
+  const pair = (i, j) => [...region].filter(([m]) => (m & (1 << i)) && (m & (1 << j))).reduce((t, [, r]) => t + r.orders, 0);
+  const n = top.map((_, i) => tot(i));
+  if (n.filter(x => x > 0).length < 2) return null;
+  /* geometry in abstract units: radius = sqrt(orders); pair distance from the lens area by bisection */
+  const R = n.map(x => Math.sqrt(Math.max(x, 0.0001) / Math.PI));
+  const lens = (r1, r2, d) => {
+    if (d >= r1 + r2) return 0;
+    if (d <= Math.abs(r1 - r2)) return Math.PI * Math.min(r1, r2) ** 2;
+    const a = Math.acos(Math.max(-1, Math.min(1, (d * d + r1 * r1 - r2 * r2) / (2 * d * r1)))), b = Math.acos(Math.max(-1, Math.min(1, (d * d + r2 * r2 - r1 * r1) / (2 * d * r2))));
+    return r1 * r1 * a + r2 * r2 * b - 0.5 * Math.sqrt(Math.max(0, (-d + r1 + r2) * (d + r1 - r2) * (d - r1 + r2) * (d + r1 + r2)));
+  };
+  const dist = (i, j) => {
+    const want = pair(i, j);
+    let lo = Math.abs(R[i] - R[j]), hi = R[i] + R[j];
+    if (want <= 0) return hi * 1.04;
+    for (let t = 0; t < 60; t++) { const mid = (lo + hi) / 2; if (lens(R[i], R[j], mid) > want) lo = mid; else hi = mid; }
+    return (lo + hi) / 2;
+  };
+  const P = [{ x: 0, y: 0 }, { x: dist(0, 1), y: 0 }];
+  if (kk === 3) {
+    const d02 = dist(0, 2), d12 = dist(1, 2), d01 = P[1].x;
+    let cx = (d02 * d02 - d12 * d12 + d01 * d01) / (2 * d01);
+    let cy2 = d02 * d02 - cx * cx;
+    if (cy2 < 0) { cx = Math.max(-d02, Math.min(d02, cx)); cy2 = Math.max(0, d02 * d02 - cx * cx); }
+    P.push({ x: cx, y: Math.sqrt(cy2) });
+  }
+  /* fit into the drawing box */
+  const W = 560, H = kk === 3 ? 440 : 320, pad = 40;
+  const minX = Math.min(...P.map((p, i) => p.x - R[i])), maxX = Math.max(...P.map((p, i) => p.x + R[i]));
+  const minY = Math.min(...P.map((p, i) => p.y - R[i])), maxY = Math.max(...P.map((p, i) => p.y + R[i]));
+  const sc = Math.min((W - 2 * pad) / (maxX - minX), (H - 2 * pad) / (maxY - minY));
+  const C = P.map((p, i) => ({ x: pad + (p.x - minX) * sc + ((W - 2 * pad) - (maxX - minX) * sc) / 2, y: pad + (p.y - minY) * sc + ((H - 2 * pad) - (maxY - minY) * sc) / 2, r: R[i] * sc }));
+  const maskAt = (x, y) => C.reduce((m, c, i) => ((x - c.x) ** 2 + (y - c.y) ** 2 <= c.r * c.r ? m | (1 << i) : m), 0);
+  /* label spots: the middle of each region, from a grid of sample points */
+  const acc = new Map();
+  for (let x = 0; x < W; x += 4) for (let y = 0; y < H; y += 4) { const m = maskAt(x, y); if (!m) continue; const a = acc.get(m) || { x: 0, y: 0, n: 0 }; a.x += x; a.y += y; a.n++; acc.set(m, a); }
+  const name = i => top[i];
+  const regionName = m => { const inn = top.filter((_, i) => m & (1 << i)), out = top.filter((_, i) => !(m & (1 << i))); return inn.length === 1 ? inn[0] + ' only' : inn.join(' and ') + (out.length ? ', not ' + out.join(' or ') : ''); };
+  let svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" style="max-width:100%;height:auto" role="img" aria-label="Orders by the ad channels they clicked: ${esc(top.join(', '))}">`;
+  C.forEach((c, i) => { svg += `<circle class="cv-vc" cx="${c.x.toFixed(1)}" cy="${c.y.toFixed(1)}" r="${c.r.toFixed(1)}" style="--vc: var(${VCOL[name(i)] || '--muted'})"/>`; });
+  const total = [...region.values()].reduce((t, r) => t + r.orders, 0);
+  for (const [m, r] of region) {
+    const a = acc.get(m); if (!a || !r.orders) continue;
+    const x = a.x / a.n, y = a.y / a.n, single = (m & (m - 1)) === 0;
+    svg += `<text class="cv-vn" x="${x.toFixed(1)}" y="${(y + (single ? 2 : 6)).toFixed(1)}" text-anchor="middle">${esc(numText(r.orders, 'count'))}</text>`;
+    if (single) svg += `<text class="cv-vl" x="${x.toFixed(1)}" y="${(y + 20).toFixed(1)}" text-anchor="middle">${esc(top[Math.log2(m)])} only</text>`;
+  }
+  C.forEach((c, i) => { const ang = [-2.4, -0.7, 1.57][i] ?? -1.57; const lx = c.x + Math.cos(ang) * (c.r + 14), ly = c.y + Math.sin(ang) * (c.r + 14); svg += `<text class="cv-vt" x="${lx.toFixed(1)}" y="${ly.toFixed(1)}" text-anchor="middle">${esc(name(i))} ${esc(numText(n[i], 'count'))}</text>`; });
+  svg += '</svg>';
+  const pic = h('div', { class: 'cv-vpic' }, svgNode(svg));
+  const tip = h('div', { class: 'v7c-tip' });
+  pic.append(tip);
+  const svgEl = pic.querySelector('svg');
+  const hover = e => {
+    const b = svgEl.getBoundingClientRect(); const x = (e.clientX - b.left) * (W / b.width), y = (e.clientY - b.top) * (H / b.height);
+    const m = maskAt(x, y), r = m ? region.get(m) : null;
+    svgEl.querySelectorAll('.cv-vc').forEach((c, i) => c.classList.toggle('on', !!(m & (1 << i))));
+    if (!r) { tip.classList.remove('on'); return; }
+    tip.replaceChildren(h('b', null, regionName(m)), h('span', { class: 'v7c-l' }, h('i', { class: 'sw cur' }), h('span', null, 'Orders'), h('b', { class: 'num' }, numText(r.orders, 'count'))),
+      r.revenue != null ? h('span', { class: 'v7c-l' }, h('i', { class: 'sw cmp' }), h('span', null, 'Sales'), h('b', { class: 'num' }, numText(r.revenue, 'money', { cur }))) : null,
+      h('span', { class: 'v7c-n' }, Math.round((r.orders / Math.max(1, total)) * 100) + '% of the orders in the picture'));
+    tip.classList.add('on');
+    const pw = pic.clientWidth, tw = tip.offsetWidth, px = e.clientX - pic.getBoundingClientRect().left, py = e.clientY - pic.getBoundingClientRect().top;
+    tip.style.transform = `translate(${Math.max(0, Math.min(pw - tw, px + 14))}px, ${Math.max(0, py - 10)}px)`;
+  };
+  svgEl.addEventListener('pointermove', hover);
+  svgEl.addEventListener('pointerleave', () => { tip.classList.remove('on'); svgEl.querySelectorAll('.cv-vc.on').forEach(c => c.classList.remove('on')); });
+  /* the side: one line per region, biggest first, so the numbers read without the picture too */
+  const rows = [...region].filter(([, r]) => r.orders > 0).sort((a, b) => b[1].orders - a[1].orders);
+  const shared = rows.filter(([m]) => m & (m - 1)).reduce((t, [, r]) => t + r.orders, 0);
+  const side = h('div', { class: 'cv-vside' },
+    h('p', { class: 'cv-say' }, h('b', null, numText(shared, 'count') + ' of ' + numText(total, 'count')), ' orders clicked ads on more than one of these channels. Each of those channels counts the order as its own sale.'),
+    h('div', { class: 'cv-ag-rows', role: 'list' }, rows.map(([m, r]) => h('div', { class: 'cv-ag-r', role: 'listitem' },
+      h('span', { class: 'cv-ag-l' }, regionName(m)), h('span', { class: 'cv-ag-t' }, h('i', { style: { width: Math.max(2, (r.orders / rows[0][1].orders) * 100) + '%' } })), h('b', { class: 'num' }, numText(r.orders, 'count'))))),
+    outside > 0 ? h('p', { class: 'cv-say muted' }, numText(outside, 'count') + ' more orders clicked only other ad channels and are not in the picture.') : null);
+  return h('div', { class: 'cv-venn3' + (kk === 3 ? ' three' : '') }, pic, side);
+}
+
 /* the cohort grid (Peel / Triple Whale style): oldest first so the triangle reads down, months since first order
    across, cumulative sales per customer shaded, the month each cohort paid back its cost to win outlined, and the
    average weighted by customers */
@@ -211,6 +324,14 @@ function cohortGrid(cohorts, cur) {
 }
 
 const CSS = `
+.cv-venn3 { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 28px; align-items: center; }
+.cv-venn3 .cv-vpic { position: relative; display: grid; place-items: center; min-width: 0; }
+.cv-venn3 .cv-vpic svg { overflow: visible; }
+.cv-vc { fill: color-mix(in oklab, var(--vc) 16%, transparent); stroke: var(--vc); stroke-width: 1.5; transition: fill 120ms ease; }
+.cv-vc.on { fill: color-mix(in oklab, var(--vc) 30%, transparent); }
+.cv-vt { fill: var(--ink); font-size: 12.5px; font-weight: 650; font-variant-numeric: tabular-nums; }
+.cv-venn3 .cv-vside { display: grid; gap: 12px; }
+@media (max-width: 1000px) { .cv-venn3 { grid-template-columns: minmax(0, 1fr); } }
 .cv { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; min-width: 0; }
 .cv > *, .cv-sec > * { min-width: 0; }
 .cv-tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
