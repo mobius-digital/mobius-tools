@@ -123,7 +123,7 @@ await check('delete: soft with replies keeps a "Comment deleted." placeholder an
   const hard = await call('/api/production/comment/delete', { method: 'POST', body: { comment_id: alone, soft: true }, email: WILL });
   assert.equal(hard.body.soft, undefined); assert.equal(hard.body.deleted, 1);
   assert.equal(db.prepare(`SELECT COUNT(*) n FROM p_work_comment WHERE id = ?`).get(alone).n, 0);
-  assert.ok(db.prepare(`SELECT body FROM p_work_comment WHERE kind = 'system' AND body = 'William deleted a comment.'`).get(), 'the history line');
+  assert.ok(db.prepare(`SELECT body FROM p_work_comment WHERE kind = 'system' AND body = 'Comment deleted by William.'`).get(), 'the history line');
   /* the old app sends no soft flag: unchanged, the comment and its replies go */
   const t2 = (await comment('a1', 'Old app note', WILL)).body.id;
   await comment('a1', 'reply', AHSAN, { parent_id: t2 });
@@ -216,11 +216,15 @@ await check('the Slack DM path still DMs @First name, and never an email address
 await check('edit keeps the old words on the history; a soft delete writes its line too; history lines are never mentions', async () => {
   const id = (await comment('a1', 'First words @Ahsan', WILL)).body.id;
   await call('/api/production/comment/edit', { method: 'POST', body: { comment_id: id, body: 'Second words' }, email: WILL });
-  assert.ok(db.prepare(`SELECT 1 FROM p_work_comment WHERE kind = 'system' AND body = 'William edited a comment. It said: "First words @Ahsan"'`).get());
+  assert.ok(db.prepare(`SELECT 1 FROM p_work_comment WHERE kind = 'system' AND body = 'Comment edited by William.'`).get());
   assert.equal((await call('/api/production/mentions', { email: AHSAN })).body.mentions.length, 0, 'the history line does not mention Ahsan');
   await comment('a1', 'reply', AHSAN, { parent_id: id });
   await call('/api/production/comment/delete', { method: 'POST', body: { comment_id: id, soft: true }, email: WILL });
-  assert.ok(db.prepare(`SELECT 1 FROM p_work_comment WHERE kind = 'system' AND body = 'William deleted a comment (its replies stay).'`).get());
+  assert.ok(db.prepare(`SELECT 1 FROM p_work_comment WHERE kind = 'system' AND body = 'Comment deleted by William (its replies stay).'`).get());
+  /* a client reading the card sees neither the old words nor the deleted ones */
+  const seen = JSON.stringify((await call('/api/production/card?id=a1', { client: true })).body.comments);
+  assert.ok(!seen.includes('First words') && !seen.includes('Second words'), 'no old or deleted text in a client read');
+  assert.ok(seen.includes('Comment edited by William.') && seen.includes('Comment deleted by William (its replies stay).'));
 });
 
 await check('a deleted note is never open: the board badge and the ad\'s open count leave it out', async () => {

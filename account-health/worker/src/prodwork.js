@@ -998,7 +998,7 @@ export async function deleteComment(env, d, body, who, scope) {
   const soft = body.soft === true && kids.length > 0;
   if (soft) await env.DB.prepare(`UPDATE p_work_comment SET body = '', deleted_at = datetime('now'), edited_by = ?2 WHERE id = ?1`).bind(c.id, scope ? 'Client' : nameOfEmail(who)).run();
   else await env.DB.prepare(`DELETE FROM p_work_comment WHERE id = ?1 OR parent_id = ?1`).bind(c.id).run();
-  if (body.soft === true) await addComment(env, d, { id: r.id, body: `${scope ? 'The client' : nameOfEmail(who)} deleted a comment${soft ? ' (its replies stay)' : ''}.`, kind: 'system' }, who, null, { quiet: true }).catch(() => {});
+  if (body.soft === true) await addComment(env, d, { id: r.id, body: `Comment deleted by ${scope ? 'the client' : nameOfEmail(who)}${soft ? ' (its replies stay)' : ''}.`, kind: 'system' }, who, null, { quiet: true }).catch(() => {});
   const stories = (soft ? [c] : [c, ...kids]).map(x => x.asana_story_gid).filter(g => g && !/^asana:/.test(g));
   if (stories.length && d && d.asana) {
     const gone = Promise.all(stories.map(g => d.asana(env, `/stories/${g}`, { method: 'DELETE' }).catch(() => null)));
@@ -1021,8 +1021,8 @@ export async function editComment(env, d, body, who, scope) {
   if (!text) throw err(400, 'Write the comment, or delete it.');
   if (text === c.body) return { ok: true, id: c.id, unchanged: true };
   await env.DB.prepare(`UPDATE p_work_comment SET body = ?2, edited_at = datetime('now'), edited_by = ?3 WHERE id = ?1`).bind(c.id, text, scope ? (c.author_name || 'Client') : nameOfEmail(who)).run();
-  /* the words before the edit stay on the card's history */
-  await addComment(env, d, { id: r.id, body: `${scope ? (c.author_name || 'The client') : nameOfEmail(who)} edited a comment. It said: "${clean(c.body, 600)}"`, kind: 'system' }, who, null, { quiet: true }).catch(() => {});
+  /* a history line that never quotes the old words: clients read the history too */
+  await addComment(env, d, { id: r.id, body: `Comment edited by ${scope ? (c.author_name || 'the client') : nameOfEmail(who)}.`, kind: 'system' }, who, null, { quiet: true }).catch(() => {});
   if (c.asana_story_gid && !/^asana:/.test(c.id) && !scope && d && d.asana && await mirrorOn(env)) {
     const p = d.asana(env, `/stories/${c.asana_story_gid}`, { method: 'PUT', body: { text: `From Locus, ${c.author_name || nameOfEmail(who)}: ${text}` } }).catch(() => null);
     if (d.waitUntil) d.waitUntil(p); else await p;
