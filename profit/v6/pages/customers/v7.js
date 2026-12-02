@@ -56,9 +56,15 @@ export function renderV7(el, ctx, d) {
     tile('Repeat rate', okN(t.repeat.value) ? numText(t.repeat.value, 'pct') : 'Not in yet', 'Customers who ordered 2 or more times')));
 
   /* worth vs cost: days spaced as days from the first order, the payback day marked on the chart */
-  if (curve.points.length > 1) {
+  if (curve.points.filter(p => okN(p.ltv) && !p.low).length >= 1) {
     const first = okN(j.first_aov) ? +j.first_aov : null;
-    const pts = [...(first != null ? [{ days: 0, ltv: first, afterCost: curve.margin != null ? first * curve.margin : null, customers: null }] : []), ...curve.points];
+    /* thin points (under 30 customers old enough) and empty ones are left out, so the line ends at the last real
+       point; a running total never steps down, so a later point that reads lower (fewer, different customers) is
+       held at the one before it */
+    const real = curve.points.filter(p => okN(p.ltv) && !p.low);
+    let hold = first != null ? first : 0, holdA = first != null && curve.margin != null ? first * curve.margin : 0;
+    const steady = real.map(p => { hold = Math.max(hold, +p.ltv); holdA = curve.margin != null ? Math.max(holdA, hold * curve.margin) : null; return { ...p, ltv: hold, afterCost: holdA }; });
+    const pts = [...(first != null ? [{ days: 0, ltv: first, afterCost: curve.margin != null ? first * curve.margin : null, customers: null }] : []), ...steady];
     const labels = pts.map(p => (p.days === 0 ? 'First order' : 'Day ' + p.days));
     const cost = curve.cost;
     const payback = curve.payback === 'first_order' ? 'The first order already pays back the cost to win, after product cost.'
@@ -95,7 +101,7 @@ export function renderV7(el, ctx, d) {
 
   /* the cohort grid */
   const grid = cohortGrid(j.cohorts || [], cur);
-  if (grid) page.append(sec('Sales per customer, by first order month', allHist + '. Each row is the customers whose first order was that month', grid));
+  if (grid) page.append(sec('Sales per customer, by first order month', grid.dataset.range + '. Each row is the customers whose first order was that month (30 or more)', grid));
 
   el.append(page);
 }
@@ -112,6 +118,7 @@ function repeatPanel(g, shares) {
   /* two panels on one x axis, one y axis each: the share per bin on top (own scale, a % on each bar), the running
      total under it on 0 to 100%; the median marker runs through both */
   const maxS = Math.max(...shares, 0.0001);
+  const medBin = med == null ? -1 : bk.findIndex(b => med >= b.from && (b.to == null || med <= b.to));
   const H = 250, L = 34, R = 10, T = 22, B = 26, H1 = 120, GAP = 14;
   const draw = W => {
     const pw = W - L - R, slot = pw / n, bw = Math.max(4, Math.min(22, slot * 0.66));
@@ -123,7 +130,7 @@ function repeatPanel(g, shares) {
       if (!hh) return;
       const x = cx(i) - bw / 2, yy = yb(0) - hh, r = Math.min(3, bw / 2, hh);
       s += `<path class="cv-bar" data-i="${i}" d="M${x},${yy + hh}V${yy + r}Q${x},${yy} ${x + r},${yy}H${x + bw - r}Q${x + bw},${yy} ${x + bw},${yy + r}V${yy + hh}Z"/>`;
-      if (slot >= 20 && v >= 0.01) s += `<text class="cv-bv" x="${cx(i)}" y="${yy - 4}" text-anchor="middle">${Math.round(v * 100)}%</text>`;
+      if (slot >= 20 && v >= 0.01 && !(medBin >= 0 && (i === medBin || i === medBin + 1))) s += `<text class="cv-bv" x="${cx(i)}" y="${yy - 4}" text-anchor="middle">${Math.round(v * 100)}%</text>`;
     });
     [0, 0.5, 1].forEach(v => { s += `<line class="v7c-g${v === 0 ? ' base' : ''}" x1="${L}" x2="${W - R}" y1="${yc(v)}" y2="${yc(v)}"/><text class="v7c-ax" x="${L - 6}" y="${yc(v) + 4}" text-anchor="end">${Math.round(v * 100)}%</text>`; });
     s += `<path class="cv-cum" d="${cum.map((v, i) => (i ? 'L' : 'M') + cx(i).toFixed(1) + ',' + yc(v).toFixed(1)).join('')}"/>`;
@@ -134,7 +141,7 @@ function repeatPanel(g, shares) {
       const bi = bk.findIndex(b => med >= b.from && (b.to == null || med <= b.to));
       if (bi >= 0) {
         const b = bk[bi], frac = b.to == null ? 0.5 : (med - b.from + 0.5) / (b.to - b.from + 1), mx = L + slot * (bi + frac), right = mx > W * 0.7;
-        s += `<line class="cv-med" x1="${mx}" x2="${mx}" y1="${T - 8}" y2="${yc(0)}"/><text class="cv-medt" x="${mx + (right ? -6 : 6)}" y="${T - 10}" text-anchor="${right ? 'end' : 'start'}">Median ${med}d</text>`;
+        s += `<line class="cv-med" x1="${mx}" x2="${mx}" y1="${T - 8}" y2="${yc(0)}"/>` + (right ? '' : '');
       }
     }
     return s + '</svg>';
@@ -177,7 +184,7 @@ function vennBlock(ov) {
   const xOnlyA = Math.max(cxA - rA * 0.5, (cxA - rA + (cxB - rB)) / 2), xBoth = (Math.max(cxA - rA, cxB - rB) + Math.min(cxA + rA, cxB + rB)) / 2, xOnlyB = Math.min(cxB + rB * 0.5, (cxA + rA + cxB + rB) / 2);
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" style="max-width:100%;height:auto" role="img" aria-label="${esc(nameA)} and ${esc(nameB)}: ${nA - both} only ${esc(nameA)}, ${both} both, ${nB - both} only ${esc(nameB)}">
     <circle class="cv-va" cx="${cxA}" cy="${cy}" r="${rA}"/><circle class="cv-vb" cx="${cxB}" cy="${cy}" r="${rB}"/>
-    <text class="cv-vl" x="${cxA}" y="${cy - rA * 0.5}" text-anchor="middle">${esc(nameA)}</text><text class="cv-vl" x="${cxB}" y="${cy - rB * 0.5}" text-anchor="middle">${esc(nameB)}</text>
+    <text class="cv-vl" x="${xOnlyA}" y="${cy - 22}" text-anchor="middle">${esc(nameA)}</text><text class="cv-vl" x="${xOnlyB}" y="${cy - 22}" text-anchor="middle">${esc(nameB)}</text>
     <text class="cv-vn" x="${xOnlyA}" y="${cy + 6}" text-anchor="middle">${esc(numText(nA - both, 'count'))}</text>
     <text class="cv-vn" x="${xBoth}" y="${cy + 6}" text-anchor="middle">${esc(numText(both, 'count'))}</text>
     <text class="cv-vn" x="${xOnlyB}" y="${cy + 6}" text-anchor="middle">${esc(numText(nB - both, 'count'))}</text></svg>`;
@@ -204,28 +211,29 @@ function cohortGrid(cohorts, cur) {
   const hasMonths = cohorts.some(has);
   const cols = hasMonths ? Array.from({ length: 12 }, (_, i) => ({ id: i, label: 'Month ' + (i + 1), get: r => (r.ltv_by_month || [])[i] }))
     : [{ id: 'ltv_90', label: 'Day 90', get: r => r.ltv_90 }, { id: 'ltv_365', label: 'Day 365', get: r => r.ltv_365 }, { id: 'ltv_now', label: 'So far', get: r => r.ltv_now }];
-  const rows = cohorts.filter(c => c && c.customers > 0 && cols.some(col => okN(col.get(c)))).slice(-12);
+  const rows = cohorts.filter(c => c && c.customers >= 30 && cols.some(col => okN(col.get(c)))).slice(-12);
   if (!rows.length) return null;
   const vals = rows.flatMap(r => cols.map(c => c.get(r))).filter(okN).map(Number);
   const lo = Math.min(...vals), hi = Math.max(...vals);
   const tOf = v => (hi > lo ? (v - lo) / (hi - lo) : 0.5);
   const shade = v => `color-mix(in oklab, var(--data) ${Math.round(10 + tOf(v) * 80)}%, var(--surface))`;
-  const ink = v => (tOf(v) > 0.72 ? 'var(--on-brand)' : 'var(--ink)');
+  const ink = v => (tOf(v) > 0.5 ? 'var(--on-brand)' : 'var(--ink)');
   const cell = (v, extra, title) => (okN(v) ? h('td', { class: 'cv-c num' + (extra || ''), style: { background: shade(+v), color: ink(+v) }, title }, '$' + Math.round(+v).toLocaleString('en-US')) : h('td', { class: 'cv-e' }));
   const head = h('tr', null, h('th', { class: 'l' }, 'First order'), h('th', null, 'Customers'), h('th', null, 'Cost to win'), cols.map(c => h('th', null, c.label)));
   const body = rows.map(r => {
-    const paidAt = okN(r.cac) ? cols.findIndex(c => okN(c.get(r)) && +c.get(r) >= +r.cac) : -1;
+    const paidAt0 = okN(r.cac) ? cols.findIndex(c => okN(c.get(r)) && +c.get(r) >= +r.cac) : -1;
+    const paidAt = hasMonths && paidAt0 === 0 ? -1 : paidAt0;
     return h('tr', null, h('th', { class: 'l', scope: 'row' }, monthName(r.month)), h('td', { class: 'num' }, numText(r.customers, 'count')), h('td', { class: 'num' }, okN(r.cac) ? numText(r.cac, 'money', { cur }) : ''),
       cols.map((c, i) => cell(c.get(r), i === paidAt ? ' paid' : '', monthName(r.month) + ', ' + c.label + ': ' + numText(c.get(r), 'money', { cur }) + ' per customer' + (i === paidAt ? ', paid back here' : ''))));
   });
-  const avg = cols.map(c => { let t = 0, n = 0; rows.forEach(r => { const v = c.get(r); if (okN(v)) { t += +v * r.customers; n += r.customers; } }); return n ? t / n : null; });
+  const avg = cols.map(c => { let t = 0, n = 0, k = 0; rows.forEach(r => { const v = c.get(r); if (okN(v)) { t += +v * r.customers; n += r.customers; k++; } }); return n && k >= 3 ? t / n : null; });
   let cn = 0, ct = 0;
   rows.forEach(r => { if (okN(r.cac)) { ct += +r.cac * r.customers; cn += r.customers; } });
   const foot = h('tr', { class: 'cv-avg' }, h('th', { class: 'l', scope: 'row' }, 'Average'), h('td', { class: 'num' }, numText(rows.reduce((t, r) => t + r.customers, 0), 'count')), h('td', { class: 'num' }, cn ? numText(ct / cn, 'money', { cur }) : ''),
     avg.map(v => (okN(v) ? h('td', { class: 'num' }, '$' + Math.round(v).toLocaleString('en-US')) : h('td'))));
-  return h('div', { class: 'cv-grid' },
+  return h('div', { class: 'cv-grid', dataset: { range: 'First orders ' + monthName(rows[0].month) + ' to ' + monthName(rows[rows.length - 1].month) } },
     h('div', { class: 'cv-gwrap' }, h('table', { class: 'cv-gt' }, h('thead', null, head), h('tbody', null, body), h('tfoot', null, foot))),
-    h('div', { class: 'cv-lg' }, h('span', null, h('i', { class: 'sw ramp' }), 'Stronger color = more sales per customer'), h('span', null, h('i', { class: 'sw paid' }), 'Outlined = the month it paid back its cost to win'),
+    h('div', { class: 'cv-lg' }, h('span', null, h('i', { class: 'sw ramp' }), 'Stronger color = more sales per customer'), h('span', null, h('i', { class: 'sw paid' }), 'Outlined = the month it paid back its cost to win (blank when the first month already did)'),
       hasMonths ? h('span', null, 'Blank = not that old yet') : null));
 }
 

@@ -53,7 +53,7 @@ export function niceMax(max) {
   const step = (m <= 1 ? 1 : m <= 2 ? 2 : m <= 2.5 ? 2.5 : m <= 3 ? 3 : m <= 4 ? 4 : m <= 5 ? 5 : 10) * p;
   return { top: Math.ceil(max / step) * step, step };
 }
-export const axisText = (v, f) => (f === 'ratio' ? (+v).toFixed(v < 10 ? 1 : 0) + 'x' : f === 'pct' ? Math.round(v * 100) + '%' : f === 'count' ? (v >= 1000 ? (v / 1000).toFixed(v % 1000 ? 1 : 0) + 'K' : String(Math.round(v))) : v >= 1000 ? '$' + (v / 1000).toFixed(v % 1000 ? 1 : 0) + 'K' : '$' + Math.round(v));
+export const axisText = (v, f) => (f === 'ratio' ? (+v).toFixed(1) + 'x' : f === 'pct' ? Math.round(v * 100) + '%' : f === 'count' ? (v >= 1000 ? (v / 1000).toFixed(v % 1000 ? 1 : 0) + 'K' : String(Math.round(v))) : v >= 1000 ? '$' + (v / 1000).toFixed(v % 1000 ? 1 : 0) + 'K' : '$' + Math.round(v));
 
 /** The hover: a crosshair band over the nearest point, and a tip with every series at that point. */
 export function hoverLayer(box, svg, tip, { n, x, plotTop, plotBottom, rows }) {
@@ -64,7 +64,7 @@ export function hoverLayer(box, svg, tip, { n, x, plotTop, plotBottom, rows }) {
     band.setAttribute('x1', x(i)); band.setAttribute('x2', x(i)); band.style.opacity = '1';
     svg.querySelectorAll('[data-i]').forEach(el => el.classList.toggle('on', +el.dataset.i === i));
     const r = rows(i);
-    tip.replaceChildren(h('b', null, r.title), ...r.lines.map(l => h('span', { class: 'v7c-l' }, h('i', { class: 'sw ' + l.cls }), h('span', null, l.label), h('b', { class: 'num' }, l.value))), r.note ? h('span', { class: 'v7c-n' }, r.note) : null);
+    tip.replaceChildren(...[h('b', null, r.title), ...r.lines.filter(Boolean).map(l => h('span', { class: 'v7c-l' }, h('i', { class: 'sw ' + l.cls }), h('span', null, l.label), h('b', { class: 'num' }, l.value))), r.note ? h('span', { class: 'v7c-n' }, r.note) : null].filter(Boolean));
     tip.classList.add('on');
     const bw = box.clientWidth, tw = tip.offsetWidth, px = x(i);
     tip.style.transform = `translate(${Math.max(0, Math.min(bw - tw, px + 14 + tw > bw ? px - tw - 14 : px + 14))}px, 8px)`;
@@ -133,7 +133,8 @@ export function linesChart({ cur, prev, labels, tipTitle, format, goal, goalLabe
     let lastX = -1e9;
     for (let i = 0; i < n; i++) {
       if (!(i % every === 0 || i === n - 1)) continue;
-      if (xs && x(i) - lastX < 44 && i !== n - 1) continue;
+      if (xs && x(i) - lastX < (lastX === L ? 92 : 56) && i !== n - 1) continue;
+      if (xs && i === n - 1 && x(i) - lastX < 52 && lastX > -1e8) continue;
       lastX = x(i);
       s += `<text class="v7c-ax" x="${x(i)}" y="${H - 8}" text-anchor="${i === 0 && n > 1 ? 'start' : i === n - 1 && n > 1 ? 'end' : 'middle'}">${esc(labels[i] || '')}</text>`;
     }
@@ -157,11 +158,12 @@ export function linesChart({ cur, prev, labels, tipTitle, format, goal, goalLabe
   } });
 }
 
+const SHORT = { 'Gross sales': 'Gross', 'Shipping charged': 'Shipping', 'Discounts': 'Discounts', 'Refunds': 'Refunds', 'Taxes': 'Taxes' };
 /** Waterfall: gross, minus each deduction, plus each addition, to the total. Columns, 2px gaps, labels under. */
 function waterfall(rows, total, format) {
   const steps = [];
   let run = 0;
-  rows.forEach((r, i) => {
+  rows.filter((r, i) => i === 0 || Math.abs(+r.value || 0) >= 0.5).forEach((r, i) => {
     const v = +r.value || 0;
     if (i === 0 && !r.negative) { steps.push({ label: r.label, from: 0, to: v, kind: 'start', value: v }); run = v; return; }
     const to = r.negative ? run - v : run + v;
@@ -182,8 +184,11 @@ function waterfall(rows, total, format) {
       s += st.kind === 'start' || st.kind === 'total' ? `<path class="${cls}" d="${barPath(cx - bw / 2, y(hi), bw, hh)}"/>` : `<rect class="${cls}" x="${cx - bw / 2}" y="${y(hi)}" width="${bw}" height="${hh}" rx="3"/>`;
       if (i < n - 1) { const nx = L + slot * (i + 1) + slot / 2 - bw / 2; s += `<line class="v7c-wl" x1="${cx + bw / 2}" x2="${nx}" y1="${y(st.to)}" y2="${y(st.to)}"/>`; }
       const sign = st.kind === 'down' ? '-' : st.kind === 'up' ? '+' : '';
-      s += `<text class="v7c-wv" x="${cx}" y="${y(hi) - 6}" text-anchor="middle">${esc(sign + numText(Math.abs(st.value), format))}</text>`;
-      s += `<text class="v7c-ax lbl" x="${cx}" y="${H - 14}" text-anchor="middle">${esc(st.label)}</text>`;
+      const narrow = slot < 92;
+      const val = narrow ? axisText(Math.abs(st.value), format) : numText(Math.abs(st.value), format);
+      const lbl = narrow ? (SHORT[st.label] || st.label.split(' ')[0]) : st.label;
+      s += `<text class="v7c-wv" x="${cx}" y="${y(hi) - 6 - (narrow && i % 2 ? 12 : 0)}" text-anchor="middle">${esc(sign + val)}</text>`;
+      s += `<text class="v7c-ax lbl" x="${cx}" y="${H - 14}" text-anchor="middle">${esc(lbl)}</text>`;
     });
     return s + '</svg>';
   };
@@ -359,7 +364,7 @@ function deltaNote(v, pv, fmt) {
   if (!okN(v) || !okN(pv) || !+pv) return null;
   const d = v / pv - 1;
   if (Math.abs(d) < 0.005) return 'No change';
-  return (d >= 0 ? 'Up ' : 'Down ') + Math.abs(Math.round(d * 100)) + '%' + (fmt === 'ratio' ? '' : ', ' + (v - pv >= 0 ? '+' : '-') + numText(Math.abs(v - pv), fmt));
+  return (d >= 0 ? 'Up ' : 'Down ') + Math.abs(Math.round(d * 100)).toLocaleString('en-US') + '%' + (fmt === 'ratio' ? '' : ', ' + (v - pv >= 0 ? '+' : '-') + numText(Math.abs(v - pv), fmt));
 }
 function secHead(title, names, withCmp, right) {
   return h('header', { class: 'v7-sh' }, h('h3', null, title), h('span', { class: 'sp' }),
