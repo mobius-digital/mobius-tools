@@ -25,7 +25,7 @@ function tiles(ctx, f) {
   const t = (key, label, value, prev, format, change, note = '') => {
     const ch = show ? change : null;
     return kpiTile({ key, label, logo: f.source && f.source.id, source: f.source, value, format, cur: ctx.brand.currency, better: 'up', state: value == null ? 'error' : 'ok', errorText: f.stateNote || 'Not read',
-      change: ch, changeLabel: 'vs previous period', cmp: show && prev != null ? 'Previous period ' + numText(prev, format) : ' ', foot: note, sourceTip: note || undefined });
+      change: ch, changeLabel: 'vs previous period', cmp: show && prev != null ? 'Previous period ' + numText(prev, format) : ' ', foot: note, sourceTip: note ? 'Google Analytics. ' + note : undefined });
   };
   const list = [t('sessions', 'Sessions', s && s.value, s && s.prev, 'count', s && s.change), t('conversion', 'Conversion rate', o && o.rate, o && o.prevRate, 'pct', o && o.rateChange),
     t('atc_rate', 'Add to cart rate', c && c.rate, c && c.prevRate, 'pct', c && c.rateChange, cartNote(c)), t('web_orders', 'Orders', o && o.value, o && o.prev, 'count', o && o.change)];

@@ -854,8 +854,9 @@ export function websiteFunnelFrom({ ga = null, gaNote = null, storeFunnel: sf = 
   const gs = sGaState(ga, gaNote);
   if (gs.state === 'ok') {
     const c = ga.cur, p = ga.prev && okNum(ga.prev.sessions) ? ga.prev : null;
-    /* visits (the new look, 2026-12-02): visits with an add to cart / a checkout (the worker's atcSessions), what Triple
-       Whale counts; GA4's addToCarts is an event count (every click), 3x to 12x higher. Old answers fall back to events. */
+    /* visits (both looks since 2026-12-02): visits with an add to cart / a checkout (the worker's atcSessions), what Triple
+       Whale counts; GA4's addToCarts is an event count (every click), 3x to 12x higher. A missing visit count drops the
+       step (the tile reads Not read); it never falls back to clicks. visits: false is kept for callers that want clicks. */
     const byVisit = !!visits;
     const vis = (o, k) => (o && okNum(o[k]) ? o[k] : null);
     const cart = o => o && (byVisit ? vis(o, 'atcSessions') : o.addToCarts), chk = o => o && (byVisit ? vis(o, 'checkoutSessions') : o.checkouts);
