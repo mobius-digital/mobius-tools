@@ -92,6 +92,7 @@ export const BUILT = new Set([
   'reports/monthly',
   'reports/recaps',
   'email/overview',
+  'email/calendar',
   'email/campaigns',
   'email/flows',
   'customers/value',

@@ -118,7 +118,10 @@ const tabsFor = (line, brand) => {
   const on = line.tabs.filter(x => brand.connections.includes(x.id));
   return [...lead, ...(on.length ? on : line.tabs)];
 };
-const shape = (l, brand) => ({ ...l, tabs: tabsFor(l, brand), count: null });
+/* The new look only (Cole, Dec 1: "One menu line 'Email / SMS'"): the line reads Email / SMS and gains the send
+   Calendar after Overview. The old look keeps "Email and SMS" and its three tabs, unchanged. */
+export const EMAIL_V7 = { label: 'Email / SMS', tabs: [t('overview', 'Overview'), t('calendar', 'Calendar'), t('campaigns', 'Campaigns'), t('flows', 'Flows')] };
+const shape = (l, brand) => (l.id === 'email' && isV7() ? { ...l, ...EMAIL_V7, count: null } : { ...l, tabs: tabsFor(l, brand), count: null });
 
 /** The menu for a view and a role. Everyone gets the same brand menu; the team and owner add the agency group. */
 export function menuFor(view, role, { brand, now } = {}) {
