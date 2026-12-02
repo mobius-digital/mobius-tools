@@ -215,7 +215,9 @@ function wireGlobal() {
   d.addEventListener('pointercancel', () => { if (T.on) hideTip(); }, opts);
   /* the pointer left the window (no element gets the last move) */
   d.addEventListener('pointerout', e => { if (T.on && !e.relatedTarget && e.pointerType !== 'touch') hideTip(); }, opts);
-  d.addEventListener('scroll', () => { if (T.on) hideTip(); }, opts);
+  /* only a scroll that moves the chart hides it (the page or a box around it); a ticker or carousel elsewhere that
+     scrolls by itself must not keep killing the box */
+  d.addEventListener('scroll', e => { if (!T.on || !T.ctl) return; const s = e.target; if (!s || s === d || s === d.documentElement || s === d.body || (s.contains && s.contains(T.ctl.wrap))) hideTip(); }, opts);
   d.addEventListener('visibilitychange', () => hideTip());
   d.addEventListener('keydown', e => { if (e.key === 'Escape' && T.on) hideTip(); }, true);
   addEventListener('blur', () => hideTip());

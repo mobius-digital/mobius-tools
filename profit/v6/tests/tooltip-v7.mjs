@@ -205,7 +205,8 @@ await ok('it always goes away: pointerleave, scroll, blur, tab switch, Escape, p
   const ch = makeChart();
   const cases = [
     ['pointerleave', () => ch.svg.fire('pointerleave', { pointerType: 'mouse' })],
-    ['scroll', () => fireDoc('scroll')],
+    ['scroll', () => fireDoc('scroll', { target: document })],
+    ['a scroll of a box around the chart', () => fireDoc('scroll', { target: document.body })],
     ['window blur', () => fireWin('blur')],
     ['tab switch', () => fireDoc('visibilitychange')],
     ['Escape', () => fireDoc('keydown', { key: 'Escape' })],
@@ -220,6 +221,14 @@ await ok('it always goes away: pointerleave, scroll, blur, tab switch, Escape, p
     assert.equal(ch.c.at(), -1);
   }
   ch.wrap.remove();
+});
+
+await ok('a scroll somewhere else (a ticker, a carousel) leaves it alone', () => {
+  const ch = makeChart(); hover(ch, 3);
+  const ticker = new El('div'); document.body.append(ticker);
+  fireDoc('scroll', { target: ticker });
+  assert.ok(tip().on, 'a box that does not hold the chart scrolled');
+  ch.wrap.remove(); ticker.remove(); HT.hideTip();
 });
 
 await ok('a fast or diagonal exit that skipped the last move still hides it (the document check)', () => {
