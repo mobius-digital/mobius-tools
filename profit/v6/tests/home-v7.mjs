@@ -106,7 +106,7 @@ await ok('Ad spend: ranked bars with share and ROAS, the total and Store MER equ
   assert.deepEqual(rows.map(li => text(li.children[0])), ['Meta', 'Google', 'Amazon', 'Other ad costs']);
   assert.equal(text(rows[0].children[2]), columnText(4000, 'money', { whole: true }) + '67%');
   assert.equal(text(rows[0].children[3]), 'ROAS ' + numText(9000 / 4000, 'ratio'));
-  assert.equal(text(rows[3].children[3]), 'ROAS None');
+  assert.equal(text(rows[3].children[3]), 'ROAS No sales');
   assert.match(text(byCls(el, 'h7-foot')[0]), re('Total' + numText(6000, 'money') + 'Store MER' + numText(20000 / 6000, 'ratio')));
   assert.equal(tables(el).length, 0);
   const inc = B7.spendRank7({ t, total: 6000, fails: ['TikTok'], mer: 3 });

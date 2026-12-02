@@ -7,7 +7,7 @@
 
 import { h, ic, svgNode, addStyles, tooltip, toast, dataTable, segmented,
   bigNumber, numText, grainFor, grainLabel, bucketize, bucketRatio, bucketLabel, bucketStart, stepPoint, grainChart, straightLine, dayTag, lastLoadedChart, grainToggle, srcIcon } from '../../kit.js';
-import { lineArea, barsChart, spark, pointName } from '../../kit/ember.js';
+import { lineArea, barsChart, spark, sparkFit, pointName } from '../../kit/ember.js';
 import { stackBar, barList } from '../../kit/bar.js';
 import { columnFormatter } from '../../kit/number.js';
 import { salesByChannel } from '../../kit/channels.js';
@@ -439,10 +439,10 @@ class HomePage {
       return lineArea({ series: pts, compare: cmp, format: m.format, height: size === 'wide' ? 220 : 190, width: size === 'wide' ? 1100 : 560, marks: mark ? [mark] : null, yTicks: 2.5,
         tick: (p, i) => tick(p, i), tipLabel: (p, i) => (pts[i] ? pts[i].tip : p.label), seriesLabel: x.hourly ? (this.win.to === this.today ? 'Today' : dayName(this.win.to)) : x.last7 ? 'Last 7 days' : (m.window && m.window.dates) || 'This period', compareLabel: ghostLabel, title: label });
     }
-    return spark(series.map(p => p.value), {
+    return sparkFit(width => spark(series.map(p => p.value), {
       labels: tips, ghost: x.ghost || null, ghostLabel,
       ...(mark ? { goal: mark.value, goalLabel: mark.label } : {}),
-      format: m.format, width: 280, height: 52, label });
+      format: m.format, width, height: 52, label }));
   }
   oneDay() { return this.win.from === this.win.to && this.win.to === this.today; }
   /** A day and its compare day by the hour, read once per day (the hero, the tiles and the panel share the reads).

@@ -441,6 +441,19 @@ export function barsChart(o = {}) {
     C ? legendItem('step', 'Dashed: ' + (o.compareLabel || 'Compare')) : h('span', { class: 'lg-i lg-wait' }, (o.compareLabel || 'Compare') + ', reading')), wrap);
 }
 
+/** sparkFit(draw, w0): in the new look a tile's spark is drawn at its real width (a tile stretched to fill its row,
+    kit/layout.js evenSpans, carries its line edge to edge, never a 280-wide drawing centered in the space). draw(width)
+    returns the spark; the old look gets draw(w0) as before. */
+export function sparkFit(draw, w0 = 280) {
+  const first = draw(w0);
+  if (!isV7() || typeof ResizeObserver !== 'function') return first;
+  const box = h('div', { class: 'ht-spk' }, first);
+  let w = w0;
+  const ro = new ResizeObserver(() => { if (!box.isConnected) return; const nw = Math.round(box.clientWidth); if (nw > 0 && Math.abs(nw - w) > 2) { w = nw; box.replaceChildren(draw(nw)); } });
+  ro.observe(box);
+  return box;
+}
+
 /** spark(values, { ghost, goal, goalLabel, width, height, label, labels, format, ghostLabel }): a tiny line with an end
     dot. With labels (one per value: dates or names) it is a chart: hover and arrow keys read each point exactly
     (returns a .chwrap); without labels it is decoration (returns the svg, aria-hidden unless label). */
@@ -453,7 +466,22 @@ export function spark(values, o = {}) {
   const X = i => (n < 2 ? 0 : (i / (n - 1)) * W), Y = x => H - 4 - ((x - lo) / (hi - lo || 1)) * (H - 10);
   const live = Array.isArray(o.labels);
   let s = `<svg viewBox="0 0 ${W} ${H}" class="spk" ${o.label ? `role="img" aria-label="${esc(o.label)}"` : 'aria-hidden="true"'}>`;
-  if (o.goal != null) s += `<line class="spk-goal" x1="0" x2="${W}" y1="${r1(Y(o.goal))}" y2="${r1(Y(o.goal))}"/>${o.goalLabel ? `<text class="spk-gt" x="0" y="${r1(Y(o.goal)) - 4}">${esc(o.goalLabel)}</text>` : ''}`;
+  if (o.goal != null) {
+    const gy = Y(o.goal);
+    /* the name sits above the line at the left; in the new look it steps to the side (above or below, left or right
+       end) the trend line stays out of, so it never reads through the line */
+    let gx = 0, ga = 'start', ty = gy - 4;
+    if (o.goalLabel && isV7()) {
+      const ys = raw.map((x, i) => (x == null ? null : [X(i), Y(x)])).filter(Boolean);
+      const reach = String(o.goalLabel).length * 5.4 + 6;
+      const near = l => ys.filter(p => (l ? p[0] <= reach : p[0] >= W - reach)).map(p => p[1]);
+      const ends = l => { const a = near(l); const k = l ? ys.slice(0, 2) : ys.slice(-2); return a.concat(k.map(p => p[1])); };
+      const clear = (l, up) => { const v = ends(l); const lo = Math.min(...v), hi = Math.max(...v); return up ? hi < gy - 12 || lo > gy - 1 : hi < gy + 1 || lo > gy + 12; };
+      const pick = [[true, true], [true, false], [false, true], [false, false]].find(([l, up]) => clear(l, up));
+      if (pick) { gx = pick[0] ? 0 : W; ga = pick[0] ? 'start' : 'end'; ty = pick[1] ? gy - 4 : gy + 10; }
+    }
+    s += `<line class="spk-goal" x1="0" x2="${W}" y1="${r1(gy)}" y2="${r1(gy)}"/>${o.goalLabel ? `<text class="spk-gt" x="${gx}" y="${r1(ty)}" text-anchor="${ga}">${esc(o.goalLabel)}</text>` : ''}`;
+  }
   if (o.breakEven != null) s += `<line class="spk-goal spk-be" x1="0" x2="${W}" y1="${r1(Y(o.breakEven))}" y2="${r1(Y(o.breakEven))}"/>`;
   if (o.ghost) s += `<path class="la-ghost" d="${smooth(o.ghost.map((x, i) => (x == null ? null : [X(i), Y(x)])).filter(Boolean), 0.16)}"/>`;
   const pts = raw.map((x, i) => (x == null ? null : [X(i), Y(x)])).filter(Boolean);

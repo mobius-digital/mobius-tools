@@ -13,7 +13,7 @@
      ideas        what to offer next: labeled suggestions built from the two blocks above, never sent or scheduled
      worth        what a customer is worth over time against what one costs to win, payback marked
      cohorts      the cohort grid: sales per customer by month since the first order, shaded, payback month outlined
-     overlap      the channel Venn and the ranked ad paths
+     overlap      a link to Customers > Channel overlap (the Venn and the paths moved there, Dec 2)
    Every block says the window it uses in its head (Cole: "unclear what window it uses"). Numbers come from metrics.js
    shapers and the /api/customers answer; nothing is worked out here beyond shares and the cohort average row. */
 
@@ -43,10 +43,12 @@ function tile(label, value, line, tone) {
   return h('div', { class: 'cv-tile' + (tone ? ' ' + tone : '') }, h('span', { class: 'cv-tl' }, label), h('b', { class: 'cv-tv num' }, value), h('span', { class: 'cv-ts' }, line));
 }
 
+/** the v7 customer styles (Channel overlap draws the same Venn) */
+export function cv7Styles() { addStyles('mx-v7-styles', V7_CSS); addStyles('cv7-styles', CSS); }
+
 /** renderV7(el, ctx, d): appends the page. d: { answer, cost, paths } from value.js load(). */
 export function renderV7(el, ctx, d) {
-  addStyles('mx-v7-styles', V7_CSS);
-  addStyles('cv7-styles', CSS);
+  cv7Styles();
   const cur = (ctx.brand && ctx.brand.currency) || 'USD';
   const j = d.answer.journey;
   const mctx = { brand: ctx.brand, win: ctx.win, asOf: d.asOf };
@@ -121,12 +123,10 @@ export function renderV7(el, ctx, d) {
   const grid = cohortGrid(j.cohorts || [], cur);
   if (grid) page.append(sec('Sales per customer, by first order month', grid.dataset.range + '. Each row is the customers whose first order was that month (30 or more)', grid));
 
-  /* the channels: the Venn first (Triple Whale's Channel Overlap), the ranked paths under it */
-  const ov = d.paths ? M.overlapFrom(d.paths, mctx) : null;
-  const paths = ov && ov.state === 'ok' ? pathList(ov) : null;
-  const venn = d.paths ? vennPicker(d.paths, cur) : null;
-  if (venn) page.append(sec('Which ad channels reached the same buyers', (ctx.win.label ? ctx.win.label + ', ' : '') + (ctx.win.dates || '') + ', orders with an ad click', venn));
-  if (paths) page.append(sec('Which ads buyers clicked before they ordered', (ctx.win.label ? ctx.win.label + ', ' : '') + (ctx.win.dates || '') + ', orders with an ad click', paths));
+  /* the channels live on Customers > Channel overlap now (the Venn leads there, Dec 2); a link keeps Value on value */
+  if (ctx.brand && ctx.brand.slug) page.append(h('a', { class: 'cv-sec cv-go', href: '#/brand/' + encodeURIComponent(ctx.brand.slug) + '/customers/overlap' },
+    h('span', { class: 'cv-go-t' }, h('b', null, 'Which ad channels reached the same buyers'), h('span', { class: 'cv-when' }, 'The channel Venn and the most common paths to an order are on Channel overlap.')),
+    h('span', { class: 'cv-go-a', 'aria-hidden': 'true' }, '→')));
 
   el.append(page);
 }
@@ -304,41 +304,6 @@ function ideasSection(list) {
     })));
 }
 
-/* the order paths, ranked: only one ad channel, two together, and the rest; counts of orders, biggest first */
-function pathList(ov) {
-  const { labels, counts } = ov.matrixPct || {};
-  if (!labels || !labels.length) return null;
-  const name = i => CH[chId(labels[i])] || labels[i];
-  const id = i => chId(labels[i]);
-  const n = labels.length;
-  const rows = [];
-  for (let i = 0; i < n; i++) {
-    const touched = counts[i][i] || 0;
-    let shared = 0;
-    for (let k = 0; k < n; k++) if (k !== i) shared += counts[i][k] || 0;
-    const only = Math.max(0, touched - shared);
-    if (only > 0) rows.push({ ids: [id(i)], label: name(i) + ' ads only', n: only });
-  }
-  for (let i = 0; i < n; i++) for (let k = i + 1; k < n; k++) {
-    const both = Math.min(counts[i][k] || 0, counts[i][i] || 0, counts[k][k] || 0);
-    if (both > 0) rows.push({ ids: [id(i), id(k)], label: name(i) + ' and ' + name(k), n: both, both: true });
-  }
-  if (!rows.length) return null;
-  rows.sort((x, y) => y.n - x.n);
-  const max = rows[0].n;
-  const logo = cid => { const el = cid ? svgNode(sourceLogo(cid, 16)) : null; if (el) el.setAttribute('aria-hidden', 'true'); return el; };
-  const top = rows[0], bothRows = rows.filter(r => r.both), bothN = bothRows.reduce((t, r) => t + r.n, 0);
-  const say = [h('span', null, 'Most ad-clicked orders came from ', h('b', null, top.label.replace(' ads only', ' alone').toLowerCase().replace(/^./, c => c.toUpperCase())), ' (' + numText(top.n, 'count') + ' orders).'),
-    bothN > 0 ? h('span', null, ' ' + numText(bothN, 'count') + ' orders clicked ads on two channels, and each channel counts them as its own sale.') : null];
-  return h('div', { class: 'cv-pl' },
-    h('p', { class: 'cv-say' }, ...say.filter(Boolean)),
-    h('div', { class: 'cv-pl-rows', role: 'list' }, rows.slice(0, 8).map(r => h('div', { class: 'cv-pl-r' + (r.both ? ' both' : ''), role: 'listitem' },
-      h('span', { class: 'cv-pl-l' }, h('span', { class: 'cv-pl-ic' }, ...r.ids.map(logo).filter(Boolean)), h('span', null, r.label)),
-      h('span', { class: 'cv-ag-t' }, h('i', { style: { width: Math.max(2, (r.n / max) * 100) + '%' } })),
-      h('b', { class: 'num' }, numText(r.n, 'count') + ' orders')))),
-    ov.doublePct != null && ov.doublePct > 0 ? h('p', { class: 'cv-say muted' }, 'Added up, the ad channels claim ' + Math.round(ov.doublePct * 100) + '% more orders than really happened.') : null);
-}
-
 /* The channel overlap Venn (Triple Whale's Channel Overlap; Cole wants it back). Up to three ad channels, the ones
    that touched the most orders, as circles sized by the orders they touched (area true) and placed so each pair
    overlaps by the orders both touched. Every region carries its exact count from the paths answer's `sets` (orders
@@ -510,7 +475,7 @@ function vennOverlap(paths, cur, pick, phone = false) {
 
 /* the channel chips under the Venn, like Triple Whale: pick two or three channels to compare (the three that touched
    the most orders to start); the Venn redraws in place */
-function vennPicker(paths, cur) {
+export function vennPicker(paths, cur) {
   const chans = ((paths && paths.channels) || []).filter(c => c !== 'Other ads');
   if (chans.length < 2) return null;
   let pick = chans.slice(0, 3);
@@ -577,6 +542,12 @@ function cohortGrid(cohorts, cur) {
 
 const CSS = `
 .cv-vbox { display: grid; gap: 14px; }
+.cv-go { display: flex; align-items: center; justify-content: space-between; gap: 16px; text-decoration: none; color: inherit; transition: transform 160ms var(--ease-out), box-shadow 160ms ease; }
+.cv-go:active { transform: scale(.99); }
+.cv-go-t { display: grid; gap: 4px; min-width: 0; }
+.cv-go-t b { font-size: 16px; font-weight: 650; color: var(--ink); }
+.cv-go-a { font-size: 18px; color: var(--muted); transition: transform 160ms var(--ease-out); }
+@media (hover: hover) and (pointer: fine) { .cv-go:hover .cv-go-a { transform: translateX(3px); color: var(--ink); } }
 .cv-vchips { display: flex; flex-wrap: wrap; gap: 8px; }
 .cv-vchip { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px; border: 0; border-radius: 999px; background: var(--surface-2); color: var(--muted); font: 500 12.5px inherit; box-shadow: inset 0 0 0 1px var(--line); cursor: pointer; transition: transform 160ms var(--ease-out), background-color 160ms ease; }
 .cv-vchip:active { transform: scale(.97); }

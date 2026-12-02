@@ -14,6 +14,7 @@ import { pathsFor, adThumbs } from './reads.js';
 import { NEEDS_HISTORY, hasHistory, doubleSentence, rangeNote, phoneNow, chartWidth } from './model.js';
 import { customersStyles } from './style.js';
 import { isV7 } from '../../look.js';
+import { renderOverlapV7 } from './overlap-v7.js';
 
 const isClient = () => { const s = session(); return s.role === 'client' || !!s.asClient; };
 const PAID = ['meta', 'google', 'tiktok', 'pinterest'];
@@ -76,6 +77,9 @@ export default {
     if (d.range && d.range.cut) page.append(h('p', { class: 'cu-note' }, when));
     /* over the row limit the newest orders are kept: say it at the top, and do not set a cut count against the store's full count */
     if (P.capped) page.append(h('p', { class: 'cu-note' }, 'This range has more ad clicks than one read holds: the newest orders are shown, the oldest are left out. Pick a shorter range for all of them.'));
+
+    /* the new look: one sentence, the channel Venn, the most common paths (no heat grid, no order source column) */
+    if (isV7()) { renderOverlapV7(page, ctx, P, ov, when); el.append(page); return; }
 
     /* 1. tiles */
     page.append(h('div', { class: 'cu-tiles' },

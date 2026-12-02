@@ -16,10 +16,32 @@ import { cellBar, SCALE_NOTE } from './bar.js';
 import { numText, wholeColumn, columnText } from './number.js';
 import { sourceLogo } from '../icons.js';
 import { modelLabel } from '../sources.js';
+import { isV7 } from '../look.js';
 
 const NAME = { meta: 'Meta', google: 'Google', tiktok: 'TikTok', snapchat: 'Snapchat', pinterest: 'Pinterest', youtube: 'YouTube', amazon: 'Amazon ads', email: 'Email and SMS', extra: 'Custom ad spend' };
 const LOGO = { email: 'klaviyo', extra: 'app', direct: null };
 const OWN = ['meta', 'google', 'tiktok', 'snapchat', 'youtube', 'amazon'];
+const okNum = v => v != null && v !== '' && isFinite(+v);
+/** ROAS of a row: the read one, else sales over spend (a real zero is 0). */
+export const roasOf = r => (okNum(r.roas) ? +r.roas : +r.sales / +r.spend);
+/** emptyWord(kind, row, partial): the word a missing cell shows in the new look, picked from the cause; null when the
+    number is real (a real zero prints as $0 / 0.00x). kind: spend | sales | roas | nc | cpn.
+      spend   missing or 0                    -> 'No spend' (a ratio over it does not exist)
+      sales   missing                         -> 'No sales' ('Not yet' while today is still being credited)
+      roas    spend missing or 0              -> 'No spend'; sales missing -> 'No sales'
+      nc      missing                         -> 'No new customers'
+      cpn     spend missing or 0              -> 'No spend'; new customers missing or 0 -> 'No new customers' */
+export function emptyWord(kind, r, partial = false) {
+  const spend = okNum(r.spend) && +r.spend > 0, sales = okNum(r.sales), nc = okNum(r.nc);
+  const notYet = w => (partial ? 'Not yet' : w);
+  if (kind === 'spend') return spend || (okNum(r.spend) && +r.spend === 0) ? null : 'No spend';
+  if (kind === 'sales') return sales ? (partial && +r.sales === 0 ? 'Not yet' : null) : notYet('No sales');
+  if (kind === 'roas') return !spend ? 'No spend' : !sales ? notYet('No sales') : partial && +r.sales === 0 ? 'Not yet' : null;
+  if (kind === 'nc') return nc ? null : notYet('No new customers');
+  if (kind === 'cpn') return !spend ? 'No spend' : !nc || +r.nc === 0 ? notYet('No new customers') : okNum(r.cpn) ? null : 'No new customers';
+  return null;
+}
+
 export const REMAINDER_LABEL = 'Not credited to an ad';
 
 /** The table's rows: the remainder renamed, Amazon marked outside store sales. */
@@ -86,9 +108,21 @@ export function salesByChannel({ t, model = 'tw_pixel', spendFails = [], links =
   const spendCell = r => (r.spend == null ? (fails.includes(r.label) ? h('span', { class: 'sbc-warn' }, 'Did not load') : '') : cellBar({ value: r.spend, max: maxS, format: 'money', whole: wS }));
   /* an empty cell says so in a muted word with a tip ("Not yet" on a window that holds today, else "None"), never a
      blank that reads as missing; a row with nothing credited shows no ROAS (0.00x on a part day is not a result) */
-  const dash = tip => h('span', { class: 'sbc-none', title: tip }, partial ? 'Not yet' : 'None');
+  const dash = (tip, word) => h('span', { class: 'sbc-none', title: tip }, partial ? 'Not yet' : isV7() && word ? word : 'None');
   const noSales = r => !(+r.sales > 0);
-  const tr = r => h('tr', { class: r.remainder ? 'rest' : null },
+  /* new look: a missing number says why (emptyWord), a real zero prints as $0 / 0.00x */
+  const v7 = isV7();
+  const w7 = (kind, r) => emptyWord(kind, r, partial);
+  const cell7 = (kind, r, num) => { const w = w7(kind, r); return w ? h('span', { class: 'sbc-none' }, w) : num(); };
+  const tr = r => v7 && !r.remainder ? h('tr', null,
+    h('th', { scope: 'row' }, nameCell(r)),
+    h('td', { class: 'n', 'data-l': 'Spend' }, r.spend == null && fails.includes(r.label) ? spendCell(r) : cell7('spend', r, () => spendCell(r))),
+    h('td', { class: 'n', 'data-l': 'Sales' }, cell7('sales', r, () => cellBar({ value: +r.sales, max: maxR, format: 'money', whole: wR }))),
+    h('td', { class: 'n', 'data-l': 'ROAS' }, cell7('roas', r, () => numText(roasOf(r), 'ratio'))),
+    h('td', { class: 'n', 'data-l': 'New customers' }, cell7('nc', r, () => numText(r.nc, 'count'))),
+    h('td', { class: 'n', 'data-l': 'Cost per new customer' }, cell7('cpn', r, () => columnText(r.cpn, 'money', { whole: wC }))),
+    h('td', { class: 'gray', 'data-l': 'Platform reports' }, r.platformText ? `${NAME[r.id] || r.label}: ${columnText(r.platform, 'money', { whole: wP })}` : ''))
+  : h('tr', { class: r.remainder ? 'rest' : null },
     h('th', { scope: 'row' }, nameCell(r)),
     h('td', { class: 'n', 'data-l': 'Spend' }, spendCell(r) || (r.remainder ? '' : dash('No spend in this window'))),
     h('td', { class: 'n', 'data-l': 'Sales' }, r.sales == null || (noSales(r) && !r.remainder) ? (r.remainder ? '' : dash(partial ? 'Nothing credited yet; today is still being credited' : 'Nothing credited in this window')) : r.remainder ? columnText(r.sales, 'money', { whole: wR }) : cellBar({ value: r.sales, max: maxR, format: 'money', whole: wR })),

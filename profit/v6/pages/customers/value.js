@@ -13,7 +13,6 @@ import { monthName, ltvSentence, countedLines, NEEDS_HISTORY, hasHistory, phoneN
 import { customersStyles } from './style.js';
 import { isV7 } from '../../look.js';
 import { renderV7 } from './v7.js';
-import { pathsFor } from './reads.js';
 
 const isClient = () => { const s = session(); return s.role === 'client' || !!s.asClient; };
 const COHORT_COST = 'That month’s ad spend over Triple Whale’s new customer orders that month (the tile above uses every platform’s spend over the store’s new customers, last 90 days)';
@@ -25,9 +24,9 @@ export default {
   async load(ctx) {
     if (!ctx.brand) return { agency: true };
     if (!hasHistory(ctx.brand)) return { noHistory: true };
-    /* v7 also reads the paths for the channel Venn (the same read as Channel overlap) */
-    const [c, cost, p] = await Promise.all([customersFor(ctx.brand, ctx.win), costFor(ctx.brand).catch(() => null), isV7() ? pathsFor(ctx.brand, ctx.win).catch(() => null) : null]);
-    return { ...c, cost, paths: p && p.state === 'ok' ? p.paths : null };
+    /* the channel Venn moved to Channel overlap (Dec 2): Value reads no paths */
+    const [c, cost] = await Promise.all([customersFor(ctx.brand, ctx.win), costFor(ctx.brand).catch(() => null)]);
+    return { ...c, cost };
   },
   render(el, ctx, d) {
     customersStyles();
