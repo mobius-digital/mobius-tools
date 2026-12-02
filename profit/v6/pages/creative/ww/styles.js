@@ -93,6 +93,8 @@ export const CSS = `
 .wl-n em { font-style: normal; color: var(--muted); }
 .wl-n em.dn { color: var(--bad); font-weight: 600; }
 .wl-spark { display: block; overflow: visible; }
+.wl-sw { display: block; position: relative; width: max-content; max-width: 100%; border-radius: 4px; outline: none; }
+.wl-sw:focus-visible { box-shadow: var(--focus); }
 .wl-spark.none { width: 120px; height: 30px; }
 .wl-spark .wl-late { fill: var(--bg-sunk); }
 .wl-spark .wl-avg { stroke: var(--line-strong); stroke-width: 1; stroke-dasharray: 2 2; }

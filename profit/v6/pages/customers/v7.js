@@ -21,6 +21,11 @@ import { h, addStyles, svgNode, segmented } from '../../kit.js';
 import { numText } from '../../kit/number.js';
 import * as M from '../../metrics.js';
 import { sized, hoverLayer, esc, linesChart, barPath, niceMax, axisText, V7_CSS } from '../metric/v7.js';
+import { tipAt, hideFor, markHover } from '../../kit/hovertip.js';
+
+/* marks drawn with data-tip-t / -n / -v (journey ribbons, overlap callouts) read in the shared box, beside the mark */
+const markTips = root => root.querySelectorAll('[data-tip-t]').forEach(el => markHover(el, () => ({ title: el.getAttribute('data-tip-t'),
+  rows: [{ name: el.getAttribute('data-tip-n') || '', value: el.getAttribute('data-tip-v') || '', sw: 'none' }] })));
 import { monthName, nth, storySentence, timingSentence, timingFollow, journeySentence, ideaText, monthWords, realName, namedNext, noLongerSold, phoneNow } from './model.js';
 import { sourceLogo } from '../../icons.js';
 
@@ -167,7 +172,7 @@ function timingChart(tm) {
   };
   const chart = sized(draw, { height: H, hover: (box, svg, tip, W) => {
     const { slot, B } = geo(W);
-    hoverLayer(box, svg, tip, { n, x: i => L + slot * i + slot / 2, plotTop: T, plotBottom: H - B, rows: i => ({
+    hoverLayer(box, svg, tip, { n, x: i => L + slot * i + slot / 2, plotTop: T, plotBottom: H - B, sw: { o2: 'var(--cv-o2)', o3: 'var(--cv-o3)', o4: 'var(--cv-o4)' }, rows: i => ({
       title: tm.ranges[i].label + ' after the order before',
       lines: S.map(sr => ({ cls: ORDER_CLS[sr.order] || 'o4', label: nth(sr.order) + ' order', value: numText(sr.counts[i], 'count') + ' people' + (okN(sr.shares[i]) ? ', ' + pct(sr.shares[i]) : '') })),
       note: 'Share of each order’s buyers' }) });
@@ -258,7 +263,7 @@ function flowPicture(row, by) {
     items.forEach((x, idx) => {
       const hr = Math.max(2, x.customers * scale), hl = Math.max(1, x.customers * scale * squeeze);
       const c = (lx + nw + rx) / 2, cls = x.other ? ' other' : x.top ? ' top' : '';
-      s += `<path class="cv-rib${cls}" d="M${lx + nw},${ly} C${c},${ly} ${c},${ry} ${rx},${ry} L${rx},${ry + hr} C${c},${ry + hr} ${c},${ly + hl} ${lx + nw},${ly + hl} Z"><title>${esc((x.other ? 'Something else or nothing listed' : x.name) + ': ' + numText(x.customers, 'count') + ' people')}</title></path>`;
+      s += `<path class="cv-rib${cls}" d="M${lx + nw},${ly} C${c},${ly} ${c},${ry} ${rx},${ry} L${rx},${ry + hr} C${c},${ry + hr} ${c},${ly + hl} ${lx + nw},${ly + hl} Z" role="img" aria-label="${esc((x.other ? 'Something else or nothing listed' : x.name) + ': ' + numText(x.customers, 'count') + ' people')}" data-tip-t="${esc(x.other ? 'Something else or nothing listed' : x.name)}" data-tip-n="People" data-tip-v="${esc(numText(x.customers, 'count'))}"></path>`;
       s += `<rect class="cv-fn${cls}" x="${rx}" y="${ry}" width="${nw}" height="${hr}" rx="2"/>`;
       const ty = spot[idx], tx = rx + nw + 10;
       const name = x.other ? 'Something else' : x.same ? x.name + (by === 'product' ? ' again' : '') : x.name;
@@ -278,7 +283,8 @@ function flowPicture(row, by) {
     s += `<rect class="cv-fn top" x="${lx}" y="${T}" width="${nw}" height="${leftH}" rx="2"/>`;
     return s + '</svg>';
   };
-  const pic = sized(draw, { height: H });
+  /* each ribbon reads its product and count in the one shared box (no native title tooltips) */
+  const pic = sized(draw, { height: H, hover: (box, svg) => markTips(svg) });
   pic.classList.add('cv-flow');
   const when = row.medianDays != null ? ', usually ' + monthWords(row.medianDays) : '';
   const leftNote = h('p', { class: 'cv-fcap' }, h('b', null, realName(row.name) ? row.name : 'A product the store no longer lists'), row.retired && realName(row.name) ? h('span', { class: 'cv-jlx' }, 'No longer sold') : null,
@@ -462,7 +468,8 @@ function vennOverlap(paths, cur, pick, phone = false) {
       ids.forEach((id, k) => { const x = onRight ? lx + k * 16 + 7 : lx - lw + k * 16 + 7; svg += logoAt(id, x, o.ly, 13); });
       const words = o.single ? `${o.count} only` : o.count;
       const tw = words.length * charW + lw + 8; extentR = Math.max(extentR, onRight ? lx + tw : lx); extentL = Math.min(extentL, onRight ? lx : lx - tw);
-      svg += `<g class="cv-vcall"><title>${esc(o.single ? top[o.idx] + ' only' : top.filter((_, i) => o.m & (1 << i)).join(' and '))}: ${o.count}</title>`;
+      { const nm = o.single ? top[o.idx] + ' only' : top.filter((_, i) => o.m & (1 << i)).join(' and ');
+        svg += `<g class="cv-vcall" role="img" aria-label="${esc(nm)}: ${o.count}" data-tip-t="${esc(nm)}" data-tip-n="Orders" data-tip-v="${esc(o.count)}">`; }
       svg += `<text class="cv-vo" x="${(onRight ? lx + lw + 4 : lx - lw - 4).toFixed(1)}" y="${(o.ly + 4).toFixed(1)}" text-anchor="${onRight ? 'start' : 'end'}">${words}</text></g>`;
     }
   }
@@ -473,24 +480,23 @@ function vennOverlap(paths, cur, pick, phone = false) {
   else if (extentR > W || extentL < 0) { const x0 = extentL < 0 ? Math.floor(extentL - 6) : 0, w2 = Math.ceil(Math.max(W, extentR + 6) - x0);
     svg = svg.replace(`viewBox="0 0 ${W} ${H}" width="${W}"`, `viewBox="${x0} 0 ${w2} ${H}" width="${w2}"`); }
   const pic = h('div', { class: 'cv-vpic' }, svgNode(svg));
-  const tip = h('div', { class: 'v7c-tip' });
-  pic.append(tip);
   const svgEl = pic.querySelector('svg');
+  markTips(svgEl);
+  /* hover a region: the one shared box (kit/hovertip.js) beside the pointer; gone when the pointer leaves */
+  const clear = () => { svgEl.classList.remove('hov'); svgEl.querySelectorAll('.cv-vc.on').forEach(c => c.classList.remove('on')); };
   const hover = e => {
     const b = svgEl.getBoundingClientRect(), vb = svgEl.viewBox.baseVal; const x = vb.x + (e.clientX - b.left) * (vb.width / b.width), y = vb.y + (e.clientY - b.top) * (vb.height / b.height);
     const m = maskAt(x, y), r = m ? region.get(m) : null;
     svgEl.querySelectorAll('.cv-vc').forEach((c, i) => c.classList.toggle('on', !!(m & (1 << i))));
     svgEl.classList.toggle('hov', !!m);
-    if (!r) { tip.classList.remove('on'); return; }
-    tip.replaceChildren(h('b', null, regionName(m)), h('span', { class: 'v7c-l' }, h('i', { class: 'sw cur' }), h('span', null, 'Orders'), h('b', { class: 'num' }, numText(r.orders, 'count'))),
-      r.revenue != null ? h('span', { class: 'v7c-l' }, h('i', { class: 'sw cmp' }), h('span', null, 'Sales'), h('b', { class: 'num' }, numText(r.revenue, 'money', { cur }))) : null,
-      h('span', { class: 'v7c-n' }, Math.round((r.orders / Math.max(1, total)) * 100) + '% of the orders in the picture'));
-    tip.classList.add('on');
-    const pw = pic.clientWidth, tw = tip.offsetWidth, px = e.clientX - pic.getBoundingClientRect().left, py = e.clientY - pic.getBoundingClientRect().top;
-    tip.style.transform = `translate(${Math.max(0, Math.min(pw - tw, px + 14))}px, ${Math.max(0, py - 10)}px)`;
+    if (!r) { hideFor(pic); return; }
+    tipAt(pic, { title: regionName(m), rows: [{ name: 'Orders', value: numText(r.orders, 'count'), sw: 'bar' },
+      r.revenue != null ? { name: 'Sales', value: numText(r.revenue, 'money', { cur }), sw: 'none' } : null],
+      notes: [Math.round((r.orders / Math.max(1, total)) * 100) + '% of the orders in the picture'] }, { x: e.clientX, y: e.clientY, onOff: clear, key: m });
   };
   svgEl.addEventListener('pointermove', hover);
-  svgEl.addEventListener('pointerleave', () => { tip.classList.remove('on'); svgEl.classList.remove('hov'); svgEl.querySelectorAll('.cv-vc.on').forEach(c => c.classList.remove('on')); });
+  svgEl.addEventListener('pointerup', e => { if (e.pointerType === 'touch') hover(e); });
+  svgEl.addEventListener('pointerleave', e => { if (e.pointerType !== 'touch') { hideFor(pic); clear(); } });
   /* the side: one line per region, biggest first, so the numbers read without the picture too */
   const rows = [...region].filter(([, r]) => r.orders > 0).sort((a, b) => b[1].orders - a[1].orders);
   const shared = rows.filter(([m]) => m & (m - 1)).reduce((t, [, r]) => t + r.orders, 0);
