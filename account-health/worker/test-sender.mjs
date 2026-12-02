@@ -195,8 +195,11 @@ class El {
   set innerHTML(v) { this._text = ''; }
   get content() { return { firstChild: new El('svg') }; }
 }
-globalThis.document = { createElement: t => new El(t), createElementNS: (ns, t) => new El(t), createTextNode: s => ({ nodeType: 3, textContent: String(s) }), head: new El('head'), body: new El('body'), querySelector: () => null, querySelectorAll: () => [] };
+globalThis.document = { createElement: t => new El(t), createElementNS: (ns, t) => new El(t), createTextNode: s => ({ nodeType: 3, textContent: String(s) }), head: new El('head'), body: new El('body'), querySelector: () => null, querySelectorAll: () => [],
+  /* the v5 kit and defs.js listen on the document when they load (press, key and tooltip clocks) */
+  addEventListener: () => {}, removeEventListener: () => {} };
 globalThis.location = new URL('https://app.example.test/profit/v5/');
+globalThis.window ??= { addEventListener: () => {}, removeEventListener: () => {}, innerWidth: 1280, innerHeight: 800, matchMedia: () => ({ matches: false }) };
 globalThis.localStorage = { getItem: () => null, setItem() {}, removeItem() {} };
 
 await check('v5: the "Who it comes from" group renders, locked rows are disabled, a pill stages one object, Save sends one PUT', async () => {

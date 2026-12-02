@@ -66,5 +66,8 @@ CREATE TABLE IF NOT EXISTS p_shop_daily (
   sales REAL, refunds REAL, orders_all INTEGER,
   orders INTEGER, zero_orders INTEGER, new_orders INTEGER, returning_orders INTEGER, paid_sales REAL,
   orders_source TEXT, currency TEXT, synced_at TEXT NOT NULL DEFAULT (datetime('now')), orders_at TEXT,
+  -- Online store only (Shopify sourceName 'web'), profit migrations/shopify-002-web-split.sql
+  web_total_sales REAL, web_taxes REAL, web_shipping REAL, web_gross_sales REAL, web_refunds REAL, web_sales REAL,
+  web_orders INTEGER, web_new_orders INTEGER, web_at TEXT,
   PRIMARY KEY (act_id, day)
 );

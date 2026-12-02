@@ -87,7 +87,7 @@ export function dailyChart(o = {}) {
   const show = i => {
     at = Math.max(0, Math.min(n - 1, i));
     const d = D[at];
-    const rows = [['Ad spend', money(d.spend)], [o.salesLabel || 'Sales', money(d.sales)]];
+    const rows = o.spendOnly ? [['Ad spend', money(d.spend)]] : [['Ad spend', money(d.spend)], [o.salesLabel || 'Sales', money(d.sales)]];
     if (strip) rows.push([o.ratioLabel || 'ROAS', d.roas == null ? 'No data' : numText(d.roas, 'ratio')]);
     if (d.salesSpend != null && d.spend != null && Math.abs(d.salesSpend - d.spend) > 0.5) rows.push(['Spend, sales campaigns', money(d.salesSpend)]);
     if (d.compareSales != null) rows.push([o.compareLabel || 'Previous period', money(d.compareSales)]);
@@ -111,7 +111,7 @@ export function dailyChart(o = {}) {
   const lg = (sw, t) => h('span', { class: 'lg-i' }, sw, h('span', null, t));
   const legend = h('div', { class: 'ch-legend' }, lg(barSwatch('data'), 'Ad spend'),
     /* no sales on any day (the sales read failed): the legend never promises a line it does not draw */
-    D.some(d => d.sales != null) ? lg(h('i', { class: 'lg-sw line adc-sw-sales', 'aria-hidden': 'true' }), o.salesLabel || 'Sales') : h('span', { class: 'lg-i muted' }, 'Sales did not load'),
+    o.spendOnly ? null : D.some(d => d.sales != null) ? lg(h('i', { class: 'lg-sw line adc-sw-sales', 'aria-hidden': 'true' }), o.salesLabel || 'Sales') : h('span', { class: 'lg-i muted' }, 'Sales did not load'),
     D.some(d => d.compareSales != null) ? lg(h('i', { class: 'lg-sw step', 'aria-hidden': 'true' }), 'Dashed: ' + (o.compareLabel || 'Previous period')) : null,
     o.partial ? lg(barSwatch('wait'), 'Today so far') : null,
     strip && goal != null ? lg(h('i', { class: 'lg-sw goal', 'aria-hidden': 'true' }), goalWords(o.goalLabel, goal)) : null);

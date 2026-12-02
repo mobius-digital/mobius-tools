@@ -75,6 +75,10 @@ const one = {
     sql: `SELECT ${COLS} FROM ad_daily d WHERE d.act_id IN ${META_OF} AND d.date BETWEEN :from AND :to` },
   metaTodayOne: { scope: 'brands',
     sql: `SELECT ${TODAY_COLS} FROM daily_insights WHERE act_id IN ${META_OF} AND date = :day` },
+  /* Meta's own account total by day and when it was synced (NUM-2): the last closed day's ad rows land short. */
+  metaAccountDays: { scope: 'brands',
+    sql: `SELECT date, SUM(spend) spend, MAX(synced_at) synced_at FROM daily_insights WHERE act_id IN ${META_OF}
+          AND date BETWEEN :from AND :to GROUP BY date` },
   attrTotalOne: { scope: 'brands',
     sql: `SELECT SUM(revenue) rev, SUM(orders) ord, COUNT(*) n FROM tw_ad_attr WHERE {{brands:act_id}} AND act_id = :act
           AND model = :model AND date BETWEEN :from AND :to AND ${META_ATTR}` },

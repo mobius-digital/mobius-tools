@@ -15,7 +15,7 @@ import { CATALOG } from './defs.js';
 import { src, SOURCES, attribution, modelOf, modelLabel, creditSource } from './sources.js';
 import { windowFor, compareWindow, choice, addDays, localDate, DEFAULT_TZ } from './window.js';
 import { goalFor, breakEvenFor } from './goals.js';
-import { relativeTime } from './fmt.js';
+import { relativeTime, num as fmtCount } from './fmt.js';
 import { APP_WRITERS } from './config.js';
 import { session } from './session.js';
 
@@ -51,6 +51,9 @@ const qs = (b, w) => `act=${enc(b.id)}&from=${w.from}&to=${w.to}`;
 export const WEB_FIELDS = ['web_sales', 'sales_web'];
 export const STORE_SCOPE = {
   web: { id: 'web', webOnly: true, formula: 'Online store sales, minus tax', label: 'Online store only' },
+  /* today's online store figure (and a day's hours) is the live figure scaled by Shopify's online store share so far
+     (the worker marks it web_est): said on the label, never shown as a measured number */
+  web_est: { id: 'web_est', webOnly: true, estimated: true, formula: 'Online store sales, minus tax (today estimated from the online store share so far)', label: 'Online store only, today estimated' },
   all: { id: 'all', webOnly: false, formula: 'Sales minus tax, every Shopify channel', label: 'All channels, online store split not read yet' },
 };
 /** The online store figure on one row (totals, a day or an hour), or null when the read has none. */
@@ -78,13 +81,24 @@ export function storeScope(d) {
     door for /api/client answers: metrics, goals, dayHours and the gallery read store sales through it. */
 export function storeRead(d) {
   if (!d || typeof d !== 'object' || d.scope) return d;
-  const scope = storeScope(d);
+  let scope = storeScope(d);
   if (!scope.webOnly) return { ...d, scope };
-  /* web orders ride along when the read sends them (web_orders), so AOV stays web sales over web orders */
+  /* the estimate is said when a day is one (today's live row): taken from the totals and rows, never the hours, which
+     only spread a day by its hourly shape (review round 2: Yesterday read "today estimated") */
+  const est = [d.totals, ...(Array.isArray(d.rows) ? d.rows : [])].some(r => r && r.web_est);
+  if (est) scope = STORE_SCOPE.web_est;
+  /* Every web_<key> the read sends takes the place of <key> (the whole store's stays as all_<key>): sales, orders,
+     new customers, AOV, CAC, MER and the costs scaled to the online store (the worker's storesource.js withWeb,
+     2026-12-01). web orders without a web AOV: AOV is web sales over web orders. */
   const fix = r => {
     if (!r || typeof r !== 'object') return r;
     const o = { ...r, all_sales: r.sales, sales: webSales(r) };
-    if (okNum(r.web_orders)) { o.all_orders = r.orders; o.orders = +r.web_orders; o.aov = div(o.sales, o.orders); }
+    for (const k of Object.keys(r)) {
+      if (!k.startsWith('web_') || k === 'web_est' || k === 'web_sales') continue;
+      const base = k.slice(4);
+      o['all_' + base] = r[base]; o[base] = r[k];
+    }
+    if (okNum(r.web_orders) && !('web_aov' in r)) o.aov = div(o.sales, o.orders);
     return o;
   };
   return { ...d, scope, totals: d.totals ? fix(d.totals) : d.totals, rows: Array.isArray(d.rows) ? d.rows.map(fix) : d.rows,
@@ -231,14 +245,14 @@ async function storeMetric(key, brand, win, opts = {}) {
   }
   if (key === 'store_sales' || key === 'orders') {
     const s = await loadStore(b, win, opts);
-    const st = brandRow(s.data, b), sc = st && st.cur;
+    const st = brandRow(s.data, b), sc0 = st && st.cur, sc = walkCur(sc0, scp.id);
     if (sc) {
-      const amazon = num(sc.amazon && sc.amazon.sales), tts = num(sc.tiktok_shop && sc.tiktok_shop.sales);
+      const amazon = num(sc0.amazon && sc0.amazon.sales), tts = num(sc0.tiktok_shop && sc0.tiktok_shop.sales);
       if (opts.breakdown !== false && key === 'store_sales' && okNum(sc.gross)) {
         f.breakdown = sumBreakdown([
           { id: 'gross', label: 'Gross sales', value: num(sc.gross), source: src('shopify') },
           { id: 'discounts', label: 'Discounts', value: num(sc.discounts), negative: true, source: src('shopify') },
-          { id: 'returns', label: 'Returns', value: num(sc.returns), negative: true, source: src('shopify') },
+          { id: 'returns', label: 'Refunds', value: num(sc.returns), negative: true, source: src('shopify', REFUNDS_DEF) },
           { id: 'shipping', label: 'Shipping charged', value: num(sc.shipping), source: src('shopify') },
         ], value, 'money', { other: scp.webOnly ? 'Other channels and not matched' : 'Not matched' });
         if (amazon > 0 || tts > 0) f.breakdown.note = `Not included: ${amazon > 0 ? 'Amazon' : ''}${amazon > 0 && tts > 0 ? ' and ' : ''}${tts > 0 ? 'TikTok Shop' : ''}`;
@@ -269,7 +283,52 @@ export const aov = (b, w, o) => storeMetric('aov', b, w, o);
    series and campaigns join. The prev block is left out (a day's prev is the day before), so compares take their
    own read. Every day must answer, or the window stays failed: a partial sum is never shown as the whole. */
 const ADD = ['spend', 'impressions', 'reach', 'clicks', 'atc', 'checkouts', 'purchases', 'revenue', 'platform_purchases', 'platform_revenue', 'leads', 'sales_spend', 'lead_spend'];
+
+/* NUMBERS AUDIT NUM-2 and NUM-11 (2026-12-01): Meta's campaign rows (ad_daily) for the last closed day are pulled
+   before the brand's day ends, so they ran 6% to 15% short of what the account spent (Bonk Nov 30 $2,896 against
+   $3,086). The hub sends Meta's own account total by day beside them (meta_account: { spend, days, synced_at,
+   short_days }). A day whose campaign rows are short reads the account total: spend (and the sales campaign spend, in
+   proportion) rises by the gap, ROAS and CPA are on the settled spend, and `settling` says which days are still
+   syncing. The as-of is the last Meta sync (synced_at, UTC), not the time the page fetched. */
+export function settleMeta(row) {
+  const ma = row && row.meta_account;
+  if (!row || !row.cur || !ma || !Array.isArray(ma.short_days) || !ma.short_days.length || !ma.days) return row;
+  const by = new Map((row.series || []).map(d => [d.date, d]));
+  /* The settled total is each day at the higher of its campaign rows and Meta's account total, and spend never drops
+     below what cur already holds. Today the hub already answers with the account total while the series is empty
+     (its live fallback): the gap is then 0, never the whole day twice (review 2026-12-01: Bonk today read $4,526
+     for $2,263). */
+  const settled = (row.series || []).reduce((t, d) => t + (ma.short_days.includes(d.date) ? Math.max(num(d.spend), num(ma.days[d.date])) : num(d.spend)), 0)
+    + ma.short_days.filter(d => !by.has(d)).reduce((t, d) => t + num(ma.days[d]), 0);
+  const gap = r2(Math.max(num(row.cur.spend), settled) - num(row.cur.spend));
+  if (!(gap > 0.005)) return row;
+  const series = (row.series || []).map(d => (ma.short_days.includes(d.date) ? { ...d, spend: num(ma.days[d.date]), ad_rows_spend: d.spend } : d));
+  for (const d of ma.short_days) if (!by.has(d)) series.push({ date: d, spend: num(ma.days[d]), ad_rows_spend: 0, purchases: 0, revenue: 0 });
+  series.sort((x, y) => (x.date < y.date ? -1 : 1));
+  const was = num(row.cur.spend), spend = r2(was + gap);
+  const cur = { ...row.cur, spend, ad_rows_spend: was };
+  if (okNum(row.cur.sales_spend) && was > 0) cur.sales_spend = r2(+row.cur.sales_spend * spend / was);
+  if (okNum(row.cur.lead_spend) && was > 0) cur.lead_spend = r2(+row.cur.lead_spend * spend / was);
+  const base = okNum(cur.sales_spend) ? cur.sales_spend : spend;
+  if ('roas' in cur) cur.roas = div(cur.revenue, base);
+  if ('cpa' in cur) cur.cpa = div(base, cur.purchases);
+  return { ...row, cur, series, settling: { days: ma.short_days.slice(), gap: r2(gap) } };
+}
+/** The time Meta's numbers in a hub row were last synced, or the fetch time when the read does not say. Only for a
+    window that ends inside the sync's 3 day re-pull: an older closed day is final, so its old sync time is not stale. */
+export const metaAsOf = (row, fallback, win) => {
+  if (win && win.to && Date.parse(win.to + 'T00:00:00Z') < Date.now() - 4 * 864e5) return fallback;
+  const t = row && row.meta_account && row.meta_account.synced_at;
+  const ms = t ? Date.parse(String(t).replace(' ', 'T') + (/[zZ]|[+-]\d\d:?\d\d$/.test(String(t)) ? '' : 'Z')) : NaN;
+  return Number.isFinite(ms) ? ms : fallback;
+};
+const SHORT_NOTE = s => `Meta's account total. Campaign rows for ${s.days.join(', ')} are still syncing`;
+
 async function paidRow(b, platform, win, send, opts = {}) {
+  const r = await paidRowRaw(b, platform, win, send, opts);
+  return platform === 'meta' && r.row ? { ...r, row: settleMeta(r.row) } : r;
+}
+async function paidRowRaw(b, platform, win, send, opts = {}) {
   const paid = await loadPaid(b, platform, win, send, opts);
   const row = brandRow(paid.data, b);
   const preview = isSample() || (typeof location !== 'undefined' && /^(localhost|127\.0\.0\.1|\[::1\])$/i.test(location.hostname));
@@ -349,6 +408,9 @@ export async function platformSpend(brand, platform, win, opts = {}) {
     }
     if (!row) return paid.error ? errMetric(key, b, win, paid.error, source) : mk(key, b, win, { value: null, source });
     f.value = num(row.cur && row.cur.spend);
+    /* the last Meta sync is the as-of (NUM-11); a day still syncing reads Meta's account total (settleMeta, NUM-2) */
+    f.asOf = metaAsOf(row, paid.asOf, win);
+    if (row.settling) f.source = src('meta', SHORT_NOTE(row.settling));
   }
   if (row && !f.series && opts.series !== false) f.series = seriesOf(row.series, r => num(r.spend));
   if (row && opts.breakdown !== false) {
@@ -359,7 +421,7 @@ export async function platformSpend(brand, platform, win, opts = {}) {
         { id: 'sales_ads', label: 'Sales ads', value: num(row.cur.sales_spend), source, children: sumBreakdown(sales, num(row.cur.sales_spend), 'money').rows },
         { id: 'lead_ads', label: 'Lead ads', value: num(row.cur.lead_spend), source, children: sumBreakdown(leads, num(row.cur.lead_spend), 'money').rows },
       ], f.value, 'money');
-    } else f.breakdown = sumBreakdown(campaignRows(row, 'spend', source), f.value, 'money', { other: 'Campaigns not listed' });
+    } else f.breakdown = sumBreakdown(campaignRows(row, 'spend', source), f.value, 'money', { other: row.settling ? 'Campaign rows still syncing' : 'Campaigns not listed' });
   }
   if (cw && win.preset !== 'today') {
     if (row && row.prev && paid.data && paidPrevOk(paid.data, cw)) f.compare = compareOf(key, f.value, num(row.prev.spend), kind, cw);
@@ -512,6 +574,21 @@ async function sStoreRow(b, win, opts = {}) {
 /** The hub store read's previous block covers this compare window (the server sends the previous period only). */
 const sPrevOk = (data, cw) => !!cw && prevMatches(data && data.window && data.window.pf, data && data.window && data.window.pt, cw, 'previous');
 
+/* NUMBERS AUDIT NUM-7 (2026-12-01): when store sales are the online store, the money walk is the online store's too
+   (the store read's cur.web: Shopify's own web split). Grunk's other channels carry full price lines at near 100% off
+   (Nov 26: whole store gross $27,835 against $6,618 online), so an every-channel walk read $312,254 gross and $257,431
+   discounts for $43,617 of online sales. Without cur.web it is every channel, as before. */
+const walkCur = (sc, salesScope) => (sc && sc.web && okNum(sc.web.gross) && salesScope && (STORE_SCOPE[salesScope] || {}).webOnly ? sc.web : sc);
+export const walkCurFor = walkCur;
+/* the window before on the same scope (review 2026-12-01): the online store walk compares with the online store before,
+   never with every channel; no online store block before = no compare */
+const walkPrev = (cur, prev, sc) => (sc === cur ? prev : prev && prev.web && okNum(prev.web.gross) ? prev.web : null);
+export const walkPrevFor = walkPrev;
+/* NUM-6: refunds land on the ORDER's day (Shopify orders money, as Triple Whale's refund_money), and cancelled
+   orders are left out of sales and refunds alike (Triple Whale counts a cancelled order's refund: 6 of Bonk's 10
+   refunds, Nov 24 to 30, 4 of them Amazon orders). */
+export const REFUNDS_DEF = 'Money refunded on the orders placed in these dates, on the order’s day. Cancelled orders are left out of sales and refunds.';
+
 /** salesWalk(brand, win, { compare }): Gross sales, minus Discounts, minus Returns, plus Shipping charged, equals
     Store sales. rows: [{ id, label, value, sign, pctOfGross, prev, changePts }], total (the Store sales tile),
     equalsStoreSales (the rows, an "Other" row included, land on the tile). An "Other" row only on a real gap. */
@@ -520,12 +597,12 @@ export async function salesWalk(brand, win, opts = {}) {
   const base = { key: 'sales_walk', label: 'Sales breakdown', rows: [], total: null, equalsStoreSales: false, gap: null, compareNote: null, scope: STORE_SCOPE.all.id, includes: STORE_SCOPE.all.label };
   if (b === 'all') return { ...base, ...S_STATE({ window: win, state: 'pending', stateNote: 'One brand at a time' }) };
   const [st, sales] = await Promise.all([sStoreRow(b, win, opts), storeSales(b, win, { compare: 'none', breakdown: false, series: false, goal: false, fresh: opts.fresh })]);
-  const sc = st.row && st.row.cur;
+  const sc = walkCur(st.row && st.row.cur, sales.scope);
   const source = st.row ? storeSourceOf(st.row, win) : src('shopify');
   if (!sc || !okNum(sc.gross)) return { ...base, ...S_STATE({ source, window: win, asOf: st.asOf, state: st.error ? 'error' : 'pending', stateNote: st.error ? String(st.error.message || st.error) : 'The store read has no gross sales for these dates' }) };
   const kind = compareKind(opts), cw = kind ? compareWindow(win, kind) : null;
-  const pv = cw && sPrevOk(st.data, cw) ? st.row.prev : null;
-  const parts = [['gross', 'Gross sales', 'gross', 1], ['discounts', 'Discounts', 'discounts', -1], ['returns', 'Returns', 'returns', -1], ['shipping', 'Shipping charged', 'shipping', 1]];
+  const pv = cw && sPrevOk(st.data, cw) ? walkPrev(st.row.cur, st.row.prev, sc) : null;
+  const parts = [['gross', 'Gross sales', 'gross', 1], ['discounts', 'Discounts', 'discounts', -1], ['returns', 'Refunds', 'returns', -1], ['shipping', 'Shipping charged', 'shipping', 1]];
   const rows = parts.map(([id, label, f, sign]) => {
     const value = num(sc[f]), prev = pv ? num(pv[f]) : null;
     const share = sPct(value, sc.gross), pshare = pv ? sPct(prev, pv.gross) : null;
@@ -551,18 +628,18 @@ async function storeMoneyLine(key, brand, win, opts = {}) {
   const b = full(brand); win = winOf(b, win);
   const L = key === 'discounts'
     ? { label: 'Discounts', field: 'discounts', den: 'Gross sales', definitionText: 'Money taken off orders by discount codes and automatic discounts.', formula: 'Discount rate = discounts / gross sales' }
-    : { label: 'Refunds', field: 'returns', den: 'Store sales', definitionText: 'Money refunded on returned orders in these dates.', formula: 'Refund rate = refunds / store sales' };
+    : { label: 'Refunds', field: 'returns', den: 'Store sales', definitionText: REFUNDS_DEF, formula: 'Refund rate = refunds / store sales' };
   let source = src('shopify');
   if (b === 'all') return { ...mk(key, b, win, { value: null, state: 'pending', stateNote: 'One brand at a time', label: L.label, format: 'money', source }), better: 'down', rate: null };
   const [st, sales] = await Promise.all([sStoreRow(b, win, opts), storeSales(b, win, { compare: 'none', breakdown: false, series: false, goal: false, fresh: opts.fresh })]);
-  const sc = st.row && st.row.cur;
+  const sc = walkCur(st.row && st.row.cur, sales.scope);
   if (st.row) source = storeSourceOf(st.row, win);
   if (!sc) return { ...mk(key, b, win, { value: null, label: L.label, format: 'money', source, state: st.error ? 'error' : 'pending', stateNote: st.error ? String(st.error.message || st.error) : 'Not in the store read for these dates' }), better: 'down', rate: null };
   const value = num(sc[L.field]);
   const den = key === 'discounts' ? num(sc.gross) : sales.value;
   const rate = sPct(value, den);
   const kind = compareKind(opts), cw = kind ? compareWindow(win, kind) : null;
-  const pv = cw && sPrevOk(st.data, cw) ? st.row.prev : null;
+  const pv = cw && sPrevOk(st.data, cw) ? walkPrev(st.row.cur, st.row.prev, sc) : null;
   let compare = null;
   if (pv) {
     const then = num(pv[L.field]);
@@ -624,9 +701,18 @@ export function productRowsFrom(answer, { brand, win, asOf = null } = {}) {
   const b = brandObj(brand);
   const row = answer && Array.isArray(answer.brands) ? answer.brands.find(x => !x.act_id || (b !== 'all' && x.act_id === b.id)) || null : null;
   const list = row && Array.isArray(row.products) ? row.products : null;
-  const source = src('triple_whale', 'About: Triple Whale orders, first 3 items per cart, top 12');
+  /* NUM-8 (2026-12-01): say what the table counts. Products added to the cart on the orders Triple Whale's pixel
+     followed (Bonk, 30 days: 1,229 of the store's 2,008 orders), the first 3 per order, the top 12 only; a free gift or
+     an add-on in the cart (Bonk's divot tool, Grunk's return protection) is marked, not left to lead the table. */
+  const pOrders = row && okNum(row.product_orders) ? +row.product_orders : null;
+  /* the store's orders on the same scope as the Orders tile: the online store's when the read has its block */
+  const webO = row && row.cur && row.cur.web && okNum(row.cur.web.orders) ? +row.cur.web.orders : null;
+  const sOrders = webO != null ? webO : row && row.cur && okNum(row.cur.orders) ? +row.cur.orders : null;
+  const max = row && okNum(row.product_rows_max) ? +row.product_rows_max : 12;
+  const note = `About: what was added to the cart on ${pOrders != null ? fmtCount(pOrders) + ' ' : ''}orders Triple Whale's pixel followed${sOrders != null ? ' (of ' + fmtCount(sOrders) + (webO != null ? ' online store orders)' : ' store orders)') : ''}, first 3 items per order, top ${max}. Free gifts and add-ons are marked`;
+  const source = src('triple_whale', note);
   if (!list) return { key: 'products', rows: [], total: null, approx: true, note: source.note, ...S_STATE({ source, window: win, asOf, state: 'pending', stateNote: 'No products in the store read for these dates' }) };
-  const rows = list.map(p => ({ id: String(p.id), title: p.title || String(p.id), orders: num(p.orders), sales: num(p.revenue ?? p.sales) }));
+  const rows = list.map(p => ({ id: String(p.id), title: (p.title || String(p.id)) + (p.gift ? ' (free gift or add-on)' : ''), gift: !!p.gift, orders: num(p.orders), sales: num(p.revenue ?? p.sales) }));
   const total = r2(rows.reduce((t, r) => t + (r.sales || 0), 0));
   rows.forEach(r => { r.share = sPct(r.sales, total); });
   rows.sort((x, y) => (y.sales || 0) - (x.sales || 0));
@@ -910,11 +996,11 @@ async function platformRatio(kind, brand, platform, win, opts = {}) {
   const spendOf = x => num(platform === 'meta' && okNum(x.sales_spend) ? x.sales_spend : x.spend);
   const pick = x => (kind === 'roas' ? div(x[m.revenue], spendOf(x)) : div(spendOf(x), x[m.purchases]));
   const value = pick(row.cur);
-  const f = { value, source, asOf: paid.asOf, attribution: m.id };
+  const f = { value, source, asOf: platform === 'meta' ? metaAsOf(row, paid.asOf, win) : paid.asOf, attribution: m.id };
   if (opts.breakdown !== false) {
     const salesOnly = platform === 'meta' && okNum(row.cur.sales_spend) && +row.cur.sales_spend !== +row.cur.spend;
     const spendPart = { id: 'spend', label: PNAME[platform] + ' spend' + (salesOnly ? ', sales campaigns only' : ''), value: spendOf(row.cur), format: 'money',
-      source: platform === 'meta' ? src('meta', salesOnly ? 'Sales campaigns only. Lead ads are left out.' : null) : src(platform, `${PNAME[platform]} Ads spend, read through Triple Whale`) };
+      source: platform === 'meta' ? src('meta', [salesOnly ? 'Sales campaigns only. Lead ads are left out.' : null, row.settling ? SHORT_NOTE(row.settling) : null].filter(Boolean).join('. ') || null) : src(platform, `${PNAME[platform]} Ads spend, read through Triple Whale`) };
     const credPart = kind === 'roas'
       ? { id: 'credited', label: 'Sales', value: num(row.cur[m.revenue]), format: 'money', source: credit }
       : { id: 'purchases', label: 'Credited purchases', value: num(row.cur[m.purchases]), format: 'count', source: credit };
@@ -1275,7 +1361,7 @@ export async function ads(brand, win, opts = {}) {
       campaign: a.campaign || null, adsetId: a.adset_id ? String(a.adset_id) : a.adset && a.adset.id ? String(a.adset.id) : null,
       adsetName: a.adset && typeof a.adset === 'object' ? a.adset.name || null : a.adset || null,
       spend, impressions: num(a.impressions), clicks: num(a.clicks), ctr: num(a.ctr), cpm: num(a.cpm), cpc: num(a.cpc), frequency: num(a.frequency), hook: num(a.hook), hold: num(a.hold),
-      atc: num(a.atc), checkouts: num(a.checkouts), purchases, revenue, roas: div(revenue, spend), cpa: div(spend, purchases),
+      atc: num(a.atc), checkouts: num(a.checkouts), leads: num(a.leads), purchases, revenue, roas: div(revenue, spend), cpa: div(spend, purchases),
       platformPurchases: num(a.platform_purchases), platformRevenue: num(a.platform_revenue), firstClickRevenue: num(a.fc_rev), lastClickRevenue: num(a.lc_rev),
       curve: Array.isArray(a.curve) ? a.curve.map(num) : null,
       age: num(a.age), tags: { format: (a.tags && a.tags.format) || a.format || null, angle: a.angle || null, hook: (a.tags && a.tags.hook) || null, person: (a.tags && a.tags.person) || null,
@@ -1301,7 +1387,7 @@ export async function adCreatives(ids = []) {
   const parts = [];
   for (let i = 0; i < ids.length; i += 40) parts.push(ids.slice(i, i + 40));
   await Promise.all(parts.map(async p => {
-    const r = await load(`/api/ad-creatives?ads=${enc(p.join(','))}`, 'ah', { maxAge: 6 * 3600e3 });
+    const r = await load(`/api/ad-creatives?ads=${enc(p.join(','))}${session().brand ? `&act=${enc(session().brand.id)}` : ''}`, 'ah', { maxAge: 6 * 3600e3 });   // &act: a client read is refused without its brand (ISO-3)
     Object.entries((r.data && r.data.assets) || {}).forEach(([id, v]) => { if (v) out.set(String(id), { thumb: v.thumb || v.image || v.cover || null, headline: v.headline || null, body: v.body || null, link: v.link || null, cta: v.cta || null }); });
   }));
   return out;
@@ -1924,16 +2010,17 @@ export const costVerdict = health => {
 export function profitStatementFrom(answer, { health = null, spend = null } = {}, ctx = {}) {
   const win = ctx.win || null;
   const t = answer && answer.totals;
-  const base = { source: storeSourceOf(answer, win), costSource: src('triple_whale', 'Costs: Triple Whale cost settings and the brand cost rules'), window: win, asOf: isoOf((answer && answer.live_as_of) || ctx.asOf) };
+  const scaled = answer && answer.scope && answer.scope.webOnly && answer.web_costs === 'scaled';
+  const base = { source: storeSourceOf(answer, win), costSource: src('triple_whale', 'Costs: Triple Whale cost settings and the brand cost rules' + (scaled ? ', each day scaled to the online store share of sales' : '')), window: win, asOf: isoOf((answer && answer.live_as_of) || ctx.asOf) };
   if (!t) return { ...base, state: 'error', stateNote: 'The store read did not answer', verdict: costVerdict(health), rows: [], totals: null, addsUp: false, flat: null, spendNote: null };
   const v = costVerdict(health);
   const sales = num(t.sales), orders = num(t.orders), adSpend = num(t.spend);
   const flat = okNum(answer.margin_pct) ? +answer.margin_pct : null;
   let state = 'ok', stateNote = null;
   if (v.held) { state = 'held'; stateNote = v.reason || (v.id === 'none' ? 'No cost data to read yet' : 'The cost numbers failed their check'); }
-  /* storeRead turned sales into the online store only, but the costs and gross profit still cover every channel:
-     held until the read splits its costs by channel (no worker sends web_sales yet) */
-  else if (answer.scope && answer.scope.webOnly) { state = 'held'; stateNote = 'Costs cover every sales channel and store sales here are the online store only'; }
+  /* storeRead turned sales into the online store only. The worker scales each day's costs to the online store's
+     share of sales (web_costs 'scaled'); a read without that keeps every channel's costs, so it is held. */
+  else if (answer.scope && answer.scope.webOnly && answer.web_costs !== 'scaled') { state = 'held'; stateNote = 'Costs cover every sales channel and store sales here are the online store only'; }
   else if (!okNum(t.gross_profit)) { state = 'no_costs'; stateNote = 'No product costs to read yet'; }
   const held = state !== 'ok';
   const gross = held ? null : num(t.gross_profit);

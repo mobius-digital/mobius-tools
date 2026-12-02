@@ -45,6 +45,36 @@ await ok('webSales finds web_sales, sales_web and by_source.web; storeScope need
   assert.equal(M.storeRead(r), r, 'a read is scoped once');
 });
 
+await ok('the worker\'s full web split (storesource.js withWeb): new customers, CAC, MER and costs are the online store too', () => {
+  const t = { sales: 100, web_sales: 60, orders: 10, web_orders: 5, new_orders: 8, web_new_orders: 4, aov: 10, web_aov: 12, cac: 5, web_cac: 10,
+    mer: 2.5, web_mer: 1.5, gross_profit: 50, web_gross_profit: 30, cogs: 40, web_cogs: 24 };
+  const r = M.storeRead({ totals: t, rows: [{ date: 'a', sales: 100, web_sales: 60, new_orders: 8, web_new_orders: 4, web_est: true }], web_costs: 'scaled' });
+  assert.deepEqual([r.totals.sales, r.totals.orders, r.totals.new_orders, r.totals.aov, r.totals.cac, r.totals.mer, r.totals.gross_profit, r.totals.cogs], [60, 5, 4, 12, 10, 1.5, 30, 24]);
+  assert.deepEqual([r.totals.all_new_orders, r.totals.all_cac, r.totals.all_mer], [8, 5, 2.5], 'the whole store stays readable as all_<key>');
+  assert.equal(r.rows[0].new_orders, 4); assert.equal(r.rows[0].web_est, true, 'the estimate flag rides along');
+  assert.equal(r.scope.id, 'web_est', 'a read with an estimated row says so');
+  assert.equal(r.scope.label, 'Online store only, today estimated'); assert.equal(r.scope.webOnly, true);
+  const closed = M.storeRead({ totals: { sales: 10, web_sales: 7 }, rows: [{ date: 'a', sales: 10, web_sales: 7 }] });
+  assert.equal(closed.scope.id, 'web', 'closed days are measured, not estimated');
+  /* review round 2: a closed single day (Bonk Nov 30 shape) with hours, even hours an older worker marked, reads
+     "Online store only"; today with its live row reads "today estimated" */
+  const hours = Array.from({ length: 24 }, (_, i) => ({ hour: i, sales: 580.85, web_sales: 325.2, web_est: true }));
+  const nov30 = M.storeRead({ from: '2026-11-30', to: '2026-11-30', totals: { sales: 13940.5, web_sales: 7804.7, orders: 289, web_orders: 129 },
+    rows: [{ date: '2026-11-30', sales: 13940.5, web_sales: 7804.7, orders: 289, web_orders: 129 }], hours });
+  assert.equal(nov30.scope.id, 'web'); assert.equal(nov30.scope.label, 'Online store only');
+  assert.equal(nov30.totals.sales, 7804.7);
+  const today = M.storeRead({ from: '2026-12-01', to: '2026-12-01', totals: { sales: 4075.54, web_sales: 2945.31, web_est: true },
+    rows: [{ date: '2026-12-01', sales: 4075.54, web_sales: 2945.31, web_est: true }], hours });
+  assert.equal(today.scope.id, 'web_est'); assert.equal(today.scope.label, 'Online store only, today estimated');
+});
+
+await ok('the sample world reads the online store path (sampleAnswer gives every store figure its online store figure)', async () => {
+  const { sampleAnswer } = await import('../data.js');
+  const d = M.storeRead(await sampleAnswer('/api/client?act=' + NL + '&from=2026-11-21&to=2026-11-27', 'profit', { now: NOW }));
+  assert.equal(d.scope.id, 'web'); assert.equal(d.scope.label, 'Online store only');
+  assert.equal(d.totals.sales, d.totals.all_sales, 'the sample brand sells online only: the numbers do not move');
+});
+
 await useFixtures();
 await ok('no web split in the read (today): every channel, the one label on store sales, orders and Store MER', async () => {
   const [s, o, mer] = await Promise.all([M.storeSales(nl(), W()), M.orders(nl(), W()), M.storeMer(nl(), W())]);

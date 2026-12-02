@@ -7,7 +7,8 @@ import { shopToken } from '../../../profit/worker/src/shoptoken.js';
 import { shopDailyTick } from '../../../profit/worker/src/shopsync.js';
 import { shopJourneyTick } from '../../../profit/worker/src/shopjourney.js';
 import { TW_ATTR_DELETE, TW_TOUCH_DELETE, TW_TOUCH_MIN, NOT_LC } from './twattrsql.js';
-import { storeSwitch, storeTag, STORE_SCOPE_LABEL, storeDaily } from '../../../profit/worker/src/storesource.js';
+import { storeSwitch, storeTag, STORE_SCOPE_LABEL, storeDaily, dayEndStamp } from '../../../profit/worker/src/storesource.js';
+import { adDayShort, noteTry, AD_SETTLE_MAX_TRIES } from './adsettle.js';
 import { creditTouches, touchId, aggKey, attrRows, orderTouchIds } from './twattr.js';
 /* Reports: brand setting reportScope:<brand> = 'all' keeps every channel in the store numbers (default: online store). */
 const reportScopeKey = act => `reportScope:${act}`;
@@ -1090,6 +1091,45 @@ async function syncAdDaily(env, acct, { maxSlices = 2 } = {}) {
     await alertSyncFailure(env, acct, e.message).catch(() => {});
     return { error: e.message };
   }
+}
+
+/* NUMBERS AUDIT NUM-2 (2026-12-01): the nightly ad-level walk runs at 03:30 UTC, which is 9:30pm Central and 10:30pm
+   Eastern, BEFORE the brands' day ends, so the last closed day's ad rows (ad_daily) stopped 6% to 15% short of what the
+   account spent until the next night re-pulled them (RESYNC_DAYS). Every screen that reads spend from the ad rows
+   (v6 Ads > Meta, /api/hub/paid) showed yesterday short. Now, once a day per Meta account, after the account's own
+   midnight AND after Meta's account total for yesterday was re-synced past that midnight (daily_insights.synced_at),
+   the hourly tick re-pulls yesterday's ad rows when they are short of that total (adDayShort). One 1-day slice per
+   account per day at most; `adSettled` remembers { act_id: the day settled }. */
+async function adSettlePass(env) {
+  if (await metaBackedOff(env)) return undefined;
+  const done = safeJson(await getSetting(env, 'adSettled'), {}) || {};
+  /* failed pulls per account and day: after AD_SETTLE_MAX_TRIES the day is left to the next nightly (review 2026-12-01) */
+  const tries = safeJson(await getSetting(env, 'adSettleTries'), {}) || {};
+  const out = [];
+  for (const a of await metaSyncRows(env)) {
+    if (!a.ads_backfill_done) continue;
+    const y = addDays(localDate(a.tz), -1);
+    if (done[a.act_id] === y) continue;
+    const ad = await env.DB.prepare(`SELECT SUM(spend) s FROM ad_daily WHERE act_id = ?1 AND date = ?2`).bind(a.act_id, y).first().catch(() => null);
+    const di = await env.DB.prepare(`SELECT spend s, synced_at FROM daily_insights WHERE act_id = ?1 AND date = ?2`).bind(a.act_id, y).first().catch(() => null);
+    /* the account total itself must be the whole day: synced after the day ended, else wait for a later tick */
+    if (!di || !(String(di.synced_at || '').replace('T', ' ') >= dayEndStamp(y, a.tz || 'UTC'))) continue;
+    if (!adDayShort(ad && ad.s, di.s)) { done[a.act_id] = y; continue; }
+    if (!subCanAfford(costOf('ads', COST_SYNC_BRAND))) { out.push({ name: a.name, deferred: 'out of budget' }); break; }
+    try {
+      await syncAdSlice(env, a, y, y);
+      done[a.act_id] = y;
+      out.push({ name: a.name, day: y, was: +(ad && ad.s) || 0, account: +di.s });
+    } catch (e) {
+      const n = noteTry(tries, a.act_id, y);
+      if (n >= AD_SETTLE_MAX_TRIES) done[a.act_id] = y;
+      out.push({ name: a.name, error: e.message, tries: n });
+      if (await noteMetaError(env, e).catch(() => false)) break;
+    }
+  }
+  await putSetting(env, 'adSettled', JSON.stringify(done)).catch(() => {});
+  await putSetting(env, 'adSettleTries', JSON.stringify(tries)).catch(() => {});
+  return out.length ? out : undefined;
 }
 
 /* The ad-level retry queue: { act_id: firstRefusedAtMs }. */
@@ -8629,6 +8669,9 @@ const AH_APP = {
         // Ad-level brands the nightly could not finish because Meta rate-limited it.
         const adRetry = await adRetryPass(env).catch(e => ({ error: e.message }));
         if (adRetry) ran.adRetry = adRetry;
+        /* Yesterday's ad rows once the account's day has ended (adSettlePass, NUM-2): the nightly pulls them early. */
+        const adSettle = await adSettlePass(env).catch(e => ({ error: e.message }));
+        if (adSettle) ran.adSettle = adSettle;
         /* Last, on purpose: the photo library's untagged backlog gets whatever budget the hour left (assets.js tagBacklog). */
         ran.assetBacklog = await tagBacklog(env, () => subCanAfford(120)).catch(e => ({ error: e.message }));
         await recordRun(env, 'lastHourly', ran);

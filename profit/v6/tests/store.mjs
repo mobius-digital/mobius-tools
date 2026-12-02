@@ -87,7 +87,7 @@ await ok('products: rows from the store read, approx, shares of the listed sales
   const p = await M.productRows(nl(), WEEK());
   assert.equal(p.rows.length, 4);
   assert.equal(p.approx, true);
-  assert.match(p.note, /first 3 items per cart, top 12/);
+  assert.match(p.note, /first 3 items per order, top 12/);
   assert.ok(Math.abs(p.rows.reduce((t, r) => t + r.share, 0) - 1) < 1e-9);
   assert.equal(p.top.title, 'Tour Wedge Set');
   env(p, 'productRows');
