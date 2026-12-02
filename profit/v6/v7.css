@@ -71,3 +71,6 @@
 :root { --v7-cmp: #A9B1BC; }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --v7-cmp: #6E7784; } }
 :root[data-theme="dark"] { --v7-cmp: #6E7784; }
+
+/* phone: the top row holds brand, Refresh, Ask, bell and you; the theme sits in the profile menu */
+@media (max-width: 767px) { :root[data-look="v7"] .top-phone .thm-btn { display: none; } }

@@ -314,7 +314,8 @@ async function drawCompare(el, S, m, { fmt, cur, oneDay, goal }) {
     try { const pm = await M.metric(S.key, S.brand, cw, { compare: 'none', series: true, breakdown: false, model: S.model }); prevS = (pm && pm.series && pm.series.length) ? pm.series : null; } catch {}
   }
   const curV = series.map(p => (okN(p.value) ? +p.value : null));
-  const prevV = prevS ? series.map((_, i) => (prevS[i] && okN(prevS[i].value) ? +prevS[i].value : null)) : null;
+  let prevV = prevS ? series.map((_, i) => (prevS[i] && okN(prevS[i].value) ? +prevS[i].value : null)) : null;
+  if (prevV && !prevV.some(okN)) { prevV = null; prevS = null; }
   const labels = series.map(p => shortDay(p.date));
   const tip = (vals, pvals) => (i, v, pv) => ({ title: dayName(series[i].date), lines: [{ cls: 'cur', label: 'This period', value: numText(v, fmt, { cur }) }, pvals ? { cls: 'cmp', label: prevS[i] ? shortDay(prevS[i].date) : 'Compare', value: numText(pv, fmt, { cur }) } : null].filter(Boolean), note: deltaNote(v, pv, fmt) });
   if (ratio || !SUMS.has(fmt)) {
@@ -383,7 +384,8 @@ export const V7_CSS = `
 .v7-hc { display: flex; align-items: center; gap: 8px; margin-left: auto; flex-wrap: wrap; justify-content: flex-end; }
 .v7-win { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px; border-radius: var(--r-pill); background: var(--surface-2); box-shadow: inset 0 0 0 1px var(--line); font-size: 12.5px; font-weight: 500; color: var(--ink); white-space: nowrap; }
 .v7-win .ic { width: 14px; height: 14px; color: var(--muted); }
-.v7m { display: grid; gap: 28px; padding: 4px 2px 32px; transition: opacity 160ms ease; }
+.v7m { display: grid; grid-template-columns: minmax(0, 1fr); gap: 28px; padding: 4px 2px 32px; transition: opacity 160ms ease; min-width: 0; }
+.v7m > *, .v7-sec > *, .v7-two > * { min-width: 0; }
 .v7m.dim { opacity: .55; }
 .v7-num { display: grid; gap: 14px; }
 .v7-row { display: flex; align-items: baseline; flex-wrap: wrap; gap: 10px 14px; }
@@ -469,7 +471,9 @@ export const V7_CSS = `
 .v7-sk i.tall { height: 240px; width: 100%; }
 @media (max-width: 767px) {
   .v7-mx .mp-h { flex-wrap: wrap; }
-  .v7-hc { order: 3; width: 100%; justify-content: flex-start; margin-left: 0; }
+  .v7-hc { order: 3; width: 100%; justify-content: flex-start; margin-left: 0; flex-wrap: nowrap; }
+  .v7-win { min-width: 0; overflow: hidden; } .v7-win span { overflow: hidden; text-overflow: ellipsis; }
+  .v7-lg { flex-wrap: wrap; gap: 4px 12px; } .v7-lg span { white-space: normal; }
   .v7-big { font-size: 42px; }
   .v7-two { grid-template-columns: 1fr; }
   .v7-sb-r { grid-template-columns: minmax(90px, 1fr) 1fr auto; }
