@@ -32,7 +32,8 @@ export function tileGrid(o = {}) {
   /* Edit layout saves every change the moment it is made (Cole 11-30, fix 10, like Triple Whale's Summary edit mode):
      no Save button, Done only leaves edit mode. The status line says when the last change was saved. */
   let savedAt = null;
-  const commit = (next, msg) => { layout = next; saveLayout(gid, o.brandId, layout); savedAt = new Date(); draw(); if (msg) say(msg + '. Saved'); };
+  /* o.onSave(layout): told after every save (Home's new look marks its Net profit tile as placed) */
+  const commit = (next, msg) => { layout = next; saveLayout(gid, o.brandId, layout); if (o.onSave) o.onSave(layout); savedAt = new Date(); draw(); if (msg) say(msg + '. Saved'); };
   const labelOf = t => (t.kind === 'section' ? t.title : t.custom ? (t.title || (catalog.find(c => c.key === t.key) || {}).label) : (catalog.find(c => c.key === t.key) || {}).label) || 'Tile';
 
   /* ---------- toolbar ---------- */
@@ -50,7 +51,7 @@ export function tileGrid(o = {}) {
   async function askReset() {
     const yes = await confirm({ title: 'Reset to the default layout?', text: 'Every tile, size and section on this brand goes back to the default. Your changes cannot be brought back.', yes: 'Reset layout', no: 'Keep my layout', tone: 'bad' });
     if (!yes) { say('Kept your layout'); return; }
-    layout = resetLayout(gid, o.brandId, o.defaults || { items: [] }, catalog); savedAt = new Date(); draw(); say('Layout reset to the default. Saved'); toast('Tiles back to the default layout');
+    layout = resetLayout(gid, o.brandId, o.defaults || { items: [] }, catalog); if (o.onSave) o.onSave(layout); savedAt = new Date(); draw(); say('Layout reset to the default. Saved'); toast('Tiles back to the default layout');
   }
   function openCatalog(anchor) {
     const q = h('input', { type: 'search', placeholder: 'Search data points', 'aria-label': 'Search data points', class: 'cat-q' });

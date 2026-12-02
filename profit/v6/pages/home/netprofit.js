@@ -9,6 +9,14 @@
 import { PROFIT_CATALOG } from '../../defs.js';
 
 export const NET_KEY = 'net_profit';
+/** The per brand flag: this person's Home layout has had its Net profit tile placed (seeded, or saved by the new look). */
+export const seededKey = brandId => 'home:netprofit-seeded:' + brandId;
+/** What to do on a new look load: { save } a layout to save (or null), { mark } set the flag. Nothing saved: nothing
+    to do (the v7 defaults carry the tile). Flag set: nothing to do (a removed tile stays removed). */
+export function seedStep({ saved = null, seeded = false } = {}) {
+  if (seeded || !saved) return { save: null, mark: false };
+  return { save: seedNetProfit(saved), mark: true };
+}
 
 /** The v7 default Home layout from the shared one: Net profit right after Store sales, nothing else added (Cole: less
     on Home, the row reflows). */

@@ -359,7 +359,7 @@ await ok('Net profit tile placement: after Store sales by default, nothing else 
   assert.deepEqual(NP.seedNetProfit(saved).items.map(t => t.key), ['ad_spend', 'store_sales', 'net_profit']);
   assert.equal(NP.seedNetProfit({ items: [{ key: 'net_profit', size: 'l' }] }), null, 'already there: nothing changes');
   assert.equal(NP.seedNetProfit({ items: [{ key: 'orders' }] }).items[0].key, 'net_profit', 'no Store sales: first');
-  assert.ok(/seedNetProfit\(\) \{\s+const flag = 'home:netprofit-seeded:'/.test(src), 'seeded once per brand, so a removed tile stays removed');
+  assert.ok(src.includes('seedStep({ saved: settingNow(layoutKey('), 'seeded once per brand, so a removed tile stays removed');
   assert.ok(/can: t => keysNow\(\)\.includes\(t\.key\)/.test(src), 'pinnable like the others');
   assert.ok(/if \(key === NET_KEY\) return this\.profitTile\(size, opt\);/.test(src), 'a pinned or custom Net profit tile draws the same tile');
   assert.ok(/if \(key === NET_KEY\) \{ location\.hash = linkFor\('plan\/profit'/.test(src), 'the tile opens Plan > Profit');
@@ -385,9 +385,34 @@ await ok('Net profit survives the old look: new look visit, old look save, new l
   assert.equal(v.items[3].size, 'm', 'the old look\'s change kept');
   /* a first new look visit with nothing saved sets no seeded flag (the defaults carry the tile) */
   const src = fs.readFileSync(new URL('../pages/home/index.js', import.meta.url), 'utf8');
-  assert.ok(/if \(!saved\) return;\s+const next = seedNetProfit\(saved\);/.test(src), 'the flag waits for a saved layout');
+  assert.ok(src.includes("onSave: v7 ? () => saveSetting(seededKey(this.b.id), true) : null"), 'a new look save marks the tile placed');
   assert.ok(src.includes('keep: [NET_KEY]'), 'both looks keep the tile on save');
   saveSetting(key, null);
+});
+
+await ok('Net profit removed as the first change in the new look stays gone after a reload', async () => {
+  const L = await import('../kit/layout.js');
+  const { settingNow, saveSetting } = await import('../data.js');
+  const brand = 'brand_np_remove', key = L.layoutKey('home', brand);
+  const cat = ['store_sales', 'orders', 'net_profit'].map(k => ({ key: k }));
+  const dflt = NP.v7Defaults({ items: ['store_sales', 'orders'].map(k => ({ key: k, size: 's' })) });
+  saveSetting(key, null); saveSetting(NP.seededKey(brand), null);
+  /* first load: nothing saved, nothing seeded, no flag yet */
+  let st = NP.seedStep({ saved: settingNow(key, null), seeded: !!settingNow(NP.seededKey(brand), null) });
+  assert.deepEqual(st, { save: null, mark: false });
+  let v = L.loadLayout('home', brand, dflt, cat, ['net_profit']);
+  /* the first change removes Net profit: the grid saves, then onSave marks it (what index.js passes) */
+  const next = L.removeTile(v, v.items.find(t => t.key === 'net_profit').id);
+  L.saveLayout('home', brand, next); saveSetting(NP.seededKey(brand), true);
+  /* reload */
+  st = NP.seedStep({ saved: settingNow(key, null), seeded: !!settingNow(NP.seededKey(brand), null) });
+  assert.equal(st.save, null, 'not seeded back');
+  v = L.loadLayout('home', brand, dflt, cat, ['net_profit']);
+  assert.ok(!v.items.some(t => t.key === 'net_profit'), 'the tile stays gone');
+  /* a layout saved before the tile, never seeded: it goes in once */
+  st = NP.seedStep({ saved: { items: [{ key: 'store_sales' }] }, seeded: false });
+  assert.deepEqual(st.save.items.map(t => t.key), ['store_sales', 'net_profit']); assert.equal(st.mark, true);
+  saveSetting(key, null); saveSetting(NP.seededKey(brand), null);
 });
 
 await ok('the old look does not change: same defaults, catalog, keys; Net profit only behind isV7', () => {

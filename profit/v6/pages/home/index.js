@@ -37,7 +37,7 @@ import * as M from '../../metrics.js';
 import { session } from '../../session.js';
 import * as HD from './homedata.js';
 import { HOME_CSS } from './style.js';
-import { NET_KEY, v7Defaults, seedNetProfit, netProfitView, costsHref } from './netprofit.js';
+import { NET_KEY, v7Defaults, seedStep, seededKey, netProfitView, costsHref } from './netprofit.js';
 import { profitFor } from '../plan/reads.js';
 import { isClientView, linkFor } from '../plan/model.js';
 
@@ -281,6 +281,7 @@ class HomePage {
     if (v7) this.seedNetProfit();
     /* keep: the old look saves the one shared layout without dropping the new look's Net profit tile */
     const grid = tileGrid({ id: 'home', brandId: this.b.id, catalog: catalogNow(), defaults: defaultsNow(), pins, keep: [NET_KEY],
+      onSave: v7 ? () => saveSetting(seededKey(this.b.id), true) : null,
       shapes: ['number', 'spark', 'bars', 'line', 'split'],
       toolbar: [h('span', { class: 'hm-tb-note' }, winText(this.win))],
       render: (t, { size }) => this.tile(t, size),
@@ -469,14 +470,10 @@ class HomePage {
   /** A layout this person saved before the tile came: Net profit goes in once, after Store sales. The flag keeps a
       tile someone removed from coming back. */
   seedNetProfit() {
-    const flag = 'home:netprofit-seeded:' + this.b.id;
-    if (settingNow(flag, null)) return;
-    /* no saved layout: the v7 defaults carry the tile, and the flag waits until a saved layout holds it */
-    const saved = settingNow(layoutKey('home', this.b.id), null);
-    if (!saved) return;
-    const next = seedNetProfit(saved);
-    if (next) saveLayout('home', this.b.id, next);
-    saveSetting(flag, true);
+    /* no saved layout: the v7 defaults carry the tile; the flag is set when the new look first saves (onSave) */
+    const step = seedStep({ saved: settingNow(layoutKey('home', this.b.id), null), seeded: !!settingNow(seededKey(this.b.id), null) });
+    if (step.save) saveLayout('home', this.b.id, step.save);
+    if (step.mark) saveSetting(seededKey(this.b.id), true);
   }
   /** Plan > Profit's statements for the page window and its compare, shaped into one Metric (metrics.js). */
   netProfit() {
