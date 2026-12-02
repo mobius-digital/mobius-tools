@@ -282,8 +282,8 @@ async function sampleAdDays(path, f, now) {
     if (o.impressions) { o.ctr = o.clicks / o.impressions; o.frequency = row.frequency; }
     return o;
   });
-  /* ?sample=1&adgap=1: the ad was off for 4 days (no rows), to show the ad pop-out's On and Off stretches */
-  const gap = sampleAdGap() ? [backDays(today, 12), backDays(today, 9)] : null;
+  /* ?sample=1&adgap=1: the ad was off for 3 days (no rows), to show the ad pop-out's On and Off stretches */
+  const gap = sampleAdGap() ? [backDays(today, 5), backDays(today, 3)] : null;
   return asModel({ act_id: f.act || null, model: f.model || 'lastPlatformClick', ad: id, days: gap ? days.filter(d => d.date < gap[0] || d.date > gap[1]) : days }, f.model);
 }
 

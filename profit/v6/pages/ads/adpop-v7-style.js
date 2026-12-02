@@ -14,6 +14,8 @@ ${V} .adx-media .ad-th { background: var(--surface); }
 ${V} .ac-tag { background: transparent; box-shadow: inset 0 0 0 1px var(--line-strong); }
 ${V} .ch-gl { stroke: var(--line); stroke-dasharray: none; }
 ${V} .adx-hero.nopic .adx-media { box-shadow: 0 0 0 1px var(--line); }
+${V} .adx-sib img, ${V} .adx-sib .ph { background: var(--surface); box-shadow: inset 0 0 0 1px var(--line); }
+${V} .adx-tags .pill.quiet { background: transparent; box-shadow: inset 0 0 0 1px var(--line-strong); }
 
 /* a chart panel: white, one hairline ring, the title and its range on one line */
 ${V} .v7p { display: grid; gap: 12px; padding: 16px 18px 14px; border-radius: 14px; background: var(--surface); box-shadow: 0 0 0 1px var(--line); min-width: 0; }

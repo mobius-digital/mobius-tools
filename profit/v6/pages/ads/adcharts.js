@@ -103,7 +103,7 @@ function lineSvg({ series, labels, W = 640, H = 150, yMax, yTicks = [], yFmt, sh
   if (shadeFrom != null && shadeFrom < n) {
     const x0 = shadeFrom > 0 ? (X(shadeFrom - 1) + X(shadeFrom)) / 2 : padL;
     /* the new look marks the last 7 days with a labeled rule, never a filled block (Cole, Dec 1: no cream) */
-    s += rule ? `<line class="ac-rule" x1="${r1(x0)}" x2="${r1(x0)}" y1="${top}" y2="${H - bot}"/><text class="ac-rule-t" x="${r1(x0) + 4}" y="${top + 8}">Last 7 days</text>`
+    s += rule ? (shadeFrom > 0 ? `<line class="ac-rule" x1="${r1(x0)}" x2="${r1(x0)}" y1="${top}" y2="${H - bot}"/><text class="ac-rule-t" x="${r1(x0) + 4}" y="${H - bot - 5}">Last 7 days</text>` : '')
       : `<rect class="ac-shade" x="${r1(x0)}" y="${top}" width="${r1(W - padR - x0)}" height="${r1(H - top - bot)}"/>`;
   }
   yTicks.forEach(t => { const y = r1(Y(t)); s += `<line class="ch-gl" x1="${padL}" x2="${W - padR}" y1="${y}" y2="${y}"/><text class="ch-ax" x="${padL - 6}" y="${y + 3.5}" text-anchor="end">${esc(yFmt(t))}</text>`; });

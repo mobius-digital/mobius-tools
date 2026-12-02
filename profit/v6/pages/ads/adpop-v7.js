@@ -185,8 +185,10 @@ export function onOffTimeline({ segments = [], changes = [], tz, cur, logRead = 
   const why = x => { const c = offReason(x, ch); return c ? (x.state === 'off' ? 'Turned off ' : 'Turned on ') + pointName(c.day) + (c.actor ? ' by ' + c.actor : '') : null; };
   const track = h('div', { class: 'v7-tl-track', role: 'img', 'aria-label': segments.map(x => stateWord(x) + ' ' + rangeText(x.from, x.to)).join(', ') },
     segments.map(x => {
+      /* the label only where it fits whole: a narrow stretch is named in the list under the bar and on hover */
+      const share = x.days / total;
       const seg = h('div', { class: 'v7-seg ' + x.state, style: { flexGrow: String(x.days) } },
-        h('span', { class: 'v7-seg-t' }, h('b', null, stateWord(x)), h('span', null, rangeText(x.from, x.to))));
+        share >= 0.08 ? h('span', { class: 'v7-seg-t' }, h('b', null, stateWord(x)), share >= 0.3 ? h('span', null, rangeText(x.from, x.to)) : null) : null);
       tooltip(seg, () => [h('b', null, stateWord(x) + ', ' + rangeText(x.from, x.to)), h('span', null, daysWord(x.days) + (x.state === 'on' ? ', ' + numText(x.spend, 'money', { cur }) + ' spent' : ', no spend')), why(x) ? h('span', null, why(x)) : null]);
       return seg;
     }));

@@ -373,7 +373,9 @@ function daysTabV7(o, cur, model) {
     }) : null));
     /* 3. CTR and frequency by day */
     const fade = fadeRead(all);
-    const cf = days.map(x => ({ ...x, ctr: x.ctr != null ? x.ctr : x.impressions ? (x.clicks || 0) / x.impressions : null }));
+    /* every date on the axis, as in the day chart: an Off day keeps its place (no reading, no squeezed axis) */
+    const byDate = new Map(days.map(x => [x.date, x]));
+    const cf = rows.map(rw => byDate.get(rw.date) || { date: rw.date, ctr: null, frequency: null }).map(x => ({ ...x, ctr: x.ctr != null ? x.ctr : x.impressions ? (x.clicks || 0) / x.impressions : null }));
     const cfOk = cf.some(x => x.ctr != null) && cf.some(x => x.frequency != null);
     const ctr = gateChart('ad-detail-ctr-and-frequency-by-day', () => (cfOk ? panel('CTR and frequency by day', o.win.dates + ', Meta',
       ctrFrequency({ days: cf, fade, words: fadeWords(fade), width: panelWidth() - 36, rule: true })) : null));
