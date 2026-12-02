@@ -54,3 +54,17 @@ export function oldest(rs) {
   const t = rs.map(r => r && r.asOf).filter(Boolean).map(Number).filter(isFinite);
   return t.length ? Math.min(...t) : null;
 }
+
+/** The page's reads for the top bar (setHead sources: the v7 Refresh dot and tooltip, the old look's sync chip).
+    groups: [{ id, name, reads: [answer] }]. A source is 'error' when any of its reads failed, 'stale' when its oldest
+    read is past the shelf life (Klaviyo answers are kept for hours on the worker), else 'ok'.
+    -> [{ id, name, asOf, state }] */
+export const SHELF = 15 * 60e3;
+export function headSources(groups, now = Date.now()) {
+  return groups.map(({ id, name, reads }) => {
+    const rs = (reads || []).filter(Boolean);
+    const asOf = oldest(rs);
+    const state = rs.some(r => r.error) ? 'error' : asOf != null && now - asOf > SHELF ? 'stale' : 'ok';
+    return { id, name, asOf, state };
+  }).filter(x => x.asOf != null || x.state !== 'ok');
+}

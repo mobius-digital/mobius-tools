@@ -105,6 +105,20 @@ await ok('the new look draws no read time inside the Meta and Email and SMS page
     assert.ok(/isV7\(\) \? null : staleStamp\(/.test(read('pages/email/' + f + '.js')), 'email/' + f + ': no "Updated N min ago" in the new look');
 });
 
+await ok('Email and SMS register their reads with the top bar, so the one Refresh shows a stale Klaviyo read', async () => {
+  const R = await import('../pages/email/reads.js');
+  const now = Date.now();
+  const fresh = { data: {}, asOf: now - 60e3, error: null }, old = { data: {}, asOf: now - 3 * 3600e3, error: null }, bad = { data: null, asOf: null, error: 'x' };
+  assert.deepEqual(R.headSources([{ id: 'klaviyo', name: 'Klaviyo', reads: [fresh] }], now).map(x => x.state), ['ok']);
+  assert.deepEqual(R.headSources([{ id: 'klaviyo', name: 'Klaviyo', reads: [fresh, old] }], now), [{ id: 'klaviyo', name: 'Klaviyo', asOf: now - 3 * 3600e3, state: 'stale' }]);
+  assert.equal(R.headSources([{ id: 'triple_whale', name: 'Triple Whale', reads: [bad] }], now)[0].state, 'error');
+  for (const f of ['overview', 'campaigns', 'flows']) {
+    const src = read('pages/email/' + f + '.js');
+    assert.ok(/ctx\.setHead\(\{ ownModel: true, asOf: d\.asOf, sources: d\.sources \}\)/.test(src), 'email/' + f + ' registers asOf and sources');
+    assert.ok(/sources: headSources\(/.test(src), 'email/' + f + ' builds its sources');
+  }
+});
+
 await ok('help: every model says what it is best for, when to use it and its window; not connected says only what it is', () => {
   const DASH = new RegExp('[' + String.fromCharCode(0x2013, 0x2014) + ']');
   for (const m of S.ATTRIBUTION_MODELS) {

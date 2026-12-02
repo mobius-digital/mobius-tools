@@ -8,7 +8,7 @@
 
 import { h, swap, addStyles, skeleton, errorState, staleStamp, block, dataTable, statusDot, toast } from '../../kit.js';
 import { money } from '../../fmt.js';
-import { klaviyoFor, oldest } from './reads.js';
+import { klaviyoFor, oldest, headSources } from './reads.js';
 import { flowsModel, flowMessages, ok, FLOWS_ATTR } from './model.js';
 import { footLine, klaviyoState, usd, rate, notReadLine } from './sheet.js';
 import { CSS } from './styles.js';
@@ -19,7 +19,7 @@ export const LAST_90 = "Flows are read on Klaviyo's last 90 days";
 
 export async function readFlows(ctx, { fresh = false } = {}) {
   const rep = await klaviyoFor(ctx.brand, 'flows_report', { fresh });
-  return { asOf: oldest([rep]), model: flowsModel(rep.error ? { error: rep.error } : rep.data) };
+  return { asOf: oldest([rep]), sources: headSources([{ id: 'klaviyo', name: 'Klaviyo', reads: [rep] }]), model: flowsModel(rep.error ? { error: rep.error } : rep.data) };
 }
 
 export const flowStatus = s => (s === 'live' ? statusDot('good', 'Live') : s === 'manual' ? statusDot('warn', 'Switched off') : s === 'draft' ? statusDot('off', 'Draft') : statusDot('off', s ? String(s) : 'Not read'));
@@ -44,6 +44,7 @@ export default {
 };
 
 function draw(root, ctx, d, refresh, my) {
+  ctx.setHead({ ownModel: true, asOf: d.asOf, sources: d.sources });
   const m = d.model;
   const top = h('div', { class: 'em-top' }, h('span', null, h('b', null, LAST_90), '.'), h('span', { class: 'sp' }), (isV7() ? null : staleStamp({ asOf: d.asOf, onRefresh: refresh })));
   if (m.error) { swap(root, top, block({ title: 'Flows', range: 'Last 90 days', source: 'Klaviyo', share: false }, klaviyoState(ctx.brand, m, 'Flows')), footLine()); return; }
