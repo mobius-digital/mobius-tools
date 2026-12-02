@@ -15,6 +15,7 @@ import { isSample, settingNow, saveSetting } from '../../data.js';
 import { setWriter } from '../../write.js';
 import { relativeTime, num } from '../../fmt.js';
 import { isV7 } from '../../look.js';
+import { headSource, headAsOf, SHELF } from '../../heads.js';
 import { canWrite } from './model.js';
 import { picture, query, setParam, said } from './sheet.js';
 import { assetsFor, inspoFor, linkFor, send, why } from './lib/reads.js';
@@ -111,7 +112,7 @@ function page(root, ctx, first, ticket) {
     /* the new look: no read time and no Read again here. The one Refresh at the top reads the library again (a new
        render, past every saved copy) and its dot carries the folder's read time. */
     const v7 = isV7();
-    if (v7 && photos.data) ctx.setHead({ asOf: synced || null, sources: [{ id: 'library', name: link && link.label ? link.label + ' (photo folder)' : 'Photo folder', asOf: synced ? Date.parse(synced) : null, state: synced ? 'ok' : 'pending' }] });
+    if (v7 && (photos.data || photos.error)) { const src = [headSource({ id: 'library', name: link && link.label ? link.label + ' (photo folder)' : 'Photo folder', asOf: synced, error: photos.error || null, shelf: SHELF.hourly })]; ctx.setHead({ asOf: headAsOf(src), sources: src }); }
     swap(topEl, t, h('span', { class: 'sp' }),
       link && safeHref(link.url) ? h('a', { class: 'lb-folder', href: safeHref(link.url), target: '_blank', rel: 'noopener noreferrer' }, ic('external'), h('span', null, link.label || (link.kind === 'frame' ? 'Frame folder' : 'Drive folder'))) : null,
       v7 ? null : h('span', { class: 'lb-read', role: 'status' }, synced ? 'Read ' + relativeTime(synced) : photos.data ? 'Folder not read yet' : ''),
@@ -347,7 +348,7 @@ function page(root, ctx, first, ticket) {
   function openSheet(id, title, body) {
     setParam('item', id);
     let leaving = false;
-    const sh = drawer({ title, body, width: 520, onClose: () => { if (!leaving && query().get('item') === id) setParam('item', null); if (SHEET === sh) SHEET = null; } });
+    const sh = drawer({ title, body, width: 520, more: true, onClose: () => { if (!leaving && query().get('item') === id) setParam('item', null); if (SHEET === sh) SHEET = null; } });
     sh.leave = () => { leaving = true; sh.close(true); };
     SHEET = sh;
   }

@@ -1,8 +1,9 @@
 /* The pop-up "more" menu (new look only, Cole Dec 1: "copy link, Download CSV, send icon, all platform read clutter
    at the bottom of pop-ups"). Every pop-up and sheet in the new look gets ONE quiet ⋯ in its head, beside close, the
-   way the metric pop-up does it (pages/metric/v7.js): Copy link, Download CSV (the first table on screen), Copy as a
-   picture. The section share icons and footer notes inside a pop-up are hidden by v7.css, so nothing sits at the
-   bottom. The old look never calls this.
+   way the metric pop-up does it (pages/metric/v7.js): Copy link, Download CSV (only while a table is on screen),
+   Copy as a picture. Kit panels get it unless they say more: false;
+   kit sheets only when they ask (more: true). The section share icons and footer notes inside a pop-up are hidden by
+   v7.css, so nothing sits at the bottom. The old look never calls this.
      moreItems({ link, csv, picture })   -> the menu rows that apply (pure: the tests read it)
      popupMore({ target, title, sub })   -> the ⋯ button (kit/overlay.js menuButton)
      tableCsv(table, { title, sub })     -> CSV text of a <table> (or null when it has no rows)
@@ -64,7 +65,9 @@ export function popupMore({ target, title, sub, link = true } = {}) {
       } catch (e) { toast((e && e.message) || 'Could not make the picture', { tone: 'bad' }); }
     },
   };
-  const b = menuButton('More', moreItems({ link }).map(it => ({ label: it.label, icon: it.icon, onPick: () => run[it.id]() })), { iconOnly: true, icon: 'more', size: 'sm' });
+  /* the rows are worked out when the menu opens: Download CSV only while a table is on screen */
+  const hasTable = () => { const box = el(); return !!(box && [...box.querySelectorAll('table')].some(t => t.offsetParent !== null)); };
+  const b = menuButton('More', () => moreItems({ link, csv: hasTable() }).map(it => ({ label: it.label, icon: it.icon, onPick: () => run[it.id]() })), { iconOnly: true, icon: 'more', size: 'sm' });
   b.classList.add('pop-more', 'no-export');
   return b;
 }

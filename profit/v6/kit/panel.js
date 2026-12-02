@@ -63,7 +63,7 @@ export function openPanel(o = {}) {
   };
   root.addEventListener('keydown', onKey);
   /* a backstop: Escape still closes when focus has fallen out of the panel (a redraw removed the focused node) */
-  const onDocKey = e => { if (e.key === 'Escape' && OPEN === api && !root.contains(document.activeElement)) { e.preventDefault(); api.close(); } };
+  const onDocKey = e => { if (e.key === 'Escape' && OPEN === api && !root.contains(document.activeElement) && !(e.target && e.target.closest && e.target.closest('.pop'))) { e.preventDefault(); api.close(); } };
   document.addEventListener('keydown', onDocKey);
   closeBtn.addEventListener('click', () => api.close());
   scrim.addEventListener('click', () => api.close());

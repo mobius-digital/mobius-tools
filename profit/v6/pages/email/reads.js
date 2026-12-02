@@ -10,6 +10,7 @@ import { isSample } from '../../data.js';
 import { load, enc, SAMPLE_AGE } from '../../reads.js';
 import { sampleGet } from './sample.js';
 import { isNoKey } from './model.js';
+import { headSources as sharedHeads, SHELF as HEAD_SHELF } from '../../heads.js';
 
 /** Every path this page asked for, in order (the tests read it). */
 export const PATHS = [];
@@ -56,18 +57,8 @@ export function oldest(rs) {
   return t.length ? Math.min(...t) : null;
 }
 
-/** The page's reads for the top bar (setHead sources: the v7 Refresh dot and tooltip, the old look's sync chip).
-    groups: [{ id, name, reads: [answer] }]. A source is 'error' when any of its reads failed, 'stale' when its oldest
-    read is past the shelf life (Klaviyo answers are kept for hours on the worker), else 'ok'. A read that says the
-    source is not connected (Klaviyo's "no key" answer) is not a late read: it is left out, and a source with only
-    such reads is left out, so the Refresh dot never stays amber for a brand with no Klaviyo.
-    -> [{ id, name, asOf, state }] */
-export const SHELF = 15 * 60e3;
-export function headSources(groups, now = Date.now()) {
-  return groups.map(({ id, name, reads }) => {
-    const rs = (reads || []).filter(Boolean).filter(r => !(r.error && isNoKey(r.error)));
-    const asOf = oldest(rs);
-    const state = rs.some(r => r.error) ? 'error' : asOf != null && now - asOf > SHELF ? 'stale' : 'ok';
-    return { id, name, asOf, state };
-  }).filter(x => x.asOf != null || x.state !== 'ok');
-}
+/** The page's reads for the top bar: the shared rule (heads.js headSources) with Klaviyo's 15 minute shelf and its
+    "no key" answer left out, so a brand with no Klaviyo never keeps the Refresh dot amber.
+    groups: [{ id, name, reads: [answer] }] -> [{ id, name, asOf, state }] */
+export const SHELF = HEAD_SHELF.live;
+export const headSources = (groups, now = Date.now()) => sharedHeads(groups, { now, shelf: SHELF, noKey: isNoKey });

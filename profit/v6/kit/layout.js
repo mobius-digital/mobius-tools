@@ -12,19 +12,46 @@ export const SIZES = ['s', 'm', 'l', 'wide'];
 export const SPAN = { s: 3, m: 4, l: 6, wide: 12 };
 /** A tile that draws a chart or a list (a block), not one number: Home's blk_ tiles and a custom chart tile. */
 export const isBlockTile = t => !!t && (/^blk_/.test(String(t.key || '')) || (!!t.custom && !['number', 'spark', undefined, null].includes(t.shape)));
+/** A chart tile that reads best across the whole row (a line or split chart): it never sits beside a list. */
+export const isFullTile = t => !!t && !!t.custom && ['line', 'split', 'bars'].includes(t.shape);
+/** The three grids the new look draws on: columns, and the most number tiles in a row. */
+export const EVEN_GRIDS = { d: { cols: 12, per: 4 }, t: { cols: 12, per: 3 }, p: { cols: 2, per: 2 } };
+/** Spans for a run of n number tiles on one grid: full rows of `per`, and the last row shared out so it fills
+    (3 left on a 12 column desktop: span 4 each; 1 left: the whole row). */
+export function rowSpans(n, cols, per) {
+  const out = [];
+  for (let i = 0; i < n; i += per) { const k = Math.min(per, n - i); for (let j = 0; j < k; j++) out.push(Math.floor(cols / k)); }
+  return out;
+}
 /** The new look's even grid (Cole, Dec 1: "tile sizes feel odd, spacing weird"). The saved sizes are kept as they are
     (nothing is saved here); the new look draws them on one even rhythm instead:
-      'n'     every number tile the same width, whatever size was saved (four to a row on a desktop)
-      'half'  a block beside one other block
-      'full'  a Wide block, and the last block of an odd run of halves (no lone half with a hole beside it)
+      'n'     number tiles: four to a row on a desktop, three on a tablet, two on a phone, and the last row of a run
+              shared out so it fills (no hole at the end of a row)
+      'half'  a list block beside one other list block (full width under 1100px)
+      'full'  a Wide block, a chart block (isFull: a line across the row reads best), and the last list block of an odd
+              run (no lone half with a hole beside it)
       'sec'   a section title
-    -> one of those per item, in order. Pure. */
-export function evenSpans(items, isBlock = isBlockTile) {
-  const out = (items || []).map(t => (t.kind === 'section' ? 'sec' : !isBlock(t) ? 'n' : t.size === 'wide' ? 'full' : 'half'));
+    -> per item { kind, d, t, p }: its kind and its span on the desktop, tablet and phone grids. Pure. */
+export function evenSpans(items, { isBlock = isBlockTile, isFull = isFullTile } = {}) {
+  const list = items || [];
+  const kind = list.map(t => (t.kind === 'section' ? 'sec' : !isBlock(t) ? 'n' : t.size === 'wide' || isFull(t) ? 'full' : 'half'));
+  /* list blocks pair up between number runs and sections (a full chart between two lists does not break the pair:
+     the grid fills the hole beside the first, grid-auto-flow dense) */
+  let halves = [];
+  const closeHalves = () => { if (halves.length % 2) kind[halves[halves.length - 1]] = 'full'; halves = []; };
+  kind.forEach((k, i) => { if (k === 'half') halves.push(i); else if (k !== 'full') closeHalves(); });
+  closeHalves();
+  const out = kind.map(k => ({ kind: k, d: 12, t: 12, p: 2 }));
+  kind.forEach((k, i) => { if (k === 'half') out[i].d = 6; });
+  /* number runs */
   let run = [];
-  const close = () => { if (run.length % 2) out[run[run.length - 1]] = 'full'; run = []; };
-  out.forEach((k, i) => { if (k === 'half') run.push(i); else close(); });
-  close();
+  const closeRun = () => {
+    if (!run.length) return;
+    for (const g of ['d', 't', 'p']) { const sp = rowSpans(run.length, EVEN_GRIDS[g].cols, EVEN_GRIDS[g].per); run.forEach((idx, j) => { out[idx][g] = sp[j]; }); }
+    run = [];
+  };
+  kind.forEach((k, i) => { if (k === 'n') run.push(i); else closeRun(); });
+  closeRun();
   return out;
 }
 let SEQ = 0;

@@ -13,6 +13,7 @@ import { setWriter } from '../../write.js';
 import { localDate } from '../../window.js';
 import { readAll, refresh, why, send } from './reads.js';
 import { isV7 } from '../../look.js';
+import { headSource, headAsOf, SHELF } from '../../heads.js';
 import { sampleWrite } from './sample.js';
 import { canWrite as mayWrite, strip, tabCounts, safeUrl } from './model.js';
 import { reviewState } from './reads.js';
@@ -21,12 +22,20 @@ import { CSS } from './styles.js';
 
 let TICKET = 0, ALIVE = false, SHEET = null;
 /* The new look has no Refresh of its own here: the one Refresh at the top fires lx:refresh before it draws the page
-   again, so a teammate who may write asks Trybe for a new read first (trybe.sync), and the new draw waits for it. */
-let LAST = null, SYNC = null;
-if (typeof addEventListener === 'function') addEventListener('lx:refresh', () => {
-  if (!ALIVE || !LAST || !LAST.canWrite || !isV7()) return;
-  SYNC = send('trybe.sync', { act: LAST.act }).catch(() => null);
-});
+   again, so a teammate who may write asks Trybe for a new read first (trybe.sync), and the new draw waits for it.
+   A failed sync is said once, through the Refresh dot's error state (its tooltip carries Trybe's words); it is never
+   tried again by itself: only the next Refresh press asks again. */
+export const SYNC = { last: null, pending: null, error: null };
+/** One top Refresh: ask Trybe once when this page is on screen in the new look for someone who may write.
+    -> the pending promise (it never rejects: a failure lands in SYNC.error) or null when nothing was asked. */
+export function syncOnRefresh({ alive = ALIVE, v7 = isV7(), sendFn = send } = {}) {
+  const last = SYNC.last;
+  if (!alive || !last || !last.canWrite || !v7) return null;
+  SYNC.pending = Promise.resolve().then(() => sendFn('trybe.sync', { act: last.act }))
+    .then(() => { SYNC.error = null; }, e => { SYNC.error = why(e); });
+  return SYNC.pending;
+}
+if (typeof addEventListener === 'function') addEventListener('lx:refresh', () => { syncOnRefresh(); });
 const TABS = [['review', 'To review'], ['videos', 'Videos'], ['people', 'People']];
 
 /** A source mark: the logo and its name, so a number always says where it is from. */
@@ -61,14 +70,16 @@ export function mount(el, ctx, tab, drawTab) {
     if (!live()) return;
     st.view = data.view; st.review = data.review; st.reviewError = data.reviewError || null;
     /* no key: no counts beside the tabs (there is nothing to count, not zero) */
-    ctx.setHead({ tabs: tabRow(ctx, tab, st.view.has_key ? tabCounts(st.view, st.review) : {}) });
+    /* one head call: the tabs with their counts, and in the new look Trybe's read time for the top bar (the Refresh
+       dot and its tooltip; a failed sync is its error state) */
+    const v7 = isV7();
+    const src = v7 && st.view.has_key ? [headSource({ id: 'trybe', name: SYNC.error ? 'Trybe, the new read did not go through: ' + SYNC.error : 'Trybe', asOf: st.view.synced_at, error: SYNC.error, shelf: SHELF.hourly })] : null;
+    ctx.setHead({ tabs: tabRow(ctx, tab, st.view.has_key ? tabCounts(st.view, st.review) : {}), ...(src ? { asOf: headAsOf(src), sources: src } : {}) });
     if (!st.view.has_key) {
       swap(root, empty({ title: ctx.brand.name + ' is not on Trybe', text: 'Creator videos, creators and payouts show here once the brand runs a Trybe creator program and its Trybe key is saved in Brand settings.', icon: 'video' }));
       return;
     }
-    /* the new look: Trybe's read time goes to the top bar (the Refresh dot and its tooltip), not a row of its own */
-    const v7 = isV7();
-    if (v7) ctx.setHead({ asOf: st.view.synced_at || null, sources: [{ id: 'trybe', name: 'Trybe', asOf: st.view.synced_at ? Date.parse(st.view.synced_at) : null, state: st.view.synced_at ? 'ok' : 'pending' }] });
+    /* the new look: no read time row of its own (the top bar carries it) */
     const top = v7 ? null : h('div', { class: 'cr-top' });
     const drawTop = () => top && swap(top, h('span', null, readTime(st.view.synced_at)), h('span', { class: 'sp' }),
       st.canWrite ? button(st.busy ? 'Reading Trybe' : 'Refresh', { size: 'sm', icon: 'refresh', busy: st.busy, disabled: st.busy, onClick: again }) : null);
@@ -101,8 +112,8 @@ export function mount(el, ctx, tab, drawTab) {
     drawTab(body, ctx, st);
   };
   const fail = e => { if (live()) swap(root, errorState({ title: 'Could not load Creators', text: (e && e.message) || 'Check the connection and try again.', onRetry: () => mount(el, ctx, tab, drawTab) })); };
-  LAST = { act, canWrite: st.canWrite };
-  const sync = SYNC; SYNC = null;
+  SYNC.last = { act, canWrite: st.canWrite };
+  const sync = SYNC.pending; SYNC.pending = null;
   (sync ? sync.then(() => readAll(act, { fresh: true })) : readAll(act, { fresh: true })).then(d => (d.error ? fail(new Error(d.error)) : draw(d)), fail);
 }
 

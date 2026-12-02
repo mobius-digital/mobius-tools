@@ -125,7 +125,7 @@ export function openSend(r) {
       ['Unsubscribed', rate(r.unsub_rate, 2) + (ok(f.unsubs) ? ', ' + num(f.unsubs) + ' people' : '')],
     ]),
     h('p', { class: 'em-quiet' }, "Klaviyo's own count for this send: orders within its window after an open or a click. Triple Whale does not split sales by send."));
-  const sh = drawer({ title: r.name, sub: sms ? 'Text campaign' : 'Email campaign', body, width: 520,
+  const sh = drawer({ title: r.name, sub: sms ? 'Text campaign' : 'Email campaign', body, width: 520, more: { link: false },
     onClose: () => { if (!sh.leaving && query().get('send') === r.id) setParam('send', null); } });
   sh.leave = () => { sh.leaving = true; sh.close(true); };
   return sh;

@@ -17,6 +17,7 @@
 import { h, put, swap, ic, addStyles, tabs, pill, statusDot } from '../../kit.js';
 import { empty, skeleton, errorState, staleStamp } from '../../kit/states.js';
 import { isV7 } from '../../look.js';
+import { headSource, headAsOf, SHELF } from '../../heads.js';
 import { sheet, select } from '../../kit/overlay.js';
 import { money, relativeTime } from '../../fmt.js';
 import { APP_NAME } from '../../config.js';
@@ -96,7 +97,7 @@ export default {
       const pick = select({ value: st.month, options: opts.length ? opts : [{ value: st.month, label: monthName(st.month) }], label: 'Month', onChange: v => { st.month = v; setParam('month', v === thisMonth() ? null : v); run(); } });
       const bar = tabs(TABS, st.tab, id => { st.tab = id; setParam('tab', id === TABS[0].id ? null : id); drawPanel(); if (id === 'billing' && !Object.keys(st.answers).length) run(); }, { label: 'Money sections', controls: 'mn-panel' });
       /* the new look: no stamp (staleStamp draws nothing); the oldest read goes to the top bar's one Refresh */
-      if (isV7()) { const t = oldestAsOf(st.answers) || st.asOf; ctx.setHead({ title: 'Money', asOf: t || null, sources: [{ id: 'money', name: 'Stripe, Ledger and costs', asOf: t ? Date.parse(t) || +t : null, state: t ? 'ok' : 'pending' }] }); }
+      if (isV7()) { const failed = Object.values(st.answers || {}).some(a => a && a.state === 'error'); const src = [headSource({ id: 'money', name: 'Stripe, Ledger and costs', asOf: oldestAsOf(st.answers) || st.asOf, error: failed ? 'failed' : null, shelf: SHELF.hourly })]; ctx.setHead({ title: 'Money', asOf: headAsOf(src), sources: src }); }
       swap(topEl, pick, bar, h('span', { class: 'sp' }), staleStamp({ asOf: st.asOf, busy: st.busy, onRefresh: () => { st.answers = {}; run({ fresh: true }); } }));
     }
 
