@@ -2,6 +2,7 @@
    words, labels and the order things are shown in. Pure: runs in node for tests/customers.mjs. */
 
 import { numText } from '../../kit/number.js';
+import { notSold } from '../../metrics.js';
 
 const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 export const monthName = ym => (ym && /^\d{4}-\d{2}/.test(ym) ? MON[+ym.slice(5, 7) - 1] + ' ' + ym.slice(0, 4) : String(ym || ''));
@@ -88,13 +89,18 @@ export function repeatLead(rate) {
 }
 
 const second = tm => (tm && tm.series ? tm.series.find(s => s.order === 2) : null);
-/** The sentence over the timing chart: the bucket the most 2nd orders land in. */
+/** The count and the share in one phrase: "312 people, 41% of 2nd-order buyers". The bars stay plain counts (Cole);
+ *  the share rides in the words and the hover so a 4th order with far fewer people still compares by shape. */
+export const peopleShare = (count, total, order = 2) => `${numText(count, 'count')} ${count === 1 ? 'person' : 'people'}` + (total ? `, ${pctText(count / total)} of ${nth(order)}-order buyers` : '');
+
+/** The sentence over the timing chart: the bucket the most 2nd orders land in, with its count and share. */
 export function timingSentence(tm) {
   const s2 = second(tm);
   if (!s2) return '';
   if (s2.total < MIN_ORDERS) return TOO_FEW;
-  const r = tm.ranges[s2.top], share = s2.total ? s2.counts[s2.top] / s2.total : 0;
-  return share >= 0.5 ? `Most repeat buyers come back ${rangePhrase(r, 'their first order')}.` : `Most often, people come back ${rangePhrase(r, 'their first order')}.`;
+  const r = tm.ranges[s2.top], n = s2.counts[s2.top], share = s2.total ? n / s2.total : 0;
+  const who = peopleShare(n, s2.total, 2);
+  return share >= 0.5 ? `Most repeat buyers come back ${rangePhrase(r, 'their first order')}: ${who}.` : `Most often, people come back ${rangePhrase(r, 'their first order')}: ${who}.`;
 }
 
 /** The line under it: how the 3rd order differs from the 2nd. */
@@ -106,8 +112,11 @@ export function timingFollow(tm) {
   return `Then they come back ${s3.top < s2.top ? 'sooner' : 'later'}: the ${nth(3)} order most often lands ${rangePhrase(tm.ranges[s3.top], 'the ' + nth(2))}.`;
 }
 
-/** The first next product a sentence may name: a real name, 5 or more customers. */
-export const namedNext = row => ((row && row.next) || []).find(x => realName(x.name) && x.customers >= MIN_PAIR) || null;
+/** Not sold now (the worker's retired mark, or a name that says so). Such a product can be a first product, never the
+ *  next product a sentence names or what a suggestion offers. */
+export const noLongerSold = notSold;   /* one copy of the rule: metrics.js */
+/** The first next product a sentence may name: a real name the store still sells, 5 or more customers. */
+export const namedNext = row => ((row && row.next) || []).find(x => realName(x.name) && !noLongerSold(x) && x.customers >= MIN_PAIR) || null;
 
 /** "First-time Tour Wedge 56 buyers most often buy Range Glove next (136 of 420 who came back), usually within a month." */
 export function journeySentence(row, by = 'product') {
@@ -127,7 +136,7 @@ export function journeySentence(row, by = 'product') {
 export function storySentence(rate, tm, pj) {
   const parts = [repeatLead(rate)];
   const s2 = second(tm);
-  const row = pj && pj.rows ? pj.rows.find(r => realName(r.name) && (r.cameBack == null || r.cameBack >= MIN_BACK) && namedNext(r) && !namedNext(r).same) : null;
+  const row = pj && pj.rows ? pj.rows.find(r => realName(r.name) && !noLongerSold(r) && (r.cameBack == null || r.cameBack >= MIN_BACK) && namedNext(r) && !namedNext(r).same) : null;
   const x = row ? namedNext(row) : null;
   const when = s2 && s2.total >= MIN_ORDERS ? rangePhrase(tm.ranges[s2.top], 'their first order') : null;
   if (when) parts.push(`Most often they come back ${when}` + (x ? `, and first-time ${row.name} buyers most often add ${x.name}.` : '.'));

@@ -10,17 +10,23 @@ const NO_TW = 'No order history from Triple Whale yet. It fills in overnight onc
 const swatch = (c, shape = 'circle') => 'data:image/svg+xml;utf8,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48"><rect width="48" height="48" rx="10" fill="${c}"/>${shape === 'circle' ? '<circle cx="24" cy="22" r="10" fill="#fff" opacity=".85"/>' : '<rect x="14" y="10" width="20" height="28" rx="4" fill="#fff" opacity=".85"/>'}</svg>`);
 /* Northlake products, as pages/gallery/sample.js names them */
 export const PRODUCTS = [['p_nl_w56', 'Tour Wedge 56', '#FF7A1A'], ['p_nl_w60', 'Tour Wedge 60', '#E2580B'], ['p_nl_glove', 'Range Glove', '#2563EB'], ['p_nl_towel', 'Cart Towel', '#0D9488'],
-  ['p_nl_mark', 'Ball Marker Set', '#7C3AED'], ['p_nl_cover', 'Club Cover', '#CA8A04']].map(([id, name, c], i) => ({ id, name, thumb: swatch(c, i % 2 ? 'rect' : 'circle') }));
+  ['p_nl_mark', 'Ball Marker Set', '#7C3AED'], ['p_nl_cover', 'Club Cover', '#CA8A04'], ['p_nl_w52', 'Classic Wedge 52', '#78716C']].map(([id, name, c], i) => ({ id, name, thumb: swatch(c, i % 2 ? 'rect' : 'circle') }));
 export const productThumbs = () => Object.fromEntries(PRODUCTS.map(p => [p.name, p.thumb]));
 
 const MONTHS = ['2025-10', '2025-11', '2025-12', '2026-01', '2026-02', '2026-03', '2026-04', '2026-05', '2026-06', '2026-07', '2026-08', '2026-09', '2026-10', '2026-11'];
 const HIST_TO = '2026-11-30';
 const ageOf = ym => Math.round((Date.parse(HIST_TO + 'T00:00:00Z') - Date.parse(ym + '-01T00:00:00Z')) / 864e5);
 
+/* Classic Wedge 52 is retired (archived in the store, retired: true from the worker): people bought it first and still
+   ask for it again, so it shows in the flow and the picker, marked "No longer sold", but never as an offer or the next
+   product a sentence names (Lucky's LGW01, Dec 2) */
+const RETIRED = new Set(['p_nl_w52']);
+const mark = i => (RETIRED.has(PRODUCTS[i].id) ? { retired: true } : {});
 /* the product flow: [product, first buyers, came back, median days to the 2nd order, [[next product, customers, median days]]] */
-const CATS = ['Wedges', 'Wedges', 'Gloves', 'Towels', 'Accessories', 'Head covers'];
-const FLOW = [[0, 1450, 420, 41, [[2, 136, 28], [1, 98, 52], [0, 61, 74], [3, 44, 39], [5, 30, 60]]], [1, 980, 270, 46, [[0, 81, 49], [2, 63, 31], [5, 29, 66], [3, 22, 40]]],
+const CATS = ['Wedges', 'Wedges', 'Gloves', 'Towels', 'Accessories', 'Head covers', 'Wedges'];
+const FLOW = [[0, 1450, 420, 41, [[2, 136, 28], [1, 98, 52], [0, 61, 74], [3, 44, 39], [5, 30, 60]]], [1, 980, 270, 46, [[6, 120, 40], [0, 81, 49], [2, 63, 31], [5, 29, 66], [3, 22, 40]]],
   [2, 760, 250, 33, [[2, 104, 36], [3, 41, 30], [0, 33, 45], [4, 18, 27]]], [3, 520, 120, 38, [[2, 31, 35], [4, 20, 33], [3, 17, 58]]],
+  [6, 480, 110, 44, [[6, 52, 70], [0, 30, 41], [2, 21, 33]]],
   [4, 340, 70, 35, [[3, 14, 29], [2, 11, 40]]], [5, 210, 26, 52, [[0, 8, 61], [2, 6, 44]]]];
 const CAT_FLOW = [['Wedges', 2310, 650, 43, [['Gloves', 199, 29], ['Wedges', 240, 58], ['Towels', 66, 39], ['Head covers', 59, 62]]], ['Gloves', 760, 250, 33, [['Gloves', 104, 36], ['Towels', 41, 30], ['Wedges', 33, 45], ['Accessories', 18, 27]]],
   ['Towels', 520, 120, 38, [['Gloves', 31, 35], ['Accessories', 20, 33], ['Towels', 17, 58]]], ['Accessories', 340, 70, 35, [['Towels', 14, 29], ['Gloves', 11, 40]]], ['Head covers', 210, 26, 52, [['Wedges', 8, 61], ['Gloves', 6, 44]]]];
@@ -43,7 +49,7 @@ export function sampleCustomers(act = NL, from = '2026-11-21', to = '2026-11-27'
   });
   const gap = [[0, 7, 180], [8, 30, 520], [31, 60, 610], [61, 90, 430], [91, 180, 540], [181, 365, 340], [366, null, 80]];
   const first = [[0, 1450, 0.2, [[1, 92], [2, 61], [3, 38]]], [1, 980, 0.18, [[0, 70], [3, 41], [4, 22]]], [2, 760, 0.24, [[3, 66], [0, 30], [5, 21]]],
-    [3, 520, 0.15, [[2, 34], [4, 19], [0, 12]]], [4, 340, 0.12, [[3, 14], [2, 9]]], [5, 210, null, [[0, 8], [2, 5]]]];
+    [3, 520, 0.15, [[2, 34], [4, 19], [0, 12]]], [6, 480, 0.21, [[0, 30], [2, 21]]], [4, 340, 0.12, [[3, 14], [2, 9]]], [5, 210, null, [[0, 8], [2, 5]]]];
   const firstSum = first.reduce((t, f) => t + f[1], 0);
   return {
     account, months: MONTHS.slice(-12), margin_pct: 0.62, window: { from, to },
@@ -63,13 +69,13 @@ export function sampleCustomers(act = NL, from = '2026-11-21', to = '2026-11-27'
       ltv_cac: { horizon: 365, ltv: 106, cac: 38.7, ratio: 2.74, customers: 1330 },
       cohorts,
       products: { coverage: 0.91,
-        first: first.map(([i, n, rr, then]) => ({ id: PRODUCTS[i].id, name: PRODUCTS[i].name, customers: n, share: n / firstSum,
-          then: then.map(([k, m]) => ({ id: PRODUCTS[k].id, name: PRODUCTS[k].name, customers: m })), repeat_rate: rr })),
+        first: first.map(([i, n, rr, then]) => ({ id: PRODUCTS[i].id, name: PRODUCTS[i].name, ...mark(i), customers: n, share: n / firstSum,
+          then: then.map(([k, m]) => ({ id: PRODUCTS[k].id, name: PRODUCTS[k].name, ...mark(k), customers: m })), repeat_rate: rr })),
         next: [[1, 182], [3, 159], [0, 120]].map(([k, m]) => ({ id: PRODUCTS[k].id, name: PRODUCTS[k].name, customers: m })),
         /* the product flow (worker productflow.js): first product -> second order, gifts out, days between */
         flow: { min_price: 5,
-          products: FLOW.map(([i, n, back, med, next]) => ({ id: PRODUCTS[i].id, name: PRODUCTS[i].name, category: CATS[i], customers: n, came_back: back, median_days: med,
-            next: next.map(([k, m, d]) => ({ id: PRODUCTS[k].id, name: PRODUCTS[k].name, category: CATS[k], customers: m, median_days: d, same: k === i })) })),
+          products: FLOW.map(([i, n, back, med, next]) => ({ id: PRODUCTS[i].id, name: PRODUCTS[i].name, ...mark(i), category: CATS[i], customers: n, came_back: back, median_days: med,
+            next: next.map(([k, m, d]) => ({ id: PRODUCTS[k].id, name: PRODUCTS[k].name, ...mark(k), category: CATS[k], customers: m, median_days: d, same: k === i })) })),
           categories: CAT_FLOW.map(([name, n, back, med, next]) => ({ name, customers: n, came_back: back, median_days: med,
             next: next.map(([nm, m, d]) => ({ name: nm, customers: m, median_days: d, same: nm === name })) })) } },
       sources: { first: [['meta', 5180], ['google', 2350], ['own', 1120], ['email', 480], ['tiktok', 290]].map(([source, orders]) => ({ source, orders, share: orders / 9420 })),
