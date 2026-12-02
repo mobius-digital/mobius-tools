@@ -300,4 +300,10 @@ export const HOW_COUNTED = {
   never: "Both are Klaviyo's credit, so they are never added. The timing difference between them shows only on closed dates, when it is big enough to mean something.",
   share: 'Share of store sales: email and SMS credit over all Shopify sales without tax. Klaviyo credits the whole order, tax and shipping included, so the share reads a little high.',
 };
+/* The v7 attribution line (sources.js attrLineFor) for the Email and SMS pages: Klaviyo's own credit, never the pixel,
+   with Klaviyo's own window (set in Klaviyo; this app does not read it). The picker does not apply here. */
+export const EMAIL_ATTR = { model: 'Klaviyo’s own credit, placed order', logo: 'klaviyo', window: 'Klaviyo’s own setting',
+  windowTip: 'Klaviyo credits an order to an email or text with the window set in Klaviyo. This app does not read or change it.',
+  source: { id: 'klaviyo', name: 'Klaviyo, also through Triple Whale' } };
+export const FLOWS_ATTR = { ...EMAIL_ATTR, source: { id: 'klaviyo', name: 'Klaviyo, last 90 days' } };
 export const TW_TIP = "Read through Triple Whale: Klaviyo's placed order credit, not Triple Whale's pixel.";

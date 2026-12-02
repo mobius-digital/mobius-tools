@@ -11,7 +11,7 @@
 import { h, swap, addStyles, skeleton, errorState, staleStamp, block, dataTable } from '../../kit.js';
 import { num } from '../../fmt.js';
 import { hubFor, klaviyoFor, orError, oldest } from './reads.js';
-import { campaignsModel, ok, DIFF_WHY, CAMPAIGN_RESULT_DAYS, CAMPAIGN_MAX } from './model.js';
+import { campaignsModel, ok, DIFF_WHY, CAMPAIGN_RESULT_DAYS, CAMPAIGN_MAX, EMAIL_ATTR } from './model.js';
 import { localDate } from '../../window.js';
 import { footLine, klaviyoState, openSend, query, setParam, chTag, usd, rate, when, day, windowWords, notReadLine } from './sheet.js';
 import { CSS } from './styles.js';
@@ -29,6 +29,7 @@ export const klaviyoLink = id => 'https://www.klaviyo.com/campaign/' + encodeURI
 export default {
   title: 'Email and SMS',
   controls: ['range'],
+  attrLine: EMAIL_ATTR,
   render(el, ctx) {
     addStyles('em-css', CSS);
     ctx.setHead({ ownModel: true });

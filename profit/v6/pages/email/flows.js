@@ -9,7 +9,7 @@
 import { h, swap, addStyles, skeleton, errorState, staleStamp, block, dataTable, statusDot, toast } from '../../kit.js';
 import { money } from '../../fmt.js';
 import { klaviyoFor, oldest } from './reads.js';
-import { flowsModel, flowMessages, ok } from './model.js';
+import { flowsModel, flowMessages, ok, FLOWS_ATTR } from './model.js';
 import { footLine, klaviyoState, usd, rate, notReadLine } from './sheet.js';
 import { CSS } from './styles.js';
 
@@ -27,6 +27,7 @@ const channelWords = ch => (ch && ch.length ? ch.map(c => (c === 'sms' ? 'Text' 
 export default {
   title: 'Email and SMS',
   controls: [],
+  attrLine: FLOWS_ATTR,
   render(el, ctx) {
     addStyles('em-css', CSS);
     ctx.setHead({ ownModel: true });

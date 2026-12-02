@@ -32,7 +32,7 @@ import { sampleWrite, sampleObjects } from './write-sample.js';
 import { editButton, openEdit, adEditActions } from './edit.js';
 import { applyEdit, treeOf } from './edit-model.js';
 import { isV7 } from '../../look.js';
-import { v7Styles, goalNum, onOff, budgetCell } from './v7-table.js';
+import { v7Styles, goalNum, onOff, budgetCell, platformCount } from './v7-table.js';
 import { goalTone, carriesBudget, canSwitch, switchState, controlsFor } from './v7-model.js';
 import { metaSwitch, metaBudgetCheck } from './v7-write.js';
 import { openRowPanel } from './rowpanel.js';
@@ -114,6 +114,11 @@ function columns(d, cur, goal, goalCost, callMap, cmpWord, openRow, editFor, v7 
   const plainGoal = (text, v, g, lowerBetter, r) => goalNum(text, r.level === 'total' ? {} : goalTone(v, g, lowerBetter));
   /* v7: an ad set or ad in a lead campaign reads "Lead ads", never a red ROAS or CPA (v6 keeps its own reading) */
   const leadRow = r => !!r.lead || !!(v7 && v7.isLead && v7.isLead(r));
+  /* v7: Meta's own count under the pixel's, on every row whose read carries it (never on the platform model, where the
+     main number already is Meta's) */
+  const ordersCell = r => (v7 && d.pixel && !rem(r)
+    ? platformCount(fmtv(r.purchases, 'count'), { platform: 'Meta', count: r.platformPurchases, countText: r.platformPurchases == null ? '' : fmtv(r.platformPurchases, 'count'), mainText: fmtv(r.purchases, 'count'), credited: (d.resultsSource && d.resultsSource.name) || 'Triple Whale' })
+    : h('span', null, fmtv(r.purchases, 'count')));
   const nameCell = r => {
     if (rem(r)) return h('span', { class: 'c-nm' }, r.name);
     const sub = r.level === 'ad' && r.adsetName ? r.campaignName + ' › ' + r.adsetName : r.level === 'adset' && r.campaignName ? r.campaignName : null;
@@ -135,7 +140,7 @@ function columns(d, cur, goal, goalCost, callMap, cmpWord, openRow, editFor, v7 
     { id: 'cpa', label: withModel('CPA', d.model, 'meta'), format: 'money_precise', align: 'right', width: 112, value: r => (rem(r) ? null : r.cpaShown),
       cell: r => (leadRow(r) || r.cpaShown == null ? (rem(r) ? '' : h('span', { class: 'c-dash' }, NONE)) : withCmp(v7 ? plainGoal(money(r.cpaShown, 'money', 'cpa'), r.cpaShown, goalCost, true, r) : h('span', { class: 'c-gb' }, gbar(r.cpaShown, goalCost, true), h('span', null, money(r.cpaShown, 'money', 'cpa')), r.level === 'total' ? null : under(r.cpaShown, goalCost, true)), r, 'cpa', 'money_precise')) },
     { ...num('purchases', 'Orders', 'count', { source: d.resultsSource.id, group: 'Results', orders: r => !!r.ordersRoute }),
-      cell: r => (r.purchases == null ? (rem(r) ? '' : h('span', { class: 'c-dash' }, NONE)) : withCmp(h('span', null, fmtv(r.purchases, 'count')), r, 'purchases', 'count')) },
+      cell: r => (r.purchases == null ? (rem(r) ? '' : h('span', { class: 'c-dash' }, NONE)) : withCmp(ordersCell(r), r, 'purchases', 'count')) },
     num('impressions', 'Impressions', 'count', { source: 'meta' }),
     num('clicks', 'Link clicks', 'count', { source: 'meta' }),
     num('ctr', 'CTR (link)', 'pct', { source: 'meta', def: 'Link clicks over impressions. CTR (outbound) is not connected yet.' }),

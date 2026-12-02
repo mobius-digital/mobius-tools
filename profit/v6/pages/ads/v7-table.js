@@ -4,9 +4,11 @@
      v7Styles()                     the styles, every rule under :root[data-look="v7"] (v6 never sees them)
      goalNum(text, tone)            a number with its goal read: muted ink + the word "under" or "over", never color alone
      onOff({ on, name, onToggle })  the row switch; onToggle(next) -> Promise<boolean> (false puts it back)
-     budgetCell({ value, ... })     the budget: click, type, Enter checks, a confirm for a big or flagged step, Escape cancels */
+     budgetCell({ value, ... })     the budget: click, type, Enter checks, a confirm for a big or flagged step, Escape cancels
+     platformCount(main, { ... })   the platform's own count under the credited one, muted ("Meta 318"), only when the
+                                    read carries it (Hyros: "Meta 322 vs Hyros 460"; the All channels tab's pattern) */
 
-import { h, addStyles, toast } from '../../kit.js';
+import { h, addStyles, toast, tooltip } from '../../kit.js';
 import { popover } from '../../kit/overlay.js';
 import { columnText } from '../../kit/number.js';
 import { budgetStep, budgetText } from './v7-model.js';
@@ -31,6 +33,10 @@ ${R} .v7-g.under { color: var(--bad); }
 /* with a compare on, the kit stacks a cell's children as blocks; the goal number keeps its word beside it */
 ${R} .tbl.cmp td.num > .v7-g { display: inline-flex; }
 ${R} .v7-g small { margin-left: 4px; font-size: 10.5px; font-weight: 600; letter-spacing: .01em; color: var(--muted); }
+/* the platform's own count under ours: same column edge, smaller and muted, so the credited number still leads */
+${R} .v7-pc { display: inline-grid; justify-items: end; gap: 1px; font-variant-numeric: tabular-nums; cursor: help; }
+${R} .v7-pc small { font-size: 11px; line-height: 1.2; font-weight: 500; color: var(--muted); white-space: nowrap; }
+${R} .tbl tr.v7-off .v7-pc small { color: var(--faint); }
 
 /* the switch: 30 by 18, the thumb slides, a press gives a little */
 .v7-sw { position: relative; flex: none; width: 30px; height: 18px; padding: 0; border: 0; border-radius: 999px; cursor: pointer;
@@ -75,6 +81,17 @@ export const v7Styles = () => addStyles('v7-tables-css', CSS);
 /** A number with its goal read. tone 'under': bad ink and the word; anything else plain. */
 export function goalNum(text, { tone = null, word = null } = {}) {
   return h('span', { class: 'v7-g' + (tone === 'under' ? ' under' : '') }, h('span', null, text), tone === 'under' && word ? h('small', null, word) : null);
+}
+
+/** The platform's own count under the credited number. count null (the read does not carry it): the number alone,
+    never a made up count. platform: 'Meta'; credited: who credited the main number ('Triple Whale'). */
+export function platformCount(main, { platform, count, countText, mainText, credited }) {
+  if (count == null) return h('span', null, main);
+  v7Styles();
+  const s = h('span', { class: 'v7-pc', tabindex: '0', 'aria-label': `${mainText} by ${credited}, ${platform} says ${countText}` },
+    h('span', null, main), h('small', { 'aria-hidden': 'true' }, platform + ' ' + countText));
+  tooltip(s, `${platform} says ${countText}, ${credited} ${mainText}`);
+  return s;
 }
 
 /** The row switch. onToggle(next) -> Promise<boolean>: false (refused, sent to the sheet, failed) puts it back. */

@@ -168,15 +168,16 @@ export function pickerModels(platform = null, brand = null) {
   const c = brand && Array.isArray(brand.connections) ? brand.connections : null;
   const noTw = !!c && !c.includes('triple_whale');
   const click = ATTRIBUTION_MODELS.filter(m => !m.legacy && !m.lc && m.id !== 'platform').map(m => ({ id: m.id, label: m.label, logo: m.logo, use: m.use,
-    disabled: !m.send || noTw, note: !m.send ? 'Not connected' : noTw ? 'No Triple Whale on this brand' : null }));
+    disabled: !m.send || noTw, note: !m.send ? 'Not connected' : noTw ? 'No Triple Whale on this brand' : null, help: modelHelp(m.id) }));
   /* Our own rows: lcShown (a brand with lc: data; for a client only once the brand is on our own tracking). */
-  const lc = lcShown(brand) ? ATTRIBUTION_MODELS.filter(m => m.lc).map(m => ({ id: m.id, label: m.label, logo: m.logo, use: m.use, disabled: false, note: null })) : [];
+  const lc = lcShown(brand) ? ATTRIBUTION_MODELS.filter(m => m.lc).map(m => ({ id: m.id, label: m.label, logo: m.logo, use: m.use, disabled: false, note: null, help: modelHelp(m.id) })) : [];
   const own = OWN_NUMBER_PLATFORMS.map(p => {
     const name = (SOURCES[p.id] || { name: p.id }).name;
     const linked = !c || c.includes(p.id);
-    if (!p.reads || !linked) return { id: PLAT_PREFIX + p.id, label: name, logo: p.id, use: name + '’s own count.', disabled: true, note: 'Not connected' };
-    if (platform === p.id) return { id: 'platform', label: name, logo: p.id, use: name + '’s own count, as its ads manager shows it.', disabled: false, note: null };
-    return { id: PLAT_PREFIX + p.id, label: name, logo: p.id, use: name + '’s own count.', disabled: true, note: 'On its own page' };
+    const help = modelHelp('platform', p.id);
+    if (!p.reads || !linked) return { id: PLAT_PREFIX + p.id, label: name, logo: p.id, use: name + '’s own count.', disabled: true, note: 'Not connected', help };
+    if (platform === p.id) return { id: 'platform', label: name, logo: p.id, use: name + '’s own count, as its ads manager shows it.', disabled: false, note: null, help };
+    return { id: PLAT_PREFIX + p.id, label: name, logo: p.id, use: name + '’s own count.', disabled: true, note: 'On its own page', help };
   });
   return [...click, ...lc, ...own];
 }
@@ -206,4 +207,84 @@ export function modelsFor(brand) {
   const lcOk = m => !m.lc || lcShown(brand);
   if (Array.isArray(c) && !c.includes('triple_whale')) return { models: ATTRIBUTION_MODELS.filter(m => !m.tw && lcOk(m)), why: 'No Triple Whale on this brand, so only the platform’s own count.' };
   return { models: ATTRIBUTION_MODELS.filter(m => !m.legacy && lcOk(m)), why: null };
+}
+
+/* ---------- the attribution line and the picker's help (v7 only; the old look never calls these) ----------
+   Northbeam keeps one always-visible line naming the model, the window and where the data came from; Triple Whale's
+   picker says what each model is best for and when to use it. Both are words here; shell.js draws them.
+
+   THE WINDOW, as the app actually counts (it has no window setting, and none is built):
+     Triple Whale models  lifetime: tw_ad_attr is filled from Triple Whale's per order attribution (account-health
+                          worker.js), which credits any earlier click with no cutoff, dated by the order day
+                          (attrcompare.js reports it as tw_window: 'lifetime').
+     Our own models       30 days of clicks: the lc: rows with no window suffix (attrcompare.js WINS, 30 = '').
+     A platform's own     the platform's own attribution setting, as its ads manager has it; the app never reads or
+                          changes it, so the line names it and does not guess a number. */
+
+/** What each model is best for and when to use it, in plain words. Every model in ATTRIBUTION_MODELS has one. */
+export const MODEL_HELP = {
+  tw_first: { best: 'Seeing which ads bring new people in.', when: 'You are judging prospecting ads, the ones that start the journey.' },
+  tw_pixel: { best: 'Day to day buying calls. The brand default.', when: 'You are deciding what to cut, keep or scale. It credits the last ad clicked on each platform.' },
+  tw_triple: { best: 'One view that blends clicks with the pixel.', when: 'Not connected here yet.' },
+  tw_triple_views: { best: 'Counting ads people saw but did not click.', when: 'Not connected here yet.' },
+  platform: { best: 'Matching what the ads manager shows.', when: 'You are checking a number against the platform. It usually counts more than the pixel, so never judge an ad on it alone.' },
+  lc_last: { best: 'Our own tracking, the last ad clicked on each platform.', when: 'You are checking our tracking against Triple Whale before the switch.' },
+  lc_first: { best: 'Our own tracking, the first ad clicked.', when: 'You are checking our tracking against Triple Whale on prospecting ads.' },
+  tw_last: { best: 'The last click on any channel, email included.', when: 'You want the channel that closed the order, paid or not.' },
+  tw_linear: { best: 'Sharing credit evenly across every click.', when: 'You want every ad on the path to get its part.' },
+};
+const ownName = platform => (SOURCES[platform] || { name: 'The platform' }).name;
+const possessive = n => n + '’s';
+const ownFor = (id, platform) => (id === 'platform' ? platform || 'mixed' : ownOf(id));
+/** The window a model's numbers use (see the note above). -> { label, tip } */
+export function modelWindow(id, platform = null) {
+  const own = ownFor(id, platform);
+  const m = own ? null : modelOf(id);
+  if (m && m.lc) return { label: '30 day click', tip: `${APP_NAME}’s own tracking counts clicks up to 30 days before the order.` };
+  if (m && m.tw) return { label: 'Lifetime', tip: 'Triple Whale credits any earlier ad click, with no cutoff, on the day of the order. There is no window setting here.' };
+  const n = ownName(own);
+  return { label: possessive(n) + ' own setting', tip: `${n} counts with the window set in its own ads manager. ${APP_NAME} does not read or change it.` };
+}
+/** The help for a model id (platform_<id> and 'platform' read as that platform's own count). -> { best, when, window } */
+export function modelHelp(id, platform = null) {
+  const own = ownFor(id, platform);
+  const h = MODEL_HELP[own ? 'platform' : modelOf(id).id] || MODEL_HELP[DEFAULT_MODEL];
+  return { ...h, window: modelWindow(id, platform).label };
+}
+/** The model in plain words for the line: 'Triple Whale, last click', 'Meta’s own count', '<app>, last click'. */
+export function modelPlain(id, platform = null) {
+  const own = ownFor(id, platform);
+  if (own) return possessive(ownName(own)) + ' own count';
+  const m = modelOf(id);
+  if (m.lc) return m.label;
+  return 'Triple Whale, ' + (/^Triple/.test(m.label) ? m.label : m.label.charAt(0).toLowerCase() + m.label.slice(1));
+}
+/** The data source behind a model's credited numbers: { id, name }. */
+export function modelSource(id, platform = null) {
+  const own = ownFor(id, platform);
+  if (own) return { id: SOURCES[own] ? own : 'mixed', name: ownName(own) };
+  return modelOf(id).lc ? { id: 'app', name: APP_NAME } : { id: 'triple_whale', name: 'Triple Whale' };
+}
+/** attrLineFor({ look, controls, attr, model, platform, sources, asOf }): the line over a page's numbers, or null.
+      look      'v7' draws it; 'v6' (the old look) never does.
+      controls  the page's controls: a page with the attribution picker shows numbers credited by the model in use.
+      attr      the page module's attrLine: false (no credited numbers, e.g. Amazon is spend only) or a fixed model
+                { model, logo, window, windowTip, source: { id, name } } for a page that counts one way (Channel overlap,
+                Email and SMS). A fixed line has no Change.
+      sources   the head's sources ([{ id, name, asOf }]): the credit source's asOf is the freshness, else asOf.
+    -> { model, logo, window, windowTip, source: { id, name }, asOf, change } */
+export function attrLineFor({ look, controls = [], attr = null, model = DEFAULT_MODEL, platform = null, sources = [], asOf = null } = {}) {
+  if (look !== 'v7' || attr === false) return null;
+  const fixed = attr && typeof attr === 'object' ? attr : null;
+  if (!fixed && !(controls || []).includes('attribution')) return null;
+  const at = id => { const s = (sources || []).find(x => x && x.id === id && x.asOf != null); return s ? s.asOf : null; };
+  if (fixed) {
+    const source = fixed.source || { id: 'triple_whale', name: 'Triple Whale' };
+    return { model: fixed.model, logo: fixed.logo || source.id, window: fixed.window, windowTip: fixed.windowTip || null, source, asOf: at(source.id) ?? asOf ?? null, change: false };
+  }
+  /* the platform model off a platform's page has no own count to name: the line says the default instead */
+  const id = model === 'platform' && !platform ? DEFAULT_MODEL : model;
+  const w = modelWindow(id, platform);
+  const source = modelSource(id, platform);
+  return { model: modelPlain(id, platform), logo: modelLogo(id, platform) || source.id, window: w.label, windowTip: w.tip, source, asOf: at(source.id) ?? asOf ?? null, change: true };
 }

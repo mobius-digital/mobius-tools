@@ -23,9 +23,22 @@ const save = (k, v) => { try { saveSetting(k, v); } catch {} };
 /** attributionPicker({ value, models: [{ id, label, logo, use, disabled, note }], onChange }): logo plus model name.
     Pass sources.js pickerModels(platform, brand) for the rule 4 names; a row with no read is disabled and its note
     says why ("Not connected"). */
-export function attributionPicker({ value, models = [], onChange, size = 'md' } = {}) {
+export function attributionPicker({ value, models = [], onChange, size = 'md', help = false } = {}) {
   return select({ value, label: 'Attribution', showLabel: false, size, onChange,
-    options: models.map(m => ({ value: m.id, label: m.label, logo: m.logo, note: m.disabled && m.note ? m.note : m.use, disabled: m.disabled })) });
+    options: models.map(m => ({ value: m.id, label: m.label, logo: m.logo, note: m.disabled && m.note ? m.note : m.use, disabled: m.disabled, help: m.help || null })),
+    /* help (the new look): what the row under the pointer or the arrow keys is best for, when to use it, its window */
+    help: help ? modelHelpNode : null });
+}
+/** The picker's help panel for one option or picker row (sources.js MODEL_HELP through pickerModels); the phone
+    sheet draws the same node. */
+export function modelHelpNode(o) {
+  const x = o && o.help;
+  if (!x) return null;
+  return h('div', { class: 'mh' }, h('b', { class: 'mh-t' }, o.label),
+    x.best ? h('p', null, h('span', null, 'Best for'), x.best) : null,
+    x.when ? h('p', null, h('span', null, 'Use when'), x.when) : null,
+    x.window ? h('p', null, h('span', null, 'Window'), x.window) : null,
+    o.disabled && o.note ? h('p', { class: 'mh-n' }, o.note) : null);
 }
 
 /** columnChooser({ columns, shown, presets, onChange, tableId }): a toolbar button opening a two-pane popover.

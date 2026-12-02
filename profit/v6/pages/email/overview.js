@@ -11,7 +11,7 @@ import { h, swap, addStyles, skeleton, errorState, staleStamp, block, dataTable,
 import { compareWindow } from '../../window.js';
 import { num, pct } from '../../fmt.js';
 import { hubFor, klaviyoFor, orError, oldest } from './reads.js';
-import { overviewModel, ok, DIFF_WHY } from './model.js';
+import { overviewModel, ok, DIFF_WHY, EMAIL_ATTR } from './model.js';
 import { tile, footLine, klaviyoState, dayColumns, mirrorColumns, splitBar, usd, windowWords, notReadLine, day } from './sheet.js';
 import { CSS } from './styles.js';
 
@@ -38,6 +38,7 @@ export async function readOverview(ctx, { fresh = false } = {}) {
 export default {
   title: 'Email and SMS',
   controls: ['range', 'compare'],
+  attrLine: EMAIL_ATTR,
   render(el, ctx) {
     addStyles('em-css', CSS);
     ctx.setHead({ ownModel: true });

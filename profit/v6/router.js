@@ -198,7 +198,7 @@ async function showPage(route, { soft = false } = {}) {
   try { m = await importPage(line.id, tabDef.id); } catch (e) { m = null; failed = e; }
   if (my !== ticket) return;
   const controls = (m && m.controls) || [];
-  const frame = SHELL ? SHELL.frame(route, { line, tab: tabDef, controls: controls.filter(c => c !== 'mode') }) : plainFrame(document.getElementById('app'));
+  const frame = SHELL ? SHELL.frame(route, { line, tab: tabDef, controls: controls.filter(c => c !== 'mode'), attr: m && m.attrLine !== undefined ? m.attrLine : null }) : plainFrame(document.getElementById('app'));
   const ctx = ctxFor(route, frame);
   currentCtx = ctx; currentFrame = frame;
   const title = (m && (typeof m.title === 'function' ? m.title(ctx) : m.title)) || line.label;

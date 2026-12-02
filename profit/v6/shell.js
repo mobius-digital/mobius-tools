@@ -15,7 +15,7 @@ import { icon, sourceLogo } from './icons.js';
 import { swap, h, ic, svgNode, tooltip, tip as tipApi } from './kit.js';
 import { popover, sheet } from './kit/overlay.js';
 import { dateButton, compareButton } from './kit/dates.js';
-import { attributionPicker } from './kit/table.js';
+import { attributionPicker, modelHelpNode } from './kit/table.js';
 import { relativeTime } from './fmt.js';
 import { numText } from './kit/number.js';
 import { THEMES, themePick, themeNow, setTheme, applyTheme, watchSystem } from './theme.js';
@@ -66,7 +66,9 @@ export function mount(el, opts = {}) {
   S.asBar = h('div', { class: 'as-bar-slot', hidden: true });
   S.headEl = h('div', { class: 'phead' });
   S.body = h('div', { class: 'pbody', id: 'content', tabindex: '-1' });
-  S.page = h('main', { class: 'page' }, S.headEl, S.body);
+  /* v7: the attribution line sits between the page head and the page (drawAttr); empty and hidden in the old look */
+  S.attrEl = h('div', { class: 'v7-attr-slot', hidden: true });
+  S.page = h('main', { class: 'page' }, S.headEl, S.attrEl, S.body);
   S.tabbar = h('nav', { class: 'tabbar', 'aria-label': 'Main' });
   const shell = h('div', { class: 'shell' },
     h('a', { class: 'skip', href: '#content', onClick: e => { e.preventDefault(); S.body.focus(); } }, 'Skip to content'),
@@ -85,7 +87,7 @@ export function mount(el, opts = {}) {
     const b = pick && S.top.querySelector(pick);
     if (b && b.offsetParent) { e.preventDefault(); b.click(); }
   });
-  for (const ev of ['lx:attribution', 'lx:mode', 'lx:range', 'lx:theme']) addEventListener(ev, () => { drawTop(); drawViewing(); });
+  for (const ev of ['lx:attribution', 'lx:mode', 'lx:range', 'lx:theme']) addEventListener(ev, () => { drawTop(); drawViewing(); if (ev === 'lx:attribution') drawAttr(); });
   return { body: S.body };
 }
 
@@ -425,7 +427,7 @@ async function drawControls(ids, route) {
       const Src = await import('./sources.js');
       const plat = platformOf(route || parse(S.route));
       if (S.head.ownModel) { const p = h('span', { class: 'tpill locked', tabindex: '0' }, ic('lock'), Src.modelLabel(Src.DEFAULT_MODEL, plat)); tooltip(p, 'This page uses the brand’s model'); nodes.push(p); }
-      else nodes.push(attributionPicker({ value: Src.attribution(), models: Src.pickerModels(plat, (S.session || {}).brand || null), onChange: id => Src.setAttribution(id) }));
+      else nodes.push(attributionPicker({ value: Src.attribution(), models: Src.pickerModels(plat, (S.session || {}).brand || null), onChange: id => Src.setAttribution(id), help: isV7() }));
       chip.push(Src.modelLabel(Src.attribution(), plat));
     }
   } catch (e) { /* the clock or the source registry is not there yet: no controls rather than a broken bar */ }
@@ -445,7 +447,16 @@ async function phoneControls() {
   const parts = [];
   if (ids.includes('range') && !S.head.ownPeriod) { const box = h('div', { class: 'chipset' }); set(box, W.PRESETS.filter(p => p.id !== 'custom'), W.choice().preset, id => W.setChoice({ preset: id })); parts.push(h('section', null, h('h4', null, 'Dates'), box)); }
   if (ids.includes('compare')) { const box = h('div', { class: 'chipset' }); set(box, [{ id: 'none', label: 'No compare' }, { id: 'previous', label: W.choice().preset === 'today' ? 'Same hours yesterday' : 'Previous period' }, { id: 'week', label: W.choice().preset === 'today' ? 'Same hours last week' : 'A week back' }, { id: 'year', label: 'Previous year' }], W.choice().compare, id => W.setChoice({ compare: id })); parts.push(h('section', null, h('h4', null, 'Compare'), box)); }
-  if (ids.includes('attribution') && !S.head.ownModel) { const box = h('div', { class: 'chipset' }); set(box, Src.pickerModels(platformOf(S.route), brand), Src.attribution(), id => Src.setAttribution(id)); parts.push(h('section', null, h('h4', null, 'Attribution'), box, h('p', { class: 'muted', style: { marginTop: '8px' } }, 'Changes Sales, ROAS and CPA. Never Ad spend, CPM, CTR or hook rate.'))); }
+  if (ids.includes('attribution') && !S.head.ownModel) {
+    const box = h('div', { class: 'chipset' });
+    const rows = Src.pickerModels(platformOf(S.route), brand);
+    /* v7: what the picked model is best for and when to use it, under the chips (the desktop picker's help panel) */
+    const help = isV7() ? h('div', { class: 'v7-mhelp', 'aria-live': 'polite' }) : null;
+    const drawHelp = id => { if (help) { const r = rows.find(x => x.id === id); swap(help, r ? modelHelpNode(r) : null); } };
+    set(box, rows, Src.attribution(), id => { Src.setAttribution(id); drawHelp(id); });
+    drawHelp(Src.attribution());
+    parts.push(h('section', null, h('h4', null, 'Attribution'), box, help, h('p', { class: 'muted', style: { marginTop: '8px' } }, 'Changes Sales, ROAS and CPA. Never Ad spend, CPM, CTR or hook rate.')));
+  }
   { const box = h('div', { class: 'chipset' }); set(box, [{ id: 'data', label: 'Data only' }, { id: 'rules', label: 'Suggestions' }], M.modeFor(brand) === 'data' ? 'data' : 'rules', id => M.setMode(id)); parts.push(h('section', null, h('h4', null, 'Show'), box)); }
   const src = (S.head.sources || []).filter(x => x && x.id);
   if (src.length) parts.push(h('section', null, h('h4', null, 'Sources'), h('div', { class: 'more-list' }, src.map(x => h('div', { class: 'menu-i' }, svgNode(sourceLogo(x.id, 16)), h('span', null, x.name || x.id), h('small', null, x.asOf ? zoneTime(x.asOf) : 'not read'))))));
@@ -495,13 +506,47 @@ function moreSheet() {
   sh = sheet({ title: 'More', side: 'bottom', body: list });
 }
 
-/** frame(route, { line, tab, controls }): clears the page and returns { body, setHead }. */
-export function frame(route, { line, tab, controls = [] } = {}) {
+/* ---------- v7: the attribution line (Northbeam: one calm line names the model, the window and the data) ----------
+   Shown on a page with the attribution picker or a page module's fixed attrLine, in the new look only (sources.js
+   attrLineFor decides; tests/attrbar.mjs). Change opens the top bar's picker (the phone sheet on a phone). */
+function openPicker() {
+  const b = S.ctlRow && S.ctlRow.querySelector('button.sel[aria-label="Attribution"]');
+  if (b && b.offsetParent) { b.focus(); b.click(); return; }
+  phoneControls();
+}
+function drawAttr() {
+  if (!S.attrEl) return;
+  import('./sources.js').then(Src => {
+    const r = parse(S.route);
+    const plat = platformOf(r);
+    const L = Src.attrLineFor({ look: isV7() ? 'v7' : 'v6', controls: S.ctlIds, attr: S.attrCfg, model: Src.attribution(), platform: plat, sources: S.head.sources || [], asOf: S.head.asOf });
+    if (!L) { S.attrEl.hidden = true; swap(S.attrEl); return; }
+    const part = (k, ...v) => h('span', { class: 'va-p' }, h('span', { class: 'va-k' }, k), ...v);
+    const win = h('b', { tabindex: L.windowTip ? '0' : null }, L.window);
+    if (L.windowTip) tooltip(win, L.windowTip);
+    const ms = L.asOf != null ? (typeof L.asOf === 'number' ? L.asOf : Date.parse(L.asOf)) : NaN;
+    const fresh = isFinite(ms) ? h('span', { class: 'va-t', title: zoneTime(ms, { day: true }) }, relativeTime(ms)) : null;
+    const model = h('b', null, L.model);
+    if (!L.change) tooltip(model, 'This page always counts this way');
+    let change = null;
+    if (L.change) { change = h('button', { type: 'button', class: 'va-ch', 'aria-label': 'Change the attribution model' }, 'Change'); change.addEventListener('click', openPicker); }
+    swap(S.attrEl, h('p', { class: 'v7-attr', role: 'note', 'aria-label': 'How the sales on this page are counted' },
+      part('Attribution', L.logo ? svgNode(sourceLogo(L.logo, 14)) : null, model),
+      part('Window', win),
+      part('Data', h('b', null, L.source.name), fresh),
+      change));
+    S.attrEl.hidden = false;
+  }).catch(() => {});
+}
+/** frame(route, { line, tab, controls, attr }): clears the page and returns { body, setHead }. attr: the page module's
+    attrLine (false: no credited numbers; an object: a fixed model), for the v7 attribution line. */
+export function frame(route, { line, tab, controls = [], attr = null } = {}) {
   S.route = route;
   S.ctlIds = controls;
+  S.attrCfg = attr;
   S.head = {};
   import('./modes.js').then(M => { S.modeNow = () => M.modeFor((S.session || {}).brand); drawTop(); }).catch(() => {});
-  drawRail(); drawTabbar(); drawTop(); drawViewing(); drawStrip();
+  drawRail(); drawTabbar(); drawTop(); drawViewing(); drawStrip(); drawAttr();
   swap(S.body);
   const head = h('div', { class: 'phead-in' });
   swap(S.headEl, head);
@@ -515,7 +560,7 @@ export function frame(route, { line, tab, controls = [] } = {}) {
     swap(head, hideTitle && !tabsNode && !sub ? null : h('div', { class: 'phead-r' },
       h('div', { class: 'phead-t' }, area ? h('span', { class: 'phead-area' }, area) : null, hideTitle ? h('h1', { class: 'sr' }, t) : h('h1', { class: 'phead-title' }, t), sub ? h('p', { class: 'muted' }, sub) : null)), tabsNode || null);
     if (hideTitle && !tabsNode && !sub) swap(head, h('h1', { class: 'sr' }, t));
-    drawTop(); drawViewing();
+    drawTop(); drawViewing(); drawAttr();
   };
   return { body: S.body, setHead };
 }

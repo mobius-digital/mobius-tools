@@ -47,6 +47,10 @@ function ordersSheet(row, ctx, paths) {
 export default {
   title: 'Channel overlap',
   controls: ['range'],
+  /* the v7 attribution line: one fixed model, every paid ad click before the order (the picker does not apply) */
+  attrLine: { model: 'Triple Whale, linear (all clicks)', logo: 'triple_whale', window: 'Lifetime',
+    windowTip: 'Every paid ad click Triple Whale saw before the order counts, with no cutoff. There is no window setting here.',
+    source: { id: 'triple_whale', name: 'Triple Whale' } },
   async load(ctx) {
     if (!ctx.brand) return { agency: true };
     if (!hasHistory(ctx.brand)) return { noHistory: true };
