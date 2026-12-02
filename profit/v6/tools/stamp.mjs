@@ -85,7 +85,7 @@ export function extrasOf(dir) {
 export function freshScript(build) {
   /* The address is read when the answer comes back, not at parse: the app may have changed the route or stripped a
      one-time ?signin= token meanwhile. A sign-in or invite link is never reloaded (the token is single use). */
-  return `<script ${MARK}-fresh>(function(){try{var b=${JSON.stringify(build)};` +
+  return `<script ${MARK}-fresh>(function(){try{var b=${JSON.stringify(build)};if(/[?&](signin|invite)=/.test(location.search))return;` +
     `fetch("build.json?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.json():null}).then(function(j){` +
     `var u=new URL(location.href);if(!j||!j.build||j.build===b||u.searchParams.get("_b")===j.build)return;` +
     `if(u.searchParams.has("signin")||u.searchParams.has("invite"))return;u.searchParams.set("_b",j.build);location.replace(u.toString());` +
