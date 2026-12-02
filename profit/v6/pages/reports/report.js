@@ -415,6 +415,7 @@ function salesByChannel(d, ctx, model) {
     d.useFrozen && d.frozen.emailOwn ? h('p', { class: 'rp-note muted' }, `${d.frozen.emailOwn.label} by its own count: ${whole(d.frozen.emailOwn.value)}. Its count overlaps the rows above, so it is not added.`) : null,
     email ? null : nc('Email and SMS as their own row: not connected yet. They sit inside Not credited to an ad.'),
     hasNc ? null : nc('New customers and cost per new customer by channel: not connected yet'),
+    hasNc && sr.ncNote ? h('p', { class: 'rp-note muted' }, sr.ncNote) : null,
     nc('Amazon new to brand and TikTok Shop (GMV Max, affiliate commissions): not connected yet')];
   return block({ title: 'Sales by channel', range: d.win.dates, source: `Spend: each platform · Total: ${d.useFrozen ? asSent(d).toLowerCase() : d.store.source ? d.store.source.name : 'store'}`, flush: true, cls: 'rp-plat' },
     table,
