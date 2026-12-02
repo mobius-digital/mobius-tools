@@ -141,10 +141,10 @@ ${R} .b7p-move[aria-disabled="true"] { cursor: default; }
 @media (hover: hover) { ${R} .b7p-move:not([aria-disabled="true"]):hover { background: var(--surface-2); } }
 ${R} .b7p-head { display: grid; gap: 6px; }
 ${R} .b7p-crumb { display: flex; align-items: center; gap: 8px; font-size: var(--fs-12); color: var(--muted); }
-${R} .b7p-title { width: 100%; margin: 0; padding: 4px 6px; margin-left: -6px; border: 0; border-radius: 8px; background: transparent; color: var(--ink); font: inherit; font-family: var(--display); font-size: 22px; line-height: 1.25; font-weight: 600; letter-spacing: -0.01em; resize: none; overflow: hidden; display: block; height: auto; }
+${R} .b7p-title { width: 100%; margin: 0; padding: 4px 6px; margin-left: -6px; border: 0; border-radius: 8px; background: transparent; color: var(--ink); font: inherit; font-family: var(--display); font-size: 22px; line-height: 1.25; font-weight: 600; letter-spacing: -0.01em; resize: none; overflow: hidden; display: block; height: auto; min-height: 0; }
 ${R} .b7p-title:hover { background: var(--surface-2); }
 ${R} .b7p-title:focus { outline: none; background: var(--surface); box-shadow: inset 0 0 0 1px var(--line-strong), var(--focus); }
-${R} .b7p-fields { display: grid; grid-template-columns: 118px minmax(0, 1fr); gap: 2px 12px; align-items: center; }
+${R} .b7p-fields { display: grid; grid-template-columns: 118px minmax(0, 1fr); gap: 2px 12px; align-items: center; margin: 0; }
 ${R} .b7p-fields dt { display: flex; align-items: center; gap: 8px; height: 36px; font-size: var(--fs-13); color: var(--muted); }
 ${R} .b7p-fields dt .ic { width: 15px; height: 15px; color: var(--faint); }
 ${R} .b7p-fields dd { margin: 0; min-width: 0; display: flex; align-items: center; gap: 8px; min-height: 36px; font-size: var(--fs-13); }
@@ -190,6 +190,26 @@ ${R} .b7p-mention { position: absolute; left: 10px; bottom: calc(100% - 6px); z-
 ${R} .b7p-mention button { display: flex; align-items: center; gap: 8px; height: 32px; padding: 0 8px; border: 0; border-radius: 7px; background: none; color: var(--ink); font: inherit; font-size: var(--fs-13); text-align: left; cursor: pointer; }
 ${R} .b7p-mention button.act { background: var(--surface-3); }
 
+/* the card pop-up: two columns, the card on the left, the activity on the right (ClickUp / Asana) */
+${R} .b7p-cols { display: grid; grid-template-columns: minmax(0, 1fr); gap: 22px; min-width: 0; }
+${R} .b7p-main { display: grid; gap: 22px; min-width: 0; align-content: start; }
+${R} .b7p-side { min-width: 0; }
+${R} .b7p-act { display: grid; gap: 12px; }
+${R} .b7p-act h3 { margin: 0; }
+${R} .b7p-replies { display: grid; gap: 10px; margin-top: 10px; padding-left: 12px; box-shadow: inset 2px 0 0 var(--line-strong); }
+${R} .b7p-c.reply { grid-template-columns: 22px minmax(0, 1fr); gap: 8px; }
+@media (min-width: 768px) {
+  ${R} .sheet.b7p-sheet { inset: 0; margin: auto; height: min(880px, calc(100dvh - 48px)); border-radius: var(--r-card); }
+  ${R} .sheet.b7p-sheet .sheet-b:has(> .b7p) { padding: 0; overflow: hidden; display: flex; flex-direction: column; }
+  ${R} .sheet.b7p-sheet .b7p { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 0; padding: 0; }
+  ${R} .sheet.b7p-sheet .b7p-acts { position: static; margin: 0; padding: 10px 28px; flex: none; }
+  ${R} .sheet.b7p-sheet .b7p-cols { flex: 1; min-height: 0; grid-template-columns: minmax(0, 1fr) 340px; gap: 0; }
+  ${R} .sheet.b7p-sheet .b7p-main { overflow-y: auto; overscroll-behavior: contain; padding: 20px 28px 32px; scrollbar-width: thin; }
+  ${R} .sheet.b7p-sheet .b7p-side { display: flex; flex-direction: column; min-height: 0; background: var(--surface-2); box-shadow: inset 1px 0 0 var(--line); }
+  ${R} .sheet.b7p-sheet .b7p-act { flex: 1; min-height: 0; grid-template-rows: auto minmax(0, 1fr) auto; padding: 20px 20px 16px; }
+  ${R} .sheet.b7p-sheet .b7p-feed { overflow-y: auto; overscroll-behavior: contain; align-content: start; padding-right: 4px; scrollbar-width: thin; }
+}
+
 /* ---------- New card ---------- */
 ${R} .b7n { display: grid; gap: 16px; }
 ${R} .b7n label.f { display: grid; gap: 6px; font-size: var(--fs-13); font-weight: 500; color: var(--ink); }
@@ -231,6 +251,7 @@ ${R} .b7-day.drop { background: var(--selected); box-shadow: inset 0 0 0 2px var
   ${R} .b7p-fields { grid-template-columns: 96px minmax(0, 1fr); }
   ${R} .b7p-brief { grid-template-columns: minmax(0, 1fr); gap: 2px; }
   ${R} .b7p-brief dd { margin-bottom: 8px; }
+  ${R} .b7p-acts { margin: calc(var(--sp-3) * -1) calc(var(--sp-4) * -1) 0; top: calc(var(--sp-3) * -1); }
 }
 @media (prefers-reduced-motion: reduce) {
   ${R} .b7 *, ${R} .b7p * { transition-duration: 1ms !important; }

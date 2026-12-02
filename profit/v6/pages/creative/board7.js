@@ -4,7 +4,8 @@
      Board     the columns with counts; drag a card to another column, or "Move to" from its ⋯ (keyboard: M on a
                focused card, arrows in the menu). A move shows at once and goes back if the server refuses it.
      List      one group per column: picture, name, status, owner, due, brand.
-     Calendar  a month by due date or by launch date; drag a card to another day to change its due date.
+     Calendar  a month by due date or by launch date; drag a card to another day to change its due date (Undo in the
+               toast). Live cards stay put. Drag needs a mouse or pen; a touch screen uses Move to.
      New card  a pop-up form (name, brand, type, owner, due, brief): prod.create then prod.save.
    The card opens in panel7.js. Pure parts: board7-model.js. Styles: board7-css.js (only added in the new look). */
 
@@ -14,7 +15,7 @@ import { boardColumns, counts, shown, dueThisWeek, FILTERS, isLate } from './mod
 import { send, why } from './reads.js';
 import { query, setParam, said } from './sheet.js';
 import { VIEWS, VIEW_KEY, viewFrom, statusOf, canDrop, moveWithRollback, listGroups, monthGrid, shiftMonth, monthLabel, dueChip,
-  FORMATS, checkNewCard, newCardWrites, shortDay } from './board7-model.js';
+  FORMATS, checkNewCard, newCardWrites, shortDay, canDragWith } from './board7-model.js';
 import { openPanel, thumb, face, moveMenu } from './panel7.js';
 import { BOARD7_CSS } from './board7-css.js';
 
@@ -35,6 +36,9 @@ export function teamBoard7(root, ctx, data, { reread: readBoard, alive = () => t
   const asked = query().get('view');
   const st = { view: viewFrom(asked || settingNow(VIEW_KEY, 'board')), filter: null, mine: !!settingNow(MINE, false), month: today.slice(0, 7), calBy: settingNow(CAL_BY, 'due') === 'launch' ? 'launch' : 'due', drag: null };
   let panel = null;
+  /* drag needs a mouse or pen: on a touch screen the cards are not draggable and Move to does the job */
+  const fine = (() => { try { return matchMedia('(pointer: fine)').matches; } catch { return true; } })();
+  const dragOK = write && canDragWith(fine);
 
   const wrap = h('div', { class: 'b7' });
   const barEl = h('div', { class: 'b7-bar' }), viewEl = h('div', { class: 'b7-view' });
@@ -89,7 +93,7 @@ export function teamBoard7(root, ctx, data, { reread: readBoard, alive = () => t
   function cardEl(c) {
     const chip = dueChip(c, today);
     const more = h('button', { type: 'button', class: 'b7-icon b7-more', 'aria-label': 'Move card ' + c.num, 'aria-haspopup': 'menu', 'aria-expanded': 'false' }, ic('more'));
-    const el = h('div', { class: 'b7-card' + (c._moving ? ' moving' : ''), tabindex: '0', role: 'button', draggable: write ? 'true' : 'false', dataset: { card: c.id },
+    const el = h('div', { class: 'b7-card' + (c._moving ? ' moving' : ''), tabindex: '0', role: 'button', draggable: dragOK ? 'true' : 'false', dataset: { card: c.id },
       'aria-label': `Card ${c.num}, ${c.title}, ${statusOf(c).label}${c.assignee ? ', ' + c.assignee : ''}${chip ? ', ' + chip.text : ''}`,
       'aria-keyshortcuts': write ? 'M' : null },
       (c.thumb || (c.art && c.art.kind === 'ad')) ? thumb({ src: c.thumb, art: c.art, video: c.format === 'Video' || c.format === 'UGC' }) : null,
@@ -106,7 +110,7 @@ export function teamBoard7(root, ctx, data, { reread: readBoard, alive = () => t
       else if (write && (e.key === 'm' || e.key === 'M' || e.key === '.')) { e.preventDefault(); menuFor(el, c); }
     });
     more.addEventListener('click', e => { e.stopPropagation(); menuFor(more, c); });
-    if (write) {
+    if (dragOK) {
       el.addEventListener('dragstart', e => {
         st.drag = c.id;
         try { e.dataTransfer.setData('text/plain', c.id); e.dataTransfer.effectAllowed = 'move'; } catch {}
@@ -120,12 +124,12 @@ export function teamBoard7(root, ctx, data, { reread: readBoard, alive = () => t
     moveMenu(anchor, c, to => move(c.id, to), { extra: [{ label: 'Open card', onPick: () => open(c) }] });
   }
   function columnEl(col) {
-    const list = h('div', { class: 'b7-cards' }, col.cards.length ? col.cards.map(cardEl) : h('div', { class: 'b7-none' }, write && col.id !== 'live' ? 'Drop a card here' : 'Nothing here'));
+    const list = h('div', { class: 'b7-cards' }, col.cards.length ? col.cards.map(cardEl) : h('div', { class: 'b7-none' }, dragOK && col.id !== 'live' ? 'Drop a card here' : 'Nothing here'));
     const add = write && col.id === 'brief' ? h('button', { type: 'button', class: 'b7-icon b7-add', 'aria-label': 'New card in Brief' }, ic('plus')) : null;
     if (add) add.addEventListener('click', () => newCard());
     const el = h('section', { class: 'b7-col', 'aria-label': `${col.label}, ${col.cards.length} cards`, dataset: { col: col.id } },
       h('div', { class: 'b7-col-h' }, h('i', { class: 'b7-dot ' + col.id, 'aria-hidden': 'true' }), col.label, h('span', { class: 'n' }, String(col.cards.length)), add), list);
-    if (write) {
+    if (dragOK) {
       const cardOf = () => cardsAll().find(x => x.id === st.drag);
       el.addEventListener('dragover', e => {
         const c = cardOf();
@@ -182,18 +186,24 @@ export function teamBoard7(root, ctx, data, { reread: readBoard, alive = () => t
   }
 
   /* ---------- Calendar ---------- */
-  async function redate(c, date) {
-    const was = c.due;
-    if (was === date) return;
+  /* A calendar drop writes the due date (and Asana's), shown at once and put back on a refusal. The toast's Undo writes
+     the old date back through the same route. */
+  async function redate(c, date, { undo = true } = {}) {
+    const was = c.due || '';
+    if (was === (date || '')) return;
     c.due = date; draw();
-    try { await send('prod.field', { id: c.id, due: date }); toast(said('Due ' + shortDay(date) + '.'), { tone: 'good' }); again(); }
-    catch (e) { c.due = was; if (alive()) draw(); toast(why(e), { tone: 'bad' }); }
+    try {
+      await send('prod.field', { id: c.id, due: date });
+      toast(said(date ? 'Due ' + shortDay(date) + '.' : 'Due date cleared.'), { tone: 'good', undo: undo ? () => redate(c, was, { undo: false }) : null });
+      again();
+    } catch (e) { c.due = was; if (alive()) draw(); toast(why(e), { tone: 'bad' }); }
   }
   function evEl(c) {
-    const b = h('button', { type: 'button', class: 'b7-ev' + (isLate(c) ? ' late' : ''), draggable: write && st.calBy === 'due' ? 'true' : 'false', title: `#${c.num} ${c.title}` },
+    const movable = dragOK && st.calBy === 'due' && c.board !== 'live';
+    const b = h('button', { type: 'button', class: 'b7-ev' + (isLate(c) ? ' late' : ''), draggable: movable ? 'true' : 'false', title: `#${c.num} ${c.title}` },
       h('i', { class: 'b7-dot ' + c.board, 'aria-hidden': 'true' }), h('span', { class: 'num' }, c.num), h('span', null, c.title || 'Untitled card'));
     b.addEventListener('click', () => open(c));
-    if (write && st.calBy === 'due') {
+    if (movable) {
       b.addEventListener('dragstart', e => { st.drag = c.id; try { e.dataTransfer.setData('text/plain', c.id); e.dataTransfer.effectAllowed = 'move'; } catch {} });
       b.addEventListener('dragend', () => { st.drag = null; viewEl.querySelectorAll('.drop').forEach(x => x.classList.remove('drop')); });
     }
@@ -220,10 +230,10 @@ export function teamBoard7(root, ctx, data, { reread: readBoard, alive = () => t
         m.addEventListener('click', () => popover(m, h('div', { class: 'b7-menu', style: { gap: '4px' } }, h('div', { class: 'cap' }, shortDay(d.date)), d.cards.map(evEl)), { placement: 'bottom-start', label: 'Cards on ' + shortDay(d.date) }));
         cell.append(m);
       }
-      if (write && st.calBy === 'due') {
+      if (dragOK && st.calBy === 'due') {
         cell.addEventListener('dragover', e => { if (!st.drag) return; e.preventDefault(); cell.classList.add('drop'); });
         cell.addEventListener('dragleave', e => { if (!cell.contains(e.relatedTarget)) cell.classList.remove('drop'); });
-        cell.addEventListener('drop', e => { e.preventDefault(); cell.classList.remove('drop'); const c = cardsAll().find(x => x.id === st.drag); if (c) redate(c, d.date); });
+        cell.addEventListener('drop', e => { e.preventDefault(); cell.classList.remove('drop'); const c = cardsAll().find(x => x.id === st.drag); if (c && c.board !== 'live') redate(c, d.date); });
       }
       grid.append(cell);
     }

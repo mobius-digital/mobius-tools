@@ -12,7 +12,7 @@ import { boardFor, send, cardFor } from '../pages/creative/reads.js';
 import { sampleWrite, resetSample } from '../pages/creative/sample.js';
 import { briefLines } from '../pages/creative/model.js';
 import { VIEWS, viewFrom, canDrop, moveChoices, moveWithRollback, listGroups, monthGrid, shiftMonth, dateOf, dueChip,
-  checkNewCard, newCardWrites, briefHtml, FORMATS, panelFields, cardLinks, mentionAt, mentionText } from '../pages/creative/board7-model.js';
+  checkNewCard, newCardWrites, briefHtml, FORMATS, panelFields, cardLinks, mentionAt, mentionText, threads, briefShown, canDragWith } from '../pages/creative/board7-model.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const src = f => fs.readFileSync(path.join(ROOT, f), 'utf8');
@@ -204,6 +204,46 @@ await ok('the old look is unchanged: the new board runs only behind isV7, and ev
   assert.ok(!/b7/.test(src('pages/creative/styles.js')), 'the old stylesheet has no new-look rule');
   assert.ok(!/board7|panel7/.test(src('pages/creative/sheet.js')), 'the old sheet is untouched');
   assert.ok(!/board7|b7-/.test(src('v7.css')), 'v7.css is not edited');
+});
+
+await ok('the card opens as a centred pop-up (kit sheet, 960 wide), card on the left and activity on the right', () => {
+  const p = src('pages/creative/panel7.js');
+  assert.match(p, /sheet\(\{ title: 'Card ' \+ \(card\.num \|\| ''\), body: box, width: 960/);
+  assert.ok(!/\bdrawer\(/.test(p), 'no side drawer');
+  assert.match(p, /class: 'b7p-main'[\s\S]*class: 'b7p-side' \}, activity\(s\)/);
+  assert.ok(!/'#' \+ \(c\.num/.test(p), 'the card number shows once (the title), not again in the crumb');
+});
+
+await ok('replies sit under their comment; Headline and Text show once', () => {
+  const t = threads([
+    { id: 'b', body: 'second', created_at: '2026-12-01T10:00:00Z' },
+    { id: 'r2', parent_id: 'a', body: 'reply 2', created_at: '2026-12-01T12:00:00Z' },
+    { id: 'a', body: 'first', created_at: '2026-12-01T09:00:00Z' },
+    { id: 'r1', parent_id: 'a', body: 'reply 1', created_at: '2026-12-01T11:00:00Z' },
+    { id: 'o', parent_id: 'gone', body: 'orphan', created_at: '2026-12-01T13:00:00Z' },
+  ]);
+  assert.deepEqual(t.map(x => x.id), ['a', 'b', 'o']);
+  assert.deepEqual(t[0].replies.map(x => x.id), ['r1', 'r2']);
+  const lines = [{ label: 'Idea', text: 'x' }, { label: 'Headline', text: 'h' }, { label: 'Text', text: 't' }, { label: 'Offer', text: 'o' }];
+  assert.deepEqual(briefShown(lines, true).map(l => l.label), ['Idea', 'Offer'], 'with ads, Headline and Text sit with each ad');
+  assert.deepEqual(briefShown(lines, false).map(l => l.label), ['Idea', 'Headline', 'Text', 'Offer'], 'with no ads the brief keeps them');
+});
+
+await ok('calendar: a drop has Undo that writes the old date back; Live cards stay put; touch screens do not drag', async () => {
+  const b = src('pages/creative/board7.js');
+  assert.match(b, /undo: undo \? \(\) => redate\(c, was, \{ undo: false \}\) : null/);
+  assert.match(b, /const movable = dragOK && st\.calBy === 'due' && c\.board !== 'live'/);
+  assert.match(b, /if \(c && c\.board !== 'live'\) redate\(c, d\.date\)/);
+  assert.equal(canDragWith(true), true); assert.equal(canDragWith(false), false);
+  assert.match(b, /draggable: dragOK \? 'true' : 'false'/);
+  /* the undo is the same write with the old value */
+  fresh();
+  await send('prod.field', { id: 'card_431', due: '2026-12-24' });
+  const was = (await cards()).find(c => c.id === 'card_431').due;
+  await send('prod.field', { id: 'card_431', due: '2026-12-01' });
+  await send('prod.field', { id: 'card_431', due: was });
+  assert.equal((await cards()).find(c => c.id === 'card_431').due, '2026-12-24');
+  assert.deepEqual(sent.map(x => x.name), ['prod.field', 'prod.field', 'prod.field']);
 });
 
 setWriter(null);

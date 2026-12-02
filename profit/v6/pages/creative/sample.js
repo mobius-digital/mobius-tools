@@ -66,6 +66,7 @@ function world() {
       comments: [
         { id: 'n1', who: 'Avery', kind: 'change_request', body: 'Make the buckle bigger and move the price up.', file_id: 'f434_4_1', created_at: iso(d(-2), 15), parent_id: null, fixed: false },
         { id: 'n2', who: 'Casey Brooks', kind: 'comment', body: 'Sent to the client for a yes.', created_at: iso(d(-3), 17), parent_id: null },
+        { id: 'n4', who: 'Casey Brooks', kind: 'reply', body: 'On it. @Avery new version by tomorrow.', created_at: iso(d(-2), 16), parent_id: 'n1' },
       ] },
     card_438: { brief: { v: 2, format: 'Carousel', sizes: ['Feed 4:5'], html: '<p><strong>Idea:</strong> Five gifts under $60 for the golfer who has everything, one per card.</p><p><strong>Offer:</strong> Free gift wrap on every order this week.</p><p><strong>Must show:</strong> The Ridge belt, the ball marker set, the travel kit.</p>' },
       files: [], ads: [], comments: [] },

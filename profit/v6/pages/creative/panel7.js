@@ -1,8 +1,9 @@
-/* Creative > Production in the new look: one card in a side panel (the kit drawer: no scrim, the board stays live and
-   clickable behind it, like ClickUp's and Asana's task panel). The address keeps ?card=<id>.
-   Order, top to bottom: the action bar (Move to, Check, Update, Load into Meta, more), the title (edit in place), the
-   fields (status, owner, due, goes live, brand, type), the ads with their files, the brief, the links, then the
-   activity: every note on the card and a box to add one, with @name picking a teammate.
+/* Creative > Production in the new look: one card in a centred pop-up (the kit sheet, about 960 wide; Cole asked for
+   pop-ups, and a side drawer covered three columns at 1440). Like ClickUp's and Asana's task window: the card on the
+   left, the activity on the right. On a phone it is the kit's bottom sheet, one column. The address keeps ?card=<id>.
+   Left, top to bottom: the action bar (Move to, Check, Update, Load into Meta, more), the title (edit in place), the
+   fields (status, owner, due, goes live, brand, type), the ads with their files, the brief, the links. Right: the
+   activity, each comment with its replies under it, and a box to add one, with @name picking a teammate.
    Every write is a write.js name through reads.js send(), the same routes the current app uses, so each one lands in
    the Change Log:
      prod.move    { id, to }                      Move to
@@ -13,13 +14,13 @@
    Update = upload a new version: the upload route takes the file's bytes and has no v6 write door yet, so it opens the
    card in the current app (as the old look's sheet does). */
 
-import { h, ic, swap, button, select, skeleton, empty, drawer, toast, confirm, popover, avatar, menuButton, statusDot } from '../../kit.js';
+import { h, ic, swap, button, select, skeleton, empty, sheet, toast, confirm, popover, avatar, menuButton, statusDot } from '../../kit.js';
 import { relativeTime } from '../../fmt.js';
 import { briefLines, lineOf, adState, fileOf, isLate } from './model.js';
 import { cardFor, send, why } from './reads.js';
 import { openLoad } from './load.js';
 import { mark, said, setParam, query, oldCardLink, approveAllWords, commentWords, plural } from './sheet.js';
-import { panelFields, cardLinks, statusOf, moveChoices, mentionAt, mentionText, FORMATS, shortDay } from './board7-model.js';
+import { panelFields, cardLinks, statusOf, moveChoices, mentionAt, mentionText, FORMATS, shortDay, threads, briefShown } from './board7-model.js';
 
 /** A picture for the board and the panel: the real thumb, the sample's own color block, or a quiet mark. */
 export function thumb({ src, art, video = false, alt = '' } = {}) {
@@ -72,18 +73,29 @@ export function moveMenu(anchor, card, onPick, { extra = [] } = {}) {
 const VERB = { approval: 'approved', change_request: 'asked for changes', reopen: 'reopened it', system: '', reply: 'replied' };
 const ICON = { status: 'board', owner: 'users', due: 'calendar', launch: 'clock', brand: 'store', format: 'image' };
 
-/** openPanel(ctx, card, { act, today, team, photos, canWrite, brandName, onChange, onMove }) -> the drawer api.
+/** openPanel(ctx, card, { act, today, team, photos, canWrite, brandName, onChange, onMove }) -> the sheet api.
     onMove(id, to) runs the board's optimistic move (so the board and the panel move together). */
 export function openPanel(ctx, card, { act, today, team = [], photos = {}, canWrite = false, brandName = '', onChange, onMove } = {}) {
   const box = h('div', { class: 'b7p' }, skeleton('title'), skeleton('row', 5));
   const st = { cur: null, open: true, ad: 0, asking: null, askText: {}, note: '', loadAt: 0 };
   setParam('card', card.id);
-  const sh = drawer({ title: 'Card ' + (card.num || ''), body: box, width: 680,
+  const sh = sheet({ title: 'Card ' + (card.num || ''), body: box, width: 960,
     onClose: () => { st.open = false; if (!st.leaving && query().get('card') === card.id) setParam('card', null); } });
+  if (sh.el) sh.el.classList.add('b7p-sheet');
   sh.leave = () => { st.leaving = true; sh.close(true); };
   const id = card.id;
 
-  const paint = () => { if (st.open && st.cur) { const y = sh.body.scrollTop; swap(box, ...body(st.cur)); sh.body.scrollTop = y; } };
+  /* a repaint keeps where each part was scrolled (the body on a phone, the card and the activity columns on a desktop) */
+  const paint = () => {
+    if (!st.open || !st.cur) return;
+    const q = k => box.querySelector(k);
+    const y = sh.body.scrollTop, m = q('.b7p-main') ? q('.b7p-main').scrollTop : 0, f = q('.b7p-feed'), fy = f ? f.scrollTop : null;
+    swap(box, ...body(st.cur));
+    sh.body.scrollTop = y;
+    if (q('.b7p-main')) q('.b7p-main').scrollTop = m;
+    const f2 = q('.b7p-feed'); if (f2) f2.scrollTop = fy == null || st.feedEnd ? f2.scrollHeight : fy;
+    st.feedEnd = false;
+  };
   const reread = async () => {
     try { st.cur = await cardFor(id); paint(); }
     catch (e) { swap(box, empty({ title: 'This card could not load', text: why(e), icon: 'alert' })); }
@@ -173,7 +185,7 @@ export function openPanel(ctx, card, { act, today, team = [], photos = {}, canWr
     }
     const fmt = (s.brief && s.brief.format) || c.format || '';
     return h('div', { class: 'b7p-head' },
-      h('div', { class: 'b7p-crumb' }, h('span', null, brandName || c.brand || ''), h('span', { 'aria-hidden': 'true' }, '/'), h('span', null, '#' + (c.num || '')), fmt ? h('span', null, fmt) : null, mark(c, today)),
+      h('div', { class: 'b7p-crumb' }, h('span', null, brandName || c.brand || ''), fmt ? [h('span', { 'aria-hidden': 'true' }, '/'), h('span', null, fmt)] : null, mark(c, today)),
       ta);
   }
   function fields(s, c) {
@@ -252,7 +264,7 @@ export function openPanel(ctx, card, { act, today, team = [], photos = {}, canWr
 
   /* ---------- brief and links ---------- */
   function briefBlock(s) {
-    const lines = briefLines(s.brief && s.brief.html);
+    const lines = briefShown(briefLines(s.brief && s.brief.html), (s.ads || []).length > 0);
     return h('section', { 'aria-label': 'Brief' }, h('h3', null, 'Brief'),
       lines.length ? h('dl', { class: 'b7p-brief' }, lines.map(l => [h('dt', null, l.label || ''), h('dd', null, l.text)])) : h('p', { class: 'b7p-quiet' }, 'No brief written yet.'));
   }
@@ -275,16 +287,21 @@ export function openPanel(ctx, card, { act, today, team = [], photos = {}, canWr
     out.push(text.slice(last));
     return out;
   }
-  function activity(s) {
-    const all = (s.comments || []).filter(x => !x.parent_id).slice().sort((a, b) => String(a.created_at || '').localeCompare(String(b.created_at || '')));
-    const feed = h('div', { class: 'b7p-feed' }, all.length ? all.slice(-30).map(x => h('div', { class: 'b7p-c' + (x.kind === 'system' ? ' sys' : '') },
-      avatar({ name: x.who || 'Someone', photo: photos[x.who] || null }, { size: 28 }),
+  function comment(x, reply = false) {
+    return h('div', { class: 'b7p-c' + (x.kind === 'system' ? ' sys' : '') + (reply ? ' reply' : '') },
+      avatar({ name: x.who || 'Someone', photo: photos[x.who] || null }, { size: reply ? 22 : 28 }),
       h('div', null,
-        h('div', { class: 'h' }, h('b', null, x.who || 'Someone'), VERB[x.kind] ? h('span', { class: 'b7p-quiet' }, VERB[x.kind]) : null,
+        h('div', { class: 'h' }, h('b', null, x.who || 'Someone'), VERB[x.kind] && !reply ? h('span', { class: 'b7p-quiet' }, VERB[x.kind]) : null,
           x.created_at ? h('time', { datetime: x.created_at }, relativeTime(x.created_at)) : null,
           x.kind === 'change_request' ? statusDot(x.fixed ? 'good' : 'warn', x.fixed ? 'Fixed' : 'Open') : null),
-        x.body ? h('p', null, withMentions(x.body)) : null))) : h('p', { class: 'b7p-quiet' }, 'No comments yet. Start the thread below.'));
-    return h('section', { 'aria-label': 'Activity' }, h('h3', null, 'Activity', all.length ? h('span', { class: 'n' }, String(all.length)) : null), feed, canWrite ? composer() : null);
+        x.body ? h('p', null, withMentions(x.body)) : null,
+        x.replies && x.replies.length ? h('div', { class: 'b7p-replies', role: 'group', 'aria-label': x.replies.length + ' replies' }, x.replies.map(r => comment(r, true))) : null));
+  }
+  function activity(s) {
+    const all = threads(s.comments || []);
+    const n = (s.comments || []).length;
+    const feed = h('div', { class: 'b7p-feed' }, all.length ? all.slice(-30).map(x => comment(x)) : h('p', { class: 'b7p-quiet' }, 'No comments yet. Start the thread below.'));
+    return h('section', { class: 'b7p-act', 'aria-label': 'Activity' }, h('h3', null, 'Activity', n ? h('span', { class: 'n' }, String(n)) : null), feed, canWrite ? composer() : null);
   }
   function composer() {
     const ta = h('textarea', { placeholder: 'Write a comment. Type @ to mention someone.', 'aria-label': 'Write a comment' });
@@ -327,7 +344,7 @@ export function openPanel(ctx, card, { act, today, team = [], photos = {}, canWr
     const post = button('Comment', { kind: 'primary', size: 'sm', onClick: async () => {
       const text = ta.value.trim();
       if (!text) { ta.focus(); toast('Write the comment first.'); return; }
-      st.note = '';
+      st.note = ''; st.feedEnd = true;
       const r = await run(post, 'prod.comment', { id, body: text }, x => commentWords(x, text).replace('Note added', 'Comment added'));
       if (!r) { st.note = text; paint(); }
     } });
@@ -336,8 +353,10 @@ export function openPanel(ctx, card, { act, today, team = [], photos = {}, canWr
 
   function body(s) {
     const c = { ...card, ...s.card };
-    return [bar(s, c), head(s, c), fields(s, c), adsBlock(s), briefBlock(s), linksBlock(s, c), activity(s),
-      !canWrite ? h('p', { class: 'b7p-quiet' }, 'You can look here. Changes are made by the team.') : null];
+    return [bar(s, c), h('div', { class: 'b7p-cols' },
+      h('div', { class: 'b7p-main' }, head(s, c), fields(s, c), adsBlock(s), briefBlock(s), linksBlock(s, c),
+        !canWrite ? h('p', { class: 'b7p-quiet' }, 'You can look here. Changes are made by the team.') : null),
+      h('aside', { class: 'b7p-side' }, activity(s)))];
   }
   return sh;
 }

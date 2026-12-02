@@ -171,6 +171,24 @@ export function panelFields(sheet, card = {}, { brandName = '' } = {}) {
     { key: 'format', label: 'Type', value: fmt, edit: 'format' },
   ];
 }
+/** The comments as threads, oldest first: each top-level comment with its replies (parent_id) under it, oldest first.
+    A reply whose parent is gone stands on its own. -> [{ ...comment, replies: [] }] */
+export function threads(comments = []) {
+  const at = x => String(x.created_at || '');
+  const all = comments.slice().sort((a, b) => at(a).localeCompare(at(b)));
+  const top = all.filter(x => !x.parent_id || !all.some(p => p.id === x.parent_id)).map(x => ({ ...x, replies: [] }));
+  const byId = Object.fromEntries(top.map(x => [x.id, x]));
+  for (const r of all) if (r.parent_id && byId[r.parent_id]) byId[r.parent_id].replies.push(r);
+  return top;
+}
+/** The brief lines to show beside the ads: Headline and Text sit with each ad when the card has ads, so the brief
+    leaves them out there (one place for each). With no ads the brief shows every line. */
+export function briefShown(lines = [], hasAds = false) {
+  return hasAds ? lines.filter(l => !/^(headline|text|primary|copy)/i.test(l.label || '')) : lines;
+}
+/** Drag works with a mouse or pen (HTML drag and drop never starts from a finger on most phones); a touch screen gets
+    the Move to menu instead. */
+export const canDragWith = (finePointer = true) => !!finePointer;
 /** The links a card carries (only the ones it has). */
 export function cardLinks(sheet, card = {}) {
   const c = { ...card, ...((sheet && sheet.card) || {}) };
