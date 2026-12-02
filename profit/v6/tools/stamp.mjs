@@ -65,13 +65,40 @@ export function modulesOf(dir) {
   return map;
 }
 
+/** The build id: one stamp over every module's stamp plus the pages and stylesheets (`extra`: [name, stamp] pairs), so
+    any changed module, page or stylesheet gives a new build. */
+export const buildOf = (mods, extra = []) => createHash('sha256').update(JSON.stringify([[...mods].sort(), [...extra].sort()])).digest('hex').slice(0, 10);
+
+/** The pages and every stylesheet of the copy, with their content stamps (read before the pages are stamped). */
+export function extrasOf(dir) {
+  const out = [];
+  for (const name of PAGES) { const f = join(dir, name); if (existsSync(f)) out.push([name, stampOf(f)]); }
+  const css = (d, acc = []) => { for (const n of readdirSync(d)) { const f = join(d, n); if (statSync(f).isDirectory()) { if (!SKIP.has(n)) css(f, acc); } else if (n.endsWith('.css')) acc.push(f); } return acc; };
+  for (const f of css(dir)) out.push([posix(relative(dir, f)), stampOf(f)]);
+  return out;
+}
+
+/* FRESH PAGE (2026-12-02): GitHub Pages also keeps index.html itself for ten minutes, so the import map above could be
+   ten minutes old and a publish did not show. The page carries its build and asks build.json (a new address each time,
+   so neither the browser nor the edge serves a kept copy) whether a newer build is out; if so it reloads once at a new
+   address (?_b=<build>), which no cache holds. It never loops: a page already opened for that build stays. */
+export function freshScript(build) {
+  /* The address is read when the answer comes back, not at parse: the app may have changed the route or stripped a
+     one-time ?signin= token meanwhile. A sign-in or invite link is never reloaded (the token is single use). */
+  return `<script ${MARK}-fresh>(function(){try{var b=${JSON.stringify(build)};if(/[?&](signin|invite)=/.test(location.search))return;` +
+    `fetch("build.json?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.json():null}).then(function(j){` +
+    `var u=new URL(location.href);if(!j||!j.build||j.build===b||u.searchParams.get("_b")===j.build)return;` +
+    `if(u.searchParams.has("signin")||u.searchParams.has("invite"))return;u.searchParams.set("_b",j.build);location.replace(u.toString());` +
+    `}).catch(function(){})}catch(e){}})();</script>\n`;
+}
+
 /** The page's head with the import map and every local script, preload and stylesheet stamped. */
-export function stampPage(html, mods, dir) {
+export function stampPage(html, mods, dir, build = buildOf(mods)) {
   if (html.includes(MARK)) throw new Error('already stamped');
   const at = ['<link rel="modulepreload"', '<script type="module"'].map(t => html.indexOf(t)).filter(i => i >= 0);
   if (!at.length) throw new Error('no module script or modulepreload link to stamp');
   const imports = Object.fromEntries([...mods].map(([k, v]) => [k, `${k}?v=${v}`]));
-  const map = `<script type="importmap" ${MARK}>${JSON.stringify({ imports })}</script>\n`;
+  const map = `<script type="importmap" ${MARK}>${JSON.stringify({ imports })}</script>\n` + freshScript(build);
   const local = u => !/^(?:[a-z]+:|\/\/|\/|#|data:)/i.test(u) && !u.includes('?');
   const stampUrl = u => {
     const key = u.startsWith('.') ? u : './' + u;
@@ -88,15 +115,16 @@ export function stampPage(html, mods, dir) {
 
 /** Stamps the pages of the copy at `dir` in place. -> { modules, pages } */
 export function stamp(dir) {
-  const mods = modulesOf(dir), pages = [];
+  const mods = modulesOf(dir), pages = [], build = buildOf(mods, extrasOf(dir));
   for (const name of PAGES) {
     const file = join(dir, name);
     if (!existsSync(file)) continue;
-    writeFileSync(file, stampPage(readFileSync(file, 'utf8'), mods, dir));
+    writeFileSync(file, stampPage(readFileSync(file, 'utf8'), mods, dir, build));
     pages.push(name);
   }
   if (!pages.length) throw new Error('no page to stamp in ' + dir);
-  return { modules: mods.size, pages };
+  writeFileSync(join(dir, 'build.json'), JSON.stringify({ build, at: new Date().toISOString() }));
+  return { modules: mods.size, pages, build };
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
@@ -104,6 +132,6 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   if (!dir || !existsSync(join(dir, 'index.html'))) { console.error('usage: node stamp.mjs <the v6 folder of the copy being published>'); process.exit(1); }
   try {
     const r = stamp(dir);
-    console.log(`stamp: ${r.modules} modules, ${r.pages.join(' and ')} stamped`);
+    console.log(`stamp: ${r.modules} modules, ${r.pages.join(' and ')} stamped, build ${r.build}`);
   } catch (e) { console.error('stamp: ' + e.message); process.exit(1); }
 }
