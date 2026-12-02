@@ -8,7 +8,7 @@ import * as E from '../../engine/worker/src/store/productflow.js';
 
 let n = 0;
 const ok = (name, fn) => { fn(); n++; console.log('PASS ', name); };
-const person = (...orders) => ({ orders: orders.map(([date, products]) => ({ date, products })) });
+const person = (...orders) => ({ orders: orders.map(([date, products, total = 50]) => ({ date, products, total })) });
 const PEOPLE = [
   person(['2026-01-01', ['wedge', 'protect']], ['2026-01-31', ['glove']]),
   person(['2026-01-02', ['wedge']], ['2026-02-11', ['glove', 'towel']]),
@@ -16,6 +16,7 @@ const PEOPLE = [
   person(['2026-01-04', ['wedge']]),
   person(['2026-01-05', ['protect']], ['2026-01-06', ['towel']]),          // first order only a gift: out
   person(['2026-01-06', ['towel']], ['2026-03-01', ['protect']]),         // second order only a gift: came back, nothing next
+  person(['2025-12-20', ['glove'], 0], ['2026-01-07', ['towel'], 0]),     // only $0 orders (creator samples): out
 ];
 const opts = { isGift: id => id === 'protect', typeOf: id => ({ wedge: 'WEDGES', glove: 'Glove', towel: 'Towel' })[id] };
 
@@ -31,6 +32,12 @@ ok('products: customers, came back, median days, next ranked, the same product f
   assert.deepEqual([t.customers, t.came_back, t.next.length], [1, 1, 0]);
   assert.ok(!f.products.some(p => p.id === 'protect'));
   assert.ok(f.products.every(p => p.next.every(x => x.id !== 'protect')));
+});
+ok('$0 orders are dropped first: a free sample is never a first order, a $0 replacement never a second', () => {
+  const f = P.productFlow([person(['2026-01-01', ['glove'], 0], ['2026-01-10', ['wedge']], ['2026-02-01', ['towel'], 0], ['2026-02-20', ['glove']])], opts);
+  assert.deepEqual(f.products.map(p => [p.id, p.customers, p.came_back]), [['wedge', 1, 1]]);
+  assert.deepEqual(f.products[0].next.map(x => [x.id, x.median_days]), [['glove', 41]]);
+  assert.ok(!P.flowIds(PEOPLE).includes('glove') || PEOPLE.some(c => c.orders.some(o => o.total > 0 && o.products.includes('glove'))));
 });
 ok('categories: by store product type, an untyped product reads No category, none typed means no category view', () => {
   const f = P.productFlow(PEOPLE, opts);

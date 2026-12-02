@@ -9,7 +9,7 @@ import { sendDay } from '../metrics.js';
 import { sampleCustomers, samplePaths } from '../pages/customers/sample.js';
 import { customersFor, costFor, pathsFor, pathsRange, MAX_DAYS } from '../pages/customers/reads.js';
 import { overlapPct } from '../pages/gallery/journeys.js';
-import { ltvSentence, countedLines, hasHistory, timingSentence, timingFollow, journeySentence, storySentence, repeatLead, ideaText, rangePhrase, nth } from '../pages/customers/model.js';
+import { ltvSentence, countedLines, hasHistory, timingSentence, timingFollow, journeySentence, storySentence, repeatLead, ideaText, rangePhrase, nth, monthWords, TOO_FEW } from '../pages/customers/model.js';
 
 const WIN = { from: '2026-11-21', to: '2026-11-27', dates: 'Nov 21 to 27', tz: 'America/Chicago', partial: false };
 const ctx = { brand: { id: NL, currency: 'USD' }, win: WIN, asOf: Date.parse('2026-11-28T10:00:00Z') };
@@ -219,7 +219,13 @@ await ok('repeatTimingFrom: 2nd, 3rd and 4th order in the same 30 day buckets; c
     assert.equal(s.counts[s.top], Math.max(...s.counts));
   }
   assert.deepEqual(t.series[0].counts, [470, 630, 570, 410, 290, 200, 130]);
-  assert.equal(timingSentence(t), 'Most often, people buy again 30 to 59 days after their first order.');
+  assert.equal(timingSentence(t), 'Most often, people come back 30 to 59 days after their first order.');
+  /* under 20 people with a 2nd order: no claim */
+  const few = { ranges: t.ranges, series: [{ order: 2, total: 12, counts: [1, 9, 2, 0, 0, 0, 0], top: 1 }] };
+  assert.equal(timingSentence(few), TOO_FEW);
+  assert.equal(timingFollow(few), '');
+  /* half or more in one bucket reads "Most repeat buyers" */
+  assert.equal(timingSentence({ ranges: t.ranges, series: [{ order: 2, total: 40, counts: [25, 9, 6, 0, 0, 0, 0], top: 0 }] }), 'Most repeat buyers come back within 30 days of their first order.');
   assert.match(timingFollow(t), /3rd order keeps the same rhythm: most often 30 to 59 days after the 2nd/);
   /* an older answer: gap_buckets only, read as the 2nd order, labeled from the bins it really holds */
   const { gap_by_order, ...old } = C.journey;
@@ -240,7 +246,13 @@ await ok('productJourneyFrom: shares are of the people who came back; categories
   near(w.next[0].share, 136 / 420);
   assert.equal(w.next[0].medianDays, 28);
   assert.ok(w.next.find(x => x.name === 'Tour Wedge 56').same);
-  assert.equal(journeySentence(w), 'First-time Tour Wedge 56 buyers most often buy Range Glove next (136 of 420 who came back), about 28 days later.');
+  assert.equal(journeySentence(w), 'First-time Tour Wedge 56 buyers most often buy Range Glove next (136 of 420 who came back), usually within a month.');
+  /* floors: under 20 came back, or no pair of 5, says so; a placeholder name is never the subject or the product named */
+  assert.equal(journeySentence({ ...w, cameBack: 19 }), TOO_FEW);
+  assert.equal(journeySentence({ ...w, next: w.next.map(x => ({ ...x, customers: 4 })) }), 'No next product stands out yet among the 420 who came back.');
+  assert.match(journeySentence({ ...w, name: 'Retired product (9277775315221)' }), /^First-time buyers of a product the store no longer lists most often buy Range Glove next/);
+  assert.match(journeySentence({ ...w, next: [{ name: 'Retired product (1)', customers: 200, medianDays: 10, same: false }, ...w.next] }), /most often buy Range Glove next/);
+  assert.equal(monthWords(28) + '|' + monthWords(41) + '|' + monthWords(200), 'within a month|1 to 2 months later|over 6 months later');
   const c = M.productJourneyFrom(C, ctx, { by: 'category' });
   assert.equal(c.rows[0].name, 'Wedges');
   assert.match(journeySentence(c.rows[0], 'category'), /^People whose first order was Wedges most often buy Gloves next/);
@@ -258,24 +270,34 @@ await ok('nextOfferIdeasFrom: at most four labeled suggestions, each from the nu
   const x = ideaText(r.ideas[0]);
   assert.equal(x.kind, 'Cross-sell');
   assert.equal(x.title, 'Email first-time Tour Wedge 56 buyers a Range Glove offer around day 25.');
-  assert.equal(x.why, '136 of the 420 who came back bought Range Glove in their 2nd order (32%), half of them within 28 days.');
-  assert.equal(ideaText(r.ideas[2]).title, 'Remind first-time Range Glove buyers to stock up again around day 30.');
+  assert.equal(x.why, '136 of the 420 who came back bought Range Glove in their 2nd order (32%), usually within a month.');
+  assert.equal(ideaText({ ...r.ideas[0], offer: 'Eclipse Putter' }).title, 'Email first-time Tour Wedge 56 buyers an Eclipse Putter offer around day 25.');
+  /* a top bucket of 0 to 29 days drops "before most 2nd orders land" */
+  assert.equal(ideaText({ ...r.ideas[3], day: 7, rangeObj: { from: 0, to: 29 } }).title, 'Send the first come-back email around day 7.');
+  /* a retired product is never a suggestion's subject or offer */
+  const ret = JSON.parse(JSON.stringify(C));
+  ret.journey.products.flow.products[0].name = 'Retired product (1)';
+  assert.ok(!M.nextOfferIdeasFrom(ret, ctx).ideas.some(i => /Retired/.test(i.subject || '') || /Retired/.test(i.offer || '')));
+  assert.equal(ideaText(r.ideas[2]).title, 'Remind first-time Range Glove buyers to buy it again around day 30.');
   assert.match(ideaText(r.ideas[3]).title, /around day 25, before most 2nd orders land/);
   assert.equal(sendDay(28), 25); assert.equal(sendDay(4), 7); assert.equal(sendDay(null), null);
   /* a thin flow (under 20 came back) gives no product suggestion */
   const thin = JSON.parse(JSON.stringify(C));
   thin.journey.products.flow.products.forEach(p => { p.came_back = 12; });
   assert.ok(!M.nextOfferIdeasFrom(thin, ctx).ideas.some(i => i.kind === 'cross' || i.kind === 'again'));
-  /* the win back idea: a big first product whose buyers come back far less than the store */
+  /* the win back idea compares 90-day repeat rates among aged buyers (products.first[].repeat_rate against the curve's
+     day 90), never a new product against the store's all-time rate */
   const lift = JSON.parse(JSON.stringify(C));
+  lift.journey.gap_by_order = []; lift.journey.gap_buckets = [];
   lift.journey.products.flow.products[5].customers = 400;
-  const l = M.nextOfferIdeasFrom(lift, ctx).ideas;
-  assert.ok(l.length <= 4);
-  const ideasAll = (() => { const a = JSON.parse(JSON.stringify(lift)); a.journey.gap_by_order = []; a.journey.gap_buckets = []; return M.nextOfferIdeasFrom(a, ctx).ideas; })();
-  const w = ideasAll.find(i => i.kind === 'lift');
+  lift.journey.products.first[5].repeat_rate = 0.05;
+  const w = M.nextOfferIdeasFrom(lift, ctx).ideas.find(i => i.kind === 'lift');
   assert.ok(w, 'a win back idea');
   assert.equal(ideaText(w).title, 'Give first-time Club Cover buyers a reason to come back, such as a Tour Wedge 56 offer.');
-  assert.match(ideaText(w).why, /^Only 7% of 400 first-time Club Cover buyers came back, against 29% across the store\.$/);
+  assert.equal(ideaText(w).why, 'Only 5% of first-time Club Cover buyers came back within 90 days, against 17% across the store.');
+  /* a new product (no aged 90-day rate) is never called out, however low its all-time return */
+  lift.journey.products.first[5].repeat_rate = null;
+  assert.ok(!M.nextOfferIdeasFrom(lift, ctx).ideas.some(i => i.kind === 'lift'));
   assert.deepEqual(M.nextOfferIdeasFrom(sampleCustomers(CK), ctx).ideas, []);
 });
 await ok('storySentence and repeatLead: the page in one paragraph', () => {
@@ -283,6 +305,8 @@ await ok('storySentence and repeatLead: the page in one paragraph', () => {
   assert.equal(s, 'About 3 in 10 customers buy again. Most often they come back 30 to 59 days after their first order, and first-time Tour Wedge 56 buyers most often add Range Glove.');
   assert.equal(repeatLead(0.06), '6% of customers buy again.');
   assert.equal(repeatLead(null), '');
+  assert.equal(repeatLead(0.97), 'Almost all customers buy again.');
+  assert.equal(storySentence(0.3, { ranges: [], series: [{ order: 2, total: 5, counts: [5], top: 0 }] }, { rows: [{ name: 'Retired product (1)', cameBack: 50, next: [{ name: 'Glove', customers: 9 }] }] }), 'About 3 in 10 customers buy again.');
   assert.equal(nth(2) + nth(3) + nth(4) + nth(11) + nth(21), '2nd3rd4th11th21st');
 });
 setReader(null);

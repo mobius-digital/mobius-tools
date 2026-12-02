@@ -1322,6 +1322,8 @@ export function productJourneyFrom(answer, ctx = {}, { by = 'product' } = {}) {
 /* the day to send by: a little before half the people have already done it, on a 5 day step, never before day 7 */
 export const sendDay = median => (okNum(median) ? Math.max(7, Math.round((+median * 0.85) / 5) * 5) : null);
 const IDEA_MIN_BACK = 20, IDEA_MIN_PAIR = 5, IDEA_MIN_SHARE = 0.1;
+/* a name a suggestion may use: never a stand-in for a product the store no longer names */
+const okName = n => !!n && !/^Retired product \(/.test(n) && !/^Product \d+$/.test(n) && n !== 'No category';
 
 /** What to offer next: up to four suggestions built only from the numbers above, each with the numbers behind it.
  *  kind: 'cross' (first X buyers add Y), 'again' (they buy X again), 'timing' (when the follow-up should land),
@@ -1337,8 +1339,8 @@ export function nextOfferIdeasFrom(answer, ctx = {}) {
   /* cross-sell: the biggest first products whose returners most often add a different product */
   for (const r of rows) {
     if (ideas.filter(i => i.kind === 'cross').length >= 2) break;
-    if (!(r.cameBack >= IDEA_MIN_BACK)) continue;
-    const x = r.next.find(n => !n.same && n.customers >= IDEA_MIN_PAIR && n.share >= IDEA_MIN_SHARE);
+    if (!(r.cameBack >= IDEA_MIN_BACK) || !okName(r.name)) continue;
+    const x = r.next.find(n => !n.same && okName(n.name) && n.customers >= IDEA_MIN_PAIR && n.share >= IDEA_MIN_SHARE);
     if (!x) continue;
     const median = x.medianDays != null ? x.medianDays : r.medianDays;
     ideas.push({ kind: 'cross', subject: r.name, offer: x.name, day: sendDay(median), median, customers: x.customers, of: r.cameBack, share: x.share });
@@ -1347,7 +1349,7 @@ export function nextOfferIdeasFrom(answer, ctx = {}) {
   /* buy again: a first product people most often buy again themselves */
   for (const r of rows) {
     if (ideas.some(i => i.kind === 'again')) break;
-    if (!(r.cameBack >= IDEA_MIN_BACK)) continue;
+    if (!(r.cameBack >= IDEA_MIN_BACK) || !okName(r.name)) continue;
     const x = r.next.find(n => n.same && n.customers >= IDEA_MIN_PAIR && n.share >= 0.2);
     if (!x) continue;
     const median = x.medianDays != null ? x.medianDays : r.medianDays;
@@ -1359,11 +1361,15 @@ export function nextOfferIdeasFrom(answer, ctx = {}) {
     const rg = tm.ranges[s2.top];
     ideas.push({ kind: 'timing', subject: null, offer: null, day: Math.max(7, rg.from - 5), median: s2.median, customers: s2.counts[s2.top], of: s2.total, share: s2.shares[s2.top], range: rg.label, rangeObj: rg });
   }
-  /* lift: a big first product whose buyers come back far less than the store's buyers do */
-  const rate = num(j.repeat_rate_ever);
-  if (rate != null) {
-    const big = rows.filter(r => r.customers >= 100 && r.backRate != null && r.backRate < rate * 0.7 && !used.has(r.key)).sort((a, b2) => b2.customers - a.customers)[0];
-    if (big) { const x = big.next.find(n => !n.same && n.customers >= IDEA_MIN_PAIR); ideas.push({ kind: 'lift', subject: big.name, offer: x ? x.name : null, day: null, median: big.medianDays, customers: big.customers, of: null, share: big.backRate, storeRate: rate }); }
+  /* lift: a big first product whose buyers come back far less than the store's buyers do, both over 90 days among
+     customers at least 90 days old (products.first[].repeat_rate against the curve's day 90), so a new product is
+     never judged against people who had years to come back */
+  const p90 = (j.curve || []).find(p => +p.days === 90);
+  const store90 = p90 ? num(p90.repeat_rate) : null;
+  const rate90 = id => { const f = ((j.products && j.products.first) || []).find(p => String(p.id) === id); return f ? num(f.repeat_rate) : null; };
+  if (store90 != null) {
+    const big = rows.filter(r => okName(r.name) && r.customers >= 100 && !used.has(r.key) && rate90(r.key) != null && rate90(r.key) < store90 * 0.7).sort((a, b2) => b2.customers - a.customers)[0];
+    if (big) { const x = big.next.find(n => !n.same && okName(n.name) && n.customers >= IDEA_MIN_PAIR); ideas.push({ kind: 'lift', subject: big.name, offer: x ? x.name : null, day: null, median: null, customers: big.customers, of: null, share: rate90(big.key), storeRate: store90 }); }
   }
   return { ...base, ideas: ideas.slice(0, 4), state: 'ok', stateNote: null };
 }

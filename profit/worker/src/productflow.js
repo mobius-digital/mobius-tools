@@ -5,7 +5,8 @@
    Pure: the caller hands in the customers (orders oldest first, each order's product ids) and lookups. Gifts and
    add-ons (isGift: listed in productGifts:<brand>, or under $5 such as a protection line) are left out on both sides,
    the way Triple Whale's "minimum product price" filter does. A customer whose first order holds only gifts is skipped;
-   one whose second order holds only gifts counts as came back with nothing next.
+   one whose second order holds only gifts counts as came back with nothing next. Orders of $0 or less (replacements,
+   creator samples, free gifts) are dropped before anything is counted, so a sample is never someone's "first order".
 
    The engine copy is engine/worker/src/store/productflow.js (same lines; the old worker answers /api/customers for brands it holds);
    profit/worker/test-productflow.mjs checks both copies give the same answer. */
@@ -55,10 +56,13 @@ function tally(people, keysOf, topFirst, topNext) {
   }));
 }
 
-/** Every product id in the first two orders of these customers (the ids to look up prices and types for). */
+/** The customers with their paying orders only (total over $0), oldest first; a customer with none is left out. */
+export const paidPeople = people => people.map(c => ({ ...c, orders: (c.orders || []).filter(o => +o.total > 0) })).filter(c => c.orders.length);
+
+/** Every product id in the first two paying orders of these customers (the ids to look up prices and types for). */
 export function flowIds(people) {
   const ids = new Set();
-  for (const c of people) for (const o of c.orders.slice(0, 2)) for (const p of o.products || []) ids.add(String(p));
+  for (const c of paidPeople(people)) for (const o of c.orders.slice(0, 2)) for (const p of o.products || []) ids.add(String(p));
   return [...ids];
 }
 
@@ -69,7 +73,8 @@ export function flowIds(people) {
  *   product has a type)
  * Names are added by the caller (nameIds), so a single product title read covers them.
  */
-export function productFlow(people, { isGift = () => false, typeOf = () => null, topFirst = 8, topNext = 5, minPrice = 5 } = {}) {
+export function productFlow(everyone, { isGift = () => false, typeOf = () => null, topFirst = 8, topNext = 5, minPrice = 5 } = {}) {
+  const people = paidPeople(everyone);
   const real = o => new Set((o.products || []).map(String).filter(id => !isGift(id)));
   const typed = new Set();
   const cat = id => { const t = categoryName(typeOf(id)); if (t) typed.add(t); return t || NO_CATEGORY; };

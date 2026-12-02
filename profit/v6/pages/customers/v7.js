@@ -20,8 +20,8 @@
 import { h, addStyles, svgNode, segmented } from '../../kit.js';
 import { numText } from '../../kit/number.js';
 import * as M from '../../metrics.js';
-import { sized, hoverLayer, esc, linesChart, barPath, niceMax, V7_CSS } from '../metric/v7.js';
-import { monthName, nth, storySentence, timingSentence, timingFollow, journeySentence, ideaText } from './model.js';
+import { sized, hoverLayer, esc, linesChart, barPath, niceMax, axisText, V7_CSS } from '../metric/v7.js';
+import { monthName, nth, storySentence, timingSentence, timingFollow, journeySentence, ideaText, monthWords, realName } from './model.js';
 import { sourceLogo } from '../../icons.js';
 
 const okN = v => v != null && v !== '' && isFinite(+v);
@@ -127,51 +127,56 @@ export function renderV7(el, ctx, d) {
 }
 
 /* ---------- repeat timing: bars side by side by order number ---------- */
-/* One hue, darker for the order that matters most (the 2nd); steps validated with the dataviz palette checker (ordinal,
-   light on #FFFFFF and dark on #151311). Text never wears these colors. */
+/* One hue, the vivid step for the 2nd order, deeper for the 3rd and 4th; every step 3:1 or more against the card in both
+   themes (light #E2661A 3.4, #A8400A, #6E2504 on #FFFFFF; dark #FFA060, #DA6A22, #A84D14 3.3 on #151311), and the
+   dataviz ordinal check passes in both. Text never wears these colors. */
 const ORDER_CLS = { 2: 'o2', 3: 'o3', 4: 'o4' };
 function timingChart(tm) {
+  /* Cole: plain counts of people, no percentages, no medians. Bars are people per bucket per order number. */
   const n = tm.ranges.length, S = tm.series, k = S.length;
-  const max = Math.max(...S.flatMap(s => s.shares.filter(okN)));
+  const max = Math.max(...S.flatMap(s => s.counts.filter(okN)));
   const { top, step } = niceMax(max);
-  const L = 40, R = 8, T = 22, B = 40, H = 300;
+  const L = 44, R = 8, T = 22, H = 300;
   const short = r => (r.to == null ? r.from + '+' : r.from + '-' + r.to);
+  const geo = W => { const pw = W - L - R, slot = pw / n; const tilt = slot < 46; return { pw, slot, tilt, B: tilt ? 70 : 50 }; };
   const draw = W => {
-    const pw = W - L - R, ph = H - T - B, slot = pw / n, gap = 2;
+    const { pw, slot, tilt, B } = geo(W), ph = H - T - B, gap = 2;
     const bw = Math.max(4, Math.min(26, (slot * 0.74 - gap * (k - 1)) / k));
     const y = v => T + ph - (v / top) * ph;
-    let s = `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="Share of repeat customers by days since the order before, for the ${esc(S.map(x => nth(x.order)).join(', '))} order">`;
-    for (let v = 0; v <= top + 1e-9; v += step) s += `<line class="v7c-g${v === 0 ? ' base' : ''}" x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}"/><text class="v7c-ax" x="${L - 8}" y="${y(v) + 4}" text-anchor="end">${Math.round(v * 100)}%</text>`;
-    const narrow = slot < 80;
+    let s = `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="People by days since the order before, for the ${esc(S.map(x => nth(x.order)).join(', '))} order">`;
+    for (let v = 0; v <= top + 1e-9; v += step) s += `<line class="v7c-g${v === 0 ? ' base' : ''}" x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}"/><text class="v7c-ax" x="${L - 8}" y="${y(v) + 4}" text-anchor="end">${esc(axisText(v, 'count'))}</text>`;
+    const base = T + ph;
     for (let i = 0; i < n; i++) {
       const cx = L + slot * i + slot / 2, x0 = cx - (k * bw + (k - 1) * gap) / 2;
       S.forEach((sr, si) => {
-        const v = sr.shares[i];
+        const v = sr.counts[i];
         if (!okN(v) || v <= 0) return;
         const hh = Math.max(1, (v / top) * ph);
         s += `<path class="cv-tb ${ORDER_CLS[sr.order] || 'o4'}" data-i="${i}" d="${barPath(x0 + si * (bw + gap), y(v), bw, hh)}"/>`;
-        /* one direct label: the tallest bar of the 2nd order */
-        if (si === 0 && i === sr.top && bw >= 16) s += `<text class="cv-tbv" x="${x0 + bw / 2}" y="${y(v) - 6}" text-anchor="middle">${Math.round(v * 100)}%</text>`;
+        /* one direct label: the tallest bar of the 2nd order, as a count */
+        if (si === 0 && i === sr.top && bw >= 16) s += `<text class="cv-tbv" x="${x0 + bw / 2}" y="${y(v) - 6}" text-anchor="middle">${esc(numText(v, 'count'))}</text>`;
       });
-      s += `<text class="v7c-ax" x="${cx}" y="${H - 14}" text-anchor="middle">${esc(narrow ? short(tm.ranges[i]) : tm.ranges[i].label.replace(/ days$/, ''))}</text>`;
+      /* ticks: the whole range when the slot is wide, a short one, tilted, on a phone */
+      s += tilt ? `<text class="v7c-ax" transform="translate(${cx + 3},${base + 12}) rotate(-40)" text-anchor="end">${esc(short(tm.ranges[i]))}</text>`
+        : `<text class="v7c-ax" x="${cx}" y="${base + 17}" text-anchor="middle">${esc(slot < 80 ? short(tm.ranges[i]) : tm.ranges[i].label.replace(/ days$/, ''))}</text>`;
     }
-    s += `<text class="v7c-ax cv-axt" x="${L + pw / 2}" y="${H - 1}" text-anchor="middle">Days since the order before</text>`;
+    s += `<text class="v7c-ax cv-axt" x="${L + pw / 2}" y="${H - 4}" text-anchor="middle">Days since the order before</text>`;
     return s + '</svg>';
   };
   const chart = sized(draw, { height: H, hover: (box, svg, tip, W) => {
-    const slot = (W - L - R) / n;
+    const { slot, B } = geo(W);
     hoverLayer(box, svg, tip, { n, x: i => L + slot * i + slot / 2, plotTop: T, plotBottom: H - B, rows: i => ({
       title: tm.ranges[i].label + ' after the order before',
-      lines: S.map(sr => ({ cls: ORDER_CLS[sr.order] || 'o4', label: nth(sr.order) + ' order', value: numText(sr.counts[i], 'count') + ' (' + pct(sr.shares[i]) + ')' })),
-      note: 'Share of the people who placed that order' }) });
+      lines: S.map(sr => ({ cls: ORDER_CLS[sr.order] || 'o4', label: nth(sr.order) + ' order', value: numText(sr.counts[i], 'count') + ' people' })) }) });
     box.setAttribute('aria-label', 'Repeat timing chart. Arrow keys move along the time buckets.');
   } });
-  const legend = h('div', { class: 'cv-lg cv-tlg' }, S.map(sr => h('span', null, h('i', { class: 'sw ' + (ORDER_CLS[sr.order] || 'o4') }), h('b', null, nth(sr.order) + ' order'), h('span', { class: 'muted' }, numText(sr.total, 'count') + ' people'))));
+  const legend = h('div', { class: 'cv-lg cv-tlg' }, S.map(sr => h('span', null, h('i', { class: 'sw ' + (ORDER_CLS[sr.order] || 'o4') }), h('b', null, nth(sr.order) + ' order'), h('span', { class: 'muted' }, 'of ' + numText(sr.total, 'count') + ' people'))));
   /* the table view under the chart: every count, for a screen reader and for anyone who wants the numbers */
   const table = h('details', { class: 'cv-fold' }, h('summary', null, 'See the numbers'),
     h('div', { class: 'cv-gwrap' }, h('table', { class: 'cv-gt cv-tt' },
       h('thead', null, h('tr', null, h('th', { class: 'l' }, 'Days since the order before'), S.map(sr => h('th', null, nth(sr.order) + ' order')))),
-      h('tbody', null, tm.ranges.map((r, i) => h('tr', null, h('th', { class: 'l', scope: 'row' }, r.label), S.map(sr => h('td', { class: 'num' }, numText(sr.counts[i], 'count') + ' (' + pct(sr.shares[i]) + ')'))))))));
+      h('tbody', null, tm.ranges.map((r, i) => h('tr', null, h('th', { class: 'l', scope: 'row' }, r.label), S.map(sr => h('td', { class: 'num' }, numText(sr.counts[i], 'count')))))),
+      h('tfoot', null, h('tr', null, h('th', { class: 'l', scope: 'row' }, 'People'), S.map(sr => h('td', { class: 'num' }, numText(sr.total, 'count'))))))));
   return h('div', { class: 'cv-timing' }, legend, chart, table);
 }
 
@@ -211,42 +216,60 @@ function journeySection(answer, mctx, first) {
   return h('section', { class: 'cv-sec' }, head, lead, body, note);
 }
 
-/* One first product to the products the ones who came back bought next: the node on the left is the people who came
-   back, each ribbon is as thick as the customers who bought that product next (Triple Whale's Product Journey). */
+/* One first product to the products the ones who came back bought next (Triple Whale's Product Journey). The node on
+   the left is exactly the people who came back (the number in the caption). Each ribbon is as thick as the people who
+   bought that product next; "Something else" holds the returners left over, so the heights add up to the printed
+   numbers. A 2nd order can hold two of the listed products: when the ribbons add up past the returners, their left
+   ends are scaled into the node and the right ends keep their true size. */
 function flowPicture(row, by) {
-  const next = row.next.slice(0, 5);
+  const next = row.next.filter(x => realName(x.name)).slice(0, 5);
   if (!next.length) return h('p', { class: 'cv-say muted' }, 'Nobody who came back bought a listed product yet.');
-  const sum = next.reduce((t, x) => t + (x.customers || 0), 0);
-  const H = Math.max(240, next.length * 62 + 40);
+  const listed = next.reduce((t, x) => t + (x.customers || 0), 0);
+  const back = row.cameBack != null ? row.cameBack : listed;
+  const other = Math.max(0, back - listed);
+  const items = [...next.map((x, i) => ({ ...x, top: i === 0 })), ...(other > 0 ? [{ name: by === 'category' ? 'Something else' : 'Something else', customers: other, other: true }] : [])];
+  const H = Math.max(280, items.length * 64 + 48);
   const draw = W => {
-    const narrow = W < 520;
-    const lx = narrow ? 8 : 16, nw = 10, rx = Math.round(W * (narrow ? 0.38 : 0.42)), T = 30, gapR = 14;
-    const avail = H - T - 16 - gapR * (next.length - 1);
-    const scale = avail / sum;
-    const leftH = sum * scale;
-    let s = `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(row.name)}: what the ones who came back bought next">`;
-    s += `<text class="cv-fh" x="${lx}" y="16">${esc(by === 'product' ? 'First product' : 'First category')}</text><text class="cv-fh" x="${rx}" y="16">${esc(by === 'product' ? 'In their 2nd order' : 'Category in their 2nd order')}</text>`;
+    const narrow = W < 560;
+    const lx = narrow ? 4 : 8, nw = 10, T = 30, gapR = 12, room = narrow ? 150 : 250;
+    const rx = Math.max(Math.round(W * 0.38), W - room - nw - 10);
+    const rightTotal = items.reduce((t, x) => t + x.customers, 0);
+    const scale = (H - T - 12 - gapR * (items.length - 1)) / Math.max(rightTotal, back);
+    const leftH = back * scale, squeeze = rightTotal > back ? back / rightTotal : 1;
+    let s = `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(row.name)}: what the ${esc(numText(back, 'count'))} who came back bought next">`;
+    s += `<text class="cv-fh" x="${lx}" y="16">${esc(numText(back, 'count'))} came back</text><text class="cv-fh" x="${rx}" y="16">${esc(by === 'product' ? 'In their 2nd order' : 'Category in their 2nd order')}</text>`;
     let ly = T, ry = T;
-    next.forEach((x, i) => {
-      const hh = Math.max(2, x.customers * scale);
-      const y0 = ly, y1 = ry;
-      const c = (lx + nw + rx) / 2;
-      s += `<path class="cv-rib${i === 0 ? ' top' : ''}${x.same ? ' same' : ''}" d="M${lx + nw},${y0} C${c},${y0} ${c},${y1} ${rx},${y1} L${rx},${y1 + hh} C${c},${y1 + hh} ${c},${y0 + hh} ${lx + nw},${y0 + hh} Z"><title>${esc(row.name + ' to ' + x.name + ': ' + numText(x.customers, 'count') + ' customers')}</title></path>`;
-      s += `<rect class="cv-fn${i === 0 ? ' top' : ''}" x="${rx}" y="${y1}" width="${nw}" height="${hh}" rx="2"/>`;
-      const ty = y1 + hh / 2;
-      const name = x.same ? x.name + (by === 'product' ? ' again' : '') : x.name;
-      const facts = numText(x.customers, 'count') + ' people' + (x.share != null ? ', ' + pct(x.share) : '') + (x.medianDays != null ? ', day ' + Math.round(x.medianDays) : '');
-      const room = W - rx - nw - 12;
+    /* label spots: each at its node's middle, pushed down so labels never sit on each other (2 lines wide, 3 on a phone) */
+    const lineH = 16, block = narrow ? 3 * lineH : 2 * lineH;
+    const mids = []; { let yy = T; items.forEach(x => { const hr = Math.max(2, x.customers * scale); mids.push(yy + hr / 2); yy += hr + gapR; }); }
+    const spot = []; mids.forEach((m, i) => { spot.push(Math.max(m, i ? spot[i - 1] + block + 6 : T + block / 2)); });
+    const over = spot.length ? spot[spot.length - 1] + block / 2 - (H - 4) : 0;
+    if (over > 0) for (let i = spot.length - 1; i >= 0; i--) spot[i] = Math.max(T + block / 2, Math.min(spot[i] - over, i < spot.length - 1 ? spot[i + 1] - block - 6 : Infinity));
+    items.forEach((x, idx) => {
+      const hr = Math.max(2, x.customers * scale), hl = Math.max(1, x.customers * scale * squeeze);
+      const c = (lx + nw + rx) / 2, cls = x.other ? ' other' : x.top ? ' top' : '';
+      s += `<path class="cv-rib${cls}" d="M${lx + nw},${ly} C${c},${ly} ${c},${ry} ${rx},${ry} L${rx},${ry + hr} C${c},${ry + hr} ${c},${ly + hl} ${lx + nw},${ly + hl} Z"><title>${esc((x.other ? 'Something else or nothing listed' : x.name) + ': ' + numText(x.customers, 'count') + ' people')}</title></path>`;
+      s += `<rect class="cv-fn${cls}" x="${rx}" y="${ry}" width="${nw}" height="${hr}" rx="2"/>`;
+      const ty = spot[idx], tx = rx + nw + 10;
+      const name = x.other ? 'Something else' : x.same ? x.name + (by === 'product' ? ' again' : '') : x.name;
+      const count = numText(x.customers, 'count') + ' people' + (x.share != null && !x.other ? ', ' + pct(x.share) : '');
+      const when = x.medianDays != null && !x.other ? monthWords(x.medianDays) : '';
       const fit = (str, px) => (str.length * px > room ? str.slice(0, Math.max(4, Math.floor(room / px) - 1)) + '…' : str);
-      s += `<text class="cv-fl" x="${rx + nw + 10}" y="${ty - 3}">${esc(fit(name, 7.6))}</text><text class="cv-fs" x="${rx + nw + 10}" y="${ty + 13}">${esc(fit(facts, 6.6))}</text>`;
-      ly += hh; ry += hh + gapR;
+      if (Math.abs(ty - (ry + hr / 2)) > 2) s += `<path class="cv-vlead" d="M${rx + nw + 2} ${(ry + hr / 2).toFixed(1)} L${tx - 3} ${(ty - block / 2 + 8).toFixed(1)}"/>`;
+      const y0 = ty - block / 2 + 12;
+      s += `<text class="cv-fl${x.other ? ' other' : ''}" x="${tx}" y="${y0}">${esc(fit(name, 7.6))}</text>`;
+      if (narrow) s += `<text class="cv-fs" x="${tx}" y="${y0 + lineH}">${esc(fit(count, 6.6))}</text>` + (when ? `<text class="cv-fs" x="${tx}" y="${y0 + 2 * lineH}">${esc(fit(when, 6.6))}</text>` : '');
+      else s += `<text class="cv-fs" x="${tx}" y="${y0 + lineH}">${esc(fit(count + (when ? ', ' + when : ''), 6.6))}</text>`;
+      ly += hl; ry += hr + gapR;
     });
     s += `<rect class="cv-fn top" x="${lx}" y="${T}" width="${nw}" height="${leftH}" rx="2"/>`;
     return s + '</svg>';
   };
   const pic = sized(draw, { height: H });
   pic.classList.add('cv-flow');
-  const leftNote = h('p', { class: 'cv-fcap' }, h('b', null, row.name), row.cameBack != null ? ' · ' + numText(row.cameBack, 'count') + ' of ' + numText(row.customers, 'count') + ' came back' + (row.medianDays != null ? ', half within ' + Math.round(row.medianDays) + ' days' : '') : '');
+  const when = row.medianDays != null ? ', usually ' + monthWords(row.medianDays) : '';
+  const leftNote = h('p', { class: 'cv-fcap' }, h('b', null, realName(row.name) ? row.name : 'A product the store no longer lists'),
+    row.cameBack != null ? ' · ' + numText(row.cameBack, 'count') + ' of ' + numText(row.customers, 'count') + ' first-time buyers came back' + when : '');
   return h('div', { class: 'cv-fwrap' }, leftNote, pic);
 }
 
@@ -625,9 +648,9 @@ svg.hov .cv-vc:not(.on) { opacity: .35; }
 @media (max-width: 1100px) { .cv-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } .cv-venn { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 600px) { .cv-sec { padding: 16px; } .cv-tv { font-size: 26px; } .cv-tile { padding: 14px; } .cv-tiles { gap: 10px; } }
 /* v7 Customers flagship (2026-12-02): the story, the lead sentences, repeat timing, the product journey, the ideas */
-.cv { --cv-o2: #B8430A; --cv-o3: #EE6A1C; --cv-o4: #F5A36E; }
-@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .cv { --cv-o2: #FF8A3D; --cv-o3: #C2581A; --cv-o4: #7A3510; } }
-:root[data-theme="dark"] .cv { --cv-o2: #FF8A3D; --cv-o3: #C2581A; --cv-o4: #7A3510; }
+.cv { --cv-o2: #E2661A; --cv-o3: #A8400A; --cv-o4: #6E2504; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .cv { --cv-o2: #FFA060; --cv-o3: #DA6A22; --cv-o4: #A84D14; } }
+:root[data-theme="dark"] .cv { --cv-o2: #FFA060; --cv-o3: #DA6A22; --cv-o4: #A84D14; }
 .cv-story { margin: 6px 0 4px; max-width: 60ch; font-family: 'Bricolage Grotesque', inherit; font-size: 23px; line-height: 1.32; font-weight: 500; letter-spacing: -.012em; color: var(--ink); text-wrap: pretty; }
 .cv-lead { margin: 0; max-width: 70ch; font-size: 15.5px; line-height: 1.45; font-weight: 600; color: var(--ink); text-wrap: pretty; }
 .cv-h .cv-hx { margin-left: auto; }
@@ -664,7 +687,8 @@ svg.hov .cv-vc:not(.on) { opacity: .35; }
 .cv-rib { fill: color-mix(in oklab, var(--data) 20%, transparent); transition: fill 160ms ease; }
 .cv-rib.top { fill: color-mix(in oklab, var(--data) 46%, transparent); }
 @media (hover: hover) and (pointer: fine) { .cv-rib:hover { fill: color-mix(in oklab, var(--data) 64%, transparent); } }
-.cv-fn { fill: var(--data-2); } .cv-fn.top { fill: var(--data); }
+.cv-fn { fill: var(--data-2); } .cv-fn.top { fill: var(--data); } .cv-fn.other { fill: var(--data-cmp); }
+.cv-rib.other { fill: color-mix(in oklab, var(--muted) 14%, transparent); } .cv-fl.other { fill: var(--ink-2); font-weight: 500; }
 .cv-fh { fill: var(--muted); font-size: 11.5px; font-weight: 500; }
 .cv-fl { fill: var(--ink); font-size: 13px; font-weight: 600; }
 .cv-fs { fill: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }

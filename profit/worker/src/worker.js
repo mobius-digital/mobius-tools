@@ -1583,6 +1583,9 @@ async function productTitles(env, acct, ids) {
       }
     }
   }
+  /* review 2026-12-02: an id neither listing knows (a retired product) is kept as a miss ('' reads as retired), so the
+     next load within the day is fresh instead of reading the store again */
+  for (const id of ids.map(String)) if (!(id in map) && !(id in manual)) map[id] = '';
   try { await env.DB.prepare(`INSERT INTO settings (key, value) VALUES (?1, ?2) ON CONFLICT(key) DO UPDATE SET value = excluded.value`).bind(key, JSON.stringify({ at: Date.now(), map, prices, types })).run(); } catch { /* cache only */ }
   return { ...map, ...manual };
 }
@@ -1697,9 +1700,16 @@ async function customerJourney(env, acct, winFrom, winTo) {
   try {
     const all = flowIds(certain);
     const [prices, gifts, types] = await Promise.all([productPrices(env, acct, all).catch(() => ({})), giftIds(env, acct.act_id).catch(() => new Set()), productTypes(env, acct, all).catch(() => ({}))]);
-    const raw = productFlow(certain, { isGift: id => isGift(id, prices[id], gifts), typeOf: id => types[id] });
+    let raw = productFlow(certain, { isGift: id => isGift(id, prices[id], gifts), typeOf: id => types[id] });
+    /* the ids the flow names may be unpriced on a first load (an unlisted add-on): read them (one store read at most,
+       misses are kept a day), then filter again with their prices so a protection line never shows as "next" */
     const more = flowNameIds(raw).filter(id => !(id in titles));
-    products.flow = nameFlow(raw, { ...titles, ...(more.length ? await productTitles(env, acct, more).catch(() => ({})) : {}) });
+    const named = more.length ? await productTitles(env, acct, more).catch(() => ({})) : {};
+    if (more.length) {
+      const late = await productPrices(env, acct, more).catch(() => ({}));
+      if (more.some(id => prices[id] == null && isGift(id, late[id], gifts))) { Object.assign(prices, late); raw = productFlow(certain, { isGift: id => isGift(id, prices[id], gifts), typeOf: id => types[id] }); }
+    }
+    products.flow = nameFlow(raw, { ...titles, ...named });
   } catch { /* the flow is extra: the rest of the journey still answers */ }
 
   /* Where orders come from: first orders vs repeat orders, by last-platform-click source,
