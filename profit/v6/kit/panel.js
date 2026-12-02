@@ -2,7 +2,8 @@
    bottom sheet on a phone that follows the finger (drag the handle down to close, flick to close). Back, Escape,
    the close button and the scrim close it. It is link addressable: opening writes ?panel=<key> into the hash, a
    link with ?panel=<key> opens it on load (call openFromAddress), and Back closes it.
-     openPanel({ key, title, sub, source, tabs: [{ id, label }], tab, render(body, { tab, key, setTitle }), onClose, width })
+     openPanel({ key, title, sub, source, tabs: [{ id, label }], tab, render(body, { tab, key, setTitle }), onClose, width, more })
+       more: false leaves out the new look's ⋯ in the head (a pop-up that draws its own, like the metric pop-up)
        -> { el, body, close(), setTab(id), setTitle(t, sub) }
      openFromAddress(fnForKey)   on a page load: if ?panel= is set, calls fnForKey(key) to open the right panel
      closePanel()               closes the open one */
@@ -10,6 +11,8 @@
 import { h, ic, nextId } from '../kit.js';
 import { setQuery, crossNow, crossToQuery, queryNow } from './query.js';
 import { reduced } from '../motion.js';
+import { isV7 } from '../look.js';
+import { popupMore } from './more.js';
 
 let OPEN = null;
 const phone = () => innerWidth < 768;
@@ -27,8 +30,10 @@ export function openPanel(o = {}) {
   const tabs = (o.tabs || []).length ? h('div', { class: 'mp-tabs', role: 'tablist', 'aria-label': 'Views' }) : null;
   const body = h('div', { class: 'mp-b', role: tabs ? 'tabpanel' : null, tabindex: '-1' });
   const handle = side === 'bottom' ? h('div', { class: 'mp-handle', 'aria-hidden': 'true' }, h('i')) : null;
+  /* the new look: one quiet ⋯ in the head (Copy link, Download CSV, Copy as a picture) instead of a footer of buttons */
+  const more = isV7() && o.more !== false ? popupMore({ target: () => body, title: () => title.textContent, sub: () => sub.textContent, link: !!o.key }) : null;
   const panel = h('div', { class: 'mp mp-' + side, role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': tid, style: o.width && side === 'right' ? { width: o.width + 'px' } : null },
-    handle, h('header', { class: 'mp-h' }, h('div', { class: 'mp-ht' }, title, sub), closeBtn), tabs, body);
+    handle, h('header', { class: 'mp-h' }, h('div', { class: 'mp-ht' }, title, sub), more, closeBtn), tabs, body);
   const scrim = h('div', { class: 'mp-scrim' });
   const root = h('div', { class: 'mp-root' }, scrim, panel);
   document.body.append(root);

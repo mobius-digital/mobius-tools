@@ -14,6 +14,7 @@ import { workers } from '../../config.js';
 import { isSample, settingNow, saveSetting } from '../../data.js';
 import { setWriter } from '../../write.js';
 import { relativeTime, num } from '../../fmt.js';
+import { isV7 } from '../../look.js';
 import { canWrite } from './model.js';
 import { picture, query, setParam, said } from './sheet.js';
 import { assetsFor, inspoFor, linkFor, send, why } from './lib/reads.js';
@@ -107,10 +108,14 @@ function page(root, ctx, first, ticket) {
     const t = tabs([{ id: 'photos', label: 'Photos', count: photoCount() == null ? null : num(photoCount()) }, { id: 'refs', label: 'Reference ads', count: refCount() == null ? null : num(refCount()) }],
       st.view, id => { st.view = id; setParam('v', id === 'refs' ? 'refs' : null); drawBody(); }, { label: 'Library views' });
     const synced = photos.data && photos.data.synced_at;
+    /* the new look: no read time and no Read again here. The one Refresh at the top reads the library again (a new
+       render, past every saved copy) and its dot carries the folder's read time. */
+    const v7 = isV7();
+    if (v7 && photos.data) ctx.setHead({ asOf: synced || null, sources: [{ id: 'library', name: link && link.label ? link.label + ' (photo folder)' : 'Photo folder', asOf: synced ? Date.parse(synced) : null, state: synced ? 'ok' : 'pending' }] });
     swap(topEl, t, h('span', { class: 'sp' }),
       link && safeHref(link.url) ? h('a', { class: 'lb-folder', href: safeHref(link.url), target: '_blank', rel: 'noopener noreferrer' }, ic('external'), h('span', null, link.label || (link.kind === 'frame' ? 'Frame folder' : 'Drive folder'))) : null,
-      h('span', { class: 'lb-read', role: 'status' }, synced ? 'Read ' + relativeTime(synced) : photos.data ? 'Folder not read yet' : ''),
-      iconButton('refresh', { label: 'Read again', size: 'sm', onClick: reread }),
+      v7 ? null : h('span', { class: 'lb-read', role: 'status' }, synced ? 'Read ' + relativeTime(synced) : photos.data ? 'Folder not read yet' : ''),
+      v7 ? null : iconButton('refresh', { label: 'Read again', size: 'sm', onClick: reread }),
       write ? button('Add', { kind: 'primary', size: 'sm', icon: 'plus', onClick: () => { st.adding = true; drawAdd(); } }) : null);
   }
 

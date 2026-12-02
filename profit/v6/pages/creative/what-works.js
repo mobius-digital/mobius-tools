@@ -117,7 +117,8 @@ function draw(root, ctx, { data, goals, model, fresh, alive, refresh }) {
     openAdPanel({ ad, adset, campaign: ad.campaign ? { name: ad.campaign } : null, siblings, goal: goals.roas, goalCost: goals.cpa, brand, win, model, onOpen: openAd });
   };
 
-  /* head: who counts what, and how old the read is */
+  /* head: who counts what. The new look gives the read time to the top bar (the one Refresh), not this row */
+  if (V7) ctx.setHead({ asOf: data.asOf || null, sources: [{ id: line.logo || 'meta', name: 'Ad rows (' + line.text + ')', asOf: data.asOf ? Date.parse(data.asOf) || +data.asOf : null, state: data.asOf ? 'ok' : 'pending' }] });
   const top = h('div', { class: 'ww-top' }, h('span', { class: 'ww-src' }, srcIcon(line.logo, { size: 14 }), h('span', null, line.text)),
     win.forToday ? h('span', { class: 'ww-src' }, 'Showing yesterday, ' + win.dates + ': Meta sends ad rows once a night, so today has none yet.') : null, h('span', { class: 'sp' }),
     staleStamp({ asOf: data.asOf, onRefresh: refresh }));

@@ -9,6 +9,7 @@ import { skeleton, empty, errorState } from './states.js';
 import { hbar } from './bar.js';
 import { sourceLogo, sourceName } from '../icons.js';
 import { fmtValue, money, num, pct, relativeTime, NONE } from '../fmt.js';
+import { isV7 } from '../look.js';
 import { CATALOG } from '../defs.js';
 
 const ok = v => v != null && isFinite(v);
@@ -20,7 +21,8 @@ const defText = m => {
     m.source && h('span', { class: 'tip-m' }, 'Source: ' + (m.source.name || sourceName(m.source.id)) + (m.attribution ? ', ' + metricModel(m) : '')),
     m.includes && h('span', { class: 'tip-m' }, m.includes), m.source && m.source.note && h('span', { class: 'tip-m' }, m.source.note)].filter(Boolean);
 };
-const foot = m => [m.window && m.window.label, m.asOf && relativeTime(m.asOf)].filter(Boolean).join(' · ');
+/* the new look prints no read time on a card: the top Refresh carries it (a stale source turns its dot amber) */
+const foot = m => [m.window && m.window.label, !isV7() && m.asOf && relativeTime(m.asOf)].filter(Boolean).join(' · ');
 
 /* A sparkline that draws at its box width (for the hero's 64px area chart). */
 function fluidSpark(values, { goal, height }) {
@@ -64,7 +66,7 @@ export function metricCard(m, { size = 'md', spark = true, onOpen, hero = false,
   put(el, head, attr, h('div', { class: 'mc-row' }, val, sparkEl));
   if (st === 'partial_day') el.append(h('span', { class: 'pill brand mc-chip' }, 'So far today'));
   if (st === 'ok' || st === 'stale' || st === 'partial_day') { const g = goalRow(m); if (g) el.append(g); }
-  if (m.stateNote && st !== 'ok') el.append(h('p', { class: 'mc-note' + (st === 'stale' ? ' warn' : '') }, m.stateNote));
+  if (m.stateNote && st !== 'ok' && !(st === 'stale' && isV7())) el.append(h('p', { class: 'mc-note' + (st === 'stale' ? ' warn' : '') }, m.stateNote));
   const f = h('div', { class: 'mc-f' + (st === 'stale' ? ' stale' : '') }, foot(m));
   if (st === 'not_connected') f.append(h('a', { class: 'linkish', href: '#/settings/connections' }, 'Connect'));
   if (st === 'error') f.append(iconButton('refresh', { label: 'Try again', size: 'sm', onClick: () => m.onRetry && m.onRetry() }));

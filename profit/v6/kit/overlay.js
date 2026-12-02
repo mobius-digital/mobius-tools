@@ -6,6 +6,8 @@ import { swap, h, put, ic, iconButton, button, nextId, tooltip, sourceBadge } fr
 import { enter, leave } from '../motion.js';
 import { sourceLogo } from '../icons.js';
 import { svgNode } from '../kit.js';
+import { isV7 } from '../look.js';
+import { popupMore } from './more.js';
 
 const phone = () => innerWidth < 768;
 const FOCUSABLE = 'a[href],button:not([disabled]),input:not([disabled]),[tabindex]:not([tabindex="-1"]),video[controls]';
@@ -28,7 +30,8 @@ function lockScroll(on) {
 /* ---------- sheet and drawer ---------- */
 let OPEN = null;   // the one open sheet: { panel, stack, close, ... }
 
-/** sheet({ title, sub, body, side: 'auto'|'right'|'bottom', width, onClose, footer, head })
+/** sheet({ title, sub, body, side: 'auto'|'right'|'bottom', width, onClose, footer, head, more })
+    more: false leaves out the new look's ⋯ in the head (a sheet that is a form, like Send a note).
     Returns { el, close, setBody(node), push(opts), back() }. Esc, the close button or the scrim closes;
     focus is trapped and goes back to where it came from. */
 /** Close the open sheet or drawer at once (another person signed in: app.js). */
@@ -58,6 +61,8 @@ function openPanel(opts, isDrawer) {
     swap(head, 
       stack.length > 1 && iconButton('back', { label: 'Back', onClick: () => api.back() }),
       h('div', { class: 'sheet-t' }, top.head || null, h('h2', { id: titleId }, top.title || ''), top.sub && h('p', { class: 'sheet-sub' }, top.sub)),
+      /* the new look: one quiet ⋯ beside close (Copy link, Download CSV, Copy as a picture); more: false leaves it out */
+      isV7() && top.more !== false ? popupMore({ target: () => bodyBox, title: top.title || '', sub: top.sub || '' }) : null,
       iconButton('close', { label: 'Close', onClick: () => api.close() }));
     swap(bodyBox, top.bodyNode);
     bodyBox.scrollTop = top.scroll || 0;

@@ -5,6 +5,7 @@
 import { swap, h, ic, button, iconButton, svgNode, tooltip } from '../kit.js';
 import { relativeTime } from '../fmt.js';
 import { AI_NAME } from '../config.js';
+import { isV7 } from '../look.js';
 
 /** empty({ title, text, action, icon }): what is missing in plain words, one line on what to do, one action at most. */
 export function empty({ title = 'Nothing here yet', text, action, icon = 'empty' } = {}) {
@@ -34,8 +35,12 @@ export function errorState({ title = 'Could not load this', text, onRetry, saved
     onRetry && button('Try again', { icon: 'refresh', size: 'sm', onClick: onRetry }));
 }
 
-/** staleStamp({ asOf, onRefresh, busy, shelf }): "Updated 4 min ago" with a refresh button; past the shelf life it turns warn. */
+/** staleStamp({ asOf, onRefresh, busy, shelf }): "Updated 4 min ago" with a refresh button; past the shelf life it turns warn.
+    Old look only: the new look draws nothing (null). */
 export function staleStamp({ asOf, onRefresh, busy = false, shelf = 15 * 60e3, now = Date.now() } = {}) {
+  /* the new look (Cole, Dec 1): one Refresh at the top of the page and no time stamp in a block. The page gives its
+     read time to setHead({ asOf, sources }) instead, so the top Refresh dot says when a source is behind. */
+  if (isV7()) return null;
   const old = asOf && now - new Date(asOf).getTime() > shelf;
   const el = h('span', { class: 'stamp' + (old ? ' old' : '') + (busy ? ' busy' : ''), role: 'status' },
     old && ic('clock'),

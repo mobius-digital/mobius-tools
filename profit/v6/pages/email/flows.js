@@ -44,7 +44,8 @@ export default {
 };
 
 function draw(root, ctx, d, refresh, my) {
-  ctx.setHead({ ownModel: true, asOf: d.asOf, sources: d.sources });
+  /* the reads go to the top bar in the new look only (its Refresh dot); the old look keeps its own stamp and no chip */
+  ctx.setHead({ ownModel: true, ...(isV7() ? { asOf: d.asOf, sources: d.sources } : {}) });
   const m = d.model;
   const top = h('div', { class: 'em-top' }, h('span', null, h('b', null, LAST_90), '.'), h('span', { class: 'sp' }), (isV7() ? null : staleStamp({ asOf: d.asOf, onRefresh: refresh })));
   if (m.error) { swap(root, top, block({ title: 'Flows', range: 'Last 90 days', source: 'Klaviyo', share: false }, klaviyoState(ctx.brand, m, 'Flows')), footLine()); return; }

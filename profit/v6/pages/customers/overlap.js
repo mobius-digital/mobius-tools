@@ -13,6 +13,7 @@ import { session } from '../../session.js';
 import { pathsFor, adThumbs } from './reads.js';
 import { NEEDS_HISTORY, hasHistory, doubleSentence, rangeNote, phoneNow, chartWidth } from './model.js';
 import { customersStyles } from './style.js';
+import { isV7 } from '../../look.js';
 
 const isClient = () => { const s = session(); return s.role === 'client' || !!s.asClient; };
 const PAID = ['meta', 'google', 'tiktok', 'pinterest'];
@@ -141,8 +142,8 @@ export default {
     if (fl) page.append(block({ title: 'First click vs last click by channel', range: when + ' · paid ad clicks only', source: 'Triple Whale, linear (all)' }, fl));
     else missing.push('First click vs last click by channel');
 
-    /* 7. How to read this */
-    page.append(h('details', { class: 'eb cu-fold' }, h('summary', null, 'How to read this'), h('ul', null,
+    /* 7. How to read this (the old look only: Cole, Dec 1, no "how to use this page" text in the new look) */
+    if (!isV7()) page.append(h('details', { class: 'eb cu-fold' }, h('summary', null, 'How to read this'), h('ul', null,
       h('li', null, 'Only paid ad clicks are on a path (Triple Whale linear (all): every ad click before the order).'),
       h('li', null, 'Email, SMS and organic show only as the order source, the last click. They are never a first click here.'),
       h('li', null, 'A channel claims every order it touched, so the channels together claim more orders than happened.'),

@@ -11,7 +11,8 @@ import { money, num } from '../../fmt.js';
 import { isSample } from '../../data.js';
 import { setWriter } from '../../write.js';
 import { localDate } from '../../window.js';
-import { readAll, refresh, why } from './reads.js';
+import { readAll, refresh, why, send } from './reads.js';
+import { isV7 } from '../../look.js';
 import { sampleWrite } from './sample.js';
 import { canWrite as mayWrite, strip, tabCounts, safeUrl } from './model.js';
 import { reviewState } from './reads.js';
@@ -19,6 +20,13 @@ import { openVideo as openSheet } from './sheet.js';
 import { CSS } from './styles.js';
 
 let TICKET = 0, ALIVE = false, SHEET = null;
+/* The new look has no Refresh of its own here: the one Refresh at the top fires lx:refresh before it draws the page
+   again, so a teammate who may write asks Trybe for a new read first (trybe.sync), and the new draw waits for it. */
+let LAST = null, SYNC = null;
+if (typeof addEventListener === 'function') addEventListener('lx:refresh', () => {
+  if (!ALIVE || !LAST || !LAST.canWrite || !isV7()) return;
+  SYNC = send('trybe.sync', { act: LAST.act }).catch(() => null);
+});
 const TABS = [['review', 'To review'], ['videos', 'Videos'], ['people', 'People']];
 
 /** A source mark: the logo and its name, so a number always says where it is from. */
@@ -58,8 +66,11 @@ export function mount(el, ctx, tab, drawTab) {
       swap(root, empty({ title: ctx.brand.name + ' is not on Trybe', text: 'Creator videos, creators and payouts show here once the brand runs a Trybe creator program and its Trybe key is saved in Brand settings.', icon: 'video' }));
       return;
     }
-    const top = h('div', { class: 'cr-top' });
-    const drawTop = () => swap(top, h('span', null, readTime(st.view.synced_at)), h('span', { class: 'sp' }),
+    /* the new look: Trybe's read time goes to the top bar (the Refresh dot and its tooltip), not a row of its own */
+    const v7 = isV7();
+    if (v7) ctx.setHead({ asOf: st.view.synced_at || null, sources: [{ id: 'trybe', name: 'Trybe', asOf: st.view.synced_at ? Date.parse(st.view.synced_at) : null, state: st.view.synced_at ? 'ok' : 'pending' }] });
+    const top = v7 ? null : h('div', { class: 'cr-top' });
+    const drawTop = () => top && swap(top, h('span', null, readTime(st.view.synced_at)), h('span', { class: 'sp' }),
       st.canWrite ? button(st.busy ? 'Reading Trybe' : 'Refresh', { size: 'sm', icon: 'refresh', busy: st.busy, disabled: st.busy, onClick: again }) : null);
     async function again() {
       if (st.busy) return;
@@ -90,7 +101,9 @@ export function mount(el, ctx, tab, drawTab) {
     drawTab(body, ctx, st);
   };
   const fail = e => { if (live()) swap(root, errorState({ title: 'Could not load Creators', text: (e && e.message) || 'Check the connection and try again.', onRetry: () => mount(el, ctx, tab, drawTab) })); };
-  readAll(act, { fresh: true }).then(d => (d.error ? fail(new Error(d.error)) : draw(d)), fail);
+  LAST = { act, canWrite: st.canWrite };
+  const sync = SYNC; SYNC = null;
+  (sync ? sync.then(() => readAll(act, { fresh: true })) : readAll(act, { fresh: true })).then(d => (d.error ? fail(new Error(d.error)) : draw(d)), fail);
 }
 
 export function cleanup() {

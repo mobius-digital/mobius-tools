@@ -56,7 +56,8 @@ export default {
 };
 
 function draw(root, ctx, d, refresh) {
-  ctx.setHead({ ownModel: true, asOf: d.asOf, sources: d.sources });
+  /* the reads go to the top bar in the new look only (its Refresh dot); the old look keeps its own stamp and no chip */
+  ctx.setHead({ ownModel: true, ...(isV7() ? { asOf: d.asOf, sources: d.sources } : {}) });
   const m = d.model, b = ctx.brand, win = ctx.win, W = windowWords(win);
   const cmpWord = d.cw ? d.cw.label || 'Compare' : null;
   const top = h('div', { class: 'em-top' }, h('span', null, W), d.dropped ? h('span', { class: 'em-quiet' }, 'No compare on Today: it would set all of yesterday against part of today.') : null,

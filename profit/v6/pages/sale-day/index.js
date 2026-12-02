@@ -8,6 +8,7 @@
    (?sample=1, and &sale=after in the address for the recap). */
 
 import { h, swap, ic, addStyles, skeleton, errorState, empty, staleStamp, block, adCard, hourlyChart } from '../../kit.js';
+import { isV7 } from '../../look.js';
 import { hbar } from '../../kit/bar.js';
 import { salesByChannel } from '../../kit/channels.js';
 import { isSample } from '../../data.js';
@@ -97,7 +98,10 @@ function header(b, st, { tz, open, ctx, redraw }) {
   });
   const attr = SD.attrWords(ctx.attribution);
   const lead = st.label;
-  const stamp = staleStamp({ asOf: b.asOf || (b.isToday && b.hours && b.hours.asOf) || null, onRefresh: () => { redraw(true); } });
+  const at = b.asOf || (b.isToday && b.hours && b.hours.asOf) || null;
+  const stamp = staleStamp({ asOf: at, onRefresh: () => { redraw(true); } });
+  /* the new look: no stamp here (staleStamp draws nothing); the read time goes to the top bar's one Refresh */
+  if (isV7()) ctx.setHead({ asOf: at, sources: [{ id: 'triple_whale', name: 'Sale day reads', asOf: at ? Date.parse(at) || +at : null, state: at ? 'ok' : 'pending' }] });
   const back = !b.isToday && st.state === 'live' ? h('button', { type: 'button', class: 'btn secondary sm', onclick: () => open(b.today) }, 'Back to today') : null;
   return h('section', { class: 'sd-head', 'aria-label': 'Sale' },
     h('div', { class: 'sd-head-l' },

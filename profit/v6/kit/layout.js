@@ -10,6 +10,23 @@ import { settingNow, saveSetting } from '../data.js';
 export const SIZES = ['s', 'm', 'l', 'wide'];
 /** Columns a size takes on the 12 column desktop grid (phone: everything is full width, S and M pair up). */
 export const SPAN = { s: 3, m: 4, l: 6, wide: 12 };
+/** A tile that draws a chart or a list (a block), not one number: Home's blk_ tiles and a custom chart tile. */
+export const isBlockTile = t => !!t && (/^blk_/.test(String(t.key || '')) || (!!t.custom && !['number', 'spark', undefined, null].includes(t.shape)));
+/** The new look's even grid (Cole, Dec 1: "tile sizes feel odd, spacing weird"). The saved sizes are kept as they are
+    (nothing is saved here); the new look draws them on one even rhythm instead:
+      'n'     every number tile the same width, whatever size was saved (four to a row on a desktop)
+      'half'  a block beside one other block
+      'full'  a Wide block, and the last block of an odd run of halves (no lone half with a hole beside it)
+      'sec'   a section title
+    -> one of those per item, in order. Pure. */
+export function evenSpans(items, isBlock = isBlockTile) {
+  const out = (items || []).map(t => (t.kind === 'section' ? 'sec' : !isBlock(t) ? 'n' : t.size === 'wide' ? 'full' : 'half'));
+  let run = [];
+  const close = () => { if (run.length % 2) out[run[run.length - 1]] = 'full'; run = []; };
+  out.forEach((k, i) => { if (k === 'half') run.push(i); else close(); });
+  close();
+  return out;
+}
 let SEQ = 0;
 const tid = () => 't' + Date.now().toString(36) + (++SEQ).toString(36);
 
