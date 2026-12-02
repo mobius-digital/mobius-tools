@@ -145,6 +145,30 @@ await check('/api/me says access: viewer for a view only teammate (2026-12-01 au
   setSetting('userRoles', {});
 });
 
+await check('client goals in v6 (Cole 2026-11-26): its own brand.save and rules.save, in the bodies v6 sends, land in the Change Log as the client; another brand is refused', async () => {
+  const log = () => db.prepare(`SELECT actor, event_type, act_id, summary FROM activities WHERE event_type = 'client_change' ORDER BY rowid DESC LIMIT 1`).get();
+  const n0 = db.prepare(`SELECT COUNT(*) n FROM activities WHERE event_type = 'client_change'`).get().n;
+  /* brand.save: PUT /api/accounts/<brand> { act, target_roas } (pages/settings/model.js goalWrites) */
+  const own = await ah(CLIENT, 'PUT', '/api/accounts/brand_alpha', { act: 'brand_alpha', target_roas: 3.1 });
+  assert.equal(own.status, 200, JSON.stringify(own.j));
+  let row = log();
+  assert.ok(row && /\(client\)$/.test(row.actor) && /Nick|nick@alpha\.com/.test(row.actor), JSON.stringify(row));
+  assert.match(row.summary, /changed/);
+  assert.equal((await ah(CLIENT, 'PUT', '/api/accounts/brand_beta', { act: 'brand_beta', target_roas: 9 })).status, 403, 'another brand by path');
+  assert.equal((await ah(CLIENT, 'PUT', '/api/accounts/brand_alpha', { act: 'brand_beta', target_roas: 9 })).status, 403, 'another brand in the body');
+  assert.equal((await ah(CLIENT, 'PUT', '/api/accounts/brand_alpha', { id: 'brand_alpha', target_roas: 3 })).status, 403, 'an id key is not a brand field (why v6 sends act)');
+  assert.equal((await ah(CLIENT, 'PUT', '/api/accounts/brand_alpha', { act: 'brand_alpha', slack_channel: 'C0X' })).status, 403, 'only the goal fields');
+  /* rules.save: PUT /api/brand/rules { act, rules } on the profit worker */
+  const rules = await pf(CLIENT, 'PUT', '/api/brand/rules', { act: 'brand_alpha', rules: { cr_min_days: 4 } });
+  assert.equal(rules.status, 200, JSON.stringify(rules.j));
+  row = log();
+  assert.ok(row && /\(client\)$/.test(row.actor), JSON.stringify(row));
+  assert.equal((await pf(CLIENT, 'PUT', '/api/brand/rules', { act: 'brand_beta', rules: { cr_min_days: 9 } })).status, 403);
+  assert.equal((await pf(CLIENT, 'PUT', '/api/brand/rules?act=brand_alpha', { act: 'brand_beta', rules: { cr_min_days: 9 } })).status, 403);
+  assert.equal(db.prepare(`SELECT COUNT(*) n FROM activities WHERE event_type = 'client_change'`).get().n, n0 + 2, 'one Change Log row per saved change, none for a refused one');
+  assert.notEqual(db.prepare(`SELECT target_roas FROM brands WHERE id = 'brand_beta'`).get()?.target_roas, 9, 'beta untouched');
+});
+
 await check('See as client (2026-12-01 recheck): the preview session lasts two hours, reads, never writes on either worker, and does not stamp the client as seen', async () => {
   const p = await ah(OWNER, 'POST', '/api/clients/preview', { email: 'nick@alpha.com' });
   assert.equal(p.status, 200, JSON.stringify(p.j)); assert.equal(p.j.preview, true);
