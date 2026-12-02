@@ -3,6 +3,7 @@
    totals row, and "Early" on a video still under its wait window (less than 2x the goal cost per sale spent).
    Reads and the shared head: page.js. No load(). */
 
+import { fixedLine } from '../../sources.js';
 import { h, swap, empty, pill } from '../../kit.js';
 import { money, num, x } from '../../fmt.js';
 import { mount, cleanup, pic, src } from './page.js';
@@ -53,6 +54,8 @@ function drawVideos(body, ctx, st) {
 export default {
   title: 'Creators',
   controls: [],
+  /* the v7 attribution line: sales, cost per sale and ROAS are Triple Whale, last platform click */
+  attrLine: fixedLine('tw_pixel'),
   render(el, ctx) { mount(el, ctx, 'videos', drawVideos); },
   cleanup,
 };

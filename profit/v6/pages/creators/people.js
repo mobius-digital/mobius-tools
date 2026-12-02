@@ -3,6 +3,7 @@
    goal, and how long since their last video. What a creator is paid is never drawn here.
    Reads and the shared head: page.js. No load(). */
 
+import { fixedLine } from '../../sources.js';
 import { h, swap, empty, pill, miniBullet } from '../../kit.js';
 import { money, num } from '../../fmt.js';
 import { mount, cleanup, src } from './page.js';
@@ -47,6 +48,8 @@ function drawPeople(body, ctx, st) {
 export default {
   title: 'Creators',
   controls: [],
+  /* the v7 attribution line: sales, cost per sale and ROAS are Triple Whale, last platform click */
+  attrLine: fixedLine('tw_pixel'),
   render(el, ctx) { mount(el, ctx, 'people', drawPeople); },
   cleanup,
 };

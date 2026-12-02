@@ -18,8 +18,9 @@ await useFixtures();
 
 /* the pages with credited numbers (sales, orders, ROAS or CPA counted by a model), and pages without */
 const ATTRIBUTED = ['home/index', 'ads/channels', 'ads/orders', 'ads/meta', 'ads/google', 'ads/tiktok', 'creative/what-works', 'store/website',
-  'customers/overlap', 'email/overview', 'email/campaigns', 'email/flows', 'sale-day/index', 'reports/weekly', 'reports/monthly', 'data/index'];
-const PLAIN = ['ads/amazon', 'store/sales', 'store/products', 'customers/value', 'plan/pace', 'plan/profit', 'changes/index', 'settings/index', 'creative/library', 'my-day/index'];
+  'customers/overlap', 'email/overview', 'email/campaigns', 'email/flows', 'sale-day/index', 'reports/weekly', 'reports/monthly', 'data/index',
+  'creators/videos', 'creators/people', 'meetings/team', 'meetings/client', 'store/products'];
+const PLAIN = ['ads/amazon', 'store/sales', 'customers/value', 'plan/pace', 'plan/profit', 'changes/index', 'settings/index', 'creative/library', 'my-day/index'];
 const mod = async k => (await import('../pages/' + k + '.js')).default;
 const lineFor = async (k, look, extra = {}) => {
   const m = await mod(k);
@@ -63,6 +64,15 @@ await ok('the platform model names the platform and its own window, never a numb
   assert.equal(S.attrLineFor({ look: 'v7', controls: ['attribution'], model: 'lc_last' }).window, '30 day click');
 });
 
+await ok('the platform model saved, then a page with every platform: the line names each platform’s own count', async () => {
+  for (const k of ['home/index', 'ads/channels', 'store/website', 'sale-day/index', 'reports/weekly']) {
+    const L = await lineFor(k, 'v7', { model: 'platform' });
+    assert.equal(L.model, 'Each platform’s own count', k);
+    assert.equal(L.window, 'Each platform’s own setting', k);
+    assert.equal(L.source.id, 'mixed', k);
+  }
+});
+
 await ok('a fixed page (Channel overlap, Email and SMS) names its own model and offers no Change', async () => {
   const o = await lineFor('customers/overlap', 'v7');
   assert.equal(o.model, 'Triple Whale, linear (all clicks)'); assert.equal(o.change, false);
@@ -77,13 +87,25 @@ await ok('freshness: the credit source’s own as-of, then the page’s', () => 
   assert.equal(S.attrLineFor({ look: 'v7', controls: ['attribution'] }).asOf, null);
 });
 
-await ok('help: every model says what it is best for, when to use it and its window', () => {
+await ok('help: every model says what it is best for, when to use it and its window; not connected says only what it is', () => {
+  const DASH = new RegExp('[' + String.fromCharCode(0x2013, 0x2014) + ']');
   for (const m of S.ATTRIBUTION_MODELS) {
     const x = S.modelHelp(m.id, 'meta');
-    assert.ok(x.best && x.when && x.window, m.id);
-    assert.ok(!new RegExp('[' + String.fromCharCode(0x2013, 0x2014) + ']').test(x.best + x.when), m.id + ' has no em or en dash');
+    assert.ok(x.best, m.id);
+    if (m.send) assert.ok(x.when && x.window, m.id + ' has when and window');
+    else { assert.equal(x.when, undefined, m.id + ' no when'); assert.equal(x.window, undefined, m.id + ' no guessed window'); }
+    assert.ok(!DASH.test(x.best + (x.when || '')), m.id + ' has no em or en dash');
+    assert.ok(!/Not connected/.test(x.best + (x.when || '')), m.id + ' leaves Not connected to the row note');
   }
-  for (const p of [null, 'meta', 'google']) for (const r of S.pickerModels(p, null)) assert.ok(r.help && r.help.best && r.help.when && r.help.window, (p || 'mixed') + ' ' + r.label);
+  for (const p of [null, 'meta', 'google']) for (const r of S.pickerModels(p, null)) {
+    assert.ok(r.help && r.help.best, (p || 'mixed') + ' ' + r.label);
+    if (r.note === 'Not connected') assert.ok(!r.help.when && !r.help.window, r.label + ' not connected: best only');
+    else assert.ok(r.help.when && r.help.window, (p || 'mixed') + ' ' + r.label);
+  }
+  /* Google is not "ads manager", and the platform count is never said to run high */
+  assert.equal(S.modelHelp('platform', 'google').best, 'Matching what Google Ads shows.');
+  assert.ok(/more or fewer than Triple Whale/.test(S.modelHelp('platform', 'google').when));
+  assert.ok(/Google Ads\./.test(S.modelWindow('platform', 'google').tip));
 });
 
 await ok('the picker help shows in the new look only; the old look’s picker is unchanged', () => {

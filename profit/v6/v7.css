@@ -133,7 +133,7 @@
 :root[data-look="v7"] .phead:has(> .sr:only-child) + .v7-attr-slot { margin-top: 0; }
 :root[data-look="v7"] .v7-attr { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 0; margin: 0; max-width: none; font-size: 12.5px; line-height: 20px; color: var(--muted); }
 :root[data-look="v7"] .va-p { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
-:root[data-look="v7"] .va-p + .va-p::before { content: ''; flex: none; width: 3px; height: 3px; margin: 0 10px 0 4px; border-radius: 50%; background: var(--line-strong); }
+:root[data-look="v7"] .va-p + .va-p::before { content: ''; flex: none; width: 3px; height: 3px; margin: 0 10px; border-radius: 50%; background: var(--line-strong); }
 :root[data-look="v7"] .va-k { color: var(--muted); }
 :root[data-look="v7"] .va-p b { font-weight: 600; color: var(--ink-2); }
 :root[data-look="v7"] .va-p b[tabindex] { cursor: help; text-decoration: underline dotted var(--line-strong); text-underline-offset: 3px; }

@@ -525,8 +525,8 @@ function drawAttr() {
     const win = h('b', { tabindex: L.windowTip ? '0' : null }, L.window);
     if (L.windowTip) tooltip(win, L.windowTip);
     const ms = L.asOf != null ? (typeof L.asOf === 'number' ? L.asOf : Date.parse(L.asOf)) : NaN;
-    const fresh = isFinite(ms) ? h('span', { class: 'va-t', title: zoneTime(ms, { day: true }) }, relativeTime(ms)) : null;
-    const model = h('b', null, L.model);
+    const fresh = isFinite(ms) ? h('span', { class: 'va-t', title: zoneTime(ms, { day: true }) }, 'read ' + relativeTime(ms)) : null;
+    const model = h('b', { tabindex: L.change ? null : '0' }, L.model);
     if (!L.change) tooltip(model, 'This page always counts this way');
     let change = null;
     if (L.change) { change = h('button', { type: 'button', class: 'va-ch', 'aria-label': 'Change the attribution model' }, 'Change'); change.addEventListener('click', openPicker); }

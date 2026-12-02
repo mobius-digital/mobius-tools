@@ -8,6 +8,7 @@
    Finish sends v6: true: nothing is posted to Slack and no model is called.
    The page has no load(): it loads inside render, so a newer saved read (lx:fresh) never redraws a call mid typing. */
 
+import { fixedLine } from '../../sources.js';
 import { h, ic, pill, addStyles, svgNode, swap } from '../../kit.js';
 import { block } from '../../kit/blocks.js';
 import { kpiTile } from '../../kit/tile.js';
@@ -73,6 +74,8 @@ export function meetingPage(kind) {
   return {
     title: kind === 'client' ? 'Client call' : 'Team meeting',
     controls: [],
+    /* the v7 attribution line: the call's numbers are Triple Whale, last platform click (FROZEN_MODEL) */
+    attrLine: fixedLine(FROZEN_MODEL),
     render(root, ctx) {
       addStyles('mt-css', CSS);
       C = controller(root, ctx, kind);

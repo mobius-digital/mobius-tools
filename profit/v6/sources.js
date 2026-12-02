@@ -175,7 +175,7 @@ export function pickerModels(platform = null, brand = null) {
     const name = (SOURCES[p.id] || { name: p.id }).name;
     const linked = !c || c.includes(p.id);
     const help = modelHelp('platform', p.id);
-    if (!p.reads || !linked) return { id: PLAT_PREFIX + p.id, label: name, logo: p.id, use: name + '’s own count.', disabled: true, note: 'Not connected', help };
+    if (!p.reads || !linked) return { id: PLAT_PREFIX + p.id, label: name, logo: p.id, use: name + '’s own count.', disabled: true, note: 'Not connected', help: { best: help.best } };
     if (platform === p.id) return { id: 'platform', label: name, logo: p.id, use: name + '’s own count, as its ads manager shows it.', disabled: false, note: null, help };
     return { id: PLAT_PREFIX + p.id, label: name, logo: p.id, use: name + '’s own count.', disabled: true, note: 'On its own page', help };
   });
@@ -225,16 +225,21 @@ export function modelsFor(brand) {
 export const MODEL_HELP = {
   tw_first: { best: 'Seeing which ads bring new people in.', when: 'You are judging prospecting ads, the ones that start the journey.' },
   tw_pixel: { best: 'Day to day buying calls. The brand default.', when: 'You are deciding what to cut, keep or scale. It credits the last ad clicked on each platform.' },
-  tw_triple: { best: 'One view that blends clicks with the pixel.', when: 'Not connected here yet.' },
-  tw_triple_views: { best: 'Counting ads people saw but did not click.', when: 'Not connected here yet.' },
-  platform: { best: 'Matching what the ads manager shows.', when: 'You are checking a number against the platform. It usually counts more than the pixel, so never judge an ad on it alone.' },
+  /* not connected: what it is, nothing else (the row's note says "Not connected" once; no window is guessed) */
+  tw_triple: { best: 'One view that blends clicks with the pixel.' },
+  tw_triple_views: { best: 'Counting ads people saw but did not click.' },
+  platform: { best: 'Matching what {manager} shows.', when: 'You are checking a number against the platform. It can count more or fewer than Triple Whale, so never judge an ad on it alone.' },
   lc_last: { best: 'Our own tracking, the last ad clicked on each platform.', when: 'You are checking our tracking against Triple Whale before the switch.' },
   lc_first: { best: 'Our own tracking, the first ad clicked.', when: 'You are checking our tracking against Triple Whale on prospecting ads.' },
   tw_last: { best: 'The last click on any channel, email included.', when: 'You want the channel that closed the order, paid or not.' },
   tw_linear: { best: 'Sharing credit evenly across every click.', when: 'You want every ad on the path to get its part.' },
 };
+/* each platform's own tool, by its own name ('the window set in Google Ads', never "ads manager" for Google) */
+const MANAGER = { meta: 'Meta Ads Manager', google: 'Google Ads', tiktok: 'TikTok Ads Manager', snapchat: 'Snapchat Ads Manager', youtube: 'Google Ads', pinterest: 'Pinterest Ads' };
 const ownName = platform => (SOURCES[platform] || { name: 'The platform' }).name;
 const possessive = n => n + '’s';
+/* the platform model: its platform, or 'mixed' on a page with every platform (Home, All channels, Website, Sale day,
+   Reports): the reads there send model=platform too, and each platform answers with its own count */
 const ownFor = (id, platform) => (id === 'platform' ? platform || 'mixed' : ownOf(id));
 /** The window a model's numbers use (see the note above). -> { label, tip } */
 export function modelWindow(id, platform = null) {
@@ -242,18 +247,24 @@ export function modelWindow(id, platform = null) {
   const m = own ? null : modelOf(id);
   if (m && m.lc) return { label: '30 day click', tip: `${APP_NAME}’s own tracking counts clicks up to 30 days before the order.` };
   if (m && m.tw) return { label: 'Lifetime', tip: 'Triple Whale credits any earlier ad click, with no cutoff, on the day of the order. There is no window setting here.' };
+  if (own === 'mixed') return { label: 'Each platform’s own setting', tip: `Each ad platform counts with the window set in its own tool (Meta Ads Manager, Google Ads, TikTok Ads Manager). ${APP_NAME} does not read or change them.` };
   const n = ownName(own);
-  return { label: possessive(n) + ' own setting', tip: `${n} counts with the window set in its own ads manager. ${APP_NAME} does not read or change it.` };
+  return { label: possessive(n) + ' own setting', tip: `${n} counts with the window set in ${MANAGER[own] || 'its own tool'}. ${APP_NAME} does not read or change it.` };
 }
-/** The help for a model id (platform_<id> and 'platform' read as that platform's own count). -> { best, when, window } */
+/** The help for a model id (platform_<id> and 'platform' read as that platform's own count). -> { best, when, window };
+    a model with no read behind it (Not connected) carries only best. */
 export function modelHelp(id, platform = null) {
   const own = ownFor(id, platform);
-  const h = MODEL_HELP[own ? 'platform' : modelOf(id).id] || MODEL_HELP[DEFAULT_MODEL];
-  return { ...h, window: modelWindow(id, platform).label };
+  const m = own ? null : modelOf(id);
+  const h = MODEL_HELP[own ? 'platform' : m.id] || MODEL_HELP[DEFAULT_MODEL];
+  const best = h.best.replace('{manager}', own === 'mixed' ? 'each platform’s own tool' : MANAGER[own] || 'the platform');
+  if (m && !m.send) return { best };
+  return { best, when: h.when, window: modelWindow(id, platform).label };
 }
 /** The model in plain words for the line: 'Triple Whale, last click', 'Meta’s own count', '<app>, last click'. */
 export function modelPlain(id, platform = null) {
   const own = ownFor(id, platform);
+  if (own === 'mixed') return 'Each platform’s own count';
   if (own) return possessive(ownName(own)) + ' own count';
   const m = modelOf(id);
   if (m.lc) return m.label;
@@ -262,8 +273,14 @@ export function modelPlain(id, platform = null) {
 /** The data source behind a model's credited numbers: { id, name }. */
 export function modelSource(id, platform = null) {
   const own = ownFor(id, platform);
+  if (own === 'mixed') return { id: 'mixed', name: 'Each ad platform' };
   if (own) return { id: SOURCES[own] ? own : 'mixed', name: ownName(own) };
   return modelOf(id).lc ? { id: 'app', name: APP_NAME } : { id: 'triple_whale', name: 'Triple Whale' };
+}
+/** A fixed line for a page that always counts with one model (Creators, Meetings, Products): fixedLine('tw_pixel'). */
+export function fixedLine(id, platform = null) {
+  const w = modelWindow(id, platform);
+  return { model: modelPlain(id, platform), logo: modelLogo(id, platform), window: w.label, windowTip: w.tip, source: modelSource(id, platform) };
 }
 /** attrLineFor({ look, controls, attr, model, platform, sources, asOf }): the line over a page's numbers, or null.
       look      'v7' draws it; 'v6' (the old look) never does.
@@ -282,8 +299,8 @@ export function attrLineFor({ look, controls = [], attr = null, model = DEFAULT_
     const source = fixed.source || { id: 'triple_whale', name: 'Triple Whale' };
     return { model: fixed.model, logo: fixed.logo || source.id, window: fixed.window, windowTip: fixed.windowTip || null, source, asOf: at(source.id) ?? asOf ?? null, change: false };
   }
-  /* the platform model off a platform's page has no own count to name: the line says the default instead */
-  const id = model === 'platform' && !platform ? DEFAULT_MODEL : model;
+  /* the platform model on a page with every platform names each platform's own count: that is what its reads sent */
+  const id = model;
   const w = modelWindow(id, platform);
   const source = modelSource(id, platform);
   return { model: modelPlain(id, platform), logo: modelLogo(id, platform) || source.id, window: w.label, windowTip: w.tip, source, asOf: at(source.id) ?? asOf ?? null, change: true };
