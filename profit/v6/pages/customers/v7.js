@@ -98,7 +98,7 @@ export function renderV7(el, ctx, d) {
   const ov = d.paths ? M.overlapFrom(d.paths, mctx) : null;
   const paths = ov && ov.state === 'ok' ? pathList(ov) : null;
   /* the Venn first (Triple Whale's Channel Overlap), the ranked paths under it */
-  const venn = d.paths ? vennOverlap(d.paths, cur) : null;
+  const venn = d.paths ? vennPicker(d.paths, cur) : null;
   if (venn) page.append(sec('Which ad channels reached the same buyers', (ctx.win.label ? ctx.win.label + ', ' : '') + (ctx.win.dates || '') + ', orders with an ad click', venn));
   if (paths) page.append(sec('Which ads buyers clicked before they ordered', (ctx.win.label ? ctx.win.label + ', ' : '') + (ctx.win.dates || '') + ', orders with an ad click', paths));
 
@@ -185,10 +185,10 @@ function pathList(ov) {
    whose paid clicks were exactly those channels); orders that touched only other channels are left out and said so.
    Hover a region: which channels, the orders and the sales. */
 const VCOL = { Meta: '--src-meta', Google: '--src-google', TikTok: '--src-tiktok', Pinterest: '--src-pinterest', Snapchat: '--src-snapchat' };
-function vennOverlap(paths, cur) {
+function vennOverlap(paths, cur, pick) {
   const chans = (paths && paths.channels) || [];
   if (chans.length < 2) return null;
-  const top = chans.slice(0, 3);
+  const top = (pick && pick.length >= 2 ? chans.filter(c => pick.includes(c)) : chans).slice(0, 3);
   const k = top.length;
   /* region counts by membership mask over the top channels (bit i = top[i]) */
   const region = new Map();
@@ -289,6 +289,34 @@ function vennOverlap(paths, cur) {
   return h('div', { class: 'cv-venn3' + (kk === 3 ? ' three' : '') }, pic, side);
 }
 
+/* the channel chips under the Venn, like Triple Whale: pick two or three channels to compare (the three that touched
+   the most orders to start); the Venn redraws in place */
+function vennPicker(paths, cur) {
+  const chans = ((paths && paths.channels) || []).filter(c => c !== 'Other ads');
+  if (chans.length < 2) return null;
+  let pick = chans.slice(0, 3);
+  const box = h('div', { class: 'cv-vbox' });
+  const chips = h('div', { class: 'cv-vchips', role: 'group', 'aria-label': 'Channels to compare' });
+  const draw = () => {
+    const v = vennOverlap(paths, cur, pick);
+    box.replaceChildren(...[v, chips].filter(Boolean));
+    chips.replaceChildren(...chans.slice(0, 6).map(c => {
+      const on = pick.includes(c);
+      const id = chId(c);
+      const b = h('button', { type: 'button', class: 'cv-vchip' + (on ? ' on' : ''), 'aria-pressed': String(on), style: { '--vc': 'var(' + (VCOL[c] || '--muted') + ')' } },
+        id ? (() => { const n = svgNode(sourceLogo(id, 14)); n.setAttribute('aria-hidden', 'true'); return n; })() : null, h('span', null, c));
+      b.addEventListener('click', () => {
+        if (on) { if (pick.length <= 2) return; pick = pick.filter(x => x !== c); }
+        else { pick = [...pick, c]; if (pick.length > 3) pick = pick.slice(1); }
+        draw();
+      });
+      return b;
+    }));
+  };
+  draw();
+  return box;
+}
+
 /* the cohort grid (Peel / Triple Whale style): oldest first so the triangle reads down, months since first order
    across, cumulative sales per customer shaded, the month each cohort paid back its cost to win outlined, and the
    average weighted by customers */
@@ -324,6 +352,12 @@ function cohortGrid(cohorts, cur) {
 }
 
 const CSS = `
+.cv-vbox { display: grid; gap: 14px; }
+.cv-vchips { display: flex; flex-wrap: wrap; gap: 8px; }
+.cv-vchip { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px; border: 0; border-radius: 999px; background: var(--surface-2); color: var(--muted); font: 500 12.5px inherit; box-shadow: inset 0 0 0 1px var(--line); cursor: pointer; transition: transform 160ms var(--ease-out), background-color 160ms ease; }
+.cv-vchip:active { transform: scale(.97); }
+.cv-vchip.on { background: color-mix(in oklab, var(--vc) 12%, var(--surface)); color: var(--ink); box-shadow: inset 0 0 0 1.5px var(--vc); }
+.cv-vchip .ic, .cv-vchip svg { width: 14px; height: 14px; }
 .cv-venn3 { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 28px; align-items: center; }
 .cv-venn3 .cv-vpic { position: relative; display: grid; place-items: center; min-width: 0; }
 .cv-venn3 .cv-vpic svg { overflow: visible; }
