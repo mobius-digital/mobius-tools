@@ -150,7 +150,7 @@ export async function websiteReport(env, act, from, to, pfrom, pto) {
        A failed visits read is not cached (_nocache), so the new look never sits on event counts for an hour. */
     const EVF = { filter: { fieldName: 'eventName', inListFilter: { values: ['add_to_cart', 'begin_checkout'] } } };
     const vranges = pfrom ? [{ startDate: from, endDate: to, name: 'cur' }, { startDate: pfrom, endDate: pto, name: 'prev' }] : [{ startDate: from, endDate: to, name: 'cur' }];
-    const visits = dim => ga4(env, P, { dateRanges: vranges, dimensions: [...(dim ? [{ name: dim }] : []), { name: 'eventName' }], metrics: [{ name: 'sessions' }], dimensionFilter: EVF, limit: 5000 });
+    const visits = dim => ga4(env, P, { dateRanges: vranges, dimensions: [...(dim ? [{ name: dim }] : []), { name: 'eventName' }], metrics: [{ name: 'sessions' }], dimensionFilter: EVF, orderBys: [{ metric: { metricName: 'sessions' }, desc: true }], limit: 5000 });
     const [tot, prev, byDay, prevDay, chan, land, dev, nvr, src, vTot, vDev, vLand] = await Promise.all([
       ga4(env, P, { dateRanges: range, metrics: G4M.map(name => ({ name })) }),
       pfrom ? ga4(env, P, { dateRanges: [{ startDate: pfrom, endDate: pto }], metrics: G4M.map(name => ({ name })) }).catch(() => null) : null,
