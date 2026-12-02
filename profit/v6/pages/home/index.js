@@ -982,11 +982,12 @@ class HomePage {
         }
         const LBL = { meta: 'Meta', google: 'Google', tiktok: 'TikTok', email: 'Email and SMS', amazon: 'Amazon' };
         const rows = (credit.rows || []).filter(r => r.nc > 0 && r.id !== 'rest').sort((x, y) => y.nc - x.nc);
-        const credited = rows.reduce((t, r) => t + r.nc, 0);
-        const rest = m.value != null ? Math.max(0, m.value - credited) : null;
-        const list = rows.length ? barList({ rows: [...rows.map(r => ({ id: r.id, label: LBL[r.id] || r.label || r.id, logo: r.id === 'email' ? 'klaviyo' : r.id, value: r.nc })), ...(rest ? [{ id: 'rest', label: 'Not credited to an ad', value: rest, kind: 'part' }] : [])],
-          format: 'count', share: true, label: 'New customers by channel' }).el : null;
-        return h('div', { class: 'hm-sc' }, top, chart, list);
+        /* NUM-5 (review 2026-12-01): the channels overlap (one customer credited to two channels counts in each), so
+           they are not summed, carry no share and no "Not credited to an ad" row is worked out from them. */
+        const list = rows.length ? barList({ rows: rows.map(r => ({ id: r.id, label: LBL[r.id] || r.label || r.id, logo: r.id === 'email' ? 'klaviyo' : r.id, value: r.nc })),
+          format: 'count', share: false, label: 'New customers by channel' }).el : null;
+        const note = rows.length ? h('p', { class: 'hm-note muted' }, HD.NC_OVERLAP_NOTE) : null;
+        return h('div', { class: 'hm-sc' }, top, chart, list, note);
       }, 'new customers'));
     holder.append(el);
     return holder;

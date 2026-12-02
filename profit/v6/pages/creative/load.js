@@ -72,7 +72,7 @@ export function openLoad({ sheet, act, card, onDone } = {}) {
       });
       const nameIn = h('input', { class: 'inp', value: L.state.names[a.file_id] || '', 'aria-label': 'Name in Meta' });
       nameIn.addEventListener('input', () => { if (L.setName(a.file_id, nameIn.value)) nameIn.value = L.state.names[a.file_id] || ''; sync(); });
-      const linkIn = h('input', { class: 'inp', value: L.state.links[a.file_id] || '', placeholder: 'https://', disabled: held, dataset: { held: held ? '1' : '0' }, 'aria-label': 'Link' });
+      const linkIn = h('input', { class: 'inp', value: L.state.links[a.file_id] || '', placeholder: 'Empty: the brief or ad set link', disabled: held, dataset: { held: held ? '1' : '0' }, 'aria-label': 'Link' });
       linkIn.addEventListener('input', () => { if (L.setLink(a.file_id, linkIn.value)) linkIn.value = L.state.links[a.file_id] || ''; sync(); });
       return h('div', { class: 'ld-ad' + (held ? ' held' : ''), dataset: { row: a.file_id } },
         h('label', { class: 'ld-pick' }, tick),

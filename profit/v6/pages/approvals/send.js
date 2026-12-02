@@ -8,8 +8,8 @@
      report.send    { act, period, start }        Send (only once How we read it is approved)
      report.send    { act, period, start, to: 'team' }
      report.skip    { act, period, start }        Do not send
-     report.summary { act, period, start, summary }   kept for parity; on screen a report's words are its read, edited
-                                                  and approved on the brand's Reports page (v5 editSheet does the same)
+     (a report's words are its read, edited and approved on the brand's Reports page; report.summary, which wrote
+      past that flow, is gone: WRITES-25)
    An answer with `error` in a 200 body is a failure: it throws the server's words. */
 
 import { write } from '../../write.js';
@@ -26,7 +26,6 @@ export function makeSend(i, { send = write } = {}) {
     skip: async () => checked(await send(brief ? 'brief.skip' : 'report.skip', { ...key })),
     savePost: async text => checked(await send('brief.post', { act: i.act_id, date: i.day, text: String(text == null ? '' : text) })),
     resetPost: async () => checked(await send('brief.post', { act: i.act_id, date: i.day, text: '', reset: true })),
-    saveSummary: async text => checked(await send('report.summary', { act: i.act_id, period: i.period, start: i.day, summary: String(text == null ? '' : text) })),
   };
 }
 

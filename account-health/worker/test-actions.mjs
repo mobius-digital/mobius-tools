@@ -42,6 +42,8 @@ await check('rows: add (owner by roster name, kind and source cleaned), list ope
   assert.equal(e.owner, 'William'); assert.equal(e.due, '2026-10-20');
   const done = await markDone(env, a2.id, true, { by: 'cole@go-mobius-digital.com', how: 'tick' });
   assert.equal(done.status, 'done');
+  /* WRITES-28: the answer is the row as written */
+  assert.ok(done.done_at); assert.equal(done.done_by, 'cole@go-mobius-digital.com'); assert.equal(done.done_how, 'tick');
   assert.equal((await listActions(env, { act: 'brand_alpha', status: 'open' })).length, 1);
   assert.equal((await listActions(env, { act: 'brand_alpha', status: 'done' }))[0].id, a2.id);
   await markDone(env, a2.id, false);

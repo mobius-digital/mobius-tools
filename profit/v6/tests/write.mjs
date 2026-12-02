@@ -27,6 +27,26 @@ await ok('the body is JSON, the token header is set, the method and path come fr
   assert.deepEqual(JSON.parse(seen[0].init.body), { id: 'call_1', ops: [{ path: ['theme'], set: 'Black Friday' }] });
   globalThis.fetch = NO_NET;
 });
+await ok('WRITES-4: the five sign in writes go with no Authorization header (a held client session is not sent)', async () => {
+  setReader(null); setWriter(null);
+  const seen = [];
+  globalThis.fetch = async (url, init) => { seen.push({ name: String(url), init }); return answer(200, { ok: true }); };
+  for (const name of ['auth.google', 'auth.link', 'auth.redeem', 'auth.code', 'auth.verify']) await write(name, { t: 'x' });
+  assert.equal(seen.length, 5);
+  for (const x of seen) { assert.equal(x.init.headers.Authorization, undefined, x.name); assert.equal(x.init.headers['Content-Type'], 'application/json'); }
+  await write('actions.done', { id: 'a', done: true });
+  assert.equal(seen.at(-1).init.headers.Authorization, 'Bearer test-token-1');
+  globalThis.fetch = NO_NET;
+});
+await ok('WRITES-10: brand.save puts the brand in the path and takes id out of the body', async () => {
+  setReader(null); setWriter(null);
+  const seen = [];
+  globalThis.fetch = async (url, init) => { seen.push({ url: String(url), init }); return answer(200, { ok: true }); };
+  await write('brand.save', { id: 'brand_northlake_golf', target_cpa: 42 });
+  assert.equal(seen[0].url, workers().ah + '/api/accounts/brand_northlake_golf');
+  assert.deepEqual(JSON.parse(seen[0].init.body), { target_cpa: 42 });
+  globalThis.fetch = NO_NET;
+});
 await ok('a missing body sends {}', async () => {
   setReader(null); setWriter(null);
   let body = null;
@@ -119,7 +139,7 @@ await ok('a path with :id takes the brand from the body; a bad id is refused bef
   await write('brand.save', { id: 'brand_northlake_golf', target_roas: 3 });
   assert.equal(seen[0].url, workers().ah + '/api/accounts/brand_northlake_golf');
   assert.equal(seen[0].init.method, 'PUT');
-  assert.deepEqual(JSON.parse(seen[0].init.body), { id: 'brand_northlake_golf', target_roas: 3 });
+  assert.deepEqual(JSON.parse(seen[0].init.body), { target_roas: 3 });
   /* a path with no :id is sent as listed */
   await write('rules.save', { act: 'brand_northlake_golf', rules: { goal_meta: 2.8 } });
   assert.equal(seen[1].url, workers().profit + '/api/brand/rules');

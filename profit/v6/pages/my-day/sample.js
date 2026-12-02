@@ -28,7 +28,7 @@ function world(now = Date.now()) {
   if (W) return W;
   const today = ymd(now), day = n => ymd(now + n * 24 * H);
   const task = (ref, text, act, due, extra = {}) => ({ id: 'task:' + ref, ref, source: 'task', bucket: due < today ? 'late' : due <= today ? 'today' : 'week',
-    text, detail: '', brand: NAME[act] || '', act_id: act || '', due, from: extra.from || '', when: '', link: '', done: false, ...extra });
+    text, detail: '', brand: NAME[act] || '', act_id: act || '', due, from: extra.from || '', when: '', link: 'https://example.com/tasks/' + ref, done: false, ...extra });
   const card = (id, num, text, act, due, col) => ({ id: 'card:' + id + ':' + due, ref: id, source: 'card', bucket: due < today ? 'late' : due <= day(1) ? 'today' : 'week',
     text, num: ' ' + num, column: col, brand: NAME[act], act_id: act, due, detail: 'Statics, ' + col[0].toUpperCase() + col.slice(1) + ' column.', link: 'https://example.com/cards/' + id, done: false });
   W = {
@@ -184,7 +184,7 @@ export function sampleApply(name, body = {}, email) {
   }
   if (name === 'actions.add') {
     const ref = 'tk_new' + (w.nextTask++);
-    mine.unshift({ id: 'task:' + ref, ref, source: 'task', bucket: 'today', text: String(body.text || ''), detail: '', brand: NAME[body.act] || '', act_id: body.act || '', due: body.due || w.today, from: '', when: '', link: '', done: false });
+    mine.unshift({ id: 'task:' + ref, ref, source: 'task', bucket: 'today', text: String(body.text || ''), detail: '', brand: NAME[body.act] || '', act_id: body.act || '', due: body.due || w.today, from: '', when: '', link: 'https://example.com/tasks/' + ref, done: false });
     return { ok: true, id: ref };
   }
   return { ok: true, sample: true };

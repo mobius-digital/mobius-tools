@@ -19,7 +19,7 @@ import { session, brandBySlug } from '../../session.js';
 import { currentRoute, refresh } from '../../router.js';
 import { settingNow, saveSetting } from '../../data.js';
 import { windowFor, choice } from '../../window.js';
-import { createThread, threadKey, screenOf, contextLine, suggestionsFor, openHref, canApply, askIntent, newRunId, pageTitle, ASK_TITLE, FOOT, MAX_THREAD, REFUSED_HINT } from './model.js';
+import { createThread, threadKey, screenOf, contextLine, suggestionsFor, openHref, canApply, isViewer, askIntent, newRunId, pageTitle, ASK_TITLE, FOOT, MAX_THREAD, REFUSED_HINT } from './model.js';
 import { askSend, askApply, progressOf } from './reads.js';
 import { CSS, DOCK_MIN } from './styles.js';
 
@@ -95,6 +95,7 @@ export function closeAsk() { if (P) P.close(); }
 /** Open it (or focus it). { text } asks at once. */
 export function openAsk({ text } = {}) {
   if (typeof document === 'undefined') return null;
+  if (isViewer(session())) return null;   // WRITES-11: a read only login has no Ask (the worker refuses it)
   addStyles('ask-panel', CSS);
   if (!P) P = build();
   P.show();

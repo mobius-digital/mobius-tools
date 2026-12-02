@@ -1087,12 +1087,27 @@ async function allChannelsMany(env, ctx, accts, w, model) {
   const { results: nc } = await env.DB.prepare(`SELECT o.act_id, o.source, COUNT(*) n FROM tw_orders o WHERE o.act_id IN (${inList(acts.length, 3)}) AND o.date BETWEEN ?1 AND ?2 AND o.customer_id IS NOT NULL
     AND NOT EXISTS (SELECT 1 FROM tw_orders p WHERE p.act_id = o.act_id AND p.customer_id = o.customer_id AND p.date < o.date) GROUP BY o.act_id, o.source`).bind(w.from, w.to, ...acts).all().catch(() => ({ results: [] }));
   const ncBy = {}; for (const r of nc || []) (ncBy[r.act_id] ??= {})[r.source] = r.n;
+  /* NUM-5 (2026-12-01): tw_orders.source holds ONE platform per order (the first credited touch), but a click model
+     credits every platform on the order, as Triple Whale's own new customer count does. A paid platform's new
+     customers are the new customers' orders it is credited with under lastPlatformClick (tw_order_touch). */
+  const { results: ncT } = await env.DB.prepare(`SELECT t.act_id, t.platform source, COUNT(DISTINCT t.order_id) n FROM tw_order_touch t JOIN tw_orders o ON o.act_id = t.act_id AND o.order_id = t.order_id
+    WHERE t.act_id IN (${inList(acts.length, 3)}) AND t.model = 'lastPlatformClick' AND t.date BETWEEN ?1 AND ?2 AND o.customer_id IS NOT NULL
+    AND NOT EXISTS (SELECT 1 FROM tw_orders p WHERE p.act_id = o.act_id AND p.customer_id = o.customer_id AND p.date < o.date) GROUP BY t.act_id, t.platform`).bind(w.from, w.to, ...acts).all().catch(() => ({ results: [] }));
+  mergePaidNc(ncBy, ncT || []);
   return accts.map((a, i) => {
     const piv = pivs[a.act_id] || {};
     const g = twPlatformFrom(ctx, a, w, model, TW_PLAT.google, piv, atG[a.act_id] || {});
     const t = twPlatformFrom(ctx, a, w, model, TW_PLAT.tiktok, piv, atT[a.act_id] || {});
     return channelRows(ctx, a, w, meta[i], g, t, piv, ncBy[a.act_id] || {});
   });
+}
+/** The paid platforms' new customers from the touch counts (NUM-5), in place of the one-source-per-order counts;
+    email and organic keep tw_orders.source. Mutates and returns ncBy ({ brand: { source: n } }). The engine copy is
+    engine/worker/src/ads/channels.js mergePaidNc. */
+export const PAID_NC = ['meta', 'google', 'tiktok', 'pinterest'];
+export function mergePaidNc(ncBy, touchRows) {
+  for (const r of touchRows) if (PAID_NC.includes(r.source)) (ncBy[r.act_id] ??= {})[r.source] = r.n;
+  return ncBy;
 }
 async function storeMany(env, ctx, accts, w) {
   const acts = accts.map(a => a.act_id);

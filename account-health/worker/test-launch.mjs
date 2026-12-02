@@ -320,6 +320,11 @@ await check('a launch made before its test reached the library links up by numbe
 await check('undo from the toast archives a launched ad (the same metawrite undo)', async () => {
   const u = await mw.locusUndo(env, d, { act: 'brand_lucky', write: launched.write }, COLE);
   assert.ok(!u.error, u.error); assert.equal(objs[launched.ad_id].status, 'ARCHIVED');
+  /* WRITES-9: the launch row is archived at once, so loading the same ad into the same set again is not refused */
+  const row = db.prepare(`SELECT status, eff_status FROM p_launch WHERE id = ?`).get(launched.id);
+  assert.equal(row.eff_status, 'ARCHIVED'); assert.equal(row.status, 'ARCHIVED');
+  const again = await L.launchCreate(env, d, 'brand_lucky', form, COLE);
+  assert.ok(!again.duplicate, again.error); assert.ok(again.ok, again.error);
 });
 
 /* ---------------- the batch (2026-10-14): every approved ad of a Production card, the brief's copy ---------------- */
@@ -401,6 +406,9 @@ await check('batch create: one PAUSED ad per picked ad with the brief\'s words, 
   assert.deepEqual(p.ads.map(a => a.missing.length), [0, 0, 0]);
   assert.equal(p.ads[1].launched.length, 1, 'the launched ad says so'); assert.equal(p.ads[1].launched[0].ad_name, '415-2 | Still');
   assert.equal(p.cta, 'LEARN_MORE', 'the button the brand used last');
+  /* WRITES-18: the Check already refuses 415-2 (live in this set), so it never passes the Check and fails the Load */
+  const pv = await L.batchPreview(env, d, 'brand_lucky', { card_id: 'bb415', adset: '2300013', ads: [{ file_id: FILES.f1 }, { file_id: FILES.f2 }, { file_id: FILES.f3 }] }, COLE);
+  assert.ok(pv.ok, pv.error); assert.deepEqual(pv.rows.map(x => [!!x.ok, !!x.duplicate]), [[true, false], [false, true], [true, false]]);
   const n = graphPosts().length;
   const r2 = await L.batchCreate(env, d, 'brand_lucky', { card_id: 'bb415', adset: '2300013', ads: [{ file_id: FILES.f1 }, { file_id: FILES.f2 }, { file_id: FILES.f3 }] }, COLE);
   assert.ok(r2.ok, r2.error); assert.equal(r2.made, 2); assert.equal(r2.failed, 1);

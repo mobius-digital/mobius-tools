@@ -9,6 +9,7 @@ import { shopJourneyTick } from '../../../profit/worker/src/shopjourney.js';
 import { TW_ATTR_DELETE, TW_TOUCH_DELETE, TW_TOUCH_MIN, NOT_LC } from './twattrsql.js';
 import { storeSwitch, storeTag, STORE_SCOPE_LABEL, storeDaily, dayEndStamp } from '../../../profit/worker/src/storesource.js';
 import { adDayShort, noteTry, AD_SETTLE_MAX_TRIES } from './adsettle.js';
+import { creditTouches, touchId, aggKey, attrRows, orderTouchIds } from './twattr.js';
 /* Reports: brand setting reportScope:<brand> = 'all' keeps every channel in the store numbers (default: online store). */
 const reportScopeKey = act => `reportScope:${act}`;
 const NO_COMPARE_NOTE = 'No compare: the earlier period was counted on every channel.';
@@ -1799,7 +1800,8 @@ async function syncTwAttribution(env, acct, days = 7, range = null, opts = {}) {
       }
       for (const k of Object.keys(o.attribution || {})) seenModels.add(k);
       for (const model of TW_ATTR_MODELS) {
-        const tps = (o.attribution?.[model] || []).filter(t => t && t.adId);
+        /* NUM-3 (2026-12-01): a paid touch with no ad id (Performance Max) counts too (twattr.js creditTouches). */
+        const tps = creditTouches(o.attribution?.[model], twPlatform);
         if (!tps.length) continue;             // organic, direct, or a non-paid touch
         /* WEIGHTING FOLLOWS THE MODEL, and this was wrong at first.
            I split every order 1/n across its touchpoints, including the CLICK
@@ -1815,7 +1817,11 @@ async function syncTwAttribution(env, acct, days = 7, range = null, opts = {}) {
            order total: the platforms double-count each other, exactly as their
            UI shows and as the blended MER on the other tabs exists to avoid. */
         const w = LINEAR_MODELS.has(model) ? 1 / tps.length : 1;
-        if (o.order_id && TOUCH_MODELS.has(model)) for (const t of tps) touches.push([String(o.order_id), date, model, twPlatform(t.source), String(t.adId), w, t.clickDate ? String(t.clickDate).slice(0, 10) : null]);
+        if (o.order_id && TOUCH_MODELS.has(model)) {
+          /* ids unique inside the order, an id two platforms share kept apart (twattr.js orderTouchIds, NUM-4) */
+          const items = orderTouchIds(tps.map(t => { const p = twPlatform(t.source); return { id: touchId(t, p), platform: p, click: t.clickDate ? String(t.clickDate).slice(0, 10) : null }; }));
+          for (const x of items) touches.push([String(o.order_id), date, model, x.platform, x.id, w, x.click]);
+        }
         for (const t of tps) {
           /* PLATFORM COMES FROM THE TOUCHPOINT, and it is the piece that was
              missing. tw_ad_attr always held Google ad ids alongside Meta's, but
@@ -1824,10 +1830,11 @@ async function syncTwAttribution(env, acct, days = 7, range = null, opts = {}) {
              Meta" - which cannot separate Google from TikTok, and silently drops
              $419K of attributed revenue on these six brands. Storing the source
              makes a per-channel rollup a GROUP BY instead of a guess. */
-          const k = `${date}|${t.adId}|${model}`;
-          const cur = agg.get(k) || { rev: 0, ord: 0, platform: null };
+          /* platform is part of the key (NUM-4): two platforms sharing an ad id string never merge (twattr.js) */
+          const p = twPlatform(t.source);
+          const k = aggKey(date, touchId(t, p), model, p);
+          const cur = agg.get(k) || { rev: 0, ord: 0, platform: p };
           cur.rev += rev * w; cur.ord += w;
-          cur.platform ??= twPlatform(t.source);
           agg.set(k, cur);
         }
       }
@@ -1850,17 +1857,14 @@ async function syncTwAttribution(env, acct, days = 7, range = null, opts = {}) {
   await env.DB.prepare(TW_ATTR_DELETE)
     .bind(acct.act_id, start, end).run();
 
-  const rows = [...agg.entries()];
+  const rows = attrRows(agg);   // [date, ad_id, model, rev, ord, platform], ids unique per day and model
   // D1 caps a statement at 100 bound parameters; 7 columns -> 14 rows a chunk.
   for (let i = 0; i < rows.length; i += 14) {
     const chunk = rows.slice(i, i + 14);
     const sql = `INSERT INTO tw_ad_attr (act_id, date, ad_id, model, revenue, orders, platform) VALUES `
       + chunk.map((_, n) => `(?${n * 7 + 1},?${n * 7 + 2},?${n * 7 + 3},?${n * 7 + 4},?${n * 7 + 5},?${n * 7 + 6},?${n * 7 + 7})`).join(',');
     const binds = [];
-    for (const [k, v] of chunk) {
-      const [date, ad, model] = k.split('|');
-      binds.push(acct.act_id, date, ad, model, v.rev, v.ord, v.platform ?? null);
-    }
+    for (const [date, ad, model, rev, ord, platform] of chunk) binds.push(acct.act_id, date, ad, model, rev, ord, platform);
     await env.DB.prepare(sql).bind(...binds).run();
   }
   /* Order touches, same window, same delete-then-write rule as tw_ad_attr. */
@@ -9080,13 +9084,21 @@ Fields: ${fields}. Rules: when the person gives a range or says "compare", make 
          chat"); the Change Log said "someone in Locus in Locus" for the 36 changes of 2026-10-27. */
       const who = email || String(body.by || '').trim().slice(0, 80);
       try {
-        if (path === '/api/meta/live') return json(await metaLive(env, md, act, { campaign: url.searchParams.get('campaign') || body.campaign || null, season: url.searchParams.get('season') === '1' }));
+        if (path === '/api/meta/live') return json(await metaLive(env, md, act, { campaign: url.searchParams.get('campaign') || body.campaign || null, season: url.searchParams.get('season') === '1', today: url.searchParams.get('today') || null }));
         if (request.method !== 'POST') return json({ error: 'method not allowed' }, 405);
         if (!who && path !== '/api/google/write') return json({ error: 'Say who is making this change: add "by" to the body, e.g. "Cole via Claude chat". The admin key carries no name.' }, 400);
         /* kind url_suffix: the Locus tag standard as the account URL suffix (adtags.js), refused until the owner turns it on */
+        const suffixOwner = async () => {
+          const tok = (request.headers.get('Authorization') || '').replace(/^Bearer /, '');
+          if (env.ADMIN_TOKEN && tok === env.ADMIN_TOKEN) return true;
+          return String(email || '').toLowerCase() === String(env.OWNER_EMAIL || OWNER_EMAIL).toLowerCase();
+        };
+        /* v6 writes audit WRITES-5 (2026-12-01): a real URL suffix write is the owner's, as /api/adtags/apply is; the
+           team may still run it dry */
+        if (path === '/api/google/write' && body.kind === 'url_suffix' && body.dry === false && !body.validate && !(await suffixOwner())) return json({ error: 'Only the owner can change the Google URL suffix.' }, 403);
         if (path === '/api/google/write') return json(body.kind === 'url_suffix' ? await googleSuffixWrite(env, md, act, body, { who }) : await adsCampaignWrite(env, act, body));
         if (path === '/api/meta/undo') {
-          const r = await metaLocusUndo(env, md, { act, write: body.write }, { who });
+          const r = await metaLocusUndo(env, md, { act, write: body.write, force: body.force === true }, { who });
           if (r.ok && r.before && (r.level === 'campaign' || r.level === 'adset')) await syncedRow(r.level, r.object, r.before);
           if (r.ok && r.after?.created) await env.DB.prepare(`UPDATE meta_adsets SET status = 'ARCHIVED' WHERE adset_id = ?1`).bind(String(r.after.created)).run().catch(() => {});
           return json(r);
@@ -10516,6 +10528,12 @@ Fields: ${fields}. Rules: when the person gives a range or says "compare", make 
           cur = await acctOf(env, nb.id);
         }
         if (!cur) return json({ error: 'unknown account' }, 404);
+        /* v6 writes audit WRITES-21 (2026-12-01): hands off (goals.hands_off) is the owner's switch, on the server too;
+           a goals save that leaves it as it was stays open to the team */
+        if (body.goals && typeof body.goals === 'object' && !isOwner) {
+          const was = safeJson(cur.goals_json, {})?.hands_off ?? null, next = body.goals.hands_off ?? null;
+          if (JSON.stringify(was) !== JSON.stringify(next)) return json({ error: 'Only the owner can turn hands off on or off.' }, 403);
+        }
         const numOrKeep = (v, keep) => v === '' ? null : (v ?? keep);
         /* active (0/1) became status; a demo brand stays a demo unless it is switched on. */
         const status = body.active == null ? cur.status
