@@ -433,7 +433,8 @@ async function drawControls(ids, route) {
   } catch (e) { /* the clock or the source registry is not there yet: no controls rather than a broken bar */ }
   if (S.ctlRow) swap(S.ctlRow, ...nodes);
   const asOf = S.head.asOf;
-  if (asOf) chip.push(zoneTime(asOf));
+  /* the new look prints no read time on the page: the Refresh dot and its tooltip carry it */
+  if (asOf && !isV7()) chip.push(zoneTime(asOf));
   if (S.chipText) S.chipText.textContent = chip.length ? chip.join(' · ') : 'Dates and attribution';
   S.top.querySelector('.pchip-row').hidden = !nodes.length;
 }

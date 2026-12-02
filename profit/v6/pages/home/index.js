@@ -287,6 +287,8 @@ class HomePage {
       onReset: () => saveSetting(seededKey(this.b.id), null),
       shapes: ['number', 'spark', 'bars', 'line', 'split'],
       toolbar: [h('span', { class: 'hm-tb-note' }, winText(this.win))],
+      /* the new look's even grid: the Store MER line reads best across the whole row (kit/layout.js evenSpans) */
+      isFull: t => t.key === 'blk_mer' || (!!t.custom && ['line', 'split', 'bars'].includes(t.shape)),
       render: (t, { size }) => this.tile(t, size),
       onOpen: t => { if (!/^blk_/.test(t.key)) this.openMetric(t.key); } });
     page.append(grid.el);
@@ -837,7 +839,9 @@ class HomePage {
           series = br.map(x => ({ value: x.value, tick: bucketTick(x.key, g), tip: bucketLabel(x, g) + (x.full === false ? ` (${x.days} days)` : '') }));
         }
         if (!series || series.filter(p => p.value != null).length < 2) return notConnected(m.value != null ? `Store MER ${ratio(m.value)} for these dates. Pick a longer range for a line.` : HD.cleanError(m.stateNote) || 'No MER for these dates');
-        return h('div', { class: 'hm-mer' }, straightLine({ series, marks, format: 'ratio', width: isPhone() ? 420 : 560, height: 220, title: `Store MER ${grainLabel(g)}, ${win.dates}`, seriesLabel: 'Store MER' }),
+        /* the new look draws this block across the whole row (kit/layout.js evenSpans): drawn that wide, so its words stay
+           their own size instead of scaling up */
+        return h('div', { class: 'hm-mer' }, straightLine({ series, marks, format: 'ratio', width: isPhone() ? 420 : isV7() ? 1240 : 560, height: isV7() && !isPhone() ? 240 : 220, title: `Store MER ${grainLabel(g)}, ${win.dates}`, seriesLabel: 'Store MER' }),
           h('p', { class: 'hm-fn muted' }, 'Store sales: ' + M.scopeOf(m).label));
       }, 'Store MER'));
     return h('div', { class: 'hb-blk' }, el);

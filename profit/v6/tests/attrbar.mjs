@@ -112,9 +112,14 @@ await ok('Email and SMS register their reads with the top bar, so the one Refres
   assert.deepEqual(R.headSources([{ id: 'klaviyo', name: 'Klaviyo', reads: [fresh] }], now).map(x => x.state), ['ok']);
   assert.deepEqual(R.headSources([{ id: 'klaviyo', name: 'Klaviyo', reads: [fresh, old] }], now), [{ id: 'klaviyo', name: 'Klaviyo', asOf: now - 3 * 3600e3, state: 'stale' }]);
   assert.equal(R.headSources([{ id: 'triple_whale', name: 'Triple Whale', reads: [bad] }], now)[0].state, 'error');
+  /* no Klaviyo key: not a late or failed read, so the source is left out and the Refresh dot can turn green */
+  const noKey = { data: null, asOf: now - 60e3, error: 'Klaviyo is not connected for this brand. Add the key in Brand settings.' };
+  assert.deepEqual(R.headSources([{ id: 'klaviyo', name: 'Klaviyo', reads: [noKey, { ...noKey, asOf: null }] }], now), []);
+  assert.deepEqual(R.headSources([{ id: 'triple_whale', name: 'Triple Whale', reads: [fresh] }, { id: 'klaviyo', name: 'Klaviyo', reads: [noKey] }], now).map(x => [x.id, x.state]), [['triple_whale', 'ok']]);
   for (const f of ['overview', 'campaigns', 'flows']) {
     const src = read('pages/email/' + f + '.js');
-    assert.ok(/ctx\.setHead\(\{ ownModel: true, asOf: d\.asOf, sources: d\.sources \}\)/.test(src), 'email/' + f + ' registers asOf and sources');
+    /* the new look only: the old look keeps its own stamp and shows no top sync chip (it did not before) */
+    assert.ok(/ctx\.setHead\(\{ ownModel: true, \.\.\.\(isV7\(\) \? \{ asOf: d\.asOf, sources: d\.sources \} : \{\}\) \}\)/.test(src), 'email/' + f + ' registers asOf and sources in the new look only');
     assert.ok(/sources: headSources\(/.test(src), 'email/' + f + ' builds its sources');
   }
 });

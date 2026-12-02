@@ -1,7 +1,9 @@
 /* The Home tile grid (Cole rule 11, like Triple Whale Summary): Edit layout to move, resize, add, remove, sections,
    custom tiles and "Reset to default layout" (asks in the page first); every change saves as it is made, Done leaves; the layout is saved per person AND brand (kit/layout.js). Drag follows the pointer 1:1; the keyboard does
    all of it too; reduced motion drops the slide.
-     tileGrid({ id, brandId, catalog, defaults, render, onOpen, shapes, toolbar })
+     tileGrid({ id, brandId, catalog, defaults, render, onOpen, shapes, toolbar, isBlock })
+       isBlock(tile) -> true for a chart or list tile (the new look's even grid; default kit/layout.js isBlockTile)
+       isFull(tile)  -> true for a block that always takes the whole row there (a line chart; default isFullTile)
        catalog: [{ key, label, group, note }]    the data points a tile can show (from defs.js / metrics.js keys)
        defaults: { items: [{ key, size, kind?, title? }] }   the starting layout
        render(tile, { size }) -> Node             the tile's content (the page draws its numbers from metrics.js)
@@ -13,7 +15,7 @@ import { h, ic } from '../kit.js';
 import { popover, toast, confirm } from './overlay.js';
 import { reduced } from '../motion.js';
 import { isV7 } from '../look.js';
-import { SIZES, loadLayout, saveLayout, resetLayout, moveTile, nudgeTile, resizeTile, stepSize, addTile, removeTile, addSection } from './layout.js';
+import { SIZES, evenSpans, isBlockTile, isFullTile, loadLayout, saveLayout, resetLayout, moveTile, nudgeTile, resizeTile, stepSize, addTile, removeTile, addSection } from './layout.js';
 
 const SIZE_LABEL = { s: 'S', m: 'M', l: 'L', wide: 'Wide' };
 const SHAPE_LABEL = { number: 'Number', spark: 'Number and line', bars: 'Bars by day', line: 'Line with compare', split: 'Split by source' };
@@ -146,6 +148,8 @@ export function tileGrid(o = {}) {
       e.preventDefault(); grip.setPointerCapture(e.pointerId);
       const r0 = node.getBoundingClientRect(), x0 = e.clientX, y0 = e.clientY;
       const ph = h('div', { class: `tile sz-${t.size} t-ph`, 'aria-hidden': 'true', style: { height: r0.height + 'px' } });
+      /* the new look's even grid: the placeholder keeps the tile's span while it is dragged */
+      if (node.dataset.span) ph.style.gridColumn = getComputedStyle(node).gridColumn;
       node.after(ph);
       Object.assign(node.style, { position: 'fixed', left: r0.left + 'px', top: r0.top + 'px', width: r0.width + 'px', height: r0.height + 'px', zIndex: '60', pointerEvents: 'none' });
       node.classList.add('dragging');
@@ -181,6 +185,13 @@ export function tileGrid(o = {}) {
     drawBar();
     grid.classList.toggle('editing', editing);
     grid.replaceChildren(...layout.items.map((t, i) => tileNode(t, i)));
+    /* the new look draws the saved layout on one even rhythm (kit/layout.js evenSpans): the sizes stay as saved */
+    const even = isV7() && !editing;
+    grid.classList.toggle('v7-even', even);
+    if (even) {
+      const spans = evenSpans(layout.items, { isBlock: o.isBlock || isBlockTile, isFull: o.isFull || isFullTile });
+      [...grid.children].forEach((n, i) => { const x = spans[i]; if (!x) return; n.dataset.span = x.kind; n.style.setProperty('--v7d', x.d); n.style.setProperty('--v7t', x.t); n.style.setProperty('--v7p', x.p); });
+    }
     if (!layout.items.length) grid.append(h('div', { class: 'tile sz-wide t-empty' }, h('p', null, 'No tiles. Use Edit layout to add data points.')));
   }
   function setEditing(on) { editing = !!on; if (editing) savedAt = null; draw(); say(editing ? 'Editing the layout. Drag a tile by its handle, or focus the handle and use the arrow keys. Every change saves as you make it.' : 'Done. Layout saved'); }

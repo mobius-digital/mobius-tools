@@ -9,6 +9,7 @@ import { numText } from '../../kit/number.js';
 import { overviewRows, totals, adRows, resultLine, applyToast, stager, googleStager, STATE_WORD, STATE_TONE, STATE_HELP, GOOGLE_WORD, GOOGLE_TONE, WARNING, RULES, TIKTOK_NOTE } from './model.js';
 import { loadBrand, send } from './reads.js';
 import { can } from '../../session.js';
+import { isV7 } from '../../look.js';
 
 const fig = (label, value, sub) => h('div', { class: 'ab-fig' }, h('span', { class: 'l' }, label), h('span', { class: 'v' }, value), sub ? h('span', { class: 's' }, sub) : null);
 const num = v => (v == null ? '' : numText(v, 'count'));
@@ -37,7 +38,11 @@ export function overview(el, ctx, data) {
 function openBrand(r, ctx) {
   const owner = ctx && ctx.session && ctx.session.role === 'owner';
   const body = h('div', { class: 'ap-sheet' }, h('p', { class: 'ap-note' }, 'Reading the live ads...'));
-  const sh = sheet({ title: r.name, sub: 'Tracking tags', body });
+  /* the new look: no Read again in the sheet; the one Refresh at the top (lx:refresh) reads this brand again live */
+  const v7 = isV7();
+  const onRefresh = () => load(true);
+  const sh = sheet({ title: r.name, sub: 'Tracking tags', body, onClose: v7 ? () => removeEventListener('lx:refresh', onRefresh) : null });
+  if (v7) addEventListener('lx:refresh', onRefresh);
   /* Check and Apply write (adtags.*, google.suffix): no button for a view only teammate (2026-12-01 recheck) */
   const may = can(ctx && ctx.session);
   const load = fresh => loadBrand(r.act, { fresh }).then(d => swap(body, ...brandBody(r, d, { owner, may, reload: () => load(true) }))).catch(e => swap(body, h('p', { class: 'ap-err' }, (e && e.message) || 'Could not read the ads.')));
@@ -90,7 +95,7 @@ function brandBody(r, d, { owner, may = true, reload }) {
     h('p', { class: 'ap-warn' }, `${WARNING} ${RULES}`),
     h('p', { class: 'ap-lab' }, 'Meta'),
     h('div', { class: 'ap-acts', style: { justifyContent: 'flex-start', flexWrap: 'wrap' } }, ['standard', 'legacy', 'partial', 'untagged'].map(k => pill(STATE_TONE[k], `${num(c[k] || 0)} ${STATE_WORD[k]}`))),
-    h('div', { class: 'ap-btns' }, next, button('Read again', { kind: 'ghost', onClick: reload })),
+    h('div', { class: 'ap-btns' }, next, isV7() ? null : button('Read again', { kind: 'ghost', onClick: reload })),
     meta.truncated ? h('p', { class: 'ap-note' }, 'This brand has more live ads than one read covers. The list shows the first ones.') : null,
     out, list,
     h('p', { class: 'ap-lab' }, 'Google'),

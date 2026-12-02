@@ -300,7 +300,7 @@ export function openBuilder({ brand, current = null, rows = [], currentId = null
     list.focus();
   });
 
-  return openPanel({ key: 'report_layout', title: 'Report layout', sub: brand.name, source: 'Weekly and monthly reports', width: 480,
+  return openPanel({ key: 'report_layout', more: false, title: 'Report layout', sub: brand.name, source: 'Weekly and monthly reports', width: 480,
     render(body) {
       paint(null);
       body.append(h('div', { class: 'rp-bld' },

@@ -92,7 +92,7 @@ export function openNoteSheet() {
       err.textContent = (e && e.message) || 'The note did not send. Try again.';
     } finally { busy = false; send.removeAttribute('aria-busy'); }
   } });
-  sheet({ title: 'Send a note', sub: 'One thing on this page that should work better.', body, footer: send, width: 480 });
+  sheet({ title: 'Send a note', sub: 'One thing on this page that should work better.', body, footer: send, width: 480, more: false });
   mineList(mine);
   setTimeout(() => ta.focus(), 60);
 }

@@ -18,6 +18,7 @@
    render with a ticket (as production.js); a newer saved answer (lx:fresh) redraws here only when no sheet is open. */
 
 import { h, swap, ic, addStyles, empty, skeleton, errorState, staleStamp, srcIcon, segmented, select, sparkline, barChart, adCard, dataTable, hbar, pill, openFromAddress, panelOpen } from '../../kit.js';
+import { headSource, headAsOf, SHELF } from '../../heads.js';
 import { fmtValue, money, pct, NONE } from '../../fmt.js';
 import { settingNow, saveSetting } from '../../data.js';
 import { localDate, adRowsWindow } from '../../window.js';
@@ -117,7 +118,8 @@ function draw(root, ctx, { data, goals, model, fresh, alive, refresh }) {
     openAdPanel({ ad, adset, campaign: ad.campaign ? { name: ad.campaign } : null, siblings, goal: goals.roas, goalCost: goals.cpa, brand, win, model, onOpen: openAd });
   };
 
-  /* head: who counts what, and how old the read is */
+  /* head: who counts what. The new look gives the read time to the top bar (the one Refresh), not this row */
+  if (V7) { const src = [headSource({ id: line.logo || 'meta', name: 'Ad rows (' + line.text + ')', asOf: data.asOf, error: data.state === 'error' ? data.stateNote || 'failed' : null, shelf: SHELF.nightly })]; ctx.setHead({ asOf: headAsOf(src), sources: src }); }
   const top = h('div', { class: 'ww-top' }, h('span', { class: 'ww-src' }, srcIcon(line.logo, { size: 14 }), h('span', null, line.text)),
     win.forToday ? h('span', { class: 'ww-src' }, 'Showing yesterday, ' + win.dates + ': Meta sends ad rows once a night, so today has none yet.') : null, h('span', { class: 'sp' }),
     staleStamp({ asOf: data.asOf, onRefresh: refresh }));

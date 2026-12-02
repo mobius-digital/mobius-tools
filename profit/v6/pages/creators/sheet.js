@@ -30,7 +30,7 @@ export function openVideo(ctx, item, { act, canWrite = false, today, onDone } = 
   const st = { asking: false, note: '', busy: false, open: true, leaving: false, tries: 0 };
   const box = h('div', { class: 'cs' });
   setParam('video', item.id);
-  const sh = drawer({ title: item.creator + ', ' + (item.product || 'video'), body: box, width: 520,
+  const sh = drawer({ title: item.creator + ', ' + (item.product || 'video'), body: box, width: 520, more: { link: false },
     onClose: () => { st.open = false; stopVideo(); if (!st.leaving && query().get('video') === item.id) setParam('video', null); } });
   sh.leave = () => { st.leaving = true; sh.close(true); };
 

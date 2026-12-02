@@ -54,7 +54,8 @@ function open(r) {
 }
 
 function draw(root, ctx, d, refresh) {
-  ctx.setHead({ ownModel: true, asOf: d.asOf, sources: d.sources });
+  /* the reads go to the top bar in the new look only (its Refresh dot); the old look keeps its own stamp and no chip */
+  ctx.setHead({ ownModel: true, ...(isV7() ? { asOf: d.asOf, sources: d.sources } : {}) });
   const m = d.model, W = windowWords(ctx.win);
   const top = h('div', { class: 'em-top' }, h('span', null, W), h('span', { class: 'sp' }), (isV7() ? null : staleStamp({ asOf: d.asOf, onRefresh: refresh })));
   if (m.error) {

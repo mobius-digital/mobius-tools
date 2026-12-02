@@ -77,7 +77,7 @@ export function openMetric(key, o = {}) {
   /* openPanel closes the open panel first (its onClose runs) and then draws this one synchronously, so the new
      state is taken before the call and the old onClose finds it is no longer the open one. */
   S = OPEN.take(st);
-  const api = openPanel({ key, title: label, sub: winText(st.win), width: 760, tabs: [], render: body => { if (S === st) mount(body); },
+  const api = openPanel({ key, title: label, sub: winText(st.win), width: 760, tabs: [], more: false, render: body => { if (S === st) mount(body); },
     onClose: () => { if (OPEN.release(st)) { S = null; setTimeout(cleanAddress, 260); } } });
   api.el.classList.add('mx-panel');
   st.api = api;
