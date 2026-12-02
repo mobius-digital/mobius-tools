@@ -11,7 +11,7 @@ import { dayIn, addDays, monthOf, dayDiff } from '../platform/time.js';
 import { soft, pivotOf } from './shared.js';
 import { swallowed } from '../platform/log.js';
 import { productCatalog, isGift } from './titles.js';
-import { productFlow, nameFlow } from './productflow.js';
+import { productFlow, nameFlow, retiredMark } from './productflow.js';
 
 const HORIZONS = [30, 60, 90, 180, 365];
 /* Days from first to second order, binned (v6 Customers > Value, 2026-12-01). Same lines in profit/worker/src/worker.js. */
@@ -145,6 +145,8 @@ async function productsOf(ctx, acct, certain) {
   const cat = ids.length ? await soft(productCatalog(ctx, acct), null, 'product names could not be read, ids are shown instead') : null;
   const titles = cat ? cat.titles : {};
   const name = id => titles[id] || `Retired product (${id})`;
+  const statuses = cat && cat.statuses ? cat.statuses : {};
+  const sold = id => retiredMark(id, titles[id], statuses);
   const withProducts = certain.filter(c => c.orders[0].products.length).length;
   const backIn90 = id => {
     const m = certain.filter(c => c.orders[0].products.includes(id) && c.at[90] != null);
@@ -155,13 +157,13 @@ async function productsOf(ctx, acct, certain) {
   let flow;
   try {
     const { prices = {}, types = {}, gifts = new Set() } = cat || {};
-    flow = nameFlow(productFlow(certain, { isGift: id => isGift(id, prices[id], gifts), typeOf: id => types[id] }), titles);
+    flow = nameFlow(productFlow(certain, { isGift: id => isGift(id, prices[id], gifts), typeOf: id => types[id] }), titles, statuses);
   } catch (e) { swallowed('the product flow could not be built, the rest of the journey answers', e); flow = undefined; }
   return { coverage: certain.length ? pct(withProducts, certain.length) : null, flow,
-    first: firstTop.map(([id, n]) => ({ id, name: name(id), customers: n, share: withProducts ? pct(n, withProducts) : null,
-      then: top(nextBy[id] || {}, 3).map(([id2, n2]) => ({ id: id2, name: name(id2), customers: n2 })),
+    first: firstTop.map(([id, n]) => ({ id, name: name(id), ...sold(id), customers: n, share: withProducts ? pct(n, withProducts) : null,
+      then: top(nextBy[id] || {}, 3).map(([id2, n2]) => ({ id: id2, name: name(id2), ...sold(id2), customers: n2 })),
       repeat_rate: backIn90(id) })),
-    next: nextTop.map(([id, n]) => ({ id, name: name(id), customers: n })) };
+    next: nextTop.map(([id, n]) => ({ id, name: name(id), ...sold(id), customers: n })) };
 }
 
 /* The tracker's many source names, grouped into what a strategist decides on. */

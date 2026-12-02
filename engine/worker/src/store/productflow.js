@@ -92,8 +92,24 @@ export function productFlow(everyone, { isGift = () => false, typeOf = () => nul
 /** The ids productFlow named (to read their titles in one go). */
 export const flowNameIds = flow => [...new Set((flow.products || []).flatMap(p => [p.id, ...p.next.map(x => x.id)]))];
 
-/** Adds name to every product row from a { id: title } map; an id with no title reads as retired. */
-export function nameFlow(flow, titles) {
-  const name = id => (titles && titles[id]) || `Retired product (${id})`;
-  return { ...flow, products: (flow.products || []).map(p => ({ ...p, name: name(p.id), next: p.next.map(x => ({ ...x, name: name(x.id) })) })) };
+/* Not sold now (2026-12-02, Cole: never offer a product the store no longer sells). A product is retired when the
+   store's own status says so (statuses: { id: 'active' | 'archived' | 'draft' }, kept beside the titles; an id the
+   store no longer lists has none), when it has no title at all, or when its name says so ("LGW01 Gold wedge, Carver 01,
+   retired", a name typed by hand in productNames). Without any status (an older kept copy) only the name decides. */
+export const RETIRED_NAME = /retired|discontinued|archived/i;
+export function isRetired(id, name, statuses) {
+  if (!name || RETIRED_NAME.test(name)) return true;
+  if (statuses && Object.keys(statuses).length) return String(statuses[String(id)] || '').toLowerCase() !== 'active';
+  return false;
+}
+/* retired: true rides on a row only when it is retired (additive: every other row keeps its exact shape) */
+export const retiredMark = (id, name, statuses) => (isRetired(id, name, statuses) ? { retired: true } : {});
+
+/** Adds name to every product row from a { id: title } map; an id with no title reads as retired. statuses (optional,
+ *  { id: status }) marks the products the store no longer sells with retired: true. */
+export function nameFlow(flow, titles, statuses = null) {
+  const title = id => (titles && titles[id]) || '';
+  const name = id => title(id) || `Retired product (${id})`;
+  const mark = id => retiredMark(id, title(id), statuses);
+  return { ...flow, products: (flow.products || []).map(p => ({ ...p, name: name(p.id), ...mark(p.id), next: p.next.map(x => ({ ...x, name: name(x.id), ...mark(x.id) })) })) };
 }

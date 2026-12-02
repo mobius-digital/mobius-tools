@@ -57,7 +57,23 @@ ok('names: one map names every row, a missing title reads as retired', () => {
   assert.deepEqual(P.flowNameIds(f).sort(), ['glove', 'towel', 'wedge']);
   assert.deepEqual(P.flowIds(PEOPLE).sort(), ['glove', 'protect', 'towel', 'wedge']);
 });
+ok('retired: the store status decides; without one, a missing title or a "retired" name does', () => {
+  const titles = { wedge: 'Tour Wedge', glove: 'Range Glove, retired', towel: 'Cart Towel' };
+  const f = P.nameFlow(P.productFlow(PEOPLE, opts), titles, { wedge: 'active', towel: 'ARCHIVED' });
+  const w = f.products.find(p => p.id === 'wedge');
+  assert.equal(w.retired, undefined);                           // sold: no key at all (rows keep their shape)
+  assert.equal(w.next.find(x => x.id === 'glove').retired, true); // the name says so
+  assert.equal(w.next.find(x => x.id === 'towel').retired, true); // archived in the store
+  const old = P.nameFlow(P.productFlow(PEOPLE, opts), { wedge: 'Tour Wedge', glove: 'Range Glove' });
+  assert.equal(old.products.find(p => p.id === 'wedge').retired, undefined);   // no statuses: the name decides
+  assert.equal(old.products.find(p => p.id === 'wedge').next.find(x => x.id === 'towel').retired, true); // no title
+  assert.equal(P.isRetired('x', 'Old Putter, discontinued', null), true);
+  assert.equal(P.isRetired('x', 'Stryker', { x: 'active' }), false);
+  assert.equal(P.isRetired('x', 'Stryker', { y: 'active' }), true);         // the store no longer lists it
+  assert.equal(P.isRetired('x', 'Stryker', { x: 'draft' }), true);
+});
 ok('the engine copy gives the same answer', () => {
+  assert.deepEqual(E.nameFlow(E.productFlow(PEOPLE, opts), { wedge: 'W' }, { wedge: 'active' }), P.nameFlow(P.productFlow(PEOPLE, opts), { wedge: 'W' }, { wedge: 'active' }));
   assert.deepEqual(E.productFlow(PEOPLE, opts), P.productFlow(PEOPLE, opts));
   assert.deepEqual(E.nameFlow(E.productFlow(PEOPLE, opts), { wedge: 'W' }), P.nameFlow(P.productFlow(PEOPLE, opts), { wedge: 'W' }));
 });

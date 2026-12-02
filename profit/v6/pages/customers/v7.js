@@ -21,7 +21,7 @@ import { h, addStyles, svgNode, segmented } from '../../kit.js';
 import { numText } from '../../kit/number.js';
 import * as M from '../../metrics.js';
 import { sized, hoverLayer, esc, linesChart, barPath, niceMax, axisText, V7_CSS } from '../metric/v7.js';
-import { monthName, nth, storySentence, timingSentence, timingFollow, journeySentence, ideaText, monthWords, realName } from './model.js';
+import { monthName, nth, storySentence, timingSentence, timingFollow, journeySentence, ideaText, monthWords, realName, namedNext, noLongerSold, phoneNow } from './model.js';
 import { sourceLogo } from '../../icons.js';
 
 const okN = v => v != null && v !== '' && isFinite(+v);
@@ -132,7 +132,9 @@ export function renderV7(el, ctx, d) {
    dataviz ordinal check passes in both. Text never wears these colors. */
 const ORDER_CLS = { 2: 'o2', 3: 'o3', 4: 'o4' };
 function timingChart(tm) {
-  /* Cole: plain counts of people, no percentages, no medians. Bars are people per bucket per order number. */
+  /* Cole: plain counts of people, no medians. Bars are people per bucket per order number. The share of that order's
+     buyers rides in the sentence, the hover and the table (Dec 2), so a 4th order with far fewer people compares by
+     shape; the bars themselves stay counts. */
   const n = tm.ranges.length, S = tm.series, k = S.length;
   const max = Math.max(...S.flatMap(s => s.counts.filter(okN)));
   const { top, step } = niceMax(max);
@@ -167,16 +169,20 @@ function timingChart(tm) {
     const { slot, B } = geo(W);
     hoverLayer(box, svg, tip, { n, x: i => L + slot * i + slot / 2, plotTop: T, plotBottom: H - B, rows: i => ({
       title: tm.ranges[i].label + ' after the order before',
-      lines: S.map(sr => ({ cls: ORDER_CLS[sr.order] || 'o4', label: nth(sr.order) + ' order', value: numText(sr.counts[i], 'count') + ' people' })) }) });
+      lines: S.map(sr => ({ cls: ORDER_CLS[sr.order] || 'o4', label: nth(sr.order) + ' order', value: numText(sr.counts[i], 'count') + ' people' + (okN(sr.shares[i]) ? ', ' + pct(sr.shares[i]) : '') })),
+      note: 'Share of each order’s buyers' }) });
     box.setAttribute('aria-label', 'Repeat timing chart. Arrow keys move along the time buckets.');
   } });
   const legend = h('div', { class: 'cv-lg cv-tlg' }, S.map(sr => h('span', null, h('i', { class: 'sw ' + (ORDER_CLS[sr.order] || 'o4') }), h('b', null, nth(sr.order) + ' order'), h('span', { class: 'muted' }, 'of ' + numText(sr.total, 'count') + ' people'))));
   /* the table view under the chart: every count, for a screen reader and for anyone who wants the numbers */
   const table = h('details', { class: 'cv-fold' }, h('summary', null, 'See the numbers'),
     h('div', { class: 'cv-gwrap' }, h('table', { class: 'cv-gt cv-tt' },
-      h('thead', null, h('tr', null, h('th', { class: 'l' }, 'Days since the order before'), S.map(sr => h('th', null, nth(sr.order) + ' order')))),
-      h('tbody', null, tm.ranges.map((r, i) => h('tr', null, h('th', { class: 'l', scope: 'row' }, r.label), S.map(sr => h('td', { class: 'num' }, numText(sr.counts[i], 'count')))))),
-      h('tfoot', null, h('tr', null, h('th', { class: 'l', scope: 'row' }, 'People'), S.map(sr => h('td', { class: 'num' }, numText(sr.total, 'count'))))))));
+      h('thead', null,
+        h('tr', null, h('th', { class: 'l', rowspan: '2' }, 'Days since the order before'), S.map(sr => h('th', { colspan: '2', scope: 'colgroup', class: 'cv-tg' }, nth(sr.order) + ' order'))),
+        h('tr', null, S.flatMap(sr => [h('th', { scope: 'col' }, 'People'), h('th', { scope: 'col', class: 'cv-ts' }, 'Share')]))),
+      h('tbody', null, tm.ranges.map((r, i) => h('tr', null, h('th', { class: 'l', scope: 'row' }, r.label),
+        S.flatMap(sr => [h('td', { class: 'num' }, numText(sr.counts[i], 'count')), h('td', { class: 'num cv-ts' }, okN(sr.shares[i]) ? pct(sr.shares[i]) : '')])))),
+      h('tfoot', null, h('tr', null, h('th', { class: 'l', scope: 'row' }, 'People'), S.flatMap(sr => [h('td', { class: 'num' }, numText(sr.total, 'count')), h('td', { class: 'num cv-ts' }, '100%')]))))));
   return h('div', { class: 'cv-timing' }, legend, chart, table);
 }
 
@@ -200,6 +206,7 @@ function journeySection(answer, mctx, first) {
       const on = r.key === sel.key;
       const b = h('button', { type: 'button', role: 'radio', 'aria-checked': String(on), tabindex: on ? '0' : '-1', class: 'cv-jli' + (on ? ' on' : ''), dataset: { key: r.key } },
         h('span', { class: 'cv-jln' }, r.name),
+        r.retired ? h('span', { class: 'cv-jlx' }, 'No longer sold') : null,
         h('span', { class: 'cv-jlm' }, numText(r.customers, 'count') + ' first-time buyers'),
         r.backRate != null ? h('span', { class: 'cv-jlr' }, h('span', { class: 'cv-jlt' }, h('i', { style: { width: Math.max(2, r.backRate * 100) + '%' } })), h('b', { class: 'num' }, pct(r.backRate) + ' came back')) : null);
       b.addEventListener('click', () => { pick = r.key; draw(); body.querySelector('.cv-jli.on')?.focus(); });
@@ -227,7 +234,9 @@ function flowPicture(row, by) {
   const listed = next.reduce((t, x) => t + (x.customers || 0), 0);
   const back = row.cameBack != null ? row.cameBack : listed;
   const other = Math.max(0, back - listed);
-  const items = [...next.map((x, i) => ({ ...x, top: i === 0 })), ...(other > 0 ? [{ name: by === 'category' ? 'Something else' : 'Something else', customers: other, other: true }] : [])];
+  /* the highlighted ribbon is the product the sentence names: the top one the store still sells (never a retired one) */
+  const named = namedNext(row);
+  const items = [...next.map(x => ({ ...x, top: named ? x.key === named.key : false })), ...(other > 0 ? [{ name: by === 'category' ? 'Something else' : 'Something else', customers: other, other: true }] : [])];
   const H = Math.max(280, items.length * 64 + 48);
   const draw = W => {
     const narrow = W < 560;
@@ -240,7 +249,8 @@ function flowPicture(row, by) {
     s += `<text class="cv-fh" x="${lx}" y="16">${esc(numText(back, 'count'))} came back</text><text class="cv-fh" x="${rx}" y="16">${esc(by === 'product' ? 'In their 2nd order' : 'Category in their 2nd order')}</text>`;
     let ly = T, ry = T;
     /* label spots: each at its node's middle, pushed down so labels never sit on each other (2 lines wide, 3 on a phone) */
-    const lineH = 16, block = narrow ? 3 * lineH : 2 * lineH;
+    const anyGone = items.some(x => !x.other && noLongerSold(x));
+    const lineH = 16, block = narrow || anyGone ? 3 * lineH : 2 * lineH;
     const mids = []; { let yy = T; items.forEach(x => { const hr = Math.max(2, x.customers * scale); mids.push(yy + hr / 2); yy += hr + gapR; }); }
     const spot = []; mids.forEach((m, i) => { spot.push(Math.max(m, i ? spot[i - 1] + block + 6 : T + block / 2)); });
     const over = spot.length ? spot[spot.length - 1] + block / 2 - (H - 4) : 0;
@@ -253,13 +263,16 @@ function flowPicture(row, by) {
       const ty = spot[idx], tx = rx + nw + 10;
       const name = x.other ? 'Something else' : x.same ? x.name + (by === 'product' ? ' again' : '') : x.name;
       const count = numText(x.customers, 'count') + ' people' + (x.share != null && !x.other ? ', ' + pct(x.share) : '');
+      const gone = !x.other && noLongerSold(x);
       const when = x.medianDays != null && !x.other ? monthWords(x.medianDays) : '';
       const fit = (str, px) => (str.length * px > room ? str.slice(0, Math.max(4, Math.floor(room / px) - 1)) + '…' : str);
       if (Math.abs(ty - (ry + hr / 2)) > 2) s += `<path class="cv-vlead" d="M${rx + nw + 2} ${(ry + hr / 2).toFixed(1)} L${tx - 3} ${(ty - block / 2 + 8).toFixed(1)}"/>`;
       const y0 = ty - block / 2 + 12;
       s += `<text class="cv-fl${x.other ? ' other' : ''}" x="${tx}" y="${y0}">${esc(fit(name, 7.6))}</text>`;
-      if (narrow) s += `<text class="cv-fs" x="${tx}" y="${y0 + lineH}">${esc(fit(count, 6.6))}</text>` + (when ? `<text class="cv-fs" x="${tx}" y="${y0 + 2 * lineH}">${esc(fit(when, 6.6))}</text>` : '');
-      else s += `<text class="cv-fs" x="${tx}" y="${y0 + lineH}">${esc(fit(count + (when ? ', ' + when : ''), 6.6))}</text>`;
+      /* a product the store no longer sells keeps its ribbon (people did buy it) and says so on its own line */
+      const goneLine = gone ? `<text class="cv-fs cv-fgone" x="${tx}" y="${y0 + 2 * lineH}">No longer sold</text>` : '';
+      if (narrow) s += `<text class="cv-fs" x="${tx}" y="${y0 + lineH}">${esc(fit(count, 6.6))}</text>` + (gone ? goneLine : when ? `<text class="cv-fs" x="${tx}" y="${y0 + 2 * lineH}">${esc(fit(when, 6.6))}</text>` : '');
+      else s += `<text class="cv-fs" x="${tx}" y="${y0 + lineH}">${esc(fit(count + (when ? ', ' + when : ''), 6.6))}</text>` + goneLine;
       ly += hl; ry += hr + gapR;
     });
     s += `<rect class="cv-fn top" x="${lx}" y="${T}" width="${nw}" height="${leftH}" rx="2"/>`;
@@ -268,7 +281,7 @@ function flowPicture(row, by) {
   const pic = sized(draw, { height: H });
   pic.classList.add('cv-flow');
   const when = row.medianDays != null ? ', usually ' + monthWords(row.medianDays) : '';
-  const leftNote = h('p', { class: 'cv-fcap' }, h('b', null, realName(row.name) ? row.name : 'A product the store no longer lists'),
+  const leftNote = h('p', { class: 'cv-fcap' }, h('b', null, realName(row.name) ? row.name : 'A product the store no longer lists'), row.retired && realName(row.name) ? h('span', { class: 'cv-jlx' }, 'No longer sold') : null,
     row.cameBack != null ? ' · ' + numText(row.cameBack, 'count') + ' of ' + numText(row.customers, 'count') + ' first-time buyers came back' + when : '');
   return h('div', { class: 'cv-fwrap' }, leftNote, pic);
 }
@@ -327,7 +340,7 @@ function pathList(ov) {
    Hover a region: which channels, the orders and the sales. */
 let VENN_ID = 0;
 const VCOL = { Meta: '--src-meta', Google: '--src-google', TikTok: '--src-tiktok', Pinterest: '--src-pinterest', Snapchat: '--src-snapchat' };
-function vennOverlap(paths, cur, pick) {
+function vennOverlap(paths, cur, pick, phone = false) {
   const chans = (paths && paths.channels) || [];
   if (chans.length < 2) return null;
   const top = (pick && pick.length >= 2 ? chans.filter(c => pick.includes(c)) : chans).slice(0, 3);
@@ -381,7 +394,11 @@ function vennOverlap(paths, cur, pick) {
   }
   /* fit into the drawing box */
   /* three circles: a 110 wide callout column (logos + a count) is kept on the right from the start, so small parts never shrink the text */
-  const Wc = 560, W = kk === 3 ? 670 : 560, H = kk === 3 ? 440 : 320, pad = 40;
+  /* Phone (under 600px, Dec 2): the desktop box (560 to 670 wide) scaled to about 0.46 and its words read 6 to 8px.
+     On a phone the box is drawn about as wide as the screen gives it (360, with a 110 wide callout column kept on the
+     right), so the picture scales by 0.85 or more and its words, a size up (svg.ph), render at 11px or more. */
+  const Wc = phone ? 250 : 560, W = phone ? 360 : kk === 3 ? 670 : 560, H = phone ? (kk === 3 ? 250 : 210) : kk === 3 ? 440 : 320, pad = phone ? 16 : 40;
+  const charW = phone ? 7.9 : 7.2, rowGap = phone ? 22 : 20;
   const minX = Math.min(...P.map((p, i) => p.x - R[i])), maxX = Math.max(...P.map((p, i) => p.x + R[i]));
   const minY = Math.min(...P.map((p, i) => p.y - R[i])), maxY = Math.max(...P.map((p, i) => p.y + R[i]));
   const sc = Math.min((Wc - 2 * pad) / (maxX - minX), (H - 2 * pad) / (maxY - minY));
@@ -397,7 +414,7 @@ function vennOverlap(paths, cur, pick) {
      A part too small for its words gets them outside, on a short leader line, so labels never sit on each other. */
   const uid = 'vg' + (++VENN_ID);
   const total = [...region.values()].reduce((t, r) => t + r.orders, 0);
-  let svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" style="max-width:100%;height:auto" role="img" aria-label="Orders by the ad channels they clicked: ${esc(top.join(', '))}"><defs>`;
+  let svg = `<svg xmlns="http://www.w3.org/2000/svg"${phone ? ' class="ph"' : ''} viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" style="max-width:100%;height:auto" role="img" aria-label="Orders by the ad channels they clicked: ${esc(top.join(', '))}"><defs>`;
   C.forEach((c, i) => { const v = 'var(' + (VCOL[name(i)] || '--muted') + ')';
     svg += `<radialGradient id="${uid}-${i}" cx="50%" cy="42%" r="62%"><stop offset="0%" style="stop-color:${v};stop-opacity:.18"/><stop offset="72%" style="stop-color:${v};stop-opacity:.34"/><stop offset="100%" style="stop-color:${v};stop-opacity:.50"/></radialGradient>`; });
   svg += '</defs><g class="cv-vcs">';
@@ -413,13 +430,16 @@ function vennOverlap(paths, cur, pick) {
     const rx = a.x / a.n, ry = a.y / a.n, single = (m & (m - 1)) === 0, area = a.n * 16;
     const count = esc(numText(r.orders, 'count'));
     const idx = single ? Math.log2(m) : -1, lid = single ? chId(top[idx]) : null;
-    const needW = single ? 78 : 40, needH = single ? (lid ? 70 : 42) : 24;
+    /* on a phone a part with a logo shows the logo and the count only (the list beside it names the part), so it needs
+       less room and more parts keep their words inside */
+    const slim = phone && single && lid;
+    const needW = slim ? 62 : single ? (phone ? 92 : 78) : (phone ? 46 : 40), needH = slim ? 52 : single ? (lid ? 70 : (phone ? 46 : 42)) : (phone ? 26 : 24);
     const fits = [[-needW / 2, 0], [needW / 2, 0], [0, -needH / 2], [0, needH / 2]].every(([dx, dy]) => maskAt(rx + dx, ry + dy) === m);
     if (area >= needW * needH * 1.6 && fits && !clash(rx, ry, needW, needH)) {
       placed.push({ x: rx, y: ry, w: needW, h: needH });
-      if (single && lid) svg += logoAt(lid, rx, ry - 24, 22);
-      svg += `<text class="cv-vn" x="${rx.toFixed(1)}" y="${(single ? ry + (lid ? 10 : 2) : ry + 6).toFixed(1)}" text-anchor="middle">${count}</text>`;
-      if (single) svg += `<text class="cv-vl" x="${rx.toFixed(1)}" y="${(ry + (lid ? 27 : 20)).toFixed(1)}" text-anchor="middle">${esc(top[idx])} only</text>`;
+      if (single && lid) svg += logoAt(lid, rx, ry - (slim ? 13 : 24), slim ? 20 : 22);
+      svg += `<text class="cv-vn" x="${rx.toFixed(1)}" y="${(slim ? ry + 19 : single ? ry + (lid ? 10 : 2) : ry + 6).toFixed(1)}" text-anchor="middle">${count}</text>`;
+      if (single && !slim) svg += `<text class="cv-vl" x="${rx.toFixed(1)}" y="${(ry + (lid ? 27 : 20)).toFixed(1)}" text-anchor="middle">${esc(top[idx])} only</text>`;
       continue;
     }
     outsideList.push({ m, r, rx, ry, single, idx, lid, count });
@@ -429,11 +449,11 @@ function vennOverlap(paths, cur, pick) {
   if (outsideList.length) {
     const right = Math.max(...C.map(c => c.x + c.r)), left = Math.min(...C.map(c => c.x - c.r));
     const midParts = outsideList.reduce((t, o) => t + o.rx, 0) / outsideList.length;
-    const onRight = W - right >= 150 || midParts >= (left + right) / 2;
+    const onRight = W - right >= (phone ? 100 : 150) || midParts >= (left + right) / 2;
     const colX = onRight ? right + 30 : left - 30;
     const items = outsideList.sort((p, q) => p.ry - q.ry);
     let y = -Infinity;
-    items.forEach(o => { o.ly = Math.max(o.ry, y + 20); y = o.ly; });
+    items.forEach(o => { o.ly = Math.max(o.ry, y + rowGap); y = o.ly; });
     const over = y - (H - 8); if (over > 0) items.forEach(o => { o.ly -= over; });
     for (const o of items) {
       const ids = top.filter((_, i) => o.m & (1 << i)).map(chId).filter(Boolean);
@@ -441,14 +461,16 @@ function vennOverlap(paths, cur, pick) {
       svg += `<path class="cv-vlead" d="M${o.rx.toFixed(1)} ${o.ry.toFixed(1)} L${(onRight ? lx - 6 : lx + 6).toFixed(1)} ${o.ly.toFixed(1)}"/><circle class="cv-vdot" cx="${o.rx.toFixed(1)}" cy="${o.ry.toFixed(1)}" r="2.5"/>`;
       ids.forEach((id, k) => { const x = onRight ? lx + k * 16 + 7 : lx - lw + k * 16 + 7; svg += logoAt(id, x, o.ly, 13); });
       const words = o.single ? `${o.count} only` : o.count;
-      const tw = words.length * 7.2 + lw + 8; extentR = Math.max(extentR, onRight ? lx + tw : lx); extentL = Math.min(extentL, onRight ? lx : lx - tw);
+      const tw = words.length * charW + lw + 8; extentR = Math.max(extentR, onRight ? lx + tw : lx); extentL = Math.min(extentL, onRight ? lx : lx - tw);
       svg += `<g class="cv-vcall"><title>${esc(o.single ? top[o.idx] + ' only' : top.filter((_, i) => o.m & (1 << i)).join(' and '))}: ${o.count}</title>`;
       svg += `<text class="cv-vo" x="${(onRight ? lx + lw + 4 : lx - lw - 4).toFixed(1)}" y="${(o.ly + 4).toFixed(1)}" text-anchor="${onRight ? 'start' : 'end'}">${words}</text></g>`;
     }
   }
   svg += '</svg>';
+  /* a phone picture with no callouts drops the empty column, so the circles sit in the middle */
+  if (phone && !outsideList.length) svg = svg.replace(`viewBox="0 0 ${W} ${H}" width="${W}"`, `viewBox="0 0 ${Wc} ${H}" width="${Wc}"`);
   /* the callout column can run past the circles' box: widen the picture to hold it (it scales down to fit) */
-  if (extentR > W || extentL < 0) { const x0 = extentL < 0 ? Math.floor(extentL - 6) : 0, w2 = Math.ceil(Math.max(W, extentR + 6) - x0);
+  else if (extentR > W || extentL < 0) { const x0 = extentL < 0 ? Math.floor(extentL - 6) : 0, w2 = Math.ceil(Math.max(W, extentR + 6) - x0);
     svg = svg.replace(`viewBox="0 0 ${W} ${H}" width="${W}"`, `viewBox="${x0} 0 ${w2} ${H}" width="${w2}"`); }
   const pic = h('div', { class: 'cv-vpic' }, svgNode(svg));
   const tip = h('div', { class: 'v7c-tip' });
@@ -491,7 +513,7 @@ function vennPicker(paths, cur) {
   const box = h('div', { class: 'cv-vbox' });
   const chips = h('div', { class: 'cv-vchips', role: 'group', 'aria-label': 'Channels to compare' });
   const draw = () => {
-    const v = vennOverlap(paths, cur, pick);
+    const v = vennOverlap(paths, cur, pick, phoneNow());
     box.replaceChildren(...[v, chips].filter(Boolean));
     chips.replaceChildren(...chans.slice(0, 6).map(c => {
       const on = pick.includes(c);
@@ -508,6 +530,8 @@ function vennPicker(paths, cur) {
     }));
   };
   draw();
+  /* crossing 600px (a phone turned, a window resized) redraws at the other size; the listener goes with the page */
+  try { const mq = matchMedia('(max-width: 600px)'); const on = () => { if (!box.isConnected) { mq.removeEventListener('change', on); return; } draw(); }; mq.addEventListener('change', on); } catch { /* no matchMedia: one size */ }
   return box;
 }
 
@@ -565,6 +589,9 @@ svg.hov .cv-vc:not(.on) { opacity: .35; }
 .cv-vlogo { pointer-events: none; }
 .cv-vlead { fill: none; stroke: var(--muted); stroke-width: 1; opacity: .7; }
 .cv-vdot { fill: var(--ink-2); }
+.cv-vpic svg.ph .cv-vn { font-size: 18px; }
+.cv-vpic svg.ph .cv-vl { font-size: 13.5px; }
+.cv-vpic svg.ph .cv-vo { font-size: 14px; }
 .cv-vo { fill: var(--ink-2); font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; paint-order: stroke; stroke: var(--surface); stroke-width: 3px; }
 .cv-vchip .num { font-weight: 650; color: var(--ink); margin-left: 2px; font-variant-numeric: tabular-nums; }
 .cv-venn3 .cv-vside { display: grid; gap: 12px; }
@@ -683,6 +710,11 @@ svg.hov .cv-vc:not(.on) { opacity: .35; }
 .cv-jf { min-width: 0; }
 .cv-fwrap { display: grid; gap: 8px; min-width: 0; }
 .cv-fcap { margin: 0; font-size: 13px; color: var(--ink-2); }
+.cv-fcap .cv-jlx { margin-left: 8px; vertical-align: 1px; }
+.cv-jlx { justify-self: start; display: inline-block; padding: 1px 7px; border-radius: 999px; font-size: 11.5px; font-weight: 600; line-height: 18px; color: var(--ink-2); background: var(--surface-2); box-shadow: inset 0 0 0 1px var(--line); }
+.cv-fgone { font-style: italic; }
+.cv-gt th.cv-tg { text-align: center; color: var(--ink); font-weight: 600; }
+.cv-gt .cv-ts { color: var(--muted); }
 .cv-fcap b { color: var(--ink); font-weight: 650; }
 .cv-rib { fill: color-mix(in oklab, var(--data) 20%, transparent); transition: fill 160ms ease; }
 .cv-rib.top { fill: color-mix(in oklab, var(--data) 46%, transparent); }

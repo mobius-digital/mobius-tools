@@ -1247,7 +1247,7 @@ export function firstProductFlowFrom(answer, ctx = {}, { withNone = false, thumb
     let used = 0;
     for (const t of p.then || []) { const v = Math.min(num(t.customers) || 0, n - used); if (v > 0) { links.push({ from: '1:' + p.name, to: '2:' + t.name, value: v }); used += v; } }
     if (withNone && n - used > 0) links.push({ from: '1:' + p.name, to: '2:Other or no second order', value: n - used });
-    rows.push({ id: p.id, name: p.name, customers: n, share: num(p.share), repeat90: num(p.repeat_rate) });
+    rows.push({ id: p.id, name: p.name, customers: n, share: num(p.share), repeat90: num(p.repeat_rate), retired: notSold(p) });
   }
   const tot = new Map();
   links.forEach(l => { for (const id of [l.from, l.to]) tot.set(id, tot.get(id) || { i: 0, o: 0 }); tot.get(l.from).o += l.value; tot.get(l.to).i += l.value; });
@@ -1258,6 +1258,12 @@ export function firstProductFlowFrom(answer, ctx = {}, { withNone = false, thumb
 }
 
 /* ---------- v7 Customers: repeat timing, what they buy next, what to offer next (2026-12-02) ---------- */
+/* A product the store does not sell now (2026-12-02, Cole: never offer one). The worker marks it retired: true from the
+   Shopify status (archived, draft, or no longer listed); an older answer without the mark falls back to the name
+   ("LGW01 Gold wedge, Carver 01, retired", or the worker's "Retired product (id)" stand-in). It may still be a first
+   product (people did buy it); it is never what a suggestion offers or the next product a sentence names. */
+export const RETIRED_NAME = /retired|discontinued|archived/i;
+export const notSold = p => !!p && (p.retired === true || RETIRED_NAME.test(String(p.name || '')));
 /* The time buckets every order number shares (Wellcopy's "time between orders"): 30 days each (equal widths, so the
    tallest bar is honestly the most common time), then 180+. The server's 15 day bins fold into
    these by their middle day, and each bucket is labeled from the bins it really holds, so an older answer with other
@@ -1308,12 +1314,13 @@ export function productJourneyFrom(answer, ctx = {}, { by = 'product' } = {}) {
     rows = list.map(r => {
       const back = num(r.came_back);
       return { key: String(r.id != null ? r.id : r.name), name: r.name, category: r.category || null, customers: num(r.customers), cameBack: back,
-        backRate: div(back, r.customers), medianDays: num(r.median_days),
-        next: (r.next || []).map(x => ({ key: String(x.id != null ? x.id : x.name), name: x.name, customers: num(x.customers), share: div(x.customers, back), medianDays: num(x.median_days), same: !!x.same })) };
+        backRate: div(back, r.customers), medianDays: num(r.median_days), retired: by === 'category' && hasCategories ? false : notSold(r),
+        next: (r.next || []).map(x => ({ key: String(x.id != null ? x.id : x.name), name: x.name, customers: num(x.customers), share: div(x.customers, back), medianDays: num(x.median_days), same: !!x.same,
+          retired: by === 'category' && hasCategories ? false : notSold(x) })) };
     });
   } else if (j.products && Array.isArray(j.products.first) && by === 'product') {
-    rows = j.products.first.map(p => ({ key: String(p.id), name: p.name, category: null, customers: num(p.customers), cameBack: null, backRate: null, medianDays: null,
-      next: (p.then || []).map(t => ({ key: String(t.id), name: t.name, customers: num(t.customers), share: null, medianDays: null, same: false })) }));
+    rows = j.products.first.map(p => ({ key: String(p.id), name: p.name, category: null, customers: num(p.customers), cameBack: null, backRate: null, medianDays: null, retired: notSold(p),
+      next: (p.then || []).map(t => ({ key: String(t.id), name: t.name, customers: num(t.customers), share: null, medianDays: null, same: false, retired: notSold(t) })) }));
   }
   rows = rows.filter(r => r.customers > 0);
   return { ...base, rows, hasCategories, full: !!flow, state: rows.length ? 'ok' : 'pending', stateNote: rows.length ? null : 'No product history yet' };
@@ -1324,6 +1331,8 @@ export const sendDay = median => (okNum(median) ? Math.max(7, Math.round((+media
 const IDEA_MIN_BACK = 20, IDEA_MIN_PAIR = 5, IDEA_MIN_SHARE = 0.1;
 /* a name a suggestion may use: never a stand-in for a product the store no longer names */
 const okName = n => !!n && !/^Retired product \(/.test(n) && !/^Product \d+$/.test(n) && n !== 'No category';
+/* a product a suggestion may OFFER: a real name the store still sells */
+const okOffer = x => okName(x.name) && !x.retired;
 
 /** What to offer next: up to four suggestions built only from the numbers above, each with the numbers behind it.
  *  kind: 'cross' (first X buyers add Y), 'again' (they buy X again), 'timing' (when the follow-up should land),
@@ -1340,7 +1349,7 @@ export function nextOfferIdeasFrom(answer, ctx = {}) {
   for (const r of rows) {
     if (ideas.filter(i => i.kind === 'cross').length >= 2) break;
     if (!(r.cameBack >= IDEA_MIN_BACK) || !okName(r.name)) continue;
-    const x = r.next.find(n => !n.same && okName(n.name) && n.customers >= IDEA_MIN_PAIR && n.share >= IDEA_MIN_SHARE);
+    const x = r.next.find(n => !n.same && okOffer(n) && n.customers >= IDEA_MIN_PAIR && n.share >= IDEA_MIN_SHARE);
     if (!x) continue;
     const median = x.medianDays != null ? x.medianDays : r.medianDays;
     ideas.push({ kind: 'cross', subject: r.name, offer: x.name, day: sendDay(median), median, customers: x.customers, of: r.cameBack, share: x.share });
@@ -1349,7 +1358,7 @@ export function nextOfferIdeasFrom(answer, ctx = {}) {
   /* buy again: a first product people most often buy again themselves */
   for (const r of rows) {
     if (ideas.some(i => i.kind === 'again')) break;
-    if (!(r.cameBack >= IDEA_MIN_BACK) || !okName(r.name)) continue;
+    if (!(r.cameBack >= IDEA_MIN_BACK) || !okOffer(r)) continue;   /* never "buy it again" for a product no longer sold */
     const x = r.next.find(n => n.same && n.customers >= IDEA_MIN_PAIR && n.share >= 0.2);
     if (!x) continue;
     const median = x.medianDays != null ? x.medianDays : r.medianDays;
@@ -1369,7 +1378,7 @@ export function nextOfferIdeasFrom(answer, ctx = {}) {
   const rate90 = id => { const f = ((j.products && j.products.first) || []).find(p => String(p.id) === id); return f ? num(f.repeat_rate) : null; };
   if (store90 != null) {
     const big = rows.filter(r => okName(r.name) && r.customers >= 100 && !used.has(r.key) && rate90(r.key) != null && rate90(r.key) < store90 * 0.7).sort((a, b2) => b2.customers - a.customers)[0];
-    if (big) { const x = big.next.find(n => !n.same && okName(n.name) && n.customers >= IDEA_MIN_PAIR); ideas.push({ kind: 'lift', subject: big.name, offer: x ? x.name : null, day: null, median: null, customers: big.customers, of: null, share: rate90(big.key), storeRate: store90 }); }
+    if (big) { const x = big.next.find(n => !n.same && okOffer(n) && n.customers >= IDEA_MIN_PAIR); ideas.push({ kind: 'lift', subject: big.name, offer: x ? x.name : null, day: null, median: null, customers: big.customers, of: null, share: rate90(big.key), storeRate: store90 }); }
   }
   return { ...base, ideas: ideas.slice(0, 4), state: 'ok', stateNote: null };
 }
