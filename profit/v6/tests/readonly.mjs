@@ -12,7 +12,9 @@ import { workers } from '../config.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const walk = d => fs.readdirSync(d, { withFileTypes: true }).flatMap(e => (e.isDirectory() ? walk(path.join(d, e.name)) : [path.join(d, e.name)]));
-const code = walk(ROOT).filter(f => /\.(m?js|html)$/.test(f));
+/* tools/ holds publish-time build scripts the app never loads (tools/stamp.mjs writes into the published page a GET of
+   build.json, the new-build check of PR 474): not app code, so the scan leaves them out */
+const code = walk(ROOT).filter(f => /\.(m?js|html)$/.test(f) && !path.relative(ROOT, f).replace(/\\/g, '/').startsWith('tools/'));
 /* this file names what it looks for; it is the one file left out of the text checks */
 const others = code.filter(f => !f.replace(/\\/g, '/').endsWith('/tests/readonly.mjs'));
 const rel = f => path.relative(ROOT, f).replace(/\\/g, '/');
