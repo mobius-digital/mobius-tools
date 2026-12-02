@@ -97,6 +97,10 @@ const ALLOWED = {
   'prod.share': { worker: 'ah', method: 'POST', path: '/api/production/share' },
   'prod.create': { worker: 'ah', method: 'POST', path: '/api/production/brief' },
   'prod.save': { worker: 'ah', method: 'POST', path: '/api/production/save' },
+  'prod.commentedit': { worker: 'ah', method: 'POST', path: '/api/production/comment/edit' },
+  'prod.commentdelete': { worker: 'ah', method: 'POST', path: '/api/production/comment/delete' },
+  'prod.mentionsseen': { worker: 'ah', method: 'POST', path: '/api/production/mentions/seen' },
+  'prod.upload': { worker: 'ah', method: 'POST', path: '/api/production/upload' },
   'launch.prep': { worker: 'ah', method: 'POST', path: '/api/launch/batch-prep' },
   'launch.preview': { worker: 'ah', method: 'POST', path: '/api/launch/batch-preview' },
   'launch.create': { worker: 'ah', method: 'POST', path: '/api/launch/batch-create' },
@@ -191,13 +195,31 @@ await ok('every request write() makes goes to the ah or profit worker, never the
   setReader(null);
   const seen = [];
   globalThis.fetch = async (url, init = {}) => { seen.push({ url: String(url), init }); return { ok: true, status: 200, json: async () => ({ ok: true }) }; };
-  for (const name of Object.keys(ALLOWED)) await write(name, { act: 'brand_northlake_golf' });
+  /* prod.upload sends a file (its body is the file, the query in the address) */
+  const FILE_WRITES = new Set(['prod.upload']);
+  for (const name of Object.keys(ALLOWED)) await write(name, FILE_WRITES.has(name) ? { file: new Blob(['x'], { type: 'image/png' }), query: { id: 'card_1', kind: 'version', name: 'a.png' } } : { act: 'brand_northlake_golf' });
   const w = workers();
   assert.equal(seen.length, Object.keys(ALLOWED).length);
   for (const s of seen) {
     assert.ok(s.url.startsWith(w.ah + '/') || s.url.startsWith(w.profit + '/'), s.url);
     assert.ok(!s.url.startsWith(w.engine), s.url + ' is not the engine');
   }
+  globalThis.fetch = async () => { throw new Error('no network in tests'); };
+});
+await ok('a file write sends the file as the body with its type, the query in the address, and refuses a body with no file', async () => {
+  setWriter(null);
+  const seen = [];
+  globalThis.fetch = async (url, init = {}) => { seen.push({ url: String(url), init }); return { ok: true, status: 200, json: async () => ({ ok: true, file: { version: 2 } }) }; };
+  const file = new Blob(['PNG'], { type: 'image/png' });
+  const j = await write('prod.upload', { file, query: { id: 'card_434', kind: 'version', name: 'a b.png', ad: '434-1', log: '1', empty: '' } });
+  assert.equal(j.file.version, 2);
+  assert.equal(seen.length, 1);
+  assert.equal(seen[0].url, workers().ah + '/api/production/upload?id=card_434&kind=version&name=a+b.png&ad=434-1&log=1');
+  assert.equal(seen[0].init.body, file, 'the file itself, not JSON');
+  assert.equal(seen[0].init.headers['Content-Type'], 'image/png');
+  assert.match(seen[0].init.headers.Authorization, /^Bearer /);
+  await assert.rejects(write('prod.upload', { query: { id: 'x' } }), e => e instanceof ApiError && e.status === 0 && /Pick a file/.test(e.message));
+  assert.equal(seen.length, 1, 'nothing sent without a file');
   globalThis.fetch = async () => { throw new Error('no network in tests'); };
 });
 await ok('no XMLHttpRequest, sendBeacon or WebSocket', () => {

@@ -7,17 +7,20 @@
      Calendar  a month by due date or by launch date; drag a card to another day to change its due date (Undo in the
                toast). Live cards stay put. Drag needs a mouse or pen; a touch screen uses Move to.
      New card  a pop-up form (name, brand, type, owner, due, brief): prod.create then prod.save.
+     Mentions  a chip with the unread count: the comments that @mention me, every brand (mentions7.js); a row opens the
+               card at that comment. ?view=mentions opens it from a link.
    The card opens in panel7.js. Pure parts: board7-model.js. Styles: board7-css.js (only added in the new look). */
 
 import { h, swap, ic, addStyles, empty, toast, sheet, button, select, popover } from '../../kit.js';
 import { settingNow, saveSetting } from '../../data.js';
 import { boardColumns, counts, shown, dueThisWeek, FILTERS, isLate } from './model.js';
-import { send, why } from './reads.js';
+import { send, why, mentionsFor } from './reads.js';
 import { query, setParam, said } from './sheet.js';
 import { VIEWS, VIEW_KEY, viewFrom, statusOf, canDrop, moveWithRollback, listGroups, monthGrid, shiftMonth, monthLabel, dueChip,
   FORMATS, checkNewCard, newCardWrites, shortDay, canDragWith } from './board7-model.js';
 import { openPanel, thumb, face, moveMenu } from './panel7.js';
 import { BOARD7_CSS } from './board7-css.js';
+import { drawMentions, mentionCount } from './mentions7.js';
 
 const MINE = 'production.mine';
 const CAL_BY = 'production.calBy';
@@ -36,6 +39,8 @@ export function teamBoard7(root, ctx, data, { reread: readBoard, alive = () => t
   const asked = query().get('view');
   const st = { view: viewFrom(asked || settingNow(VIEW_KEY, 'board')), filter: null, mine: !!settingNow(MINE, false), month: today.slice(0, 7), calBy: settingNow(CAL_BY, 'due') === 'launch' ? 'launch' : 'due', drag: null };
   let panel = null;
+  /* Mentions: the answer (null until read, or when it could not be), and whether the list is showing */
+  const ment = { data: null, open: asked === 'mentions' };
   /* drag needs a mouse or pen: on a touch screen the cards are not draggable and Move to does the job */
   const fine = (() => { try { return matchMedia('(pointer: fine)').matches; } catch { return true; } })();
   const dragOK = write && canDragWith(fine);
@@ -61,18 +66,33 @@ export function teamBoard7(root, ctx, data, { reread: readBoard, alive = () => t
     else toast(r.error, { tone: 'bad' });
     return r;
   }
-  function open(c) {
+  /* at: a comment to scroll to and mark (a mention). A card of another brand (a mention) opens with its own brand. */
+  function open(c, { at = null } = {}) {
     if (panel) { try { panel.close(true); } catch {} panel = null; }
-    panel = openPanel(ctx, c, { act, today, team: team(), photos, canWrite: write, brandName, onChange: again, onMove: move });
+    const other = c.act_id && c.act_id !== act;
+    panel = openPanel(ctx, c, { act: other ? c.act_id : act, today, team: team(), photos, canWrite: write, brandName: other ? c.brand || '' : brandName, onChange: again, onMove: move, at });
     keep(panel);
+  }
+  async function readMentions() {
+    const m = await mentionsFor();
+    if (!alive()) return;
+    ment.data = m;
+    if (ment.open) { draw(); seen(); } else drawBar();
+  }
+  /* opening the list marks everything read on the server; the rows keep their marks until the next read */
+  function seen() {
+    if (!ment.data || !(ment.data.unread > 0)) return;
+    ment.data.unread = 0;
+    send('prod.mentionsseen', {}).catch(() => {});
+    drawBar();
   }
 
   /* ---------- the bar ---------- */
   function drawBar() {
     const cards = cardsAll(), n = counts(cards), w = dueThisWeek(cards, today);
     const views = h('div', { class: 'b7-views', role: 'group', 'aria-label': 'View' }, VIEWS.map(v => {
-      const b = h('button', { type: 'button', 'aria-pressed': String(st.view === v.id) }, ic(v.icon), v.label);
-      b.addEventListener('click', () => { if (st.view === v.id) return; st.view = v.id; saveSetting(VIEW_KEY, v.id === 'board' ? null : v.id); draw(); });
+      const b = h('button', { type: 'button', 'aria-pressed': String(st.view === v.id && !ment.open) }, ic(v.icon), v.label);
+      b.addEventListener('click', () => { if (st.view === v.id && !ment.open) return; st.view = v.id; ment.open = false; saveSetting(VIEW_KEY, v.id === 'board' ? null : v.id); draw(); });
       return b;
     }));
     const chips = h('div', { class: 'b7-chips', role: 'group', 'aria-label': 'Filter the cards' }, FILTERS.map(f => {
@@ -82,6 +102,12 @@ export function teamBoard7(root, ctx, data, { reread: readBoard, alive = () => t
     }), (() => {
       const b = h('button', { type: 'button', class: 'b7-chip', 'aria-pressed': String(st.mine) }, ic('users'), 'Mine');
       b.addEventListener('click', () => { st.mine = !st.mine; saveSetting(MINE, st.mine || null); draw(); });
+      return b;
+    })(), (() => {
+      const n = mentionCount(ment.data);
+      const b = h('button', { type: 'button', class: 'b7-chip b7-ment', 'aria-pressed': String(ment.open), 'aria-label': 'Mentions' + (n ? ', ' + n + ' new' : '') },
+        h('span', { class: 'at', 'aria-hidden': 'true' }, '@'), 'Mentions', n ? h('span', { class: 'b7-count' }, String(n)) : null);
+      b.addEventListener('click', () => { ment.open = !ment.open; draw(); if (ment.open) seen(); });
       return b;
     })());
     swap(barEl, views, chips, h('span', { class: 'sp' }),
@@ -310,6 +336,12 @@ export function teamBoard7(root, ctx, data, { reread: readBoard, alive = () => t
   function draw() {
     if (!alive()) return;
     drawBar();
+    if (ment.open) {
+      if (!ment.data) { swap(viewEl, h('div', { class: 'b7m' }, h('p', { class: 'b7p-quiet' }, 'Reading your mentions...'))); return; }
+      drawMentions(viewEl, ment.data, { photos, brandId: act, onBack: () => { ment.open = false; draw(); },
+        onOpen: m => open({ id: m.card_id, num: m.num, title: m.title, act_id: m.act_id, brand: m.brand, board: 'brief' }, { at: m.id }) });
+      return;
+    }
     const all = cardsAll();
     if (!all.length && st.view !== 'calendar') {
       swap(viewEl, empty({ title: 'No cards on this board yet', text: write ? 'Make the first one with New card.' : 'A card appears here when a brief is written for this brand.', icon: 'board' }));
@@ -321,6 +353,7 @@ export function teamBoard7(root, ctx, data, { reread: readBoard, alive = () => t
     else drawBoard(list);
   }
   draw();
+  readMentions();
   const want = query().get('card');
   const c = want && cardsAll().find(x => x.id === want);
   if (c) open(c); else if (want) setParam('card', null);

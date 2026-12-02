@@ -559,7 +559,7 @@ export async function batchPrep(env, d, act, b) {
   const card = await env.DB.prepare(`SELECT id, num, title, angle_id, verdict, brief_json FROM p_br_batch WHERE id = ?1 AND act_id = ?2`).bind(String(b.card_id || ''), act).first().catch(() => null);
   if (!card) return { error: 'That card is not one of this brand\'s.' };
   const files = (await env.DB.prepare(`SELECT id, ad, version, mime, name, created_at, kind FROM p_work_file WHERE batch_id = ?1 AND kind = 'version' AND deleted_at IS NULL`).bind(card.id).all()).results || [];
-  const cs = ((await env.DB.prepare(`SELECT file_id, kind, parent_id, fixed_at, author_name AS who, created_at FROM p_work_comment WHERE batch_id = ?1 ORDER BY created_at`).bind(card.id).all()).results || []).map(c => ({ ...c, fixed: !!c.fixed_at }));
+  const cs = ((await env.DB.prepare(`SELECT *, author_name AS who FROM p_work_comment WHERE batch_id = ?1 ORDER BY created_at`).bind(card.id).all()).results || []).map(c => ({ ...c, fixed: !!c.fixed_at }));
   const car = isCarousel(card.brief_json);
   const all = adsOf(files, cs, { carousel: car });
   const approved = all.filter(a => a.status === 'approved');
@@ -751,7 +751,7 @@ export async function allAdsLoaded(env, batchId) {
   const card = await env.DB.prepare(`SELECT id, brief_json FROM p_br_batch WHERE id = ?1`).bind(String(batchId)).first().catch(() => null);
   if (!card) return false;
   const files = (await env.DB.prepare(`SELECT id, ad, version, mime, name, created_at, kind FROM p_work_file WHERE batch_id = ?1 AND kind = 'version' AND deleted_at IS NULL`).bind(card.id).all().catch(() => ({ results: [] }))).results || [];
-  const cs = ((await env.DB.prepare(`SELECT file_id, kind, parent_id, fixed_at, author_name AS who, created_at FROM p_work_comment WHERE batch_id = ?1 ORDER BY created_at`).bind(card.id).all().catch(() => ({ results: [] }))).results || []).map(c => ({ ...c, fixed: !!c.fixed_at }));
+  const cs = ((await env.DB.prepare(`SELECT *, author_name AS who FROM p_work_comment WHERE batch_id = ?1 ORDER BY created_at`).bind(card.id).all().catch(() => ({ results: [] }))).results || []).map(c => ({ ...c, fixed: !!c.fixed_at }));
   const ads = adsOf(files, cs, { carousel: isCarousel(card.brief_json) });
   const rows = (((await env.DB.prepare(`SELECT work_file, cards FROM p_launch WHERE batch_id = ?1 AND COALESCE(eff_status, '') NOT IN ('ARCHIVED', 'DELETED')`).bind(card.id).all().catch(() => ({ results: [] }))).results) || []);
   if (!ads.length) return rows.length > 0;

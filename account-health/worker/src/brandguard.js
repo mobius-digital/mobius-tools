@@ -340,6 +340,11 @@ export const CLIENT_RULES = [
   R('POST', '/api/production/comment', 'none', { own: [{ in: 'body', key: 'id', table: 'p_br_batch' }] }),
   R('POST', '/api/production/comment/delete', 'none', { own: [{ in: 'body', key: 'comment_id', table: 'p_work_comment' }] }),
   R('POST', '/api/production/decide', 'none', { own: [{ in: 'body', key: 'id', table: 'p_br_batch' }] }),
+  /* 2026-12-02 (the new look): edit its own comment (the handler checks the author), the comments that @mention it on its
+     own brands' cards (the handler drops the team's stages), and the "opened" stamp of that list */
+  R('POST', '/api/production/comment/edit', 'none', { own: [{ in: 'body', key: 'comment_id', table: 'p_work_comment' }] }),
+  R('GET', '/api/production/mentions', 'opt'),
+  R('POST', '/api/production/mentions/seen', 'none'),
 
   /* ---- ADS: Today, All channels, Meta (every job), Google (every job), TikTok, Tests and angles ---- */
   R('GET', '/api/hub/today'),
@@ -720,6 +725,7 @@ const DRY_OK = new Set(['POST /api/meta/write', 'POST /api/google/write']);
 const adWriteDry = async request => { try { const b = await request.clone().json(); return !!b && b.dry === true; } catch { return false; } };
 export const READONLY_CLIENT_MAY = new Set([
   'POST /api/production/decide', 'POST /api/production/comment', 'POST /api/production/comment/delete',
+  'POST /api/production/comment/edit', 'POST /api/production/mentions/seen',
   'POST /api/requests', 'POST /api/requests/reply', 'POST /api/requests/decide', 'POST /api/requests/done', 'POST /api/notes',
   'PUT /api/me/prefs', 'POST /api/me/morning', 'PUT /api/me/delivery', 'POST /api/notices/done', 'PUT /api/clients/me',
   'POST /api/read', 'POST /api/daycheck', 'POST /api/summarise',

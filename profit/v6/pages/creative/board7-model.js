@@ -206,3 +206,26 @@ export function mentionAt(text, caret) {
 }
 /** The worker DMs "@First" when it matches a teammate's name (prodwork.js notifyComment), so a pick writes the first name. */
 export const mentionText = name => '@' + String(name || '').trim().split(/\s+/)[0];
+
+/* ---------- versions and Update (2026-12-02) ---------- */
+/** Every version of one ad, newest first, the one the ad shows marked current. */
+export function versionsOf(sheet, ad) {
+  const name = (ad && ad.ad) || '';
+  return ((sheet && sheet.files) || []).filter(f => f.kind === 'version' && (f.ad || '') === name)
+    .sort((a, b) => (b.version || 0) - (a.version || 0)).map(f => ({ ...f, current: !!ad && f.id === ad.file_id }));
+}
+/** The name of a new ad on the card: the number after its highest ad ("48-3" after 48-1 and 48-2; "48-1" on none). */
+export function nextAdName(sheet, num) {
+  const ns = ((sheet && sheet.ads) || []).map(a => parseInt(String(a.ad || '').split('-')[1], 10) || 0);
+  return String(num || '') + '-' + (Math.max(0, ...ns) + 1);
+}
+export const UPLOAD_MAX = 95 * 1024 * 1024;   // one request to the worker (prodwork.js MAX_BYTES)
+/** Can this file go up from the app? null, or the words for why not. */
+export function uploadProblem(file) {
+  if (!file) return 'Pick a file first.';
+  if (!/^(image|video)\//.test(file.type || '') && !/\.(png|jpe?g|gif|webp|avif|mp4|mov|webm)$/i.test(file.name || '')) return 'Upload an image or a video.';
+  if ((file.size || 0) > UPLOAD_MAX) return 'Over 95 MB. A file that big still goes up from the current app, which sends it in parts.';
+  return null;
+}
+/** True when a drag carries files (a drop on the card pop-up uploads; text and links do not). */
+export const dragHasFiles = e => !!(e && e.dataTransfer && [...(e.dataTransfer.types || [])].includes('Files'));

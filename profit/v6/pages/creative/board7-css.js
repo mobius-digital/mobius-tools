@@ -253,7 +253,68 @@ ${R} .b7-day.drop { background: var(--selected); box-shadow: inset 0 0 0 2px var
   ${R} .b7p-brief dd { margin-bottom: 8px; }
   ${R} .b7p-acts { margin: calc(var(--sp-3) * -1) calc(var(--sp-4) * -1) 0; top: calc(var(--sp-3) * -1); }
 }
+/* ---------- Mentions (mentions7.js), comment edit and delete, Update and versions (2026-12-02) ---------- */
+${R} .b7-ment .at { font-weight: 700; color: var(--ink-2); }
+${R} .b7-count { display: inline-grid; place-items: center; min-width: 18px; height: 18px; padding: 0 5px; border-radius: var(--r-pill); background: var(--ember-500); color: #fff; font-size: 11px; font-weight: 700; font-variant-numeric: tabular-nums; }
+${R} .b7m { display: grid; gap: 12px; max-width: 860px; }
+${R} .b7m-h { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+${R} .b7m-h h3 { margin: 0; font-size: var(--fs-16); font-weight: 600; color: var(--ink); }
+${R} .b7m-sub { font-size: var(--fs-12); color: var(--muted); }
+${R} .b7m-list { display: grid; border-radius: 14px; background: var(--surface); box-shadow: 0 0 0 1px var(--line); overflow: hidden; }
+${R} .b7m-list > div + div { box-shadow: inset 0 1px 0 var(--line); }
+${R} .b7m-row { display: grid; grid-template-columns: 8px 28px minmax(0, 1fr) 16px; align-items: start; gap: 10px; width: 100%; padding: 12px 14px; border: 0; background: transparent; color: var(--ink); font: inherit; text-align: left; cursor: pointer; transition: background-color 120ms ease; }
+${R} .b7m-row .dot { width: 8px; height: 8px; margin-top: 10px; border-radius: 50%; background: transparent; }
+${R} .b7m-row.unread .dot { background: var(--ember-500); }
+${R} .b7m-row.unread .b7m-top b { font-weight: 700; }
+${R} .b7m-row > .ic { width: 16px; height: 16px; margin-top: 6px; color: var(--faint); }
+${R} .b7m-row:focus-visible { outline: 2px solid var(--ember-500); outline-offset: -2px; }
+@media (hover: hover) { ${R} .b7m-row:hover { background: var(--surface-2); } }
+${R} .b7m-t { display: grid; gap: 3px; min-width: 0; }
+${R} .b7m-top { font-size: var(--fs-13); color: var(--ink-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+${R} .b7m-top b { font-weight: 600; color: var(--ink); }
+${R} .b7m-brand { margin-left: 8px; padding: 1px 7px; border-radius: var(--r-pill); background: var(--surface-3); font-size: var(--fs-12); color: var(--muted); }
+${R} .b7m-body { font-size: var(--fs-13); line-height: 1.5; color: var(--ink); overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+${R} .b7m-body .at { color: var(--brand-ink); font-weight: 600; }
+${R} .b7m-meta { display: flex; gap: 8px; font-size: var(--fs-12); color: var(--muted); }
+
+${R} .b7p-c .h .edited { font-size: var(--fs-12); color: var(--muted); font-style: italic; }
+${R} .b7p-c .h .b7p-cmenu { margin-left: auto; align-self: center; opacity: .55; transition: opacity 120ms ease; }
+${R} .b7p-c:hover .b7p-cmenu, ${R} .b7p-c:focus-within .b7p-cmenu { opacity: 1; }
+${R} .b7p-c .h .b7p-cmenu .btn { width: 24px; height: 24px; min-height: 0; }
+${R} .b7p-c.gone p { color: var(--muted); font-style: italic; }
+${R} .b7p-c.hl { margin: -6px; padding: 6px; border-radius: 10px; background: var(--selected); box-shadow: inset 0 0 0 1px var(--ember-500); }
+${R} .b7p-editbox { display: grid; gap: 8px; margin-top: 6px; }
+${R} .b7p-editbox .row { display: flex; gap: 8px; }
+${R} .b7p-edit { width: 100%; min-height: 64px; padding: 8px; border: 0; border-radius: 8px; background: var(--surface); color: var(--ink); font: inherit; font-size: var(--fs-13); line-height: 1.5; resize: vertical; box-shadow: inset 0 0 0 1px var(--ember-500), var(--focus); outline: none; }
+
+${R} .b7p { position: relative; }
+${R} .b7p-up { display: grid; gap: 10px; margin-top: 12px; padding: 12px; border-radius: 12px; background: var(--surface-2); box-shadow: inset 0 0 0 1px var(--line); font-size: var(--fs-13); color: var(--ink-2); }
+${R} .b7p-up[role="status"] { display: flex; align-items: center; gap: 10px; }
+${R} .b7p-up .row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+${R} .b7p-up .lbl { font-weight: 600; color: var(--ink); }
+${R} .b7p-drop { position: relative; display: grid; justify-items: center; gap: 4px; padding: 22px 16px; border-radius: 10px; background: var(--surface); box-shadow: inset 0 0 0 1.5px var(--line-strong); text-align: center; cursor: pointer; transition: box-shadow 140ms ease, background-color 140ms ease; }
+${R} .b7p-drop .ic { width: 20px; height: 20px; color: var(--muted); }
+${R} .b7p-drop b { font-weight: 600; color: var(--ink); }
+${R} .b7p-drop span { font-size: var(--fs-12); color: var(--muted); }
+${R} .b7p-drop.over, ${R} .b7p-drop:focus-within { background: var(--selected); box-shadow: inset 0 0 0 2px var(--ember-500); }
+@media (hover: hover) { ${R} .b7p-drop:hover { box-shadow: inset 0 0 0 1.5px var(--ember-500); } }
+${R} .b7p-file-in { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+${R} .b7p-spin { width: 14px; height: 14px; border-radius: 50%; border: 2px solid var(--line-strong); border-top-color: var(--ember-500); animation: spin 800ms linear infinite; flex: none; }
+${R} .b7p-dropnote { display: none; }
+${R} .b7p.b7p-dropping .b7p-dropnote { position: absolute; inset: 8px; z-index: 5; display: flex; align-items: center; justify-content: center; gap: 10px; border-radius: 14px; background: color-mix(in srgb, var(--surface) 88%, transparent); box-shadow: inset 0 0 0 2px var(--ember-500); font-size: var(--fs-16); color: var(--ink); pointer-events: none; }
+${R} .b7p.b7p-dropping .b7p-dropnote .ic { width: 22px; height: 22px; color: var(--ember-500); }
+${R} .b7p-vers { display: grid; gap: 6px; padding-top: 10px; box-shadow: inset 0 1px 0 var(--line); }
+${R} .b7p-vers .cap { font-size: var(--fs-12); font-weight: 600; color: var(--muted); }
+${R} .b7p-vers ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+${R} .b7p-vers li { display: flex; align-items: center; gap: 10px; font-size: var(--fs-13); color: var(--ink-2); }
+${R} .b7p-vers li b { min-width: 24px; font-weight: 600; color: var(--ink); font-variant-numeric: tabular-nums; }
+${R} .b7p-vers li time { color: var(--muted); font-size: var(--fs-12); }
+${R} .b7p-vers li .now { padding: 1px 7px; border-radius: var(--r-pill); background: var(--good-bg, var(--surface-3)); color: var(--good, var(--ink-2)); font-size: var(--fs-12); font-weight: 500; }
+${R} .b7p-vers li a { margin-left: auto; display: inline-grid; place-items: center; width: 24px; height: 24px; border-radius: 6px; color: var(--muted); }
+${R} .b7p-vers li a .ic { width: 14px; height: 14px; }
+@media (hover: hover) { ${R} .b7p-vers li a:hover { background: var(--surface-3); color: var(--ink); } }
 @media (prefers-reduced-motion: reduce) {
   ${R} .b7 *, ${R} .b7p * { transition-duration: 1ms !important; }
+  ${R} .b7p-spin { animation-duration: 2400ms; }
 }
 `;

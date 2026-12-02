@@ -2,7 +2,7 @@
 
 Made by `node engine/worker/tools/gen-lists.mjs`. Do not edit by hand.
 
-139 routes: 66 answered by the engine (ported), 73 forwarded to the old engine.
+142 routes: 66 answered by the engine (ported), 76 forwarded to the old engine.
 
 ## platform
 
@@ -119,6 +119,9 @@ Made by `node engine/worker/tools/gen-lists.mjs`. Do not edit by hand.
 | GET | `/ah/api/calendar` | team, client | need | forwarded | The marketing calendar of one brand or all brands between two days: dates, countdown steps, emails, planned sends and social posts. |
 | GET | `/ah/api/mywork` | team | none | forwarded | The work list of one person: tasks, cards, chat asks and plan lines, with their notes and saved items. |
 | GET | `/ah/api/production/card` | team, client | none | forwarded | One card: its brief, files, versions, notes and comments. A client may open only a card of its own brand. |
+| POST | `/ah/api/production/comment/edit` | team, client | none | forwarded | Change the words of a comment. Only the person who wrote it may; the comment is stamped as edited. |
+| POST | `/ah/api/production/mentions/seen` | team, client | none | forwarded | Mark every mention up to now as read for the signed in person. |
+| GET | `/ah/api/production/mentions` | team, client | opt | forwarded | The comments that mention the signed in person by first name, newest first, each marked read or unread. A client sees only its own brand's cards on the stages its own production list shows. |
 | GET | `/ah/api/production/photos` | team | none | forwarded | The photo of each person on the team, by name, for the faces on cards. |
 | GET | `/ah/api/production` | team, client | need | forwarded | The production board: every open card of a brand or of all brands. A client gets its own Needs you and Coming up lists. |
 | GET | `/ah/api/requests` | team, client | need | ported | Requests and approvals of one brand or of every brand: each item, its thread, what it points at, and how many wait on each side. |

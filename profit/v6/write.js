@@ -46,6 +46,14 @@ export const WRITES = Object.freeze({
      { act, text, owner, due } -> { id, num }) then save its brief and type (POST /api/production/save { id, brief }). */
   'prod.create': W('ah', 'POST', '/api/production/brief'),
   'prod.save': W('ah', 'POST', '/api/production/save'),
+  /* Production in the new look, 2026-12-02 (account-health prodwork.js): edit your own comment { comment_id, body };
+     delete one { comment_id, soft: true } (a placeholder stays while replies hang under it); Mentions opened (the
+     unread mark per person); and Update, a new version of an ad: the file itself as the body (RAW below), with
+     { id, kind: 'version', name, ad, log: '1' } in the address. */
+  'prod.commentedit': W('ah', 'POST', '/api/production/comment/edit'),
+  'prod.commentdelete': W('ah', 'POST', '/api/production/comment/delete'),
+  'prod.mentionsseen': W('ah', 'POST', '/api/production/mentions/seen'),
+  'prod.upload': W('ah', 'POST', '/api/production/upload'),
   'launch.prep': W('ah', 'POST', '/api/launch/batch-prep'),
   'launch.preview': W('ah', 'POST', '/api/launch/batch-preview'),
   'launch.create': W('ah', 'POST', '/api/launch/batch-create'),
@@ -105,6 +113,10 @@ export const WRITES = Object.freeze({
   'clients.preview': W('ah', 'POST', '/api/clients/preview'),
 });
 
+/* Writes whose body is a file, not JSON: body = { file: Blob, query: { ... } }. The query rides in the address (the
+   upload route reads it there), the file is sent as it is with its own type. A body with no file is refused here. */
+const RAW = Object.freeze(new Set(['prod.upload']));
+
 /* What a view only teammate may still send (account-health worker.js VIEWER_MAY, by name). */
 const VIEWER_NAMES = new Set(['me.prefs', 'me.delivery', 'notices.done', 'auth.google', 'auth.link', 'auth.redeem', 'auth.code', 'auth.verify']);
 const PREVIEW_HOLD = 'See as client only looks. Go back to your own view to change things.';
@@ -147,6 +159,7 @@ export async function write(name, body = {}) {
     return j;
   }
   if (isSample()) return { ok: true, sample: true };
+  if (RAW.has(name)) return sendRaw(name, spec, body);
   const url = workers()[spec.worker] + pathOf(spec, body);
   let sent = body == null ? {} : body;
   if (spec.path.includes(':id') && sent && typeof sent === 'object' && own(sent, 'id')) { const { id, ...rest } = sent; sent = rest; }
@@ -154,6 +167,27 @@ export async function write(name, body = {}) {
     method: spec.method,
     headers: PUBLIC.has(name) ? { 'Content-Type': 'application/json' } : { Authorization: 'Bearer ' + token(), 'Content-Type': 'application/json' },
     body: JSON.stringify(sent),
+  });
+  const j = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    if (res.status === 401 && hasWin) window.dispatchEvent(new CustomEvent('lx:unauthorized'));
+    throw new ApiError((j && j.error) || 'HTTP ' + res.status, res.status, j);
+  }
+  after(name);
+  return j;
+}
+
+/* A file write (RAW): the same door, holds and answers as write(), the file as the body. */
+async function sendRaw(name, spec, body) {
+  const file = body && body.file;
+  if (!file || typeof file !== 'object' || typeof file.size !== 'number') throw new ApiError('Pick a file first', 0);
+  const q = new URLSearchParams();
+  for (const [k, v] of Object.entries((body && body.query) || {})) if (v != null && v !== '') q.set(k, String(v));
+  const url = workers()[spec.worker] + spec.path + (String(q) ? '?' + q : '');
+  const res = await fetch(url, {
+    method: spec.method,
+    headers: { Authorization: 'Bearer ' + token(), 'Content-Type': file.type || 'application/octet-stream' },
+    body: file,
   });
   const j = await res.json().catch(() => ({}));
   if (!res.ok) {
