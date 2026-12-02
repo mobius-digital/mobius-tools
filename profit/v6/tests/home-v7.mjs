@@ -160,6 +160,59 @@ await ok('index.js: each table-led block has a v7 branch, a table only inside a 
   assert.doesNotMatch(src('pages/home/blocks7.js'), /\/api\/|\bload\(/);
 });
 
+await ok('the new blocks drag, resize and keep their place: grip on every block, pins on numbers, a saved layout restores them, charts redraw', async () => {
+  setLook(true);
+  const { tileGrid } = await import('../kit/tiles.js');
+  const { layoutKey } = await import('../kit/layout.js');
+  const { settingNow } = await import('../data.js');
+  const t = T(), day = '2026-11-20';
+  const series = Array.from({ length: 20 }, (_, i) => ({ date: '2026-11-' + String(i + 1).padStart(2, '0'), value: 1000 }));
+  const draws = {};
+  const VIEWS = {
+    blk_spendsrc: () => B7.spendRank7({ t, total: 6000, mer: 3 }),
+    blk_pace: () => B7.paceChart7({ rows: [{ label: 'Store sales', kind: 'sales', value: 20000, plan: 45000 }], day, series }),
+    blk_sources: () => B7.salesSplit7({ t }),
+    blk_ads: () => B7.adsRank7({ ads: [{ id: 'a', name: 'Ad A', spend: 500, revenue: 2000, roas: 4 }] }),
+  };
+  const catalog = [{ key: 'store_sales', label: 'Store sales' }, ...Object.keys(VIEWS).map(key => ({ key, label: key, group: 'Blocks' }))];
+  const defaults = { items: [{ key: 'store_sales', size: 's' }, { key: 'blk_spendsrc', size: 'l' }, { key: 'blk_pace', size: 'l' }, { key: 'blk_sources', size: 'wide' }, { key: 'blk_ads', size: 'l' }] };
+  const pinned = new Set();
+  const pins = { can: k => !/^blk_/.test(k.key), isOn: k => pinned.has(k.key), toggle: k => { pinned.has(k.key) ? pinned.delete(k.key) : pinned.add(k.key); return pinned.has(k.key); } };
+  const opts = { id: 'home7test', brandId: 'b1', catalog, defaults, pins,
+    isFull: x => ['blk_pace', 'blk_spendsrc'].includes(x.key),
+    render: (x, { size }) => { draws[x.key] = (draws[x.key] || 0) + 1; return VIEWS[x.key] ? VIEWS[x.key]() : h0(size); } };
+  const h0 = () => document.createElement('div');
+  const g = tileGrid(opts);
+  const tiles = () => byCls(g.el, 'tile').filter(n => !n.className.includes('t-ph'));
+  const keyOf = n => g.layout().items.find(x => x.id === n.dataset.id).key;
+  /* every block has the hover drag grip; numbers have the pin, blocks do not (pins are numbers, #464) */
+  for (const n of tiles()) {
+    assert.equal(byCls(n, 't-grip').length, 1, keyOf(n) + ' drags');
+    assert.equal(byCls(n, 't-pin').length, /^blk_/.test(keyOf(n)) ? 0 : 1, keyOf(n) + ' pin');
+  }
+  const pin = byCls(tiles()[0], 't-pin')[0];
+  pin.listeners.click[0]({ stopPropagation() {} });
+  assert.ok(pinned.has('store_sales'), 'the pin works');
+  /* move the Sales by channel block up one (the grip's keyboard path is the same commit as a drop) */
+  const before = { ...draws };
+  const src = tiles().find(n => keyOf(n) === 'blk_sources');
+  byCls(src, 't-grip')[0].listeners.keydown[0]({ key: 'ArrowUp', preventDefault() {} });
+  const order = g.layout().items.map(x => x.key);
+  assert.deepEqual(order, ['store_sales', 'blk_spendsrc', 'blk_sources', 'blk_pace', 'blk_ads']);
+  assert.ok(settingNow(layoutKey('home7test', 'b1'), null), 'the move saved the layout');
+  for (const k of Object.keys(VIEWS)) assert.ok(draws[k] > before[k], k + ' redrew after the drop');
+  /* resize Top ads to wide: it redraws as a chart at the new size */
+  const ads = tiles().find(n => keyOf(n) === 'blk_ads');
+  byCls(ads, 't-grip')[0].listeners.keydown[0]({ key: '+', preventDefault() {} });
+  assert.equal(g.layout().items.find(x => x.key === 'blk_ads').size, 'wide');
+  assert.equal(byCls(tiles().find(n => keyOf(n) === 'blk_ads'), 'h7-ads').length, 1, 'Top ads still a ranked chart');
+  assert.equal(byCls(tiles().find(n => keyOf(n) === 'blk_pace'), 'h7-pace').length, 1, 'Month pace still a chart');
+  assert.equal(byCls(tiles().find(n => keyOf(n) === 'blk_sources'), 'bk-stack').length, 1, 'Sales by channel still a chart');
+  /* a new grid (a reload) restores the saved order and size */
+  const g2 = tileGrid(opts);
+  assert.deepEqual(g2.layout().items.map(x => x.key + ':' + x.size), ['store_sales:s', 'blk_spendsrc:l', 'blk_sources:wide', 'blk_pace:l', 'blk_ads:wide']);
+});
+
 await ok('the old look: the Sales by channel table draws open, as before', () => {
   setLook(false);
   const el = salesByChannel({ t: T(), model: 'tw_pixel' });

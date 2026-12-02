@@ -288,8 +288,8 @@ class HomePage {
       onReset: () => saveSetting(seededKey(this.b.id), null),
       shapes: ['number', 'spark', 'bars', 'line', 'split'],
       toolbar: [h('span', { class: 'hm-tb-note' }, winText(this.win))],
-      /* the new look's even grid: the Store MER line reads best across the whole row (kit/layout.js evenSpans) */
-      isFull: t => t.key === 'blk_mer' || (!!t.custom && ['line', 'split', 'bars'].includes(t.shape)),
+      /* the new look's even grid: Store MER, Month pace and Ad spend read best across the whole row (one main chart a row, kit/layout.js evenSpans) */
+      isFull: t => ['blk_mer', 'blk_pace', 'blk_spendsrc'].includes(t.key) || (!!t.custom && ['line', 'split', 'bars'].includes(t.shape)),
       render: (t, { size }) => this.tile(t, size),
       onOpen: t => { if (!/^blk_/.test(t.key)) this.openMetric(t.key); } });
     page.append(grid.el);
@@ -865,7 +865,7 @@ class HomePage {
           { label: 'Ad spend', kind: 'spend', value: fails.length ? null : spend.value, plan: plan.spend, missing: fails.length ? fails.join(' and ') + ' spend did not load' : 'No data' },
         ];
         /* v7: month to date against the even pace and the plan line, ad spend as one bar to its plan */
-        const pace = v7 ? paceChart7({ rows, day: today, series: storeOff ? null : sales.series, width: isPhone() ? 420 : 600, height: isPhone() ? 180 : 210 }) : monthPaceRows({ rows, day: today, label: 'Month pace' });
+        const pace = v7 ? paceChart7({ rows, day: today, series: storeOff ? null : sales.series, width: isPhone() ? 420 : 1240, height: isPhone() ? 180 : 240 }) : monthPaceRows({ rows, day: today, label: 'Month pace' });
         return h('div', { class: 'hm-pace' }, pace,
           !plan.sales && !plan.spend ? h('p', { class: 'hm-fn' }, 'No month plan set. Set it in Plan.') : null,
           h('p', { class: 'hm-fn muted' }, 'Store sales: ' + M.scopeOf(sales).label));

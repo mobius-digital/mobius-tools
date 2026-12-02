@@ -12,7 +12,8 @@
      fold(label, node)                                     a folded table (details), closed by default.
    Hover: the one shared tooltip (kit/hovertip.js) through kit.js tooltip(..., { delay: 0 }) and chartHover. */
 
-import { h, svgNode, addStyles, tooltip, srcIcon } from '../../kit.js';
+import { h, svgNode, addStyles, tooltip } from '../../kit.js';
+import { sourceLogo } from '../../icons.js';
 import { hbar, stackBar } from '../../kit/bar.js';
 import { numText, wholeColumn, columnText } from '../../kit/number.js';
 import { chartHover, tipTitle } from '../../kit/hovertip.js';
@@ -28,18 +29,21 @@ const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&am
 
 const CSS = `
 .h7 { display: grid; gap: var(--sp-4); min-width: 0; }
-.h7-rank > li { grid-template-columns: minmax(96px, 26%) minmax(0, 1fr) auto minmax(88px, auto); }
+/* fixed value and side columns, so every bar track starts and ends at the same x */
+.h7-rank > li { grid-template-columns: minmax(120px, 24%) minmax(0, 1fr) 112px 112px; }
 .h7-v { font-variant-numeric: tabular-nums; font-size: var(--fs-13); font-weight: 600; color: var(--ink); white-space: nowrap; text-align: right; }
 .h7-v small { font-weight: 400; color: var(--muted); margin-left: 4px; }
 .h7-side { display: grid; justify-items: end; gap: 1px; font-size: var(--fs-12); color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .h7-side b { font-weight: 600; color: var(--ink); font-size: var(--fs-13); }
 .h7-side .h7-under { color: var(--warn); }
 .h7-out .bk-nm { color: var(--muted); }
-.h7-ads > li { grid-template-columns: minmax(150px, 38%) minmax(0, 1fr) auto minmax(96px, auto); min-height: 44px; }
+.h7-ads > li { grid-template-columns: minmax(150px, 38%) minmax(0, 1fr) 88px 132px; min-height: 44px; }
 .h7-ads .bk-n { align-items: center; }
 .h7-ad { display: grid; gap: 1px; min-width: 0; }
 .h7-ad .bk-nm, .h7-ad small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.h7-n a { color: inherit; text-decoration: none; display: inline-flex; align-items: center; gap: var(--sp-2); min-width: 0; } .h7-n a:hover .bk-nm { text-decoration: underline; }
+.h7-n, .h7-n a { display: inline-flex; align-items: center; gap: var(--sp-2); min-width: 0; }
+.h7-n a { color: inherit; text-decoration: none; }
+.h7-lg { width: 16px; height: 16px; flex: none; display: inline-grid; place-items: center; } .h7-lg svg { display: block; } .h7-n a:hover .bk-nm { text-decoration: underline; }
 .h7-th { width: 28px; height: 28px; border-radius: 6px; object-fit: cover; flex: none; display: inline-grid; place-items: center; overflow: hidden; background: var(--line); }
 .h7-th img { width: 100%; height: 100%; object-fit: cover; }
 .h7-foot { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--sp-2) var(--sp-4); padding-top: var(--sp-3); box-shadow: inset 0 1px 0 var(--line); font-size: var(--fs-13); }
@@ -80,7 +84,8 @@ export function fold(label, node) {
 
 /** The name cell of a ranked row: logo (or picture), the name, a link when there is one. */
 function nameCell(r, link) {
-  const kids = [r.thumbEl || (r.logo ? srcIcon(r.logo, { size: 16 }) : null), h('span', { class: 'bk-nm' }, r.label), r.note ? h('small', null, r.note) : null];
+  /* the same plain logo box on every row, linked or not, so the names line up (no focusable icon inside a link) */
+  const kids = [r.thumbEl || h('span', { class: 'h7-lg', 'aria-hidden': 'true' }, r.logo ? svgNode(sourceLogo(r.logo, 16)) : null), h('span', { class: 'bk-nm' }, r.label), r.note ? h('small', null, r.note) : null];
   return h('span', { class: 'bk-n h7-n' }, link ? h('a', { href: link, 'aria-label': `${r.label}, open its page` }, ...kids) : kids);
 }
 
@@ -172,7 +177,7 @@ export function paceMarkup({ series = [], plan = null, day, format = 'money', wi
   const W = width, H = height, padL = 44, padR = 12, padT = 14, padB = 22, base = H - padB;
   const last = cum.length ? cum[cum.length - 1] || 0 : 0;
   const top = Math.max(ok(plan) ? +plan : 0, last, 1) * 1.08;
-  const x = d => padL + ((d - 0.5) / dim) * (W - padL - padR);     /* day 1..dim at the middle of its slot */
+  const x = d => padL + (d / dim) * (W - padL - padR);     /* the end of day d: month to date and the pace line on the same days */
   const x0 = padL, xEnd = W - padR;
   const y = v => base - (Math.max(0, v) / top) * (base - padT);
   const ax = v => (format === 'ratio' ? numText(v, 'ratio') : fmtValue(v, format, { compact: true }));
