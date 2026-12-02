@@ -10,7 +10,6 @@
                top spend first), ah /api/google/website-drill when a page's sheet opens
    Never /api/shopify/daily (not on the client allowlist). */
 
-import { isV7 } from '../../look.js';
 import { isSample, settingNow } from '../../data.js';
 import { load, enc } from '../../reads.js';
 import * as M from '../../metrics.js';
@@ -108,8 +107,8 @@ export async function websiteRead(brand, win, { model } = {}) {
   }
   const [sf, ads] = await Promise.all([M.storeFunnel(brand, win), M.adsState(brand, win, { model })]);
   const links = ads.rows.length ? await adLinks(ads.rows) : new Map();
-  const funnel = M.websiteFunnelFrom({ ga, gaNote, storeFunnel: sf }, { brand, win, asOf, visits: isV7() });
-  const landing = M.landingRowsFrom({ ga, gaNote, creative: ads.rows, adsState: ads.state, adsNote: ads.stateNote, links, model }, { brand, win, asOf, visits: isV7() });
+  const funnel = M.websiteFunnelFrom({ ga, gaNote, storeFunnel: sf }, { brand, win, asOf, visits: true });
+  const landing = M.landingRowsFrom({ ga, gaNote, creative: ads.rows, adsState: ads.state, adsNote: ads.stateNote, links, model }, { brand, win, asOf, visits: true });
   return { ga, gaNote, funnel, landing, adsState: ads.state, adsNote: ads.stateNote };
 }
 

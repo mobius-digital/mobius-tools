@@ -18,15 +18,17 @@ const isPhone = () => typeof matchMedia === 'function' && matchMedia('(max-width
 
 function tiles(ctx, f) {
   const step = id => f.steps.find(s => s.id === id) || null;
+  /* the raw Google Analytics clicks stay one hover away: visits is the number, clicks the note (2026-12-02) */
+  const cartNote = c => (c && c.events != null && c.value != null ? numText(c.events, 'count') + ' add to cart clicks from ' + numText(c.value, 'count') + ' visits' : '');
   const s = step('sessions'), c = step('carts'), o = step('orders');
   const show = ctx.compare === 'previous' && f.hasPrev;
-  const t = (key, label, value, prev, format, change) => {
+  const t = (key, label, value, prev, format, change, note = '') => {
     const ch = show ? change : null;
     return kpiTile({ key, label, logo: f.source && f.source.id, source: f.source, value, format, cur: ctx.brand.currency, better: 'up', state: value == null ? 'error' : 'ok', errorText: f.stateNote || 'Not read',
-      change: ch, changeLabel: 'vs previous period', cmp: show && prev != null ? 'Previous period ' + numText(prev, format) : ' ', foot: '' });
+      change: ch, changeLabel: 'vs previous period', cmp: show && prev != null ? 'Previous period ' + numText(prev, format) : ' ', foot: note, sourceTip: note || undefined });
   };
   const list = [t('sessions', 'Sessions', s && s.value, s && s.prev, 'count', s && s.change), t('conversion', 'Conversion rate', o && o.rate, o && o.prevRate, 'pct', o && o.rateChange),
-    t('atc_rate', 'Add to cart rate', c && c.rate, c && c.prevRate, 'pct', c && c.rateChange), t('web_orders', 'Orders', o && o.value, o && o.prev, 'count', o && o.change)];
+    t('atc_rate', 'Add to cart rate', c && c.rate, c && c.prevRate, 'pct', c && c.rateChange, cartNote(c)), t('web_orders', 'Orders', o && o.value, o && o.prev, 'count', o && o.change)];
   return h('div', { class: 'st-tiles', style: { '--tc': '4' } }, list);
 }
 

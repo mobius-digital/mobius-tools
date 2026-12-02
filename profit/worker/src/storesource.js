@@ -175,6 +175,34 @@ export function webCovered(rows, from, to, { tz = 'UTC' } = {}) {
   return true;
 }
 
+/* Cancelled orders left out of sales and refunds (shopsync.js CANCELLED ORDERS), read only by the store hub. */
+export const CANCEL_SHOP_COLS = 'day, cancelled_orders, cancelled_sales, web_cancelled_orders, web_cancelled_sales';
+
+/** The cancelled orders of [from, to]: { orders, sales, web: { orders, sales } | null } summed over the days, or null
+    when any day is missing its count (a ShopifyQL-money day, where cancelled orders are in the money, or a day not
+    read again since the columns came). A part count is never shown as the window's. web is null the same way. */
+export function cancelledRoll(rows, from, to) {
+  if (!from || !to || from > to) return null;
+  const by = Object.fromEntries((rows || []).map(r => [r.day, r]));
+  let o = 0, s = 0, wo = 0, ws = 0, web = true;
+  for (let d = from; d <= to; d = addDay(d, 1)) {
+    const r = by[d];
+    if (!r || r.cancelled_orders == null || r.cancelled_sales == null) return null;
+    o += +r.cancelled_orders; s += +r.cancelled_sales;
+    if (r.web_cancelled_orders == null || r.web_cancelled_sales == null) web = false;
+    else { wo += +r.web_cancelled_orders; ws += +r.web_cancelled_sales; }
+  }
+  const r2 = n => Math.round(n * 100) / 100;
+  return { orders: o, sales: r2(s), web: web ? { orders: wo, sales: r2(ws) } : null };
+}
+
+/** p_shop_daily's cancelled columns for one brand and [from, to]. A table without the columns yet reads as no rows. */
+export async function readCancelled(env, act, from, to) {
+  const { results } = await env.DB.prepare(`SELECT ${CANCEL_SHOP_COLS} FROM p_shop_daily WHERE act_id = ?1 AND day BETWEEN ?2 AND ?3`)
+    .bind(act, from, to).all().catch(() => ({ results: [] }));
+  return results || [];
+}
+
 /** The share of a day's whole-store sales the online store made, 0..1 (1 when the whole store sold nothing). */
 export function webShare(r) {
   const all = +r?.total_sales, web = +r?.web_total_sales;

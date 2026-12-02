@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import { syncShopDaily, shopDailyTick, moneyRows, classifyOrder, ordersStart, dayIn, salesQuery, ensureShopDaily,
   orderMoney, ordersQuery, ordersQueryCost, ACCESS_REPORTS, ACCESS_ORDERS, isAccessNote, shopMoneyKey, noteSyncError,
   PAGE_MONEY, PAGE_COUNTS, MAX_QUERY_COST, backfillShopOrders, backfillFloor, backfillEnd } from './src/shopsync.js';
-import { dayComplete, overlayShopify } from './src/storesource.js';
+import { dayComplete, overlayShopify, cancelledRoll } from './src/storesource.js';
 import { makeDb } from './test-d1.mjs';
 
 const SHOP = 'test-store.myshopify.com', ACT = 'brand_test';
@@ -423,6 +423,48 @@ await ok('online store split: the money query asks sourceName at no extra cost; 
   const d = rows(db).find(x => x.day === '2026-11-19');
   assert.equal(d.money_source, 'shopifyql'); assert.equal(d.sales, 100);
   for (const c of ['web_total_sales', 'web_taxes', 'web_shipping', 'web_gross_sales', 'web_refunds', 'web_sales', 'web_orders', 'web_new_orders', 'web_at']) assert.equal(d[c], null, c);
+});
+
+/* ---- 2026-12-02: cancelled orders left out of sales and refunds are counted beside them ---- */
+await ok('cancelled orders: counted on their order day (store time) at totalPriceSet, web apart; tests left out; ShopifyQL days NULL', async () => {
+  const { db, DB } = makeDb(); put(db);
+  const cx = { cancelledAt: '2026-11-21T01:00:00Z', displayFinancialStatus: 'REFUNDED' };
+  const F = () => deniedShop({ orders: [
+    money('2026-11-19T15:00:00Z', { extra: { sourceName: 'web' } }),                                 // a sale
+    money('2026-11-19T16:00:00Z', { total: 214.36, extra: { sourceName: 'web', ...cx } }),           // web, cancelled
+    money('2026-11-19T17:00:00Z', { total: 75, extra: { sourceName: 'amazon', ...cx } }),            // other channel, cancelled
+    money('2026-11-19T18:00:00Z', { total: 50, extra: { sourceName: 'web', test: true, ...cx } }),   // a test: never
+    money('2026-11-20T04:00:00Z', { total: 30, extra: { sourceName: 'web', ...cx } }),               // Nov 19 in Chicago
+  ] });
+  await syncShopDaily({ DB }, { shop: SHOP, act_id: ACT, scopes: 'read_orders' }, { token: 'tok', F: F(), wait, now, days: 3 });
+  const d = rows(db).find(x => x.day === '2026-11-19');
+  assert.equal(d.cancelled_orders, 3); assert.equal(d.cancelled_sales, 319.36);
+  assert.equal(d.web_cancelled_orders, 2); assert.equal(d.web_cancelled_sales, 244.36);
+  assert.equal(d.total_sales, 108, 'cancelled orders stay out of the money'); assert.equal(d.refunds, 0);
+  const d18 = rows(db).find(x => x.day === '2026-11-18');
+  assert.equal(d18.cancelled_orders, 0, 'a day with none is a real zero'); assert.equal(d18.web_cancelled_sales, 0);
+  const all = rows(db);
+  assert.deepEqual(cancelledRoll(all, '2026-11-18', '2026-11-19'), { orders: 3, sales: 319.36, web: { orders: 2, sales: 244.36 } });
+  assert.equal(cancelledRoll(all, '2026-11-10', '2026-11-19'), null, 'a day with no count: not known, never a part count');
+  /* ShopifyQL answers: it counts a cancelled order as a sale and a return, so the day says nothing is left out: NULL */
+  await syncShopDaily({ DB }, { shop: SHOP, act_id: ACT, scopes: 'read_orders' }, { token: 'tok',
+    F: deniedShop({ orders: [], sqlOk: true, sqlRows: [{ day: '2026-11-19', orders: '1', total_sales: '108', taxes: '8', returns: '0' }] }), wait, now, days: 3 });
+  const q = rows(db).find(x => x.day === '2026-11-19');
+  assert.equal(q.money_source, 'shopifyql');
+  for (const c of ['cancelled_orders', 'cancelled_sales', 'web_cancelled_orders', 'web_cancelled_sales']) assert.equal(q[c], null, c);
+  assert.equal(cancelledRoll(rows(db), '2026-11-19', '2026-11-19'), null);
+});
+
+await ok('cancelled orders: the history backfill writes them on an orders-money day and keeps NULL on a ShopifyQL day', async () => {
+  const { db, DB } = makeDb(); put(db, { scopes: 'read_orders,read_all_orders' }); await ensureShopDaily({ DB });
+  db.prepare(`INSERT INTO p_shop_daily (act_id, day, shop, total_sales, taxes, sales, money_source, orders_source, synced_at)
+    VALUES (?, '2026-01-15', ?, 999, 9, 990, 'shopifyql', 'shopifyql', '2026-01-16 00:00:00')`).run(ACT, SHOP);
+  const cxo = (t, total) => money(t, { total, extra: { sourceName: 'web', cancelledAt: t } });
+  await backfillShopOrders({ DB }, { shop: SHOP, act_id: ACT, scopes: 'read_orders,read_all_orders' },
+    { token: 'tok', F: fakeShop({ orders: [money('2026-01-14T18:00:00Z'), cxo('2026-01-14T19:00:00Z', 40), cxo('2026-01-15T18:00:00Z', 60)] }), wait, now, maxPages: 5 });
+  const r = day => rows(db).find(x => x.day === day);
+  assert.equal(r('2026-01-14').cancelled_orders, 1); assert.equal(r('2026-01-14').web_cancelled_sales, 40);
+  assert.equal(r('2026-01-15').cancelled_orders, null, 'ShopifyQL money keeps its day: no cancelled count');
 });
 
 /* ---- 2026-12-01: order-webhook re-read and the read_all_orders history backfill ---- */

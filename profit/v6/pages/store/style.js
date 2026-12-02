@@ -16,6 +16,7 @@ const CSS = `
 .st-walk td.bar { width: 34%; min-width: 120px; }
 .st-walk tr.total td { border-top: 2px solid var(--ink); border-bottom: none; font-weight: 600; }
 .st-walk .op { display: inline-block; width: 14px; color: var(--muted); }
+.st-walk .st-note { display: block; padding-left: 14px; font-size: var(--fs-12); color: var(--muted); font-weight: 400; }
 .st-check { display: inline-flex; align-items: center; gap: 4px; margin-left: 8px; font-size: var(--fs-12); font-weight: 500; color: var(--good, var(--ink-2)); }
 .st-check.off { color: var(--bad, var(--ink-2)); }
 .st-check svg { width: 14px; height: 14px; }

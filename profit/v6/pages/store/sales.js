@@ -84,7 +84,8 @@ function walkBlock(ctx, d) {
   const head = h('thead', null, h('tr', null, h('th', { scope: 'col' }, ''), h('th', { scope: 'col' }, 'Amount'), h('th', { scope: 'col', class: 'bar' }, h('span', { class: 'vh' }, 'Share of gross')), h('th', { scope: 'col' }, 'Of gross'),
     hasPrev ? h('th', { scope: 'col' }, 'Previous') : null, hasPrev ? h('th', { scope: 'col' }, 'Change') : null));
   const body = h('tbody', null, w.rows.map((r, i) => h('tr', null,
-    h('td', null, h('span', { class: 'op', 'aria-hidden': 'true' }, i === 0 ? '' : r.sign < 0 ? '−' : '+'), r.label),
+    h('td', null, h('span', { class: 'op', 'aria-hidden': 'true' }, i === 0 ? '' : r.sign < 0 ? '−' : '+'), r.label,
+      r.note ? h('span', { class: 'st-note', title: r.noteDef || null }, r.note) : null),
     h('td', { class: 'num' }, (r.sign < 0 ? '−' : '') + money(r.value)),
     h('td', { class: 'bar' }, hbar({ value: r.value, max: gross, height: 6, kind: r.sign < 0 ? 'part' : 'data' })),
     h('td', { class: 'num' }, r.pctOfGross != null ? numText(r.pctOfGross, 'pct') : ''),

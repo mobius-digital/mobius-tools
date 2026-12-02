@@ -29,7 +29,7 @@
  */
 import { metaOf } from './brandids.js';
 import { rulesFor, goalOf, LEAD_CPL } from './brand.js';
-import { storeSwitchMany, markSource, sourceOf, storeTag, SHOP_METRICS, readShop, webCovered, overlayShopify } from './storesource.js';
+import { storeSwitchMany, markSource, sourceOf, storeTag, SHOP_METRICS, readShop, webCovered, overlayShopify, cancelledRoll, readCancelled } from './storesource.js';
 import { memo } from './memo.js';
 import { ALL_MODELS, isLocusModel, attrLabel, touchModel, sideModels, attrModeOf, modelFor, oneBrandAsked } from './attrsource.js';
 import { pathsFrom, topAds, trimRows, pathsWindow, pathsKey, PATHS_CAP_ROWS } from './paths.js';
@@ -1375,6 +1375,13 @@ async function storeBrand(env, ctx, a, w, piv) {
   if (sourceOf(piv)?.source === 'shopify') {
     cur.web = await webRoll(env, ctx, a, w.from, w.to).catch(() => null);
     if (prev && w.pf) prev.web = await webRoll(env, ctx, a, w.pf, w.pt).catch(() => null);
+    /* Cancelled orders left out of sales and refunds (shopsync.js CANCELLED ORDERS), for the line under Refunds on
+       Store > Sales: { orders, sales } on the whole store and on the online store, absent when a day has no count. */
+    const cx = cancelledRoll(await readCancelled(env, a.act_id, w.from, w.to), w.from, w.to);
+    if (cx) {
+      cur.cancelled = { orders: cx.orders, sales: cx.sales };
+      if (cur.web && cx.web) cur.web.cancelled = cx.web;
+    }
   }
   return { act_id: a.act_id, name: a.name, currency: a.currency, cur, prev, series, prev_series,
     products: top.map(t => { const title = titles[t.id] || `Product ${t.id}`, price = prices[t.id] ?? null;

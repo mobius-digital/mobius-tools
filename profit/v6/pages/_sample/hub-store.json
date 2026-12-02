@@ -9,6 +9,7 @@
     "gross": 104300,
     "discounts": 14200,
     "returns": 3700,
+    "cancelled": { "orders": 3, "sales": 289 },
     "shipping": 4100,
     "taxes": 5430,
     "revenue": 90500,

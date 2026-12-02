@@ -36,6 +36,17 @@ await ok('the compare is on the same scope: online store now against online stor
   assert.equal(M.walkPrevFor(cur, before, M.walkCurFor(cur, 'all')), before, 'every channel now: every channel before, as before');
 });
 
+await ok('under Refunds: "2 cancelled orders ($289) not counted" on the walk scope; nothing when there are none', () => {
+  /* Lucky Nov 25 to Dec 1: refunds $0 (every refunded order was cancelled) while Triple Whale shows $790 */
+  assert.equal(M.cancelledLine({ orders: 2, sales: 289.36 }), '2 cancelled orders ($289) not counted');
+  assert.equal(M.cancelledLine({ orders: 1, sales: 75 }), '1 cancelled order ($75) not counted');
+  assert.equal(M.cancelledLine({ orders: 0, sales: 0 }), null);
+  assert.equal(M.cancelledLine(null), null, 'not known (a ShopifyQL day in the window): no line');
+  const cur = { gross: 1000, cancelled: { orders: 5, sales: 900 }, web: { gross: 600, cancelled: { orders: 2, sales: 289.36 } } };
+  assert.equal(M.cancelledLine(M.walkCurFor(cur, 'web').cancelled), '2 cancelled orders ($289) not counted', 'online store only: the online store count');
+  assert.equal(M.cancelledLine(M.walkCurFor(cur, 'all').cancelled), '5 cancelled orders ($900) not counted');
+});
+
 await ok('products: the note says what is counted and how many rows; a gift or add-on is marked', () => {
   const answer = { brands: [{ act_id: 'b1', cur: { orders: 2008 }, product_orders: 1229, product_rows_max: 12,
     products: [{ id: 1, title: 'Hole Out Divot Tool', gift: true, orders: 501, revenue: 10 }, { id: 2, title: 'Smoke Show', orders: 281, revenue: 900 }] }] };
