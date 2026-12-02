@@ -215,7 +215,8 @@ function campaignsView({ brand, win, cur, rows, spend, camps, goal, v7 = null })
     if (!ctl || r.level === 'remainder' || !switchState(r.status).can) return nm;
     return h('span', { class: 'v7-row' }, onOff({ on: switchState(r.status).on, name: r.name, level: 'Google campaign', onToggle: next => googleSwitch(go, r, next) }), nm);
   };
-  const budgetWhole = wholeColumn(rows.map(x => x.budget), 'money');
+  /* v7: whole dollars, like the spend beside it */
+  const budgetWhole = v7 ? true : wholeColumn(rows.map(x => x.budget), 'money');
   const budgetOf = r => {
     if (r.budget == null) return '';
     if (v7 && ctl && googleBudgetOk(r)) return budgetCell({ value: r.budget, cur, whole: budgetWhole, name: r.name, check: amt => googleBudgetCheck(go, r, amt) });

@@ -112,6 +112,8 @@ function columns(d, cur, goal, goalCost, callMap, cmpWord, openRow, editFor, v7 
   const under = (v, g, lowerBetter) => (goalStatus(v, g, lowerBetter ? 'down' : 'up') === 'under' ? h('span', { class: 'c-under' }, lowerBetter ? 'over' : 'under') : null);
   /* v7: the number alone, the goal read as the word on it (a total reads no verdict) */
   const plainGoal = (text, v, g, lowerBetter, r) => goalNum(text, r.level === 'total' ? {} : goalTone(v, g, lowerBetter));
+  /* v7: an ad set or ad in a lead campaign reads "Lead ads", never a red ROAS or CPA (v6 keeps its own reading) */
+  const leadRow = r => !!r.lead || !!(v7 && v7.isLead && v7.isLead(r));
   const nameCell = r => {
     if (rem(r)) return h('span', { class: 'c-nm' }, r.name);
     const sub = r.level === 'ad' && r.adsetName ? r.campaignName + ' › ' + r.adsetName : r.level === 'adset' && r.campaignName ? r.campaignName : null;
@@ -129,9 +131,9 @@ function columns(d, cur, goal, goalCost, callMap, cmpWord, openRow, editFor, v7 
       cell: r => (r.spend == null ? '' : withCmp(h('span', { class: 'c-sp' }, h('span', null, money(r.spend, 'money', 'spend')), share(r)), r, 'spend', 'money')) },
     num('revenue', withModel('Sales', d.model, 'meta'), 'money', { source: d.resultsSource.id, group: 'Results', orders: r => !!r.ordersRoute }),
     { id: 'roas', label: withModel('ROAS', d.model, 'meta'), format: 'ratio', align: 'right', width: 132, value: r => (rem(r) ? null : r.roasShown),
-      cell: r => (r.lead ? h('span', { class: 'c-dash' }, 'Lead ads') : r.roasShown == null ? (rem(r) ? '' : h('span', { class: 'c-dash' }, NONE)) : v7 ? plainGoal(numText(r.roasShown, 'ratio'), r.roasShown, goal, false, r) : h('span', { class: 'c-gb' }, gbar(r.roasShown, goal, false), h('span', null, numText(r.roasShown, 'ratio')), r.level === 'total' ? null : under(r.roasShown, goal, false))) },
+      cell: r => (leadRow(r) ? h('span', { class: 'c-dash' }, 'Lead ads') : r.roasShown == null ? (rem(r) ? '' : h('span', { class: 'c-dash' }, NONE)) : v7 ? plainGoal(numText(r.roasShown, 'ratio'), r.roasShown, goal, false, r) : h('span', { class: 'c-gb' }, gbar(r.roasShown, goal, false), h('span', null, numText(r.roasShown, 'ratio')), r.level === 'total' ? null : under(r.roasShown, goal, false))) },
     { id: 'cpa', label: withModel('CPA', d.model, 'meta'), format: 'money_precise', align: 'right', width: 112, value: r => (rem(r) ? null : r.cpaShown),
-      cell: r => (r.lead || r.cpaShown == null ? (rem(r) ? '' : h('span', { class: 'c-dash' }, NONE)) : withCmp(v7 ? plainGoal(money(r.cpaShown, 'money', 'cpa'), r.cpaShown, goalCost, true, r) : h('span', { class: 'c-gb' }, gbar(r.cpaShown, goalCost, true), h('span', null, money(r.cpaShown, 'money', 'cpa')), r.level === 'total' ? null : under(r.cpaShown, goalCost, true)), r, 'cpa', 'money_precise')) },
+      cell: r => (leadRow(r) || r.cpaShown == null ? (rem(r) ? '' : h('span', { class: 'c-dash' }, NONE)) : withCmp(v7 ? plainGoal(money(r.cpaShown, 'money', 'cpa'), r.cpaShown, goalCost, true, r) : h('span', { class: 'c-gb' }, gbar(r.cpaShown, goalCost, true), h('span', null, money(r.cpaShown, 'money', 'cpa')), r.level === 'total' ? null : under(r.cpaShown, goalCost, true)), r, 'cpa', 'money_precise')) },
     { ...num('purchases', 'Orders', 'count', { source: d.resultsSource.id, group: 'Results', orders: r => !!r.ordersRoute }),
       cell: r => (r.purchases == null ? (rem(r) ? '' : h('span', { class: 'c-dash' }, NONE)) : withCmp(h('span', null, fmtv(r.purchases, 'count')), r, 'purchases', 'count')) },
     num('impressions', 'Impressions', 'count', { source: 'meta' }),
@@ -369,7 +371,10 @@ export function renderMeta(el, ctx, d) {
     v7Styles(); editStyles();
     const ctl = controlsFor(ctx.session, brand, { failed });
     const v7o = { brand, rows: baseRows, win, model: d.model, goal, goalCost, editOpts, onDone: moved, onUndo: moved };
+    /* the rows under a lead campaign (its ad sets and ads carry no objective of their own) */
+    const leadIds = new Set(baseRows.filter(c => c.lead).flatMap(c => [...(c.children || []), ...flattenAds([c])]).map(x => String(x.id)));
     v7cells = {
+      isLead: r => leadIds.has(String(r.id)),
       toggleFor: r => (ctl && ['campaign', 'adset', 'ad'].includes(r.level) && canSwitch(r)
         ? onOff({ on: switchState(r.status).on, name: r.name, level: LEVEL_NAME[r.level], onToggle: () => metaSwitch(v7o, r) }) : null),
       budgetFor: r => (ctl && carriesBudget(r, treeOf(baseRows, r).campaign)

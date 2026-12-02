@@ -40,6 +40,7 @@ class El {
 }
 globalThis.document = { createElement: t => new El(t), createElementNS: (ns, t) => new El(t), createTextNode: t => ({ nodeType: 3, text: t }), getElementById: () => null, body: new El('body'), head: new El('head'), documentElement: new El('html'), addEventListener() {}, removeEventListener() {}, contains: () => true, activeElement: null };
 globalThis.requestAnimationFrame = f => setTimeout(f, 0);
+globalThis.innerWidth = 1440; globalThis.innerHeight = 900; globalThis.addEventListener = () => {}; globalThis.removeEventListener = () => {};
 
 await useFixtures();
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -165,6 +166,24 @@ await ok('the budget cell: Enter checks the typed amount, Escape cancels and sen
   await press('1800', 'Enter');
   assert.deepEqual(seen, [1800]);
 });
+await ok('a big step asks first in whole dollars; Set writes once even on a double click', async () => {
+  const realPop = await import('../kit/overlay.js');
+  let commits = 0;
+  const cell = T.budgetCell({ value: 700, cur: 'USD', name: 'x', check: async () => ({ big: true, lines: [], commit: async () => { commits++; await tick(); return true; } }) });
+  await cell.querySelector('.v7-bud').fire('click');
+  const inp = cell.querySelector('INPUT'); inp.value = '200';
+  await inp.fire('keydown', { key: 'Enter' });
+  await tick(); await tick();
+  const cf = document.body.all(n => n.className.split(' ').includes('v7-cf')).pop();
+  assert.ok(cf, 'the confirm opened');
+  assert.match(cf.textContent, /\$700 to \$200 a day/, 'whole dollars in the headline');
+  const [no, set] = cf.all(n => n.tagName === 'BUTTON');
+  assert.match(set.textContent, /^Set \$200 a day$/);
+  await set.fire('click'); await set.fire('click');
+  await tick(); await tick();
+  assert.equal(commits, 1);
+  assert.ok(realPop.popover);
+});
 await ok('the goal number carries the word, never color alone', () => {
   const n = T.goalNum('2.12x', { tone: 'under', word: 'under' });
   assert.ok(n.className.includes('under'));
@@ -244,7 +263,27 @@ await ok('Google switch and budget in the sample world: dry run, write, the row 
   assert.deepEqual(seen.at(-1).body, { act: NL, kind: 'budget', object: '20240001', amount: 400, expect: { budget: 171 } });
   const shared = await W.googleBudgetCheck(o, { id: '20240003', budget: 114 }, 120);
   assert.match(shared.error, /shared budget/);
+  const cut = await W.googleBudgetCheck(o, row, 300);
+  assert.ok(cut.lines.some(l => l.text === W.GOOGLE_TODAY_UNKNOWN), 'a cut says today is not read');
+  assert.ok(cut.lines.some(l => l.text === W.GOOGLE_LOG_NOTE), 'the confirm says it is not in the Change Log');
+  assert.match(W.GOOGLE_LOG_NOTE, /own history; it is not in the .+ Change Log yet/);
   setWriter(null);
+});
+await ok('a campaign switched off always goes to the full sheet: nothing is written from the row', async () => {
+  const seen = recorder({ 'meta.check': { ok: true, dry: true, step: [{ field: 'status', from: 'ACTIVE', to: 'PAUSED' }], before: { status: 'ACTIVE' } } });
+  const { o, moved } = opts({ editOpts: { brand: nl(), rows: [] } });
+  assert.equal(await W.metaSwitch(o, ABO), false);
+  await tick();
+  assert.deepEqual(seen, []);
+  assert.deepEqual(moved, []);
+});
+await ok('v7 lead rows read "Lead ads" at every level; the hover cue is on the Meta tree only', () => {
+  const t = src('pages/ads/meta-view.js'), c = src('pages/ads/v7-table.js');
+  assert.match(t, /const leadRow = r => !!r\.lead \|\| !!\(v7 && v7\.isLead && v7\.isLead\(r\)\)/);
+  assert.match(t, /cell: r => \(leadRow\(r\) \? h\('span', \{ class: 'c-dash' \}, 'Lead ads'\)/);
+  assert.doesNotMatch(c, /\$\{R\} \.ads \.tbl tbody tr/, 'no pointer or underline on Google rows');
+  assert.match(c, /\$\{R\} \.tbl\.cmp td\.num > \.v7-g \{ display: inline-flex; \}/);
+  assert.match(c, /inset: -13px -8px/, '44px tall hit area');
 });
 
 /* ---------- v7 only; the old look is untouched ---------- */

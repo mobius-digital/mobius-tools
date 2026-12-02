@@ -39,6 +39,8 @@ export async function metaSwitch(o, row) {
   /* a house rule speaks first: the full sheet shows it, the goal read with the ad set first, and asks for the why */
   const rules = E.warnings({ level: row.level, ...tree }, { action: move.kind }, o.goal, o.goalCost);
   const sheet = () => { openEdit({ ...o.editOpts, row, start: 'status' }); return false; };
+  /* a whole campaign going off (its New people set with it) always goes through the full sheet: goal read, rules, the why */
+  if (row.level === 'campaign' && move.kind === 'pause') return sheet();
   if (rules.length) return sheet();
   const why = clientWhy({ kind: move.kind, level: row.level, name: row.name });
   const plan = await E.checkEdit(send, E.statusBody(o.brand.id, row, move.kind, why), { sample: isSample() });
@@ -90,10 +92,14 @@ export async function metaBudgetCheck(o, row, amount) {
 /* ---------- Google ---------- */
 const gTry = async (name, body) => { try { return await send(name, body); } catch (e) { return { ...((e && e.body) || {}), error: errOf(e) }; } };
 const gWords = t => String(t || 'Google Ads did not answer.');
+/** Said on every Google write from a row: the route logs nothing on our side yet (google.js adsCampaignWrite). */
+export const GOOGLE_LOG_NOTE = 'Google keeps this in its own history; it is not in the ' + APP_NAME + ' Change Log yet.';
+/** Google's campaign read has no spend for today, so a cut cannot be checked against it: say so instead. */
+export const GOOGLE_TODAY_UNKNOWN = 'Today\u2019s spend on this campaign is not read here, so a budget under what it already spent today is not caught before the change.';
 function gLanded(o, row, r) {
   const before = r.before || {};
   o.onDone({ id: row.id, ...(r.after || {}) });
-  const summary = String(r.summary || 'Done.').replace(/^Google campaign /, '').replace(/→/g, 'to');
+  const summary = String(r.summary || 'Done.').replace(/^Google campaign /, '').replace(/→/g, 'to') + '. ' + GOOGLE_LOG_NOTE;
   doneToast(summary, async () => {
     const u = await gTry('google.write', googleUndo(o.brand.id, row, before));
     if (!u || u.error) { toast('Could not undo: ' + gWords(u && u.error), { tone: 'bad', ms: 7000 }); return; }
@@ -118,6 +124,8 @@ export async function googleBudgetCheck(o, row, amount) {
   const from = dry.before && dry.before.budget != null ? +dry.before.budget : +row.budget;
   const ch = E.changeOf(from, amount);
   const lines = ch.big ? [{ tone: 'bad', text: E.bigText(ch.change).replace('Meta may restart learning on it.', 'Smart bidding may need a few days to settle.') }] : [];
+  if (amount < from) lines.push({ tone: 'warn', text: GOOGLE_TODAY_UNKNOWN });
+  if (lines.length) lines.push({ tone: 'note', text: GOOGLE_LOG_NOTE });
   return { big: ch.big, lines, commit: async () => {
     const r = await gTry('google.write', googleBody(o.brand.id, row, 'budget', { amount, expect: dry.before || null }));
     if (!r || r.error) { toast(gWords(r && r.error), { tone: 'bad', ms: 8000 }); return false; }

@@ -16,23 +16,26 @@ const CSS = `
 ${R} .v7-row { display: flex; align-items: center; gap: 10px; min-width: 0; }
 @media (max-width: 767px) { ${R} .v7-row { gap: 8px; } ${R} .ads .tbl:has(.v7-row) .stick { width: min(52vw, 200px) !important; min-width: min(52vw, 200px) !important; max-width: min(52vw, 200px); } }
 ${R} .v7-row > .c-nm { flex: 1 1 auto; min-width: 0; }
-${R} .ads .tbl tbody tr:not(.muted) .c-nmt { transition: color 120ms ease; }
+/* the name opens a drill-in on the Meta tree only (Google rows have none, so no pointer or underline there) */
+${R} .ads-tree .tbl tbody tr:not(.muted) .c-nmt { transition: color 120ms ease; }
 @media (hover: hover) and (pointer: fine) {
-  ${R} .ads .tbl tbody tr:not(.muted):hover .c-nmt { color: var(--brand-ink); text-decoration: underline; text-decoration-color: var(--line-strong); text-underline-offset: 3px; }
+  ${R} .ads-tree .tbl tbody tr:not(.muted):hover .c-nmt { color: var(--brand-ink); text-decoration: underline; text-decoration-color: var(--line-strong); text-underline-offset: 3px; }
 }
-${R} .ads .tbl tbody tr:not(.muted) { cursor: pointer; }
+${R} .ads-tree .tbl tbody tr:not(.muted) { cursor: pointer; }
 /* a paused row is quiet: its words and numbers step back, the switch stays readable */
 ${R} .tbl tr.v7-off > th .c-nmt, ${R} .tbl tr.v7-off > td { color: var(--muted); }
 ${R} .tbl tr.v7-off .v7-g.under { color: var(--muted); }
 /* the goal read: the number in the bad ink and a small word beside it; on goal reads as plain ink (calm) */
 ${R} .v7-g { display: inline-flex; align-items: baseline; gap: 5px; font-variant-numeric: tabular-nums; }
 ${R} .v7-g.under { color: var(--bad); }
+/* with a compare on, the kit stacks a cell's children as blocks; the goal number keeps its word beside it */
+${R} .tbl.cmp td.num > .v7-g { display: inline-flex; }
 ${R} .v7-g small { margin-left: 4px; font-size: 10.5px; font-weight: 600; letter-spacing: .01em; color: var(--muted); }
 
 /* the switch: 30 by 18, the thumb slides, a press gives a little */
 .v7-sw { position: relative; flex: none; width: 30px; height: 18px; padding: 0; border: 0; border-radius: 999px; cursor: pointer;
   background: var(--line-strong); transition: background-color 160ms ease, transform 160ms var(--ease-out), opacity 160ms ease; }
-.v7-sw::before { content: ''; position: absolute; inset: -12px -8px; }
+.v7-sw::before { content: ''; position: absolute; inset: -13px -8px; }
 .v7-sw i { position: absolute; top: 2px; left: 2px; width: 14px; height: 14px; border-radius: 50%; background: #fff;
   box-shadow: 0 1px 2px rgba(0,0,0,.22); transition: transform 180ms var(--ease-out); }
 .v7-sw[aria-checked="true"] { background: var(--brand); }
@@ -129,16 +132,19 @@ export function budgetCell({ value, cur, whole = false, name = '', check }) {
       if (!r.big && !(r.lines || []).length) { go(); return; }
       /* a step over 50% or a house rule says so first; nothing is sent until Set */
       hint.textContent = s.pct;
-      const set = h('button', { type: 'button', class: 'btn md primary' + (r.big ? ' v7-red' : '') }, 'Set ' + columnText(s.amount, 'money', { cur }) + ' a day');
+      const whole = v => columnText(v, 'money', { cur, whole: true });
+      const set = h('button', { type: 'button', class: 'btn md primary' + (r.big ? ' v7-red' : '') }, 'Set ' + whole(s.amount) + ' a day');
       const no = h('button', { type: 'button', class: 'btn md secondary' }, 'Cancel');
       const body = h('div', { class: 'v7-cf' },
-        h('b', null, columnText(value, 'money', { cur }), h('span', null, ' to '), columnText(s.amount, 'money', { cur }), h('span', null, ' a day, ' + s.pct)),
+        h('b', null, whole(value), h('span', null, ' to '), whole(s.amount), h('span', null, ' a day, ' + s.pct)),
         ...(r.lines || []).map(l => h('p', { class: l.tone === 'bad' ? 'bad' : '' }, l.text)),
         h('div', { class: 'row' }, no, set));
       let settled = false;
       pop = popover(inp, body, { label: 'Confirm the new budget', placement: 'bottom-end', sheetOnPhone: true, onClose: () => { pop = null; if (!settled) cancel(); } });
-      no.addEventListener('click', () => { settled = false; cancel(); });
-      set.addEventListener('click', () => { settled = true; if (pop) { pop.close(); pop = null; } go(); });
+      /* Cancel closes the confirm; its onClose puts the number back (once) */
+      no.addEventListener('click', () => { if (settled) return; if (pop) pop.close(); else cancel(); });
+      /* one write per confirm: a second click on Set (a double click) does nothing */
+      set.addEventListener('click', () => { if (settled) return; settled = true; set.disabled = true; no.disabled = true; if (pop) { pop.close(); pop = null; } go(); });
       setTimeout(() => { try { set.focus(); } catch {} }, 30);
     });
     inp.addEventListener('blur', () => { setTimeout(() => { if (!busy && !pop && box.isConnected && box.contains(inp)) cancel(); }, 120); });
