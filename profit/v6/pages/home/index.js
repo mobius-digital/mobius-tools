@@ -18,25 +18,28 @@ import { isV7 } from '../../look.js';
 import { playThumb } from '../../kit/admedia.js';
 import { timeline } from './charts.js';
 import { bucketTick } from '../../kit/grain.js';
-import { block, heroNumber, deltaChip, platformLabel, notConnected } from '../../kit/blocks.js';
+import { block, heroNumber, deltaChip, platformLabel, notConnected, clientView } from '../../kit/blocks.js';
 import { tileGrid } from '../../kit/tiles.js';
 import { kpiTile, changeChip } from '../../kit/tile.js';
 import { openPanel, openFromAddress } from '../../kit/panel.js';
 import { shareButton } from '../../kit/share.js';
 import { queryNow } from '../../kit/query.js';
-import { addsUp } from '../../kit/layout.js';
+import { addsUp, layoutKey, saveLayout } from '../../kit/layout.js';
 import { skeleton, errorState, empty } from '../../kit/states.js';
 import { fmtValue, pct, datesLabel, relativeTime } from '../../fmt.js';
-import { settingNow, saveSetting, resetCache } from '../../data.js';
+import { settingNow, saveSetting, resetCache, isSample } from '../../data.js';
 import { modelOf, modelLabel } from '../../sources.js';
 import { windowFor, localDate, addDays, setChoice, stepRange } from '../../window.js';
 import { goalFor, breakEvenFor } from '../../goals.js';
-import { CATALOG } from '../../defs.js';
+import { CATALOG, PROFIT_CATALOG } from '../../defs.js';
 import { sourceName } from '../../icons.js';
 import * as M from '../../metrics.js';
 import { session } from '../../session.js';
 import * as HD from './homedata.js';
 import { HOME_CSS } from './style.js';
+import { NET_KEY, v7Defaults, seedStep, seededKey, netProfitView, costsHref } from './netprofit.js';
+import { profitFor } from '../plan/reads.js';
+import { isClientView, linkFor } from '../plan/model.js';
 
 /* one number rule (kit/number.js): $1,000 and up without cents, under $1,000 with cents, ratios 2 decimals */
 const money = v => numText(v, 'money');
@@ -88,6 +91,10 @@ const GROUP = { store_sales: 'Store', orders: 'Store', new_customers: 'Store', a
 const METRIC_KEYS = ['store_sales', 'orders', 'new_customers', 'aov', 'ad_spend', 'store_mer', 'new_customer_mer', 'cac',
   'meta_spend', 'meta_sales', 'meta_roas', 'meta_cpa', 'google_spend', 'google_sales', 'google_roas', 'google_cpa', 'tiktok_spend'];
 const CATALOG_LIST = [...BLOCKS, ...METRIC_KEYS.map(k => ({ key: k, label: (CATALOG[k] || {}).label || k, group: GROUP[k] || (/^meta/.test(k) ? 'Meta' : /^google/.test(k) ? 'Google' : 'TikTok') }))];
+/* v7 only: the Net profit tile (pages/home/netprofit.js). The old look's keys, catalog and default layout stay as they are. */
+const keysNow = () => (isV7() ? [...METRIC_KEYS, NET_KEY] : METRIC_KEYS);
+const catalogNow = () => (isV7() ? [...CATALOG_LIST, { key: NET_KEY, label: PROFIT_CATALOG.net_profit.label, group: 'Store' }] : CATALOG_LIST);
+const defaultsNow = () => (isV7() ? v7Defaults(DEFAULTS) : DEFAULTS);
 /* Summary (one tile set): Store sales, Orders, Ad spend, Store MER, New customer MER, Cost per new customer */
 export const SUMMARY_KEYS = ['store_sales', 'orders', 'ad_spend', 'store_mer', 'new_customer_mer', 'cac'];
 export const DEFAULTS = { items: [
@@ -254,7 +261,7 @@ class HomePage {
        Saved per person and brand. */
     const v7 = isV7();
     const pinKey = 'pins:' + this.b.id;
-    const pinned = () => { const v = settingNow(pinKey, null); return Array.isArray(v) ? v.filter(k => METRIC_KEYS.includes(k)) : []; };
+    const pinned = () => { const v = settingNow(pinKey, null); return Array.isArray(v) ? v.filter(k => keysNow().includes(k)) : []; };
     const pinsBox = v7 ? h('section', { class: 'hm-pins', 'aria-label': 'Pins' }) : null;
     const drawPins = () => {
       if (!pinsBox) return;
@@ -262,16 +269,19 @@ class HomePage {
       pinsBox.hidden = !keys.length;
       pinsBox.replaceChildren(...(keys.length ? [h('header', { class: 'hm-pins-h' }, ic('pin'), h('h2', null, 'Pins')),
         h('div', { class: 'hm-pins-g' }, keys.map(k => {
-          const t = h('div', { class: 'tile sz-s t-open hm-pin', tabindex: '0', role: 'button', 'aria-label': 'Open ' + ((CATALOG[k] || {}).label || k) }, this.metricTile(k, 's'));
+          const t = h('div', { class: 'tile sz-s t-open hm-pin', tabindex: '0', role: 'button', 'aria-label': 'Open ' + ((CATALOG[k] || PROFIT_CATALOG[k] || {}).label || k) }, this.metricTile(k, 's'));
           t.addEventListener('click', e => { if (e.target.closest('button, a')) return; this.openMetric(k); });
           t.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target === t) this.openMetric(k); });
           return t;
         }))] : []));
     };
-    const pins = v7 ? { can: t => METRIC_KEYS.includes(t.key) && !t.custom, isOn: t => pinned().includes(t.key),
+    const pins = v7 ? { can: t => keysNow().includes(t.key) && !t.custom, isOn: t => pinned().includes(t.key),
       toggle: t => { const k = pinned(); const on = !k.includes(t.key); saveSetting(pinKey, on ? [...k, t.key] : k.filter(x => x !== t.key)); drawPins(); return on; } } : null;
     if (pinsBox) { page.append(pinsBox); drawPins(); }
-    const grid = tileGrid({ id: 'home', brandId: this.b.id, catalog: CATALOG_LIST, defaults: DEFAULTS, pins,
+    if (v7) this.seedNetProfit();
+    /* keep: the old look saves the one shared layout without dropping the new look's Net profit tile */
+    const grid = tileGrid({ id: 'home', brandId: this.b.id, catalog: catalogNow(), defaults: defaultsNow(), pins, keep: [NET_KEY],
+      onSave: v7 ? () => saveSetting(seededKey(this.b.id), true) : null,
       shapes: ['number', 'spark', 'bars', 'line', 'split'],
       toolbar: [h('span', { class: 'hm-tb-note' }, winText(this.win))],
       render: (t, { size }) => this.tile(t, size),
@@ -305,6 +315,7 @@ class HomePage {
       compare day's same hours dashed), else the last 7 days by day, said in the caption. Large and Wide draw the same
       trend as a full chart with axes, the compare line and hover. opt: { title, shape } for a custom tile. */
   metricTile(key, size, opt = {}) {
+    if (key === NET_KEY) return this.profitTile(size, opt);
     return slot('tile', async () => {
       const m0 = await this.metric(key);
       const m = opt.title ? { ...m0, label: opt.title } : m0;
@@ -363,8 +374,9 @@ class HomePage {
         x.ghost = m.compareSeries && m.compareSeries.length ? m.compareSeries.map(p => p.value) : null;
         x.chartNote = 'By day' + (x.ghost && m.compare ? ' · dashed: ' + m.compare.window.label.toLowerCase() : '');
       }
-      /* the read carried no compare days (New customer MER, CAC): read the compare window as its own window, same grain */
-      if (!x.ghost && cw && cw.from && cw.to) {
+      /* the read carried no compare days (New customer MER, CAC): read the compare window as its own window, same grain
+         (Net profit has no metric() read: its compare days come with it or not at all) */
+      if (!x.ghost && cw && cw.from && cw.to && key !== NET_KEY) {
         const wc = windowFor(this.b, { preset: 'custom', from: cw.from, to: cw.to });
         const [mc, fc] = await Promise.all([this.metric(key, wc, { compare: 'none', goal: false, breakdown: false }).catch(() => null), SPEND_KEYS.includes(key) ? this.spendFail(wc) : []]);
         if (!fc.length && mc && mc.series && mc.series.length > 1) {
@@ -399,6 +411,7 @@ class HomePage {
     /* the source only: no grain caption (Triple Whale prints none) */
     const foot = x.foot || srcText(m.source);
     return kpiTile({ key, label: m.label, logo: m.source && m.source.id, source: m.source, formula: m.definition && m.definition.formula, value: m.value, format: m.format, cur: m.currency, chip, cmp, chart, foot, state: st, goal, size,
+      ...(x.definition ? { definition: x.definition } : {}), ...(x.dataset ? { dataset: x.dataset } : {}), ...(x.none ? { none: x.none } : {}), ...(x.errorText ? { errorText: x.errorText } : {}),
       trendKind: x.hourly ? 'hour' : x.last7 ? 'last7' : series.length ? 'grain' : 'none' });
   }
   /** The trend itself: a small line (Small, Medium), or at Large and Wide the same points as a full chart with axes,
@@ -443,7 +456,7 @@ class HomePage {
   customTile(t, size) {
     /* a custom tile is a KPI tile with its own name and shape: number, line and bars all carry the number, the change
        and the trend; split adds the source split under it (spark is the plain tile) */
-    if (t.shape !== 'split' || t.key === 'ad_spend') return this.metricTile(t.key, size, { title: t.title || null, shape: t.shape === 'number' || t.shape === 'spark' ? null : t.shape });
+    if (t.shape !== 'split' || t.key === 'ad_spend' || t.key === NET_KEY) return this.metricTile(t.key, size, { title: t.title || null, shape: t.shape === 'number' || t.shape === 'spark' ? null : t.shape });
     return slot('tile', async () => {
       const m = await this.metric(t.key);
       const title = t.title || m.label;
@@ -453,8 +466,46 @@ class HomePage {
     }, t.title || t.key);
   }
 
+  /* ======================= v7: the Net profit tile ======================= */
+  /** A layout this person saved before the tile came: Net profit goes in once, after Store sales. The flag keeps a
+      tile someone removed from coming back. */
+  seedNetProfit() {
+    /* no saved layout: the v7 defaults carry the tile; the flag is set when the new look first saves (onSave) */
+    const step = seedStep({ saved: settingNow(layoutKey('home', this.b.id), null), seeded: !!settingNow(seededKey(this.b.id), null) });
+    if (step.save) saveLayout('home', this.b.id, step.save);
+    if (step.mark) saveSetting(seededKey(this.b.id), true);
+  }
+  /** Plan > Profit's statements for the page window and its compare, shaped into one Metric (metrics.js). */
+  netProfit() {
+    if (!this._np) this._np = profitFor(this.b, this.win, this.opts.compare).then(r => M.netProfitFrom(r, { brand: this.b, win: this.win }));
+    return this._np;
+  }
+  isClient() { return clientView() || isClientView({ session: session(), query: queryNow(), sample: isSample() }); }
+  /** Net profit, never blank: net after fixed costs; with no fixed costs the profit after ads, "Before fixed costs";
+      with no product cost the words for what is missing. The team gets a one tap link to Brand settings > Costs. */
+  profitTile(size, opt = {}) {
+    return slot('tile', async () => {
+      const label = opt.title || PROFIT_CATALOG.net_profit.label;
+      if (!HD.connected(this.b, 'shopify', 'triple_whale')) return kpiTile({ key: NET_KEY, label, state: 'not_connected', foot: 'The store is not connected', size });
+      const m0 = await this.netProfit();
+      const m = { ...m0, label };
+      const v = netProfitView(m, { client: this.isClient() });
+      const x = { open: () => this.openMetric(NET_KEY), shape: opt.shape || null, definition: v.definition, none: v.none, errorText: v.errorText, dataset: { np: m.mode || '' } };
+      if (v.state === 'ok' && v.value != null) Object.assign(x, await this.trendFor(NET_KEY, m));
+      if (v.note) x.cmp = this.profitNote(v.note);
+      return this.tileView(NET_KEY, { ...m, value: v.value, state: v.state, compare: v.value == null ? null : m.compare }, size, x);
+    }, opt.title || 'Net profit');
+  }
+  /** The line under the number: the words, then the Costs link for the team (a link inside the tile never opens Profit). */
+  profitNote(n) {
+    const a = n.link ? h('a', { class: 'hm-conn hm-np-a', href: costsHref(this.b.slug, n.link.at) }, n.link.text) : null;
+    return h('span', { class: 'hm-np' }, n.text ? h('span', null, n.text) : null, n.text && a ? h('span', { 'aria-hidden': 'true' }, ' · ') : null, a);
+  }
+
   /* ======================= the metric panel ======================= */
   async openMetric(key, { hour = null, day = null } = {}) {
+    /* Net profit opens Plan > Profit (the statement behind it, on the same dates): the metric panel has no profit read */
+    if (key === NET_KEY) { location.hash = linkFor('plan/profit', this.b, 'profit'); return; }
     /* a tile opens the shared metric panel (pages/metric): the same panel on every page. An hour on the chart keeps
        Home's own hour view below. */
     if (hour == null && !day) {

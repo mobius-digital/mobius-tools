@@ -122,3 +122,5 @@
 @media (hover: hover) { .hm-pm-row:hover, .hm-pm-link:hover { background: var(--surface-2); } }
 :root[data-look="v7"] .hm-pins-g > .tile { grid-column: auto !important; width: auto; min-width: 0; }
 :root[data-look="v7"] .tile.dragging { transform-origin: 50% 50%; scale: 1.02; }
+/* the Net profit tile with no product cost has no trend, and still stands as tall as its row */
+:root[data-look="v7"] .tgrid:not(.editing) .tile:has(.ht[data-np]) { align-self: stretch; }

@@ -69,7 +69,10 @@ export default {
       let node;
       try { node = await fn(ctxS); } catch (e) { node = empty({ title: 'Could not load this section', text: errText(e), icon: 'alert' }); }
       if (!stopped) swap(body, node);
+      /* ?s=costs&at=fixed (Home's Net profit tile, "Add fixed costs"): the first draw lands on the fixed cost lines */
+      if (!stopped && landAt && cur === 'costs') { const at = body.querySelector('#st6-' + landAt); landAt = null; if (at) requestAnimationFrame(() => at.scrollIntoView({ block: 'start' })); }
     }
+    let landAt = query().get('at') === 'fixed' ? 'fixed' : null;
     draw();
   },
   cleanup() {
@@ -207,14 +210,16 @@ async function costsSection(S) {
     run(list => { if (!list.some(y => String(y.id) === String(x.id))) throw goneError('Already removed.'); return list.filter(y => String(y.id) !== String(x.id)); }, 'Removed.');
   };
   const add = h('div', { class: 'st6-acts' }, P.team ? button('Add a cost', { kind: 'secondary', icon: 'plus', onClick: () => costSheet(null, run), disabled: items.length >= MAX_LINES, title: items.length >= MAX_LINES ? 'Up to ' + MAX_LINES + ' lines. Remove an old one first.' : null }) : null);
-  return h('div', { class: 'st6-stack' },
-    block({ title: 'Where each cost comes from', range: 'Last 30 whole days', share: false },
-      src.length ? h('div', { class: 'st6-rows' }, src.map(s => row(s.name, s.value, statusDot(s.tone, s.from)))) : h('p', { class: 'muted' }, 'Not read yet.')),
-    block({ title: 'Fixed costs', range: items.length + (items.length === 1 ? ' line' : ' lines') + ', up to ' + MAX_LINES, share: false },
+  const fixedBlock = block({ title: 'Fixed costs', range: items.length + (items.length === 1 ? ' line' : ' lines') + ', up to ' + MAX_LINES, share: false },
       items.length ? h('div', { class: 'st6-rows' }, items.map(x => row(x.name, [x.category_label || x.category || 'Other', ' · ', 'from ', x.start_date, x.end_date ? ' to ' + x.end_date : '', x.is_ad_spend ? ' · counts as ad spend' : ''].join(''),
         h('span', { class: 'st6-line' }, h('b', null, lineText(x)), P.team ? button('Edit', { kind: 'ghost', size: 'sm', onClick: () => costSheet(x, run) }) : null, P.team ? button('Remove', { kind: 'ghost', size: 'sm', onClick: () => remove(x) }) : null))))
         : h('p', { class: 'muted' }, 'No fixed costs yet.'),
-      add, fail));
+      add, fail);
+  fixedBlock.id = 'st6-fixed';
+  return h('div', { class: 'st6-stack' },
+    block({ title: 'Where each cost comes from', range: 'Last 30 whole days', share: false },
+      src.length ? h('div', { class: 'st6-rows' }, src.map(s => row(s.name, s.value, statusDot(s.tone, s.from)))) : h('p', { class: 'muted' }, 'Not read yet.')),
+    fixedBlock);
 }
 function costSheet(x, run) {
   const isNew = !x;

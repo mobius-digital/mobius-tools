@@ -13,19 +13,31 @@ export const SPAN = { s: 3, m: 4, l: 6, wide: 12 };
 let SEQ = 0;
 const tid = () => 't' + Date.now().toString(36) + (++SEQ).toString(36);
 
-/** A layout is { v: 1, items: [{ id, key, size, section?, custom? }] }. key names the catalog data point. */
-export function normalise(layout, catalog) {
+/** A layout is { v: 1, items: [{ id, key, size, section?, custom? }], held? }. key names the catalog data point.
+    keep: keys this grid does not draw but must not lose (the old look keeps the new look's Net profit tile in the one
+    saved layout both looks share): they ride in `held` with their place and go back in on save. */
+export function normalise(layout, catalog, keep = []) {
   const keys = new Set((catalog || []).map(c => c.key));
-  const items = (layout && Array.isArray(layout.items) ? layout.items : []).filter(t => t && (t.custom || keys.has(t.key) || t.kind === 'section'))
-    .map(t => ({ ...t, id: t.id || tid(), size: SIZES.includes(t.size) ? t.size : 'm' }));
-  return { v: 1, items };
+  const all = (layout && Array.isArray(layout.items) ? layout.items : []).filter(Boolean);
+  const items = [], held = [];
+  all.forEach((t, at) => {
+    if (t.custom || keys.has(t.key) || t.kind === 'section') items.push({ ...t, id: t.id || tid(), size: SIZES.includes(t.size) ? t.size : 'm' });
+    else if ((keep || []).includes(t.key)) held.push({ at, item: t });
+  });
+  return held.length ? { v: 1, items, held } : { v: 1, items };
+}
+/** The items to save: the drawn ones with the held ones back at their old places. */
+export function withHeld(layout) {
+  const items = (layout.items || []).slice();
+  for (const { at, item } of layout.held || []) { if (!items.some(t => t.id && t.id === item.id)) items.splice(Math.min(at, items.length), 0, item); }
+  return items;
 }
 export const layoutKey = (gridId, brandId) => `tiles:${gridId}:${brandId || 'all'}`;
-export function loadLayout(gridId, brandId, dflt, catalog) {
+export function loadLayout(gridId, brandId, dflt, catalog, keep = []) {
   const saved = settingNow(layoutKey(gridId, brandId), null);
-  return normalise(saved || dflt, catalog);
+  return normalise(saved || dflt, catalog, keep);
 }
-export function saveLayout(gridId, brandId, layout) { saveSetting(layoutKey(gridId, brandId), { v: 1, items: layout.items }); return layout; }
+export function saveLayout(gridId, brandId, layout) { saveSetting(layoutKey(gridId, brandId), { v: 1, items: withHeld(layout) }); return layout; }
 export function resetLayout(gridId, brandId, dflt, catalog) { saveSetting(layoutKey(gridId, brandId), null); return normalise(dflt, catalog); }
 
 /** Move the tile with id to index `to` (clamped). */

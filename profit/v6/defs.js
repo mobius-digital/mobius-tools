@@ -24,6 +24,18 @@ export const CATALOG = Object.fromEntries([
   D('google_cpa', 'Google CPA', 'money_precise', 'down', 'Google spend for each credited purchase.', 'Google spend / Credited purchases'),
 ].map(d => [d.key, d]));
 
+/* The profit numbers (Plan > Profit and the v7 Home Net profit tile). They come from the store read with its costs
+   (metrics.js profitStatementFrom, netProfitFrom), not from metric(), so they sit beside CATALOG and not in it: every
+   list that walks CATALOG (the Data page, the metric sheet's picker) asks metric() for each key. defOf() reads both. */
+export const PROFIT_CATALOG = Object.freeze(Object.fromEntries([
+  D('net_profit', 'Net profit', 'money', 'up', 'What is left of store sales after product cost, delivery, handling, payment fees, ad spend and fixed costs.',
+    'Store sales - Product cost - Delivery - Handling - Payment fees - Ad spend - Fixed costs'),
+  D('profit_after_ads', 'Profit after ads', 'money', 'up', 'What is left of store sales after product cost, delivery, handling, payment fees and ad spend. Fixed costs are not taken off.',
+    'Store sales - Product cost - Delivery - Handling - Payment fees - Ad spend'),
+].map(d => [d.key, d])));
+/** The definition for any key: the metric catalog first, then the profit numbers. */
+export const defOf = key => CATALOG[key] || PROFIT_CATALOG[key] || null;
+
 /** The catalog key for a platform metric: keyFor('roas', 'meta') is 'meta_roas'. */
 export const keyFor = (kind, platform) => (kind === 'spend' ? platform + '_spend' : kind === 'credited' ? platform + '_sales' : platform + '_' + kind);
 

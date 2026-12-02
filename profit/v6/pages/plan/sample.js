@@ -88,8 +88,11 @@ export function sampleCostHealth(act) {
 
 /** The cost fields /api/client carries live, worked from the answer's own sales and spend, by day; the totals are
     the sum of the days. spendRows: the Ad spend metric's days ({ date, value }), so the store read's spend is the
-    platforms' (Home's) number and no gap note shows in the sample. */
-export function withSampleCosts(answer, { spendRows = null, spendTotal = null, act = NL } = {}) {
+    platforms' (Home's) number and no gap note shows in the sample.
+    costs (sample only, from ?costs= in the address, sampleCostsFlag): 'nofixed' = no fixed cost lines (Net profit shows
+    profit after ads, before fixed costs); 'nocogs' = no product cost and no fixed costs (the worker's gross profit then
+    leaves product cost out). */
+export function withSampleCosts(answer, { spendRows = null, spendTotal = null, act = NL, costs = null } = {}) {
   if (!answer || !Array.isArray(answer.rows)) return answer;
   /* the days of the Ad spend metric, scaled so they add up to its value (its custom and hub rows have no days) */
   const rs = spendRows ? spendRows.reduce((a, p) => a + (ok(p.value) ? +p.value : 0), 0) : 0;
@@ -104,7 +107,7 @@ export function withSampleCosts(answer, { spendRows = null, spendTotal = null, a
     if (!ok(r.sales)) return r;
     const s = +r.sales, spend = sp && ok(sp.get(r.date)) ? +sp.get(r.date) : +r.spend || 0;
     /* one day in seven carries a stock write-down, so the sample has a day that lost money after ads */
-    const cogs = r2(s * (+String(r.date).slice(8, 10) % 7 === 3 ? 0.7 : 0.34)), ship = r2(s * 0.07), handling = r2((+r.orders || 0) * 1.2), fees = r2(s * 0.029);
+    const cogs = costs === 'nocogs' ? 0 : r2(s * (+String(r.date).slice(8, 10) % 7 === 3 ? 0.7 : 0.34)), ship = r2(s * 0.07), handling = r2((+r.orders || 0) * 1.2), fees = r2(s * 0.029);
     const gp = r2(s - cogs - ship - handling - fees);
     return { ...r, spend, cogs, ship_cost: ship, handling, fees, gross_profit: gp, cm: r2(gp - spend) };
   });
@@ -112,10 +115,18 @@ export function withSampleCosts(answer, { spendRows = null, spendTotal = null, a
   const t = { ...(answer.totals || {}) };
   for (const k of ['sales', 'spend', 'cogs', 'ship_cost', 'handling', 'fees', 'gross_profit', 'cm']) t[k] = sum(k);
   const days = rows.length || 1;
-  const fixed = act === NL ? { total: r2(days * 230), items: [
+  const fixed = act === NL && costs !== 'nofixed' && costs !== 'nocogs' ? { total: r2(days * 230), items: [
     { id: 1, name: 'Warehouse rent', category: 'rent', kind: 'monthly', rate: 4800, amount: r2(days * 160) },
     { id: 2, name: 'Software', category: 'software', kind: 'monthly', rate: 2100, amount: r2(days * 70) }], ad_total: 0, ad_items: [] } : { total: 0, items: [], ad_total: 0, ad_items: [] };
-  return { ...answer, rows, totals: t, fixed, margin_pct: null };
+  /* the costs are worked from the rows' own sales, so on an online store only read they are already the online store's
+     (the worker's web_costs 'scaled'); without it Profit holds every figure back in the sample world */
+  return { ...answer, rows, totals: t, fixed, margin_pct: null, ...(answer.scope && answer.scope.webOnly ? { web_costs: 'scaled' } : {}) };
+}
+
+/** The sample world's cost case from the address (?sample=1&costs=nofixed or nocogs), to show the Net profit tile's
+    states; null everywhere else (node, the real app). */
+export function sampleCostsFlag() {
+  try { const v = new URLSearchParams(location.search).get('costs'); return v === 'nofixed' || v === 'nocogs' ? v : null; } catch { return null; }
 }
 
 /** /api/customers?act&months=3: the headline the first order block reads. Copper Kettle Pets has no Triple Whale. */
