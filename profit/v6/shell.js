@@ -519,13 +519,11 @@ function drawAttr() {
   import('./sources.js').then(Src => {
     const r = parse(S.route);
     const plat = platformOf(r);
-    const L = Src.attrLineFor({ look: isV7() ? 'v7' : 'v6', controls: S.ctlIds, attr: S.attrCfg, model: Src.attribution(), platform: plat, sources: S.head.sources || [], asOf: S.head.asOf });
+    const L = Src.attrLineFor({ look: isV7() ? 'v7' : 'v6', controls: S.ctlIds, attr: S.attrCfg, model: Src.attribution(), platform: plat });
     if (!L) { S.attrEl.hidden = true; swap(S.attrEl); return; }
     const part = (k, ...v) => h('span', { class: 'va-p' }, h('span', { class: 'va-k' }, k), ...v);
     const win = h('b', { tabindex: L.windowTip ? '0' : null }, L.window);
     if (L.windowTip) tooltip(win, L.windowTip);
-    const ms = L.asOf != null ? (typeof L.asOf === 'number' ? L.asOf : Date.parse(L.asOf)) : NaN;
-    const fresh = isFinite(ms) ? h('span', { class: 'va-t', title: zoneTime(ms, { day: true }) }, 'read ' + relativeTime(ms)) : null;
     const model = h('b', { tabindex: L.change ? null : '0' }, L.model);
     if (!L.change) tooltip(model, 'This page always counts this way');
     let change = null;
@@ -533,7 +531,7 @@ function drawAttr() {
     swap(S.attrEl, h('p', { class: 'v7-attr', role: 'note', 'aria-label': 'How the sales on this page are counted' },
       part('Attribution', L.logo ? svgNode(sourceLogo(L.logo, 14)) : null, model),
       part('Window', win),
-      part('Data', h('b', null, L.source.name), fresh),
+      part('Data', h('b', null, L.source.name)),
       change));
     S.attrEl.hidden = false;
   }).catch(() => {});

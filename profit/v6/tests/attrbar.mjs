@@ -80,11 +80,43 @@ await ok('a fixed page (Channel overlap, Email and SMS) names its own model and 
   assert.ok(/Klaviyo/.test(e.model)); assert.equal(e.change, false); assert.equal(e.source.id, 'klaviyo');
 });
 
-await ok('freshness: the credit source’s own as-of, then the page’s', () => {
-  const L = S.attrLineFor({ look: 'v7', controls: ['attribution'], sources: [{ id: 'meta', asOf: 1 }, { id: 'triple_whale', asOf: 2 }], asOf: 3 });
-  assert.equal(L.asOf, 2);
-  assert.equal(S.attrLineFor({ look: 'v7', controls: ['attribution'], sources: [{ id: 'meta', asOf: 1 }], asOf: 3 }).asOf, 3);
-  assert.equal(S.attrLineFor({ look: 'v7', controls: ['attribution'] }).asOf, null);
+await ok('no read time on the line: the data part names the source only (one Refresh at the top carries the times)', async () => {
+  const words = L => [L.model, L.window, L.source && L.source.name].join(' ');
+  const L = S.attrLineFor({ look: 'v7', controls: ['attribution'], sources: [{ id: 'triple_whale', asOf: Date.now() - 4 * 60e3 }], asOf: Date.now() - 4 * 60e3 });
+  assert.equal(L.source.name, 'Triple Whale');
+  assert.ok(!('asOf' in L), 'the line carries no as-of');
+  for (const k of ATTRIBUTED) {
+    const l = await lineFor(k, 'v7');
+    assert.ok(!/min ago|hr ago|read \d|updated|last read/i.test(words(l)), k + ' line has no read time');
+  }
+  /* the drawn line (shell.js drawAttr) adds no time of its own */
+  const shell = read('shell.js');
+  const draw = shell.slice(shell.indexOf('function drawAttr'), shell.indexOf('export function frame'));
+  assert.ok(draw.length > 100, 'drawAttr found');
+  assert.ok(!/relativeTime|zoneTime|min ago|'read '/.test(draw), 'drawAttr draws no read time');
+  assert.ok(/part\('Data', h\('b', null, L\.source\.name\)\)/.test(draw), 'drawAttr keeps the source name');
+});
+
+await ok('the new look draws no read time inside the Meta and Email and SMS pages; the old look keeps them', () => {
+  const meta = read('pages/ads/meta-view.js');
+  assert.ok(/isV7\(\) && asOf \? \[\] : \[syncedItem/.test(meta), 'Meta health line: no "read N min ago" in the new look');
+  assert.ok(/!isV7\(\) && d\.ch && d\.ch\.asOf \? ', read '/.test(meta), 'Changes on Meta: no read time in the new look');
+  for (const f of ['overview', 'campaigns', 'flows'])
+    assert.ok(/isV7\(\) \? null : staleStamp\(/.test(read('pages/email/' + f + '.js')), 'email/' + f + ': no "Updated N min ago" in the new look');
+});
+
+await ok('Email and SMS register their reads with the top bar, so the one Refresh shows a stale Klaviyo read', async () => {
+  const R = await import('../pages/email/reads.js');
+  const now = Date.now();
+  const fresh = { data: {}, asOf: now - 60e3, error: null }, old = { data: {}, asOf: now - 3 * 3600e3, error: null }, bad = { data: null, asOf: null, error: 'x' };
+  assert.deepEqual(R.headSources([{ id: 'klaviyo', name: 'Klaviyo', reads: [fresh] }], now).map(x => x.state), ['ok']);
+  assert.deepEqual(R.headSources([{ id: 'klaviyo', name: 'Klaviyo', reads: [fresh, old] }], now), [{ id: 'klaviyo', name: 'Klaviyo', asOf: now - 3 * 3600e3, state: 'stale' }]);
+  assert.equal(R.headSources([{ id: 'triple_whale', name: 'Triple Whale', reads: [bad] }], now)[0].state, 'error');
+  for (const f of ['overview', 'campaigns', 'flows']) {
+    const src = read('pages/email/' + f + '.js');
+    assert.ok(/ctx\.setHead\(\{ ownModel: true, asOf: d\.asOf, sources: d\.sources \}\)/.test(src), 'email/' + f + ' registers asOf and sources');
+    assert.ok(/sources: headSources\(/.test(src), 'email/' + f + ' builds its sources');
+  }
 });
 
 await ok('help: every model says what it is best for, when to use it and its window; not connected says only what it is', () => {

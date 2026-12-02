@@ -239,10 +239,12 @@ export function renderMeta(el, ctx, d) {
     actions: [shareButton({ page: true, title: 'Ads, Meta', range: win.dates, source: 'Spend: Meta · Results: ' + mName, brand: brand.name, target: () => el })],
   });
 
-  /* 1. health line */
+  /* 1. health line. The new look names no read times here (Cole, Dec 2: one Refresh at the top of the page, whose
+     tooltip carries each source's time): a read that has not answered yet still says so. */
+  const readItem = (name, asOf) => (isV7() && asOf ? [] : [syncedItem(name, asOf)]);
   const hl = healthLine([
-    syncedItem('Meta', spend.asOf),
-    ...(resultsSrc.id === 'meta' ? [] : [syncedItem(resultsSrc.name, sales.asOf)]),
+    ...readItem('Meta', spend.asOf),
+    ...(resultsSrc.id === 'meta' ? [] : readItem(resultsSrc.name, sales.asOf)),
     { label: 'Account, payment and limit', value: 'not read yet', tone: 'unread' },
     { label: 'Rejected ads', value: 'not connected yet', tone: 'unread' },
     ...(failed ? [{ label: 'Campaign list', value: 'did not load', tone: 'bad', icon: 'alert' }] : []),
@@ -515,7 +517,7 @@ export function renderMeta(el, ctx, d) {
   const chBody = !d.ch || d.ch.state === 'error' ? notConnected('The change log did not answer, so changes are not shown')
     : changeList({ rows: metaRows.map(r => ({ at: r.at, who: r.actor, what: r.summary || r.objectName || '', why: r.clientWhy || r.reason || null })), platform: 'Meta', tz: brand.tz, limit: 10, empty: 'No Meta changes from ' + win.dates + '.' });
   const allLink = h('a', { class: 'ads-more', href: '#/brand/' + encodeURIComponent(brand.slug) + '/changes/index' }, 'All changes', ic('chevron-right'));
-  const chBlock = block({ title: 'Changes on Meta', range: win.dates, brand: brand.name, actions: [srcChip('Change log' + (d.ch && d.ch.asOf ? ', read ' + relativeTime(d.ch.asOf) : '')), allLink] }, chBody);
+  const chBlock = block({ title: 'Changes on Meta', range: win.dates, brand: brand.name, actions: [srcChip('Change log' + (!isV7() && d.ch && d.ch.asOf ? ', read ' + relativeTime(d.ch.asOf) : '')), allLink] }, chBody);
 
   const noTwLine = d.noTw ? h('p', { class: 'notconn' }, 'This brand has no Triple Whale, so sales are Meta’s own count.') : null;
   el.append(h('div', { class: 'ads' }, hl, noTwLine,

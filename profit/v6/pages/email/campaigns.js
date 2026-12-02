@@ -10,18 +10,19 @@
 
 import { h, swap, addStyles, skeleton, errorState, staleStamp, block, dataTable } from '../../kit.js';
 import { num } from '../../fmt.js';
-import { hubFor, klaviyoFor, orError, oldest } from './reads.js';
+import { hubFor, klaviyoFor, orError, oldest, headSources } from './reads.js';
 import { campaignsModel, ok, DIFF_WHY, CAMPAIGN_RESULT_DAYS, CAMPAIGN_MAX, EMAIL_ATTR } from './model.js';
 import { localDate } from '../../window.js';
 import { footLine, klaviyoState, openSend, query, setParam, chTag, usd, rate, when, day, windowWords, notReadLine } from './sheet.js';
 import { CSS } from './styles.js';
+import { isV7 } from '../../look.js';
 
 let TICKET = 0, ALIVE = false, SHEET = null;
 
 export async function readCampaigns(ctx, { fresh = false } = {}) {
   const [camps, hub] = await Promise.all([klaviyoFor(ctx.brand, 'campaigns', { fresh }), hubFor(ctx.brand, ctx.win, { fresh })]);
   const tz = (ctx.brand && ctx.brand.tz) || 'America/Chicago';
-  return { asOf: oldest([camps, hub]), model: campaignsModel({ camps: orError(camps), hub: orError(hub), win: ctx.win, tz, today: localDate(tz) }) };
+  return { asOf: oldest([camps, hub]), sources: headSources([{ id: 'klaviyo', name: 'Klaviyo', reads: [camps] }, { id: 'triple_whale', name: 'Triple Whale', reads: [hub] }]), model: campaignsModel({ camps: orError(camps), hub: orError(hub), win: ctx.win, tz, today: localDate(tz) }) };
 }
 /** Klaviyo's page for one campaign. */
 export const klaviyoLink = id => 'https://www.klaviyo.com/campaign/' + encodeURIComponent(id) + '/wizard';
@@ -53,8 +54,9 @@ function open(r) {
 }
 
 function draw(root, ctx, d, refresh) {
+  ctx.setHead({ ownModel: true, asOf: d.asOf, sources: d.sources });
   const m = d.model, W = windowWords(ctx.win);
-  const top = h('div', { class: 'em-top' }, h('span', null, W), h('span', { class: 'sp' }), staleStamp({ asOf: d.asOf, onRefresh: refresh }));
+  const top = h('div', { class: 'em-top' }, h('span', null, W), h('span', { class: 'sp' }), (isV7() ? null : staleStamp({ asOf: d.asOf, onRefresh: refresh })));
   if (m.error) {
     swap(root, top, block({ title: 'Campaigns', range: W, source: 'Klaviyo', share: false }, klaviyoState(ctx.brand, m, 'Campaigns')), footLine());
     return;
