@@ -249,6 +249,7 @@ export function applySamplePlan(json, plan, name) {
    times that day's share of the fixture week's sales, the same plan the tree is moved by, so the ad's days add up to
    the ad's row for any window (the sheet's tiles, its chart and its attribution table agree). The last 90 days. */
 const AD_DAY_KEYS = ['spend', 'impressions', 'reach', 'clicks', 'revenue', 'purchases', 'platform_revenue', 'platform_purchases', 'leads'];
+const sampleAdGap = () => { try { return typeof location !== 'undefined' && new URLSearchParams(location.search).get('adgap') === '1'; } catch { return false; } };
 async function sampleAdDays(path, f, now) {
   const q = new URLSearchParams(String(path).split('?')[1] || '');
   const id = q.get('ads') || q.get('ad');
@@ -281,7 +282,9 @@ async function sampleAdDays(path, f, now) {
     if (o.impressions) { o.ctr = o.clicks / o.impressions; o.frequency = row.frequency; }
     return o;
   });
-  return asModel({ act_id: f.act || null, model: f.model || 'lastPlatformClick', ad: id, days }, f.model);
+  /* ?sample=1&adgap=1: the ad was off for 4 days (no rows), to show the ad pop-out's On and Off stretches */
+  const gap = sampleAdGap() ? [backDays(today, 12), backDays(today, 9)] : null;
+  return asModel({ act_id: f.act || null, model: f.model || 'lastPlatformClick', ad: id, days: gap ? days.filter(d => d.date < gap[0] || d.date > gap[1]) : days }, f.model);
 }
 
 const wait = ms => new Promise(r => setTimeout(r, ms));
