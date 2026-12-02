@@ -13,7 +13,8 @@ import { columnFormatter } from '../../kit/number.js';
 import { salesByChannel } from '../../kit/channels.js';
 import { monthPlan, monthPaceRows } from '../../kit/monthpace.js';
 import { showChart } from '../../kit/registry.js';
-import { drawer } from '../../kit/overlay.js';
+import { drawer, popover } from '../../kit/overlay.js';
+import { isV7 } from '../../look.js';
 import { playThumb } from '../../kit/admedia.js';
 import { timeline } from './charts.js';
 import { bucketTick } from '../../kit/grain.js';
@@ -26,7 +27,7 @@ import { queryNow } from '../../kit/query.js';
 import { addsUp } from '../../kit/layout.js';
 import { skeleton, errorState, empty } from '../../kit/states.js';
 import { fmtValue, pct, datesLabel, relativeTime } from '../../fmt.js';
-import { settingNow, saveSetting } from '../../data.js';
+import { settingNow, saveSetting, resetCache } from '../../data.js';
 import { modelOf, modelLabel } from '../../sources.js';
 import { windowFor, localDate, addDays, setChoice, stepRange } from '../../window.js';
 import { goalFor, breakEvenFor } from '../../goals.js';
@@ -209,14 +210,68 @@ class HomePage {
   head() {
     const page = this.root.querySelector('.hm');
     this.ctx.setHead({ title: 'Home', hideTitle: true, sources: [...this.sources.values()],
-      actions: [shareButton({ page: true, title: 'Home', range: this.win.dates, source: 'Store: ' + (this.storeName || 'Shopify') + ' · Spend: each platform · Sales: ' + modelLabel(this.model.id, 'meta'), brand: this.b.name, target: () => page })] });
+      actions: [isV7() ? this.pageMenu() : null, shareButton({ page: true, title: 'Home', range: this.win.dates, source: 'Store: ' + (this.storeName || 'Shopify') + ' · Spend: each platform · Sales: ' + modelLabel(this.model.id, 'meta'), brand: this.b.name, target: () => page })] });
+  }
+
+  /** v7: the page settings, like Triple Whale's page menu. Include Amazon and TikTok Shop in Store sales (and so
+      Store MER), and the way to the brand's costs. Saved per person; the page reads again at once. */
+  pageMenu() {
+    const b = h('button', { type: 'button', class: 'rbtn hm-pm', 'aria-label': 'Page settings', 'aria-haspopup': 'dialog' }, ic('more'));
+    tooltip(b, 'Page settings');
+    b.addEventListener('click', () => {
+      const cur = M.includeChannels();
+      const row = (id, label, note) => {
+        const box = h('input', { type: 'checkbox', id: 'hm-inc-' + id, checked: cur.includes(id) ? '' : null });
+        box.checked = cur.includes(id);
+        box.addEventListener('change', () => {
+          const now = M.includeChannels().filter(x => x !== id);
+          if (box.checked) now.push(id);
+          saveSetting('include_channels', now);
+          try { resetCache(); } catch {}
+          pop.close(true);
+          toast(box.checked ? label.replace('Include ', '') + ' is in Store sales now' : label.replace('Include ', '') + ' is out of Store sales');
+          import('../../router.js').then(R => R.refresh()).catch(() => {});
+        });
+        return h('label', { class: 'hm-pm-row', for: 'hm-inc-' + id }, box, h('span', null, h('b', null, label), h('small', null, note)));
+      };
+      const costs = h('a', { class: 'hm-pm-link', href: `#/brand/${encodeURIComponent(this.b.slug)}/settings/index?s=costs` }, ic('edit'), h('span', null, 'Edit costs'), h('small', null, 'Product costs, shipping and fixed costs'));
+      costs.addEventListener('click', () => pop.close(true));
+      const body = h('div', { class: 'menu-list hm-pm-list', role: 'dialog', 'aria-label': 'Page settings' },
+        h('div', { class: 'menu-h' }, 'Store sales'),
+        row('amazon', 'Include Amazon', 'Amazon sales can take up to 3 days to arrive'),
+        row('tiktok_shop', 'Include TikTok Shop', 'Sales from TikTok Shop orders'),
+        h('div', { class: 'menu-h' }, 'Costs'), costs);
+      const pop = popover(b, body, { placement: 'bottom-end', label: 'Page settings', sheetOnPhone: true });
+    });
+    return b;
   }
 
   draw() {
     const page = h('div', { class: 'hm' + (this.promo ? ' promo' : '') }, h('div', { class: 'ember-bleed', 'aria-hidden': 'true' }));
     this.root.append(page);
     this.head();
-    const grid = tileGrid({ id: 'home', brandId: this.b.id, catalog: CATALOG_LIST, defaults: DEFAULTS,
+    /* v7: Pins, like Triple Whale. Pin any number from its tile (hover, the pin); pinned numbers sit in one row on top.
+       Saved per person and brand. */
+    const v7 = isV7();
+    const pinKey = 'pins:' + this.b.id;
+    const pinned = () => { const v = settingNow(pinKey, null); return Array.isArray(v) ? v.filter(k => METRIC_KEYS.includes(k)) : []; };
+    const pinsBox = v7 ? h('section', { class: 'hm-pins', 'aria-label': 'Pins' }) : null;
+    const drawPins = () => {
+      if (!pinsBox) return;
+      const keys = pinned();
+      pinsBox.hidden = !keys.length;
+      pinsBox.replaceChildren(...(keys.length ? [h('header', { class: 'hm-pins-h' }, ic('pin'), h('h2', null, 'Pins')),
+        h('div', { class: 'hm-pins-g' }, keys.map(k => {
+          const t = h('div', { class: 'tile sz-s t-open hm-pin', tabindex: '0', role: 'button', 'aria-label': 'Open ' + ((CATALOG[k] || {}).label || k) }, this.metricTile(k, 's'));
+          t.addEventListener('click', e => { if (e.target.closest('button, a')) return; this.openMetric(k); });
+          t.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target === t) this.openMetric(k); });
+          return t;
+        }))] : []));
+    };
+    const pins = v7 ? { can: t => METRIC_KEYS.includes(t.key) && !t.custom, isOn: t => pinned().includes(t.key),
+      toggle: t => { const k = pinned(); const on = !k.includes(t.key); saveSetting(pinKey, on ? [...k, t.key] : k.filter(x => x !== t.key)); drawPins(); return on; } } : null;
+    if (pinsBox) { page.append(pinsBox); drawPins(); }
+    const grid = tileGrid({ id: 'home', brandId: this.b.id, catalog: CATALOG_LIST, defaults: DEFAULTS, pins,
       shapes: ['number', 'spark', 'bars', 'line', 'split'],
       toolbar: [h('span', { class: 'hm-tb-note' }, winText(this.win))],
       render: (t, { size }) => this.tile(t, size),

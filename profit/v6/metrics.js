@@ -10,7 +10,7 @@
    Nothing here touches the DOM. Tests run it in node with data.setReader(). */
 
 import { load, brandObj, enc, num, okNum } from './reads.js';
-import { isSample, setReader } from './data.js';
+import { isSample, setReader, settingNow } from './data.js';
 import { CATALOG } from './defs.js';
 import { src, SOURCES, attribution, modelOf, modelLabel, creditSource } from './sources.js';
 import { windowFor, compareWindow, choice, addDays, localDate, DEFAULT_TZ } from './window.js';
@@ -105,7 +105,12 @@ export function storeRead(d) {
     hours: Array.isArray(d.hours) ? d.hours.map(fix) : d.hours, mtd: d.mtd && webSales(d.mtd) != null ? fix(d.mtd) : d.mtd };
 }
 /** The store sales scope a metric's read used (the label every surface prints). */
-export const scopeOf = m => (m && m.scope && (STORE_SCOPE[m.scope] || STORE_SCOPE[m.scope.id])) || STORE_SCOPE.all;
+export const scopeOf = m => {
+  const sc = (m && m.scope && (STORE_SCOPE[m.scope] || STORE_SCOPE[m.scope.id])) || STORE_SCOPE.all;
+  /* the Include switch added Amazon or TikTok Shop: the label names them ("Online store and Amazon") */
+  if (m && Array.isArray(m.channelsIncluded) && m.channelsIncluded.length) return { ...sc, label: String(sc.label || 'Store').replace(/ only$/i, '') + ' and ' + m.channelsIncluded.join(' and ') };
+  return sc;
+};
 
 /* ---------- loaders (shared, cached, deduped) ---------- */
 const loadClient = (b, w, o = {}) => load(`/api/client?${qs(b, w)}`, 'profit', { maxAge: age(w), fresh: o.fresh }).then(r => (r.data ? { ...r, data: storeRead(r.data) } : r));
@@ -270,10 +275,49 @@ async function storeMetric(key, brand, win, opts = {}) {
   if (key === 'aov' && opts.breakdown !== false && t) {
     f.breakdown = formula([{ id: 'sales', label: 'Store sales', value: num(t.sales), format: 'money', source, op: null }, { id: 'orders', label: 'Orders', value: num(t.orders), format: 'count', source, op: '÷' }], value);
   }
+  /* Include Amazon and TikTok Shop (the person's switch, like Triple Whale's page settings): their sales join Store
+     sales, and so Store MER, as totals for the window and the compare window. The daily bars stay the online store,
+     and seriesNote says so. Nothing is added when the store read has no Amazon or TikTok Shop sales. */
+  if (key === 'store_sales' && f.value != null && !opts.noInclude) {
+    const inc = includeChannels();
+    if (inc.length) {
+      const extra = async w => {
+        const s = await loadStore(b, w, opts);
+        const c0 = (brandRow(s.data, b) || {}).cur || {};
+        return { amazon: inc.includes('amazon') ? num(c0.amazon && c0.amazon.sales) || 0 : 0, tiktok_shop: inc.includes('tiktok_shop') ? num(c0.tiktok_shop && c0.tiktok_shop.sales) || 0 : 0 };
+      };
+      const now = await extra(win).catch(() => ({ amazon: 0, tiktok_shop: 0 }));
+      const add = now.amazon + now.tiktok_shop;
+      if (add > 0) {
+        f.value = r2(f.value + add);
+        const names = [now.amazon > 0 ? 'Amazon' : null, now.tiktok_shop > 0 ? 'TikTok Shop' : null].filter(Boolean);
+        f.includes = (f.includes ? f.includes + ', plus ' : 'Plus ') + names.join(' and ');
+        f.channelsIncluded = names;
+        f.seriesNote = 'Daily bars are the online store; ' + names.join(' and ') + ' is in the total only';
+        if (f.breakdown && f.breakdown.kind === 'sum') {
+          if (now.amazon > 0) f.breakdown.rows.push({ id: 'amazon', label: 'Amazon', value: r2(now.amazon), format: 'money', source: src('amazon'), negative: false, children: null });
+          if (now.tiktok_shop > 0) f.breakdown.rows.push({ id: 'tiktok_shop', label: 'TikTok Shop', value: r2(now.tiktok_shop), format: 'money', source: src('tiktok'), negative: false, children: null });
+          f.breakdown.total = f.value;
+          f.breakdown.rows.forEach(r => { r.share = f.value ? r.value / f.value : null; });
+          f.breakdown.note = null;
+        }
+        if (f.compare && cw && okNum(f.compare.value)) {
+          const then = await extra(cw).catch(() => ({ amazon: 0, tiktok_shop: 0 }));
+          f.compare = compareOf(key, f.value, +f.compare.value + then.amazon + then.tiktok_shop, kind, cw);
+        }
+      }
+    }
+  }
   if (opts.goal !== false && key === 'store_sales' && (win.preset === 'mtd' || win.preset === 'last-month')) f.goal = await goalFor(b, 'sales', { date: win.to, from: win.from, preset: win.preset });
   return mk(key, b, win, f);
 }
 export const storeSales = (b, w, o) => storeMetric('store_sales', b, w, o);
+/** The channels this person adds to Store sales: [] (the default, online store and Shopify channels only), or any of
+    'amazon' and 'tiktok_shop'. Saved per person through data.js (the Home page switch). */
+export const INCLUDE_CHANNELS = ['amazon', 'tiktok_shop'];
+export function includeChannels() {
+  try { const v = settingNow('include_channels', []); return Array.isArray(v) ? v.filter(x => INCLUDE_CHANNELS.includes(x)) : []; } catch { return []; }
+}
 export const orders = (b, w, o) => storeMetric('orders', b, w, o);
 export const newCustomers = (b, w, o) => storeMetric('new_customers', b, w, o);
 export const aov = (b, w, o) => storeMetric('aov', b, w, o);
@@ -883,7 +927,8 @@ export function landingRowsFrom({ ga = null, gaNote = null, creative = [], adsSt
 /* ======================= ratios over the store ======================= */
 async function storeRatio(key, brand, win, opts, topFn, bottomFn) {
   const b = full(brand); win = winOf(b, win);
-  const inner = { ...opts, breakdown: false, goal: false };
+  /* noInclude: Store MER is the online store over all ad spend (Cole's rule), whatever the Include switch says */
+  const inner = { ...opts, breakdown: false, goal: false, noInclude: true };
   const [top, bottom] = await Promise.all([topFn(b, win, inner), bottomFn(b, win, inner)]);
   const n = top, d = bottom;
   const value = div(top.value, bottom.value);

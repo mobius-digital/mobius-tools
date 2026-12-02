@@ -82,22 +82,22 @@ export function renderV7(el, ctx, d) {
       chart, payback ? h('p', { class: 'cv-say' }, payback) : null));
   }
 
-  /* repeat timing, by order number */
-  const byOrder = (j.gap_by_order && j.gap_by_order.length ? j.gap_by_order : [{ order: 2, median_days: j.days_to_second, customers: (j.gap_buckets || []).reduce((s, b) => s + (+b.customers || 0), 0), buckets: j.gap_buckets || [] }])
+  /* when they buy again: plain counts in five ranges, one card per order number, a sentence on top (Cole: "Most
+     people who buy again do it 31 to 60 days later"). No percentages, no medians. */
+  const byOrder = (j.gap_by_order && j.gap_by_order.length ? j.gap_by_order : [{ order: 2, customers: (j.gap_buckets || []).reduce((s2, x) => s2 + (+x.customers || 0), 0), buckets: j.gap_buckets || [] }])
     .filter(g => g && g.buckets && g.buckets.length && g.customers > 0);
   if (byOrder.length) {
-    const share = g => g.buckets.map(b => (g.customers ? (+b.customers || 0) / g.customers : 0));
     const one = byOrder.length === 1;
-    page.append(sec('How long until they buy again', allHist + ', days since the order before',
-      h('div', { class: 'cv-lg' }, h('span', null, h('i', { class: 'sw bar' }), one ? 'Share of 2nd orders in each range' : 'Share of these orders, each 15 days'), h('span', null, h('i', { class: 'sw cum' }), 'Running total'), h('span', null, h('i', { class: 'sw med' }), 'Median')),
-      h('div', { class: 'cv-rt' + (one ? ' one' : '') }, byOrder.map(g => repeatPanel(g, share(g)))),
+    page.append(sec('When customers buy again', allHist,
+      h('div', { class: 'cv-rt' + (one ? ' one' : '') }, byOrder.map(g => againCard(g))),
       one ? h('p', { class: 'cv-say muted' }, 'The 3rd and 4th order show here after the next customer data update.') : null));
   }
 
-  /* channel overlap: a Venn of the two biggest ad channels (the range at the top) */
+  /* which ads buyers clicked: the order paths ranked with plain counts, the way Triple Whale's Customer Journey lists
+     them (Triple Whale and Peel do not use a Venn for channels; this reads faster) */
   const ov = d.paths ? M.overlapFrom(d.paths, mctx) : null;
-  const venn = ov && ov.state === 'ok' ? vennBlock(ov) : null;
-  if (venn) page.append(sec('Which ad channels reached the same buyers', (ctx.win.label ? ctx.win.label + ', ' : '') + (ctx.win.dates || '') + ', orders with a paid ad click', venn));
+  const paths = ov && ov.state === 'ok' ? pathList(ov) : null;
+  if (paths) page.append(sec('Which ads buyers clicked before they ordered', (ctx.win.label ? ctx.win.label + ', ' : '') + (ctx.win.dates || '') + ', orders with an ad click', paths));
 
   /* the cohort grid */
   const grid = cohortGrid(j.cohorts || [], cur);
@@ -106,101 +106,74 @@ export function renderV7(el, ctx, d) {
   el.append(page);
 }
 
-/* one order number's timing, Lifetimely / Wellcopy style: the share of those customers in each bin (bars, one tint),
-   the running total (a line with dots on the same 0 to 100% axis), and a marker at the median day. The bins come
-   from the server; gap_by_order uses equal 15 day bins, so equal widths are honest. */
-function repeatPanel(g, shares) {
-  const n = shares.length, bk = g.buckets, top = 1;
-  const tick = b => (b.to == null ? b.from + '+' : String(b.from));
-  const med = okN(g.median_days) ? Math.round(+g.median_days) : null;
-  let run = 0;
-  const cum = shares.map(v => (run += v));
-  /* two panels on one x axis, one y axis each: the share per bin on top (own scale, a % on each bar), the running
-     total under it on 0 to 100%; the median marker runs through both */
-  const maxS = Math.max(...shares, 0.0001);
-  const medBin = med == null ? -1 : bk.findIndex(b => med >= b.from && (b.to == null || med <= b.to));
-  const H = 250, L = 34, R = 10, T = 22, B = 26, H1 = 120, GAP = 14;
-  const draw = W => {
-    const pw = W - L - R, slot = pw / n, bw = Math.max(4, Math.min(22, slot * 0.66));
-    const yb = v => T + H1 - (v / maxS) * H1, top2 = T + H1 + GAP, h2 = H - B - top2, yc = v => top2 + h2 - v * h2, cx = i => L + slot * i + slot / 2;
-    let s = `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(ORD[g.order] || 'Order ' + g.order)}: days since the order before">`;
-    s += `<line class="v7c-g base" x1="${L}" x2="${W - R}" y1="${yb(0)}" y2="${yb(0)}"/>`;
-    shares.forEach((v, i) => {
-      const hh = Math.max(v > 0 ? 2 : 0, (v / maxS) * H1);
-      if (!hh) return;
-      const x = cx(i) - bw / 2, yy = yb(0) - hh, r = Math.min(3, bw / 2, hh);
-      s += `<path class="cv-bar" data-i="${i}" d="M${x},${yy + hh}V${yy + r}Q${x},${yy} ${x + r},${yy}H${x + bw - r}Q${x + bw},${yy} ${x + bw},${yy + r}V${yy + hh}Z"/>`;
-      if (slot >= 20 && v >= 0.01 && !(medBin >= 0 && (i === medBin || i === medBin + 1))) s += `<text class="cv-bv" x="${cx(i)}" y="${yy - 4}" text-anchor="middle">${Math.round(v * 100)}%</text>`;
-    });
-    [0, 0.5, 1].forEach(v => { s += `<line class="v7c-g${v === 0 ? ' base' : ''}" x1="${L}" x2="${W - R}" y1="${yc(v)}" y2="${yc(v)}"/><text class="v7c-ax" x="${L - 6}" y="${yc(v) + 4}" text-anchor="end">${Math.round(v * 100)}%</text>`; });
-    s += `<path class="cv-cum" d="${cum.map((v, i) => (i ? 'L' : 'M') + cx(i).toFixed(1) + ',' + yc(v).toFixed(1)).join('')}"/>`;
-    cum.forEach((v, i) => { s += `<circle class="cv-cumd" data-i="${i}" cx="${cx(i)}" cy="${yc(v)}" r="2.6"/>`; });
-    const every = slot < 26 ? 2 : 1;
-    bk.forEach((b, i) => { if (i % every === 0 || i === n - 1) s += `<text class="v7c-ax" x="${cx(i)}" y="${H - 8}" text-anchor="middle">${esc(tick(b))}</text>`; });
-    if (med != null) {
-      const bi = bk.findIndex(b => med >= b.from && (b.to == null || med <= b.to));
-      if (bi >= 0) {
-        const b = bk[bi], frac = b.to == null ? 0.5 : (med - b.from + 0.5) / (b.to - b.from + 1), mx = L + slot * (bi + frac), right = mx > W * 0.7;
-        s += `<line class="cv-med" x1="${mx}" x2="${mx}" y1="${T - 8}" y2="${yc(0)}"/>` + (right ? '' : '');
-      }
-    }
-    return s + '</svg>';
-  };
-  const chart = sized(draw, { height: H, hover: (box, svg, tip, W) => {
-    const slot = (W - L - R) / n;
-    hoverLayer(box, svg, tip, { n, x: i => L + slot * i + slot / 2, plotTop: T - 8, plotBottom: H - B, rows: i => ({ title: (bk[i].to == null ? bk[i].from + '+ days' : bk[i].from + ' to ' + bk[i].to + ' days'), lines: [
-      { cls: 'cur', label: 'In these days', value: Math.round(shares[i] * 100) + '%' }, { cls: 'cum', label: 'By then', value: Math.round(cum[i] * 100) + '%' }],
-      note: numText(+bk[i].customers || 0, 'count') + ' customers' }) });
-  } });
-  return h('div', { class: 'cv-rp' }, h('div', { class: 'cv-rph' }, h('span', null, ORD[g.order] || 'Order ' + g.order), h('span', { class: 'muted' }, numText(g.customers, 'count') + ' customers')),
-    h('div', { class: 'cv-rpm' }, med != null ? [h('b', { class: 'num' }, String(med)), h('span', null, med === 1 ? ' day, median' : ' days, median')] : h('span', { class: 'muted' }, 'No median yet')),
-    chart, h('span', { class: 'cv-axl' }, 'Days since the order before'));
+/* five plain ranges, whatever bins the server sent (15 day bins, or the older 7 / 30 / 60 / 90 / 180 / 365 ones) */
+const RANGES = [
+  { from: 0, to: 30, label: 'Within a month' },
+  { from: 31, to: 60, label: '1 to 2 months' },
+  { from: 61, to: 90, label: '2 to 3 months' },
+  { from: 91, to: 180, label: '3 to 6 months' },
+  { from: 181, to: null, label: 'Over 6 months' },
+];
+const WORDS = { 'Within a month': 'within a month', '1 to 2 months': '1 to 2 months later', '2 to 3 months': '2 to 3 months later', '3 to 6 months': '3 to 6 months later', 'Over 6 months': 'over 6 months later' };
+/** A bin goes to the range its middle day falls in. */
+function rangesOf(buckets) {
+  const out = RANGES.map(r => ({ ...r, n: 0 }));
+  for (const bk of buckets || []) {
+    const mid = bk.to == null ? bk.from + 1 : (bk.from + bk.to) / 2;
+    const r = out.find(x => mid >= x.from - 0.5 && (x.to == null || mid <= x.to + 0.5)) || out[out.length - 1];
+    r.n += +bk.customers || 0;
+  }
+  return out;
+}
+/* one order number: "Most people who place a 2nd order do it within a month", then five rows with counts */
+function againCard(g) {
+  const rows = rangesOf(g.buckets);
+  const total = rows.reduce((t, r) => t + r.n, 0);
+  const top = rows.reduce((m, r) => (r.n > m.n ? r : m), rows[0]);
+  const max = Math.max(1, ...rows.map(r => r.n));
+  const nth = ORD[g.order] || 'order ' + g.order;
+  return h('div', { class: 'cv-ag' },
+    h('div', { class: 'cv-ag-h' }, h('span', null, nth[0].toUpperCase() + nth.slice(1)), h('span', { class: 'muted' }, numText(total, 'count') + ' people')),
+    h('p', { class: 'cv-ag-say' }, 'The biggest group places its ' + nth + ' ', h('b', null, WORDS[top.label]), ' (' + numText(top.n, 'count') + ' of ' + numText(total, 'count') + ' people).'),
+    h('div', { class: 'cv-ag-rows', role: 'list' }, rows.map(r => h('div', { class: 'cv-ag-r' + (r === top ? ' is-top' : ''), role: 'listitem' },
+      h('span', { class: 'cv-ag-l' }, r.label),
+      h('span', { class: 'cv-ag-t' }, h('i', { style: { width: Math.max(r.n ? 2 : 0, (r.n / max) * 100) + '%' } })),
+      h('b', { class: 'num' }, numText(r.n, 'count'))))));
 }
 
-/* the Venn: two circles sized by orders touched, overlapping by the orders both touched (area-true by bisection), the
-   counts inside, one size in both themes */
-function vennBlock(ov) {
+/* the order paths, ranked: only one ad channel, two together, and the rest; counts of orders, biggest first */
+function pathList(ov) {
   const { labels, counts } = ov.matrixPct || {};
-  if (!labels || labels.length < 2) return null;
-  const order = labels.map((l, i) => i).sort((a, b) => (counts[b][b] || 0) - (counts[a][a] || 0));
-  const [a, b] = order;
-  const nA = counts[a][a] || 0, nB = counts[b][b] || 0, both = Math.min(counts[a][b] || 0, nA, nB);
-  if (!nA || !nB) return null;
-  const S = 110 / Math.sqrt(Math.max(nA, nB));
-  const rA = Math.sqrt(nA) * S, rB = Math.sqrt(nB) * S;
-  const lens = d => {
-    if (d >= rA + rB) return 0;
-    if (d <= Math.abs(rA - rB)) return Math.PI * Math.min(rA, rB) ** 2;
-    const x = (d * d + rA * rA - rB * rB) / (2 * d * rA), y = (d * d + rB * rB - rA * rA) / (2 * d * rB);
-    return rA * rA * Math.acos(Math.max(-1, Math.min(1, x))) + rB * rB * Math.acos(Math.max(-1, Math.min(1, y))) - 0.5 * Math.sqrt(Math.max(0, (-d + rA + rB) * (d + rA - rB) * (d - rA + rB) * (d + rA + rB)));
-  };
-  const want = both * S * S * Math.PI;
-  let lo = Math.abs(rA - rB), hi = rA + rB;
-  for (let k = 0; k < 60; k++) { const mid = (lo + hi) / 2; if (lens(mid) > want) lo = mid; else hi = mid; }
-  const dist = (lo + hi) / 2;
-  const H = Math.max(rA, rB) * 2 + 24, W = Math.max(rA + dist + rB + 24, 300);
-  const cxA = (W - (rA + dist + rB)) / 2 + rA, cxB = cxA + dist, cy = H / 2;
-  const nameA = CH[chId(labels[a])] || labels[a], nameB = CH[chId(labels[b])] || labels[b];
-  const xOnlyA = Math.max(cxA - rA * 0.5, (cxA - rA + (cxB - rB)) / 2), xBoth = (Math.max(cxA - rA, cxB - rB) + Math.min(cxA + rA, cxB + rB)) / 2, xOnlyB = Math.min(cxB + rB * 0.5, (cxA + rA + cxB + rB) / 2);
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" style="max-width:100%;height:auto" role="img" aria-label="${esc(nameA)} and ${esc(nameB)}: ${nA - both} only ${esc(nameA)}, ${both} both, ${nB - both} only ${esc(nameB)}">
-    <circle class="cv-va" cx="${cxA}" cy="${cy}" r="${rA}"/><circle class="cv-vb" cx="${cxB}" cy="${cy}" r="${rB}"/>
-    <text class="cv-vl" x="${xOnlyA}" y="${cy - 22}" text-anchor="middle">${esc(nameA)}</text><text class="cv-vl" x="${xOnlyB}" y="${cy - 22}" text-anchor="middle">${esc(nameB)}</text>
-    <text class="cv-vn" x="${xOnlyA}" y="${cy + 6}" text-anchor="middle">${esc(numText(nA - both, 'count'))}</text>
-    <text class="cv-vn" x="${xBoth}" y="${cy + 6}" text-anchor="middle">${esc(numText(both, 'count'))}</text>
-    <text class="cv-vn" x="${xOnlyB}" y="${cy + 6}" text-anchor="middle">${esc(numText(nB - both, 'count'))}</text></svg>`;
-  const pct = (x, n) => (n ? Math.round((x / n) * 100) + '%' : '');
-  const logo = id => { const n = id ? svgNode(sourceLogo(id, 16)) : null; if (n) n.setAttribute('aria-hidden', 'true'); return n; };
-  const stat = (cls, title, n, sub) => h('div', { class: 'cv-vs ' + cls }, h('span', { class: 'cv-vk' }, title), h('b', { class: 'num' }, numText(n, 'count')), h('span', { class: 'muted' }, sub));
-  const others = order.slice(2).filter(i => (counts[i][i] || 0) > 0).map(i => h('li', null, logo(chId(labels[i])), h('span', null, CH[chId(labels[i])] || labels[i]),
-    h('span', { class: 'muted' }, numText(counts[i][i], 'count') + ' orders, ' + numText(Math.min(counts[i][a] || 0, counts[i][i]), 'count') + ' also ' + nameA + ', ' + numText(Math.min(counts[i][b] || 0, counts[i][i]), 'count') + ' also ' + nameB)));
-  return h('div', { class: 'cv-venn' },
-    h('div', { class: 'cv-vpic' }, svgNode(svg)),
-    h('div', { class: 'cv-vside' },
-      stat('a', nameA + ' only', nA - both, pct(nA - both, nA) + ' of ' + nameA + ' orders'),
-      stat('ab', 'Both', both, 'Each channel claims these. ' + pct(both, nA + nB - both) + ' of orders with an ad click'),
-      stat('b', nameB + ' only', nB - both, pct(nB - both, nB) + ' of ' + nameB + ' orders'),
-      ov.doublePct != null && ov.doublePct > 0 ? h('p', { class: 'cv-say' }, 'Added up, the channels claim ' + Math.round(ov.doublePct * 100) + '% more orders than happened.') : null,
-      others.length ? h('ul', { class: 'cv-vo' }, others) : null));
+  if (!labels || !labels.length) return null;
+  const name = i => CH[chId(labels[i])] || labels[i];
+  const id = i => chId(labels[i]);
+  const n = labels.length;
+  const rows = [];
+  for (let i = 0; i < n; i++) {
+    const touched = counts[i][i] || 0;
+    let shared = 0;
+    for (let k = 0; k < n; k++) if (k !== i) shared += counts[i][k] || 0;
+    const only = Math.max(0, touched - shared);
+    if (only > 0) rows.push({ ids: [id(i)], label: name(i) + ' ads only', n: only });
+  }
+  for (let i = 0; i < n; i++) for (let k = i + 1; k < n; k++) {
+    const both = Math.min(counts[i][k] || 0, counts[i][i] || 0, counts[k][k] || 0);
+    if (both > 0) rows.push({ ids: [id(i), id(k)], label: name(i) + ' and ' + name(k), n: both, both: true });
+  }
+  if (!rows.length) return null;
+  rows.sort((x, y) => y.n - x.n);
+  const max = rows[0].n;
+  const logo = cid => { const el = cid ? svgNode(sourceLogo(cid, 16)) : null; if (el) el.setAttribute('aria-hidden', 'true'); return el; };
+  const top = rows[0], bothRows = rows.filter(r => r.both), bothN = bothRows.reduce((t, r) => t + r.n, 0);
+  const say = [h('span', null, 'Most ad-clicked orders came from ', h('b', null, top.label.replace(' ads only', ' alone').toLowerCase().replace(/^./, c => c.toUpperCase())), ' (' + numText(top.n, 'count') + ' orders).'),
+    bothN > 0 ? h('span', null, ' ' + numText(bothN, 'count') + ' orders clicked ads on two channels, and each channel counts them as its own sale.') : null];
+  return h('div', { class: 'cv-pl' },
+    h('p', { class: 'cv-say' }, ...say.filter(Boolean)),
+    h('div', { class: 'cv-pl-rows', role: 'list' }, rows.slice(0, 8).map(r => h('div', { class: 'cv-pl-r' + (r.both ? ' both' : ''), role: 'listitem' },
+      h('span', { class: 'cv-pl-l' }, h('span', { class: 'cv-pl-ic' }, ...r.ids.map(logo).filter(Boolean)), h('span', null, r.label)),
+      h('span', { class: 'cv-ag-t' }, h('i', { style: { width: Math.max(2, (r.n / max) * 100) + '%' } })),
+      h('b', { class: 'num' }, numText(r.n, 'count') + ' orders')))),
+    ov.doublePct != null && ov.doublePct > 0 ? h('p', { class: 'cv-say muted' }, 'Added up, the ad channels claim ' + Math.round(ov.doublePct * 100) + '% more orders than really happened.') : null);
 }
 
 /* the cohort grid (Peel / Triple Whale style): oldest first so the triangle reads down, months since first order
@@ -275,6 +248,24 @@ const CSS = `
 .cv-bv { fill: var(--ink-2); font-size: 10px; font-weight: 600; font-variant-numeric: tabular-nums; }
 .cv-medt { fill: var(--ink); font-size: 11px; font-weight: 650; paint-order: stroke; stroke: var(--surface); stroke-width: 4px; }
 .cv-axl { font-size: 11px; color: var(--muted); text-align: center; }
+.cv-ag { display: grid; gap: 10px; padding: 16px 18px; border-radius: 14px; box-shadow: inset 0 0 0 1px var(--line); min-width: 0; align-content: start; }
+.cv-ag-h { display: flex; justify-content: space-between; gap: 8px; font-size: 13px; font-weight: 650; color: var(--ink); }
+.cv-ag-h .muted { font-weight: 400; }
+.cv-ag-say { margin: 0; font-size: 14px; line-height: 1.45; color: var(--ink-2); text-wrap: pretty; }
+.cv-ag-say b { color: var(--ink); }
+.cv-ag-rows, .cv-pl-rows { display: grid; gap: 2px; }
+.cv-ag-r, .cv-pl-r { display: grid; grid-template-columns: minmax(96px, 120px) 1fr auto; align-items: center; gap: 12px; padding: 7px 0; font-size: 13px; color: var(--ink-2); }
+.cv-ag-r.is-top .cv-ag-l { color: var(--ink); font-weight: 650; }
+.cv-ag-t { height: 10px; border-radius: 99px; background: var(--surface-3); overflow: hidden; }
+.cv-ag-t i { display: block; height: 100%; border-radius: 99px; background: color-mix(in oklab, var(--data) 55%, var(--surface)); }
+.cv-ag-r.is-top .cv-ag-t i, .cv-pl-r:first-child .cv-ag-t i { background: var(--data); }
+.cv-ag-r b, .cv-pl-r b { color: var(--ink); font-weight: 650; text-align: right; }
+.cv-pl { display: grid; gap: 12px; max-width: 860px; }
+.cv-pl-r { grid-template-columns: minmax(180px, 260px) 1fr auto; }
+.cv-pl-l { display: inline-flex; align-items: center; gap: 8px; min-width: 0; color: var(--ink); }
+.cv-pl-ic { display: inline-flex; gap: 2px; }
+.cv-pl-r.both .cv-ag-t i { background: color-mix(in oklab, var(--data) 35%, var(--surface)); }
+@media (max-width: 600px) { .cv-pl-r { grid-template-columns: minmax(0, 1fr) auto; } .cv-pl-r .cv-ag-t { grid-column: 1 / -1; grid-row: 2; } }
 .cv-venn { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 24px; align-items: center; }
 .cv-vpic { display: grid; place-items: center; min-width: 0; }
 .cv-va { fill: color-mix(in oklab, var(--src-meta) 20%, transparent); stroke: var(--src-meta); stroke-width: 1.5; }
