@@ -37,6 +37,7 @@ ${V} .v7-ax { fill: var(--muted); font-size: 11px; font-variant-numeric: tabular
 ${V} .v7-sales { fill: none; stroke: var(--ink); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
 ${V} .v7-dot { fill: var(--ink); stroke: var(--surface); stroke-width: 1.5; }
 ${V} .v7-dot.open { fill: var(--surface); stroke: var(--ink); }
+${V} .v7-goal { fill: none; stroke: var(--ch-goal); stroke-width: 1.4; stroke-dasharray: 5 4; }
 ${V} .v7-offmk { stroke: var(--v7-off-ink); stroke-width: 3; stroke-linecap: round; }
 ${V} .v7-hov { fill: var(--ink); opacity: 0; transition: opacity 120ms ease; pointer-events: none; }
 ${V} .v7-hov.on { opacity: .045; }
@@ -45,6 +46,7 @@ ${V} .v7-legend > span { display: inline-flex; align-items: center; gap: 7px; }
 ${V} .v7-sw { display: inline-block; flex: none; }
 ${V} .v7-sw.bar { width: 10px; height: 10px; border-radius: 3px; background: var(--data); }
 ${V} .v7-sw.line { width: 16px; height: 2px; border-radius: 1px; background: var(--ink); }
+${V} .v7-sw.goal { width: 16px; height: 0; border-top: 1.5px dashed var(--ch-goal); }
 ${V} .v7-sw.off { width: 10px; height: 3px; border-radius: 2px; background: var(--v7-off-ink); }
 ${V} .v7-tip { width: 188px; }
 
@@ -53,7 +55,7 @@ ${V} .v7-tl { display: grid; gap: 10px; min-width: 0; }
 ${V} .v7-tl-track { display: flex; gap: 2px; height: 36px; min-width: 0; }
 ${V} .v7-seg { position: relative; flex-basis: 0; min-width: 4px; border-radius: 6px; overflow: hidden; display: flex; align-items: center; }
 ${V} .v7-seg.on { background: var(--data); color: #1D1915; }
-${V} .v7-seg.off { background: repeating-linear-gradient(135deg, var(--v7-off) 0 5px, transparent 5px 10px), var(--surface); box-shadow: inset 0 0 0 1px var(--line-strong); color: var(--ink-2); }
+${V} .v7-seg.off { min-width: 30px; justify-content: center; background: repeating-linear-gradient(135deg, var(--v7-off) 0 5px, transparent 5px 10px), var(--surface); box-shadow: inset 0 0 0 1px var(--line-strong); color: var(--ink-2); }
 ${V} .v7-seg-t { display: flex; gap: 6px; align-items: baseline; padding: 0 10px; font-size: 12px; white-space: nowrap; overflow: hidden; min-width: 0; }
 ${V} .v7-seg-t b { font-weight: 650; }
 ${V} .v7-seg.on .v7-seg-t span { opacity: .8; }
@@ -76,6 +78,7 @@ ${V} .v7-segs li.off .v7-segv { color: var(--muted); }
 
 /* CTR and frequency: white, the last 7 days marked by a rule, no shaded block */
 ${V} .ac .ac-shade { fill: none; }
+${V} .ac .ac-lone { stroke: var(--surface); stroke-width: 1.5; }
 ${V} .ac .ac-rule { stroke: var(--line-strong); stroke-width: 1; stroke-dasharray: 3 3; }
 ${V} .ac .ac-rule-t { fill: var(--muted); font-size: 10.5px; }
 ${V} .ac-panel { gap: 4px; }

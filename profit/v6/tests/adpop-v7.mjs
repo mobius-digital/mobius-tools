@@ -79,16 +79,24 @@ await ok('an ad that is off now runs Off to the end of the window; launch starts
   assert.deepEqual(V.onOffSegments([]), []);
 });
 
-await ok('the Change Log explains an Off stretch, and only with a change that turns it off', () => {
+await ok('the Change Log explains a stretch by its category, never by the words in its summary', () => {
   const segs = V.onOffSegments(DAYS);
-  const ch = [{ day: '2026-11-03', at: '2026-11-03T22:00:00Z', actor: 'Cole', summary: 'Ad paused' }, { day: '2026-11-07', at: '2026-11-07T14:00:00Z', actor: 'Ava', summary: 'Ad turned on' }];
-  assert.equal(V.offReason(segs[1], ch).actor, 'Cole');
-  assert.equal(V.offReason(segs[2], ch).summary, 'Ad turned on');
-  assert.equal(V.offReason(segs[1], [{ day: '2026-11-04', summary: 'Budget $50 to $60' }]), null);
+  /* the real metawrite lines carry both words: a pause reads "ACTIVE", a resume reads "PAUSED" */
+  const pause = { day: '2026-11-03', at: '2026-11-03T22:00:00Z', actor: 'Cole', category: 'ad_paused', summary: 'Turn off ad "BF Bundle | Video A": ACTIVE \u2192 PAUSED' };
+  const resume = { day: '2026-11-07', at: '2026-11-07T14:00:00Z', actor: 'Ava', category: 'ad_relaunched', summary: 'Turn on ad "BF Bundle | Video A": PAUSED \u2192 ACTIVE' };
+  assert.equal(V.offReason(segs[1], [resume, pause]), pause, 'the Off stretch is the pause, not the resume that says PAUSED');
+  assert.equal(V.offReason(segs[2], [pause, resume]), resume, 'the On stretch is the resume, not the pause that says ACTIVE');
+  /* no category names nobody, whatever the summary says; a copy edit or budget never explains a stretch */
+  assert.equal(V.offReason(segs[1], [{ ...pause, category: null }]), null);
+  assert.equal(V.offReason(segs[1], [{ day: '2026-11-04', category: 'ad_copy', summary: 'Copy: "Turn it off and on" headline' }]), null);
+  assert.equal(V.offReason(segs[1], [{ day: '2026-11-04', category: 'budget', summary: 'Budget $50 to $60, paused set kept' }]), null);
+  assert.equal(V.offReason(segs[1], [{ ...pause, category: 'adset_paused', day: '2026-11-05' }]).category, 'adset_paused');
+  assert.equal(V.isOnOff({ category: 'campaign_relaunched' }), true);
+  assert.equal(V.isOnOff({ category: 'ad_copy', summary: 'Turn off' }), false);
 });
 
 await ok('the timeline labels every stretch with its dates; an Off stretch says Off and why', () => {
-  const node = V.onOffTimeline({ segments: V.onOffSegments(DAYS), changes: [{ at: '2026-11-03T22:00:00Z', actor: 'Cole', summary: 'Ad paused' }], tz: 'America/Chicago', cur: 'USD' });
+  const node = V.onOffTimeline({ segments: V.onOffSegments(DAYS), changes: [{ at: '2026-11-03T22:00:00Z', actor: 'Cole', category: 'ad_paused', summary: 'Turn off ad "BF Bundle | Video A": ACTIVE \u2192 PAUSED' }], tz: 'America/Chicago', cur: 'USD' });
   const segs = node.byClass('v7-seg');
   assert.equal(segs.length, 3);
   assert.deepEqual(segs.map(s => s.className), ['v7-seg on', 'v7-seg off', 'v7-seg on']);
@@ -103,6 +111,11 @@ await ok('the timeline labels every stretch with its dates; an Off stretch says 
   const noLog = V.onOffTimeline({ segments: V.onOffSegments(DAYS), changes: [], logRead: false });
   assert.match(text(noLog), /Change Log did not answer/);
   assert.match(text(V.onOffTimeline({ segments: V.onOffSegments(DAYS), changes: [] })), /No spend/, 'an unexplained Off stretch still says No spend');
+  const noCat = V.onOffTimeline({ segments: V.onOffSegments(DAYS), changes: [{ at: '2026-11-03T22:00:00Z', actor: 'Cole', summary: 'Turn off ad "X": ACTIVE \u2192 PAUSED' }] });
+  assert.doesNotMatch(text(noCat), /by Cole/, 'a row with no category names nobody');
+  /* no time zone: the brand default (Central), never the machine's: 03:30Z on Nov 4 is Nov 3 in Chicago */
+  const late = V.changesWithDay([{ at: '2026-11-04T03:30:00Z' }], null);
+  assert.equal(late[0].day, '2026-11-03');
 });
 
 await ok('the day chart rows: every date, a missing day Off, ROAS = sales / spend, orders as read', () => {
@@ -140,7 +153,17 @@ await ok('the day chart: a bar per day with spend, an Off mark per Off day, a sa
   await wrap.fire('keydown', { key: 'ArrowRight' }); await wrap.fire('keydown', { key: 'ArrowRight' }); await wrap.fire('keydown', { key: 'ArrowRight' });
   assert.match(tip.innerHTML, /Nov 4.*Off, no spend/);
   assert.ok(tip.classList.contains('on'));
-  const lead = V.dayChart({ rows, width: 680, spendOnly: true });
+  /* the goal: sales that would meet it each day (spend x goal), dashed, broken on Off days, in the legend and tooltip */
+  const g = V.dayChart({ rows, width: 680, salesLabel: 'Sales, Last click', cur: 'USD', goal: 2.2 });
+  const gm = g.byClass('v7-chart')[0].children[0]._html;
+  assert.equal((gm.match(/class="v7-goal"/g) || []).length, 2);
+  assert.match(text(g.byClass('v7-legend')[0]), /Sales at goal 2\.20x/);
+  await g.byClass('v7-chart')[0].fire('keydown', { key: 'Home' });
+  assert.match(g.byClass('v7-tip')[0].innerHTML, /<span>Sales at goal<\/span><b>\$220(\.00)?<\/b>/);
+  assert.ok(V.dayScale(rows, 2.2).top >= 120 * 2.2, 'the scale holds the goal line');
+  assert.doesNotMatch(node.byClass('v7-chart')[0].children[0]._html, /v7-goal/, 'no goal, no line');
+  const lead = V.dayChart({ rows, width: 680, spendOnly: true, goal: 2.2 });
+  assert.doesNotMatch(lead.byClass('v7-chart')[0].children[0]._html, /v7-goal/, 'a lead ad has no ROAS goal line');
   assert.doesNotMatch(lead.byClass('v7-chart')[0].children[0]._html, /v7-sales/);
 });
 
@@ -168,7 +191,8 @@ await ok('the old look is unchanged: no v7 code runs, its timeline, shaded CTR c
   assert.equal(isV7(), false, 'node is the old look');
   const d = src('pages/ads/detail.js');
   assert.match(d, /tab === 'days'\) return body\.append\(isV7\(\) \? daysTabV7\(o, cur, model\) : daysTab\(o, cur, model\)\)/);
-  assert.match(d, /if \(isV7\(\)\) import\('\.\/adpop-v7-style\.js'\)/);
+  assert.match(d, /const V7_STYLES = isV7\(\) \? import\('\.\/adpop-v7-style\.js'\)/);
+  assert.match(d, /if \(V7_STYLES && !v7Ready\)/, 'the panel waits for its styles in the new look');
   assert.doesNotMatch(d, /^import .*adpop-v7-style/m, 'the styles never load in the old look');
   assert.match(d, /tab: isV7\(\) \? tabFromAddress\(\) : undefined/);
   /* the old daysTab still draws its open table and the old timeline */
@@ -185,8 +209,16 @@ await ok('the old look is unchanged: no v7 code runs, its timeline, shaded CTR c
   const cf7 = ctrFrequency({ days: [{ date: '2026-11-01', ctr: 0.01, frequency: 1.1 }, { date: '2026-11-02', ctr: 0.012, frequency: 1.2 }], fade: { from: '2026-11-02', ctr: 0.1, frequency: 0.1 }, words: 'CTR up 10%', rule: true });
   const s7 = cf7.all(x => x.tagName === 'SVG').map(x => x._html).join('');
   assert.match(s7, /class="ac-rule"/); assert.doesNotMatch(s7, /ac-shade/);
+  /* an Off day breaks the CTR and frequency lines in the new look; the old look joins its rows as before */
+  const gapDays = [{ date: '2026-11-01', ctr: 0.01, frequency: 1.1 }, { date: '2026-11-02', ctr: 0.012, frequency: 1.2 }, { date: '2026-11-03', ctr: null, frequency: null }, { date: '2026-11-04', ctr: 0.011, frequency: 1.3 }, { date: '2026-11-05', ctr: 0.013, frequency: 1.4 }];
+  const broke = ctrFrequency({ days: gapDays, rule: true }).all(x => x.tagName === 'SVG').map(x => x._html).join('');
+  assert.equal((broke.match(/<path class="ac-line"/g) || []).length, 2);
+  assert.equal((broke.match(/<path class="ac-line2"/g) || []).length, 2);
+  const joined = ctrFrequency({ days: gapDays }).all(x => x.tagName === 'SVG').map(x => x._html).join('');
+  assert.equal((joined.match(/<path class="ac-line"/g) || []).length, 1, 'old look: one line, as before');
   assert.doesNotMatch(text(cf7), /shaded/);
   assert.doesNotMatch(src('pages/ads/style.js'), /adx-v7|v7-/, 'the old styles are untouched');
+  assert.match(src('pages/ads/model.js'), /export function adChanges/, 'the old timeline keeps its own change filter');
 });
 
 await ok('every new look rule sits behind html[data-look="v7"] .adx-v7, with no cream fill', () => {

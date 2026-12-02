@@ -110,7 +110,13 @@ function lineSvg({ series, labels, W = 640, H = 150, yMax, yTicks = [], yFmt, sh
   s += `<line class="ch-base" x1="${padL}" x2="${W - padR}" y1="${H - bot + 0.5}" y2="${H - bot + 0.5}"/>`;
   series.forEach(sr => {
     const pts = sr.values.map((v, i) => (v == null ? null : [X(i), Y(v)])).filter(Boolean);
-    if (pts.length) s += `<path class="${sr.cls}" d="${monotonePath(pts)}"/>`;
+    if (rule) {
+      /* the new look: an Off day (no reading) breaks the line, as the day chart does; a lone day is a dot */
+      let run = [];
+      const flush = () => { if (run.length > 1) s += `<path class="${sr.cls}" d="${monotonePath(run)}"/>`; else if (run.length === 1) s += `<circle class="ac-lone ${sr.cls}-dot" cx="${r1(run[0][0])}" cy="${r1(run[0][1])}" r="2.6"/>`; run = []; };
+      sr.values.forEach((v, i) => { if (v == null) flush(); else run.push([X(i), Y(v)]); });
+      flush();
+    } else if (pts.length) s += `<path class="${sr.cls}" d="${monotonePath(pts)}"/>`;
     if (sr.dots) pts.forEach(p => { s += `<circle class="${sr.cls}-dot" cx="${r1(p[0])}" cy="${r1(p[1])}" r="2.6"/>`; });
     if (endLabels) {
       const first = sr.values.findIndex(v => v != null), last = sr.values.length - 1 - [...sr.values].reverse().findIndex(v => v != null);

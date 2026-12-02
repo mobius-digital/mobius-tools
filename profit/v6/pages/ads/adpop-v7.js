@@ -2,7 +2,7 @@
    'ad on timeline' bar with a gap is unclear; day-by-day table is weird"). detail.js draws these only in the new look;
    the old look keeps adcharts.js timeline() and its own day table. Styles: adpop-v7-style.js (loaded only in v7).
      onOffSegments()  every day from launch to the end, grouped into On and Off stretches: no gap is left unlabeled
-     offReason()      the change from the Change Log that explains an Off stretch (turned off, paused), when there is one
+     offReason()      the Change Log row that explains a stretch, by its category (ad_paused, ad_relaunched, ...), or none
      dayRows()        the day chart's rows: every date in the range, a missing day is an Off day (no spend)
      dayChart()       spend bars and a sales line on one dollar axis, a tooltip per day (hover, tap, arrow keys)
      onOffTimeline()  the labeled On and Off stretches with dates, the changes marked under them
@@ -18,6 +18,7 @@ import { monotonePath } from '../../kit/curve.js';
 import { wholeColumn, columnText } from '../../kit/number.js';
 import { fmtValue, NONE } from '../../fmt.js';
 import { tapToRead } from './chart.js';
+import { DEFAULT_TZ } from '../../window.js';
 
 const r1 = n => Math.round(n * 10) / 10;
 const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -57,15 +58,20 @@ export function onOffSegments(days = [], { from, to } = {}) {
   return out;
 }
 
-const OFF_WORDS = /(paus|turn(ed)? off|\boff\b|stop)/i, ON_WORDS = /(resum|activ|turn(ed)? on|\bon\b|start)/i;
+/* The Change Log's own categories say what a row did. A summary is never read for it: Meta's lines carry both words
+   ('Turn off ad "X": ACTIVE to PAUSED'), and a copy edit can say "off" too. A row with no category names nobody. */
+export const OFF_CATEGORIES = new Set(['ad_paused', 'adset_paused', 'campaign_paused']);
+export const ON_CATEGORIES = new Set(['ad_relaunched', 'adset_relaunched', 'campaign_relaunched']);
+/** Is this Change Log row an on or off of the ad, its ad set or its campaign? */
+export const isOnOff = c => !!c && (OFF_CATEGORIES.has(c.category) || ON_CATEGORIES.has(c.category));
 /** The change that explains a segment: for Off, one turning it off from the day before to its last day; for On, one
-    turning it on from the day before to its first day. changes: [{ day, at, actor, summary }] (day = the brand's day). */
+    turning it on from the day before to its first day. changes: [{ day, at, actor, summary, category }]. */
 export function offReason(seg, changes = []) {
   if (!seg) return null;
   const before = (() => { const t = new Date(seg.from + 'T00:00:00Z'); t.setUTCDate(t.getUTCDate() - 1); return t.toISOString().slice(0, 10); })();
   const until = seg.state === 'off' ? seg.to : seg.from;
-  const words = seg.state === 'off' ? OFF_WORDS : ON_WORDS;
-  return (changes || []).find(c => c && c.day >= before && c.day <= until && words.test(c.summary || '')) || null;
+  const cats = seg.state === 'off' ? OFF_CATEGORIES : ON_CATEGORIES;
+  return (changes || []).find(c => c && cats.has(c.category) && c.day >= before && c.day <= until) || null;
 }
 
 /** dayRows(days, { from, to }) -> [{ date, spend, sales, roas, orders, pending, off }] for the day chart: the window's
@@ -84,8 +90,9 @@ export function dayRows(days = [], { from, to } = {}) {
 }
 
 /** The dollar scale: a nice step and a top that holds the largest spend or sales. */
-export function dayScale(rows = []) {
-  const vals = rows.flatMap(r => [r.spend, r.sales]).filter(v => v != null && isFinite(v) && v > 0);
+export function dayScale(rows = [], goal = null) {
+  const g = goal != null && isFinite(goal) && +goal > 0 ? +goal : null;
+  const vals = rows.flatMap(r => [r.spend, r.sales, g != null && !r.off && r.spend != null ? r.spend * g : null]).filter(v => v != null && isFinite(v) && v > 0);
   const hi = Math.max(1e-9, ...vals);
   const step = niceStep(hi / 3);
   return { step, top: Math.ceil((hi * 1.04) / step) * step };
@@ -97,14 +104,15 @@ export function panel(title, sub, ...body) {
 }
 
 /* ---------- Spend and sales by day ---------- */
-/** dayChart({ rows (dayRows), salesLabel, partial, cur, width, height, spendOnly }) -> node */
+/** dayChart({ rows (dayRows), salesLabel, partial, cur, width, height, spendOnly, goal }) -> node. goal: the ROAS goal,
+    drawn as the sales that would meet it each day (spend x goal), dashed; sales over it beat the goal. */
 export function dayChart(o = {}) {
   const D = o.rows || [];
   const n = D.length;
   if (!n) return h('p', { class: 'v7-note' }, 'No days with spend in this range.');
   const W = o.width || 680, small = W < 560;
   const padL = small ? 44 : 52, padR = 10, top = 14, H1 = o.height || (small ? 170 : 200), axis = 22, H = top + H1 + axis;
-  const { step, top: hi } = dayScale(D);
+  const { step, top: hi } = dayScale(D, o.spendOnly ? null : o.goal);
   const slot = (W - padL - padR) / n, bw = Math.max(2, Math.min(22, slot * 0.56));
   const X = i => padL + slot * i + slot / 2;
   const Y = v => top + (1 - v / hi) * H1;
@@ -120,6 +128,13 @@ export function dayChart(o = {}) {
     s += barRect(X(i) - bw / 2, y, bw, top + H1 - y, { kind: part ? 'wait' : 'data', cls: 'v7-bar', round: 'top' });
   });
   s += `<line class="v7-base" x1="${padL}" x2="${W - padR}" y1="${top + H1 + 0.5}" y2="${top + H1 + 0.5}"/>`;
+  const goal = !o.spendOnly && o.goal != null && isFinite(o.goal) && +o.goal > 0 ? +o.goal : null;
+  if (goal != null) {
+    let g = [];
+    const gflush = () => { if (g.length > 1) s += `<path class="v7-goal" d="M${g.map(p => r1(p[0]) + ' ' + r1(p[1])).join('L')}"/>`; g = []; };
+    D.forEach((d, i) => { if (d.off || d.spend == null) { gflush(); return; } g.push([X(i), Y(Math.min(hi, d.spend * goal))]); });
+    gflush();
+  }
   if (!o.spendOnly) {
     /* the line breaks across an Off day: no sales were made there to join */
     let run = [];
@@ -140,7 +155,8 @@ export function dayChart(o = {}) {
     const d = D[at];
     const rows = d.off ? [['Ad spend', 'Off, no spend']]
       : o.spendOnly ? [['Ad spend', money(d.spend)]]
-        : [['Ad spend', money(d.spend)], [o.salesLabel || 'Sales', d.sales == null ? 'No data' : money(d.sales)], ['ROAS', d.roas == null ? NONE : numText(d.roas, 'ratio')], ['Orders', d.orders == null ? NONE : fmtValue(d.orders, 'count')]];
+        : [['Ad spend', money(d.spend)], [o.salesLabel || 'Sales', d.sales == null ? 'No data' : money(d.sales)], ['ROAS', d.roas == null ? NONE : numText(d.roas, 'ratio')], ['Orders', d.orders == null ? NONE : fmtValue(d.orders, 'count')]]
+          .concat(goal != null ? [['Sales at goal', money(d.spend * goal)]] : []);
     tip.innerHTML = `<div class="t1">${esc(pointName(d.date))}${d.pending ? ', sales not synced yet' : o.partial && at === n - 1 ? ', so far' : ''}</div><div class="t3">${rows.map(([k, v]) => `<span>${esc(k)}</span><b>${esc(v)}</b>`).join('')}</div>`;
     const rw = (svg.getBoundingClientRect && svg.getBoundingClientRect().width) || wrap.clientWidth || W, x = (X(at) / W) * rw;
     const right = x + 196 < (wrap.clientWidth || rw);
@@ -162,17 +178,18 @@ export function dayChart(o = {}) {
   const legend = h('div', { class: 'v7-legend' },
     h('span', null, h('i', { class: 'v7-sw bar', 'aria-hidden': 'true' }), 'Ad spend, Meta'),
     o.spendOnly ? null : D.some(d => d.sales != null) ? h('span', null, h('i', { class: 'v7-sw line', 'aria-hidden': 'true' }), o.salesLabel || 'Sales') : h('span', { class: 'v7-muted' }, 'Sales did not load'),
+    goal != null ? h('span', null, h('i', { class: 'v7-sw goal', 'aria-hidden': 'true' }), 'Sales at goal ' + numText(goal, 'ratio')) : null,
     anyOff ? h('span', null, h('i', { class: 'v7-sw off', 'aria-hidden': 'true' }), 'Off, no spend') : null);
   return h('div', { class: 'v7-dc' }, legend, wrap);
 }
 
 /* ---------- On and off ---------- */
-const localDayOf = (at, tz) => { try { return new Date(at).toLocaleDateString('en-CA', { timeZone: tz || undefined }); } catch { return String(at).slice(0, 10); } };
-const whenOf = (at, tz) => { try { return new Date(at).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZone: tz || undefined }); } catch { return ''; } };
+const localDayOf = (at, tz) => { try { return new Date(at).toLocaleDateString('en-CA', { timeZone: tz || DEFAULT_TZ }); } catch { return String(at).slice(0, 10); } };
+const whenOf = (at, tz) => { try { return new Date(at).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZone: tz || DEFAULT_TZ }); } catch { return ''; } };
 /** The changes with the brand's day on each: [{ at, actor, summary }] -> [{ day, at, actor, summary }]. */
 export const changesWithDay = (changes = [], tz) => (changes || []).map(c => ({ ...c, day: localDayOf(c.at, tz) }));
 
-/** onOffTimeline({ segments, changes: [{ at, actor, summary }], tz, cur, nowOff }) -> node */
+/** onOffTimeline({ segments, changes: [{ at, actor, summary, category }], tz, cur, logRead }) -> node */
 export function onOffTimeline({ segments = [], changes = [], tz, cur, logRead = true } = {}) {
   if (!segments.length) return h('p', { class: 'v7-note' }, 'No days with spend yet.');
   const ch = changesWithDay(changes, tz);

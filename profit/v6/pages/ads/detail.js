@@ -32,7 +32,12 @@ import { callFor } from '../../calls.js';
 import { flattenAds, deliveryOf, attrRows, sumDays, setShareRows, placementRows, medianCurve, fadeRead, fadeWords, spansFrom, adChanges } from './model.js';
 import { setShare, attrTable, placements, retention, ctrFrequency, timeline } from './adcharts.js';
 import { isV7 } from '../../look.js';
-import { panel, dayChart, dayRows, onOffSegments, onOffTimeline, daysFold, setStrip } from './adpop-v7.js';
+import { panel, dayChart, dayRows, onOffSegments, onOffTimeline, daysFold, setStrip, isOnOff } from './adpop-v7.js';
+/* the new look's styles load with this module (the page that opens the pop-out), only in the new look, so the panel
+   never draws before its styles; every rule also sits behind html[data-look="v7"] .adx-v7 */
+const V7_STYLES = isV7() ? import('./adpop-v7-style.js').then(m => { m.adpopV7Styles(); }).catch(() => {}) : null;
+let v7Ready = false;
+if (V7_STYLES) V7_STYLES.then(() => { v7Ready = true; });
 
 const f = (v, k, cur) => (v == null ? NONE : numText(v, k, { cur }));
 const logo = id => srcIcon(id, { size: 12 });
@@ -79,14 +84,14 @@ export function openAdPanel(o) {
   const model = modelLabel(o.model, 'meta');
   /* the sheet carries its own styles: it also opens over Creative > What works, which does not load the Ads page's */
   adsStyles();
-  /* the new look's styles load only in the new look (every rule also sits behind html[data-look="v7"]) */
-  if (isV7()) import('./adpop-v7-style.js').then(m => m.adpopV7Styles()).catch(() => {});
   return openPanel({
     key: 'ad-' + ad.id, title: ad.name || 'Ad', sub: [o.campaign && o.campaign.name, o.adset && o.adset.name].filter(Boolean).join(' › '),
     source: win.dates, width: 760,
     tabs: [{ id: 'top', label: 'Overview' }, { id: 'days', label: 'Day by day' }, { id: 'orders', label: 'Orders' }],
     tab: isV7() ? tabFromAddress() : undefined,
     render(body, { tab }) {
+      /* the new look: wait for its styles (already loading with this module) so nothing flashes unstyled */
+      if (V7_STYLES && !v7Ready) { V7_STYLES.then(() => { if (body.isConnected) { body.replaceChildren(); this.render(body, { tab }); } }); return; }
       if (tab === 'days') return body.append(isV7() ? daysTabV7(o, cur, model) : daysTab(o, cur, model));
       if (tab === 'orders') { const t = ordersTab(o, cur, model); if (isV7()) t.classList.add('adx-v7'); return body.append(t); }
       /* a lead ad (its own row, its ad set or its campaign says leads): read its leads and the brand's cost per lead
@@ -186,7 +191,7 @@ function overview(o, cur, model) {
     if (!r || r.state !== 'ok') return h('p', { class: 'v7-note' }, (r && r.stateNote) || 'The ad’s days did not load.');
     const rows = dayRows(r.days, o.win);
     if (!rows.length) return h('p', { class: 'v7-note' }, 'No days with spend in ' + o.win.dates + '.');
-    return fitChart(width => dayChart({ rows, width, height: 150, partial: !!o.win.partial, spendOnly: lead, salesLabel: 'Sales, ' + model, cur }), panelWidth());
+    return fitChart(width => dayChart({ rows, width, height: 150, partial: !!o.win.partial, spendOnly: lead, salesLabel: 'Sales, ' + model, cur, goal }), panelWidth());
   }) : lazySection(lead ? 'Spend by day' : 'Spend and sales by day', o.win.dates + (lead ? ', Meta' : ', ' + model), async () => {
     const r = await adDaysAll(o.brand, ad.id, modelOf(o.model).send || 'lastPlatformClick');
     if (!r || r.state !== 'ok') return h('p', { class: 'adp-note' }, (r && r.stateNote) || 'The ad’s days did not load.');
@@ -356,7 +361,7 @@ function daysTabV7(o, cur, model) {
     /* 1. Spend and sales by day, the table folded under it */
     const rows = dayRows(all, o.win);
     const chart = rows.length ? panel(lead ? 'Spend by day' : 'Spend and sales by day', o.win.dates + (lead ? ', Meta' : ', ' + model),
-      fitChart(width => dayChart({ rows, width, partial: !!o.win.partial, spendOnly: lead, salesLabel: 'Sales, ' + model, cur }), panelWidth()),
+      fitChart(width => dayChart({ rows, width, partial: !!o.win.partial, spendOnly: lead, salesLabel: 'Sales, ' + model, cur, goal: o.goal }), panelWidth()),
       daysFold({ days, model, cur })) : null;
     /* 2. On and off since launch: every day from the first spend to the last read day (or to the window's end when
           the ad is off now), each stretch labeled with its dates; the Change Log says why where it can */
@@ -368,8 +373,10 @@ function daysTabV7(o, cur, model) {
       const from = segs[0].from, to = segs[segs.length - 1].to;
       const w = windowFor(o.brand, { preset: 'custom', from, to });
       const ch = await changes(o.brand, w).catch(() => null);
-      const list = ch && ch.state === 'ok' ? adChanges(ch.rows, { adId: o.ad.id, adsetId: o.adset && o.adset.id }).slice().reverse() : [];
-      return onOffTimeline({ segments: segs, changes: list.map(c => ({ at: c.at, actor: c.actor, summary: c.summary || c.objectName || '' })), tz: o.brand.tz, cur, logRead: !!(ch && ch.state === 'ok') });
+      /* the ad's own rows, and its ad set's on or off by the Change Log's category (never by the words in a summary) */
+      const set = o.adset && o.adset.id != null ? String(o.adset.id) : null;
+      const list = ch && ch.state === 'ok' ? (ch.rows || []).filter(c => c && (String(c.objectId) === String(o.ad.id) || (set && String(c.objectId) === set && isOnOff(c)))).slice().reverse() : [];
+      return onOffTimeline({ segments: segs, changes: list.map(c => ({ at: c.at, actor: c.actor, category: c.category || null, summary: c.summary || c.objectName || '' })), tz: o.brand.tz, cur, logRead: !!(ch && ch.state === 'ok') });
     }) : null));
     /* 3. CTR and frequency by day */
     const fade = fadeRead(all);
