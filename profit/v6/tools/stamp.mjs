@@ -65,13 +65,27 @@ export function modulesOf(dir) {
   return map;
 }
 
+/** The build id: one stamp over every module's stamp, so any changed module gives a new build. */
+export const buildOf = mods => createHash('sha256').update(JSON.stringify([...mods].sort())).digest('hex').slice(0, 10);
+
+/* FRESH PAGE (2026-12-02): GitHub Pages also keeps index.html itself for ten minutes, so the import map above could be
+   ten minutes old and a publish did not show. The page carries its build and asks build.json (a new address each time,
+   so neither the browser nor the edge serves a kept copy) whether a newer build is out; if so it reloads once at a new
+   address (?_b=<build>), which no cache holds. It never loops: a page already opened for that build stays. */
+export function freshScript(build) {
+  return `<script ${MARK}-fresh>(function(){try{var b=${JSON.stringify(build)},u=new URL(location.href);` +
+    `fetch("build.json?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.json():null}).then(function(j){` +
+    `if(!j||!j.build||j.build===b||u.searchParams.get("_b")===j.build)return;u.searchParams.set("_b",j.build);location.replace(u.toString());` +
+    `}).catch(function(){})}catch(e){}})();</script>\n`;
+}
+
 /** The page's head with the import map and every local script, preload and stylesheet stamped. */
 export function stampPage(html, mods, dir) {
   if (html.includes(MARK)) throw new Error('already stamped');
   const at = ['<link rel="modulepreload"', '<script type="module"'].map(t => html.indexOf(t)).filter(i => i >= 0);
   if (!at.length) throw new Error('no module script or modulepreload link to stamp');
   const imports = Object.fromEntries([...mods].map(([k, v]) => [k, `${k}?v=${v}`]));
-  const map = `<script type="importmap" ${MARK}>${JSON.stringify({ imports })}</script>\n`;
+  const map = `<script type="importmap" ${MARK}>${JSON.stringify({ imports })}</script>\n` + freshScript(buildOf(mods));
   const local = u => !/^(?:[a-z]+:|\/\/|\/|#|data:)/i.test(u) && !u.includes('?');
   const stampUrl = u => {
     const key = u.startsWith('.') ? u : './' + u;
@@ -96,7 +110,9 @@ export function stamp(dir) {
     pages.push(name);
   }
   if (!pages.length) throw new Error('no page to stamp in ' + dir);
-  return { modules: mods.size, pages };
+  const build = buildOf(mods);
+  writeFileSync(join(dir, 'build.json'), JSON.stringify({ build, at: new Date().toISOString() }));
+  return { modules: mods.size, pages, build };
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
@@ -104,6 +120,6 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   if (!dir || !existsSync(join(dir, 'index.html'))) { console.error('usage: node stamp.mjs <the v6 folder of the copy being published>'); process.exit(1); }
   try {
     const r = stamp(dir);
-    console.log(`stamp: ${r.modules} modules, ${r.pages.join(' and ')} stamped`);
+    console.log(`stamp: ${r.modules} modules, ${r.pages.join(' and ')} stamped, build ${r.build}`);
   } catch (e) { console.error('stamp: ' + e.message); process.exit(1); }
 }

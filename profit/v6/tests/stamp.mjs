@@ -7,7 +7,8 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { ok, done } from './_fixtures.mjs';
-import { stamp, stampPage, modulesOf, specifiersIn } from '../tools/stamp.mjs';
+import { stamp, stampPage, modulesOf, specifiersIn, buildOf, freshScript } from '../tools/stamp.mjs';
+import vm from 'node:vm';
 
 const V6 = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const PROFIT = path.dirname(V6);
@@ -82,6 +83,27 @@ await ok('a module that imports a file missing from the copy stops the stamp (a 
   fs.rmSync(gone);
   try { assert.throws(() => modulesOf(COPY), /imports .*sheet\.js, which is not in the copy/); }
   finally { fs.writeFileSync(gone, kept); }
+});
+
+await ok('fresh page: the build goes into build.json and the page, and a page from an older build reloads once at a new address', async () => {
+  const build = buildOf(modulesOf(COPY));
+  const j = JSON.parse(fs.readFileSync(path.join(COPY, 'build.json'), 'utf8'));
+  assert.ok(/^[0-9a-f]{10}$/.test(result.build) && j.build === result.build);
+  const html = stampPage(before.index, modulesOf(COPY), COPY);
+  assert.ok(html.includes(`var b="${build}"`), 'the page carries the build of its own modules');
+  assert.ok(html.indexOf('data-lx-stamp-fresh') < html.indexOf('<script type="module"'), 'the check runs before the app');
+  const run = async (pageBuild, served, href) => {
+    let went = null;
+    const code = freshScript(pageBuild).replace(/^<script[^>]*>/, '').replace(/<\/script>\s*$/, '');
+    const ctx = { URL, Date, location: { href, replace: u => { went = u; } },
+      fetch: async u => { assert.match(u, /^build\.json\?t=\d+$/); return { ok: true, json: async () => ({ build: served }) }; } };
+    vm.runInNewContext(code, ctx); await new Promise(r => setTimeout(r, 0)); await new Promise(r => setTimeout(r, 0));
+    return went;
+  };
+  assert.equal(await run('aaaa', 'aaaa', 'https://x/profit/v6/?v7=1#/brand/a/home'), null, 'same build: stays');
+  assert.equal(await run('aaaa', 'bbbb', 'https://x/profit/v6/?v7=1#/brand/a/home'), 'https://x/profit/v6/?v7=1&_b=bbbb#/brand/a/home', 'newer build: one reload, hash kept');
+  assert.equal(await run('aaaa', 'bbbb', 'https://x/profit/v6/?_b=bbbb#/x'), null, 'already asked for that build: never loops');
+  void build;
 });
 
 fs.rmSync(TMP, { recursive: true, force: true });
