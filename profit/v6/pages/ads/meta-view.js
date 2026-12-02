@@ -36,6 +36,7 @@ import { v7Styles, goalNum, onOff, budgetCell, platformCount } from './v7-table.
 import { goalTone, carriesBudget, canSwitch, switchState, controlsFor } from './v7-model.js';
 import { metaSwitch, metaBudgetCheck } from './v7-write.js';
 import { openRowPanel } from './rowpanel.js';
+import { tilesV7, spendSalesV7 } from './top-v7.js';
 import { editStyles } from './edit.js';
 import { canWrite } from './act-model.js';
 import { META_PRESETS, presetById, deliveryOf, flattenAds, remainderRow, derive, withShares, roleOf, enoughData,
@@ -280,16 +281,20 @@ export function renderMeta(el, ctx, d) {
   }
   const resultSrcId = sales.source && sales.source.id;
   const salesBad = sales.state === 'error';
-  const tiles = tileRow({ name: 'Meta', logo: 'meta', sub: win.dates + ', ' + mName, cur, cmpWord: pc.today ? null : cmpWord, labels: ts.labels, trendKind: tKind, caption: null,
-    tiles: [
+  const tileItems = [
       { key: 'meta_spend', label: 'Ad spend', logo: 'meta', value: spend.value, format: 'money', compare: pc.keep(spend.compare), trend: ts.spend, state: spend.state === 'error' ? 'error' : 'ok' },
       { key: 'meta_sales', label: 'Sales', logo: resultSrcId, value: sales.value, format: 'money', compare: pc.keep(sales.compare), trend: ts.sales, state: sales.state === 'error' ? 'error' : 'ok' },
       /* a ratio whose sales did not load never shows a number or a goal verdict (audit) */
       { key: 'meta_roas', label: 'ROAS', value: salesBad ? null : ro.value, format: 'ratio', compare: salesBad ? null : pc.keep(ro.compare), trend: salesBad ? null : ts.roas, goal, goalText: ro.state === 'error' || salesBad ? null : goalUnder(goal, 'ratio', cur) || noGoal(ro.goal), state: ro.state === 'error' || salesBad ? 'error' : 'ok' },
       { key: 'meta_orders', label: 'Orders', logo: resultSrcId, value: t.purchases ?? null, format: 'count', compare: purchCmp, trend: ts.orders, state: treeFailed(tree, spend) && t.purchases == null ? 'error' : 'ok' },
       { key: 'meta_cpa', label: 'CPA', value: salesBad ? null : cp.value, format: 'money_precise', compare: salesBad ? null : pc.keep(cp.compare), trend: salesBad ? null : ts.cpa, goal: goalCost, goalText: cp.state === 'error' || salesBad ? null : goalUnder(goalCost, 'money', cur) || noGoal(cp.goal), state: cp.state === 'error' || salesBad ? 'error' : 'ok' },
-    ],
-    extra: leadSpend ? h('span', { class: 'ads-sec-n' }, 'ROAS and CPA count sales campaigns only') : null });
+  ];
+  /* the new look: the headline tiles of Home and Store > Sales, the same items (so the same numbers), no sparklines */
+  const tiles = isV7()
+    ? tilesV7({ items: tileItems, cur, cmpWord: pc.today ? null : cmpWord, partial: !!win.partial, name: 'Meta',
+      scope: 'Spend: Meta. Sales and ROAS: ' + mName + '.' + (leadSpend ? ' ROAS and CPA count sales campaigns only.' : '') })
+    : tileRow({ name: 'Meta', logo: 'meta', sub: win.dates + ', ' + mName, cur, cmpWord: pc.today ? null : cmpWord, labels: ts.labels, trendKind: tKind, caption: null,
+      tiles: tileItems, extra: leadSpend ? h('span', { class: 'ads-sec-n' }, 'ROAS and CPA count sales campaigns only') : null });
 
   /* 3. "Spend and sales by day" (chart decision): one chart, spend bars and the sales line on one dollar axis, the
      previous period the only muted series, a thin ROAS strip with the goal dashed. Grain follows the range. One
@@ -338,7 +343,8 @@ export function renderMeta(el, ctx, d) {
     swap(chartActs, noRows || days.length < 2 ? null : grainToggle({ info: g, onChange: v => { setPage({ grain: v === g.default ? null : v }); drawChart(); } }), srcChip(chartSource));
     setRange(noRows ? 'Finding the last day that loaded' : (days.length < 2 ? pointName(days[0] ? days[0].date : win.to) + ' only' : win.dates) + ', ' + mName);
     swap(chartBox, chip, rows.length
-      ? fitChart(width => dailyChart({ days: rows, grain, goal, width, goalLabel, partial: !!win.partial, salesLabel: 'Sales', compareLabel: cmpWord ? 'Sales, ' + cmpWord.replace('vs ', '') : null, roasStrip: !leadSpend || !!salesSpend }), isPhone() ? Math.max(300, innerWidth - 40) : 1000)
+      ? isV7() ? spendSalesV7({ rows, grain, goal, cur, cmpName: cmpWord ? cmpWord.replace('vs ', '') : null, partial: !!win.partial, height: isPhone() ? 220 : 280 })
+        : fitChart(width => dailyChart({ days: rows, grain, goal, width, goalLabel, partial: !!win.partial, salesLabel: 'Sales', compareLabel: cmpWord ? 'Sales, ' + cmpWord.replace('vs ', '') : null, roasStrip: !leadSpend || !!salesSpend }), isPhone() ? Math.max(300, innerWidth - 40) : 1000)
       : spend.state === 'error' ? lastDay() : h('p', { class: 'muted' }, 'No Meta spend from ' + win.dates + '.'));
   };
   /* the window's read failed: the newest single day that does load, named by a chip (kit lastLoadedChart) */

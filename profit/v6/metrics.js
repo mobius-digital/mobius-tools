@@ -1571,16 +1571,27 @@ export async function adsState(brand, win, opts = {}) {
 }
 /** Thumbnails, copy and link for Meta ads, from the ad creative read (account health worker, GET). Chunks of 40 ids; a
     failed chunk leaves those ads without a thumbnail. Sample world: none (cards show the placeholder).
+    The worker answers stored covers for any number of ids but looks up at most CREATIVE_FILL (10) new ones from Meta
+    per call (account-health adThumbnails). Last 7 days is the range everyone opens, so its ads were stored long ago;
+    any other range (yesterday, 30 days, a custom range, month to date) brings ads not stored yet, and a 40 id call came
+    back with 10 of them and kept that answer for 6 hours (Cole, Dec 1: "Creatives don't load, only on last 7 days").
+    So the ids still without a cover are asked again once, 10 to a call, 4 calls at a time.
     -> Map(id -> { thumb, headline, body, link, cta }) */
+export const CREATIVE_FILL = 10;
 export async function adCreatives(ids = []) {
   const out = new Map();
   if (isSample() || !ids.length) return out;
-  const parts = [];
-  for (let i = 0; i < ids.length; i += 40) parts.push(ids.slice(i, i + 40));
-  await Promise.all(parts.map(async p => {
-    const r = await load(`/api/ad-creatives?ads=${enc(p.join(','))}${session().brand ? `&act=${enc(session().brand.id)}` : ''}`, 'ah', { maxAge: 6 * 3600e3 });   // &act: a client read is refused without its brand (ISO-3)
+  const act = session().brand ? `&act=${enc(session().brand.id)}` : '';   // &act: a client read is refused without its brand (ISO-3)
+  const ask = async p => {
+    const r = await load(`/api/ad-creatives?ads=${enc(p.join(','))}${act}`, 'ah', { maxAge: 6 * 3600e3 });
     Object.entries((r.data && r.data.assets) || {}).forEach(([id, v]) => { if (v) out.set(String(id), { thumb: v.thumb || v.image || v.cover || null, headline: v.headline || null, body: v.body || null, link: v.link || null, cta: v.cta || null }); });
-  }));
+  };
+  const chunks = (list, n) => { const c = []; for (let i = 0; i < list.length; i += n) c.push(list.slice(i, i + n)); return c; };
+  await Promise.all(chunks(ids, 40).map(p => ask(p).catch(() => null)));
+  /* the second pass: every id the first answer left without a cover, 10 to a call (the worker's own fill limit) */
+  const left = ids.filter(id => !(out.get(String(id)) || {}).thumb);
+  const fill = chunks(left, CREATIVE_FILL);
+  for (let i = 0; i < fill.length; i += 4) await Promise.all(fill.slice(i, i + 4).map(p => ask(p).catch(() => null)));
   return out;
 }
 

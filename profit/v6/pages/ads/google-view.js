@@ -20,6 +20,7 @@ import { googleRows, byType, typeRowOf, termRows, searchSplit, remainderRow, sum
 import { changeList } from './changes.js';
 import { tileRow, goalUnder, srcChip, healthLine, syncedItem, shortNote, pageNow, setPage, fmtv, platformEmpty, pageCompare, hintAbove, dayHourChart } from './shared.js';
 import { isV7 } from '../../look.js';
+import { tilesV7, spendSalesV7 } from './top-v7.js';
 import { isSample } from '../../data.js';
 import { setWriter } from '../../write.js';
 import { sampleWrite, sampleGoogle } from './write-sample.js';
@@ -84,14 +85,18 @@ export function renderGoogle(el, ctx, d) {
   const tGrain = oneDay ? 'day' : (g0 => (g0 === 'hour' ? 'day' : g0))(grainFor({ from: win.from, to: win.to }, pageNow().grain).grain);
   const ts = oneDay ? { labels: [], spend: null, sales: null, roas: null } : tileSeries(chartDays({ spend: spend.series || [], sales: sales.series || [] }), tGrain, { from: win.from, to: win.to });
   const resultSrcId = sales.source && sales.source.id;
-  const tiles = tileRow({ name: G, logo: 'google', sub: win.dates + ', ' + mName, cur, cmpWord: pc.today ? null : cmpWord, labels: ts.labels, trendKind: oneDay ? 'none' : trendKind({ key: 'google_spend', oneDay, grain: tGrain }), caption: null,
-    tiles: [
+  const tileItems = [
       { key: 'google_spend', label: 'Ad spend', logo: 'google', value: spend.value, format: 'money', compare: pc.keep(spend.compare), trend: ts.spend, state: spend.state === 'error' ? 'error' : 'ok' },
       { key: 'google_sales', label: 'Sales', logo: resultSrcId, value: sales.value, format: 'money', compare: pc.keep(sales.compare), trend: ts.sales, state: sales.state === 'error' ? 'error' : 'ok' },
       { key: 'google_roas', label: 'ROAS', value: ro.value, format: 'ratio', compare: pc.keep(ro.compare), trend: ts.roas, goal, goalText: ro.state === 'error' ? null : goalUnder(goal, 'ratio', cur) || noGoal(ro.goal), state: ro.state === 'error' ? 'error' : 'ok' },
       { key: 'google_orders', label: 'Orders', logo: resultSrcId, value: t.purchases ?? null, format: 'count' },
       { key: 'google_cpa', label: 'CPA', value: cp.value, format: 'money_precise', compare: pc.keep(cp.compare), goal: goalCost, goalText: cp.state === 'error' ? null : goalUnder(goalCost, 'money', cur) || noGoal(cp.goal), state: cp.state === 'error' ? 'error' : 'ok' },
-    ] });
+  ];
+  /* the new look: the headline tiles of Home and Store > Sales, the same items (so the same numbers), no sparklines */
+  const tiles = V7
+    ? tilesV7({ items: tileItems, cur, cmpWord: pc.today ? null : cmpWord, partial: !!win.partial, name: G, scope: 'Spend: Google Ads. Sales and ROAS: ' + mName + '.' })
+    : tileRow({ name: G, logo: 'google', sub: win.dates + ', ' + mName, cur, cmpWord: pc.today ? null : cmpWord, labels: ts.labels, trendKind: oneDay ? 'none' : trendKind({ key: 'google_spend', oneDay, grain: tGrain }), caption: null,
+      tiles: tileItems });
 
   /* "Spend and sales by day" (the same chart as Meta). Google has no hourly read: one day is the store's sales by hour. */
   const dayHrs = win.days === 1;
@@ -135,7 +140,8 @@ export function renderGoogle(el, ctx, d) {
     swap(chartActs, noRows || days.length < 2 ? null : grainToggle({ info: g, onChange: v => { setPage({ grain: v === g.default ? null : v }); drawChart(); } }), srcChip(chartSource));
     setRange(noRows ? 'Finding the last day that loaded' : (days.length < 2 ? pointName(days[0] ? days[0].date : win.to) + ' only' : win.dates) + ', ' + mName);
     swap(chartBox, chip, rws.length
-      ? fitChart(width => dailyChart({ days: rws, grain, goal, width, goalLabel, partial: !!win.partial, salesLabel: 'Sales', compareLabel: cmpWord ? 'Sales, ' + cmpWord.replace('vs ', '') : null }), gw())
+      ? V7 ? spendSalesV7({ rows: rws, grain, goal, cur, cmpName: cmpWord ? cmpWord.replace('vs ', '') : null, partial: !!win.partial, height: wide ? 280 : 220 })
+        : fitChart(width => dailyChart({ days: rws, grain, goal, width, goalLabel, partial: !!win.partial, salesLabel: 'Sales', compareLabel: cmpWord ? 'Sales, ' + cmpWord.replace('vs ', '') : null }), gw())
       : spend.state === 'error' ? lastDay() : h('p', { class: 'muted' }, 'No Google spend from ' + win.dates + '.'));
   };
   drawChart();
