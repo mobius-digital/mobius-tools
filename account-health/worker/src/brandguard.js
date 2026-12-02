@@ -964,6 +964,13 @@ export async function guardBrands(request, env, sessionEmail, handle, CORS = {})
   const deny = () => new Response(JSON.stringify({ error: 'You do not have access to that brand. Ask Cole to add it to your brands (Settings > Team).' }), { status: 403, headers: { 'Content-Type': 'application/json', ...CORS } });
   const q = url.searchParams.get('act');
   if (q && q !== 'all' && !only.has(q)) return deny();
+  /* v6 writes audit WRITES-10 (2026-12-01): brand settings name the brand in the path (PUT /api/accounts/<brand>),
+     not the body, so the path is checked too. */
+  const pa = (url.pathname.replace(/\/+$/, '') || '/').match(/^\/api\/accounts\/([^/]+)$/);
+  if (pa && request.method !== 'GET') {
+    let id = null; try { id = decodeURIComponent(pa[1]); } catch { id = null; }   // a malformed % is refused, never thrown
+    if (!id || !only.has(id)) return deny();
+  }
   if (request.method !== 'GET' && (request.headers.get('Content-Type') || '').includes('json')) {
     try { const b = await request.clone().json(); if (b && typeof b === 'object') for (const v of [b.act, b.act_id]) if (v !== undefined && v !== null && v !== '' && v !== 'all' && (typeof v !== 'string' || !only.has(v))) return deny(); } catch {}
   }

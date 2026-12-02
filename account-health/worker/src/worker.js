@@ -9084,9 +9084,17 @@ Fields: ${fields}. Rules: when the person gives a range or says "compare", make 
         if (request.method !== 'POST') return json({ error: 'method not allowed' }, 405);
         if (!who && path !== '/api/google/write') return json({ error: 'Say who is making this change: add "by" to the body, e.g. "Cole via Claude chat". The admin key carries no name.' }, 400);
         /* kind url_suffix: the Locus tag standard as the account URL suffix (adtags.js), refused until the owner turns it on */
+        const suffixOwner = async () => {
+          const tok = (request.headers.get('Authorization') || '').replace(/^Bearer /, '');
+          if (env.ADMIN_TOKEN && tok === env.ADMIN_TOKEN) return true;
+          return String(email || '').toLowerCase() === String(env.OWNER_EMAIL || OWNER_EMAIL).toLowerCase();
+        };
+        /* v6 writes audit WRITES-5 (2026-12-01): a real URL suffix write is the owner's, as /api/adtags/apply is; the
+           team may still run it dry */
+        if (path === '/api/google/write' && body.kind === 'url_suffix' && body.dry === false && !body.validate && !(await suffixOwner())) return json({ error: 'Only the owner can change the Google URL suffix.' }, 403);
         if (path === '/api/google/write') return json(body.kind === 'url_suffix' ? await googleSuffixWrite(env, md, act, body, { who }) : await adsCampaignWrite(env, act, body));
         if (path === '/api/meta/undo') {
-          const r = await metaLocusUndo(env, md, { act, write: body.write }, { who });
+          const r = await metaLocusUndo(env, md, { act, write: body.write, force: body.force === true }, { who });
           if (r.ok && r.before && (r.level === 'campaign' || r.level === 'adset')) await syncedRow(r.level, r.object, r.before);
           if (r.ok && r.after?.created) await env.DB.prepare(`UPDATE meta_adsets SET status = 'ARCHIVED' WHERE adset_id = ?1`).bind(String(r.after.created)).run().catch(() => {});
           return json(r);
@@ -10516,6 +10524,12 @@ Fields: ${fields}. Rules: when the person gives a range or says "compare", make 
           cur = await acctOf(env, nb.id);
         }
         if (!cur) return json({ error: 'unknown account' }, 404);
+        /* v6 writes audit WRITES-21 (2026-12-01): hands off (goals.hands_off) is the owner's switch, on the server too;
+           a goals save that leaves it as it was stays open to the team */
+        if (body.goals && typeof body.goals === 'object' && !isOwner) {
+          const was = safeJson(cur.goals_json, {})?.hands_off ?? null, next = body.goals.hands_off ?? null;
+          if (JSON.stringify(was) !== JSON.stringify(next)) return json({ error: 'Only the owner can turn hands off on or off.' }, 403);
+        }
         const numOrKeep = (v, keep) => v === '' ? null : (v ?? keep);
         /* active (0/1) became status; a demo brand stays a demo unless it is switched on. */
         const status = body.active == null ? cur.status

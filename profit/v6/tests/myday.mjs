@@ -40,7 +40,10 @@ await ok('the sample me.json carries no count of its own (one count)', () => {
 await ok('tick: a task is actions.done { id, done }; a setup line mywork.done { key, done }; a Slack ask or a card opens', () => {
   assert.deepEqual(tickOf({ source: 'task', ref: 'tk_1', link: '' }), { name: 'actions.done', body: { id: 'tk_1', done: true } });
   assert.deepEqual(tickOf({ source: 'onboard', id: 'onb:brand_x:goal' }), { name: 'mywork.done', body: { key: 'onb:brand_x:goal', done: true } });
-  assert.equal(tickOf({ source: 'task', ref: 'tk_2', link: 'https://example.com/t' }), null);
+  // WRITES-1: the worker gives every task a link (its own page), so a linked task still ticks
+  assert.deepEqual(tickOf({ source: 'task', ref: 'tk_2', link: 'https://example.com/t' }), { name: 'actions.done', body: { id: 'tk_2', done: true } });
+  assert.equal(tickOf({ source: 'slack', id: 'slack:C1:1', link: 'https://example.com/s' }), null);
+  assert.equal(tickOf({ source: 'card', ref: 'c1', link: 'https://example.com/c' }), null);
   assert.equal(tickOf({ source: 'slack', id: 'slack:C:1' }), null);
   assert.equal(tickOf({ source: 'card', id: 'card:c:1' }), null);
 });

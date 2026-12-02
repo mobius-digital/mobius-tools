@@ -257,4 +257,14 @@ await ok('sample mode with no writer sends nothing', async () => {
 });
 
 setWriter(null);
+await ok('WRITES-15/16: Approve all and Add a note toasts read the answer, never fixed text', async () => {
+  const { approveAllWords, commentWords } = await import('../pages/creative/sheet.js');
+  assert.equal(approveAllWords({ count: 3, all_approved: true, moved: 'ready' }), '3 ads approved. The card moved to Ready.');
+  assert.equal(approveAllWords({ count: 2, all_approved: false, moved: null }), '2 ads approved. Some ads still wait, so the card stays in Review.');
+  assert.equal(approveAllWords({ count: 1, all_approved: true, moved: null }), '1 ad approved. Every ad on the card is approved.');
+  assert.equal(commentWords({ later: true }, 'Looks good @sam'), 'Note added. The people named get a Slack message.');
+  assert.equal(commentWords({ later: true }, 'Looks good'), 'Note added.');
+  assert.equal(commentWords({ mentions: ['sam'] }, 'x'), 'Note added. The people named were told in Slack.');
+});
+
 done('production');

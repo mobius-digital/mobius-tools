@@ -308,9 +308,9 @@ function tools(d) {
         const body = { ...(extra || {}), ...rest, act, by: ACTOR };
         return callLocus(env, d, { method: 'POST', path: '/api/meta/write', body, auth: env.ADMIN_TOKEN ? 'Bearer ' + env.ADMIN_TOKEN : null });
       }),
-    t('meta_undo', 'Undo one Meta write (within 24 hours) by its write id from meta_write or the Change Log.',
-      { brand: S('Brand name or id.'), write: S('The write id (mw_...).') }, ['brand', 'write'],
-      async (env, input) => callLocus(env, d, { method: 'POST', path: '/api/meta/undo', body: { act: await needBrand(env, d, input.brand), write: input.write, by: ACTOR }, auth: env.ADMIN_TOKEN ? 'Bearer ' + env.ADMIN_TOKEN : null })),
+    t('meta_undo', 'Undo one Meta write (within 24 hours) by its write id from meta_write or the Change Log. If the object was changed again since (need: changed), nothing is written; send force=true only when Cole says to put the old value back over that later change.',
+      { brand: S('Brand name or id.'), write: S('The write id (mw_...).'), force: { type: 'boolean', description: 'Undo anyway over a later change (after a need: changed answer).' } }, ['brand', 'write'],
+      async (env, input) => callLocus(env, d, { method: 'POST', path: '/api/meta/undo', body: { act: await needBrand(env, d, input.brand), write: input.write, by: ACTOR, ...(input.force === true ? { force: true } : {}) }, auth: env.ADMIN_TOKEN ? 'Bearer ' + env.ADMIN_TOKEN : null })),
     /* ---- Klaviyo ---- */
     t('klaviyo', 'Read a brand\'s Klaviyo: the overview by default, or what = daily | flow | templates | audiences | attentive (with from / to dates or an id).',
       { brand: S('Brand name or id.'), what: S('daily | flow | templates | audiences | attentive (optional).'), from: S('YYYY-MM-DD'), to: S('YYYY-MM-DD'), id: S('A flow / template id, when what needs one.') }, ['brand'],

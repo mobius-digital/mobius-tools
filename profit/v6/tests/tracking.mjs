@@ -326,4 +326,14 @@ await ok('the Learning warning is on the page, in plain words, no em dashes', ()
   assert.match(tags, /WARNING/);
 });
 
+await ok('WRITES-17: the apply toast counts tagged and errored rows; nothing tagged is never "applied"', async () => {
+  const { applyToast } = await import('../pages/tracking/model.js');
+  const all = applyToast({ rows: [{ result: 'done' }, { result: 'done' }] });
+  assert.equal(all.tone, 'good'); assert.match(all.text, /^2 ads tagged\./);
+  const some = applyToast({ rows: [{ result: 'done' }, { result: 'error' }] });
+  assert.equal(some.tone, 'bad'); assert.match(some.text, /^1 tagged, 1 could not be\./);
+  const none = applyToast({ rows: [{ result: 'error' }, { result: 'locked' }] });
+  assert.equal(none.tone, 'bad'); assert.match(none.text, /^No ad was tagged\./); assert.ok(!/applied/i.test(none.text));
+});
+
 done('tracking');

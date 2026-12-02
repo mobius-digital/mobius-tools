@@ -243,7 +243,11 @@ export async function makeMove(send, c, plan, why) {
   }
   const writeId = w.write || null;
   const j = await tryWrite(send, 'buyer.decision', decisionBody(c, { decision: 'yes', write_id: writeId }));
-  if (!j || j.error) await tryWrite(send, 'buyer.state', { act: c.act_id, object: c.object, action: c.kind, status: 'done', name: c.name });
+  if (!j || j.error) {
+    /* WRITES-12: the fallback is checked too; when both fail the change is made but the row is not marked */
+    const st = await tryWrite(send, 'buyer.state', { act: c.act_id, object: c.object, action: c.kind, status: 'done', name: c.name });
+    if (!st || st.error) warn = [warn, 'The change is made in Meta, but the suggestion could not be marked done: ' + ((st && st.error) || (j && j.error) || 'no answer')].filter(Boolean).join(' ');
+  }
   return { writeId, writes: writes.filter(Boolean), summary: summaryText(w.summary), warn };
 }
 /** Yes on a row with no Meta move: only the decision. -> { ok } or { error }. */
@@ -251,25 +255,41 @@ export async function recordYes(send, c) {
   const j = await tryWrite(send, 'buyer.decision', decisionBody(c, { decision: 'yes' }));
   return j && !j.error ? { ok: true } : { error: (j && j.error) || 'The server did not answer.' };
 }
-/** No: the lesson, the pick ('mine'), then the decision. -> { ok, answer } or { error } (in the screen's words). */
+/** No: the lesson, the pick ('mine'), then the decision. -> { ok, answer, warn } or { error } (in the screen's words).
+    WRITES-12/14: every step is checked. A row the server does not know ("Which call?") saves nothing. When only the
+    lesson fails (the model call behind it), the No is still saved and the answer says the lesson was not. The No
+    itself failing is an error: the row is not shown as "Saved as no". */
 export async function sayNoWrites(send, c, why) {
   const j = await tryWrite(send, 'buyer.disagree', disagreeBody(c, why));
-  if (!j || j.error) return { error: noError((j && j.error) || 'The server did not answer.') };
-  if (j.id) await tryWrite(send, 'buyer.decide', { act: c.act_id, id: j.id, decision: 'mine' });
-  await tryWrite(send, 'buyer.decision', decisionBody(c, { decision: 'no', note: why }));
-  return { ok: true, answer: j.answer || null };
-}
-/** Undo one or more writes, newest first (v5 undoWrites). -> { ok, fails }. */
-export async function undoMoves(send, act, writes) {
-  const fails = [];
-  for (const w of (writes || []).filter(Boolean)) {
-    const r = await tryWrite(send, 'meta.undo', { act, write: w });
-    if (!r || r.error) fails.push((r && r.error) || 'no answer');
+  if (j && j.error && /which call/i.test(j.error)) return { error: noError(j.error) };
+  const warns = [];
+  if (!j || j.error) warns.push('The lesson was not saved: ' + ((j && j.error) || 'the server did not answer') + '.');
+  else if (j.id) {
+    const k = await tryWrite(send, 'buyer.decide', { act: c.act_id, id: j.id, decision: 'mine' });
+    if (!k || k.error) warns.push('Your pick on the lesson was not saved: ' + ((k && k.error) || 'no answer') + '.');
   }
-  return { ok: !fails.length, fails };
+  const d = await tryWrite(send, 'buyer.decision', decisionBody(c, { decision: 'no', note: why }));
+  if (!d || d.error) return { error: noError((d && d.error) || 'The server did not answer.') };
+  return { ok: true, answer: (j && !j.error && j.answer) || null, warn: warns.join(' ') || null };
 }
-/** After an Undo of a Yes: the decision comes off, so the suggestion is back (v5 :292). */
-export const clearDecision = (send, c) => tryWrite(send, 'buyer.decision', decisionBody(c, { decision: 'clear' }));
+/** Undo one or more writes, newest first (v5 undoWrites). -> { ok, fails, changed }. The worker refuses a write whose
+    object was changed again since ({ error, need: 'changed' }, nothing written); those ids come back in `changed` so
+    the page can ask, then send them again with { force: true } (Undo anyway). */
+export async function undoMoves(send, act, writes, { force = false } = {}) {
+  const fails = [], changed = [], undone = [];
+  for (const w of (writes || []).filter(Boolean)) {
+    const r = await tryWrite(send, 'meta.undo', force ? { act, write: w, force: true } : { act, write: w });
+    if (r && r.error && r.need === 'changed') changed.push(w);
+    if (!r || r.error) fails.push((r && r.error) || 'no answer'); else undone.push(w);
+  }
+  return { ok: !fails.length, fails, changed, undone };
+}
+/** After an Undo of a Yes: the decision comes off, so the suggestion is back (v5 :292). -> { ok } or { error } in the
+    screen's words (WRITES-12: the caller says so instead of showing the row reopened). */
+export async function clearDecision(send, c) {
+  const j = await tryWrite(send, 'buyer.decision', decisionBody(c, { decision: 'clear' }));
+  return j && !j.error ? { ok: true } : { error: 'Undone in Meta, but the suggestion still reads Yes: ' + ((j && j.error) || 'the server did not answer') + '.' };
+}
 
 /* ---------- the Suggestions panel's lists (pure) ---------- */
 /** A call with this tab's own decision on top (a Yes or No made here, or an Undo that cleared it). */

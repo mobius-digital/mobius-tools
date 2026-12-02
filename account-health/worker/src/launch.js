@@ -648,6 +648,13 @@ export async function batchPreview(env, d, act, b, ctx) {
   for (const row of r.rows) {
     const p = row.carousel ? await proposeWorkCarousel(env, d, act, row, ctx) : await proposeFor(env, d, act, row, ctx);
     if (p.error || p.p.error) { out.push({ file_id: row.work_file, ad: row.ad, name: row.name, error: p.error || p.p.error }); continue; }
+    /* v6 writes audit WRITES-18 (2026-12-01): the Check refuses what Load would refuse, the same file already live in
+       the same ad set (launchCreate's own check), so a row never passes the Check and fails the Load */
+    if (!row.carousel && row.work_file) {
+      await ensure(env);
+      const dup = await env.DB.prepare(`SELECT ad_name FROM p_launch WHERE work_file = ?1 AND adset_id = ?2 AND COALESCE(eff_status, '') NOT IN ('ARCHIVED', 'DELETED')`).bind(row.work_file, p.p.patch.id).first().catch(() => null);
+      if (dup) { out.push({ file_id: row.work_file, ad: row.ad, name: p.p.patch.ad_name, error: `This ad is already in that ad set as "${dup.ad_name}".`, duplicate: true }); continue; }
+    }
     setName = p.p.patch.name || setName;
     out.push({ file_id: row.work_file, ad: row.ad, ok: true, name: p.p.patch.ad_name, headline: p.p.patch.headline, link: p.p.patch.link, cta: p.p.patch.cta, summary: p.p.summary,
       ...(row.carousel ? { carousel: true, cards: p.p.patch.media.cards.map(c => ({ headline: c.headline, link: c.link || p.p.patch.link })) } : {}) });
