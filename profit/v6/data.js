@@ -12,7 +12,7 @@
      announce / onAnnounce      tell the other open tabs (BroadcastChannel 'lx6')
    Runs in node for tests: setReader(fn) swaps the door for a function, and nothing touches the DOM. */
 
-import { workers, token, SAMPLE, LS6 } from './config.js';
+import { workers, token, SAMPLE, LS6, previewLatched } from './config.js';
 import { tryEngine } from './engine.js';
 import { createCache, prefetchPlan, runIdle } from './kit/cache.js';
 
@@ -490,9 +490,18 @@ export async function getSaved(key) {
 }
 export async function putSaved(key, data) {
   const rec = { data, asOf: Date.now() };
+  /* a page whose See as client ended keeps nothing: its answers belong to no one (config.js previewLatched) */
+  if (previewLatched()) return rec;
   MEM.set(full(key), rec);
   await idb('readwrite', s => s.put(rec, full(key)));
   return rec;
+}
+/** Drop every saved copy kept under one person (an ended See as client login), in memory and on the device. */
+export async function purgeSaved(email) {
+  const p = String(email || '').toLowerCase() + '|';
+  if (p === '|') return;
+  for (const k of [...MEM.keys()]) if (k.startsWith(p)) MEM.delete(k);
+  await idb('readwrite', s => { const r = s.openCursor(); r.onsuccess = () => { const c = r.result; if (!c) return; if (String(c.key).startsWith(p)) c.delete(); c.continue(); }; return null; });
 }
 /** Wipe every saved copy (sign out). */
 export async function wipeSaved() { MEM.clear(); CACHE.clear(); await idb('readwrite', s => s.clear()); }

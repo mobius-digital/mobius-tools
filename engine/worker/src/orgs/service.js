@@ -23,7 +23,10 @@ const listOf = text => { const v = safeJson(text, []); return Array.isArray(v) ?
 
 /** GET /api/me. The old answer, already asked once by the sign in check. */
 export async function me(ctx) {
-  return { ...ctx.caller.me };
+  /* access: 'viewer' for a view only teammate, as the old /api/me says it (2026-12-01 audit, ISO-2), from the same
+     settings row the access check reads, so an older old side still tells v6 to draw no team button. */
+  const viewer = ctx.caller.kind === 'team' && ctx.caller.view_only === true;
+  return { ...ctx.caller.me, ...(viewer ? { access: 'viewer' } : {}) };
 }
 
 /* ---- the person's own preferences ---- */

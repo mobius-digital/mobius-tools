@@ -133,6 +133,7 @@ const ALLOWED = {
   'adtags.apply': { worker: 'ah', method: 'POST', path: '/api/adtags/apply' },
   'google.suffix': { worker: 'ah', method: 'POST', path: '/api/google/write' },
   'pixel.set': { worker: 'profit', method: 'POST', path: '/api/shopify/pixel' },
+  'clients.preview': { worker: 'ah', method: 'POST', path: '/api/clients/preview' },
 };
 await ok('WRITES is exactly the reviewed list and frozen', () => {
   assert.deepEqual(JSON.parse(JSON.stringify(WRITES)), ALLOWED);
@@ -151,6 +152,33 @@ await ok('a name off the list is refused before any request', async () => {
     await assert.rejects(write(name, {}), e => e instanceof ApiError && e.status === 0 && e.message === 'Not in v6 yet');
   }
   assert.deepEqual(seen, []);
+});
+await ok('a view only teammate sends only its own prefs, bell and sign in; See as client (a client preview) sends nothing', async () => {
+  const { setSession } = await import('../session.js');
+  const sent = [];
+  setWriter((name, body) => { sent.push(name); return { ok: true }; });
+  setSession({ me: { email: 'viewer@example.com', role: 'team', access: 'viewer' } });
+  for (const name of ['notes.send', 'meta.write', 'brand.save', 'report.send', 'mywork.plan', 'prod.decide']) {
+    await assert.rejects(write(name, {}), e => e instanceof ApiError && e.status === 403 && /view-only/.test(e.message), name);
+  }
+  for (const name of ['me.prefs', 'me.delivery', 'notices.done']) await write(name, {});
+  assert.deepEqual(sent, ['me.prefs', 'me.delivery', 'notices.done']);
+  setSession({ me: { email: 'avery@example.com', role: 'team' } });
+  await write('notes.send', {});
+  assert.deepEqual(sent.slice(-1), ['notes.send'], 'a teammate who can change things is not held');
+  /* a client preview in this tab: every name is held, even the ones a client may send */
+  const store = new Map();
+  globalThis.sessionStorage = { getItem: k => (store.has(k) ? store.get(k) : null), setItem: (k, v) => store.set(k, String(v)), removeItem: k => store.delete(k) };
+  const { LS6, preview } = await import('../config.js');
+  store.set(LS6.preview, JSON.stringify({ token: 'mds.client', email: 'client@example.com', name: 'Client', exp: Date.now() + 3600e3 }));
+  assert.equal(preview().email, 'client@example.com');
+  for (const name of ['prod.decide', 'notes.send', 'me.prefs']) await assert.rejects(write(name, {}), e => e instanceof ApiError && e.status === 403 && /See as client/.test(e.message), name);
+  assert.deepEqual(sent.slice(-1), ['notes.send'], 'nothing more was sent');
+  store.set(LS6.preview, JSON.stringify({ token: 'mds.client', email: 'client@example.com', exp: Date.now() - 1 }));
+  assert.equal(preview(), null, 'a preview past its time is no preview');
+  store.clear();
+  delete globalThis.sessionStorage;
+  setWriter(null);
 });
 await ok('every request write() makes goes to the ah or profit worker, never the engine', async () => {
   setWriter(null);

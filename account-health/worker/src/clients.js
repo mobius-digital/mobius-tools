@@ -517,8 +517,9 @@ export async function handleClients(request, env, path, json, { isAdmin, session
     const users = (await getJson(env, 'clientUsers', {})) || {};
     if (!users[e]) return json({ error: 'No client login with that email.' }, 404);
     if (!mintSession) return json({ error: 'preview is not wired' }, 500);
-    const s = await mintSession(env, e);
-    return json({ ...s, role: 'client', name: users[e].name || '', brands: users[e].brands || [] });
+    /* a preview session: two hours, read only on the server (brandguard.js isPreviewToken), no "seen" stamp */
+    const s = await mintSession(env, e, { preview: true });
+    return json({ ...s, role: 'client', preview: true, name: users[e].name || '', brands: users[e].brands || [] });
   }
 
   /* Look-and-approve switch for one client login (journey audit 2026-11-26). Owner. read_only true = it may approve,

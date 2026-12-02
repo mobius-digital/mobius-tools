@@ -15,7 +15,7 @@
 import { h, ic, addStyles, swap, button, iconButton, tooltip } from '../../kit.js';
 import { toast } from '../../kit/overlay.js';
 import { AI_NAME } from '../../config.js';
-import { session, brandBySlug } from '../../session.js';
+import { session, brandBySlug, viewOnly } from '../../session.js';
 import { currentRoute, refresh } from '../../router.js';
 import { settingNow, saveSetting } from '../../data.js';
 import { windowFor, choice } from '../../window.js';
@@ -96,6 +96,9 @@ export function closeAsk() { if (P) P.close(); }
 export function openAsk({ text } = {}) {
   if (typeof document === 'undefined') return null;
   if (isViewer(session())) return null;   // WRITES-11: a read only login has no Ask (the worker refuses it)
+  /* Ask sends (ask.send): never for a view only teammate or See as client, from Ctrl K, a link or lx:ask */
+  const ss = session() || {};
+  if (viewOnly(ss) || ss.preview || ss.asClient && ss.realRole !== 'client') return null;
   addStyles('ask-panel', CSS);
   if (!P) P = build();
   P.show();

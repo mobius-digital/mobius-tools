@@ -13,6 +13,7 @@ import { split, weekRows, tickOf, addTaskBody, planBody, planLines, OUT, mine, c
 import { plans } from './reads.js';
 import { localDate, DEFAULT_TZ } from '../../window.js';
 import { css } from './style.js';
+import { session, can } from '../../session.js';
 
 const TICKED = [];           // rows ticked in this tab: a ticked task leaves the worker's list, so Done today keeps it here
 let OFF = null;
@@ -31,7 +32,8 @@ async function loadData() {
      (my-day/index.js:69, :263): the real /api/me carries no name, and the browser's UTC date is tomorrow after 6pm Central */
   const p = bell.person || {};
   const person = { name: p.name || (args.me || {}).name || '', role: p.role || '', email };
-  return { bell, board: pl && pl.data, team, person, today: bell.today || localDate(DEFAULT_TZ) };
+  /* writes: Mark done, + Task, I'm out today, Post my plan. Never for a view only teammate (2026-12-01 audit, ISO-2). */
+  return { bell, board: pl && pl.data, team, writes: team && can(session()), person, today: bell.today || localDate(DEFAULT_TZ) };
 }
 /** The "+ Task" body this page sends for this day and person (v5 my-day/index.js:263). */
 export const taskBody = (d, text, brand) => addTaskBody({ text, owner: d.person.name, today: d.today, brand });
@@ -46,7 +48,7 @@ async function act(btn, name, body, said) {
 
 function tickButton(it) {
   const t = tickOf(it);
-  if (!t) return null;
+  if (!t || !can(session())) return null;
   const b = button('Mark done', { size: 'sm', icon: 'check', onClick: async () => {
     const ok = await act(b, t.name, t.body, 'Done.');
     if (ok) TICKED.unshift({ text: it.text, at: 'just now' });
@@ -71,7 +73,7 @@ function myRow(r, lead) {
 function planBand(d) {
   const me = mine(d.board);
   if (!d.team || !me || (d.board.weekend && me.state === 'none')) return null;
-  const change = label => button(label, { size: 'sm', onClick: () => openPlan(me) });
+  const change = label => (d.writes ? button(label, { size: 'sm', onClick: () => openPlan(me) }) : null);
   if (me.state === 'out') return card({ cls: 'md-plan' }, h('div', { class: 'md-plan-h' }, statusDot('quiet', 'You are out today.'), h('span', { class: 'sp' }), change('Working after all? Post my plan')));
   if (me.state === 'plan') return card({ cls: 'md-plan' }, h('div', { class: 'md-plan-h' }, h('b', null, 'Your plan for today'), statusDot('good', 'posted ' + clock(me.plan && me.plan.at)), h('span', { class: 'sp' }), change('Change it')),
     h('ul', null, (me.items || []).map(x => h('li', null, x))));
@@ -121,7 +123,7 @@ function draw(el, ctx, d) {
   const { mine: own, agency } = split(bell);
   const me = mine(d.board);
   ctx.setHead({ title: 'My day', sub: (d.person.name ? d.person.name + ', ' : '') + dayWords(d.today),
-    actions: team ? [me && me.state !== 'out' ? button("I'm out today", { kind: 'ghost', size: 'sm', onClick: askOut }) : null, button('Task', { size: 'sm', icon: 'plus', onClick: () => addTask(d, ctx.brand) })].filter(Boolean) : [] });
+    actions: d.writes ? [me && me.state !== 'out' ? button("I'm out today", { kind: 'ghost', size: 'sm', onClick: askOut }) : null, button('Task', { size: 'sm', icon: 'plus', onClick: () => addTask(d, ctx.brand) })].filter(Boolean) : [] });
   const failed = bell.failed && bell.failed.length ? 'Could not read: ' + bell.failed.join(', ') : null;
   const done = [...TICKED.map(t => ({ text: t.text, sub: t.at })), ...(bell.done || []).map(r => ({ text: r.text, sub: [r.brand, r.by].filter(Boolean).join(', ') }))];
   el.replaceChildren(h('div', { class: 'md' },

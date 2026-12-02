@@ -43,7 +43,8 @@ export function normalise(r) {
   let brand = r.brand && r.brand !== 'all' ? brandBySlug(r.brand) : null;
   if (r.top) {
     const line = lineOf(r.top);
-    if (canOpen(line, role) || (SAMPLE && (r.top === 'design' || r.top === 'gallery'))) return { top: r.top, view: 'brand', brand: brand ? brand.slug : null, line: r.top, tab: 'index' };
+    /* the sample world opens the design sheet and the gallery for the team; never for a client (they say "All brands") */
+    if (canOpen(line, role) || (SAMPLE && role !== 'client' && (r.top === 'design' || r.top === 'gallery'))) return { top: r.top, view: 'brand', brand: brand ? brand.slug : null, line: r.top, tab: 'index' };
   }
   /* an agency line (All brands, Team, Money, Clients, Approvals) always opens the agency view */
   const asked = lineOf(r.line, brand);
@@ -282,13 +283,21 @@ function holdUntilFocusOut(el) {
 const textNode = t => { const p = document.createElement('p'); p.textContent = t || ''; return p; };
 function scrollTop() { try { window.scrollTo(0, 0); } catch {} }
 
+/* An address this person may not open was typed or followed: say so instead of quietly opening another page. */
+function sayRefused(raw, route) {
+  let text = null;
+  if (raw.brand && raw.brand !== 'all' && !raw.top && !brandBySlug(raw.brand) && route.brand && route.brand !== 'all') {
+    text = `No brand "${String(raw.brand).slice(0, 40)}" on your account. Showing ${(brandBySlug(route.brand) || {}).name || route.brand}.`;
+  } else if (!raw.top && raw.view === 'agency' && route.view !== 'agency') {
+    text = 'That page is not open to your login. Showing your brand.';
+  }
+  if (text) import('./kit/overlay.js').then(O => O.toast(text, { tone: 'warn', ms: 6000 })).catch(() => {});
+}
+
 function onHash() {
   const raw = parse(location.hash);
   const route = normalise(raw);
-  /* a brand in the address that this person does not have: say so instead of quietly opening another brand */
-  if (raw.brand && raw.brand !== 'all' && !raw.top && !brandBySlug(raw.brand) && route.brand && route.brand !== 'all') {
-    import('./kit/overlay.js').then(O => O.toast(`No brand "${String(raw.brand).slice(0, 40)}" on your account. Showing ${(brandBySlug(route.brand) || {}).name || route.brand}.`, { tone: 'warn', ms: 6000 })).catch(() => {});
-  }
+  sayRefused(raw, route);
   /* a page's own state rides after '?' in the hash (breakdown, compare, an open panel): kept on a valid route */
   const q = String(location.hash).split('?')[1];
   const want = href(route), full = want + (q ? '?' + q : '');
@@ -308,7 +317,16 @@ function sameQueryOnly() { const q = String(location.hash).split('?')[1] || ''; 
 /** Start routing. shell: the shell.js module, or null for the plain frame. */
 export function start(shell) {
   SHELL = shell || null;
-  window.addEventListener('hashchange', () => { if (current && href(normalise(parse(location.hash))) === href(current) && sameQueryOnly()) return; onHash(); });
+  window.addEventListener('hashchange', () => {
+    const raw = parse(location.hash);
+    if (current && href(normalise(raw)) === href(current)) {
+      /* a refused address that lands on the page already open (2026-12-01 audit, ISO-8): the bar must not keep it */
+      const typed = String(location.hash).split('?')[0], q = String(location.hash).split('?')[1];
+      if (typed !== href(current)) { history.replaceState(null, '', href(current) + (q ? '?' + q : '')); sayRefused(raw, current); }
+      if (sameQueryOnly()) return;
+    }
+    onHash();
+  });
   window.addEventListener('lx:range', e => { if (current && mod && ((mod.controls || []).includes('range') || (mod.controls || []).includes('compare'))) show(current, { soft: true }); });
   window.addEventListener('lx:attribution', rerun('attribution'));
   window.addEventListener('lx:mode', rerun('mode'));

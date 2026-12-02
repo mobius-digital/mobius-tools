@@ -8,7 +8,7 @@ import { h, ic, pill, addStyles, swap } from '../../kit.js';
 import { block } from '../../kit/blocks.js';
 import { empty, skeleton } from '../../kit/states.js';
 import { toast } from '../../kit/overlay.js';
-import { session, brandBySlug } from '../../session.js';
+import { session, brandBySlug, can } from '../../session.js';
 import { isSample, ApiError } from '../../data.js';
 import { write, setWriter } from '../../write.js';
 import { historyFor, recordingsFor, pollCall } from './reads.js';
@@ -85,9 +85,10 @@ function run(root, ctx) {
   function recordingRow(row) {
     const made = row.made ? [row.made.tasks ? plural(row.made.tasks, 'task') : '', row.made.asks ? plural(row.made.asks, 'ask') : ''].filter(Boolean).join(', ') : '';
     const sub = ['Recording', dayWord(row.date), minutes(row.duration), row.with.length ? 'with ' + row.with.join(', ') : '', made ? 'made ' + made : row.status === 'new' ? 'not filed yet' : ''].filter(Boolean).join(' · ');
-    const btn = h('button', { type: 'button', class: 'btn secondary sm' }, ic('plus'), 'Pull tasks');
+    /* Pull tasks writes (meetings.pull, meetings.keep): no button for a view only teammate */
+    const btn = can(ctx.session) ? h('button', { type: 'button', class: 'btn secondary sm' }, ic('plus'), 'Pull tasks') : null;
     const li = h('li', null, h('div', { class: 'mt-past-row' }, h('span', { class: 'mt-past-t' }, row.title), h('span', { class: 'mt-past-s' }, sub), h('span', { class: 'mt-past-r' }, btn)));
-    btn.addEventListener('click', () => pull(row, li, btn));
+    if (btn) btn.addEventListener('click', () => pull(row, li, btn));
     return li;
   }
 

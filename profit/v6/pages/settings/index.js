@@ -21,7 +21,7 @@ import { isSample } from '../../data.js';
 import { setWriter } from '../../write.js';
 import { DEFAULT_TZ } from '../../window.js';
 import { APP_NAME } from '../../config.js';
-import { SECTIONS, sectionOf, GOAL_METRICS, NAMES, PLATFORM_KEYS, goalSheet, goalChanges, changeLines, badChanges, valueText, isSet, handsOffState, costSources, lineText, HOW, howOf,
+import { sectionsFor, sectionFor, GOAL_METRICS, NAMES, PLATFORM_KEYS, goalSheet, goalChanges, changeLines, badChanges, valueText, isSet, handsOffState, costSources, lineText, HOW, howOf,
   amountOk, errText, goneError, connectionRows, STORE_MODES, storeView, ATTR_MODES, attrView, attrVisible, perms, MAX_LINES } from './model.js';
 import { brandsRead, accountsRead, rulesRead, expensesRead, connectionsRead, storeRead, attrRead, saveGoals, saveHandsOff, saveExpenses, saveStore, saveAttr } from './reads.js';
 import { sampleWrite } from './sample.js';
@@ -51,13 +51,15 @@ export default {
     if (!brand) { root.append(empty({ title: 'Pick a brand', text: 'Brand settings are kept per brand.', icon: 'gear' })); return; }
     let stopped = false;
     STOP = () => { stopped = true; };
-    const P = perms(session());
+    const P = perms(session(), brand);
     const page = h('div', { class: 'st6' });
     const body = h('div', { class: 'st6-body' });
-    let cur = sectionOf(query().get('s'));
-    const bar = tabs(SECTIONS.map(s => ({ id: s.id, label: s.label })), cur, id => { cur = id; setParam('s', id); draw(); }, { label: 'Settings sections', controls: 'st6-panel' });
+    /* a client and See as client get Goals and Costs only: Connections, Store source and Hands off are the agency's */
+    const list = sectionsFor(session());
+    let cur = sectionFor(query().get('s'), session());
+    const bar = tabs(list.map(s => ({ id: s.id, label: s.label })), cur, id => { cur = id; setParam('s', id); draw(); }, { label: 'Settings sections', controls: 'st6-panel' });
     body.id = 'st6-panel';
-    page.append(...[bar, P.save ? null : h('p', { class: 'st6-ro' }, ic('lock'), 'Read only. The team changes these settings.'), body].filter(Boolean));
+    page.append(bar, body);
     root.append(page);
     const ctxS = { brand, P, redraw: () => draw(), alive: () => !stopped };
     async function draw() {
@@ -169,7 +171,8 @@ async function goalsSection(S) {
         row(NAMES.goal_ncpa, 'Ad spend for one new customer.', edit('goal_ncpa', { prefix: '$', width: 64 })),
         row(NAMES.goal_cpl, 'Ad spend for one lead.', edit('goal_cpl', { prefix: '$', step: 0.05, width: 64 }))),
       h('h3', { class: 'st6-sub' }, 'Platform goals'), plat),
-    block({ title: 'Ad rules', range: 'A 0 or blank box uses the agency standard.', share: false },
+    /* a client and See as client: no agency in the words (2026-12-01 recheck, ISO-4) */
+    block({ title: 'Ad rules', range: (session().role === 'client' || session().asClient) ? 'A 0 or blank box uses the standard rule.' : 'A 0 or blank box uses the agency standard.', share: false },
       say(h('b', null, 'Wait. '), 'Make no call on an ad set until it has spent ', rule('cr_judge_x', { suffix: 'x', step: 0.5 }), ' its goal and run ', rule('cr_min_days', { suffix: 'days' }), '.'),
       say(h('b', null, 'Scale '), 'an ad set with ', rule('cr_scale_buys'), ' or more results on goal.'),
       say(h('b', null, 'Cut '), 'when it spent ', rule('cr_cut_zero_x', { suffix: 'x', step: 0.5 }), ' the goal with no result, or ', rule('cr_cut_spend_x', { suffix: 'x', step: 0.5 }), ' the goal at more than ',
@@ -202,13 +205,13 @@ async function costsSection(S) {
     if (!(await confirm({ title: 'Remove ' + x.name + '?', text: 'Removing a line takes it out of every month, past months too, so past profit changes. To stop counting it from now on, edit it and give it an end date instead.', yes: 'Remove', tone: 'bad' }))) return;
     run(list => { if (!list.some(y => String(y.id) === String(x.id))) throw goneError('Already removed.'); return list.filter(y => String(y.id) !== String(x.id)); }, 'Removed.');
   };
-  const add = h('div', { class: 'st6-acts' }, P.save ? button('Add a cost', { kind: 'secondary', icon: 'plus', onClick: () => costSheet(null, run), disabled: items.length >= MAX_LINES, title: items.length >= MAX_LINES ? 'Up to ' + MAX_LINES + ' lines. Remove an old one first.' : null }) : null);
+  const add = h('div', { class: 'st6-acts' }, P.team ? button('Add a cost', { kind: 'secondary', icon: 'plus', onClick: () => costSheet(null, run), disabled: items.length >= MAX_LINES, title: items.length >= MAX_LINES ? 'Up to ' + MAX_LINES + ' lines. Remove an old one first.' : null }) : null);
   return h('div', { class: 'st6-stack' },
     block({ title: 'Where each cost comes from', range: 'Last 30 whole days', share: false },
       src.length ? h('div', { class: 'st6-rows' }, src.map(s => row(s.name, s.value, statusDot(s.tone, s.from)))) : h('p', { class: 'muted' }, 'Not read yet.')),
     block({ title: 'Fixed costs', range: items.length + (items.length === 1 ? ' line' : ' lines') + ', up to ' + MAX_LINES, share: false },
       items.length ? h('div', { class: 'st6-rows' }, items.map(x => row(x.name, [x.category_label || x.category || 'Other', ' · ', 'from ', x.start_date, x.end_date ? ' to ' + x.end_date : '', x.is_ad_spend ? ' · counts as ad spend' : ''].join(''),
-        h('span', { class: 'st6-line' }, h('b', null, lineText(x)), P.save ? button('Edit', { kind: 'ghost', size: 'sm', onClick: () => costSheet(x, run) }) : null, P.save ? button('Remove', { kind: 'ghost', size: 'sm', onClick: () => remove(x) }) : null))))
+        h('span', { class: 'st6-line' }, h('b', null, lineText(x)), P.team ? button('Edit', { kind: 'ghost', size: 'sm', onClick: () => costSheet(x, run) }) : null, P.team ? button('Remove', { kind: 'ghost', size: 'sm', onClick: () => remove(x) }) : null))))
         : h('p', { class: 'muted' }, 'No fixed costs yet.'),
       add, fail));
 }

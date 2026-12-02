@@ -8,6 +8,7 @@ import { sheet, toast, confirm } from '../../kit/overlay.js';
 import { numText } from '../../kit/number.js';
 import { overviewRows, totals, adRows, resultLine, applyToast, stager, googleStager, STATE_WORD, STATE_TONE, STATE_HELP, GOOGLE_WORD, GOOGLE_TONE, WARNING, RULES, TIKTOK_NOTE } from './model.js';
 import { loadBrand, send } from './reads.js';
+import { can } from '../../session.js';
 
 const fig = (label, value, sub) => h('div', { class: 'ab-fig' }, h('span', { class: 'l' }, label), h('span', { class: 'v' }, value), sub ? h('span', { class: 's' }, sub) : null);
 const num = v => (v == null ? '' : numText(v, 'count'));
@@ -37,12 +38,14 @@ function openBrand(r, ctx) {
   const owner = ctx && ctx.session && ctx.session.role === 'owner';
   const body = h('div', { class: 'ap-sheet' }, h('p', { class: 'ap-note' }, 'Reading the live ads...'));
   const sh = sheet({ title: r.name, sub: 'Tracking tags', body });
-  const load = fresh => loadBrand(r.act, { fresh }).then(d => swap(body, ...brandBody(r, d, { owner, reload: () => load(true) }))).catch(e => swap(body, h('p', { class: 'ap-err' }, (e && e.message) || 'Could not read the ads.')));
+  /* Check and Apply write (adtags.*, google.suffix): no button for a view only teammate (2026-12-01 recheck) */
+  const may = can(ctx && ctx.session);
+  const load = fresh => loadBrand(r.act, { fresh }).then(d => swap(body, ...brandBody(r, d, { owner, may, reload: () => load(true) }))).catch(e => swap(body, h('p', { class: 'ap-err' }, (e && e.message) || 'Could not read the ads.')));
   load(false);
   return sh;
 }
 
-function brandBody(r, d, { owner, reload }) {
+function brandBody(r, d, { owner, may = true, reload }) {
   const meta = d.meta || {};
   const S = stager(r.act, { owner, send });
   const out = h('div', { class: 'ap-grp' });
@@ -60,19 +63,19 @@ function brandBody(r, d, { owner, reload }) {
     } catch (e) { say(e); }
     drawList(); swap(next, nextBtn());
   };
-  const nextBtn = () => button(S.step(null) === 'apply' ? 'Apply to the ready ads' : 'Check the next 10', { kind: S.step(null) === 'apply' ? 'primary' : 'secondary', onClick: e => act(null, e.currentTarget) });
+  const nextBtn = () => !may ? null : button(S.step(null) === 'apply' ? 'Apply to the ready ads' : 'Check the next 10', { kind: S.step(null) === 'apply' ? 'primary' : 'secondary', onClick: e => act(null, e.currentTarget) });
   const next = h('span', null, nextBtn());
   const drawList = () => swap(list, ...(adRows(meta).length ? adRows(meta).map(a => h('div', { class: 'ap-row' },
     h('span', { class: 'ap-what' }, h('b', null, a.name), h('small', null, a.adset)),
     h('span', { class: 'ap-acts' }, pill(a.tone, a.word),
-      a.state === 'standard' ? null : button(S.step([a.id]) === 'apply' ? 'Apply' : 'Check', { size: 'sm', kind: S.step([a.id]) === 'apply' ? 'primary' : 'secondary', title: STATE_HELP[a.state], onClick: e => act([a.id], e.currentTarget) })))) : [h('p', { class: 'ap-note' }, meta.connected === false ? 'No Meta ad account connected.' : 'No live ads.')]));
+      a.state === 'standard' || !may ? null : button(S.step([a.id]) === 'apply' ? 'Apply' : 'Check', { size: 'sm', kind: S.step([a.id]) === 'apply' ? 'primary' : 'secondary', title: STATE_HELP[a.state], onClick: e => act([a.id], e.currentTarget) })))) : [h('p', { class: 'ap-note' }, meta.connected === false ? 'No Meta ad account connected.' : 'No live ads.')]));
   drawList();
   const c = meta.counts || {};
   const g = d.google || {};
   const G = googleStager(r.act, { owner, on: !!d.google_ok, send });
   const gOut = h('p', { class: 'ap-where' });
   const gBtn = h('span');
-  const drawG = () => swap(gBtn, button(G.step() === 'apply' ? 'Apply the suffix' : 'Check the suffix', { size: 'sm', kind: G.step() === 'apply' ? 'primary' : 'secondary', onClick: async () => {
+  const drawG = () => swap(gBtn, !may ? null : button(G.step() === 'apply' ? 'Apply the suffix' : 'Check the suffix', { size: 'sm', kind: G.step() === 'apply' ? 'primary' : 'secondary', onClick: async () => {
     try {
       if (G.step() === 'apply' && !(await confirm({ title: 'Set the Google Ads account URL suffix?', text: 'Every click on every campaign carries our tracking tags from now on. A campaign with its own suffix keeps its own.', yes: 'Apply the suffix' }))) return;
       const applying = G.step() === 'apply';

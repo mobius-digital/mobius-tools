@@ -964,11 +964,23 @@ async function guardClient(request, env, client, handle, CORS) {
   return new Response(JSON.stringify(data), { status: res.status, headers: h });
 }
 
+/** True when the bearer token is the owner's See as client session (account-health mintSession with preview: a third
+ *  payload field 'p'). Only read after sessionEmail verified the same token, so the payload is the signed one. */
+export function isPreviewToken(auth) {
+  const m = /^Bearer mds\.([\w-]+)\./.exec(String(auth || ''));
+  if (!m) return false;
+  try { return atob(m[1].replace(/-/g, '+').replace(/_/g, '/')).split('|')[2] === 'p'; } catch { return false; }
+}
+
 /** `handle(req)` runs the worker's own handler on `req` (a client write may hand it a rebuilt request). */
 export async function guardBrands(request, env, sessionEmail, handle, CORS = {}) {
   const auth = request.headers.get('Authorization') || '';
   if (!auth.startsWith('Bearer ') || request.method === 'OPTIONS') return handle(request);
   const email = await sessionEmail(env, request).catch(() => null);
+  /* See as client (2026-12-01): the owner looks as a client login; that session reads and never writes, on any route. */
+  if (email && isPreviewToken(auth) && request.method !== 'GET' && request.method !== 'HEAD') {
+    return new Response(JSON.stringify({ error: 'See as client only looks. Nothing can be changed with it.' }), { status: 403, headers: { 'Content-Type': 'application/json', ...CORS } });
+  }
   /* A client is judged by the allowlist and nothing else. When the client list cannot be read (D1 down) the request
      stops here with a 503: it is never passed on unguarded as if the person were not a client (ISO-9). Team emails
      and the owner never read the list, so they are not held. */

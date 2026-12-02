@@ -53,13 +53,13 @@ await ok('done when: a goal saved here is the goal every page reads, in the same
   setWriter(null);
 });
 
-await ok('the bodies are exact: brand.save { id, goal }, rules.save { act, rules } with only the changed keys', async () => {
+await ok('the bodies are exact: brand.save { act, goal }, rules.save { act, rules } with only the changed keys', async () => {
   await fresh();
   const b0 = await sheetNow();
   await saveGoals(nl(), b0, { ...b0, target_roas: 3, target_cpa: null, goal_meta: 2.8, cr_judge_x: 2.5 });
   assert.deepEqual(sent, [
-    ['brand.save', { id: NL, target_roas: 3 }],
-    ['brand.save', { id: NL, target_cpa: '' }],
+    ['brand.save', { act: NL, target_roas: 3 }],
+    ['brand.save', { act: NL, target_cpa: '' }],
     ['rules.save', { act: NL, rules: { goal_meta: 2.8, cr_judge_x: 2.5 } }],
   ]);
   /* nothing changed: nothing sent */
@@ -159,18 +159,31 @@ await ok('a 200 answer that carries { error } throws with the server words', asy
   setWriter(null);
 });
 
-await ok('who may save: the owner all, the team goals and costs, a client and See as client nothing', async () => {
-  assert.deepEqual(perms({ role: 'owner', asClient: false }), { save: true, owner: true });
-  assert.deepEqual(perms({ role: 'team', asClient: false }), { save: true, owner: false });
-  assert.deepEqual(perms({ role: 'client', asClient: false }), { save: false, owner: false });
-  assert.deepEqual(perms({ role: 'client', asClient: true, realRole: 'owner' }), { save: false, owner: false });
+await ok('who may save: the owner all, the team goals and costs, a client its own goals and ad rules, See as client nothing', async () => {
+  const NL = { id: 'brand_northlake_golf', handsOff: false }, OTHER = { id: 'brand_summit_sticks', handsOff: false };
+  assert.deepEqual(perms({ role: 'owner', asClient: false }), { save: true, team: true, owner: true });
+  assert.deepEqual(perms({ role: 'team', asClient: false }), { save: true, team: true, owner: false });
+  assert.deepEqual(perms({ role: 'client', asClient: false }), { save: false, team: false, owner: false }, 'no brand on screen');
+  /* Cole 2026-11-26: a real client login edits its own goals and ad rules, never costs, the store source or hands off */
+  const client = { role: 'client', realRole: 'client', asClient: false, me: { role: 'client', client: {} }, brands: [NL] };
+  assert.deepEqual(perms(client, NL), { save: true, team: false, owner: false });
+  assert.equal(perms(client, OTHER).save, false, 'not a brand of theirs');
+  assert.equal(perms(client, { ...NL, handsOff: true }).save, false, 'a hands off brand');
+  assert.equal(perms({ ...client, me: { role: 'client', client: { readOnly: true } } }, NL).save, false, 'a look and approve login');
+  assert.equal(perms({ ...client, me: { role: 'client', client: { hq: true } } }, NL).save, false, 'a pinned HQ login');
+  assert.equal(perms({ ...client, preview: { email: 'x@example.com' }, asClient: true }, NL).save, false, 'a client preview');
+  assert.deepEqual(perms({ role: 'client', asClient: true, realRole: 'owner', brands: [NL] }, NL), { save: false, team: false, owner: false }, 'See as client');
+  assert.equal(perms({ role: 'team', me: { role: 'team', access: 'viewer' } }, NL).save, false, 'a view only teammate');
   await useFixtures({ role: 'team' });
-  assert.deepEqual(perms(session()), { save: true, owner: false });
-  /* the page draws the store source and hands off controls only for the owner, and no save for a client */
+  assert.deepEqual(perms(session()), { save: true, team: true, owner: false });
+  /* the page draws the store source and hands off controls only for the owner, costs for the team, and no read only line */
   const page = fs.readFileSync(path.join(DIR, 'index.js'), 'utf8');
   assert.match(page, /const control = P\.owner\s*\?/);
   assert.match(page, /P\.owner \? row\('Change it'/);
   assert.match(page, /P\.save \? h\('div', \{ class: 'st6-bar' \}/);
+  assert.match(page, /P\.team \? button\('Add a cost'/);
+  assert.match(page, /const P = perms\(session\(\), brand\);/);
+  assert.ok(!page.includes('The team changes these settings'), 'the read only line is gone');
 });
 
 await ok('connections: the four Shopify states and the missing scopes by name', async () => {
