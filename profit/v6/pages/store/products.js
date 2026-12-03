@@ -10,6 +10,8 @@ import { pointName } from '../../kit/ember.js';
 import { productsRead, productAds } from './reads.js';
 import { productColumns, productTable, statusOf } from './model.js';
 import { storeStyles } from './style.js';
+import { isV7 } from '../../look.js';
+import { renderProductsV7 } from './products7.js';
 
 const band = (logo, name, text, off = false) => h('span', { class: 'st-band' + (off ? ' off' : '') }, srcIcon(logo, { size: 14 }), h('b', null, name), text);
 const stockWord = s => { if (!s) return ''; const x = statusOf(s); return h('span', { class: 'st-stock ' + x.tone }, ic(x.icon), x.word); };
@@ -59,6 +61,8 @@ export default {
       feed ? tile('low_out', 'Low or out', stock.lowOrOut, 'count', `${stock.out} out, ${stock.low} under ${L} days left`, 'shopify') : null,
       feed && stock.spendOnLow != null ? tile('spend_low', 'Meta spend on low stock', stock.spendOnLow, 'money', 'Last 30 days, fixed', 'meta') : null,
     ].filter(Boolean);
+    /* the new look: one layout with no view or column pickers (products7.js), sharing this look's tiles and pop-up */
+    if (isV7()) { renderProductsV7(el, ctx, d, { rows, tiles, open: r => openProduct(ctx, r, stock) }); return; }
     const columns = productColumns({ stock: feed, ads: adsOk }).map(c => {
       if (c.id === 'share') return { ...c, cell: (r, o) => (r.share == null ? '' : h('span', { class: 'cbar' }, h('span', { class: 'num' }, numText(r.share, 'pct')), hbar({ value: r.share, max: 1, height: 4 }))) };
       if (c.id === 'daysLeft') return { ...c, cell: r => (r.stock == null ? '' : r.daysLeft == null ? 'Not selling' : h('span', { class: 'st-days' }, h('span', { class: 'num' }, numText(r.daysLeft, 'count')),

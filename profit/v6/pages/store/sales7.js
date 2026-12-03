@@ -236,3 +236,5 @@ ${V} .st7-days { display: grid; gap: 8px; padding: 0 0 16px; min-width: 0; overf
 }
 @media (prefers-reduced-motion: reduce) { ${V} .st7-fold > summary::before, ${V} .st7-sp { transition: none; } }
 `;
+/* shared with the other Store pages in the new look (website7.js, products7.js) */
+export { CSS as ST7_CSS };

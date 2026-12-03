@@ -136,3 +136,68 @@ export function splitParts(parts) {
   const total = ok.reduce((t, p) => t + +p.value, 0);
   return total > 0 ? ok.map(p => ({ ...p, value: +p.value, share: +p.value / total })) : [];
 }
+
+/* ---------- Store > Website and Store > Products, the new look (website7.js, products7.js) ----------
+   Cole, Dec 1: "unclear purpose". Each page opens with one sentence that says what it is for and what stands out,
+   built only from the numbers the page already prints (metrics.websiteFunnelFrom steps and devices; the products and
+   stock reads). A number that did not come in is left out, never guessed. */
+const pctW = v => Math.round(v * 100) + '%';
+const cap = s => (s ? s.charAt(0).toUpperCase() + s.slice(1) : s);
+
+/** One device's conversion against another's as words: "half the rate of", "a third of the rate of", "62% of the rate of". */
+export function rateWords(r) {
+  if (!fin(r) || r <= 0) return null;
+  if (r >= 0.42 && r <= 0.58) return 'half the rate of';
+  if (r >= 0.29 && r < 0.38) return 'a third of the rate of';
+  if (r >= 0.22 && r < 0.29) return 'a quarter of the rate of';
+  if (r >= 0.62 && r <= 0.72) return 'two thirds of the rate of';
+  return pctW(r) + ' of the rate of';
+}
+
+/** Website: where visits drop, and how phones convert against computers. f: metrics.websiteFunnelFrom. -> string | null */
+export function websiteSentence(f, { pct: pctW = v => Math.round(v * 100) + '%' } = {}) {
+  if (!f || f.state !== 'ok' || !f.steps || !f.steps.length) return null;
+  const st = id => f.steps.find(s => s.id === id) || null;
+  const c = st('carts'), o = st('orders');
+  const parts = [];
+  if (c && fin(c.rate)) parts.push(pctW(1 - c.rate) + ' of visits leave before adding to cart');
+  else if (o && fin(o.rate)) parts.push(pctW(o.rate) + ' of visits end in an order');
+  const dv = id => (f.devices || []).find(d => String(d.id).toLowerCase() === id) || null;
+  const m = dv('mobile'), d = dv('desktop');
+  if (m && d && fin(m.conversion) && fin(d.conversion) && +d.conversion > 0 && +m.conversion > 0) {
+    const r = m.conversion / d.conversion;
+    if (Math.abs(r - 1) <= 0.1) parts.push('mobile and desktop convert at about the same rate');
+    else if (r < 1) parts.push('mobile converts at ' + rateWords(r) + ' desktop');
+    else parts.push('desktop converts at ' + rateWords(1 / r) + ' mobile');
+  } else if (c && o && fin(o.rate) && parts.length) parts.push(pctW(o.rate) + ' end in an order');
+  return parts.length ? cap(parts.join('; ')) + '.' : null;
+}
+
+/** Products: how much the top product carries, and what is running out. -> string | null */
+export function productsSentence(products, stock, { money = v => '$' + Math.round(v).toLocaleString('en-US'), pct: pctW = v => Math.round(v * 100) + '%' } = {}) {
+  if (!products || !products.rows || !products.rows.length) return null;
+  const parts = [];
+  const top = products.top;
+  if (top && top.title && fin(top.share)) parts.push(top.title + ' makes ' + pctW(top.share) + ' of sales');
+  if (stock && stock.state === 'ok' && fin(stock.lowOrOut)) {
+    const n = +stock.lowOrOut;
+    if (n > 0) parts.push(n + (n === 1 ? ' product is' : ' products are') + ' low or out of stock'
+      + (fin(stock.spendOnLow) && +stock.spendOnLow > 0 ? ', with ' + money(+stock.spendOnLow) + ' of Meta spend on ' + (n === 1 ? 'it' : 'them') + ' in the last 30 days' : ''));
+    else parts.push('nothing is low on stock');
+  }
+  return parts.length ? cap(parts.join('; ')) + '.' : null;
+}
+
+/* The landing page preview (checked live 2026-12-02): Shopify stores send X-Frame-Options: DENY and CSP
+   frame-ancestors 'none' (luckygolf.com, grunkdolfer.com), so a frame shows a blank box, and no screenshot route or
+   browser rendering binding exists in account-health or profit/worker. The pop-up opens the page in a new tab. */
+export const LANDING_PREVIEW = 'link';
+
+/** A landing row's full address: the store's own host (the one most ad links point at) plus the path; another site's
+    row already carries its host. -> url string | null when the store's address is not known. */
+export function pageUrl(L, r) {
+  if (!r || !r.page) return null;
+  if (r.outside) return 'https://' + String(r.page).replace(/^\/+/, '');
+  const site = L && L.site ? String(L.site).replace(/\/+$/, '') : null;
+  return site ? site + (String(r.page).startsWith('/') ? r.page : '/' + r.page) : null;
+}
