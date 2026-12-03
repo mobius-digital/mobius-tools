@@ -84,7 +84,7 @@ export async function adLinks(ads) {
   const out = new Map();
   let want = ads.filter(a => a.spend > 0 && /^\d{5,25}$/.test(a.id)).sort((x, y) => y.spend - x.spend).slice(0, 30).map(a => a.id);
   for (let round = 0; round < 3 && want.length; round++) {
-    const got = await M.adCreatives(want);
+    const got = await M.adCreatives(want, { fill: false });   // its own rounds below
     if (!got.size) break;
     got.forEach((v, id) => out.set(id, v));
     want = want.filter(id => !got.has(id));

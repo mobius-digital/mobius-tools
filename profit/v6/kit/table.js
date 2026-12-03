@@ -185,7 +185,7 @@ export function dataTable(spec) {
   };
   const thumbBtn = r => {
     if (r.thumb === undefined && !r.mediaType) return null;
-    const b = h('button', { type: 'button', class: 'tthumb' + (r.mediaType === 'video' ? ' ad-pth' : ''), 'aria-label': (r.mediaType === 'video' ? 'Play the video for ' : 'View the media for ') + r.name },
+    const b = h('button', { type: 'button', class: 'tthumb' + (r.mediaType === 'video' ? ' ad-pth' : ''), dataset: r.level === 'ad' && r.id != null ? { adid: String(r.id) } : undefined, 'aria-label': (r.mediaType === 'video' ? 'Play the video for ' : 'View the media for ') + r.name },
       r.thumb ? h('img', { src: r.thumb, alt: '', width: 24, height: 24, loading: 'lazy' }) : ic(r.mediaType === 'video' ? 'video' : 'image'));
     if (r.mediaType === 'video') b.append(h('span', { class: 'ad-play sm', 'aria-hidden': 'true' }, ic('play')));
     /* a video plays over the page (kit/admedia.js); a still opens the lightbox */

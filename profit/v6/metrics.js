@@ -1571,17 +1571,49 @@ export async function adsState(brand, win, opts = {}) {
 }
 /** Thumbnails, copy and link for Meta ads, from the ad creative read (account health worker, GET). Chunks of 40 ids; a
     failed chunk leaves those ads without a thumbnail. Sample world: none (cards show the placeholder).
+    The worker answers stored covers for any number of ids but looks up at most CREATIVE_FILL (10) new ones from Meta
+    per call (account-health adThumbnails). Last 7 days is the range everyone opens, so its ads were stored long ago;
+    any other range (yesterday, 30 days, a custom range, month to date) brings ads not stored yet, and a 40 id call came
+    back with 10 of them and kept that answer for 6 hours (Cole, Dec 1: "Creatives don't load, only on last 7 days").
+    So the ids still without a cover are asked again once, 10 to a call, 4 calls at a time (fillCreatives).
+    { fill: false } returns after the first pass; Ads > Meta paints then and fills in the background.
     -> Map(id -> { thumb, headline, body, link, cta }) */
-export async function adCreatives(ids = []) {
+export const CREATIVE_FILL = 10;
+export async function adCreatives(ids = [], { fill = true } = {}) {
   const out = new Map();
   if (isSample() || !ids.length) return out;
-  const parts = [];
-  for (let i = 0; i < ids.length; i += 40) parts.push(ids.slice(i, i + 40));
-  await Promise.all(parts.map(async p => {
-    const r = await load(`/api/ad-creatives?ads=${enc(p.join(','))}${session().brand ? `&act=${enc(session().brand.id)}` : ''}`, 'ah', { maxAge: 6 * 3600e3 });   // &act: a client read is refused without its brand (ISO-3)
-    Object.entries((r.data && r.data.assets) || {}).forEach(([id, v]) => { if (v) out.set(String(id), { thumb: v.thumb || v.image || v.cover || null, headline: v.headline || null, body: v.body || null, link: v.link || null, cta: v.cta || null }); });
-  }));
+  await Promise.all(chunksOf(ids, 40).map(p => askCreatives(p, out).catch(() => null)));
+  if (fill) await fillCreatives(ids, out);
   return out;
+}
+const chunksOf = (list, n) => { const c = []; for (let i = 0; i < list.length; i += n) c.push(list.slice(i, i + n)); return c; };
+/* one /api/ad-creatives call; each answer goes into out (and into got, when given) */
+async function askCreatives(p, out, got = null, fresh = false) {
+  const act = session().brand ? `&act=${enc(session().brand.id)}` : '';   // &act: a client read is refused without its brand (ISO-3)
+  const r = await load(`/api/ad-creatives?ads=${enc(p.join(','))}${act}`, 'ah', { maxAge: 6 * 3600e3, fresh });
+  Object.entries((r.data && r.data.assets) || {}).forEach(([id, v]) => {
+    if (!v) return;
+    const c = { thumb: v.thumb || v.image || v.cover || null, headline: v.headline || null, body: v.body || null, link: v.link || null, cta: v.cta || null };
+    out.set(String(id), c); if (got) got.set(String(id), c);
+  });
+}
+/** The second pass: every id in ids that `have` holds no cover for, asked once, 10 to a call (the worker's own fill
+    limit), 4 calls at a time, no loop. alive(): false stops it before the next 4 (a route change or brand switch);
+    onBatch(Map of the covers that call brought) after each call, for a page that swaps covers in place.
+    -> have, filled in */
+export async function fillCreatives(ids = [], have = new Map(), { alive = () => true, onBatch = null } = {}) {
+  if (isSample()) return have;
+  const fill = chunksOf(ids.filter(id => !(have.get(String(id)) || {}).thumb), CREATIVE_FILL);
+  for (let i = 0; i < fill.length; i += 4) {
+    if (!alive()) return have;
+    await Promise.all(fill.slice(i, i + 4).map(async p => {
+      const got = new Map();
+      /* fresh: a fill call must reach the worker, never a kept answer that had no cover */
+      await askCreatives(p, have, got, true).catch(() => null);
+      if (got.size && onBatch && alive()) onBatch(got);
+    }));
+  }
+  return have;
 }
 
 /** One ad day by day: [{ date, spend, impressions, reach, clicks, ctr, frequency, revenue, purchases, pending }] (the
