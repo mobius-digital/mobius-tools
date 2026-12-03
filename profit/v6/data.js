@@ -169,7 +169,10 @@ export function samplePlan({ from, to, week, liveSales, today }) {
     const same = own >= 0 ? -1 : week.findIndex(r => wd(r.date) === wd(date));
     const pick = own >= 0 ? own : same >= 0 ? same : i % week.length;
     const base = +week[pick].sales || 0;
-    const k = date === today && liveSales != null && base > 0 ? liveSales / base : 1;
+    /* a date outside the fixture week also moves by a small fixed amount of its own (a pure function of the date), so
+       the previous period is not the same days again and a compare line reads as its own line */
+    const wob = own >= 0 ? 1 : 0.8 + 0.04 * ((Math.round(Date.parse(date + 'T12:00:00Z') / 864e5) * 7) % 11);
+    const k = date === today && liveSales != null && base > 0 ? liveSales / base : wob;
     return { date, pick, k, sales: base * k };
   });
   const sales = days.reduce((t, d) => t + d.sales, 0);

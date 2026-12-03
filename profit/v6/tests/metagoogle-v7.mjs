@@ -2,7 +2,7 @@
 // (pages/ads/top-v7.js): the headline tiles print the same numbers as the old look's tiles (the same items go in), the
 // spend and sales chart sits before the campaign table, the creative read asks for a cover for every ad on every
 // range (the worker fills only 10 new covers per call, metrics.js adCreatives), empty values read as emptyWord, and
-// the old look is unchanged.
+// the old look is unchanged. The fill pass runs after the page paints and lands in place.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -43,7 +43,7 @@ class El {
   all(fn) { const out = []; const walk = n => n.children.forEach(c => { if (c && c.nodeType === 1) { if (fn(c)) out.push(c); walk(c); } }); walk(this); return out; }
   byClass(c) { return this.all(x => x.className.split(' ').includes(c)); }
   querySelector(sel) { return sel.startsWith('.') ? this.byClass(sel.slice(1))[0] || null : this.all(c => c.tagName === sel.toUpperCase())[0] || null; }
-  querySelectorAll(sel) { return sel.startsWith('.') ? this.byClass(sel.slice(1)) : []; }
+  querySelectorAll(sel) { const m = /^\.([\w-]+)\[data-([\w-]+)="([^"]*)"\]$/.exec(sel); if (m) return this.byClass(m[1]).filter(n => String(n.dataset[m[2]]) === m[3]); return sel.startsWith('.') ? this.byClass(sel.slice(1)) : []; }
   closest() { return null; }
 }
 globalThis.document = { createElement: t => new El(t), createElementNS: (ns, t) => new El(t), createTextNode: t => ({ nodeType: 3, text: String(t) }), getElementById: () => null, querySelector: () => null, querySelectorAll: () => [], body: new El('body'), head: new El('head'), documentElement: new El('html'), addEventListener() {}, removeEventListener() {}, contains: () => true, activeElement: null };
@@ -184,10 +184,88 @@ await ok('creatives: ids the first answer left without a cover are asked again, 
 await ok('creatives: the Meta read asks for covers for its own range on yesterday, 30 days, a custom range and month to date', () => {
   const s = src('pages/ads/meta-view.js');
   assert.match(s, /const rows = rowsTree \|\| tree;\r?\n\s+const adIds = flattenAds\(rows\.campaigns \|\| \[\]\)/);
-  assert.match(s, /adCreatives\(adIds\)/);
+  assert.match(s, /adCreatives\(adIds, \{ fill: false \}\)/);
+  assert.match(s, /fillCovers\(el, baseRows, d\);/);
   for (const preset of ['yesterday', '30d', 'mtd']) { const w = windowFor(nl(), { preset }, NOW); assert.equal(adRowsWindow(w), w, preset + ' reads its own rows'); }
   const c = windowFor(nl(), { preset: 'custom', from: '2026-10-01', to: '2026-10-15' }, NOW);
   assert.equal(adRowsWindow(c), c);
+});
+
+/* ---------- the cover fill runs after the page paints ---------- */
+const D = await import('../data.js');
+const MV = await import('../pages/ads/meta-view.js');
+/* a live-like reader: fixtures for every read, the creative read answers nothing on the first pass and holds the
+   fill calls until released (Lucky: one 10 id fill call takes about 11s) */
+function liveReader() {
+  const st = { hold: false, fillCalls: 0, done: 0, release: null };
+  const gate = new Promise(r => { st.release = r; });
+  D.setReader(async (p, { worker }) => {
+    if (p.startsWith('/api/ad-creatives')) {
+      if (!st.hold) return { assets: {} };
+      st.fillCalls++;
+      await gate;
+      const ids = decodeURIComponent(p.split('ads=')[1].split('&')[0]).split(',');
+      st.done++;
+      return { assets: Object.fromEntries(ids.map(id => [id, { thumb: 'https://x/' + id + '.webp' }])) };
+    }
+    const f = D.fixtureFor(p, worker);
+    if (!f) throw Object.assign(new Error('No sample fixture for ' + worker + ' ' + p), { status: 0 });
+    return D.shapeSample(await D.fixture(f.name), f);
+  });
+  return st;
+}
+await ok('creatives: the tiles and the table paint before the cover fill answers, the fill then lands in place', async () => {
+  setLook(true);
+  const st = liveReader();
+  const win = WEEK(), ctx = ctxFor(win);
+  const d = await MV.loadMeta(ctx);
+  assert.ok(d.adIds.length > 0, 'ad ids read');
+  assert.ok(d.adIds.every(id => !(d.creatives.get(String(id)) || {}).thumb), 'the first pass brought no cover');
+  st.hold = true;
+  const el = new El('div');
+  MV.renderMeta(el, ctx, d);
+  assert.equal(byCls(el, 'ads7-tiles').length, 1, 'tiles painted');
+  assert.equal(byCls(el, 'ads7-chart').length, 1, 'chart painted');
+  await tick();
+  assert.ok(st.fillCalls > 0 && st.fillCalls <= 4, 'the fill is running, 4 calls at a time: ' + st.fillCalls);
+  assert.equal(st.done, 0, 'nothing answered yet, the page is already on screen');
+  st.release();
+  for (let i = 0; i < 20 && d.adIds.some(id => !(d.creatives.get(String(id)) || {}).thumb); i++) await tick();
+  assert.ok(d.adIds.every(id => (d.creatives.get(String(id)) || {}).thumb), 'every ad has its cover after the fill');
+  await useFixtures();
+});
+await ok('creatives: a route change or brand switch (cleanupMeta) abandons the fill before its next calls', async () => {
+  setLook(true);
+  const st = liveReader();
+  const ctx = ctxFor(WEEK());
+  const d = await MV.loadMeta(ctx);
+  /* more ids than one group of 4 calls, none covered */
+  d.adIds = Array.from({ length: 90 }, (_, i) => String(7000 + i));
+  st.hold = true;
+  const el = new El('div');
+  MV.renderMeta(el, ctx, d);
+  await tick();
+  const first = st.fillCalls;
+  assert.equal(first, 4);
+  MV.cleanupMeta();
+  st.release();
+  for (let i = 0; i < 10; i++) await tick();
+  assert.equal(st.fillCalls, 4, 'no call after the page left');
+  assert.equal(d.adIds.filter(id => (d.creatives.get(id) || {}).thumb).length, 40, 'only the 4 calls already out landed');
+  await useFixtures();
+});
+await ok('creatives: a cover that lands swaps into its thumbnail in place', async () => {
+  setLook(true);
+  const st = liveReader();
+  const btn = new El('button'); btn.className = 'tthumb'; btn.dataset.adid = 'a1'; btn.append(new El('svg'));
+  const el = new El('div'); el.append(btn);
+  const rows = [{ id: 'c', level: 'campaign', children: [{ id: 's', level: 'adset', children: [{ id: 'a1', level: 'ad', name: 'A' }] }] }];
+  st.hold = true; st.release();
+  await MV.fillCovers(el, rows, { adIds: ['a1'], creatives: new Map() });
+  assert.equal(rows[0].children[0].children[0].thumb, 'https://x/a1.webp', 'the row keeps it for a later redraw');
+  assert.equal(btn.children[0].tagName, 'IMG');
+  assert.equal(btn.children[0].attrs.src, 'https://x/a1.webp');
+  await useFixtures();
 });
 
 done('metagoogle-v7.mjs');

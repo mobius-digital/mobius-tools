@@ -22,6 +22,7 @@ import { fmtValue, relativeTime, NONE } from '../../fmt.js';
 import { windowFor, compareWindow, addDays, adRowsWindow } from '../../window.js';
 import { dailyChart, fitChart, tapToRead } from './chart.js';
 import { metaPaidRow, adCreatives, metaPacing } from './reads.js';
+import { fillCreatives } from '../../metrics.js';
 import { openAdPanel, openOrdersPanel } from './detail.js';
 import { tileRow, goalUnder, srcChip, healthLine, syncedItem, shortNote, pageNow, setPage, fmtv, platformEmpty, pageCompare, hintAbove, treeFailed, dayHourChart } from './shared.js';
 import { changeList } from './changes.js';
@@ -44,7 +45,9 @@ import { META_PRESETS, presetById, deliveryOf, flattenAds, remainderRow, derive,
 
 let offQuery = null, offSuggest = null;
 /** The page is going: the panel closes and sample mode puts the real write door back. */
-export function cleanupMeta() { closeSuggest(); if (offSuggest) { offSuggest(); offSuggest = null; } if (isSample()) setWriter(null); }
+/* the background cover fill of the page on screen: a new render or leaving the page ends it */
+let fillGen = 0;
+export function cleanupMeta() { fillGen++; closeSuggest(); if (offSuggest) { offSuggest(); offSuggest = null; } if (isSample()) setWriter(null); }
 const isPhone = () => typeof innerWidth !== 'undefined' && innerWidth < 768;
 const LEVEL_NAME = { campaign: 'campaign', adset: 'ad set', ad: 'ad' };
 const NO_TW = 'This brand has no Triple Whale, so only Meta’s own count is available.';
@@ -83,9 +86,10 @@ export async function loadMeta(ctx) {
     return c && c.state !== 'error' && (c.series || []).length ? c.series : null;
   };
   let creatives, hours = null, cmpSeries = null;
-  [creatives, hours, cmpSeries] = await Promise.all([adCreatives(adIds).catch(() => new Map()),
+  /* the first pass only: the page paints on it and renderMeta fills the rest in the background (fillCovers) */
+  [creatives, hours, cmpSeries] = await Promise.all([adCreatives(adIds, { fill: false }).catch(() => new Map()),
     win.days === 1 && win.partial ? metaPacing(b).catch(() => null) : null, cmpRead().catch(() => null)]);
-  return { spend, sales, ro, cp, tree, rowsTree: rows, rowsWin, adList, ch, calls, model, noTw, paid, creatives, hours, cmpSeries: (sales.compareSeries && sales.compareSeries.length ? sales.compareSeries : cmpSeries) };
+  return { spend, sales, ro, cp, tree, rowsTree: rows, rowsWin, adList, ch, calls, model, noTw, paid, creatives, adIds, hours, cmpSeries: (sales.compareSeries && sales.compareSeries.length ? sales.compareSeries : cmpSeries) };
 }
 
 /* ---------- columns ---------- */
@@ -530,6 +534,7 @@ export function renderMeta(el, ctx, d) {
     gateChart('ads-meta', () => tiles),
     chartBlock,
     treeBlock, chBlock));
+  fillCovers(el, baseRows, d);
 
   /* a link with ?sg=side opens the Suggestions panel (on ?sgrow=<key> when set) */
   if (sgNow().sg === 'side') openSuggest(ctx);
@@ -538,4 +543,24 @@ export function renderMeta(el, ctx, d) {
     if (/^ad-/.test(k)) { const id = k.slice(3); const a = flattenAds(baseRows).find(x => x.id === id); if (a) openAd(a); }
     else if (V7 && /^row-/.test(k)) { const id = k.slice(4); const r = [...baseRows, ...baseRows.flatMap(c => c.children || [])].find(x => String(x.id) === id); if (r) openRowV7(r); }
   });
+}
+
+/** The covers the first creative read left out, asked once in the background (metrics.js fillCreatives) after the
+    page has painted. Each answer goes into the rows (so a later redraw keeps it) and into the thumbnails on screen in
+    place (kit/table.js tthumb data-adid), never a full redraw. A new render, cleanupMeta (route change, brand switch)
+    or the page leaving the document stops it. -> the fill's promise (tests) */
+export function fillCovers(el, rows, d) {
+  const gen = ++fillGen;
+  const ids = d && d.adIds ? d.adIds : [];
+  const have = d && d.creatives ? d.creatives : new Map();
+  if (!ids.length || ids.every(id => (have.get(String(id)) || {}).thumb)) return Promise.resolve(have);
+  const alive = () => gen === fillGen && el.isConnected !== false;
+  const byId = new Map();
+  const walk = list => (list || []).forEach(r => { if (r.level === 'ad') { const k = String(r.id); if (!byId.has(k)) byId.set(k, []); byId.get(k).push(r); } walk(r.children); });
+  walk(rows);
+  return fillCreatives(ids, have, { alive, onBatch: got => got.forEach((cr, id) => {
+    (byId.get(id) || []).forEach(r => { if (cr.thumb) r.thumb = cr.thumb; r.creative = cr; });
+    if (!cr.thumb || typeof el.querySelectorAll !== 'function') return;
+    el.querySelectorAll('.tthumb[data-adid="' + id + '"]').forEach(b => { if (!b.querySelector('img')) b.replaceChildren(h('img', { src: cr.thumb, alt: '', width: 24, height: 24, loading: 'lazy' })); });
+  }) }).catch(() => have);
 }

@@ -2,7 +2,8 @@
    meta-view.js and google-view.js ask isV7() first.
      tiles   the headline tiles of Home and Store > Sales (kit/tile.js kpiTile in one even grid, no sparklines): Ad
              spend, Sales, ROAS, Orders, CPA, each with its change chip and the compare period's value under it; ROAS
-             and CPA read "under goal" or "over goal" and print the goal in the foot. The numbers are the ones the
+             and CPA read "under goal" or "over goal" when they miss; the goal itself is the chart's dashed line
+             and the table's subtitle (the new look's tile hides its foot line, so the goal words are not on the tile). The numbers are the ones the
              old look's tiles carry (the same items go in), never worked out again here.
      chart   spend and sales by day (or week or month) against the previous period: spend columns in the light
              orange, sales the orange line, the previous period's sales the gray dashed line, and the goal as the
