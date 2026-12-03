@@ -2014,7 +2014,13 @@ async function syncStripeInner(env, fromYmd, toYmd) {
     const date = centralDate(c.created), month = monthOf(date);
     if (!replay && (date < fromYmd || date > toYmd)) return;
     await saveJob(env,'stripe-charge:'+c.id,'stripe-charge',{id:c.id},'Charge or fee requires reconciliation');
-    if (closed.has(month)) { skippedClosed++; return; }
+    if (closed.has(month)) {
+      skippedClosed++;
+      // Already booked with its fee before the month closed: nothing left to reconcile.
+      const booked=await env.DB.prepare('SELECT fee FROM transactions WHERE stripe_id=?1').bind(c.id).first();
+      if (booked && booked.fee !== null) await finishJob(env,'stripe-charge:'+c.id);
+      return;
+    }
     const cus = typeof c.customer === 'object' && c.customer ? c.customer : null;
     const cusId = cus?.id || (typeof c.customer === 'string' ? c.customer : null);
     const { client, learned } = resolveClient(clients, map, cusId,
@@ -2053,7 +2059,11 @@ async function syncStripeInner(env, fromYmd, toYmd) {
     const date = centralDate(r.created), month = monthOf(date);
     if (!replay && (date < fromYmd || date > toYmd)) return;
     await saveJob(env,'stripe-refund:'+r.id,'stripe-refund',{id:r.id},'Refund awaiting open period');
-    if (closed.has(month)) { skippedClosed++; return; }
+    if (closed.has(month)) {
+      skippedClosed++;
+      if (await env.DB.prepare('SELECT 1 FROM transactions WHERE stripe_id=?1').bind(r.id).first()) await finishJob(env,'stripe-refund:'+r.id);
+      return;
+    }
     const ch = typeof r.charge === 'object' && r.charge ? r.charge : null;
     const cusId = ch ? (typeof ch.customer === 'string' ? ch.customer : ch.customer?.id) : null;
     const client = cusId && map[cusId] ? map[cusId] : null;
