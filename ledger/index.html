@@ -121,8 +121,6 @@ async function boot() {
   try {
     S.boot = await api('/api/boot');
     S.renderedRevision = S.boot.revision;
-    // idempotent: make sure this month's expected recurring rows exist
-    if (moState(nowMonth()) !== 'closed') await api('/api/recurring', { method:'POST', body: JSON.stringify({ month: nowMonth() }) }).catch(()=>{});
     setChip('Live', 'live');
     show(S.view);
   } catch (e) {
@@ -662,7 +660,7 @@ async function loadTxns(){
   if (S.txnMonth !== S.month) S.sel.clear();
   S.txnMonth = S.month;
 }
-const FILTERS = [['all','All'],['in','Money in'],['out','Expenses'],['transfer','Transfers'],['expected','Expected'],['needs','Needs you']];
+const FILTERS = [['all','All'],['in','Money in'],['out','Expenses'],['transfer','Transfers'],['needs','Needs you']];
 /* "Needs you" is the one attention bucket: uncategorized OR missing a receipt.
    Two amber problems, one place to clear them. */
 const needsYou = t => (t.status==='review' && !t.expected)
@@ -1030,6 +1028,7 @@ async function renderTxns(){
     const flag = (t.expected ? '<span class="pill warn">expected</span>'
       : t.status==='review' ? '<span class="pill warn">needs you</span>'
       : t.one_time ? '<span class="pill unk">one-time</span>' : '')
+      + (t.type==='in' && t.date && t.month && t.date.slice(0,7) !== t.month ? ` <span class="src" title="Landed ${fmtDate(t.date)}, counts in ${moName(t.month)}">for ${MONTHS[+t.month.slice(5,7)-1]}</span>` : '')
       + (t.source==='stripe' ? ' <span class="src" title="Synced from Stripe · amount and fee are exact">stripe</span>' : '')
       + (t.plaid_id ? ' <span class="src" title="Came straight from the bank or card feed">bank</span>' : '');
     // The category is editable in place: one dropdown, no modal, and the choice
@@ -1274,6 +1273,9 @@ async function editTxn(id){
       <div><label>Note</label><input id="eNote" value="${esc(t.note||'')}"></div>
     </div>
     ${t.type==='out' ? catSelects(t.bucket||'Other', t.tax_cat||'') : ''}
+    ${t.type==='in' ? `<div class="mrow"><div style="max-width:220px"><label>Counts in</label>
+      <select id="eFor" ${closed?'disabled':''}>${[-3,-2,-1,0,1].map(n => addMonths(t.date.slice(0,7), n)).map(mo => `<option value="${mo}" ${mo===t.month?'selected':''}>${moName(mo)}${moState(mo)==='closed'?' (closed)':''}</option>`).join('')}</select></div>
+      <div class="hint" style="align-self:end">The month this payment is for. It landed ${fmtDate(t.date)}; it counts in the month you pick.</div></div>` : ''}
     ${t.stripe_cus ? `<label class="ck"><input type="checkbox" id="eMap" ${t.status==='review'?'checked':''}><span>Remember: this Stripe customer is the client above<small>Every future payment from them auto-matches · set the vendor to the right client first.</small></span></label>`:''}
     ${t.type==='out' ? `<label class="ck"><input type="checkbox" id="eOne" ${t.one_time?'checked':''}><span>One-time purchase</span></label>`:''}
     ${!closed && (t.type==='out'||t.type==='in') ? `<label class="ck"><input type="checkbox" id="eSelf">
@@ -1296,7 +1298,7 @@ async function editTxn(id){
   if (closed) for (const id of ['eVendor','eNote','eOne','eMap','tTax','eSave']) { const el=$('#'+id); if(el)el.disabled=true; }
   $('#eSave').onclick = async () => {
     const b = { id, vendor: $('#eVendor').value.trim(), note: $('#eNote').value.trim() };
-    if (!closed) { b.amount = +$('#eAmt').value; b.date = $('#eDate').value; }
+    if (!closed) { b.amount = +$('#eAmt').value; b.date = $('#eDate').value; if ($('#eFor')) b.month = $('#eFor').value; }
     if (t.type==='out') {
       b.tax_cat = MSEL.tTax?.value || null;   // bucket follows, server-side
       b.one_time = $('#eOne')?.checked;

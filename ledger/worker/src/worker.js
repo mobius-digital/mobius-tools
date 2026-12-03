@@ -1954,6 +1954,30 @@ async function stripeGet(env, path, params = {}) {
   return j;
 }
 
+/* Which month a client payment is FOR (Cole, 2026-12-02): no placeholder rows,
+ * each real payment is filed under the month it pays for, read from its Stripe
+ * invoice (the subscription line's period, else the invoice date). A payment
+ * with no invoice counts in the month it landed; Cole can change it in the row. */
+async function stripeForMonth(env, c) {
+  const fromInvoice = inv => {
+    if (!inv || typeof inv !== 'object') return null;
+    const line = (inv.lines && inv.lines.data || []).find(l => l.period && l.period.start);
+    const ts = line ? line.period.start : inv.created;
+    return ts ? monthOf(centralDate(ts)) : null;
+  };
+  try {
+    if (c.invoice && typeof c.invoice === 'object') return fromInvoice(c.invoice);
+    if (typeof c.invoice === 'string') return fromInvoice(await stripeGet(env, 'invoices/' + encodeURIComponent(c.invoice)));
+    const pi = typeof c.payment_intent === 'string' ? c.payment_intent : c.payment_intent?.id;
+    if (pi) {
+      const r = await stripeGet(env, 'invoice_payments', { 'payment[type]': 'payment_intent', 'payment[payment_intent]': pi, 'expand[]': ['data.invoice'] });
+      const inv = r.data && r.data[0] && r.data[0].invoice;
+      return fromInvoice(typeof inv === 'string' ? await stripeGet(env, 'invoices/' + encodeURIComponent(inv)) : inv);
+    }
+  } catch (_) { /* no invoice to read: fall back to the landing month */ }
+  return null;
+}
+
 /* Money lands on the day it landed in Cole's timezone, matching the sheet. */
 const centralDate = ts => new Intl.DateTimeFormat('en-CA',
   { timeZone: 'America/Chicago', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(ts * 1000));
@@ -2014,10 +2038,15 @@ async function syncStripeInner(env, fromYmd, toYmd) {
     const date = centralDate(c.created), month = monthOf(date);
     if (!replay && (date < fromYmd || date > toYmd)) return;
     await saveJob(env,'stripe-charge:'+c.id,'stripe-charge',{id:c.id},'Charge or fee requires reconciliation');
-    if (closed.has(month)) {
+    const booked=await env.DB.prepare('SELECT fee, month FROM transactions WHERE stripe_id=?1').bind(c.id).first();
+    /* File it under the month it pays for. If that month is already closed,
+     * it lands in the month it arrived, in Review, so Cole decides once:
+     * reopen that month and move it, or keep it where it landed. */
+    let target = booked ? booked.month : (await stripeForMonth(env, c)) || month, late = null;
+    if (!booked && closed.has(target) && target !== month) { late = target; target = month; }
+    if (closed.has(target)) {
       skippedClosed++;
       // Already booked with its fee before the month closed: nothing left to reconcile.
-      const booked=await env.DB.prepare('SELECT fee FROM transactions WHERE stripe_id=?1').bind(c.id).first();
       if (booked && booked.fee !== null) await finishJob(env,'stripe-charge:'+c.id);
       return;
     }
@@ -2030,7 +2059,7 @@ async function syncStripeInner(env, fromYmd, toYmd) {
     const prior=await env.DB.prepare('SELECT id FROM transactions WHERE stripe_id=?1').bind(c.id).first();
     if (!prior) {
       const candidates=await env.DB.prepare("SELECT id FROM transactions WHERE month=?1 AND vendor=?2 AND type='in' AND expected=0 AND stripe_id IS NULL AND source IN ('recurring','manual')")
-        .bind(month,vendor).all();
+        .bind(target,vendor).all();
       if(candidates.results.length) {
         await saveJob(env,'stripe-duplicate:'+c.id,'stripe-duplicate',{charge:c.id,candidateIds:candidates.results.map(r=>r.id)},'Review payment provenance before import');
         review++; return;
@@ -2041,18 +2070,19 @@ async function syncStripeInner(env, fromYmd, toYmd) {
       (date, month, type, vendor, amount, bucket, tax_cat, note, status, source, stripe_id, stripe_cus, fee)
       VALUES (?1, ?2, 'in', ?3, ?4, 'Revenue', 'Client revenue', ?5, ?6, 'stripe', ?7, ?8, ?9)
       ON CONFLICT(stripe_id) WHERE stripe_id IS NOT NULL DO UPDATE SET fee=COALESCE(excluded.fee, transactions.fee)`)
-      .bind(date, month, vendor, round2(c.amount / 100),
-            client ? null : 'New Stripe customer — pick the client and Ledger remembers it',
-            client ? 'ok' : 'review', c.id, cusId, fee).run();
-    if (res.meta.changes) { if(!prior)added++; touched.add(month); if (!client) review++; }
+      .bind(date, target, vendor, round2(c.amount / 100),
+            late ? `Pays for ${late}, which is closed. Reopen ${late} and set this row's month to ${late}, or keep it in ${target}.`
+              : client ? null : 'New Stripe customer — pick the client and Ledger remembers it',
+            client && !late ? 'ok' : 'review', c.id, cusId, fee).run();
+    if (res.meta.changes) { if(!prior)added++; touched.add(target); if (!client || late) review++; }
     if(fee !== null) await finishJob(env,'stripe-charge:'+c.id);
   };
   const pendingCharges=await env.DB.prepare("SELECT payload FROM ledger_jobs WHERE kind='stripe-charge' AND status='pending'").all();
   for(const job of pendingCharges.results) {
-    const charge=await stripeGet(env,'charges/'+encodeURIComponent(JSON.parse(job.payload).id),{'expand[]':['balance_transaction','customer']});
+    const charge=await stripeGet(env,'charges/'+encodeURIComponent(JSON.parse(job.payload).id),{'expand[]':['balance_transaction','customer','invoice']});
     await handleCharge(charge,true);
   }
-  await walk('charges',['data.balance_transaction','data.customer'],handleCharge);
+  await walk('charges',['data.balance_transaction','data.customer','data.invoice'],handleCharge);
 
   const handleRefund=async(r,replay=false)=>{
     if (r.status && r.status !== 'succeeded') return;
@@ -2098,9 +2128,6 @@ async function syncStripeInner(env, fromYmd, toYmd) {
         ON CONFLICT(stripe_id) WHERE stripe_id IS NOT NULL DO UPDATE SET amount = ?3`)
         .bind(month + '-01', month, fees, 'stripefees:' + month).run();
     }
-    // a real Stripe payment satisfies that client's pre-created expected row
-    await env.DB.prepare(`DELETE FROM transactions WHERE month = ?1 AND expected = 1 AND type = 'in'
-      AND vendor IN (SELECT vendor FROM transactions WHERE month = ?1 AND source = 'stripe' AND type = 'in')`).bind(month).run();
   }
   return { added, review, skippedClosed, months: [...touched].sort() };
 }
@@ -2187,26 +2214,12 @@ async function payerDeposit(env, t, date, month, vendor, amount) {
   if (!key) return null;
   const clients = [].concat(map[key]).filter(Boolean);
   if (!clients.length) return null;
-  const ph = clients.map((_, i) => '?' + (i + 1)).join(',');
-  const { results: exp } = await env.DB.prepare(`SELECT * FROM transactions WHERE expected = 1 AND type = 'in'
-      AND plaid_id IS NULL AND vendor IN (${ph}) AND date <= ?${clients.length + 1} ORDER BY date, id`)
-    .bind(...clients, date).all();
-  let left = amount;
-  const paid = new Map();
-  for (const e of exp) {
-    if (left < 0.005) break;
-    if ((await monthStatus(env, e.month)) === 'closed') continue;
-    const pay = round2(Math.min(left, e.amount));
-    const rest = round2(e.amount - pay);
-    if (rest < 0.005) await env.DB.prepare('DELETE FROM transactions WHERE id = ?1').bind(e.id).run();
-    else await env.DB.prepare(`UPDATE transactions SET amount = ?2, note = ?3 WHERE id = ?1`)
-      .bind(e.id, rest, `Still owed: $${pay.toFixed(2)} of $${e.amount.toFixed(2)} paid by ${vendor} on ${date}`).run();
-    paid.set(e.vendor, round2((paid.get(e.vendor) || 0) + pay));
-    left = round2(left - pay);
-  }
-  const rows = [...paid].map(([client, amt]) => ({ client, amt, status: 'ok', note: `Paid by bank · ${vendor}` }));
-  if (left >= 0.005) rows.push({ client: clients[0], amt: left, status: 'review',
-    note: `${vendor} paid $${left.toFixed(2)} more than was expected${clients.length > 1 ? ' · which client is it for: ' + clients.join(' or ') + '?' : '.'}` });
+  /* No placeholder rows any more (Cole, 2026-12-02): a known payer's deposit is
+   * simply that client's payment, filed in the month it landed. One payer for
+   * several clients goes to Review so Cole says whose it is. */
+  const rows = [clients.length === 1
+    ? { client: clients[0], amt: amount, status: 'ok', note: `Paid by bank · ${vendor}` }
+    : { client: clients[0], amt: amount, status: 'review', note: `${vendor} paid $${amount.toFixed(2)} · which client is it for: ${clients.join(' or ')}?` }];
   let first = true;
   for (const r of rows) {
     await env.DB.prepare(`INSERT INTO transactions (date, month, type, vendor, amount, bucket, tax_cat, note, status, source, plaid_id)
@@ -2214,7 +2227,7 @@ async function payerDeposit(env, t, date, month, vendor, amount) {
       .bind(date, month, r.client, r.amt, r.note, r.status, first ? t.transaction_id : null).run();
     first = false;
   }
-  return rows.some(r => r.status === 'review') ? 'added-review' : 'confirmed-expected';
+  return rows.some(r => r.status === 'review') ? 'added-review' : 'added';
 }
 
 /**
@@ -3593,7 +3606,15 @@ const LEDGER = {
             next.date = b.date; next.month = nm;
           }
           if (b.amount !== undefined && Number.isFinite(Number(b.amount))) next.amount = round2(Number(b.amount));
-        } else if (b.date !== undefined || b.amount !== undefined) {
+          /* A client payment counts in the month it pays for, not the day it
+           * landed: the date stays the real date, the month is the choice. */
+          if (b.month !== undefined && cur.type === 'in') {
+            if (!validMonth(b.month)) return json({ error: 'month=YYYY-MM' }, 400);
+            if (b.month !== cur.month && (await monthStatus(env, b.month)) === 'closed')
+              return json({ error: `${b.month} is closed. Reopen it first, then move this payment into it.` }, 400);
+            next.month = b.month;
+          }
+        } else if (b.date !== undefined || b.amount !== undefined || b.month !== undefined) {
           return json({ error: `${cur.month} is closed — reopen it to change amounts or dates.` }, 400);
         }
         // learning: naming a Stripe customer's client once teaches the sync forever
@@ -3849,6 +3870,10 @@ const LEDGER = {
         if (!month) return json({ error: 'month=YYYY-MM' }, 400);
         if ((await monthStatus(env, month)) === 'closed') return json({ error: 'month is closed' }, 400);
         await env.DB.prepare('INSERT OR IGNORE INTO months (month, status) VALUES (?1, \'open\')').bind(month).run();
+        /* RETIRED 2026-12-02 (Cole): no placeholder rows for clients either.
+         * Only real money gets a line; each payment carries the month it is
+         * for, and "who hasn't paid" is worked out from the client list. */
+        if (!b.legacy) return json({ ok: true, created: 0, retired: true });
         /* EXPECTED IS FOR REVENUE ONLY (Cole's call, 2026-09-09, and he is
          * right). Expenses arrive on their own from the bank feed, so a
          * pre-created expense row is a prediction of something automatic:
