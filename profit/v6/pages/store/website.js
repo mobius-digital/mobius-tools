@@ -13,6 +13,8 @@ import { GALLERY_CSS } from '../gallery/style.js';
 import { websiteRead, drillRead } from './reads.js';
 import { pageName, pageKind, viewOf } from './model.js';
 import { storeStyles } from './style.js';
+import { isV7 } from '../../look.js';
+import { renderWebsiteV7 } from './website7.js';
 
 const isPhone = () => typeof matchMedia === 'function' && matchMedia('(max-width: 600px)').matches;
 
@@ -116,6 +118,8 @@ export default {
     const f = d.funnel;
     ctx.setHead({ title: 'Website', asOf: f ? f.asOf : null, sources: f && f.source ? [{ id: f.source.id, name: f.source.name, asOf: f.asOf ? Date.parse(f.asOf) : null, state: f.state === 'ok' ? 'ok' : 'error' }] : [] });
     if (d.agency) { el.append(empty({ title: 'Pick a brand', text: 'Store pages read one brand at a time. Pick one at the top.' })); return; }
+    /* the new look: one page with no view picker (website7.js), sharing this look's tiles */
+    if (isV7()) { renderWebsiteV7(el, ctx, d, { tiles: () => tiles(ctx, f) }); return; }
     let view = viewOf(crossNow().view);
     const body = h('div', { class: 'st' });
     const segFor = () => segmented([{ id: 'funnel', label: 'Funnel' }, { id: 'pages', label: 'Landing pages' }], view, id => { view = id; setQuery({ view: id }); draw(); }, { label: 'Website view', size: 'sm' });
