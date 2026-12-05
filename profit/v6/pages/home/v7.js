@@ -240,7 +240,7 @@ export class Home7 {
         dp != null ? stateChip(dp >= 0 ? 'good' : 'bad', (dp >= 0 ? 'Up ' : 'Down ') + Math.abs(Math.round(dp * 100)) + '% ' + (cmp === 'year' ? 'vs last year' : cmp === 'week' ? 'vs a week back' : 'vs the period before')) : null);
       const cur = (sales.series || []).map(p => ({ label: dow(p.date) + ', ' + md(p.date), value: p.value }));
       const prev = (sales.compareSeries || []).map(p => ({ label: md(p.date), value: p.value }));
-      if (cur.length > 1) line.replaceChildren(heroLine({ cur, prev, fmt: money, from: md(w.from), to: md(w.to), legend: [winText(w), cmp === 'none' ? '' : cmp === 'year' ? 'Last year' : 'The period before'] }));
+      if (cur.length > 1) line.replaceChildren(heroLine({ cur, prev, fmt: money, axis: short, from: md(w.from), to: md(w.to), legend: [winText(w), cmp === 'none' ? '' : cmp === 'year' ? 'Last year' : 'The period before'] }));
       else line.replaceChildren(h('p', { class: 'l7-hero-one' }, w.partial ? 'Today so far. The day by hour is in Today so far below.' : 'One day: the hours are in Today so far below.'));
     })().catch(() => big.replaceChildren(h('span', { class: 'l7-num l7-hn' }, 'No data')));
     (async () => {

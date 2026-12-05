@@ -19,7 +19,11 @@
      lineChart / stackBar / donut / funnel / heatmap / spark   the other chart types, all on the one tooltip
      stateBox / skeleton7 / loading7 / staleTag / relTime      empty, filtered, loading, stale, error, no access
      toast7({...})              a toast from its edge, 4s or more, role=status, Undo, swipe away
-     dateMenu(anchor, {...})    the date range pick list
+     dateMenu(anchor, {...})    the date range pick list, with Custom range (customRange)
+     field({...})               a labeled form field: input, select, date; checked when left; disabled says why
+     withTable(chart, table)    the Chart / Table switch every chart carries
+     channelLines({...})        one line per channel (Meta, Google, Amazon, TikTok Shop...), one crosshair
+     stateParam / byState       ?state=empty in the address shows that state on a card, for review
    Nothing here reads data or writes anywhere; pages pass what to draw. */
 
 import { h, ic } from './v7-dom.js';
@@ -194,15 +198,19 @@ export function barChart({ points = [], axis = v => String(v), legend = null, be
 /* ---------- the hero line ---------- */
 /** cur / prev: [{ label, value, tip }] (prev may be shorter or empty). Draws the area, the line, the dashed last
     period and a crosshair that follows the pointer or the finger. */
-export function heroLine({ cur = [], prev = [], legend = ['This period', 'Last period'], from = '', to = '', fmt = v => String(v) } = {}) {
+export function heroLine({ cur = [], prev = [], legend = ['This period', 'Last period'], from = '', to = '', fmt = v => String(v), axis } = {}) {
   const n = cur.length;
-  const top = Math.max(...cur.map(p => +p.value || 0), ...prev.map(p => +p.value || 0), 1) * 1.08;
+  const top = niceTop(Math.max(...cur.map(p => +p.value || 0), ...prev.map(p => +p.value || 0), 1)); // a round top, so the three axis lines read as round numbers
   const X = i => (n <= 1 ? 50 : (i / (n - 1)) * 100), Y = v => 100 - ((+v || 0) / top) * 100;
   const path = arr => arr.map((p, i) => (i ? 'L' : 'M') + X(i).toFixed(2) + ' ' + Y(p.value).toFixed(2)).join(' ');
   const svg = `<svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">${n > 1 ? `<path class="sa" d="${path(cur)} L100 100 L0 100 Z"/>` : ''}${prev.length > 1 ? `<path class="sp" d="${path(prev.slice(0, n))}"/>` : ''}${n > 1 ? `<path class="sl" d="${path(cur)}"/>` : ''}</svg>`;
   const box = h('div', { class: 'l7-hsv', tabindex: '0', role: 'img', 'aria-label': legend[0] + ' by day' });
   box.innerHTML = svg;
   const xl = h('i', { class: 'xl' }), xd = h('i', { class: 'xd' });
+  const ax = axis || fmt;
+  // quiet y-axis: three lines (0, half, top) with their values, like the bar charts
+  const grid = h('div', { class: 'l7-hgrid', 'aria-hidden': 'true' }, [1, 0.5, 0].map(f => h('i', { class: f === 0 ? 'base' : '', style: `top:${(100 - f * 100).toFixed(1)}%` }, h('span', null, ax(top * f)))));
+  box.prepend(grid);
   box.append(xl, xd);
   let k = -1;
   const show = i => {
@@ -324,7 +332,7 @@ export function sheet7({ title, body, wide = false, onClose } = {}) {
 }
 /** The metric pop-up: the number big, what window it covers, its parts as rows, a plain read, actions. */
 export function metricPop({ title, value, win, rows = [], text, actions = [] } = {}) {
-  return sheet7({ title, body: h('div', null,
+  return sheet7({ title, body: h('div', { class: 'l7-mpop' },
     value != null ? h('span', { class: 'l7-num' }, value) : null,
     win ? h('span', { class: 'l7-win' }, win) : null,
     rows.length ? well('l7-kv', rows.map(([k, v]) => h('div', null, h('span', null, k), h('b', null, v)))) : null,
@@ -383,13 +391,14 @@ export function aiCard({ moves = [], read, head, none = 'Nothing to change right
     };
     const yes = btn('Yes', { kind: 'yes', aria: 'Yes: ' + m.title, onClick: () => (m.onYes ? m.onYes(r => r !== false && finish(typeof r === 'string' ? r : 'Done', false, null)) : finish('Done')) });
     const no = btn('Not now', { kind: 'no', aria: 'Not now: ' + m.title, onClick: () => (m.onNo ? m.onNo(r => r !== false && finish('Not now', true, null)) : finish('Not now', true, () => {})) });
-    const why = btn('', { kind: 'ico', icon: 'info', aria: 'Why: ' + m.title, onClick: () => m.onWhy && m.onWhy() });
+    const why = btn('Why', { kind: 'quiet', aria: 'Why: ' + m.title, onClick: () => m.onWhy && m.onWhy() });
     const canAct = m.canAct !== false;
-    const thumb = m.thumb === false ? null : h('div', { class: 'l7-thumb', 'aria-hidden': 'true' }, m.thumb ? h('img', { src: m.thumb, alt: '', loading: 'lazy' }) : [ic(m.icon || 'image'), m.kind || '']);
+    // the ad's own picture when there is one; no empty well inside the tile (never card > tile > well)
+    const thumb = m.thumb ? h('div', { class: 'l7-thumb', 'aria-hidden': 'true' }, h('img', { src: m.thumb, alt: '', loading: 'lazy' })) : null;
     const row = h('div', { class: 'l7-tile l7-move' + (thumb ? '' : ' nothumb') }, thumb,
       h('div', { class: 'l7-mm' },
         h('div', { class: 'l7-mbody' },
-          h('div', { class: 'l7-mh' }, h('h3', null, m.title), m.worth ? h('span', { class: 'l7-worth' + (m.worthTone === 'cut' ? ' cut' : '') }, m.worth) : null),
+          h('div', { class: 'l7-mh' }, h('h3', null, m.kind && !m.thumb ? h('span', { class: 'l7-mk' }, m.kind) : null, m.title), m.worth ? h('span', { class: 'l7-worth' + (m.worthTone === 'cut' ? ' cut' : '') }, m.worth) : null),
           m.reason ? h('p', null, m.reason) : null,
           h('div', { class: 'l7-acts' }, canAct ? yes : null, canAct ? no : null, why)),
         after));
@@ -619,7 +628,96 @@ export const RANGES = [
   { id: 'mtd', label: 'Month to date' }, { id: 'lm', label: 'Last month' }, { id: '90d', label: 'Last 90 days', note: 'Bars by week' }, { id: 'ytd', label: 'Year to date', note: 'Bars by month' },
 ];
 /** The date range pick list, from the date chip. value: a RANGES id; onPick(id). custom: false shows Custom range as soon. */
-export function dateMenu(anchor, { value = '30d', onPick, compare } = {}) {
+export function dateMenu(anchor, { value = '30d', onPick, onCustom, compare, today, first } = {}) {
   menu(anchor, { title: 'Date range', note: compare ? 'Compared with ' + compare : null,
-    items: [...RANGES.map(r => ({ label: r.label, note: r.note, checked: r.id === value, onPick: () => onPick && onPick(r.id) })), { label: 'Custom range', soon: true, disabled: true }] });
+    items: [...RANGES.map(r => ({ label: r.label, note: r.note, checked: r.id === value, onPick: () => onPick && onPick(r.id) })),
+      { label: 'Custom range', note: 'Pick a start and an end', checked: value === 'custom', onPick: () => customRange({ today, first, onApply: (a, b) => { onCustom ? onCustom(a, b) : onPick && onPick('custom', a, b); } }) }] });
 }
+/** Custom range: two dates in a sheet, checked when a field is left and on Apply. today / first: 'YYYY-MM-DD' limits. */
+export function customRange({ from = '', to = '', today, first, onApply } = {}) {
+  const max = today || new Date().toISOString().slice(0, 10);
+  const a = field({ label: 'From', type: 'date', value: from, max, min: first, required: true });
+  const b = field({ label: 'To', type: 'date', value: to || max, max, min: first, required: true });
+  const check = () => {
+    const x = a.input.value, y = b.input.value;
+    a.setError(!x ? 'Pick a start date.' : first && x < first ? 'Data starts ' + first + '.' : '');
+    b.setError(!y ? 'Pick an end date.' : y > max ? 'The end cannot be after today.' : x && y < x ? 'The end is before the start.' : '');
+    return !a.error() && !b.error();
+  };
+  const apply = btn('Use this range', { kind: 'yes', onClick: () => { if (check()) { s.close(); onApply && onApply(a.input.value, b.input.value); } } });
+  const s = sheet7({ title: 'Custom range', body: h('div', { class: 'l7-form' }, h('p', null, 'Compared with the same number of days before it.'), a.el, b.el, h('div', { class: 'l7-sh-acts' }, apply, btn('Cancel', { kind: 'quiet', onClick: () => s.close() }))) });
+  return s;
+}
+
+/* ---------- forms ---------- */
+let FID = 0;
+/** A labeled field (DESIGN 5f): the label above, never a placeholder as the label, a hint, checked when the field is
+    left (validate(value) returns an error sentence or ''). type: text, number, date, email or 'select' with options. */
+export function field({ label, type = 'text', value = '', hint, options = [], disabled = false, why, validate, required = false, min, max, placeholder, onInput } = {}) {
+  const id = 'l7f' + (++FID), hid = id + '-h', eid = id + '-e';
+  const input = type === 'select'
+    ? h('select', { id, class: 'l7-in', disabled: disabled ? '' : null, 'aria-describedby': hid + ' ' + eid }, options.map(o => { const op = h('option', { value: o.value ?? o }, o.label ?? o); if ((o.value ?? o) === value) op.selected = true; return op; }))
+    : h('input', { id, class: 'l7-in', type, value: value ?? '', disabled: disabled ? '' : null, min, max, placeholder, required: required ? '' : null, 'aria-describedby': hid + ' ' + eid, inputmode: type === 'number' ? 'decimal' : null });
+  const err = h('span', { class: 'l7-err', id: eid, role: 'alert' });
+  const el = h('div', { class: 'l7-field' + (disabled ? ' off' : '') }, h('label', { for: id }, label), type === 'select' ? h('span', { class: 'l7-sel' }, input, ic('chevron')) : input,
+    h('span', { class: 'l7-hint', id: hid }, disabled && why ? why : hint || ''), err);
+  let msg = '';
+  const setError = m => { msg = m || ''; err.textContent = msg; el.classList.toggle('bad', !!msg); input.setAttribute('aria-invalid', msg ? 'true' : 'false'); };
+  const run = () => setError(validate ? validate(input.value) : required && !input.value ? label + ' is needed.' : '');
+  input.addEventListener('blur', run);
+  input.addEventListener('input', () => { if (msg) run(); onInput && onInput(input.value); });
+  return { el, input, setError, error: () => msg, check: () => { run(); return !msg; } };
+}
+
+/* ---------- table view ---------- */
+/** Every chart has a table view (DESIGN 5g): a Chart / Table switch above it, the table built only when asked for.
+    table: { cols, rows, total } for table7 (compact rows). */
+export function withTable(chart, table, { label = 'Show as' } = {}) {
+  const box = h('div', { class: 'l7-view' });
+  let tbl = null;
+  const sw = seg({ items: ['Chart', 'Table'], value: 'Chart', label, onChange: v => {
+    if (v === 'Table') { tbl = tbl || table7({ density: 'compact', ...table }); box.replaceChildren(tbl); } else box.replaceChildren(chart);
+  } });
+  box.append(chart);
+  return h('div', { class: 'l7-withtbl' }, h('div', { class: 'l7-view-sw' }, sw), box);
+}
+
+/* ---------- several lines, one per channel ---------- */
+/** One line per channel, colored by the channel (never by rank), one y-axis, a legend, one crosshair whose tooltip
+    lists every channel at that day. series: [{ label, color, values: [numbers] }]; labels: x labels. */
+export function channelLines({ series = [], labels = [], fmt = v => String(v), axis, label = 'Sales by channel', height = 240 } = {}) {
+  const n = labels.length, ax = axis || fmt;
+  const top = niceTop(Math.max(1, ...series.flatMap(s => s.values.map(v => +v || 0))));
+  const X = i => (n <= 1 ? 50 : (i / (n - 1)) * 100), Y = v => 100 - ((+v || 0) / top) * 100;
+  const svg = `<svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">${series.map(s => `<path class="ml" stroke="${s.color}" d="${s.values.map((v, i) => (i ? 'L' : 'M') + X(i).toFixed(2) + ' ' + Y(v).toFixed(2)).join(' ')}"/>`).join('')}</svg>`;
+  const box = h('div', { class: 'l7-hsv l7-mlv', tabindex: '0', role: 'img', 'aria-label': label + ': ' + series.map(s => s.label + ' ' + fmt(s.values.reduce((a, v) => a + (+v || 0), 0))).join(', '), html: svg });
+  box.prepend(h('div', { class: 'l7-hgrid', 'aria-hidden': 'true' }, [1, 0.5, 0].map(f => h('i', { class: f === 0 ? 'base' : '', style: `top:${(100 - f * 100).toFixed(1)}%` }, h('span', null, ax(top * f))))));
+  const xl = h('i', { class: 'xl' }); box.append(xl);
+  const dots = series.map(s => { const d = h('i', { class: 'xd md', style: `background:${s.color}` }); box.append(d); return d; });
+  let k = -1;
+  const show = i => {
+    if (i < 0) { box.classList.remove('on'); hideTip(); k = -1; return; }
+    k = i; const r = box.getBoundingClientRect(), x = (X(i) / 100) * r.width;
+    xl.style.transform = `translateX(${x}px)`;
+    series.forEach((s, j) => { dots[j].style.transform = `translate(${x}px, ${(Y(s.values[i]) / 100) * r.height}px)`; });
+    box.classList.add('on');
+    const ys = Math.min(...series.map(s => Y(s.values[i])));
+    showTip(r.left + x, r.top + (ys / 100) * r.height, { t: labels[i], v: series.map(s => s.label + ' ' + fmt(s.values[i])).join(', ') });
+  };
+  const at = cx => { const r = box.getBoundingClientRect(); return Math.round(Math.max(0, Math.min(1, (cx - r.left) / r.width)) * (n - 1)); };
+  box.addEventListener('pointermove', e => show(at(e.clientX)));
+  box.addEventListener('pointerdown', e => show(at(e.clientX)));
+  box.addEventListener('pointerleave', () => show(-1));
+  box.addEventListener('blur', () => show(-1));
+  box.addEventListener('keydown', e => { if (e.key === 'ArrowRight') { show(Math.min(n - 1, k + 1)); e.preventDefault(); } else if (e.key === 'ArrowLeft') { show(Math.max(0, k < 0 ? n - 1 : k - 1)); e.preventDefault(); } else if (e.key === 'Escape') show(-1); });
+  const key = h('div', { class: 'l7-key' }, series.map(s => h('span', null, h('i', { style: `background:${s.color}` }), s.label)));
+  const wrap = h('div', { class: 'l7-linec l7-mline', style: `height:${height}px` }, key, box, h('div', { class: 'l7-hsx', 'aria-hidden': 'true' }, h('span', null, labels[0] || ''), h('span', null, labels[n - 1] || '')));
+  return wrap;
+}
+
+/* ---------- states by address ---------- */
+export const STATES = ['empty', 'filtered', 'loading', 'stale', 'error', 'noaccess'];
+/** The state a card should show for review (?state=empty), or null. */
+export function stateParam() { try { const v = new URLSearchParams(location.search).get('state'); return STATES.includes(v) ? v : null; } catch { return null; } }
+/** draw(): the card body. states: { empty: node, ... }. With ?state=X in the address the card shows that state instead. */
+export function byState(draw, states = {}) { const s = stateParam(); return s && states[s] ? (typeof states[s] === 'function' ? states[s]() : states[s]) : draw(); }

@@ -412,8 +412,8 @@ button.l7-tile:active { transform: scale(.985); }
 .l7-gl.base { border-top-style: solid; }
 .l7-gl span { position: absolute; left: -48px; top: -9px; font-size: var(--t1); font-weight: 500; color: var(--muted); }
 .l7-cols { position: absolute; inset: 0; display: grid; touch-action: pan-y; }
-.l7-col { position: relative; height: 100%; border: 0; background: none; padding: 0 6px; display: flex; align-items: flex-end; border-radius: var(--r3); transition: transform var(--d-press) var(--ease-out); }
-.l7-cols.mid .l7-col { padding: 0 3px; } .l7-cols.thin .l7-col { padding: 0 1.5px; }
+.l7-col { position: relative; height: 100%; border: 0; background: none; padding: 0 1px; display: flex; align-items: flex-end; border-radius: var(--r3); transition: transform var(--d-press) var(--ease-out); }
+.l7-cols.mid .l7-col, .l7-cols.thin .l7-col { padding: 0 1px; }  /* 2px between bars, at every density (DESIGN 5g) */
 .l7-col:active { transform: scale(.985); }
 .l7-bw { position: relative; z-index: 1; display: block; width: 100%; height: var(--h); transition: opacity var(--d-fast) ease; }
 .l7-cols.hov .l7-col:not(.hot):not(.sel) .l7-bw { opacity: .6; }
@@ -426,8 +426,8 @@ button.l7-tile:active { transform: scale(.985); }
 .l7-col.best.hot .l7-bar, .l7-col.best.sel .l7-bar { background: linear-gradient(180deg, color-mix(in oklab, var(--ember-hi) 78%, #FFF), var(--ember)); }
 .l7-col.sel .l7-bar { outline: 2px solid var(--ink); outline-offset: 2px; }
 .l7-col.next .l7-bar { height: 10px; background: none; box-shadow: none; border: 1.5px dashed var(--muted); opacity: .6; }
-.l7-prev { position: absolute; left: 6px; right: 6px; bottom: 0; height: var(--p); border: 1.5px dashed var(--muted); border-bottom: 0; border-radius: 4px 4px 0 0; opacity: 0; pointer-events: none; }
-.l7-cols.mid .l7-prev { left: 3px; right: 3px; }
+.l7-prev { position: absolute; left: 1px; right: 1px; bottom: 0; height: var(--p); border: 1.5px dashed var(--muted); border-bottom: 0; border-radius: 4px 4px 0 0; opacity: 0; pointer-events: none; }
+
 .l7-col.up .l7-prev { z-index: 2; border: 0; border-top: 2px solid var(--bar-ground); border-radius: 0; }
 .in .l7-prev { opacity: .7; transition: opacity .5s ease 1s; }
 .in .l7-col.up .l7-prev { opacity: 1; }
@@ -487,12 +487,12 @@ button.l7-tile:active { transform: scale(.985); }
 .l7-soon { font-style: normal; font-size: var(--t1); font-weight: 600; padding: 3px 9px; border-radius: var(--pill); background: color-mix(in oklab, var(--ink) 8%, transparent); color: var(--ink-2); }
 
 /* ---------- sheet: side panel on a desk, bottom sheet on a phone (grab, rubber band, flick) ---------- */
-.l7-scrim { position: fixed; inset: 0; z-index: 90; background: var(--scrim); opacity: 0; pointer-events: none; transition: opacity .25s ease; }
+.l7-scrim { position: fixed; inset: 0; z-index: 90; background: var(--scrim); opacity: 0; pointer-events: none; transition: opacity var(--d-sheet-out) ease; }
 .l7-sheet { position: fixed; z-index: 91; right: 16px; top: 16px; max-height: calc(100dvh - 32px); width: 420px; max-width: calc(100% - 32px); outline: 0; border-radius: var(--r1); padding: 12px; color: var(--ink); font-family: var(--sans);
   background: linear-gradient(180deg, var(--surface), var(--surface-b)); box-shadow: var(--sh-card); transform: translateX(calc(100% + 40px)); transition: transform var(--d-sheet-out) var(--ease-slide), visibility 0s linear var(--d-sheet-out);
   display: flex; flex-direction: column; overflow: auto; visibility: hidden; }
 .l7-sheet.wide { width: 560px; }
-.l7-sheets-open .l7-scrim { opacity: 1; pointer-events: auto; }
+.l7-sheets-open .l7-scrim { opacity: 1; pointer-events: auto; transition-duration: var(--d-sheet); }
 .l7-sheet.on { transform: none; visibility: visible; transition: transform var(--d-sheet) var(--ease-slide); }
 .l7-grab { display: none; }
 .l7-sh-h { display: flex; align-items: center; gap: 12px; padding: 8px 4px 8px 12px; }
@@ -913,3 +913,59 @@ th[aria-sort="ascending"] .si, th[aria-sort="descending"] .si { opacity: 1; }
 :root[data-look="v7"] .ask-btn .ic { display: none; }
 :root[data-look="v7"] .ask-btn::before { content: ''; width: 14px; height: 14px; border-radius: 50%; border: 2.5px solid var(--ember); box-sizing: border-box; }
 :root[data-look="v7"] .v7-scope-list .menu-i small { display: block; margin-top: 2px; }
+
+/* ---------- kit review 12-05 ---------- */
+/* hero and card line: the quiet y-axis (three lines, values in the left gutter) */
+.l7-hspark:has(.l7-hgrid) .l7-hsv, .l7-hspark:has(.l7-hgrid) .l7-hsx { margin-left: 44px; }
+.l7-hgrid { position: absolute; inset: 0; pointer-events: none; }
+.l7-hgrid i { position: absolute; left: 0; right: 0; border-top: 1px dashed color-mix(in oklab, var(--hero-ink, var(--ink)) 14%, transparent); }
+.l7-hgrid i.base { border-top-style: solid; }
+.l7-hgrid span { position: absolute; left: -44px; top: -9px; font-size: var(--t1); font-weight: 500; font-style: normal; color: var(--hero-ink-2, var(--muted)); }
+/* x labels: day count under the label at the label size, never 10px */
+.l7-xl small { font-size: var(--t1); }
+/* a phone labels every other bar when there are more than six */
+@media (max-width: 600px) { .l7-xl:has(> span:nth-child(7)) > span:nth-child(even) { visibility: hidden; } }
+/* Windows High Contrast keeps the edges of tabs and the hero */
+.l7-tabs, .l7-hero { border: 1px solid transparent; }
+/* AI card on a phone: the worth gets its own row so the title keeps its width */
+@media (max-width: 600px) { .l7-mh { flex-wrap: wrap; } .l7-mh .l7-worth { order: 3; flex-basis: auto; margin-top: 4px; } }
+/* touch: 44px targets under 768 */
+@media (max-width: 767px) {
+  .l7-btn, .l7-chip, .l7-segc button, .l7-tabs button, .l7-mv .l7-btn { min-height: 44px; }
+}
+.l7-thumb { background: none; box-shadow: none; }
+.l7-mk { display: block; font-size: var(--t1); font-weight: 600; color: var(--muted); margin-bottom: 2px; }
+/* the metric pop-up: the number at display size, like the static copy */
+.l7-mpop > .l7-num { display: block; font-family: var(--display); font-size: var(--t5); font-weight: 700; line-height: 1; letter-spacing: -.02em; color: var(--ink); margin-bottom: 8px; }
+
+/* ---------- kit round 2 (12-05): table view, channel lines, forms, focus and pressed states ---------- */
+.l7-withtbl { display: flex; flex-direction: column; gap: 12px; }
+.l7-view-sw { display: flex; justify-content: flex-end; }
+.l7-view-sw .l7-segc button { height: 30px; padding: 0 12px; font-size: var(--t1); }
+.l7-view > .l7-tbl { max-height: 360px; overflow: auto; }
+.l7-mline { gap: 8px; }
+.l7-mline .l7-key { margin: 0 0 12px; }
+.l7-mlv .ml { fill: none; stroke-width: 2; vector-effect: non-scaling-stroke; stroke-linejoin: round; stroke-linecap: round; }
+.l7-mlv .xd.md { width: 10px; height: 10px; left: -5px; top: -5px; }
+.l7-form { display: flex; flex-direction: column; gap: 16px; }
+.l7-form > p { color: var(--ink-2); }
+.l7-field { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.l7-field > label { font-size: var(--t1); font-weight: 600; color: var(--ink-2); }
+.l7-in { height: 44px; padding: 0 14px; border-radius: var(--r3); border: 1px solid color-mix(in oklab, var(--ink) 14%, transparent); background: var(--sunk); box-shadow: var(--sh-sunk); color: var(--ink); font: 500 var(--t2) var(--sans); width: 100%; min-width: 0; appearance: none; color-scheme: inherit; }
+.l7-light .l7-in, :root[data-look="v7"]:not(.dark) .l7-in { color-scheme: light; }
+.l7-dark .l7-in { color-scheme: dark; }
+.l7-in:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+.l7-sel { position: relative; display: block; }
+.l7-sel .l7-in { padding-right: 40px; cursor: pointer; }
+.l7-sel .ic { position: absolute; right: 14px; top: 50%; width: 14px; height: 14px; transform: translateY(-50%); pointer-events: none; color: var(--muted); }
+.l7-hint { font-size: var(--t1); color: var(--muted); }
+.l7-hint:empty, .l7-err:empty { display: none; }
+.l7-err { font-size: var(--t1); font-weight: 600; color: var(--bad); display: inline-flex; gap: 4px; align-items: center; }
+.l7-err::before { content: "!"; display: inline-grid; place-items: center; width: 14px; height: 14px; border-radius: var(--pill); background: var(--bad); color: var(--surface); font-size: 10px; font-weight: 800; }
+.l7-field.bad .l7-in { border-color: var(--bad); }
+.l7-field.off .l7-in { opacity: .55; cursor: not-allowed; }
+.l7-field.off .l7-hint { color: var(--ink-2); }
+.l7-chip.is-focus, .l7-btn.is-focus { outline: 2px solid var(--ink); outline-offset: 2px; }
+.l7-btn.quiet.is-press { transform: scale(.97); background: color-mix(in oklab, var(--ink) 10%, transparent); }
+@media (max-width: 767px) { .l7-in { font-size: 16px; } }
+.l7-mline .l7-hsv, .l7-mline .l7-hsx { margin-left: 44px; }

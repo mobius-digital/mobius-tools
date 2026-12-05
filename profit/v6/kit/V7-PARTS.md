@@ -65,7 +65,12 @@ page session builds from the same parts instead of drawing its own. Everything s
 | `skeleton7(shape)` / `loading7(host, promise, draw, shape)` | Loading shaped like the card (`bars`, `tiles`, `rows`, `line`), shown only after 300ms. |
 | `staleTag(when)` / `relTime(when)` | "Updated 14 min ago" near now, the exact time on hover. |
 | `toast7({ text, undo, ms })` | From the bottom edge, `role=status`, 4s or more, paused on hover, swipe away, Undo. Never for an error that needs action. |
-| `RANGES` / `dateMenu(anchor, { value, onPick, compare })` | The one date range menu (Today to Year to date, Custom is Soon), with the comparison line. |
+| `RANGES` / `dateMenu(anchor, { value, onPick, onCustom, compare, today, first })` | The one date range menu (Today to Year to date, then Custom range), with the comparison line. |
+| `customRange({ from, to, today, first, onApply })` | Custom range: two date fields in a sheet, checked on leave and on Apply (no end before the start, nothing after today). |
+| `field({ label, type, value, hint, options, disabled, why, validate })` | A form field (DESIGN 5f): label above, hint, error under it with `role=alert`, checked when the field is left, `select` with options, disabled says why. 16px on a phone. |
+| `withTable(chart, { cols, rows, total })` | The Chart / Table switch every chart carries (DESIGN 5g). The table is a compact `table7`, built only when asked for. |
+| `channelLines({ series, labels, fmt, axis })` | One line per channel (Meta, Google, Email, Amazon `--amz`, TikTok Shop `--tts`), one y-axis, a legend, one crosshair naming every channel. |
+| `STATES` / `stateParam()` / `byState(draw, states)` | `?state=empty` (filtered, loading, stale, error, noaccess) in the address makes a card show that state, for review. |
 
 Charts grow on their own the first time they come into view (`barChart` and `glass` call `rise` on themselves), so a
 card never needs `rise` for its bars to appear. Floating parts (tooltip, menu, sheet, toast) take the mode of the pane
