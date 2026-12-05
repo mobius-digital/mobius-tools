@@ -1129,3 +1129,86 @@ th[aria-sort="ascending"] .si, th[aria-sort="descending"] .si { opacity: 1; }
 .l7-lib[data-size="wide"] .l7-lib-i .pv u { display: block; order: 2; flex: 0 0 100%; height: 8px; border-top: 2px solid color-mix(in oklab, var(--ink) 18%, transparent); border-bottom: 2px solid color-mix(in oklab, var(--ink) 18%, transparent); }
 /* a heatmap with few columns never grows tall cells */
 .l7-heat .hc { max-height: 40px; }
+
+/* ---------- 3d. an ad set and its ads (kit adSetRow, Ads > Meta): scorecard left, ads as thumbnails right ---------- */
+.l7-setrow { display: grid; grid-template-columns: minmax(220px, 3fr) minmax(0, 9fr); gap: 16px; padding: 12px; align-items: start; }
+.l7-sr-score { display: grid; gap: 12px; padding: 8px; border: 1px solid transparent; border-radius: var(--r3); background: none; text-align: left; align-content: start; transition: background var(--d-fast) var(--ease-out), transform var(--d-press) var(--ease-out); }
+button.l7-sr-score:hover { background: color-mix(in oklab, var(--ink) 4%, transparent); }
+button.l7-sr-score:active { transform: scale(.985); }
+.l7-sr-h h3 { font-family: var(--display); font-size: var(--t3); font-weight: 700; letter-spacing: -.01em; line-height: 1.2; overflow-wrap: anywhere; }
+.l7-sr-h .l7-wn { margin-top: 4px; }
+.l7-sr-score .l7-state { justify-self: start; }
+.l7-ss-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 16px; }
+.l7-ss { display: grid; gap: 4px; min-width: 0; }
+.l7-ss-l { display: flex; align-items: center; gap: 6px; font-size: var(--t1); color: var(--muted); font-weight: 500; min-width: 0; }
+.l7-ss b { font-size: var(--t3); font-weight: 700; letter-spacing: -.01em; }
+.l7-t-good { color: var(--good); } .l7-t-bad { color: var(--bad); }
+.l7-sr-note { font-size: var(--t1); color: var(--ink-2); line-height: 1.45; text-wrap: pretty; }
+.l7-sr-ads { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(132px, 164px)); gap: 12px; }
+.l7-ad { display: grid; gap: 6px; width: 100%; padding: 6px; border: 1px solid transparent; border-radius: var(--r3); background: none; text-align: left; color: inherit; transition: background var(--d-fast) var(--ease-out), transform var(--d-press) var(--ease-out); }
+button.l7-ad:hover { background: color-mix(in oklab, var(--ink) 5%, transparent); }
+button.l7-ad:active { transform: scale(.97); }
+.l7-ad-pic { position: relative; display: block; aspect-ratio: 4 / 5; border-radius: var(--r3); overflow: hidden; background: color-mix(in oklab, var(--ink) 6%, transparent); border: 1px solid var(--line); }
+.l7-ad-pic img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.l7-ad-none { position: absolute; inset: 8px; display: grid; place-items: center; border: 1.5px dashed var(--line-strong, var(--line)); border-radius: 8px; color: var(--muted); font-size: var(--t1); text-align: center; padding: 8px; }
+.l7-ad-vid, .l7-ad-tag { position: absolute; top: 6px; font-size: var(--t1); font-weight: 600; padding: 3px 8px; border-radius: var(--pill); background: color-mix(in oklab, #000 62%, transparent); color: #fff; }
+.l7-ad-vid { left: 6px; } .l7-ad-tag { right: 6px; }
+.l7-ad-n { font-size: var(--t2); font-weight: 600; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.l7-ad-st { display: flex; gap: 12px; flex-wrap: wrap; }
+.l7-ad-st > span { display: grid; gap: 2px; }
+.l7-ad-st small, .l7-ad-share small { font-size: var(--t1); color: var(--muted); font-weight: 500; }
+.l7-ad-st b { font-size: var(--t2); font-weight: 700; }
+.l7-ad-share { display: grid; gap: 4px; }
+.l7-ad-share i { display: block; height: 4px; border-radius: 2px; background: color-mix(in oklab, var(--ink) 55%, transparent); max-width: 100%; box-shadow: 0 0 0 0 transparent; }
+.l7-ad-share { background: linear-gradient(var(--sunk), var(--sunk)) no-repeat 0 0 / 100% 4px; }
+.l7-ad-call { justify-self: start; font-size: var(--t1); font-weight: 600; padding: 3px 8px; border-radius: var(--pill); color: var(--ink-2); background: color-mix(in oklab, var(--ink) 8%, transparent); }
+.l7-ad-more { place-items: center; min-height: 120px; height: 100%; border: 1.5px dashed var(--line); color: var(--ink-2); font-weight: 600; }
+@media (max-width: 900px) { .l7-setrow { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 767px) {
+  .l7-sr-ads { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: 46%; overflow-x: auto; scroll-snap-type: x mandatory; overscroll-behavior-x: contain; padding-bottom: 4px; }
+  .l7-sr-ads > li { scroll-snap-align: start; }
+  .l7-ss-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+  .l7-ss b { font-size: var(--t2); }
+}
+@media (max-width: 420px) { .l7-ss-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+/* ---------- 3e. two secondary cards side by side (DESIGN 5: rhythm), one column under 1000px ---------- */
+.l7-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--gap); align-items: start; }
+@media (max-width: 1000px) { .l7-pair { grid-template-columns: minmax(0, 1fr); } }
+/* a number against its goal in a table: arrow + color + a word for screen readers */
+.l7-gc { display: inline-flex; align-items: center; gap: 4px; font-weight: 600; }
+.l7-gc .ic { width: 14px; height: 14px; stroke-width: 2.4; }
+.l7-note { padding: 0 12px 12px; font-size: var(--t1); color: var(--muted); text-wrap: pretty; }
+.l7-more-row { display: flex; justify-content: center; padding: 4px 0 8px; }
+
+/* ======================= 5. Ads > Meta (pages/ads/meta7.js) ======================= */
+.l7-meta .l7-hn-w { display: grid; gap: 6px; }
+.l7-meta .l7-hn-l { font-size: var(--t2); font-weight: 600; color: var(--hero-ink-2, var(--ink-2)); }
+.l7-meta .l7-hero-ans { padding: 0 12px 16px; color: var(--hero-ink-2, var(--ink-2)); max-width: 60ch; text-wrap: pretty; }
+.l7-meta .l7-hero-ans b { color: var(--hero-ink); font-weight: 700; }
+.l7-meta .l7-hero-line { min-height: 280px; }
+.l7-meta .l7-hero .l7-withtbl { display: grid; gap: 8px; padding: 0 12px; }
+.l7-meta .l7-hero .l7-view-sw { justify-self: end; }
+.l7-meta .l7-hero .l7-tbl { background: color-mix(in oklab, var(--surface) 86%, transparent); border-radius: var(--r2); }
+.l7-meta .l7-sets-b { display: grid; gap: 12px; }
+.l7-meta .l7-card-h .l7-segc { margin-left: auto; }
+.l7-meta .l7-card-h .l7-segc + .l7-win { margin-left: 0; }
+.l7-meta .l7-ai-more { padding: 8px 12px 4px; }
+.l7-meta .l7-chg-l { list-style: none; margin: 0; padding: 0 12px 8px; display: grid; }
+.l7-meta .l7-chg-l li { display: grid; grid-template-columns: 92px minmax(0, 1fr); gap: 12px; padding: 12px 0; border-top: 1px solid var(--line); }
+.l7-meta .l7-chg-l time { font-size: var(--t1); color: var(--muted); font-variant-numeric: tabular-nums; padding-top: 2px; }
+.l7-meta .l7-chg-w { display: grid; gap: 2px; min-width: 0; }
+.l7-meta .l7-chg-w b { font-weight: 600; overflow-wrap: anywhere; }
+@media (max-width: 767px) {
+  .l7-meta .l7-hero-line { min-height: 240px; }
+  .l7-meta .l7-card-h .l7-segc { margin-left: 0; order: 3; flex-basis: 100%; }
+  .l7-meta .l7-chg-l li { grid-template-columns: minmax(0, 1fr); gap: 2px; }
+}
+.l7-meta { min-width: 0; max-width: 100%; }
+/* numbers inside the set row keep their own sizes (the tile's t4 rule is for a tile's one number) */
+.l7-setrow .l7-ss b.l7-num { font-size: var(--t3); margin-top: 0; display: block; }
+.l7-setrow .l7-ad-st b.l7-num { font-size: var(--t2); margin-top: 0; display: block; }
+.l7-card-h .l7-segc { max-width: 100%; }
+/* under 1000px: one row of numbers in the hero (sales, orders) beside the two glass chips; CPM and CTR stay in the table */
+@media (max-width: 999px) { .l7-meta .l7-hstat:nth-child(n+3) { display: none; } .l7-meta .l7-hstats { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 767px) { .l7-setrow .l7-ss b.l7-num { font-size: var(--t2); } }

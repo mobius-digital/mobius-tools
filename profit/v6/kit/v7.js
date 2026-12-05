@@ -985,8 +985,37 @@ export function channelLines({ series = [], labels = [], fmt = v => String(v), a
   return wrap;
 }
 
+/* ---------- an ad set and its ads (the ad set first rule) ---------- */
+/** One ad set as a tile: its scorecard on the left (name, where it sits, a state chip with words, four numbers), its
+    ads on the right as thumbnail cards, each with its own two numbers and its share of the set's spend. Meta runs a set
+    as one funnel, so an ad is never read without its set beside it.
+    set: { name, sub, state: { tone, text }, stats: [{ label, value, src }], note, onClick }
+    ads: [{ id, name, thumb, video, stats: [{ label, value, tone }], share (0..1), tag, call, onClick }]
+    more: { text, onClick } for "and 4 more ads". */
+export function adSetRow({ set = {}, ads = [], more = null } = {}) {
+  const stat = s => h('div', { class: 'l7-ss' }, h('span', { class: 'l7-ss-l' }, s.label, s.src ? srcBadge(s.src) : null), h('b', { class: 'l7-num' + (s.tone ? ' l7-t-' + s.tone : '') }, s.value));
+  const head = h('div', { class: 'l7-sr-h' }, h('h3', null, set.name || 'Ad set'), set.sub ? h('p', { class: 'l7-wn' }, set.sub) : null);
+  const score = h(set.onClick ? 'button' : 'div', { type: set.onClick ? 'button' : null, class: 'l7-sr-score', onclick: set.onClick || null, 'aria-label': set.onClick ? 'Open ' + (set.name || 'the ad set') : null },
+    head, set.state ? stateChip(set.state.tone, set.state.text) : null,
+    h('div', { class: 'l7-ss-grid' }, (set.stats || []).map(stat)),
+    set.note ? h('p', { class: 'l7-sr-note' }, set.note) : null);
+  const adEl = a => {
+    const pic = a.thumb ? h('img', { src: a.thumb, alt: '', loading: 'lazy', decoding: 'async' }) : h('span', { class: 'l7-ad-none' }, h('span', null, 'No picture yet'));
+    const share = a.share != null && isFinite(a.share) ? Math.max(0, Math.min(1, a.share)) : null;
+    return h('li', null, h(a.onClick ? 'button' : 'div', { type: a.onClick ? 'button' : null, class: 'l7-ad', onclick: a.onClick || null, 'aria-label': a.onClick ? 'Open ' + (a.name || 'the ad') : null },
+      h('span', { class: 'l7-ad-pic' }, pic, a.video ? h('span', { class: 'l7-ad-vid' }, 'Video') : null, a.tag ? h('span', { class: 'l7-ad-tag' }, a.tag) : null),
+      h('span', { class: 'l7-ad-n', title: a.name || '' }, a.name || 'Ad'),
+      h('span', { class: 'l7-ad-st' }, (a.stats || []).map(s => h('span', null, h('small', null, s.label), h('b', { class: 'l7-num' + (s.tone ? ' l7-t-' + s.tone : '') }, s.value)))),
+      share != null ? h('span', { class: 'l7-ad-share', role: 'img', 'aria-label': Math.round(share * 100) + '% of the set’s spend' }, h('i', { style: `width:${(share * 100).toFixed(1)}%` }), h('small', null, Math.round(share * 100) + '% of set spend')) : null,
+      a.call ? h('span', { class: 'l7-ad-call' }, a.call) : null));
+  };
+  const list = h('ul', { class: 'l7-sr-ads', 'aria-label': 'Ads in ' + (set.name || 'this set') }, ads.map(adEl),
+    more ? h('li', null, h('button', { type: 'button', class: 'l7-ad l7-ad-more', onclick: more.onClick || null }, h('span', null, more.text))) : null);
+  return h('article', { class: 'l7-tile l7-setrow' }, score, ads.length || more ? list : h('p', { class: 'l7-empty' }, 'No ads spent in this set.'));
+}
+
 /* ---------- states by address ---------- */
-export const STATES = ['empty', 'filtered', 'loading', 'stale', 'error', 'noaccess'];
+export const STATES =['empty', 'filtered', 'loading', 'stale', 'error', 'noaccess'];
 /** The state a card should show for review (?state=empty), or null. */
 export function stateParam() { try { const v = new URLSearchParams(location.search).get('state'); return STATES.includes(v) ? v : null; } catch { return null; } }
 /** draw(): the card body. states: { empty: node, ... }. With ?state=X in the address the card shows that state instead. */
