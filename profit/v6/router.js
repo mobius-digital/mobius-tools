@@ -44,7 +44,7 @@ export function normalise(r) {
   if (r.top) {
     const line = lineOf(r.top);
     /* the sample world opens the design sheet and the gallery for the team; never for a client (they say "All brands") */
-    if (canOpen(line, role) || (SAMPLE && role !== 'client' && (r.top === 'design' || r.top === 'gallery'))) return { top: r.top, view: 'brand', brand: brand ? brand.slug : null, line: r.top, tab: 'index' };
+    if (canOpen(line, role) || (SAMPLE && role !== 'client' && (r.top === 'design' || r.top === 'gallery') || (SAMPLE && role !== 'client' && r.top === 'kit'))) return { top: r.top, view: 'brand', brand: brand ? brand.slug : null, line: r.top, tab: 'index' };
   }
   /* an agency line (All brands, Team, Money, Clients, Approvals) always opens the agency view */
   const asked = lineOf(r.line, brand);
@@ -82,6 +82,7 @@ export const BUILT = new Set([
   'store/website',
   'design/index',
   'gallery/index',
+  'kit/index',
   'data/index',
   'creative/what-works',
   'my-day/index',

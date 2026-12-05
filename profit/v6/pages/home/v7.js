@@ -22,7 +22,9 @@ import { customersFor, costFor } from '../customers/reads.js';
 import { fig, card, tile, well, stateChip, btn, heroPanel, heroLine, glass, aiCard, barChart, menu, metricPop, cardLibrary, rise, sheet7 } from '../../kit/v7.js';
 
 /* ---------- formats (the one number rule: $1,000 and up without cents, ratios 2 decimals) ---------- */
-const money = v => (v == null ? 'No data' : numText(v, 'money'));
+const money = v => (v == null ? 'No data' : numText(v, 'money').replace(/\.00$/, '')); // whole dollars drop the .00
+/** Who gave the credit, in words: 'Triple Whale last click' for a Triple Whale model, the platform's name for its own count. */
+const creditBy = id => { const m = modelOf(id); if (m && m.lc) return m.label; return m && m.tw ? 'Triple Whale ' + String(m.label).toLowerCase() : modelLabel(id, 'meta'); };
 const ratio = v => (v == null ? 'No data' : numText(v, 'ratio'));
 const count = v => (v == null ? 'No data' : Math.round(v).toLocaleString('en-US'));
 const pctTxt = v => (v == null ? 'No data' : Math.round(v * 100) + '%');
@@ -156,7 +158,7 @@ export class Home7 {
     const up = btn('', { kind: 'ico', icon: 'chevron', aria: 'Move ' + name + ' up', onClick: () => move(-1) });
     up.classList.add('l7-up-btn');
     const down = btn('', { kind: 'ico', icon: 'chevron', aria: 'Move ' + name + ' down', onClick: () => move(1) });
-    const rm = btn('Remove', { icon: 'x', aria: 'Remove ' + name, onClick: () => {
+    const rm = btn('Remove', { icon: 'close', aria: 'Remove ' + name, onClick: () => {
       const cur = this.layout();
       this.saveLayout({ order: cur.order.filter(x => x !== k), hidden: DEFAULT_ORDER.includes(k) ? [...new Set([...cur.hidden, k])] : cur.hidden });
       this.draw();
@@ -251,7 +253,7 @@ export class Home7 {
         stat('Ad spend', spend.value, money, parts, 'ad_spend'),
         stat('New customers', nc.value, count, null, 'new_customers'),
         stat('Cost per new customer', cac.value, money, null, 'cac'),
-        stat('Ad sales credited', credited || null, money, 'By ' + modelLabel(this.model.id, 'meta'), null));
+        stat('Ad sales credited', credited || null, money, 'Credit: ' + creditBy(this.model.id), null));
       this.drawGlass(g, chips, L);
     })().catch(() => {});
     return panel;
@@ -305,18 +307,18 @@ export class Home7 {
         const worth = +raw.worth || +raw.impact || null;
         return {
           id: c.id, title: [c.label, c.objectName].filter(Boolean).join(': '), reason: c.reason, kind: c.level === 'ad' ? 'Ad' : c.level === 'adset' ? 'Ad set' : c.level === 'campaign' ? 'Campaign' : '',
-          thumb: raw.thumb || raw.image || null, icon: c.kind === 'cut' ? 'x' : 'refresh',
+          thumb: raw.thumb || raw.image || null, icon: c.kind === 'cut' ? 'close' : 'refresh',
           worth: worth ? (worth > 0 ? '+' : '') + money(worth) + ' a day' : null, worthN: worth, worthTone: c.kind === 'cut' ? 'cut' : null,
           canAct: act.mayWrite(c),
           onYes: done => act.sayYes(c, r => done(r ? 'Done' : false)),
           onNo: done => act.sayNo(c, r => done(!!r)),
-          onWhy: () => sheet7({ title: 'Why this move', body: h('div', null, h('p', null, c.reason || ''), (c.facts || []).length ? well('l7-kv', c.facts.map(f => h('div', null, h('span', null, f.label), h('b', null, String(f.value))))) : null, h('p', null, 'Suggested by ' + AI_NAME + ' from the ad rules for ' + this.b.name + '. Attribution: ' + modelLabel(this.model.id, 'meta') + '.')) }),
+          onWhy: () => sheet7({ title: 'Why this move', body: h('div', null, h('p', null, c.reason || ''), (c.facts || []).length ? well('l7-kv', c.facts.map(f => h('div', null, h('span', null, f.label), h('b', null, String(f.value))))) : null, h('p', null, 'Suggested by ' + AI_NAME + ' from the ad rules for ' + this.b.name + '. Attribution: ' + creditBy(this.model.id) + '.')) }),
         };
       });
       const sum = moves.every(m => m.worthN) ? moves.reduce((t, m) => t + m.worthN, 0) : null;
       const head = moves.length ? h('div', null, h('p', null, moves.length === 1 ? '1 move for today' : moves.length + ' moves for today'), sum ? h('span', { class: 'l7-num' }, (sum > 0 ? '+' : '') + money(sum), h('small', null, 'a day, if you say yes to all')) : null) : null;
-      slot.replaceChildren(aiCard({ moves, head, read: "Read today's buyer list for " + this.b.name + ', Triple Whale attribution', none: res.mode === 'data' ? 'Suggestions are off for this brand. Switch the top bar to Suggestions to see today’s moves here.' : 'No moves right now. Every ad set is inside its rules or still in its wait window.' }));
-    })().catch(() => slot.replaceChildren(aiCard({ moves: [], none: AI_NAME + ' could not read the buyer list just now. Try Refresh.' })));
+      slot.replaceChildren(aiCard({ moves, head, read: "Read today's ad calls for " + this.b.name + ', Triple Whale attribution', none: res.mode === 'data' ? 'Suggestions are off for this brand. Switch the top bar to Suggestions to see today’s moves here.' : 'No moves right now. Every ad set is inside its rules or still in its wait window.' }));
+    })().catch(() => slot.replaceChildren(aiCard({ moves: [], none: AI_NAME + ' could not read today’s ad calls just now. Try Refresh.' })));
     return slot;
   }
 
@@ -395,7 +397,7 @@ export class Home7 {
       if (!rows.length) return h('p', { class: 'l7-empty' }, 'No spend and no sales for these dates.');
       const best = rows.filter(r => !r.remainder).reduce((b, r) => (b == null || (r.sales || 0) > (b.sales || 0) ? r : b), null);
       el.querySelector('.l7-ans')?.remove();
-      el.insertBefore(h('p', { class: 'l7-ans' }, best ? [h('b', null, best.label), ' brought the most credited sales, ', h('b', null, money(best.sales)), best.roas != null ? ' at ' + ratio(best.roas) + ' ROAS.' : '.'] : 'No channel was credited with sales.', ' Credit by ' + modelLabel(this.model.id, 'meta') + '.'), el.lastChild);
+      el.insertBefore(h('p', { class: 'l7-ans' }, best ? [h('b', null, best.label), ' brought the most credited sales, ', h('b', null, money(best.sales)), best.roas != null ? ' at ' + ratio(best.roas) + ' ROAS.' : '.'] : 'No channel was credited with sales.', ' Credit: ' + creditBy(this.model.id) + '.'), el.lastChild);
       const COLOR = { meta: 'var(--meta)', google: 'var(--google)', tiktok: 'var(--tiktok-c)', email: 'var(--email)', direct: 'var(--direct)', amazon: 'var(--amz)' };
       const stack = well('l7-stack', h('div', { class: 'l7-stack-bar', role: 'img', 'aria-label': rows.map(r => r.label + ' ' + pctTxt(r.salesShare)).join(', ') },
         rows.filter(r => r.salesShare > 0).map(r => h('i', { style: `flex:${r.salesShare};background:${COLOR[r.id] || 'var(--muted)'}` }))));
@@ -404,14 +406,14 @@ export class Home7 {
         const b = h('button', { type: 'button', class: 'l7-tile l7-srow' },
           h('span', { class: 'mk', style: `background:${COLOR[r.id] || 'var(--muted)'}`, 'aria-hidden': 'true' }),
           h('span', { class: 'nm' }, r.label),
-          h('span', { class: 'sv' }, h('b', { class: 'l7-num' }, r.sales != null ? money(r.sales) : 'None'), h('small', null, r.salesShare != null ? pctTxt(r.salesShare) + ' of sales' : '')),
+          h('span', { class: 'sv' }, h('b', { class: 'l7-num' }, r.sales != null ? money(r.sales) : 'No data'), h('small', null, r.salesShare != null ? pctTxt(r.salesShare) + ' of sales' : '')),
           h('span', { class: 'l7-sbar', 'aria-hidden': 'true' }, h('b', { class: r === best ? 'hot' : '', style: `width:${((r.salesShare || 0) / maxShare) * 100}%` })),
-          h('span', { class: 'sp2' }, h('small', null, 'Spend'), h('b', null, r.spend != null ? money(r.spend) : 'None')),
-          h('span', { class: 'sp2' }, h('small', null, 'ROAS'), h('b', null, r.roas != null ? ratio(r.roas) : 'None')),
+          h('span', { class: 'sp2' }, h('small', null, 'Spend'), r.spend != null ? h('b', null, money(r.spend)) : h('span', { class: 'l7-nil' }, 'Not paid')),
+          h('span', { class: 'sp2' }, h('small', null, 'ROAS'), r.roas != null ? h('b', null, ratio(r.roas)) : h('span', { class: 'l7-nil' }, 'Not paid')),
           ic('chevron'));
         b.addEventListener('click', () => metricPop({ title: r.label, value: money(r.sales), win: winText(w),
-          rows: [['Sales credited', money(r.sales)], ['Share of store sales', r.salesShare != null ? pctTxt(r.salesShare) : 'None'], ['Ad spend', r.spend != null ? money(r.spend) : 'None'], ['ROAS', r.roas != null ? ratio(r.roas) : 'None'], r.nc != null ? ['New customers credited', count(r.nc)] : null].filter(Boolean),
-          text: r.remainder ? 'Store sales no ad platform was credited with: people who came direct, from search or from a post, and orders the pixel could not tie to an ad.' : 'Sales ' + modelLabel(this.model.id, 'meta') + ' credits to ' + r.label + '. Spend is the platform\u2019s own.',
+          rows: [['Sales credited', money(r.sales)], ['Share of store sales', r.salesShare != null ? pctTxt(r.salesShare) : 'No data'], ['Ad spend', r.spend != null ? money(r.spend) : 'Not paid'], ['ROAS', r.roas != null ? ratio(r.roas) : 'Not paid'], r.nc != null ? ['New customers credited', count(r.nc)] : null].filter(Boolean),
+          text: r.remainder ? 'Store sales no ad platform was credited with: people who came direct, from search or from a post, and orders the pixel could not tie to an ad.' : 'Sales ' + creditBy(this.model.id) + ' credits to ' + r.label + '. Spend is the platform\u2019s own.',
           actions: !r.remainder && ['meta', 'google', 'tiktok'].includes(r.id) ? [h('a', { class: 'l7-btn', href: `#/brand/${encodeURIComponent(this.b.slug)}/ads/${r.id}` }, 'Open ' + r.label)] : [] }));
         return b;
       }));
@@ -435,7 +437,7 @@ export class Home7 {
       const first = curve.firstAov;
       el.querySelector('.l7-ans')?.remove();
       const ratioV = v.ratio && v.ratio.value;
-      el.insertBefore(h('p', { class: 'l7-ans' }, ratioV != null ? [h('b', null, (ratioV >= 1 ? 'Yes' : 'Not yet') + ': '), 'a new customer spends ', h('b', null, money(v.ltv.value)), ' in 90 days against ', h('b', null, money(v.cost.value)), ' to get them (' + ratio(ratioV) + ').'] : 'Spent in the first 90 days, against what a new customer costs.'), el.lastChild);
+      el.insertBefore(h('p', { class: 'l7-ans' }, ratioV != null ? [h('b', null, (ratioV >= 1 ? 'Yes' : 'Not yet') + ': '), 'a new customer spends ', h('b', null, money(v.ltv.value)), ' in 90 days against ', h('b', null, money(v.cost.value)), ' to get them, ' + ratio(ratioV) + ' LTV:CAC.'] : 'Spent in the first 90 days, against what a new customer costs.'), el.lastChild);
       const pts = (curve.points || []).filter(p => p.days <= 365);
       const maxV = Math.max(...pts.map(p => p.ltv || 0), curve.cost || 0, 1);
       const curveSvg = pts.length > 1 ? (() => {
@@ -446,13 +448,14 @@ export class Home7 {
       const rep = p90 && p90.repeat != null ? p90.repeat : v.repeat.value;
       const ring = h('div', { class: 'l7-ringw', 'aria-hidden': 'true', style: `--v:${Math.round((rep || 0) * 100)}` });
       const payTxt = curve.payback === 'first_order' ? 'On the first order' : curve.paybackDays != null ? 'About day ' + curve.paybackDays : curve.payback === 'never' ? 'Not within a year' : 'Needs brand costs';
+      const payShort = curve.payback === 'first_order' ? 'First order' : curve.paybackDays != null ? 'Day ' + curve.paybackDays : curve.payback === 'never' ? 'Not in a year' : 'Needs costs'; // fits a tile on a phone; the pop-up says it in full
       const payPct = curve.paybackDays != null ? Math.min(100, (curve.paybackDays / 90) * 100) : curve.payback === 'first_order' ? 0 : null;
       const grid = h('div', { class: 'l7-cust-g' },
         tile({ label: 'First order', value: first, fmt: money, win: 'Average first order', onClick: () => this.custPop('First order', money(first), 'The average first order of a new customer.', c.answer) }),
         tile({ label: 'Spent in first 90 days', value: v.ltv.value, fmt: money, sub: curveSvg, win: v.ltv.customers != null ? count(v.ltv.customers) + ' customers 90+ days old' : null, onClick: () => this.custPop('Spent in first 90 days', money(v.ltv.value), v.ltv.definition && v.ltv.definition.text) }),
         tile({ label: 'Buy again within 90 days', value: rep, fmt: pctTxt, sub: ring, onClick: () => this.custPop('Buy again within 90 days', pctTxt(rep), 'Share of new customers who ordered a second time within 90 days of their first order.') }),
         tile({ label: 'Days to second order', value: gap.median, fmt: v2 => (v2 == null ? 'No data' : Math.round(v2) + ' days'), win: 'Median, customers with 2+ orders', onClick: () => this.custPop('Days to second order', gap.median != null ? Math.round(gap.median) + ' days' : 'No data', 'The middle customer of those who came back placed their second order this many days after the first.') }),
-        tile({ label: 'Pays back', text: payTxt, sub: payPct != null ? h('div', { class: 'l7-pbar', 'aria-hidden': 'true' }, h('i', { style: `left:${payPct}%` })) : null, win: curve.margin != null ? 'After product cost, against ' + money(curve.cost) : 'Set product costs to see payback', onClick: () => this.custPop('Pays back', payTxt, 'When what a new customer spent, after product cost, passes what it cost to get them. ' + (curve.costLabel || '')) }));
+        tile({ label: 'Pays back', text: payShort, sub: payPct != null ? h('div', { class: 'l7-pbar', 'aria-hidden': 'true' }, h('i', { style: `left:${payPct}%` })) : null, win: curve.margin != null ? 'After product cost, against ' + money(curve.cost) : 'Set product costs to see payback', onClick: () => this.custPop('Pays back', payTxt, 'When what a new customer spent, after product cost, passes what it cost to get them. ' + (curve.costLabel || '')) }));
       return grid;
     }, 200));
     return el;

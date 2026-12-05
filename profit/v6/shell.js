@@ -513,6 +513,26 @@ async function phoneControls() {
     drawHelp(Src.attribution());
     parts.push(h('section', null, h('h4', null, 'Attribution'), box, help, h('p', { class: 'muted', style: { marginTop: '8px' } }, 'Changes Sales, ROAS and CPA. Never Ad spend, CPM, CTR or hook rate.')));
   }
+  if (ids.includes('scope') && isV7()) {
+    /* v7: which sales count, the desktop Store scope chip as toggles (Online store always counts) */
+    const box = h('div', { class: 'chipset' });
+    const draw = () => {
+      const cur = scopeNow();
+      swap(box, h('button', { type: 'button', 'aria-pressed': 'true', disabled: '' }, 'Online store'), ...SCOPES.map(sc => {
+        const b = h('button', { type: 'button', 'aria-pressed': String(cur.includes(sc.id)) }, sc.label);
+        b.addEventListener('click', () => {
+          const now = scopeNow();
+          saveSetting('include_channels', now.includes(sc.id) ? now.filter(x => x !== sc.id) : [...now, sc.id]);
+          try { resetCache(); } catch {}
+          draw(); drawTop();
+          import('./router.js').then(R => R.refresh()).catch(() => {});
+        });
+        return b;
+      }));
+    };
+    draw();
+    parts.push(h('section', null, h('h4', null, 'Which sales count'), box, h('p', { class: 'muted', style: { marginTop: '8px' } }, 'MER is online store sales over all ad spend. Adding Amazon or TikTok Shop counts their orders too.')));
+  }
   { const box = h('div', { class: 'chipset' }); set(box, [{ id: 'data', label: 'Data only' }, { id: 'rules', label: 'Suggestions' }], M.modeFor(brand) === 'data' ? 'data' : 'rules', id => M.setMode(id)); parts.push(h('section', null, h('h4', null, 'Show'), box)); }
   const src = (S.head.sources || []).filter(x => x && x.id);
   if (src.length) parts.push(h('section', null, h('h4', null, 'Sources'), h('div', { class: 'more-list' }, src.map(x => h('div', { class: 'menu-i' }, svgNode(sourceLogo(x.id, 16)), h('span', null, x.name || x.id), h('small', null, x.asOf ? zoneTime(x.asOf) : 'not read'))))));

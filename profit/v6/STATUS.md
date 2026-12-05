@@ -1156,14 +1156,14 @@ Behind the v7 switch only (`?v7=1`, look.js). v6 is unchanged for anyone who has
   `include_channels` setting as the v6 page menu.
 - **Parts** (`kit/v7.js`, documented in `kit/V7-PARTS.md`): card, tile, well, state chip, button, counting figure,
   rise, hero glow panel, glass, hero line, bars, the one chart tooltip, menu, sheet, metric pop-up, card library, the
-  Locus AI card. Page sessions build from these.
+  the AI card (`AI_NAME`) card. Page sessions build from these.
 - **Home** (`pages/home/v7.js`): hero (Store sales, the line against the period before, Ad spend with Meta and
   Google, New customers, Cost per new customer, Ad sales credited by the picked model, the glass metric the person
-  picks: MER, new customer MER, Blended ROAS or cost per new customer, with goal and break-even), Locus AI (today's
+  picks: MER, new customer MER, Blended ROAS or cost per new customer, with goal and break-even), the AI card (`AI_NAME`) (today's
   calls, Yes / Not now through pages/ads/act.js, Why as a sheet; "Suggestions are off" in Data only), Sales by day /
   week / month (bucket follows the range), Today so far (MER against goal, sales, spend, orders, 24 hours with the
   rest dashed), Where sales came from (credited sales by channel, share, spend, ROAS, the remainder row; each row
   opens its numbers), What a new customer is worth (first order, spent in 90 days, buy again, days to second
-  order, payback). Edit home: drag or arrows, Remove, Hide Locus AI, Start over, Add a card (the library; added
+  order, payback). Edit home: drag or arrows, Remove, Hide the AI card (`AI_NAME`), Start over, Add a card (the library; added
   metrics show as their own card with the number and its bars). Saved per person and brand in setting
   `home7:<brand id>`.

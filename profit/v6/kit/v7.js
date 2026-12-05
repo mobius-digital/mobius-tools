@@ -13,19 +13,35 @@
      sheet7({...})              side panel on a desk, bottom sheet on a phone (grabber, rubber band, flick)
      metricPop({...})           the metric pop-up (a sheet with the number, its window and its parts)
      cardLibrary({...})         the "Add a card" library (grouped, searchable, previews)
-     rise(el)                   rise once when it comes into view; adds .in so bars and gauges grow
+     rise(el)                   adds .in when it comes into view, which starts the bar and gauge grow-ins
+     chip / seg / tabs7         filter chip, segmented control, tabs (all keyboard driven)
+     table7({...})              a real <table>: sortable headers, totals row, stacked rows on a phone
+     lineChart / stackBar / donut / funnel / heatmap / spark   the other chart types, all on the one tooltip
+     stateBox / skeleton7 / loading7 / staleTag / relTime      empty, filtered, loading, stale, error, no access
+     toast7({...})              a toast from its edge, 4s or more, role=status, Undo, swipe away
+     dateMenu(anchor, {...})    the date range pick list
    Nothing here reads data or writes anywhere; pages pass what to draw. */
 
-import { h, ic } from '../kit.js';
+import { h, ic } from './v7-dom.js';
 import { AI_NAME } from '../config.js';
 
 const reduced = () => { try { return matchMedia('(prefers-reduced-motion: reduce)').matches || document.documentElement.classList.contains('still'); } catch { return false; } };
 const phone = () => { try { return matchMedia('(max-width: 767px)').matches; } catch { return false; } };
 const okN = v => v != null && isFinite(+v);
+/* A floating part (tooltip, menu, sheet) takes the mode of the pane it was opened from, when the page shows a mode
+   on one element (.l7-light / .l7-dark, the kit gallery); otherwise it follows the page. */
+let LAST_PT = null;
+if (typeof addEventListener !== 'undefined') addEventListener('pointerover', e => { LAST_PT = e.target; }, { passive: true, capture: true });
+function modeFrom(node, el) {
+  const pane = node && node.closest ? node.closest('.l7-light, .l7-dark') : null;
+  el.classList.toggle('l7-light', !!pane && pane.classList.contains('l7-light'));
+  el.classList.toggle('l7-dark', !!pane && pane.classList.contains('l7-dark'));
+}
 
 /* ---------- arrival ---------- */
 let IO = null;
 const seen = new WeakSet();
+const COUNTED = new Set(); // a figure counts up once per session: a redraw of the same number lands at once
 /** Rise once when it comes into view (and add .in, which grows bars, gauges and figures inside). */
 export function rise(el, delay = 0) {
   if (!el) return el;
@@ -43,7 +59,9 @@ export function fig(value, fmt, { cls = '', label } = {}) {
   const el = h('span', { class: 'l7-num ' + cls, 'aria-label': label || null });
   const final = okN(value) ? fmt(+value) : fmt(null);
   el.textContent = final;
-  if (!okN(value) || reduced()) return el;
+  const key = (label || '') + '|' + final;
+  if (!okN(value) || reduced() || COUNTED.has(key)) return el;
+  COUNTED.add(key);
   const v = +value;
   const run = () => {
     if (seen.has(el)) return; seen.add(el);
@@ -92,6 +110,7 @@ function tipEl() { if (!TIP) { TIP = h('div', { class: 'l7-tip', role: 'status',
 export function showTip(x, y, { t, v, s } = {}) {
   const el = tipEl();
   el.replaceChildren(t ? h('div', { class: 'tt' }, t) : '', v != null ? h('div', { class: 'tv' }, v) : '', s ? h('div', { class: 'ts' }, s) : '');
+  modeFrom(document.activeElement && document.activeElement !== document.body && document.activeElement.closest && document.activeElement.closest('.l7-light, .l7-dark') && !LAST_PT?.closest?.('.l7-light, .l7-dark') ? document.activeElement : LAST_PT, el);
   el.classList.add('on');
   const w = el.offsetWidth, ht = el.offsetHeight, vw = innerWidth;
   let left = x - w / 2, top = y - ht - 14;
@@ -162,9 +181,14 @@ export function barChart({ points = [], axis = v => String(v), legend = null, be
   colEls.forEach((c, i) => {
     c.addEventListener('focus', () => setHot(i));
     c.addEventListener('blur', () => setHot(-1));
-    c.addEventListener('click', () => { colEls.forEach(x => x.classList.remove('sel')); c.classList.add('sel'); hideTip(); onPick && onPick(i, points[i], c); });
+    c.addEventListener('click', () => {
+      colEls.forEach(x => x.classList.remove('sel')); c.classList.add('sel'); hideTip();
+      // the pin lasts while its pop-up is open
+      document.addEventListener('l7:sheet-closed', () => c.classList.remove('sel'), { once: true });
+      onPick && onPick(i, points[i], c);
+    });
   });
-  return wrap;
+  return rise(wrap); // the chart grows itself when it comes into view, whatever holds it
 }
 
 /* ---------- the hero line ---------- */
@@ -207,19 +231,15 @@ export function heroLine({ cur = [], prev = [], legend = ['This period', 'Last p
 export function heroPanel({ kids = [], glass = null, chips = null, label = 'Overview' } = {}) {
   const glow = h('div', { class: 'l7-glow', 'aria-hidden': 'true' }, h('div', { class: 'l7-mesh' }, ['l5', 'l1', 'l2', 'l4', 'l3'].map(c => h('i', { class: c }))), h('div', { class: 'l7-grain' }));
   const el = h('section', { class: 'l7-hero', 'aria-label': label }, glow, ...kids, glass, chips);
-  if (glass && !reduced()) {
-    el.addEventListener('pointermove', e => { if (e.pointerType !== 'mouse') return; const r = glass.getBoundingClientRect(); glass.style.setProperty('--tx', Math.max(-1, Math.min(1, (e.clientX - r.left - r.width / 2) / 400)).toFixed(3)); glass.style.setProperty('--ty', Math.max(-1, Math.min(1, (e.clientY - r.top - r.height / 2) / 400)).toFixed(3)); });
-    el.addEventListener('pointerleave', () => { glass.style.setProperty('--tx', 0); glass.style.setProperty('--ty', 0); });
-  }
   return el;
 }
 /** The frosted glass: one metric the person picks. */
 export function glass({ switcher, value, ok, goal, be, fill, ticks = [] } = {}) {
-  return h('div', { class: 'l7-glass' }, h('div', { class: 'l7-sheen', 'aria-hidden': 'true' }), switcher,
+  return rise(h('div', { class: 'l7-glass' }, h('div', { class: 'l7-sheen', 'aria-hidden': 'true' }), switcher,
     h('div', { class: 'l7-gn' }, value, ok || null),
     fill != null ? h('div', { class: 'l7-gauge', role: 'img', 'aria-label': [goal, be].filter(Boolean).join(', ') || null },
       h('i', { style: `width:${Math.max(0, Math.min(100, fill)).toFixed(1)}%` }),
-      ticks.map(t => h('span', { class: 'l7-tick ' + t.kind + (t.at > 70 ? ' rt' : ''), style: `left:${Math.max(0, Math.min(100, t.at)).toFixed(1)}%` }, h('span', null, t.label)))) : null);
+      ticks.map(t => h('span', { class: 'l7-tick ' + t.kind + (t.at > 70 ? ' rt' : ''), style: `left:${Math.max(0, Math.min(100, t.at)).toFixed(1)}%` }, h('span', null, t.label)))) : null));
 }
 
 /* ---------- menu ---------- */
@@ -242,13 +262,15 @@ export function menu(anchor, { title, note, items = [], multi = false } = {}) {
     return b;
   });
   MENU.replaceChildren(title ? h('h3', null, title) : '', note ? h('p', null, note) : '', ...btns);
-  MENU_ANCHOR = anchor; anchor.setAttribute('aria-expanded', 'true');
+  MENU_ANCHOR = anchor; anchor.setAttribute('aria-expanded', 'true'); modeFrom(anchor, MENU);
   const r = anchor.getBoundingClientRect();
   MENU.classList.add('on');
   const w = MENU.offsetWidth, ht = MENU.offsetHeight;
   let left = Math.max(8, Math.min(innerWidth - w - 8, r.left)), top = r.bottom + 8;
-  if (top + ht > innerHeight - 8) top = Math.max(8, r.top - ht - 8);
+  const up = top + ht > innerHeight - 8;
+  if (up) top = Math.max(8, r.top - ht - 8);
   MENU.style.left = left + 'px'; MENU.style.top = top + 'px';
+  MENU.style.setProperty('--origin', (r.left + r.width / 2 - left) + 'px ' + (up ? '100%' : '0'));
   (MENU.querySelector('[aria-checked="true"]') || btns[0])?.focus();
 }
 
@@ -260,6 +282,7 @@ function closeSheet() {
   SHEET.style.transform = '';
   LAST_FOCUS && LAST_FOCUS.focus && LAST_FOCUS.focus();
   SHEET._onClose && SHEET._onClose();
+  document.dispatchEvent(new CustomEvent('l7:sheet-closed'));
 }
 /** A side panel on a desk, a bottom sheet on a phone. body: a node. Returns { el, close }. */
 export function sheet7({ title, body, wide = false, onClose } = {}) {
@@ -272,11 +295,12 @@ export function sheet7({ title, body, wide = false, onClose } = {}) {
   }
   LAST_FOCUS = document.activeElement;
   const grab = h('button', { type: 'button', class: 'l7-grab', 'aria-label': 'Close' }, h('i'), h('i'));
-  const x = h('button', { type: 'button', class: 'l7-x', 'aria-label': 'Close' }, ic('x'));
+  const x = h('button', { type: 'button', class: 'l7-x', 'aria-label': 'Close' }, ic('close'));
   x.addEventListener('click', closeSheet); grab.addEventListener('click', closeSheet);
   SHEET.className = 'l7-sheet l7' + (wide ? ' wide' : '');
   SHEET.setAttribute('aria-label', title || 'Details');
   SHEET._onClose = onClose || null;
+  modeFrom(LAST_FOCUS, SHEET); modeFrom(LAST_FOCUS, SCRIM);
   SHEET.replaceChildren(grab, h('div', { class: 'l7-sh-h' }, h('h2', null, title || ''), x), h('div', { class: 'l7-sh-b' }, body));
   SHEET.scrollTop = 0;
   /* phone: drag the grabber down, rubber band upward, a flick or half way closes */
@@ -311,6 +335,8 @@ export function metricPop({ title, value, win, rows = [], text, actions = [] } =
 /* ---------- the card library ---------- */
 /** groups: [{ name, items: [{ id, label, note, on, preview: [numbers] }] }]. onAdd(id) adds; a card already on the
     page shows "On Home" and takes it off again (onRemove). */
+/* a stand-in preview shape that differs per card (seeded by its name), until a card gives its own */
+const shapeOf = name => { let x = 7; for (const ch of String(name)) x = (x * 31 + ch.charCodeAt(0)) % 9973; return Array.from({ length: 7 }, (_, i) => 2 + ((x >> i) % 7)); };
 export function cardLibrary({ groups = [], onAdd, onRemove, title = 'Add a card' } = {}) {
   const q = h('input', { type: 'search', class: 'l7-lib-q', placeholder: 'Search cards', 'aria-label': 'Search cards' });
   const list = h('div', { class: 'l7-lib' });
@@ -322,7 +348,7 @@ export function cardLibrary({ groups = [], onAdd, onRemove, title = 'Add a card'
       if (!items.length) return '';
       return h('div', { class: 'l7-lib-g' }, h('h3', null, g.name), h('div', { class: 'l7-lib-list' }, items.map(it => {
         const b = h('button', { type: 'button', class: 'l7-lib-i', 'aria-pressed': String(!!it.on), disabled: it.soon ? '' : null },
-          h('b', null, it.label), h('small', null, it.soon ? 'Soon' : it.note || ''), it.on ? h('span', { class: 'on-tag' }, 'On Home') : null, pv(it.preview || [3, 5, 4, 7, 6, 8, 5]));
+          h('b', null, it.label), h('small', null, it.soon ? 'Soon' : it.note || ''), it.on ? h('span', { class: 'on-tag' }, 'On Home') : null, pv(it.preview || shapeOf(it.label)));
         b.addEventListener('click', () => { if (it.soon) return; it.on = !it.on; it.on ? onAdd && onAdd(it.id) : onRemove && onRemove(it.id); draw(); });
         return b;
       })));
@@ -351,7 +377,7 @@ export function aiCard({ moves = [], read, head, none = 'Nothing to change right
     const after = h('div', { class: 'l7-after', 'aria-live': 'polite' });
     const finish = (word, skip, undo) => {
       row.classList.add('done'); if (skip) row.classList.add('skip');
-      after.replaceChildren(ic(skip ? 'x' : 'check'), h('span', null, word), undo ? btn('Undo', { onClick: () => { row.classList.remove('done', 'skip'); pips.children[i].classList.remove('on', 'skip'); done--; undo(); } }) : null);
+      after.replaceChildren(ic(skip ? 'close' : 'check'), h('span', null, word), undo ? btn('Undo', { onClick: () => { row.classList.remove('done', 'skip'); pips.children[i].classList.remove('on', 'skip'); done--; undo(); } }) : null);
       pips.children[i].classList.add(skip ? 'skip' : 'on');
       if (++done === moves.length) onAllDone && onAllDone();
     };
@@ -371,4 +397,229 @@ export function aiCard({ moves = [], read, head, none = 'Nothing to change right
   });
   el.append(list);
   return el;
+}
+
+/* ---------- controls ---------- */
+/** A filter chip. aria-pressed carries the on state; count shows a small number beside the label. */
+export function chip(label, { on = false, icon, count, disabled = false, onClick, aria, cls = '', menu: hasMenu = false } = {}) {
+  const b = h('button', { type: 'button', class: 'l7-chip' + (cls ? ' ' + cls : ''), 'aria-pressed': hasMenu ? null : String(!!on), 'aria-haspopup': hasMenu ? 'menu' : null, 'aria-expanded': hasMenu ? 'false' : null, disabled: disabled ? '' : null, 'aria-label': aria || null },
+    icon ? ic(icon) : null, h('span', null, label), count != null ? h('em', null, String(count)) : null, hasMenu ? ic('chevron', 'cv') : null);
+  b.addEventListener('click', () => { if (b.disabled) return; if (!hasMenu) b.setAttribute('aria-pressed', String(b.getAttribute('aria-pressed') !== 'true')); onClick && onClick(b); });
+  return b;
+}
+function radioKeys(btns, pick) {
+  btns.forEach((b, i) => b.addEventListener('keydown', e => {
+    const d = e.key === 'ArrowRight' || e.key === 'ArrowDown' ? 1 : e.key === 'ArrowLeft' || e.key === 'ArrowUp' ? -1 : 0;
+    if (!d) return; e.preventDefault();
+    const n = btns[(i + d + btns.length) % btns.length]; n.focus(); pick(n.dataset.id);
+  }));
+}
+/** A segmented control: a sunk track with a raised thumb that slides to the pick. items: ['A', 'B'] or [{ id, label }]. */
+export function seg({ items = [], value, onChange, label = 'Choose' } = {}) {
+  const wrap = h('div', { class: 'l7-segc', role: 'radiogroup', 'aria-label': label });
+  const thumb = h('i', { class: 'l7-segc-t', 'aria-hidden': 'true' });
+  const btns = items.map(it => { const id = typeof it === 'string' ? it : it.id; return h('button', { type: 'button', role: 'radio', 'data-id': id }, typeof it === 'string' ? it : it.label); });
+  const place = (still) => { const b = btns.find(x => x.dataset.id === value) || btns[0]; if (!b) return; if (still) thumb.style.transition = 'none'; thumb.style.width = b.offsetWidth + 'px'; thumb.style.transform = `translateX(${b.offsetLeft - 4}px)`; if (still) requestAnimationFrame(() => (thumb.style.transition = '')); };
+  const pick = (id, fire = true) => { value = id; btns.forEach(b => { const on = b.dataset.id === id; b.setAttribute('aria-checked', String(on)); b.tabIndex = on ? 0 : -1; }); place(false); fire && onChange && onChange(id); };
+  btns.forEach(b => b.addEventListener('click', () => pick(b.dataset.id)));
+  radioKeys(btns, pick);
+  wrap.append(thumb, ...btns);
+  pick(value ?? btns[0]?.dataset.id, false);
+  if (typeof ResizeObserver !== 'undefined') new ResizeObserver(() => place(true)).observe(wrap);
+  return wrap;
+}
+/** Tabs: words on the card, a 2px ink line under the open one that slides. items as for seg. */
+export function tabs7({ items = [], value, onChange, label = 'Sections' } = {}) {
+  const wrap = h('div', { class: 'l7-tabs', role: 'tablist', 'aria-label': label });
+  const line = h('i', { class: 'l7-tabs-l', 'aria-hidden': 'true' });
+  const btns = items.map(it => { const id = typeof it === 'string' ? it : it.id; return h('button', { type: 'button', role: 'tab', 'data-id': id }, typeof it === 'string' ? it : it.label, it.count != null ? h('em', null, String(it.count)) : null); });
+  const place = (still) => { const b = btns.find(x => x.dataset.id === value) || btns[0]; if (!b) return; if (still) line.style.transition = 'none'; line.style.width = b.offsetWidth + 'px'; line.style.transform = `translateX(${b.offsetLeft}px)`; if (still) requestAnimationFrame(() => (line.style.transition = '')); };
+  const pick = (id, fire = true) => { value = id; btns.forEach(b => { const on = b.dataset.id === id; b.setAttribute('aria-selected', String(on)); b.tabIndex = on ? 0 : -1; }); place(false); fire && onChange && onChange(id); };
+  btns.forEach(b => b.addEventListener('click', () => pick(b.dataset.id)));
+  radioKeys(btns, pick);
+  wrap.append(...btns, line);
+  pick(value ?? btns[0]?.dataset.id, false);
+  if (typeof ResizeObserver !== 'undefined') new ResizeObserver(() => place(true)).observe(wrap);
+  return wrap;
+}
+
+/* ---------- table ---------- */
+/** A real table. cols: [{ key, label, num, fmt(v, row), sort: false }]. rows: objects. total: an object for the
+    totals row (or null). onRow(row) makes rows open something (Enter works too). Density: 'comfy' 44px or 'compact' 32px.
+    On a phone each row stacks: the first column, then the columns marked keep (the two that matter). */
+export function table7({ cols = [], rows = [], total = null, sortKey, sortDir = 'desc', onRow, caption, density = 'comfy', empty = 'Nothing to show.' } = {}) {
+  let key = sortKey || null, dir = sortDir;
+  const wrap = h('div', { class: 'l7-tbl' + (density === 'compact' ? ' compact' : '') });
+  const table = h('table');
+  const thead = h('thead'), tbody = h('tbody'), tfoot = total ? h('tfoot') : null;
+  const cell = (c, r) => { const v = r[c.key]; return c.fmt ? c.fmt(v, r) : v == null ? '' : String(v); };
+  const draw = () => {
+    const sorted = key ? [...rows].sort((a, b) => { const x = a[key], y = b[key]; const k = typeof x === 'number' && typeof y === 'number' ? x - y : String(x ?? '').localeCompare(String(y ?? '')); return dir === 'asc' ? k : -k; }) : rows;
+    thead.replaceChildren(h('tr', null, cols.map(c => {
+      const s = key === c.key ? (dir === 'asc' ? 'ascending' : 'descending') : 'none';
+      const inner = c.sort === false ? c.label : h('button', { type: 'button', class: 'l7-th' }, h('span', null, c.label), ic(key === c.key ? (dir === 'asc' ? 'arrow-up' : 'arrow-down') : 'sort', 'si'));
+      const th = h('th', { scope: 'col', class: c.num ? 'n' : '', 'aria-sort': c.sort === false ? null : s }, inner);
+      if (c.sort !== false) th.firstChild.addEventListener('click', () => { if (key === c.key) dir = dir === 'asc' ? 'desc' : 'asc'; else { key = c.key; dir = c.num ? 'desc' : 'asc'; } draw(); });
+      return th;
+    })));
+    tbody.replaceChildren(...(sorted.length ? sorted.map(r => {
+      const tr = h('tr', { class: onRow ? 'go' : '', tabindex: onRow ? '0' : null }, cols.map((c, i) => i === 0 ? h('th', { scope: 'row', title: String(cell(c, r)) }, h('span', null, cell(c, r))) : h('td', { class: (c.num ? 'n' : '') + (c.keep ? ' keep' : ''), 'data-label': c.label }, cell(c, r))));
+      if (onRow) { tr.addEventListener('click', () => onRow(r, tr)); tr.addEventListener('keydown', e => { if (e.key === 'Enter') onRow(r, tr); }); }
+      return tr;
+    }) : [h('tr', null, h('td', { colspan: String(cols.length), class: 'l7-tbl-empty' }, empty))]));
+    if (tfoot) tfoot.replaceChildren(h('tr', null, cols.map((c, i) => i === 0 ? h('th', { scope: 'row' }, total[c.key] ?? 'Total') : h('td', { class: (c.num ? 'n' : '') + (c.keep ? ' keep' : ''), 'data-label': c.label }, total[c.key] == null ? '' : cell(c, total)))));
+  };
+  draw();
+  if (caption) table.append(h('caption', null, caption));
+  table.append(thead, tbody); if (tfoot) table.append(tfoot);
+  wrap.append(table);
+  return wrap;
+}
+
+/* ---------- more charts, all on the one tooltip ---------- */
+const tipAt = (el, parts) => { const r = el.getBoundingClientRect(); showTip(r.left + r.width / 2, r.top, parts); };
+function hoverTip(el, parts) {
+  el.addEventListener('pointerenter', () => tipAt(el, typeof parts === 'function' ? parts() : parts));
+  el.addEventListener('pointerleave', hideTip);
+  el.addEventListener('focus', () => tipAt(el, typeof parts === 'function' ? parts() : parts));
+  el.addEventListener('blur', hideTip);
+}
+/** A line in a card: this period solid, the last one dashed, crosshair and tooltip (the hero line in card ink). */
+export function lineChart(opts = {}) { return h('div', { class: 'l7-linec' }, heroLine(opts)); }
+/** A split bar: one total split into parts, colored by channel (never by rank). parts: [{ label, value, color, tip }]. */
+export function stackBar({ parts = [], fmt = v => String(v), label = 'Split' } = {}) {
+  const sum = parts.reduce((a, p) => a + (+p.value || 0), 0) || 1;
+  const bar = h('div', { class: 'l7-split', role: 'img', 'aria-label': label + ': ' + parts.map(p => p.label + ' ' + fmt(p.value)).join(', ') });
+  parts.forEach(p => { const b = h('button', { type: 'button', class: 'l7-split-s', style: `flex:${(+p.value || 0) / sum};background:${p.color}`, 'aria-label': p.label + ', ' + fmt(p.value) }); hoverTip(b, p.tip || { t: p.label, v: fmt(p.value), s: Math.round(((+p.value || 0) / sum) * 100) + '% of the total' }); bar.append(b); });
+  const key = h('div', { class: 'l7-key' }, parts.map(p => h('span', null, h('i', { style: `background:${p.color}` }), p.label, h('b', null, Math.round(((+p.value || 0) / sum) * 100) + '%'))));
+  return h('div', { class: 'l7-splitw' }, well('l7-split-well', bar), key);
+}
+/** A donut for a part of a whole (five slices at most; more is a table). parts as for stackBar, center: { v, l }. */
+export function donut({ parts = [], fmt = v => String(v), center, label = 'Share' } = {}) {
+  const sum = parts.reduce((a, p) => a + (+p.value || 0), 0) || 1;
+  const R = 42, C = 2 * Math.PI * R, gap = parts.length > 1 ? 1.6 : 0;
+  let at = 0;
+  const svg = `<svg viewBox="0 0 100 100" aria-hidden="true"><circle class="trk" cx="50" cy="50" r="${R}"/>${parts.map((p, i) => { const len = Math.max(0, ((+p.value || 0) / sum) * C - gap); const s = `<circle class="sl" data-i="${i}" cx="50" cy="50" r="${R}" stroke="${p.color}" stroke-dasharray="${len.toFixed(2)} ${(C - len).toFixed(2)}" stroke-dashoffset="${(-at).toFixed(2)}"/>`; at += ((+p.value || 0) / sum) * C; return s; }).join('')}</svg>`;
+  const ring = h('div', { class: 'l7-donut', role: 'img', 'aria-label': label + ': ' + parts.map(p => p.label + ' ' + fmt(p.value)).join(', '), html: svg });
+  if (center) ring.append(h('div', { class: 'l7-donut-c' }, h('b', null, center.v), h('span', null, center.l)));
+  ring.querySelectorAll('.sl').forEach(c => { const p = parts[+c.dataset.i]; c.addEventListener('pointermove', e => { ring.classList.add('hov'); c.classList.add('hot'); showTip(e.clientX, e.clientY - 6, p.tip || { t: p.label, v: fmt(p.value), s: Math.round(((+p.value || 0) / sum) * 100) + '% of the total' }); }); c.addEventListener('pointerleave', () => { ring.classList.remove('hov'); c.classList.remove('hot'); hideTip(); }); });
+  const key = h('div', { class: 'l7-key col' }, parts.map(p => { const k = h('button', { type: 'button' }, h('i', { style: `background:${p.color}` }), p.label, h('b', null, fmt(p.value))); hoverTip(k, p.tip || { t: p.label, v: fmt(p.value), s: Math.round(((+p.value || 0) / sum) * 100) + '% of the total' }); return k; }));
+  return h('div', { class: 'l7-donutw' }, ring, key);
+}
+/** A funnel: steps from the first, each bar as wide as its share of the first, the step rate beside it.
+    The biggest drop is named in words (never a fourth color). */
+export function funnel({ steps = [], fmt = v => String(v) } = {}) {
+  const first = +steps[0]?.value || 1;
+  let worst = -1, worstRate = 2;
+  steps.forEach((s, i) => { if (i) { const r = (+s.value || 0) / (+steps[i - 1].value || 1); if (r < worstRate) { worstRate = r; worst = i; } } });
+  const list = h('ol', { class: 'l7-fun' }, steps.map((s, i) => {
+    const pctOfFirst = ((+s.value || 0) / first) * 100, rate = i ? ((+s.value || 0) / (+steps[i - 1].value || 1)) * 100 : null;
+    const row = h('li', { tabindex: '0' },
+      h('div', { class: 'l7-fun-h' }, h('span', null, s.label), h('b', null, fmt(s.value))),
+      well('l7-fun-t', h('i', { class: i === worst ? 'drop' : '', style: `width:${Math.max(1.5, pctOfFirst).toFixed(2)}%` })),
+      h('div', { class: 'l7-fun-r' }, rate == null ? 'Start' : rate.toFixed(1) + '% of the step before', i === worst ? h('em', null, 'Biggest drop') : null));
+    hoverTip(row, { t: s.label, v: fmt(s.value), s: rate == null ? 'Where the funnel starts' : rate.toFixed(1) + '% of ' + steps[i - 1].label.toLowerCase() + ', ' + pctOfFirst.toFixed(1) + '% of the start' });
+    return row;
+  }));
+  return list;
+}
+/** A heatmap: three steps plus grey (calm, busy at ember 40%, peak at ember). A missing cell is a dashed ring.
+    rows / cols: labels; cells[r][c]: a number or null; tip(r, c, v) -> { t, v, s }. */
+export function heatmap({ rows = [], cols = [], cells = [], fmt = v => String(v), tip, label = 'Heatmap' } = {}) {
+  const vals = cells.flat().filter(v => v != null).sort((a, b) => a - b);
+  const q = f => vals[Math.min(vals.length - 1, Math.floor(f * vals.length))] ?? 0;
+  const busy = q(.6), peak = q(.9);
+  const grid = h('div', { class: 'l7-heat', role: 'table', 'aria-label': label, style: `grid-template-columns:auto repeat(${cols.length},minmax(0,1fr))` });
+  grid.append(h('span', { role: 'columnheader', class: 'hx' }), ...cols.map(c => h('span', { role: 'columnheader', class: 'hx' }, c)));
+  rows.forEach((r, ri) => {
+    grid.append(h('span', { role: 'rowheader', class: 'hy' }, r));
+    cols.forEach((c, ci) => {
+      const v = cells[ri]?.[ci];
+      const step = v == null ? 'gap' : v >= peak ? 'peak' : v >= busy ? 'busy' : 'calm';
+      const b = h('button', { type: 'button', role: 'cell', class: 'hc ' + step, 'aria-label': r + ' ' + c + ': ' + (v == null ? 'no data' : fmt(v)) });
+      hoverTip(b, () => (tip ? tip(ri, ci, v) : { t: r + ' ' + c, v: v == null ? 'No data' : fmt(v) }));
+      grid.append(b);
+    });
+  });
+  const key = h('div', { class: 'l7-key' }, h('span', null, h('i', { class: 'hk calm' }), 'Calm'), h('span', null, h('i', { class: 'hk busy' }), 'Busy'), h('span', null, h('i', { class: 'hk peak' }), 'Peak'), h('span', null, h('i', { class: 'hk gap' }), 'No data'));
+  return h('div', { class: 'l7-heatw' }, grid, key);
+}
+/** A sparkline: a small trend with the last point marked; hover any point for the tooltip. points: [{ label, value }]. */
+export function spark({ points = [], fmt = v => String(v), label = 'Trend', w = 120, ht = 36 } = {}) {
+  const n = points.length, vs = points.map(p => +p.value || 0), lo = Math.min(...vs), hi = Math.max(...vs), span = hi - lo || 1;
+  const X = i => (n <= 1 ? w / 2 : (i / (n - 1)) * (w - 4) + 2), Y = v => ht - 3 - ((v - lo) / span) * (ht - 6);
+  const d = vs.map((v, i) => (i ? 'L' : 'M') + X(i).toFixed(1) + ' ' + Y(v).toFixed(1)).join(' ');
+  const el = h('div', { class: 'l7-spark', role: 'img', 'aria-label': label + ', last ' + fmt(vs[n - 1]), html: `<svg viewBox="0 0 ${w} ${ht}" width="${w}" height="${ht}" aria-hidden="true"><path d="${d}"/><circle cx="${X(n - 1)}" cy="${Y(vs[n - 1])}" r="3"/></svg>` });
+  el.addEventListener('pointermove', e => { const r = el.getBoundingClientRect(); const i = Math.max(0, Math.min(n - 1, Math.round(((e.clientX - r.left) / r.width) * (n - 1)))); showTip(r.left + (X(i) / w) * r.width, r.top + (Y(vs[i]) / ht) * r.height, { t: points[i].label, v: fmt(vs[i]) }); });
+  el.addEventListener('pointerleave', hideTip);
+  return el;
+}
+
+/* ---------- states (DESIGN 5e) ---------- */
+/** Relative near now, absolute further back; the exact time goes in title. */
+export function relTime(when, now = Date.now()) {
+  const t = new Date(when).getTime(), m = Math.round((now - t) / 60000);
+  if (!isFinite(m)) return '';
+  if (m < 1) return 'just now'; if (m < 60) return m + ' min ago';
+  const hr = Math.round(m / 60); if (hr < 24) return hr + (hr === 1 ? ' hour ago' : ' hours ago');
+  return new Date(t).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+}
+export function staleTag(when, { now } = {}) {
+  return h('span', { class: 'l7-stale', title: new Date(when).toLocaleString('en-US') }, ic('clock'), 'Updated ' + relTime(when, now));
+}
+/** A card's state: kind = empty | filtered | error | noaccess | stale. Says what happened and what to do. */
+export function stateBox({ kind = 'empty', title, text, action, onAction } = {}) {
+  const icons = { empty: 'empty', filtered: 'filter', error: 'alert', noaccess: 'lock', stale: 'clock' };
+  const b = action ? btn(action, { kind: kind === 'error' ? 'yes' : '', icon: kind === 'error' ? 'refresh' : null, onClick: onAction }) : null;
+  return h('div', { class: 'l7-sbox ' + kind, role: kind === 'error' ? 'alert' : null }, h('span', { class: 'l7-sbox-i', 'aria-hidden': 'true' }, ic(icons[kind] || 'empty')), h('div', null, h('h3', null, title), text ? h('p', null, text) : null, b));
+}
+/** A skeleton shaped like the card: 'bars' | 'tiles' | 'rows' | 'line'. Shimmer holds still under reduced motion. */
+export function skeleton7(shape = 'bars', { n } = {}) {
+  const box = h('div', { class: 'l7-skel ' + shape, 'aria-busy': 'true', 'aria-label': 'Loading' });
+  if (shape === 'bars') box.append(...Array.from({ length: n || 14 }, (_, i) => h('i', { style: `height:${30 + ((i * 37) % 60)}%` })));
+  else if (shape === 'tiles') box.append(...Array.from({ length: n || 4 }, () => h('i')));
+  else if (shape === 'rows') box.append(...Array.from({ length: n || 5 }, () => h('i')));
+  else box.append(h('i'));
+  return box;
+}
+/** Show a skeleton only if the wait passes 300ms, then swap in what the promise draws. draw(result) -> node. */
+export function loading7(host, promise, draw, shape = 'bars') {
+  const t = setTimeout(() => host.replaceChildren(skeleton7(shape)), 300);
+  return promise.then(r => { clearTimeout(t); host.replaceChildren(draw(r)); }, e => { clearTimeout(t); host.replaceChildren(stateBox({ kind: 'error', title: 'This did not load', text: String(e && e.message || e), action: 'Retry' })); });
+}
+
+/* ---------- toast (DESIGN 5f) ---------- */
+let TOASTS = null;
+/** A toast from its edge: 4s or more (longer for long text, paused while the pointer is on it), role=status, Undo, swipe away. */
+export function toast7({ text, undo, ms } = {}) {
+  if (!TOASTS) { TOASTS = h('div', { class: 'l7-toasts l7', role: 'status', 'aria-live': 'polite' }); document.body.append(TOASTS); }
+  const life = Math.max(4000, ms || 0, 2500 + String(text).length * 60);
+  const t = h('div', { class: 'l7-toast' }, ic('check'), h('span', null, text));
+  let timer, left = life, t0;
+  const close = () => { clearTimeout(timer); t.classList.add('out'); setTimeout(() => t.remove(), 182); };
+  if (undo) t.append(btn('Undo', { kind: 'quiet', onClick: () => { undo(); close(); } }));
+  t.append(h('button', { type: 'button', class: 'l7-toast-x', 'aria-label': 'Dismiss', onclick: close }, ic('close')));
+  const run = () => { t0 = Date.now(); timer = setTimeout(close, left); };
+  t.addEventListener('pointerenter', () => { clearTimeout(timer); left -= Date.now() - t0; });
+  t.addEventListener('pointerleave', run);
+  let x0 = null;
+  t.addEventListener('pointerdown', e => { if (e.target.closest('button')) return; x0 = e.clientX; t.setPointerCapture(e.pointerId); t.style.transition = 'none'; });
+  t.addEventListener('pointermove', e => { if (x0 != null) t.style.transform = `translateX(${e.clientX - x0}px)`; });
+  t.addEventListener('pointerup', e => { if (x0 == null) return; const dx = e.clientX - x0; x0 = null; t.style.transition = ''; if (Math.abs(dx) > 80) close(); else t.style.transform = ''; });
+  modeFrom(document.activeElement, t);
+  TOASTS.append(t);
+  requestAnimationFrame(() => t.classList.add('on'));
+  run();
+  return { close };
+}
+
+/* ---------- date range ---------- */
+export const RANGES = [
+  { id: 'today', label: 'Today' }, { id: 'yesterday', label: 'Yesterday' }, { id: '7d', label: 'Last 7 days' }, { id: '30d', label: 'Last 30 days' },
+  { id: 'mtd', label: 'Month to date' }, { id: 'lm', label: 'Last month' }, { id: '90d', label: 'Last 90 days', note: 'Bars by week' }, { id: 'ytd', label: 'Year to date', note: 'Bars by month' },
+];
+/** The date range pick list, from the date chip. value: a RANGES id; onPick(id). custom: false shows Custom range as soon. */
+export function dateMenu(anchor, { value = '30d', onPick, compare } = {}) {
+  menu(anchor, { title: 'Date range', note: compare ? 'Compared with ' + compare : null,
+    items: [...RANGES.map(r => ({ label: r.label, note: r.note, checked: r.id === value, onPick: () => onPick && onPick(r.id) })), { label: 'Custom range', soon: true, disabled: true }] });
 }
