@@ -74,7 +74,7 @@ never a second hand-picked orange. **[Plotline: "Derive every tint from one acce
 | `--ink-2` | `#474443` | body sentences |
 | `--muted` | `#6B6765` | labels, axis (4.9:1 on white) |
 | `--line` | `rgba(30,25,20,.10)` | hairlines, table rules |
-| `--good` / `--good-bg` | `#1F7A47` / `rgba(46,129,80,.12)` | above goal, up (only on the signed figure) |
+| `--good` / `--good-bg` | `#1A6B3D` / `rgba(46,129,80,.12)` | above goal, up (only on the signed figure; 4.9:1 on its tint) |
 | `--bad` / `--bad-bg` | `#B83A2B` / `rgba(188,68,52,.10)` | under goal, down |
 | `--glow-ground` | `#FFF6EF` | the light hero panel's pale base |
 
