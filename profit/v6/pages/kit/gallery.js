@@ -34,7 +34,7 @@ const row = (...kids) => h('div', { class: 'kx-row' }, ...kids);
 const spec = (name, node) => h('div', { class: 'kx-spec' }, label(name), node);
 
 /* ---------- 1. chips, pills ---------- */
-section('chips', 'Chips and pills', 'Chips are raised pills you can press. On is an ink fill. The window pill and state pills are words, never color alone.', () => h('div', null,
+section('chips', 'Chips and pills', 'Chips are flat pills you can press: one fill, a 1px border. On is an ink fill. The window pill and state pills are words, never color alone.', () => h('div', null,
   label('Filter chips: rest, on, pressed, disabled, with a count, keyboard focus, opens a menu'),
   row(K.chip('Online store'), K.chip('Meta', { on: true }), K.chip('Google', { cls: 'is-press' }), K.chip('TikTok Shop', { disabled: true, aria: 'TikTok Shop, not connected' }), K.chip('Ads to check', { count: 7 }), K.chip('Email', { cls: 'is-focus', aria: 'Email, keyboard focus shown' }),
     (() => { const c = K.chip('Last 30 days', { icon: 'calendar', menu: true }); c.addEventListener('click', () => K.dateMenu(c, { value: '30d', compare: 'the 30 days before', today: D.AS_OF.slice(0, 10), first: D.FROM, onPick: (id, a, b) => { c.querySelector('span').textContent = id === 'custom' ? md(new Date(a + 'T12:00:00')) + ' to ' + md(new Date(b + 'T12:00:00')) : K.RANGES.find(r => r.id === id).label; } })); return c; })()),
@@ -42,7 +42,7 @@ section('chips', 'Chips and pills', 'Chips are raised pills you can press. On is
   row(h('span', { class: 'l7-win' }, WIN30), K.stateChip('good', 'Above goal'), K.stateChip('bad', 'Under goal'), K.stateChip(null, 'No goal set'), h('em', { class: 'l7-soon' }, 'Soon'), K.staleTag(new Date(new Date(D.AS_OF).getTime() - 14 * 60000), { now: new Date(D.AS_OF).getTime() }))));
 
 /* ---------- 2. buttons ---------- */
-section('buttons', 'Buttons', 'Raised means you can press it. Ember is the one primary action. Press is scale .97 in 100ms. A disabled button says why.', () => h('div', null,
+section('buttons', 'Buttons', 'Flat: one fill and a 1px border, no bevel. Ember is the one primary action. Press darkens a step and scales to .97 in 100ms. A disabled button says why.', () => h('div', null,
   row(spec('Primary', K.btn('Make the change', { kind: 'yes' })), spec('Secondary', K.btn('Export')), spec('Quiet', K.btn('Not now', { kind: 'quiet' })), spec('Icon', K.btn('', { kind: 'ico', icon: 'info', aria: 'Why' }))),
   row(spec('Primary, pressed', K.btn('Make the change', { kind: 'yes is-press' })), spec('Secondary, pressed', K.btn('Export', { kind: 'is-press' })), spec('Quiet, pressed', K.btn('Not now', { kind: 'quiet is-press' })), spec('Keyboard focus', K.btn('Export', { kind: 'is-focus' })),
     spec('Disabled, with the reason', h('div', null, K.btn('Send to client', { disabled: true }), h('span', { class: 'l7-why' }, 'Needs a goal for December first.')))),
@@ -55,15 +55,34 @@ section('tabs', 'Tabs and segmented controls', 'Tabs switch what a card or page 
   label('Segmented'), row(K.seg({ items: ['Day', 'Week', 'Month'], value: 'Day', label: 'Bars by' }), K.seg({ items: ['Data only', 'Suggestions'], value: 'Suggestions', label: 'Mode' }))));
 
 /* ---------- 4. tiles ---------- */
-section('tiles', 'Tiles and stat tiles', 'One row of KPI tiles per page at most. Every number says its window and opens its pop-up. A sparkline is the one small chart a tile may hold.', () => {
+section('tiles', 'Tiles and stat tiles', 'One row of KPI tiles per page at most. Every number says its window and where it comes from (the badge), and opens its pop-up. A sparkline is the one small chart a tile may hold. Change metric picks any metric from any connected platform.', () => {
   const c = K.card({ title: 'Last 30 days', win: WIN30 });
   const mer = last(D.SALES, 30).map((v, i) => ({ label: md(dateAt(N - 30 + i)), value: v / last(D.SPEND, 30)[i] }));
   const pop = (title, value, rows, text) => () => K.metricPop({ title, value, win: WIN30, rows, text });
   c.append(h('div', { class: 'kx-tiles' },
-    K.tile({ label: 'Store sales', value: s30, fmt: money, win: '30 days', sub: deltaChip(s30, p30), onClick: pop('Store sales', money(s30), [['Online store', money(s30)], ['The 30 days before', money(p30)]], 'Shopify total sales minus tax, online store only.') }),
-    K.tile({ label: 'Ad spend', value: sp30, fmt: money, win: '30 days', onClick: pop('Ad spend', money(sp30), [['All platforms', money(sp30)]], 'Every platform\'s own spend.') }),
-    K.tile({ label: 'MER', value: s30 / sp30, fmt: x2, win: '30 days', sub: h('div', { class: 'kx-spark' }, K.spark({ points: mer, fmt: x2, label: 'MER by day' })), onClick: pop('MER', x2(s30 / sp30), [['Store sales', money(s30)], ['Ad spend', money(sp30)]], 'Online store sales over all ad spend.') }),
-    K.tile({ label: 'Orders', value: sum(last(D.ORDERS, 30)), fmt: num, win: '30 days', onClick: pop('Orders', num(sum(last(D.ORDERS, 30))), [['Paid orders', num(sum(last(D.ORDERS, 30)))]], 'Paid online store orders, above $0.') })));
+    K.tile({ src: 'shopify', label: 'Store sales', value: s30, fmt: money, win: '30 days', sub: deltaChip(s30, p30), onClick: pop('Store sales', money(s30), [['Online store', money(s30)], ['The 30 days before', money(p30)]], 'Shopify total sales minus tax, online store only.') }),
+    K.tile({ src: 'meta', label: 'Ad spend', value: sp30, fmt: money, win: '30 days', onClick: pop('Ad spend', money(sp30), [['All platforms', money(sp30)]], 'Every platform\'s own spend.') }),
+    K.tile({ src: 'tw', label: 'MER', value: s30 / sp30, fmt: x2, win: '30 days', sub: h('div', { class: 'kx-spark' }, K.spark({ points: mer, fmt: x2, label: 'MER by day' })), onClick: pop('MER', x2(s30 / sp30), [['Store sales', money(s30)], ['Ad spend', money(sp30)]], 'Online store sales over all ad spend.') }),
+    K.tile({ src: 'shopify', label: 'Orders', value: sum(last(D.ORDERS, 30)), fmt: num, win: '30 days', onClick: pop('Orders', num(sum(last(D.ORDERS, 30))), [['Paid orders', num(sum(last(D.ORDERS, 30)))]], 'Paid online store orders, above $0.') })));
+  // pin any metric: the picker lists every platform; one not connected says so
+  const PICK = [
+    { id: 'shopify', connected: true, metrics: [{ id: 'sales', label: 'Store sales', note: 'Total sales minus tax, online store' }, { id: 'orders', label: 'Orders', note: 'Paid orders above $0' }, { id: 'aov', label: 'AOV', note: 'Sales over orders' }, { id: 'new', label: 'New customers', note: 'First orders' }] },
+    { id: 'meta', connected: true, metrics: [{ id: 'spend', label: 'Meta spend', note: "Meta's own" }, { id: 'cpm', label: 'CPM', note: 'Cost per 1,000 impressions' }, { id: 'ctr', label: 'CTR', note: 'Link clicks over impressions' }] },
+    { id: 'tw', connected: true, metrics: [{ id: 'mer', label: 'MER', note: 'Online store sales over all ad spend' }, { id: 'roas', label: 'Meta ROAS', note: 'Last platform click' }, { id: 'ncmer', label: 'New customer MER', note: 'New customer sales over all ad spend' }] },
+    { id: 'google', connected: true, metrics: [{ id: 'gspend', label: 'Google spend', note: "Google's own" }, { id: 'groas', label: 'Google ROAS', note: 'Triple Whale last platform click', src: 'tw' }] },
+    { id: 'klaviyo', connected: true, metrics: [{ id: 'email', label: 'Email sales', note: 'Placed orders from email and SMS' }] },
+    { id: 'tts', connected: false, metrics: [{ id: 'ttsales', label: 'TikTok Shop sales', note: '' }] }];
+  const VAL = { sales: [s30, money], orders: [sum(last(D.ORDERS, 30)), num], aov: [s30 / sum(last(D.ORDERS, 30)), money], spend: [D.PLATFORM_60.meta / 2, money], mer: [s30 / sp30, x2], email: [e30, money], gspend: [D.PLATFORM_60.google / 2, money] };
+  let pinned = { src: 'shopify', id: 'orders' };
+  const slot = h('div', { class: 'kx-pin' });
+  const drawPin = () => {
+    const v = VAL[pinned.id];
+    const t = K.tile({ src: pinned.src, label: PICK.find(p => p.id === pinned.src).metrics.find(m => m.id === pinned.id).label, value: v ? v[0] : null, text: v ? null : 'Example only', fmt: v ? v[1] : null, win: '30 days' });
+    const ch = K.btn('Change metric', { kind: 'quiet', icon: 'refresh', onClick: () => K.metricPicker({ platforms: PICK, value: pinned, onPick: m => { pinned = m; drawPin(); } }) });
+    slot.replaceChildren(t, ch);
+  };
+  drawPin();
+  c.append(h('div', { class: 'kx-gap' }), label('A pinned tile, with its source and Change metric'), slot);
   return c;
 });
 
@@ -151,17 +170,51 @@ section('funnel', 'Funnel', 'Each bar is its share of the first step; the step r
   c.append(K.withTable(K.funnel({ steps: D.FUNNEL, fmt: num }), { cols: [{ key: 'label', label: 'Step', sort: false }, { key: 'value', label: 'People', num: true, fmt: num }, { key: 'r', label: 'Of the step before', num: true, fmt: v => (v == null ? 'Start' : v.toFixed(1) + '%') }], rows: D.FUNNEL.map((s, i) => ({ ...s, r: i ? (s.value / D.FUNNEL[i - 1].value) * 100 : null })) }));
   return c;
 });
-section('heat', 'Heatmap', 'Three steps plus gray: calm, busy, peak. A day with no data is a dashed ring, never a fourth color.', () => {
-  let start = N % 7; while (dateAt(start).getDay() !== 1) start++;
-  const weeksN = Math.floor((N - start) / 7);
-  const cols = Array.from({ length: weeksN }, (_, w) => md(dateAt(start + w * 7)));
-  const rowsL = Array.from({ length: 7 }, (_, d) => dow(dateAt(start + d)));
-  const cells = rowsL.map((_, d) => cols.map((__, w) => D.SALES[start + w * 7 + d] ?? null));
-  cells[3][2] = null;
-  const c = K.card({ title: 'Store sales by weekday', win: 'Last ' + weeksN + ' weeks' });
-  c.append(K.withTable(K.heatmap({ rows: rowsL, cols, cells, fmt: money, label: 'Store sales by weekday and week', tip: (r, w, v) => ({ t: md(dateAt(start + w * 7 + r)), v: v == null ? 'No data (shown as a gap)' : money(v) }) }),
-    { cols: [{ key: 'k', label: 'Weekday', sort: false }, ...cols.map((w, i) => ({ key: 'w' + i, label: 'Week of ' + w, num: true, sort: false, fmt: v => (v == null ? 'No data' : money(v)) }))], rows: rowsL.map((r, ri) => Object.fromEntries([['k', r], ...cols.map((_, i) => ['w' + i, cells[ri][i]])])) }));
+section('heat', 'Heatmap: when people buy', 'Weekday down the side, time of day across the top. Three steps plus gray: calm, busy, peak, with the legend under it. A cell with no data is a dashed ring, never a fourth color.', () => {
+  // the weekday shape from the last 8 weeks of sales, the hour shape from the hourly read; real cells come from order times
+  const wk = Array.from({ length: 7 }, () => []);
+  last(D.SALES, 56).forEach((v, i) => { const d = (dateAt(N - 56 + i).getDay() + 6) % 7; wk[d].push(v); });
+  const wAvg = wk.map(a => sum(a) / a.length), wMean = sum(wAvg) / 7;
+  const blocks = Array.from({ length: 12 }, (_, b) => D.HOUR_SALES[b * 2] + D.HOUR_SALES[b * 2 + 1]);
+  const bSum = sum(blocks) || 1;
+  const rowsL = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+  const hr = i => (i % 12 || 12) + (i < 12 ? 'a' : 'p');
+  const cols = blocks.map((_, b) => hr(b * 2) + ' to ' + hr(b * 2 + 2));
+  const cells = rowsL.map((_, d) => blocks.map(v => Math.round(wAvg[d] * (v / bSum))));
+  cells[2][1] = null;
+  const c = K.card({ title: 'When people buy', win: 'Last 8 weeks', answer: 'Store sales by weekday and time of day, Central time. Darker means more sales; the busiest slots are peak.' });
+  c.append(K.withTable(K.heatmap({ rows: rowsL.map(r => r.slice(0, 3)), cols, cells, fmt: money, label: 'Store sales by weekday and time of day', xTitle: 'Time of day, two-hour blocks', yTitle: 'Weekday', colLabel: (_, i) => (i % 3 === 0 ? hr(i * 2) : ''),
+    tip: (r, ci, v) => ({ t: rowsL[r] + ', ' + cols[ci], v: v == null ? 'No data (shown as a gap)' : money(v), s: v == null ? null : 'Average for this slot' }) }),
+    { cols: [{ key: 'k', label: 'Weekday', sort: false }, ...cols.map((w, i) => ({ key: 'b' + i, label: w, num: true, sort: false, fmt: v => (v == null ? 'No data' : money(v)) }))], rows: rowsL.map((r, ri) => Object.fromEntries([['k', r], ...cols.map((_, i) => ['b' + i, cells[ri][i]])])) }));
+  void wMean;
   return c;
+});
+
+/* ---------- 6b. every chart type, and when to use it ---------- */
+section('charts', 'Charts: which one, when', 'Eight kinds, each with the question it answers. Pick by the question, never by looks.', () => {
+  const one = (title, use, node) => { const k = K.card({ title, answer: 'Use it when ' + use }); k.append(node); return k; };
+  const n30 = last(D.SALES, 30);
+  const line = K.lineChart({ axis: short, cur: n30.map((v, i) => ({ label: md(dateAt(N - 30 + i)), value: v })), prev: prior(D.SALES, 30).map(v => ({ value: v })), legend: ['Last 30 days', 'The 30 days before'], from: md(dateAt(N - 30)), to: md(dateAt(N - 1)), fmt: money });
+  const bar = K.barChart({ points: barsDay(14).map(p => ({ ...p, prev: null })), axis: short, height: 160 });
+  const sm = sum(last(D.SPEND, 60));
+  const donut = K.donut({ parts: [{ label: 'Meta', value: D.PLATFORM_60.meta, color: 'var(--meta)' }, { label: 'Google', value: D.PLATFORM_60.google, color: 'var(--google)' }, { label: 'Other', value: Math.max(0, sm - D.PLATFORM_60.meta - D.PLATFORM_60.google), color: 'var(--direct)' }], fmt: money, center: { v: short(sm), l: 'ad spend' }, label: 'Ad spend by platform' });
+  const fun = K.funnel({ steps: D.FUNNEL, fmt: num });
+  const hm = K.heatmap({ rows: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'], cols: ['Morning', 'Afternoon', 'Evening'], cells: [0, 1, 2, 3, 4, 5, 6].map(d => [0, 1, 2].map(k => Math.round(sum(D.HOUR_SALES.slice(6 + k * 6, 12 + k * 6)) * (0.8 + ((d * 3 + k) % 5) / 10)))), fmt: money, label: 'Sales by weekday and part of the day', xTitle: 'Part of the day', yTitle: 'Weekday' });
+  const coh = K.cohortTable({ cols: ['Month 0', '1', '2', '3', '4'], fmtSize: num, label: 'Repeat buyers by first order month (example numbers)', cohorts: [
+    { label: 'Aug', size: 412, cells: [1, .14, .09, .07, .06] }, { label: 'Sep', size: 388, cells: [1, .12, .08, .06, null] }, { label: 'Oct', size: 455, cells: [1, .16, .1, null, null] }, { label: 'Nov', size: 1290, cells: [1, .09, null, null, null] }] });
+  const wkSpend = []; for (let i = N - 56; i < N; i += 7) { const m = Math.round(sum(D.SPEND.slice(i, i + 7)) / 7 / 50) * 50; for (let j = 0; j < 7; j++) wkSpend.push({ label: md(dateAt(i + j)), value: m }); }
+  const step = K.stepChart({ points: wkSpend, fmt: money, axis: short, label: 'Ad spend per day, the week average' });
+  const aov = D.SALES.map((v, i) => (D.ORDERS[i] ? v / D.ORDERS[i] : null)).filter(v => v != null);
+  const hist = K.histogram({ values: aov, bins: 8, fmt: v => '$' + Math.round(v), unit: 'days', label: 'Average order value that day' });
+  return h('div', { class: 'kx-col' },
+    one('Line', 'the question is a trend over time, this period against the last.', line),
+    one('Bar', 'you compare amounts across days, weeks, months or a handful of names.', bar),
+    one('Donut', 'you show the share of one total, five slices or fewer.', donut),
+    one('Funnel', 'people drop off step by step and you need the worst step.', fun),
+    one('Heatmap', 'the answer is when: weekday against time of day.', hm),
+    one('Cohort table', 'you follow customers from their first order month and ask who came back. Example numbers.', coh),
+    one('Step line', 'a value changes in jumps and holds, like a daily budget or a goal.', step),
+    one('Histogram', 'the question is how values spread out, like order sizes.', hist));
 });
 
 /* ---------- 7. hero ---------- */
@@ -193,8 +246,8 @@ section('ai', AI_NAME + ' card', 'Clearly AI, not loud: the ember rim and the ri
 
 /* ---------- 8b. forms ---------- */
 section('forms', 'Form fields', 'The label above, never a placeholder as the label. Checked when you leave the field, never while you type. 16px on a phone. A field you cannot use says why.', () => {
-  const goal = K.field({ label: 'Goal ROAS', type: 'number', value: '2.5', hint: 'Online store sales per dollar of ad spend.', validate: v => (v === '' ? 'Type a goal ROAS.' : !(+v > 0) ? 'Use a number above 0, like 2.5.' : +v > 20 ? 'That is higher than any brand runs. Check it.' : '') });
-  const cpa = K.field({ label: 'Goal cost per sale', type: 'number', value: '0', validate: v => (!(+v > 0) ? 'Use a dollar amount above $0.' : '') });
+  const goal = K.field({ label: 'Goal ROAS', type: 'number', value: '2.5', step: 0.1, min: 0, hint: 'Online store sales per dollar of ad spend.', validate: v => (v === '' ? 'Type a goal ROAS.' : !(+v > 0) ? 'Use a number above 0, like 2.5.' : +v > 20 ? 'That is higher than any brand runs. Check it.' : '') });
+  const cpa = K.field({ label: 'Goal cost per sale', type: 'number', value: '0', step: 1, min: 0, validate: v => (!(+v > 0) ? 'Use a dollar amount above $0.' : '') });
   cpa.check();
   const model = K.field({ label: 'Attribution', type: 'select', value: 'lpc', options: [{ value: 'lpc', label: 'Triple Whale, last platform click' }, { value: 'fc', label: 'Triple Whale, first click' }, { value: 'lin', label: 'Triple Whale, linear' }], hint: 'Spend and delivery stay each platform\'s own.' });
   const sync = K.field({ label: 'Store', type: 'text', value: D.BRAND + ' online store', disabled: true, why: 'Set when the store was connected. Reconnect it in Settings to change it.' });
@@ -209,8 +262,7 @@ section('pop', 'Metric pop-up, bottom sheet, card library, date range menu', 'Ea
   const s7 = sum(last(D.SALES, 7)), sp7 = sum(last(D.SPEND, 7));
   const popStatic = h('div', { class: 'l7-sheet on kx-static', role: 'group', 'aria-label': 'Metric pop-up' }, h('div', { class: 'l7-sh-h' }, h('h2', null, 'MER'), h('span', { class: 'l7-x', 'aria-hidden': 'true' }, ic('close'))),
     h('div', { class: 'l7-sh-b' }, h('span', { class: 'l7-num' }, x2(s7 / sp7)), h('span', { class: 'l7-win' }, 'Last 7 days'), kv([['Online store sales', money(s7)], ['All ad spend', money(sp7)], ['Goal', '2.50x']]), h('p', null, 'Online store sales over all ad spend. Amazon and TikTok Shop are left out unless Store scope adds them.')));
-  const menuStatic = h('div', { class: 'l7-menu on kx-static', role: 'group', 'aria-label': 'Date range menu' }, h('h3', null, 'Date range'), h('p', null, 'Compared with the 30 days before'),
-    [...K.RANGES.slice(0, 6), { id: 'custom', label: 'Custom range', note: 'Pick a start and an end' }].map(r => h('button', { type: 'button', role: 'menuitemradio', 'aria-checked': String(r.id === '30d'), tabindex: '-1' }, h('span', null, r.label, r.note ? h('small', null, r.note) : null), ic('check'))));
+  const rStatic = K.rangePicker(null, { inline: true, months: 1, value: { id: '30d' }, today: D.AS_OF.slice(0, 10), first: D.FROM });
   const lib = () => K.cardLibrary({ groups: [
     { name: 'Store', items: [{ id: 'sales', label: 'Sales by day', note: 'Online store, by day', on: true, preview: last(D.SALES, 7) }, { id: 'orders', label: 'Orders', note: 'Paid orders', preview: last(D.ORDERS, 7) }, { id: 'aov', label: 'AOV', note: 'Sales over orders', preview: last(D.SALES, 7).map((v, i) => v / last(D.ORDERS, 7)[i]) }] },
     { name: 'Ads, Meta', items: [{ id: 'roas', label: 'Meta ROAS', note: 'Triple Whale last platform click', preview: [2.1, 2.3, 1.9, 2.6, 2.2, 2.4, 2.3] }] },
@@ -228,7 +280,7 @@ section('pop', 'Metric pop-up, bottom sheet, card library, date range menu', 'Ea
     K.btn('Open the metric pop-up', { onClick: () => K.metricPop({ title: 'MER', value: x2(s7 / sp7), win: 'Last 7 days', rows: [['Online store sales', money(s7)], ['All ad spend', money(sp7)], ['Goal', '2.50x']], text: 'Online store sales over all ad spend.' }) }),
     K.btn('Open the card library', { icon: 'plus', onClick: lib }),
     (() => { const b = K.btn('Date range', { icon: 'calendar' }); b.setAttribute('aria-haspopup', 'menu'); b.addEventListener('click', () => K.dateMenu(b, { value: '30d', compare: 'the 30 days before', today: D.AS_OF.slice(0, 10), first: D.FROM, onCustom: (x, y) => K.toast7({ text: 'Range set to ' + x + ' to ' + y + '.' }) })); return b; })());
-  return h('div', null, btns, h('div', { class: 'kx-statics' }, spec('Metric pop-up', popStatic), spec('Date range menu', menuStatic)), h('div', { class: 'kx-gap' }), spec('Card library', libStatic));
+  return h('div', null, btns, h('div', { class: 'kx-statics' }, spec('Metric pop-up', popStatic), spec('Date range picker', rStatic)), h('div', { class: 'kx-gap' }), spec('Card library', libStatic));
 });
 
 /* ---------- 10. states ---------- */
@@ -288,6 +340,9 @@ const CSS = `
 .kx-form > .kx-row { grid-column: 1 / -1; margin: 4px 0 0; }
 .kx-addr > span { display: block; font-size: var(--t1); font-weight: 600; color: var(--muted); margin-bottom: 10px; }
 .kx-addr a { text-decoration: none; }
+.kx-pin { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.kx-pin .l7-tile { width: 260px; max-width: 100%; }
+.kx-pin .l7-tile .l7-num { font-size: var(--t4); display: block; margin: 6px 0 4px; }
 .kx-statics { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; }
 .l7-sheet.kx-static, .l7-menu.kx-static { position: relative; inset: auto; right: auto; top: auto; left: auto; width: auto; max-width: none; max-height: none; transform: none; opacity: 1; visibility: visible; pointer-events: auto; z-index: 0; transition: none; }
 .l7-sheet.kx-static { border-radius: var(--r1); }

@@ -36,7 +36,10 @@ const okN = v => v != null && isFinite(+v);
    on one element (.l7-light / .l7-dark, the kit gallery); otherwise it follows the page. */
 let LAST_PT = null;
 if (typeof addEventListener !== 'undefined') addEventListener('pointerover', e => { LAST_PT = e.target; }, { passive: true, capture: true });
+let LAST_PRESS = null;
+try { document.addEventListener('pointerdown', e => { LAST_PRESS = e.target; }, true); } catch {}
 function modeFrom(node, el) {
+  if (!node || node === document.body || !node.closest) node = LAST_PRESS;
   const pane = node && node.closest ? node.closest('.l7-light, .l7-dark') : null;
   el.classList.toggle('l7-light', !!pane && pane.classList.contains('l7-light'));
   el.classList.toggle('l7-dark', !!pane && pane.classList.contains('l7-dark'));
@@ -92,8 +95,11 @@ export function card({ title, win, answer, cls = '', ai = false, head = null, id
   return el;
 }
 /** A tile: label, number, window. onClick makes it a button (everything with a number is touchable). */
-export function tile({ label, value, fmt, text, win, sub, onClick, cls = '', aria } = {}) {
-  const kids = [h('div', { class: 'l7-lbl' }, label), text != null ? h('span', { class: 'l7-num' }, text) : fig(value, fmt), sub || null, win ? h('div', { class: 'l7-wn' }, win) : null];
+/** Where a number comes from, as a small badge: 'shopify', 'meta', 'google', 'tw' (Triple Whale), 'klaviyo', 'amazon', 'tts'. */
+export const SOURCES = { shopify: 'Shopify', meta: 'Meta', google: 'Google', tw: 'Triple Whale', klaviyo: 'Klaviyo', amazon: 'Amazon', tts: 'TikTok Shop' };
+export const srcBadge = src => (src ? h('span', { class: 'l7-src s-' + src, title: 'From ' + (SOURCES[src] || src) }, h('i', { 'aria-hidden': 'true' }), SOURCES[src] || src) : null);
+export function tile({ label, value, fmt, text, win, sub, onClick, cls = '', aria, src } = {}) {
+  const kids = [h('div', { class: 'l7-lbl' }, h('span', null, label), srcBadge(src)), text != null ? h('span', { class: 'l7-num' }, text) : fig(value, fmt), sub || null, win ? h('div', { class: 'l7-wn' }, win) : null];
   return onClick ? h('button', { type: 'button', class: 'l7-tile ' + cls, 'aria-label': aria || null, onclick: onClick }, ...kids) : h('div', { class: 'l7-tile ' + cls }, ...kids);
 }
 export const well = (cls, ...kids) => h('div', { class: 'l7-well' + (cls ? ' ' + cls : '') }, ...kids);
@@ -348,10 +354,14 @@ export function metricPop({ title, value, win, rows = [], text, actions = [] } =
     page shows "On Home" and takes it off again (onRemove). */
 /* a stand-in preview shape that differs per card (seeded by its name), until a card gives its own */
 const shapeOf = name => { let x = 7; for (const ch of String(name)) x = (x * 31 + ch.charCodeAt(0)) % 9973; return Array.from({ length: 7 }, (_, i) => 2 + ((x >> i) % 7)); };
-export function cardLibrary({ groups = [], onAdd, onRemove, title = 'Add a card' } = {}) {
+export const CARD_SIZES = [{ id: 'tile', label: 'Tile', note: 'A number and a sparkline' }, { id: 'card', label: 'Card', note: 'One chart' }, { id: 'wide', label: 'Wide', note: 'A chart and its table' }];
+const sizeArt = id => h('span', { class: 'l7-sz-art z-' + id, 'aria-hidden': 'true' }, id === 'tile' ? [h('b'), h('i')] : id === 'card' ? [h('b'), h('em')] : [h('b'), h('em'), h('u')]);
+export function cardLibrary({ groups = [], onAdd, onRemove, title = 'Add a card', size = 'card' } = {}) {
   const q = h('input', { type: 'search', class: 'l7-lib-q', placeholder: 'Search cards', 'aria-label': 'Search cards' });
-  const list = h('div', { class: 'l7-lib' });
-  const pv = nums => { const m = Math.max(...nums, 1); return h('span', { class: 'pv', 'aria-hidden': 'true' }, nums.map((v, i) => h('i', { class: i === nums.indexOf(Math.max(...nums)) ? 'hot' : '', style: `height:${Math.max(12, (v / m) * 100)}%` }))); };
+  const sizes = h('div', { class: 'l7-sz', role: 'radiogroup', 'aria-label': 'Card size' }, CARD_SIZES.map(z => { const b = h('button', { type: 'button', role: 'radio', 'data-id': z.id, class: 'l7-sz-b', 'aria-checked': String(z.id === size), tabindex: z.id === size ? '0' : '-1' }, sizeArt(z.id), h('b', null, z.label), h('small', null, z.note)); b.addEventListener('click', () => { size = z.id; sizes.querySelectorAll('button').forEach(x => { x.setAttribute('aria-checked', String(x.dataset.id === size)); x.tabIndex = x.dataset.id === size ? 0 : -1; }); list.dataset.size = size; }); return b; }));
+  radioKeys([...sizes.children], id => sizes.querySelector(`[data-id="${id}"]`).click());
+  const list = h('div', { class: 'l7-lib', 'data-size': size });
+  const pv = nums => { const m = Math.max(...nums, 1); return h('span', { class: 'pv', 'aria-hidden': 'true' }, h('em'), h('u'), nums.map((v, i) => h('i', { class: i === nums.indexOf(Math.max(...nums)) ? 'hot' : '', style: `height:${Math.max(12, (v / m) * 100)}%` }))); };
   const draw = () => {
     const s = q.value.trim().toLowerCase();
     list.replaceChildren(...groups.map(g => {
@@ -359,8 +369,8 @@ export function cardLibrary({ groups = [], onAdd, onRemove, title = 'Add a card'
       if (!items.length) return '';
       return h('div', { class: 'l7-lib-g' }, h('h3', null, g.name), h('div', { class: 'l7-lib-list' }, items.map(it => {
         const b = h('button', { type: 'button', class: 'l7-lib-i', 'aria-pressed': String(!!it.on), disabled: it.soon ? '' : null },
-          h('b', null, it.label), h('small', null, it.soon ? 'Soon' : it.note || ''), it.on ? h('span', { class: 'on-tag' }, 'On Home') : null, pv(it.preview || shapeOf(it.label)));
-        b.addEventListener('click', () => { if (it.soon) return; it.on = !it.on; it.on ? onAdd && onAdd(it.id) : onRemove && onRemove(it.id); draw(); });
+          h('b', null, it.label), h('small', null, it.soon ? 'Soon' : it.note || ''), it.src ? srcBadge(it.src) : null, it.on ? h('span', { class: 'on-tag' }, 'On Home') : null, pv(it.preview || shapeOf(it.label)));
+        b.addEventListener('click', () => { if (it.soon) return; it.on = !it.on; it.on ? onAdd && onAdd(it.id, size) : onRemove && onRemove(it.id); draw(); });
         return b;
       })));
     }));
@@ -368,7 +378,7 @@ export function cardLibrary({ groups = [], onAdd, onRemove, title = 'Add a card'
   };
   q.addEventListener('input', draw);
   draw();
-  const s = sheet7({ title, wide: true, body: h('div', null, q, list) });
+  const s = sheet7({ title, wide: true, body: h('div', null, h('div', { class: 'l7-lib-lbl' }, 'Size'), sizes, q, list) });
   setTimeout(() => q.focus(), 60);
   return s;
 }
@@ -426,7 +436,7 @@ function radioKeys(btns, pick) {
     const n = btns[(i + d + btns.length) % btns.length]; n.focus(); pick(n.dataset.id);
   }));
 }
-/** A segmented control: a sunk track with a raised thumb that slides to the pick. items: ['A', 'B'] or [{ id, label }]. */
+/** A segmented control: a sunk track with a flat thumb that slides to the pick. items: ['A', 'B'] or [{ id, label }]. */
 export function seg({ items = [], value, onChange, label = 'Choose' } = {}) {
   const wrap = h('div', { class: 'l7-segc', role: 'radiogroup', 'aria-label': label });
   const thumb = h('i', { class: 'l7-segc-t', 'aria-hidden': 'true' });
@@ -537,12 +547,12 @@ export function funnel({ steps = [], fmt = v => String(v) } = {}) {
 }
 /** A heatmap: three steps plus grey (calm, busy at ember 40%, peak at ember). A missing cell is a dashed ring.
     rows / cols: labels; cells[r][c]: a number or null; tip(r, c, v) -> { t, v, s }. */
-export function heatmap({ rows = [], cols = [], cells = [], fmt = v => String(v), tip, label = 'Heatmap' } = {}) {
+export function heatmap({ rows = [], cols = [], cells = [], fmt = v => String(v), tip, label = 'Heatmap', xTitle, yTitle, colLabel } = {}) {
   const vals = cells.flat().filter(v => v != null).sort((a, b) => a - b);
   const q = f => vals[Math.min(vals.length - 1, Math.floor(f * vals.length))] ?? 0;
   const busy = q(.6), peak = q(.9);
   const grid = h('div', { class: 'l7-heat', role: 'table', 'aria-label': label, style: `grid-template-columns:auto repeat(${cols.length},minmax(0,1fr))` });
-  grid.append(h('span', { role: 'columnheader', class: 'hx' }), ...cols.map(c => h('span', { role: 'columnheader', class: 'hx' }, c)));
+  grid.append(h('span', { role: 'columnheader', class: 'hx' }), ...cols.map((c, i) => h('span', { role: 'columnheader', class: 'hx', 'aria-label': c }, colLabel ? colLabel(c, i) : c)));
   rows.forEach((r, ri) => {
     grid.append(h('span', { role: 'rowheader', class: 'hy' }, r));
     cols.forEach((c, ci) => {
@@ -554,8 +564,66 @@ export function heatmap({ rows = [], cols = [], cells = [], fmt = v => String(v)
     });
   });
   const key = h('div', { class: 'l7-key' }, h('span', null, h('i', { class: 'hk calm' }), 'Calm'), h('span', null, h('i', { class: 'hk busy' }), 'Busy'), h('span', null, h('i', { class: 'hk peak' }), 'Peak'), h('span', null, h('i', { class: 'hk gap' }), 'No data'));
-  return h('div', { class: 'l7-heatw' }, grid, key);
+  return h('div', { class: 'l7-heatw' + (yTitle ? ' has-y' : '') }, yTitle ? h('div', { class: 'l7-ax-y', 'aria-hidden': 'true' }, yTitle) : null, grid, xTitle ? h('div', { class: 'l7-ax-x', 'aria-hidden': 'true' }, xTitle) : null, key);
 }
+/** Pick any metric from any connected platform for a pinned tile. platforms: [{ id (a SOURCES key), connected,
+    metrics: [{ id, label, note }] }]. onPick({ src, id, label }). Not connected platforms show, with the reason. */
+export function metricPicker({ platforms = [], value, onPick, title = 'Pick a metric' } = {}) {
+  let only = 'all';
+  const q = h('input', { type: 'search', class: 'l7-lib-q', placeholder: 'Search metrics', 'aria-label': 'Search metrics' });
+  const chipsRow = h('div', { class: 'l7-mp-f' });
+  const list = h('div', { class: 'l7-mp' });
+  const draw = () => {
+    chipsRow.replaceChildren(...[{ id: 'all', label: 'All' }, ...platforms.map(p => ({ id: p.id, label: SOURCES[p.id] || p.id, off: !p.connected }))].map(c => chip(c.label, { on: only === c.id, cls: c.off ? 'off' : '', onClick: () => { only = c.id; draw(); } })));
+    const t = q.value.trim().toLowerCase();
+    const groups = platforms.filter(p => only === 'all' || p.id === only).map(p => {
+      const ms = p.metrics.filter(m => !t || (m.label + ' ' + (m.note || '') + ' ' + (SOURCES[p.id] || '')).toLowerCase().includes(t));
+      if (!ms.length) return null;
+      return h('div', { class: 'l7-lib-g' }, h('h3', null, SOURCES[p.id] || p.id, p.connected ? null : h('em', { class: 'l7-soon' }, 'Not connected')),
+        h('div', { class: 'l7-mp-list' }, ms.map(m => { const on = value && value.src === p.id && value.id === m.id; const b = h('button', { type: 'button', class: 'l7-mp-i', 'aria-pressed': String(!!on), disabled: p.connected ? null : '' }, h('span', null, h('b', null, m.label), h('small', null, p.connected ? m.note || '' : 'Connect ' + (SOURCES[p.id] || p.id) + ' in Settings to use this')), srcBadge(m.src || p.id), ic('check')); b.addEventListener('click', () => { if (!p.connected) return; s.close(); onPick && onPick({ src: p.id, id: m.id, label: m.label }); }); return b; })));
+    }).filter(Boolean);
+    list.replaceChildren(...(groups.length ? groups : [h('p', { class: 'l7-empty' }, 'No metric matches that.')]));
+  };
+  q.addEventListener('input', draw);
+  draw();
+  const s = sheet7({ title, wide: true, body: h('div', null, q, chipsRow, list) });
+  setTimeout(() => q.focus(), 60);
+  return s;
+}
+
+/** A cohort table: customers grouped by the month they first bought, and the share still buying N months later.
+    Cells are shaded by value (one hue, never a rainbow) and always carry the number. cohorts: [{ label, size, cells: [0..1] }]. */
+export function cohortTable({ cohorts = [], cols = [], label = 'Cohorts', fmtSize = v => String(v) } = {}) {
+  const max = Math.max(0.0001, ...cohorts.flatMap(c => c.cells.slice(1).filter(v => v != null)));
+  const t = h('table', { class: 'l7-coh' }, h('caption', { class: 'l7-sr' }, label),
+    h('thead', null, h('tr', null, h('th', { scope: 'col' }, 'First order'), h('th', { scope: 'col', class: 'n' }, 'Customers'), cols.map(c => h('th', { scope: 'col', class: 'n' }, c)))),
+    h('tbody', null, cohorts.map(c => h('tr', null, h('th', { scope: 'row' }, c.label), h('td', { class: 'n sz' }, fmtSize(c.size)),
+      cols.map((col, i) => { const v = c.cells[i]; if (v == null) return h('td', { class: 'n nil' }, ''); const a = i === 0 ? 0 : Math.round((v / max) * 70); return h('td', { class: 'n', style: `--a:${a}%` }, Math.round(v * 100) + '%'); })))));
+  return h('div', { class: 'l7-cohw' }, t);
+}
+/** A step line: a value that changes in jumps and holds (a daily budget, a goal, a price). points: [{ label, value }]. */
+export function stepChart({ points = [], fmt = v => String(v), axis, label = 'Steps', from, to } = {}) {
+  const n = points.length, ax = axis || fmt;
+  const top = niceTop(Math.max(1, ...points.map(p => +p.value || 0)));
+  const X = i => (n <= 1 ? 50 : (i / (n - 1)) * 100), Y = v => 100 - ((+v || 0) / top) * 100;
+  let d = ''; points.forEach((p, i) => { d += i ? ` L${X(i).toFixed(2)} ${Y(points[i - 1].value).toFixed(2)} L${X(i).toFixed(2)} ${Y(p.value).toFixed(2)}` : `M0 ${Y(p.value).toFixed(2)}`; });
+  const box = h('div', { class: 'l7-hsv', tabindex: '0', role: 'img', 'aria-label': label, html: `<svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path class="sl" d="${d}"/></svg>` });
+  box.prepend(h('div', { class: 'l7-hgrid', 'aria-hidden': 'true' }, [1, 0.5, 0].map(f => h('i', { class: f === 0 ? 'base' : '', style: `top:${(100 - f * 100).toFixed(1)}%` }, h('span', null, ax(top * f))))));
+  const xl = h('i', { class: 'xl' }), xd = h('i', { class: 'xd' }); box.append(xl, xd);
+  const show = i => { if (i < 0) { box.classList.remove('on'); hideTip(); return; } const r = box.getBoundingClientRect(), x = (X(i) / 100) * r.width, y = (Y(points[i].value) / 100) * r.height; xl.style.transform = `translateX(${x}px)`; xd.style.transform = `translate(${x}px, ${y}px)`; box.classList.add('on'); showTip(r.left + x, r.top + y, points[i].tip || { t: points[i].label, v: fmt(points[i].value) }); };
+  const at = cx => { const r = box.getBoundingClientRect(); return Math.round(Math.max(0, Math.min(1, (cx - r.left) / r.width)) * (n - 1)); };
+  box.addEventListener('pointermove', e => show(at(e.clientX))); box.addEventListener('pointerleave', () => show(-1));
+  return h('div', { class: 'l7-linec l7-step', style: 'height:200px' }, h('div', { class: 'l7-hspark' }, box, h('div', { class: 'l7-hsx', 'aria-hidden': 'true' }, h('span', null, from || points[0]?.label || ''), h('span', null, to || points[n - 1]?.label || ''))));
+}
+/** A histogram: how many fall in each range (order values, days by sales). values: numbers; bins: count or edges. */
+export function histogram({ values = [], bins = 8, fmt = v => String(v), unit = 'days', label = 'Spread', height = 200 } = {}) {
+  const lo = Math.min(...values), hi = Math.max(...values);
+  const edges = Array.isArray(bins) ? bins : Array.from({ length: bins + 1 }, (_, i) => lo + ((hi - lo) * i) / bins);
+  const counts = edges.slice(0, -1).map((e, i) => values.filter(v => v >= e && (i === edges.length - 2 ? v <= edges[i + 1] : v < edges[i + 1])).length);
+  const pts = counts.map((c, i) => ({ label: fmt(edges[i]), value: c, tip: { t: fmt(edges[i]) + ' to ' + fmt(edges[i + 1]), v: c + ' ' + unit, s: Math.round((c / values.length) * 100) + '% of all ' + unit } }));
+  return h('div', { class: 'l7-hist', role: 'img', 'aria-label': label }, barChart({ points: pts, axis: v => String(Math.round(v * 10) / 10), best: false, height, labelEvery: 1 }), h('div', { class: 'l7-ax-x' }, label));
+}
+
 /** A sparkline: a small trend with the last point marked; hover any point for the tooltip. points: [{ label, value }]. */
 export function spark({ points = [], fmt = v => String(v), label = 'Trend', w = 120, ht = 36 } = {}) {
   const n = points.length, vs = points.map(p => +p.value || 0), lo = Math.min(...vs), hi = Math.max(...vs), span = hi - lo || 1;
@@ -630,46 +698,245 @@ export const RANGES = [
   { id: 'today', label: 'Today' }, { id: 'yesterday', label: 'Yesterday' }, { id: '7d', label: 'Last 7 days' }, { id: '30d', label: 'Last 30 days' },
   { id: 'mtd', label: 'Month to date' }, { id: 'lm', label: 'Last month' }, { id: '90d', label: 'Last 90 days', note: 'Bars by week' }, { id: 'ytd', label: 'Year to date', note: 'Bars by month' },
 ];
-/** The date range pick list, from the date chip. value: a RANGES id; onPick(id). custom: false shows Custom range as soon. */
-export function dateMenu(anchor, { value = '30d', onPick, onCustom, compare, today, first } = {}) {
-  menu(anchor, { title: 'Date range', note: compare ? 'Compared with ' + compare : null,
-    items: [...RANGES.map(r => ({ label: r.label, note: r.note, checked: r.id === value, onPick: () => onPick && onPick(r.id) })),
-      { label: 'Custom range', note: 'Pick a start and an end', checked: value === 'custom', onPick: () => customRange({ today, first, onApply: (a, b) => { onCustom ? onCustom(a, b) : onPick && onPick('custom', a, b); } }) }] });
+/* ---------- floating popover (listbox, calendar): grows from its trigger, closes on outside press and Escape ---------- */
+let POP = null, POP_ANCHOR = null, POP_CLOSE = null;
+function closePop(focus = true) {
+  if (!POP) return;
+  POP.classList.remove('on'); POP_ANCHOR && POP_ANCHOR.setAttribute('aria-expanded', 'false');
+  const a = POP_ANCHOR; POP_ANCHOR = null; const f = POP_CLOSE; POP_CLOSE = null;
+  f && f(); focus && a && a.focus && a.focus();
 }
-/** Custom range: two dates in a sheet, checked when a field is left and on Apply. today / first: 'YYYY-MM-DD' limits. */
-export function customRange({ from = '', to = '', today, first, onApply } = {}) {
-  const max = today || new Date().toISOString().slice(0, 10);
-  const a = field({ label: 'From', type: 'date', value: from, max, min: first, required: true });
-  const b = field({ label: 'To', type: 'date', value: to || max, max, min: first, required: true });
-  const check = () => {
-    const x = a.input.value, y = b.input.value;
-    a.setError(!x ? 'Pick a start date.' : first && x < first ? 'Data starts ' + first + '.' : '');
-    b.setError(!y ? 'Pick an end date.' : y > max ? 'The end cannot be after today.' : x && y < x ? 'The end is before the start.' : '');
-    return !a.error() && !b.error();
+function openPop(anchor, el, { onClose, width } = {}) {
+  if (POP_ANCHOR === anchor) { closePop(); return false; }
+  closePop(false); closeMenu();
+  if (!POP) {
+    POP = h('div', { class: 'l7-fpop' }); document.body.append(POP);
+    document.addEventListener('pointerdown', e => { if (POP_ANCHOR && !POP.contains(e.target) && !POP_ANCHOR.contains(e.target)) closePop(false); });
+    document.addEventListener('keydown', e => { if (e.key === 'Escape' && POP_ANCHOR) { e.stopPropagation(); closePop(); } });
+    addEventListener('resize', () => closePop(false));
+    addEventListener('scroll', e => { if (POP_ANCHOR && !(e.target instanceof Node && POP.contains(e.target))) closePop(false); }, true);
+  }
+  POP.replaceChildren(el); POP_ANCHOR = anchor; POP_CLOSE = onClose || null;
+  anchor.setAttribute('aria-expanded', 'true'); modeFrom(anchor, POP); modeFrom(anchor, el);
+  POP.style.width = width ? width + 'px' : '';
+  const r = anchor.getBoundingClientRect(), vw = document.documentElement.clientWidth || innerWidth;
+  POP.classList.add('on');
+  const w = POP.offsetWidth, ht = POP.offsetHeight;
+  const left = Math.max(12, Math.min(vw - w - 12, r.left)); let top = r.bottom + 6;
+  const up = top + ht > innerHeight - 8 && r.top - ht - 6 > 8;
+  if (up) top = r.top - ht - 6;
+  POP.style.left = left + 'px'; POP.style.top = Math.max(8, top) + 'px';
+  POP.style.setProperty('--origin', (r.left + r.width / 2 - left) + 'px ' + (up ? '100%' : '0'));
+  return true;
+}
+
+/* ---------- our own dropdown ---------- */
+let LBID = 0;
+/** A dropdown (replaces the native select): a button that opens a listbox growing from it. Keyboard: Enter, Space or
+    the arrows open it; arrows move, Home and End jump, a letter jumps to the next option starting with it, Enter picks,
+    Escape closes. options: [{ value, label, note }]. Returns { el, button, value(), set(v) }. */
+export function select7({ value, options = [], onChange, label = 'Choose', disabled = false, id } = {}) {
+  const lid = 'l7lb' + (++LBID);
+  const cur = () => options.find(o => o.value === value) || options[0];
+  const txt = h('span', { class: 'l7-dd-v' });
+  const b = h('button', { type: 'button', id, class: 'l7-dd', role: 'combobox', 'aria-haspopup': 'listbox', 'aria-expanded': 'false', 'aria-controls': lid, 'aria-label': id ? null : label, disabled: disabled ? '' : null }, txt, ic('chevron', 'cv'));
+  const paint = () => { const o = cur(); txt.textContent = o ? o.label : ''; };
+  paint();
+  let act = 0, list = null, opts = [];
+  const mark = i => { act = Math.max(0, Math.min(opts.length - 1, i)); opts.forEach((o, j) => o.classList.toggle('act', j === act)); list.setAttribute('aria-activedescendant', opts[act].id); opts[act].scrollIntoView({ block: 'nearest' }); };
+  const pick = i => { value = options[i].value; paint(); closePop(); onChange && onChange(value); };
+  const open = () => {
+    opts = options.map((o, i) => { const el = h('div', { role: 'option', id: lid + '-' + i, class: 'l7-lb-o', 'aria-selected': String(o.value === value) }, h('span', null, o.label, o.note ? h('small', null, o.note) : null), ic('check')); el.addEventListener('pointerenter', () => mark(i)); el.addEventListener('click', () => pick(i)); return el; });
+    list = h('div', { class: 'l7-lb', role: 'listbox', id: lid, tabindex: '-1', 'aria-label': label }, opts);
+    list.addEventListener('keydown', key);
+    if (openPop(b, list, { width: Math.max(b.offsetWidth, 240) })) { mark(Math.max(0, options.findIndex(o => o.value === value))); list.focus({ preventScroll: true }); }
   };
-  const apply = btn('Use this range', { kind: 'yes', onClick: () => { if (check()) { s.close(); onApply && onApply(a.input.value, b.input.value); } } });
-  const s = sheet7({ title: 'Custom range', body: h('div', { class: 'l7-form' }, h('p', null, 'Compared with the same number of days before it.'), a.el, b.el, h('div', { class: 'l7-sh-acts' }, apply, btn('Cancel', { kind: 'quiet', onClick: () => s.close() }))) });
-  return s;
+  let typed = '', typedAt = 0;
+  function key(e) {
+    if (e.key === 'ArrowDown') { mark(act + 1); e.preventDefault(); }
+    else if (e.key === 'ArrowUp') { mark(act - 1); e.preventDefault(); }
+    else if (e.key === 'Home') { mark(0); e.preventDefault(); }
+    else if (e.key === 'End') { mark(opts.length - 1); e.preventDefault(); }
+    else if (e.key === 'Enter' || e.key === ' ') { pick(act); e.preventDefault(); }
+    else if (e.key === 'Tab') closePop(false);
+    else if (e.key.length === 1 && /\S/.test(e.key)) {
+      const now = Date.now(); typed = now - typedAt < 600 ? typed + e.key.toLowerCase() : e.key.toLowerCase(); typedAt = now;
+      const start = typed.length > 1 ? act : act + 1;
+      for (let k = 0; k < options.length; k++) { const i = (start + k) % options.length; if (options[i].label.toLowerCase().startsWith(typed)) { mark(i); break; } }
+    }
+  }
+  b.addEventListener('click', open);
+  b.addEventListener('keydown', e => { if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); open(); } });
+  return { el: b, button: b, value: () => value, set: v => { value = v; paint(); } };
+}
+
+/* ---------- dates ---------- */
+const iso = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+const at12 = s => new Date(s + 'T12:00:00');
+const addD = (s, n) => { const d = at12(s); d.setDate(d.getDate() + n); return iso(d); };
+const mdy = s => at12(s).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+const daysBetween = (a, b) => Math.round((at12(b) - at12(a)) / 864e5) + 1;
+export const fmtRange = (a, b) => (a === b ? mdy(a) : mdy(a) + ' to ' + mdy(b));
+/** The presets the range picker offers, worked out from today. */
+export function presetRange(id, today) {
+  const t = today, d = at12(t);
+  if (id === 'today') return [t, t];
+  if (id === 'yesterday') { const y = addD(t, -1); return [y, y]; }
+  if (id === '7d') return [addD(t, -6), t];
+  if (id === '30d') return [addD(t, -29), t];
+  if (id === 'mtd') return [iso(new Date(d.getFullYear(), d.getMonth(), 1, 12)), t];
+  if (id === 'lm') return [iso(new Date(d.getFullYear(), d.getMonth() - 1, 1, 12)), iso(new Date(d.getFullYear(), d.getMonth(), 0, 12))];
+  if (id === '90d') return [addD(t, -89), t];
+  if (id === 'ytd') return [iso(new Date(d.getFullYear(), 0, 1, 12)), t];
+  return null;
+}
+export const PRESETS = [{ id: 'today', label: 'Today' }, { id: 'yesterday', label: 'Yesterday' }, { id: '7d', label: 'Last 7 days' }, { id: '30d', label: 'Last 30 days' }, { id: 'mtd', label: 'Month to date' }, { id: 'lm', label: 'Last month' }, { id: 'custom', label: 'Custom' }];
+
+/** A month grid (or two side by side). Click a start, then an end; hovering previews the range. Arrow keys move a day,
+    Page Up / Page Down a month, Enter picks. single: one date instead of a range. */
+function calendar({ from, to, today, first, months = 2, single = false, onChange, onDone }) {
+  let a = from, b = to, hover = null;
+  let view = at12(single ? (a || today) : (b || today)); view.setDate(1);
+  if (!single && months === 2) view.setMonth(view.getMonth() - 1);
+  let focus = single ? (a || today) : (b || today);
+  const wrap = h('div', { class: 'l7-calg' + (months === 1 ? ' one' : '') });
+  const off = s => (today && s > today) || (first && s < first);
+  const draw = () => {
+    const panes = [];
+    for (let m = 0; m < months; m++) {
+      const md = new Date(view.getFullYear(), view.getMonth() + m, 1, 12);
+      const title = md.toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
+      const lead = (md.getDay() + 6) % 7; // weeks start on Monday
+      const n = new Date(md.getFullYear(), md.getMonth() + 1, 0).getDate();
+      const lo = a && (b || hover) ? (a < (b || hover) ? a : (b || hover)) : a, hi = a && (b || hover) ? (a < (b || hover) ? (b || hover) : a) : a;
+      const cells = [];
+      for (let i = 0; i < lead; i++) cells.push(h('span', { class: 'pad', 'aria-hidden': 'true' }));
+      for (let d = 1; d <= n; d++) {
+        const s = iso(new Date(md.getFullYear(), md.getMonth(), d, 12));
+        const inR = lo && hi && s >= lo && s <= hi, end = s === lo || s === hi;
+        const c = h('button', { type: 'button', class: 'd' + (inR ? ' in' : '') + (end ? ' end' : '') + (s === lo ? ' lo' : '') + (s === hi ? ' hi' : '') + (s === today ? ' now' : ''), 'data-d': s, tabindex: s === focus ? '0' : '-1', disabled: off(s) ? '' : null, 'aria-pressed': String(!!end), 'aria-label': at12(s).toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' }) + (off(s) ? ', no data' : '') }, String(d));
+        c.addEventListener('click', () => choose(s));
+        c.addEventListener('pointerenter', () => { if (!single && a && !b) { hover = s; draw(); } });
+        cells.push(c);
+      }
+      panes.push(h('div', { class: 'l7-calm' }, h('div', { class: 'l7-calt' }, title), h('div', { class: 'l7-calw', 'aria-hidden': 'true' }, ['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su'].map(x => h('span', null, x))), h('div', { class: 'l7-cald', role: 'group', 'aria-label': title }, cells)));
+    }
+    const prev = h('button', { type: 'button', class: 'l7-caln p', 'aria-label': 'Previous month' }, ic('chevron-left'));
+    const next = h('button', { type: 'button', class: 'l7-caln n', 'aria-label': 'Next month' }, ic('chevron-right'));
+    prev.onclick = () => { view.setMonth(view.getMonth() - 1); draw(); };
+    next.onclick = () => { view.setMonth(view.getMonth() + 1); draw(); };
+    const had = wrap.contains(document.activeElement) && document.activeElement.dataset.d;
+    wrap.replaceChildren(prev, next, ...panes);
+    if (had) wrap.querySelector(`[data-d="${focus}"]`)?.focus();
+  };
+  const choose = s => {
+    if (off(s)) return;
+    focus = s;
+    if (single) { a = b = s; draw(); onChange && onChange(a, b); onDone && onDone(); return; }
+    if (!a || b) { a = s; b = null; hover = null; } else { if (s < a) { b = a; a = s; } else b = s; hover = null; }
+    draw(); onChange && onChange(a, b);
+  };
+  wrap.addEventListener('keydown', e => {
+    const step = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 }[e.key];
+    if (step || e.key === 'PageUp' || e.key === 'PageDown') {
+      e.preventDefault();
+      const d = at12(focus);
+      if (step) d.setDate(d.getDate() + step); else d.setMonth(d.getMonth() + (e.key === 'PageUp' ? -1 : 1));
+      focus = iso(d);
+      const vEnd = new Date(view.getFullYear(), view.getMonth() + months, 0, 12);
+      if (at12(focus) < view) { view = at12(focus); view.setDate(1); }
+      else if (at12(focus) > vEnd) { view = at12(focus); view.setDate(1); view.setMonth(view.getMonth() - months + 1); }
+      if (!single && a && !b) hover = focus;
+      draw(); wrap.querySelector(`[data-d="${focus}"]`)?.focus();
+    } else if (e.key === 'Enter' && e.target.dataset && e.target.dataset.d) { e.preventDefault(); choose(e.target.dataset.d); }
+  });
+  draw();
+  return { el: wrap, set: (x, y) => { a = x; b = y; hover = null; focus = y || x || today; view = at12(single ? focus : (y || today)); view.setDate(1); if (!single && months === 2) view.setMonth(view.getMonth() - 1); draw(); }, focus: () => wrap.querySelector(`[data-d="${focus}"]`)?.focus() };
+}
+
+/** The date range picker (Triple Whale is the benchmark): presets on the left, two months on the right, the range and
+    what it is compared with in the footer, Apply. On a phone it is a bottom sheet with one month.
+    value: { id, from, to }; today / first: 'YYYY-MM-DD'. onPick({ id, from, to, label }). */
+export function rangePicker(anchor, { value = { id: '30d' }, today = iso(new Date()), first, compare = true, onPick, inline = false, months } = {}) {
+  let id = value.id || 'custom';
+  let [a, b] = value.from && value.to ? [value.from, value.to] : presetRange(id, today) || presetRange('30d', today);
+  if (id === 'custom' && a && b) { const hit = PRESETS.find(p => { const r = p.id !== 'custom' && presetRange(p.id, today); return r && r[0] === a && r[1] === b; }); if (hit) id = hit.id; }
+  const small = !inline && phone();
+  const sum = h('div', { class: 'l7-cal-sum', 'aria-live': 'polite' });
+  const paintSum = () => {
+    if (!a) { sum.replaceChildren(h('b', null, 'Pick a start date')); return; }
+    if (!b) { sum.replaceChildren(h('b', null, mdy(a) + ' to ...'), h('span', null, 'Now pick the end')); return; }
+    const n = daysBetween(a, b), pa = addD(a, -n), pb = addD(a, -1);
+    sum.replaceChildren(h('b', null, fmtRange(a, b)), h('span', null, n + (n === 1 ? ' day' : ' days') + (compare ? ', compared with ' + fmtRange(pa, pb) : '')));
+  };
+  const cal = calendar({ from: a, to: b, today, first, months: months || (small || (document.documentElement.clientWidth || innerWidth) < 780 ? 1 : 2), onChange: (x, y) => { a = x; b = y; id = 'custom'; paintP(); paintSum(); apply.disabled = !b; } });
+  const pBtns = PRESETS.map(p => { const el = h('button', { type: 'button', role: 'radio', class: 'l7-cal-p', 'data-id': p.id }, p.label); el.addEventListener('click', () => { id = p.id; if (p.id !== 'custom') { [a, b] = presetRange(p.id, today); cal.set(a, b); } paintP(); paintSum(); apply.disabled = !b; }); return el; });
+  const paintP = () => pBtns.forEach(el => { const on = el.dataset.id === id; el.setAttribute('aria-checked', String(on)); el.tabIndex = on ? 0 : -1; });
+  const presets = h('div', { class: 'l7-cal-ps', role: 'radiogroup', 'aria-label': 'Quick ranges' }, pBtns);
+  radioKeys(pBtns, pid => pBtns.find(x => x.dataset.id === pid)?.click());
+  let s = null;
+  const done = () => { if (!b) return; small ? s && s.close() : closePop(); onPick && onPick({ id, from: a, to: b, label: id !== 'custom' ? PRESETS.find(p => p.id === id).label : fmtRange(a, b) }); };
+  const apply = btn('Apply', { kind: 'yes', onClick: done });
+  const cancel = btn('Cancel', { kind: 'quiet', onClick: () => (small ? s && s.close() : closePop()) });
+  paintP(); paintSum();
+  const body = h('div', { class: 'l7-cal' + (small ? ' sheet' : ''), role: 'dialog', 'aria-label': 'Date range' }, presets, h('div', { class: 'l7-cal-main' }, cal.el, h('div', { class: 'l7-cal-f' }, sum, h('div', { class: 'l7-cal-act' }, cancel, apply))));
+  if (inline) { body.classList.add('inline'); return body; }
+  if (small) { s = sheet7({ title: 'Date range', body }); return s; }
+  if (openPop(anchor, body)) setTimeout(() => (pBtns.find(x => x.dataset.id === id) || pBtns[0]).focus(), 30);
+  return { close: closePop };
+}
+/** Kept for pages that call it: the date chip opens the range picker. */
+export function dateMenu(anchor, { value = '30d', onPick, onCustom, compare, today, first } = {}) {
+  return rangePicker(anchor, { value: { id: value }, today, first, compare: !!compare, onPick: r => (r.id === 'custom' && onCustom ? onCustom(r.from, r.to) : onPick && onPick(r.id, r.from, r.to, r)) });
+}
+export function customRange({ from = '', to = '', today, first, onApply, anchor } = {}) {
+  return rangePicker(anchor || document.activeElement, { value: { id: 'custom', from, to }, today, first, onPick: r => onApply && onApply(r.from, r.to) });
 }
 
 /* ---------- forms ---------- */
 let FID = 0;
 /** A labeled field (DESIGN 5f): the label above, never a placeholder as the label, a hint, checked when the field is
-    left (validate(value) returns an error sentence or ''). type: text, number, date, email or 'select' with options. */
-export function field({ label, type = 'text', value = '', hint, options = [], disabled = false, why, validate, required = false, min, max, placeholder, onInput } = {}) {
+    left (validate(value) returns an error sentence or ''). type: text, number (typed, arrow keys step; no wheel, no
+    drag), email, select (our dropdown, options) or date (our calendar). Disabled says why. */
+export function field({ label, type = 'text', value = '', hint, options = [], disabled = false, why, validate, required = false, min, max, step = 1, placeholder, onInput, today, first } = {}) {
   const id = 'l7f' + (++FID), hid = id + '-h', eid = id + '-e';
-  const input = type === 'select'
-    ? h('select', { id, class: 'l7-in', disabled: disabled ? '' : null, 'aria-describedby': hid + ' ' + eid }, options.map(o => { const op = h('option', { value: o.value ?? o }, o.label ?? o); if ((o.value ?? o) === value) op.selected = true; return op; }))
-    : h('input', { id, class: 'l7-in', type, value: value ?? '', disabled: disabled ? '' : null, min, max, placeholder, required: required ? '' : null, 'aria-describedby': hid + ' ' + eid, inputmode: type === 'number' ? 'decimal' : null });
+  let input, read;
+  if (type === 'select') {
+    const s = select7({ value, options, label, disabled, id, onChange: v => { onInput && onInput(v); run(); } });
+    input = s.button; read = s.value;
+  } else if (type === 'date') {
+    let v = value;
+    const txt = h('span', { class: 'l7-dd-v' }, v ? at12(v).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : 'Pick a date');
+    input = h('button', { type: 'button', id, class: 'l7-dd', 'aria-haspopup': 'dialog', 'aria-expanded': 'false', disabled: disabled ? '' : null }, ic('calendar', 'lead'), txt);
+    read = () => v;
+    input.addEventListener('click', () => {
+      const cal = calendar({ from: v, to: v, today: max || today || iso(new Date()), first: min || first, months: 1, single: true,
+        onChange: x => { v = x; txt.textContent = at12(x).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }); onInput && onInput(x); run(); },
+        onDone: () => closePop() });
+      if (openPop(input, h('div', { class: 'l7-cal one', role: 'dialog', 'aria-label': label }, cal.el))) setTimeout(cal.focus, 30);
+    });
+  } else {
+    const num = type === 'number';
+    input = h('input', { id, class: 'l7-in', type: num ? 'text' : type, inputmode: num ? 'decimal' : null, value: value ?? '', disabled: disabled ? '' : null, placeholder, required: required ? '' : null, autocomplete: 'off' });
+    read = () => input.value;
+    if (num) input.addEventListener('keydown', e => {
+      if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;
+      e.preventDefault();
+      const cur = parseFloat(input.value) || 0, dec = Math.max((String(step).split('.')[1] || '').length, (String(input.value).split('.')[1] || '').length);
+      let nv = cur + (e.key === 'ArrowUp' ? step : -step) * (e.shiftKey ? 10 : 1);
+      if (min != null) nv = Math.max(+min, nv); if (max != null) nv = Math.min(+max, nv);
+      input.value = nv.toFixed(dec); onInput && onInput(input.value);
+    });
+  }
+  input.setAttribute('aria-describedby', hid + ' ' + eid);
   const err = h('span', { class: 'l7-err', id: eid, role: 'alert' });
-  const el = h('div', { class: 'l7-field' + (disabled ? ' off' : '') }, h('label', { for: id }, label), type === 'select' ? h('span', { class: 'l7-sel' }, input, ic('chevron')) : input,
+  const el = h('div', { class: 'l7-field' + (disabled ? ' off' : '') }, h('label', { for: id }, label), input,
     h('span', { class: 'l7-hint', id: hid }, disabled && why ? why : hint || ''), err);
   let msg = '';
   const setError = m => { msg = m || ''; err.textContent = msg; el.classList.toggle('bad', !!msg); input.setAttribute('aria-invalid', msg ? 'true' : 'false'); };
-  const run = () => setError(validate ? validate(input.value) : required && !input.value ? label + ' is needed.' : '');
-  input.addEventListener('blur', run);
-  input.addEventListener('input', () => { if (msg) run(); onInput && onInput(input.value); });
-  return { el, input, setError, error: () => msg, check: () => { run(); return !msg; } };
+  function run() { setError(validate ? validate(read()) : required && !read() ? label + ' is needed.' : ''); }
+  if (input.tagName === 'INPUT') { input.addEventListener('blur', run); input.addEventListener('input', () => { if (msg) run(); onInput && onInput(input.value); }); }
+  return { el, input, value: read, setError, error: () => msg, check: () => { run(); return !msg; } };
 }
 
 /* ---------- table view ---------- */
