@@ -166,6 +166,32 @@ Phone: `--r1` 28px, the rest unchanged.
 - The chip bar carries Attribution (Triple Whale default, Platform, Locus later) and Store scope (Online store default, + Amazon, + TikTok Shop), and "Edit home" (drag, hide, saved per person). **[Locus: MER = online store rule]**
 - The hero glass holds one metric the person picks (MER default, new customer MER, Blended ROAS, cost per new customer). On tablet and phone the glass becomes a row of glass chips inside the panel, under the number. **[Ember: the glass; Locus]**
 
+## 5c. Locus AI, color, and what Home holds (Cole, 2026-12-05)
+
+**Locus AI has its own component, the same everywhere AI speaks.** It must be the second thing you notice after the hero.
+- An ember edge: a 1.5px ember gradient rim (`--ember-hi` to `--ember-lo`) with a soft ember aura behind the card, the only card on a page with a colored edge. **[Ember: the glow is the brand; Locus: Cole 11-24 "AI button in orange"]**
+- A label that says what it is: "Suggested by Locus AI" plus what it read ("Read 14 days of Meta and Triple Whale"), never just "Locus AI".
+- Every suggestion shows its reason in numbers, what it is worth, and Yes / Not now / Why. Nothing changes without a Yes.
+- Never a sparkle. **[Construct review scan]**
+
+**Raised vs sunk has one meaning.** Raised (`--sh-tile`) = you can press it. Sunk (`--sh-sunk`) = a well that holds data (bar tracks, inputs). A button never looks sunk; a well never looks pressable. **[Locus routes mock, Cole 12-05]**
+
+**Color has four jobs and nothing else gets color.** **[Plotline + Rota one-hot; Locus: "color must never pull attention from the numbers"]**
+1. Ember = the brand: the hero glow, the primary action, Locus AI, the best bar.
+2. Green / red = goal state only, on a signed figure or a state pill (above / under goal, up / down).
+3. Channel colors = data series only (Meta, Google, Email...), so a line or bar says which channel it is.
+4. Everything else is neutral ink on neutral surfaces, so the numbers lead.
+A card that looks gray is correct when it holds no goal state, no AI and no series; give it life with depth and charts, not with color.
+
+**Everything with a number is touchable.** Hover shows the detail; click opens the metric pop-up or the page behind it (a channel row opens that channel, a glass chip opens its metric). Nothing that looks like data is dead. **[Locus: Cole 12-05]**
+
+**Home is a summary you curate; the card library is where everything lives.** **[Locus: Cole 12-05, modelled on Triple Whale's summary]**
+- Home ships with a default set (hero, Locus AI, Sales by day, Today so far, Where sales came from, What a new customer is worth).
+- "Edit home" = drag to reorder, Remove (it goes back to the library, nothing is deleted), and "Add a card", which opens the card library.
+- The card library = every metric and chart Locus has, grouped by section (Store, Ads per platform, Customers, Email / SMS, Creative, Creators), searchable, each with a small preview. Pins from any page land here too.
+- A separate **Metrics** page shows the whole library as one long scroll of categories (pinned first), the "see everything" view.
+- Metrics say ROAS, MER, CAC, AOV, never invented phrases like "back for every $1".
+
 ## 6. Motion
 
 | Token | Value | Job | Source |
