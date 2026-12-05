@@ -1,316 +1,280 @@
-# Locus design system
+# Locus design system (v7)
 
-The look of Locus, written down once. Source: `docs/strategist-viktor-grade-plan.md` section 12 (and 9, 14),
-reference screenshots in `docs/viktor-reference/` and `docs/trendtrack-reference/`. Not a copy of either app:
-Locus keeps its own accent and its own words. Every new screen uses only what is on this page.
+Locked 2026-12-05. Replaces the old blue and Inter system. Every Locus screen follows this page.
+If a request breaks a rule here, say so before building it (Prompt Book, play 5).
 
-Where it lives:
-- `/mobius.css` holds the shared tokens and the `ds-` primitives (any Mobius tool may use them).
-- `profit/v2.css` holds the Locus theme (light default, dark) and the restyle of every existing Locus class.
-- `profit/icons.js` is the one icon set (Lucide paths, inlined). `profit/logos/*.svg` are the platform marks.
-- `profit/mobius-loader.js` is the 3D Mobius strip (`<mobius-loader>`).
+Written from three Construct library designs, picked from three different tastes:
 
-## 1. Principles
-
-1. White cards on a very light grey canvas. Hairline borders, no heavy outlines, no dark panels in light mode.
-2. One accent (the Locus blue, `--brand`) for chrome only: active rail pill, focus ring, primary button, links,
-   the selected tab underline. `--good` / `--warn` / `--bad` are SEMANTIC and never decoration or accent.
-3. One sans (Inter), one icon set (outlined, 1.5px), real logos wherever a platform or app is named.
-4. The conclusion first. A card's title is the question; the sentence under it is the answer.
-5. Calm motion: 150 to 200ms fades and slides, skeletons while loading, the strip while thinking.
-6. No em dashes anywhere (copy, comments, commits). In-app modals only, never `alert` / `prompt` / `confirm`.
-
-## 2. Tokens
-
-### Colour (light, the default)
-
-| Token | Value | Use |
+| Source | Taste it carries | What Locus takes from it |
 |---|---|---|
-| `--bg` | `#F7F7F8` | canvas |
-| `--surface` | `#FFFFFF` | cards, sheets, inputs |
-| `--surface-2` | `#F4F4F6` | wells, hover rows, skeletons, tracks |
-| `--ink` | `#111114` | primary text, names, numbers |
-| `--ink-2` | `#3F3F46` | body copy |
-| `--muted` | `#71717A` | secondary text (grey-500) |
-| `--faint` | `#A1A1AA` | hints, axis labels |
-| `--line` | `rgba(15,15,20,.07)` | hairline borders, table rules |
-| `--line-strong` | `rgba(15,15,20,.12)` | control borders, hover borders |
-| `--brand` | `#2F62D9` | accent (chrome only) |
-| `--brand-soft` | `#EEF3FD` | active rail pill, selected chip fill |
-| `--good` / `--warn` / `--bad` | `#16794A` / `#946200` / `#B4362A` | semantic, with `*-bg` tints |
+| **Ember** (`ember`, app) | dark one light, light as data | The hero glow panel, the frosted card over its corner, chunky radii, the dark ground |
+| **Plotline** (`plotline`, app) | object in light, one hot colour | Light mode: white cards on a calm ground, one warm glow, one accent that mixes every tint |
+| **Rota** (`rota`, website) | product is hero, one hot colour | The data board: heat steps, figures that count and roll, dark mode as its own scene |
 
-Dark mode (`<html data-theme="dark">`, switch in the rail foot) keeps the graphite set from Locus v2:
-canvas `#111113`, surface `#19191C`, lines `rgba(255,255,255,.07)`. Same token names, so every rule works
-in both. The theme is chosen per person (`pf_theme`); with nothing saved Locus opens light.
+Every rule below ends with its source in brackets. **[Locus]** means it is Locus's own identity, kept on purpose
+(ember orange, Bricolage + Onest, the rail, the chips), or one of Cole's standing rules.
 
-Channel colours (`--c-meta`, `--c-google`, `--c-tiktok`, `--c-email`, `--c-amazon`, `--c-else`) are the
-validated chart palette and are only ever used for data series.
+The reference build is the v7 Home mock (link in the hand-over note). The tokens in section 2 and 3 are the
+exact values to paste.
 
-### Type
+---
 
-One family: Inter (Google Fonts), `font-feature-settings: "tnum","cv11"` so numbers line up.
+## 1. Faces and scale
 
-| Role | Size / weight | Token |
+- **Bricolage Grotesque** (600 to 800) for display: page titles, card titles, every big number. **[Locus]**
+- **Onest** (400 to 600) for everything else: labels, body, chips, table cells. **[Locus]**
+- One face carries the figures, and it is the display face, set big with the unit small and light beside it
+  (`$87,910`, `3.62` + `x` at 55%). **[Ember: "€8,214" 31/600 with ".60" at 17/600 and 62% opacity]**
+- Every figure is tabular (`font-variant-numeric: tabular-nums`) so columns and rolling digits never jump. **[Rota: "Figures always tabular"]**
+- Tracking: display tightens as it grows: -0.01em at 18, -0.02em at 28, -0.03em at 44, -0.045em at hero.
+  Line height 1.0 on numbers, 1.45 on body. **[Rota: headline -0.055em, line-height 0.98]**
+- White text in dark mode is one weight heavier than the same text on light (500 not 400). **[Ember, dark-one-light]**
+
+**Six sizes, no others:** **[Locus, with Plotline's "one loud title, everything else quiet"]**
+
+| Token | Size | Face / weight | Job |
+|---|---|---|---|
+| `--t1` | 12px | Onest 500 | labels, axis, meta, chip sub-text |
+| `--t2` | 14px | Onest 400/500 | body, table cells, chips |
+| `--t3` | 18px | Bricolage 700 | card titles, tile figures |
+| `--t4` | 28px | Bricolage 700 | secondary numbers (MER, ROAS tiles) |
+| `--t5` | 44px | Bricolage 800 | page title, the one big number of a card |
+| `--t6` | `clamp(64px, 7vw, 104px)` | Bricolage 800 | the hero number, once per page |
+
+Phone (under 600px): `--t5` 34px, `--t6` `clamp(52px, 15vw, 72px)`. Never below 12px. **[Rota: phone is recomposed, not shrunk]**
+
+## 2. Colour: one job per token
+
+Ember orange is the only warm colour in Charcoal and the only saturated colour in Light. It goes on few,
+large things: the hero glow, the primary action, Locus AI, the best bar of a chart. Never on small icons,
+never a status, never a tint over a whole page. **[Plotline + Rota, one-hot: "The accent goes on few, large things"] [Locus: Cole 11-24]**
+
+Every tint of ember is mixed from the one value with `color-mix(in oklab, var(--ember) N%, <ground>)`,
+never a second hand-picked orange. **[Plotline: "Derive every tint from one accent with color-mix"]**
+
+### Shared (both modes)
+
+| Token | Value | One job |
 |---|---|---|
-| Section label | 11px / 600, uppercase, `letter-spacing:.08em`, `--muted` | `--fs-label` |
-| Small / meta | 12px / 400-500 | `--fs-xs` |
-| Secondary | 13px | `--fs-sm` |
-| Body | 14px / 400, line-height 1.5 | `--fs-body` |
-| Lead sentence | 15px / 500 | `--fs-lead` |
-| Card title | 15px / 600 | `--fs-h3` |
-| Page title | 24px / 650, `letter-spacing:-.02em` | `--fs-h1` |
-| Tile number | 26px / 650 (hero 34px) | `--fs-num` |
+| `--ember` | `#F26411` | the brand: primary action, Locus AI, hero glow core, best bar **[Locus]** |
+| `--ember-hi` | `#FF8A3D` | top of an ember gradient (bar tops, button highlight) |
+| `--ember-lo` | `#E2540A` | bottom of an ember gradient, pressed primary |
+| `--on-ember` | `#1A0D04` | text on an ember fill (contrast 6.9:1) |
+| `--meta` `--google` `--tiktok` `--tts` `--email` `--amazon` `--direct` | `#2563EB` `#0D9488` `#111827`/`#E5E7EB` `#DB2777` `#7C3AED` `#CA8A04` `#64748B` | data series only, never chrome. Amazon is gold, not orange (ember owns orange); Direct is slate, not green (green owns goal state). Run dataviz `validate_palette.js` on these in both modes before a page ships. **[Locus; dataviz: status colors are reserved]** |
 
-Names (brands, ads, campaigns) are 600. Never more than three sizes in one card.
+### Light (the "Light" route) **[Plotline: soft white ground, white cards, one warm glow]**
 
-### Space, radius, shadow
+| Token | Value | One job |
+|---|---|---|
+| `--ground` | `#FBF9F6` to `#F2EFEB` (top to bottom) | the page |
+| `--surface` | `#FFFFFF` | cards |
+| `--tile` | `#FAF8F5` | a block inside a card |
+| `--sunk` | `#F1EEEA` | wells, bar tracks, input fields |
+| `--ink` | `#1B1A1A` | names, numbers, titles |
+| `--ink-2` | `#474443` | body sentences |
+| `--muted` | `#6B6765` | labels, axis (4.9:1 on white) |
+| `--line` | `rgba(30,25,20,.10)` | hairlines, table rules |
+| `--good` / `--good-bg` | `#1A6B3D` / `rgba(46,129,80,.12)` | above goal, up (only on the signed figure; 4.9:1 on its tint) |
+| `--bad` / `--bad-bg` | `#B83A2B` / `rgba(188,68,52,.10)` | under goal, down |
+| `--glow-ground` | `#FFF6EF` | the light hero panel's pale base |
 
-- Spacing scale (4px base): `--sp-1` 4, `--sp-2` 8, `--sp-3` 12, `--sp-4` 16, `--sp-5` 20, `--sp-6` 24,
-  `--sp-8` 32, `--sp-10` 40. Card padding 20px (16px under 720px). Gap between cards 16px.
-- Radius: `--r-xs` 6 (tags), `--r-sm` 8 (buttons, inputs), `--r-md` 10 (rail rows, menu items),
-  `--r-lg` 14 (cards, tiles), `--r-xl` 18 (sheets, composer), `--r-pill` 999 (chips, toggles).
-- Shadow: cards have NONE (`--sh-card: 0 1px 0 rgba(15,15,20,.02)` at most). Popups only:
-  `--sh-pop` (menus, tooltips), `--sh-sheet` (full sheets, modals).
+### Dark (the "Charcoal" route) **[Ember: one point of light on a deep ground] [Rota: dark is its own scene]**
 
-### Motion
+Cool grey-black that keeps a blue hue, so ember reads as the only warm thing on screen.
 
-`--ease: cubic-bezier(.2,.8,.2,1)`, `--t-fast: 150ms`, `--t: 200ms`. Page change: `#main` fades up 6px in
-200ms. Menus and sheets fade + scale from .98. Respect `prefers-reduced-motion`: no movement, instant swaps.
+| Token | Value | One job |
+|---|---|---|
+| `--ground` | `#101216` to `#0A0C0F` | the page |
+| `--surface` | `#1A1D23` to `#14161B` (top to bottom) | cards |
+| `--tile` | `#252931` to `#1C1F26` | a block inside a card |
+| `--sunk` | `#0C0E12` | wells, bar tracks, inputs |
+| `--ink` | `#F2F4F8` | names, numbers, titles |
+| `--ink-2` | `#C3C8D2` | body sentences |
+| `--muted` | `#9097A5` | labels, axis (6.1:1 on surface) |
+| `--line` | `rgba(220,230,255,.09)` | hairlines |
+| `--good` / `--good-bg` | `#5FD9A0` / `rgba(95,217,160,.14)` | above goal, up |
+| `--bad` / `--bad-bg` | `#FF9482` / `rgba(255,120,95,.16)` | under goal, down |
+| `--glow-ground` | `#0A0C10` | the dark hero panel's smoke corner |
 
-## 3. Icons
+In Charcoal the ember stays at full strength and the surfaces drop, so the hot things glow. **[Ember + Rota: "keeps the hot colour at full strength, lowers the surfaces"]**
+The Locus AI card follows the mode like every card; it is marked by its ember ring and name, never by a different ground. (Cole 12-05: a light card in dark mode read as strange.) **[Locus]**
 
-- ONE set: Lucide (ISC licence), outlined, `stroke-width: 1.5`, round caps and joins, 24px grid.
-  Sizes: 16px in rows, buttons and tabs; 20px in empty states and integration cards.
-- `profit/icons.js` injects the sprite once (`<symbol id="i-NAME">`) and exposes
-  `window.icon('name', {size, cls})` which returns `<svg class="li"><use href="#i-NAME"/></svg>`.
-  Markup in index.html uses `<svg class="ic"><use href="#i-NAME"/></svg>` directly.
-- Never an emoji as UI (no ⚠️ ✅ 📨 ✨ ☰ ✕ ✎). Arrows inside a sentence are text and are fine.
-- Colour = `currentColor`. An icon next to a label is `--muted`; on the active row it takes `--brand`.
+Heat and steps (calendars, heatmaps, funnel steps) use three steps plus grey: grey = calm, ember 40% mix = busy,
+ember = peak. A gap or missing data is a dashed ring, never a fourth colour. **[Rota: heat palette from one prop]**
 
-## 4. Logos
+The mode is chosen per person (`pf_theme`: `light` or `dark`), switched in the rail foot. With nothing saved,
+follow `prefers-color-scheme`. **[Locus]**
 
-- `profit/logos/<key>.svg`, square viewBox, the brand's own colours, no padding. Keys: `meta`, `google-ads`,
-  `google-drive`, `google-docs`, `google-sheets`, `google-analytics`, `google-search-console`, `tiktok`,
-  `shopify`, `klaviyo`, `attentive`, `asana`, `canva`, `frameio`, `triplewhale`, `atria`, `slack`, `stripe`,
-  `gmail`, `openai`, `anthropic`, `gemini`.
-- Shown inside a 32px (cards) or 20px (rows, tabs) rounded square: white fill, hairline border,
-  `--r-sm`, the mark at 60%. Helper: `window.logo('meta', 32)`.
+## 3. Radii: four, nested
 
-## 5. Primitives
+| Token | Value | Used on |
+|---|---|---|
+| `--r1` | 32px | cards, the hero panel, sheets (top corners) |
+| `--r2` | 20px | tiles inside a card (card padding 12px, so 32 - 12 = 20) |
+| `--r3` | 12px | parts inside a tile: wells, thumbnails (tile padding 8px, 20 - 8 = 12). Chart bars are the exception: 4px tops, square base (5g) |
+| `--pill` | 999px | chips, state pills, buttons, the rail's active marker |
 
-All primitives are plain classes in `/mobius.css` with the `ds-` prefix. Existing Locus classes
-(`.v2card`, `.v2tile`, `.card`, `.v2tbl`, `#v2panel`) are restyled to match them in `v2.css`, so old screens
-inherit the look without a markup change.
+Inner radius = outer radius minus the padding between them, so every corner is concentric. **[Ember: panel 46, glass card 24, tiles 42, icon wells 17: chunky and nested] [Locus: the 32/20/12 ladder from the routes mock]**
+Phone: `--r1` 28px, the rest unchanged.
 
-- **Card** `.ds-card` (`.v2card`, `.card`): surface, 1px `--line`, `--r-lg`, padding 20px. Header row
-  `.ds-card-h`: title 15/600 left, actions right (chips, ghost buttons). The key card on a page may carry
-  `.key` (a 1px accent ring), one per screen at most.
-- **Section label** `.ds-label`: 11px small caps, letter-spaced, `--muted`, 8px under, used above groups
-  (ACTIVITY, ADVERTISING, CONNECTED 21).
-- **Chip** `.ds-chip`: pill (`--r-pill`), 26px tall, 12.5px/500, hairline border, optional 14px icon or logo
-  first. `.on` = `--brand-soft` fill + accent text. Facts read as chips (6 yr, Fashion, $1.9M).
-  Status chip `.ds-chip.good|warn|bad` uses the semantic tint. A chip that is a picker (Last 30 days,
-  Weekly) carries a chevron.
-- **Dot** `.ds-dot.good|warn|bad|off`: 7px circle, used after a name for "connected" and similar.
-- **Button**: `.ds-btn` (surface, hairline, 32px, `--r-sm`), `.ds-btn.primary` (accent fill),
-  `.ds-btn.ghost` (no border until hover), `.ds-iconbtn` (32px square, icon only, needs `aria-label`).
-- **Segmented control** `.ds-seg`: a `--surface-2` track with buttons; the picked one is a white pill
-  with `--sh-card`. Used for theme, period grain, "Each ad / One card per creative".
-- **Toggle** `.toggle` (existing): 34x20 pill, white knob, `--brand` when on.
-- **Tabs** `.v2tabs`: text 13.5/550, `--muted`; the open one is `--ink` with a 2px accent underline.
-  Page tabs can carry a 16px icon or logo first.
-- **Table** `.v2tbl`: header 11px small caps with an optional 14px icon per column header
-  (`<th><svg class="ic">...</svg>Spend</th>`), rows 44px, hairline rules, numbers right-aligned in tabular
-  figures, logos or 32px rounded thumbnails in the first column, a sparkline in the last column
-  (green up, red down via `--good` / `--bad`, the only place those colours draw lines). Row hover =
-  `--surface-2`.
-- **Tile** `.v2tile`: label (12.5/500 `--muted`), value (26/650), delta pill, sparkline at the foot.
-  Tiles sit in a row of 4 or 5 (hero tile 2 columns).
-- **Chart** (v2.js `lineChart`): smooth area line (monotone), soft gradient fill from 18% accent to 0,
-  dotted hairline grid (`stroke-dasharray: 2 4`), axis text 11px `--faint`, value label at the peak,
-  the compare period dashed grey. Period picker = a chip in the card header.
-- **Sheet** (`#v2panel.sheet`, `.ds-sheet`): a wide sheet over the page (min(1180px, 100vw - 48px),
-  inset 24px from the top, `--r-xl`, `--sh-sheet`) with its own left sub-nav (200px, icon + label rows,
-  small-caps group labels) and a header row: logo / thumbnail, name 18/650, status chip; on the right
-  Copy link, one primary button, expand, close. Body: chart cards side by side, then carousels. Every
-  detail view (an ad, a brand, a test, a calendar date, a product) is a sheet. Under 720px it becomes
-  a full-screen sheet and the sub-nav becomes a scrolling chip row.
-- **Carousel** `.ds-carousel`: a header with title + "View all" chip and two 28px round arrow buttons
-  right; a horizontal scroll-snap row of 240px cards.
-- **Modal** `.modal`: for a question or a short form only (confirm, name it). `--r-xl`, `--sh-sheet`,
-  title 16/650, one explanation line, buttons right.
-- **Composer** `.ds-composer`: the front door. 18px radius surface, 1px `--line-strong`, focus ring in
-  accent, a textarea (15px), a bottom row with a `+` icon button left and mic + send right.
-  Suggestion chips under it, "Pick up where you left off" list under those.
-- **Empty state** `.ds-empty`: one 20px icon in a 40px `--surface-2` circle, one line, one button. Nothing else.
-- **Skeleton** `.ds-sk`: `--surface-2` blocks with a 1.4s shimmer; same size as what will arrive.
-- **Working** `<mobius-loader mode="working" size="20">`: the strip, small, for the Strategist thinking.
-  `.ds-pulse` (a breathing accent dot) where WebGL is not worth it.
+## 4. Surfaces, depth and the one light
 
-## 6. Layout
+- **One light, top left.** Highlights sit on top-left edges (1px inset, white), shadows fall down-right. Every card,
+  tile and button uses the same light. **[Ember: frosted card with a brighter top edge; Plotline: one glow at the top only]**
+- **Three depth levels, one shadow each.** No other shadows exist.
+  - `--sh-card` (cards): `inset 1px 1px 0 var(--hl), inset -1px -1px 0 var(--lo), 2px 3px 6px var(--shade-s), 16px 26px 52px -20px var(--shade)`
+  - `--sh-tile` (tiles, chips, buttons): `inset 1px 1px 0 var(--hl2), inset -1px -1px 0 var(--lo), 1px 2px 3px var(--shade-s), 8px 12px 24px -12px var(--shade)`
+  - `--sh-sunk` (wells, tracks): `inset 2px 2px 5px var(--sunk-sh), inset -1px -1px 0 var(--sunk-hl)`
+  - Hover brightens the surface or reveals detail. Nothing moves up, no `-up` shadow. **[Construct components taste: "Hover: light and material, never a lift"]**
+  - Light values: `--hl #FFFFFF`, `--lo rgba(60,50,40,.05)`, `--shade rgba(50,40,32,.20)`, `--shade-s rgba(50,40,32,.07)`.
+    Charcoal values: `--hl rgba(220,230,255,.10)`, `--lo rgba(0,0,0,.5)`, `--shade rgba(0,0,0,.6)`, `--shade-s rgba(0,0,0,.3)`.
+- **Cards are not all the same.** A page has at most three kinds: the hero glow panel (once), cards, and tiles inside
+  cards. A card never sits inside a card. **[Rota: cards and a lighter ghost tab; review rule: no cards inside cards]**
+- **The hero glow panel (the signature).** Once per page, on the page's main number. A flat fill of the glow
+  ground with five soft radial lobes drifting on their own clocks (7.5 to 15s, ease in-out, back and forth),
+  drawn in CSS gradients, with 3% film grain (SVG fractal noise, overlay) so it never bands.
+  - Charcoal: smoke `#0A0C10` holds the top left so the white number reads; ember burns on the right;
+    a pale lobe (`#FFD884` mixed from ember) gives the hottest point. **[Ember: deep, pale, hot, cream, smoke lobes]**
+  - Light: pale `--glow-ground` base, a peach wash (ember 62% into `#FFD9C4`), a rose ball (ember 34% into `#F9DFE3`),
+    the ember core as a rotated ellipse, a cream corner keeping the top left calm for dark ink. **[Plotline: the glow]**
+  - A frosted glass card may float over one corner of the panel (8px outside its edge), holding one secondary figure:
+    a blurred copy of the glow behind it, a white 27% to 10% gradient, a 1px rim with a brighter top edge. **[Ember: the glass]**
+  - Only glass on the page. Glass never sits on glass, never on plain content, never tilts with the pointer. On tablet and phone the glass chips are solid tiles on the glow. **[Ember; review rule; Construct slop guide: tilted cards, glass everywhere]**
+- **Ember bars glow.** The best bar of a chart is a vertical ember gradient (`--ember-hi` to `--ember-lo`) with a
+  soft ember shadow under it (`0 8px 24px -8px` ember 50%). Other bars are neutral. **[Locus "Ember" mock, which Cole liked; Ember: "Keep the hot colour at full strength"]**
 
-- Rail 248px: product name, client picker, items as icon + label rows (36px tall, 2px apart, `--r-md`),
-  active = soft pill (`--brand-soft`, accent icon, `--ink` label). Foot: Tools, settings, theme switch,
-  profile. Light rail = white with a hairline right border.
-- Top bar 56px: ask bar (36px, `--r-md`), then period, attribution as chips on the right.
-- Content max width 1400px, 28px side padding (16px under 720px). Under 980px the rail is a drawer;
-  under 720px the phone tab bar shows.
-- Settings: left sub-nav grouped by small-caps labels with an icon per row, content column with
-  section headers in small caps, rows of label + one-line help + control, a "Save changes" per section.
+## 5. Layout
 
-## 7. The Mobius strip
+- **The rail**: 72px, left, icons only (24px line icons, 1.5px stroke), a pill marker behind the active one,
+  labels as tooltips; the mode switch and Agency sit in its foot. On phones it becomes a bottom bar of 5. **[Locus]**
+- **The chip bar**: one row at the top: brand chip, date chip, compare chip, then Updated, Share, the person.
+  Chips are pills on `--sh-tile`. **[Locus]**
+- **The grid**: 12 columns, 24px gaps, page max 1440px, 32px side margins (16px on phones).
+- **One main chart per full-width row.** Never two main charts side by side; pages scroll. **[Locus: Cole 11-24]**
+- Rhythm: only main charts take a full row. Secondary cards (Today so far, What a new customer is worth, the library's small cards) pair two across on desktop, so the page does not read as one stack of equal bars. **[Construct review: rhythm; Rota: mixed card widths]**
+- Fewer than four left edges per screen; tight groups (8 to 12px) and generous breaks (32 to 48px). **[Construct review rubric]**
+- **The phone is recomposed, not shrunk**: hero number first at full width, tiles go two across, charts keep their
+  height and scroll sideways if they must. **[Rota: "Recomposed, not shrunk"]**
 
-`<mobius-loader>` (profit/mobius-loader.js, a custom element, no build step):
+## 5b. Charts and controls (Cole's Home review, 2026-12-05)
 
-```html
-<script src="mobius-loader.js?v=2"></script>
-<mobius-loader mode="load"></mobius-loader>              <!-- the intro film, first paint -->
-<mobius-loader mode="working" size="20"></mobius-loader> <!-- inline, the Strategist thinking -->
-```
+- Every chart is hoverable and scrubbable: a crosshair, a dot on the point, one shared tooltip beside it, instant, drag to scrub on touch. **[Locus: chart-hover rule; Ember: "follows the finger"]**
+- Bars never lift on hover. Hover brightens the bar and dims the rest a step; click pins the detail (popover on desktop, bottom sheet on phone). **[Locus: Cole 12-05]**
+- Every chart has a quiet y-axis: 3 gridlines with short labels ($5K, $10K). **[Locus: Cole 12-05]**
+- The bucket follows the range: up to 30 days = day bars, 90 days or a custom range over 60 days = weeks, over a year = months; the title says which ("Sales by week"). **[Locus]**
+- Bars share one look: neutral gradient with a light top edge, ember only on the best one. **[Locus "Ember" mock]**
+- Buttons are raised (`--sh-tile`). Sunk is only for wells and tracks, never a button. **[Locus: Cole 12-05]**
+- The chip bar carries Attribution (Triple Whale default, Platform, Locus later) and Store scope (Online store default, + Amazon, + TikTok Shop), and "Edit home" (drag, hide, saved per person). **[Locus: MER = online store rule]**
+- The hero glass holds one metric the person picks (MER default, new customer MER, Blended ROAS, cost per new customer). On tablet and phone the glass becomes a row of glass chips inside the panel, under the number. **[Ember: the glass; Locus]**
 
-- `mode="load"` is a **pre-rendered 3D film** in `profit/assets/intro/` (2026-10-09; Cole rejected the
-  live spin-then-swap: "it doesn't really animate into the logo"). 3.2s at 60fps: a glossy Mobius strip
-  turns in perspective, the loop opens into an arch, the ribbon pinches into three rounded bands that
-  glide into the exact places of the logo while the camera settles straight on, then a soft light sweep.
-  The last frame IS the logo (silhouette IoU 0.994 against `brand/mobius-mark.webp`; colours are the
-  logo gradient, fitted to `brand/mobius-app-icon-512.png`: 27 degrees, #C6E4D6 / #62BDEA / #DCC9A8).
-- Files: `mobius-intro-square.webm` (VP9 with alpha, 1080x1080, what the app plays), `mobius-intro-square.mp4`
-  and `-square-dark.mp4` (H.264 baked on #F7F7F8 / #111113, for Safari, which cannot draw VP9 alpha),
-  `mobius-intro.webm` / `.mp4` (1920x1080, the same film for decks and the site), `mobius-intro-poster.jpg`.
-  Only one square file loads per visit: the VP9 alpha webm is about 1.0MB, the Safari mp4s about 0.6MB.
-- Behaviour: full screen on `--bg`, video centred at `min(86vmin, 600px)` (the mark is half the video).
-  Every fresh page load (a reload counts), at most once per 10 minutes (`localStorage.locus_intro_at`, a
-  time stamp); in-app navigation never reloads the page, so it never replays there; `?intro=1` forces it.
-  The app renders underneath and never waits. The layer fades as the video ends, hard cap 3.6s; a tap,
-  click or Escape skips it. The video URLs carry `?v=3` so a new film is never served from cache.
-  `prefers-reduced-motion`, a video error, a blocked autoplay or no film after 1.2s = the static mark
-  (inline SVG placed with `FINAL_VB`, so it sits exactly where the film ends) for a moment, then the fade.
-  Remove early with `loader.done()`.
-- **v2 (2026-10-09, after Cole: "more polished, more realistic, the reflections and the lighting")** is
-  PATH TRACED: three-gpu-pathtracer 0.0.24 on three 0.183.2 in headless Chrome (`render2.html`,
-  `render2.mjs`). A generated studio HDRI (overhead soft box, key and rim strip lights, front fill; no
-  download), global illumination, a satin base under a thin clearcoat with gentle iridescence, a rounded
-  edge so the thickness reads, depth of field while it is 3D (gone by the time it is the logo), real motion
-  blur (6 sub-frames, 120 samples a frame), a soft contact shadow on an unseen card (shadow-catcher ratio
-  of two half-res passes lit by one overhead area light, so it stays local and fades out before the logo),
-  pieces glide in with a small overshoot and a damped settle, and a real strip light slides past the
-  camera for the final sweep before the flat logo crossfades in. The last frame is the flat raster of the
-  same SVG geometry, so it still matches the logo exactly.
-- **Render gotchas (measured):** use `--use-angle=vulkan` (D3D11 was 10x slower and hit the GPU watchdog);
-  sync after every sample or Windows resets the GPU; REBUILD the BVH every sub-frame (the library only
-  refits, and a refit of a shape that unrolls this much made tracing 3 to 6x slower); colour attributes
-  must be RGBA on every mesh or the merge sometimes drops them (the ribbon renders black). A full render is
-  about 1.5 hours on the RTX 3050 laptop.
-- **Regenerate**: `profit/assets/intro/source/` holds v2 (`render2.*`, `encode2.ps1`, `emoji2.mjs`, `sheet.mjs` for contact sheets, `checkpage.mjs` for the replay check) and
-  the v1 raster renderer (`render.*`, `encode.ps1`). Setup is in the top comment of `render2.mjs`; run it
-  from a scratch folder, never inside the repo. Frames are 1080x1080 (the film never leaves the centre
-  square); the 1920x1080 copies are padded. The geometry is the SVG path's own numbers (pill cap centres,
-  radius 83.89), so the logo cannot drift.
-- `mode="working"`: small (default 20px), the live Three.js r128 strip (cdnjs, loaded once on first use),
-  rotating and gently pulsing. Usage in the chat:
-  `el.innerHTML = '<mobius-loader mode="working" size="18"></mobius-loader> Thinking'`.
-  Fallbacks: `prefers-reduced-motion`, no WebGL, or the CDN failing = the static mark, no animation.
-- `window.MobiusLoader.frames(n, size)` still renders frames of the live strip (quick looks only).
+## 5c. Locus AI, color, and what Home holds (Cole, 2026-12-05)
 
-## 8. The Slack emoji
+**Locus AI has its own component, the same everywhere AI speaks.** It must be the second thing you notice after the hero.
+- An ember edge: a 1.5px ember gradient rim (`--ember-hi` to `--ember-lo`) with a soft ember aura behind the card, the only card on a page with a colored edge. **[Ember: the glow is the brand; Locus: Cole 11-24 "AI button in orange"]**
+- A label that says what it is: "Suggested by Locus AI" plus what it read ("Read 14 days of Meta and Triple Whale"), never just "Locus AI".
+- Every suggestion shows its reason in numbers, what it is worth, and Yes / Not now / Why. Nothing changes without a Yes.
+- Never a sparkle. **[Construct review scan]**
 
-`profit/assets/mobius-emoji.gif` (128x128, transparent, 2s loop) is the strip as a custom emoji.
-Add it once: Slack > workspace menu > Tools and settings > Customize workspace > Emoji > Add custom emoji,
-name it `mobius`. The Strategist can then react with `:mobius:` while it works.
+**Raised vs sunk has one meaning.** Raised (`--sh-tile`) = you can press it. Sunk (`--sh-sunk`) = a well that holds data (bar tracks, inputs). A button never looks sunk; a well never looks pressable. **[Locus routes mock, Cole 12-05]**
 
-Since the v2 intro (2026-10-09) it is PATH TRACED with the intro (same studio, material and glints): one
-full turn, 40 frames at 20fps, rendered at 512 and area-downscaled with premultiplied alpha, then ffmpeg
-palettegen (255 colours, full stats) + paletteuse `sierra2_4a`: `node render2.mjs --out emo --emoji 40
---w 512 --h 512 --sub 4 --spp 32`, then `node emoji2.mjs`. gifski was compared: just as clean, but 146KB at
-quality 92 (over Slack's 128KB limit) and no better at 125KB, so the ffmpeg file ships (about 107KB).
-`profit/assets/mobius-emoji.png` is a 128x128 still of the same strip for anywhere a GIF is unwanted.
-(`profit/assets/emoji-render.html` still works for the old live strip.)
+**Color has four jobs and nothing else gets color.** **[Plotline + Rota one-hot; Locus: "color must never pull attention from the numbers"]**
+1. Ember = the brand: the hero glow, the primary action, Locus AI, the best bar.
+2. Green / red = goal state only, on a signed figure or a state pill (above / under goal, up / down).
+3. Channel colors = data series only (Meta, Google, Email...), so a line or bar says which channel it is.
+4. Everything else is neutral ink on neutral surfaces, so the numbers lead.
+A card that looks gray is correct when it holds no goal state, no AI and no series; give it life with depth and charts, not with color.
 
-## 9. Checklist for a new screen
+**Everything with a number is touchable.** Hover shows the detail; click opens the metric pop-up or the page behind it (a channel row opens that channel, a glass chip opens its metric). Nothing that looks like data is dead. **[Locus: Cole 12-05]**
 
-- Uses only these tokens and primitives; no new hex colours, no new radius values.
-- Every icon from icons.js, every platform as a logo.
-- A one-sentence answer under each card title; small-caps labels for groups.
-- Empty, loading (skeleton) and error states drawn.
-- Checked at 1440 and 375 wide, light and dark, no console errors.
+**Home is a summary you curate; the card library is where everything lives.** **[Locus: Cole 12-05, modelled on Triple Whale's summary]**
+- Home ships with a default set (hero, Locus AI, Sales by day, Today so far, Where sales came from, What a new customer is worth).
+- "Edit home" = drag to reorder, Remove (it goes back to the library, nothing is deleted), and "Add a card", which opens the card library.
+- The card library = every metric and chart Locus has, grouped by section (Store, Ads per platform, Customers, Email / SMS, Creative, Creators), searchable, each with a small preview. Pins from any page land here too.
+- A separate **Metrics** page shows the whole library as one long scroll of categories (pinned first), the "see everything" view.
+- Metrics say ROAS, MER, CAC, AOV, never invented phrases like "back for every $1".
 
-## 10. Polish pass two (2026-10-09): the small details
+## 5d. Tables **[web-designer app.md]**
 
-Two files: the "POLISH PASS TWO" block at the end of `profit/v2.css`, and `profit/polish.js` (loaded once, `defer`,
-after askextra.js). polish.js is presentation only: it watches `#main`, `#v2panel`, `#v2seg` and the rail, never
-routes or fetches, and the app renders the same without it. Toasts (`.lx-toast`) live in `/mobius.css` so share pages
-get them too.
+- Text left, numbers right, tabular figures, a sticky header, the name column strongest.
+- Long values get an ellipsis, full value on hover and focus. One visible action per row, the rest in a menu.
+- A real `<table>` with `th scope`, even when rows are clickable (the channel list on Home included).
+- Density: comfortable 44px rows or compact 32px, chosen per person.
+- On phones a table becomes stacked rows (name, then the two numbers that matter), never a sideways scroll.
 
-- **Motion tokens.** `--ease-out: cubic-bezier(.23,1,.32,1)` for anything entering or pressed, `--ease-drawer`
-  `(.32,.72,0,1)` for the ask panel and the side panel, `--t-press` 140ms. Never `transition: all`, never `ease-in`.
-  `prefers-reduced-motion` turns every duration to 0 (and polish.js skips the count-up and the slides).
-- **Press and hover.** Every button, chip and pill scales to .97 on `:active`; rail rows and page tabs to .985.
-  Cards that open something (`.v2tile`, `.v2go`, `.cn-card`, `.v2mult .m`, `.v2moved .mv`, `.v2gal .g`,
-  `.v2orow`) lift 1px with `--sh-lift` on hover (pointer devices only) and press to .993.
-- **Focus.** `:focus-visible` is a 2px accent ring at 75%, offset 2px (inset -2px on rail rows and page tabs so the
-  scroll area never clips it). Fields keep their own soft ring and draw no outline.
-- **Sliding indicators.** polish.js puts one `<i class="lx-ink">` in each control and moves it to the `.on` button
-  (transform + width, 240ms `--ease-out`): the page tabs' underline (`.v2tabs`, `.line`), the Meta/Studio job pills
-  (`.v2jobs`), the rail pill (`nav.tabs .grp-btns`), the theme switch and any `.ds-seg`. `#v2seg` is rebuilt on every
-  `show()`, so the last position is remembered per control and the new ink starts there. The `.on` button itself then
-  draws no background.
-- **Top bar.** Sticky over 720px with `color-mix(--bg 84%)` and a 14px backdrop blur; `html.lx-scrolled` (scrollY > 4)
-  adds the hairline and a soft shadow. polish.js writes its height into `--lx-top`.
-- **Page head.** No rule under it any more (the page tabs already draw one). `.ph` is 20px under the tabs, crumb
-  12/500 6px above a 24/650 title, actions are 28px pills (quiet text on a phone, still 44px targets). Empty
-  children of `.v2` are `display:none`, so an empty slot (`#v2moved`, `#v2cal`) never adds a 16px gap.
-- **Type.** Tabular figures on every number (tiles, tables, deltas, funnels); -.028em on titles and big numbers.
-  Floor: badges and captions 11px (`--fs-cap`), the source badge (`.v2src`) 10px caps; everything you read is 12px+.
-  Secondary text is `--muted`, one colour.
-- **Tiles.** min-height 116px so a row lines up; the number scales with the tile (`clamp(20px, 13cqi, 26px)`, a
-  container query) so the delta pill stays on its line; the source badge sits in the top-right corner so a long label
-  wraps as text. **Count-up**: the first time a tile label is seen in a session its number counts up (650ms, quartic
-  out); re-renders and period changes never replay it.
-- **Delta pills.** One style: 20px tall pill, 12px/600, tabular.
-- **Tooltips** (`#v2gtip`, `.v2tip`) match the menus: surface, hairline, `--sh-pop`, 10px radius.
-- **Tables.** A `.v2tbl` that fits its card gets `lx-fits` (overflow visible) and a sticky header under the top bar;
-  one that scrolls sideways fades at the right edge until scrolled to the end (`lx-more`). Every row has a quiet hover;
-  link rows a stronger one. Column-header icons are added when 60%+ of a table's headers match the map in polish.js
-  (`TH_ICON`: spend, revenue, orders, ROAS/MER/share, CPA/CAC, CTR, CPM/open, hook, brand, campaigns, flows, AOV,
-  customers, sessions, frequency); a half-iconed header row reads as unfinished, so below that, none.
-- **Skeletons.** Any `.hint` / `.v2hint` / `.tiny` that says "Loading..." / "Pulling..." becomes a skeleton: a lone
-  page-level card turns into tiles + chart + table blocks (`.lx-sk-page`), a lone card into three shimmer lines, an
-  inline hint into one bar. Plan cells waiting on a number (`td[data-pl]`, or any `td.lx-wait`) shimmer. The chat's
-  working line and the home Ask card draw shimmer lines under their text (CSS only). Shimmer colours are `--sk-a` /
-  `--sk-b` (ink at 6.5% and 2.5% over the surface), visible in both themes. New code can call
-  `window.lxPolish.skPage()` / `skTable(n)` / `skLines(n)` for the markup.
-- **Empty and error, one pattern.** A card holding only a hint (`.v2card > .v2hint:only-child`, or title + hint)
-  draws as the empty state: a 40px circle with the inbox icon, one line. A lone `.v2bad` in a card becomes the error
-  state (polish.js): red alert circle, the card's title (or "This did not load"), a plain sentence for 401/403 and
-  network failures with the raw message small under it, and **Try again** (re-runs `show()` for the open page). Any
-  other `p.v2bad` gets an alert icon in front. The Home read's "could not run" line becomes one quiet info line.
-- **Popups.** Modals fade in with a scale from .97 (220ms), the scrim fades; menus scale from their trigger corner
-  (period: top right, client picker: top left, profile: from the bottom). The ask panel slides on the drawer curve.
-- **Toasts.** `.lx-toast` (add `.bad` for a failure): ink pill, a green or red dot, slides up 10px; calc.js, season.js
-  and calendar.js all use it. Never inline-style a toast again.
-- **Scrollbars** thin (10px track, 4px thumb at 16% ink), selection at 22% accent.
+## 5e. States **[web-designer app.md; agent-supervisor ux.md; impeccable harden]**
 
-## 11. Export (2026-10-09, share.js)
+- Every card ships empty, filtered-empty ('No ads match "paymnt"' + Clear), loading, stale, error and no-permission.
+- Loading = skeletons shaped like the card, shown only after 300ms. Never a spinner on a blank card.
+- Stale says "Updated 14 min ago". Error says what happened, has Retry, keeps the person's input.
+- Each state opens by URL (`?state=empty`) so it can be reviewed.
 
-- Every titled card on a shareable page gets ONE Export icon button (Lucide `share`) in its top-right corner, drawn by
-  `PillMenu` with `{icon}`: quiet (no border) until hover or open, menu items with a 16px icon, a bold label and one
-  muted line. The page head carries the same button for the whole page. Never add a separate Copy link button.
-- The exported picture is always light, on `--bg`, with the brand, the card, the dates and "Locus by Mobius Digital".
-- A `#card=` link rings the card once in `--brand` (2.4s); reduced motion = a static ring.
+## 5f. Forms, filters, toasts, keyboard **[web-designer app.md; FEEL; phone guide]**
 
-## 12. Spacing rules and the shared editor pieces (2026-10-09)
+- Labels above fields, never a placeholder as the label. Inputs 16px on phones. Validate when a field is left. A disabled button says why.
+- Filters, date range, tabs and the open item live in the URL.
+- Toasts come from their edge, stay 4s or more (longer for long text, paused on hover), are `role=status`, swipe away, confirm and offer Undo. An error that needs action is never a toast.
+- Ctrl+K command palette (Cmd on a Mac); shortcuts shown in tooltips; a visible focus ring that reads on the glow and on ember fills.
+- Time: relative near now ("12 min ago"), absolute further back, exact time on hover.
 
-- **Nothing inner touches its card.** A card pads 20px (16px under 720). A box inside a card (a danger box, a check
-  block, a sub-card) pads 16px 20px, sits 12px from its siblings and at least 16px from the card's edges. A table
-  inside a card wraps its text or scrolls inside the card; it never runs past it.
-- **Cards align with their section title.** A settings section's cards start at the title's left edge; no extra inset.
-- **Danger zone**: `.brow-danger2` = `--bad-bg` tint, a 40% `--bad` hairline, `--r-md`, the button on the surface in
-  `--bad` text. One per page, at the bottom.
-- **Switch for a real checkbox**: `input.lx-sw` (34x20, the same look as `.toggle`, which is a div). Use it when the
-  control must stay a form element (keyboard, `change`).
-- **Reorder = a grip**, never arrows: `.de-grip` (Lucide grip-vertical drawn inline), pointer drag with the other rows
-  sliding, and focus + arrow keys with a polite live announcement.
-- **Editor sheet**: `.de-sheet` = the sheet spec (min(1240px), inset 24px, `--r-xl`, `--sh-sheet`), header with title,
-  one line, Cancel, one primary, close; body = the editor (left, 380 to 460px) and the live result (right).
-- **The loading line** at the top runs only for a page you asked for; it is cleared through `loadBar` (index.html), with
-  a 15s cap. Background repaints never show it.
+## 5g. Charts, status and composition **[dataviz; Construct color + slop guides]**
+
+- A color follows the channel, never its rank. One y-axis, never two. Bars: 4px rounded tops, square base on the baseline, 2px gap. Legend from 2 series up. Every chart has a table view. Labels use text inks, never the series color.
+- Good and bad always carry an arrow and a word, never color alone.
+- At most one row of KPI tiles per page. Anything more is a chart or a table. Never card > tile > well: a well sits directly in a card. **[Construct slop: the "dashboard" face (rail, KPI row, everything a rounded box)]**
+- No initials avatars for people or brands; a person is a name, a brand is a name. **[web-designer slop tells]**
+
+## 5h. Everyone's computer **[Construct platforms guide]**
+
+- `scrollbar-gutter: stable`. Never 100vh or 100vw: use svh, dvh or %.
+- Every button, chip, card and input has `border: 1px solid transparent` so it survives Windows High Contrast.
+- Bricolage and Onest self-hosted, preloaded, with metric-matched fallbacks. Stack: Onest, system-ui, "Segoe UI", Roboto, Arial.
+- No hard-coded colors outside the tokens.
+- Check at 1280x720, 1536x864, 1920, 768, 390 and 320.
+- The phone is the triage view: today's number, Locus AI moves, alerts first.
+
+## 6. Motion
+
+| Token | Value | Job | Source |
+|---|---|---|---|
+| `--ease-out` | `cubic-bezier(.2,.8,.2,1)` | anything that follows a finger or arrives | Ember, Rota |
+| `--ease-slide` | `cubic-bezier(.22,.9,.26,1)` | bars growing, sheets, page changes | Plotline |
+| `--spring` | `cubic-bezier(.3,1,.5,1)` (no overshoot) | ticks, toggles, state pills. Overshoot only on a thrown sheet | FEEL crisp tone; apple-design: damping 1 unless a gesture carried momentum |
+| `--d-press` | 100ms | press: scale to .97 (rows .985), back | FEEL crisp |
+| `--d-fast` | 180ms in, 126ms out | hover, colour, menus, popovers, chips | FEEL crisp |
+| `--d-sheet` | 260ms in, 182ms out | sheets, metric pop-up, library | FEEL crisp; exits are 70% of the enter |
+| `--d-grow` | 900ms | bars and lines drawing in, staggered 40ms | Plotline, Rota |
+| `--d-count` | 1300ms first, 700ms roll | a figure counts up once on arrival, rolls on change | Rota |
+
+- A figure counts up once when its card first appears, then only changed digits roll. **[Rota: "Every figure counts up from 0 over 1.3 s and rolls over 0.7 s"; Ember: "only the digits that change roll"]**
+- The glow drifts forever (it is the one continuous thing); everything else moves only on arrival or on an action. No self-playing demo in the product. **[Ember; Locus: "Everything must feel instant"]**
+- Press feedback on every button, chip and bar. Sheets slide up from the bottom on phones. **[Construct review; Locus: phone-native feel]**
+- Animate transform and opacity only. **[Rota]**
+- Tone: **crisp** (FEEL's dashboard tone), written once as tokens. **[FEEL]**
+- Cards are visible in their first paint. No fade-up stagger, no `opacity:0` waiting on a scroll handler. Figures may count once per session. **[Construct motion guide; FEEL: content visible by default]**
+- Popovers and menus grow from their trigger (transform-origin), from .95, never from 0. After the first tooltip opens, the next open instantly. Keyboard-driven actions are not animated. **[emil-design-eng]**
+- Reduced motion: the glow holds still, numbers land final, no grow-ins, but press feedback stays as a tint. Never kill every transition globally. `prefers-reduced-transparency`: glass turns solid. `prefers-contrast: more`: solid borders. **[Ember, Rota, Plotline; impeccable audit; apple-design]**
+
+## 7. Imagery
+
+- No stock photos and no AI people. Pictures in Locus are the brand's own: real ad thumbnails, real product photos
+  from the store, creators' real frames. **[Locus: no-AI-people rule]**
+- Thumbnails are the ad's own first frame at 2x, never upscaled; a missing image is a marked slot naming the ad. **[Prompt Book play 5: how pictures are shot]**
+- Ad thumbnails sit in `--r3` frames on a `--sunk` well, cropped to the ad's own ratio, never stretched. **[Rota: photographs in rounded frames inside cards]**
+- Platforms are shown by their real logo glyph plus the name. Brands are names, never client logos. **[Locus: Cole 11-24]**
+- The only drawn atmosphere is the hero glow. No other gradients, blobs or mesh backgrounds. **[Ember: "The glow is the brand"]**
+- Grain 3% on the glow only. **[Ember, light-as-data]**
+
+## 8. Words on screen
+
+- Say ROAS (one platform, campaign or ad) and MER (whole store over all ad spend). **[Locus: Cole 11-24]**
+- A card's title is the question, the sentence under it is the answer, with the real number in it. **[Locus]**
+- Real, uneven data in mocks ($87,910, 3.62x, Nov 28), never 1,234 or round placeholders. **[Rota: "the data is the user's world, uneven and specific"]**
+- No em dashes, no exclamation marks, no Title Case, American spelling. **[Locus]**
+
+## 9. Five things Locus never does
+
+1. **Orange as wallpaper.** Ember never tints a whole page, never marks a status, never sits on small icons. Good is green, bad is red, ember is the brand. **[Plotline + Rota, one-hot; Locus: "colour must never pull attention from the numbers"]**
+2. **A second glow.** One glow per screen, on the hero panel. No mesh gradient behind white cards, no purple, no blurred blobs. **[Ember: "The glow is the brand"; one-hot's generated twin]**
+3. **The same white card for everything.** Three kinds of surface (hero panel, card, tile), never cards inside cards, never 20 corner sizes or more than one shadow per depth. **[Rota + Ember; Construct review]**
+4. **Squish.** Never two main charts side by side, never a number shrunk to fit a tile. Pages scroll. **[Locus: Cole 11-24]**
+5. **A sparkle for AI or a greeting header.** Locus AI is marked by an ember ring and its name, never a sparkle icon; the page opens on the number, never "Good morning". **[Construct review scan; Ember: no tab bar, no greeting, the glow first]**
