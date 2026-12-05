@@ -197,7 +197,7 @@ section('forms', 'Form fields', 'The label above, never a placeholder as the lab
   const cpa = K.field({ label: 'Goal cost per sale', type: 'number', value: '0', validate: v => (!(+v > 0) ? 'Use a dollar amount above $0.' : '') });
   cpa.check();
   const model = K.field({ label: 'Attribution', type: 'select', value: 'lpc', options: [{ value: 'lpc', label: 'Triple Whale, last platform click' }, { value: 'fc', label: 'Triple Whale, first click' }, { value: 'lin', label: 'Triple Whale, linear' }], hint: 'Spend and delivery stay each platform\'s own.' });
-  const sync = K.field({ label: 'Store', type: 'text', value: 'northlake-golf.myshopify.com', disabled: true, why: 'Set when the store was connected. Reconnect it in Settings to change it.' });
+  const sync = K.field({ label: 'Store', type: 'text', value: D.BRAND + ' online store', disabled: true, why: 'Set when the store was connected. Reconnect it in Settings to change it.' });
   const range = K.field({ label: 'Start date', type: 'date', value: D.FROM, max: D.AS_OF.slice(0, 10), hint: 'Data starts ' + md(new Date(D.FROM + 'T12:00:00')) + '.' });
   return h('div', { class: 'kx-form' }, goal.el, cpa.el, model.el, range.el, sync.el,
     h('div', { class: 'kx-row' }, K.btn('Save the goals', { kind: 'yes', onClick: () => { const ok = [goal.check(), cpa.check()].every(Boolean); if (ok) K.toast7({ text: 'Goals saved.' }); } }), K.btn('Pick a custom range', { icon: 'calendar', onClick: () => K.customRange({ today: D.AS_OF.slice(0, 10), first: D.FROM, onApply: (a, b) => K.toast7({ text: 'Range set to ' + a + ' to ' + b + '.' }) }) })));
