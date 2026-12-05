@@ -9556,22 +9556,32 @@ Fields: ${fields}. Rules: when the person gives a range or says "compare", make 
       if (hit) return new Response(hit.body, { headers: { ...CORS, 'Content-Type': 'application/json', 'X-Cache': 'hit' } });
       const actId = await resolveBrandId(env, safeJson(await getSetting(env, 'reportTokens'), {})?.[smm[1]]?.act_id);
       if (!actId) return json({ error: 'This link is not valid.' }, 404);
-      const brand = await env.DB.prepare(`SELECT meta_act FROM brand_accounts WHERE act_id = ?1`).bind(actId).first();
+      const brand = await env.DB.prepare(`SELECT meta_act, name FROM brand_accounts WHERE act_id = ?1`).bind(actId).first();
       const metaAct = String(brand?.meta_act || '').replace(/^act_/, '');
       if (!metaAct) return json({ error: 'No Meta account' }, 404);
       const ids = (url.searchParams.get('c') || '').split(',').filter(x => /^\d{6,25}$/.test(x)).slice(0, 8);
       const cents = v => v == null ? null : Math.round(+v) / 100;
-      const snapKey = `seasonMeta:${smm[1]}:${ids.join(',')}`.slice(0, 200);
+      /* ?copy=1 (2026-12-04, the client's campaign page in v7, profit/v6/campaign.html): every ad also carries its words
+         and landing page, read live from the creative in the same ads call (whole specs, no nested braces). */
+      const withCopy = url.searchParams.get('copy') === '1';
+      const snapKey = `seasonMeta:${smm[1]}:${ids.join(',')}${withCopy ? ':copy' : ''}`.slice(0, 200);
+      const copyOf = cr => {
+        if (!cr) return {};
+        const ld = cr.object_story_spec?.link_data, vd = cr.object_story_spec?.video_data, afs = cr.asset_feed_spec || {};
+        return { headline: vd?.title || ld?.name || afs.titles?.[0]?.text || cr.title || null,
+          body: vd?.message || ld?.message || afs.bodies?.[0]?.text || cr.body || null,
+          link: ld?.link || vd?.call_to_action?.value?.link || afs.link_urls?.[0]?.website_url || cr.object_story_spec?.template_data?.link || null };
+      };
       const out = [];
       try {
         for (const cid of ids) {
           const c = await meta(env, cid, { fields: 'name,account_id,daily_budget,lifetime_budget,start_time,stop_time,effective_status' });
           if (String(c.account_id) !== metaAct) continue;   // not this brand's campaign: never shown
           const sets = await metaAll(env, `${cid}/adsets`, { fields: 'id,name,effective_status,daily_budget,start_time,end_time', limit: 100 }, 3);
-          const ads = await metaAll(env, `${cid}/ads`, { fields: 'id,name,effective_status,adset_id', limit: 500 }, 4);
+          const ads = await metaAll(env, `${cid}/ads`, { fields: 'id,name,effective_status,adset_id' + (withCopy ? ',creative{title,body,object_story_spec,asset_feed_spec}' : ''), limit: withCopy ? 100 : 500 }, withCopy ? 10 : 4);
           out.push({ id: cid, name: c.name, status: c.effective_status, budget: cents(c.daily_budget), lifetime: cents(c.lifetime_budget), start: c.start_time || null, end: c.stop_time || null,
             sets: sets.map(x => ({ id: x.id, name: x.name, status: x.effective_status, budget: cents(x.daily_budget), start: x.start_time || null, end: x.end_time || null })),
-            ads: ads.map(a => ({ id: a.id, name: a.name, status: a.effective_status, set: a.adset_id })) });
+            ads: ads.map(a => ({ id: a.id, name: a.name, status: a.effective_status, set: a.adset_id, ...(withCopy ? copyOf(a.creative) : {}) })) });
         }
       } catch (e) {
         /* Meta refused (rate limit, outage): serve the last good copy rather than a blank client page. */
@@ -9594,8 +9604,16 @@ Fields: ${fields}. Rules: when the person gives a range or says "compare", make 
         const { results } = await env.DB.prepare(`SELECT ad_id, json FROM ad_creative WHERE ad_id IN (${part.map((_, k) => `?${k + 1}`).join(',')})`).bind(...part).all().catch(() => ({ results: [] }));
         for (const r of results || []) { const v = safeJson(r.json, {}) || {}; thumbs[r.ad_id] = { t: /^https:\/\//.test(v.thumb || '') ? v.thumb : null, v: !!v.video || v.media_type === 'video' }; }
       }
+      /* The campaign page shows every live ad's picture: a live ad with no cached cover gets one now (30 at most). */
+      if (withCopy) {
+        const need = out.flatMap(c => c.ads).filter(a => a.status === 'ACTIVE' && !thumbs[a.id]?.t).map(a => a.id).slice(0, 30);
+        if (need.length) {
+          const got = await adThumbnails(env, need, LIVE_THUMBS).catch(() => ({}));
+          for (const id of need) if (/^https:\/\//.test(got[id]?.thumb || '')) thumbs[id] = { t: got[id].thumb, v: !!got[id].video || got[id].media_type === 'video' };
+        }
+      }
       for (const c of out) for (const a of c.ads) { a.thumb = thumbs[a.id]?.t || null; a.video = thumbs[a.id] ? thumbs[a.id].v : /video|ugc|trybe|reel/i.test(a.name || ''); }
-      const body = JSON.stringify({ at: new Date().toISOString(), campaigns: out });
+      const body = JSON.stringify({ at: new Date().toISOString(), ...(withCopy ? { brand: brand.name || '' } : {}), campaigns: out });
       await caches.default.put(cacheKey, new Response(body, { headers: { 'Content-Type': 'application/json', 'Cache-Control': 'public, max-age=300' } })).catch(() => {});
       await putSetting(env, snapKey, body).catch(() => {});
       return new Response(body, { headers: { ...CORS, 'Content-Type': 'application/json' } });

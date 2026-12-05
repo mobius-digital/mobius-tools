@@ -22,7 +22,7 @@ import { join, relative, resolve, dirname, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const SKIP = new Set(['tests', 'tools', 'node_modules']);
-const PAGES = ['index.html', 'report.html'];
+const PAGES = ['index.html', 'report.html', 'campaign.html'];
 const MARK = 'data-lx-stamp';
 
 const stampOf = file => createHash('sha256').update(readFileSync(file)).digest('hex').slice(0, 10);
