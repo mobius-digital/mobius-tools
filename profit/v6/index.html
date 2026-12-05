@@ -11,8 +11,8 @@
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Cpath d='M13 7V26A10 10 0 0 0 23 36H41' fill='none' stroke='%23FF7A1A' stroke-width='7.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3Ccircle cx='31.5' cy='17.5' r='6' fill='%2316130F'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" crossorigin="anonymous" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,300..700&family=Onest:wght@400;500;600;700&display=swap">
-<script>/* first paint: the saved theme pick (theme.js keeps this copy), or ?theme= */try{var t=new URLSearchParams(location.search).get("theme")||localStorage.getItem("lx6_theme");if(t==="light"||t==="dark")document.documentElement.dataset.theme=t;}catch(e){}try{var v=new URLSearchParams(location.search).get("v7");if(v==="1"||(v!=="0"&&localStorage.getItem("lx6_look")==="v7"))document.documentElement.dataset.look="v7";}catch(e){}</script>
+<link rel="stylesheet" crossorigin="anonymous" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,300..800&family=Onest:wght@400;500;600;700&display=swap">
+<script>/* first paint: the saved theme pick (theme.js keeps this copy), or ?theme= */try{var t=new URLSearchParams(location.search).get("theme")||localStorage.getItem("lx6_theme")||localStorage.getItem("pf_theme");if(t==="light"||t==="dark")document.documentElement.dataset.theme=t;}catch(e){}try{var v=new URLSearchParams(location.search).get("v7");if(v==="1"||(v!=="0"&&localStorage.getItem("lx6_look")==="v7"))document.documentElement.dataset.look="v7";}catch(e){}</script>
 <style>
 /* first paint only: the page colors, the loader and the preview gate. Everything else is tokens.css and app.css. */
 html,body{margin:0;background:#FCFBFA;color:#1D1915;font-family:'Onest',system-ui,-apple-system,'Segoe UI',sans-serif}
@@ -46,6 +46,7 @@ html[data-theme="dark"],html[data-theme="dark"] body{background:#0E0C0B;color:#F
 <link rel="stylesheet" href="app.css">
 <link rel="stylesheet" href="kit/kit.css">
 <link rel="stylesheet" href="v7.css">
+<link rel="stylesheet" href="v7-system.css">
 <link rel="modulepreload" href="config.js">
 <link rel="modulepreload" href="data.js">
 <link rel="modulepreload" href="session.js">

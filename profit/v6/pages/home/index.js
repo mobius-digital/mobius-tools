@@ -153,7 +153,7 @@ const isPhone = () => { try { return matchMedia('(max-width: 767px)').matches; }
 
 export default {
   title: 'Home',
-  controls: ['range', 'compare', 'attribution', 'mode'],
+  controls: ['range', 'compare', 'attribution', 'scope', 'mode'],
   async load(ctx) {
     if (!ctx.brand) return { brand: null };
     return { brand: ctx.brand, today: localDate(ctx.brand.tz) };
@@ -165,6 +165,7 @@ export default {
       ctx.setHead({ title: 'Home' });
       return;
     }
+    if (isV7()) { import('./v7.js').then(V => new V.Home7(root, ctx, data).draw()); return; }
     const P = new HomePage(root, ctx, data);
     P.draw();
   },

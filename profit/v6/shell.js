@@ -21,7 +21,7 @@ import { numText } from './kit/number.js';
 import { THEMES, themePick, themeNow, setTheme, applyTheme, watchSystem } from './theme.js';
 import { viewOnly } from './session.js';
 import { isV7, setLook } from './look.js';
-import { resetCache } from './data.js';
+import { resetCache, settingNow, saveSetting } from './data.js';
 import { isViewer } from './pages/ask/model.js';
 import { areasFor, agencyRail, rememberedBrand, PHONE_AGENCY_TABS } from './menu.js';
 
@@ -201,9 +201,9 @@ function bellButton() {
 /* ---------- the rail ---------- */
 function railLink(r, l, quiet) {
   const on = l.id === r.line;
-  const a = h('a', { class: 'rail-l' + (on ? ' on' : '') + (l.id === 'sale-day' ? ' rail-sale' : ''), href: lineHref(r, l, l.tabs && l.tabs[0] && l.tabs.length > 1 ? l.tabs[0].id : ''), 'aria-current': on ? 'page' : null, dataset: { line: l.id } },
+  const a = h('a', { class: 'rail-l' + (on ? ' on' : '') + (l.id === 'sale-day' ? ' rail-sale' : ''), href: lineHref(r, l, l.tabs && l.tabs[0] && l.tabs.length > 1 ? l.tabs[0].id : ''), 'aria-current': on ? 'page' : null, dataset: isV7() ? { line: l.id, label: l.label } : { line: l.id } },
     ic(l.icon || 'grid'), h('span', null, l.label));
-  if (quiet) tooltip(a, l.text || l.label);
+  if (quiet && !isV7()) tooltip(a, l.text || l.label);
   return a;
 }
 function drawRail() {
@@ -218,7 +218,7 @@ function drawRail() {
       h('div', { class: 'rail-nav', 'aria-label': 'Agency' }, ag.lines.map(l => railLink(r, l))),
       h('span', { class: 'rail-sep', 'aria-hidden': 'true' }),
       h('div', { class: 'rail-nav agency' }, brandDoor(r, ss)),
-      h('div', { class: 'rail-foot' }, bellButton(), meButton()));
+      h('div', { class: 'rail-foot' }, isV7() ? modeButton() : null, bellButton(), meButton()));
     return;
   }
   swap(S.rail,
@@ -226,7 +226,7 @@ function drawRail() {
     h('div', { class: 'rail-nav' }, areas.map(l => railLink(r, l))),
     ag ? h('span', { class: 'rail-sep', 'aria-hidden': 'true' }) : null,
     ag ? h('div', { class: 'rail-nav agency', 'aria-label': 'Agency' }, agencyLink(ag)) : null,
-    h('div', { class: 'rail-foot' }, bellButton(), meButton()));
+    h('div', { class: 'rail-foot' }, isV7() ? modeButton() : null, bellButton(), meButton()));
 }
 /* Back to a brand from the agency view: the brand the brand lines point at when there are any, else the brand of
    the last brand page opened, else the first brand. */
@@ -352,6 +352,56 @@ function syncChip(compact) {
   return b;
 }
 /* ---------- v7: one Refresh for the whole page, and the look switch (look.js) ---------- */
+/** v7: the light / dark switch in the rail foot (DESIGN.md). One press flips what is on screen; the pick is the
+    person's (theme.js setting 'theme', first paint lx6_theme) and is mirrored under pf_theme, the name the design
+    system documents. Until someone presses it the system setting decides. */
+function modeButton() {
+  const dark = themeNow() === 'dark';
+  const b = h('button', { type: 'button', class: 'v7-mode', 'data-dark': String(dark), 'aria-label': dark ? 'Switch to light mode' : 'Switch to dark mode', dataset: { label: dark ? 'Light mode' : 'Dark mode' } },
+    ic('sun', 'v7-sun'), ic('moon', 'v7-moon'));
+  tooltip(b, dark ? 'Light mode' : 'Dark mode');
+  b.addEventListener('click', () => {
+    const next = themeNow() === 'dark' ? 'light' : 'dark';
+    setTheme(next);
+    try { localStorage.setItem('pf_theme', next); } catch {}
+    b.dataset.dark = String(next === 'dark');
+    b.setAttribute('aria-label', next === 'dark' ? 'Switch to light mode' : 'Switch to dark mode');
+  });
+  return b;
+}
+/** v7: Store scope, which stores count as Store sales (and so in MER). Online store is the default (Cole's rule);
+    Amazon and TikTok Shop can be added per person. Same setting the v6 page menu writes ('include_channels'). */
+const SCOPES = [
+  { id: 'amazon', label: '+ Amazon', note: 'Amazon orders count as Store sales and in MER' },
+  { id: 'tiktok_shop', label: '+ TikTok Shop', note: 'TikTok Shop orders count as Store sales and in MER' },
+];
+const scopeNow = () => { const v = settingNow('include_channels', []); return Array.isArray(v) ? v.filter(x => SCOPES.some(s => s.id === x)) : []; };
+const scopeLabel = cur => (!cur.length ? 'Online store' : 'Online store ' + cur.map(id => SCOPES.find(s => s.id === id).label).join(' '));
+function scopeChip() {
+  const cur = scopeNow();
+  const b = h('button', { type: 'button', class: 'v7-chip v7-scope', 'aria-haspopup': 'menu', 'aria-expanded': 'false', 'aria-label': 'Store scope: ' + scopeLabel(cur) }, h('span', null, scopeLabel(cur)), ic('chevron'));
+  b.addEventListener('click', () => {
+    let pop = null;
+    const set = ids => {
+      saveSetting('include_channels', ids);
+      try { resetCache(); } catch {}
+      pop && pop.close(true);
+      drawTop();
+      import('./router.js').then(R => R.refresh()).catch(() => {});
+    };
+    const item = (label, note, checked, onPick) => {
+      const it = h('button', { type: 'button', class: 'menu-i', role: 'menuitemcheckbox', 'aria-checked': String(checked) }, ic('check'), h('span', null, label, h('small', null, note)));
+      it.addEventListener('click', onPick);
+      return it;
+    };
+    const list = h('div', { class: 'menu-list v7-scope-list', role: 'menu' }, h('div', { class: 'menu-h' }, 'Which sales count'),
+      item('Online store', 'Your website orders. MER is online store sales over all ad spend.', !cur.length, () => set([])),
+      SCOPES.map(sc => item(sc.label, sc.note, cur.includes(sc.id), () => set(cur.includes(sc.id) ? cur.filter(x => x !== sc.id) : [...cur, sc.id]))));
+    pop = popover(b, list, { label: 'Store scope', placement: 'bottom-start', sheetOnPhone: true, onClose: () => b.setAttribute('aria-expanded', 'false') });
+    b.setAttribute('aria-expanded', 'true');
+  });
+  return b;
+}
 /** The one Refresh (v7, Cole Dec 1): forgets every saved copy and redraws the page and any open pop-up from fresh
     reads. A green dot when every source the page reads is current, amber when one is behind; hover gives each
     source's time. No time is printed anywhere else on the page. */
@@ -359,8 +409,12 @@ function refreshButton(compact) {
   const head = S.head || {};
   const list = (head.sources || []).filter(x => x && x.id);
   const behind = list.some(x => x.state && x.state !== 'ok');
-  const b = h('button', { type: 'button', class: 'v7-refresh' + (compact ? ' compact' : ''), 'aria-label': 'Refresh every number on this page' },
-    h('span', { class: 'v7-dot' + (behind ? ' behind' : head.checking ? ' checking' : ''), 'aria-hidden': 'true' }), ic('refresh'), compact ? null : h('span', null, 'Refresh'));
+  const times = list.map(x => x.asOf).filter(Boolean).map(t => +new Date(t)).filter(n => !isNaN(n));
+  const newest = times.length ? new Date(Math.min(...times)) : head.asOf ? new Date(head.asOf) : null;
+  const upd = newest && !isNaN(+newest) ? zoneTime(newest.toISOString()) : null;
+  const b = h('button', { type: 'button', class: 'v7-refresh' + (compact ? ' compact' : ''), 'aria-label': upd ? `Updated ${upd}. Refresh every number on this page` : 'Refresh every number on this page' },
+    h('span', { class: 'v7-dot' + (behind ? ' behind' : head.checking ? ' checking' : ''), 'aria-hidden': 'true' }), ic('refresh'),
+    compact ? null : upd ? h('span', { class: 'v7-upd' }, h('em', null, 'Updated '), upd, h('small', null, ' · Refresh')) : h('span', null, 'Refresh'));
   tooltip(b, () => (list.length ? list.map(x => `${x.name || x.id}: ${x.asOf ? zoneTime(x.asOf) : 'not read yet'}${x.state && x.state !== 'ok' ? ' (' + String(x.state).replace('_', ' ') + ')' : ''}`).join('\n') : 'Read every number on this page again'));
   b.addEventListener('click', () => {
     b.classList.add('spinning');
@@ -385,7 +439,7 @@ function drawTop() {
   S.slot = h('div', { class: 'top-slot' }, S.head.actions || null);
   const desk = h('div', { class: 'top-desk' }, brandButton(), h('span', { class: 'tsep', 'aria-hidden': 'true' }), S.ctlRow, h('span', { class: 'sp' }),
     isV7() ? null : syncChip(false), r.top ? null : modeSwitch(), lookButton(), isV7() ? refreshButton(false) : null, askButton(), themeButton(), S.slot);
-  const phoneRow = h('div', { class: 'top-phone' }, brandButton(), h('span', { class: 'sp' }), S.head.phoneAction || null, isV7() ? refreshButton(true) : null, askButton(), themeButton(), bellButton(), meButton());
+  const phoneRow = h('div', { class: 'top-phone' }, brandButton(), h('span', { class: 'sp' }), S.head.phoneAction || null, isV7() ? refreshButton(true) : null, isV7() ? modeButton() : null, askButton(), themeButton(), bellButton(), meButton());
   const chip = h('button', { type: 'button', class: 'pchip', 'aria-haspopup': 'dialog' }, ic('calendar'), h('span', { class: 'pc-t' }, 'Dates and attribution'), ic('chevron'));
   chip.addEventListener('click', () => phoneControls());
   S.chipText = chip.querySelector('.pc-t');
@@ -430,6 +484,7 @@ async function drawControls(ids, route) {
       else nodes.push(attributionPicker({ value: Src.attribution(), models: Src.pickerModels(plat, (S.session || {}).brand || null), onChange: id => Src.setAttribution(id), help: isV7() }));
       chip.push(Src.modelLabel(Src.attribution(), plat));
     }
+    if (ids.includes('scope') && isV7()) { nodes.push(scopeChip()); const cur = scopeNow(); if (cur.length) chip.push(scopeLabel(cur)); }
   } catch (e) { /* the clock or the source registry is not there yet: no controls rather than a broken bar */ }
   if (S.ctlRow) swap(S.ctlRow, ...nodes);
   const asOf = S.head.asOf;

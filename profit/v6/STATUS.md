@@ -1142,3 +1142,28 @@ only after this page is live.
 Checked in the sample world only: `?sample=1&invite=1` and `?sample=1&signin=demo` draw, nothing is sent, 390 wide.
 Not verified live (needs the deployed build): one real team Google sign in on `/profit/v6/`, and one emailed link
 opened end to end (a client lands on v5).
+
+## v7 foundation: the design system in code, and Home on it (2026-12-05)
+
+Behind the v7 switch only (`?v7=1`, look.js). v6 is unchanged for anyone who has not switched.
+- **Tokens** (`v7-system.css` section 1): DESIGN.md light and Charcoal dark, 6 type sizes, 4 radii, 3 shadow levels,
+  motion. The v6 token names are mapped onto the new values, so every page not rebuilt yet already wears them.
+  Fonts Bricolage Grotesque (300..800) and Onest. Light / dark: the sun / moon in the rail foot (pick mirrored to
+  `pf_theme`), the system setting until pressed.
+- **Shell** (v7): 72px floating rail with a pill marker and label tooltips; the chip bar (brand, dates, compare,
+  Attribution, Store scope, Updated and Refresh, the page's own chips such as Edit home), scrolling sideways with a
+  fade when narrow; the floating phone bar of 5. Store scope is page control `'scope'` and writes the same
+  `include_channels` setting as the v6 page menu.
+- **Parts** (`kit/v7.js`, documented in `kit/V7-PARTS.md`): card, tile, well, state chip, button, counting figure,
+  rise, hero glow panel, glass, hero line, bars, the one chart tooltip, menu, sheet, metric pop-up, card library, the
+  Locus AI card. Page sessions build from these.
+- **Home** (`pages/home/v7.js`): hero (Store sales, the line against the period before, Ad spend with Meta and
+  Google, New customers, Cost per new customer, Ad sales credited by the picked model, the glass metric the person
+  picks: MER, new customer MER, Blended ROAS or cost per new customer, with goal and break-even), Locus AI (today's
+  calls, Yes / Not now through pages/ads/act.js, Why as a sheet; "Suggestions are off" in Data only), Sales by day /
+  week / month (bucket follows the range), Today so far (MER against goal, sales, spend, orders, 24 hours with the
+  rest dashed), Where sales came from (credited sales by channel, share, spend, ROAS, the remainder row; each row
+  opens its numbers), What a new customer is worth (first order, spent in 90 days, buy again, days to second
+  order, payback). Edit home: drag or arrows, Remove, Hide Locus AI, Start over, Add a card (the library; added
+  metrics show as their own card with the number and its bars). Saved per person and brand in setting
+  `home7:<brand id>`.
