@@ -26,9 +26,10 @@ const sha = f => crypto.createHash('sha256').update(fs.readFileSync(f)).digest('
 const walk = d => fs.readdirSync(d, { withFileTypes: true }).flatMap(e => (e.isDirectory() ? walk(path.join(d, e.name)) : [path.join(d, e.name)]));
 
 await ok('both pages are stamped; every module of the copy has a map line with its own content stamp', () => {
-  assert.deepEqual(result.pages, ['index.html', 'report.html']);
+  assert.deepEqual(result.pages, ['index.html', 'report.html', 'campaign.html']);
   const map = mapOf(page('index.html'));
   assert.deepEqual(mapOf(page('report.html')), map);
+  assert.deepEqual(mapOf(page('campaign.html')), map);
   const js = walk(COPY).filter(f => f.endsWith('.js')).map(f => './' + path.relative(COPY, f).split(path.sep).join('/'));
   for (const k of js) assert.ok(map[k], 'no map line for ' + k);
   assert.ok(map['../v5/engine-paths.js'], 'the v5 file v6 imports is stamped too');
