@@ -111,7 +111,7 @@ follow `prefers-color-scheme`. **[Locus]**
 |---|---|---|
 | `--r1` | 32px | cards, the hero panel, sheets (top corners) |
 | `--r2` | 20px | tiles inside a card (card padding 12px, so 32 - 12 = 20) |
-| `--r3` | 12px | parts inside a tile: bars, wells, thumbnails (tile padding 8px, 20 - 8 = 12) |
+| `--r3` | 12px | parts inside a tile: wells, thumbnails (tile padding 8px, 20 - 8 = 12). Chart bars are the exception: 4px tops, square base (5g) |
 | `--pill` | 999px | chips, state pills, buttons, the rail's active marker |
 
 Inner radius = outer radius minus the padding between them, so every corner is concentric. **[Ember: panel 46, glass card 24, tiles 42, icon wells 17: chunky and nested] [Locus: the 32/20/12 ladder from the routes mock]**
@@ -151,6 +151,7 @@ Phone: `--r1` 28px, the rest unchanged.
   Chips are pills on `--sh-tile`. **[Locus]**
 - **The grid**: 12 columns, 24px gaps, page max 1440px, 32px side margins (16px on phones).
 - **One main chart per full-width row.** Never two main charts side by side; pages scroll. **[Locus: Cole 11-24]**
+- Rhythm: only main charts take a full row. Secondary cards (Today so far, What a new customer is worth, the library's small cards) pair two across on desktop, so the page does not read as one stack of equal bars. **[Construct review: rhythm; Rota: mixed card widths]**
 - Fewer than four left edges per screen; tight groups (8 to 12px) and generous breaks (32 to 48px). **[Construct review rubric]**
 - **The phone is recomposed, not shrunk**: hero number first at full width, tiles go two across, charts keep their
   height and scroll sideways if they must. **[Rota: "Recomposed, not shrunk"]**
