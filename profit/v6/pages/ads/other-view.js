@@ -24,7 +24,7 @@ export async function loadTiktok(ctx) {
 
 const TIKTOK_HOLDS = ['TikTok ads with video, spend, CTR and pixel credit per video', 'Watch time: 2 and 6 second views, 25 to 100% watched', 'Reach and frequency', 'Spark Ads creator and engagement', 'Ad groups with bid and learning status'];
 /** A TikTok goal is one set for TikTok in Brand settings (goals.js rung 'platform'); the brand's own goal is not it. */
-const tiktokGoal = m => (m && m.goal && m.goal.rung === 'platform' && m.goal.value != null ? +m.goal.value : null);
+export const tiktokGoal = m => (m && m.goal && m.goal.rung === 'platform' && m.goal.value != null ? +m.goal.value : null);
 
 export function renderTiktok(el, ctx, d) {
   const brand = ctx.brand, win = ctx.win, cur = brand.currency;

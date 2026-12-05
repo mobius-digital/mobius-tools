@@ -101,6 +101,27 @@ section('table', 'Tables', 'A real table: sortable headers, numbers right, total
   return c;
 });
 
+section('paths', 'Names, channel rows and click paths', 'A name cell carries the platform mark (a color dot here) and a quiet line under it. A logo row shows every channel an order touched, first click first; the one that got the credit has an ink ring and says so on hover and to a screen reader. A path lists the touches oldest first and ends on the order. Example orders, not a real store.', () => {
+  const c = K.card({ title: 'Orders and the clicks before them', win: 'Last 7 days', answer: 'Open an order to see its path. The ring is the credited channel under Last click.' });
+  const ch = (label, on) => ({ label, on });
+  const rows = [
+    { id: 'a', order: '#1042', when: 'Dec 4, 9:12pm', src: K.nameCell({ color: 'var(--meta)', label: 'Spring wedges, broad', sub: 'Paid ads' }), path: [ch('Meta'), ch('Google', true)], total: 212 },
+    { id: 'b', order: '#1041', when: 'Dec 4, 6:40pm', src: K.nameCell({ color: 'var(--email)', label: 'Weekend email', sub: 'No paid click' }), path: [ch('Meta', true), ch('Klaviyo')], total: 96.5 },
+    { id: 'c', order: '#1039', when: 'Dec 3, 11:02am', src: K.nameCell({ color: 'var(--tiktok-c)', label: 'Creators, US', sub: 'Paid ads' }), path: [ch('TikTok', true)], total: 148 },
+  ];
+  const steps = [
+    { title: 'Meta', when: '3 days before', body: [h('p', null, 'Holiday › Broad › Gift guide video')] },
+    { title: 'Google', when: 'Same day', flag: 'Credited: Last click', body: [h('p', null, 'Brand search'), h('p', null, 'Landed on ', h('code', null, '/products/wedge-56'))] },
+    { end: true, title: 'Bought $212.00', when: 'Dec 4, 9:12pm', body: [h('p', null, '2 products in the cart')] },
+  ];
+  c.append(K.table7({ rows, onRow: () => K.sheet7({ title: '#1042', body: K.pathList({ steps }) }),
+    cols: [{ key: 'order', label: 'Order', sort: false }, { key: 'when', label: 'When', sort: false }, { key: 'src', label: 'Last campaign', sort: false, fmt: v => v },
+      { key: 'path', label: 'Channels touched', sort: false, keep: true, fmt: v => K.logoRow({ items: v }) }, { key: 'total', label: 'Total', num: true, sort: false, keep: true, fmt: v => '$' + v.toFixed(2) }] }),
+    K.well('', K.pathList({ steps })),
+    h('p', { class: 'l7-note' }, 'Sources: ', K.srcBadge('meta'), ' ', K.srcBadge('google'), ' ', K.srcBadge('tiktok'), ' ', K.srcBadge('tw')));
+  return c;
+});
+
 /* what a card shows for ?state=... (the address opens a state for review) */
 const STATE_BODIES = {
   empty: () => K.stateBox({ kind: 'empty', title: 'No sales in this window', text: 'The store is connected; nothing was sold in these 30 days.' }),

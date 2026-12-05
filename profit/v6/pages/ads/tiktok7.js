@@ -1,0 +1,90 @@
+/* Ads > TikTok on the v7 design system (DESIGN.md, 2026-12-05). The old look keeps other-view.js; tiktok.js picks.
+   The hero (TikTok sales credited by the picked model, the line, Ad spend / Orders / CPA / ROAS, the ROAS glass against
+   a TikTok goal set in Brand settings), TikTok spend by day (chart and table), the campaigns table, and what is not read
+   yet. DATA FIX (walk page: TikTok "never touched"): the campaign table carried TikTok's own complete_payment count as
+   its Orders and ROAS; it now carries Triple Whale's credit per campaign (metrics.js adsTable, the tiles' read) with
+   TikTok's own count beside it as "TikTok says". The header now names Triple Whale for results, not only TikTok.
+   Read only. */
+
+import { h } from '../../kit.js';
+import { card, table7, stateBox, stateChip, metricPop } from '../../kit/v7.js';
+import { tiktokGoal } from './other-view.js';
+import { pageCompare } from './shared.js';
+import { root, platformHero, popFor, spendCard, notYetCard, dayRows, moneyOf, ratio, count, pct, div, okN, creditBy, winText } from './ads7.js';
+
+const T = 'TikTok';
+const lc = s => String(s || '').trim().toLowerCase();
+const n0 = v => (v == null || v === '' || !isFinite(+v) ? null : +v);
+
+/** TikTok's campaign rows with Triple Whale's credit joined on (id, then name). Pure. */
+export function tiktokRows(list = [], tree) {
+  const tw = (tree && tree.campaigns) || [];
+  const byId = new Map(tw.map(c => [String(c.id), c])), byName = new Map(tw.map(c => [lc(c.name), c]));
+  const read = tw.length > 0;
+  return list.map((c, i) => {
+    const id = String(c.campaign_id ?? c.id ?? 'tt' + i), name = c.name || c.campaign_name || 'Campaign';
+    const spend = n0(c.spend), tOrders = n0(c.complete_payment ?? c.purchases), tRoas = n0(c.complete_payment_roas ?? c.roas);
+    const t = byId.get(id) || byName.get(lc(name)) || null;
+    const sales = t ? t.revenue : read ? 0 : null, orders = t ? t.purchases : read ? 0 : null;
+    return { id, name, status: c.status || c.operation_status || null, spend, impressions: n0(c.impressions), clicks: n0(c.clicks),
+      ctr: div(n0(c.clicks), n0(c.impressions)) ?? (n0(c.ctr) != null ? n0(c.ctr) / 100 : null), /* TikTok sends CTR as a percent (0.6 = 0.6%) */ cpm: n0(c.cpm),
+      sales, orders, roas: div(sales, spend), cpa: div(spend, orders), tOrders, tSales: okN(tRoas) && okN(spend) ? tRoas * spend : null };
+  });
+}
+
+export function renderTiktok7(el, ctx, d) {
+  const brand = ctx.brand, win = ctx.win, cur = brand.currency || 'USD', model = ctx.attribution;
+  const money = moneyOf(cur), page = root('l7-t7');
+  el.append(page);
+  if (d.notConnected) {
+    page.append(stateBox({ kind: 'empty', title: 'TikTok is not connected for ' + brand.name, text: 'Connect TikTok Ads in Brand settings. Then spend, sales credited by Triple Whale, ROAS and campaigns show here.' }));
+    return;
+  }
+  const { spend, sales, ro, cp, tree, camps } = d;
+  const goal = tiktokGoal(ro), goalCpa = tiktokGoal(cp);
+  const orders = tree && tree.total ? tree.total.purchases : null;
+  const pc = pageCompare(ctx, T);
+  const cmpName = pc.today ? null : pc.word ? pc.word.replace(/^vs /, '') : null;
+  const rows = tiktokRows(camps.rows || [], tree);
+  ctx.setHead({ title: 'Ads', asOf: spend.asOf,
+    sources: [{ id: 'tiktok', name: 'TikTok (spend)', asOf: spend.asOf ? Date.parse(spend.asOf) : null, state: spend.state },
+      { id: sales.source ? sales.source.id : 'triple_whale', name: (sales.source ? sales.source.name : 'Triple Whale') + ' (results)', asOf: sales.asOf ? Date.parse(sales.asOf) : null, state: sales.state }] });
+
+  const tSales = rows.reduce((s, r) => s + (+r.tSales || 0), 0);
+  const platformSays = { orders: rows.reduce((s, r) => s + (+r.tOrders || 0), 0), roas: div(tSales, spend.value) };
+  const hv = { name: T, win, cur, spend: spend.value, sales: sales.value, orders, cpaV: cp ? cp.value : null, roasV: ro.value, goal, goalCpa, model, platformSays };
+  page.append(platformHero({ name: T, logo: 'tiktok', win, cmpName, sales: { ...sales, compareSeries: sales.compareSeries || [] }, spend, roasV: ro.value, goal, orders,
+    cpaV: cp ? cp.value : null, goalCpa, cur, model, platform: 'tiktok', onOpen: k => popFor(k, hv) }));
+  if (goal == null && goalCpa == null) {
+    const slug = encodeURIComponent(brand.slug || brand.id);
+    page.append(h('p', { class: 'l7-note' }, 'No TikTok goal is set, so ROAS and CPA carry no goal read. ', h('a', { href: '#/brand/' + slug + '/settings/index' }, 'Set a TikTok goal in Brand settings')));
+  }
+  page.append(spendCard({ name: T, rows: dayRows(spend.series, sales.series), win, cur, model }));
+
+  const best = rows.filter(r => okN(r.roas) && r.spend > 0).sort((a, b) => b.roas - a.roas)[0];
+  const top = rows.slice().sort((a, b) => (b.spend || 0) - (a.spend || 0))[0];
+  const c = card({ title: 'Which TikTok campaign pays?', win: winText(win),
+    answer: !rows.length ? (camps.state === 'ok' ? 'No TikTok campaign spent in these dates.' : 'Campaigns did not load.') : top.name + ' took the most, ' + money(top.spend) + '.' + (best ? ' ' + (best.id === top.id ? 'It also' : best.name) + ' returned the most per dollar, ' + ratio(best.roas) + ' ROAS.' : '') });
+  if (camps.state !== 'ok') c.append(stateBox({ kind: 'error', title: 'TikTok campaigns did not load', text: String(camps.stateNote || '') }));
+  else if (!rows.length) c.append(stateBox({ kind: 'empty', title: 'No TikTok campaigns spent from ' + win.dates }));
+  else {
+    const total = tree && tree.total ? { name: 'Total', spend: spend.value, sales: tree.total.revenue, orders: tree.total.purchases, roas: div(tree.total.revenue, spend.value), cpa: div(spend.value, tree.total.purchases), tOrders: platformSays.orders } : null;
+    const roasCell = (v, r) => (!okN(v) ? '' : r.name === 'Total' || !okN(goal) ? ratio(v) : h('span', { class: 'l7-nm' }, ratio(v), +v < +goal ? stateChip('bad', 'Under goal') : null));
+    c.append(table7({ sortKey: 'spend', total, rows,
+      onRow: r => metricPop({ title: r.name, value: money(r.sales), win: winText(win), text: 'Sales credited by ' + creditBy(model) + '.',
+        rows: [['Spend', money(r.spend)], ['Orders', count(r.orders)], ['ROAS', ratio(r.roas)], ['CPA', money(r.cpa)], ['TikTok says', count(r.tOrders) + ' orders, ' + money(r.tSales)], ['Impressions', count(r.impressions)], ['Clicks', count(r.clicks)], ['CTR', pct(r.ctr)], ['CPM', money(r.cpm)]] }),
+      cols: [
+        { key: 'name', label: 'Campaign', title: r => r.name },
+        { key: 'spend', label: 'Spend', num: true, fmt: money, keep: true },
+        { key: 'sales', label: 'Sales', num: true, fmt: money },
+        { key: 'orders', label: 'Orders', num: true, fmt: count },
+        { key: 'roas', label: 'ROAS', num: true, fmt: roasCell, keep: true },
+        { key: 'cpa', label: 'CPA', num: true, fmt: money },
+        { key: 'tOrders', label: 'TikTok says', num: true, fmt: count },
+        { key: 'ctr', label: 'CTR', num: true, fmt: pct },
+        { key: 'cpm', label: 'CPM', num: true, fmt: money }] }),
+    h('p', { class: 'l7-note' }, 'Spend, CTR and CPM are TikTok’s own. Sales, Orders, ROAS and CPA: ' + creditBy(model) + '. TikTok says: TikTok’s own count of completed payments.'));
+  }
+  page.append(c);
+  page.append(notYetCard('Not read from TikTok yet', ['Each ad with its video, spend, CTR and credit per video', 'Watch time: 2 and 6 second views, 25 to 100% watched', 'Reach and frequency', 'Spark Ads creator and engagement', 'Ad groups with bid and learning status']));
+}

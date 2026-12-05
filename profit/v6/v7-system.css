@@ -1129,3 +1129,59 @@ th[aria-sort="ascending"] .si, th[aria-sort="descending"] .si { opacity: 1; }
 .l7-lib[data-size="wide"] .l7-lib-i .pv u { display: block; order: 2; flex: 0 0 100%; height: 8px; border-top: 2px solid color-mix(in oklab, var(--ink) 18%, transparent); border-bottom: 2px solid color-mix(in oklab, var(--ink) 18%, transparent); }
 /* a heatmap with few columns never grows tall cells */
 .l7-heat .hc { max-height: 40px; }
+
+/* ---------- names, logo rows and paths (Ads pages, 12-05) ---------- */
+.l7-src.s-tiktok i { background: var(--tiktok-c); }
+.l7-nm { display: inline-flex; align-items: center; gap: 10px; min-width: 0; max-width: 100%; vertical-align: middle; }
+.l7-nm-m { flex: none; display: inline-grid; place-items: center; width: 20px; height: 20px; }
+.l7-nm-m svg { width: 16px; height: 16px; }
+.l7-nm-d { flex: none; width: 8px; height: 8px; border-radius: 50%; margin: 0 6px 0 4px; }
+.l7-nm-t { display: grid; min-width: 0; line-height: 1.25; }
+.l7-nm-l { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.l7-nm-t small { font-size: var(--t1); font-weight: 500; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.l7-tbl tbody th > span:has(.l7-nm, .l7-nm-t) { overflow: visible; white-space: normal; }
+.l7-tbl tbody th .l7-nm-t { max-width: 260px; }
+/* the table's own `th span` rule (block, ellipsis) must not flatten a name cell */
+.l7-tbl tbody th .l7-nm { display: inline-flex; overflow: visible; }
+.l7-tbl tbody th .l7-nm-m { display: inline-grid; overflow: visible; }
+.l7-tbl tbody th .l7-nm-t { display: grid; overflow: visible; white-space: normal; }
+.l7-tbl tbody th .l7-nm-d { display: inline-block; }
+.l7-tbl td .l7-nm { justify-content: flex-end; }
+.l7-lr { display: inline-flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+.l7-lr-i { display: inline-grid; place-items: center; width: 26px; height: 26px; border-radius: var(--pill); background: var(--tile); border: 1px solid var(--line); color: var(--ink-2); }
+.l7-lr-i svg { width: 14px; height: 14px; }
+.l7-lr-i b { font-size: 11px; }
+.l7-lr-i.on { border: 2px solid var(--ink); }
+.l7-lr-a { width: 8px; height: 1px; background: var(--line-strong, var(--muted)); }
+.l7-lr-none { font-size: var(--t1); color: var(--muted); }
+.l7-path { list-style: none; margin: 0; padding: 0; display: grid; gap: 0; }
+.l7-pst { position: relative; display: grid; grid-template-columns: 32px minmax(0, 1fr); gap: 12px; padding: 0 0 18px; }
+.l7-pst::before { content: ''; position: absolute; left: 15px; top: 32px; bottom: 0; width: 1px; background: var(--line); }
+.l7-pst.end::before { display: none; }
+.l7-pst-m { display: grid; place-items: center; width: 32px; height: 32px; border-radius: var(--pill); background: var(--tile); border: 1px solid var(--line); color: var(--ink-2); }
+.l7-pst-m svg { width: 16px; height: 16px; }
+.l7-pst.on .l7-pst-m { border: 2px solid var(--ink); }
+.l7-pst.end .l7-pst-m { background: var(--sunk); box-shadow: var(--sh-sunk); }
+.l7-pst-b { min-width: 0; display: grid; gap: 4px; padding-top: 5px; font-size: var(--t2); color: var(--ink-2); }
+.l7-pst-b p { margin: 0; overflow-wrap: anywhere; }
+.l7-pst-b code { font-size: var(--t1); background: var(--sunk); border-radius: 6px; padding: 1px 6px; }
+.l7-pst-h { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; }
+.l7-pst-h b { color: var(--ink); font-weight: 600; }
+.l7-pst-h > span { font-size: var(--t1); color: var(--muted); }
+.l7-pst-h .l7-pst-f { display: inline-flex; align-items: center; gap: 4px; color: var(--ink); font-weight: 600; }
+.l7-pst-f svg { width: 12px; height: 12px; }
+/* a page column, a note under a card's body, a plain list of words (Ads pages, 12-05) */
+.l7-page { display: flex; flex-direction: column; gap: var(--gap); }
+.l7-note { margin: 0; padding: 0 12px 12px; font-size: var(--t1); line-height: 1.45; color: var(--muted); }
+.l7-list { margin: 0; padding: 0 12px 12px 32px; display: grid; gap: 6px; font-size: var(--t2); line-height: 1.45; color: var(--ink-2); }
+.l7-bar7 { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px 10px; padding: 0 12px 12px; }
+.l7-bar7 > .l7-field { flex: 1 1 220px; min-width: 200px; max-width: 320px; }
+.l7-bar7 > .l7-dd { width: auto; flex: 0 1 220px; min-width: 180px; }
+.l7-bar7 .l7-count { margin-left: auto; font-size: var(--t1); color: var(--muted); }
+@media (max-width: 767px) { .l7-bar7 > .l7-field, .l7-bar7 > .l7-dd { max-width: none; flex-basis: 100%; } .l7-bar7 .l7-count { margin-left: 0; } }
+/* a hero stat the glass already carries on a desk (shown on tablet and phone, where the glass is hidden) */
+@media (min-width: 1001px) { .l7-hstat.narrow { display: none; } .l7-hstats:has(> .narrow) { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+/* a cell that does not apply or cannot be read: a quiet dash, the why on hover (Ads tables, 12-05) */
+.l7-dash { color: var(--faint); cursor: help; font-variant-numeric: tabular-nums; }
+.l7-pst-b p:has(> .l7-pst-th) { display: flex; align-items: center; gap: 10px; }
+.l7-pst-th { flex: none; width: 40px; height: 40px; border-radius: 8px; object-fit: cover; background: var(--sunk); }
