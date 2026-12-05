@@ -180,7 +180,7 @@
 :root[data-look="v7"] .top .tseg button[aria-pressed="true"] { background: linear-gradient(180deg, var(--surface), var(--surface-b)); box-shadow: var(--sh-tile); }
 :root[data-look="v7"] .top-slot .v7-chip.on { background: var(--ink); color: var(--ground-a); }
 :root[data-look="v7"] .top-slot .v7-chip.on .ic { color: inherit; }
-@media (max-width: 1440px) { :root[data-look="v7"] .top .v7-look span { display: none; } :root[data-look="v7"] .top .v7-look { width: 48px; padding: 0; justify-content: center; } }
+/* the look switch keeps its words at every width (an icon-only pill read as blank) */
 @media (max-width: 1600px) { :root[data-look="v7"] .top .v7-refresh .v7-upd small { display: none; } }
 :root[data-look="v7"] .v7-attr-slot { display: none; }
 :root[data-look="v7"] .mstrip { margin: 0 var(--pad-page) 0 24px; }
@@ -952,7 +952,7 @@ th[aria-sort="ascending"] .si, th[aria-sort="descending"] .si { opacity: 1; }
 .l7-field { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 .l7-field > label { font-size: var(--t1); font-weight: 600; color: var(--ink-2); }
 .l7-in { height: 44px; padding: 0 14px; border-radius: var(--r3); border: 1px solid color-mix(in oklab, var(--ink) 14%, transparent); background: var(--sunk); box-shadow: var(--sh-sunk); color: var(--ink); font: 500 var(--t2) var(--sans); width: 100%; min-width: 0; appearance: none; color-scheme: inherit; }
-.l7-light .l7-in, :root[data-look="v7"]:not(.dark) .l7-in { color-scheme: light; }
+
 .l7-dark .l7-in { color-scheme: dark; }
 .l7-in:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 .l7-sel { position: relative; display: block; }
@@ -969,3 +969,10 @@ th[aria-sort="ascending"] .si, th[aria-sort="descending"] .si { opacity: 1; }
 .l7-btn.quiet.is-press { transform: scale(.97); background: color-mix(in oklab, var(--ink) 10%, transparent); }
 @media (max-width: 767px) { .l7-in { font-size: 16px; } }
 .l7-mline .l7-hsv, .l7-mline .l7-hsx { margin-left: 44px; }
+/* review r5: every control survives Windows High Contrast; Charcoal native parts */
+.l7-tabs button, .l7-segc button, .l7-th, .l7-col, .l7-heat .hc, .l7-split-s, .l7-key button, .l7-lib-i { border: 1px solid transparent; }
+.l7-dark .l7-in, .l7-dark .l7-tbl, .l7-dark .l7-sheet { color-scheme: dark; }
+.l7-light .l7-in, .l7-light .l7-tbl { color-scheme: light; }
+.l7-tbl, .l7-sheet, .l7-view > .l7-tbl { scrollbar-width: thin; scrollbar-color: color-mix(in oklab, var(--ink) 25%, transparent) transparent; }
+/* tablet and phone: the glow keeps to the top of the panel so axis labels and tiles below sit on calm ground */
+@media (max-width: 1023px) { .l7-mesh { -webkit-mask-image: linear-gradient(to bottom, #000 30%, transparent 62%); mask-image: linear-gradient(to bottom, #000 30%, transparent 62%); } }

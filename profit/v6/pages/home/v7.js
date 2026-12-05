@@ -280,7 +280,7 @@ export class Home7 {
       fill = (v.value / top) * 100;
       if (gv) ticks.push({ kind: 'goal', at: (gv / top) * 100, label: 'Goal ' + ratio(gv) });
       if (bv) ticks.push({ kind: 'be', at: (bv / top) * 100, label: 'Break-even ' + ratio(bv) });
-      if (gv) ok = h('span', { class: 'l7-ok' }, ic(v.value >= gv ? 'check' : 'alert'), v.value >= gv ? 'On goal' : 'Under goal');
+      if (gv) ok = h('span', { class: 'l7-ok' }, ic(v.value >= gv ? 'arrow-up' : 'arrow-down'), v.value >= gv ? 'On goal' : 'Under goal');
     }
     slot.replaceChildren(glass({ switcher: sw, value: fig(v.value, fmt), ok, fill, ticks }));
     /* tablet and phone: the four as glass chips; a tap picks it */

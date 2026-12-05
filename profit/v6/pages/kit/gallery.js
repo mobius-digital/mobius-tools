@@ -24,7 +24,7 @@ const s30 = sum(last(D.SALES, 30)), p30 = sum(prior(D.SALES, 30)), sp30 = sum(la
 const e30 = sum(last(D.EMAIL, 30));
 const WIN30 = md(dateAt(N - 30)) + ' to ' + md(dateAt(N - 1));
 const pctChange = (a, b) => (b ? ((a - b) / b) * 100 : null);
-const deltaChip = (a, b, goodUp = true) => { const p = pctChange(a, b); if (p == null) return null; const up = p >= 0; return K.stateChip(up === goodUp ? 'good' : 'bad', (up ? 'Up ' : 'Down ') + Math.abs(p).toFixed(0) + '% vs the 30 days before'); };
+const deltaChip = (a, b, goodUp = true, vs = 'the 30 days before') => { const p = pctChange(a, b); if (p == null) return null; const up = p >= 0; return K.stateChip(up === goodUp ? 'good' : 'bad', (up ? 'Up ' : 'Down ') + Math.abs(p).toFixed(0) + '% vs ' + vs); };
 
 /* ---------- layout helpers ---------- */
 const SECTIONS = [];
@@ -100,7 +100,7 @@ function weeks() { const out = []; for (let i = N % 7; i + 7 <= N; i += 7) { con
 function months() { const m = {}; D.SALES.forEach((v, i) => { const k = dateAt(i).toLocaleDateString('en-US', { month: 'short' }); (m[k] = m[k] || { s: 0, p: 0, d: 0 }); m[k].s += v; m[k].p += D.SPEND[i]; m[k].d++; }); return Object.entries(m).map(([k, o]) => ({ label: k, sub: o.d < 28 ? o.d + ' days' : null, value: o.s, tip: { t: k + ' 2026' + (o.d < 28 ? ', ' + o.d + ' days in the window' : ''), v: money(o.s), s: 'MER ' + x2(o.s / o.p) } })); }
 
 section('line', 'Line with compare', 'This period solid in ember, the period before dashed. Scrub with the pointer, a finger or the arrow keys; one tooltip beside the point.', () => {
-  const c = K.card({ title: 'Store sales by day', win: WIN30, answer: money(s30) + ', ' + (pctChange(s30, p30) >= 0 ? 'up ' : 'down ') + Math.abs(pctChange(s30, p30)).toFixed(0) + '% on the 30 days before.' });
+  const c = K.card({ title: 'Store sales by day', win: WIN30, answer: K.stateParam() ? null : money(s30) + ', ' + (pctChange(s30, p30) >= 0 ? 'up ' : 'down ') + Math.abs(pctChange(s30, p30)).toFixed(0) + '% on the 30 days before.' });
   const cur = last(D.SALES, 30).map((v, i) => ({ label: md(dateAt(N - 30 + i)), value: v, tip: { t: dow(dateAt(N - 30 + i)) + ', ' + md(dateAt(N - 30 + i)), v: money(v), s: '30 days earlier ' + money(prior(D.SALES, 30)[i]) } }));
   c.append(K.byState(() => K.withTable(K.lineChart({ axis: short, cur, prev: prior(D.SALES, 30).map(v => ({ value: v })), legend: ['Last 30 days', 'The 30 days before'], from: md(dateAt(N - 30)), to: md(dateAt(N - 1)), fmt: money }),
     { cols: [{ key: 'k', label: 'Day', sort: false }, { key: 'v', label: 'Last 30 days', num: true, fmt: money }, { key: 'p', label: 'The 30 days before', num: true, fmt: money }], rows: cur.map((p, i) => ({ k: p.tip.t, v: p.value, p: prior(D.SALES, 30)[i] })) }), STATE_BODIES));
@@ -151,8 +151,9 @@ section('funnel', 'Funnel', 'Each bar is its share of the first step; the step r
   c.append(K.withTable(K.funnel({ steps: D.FUNNEL, fmt: num }), { cols: [{ key: 'label', label: 'Step', sort: false }, { key: 'value', label: 'People', num: true, fmt: num }, { key: 'r', label: 'Of the step before', num: true, fmt: v => (v == null ? 'Start' : v.toFixed(1) + '%') }], rows: D.FUNNEL.map((s, i) => ({ ...s, r: i ? (s.value / D.FUNNEL[i - 1].value) * 100 : null })) }));
   return c;
 });
-section('heat', 'Heatmap', 'Three steps plus grey: calm, busy, peak. A day with no data is a dashed ring, never a fourth color.', () => {
-  const weeksN = Math.floor(N / 7), start = N - weeksN * 7;
+section('heat', 'Heatmap', 'Three steps plus gray: calm, busy, peak. A day with no data is a dashed ring, never a fourth color.', () => {
+  let start = N % 7; while (dateAt(start).getDay() !== 1) start++;
+  const weeksN = Math.floor((N - start) / 7);
   const cols = Array.from({ length: weeksN }, (_, w) => md(dateAt(start + w * 7)));
   const rowsL = Array.from({ length: 7 }, (_, d) => dow(dateAt(start + d)));
   const cells = rowsL.map((_, d) => cols.map((__, w) => D.SALES[start + w * 7 + d] ?? null));
@@ -168,12 +169,12 @@ section('hero', 'Hero glow and glass', 'Once per page: the drifting ember glow w
   const s7 = sum(last(D.SALES, 7)), p7 = sum(prior(D.SALES, 7)), sp7 = sum(last(D.SPEND, 7)), mer = s7 / sp7;
   const sw = h('button', { type: 'button', class: 'l7-gsw', 'aria-haspopup': 'menu' }, 'MER', ic('chevron'));
   sw.addEventListener('click', () => K.menu(sw, { title: 'Show on the glass', items: [{ label: 'MER', note: 'Online store sales over all ad spend', checked: true }, { label: 'New customer MER' }, { label: 'Blended ROAS' }, { label: 'Cost per new customer' }] }));
-  const g = K.glass({ switcher: sw, value: K.fig(mer, x2), ok: h('span', { class: 'l7-ok' }, ic('check'), 'Above goal'), fill: Math.min(100, (mer / 4) * 100), ticks: [{ kind: 'goal', at: (2.5 / 4) * 100, label: 'Goal 2.5x' }, { kind: 'be', at: (1.55 / 4) * 100, label: 'Break-even 1.55x' }] });
+  const g = K.glass({ switcher: sw, value: K.fig(mer, x2), ok: h('span', { class: 'l7-ok' }, ic('arrow-up'), 'Above goal'), fill: Math.min(100, (mer / 4) * 100), ticks: [{ kind: 'goal', at: (2.5 / 4) * 100, label: 'Goal 2.5x' }, { kind: 'be', at: (1.55 / 4) * 100, label: 'Break-even 1.55x' }] });
   const chips = h('div', { class: 'l7-gchips' }, [['MER', x2(mer)], ['New customer MER', '2.71x'], ['Ad spend', short(sp7)], ['Orders', num(sum(last(D.ORDERS, 7)))]].map(([t, v], i) => h('button', { type: 'button', class: 'l7-gchip' + (i === 0 ? ' on' : '') }, h('span', { class: 'l7-sheen', 'aria-hidden': 'true' }), h('span', { class: 'gl-t' }, t), h('b', null, v))));
   const cur = last(D.SALES, 7).map((v, i) => ({ label: md(dateAt(N - 7 + i)), value: v, tip: { t: dow(dateAt(N - 7 + i)) + ', ' + md(dateAt(N - 7 + i)), v: money(v), s: 'Week before ' + money(prior(D.SALES, 7)[i]) } }));
   const hero = K.heroPanel({ label: 'Store sales', glass: g, chips, kids: [
     h('div', { class: 'l7-card-h' }, h('h2', null, 'Store sales'), h('span', { class: 'l7-win' }, md(dateAt(N - 7)) + ' to ' + md(dateAt(N - 1)))),
-    h('div', { class: 'l7-hero-n' }, K.fig(s7, money, { cls: 'l7-hn' }), deltaChip(s7, p7)),
+    h('div', { class: 'l7-hero-n' }, K.fig(s7, money, { cls: 'l7-hn' }), deltaChip(s7, p7, true, 'the week before')),
     h('div', { class: 'l7-hero-line' }, K.heroLine({ axis: short, cur, prev: prior(D.SALES, 7).map(v => ({ value: v })), legend: ['This week', 'The week before'], from: md(dateAt(N - 7)), to: md(dateAt(N - 1)), fmt: money }))] });
   return K.rise(hero);
 }, { stack: true });
@@ -276,10 +277,11 @@ const CSS = `
 .kx-tiles .l7-state { margin-top: 8px; font-size: var(--t1); padding: 4px 10px 4px 6px; white-space: normal; }
 .kx-tiles .l7-wn { font-size: var(--t1); color: var(--muted); margin-top: 6px; }
 .kx-spark { margin-top: 6px; }
-.kx-wellpad { padding: 20px 0 4px; }
+.kx-wellpad { padding: 20px 12px 4px 0; }
 .kx-roas { display: inline-flex; align-items: center; gap: 4px; font-weight: 600; }
 .kx-roas .ic { width: 14px; height: 14px; stroke-width: 2.4; }
 .kx-roas small { font-size: var(--t1); font-weight: 500; margin-left: 2px; }
+@media (max-width: 767px) { .kx-roas { display: grid; grid-template-columns: auto auto; justify-content: end; align-items: center; column-gap: 4px; } .kx-roas small { grid-column: 1 / -1; text-align: right; margin: 0; } }
 .kx-roas.good { color: var(--good); } .kx-roas.bad { color: var(--bad); }
 .kx-dens { display: flex; justify-content: flex-end; margin-bottom: 12px; }
 .kx-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px 20px; align-items: start; }

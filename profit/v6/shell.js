@@ -106,7 +106,7 @@ function brandButton() {
   const name = cur ? cur.name : 'All brands';
   const one = ss.role === 'client' && brands.length < 2;
   const btn = h('button', { type: 'button', class: 'brand-sw', 'aria-haspopup': one ? null : 'dialog', 'aria-expanded': 'false', 'aria-label': 'Brand: ' + name, disabled: one || null },
-    h('span', { class: 'bm', 'aria-hidden': 'true' }, cur ? initials(cur.name) : svgNode(icon('grid'))), h('b', null, name), one ? null : ic('chevron'));
+    (isV7() ? null : h('span', { class: 'bm', 'aria-hidden': 'true' }, cur ? initials(cur.name) : svgNode(icon('grid')))), h('b', null, name), one ? null : ic('chevron'));
   if (one) return btn;
   let pop = null;
   btn.addEventListener('click', () => {
@@ -124,7 +124,7 @@ function brandButton() {
       const rows = [];
       if (ss.role !== 'client' && brands.length > 1 && (!t || 'all brands'.includes(t))) rows.push(h('button', { type: 'button', class: 'bsw-i', role: 'option', 'aria-current': !cur ? 'true' : null, onClick: () => go('all') }, h('span', { class: 'bm' }, svgNode(icon('grid'))), h('b', null, 'All brands'), h('small', null, brands.length + ' brands')));
       brands.filter(b => !t || b.name.toLowerCase().includes(t)).forEach(b => rows.push(h('button', { type: 'button', class: 'bsw-i', role: 'option', 'aria-current': cur && cur.id === b.id ? 'true' : null, onClick: () => go(b.slug) },
-        h('span', { class: 'bm', 'aria-hidden': 'true' }, initials(b.name)), h('span', { class: 'trunc' }, b.name), b.handsOff ? h('small', null, 'Hands off') : null)));
+        isV7() ? null : h('span', { class: 'bm', 'aria-hidden': 'true' }, initials(b.name)), h('span', { class: 'trunc' }, b.name), b.handsOff ? h('small', null, 'Hands off') : null)));
       swap(list, ...(rows.length ? rows : [h('p', { class: 'muted', style: { padding: '8px 12px' } }, 'No brand matches')]));
     };
     q.addEventListener('input', draw);
@@ -166,7 +166,7 @@ function profileMenu(anchor) {
   }));
   const link = (label, ico, href, extra) => h('a', { class: 'menu-i', href, onClick: () => pop && pop.close(false) }, ic(ico), h('span', null, label), extra || null);
   const body = h('div', { class: 'menu-list', role: 'menu' },
-    h('div', { class: 'menu-who' }, h('span', { class: 'me-btn', 'aria-hidden': 'true' }, initials(me.name)), h('div', null, h('b', null, me.name || 'Signed in'), h('small', null, ss.role === 'client' ? 'Client' : ss.role === 'owner' ? 'Owner' : 'Team'))),
+    h('div', { class: 'menu-who' }, isV7() ? null : h('span', { class: 'me-btn', 'aria-hidden': 'true' }, initials(me.name)), h('div', null, h('b', null, me.name || 'Signed in'), h('small', null, ss.role === 'client' ? 'Client' : ss.role === 'owner' ? 'Owner' : 'Team'))),
     h('div', { class: 'menu-h' }, 'Theme'), themeSeg,
     h('div', { class: 'menu-sep' }),
     link('My day', 'day', hrefOf(r.view, r.brand, 'my-day')),
@@ -184,7 +184,7 @@ function profileMenu(anchor) {
 }
 function meButton() {
   const me = (S.session || {}).me || {};
-  const b = h('button', { type: 'button', class: 'me-btn', 'aria-haspopup': 'menu', 'aria-expanded': 'false', 'aria-label': 'Profile, theme and sign out' }, initials(me.name));
+  const b = h('button', { type: 'button', class: 'me-btn', 'aria-haspopup': 'menu', 'aria-expanded': 'false', 'aria-label': 'Profile, theme and sign out' }, isV7() ? ic('users') : initials(me.name));
   b.addEventListener('click', () => profileMenu(b));
   return b;
 }
@@ -234,7 +234,7 @@ function brandDoor(r, ss) {
   const b = doorBrand(ss);
   if (!b) return null;
   const a = h('a', { class: 'rail-l rail-door', href: hrefOf('brand', b.slug, 'home'), dataset: { line: 'brand' } },
-    h('span', { class: 'bm', 'aria-hidden': 'true' }, initials(b.name)), h('span', null, 'Brand'));
+    (isV7() ? null : h('span', { class: 'bm', 'aria-hidden': 'true' }, initials(b.name))), h('span', null, isV7() ? b.name : 'Brand'));
   tooltip(a, 'Back to ' + b.name);
   return a;
 }
@@ -565,7 +565,7 @@ function moreSheet() {
     list = h('div', { class: 'more-list' }, ag.filter(l => !PHONE_AGENCY_TABS.includes(l.id)).map(l => row(l)),
       row({ id: 'my-day', label: 'My day', icon: 'day' }, hrefOf('agency', 'all', 'my-day')),
       b ? h('div', { class: 'grp' }, b.name) : null,
-      b ? h('a', { class: 'more-door', href: hrefOf('brand', b.slug, 'home'), onClick: () => sh && sh.close() }, h('span', { class: 'bm', 'aria-hidden': 'true' }, initials(b.name)), h('span', null, 'Back to ' + b.name), ic('chevron-right', 'chev')) : null,
+      b ? h('a', { class: 'more-door', href: hrefOf('brand', b.slug, 'home'), onClick: () => sh && sh.close() }, isV7() ? null : h('span', { class: 'bm', 'aria-hidden': 'true' }, initials(b.name)), h('span', null, 'Back to ' + b.name), ic('chevron-right', 'chev')) : null,
       ...areas.filter(l => l.id !== 'home').map(l => row(l)),
       pv.length ? h('div', { class: 'grp' }, 'Preview') : null, ...pv.map(l => row(l, '#/' + l.id + (b ? '/' + b.slug : ''))),
       h('div', { class: 'grp' }, 'Account'),

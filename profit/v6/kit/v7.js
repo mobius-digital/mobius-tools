@@ -99,7 +99,9 @@ export function tile({ label, value, fmt, text, win, sub, onClick, cls = '', ari
 export const well = (cls, ...kids) => h('div', { class: 'l7-well' + (cls ? ' ' + cls : '') }, ...kids);
 /** good | bad | null, with its words. Color is never the only signal: the icon and the words say it too. */
 export function stateChip(tone, text) {
-  return h('span', { class: 'l7-state' + (tone ? ' ' + tone : '') }, tone === 'good' ? ic('check') : tone === 'bad' ? ic('alert') : null, text);
+  // an arrow and a word, never color alone: the arrow follows the direction the words say, else the tone
+  const t = String(text || ''), dirIc = /^(up|above)/i.test(t) ? 'arrow-up' : /^(down|under|below)/i.test(t) ? 'arrow-down' : tone === 'good' ? 'arrow-up' : tone === 'bad' ? 'arrow-down' : null;
+  return h('span', { class: 'l7-state' + (tone ? ' ' + tone : '') }, dirIc ? ic(dirIc) : null, text);
 }
 export const btn = (label, { kind = '', onClick, aria, icon, disabled } = {}) => {
   const b = h('button', { type: 'button', class: 'l7-btn' + (kind ? ' ' + kind : ''), 'aria-label': aria || null, disabled: disabled ? '' : null }, icon ? ic(icon) : null, label ? h('span', null, label) : null);
@@ -274,7 +276,8 @@ export function menu(anchor, { title, note, items = [], multi = false } = {}) {
   const r = anchor.getBoundingClientRect();
   MENU.classList.add('on');
   const w = MENU.offsetWidth, ht = MENU.offsetHeight;
-  let left = Math.max(8, Math.min(innerWidth - w - 8, r.left)), top = r.bottom + 8;
+  const vw = document.documentElement.clientWidth || innerWidth;
+  let left = Math.max(12, Math.min(vw - w - 12, r.left)), top = r.bottom + 8;
   const up = top + ht > innerHeight - 8;
   if (up) top = Math.max(8, r.top - ht - 8);
   MENU.style.left = left + 'px'; MENU.style.top = top + 'px';
@@ -676,7 +679,7 @@ export function withTable(chart, table, { label = 'Show as' } = {}) {
   const box = h('div', { class: 'l7-view' });
   let tbl = null;
   const sw = seg({ items: ['Chart', 'Table'], value: 'Chart', label, onChange: v => {
-    if (v === 'Table') { tbl = tbl || table7({ density: 'compact', ...table }); box.replaceChildren(tbl); } else box.replaceChildren(chart);
+    if (v === 'Table') { if (!tbl) { const cols = table.cols.some(c => c.keep) ? table.cols : (() => { let k = 0; return table.cols.map(c => (c.num && k++ < 2 ? { ...c, keep: true } : c)); })(); tbl = table7({ density: 'compact', ...table, cols }); } box.replaceChildren(tbl); } else box.replaceChildren(chart);
   } });
   box.append(chart);
   return h('div', { class: 'l7-withtbl' }, h('div', { class: 'l7-view-sw' }, sw), box);
