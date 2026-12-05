@@ -36,7 +36,10 @@ const okN = v => v != null && isFinite(+v);
    on one element (.l7-light / .l7-dark, the kit gallery); otherwise it follows the page. */
 let LAST_PT = null;
 if (typeof addEventListener !== 'undefined') addEventListener('pointerover', e => { LAST_PT = e.target; }, { passive: true, capture: true });
+let LAST_PRESS = null;
+try { document.addEventListener('pointerdown', e => { LAST_PRESS = e.target; }, true); } catch {}
 function modeFrom(node, el) {
+  if (!node || node === document.body || !node.closest) node = LAST_PRESS;
   const pane = node && node.closest ? node.closest('.l7-light, .l7-dark') : null;
   el.classList.toggle('l7-light', !!pane && pane.classList.contains('l7-light'));
   el.classList.toggle('l7-dark', !!pane && pane.classList.contains('l7-dark'));
@@ -355,10 +358,10 @@ export const CARD_SIZES = [{ id: 'tile', label: 'Tile', note: 'A number and a sp
 const sizeArt = id => h('span', { class: 'l7-sz-art z-' + id, 'aria-hidden': 'true' }, id === 'tile' ? [h('b'), h('i')] : id === 'card' ? [h('b'), h('em')] : [h('b'), h('em'), h('u')]);
 export function cardLibrary({ groups = [], onAdd, onRemove, title = 'Add a card', size = 'card' } = {}) {
   const q = h('input', { type: 'search', class: 'l7-lib-q', placeholder: 'Search cards', 'aria-label': 'Search cards' });
-  const sizes = h('div', { class: 'l7-sz', role: 'radiogroup', 'aria-label': 'Card size' }, CARD_SIZES.map(z => { const b = h('button', { type: 'button', role: 'radio', 'data-id': z.id, class: 'l7-sz-b', 'aria-checked': String(z.id === size), tabindex: z.id === size ? '0' : '-1' }, sizeArt(z.id), h('b', null, z.label), h('small', null, z.note)); b.addEventListener('click', () => { size = z.id; sizes.querySelectorAll('button').forEach(x => { x.setAttribute('aria-checked', String(x.dataset.id === size)); x.tabIndex = x.dataset.id === size ? 0 : -1; }); }); return b; }));
+  const sizes = h('div', { class: 'l7-sz', role: 'radiogroup', 'aria-label': 'Card size' }, CARD_SIZES.map(z => { const b = h('button', { type: 'button', role: 'radio', 'data-id': z.id, class: 'l7-sz-b', 'aria-checked': String(z.id === size), tabindex: z.id === size ? '0' : '-1' }, sizeArt(z.id), h('b', null, z.label), h('small', null, z.note)); b.addEventListener('click', () => { size = z.id; sizes.querySelectorAll('button').forEach(x => { x.setAttribute('aria-checked', String(x.dataset.id === size)); x.tabIndex = x.dataset.id === size ? 0 : -1; }); list.dataset.size = size; }); return b; }));
   radioKeys([...sizes.children], id => sizes.querySelector(`[data-id="${id}"]`).click());
-  const list = h('div', { class: 'l7-lib' });
-  const pv = nums => { const m = Math.max(...nums, 1); return h('span', { class: 'pv', 'aria-hidden': 'true' }, nums.map((v, i) => h('i', { class: i === nums.indexOf(Math.max(...nums)) ? 'hot' : '', style: `height:${Math.max(12, (v / m) * 100)}%` }))); };
+  const list = h('div', { class: 'l7-lib', 'data-size': size });
+  const pv = nums => { const m = Math.max(...nums, 1); return h('span', { class: 'pv', 'aria-hidden': 'true' }, h('em'), h('u'), nums.map((v, i) => h('i', { class: i === nums.indexOf(Math.max(...nums)) ? 'hot' : '', style: `height:${Math.max(12, (v / m) * 100)}%` }))); };
   const draw = () => {
     const s = q.value.trim().toLowerCase();
     list.replaceChildren(...groups.map(g => {
@@ -577,7 +580,7 @@ export function metricPicker({ platforms = [], value, onPick, title = 'Pick a me
       const ms = p.metrics.filter(m => !t || (m.label + ' ' + (m.note || '') + ' ' + (SOURCES[p.id] || '')).toLowerCase().includes(t));
       if (!ms.length) return null;
       return h('div', { class: 'l7-lib-g' }, h('h3', null, SOURCES[p.id] || p.id, p.connected ? null : h('em', { class: 'l7-soon' }, 'Not connected')),
-        h('div', { class: 'l7-mp-list' }, ms.map(m => { const on = value && value.src === p.id && value.id === m.id; const b = h('button', { type: 'button', class: 'l7-mp-i', 'aria-pressed': String(!!on), disabled: p.connected ? null : '' }, h('span', null, h('b', null, m.label), h('small', null, p.connected ? m.note || '' : 'Connect ' + (SOURCES[p.id] || p.id) + ' in Settings to use this')), srcBadge(p.id), ic('check')); b.addEventListener('click', () => { if (!p.connected) return; s.close(); onPick && onPick({ src: p.id, id: m.id, label: m.label }); }); return b; })));
+        h('div', { class: 'l7-mp-list' }, ms.map(m => { const on = value && value.src === p.id && value.id === m.id; const b = h('button', { type: 'button', class: 'l7-mp-i', 'aria-pressed': String(!!on), disabled: p.connected ? null : '' }, h('span', null, h('b', null, m.label), h('small', null, p.connected ? m.note || '' : 'Connect ' + (SOURCES[p.id] || p.id) + ' in Settings to use this')), srcBadge(m.src || p.id), ic('check')); b.addEventListener('click', () => { if (!p.connected) return; s.close(); onPick && onPick({ src: p.id, id: m.id, label: m.label }); }); return b; })));
     }).filter(Boolean);
     list.replaceChildren(...(groups.length ? groups : [h('p', { class: 'l7-empty' }, 'No metric matches that.')]));
   };
@@ -857,6 +860,7 @@ function calendar({ from, to, today, first, months = 2, single = false, onChange
 export function rangePicker(anchor, { value = { id: '30d' }, today = iso(new Date()), first, compare = true, onPick, inline = false, months } = {}) {
   let id = value.id || 'custom';
   let [a, b] = value.from && value.to ? [value.from, value.to] : presetRange(id, today) || presetRange('30d', today);
+  if (id === 'custom' && a && b) { const hit = PRESETS.find(p => { const r = p.id !== 'custom' && presetRange(p.id, today); return r && r[0] === a && r[1] === b; }); if (hit) id = hit.id; }
   const small = !inline && phone();
   const sum = h('div', { class: 'l7-cal-sum', 'aria-live': 'polite' });
   const paintSum = () => {
@@ -918,7 +922,7 @@ export function field({ label, type = 'text', value = '', hint, options = [], di
     if (num) input.addEventListener('keydown', e => {
       if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;
       e.preventDefault();
-      const cur = parseFloat(input.value) || 0, dec = (String(step).split('.')[1] || '').length;
+      const cur = parseFloat(input.value) || 0, dec = Math.max((String(step).split('.')[1] || '').length, (String(input.value).split('.')[1] || '').length);
       let nv = cur + (e.key === 'ArrowUp' ? step : -step) * (e.shiftKey ? 10 : 1);
       if (min != null) nv = Math.max(+min, nv); if (max != null) nv = Math.min(+max, nv);
       input.value = nv.toFixed(dec); onInput && onInput(input.value);

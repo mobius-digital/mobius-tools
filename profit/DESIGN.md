@@ -176,7 +176,7 @@ Phone: `--r1` 28px, the rest unchanged.
 - Every suggestion shows its reason in numbers, what it is worth, and Yes / Not now / Why. Nothing changes without a Yes.
 - Never a sparkle. **[Construct review scan]**
 
-**Flat vs sunk has one meaning.** A flat fill with a 1px border = you can press it. Sunk (`--sh-sunk`) = a well that holds data (bar tracks, inputs). A button never looks sunk; a well never looks pressable. **[Locus routes mock; kit notes, Cole 12-05]**
+**Flat vs sunk has one meaning.** A flat fill with a 1px border = you can press it. Sunk (`--sh-sunk`) = a well that holds data (bar tracks, chart wells) and a disabled field. Enabled fields (text, number, dropdown, date) are one flat look: surface fill, 1px border. A button never looks sunk; a well never looks pressable. **[Locus routes mock; kit notes, Cole 12-05]**
 
 **Color has four jobs and nothing else gets color.** **[Plotline + Rota one-hot; Locus: "color must never pull attention from the numbers"]**
 1. Ember = the brand: the hero glow, the primary action, Locus AI, the best bar.

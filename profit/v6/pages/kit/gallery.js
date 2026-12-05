@@ -69,7 +69,7 @@ section('tiles', 'Tiles and stat tiles', 'One row of KPI tiles per page at most.
     { id: 'shopify', connected: true, metrics: [{ id: 'sales', label: 'Store sales', note: 'Total sales minus tax, online store' }, { id: 'orders', label: 'Orders', note: 'Paid orders above $0' }, { id: 'aov', label: 'AOV', note: 'Sales over orders' }, { id: 'new', label: 'New customers', note: 'First orders' }] },
     { id: 'meta', connected: true, metrics: [{ id: 'spend', label: 'Meta spend', note: "Meta's own" }, { id: 'cpm', label: 'CPM', note: 'Cost per 1,000 impressions' }, { id: 'ctr', label: 'CTR', note: 'Link clicks over impressions' }] },
     { id: 'tw', connected: true, metrics: [{ id: 'mer', label: 'MER', note: 'Online store sales over all ad spend' }, { id: 'roas', label: 'Meta ROAS', note: 'Last platform click' }, { id: 'ncmer', label: 'New customer MER', note: 'New customer sales over all ad spend' }] },
-    { id: 'google', connected: true, metrics: [{ id: 'gspend', label: 'Google spend', note: "Google's own" }, { id: 'groas', label: 'Google ROAS', note: 'Triple Whale last platform click' }] },
+    { id: 'google', connected: true, metrics: [{ id: 'gspend', label: 'Google spend', note: "Google's own" }, { id: 'groas', label: 'Google ROAS', note: 'Triple Whale last platform click', src: 'tw' }] },
     { id: 'klaviyo', connected: true, metrics: [{ id: 'email', label: 'Email sales', note: 'Placed orders from email and SMS' }] },
     { id: 'tts', connected: false, metrics: [{ id: 'ttsales', label: 'TikTok Shop sales', note: '' }] }];
   const VAL = { sales: [s30, money], orders: [sum(last(D.ORDERS, 30)), num], aov: [s30 / sum(last(D.ORDERS, 30)), money], spend: [D.PLATFORM_60.meta / 2, money], mer: [s30 / sp30, x2], email: [e30, money], gspend: [D.PLATFORM_60.google / 2, money] };
@@ -246,8 +246,8 @@ section('ai', AI_NAME + ' card', 'Clearly AI, not loud: the ember rim and the ri
 
 /* ---------- 8b. forms ---------- */
 section('forms', 'Form fields', 'The label above, never a placeholder as the label. Checked when you leave the field, never while you type. 16px on a phone. A field you cannot use says why.', () => {
-  const goal = K.field({ label: 'Goal ROAS', type: 'number', value: '2.5', hint: 'Online store sales per dollar of ad spend.', validate: v => (v === '' ? 'Type a goal ROAS.' : !(+v > 0) ? 'Use a number above 0, like 2.5.' : +v > 20 ? 'That is higher than any brand runs. Check it.' : '') });
-  const cpa = K.field({ label: 'Goal cost per sale', type: 'number', value: '0', validate: v => (!(+v > 0) ? 'Use a dollar amount above $0.' : '') });
+  const goal = K.field({ label: 'Goal ROAS', type: 'number', value: '2.5', step: 0.1, min: 0, hint: 'Online store sales per dollar of ad spend.', validate: v => (v === '' ? 'Type a goal ROAS.' : !(+v > 0) ? 'Use a number above 0, like 2.5.' : +v > 20 ? 'That is higher than any brand runs. Check it.' : '') });
+  const cpa = K.field({ label: 'Goal cost per sale', type: 'number', value: '0', step: 1, min: 0, validate: v => (!(+v > 0) ? 'Use a dollar amount above $0.' : '') });
   cpa.check();
   const model = K.field({ label: 'Attribution', type: 'select', value: 'lpc', options: [{ value: 'lpc', label: 'Triple Whale, last platform click' }, { value: 'fc', label: 'Triple Whale, first click' }, { value: 'lin', label: 'Triple Whale, linear' }], hint: 'Spend and delivery stay each platform\'s own.' });
   const sync = K.field({ label: 'Store', type: 'text', value: D.BRAND + ' online store', disabled: true, why: 'Set when the store was connected. Reconnect it in Settings to change it.' });

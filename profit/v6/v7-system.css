@@ -1099,3 +1099,33 @@ th[aria-sort="ascending"] .si, th[aria-sort="descending"] .si { opacity: 1; }
 .l7-heat .hc { min-width: 0; }
 @media (max-width: 600px) { .l7-heat .hc { aspect-ratio: auto; min-height: 0; height: 24px; border-radius: 4px; } }
 .l7-cal.sheet, .l7-dark .l7-cal.sheet, .l7-dark.l7-cal.sheet { border: 0; box-shadow: none; border-radius: 0; }
+/* ---------- review fixes (fresh Fable review, 12-05) ---------- */
+/* flat controls keep their 1px border (the old transparent-border rule outranked it) */
+.l7 .l7-btn, .l7 .l7-chip, .l7-sheet .l7-btn, .l7-sheet .l7-chip, .l7 .l7-x, .l7-sheet .l7-x { border: 1px solid color-mix(in oklab, var(--ink) 13%, transparent); }
+.l7 .l7-btn.yes, .l7-sheet .l7-btn.yes { border-color: var(--ember-lo); }
+.l7 .l7-btn.quiet, .l7-sheet .l7-btn.quiet { border-color: transparent; }
+.l7 .l7-chip[aria-pressed="true"], .l7-sheet .l7-chip[aria-pressed="true"] { border-color: var(--act-bg); }
+/* Charcoal: the on chip is an ink fill with dark text, so it reads apart from rest */
+.l7-dark .l7-chip[aria-pressed="true"], .l7-dark.l7-sheet .l7-chip[aria-pressed="true"] { background: #F2F3F5; color: #15171C; border-color: #F2F3F5; }
+.l7-dark .l7-chip[aria-pressed="true"] em { background: rgba(0,0,0,.12); }
+/* phone: an open sheet always comes up (.wide tied with .on and won) */
+@media (max-width: 767px) { .l7-sheet.on, .l7-sheet.wide.on { transform: none; } }
+/* enabled text fields look like the dropdown: a flat field with a 1px border; disabled stays sunk and faded */
+.l7-in { background: var(--surface); box-shadow: none; }
+.l7-field.off .l7-in, .l7-in:disabled { background: var(--sunk); box-shadow: var(--sh-sunk); }
+/* source badges size to their words; on a phone a tile shows the dot only (the name is in the tooltip) */
+.l7-src { width: fit-content; justify-self: start; }
+.l7-mp-i .l7-src { margin-left: auto; }
+@media (max-width: 767px) {
+  .l7-tile .l7-src { font-size: 0; gap: 0; padding: 0; width: 22px; justify-content: center; }
+  .l7-tile .l7-lbl > span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+}
+/* card library previews follow the size: tile = a number and a short trend, wide = chart plus table lines */
+.l7-lib-i .pv em, .l7-lib-i .pv u { display: none; }
+.l7-lib[data-size="tile"] .l7-lib-i .pv em { display: block; flex: 0 0 34%; height: 12px; align-self: center; border-radius: 3px; background: color-mix(in oklab, var(--ink) 40%, transparent); }
+.l7-lib[data-size="tile"] .l7-lib-i .pv i { max-height: 45%; }
+.l7-lib[data-size="wide"] .l7-lib-i .pv { flex-wrap: wrap; height: 34px; align-content: flex-end; }
+.l7-lib[data-size="wide"] .l7-lib-i .pv i { height: auto !important; min-height: 4px; max-height: 18px; }
+.l7-lib[data-size="wide"] .l7-lib-i .pv u { display: block; order: 2; flex: 0 0 100%; height: 8px; border-top: 2px solid color-mix(in oklab, var(--ink) 18%, transparent); border-bottom: 2px solid color-mix(in oklab, var(--ink) 18%, transparent); }
+/* a heatmap with few columns never grows tall cells */
+.l7-heat .hc { max-height: 40px; }
