@@ -119,7 +119,7 @@ export default {
     ctx.setHead({ title: 'Website', asOf: f ? f.asOf : null, sources: f && f.source ? [{ id: f.source.id, name: f.source.name, asOf: f.asOf ? Date.parse(f.asOf) : null, state: f.state === 'ok' ? 'ok' : 'error' }] : [] });
     if (d.agency) { el.append(empty({ title: 'Pick a brand', text: 'Store pages read one brand at a time. Pick one at the top.' })); return; }
     /* the new look: one page with no view picker (website7.js), sharing this look's tiles */
-    if (isV7()) { renderWebsiteV7(el, ctx, d, { tiles: () => tiles(ctx, f) }); return; }
+    if (isV7()) { renderWebsiteV7(el, ctx, d); return; }
     let view = viewOf(crossNow().view);
     const body = h('div', { class: 'st' });
     const segFor = () => segmented([{ id: 'funnel', label: 'Funnel' }, { id: 'pages', label: 'Landing pages' }], view, id => { view = id; setQuery({ view: id }); draw(); }, { label: 'Website view', size: 'sm' });

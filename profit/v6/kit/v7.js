@@ -545,6 +545,26 @@ export function funnel({ steps = [], fmt = v => String(v) } = {}) {
   }));
   return list;
 }
+/** Ranked bars: one row per item (a name, a bar, the value), longest first, for names too long to sit under a column
+    (products, pages, devices). rows: [{ label, sub, value, valueText, chip, tip: { t, v, s } }]. best: ember on the top
+    row. onPick(row, el) makes every row a button. Hover brightens the row, the rest dim a step; never a lift. */
+export function rankBars({ rows = [], best = true, onPick, label = 'Ranked' } = {}) {
+  const top = Math.max(0, ...rows.map(r => (okN(r.value) ? +r.value : 0))) || 1;
+  const list = h('ol', { class: 'l7-rank', 'aria-label': label });
+  rows.forEach((r, i) => {
+    const w = okN(r.value) && +r.value > 0 ? Math.max(1.5, (+r.value / top) * 100) : 0;
+    const inner = [h('span', { class: 'l7-rank-l' }, h('b', null, r.label), r.sub ? h('small', null, r.sub) : null),
+      well('l7-rank-t', h('i', { class: i === 0 && best ? 'best' : '', style: `width:${w.toFixed(2)}%` })),
+      h('span', { class: 'l7-rank-v' }, r.valueText != null ? r.valueText : String(r.value ?? ''), r.chip || null)];
+    const el = onPick ? h('button', { type: 'button', class: 'l7-rank-r go', 'aria-label': [r.label, r.valueText].filter(Boolean).join(', ') }, ...inner) : h('div', { class: 'l7-rank-r', tabindex: '0' }, ...inner);
+    if (r.tip) hoverTip(el, r.tip);
+    el.addEventListener('pointerenter', () => list.classList.add('hov'));
+    el.addEventListener('pointerleave', () => list.classList.remove('hov'));
+    if (onPick) el.addEventListener('click', () => { hideTip(); onPick(r, el); });
+    list.append(h('li', null, el));
+  });
+  return list;
+}
 /** A heatmap: three steps plus grey (calm, busy at ember 40%, peak at ember). A missing cell is a dashed ring.
     rows / cols: labels; cells[r][c]: a number or null; tip(r, c, v) -> { t, v, s }. */
 export function heatmap({ rows = [], cols = [], cells = [], fmt = v => String(v), tip, label = 'Heatmap', xTitle, yTitle, colLabel } = {}) {
