@@ -97,7 +97,7 @@ Cool grey-black that keeps a blue hue, so ember reads as the only warm thing on 
 | `--glow-ground` | `#0A0C10` | the dark hero panel's smoke corner |
 
 In Charcoal the ember stays at full strength and the surfaces drop, so the hot things glow. **[Ember + Rota: "keeps the hot colour at full strength, lowers the surfaces"]**
-One object flips: the Locus AI card is the one light-on-dark anchor in Charcoal (a near-white `#EEF1F6` card with dark ink), so the composition keeps its anchor. **[Rota: "the checklist card flips to cream"]**
+The Locus AI card follows the mode like every card; it is marked by its ember ring and name, never by a different ground. (Cole 12-05: a light card in dark mode read as strange.) **[Locus]**
 
 Heat and steps (calendars, heatmaps, funnel steps) use three steps plus grey: grey = calm, ember 40% mix = busy,
 ember = peak. A gap or missing data is a dashed ring, never a fourth colour. **[Rota: heat palette from one prop]**
@@ -154,6 +154,17 @@ Phone: `--r1` 28px, the rest unchanged.
 - Fewer than four left edges per screen; tight groups (8 to 12px) and generous breaks (32 to 48px). **[Construct review rubric]**
 - **The phone is recomposed, not shrunk**: hero number first at full width, tiles go two across, charts keep their
   height and scroll sideways if they must. **[Rota: "Recomposed, not shrunk"]**
+
+## 5b. Charts and controls (Cole's Home review, 2026-12-05)
+
+- Every chart is hoverable and scrubbable: a crosshair, a dot on the point, one shared tooltip beside it, instant, drag to scrub on touch. **[Locus: chart-hover rule; Ember: "follows the finger"]**
+- Bars never lift on hover. Hover brightens the bar and dims the rest a step; click pins the detail (popover on desktop, bottom sheet on phone). **[Locus: Cole 12-05]**
+- Every chart has a quiet y-axis: 3 gridlines with short labels ($5K, $10K). **[Locus: Cole 12-05]**
+- The bucket follows the range: up to 30 days = day bars, 90 days or a custom range over 60 days = weeks, over a year = months; the title says which ("Sales by week"). **[Locus]**
+- Bars share one look: neutral gradient with a light top edge, ember only on the best one. **[Locus "Ember" mock]**
+- Buttons are raised (`--sh-tile`). Sunk is only for wells and tracks, never a button. **[Locus: Cole 12-05]**
+- The chip bar carries Attribution (Triple Whale default, Platform, Locus later) and Store scope (Online store default, + Amazon, + TikTok Shop), and "Edit home" (drag, hide, saved per person). **[Locus: MER = online store rule]**
+- The hero glass holds one metric the person picks (MER default, new customer MER, Blended ROAS, cost per new customer). On tablet and phone the glass becomes a row of glass chips inside the panel, under the number. **[Ember: the glass; Locus]**
 
 ## 6. Motion
 
