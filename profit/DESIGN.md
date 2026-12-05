@@ -119,11 +119,11 @@ Phone: `--r1` 28px, the rest unchanged.
 
 ## 4. Surfaces, depth and the one light
 
-- **One light, top left.** Highlights sit on top-left edges (1px inset, white), shadows fall down-right. Every card,
-  tile and button uses the same light. **[Ember: frosted card with a brighter top edge; Plotline: one glow at the top only]**
+- **One light, top left, on cards and tiles only.** Cards and tiles carry a 1px inset highlight on the top-left edge.
+  Controls (buttons, chips, segmented controls) are flat: no bevel, no inset edges. **[Locus: Cole 12-05, "trying too hard"]** **[Ember: frosted card with a brighter top edge; Plotline: one glow at the top only]**
 - **Three depth levels, one shadow each.** No other shadows exist.
   - `--sh-card` (cards): `inset 1px 1px 0 var(--hl), inset -1px -1px 0 var(--lo), 2px 3px 6px var(--shade-s), 16px 26px 52px -20px var(--shade)`
-  - `--sh-tile` (tiles, chips, buttons): `inset 1px 1px 0 var(--hl2), inset -1px -1px 0 var(--lo), 1px 2px 3px var(--shade-s), 8px 12px 24px -12px var(--shade)`
+  - `--sh-tile` (tiles only, never a control): `inset 1px 1px 0 var(--hl2), inset -1px -1px 0 var(--lo), 1px 2px 3px var(--shade-s), 8px 12px 24px -12px var(--shade)`
   - `--sh-sunk` (wells, tracks): `inset 2px 2px 5px var(--sunk-sh), inset -1px -1px 0 var(--sunk-hl)`
   - Hover brightens the surface or reveals detail. Nothing moves up, no `-up` shadow. **[Construct components taste: "Hover: light and material, never a lift"]**
   - Light values: `--hl #FFFFFF`, `--lo rgba(60,50,40,.05)`, `--shade rgba(50,40,32,.20)`, `--shade-s rgba(50,40,32,.07)`.
@@ -148,7 +148,7 @@ Phone: `--r1` 28px, the rest unchanged.
 - **The rail**: 72px, left, icons only (24px line icons, 1.5px stroke), a pill marker behind the active one,
   labels as tooltips; the mode switch and Agency sit in its foot. On phones it becomes a bottom bar of 5. **[Locus]**
 - **The chip bar**: one row at the top: brand chip, date chip, compare chip, then Updated, Share, the person.
-  Chips are pills on `--sh-tile`. **[Locus]**
+  Chips are flat pills: one fill, a 1px border. **[Locus: Cole 12-05]**
 - **The grid**: 12 columns, 24px gaps, page max 1440px, 32px side margins (16px on phones).
 - **One main chart per full-width row.** Never two main charts side by side; pages scroll. **[Locus: Cole 11-24]**
 - Rhythm: only main charts take a full row. Secondary cards (Today so far, What a new customer is worth, the library's small cards) pair two across on desktop, so the page does not read as one stack of equal bars. **[Construct review: rhythm; Rota: mixed card widths]**
@@ -163,7 +163,8 @@ Phone: `--r1` 28px, the rest unchanged.
 - Every chart has a quiet y-axis: 3 gridlines with short labels ($5K, $10K). **[Locus: Cole 12-05]**
 - The bucket follows the range: up to 30 days = day bars, 90 days or a custom range over 60 days = weeks, over a year = months; the title says which ("Sales by week"). **[Locus]**
 - Bars share one look: neutral gradient with a light top edge, ember only on the best one. **[Locus "Ember" mock]**
-- Buttons are raised (`--sh-tile`). Sunk is only for wells and tracks, never a button. **[Locus: Cole 12-05]**
+- Buttons are flat: one fill, a 1px border (ink 13%), no bevel and no inset look. On press they darken a step and scale to .97. The primary button is a flat ember fill with an `--ember-lo` border. **[Locus: Cole 12-05, kit notes]**
+- Floating parts (tooltips, hover cards, menus, popovers, the dropdown list, the date picker) share ONE even shadow: `0 8px 24px` at low alpha (`--shade-s` in light, black 45% in Charcoal), no x offset, plus a 1px border. Never an offset shadow to the right and bottom. **[Locus: Cole 12-05]**
 - The chip bar carries Attribution (Triple Whale default, Platform, Locus later) and Store scope (Online store default, + Amazon, + TikTok Shop), and "Edit home" (drag, hide, saved per person). **[Locus: MER = online store rule]**
 - The hero glass holds one metric the person picks (MER default, new customer MER, Blended ROAS, cost per new customer). On tablet and phone the glass becomes a row of glass chips inside the panel, under the number. **[Ember: the glass; Locus]**
 
@@ -175,7 +176,7 @@ Phone: `--r1` 28px, the rest unchanged.
 - Every suggestion shows its reason in numbers, what it is worth, and Yes / Not now / Why. Nothing changes without a Yes.
 - Never a sparkle. **[Construct review scan]**
 
-**Raised vs sunk has one meaning.** Raised (`--sh-tile`) = you can press it. Sunk (`--sh-sunk`) = a well that holds data (bar tracks, inputs). A button never looks sunk; a well never looks pressable. **[Locus routes mock, Cole 12-05]**
+**Flat vs sunk has one meaning.** A flat fill with a 1px border = you can press it. Sunk (`--sh-sunk`) = a well that holds data (bar tracks, inputs). A button never looks sunk; a well never looks pressable. **[Locus routes mock; kit notes, Cole 12-05]**
 
 **Color has four jobs and nothing else gets color.** **[Plotline + Rota one-hot; Locus: "color must never pull attention from the numbers"]**
 1. Ember = the brand: the hero glow, the primary action, Locus AI, the best bar.
@@ -211,6 +212,8 @@ A card that looks gray is correct when it holds no goal state, no AI and no seri
 ## 5f. Forms, filters, toasts, keyboard **[web-designer app.md; FEEL; phone guide]**
 
 - Labels above fields, never a placeholder as the label. Inputs 16px on phones. Validate when a field is left. A disabled button says why.
+- **No native select or date input.** Pick lists use our dropdown (`select7`): a button trigger and a listbox popover that grows from it; arrows, Home/End, Enter/Space, Esc, Tab and typeahead all work. Dates use our range picker (`rangePicker`): presets on the left (Today, Yesterday, Last 7 days, Last 30 days, Month to date, Last month, Custom), a two-month calendar (weeks start Monday, future days off), a summary line with the compare period, Cancel / Apply. On a phone it is a bottom sheet with one month. Triple Whale's picker is the benchmark. A single date field opens the same calendar. **[Locus: Cole 12-05]**
+- Number inputs take typing and arrow keys (Shift for ten steps). No drag to scrub, no wheel. **[Locus: Cole 12-05]**
 - Filters, date range, tabs and the open item live in the URL.
 - Toasts come from their edge, stay 4s or more (longer for long text, paused on hover), are `role=status`, swipe away, confirm and offer Undo. An error that needs action is never a toast.
 - Ctrl+K command palette (Cmd on a Mac); shortcuts shown in tooltips; a visible focus ring that reads on the glow and on ember fills.
@@ -220,6 +223,14 @@ A card that looks gray is correct when it holds no goal state, no AI and no seri
 
 - A color follows the channel, never its rank. One y-axis, never two. Bars: 4px rounded tops, square base on the baseline, 2px gap. Legend from 2 series up. Every chart has a table view. Labels use text inks, never the series color.
 - Good and bad always carry an arrow and a word, never color alone.
+- **Pick the chart by the question** (the kit's Charts section shows each one):
+  - Line: how a number moved over time. Bar: compare days or items. Donut: shares of one whole, five parts at most.
+  - Funnel: where people drop between steps. Heatmap: when something happens (weekday by hour).
+  - Cohort table: how a group of customers behaves month after month. Step line: a value that changes in jumps (budgets, prices).
+  - Histogram: how values spread (order sizes, cost per sale).
+- A heatmap has a title that says what it shows ("When people buy"), labelled weekday and hour axes, and a legend (calm, busy, peak, no data).
+- Cards come in three sizes: tile = a number + sparkline, card = one chart, wide = chart + table. The card library offers the size when you add.
+- Every pinned KPI tile names its source with a badge (Shopify, Meta, Triple Whale, Google...). The metric picker offers any metric from any connected platform; a platform that is not connected shows its metrics disabled with "Connect X in Settings".
 - At most one row of KPI tiles per page. Anything more is a chart or a table. Never card > tile > well: a well sits directly in a card. **[Construct slop: the "dashboard" face (rail, KPI row, everything a rounded box)]**
 - No initials avatars for people or brands; a person is a name, a brand is a name. **[web-designer slop tells]**
 

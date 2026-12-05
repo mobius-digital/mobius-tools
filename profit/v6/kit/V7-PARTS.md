@@ -34,10 +34,10 @@ page session builds from the same parts instead of drawing its own. Everything s
 | Part | Use |
 |---|---|
 | `card({ title, win, answer, ai, cls })` | The card: t3 title, the window pill, a one-line answer. Append the body. `ai: true` gives the ember rim and aura. |
-| `tile({ label, value, fmt, text, win, sub, onClick })` | A tile with a t4 number. `fmt` formats the value (it counts up once). `text` instead of value for words. |
-| `well(cls, ...kids)` | The sunk surface for a chart or a stack bar. Sunk is only for wells; buttons are raised. |
+| `tile({ label, value, fmt, text, win, sub, src, onClick })` | A tile with a t4 number. `fmt` formats the value (it counts up once). `text` instead of value for words. `src` ('shopify', 'meta', 'tw', 'google', 'klaviyo', 'amazon', 'tts') adds the source badge (`srcBadge`, `SOURCES`). |
+| `well(cls, ...kids)` | The sunk surface for a chart or a stack bar. Sunk is only for wells; buttons are flat. |
 | `stateChip(tone, text)` | `'good'`, `'bad'` or null. Always words plus an icon, never color alone. |
-| `btn(label, { kind, icon, onClick })` | Raised pill button. `kind: 'yes'` is the ember primary, `'ico'` is a 44px round icon button. |
+| `btn(label, { kind, icon, onClick })` | Flat pill button: one fill, 1px border, press darkens and scales to .97. `kind: 'yes'` is the ember primary, `'ico'` is a 44px round icon button. |
 | `fig(value, fmt)` | A display number that counts up once when it comes into view. |
 | `rise(el, i)` | The element rises once when it comes into view; adds `.in`, which grows bars and gauges inside. |
 | `heroPanel({ kids, glass, chips })` | The glow panel (once per page): drifting ember lobes, grain, light or Charcoal recipe. |
@@ -49,25 +49,31 @@ page session builds from the same parts instead of drawing its own. Everything s
 | `menu(anchor, { title, note, items })` | One popover pick list (`menuitemradio`, checked mark, `soon` pill). |
 | `sheet7({ title, body, wide })` | Side panel on a desk, bottom sheet on a phone with a bending grabber, rubber band and flick to close. Escape and the scrim close it; focus goes back. |
 | `metricPop({ title, value, win, rows, text, actions })` | The metric pop-up: the number, its window, its parts as rows, a plain read. |
-| `cardLibrary({ groups, onAdd, onRemove })` | "Add a card": grouped (Store, Ads per platform, Customers, Email and SMS, Creative, Creators), searchable, small previews, `soon` items disabled. |
+| `cardLibrary({ groups, onAdd, onRemove, size })` | "Add a card": grouped (Store, Ads per platform, Customers, Email and SMS, Creative, Creators), searchable, small previews, `soon` items disabled, source badges, a Size choice (`CARD_SIZES`: tile, card, wide); `onAdd(id, size)`. |
+| `metricPicker({ platforms, value, onPick, title })` | Pick a pinned tile's metric from any platform: search, platform chips, metrics of a platform that is not connected are disabled with "Connect X in Settings". |
 | `aiCard({ moves, head, read, none })` | the AI card (`AI_NAME`): ember rim and aura, the ring mark (never a sparkle), "Suggested by the AI card (`AI_NAME`)" and what it read, the reason in numbers, the worth pill, Yes / Not now / Why, progress pips, a done state. Wire Yes and Not now to `pages/ads/act.js` `sayYes` / `sayNo` so every move goes through the Meta check and the decision log. Show worth only when the call carries a real number. |
-| `chip(label, { on, icon, count, disabled, onClick, menu })` | Filter chip: raised, `on` is an ink fill, `menu` adds the chevron and `aria-haspopup`. |
-| `seg({ items, value, onChange, label })` | Segmented control: sunk track, raised thumb. For two to four views of the same thing. |
+| `chip(label, { on, icon, count, disabled, onClick, menu })` | Filter chip: flat, `on` is an ink fill, `menu` adds the chevron and `aria-haspopup`. |
+| `seg({ items, value, onChange, label })` | Segmented control: sunk track, flat thumb. For two to four views of the same thing. |
 | `tabs7({ items, value, onChange })` | Tabs with a sliding ink line, for sections of a page. |
 | `table7({ cols, rows, total, sortKey, sortDir, onRow, density })` | The table (DESIGN 5d): real `<table>`, sortable headers, numbers right, sticky head and totals row, 44 or 32px rows, stacked rows on a phone (`keep` marks the columns a phone shows). Status cells carry an arrow and a word. |
 | `lineChart(opts)` | `heroLine` inside a card: this period solid ember, the one before dashed, scrub for the tooltip. |
 | `stackBar({ parts, fmt, label })` | One total split in parts, colored by channel (`--meta`, `--email`, `--direct`...), legend under it. |
 | `donut({ parts, fmt, center })` | Share of a total, five slices or fewer, the total in the middle. |
 | `funnel({ steps, fmt })` | Each step as a share of the first, the step rate under it, the biggest drop named in words. |
-| `heatmap({ rows, cols, cells, fmt, tip })` | Calm grey, busy ember 40%, peak ember, a dashed ring for no data. Never scrolls sideways. |
+| `heatmap({ rows, cols, cells, fmt, tip, xTitle, yTitle, colLabel })` | Calm grey, busy ember 40%, peak ember, a dashed ring for no data, legend under it. Axis titles and `colLabel(c, i)` (return '' to skip a label). Never scrolls sideways. |
+| `cohortTable({ cohorts, cols, label, fmtSize })` | Customers grouped by first month, each later month shaded by its share. |
+| `stepChart({ points, fmt, axis, label, from, to })` | A value that changes in jumps (budgets, prices). |
+| `histogram({ values, bins, fmt, unit, label, height })` | How values spread (order sizes, cost per sale), built on `barChart`. |
 | `spark({ points, fmt, label })` | The one small chart a tile may hold. |
 | `stateBox({ kind, title, text, action, onAction })` | The states (DESIGN 5e): `empty`, `filtered`, `error` (with Retry), `noaccess`. |
 | `skeleton7(shape)` / `loading7(host, promise, draw, shape)` | Loading shaped like the card (`bars`, `tiles`, `rows`, `line`), shown only after 300ms. |
 | `staleTag(when)` / `relTime(when)` | "Updated 14 min ago" near now, the exact time on hover. |
 | `toast7({ text, undo, ms })` | From the bottom edge, `role=status`, 4s or more, paused on hover, swipe away, Undo. Never for an error that needs action. |
-| `RANGES` / `dateMenu(anchor, { value, onPick, onCustom, compare, today, first })` | The one date range menu (Today to Year to date, then Custom range), with the comparison line. |
-| `customRange({ from, to, today, first, onApply })` | Custom range: two date fields in a sheet, checked on leave and on Apply (no end before the start, nothing after today). |
-| `field({ label, type, value, hint, options, disabled, why, validate })` | A form field (DESIGN 5f): label above, hint, error under it with `role=alert`, checked when the field is left, `select` with options, disabled says why. 16px on a phone. |
+| `rangePicker(anchor, { value, today, first, compare, onPick, inline, months })` | The date range picker: presets (`PRESETS`: Today, Yesterday, Last 7 days, Last 30 days, Month to date, Last month, Custom), a two-month calendar (Monday first, future days off, arrows and PageUp/PageDown), summary with the compare period, Cancel / Apply. A bottom sheet with one month on a phone. `inline: true` returns the body. `presetRange(id, today)` and `fmtRange` are exported. |
+| `RANGES` / `dateMenu(anchor, opts)` / `customRange(opts)` | Kept names; both open `rangePicker`. |
+| `select7({ value, options, onChange, label, disabled, id })` | Our dropdown instead of a native select: button trigger, listbox popover from the trigger, arrows, Home/End, Enter/Space, Esc, Tab, typeahead. |
+| `openPop(anchor, el, { onClose, width })` / `closePop()` | The one shared popover: grows from its anchor, closes on outside press, Escape and resize. |
+| `field({ label, type, value, hint, options, disabled, why, validate })` | A form field (DESIGN 5f): label above, hint, error under it with `role=alert`, checked when the field is left, `select` uses `select7`, `date` opens the calendar, `number` takes typing and arrow keys (no wheel, no drag), disabled says why. 16px on a phone. |
 | `withTable(chart, { cols, rows, total })` | The Chart / Table switch every chart carries (DESIGN 5g). The table is a compact `table7`, built only when asked for. |
 | `channelLines({ series, labels, fmt, axis })` | One line per channel (Meta, Google, Email, Amazon `--amz`, TikTok Shop `--tts`), one y-axis, a legend, one crosshair naming every channel. |
 | `STATES` / `stateParam()` / `byState(draw, states)` | `?state=empty` (filtered, loading, stale, error, noaccess) in the address makes a card show that state, for review. |
