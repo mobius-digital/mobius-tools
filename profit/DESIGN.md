@@ -60,7 +60,7 @@ never a second hand-picked orange. **[Plotline: "Derive every tint from one acce
 | `--ember-hi` | `#FF8A3D` | top of an ember gradient (bar tops, button highlight) |
 | `--ember-lo` | `#E2540A` | bottom of an ember gradient, pressed primary |
 | `--on-ember` | `#1A0D04` | text on an ember fill (contrast 6.9:1) |
-| `--meta` `--google` `--tiktok` `--email` `--amazon` `--direct` | `#2563EB` `#0D9488` `#111827`/`#E5E7EB` `#7C3AED` `#FF9900` `#16A34A` | data series only, never chrome **[Locus]** |
+| `--meta` `--google` `--tiktok` `--tts` `--email` `--amazon` `--direct` | `#2563EB` `#0D9488` `#111827`/`#E5E7EB` `#DB2777` `#7C3AED` `#CA8A04` `#64748B` | data series only, never chrome. Amazon is gold, not orange (ember owns orange); Direct is slate, not green (green owns goal state). Run dataviz `validate_palette.js` on these in both modes before a page ships. **[Locus; dataviz: status colors are reserved]** |
 
 ### Light (the "Light" route) **[Plotline: soft white ground, white cards, one warm glow]**
 
@@ -125,7 +125,7 @@ Phone: `--r1` 28px, the rest unchanged.
   - `--sh-card` (cards): `inset 1px 1px 0 var(--hl), inset -1px -1px 0 var(--lo), 2px 3px 6px var(--shade-s), 16px 26px 52px -20px var(--shade)`
   - `--sh-tile` (tiles, chips, buttons): `inset 1px 1px 0 var(--hl2), inset -1px -1px 0 var(--lo), 1px 2px 3px var(--shade-s), 8px 12px 24px -12px var(--shade)`
   - `--sh-sunk` (wells, tracks): `inset 2px 2px 5px var(--sunk-sh), inset -1px -1px 0 var(--sunk-hl)`
-  - Hover lifts one step (`-up` variant: larger offset, same light). **[Locus routes mock]**
+  - Hover brightens the surface or reveals detail. Nothing moves up, no `-up` shadow. **[Construct components taste: "Hover: light and material, never a lift"]**
   - Light values: `--hl #FFFFFF`, `--lo rgba(60,50,40,.05)`, `--shade rgba(50,40,32,.20)`, `--shade-s rgba(50,40,32,.07)`.
     Charcoal values: `--hl rgba(220,230,255,.10)`, `--lo rgba(0,0,0,.5)`, `--shade rgba(0,0,0,.6)`, `--shade-s rgba(0,0,0,.3)`.
 - **Cards are not all the same.** A page has at most three kinds: the hero glow panel (once), cards, and tiles inside
@@ -139,7 +139,7 @@ Phone: `--r1` 28px, the rest unchanged.
     the ember core as a rotated ellipse, a cream corner keeping the top left calm for dark ink. **[Plotline: the glow]**
   - A frosted glass card may float over one corner of the panel (8px outside its edge), holding one secondary figure:
     a blurred copy of the glow behind it, a white 27% to 10% gradient, a 1px rim with a brighter top edge. **[Ember: the glass]**
-  - Only glass on the page. Glass never sits on glass, never on plain content. **[Ember; review rule]**
+  - Only glass on the page. Glass never sits on glass, never on plain content, never tilts with the pointer. On tablet and phone the glass chips are solid tiles on the glow. **[Ember; review rule; Construct slop guide: tilted cards, glass everywhere]**
 - **Ember bars glow.** The best bar of a chart is a vertical ember gradient (`--ember-hi` to `--ember-lo`) with a
   soft ember shadow under it (`0 8px 24px -8px` ember 50%). Other bars are neutral. **[Locus "Ember" mock, which Cole liked; Ember: "Keep the hot colour at full strength"]**
 
@@ -192,16 +192,55 @@ A card that looks gray is correct when it holds no goal state, no AI and no seri
 - A separate **Metrics** page shows the whole library as one long scroll of categories (pinned first), the "see everything" view.
 - Metrics say ROAS, MER, CAC, AOV, never invented phrases like "back for every $1".
 
+## 5d. Tables **[web-designer app.md]**
+
+- Text left, numbers right, tabular figures, a sticky header, the name column strongest.
+- Long values get an ellipsis, full value on hover and focus. One visible action per row, the rest in a menu.
+- A real `<table>` with `th scope`, even when rows are clickable (the channel list on Home included).
+- Density: comfortable 44px rows or compact 32px, chosen per person.
+- On phones a table becomes stacked rows (name, then the two numbers that matter), never a sideways scroll.
+
+## 5e. States **[web-designer app.md; agent-supervisor ux.md; impeccable harden]**
+
+- Every card ships empty, filtered-empty ('No ads match "paymnt"' + Clear), loading, stale, error and no-permission.
+- Loading = skeletons shaped like the card, shown only after 300ms. Never a spinner on a blank card.
+- Stale says "Updated 14 min ago". Error says what happened, has Retry, keeps the person's input.
+- Each state opens by URL (`?state=empty`) so it can be reviewed.
+
+## 5f. Forms, filters, toasts, keyboard **[web-designer app.md; FEEL; phone guide]**
+
+- Labels above fields, never a placeholder as the label. Inputs 16px on phones. Validate when a field is left. A disabled button says why.
+- Filters, date range, tabs and the open item live in the URL.
+- Toasts come from their edge, stay 4s or more (longer for long text, paused on hover), are `role=status`, swipe away, confirm and offer Undo. An error that needs action is never a toast.
+- Ctrl+K command palette (Cmd on a Mac); shortcuts shown in tooltips; a visible focus ring that reads on the glow and on ember fills.
+- Time: relative near now ("12 min ago"), absolute further back, exact time on hover.
+
+## 5g. Charts, status and composition **[dataviz; Construct color + slop guides]**
+
+- A color follows the channel, never its rank. One y-axis, never two. Bars: 4px rounded tops, square base on the baseline, 2px gap. Legend from 2 series up. Every chart has a table view. Labels use text inks, never the series color.
+- Good and bad always carry an arrow and a word, never color alone.
+- At most one row of KPI tiles per page. Anything more is a chart or a table. Never card > tile > well: a well sits directly in a card. **[Construct slop: the "dashboard" face (rail, KPI row, everything a rounded box)]**
+- No initials avatars for people or brands; a person is a name, a brand is a name. **[web-designer slop tells]**
+
+## 5h. Everyone's computer **[Construct platforms guide]**
+
+- `scrollbar-gutter: stable`. Never 100vh or 100vw: use svh, dvh or %.
+- Every button, chip, card and input has `border: 1px solid transparent` so it survives Windows High Contrast.
+- Bricolage and Onest self-hosted, preloaded, with metric-matched fallbacks. Stack: Onest, system-ui, "Segoe UI", Roboto, Arial.
+- No hard-coded colors outside the tokens.
+- Check at 1280x720, 1536x864, 1920, 768, 390 and 320.
+- The phone is the triage view: today's number, Locus AI moves, alerts first.
+
 ## 6. Motion
 
 | Token | Value | Job | Source |
 |---|---|---|---|
 | `--ease-out` | `cubic-bezier(.2,.8,.2,1)` | anything that follows a finger or arrives | Ember, Rota |
 | `--ease-slide` | `cubic-bezier(.22,.9,.26,1)` | bars growing, sheets, page changes | Plotline |
-| `--spring` | `cubic-bezier(.3,1.4,.5,1)` | things that land: ticks, toggles, state pills | Ember |
-| `--d-press` | 100ms | press: scale to .96, spring back | Ember (tile dips to 95.5%) |
-| `--d-fast` | 160ms | hover, colour, chip open | Locus |
-| `--d-land` | 460ms | toggles, pills, popovers landing | Ember |
+| `--spring` | `cubic-bezier(.3,1,.5,1)` (no overshoot) | ticks, toggles, state pills. Overshoot only on a thrown sheet | FEEL crisp tone; apple-design: damping 1 unless a gesture carried momentum |
+| `--d-press` | 100ms | press: scale to .97 (rows .985), back | FEEL crisp |
+| `--d-fast` | 180ms in, 126ms out | hover, colour, menus, popovers, chips | FEEL crisp |
+| `--d-sheet` | 260ms in, 182ms out | sheets, metric pop-up, library | FEEL crisp; exits are 70% of the enter |
 | `--d-grow` | 900ms | bars and lines drawing in, staggered 40ms | Plotline, Rota |
 | `--d-count` | 1300ms first, 700ms roll | a figure counts up once on arrival, rolls on change | Rota |
 
@@ -209,12 +248,16 @@ A card that looks gray is correct when it holds no goal state, no AI and no seri
 - The glow drifts forever (it is the one continuous thing); everything else moves only on arrival or on an action. No self-playing demo in the product. **[Ember; Locus: "Everything must feel instant"]**
 - Press feedback on every button, chip and bar. Sheets slide up from the bottom on phones. **[Construct review; Locus: phone-native feel]**
 - Animate transform and opacity only. **[Rota]**
-- Reduced motion: the glow holds still, numbers land final, no grow-ins. **[Ember, Rota, Plotline: all three hold still]**
+- Tone: **crisp** (FEEL's dashboard tone), written once as tokens. **[FEEL]**
+- Cards are visible in their first paint. No fade-up stagger, no `opacity:0` waiting on a scroll handler. Figures may count once per session. **[Construct motion guide; FEEL: content visible by default]**
+- Popovers and menus grow from their trigger (transform-origin), from .95, never from 0. After the first tooltip opens, the next open instantly. Keyboard-driven actions are not animated. **[emil-design-eng]**
+- Reduced motion: the glow holds still, numbers land final, no grow-ins, but press feedback stays as a tint. Never kill every transition globally. `prefers-reduced-transparency`: glass turns solid. `prefers-contrast: more`: solid borders. **[Ember, Rota, Plotline; impeccable audit; apple-design]**
 
 ## 7. Imagery
 
 - No stock photos and no AI people. Pictures in Locus are the brand's own: real ad thumbnails, real product photos
   from the store, creators' real frames. **[Locus: no-AI-people rule]**
+- Thumbnails are the ad's own first frame at 2x, never upscaled; a missing image is a marked slot naming the ad. **[Prompt Book play 5: how pictures are shot]**
 - Ad thumbnails sit in `--r3` frames on a `--sunk` well, cropped to the ad's own ratio, never stretched. **[Rota: photographs in rounded frames inside cards]**
 - Platforms are shown by their real logo glyph plus the name. Brands are names, never client logos. **[Locus: Cole 11-24]**
 - The only drawn atmosphere is the hero glow. No other gradients, blobs or mesh backgrounds. **[Ember: "The glow is the brand"]**
