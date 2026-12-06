@@ -54,7 +54,7 @@ function hero(d, P) {
   const head = h('div', { class: 'l7-card-h' }, h('h2', null, d.current ? name + ' is heading for' : name + ' finished at'), stepper(d.month, d.today),
     h('span', { class: 'l7-win' }, d.current ? `Day ${P.dayN} of ${P.dim}, today so far included` : 'Final, every day in'));
   const chip = gap != null ? stateChip(gap >= 0 ? 'good' : 'bad', (gap >= 0 ? 'Above the goal by ' : 'Under the goal by ') + money(Math.abs(gap))) : null;
-  const big = h('div', { class: 'l7-hero-n' }, fig(okN(proj) ? proj : sales, money, { cls: 'l7-hn', label: d.current ? 'Where the month lands' : 'Store sales' }), chip);
+  const big = h('div', { class: 'l7-hero-n' }, fig(okN(proj) ? proj : sales, money, { cls: 'l7-hn', label: d.current ? 'Projected sales' : 'Store sales' }), chip);
   const ahead = pctOff(sales, toDate);
   const say = P.state === 'no_goal'
     ? [h('b', null, `No goal for ${name} yet.`), ` Store sales are ${money(sales)} so far.` + (okN(proj) && d.current ? ` At this pace the month lands at about ${money(proj)}.` : '') + ' Set the goal below and every page reads it.']
@@ -70,7 +70,7 @@ function hero(d, P) {
       return { t: dow(days[i]) + ', ' + dayName(days[i]), v: okN(run) ? money(run) + ' so far' : okN(pj) ? 'About ' + money(pj) : 'Not yet', s: okN(pl) ? 'Even pace ' + money(pl) : null }; } });
   /* the table view of the hero chart (DESIGN 5d): each day, sales so far, even pace and the landing estimate */
   const lineBox = h('div', { class: 'l7-hero-line' }, withTable(line, { cols: [{ key: 'd', label: 'Day', sort: false }, { key: 'run', label: 'Sales so far', num: true, keep: true, fmt: v => (okN(v) ? money(v) : '') },
-      { key: 'pl', label: 'Even pace', num: true, fmt: v => (okN(v) ? money(v) : '') }, { key: 'pj', label: 'Where it lands', num: true, keep: true, fmt: v => (okN(v) ? money(v) : '') }],
+      { key: 'pl', label: 'Even pace', num: true, fmt: v => (okN(v) ? money(v) : '') }, { key: 'pj', label: 'Projected', num: true, keep: true, fmt: v => (okN(v) ? money(v) : '') }],
     rows: P.running.map((p, i) => ({ d: dow(p.date) + ', ' + dayName(p.date), run: p.value, pl: P.planLine ? P.planLine[i].value : null, pj: P.projectionLine ? P.projectionLine[i].value : null })) }));
   /* the four tiles: a month in progress against the goal pro-rated to the days gone */
   const T = Object.fromEntries(P.tiles.map(t => [t.key, t]));
@@ -212,7 +212,7 @@ function byDayCard(d, P) {
 /* ---------- past months and ad spend by platform ---------- */
 function pastCard(d) {
   const H = d.history;
-  const c = card({ title: 'The months before', win: H.rows.length ? 'Last ' + H.rows.length + ' months' : null, answer: H.rows.length ? 'Open a month to see how it paced.' : null });
+  const c = card({ title: 'Past months', win: H.rows.length ? 'Last ' + H.rows.length + ' months' : null, answer: H.rows.length ? 'Open a month to see how it paced.' : null });
   if (!H.rows.length) { c.append(stateBox({ kind: 'empty', title: 'No past months read yet', text: H.stateNote || '' })); return c; }
   const lo = shiftMonth(d.today.slice(0, 7), -8);
   c.append(table7({ cols: [{ key: 'name', label: 'Month', sort: false }, { key: 'sales', label: 'Store sales', num: true, fmt: money, keep: true }, { key: 'spend', label: 'Ad spend', num: true, fmt: money }, { key: 'mer', label: 'Store MER', num: true, fmt: ratio, keep: true }],
@@ -223,7 +223,7 @@ function pastCard(d) {
 function platformCard(d) {
   const rows = ((d.spend.breakdown && d.spend.breakdown.rows) || []).filter(r => okN(r.value) && !r.negative && r.value > 0).sort((a, b) => b.value - a.value);
   const tot = rows.reduce((a, r) => a + r.value, 0);
-  const c = card({ title: 'Where the ad money went', win: monthName(d.month) + ' so far', answer: rows.length ? `${rows[0].label} took ${Math.round(rows[0].value / tot * 100)}% of ${money(tot)}.` : null });
+  const c = card({ title: 'Ad spend by platform', win: monthName(d.month) + ' so far', answer: rows.length ? `${rows[0].label} took ${Math.round(rows[0].value / tot * 100)}% of ${money(tot)}.` : null });
   if (!rows.length) { c.append(stateBox({ kind: 'empty', title: 'No ad spend this month yet' })); return c; }
   c.append(rankBars({ rows: rows.map(r => ({ label: r.label, value: r.value, valueText: money(r.value), sub: Math.round(r.value / tot * 100) + '% of ad spend' })), label: 'Ad spend by platform' }));
   c.append(h('p', { class: 'pl7-note' }, 'No budget per platform is stored, so each shows its spend and share.'));

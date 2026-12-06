@@ -130,7 +130,7 @@ export function narrowFunnel(steps) {
 function funnelCard(ctx, f, steps) {
   const cmp = ctx.compare && ctx.compare !== 'none' && f.hasPrev;
   const src = f.via === 'google_analytics' ? 'Google Analytics visits' : 'Triple Whale pixel';
-  const c = card({ title: 'Where visits drop', win: src, answer: funnelSentence(steps), cls: 'st7-main st7-w8' });
+  const c = card({ title: 'Drop-off by step', win: src, answer: funnelSentence(steps), cls: 'st7-main st7-w8' });
   const rows = steps.map((s, i) => ({ label: s.label, value: s.value, rate: i ? s.rate : null, step: i && okN(steps[i - 1].value) && +steps[i - 1].value > 0 ? +s.value / +steps[i - 1].value : null,
     prev: s.prev, prevRate: i ? s.prevRate : null }));
   c.append(withTable(narrowFunnel(steps), {
@@ -149,7 +149,7 @@ function funnelCard(ctx, f, steps) {
 /** Fix this first: the page's one ember moment, its own card beside the funnel (never a box inside it). The biggest leak,
     what closing it is worth, and the table that shows it. */
 function fixCard(ctx, f, leak) {
-  const c = card({ title: 'Fix this first', cls: 'st7-fix st7-w4' });
+  const c = card({ title: 'Biggest leak', cls: 'st7-fix st7-w4' });
   if (!leak) { c.append(h('p', { class: 'st7-fix-p' }, f.via === 'google_analytics' ? 'No device or landing page falls clearly behind the rest of the site in these dates.' : 'Connect Google Analytics to see which device and page lose the most people.')); return c; }
   const who = leak.seg.name;
   c.append(h('span', { class: 'st7-fix-k' }, who + ', ' + (leak.from === 'sessions' ? 'visit' : leak.from === 'carts' ? 'cart' : 'checkout') + ' to ' + REACH[leak.to]),
@@ -205,10 +205,10 @@ export function renderFunnel7(el, ctx, f, ga = null) {
   const grid = h('div', { class: 'st7-grid' });
   grid.append(rise(funnelCard(ctx, f, steps), 0));
   grid.append(fixCard(ctx, f, leak));
-  if (segs.devices.length) { const c = card({ title: 'The steps by device', id: 'st7-device', cls: 'st7-w12', answer: 'Each step as a share of the step before it.' + (leak && leak.kind === 'device' ? ' ' + leak.seg.name + ' is the one to fix first.' : '') }); c.append(stepTable(segs.devices, { label: 'Device', leak })); grid.append(c); }
+  if (segs.devices.length) { const c = card({ title: 'Funnel by device', id: 'st7-device', cls: 'st7-w12', answer: 'Each step as a share of the step before it.' + (leak && leak.kind === 'device' ? ' ' + leak.seg.name + ' is the one to fix first.' : '') }); c.append(stepTable(segs.devices, { label: 'Device', leak })); grid.append(c); }
   if (segs.pages.length) {
     const top = segs.pages.slice(0, 10);
-    const c = card({ title: 'The steps by landing page', win: 'Top ' + top.length + ' by sessions', id: 'st7-page', cls: 'st7-w12', answer: 'Each step as a share of the step before it.' + (leak && leak.kind === 'page' ? ' ' + leak.seg.name + ' is the one to fix first.' : '') });
+    const c = card({ title: 'Funnel by landing page', win: 'Top ' + top.length + ' by sessions', id: 'st7-page', cls: 'st7-w12', answer: 'Each step as a share of the step before it.' + (leak && leak.kind === 'page' ? ' ' + leak.seg.name + ' is the one to fix first.' : '') });
     c.append(stepTable(top, { label: 'Landing page', leak }));
     c.append(h('p', { class: 'st7-goto' }, 'See each page and the ads sending people to it on ', h('a', { href: '#/brand/' + encodeURIComponent(ctx.brand.id) + '/store/website' }, 'Website'), '.'));
     grid.append(c);

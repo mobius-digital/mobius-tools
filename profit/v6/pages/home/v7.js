@@ -406,7 +406,7 @@ export class Home7 {
   /* ---------- Where sales came from ---------- */
   sourcesCard() {
     const w = this.win;
-    const el = card({ title: 'Where sales came from', win: winText(w), cls: 'l7-sources' });
+    const el = card({ title: 'Sales by channel', win: winText(w), cls: 'l7-sources' });
     el.append(this.slot(async () => {
       const [store, spend, nc, credit] = await Promise.all([this.metric('store_sales', w, { compare: 'none' }), this.metric('ad_spend', w, { breakdown: true, compare: 'none' }), this.metric('new_customers', w, { compare: 'none' }), HD.creditBySource(this.b, w, this.model.send).catch(() => ({ rows: [] }))]);
       const spendRows = spend.breakdown ? spend.breakdown.rows.filter(r => !r.negative).map(r => ({ id: r.id, label: r.label, value: r.value })) : [];
@@ -441,7 +441,7 @@ export class Home7 {
 
   /* ---------- What a new customer is worth ---------- */
   customersCard() {
-    const el = card({ title: 'What a new customer is worth', win: 'Customers from the last 12 months', cls: 'l7-cust' });
+    const el = card({ title: 'New customer value', win: 'Customers from the last 12 months', cls: 'l7-cust' });
     el.append(this.slot(async () => {
       const w90 = windowFor(this.b, { preset: '90d' });
       const [c, cost] = await Promise.all([customersFor(this.b, w90), costFor(this.b).catch(() => null)]);

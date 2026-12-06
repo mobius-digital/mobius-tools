@@ -184,8 +184,8 @@ await ok('the new look: the Store question, hero with the sentence and one tile 
   assert.ok(/st7-w7/.test(cards[0].className), 'a week of days is a card (7 of 12), not full width');
   assert.equal(byCls(root, 'st7-w12').length, 0, 'nothing full width on a 7 day range');
   assert.match(text(root), /% of orders came from new customers\./);
-  assert.match(text(root), /When people buy/);
-  assert.match(text(root), /From gross sales to store sales/);
+  assert.match(text(root), /Sales by hour/);
+  assert.match(text(root), /Gross to store sales/);
   assert.match(text(root), /3 cancelled orders \(\$289\) not counted/);
   assert.equal(byCls(root, 'l7-hero').length, 1, 'one hero panel on the page');
   assert.doesNotMatch(text(root), /with \?sample=1|not connected yet/);

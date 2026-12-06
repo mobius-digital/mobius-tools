@@ -62,7 +62,7 @@ function hero(ctx, d, client) {
 /* ---------- where each dollar of store sales goes ---------- */
 function whereCard(d) {
   const S = d.now.statement, T = S.totals || {};
-  const c = card({ title: 'Where the money goes', win: d.win.dates + (okN(T.orders) ? ' · ' + Math.round(T.orders).toLocaleString('en-US') + ' orders' : '') });
+  const c = card({ title: 'Profit breakdown', win: d.win.dates + (okN(T.orders) ? ' · ' + Math.round(T.orders).toLocaleString('en-US') + ' orders' : '') });
   if (S.state !== 'ok') { c.append(stateBox({ kind: 'error', title: 'Held back until the costs pass their check', text: S.stateNote || '' })); return c; }
   const costs = S.rows.filter(r => r.kind === 'cost' && okN(r.value) && r.value > 0).sort((a, b) => b.value - a.value);
   if (costs.length) c.append(h('p', { class: 'l7-ans' }, `${costs[0].label} is the biggest cost at ${money(costs[0].value)}, ${okN(T.sales) && T.sales ? Math.round(costs[0].value / T.sales * 100) : 0}% of store sales.`));
@@ -90,7 +90,7 @@ function breakEvenCard(d) {
   const m = d.mer || {}, R = d.rangeBreakEven || {}, held = d.now.statement.state !== 'ok';
   const goal = m.goal && okN(m.goal.value) ? +m.goal.value : null;
   const room = !held && okN(m.value) && okN(R.value) && R.value > 0 ? Math.round((m.value / R.value - 1) * 100) : null;
-  const c = card({ title: 'How far above break-even', win: d.win.dates, answer: room == null ? null : room >= 0 ? `Store MER is ${room}% above the ${ratio(R.value)} that leaves $0 after ads.` : `Store MER is ${-room}% under break-even. Every ad dollar loses money here.` });
+  const c = card({ title: 'MER vs break-even', win: d.win.dates, answer: room == null ? null : room >= 0 ? `Store MER is ${room}% above the ${ratio(R.value)} that leaves $0 after ads.` : `Store MER is ${-room}% under break-even. Every ad dollar loses money here.` });
   if (held || !okN(R.value)) { c.append(stateBox({ kind: held ? 'error' : 'empty', title: held ? 'Held back until the costs pass their check' : 'No break-even for these dates', text: R.note || '' })); return c; }
   /* one bar on one scale: today's store MER as the fill, break-even and the goal as marks (audit 12-06: no tiles in a card) */
   const marks = [{ k: 'be', v: +R.value, t: 'Break-even ' + ratio(R.value) }];
@@ -111,7 +111,7 @@ function breakEvenCard(d) {
 function firstOrderCard(d) {
   const F = d.firstOrder || {};
   const days = F.window && +F.window.days > 0 ? +F.window.days : 90;
-  const c = card({ title: 'Does the first order pay for the customer?', win: 'Last ' + days + ' days, one average first order',
+  const c = card({ title: 'First order payback', win: 'Last ' + days + ' days, one average first order',
     answer: F.state === 'ok' ? (F.left >= 0 ? `Yes: ${money(F.left)} is left on an average first order after what it cost to win the customer.` : `No: an average first order is ${money(-F.left)} short. The repeat order pays it back.`) : null });
   if (F.state !== 'ok') { c.append(stateBox({ kind: F.state === 'held' ? 'error' : 'empty', title: F.state === 'held' ? 'Held back until the costs pass their check' : 'Needs order history', text: F.stateNote || '' })); return c; }
   const rows = (F.rows || []).filter(r => okN(r.value));
