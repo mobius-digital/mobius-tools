@@ -110,7 +110,7 @@ function goalCard(d, client, onSaved) {
     const out = h('div', { class: 'pl7-gf' });
     const reach = h('p', { class: 'pl7-reach', 'aria-live': 'polite' });
     const why = h('p', { class: 'pl7-note', role: 'status' });
-    const saveBtn = btn(G.planned ? 'Save ' + name + "'s goal" : 'Set ' + name + "'s goal", { kind: 'primary', onClick: () => save() });
+    const saveBtn = btn(G.planned ? 'Save ' + name + "'s goal" : 'Set ' + name + "'s goal", { kind: 'yes', onClick: () => save() });
     const fieldsFor = () => {
       const S = goalSet(vals, derive);
       out.replaceChildren(...GOAL_FIELDS.map(f => {

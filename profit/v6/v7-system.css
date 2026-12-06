@@ -1477,7 +1477,7 @@ button.l7-ad:focus-visible, button.l7-sr-score:focus-visible { outline: 2px soli
 .l7-tdot.on { background: var(--good); }
 /* today's call in its column: the AI ring and the move; tone carries a color only beside the word */
 .l7-callp { display: inline-flex; align-items: center; gap: 6px; min-height: 30px; padding: 0 12px 0 8px; border: 1px solid var(--line); border-radius: var(--pill); background: var(--surface); color: var(--ink); font: 600 var(--t1) var(--sans); cursor: pointer; white-space: nowrap; }
-.l7-callp .l7-ring { width: 12px; height: 12px; border-width: 3px; }
+.l7-callp .l7-ring, .l7-ring-s { width: 12px; height: 12px; border-width: 3px; }
 .l7-callp.l7-t-bad { color: var(--bad); } .l7-callp.l7-t-good { color: var(--good); }
 @media (hover: hover) { .l7-callp:hover { background: var(--surface-2); border-color: var(--line-strong); } }
 .l7-callp:focus-visible { outline: none; box-shadow: var(--focus); }
@@ -1538,8 +1538,10 @@ button.l7-ad:focus-visible, button.l7-sr-score:focus-visible { outline: 2px soli
 .l7-pn-g span { position: absolute; right: calc(100% + 8px); top: -8px; font-size: var(--t1); font-weight: 500; color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
 .l7-pn-c { all: unset; position: relative; cursor: pointer; min-width: 0; border-radius: 4px; }
 .l7-pn-c:focus-visible { outline: 2px solid var(--ember); outline-offset: 2px; }
-.l7-pn-b { position: absolute; left: 12%; right: 12%; border-radius: 3px; background: color-mix(in oklab, var(--ink) 70%, var(--surface)); transform-origin: 50% var(--z); transition: filter var(--d-fast) var(--ease-out); }
-.l7-pn-c.neg .l7-pn-b { background: var(--bad); }
+.l7-pn-b { position: absolute; left: 12%; right: 12%; border-radius: 3px; background: linear-gradient(180deg, color-mix(in oklab, var(--ink) 30%, transparent), color-mix(in oklab, var(--ink) 19%, transparent)); box-shadow: inset 0 1px 0 var(--hl2); transform-origin: 50% var(--z); transition: filter var(--d-fast) var(--ease-out); }
+.l7-pn-c.neg .l7-pn-b { background: var(--bad); box-shadow: none; }
+/* the shared bar look (DESIGN 5g): neutral gradient, ember on the best day, red below the line */
+.l7-pn-c.best .l7-pn-b { background: linear-gradient(180deg, var(--ember-hi), var(--ember-lo)); box-shadow: inset 0 1px 0 rgba(255,255,255,.4), var(--sh-bar); }
 .l7-pn:hover .l7-pn-c:not(:hover) .l7-pn-b { filter: opacity(.45); }
 .l7-pnw .l7-xl { margin-left: 48px; }
 @media (max-width: 767px) { .l7-pn-box, .l7-pnw .l7-xl { margin-left: 42px; } }

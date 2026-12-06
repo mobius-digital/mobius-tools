@@ -10,7 +10,7 @@
         the Change sheet): the row moves at once and goes back if Meta refuses, a step over 50% asks first, and a toast
         offers Undo (24 hours in the Change Log). The info button on a campaign or ad set opens its scorecard (ad set
         first: its ads as picture cards); an ad opens its own sheet. Today's AI call sits in its own column.
-     3. Paired cards: spend against credited sales by day (Chart / Table), and what changed on the account.
+     3. Paired cards: spend and sales by day (Chart / Table), and what changed on the account.
    Attribution: every sales, ROAS, CPA and order figure is the picked model (Triple Whale unless the brand has none);
    spend, budget and delivery are Meta's own. Sample mode writes to the sample writer only (nothing is sent). */
 
@@ -251,8 +251,10 @@ class Meta7 {
     const bar = h('div', { class: 'l7-tbar', role: 'search', 'aria-label': 'Filter campaigns, ad sets and ads' });
     this.find = search7({ value: this.f.q, label: 'Search campaigns, ad sets and ads by name', placeholder: 'Search by name, like BFCM', onInput: v => { this.f.q = v; writeQuery(this.f); this.redrawTree(true); } });
     this.stSel = select7({ value: this.f.st, label: 'Show', options: STATUS, onChange: v => { this.f.st = v; writeQuery(this.f); this.redrawTree(true); } });
-    this.callChip = chip('Has a call', { on: this.f.calls, icon: 'ai', onClick: b => { this.f.calls = b.getAttribute('aria-pressed') === 'true'; writeQuery(this.f); this.redrawTree(true); } });
-    const allCalls = btn('All calls', { kind: 'quiet', icon: 'ai', onClick: () => import('./suggest.js').then(S => S.openSuggest(this.ctx, {})) });
+    this.callChip = chip('Has a call', { on: this.f.calls, onClick: b => { this.f.calls = b.getAttribute('aria-pressed') === 'true'; writeQuery(this.f); this.redrawTree(true); } });
+    const allCalls = btn('All calls', { kind: 'quiet', onClick: () => import('./suggest.js').then(S => S.openSuggest(this.ctx, {})) });
+    /* the AI mark is the ember ring, never a sparkle (DESIGN 9.5) */
+    for (const b of [this.callChip, allCalls]) b.prepend(h('span', { class: 'l7-ring l7-ring-s', 'aria-hidden': 'true' }));
     this.allCalls = allCalls;
     bar.append(this.find.el, h('span', { class: 'l7-tbar-l' }, h('span', { 'aria-hidden': 'true' }, 'Show'), this.stSel.el), this.callChip, h('span', { class: 'l7-tbar-sp' }), allCalls);
     this.countEl = h('p', { class: 'l7-tcount', 'aria-live': 'polite' });
@@ -447,7 +449,7 @@ class Meta7 {
   chartCard() {
     const { spend, sales, ro } = this.d, w = this.win;
     const salesOk = sales.state !== 'error' && okN(sales.value);
-    const el = card({ title: 'Spend against credited sales', win: winText(w), cls: 'l7-spsl' });
+    const el = card({ title: 'Spend and sales by day', win: winText(w), cls: 'l7-spsl' });
     const { grain, rows, leadSpend } = this.days();
     if (rows.length < 2) { el.append(h('p', { class: 'l7-note' }, w.partial ? 'Today so far. The day by day line needs two days or more.' : 'One day: pick a longer range for the day by day line.')); return el; }
     const labels = rows.map(r => (grain === 'day' ? md(r.from) : 'Week of ' + md(r.from)));

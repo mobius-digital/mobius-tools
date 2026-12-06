@@ -2,7 +2,7 @@
    figure here comes from the same reads and models as the old look (model.js); nothing is made up and nothing is
    added across the two reads of Klaviyo's credit.
 
-     calendarModel   the send calendar: a month grid (Sunday first) with each campaign on its send day in the STORE's
+     calendarModel   the send calendar: a month grid (Monday first) with each campaign on its send day in the STORE's
                      time zone (brand.tz), its Klaviyo count, and the scheduled sends still to go out
      storeDays       email and SMS sales by day (through Triple Whale) against store sales by day, with the share
      sendSeries      revenue per send over time (Klaviyo's count per send, oldest first)
@@ -52,7 +52,8 @@ export function calendarModel({ camps, tz = 'America/Chicago', month, today = nu
     if (!upDay.has(d)) upDay.set(d, []); upDay.get(d).push(u);
   }
   for (const list of byDay.values()) list.sort((a, b) => String(a.send_local || '').localeCompare(String(b.send_local || '')));
-  const start = addDays(win.from, -dow(win.from)), end = addDays(win.to, 6 - dow(win.to));
+  const mon = date => (dow(date) + 6) % 7;   /* Monday first, the same week as Plan > Calendar (DESIGN 5f) */
+  const start = addDays(win.from, -mon(win.from)), end = addDays(win.to, 6 - mon(win.to));
   const weeks = [];
   for (let d = start; d <= end; d = addDays(d, 7)) {
     const wk = [];

@@ -8,7 +8,7 @@ const CSS = `
 .pl7-ask { margin: 0 12px 4px; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; }
 .pl7-ask b { font-size: 16px; font-weight: 600; color: var(--ink); }
 .pl7-ask span { font-size: 15px; color: var(--ink-2); }
-.pl7-say { margin: 0 12px 16px; max-width: 64ch; font-size: 15px; line-height: 1.5; color: var(--hero-ink-2, var(--ink-2)); }
+.pl7-say { margin: 0 24px 16px;  /* the hero's content inset: same x as its title */ max-width: 64ch; font-size: 15px; line-height: 1.5; color: var(--hero-ink-2, var(--ink-2)); }
 .pl7-say b { color: var(--hero-ink, var(--ink)); font-weight: 600; }
 .pl7-note { margin: 12px 0 0; font-size: 12px; line-height: 1.5; color: var(--muted); }
 .pl7-grid { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: var(--gap); align-items: start; min-width: 0; }
@@ -23,13 +23,15 @@ const CSS = `
 .pl7 .l7-hero .l7-hspark { min-height: 220px; }
 .pl7 .l7-hero .l7-hspark .l7-hsv { min-height: 180px; }
 /* the goal box: the three numbers, the one worked out, how reachable it is, Save */
-.pl7-goal .l7-segc { margin: 0 0 16px; }
+.pl7-goal .l7-segc { margin: 0 12px 16px; }
+/* the goal body sits on the card's one content inset, the same x as the title and the answer line */
+.pl7-goal > div:not(.l7-card-h):not(.l7-segc) { padding: 0 12px; }
 .pl7-gf { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
 .pl7-gf .l7-field { min-width: 0; }
 .pl7-calc { display: flex; flex-direction: column; gap: 4px; padding: 10px 12px; border-radius: var(--r2, 10px); background: color-mix(in oklab, var(--ember) 8%, transparent); min-height: 44px; justify-content: center; }
 .pl7-calc small { font-size: var(--t1); font-weight: 500; color: var(--muted); }
 .pl7-calc b { font-size: 18px; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--ink); }
-.pl7-calc button { all: unset; cursor: pointer; font-size: 12px; font-weight: 600; color: var(--ember-ink, var(--ember)); text-decoration: underline; text-underline-offset: 3px; width: fit-content; }
+.pl7-calc button { all: unset; cursor: pointer; font-size: 12px; font-weight: 600; color: var(--ink-2); text-decoration: underline; text-underline-offset: 3px; width: fit-content; }
 .pl7-calc button:focus-visible { outline: 2px solid var(--ember); outline-offset: 2px; border-radius: 4px; }
 .pl7-reach { margin: 14px 0 0; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; font-size: 14px; line-height: 1.5; color: var(--ink-2); }
 .pl7-act { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 16px; }
@@ -72,11 +74,12 @@ const CSS = `
 .pl7-day { position: relative; min-height: 116px; padding: 6px; border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); display: flex; flex-direction: column; gap: 3px; min-width: 0; }
 .pl7-day.nil { background: color-mix(in oklab, var(--ink) 2.5%, transparent); }
 .pl7-day.past .pl7-n { color: var(--muted); }
-.pl7-day.today { box-shadow: inset 0 0 0 2px var(--ember); }
+.pl7-day.today { box-shadow: inset 0 0 0 2px var(--ink); }  /* one today style with Email > Calendar: an ink ring, ember is the sales color */
 .pl7-day.drop { background: color-mix(in oklab, var(--ember) 10%, transparent); }
 .pl7-dh { display: flex; align-items: center; justify-content: space-between; gap: 4px; min-height: 26px; }
 .pl7-n { font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--ink); }
-.pl7-day.today .pl7-n { color: var(--ember-ink, var(--ember)); }
+.pl7-day.today .pl7-n { color: var(--ink); }
+.pl7-tdy { font-size: 11px; font-weight: 600; color: var(--ink); margin-left: 6px; }
 .pl7-add { all: unset; box-sizing: border-box; width: 26px; height: 26px; border-radius: 8px; display: inline-grid; place-items: center; color: var(--muted); cursor: pointer; opacity: 0; transition: opacity var(--d-fast) var(--ease-out), background var(--d-fast) var(--ease-out); }
 .pl7-day:hover .pl7-add, .pl7-add:focus-visible { opacity: 1; }
 .pl7-add:hover { background: color-mix(in oklab, var(--ink) 7%, transparent); color: var(--ink); }
@@ -118,14 +121,26 @@ const CSS = `
 .pl7-figs div { padding: 10px; border-radius: 10px; border: 1px solid var(--line); }
 .pl7-figs small { display: block; font-size: var(--t1); color: var(--muted); }
 .pl7-figs b { font-size: 16px; font-weight: 600; font-variant-numeric: tabular-nums; }
-.pl7-pnh .l7-pn-b { background: color-mix(in oklab, var(--hero-ink, var(--ink)) 78%, transparent); }
-.pl7-pnh .l7-pn-c.neg .l7-pn-b { background: var(--bad); }
 .pl7-pnh .l7-pn-g i { border-top-color: color-mix(in oklab, var(--hero-ink, var(--ink)) 14%, transparent); }
 .pl7-pnh .l7-pn-g i.z { border-top-color: color-mix(in oklab, var(--hero-ink, var(--ink)) 45%, transparent); }
 .pl7-pnh .l7-pn-g span, .pl7-pnh .l7-xl { color: var(--hero-ink-2, var(--muted)); }
-.pl7-pnh { margin: 0 12px 16px; }
+.pl7-pnh { margin: 16px 12px 16px; padding-top: 16px; }  /* the top axis label sits clear of the sentence above */
 .pl7-fix { color: inherit; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
 .pl7-kv b.bad { color: var(--bad); }
+/* Profit: how far above break-even, one bar */
+.pl7-be { position: relative; margin: 16px 12px 4px; padding: 0 0 26px; }
+.pl7-be-now { position: relative; display: flex; align-items: baseline; gap: 8px; margin-bottom: 10px; }
+.pl7-be-now b { font-size: 28px; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--ink); line-height: 1.1; }
+.pl7-be.under .pl7-be-now b { color: var(--bad); }
+.pl7-be-now small { font-size: var(--t1); font-weight: 500; color: var(--muted); }
+.pl7-be-tr { position: relative; height: 14px; border-radius: var(--pill); background: var(--sunk); }
+.pl7-be-tr .fill { position: absolute; left: 0; top: 0; bottom: 0; border-radius: var(--pill); background: linear-gradient(180deg, color-mix(in oklab, var(--ink) 30%, var(--surface)), color-mix(in oklab, var(--ink) 19%, var(--surface))); box-shadow: inset 0 1px 0 var(--hl2); }
+.pl7-be.under .pl7-be-tr .fill { background: var(--bad); }
+.pl7-be-tr .mk { position: absolute; top: -5px; bottom: -5px; width: 2px; margin-left: -1px; border-radius: 2px; background: var(--ink); }
+.pl7-be-tr .mk.goal { background: none; border-left: 2px dashed var(--ink-2); width: 0; }
+.pl7-be-lb { position: relative; height: 18px; margin-top: 8px; }
+.pl7-be-lb span { position: absolute; transform: translateX(-50%); white-space: nowrap; font-size: var(--t1); font-weight: 500; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.pl7-be-lb span.goal { color: var(--muted); }
 .pl7 { padding-bottom: 72px; }
 .pl7-say { margin-bottom: 22px; }
 .pl7 .l7-hstat .l7-state, .pl7 .l7-hstat .l7-wn { white-space: normal; min-width: 0; max-width: 100%; }

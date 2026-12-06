@@ -171,7 +171,7 @@ export function renderCalendarV7(el, d, { client = false, query = '' } = {}) {
       const list = itemsOn(shown, day);
       const sale = day < d.today ? d.salesByDay.get(day) : null;
       const cell = h('div', { class: 'pl7-day' + (day === d.today ? ' today' : '') + (day < d.today ? ' past' : ''), role: 'gridcell', 'aria-label': dayName(day) + ': ' + (list.length ? list.length + ' going out' : 'nothing on') },
-        h('div', { class: 'pl7-dh' }, h('button', { type: 'button', class: 'pl7-more', 'aria-label': 'Open ' + dayName(day), onclick: () => openDay(day) }, h('span', { class: 'pl7-n' }, String(+day.slice(8, 10)))),
+        h('div', { class: 'pl7-dh' }, h('button', { type: 'button', class: 'pl7-more', 'aria-label': 'Open ' + dayName(day), onclick: () => openDay(day) }, h('span', { class: 'pl7-n' }, String(+day.slice(8, 10))), day === d.today ? h('span', { class: 'pl7-tdy' }, 'Today') : null),
           client ? null : h('button', { type: 'button', class: 'pl7-add', 'aria-label': 'Add a date on ' + dayName(day), onclick: () => editSheet(null, day) }, ic('plus'))),
         list.slice(0, 3).map(it => pill(it, { onOpen: openItem, drag: it.editable && it.date === day })),
         list.length > 3 ? h('button', { type: 'button', class: 'pl7-more', onclick: () => openDay(day) }, '+' + (list.length - 3) + ' more') : null,

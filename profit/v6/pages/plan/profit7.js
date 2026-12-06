@@ -27,7 +27,7 @@ const dow = d => ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][new Date(d + 
 function hero(ctx, d, client) {
   const S = d.now.statement, T = S.totals || {}, held = S.state !== 'ok';
   const then = d.then && d.then.statement.state === 'ok' ? d.then.statement.totals : null;
-  const head = h('div', { class: 'l7-card-h' }, h('h2', null, 'Kept after ads'), h('span', { class: 'l7-win' }, d.win.dates + (d.cw ? ', compared with ' + d.cw.dates : '')));
+  const head = h('div', { class: 'l7-card-h' }, h('h2', null, 'Profit after ads'), h('span', { class: 'l7-win' }, d.win.dates + (d.cw ? ', compared with ' + d.cw.dates : '')));
   const change = !held && then && okN(T.cm) && okN(then.cm) && then.cm > 0 ? Math.round((T.cm / then.cm - 1) * 100) : null;
   const big = h('div', { class: 'l7-hero-n' }, held ? h('span', { class: 'l7-hn' }, 'Held back') : fig(T.cm, signed, { cls: 'l7-hn', label: 'Profit after ads' }),
     change != null ? stateChip(change >= 0 ? 'good' : 'bad', (change >= 0 ? 'Up ' : 'Down ') + Math.abs(change) + '% vs ' + d.cw.dates) : null);
@@ -91,11 +91,17 @@ function breakEvenCard(d) {
   const room = !held && okN(m.value) && okN(R.value) && R.value > 0 ? Math.round((m.value / R.value - 1) * 100) : null;
   const c = card({ title: 'How far above break-even', win: d.win.dates, answer: room == null ? null : room >= 0 ? `Store MER is ${room}% above the ${ratio(R.value)} that leaves $0 after ads.` : `Store MER is ${-room}% under break-even. Every ad dollar loses money here.` });
   if (held || !okN(R.value)) { c.append(stateBox({ kind: held ? 'error' : 'empty', title: held ? 'Held back until the costs pass their check' : 'No break-even for these dates', text: R.note || '' })); return c; }
-  c.append(h('div', { class: 'pl7-kv' },
-    h('div', null, h('small', null, 'Store MER'), h('b', { class: room != null && room >= 0 ? '' : 'bad' }, ratio(m.value))),
-    h('div', null, h('small', null, 'Break-even MER'), h('b', { class: 'hot' }, ratio(R.value))),
-    h('div', null, h('small', null, 'MER goal'), h('b', null, goal != null ? ratio(goal) : 'Not set')),
-    h('div', null, h('small', null, 'Room to spend more'), h('b', null, room == null ? 'No data' : room >= 0 ? room + '%' : 'None'))));
+  /* one bar on one scale: today's store MER as the fill, break-even and the goal as marks (audit 12-06: no tiles in a card) */
+  const marks = [{ k: 'be', v: +R.value, t: 'Break-even ' + ratio(R.value) }];
+  if (goal != null && Math.abs(goal - (+m.value || 0)) > 0.005) marks.push({ k: 'goal', v: goal, t: 'Goal ' + ratio(goal) });
+  const top = Math.max(+m.value || 0, ...marks.map(x => x.v)) * 1.15 || 1;
+  const at = v => Math.max(0, Math.min(100, v / top * 100)).toFixed(2) + '%';
+  const under = !(room != null && room >= 0);
+  c.append(h('div', { class: 'pl7-be' + (under ? ' under' : ''), role: 'img', 'aria-label': 'Store MER ' + ratio(m.value) + ', break-even ' + ratio(R.value) + (goal != null ? ', goal ' + ratio(goal) : '') },
+    h('div', { class: 'pl7-be-now', style: `--at:${at(+m.value || 0)}` }, h('b', null, ratio(m.value)), h('small', null, goal != null && Math.abs(goal - (+m.value || 0)) <= 0.005 ? 'Store MER, at goal' : 'Store MER')),
+    h('div', { class: 'pl7-be-tr' }, h('i', { class: 'fill', style: `width:${at(+m.value || 0)}` }), marks.map(x => h('i', { class: 'mk ' + x.k, style: `left:${at(x.v)}` }))),
+    h('div', { class: 'pl7-be-lb' }, marks.map(x => h('span', { class: x.k, style: `left:${at(x.v)}` }, x.t)))));
+  if (goal == null) c.append(h('p', { class: 'pl7-note' }, 'No MER goal set.'));
   if (R.note) c.append(h('p', { class: 'pl7-note' }, String(R.note).replace(/\.?$/, '.')));
   return c;
 }

@@ -403,7 +403,7 @@ export function calendarV7(root, ctx, d, { month, onMonth, klaviyoLink }) {
   const c = card({ title: head, answer, cls: 'em7-calbox' });
   c.append(h('div', { class: 'l7-key' }, h('span', null, h('i', { style: 'background:' + C.a }), 'Email'), h('span', null, h('i', { style: 'background:' + C.b }), 'Text'), h('span', null, h('i', { class: 'em7-dash' }), 'Scheduled')),
     h('div', { class: 'em7-cal', role: 'grid', 'aria-label': 'Sends in ' + cal.label },
-      h('div', { class: 'em7-dow', role: 'row' }, ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map(x => h('span', { role: 'columnheader' }, x))),
+      h('div', { class: 'em7-dow', role: 'row' }, ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map(x => h('span', { role: 'columnheader' }, x))),
       cal.weeks.map(wk => h('div', { class: 'em7-wk', role: 'row' }, wk.map(cell)))));
   if (!cal.covered && cal.coverFrom) put(c, note(cal.coverWhy === 'cap' ? 'Klaviyo lists the newest 60 sends: sends before ' + shortDay(cal.coverFrom) + ' are not shown.' : 'Klaviyo keeps 90 days of send results: results before ' + shortDay(cal.coverFrom) + ' are incomplete.'));
   put(c, note(cal.reason, true));
