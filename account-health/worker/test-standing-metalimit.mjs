@@ -46,7 +46,10 @@ const NEW = await import(pathToFileURL(path.join(HERE, 'src', 'standing.js')).hr
 let OLD = null;
 const oldFile = path.join(HERE, 'src', `_standing_limit_base_${process.pid}.mjs`);
 try {
-  fs.writeFileSync(oldFile, execFileSync('git', ['show', `${BASE}:account-health/worker/src/standing.js`], { cwd: HERE, maxBuffer: 1 << 26 }));
+  /* the base commit predates the mobiuslocus.com move (PR 449): its links and icon say the old hosts. Only the host is
+     put forward, so everything else is still compared byte for byte. */
+  fs.writeFileSync(oldFile, String(execFileSync('git', ['show', `${BASE}:account-health/worker/src/standing.js`], { cwd: HERE, maxBuffer: 1 << 26 }))
+    .replace(/https:\/\/(?:tools|locus)\.go-mobius-digital\.com/g, 'https://mobiuslocus.com'));
   OLD = await import(pathToFileURL(oldFile).href);
 } catch (e) { console.log(`SKIP old-vs-new: the base commit ${BASE} is not in this clone (${String(e.message).split('\n')[0]})`); }
 finally { try { fs.unlinkSync(oldFile); } catch {} }

@@ -189,7 +189,7 @@ await check('approve with send: sendReport posts How we read it first, By platfo
   assert.ok(text.includes(`${BUL} MER (whole store): *3.02x* (was 2.73x)`), text);
   assert.ok(text.includes(['*By platform* (Triple Whale attributed)', `${BUL} Meta: $3,500 spent, 2.40x ROAS`, `${BUL} Google: $600 spent, too few orders to read`].join('\n')), text);
   assert.ok(!/aMER|Contribution margin/.test(text), 'no aMER; no CM without the frozen in_posts switch');
-  assert.match(text, /<https:\/\/locus\.go-mobius-digital\.com\/profit\/v6\/report\.html\?t=[0-9a-f]{32}&period=weekly&start=2026-11-16\|Open the full report>/);
+  assert.match(text, /<https:\/\/mobiuslocus\.com\/profit\/v6\/report\.html\?t=[0-9a-f]{32}&period=weekly&start=2026-11-16\|Open the full report>/);
   const rep = summaryNow(); assert.equal(rep.status, 'sent'); assert.equal(rep.summary, 'A good week: sales up 14% on flat spend.\nWe hold Meta and pull Google back.');
 });
 
