@@ -74,6 +74,34 @@ export function moveList(calls) {
   return (Array.isArray(calls) ? calls : []).filter(c => c && c.objectName).slice().sort((a, b) => rank(a) - rank(b));
 }
 
+/** The moves on today's live budget. The check-in priced each move on the budget it read (action.before); a budget
+    changed in the log since then makes that "from" stale. rows: the change log, newest first (metrics.changes).
+    A campaign whose newest logged budget change ends on a different figure gets its move rebuilt from that figure at
+    the same step (Raise 25%: $8,400/day to $10,500/day) and carries { rebased: { at, from } }. -> calls (new objects) */
+const BUDGET_RX = /\bbudget \$([\d,]+(?:\.\d+)?)\/day to \$([\d,]+(?:\.\d+)?)\/day/i;
+const num = s => +String(s).replace(/,/g, '');
+const dollars = v => '$' + Math.round(v).toLocaleString('en-US');
+export function liveBudget(rows, call) {
+  for (const r of Array.isArray(rows) ? rows : []) {
+    if (!r || (r.category && r.category !== 'budget')) continue;
+    const same = call.objectId && r.objectId ? String(r.objectId) === String(call.objectId) : !!r.objectName && r.objectName === call.objectName;
+    const m = same ? BUDGET_RX.exec(String(r.summary || '')) : null;
+    if (m) return { at: r.at || null, from: num(m[1]), to: num(m[2]) };
+  }
+  return null;
+}
+export function liveMoves(calls, rows) {
+  return (Array.isArray(calls) ? calls : []).map(c => {
+    const a = c && c.action;
+    if (!a || !okNum(a.before) || !okNum(a.after) || +a.before <= 0) return c;
+    const lb = liveBudget(rows, c);
+    if (!lb || !okNum(lb.to) || Math.round(lb.to) === Math.round(+a.before)) return c;
+    const after = Math.round(lb.to * (+a.after / +a.before));
+    const word = String(a.summary || '').split(':')[0] || c.label || 'Move';
+    return { ...c, action: { ...a, before: lb.to, after, summary: `${word}: ${dollars(lb.to)}/day to ${dollars(after)}/day` }, rebased: { at: lb.at, from: +a.before } };
+  });
+}
+
 /** Where Approve lives: the War Room check-in in the app (the same link account-health standing.js sends in the 3 hour DM). */
 export function approveHref(brandId, slot) {
   return '../?open=warlive&act=all' + (slot ? '&standing=' + encodeURIComponent(slot) : '') + (brandId ? '&brand=' + encodeURIComponent(brandId) : '');

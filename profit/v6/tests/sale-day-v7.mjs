@@ -98,6 +98,66 @@ await ok('moveList: raises first, then cuts, then holds; approveHref is the War 
   assert.equal(VM.callTone({ kind: 'cut', expired: true }), null);
 });
 
+await ok('liveMoves: a move starts from the budget the change log ends on, at the same step', () => {
+  const calls = [{ objectId: 'c1', objectName: 'BFCM 2026', kind: 'raise', label: 'Raise 25%', action: { kind: 'raise', summary: 'Raise 25%: $7,500/day to $9,375/day', before: 7500, after: 9375 } },
+    { objectId: 'c2', objectName: 'Evergreen', kind: 'cut', label: 'Cut 20%', action: { summary: 'Cut 20%: $700/day to $560/day', before: 700, after: 560 } },
+    { objectId: 'c3', objectName: 'Leads', kind: 'hold', action: null }];
+  const rows = [ /* newest first */
+    { at: '2026-11-28T19:36:00Z', objectId: 'c1', category: 'budget', summary: 'Budget: campaign "BFCM 2026" budget $7,500/day to $8,400/day (+12%)' },
+    { at: '2026-11-28T13:12:00Z', objectId: 'c1', category: 'budget', summary: 'Budget: campaign "BFCM 2026" budget $6,000/day to $7,500/day (+25%)' },
+    { at: '2026-11-28T15:00:00Z', objectName: 'Evergreen', category: 'budget', summary: 'Budget: campaign "Evergreen" budget $600/day to $700/day' },
+    { at: '2026-11-28T16:00:00Z', objectId: 'c9', category: 'budget', summary: 'Budget: campaign "Other" budget $1/day to $2/day' }];
+  const out = VM.liveMoves(calls, rows);
+  assert.equal(out[0].action.summary, 'Raise 25%: $8,400/day to $10,500/day');
+  assert.deepEqual([out[0].action.before, out[0].action.after], [8400, 10500]);
+  assert.equal(out[0].rebased.from, 7500);
+  assert.equal(out[1], calls[1], 'a log that ends on the check-in figure leaves the move alone');
+  assert.equal(out[2], calls[2]);
+  assert.equal(calls[0].action.before, 7500, 'the input is not changed');
+  assert.deepEqual(VM.liveMoves(null, rows), []);
+});
+await ok('the sample log agrees with the moves in every state (default, hold, cut, worst)', () => {
+  for (const q of ['', 'hold', 'cut', 'worst']) {
+    globalThis.location = { search: '?v7=1', hash: '#/brand/x/sale-day/index' + (q ? '?data=' + q : '') + '&at=14:30', pathname: '/', href: 'http://x/?v7=1' };
+    const b = live();
+    const rows = b.changes.rows;
+    for (const c of b.moves.calls) {
+      const lb = VM.liveBudget(rows, c);
+      if (c.action && lb) assert.equal(lb.to, c.action.before, `${q || 'default'}: ${c.objectName} starts from the logged budget`);
+      if (c.action && lb) assert.ok(!(lb.from === c.action.before && lb.to === c.action.after), `${q || 'default'}: the log never shows the waiting move as done`);
+      if (c.kind === 'cut' || c.kind === 'hold') assert.ok(!lb || lb.to <= lb.from, `${q || 'default'}: no logged raise on ${c.objectName}, which the check-in ${c.kind}s`);
+    }
+    if (q === 'cut' || q === 'hold') assert.ok(!rows.some(r => r.category === 'budget' && /Past buyers/.test(r.objectName || '')), q + ': no cap raise inside the campaign');
+    const root = draw(b);
+    const moves = root.byClass('sd7-moves')[0];
+    assert.equal(root.byClass('sd7-rebased').length, 0, (q || 'default') + ': the sample needs no rebase');
+    if (q === '') assert.match(moves.textContent, /Raise 25%: \$7,500\/day to \$9,375\/day/);
+  }
+  look();
+});
+await ok('cut state: spend ahead of the plan tick puts a warning on the spend tile and the pace bar', () => {
+  globalThis.location = { search: '?v7=1', hash: '#/brand/x/sale-day/index?data=cut&at=14:30', pathname: '/', href: 'http://x/?v7=1' };
+  const root = draw(live());
+  const t = root.byClass('sd7-hot')[0];
+  assert.ok(t, 'the spend tile carries the warning');
+  assert.match(t.textContent, /Above plan by \$[\d,]+/);
+  const bars = root.byClass('sd7-pace')[0].byClass('sd7-fill');
+  assert.ok(bars[1].className.split(' ').includes('bad'), 'the spend bar warns');
+  look();
+  assert.equal(draw(live()).byClass('sd7-hot').length, 0, 'no warning when the money is paying');
+});
+await ok('hours: 12pm is a fixed axis label, the table has a total row; top ads show 4 or 6', () => {
+  look();
+  const root = draw(live({ now: NOW }));
+  const xl = root.byClass('sd7-hours')[0].byClass('l7-xl')[0];
+  if (xl) assert.ok(xl.byClass('sd7-x').some(x => x.textContent === '12pm'), '12pm is labelled');
+  const wall = root.byClass('l7-adwall')[0];
+  const n = wall.children.length;
+  assert.ok(n === 4 || n === 6 || n < 4, 'never 5 cards: ' + n);
+  assert.ok(wall.className.includes('sd7-n' + n));
+  assert.match(root.byClass('sd7-lad')[0].textContent, /Hold tick 2\.30x: from here to the 2\.60x, budgets stay put\./);
+});
+
 /* ---------- the page ---------- */
 await ok('team, sale day live: the question, the tile row, the call beside the ladder, then hours, pace, days, channels, ads', () => {
   look();
@@ -124,11 +184,11 @@ await ok('team, sale day live: the question, the tile row, the call beside the l
   const chip = root.byClass('sd7-vchip')[0];
   assert.ok(chip && /Check-in: Raises allowed/.test(chip.textContent), 'the verdict sits in the question block (shown on a phone)');
 });
-await ok('the tables keep what a phone row needs: Goal / Actual / Gap, and Ad spend for a channel with no credited sales', () => {
+await ok('the tables keep what a phone row needs: Goal / Actual / Gap / MER, and Ad spend for a channel with no credited sales', () => {
   look();
   const root = draw(live());
   const keeps = cls => root.byClass(cls)[0].all(c => c.tagName === 'TD' && c.className.split(' ').includes('keep')).map(c => c.getAttribute('data-label'));
-  assert.deepEqual([...new Set(keeps('sd7-days'))], ['Goal', 'Actual', 'Gap']);
+  assert.deepEqual([...new Set(keeps('sd7-days'))], ['Goal', 'Actual', 'Gap', 'MER']);
   assert.deepEqual([...new Set(keeps('sd7-ch'))], ['Ad spend', 'Credited sales', 'ROAS']);
   assert.ok(root.byClass('sd7-days')[0].all(c => c.tagName === 'TH').some(c => / \(today\)$/.test(c.textContent)), 'today reads "(today)"');
 });
@@ -165,7 +225,7 @@ await ok('a closed day: its own question, no brand clock; plain channel names; n
   const b0 = live();
   const b = sampleBundle({ brand, team: true, now: NOW, day: b0.sale.start });
   const root = draw(b);
-  assert.equal(h2s(root)[0], `Did ${SD.dayName(b.day)} pay off?`);
+  assert.equal(h2s(root)[0], 'Did the day hit its goal?');
   assert.ok(!/brand time/.test(root.byClass('sd7-strip')[0].textContent), 'no clock on a closed day');
   const on = root.byClass('sd7-pip').filter(p => p.className.split(' ').includes('on'));
   assert.equal(on.length, 1, 'the shown day is the one filled pip');

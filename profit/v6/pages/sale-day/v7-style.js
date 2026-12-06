@@ -59,6 +59,7 @@ export const SD7_CSS = `
 .l7.sd7 .sd7-mv-n { display: grid; gap: 2px; min-width: 0; }
 .l7.sd7 .sd7-mv-n b { font-size: 14px; font-weight: 600; color: var(--ink); overflow-wrap: anywhere; }
 .l7.sd7 .sd7-mv-n small { font-size: 13px; line-height: 1.45; color: var(--muted); }
+.l7.sd7 .sd7-mv-n small.sd7-rebased { color: var(--ink-2); }
 .l7.sd7 .sd7-mv-a { justify-self: end; display: inline-flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 600; color: var(--ink); font-variant-numeric: tabular-nums; text-align: right; }
 .l7.sd7 .sd7-mv-a .ic { width: 16px; height: 16px; flex: none; }
 .l7.sd7 .sd7-mv-a.good .ic { color: var(--good); } .l7.sd7 .sd7-mv-a.bad .ic { color: var(--bad); }
@@ -107,6 +108,8 @@ export const SD7_CSS = `
 .l7.sd7 .sd7-pb-h { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; font-size: 14px; color: var(--ink-2); }
 .l7.sd7 .sd7-pb-h .l7-num { font-size: var(--t3); font-weight: 700; color: var(--ink); font-variant-numeric: tabular-nums; }
 .l7.sd7 .sd7-pb-t { margin: 0; font-size: 13px; line-height: 1.45; color: var(--muted); font-variant-numeric: tabular-nums; }
+.l7.sd7 .sd7-pb-t.sd7-hot-t { margin-top: 12px; color: var(--bad); font-weight: 600; }
+.l7.sd7 .l7-tile.sd7-hot { outline: 1px solid color-mix(in oklab, var(--bad) 50%, transparent); outline-offset: -1px; }
 
 /* What changed today */
 .l7.sd7 .sd7-chl { list-style: none; margin: 4px 0 0; padding: 0; display: grid; }
@@ -115,6 +118,9 @@ export const SD7_CSS = `
 .l7.sd7 .sd7-chl time { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; padding-top: 2px; }
 .l7.sd7 .sd7-chs { display: grid; gap: 2px; min-width: 0; font-size: 14px; line-height: 1.4; color: var(--ink); overflow-wrap: anywhere; }
 .l7.sd7 .sd7-chs small { font-size: 12px; color: var(--muted); }
+
+/* the hour axis: the page picks the labelled hours (12pm always among them); the kit's fit pass must not hide them */
+.l7.sd7 .sd7-hours .l7-xl span.sd7-x { visibility: visible !important; }
 
 /* channels and days */
 .l7.sd7 .sd7-ch .l7-splitw { margin: 8px 0 16px; }
@@ -128,6 +134,12 @@ export const SD7_CSS = `
 .l7.sd7 .sd7-ads .l7-ad-none b { display: none; }
 .l7.sd7 .sd7-ads .l7-ad-none:has(~ .l7-ad-vid) > span { display: none; }
 .l7.sd7 .sd7-ads .l7-ad-vid { top: 8px; bottom: auto; left: 8px; right: auto; height: auto; }
+.l7.sd7 .sd7-ads .l7-ad-best { top: auto; bottom: 8px; left: 8px; right: auto; display: inline-flex; align-items: center; gap: 4px; } /* its own corner: never on top of the format pill on a narrow tile */
+.l7.sd7 .sd7-ads .l7-ad-best .ic { width: 12px; height: 12px; }
+.l7.sd7 .sd7-ads .l7-adwall.sd7-n6 { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+.l7.sd7 .sd7-ads .l7-adwall.sd7-n4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+@media (max-width: 1100px) { .l7.sd7 .sd7-ads .l7-adwall.sd7-n6 { grid-template-columns: repeat(3, minmax(0, 1fr)); } .l7.sd7 .sd7-ads .l7-adwall.sd7-n4 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 767px) { .l7.sd7 .sd7-ads .l7-adwall.sd7-n6 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .l7.sd7 .sd7-ads .l7-ad-n { display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; text-overflow: ellipsis; overflow-wrap: anywhere; }
 .l7.sd7 .sd7-ads .l7-at-set > span:last-child { display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
 .l7.sd7 .sd7-days .l7-state, .l7.sd7 .sd7-days .sd7-quiet { font-size: 12px; }
@@ -135,11 +147,11 @@ export const SD7_CSS = `
 .l7.sd7 .sd7-days .l7-state .ic { width: 13px; height: 13px; }
 /* phone hit areas: 44px on the day buttons, the Chart / Table switch and sort headers */
 @media (max-width: 767px) {
-  .l7.sd7 .sd7-pips { gap: 8px; }
-  .l7.sd7 .sd7-pip { width: 36px; height: 36px; }
-  .l7.sd7 .sd7-pip::before { inset: -4px; }
+  .l7.sd7 .sd7-pips { gap: 6px; }
+  .l7.sd7 .sd7-pip { width: 44px; height: 44px; font-size: 14px; } /* the day button is the 44px target itself (measured at 390) */
+  .l7.sd7 .sd7-pip::before { inset: 0; }
   .l7.sd7 .l7-view-sw .l7-segc button { height: 36px; }
-  .l7.sd7 .l7-view-sw .l7-segc button::after { inset: -4px -2px; }
+  .l7.sd7 .l7-view-sw .l7-segc button::after { content: ''; position: absolute; inset: -8px -2px; } /* a 52px tall halo, 44px+ by an elementFromPoint measure */
   .l7.sd7 .l7-th { min-height: 44px; position: relative; }
 }
 
@@ -159,7 +171,7 @@ export const SD7_CSS = `
 /* stacked on a phone: Goal, Actual and Gap (days), Ad spend, Credited sales and ROAS (channels) stay in the row; names wrap */
 @container (max-width: 479.98px) {
   .l7.sd7 .sd7-ch .l7-tbl tr { grid-template-columns: minmax(0, 1fr) auto auto auto; gap: 2px 12px; }
-  .l7.sd7 .sd7-days .l7-tbl tr { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px 12px; }
+  .l7.sd7 .sd7-days .l7-tbl tr { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px 10px; }
   .l7.sd7 .sd7-days .l7-tbl tr > th { grid-column: 1 / -1; }
   .l7.sd7 .sd7-days .l7-tbl td.keep { align-items: flex-start; }
   .l7.sd7 .sd7-days .l7-tbl tbody th span, .l7.sd7 .sd7-ch .l7-tbl tbody th span { white-space: normal; overflow: visible; }

@@ -78,7 +78,7 @@ const CHANGES = [
   [10.4, 'Strategist', 'Budget: ad set "Past buyers" spend cap $600/day to $750/day', 'Past buyers', 'budget'],
   [11.1, 'Sam Rivera', 'Google: campaign "Search | Brand" budget $400/day to $500/day', 'Search | Brand', 'budget'],
   [12.3, 'Pat Doyle', 'Paused ad "Holiday tee | Still 3"', 'Holiday tee | Still 3', 'status'],
-  [13.6, 'Sam Rivera', 'Budget: campaign "BFCM 2026" budget $7,500/day to $8,400/day (+12%)', 'BFCM 2026', 'budget'],
+  [13.6, 'Sam Rivera', 'Budget: campaign "Holiday gifts | CBO" budget $1,000/day to $1,200/day (+20%)', 'Holiday gifts | CBO', 'budget'],
   [15.2, 'Pat Doyle', 'Turned on ad "Belt stack | Still 4"', 'Belt stack | Still 4', 'status'],
   [17.4, 'Sam Rivera', 'Klaviyo: sent "Last call: 50% off the second belt"', 'Email', 'email'],
   [19.1, 'Pat Doyle', 'Budget: ad set "Past buyers" spend cap $750/day to $900/day', 'Past buyers', 'budget'],
@@ -153,7 +153,11 @@ export function sampleBundle({ brand, day, variant = 'live', team = true, now = 
   const nowH = isToday ? hourIn(now, tz) + 0.5 : 24;
   const offset = (() => { const p = new Intl.DateTimeFormat('en-US', { timeZone: tz, timeZoneName: 'longOffset' }).formatToParts(new Date(shown + 'T12:00:00Z')).find(x => x.type === 'timeZoneName'); const m = /GMT([+-])(\d{2}):(\d{2})/.exec(p ? p.value : ''); return m ? (m[1] === '-' ? -1 : 1) * (+m[2] * 60 + +m[3]) : -360; })();
   const at = hh => new Date(Date.parse(shown + 'T00:00:00Z') + Math.round(hh * 60 - offset) * 60e3).toISOString();
-  const changes = { rows: CHANGES.filter(c => c[0] < nowH).map((c, i) => ({ id: 'sd_' + shown + '_' + i, at: at(c[0]), actor: c[1], summary: c[2], objectName: c[3], category: c[4], objectType: null, folded: 0 })).reverse(),
+  /* the log agrees with the check-in in every state: on &data=cut and &data=hold no raise sits on the campaigns the
+     check-in cuts or holds (BFCM 2026 and its Past buyers set); the move's "from" is the budget the log ends on */
+  const dq = typeof location !== 'undefined' ? /[?&]data=(hold|cut)\b/.exec(String(location.hash) + String(location.search)) : null;
+  const held = dq && team && isToday ? ['BFCM 2026', 'Past buyers'] : [];
+  const changes = { rows: CHANGES.filter(c => c[0] < nowH && !(c[4] === 'budget' && held.includes(c[3]))).map((c, i) => ({ id: 'sd_' + shown + '_' + i, at: at(c[0]), actor: c[1], summary: c[2], objectName: c[3], category: c[4], objectType: null, folded: 0 })).reverse(),
     capped: false, asOf, state: 'ok', stateNote: null };
   const metaSales = credit.rows[0].revenue, metaSpend = spendRows[0].value;
   const ads = ADS.map(([name, media, adset, share, roas], i) => {
@@ -201,7 +205,9 @@ export function sampleBundle({ brand, day, variant = 'live', team = true, now = 
     if (moves) { moves.calls[0].objectName = LONG; moves.calls[1].objectName = 'Evergreen|CBO|AllProducts|Broad|Advantage+Audience|Purchase|7dClick1dView'; moves.calls[0].action.summary = 'Raise 25%: $12,480/day to $15,600/day'; }
     if (ads[0]) ads[0].name = 'BFCM-2026_UGC_JessicaMontgomery-Fitzgerald_Hook3_RealisticReaction_4x5_v12_FINAL';
     if (ads[0]) ads[0].adsetName = LONG;
-    if (changes.rows[0]) changes.rows[0].summary = 'Budget: campaign "' + LONG + '" budget $12,480.00/day to $15,600.00/day (+25%)';
+    /* the newest change set the budget the waiting move starts from, so the log never shows the move as done */
+    if (changes.rows[0]) Object.assign(changes.rows[0], { summary: 'Budget: campaign "' + LONG + '" budget $9,984.00/day to $12,480.00/day (+25%)', objectName: LONG, category: 'budget' });
+    if (moves) Object.assign(moves.calls[0].action, { before: 12480, after: 15600 });
   }
   return { now, war, sale, today, day: shown, isToday, dayM, saleM, hours, credit, changes, ads: { rows: ads, state: 'ok', stateNote: null, asOf }, call, moves,
     goal: { value: 2.6, name: 'Sale goal 2.60x', rung: 'sale' }, breakEven: { value: 2.0, name: 'Break-even 2.00x' }, spendFails: [], asOf };
