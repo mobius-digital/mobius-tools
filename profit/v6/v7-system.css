@@ -1300,3 +1300,8 @@ button.l7-ad:focus-visible, button.l7-sr-score:focus-visible { outline: 2px soli
 
 /* the campaigns table grows with its rows: no scroller inside the card */
 .l7-camps .l7-tbl { max-height: none; }
+/* the sheet's small picture frame keeps only the format word */
+.l7-sh-top .l7-ad-none small { display: none; }
+.l7-sh-top .l7-ad-none { padding: 12px; }
+/* the same gap under the hero row as between every other card */
+.l7-meta > .l7-top + .l7-rows { margin-top: var(--gap); }
