@@ -12,10 +12,12 @@
      2. The ads (wide): the wall of real pictures, biggest spend first; a video plays in place; each card says its goal
         state in words, its two numbers by the brand's goal measure and how much of its ad set it carries. Chips filter
         (the address keeps them, ?show=meeting,under), sort, Show all. A card opens the ad's sheet: the ad, its numbers,
-        then its AD SET (the ad set first rule: the set's scorecard and its other ads), then Turn off or on (write.js
-        meta.check and meta.write through edit.js, so the Change Log has it with Undo).
+        then its AD SET (the ad set first rule: the set's scorecard and its other ads), then Pause or Turn on (v7-write.js
+        metaSwitch: meta.check then meta.write, the Change Log with Undo in the toast; a house rule opens the full sheet)
+        and Make a new version (a Production card through prod.create and prod.save, the board's own New card writes).
      3. Wearing out (wide, a table of 5 columns): every ad with $50 or more spent, CTR and frequency last 7 days against
-        the 7 before; the words are Refresh, never Cut (above goal, or the main ad of a working set: keep it running).
+        the 7 before; the words are Refresh, never Cut (above goal, or the main ad of a working set: keep it running). Refresh is a
+        button: it opens Make a new version for that ad.
      4. Paired cards: what wins by angle, format or type (ranked bars, share of spend against share of sales), and when
         ads tire here (cost per sale by age, the goal in the answer).
    Attribution: sales, ROAS, cost per sale are the picked model (Triple Whale unless the brand has none); spend, CTR and
@@ -23,7 +25,7 @@
 
 import { h, ic } from '../../kit/v7-dom.js';
 import { numText } from '../../kit/number.js';
-import { keepFocus, card, tile, stateChip, btn, sheet7, table7, adSetRow, adTile, adWall, pageAsk, rankBars, barChart, seg, chip, select7, spark, metricPop, statGrid, stateBox, skeleton7, srcBadge } from '../../kit/v7.js';
+import { keepFocus, card, tile, stateChip, btn, sheet7, table7, adSetRow, adTile, adWall, pageAsk, rankBars, barChart, seg, chip, select7, spark, metricPop, statGrid, stateBox, skeleton7, srcBadge, field, toast7 } from '../../kit/v7.js';
 import { videoPlayer } from '../../kit/admedia.js';
 import { isSample, settingNow, saveSetting } from '../../data.js';
 import { setWriter } from '../../write.js';
@@ -31,9 +33,14 @@ import { localDate, adRowsWindow } from '../../window.js';
 import { headSource, headAsOf, SHELF } from '../../heads.js';
 import { adCreatives } from '../../metrics.js';
 import { openAdPanel } from '../ads/detail.js';
-import { openEdit } from '../ads/edit.js';
+import { metaSwitch } from '../ads/v7-write.js';
+import { applyEdit } from '../ads/edit-model.js';
 import { controlsFor } from '../ads/v7-model.js';
 import { sampleWrite, sampleObjects } from '../ads/write-sample.js';
+import { sampleWrite as sampleProdWrite } from './sample.js';
+import { send as prodSend, why as prodWhy } from './reads.js';
+import { canWrite as canMakeCards } from './model.js';
+import { checkNewCard, newCardWrites } from './board7-model.js';
 import { creativeFor, goalsFor, watchFor, aovOf } from './ww/reads.js';
 import { watchSummary, verdict, sortWatch, paintLater, WATCH_MIN } from './ww/watch.js';
 import { tileModel, goalState, STATE_LABEL, groupRows, groupOf, groupName, GROUPS, SORTS, sortAds, filterAds, modelFor, sourceLine, tireColumns, crossesAt, weekColumns, hasGoal, goalWords, freshNow, applyThumbs } from './ww/model.js';
@@ -56,7 +63,8 @@ const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct
 const md = d => (d ? MON[+d.slice(5, 7) - 1] + ' ' + +d.slice(8, 10) : '');
 const winText = w => (!w ? '' : w.forToday ? 'Yesterday' : !w.label || w.label === w.dates ? w.dates || '' : w.label);
 const plural = (n, one, many) => n + ' ' + (n === 1 ? one : many || one + 's');
-const TONE = { meeting: 'good', under: 'bad', early: null, fading: 'bad' };
+/* Wearing out is a watch state, not a verdict: neutral. Red is for under goal only (audit 2026-12-06). */
+const TONE = { meeting: 'good', under: 'bad', early: null, fading: null };
 const WORDS = { meeting: 'Meeting goal', under: 'Under goal', early: 'Too early to judge', fading: 'Wearing out' };
 
 /** A number against its goal: an arrow and a word with the color, never color alone. */
@@ -102,14 +110,16 @@ class Page {
     const q = new URLSearchParams(location.search);
     this.st = { states: new Set((q.get('show') || '').split(',').filter(x => x in WORDS)), sort: settingNow(SORT, 'spend'), all: false, group: 'angle', watch: null, fading: new Set() };
     this.controls = controlsFor(ctx.session, this.b, { failed: false });
+    this.makeCards = canMakeCards(ctx.session);
     this.rows = treeOf(this.ads);
-    this.editOpts = { brand: this.b, rows: this.rows, win: this.win, model: o.model, goal: o.goals.roas, goalCost: o.goals.cpa, onDone: () => {}, onUndo: () => {} };
+    this.editOpts = { brand: this.b, rows: this.rows, win: this.win, model: o.model, goal: o.goals.roas, goalCost: o.goals.cpa, onDone: e => this.landed(e), onUndo: e => this.landed(e) };
   }
 
   draw() {
     const src = [headSource({ id: this.line.logo || 'meta', name: 'Ad rows (' + this.line.text + ')', asOf: this.data.asOf, error: null, shelf: SHELF.nightly })];
     this.ctx.setHead({ asOf: headAsOf(src), sources: src });
-    if (isSample()) { setWriter(sampleWrite); sampleObjects(this.rows); }
+    /* the sample world sends nothing: Meta writes go to the ads sample writer, a new card to the production one */
+    if (isSample()) { setWriter((name, body, spec) => (String(name).startsWith('prod.') ? sampleProdWrite(name, body, spec) : sampleWrite(name, body, spec))); sampleObjects(this.rows); }
     this.wallCard = this.wall();
     this.watchCard = this.ads.length ? this.watch() : null;
     this.tilesRow = h('div', { class: 'l7-krow', role: 'group', 'aria-label': 'Creative health' });
@@ -127,9 +137,8 @@ class Page {
   }
 
   ask() {
-    const yest = this.win.forToday ? ' Showing yesterday: Meta sends ad rows once a night, so today has none yet.' : '';
+    /* the question only (shared fault 7: no explainer under it); Meta only, the badges say whose numbers */
     return pageAsk({ q: 'Which ads make money, and which are getting old?',
-      a: 'Meta ads only. Google sends no ad pictures and TikTok is read by campaign, so they are not here yet. Sales by ' + this.credit() + ', spend and clicks by Meta.' + yest,
       src: [srcBadge('meta'), srcBadge(this.line.logo === 'triple_whale' ? 'tw' : null)].filter(Boolean) });
   }
   credit() { return this.line.logo === 'triple_whale' ? 'Triple Whale' : this.line.logo === 'meta' ? 'Meta’s own count' : 'our own tracking'; }
@@ -142,31 +151,38 @@ class Page {
     const freshV = freshNow(this.data.weeks);
     const w = this.st.watch ? watchSummary(this.st.watch, this.ads, WATCH_MIN) : null;
     const total = this.ads.reduce((s, a) => s + (+a.spend || 0), 0);
+    /* each tile: label, number, one line (audit 2026-12-06). What a tile means sits in its pop-up or its title. */
+    const one = t => h('div', { class: 'l7-wn l7-ww-one' }, t);
     const tiles = [
-      tile({ label: 'Money on ads hitting goal', src: this.line.logo === 'triple_whale' ? 'tw' : 'meta', text: !hasGoal(this.goals) ? 'No goal' : meet ? meet.pct + '%' : '-',
-        sub: h('div', { class: 'l7-wn' }, !hasGoal(this.goals) ? (this.goals.notLoaded ? 'Goal not loaded' : 'No Meta goal set in Brand settings') : meet ? money(meet.spend) + ' of ' + money(total) + ', ' + plural(meet.n, 'ad') : 'No ad has met it yet'),
-        win: hasGoal(this.goals) ? 'Goal: ' + goalWords(this.goals) : winText(this.win), onClick: () => this.splitPop(split, total) }),
-      tile({ label: 'Ads wearing out', src: 'meta', text: !w ? '…' : w.judged ? String(w.fading) : '-',
-        sub: h('div', { class: 'l7-wn' }, !w ? 'Checking every ad with $50+ spend' : !w.done ? 'Checked ' + (w.read + w.failed) + ' of ' + w.watched : w.fading ? 'Holding ' + pct(w.share) + ' of spend' : 'Of ' + w.judged + ' checked, none is tiring'),
-        win: 'CTR down 20%+ with frequency up', onClick: () => this.watchCard && this.watchCard.scrollIntoView({ behavior: smooth(), block: 'start' }) }),
-      tile({ label: 'Money on new ads', src: 'meta', text: okN(freshV) ? pct(freshV) : '-',
-        sub: wk.some(x => x.fresh != null) ? spark({ points: wk.map(x => ({ label: 'Week of ' + md(x.date), value: x.fresh || 0 })), fmt: v => pct(v), label: 'Share of spend on new ads, 12 weeks' }) : null,
-        win: 'Ads under 14 days old, last 7 days; line is 12 weeks', onClick: () => this.weeksPop(wk) }),
-      tile({ label: 'Ads that spent', src: 'meta', text: t.count == null ? '-' : t.capped ? '400+' : String(t.count), win: winText(this.win),
-        sub: h('div', { class: 'l7-wn' }, money(total) + ' spent'), onClick: () => this.wallCard.scrollIntoView({ behavior: smooth(), block: 'start' }) }),
+      tile({ label: 'Money on ads hitting goal', text: !hasGoal(this.goals) ? 'No goal' : meet ? meet.pct + '%' : '-',
+        sub: one(!hasGoal(this.goals) ? (this.goals.notLoaded ? 'Goal not loaded' : 'Set a Meta goal in Brand settings') : meet ? money(meet.spend) + ' of ' + money(total) : 'No ad has met it yet'),
+        onClick: () => this.splitPop(split, total) }),
+      tile({ label: 'Ads wearing out', text: !w ? '…' : w.judged ? String(w.fading) : '-',
+        sub: one(!w ? 'Checking ads with $50+ spend' : !w.done ? 'Checked ' + (w.read + w.failed) + ' of ' + w.watched : w.fading ? pct(w.share) + ' of spend' : 'None of ' + w.judged + ' checked'),
+        onClick: () => this.watchCard && this.watchCard.scrollIntoView({ behavior: smooth(), block: 'start' }) }),
+      tile({ label: 'Money on new ads', text: okN(freshV) ? pct(freshV) : '-',
+        sub: wk.some(x => x.fresh != null) ? spark({ points: wk.map(x => ({ label: 'Week of ' + md(x.date), value: x.fresh || 0 })), fmt: v => pct(v), label: 'Share of spend on new ads, 12 weeks' }) : one('No weeks yet'),
+        onClick: () => this.weeksPop(wk) }),
+      tile({ label: 'Ads that spent', text: t.count == null ? '-' : t.capped ? '400+' : String(t.count),
+        sub: one(money(total) + ' spent'), onClick: () => this.wallCard.scrollIntoView({ behavior: smooth(), block: 'start' }) }),
     ];
+    const defs = [hasGoal(this.goals) ? 'Share of spend on ads meeting the goal (' + goalWords(this.goals) + '), ' + winText(this.win) + '. Open for the split.' : 'Set a Meta goal in Brand settings to judge the ads.',
+      'CTR down 20% or more with frequency up, last 7 days against the 7 before. Ads with $50 or more spent.',
+      'Share of spend on ads under 14 days old, last 7 days. The line is 12 weeks. Open for each week.',
+      'Meta ads that spent in ' + winText(this.win) + '.'];
+    tiles.forEach((x, i) => { x.title = defs[i]; });
     this.tilesRow.replaceChildren(...tiles);
   }
   splitPop(split, total) {
     const parts = split ? split.parts : [];
     metricPop({ title: 'Spend by goal state', value: total ? money(total) : '-', win: winText(this.win),
       rows: parts.map(p => ({ label: STATE_LABEL[p.id] || p.label, value: money(p.spend) + ' · ' + (p.pct != null ? p.pct + '%' : '-') + ' · ' + plural(p.n, 'ad') })),
-      text: hasGoal(this.goals) ? 'Judged on ' + goalWords(this.goals) + '. An ad is too early under 3 days live or under 2x the goal cost per sale spent.' : 'Set a Meta goal in Brand settings to judge the ads.' });
+      text: hasGoal(this.goals) ? 'Goal: ' + goalWords(this.goals) + '. An ad is too early under 3 days live or under 2x the goal cost per sale spent.' : 'Set a Meta goal in Brand settings to judge the ads.' });
   }
   weeksPop(wk) {
     metricPop({ title: 'New ads by week', value: wk.length ? String(wk.reduce((s, x) => s + x.launched, 0)) : '-', win: 'Last 12 weeks',
       rows: wk.slice().reverse().map(x => ({ label: 'Week of ' + md(x.date), value: plural(x.launched, 'new ad') + (x.fresh != null ? ' · ' + pct(x.fresh) + ' of spend on new ads' : '') })),
-      text: 'Meta needs new ads to keep finding people. A week with none shows up here first.' });
+      text: 'An ad is new for its first 14 days. Meta needs new ads to keep finding people; a week with none shows up here first.' });
   }
 
   /* ---------- 2. the wall ---------- */
@@ -175,7 +191,7 @@ class Page {
     this.wallTools = h('div', { class: 'l7-ww-tools' });
     this.wallMore = h('div', { class: 'l7-ww-more' });
     this.wallAns = h('p', { class: 'l7-ans' });
-    const c = card({ title: 'Every ad, biggest spend first', win: winText(this.win), cls: 'l7-ww-wallcard' });
+    const c = card({ title: 'Every ad, biggest spend first', cls: 'l7-ww-wallcard' });
     c.append(this.wallAns, this.wallTools, this.wallBody, this.wallMore);
     return c;
   }
@@ -258,6 +274,7 @@ class Page {
     const sibs = this.ads.filter(x => x.adsetId && x.adsetId === a.adsetId).sort((x, y) => y.spend - x.spend);
     const set = a.adset || {};
     const setSpend = this.setSpendOf(a) || 0;
+    const setNums = this.setNumsOf(a, sibs, setSpend);
     const pic = adTile({ ad: a, play: (ad, done) => videoPlayer(ad, { onClose: () => done() }) });
     pic.classList.add('l7-ww-shpic');
     const days = okN(a.age) ? Math.round(a.age) : null;
@@ -265,28 +282,99 @@ class Page {
       h('div', { class: 'l7-sh-tags' }, s ? stateChip(TONE[s], WORDS[s]) : null, days != null ? stateChip(null, plural(days, 'day') + ' live') : null, a.tags && a.tags.angle ? stateChip(null, 'Angle: ' + a.tags.angle) : null),
       h('p', { class: 'l7-wn' }, 'In ' + (set.name || a.adsetName || 'its ad set') + (a.campaign ? ', ' + a.campaign : '')),
       a.landingUrl ? h('a', { href: a.landingUrl, target: '_blank', rel: 'noopener noreferrer' }, a.landingUrl.replace(/^https?:\/\//, '').replace(/\/$/, '')) : null,
+      /* no badge on each number: one source line under the grid says whose numbers are whose (audit 2026-12-06) */
       statGrid([
-        { label: 'Spend', value: money(a.spend), src: 'meta' },
-        { label: 'Sales', value: a.obj === 'leads' ? 'Lead ad' : money(a.revenue), src: 'tw' },
-        { label: 'ROAS', value: goalCell(ratio(a.roas), toneOf(a.roas, g.roas, false), false), src: 'tw' },
-        { label: 'Cost per sale', value: goalCell(cents(a.cpa), toneOf(a.cpa, g.cpa, true), true), src: 'tw', sub: okN(a.platformPurchases) ? 'Meta claims ' + count(a.platformPurchases) + ' sales' : null },
-        { label: 'CTR (link)', value: pct(a.ctr, 2), src: 'meta' },
-        { label: 'Frequency', value: okN(a.frequency) ? (+a.frequency).toFixed(2) : 'No data', src: 'meta' }])));
+        { label: 'Spend', value: money(a.spend) },
+        { label: 'Sales', value: a.obj === 'leads' ? 'Lead ad' : money(a.revenue) },
+        { label: 'ROAS', value: goalCell(ratio(a.roas), toneOf(a.roas, g.roas, false), false) },
+        { label: 'Cost per sale', value: goalCell(cents(a.cpa), toneOf(a.cpa, g.cpa, true), true), sub: okN(a.platformPurchases) ? 'Meta claims ' + count(a.platformPurchases) + ' sales' : null },
+        { label: 'CTR (link)', value: pct(a.ctr, 2) },
+        { label: 'Frequency', value: okN(a.frequency) ? (+a.frequency).toFixed(2) : 'No data' }]),
+      h('p', { class: 'l7-ww-src' }, 'Spend, CTR, frequency: Meta. Sales, ROAS, cost per sale: ' + this.credit() + '.')));
     const row = this.st.watch && this.st.watch.find(r => r.ad.id === a.id);
     const tired = row && row.state !== 'failed' ? h('p', { class: 'l7-ww-tired' }, ic(row.state === 'fading' ? 'alert' : 'info'), verdict(row, g).text || 'Not wearing out: CTR held over the last 7 days.') : null;
     const share = this.shareOf(a);
     const setSec = a.adsetId ? h('section', { class: 'l7-shs' }, h('h3', null, 'Its ad set'), h('p', { class: 'l7-wn' }, 'Meta runs the set as one funnel: read the set before the ad.'),
-      adSetRow({ set: { name: set.name || a.adsetName || 'Ad set', state: this.setState(set),
-        stats: [{ label: 'Spend', value: money(setSpend), src: 'meta' }, { label: 'ROAS', value: goalCell(ratio(set.roas), toneOf(set.roas, g.roas, false), false), src: 'tw' }, { label: 'Per sale', value: goalCell(cents(set.cpa), toneOf(set.cpa, g.cpa, true), true), src: 'tw' }],
+      adSetRow({ set: { name: set.name || a.adsetName || 'Ad set', state: this.setState(setNums),
+        stats: [{ label: 'Spend', value: money(setSpend) }, { label: 'ROAS', value: goalCell(ratio(setNums.roas), toneOf(setNums.roas, g.roas, false), false) }, { label: 'Cost per sale', value: goalCell(cents(setNums.cpa), toneOf(setNums.cpa, g.cpa, true), true) }],
         note: share != null ? 'This ad took ' + Math.round(share * 100) + '% of the set’s spend' + (share >= 0.6 && sibs.length > 1 ? ': it opens the funnel for the others, so replace it with a new version rather than turn it off.' : '.') : null },
       ads: sibs.slice(0, 6).map(x => ({ name: x.name, thumb: x.thumb, video: x.mediaType === 'video', share: this.shareOf(x), tag: x.id === a.id ? 'This ad' : null,
         stats: [{ label: 'Spend', value: money(x.spend) }, { label: 'ROAS', value: goalCell(ratio(x.roas), toneOf(x.roas, g.roas, false), false) }], onClick: x.id === a.id ? null : () => this.openAd(x) })),
       more: sibs.length > 6 ? { text: 'and ' + (sibs.length - 6) + ' more in Ads', onClick: () => this.goAds() } : null })) : null;
-    const live = String(a.status || '').toUpperCase() === 'ACTIVE';
-    const foot = h('div', { class: 'l7-sh-foot' },
-      this.controls ? btn(live ? 'Turn this ad off' : 'Turn this ad on', { kind: live ? '' : 'yes', icon: 'edit', onClick: () => openEdit({ ...this.editOpts, row: { ...a, level: 'ad' }, start: 'status' }) }) : null,
-      btn('Days, placements and orders', { onClick: () => openAdPanel({ ad: a, adset: a.adsetId ? { id: a.adsetId, name: set.name || a.adsetName, spend: setSpend, roas: set.roas, cpa: set.cpa, purchases: set.purchases } : null, campaign: a.campaign ? { name: a.campaign } : null, siblings: sibs, goal: g.roas, goalCost: g.cpa, brand: this.b, win: this.win, model: this.model, onOpen: x => this.openAd(x) }) }));
-    sheet7({ title: a.name || 'Ad', wide: true, body: h('div', { class: 'l7-ww-sheet' }, top, tired, setSec, foot) });
+    const foot = h('div', { class: 'l7-sh-foot' });
+    const drawFoot = () => {
+      const live = String(a.status || '').toUpperCase() === 'ACTIVE';
+      const sw = this.controls ? btn(live ? 'Pause' : 'Turn on', { kind: live ? '' : 'yes', icon: live ? null : 'play', onClick: async () => {
+        sw.disabled = true;
+        /* the v7 tables' switch: meta.check, then meta.write (Change Log, Undo in the toast); a house rule opens the full sheet */
+        try { await metaSwitch(this.switchOpts(), this.rowOf(a)); } finally { if (sw.isConnected) sw.disabled = false; }
+      } }) : null;
+      foot.replaceChildren(...[sw,
+        this.makeCards ? btn('Make a new version', { icon: 'plus', onClick: () => this.makeVersion(a, row) }) : null,
+        btn('Days, placements and orders', { kind: 'quiet', onClick: () => openAdPanel({ ad: a, adset: a.adsetId ? { id: a.adsetId, name: set.name || a.adsetName, spend: setSpend, roas: setNums.roas, cpa: setNums.cpa, purchases: set.purchases } : null, campaign: a.campaign ? { name: a.campaign } : null, siblings: sibs, goal: g.roas, goalCost: g.cpa, brand: this.b, win: this.win, model: this.model, onOpen: x => this.openAd(x) }) })].filter(Boolean));
+    };
+    drawFoot();
+    this.footFor = { id: a.id, draw: drawFoot };
+    sheet7({ title: a.name || 'Ad', wide: true, body: h('div', { class: 'l7-ww-sheet' }, top, tired, setSec, foot), onClose: () => { this.footFor = null; } });
+  }
+  /** The set's ROAS and cost per sale: its own read, else worked out from its ads on screen (never "No data" under a
+      set whose ad shows a cost per sale). */
+  setNumsOf(a, sibs, setSpend) {
+    const set = a.adset || {};
+    const rev = sibs.reduce((n, x) => n + (okN(x.revenue) ? +x.revenue : 0), 0);
+    const buys = sibs.reduce((n, x) => n + (okN(x.purchases) ? +x.purchases : okN(x.cpa) && +x.cpa > 0 ? (+x.spend || 0) / +x.cpa : 0), 0);
+    const spend = sibs.reduce((n, x) => n + (+x.spend || 0), 0) || setSpend;
+    return { roas: okN(set.roas) ? +set.roas : spend > 0 && rev > 0 ? rev / spend : null,
+      cpa: okN(set.cpa) ? +set.cpa : buys > 0 ? spend / buys : null };
+  }
+  /* ---------- writes from the page ---------- */
+  rowOf(a) { const r = this.rows.flatMap(c => c.children).flatMap(s => s.children).find(x => String(x.id) === String(a.id)); return r || { ...a, level: 'ad' }; }
+  switchOpts() { return { ...this.editOpts, brand: this.b, editOpts: this.editOpts }; }
+  /** After a write or its Undo: the new status on the page's ads and tree, the open sheet's button, the wall. */
+  landed(e) {
+    if (!e || e.id == null) return;
+    applyEdit(this.rows, e);
+    const ad = this.ads.find(x => String(x.id) === String(e.id));
+    if (ad && e.status) ad.status = e.status;
+    if (this.footFor && String(this.footFor.id) === String(e.id) && document.body.contains(document.querySelector('.l7-ww-sheet'))) this.footFor.draw();
+  }
+  /** Refresh: a new Production card for this ad, filled in (name, type, the brief), through the board's own New card
+      writes (prod.create, then prod.save). The sheet shows what it will make; Create sends it. */
+  makeVersion(a, row) {
+    const vid = a.mediaType === 'video';
+    const r = row || (this.st.watch || []).find(x => x.ad.id === a.id);
+    const why = r && r.read && okN(r.read.ctrBefore) ? 'CTR fell from ' + pct(r.read.ctrBefore, 2) + ' to ' + pct(r.read.ctrAfter, 2) + ' over the last 7 days.' : '';
+    const f = { title: 'New version: ' + (a.name || 'ad'), act: this.b.id, format: vid ? 'Video' : 'Static', owner: '', due: '',
+      brief: ['Idea: a new version of "' + (a.name || 'this ad') + '". Keep what sells, change the hook and the first frame.',
+        'Why: ' + (why || 'people are seeing it often and clicking less.'),
+        'Ad: ' + (a.id ? 'Meta ad ' + a.id : '') + ((a.adset && a.adset.name) || a.adsetName ? ', in ' + ((a.adset && a.adset.name) || a.adsetName) : ''),
+        a.landingUrl ? 'Link: ' + a.landingUrl : null].filter(Boolean).join('\n') };
+    const name = field({ label: 'Card name', value: f.title, onInput: v => { f.title = v; } });
+    const ta = h('textarea', { class: 'l7-in l7-ww-ta', rows: '6', id: 'l7-ww-brief' });
+    ta.value = f.brief;
+    ta.addEventListener('input', () => { f.brief = ta.value; });
+    const brief = h('div', { class: 'l7-field' }, h('label', { for: 'l7-ww-brief' }, 'Brief'), ta);
+    const err = h('p', { class: 'l7-ww-err', role: 'alert', hidden: true });
+    let busy = false;
+    const go = btn('Create card', { kind: 'yes', icon: 'plus', onClick: async () => {
+      if (busy) return;
+      const chk = checkNewCard(f);
+      if (!chk.ok) { err.textContent = Object.values(chk.errors)[0]; err.hidden = false; return; }
+      busy = true; go.disabled = true; err.hidden = true;
+      const w = newCardWrites(f);
+      let made;
+      try { made = await prodSend('prod.create', w.create); }
+      catch (e) { busy = false; go.disabled = false; err.textContent = prodWhy(e); err.hidden = false; return; }
+      let note = '';
+      try { await prodSend('prod.save', w.save(made.id)); } catch (e) { note = ' The brief did not save: ' + prodWhy(e) + ' Add it on the card.'; }
+      sh.close();
+      toast7({ text: 'Card ' + (made.num ? '#' + made.num + ' ' : '') + 'is in Production, in Brief.' + note });
+    } });
+    const sh = sheet7({ title: 'Make a new version', body: h('div', { class: 'l7-ww-new' },
+      h('div', { class: 'l7-ww-newad' }, a.thumb ? h('img', { src: a.thumb, alt: '' }) : h('span', { class: 'l7-ww-ph', 'aria-hidden': 'true' }, ic(vid ? 'play' : 'image')),
+        h('span', null, h('b', null, a.name || 'Ad'), h('small', null, (vid ? 'Video' : 'Image') + ' · ' + money(a.spend) + ' spent'))),
+      name.el, brief, err,
+      h('div', { class: 'l7-sh-foot' }, go, btn('Cancel', { kind: 'quiet', onClick: () => sh.close() }))) });
   }
   setState(set) {
     const g = this.goals;
@@ -321,21 +409,32 @@ class Page {
       : s.fading ? plural(s.fading, 'ad is', 'ads are') + ' wearing out, holding ' + pct(s.share) + ' of spend. Make new versions; keep the ones still above goal running.'
       : 'None of the ' + s.judged + ' ads checked is wearing out.' + (s.close ? ' ' + plural(s.close, 'ad is', 'ads are') + ' slipping.' : '');
     if (!list.length) { this.watchBody.replaceChildren(s.done ? h('p', { class: 'l7-note' }, [s.few ? s.few + ' without enough recent days' : null, s.failed ? s.failed + ' not read' : null].filter(Boolean).join(', ') || 'CTR held on every ad checked.') : skeleton7('rows', { n: 3 })); return; }
-    const chg = v => (okN(v) ? (v >= 0 ? 'up ' : 'down ') + Math.round(Math.abs(v) * 100) + '%' : '');
+    const chg = v => (okN(v) ? (v >= 0 ? 'Up ' : 'Down ') + Math.round(Math.abs(v) * 100) + '%' : 'No data');
+    const two = (x, y, f) => (okN(x) && okN(y) ? f(x) + ' → ' + f(y) : 'No data');
+    const doBtn = r => {
+      const b = btn('Refresh', { kind: r.state === 'fading' ? '' : 'quiet', icon: 'plus', aria: 'Make a new version of ' + (r.name || 'this ad') });
+      b.title = r.say;
+      b.addEventListener('click', e => { e.stopPropagation(); this.makeVersion(r._a, r._r); });
+      return this.makeCards ? b : h('span', { class: 'l7-wn' }, r.state === 'fading' ? 'Refresh' : 'Watch');
+    };
+    /* one line per ad: 40px picture and name, the one button, CTR before → after, its change, frequency, spend */
     const cols = [
-      { key: 'name', label: 'Ad', keep: true, fmt: (v, r) => h('span', { class: 'l7-ww-adc' }, r.thumb ? h('img', { src: r.thumb, alt: '', loading: 'lazy' }) : h('span', { class: 'l7-ww-ph', 'aria-hidden': 'true' }, ic('image')), h('span', null, v)) },
-      { key: 'say', label: 'What to do', keep: true, fmt: (v, r) => h('span', { class: 'l7-ww-say' }, stateChip(r.state === 'fading' ? 'bad' : null, r.state === 'fading' ? 'Refresh' : 'Watch'), h('small', null, v)) },
-      { key: 'ctr', label: 'CTR', num: true, fmt: (v, r) => h('span', null, pct(r.read.ctrBefore, 2) + ' to ' + pct(r.read.ctrAfter, 2), h('small', { class: 'l7-wn' }, ' ' + chg(r.read.ctr))) },
-      { key: 'freq', label: 'Frequency', num: true, fmt: (v, r) => (okN(r.read.freqAfter) ? (+r.read.freqBefore).toFixed(2) + ' to ' + (+r.read.freqAfter).toFixed(2) : 'No data') },
+      { key: 'name', label: 'Ad', keep: true, fmt: (v, r) => h('span', { class: 'l7-ww-adc' }, r.thumb ? h('img', { src: r.thumb, alt: '', loading: 'lazy' }) : h('span', { class: 'l7-ww-ph', 'aria-hidden': 'true' }, ic('image')), h('span', { class: 'l7-ww-adn', title: v }, v)) },
+      { key: 'say', label: 'What to do', keep: true, fmt: (v, r) => doBtn(r) },
+      { key: 'ctr', label: 'CTR, 7 days before → last 7', num: true, fmt: (v, r) => two(r.read.ctrBefore, r.read.ctrAfter, x => pct(x, 2)) },
+      { key: 'chg', label: 'Change', num: true, fmt: (v, r) => chg(r.read.ctr) },
+      { key: 'freq', label: 'Frequency', num: true, fmt: (v, r) => two(r.read.freqBefore, r.read.freqAfter, x => (+x).toFixed(2)) },
       { key: 'spend', label: 'Spend', num: true, keep: true, fmt: money },
     ];
-    const trs = list.map(r => ({ id: r.ad.id, name: r.ad.name, thumb: r.ad.thumb, say: sayOf(verdict(r, this.goals).text), ctr: r.read.ctr, freq: r.read.frequency, spend: r.ad.spend, read: r.read, state: r.state, _a: r.ad }));
+    const trs = list.map(r => ({ id: r.ad.id, name: r.ad.name, thumb: r.ad.thumb, say: sayOf(verdict(r, this.goals).text), ctr: r.read.ctr, chg: r.read.ctr, freq: r.read.frequency, spend: r.ad.spend, read: r.read, state: r.state, _a: r.ad, _r: r }));
     /* six rows, then Show all; under 900px the same rows stack (picture and name, the call, then CTR, frequency, spend) */
     const all = this.st.watchAll || trs.length <= 6;
     const shown = all ? trs : trs.slice(0, 6);
-    const stack = h('ul', { class: 'l7-ww-stack', 'aria-label': 'Ads wearing out' }, ...shown.map(r => h('li', null, h('button', { type: 'button', class: 'l7-ww-srow', onClick: () => this.openAd(r._a) },
-      cols[0].fmt(r.name, r), cols[1].fmt(r.say, r),
-      h('dl', { class: 'l7-ww-snums' }, h('div', null, h('dt', null, 'CTR'), h('dd', null, cols[2].fmt(r.ctr, r))), h('div', null, h('dt', null, 'Frequency'), h('dd', null, cols[3].fmt(r.freq, r))), h('div', null, h('dt', null, 'Spend'), h('dd', null, money(r.spend))))))));
+    /* a phone: the same rows stacked; the row opens the ad, the button makes the new version (never a button in a button) */
+    const stack = h('ul', { class: 'l7-ww-stack', 'aria-label': 'Ads wearing out' }, ...shown.map(r => h('li', { class: 'l7-ww-sli' },
+      h('button', { type: 'button', class: 'l7-ww-srow', onClick: () => this.openAd(r._a) }, cols[0].fmt(r.name, r),
+        h('dl', { class: 'l7-ww-snums' }, h('div', null, h('dt', null, 'CTR'), h('dd', null, cols[2].fmt(r.ctr, r), h('small', null, chg(r.read.ctr)))), h('div', null, h('dt', null, 'Frequency'), h('dd', null, cols[4].fmt(r.freq, r))), h('div', null, h('dt', null, 'Spend'), h('dd', null, money(r.spend))))),
+      h('div', { class: 'l7-ww-sdo' }, doBtn(r)))));
     const more = all ? null : h('div', { class: 'l7-ww-more' }, btn('Show all ' + trs.length, { kind: 'quiet', onClick: () => { this.st.watchAll = true; this.drawWatch(); } }));
     this.watchBody.replaceChildren(h('div', { class: 'l7-ww-wtbl' }, table7({ cols, rows: shown, density: 'comfy', caption: 'Ads wearing out', onRow: r => this.openAd(r._a) })), stack, more);
   }
@@ -343,24 +442,25 @@ class Page {
   /* ---------- 4. what wins, when ads tire ---------- */
   groupCard() {
     const body = h('div');
-    const c = card({ title: 'What kind of ad sells best', win: winText(this.win), cls: 'l7-ww-groups' });
     const ans = h('p', { class: 'l7-ans' });
     const draw = () => {
       const g = groupOf(this.st.group);
       const rows = groupRows(this.data[g.rollup]).filter(r => r.key !== 'Untagged' || rowsHave(this.data[g.rollup]));
       const best = rows.filter(r => !r.small && okN(r.roas)).sort((a, b) => b.roas - a.roas)[0];
       ans.textContent = !rows.length ? 'No ' + g.label.toLowerCase() + ' tags in this read.' : best ? groupName(g, best.key) + ' returns the most: ' + ratio(best.roas) + ' ROAS on ' + pct(best.spendShare) + ' of spend.' : 'No ' + g.label.toLowerCase() + ' has 30 sales yet, so none is called a winner.';
-      body.replaceChildren(rows.length ? rankBars({ label: 'ROAS by ' + g.label.toLowerCase(), rows: rows.slice(0, 8).map(r => ({ label: groupName(g, r.key), sub: plural(r.ads, 'ad') + ' · ' + pct(r.spendShare) + ' of spend, ' + pct(r.salesShare) + ' of sales', value: r.roas || 0, valueText: ratio(r.roas), chip: r.small ? stateChip(null, 'Small sample') : null })) }) : stateBox({ kind: 'empty', title: 'Nothing tagged', text: 'Ads get an angle when their brief is filed in Asana.' }));
+      body.replaceChildren(rows.length ? rankBars({ best: false, label: 'ROAS by ' + g.label.toLowerCase(), rows: rows.slice(0, 8).map(r => ({ label: groupName(g, r.key), sub: plural(r.ads, 'ad') + ' · ' + pct(r.spendShare) + ' of spend, ' + pct(r.salesShare) + ' of sales', value: r.roas || 0, valueText: ratio(r.roas), chip: r.small ? stateChip(null, 'Small sample') : null })) }) : stateBox({ kind: 'empty', title: 'Nothing tagged', text: 'Ads get an angle when their brief is filed in Asana.' }));
     };
     const pick = seg({ items: GROUPS.filter(x => x.rollup).map(x => ({ id: x.id, label: x.label })), value: this.st.group, label: 'Group by', onChange: id => { this.st.group = id; draw(); } });
-    c.append(ans, h('div', { class: 'l7-ww-seg' }, pick), body);
+    /* the switch sits in the card's header row, not on a row of its own; the range is the page's, so no pill */
+    const c = card({ title: 'What kind of ad sells best', head: h('div', { class: 'l7-ww-seg' }, pick), cls: 'l7-ww-groups' });
+    c.append(ans, body);
     draw();
     return c;
   }
   tireCard() {
     const cols = tireColumns(this.data.fatigue);
     const cross = crossesAt(cols, this.goals.cpa);
-    const c = card({ title: 'How long an ad lasts', win: winText(this.win), cls: 'l7-ww-tire' });
+    const c = card({ title: 'How long an ad lasts', cls: 'l7-ww-tire' });
     c.append(h('p', { class: 'l7-ans' }, !cols.some(x => x.value != null) ? 'Not enough sales by age to say.' : cross ? 'Cost per sale crosses the ' + cents(this.goals.cpa) + ' goal in ' + cross.toLowerCase() + '. Have new versions ready before then.' : okN(this.goals.cpa) ? 'No age with enough sales is over the ' + cents(this.goals.cpa) + ' goal.' : 'No cost per sale goal, so no crossing point.'));
     if (cols.some(x => x.value != null)) c.append(barChart({ points: cols.map(x => ({ label: x.label, value: x.value || 0, tip: { t: x.label, v: cents(x.value), s: plural(x.ads, 'ad') + ', ' + money(x.spend) + (x.small ? ', small sample' : '') } })), axis: v => '$' + Math.round(v), best: false, inWell: true, height: 220 }));
     return c;

@@ -3,7 +3,6 @@
 export const LIB7_CSS = `
 .l7-lib { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--gap); }
 .l7-lib > *, .l7-lib-card > * { min-width: 0; }
-.l7-lib .l7-krow .l7-tile.still { cursor: default; }
 .l7-lib-acts { display: flex; flex-wrap: wrap; gap: 8px; margin-left: auto; }
 .l7-lib-acts a.l7-btn { text-decoration: none; }
 .l7-lib-tabs { margin: 0 0 16px; }
@@ -24,8 +23,8 @@ export const LIB7_CSS = `
 @media (hover: hover) { .l7-lib-tile:hover .l7-lib-pic { transform: translateY(-2px); box-shadow: var(--sh-2); } }
 .l7-lib-tile:active .l7-lib-pic { transform: scale(.98); transition-duration: .08s; }
 .l7-lib-badge { position: absolute; left: 8px; top: 8px; padding: 3px 8px; border-radius: 999px; font-size: 12px; font-weight: 600; color: #fff; background: rgba(0,0,0,.62); backdrop-filter: blur(6px); }
-.l7-lib-t { font-size: 13px; font-weight: 600; line-height: 1.35; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-.l7-lib-m { font-size: 12px; color: var(--muted); }
+.l7-lib-t { font-size: 13px; font-weight: 600; line-height: 1.35; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; min-height: calc(2 * 1.35em); }
+.l7-lib-m { font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .l7-lib-note { font-size: 12.5px; line-height: 1.4; color: var(--ink-2); display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 .l7-lib-tile.new .l7-lib-pic { box-shadow: 0 0 0 2px var(--ember); }
 .l7-lib-art { padding: 18px; font-size: 17px; font-weight: 800; line-height: 1.15; text-align: center; color: #fff; text-wrap: balance; }
@@ -57,7 +56,4 @@ export const LIB7_CSS = `
   .l7-lib-acts { width: 100%; margin-left: 0; }
 }
 @media (prefers-reduced-motion: reduce) { .l7-lib-pic { transition: none; } .l7-lib-tile:hover .l7-lib-pic, .l7-lib-tile:active .l7-lib-pic { transform: none; } }
-.l7-lib .l7-krow .l7-lbl > span:first-child { white-space: normal; overflow: visible; text-overflow: clip; }
-.l7-lib .l7-krow .l7-lbl:has(.l7-src) { align-items: flex-start; }
-@media (min-width: 768px) and (max-width: 1099px) { .l7-lib .l7-krow { grid-template-columns: repeat(2, minmax(0, 1fr)); } .l7-lib .l7-krow .l7-tile:last-child:nth-child(odd) { grid-column: 1 / -1; } }
 `;

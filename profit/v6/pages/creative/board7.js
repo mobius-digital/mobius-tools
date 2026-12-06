@@ -18,15 +18,20 @@ import { send, why, mentionsFor } from './reads.js';
 import { query, setParam, said } from './sheet.js';
 import { VIEWS, VIEW_KEY, viewFrom, statusOf, canDrop, moveWithRollback, listGroups, monthGrid, shiftMonth, monthLabel, dueChip,
   FORMATS, checkNewCard, newCardWrites, shortDay, canDragWith } from './board7-model.js';
-import { openPanel, thumb, face, moveMenu } from './panel7.js';
+import { openPanel, thumb, moveMenu } from './panel7.js';
 import { BOARD7_CSS } from './board7-css.js';
-import { keepFocus } from '../../kit/v7.js';
+import { keepFocus, select7 } from '../../kit/v7.js';
 import { drawMentions, mentionCount } from './mentions7.js';
 
 const MINE = 'production.mine';
 const CAL_BY = 'production.calBy';
 const DOW = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 const FORMAT_ICON = { Static: 'image', Video: 'video', UGC: 'users', Carousel: 'carousel' };
+/** A person on a card: their first name in neutral ink (DESIGN 5g: a person is a name, never an initials avatar).
+    full: the whole name (the List view has the room). */
+const person = (name, { full = false } = {}) => (name
+  ? h('span', { class: 'b7-person', title: name }, full ? name : String(name).trim().split(/\s+/)[0])
+  : h('span', { class: 'b7-person none' }, full ? 'Nobody yet' : 'Nobody'));
 
 /** teamBoard7(root, ctx, data, { reread, alive, keep }): reread() -> a fresh board answer; alive() false once the
     page has gone; keep(sheet) hands the open panel to production.js so leaving the page closes it. */
@@ -115,21 +120,22 @@ export function teamBoard7(root, ctx, data, { reread: readBoard, alive = () => t
       b.addEventListener('click', () => { ment.open = !ment.open; draw(); if (ment.open) seen(); });
       return b;
     })());
-    let brandsRow = null;
+    /* the Agency board's brand pick sits in the same filter row, as one menu (it was a second row of chips) */
+    let brandSel = null;
     if (every) {
       const by = new Map();
       allCards().forEach(c => { if (c.act_id && c.board !== 'off') by.set(c.act_id, { name: c.brand || c.act_id, n: ((by.get(c.act_id) || {}).n || 0) + 1 }); });
-      const pickB = id => { st.brand = id; setParam('brand', id); draw(); };
-      const bc = (label, id, n) => { const b = h('button', { type: 'button', class: 'b7-chip', 'aria-pressed': String(st.brand === id) }, label, n != null ? h('b', null, String(n)) : null); b.addEventListener('click', () => pickB(st.brand === id ? null : id)); return b; };
-      brandsRow = h('div', { class: 'b7-chips b7-brands', role: 'group', 'aria-label': 'Brand' }, bc('Every brand', null),
-        ...[...by.entries()].sort((a, b) => a[1].name.localeCompare(b[1].name)).map(([id, x]) => bc(x.name, id, x.n)));
+      const opts = [{ value: '', label: 'Every brand' }, ...[...by.entries()].sort((a, b) => a[1].name.localeCompare(b[1].name)).map(([id, x]) => ({ value: id, label: x.name + ' (' + x.n + ')' }))];
+      const sel = select7({ value: st.brand || '', label: 'Brand', options: opts, onChange: v => { st.brand = v || null; setParam('brand', st.brand); draw(); } });
+      brandSel = h('div', { class: 'b7-brandsel' }, sel.el);
     }
     const back = keepFocus(barEl);
-    swap(barEl, views, chips, brandsRow, h('span', { class: 'sp' }),
-      w.total ? h('span', { class: 'b7-week' }, 'This week ', h('b', null, `${w.done} of ${w.total} ready`)) : null,
+    swap(barEl, views, chips, brandSel,
       /* a brand's board points to the team's board for every brand (Agency > Production), opened on this brand */
       !every ? h('a', { class: 'b7-chip b7-every', href: '#/agency/all/production/index?brand=' + encodeURIComponent(act) }, ic('grid'), 'Every brand’s board') : null,
-      write ? button('New card', { kind: 'primary', icon: 'plus', onClick: () => newCard() }) : null);
+      h('span', { class: 'b7-end' },
+        w.total ? h('span', { class: 'b7-week' }, 'This week ', h('b', null, `${w.done} of ${w.total} ready`)) : h('span'),
+        write ? button('New card', { kind: 'primary', icon: 'plus', onClick: () => newCard() }) : null));
     back();
   }
 
@@ -145,7 +151,7 @@ export function teamBoard7(root, ctx, data, { reread: readBoard, alive = () => t
       c.needs_client && c.board !== 'live' ? h('span', { class: 'b7-flag' }, ic('clock'), 'With the client') : null,
       h('div', { class: 'b7-meta' }, h('span', { class: 'num' }, '#' + c.num), every && !st.brand && c.brand ? h('span', { class: 'b7-bn', title: c.brand }, c.brand) : c.format ? h('span', null, c.format) : null,
         c.open_notes ? h('span', { class: 'b7-notes', title: c.open_notes + ' open notes', 'aria-label': c.open_notes + ' open notes' }, ic('edit'), String(c.open_notes)) : null,
-        h('span', { class: 'sp' }), chip ? h('span', { class: 'b7-due ' + chip.tone }, chip.text) : null, face(c.assignee, photos, 22)),
+        h('span', { class: 'sp' }), chip ? h('span', { class: 'b7-due ' + chip.tone }, chip.text) : null, person(c.assignee)),
       write ? more : null);
     el.addEventListener('click', e => { if (e.target.closest('.b7-more')) return; open(c); });
     el.addEventListener('keydown', e => {
@@ -199,6 +205,11 @@ export function teamBoard7(root, ctx, data, { reread: readBoard, alive = () => t
     swap(viewEl, el);
     el.scrollLeft = keepX;
     el.querySelectorAll('.b7-col').forEach(x => { const y = keepY[x.dataset.col]; if (y) x.querySelector('.b7-cards').scrollTop = y; });
+    /* columns that do not fit scroll sideways; the fade on an edge says more is there */
+    const edges = () => { const more = el.scrollWidth - el.clientWidth > 2; el.classList.toggle('fade-l', more && el.scrollLeft > 2); el.classList.toggle('fade-r', more && el.scrollLeft < el.scrollWidth - el.clientWidth - 2); };
+    el.addEventListener('scroll', edges, { passive: true });
+    requestAnimationFrame(edges);
+    if (typeof ResizeObserver === 'function') new ResizeObserver(edges).observe(el);
   }
 
   /* ---------- List ---------- */
@@ -209,7 +220,7 @@ export function teamBoard7(root, ctx, data, { reread: readBoard, alive = () => t
       thumb({ src: c.thumb, art: c.art, video: c.format === 'Video' || c.format === 'UGC' }),
       h('div', { class: 't', role: 'cell' }, h('b', null, c.title || 'Untitled card'), h('span', null, '#' + c.num + (c.format ? ' · ' + c.format : '') + (c.needs_client && c.board !== 'live' ? ' · With the client' : ''))),
       h('span', { class: 'b7-status c-status', role: 'cell' }, h('i', { class: 'b7-dot ' + c.board, 'aria-hidden': 'true' }), stt.label),
-      h('span', { class: 'b7-who', role: 'cell' }, face(c.assignee, photos, 22), h('span', null, c.assignee || 'Nobody')),
+      h('span', { class: 'b7-who', role: 'cell' }, person(c.assignee, { full: true })),
       h('span', { role: 'cell' }, chip ? h('span', { class: 'b7-due ' + chip.tone }, chip.text) : h('span', { class: 'b7-brand' }, 'No date')),
       h('span', { class: 'b7-brand c-brand', role: 'cell' }, c.brand || brandName),
       h('span', { class: 'c-more', role: 'cell' }, more));

@@ -13,6 +13,19 @@ ${R} .b7-dot.ready, ${R} .b7-dot.scheduled { background: var(--good); }
 ${R} .b7-dot.live { background: var(--brand); }
 
 /* ---------- the bar: views, filters, New card ---------- */
+/* one row: the view switch left, the filter chips, then the week's count beside New card (audit 2026-12-06) */
+${R} .b7-end { display: inline-flex; align-items: center; gap: var(--sp-3); margin-left: auto; }
+${R} .b7-bar .b7-chips { flex-wrap: nowrap; }
+${R} .b7-bar .b7-brandsel { min-width: 170px; }
+${R} .b7-bar .b7-brandsel .l7-dd { width: auto; min-width: 170px; }
+/* a person on a card is their first name in neutral ink (DESIGN 5g: no initials avatars) */
+${R} .b7-person { flex: none; font-size: var(--fs-12); color: var(--ink-2); font-weight: 500; white-space: nowrap; max-width: 12ch; overflow: hidden; text-overflow: ellipsis; }
+${R} .b7-card .b7-meta { flex-wrap: wrap; row-gap: 4px; }
+${R} .b7-person.none { color: var(--muted); font-weight: 400; }
+/* the board scrolls sideways when the columns do not fit: an edge fade says more is there */
+${R} .b7-board.fade-r { -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 56px), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 56px), transparent); }
+${R} .b7-board.fade-l { -webkit-mask-image: linear-gradient(90deg, transparent, #000 56px); mask-image: linear-gradient(90deg, transparent, #000 56px); }
+${R} .b7-board.fade-l.fade-r { -webkit-mask-image: linear-gradient(90deg, transparent, #000 56px, #000 calc(100% - 56px), transparent); mask-image: linear-gradient(90deg, transparent, #000 56px, #000 calc(100% - 56px), transparent); }
 ${R} .b7-bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2) var(--sp-3); }
 ${R} .b7-views { display: inline-flex; padding: 3px; gap: 2px; border-radius: 10px; background: var(--bg-sunk); box-shadow: inset 0 0 0 1px var(--line); }
 ${R} .b7-views button { display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 12px; border: 0; border-radius: 8px; background: transparent; color: var(--ink-2); font: inherit; font-size: var(--fs-13); font-weight: 500; cursor: pointer; transition: background-color 140ms ease, color 140ms ease, transform 140ms var(--ease-out); }
@@ -28,15 +41,17 @@ ${R} .b7-chip { display: inline-flex; align-items: center; gap: 6px; height: 30p
 ${R} .b7-chip b { font-weight: 600; color: var(--ink); font-variant-numeric: tabular-nums; }
 ${R} .b7-chip.bad b { color: var(--bad); }
 ${R} .b7-chip .ic { width: 14px; height: 14px; }
-${R} .b7-chip[aria-pressed="true"] { background: var(--ember-50, var(--selected)); color: var(--brand-ink); box-shadow: inset 0 0 0 1px var(--ember-500); }
+/* the selected chip is the kit's chip (Library, What works): one style for the same control, ink fill, never ember */
+${R} .b7-chip[aria-pressed="true"] { background: var(--act-bg); color: var(--act-ink); box-shadow: inset 0 0 0 1px var(--act-bg); }
+${R} .b7-chip[aria-pressed="true"] b { color: inherit; }
 ${R} .b7-chip:active { transform: scale(.97); }
 @media (hover: hover) { ${R} .b7-chip[aria-pressed="false"]:hover { background: var(--surface-2); } }
 ${R} .b7-week { font-size: var(--fs-12); color: var(--muted); white-space: nowrap; }
 ${R} .b7-week b { color: var(--ink); font-weight: 600; }
 
 /* ---------- Board ---------- */
-${R} .b7-board { display: flex; gap: 12px; overflow-x: auto; padding-bottom: 12px; scroll-snap-type: x proximity; scrollbar-width: thin; scrollbar-color: var(--line-strong) transparent; align-items: flex-start; }
-${R} .b7-col { flex: 1 1 0; min-width: 280px; max-width: 340px; display: flex; flex-direction: column; max-height: calc(100dvh - 230px); border-radius: 14px; background: var(--bg-sunk); scroll-snap-align: start; transition: box-shadow 140ms ease, background-color 140ms ease; }
+${R} .b7-board { display: flex; gap: 12px; overflow-x: auto; overscroll-behavior-x: contain; padding-bottom: 12px; scroll-snap-type: x proximity; scrollbar-width: thin; scrollbar-color: var(--line-strong) transparent; align-items: flex-start; }
+${R} .b7-col { flex: 1 1 0; min-width: 216px; max-width: 340px; display: flex; flex-direction: column; max-height: calc(100dvh - 230px); border-radius: 14px; background: var(--bg-sunk); scroll-snap-align: start; transition: box-shadow 140ms ease, background-color 140ms ease; }
 ${R} .b7-col.drop { background: var(--selected); box-shadow: inset 0 0 0 2px var(--ember-500); }
 ${R} .b7-col-h { display: flex; align-items: center; gap: 8px; height: 44px; padding: 4px 10px 0 14px; font-size: var(--fs-13); font-weight: 600; color: var(--ink); }
 ${R} .b7-col-h .n { color: var(--muted); font-weight: 500; font-variant-numeric: tabular-nums; }
@@ -241,11 +256,14 @@ ${R} .b7-day.drop { background: var(--selected); box-shadow: inset 0 0 0 2px var
 @media (max-width: 767px) {
   ${R} .b7-col { flex: 0 0 84vw; max-width: none; }
   ${R} .b7-col { max-height: none; }
-  ${R} .b7-week { display: none; }
+  ${R} .b7-bar .b7-chips { width: 100%; overflow-x: auto; scrollbar-width: none; padding: 2px; margin: -2px; }
+  ${R} .b7-bar .b7-chips::-webkit-scrollbar { display: none; }
+  ${R} .b7-bar .b7-chip { flex: none; }
+  ${R} .b7-bar .b7-brandsel { width: 100%; }
+  ${R} .b7-end { width: 100%; justify-content: space-between; margin-left: 0; }
   ${R} .b7-lhead { display: none; }
   ${R} .b7-row { grid-template-columns: 40px minmax(0, 1fr) auto auto; padding: 8px 10px; }
   ${R} .b7-row .c-status, ${R} .b7-row .c-brand, ${R} .b7-row .c-more { display: none; }
-  ${R} .b7-row .b7-who span { display: none; }
   ${R} .b7-day { min-height: 64px; padding: 4px 3px; }
   ${R} .b7-ev span:not(.num) { display: none; }
   ${R} .b7-ev { padding: 0 4px; justify-content: center; }

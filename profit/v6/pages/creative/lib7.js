@@ -5,9 +5,7 @@
    The page's question: what do we have to make the next ad with?
    Top to bottom (card size follows the data):
      1. The question line, which says what the library is: photos from the brand's folder and ads the team saved to copy.
-     2. One row of tiles: photos, added in the last 30 days, with people, waiting for tags, reference ads. A tile that
-        names a group filters the pictures to it.
-     3. The pictures (wide): Photos | Reference ads as tabs with counts, the folder link and Add in the card head.
+     2. The pictures (no count tiles: the tabs and chips already carry the counts, audit 2026-12-06) (wide): Photos | Reference ads as tabs with counts, the folder link and Add in the card head.
         Photos: search (sent to the server), People and Setting chips, a grid that keeps each photo's own shape.
         Reference ads: the saved ads, newest first, each with its note.
         A picture opens its sheet: the photo big with its tags and where it came from, or the reference with its
@@ -16,7 +14,7 @@
    writes stay in the tab; the sample photos show local product pictures (pages/_sample/ads). */
 
 import { h, ic } from '../../kit/v7-dom.js';
-import { keepFocus, card, tile, btn, sheet7, chip, tabs7, search7, field, stateBox, skeleton7, pageAsk, toast7 } from '../../kit/v7.js';
+import { keepFocus, card, btn, sheet7, chip, tabs7, search7, field, stateBox, skeleton7, pageAsk, toast7 } from '../../kit/v7.js';
 import { addStyles } from '../../kit.js';
 import { workers, APP_NAME } from '../../config.js';
 import { isSample, settingNow, saveSetting } from '../../data.js';
@@ -49,7 +47,7 @@ function run(el, ctx) {
   const alive = () => my === TICKET && ALIVE;
   if (isSample()) setWriter(sampleWrite);
   if (!ctx.brand) { el.replaceChildren(h('div', { class: 'l7' }, stateBox({ kind: 'empty', title: 'Pick a brand', text: "The library shows one brand's photos and saved ads. Pick a brand at the top." }))); return; }
-  el.replaceChildren(h('div', { class: 'l7 l7-lib' }, skeleton7('tiles', { n: 5 }), skeleton7('tiles', { n: 8 })));
+  el.replaceChildren(h('div', { class: 'l7 l7-lib' }, skeleton7('tiles', { n: 8 })));
   readAll(ctx.brand.id, { fresh: true }).then(d => { if (alive()) page(el, ctx, d, alive); },
     e => { if (alive()) el.replaceChildren(h('div', { class: 'l7' }, stateBox({ kind: 'error', title: 'The library did not load', text: why(e), action: 'Try again', onAction: () => run(el, ctx) }))); });
 }
@@ -70,7 +68,6 @@ function page(el, ctx, first, alive) {
   const srcOf = (x, i) => photoSrc(base, act, x) || (isSample() ? sampleSrc(i) : null);
   const filtered = () => !!(st.q || st.people !== 'all' || st.setting);
 
-  const tilesEl = h('div', { class: 'l7-krow' });
   const bodyEl = h('div', { class: 'l7-lib-body' });
   const tabsHost = h('div', { class: 'l7-lib-tabs' });
   const headActs = h('div', { class: 'l7-lib-acts' });
@@ -88,21 +85,6 @@ function page(el, ctx, first, alive) {
       const src = [headSource({ id: 'library', name: l && l.label ? l.label + ' (photo folder)' : 'Photo folder', asOf: p.data && p.data.synced_at, error: p.error || null, shelf: SHELF.hourly })];
       ctx.setHead({ asOf: headAsOf(src), sources: src });
     }
-  }
-
-  function drawTiles() {
-    const d = photos().data;
-    const c = d ? countRow(d) : [];
-    const val = id => { const x = c.find(r => r.id === id); return x && x.value != null ? x.value : null; };
-    const pick = fn => () => { setView('photos'); fn(); refilter(); drawFilters(); libCard.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' }); };
-    const t = (label, v, sub, onClick) => tile({ label, text: v == null ? '-' : num(v), sub: sub ? h('div', { class: 'l7-wn' }, sub) : null, onClick });
-    tilesEl.replaceChildren(
-      t('Photos', val('photos'), 'In the folder', pick(() => { st.people = 'all'; st.setting = ''; st.waiting = false; st.q = ''; })),
-      t('Added in 30 days', val('added'), 'By the date in the folder', null),
-      t('With people', val('people'), 'Show only these', pick(() => { st.people = 'yes'; st.waiting = false; saveSetting(PEOPLE_KEY, 'yes'); })),
-      t('Waiting for tags', val('waiting'), 'Tagged a few each hour', pick(() => { st.waiting = true; st.people = 'all'; })),
-      t('Reference ads', refCount(), 'Saved to copy from', () => { setView('refs'); libCard.scrollIntoView({ block: 'start' }); }));
-    [...tilesEl.querySelectorAll('div.l7-tile')].forEach(x => x.classList.add('still'));
   }
 
   function setView(v) {
@@ -275,7 +257,7 @@ function page(el, ctx, first, alive) {
           if (!alive()) return;
           toast7({ text: said('Note saved.') });
           drawNote(list.find(x => x.id === cur.id) || { ...cur, note: ta.value.trim() });
-          drawTiles(); drawTabs(); if (S().view === 'refs') drawRefs();
+          drawTabs(); if (S().view === 'refs') drawRefs();
         } catch (e) { toast7({ text: why(e) }); save.disabled = false; }
       } });
       noteBox.replaceChildren(h('h3', null, 'What to copy from it'), ta, h('div', { class: 'l7-lib-row' }, save));
@@ -307,7 +289,7 @@ function page(el, ctx, first, alive) {
         sh.close();
         setParam('v', 'refs');
         toast7({ text: said(r.already ? 'Already saved. It is on the list.' : 'Saved to Reference ads.') });
-        drawTiles(); drawTabs(); drawBody();
+        drawTabs(); drawBody();
       } catch (e) { url.setError(why(e)); }
       finally { busy = false; if (save.isConnected) save.disabled = false; }
     };
@@ -329,14 +311,14 @@ function page(el, ctx, first, alive) {
     try { await F.reread(); } catch (e) { if (alive()) toast7({ text: 'Could not read the library again: ' + why(e) }); return; }
     if (!alive()) return;
     if (filtered()) await readGrid({ fresh: true }); else { gridTicket++; grid = photos(); }
-    if (alive()) { head(); drawTiles(); drawTabs(); drawBody(); }
+    if (alive()) { head(); drawTabs(); drawBody(); }
   }
 
   head();
   el.replaceChildren(h('div', { class: 'l7 l7-lib' },
     pageAsk({ q: 'Photos and ads to make the next ad from', a: 'Photos from the brand’s folder, tagged by what is in them, and ads the team saved to copy from. Open one to see where it came from.' }),
-    tilesEl, libCard));
-  drawTiles(); drawTabs(); drawBody();
+    libCard));
+  drawTabs(); drawBody();
   if (st.people !== 'all') refilter({ fresh: true });
   const want = query().get('item');
   if (want) {

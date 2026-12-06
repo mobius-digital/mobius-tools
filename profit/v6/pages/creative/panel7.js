@@ -42,10 +42,14 @@ export function thumb({ src, art, video = false, alt = '' } = {}) {
 /** The owner's face (photo when the team has one) or an empty ring for nobody. */
 export function face(name, photos = {}, size = 22) {
   if (!name) return h('span', { class: 'b7-nobody', title: 'Nobody has it', 'aria-label': 'Nobody has it' }, ic('users'));
-  const a = avatar({ name, photo: photos[name] || null }, { size });
+  /* a photo when the team has one, else the first name in neutral ink (DESIGN 5g: never an initials avatar) */
+  if (!photos[name]) return h('span', { class: 'b7-person', title: name }, String(name).trim().split(/\s+/)[0]);
+  const a = avatar({ name, photo: photos[name] }, { size });
   a.title = name;
   return a;
 }
+/** A photo beside a name that is already written out, or nothing (no initials stand-in). */
+export const photoOf = (name, photos = {}, size = 22) => (name && photos[name] ? avatar({ name, photo: photos[name] }, { size }) : null);
 
 /** The Move to menu at an anchor. onPick(to). Arrow keys move, Enter picks, Esc closes. */
 export function moveMenu(anchor, card, onPick, { extra = [] } = {}) {
@@ -242,7 +246,7 @@ export function openPanel(ctx, card, { act, today, team = [], photos = {}, canWr
       if (r.key === 'status') val = h('span', { class: 'b7-status' }, h('i', { class: 'b7-dot ' + c.board, 'aria-hidden': 'true' }), r.value);
       else if (!canWrite || !r.edit) val = h('span', { class: 'ro' }, r.key === 'due' || r.key === 'launch' ? (shortDay(r.value) || 'No date') : r.value || 'Not set');
       else if (r.edit === 'owner') {
-        val = [face(r.value, photos, 24), select({ label: 'Owner', value: r.value, options: [{ value: '', label: 'Nobody yet' }, ...names.map(n => ({ value: n, label: n }))], size: 'sm',
+        val = [select({ label: 'Owner', value: r.value, options: [{ value: '', label: 'Nobody yet' }, ...names.map(n => ({ value: n, label: n }))], size: 'sm',
           onChange: v => run(null, 'prod.field', { id, owner: v }, v ? v + ' has it now.' : 'Nobody has it now.') })];
       } else if (r.edit === 'format') {
         val = select({ label: 'Type', value: FORMATS.includes(r.value) ? r.value : '', placeholder: 'Pick a type', options: FORMATS.map(f => ({ value: f, label: f })), size: 'sm',
@@ -371,7 +375,7 @@ export function openPanel(ctx, card, { act, today, team = [], photos = {}, canWr
       } } : null].filter(Boolean) : [];
     const editing = st.editing === x.id;
     return h('div', { class: 'b7p-c' + (x.kind === 'system' ? ' sys' : '') + (reply ? ' reply' : '') + (x.deleted ? ' gone' : ''), dataset: { c: x.id } },
-      avatar({ name: x.who || 'Someone', photo: photos[x.who] || null }, { size: reply ? 22 : 28 }),
+      photoOf(x.who, photos, reply ? 22 : 28),
       h('div', null,
         h('div', { class: 'h' }, h('b', null, x.who || 'Someone'), VERB[x.kind] && !reply ? h('span', { class: 'b7p-quiet' }, VERB[x.kind]) : null,
           x.created_at ? h('time', { datetime: x.created_at }, relativeTime(x.created_at)) : null,
@@ -424,7 +428,7 @@ export function openPanel(ctx, card, { act, today, team = [], photos = {}, canWr
     };
     const drawPick = () => {
       swap(pick, ...opts.map((n, i) => {
-        const b = h('button', { type: 'button', role: 'option', class: i === act0 ? 'act' : '', 'aria-selected': String(i === act0) }, avatar({ name: n, photo: photos[n] || null }, { size: 20 }), n);
+        const b = h('button', { type: 'button', role: 'option', class: i === act0 ? 'act' : '', 'aria-selected': String(i === act0) }, photoOf(n, photos, 20), n);
         b.addEventListener('pointerdown', e => { e.preventDefault(); choose(n); });
         return b;
       }));
