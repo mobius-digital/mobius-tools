@@ -44,7 +44,13 @@ const CSS = `
 /* overlap: the channel chips in a path */
 .cu7-chain { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; }
 .cu7-chain i { font-style: normal; color: var(--muted); }
+.cu7 .l7-th { white-space: nowrap; }
+/* path names are the answer: let them wrap, never cut */
+.cu7 .l7-rank-l b { white-space: normal; overflow: visible; text-overflow: clip; }
 .cu7 .l7-tile .l7-lbl > span:first-child { white-space: normal; overflow: visible; text-overflow: clip; }
+/* each channel on its own: three numbers stay on one line when the table stacks (the kit's stacked row holds two) */
+@container (max-width: 600px) { .cu7-chan .l7-tbl tr { grid-template-columns: minmax(0, 1fr) repeat(3, auto); } }
+@media (max-width: 767px) { .cu7-chan .l7-tbl tr { grid-template-columns: minmax(0, 1fr) repeat(3, auto); } }
 @media (max-width: 1000px) {
   .cu7-grid > [class*='cu7-w'] { grid-column: span 12; }
   .cu7-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }

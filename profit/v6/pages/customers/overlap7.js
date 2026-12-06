@@ -8,7 +8,8 @@
      combos     which channels reached the same orders, as an UpSet chart (kit comboBars: a dot per channel, bars by
                 orders). It replaced the Venn (12-06): a Venn reads for two or three channels at most and its areas
                 cannot be compared; the bars can, for any number of channels
-     paths      the most common paths as ranked bars, click order (pathRanking), beside each channel's own count
+     paths      which channel came first: paths across more than one channel as ranked bars, click order
+                (pathRanking), beside each channel's own count
    Same read and numbers as the old look: /api/hub/paths, Triple Whale linear (all clicks). Nothing is worked out here
    beyond shares. */
 
@@ -38,17 +39,6 @@ export function pathRanking(paths, ctx = {}, top = 8) {
   return { state: 'ok', rows, total, other: left > 0 ? { label: 'Every other path', orders: left, share: left / total } : null };
 }
 
-/** One plain sentence on what stands out: the most common path and its share, and how many orders clicked ads on
-    more than one channel (orders with an ad click minus the orders each channel had alone). null when there is no path. */
-export function overlapSentence(ov, rank) {
-  const topRow = rank && rank.rows && rank.rows[0];
-  if (!topRow || !ov || !ov.real) return null;
-  const solo = (ov.rows || []).reduce((t, r) => t + (r.solo || 0), 0);
-  const multi = Math.max(0, ov.real - solo);
-  const lead = `${topRow.label} is the most common path to an order, ${pctText(topRow.share)} of ${numText(ov.real, 'count')} orders with an ad click`;
-  return multi > 0 ? `${lead}; ${pctText(multi / ov.real)} clicked ads on more than one channel.` : `${lead}; no order clicked ads on more than one channel.`;
-}
-
 /** The channel combinations: paths.sets (each order once, by the set of channels it clicked), biggest first. */
 export function comboRows(paths, top = 10) {
   const sets = Array.isArray(paths && paths.sets) ? paths.sets.filter(s => Array.isArray(s.set) && s.set.length) : [];
@@ -68,7 +58,7 @@ function claimTiles(ov, when, P) {
   return h('div', { class: 'cu7-tiles', style: '--n:4', role: 'group', 'aria-label': 'Orders and claims, ' + when },
     one('Orders with an ad click', ov.real, null, count, [], 'Each order once, however many ads it clicked.'),
     one('Orders the channels claim', ov.claimed, null, count, per, 'Each channel counts every order it touched, so an order that clicked Meta and Google counts twice.'),
-    one('Counted twice', ov.doublePct, okN(ov.doublePct) ? '+' + pctText(ov.doublePct) : 'Not in yet', null, [['Claimed', count(ov.claimed)], ['Real', count(ov.real)]], 'How many more orders the channels claim together than there really were: claimed minus real, over real.'),
+    one('Extra claims', null, okN(ov.claimed) && okN(ov.real) ? count(Math.max(0, ov.claimed - ov.real)) : 'Not in yet', null, [['Claimed', count(ov.claimed)], ['Real', count(ov.real)], okN(ov.doublePct) ? ['Over the real count', '+' + pctText(ov.doublePct)] : null].filter(Boolean), 'Claims beyond the real order count: claimed minus real. One order clicked on three channels adds two.'),
     one('Store orders', ov.store, null, count, ov.store && !P.capped ? [['Had a paid ad click', pctText(ov.real / ov.store)]] : [], 'Every order in the range, with or without an ad click.'));
 }
 
@@ -91,11 +81,14 @@ function comboCard(P, when) {
 }
 
 function pathsCard(P, ov, when, mctx) {
-  const rank = pathRanking(P, mctx);
-  if (!rank.rows.length) return null;
-  const c = card({ title: 'Most common paths to an order', win: when, answer: overlapSentence(ov, rank) });
-  const rows = [...rank.rows, ...(rank.other ? [{ ...rank.other, chain: null, revenue: null, other: true }] : [])];
-  c.append(rankBars({ label: 'Most common paths', onPick: r => metricPop({ title: r.label, value: count(r.orders) + ' orders', win: when,
+  /* only paths across more than one channel: a single channel's orders are already a row in the combinations above */
+  const rank = pathRanking(P, mctx, 50);
+  const rows = rank.rows.filter(r => r.chain.length > 1).slice(0, 8);
+  if (!rows.length) return null;
+  const top = rows[0];
+  const c = card({ title: 'Which channel came first', win: when,
+    answer: `When buyers clicked more than one channel, ${top.label} was the most common order (${count(top.orders)} orders). Clicks read left to right, then the order.` });
+  c.append(rankBars({ label: 'Paths across more than one channel', onPick: r => metricPop({ title: r.label, value: count(r.orders) + ' orders', win: when,
     rows: [['Share of orders with an ad click', pctText(r.share)], r.revenue != null ? ['Sales on them', money(r.revenue)] : null].filter(Boolean),
     text: r.other ? 'Every path not in the list above.' : 'Ad clicks in the order they happened, then the order. Repeats in a row read once: Meta, Meta, Google reads Meta then Google.' }),
     rows: rows.map(r => ({ label: r.label, value: r.orders, valueText: count(r.orders), sub: pctText(r.share) + (r.revenue != null ? ' of orders, ' + money(r.revenue) + ' in sales' : ' of orders'),
@@ -107,9 +100,9 @@ function pathsCard(P, ov, when, mctx) {
 function channelsCard(ov, when) {
   if (!ov.rows.length) return null;
   const c = card({ title: 'Each channel on its own', win: when, answer: 'Orders each channel touched, and how many of those it had alone.' });
-  c.append(table7({ density: 'compact', caption: 'Orders per channel', sortKey: 'touched', cols: [
+  c.append(h('div', { class: 'cu7-chan' }, table7({ density: 'compact', caption: 'Orders per channel', sortKey: 'touched', cols: [
     { key: 'channel', label: 'Channel' }, { key: 'touched', label: 'Touched', num: true, fmt: count, keep: true }, { key: 'solo', label: 'Alone', num: true, fmt: count, keep: true },
-    { key: 'shared', label: 'With another', num: true, fmt: count }], rows: ov.rows }));
+    { key: 'shared', label: 'With another', num: true, fmt: count, keep: true }], rows: ov.rows })));
   return c;
 }
 
@@ -121,7 +114,9 @@ export function renderOverlapV7(page, ctx, P, ov, when) {
   box.append(cuAsk('overlap'));
   const grid = h('div', { class: 'cu7-grid' });
   const put = (node, w) => { if (node) { node.classList.add('cu7-w' + w); grid.append(node); } };
-  const claim = card({ title: 'Orders and what the channels claim', win: when });
+  const twice = okN(ov.claimed) && okN(ov.real) ? Math.max(0, ov.claimed - ov.real) : null;
+  const claim = card({ title: 'Orders and what the channels claim', win: when,
+    answer: twice ? `The channels claim ${count(ov.claimed)} orders; there were ${count(ov.real)}. That is ${count(twice)} extra claims (${pctText(twice / ov.real)} over the real count): the same orders counted again by a second channel.` : 'No order is claimed by more than one channel.' });
   claim.append(claimTiles(ov, when, P));
   put(claim, 12);
   put(comboCard(P, when), 12);

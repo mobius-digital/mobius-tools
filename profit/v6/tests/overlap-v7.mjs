@@ -57,7 +57,7 @@ look('v6');
 const { useFixtures, ok, done, NL } = await import('./_fixtures.mjs');
 const M = await import('../metrics.js');
 const { samplePaths } = await import('../pages/customers/sample.js');
-const { pathRanking, overlapSentence, comboRows } = await import('../pages/customers/overlap7.js');
+const { pathRanking, comboRows } = await import('../pages/customers/overlap7.js');
 const page = (await import('../pages/customers/overlap.js')).default;
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -82,7 +82,7 @@ const draw = name => {
 await ok('new look: the claim, then the channel combinations (UpSet, kit comboBars), then the paths; no Venn', () => {
   const { el, text } = draw('v7');
   const titles = el.all(n => n.tagName === 'H2').map(n => n.textContent);
-  assert.deepEqual(titles, ['Orders and what the channels claim', 'Which channels reached the same orders', 'Most common paths to an order', 'Each channel on its own']);
+  assert.deepEqual(titles, ['Orders and what the channels claim', 'Which channels reached the same orders', 'Which channel came first', 'Each channel on its own']);
   assert.equal(el.all(n => n.has('l7-combow')).length, 1, 'one combinations chart');
   assert.doesNotMatch(text, /cv-vbox|cv-vchip/, 'no Venn');
   assert.match(read('pages/customers/overlap7.js'), /comboBars/);
@@ -109,7 +109,7 @@ await ok('new look: no heat grid, no order source column, no ribbon, no "How to 
 await ok('the old look is unchanged: tiles, the ribbon with its order source column, the heat grid, How to read this', () => {
   const { text } = draw('v6');
   for (const s of ['Double counted orders', 'Top customer paths', 'order source', 'Channel overlap', 'Share of the row channel', 'How to read this']) assert.ok(text.includes(s), 'old look keeps: ' + s);
-  assert.doesNotMatch(text, /Most common paths to an order/);
+  assert.doesNotMatch(text, /Which channel came first/);
 });
 
 await ok('the attribution line stays Triple Whale linear (all clicks), in both looks', () => {
@@ -135,29 +135,29 @@ await ok('paths: ranked by orders, shares of every order with an ad click, the r
   r.rows.forEach(x => assert.ok(old.some(o => o.value === x.orders && o.revenue === x.revenue && o.chain.map(c => c.label).join('>') === x.chain.map(c => c.label).join('>'))));
 });
 
-await ok('paths drawn: ranked bars, the chain in click order, orders and share and sales on each row', () => {
+await ok('paths drawn: only paths across more than one channel (single channels are rows in the combinations), the chain in click order', () => {
   const { el } = draw('v7');
   const list = el.all(n => n.has('l7-rank'))[0];
   const rows = list.all(n => n.has('l7-rank-r'));
-  assert.equal(rows.length, 9, '8 paths and every other path');
-  const third = rows[2];
-  assert.equal(third.all(n => n.tagName === 'B')[0].textContent, 'Meta then Google');
-  assert.equal(third.all(n => n.has('l7-rank-v'))[0].textContent, '330');
-  assert.match(third.all(n => n.tagName === 'SMALL')[0].textContent, new RegExp('^' + Math.round(330 / P.orders * 100) + '% of orders, [$]31,680 in sales$'));
+  const multi = pathRanking(P, mctx, 50).rows.filter(r => r.chain.length > 1);
+  assert.equal(rows.length, Math.min(8, multi.length));
+  assert.ok(rows.every(r => !/ alone$/.test(r.all(n => n.tagName === 'B')[0].textContent)), 'no single channel path');
+  const first = rows[0];
+  assert.equal(first.all(n => n.tagName === 'B')[0].textContent, 'Meta then Google');
+  assert.equal(first.all(n => n.has('l7-rank-v'))[0].textContent, '330');
+  assert.match(first.all(n => n.tagName === 'SMALL')[0].textContent, new RegExp('^' + Math.round(330 / P.orders * 100) + '% of orders, [$]31,680 in sales$'));
 });
 
-await ok('the sentence: the top path and its share, and the orders on more than one channel, from the numbers only', () => {
-  const ov = M.overlapFrom(P, mctx), r = pathRanking(P, mctx);
-  const solo = ov.rows.reduce((t, x) => t + x.solo, 0);
-  const s = overlapSentence(ov, r);
-  assert.equal(s, `Meta alone is the most common path to an order, ${Math.round(2460 / ov.real * 100)}% of ${ov.real.toLocaleString('en-US')} orders with an ad click; ${Math.round((ov.real - solo) / ov.real * 100)}% clicked ads on more than one channel.`);
-  /* one channel only: says so; nothing to say: no sentence */
-  const one = { ...ov, rows: [{ solo: ov.real }] };
-  assert.match(overlapSentence(one, r), /no order clicked ads on more than one channel\.$/);
-  assert.equal(overlapSentence(ov, { rows: [] }), null);
-  assert.equal(overlapSentence({ real: 0, rows: [] }, r), null);
+await ok('the claim answers in orders: claimed, real, and the extra claims (never called orders)', () => {
+  const ov = M.overlapFrom(P, mctx);
+  const twice = ov.claimed - ov.real;
+  const s = `The channels claim ${ov.claimed.toLocaleString('en-US')} orders; there were ${ov.real.toLocaleString('en-US')}. That is ${twice.toLocaleString('en-US')} extra claims (${Math.round(twice / ov.real * 100)}% over the real count): the same orders counted again by a second channel.`;
   const { el } = draw('v7');
-  assert.equal(el.all(n => n.has('l7-ans')).map(n => n.textContent).find(x => x === s), s, 'the sentence answers the paths card');
+  assert.equal(el.all(n => n.has('l7-ans')).map(n => n.textContent).find(x => x === s), s);
+});
+
+await ok('each channel on its own keeps the With another column on every width', () => {
+  assert.match(read('pages/customers/overlap7.js'), /key: 'shared', label: 'With another'[^}]*keep: true/);
 });
 
 await ok('Customer value (new look) draws no Venn and reads no paths', () => {

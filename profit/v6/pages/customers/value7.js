@@ -57,7 +57,7 @@ function worthCard(ctx, d, t, curve, histWin, costWin) {
     { key: 'customers', label: 'Customers counted', num: true, fmt: v => (v == null ? 'All' : count(v)) }, { key: 'repeat', label: 'Ordered again', num: true, fmt: v => (v == null ? '' : pct(v)) }],
     rows: pts.map(p => ({ label: p.days === 0 ? 'First order' : p.days + ' days', ltv: p.ltv, customers: p.customers, repeat: p.repeat })) };
   c.append(h('div', { class: 'cu7-worth' }, figBox, h('div', null, withTable(chart, table, { label: 'Sales per customer as' }))));
-  c.append(h('p', { class: 'cu7-note' }, 'Bars: what a customer spent in total by that day, first order included, among customers old enough to have reached it. The line: ad spend over new customers, ' + costWin.toLowerCase() + '.'));
+  c.append(h('p', { class: 'cu7-note' }, 'Bars: what a customer spent in total by that day, first order included, among customers old enough to have reached it. The line: ad spend over new customers, ' + costWin + '.'));
   return c;
 }
 
@@ -91,10 +91,15 @@ function timingCard(ctx, d, histWin) {
     /* the open tail ("60+ days", "Over 26 weeks") spans far more time than one bar: it is said in words, not drawn */
     const shown = tm.points.filter(p => p.to != null), tail = tm.points.find(p => p.to == null);
     const when = p => (st.grain === 'week' ? (p.from === 0 ? 'in the first week after' : 'in ' + p.label.toLowerCase() + ' after') : p.from === 0 ? 'the same day as' : p.label + ' after');
-    say.textContent = `The busiest ${st.grain === 'week' ? 'week' : 'day'} for a ${nth(st.order)} order is ${when(top)} ${before} (${people(top.value)}, ${pct(top.value / tm.total)} of them).` + (okN(tm.median) ? ` Half come back within ${tm.median} days.` : '');
+    /* the headline reads the busiest WEEK on both views: one busy day (a same-day bump) is noise next to a week */
+    const wk = M.repeatDaysFrom(d.answer, { win: ctx.win }, { ...st, grain: 'week' });
+    const wTop = wk.state === 'ok' && wk.byDay ? wk.points[wk.top] : top;
+    const span = wTop.to != null ? (wTop.from === 0 ? 'within a week of' : `${wTop.from} to ${wTop.to} days after`) : when(wTop);
+    const line = `${nth(st.order)} orders land most often ${span} ${before} (${people(wTop.value)}, ${pct(wTop.value / (wk.total || tm.total))}).` + (okN(tm.median) ? ` Half come back within ${tm.median} days.` : '');
+    say.textContent = line[0].toUpperCase() + line.slice(1);
     const points = shown.map(p => ({ label: st.grain === 'week' ? String(p.from / 7 + 1) : String(p.from), value: p.value,
       tip: { t: st.grain === 'week' ? p.label + ' after ' + before : p.from === 0 ? 'Same day as ' + before : p.label + ' after ' + before, v: people(p.value), s: pct(p.value / tm.total) + ' of ' + nth(st.order) + ' orders' } }));
-    const chart = barChart({ points, axis: v => String(Math.round(v)), bestLabel: st.grain === 'week' ? 'Busiest week' : 'Busiest day', height: 200, labelEvery: st.grain === 'week' ? 4 : 7 });
+    const chart = barChart({ points, axis: v => String(Math.round(v)), best: st.grain === 'week' || !tm.byDay, bestLabel: 'Busiest week', height: 200, labelEvery: st.grain === 'week' ? 4 : 7 });
     body.replaceChildren(withTable(chart, { caption: nth(st.order) + ' orders by time since ' + before, cols: [{ key: 'label', label: st.grain === 'week' ? 'Weeks after' : 'Days after' }, { key: 'value', label: 'People', num: true, fmt: count }, { key: 'share', label: 'Share', num: true, fmt: pct }],
       rows: tm.points.map(p => ({ label: p.label, value: p.value, share: p.value / tm.total })) }, { label: 'Repeat timing as' }));
     note.textContent = (st.grain === 'day' ? 'Days after ' + before + ', 0 to 59. ' : 'Weeks after ' + before + ', 1 to 26. ') + count(tm.total) + ' people placed a ' + nth(st.order) + ' order' +

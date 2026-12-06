@@ -217,17 +217,6 @@
       ],
       "port": 8770,
       "autoPort": false
-    },
-    {
-      "name": "v6-static",
-      "runtimeExecutable": "python",
-      "runtimeArgs": [
-        "-m",
-        "http.server",
-        "8796"
-      ],
-      "port": 8796,
-      "autoPort": false
     }
   ]
 }
