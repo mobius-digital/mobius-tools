@@ -42,8 +42,9 @@ export function renderChannels7(el, ctx, d) {
   const plats = (d.series || []).filter(p => p.rows.length);
   const cs = chartSeries(plats, win.days || 30);
   let metric = 'sales';
-  const totals = k => cs.series.map(s => ({ s, v: s[k].reduce((a, v) => a + v, 0) })).sort((a, b) => b.v - a.v);
-  const answerFor = k => { const tt = totals(k); if (!tt.length || !tt[0].v) return 'No paid channel ' + (k === 'sales' ? 'got credit for sales' : 'spent') + ' in these dates.';
+  /* the answer reads the same numbers as the table under it (allChannels), so the two never disagree */
+  const paidRows = t.rows.filter(r => r.kind === 'paid');
+  const answerFor = k => { const key = k === 'sales' ? 'twSales' : 'spend'; const tt = paidRows.map(r => ({ s: { label: r.label }, v: +r[key] || 0 })).sort((a, b) => b.v - a.v); if (!tt.length || !tt[0].v) return 'No paid channel ' + (k === 'sales' ? 'got credit for sales' : 'spent') + ' in these dates.';
     const sum = tt.reduce((a, x) => a + x.v, 0);
     return tt[0].s.label + ' ' + (k === 'sales' ? 'brought the most sales' : 'took the most spend') + ', ' + money(tt[0].v) + ' of ' + money(sum) + ' (' + Math.round((tt[0].v / sum) * 100) + '%).'; };
   const pick = seg({ label: 'Show', value: 'sales', items: [{ id: 'sales', label: 'Sales' }, { id: 'spend', label: 'Spend' }], onChange: v => { metric = v; draw(); } });
@@ -85,10 +86,10 @@ export function renderChannels7(el, ctx, d) {
       { key: 'roas', label: 'ROAS', num: true, fmt: m('roas', ratio), keep: true },
       { key: 'cpa', label: 'CPA', num: true, fmt: m('cpa', money) },
       { key: 'aov', label: 'AOV', num: true, fmt: m('aov', money) },
-      { key: 'platformPurchases', label: 'Platform says', num: true, fmt: (v, r) => says(r) },
+      { key: 'platformPurchases', label: 'Orders, platform says', num: true, fmt: (v, r) => says(r) },
       { key: 'cpm', label: 'CPM', num: true, fmt: m('cpm', money) },
       { key: 'cpc', label: 'CPC', num: true, fmt: m('cpc', money) }] }),
-  h('p', { class: 'l7-note' }, ['Sales, Orders, ROAS, CPA and AOV: ' + credit + '. Spend, CPM, CPC and Platform says: each platform’s own.',
+  h('p', { class: 'l7-note' }, ['Sales, Orders, ROAS, CPA and AOV: ' + credit + '. Spend, CPM, CPC and Orders, platform says: each platform’s own.',
     !t.lastClick ? 'Unpaid sources need Last click.' : null, cutNote(t.cut), ...(t.notes || [])].filter(Boolean).join(' ')));
   page.append(tc);
 }

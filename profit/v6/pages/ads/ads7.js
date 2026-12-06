@@ -80,8 +80,8 @@ export function platformHero({ name, logo, win, cmpName, sales, spend, roasV, go
   const stats = h('div', { class: 'l7-hstats' },
     stat('Ad spend', spend.value, money, name + ' own count', platform, 'spend'),
     stat('Orders', orders, count, credit, src, 'orders'),
-    stat('CPA', cpaV, money, cpaWord || credit, src, 'cpa'),
-    stat('ROAS', roasV, ratio, okN(goal) ? 'Goal ' + ratio(goal) : 'No ' + name + ' goal set', src, 'roas'));
+    stat('CPA', cpaV, money, cpaWord ? cpaWord + ' · ' + creditBy(model) : credit, src, 'cpa'),
+    stat('ROAS', roasV, ratio, (okN(goal) ? 'Goal ' + ratio(goal) : 'No ' + name + ' goal') + ' · ' + creditBy(model), src, 'roas'));
   if (okN(roasV)) stats.lastChild.classList.add('narrow'); // the glass carries ROAS on a desk; the tile on tablet and phone
   /* the glass: ROAS against the goal, with its tick (desktop); under 1000px the ROAS tile above carries it */
   let g = null;

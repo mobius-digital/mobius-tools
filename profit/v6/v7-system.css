@@ -1144,13 +1144,13 @@ th[aria-sort="ascending"] .si, th[aria-sort="descending"] .si { opacity: 1; }
 /* the table's own `th span` rule (block, ellipsis) must not flatten a name cell */
 .l7-tbl tbody th .l7-nm { display: inline-flex; overflow: visible; }
 .l7-tbl tbody th .l7-nm-m { display: inline-grid; overflow: visible; }
-.l7-tbl tbody th .l7-nm-t { display: grid; overflow: visible; white-space: normal; }
+.l7-tbl tbody th .l7-nm-t { display: grid; overflow: visible; white-space: normal; min-width: 140px; }
 .l7-tbl tbody th .l7-nm-d { display: inline-block; }
 .l7-tbl td .l7-nm { justify-content: flex-end; }
 .l7-lr { display: inline-flex; align-items: center; gap: 4px; flex-wrap: wrap; }
 .l7-lr-i { display: inline-grid; place-items: center; width: 26px; height: 26px; border-radius: var(--pill); background: var(--tile); border: 1px solid var(--line); color: var(--ink-2); }
 .l7-lr-i svg { width: 14px; height: 14px; }
-.l7-lr-i b { font-size: 11px; }
+.l7-lr-i b { font-size: 12px; }
 .l7-lr-i.on { border: 2px solid var(--ink); }
 .l7-lr-a { width: 8px; height: 1px; background: var(--line-strong, var(--muted)); }
 .l7-lr-none { font-size: var(--t1); color: var(--muted); }
@@ -1171,7 +1171,8 @@ th[aria-sort="ascending"] .si, th[aria-sort="descending"] .si { opacity: 1; }
 .l7-pst-h .l7-pst-f { display: inline-flex; align-items: center; gap: 4px; color: var(--ink); font-weight: 600; }
 .l7-pst-f svg { width: 12px; height: 12px; }
 /* a page column, a note under a card's body, a plain list of words (Ads pages, 12-05) */
-.l7-page { display: flex; flex-direction: column; gap: var(--gap); }
+.l7-page { display: flex; flex-direction: column; gap: var(--gap); min-width: 0; max-width: 100%; }
+.l7-page > * { min-width: 0; max-width: 100%; } /* a wide table scrolls inside its card, never the page */
 .l7-note { margin: 0; padding: 0 12px 12px; font-size: var(--t1); line-height: 1.45; color: var(--muted); }
 .l7-list { margin: 0; padding: 0 12px 12px 32px; display: grid; gap: 6px; font-size: var(--t2); line-height: 1.45; color: var(--ink-2); }
 .l7-bar7 { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px 10px; padding: 0 12px 12px; }
@@ -1185,3 +1186,5 @@ th[aria-sort="ascending"] .si, th[aria-sort="descending"] .si { opacity: 1; }
 .l7-dash { color: var(--faint); cursor: help; font-variant-numeric: tabular-nums; }
 .l7-pst-b p:has(> .l7-pst-th) { display: flex; align-items: center; gap: 10px; }
 .l7-pst-th { flex: none; width: 40px; height: 40px; border-radius: 8px; object-fit: cover; background: var(--sunk); }
+/* Ads pages: four stat tiles with source badges need two columns on a tablet */
+@media (max-width: 1000px) { .l7-ads7 .l7-hstats { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
