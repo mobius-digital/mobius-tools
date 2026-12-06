@@ -184,9 +184,13 @@ await ok('Overview: the answer first (question small), two tiles, the store with
   assert.ok(!/--email/.test(JSON.stringify(cf.byClass('l7-split-s').map(e => e.getAttribute('style')))), 'campaigns against flows is a gray pair: purple means email only');
   if (es) assert.ok(es.byClass('l7-split-s').some(e => /--email/.test(e.getAttribute('style'))), 'email is purple in the email or SMS split');
   assert.ok(!ai.byClass('l7-pips').length, 'no empty progress pips on a Why-only AI card');
+  assert.ok(!split.byClass('l7-sgrid').length, 'no stat grid repeating the split');
+  assert.match(split.byClass('em7-sk')[0].textContent, /^Campaigns \d+%, \$[\d,]+/, 'the legend line carries the share and the dollars');
+  const winRow = ai.byClass('l7-move').find(r => /Win back/.test(r.textContent));
+  assert.ok(winRow.byClass('em7-ext').some(a => /flow\/w\/edit/.test(a.getAttribute('href'))), 'Win back opens that flow in Klaviyo');
   assert.ok(!/A person/.test(page.textContent), 'no "A person" label');
   const titles = page.byClass('l7-card').map(c => (c.querySelector('h2') || { textContent: '' }).textContent);
-  for (const t of ['Campaigns or flows, email or SMS', 'The campaigns that sold the most', 'The flows that sell the most', 'Scheduled, and the core flows', 'Best times to send']) assert.ok(titles.includes(t), t);
+  for (const t of ['Campaigns or flows, email or SMS', 'The campaigns that sold the most', 'The flows that sell the most', 'What is coming up', 'Best times to send']) assert.ok(titles.includes(t), t);
   assert.ok(!titles.some(t => /Email or SMS: which/.test(t)), 'no second split card');
   /* the core flows: a two-column list, every row opens in Klaviyo, Win back included */
   const core = page.byClass('em7-core')[0];
@@ -206,25 +210,24 @@ await ok('Campaigns: sales per send on top, every send as a table below; Flows: 
   const root = new El('div');
   V.campaignsV7(root, { brand: brand(NL), win }, { model: cm });
   const cp = kids(kids(root)[0]);
-  /* two sends: a ranked list of send names in half a row, beside the best times */
-  assert.ok(has(cp[0], 'em7-grid') && cp[0].byClass('l7-rank').length >= 1 && !cp[0].byClass('l7-bars').length, 'few sends: a ranked list, no date columns');
-  const first = kids(cp[0])[0];
-  assert.ok(has(first, 'em7-w6') && /After midnight in New York/.test(first.textContent), 'half a row, the sends by name');
-  assert.ok(cp[cp.length - 1].querySelector('table'), 'every send as a table at the end');
-  /* many sends: a column per send, each named */
-  const many = { ...cm, sent: Array.from({ length: 9 }, (_, i) => ({ ...cm.sent[0], id: 's' + i, subject: 'Send number ' + i + ' with a long subject line', sent: '2026-11-' + String(i + 2).padStart(2, '0'), send_local: '2026-11-' + String(i + 2).padStart(2, '0') + 'T17:00', sales: 100 + i })) };
-  const rm = new El('div');
-  V.campaignsV7(rm, { brand: brand(NL), win }, { model: many });
-  const mp = kids(kids(rm)[0]);
-  assert.ok(has(mp[0], 'l7-card') && mp[0].byClass('l7-bars').length === 1, 'many sends: the column chart opens the tab');
-  assert.match(mp[0].byClass('l7-xl')[0].textContent, /Send number 0/, 'the bars carry the send names');
+  /* one block of sends: every campaign with inline bars in Sales, then what is coming up; no chart card, no best times */
+  assert.equal(cp[0].querySelector('h2').textContent, 'Every campaign', 'every campaign is the main block');
+  assert.ok(cp[0].querySelector('table') && cp[0].byClass('em7-ib').length >= 1 && cp[0].byClass('best').length === 1, 'inline bars in Sales, ember on the best');
+  assert.ok(!kids(root)[0].byClass('l7-bars').length && !kids(root)[0].byClass('l7-heat').length, 'no chart card above it');
+  assert.ok(!/Best times/.test(kids(root)[0].textContent), 'best times to send lives on Overview only');
+  assert.match(cp[1].querySelector('h2').textContent, /Coming up/);
+  const txt = cp[0].byClass('em7-tag').find(e => e.textContent === 'Text');
+  assert.ok(txt, 'the Text tag sits beside the name');
+  const walk = n => [n].concat(...(n.children || []).filter(c => c && c.nodeType === 1).map(walk));
+  const dash = walk(cp[0].querySelector('table')).filter(e => e.getAttribute && e.getAttribute('title') === 'Texts have no opens');
+  assert.ok(dash.length === 1 && dash[0].textContent === '-', 'a text shows a dash under Opened, titled "Texts have no opens"');
   assert.deepEqual(VM.sendSeries(cm.sent).map(r => r.id), ['late', 'txt'], 'oldest first');
   const fm = flowsModel({ flows: [{ id: 'a', name: 'Cart', status: 'live', revenue: 100 }, { id: 'b', name: 'Welcome', status: 'live', revenue: 300 }, { id: 'c', name: 'Win back', status: 'manual', revenue: 0 }] });
   const fr = new El('div');
   V.flowsV7(fr, { brand: brand(NL) }, { model: fm });
   const fp = kids(kids(fr)[0]);
-  assert.equal(fp.length, 1, 'one row: the table beside the gap, no question line');
-  const [tbl, gap] = fp[0].byClass('l7-card');
+  assert.equal(fp.length, 1, 'one card: the gaps as a banner above the table, no side card');
+  const tbl = fp[0];
   assert.equal(tbl.querySelector('h2').textContent, 'What each flow sold');
   assert.ok(tbl.querySelector('table'), 'the table holds every flow');
   assert.ok(!fp[0].byClass('l7-rank').length, 'no separate bar card: the bars are inside the table');
@@ -232,10 +235,11 @@ await ok('Campaigns: sales per send on top, every send as a table below; Flows: 
   assert.equal(ib.length, 2, 'an inline bar for each flow that sold');
   assert.equal(tbl.byClass('best').length, 1, 'ember on the top seller only');
   assert.ok(tbl.byClass('core').length >= 1 && /Core/.test(tbl.textContent), 'core is a mark in the table');
-  assert.ok(tbl.byClass('keep').some(td => /Switched off/.test(td.textContent)), 'Status stays on the stacked rows');
+  assert.ok(tbl.byClass('keep').some(td => /Switched off/.test(td.textContent)) && tbl.byClass('l7-state').length >= 3, 'Status is a pill and stays on the stacked rows');
   assert.ok(!fp[0].byClass('em7-core').length, 'no second list of the core flows');
-  assert.match(gap.querySelector('h2').textContent, /core flows are not live/, 'the side card is the gaps only');
-  assert.match(gap.byClass('em7-gaps')[0].children[0].textContent, /Win back/, 'a flow that is off comes before one to build');
+  const gap = tbl.byClass('em7-gaps')[0];
+  assert.ok(gap, 'the gaps sit in the table card');
+  assert.match(gap.children[0].textContent, /Win back is off/, 'a flow that is off comes first, in one line');
   assert.ok(gap.byClass('em7-ext').some(a => /Open in Klaviyo/.test(a.textContent) && /flow\/c\/edit/.test(a.getAttribute('href'))), 'Open in Klaviyo on the gap');
   const fb = VM.flowBars(fm.rows);
   assert.deepEqual(fb.bars.map(b => b.name), ['Welcome', 'Cart']); assert.equal(fb.idle, 1); assert.equal(fb.bars[0].share, 0.75);
@@ -254,17 +258,13 @@ await ok('when our sends sold: average Klaviyo sales per send by weekday and tim
 await ok('best times to send: thin data ranks the times that sent; a spread of sends gets the weekday by time grid', () => {
   look(true);
   const thin = [{ send_local: '2026-11-06T17:00', sales: 4000 }, { send_local: '2026-11-13T17:00', sales: 4700 }, { send_local: '2026-11-08T17:00', sales: 900 }];
-  const r1 = new El('div');
-  V.campaignsV7(r1, { brand: brand(NL), win: { dates: 'Nov' } }, { model: { ...campaignsModel({ camps: CAMPS, hub: null, win: { from: '2026-11-01', to: '2026-11-30' }, tz: 'America/Chicago', today: '2026-11-20' }) }, all: thin });
-  const w1 = r1.byClass('l7-card').find(c => /Best times/.test(c.querySelector('h2').textContent));
+  const w1 = V.whenCard(thin);
   assert.ok(has(w1, 'em7-thin') && w1.byClass('l7-rank').length === 1 && !w1.byClass('l7-heat').length, 'a ranked list, no grid');
   assert.match(w1.textContent, /Fri evening/); assert.match(w1.textContent, /\$4,350 a send/);
   const wide = [];
   for (let d = 2; d <= 13; d++) wide.push({ send_local: '2026-11-' + String(d).padStart(2, '0') + 'T' + ['08', '12', '15', '18', '22'][d % 5] + ':00', sales: 100 * d });
   assert.ok(V.sendSlots(wide).filled.length >= V.SPREAD_MIN);
-  const r2 = new El('div');
-  V.campaignsV7(r2, { brand: brand(NL), win: { dates: 'Nov' } }, { model: { ...campaignsModel({ camps: CAMPS, hub: null, win: { from: '2026-11-01', to: '2026-11-30' }, tz: 'America/Chicago', today: '2026-11-20' }) }, all: wide });
-  const w2 = r2.byClass('l7-card').find(c => /Best times/.test(c.querySelector('h2').textContent));
+  const w2 = V.whenCard(wide);
   assert.ok(!has(w2, 'em7-thin') && !w2.byClass('l7-rank').length, 'the grid for a brand with spread');
   unlook();
 });

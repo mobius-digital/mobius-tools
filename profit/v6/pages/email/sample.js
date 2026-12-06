@@ -63,24 +63,27 @@ const SENT = [
   ['c7', 'One for the course, one for dinner', '2026-11-05', 'email', 21455, 0.366, 0.0055, 771, 11, 0.0019, 'Two belts, two jobs. The pair our customers buy most.'],
   ['c3', 'Gift a belt without the waist size', '2026-11-08', 'email', 21620, 0.371, 0.0064, 648, 9, 0.0027, 'Our belts cut to fit at home, so you never have to ask for a size.'],
   ['c8', 'The belt battle is almost over', '2026-11-11', 'email', 21588, 0.224, 0.009, 528, 7, 0.0026, 'Your votes are in. See which color won before the sale ends.'],
-  ['c9', 'Friday list: what is coming', '2026-11-13', 'email', 21660, 0.455, 0.0131, 958, 13, 0.0022, 'Black Friday plans, new ball markers and a restock date.'],
+  ['c9', 'Friday list: what is coming', '2026-11-13', 'email', 21660, 0.455, 0.0131, 958, 13, 0.0022, 'Holiday plans, new ball markers and a restock date.'],
   ['c4', 'Last weekend of the early sale', '2026-11-14', 'email', 21710, 0.398, 0.0093, 1186, 17, 0.0022, 'Second belt half off ends Sunday night. Here are the colors still in stock.'],
   ['c5', 'Ends tonight: second belt half off', '2026-11-15', 'email', 21744, 0.431, 0.0118, 1094, 15, 0.0023, 'A few hours left on the early sale.'],
   ['c6', 'Ends tonight (text)', '2026-11-15', 'sms', 4088, null, 0.061, 412, 6, 0.0016, 'Northlake: second belt half off ends at midnight. Shop now.'],
   ['c10', 'Ball markers are back', '2026-11-19', 'email', 21802, 0.342, 0.0048, 436, 6, 0.0023, 'The brass set sold out in October. It is back, with a new magnet.'],
-  ['c11', 'Black Friday starts Thursday', '2026-11-21', 'email', 21840, 0.468, 0.0102, 702, 10, 0.0027, 'Doors open Thursday at 6pm. Here is the deal, and how to be first in.'],
-  ['c12', 'Thursday reminder (text)', '2026-11-21', 'sms', 4124, null, 0.048, 188, 3, 0.0015, 'Northlake: Black Friday opens Thursday 6pm. Reply STOP to opt out.'],
+  ['c11', 'The gift sale opens Thursday', '2026-11-21', 'email', 21840, 0.468, 0.0102, 702, 10, 0.0027, 'Doors open Thursday at 6pm. Here is the deal, and how to be first in.'],
+  ['c12', 'Thursday reminder (text)', '2026-11-21', 'sms', 4124, null, 0.048, 188, 3, 0.0015, 'Northlake: the gift sale opens Thursday 6pm. Reply STOP to opt out.'],
 ];
 /* Every Northlake send goes out at 5pm Central, so "Best times to send" has too few day and time cells for a grid and
-   ranks them instead. ?sends=spread in the address spreads the same sends over the day (UTC times, Central = UTC-6)
-   so the weekday by time grid can be reviewed in the sample world too. */
-const SPREAD = ['13:00', '16:30', '01:00', '19:00', '14:00', '17:00', '23:30', '02:00', '16:00', '15:00', '00:30', '18:00'];
+   ranks them instead. ?sends=spread in the address spreads the same sends over the day so the weekday by time grid
+   can be reviewed in the sample world too. The times are store time (Central, UTC-6) on the SAME day as the normal
+   sample, so the dates match; a late evening send is the next day in UTC. The send names never name a date, because
+   the sample moves every send so the last one lands two days ago. */
+const SPREAD = ['07:00', '10:30', '19:00', '13:00', '08:00', '11:00', '17:30', '20:00', '10:00', '09:00', '18:30', '12:00'];
+const utcOf = (d, local) => { const [hh, mm] = local.split(':').map(Number), u = hh + 6; return (u >= 24 ? addDays(d, 1) : d) + 'T' + String(u % 24).padStart(2, '0') + ':' + String(mm).padStart(2, '0'); };
 const spread = () => { try { return new URLSearchParams(globalThis.location ? globalThis.location.search : '').get('sends') === 'spread'; } catch { return false; } };
 function campaigns(act) {
   const f = factor(act), k = shift(), wide = spread();
   return { timezone: 'America/Chicago', campaigns: SENT.map(([id, name, sent, channel, rec, open, click, sales, orders, unsub, preview]) => {
     const d = moved(sent, k), rcp = Math.round(rec * f);
-    return { id, message_id: id + 'm', channel, name, subject: name, preview, status: 'Sent', sent: d, /* Klaviyo answers in UTC: 5pm Central is 23:00 UTC */ send_time: d + 'T' + (wide ? SPREAD[SENT.findIndex(x => x[0] === id)] : channel === 'sms' ? '23:05' : '23:00') + ':00+00:00',
+    return { id, message_id: id + 'm', channel, name, subject: name, preview, status: 'Sent', sent: d, /* Klaviyo answers in UTC: 5pm Central is 23:00 UTC */ send_time: (wide ? utcOf(d, SPREAD[SENT.findIndex(x => x[0] === id)]) : d + 'T' + (channel === 'sms' ? '23:05' : '23:00')) + ':00+00:00',
       audiences: { included: channel === 'sms' ? ['list_text'] : ['list_news', 'seg_engaged'], excluded: ['seg_unengaged'] },
       recipients: rcp, delivered: Math.round(rcp * 0.991), open_rate: open, click_rate: click, conversions: Math.round(orders * SCALE * f), conversion_value: r2(sales * SCALE * f),
       conversion_rate: rcp ? Math.round(orders * SCALE * f) / rcp : null, unsubscribe_rate: unsub };
