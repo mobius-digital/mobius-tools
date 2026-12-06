@@ -5,9 +5,10 @@
 import assert from 'node:assert/strict';
 import { ok, done, NL, CK, SS } from './_fixtures.mjs';
 import { setWriter } from '../write.js';
-import { approvalsModel, isWaiting, canOpen, canAct, sendItems, otherRows, readApproved, reportsHref, EMPTY_TEXT, canSkip, waitingByBrand, entries, statusOf, subOf } from '../pages/approvals/model.js';
+import { approvalsModel, isWaiting, canOpen, canAct, sendItems, otherRows, readApproved, reportsHref, EMPTY_TEXT, canSkip, waitingByBrand, entries, statusOf, subOf, laneOf, batchOf } from '../pages/approvals/model.js';
 import { makeSend, sender, sendPlan, slackParts, pressOnce, editOnce, skipOnce } from '../pages/approvals/send.js';
-import { sampleAnswers, sampleWrite, resetSample } from '../pages/approvals/sample.js';
+import { sampleAnswers, sampleWrite, resetSample, sampleRead, sampleToday } from '../pages/approvals/sample.js';
+import { makeActions } from '../pages/reports/panel.js';
 
 /* v5's bell reads location and storage at import: plain stand-ins, so its pure waitingFrom runs in node */
 const mem = () => { const m = new Map(); return { getItem: k => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)), removeItem: k => m.delete(k) }; };
@@ -195,6 +196,24 @@ await ok('the other rows link by address, never an import', () => {
   assert.match(rows.find(r => r.kind === 'held').btn.href, /^(#\/agency\/all\/notifications\/index\?row=|\.\.\/v5\/#\/agency\/all\/notifications\/watching$)/);
   for (const r of rows.filter(x => x.group === 'creative')) assert.match(r.btn.href, /^(#\/brand\/|\.\.\/v5\/#\/brand\/)/);
   assert.equal(rows.find(r => r.kind === 'review').n, 2, 'a card waiting on the client is not counted');
+});
+await ok('v7: Monday clears from Approvals alone: Send all sends only ready rows, a read is approved and sent in place', async () => {
+  resetSample(); setWriter(sampleWrite); const T7 = sampleToday();
+  let a = sampleAnswers(T7);
+  const items = sendItems(a);
+  const batch = batchOf(items);
+  assert.ok(batch.length >= 2 && batch.every(i => !i.hold && !i.none && (i.kind !== 'report' || readApproved(i.read))), 'held, team only and unread reports stay out of the batch');
+  for (const i of batch) { const r = await sender(i, { brands: BRANDS }).press(); assert.ok(r.sent, 'sent on one press'); }
+  const rd = items.find(i => laneOf(i) === 'read');
+  assert.ok(rd, 'a report waits on its read');
+  const acts = makeActions({ act: rd.act_id, period: rd.period, start: rd.day, channel: 'summit-sticks', confirm: async () => true, same: async () => true });
+  await acts.draft('');
+  assert.equal(sampleRead(rd, T7).status, 'drafted');
+  await acts.approveSend('Good week. Next: hold spend.');
+  a = sampleAnswers(T7);
+  const left = sendItems(a);
+  assert.ok(!left.some(i => laneOf(i) === 'ready' || laneOf(i) === 'read'), 'only rows that need a check are left');
+  setWriter(null);
 });
 await ok('a failed source is left out and named', () => {
   const m = approvalsModel({ briefs: { rows: [] }, reports: null }, { brands: BRANDS });

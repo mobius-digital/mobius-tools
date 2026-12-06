@@ -89,6 +89,15 @@ export function sendItems({ briefs, reports, holds, rawBrands, sampleChannels, p
   }
   return items;
 }
+/** The v7 card a message row sits in: 'read' (a report with no approved read), 'check' (held numbers, no client
+    channel, posted to the team) or 'ready'. */
+export function laneOf(i) {
+  if (i.kind === 'report' && !readApproved(i.read)) return 'read';
+  if (i.hold || i.none || i.posted) return 'check';
+  return 'ready';
+}
+/** What Send all sends: the ready rows only, never one that needs a second look. */
+export const batchOf = items => items.filter(i => laneOf(i) === 'ready');
 /** Do not send is offered on a brief draft or failed send, and on a report draft when the server can skip one. */
 export const canSkip = (i, canSkipReports = true) => (i.kind === 'brief' ? isWaiting(i) : i.status === 'draft' && canSkipReports !== false);
 

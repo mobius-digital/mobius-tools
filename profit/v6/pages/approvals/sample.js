@@ -51,6 +51,7 @@ function world(today) {
       [SS + '|' + y]: `*${md(y)}*\nSales $2,980, ad spend $640, MER 4.66x. Above plan.\nMore numbers in the thread.`,
     },
     edits: {},
+    reads: {},
     summaries: {
       [NL + '|weekly|' + wk]: 'Black Friday week did what it should: sales up with spend while MER held near 3.0x.\nNext: Cyber Monday ads are on through Tuesday.',
       [CK + '|weekly|' + wk]: 'A steady week. Two days of Shopify are still syncing, so the totals may move a little.',
@@ -107,7 +108,8 @@ export function sampleReport(i, today = sampleToday()) {
 export function sampleRead(i, today = sampleToday()) {
   const r = world(today).reports.find(x => x.act_id === i.act_id && x.period === i.period && x.period_start === i.day);
   const status = (r && r.read_status) || 'none';
-  return { status, read_text: status === 'approved' || status === 'drafted' ? 'Our read of the week.' : '' };
+  const own = world(today).reads[i.act_id + '|' + i.period + '|' + i.day];
+  return { status, read_text: own != null ? own : status === 'approved' || status === 'drafted' ? 'Our read of the week.' : '' };
 }
 
 /** The write door in sample mode: write(name, body) -> the answer the worker would give. */
@@ -137,6 +139,24 @@ export async function sampleWrite(name, body = {}) {
   if (name === 'report.skip') {
     const r = report(); if (!r) throw new ApiError('There is no unsent report for that period (a sent report is frozen).', 400);
     r.status = 'skipped'; return { ok: true, skipped: true, sample: true };
+  }
+  /* How we read it (pages/reports/panel.js makeActions): draft, save and approve, as the worker answers them */
+  if (name === 'read.draft' || name === 'read.save' || name === 'read.approve') {
+    const r = w.reports.find(x => x.act_id === body.act && x.period === body.period && x.period_start === body.start);
+    if (!r) throw new ApiError('No report for that period', 400);
+    const k = body.act + '|' + body.period + '|' + body.start;
+    if (name === 'read.draft') {
+      const t = (w.summaries[k] || 'A quiet ' + (body.period === 'monthly' ? 'month' : 'week') + ': sales held with spend, MER near plan.') + (body.notes ? '\n' + String(body.notes).trim() : '');
+      w.reads[k] = t; r.read_status = 'drafted';
+      return { ok: true, sample: true, status: 'drafted', draft: t, read_text: t };
+    }
+    const t = String(body.text || '').trim();
+    if (!t) throw new ApiError('Write how we read it first.', 400);
+    w.reads[k] = t;
+    if (name === 'read.save') { if (r.read_status !== 'approved') r.read_status = 'drafted'; return { ok: true, sample: true, status: r.read_status }; }
+    r.read_status = 'approved';
+    if (body.send) { r.status = 'sent'; r.sent_at = new Date().toISOString(); }
+    return { ok: true, sample: true, status: 'approved', sent: !!body.send };
   }
   return { ok: true, sample: true };
 }

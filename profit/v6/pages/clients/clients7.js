@@ -1,0 +1,121 @@
+/* Agency > Clients on the v7 design system (profit/DESIGN.md 5i). Drawn by index.js render() when isV7().
+   One question: is every client set up and looked after? Same reads and model as v6 (reads.js clientsModel).
+   Read only: New client and inviting or removing a login stay in v5 (NEW_CLIENT_HREF).
+
+   Top to bottom:
+     ask + tiles        clients running, client logins, never signed in, asks waiting for us
+     two cards          Asks waiting on us, then on them (the old Requests tab) / Setting up and Not signing in
+     Every client       the wide table; a row opens the client's sheet: setup steps, who can sign in, open asks,
+                        what waits to send (Open Approvals for that brand) */
+
+import { h, ic } from '../../kit/v7-dom.js';
+import { card, tile, table7, stateBox, pageAsk, rise, sheet7 } from '../../kit/v7.js';
+import { numText } from '../../kit/number.js';
+import { ageDays, ageText } from '../approvals/model.js';
+import { clientsModel, NEW_CLIENT_HREF } from './reads.js';
+import { addAgency7Css } from '../approvals/style7.js';
+
+const many = (n, one, more) => n + ' ' + (n === 1 ? one : more || one + 's');
+const seen = (p, today) => { const d = String(p.last_seen || p.last_sign_in || '').slice(0, 10); return d ? 'seen ' + ageText(ageDays(d, today)) + (d === today ? '' : ' ago') : 'never signed in'; };
+const linkBtn = (label, href, kind = '') => h('a', { class: 'l7-btn' + (kind ? ' ' + kind : ''), href }, h('span', null, label));
+
+function steps(o) {
+  if (!o) return null;
+  const sp = o.sign_pay || {}, c = o.connect || {}, b = o.brief || {}, a = o.assets || {};
+  const st = (done, text) => h('span', { class: 'ag7-step' + (done ? ' done' : '') }, done ? ic('check') : null, text);
+  return h('div', { class: 'ag7-steps', role: 'list', 'aria-label': 'Setup steps' },
+    sp.used !== false ? st(!!sp.signed, sp.signed ? 'Signed' : 'Not signed') : null, sp.used !== false ? st(!!sp.paid, sp.paid ? 'Paid' : 'Not paid') : null,
+    c.total ? st(c.done >= c.total, 'Connected ' + (c.done || 0) + ' of ' + c.total) : null,
+    b.total ? st(b.answered >= b.total, 'Brief ' + (b.answered || 0) + ' of ' + b.total) : null,
+    st(!!a.linked, a.linked ? 'Assets in' : 'No assets yet'));
+}
+
+function openClient(r, today) {
+  const people = r.people.length ? h('div', { class: 'ag7-people' }, r.people.map(p => h('div', { class: 'ag7-person' },
+    h('span', null, h('b', null, p.name || p.email), h('small', null, [p.name ? p.email : null, p.invited_at ? 'invited ' + String(p.invited_at).slice(0, 10) : null].filter(Boolean).join(', '))),
+    h('span', null, seen(p, today))))) : h('p', { class: 'ag7-note' }, 'Nobody from this client can sign in yet. Invite them from Clients in v5.');
+  let sh = null;
+  const shut = () => { if (sh) sh.close(); };
+  const body = h('div', { class: 'ag7-sheet' },
+    r.setup ? h('div', null, h('p', { class: 'ag7-lab' }, 'Setup, still going'), steps(r.setup)) : null,
+    h('p', { class: 'ag7-lab' }, 'Who can sign in'), people,
+    h('p', { class: 'ag7-lab' }, 'Open asks'),
+    h('p', null, r.us || r.client ? [r.us ? many(r.us, 'ask waits', 'asks wait') + ' on us' : null, r.client ? many(r.client, 'ask waits', 'asks wait') + ' on them' : null].filter(Boolean).join(', ') + '.' : 'Nothing open.'),
+    h('p', { class: 'ag7-lab' }, 'Waiting on a yes'),
+    h('p', null, r.waiting == null ? 'Not read just now.' : r.waiting ? many(r.waiting, 'row waits', 'rows wait') + ' in Approvals.' : 'Nothing waits in Approvals.'),
+    h('div', { class: 'l7-sh-acts wrap' }, r.waiting ? linkBtn('Clear ' + r.waiting + ' in Approvals', r.waitingHref, 'yes') : null, linkBtn('Open the brand', r.homeHref)));
+  body.querySelectorAll('a').forEach(a => a.addEventListener('click', shut));
+  sh = sheet7({ title: r.name, body });
+}
+
+export function renderClientsV7(el, ctx, d) {
+  addAgency7Css();
+  ctx.setHead({ title: 'Clients' });
+  if (!d || d.refused) { el.replaceChildren(h('div', { class: 'l7 ag7' }, stateBox({ kind: 'noaccess', title: 'The team\'s page', text: 'Clients is for the team.' }))); return; }
+  const m = clientsModel(d, { brands: ctx.session.brands, today: d.today });
+  const c = m.counts, today = d.today;
+  const page = h('div', { class: 'l7 ag7' });
+  const setup = m.rows.filter(r => r.setup);
+  const quiet = m.rows.flatMap(r => r.people.map(p => ({ p, r }))).filter(({ p }) => { const s = String(p.last_seen || p.last_sign_in || '').slice(0, 10); return !s || ageDays(s, today) > 14; });
+  const noLogin = m.rows.filter(r => !r.people.length);
+
+  const bits = [c.us ? many(c.us, 'ask waits', 'asks wait') + ' on us' : null, setup.length ? many(setup.length, 'client is', 'clients are') + ' still setting up' : null,
+    c.never ? many(c.never, 'login has', 'logins have') + ' never signed in' : null, noLogin.length ? many(noLogin.length, 'client has', 'clients have') + ' no login' : null].filter(Boolean);
+  page.append(pageAsk({ q: 'Is every client set up and looked after?', a: bits.length ? bits.join(', ').replace(/^./, s => s.toUpperCase()) + '.' : 'Yes. Every client is set up, signed in and nothing waits on us.' }));
+
+  const scrollTo = id => () => { const t = page.querySelector('#' + id); if (t) t.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' }); };
+  page.append(rise(h('div', { class: 'ag7-tiles four' },
+    tile({ label: 'Clients running', text: String(c.running), win: c.paused ? c.paused + ' paused, not listed' : 'None paused' }),
+    tile({ label: 'Client logins', text: String(c.logins), win: c.recent + ' looked this week' }),
+    tile({ label: 'Never signed in', text: String(c.never), win: c.never ? 'Invited, not in yet' : 'Everyone is in', onClick: c.never ? scrollTo('ag7-quiet') : null }),
+    tile({ label: 'Asks waiting on us', text: String(c.us), win: c.client + ' waiting on them', onClick: m.requests.length ? scrollTo('ag7-asks') : null })), 0));
+
+  const grid = h('div', { class: 'ag7-grid' });
+  /* asks: on us first, oldest first (the model's order), then on them */
+  const ac = card({ title: 'Open asks', id: 'ag7-asks', answer: m.requests.length ? 'On us first, then on the client. Oldest first.' : null });
+  const askRow = r => h('div', { class: 'ag7-row' },
+    h('div', { class: 'ag7-what' },
+      h('div', { class: 'ag7-top' }, h('span', { class: 'ag7-brand' }, h('span', null, r.brand)), h('span', { class: 'ag7-type' }, r.kind), h('span', { class: 'ag7-age' + (r.waitsOn === 'us' && ageDays(r.since, today) > 3 ? ' old' : '') }, r.age)),
+      h('b', null, r.title), r.by ? h('small', null, 'From ' + r.by) : null),
+    h('div', { class: 'ag7-acts' }, h('span', { class: 'ag7-chip' + (r.waitsOn === 'us' ? ' us' : '') }, r.waitsOn === 'us' ? 'On us' : 'On them')));
+  ac.append(m.requests.length ? h('div', { class: 'ag7-rows' }, m.requests.map(askRow)) : stateBox({ kind: 'empty', title: 'No open asks', text: 'Nothing is waiting between us and a client.' }));
+  const side = h('div', { class: 'ag7-col' });
+  if (setup.length) {
+    const sc = card({ title: 'Setting up', answer: 'New clients still on their onboarding link.' });
+    sc.append(h('div', { class: 'ag7-rows' }, setup.map(r => h('div', { class: 'ag7-row' },
+      h('div', { class: 'ag7-what' }, h('b', null, r.name), h('small', null, [r.setup.contact, r.setup.days != null ? 'sent ' + many(r.setup.days, 'day') + ' ago' : null, r.setup.waiting_on ? 'waiting on ' + (r.setup.waiting_on === 'client' ? 'them' : 'us') : null].filter(Boolean).join(', ')), steps(r.setup)),
+      h('div', { class: 'ag7-acts' }, linkBtn('Open', r.homeHref))))));
+    side.append(sc);
+  }
+  const qc = card({ title: 'Not signing in', id: 'ag7-quiet', answer: quiet.length || noLogin.length ? 'Never signed in, or not in the last two weeks. Worth a nudge on the next call.' : null });
+  qc.append(quiet.length || noLogin.length ? h('div', { class: 'ag7-people' },
+    ...quiet.map(({ p, r }) => h('div', { class: 'ag7-person' }, h('span', null, h('b', null, p.name || p.email), h('small', null, r.name)), h('span', null, seen(p, today)))),
+    ...noLogin.map(r => h('div', { class: 'ag7-person' }, h('span', null, h('b', null, r.name), h('small', null, 'No client login yet')), h('span', null, 'invite in v5'))))
+    : stateBox({ kind: 'empty', title: 'Everyone looks in', text: 'Every client login signed in within two weeks.' }));
+  side.append(qc);
+  ac.classList.add('ag7-w7'); side.classList.add('ag7-w5');
+  grid.append(ac, side);
+
+  /* Every client: setting up and waiting on us first (the model's order); a row opens the client's sheet */
+  const newBtn = h('a', { class: 'l7-btn ag7-headbtn', href: NEW_CLIENT_HREF, title: 'Opens New client in v5' }, h('span', null, 'New client'), ic('arrow'));
+  const tc = card({ title: 'Every client', head: newBtn, cls: 'ag7-w12', answer: 'Setting up and waiting on us first. Tap a client for who can sign in.' });
+  const asks = r => (r.us ? h('span', { class: 'ag7-chip us' }, r.us + ' on us') : r.client ? h('span', { class: 'ag7-chip' }, r.client + ' on them') : h('span', { class: 'ag7-chip none' }, 'None'));
+  tc.append(table7({
+    cols: [
+      { key: 'name', label: 'Client', fmt: (v, r) => h('span', null, h('span', { class: 'ag7-name' }, h('i', { style: r.color ? `--dot:${r.color}` : null, 'aria-hidden': 'true' }), h('span', null, v)),
+        h('span', { class: 'ag7-sub' }, (r.setup ? 'Setting up. ' : '') + (r.people.length ? r.people.map(p => p.name || String(p.email).split('@')[0]).join(', ') : 'No client login yet'))) },
+      { key: 'logins', label: 'Logins', num: true },
+      { key: 'lastSeen', label: 'Last looked', fmt: (v, r) => r.lastText, drop: true },
+      { key: 'open', label: 'Open asks', num: true, keep: true, fmt: (v, r) => asks(r) },
+      { key: 'waiting', label: 'Waiting', num: true, fmt: (v, r) => (v == null ? 'Not read' : h('a', { class: 'ag7-link' + (v ? '' : ' zero'), href: r.waitingHref, onclick: e => e.stopPropagation(), 'aria-label': v + ' waiting in Approvals' }, String(v))) },
+      ...(m.money ? [{ key: 'retainer', label: 'Retainer', num: true, fmt: v => (v == null ? '' : numText(v, 'money')) }] : []),
+    ],
+    rows: m.rows.map(r => ({ ...r, logins: r.people.length, open: r.us * 10 + r.client })),
+    onRow: r => openClient(r, today),
+  }));
+  grid.append(tc);
+  page.append(rise(grid, 1));
+  el.replaceChildren(page);
+  /* the old Requests tab address (?tab=requests, Approvals links it) lands on the asks card */
+  if (/[?&]tab=requests/.test(String(location.hash))) requestAnimationFrame(() => { const t = page.querySelector('#ag7-asks'); if (t) t.scrollIntoView({ block: 'start' }); });
+}

@@ -12,6 +12,8 @@ import { approvalsHref } from '../approvals/model.js';
 import { relativeTime } from '../../fmt.js';
 import { loadAllBrands } from './reads.js';
 import { style } from './style.js';
+import { isV7 } from '../../look.js';
+import { renderAllBrandsV7 } from './index7.js';
 
 import { NONE } from '../../fmt.js';
 const x = v => (v == null ? NONE : numText(v, 'ratio'));
@@ -85,6 +87,7 @@ export default {
     return loadAllBrands(ctx.session.brands);
   },
   render(el, ctx, d) {
+    if (isV7()) { el.replaceChildren(); try { renderAllBrandsV7(el, ctx, d); } catch (e) { swap(el, errorState({ title: 'Could not draw All brands', text: (e && e.message) || '' })); } return; }
     try { render(el, ctx, d); } catch (e) { swap(el, errorState({ title: 'Could not draw All brands', text: (e && e.message) || '' })); }
   },
 };
