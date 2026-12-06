@@ -110,7 +110,7 @@ export function sampleRead(i, today = sampleToday()) {
   const r = world(today).reports.find(x => x.act_id === i.act_id && x.period === i.period && x.period_start === i.day);
   const status = (r && r.read_status) || 'none';
   const own = world(today).reads[i.act_id + '|' + i.period + '|' + i.day];
-  return { status, read_text: own != null ? own : status === 'approved' || status === 'drafted' ? 'Our read of the week.' : '' };
+  return { status, read_text: own != null ? own : status === 'approved' || status === 'drafted' ? 'Our summary of the week.' : '' };
 }
 
 /** The write door in sample mode: write(name, body) -> the answer the worker would give. */
@@ -133,7 +133,7 @@ export async function sampleWrite(name, body = {}) {
   }
   if (name === 'report.send') {
     const r = report(); if (!r) throw new ApiError('no draft report for that period', 400);
-    if (r.read_status !== 'approved') throw new ApiError('Approve How we read it first.', 400);
+    if (r.read_status !== 'approved') throw new ApiError('Approve the summary first.', 400);
     if (body.to !== 'team') { r.status = 'sent'; r.sent_at = new Date().toISOString(); }
     return { ok: true, sample: true };
   }
@@ -141,7 +141,7 @@ export async function sampleWrite(name, body = {}) {
     const r = report(); if (!r) throw new ApiError('There is no unsent report for that period (a sent report is frozen).', 400);
     r.status = 'skipped'; return { ok: true, skipped: true, sample: true };
   }
-  /* How we read it (pages/reports/panel.js makeActions): draft, save and approve, as the worker answers them */
+  /* The summary (pages/reports/panel.js makeActions): draft, save and approve, as the worker answers them */
   if (name === 'read.draft' || name === 'read.save' || name === 'read.approve') {
     const r = w.reports.find(x => x.act_id === body.act && x.period === body.period && x.period_start === body.start);
     if (!r) throw new ApiError('No report for that period', 400);
@@ -152,7 +152,7 @@ export async function sampleWrite(name, body = {}) {
       return { ok: true, sample: true, status: 'drafted', draft: t, read_text: t };
     }
     const t = String(body.text || '').trim();
-    if (!t) throw new ApiError('Write how we read it first.', 400);
+    if (!t) throw new ApiError('Write the summary first.', 400);
     w.reads[k] = t;
     if (name === 'read.save') { if (r.read_status !== 'approved') r.read_status = 'drafted'; return { ok: true, sample: true, status: r.read_status }; }
     r.read_status = 'approved';

@@ -5,7 +5,7 @@
      ask + filter row   the answer line; one row of kinds with counts (tap one to show only it, again for everything)
      Ready to send      the whole width: dailies and reports that can go now: Send (sheet, the second tap sends), Edit,
                         Do not send, and one ember "Send all N" that lists every one first and sends them one by one
-     Needs a read       reports whose How we read it is not approved: Write the read opens the editor here
+     Needs a summary    reports whose Summary is not approved: Write the summary opens the editor here
                         (pages/reports/panel.js makeActions: draft, save, approve and send), no trip to Reports
      Check first        held numbers (Send asks twice), failed sends, no client channel (team post only), team posts,
                         and client messages held for a read: Send to the client / Do not send here (notices.done)
@@ -73,7 +73,7 @@ function draw() {
   const ready = sends.filter(i => laneOf(i) === 'ready'), reads = sends.filter(i => laneOf(i) === 'read'), check = sends.filter(i => laneOf(i) === 'check');
 
   /* the answer line: what is here, in the order to clear it */
-  const parts = [ready.length ? many(ready.length, 'ready to send', 'ready to send') : null, reads.length ? many(reads.length, 'report needs a read', 'reports need a read') : null,
+  const parts = [ready.length ? many(ready.length, 'ready to send', 'ready to send') : null, reads.length ? many(reads.length, 'report needs a summary', 'reports need a summary') : null,
     check.length ? many(check.length, 'to check first', 'to check first') : null, others.length ? many(others.length, 'waiting elsewhere', 'waiting elsewhere') : null].filter(Boolean);
   const a = parts.length ? Cap(parts.join(', ')) + '.' : 'Nothing waits on a yes.';
   const page = h('div', { class: 'l7 ag7' });
@@ -101,12 +101,12 @@ function draw() {
     const head = batch.length > 1 ? btn('Send all ' + batch.length, { kind: 'yes', icon: 'send', onClick: () => sendAll(batch) }) : null;
     if (head) head.classList.add('ag7-headbtn');
     const rc = card({ title: 'Ready to send', head, cls: 'ag7-w12', answer: ready.length ? (batch.length > 1 ? 'Send all lists them first, then sends them one after another.' : null) : null });
-    rc.append(ready.length ? h('div', { class: 'ag7-rows' }, ready.map(i => sendRow(i, m, act, colorOf))) : stateBox({ kind: 'empty', title: 'Nothing ready', text: reads.length || check.length || held.length ? 'What is left needs a read or a check first.' : 'Every daily update and report is sent or marked Do not send.' }));
+    rc.append(ready.length ? h('div', { class: 'ag7-rows' }, ready.map(i => sendRow(i, m, act, colorOf))) : stateBox({ kind: 'empty', title: 'Nothing ready', text: reads.length || check.length || held.length ? 'What is left needs a summary or a check first.' : 'Every daily update and report is sent or marked Do not send.' }));
     grid.append(rc);
     /* then the two that need a person first, each the whole width: a queue reads top to bottom (side by side left a
        hole beside the shorter one) */
     const two = [];
-    if (reads.length) { const c = card({ title: 'Needs a read first', answer: 'A report goes to the client only with an approved read. Write it here.' }); c.append(h('div', { class: 'ag7-rows' }, reads.map(i => readRow(i, m, act, colorOf)))); two.push(c); }
+    if (reads.length) { const c = card({ title: 'Needs a summary first', answer: 'A report goes to the client only with an approved summary. Write it here.' }); c.append(h('div', { class: 'ag7-rows' }, reads.map(i => readRow(i, m, act, colorOf)))); two.push(c); }
     if (check.length || held.length) {
       const c = card({ title: 'Check first', answer: 'Held numbers, failed sends, brands with no client channel, and client messages held for your read.' });
       c.append(h('div', { class: 'ag7-rows' }, check.map(i => sendRow(i, m, act, colorOf)), held.map(r => heldRow(r, act, colorOf))));
@@ -156,8 +156,8 @@ function readRow(i, m, act, colorOf) {
     h('div', { class: 'ag7-what' },
       h('div', { class: 'ag7-top' }, brandTag(i.brand, colorOf(i.act_id)), h('span', { class: 'ag7-type' }, TYPE[typeOf(i)]), age(String(i.drafted_at || i.day || '').slice(0, 10))),
       h('b', null, titleOf(i)),
-      h('small', null, drafted ? 'A read is drafted. Check it and approve.' : 'No read yet. Draft one from the numbers or write your own.')),
-    act ? h('div', { class: 'ag7-acts' }, btn(drafted ? 'Approve the read' : 'Write the read', { kind: 'yes', onClick: () => readSheet(i, done) }),
+      h('small', null, drafted ? 'A summary is drafted. Check it and approve.' : 'No summary yet. Draft one from the numbers or write your own.')),
+    act ? h('div', { class: 'ag7-acts' }, btn(drafted ? 'Approve the summary' : 'Write the summary', { kind: 'yes', onClick: () => readSheet(i, done) }),
       canSkip(i, m.canSkipReports) ? btn('Do not send', { kind: 'quiet', onClick: skipIt(i, done) }) : null) : h('div', { class: 'ag7-acts' }, stateChip(null, statusOf(i).text)));
 }
 function otherRow(r, colorOf, act) {
@@ -283,13 +283,13 @@ function sendSheet(i, done) {
     if (i.kind === 'brief') lines.push(h('p', { class: 'ag7-lab' }, 'What the client gets'), post(txt.text || ''), h('p', { class: 'ag7-note' }, 'The full numbers go in one reply under it.' + (txt.edited ? ' This post was edited by hand.' : '')));
     else {
       if (txt.post) lines.push(h('p', { class: 'ag7-lab' }, 'What the client gets'), post(txt.post));
-      else lines.push(h('p', { class: 'ag7-note' }, 'The post opens with how we read it, then the numbers, the platforms and a link to the full report. It is built when it sends.'));
-      if (txt.summary && !txt.post) lines.push(h('p', { class: 'ag7-lab' }, 'How we read it'), post(txt.summary));
+      else lines.push(h('p', { class: 'ag7-note' }, 'The post opens with the summary, then the numbers, the platforms and a link to the full report. It is built when it sends.'));
+      if (txt.summary && !txt.post) lines.push(h('p', { class: 'ag7-lab' }, 'Summary'), post(txt.summary));
       lines.push(h('p', { class: 'ag7-note' }, 'Once sent, the report is frozen for good.'));
     }
     const empty1 = i.kind === 'brief' && !String(txt.text || '').trim();
     const sendB = btn('Send it now', { kind: 'yes', icon: 'send', disabled: empty1 });
-    const editB = i.kind === 'brief' ? btn('Edit first', { onClick: () => { close(); editSheet(i, done); } }) : btn('Change the read', { onClick: () => { close(); readSheet(i, done); } });
+    const editB = i.kind === 'brief' ? btn('Edit first', { onClick: () => { close(); editSheet(i, done); } }) : btn('Change the summary', { onClick: () => { close(); readSheet(i, done); } });
     const all = [sendB, editB];
     const lock = on => all.forEach(b => { b.disabled = on; });
     const press = pressOnce(s);
@@ -374,10 +374,10 @@ function editSheet(i, done) {
   })();
 }
 
-/* ---------- How we read it, written and approved right here ---------- */
+/* ---------- The summary, written and approved right here ---------- */
 function readSheet(i, done) {
   const body = sheetBody();
-  const sh = sheet7({ title: 'How we read it: ' + (i.brand ? i.brand + ', ' : '') + titleOf(i), body, wide: true });
+  const sh = sheet7({ title: 'Summary: ' + (i.brand ? i.brand + ', ' : '') + titleOf(i), body, wide: true });
   const close = () => sh.close();
   (async () => {
     let rd, rep, where;
@@ -386,7 +386,7 @@ function readSheet(i, done) {
     const approved = rd.status === 'approved';
     const ask = h('div');
     const acts = makeActions({ act: i.act_id, period: i.period, start: i.day, channel: where, confirm: askIn(ask), approved, notes0: '' });
-    const ta = h('textarea', { class: 'ag7-ta', 'aria-label': 'How we read it', rows: '8', maxlength: String(MAX_READ) });
+    const ta = h('textarea', { class: 'ag7-ta', 'aria-label': 'Summary', rows: '8', maxlength: String(MAX_READ) });
     ta.value = rd.draft || rd.read_text || '';
     const count = h('span', { class: 'ag7-count' });
     const cnt = () => { count.textContent = ta.value.length + ' of ' + MAX_READ; };
@@ -410,11 +410,11 @@ function readSheet(i, done) {
       if (i.none) { toast7({ text: POSTED_LINE }); P && P.posted.add(i.key); done('approved'); }
       else { toast7({ text: 'Approved and sent to ' + (i.brand || 'the client') + (where ? ', ' + where : '') }); done('sent'); }
     }));
-    if (okB) okB.addEventListener('click', () => run(async () => { if (!ta.value.trim()) throw new Error('Write how we read it first.'); return acts.approve(ta.value); }, () => { close(); toast7({ text: 'Approved. It is in Ready to send.' }); done('approved'); }));
+    if (okB) okB.addEventListener('click', () => run(async () => { if (!ta.value.trim()) throw new Error('Write the summary first.'); return acts.approve(ta.value); }, () => { close(); toast7({ text: 'Approved. It is in Ready to send.' }); done('approved'); }));
     const note = h('p', { class: 'ag7-note' }, 'The client reads this first, above the numbers. Plain words: what happened and what we do next.');
     fill(body, 
       rep.summary ? h('div', null, h('p', { class: 'ag7-lab' }, 'What the numbers say'), post(rep.summary)) : null,
-      h('div', { class: 'ag7-lab row' }, h('span', null, 'How we read it'), count), ta, note, err, ask,
+      h('div', { class: 'ag7-lab row' }, h('span', null, 'Summary'), count), ta, note, err, ask,
       h('div', { class: 'l7-sh-acts wrap' }, goB, okB, draftB, saveB),
       h('p', { class: 'ag7-note' }, i.none ? 'This brand has no client channel, so the report posts in its team channel. Nothing goes to the client.' : 'Approve and send posts it in the client\'s channel' + (where ? ', ' + where : '') + ' and freezes the report.'));
     setTimeout(() => { try { ta.focus(); } catch {} }, 30);
