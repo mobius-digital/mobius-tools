@@ -1662,7 +1662,7 @@ button.l7-ad:focus-visible, button.l7-sr-score:focus-visible { outline: 2px soli
 /* the old side panel (kit/panel.js: the ad detail, the metric panel) wears the kit sheet in the new look (sheet7) */
 :root[data-look="v7"] .mp-scrim { background: var(--scrim); }
 :root[data-look="v7"] .mp.mp7 { color: var(--ink); font-family: var(--sans); background: linear-gradient(180deg, var(--surface), var(--surface-b)); box-shadow: 0 8px 24px var(--shade-s); border: 1px solid color-mix(in oklab, var(--ink) 10%, transparent); transition: transform var(--d-sheet) var(--ease-slide); }
-:root[data-look="v7"] .mp7.mp-right { top: 16px; right: 16px; bottom: 16px; max-width: calc(100vw - 32px); border-radius: var(--r1); transform: translateX(calc(100% + 40px)); overflow: hidden; }
+:root[data-look="v7"] .mp7.mp-right { top: 16px; right: 16px; bottom: 16px; max-width: calc(100% - 32px); border-radius: var(--r1); transform: translateX(calc(100% + 40px)); overflow: hidden; }
 :root[data-look="v7"] .mp-root.in .mp7.mp-right, :root[data-look="v7"] .mp-root.in .mp7.mp-bottom { transform: none; }
 :root[data-look="v7"] .mp-root.out .mp7.mp-right { transform: translateX(calc(100% + 40px)); transition-duration: var(--d-sheet-out); }
 :root[data-look="v7"] .mp7.mp-bottom { border-radius: var(--r1) var(--r1) 0 0; max-height: 86dvh; padding-bottom: calc(16px + env(safe-area-inset-bottom)); }
@@ -1704,7 +1704,8 @@ html[data-motion="reduced"] .l7-num.l7-land, html.still .l7-num.l7-land { animat
 /* one content inset per card: head, answer, helper lines and footnotes all start at 12px inside the card's own 12px */
 .l7-card > p:not(.l7-ans), .l7-card > .l7-foot, .l7-card > .l7-note, .l7-card > small, .l7-card > .l7-sub { padding-left: 12px; padding-right: 12px; }
 /* tiles: label, number, sub line top-aligned on one grid, so labels sit level across a row with or without a badge */
-.l7-tile { display: flex; flex-direction: column; justify-content: flex-start; align-items: stretch; gap: 4px; }
+/* :where keeps this at zero specificity, so a page rule that hides or re-lays a tile (Home's glass tile) still wins */
+:where(.l7-tile) { display: flex; flex-direction: column; justify-content: flex-start; align-items: stretch; gap: 4px; }
 .l7-tile > .l7-lbl { min-height: 22px; display: flex; align-items: center; gap: 8px; }
 .l7-tile > .l7-lbl:has(.l7-src) { justify-content: space-between; }
 /* a tile inside a card is a plain stat with a hairline, never a box in a box (DESIGN 5i; hero tiles excepted) */
@@ -1767,8 +1768,7 @@ html[data-motion="reduced"] .l7-num.l7-land, html.still .l7-num.l7-land { animat
 .l7-src:has(.src-logo) > i { display: none; }
 
 
-/* ======================= 4. finish pass (2026-12-06) =======================
-   Reviews kept landing at 3 on finish, craft, depth and signature on every page, so these live in the kit, not in pages.
+/* ======================= 4. finish pass (2026-12-06) ================   Reviews kept landing at 3 on finish, craft, depth and signature on every page, so these live in the kit, not in pages.
    Depth lives in the tokens above (ring, sheen, ambient shadow). Here: type, figures, marks, states. */
 
 /* the page title is the biggest words on the page (DESIGN: t5 Bricolage 800), never the size of a card title */
@@ -1833,3 +1833,30 @@ html[data-motion="reduced"] .l7-lvl, html.still .l7-lvl { transition: opacity 14
 .l7-acts { flex-wrap: wrap; }
 .l7-card > .l7-key { padding-left: 12px; padding-right: 12px; }
 .l7-heatw > .l7-key { padding-left: 0; padding-right: 0; }
+=======
+/* tile labels wrap at every width (never an ellipsis on a label); a row's labels share one height (kit dockPass) */
+.l7-tile > .l7-lbl { flex-wrap: wrap; align-items: flex-start; row-gap: 4px; }
+.l7-tile > .l7-lbl > span:first-child { flex: 1 1 9ch; white-space: normal; overflow: visible; text-overflow: clip; }
+
+/* side panel head: every control one 40px pill row (window chip, compare, more, expand, close) */
+:root[data-look="v7"] .mp7 .v7-hc { gap: 8px; }
+:root[data-look="v7"] .mp7 .v7-hc .v7-win { height: 40px; padding: 0 14px; font-size: var(--t1); }
+:root[data-look="v7"] .mp7 .v7-hc .v7-cmp, :root[data-look="v7"] .mp7 .v7-hc .v7-cmp select { height: 40px; min-height: 40px; border-radius: var(--pill); font-size: var(--t1); }
+:root[data-look="v7"] .mp7 .v7-hc .btn.icon, :root[data-look="v7"] .mp7 .mx-x2 { width: 40px; height: 40px; min-height: 40px; border-radius: var(--pill); display: inline-grid; place-items: center; flex: none; }
+:root[data-look="v7"] .mp7 .mp-x { width: 40px; height: 40px; }
+@media (max-width: 767px) {
+  :root[data-look="v7"] .mp7 .v7-hc .v7-cmp { flex: 0 1 auto; max-width: calc(100% - 48px); }
+  :root[data-look="v7"] .mp7 .v7-hc .btn.icon { margin-left: auto; }
+}
+
+/* Home, Data only: the AI card is one short line under the hero, not a tall empty column */
+.l7-top > .l7-ai-slot.l7-ai-off, .l7-ai-slot.l7-ai-off > .l7-card { min-height: 0; }
+:root[data-look="v7"] .l7-ai-off .l7-ai-read { display: none; }
+/* side panel head: more and expand wear the same ring as close */
+:root[data-look="v7"] .mp7 .v7-hc .btn.icon, :root[data-look="v7"] .mp7 .mx-x2, :root[data-look="v7"] .mp7 .mp-x { background: linear-gradient(180deg, var(--surface), var(--surface-b)); box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--ink) 12%, transparent); color: var(--ink); }
+/* top bar fit at laptop widths: tighter chip padding so five selects fit 1440 without the row scrolling */
+@media (min-width: 768px) and (max-width: 1600px) { :root[data-look="v7"] .top .sel, :root[data-look="v7"] .top .tpill, :root[data-look="v7"] .top .v7-chip, :root[data-look="v7"] .top .brand-sw { padding: 0 11px; gap: 7px; } }
+/* phone: the top row keeps a page-colored ground, so cards never scroll visibly behind its chips */
+@media (max-width: 767px) { :root[data-look="v7"] .top { background: color-mix(in oklab, var(--bg) 92%, transparent); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); } }
+/* the Home hero line gets enough height to read its shape at desktop widths */
+@media (min-width: 1001px) { .l7-hero .l7-hsv { min-height: 120px; } }
