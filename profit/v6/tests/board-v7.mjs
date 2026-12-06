@@ -186,7 +186,7 @@ await ok('the due chip: late is red, today is amber, Ready shows the launch day,
   assert.deepEqual(dueChip({ board: 'making', due: '2026-11-30', late: true }, t), { tone: 'bad', text: 'Nov 30' });
   assert.deepEqual(dueChip({ board: 'making', due: t }, t), { tone: 'warn', text: 'Today' });
   assert.deepEqual(dueChip({ board: 'making', due: '2026-12-03' }, t), { tone: 'quiet', text: 'Tomorrow' });
-  assert.deepEqual(dueChip({ board: 'ready', due: '2026-12-01', launch_on: '2026-12-04' }, t), { tone: 'quiet', text: 'Goes live Dec 4' });
+  assert.deepEqual(dueChip({ board: 'ready', due: '2026-12-01', launch_on: '2026-12-04' }, t), { tone: 'quiet', text: 'Dec 4', label: 'Goes live Dec 4' });
   assert.deepEqual(dueChip({ board: 'live', since: '2026-11-29' }, t), { tone: 'done', text: 'Live Nov 29' });
   assert.equal(dueChip({ board: 'brief' }, t), null);
 });

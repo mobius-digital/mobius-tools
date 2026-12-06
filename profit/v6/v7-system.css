@@ -1657,7 +1657,8 @@ button.l7-ad:focus-visible, button.l7-sr-score:focus-visible { outline: 2px soli
 .l7-at-set { display: grid; gap: 4px; margin: 0; font-size: var(--t1); color: var(--muted); }
 .l7-at-set b { font-weight: 600; color: var(--ink-2); overflow-wrap: anywhere; }
 .l7-at-bar { display: block; height: 4px; border-radius: 2px; background: var(--sunk); overflow: hidden; }
-.l7-at-bar i { display: block; height: 100%; border-radius: 2px; background: var(--grad-bar); }
+/* the share of the set in neutral ink: ember stays on the Best ad alone (one-hot, audit 2026-12-06) */
+.l7-at-bar i { display: block; height: 100%; border-radius: 2px; background: color-mix(in oklab, var(--ink) 55%, transparent); }
 /* the best ad on the wall: an ember ring and a tag, one per wall */
 .l7-at.best .l7-ad-pic { border-color: var(--ember); box-shadow: 0 0 0 2px var(--ember), var(--sh-bar); }
 .l7-ad-best { display: inline-flex; align-items: center; gap: 4px; background: var(--grad); color: var(--on-ember); }

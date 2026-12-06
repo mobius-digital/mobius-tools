@@ -10,9 +10,27 @@ ${R} .b7-dot { width: 8px; height: 8px; border-radius: 50%; flex: none; backgrou
 ${R} .b7-dot.making { background: var(--slate); }
 ${R} .b7-dot.review { background: var(--warn-dot); }
 ${R} .b7-dot.ready, ${R} .b7-dot.scheduled { background: var(--good); }
-${R} .b7-dot.live { background: var(--brand); }
+${R} .b7-dot.live { background: var(--good); }
 
 /* ---------- the bar: views, filters, New card ---------- */
+/* one row: the view switch left, the filter chips, then the week's count beside New card (audit 2026-12-06) */
+${R} .b7-end { display: inline-flex; align-items: center; gap: var(--sp-3); margin-left: auto; }
+${R} .b7-bar .b7-chips { flex-wrap: nowrap; }
+${R} .b7-bar .b7-brandsel { min-width: 170px; }
+${R} .b7-bar .b7-brandsel .l7-dd { width: auto; min-width: 170px; }
+/* a person on a card is their first name in neutral ink (DESIGN 5g: no initials avatars) */
+${R} .b7-person { flex: none; font-size: var(--fs-12); color: var(--ink-2); font-weight: 500; white-space: nowrap; max-width: 12ch; overflow: hidden; text-overflow: ellipsis; }
+/* number, type, notes, the date and the owner: whole words only; when they do not fit, the date and owner wrap to a
+   second line instead of cutting the type to "S..." (audit 2026-12-06) */
+${R} .b7-card .b7-meta { flex-wrap: wrap; row-gap: 4px; }
+${R} .b7-card .b7-meta > span { flex: none; white-space: nowrap; }
+${R} .b7-card .b7-meta > .b7-bn { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+${R} .b7-card .b7-meta > .sp { flex: 1 0 0; min-width: 0; }
+${R} .b7-person.none { color: var(--muted); font-weight: 400; }
+/* the board scrolls sideways when the columns do not fit: an edge fade says more is there */
+${R} .b7-board.fade-r { -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 56px), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 56px), transparent); }
+${R} .b7-board.fade-l { -webkit-mask-image: linear-gradient(90deg, transparent, #000 56px); mask-image: linear-gradient(90deg, transparent, #000 56px); }
+${R} .b7-board.fade-l.fade-r { -webkit-mask-image: linear-gradient(90deg, transparent, #000 56px, #000 calc(100% - 56px), transparent); mask-image: linear-gradient(90deg, transparent, #000 56px, #000 calc(100% - 56px), transparent); }
 ${R} .b7-bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2) var(--sp-3); }
 ${R} .b7-views { display: inline-flex; padding: 3px; gap: 2px; border-radius: 10px; background: var(--bg-sunk); box-shadow: inset 0 0 0 1px var(--line); }
 ${R} .b7-views button { display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 12px; border: 0; border-radius: 8px; background: transparent; color: var(--ink-2); font: inherit; font-size: var(--fs-13); font-weight: 500; cursor: pointer; transition: background-color 140ms ease, color 140ms ease, transform 140ms var(--ease-out); }
@@ -28,15 +46,22 @@ ${R} .b7-chip { display: inline-flex; align-items: center; gap: 6px; height: 30p
 ${R} .b7-chip b { font-weight: 600; color: var(--ink); font-variant-numeric: tabular-nums; }
 ${R} .b7-chip.bad b { color: var(--bad); }
 ${R} .b7-chip .ic { width: 14px; height: 14px; }
-${R} .b7-chip[aria-pressed="true"] { background: var(--ember-50, var(--selected)); color: var(--brand-ink); box-shadow: inset 0 0 0 1px var(--ember-500); }
+/* the selected chip is the kit's chip (Library, What works): one style for the same control, ink fill, never ember */
+${R} .b7-chip[aria-pressed="true"] { background: var(--act-bg); color: var(--act-ink); box-shadow: inset 0 0 0 1px var(--act-bg); }
+${R} .b7-chip[aria-pressed="true"] b { color: inherit; }
 ${R} .b7-chip:active { transform: scale(.97); }
 @media (hover: hover) { ${R} .b7-chip[aria-pressed="false"]:hover { background: var(--surface-2); } }
-${R} .b7-week { font-size: var(--fs-12); color: var(--muted); white-space: nowrap; }
-${R} .b7-week b { color: var(--ink); font-weight: 600; }
+/* the page's question and its answer line; "This week 3 of 4 ready" leads the answer */
+${R} .b7-head { display: grid; gap: 4px; min-width: 0; }
+${R} .b7-head .l7-ask { margin: 0; }
+${R} .b7-ans { margin: 0; font-size: var(--fs-14); line-height: 1.45; color: var(--ink-2); text-wrap: pretty; }
+${R} .b7-ans .b7-sig { color: var(--ink); font-weight: 600; }
+${R} .b7-ans .b7-sig b { font-weight: 700; color: var(--ink); }
+${R} .b7-ans b.late { color: var(--bad); font-weight: 600; }
 
 /* ---------- Board ---------- */
-${R} .b7-board { display: flex; gap: 12px; overflow-x: auto; padding-bottom: 12px; scroll-snap-type: x proximity; scrollbar-width: thin; scrollbar-color: var(--line-strong) transparent; align-items: flex-start; }
-${R} .b7-col { flex: 1 1 0; min-width: 280px; max-width: 340px; display: flex; flex-direction: column; max-height: calc(100dvh - 230px); border-radius: 14px; background: var(--bg-sunk); scroll-snap-align: start; transition: box-shadow 140ms ease, background-color 140ms ease; }
+${R} .b7-board { display: flex; gap: 12px; overflow-x: auto; overscroll-behavior-x: contain; padding-bottom: 12px; scroll-snap-type: x proximity; scrollbar-width: thin; scrollbar-color: var(--line-strong) transparent; align-items: flex-start; }
+${R} .b7-col { flex: 1 1 0; min-width: 216px; max-width: 340px; display: flex; flex-direction: column; max-height: calc(100dvh - 230px); border-radius: 14px; background: var(--bg-sunk); scroll-snap-align: start; transition: box-shadow 140ms ease, background-color 140ms ease; }
 ${R} .b7-col.drop { background: var(--selected); box-shadow: inset 0 0 0 2px var(--ember-500); }
 ${R} .b7-col-h { display: flex; align-items: center; gap: 8px; height: 44px; padding: 4px 10px 0 14px; font-size: var(--fs-13); font-weight: 600; color: var(--ink); }
 ${R} .b7-col-h .n { color: var(--muted); font-weight: 500; font-variant-numeric: tabular-nums; }
@@ -217,7 +242,7 @@ ${R} .b7p-c.reply { grid-template-columns: 22px minmax(0, 1fr); gap: 8px; }
 ${R} .b7n { display: grid; gap: 16px; }
 ${R} .b7n label.f { display: grid; gap: 6px; font-size: var(--fs-13); font-weight: 500; color: var(--ink); }
 ${R} .b7n .b7n-opt { color: var(--muted); font-weight: 400; }
-${R} .b7n input[type=text], ${R} .b7n input[type=date], ${R} .b7n textarea { width: 100%; height: 38px; padding: 0 12px; border: 0; border-radius: 9px; background: var(--surface); color: var(--ink); font: inherit; font-size: var(--fs-14); box-shadow: inset 0 0 0 1px var(--line-strong); color-scheme: light dark; }
+${R} .b7n input[type=text], ${R} .b7n input[type=date], ${R} .b7n textarea { width: 100%; height: 38px; padding: 0 12px; border: 1px solid var(--line-strong); border-radius: 9px; background: var(--bg-sunk); color: var(--ink); font: inherit; font-size: var(--fs-14); box-shadow: none; color-scheme: light dark; }
 ${R} .b7n textarea { height: auto; min-height: 128px; padding: 10px 12px; line-height: 1.5; resize: vertical; }
 ${R} .b7n input:focus-visible, ${R} .b7n textarea:focus-visible { outline: none; box-shadow: inset 0 0 0 1px var(--ember-500), var(--focus); }
 ${R} .b7n [aria-invalid="true"] { box-shadow: inset 0 0 0 1px var(--bad) !important; }
@@ -237,15 +262,25 @@ ${R} .b7-day.drop { background: var(--selected); box-shadow: inset 0 0 0 2px var
   ${R} .sheet.b7n-sheet { inset: 0; margin: auto; height: fit-content; max-height: calc(100dvh - 48px); border-radius: var(--r-card); }
 }
 
+/* a tablet: two whole columns and a peek of the third, so the edge fade lies over the peek, never over card text */
+@media (min-width: 768px) and (max-width: 1099px) {
+  ${R} .b7-col { flex: 0 0 calc((100% - 24px) / 2.35); min-width: 0; max-width: none; }
+  ${R} .b7-board.fade-r { -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 40px), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 40px), transparent); }
+  ${R} .b7-board.fade-l { -webkit-mask-image: linear-gradient(90deg, transparent, #000 24px); mask-image: linear-gradient(90deg, transparent, #000 24px); }
+  ${R} .b7-board.fade-l.fade-r { -webkit-mask-image: linear-gradient(90deg, transparent, #000 24px, #000 calc(100% - 40px), transparent); mask-image: linear-gradient(90deg, transparent, #000 24px, #000 calc(100% - 40px), transparent); }
+}
 /* ---------- phone ---------- */
 @media (max-width: 767px) {
-  ${R} .b7-col { flex: 0 0 84vw; max-width: none; }
+  ${R} .b7-col { flex: 0 0 82%; min-width: 0; max-width: none; }
   ${R} .b7-col { max-height: none; }
-  ${R} .b7-week { display: none; }
+  /* the chips wrap to a second line on a phone: nothing is cut at the edge */
+  ${R} .b7-bar .b7-chips { width: 100%; flex-wrap: wrap; overflow: visible; }
+  ${R} .b7-bar .b7-chip { flex: none; }
+  ${R} .b7-bar .b7-brandsel { width: 100%; }
+  ${R} .b7-end { width: 100%; justify-content: space-between; margin-left: 0; }
   ${R} .b7-lhead { display: none; }
   ${R} .b7-row { grid-template-columns: 40px minmax(0, 1fr) auto auto; padding: 8px 10px; }
   ${R} .b7-row .c-status, ${R} .b7-row .c-brand, ${R} .b7-row .c-more { display: none; }
-  ${R} .b7-row .b7-who span { display: none; }
   ${R} .b7-day { min-height: 64px; padding: 4px 3px; }
   ${R} .b7-ev span:not(.num) { display: none; }
   ${R} .b7-ev { padding: 0 4px; justify-content: center; }
@@ -258,7 +293,7 @@ ${R} .b7-day.drop { background: var(--selected); box-shadow: inset 0 0 0 2px var
 }
 /* ---------- Mentions (mentions7.js), comment edit and delete, Update and versions (2026-12-02) ---------- */
 ${R} .b7-ment .at { font-weight: 700; color: var(--ink-2); }
-${R} .b7-count { display: inline-grid; place-items: center; min-width: 18px; height: 18px; padding: 0 5px; border-radius: var(--r-pill); background: var(--ember-500); color: #fff; font-size: 11px; font-weight: 700; font-variant-numeric: tabular-nums; }
+${R} .b7-count { display: inline-grid; place-items: center; min-width: 18px; height: 18px; padding: 0 5px; border-radius: var(--r-pill); background: var(--surface-3); color: var(--ink); font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums; }
 ${R} .b7m { display: grid; gap: 12px; max-width: 860px; }
 ${R} .b7m-h { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 ${R} .b7m-h h3 { margin: 0; font-size: var(--fs-16); font-weight: 600; color: var(--ink); }

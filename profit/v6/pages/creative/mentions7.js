@@ -36,7 +36,7 @@ export function drawMentions(el, answer, { photos = {}, brandId = '', onOpen = (
   const rows = list.map(m => {
     const b = h('button', { type: 'button', class: 'b7m-row' + (m.unread ? ' unread' : ''), 'aria-label': mentionHead(m) + (m.unread ? ', new' : '') },
       h('span', { class: 'dot', 'aria-hidden': 'true' }),
-      avatar({ name: m.who || 'Someone', photo: photos[m.who] || null }, { size: 28 }),
+      (m.who && photos[m.who] ? avatar({ name: m.who, photo: photos[m.who] }, { size: 28 }) : null),
       h('span', { class: 'b7m-t' },
         h('span', { class: 'b7m-top' }, h('b', null, m.who || 'Someone'), h('span', null, ' on '), h('b', null, '#' + (m.num || '') + ' ' + (m.title || '')),
           m.act_id && m.act_id !== brandId ? h('span', { class: 'b7m-brand' }, m.brand || '') : null),
