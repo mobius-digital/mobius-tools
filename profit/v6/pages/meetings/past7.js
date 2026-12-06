@@ -199,7 +199,7 @@ export function runPast7(root, ctx) {
     }
     const fromResult = Object.fromEntries(((call.result && call.result.brands) || []).filter(x => x && x.brand_id && x.name).map(x => [x.brand_id, x.name]));
     const groups = typedLines(call.state, client ? 'client' : 'team', { ...fromResult, ...names }, dayWord);
-    const decided = h('section', { class: 'mt7s-sec', 'aria-label': 'What it decided' }, h('h3', null, 'What it decided'),
+    const decided = h('section', { class: 'mt7s-sec', 'aria-label': 'Decisions' }, h('h3', null, 'What it decided'),
       groups.length ? groups.map(g => h('div', { class: 'mt7s-b' }, client ? null : h('h3', null, g.name),
         h('dl', null, g.rows.map(row => [h('dt', null, row.label), h('dd', null, row.lines.length > 1 ? h('ul', null, row.lines.map(l => h('li', null, l))) : row.lines[0])]).flat())))
         : h('p', { class: 'mt7s-none' }, 'Nothing typed on this call.'));

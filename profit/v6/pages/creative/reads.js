@@ -8,8 +8,10 @@
                                         me on every brand I can see, unread marked; null when it cannot be read)
      send(name, body)                   write.js write(name), but an answer of HTTP 200 with { error } throws the
                                         server's words too (several of these routes refuse that way)
-     uploadVersion(id, file, ad)        Update in the new look: prod.upload, the file as the body, the next version of
-                                        that ad, written on the card's history (log=1) */
+     uploadVersion(id, file, ad, { onProgress, signal })
+                                        Update in the new look: prod.upload, the file as the body, the next version of
+                                        that ad, written on the card's history (log=1). Over 20 MB write.js sends it in
+                                        parts; onProgress({ sent, total }) as it goes, signal cancels it. */
 
 import { read, isSample, ApiError } from '../../data.js';
 import { load, enc } from '../../reads.js';
@@ -52,6 +54,9 @@ export async function mentionsFor() {
   catch { return null; }
 }
 /** Update: a new version of one ad on the card (ad '' = the file name decides, as the current app does). */
-export function uploadVersion(id, file, ad = '') {
-  return send('prod.upload', { file, query: { id, kind: 'version', name: (file && file.name) || '', ad: ad || '', log: '1' } });
+export function uploadVersion(id, file, ad = '', { onProgress, signal } = {}) {
+  const body = { file, query: { id, kind: 'version', name: (file && file.name) || '', ad: ad || '', log: '1' } };
+  if (onProgress) body.onProgress = onProgress;
+  if (signal) body.signal = signal;
+  return send('prod.upload', body);
 }

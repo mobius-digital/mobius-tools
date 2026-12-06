@@ -210,7 +210,7 @@ export async function sampleWrite(name, body = {}) {
     return { ok: true, id, num: +num, url: null, local: true, by: 'Sam Rivera', sample: true };
   }
   if (name === 'prod.mentionsseen') { w.seen = new Date().toISOString(); return { ok: true, seen_at: w.seen, sample: true }; }
-  if (name === 'prod.upload') return sampleUpload(body);
+  if (name === 'prod.upload') { if (body.onProgress) await sampleSending(body); return sampleUpload(body); }
   if (name === 'prod.commentedit' || name === 'prod.commentdelete') return sampleComment(name, body);
   if (name.startsWith('prod.')) {
     const c = cardRow(body.id), s = w.sheets[body.id];
@@ -297,6 +297,15 @@ export async function sampleWrite(name, body = {}) {
 
 /* Update: the worker's fileRow, the next version of the picked ad (the card's first ad when none is picked), a history
    line on the card, and a card in Brief or Making moves to Review. */
+/* The sample world shows the bar move too: ten steps over about two seconds, and Cancel upload stops it. */
+async function sampleSending({ file = {}, onProgress, signal }) {
+  const total = +file.size || 0;
+  for (let i = 0; i <= 10; i++) {
+    if (signal && signal.aborted) throw Object.assign(new Error('Upload cancelled.'), { status: 0, cancelled: true });
+    onProgress({ sent: Math.round((total * i) / 10), total });
+    if (i < 10) await new Promise(r => setTimeout(r, 200));
+  }
+}
 function sampleUpload(body) {
   const w = world();
   const q = body.query || {}, c = cardRow(q.id), file = body.file || {};

@@ -98,7 +98,7 @@ await ok('cards top to bottom, with plain titles; the kinds table beside device 
   look(true); S.resetProfileSample();
   const { root } = render(data());
   const titles = all(root, '.l7-card').map(c => one(c, 'h2').textContent);
-  assert.equal(V.TITLES.kinds, 'What each alert sends');
+  assert.equal(V.TITLES.kinds, 'Alert types');
   assert.deepEqual(titles, [V.TITLES.reach, V.TITLES.kinds, V.TITLES.device, V.TITLES.cols]);
   assert.ok(one(root, '.pf7-kinds').className.includes('pf7-w7'));
   assert.ok(one(root, '.pf7-side').className.includes('pf7-w5'));

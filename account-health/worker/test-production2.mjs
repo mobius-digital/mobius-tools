@@ -32,6 +32,7 @@ const MEDIA = {
     const parts = MP.get(key + '|' + uploadId);
     return {
       async uploadPart(n, body) { if (!parts) throw new Error('no such upload'); const buf = Buffer.from(await new Response(body).arrayBuffer()); parts.set(n, buf); return { partNumber: n, etag: 'e' + n + '-' + buf.length }; },
+      async abort() { if (!parts) throw new Error('no such upload'); MP.delete(key + '|' + uploadId); },
       async complete(list) { if (!parts) throw new Error('no such upload'); for (const p of list) if (!parts.has(p.partNumber) || !p.etag.startsWith('e' + p.partNumber)) throw new Error('bad part'); const buf = Buffer.concat(list.map(p => parts.get(p.partNumber))); R2.set(key, buf); MP.delete(key + '|' + uploadId); return { size: buf.length }; },
     };
   },
@@ -239,6 +240,24 @@ await check('a big file comes in parts: start, parts (any order, retried), finis
   assert.equal(await (await serveFile(new Request(u), env, u, u.pathname.split('/').pop())).text(), 'FIRST-SECOND');
   assert.equal((await call('/api/production/upload/finish', { method: 'POST', body: { id: 'c2', key: 'work/brand_alpha/c2/zz', uploadId: 'nope', parts: [] } })).status, 400);
   assert.equal((await call('/api/production/upload/start?id=c2&name=x.pdf&type=application/pdf', { method: 'POST' })).status, 400);
+});
+
+await check('a cancelled or failed parts upload is aborted: R2 drops its parts, no file row, only for its own card', async () => {
+  const st = await call('/api/production/upload/start?id=c2&name=45-2 big.mov&type=video/quicktime&size=4000000000', { method: 'POST' });
+  assert.equal(st.status, 200);
+  const before = db.prepare(`SELECT COUNT(*) AS n FROM p_work_file WHERE batch_id = 'c2'`).get().n;
+  await call(`/api/production/upload/part?id=c2&key=${encodeURIComponent(st.body.key)}&uploadId=${st.body.uploadId}&n=1`, { method: 'PUT', raw: Buffer.from('PART-ONE'), type: 'application/octet-stream' });
+  assert.ok(MP.has(st.body.key + '|' + st.body.uploadId), 'in flight');
+  assert.equal((await call('/api/production/upload/abort', { method: 'POST', body: { id: 'c3', key: st.body.key, uploadId: st.body.uploadId } })).status, 400, 'another card cannot abort it');
+  assert.ok(MP.has(st.body.key + '|' + st.body.uploadId), 'still in flight after the refused abort');
+  const ab = await call('/api/production/upload/abort', { method: 'POST', body: { id: 'c2', key: st.body.key, uploadId: st.body.uploadId } });
+  assert.equal(ab.status, 200); assert.equal(ab.body.aborted, true);
+  assert.ok(!MP.has(st.body.key + '|' + st.body.uploadId), 'R2 dropped the parts');
+  assert.ok(!R2.has(st.body.key), 'no object');
+  assert.equal(db.prepare(`SELECT COUNT(*) AS n FROM p_work_file WHERE batch_id = 'c2'`).get().n, before, 'no file row');
+  assert.equal((await call('/api/production/upload/abort', { method: 'POST', body: { id: 'c2', key: st.body.key, uploadId: st.body.uploadId } })).status, 200, 'aborting twice is fine');
+  assert.equal((await call('/api/production/upload/finish', { method: 'POST', body: { id: 'c2', key: st.body.key, uploadId: st.body.uploadId, parts: [{ partNumber: 1, etag: 'e1-8' }], name: '45-2 big.mov', type: 'video/quicktime' } })).status >= 400, true, 'an aborted upload cannot be finished');
+  assert.equal((await call('/api/production/upload/abort', { method: 'POST', body: { id: 'c2', key: st.body.key, uploadId: st.body.uploadId }, client: true })).status, 403, 'a client cannot');
 });
 
 await check('a note on a version keeps its drawing (0..1) and its second; fixed / unfixed', async () => {

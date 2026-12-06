@@ -102,7 +102,7 @@ export function renderGoogle7(el, ctx, d) {
   /* Google by campaign type: only when a type holds more than one campaign (else it repeats the campaigns row for row) */
   const types = typeRows(rows);
   if (camps.state === 'ok' && !types.some(t => t.campaigns > 1)) return;
-  const tc = card({ title: 'Which kind of Google campaign pays?', win: winText(win),
+  const tc = card({ title: 'ROAS by campaign type', win: winText(win),
     answer: types.length ? typeAnswer(types, money) : camps.state === 'ok' ? 'No campaign spent in these dates.' : 'Campaigns did not load.' });
   if (types.length) {
     tc.append(table7({ sortKey: 'spend', caption: 'Google by campaign type. Spend is Google’s own; Sales, Orders, ROAS and CPA are ' + creditBy(model) + '.',

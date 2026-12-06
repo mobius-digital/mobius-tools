@@ -106,7 +106,7 @@ export function convertible(rows) {
 function pagesBlock(ctx, d) {
   const L = d.landing;
   if (!L.rows.length) {
-    const e = card({ title: 'Which pages convert', cls: 'st7-w12' });
+    const e = card({ title: 'Landing page conversion', cls: 'st7-w12' });
     e.append(stateBox(L.state === 'error' ? { kind: 'error', title: 'Landing pages did not load', text: [L.gaNote, L.adsNote].filter(Boolean).join('. ') }
       : { kind: 'empty', title: L.gaNote || 'No landing pages in these dates', text: L.stateNote || 'Pick a longer range at the top.' }));
     return [e];
@@ -116,7 +116,7 @@ function pagesBlock(ctx, d) {
   const ranked = convertible(rows).slice(0, 10);
   const avg = d.funnel && d.funnel.steps ? (d.funnel.steps.find(s => s.id === 'orders') || {}).rate : null;
   const wideNow = () => !window.matchMedia || window.matchMedia('(min-width: 1001px)').matches;
-  const detail = card({ title: 'The page', cls: 'st7-w5 st7-detail' });
+  const detail = card({ title: 'Page details', cls: 'st7-w5 st7-detail' });
   const show = (r, btn) => {
     if (!wideNow()) { openPage7(ctx, d, r); return; }
     list.querySelectorAll('.l7-rank-r.on').forEach(x => x.classList.remove('on'));
@@ -126,7 +126,7 @@ function pagesBlock(ctx, d) {
   };
   const best = ranked[0], worst = ranked[ranked.length - 1];
   const answer = best ? best.name + ' converts best, at ' + pct(best.conversion) + (okN(avg) ? ' against ' + pct(avg) + ' for the site' : '') + (worst && worst !== best ? '; ' + worst.name + ' converts least, at ' + pct(worst.conversion) + '.' : '.') : 'No page has enough visits to judge yet.';
-  const c = card({ title: 'Which pages convert', win: 'Pages with 1% of visits or more', answer, cls: 'st7-w7' });
+  const c = card({ title: 'Landing page conversion', win: 'Pages with 1% of visits or more', answer, cls: 'st7-w7' });
   const list = ranked.length ? rankBars({ label: 'Landing pages by conversion', onPick: (x, btn) => show(x.r, btn), rows: ranked.map(r => ({ r, label: r.name, sub: count(r.sessions) + ' sessions · ' + (okN(r.orders) ? count(r.orders) : '0') + ' orders' + (okN(r.adSpend) ? ' · Meta ' + money(r.adSpend) : ''),
     value: r.conversion, valueText: pct(r.conversion), chip: okN(avg) && avg > 0 ? (r.conversion >= avg * 1.15 ? stateChip('good', 'Above site') : r.conversion <= avg * 0.85 ? stateChip('bad', 'Below site') : null) : null,
     tip: { t: r.name, v: pct(r.conversion) + ' conversion', s: [count(r.sessions) + ' sessions', okN(r.adSpend) ? 'Meta ' + money(r.adSpend) : null, 'Press to open'].filter(Boolean).join(' · ') } })) }) : h('div');

@@ -59,7 +59,7 @@ export function renderTiktok7(el, ctx, d) {
   page.append(platformTiles({ name: T, platform: 'tiktok', spend, sales, roasV: ro.value, goal, orders, cpaV: cp ? cp.value : null, goalCpa, cur, model, days, onOpen: k => popFor(k, hv) }));
   const best = rows.filter(r => okN(r.roas) && r.spend > 0).sort((a, b) => b.roas - a.roas)[0];
   const top = rows.slice().sort((a, b) => (b.spend || 0) - (a.spend || 0))[0];
-  const c = card({ title: 'Which TikTok campaign pays?', win: winText(win),
+  const c = card({ title: 'ROAS by campaign', win: winText(win),
     answer: !rows.length ? (camps.state === 'ok' ? 'No TikTok campaign spent in these dates.' : 'Campaigns did not load.') : top.name + ' took the most, ' + money(top.spend) + '.' + (best ? ' ' + (best.id === top.id ? 'It also' : best.name) + ' returned the most per dollar, ' + ratio(best.roas) + ' ROAS.' : '') });
   if (camps.state !== 'ok') c.append(stateBox({ kind: 'error', title: 'TikTok campaigns did not load', text: String(camps.stateNote || '') }));
   else if (!rows.length) c.append(stateBox({ kind: 'empty', title: 'No TikTok campaigns spent from ' + win.dates }));

@@ -109,7 +109,9 @@ await ok('Update: versions per ad newest first, the next ad name, the checks bef
   assert.equal(uploadProblem(null), 'Pick a file first.');
   assert.equal(uploadProblem({ type: 'application/pdf', name: 'brief.pdf', size: 10 }), 'Upload an image or a video.');
   assert.equal(uploadProblem({ type: '', name: 'cut.MOV', size: 10 }), null, 'a .mov with no type from the browser is fine');
-  assert.match(uploadProblem({ type: 'video/mp4', name: 'big.mp4', size: UPLOAD_MAX + 1 }), /current app/);
+  assert.match(uploadProblem({ type: 'video/mp4', name: 'big.mp4', size: UPLOAD_MAX + 1 }), /Over 10 GB/);
+  assert.equal(uploadProblem({ type: 'video/quicktime', name: 'cut.mov', size: 2 * 1024 ** 3 }), null, 'a 2 GB editor video goes up from the app (in parts)');
+  assert.equal(uploadProblem({ type: 'video/mp4', name: 'cut.mp4', size: 5 * 1024 ** 3 }), null, '5 GB too');
   assert.equal(uploadProblem({ type: 'image/png', name: 'a.png', size: 1000 }), null);
   assert.equal(dragHasFiles({ dataTransfer: { types: ['Files'] } }), true);
   assert.equal(dragHasFiles({ dataTransfer: { types: ['text/plain'] } }), false);

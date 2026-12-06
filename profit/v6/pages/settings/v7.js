@@ -177,10 +177,10 @@ async function summary(S, say, krow, go) {
   else if (isSet(g[key])) parts.push(`Ad calls judge ${brand.name} on ${measureWords(m)}: ${valueText(key, g[key])}` + (key !== 'target_roas' && isSet(g.target_roas) ? `, with a ${valueText('target_roas', g.target_roas)} ROAS goal.` : key === 'target_roas' && isSet(g.target_cpa) ? `, with ${valueText('target_cpa', g.target_cpa)} a sale as the cost goal.` : '.'));
   else parts.push(`No ${measureWords(m)} goal is set, so ad calls have nothing to judge ${brand.name} on yet.`);
   const tiles = [
-    tile({ label: 'Goal the calls judge on', text: goalOk ? valueText(key, g[key]) : 'Not loaded', sub: h('span', { class: 'st7-tsub' }, measureLabel(m)), onClick: () => go('goals'), aria: 'Goal the calls judge on: open Goals and ad rules' }),
+    tile({ label: 'Goal measure', text: goalOk ? valueText(key, g[key]) : 'Not loaded', sub: h('span', { class: 'st7-tsub' }, measureLabel(m)), onClick: () => go('goals'), aria: 'Goal the calls judge on: open Goals and ad rules' }),
     /* the second goal: ROAS, or the cost per sale when the calls already judge on ROAS */
     key === 'target_roas'
-      ? tile({ label: 'Goal cost per sale', text: goalOk ? valueText('target_cpa', g.target_cpa) : 'Not loaded', sub: h('span', { class: 'st7-tsub' }, 'Ad spend for one sale'), onClick: () => go('goals'), aria: 'Goal cost per sale: open Goals and ad rules' })
+      ? tile({ label: 'Goal CPA', text: goalOk ? valueText('target_cpa', g.target_cpa) : 'Not loaded', sub: h('span', { class: 'st7-tsub' }, 'Ad spend for one sale'), onClick: () => go('goals'), aria: 'Goal cost per sale: open Goals and ad rules' })
       : tile({ label: 'Goal ROAS', text: goalOk ? valueText('target_roas', g.target_roas) : 'Not loaded', sub: h('span', { class: 'st7-tsub' }, 'Triple Whale credit'), onClick: () => go('goals'), aria: 'Goal ROAS: open Goals and ad rules' }),
   ];
   const items = (ex && ex.data && ex.data.items) || [];
@@ -279,7 +279,7 @@ async function goalsSection(S) {
   }
   function paintAll() { drawAim(); drawPlat(); paint(); if (measure.querySelector) { const b = measure.querySelector('[data-id="' + after.goal_metric + '"]'); if (b && b.getAttribute('aria-checked') !== 'true') b.click(); } rulesBox.replaceChildren(...ruleLines()); }
   drawAim(); drawPlat();
-  const aimCard = card({ title: 'What we aim for', answer: 'Ad calls judge every ad set on one measure. The other goals still show on Ads and Reports. Blank means Not set.' });
+  const aimCard = card({ title: 'Goals', answer: 'Ad calls judge every ad set on one measure. The other goals still show on Ads and Reports. Blank means Not set.' });
   put(aimCard, h('div', { class: 'st7-in' },
     h('div', { class: 'st7-meas' }, h('span', { class: 'st7-lbl' }, 'Judge ads on'), h('div', { class: 'st7-segw' }, measure)),
     aim, h('h3', { class: 'st7-h3' }, 'Per platform'), h('p', { class: 'st7-sub' }, 'Used instead of the brand goal for that platform’s ads, in the measure above.'), platWarn, plat));
@@ -301,11 +301,11 @@ async function goalsSection(S) {
   const rulesBox = h('div', { class: 'st7-rules' }, ...ruleLines());
   /* no card around the four rule cards: the heading sits on the page ground */
   const rulesCard = h('section', { class: 'st7-rulecard', 'aria-labelledby': 'st7-rules-h' },
-    h('div', { class: 'st7-rhead' }, h('h3', { class: 'st7-rh', id: 'st7-rules-h' }, 'When we wait, scale and cut'), h('p', { class: 'st7-sub' }, 'The rules every ad call follows. A blank box uses the agency standard, shown in gray inside it.')), rulesBox);
+    h('div', { class: 'st7-rhead' }, h('h3', { class: 'st7-rh', id: 'st7-rules-h' }, 'Ad call rules'), h('p', { class: 'st7-sub' }, 'The rules every ad call follows. A blank box uses the agency standard, shown in gray inside it.')), rulesBox);
 
   /* What every page shows now: the resolver's own answers */
   const reads = h('div', { class: 'st7-reads' }, skeleton7('rows', { n: 4 }));
-  const showCard = card({ cls: 'st7-fill', title: 'What every page shows now', answer: 'The goal Home, Ads and the call list read for ' + brand.name + ' right now. Month and sale goals are set on their own plans.' });
+  const showCard = card({ cls: 'st7-fill', title: 'Goals in use', answer: 'The goal Home, Ads and the call list read for ' + brand.name + ' right now. Month and sale goals are set on their own plans.' });
   put(showCard, reads, h('div', { class: 'st7-links' },
     h('a', { class: 'l7-btn', href: pageHref(brand, 'home') }, h('span', null, 'Open Home')), h('a', { class: 'l7-btn', href: pageHref(brand, 'ads', 'meta') }, h('span', null, 'Open Ads on Meta'))));
   drawReads(S, reads);
@@ -376,7 +376,7 @@ async function costsSection(S) {
     if (ok) run(list => { if (!list.some(y => String(y.id) === String(x.id))) throw goneError('Already removed.'); return list.filter(y => String(y.id) !== String(x.id)); }, 'Removed.');
   };
   const missing = src.filter(s => s.from === 'Missing').length, tw = src.filter(s => s.from === 'Triple Whale').length;
-  const srcCard = card({ title: 'Where each cost comes from', win: 'Last 30 days', answer: src.length ? (missing ? `${missing} of ${tw + missing} costs are missing from Triple Whale, so profit reads high by that much.` : `Triple Whale sends all ${tw} costs.`) : 'The cost sources have not been read yet.' });
+  const srcCard = card({ title: 'Cost sources', win: 'Last 30 days', answer: src.length ? (missing ? `${missing} of ${tw + missing} costs are missing from Triple Whale, so profit reads high by that much.` : `Triple Whale sends all ${tw} costs.`) : 'The cost sources have not been read yet.' });
   put(srcCard, src.length ? h('ul', { class: 'st7-list' }, src.map(s => h('li', null,
     h('span', { class: 'st7-lt' }, h('b', null, s.name), h('small', null, s.value || 'Nothing came through')),
     s.from === 'Missing' ? pill('bad', 'alert', 'Missing') : s.from === 'Triple Whale' ? pill('good', 'check', 'Triple Whale') : pill(null, 'edit', 'Set by hand'))))
@@ -458,7 +458,7 @@ async function connectionsSection(S) {
   const rows = connectionRows(rec, shop, { plain: true }).map(r => (r.lastSync || r.id === 'shopify' ? r : { ...r, lastSync: lr[r.id] || lr[r.id + '_ads'] || null }));
   const tz = brand.tz || DEFAULT_TZ;
   const okN = rows.filter(reading).length;
-  const c = card({ title: 'Is every source connected?', win: rows.length + (rows.length === 1 ? ' source' : ' sources'),
+  const c = card({ title: 'Connections', win: rows.length + (rows.length === 1 ? ' source' : ' sources'),
     answer: rows.length ? (okN === rows.length ? 'Every source is reading.' + (rows.some(r => r.state === 'scopes') ? ' Shopify asks for one more permission; its row says how.' : '') : `${okN} of ${rows.length} are reading. The rows that need a look come first and say what to do.`) : 'No sources yet.' });
   const order = [...rows].sort((a, b) => (a.tone === 'good') - (b.tone === 'good'));
   const word = r => (r.tone === 'good' ? pill('good', 'check', r.label) : r.tone === 'bad' ? pill('bad', 'alert', r.label) : pill(null, r.tone === 'warn' ? 'alert' : 'plug', r.label));
@@ -483,7 +483,7 @@ async function storeSection(S) {
   if (!r.data) throw new Error(errText(r.error));
   const v = storeView(r.data);
   const failEl = fail();
-  const storeCard = card({ title: 'Where store sales come from', answer: 'Sales, orders and AOV on every page and client report are read from ' + (v.label || v.modeLabel) + '.' });
+  const storeCard = card({ title: 'Store source', answer: 'Sales, orders and AOV on every page and client report are read from ' + (v.label || v.modeLabel) + '.' });
   const control = P.owner ? seg({ items: STORE_MODES.map(m => ({ id: m.id, label: m.label })), value: v.mode, label: 'Store source', onChange: async id => {
     if (id === v.mode) return;
     const m = STORE_MODES.find(x => x.id === id);
@@ -506,7 +506,7 @@ function attrCard(S, r) {
   const v = attrView(r.data);
   const failEl = fail();
   const seen = v.share == null ? 'No orders matched yet' : Math.round(v.share * 100) + '% of ' + v.orders + ' orders';
-  const c = card({ title: 'Who gets credit for a sale', answer: 'Sales, ROAS and cost per sale are credited by ' + v.modeLabel + '. Spend never changes.' });
+  const c = card({ title: 'Attribution', answer: 'Sales, ROAS and cost per sale are credited by ' + v.modeLabel + '. Spend never changes.' });
   const control = P.owner ? seg({ items: ATTR_MODES.map(m => ({ id: m.id, label: m.label })), value: v.mode, label: 'Credit source', onChange: async id => {
     if (id === v.mode) return;
     const m = ATTR_MODES.find(x => x.id === id);
@@ -538,12 +538,12 @@ async function handsOffSection(S) {
     try { await saveHandsOff(brand, on); toast7({ text: said() }); S.redraw(); return true; }
     catch (e) { showFail(failEl, e); return false; }
   };
-  const c = card({ title: 'Are ad calls on for this brand?', answer: st.on ? 'Hands off: Home, Ads and the call list show read only lines and no moves.' : 'Calls are on: Home, Ads and the call list suggest moves for this brand.' });
+  const c = card({ title: 'Ad calls', answer: st.on ? 'Hands off: Home, Ads and the call list show read only lines and no moves.' : 'Calls are on: Home, Ads and the call list suggest moves for this brand.' });
   put(c, h('div', { class: 'st7-ho' },
     h('span', { class: 'st7-lt' }, h('b', { class: 'st7-big' }, st.on ? 'Hands off' : 'Calls on'), h('small', null, st.saved ? 'Saved on the brand' : 'Using the agency standard')),
     P.owner ? h('label', { class: 'st7-swl' }, h('span', null, h('b', null, 'Hands off'), h('small', null, 'The owner only. Asks first.')), switch7({ on: st.on, label: 'Hands off', onChange: flip })) : null),
   P.owner ? failEl : lock('Only the owner changes hands off.'));
-  const who = card({ title: 'Who can change what', answer: 'What you can change on ' + brand.name + '.' });
+  const who = card({ title: 'Who can edit', answer: 'What you can change on ' + brand.name + '.' });
   const rows = [['Goals and ad rules', 'The team and the brand’s own login', P.save], ['Fixed costs', 'The team', P.team], ['Store source and credit', 'The owner', P.owner], ['Hands off', 'The owner', P.owner]];
   put(who, h('ul', { class: 'st7-list' }, rows.map(([k, w, me]) => h('li', null, h('span', { class: 'st7-lt' }, h('b', null, k), h('small', null, w)), me ? pill(null, 'check', 'You can') : pill(null, 'lock', 'Read only')))));
   return h('div', { class: 'st7-sec' }, h('div', { class: 'st7-grid' }, span(6, c), span(6, who)));

@@ -251,9 +251,9 @@ class Meta7 {
     const { spend, sales, ro, cp, tree } = this.d, t = tree.total || {}, w = winText(this.win);
     const src = 'Spend and delivery: Meta. Sales and orders: ' + this.credit + '.';
     const P = {
-      spend: { title: 'Spent on Meta', value: money(spend.value), rows: [{ label: 'CPM', value: cents(t.cpm) }, { label: 'CTR (link)', value: pct(t.ctr) }, { label: 'Impressions', value: count(t.impressions) }], text: 'Meta’s own spend. ' + src },
-      sales: { title: 'Sales credited to Meta', value: money(sales.value), rows: [{ label: 'Orders', value: count(t.purchases) }, { label: 'Orders Meta claims', value: count(t.platformPurchases) }, { label: 'Spend', value: money(spend.value) }, { label: 'ROAS', value: ratio(ro.value) }, { label: 'Meta’s own sales count', value: money(t.platformRevenue) }], text: 'Sales ' + this.credit + ' credits to Meta ads. ' + src },
-      orders: { title: 'Orders credited to Meta', value: count(t.purchases), rows: [{ label: 'CPA', value: cents(cp.value) }, { label: 'Orders Meta claims', value: count(t.platformPurchases) }], text: 'Orders ' + this.credit + ' credits to Meta ads. Meta’s own count is beside it, for reference only.' },
+      spend: { title: 'Meta ad spend', value: money(spend.value), rows: [{ label: 'CPM', value: cents(t.cpm) }, { label: 'CTR (link)', value: pct(t.ctr) }, { label: 'Impressions', value: count(t.impressions) }], text: 'Meta’s own spend. ' + src },
+      sales: { title: 'Meta sales', value: money(sales.value), rows: [{ label: 'Orders', value: count(t.purchases) }, { label: 'Orders Meta claims', value: count(t.platformPurchases) }, { label: 'Spend', value: money(spend.value) }, { label: 'ROAS', value: ratio(ro.value) }, { label: 'Meta’s own sales count', value: money(t.platformRevenue) }], text: 'Sales ' + this.credit + ' credits to Meta ads. ' + src },
+      orders: { title: 'Meta orders', value: count(t.purchases), rows: [{ label: 'CPA', value: cents(cp.value) }, { label: 'Orders Meta claims', value: count(t.platformPurchases) }], text: 'Orders ' + this.credit + ' credits to Meta ads. Meta’s own count is beside it, for reference only.' },
       roas: { title: 'ROAS', value: ratio(ro.value), rows: [{ label: this.gw + ', ROAS', value: this.goal ? ratio(this.goal) : 'No goal set' }, { label: 'Sales', value: money(sales.value) }, { label: 'Spend', value: money(spend.value) }], text: 'Sales ' + this.credit + ' credits to Meta over Meta spend.' },
       cpa: { title: 'CPA', value: cents(cp.value), rows: [{ label: this.gw + ', CPA', value: this.goalCost ? cents(this.goalCost) : 'No goal set' }, { label: 'Orders', value: count(t.purchases) }, { label: 'Spend', value: money(spend.value) }], text: 'Meta spend over the orders ' + this.credit + ' credits.' },
     }[key];
@@ -579,7 +579,7 @@ class Meta7 {
       ads: sib.slice(0, 6).map(x => ({ name: x.name, thumb: x.thumb || (this.crs.get(x.id) || {}).thumb || null, video: x.mediaType === 'video', share: x.share, tag: x.id === ad.id ? 'This ad' : null,
         stats: [{ label: 'Spend', value: money(x.spend) }, { label: 'ROAS', value: goalCell(ratio(x.roasShown), toneOf(x.roasShown, this.goal, false), false) }], onClick: x.id === ad.id ? null : () => this.openAd(x, s, fromSet) })) })) : null;
     const steps = [['Impressions', ad.impressions], ['Link clicks', ad.clicks], ['Adds to cart', ad.atc], ['Checkouts', ad.checkouts], ['Orders', ad.purchases]].filter(x => okN(x[1]));
-    const fun = steps.length >= 3 && +steps[0][1] > 0 ? this.sec('From view to order', 'Meta delivery, ' + this.credit + ' orders', funnel({ steps: steps.map(([label, value]) => ({ label, value: +value })), fmt: count })) : null;
+    const fun = steps.length >= 3 && +steps[0][1] > 0 ? this.sec('Funnel', 'Meta delivery, ' + this.credit + ' orders', funnel({ steps: steps.map(([label, value]) => ({ label, value: +value })), fmt: count })) : null;
     const foot = h('div', { class: 'l7-sh-foot' }, this.controls ? btn('Turn on or off, or change its budget', { kind: 'yes', icon: 'edit', onClick: () => openEdit({ ...this.wo.editOpts, row: this.rowById(ad.id, 'ad') || ad, start: 'status' }) }) : null,
       btn('Placements, retention and orders', { onClick: () => openAdPanel({ ad, adset: s, campaign: s && s.campaign, siblings: s ? s.children : [], goal: this.goal, goalCost: this.goalCost, brand: this.b, win: this.rowsWin, model: this.d.model, onOpen: r => this.openAd(r) }) }));
     const back = fromSet && s ? h('button', { type: 'button', class: 'l7-sh-back', onclick: () => this.openSet(s) }, ic('chevron-left'), 'Back to ' + s.name) : null;
@@ -625,7 +625,7 @@ class Meta7 {
     const d = this.d;
     const rows = d.ch && d.ch.rows ? foldSame(foldChanges(d.ch.rows.filter(r => !/google|klaviyo|shopify|tiktok/i.test((r.category || '') + ' ' + (r.objectType || '')))).rows) : null;
     const team = rows ? rows.filter(r => !/^meta$|facebook/i.test(r.actor || '')) : [];
-    const el = card({ title: 'What changed on the account', win: winText(this.win), answer: rows == null ? 'The change log did not load.' : team.length ? team.length + (team.length === 1 ? ' change' : ' changes') + ' by the team or ' + AI_NAME + '.' : 'No team changes in this window.', cls: 'l7-chg' });
+    const el = card({ title: 'Account changes', win: winText(this.win), answer: rows == null ? 'The change log did not load.' : team.length ? team.length + (team.length === 1 ? ' change' : ' changes') + ' by the team or ' + AI_NAME + '.' : 'No team changes in this window.', cls: 'l7-chg' });
     if (team.length) {
       /* an ad's change carries the ad itself (DESIGN 7: show the creative wherever an ad is named) */
       const adIds = team.slice(0, 8).filter(r => r.objectType === 'ad' && r.objectId && !(this.crs.get(r.objectId) || {}).thumb).map(r => r.objectId);
