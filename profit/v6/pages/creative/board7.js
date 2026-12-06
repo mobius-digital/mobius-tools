@@ -20,7 +20,7 @@ import { VIEWS, VIEW_KEY, viewFrom, statusOf, canDrop, moveWithRollback, listGro
   FORMATS, checkNewCard, newCardWrites, shortDay, canDragWith } from './board7-model.js';
 import { openPanel, thumb, moveMenu } from './panel7.js';
 import { BOARD7_CSS } from './board7-css.js';
-import { keepFocus, select7 } from '../../kit/v7.js';
+import { keepFocus, select7, pageAsk } from '../../kit/v7.js';
 import { drawMentions, mentionCount } from './mentions7.js';
 
 const MINE = 'production.mine';
@@ -53,7 +53,9 @@ export function teamBoard7(root, ctx, data, { reread: readBoard, alive = () => t
 
   const wrap = h('div', { class: 'b7' });
   const barEl = h('div', { class: 'b7-bar' }), viewEl = h('div', { class: 'b7-view' });
-  wrap.append(barEl, viewEl);
+  /* the page's question and its answer, from the cards: this week's ready count leads (the page's signature) */
+  const ansEl = h('p', { class: 'b7-ans', role: 'status' });
+  wrap.append(h('div', { class: 'b7-head' }, pageAsk({ q: 'What is the team making, and what is late?' }), ansEl), barEl, viewEl);
   swap(root, wrap);
 
   const brandName = ctx.brand.name || '';
@@ -100,6 +102,7 @@ export function teamBoard7(root, ctx, data, { reread: readBoard, alive = () => t
   /* ---------- the bar ---------- */
   function drawBar() {
     const cards = cardsAll(), n = counts(cards), w = dueThisWeek(cards, today);
+    drawAnswer(cards, n, w);
     const views = h('div', { class: 'b7-views', role: 'group', 'aria-label': 'View' }, VIEWS.map(v => {
       const b = h('button', { type: 'button', 'aria-pressed': String(st.view === v.id && !ment.open) }, ic(v.icon), v.label);
       b.addEventListener('click', () => { if (st.view === v.id && !ment.open) return; st.view = v.id; ment.open = false; saveSetting(VIEW_KEY, v.id === 'board' ? null : v.id); draw(); });
@@ -134,9 +137,22 @@ export function teamBoard7(root, ctx, data, { reread: readBoard, alive = () => t
       /* a brand's board points to the team's board for every brand (Agency > Production), opened on this brand */
       !every ? h('a', { class: 'b7-chip b7-every', href: '#/agency/all/production/index?brand=' + encodeURIComponent(act) }, ic('grid'), 'Every brand’s board') : null,
       h('span', { class: 'b7-end' },
-        w.total ? h('span', { class: 'b7-week' }, 'This week ', h('b', null, `${w.done} of ${w.total} ready`)) : h('span'),
         write ? button('New card', { kind: 'primary', icon: 'plus', onClick: () => newCard() }) : null));
     back();
+  }
+
+  /** The answer line: this week's ready count first, then what is late and what waits on review, in words. */
+  function drawAnswer(cards, n, w) {
+    const making = cards.filter(c => c.board === 'brief' || c.board === 'making' || c.board === 'review').length;
+    const late = n.late ? h('b', { class: 'late' }, n.late + ' late') : null;
+    const parts = [];
+    if (w.total) parts.push(h('span', { class: 'b7-sig' }, 'This week ', h('b', null, `${w.done} of ${w.total} ready`)));
+    else parts.push(h('span', { class: 'b7-sig' }, 'Nothing is due this week'));
+    const rest = [];
+    rest.push(making === 1 ? '1 card in the works' : making + ' cards in the works');
+    if (n.needs) rest.push(n.needs + ' waiting on review');
+    const tail = h('span', null, '. ', late, late ? ', ' : '', rest.join(', ') + (n.late ? '' : ', nothing late') + '.');
+    swap(ansEl, ...parts, tail);
   }
 
   /* ---------- Board ---------- */

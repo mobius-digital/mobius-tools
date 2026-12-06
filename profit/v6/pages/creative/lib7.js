@@ -136,9 +136,11 @@ function page(el, ctx, first, alive) {
     const waiting = chip('Waiting for tags', { on: st.waiting, onClick: () => { st.waiting = !st.waiting; drawFilters(); drawGrid(); } });
     const sets = settingChips(d.settings).map(x => chip(x.label, { on: st.setting === x.id, count: x.n, onClick: () => { st.setting = st.setting === x.id ? '' : x.id; drawFilters(); refilter(); } }));
     const back = keepFocus(filtersEl);
-    filtersEl.replaceChildren(
-      h('div', { class: 'l7-lib-row', role: 'group', 'aria-label': 'People' }, h('span', { class: 'l7-lib-k' }, 'Show'), ...people, waiting),
-      sets.length ? h('div', { class: 'l7-lib-row', role: 'group', 'aria-label': 'Setting' }, h('span', { class: 'l7-lib-k' }, 'Setting'), ...sets) : null);
+    /* one filter row: who is in it, then the settings after a thin line (audit 2026-12-06: photos start higher) */
+    filtersEl.replaceChildren(h('div', { class: 'l7-lib-row', role: 'group', 'aria-label': 'Filter the photos' },
+      h('span', { role: 'group', 'aria-label': 'People', style: 'display:contents' }, ...people, waiting),
+      sets.length ? h('span', { class: 'l7-lib-sep', 'aria-hidden': 'true' }) : null,
+      sets.length ? h('span', { role: 'group', 'aria-label': 'Setting', style: 'display:contents' }, ...sets) : null));
     back();
   }
   async function readGrid({ fresh = false } = {}) {
@@ -177,7 +179,10 @@ function page(el, ctx, first, alive) {
       h('span', { class: 'l7-lib-t' }, x.descr || x.name || 'Photo'),
       h('span', { class: 'l7-lib-m' }, x.status === 'new' ? 'Not tagged yet' : [x.setting, x.shot].filter(Boolean).join(', ') || 'No tags'));
     b.addEventListener('click', () => openPhoto(x, i));
-    return h('div', { role: 'listitem' }, b);
+    /* Make an ad from this sits on the tile itself (beside the tile's button, never inside it) */
+    const make = write ? h('button', { type: 'button', class: 'l7-lib-tmake', 'aria-label': 'Make an ad from this: ' + (x.descr || x.name || 'photo') }, ic('plus'), h('span', null, 'Make an ad')) : null;
+    if (make) make.addEventListener('click', e => { e.stopPropagation(); makeAd(x, src); });
+    return h('div', { role: 'listitem', class: 'l7-lib-item' }, b, make);
   }
   /* the sheet's actions: open the file where it lives (a Drive file opens on its own page), or the whole folder */
   function photoActs(x, src) {
@@ -207,7 +212,7 @@ function page(el, ctx, first, alive) {
     const facts = [
       ['People', x.status === 'new' ? '' : +x.people > 0 ? plural(+x.people, 'person', 'people') : 'No people'],
       ['Setting', x.setting], ['Shot', x.shot], ['Products', x.products], ['Colors', x.colors],
-      ['Size', x.w && x.h ? x.w + ' x ' + x.h : ''],
+      ['Size', x.w && x.h ? x.w + ' x ' + x.h : ''],
       ['Where it came from', x.source === STUDIO ? 'Made in Studio' : x.path],
       ['File', x.name], ['Added', dayLabel(x.modified)],
     ].filter(f => f[1]);

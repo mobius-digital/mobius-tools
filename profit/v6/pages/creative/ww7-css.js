@@ -46,7 +46,12 @@ export const WW7_CSS = `
 .l7-ww-sname small { font-size: var(--t1); font-weight: 400; color: var(--ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
 /* the ad sheet: Pause / Turn on and Make a new version stay in reach, pinned to the sheet's bottom edge */
 .l7-ww-sheet > .l7-sh-foot { position: sticky; bottom: -12px; z-index: 2; margin: 0 -24px -24px; padding: 12px 24px; justify-content: flex-start; background: var(--surface-b); border-top: 1px solid var(--line); }
-@media (min-width: 768px) { .l7-ww-sheet > .l7-sh-foot { flex-wrap: nowrap; gap: 8px; } .l7-ww-sheet > .l7-sh-foot .l7-btn.quiet { margin-left: auto; padding-inline: 10px; white-space: nowrap; } }
+.l7-ww-sheet > .l7-sh-foot { flex-wrap: nowrap; gap: 8px; }
+.l7-ww-sheet > .l7-sh-foot .l7-btn { white-space: nowrap; flex: none; }
+.l7-ww-deep { justify-self: start; display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0; border: 0; background: none; font: inherit; font-size: var(--t2); font-weight: 600; color: var(--ink); text-decoration: underline; text-decoration-color: var(--line-strong); text-underline-offset: 3px; cursor: pointer; }
+.l7-ww-deep svg { width: 15px; height: 15px; }
+@media (hover: hover) { .l7-ww-deep:hover { text-decoration-color: currentColor; } }
+.l7-ww-deep:focus-visible { outline: none; box-shadow: var(--focus); border-radius: var(--r1); }
 @media (max-width: 767px) { .l7-ww-sheet > .l7-sh-foot { bottom: calc(-16px - env(safe-area-inset-bottom)); padding-bottom: calc(12px + env(safe-area-inset-bottom)); } }
 /* How long an ad lasts: the ages over the goal cost per sale */
 .l7-ww-tire .l7-col.over .l7-bar { background: var(--bad); opacity: .78; }
@@ -57,6 +62,28 @@ export const WW7_CSS = `
 .l7-ww-groups .l7-card-h { row-gap: 10px; }
 @media (max-width: 640px) { .l7-ww-seg { width: 100%; } }
 @media (max-width: 899px) { .l7-ww-wtbl { display: none; } .l7-ww-stack { display: block; } }
-@media (max-width: 640px) { .l7-ww-shtop { grid-template-columns: 1fr; } .l7-ww-shpic { max-width: 240px; } }
+@media (max-width: 640px) { .l7-ww-shtop { grid-template-columns: minmax(0, 1fr); } .l7-ww-shpic { max-width: none; } }
+/* the group and age tables: real column headers whenever the card is wider than a phone column; they stack only under
+   360px of card width, the name on its own line and every number under it */
+@container (min-width: 361px) {
+  :is(.l7-ww-groups, .l7-ww-tire) .l7-tbl thead { position: static; width: auto; height: auto; overflow: visible; clip: auto; }
+  :is(.l7-ww-groups, .l7-ww-tire) .l7-tbl tr { display: table-row; padding: 0; border: 0; }
+  :is(.l7-ww-groups, .l7-ww-tire) .l7-tbl tbody th, :is(.l7-ww-groups, .l7-ww-tire) .l7-tbl tbody td { display: table-cell; height: 32px; padding: 0 12px; border-bottom: 1px solid var(--line); }
+  :is(.l7-ww-groups, .l7-ww-tire) .l7-tbl td.keep { display: table-cell; font-weight: 400; color: var(--ink-2); }
+  :is(.l7-ww-groups, .l7-ww-tire) .l7-tbl td.keep::before { content: none; }
+}
+.l7-ww-groups .l7-tbl tbody tr { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.l7-ww-tire .l7-tbl tbody tr { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+:is(.l7-ww-groups, .l7-ww-tire) .l7-tbl tbody tr > th { grid-column: 1 / -1; }
+/* a phone: the four tiles are one compact strip (label and number, no line under), so the ad wall starts in view */
+@media (max-width: 767px) {
+  .l7-ww .l7-krow { gap: 8px; }
+  .l7-ww .l7-krow .l7-tile { padding: 10px 12px; gap: 0; min-height: 0; }
+  .l7-ww .l7-krow .l7-tile > .l7-lbl { min-height: 0; font-size: var(--t1); }
+  .l7-ww .l7-krow .l7-tile > .l7-lbl > span:first-child { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .l7-ww .l7-krow .l7-tile .l7-num { font-size: var(--t3); margin-top: 2px; line-height: 1.2; }
+  .l7-ww .l7-krow .l7-tile > :not(.l7-lbl):not(.l7-num) { display: none; }
+  .l7-ww .l7-krow .l7-tile:last-child:nth-child(odd) { grid-column: auto; }
+}
 @media (min-width: 768px) and (max-width: 1099px) { .l7-ww .l7-krow { grid-template-columns: repeat(2, minmax(0, 1fr)); } .l7-ww .l7-krow .l7-tile:last-child:nth-child(odd) { grid-column: 1 / -1; } }
 `;

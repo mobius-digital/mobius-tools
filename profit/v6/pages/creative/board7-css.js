@@ -20,10 +20,12 @@ ${R} .b7-bar .b7-brandsel { min-width: 170px; }
 ${R} .b7-bar .b7-brandsel .l7-dd { width: auto; min-width: 170px; }
 /* a person on a card is their first name in neutral ink (DESIGN 5g: no initials avatars) */
 ${R} .b7-person { flex: none; font-size: var(--fs-12); color: var(--ink-2); font-weight: 500; white-space: nowrap; max-width: 12ch; overflow: hidden; text-overflow: ellipsis; }
-/* one row always: number, format, notes, the date and the owner; the format gives way first (audit 2026-12-06) */
-${R} .b7-card .b7-meta { flex-wrap: nowrap; }
-${R} .b7-card .b7-meta > span:not(.num):not(.sp):not(.b7-due):not(.b7-person):not(.b7-notes) { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-${R} .b7-card .b7-meta > .num, ${R} .b7-card .b7-meta > .b7-due, ${R} .b7-card .b7-meta > .b7-notes { flex: none; }
+/* number, type, notes, the date and the owner: whole words only; when they do not fit, the date and owner wrap to a
+   second line instead of cutting the type to "S..." (audit 2026-12-06) */
+${R} .b7-card .b7-meta { flex-wrap: wrap; row-gap: 4px; }
+${R} .b7-card .b7-meta > span { flex: none; white-space: nowrap; }
+${R} .b7-card .b7-meta > .b7-bn { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+${R} .b7-card .b7-meta > .sp { flex: 1 0 0; min-width: 0; }
 ${R} .b7-person.none { color: var(--muted); font-weight: 400; }
 /* the board scrolls sideways when the columns do not fit: an edge fade says more is there */
 ${R} .b7-board.fade-r { -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 56px), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 56px), transparent); }
@@ -49,8 +51,13 @@ ${R} .b7-chip[aria-pressed="true"] { background: var(--act-bg); color: var(--act
 ${R} .b7-chip[aria-pressed="true"] b { color: inherit; }
 ${R} .b7-chip:active { transform: scale(.97); }
 @media (hover: hover) { ${R} .b7-chip[aria-pressed="false"]:hover { background: var(--surface-2); } }
-${R} .b7-week { font-size: var(--fs-12); color: var(--muted); white-space: nowrap; }
-${R} .b7-week b { color: var(--ink); font-weight: 600; }
+/* the page's question and its answer line; "This week 3 of 4 ready" leads the answer */
+${R} .b7-head { display: grid; gap: 4px; min-width: 0; }
+${R} .b7-head .l7-ask { margin: 0; }
+${R} .b7-ans { margin: 0; font-size: var(--fs-14); line-height: 1.45; color: var(--ink-2); text-wrap: pretty; }
+${R} .b7-ans .b7-sig { color: var(--ink); font-weight: 600; }
+${R} .b7-ans .b7-sig b { font-weight: 700; color: var(--ink); }
+${R} .b7-ans b.late { color: var(--bad); font-weight: 600; }
 
 /* ---------- Board ---------- */
 ${R} .b7-board { display: flex; gap: 12px; overflow-x: auto; overscroll-behavior-x: contain; padding-bottom: 12px; scroll-snap-type: x proximity; scrollbar-width: thin; scrollbar-color: var(--line-strong) transparent; align-items: flex-start; }
@@ -235,7 +242,7 @@ ${R} .b7p-c.reply { grid-template-columns: 22px minmax(0, 1fr); gap: 8px; }
 ${R} .b7n { display: grid; gap: 16px; }
 ${R} .b7n label.f { display: grid; gap: 6px; font-size: var(--fs-13); font-weight: 500; color: var(--ink); }
 ${R} .b7n .b7n-opt { color: var(--muted); font-weight: 400; }
-${R} .b7n input[type=text], ${R} .b7n input[type=date], ${R} .b7n textarea { width: 100%; height: 38px; padding: 0 12px; border: 0; border-radius: 9px; background: var(--surface); color: var(--ink); font: inherit; font-size: var(--fs-14); box-shadow: inset 0 0 0 1px var(--line-strong); color-scheme: light dark; }
+${R} .b7n input[type=text], ${R} .b7n input[type=date], ${R} .b7n textarea { width: 100%; height: 38px; padding: 0 12px; border: 1px solid var(--line-strong); border-radius: 9px; background: var(--bg-sunk); color: var(--ink); font: inherit; font-size: var(--fs-14); box-shadow: none; color-scheme: light dark; }
 ${R} .b7n textarea { height: auto; min-height: 128px; padding: 10px 12px; line-height: 1.5; resize: vertical; }
 ${R} .b7n input:focus-visible, ${R} .b7n textarea:focus-visible { outline: none; box-shadow: inset 0 0 0 1px var(--ember-500), var(--focus); }
 ${R} .b7n [aria-invalid="true"] { box-shadow: inset 0 0 0 1px var(--bad) !important; }
@@ -266,8 +273,8 @@ ${R} .b7-day.drop { background: var(--selected); box-shadow: inset 0 0 0 2px var
 @media (max-width: 767px) {
   ${R} .b7-col { flex: 0 0 82%; min-width: 0; max-width: none; }
   ${R} .b7-col { max-height: none; }
-  ${R} .b7-bar .b7-chips { width: 100%; overflow-x: auto; scrollbar-width: none; padding: 2px; margin: -2px; }
-  ${R} .b7-bar .b7-chips::-webkit-scrollbar { display: none; }
+  /* the chips wrap to a second line on a phone: nothing is cut at the edge */
+  ${R} .b7-bar .b7-chips { width: 100%; flex-wrap: wrap; overflow: visible; }
   ${R} .b7-bar .b7-chip { flex: none; }
   ${R} .b7-bar .b7-brandsel { width: 100%; }
   ${R} .b7-end { width: 100%; justify-content: space-between; margin-left: 0; }

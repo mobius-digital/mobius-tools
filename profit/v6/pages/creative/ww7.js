@@ -289,7 +289,9 @@ class Page {
         { label: 'Cost per sale', value: goalCell(cents(a.cpa), toneOf(a.cpa, g.cpa, true), true), sub: okN(a.platformPurchases) ? 'Meta claims ' + count(a.platformPurchases) + ' sales' : null },
         { label: 'CTR (link)', value: pct(a.ctr, 2) },
         { label: 'Frequency', value: okN(a.frequency) ? (+a.frequency).toFixed(2) : 'No data' }]),
-      h('p', { class: 'l7-ww-src' }, 'Spend, CTR, frequency: Meta. Sales, ROAS, cost per sale: ' + this.credit() + '.')));
+      h('p', { class: 'l7-ww-src' }, 'Spend, CTR, frequency: Meta. Sales, ROAS, cost per sale: ' + this.credit() + '.'),
+      /* the deeper read is a link in the body, so the pinned footer keeps to its two actions on one row (audit 2026-12-06) */
+      h('button', { type: 'button', class: 'l7-ww-deep', onClick: () => openAdPanel({ ad: a, adset: a.adsetId ? { id: a.adsetId, name: set.name || a.adsetName, spend: setSpend, roas: setNums.roas, cpa: setNums.cpa, purchases: set.purchases } : null, campaign: a.campaign ? { name: a.campaign } : null, siblings: sibs, goal: g.roas, goalCost: g.cpa, brand: this.b, win: this.win, model: this.model, onOpen: x => this.openAd(x) }) }, 'Days, placements and orders', ic('arrow'))));
     const row = this.st.watch && this.st.watch.find(r => r.ad.id === a.id);
     const tired = row && row.state !== 'failed' ? h('p', { class: 'l7-ww-tired' }, ic(row.state === 'fading' ? 'alert' : 'info'), verdict(row, g).text || 'Not wearing out: CTR held over the last 7 days.') : null;
     const share = this.shareOf(a);
@@ -309,8 +311,7 @@ class Page {
         try { await metaSwitch(this.switchOpts(), this.rowOf(a)); } finally { if (sw.isConnected) sw.disabled = false; }
       } }) : null;
       foot.replaceChildren(...[sw,
-        this.makeCards ? btn('Make a new version', { icon: 'plus', onClick: () => this.makeVersion(a, row) }) : null,
-        btn('Days, placements and orders', { kind: 'quiet', onClick: () => openAdPanel({ ad: a, adset: a.adsetId ? { id: a.adsetId, name: set.name || a.adsetName, spend: setSpend, roas: setNums.roas, cpa: setNums.cpa, purchases: set.purchases } : null, campaign: a.campaign ? { name: a.campaign } : null, siblings: sibs, goal: g.roas, goalCost: g.cpa, brand: this.b, win: this.win, model: this.model, onOpen: x => this.openAd(x) }) })].filter(Boolean));
+        this.makeCards ? btn('Make a new version', { icon: 'plus', onClick: () => this.makeVersion(a, row) }) : null].filter(Boolean));
     };
     drawFoot();
     this.footFor = { id: a.id, draw: drawFoot };
@@ -386,10 +387,10 @@ class Page {
     const chg = v => (okN(v) ? (v >= 0 ? 'Up ' : 'Down ') + Math.round(Math.abs(v) * 100) + '%' : 'No data');
     const two = (x, y, f) => (okN(x) && okN(y) ? f(x) + ' → ' + f(y) : 'No data');
     const doBtn = r => {
-      const b = btn('Refresh', { kind: r.state === 'fading' ? '' : 'quiet', icon: 'plus', aria: 'Make a new version of ' + (r.name || 'this ad') });
+      const b = btn('New version', { kind: r.state === 'fading' ? '' : 'quiet', icon: 'plus', aria: 'Make a new version of ' + (r.name || 'this ad') });
       b.title = r.say;
       b.addEventListener('click', e => { e.stopPropagation(); this.makeVersion(r._a, r._r); });
-      return this.makeCards ? b : h('span', { class: 'l7-wn' }, r.state === 'fading' ? 'Refresh' : 'Watch');
+      return this.makeCards ? b : h('span', { class: 'l7-wn' }, r.state === 'fading' ? 'Wearing out' : 'Watch');
     };
     /* one line per ad: 40px picture and name, the one button, CTR before → after, its change, frequency, spend */
     const cols = [
@@ -404,7 +405,7 @@ class Page {
     /* six rows, then Show all; under 900px the same rows stack (picture and name, the call, then CTR, frequency, spend) */
     const all = this.st.watchAll || trs.length <= 6;
     const shown = all ? trs : trs.slice(0, 6);
-    /* a phone: one row per ad (picture, name, one line of numbers), the small Refresh button at its right; the row opens
+    /* a phone: one row per ad (picture, name, one line of numbers), the small New version button at its right; the row opens
        the ad, the button makes the new version (never a button in a button) */
     const stack = h('ul', { class: 'l7-ww-stack', 'aria-label': 'Ads wearing out' }, ...shown.map(r => h('li', { class: 'l7-ww-sli' },
       h('button', { type: 'button', class: 'l7-ww-srow', onClick: () => this.openAd(r._a) },
@@ -432,9 +433,9 @@ class Page {
       const table = { caption: 'ROAS by ' + g.label.toLowerCase(), sortKey: 'roas', cols: [
         { key: 'name', label: g.label, keep: true },
         { key: 'roas', label: 'ROAS', num: true, keep: true, fmt: v => ratio(v) },
-        { key: 'spend', label: 'Share of spend', num: true, fmt: v => pct(v) },
-        { key: 'sales', label: 'Share of sales', num: true, fmt: v => pct(v) },
-        { key: 'ads', label: 'Ads', num: true, fmt: v => count(v) }],
+        { key: 'spend', label: 'Spend share', num: true, keep: true, fmt: v => pct(v) },
+        { key: 'sales', label: 'Sales share', num: true, keep: true, fmt: v => pct(v) },
+        { key: 'ads', label: 'Ads', num: true, keep: true, fmt: v => count(v) }],
         rows: top.map(r => ({ id: r.key, name: groupName(g, r.key) + (r.small ? ' (small sample)' : ''), roas: okN(r.roas) ? +r.roas : null, spend: r.spendShare, sales: r.salesShare, ads: r.ads })) };
       /* a new group draws a new chart: the old one's switch, moved into the head by the frame pass, goes with it */
       const oldSw = c && c.querySelector(':scope > .l7-card-h .l7-view-sw'); if (oldSw) oldSw.remove();
@@ -463,8 +464,8 @@ class Page {
       const table = { caption: 'Cost per sale by ad age', cols: [
         { key: 'age', label: 'Ad age', keep: true, sort: false },
         { key: 'cpa', label: 'Cost per sale', num: true, keep: true, fmt: (v, r) => (r.over ? goalCell(cents(v), 'bad', true) : cents(v)) },
-        { key: 'ads', label: 'Ads', num: true, fmt: v => count(v) },
-        { key: 'spend', label: 'Spend', num: true, fmt: v => money(v) }],
+        { key: 'ads', label: 'Ads', num: true, keep: true, fmt: v => count(v) },
+        { key: 'spend', label: 'Spend', num: true, keep: true, fmt: v => money(v) }],
         rows: cols.map((x, i) => ({ id: 'a' + i, age: x.label + (x.small ? ' (small sample)' : ''), cpa: okN(x.value) ? +x.value : null, ads: x.ads, spend: x.spend, over: over(x) })) };
       c.append(withTable(chart, table));
     }
