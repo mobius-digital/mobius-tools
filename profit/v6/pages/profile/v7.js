@@ -19,7 +19,7 @@ import { addStyles } from '../../kit.js';
 import { card, btn, seg, stateBox, skeleton7, toast7, stateParam } from '../../kit/v7.js';
 import { session } from '../../session.js';
 import { APP_NAME } from '../../config.js';
-import { MODES, modeFor, setMode } from '../../modes.js';
+import { MODES, modeFor, setMode, onMode } from '../../modes.js';
 import { themePick, setTheme } from '../../theme.js';
 import { pickerModels, attribution, setAttribution } from '../../sources.js';
 import { isSample, settingNow, saveSetting } from '../../data.js';
@@ -55,6 +55,9 @@ export function answerLine(st, cat, { client = false, preview = false, failed = 
   if (morning === false && st.preset === 'everything') what = 'Everything that needs you, except the morning brief,';
   const always = client ? ' Every item still shows here.' : ' The bell still has every item.';
   if (!chans.length) return 'No outside channel is ready yet, so everything shows ' + where + '.';
+  /* custom with every kind unticked: nothing goes out, say so instead of naming a channel */
+  const readyIds = (cat.channels || []).filter(c => c.id !== 'in_app' && !c.always && st.channels[c.id] && c.ready).map(c => c.id);
+  if (st.preset === 'custom' && !(cat.types || []).some(t => readyIds.some(c => cellOn(st, t.id, c)))) return 'No kinds picked, so nothing leaves ' + APP_NAME + '.' + always;
   if (power === false) return what + ' will reach you by ' + list(chans) + ' once automations are on. Until then nothing leaves ' + APP_NAME + '.' + always;
   return what + ' ' + verb + ' you by ' + list(chans) + '.' + always;
 }
@@ -169,7 +172,7 @@ function reachCard(m) {
     });
     body.replaceChildren(...[
       client ? (t => (t ? h('p', { class: 'pf7-note' }, t) : null))(brandLine((m.brands) || [])) : null,
-      m.power === false ? h('p', { class: 'pf7-power', role: 'status' }, ic('info'), h('span', null, h('b', null, 'Not sending yet: automations are off. '), m.canPower ? 'You can switch them on under Automations in the current app (the new look has no Automations page yet).' : 'The workspace owner switches them on.')) : null,
+      m.power === false && !off ? h('p', { class: 'pf7-power', role: 'status' }, ic('info'), h('span', null, h('b', null, 'Not sending yet: automations are off. '), m.canPower ? 'You can switch them on under Automations.' : 'The workspace owner switches them on.')) : null,
       h('div', { class: 'pf7-choices', role: 'radiogroup', 'aria-label': 'How alerts reach you' }, ...items),
       isCustom(st) && !off ? h('p', { class: 'pf7-custom', role: 'status' }, ic('edit'), h('span', null, h('b', null, 'Custom. '), 'You changed a kind below. Pick a preset to reset it.')) : null,
       h('div', { class: 'pf7-also' },
@@ -200,9 +203,9 @@ function kindsCard(m) {
     const cell = (t, ch) => {
       const live = !!st.channels[ch.id];
       const on = live && cellOn(st, t.id, ch.id);
-      const b = h('button', { type: 'button', class: 'pf7-cell', role: 'checkbox', 'aria-checked': String(on), 'aria-disabled': live ? null : 'true', 'aria-label': t.name + ': ' + ch.name + (live ? '' : ', turn it on under Also send to') }, h('i', { 'aria-hidden': 'true' }, on ? ic('check') : null));
+      const b = h('button', { type: 'button', class: 'pf7-cell', role: 'checkbox', 'aria-checked': String(on), 'aria-disabled': live ? null : 'true', 'aria-label': t.name + ': ' + ch.name + (live ? '' : off ? '. Off. Pick a preset above to choose kinds.' : ', turn it on under Also send to') }, h('i', { 'aria-hidden': 'true' }, on ? ic('check') : null));
       b.addEventListener('click', () => {
-        if (!live) { m.say('Turn on ' + ch.name + ' under Also send to first.'); return; }
+        if (!live) { m.say(off ? 'Off. Pick a preset above to choose kinds.' : 'Turn on ' + ch.name + ' under Also send to first.'); return; }
         const next = applyCell(m.st, types, t.id, ch.id, !on); m.save(next, m.withBrief(next, m.send(cellBody(next, t.id)), m.morning), { morning: m.briefAfter(next) });
       });
       return h('td', null, b);
@@ -218,7 +221,7 @@ function kindsCard(m) {
     body.replaceChildren(...[
       h('table', { class: 'pf7-kt' },
         h('caption', null, 'Always in ' + APP_NAME),
-        h('thead', null, h('tr', null, h('th', { scope: 'col' }, 'Kind'), ...cols.map(ch => h('th', { scope: 'col' }, SHORT[ch.id] || ch.name)))),
+        h('thead', null, h('tr', null, h('th', { scope: 'col' }, 'Alert'), ...cols.map(ch => h('th', { scope: 'col' }, SHORT[ch.id] || ch.name)))),
         h('tbody', null, ...groups)),
       cols.length ? null : h('p', { class: 'pf7-note' }, 'No outside channel is ready yet, so every kind shows in ' + APP_NAME + ' only.')].filter(Boolean));
   };
@@ -242,8 +245,18 @@ function deviceCard(ctx) {
   const cur = attribution(); sayAttr(cur);
   const attr = models.length ? seg({ items: models.map(x => ({ id: x.id, label: x.label })), value: models.some(x => x.id === cur) ? cur : models[0].id, label: 'Credited sales', onChange: id => { setAttribution(id); sayAttr(id); toast1({ text: 'Credited sales: ' + (models.find(x => x.id === id) || {}).label + '. Saved in this browser.' }); } })
     : h('small', { class: 'pf7-quiet' }, 'No Triple Whale on this brand');
-  const modeNote = noteEl((MODES.find(x => x.id === modeFor(null)) || MODES[0]).text);
-  const mode = seg({ items: MODES.map(x => ({ id: x.id, label: x.label })), value: modeFor(null), label: 'Suggestions', onChange: id => { setMode(id); modeNote.textContent = (MODES.find(x => x.id === id) || {}).text || ''; toast1({ text: 'Suggestions: ' + (MODES.find(x => x.id === id) || {}).label + '. Saved in this browser.' }); } });
+  /* one value: the same reader the top bar uses (modeFor on the brand in view); a switch in the top bar redraws this one */
+  const modeNow = () => modeFor(ctx.brand);
+  const modeText = id => (MODES.find(x => x.id === id) || MODES[0]).text;
+  const modeNote = noteEl(modeText(modeNow()));
+  const modeSeg = () => seg({ items: MODES.map(x => ({ id: x.id, label: x.label })), value: modeNow(), label: 'Suggestions', onChange: id => { setMode(id); modeNote.textContent = modeText(id); toast1({ text: 'Suggestions: ' + (MODES.find(x => x.id === id) || {}).label + '. Saved in this browser.' }); } });
+  let mode = modeSeg();
+  const stop = onMode(() => {
+    if (mode.isConnected === false) { stop(); return; }   /* the page was left: let go of the listener */
+    const id = modeNow();
+    if ((mode.querySelector('[aria-checked="true"]') || { getAttribute: () => null }).getAttribute('data-id') === id) return;
+    const next = modeSeg(); mode.replaceWith(next); mode = next; modeNote.textContent = modeText(id);
+  });
   c.append(h('div', { class: 'pf7-body pf7-rows' },
     row('Theme', themeNote, theme),
     row('Credited sales', attrNote, attr),

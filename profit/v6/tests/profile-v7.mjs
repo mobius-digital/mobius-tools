@@ -13,13 +13,14 @@ import { useFixtures, ok, done } from './_fixtures.mjs';
 class El {
   constructor(tag) { this.tagName = String(tag).toUpperCase(); this.attrs = {}; this.children = []; this.style = { setProperty: (k, v) => { this.style[k] = v; } }; this.dataset = {}; this.listeners = {}; this.parent = null;
     const cls = new Set(); this.classList = { add: c => { cls.add(c); this.attrs.class = ((this.attrs.class || '') + ' ' + c).trim(); }, remove: c => cls.delete(c), toggle: (c, on) => ((on === undefined ? !cls.has(c) : on) ? cls.add(c) : cls.delete(c)), contains: c => cls.has(c) || (this.attrs.class || '').split(' ').includes(c) }; }
-  setAttribute(k, v) { this.attrs[k] = String(v); }
+  setAttribute(k, v) { this.attrs[k] = String(v); if (k.startsWith('data-')) this.dataset[k.slice(5).replace(/-(\w)/g, (_, c) => c.toUpperCase())] = String(v); }
   getAttribute(k) { return k in this.attrs ? this.attrs[k] : null; }
   hasAttribute(k) { return k in this.attrs; }
   removeAttribute(k) { delete this.attrs[k]; }
   append(...k) { k.forEach(c => { if (c && c.nodeType === 1) c.parent = this; }); this.children.push(...k.filter(c => c != null)); }
   prepend(...k) { this.children.unshift(...k); }
   replaceChildren(...k) { this.children = []; this.append(...k); }
+  replaceWith(n) { const p = this.parent; if (!p) return; p.children = p.children.map(c => (c === this ? n : c)); n.parent = p; this.parent = null; }
   remove() { if (this.parent) this.parent.children = this.parent.children.filter(c => c !== this); this.parent = null; }
   get isConnected() { return true; }
   addEventListener(t, f) { (this.listeners[t] = this.listeners[t] || []).push(f); }
@@ -46,7 +47,7 @@ class El {
 globalThis.document = { createElement: t => new El(t), createElementNS: (ns, t) => new El(t), createTextNode: t => ({ nodeType: 3, text: String(t) }), getElementById: () => null, body: new El('body'), head: new El('head'), documentElement: new El('html'), addEventListener() {}, removeEventListener() {}, contains: () => true, activeElement: null, querySelector: () => null };
 globalThis.requestAnimationFrame = f => setTimeout(f, 0);
 const MEM = new Map(); globalThis.localStorage = { getItem: k => (MEM.has(k) ? MEM.get(k) : null), setItem: (k, v) => MEM.set(k, String(v)), removeItem: k => MEM.delete(k) };
-globalThis.window = globalThis; globalThis.innerWidth = 1440; globalThis.innerHeight = 900; globalThis.addEventListener = () => {}; globalThis.removeEventListener = () => {};
+globalThis.window = globalThis; globalThis.innerWidth = 1440; globalThis.innerHeight = 900; const WL = {}; globalThis.addEventListener = (t, f) => { (WL[t] = WL[t] || []).push(f); }; globalThis.removeEventListener = (t, f) => { WL[t] = (WL[t] || []).filter(x => x !== f); }; globalThis.dispatchEvent = e => { (WL[e.type] || []).slice().forEach(f => f(e)); return true; };
 
 await useFixtures();
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -108,7 +109,7 @@ await ok('alerts table: one header row, a check per ready channel, Always in the
   const { root } = render(data());
   const t = one(root, '.pf7-kt');
   assert.equal(t.tagName, 'TABLE');
-  assert.deepEqual(all(one(t, 'thead'), 'th').map(x => x.textContent), ['Kind', 'Slack']);
+  assert.deepEqual(all(one(t, 'thead'), 'th').map(x => x.textContent), ['Alert', 'Slack']);
   assert.equal(one(t, 'caption').textContent, 'Always in ' + APP_NAME);
   const rows = all(t, '.pf7-k');
   assert.equal(rows.length, 14);
@@ -141,7 +142,7 @@ await ok('Off sends me.delivery then me.prefs morning_dm false; the page and the
   look(true); S.resetProfileSample();
   const sent = []; setWriter(async (name, body) => { sent.push({ name, body }); return { ok: true }; });
   const { root } = render(data());
-  await byText(root, '.pf7-choice', 'Off').click(); await tick(); await tick();
+  await byText(root, '.pf7-choice', 'Off').click(); await tick(); await tick(); await tick();
   setWriter(null);
   assert.deepEqual(sent.map(x => x.name), ['me.delivery', 'me.prefs']);
   assert.deepEqual(sent[0].body, { notify: { channels: { slack_dm: false, email: false, push: false } } });
@@ -151,6 +152,11 @@ await ok('Off sends me.delivery then me.prefs morning_dm false; the page and the
   assert.ok(!/becomes Custom/.test(one(root, '.pf7-kinds').textContent));
   assert.match(one(root, '.pf7-say').textContent, /^Nothing leaves .+\. Everything waits in the bell\.$/);
   assert.match(one(root, '.pf7-status').textContent, /^Saved/);
+  assert.ok(!one(root, '.pf7-power'), 'no automations notice under Off: it would argue with the choice');
+  const cellOff = one(root, '.pf7-cell');
+  assert.match(cellOff.getAttribute('aria-label'), /Off\. Pick a preset above to choose kinds\.$/);
+  await cellOff.click();
+  assert.equal(one(root, '.pf7-status').textContent, 'Off. Pick a preset above to choose kinds.');
 });
 
 await ok('Off is not a trap: a preset picked after Off turns the channels back on and says so to the server', async () => {
@@ -233,6 +239,29 @@ await ok('a cell makes the preset Custom and sends only that kind', async () => 
   setWriter(null);
   assert.deepEqual(sent, [{ name: 'me.delivery', body: { notify: { preset: 'custom', types: { spend_high: { slack_dm: false, email: false, push: false } } } } }]);
   assert.ok(one(root, '.pf7-custom'));
+});
+
+await ok('unticking every kind says nothing leaves the app, not that the picks reach Slack', async () => {
+  look(true); S.resetProfileSample();
+  setWriter(async () => ({ ok: true }));
+  const { root } = render(data());
+  for (const c of all(root, '.pf7-cell')) if (c.getAttribute('aria-checked') === 'true') { await c.click(); await tick(); }
+  setWriter(null);
+  assert.equal(all(root, '.pf7-cell').filter(c => c.getAttribute('aria-checked') === 'true').length, 0);
+  assert.equal(one(root, '.pf7-say').textContent, 'No kinds picked, so nothing leaves ' + APP_NAME + '. The bell still has every item.');
+});
+
+await ok('the top bar Data only / Suggestions switch redraws the page Suggestions control (one value)', async () => {
+  look(true); S.resetProfileSample();
+  const M = await import('../modes.js');
+  M.setMode('rules');
+  const { root } = render(data());
+  const picked = () => one(root, '.pf7-device').all(x => x.getAttribute('role') === 'radiogroup' && x.getAttribute('aria-label') === 'Suggestions')[0].all(b => b.getAttribute('aria-checked') === 'true')[0].getAttribute('data-id');
+  assert.equal(picked(), 'rules');
+  M.setMode('data');   /* what the top bar's Data only button calls */
+  assert.equal(picked(), 'data');
+  assert.match(one(root, '.pf7-device').textContent, /Numbers against the goal\. No suggestions\./);
+  M.setMode(null);
 });
 
 await ok('a failed save puts the choice back and says so as an alert', async () => {
