@@ -61,7 +61,7 @@ look('v6');
 const { ok, done } = await import('./_fixtures.mjs');
 const page = (await import('../pages/signin/index.js')).default;
 const { signinV7 } = await import('../pages/signin/index.js');
-const { LEDE } = await import('../pages/signin/model.js');
+const { LEDE, SIDE_LINES } = await import('../pages/signin/model.js');
 const S7 = await import('../pages/signin/signin7.js');
 const { APP_NAME } = await import('../config.js');
 
@@ -124,6 +124,29 @@ await ok('the new look adds the glow panel with the line, the .si7 .l7 root, and
   assert.ok(b.styles.includes('lx6-signin') && b.styles.includes('lx6-signin7'));
   assert.equal(S7.GOOGLE_SHAPE, 'pill');
   assert.match(read('pages/signin/index.js'), /shape: V \? V\.GOOGLE_SHAPE : 'rectangular'/, 'the old look keeps the rectangle');
+});
+
+await ok('the glow panel shows what is inside: a still picture of the app (decoration only) and the three lines', async () => {
+  const b = await draw('v7');
+  const hero = b.main.children[0];
+  const stage = hero.all(n => n.has('si7-stage'))[0];
+  assert.ok(stage, 'the picture is there');
+  assert.equal(stage.attrs['aria-hidden'], 'true', 'the picture is never read out');
+  assert.ok('inert' in stage.attrs, 'nothing in the picture can be focused or pressed');
+  assert.equal(stage.all(n => ['BUTTON', 'A', 'INPUT'].includes(n.tagName) || 'tabindex' in n.attrs).length, 0, 'no real controls in the picture');
+  for (const part of ['si7-sales', 'si7-mer', 'si7-ai', 'si7-fat']) assert.equal(stage.all(n => n.has(part)).length, 1, part);
+  const pic = dump(stage);
+  for (const w of ['Store sales', 'MER', 'On goal', 'Apply', 'fatigued']) assert.ok(pic.includes(w), w);
+  assert.ok(!/Northlake|Lucky|Dartee|Grunk|Bonk/.test(pic), 'no brand names in the picture');
+  assert.equal(SIDE_LINES.length, 3);
+  const list = hero.all(n => n.has('si7-list'))[0];
+  for (const l of SIDE_LINES) assert.ok(dump(list).includes(l.text), l.text);
+  const under = b.main.all(n => n.has('si7-under'));
+  assert.equal(under.length, 1, 'the phone gets the three lines under the card');
+  assert.equal(b.main.all(n => n.has('si-card'))[0].all(n => n.has('si7-under')).length, 0, 'not inside the card');
+  assert.match(S7.CSS, /@media \(min-width:1000px\)\{\.si7 \.si7-under\{display:none\}\}/, 'said once per width');
+  assert.match(S7.CSS, /zoom:min\(var\(--zw\),var\(--zh\)\)/, 'the picture shrinks to the room it has');
+  assert.doesNotMatch(S7.CSS, /@keyframes|animation/, 'no motion');
 });
 
 await ok('the rules: tokens only, every selector under .si7, 44px controls, a phone width', () => {

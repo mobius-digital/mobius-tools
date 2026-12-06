@@ -219,3 +219,10 @@ export function keysWatcher(d) {
 
 /** The sign in page's one line (the card; the new look's glow panel says it beside the card on a wide screen). */
 export const LEDE = 'Your store, your ads and what to do next.';
+
+/** What is inside, said under the line in the new look (the glow panel on a wide screen, under the card on a phone). */
+export const SIDE_LINES = [
+  { icon: 'chart', text: 'Sales, ad spend, ROAS and MER in one place' },
+  { icon: 'bolt', text: 'What to raise, cut or refresh, every morning' },
+  { icon: 'report', text: 'Reports your team and clients can read' },
+];

@@ -260,7 +260,7 @@ function draw(el, ctx = {}, V = null) {
     form,
     h('div', { class: 'si-foot' }, h('span', null, 'by ' + ORG_NAME), h('a', { href: '../../privacy/' }, 'Privacy')));
   swap(el, V
-    ? h('main', { class: 'si si7 l7' }, V.side(), h('div', { class: 'si7-pane' }, card))
+    ? h('main', { class: 'si si7 l7' }, V.side(), h('div', { class: 'si7-pane' }, card, V.under()))
     : h('main', { class: 'si' }, card));
 
   if (!sample) startGoogle();
