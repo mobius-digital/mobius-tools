@@ -1,6 +1,6 @@
 // node tests/overlap-v7.mjs (from profit/v6). Customers > Channel overlap in the new look (Cole, Dec 1: "Wants Venn
 // diagrams"; the heat grid, the order source column and "How to read this" were unclear), the old look unchanged:
-//   1. the Venn (v7.js vennPicker, reused) is this tab's lead chart; Customer value links here instead;
+//   1. (12-06) the Venn is gone: the channel combinations are an UpSet chart (kit comboBars), then the paths;
 //   2. no heat grid and no order source column in the new look; the old look keeps both;
 //   3. the most common paths: ranked by orders, shares of every order with an ad click (adding to 100% with the rest),
 //      the chain in click order ending at the order, the sales on each path;
@@ -57,7 +57,7 @@ look('v6');
 const { useFixtures, ok, done, NL } = await import('./_fixtures.mjs');
 const M = await import('../metrics.js');
 const { samplePaths } = await import('../pages/customers/sample.js');
-const { pathRanking, overlapSentence } = await import('../pages/customers/overlap-v7.js');
+const { pathRanking, overlapSentence, comboRows } = await import('../pages/customers/overlap7.js');
 const page = (await import('../pages/customers/overlap.js')).default;
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -79,13 +79,23 @@ const draw = name => {
   return { el, heads, text: dump(el) };
 };
 
-await ok('new look: the Venn leads the tab (the v7.js picker, reused), then the most common paths', () => {
-  const { el } = draw('v7');
+await ok('new look: the claim, then the channel combinations (UpSet, kit comboBars), then the paths; no Venn', () => {
+  const { el, text } = draw('v7');
   const titles = el.all(n => n.tagName === 'H2').map(n => n.textContent);
-  assert.deepEqual(titles, ['Which ad channels reached the same buyers', 'Most common paths to an order']);
-  assert.equal(el.all(n => n.has('cv-vbox')).length, 1, 'one Venn box');
-  assert.ok(el.all(n => n.has('cv-vchip')).length >= 2, 'the channel chips under the Venn');
-  assert.match(read('pages/customers/overlap-v7.js'), /import \{ vennPicker, cv7Styles \} from '\.\/v7\.js';/);
+  assert.deepEqual(titles, ['Orders and what the channels claim', 'Which channels reached the same orders', 'Most common paths to an order', 'Each channel on its own']);
+  assert.equal(el.all(n => n.has('l7-combow')).length, 1, 'one combinations chart');
+  assert.doesNotMatch(text, /cv-vbox|cv-vchip/, 'no Venn');
+  assert.match(read('pages/customers/overlap7.js'), /comboBars/);
+});
+
+await ok('combinations: each order once by the set of channels it clicked, biggest first, from paths.sets as read', () => {
+  const cr = comboRows(P);
+  assert.equal(cr.total, P.orders);
+  for (let i = 1; i < cr.rows.length; i++) assert.ok(cr.rows[i - 1].orders >= cr.rows[i].orders);
+  assert.deepEqual(cr.rows[0].members, ['Meta']);
+  const both = cr.rows.find(r => r.members.length === 2 && r.members.includes('Meta') && r.members.includes('Google'));
+  assert.equal(both.orders, 330 + 210 + 60, 'Meta and Google in either order, once each');
+  assert.ok(cr.channels.includes('TikTok'));
 });
 
 await ok('new look: no heat grid, no order source column, no ribbon, no "How to read this"', () => {
@@ -125,17 +135,15 @@ await ok('paths: ranked by orders, shares of every order with an ad click, the r
   r.rows.forEach(x => assert.ok(old.some(o => o.value === x.orders && o.revenue === x.revenue && o.chain.map(c => c.label).join('>') === x.chain.map(c => c.label).join('>'))));
 });
 
-await ok('paths drawn: chips in click order with arrows to the order, orders, share and sales on each row', () => {
+await ok('paths drawn: ranked bars, the chain in click order, orders and share and sales on each row', () => {
   const { el } = draw('v7');
-  const rows = el.all(n => n.has('ov-pr'));
+  const list = el.all(n => n.has('l7-rank'))[0];
+  const rows = list.all(n => n.has('l7-rank-r'));
   assert.equal(rows.length, 9, '8 paths and every other path');
   const third = rows[2];
-  assert.deepEqual(third.all(n => n.has('ov-chip')).map(n => n.textContent), ['Meta', 'Google', 'Order']);
-  assert.equal(third.all(n => n.has('ov-ar')).length, 2);
-  assert.equal(third.all(n => n.has('ov-n'))[0].textContent, '330');
-  assert.equal(third.all(n => n.has('ov-sh'))[0].textContent, Math.round(330 / P.orders * 100) + '%');
-  assert.equal(third.all(n => n.has('ov-rv'))[0].textContent, '$31,680');
-  assert.match(third.getAttribute('aria-label'), /^Meta then Google: 330 orders, \d+%, \$31,680 in sales$/);
+  assert.equal(third.all(n => n.tagName === 'B')[0].textContent, 'Meta then Google');
+  assert.equal(third.all(n => n.has('l7-rank-v'))[0].textContent, '330');
+  assert.match(third.all(n => n.tagName === 'SMALL')[0].textContent, new RegExp('^' + Math.round(330 / P.orders * 100) + '% of orders, [$]31,680 in sales$'));
 });
 
 await ok('the sentence: the top path and its share, and the orders on more than one channel, from the numbers only', () => {
@@ -149,13 +157,12 @@ await ok('the sentence: the top path and its share, and the orders on more than 
   assert.equal(overlapSentence(ov, { rows: [] }), null);
   assert.equal(overlapSentence({ real: 0, rows: [] }, r), null);
   const { el } = draw('v7');
-  assert.equal(el.all(n => n.has('cv-story'))[0].textContent, s, 'the sentence is the first line of the tab');
+  assert.equal(el.all(n => n.has('l7-ans')).map(n => n.textContent).find(x => x === s), s, 'the sentence answers the paths card');
 });
 
-await ok('Customer value (new look) links to Channel overlap instead of drawing the Venn, and reads no paths', () => {
-  const v7 = read('pages/customers/v7.js'), val = read('pages/customers/value.js');
-  assert.match(v7, /'\/customers\/overlap'/);
-  assert.doesNotMatch(v7, /vennPicker\(d\.paths/);
+await ok('Customer value (new look) draws no Venn and reads no paths', () => {
+  const v7 = read('pages/customers/value7.js'), val = read('pages/customers/value.js');
+  assert.doesNotMatch(v7, /venn/i);
   assert.doesNotMatch(val, /pathsFor/);
 });
 
@@ -251,7 +258,7 @@ await ok('Home rows read the cause: Email and SMS with sales and no spend reads 
 });
 
 await ok('Channel overlap: no help footnote under the paths (shares rounded can sum past 100%)', () => {
-  assert.doesNotMatch(read('pages/customers/overlap-v7.js'), /add to 100%\. Clicks/);
+  assert.doesNotMatch(read('pages/customers/overlap7.js'), /add to 100%\. Clicks/);
   assert.doesNotMatch(draw('v7').text, /Shares are of every order/);
 });
 

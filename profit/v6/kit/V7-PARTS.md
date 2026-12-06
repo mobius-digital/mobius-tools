@@ -43,7 +43,7 @@ page session builds from the same parts instead of drawing its own. Everything s
 | `heroPanel({ kids, glass, chips })` | The glow panel (once per page): drifting ember lobes, grain, light or Charcoal recipe. |
 | `glass({ switcher, value, ok, fill, ticks })` | The frosted glass pinned 8px outside the hero corner: one metric the person picks, with goal and break-even ticks. Under 1000px the page shows `.l7-gchips` instead. |
 | `heroLine({ cur, prev, fmt, from, to, legend })` | This period against the last, scrub (pointer, finger, arrow keys) for a crosshair and the tooltip. |
-| `barChart({ points, axis, legend, inWell, onPick, height })` | Bars that brighten and never lift; others dim on hover; ember on the best with a flag; dashed outline for the period before (14 bars or fewer); quiet y-axis with 3 lines; touch scrub; a click pins the bar and calls `onPick`. `points[i].next` draws a dashed future bar. |
+| `barChart({ points, axis, legend, inWell, onPick, height, goal })` | Bars that brighten and never lift; others dim on hover; ember on the best with a flag; dashed outline for the period before (14 bars or fewer); quiet y-axis with 3 lines; touch scrub; a click pins the bar and calls `onPick`. `points[i].next` draws a dashed future bar. `goal: { value, label }` draws a dashed ink goal line (cost to win, a target) with its words at the right end (gallery #goalbars). |
 | `showTip(x, y, { t, v, s })` / `hideTip()` | The one chart tooltip, beside the point, instant. Use it for any custom chart. |
 | `niceTop(v)` | A round axis top above the highest value. |
 | `menu(anchor, { title, note, items })` | One popover pick list (`menuitemradio`, checked mark, `soon` pill). |
@@ -62,7 +62,8 @@ page session builds from the same parts instead of drawing its own. Everything s
 | `funnel({ steps, fmt })` | Each step as a share of the first, the step rate under it, the biggest drop named in words. |
 | `rankBars({ rows, best, onPick, label })` | Ranked rows for long names (products, pages, devices): name and sub, a bar in a well, the value and an optional chip; ember on the top row; hover dims the rest; `onPick(row, el)` makes rows buttons. The bar drops under the name on a phone. |
 | `heatmap({ rows, cols, cells, fmt, tip, xTitle, yTitle, colLabel })` | Calm grey, busy ember 40%, peak ember, a dashed ring for no data, legend under it. Axis titles and `colLabel(c, i)` (return '' to skip a label). Never scrolls sideways. |
-| `cohortTable({ cohorts, cols, label, fmtSize })` | Customers grouped by first month, each later month shaded by its share. |
+| `cohortTable({ cohorts, cols, label, fmtSize, fmt, shadeFirst, tip })` | Customers grouped by first month, each later month shaded by its value. `fmt` formats a cell (default a share, `Math.round(v * 100) + '%'`; pass money for sales per customer), `shadeFirst` shades the first column too (from the lowest value up), `tip(cohort, i, v)` gives a hover line. |
+| `comboBars({ sets, rows, onPick, label })` | Combinations, an UpSet chart (Customers > Channel overlap): which sets happen together when a Venn stops reading (over three, or any time the areas would be guessed). `sets` = [{ id, label, color }] as columns of dots; `rows` = [{ members, value, valueText, sub, tip }] biggest first, a dot per set joined by a line, a bar in a well, ember on the top row. `onPick(row, el)` makes rows buttons. Gallery #combo. |
 | `stepChart({ points, fmt, axis, label, from, to })` | A value that changes in jumps (budgets, prices). |
 | `histogram({ values, bins, fmt, unit, label, height })` | How values spread (order sizes, cost per sale), built on `barChart`. |
 | `spark({ points, fmt, label })` | The one small chart a tile may hold. |

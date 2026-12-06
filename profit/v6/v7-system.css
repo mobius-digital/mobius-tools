@@ -1439,3 +1439,36 @@ button.l7-ad:focus-visible, button.l7-sr-score:focus-visible { outline: 2px soli
   .l7-rank-t { grid-column: 1 / -1; grid-row: 2; }
 }
 @media (prefers-reduced-motion: reduce) { .l7-rank-r { transition: background-color var(--d-fast) ease; } .l7-rank-r.go:active { transform: none; } }
+
+/* ---------- 3h. Customers (12-06): a goal line on bars, the combinations chart (UpSet) ---------- */
+.l7-goal { position: absolute; left: 0; right: 0; height: 0; border-top: 2px dashed color-mix(in oklab, var(--ink) 55%, transparent); pointer-events: none; z-index: 2; }
+.l7-goal span { position: absolute; right: 0; bottom: 4px; padding: 2px 8px; border-radius: var(--pill); font-size: var(--t1); font-weight: 600; color: var(--ink); background: var(--surface); border: 1px solid var(--line); white-space: nowrap; }
+.l7-combow { --dot: 14px; --dgap: 18px; display: grid; gap: 4px; }
+.l7-combo-h, .l7-combo-r { display: grid; grid-template-columns: calc(var(--k) * var(--dot) + (var(--k) - 1) * var(--dgap) + 8px) minmax(0, 1fr) minmax(96px, auto); align-items: center; gap: 16px; }
+.l7-combo-h { padding: 0 12px 6px; }
+.l7-combo-h .l7-combo-dots { align-items: end; height: 64px; }
+.l7-combo-sl { width: var(--dot); display: flex; justify-content: center; }
+.l7-combo-sl { writing-mode: vertical-rl; transform: rotate(180deg); font-size: var(--t1); font-weight: 600; color: var(--ink-2); white-space: nowrap; line-height: var(--dot); }
+.l7-combo { list-style: none; margin: 0; padding: 0 0 8px; display: flex; flex-direction: column; gap: 2px; }
+.l7-combo-r { width: 100%; padding: 8px 12px; border: 1px solid transparent; border-radius: var(--r3); background: none; color: inherit; font: inherit; text-align: left; transition: background-color var(--d-fast) ease, opacity var(--d-fast) ease, transform var(--d-press) var(--ease-out); }
+.l7-combo-r.go { cursor: pointer; }
+.l7-combo-r:hover, .l7-combo-r:focus-visible { background: color-mix(in oklab, var(--ink) 5%, transparent); }
+.l7-combo-r:focus-visible { outline: 2px solid var(--ember); outline-offset: 1px; }
+.l7-combo.hov .l7-combo-r:not(:hover) { opacity: .62; }
+.l7-combo-r.go:active { transform: scale(.985); }
+.l7-combo-dots { position: relative; display: flex; gap: var(--dgap); padding-left: 4px; }
+.l7-combo-d { position: relative; z-index: 1; width: var(--dot); height: var(--dot); border-radius: 50%; background: var(--sunk); box-shadow: var(--sh-sunk); }
+.l7-combo-d.on { background: var(--c, var(--ink)); box-shadow: 0 0 0 2px var(--surface); }
+.l7-combo-j { position: absolute; top: calc(50% - 1.5px); height: 3px; border-radius: 2px; background: color-mix(in oklab, var(--ink) 45%, transparent);
+  left: calc(4px + var(--a) * (var(--dot) + var(--dgap)) + var(--dot) / 2); width: calc((var(--b) - var(--a)) * (var(--dot) + var(--dgap))); }
+.l7-combo-r .l7-rank-v { display: grid; justify-items: end; gap: 0; }
+.l7-combo-r .l7-rank-v small { font-family: var(--font, system-ui); font-size: var(--t1); font-weight: 500; color: var(--muted); }
+@media (max-width: 600px) {
+  .l7-combow { --dgap: 12px; }
+  .l7-combo-h, .l7-combo-r { grid-template-columns: calc(var(--k) * var(--dot) + (var(--k) - 1) * var(--dgap) + 8px) minmax(0, 1fr); gap: 6px 12px; }
+  .l7-combo-h > span:not(:first-child) { display: none; }
+  .l7-combo-r .l7-rank-t { grid-column: 1 / -1; grid-row: 2; }
+  .l7-combo-r { padding: 8px 6px; }
+}
+@media (prefers-reduced-motion: reduce) { .l7-combo-r.go:active { transform: none; } }
+@media (forced-colors: active) { .l7-combo-d.on { background: CanvasText; } .l7-goal { border-top-color: CanvasText; } }

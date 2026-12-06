@@ -1,0 +1,132 @@
+/* Customers > Channel overlap on the v7 design system (profit/DESIGN.md 5i, kit/V7-PARTS.md). Drawn by overlap.js
+   render() when html[data-look="v7"] is on; the old look is untouched. Kit parts only.
+
+   The page's one question: which ad channels reach the same buyers, and how many orders do they count twice?
+   Top to bottom:
+     claim      one tile row: orders with an ad click (each once), orders the channels claim (each channel counts every
+                order it touched), counted twice, store orders in the range. Each opens the metric pop-up
+     combos     which channels reached the same orders, as an UpSet chart (kit comboBars: a dot per channel, bars by
+                orders). It replaced the Venn (12-06): a Venn reads for two or three channels at most and its areas
+                cannot be compared; the bars can, for any number of channels
+     paths      the most common paths as ranked bars, click order (pathRanking), beside each channel's own count
+   Same read and numbers as the old look: /api/hub/paths, Triple Whale linear (all clicks). Nothing is worked out here
+   beyond shares. */
+
+import { h } from '../../kit/v7-dom.js';
+import { card, tile, comboBars, rankBars, withTable, table7, metricPop } from '../../kit/v7.js';
+import { numText } from '../../kit/number.js';
+import * as M from '../../metrics.js';
+import { addCu7Css, cuAsk } from './style7.js';
+
+const okN = v => v != null && v !== '' && isFinite(+v);
+const count = v => (okN(v) ? Math.round(+v).toLocaleString('en-US') : 'Not in yet');
+const money = v => (okN(v) ? numText(+v, 'money').replace(/\.00$/, '') : '');
+const pctText = v => (v > 0 && v < 0.005 ? 'under 1%' : Math.round(v * 100) + '%');
+const chainText = chain => (chain.length === 1 ? chain[0].label + ' alone' : chain.map(c => c.label).join(' then '));
+const COLOR = { Meta: 'var(--src-meta)', Google: 'var(--src-google)', TikTok: 'var(--src-tiktok)', Pinterest: 'var(--src-pinterest, var(--muted))', Snapchat: 'var(--src-snapchat, var(--muted))' };
+
+/** The ranked paths: the top `top` paths by orders (biggest first), each with its chain, orders, share of every
+    order with an ad click and the sales on them; what is left folds into one "Every other path" row. Shares are of
+    paths.orders, so they add to 100%. */
+export function pathRanking(paths, ctx = {}, top = 8) {
+  const pr = M.pathRowsFrom(paths, ctx);
+  if (pr.state !== 'ok' || !pr.total) return { state: pr.state || 'empty', rows: [], other: null, total: pr.total || null };
+  const total = pr.total;
+  const named = pr.rows.filter(r => !r.other && r.chain && r.chain.length).sort((a, b) => b.value - a.value);
+  const rows = named.slice(0, top).map(r => ({ chain: r.chain, label: chainText(r.chain), orders: r.value, share: r.value / total, revenue: r.revenue }));
+  const left = total - rows.reduce((t, r) => t + r.orders, 0);
+  return { state: 'ok', rows, total, other: left > 0 ? { label: 'Every other path', orders: left, share: left / total } : null };
+}
+
+/** One plain sentence on what stands out: the most common path and its share, and how many orders clicked ads on
+    more than one channel (orders with an ad click minus the orders each channel had alone). null when there is no path. */
+export function overlapSentence(ov, rank) {
+  const topRow = rank && rank.rows && rank.rows[0];
+  if (!topRow || !ov || !ov.real) return null;
+  const solo = (ov.rows || []).reduce((t, r) => t + (r.solo || 0), 0);
+  const multi = Math.max(0, ov.real - solo);
+  const lead = `${topRow.label} is the most common path to an order, ${pctText(topRow.share)} of ${numText(ov.real, 'count')} orders with an ad click`;
+  return multi > 0 ? `${lead}; ${pctText(multi / ov.real)} clicked ads on more than one channel.` : `${lead}; no order clicked ads on more than one channel.`;
+}
+
+/** The channel combinations: paths.sets (each order once, by the set of channels it clicked), biggest first. */
+export function comboRows(paths, top = 10) {
+  const sets = Array.isArray(paths && paths.sets) ? paths.sets.filter(s => Array.isArray(s.set) && s.set.length) : [];
+  const total = +paths.orders || sets.reduce((t, s) => t + (+s.orders || 0), 0);
+  const rows = sets.slice().sort((a, b) => (+b.orders || 0) - (+a.orders || 0)).slice(0, top)
+    .map(s => ({ members: s.set, orders: +s.orders || 0, share: total ? (+s.orders || 0) / total : null, revenue: okN(s.revenue) ? +s.revenue : null }));
+  const used = new Set(rows.flatMap(r => r.members));
+  const order = ((paths && paths.channels) || []).filter(c => used.has(c));
+  used.forEach(c => { if (!order.includes(c)) order.push(c); });
+  return { channels: order, rows, total };
+}
+
+function claimTiles(ov, when, P) {
+  const pop = (title, value, rows, text) => () => metricPop({ title, value, win: when, rows: [...rows, ['From', 'Triple Whale, linear (all clicks)']], text });
+  const one = (label, value, text, fmt, rows, why) => tile({ label, value, fmt, text, win: when, src: 'tw', onClick: pop(label, text != null ? text : fmt(value), rows, why), aria: label + ', ' + (text != null ? text : fmt(value)) + '. Open the details' });
+  const per = ov.rows.map(r => [r.channel + ' touched', count(r.touched)]);
+  return h('div', { class: 'cu7-tiles', style: '--n:4', role: 'group', 'aria-label': 'Orders and claims, ' + when },
+    one('Orders with an ad click', ov.real, null, count, [], 'Each order once, however many ads it clicked.'),
+    one('Orders the channels claim', ov.claimed, null, count, per, 'Each channel counts every order it touched, so an order that clicked Meta and Google counts twice.'),
+    one('Counted twice', ov.doublePct, okN(ov.doublePct) ? '+' + pctText(ov.doublePct) : 'Not in yet', null, [['Claimed', count(ov.claimed)], ['Real', count(ov.real)]], 'How many more orders the channels claim together than there really were: claimed minus real, over real.'),
+    one('Store orders', ov.store, null, count, ov.store && !P.capped ? [['Had a paid ad click', pctText(ov.real / ov.store)]] : [], 'Every order in the range, with or without an ad click.'));
+}
+
+function comboCard(P, when) {
+  const cr = comboRows(P);
+  if (cr.channels.length < 2 || !cr.rows.length) return null;
+  const multi = cr.rows.filter(r => r.members.length > 1).reduce((t, r) => t + r.orders, 0);
+  const c = card({ title: 'Which channels reached the same orders', win: when,
+    answer: multi ? `${count(multi)} orders (${pctText(multi / cr.total)}) clicked ads on more than one channel. Every order counts once, in the row for the channels it clicked.` : 'No order clicked ads on more than one channel.' });
+  const sets = cr.channels.map(ch => ({ id: ch, label: ch, color: COLOR[ch] || 'var(--muted)' }));
+  const name = r => (r.members.length === 1 ? r.members[0] + ' only' : r.members.join(' and '));
+  const open = r => metricPop({ title: name(r), value: count(r.orders) + ' orders', win: when,
+    rows: [['Share of orders with an ad click', pctText(r.share)], r.revenue != null ? ['Sales on them', money(r.revenue)] : null].filter(Boolean),
+    text: r.members.length > 1 ? 'Orders whose buyers clicked ads on all of these channels, and no other, before they bought. Each channel claims all of them.' : 'Orders whose buyers clicked ads on this channel only.' });
+  const chart = comboBars({ sets, label: 'Orders by the channels they clicked', onPick: r => open(r),
+    rows: cr.rows.map(r => ({ ...r, value: r.orders, valueText: count(r.orders), sub: pctText(r.share), tip: { t: name(r), v: count(r.orders) + ' orders', s: pctText(r.share) + (r.revenue != null ? ', ' + money(r.revenue) + ' in sales' : '') } })) });
+  c.append(withTable(chart, { caption: 'Orders by the channels they clicked', cols: [{ key: 'name', label: 'Channels clicked' }, { key: 'orders', label: 'Orders', num: true, fmt: count }, { key: 'share', label: 'Share', num: true, fmt: pctText }, { key: 'revenue', label: 'Sales', num: true, fmt: money }],
+    rows: cr.rows.map(r => ({ ...r, name: name(r) })) }, { label: 'Combinations as' }));
+  return c;
+}
+
+function pathsCard(P, ov, when, mctx) {
+  const rank = pathRanking(P, mctx);
+  if (!rank.rows.length) return null;
+  const c = card({ title: 'Most common paths to an order', win: when, answer: overlapSentence(ov, rank) });
+  const rows = [...rank.rows, ...(rank.other ? [{ ...rank.other, chain: null, revenue: null, other: true }] : [])];
+  c.append(rankBars({ label: 'Most common paths', onPick: r => metricPop({ title: r.label, value: count(r.orders) + ' orders', win: when,
+    rows: [['Share of orders with an ad click', pctText(r.share)], r.revenue != null ? ['Sales on them', money(r.revenue)] : null].filter(Boolean),
+    text: r.other ? 'Every path not in the list above.' : 'Ad clicks in the order they happened, then the order. Repeats in a row read once: Meta, Meta, Google reads Meta then Google.' }),
+    rows: rows.map(r => ({ label: r.label, value: r.orders, valueText: count(r.orders), sub: pctText(r.share) + (r.revenue != null ? ' of orders, ' + money(r.revenue) + ' in sales' : ' of orders'),
+      tip: { t: r.label, v: count(r.orders) + ' orders', s: pctText(r.share) }, other: r.other, orders: r.orders, share: r.share, revenue: r.revenue })) }));
+  c.append(h('p', { class: 'cu7-note' }, 'Clicks on the same day are in no set order: Triple Whale gives the click day, not the time.'));
+  return c;
+}
+
+function channelsCard(ov, when) {
+  if (!ov.rows.length) return null;
+  const c = card({ title: 'Each channel on its own', win: when, answer: 'Orders each channel touched, and how many of those it had alone.' });
+  c.append(table7({ density: 'compact', caption: 'Orders per channel', sortKey: 'touched', cols: [
+    { key: 'channel', label: 'Channel' }, { key: 'touched', label: 'Touched', num: true, fmt: count, keep: true }, { key: 'solo', label: 'Alone', num: true, fmt: count, keep: true },
+    { key: 'shared', label: 'With another', num: true, fmt: count }], rows: ov.rows }));
+  return c;
+}
+
+/** renderOverlapV7(page, ctx, P, ov, when): appends the v7 page to the box overlap.js built. */
+export function renderOverlapV7(page, ctx, P, ov, when) {
+  addCu7Css();
+  const mctx = { brand: ctx.brand, win: ctx.win };
+  const box = h('div', { class: 'l7 cu7' });
+  box.append(cuAsk('overlap'));
+  const grid = h('div', { class: 'cu7-grid' });
+  const put = (node, w) => { if (node) { node.classList.add('cu7-w' + w); grid.append(node); } };
+  const claim = card({ title: 'Orders and what the channels claim', win: when });
+  claim.append(claimTiles(ov, when, P));
+  put(claim, 12);
+  put(comboCard(P, when), 12);
+  const paths = pathsCard(P, ov, when, mctx), chans = channelsCard(ov, when);
+  put(paths, chans ? 7 : 12); put(chans, paths ? 5 : 12);
+  box.append(grid);
+  page.append(box);
+}
