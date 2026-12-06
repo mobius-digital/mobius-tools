@@ -81,6 +81,7 @@ export const BUILT = new Set([
   'store/sales',
   'store/products',
   'store/website',
+  'store/funnel',
   'design/index',
   'gallery/index',
   'kit/index',
@@ -160,7 +161,7 @@ function plainFrame(el) {
   } };
 }
 /* Lines with no v6 page yet open the matching page of the current app (?open=<id>&act=<brand id|all>). */
-const OLD = { 'sale-day/index': 'warlive', 'creative/what-works': 'tests', 'creative/production': 'production', 'creative/library': 'library', 'store/sales': 'store', 'store/products': 'stock', 'store/website': 'website', 'customers/value': 'customers', 'customers/overlap': 'customers', 'customers/repeat': 'customers', 'plan/pace': 'month', 'plan/profit': 'profit', 'plan/calendar': 'calendar', 'changes/index': 'changes', 'all-brands/index': 'morning', 'team/index': 'workload', 'money/index': 'economics', 'clients/index': 'settings', 'approvals/index': 'buyer', 'my-day/index': 'mywork', 'settings/index': 'settings' };
+const OLD = { 'sale-day/index': 'warlive', 'creative/what-works': 'tests', 'creative/production': 'production', 'creative/library': 'library', 'store/sales': 'store', 'store/products': 'stock', 'store/website': 'website', 'store/funnel': 'website', 'customers/value': 'customers', 'customers/overlap': 'customers', 'customers/repeat': 'customers', 'plan/pace': 'month', 'plan/profit': 'profit', 'plan/calendar': 'calendar', 'changes/index': 'changes', 'all-brands/index': 'morning', 'team/index': 'workload', 'money/index': 'economics', 'clients/index': 'settings', 'approvals/index': 'buyer', 'my-day/index': 'mywork', 'settings/index': 'settings' };
 function oldLink(line, tab, brand) {
   const id = OLD[line.id + '/' + tab.id] || OLD[line.id + '/index'];
   const a = document.createElement('a'); a.className = 'btn primary';

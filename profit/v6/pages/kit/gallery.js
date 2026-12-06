@@ -122,6 +122,24 @@ section('paths', 'Names, channel rows and click paths', 'A name cell carries the
   return c;
 });
 
+section('treetable', 'Tree table and search', 'Campaigns, ad sets and ads in one table, like Ads Manager. A disclosure opens a row; the info button opens its sheet. Each level sorts inside its parent, ArrowRight opens, ArrowLeft closes. Search by name keeps the match and the rows above it. Fictional rows.', () => {
+  const ad = (id, name, spend, roas) => ({ id, name, spend, roas });
+  const rows = [
+    { id: 'c1', name: 'Winter sale', spend: 4200, roas: 2.8, children: [
+      { id: 's1', name: 'Winter sale | New people', spend: 3100, roas: 2.4, children: [ad('a1', 'Snow hat | Video', 1900, 2.1), ad('a2', 'Snow hat | Still', 1200, 2.9)] },
+      { id: 's2', name: 'Winter sale | Past buyers', spend: 1100, roas: 3.9, children: [ad('a3', 'Gift box | Still', 1100, 3.9)] }] },
+    { id: 'c2', name: 'Evergreen', spend: 2600, roas: 2.2, children: [{ id: 's3', name: 'Everyone', spend: 2600, roas: 2.2, children: [ad('a4', 'Founder story | Video', 2600, 2.2)] }] }];
+  const match = (list, q) => list.reduce((out, r) => { const kids = match(r.children || [], q); if (r.name.toLowerCase().includes(q) || kids.length) out.push({ ...r, children: r.name.toLowerCase().includes(q) ? r.children : kids }); return out; }, []);
+  const c = K.card({ title: 'Campaigns, ad sets and ads', win: 'Last 7 days', answer: 'Spend is the platform’s own; ROAS is Triple Whale last platform click.' });
+  const cols = [{ key: 'name', label: 'Name', name: true }, { key: 'spend', label: 'Spend', num: true, keep: true, fmt: money }, { key: 'roas', label: 'ROAS', num: true, keep: true, fmt: x2 }];
+  const host = h('div');
+  const draw = q => { const list = q ? match(rows, q.toLowerCase()) : rows; host.replaceChildren(K.treeTable7({ cols, rows: list, sortKey: 'spend', open: q ? ['c1', 'c2', 's1', 's2', 's3'] : ['c1'], onRow: r => K.metricPop({ title: r.name, value: x2(r.roas), win: 'Last 7 days', rows: [['Spend', money(r.spend)]] }), empty: 'Nothing matches "' + q + '".' }).el); };
+  const find = K.search7({ label: 'Search by name', placeholder: 'Search by name, like Winter', onInput: v => draw(v.trim()) });
+  draw('');
+  c.append(h('div', { class: 'l7-tbar' }, find.el), host);
+  return c;
+});
+
 /* what a card shows for ?state=... (the address opens a state for review) */
 const STATE_BODIES = {
   empty: () => K.stateBox({ kind: 'empty', title: 'No sales in this window', text: 'The store is connected; nothing was sold in these 30 days.' }),
@@ -189,6 +207,13 @@ section('split', 'Split bar and donut', 'A color follows the channel, never its 
 section('funnel', 'Funnel', 'Each bar is its share of the first step; the step rate sits under it. The biggest drop is said in words.', () => {
   const c = K.card({ title: 'From visit to order', win: 'Dec 4', answer: 'Triple Whale pixel.' });
   c.append(K.withTable(K.funnel({ steps: D.FUNNEL, fmt: num }), { cols: [{ key: 'label', label: 'Step', sort: false }, { key: 'value', label: 'People', num: true, fmt: num }, { key: 'r', label: 'Of the step before', num: true, fmt: v => (v == null ? 'Start' : v.toFixed(1) + '%') }], rows: D.FUNNEL.map((s, i) => ({ ...s, r: i ? (s.value / D.FUNNEL[i - 1].value) * 100 : null })) }));
+  return c;
+});
+section('rank', 'Ranked bars', 'For names too long to sit under a column (products, pages, devices): a row per item, longest first, ember on the top row. Hover dims the rest a step, a press opens the item. Phone: the bar drops under the name.', () => {
+  const rows = [['Carver 02 Black', 41, 9214], ['Stryker Wedge', 28, 6105], ['Eclipse Mallet', 19, 4880], ['Lucky Rope Hat', 52, 1734], ['Gold Ball Marker', 37, 612]]
+    .map(([label, n, v]) => ({ label, sub: n + ' orders', value: v, valueText: money(v), tip: { t: label, v: money(v), s: n + ' orders' } }));
+  const c = K.card({ title: 'What sold most', win: 'Last 30 days', answer: 'Carver 02 Black made the most, ' + money(9214) + '.' });
+  c.append(K.withTable(K.rankBars({ rows, label: 'Products by sales', onPick: () => {} }), { cols: [{ key: 'label', label: 'Product' }, { key: 'value', label: 'Sales', num: true, fmt: money }], rows }));
   return c;
 });
 section('heat', 'Heatmap: when people buy', 'Weekday down the side, time of day across the top. Three steps plus gray: calm, busy, peak, with the legend under it. A cell with no data is a dashed ring, never a fourth color.', () => {
@@ -263,6 +288,31 @@ section('ai', AI_NAME + ' card', 'Clearly AI, not loud: the ember rim and the ri
       { title: 'Move $150 a day from Google to Meta', reason: 'Meta returned ' + x2(r7.rev / r7.spend) + ' ROAS on ' + money(r7.spend) + ' this week; Google brand search is capped by impression share.', worth: '+$820 a week', kind: 'Budget', icon: 'wallet', onWhy: why('Meta ROAS (Triple Whale last platform click) was ' + x2(r7.rev / r7.spend) + ' against a 2.5x goal. Example only.') },
       { title: 'Turn off one ad under goal for 9 days', reason: 'Spent $612 since Nov 26 with 2 sales, $306 per sale against a $64 goal.', worth: 'Saves $420 a week', worthTone: 'cut', kind: 'Ad', icon: 'image', onWhy: why('Example only. Real moves go through the Meta check and the decision log.') }],
     none: 'Nothing to change right now.' });
+});
+
+/* ---------- 8a. ad set rows ---------- */
+section('setrow', 'Ad set with its ads', 'The ad set first: its scorecard on the left, its ads as picture cards beside it, biggest spend first. Each ad shows its share of the set, so the anchor that opens the funnel is never judged alone. Goal colors always carry an arrow and a word. On a phone the ads scroll sideways.', () => {
+  const gc = (v, good, low) => { const up = good !== !!low; return h('span', { class: 'l7-gc l7-t-' + (good ? 'good' : 'bad') }, ic(up ? 'arrow-up' : 'arrow-down'), v, h('span', { class: 'l7-sr' }, good ? (low ? ', under goal' : ', above goal') : (low ? ', over goal' : ', under goal'))); };
+  const card = K.card({ title: 'Ad sets and their ads', win: 'Last 7 days', answer: 'Holiday | Broad took 64% of Meta spend.' });
+  card.append(h('div', { class: 'l7-rows' },
+    K.adSetRow({ set: { name: 'Holiday | Broad', sub: 'Holiday 2026 · Live', state: { tone: 'good', text: 'Above goal ROAS' }, note: '4 of Meta’s 50 active ad slots in use.',
+      stats: [{ label: 'Spend', src: 'meta', value: '$6,140' }, { label: 'Sales', src: 'tw', value: '$17,820' }, { label: 'ROAS', value: gc('2.90x', true) }, { label: 'CPA', value: gc('$41.20', true, true) }] },
+      ads: [
+        { name: 'Gift guide | Video', video: true, tag: 'Anchor', share: 0.68, stats: [{ label: 'Spend', value: '$4,175' }, { label: 'ROAS', value: gc('2.61x', true) }] },
+        { name: 'Bundle | Static', share: 0.21, stats: [{ label: 'Spend', value: '$1,289' }, { label: 'ROAS', value: gc('3.80x', true) }], call: K.stateChip('good', 'Scale') },
+        { name: 'Founder story | UGC', video: true, share: 0.11, stats: [{ label: 'Spend', value: '$676' }, { label: 'ROAS', value: gc('1.40x', false) }], call: K.stateChip('bad', 'Trim') }] }),
+    K.adSetRow({ set: { name: 'Wedges | Retarget', sub: 'Evergreen · Live', state: { tone: 'bad', text: 'Under goal ROAS' },
+      stats: [{ label: 'Spend', src: 'meta', value: '$1,420' }, { label: 'Sales', src: 'tw', value: '$2,690' }, { label: 'ROAS', value: gc('1.89x', false) }, { label: 'CPA', value: gc('$71.00', false, true) }] },
+      ads: [{ name: 'Spin test | Static', share: 1, stats: [{ label: 'Spend', value: '$1,420' }, { label: 'ROAS', value: gc('1.89x', false) }] }] })));
+  return card;
+}, { stack: true });
+
+/* ---------- 8a2. stat grid (inside a sheet) ---------- */
+section('statgrid', 'Numbers in a sheet', 'The figures for one ad, set or campaign inside a side sheet. Every label names its source; a goal cell carries an arrow and a word. A second line under a value says what the other source claims. Two columns on any width, never a card inside a card.', () => {
+  const gc = (v, good, low) => { const up = good !== !!low; return h('span', { class: 'l7-gc l7-t-' + (good ? 'good' : 'bad') }, ic(up ? 'arrow-up' : 'arrow-down'), v, h('span', { class: 'l7-sr' }, good ? (low ? ', under goal' : ', above goal') : (low ? ', over goal' : ', under goal'))); };
+  const card = K.card({ title: 'Holiday | Broad', win: 'Last 7 days' });
+  card.append(K.statGrid([{ label: 'Spend', value: '$6,140', src: 'meta' }, { label: 'Sales', value: '$17,820', src: 'tw' }, { label: 'ROAS', value: gc('2.90x', true), src: 'tw' }, { label: 'CPA', value: gc('$41.20', true, true), src: 'tw' }, { label: 'Orders', value: '149', src: 'tw', sub: 'Meta claims 171' }, { label: 'Active ads', value: '4 of 50', src: 'meta' }]));
+  return card;
 });
 
 /* ---------- 8b. forms ---------- */
