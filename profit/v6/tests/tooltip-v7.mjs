@@ -348,12 +348,11 @@ await ok('the old look is untouched: charts keep the in-chart box, the kit bubbl
 await ok('every new-look chart hover goes through the shared tooltip', () => {
   const uses = {
     'kit/ember.js': /chartHover/, 'kit/charts.js': /chartHover/, 'kit/storesales.js': /chartTip\(/, 'kit/gallery.js': /tipAt\(/, 'kit.js': /markHover/,
-    'pages/ads/chart.js': /chartHover/, 'pages/metric/v7.js': /chartHover/, 'pages/customers/v7.js': /tipAt\(/, 'pages/email/sheet.js': /chartHover/,
+    'pages/ads/chart.js': /chartHover/, 'pages/metric/v7.js': /chartHover/, 'kit/v7.js': /hoverTip\(/, 'pages/email/sheet.js': /chartHover/,
     'pages/creative/ww/watch-view.js': /chartHover/, 'pages/gallery/parts.js': /chartHover/ };
   for (const [f, re] of Object.entries(uses)) assert.match(read(f), re, f);
   assert.doesNotMatch(read('pages/creative/ww/watch-view.js'), /svg\('title'/, 'no native title tooltips on the fatigue lines');
-  assert.doesNotMatch(read('pages/customers/v7.js'), /<title>/, 'no native title tooltips on the journey ribbons or overlap callouts');
-  assert.match(read('pages/customers/v7.js'), /markHover\(el,/);
+  for (const f of ['pages/customers/value7.js', 'pages/customers/overlap7.js']) assert.doesNotMatch(read(f), /<title>|'title'/, f + ': no native title tooltips, the kit parts carry the shared one');
   assert.doesNotMatch(read('pages/metric/v7.js'), /tip\.classList\.add\('on'\)/, 'the metric pop-up no longer draws its own box');
 });
 

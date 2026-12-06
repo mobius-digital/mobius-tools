@@ -25,7 +25,7 @@ import { CSS } from './lib/styles.js';
 import { CSS as PR_CSS } from './styles.js';
 
 const PEOPLE_KEY = 'library.people';
-let SHEET = null, ALIVE = false, TICKET = 0;
+let SHEET = null, ALIVE = false, TICKET = 0, V7MOD = null;
 const plural = (n, one, many) => n + ' ' + (n === 1 ? one : many || one + 's');
 
 async function readAll(act, { fresh = false } = {}) {
@@ -39,6 +39,8 @@ export default {
   title: 'Library',
   controls: [],
   render(el, ctx) {
+    /* the new look has its own page (lib7.js); the old look below is unchanged */
+    if (isV7()) { ++TICKET; import('./lib7.js').then(M => { V7MOD = M; M.renderLibrary7(el, ctx); }); return; }
     addStyles('lb-css', CSS);
     addStyles('pr-css', PR_CSS);
     const my = ++TICKET;
@@ -59,6 +61,7 @@ export default {
     });
   },
   cleanup() {
+    if (V7MOD) V7MOD.cleanupLibrary7();
     ALIVE = false;
     TICKET++;
     if (SHEET) { try { SHEET.leave(); } catch {} SHEET = null; }

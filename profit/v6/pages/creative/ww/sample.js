@@ -114,7 +114,7 @@ export function sampleWatchAds({ to } = {}) {
       age, tags: { format: null, angle: null, hook: null, person: null, product: null, offer: null }, call: null, attribution: 'tw_pixel', window: null, source: null, asOf: null,
       obj: 'sales', format: i % 3 === 0 ? 'Video' : 'Static', angle: null, firstSpend: day(end, -age),
       setShare: id === 'ad_nl_203' ? 0.72 : +(0.05 + r() * 0.3).toFixed(2), setRank: id === 'ad_nl_203' ? 1 : 2 + (i % 4), ltv90: null,
-      adset: { id: set.id, name: set.name, spend: spend * 3, roas: id === 'ad_nl_203' ? 2.6 : +(1.5 + r() * 1.5).toFixed(2), cpa: null, purchases: null },
+      adset: { id: set.id, name: set.name, spend: null, roas: id === 'ad_nl_203' ? 2.6 : +(1.5 + r() * 1.5).toFixed(2), cpa: null, purchases: null },
     };
   });
 }
@@ -137,4 +137,16 @@ export function sampleWatchDays(adId, { to, age = 30 } = {}) {
     const impressions = 9000 + Math.round(r() * 6000);
     return { date: day(end, i - 13), spend: Math.round(impressions * 0.016), impressions, reach: Math.round(impressions / freq), clicks: Math.round(impressions * ctr), ctr, frequency: freq };
   });
+}
+
+/* ---------- pictures for the new look's sample world ---------- */
+/* 24 real golf product photos (cropped 4:5) in pages/_sample/ads, from the Bonk BFCM shoot in docs/bfcm-bonk. A video ad
+   plays the Mobius intro, so playing in place can be checked with no network. Sample only. */
+const PICS = 24;
+const hashOf = s => { let x = 0; for (const c of String(s || '')) x = (x * 31 + c.charCodeAt(0)) >>> 0; return x; };
+/** -> { thumb, videoUrl, mediaType, duration (seconds, videos) } for a sample ad (index i keeps neighbours apart). */
+export function sampleThumb(ad, i = 0) {
+  const n = ((hashOf(ad && ad.id) + i) % PICS) + 1;
+  const vid = ad && ad.mediaType === 'video';
+  return { thumb: 'pages/_sample/ads/ad-' + String(n).padStart(2, '0') + '.jpg', videoUrl: vid ? '../assets/intro/mobius-intro-square.mp4' : null, mediaType: null, duration: vid ? 9 + (n * 7) % 38 : null };
 }

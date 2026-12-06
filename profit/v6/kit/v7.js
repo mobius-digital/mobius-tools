@@ -1,13 +1,14 @@
 /* The v7 shared parts (profit/DESIGN.md, locked 2026-12-05). Every page rebuilt on the new look takes its parts
    from here, so a card, a chart tooltip or the AI card looks and moves the same everywhere. Styles: v7-system.css
    (section 3). How to use each part: kit/V7-PARTS.md.
-     fig(value, fmt)            a number that counts up once when it comes into view
+     fig(value, fmt)            a number at display size, printed final from the first paint (lands with a short rise)
      card / tile / well         the three surfaces (card > tile or well; never a card in a card)
      stateChip(tone, text)      Good / Under goal / neutral pill
      heroPanel({...})           the glow panel with grain and the frosted glass (once per page)
      heroLine({...})            this period over the last, scrub for a crosshair and the tooltip
      aiCard({...})              the AI card: ember rim, "Suggested by <AI name>", reason, worth, Yes / Not now / Why
      barChart({...})            bars that brighten and never lift, quiet y-axis, ember best bar, scrub, pin
+     stackBars({...})           stacked columns by series (a channel and its parts), same look and scrub as barChart
      showTip / hideTip          the one chart tooltip
      menu(anchor, {...})        one popover pick list
      sheet7({...})              side panel on a desk, bottom sheet on a phone (grabber, rubber band, flick)
@@ -47,48 +48,39 @@ function modeFrom(node, el) {
 
 /* ---------- arrival ---------- */
 let IO = null;
-const seen = new WeakSet();
 const COUNTED = new Set(); // a figure counts up once per session: a redraw of the same number lands at once
-/** Rise once when it comes into view (and add .in, which grows bars, gauges and figures inside). */
+/** Arrival. A chart is drawn at its full size from the first paint (a full-page shot, a print or a slow scroll never
+    sees an empty chart, audit 2026-12-05). Only a chart that is on screen when it is first drawn is armed (.arm: bars at
+    zero) and grows in as .in lands; one below the fold gets .in at once and is simply there when you reach it. */
 export function rise(el, delay = 0) {
   if (!el) return el;
   el.classList.add('l7-rise');
   el.style.setProperty('--d', delay);
-  if (reduced() || typeof IntersectionObserver === 'undefined') { el.classList.add('in'); return el; }
-  if (!IO) IO = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add('in'); IO.unobserve(e.target); e.target.dispatchEvent(new CustomEvent('l7:in')); } }), { rootMargin: '0px 0px -8% 0px' });
-  IO.observe(el);
+  if (reduced() || typeof IntersectionObserver === 'undefined' || typeof requestAnimationFrame === 'undefined') { el.classList.add('in'); return el; }
+  let tries = 0;
+  const check = () => {
+    if (!el.isConnected) { if (++tries < 20) return requestAnimationFrame(check); el.classList.add('in'); return; }
+    const r = el.getBoundingClientRect(), vh = innerHeight || 800;
+    if (r.height > 0 && r.top < vh * 0.92 && r.bottom > 0 && !document.hidden) {
+      el.classList.add('arm');
+      if (!IO) IO = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add('in'); IO.unobserve(e.target); e.target.dispatchEvent(new CustomEvent('l7:in')); } }), { rootMargin: '0px 0px -8% 0px' });
+      requestAnimationFrame(() => IO.observe(el));
+    } else { el.classList.add('in'); el.dispatchEvent(new CustomEvent('l7:in')); }
+  };
+  requestAnimationFrame(check);
   return el;
 }
 
 /* ---------- figures ---------- */
-/** A number at display size. fmt(value) -> text. Counts up from zero once, the first time it is seen; later values land at once. */
+/** A number at display size. fmt(value) -> text. The final figure is printed from the first paint and never counts up
+    from zero (a loading or half-counted state must never read 0 or a wrong number, audit 2026-12-05); it lands with a
+    short rise the first time it is drawn. */
 export function fig(value, fmt, { cls = '', label } = {}) {
-  const el = h('span', { class: 'l7-num ' + cls, 'aria-label': label || null });
   const final = okN(value) ? fmt(+value) : fmt(null);
-  el.textContent = final;
   const key = (label || '') + '|' + final;
-  if (!okN(value) || reduced() || COUNTED.has(key)) return el;
-  COUNTED.add(key);
-  const v = +value;
-  /* start at zero, not at the final figure: showing the final and then dropping to zero reads as a second count */
-  el.textContent = fmt(0);
-  if (!label) el.setAttribute('aria-label', final);
-  const run = () => {
-    if (seen.has(el)) return; seen.add(el);
-    const t0 = performance.now(), dur = 1300;
-    const step = t => {
-      /* a frame stamp can be a hair before t0: clamp, or the count passes through a negative */
-      const k = Math.max(0, Math.min(1, (t - t0) / dur)), e = 1 - Math.pow(1 - k, 3);
-      el.textContent = k < 1 ? fmt(v * e) : final;
-      if (k >= 1 && !label) el.removeAttribute('aria-label');
-      if (k < 1) requestAnimationFrame(step);
-    };
-    requestAnimationFrame(step);
-  };
-  if (typeof IntersectionObserver === 'undefined') return el;
-  const io = new IntersectionObserver(es => { if (es.some(e => e.isIntersecting)) { io.disconnect(); run(); } });
-  requestAnimationFrame(() => io.observe(el));
-  return el;
+  const land = okN(value) && !reduced() && !COUNTED.has(key);
+  if (land) COUNTED.add(key);
+  return h('span', { class: 'l7-num ' + cls + (land ? ' l7-land' : ''), 'aria-label': label || null }, final);
 }
 
 /* ---------- surfaces ---------- */
@@ -156,11 +148,29 @@ export function niceTop(v) {
 }
 /** Bars. points: [{ label, sub, value, prev, next, tip: {t, v, s} }]. axis(v) -> short y label ($5K).
     best: ember on the highest real bar with a flag. inWell: drawn in a well. onPick(i, point, anchorEl). */
-export function barChart({ points = [], axis = v => String(v), legend = null, best = true, bestLabel = 'Best day', inWell = false, onPick, height, labelEvery } = {}) {
+/** x labels that never run together: shows every Nth label (at least `base`), N grown until the longest label fits its
+    share of the width; the last label always shows and the one before it steps aside if they would touch. */
+function fitLabels(xl, points, base = 1) {
+  const n = points.length, spans = [...xl.children];
+  const longest = Math.max(1, ...points.map(p => Math.max(String(p.label || '').length, String(p.sub || '').length)));
+  const apply = () => {
+    const w = xl.clientWidth || 0;
+    const colW = w > 0 ? w / n : 1e9, need = longest * 6.6 + 10;
+    const every = Math.max(base, Math.ceil(need / colW));
+    let lastShown = -1;
+    spans.forEach((sp, i) => { const on = i % every === 0; sp.style.visibility = on ? '' : 'hidden'; if (on) lastShown = i; });
+    if (n > 1) { if (lastShown !== n - 1 && n - 1 - lastShown < every) spans[lastShown].style.visibility = 'hidden'; spans[n - 1].style.visibility = ''; }
+  };
+  apply();
+  if (typeof ResizeObserver !== 'undefined') new ResizeObserver(apply).observe(xl);
+}
+
+export function barChart({ points = [], axis = v => String(v), legend = null, best = true, bestLabel = 'Best day', bestAt = null, inWell = false, onPick, height, labelEvery, goal = null } = {}) {
   const n = points.length;
   const vals = points.map(p => (okN(p.value) ? +p.value : 0)), prevs = points.map(p => (okN(p.prev) ? +p.prev : 0));
-  const top = niceTop(Math.max(...vals, ...(n <= 14 ? prevs : [0]), 0));
-  const bi = best ? vals.reduce((bI, v, i) => (!points[i].next && v > (vals[bI] ?? -1) ? i : bI), -1) : -1;
+  const top = niceTop(Math.max(...vals, ...(n <= 14 ? prevs : [0]), goal && okN(goal.value) ? +goal.value * 1.08 : 0, 0));
+  /* bestAt: the bar the page is talking about (day 90 on a value curve), marked in ember instead of the tallest */
+  const bi = Number.isInteger(bestAt) && bestAt >= 0 && bestAt < n ? bestAt : best ? vals.reduce((bI, v, i) => (!points[i].next && v > (vals[bI] ?? -1) ? i : bI), -1) : -1;
   const wrap = h('div', { class: 'l7-bars' + (inWell ? ' in-well' : '') });
   if (legend) wrap.append(h('div', { class: 'l7-legend' }, legend));
   const plot = h('div', { class: 'l7-plot' });
@@ -180,11 +190,17 @@ export function barChart({ points = [], axis = v => String(v), legend = null, be
     return c;
   });
   cols.append(...colEls);
+  /* a goal line (cost to win, a target): dashed ink across the plot with its words at the right end; above it reads
+     as over the line. Never color: the bars keep their own look. */
+  const goalEl = goal && okN(goal.value) && top > 0 ? h('div', { class: 'l7-goal', style: `bottom:${((+goal.value / top) * 100).toFixed(2)}%`, 'aria-hidden': 'true' }, h('span', null, goal.label || axis(+goal.value))) : null;
   plot.append(grid, cols);
+  if (goalEl) plot.append(goalEl);
   wrap.append(plot);
   const every = labelEvery || (n <= 10 ? 1 : n <= 16 ? 2 : Math.ceil(n / 8));
-  wrap.append(h('div', { class: 'l7-xl', 'aria-hidden': 'true', style: `grid-template-columns:repeat(${n},minmax(0,1fr))` },
-    points.map((p, i) => h('span', null, i % every === 0 || i === n - 1 ? [i === bi ? h('b', null, p.label) : p.label, p.sub ? h('small', null, p.sub) : null] : ''))));
+  const xl = h('div', { class: 'l7-xl', 'aria-hidden': 'true', style: `grid-template-columns:repeat(${n},minmax(0,1fr))` },
+    points.map((p, i) => h('span', null, [i === bi ? h('b', null, p.label) : p.label, p.sub ? h('small', null, p.sub) : null])));
+  fitLabels(xl, points, every);
+  wrap.append(xl);
   /* hover: brighten the one, dim the rest, tooltip beside it; touch: scrub with the finger */
   let hot = -1;
   const setHot = i => {
@@ -215,6 +231,60 @@ export function barChart({ points = [], axis = v => String(v), legend = null, be
     });
   });
   return rise(wrap); // the chart grows itself when it comes into view, whatever holds it
+}
+
+/** Stacked columns: one column per day (or send), split into parts colored by series (a channel and its parts, never
+    by rank). series: [{ id, label, color }] bottom first; points: [{ label, sub, parts: { id: number }, tip: { t, v, s } }].
+    Same look and touch as barChart: quiet y-axis, 2px gap between parts, hover brightens one column and dims the rest,
+    scrub with a finger, a click calls onPick(i, point, el). No best bar in ember: color here says which part it is. */
+export function stackBars({ series = [], points = [], axis = v => String(v), onPick, height, labelEvery, label = 'Stacked bars' } = {}) {
+  const n = points.length;
+  const tot = points.map(p => series.reduce((a, s) => a + (okN(p.parts && p.parts[s.id]) ? Math.max(0, +p.parts[s.id]) : 0), 0));
+  const top = niceTop(Math.max(0, ...tot));
+  const wrap = h('div', { class: 'l7-bars l7-stkw' });
+  wrap.append(h('div', { class: 'l7-key l7-stk-key' }, series.map(s => h('span', null, h('i', { style: `background:${s.color}` }), s.label))));
+  const plot = h('div', { class: 'l7-plot' });
+  if (height) plot.style.height = height + 'px';
+  const grid = h('div', { class: 'l7-grid', 'aria-hidden': 'true' },
+    [0, .5, 1].map(f => h('div', { class: 'l7-gl' + (f === 0 ? ' base' : ''), style: `bottom:${f * 100}%` }, h('span', null, axis(top * f)))));
+  const cols = h('div', { class: 'l7-cols' + (n > 45 ? ' thin' : n > 20 ? ' mid' : ''), role: 'list', 'aria-label': label, style: `grid-template-columns:repeat(${n},minmax(0,1fr))` });
+  const colEls = points.map((p, i) => {
+    const hpct = top > 0 ? (tot[i] / top) * 100 : 0;
+    const segs = series.map(s => { const v = okN(p.parts && p.parts[s.id]) ? Math.max(0, +p.parts[s.id]) : 0; return v > 0 ? h('span', { class: 'l7-stk', style: `flex:${v} 1 0;background:${s.color}` }) : null; }).filter(Boolean);
+    return h('button', { type: 'button', role: 'listitem', class: 'l7-col', style: `--h:${hpct.toFixed(2)}%;--i:${Math.min(i, 30)}`,
+      'aria-label': p.tip ? [p.tip.t, p.tip.v, p.tip.s].filter(Boolean).join(', ') : p.label },
+      h('span', { class: 'l7-bw' }, h('span', { class: 'l7-bar l7-stkb' }, ...segs)));
+  });
+  cols.append(...colEls);
+  plot.append(grid, cols);
+  wrap.append(plot);
+  const every = labelEvery || (n <= 10 ? 1 : n <= 16 ? 2 : Math.ceil(n / 8));
+  wrap.append(h('div', { class: 'l7-xl', 'aria-hidden': 'true', style: `grid-template-columns:repeat(${n},minmax(0,1fr))` },
+    points.map((p, i) => h('span', null, i % every === 0 || i === n - 1 ? [p.label, p.sub ? h('small', null, p.sub) : null] : ''))));
+  let hot = -1;
+  const setHot = i => {
+    if (i === hot) return;
+    if (hot >= 0) colEls[hot].classList.remove('hot');
+    hot = i;
+    cols.classList.toggle('hov', i >= 0);
+    if (i < 0) return hideTip();
+    const c = colEls[i]; c.classList.add('hot');
+    const r = c.querySelector('.l7-bw').getBoundingClientRect(), cr = c.getBoundingClientRect();
+    showTip(cr.left + cr.width / 2, Math.min(r.top, cr.bottom - 8), points[i].tip || { t: points[i].label });
+  };
+  const at = x => { const r = cols.getBoundingClientRect(); return Math.max(0, Math.min(n - 1, Math.floor(((x - r.left) / r.width) * n))); };
+  cols.addEventListener('pointermove', e => { if (e.pointerType === 'mouse' || e.buttons) setHot(at(e.clientX)); });
+  cols.addEventListener('pointerdown', e => { if (e.pointerType !== 'mouse') setHot(at(e.clientX)); });
+  cols.addEventListener('pointerleave', () => setHot(-1));
+  cols.addEventListener('pointercancel', () => setHot(-1));
+  addEventListener('scroll', () => { if (hot >= 0) setHot(-1); }, { passive: true });
+  colEls.forEach((c, i) => {
+    c.addEventListener('focus', () => setHot(i));
+    c.addEventListener('blur', () => setHot(-1));
+    if (onPick) c.addEventListener('click', () => { hideTip(); onPick(i, points[i], c); });
+    else c.classList.add('ro');
+  });
+  return rise(wrap);
 }
 
 /* ---------- the hero line ---------- */
@@ -310,9 +380,12 @@ let SHEET = null, SCRIM = null, LAST_FOCUS = null;
 const pathOf = hash => String(hash || '').split('?')[0];
 function closeSheet() {
   if (!SHEET || !SHEET.classList.contains('on')) return;
+  SHEET.querySelectorAll('video').forEach(v => { try { v.pause(); } catch {} });
   SHEET.classList.remove('on'); document.documentElement.classList.remove('l7-sheets-open');
   SHEET.style.transform = '';
-  LAST_FOCUS && LAST_FOCUS.focus && LAST_FOCUS.focus();
+  /* the opener may have been redrawn while the sheet was open: then the page's heading takes focus */
+  if (LAST_FOCUS && LAST_FOCUS.isConnected && LAST_FOCUS.focus) LAST_FOCUS.focus();
+  else { const t = document.querySelector('main h1, h1, main'); if (t) { if (!t.hasAttribute('tabindex')) t.setAttribute('tabindex', '-1'); t.focus({ preventScroll: true }); } }
   SHEET._onClose && SHEET._onClose();
   document.dispatchEvent(new CustomEvent('l7:sheet-closed'));
 }
@@ -504,7 +577,7 @@ export function table7({ cols = [], rows = [], total = null, sortKey, sortDir = 
       return th;
     })));
     tbody.replaceChildren(...(sorted.length ? sorted.map(r => {
-      const tr = h('tr', { class: onRow ? 'go' : '', tabindex: onRow ? '0' : null }, cols.map((c, i) => i === 0 ? (v0 => h('th', { scope: 'row', title: typeof v0 === 'string' ? v0 : c.title ? c.title(r) : null }, h('span', null, v0)))(cell(c, r)) : h('td', { class: (c.num ? 'n' : '') + (c.keep ? ' keep' : '') + (c.drop ? ' drop' : ''), 'data-label': c.label }, cell(c, r))));
+      const tr = h('tr', { class: onRow ? 'go' : '', tabindex: onRow ? '0' : null }, cols.map((c, i) => i === 0 ? (v0 => h('th', { scope: 'row', title: typeof v0 === 'string' ? v0 : c.title ? c.title(r) : r.name != null ? String(r.name) : null }, h('span', null, v0)))(cell(c, r)) : h('td', { class: (c.num ? 'n' : '') + (c.keep ? ' keep' : '') + (c.drop ? ' drop' : ''), 'data-label': c.label }, cell(c, r))));
       if (onRow) { tr.addEventListener('click', () => onRow(r, tr)); tr.addEventListener('keydown', e => { if (e.key === 'Enter') onRow(r, tr); }); }
       return tr;
     }) : [h('tr', null, h('td', { colspan: String(cols.length), class: 'l7-tbl-empty' }, empty))]));
@@ -642,6 +715,11 @@ export function stackBar({ parts = [], fmt = v => String(v), label = 'Split' } =
   const key = h('div', { class: 'l7-key' }, parts.map(p => h('span', null, h('i', { style: `background:${p.color}` }), p.label, h('b', null, Math.round(((+p.value || 0) / sum) * 100) + '%'))));
   return h('div', { class: 'l7-splitw' }, well('l7-split-well', bar), key);
 }
+/** splitRows([{ title, parts, fmt, label }]): several splits (new vs returning, where it sold...) as rows in ONE card,
+    so a card never holds just two numbers (DESIGN 5i). Each row is a titled stackBar. */
+export function splitRows(rows = []) {
+  return h('div', { class: 'l7-splits' }, rows.filter(Boolean).map(r => h('div', null, r.title ? h('h3', null, r.title) : null, stackBar({ parts: r.parts || [], fmt: r.fmt, label: r.label || r.title || 'Split' }))));
+}
 /** A donut for a part of a whole (five slices at most; more is a table). parts as for stackBar, center: { v, l }. */
 export function donut({ parts = [], fmt = v => String(v), center, label = 'Share' } = {}) {
   const sum = parts.reduce((a, p) => a + (+p.value || 0), 0) || 1;
@@ -692,8 +770,10 @@ export function rankBars({ rows = [], best = true, onPick, label = 'Ranked' } = 
   return list;
 }
 /** A heatmap: three steps plus grey (calm, busy at ember 40%, peak at ember). A missing cell is a dashed ring.
-    rows / cols: labels; cells[r][c]: a number or null; tip(r, c, v) -> { t, v, s }. */
-export function heatmap({ rows = [], cols = [], cells = [], fmt = v => String(v), tip, label = 'Heatmap', xTitle, yTitle, colLabel } = {}) {
+    rows / cols: labels; cells[r][c]: a number or null; tip(r, c, v) -> { t, v, s }.
+    key: the four legend words, low to high then the gap (default Calm, Busy, Peak, No data); keyTitle names what they
+    measure ("Sales per send:"). Say what the steps measure whenever the page can. */
+export function heatmap({ rows = [], cols = [], cells = [], fmt = v => String(v), tip, label = 'Heatmap', xTitle, yTitle, colLabel, key: words = ['Calm', 'Busy', 'Peak', 'No data'], keyTitle } = {}) {
   const vals = cells.flat().filter(v => v != null).sort((a, b) => a - b);
   const q = f => vals[Math.min(vals.length - 1, Math.floor(f * vals.length))] ?? 0;
   const busy = q(.6), peak = q(.9);
@@ -709,7 +789,7 @@ export function heatmap({ rows = [], cols = [], cells = [], fmt = v => String(v)
       grid.append(b);
     });
   });
-  const key = h('div', { class: 'l7-key' }, h('span', null, h('i', { class: 'hk calm' }), 'Calm'), h('span', null, h('i', { class: 'hk busy' }), 'Busy'), h('span', null, h('i', { class: 'hk peak' }), 'Peak'), h('span', null, h('i', { class: 'hk gap' }), 'No data'));
+  const key = h('div', { class: 'l7-key' }, keyTitle ? h('b', { class: 'l7-key-t' }, keyTitle) : null, ...['calm', 'busy', 'peak', 'gap'].map((k, i) => h('span', null, h('i', { class: 'hk ' + k }), words[i])));
   return h('div', { class: 'l7-heatw' + (yTitle ? ' has-y' : '') }, yTitle ? h('div', { class: 'l7-ax-y', 'aria-hidden': 'true' }, yTitle) : null, grid, xTitle ? h('div', { class: 'l7-ax-x', 'aria-hidden': 'true' }, xTitle) : null, key);
 }
 /** Pick any metric from any connected platform for a pinned tile. platforms: [{ id (a SOURCES key), connected,
@@ -739,13 +819,53 @@ export function metricPicker({ platforms = [], value, onPick, title = 'Pick a me
 
 /** A cohort table: customers grouped by the month they first bought, and the share still buying N months later.
     Cells are shaded by value (one hue, never a rainbow) and always carry the number. cohorts: [{ label, size, cells: [0..1] }]. */
-export function cohortTable({ cohorts = [], cols = [], label = 'Cohorts', fmtSize = v => String(v) } = {}) {
-  const max = Math.max(0.0001, ...cohorts.flatMap(c => c.cells.slice(1).filter(v => v != null)));
+export function cohortTable({ cohorts = [], cols = [], label = 'Cohorts', fmtSize = v => String(v), fmt = v => Math.round(v * 100) + '%', shadeFirst = false, tip } = {}) {
+  const shaded = c => (shadeFirst ? c.cells : c.cells.slice(1)).filter(v => v != null);
+  const max = Math.max(0.0001, ...cohorts.flatMap(shaded));
+  const min = shadeFirst ? Math.min(...cohorts.flatMap(shaded)) : 0;
   const t = h('table', { class: 'l7-coh' }, h('caption', { class: 'l7-sr' }, label),
     h('thead', null, h('tr', null, h('th', { scope: 'col' }, 'First order'), h('th', { scope: 'col', class: 'n' }, 'Customers'), cols.map(c => h('th', { scope: 'col', class: 'n' }, c)))),
     h('tbody', null, cohorts.map(c => h('tr', null, h('th', { scope: 'row' }, c.label), h('td', { class: 'n sz' }, fmtSize(c.size)),
-      cols.map((col, i) => { const v = c.cells[i]; if (v == null) return h('td', { class: 'n nil' }, ''); const a = i === 0 ? 0 : Math.round((v / max) * 70); return h('td', { class: 'n', style: `--a:${a}%` }, Math.round(v * 100) + '%'); })))));
+      cols.map((col, i) => { const v = c.cells[i]; if (v == null) return h('td', { class: 'n nil' }, ''); const a = i === 0 && !shadeFirst ? 0 : Math.round(((v - min) / Math.max(1e-9, max - min)) * 70); const td = h('td', { class: 'n', style: `--a:${a}%`, tabindex: tip ? '0' : null }, fmt(v)); if (tip) hoverTip(td, () => tip(c, i, v)); return td; })))));
   return h('div', { class: 'l7-cohw' }, t);
+}
+/** Combinations (an UpSet chart): which sets of things happen together, for more than three sets where a Venn stops
+    reading. sets: [{ id, label, color }] (the columns of dots, colored by series); rows: [{ members: [id], value,
+    valueText, sub, tip }] biggest first. Each row: a dot per set (filled when the row holds it, joined by a line), a bar
+    in a well as long as its value, the value. onPick(row, el) makes rows buttons. Hover brightens the row and dims the
+    rest; never a lift. On a phone the dots stay on the left and the bar drops under them. */
+export function comboBars({ sets = [], rows = [], onPick, label = 'Combinations', best = true } = {}) {
+  const top = Math.max(0, ...rows.map(r => (okN(r.value) ? +r.value : 0))) || 1;
+  /* logo mode: every set carries a logo (an SVG string, icons.js sourceLogo). Each row then leads with the logos of
+     its members joined by "+" and their names, which reads at a glance; no dot matrix, no rotated header. */
+  const logos = sets.length > 0 && sets.every(s => s.logo);
+  const hasHl = rows.some(r => r.hl != null);
+  const head = logos ? null : h('div', { class: 'l7-combo-h', 'aria-hidden': 'true', style: `--k:${sets.length}` },
+    h('span', { class: 'l7-combo-dots' }, sets.map(s => h('span', { class: 'l7-combo-sl' }, s.label))), h('span'), h('span'));
+  const list = h('ol', { class: 'l7-combo' + (logos ? ' logos' : ''), 'aria-label': label, style: `--k:${sets.length}` });
+  const logoOf = s => { const sp = h('span', { class: 'l7-combo-ico', 'aria-hidden': 'true' }); sp.innerHTML = s.logo; return sp; };
+  rows.forEach((r, i) => {
+    const on = new Set(r.members || []);
+    const idx = sets.map((s, k) => (on.has(s.id) ? k : -1)).filter(k => k >= 0);
+    const w = okN(r.value) && +r.value > 0 ? Math.max(1.5, (+r.value / top) * 100) : 0;
+    const name = sets.filter(s => on.has(s.id)).map(s => s.label).join(' and ');
+    const dots = logos
+      ? h('span', { class: 'l7-combo-lead' }, h('span', { class: 'l7-combo-icos' }, sets.filter(s => on.has(s.id)).flatMap((s, k) => (k ? [h('i', { 'aria-hidden': 'true' }, '+'), logoOf(s)] : [logoOf(s)]))), h('b', null, r.name || name))
+      : h('span', { class: 'l7-combo-dots', 'aria-hidden': 'true' },
+        idx.length > 1 ? h('i', { class: 'l7-combo-j', style: `--a:${idx[0]};--b:${idx[idx.length - 1]}` }) : null,
+        sets.map(s => h('span', { class: 'l7-combo-d' + (on.has(s.id) ? ' on' : ''), style: on.has(s.id) && s.color ? `--c:${s.color}` : null })));
+    const lit = hasHl ? !!r.hl : i === 0 && best;
+    const inner = [dots, well('l7-rank-t', h('i', { class: lit ? 'best' : '', style: `width:${w.toFixed(2)}%` })),
+      h('span', { class: 'l7-rank-v' }, h('span', null, r.valueText != null ? r.valueText : String(r.value ?? '')), r.sub ? h('small', null, r.sub) : null)];
+    const aria = (name || 'None') + ', ' + (r.valueText != null ? r.valueText : r.value) + (r.sub ? ', ' + r.sub : '');
+    const el = onPick ? h('button', { type: 'button', class: 'l7-combo-r go', 'aria-label': aria }, ...inner) : h('div', { class: 'l7-combo-r', tabindex: '0', 'aria-label': aria }, ...inner);
+    hoverTip(el, r.tip || { t: name, v: r.valueText != null ? r.valueText : String(r.value), s: r.sub || null });
+    el.addEventListener('pointerenter', () => list.classList.add('hov'));
+    el.addEventListener('pointerleave', () => list.classList.remove('hov'));
+    if (onPick) el.addEventListener('click', () => { hideTip(); onPick(r, el); });
+    list.append(h('li', null, el));
+  });
+  return h('div', { class: 'l7-combow' + (logos ? ' logos' : '') }, head, list);
 }
 /** A step line: a value that changes in jumps and holds (a daily budget, a goal, a price). points: [{ label, value }]. */
 export function stepChart({ points = [], fmt = v => String(v), axis, label = 'Steps', from, to } = {}) {
@@ -1095,8 +1215,55 @@ export function withTable(chart, table, { label = 'Show as', chartLabel = 'Chart
     if (v === 'Table') { if (!tbl) { const cols = table.cols.some(c => c.keep) ? table.cols : (() => { let k = 0; return table.cols.map(c => (c.num && k++ < 2 ? { ...c, keep: true } : c)); })(); tbl = table7({ density: 'compact', ...table, cols }); } box.replaceChildren(tbl); } else box.replaceChildren(chart);
   } });
   box.append(chart);
+  startDock();
   return h('div', { class: 'l7-withtbl' }, h('div', { class: 'l7-view-sw' }, sw), box);
 }
+
+/* ---------- the frame pass (audit 2026-12-05) ----------
+   One pass, run after anything is drawn, so every page gets it without asking:
+   - the Chart / Table switch moves into its card's head row (right side), never a row of its own;
+   - a card's window pill hides when it says the same as the date chip in the top bar (the shell writes that chip's
+     words on <html data-page-win="label|dates">); a card covering other dates keeps its pill. */
+let DOCK = null, DOCK_Q = false;
+const pageWins = () => String(document.documentElement.dataset.pageWin || '').split('|').map(t => t.trim().toLowerCase()).filter(Boolean);
+function dockPass() {
+  DOCK_Q = false;
+  document.querySelectorAll('.l7-withtbl:not([data-dock])').forEach(el => {
+    el.dataset.dock = '1';
+    const sw = el.querySelector(':scope > .l7-view-sw'), card = el.parentElement && el.parentElement.closest('.l7-card, .l7-hero');
+    if (!sw || !card || el.closest('.l7-sheet, .mp-root, .l7-withtbl .l7-withtbl')) return;
+    if (card.querySelector('.l7-withtbl') !== el) return; // one switch per head: the first chart's
+    const head = card.querySelector(':scope > .l7-card-h');
+    if (!head || head.querySelector('.l7-view-sw')) return;
+    head.append(sw); el.classList.add('docked');
+  });
+  const wins = pageWins();
+  /* tiles in one row: labels share one height, so the numbers sit on one line even when a label wraps */
+  const rows = new Map();
+  document.querySelectorAll('main .l7-tile > .l7-lbl').forEach(l => { l.style.minHeight = ''; });
+  document.querySelectorAll('main .l7-tile > .l7-lbl').forEach(l => {
+    const t = l.parentElement; if (!t.offsetParent) return;
+    const k = t.parentElement; let m = rows.get(k); if (!m) rows.set(k, m = new Map());
+    const top = Math.round(t.getBoundingClientRect().top / 4); (m.get(top) || m.set(top, []).get(top)).push(l);
+  });
+  rows.forEach(m => m.forEach(ls => { if (ls.length < 2) return; const hMax = Math.max(...ls.map(l => l.getBoundingClientRect().height)); ls.forEach(l => { l.style.minHeight = hMax + 'px'; }); }));
+  /* the same words twice on one page say nothing new: the first card keeps its pill, later ones drop it */
+  const seenW = new Set();
+  document.querySelectorAll('main .l7-card-h > .l7-win, main .l7-hero .l7-card-h .l7-win').forEach(w => {
+    const t = w.textContent.trim().toLowerCase();
+    w.classList.toggle('l7-same', (!!wins.length && wins.includes(t)) || seenW.has(t));
+    seenW.add(t);
+  });
+}
+function queueDock() { if (DOCK_Q) return; DOCK_Q = true; requestAnimationFrame(dockPass); }
+export function startDock() {
+  if (DOCK || typeof MutationObserver === 'undefined' || typeof document === 'undefined') return;
+  DOCK = new MutationObserver(queueDock);
+  DOCK.observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ['data-page-win'] });
+  addEventListener('resize', queueDock, { passive: true });
+  queueDock();
+}
+startDock();
 
 /* ---------- several lines, one per channel ---------- */
 /** One line per channel, colored by the channel (never by rank), one y-axis, a legend, one crosshair whose tooltip
@@ -1189,3 +1356,140 @@ export const STATES =['empty', 'filtered', 'loading', 'stale', 'error', 'noacces
 export function stateParam() { try { const v = new URLSearchParams(location.search).get('state'); return STATES.includes(v) ? v : null; } catch { return null; } }
 /** draw(): the card body. states: { empty: node, ... }. With ?state=X in the address the card shows that state instead. */
 export function byState(draw, states = {}) { const s = stateParam(); return s && states[s] ? (typeof states[s] === 'function' ? states[s]() : states[s]) : draw(); }
+
+/* ---------- the month pace line (Plan > Pace) ---------- */
+/** The whole month on one line: run (the running total, null after the last day read), plan (the even pace to the
+    goal, dashed), proj (where the month lands, dotted from the last day read), goal (a level mark at the right). Drawn in
+    the hero's ink like heroLine; a crosshair follows the pointer or the finger and names the day.
+    days: ['2026-12-01', ...]; tip(i) -> { t, v, s } for the day under the pointer. */
+export function paceLine({ days = [], run = [], plan = null, proj = null, goal = null, fmt = v => String(v), axis, legend = [], tip, from = '', to = '' } = {}) {
+  const n = days.length;
+  const vals = [...run, ...(plan || []), ...(proj || []), goal].filter(v => v != null && isFinite(+v)).map(Number);
+  const top = niceTop(Math.max(0, ...vals));
+  const X = i => (n <= 1 ? 50 : (i / (n - 1)) * 100), Y = v => 100 - ((+v || 0) / top) * 100;
+  const seg = arr => { let d = '', on = false; (arr || []).forEach((v, i) => { if (v == null) { on = false; return; } d += (on ? 'L' : 'M') + X(i).toFixed(2) + ' ' + Y(v).toFixed(2) + ' '; on = true; }); return d.trim(); };
+  const last = run.reduce((a, v, i) => (v != null ? i : a), -1);
+  const area = last > 0 ? `${seg(run.slice(0, last + 1))} L${X(last).toFixed(2)} 100 L0 100 Z` : '';
+  const svg = `<svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">${area ? `<path class="sa" d="${area}"/>` : ''}${plan ? `<path class="sp" d="${seg(plan)}"/>` : ''}${proj ? `<path class="sj" d="${seg(proj)}"/>` : ''}${goal != null ? `<path class="sg" d="M0 ${Y(goal).toFixed(2)} L100 ${Y(goal).toFixed(2)}"/>` : ''}${last > 0 ? `<path class="sl" d="${seg(run)}"/>` : ''}</svg>`;
+  const box = h('div', { class: 'l7-hsv l7-pace', tabindex: '0', role: 'img', 'aria-label': legend[0] || 'Running total by day' });
+  box.innerHTML = svg;
+  const ax = axis || fmt;
+  box.prepend(h('div', { class: 'l7-hgrid', 'aria-hidden': 'true' }, [1, 0.5, 0].map(f => h('i', { class: f === 0 ? 'base' : '', style: `top:${(100 - f * 100).toFixed(1)}%` }, h('span', null, ax(top * f))))));
+  if (last >= 0 && last < n - 1) box.append(h('i', { class: 'l7-today', style: `left:${X(last).toFixed(2)}%`, 'aria-hidden': 'true' }));
+  const xl = h('i', { class: 'xl' }), xd = h('i', { class: 'xd' });
+  box.append(xl, xd);
+  let k = -1;
+  const yAt = i => (run[i] != null ? run[i] : proj && proj[i] != null ? proj[i] : plan ? plan[i] : 0);
+  const show = i => {
+    if (i < 0 || !n) { box.classList.remove('on'); hideTip(); k = -1; return; }
+    k = i;
+    const r = box.getBoundingClientRect(), x = (X(i) / 100) * r.width, y = (Y(yAt(i)) / 100) * r.height;
+    xl.style.transform = `translateX(${x}px)`; xd.style.transform = `translate(${x}px, ${y}px)`;
+    box.classList.add('on');
+    showTip(r.left + x, r.top + y, tip ? tip(i) : { t: days[i], v: fmt(yAt(i)) });
+  };
+  const at = cx => { const r = box.getBoundingClientRect(); return Math.round(Math.max(0, Math.min(1, (cx - r.left) / r.width)) * (n - 1)); };
+  box.addEventListener('pointermove', e => show(at(e.clientX)));
+  box.addEventListener('pointerdown', e => show(at(e.clientX)));
+  box.addEventListener('pointerleave', () => show(-1));
+  box.addEventListener('blur', () => show(-1));
+  box.addEventListener('keydown', e => { if (e.key === 'ArrowRight') { show(Math.min(n - 1, k + 1)); e.preventDefault(); } else if (e.key === 'ArrowLeft') { show(Math.max(0, k < 0 ? last : k - 1)); e.preventDefault(); } else if (e.key === 'Escape') show(-1); });
+  const keys = ['', 'k2', 'k3', 'k4'];
+  return h('div', { class: 'l7-hspark' },
+    legend.length ? h('div', { class: 'l7-hsl', 'aria-hidden': 'true' }, legend.map((t, i) => (t ? h('span', null, h('i', { class: keys[i] || '' }), t) : null))) : null,
+    box, h('div', { class: 'l7-hsx', 'aria-hidden': 'true' }, h('span', null, from), h('span', null, to)));
+}
+
+/* ---------- bars above and below a zero line (profit by day) ---------- */
+/** points: [{ label, value, tip: { t, v, s } }]. Gains rise from the zero line in ink, losses hang below it in red;
+    the zero line sits where the data puts it. axis(v) -> short y label. */
+export function posNegBars({ points = [], axis = v => String(v), height = 240, labelEvery, label = 'By day' } = {}) {
+  const n = points.length;
+  const vals = points.map(p => (okN(p.value) ? +p.value : 0));
+  const hi = niceTop(Math.max(0, ...vals)), lo = niceTop(Math.max(0, ...vals.map(v => -v)));
+  const span = (Math.max(...vals) > 0 ? hi : 0) + (Math.min(...vals) < 0 ? lo : 0) || 1;
+  const zero = (Math.max(...vals) > 0 ? hi : 0) / span * 100;   // % from the top
+  const plot = h('div', { class: 'l7-pn', role: 'list', 'aria-label': label, style: `height:${height}px;--z:${zero.toFixed(2)}%;grid-template-columns:repeat(${n},minmax(0,1fr))` });
+  const grid = h('div', { class: 'l7-pn-g', 'aria-hidden': 'true' },
+    h('i', { style: 'top:0' }, h('span', null, axis(Math.max(...vals) > 0 ? hi : 0))),
+    h('i', { class: 'z', style: `top:${zero.toFixed(2)}%` }, h('span', null, axis(0))),
+    Math.min(...vals) < 0 ? h('i', { style: 'top:100%' }, h('span', null, axis(-lo))) : null);
+  const bars = points.map((p, i) => {
+    const v = vals[i], hp = Math.abs(v) / span * 100;
+    const b = h('button', { type: 'button', role: 'listitem', class: 'l7-pn-c' + (v < 0 ? ' neg' : ''), 'aria-label': p.tip ? [p.tip.t, p.tip.v, p.tip.s].filter(Boolean).join(', ') : p.label },
+      okN(p.value) ? h('span', { class: 'l7-pn-b', style: v < 0 ? `top:${zero.toFixed(2)}%;height:${hp.toFixed(2)}%` : `bottom:${(100 - zero).toFixed(2)}%;height:${hp.toFixed(2)}%` }) : null);
+    const on = () => { const r = b.getBoundingClientRect(); showTip(r.left + r.width / 2, r.top + r.height * zero / 100, p.tip || { t: p.label, v: String(p.value) }); };
+    b.addEventListener('pointerenter', on); b.addEventListener('focus', on);
+    b.addEventListener('pointerleave', hideTip); b.addEventListener('blur', hideTip);
+    return b;
+  });
+  plot.append(...bars);
+  const every = labelEvery || (n <= 10 ? 1 : n <= 16 ? 2 : Math.ceil(n / 8));
+  return h('div', { class: 'l7-pnw' }, h('div', { class: 'l7-pn-box' }, grid, plot),
+    h('div', { class: 'l7-xl', 'aria-hidden': 'true', style: `grid-template-columns:repeat(${n},minmax(0,1fr))` }, points.map((p, i) => h('span', null, i % every === 0 || i === n - 1 ? p.label : ''))));
+}
+
+/** keepFocus(box): call before a control row is redrawn; call what it returns after, and keyboard focus goes back to
+    the control of the same name (a chip, a sort button), never to the top of the page. */
+export function keepFocus(box) {
+  const a = document.activeElement;
+  if (!box || !a || !box.contains(a)) return () => {};
+  const key = a.getAttribute('aria-label') || a.textContent;
+  return () => { const n = [...box.querySelectorAll('button')].find(b => (b.getAttribute('aria-label') || b.textContent) === key); if (n) n.focus({ preventScroll: true }); };
+}
+
+/* ---------- a page's one question (DESIGN 5i) ---------- */
+/** pageAsk({ q, a, src }): the line a page opens on: the question it answers in bold, then what it covers in plain words
+    (which platforms, which source). Not a card: a page says what it is for before the first card. src: a node (a source
+    badge or two) after the words. */
+export function pageAsk({ q, a, src = null } = {}) {
+  /* the question only: the explainer line under it was the build brief printed on the page (audit 2026-12-05) */
+  return h('div', { class: 'l7-ask' }, h('b', null, q), src ? h('span', { class: 'l7-ask-src' }, src) : null);
+}
+
+/* ---------- ad tiles and the ad wall (creative is visual: the picture leads) ---------- */
+/** adTile({ ad, state, stats, set, onOpen, play }): one ad as a picture card. The picture is the ad's own (4:5, never
+    stretched); a video carries the play mark and plays in place when the mark is pressed (play(ad) returns the playing
+    frame and calls back when it stops), so the card itself still opens the ad's sheet. state: { tone, text } (words, an
+    icon, never color alone). stats: [{ label, value (string or node) }], two at most. set: { name, share } (ad set first:
+    which set it sits in and how much of that set it carries). */
+export function adTile({ ad = {}, state = null, stats = [], set = null, onOpen, play, best = false } = {}) {
+  const vid = ad.mediaType === 'video' || ad.video === true;
+  const fmt = vid ? 'Video' : ad.mediaType === 'carousel' ? 'Carousel' : 'Image';
+  const pic = ad.thumb ? h('img', { src: ad.thumb, alt: '', loading: 'lazy', decoding: 'async' })
+    : h('span', { class: 'l7-ad-none l7-nopic' }, h('span', null, fmt), h('b', null, ad.headline || ad.title || ad.name || 'No picture from Meta yet'));
+  /* one even grid: every card is the same 4:5 box. A video carries a play mark and its length (when Meta gave one);
+     an image carries nothing, so the mark means one thing. */
+  const secs = okN(ad.duration) && +ad.duration > 0 ? Math.round(+ad.duration) : null;
+  const len = secs != null ? Math.floor(secs / 60) + ':' + String(secs % 60).padStart(2, '0') : null;
+  const mark = vid ? h('span', { class: 'l7-ad-vid l7-ad-len', 'aria-label': len ? 'Video, ' + len : 'Video' }, ic('play'), h('span', null, len || 'Video'))
+    : ad.mediaType === 'carousel' ? h('span', { class: 'l7-ad-vid' }, 'Carousel') : null;
+  const box = h('span', { class: 'l7-ad-pic' }, pic, mark, best ? h('span', { class: 'l7-ad-tag l7-ad-best' }, ic('flame'), h('span', null, 'Best ad')) : null);
+  const open = h('button', { type: 'button', class: 'l7-at-open', 'aria-label': 'Open ' + (ad.name || 'the ad'), onclick: () => onOpen && onOpen(ad) });
+  let playBtn = null;
+  if (vid && play) {
+    playBtn = h('button', { type: 'button', class: 'l7-at-play', 'aria-label': 'Play ' + (ad.name || 'the video') }, ic('play'));
+    playBtn.addEventListener('click', e => {
+      e.stopPropagation();
+      if (box.classList.contains('playing')) return;
+      box.classList.add('playing');
+      const frame = play(ad, () => { box.classList.remove('playing'); frame.remove(); try { playBtn.focus({ preventScroll: true }); } catch {} });
+      box.append(frame);
+    });
+  }
+  const share = set && okN(set.share) ? Math.max(0, Math.min(1, +set.share)) : null;
+  return h('article', { class: 'l7-at' + (state && state.tone ? ' t-' + state.tone : '') + (best ? ' best' : '') },
+    h('div', { class: 'l7-at-media' }, box, playBtn),
+    h('div', { class: 'l7-at-body' },
+      h('h3', { class: 'l7-ad-n', title: ad.name || '' }, ad.name || 'Ad'),
+      state ? stateChip(state.tone, state.text) : null,
+      stats.length ? h('div', { class: 'l7-ad-st' }, stats.slice(0, 2).map(s => h('span', null, h('small', null, s.label), h('b', { class: 'l7-num' }, s.value)))) : null,
+      set ? h('p', { class: 'l7-at-set' }, share != null ? h('span', { class: 'l7-at-bar', 'aria-hidden': 'true' }, h('i', { style: `width:${(share * 100).toFixed(1)}%` })) : null,
+        h('span', null, share != null ? Math.round(share * 100) + '% of ' : 'In ', h('b', null, set.name || 'its ad set'))) : null),
+    open);
+}
+/** adWall(tiles, { label }): picture cards in a grid that fits as many 200px cards as the card holds (two on a phone).
+    tiles: adTile nodes. */
+export function adWall(tiles = [], { label = 'Ads' } = {}) {
+  return h('div', { class: 'l7-adwall', role: 'list', 'aria-label': label }, tiles.map(t => { t.setAttribute('role', 'listitem'); return t; }));
+}

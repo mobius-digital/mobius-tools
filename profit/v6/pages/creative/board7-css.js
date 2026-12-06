@@ -21,6 +21,9 @@ ${R} .b7-views button[aria-pressed="true"] { background: var(--surface); color: 
 ${R} .b7-views button:active { transform: scale(.97); }
 @media (hover: hover) { ${R} .b7-views button[aria-pressed="false"]:hover { color: var(--ink); } }
 ${R} .b7-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+${R} .b7-brands { flex-basis: 100%; }
+${R} .b7-bn { font-weight: 600; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 12em; }
+${R} a.b7-every { text-decoration: none; }
 ${R} .b7-chip { display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 11px; border: 0; border-radius: var(--r-pill); background: var(--surface); color: var(--ink-2); font: inherit; font-size: var(--fs-12); font-weight: 500; cursor: pointer; box-shadow: inset 0 0 0 1px var(--line-strong); transition: background-color 140ms ease, transform 140ms var(--ease-out); }
 ${R} .b7-chip b { font-weight: 600; color: var(--ink); font-variant-numeric: tabular-nums; }
 ${R} .b7-chip.bad b { color: var(--bad); }
@@ -33,7 +36,7 @@ ${R} .b7-week b { color: var(--ink); font-weight: 600; }
 
 /* ---------- Board ---------- */
 ${R} .b7-board { display: flex; gap: 12px; overflow-x: auto; padding-bottom: 12px; scroll-snap-type: x proximity; scrollbar-width: thin; scrollbar-color: var(--line-strong) transparent; align-items: flex-start; }
-${R} .b7-col { flex: 1 1 0; min-width: 236px; max-width: 340px; display: flex; flex-direction: column; min-width: 0; max-height: calc(100dvh - 230px); border-radius: 14px; background: var(--bg-sunk); scroll-snap-align: start; transition: box-shadow 140ms ease, background-color 140ms ease; }
+${R} .b7-col { flex: 1 1 0; min-width: 280px; max-width: 340px; display: flex; flex-direction: column; max-height: calc(100dvh - 230px); border-radius: 14px; background: var(--bg-sunk); scroll-snap-align: start; transition: box-shadow 140ms ease, background-color 140ms ease; }
 ${R} .b7-col.drop { background: var(--selected); box-shadow: inset 0 0 0 2px var(--ember-500); }
 ${R} .b7-col-h { display: flex; align-items: center; gap: 8px; height: 44px; padding: 4px 10px 0 14px; font-size: var(--fs-13); font-weight: 600; color: var(--ink); }
 ${R} .b7-col-h .n { color: var(--muted); font-weight: 500; font-variant-numeric: tabular-nums; }
@@ -62,14 +65,14 @@ ${R} .b7-thumb .pr-play .ic { width: 11px; height: 11px; }
 ${R} .b7-title { font-size: 13.5px; font-weight: 600; line-height: 1.35; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; padding-right: 22px; }
 ${R} .b7-meta { display: flex; align-items: center; gap: 6px; min-width: 0; font-size: var(--fs-12); color: var(--muted); }
 ${R} .b7-meta .num { font-variant-numeric: tabular-nums; }
-${R} .b7-flag { display: inline-flex; align-items: center; gap: 4px; font-size: 11.5px; color: var(--warn); font-weight: 600; }
+${R} .b7-flag { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; color: var(--warn); font-weight: 600; }
 ${R} .b7-flag .ic { width: 12px; height: 12px; }
 ${R} .b7-more { position: absolute; top: 6px; right: 6px; opacity: 0; }
 ${R} .b7-card:focus-within .b7-more, ${R} .b7-more[aria-expanded="true"] { opacity: 1; }
 @media (hover: hover) { ${R} .b7-card:hover .b7-more { opacity: 1; } }
 @media (hover: none) { ${R} .b7-more { opacity: 1; } }
 
-${R} .b7-due { display: inline-flex; align-items: center; gap: 4px; height: 20px; padding: 0 7px; border-radius: 6px; font-size: 11.5px; font-weight: 500; white-space: nowrap; background: var(--surface-3); color: var(--ink-2); font-variant-numeric: tabular-nums; }
+${R} .b7-due { display: inline-flex; align-items: center; gap: 4px; height: 20px; padding: 0 7px; border-radius: 6px; font-size: 12px; font-weight: 500; white-space: nowrap; background: var(--surface-3); color: var(--ink-2); font-variant-numeric: tabular-nums; }
 ${R} .b7-due .ic { width: 12px; height: 12px; }
 ${R} .b7-due.bad { background: var(--bad-bg); color: var(--bad); font-weight: 600; }
 ${R} .b7-due.warn { background: var(--warn-bg); color: var(--warn); font-weight: 600; }
@@ -84,7 +87,7 @@ ${R} .b7-group-h { display: flex; align-items: center; gap: 8px; padding: 0 4px 
 ${R} .b7-group-h .n { color: var(--muted); font-weight: 500; }
 ${R} .b7-rows { border-radius: 12px; background: var(--surface); box-shadow: 0 0 0 1px var(--line); overflow: hidden; }
 ${R} .b7-lhead, ${R} .b7-row { display: grid; grid-template-columns: 44px minmax(0, 1fr) 112px 160px 108px 140px 34px; align-items: center; gap: 12px; padding: 0 10px 0 12px; }
-${R} .b7-lhead { height: 34px; font-size: 11.5px; color: var(--muted); font-weight: 500; box-shadow: inset 0 -1px 0 var(--line); }
+${R} .b7-lhead { height: 34px; font-size: 12px; color: var(--muted); font-weight: 500; box-shadow: inset 0 -1px 0 var(--line); }
 ${R} .b7-row { min-height: 52px; cursor: pointer; box-shadow: inset 0 -1px 0 var(--line); transition: background-color 120ms ease; }
 ${R} .b7-row:last-child { box-shadow: none; }
 @media (hover: hover) { ${R} .b7-row:hover { background: var(--row-hover); } }
@@ -105,7 +108,7 @@ ${R} .b7-cal { display: grid; gap: 10px; }
 ${R} .b7-cal-h { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 ${R} .b7-cal-h h3 { font-size: var(--fs-16); font-weight: 600; margin: 0 6px 0 2px; min-width: 9.5em; }
 ${R} .b7-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); border-radius: 12px; overflow: hidden; background: var(--line); gap: 1px; box-shadow: 0 0 0 1px var(--line); }
-${R} .b7-dow { padding: 8px 10px; background: var(--surface); font-size: 11.5px; font-weight: 500; color: var(--muted); }
+${R} .b7-dow { padding: 8px 10px; background: var(--surface); font-size: 12px; font-weight: 500; color: var(--muted); }
 ${R} .b7-day { min-height: 116px; padding: 6px 6px 8px; background: var(--surface); display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 ${R} .b7-day.out { background: var(--surface-2); }
 ${R} .b7-day.out .d { color: var(--faint); }
@@ -117,7 +120,7 @@ ${R} .b7-ev .num { color: var(--muted); flex: none; font-variant-numeric: tabula
 ${R} .b7-ev.late { background: var(--bad-bg); }
 @media (hover: hover) { ${R} .b7-ev:hover { background: var(--line-strong); } }
 ${R} .b7-ev:focus-visible { outline: 2px solid var(--ember-500); outline-offset: 1px; }
-${R} .b7-more-ev { border: 0; background: none; padding: 2px 7px; font: inherit; font-size: 11.5px; color: var(--muted); text-align: left; cursor: pointer; }
+${R} .b7-more-ev { border: 0; background: none; padding: 2px 7px; font: inherit; font-size: 12px; color: var(--muted); text-align: left; cursor: pointer; }
 ${R} .b7-tray { display: grid; gap: 6px; }
 ${R} .b7-tray h4 { margin: 4px 2px 0; font-size: var(--fs-12); font-weight: 500; color: var(--muted); }
 ${R} .b7-tray .evs { display: flex; flex-wrap: wrap; gap: 6px; }
@@ -125,7 +128,7 @@ ${R} .b7-tray .b7-ev { width: auto; max-width: 280px; }
 
 /* ---------- the menu (Move to) ---------- */
 ${R} .b7-menu { display: grid; padding: 4px; min-width: 200px; }
-${R} .b7-menu .cap { padding: 6px 10px 4px; font-size: 11.5px; color: var(--muted); font-weight: 500; }
+${R} .b7-menu .cap { padding: 6px 10px 4px; font-size: 12px; color: var(--muted); font-weight: 500; }
 ${R} .b7-menu button { display: flex; align-items: center; gap: 8px; height: 32px; padding: 0 10px; border: 0; border-radius: 7px; background: none; color: var(--ink); font: inherit; font-size: var(--fs-13); text-align: left; cursor: pointer; }
 ${R} .b7-menu button[aria-disabled="true"] { color: var(--faint); cursor: default; }
 ${R} .b7-menu button .ic { width: 14px; height: 14px; margin-left: auto; color: var(--brand); }

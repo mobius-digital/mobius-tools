@@ -20,6 +20,7 @@ import { VIEWS, VIEW_KEY, viewFrom, statusOf, canDrop, moveWithRollback, listGro
   FORMATS, checkNewCard, newCardWrites, shortDay, canDragWith } from './board7-model.js';
 import { openPanel, thumb, face, moveMenu } from './panel7.js';
 import { BOARD7_CSS } from './board7-css.js';
+import { keepFocus } from '../../kit/v7.js';
 import { drawMentions, mentionCount } from './mentions7.js';
 
 const MINE = 'production.mine';
@@ -51,8 +52,12 @@ export function teamBoard7(root, ctx, data, { reread: readBoard, alive = () => t
   swap(root, wrap);
 
   const brandName = ctx.brand.name || '';
+  /* act 'all' = the Agency board: every brand's cards, with a brand chip row (the address keeps it, ?brand=<act>) */
+  const every = act === 'all';
+  st.brand = every ? query().get('brand') || null : null;
   const team = () => board.team || [];
-  const cardsAll = () => (board.cards || []).filter(c => !c.act_id || c.act_id === act);
+  const allCards = () => board.cards || [];
+  const cardsAll = () => (every ? allCards().filter(c => !st.brand || c.act_id === st.brand) : allCards().filter(c => !c.act_id || c.act_id === act));
   const cardsShown = () => shown(cardsAll(), { filter: st.filter, mine: st.mine, me });
 
   async function again() {
@@ -110,9 +115,22 @@ export function teamBoard7(root, ctx, data, { reread: readBoard, alive = () => t
       b.addEventListener('click', () => { ment.open = !ment.open; draw(); if (ment.open) seen(); });
       return b;
     })());
-    swap(barEl, views, chips, h('span', { class: 'sp' }),
+    let brandsRow = null;
+    if (every) {
+      const by = new Map();
+      allCards().forEach(c => { if (c.act_id && c.board !== 'off') by.set(c.act_id, { name: c.brand || c.act_id, n: ((by.get(c.act_id) || {}).n || 0) + 1 }); });
+      const pickB = id => { st.brand = id; setParam('brand', id); draw(); };
+      const bc = (label, id, n) => { const b = h('button', { type: 'button', class: 'b7-chip', 'aria-pressed': String(st.brand === id) }, label, n != null ? h('b', null, String(n)) : null); b.addEventListener('click', () => pickB(st.brand === id ? null : id)); return b; };
+      brandsRow = h('div', { class: 'b7-chips b7-brands', role: 'group', 'aria-label': 'Brand' }, bc('Every brand', null),
+        ...[...by.entries()].sort((a, b) => a[1].name.localeCompare(b[1].name)).map(([id, x]) => bc(x.name, id, x.n)));
+    }
+    const back = keepFocus(barEl);
+    swap(barEl, views, chips, brandsRow, h('span', { class: 'sp' }),
       w.total ? h('span', { class: 'b7-week' }, 'This week ', h('b', null, `${w.done} of ${w.total} ready`)) : null,
+      /* a brand's board points to the team's board for every brand (Agency > Production), opened on this brand */
+      !every ? h('a', { class: 'b7-chip b7-every', href: '#/agency/all/production/index?brand=' + encodeURIComponent(act) }, ic('grid'), 'Every brand’s board') : null,
       write ? button('New card', { kind: 'primary', icon: 'plus', onClick: () => newCard() }) : null);
+    back();
   }
 
   /* ---------- Board ---------- */
@@ -120,12 +138,12 @@ export function teamBoard7(root, ctx, data, { reread: readBoard, alive = () => t
     const chip = dueChip(c, today);
     const more = h('button', { type: 'button', class: 'b7-icon b7-more', 'aria-label': 'Move card ' + c.num, 'aria-haspopup': 'menu', 'aria-expanded': 'false' }, ic('more'));
     const el = h('div', { class: 'b7-card' + (c._moving ? ' moving' : ''), tabindex: '0', role: 'button', draggable: dragOK ? 'true' : 'false', dataset: { card: c.id },
-      'aria-label': `Card ${c.num}, ${c.title}, ${statusOf(c).label}${c.assignee ? ', ' + c.assignee : ''}${chip ? ', ' + chip.text : ''}`,
+      'aria-label': `Card ${c.num}, ${c.title}${every && c.brand ? ', ' + c.brand : ''}, ${statusOf(c).label}${c.assignee ? ', ' + c.assignee : ''}${chip ? ', ' + chip.text : ''}`,
       'aria-keyshortcuts': write ? 'M' : null },
       (c.thumb || (c.art && c.art.kind === 'ad')) ? thumb({ src: c.thumb, art: c.art, video: c.format === 'Video' || c.format === 'UGC' }) : null,
       h('div', { class: 'b7-title' }, c.title || 'Untitled card'),
       c.needs_client && c.board !== 'live' ? h('span', { class: 'b7-flag' }, ic('clock'), 'With the client') : null,
-      h('div', { class: 'b7-meta' }, h('span', { class: 'num' }, '#' + c.num), c.format ? h('span', null, c.format) : null,
+      h('div', { class: 'b7-meta' }, h('span', { class: 'num' }, '#' + c.num), every && !st.brand && c.brand ? h('span', { class: 'b7-bn', title: c.brand }, c.brand) : c.format ? h('span', null, c.format) : null,
         c.open_notes ? h('span', { class: 'b7-notes', title: c.open_notes + ' open notes', 'aria-label': c.open_notes + ' open notes' }, ic('edit'), String(c.open_notes)) : null,
         h('span', { class: 'sp' }), chip ? h('span', { class: 'b7-due ' + chip.tone }, chip.text) : null, face(c.assignee, photos, 22)),
       write ? more : null);
@@ -273,13 +291,13 @@ export function teamBoard7(root, ctx, data, { reread: readBoard, alive = () => t
   /* ---------- New card ---------- */
   function newCard() {
     const brands = (s.brands || []).map(b => ({ value: b.id, label: b.name }));
-    if (!brands.some(b => b.value === act)) brands.unshift({ value: act, label: brandName || act });
-    const f = { title: '', act, format: 'Static', owner: '', due: '', brief: '' };
+    if (!every && !brands.some(b => b.value === act)) brands.unshift({ value: act, label: brandName || act });
+    const f = { title: '', act: every ? st.brand || '' : act, format: 'Static', owner: '', due: '', brief: '' };
     const errs = {};
     const fld = (label, ctl, key, hint) => h('label', { class: 'f' }, h('span', null, label, hint ? h('span', { class: 'b7n-opt' }, ' ' + hint) : null), ctl, errs[key] = h('span', { class: 'err', role: 'alert' }));
     const title = h('input', { type: 'text', maxlength: '300', placeholder: 'What is being made, e.g. Holiday gift guide stills', autocomplete: 'off', 'aria-required': 'true' });
     title.addEventListener('input', () => { f.title = title.value; if (errs.title.textContent) show(); });
-    const brandSel = select({ label: 'Brand', value: act, options: brands, search: brands.length > 8, onChange: v => { f.act = v; } });
+    const brandSel = select({ label: 'Brand', value: f.act, options: brands, search: brands.length > 8, onChange: v => { f.act = v; } });
     const types = h('div', { class: 'types', role: 'radiogroup', 'aria-label': 'Type' });
     const drawTypes = () => swap(types, ...FORMATS.map(t => {
       const b = h('button', { type: 'button', role: 'radio', 'aria-checked': String(f.format === t) }, ic(FORMAT_ICON[t] || 'image'), t);

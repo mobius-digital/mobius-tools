@@ -107,7 +107,7 @@ export function sampleReport(i, today = sampleToday()) {
 export function sampleRead(i, today = sampleToday()) {
   const r = world(today).reports.find(x => x.act_id === i.act_id && x.period === i.period && x.period_start === i.day);
   const status = (r && r.read_status) || 'none';
-  return { status, read_text: status === 'approved' || status === 'drafted' ? 'Our read of the week.' : '' };
+  return { status, read_text: status === 'approved' || status === 'drafted' ? 'Our summary of the week.' : '' };
 }
 
 /** The write door in sample mode: write(name, body) -> the answer the worker would give. */
@@ -130,7 +130,7 @@ export async function sampleWrite(name, body = {}) {
   }
   if (name === 'report.send') {
     const r = report(); if (!r) throw new ApiError('no draft report for that period', 400);
-    if (r.read_status !== 'approved') throw new ApiError('Approve How we read it first.', 400);
+    if (r.read_status !== 'approved') throw new ApiError('Approve the summary first.', 400);
     if (body.to !== 'team') { r.status = 'sent'; r.sent_at = new Date().toISOString(); }
     return { ok: true, sample: true };
   }

@@ -19,7 +19,7 @@ import * as M from '../../metrics.js';
 import * as HD from './homedata.js';
 import { callsFor } from '../../calls.js';
 import { customersFor, costFor } from '../customers/reads.js';
-import { fig, card, tile, well, stateChip, btn, heroPanel, heroLine, glass, aiCard, barChart, menu, metricPop, cardLibrary, rise, sheet7 } from '../../kit/v7.js';
+import { fig, card, tile, well, stateChip, btn, heroPanel, heroLine, glass, aiCard, barChart, menu, metricPop, cardLibrary, rise, sheet7, withTable, table7 } from '../../kit/v7.js';
 
 /* ---------- formats (the one number rule: $1,000 and up without cents, ratios 2 decimals) ---------- */
 const money = v => (v == null ? 'No data' : numText(v, 'money').replace(/\.00$/, '')); // whole dollars drop the .00
@@ -108,7 +108,7 @@ export class Home7 {
   saveLayout(patch) { saveSetting(this.layoutKey(), { ...this.layout(), ...patch }); }
 
   head() {
-    this.ctx.setHead({ title: 'Home', hideTitle: true, sources: [...this.sources.values()], actions: [this.editButton()], phoneAction: this.editButton() });
+    this.ctx.setHead({ title: 'Home', hideTitle: true, sources: [...this.sources.values()], actions: [this.editButton()], phoneAction: null });
   }
   editButton() {
     const b = h('button', { type: 'button', class: 'v7-chip v7-edit' + (this.editing ? ' on' : ''), 'aria-pressed': String(this.editing), 'aria-label': this.editing ? 'Done editing home' : 'Edit home' }, ic(this.editing ? 'check' : 'edit'), h('span', { class: 'v7-chip-x' }, this.editing ? 'Done' : 'Edit home'));
@@ -126,6 +126,8 @@ export class Home7 {
     const rows = h('div', { class: 'l7-rows' });
     L.order.forEach((k, i) => { const el = this.cardFor(k); if (el) rows.append(this.editing ? this.editable(el, k, L) : rise(el, Math.min(i, 3))); });
     grid.append(rows);
+    /* a phone's top row has no room for it (the brand name was cut to four letters): Edit home sits under the cards */
+    grid.append(h('div', { class: 'l7-phone-edit' }, this.editButton()));
     this.root.replaceChildren(grid);
   }
   cardFor(k) {
@@ -230,8 +232,9 @@ export class Home7 {
     const line = h('div', { class: 'l7-hero-line' });
     const stats = h('div', { class: 'l7-hstats' });
     const g = h('div', { class: 'l7-glass-slot' });
-    const chips = h('div', { class: 'l7-gchips' });
-    const panel = heroPanel({ label: 'Store sales, ' + winText(w), kids: [head, big, line, stats], glass: g, chips });
+    /* one tile row (Home mock): under 1000px the glass becomes the first tile of the row (l7-gtile) and the CAC tile,
+       which the glass can show, steps out, so no number shows twice */
+    const panel = heroPanel({ label: 'Store sales, ' + winText(w), kids: [head, big, line, stats], glass: g, chips: null });
     (async () => {
       const sales = await this.metric('store_sales', w, { series: true, compare: cmp });
       const c = sales.compare;
@@ -240,7 +243,10 @@ export class Home7 {
         dp != null ? stateChip(dp >= 0 ? 'good' : 'bad', (dp >= 0 ? 'Up ' : 'Down ') + Math.abs(Math.round(dp * 100)) + '% ' + (cmp === 'year' ? 'vs last year' : cmp === 'week' ? 'vs a week back' : 'vs the period before')) : null);
       const cur = (sales.series || []).map(p => ({ label: dow(p.date) + ', ' + md(p.date), value: p.value }));
       const prev = (sales.compareSeries || []).map(p => ({ label: md(p.date), value: p.value }));
-      if (cur.length > 1) line.replaceChildren(heroLine({ cur, prev, fmt: money, axis: short, from: md(w.from), to: md(w.to), legend: [winText(w), cmp === 'none' ? '' : cmp === 'year' ? 'Last year' : 'The period before'] }));
+      const prevName = cmp === 'none' ? '' : cmp === 'year' ? 'Last year' : 'The period before';
+      if (cur.length > 1) line.replaceChildren(withTable(heroLine({ cur, prev, fmt: money, axis: short, from: md(w.from), to: md(w.to), legend: [winText(w), prevName] }), {
+        caption: 'Store sales by day', cols: [{ key: 'name', label: 'Day', sort: false }, { key: 'v', label: 'Store sales', num: true, fmt: money, keep: true }, ...(prev.length ? [{ key: 'p', label: prevName, num: true, fmt: money, keep: true }] : [])],
+        rows: (sales.series || []).map((p, i) => ({ name: dow(p.date) + ', ' + md(p.date), v: p.value, p: prev[i] ? prev[i].value : null })) }));
       else line.replaceChildren(h('p', { class: 'l7-hero-one' }, w.partial ? 'Today so far. The day by hour is in Today so far below.' : 'One day: the hours are in Today so far below.'));
     })().catch(() => big.replaceChildren(h('span', { class: 'l7-num l7-hn' }, 'No data')));
     (async () => {
@@ -249,12 +255,13 @@ export class Home7 {
       const credited = (credit.rows || []).filter(r => r.id !== 'rest' && r.id !== 'amazon').reduce((t, r) => t + (r.revenue || 0), 0);
       this.credited = credited; this.spendTotal = spend.value;
       const stat = (label, v, fmt, sub, key) => tile({ label, value: v, fmt, sub: sub ? h('div', { class: 'l7-wn' }, sub) : null, cls: 'l7-hstat', onClick: key ? () => this.openMetric(key) : null });
-      stats.replaceChildren(
+      this.gtile = h('div', { class: 'l7-tile l7-hstat l7-gtile' });
+      stats.replaceChildren(this.gtile,
         stat('Ad spend', spend.value, money, parts, 'ad_spend'),
         stat('New customers', nc.value, count, null, 'new_customers'),
-        stat('Cost per new customer', cac.value, money, null, 'cac'),
+        tile({ label: 'Cost per new customer', value: cac.value, fmt: money, cls: 'l7-hstat dup', onClick: () => this.openMetric('cac') }),
         stat('Ad sales credited', credited || null, money, 'Credit: ' + creditBy(this.model.id), null));
-      this.drawGlass(g, chips, L);
+      this.drawGlass(g, this.gtile, L);
     })().catch(() => {});
     return panel;
   }
@@ -264,12 +271,13 @@ export class Home7 {
     const m = await this.metric(id, w);
     return { value: m.value, format: m.format };
   }
-  async drawGlass(slot, chips, L) {
+  async drawGlass(slot, gtile, L) {
     const pick = L.glass, def = GLASS.find(x => x.id === pick);
     const scoped = this.scope().length > 0;
     const label = pick === 'store_mer' ? this.merWord() : def.label;
     const sw = h('button', { type: 'button', class: 'l7-gsw', 'aria-haspopup': 'menu', 'aria-expanded': 'false' }, h('span', null, label), ic('chevron'));
-    sw.addEventListener('click', () => menu(sw, { title: 'Show in the glass', items: GLASS.map(x => ({ label: x.id === 'store_mer' ? this.merWord() : x.label, note: x.note, checked: x.id === pick, onPick: () => { this.saveLayout({ glass: x.id }); this.drawGlass(slot, chips, this.layout()); } })) }));
+    const pickMenu = anchor => menu(anchor, { title: 'Show in the glass', items: GLASS.map(x => ({ label: x.id === 'store_mer' ? this.merWord() : x.label, note: x.note, checked: x.id === pick, onPick: () => { this.saveLayout({ glass: x.id }); this.drawGlass(slot, gtile, this.layout()); } })) });
+    sw.addEventListener('click', () => pickMenu(sw));
     const v = await this.glassValue(pick);
     const fmt = asFmt(v.format);
     let ok = null, fill = null, ticks = [];
@@ -283,13 +291,13 @@ export class Home7 {
       if (gv) ok = h('span', { class: 'l7-ok' }, ic(v.value >= gv ? 'arrow-up' : 'arrow-down'), v.value >= gv ? 'On goal' : 'Under goal');
     }
     slot.replaceChildren(glass({ switcher: sw, value: fig(v.value, fmt), ok, fill, ticks }));
-    /* tablet and phone: the four as glass chips; a tap picks it */
-    const vals = await Promise.all(GLASS.map(x => this.glassValue(x.id).catch(() => ({ value: null }))));
-    chips.replaceChildren(...GLASS.map((x, i) => {
-      const c = h('button', { type: 'button', class: 'l7-gchip' + (x.id === pick ? ' on' : ''), 'aria-pressed': String(x.id === pick) }, h('span', { class: 'l7-sheen', 'aria-hidden': 'true' }), h('span', { class: 'gl-t' }, x.id === 'store_mer' ? this.merWord() : x.label), h('b', null, asFmt(vals[i].format)(vals[i].value)));
-      c.addEventListener('click', () => this.openMetric(x.id === 'blended_roas' ? 'ad_spend' : x.id));
-      return c;
-    }));
+    /* tablet and phone: the glass is the first tile of the one tile row; its label picks the metric, the number opens it */
+    if (!gtile) return;
+    const sw2 = h('button', { type: 'button', class: 'l7-gsw2', 'aria-haspopup': 'menu', 'aria-expanded': 'false', 'aria-label': 'Metric in this tile: ' + label + '. Change' }, h('span', null, label), ic('chevron'));
+    sw2.addEventListener('click', () => pickMenu(sw2));
+    const open = h('button', { type: 'button', class: 'l7-gopen', 'aria-label': 'Open ' + label }, fig(v.value, fmt));
+    open.addEventListener('click', () => this.openMetric(pick === 'blended_roas' ? 'ad_spend' : pick));
+    gtile.replaceChildren(...[sw2, open, ok ? ok.cloneNode(true) : null].filter(Boolean));
   }
 
   /* ---------- the AI card ---------- */
@@ -344,13 +352,15 @@ export class Home7 {
       }));
       el.querySelector('.l7-ans')?.remove();
       el.insertBefore(h('p', { class: 'l7-ans' }, 'Best ' + word + ': ', h('b', null, pts[bi].tip.t + ', ' + money(cur[bi].value)), '. Average ' + money(avg) + ' a ' + word + '.'), el.lastChild);
-      return barChart({
+      const W = word[0].toUpperCase() + word.slice(1);
+      return withTable(barChart({
         points: pts, axis: v => (v === 0 ? '$0' : short(v)), bestLabel: 'Best ' + word,
         legend: [h('span', null, h('i', { class: 'sw' }), 'Store sales'), h('span', null, h('i', { class: 'sb' }), 'Best ' + word), showPrev ? h('span', null, h('i', { class: 'ds' }), 'The period before') : null],
         onPick: (i, p) => metricPop({ title: p.tip.t, value: money(p.value), win: p.from === p.to ? md(p.from) : md(p.from) + ' to ' + md(p.to),
           rows: [['Store sales', money(p.value)], p.prev != null ? ['The period before', money(p.prev)] : null, ['Share of the range', total > 0 ? pctTxt(p.value / total) : 'No data']].filter(Boolean),
           text: 'Online store sales' + (this.scope().length ? ' plus ' + this.scope().map(x => SCOPE_NAME[x]).join(' and ') : '') + ', Shopify total sales less tax.' }),
-      });
+      }), { caption: 'Store sales by ' + word, cols: [{ key: 'name', label: W, sort: false }, { key: 'value', label: 'Store sales', num: true, fmt: money, keep: true }, ...(showPrev ? [{ key: 'prev', label: 'The period before', num: true, fmt: money, keep: true }] : []), { key: 'share', label: 'Share', num: true, fmt: pctTxt }],
+        rows: pts.map(p => ({ name: p.tip.t, value: p.value, prev: p.prev, share: total > 0 ? p.value / total : null })) });
     }, 340));
     return el;
   }
@@ -380,7 +390,8 @@ export class Home7 {
       const peak = pts.reduce((b, p, i) => (!p.next && p.value > pts[b].value ? i : b), 0);
       const hours = barChart({ points: pts, axis: v => (v === 0 ? '$0' : short(v)), inWell: true, bestLabel: null, height: 150, labelEvery: 1 });
       const foot = nowH >= 0 && pts[peak].value > 0 ? h('p', { class: 'l7-foot' }, 'Busiest hour so far: ', h('b', null, hourName(peak) + ', ' + money(pts[peak].value)), '. Hours still to come are dashed.') : h('p', { class: 'l7-foot' }, 'No hourly read for today yet.');
-      return h('div', { class: 'l7-today-b' }, quad, well('l7-hours', hours), foot);
+      const hourRows = pts.map((p, i) => ({ name: p.tip.t, sales: p.next ? null : p.value, spend: by.get(i) ? by.get(i).spend : null })).filter(r => r.sales != null);
+      return h('div', { class: 'l7-today-b' }, quad, withTable(well('l7-hours', hours), { caption: 'Store sales by hour today', cols: [{ key: 'name', label: 'Hour', sort: false }, { key: 'sales', label: 'Sales', num: true, fmt: money, keep: true }, { key: 'spend', label: 'Ad spend', num: true, fmt: v => (v == null ? 'No data' : money(v)), keep: true }], rows: hourRows }), foot);
     }, 300));
     return el;
   }
@@ -388,7 +399,7 @@ export class Home7 {
   /* ---------- Where sales came from ---------- */
   sourcesCard() {
     const w = this.win;
-    const el = card({ title: 'Where sales came from', win: winText(w), cls: 'l7-src' });
+    const el = card({ title: 'Where sales came from', win: winText(w), cls: 'l7-sources' });
     el.append(this.slot(async () => {
       const [store, spend, nc, credit] = await Promise.all([this.metric('store_sales', w, { compare: 'none' }), this.metric('ad_spend', w, { breakdown: true, compare: 'none' }), this.metric('new_customers', w, { compare: 'none' }), HD.creditBySource(this.b, w, this.model.send).catch(() => ({ rows: [] }))]);
       const spendRows = spend.breakdown ? spend.breakdown.rows.filter(r => !r.negative).map(r => ({ id: r.id, label: r.label, value: r.value })) : [];
@@ -401,22 +412,20 @@ export class Home7 {
       const COLOR = { meta: 'var(--meta)', google: 'var(--google)', tiktok: 'var(--tiktok-c)', email: 'var(--email)', direct: 'var(--direct)', amazon: 'var(--amz)' };
       const stack = well('l7-stack', h('div', { class: 'l7-stack-bar', role: 'img', 'aria-label': rows.map(r => r.label + ' ' + pctTxt(r.salesShare)).join(', ') },
         rows.filter(r => r.salesShare > 0).map(r => h('i', { style: `flex:${r.salesShare};background:${COLOR[r.id] || 'var(--muted)'}` }))));
-      const maxShare = Math.max(...rows.map(r => r.salesShare || 0), 0.0001);
-      const list = h('div', { class: 'l7-srows' }, rows.map(r => {
-        const b = h('button', { type: 'button', class: 'l7-tile l7-srow' },
-          h('span', { class: 'mk', style: `background:${COLOR[r.id] || 'var(--muted)'}`, 'aria-hidden': 'true' }),
-          h('span', { class: 'nm' }, r.label),
-          h('span', { class: 'sv' }, h('b', { class: 'l7-num' }, r.sales != null ? money(r.sales) : 'No data'), h('small', null, r.salesShare != null ? pctTxt(r.salesShare) + ' of sales' : '')),
-          h('span', { class: 'l7-sbar', 'aria-hidden': 'true' }, h('b', { class: r === best ? 'hot' : '', style: `width:${((r.salesShare || 0) / maxShare) * 100}%` })),
-          h('span', { class: 'sp2' }, h('small', null, 'Spend'), r.spend != null ? h('b', null, money(r.spend)) : h('span', { class: 'l7-nil' }, 'Not paid')),
-          h('span', { class: 'sp2' }, h('small', null, 'ROAS'), r.roas != null ? h('b', null, ratio(r.roas)) : h('span', { class: 'l7-nil' }, 'Not paid')),
-          ic('chevron'));
-        b.addEventListener('click', () => metricPop({ title: r.label, value: money(r.sales), win: winText(w),
-          rows: [['Sales credited', money(r.sales)], ['Share of store sales', r.salesShare != null ? pctTxt(r.salesShare) : 'No data'], ['Ad spend', r.spend != null ? money(r.spend) : 'Not paid'], ['ROAS', r.roas != null ? ratio(r.roas) : 'Not paid'], r.nc != null ? ['New customers credited', count(r.nc)] : null].filter(Boolean),
-          text: r.remainder ? 'Store sales no ad platform was credited with: people who came direct, from search or from a post, and orders the pixel could not tie to an ad.' : 'Sales ' + creditBy(this.model.id) + ' credits to ' + r.label + '. Spend is the platform\u2019s own.',
-          actions: !r.remainder && ['meta', 'google', 'tiktok'].includes(r.id) ? [h('a', { class: 'l7-btn', href: `#/brand/${encodeURIComponent(this.b.slug)}/ads/${r.id}` }, 'Open ' + r.label)] : [] }));
-        return b;
-      }));
+      /* a real table (Home mock, DESIGN 5d): one row per channel, the row opens that channel */
+      const openRow = r => metricPop({ title: r.label, value: money(r.sales), win: winText(w),
+        rows: [['Sales credited', money(r.sales)], ['Share of store sales', r.salesShare != null ? pctTxt(r.salesShare) : 'No data'], ['Ad spend', r.spend != null ? money(r.spend) : 'Not paid'], ['ROAS', r.roas != null ? ratio(r.roas) : 'Not paid'], r.nc != null ? ['New customers credited', count(r.nc)] : null].filter(Boolean),
+        text: r.remainder ? 'Store sales no ad platform was credited with: people who came direct, from search or from a post, and orders the pixel could not tie to an ad.' : 'Sales ' + creditBy(this.model.id) + ' credits to ' + r.label + '. Spend is the platform’s own.',
+        actions: !r.remainder && ['meta', 'google', 'tiktok'].includes(r.id) ? [h('a', { class: 'l7-btn', href: `#/brand/${encodeURIComponent(this.b.slug)}/ads/${r.id}` }, 'Open ' + r.label)] : [] });
+      const notPaid = v => (v == null ? h('span', { class: 'l7-nil' }, 'Not paid') : null);
+      const list = table7({ caption: 'Sales by channel: sales, share, ad spend and ROAS', onRow: openRow,
+        cols: [
+          { key: 'label', label: 'Channel', sort: false, fmt: (v, r) => h('span', { class: 'l7-chn' }, h('i', { class: 'mk', style: `background:${COLOR[r.id] || 'var(--muted)'}`, 'aria-hidden': 'true' }), v) },
+          { key: 'sales', label: 'Sales', num: true, keep: true, fmt: v => (v != null ? money(v) : 'No data') },
+          { key: 'salesShare', label: 'Share', num: true, fmt: v => (v != null ? pctTxt(v) : '') },
+          { key: 'spend', label: 'Ad spend', num: true, fmt: v => notPaid(v) || money(v) },
+          { key: 'roas', label: 'ROAS', num: true, keep: true, fmt: v => notPaid(v) || ratio(v) }],
+        rows });
       const totals = h('p', { class: 'l7-foot' }, 'Store sales ', h('b', null, money(t.total.sales)), ' · Ad spend ', h('b', null, money(t.total.spend)), t.total.mer != null ? [' · ' + this.merWord() + ' ', h('b', null, ratio(t.total.mer))] : null, t.over ? ' · Platforms claimed ' + money(t.over) + ' more than the store sold.' : '');
       return h('div', null, stack, list, totals);
     }, 280));

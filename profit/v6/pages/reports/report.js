@@ -52,6 +52,7 @@ import { adCreatives, sourceRows, storeFunnel, changeSplit, plainStatus } from '
 import { numText } from '../../kit/number.js';
 import { grainFor } from '../../kit/grain.js';
 import { CSS } from './styles.js';
+import { isV7 } from '../../look.js';
 
 /* the frozen copy's name: sent, or the draft that will be sent */
 const asSent = d => (d.sent ? 'Report as sent' : 'Report draft');
@@ -178,6 +179,8 @@ export function reportPage(kind) {
       TEAM = canEdit(ctx);
       onQ = () => refresh();
       window.addEventListener('lx:query', onQ);
+      /* the v7 look draws the same data (the frozen rule lives in load(), above) on the v7 kit: report7.js */
+      if (isV7()) { import('./report7.js').then(V => V.renderReport7(root, ctx, d, { team: TEAM, kind, layoutButton, shareButton, refresh: () => refresh(), sample: isSample() })); return; }
       const page = h('div', { class: 'rp' });
       root.append(h('div', { class: 'ember-bleed', 'aria-hidden': 'true' }), page);
       const model = d.useFrozen ? modelLabel(FROZEN_MODEL, 'meta') : modelLabel(ctx.attribution, 'meta');

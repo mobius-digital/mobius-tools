@@ -152,8 +152,8 @@ function sendSheet(i, done) {
     if (i.kind === 'brief') lines.push(h('p', { class: 'ap-lab' }, 'What the client gets'), post(txt.text || ''), h('p', { class: 'ap-note' }, 'The full numbers go in one reply under it.' + (txt.edited ? ' This post was edited by hand.' : '')));
     else {
       if (txt.post) lines.push(h('p', { class: 'ap-lab' }, 'What the client gets'), post(txt.post));
-      else lines.push(h('p', { class: 'ap-note' }, 'The post opens with how we read it, then the numbers, the platforms and a link to the full report. It is built when it sends.'));
-      if (txt.summary && !txt.post) lines.push(h('p', { class: 'ap-lab' }, 'How we read it'), post(txt.summary));
+      else lines.push(h('p', { class: 'ap-note' }, 'The post opens with the summary, then the numbers, the platforms and a link to the full report. It is built when it sends.'));
+      if (txt.summary && !txt.post) lines.push(h('p', { class: 'ap-lab' }, 'Summary'), post(txt.summary));
       lines.push(h('p', { class: 'ap-note' }, 'Once sent, the report is frozen for good.'));
     }
     const empty1 = i.kind === 'brief' && !String(txt.text || '').trim();

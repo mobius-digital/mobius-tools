@@ -4,7 +4,7 @@
  * workers as is.
  *
  * An entry: { key, group, label, block, size, zone, freezable, private, link, built }
- *   zone      'top' = the opening pair (How we read it, The numbers): they may swap or go, nothing sits above them.
+ *   zone      'top' = the opening pair (Summary, The numbers): they may swap or go, nothing sits above them.
  *   freezable may sit in a saved layout (a template) and be frozen onto a report.
  *   private   the team's only: never in a template, never on a client's screen or link.
  *   link      drawn on the no-login report link too (the rest are page only).
@@ -15,7 +15,7 @@
  * for a client: { v: 1, order }, never the layout's id or name. */
 
 export const CATALOG = [
-  { key: 'read', group: 'Text', label: 'How we read it', block: 'read', size: 'wide', zone: 'top', freezable: true, private: false, link: true, built: true },
+  { key: 'read', group: 'Text', label: 'Summary', block: 'read', size: 'wide', zone: 'top', freezable: true, private: false, link: true, built: true },
   { key: 'numbers', group: 'Tiles', label: 'The numbers', block: 'numbers', size: 'wide', zone: 'top', freezable: true, private: false, link: true, built: true },
   { key: 'month_pace', group: 'Plan', label: 'Month pace', block: 'month_pace', size: 'wide', zone: 'body', freezable: true, private: false, link: false, built: true },
   { key: 'by_platform', group: 'Ads', label: 'Sales by channel', block: 'by_platform', size: 'wide', zone: 'body', freezable: true, private: false, link: true, built: true },

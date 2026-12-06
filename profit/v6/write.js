@@ -111,6 +111,17 @@ export const WRITES = Object.freeze({
   /* See as client (2026-12-01 audit, ISO-6): the owner asks for one client login's session, { email } -> { token, exp,
      name, brands }; this tab then reads as that client (config.js preview). The worker refuses anyone but the owner. */
   'clients.preview': W('ah', 'POST', '/api/clients/preview'),
+  /* Plan in the new look (2026-12-06): the month goal is set where it is read (Pace), the same route the current app's
+     Plan saves through: PUT /api/plan { act, month, sales, spend, amer, reagree, assumptions: { derive }, and the saved
+     row's story fields sent back as they were }. It writes goals_json[month] (and default) for every other page. */
+  'plan.save': W('profit', 'PUT', '/api/plan'),
+  /* the content calendar (account-health calendar.js, the team): add or edit a typed date, move it (its end and
+     teaser move with it), set its end, take it off (kept as cancelled) and put it back */
+  'cal.save': W('ah', 'POST', '/api/calendar/event'),
+  'cal.move': W('ah', 'POST', '/api/calendar/move'),
+  'cal.end': W('ah', 'POST', '/api/calendar/end'),
+  'cal.cancel': W('ah', 'DELETE', '/api/calendar/event?id=:id'),
+  'cal.restore': W('ah', 'POST', '/api/calendar/restore'),
 });
 
 /* Writes whose body is a file, not JSON: body = { file: Blob, query: { ... } }. The query rides in the address (the

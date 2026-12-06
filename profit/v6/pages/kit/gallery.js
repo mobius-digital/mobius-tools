@@ -5,6 +5,7 @@
 import { h, ic } from '../../kit/v7-dom.js';
 import { APP_NAME, AI_NAME } from '../../config.js';
 import * as K from '../../kit/v7.js';
+import { sourceLogo } from '../../icons.js';
 import * as D from './data.js';
 
 /* ---------- numbers ---------- */
@@ -184,6 +185,17 @@ section('bars', 'Bars by day, week and month', 'The bucket follows the range and
   const mo = K.card({ title: 'Sales by month', win: 'Oct 6 to Dec 4' }); const mos = months(); mo.append(K.withTable(K.barChart({ points: mos, axis: short, bestLabel: 'Best month', onPick: pick, height: 200 }), tbl(mos, 'Month')));
   return h('div', { class: 'kx-col' }, day, wk, mo);
 });
+section('stack', 'Stacked bars', 'One column per day split into parts by series: a channel and its parts (email inside store sales, campaigns over flows), colored by the series and never by rank, 2px between parts, a key above. No ember best bar here: color already says which part it is. Same hover, scrub and table view as the other bars.', () => {
+  const n = 14, store = last(D.SALES, n), em = last(D.EMAIL, n);
+  const points = store.map((v, i) => { const d = dateAt(N - n + i), e = Math.min(em[i], v); return { label: md(d), sub: n <= 10 ? dow(d) : null, parts: { email: e, rest: v - e },
+    tip: { t: dow(d) + ', ' + md(d), v: 'Email and SMS ' + money(e), s: 'Store ' + money(v) + ', ' + (v ? Math.round((e / v) * 100) : 0) + '% from email and SMS' } }; });
+  const series = [{ id: 'email', label: 'Email and SMS', color: 'var(--email)' }, { id: 'rest', label: 'Rest of store sales', color: 'color-mix(in oklab, var(--ink) 16%, var(--surface))' }];
+  const c = K.card({ title: 'How much of the store email made', win: 'Last 14 days', answer: Math.round((sum(em) / sum(store)) * 100) + '% of store sales came from email and SMS.' });
+  c.append(K.withTable(K.stackBars({ series, points, axis: short, height: 220, label: 'Email and SMS inside store sales by day' }),
+    { cols: [{ key: 'd', label: 'Day', keep: true }, { key: 's', label: 'Store sales', num: true, fmt: money }, { key: 'e', label: 'Email and SMS', num: true, fmt: money, keep: true }],
+      rows: points.map(p => ({ d: p.label, s: p.parts.email + p.parts.rest, e: p.parts.email })) }));
+  return c;
+});
 section('hours', 'Hourly bars', 'Today so far by hour, in a well. Hours not yet run are dashed.', () => {
   const c = K.card({ title: 'Dec 4 by hour', win: 'Central time', answer: money(sum(D.HOUR_SALES)) + ' in store sales on ' + money(sum(D.HOUR_SPEND)) + ' of ad spend, MER ' + x2(sum(D.HOUR_SALES) / sum(D.HOUR_SPEND)) + '.' });
   const hr = i => (i % 12 || 12) + (i < 12 ? 'a' : 'p');
@@ -214,6 +226,28 @@ section('rank', 'Ranked bars', 'For names too long to sit under a column (produc
     .map(([label, n, v]) => ({ label, sub: n + ' orders', value: v, valueText: money(v), tip: { t: label, v: money(v), s: n + ' orders' } }));
   const c = K.card({ title: 'What sold most', win: 'Last 30 days', answer: 'Carver 02 Black made the most, ' + money(9214) + '.' });
   c.append(K.withTable(K.rankBars({ rows, label: 'Products by sales', onPick: () => {} }), { cols: [{ key: 'label', label: 'Product' }, { key: 'value', label: 'Sales', num: true, fmt: money }], rows }));
+  return c;
+});
+section('combo', 'Combinations (UpSet)', 'Which things happen together, when there are more than three of them and a Venn stops reading. A dot per set, joined in a row; the bar is how many. Biggest first, ember on the top row. Example numbers.', () => {
+  const sets = [{ id: 'meta', label: 'Meta', color: 'var(--meta)' }, { id: 'google', label: 'Google', color: 'var(--google)' }, { id: 'tiktok', label: 'TikTok', color: 'var(--tiktok)' }];
+  const rows = [[['meta'], 2460], [['google'], 1390], [['meta', 'google'], 600], [['tiktok'], 220], [['meta', 'tiktok'], 110], [['google', 'tiktok'], 50], [['meta', 'google', 'tiktok'], 40]]
+    .map(([members, v]) => ({ members, value: v, valueText: num(v) + ' orders', sub: Math.round((v / 4870) * 100) + '% of orders' }));
+  const c = K.card({ title: 'Which ad channels reached the same buyers', win: 'Last 30 days', answer: '800 orders clicked ads on more than one channel. Example numbers.' });
+  c.append(K.withTable(K.comboBars({ sets, rows, label: 'Orders by the ad channels they clicked', onPick: () => {} }), { cols: [{ key: 'name', label: 'Channels', sort: false }, { key: 'value', label: 'Orders', num: true, fmt: num }], rows: rows.map(r => ({ ...r, name: r.members.join(' and ') })) }));
+  return c;
+});
+section('combologo', 'Combinations with logos', 'The same combinations for ad channels, in logo mode: give every set a logo (icons.js sourceLogo) and each row leads with the logos joined by "+" and the names. Rows with hl are ember (here: more than one channel). Example numbers.', () => {
+  const sets = [['meta', 'Meta'], ['google', 'Google'], ['tiktok', 'TikTok']].map(([id, label]) => ({ id, label, logo: sourceLogo(id, 16) }));
+  const rows = [[['meta', 'google'], 600], [['meta', 'tiktok'], 110], [['google', 'tiktok'], 50], [['meta', 'google', 'tiktok'], 40], [['meta'], 2460], [['google'], 1390], [['tiktok'], 220]]
+    .map(([members, v]) => ({ members, hl: members.length > 1, name: members.length > 1 ? members.map(m => m[0].toUpperCase() + m.slice(1)).join(' + ') : members[0][0].toUpperCase() + members[0].slice(1) + ' only', value: v, valueText: num(v), sub: Math.round((v / 4870) * 100) + '%' }));
+  const c = K.card({ title: 'Buyers who clicked more than one channel', win: 'Last 30 days', answer: '800 orders came from buyers who clicked two or more channels. Example numbers.' });
+  c.append(K.comboBars({ sets, rows, label: 'Orders by the channels the buyer clicked', onPick: () => {} }));
+  return c;
+});
+section('goalbars', 'Bars against a goal line', 'A dashed ink line across the bars for a goal or a cost (cost to win a customer, a target). Its words sit at the right end. Never a color on the bars. Example numbers.', () => {
+  const pts = [['First order', 58], ['Day 30', 61], ['Day 60', 68], ['Day 90', 74], ['Day 180', 88], ['Day 365', 106]].map(([label, v]) => ({ label, value: v, tip: { t: label, v: money(v), s: v >= 39.81 ? (v / 39.81).toFixed(2) + 'x the cost to win' : 'Under the cost to win' } }));
+  const c = K.card({ title: 'What a customer is worth over time', win: 'All order history', answer: 'A new customer passes the $39.81 it costs to win them with the first order. Example numbers.' });
+  c.append(K.barChart({ points: pts, axis: v => '$' + Math.round(v), goal: { value: 39.81, label: 'Cost to win $39.81' }, best: false, height: 220 }));
   return c;
 });
 section('heat', 'Heatmap: when people buy', 'Weekday down the side, time of day across the top. Three steps plus gray: calm, busy, peak, with the legend under it. A cell with no data is a dashed ring, never a fourth color.', () => {
@@ -305,6 +339,21 @@ section('setrow', 'Ad set with its ads', 'The ad set first: its scorecard on the
       stats: [{ label: 'Spend', src: 'meta', value: '$1,420' }, { label: 'Sales', src: 'tw', value: '$2,690' }, { label: 'ROAS', value: gc('1.89x', false) }, { label: 'CPA', value: gc('$71.00', false, true) }] },
       ads: [{ name: 'Spin test | Static', share: 1, stats: [{ label: 'Spend', value: '$1,420' }, { label: 'ROAS', value: gc('1.89x', false) }] }] })));
   return card;
+}, { stack: true });
+
+/* ---------- 8a1. a page's question, ad tiles and the ad wall (v7-creative, 2026-12-05) ---------- */
+section('adwall', 'A page’s question, ad tiles, the ad wall', 'A page opens on its one question and says what it covers (which platforms, which source) before the first card. Creative is visual: the ad wall leads with the real pictures, a video plays in place from its play mark, the card says its goal state in words and how much of its ad set it carries. The whole card opens the ad’s sheet.', () => {
+  const gc = (v, good) => h('span', { class: 'l7-gc l7-t-' + (good ? 'good' : 'bad') }, ic(good ? 'arrow-up' : 'arrow-down'), v);
+  const pic = n => 'pages/_sample/ads/ad-' + String(n).padStart(2, '0') + '.jpg';
+  const card = K.card({ title: 'The ads, biggest spend first', win: 'Last 7 days', answer: '2 of 4 ads meet the goal.' });
+  card.append(K.adWall([
+    K.adTile({ ad: { name: 'Gift guide | Video', thumb: pic(1), mediaType: 'video' }, state: { tone: 'good', text: 'Meeting goal' }, stats: [{ label: 'Spend', value: '$4,175' }, { label: 'ROAS', value: gc('2.61x', true) }], set: { name: 'Holiday | Broad', share: 0.68 } }),
+    K.adTile({ ad: { name: 'Bundle | Static', thumb: pic(5), mediaType: 'image' }, state: { tone: 'good', text: 'Meeting goal' }, stats: [{ label: 'Spend', value: '$1,289' }, { label: 'ROAS', value: gc('3.80x', true) }], set: { name: 'Holiday | Broad', share: 0.21 } }),
+    K.adTile({ ad: { name: 'Founder story | UGC', thumb: pic(9), mediaType: 'video' }, state: { tone: 'bad', text: 'Under goal' }, stats: [{ label: 'Spend', value: '$676' }, { label: 'ROAS', value: gc('1.40x', false) }], set: { name: 'Holiday | Broad', share: 0.11 } }),
+    K.adTile({ ad: { name: 'Spin test | Static', mediaType: 'image' }, state: { tone: null, text: 'Too early to judge' }, stats: [{ label: 'Spend', value: '$42' }], set: { name: 'Wedges | Retarget', share: 1 } }),
+  ], { label: 'Ads' }));
+  return h('div', { class: 'l7', style: { display: 'grid', gap: '16px' } },
+    K.pageAsk({ q: 'Which ads are making money, and which are wearing out?', a: 'Meta ads only. Sales by Triple Whale, spend and clicks by Meta.', src: [K.srcBadge('meta'), K.srcBadge('tw')] }), card);
 }, { stack: true });
 
 /* ---------- 8a2. stat grid (inside a sheet) ---------- */
