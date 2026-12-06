@@ -47,6 +47,7 @@ The to do list for the day the keys move to the engine. Each row is one forward 
 | GET | `/ah/api/pacing` | ah | account-health/worker/src/worker.js | reads an ad platform live with a key the old worker holds |
 | GET | `/ah/api/production/card` | ah | account-health/worker/src/prodwork.js | file links are signed with a key on the old side, a first open reads the brief from the task tool, and it asks the video service whether a conversion is ready |
 | POST | `/ah/api/production/comment/edit` | ah | account-health/worker/src/prodwork.js | a write that does more than rows: the copy in the task tool is changed too, with a key on the old side |
+| GET | `/ah/api/production/files` | ah | account-health/worker/src/prodfiles.js | each file link is signed with a key on the old side, and the ad account status comes from the launch records the old worker keeps |
 | POST | `/ah/api/production/mentions/seen` | ah | account-health/worker/src/prodwork.js | the read stamp sits in the settings table, one key per person, which the old side owns |
 | GET | `/ah/api/production/mentions` | ah | account-health/worker/src/prodwork.js | the name matcher and the team list are kept in old code, and a client's name comes from the client logins kept there |
 | GET | `/ah/api/production/photos` | ah | account-health/worker/src/prodwork.js | the roster is kept in old code, a missing photo is looked up in the chat app, and the result is saved back |

@@ -137,7 +137,7 @@ class Page {
 
   ask() {
     /* the question only (shared fault 7: no explainer under it); Meta only, the badges say whose numbers */
-    return pageAsk({ q: 'Which ads make money, and which are getting old?',
+    return pageAsk({ q: 'Which ads make money, and which are fatigued?',
       src: [srcBadge('meta'), srcBadge(this.line.logo === 'triple_whale' ? 'tw' : null)].filter(Boolean) });
   }
   credit() { return this.line.logo === 'triple_whale' ? 'Triple Whale' : this.line.logo === 'meta' ? 'Meta’s own count' : 'our own tracking'; }
@@ -153,16 +153,16 @@ class Page {
     /* each tile: label, number, one line (audit 2026-12-06). What a tile means sits in its pop-up or its title. */
     const one = t => h('div', { class: 'l7-wn l7-ww-one' }, t);
     const tiles = [
-      tile({ label: 'Money on ads hitting goal', text: !hasGoal(this.goals) ? 'No goal' : meet ? meet.pct + '%' : '-',
+      tile({ label: 'Spend on ads at goal', text: !hasGoal(this.goals) ? 'No goal' : meet ? meet.pct + '%' : '-',
         sub: one(!hasGoal(this.goals) ? (this.goals.notLoaded ? 'Goal not loaded' : 'Set a Meta goal in Brand settings') : meet ? money(meet.spend) + ' of ' + money(total) : 'No ad has met it yet'),
         onClick: () => this.splitPop(split, total) }),
-      tile({ label: 'Ads wearing out', text: !w ? '…' : w.judged ? String(w.fading) : '-',
+      tile({ label: 'Fatigued ads', text: !w ? '…' : w.judged ? String(w.fading) : '-',
         sub: one(!w ? 'Checking ads with $50+ spend' : !w.done ? 'Checked ' + (w.read + w.failed) + ' of ' + w.watched : w.fading ? pct(w.share) + ' of spend' : 'None of ' + w.judged + ' checked'),
         onClick: () => this.watchCard && this.watchCard.scrollIntoView({ behavior: smooth(), block: 'start' }) }),
-      tile({ label: 'Money on new ads', text: okN(freshV) ? pct(freshV) : '-',
+      tile({ label: 'Spend on new ads', text: okN(freshV) ? pct(freshV) : '-',
         sub: wk.some(x => x.fresh != null) ? spark({ points: wk.map(x => ({ label: 'Week of ' + md(x.date), value: x.fresh || 0 })), fmt: v => pct(v), label: 'Share of spend on new ads, 12 weeks' }) : one('No weeks yet'),
         onClick: () => this.weeksPop(wk) }),
-      tile({ label: 'Ads that spent', text: t.count == null ? '-' : t.capped ? '400+' : String(t.count),
+      tile({ label: 'Ads with spend', text: t.count == null ? '-' : t.capped ? '400+' : String(t.count),
         sub: one(money(total) + ' spent'), onClick: () => this.wallCard.scrollIntoView({ behavior: smooth(), block: 'start' }) }),
     ];
     const defs = [hasGoal(this.goals) ? 'Share of spend on ads meeting the goal (' + goalWords(this.goals) + '), ' + winText(this.win) + '. Open for the split.' : 'Set a Meta goal in Brand settings to judge the ads.',
@@ -174,7 +174,7 @@ class Page {
   }
   splitPop(split, total) {
     const parts = split ? split.parts : [];
-    metricPop({ title: 'Spend by goal state', value: total ? money(total) : '-', win: winText(this.win),
+    metricPop({ title: 'Spend vs goal', value: total ? money(total) : '-', win: winText(this.win),
       rows: parts.map(p => ({ label: STATE_LABEL[p.id] || p.label, value: money(p.spend) + ' · ' + (p.pct != null ? p.pct + '%' : '-') + ' · ' + plural(p.n, 'ad') })),
       text: hasGoal(this.goals) ? 'Goal: ' + goalWords(this.goals) + '. An ad is too early under 3 days live or under 2x the goal cost per sale spent.' : 'Set a Meta goal in Brand settings to judge the ads.' });
   }
@@ -190,7 +190,7 @@ class Page {
     this.wallTools = h('div', { class: 'l7-ww-tools' });
     this.wallMore = h('div', { class: 'l7-ww-more' });
     this.wallAns = h('p', { class: 'l7-ans' });
-    const c = card({ title: 'Every ad, biggest spend first', cls: 'l7-ww-wallcard' });
+    const c = card({ title: 'All ads', cls: 'l7-ww-wallcard' });
     c.append(this.wallAns, this.wallTools, this.wallBody, this.wallMore);
     return c;
   }
@@ -363,7 +363,7 @@ class Page {
   watch() {
     this.watchBody = h('div', null, skeleton7('rows', { n: 4 }));
     this.watchAns = h('p', { class: 'l7-ans' }, 'Checking every ad with $50 or more spent.');
-    const c = card({ title: 'Ads people are tired of', win: 'Last 7 days vs the 7 before', cls: 'l7-ww-watch' });
+    const c = card({ title: 'Fatigued ads', win: 'Last 7 days vs the 7 before', cls: 'l7-ww-watch' });
     c.append(this.watchAns, this.watchBody);
     return c;
   }
@@ -444,7 +444,7 @@ class Page {
     const pick = seg({ items: GROUPS.filter(x => x.rollup).map(x => ({ id: x.id, label: x.label })), value: this.st.group, label: 'Group by', onChange: id => { this.st.group = id; draw(); } });
     /* the head row holds the title and the Chart / Table switch (as in the card beside it, so the two line up); the
        group switch leads the body. The range is the page's, so no pill */
-    c = card({ title: 'What kind of ad sells best', cls: 'l7-ww-groups' });
+    c = card({ title: 'ROAS by ad type', cls: 'l7-ww-groups' });
     c.append(h('div', { class: 'l7-ww-seg' }, pick), ans, body);
     draw();
     return c;
@@ -452,7 +452,7 @@ class Page {
   tireCard() {
     const cols = tireColumns(this.data.fatigue);
     const cross = crossesAt(cols, this.goals.cpa);
-    const c = card({ title: 'How long an ad lasts', cls: 'l7-ww-tire' });
+    const c = card({ title: 'CPA by ad age', cls: 'l7-ww-tire' });
     c.append(h('p', { class: 'l7-ans' }, !cols.some(x => x.value != null) ? 'Not enough sales by age to say.' : cross ? 'Cost per sale crosses the ' + cents(this.goals.cpa) + ' goal in ' + cross.toLowerCase() + '. Have new versions ready before then.' : okN(this.goals.cpa) ? 'No age with enough sales is over the ' + cents(this.goals.cpa) + ' goal.' : 'No cost per sale goal, so no crossing point.'));
     if (cols.some(x => x.value != null)) {
       /* the goal line (the brand's goal cost per sale) across the plot; the ages over it are tinted, and say so in words */

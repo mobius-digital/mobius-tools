@@ -120,7 +120,7 @@ await ok('website, new look: the Store question, the sentence, one tile row, pag
   assert.equal(byCls(root, 'st7-tiles').length, 1, 'one row of tiles');
   assert.equal(byCls(byCls(root, 'st7-tiles')[0], 'l7-tile').length, 4);
   const cards = byCls(root, 'l7-card');
-  const list = cards.find(c => /^Which pages convert/.test(text(c)));
+  const list = cards.find(c => /^Landing page conversion/.test(text(c)));
   assert.ok(list && /st7-w7/.test(list.className), 'the page list, 7 of 12');
   assert.equal(byCls(list, 'l7-withtbl').length, 1, 'with a table view of every page');
   const conv = byCls(list, 'l7-rank-v').map(n => parseFloat(text(n)));
@@ -171,16 +171,16 @@ await ok('funnel page: the biggest drop in words, the kit funnel with a table vi
   const root = byCls(el, 'st7')[0];
   assert.ok(root);
   if (d.funnel.state === 'ok') {
-    assert.match(text(root), /^Where do visitors drop before they buy\?Where visits drop/);
+    assert.match(text(root), /^Where do visitors drop before they buy\?Drop-off by step/);
     const cards = byCls(root, 'l7-card');
-    assert.match(text(cards[0]), /^Where visits drop/);
+    assert.match(text(cards[0]), /^Drop-off by step/);
     assert.ok(/st7-w8/.test(cards[0].className), 'the funnel opens the page, wide');
     assert.equal(byCls(root, 'st7-nf').length, 1, 'a narrowing funnel');
     assert.equal(byCls(cards[0], 'st7-nf-drop big').length + byCls(cards[0], 'big').length >= 1, true, 'the biggest drop marked');
-    assert.match(text(cards[1]), /^Fix this first.*About \d[\d,]* orders/, 'the biggest leak in its own card beside it, not nested');
+    assert.match(text(cards[1]), /^Biggest leak.*About \d[\d,]* orders/, 'the biggest leak in its own card beside it, not nested');
     assert.ok(/st7-fix/.test(cards[1].className), 'the ember card');
-    assert.ok(cards.some(c => /^The steps by device/.test(text(c))), 'steps by device');
-    assert.ok(cards.some(c => /^The steps by landing page/.test(text(c))), 'steps by landing page');
+    assert.ok(cards.some(c => /^Funnel by device/.test(text(c))), 'steps by device');
+    assert.ok(cards.some(c => /^Funnel by landing page/.test(text(c))), 'steps by landing page');
     assert.ok(cards.some(c => /^Conversion by source/.test(text(c))), 'conversion by source');
     assert.ok(cards.some(c => /^Conversion by day/.test(text(c))), 'conversion by day');
     assert.ok(cards.length >= 5, 'a page with depth, not one card');
@@ -197,8 +197,8 @@ await ok('products, new look: the Store question, what moved (more, less, runnin
   assert.match(text(byCls(root, 'st7-ask')[0]), /^What sells, what is rising, and what is running out\?$/);
   assert.equal(byCls(root, 'st7-tiles').length, 0, 'no tile row: the page opens on what moved');
   const cards = byCls(root, 'l7-card');
-  assert.match(text(cards[0]), /^What moved.*Selling more.*Selling less/, 'more and less in one card');
-  if (d.stock.state === 'ok') { assert.match(text(cards[1]), /^Running out/); assert.match(text(cards[1]), /Turn off its ads/, 'an out of stock product with ad spend can turn its ads off'); }
+  assert.match(text(cards[0]), /^Top movers.*Selling more.*Selling less/, 'more and less in one card');
+  if (d.stock.state === 'ok') { assert.match(text(cards[1]), /^Low stock/); assert.match(text(cards[1]), /Turn off its ads/, 'an out of stock product with ad spend can turn its ads off'); }
   const all = cards.find(c => /^Every product/.test(text(c)));
   assert.ok(all && byCls(all, 'l7-t').length + all.all(n => n.tagName === 'TABLE').length >= 1, 'every product in a table');
   assert.equal(pickers(root).filter(n => /tbl-chooser|tbl-views/.test(n.className)).length, 0, 'no column picker');

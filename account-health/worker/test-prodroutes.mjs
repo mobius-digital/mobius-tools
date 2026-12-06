@@ -249,5 +249,33 @@ await check('upload: an ad of another card is refused before anything is stored'
   assert.equal(R2.size, before);
 });
 
+await check('files: every finished file on one brand\'s cards, newest first, with its card, who and whether it is in Meta; a client reads only its own brand', async () => {
+  await call('/api/production/upload?id=b1&name=beta.png&ad=7-1', { method: 'POST', raw: Buffer.from('B'), type: 'image/png', email: WILL });
+  const r = await call('/api/production/files?act=brand_alpha');
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  const f = r.body.files;
+  assert.ok(f.length >= 3, 'the uploads on card 48');
+  assert.ok(f.every(x => x.card_id !== 'b1'), 'never another brand\'s file');
+  assert.ok(f.every((x, i) => i === 0 || String(f[i - 1].created_at) >= String(x.created_at)), 'newest first');
+  assert.deepEqual([f[0].num, f[0].title, f[0].by, f[0].video], ['48', 'Cold hands', 'William', false]);
+  assert.match(f[0].thumb, /\/api\/production\/f\/[a-f0-9]{16}\?e=\d+&s=[a-f0-9]+&w=600$/, 'a signed picture link');
+  assert.equal(f[0].meta, null, 'not launched: nothing said about Meta');
+  assert.equal(r.body.total, f.length);
+  db.exec(`CREATE TABLE IF NOT EXISTS p_launch (id TEXT PRIMARY KEY, act TEXT, work_file TEXT, ad_name TEXT, eff_status TEXT, checked_at TEXT, at TEXT)`);
+  db.prepare(`INSERT INTO p_launch (id, act, work_file, ad_name, eff_status, at) VALUES ('l1', 'brand_alpha', ?, '48-2 | Still', 'PAUSED', '2026-12-01')`).run(f[0].id);
+  db.prepare(`INSERT INTO p_launch (id, act, work_file, ad_name, eff_status, at) VALUES ('l2', 'brand_alpha', ?, '48-2 | Still B', 'ACTIVE', '2026-12-02')`).run(f[0].id);
+  db.prepare(`INSERT INTO p_launch (id, act, work_file, ad_name, eff_status, at) VALUES ('l3', 'brand_alpha', ?, '48-2 old', 'ARCHIVED', '2026-12-03')`).run(f[1].id);
+  const r2 = await call('/api/production/files?act=brand_alpha');
+  assert.deepEqual(r2.body.files[0].meta && [r2.body.files[0].meta.state, r2.body.files[0].meta.ad_name], ['on', '48-2 | Still B'], 'on beats paused');
+  assert.equal(r2.body.files[1].meta, null, 'an archived ad is not in Meta');
+  const cl = await call('/api/production/files?act=brand_alpha', { client: true });
+  assert.equal(cl.status, 200);
+  assert.ok(cl.body.files.every(x => x.by === 'Mobius' && !x.from_frame), 'a client sees the team as Mobius');
+  assert.equal((await call('/api/production/files?act=brand_beta', { client: true })).status, 403, 'never another brand');
+  assert.equal((await call('/api/production/files?act=all')).status, 400, 'one brand at a time');
+  const one = await call('/api/production/files?act=brand_alpha&limit=1');
+  assert.deepEqual([one.body.files.length, one.body.total], [1, f.length], 'the total past the cap');
+});
+
 console.log(`\n${n} passed, ${bad} failed`);
 process.exit(bad ? 1 : 0);

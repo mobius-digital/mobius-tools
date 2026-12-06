@@ -283,7 +283,7 @@ function controller(root, ctx, kind) {
     const names = Object.fromEntries(C.brands.map(b => [b.act_id, b.name]));
     const groups = typedLines(C.state, isClient ? 'client' : 'team', names, dayWord);
     const n = groups.reduce((a, g) => a + g.rows.reduce((x, r) => x + r.lines.length, 0), 0);
-    swap(decidedEl, h('div', { class: 'mt7-dec-h' }, h('h2', { id: 'mt7-dec-h' }, finished() ? 'What this meeting decided' : 'Decided so far'), h('span', { class: 'l7-win' }, n ? n + (n === 1 ? ' line' : ' lines') : 'Nothing yet')),
+    swap(decidedEl, h('div', { class: 'mt7-dec-h' }, h('h2', { id: 'mt7-dec-h' }, finished() ? 'Decisions' : 'Decided so far'), h('span', { class: 'l7-win' }, n ? n + (n === 1 ? ' line' : ' lines') : 'Nothing yet')),
       groups.length ? h('div', { class: 'mt7-dec-g' }, groups.map(g => h('div', { class: 'mt7-dec-b' }, isClient ? null : h('h3', null, g.name),
         h('dl', null, g.rows.map(row => [h('dt', null, row.label), h('dd', null, row.lines.length > 1 ? h('ul', null, row.lines.map(l => h('li', null, l))) : row.lines[0])]).flat()))))
         : h('p', { class: 'mt7-dec-none' }, 'Lines typed in the band under each step gather here as the call goes.'));
@@ -450,12 +450,12 @@ function controller(root, ctx, kind) {
   }
   function band(act) {
     if (isClient) {
-      return h('section', { class: 'mt-band', 'aria-labelledby': 'mt-band-h' }, h('h2', { id: 'mt-band-h' }, 'Typed on this call'),
+      return h('section', { class: 'mt-band', 'aria-labelledby': 'mt-band-h' }, h('h2', { id: 'mt-band-h' }, 'Call notes'),
         h('div', { class: 'mt-band-g' },
           textBox(topPath('news'), BOXES.news, { rows: 3 }),
           h('div', { class: 'mt-box' }, listBox(topPath('asks'), BOXES.casks, { act, owner: false }), listBox(topPath('promised'), BOXES.promised, { act, parse: false, owner: false }))));
     }
-    return h('section', { class: 'mt-band', 'aria-labelledby': 'mt-band-h' }, h('h2', { id: 'mt-band-h' }, 'Typed on this call'),
+    return h('section', { class: 'mt-band', 'aria-labelledby': 'mt-band-h' }, h('h2', { id: 'mt-band-h' }, 'Call notes'),
       h('div', { class: 'mt-band-g' },
         h('div', { class: 'mt-box' }, textBox(brandPath(act, 'client'), BOXES.client, { rows: 3 }), textBox(brandPath(act, 'plan'), BOXES.plan, { rows: 3 })),
         h('div', { class: 'mt-box' }, listBox(brandPath(act, 'jobs'), BOXES.jobs, { act, parse: true }), listBox(brandPath(act, 'asks'), BOXES.asks, { act, owner: false }))),
@@ -619,7 +619,7 @@ function controller(root, ctx, kind) {
       return h('div', { class: 'mt-ads' }, list.map(a => adCard(a, { metrics: ['spend', 'purchases', 'roas'], mode: 'data', detail: {} })));
     });
     const tasksBlock = isClient ? null : later({ title: 'Last week\'s tasks', source: 'Tasks, open and due by today' }, x.tasks, t => tasksList(t, x.today));
-    const boardBlock = later({ title: 'Being made', source: 'Production' }, x.board, bd => {
+    const boardBlock = later({ title: 'In production', source: 'Production' }, x.board, bd => {
       if (bd.state === 'error') return errLine('Could not read Production.', isClient ? null : bd.stateNote);
       const cols = boardColumns(bd.cards);
       if (!cols.some(c => c.cards.length)) return h('p', { class: 'muted' }, 'Nothing in Production for this brand.');
@@ -698,7 +698,7 @@ function controller(root, ctx, kind) {
   function agencyStep() {
     const t = tasksFor('', C.today);
     swap(stepEl, later({ title: 'Agency tasks due', source: 'Tasks with no brand' }, t, v => tasksList(v, C.today, { agency: true })),
-      h('section', { class: 'mt-band' }, h('h2', null, 'Typed on this call'), listBox(topPath('agency'), BOXES.agency, { act: '', parse: true })));
+      h('section', { class: 'mt-band' }, h('h2', null, 'Call notes'), listBox(topPath('agency'), BOXES.agency, { act: '', parse: true })));
   }
 
   function finishStep() {

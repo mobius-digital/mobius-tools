@@ -102,7 +102,7 @@ function whoCard(win, nrParts, chParts) {
   const newP = NR.find(p => p.id === 'new'), top = CH.length ? [...CH].sort((a, b) => b.value - a.value)[0] : null;
   const says = [newP ? Math.round(newP.share * 100) + '% of orders came from new customers.' : null,
     top && CH.length > 1 ? top.label + ' took ' + Math.round(top.share * 100) + '% of sales.' : null].filter(Boolean).join(' ');
-  const c = card({ title: CH.length > 1 ? 'Who bought, and where' : 'Who bought: new or returning', answer: says || null, cls: 'st7-who' });
+  const c = card({ title: CH.length > 1 ? 'Buyers and channels' : 'New vs returning', answer: says || null, cls: 'st7-who' });
   const tip = (p, fmt, label) => ({ label: p.label, value: p.value, color: p.color, tip: { t: p.label, v: fmt(p.value), s: Math.round(p.share * 100) + '% of ' + label } });
   const rows = [NR.length ? { title: 'New or returning, by orders', parts: NR.map(p => tip(p, count, 'orders')), fmt: count, label: 'Orders by new or returning' } : null,
     CH.length > 1 ? { title: 'Where it sold, by sales', parts: CH.map(p => tip(p, money, 'sales')), fmt: money, label: 'Sales by channel' } : null].filter(Boolean);
@@ -116,7 +116,7 @@ function hoursCard(ctx, d) {
   const day = d.hours;
   const one = ctx.win.days === 1;
   const date = day && day.date;
-  const title = 'When people buy';
+  const title = 'Sales by hour';
   if (!day || !Array.isArray(day.sales) || !day.sales.some(v => okN(v) && v > 0)) {
     const c = card({ title, win: date ? dow(date) + ', ' + md(date) : ctx.win.dates });
     c.append(stateBox({ kind: 'empty', title: 'No sales by hour for ' + (date ? md(date) : 'this day'), text: (day && day.stateNote) || 'Hourly sales are kept for each day once it has synced.' }));
@@ -143,7 +143,7 @@ function hoursCard(ctx, d) {
 /* ---------- the sales breakdown ---------- */
 function walkCard(ctx, d) {
   const w = d.walk, s = d.sales;
-  const c = card({ title: 'From gross sales to store sales' });
+  const c = card({ title: 'Gross to store sales' });
   if (!w || w.state !== 'ok' || !w.rows.length) { c.append(stateBox({ kind: w && w.state === 'error' ? 'error' : 'empty', title: 'No breakdown for these dates', text: (w && w.stateNote) || 'The store read sent no gross sales.' })); return c; }
   const ruleOk = w.equalsStoreSales && okN(s.value) && Math.abs(w.total - s.value) < 0.01;
   const hasPrev = w.rows.some(r => okN(r.prev));

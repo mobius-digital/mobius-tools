@@ -10,7 +10,12 @@
      refFace(item)               a reference tile's picture, or its site and title when it has none
      withSaved(items, answer)    the list after a save: the new item first, never a second tile for the same one
      saveRef({ ... })            inspo.save { act, url, note }, then a fresh read; "already" keeps the list as it was
-     saveNote({ ... })           inspo.note { id, note }, then a fresh read */
+     saveNote({ ... })           inspo.note { id, note }, then a fresh read
+     MADE_CAP, STAGE_WORD        Made by us: the server's cap (the newest 400 files) and each Production column in words
+     madeAt(s)                   a file's upload time as ISO (D1 stores "2026-12-05 14:10:00", which is UTC)
+     metaWord(meta)              "Live in Meta" / "Paused in Meta" / "In Meta", or null when it never went in
+     madeMatches(x, q)           the search over file name, card number and title, ad and who uploaded it
+     cardHref(slug, id)          the card in Production (#/brand/<slug>/creative/production?card=<id>) */
 
 import { STUDIO_SOURCE } from '../../../config.js';
 
@@ -193,3 +198,26 @@ export function createFlow({ act, first = {}, view = 'photos', readAll, readRefs
     },
   };
 }
+
+/* ---------- Made by us: every finished file on the brand's Production cards ---------- */
+export const MADE_CAP = 400;
+export const STAGE_WORD = Object.freeze({ brief: 'Brief', making: 'Making', review: 'Review', ready: 'Ready', scheduled: 'Scheduled', live: 'Live', off: 'Off' });
+/** A file's upload time as ISO. D1 writes datetime('now') as "YYYY-MM-DD HH:MM:SS" in UTC with no zone. */
+export function madeAt(s) {
+  const v = String(s || '').trim();
+  return /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}(:\d{2})?$/.test(v) ? v.replace(' ', 'T') + 'Z' : v;
+}
+/** Whether the file went into Meta, in words (the status the launch check read last). */
+export function metaWord(meta) {
+  const s = meta && meta.state;
+  return s === 'on' ? 'Live in Meta' : s === 'paused' ? 'Paused in Meta' : s === 'in' ? 'In Meta' : null;
+}
+/** The search box over Made by us: every word must be found in the file name, the card number or title, the ad or who uploaded it. */
+export function madeMatches(x, q) {
+  const words = String(q || '').toLowerCase().split(/\s+/).filter(Boolean);
+  if (!words.length) return true;
+  const hay = [x && x.name, x && x.num, x && x.num ? '#' + x.num : '', x && x.title, x && x.ad, x && x.by, x && x.meta && x.meta.ad_name].join(' ').toLowerCase();
+  return words.every(w => hay.includes(w));
+}
+/** The card in Production, in this app. */
+export const cardHref = (slug, id) => '#/brand/' + encodeURIComponent(slug || '') + '/creative/production?card=' + encodeURIComponent(id || '');

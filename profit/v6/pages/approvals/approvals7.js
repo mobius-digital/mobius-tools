@@ -111,7 +111,7 @@ function draw() {
     const two = [];
     if (reads.length) { const c = card({ title: 'Needs a summary first', answer: 'A report goes to the client only with an approved summary. Write it here.' }); c.append(h('div', { class: 'ag7-rows' }, reads.map(i => readRow(i, m, act, colorOf)))); two.push(c); }
     if (check.length || held.length) {
-      const c = card({ title: 'Check first', answer: 'Held numbers, failed sends, brands with no client channel, and client messages held for your read.' });
+      const c = card({ title: 'Needs a check', answer: 'Held numbers, failed sends, brands with no client channel, and client messages held for your read.' });
       c.append(h('div', { class: 'ag7-rows' }, check.map(i => sendRow(i, m, act, colorOf)), held.map(r => heldRow(r, act, colorOf))));
       two.push(c);
     }

@@ -68,7 +68,7 @@ function comboCard(P, when) {
   const cr = comboRows(P);
   if (cr.channels.length < 2 || !cr.rows.length) return null;
   const multi = cr.rows.filter(r => r.members.length > 1).reduce((t, r) => t + r.orders, 0);
-  const c = card({ title: 'Buyers who clicked more than one channel', win: when,
+  const c = card({ title: 'Multi-channel buyers', win: when,
     answer: multi ? `${count(multi)} orders (${pctText(multi / cr.total)}) came from buyers who clicked ads on two or more channels before they bought. Each of those channels counts the sale.` : 'Every buyer clicked ads on one channel only.' });
   /* the answer first: one split bar, more than one channel in ember */
   if (multi) c.append(stackBar({ label: 'Orders by how many channels the buyer clicked', fmt: count,
@@ -93,7 +93,7 @@ function pathsCard(P, ov, when, mctx) {
   const rows = rank.rows.filter(r => r.chain.length > 1).slice(0, 8);
   if (!rows.length) return null;
   const top = rows[0];
-  const c = card({ title: 'Which channel buyers clicked first', win: when,
+  const c = card({ title: 'Click paths', win: when,
     answer: `When buyers clicked more than one channel, ${top.label} was the most common order (${count(top.orders)} orders). Clicks read left to right, then the order.` });
   c.append(rankBars({ label: 'Paths across more than one channel', onPick: r => metricPop({ title: r.label, value: count(r.orders) + ' orders', win: when,
     rows: [['Share of orders with an ad click', pctText(r.share)], r.revenue != null ? ['Sales on them', money(r.revenue)] : null].filter(Boolean),
@@ -106,7 +106,7 @@ function pathsCard(P, ov, when, mctx) {
 
 function channelsCard(ov, when) {
   if (!ov.rows.length) return null;
-  const c = card({ title: 'Orders each channel touched', win: when, answer: 'Orders each channel touched, and how many of those it had alone.' });
+  const c = card({ title: 'Orders by channel', win: when, answer: 'Orders each channel touched, and how many of those it had alone.' });
   c.append(h('div', { class: 'cu7-chan' }, table7({ density: 'compact', caption: 'Orders per channel', sortKey: 'touched', cols: [
     { key: 'channel', label: 'Channel' }, { key: 'touched', label: 'Touched', num: true, fmt: count, keep: true }, { key: 'solo', label: 'Alone', num: true, fmt: count, keep: true },
     { key: 'shared', label: 'With another', num: true, fmt: count, keep: true }], rows: ov.rows })));
@@ -122,7 +122,7 @@ export function renderOverlapV7(page, ctx, P, ov, when) {
   const grid = h('div', { class: 'cu7-grid' });
   const put = (node, w) => { if (node) { node.classList.add('cu7-w' + w); grid.append(node); } };
   const twice = okN(ov.claimed) && okN(ov.real) ? Math.max(0, ov.claimed - ov.real) : null;
-  const claim = card({ title: 'Sales the ad channels take credit for', win: when,
+  const claim = card({ title: 'Claimed vs real orders', win: when,
     answer: twice ? `The channels claim ${count(ov.claimed)} orders; there were ${count(ov.real)}. That is ${count(twice)} extra claims (${pctText(twice / ov.real)} over the real count): the same orders counted again by a second channel.` : 'No order is claimed by more than one channel.' });
   claim.append(claimTiles(ov, when, P));
   put(claim, 12);

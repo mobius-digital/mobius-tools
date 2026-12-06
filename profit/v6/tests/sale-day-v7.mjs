@@ -204,9 +204,9 @@ await ok('team, sale day live: the question, the tile row, the call beside the l
   const root = draw(b);
   const t = h2s(root);
   assert.equal(t[0], V.ASK);
-  for (const want of ['Raise, hold or cut?', 'Are we over break-even?', 'How today is building, hour by hour', 'Are we on pace for the day goal?', 'What changed today', 'Each sale day against its goal', "Where today's sales came from", 'Top ads today'])
+  for (const want of ['Budget call', 'MER vs break-even', 'Sales by hour', 'Day goal pace', "Today's changes", 'Sale days vs goal', "Sales by channel today", 'Top ads today'])
     assert.ok(t.includes(want), 'missing ' + want + ' in ' + JSON.stringify(t));
-  assert.ok(t.indexOf('Raise, hold or cut?') < t.indexOf('How today is building, hour by hour'), 'the call sits above the chart');
+  assert.ok(t.indexOf('Budget call') < t.indexOf('Sales by hour'), 'the call sits above the chart');
   assert.equal(root.byClass('l7-krow').length, 1, 'one tile row');
   assert.ok(root.byClass('sd7-say')[0].textContent.startsWith('Store MER is'), 'the answer line');
   const ap = links(root).filter(a => /sd7-approve/.test(a.className));
@@ -275,8 +275,8 @@ await ok('a client sees the numbers but no call, no moves and no Approve', () =>
   look();
   const root = draw(live({ team: false }), 'client');
   const t = h2s(root);
-  assert.ok(!t.includes('Raise, hold or cut?'));
-  assert.ok(t.includes('Are we over break-even?'));
+  assert.ok(!t.includes('Budget call'));
+  assert.ok(t.includes('MER vs break-even'));
   assert.equal(root.byClass('sd7-vchip').length, 0, 'no verdict chip for a client');
   assert.equal(links(root).filter(a => /sd7-approve/.test(a.className)).length, 0);
   assert.ok(!/check-in says/.test(root.byClass('sd7-say')[0].textContent));
@@ -287,7 +287,7 @@ await ok('an expired or hands-off check-in loses its Approve', () => {
     const b = live();
     b.call = { ...b.call, [k]: true };
     const root = draw(b);
-    assert.ok(h2s(root).includes('Raise, hold or cut?'), k);
+    assert.ok(h2s(root).includes('Budget call'), k);
     assert.equal(links(root).filter(a => /sd7-approve/.test(a.className)).length, 0, k + ': no Approve');
   }
 });
@@ -296,15 +296,15 @@ await ok('a past day of the sale: no call card, titles name that day', () => {
   const b0 = live();
   const root = draw(sampleBundle({ brand, team: true, now: NOW, day: b0.sale.start }));
   const t = h2s(root);
-  assert.ok(!t.includes('Raise, hold or cut?'));
-  assert.ok(t.some(x => /^Where sales came from on /.test(x)), JSON.stringify(t));
+  assert.ok(!t.includes('Budget call'));
+  assert.ok(t.some(x => /^Sales by channel, /.test(x)), JSON.stringify(t));
 });
 await ok('after the sale: the question becomes "Did the sale pay off?" and the days come first', () => {
   look();
   const root = draw(sampleBundle({ brand, team: true, now: NOW, variant: 'after' }));
   const t = h2s(root);
   assert.equal(t[0], V.ASK_AFTER);
-  assert.equal(t[1], 'The sale, day by day');
+  assert.equal(t[1], 'Sale by day');
 });
 await ok('no sale planned: an empty state, never a blank page', () => {
   look();

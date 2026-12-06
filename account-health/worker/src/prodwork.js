@@ -1316,6 +1316,17 @@ export async function uploadFinish(env, d, origin, body, who) {
   return fileRow(env, d, origin, r, { id, key, kind, name, mime, size: (obj && obj.size) || +body.size || 0, ad: body.ad, log: body.log === true || body.log === '1' }, who);
 }
 
+/** POST /api/production/upload/abort {id, key, uploadId}: a cancelled or failed parts upload. R2 drops the parts sent so
+ *  far (otherwise they are kept, and billed, until R2 cleans them up days later). An upload already gone is fine. */
+export async function uploadAbort(env, body) {
+  const r = await rowOf(env, body.id);
+  const key = String(body.key || ''), uploadId = String(body.uploadId || '');
+  if (!key.startsWith(`work/${r.act_id}/${r.id}/`) || !uploadId) throw err(400, 'That upload does not belong to this card.');
+  if (!env.MEDIA || !env.MEDIA.resumeMultipartUpload) throw err(500, 'The file store is not connected on the worker.');
+  try { await env.MEDIA.resumeMultipartUpload(key, uploadId).abort(); } catch { /* finished, aborted already or expired */ }
+  return { ok: true, aborted: true };
+}
+
 /* A video a browser cannot play (ProRes, some MOVs): Cloudflare Stream makes an MP4 when it is switched on
    (CF_ACCOUNT_ID + CF_STREAM_TOKEN on the worker). Without it the file still downloads. */
 export { convert as convertFile };
@@ -1519,7 +1530,7 @@ export async function deleteFile(env, d, body, who, scope) {
 /* ================================================================================================================ */
 /*  ROUTES (called from production.js handleProduction)                                                              */
 /* ================================================================================================================ */
-const WORK_PATHS = new Set(['card', 'comment', 'comment/delete', 'comment/edit', 'mentions', 'mentions/seen', 'file/delete', 'decide', 'save', 'ai', 'send', 'fixed', 'upload', 'upload/start', 'upload/part', 'upload/finish', 'template', 'share', 'photos', 'mirror'].map(p => `/api/production/${p}`));
+const WORK_PATHS = new Set(['card', 'comment', 'comment/delete', 'comment/edit', 'mentions', 'mentions/seen', 'file/delete', 'decide', 'save', 'ai', 'send', 'fixed', 'upload', 'upload/start', 'upload/part', 'upload/finish', 'upload/abort', 'template', 'share', 'photos', 'mirror'].map(p => `/api/production/${p}`));
 export async function workRoutes(request, env, url, path, json, d, who, scope) {
   if (!WORK_PATHS.has(path)) return null;   // before the body is read: move and brief read it themselves
   const origin = url.origin;
@@ -1556,6 +1567,7 @@ export async function workRoutes(request, env, url, path, json, d, who, scope) {
   if (path === '/api/production/upload/start' && request.method === 'POST') return json(await uploadStart(env, url));
   if (path === '/api/production/upload/part' && request.method === 'PUT') return json(await uploadPart(request, env, url));
   if (path === '/api/production/upload/finish' && request.method === 'POST') return json(await uploadFinish(env, d, origin, body, who));
+  if (path === '/api/production/upload/abort' && request.method === 'POST') return json(await uploadAbort(env, body));
   if (path === '/api/production/template' && request.method === 'GET') { const r = await rowOf(env, url.searchParams.get('id')); return json({ html: templateHtml(url.searchParams.get('kind') || 'new', url.searchParams.get('format') || 'Static', r.num) }); }
   if (path === '/api/production/share' && request.method === 'POST') return json(await shareLink(env, body));
   if (path === '/api/production/photos' && request.method === 'GET') return json({ photos: await teamPhotos(env, d) });

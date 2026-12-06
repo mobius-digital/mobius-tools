@@ -36,7 +36,7 @@ const people = n => count(n) + (+n === 1 ? ' person' : ' people');
 /* ---------- worth vs cost ---------- */
 function worthCard(ctx, d, t, curve, histWin, costWin) {
   const j = d.answer.journey;
-  const c = card({ title: 'What a new customer is worth vs what they cost', win: histWin, answer: ltvSentence(curve) || null });
+  const c = card({ title: 'Customer value vs cost', win: histWin, answer: ltvSentence(curve) || null });
   const r = t.ratio.value;
   const state = okN(r) ? stateChip(r >= 1 ? 'good' : 'bad', r >= 1 ? 'Pays back their cost within 90 days' : 'Not paid back within 90 days') : h('p', { class: 'cu7-note' }, t.ratio.stateNote || 'Waiting on the cost to win.');
   const figBox = h('div', { class: 'cu7-fig' },
@@ -83,7 +83,7 @@ function timingCard(ctx, d, histWin) {
   const orders = (j.gap_by_order || []).map(g => +g.order).filter(n => n >= 2 && n <= 4).sort();
   if (!orders.length) return null;
   const st = { order: orders[0], grain: 'week' };   /* weeks first on every screen: 26 bars read at a glance, 60 day bars are hairlines */
-  const c = card({ title: 'How long until they order again', win: histWin });
+  const c = card({ title: 'Time to second order', win: histWin });
   const say = h('p', { class: 'cu7-say' }), body = h('div'), note = h('p', { class: 'cu7-note' });
   const draw = () => {
     const tm = M.repeatDaysFrom(d.answer, { win: ctx.win }, st);
@@ -124,7 +124,7 @@ function nextCard(ctx, d, histWin) {
   const pj0 = M.productJourneyFrom(d.answer, mctx, { by: 'product' });
   if (pj0.state !== 'ok') return null;
   const st = { by: 'product', key: pj0.rows[0].key };
-  const c = card({ title: 'What they buy on their second order', win: histWin });
+  const c = card({ title: 'Second order products', win: histWin });
   const pickBox = h('div', { class: 'cu7-pick' }), say = h('p', { class: 'cu7-say' }), body = h('div');
   const draw = () => {
     const pj = M.productJourneyFrom(d.answer, mctx, { by: st.by });
@@ -152,7 +152,7 @@ function nextCard(ctx, d, histWin) {
 /* ---------- what to offer next ---------- */
 function ideasCard(ctx, d, histWin) {
   const ideas = M.nextOfferIdeasFrom(d.answer, { win: ctx.win });
-  const c = card({ title: 'What to email them next', win: histWin, answer: 'Suggestions built only from the numbers on this page. Nothing is sent or scheduled.' });
+  const c = card({ title: 'Email ideas', win: histWin, answer: 'Suggestions built only from the numbers on this page. Nothing is sent or scheduled.' });
   if (!ideas.ideas.length) { c.append(stateBox({ title: 'Nothing stands out yet', text: 'A suggestion needs at least ' + MIN_BACK + ' repeat buyers behind it.' })); return c; }
   const items = ideas.ideas.map(ideaText);
   c.append(h('ol', { class: 'cu7-ideas' }, items.map(i => h('li', null, i.kind ? h('em', null, i.kind) : null, h('b', null, i.title), h('small', null, i.why)))));
@@ -171,7 +171,7 @@ function cohortCard(ctx, d, histWin) {
   const j = d.answer.journey;
   const list = (j.cohorts || []).filter(c => Array.isArray(c.ltv_by_month)).slice(-12);
   if (!list.length) return null;
-  const c = card({ title: "What each month's new customers have spent since", win: histWin,
+  const c = card({ title: "Value by first order month", win: histWin,
     answer: 'Each row is the people whose first order fell in that month. Read across to see what they had spent in total, per person, 0, 1, 2 and more months later. Newer months have had less time, so their rows are shorter.' });
   const n = Math.max(0, ...list.map(x => x.ltv_by_month.reduce((m, v, i) => (okN(v) ? i + 1 : m), 0)));
   if (!n) return null;
@@ -199,7 +199,7 @@ export function renderV7(el, ctx, d) {
   const grid = h('div', { class: 'cu7-grid' });
   const put = (node, w) => { if (node) { node.classList.add('cu7-w' + w); grid.append(node); } };
   put(rise(worthCard(ctx, d, t, curve, histWin, costWin), 0), 12);
-  const range = card({ title: 'New customers in these dates', win: ctx.win.dates });
+  const range = card({ title: 'New customers', win: ctx.win.dates });
   range.append(rangeTiles(ctx, d));
   put(range, 12);
   put(timingCard(ctx, d, histWin), 12);

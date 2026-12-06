@@ -176,7 +176,7 @@ await ok('Overview: the answer first (question small), two tiles, the store with
   assert.ok(!ai.byClass('yes').length, 'Klaviyo is read only: no Yes button');
   /* one card for both splits, email purple and the second part gray, never ember */
   const split = parts[3].byClass('l7-card')[0];
-  assert.equal(split.querySelector('h2').textContent, 'Campaigns or flows, email or SMS');
+  assert.equal(split.querySelector('h2').textContent, 'Campaigns vs flows');
   assert.equal(split.byClass('l7-splits').length, 1, 'the kit splitRows');
   const segs = split.byClass('l7-split-s').map(e => e.getAttribute('style'));
   assert.ok(segs.length && segs.every(x => /var\(--email\)|var\(--em7-rest\)|var\(--em7-ink\)/.test(x)) && !segs.some(x => /ember/.test(x)), 'purple and grays, never ember');
@@ -190,7 +190,7 @@ await ok('Overview: the answer first (question small), two tiles, the store with
   assert.ok(winRow.byClass('em7-ext').some(a => /flow\/w\/edit/.test(a.getAttribute('href'))), 'Win back opens that flow in Klaviyo');
   assert.ok(!/A person/.test(page.textContent), 'no "A person" label');
   const titles = page.byClass('l7-card').map(c => (c.querySelector('h2') || { textContent: '' }).textContent);
-  for (const t of ['Campaigns or flows, email or SMS', 'The campaigns that sold the most', 'The flows that sell the most', 'What is coming up', 'Best times to send']) assert.ok(titles.includes(t), t);
+  for (const t of ['Campaigns vs flows', 'Top campaigns', 'Top flows', 'Coming up', 'Best times to send']) assert.ok(titles.includes(t), t);
   assert.ok(!titles.some(t => /Email or SMS: which/.test(t)), 'no second split card');
   /* the core flows: a two-column list, every row opens in Klaviyo, Win back included */
   const core = page.byClass('em7-core')[0];
@@ -228,7 +228,7 @@ await ok('Campaigns: sales per send on top, every send as a table below; Flows: 
   const fp = kids(kids(fr)[0]);
   assert.equal(fp.length, 1, 'one card: the gaps as a banner above the table, no side card');
   const tbl = fp[0];
-  assert.equal(tbl.querySelector('h2').textContent, 'What each flow sold');
+  assert.equal(tbl.querySelector('h2').textContent, 'Sales by flow');
   assert.ok(tbl.querySelector('table'), 'the table holds every flow');
   assert.ok(!fp[0].byClass('l7-rank').length, 'no separate bar card: the bars are inside the table');
   const ib = tbl.byClass('em7-ib');
@@ -285,7 +285,7 @@ await ok('campaigns against flows on a live-shaped answer (Lucky): Triple Whale 
   const root = new El('div');
   V.overviewV7(root, { brand: brand(NL), win }, { model: m, cw: null, store: { series: [], state: 'ok' } });
   const split = kids(kids(root)[0])[3].byClass('l7-card')[0];
-  assert.equal(split.querySelector('h2').textContent, 'Campaigns or flows, email or SMS');
+  assert.equal(split.querySelector('h2').textContent, 'Campaigns vs flows');
   assert.ok(split.byClass('l7-split').length === 2, 'both splits draw from Klaviyo, in one card');
   assert.ok(!/Not split/.test(split.textContent), 'no Not split');
   /* no split by day anywhere: never a row of zeros */

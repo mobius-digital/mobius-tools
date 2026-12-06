@@ -373,12 +373,12 @@ async function drawParts(el, S, m, { fmt, cur, logo }) {
     const small = (r, s) => h('div', { class: 'v7-mini' }, h('div', { class: 'v7-mini-h' }, logo(r.source, 13), h('span', null, r.label), h('b', { class: 'num' }, numText(r.value, r.format, { cur }))),
       columnsChart({ cur: s.map(p => (okN(p.value) ? +p.value : null)), prev: null, labels: s.map(p => shortDay(p.date)), format: r.format, height: 150, names: { cur: r.label },
         tipTitle: (i, v) => ({ title: dayName(s[i].date), lines: [{ cls: 'cur', label: r.label, value: numText(v, r.format, { cur }) }] }) }));
-    const kids = [h('header', { class: 'v7-sh' }, h('h3', null, 'The two parts, by day')), h('div', { class: 'v7-two' }, small(a, m.parts.num), small(b, m.parts.den))];
+    const kids = [h('header', { class: 'v7-sh' }, h('h3', null, 'Both parts by day')), h('div', { class: 'v7-two' }, small(a, m.parts.num), small(b, m.parts.den))];
     /* and where the spend went, when the bottom part is ad spend */
     if (b && b.id === 'ad_spend' && S.brand && S.brand !== 'all') {
       try {
         const sp = await M.metric('ad_spend', S.brand, S.win, { compare: 'none', breakdown: true, series: false });
-        if (sp && sp.breakdown && sp.breakdown.rows && sp.breakdown.rows.length > 1) kids.push(h('header', { class: 'v7-sh' }, h('h3', null, 'Where the ad spend went')), shareBars(sp.breakdown.rows, 'money', { logoOf: r => logo(r.source || r.id, 14) }));
+        if (sp && sp.breakdown && sp.breakdown.rows && sp.breakdown.rows.length > 1) kids.push(h('header', { class: 'v7-sh' }, h('h3', null, 'Ad spend by platform')), shareBars(sp.breakdown.rows, 'money', { logoOf: r => logo(r.source || r.id, 14) }));
       } catch {}
     }
     el.replaceChildren(...kids);
@@ -390,7 +390,7 @@ async function drawParts(el, S, m, { fmt, cur, logo }) {
     el.replaceChildren(h('header', { class: 'v7-sh' }, h('h3', null, 'From gross to ' + m.label.toLowerCase())), waterfall(rows, bd.total, fmt));
     return;
   }
-  if (rows.length > 1) el.replaceChildren(h('header', { class: 'v7-sh' }, h('h3', null, 'What it is made of')), shareBars(rows, fmt, { logoOf: r => (r.source ? logo(r.source, 14) : null) }));
+  if (rows.length > 1) el.replaceChildren(h('header', { class: 'v7-sh' }, h('h3', null, 'Breakdown')), shareBars(rows, fmt, { logoOf: r => (r.source ? logo(r.source, 14) : null) }));
   else el.replaceChildren();
 }
 

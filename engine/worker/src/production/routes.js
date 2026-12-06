@@ -47,6 +47,13 @@ export const routes = [
     doc: 'One card: its brief, files, versions, notes and comments. A client may open only a card of its own brand.',
     source: fwd('ah', `${AH}prodwork.js`, 'file links are signed with a key on the old side, a first open reads the brief from the task tool, and it asks the video service whether a conversion is ready') },
 
+  { method: 'GET', path: '/ah/api/production/files',
+    access: { team: true, client: true, brand: 'need' },
+    input: { query: { act: 'brand?', limit: 'string?' } },
+    handler: 'forward',
+    doc: 'Every finished file uploaded to the production cards of one brand, newest first: its card, who uploaded it and when, and whether it went into the ad account.',
+    source: fwd('ah', `${AH}prodfiles.js`, 'each file link is signed with a key on the old side, and the ad account status comes from the launch records the old worker keeps') },
+
   { method: 'GET', path: '/ah/api/production/photos',
     access: { team: true, client: false, brand: 'none' },
     input: null,

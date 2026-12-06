@@ -337,6 +337,8 @@ export const CLIENT_RULES = [
      board, a drag, a new brief, an upload, the review link, the mirror or Asana. */
   R('GET', '/api/production'),
   R('GET', '/api/production/card', 'none', { own: [{ in: 'query', key: 'id', table: 'p_br_batch' }] }),
+  /* 2026-12-06: Creative > Library "Made by us", every finished file on its own brand's cards (read only) */
+  R('GET', '/api/production/files'),
   R('POST', '/api/production/comment', 'none', { own: [{ in: 'body', key: 'id', table: 'p_br_batch' }] }),
   R('POST', '/api/production/comment/delete', 'none', { own: [{ in: 'body', key: 'comment_id', table: 'p_work_comment' }] }),
   R('POST', '/api/production/decide', 'none', { own: [{ in: 'body', key: 'id', table: 'p_br_batch' }] }),

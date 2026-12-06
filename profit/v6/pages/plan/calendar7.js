@@ -214,7 +214,7 @@ export function renderCalendarV7(el, d, { client = false, query = '' } = {}) {
   nextCard.append(nextBox);
 
   /* ---------- how past sales did ---------- */
-  const pastCard = card({ title: 'How the last sales did', win: 'Store numbers over each one\'s dates', cls: 'pl7-w5' });
+  const pastCard = card({ title: 'Past sales', win: 'Store numbers over each one\'s dates', cls: 'pl7-w5' });
   if (!d.offers.length) pastCard.append(stateBox({ kind: 'empty', title: 'No sale has ended yet in the dates read' }));
   else {
     const rows = d.offers.map(({ event: e, result: r }) => ({ name: e.name, dates: span(e.start, e.end), sales: r && r.sales ? r.sales.value : null, mer: r && r.mer ? r.mer.value : null }));
