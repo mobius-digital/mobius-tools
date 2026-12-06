@@ -13,8 +13,15 @@
  *   GET /api/me/notify-areas            -> { ok, email, areas, catalog }
  *   PUT /api/me/notify-areas { areas }  merges per area: an area left out keeps what it had; unknown areas, events and
  *                                        keys are dropped. -> { ok, email, areas, catalog }
- * Saved now; each send path reads it with areaWants() as that area's messages go live. In the app (the bell) is the
- * default; Slack is off until the person turns it on. */
+ *
+ * THE SEND PATHS READ IT (2026-12-06, wired): before a bell row, a My day line or a Slack DM for a Production card, a
+ * task or a calendar date reaches a person, the path asks allows(choice, area, event, place). An area the person never
+ * saved does exactly what it did before these settings existed (no one silently loses an alert); an area they saved
+ * decides by areaWants(). The paths: prodwork.js (an @mention DM, the changes asked DM, a comment DM for those who
+ * picked Comments), handoff.js (the reviewer and buyer bell rows), movelines.js (the card comments line, the calendar
+ * dates line), mywork.js (a card or task muted for the bell stays on My day as a quiet row), actions.js (a task
+ * reminder that falls back to the owner's DM). The defaults below are what happens today: Production DMs an @mention
+ * and changes asked, so its Slack starts on. */
 
 export const AREAS = [
   { id: 'production', name: 'Production', events: [
@@ -37,9 +44,10 @@ export const AREAS = [
 ];
 const AREA = Object.fromEntries(AREAS.map(a => [a.id, a]));
 
-/* nothing saved: the things that need you, in the app only */
+/* nothing saved: what reaches a person today. Production already DMs an @mention and changes asked on a card you make,
+   so its Slack is on; tasks and calendar post in brand channels, never a DM, so theirs is off. */
 export const DEFAULTS = {
-  production: { get: ['assigned', 'mentions', 'approvals'], in_app: true, slack: false },
+  production: { get: ['assigned', 'mentions', 'approvals'], in_app: true, slack: true },
   tasks: { get: ['assigned', 'due', 'mentions'], in_app: true, slack: false },
   calendar: { get: ['mine', 'reminders'], in_app: true, slack: false },
 };
@@ -73,15 +81,64 @@ export function areaWants(areas, areaId, eventId, place = 'in_app') {
   return a.get.includes('everything') || a.get.includes(eventId);
 }
 
-export async function areasFor(env, email) {
-  const row = await env.DB.prepare(`SELECT value FROM settings WHERE key = ?1`).bind(keyOf(email)).first().catch(() => null);
+async function rawOf(env, email) {
+  let row = null;
+  try { row = await env.DB.prepare(`SELECT value FROM settings WHERE key = ?1`).bind(keyOf(email)).first(); } catch { row = null; }
   let p = null; try { p = JSON.parse(row?.value || 'null'); } catch {}
-  return cleanAreas(p);
+  return p && typeof p === 'object' ? p : null;
 }
+export async function areasFor(env, email) { return cleanAreas(await rawOf(env, email)); }
 export async function saveAreas(env, email, patch) {
-  const next = cleanAreas(patch, await areasFor(env, email));
-  await env.DB.prepare(`INSERT INTO settings (key, value) VALUES (?1, ?2) ON CONFLICT(key) DO UPDATE SET value = excluded.value`).bind(keyOf(email), JSON.stringify(next)).run();
+  const raw = await rawOf(env, email);
+  const next = cleanAreas(patch, cleanAreas(raw));
+  /* `saved` = the areas this person really chose, so an area they never touched keeps doing what it does today */
+  const saved = [...new Set([...savedIds(raw), ...Object.keys(patch || {}).filter(k => AREA[k] && patch[k] && typeof patch[k] === 'object')])];
+  await env.DB.prepare(`INSERT INTO settings (key, value) VALUES (?1, ?2) ON CONFLICT(key) DO UPDATE SET value = excluded.value`).bind(keyOf(email), JSON.stringify({ ...next, saved })).run();
   return next;
+}
+
+/* ---- the send side ---- */
+/* The defaults the first page shipped with (PR 533, Slack off everywhere). A row saved that day carries no `saved`
+   list: an area there that still equals these was never really chosen, so it reads as not saved. */
+const FIRST_DEFAULTS = { ...DEFAULTS, production: { ...DEFAULTS.production, slack: false } };
+function savedIds(raw) {
+  if (!raw || typeof raw !== 'object') return [];
+  if (Array.isArray(raw.saved)) return raw.saved.filter(k => AREA[k]);
+  const c = cleanAreas(raw);
+  return AREAS.map(a => a.id).filter(id => raw[id] && JSON.stringify(c[id]) !== JSON.stringify(FIRST_DEFAULTS[id]));
+}
+/** A stored row as a choice: { areas, saved: Set of area ids }, or null when the person saved nothing. Pure. */
+export function choiceFrom(raw) {
+  const saved = new Set(savedIds(raw));
+  return saved.size ? { areas: cleanAreas(raw), saved } : null;
+}
+/** One person's choice (null = nothing saved). Never throws. */
+export async function choiceOf(env, email) {
+  if (!email || !/@/.test(String(email))) return null;
+  return choiceFrom(await rawOf(env, email).catch(() => null));
+}
+/** Every saved choice in one read, as { email: choice }. For a path that walks many people. Never throws. */
+export async function allChoices(env) {
+  let results = [];
+  try { results = (await env.DB.prepare(`SELECT key, value FROM settings WHERE key LIKE 'notifyAreas:%'`).all()).results || []; } catch { return {}; }
+  const out = {};
+  for (const r of results || []) {
+    let p = null; try { p = JSON.parse(r.value || 'null'); } catch {}
+    const c = choiceFrom(p);
+    if (c) out[String(r.key).slice('notifyAreas:'.length).toLowerCase()] = c;
+  }
+  return out;
+}
+/** The one question a send path asks. `today` = what this path does for a person who never saved this area (true:
+ *  it sends as it always has; false: a send that only exists for people who asked for it, like plain comments).
+ *  `events` may be one event id or a list (any of them counts). Pure. */
+export function allows(choice, areaId, events, place = 'in_app', today = true) {
+  if (!choice || !choice.saved || !choice.saved.has(areaId)) return today;
+  return [].concat(events).some(e => areaWants(choice.areas, areaId, e, place));
+}
+/** allows() for one email, reading their row. */
+export async function personAllows(env, email, areaId, events, place = 'in_app', today = true) {
+  return allows(await choiceOf(env, email), areaId, events, place, today);
 }
 
 /** The route. `who` = the signed-in email; `client` = the request came from a client login. */
@@ -98,4 +155,4 @@ export async function handleNotifyAreas(request, env, path, who, json, { client 
   }
   return json({ error: 'method' }, 405);
 }
-export const _test = { keyOf };
+export const _test = { keyOf, savedIds };

@@ -35,6 +35,7 @@
 
 import { laneBlocks, laneOfArea } from './lane.js';
 import { jobOn } from './jobflags.js';
+import { personAllows } from './notifyareas.js';
 const LOCUS = 'https://locus.go-mobius-digital.com/profit/';
 const SQL = [
   `CREATE TABLE IF NOT EXISTS p_action (
@@ -352,6 +353,8 @@ export async function actionTick(env, d) {
     let channel = act ? (brand?.slack_channel && brand.slack_channel !== brand.brief_channel ? brand.slack_channel : null) : (strat || null);
     if (!channel) {
       const email = items[0].owner_email || emailOf(owner);
+      /* 2026-12-06 (notifyareas.js): the owner's DM only when they did not save Tasks with "Due today or late" or Slack off */
+      if (email && !(await personAllows(env, email, 'tasks', 'due', 'slack'))) { out.skipped.push({ act, owner, why: 'their notification settings' }); continue; }
       if (email && d.slackApi) { const u = await d.slackApi(env, 'users.lookupByEmail', { email }).catch(() => null); if (u?.ok && u.user?.id && !u.user.is_bot) channel = u.user.id; }
     }
     if (!channel) { out.skipped.push({ act, owner, why: 'no channel' }); continue; }
