@@ -68,15 +68,18 @@ export function renderOrders7(el, ctx, d) {
         text: S.q ? 'Search takes the order number as Shopify shows it, or its Shopify order id.' : S.channel || S.who ? 'Try another channel, or Everyone.' : '' }));
       more.replaceChildren(); count.textContent = ''; return;
     }
+    /* ember on the biggest order on screen: the one to open first */
+    const big = S.orders.reduce((x, o) => (okN(o.total) && +o.total > x ? +o.total : x), 0);
+    const totalCell = v => (big > 0 && okN(v) && +v === big ? h('span', { class: 'l7-hotn', title: 'The biggest order shown' }, money(v)) : money(v));
     body.replaceChildren(table7({ rows: S.orders.map(o => ({ ...o, when: whenOf(o) })), onRow: open,
       cols: [
         { key: 'label', label: 'Order', sort: false, title: r => r.label },
-        { key: 'credit', label: 'Got the credit', sort: false, fmt: creditCell, keep: true },
-        { key: 'total', label: 'Total', num: true, sort: false, fmt: money, keep: true },
+        { key: 'credit', label: 'Got the credit', sort: false, fmt: creditCell, cls: 'row2' },
+        { key: 'total', label: 'Total', num: true, sort: false, fmt: totalCell, keep: true },
         { key: 'when', label: 'When', sort: false },
         { key: 'who', label: 'Customer', sort: false, fmt: v => v || 'Not known' },
         { key: 'channels', label: 'Every channel it touched', sort: false, fmt: (v, r) => logoRow({ items: itemsOf(r) }), drop: true }] }));
-    count.textContent = S.orders.length + (S.next ? '+ orders' : S.orders.length === 1 ? ' order' : ' orders');
+    count.textContent = S.next ? 'Newest ' + S.orders.length + ' shown' : S.orders.length + (S.orders.length === 1 ? ' order' : ' orders');
     if (S.next) {
       const b = h('button', { type: 'button', class: 'l7-btn quiet', disabled: S.busy ? '' : null, 'aria-busy': S.busy ? 'true' : null }, S.busy ? 'Loading' : 'Show more');
       b.addEventListener('click', loadMore);

@@ -42,6 +42,11 @@ a.rp7-step:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 .rp7-hact { margin-left: auto; display: inline-flex; align-items: center; gap: 8px; }
 .rp7-every { display: inline-flex; align-items: center; gap: 6px; height: 36px; padding: 0 12px; border-radius: var(--pill); border: 1px solid var(--line); background: var(--surface); color: var(--ink-2); font: 600 var(--t1) var(--sans); cursor: pointer; }
 .rp7-every .ic { width: 14px; height: 14px; }
+.rp7-hact .rp-every-btn { display: inline-flex; align-items: center; gap: 6px; width: auto; height: 36px; margin: 0; padding: 0 12px; border-radius: var(--pill); border: 1px solid var(--line); background: var(--surface); color: var(--ink-2); font: 600 var(--t1) var(--sans); box-shadow: none; cursor: pointer; }
+.rp7-hact .rp-every-btn .ic { width: 14px; height: 14px; }
+.rp7-hact .rp-every-btn span { display: inline; }
+@media (hover: hover) { .rp7-hact .rp-every-btn:hover { color: var(--ink); border-color: var(--line-strong); } }
+.rp7-hact .rp-every-btn:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 .rp7-hact .shr-btn.page { display: inline-flex; align-items: center; gap: 6px; width: auto; max-width: none; height: 36px; margin: 0; padding: 0 14px; border-radius: var(--pill); background: var(--surface); color: var(--ink-2); box-shadow: inset 0 0 0 1px var(--line); font: 600 var(--t1) var(--sans); }
 .rp7-hact .shr-btn.page .ic { width: 14px; height: 14px; }
 @media (hover: hover) { .rp7-hact .shr-btn.page:hover { color: var(--ink); box-shadow: inset 0 0 0 1px var(--line-strong); } }
@@ -121,7 +126,9 @@ a.rp7-step:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 .rp7-ad { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
 .rp7-th { display: block; position: relative; aspect-ratio: 4 / 5; border-radius: var(--r3); overflow: hidden; background: var(--surface-2); border: 1px solid var(--line); padding: 0; width: 100%; }
 .rp7-th img { width: 100%; height: 100%; object-fit: cover; display: block; }
-.rp7-noimg { display: grid; place-items: center; width: 100%; height: 100%; color: var(--muted); }
+.rp7-noimg { display: grid; place-content: center; justify-items: center; gap: 8px; width: 100%; height: 100%; padding: 12px; color: var(--muted); text-align: center;
+  background: repeating-linear-gradient(135deg, transparent 0 10px, color-mix(in oklab, var(--ink) 4%, transparent) 10px 20px); border: 1px dashed var(--line-strong); border-radius: inherit; }
+.rp7-noimg small { font-size: var(--t1); font-weight: 500; line-height: 1.3; max-width: 16ch; }
 .rp7-noimg .ic { width: 22px; height: 22px; }
 .rp7-adb { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
 .rp7-adn { font-size: var(--t2); font-weight: 600; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -160,7 +167,8 @@ a.rp7-step:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
   .rp7-adg { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
   .rp7-btns .l7-btn.yes { flex: 1 1 100%; }
   .rp7-pname { font-size: 22px; }
-  .rp7-hact { margin-left: 0; flex-basis: 100%; }
+  .rp7-hact { margin-left: 0; flex-basis: 100%; flex-wrap: wrap; }
+  .rp7-hact .shr-btn.page { padding: 0 12px; } .rp7-hact .shr-btn.page > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 }
 `;
 export const addReport7Css = () => addStyles('rp7-css', CSS);

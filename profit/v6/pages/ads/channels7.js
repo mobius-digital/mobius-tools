@@ -48,7 +48,7 @@ export function renderChannels7(el, ctx, d) {
     const sum = tt.reduce((a, x) => a + x.v, 0);
     return tt[0].s.label + ' ' + (k === 'sales' ? 'brought the most sales' : 'took the most spend') + ', ' + money(tt[0].v) + ' of ' + money(sum) + ' (' + Math.round((tt[0].v / sum) * 100) + '%).'; };
   const pick = seg({ label: 'Show', value: 'sales', items: [{ id: 'sales', label: 'Sales' }, { id: 'spend', label: 'Spend' }], onChange: v => { metric = v; draw(); } });
-  const cc = card({ title: 'Sales by channel, by ' + grainWord(cs.g), win: winText(win), answer: answerFor('sales'), head: cs.series.length ? pick : null });
+  const cc = card({ title: 'Ad sales by channel, by ' + grainWord(cs.g), win: winText(win), answer: answerFor('sales'), head: cs.series.length ? pick : null });
   const title = cc.querySelector('.l7-card-h h2'), answer = cc.querySelector('.l7-ans');
   const slot = h('div');
   const draw = () => {
@@ -58,7 +58,7 @@ export function renderChannels7(el, ctx, d) {
     const tbl = { cols: [{ key: 'k', label: cs.g === 'day' ? 'Day' : cs.g === 'week' ? 'Week' : 'Month', sort: false }, ...cs.series.map((s, j) => ({ key: 's' + j, label: s.label, num: true, fmt: money }))],
       rows: cs.full.map((l, i) => Object.fromEntries([['k', l], ...cs.series.map((s, j) => ['s' + j, s[k][i]])])) };
     slot.replaceChildren(withTable(channelLines({ series, labels: cs.labels, fmt: money, axis: short, label: (k === 'sales' ? 'Sales' : 'Spend') + ' by channel' }), tbl));
-    if (title) title.textContent = (k === 'sales' ? 'Sales' : 'Spend') + ' by channel, by ' + grainWord(cs.g);
+    if (title) title.textContent = (k === 'sales' ? 'Ad sales' : 'Ad spend') + ' by channel, by ' + grainWord(cs.g);
     if (answer) answer.textContent = answerFor(k);
   };
   cc.append(byState(() => { draw(); return slot; }, { loading: () => skeleton7('bars') }),
@@ -83,7 +83,7 @@ export function renderChannels7(el, ctx, d) {
       { key: 'spend', label: 'Spend', num: true, fmt: m('spend', money) },
       { key: 'twSales', label: 'Sales', num: true, fmt: m('twSales', money), keep: true },
       { key: 'twPurchases', label: 'Orders', num: true, fmt: m('twPurchases', count) },
-      { key: 'roas', label: 'ROAS', num: true, fmt: m('roas', ratio), keep: true },
+      { key: 'roas', label: 'ROAS', num: true, fmt: m('roas', v => (best && v === best.roas ? h('span', { class: 'l7-hotn', title: 'The best return per ad dollar' }, ratio(v)) : ratio(v))), keep: true },
       { key: 'cpa', label: 'CPA', num: true, fmt: m('cpa', money) },
       { key: 'aov', label: 'AOV', num: true, fmt: m('aov', money) },
       { key: 'platformPurchases', label: 'Orders, platform says', num: true, fmt: (v, r) => says(r) },

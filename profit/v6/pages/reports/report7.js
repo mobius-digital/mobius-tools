@@ -32,6 +32,7 @@ import { okN, money, cents, count, ratio, isPhone, short, openMetric } from '../
 import { stepPeriod, periodName, withStart, latestPeriod, nextName, addDays, reportState, bestAds, platformRows, spendUnread, addsUpLine, isPlatformChange, weekBuckets, plainNote, liveMoved, FROZEN_MODEL } from './model.js';
 import { panelModel, makeActions, madeWords, previewUrl, channelWords, MAX_READ, AI_NOTE } from './panel.js';
 import { reportFrozen } from './reads.js';
+import { adThumbs } from '../customers/reads.js';
 import { addReport7Css } from './style7.js';
 
 const KIND = { weekly: 'Weekly report', monthly: 'Monthly report' };
@@ -66,7 +67,10 @@ export function renderReport7(root, ctx, d, opt) {
   const model0 = d.useFrozen ? modelLabel(FROZEN_MODEL, 'meta') : modelLabel(ctx.attribution, 'meta');
   const src0 = d.useFrozen ? (d.sent ? 'Report as sent' : 'Report draft') : d.store.source ? d.store.source.name : 'Store';
   /* Share (picture, PDF) sits in the hero beside Every report: the head has no room for both on v7 */
+  /* Report layout sits in the hero too (12-06 audit): in the top bar it cut off at 768 and squeezed the brand chip to "N..." at 390 */
+  S.layout = team ? opt.layoutButton(d) : null;
   S.share = opt.shareButton({ page: true, title: KIND[kind] + ', ' + d.name, range: d.win.dates, source: `Store: ${src0} · Spend: each platform · Sales: ${model0}`, brand: d.b.name, target: () => page });
+  if (S.share && !S.share.getAttribute('aria-label')) S.share.setAttribute('aria-label', 'Share'); // the word hides on a phone
   const order = layoutOrder(d.layout, 'page', { client: !team });
   const top = order.filter(k => BLOCK[k] && BLOCK[k].zone === 'top');
   page.append(h('p', { class: 'rp7-ask' }, h('b', null, `How did ${kind === 'monthly' ? 'the month' : 'the week'} go${team ? ', and what do we tell the client' : ''}?`)));
@@ -114,8 +118,7 @@ export function renderReport7(root, ctx, d, opt) {
     sources: d.useFrozen ? [{ id: 'app', name: storeSrc, asOf: d.frozen.generatedAt, state: 'ok' }]
       : [{ id: d.store.source ? d.store.source.id : 'shopify', name: storeSrc, asOf: d.store.asOf, state: d.store.state }, { id: 'meta', name: 'Meta', asOf: d.spend.asOf, state: d.spend.state }],
     ownPeriod: { label: d.name, reason: 'Reports go by full week or full month' },
-    phoneAction: team ? opt.layoutButton(d, { phone: true }) : null,
-    actions: [team ? opt.layoutButton(d) : null].filter(Boolean),
+    actions: [],
   });
 }
 
@@ -136,7 +139,7 @@ function hero(S, withTiles) {
   const head = h('div', { class: 'rp7-hhead' },
     h('p', { class: 'rp7-eye' }, KIND[d.p.kind], ' · ', d.b.name),
     h('div', { class: 'rp7-period' }, step(prev, -1), h('h2', { class: 'rp7-pname' }, d.name), step(next, 1),
-      S.team || d.sent ? h('span', { class: 'rp7-st' + (stateTone ? ' ' + stateTone : st.tone === 'warn' ? ' warn' : '') }, st.tone === 'good' ? ic('check') : st.tone === 'warn' ? ic('clock') : null, st.text) : null, h('span', { class: 'rp7-hact' }, everyBtn(S), S.share)));
+      S.team || d.sent ? h('span', { class: 'rp7-st' + (stateTone ? ' ' + stateTone : st.tone === 'warn' ? ' warn' : '') }, st.tone === 'good' ? ic('check') : st.tone === 'warn' ? ic('clock') : null, st.text) : null, h('span', { class: 'rp7-hact' }, everyBtn(S), S.layout, S.share)));
   const prevV = s.compare && okN(s.compare.value) ? s.compare.value : null;
   const big = h('div', { class: 'l7-hero-n rp7-big' }, fig(s.value, money, { cls: 'l7-hn', label: 'Store sales' }), change(s.value, prevV, S.unit));
   const say = sentence(S);
@@ -488,7 +491,9 @@ function adsCard(S) {
   }
   const grid = h('ul', { class: 'rp7-adg' });
   for (const a of list) {
-    const pic = a.thumb ? h('img', { src: a.thumb, alt: '', loading: 'lazy', referrerpolicy: 'no-referrer' }) : h('span', { class: 'rp7-noimg' }, ic(a.mediaType === 'video' ? 'video' : 'image'));
+    /* no picture in the row: a marked slot that says so (never a bare empty frame); the creative read fills it after paint */
+    const pic = a.thumb ? h('img', { src: a.thumb, alt: '', loading: 'lazy', referrerpolicy: 'no-referrer' })
+      : h('span', { class: 'rp7-noimg', 'data-ad': a.id || '' }, ic(a.mediaType === 'video' ? 'video' : 'image'), h('small', null, a.mediaType === 'video' ? 'Video, no preview from Meta' : 'No preview from Meta'));
     const m3 = useCpa ? ['CPA', okN(a.cpa) ? cents(a.cpa) : 'No sales'] : ['ROAS', okN(a.roas) ? ratio(a.roas) : 'No sales'];
     const ok = goal && okN(goal.value) ? (useCpa ? okN(a.cpa) && a.cpa <= goal.value : okN(a.roas) && a.roas >= goal.value) : null;
     grid.append(h('li', { class: 'rp7-ad' }, playThumb(a, pic, 'rp7-th'),
@@ -497,6 +502,8 @@ function adsCard(S) {
           h('div', null, h('dt', null, m3[0]), h('dd', { class: 'num' }, m3[1]))),
         ok == null ? null : stateChip(ok ? 'good' : 'bad', ok ? (useCpa ? 'Under' : 'Above') + ' the goal' : (useCpa ? 'Over' : 'Under') + ' the goal'))));
   }
+  const missing = list.filter(a => !a.thumb && a.id).map(a => String(a.id));
+  if (missing.length) adThumbs(missing).then(m => { grid.querySelectorAll('.rp7-noimg[data-ad]').forEach(n => { const t = m[n.dataset.ad]; if (t) n.replaceWith(h('img', { src: t, alt: '', loading: 'lazy', referrerpolicy: 'no-referrer' })); }); }).catch(() => {});
   c.append(grid, h('p', { class: 'rp7-note' }, `Meta ads by spend · Sales: ${modelLabel(top.attribution || d.attr, 'meta')}${goal && okN(goal.value) ? ' · Goal ' + (useCpa ? cents(goal.value) + ' CPA' : ratio(goal.value) + ' ROAS') : ''}.`));
   return c;
 }
