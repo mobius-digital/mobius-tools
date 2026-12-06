@@ -325,7 +325,14 @@ export class Home7 {
       });
       const sum = moves.every(m => m.worthN) ? moves.reduce((t, m) => t + m.worthN, 0) : null;
       const head = moves.length ? h('div', null, h('p', null, moves.length === 1 ? '1 move for today' : moves.length + ' moves for today'), sum ? h('span', { class: 'l7-num' }, (sum > 0 ? '+' : '') + money(sum), h('small', null, 'a day, if you say yes to all')) : null) : null;
-      slot.replaceChildren(aiCard({ moves, head, read: "Read today's ad calls for " + this.b.name + ', Triple Whale attribution', none: res.mode === 'data' ? 'Suggestions are off for this brand. Switch the top bar to Suggestions to see today’s moves here.' : 'No moves right now. Every ad set is inside its rules or still in its wait window.' }));
+      /* Data only: nothing to suggest, so the card drops to one line under the hero and the hero takes the row */
+      if (res.mode === 'data') {
+        const top = slot.closest('.l7-top'); if (top) top.classList.add('solo');
+        slot.classList.add('l7-ai-off');
+        slot.replaceChildren(aiCard({ moves: [], none: 'Suggestions are off for this brand. Turn them on in the top bar to see today’s moves.' }));
+        return;
+      }
+      slot.replaceChildren(aiCard({ moves, head, read: "Today's ad calls for " + this.b.name + ', Triple Whale attribution', none: 'No moves right now. Every ad set is inside its rules or still in its wait window.' }));
     })().catch(() => slot.replaceChildren(aiCard({ moves: [], none: AI_NAME + ' could not read today’s ad calls just now. Try Refresh.' })));
     return slot;
   }

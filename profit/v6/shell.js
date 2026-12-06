@@ -491,7 +491,7 @@ async function drawControls(ids, route) {
       const c = W.choice();
       const win = W.windowFor(brand, c);
       if (ids.includes('range')) { document.documentElement.dataset.pageWin = [win.label, win.dates].filter(Boolean).join('|'); nodes.push(dateButton({ value: { ...win, preset: c.preset }, resolve: id => W.windowFor(brand, { ...c, preset: id }), onChange: v => W.setChoice({ ...c, preset: v.preset, from: v.from, to: v.to }) })); chip.push(win.dates || win.label); }
-      if (ids.includes('compare')) { nodes.push(compareButton({ value: c.compare || 'none', window: win, resolveCompare: (w, k) => W.compareWindow(w, k), onChange: k => W.setChoice({ ...W.choice(), compare: k }) })); if (c.compare && c.compare !== 'none') chip.push(c.compare === 'year' ? 'vs last year' : c.compare === 'week' ? 'vs a week back' : win.preset === 'today' ? 'vs yesterday' : 'vs prior period'); }
+      if (ids.includes('compare')) { nodes.push(compareButton({ value: c.compare || 'none', window: win, resolveCompare: (w, k) => W.compareWindow(w, k), onChange: k => W.setChoice({ ...W.choice(), compare: k }) })); if (c.compare && c.compare !== 'none') chip.push(c.compare === 'year' ? 'vs last year' : c.compare === 'week' ? 'vs a week back' : win.preset === 'today' ? 'vs yesterday' : 'vs the period before'); }
     }
     if (ids.includes('attribution')) {
       const Src = await import('./sources.js');
@@ -518,7 +518,7 @@ async function phoneControls() {
   const set = (box, items, cur, on) => swap(box, ...items.map(it => { const b = h('button', { type: 'button', 'aria-pressed': String(it.id === cur), disabled: it.disabled || null, title: it.disabled && it.note ? it.note : null }, it.label, it.disabled && it.note ? h('small', { class: 'muted' }, ' ' + it.note) : null); b.addEventListener('click', () => { on(it.id); box.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', String(x === b))); }); return b; }));
   const parts = [];
   if (ids.includes('range') && !S.head.ownPeriod) { const box = h('div', { class: 'chipset' }); set(box, W.PRESETS.filter(p => p.id !== 'custom'), W.choice().preset, id => W.setChoice({ preset: id })); parts.push(h('section', null, h('h4', null, 'Dates'), box)); }
-  if (ids.includes('compare')) { const box = h('div', { class: 'chipset' }); set(box, [{ id: 'none', label: 'No compare' }, { id: 'previous', label: W.choice().preset === 'today' ? 'Same hours yesterday' : 'Previous period' }, { id: 'week', label: W.choice().preset === 'today' ? 'Same hours last week' : 'A week back' }, { id: 'year', label: 'Previous year' }], W.choice().compare, id => W.setChoice({ compare: id })); parts.push(h('section', null, h('h4', null, 'Compare'), box)); }
+  if (ids.includes('compare')) { const box = h('div', { class: 'chipset' }); set(box, [{ id: 'none', label: 'No compare' }, { id: 'previous', label: W.choice().preset === 'today' ? 'Same hours yesterday' : 'The period before' }, { id: 'week', label: W.choice().preset === 'today' ? 'Same hours last week' : 'A week back' }, { id: 'year', label: 'Previous year' }], W.choice().compare, id => W.setChoice({ compare: id })); parts.push(h('section', null, h('h4', null, 'Compare'), box)); }
   if (ids.includes('attribution') && !S.head.ownModel) {
     const box = h('div', { class: 'chipset' });
     const rows = Src.pickerModels(platformOf(S.route), brand);

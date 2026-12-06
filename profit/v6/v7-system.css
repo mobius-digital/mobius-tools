@@ -1768,3 +1768,11 @@ html[data-motion="reduced"] .l7-num.l7-land, html.still .l7-num.l7-land { animat
   :root[data-look="v7"] .mp7 .v7-hc .v7-cmp { flex: 0 1 auto; max-width: calc(100% - 48px); }
   :root[data-look="v7"] .mp7 .v7-hc .btn.icon { margin-left: auto; }
 }
+
+/* Home, Data only: the AI card is one short line under the hero, not a tall empty column */
+.l7-top > .l7-ai-slot.l7-ai-off, .l7-ai-slot.l7-ai-off > .l7-card { min-height: 0; }
+:root[data-look="v7"] .l7-ai-off .l7-ai-read { display: none; }
+/* the War Room strip: no hard band, it sits as a row of pills under the bar */
+:root[data-look="v7"] .mstrip { border-bottom: 0; background: none; padding: 8px 0 0; min-height: 0; font-size: var(--t1); }
+/* side panel head: more and expand wear the same ring as close */
+:root[data-look="v7"] .mp7 .v7-hc .btn.icon, :root[data-look="v7"] .mp7 .mx-x2, :root[data-look="v7"] .mp7 .mp-x { background: linear-gradient(180deg, var(--surface), var(--surface-b)); box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--ink) 12%, transparent); color: var(--ink); }
