@@ -23,7 +23,7 @@ import { callsFor, callFor } from '../../calls.js';
 import { isSample } from '../../data.js';
 import { setWriter } from '../../write.js';
 import { queryNow } from '../../kit/query.js';
-import { card, tile, stateChip, btn, sheet7, table7, withTable, channelLines, adSetRow, stateBox, relTime, rise, metricPop, statGrid, funnel, skeleton7, treeTable7, search7, select7, chip } from '../../kit/v7.js';
+import { card, tile, stateChip, btn, sheet7, table7, withTable, channelLines, adSetRow, stateBox, relTime, rise, metricPop, statGrid, funnel, skeleton7, treeTable7, search7, select7, chip, pageAsk } from '../../kit/v7.js';
 import { bucketFor, bucketSeries } from '../home/v7.js';
 import { deliveryOf, derive, withShares, chartDays, salesSpendDays } from './model.js';
 import { openAdPanel } from './detail.js';
@@ -208,7 +208,9 @@ class Meta7 {
     /* sample mode: switches, budgets, Yes and Undo run against the sample writer (nothing is sent); meta.js cleanup puts the door back */
     if (isSample()) { setWriter(sampleWrite); sampleObjects(this.rows); }
     const root = h('div', { class: 'l7 l7-meta l7-meta2' });
-    root.append(rise(this.kpis(), 0), rise(this.treeCard(), 1), h('div', { class: 'l7-pair' }, this.chartCard(), this.changesCard()));
+    /* the page's one question (DESIGN 5i); no glow hero: the tree stays the main block */
+    root.append(pageAsk({ q: 'Which Meta campaigns, ad sets and ads are making money, and what should change?' }),
+      rise(this.kpis(), 0), rise(this.treeCard(), 1), h('div', { class: 'l7-pair' }, this.chartCard(), this.changesCard()));
     this.el.replaceChildren(root);
     this.loadCalls();
   }
