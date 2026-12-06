@@ -238,7 +238,7 @@ export async function sayYes(call, onDone) {
       if (cl.error) { toast(cl.error, { tone: 'bad', ms: 8000 }); return; }
       onDone && onDone({ decision: null });
     }) : null);
-    onDone && onDone({ decision: 'yes', write_id: r.writeId, writes: r.writes, summary: r.summary, by: me() });
+    onDone && onDone({ decision: 'yes', write_id: r.writeId, writes: r.writes, summary: r.summary, by: me(), amount: c.do === 'budget' ? Math.round(+amountBox.value) || null : null });
   });
   return sh;
 }

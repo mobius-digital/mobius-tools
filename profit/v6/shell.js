@@ -428,7 +428,7 @@ function refreshButton(compact) {
 /** "Try the new look" (v6) or "New look" with the way back (v7). Per person; reloads into the other look. */
 function lookButton() {
   const on = isV7();
-  const b = h('button', { type: 'button', class: 'v7-look' + (on ? ' on' : ''), 'aria-pressed': String(on) }, ic('sparkle'), h('span', null, on ? 'New look' : 'Try the new look'));
+  const b = h('button', { type: 'button', class: 'v7-look' + (on ? ' on' : ''), 'aria-pressed': String(on), 'aria-label': 'New look' }, ic('sparkle'), h('span', null, on ? 'New look' : 'Try the new look'));
   tooltip(b, on ? 'You are on the new look. Click to go back to the current one.' : 'See the redesigned pages. Only you see it; click again to go back.');
   b.addEventListener('click', () => setLook(on ? 'v6' : 'v7'));
   return b;

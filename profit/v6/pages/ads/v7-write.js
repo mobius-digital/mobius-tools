@@ -29,7 +29,7 @@ function landed(o, r, plan) {
   o.onDone(ed.after);
   if (r.warn) toast(r.warn, { tone: 'bad', ms: 8000 });
   else if (r.caps && r.caps.length) toast('Past buyers cap set to ' + E.money(r.caps[0].cap, o.brand.currency) + ' a day on ' + r.caps.length + (r.caps.length === 1 ? ' set.' : ' sets.'), { ms: 6000 });
-  doneToast(r.summary, r.writes.length ? () => undoWrites(o.brand.id, r.writes, ok => { if (ok) o.onUndo(ed.before); }) : null);
+  doneToast(r.summary ? r.summary.charAt(0).toUpperCase() + r.summary.slice(1) : r.summary, r.writes.length ? () => undoWrites(o.brand.id, r.writes, ok => { if (ok) o.onUndo(ed.before); }) : null);
 }
 
 /** The switch on a Meta row. */
