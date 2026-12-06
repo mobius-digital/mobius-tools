@@ -9,7 +9,7 @@
    write.js names, so moves and new cards land exactly as they do from a brand's board. Sample mode: sample.js. */
 
 import { h } from '../../kit/v7-dom.js';
-import { pageAsk, stateBox, skeleton7 } from '../../kit/v7.js';
+import { stateBox, skeleton7 } from '../../kit/v7.js';
 import { isSample } from '../../data.js';
 import { setWriter } from '../../write.js';
 import { boardFor, photosFor } from '../creative/reads.js';
@@ -37,7 +37,8 @@ export default {
     const s = ctx.session || {};
     if (s.role === 'client' || s.asClient) { el.replaceChildren(h('div', { class: 'l7' }, stateBox({ kind: 'noaccess', title: 'Production is for the team', text: 'Your brand’s ads waiting for a yes are under Creative, Production.' }))); return; }
     const host = h('div', { class: 'pr' });
-    const page = h('div', { class: 'l7 l7-prod' }, pageAsk({ q: 'What the team is making, and what is late', a: 'Every brand’s ad cards from brief to live. Pick a brand to see only its cards, or Mine for your own.' }), host);
+    /* the board prints the page's one question itself (board7.js b7-head): no second copy here */
+    const page = h('div', { class: 'l7 l7-prod' }, host);
     el.replaceChildren(page);
     host.replaceChildren(skeleton7('tiles', { n: 5 }));
     /* the board works on a brand id: 'all' reads and shows every brand */

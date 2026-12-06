@@ -5,16 +5,17 @@
    Top to bottom:
      claim      one tile row: orders with an ad click (each once), orders the channels claim (each channel counts every
                 order it touched), counted twice, store orders in the range. Each opens the metric pop-up
-     combos     which channels reached the same orders, as an UpSet chart (kit comboBars: a dot per channel, bars by
-                orders). It replaced the Venn (12-06): a Venn reads for two or three channels at most and its areas
-                cannot be compared; the bars can, for any number of channels
+     venn       which of the top three channels reached the same buyers, as a Venn (kit venn: areas true to the counts,
+                the count in every region), the same regions as ranked bars beside it (Cole asked for the Venn, Dec 1)
+     combos     only with four or more channels: every combination as an UpSet chart (kit comboBars: a dot per
+                channel, bars by orders), since a Venn holds three at most
      paths      which channel came first: paths across more than one channel as ranked bars, click order
                 (pathRanking), beside each channel's own count
    Same read and numbers as the old look: /api/hub/paths, Triple Whale linear (all clicks). Nothing is worked out here
    beyond shares. */
 
 import { h } from '../../kit/v7-dom.js';
-import { card, tile, comboBars, rankBars, withTable, table7, metricPop, stackBar } from '../../kit/v7.js';
+import { card, tile, comboBars, rankBars, withTable, table7, metricPop, stackBar, venn } from '../../kit/v7.js';
 import { sourceLogo } from '../../icons.js';
 import { numText } from '../../kit/number.js';
 import * as M from '../../metrics.js';
@@ -87,6 +88,52 @@ function comboCard(P, when) {
   return c;
 }
 
+/** The Venn's numbers: the top three channels by orders touched, and each order once by exactly which of those three
+    it clicked (from paths.sets as read). Orders that clicked only other channels are counted apart. Pure. */
+export function vennRegions(paths) {
+  const cr = comboRows(paths, 1000);
+  const touched = {};
+  cr.rows.forEach(r => r.members.forEach(c => { touched[c] = (touched[c] || 0) + r.orders; }));
+  const top = Object.keys(touched).sort((a, b) => touched[b] - touched[a] || cr.channels.indexOf(a) - cr.channels.indexOf(b)).slice(0, 3);
+  const map = new Map();
+  let outside = 0;
+  cr.rows.forEach(r => {
+    const m = top.filter(c => r.members.includes(c));
+    if (!m.length) { outside += r.orders; return; }
+    const k = m.join('+'), x = map.get(k) || { members: m, orders: 0, revenue: 0 };
+    x.orders += r.orders; x.revenue = r.revenue != null && x.revenue != null ? x.revenue + r.revenue : null; map.set(k, x);
+  });
+  const regions = [...map.values()].sort((a, b) => b.orders - a.orders);
+  return { channels: top, touched, regions, outside, total: cr.total, more: cr.channels.length > 3 };
+}
+
+function vennCard(P, when) {
+  const vr = vennRegions(P);
+  if (vr.channels.length < 2 || !vr.regions.length) return null;
+  const drawn = vr.regions.reduce((t, r) => t + r.orders, 0);
+  const multi = vr.regions.filter(r => r.members.length > 1).reduce((t, r) => t + r.orders, 0);
+  const names = vr.channels.length === 3 ? vr.channels[0] + ', ' + vr.channels[1] + ' and ' + vr.channels[2] : vr.channels.join(' and ');
+  const c = card({ title: 'Shared buyers', win: when,
+    answer: multi ? `${count(multi)} of ${count(drawn)} orders (${pctText(multi / drawn)}) came from buyers who clicked ads on more than one of ${names}. Each of those channels counts the sale as its own.` : `No buyer clicked ads on more than one of ${names}.` });
+  const name = members => (members.length === 1 ? members[0] + ' only' : members.length === 3 ? 'All three' : members.join(' + '));
+  const sets = vr.channels.map(ch => ({ id: ch, label: ch, color: COLOR[ch] || 'var(--muted)', logo: LOGO_ID[ch] ? sourceLogo(LOGO_ID[ch], 16) : null }));
+  const pic = venn({ sets, label: 'Orders by the ad channels the buyer clicked', fmt: count,
+    regions: vr.regions.map(r => ({ members: r.members, value: r.orders, valueText: count(r.orders),
+      tip: { t: name(r.members), v: count(r.orders) + ' orders', s: pctText(r.orders / drawn) + ' of the orders drawn' + (r.revenue != null ? ', ' + money(r.revenue) + ' in sales' : '') } })) });
+  /* beside the picture, the same regions as ranked bars, so the numbers read without it (and by keyboard) */
+  const list = rankBars({ label: 'Orders by channels clicked', best: false, onPick: r => metricPop({ title: r.label, value: count(r.orders) + ' orders', win: when,
+    rows: [['Share of the orders drawn', pctText(r.orders / drawn)], r.revenue != null ? ['Sales on them', money(r.revenue)] : null].filter(Boolean),
+    text: r.members.length > 1 ? 'Buyers who clicked ads on all of these channels before they bought. Each channel claims the sale.' : 'Buyers who clicked ads on this channel only, of these three.' }),
+    rows: vr.regions.map(r => ({ label: name(r.members), value: r.orders, valueText: count(r.orders), sub: pctText(r.orders / drawn), members: r.members, orders: r.orders, revenue: r.revenue,
+      tip: { t: name(r.members), v: count(r.orders) + ' orders', s: pctText(r.orders / drawn) } })) });
+  c.append(h('div', { class: 'cu7-venn' }, pic, list));
+  const notes = [];
+  if (vr.outside > 0) notes.push(count(vr.outside) + ' more orders clicked only other ad channels and are not drawn; they are in the combinations below.');
+  notes.push('Circle sizes and overlaps are drawn to the order counts, from Triple Whale linear (all clicks).');
+  c.append(h('p', { class: 'cu7-note' }, notes.join(' ')));
+  return c;
+}
+
 function pathsCard(P, ov, when, mctx) {
   /* only paths across more than one channel: a single channel's orders are already a row in the combinations above */
   const rank = pathRanking(P, mctx, 50);
@@ -126,7 +173,11 @@ export function renderOverlapV7(page, ctx, P, ov, when) {
     answer: twice ? `The channels claim ${count(ov.claimed)} orders, but there were ${count(ov.real)}. That is ${count(twice)} extra claims (${pctText(twice / ov.real)} over the real count): the same orders counted again by a second channel.` : 'No order is claimed by more than one channel.' });
   claim.append(claimTiles(ov, when, P));
   put(claim, 12);
-  put(comboCard(P, when), 12);
+  /* Cole, Dec 1: "wants Venn diagrams". The top three channels as a Venn first; with four or more channels the
+     combination bars follow, since a Venn cannot hold them */
+  const vc = vennCard(P, when);
+  put(vc, 12);
+  if (!vc || vennRegions(P).more) put(comboCard(P, when), 12);
   const paths = pathsCard(P, ov, when, mctx), chans = channelsCard(ov, when);
   put(paths, chans ? 7 : 12); put(chans, paths ? 5 : 12);
   box.append(grid);
