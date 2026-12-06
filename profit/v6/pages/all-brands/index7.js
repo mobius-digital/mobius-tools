@@ -7,7 +7,7 @@
      Store MER        against goal, the whole width (ranked, furthest under first, the goal drawn as a dashed tick)
      Every brand      the wide table, worst first; a row opens the brand's Home */
 
-import { h } from '../../kit/v7-dom.js';
+import { h, ic } from '../../kit/v7-dom.js';
 import { card, tile, table7, rankBars, stateChip, stateBox, pageAsk, rise } from '../../kit/v7.js';
 import { numText } from '../../kit/number.js';
 import { NONE, relativeTime } from '../../fmt.js';
@@ -45,16 +45,13 @@ export function renderAllBrandsV7(el, ctx, d) {
   page.append(pageAsk({ q: 'Which brand needs me today?', a: bits.length ? bits.join('; ') + '.' : 'Every brand is at or over its goal and nothing waits on a yes.' }));
 
   const src = m => !m ? 'Not read' : m.state !== 'ok' && m.state !== 'partial_day' && m.stateNote ? m.stateNote : [m.source && m.source.name, m.asOf ? 'as of ' + relativeTime(m.asOf) : null].filter(Boolean).join(', ');
-  const tiles = h('div', { class: 'ag7-tiles four' },
+  const tiles = h('div', { class: 'ag7-tiles three' },
     tile({ label: 'Sales, 7 days', text: figText(T.week), win: src(T.week) }),
     tile({ label: 'Ad spend, 7 days', text: figText(T.spend), win: src(T.spend) }),
-    tile({ label: 'MER, 7 days', text: figText(T.mer), win: under.length ? many(under.length, 'brand under goal', 'brands under goal') : 'No brand under goal' }),
-    tile({ label: 'Waiting on a yes', text: d.waitingTotal == null ? 'Not read' : String(d.waitingTotal), win: 'Open Approvals', onClick: () => go(approvalsHref('')), aria: 'Waiting on a yes: ' + (d.waitingTotal ?? 'not read') + '. Open Approvals' }));
+    tile({ label: 'MER, 7 days', text: figText(T.mer), win: under.length ? many(under.length, 'brand under goal', 'brands under goal') : 'No brand under goal' }));
   const tilesAt = page.childNodes.length;  // the tiles go under the chart (below)
   const warn = [];
   if (d.failed && d.failed.length) warn.push('Not read just now: ' + d.failed.join(', ') + '. Those counts show 0.');
-  const missing = unread(rows);
-  if (missing.length) warn.push(missing.join(', ') + (missing.length === 1 ? ' is' : ' are') + ' not synced yet, so the totals can be more than the rows add up to.');
 
   const grid = h('div', { class: 'ag7-grid' });
   /* Store MER against goal: the whole width, furthest under first. The bar is MER as a share of the goal, so the
@@ -63,7 +60,7 @@ export function renderAllBrandsV7(el, ctx, d) {
   const noMer = rows.filter(r => r.mer == null);
   const withGoal = rows.filter(r => r.mer != null).map(r => ({ r, pct: r.goal ? r.mer / r.goal.value : null }))
     .sort((a, b) => (a.r.mer == null) - (b.r.mer == null) || (a.pct == null) - (b.pct == null) || (a.pct ?? 0) - (b.pct ?? 0) || String(a.r.name).localeCompare(String(b.r.name)));
-  const mc = card({ title: 'Store MER against goal', win: wk, cls: 'ag7-mer', answer: under.length ? 'Furthest under first. The dashed line is each brand’s goal.' : 'Every brand with a goal is at or over it.' });
+  const mc = card({ title: 'Store MER against goal', win: wk, cls: 'ag7-mer ag7-w7', answer: under.length ? 'Furthest under first. The dashed line is each brand’s goal.' : 'Every brand with a goal is at or over it.' });
   if (withGoal.length) {
     const top = Math.max(100, ...withGoal.map(w => (w.pct != null ? w.pct * 100 : 0)));
     const list = rankBars({ best: false, label: 'Store MER against goal', rows: withGoal.map(({ r, pct }) => ({
@@ -75,16 +72,25 @@ export function renderAllBrandsV7(el, ctx, d) {
     [...list.children].forEach((li, i) => { const p = withGoal[i].pct; li.classList.add(withGoal[i].r.mer == null ? 'nodata' : p == null ? 'nogoal' : p >= 1 ? 'at' : 'under'); });
     mc.append(list);
   } else mc.append(stateBox({ kind: 'empty', title: 'No MER yet', text: 'No brand has a 7 day Store MER to show.' }));
-  if (withGoal.length && noMer.length) mc.append(h('p', { class: 'ag7-nosync' }, many(noMer.length, 'brand', 'brands') + ' not synced yet: ' + noMer.map(r => r.name).join(', ') + '.'));
+  /* the other half of "who needs me": what waits on a yes, by brand, beside the chart */
+  const wsum = rows.reduce((t, r) => t + (r.waiting || 0), 0);
+  const across = d.waitingTotal != null && d.waitingTotal > wsum ? d.waitingTotal - wsum : 0;
+  const wc = card({ title: 'Waiting on a yes', win: d.waitingTotal == null ? 'Not read' : many(d.waitingTotal, 'row'), cls: 'ag7-w5', head: h('a', { class: 'l7-btn ag7-headbtn', href: approvalsHref('') }, h('span', null, 'Approvals'), ic('arrow')) });
+  const wl = waiting.map(r => h('a', { class: 'ag7-wl', href: r.waitingHref }, h('span', null, r.name), h('b', null, String(r.waiting))));
+  if (across) wl.push(h('a', { class: 'ag7-wl', href: approvalsHref('') }, h('span', null, 'Across brands'), h('b', null, String(across))));
+  wc.append(wl.length ? h('div', { class: 'ag7-wls' }, wl) : stateBox({ kind: 'empty', title: 'Nothing waits', text: 'No row waits on a yes.' }));
+  const top2 = h('div', { class: 'ag7-grid' }, mc, wc);
   /* the chart answers the question, so it leads; the totals sit under it */
-  page.insertBefore(rise(mc, 0), page.childNodes[tilesAt] || null);
-  page.insertBefore(rise(tiles, 0), mc.nextSibling);
+  page.insertBefore(rise(top2, 0), page.childNodes[tilesAt] || null);
+  page.insertBefore(rise(tiles, 0), top2.nextSibling);
 
   /* Every brand: the wide table, worst first (the model's order); a row opens the brand's Home */
   const tc = card({ title: 'Every brand', win: wk, cls: 'ag7-w12', answer: 'Store MER is store sales over all ad spend.' });
   const num = m => (ok(m) ? +m.value : null);
   const link = (n, href, word) => h('a', { class: 'ag7-link' + (n ? '' : ' zero'), href, 'aria-label': n + ' ' + word, onclick: e => e.stopPropagation() }, String(n));
   if (warn.length) tc.append(h('p', { class: 'ag7-warn in', role: 'status' }, warn.join(' ')));
+  const folded = rows.filter(r => r.mer == null && !r.waiting && !r.changes);
+  const shown = rows.filter(r => !folded.includes(r)).sort((a, b) => (b.waiting || 0) - (a.waiting || 0) || (a.mer == null) - (b.mer == null) || a.status.rank - b.status.rank);
   tc.append(table7({
     cols: [
       { key: 'name', label: 'Brand', fmt: (v, r) => h('span', null, h('span', { class: 'ag7-name' }, h('i', { style: r.color ? `--dot:${r.color}` : null, 'aria-hidden': 'true' }), h('span', null, v)), h('span', { class: 'ag7-sub' }, r.handsOff ? 'Hands off' : ''), r.status && r.status.text ? h('span', { class: 'ag7-sub ag7-ph' }, r.status.id === 'pending' ? 'Not synced' : r.status.id === 'met' ? 'At goal' : r.status.text) : null) },
@@ -96,10 +102,12 @@ export function renderAllBrandsV7(el, ctx, d) {
       { key: 'waiting', label: 'Waiting', num: true, keep: true, fmt: (v, r) => link(v, r.waitingHref, 'waiting') },
       { key: 'changes', label: 'Changes', num: true, fmt: (v, r) => link(v, r.changesHref, 'changes'), drop: true },
     ],
-    rows: rows.map(r => ({ ...r, today: num(r.metrics.today), week: num(r.metrics.week), spend: num(r.metrics.spend), rank: r.status.rank })),
+    rows: shown.map(r => ({ ...r, today: num(r.metrics.today), week: num(r.metrics.week), spend: num(r.metrics.spend), rank: r.status.rank })),
     total: { name: 'All brands', today: num(T.today), week: num(T.week), spend: num(T.spend), mer: num(T.mer), waiting: d.waitingTotal, changes: d.changesTotal, metrics: { today: T.today, week: T.week, spend: T.spend, mer: T.mer }, status: { tone: 'quiet', text: '' }, color: null, waitingHref: approvalsHref(''), changesHref: changesHref() },
     onRow: r => go(r.href),
   }));
+  if (folded.length) tc.append(h('p', { class: 'ag7-nosync' }, many(folded.length, 'brand', 'brands') + ' not synced yet, so the totals can be more than the rows add up to: ',
+    ...folded.flatMap((r, i) => [i ? ', ' : '', h('a', { class: 'ag7-link', href: r.href }, r.name)]), '.'));
   grid.append(tc);
   page.append(rise(grid, 1));
   el.replaceChildren(page);

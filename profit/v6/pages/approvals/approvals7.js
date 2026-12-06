@@ -116,7 +116,7 @@ function draw() {
   }
   if (elsewhere.length) {
     const c = card({ title: 'Creative and asks', answer: 'Review opens each card here. The rest open the page where they are done.', cls: 'ag7-w12' });
-    c.append(h('div', { class: 'ag7-rows two' }, elsewhere.map(r => otherRow(r, colorOf, act))));
+    c.append(h('div', { class: 'ag7-rows' }, elsewhere.map(r => otherRow(r, colorOf, act))));
     grid.append(c);
   } else if (!showMsgs) {
     grid.append(h('div', { class: 'ag7-w12' }, stateBox({ kind: 'filtered', title: 'Nothing of this kind', text: 'Nothing here waits for a yes.' })));
@@ -137,7 +137,7 @@ function sendRow(i, m, act, colorOf) {
   const st = statusOf(i);
   const done = what => changed(i, what);
   const acts = act ? h('div', { class: 'ag7-acts' },
-    btn(i.none ? 'Team post' : 'Send', { kind: laneOf(i) === 'ready' && !batchOf(P.ready || []).length ? 'yes' : '', onClick: () => sendSheet(i, done) }),
+    btn(i.none ? 'Team post' : 'Send', { kind: laneOf(i) === 'ready' && !batchOf(P.ready || []).length ? 'yes' : 'solid', onClick: () => sendSheet(i, done) }),  /* the row's yes: filled ink, ember stays on Send all */
     !i.none && i.kind === 'brief' ? btn('Edit', { onClick: () => editSheet(i, done) }) : null,
     i.kind === 'report' ? btn('Read', { onClick: () => readSheet(i, done) }) : null,
     canSkip(i, m.canSkipReports) ? btn('Do not send', { kind: 'quiet', onClick: skipIt(i, done) }) : null) : h('div', { class: 'ag7-acts' }, stateChip(null, st.text));
@@ -146,7 +146,7 @@ function sendRow(i, m, act, colorOf) {
       h('div', { class: 'ag7-top' }, brandTag(i.brand, colorOf(i.act_id)), h('span', { class: 'ag7-type' }, TYPE[typeOf(i)]), age(String(i.drafted_at || i.day || '').slice(0, 10)),
         laneOf(i) === 'check' ? h('span', { class: 'ag7-chip' + (i.hold || i.status === 'error' ? ' us' : '') }, st.text) : null),
       h('b', null, titleOf(i)),
-      h('small', null, subOf(i))),
+      h('small', null, String(subOf(i) || '').replace(/^./, c => c.toUpperCase()))),
     acts);
 }
 function readRow(i, m, act, colorOf) {

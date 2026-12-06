@@ -31,7 +31,7 @@ function steps(o) {
   const sp = o.sign_pay || {}, c = o.connect || {}, b = o.brief || {}, a = o.assets || {};
   /* done = all of it, half = some of it (Connected 1 of 3), so a partly done step never reads as untouched */
   const st = (done, text, half) => h('span', { class: 'ag7-step' + (done ? ' done' : half ? ' half' : ''), role: 'listitem', 'aria-label': text + (done ? ', done' : half ? ', partly done' : ', not yet') },
-    h('i', { class: 'ag7-dot', 'aria-hidden': 'true' }, done ? ic('check') : null), h('span', { class: 'ag7-lbl' }, text));
+    h('i', { class: 'ag7-dot', 'aria-hidden': 'true' }, done ? ic('check') : null), h('span', { class: 'ag7-lbl' }, ...String(text).split(/ (?=\d)/).map((t, k) => (k ? h('small', null, t) : t))));
   const list = [sp.used !== false ? st(!!sp.signed, 'Signed') : null, sp.used !== false ? st(!!sp.paid, 'Paid') : null,
     c.total ? st(c.done >= c.total, 'Connected ' + (c.done || 0) + ' of ' + c.total, c.done > 0) : null,
     b.total ? st(b.answered >= b.total, 'Brief ' + (b.answered || 0) + ' of ' + b.total, b.answered > 0) : null,
@@ -87,13 +87,13 @@ export function renderClientsV7(el, ctx, d) {
     const sc = card({ title: 'Setting up', answer: 'New clients still on their onboarding link.' });
     sc.append(h('div', { class: 'ag7-rows' }, setup.map(r => h('div', { class: 'ag7-row' },
       h('div', { class: 'ag7-what' }, h('b', null, r.name), h('small', null, [r.setup.contact, r.setup.days != null ? 'sent ' + many(r.setup.days, 'day') + ' ago' : null, r.setup.waiting_on ? 'waiting on ' + (r.setup.waiting_on === 'client' ? 'them' : 'us') : null].filter(Boolean).join(', ')), steps(r.setup)),
-      h('div', { class: 'ag7-acts' }, linkBtn('Open', r.homeHref))))));
+      h('div', { class: 'ag7-acts' }, linkBtn('Open setup', r.homeHref))))));
     side.append(sc);
   }
   const qc = card({ title: 'Not signing in', id: 'ag7-quiet', answer: quiet.length || noLogin.length ? 'Never signed in, or not in the last two weeks. Worth a nudge on the next call.' : null });
   qc.append(quiet.length || noLogin.length ? h('div', { class: 'ag7-rows tight' },
     ...quiet.map(({ p, r }) => h('div', { class: 'ag7-row' }, h('div', { class: 'ag7-what' }, h('b', null, p.name || p.email), h('small', null, r.name + ', ' + seen(p, today))),
-      h('div', { class: 'ag7-acts' }, linkBtn('Open', r.homeHref)))),
+      h('div', { class: 'ag7-acts' }, linkBtn('Open the brand', r.homeHref)))),
     ...noLogin.map(r => h('div', { class: 'ag7-row' }, h('div', { class: 'ag7-what' }, h('b', null, r.name), h('small', null, 'No client login yet')),
       h('div', { class: 'ag7-acts' }, linkBtn('Invite', INVITE_HREF)))))
     : stateBox({ kind: 'empty', title: 'Everyone looks in', text: 'Every client login signed in within two weeks.' }));
@@ -102,9 +102,8 @@ export function renderClientsV7(el, ctx, d) {
   grid.append(ac, side);
 
   /* Every client: setting up and waiting on us first (the model's order); a row opens the client's sheet */
-  const seats = m.rows.reduce((t, r) => t + r.people.length, 0);
   const newBtn = h('a', { class: 'l7-btn ag7-headbtn', href: NEW_CLIENT_HREF, title: 'Opens New client in v5' }, h('span', null, 'New client'), ic('arrow'));
-  const tc = card({ title: 'Every client', head: newBtn, cls: 'ag7-w12', answer: many(c.running, 'client', 'clients') + ' running' + (c.paused ? ' (' + c.paused + ' paused, not listed)' : '') + ', ' + many(c.logins, 'person', 'people') + ' can sign in' + (seats > c.logins ? ' (' + seats + ' logins: ' + (seats - c.logins === 1 ? 'one person is' : (seats - c.logins) + ' people are') + ' on more than one client)' : '') + ', ' + c.recent + ' looked this week. Setting up and waiting on us first; tap a client for who can sign in.' });
+  const tc = card({ title: 'Every client', head: newBtn, cls: 'ag7-w12', answer: many(c.running, 'client', 'clients') + ', ' + many(c.logins, 'person', 'people') + ' can sign in, ' + c.recent + ' looked this week.' });
   const asks = r => (r.us ? h('span', { class: 'ag7-chip us' }, r.us + ' on us') : r.client ? h('span', { class: 'ag7-chip' }, r.client + ' on them') : h('span', { class: 'ag7-chip none' }, 'None'));
   tc.append(table7({
     cols: [
@@ -119,6 +118,7 @@ export function renderClientsV7(el, ctx, d) {
     rows: m.rows.map(r => ({ ...r, logins: r.people.length, open: r.us * 10 + r.client })),
     onRow: r => openClient(r, today),
   }));
+  if (c.paused) tc.append(h('p', { class: 'ag7-nosync' }, many(c.paused, 'paused client is', 'paused clients are') + ' not listed.'));
   grid.append(tc);
   page.append(rise(grid, 1));
   el.replaceChildren(page);
