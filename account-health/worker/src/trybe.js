@@ -227,7 +227,7 @@ export async function trybeView(env, d, act, { client = false, today } = {}) {
     byId.set(id, g);
   }
   const row = s => ({ sub_id: s.sub_id, trybe_id: s.trybe_id, creator_id: s.creator_id, creator: s.creator || 'Creator', product: s.product || '', program: s.program || '', angle: s.angle || '', thumb: s.thumb || null, media: s.media });
-  const where = g => { const a = (g.list || []).find(x => x.status === 'ACTIVE') || (g.list || [])[0]; return a ? { adset: a.adset || '', campaign: a.campaign || '' } : {}; };
+  const where = g => { const a = (g.list || []).find(x => x.status === 'ACTIVE') || (g.list || [])[0]; return a ? { adset: a.adset || '', campaign: a.campaign || '', ad_id: a.ad_id ? String(a.ad_id) : null } : {}; };
   const num = g => ({ ads: g.ads, on: g.on, spend: round2(g.spend), orders: round2(g.orders), revenue: round2(g.revenue), cpa: g.orders > 0 ? round2(g.spend / g.orders) : null, roas: g.spend > 0 ? round2(g.revenue / g.spend) : null });
 
   /* Live: approved videos whose ads spent in the window. */

@@ -1238,10 +1238,10 @@ export function field({ label, type = 'text', value = '', hint, options = [], di
 /* ---------- table view ---------- */
 /** Every chart has a table view (DESIGN 5g): a Chart / Table switch above it, the table built only when asked for.
     table: { cols, rows, total } for table7 (compact rows). */
-export function withTable(chart, table, { label = 'Show as' } = {}) {
+export function withTable(chart, table, { label = 'Show as', chartLabel = 'Chart' } = {}) {
   const box = h('div', { class: 'l7-view' });
   let tbl = null;
-  const sw = seg({ items: ['Chart', 'Table'], value: 'Chart', label, onChange: v => {
+  const sw = seg({ items: [chartLabel, 'Table'], value: chartLabel, label, onChange: v => {
     if (v === 'Table') { if (!tbl) { const cols = table.cols.some(c => c.keep) ? table.cols : (() => { let k = 0; return table.cols.map(c => (c.num && k++ < 2 ? { ...c, keep: true } : c)); })(); tbl = table7({ density: 'compact', ...table, cols }); } box.replaceChildren(tbl); } else box.replaceChildren(chart);
   } });
   box.append(chart);

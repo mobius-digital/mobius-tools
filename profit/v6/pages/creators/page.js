@@ -37,6 +37,8 @@ export function syncOnRefresh({ alive = ALIVE, v7 = isV7(), sendFn = send } = {}
 }
 if (typeof addEventListener === 'function') addEventListener('lx:refresh', () => { syncOnRefresh(); });
 /** The error is the last asked brand's (SYNC.last.act): a page drawn for another brand drops it. */
+/** The new look's own mount (v7.js) marks the page on screen, so the top Refresh still asks Trybe first. */
+export const setAlive = v => { ALIVE = !!v; };
 export function clearSyncErrorFor(act) { if (SYNC.error && (!SYNC.last || SYNC.last.act !== act)) SYNC.error = null; }
 const TABS = [['review', 'To review'], ['videos', 'Videos'], ['people', 'People']];
 

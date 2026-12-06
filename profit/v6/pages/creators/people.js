@@ -6,6 +6,7 @@
 import { fixedLine } from '../../sources.js';
 import { h, swap, empty, pill, miniBullet } from '../../kit.js';
 import { money, num } from '../../fmt.js';
+import { renderCreatorsV7, cleanupCreatorsV7 } from './v7.js';
 import { mount, cleanup, src } from './page.js';
 import { personRow } from './model.js';
 import { isV7 } from '../../look.js';
@@ -53,6 +54,6 @@ export default {
   controls: [],
   /* the v7 attribution line: sales, cost per sale and ROAS are Triple Whale, last platform click */
   attrLine: fixedLine('tw_pixel'),
-  render(el, ctx) { mount(el, ctx, 'people', drawPeople); },
-  cleanup,
+  render(el, ctx) { if (isV7()) { renderCreatorsV7(el, ctx, 'people'); return; } mount(el, ctx, 'people', drawPeople); },
+  cleanup() { cleanupCreatorsV7(); cleanup(); },
 };

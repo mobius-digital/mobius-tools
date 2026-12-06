@@ -288,7 +288,14 @@ export async function planBrand(env, d, act, { today, cfg } = {}) {
   }
   return { act, today, goal, cbo, campaign: { id: String(camp.id), name: camp.name, status: camp.effective_status }, pool: pool ? { id: String(pool.id), name: pool.name, live: liveIn(String(pool.id)).length } : null,
     cfg, counts: { ads: rows.length, live: rows.filter(r => r.live).length, tagged: rows.filter(r => r.creator).length, untagged: rows.filter(r => r.live && !r.creator).map(r => r.name).slice(0, 10) },
-    sets: setView, moves, keeps, proposals, drafts, builds, notes, nextState };
+    sets: setView, live_ads: liveAdsView(rows), moves, keeps, proposals, drafts, builds, notes, nextState };
+}
+
+/** The live ads in the creator campaign, for Locus Creators (v7): which creator, which set, 7 and 60 day spend and
+    sales (Triple Whale lastPlatformClick). Ids and names only, never a creator's pay. Capped at 150. */
+export function liveAdsView(rows = []) {
+  return rows.filter(r => r.live).sort((a, b) => (b.s7 || 0) - (a.s7 || 0)).slice(0, 150).map(r => ({ id: r.id, name: r.name, adset: r.adset, set_name: r.set_name,
+    creator: r.creator || null, s7: r2(r.s7 || 0), o7: r.o7 || 0, v7: r2(r.v7 || 0), s60: r2(r.s60 || 0), o60: r.o60 || 0, age: r.age ?? null, past_wait: !!r.past_wait, beating: !!r.beating }));
 }
 
 /* ---------- suggestions: the plan as one flat list the reviews read ---------- */
@@ -379,7 +386,7 @@ export async function handleCreatorEngine(request, env, url, path, json, h) {
       let run = safeJson(await getSetting(env, runKey(act)), null);
       if (url.searchParams.get('fresh') === '1' || !run || run.today !== today || !Array.isArray(run.suggestions)) run = await runBrand(env, h.deps, act, { today, cfg });
       return json({ act, mode: cfg.mode, at: run.at, today: run.today || today, goal: run.goal ?? null, error: run.error || null,
-        campaign: run.campaign || null, pool: run.pool || null, suggestions: run.suggestions || [], builds: run.builds || [], drafts: run.drafts || [], notes: run.notes || [],
+        campaign: run.campaign || null, pool: run.pool || null, cbo: !!run.cbo, sets: run.sets || [], live_ads: run.live_ads || [], counts: run.counts || null, suggestions: run.suggestions || [], builds: run.builds || [], drafts: run.drafts || [], notes: run.notes || [],
         how: 'Suggestions only: Locus changed nothing. Show each as a Yes/No row; on a yes apply it with Locus meta_write (a move = copy the ad, then pause the original) with client_why.' });
     }
     if (path === '/api/creator-engine' && request.method === 'GET') return json({ act, cfg: await readCfg(env, act), run: safeJson(await getSetting(env, runKey(act)), null), rules: { graduate_at: GRADUATE_AT, wait_days: WAIT_DAYS, load_window: LOAD_WINDOW, raise_pct: RAISE_PCT } });
