@@ -32,6 +32,7 @@ import { okN, money, cents, count, ratio, isPhone, short, openMetric } from '../
 import { stepPeriod, periodName, withStart, latestPeriod, nextName, addDays, reportState, bestAds, platformRows, spendUnread, addsUpLine, isPlatformChange, weekBuckets, plainNote, liveMoved, FROZEN_MODEL } from './model.js';
 import { panelModel, makeActions, madeWords, previewUrl, channelWords, MAX_READ, AI_NOTE } from './panel.js';
 import { reportFrozen } from './reads.js';
+import { adThumbs } from '../customers/reads.js';
 import { addReport7Css } from './style7.js';
 
 const KIND = { weekly: 'Weekly report', monthly: 'Monthly report' };
@@ -51,9 +52,9 @@ const pctTxt = x => (okN(x) ? (x * 100).toFixed(x < 0.1 ? 2 : 1) + '%' : 'No dat
 function change(cur, prev, unit, { better = 'up' } = {}) {
   if (!okN(cur) || !okN(prev) || !prev) return null;
   const d = cur / prev - 1;
-  if (Math.abs(d) < 0.005) return stateChip(null, 'Flat on the ' + unit + ' before');
+  if (Math.abs(d) < 0.005) return stateChip(null, h('span', null, 'Flat', h('span', { class: 'rp7-lng' }, ' on the ' + unit + ' before')));
   const good = better === 'down' ? d < 0 : d > 0;
-  return stateChip(good ? 'good' : 'bad', (d > 0 ? 'Up ' : 'Down ') + Math.abs(Math.round(d * 100)) + '% on the ' + unit + ' before');
+  return stateChip(good ? 'good' : 'bad', h('span', null, (d > 0 ? 'Up ' : 'Down ') + Math.abs(Math.round(d * 100)) + '%', h('span', { class: 'rp7-lng' }, ' on the ' + unit + ' before')));
 }
 
 /** renderReport7(root, ctx, d, { team, kind, layoutButton, shareButton, refresh, sample }): appends the page and sets the head. */
@@ -66,7 +67,10 @@ export function renderReport7(root, ctx, d, opt) {
   const model0 = d.useFrozen ? modelLabel(FROZEN_MODEL, 'meta') : modelLabel(ctx.attribution, 'meta');
   const src0 = d.useFrozen ? (d.sent ? 'Report as sent' : 'Report draft') : d.store.source ? d.store.source.name : 'Store';
   /* Share (picture, PDF) sits in the hero beside Every report: the head has no room for both on v7 */
+  /* Report layout sits in the hero too (12-06 audit): in the top bar it cut off at 768 and squeezed the brand chip to "N..." at 390 */
+  S.layout = team ? opt.layoutButton(d) : null;
   S.share = opt.shareButton({ page: true, title: KIND[kind] + ', ' + d.name, range: d.win.dates, source: `Store: ${src0} · Spend: each platform · Sales: ${model0}`, brand: d.b.name, target: () => page });
+  if (S.share && !S.share.getAttribute('aria-label')) S.share.setAttribute('aria-label', 'Share'); // the word hides on a phone
   const order = layoutOrder(d.layout, 'page', { client: !team });
   const top = order.filter(k => BLOCK[k] && BLOCK[k].zone === 'top');
   page.append(h('p', { class: 'rp7-ask' }, h('b', null, `How did ${kind === 'monthly' ? 'the month' : 'the week'} go${team ? ', and what do we tell the client' : ''}?`)));
@@ -114,8 +118,7 @@ export function renderReport7(root, ctx, d, opt) {
     sources: d.useFrozen ? [{ id: 'app', name: storeSrc, asOf: d.frozen.generatedAt, state: 'ok' }]
       : [{ id: d.store.source ? d.store.source.id : 'shopify', name: storeSrc, asOf: d.store.asOf, state: d.store.state }, { id: 'meta', name: 'Meta', asOf: d.spend.asOf, state: d.spend.state }],
     ownPeriod: { label: d.name, reason: 'Reports go by full week or full month' },
-    phoneAction: team ? opt.layoutButton(d, { phone: true }) : null,
-    actions: [team ? opt.layoutButton(d) : null].filter(Boolean),
+    actions: [],
   });
 }
 
@@ -136,7 +139,7 @@ function hero(S, withTiles) {
   const head = h('div', { class: 'rp7-hhead' },
     h('p', { class: 'rp7-eye' }, KIND[d.p.kind], ' · ', d.b.name),
     h('div', { class: 'rp7-period' }, step(prev, -1), h('h2', { class: 'rp7-pname' }, d.name), step(next, 1),
-      S.team || d.sent ? h('span', { class: 'rp7-st' + (stateTone ? ' ' + stateTone : st.tone === 'warn' ? ' warn' : '') }, st.tone === 'good' ? ic('check') : st.tone === 'warn' ? ic('clock') : null, st.text) : null, h('span', { class: 'rp7-hact' }, everyBtn(S), S.share)));
+      S.team || d.sent ? h('span', { class: 'rp7-st' + (stateTone ? ' ' + stateTone : st.tone === 'warn' ? ' warn' : '') }, st.tone === 'good' ? ic('check') : st.tone === 'warn' ? ic('clock') : null, st.text) : null, h('span', { class: 'rp7-hact' }, everyBtn(S), S.layout, S.share)));
   const prevV = s.compare && okN(s.compare.value) ? s.compare.value : null;
   const big = h('div', { class: 'l7-hero-n rp7-big' }, fig(s.value, money, { cls: 'l7-hn', label: 'Store sales' }), change(s.value, prevV, S.unit));
   const say = sentence(S);
@@ -177,7 +180,10 @@ function bars(S) {
       tip: { t: dow(x.date) + ', ' + md(x.date), v: money(x.value), s: okN(pv) ? 'Same day before ' + money(pv) : null } };
   });
   const legend = [h('span', null, h('i', { class: 'sw' }), d.win.dates), pd && s.length <= 14 ? h('span', null, h('i', { class: 'ds' }), datesLabel(d.prevP.from, d.prevP.to) + (pd.live ? ' (live)' : '')) : null, h('span', null, h('i', { class: 'sb' }), 'Best day')];
-  return h('div', { class: 'rp7-bars' }, barChart({ points, axis: short, legend, height: isPhone() ? 180 : 200, labelEvery: monthly ? (isPhone() ? 7 : 3) : 1 }));
+  /* the same days as a table (Chart / Table), so every number on the chart can be read exactly */
+  const tbl = { cols: [{ key: 'day', label: 'Day', sort: false }, { key: 'sales', label: 'Store sales', num: true, fmt: money, keep: true }, ...(pd ? [{ key: 'prev', label: 'Same day before', num: true, fmt: v => (okN(v) ? money(v) : ''), keep: true }] : [])],
+    rows: s.map((x, i) => ({ day: dow(x.date) + ', ' + md(x.date), sales: x.value, prev: pd && pd.series[i] ? pd.series[i].value : null })) };
+  return h('div', { class: 'rp7-bars' }, withTable(barChart({ points, axis: short, legend, height: isPhone() ? 180 : 200, labelEvery: monthly ? (isPhone() ? 7 : 3) : 1 }), tbl));
 }
 function tiles(S) {
   const { d } = S;
@@ -336,6 +342,14 @@ function paceCard(S) {
   const c = card({ title: weekly ? `${mName} so far` : okN(sales.plan) && sales.plan > 0 ? `${mName} against plan` : `${mName} without a plan`, win: weekly ? datesLabel(d.pm.from, d.pm.to) : null, answer, cls: 'rp7-pace' });
   c.dataset.k = 'month_pace';
   const list = h('div', { class: 'rp7-pacel' });
+  /* no plan for the month: the money so far as two plain figures, never empty tracks with a tick */
+  if (!rows.some(r => okN(r.plan) && r.plan > 0)) {
+    list.classList.add('rp7-pacel-np');
+    for (const r of rows) list.append(h('div', { class: 'rp7-pnp' }, h('span', { class: 'rp7-mini' }, r.label + (weekly ? ' so far' : '')), h('b', { class: 'num' }, okN(r.value) ? money(r.value) : 'Not read')));
+    c.append(list);
+    if (S.team) c.append(h('p', { class: 'rp7-note' }, `Set ${mName}'s plan on Plan to see the pace here.`));
+    return c;
+  }
   for (const r of rows) {
     const has = okN(r.value) && okN(r.plan) && r.plan > 0;
     const f = has ? Math.min(1.2, r.value / r.plan) : 0;
@@ -486,9 +500,11 @@ function adsCard(S) {
       text: st.state === 'error' ? (team ? plainNote(st.stateNote, 'the ads') || 'Try again in a moment.' : '') : meta && meta.value >= 50 ? `Meta spent ${money(meta.value)} in these dates, but no ads came back.` : 'Nothing spent $50 or more in these dates.' }));
     return c;
   }
-  const grid = h('ul', { class: 'rp7-adg' });
+  const grid = h('ul', { class: 'rp7-adg', style: `--n:${Math.min(4, list.length) || 1};--n2:${list.length === 1 ? 1 : 2}` });
   for (const a of list) {
-    const pic = a.thumb ? h('img', { src: a.thumb, alt: '', loading: 'lazy', referrerpolicy: 'no-referrer' }) : h('span', { class: 'rp7-noimg' }, ic(a.mediaType === 'video' ? 'video' : 'image'));
+    /* no picture in the row: a marked slot that says so (never a bare empty frame); the creative read fills it after paint */
+    const pic = a.thumb ? h('img', { src: a.thumb, alt: '', loading: 'lazy', referrerpolicy: 'no-referrer' })
+      : h('span', { class: 'rp7-noimg', 'data-ad': a.id || '' }, ic(a.mediaType === 'video' ? 'video' : 'image'), h('small', null, a.mediaType === 'video' ? 'Video, no preview from Meta' : 'No preview from Meta'));
     const m3 = useCpa ? ['CPA', okN(a.cpa) ? cents(a.cpa) : 'No sales'] : ['ROAS', okN(a.roas) ? ratio(a.roas) : 'No sales'];
     const ok = goal && okN(goal.value) ? (useCpa ? okN(a.cpa) && a.cpa <= goal.value : okN(a.roas) && a.roas >= goal.value) : null;
     grid.append(h('li', { class: 'rp7-ad' }, playThumb(a, pic, 'rp7-th'),
@@ -497,11 +513,35 @@ function adsCard(S) {
           h('div', null, h('dt', null, m3[0]), h('dd', { class: 'num' }, m3[1]))),
         ok == null ? null : stateChip(ok ? 'good' : 'bad', ok ? (useCpa ? 'Under' : 'Above') + ' the goal' : (useCpa ? 'Over' : 'Under') + ' the goal'))));
   }
+  const missing = list.filter(a => !a.thumb && a.id).map(a => String(a.id));
+  if (missing.length) adThumbs(missing).then(m => { grid.querySelectorAll('.rp7-noimg[data-ad]').forEach(n => { const t = m[n.dataset.ad]; if (t) n.replaceWith(h('img', { src: t, alt: '', loading: 'lazy', referrerpolicy: 'no-referrer' })); }); }).catch(() => {});
   c.append(grid, h('p', { class: 'rp7-note' }, `Meta ads by spend · Sales: ${modelLabel(top.attribution || d.attr, 'meta')}${goal && okN(goal.value) ? ' · Goal ' + (useCpa ? cents(goal.value) + ' CPA' : ratio(goal.value) + ' ROAS') : ''}.`));
   return c;
 }
 
 /* ---------- What we changed ---------- */
+/* a change log line in plain words: the object's name already shows under it, so it is dropped here */
+const KIND_NOUN = { campaign: 'campaign', adset: 'ad set', 'ad set': 'ad set', ad: 'ad' };
+export function plainChange(text) {
+  let t = String(text || '').trim();
+  let undone = false;
+  const u = t.match(/^undone:\s*(.*)$/i); if (u) { undone = true; t = u[1]; }
+  const bud = t.match(/budget[^$]*\$([\d,.]+)(?:\/day)?\s+to\s+\$([\d,.]+)/i) || t.match(/^\$([\d,.]+)\/day\s+to\s+\$([\d,.]+)/i);
+  if (bud) {
+    const a = +bud[1].replace(/,/g, ''), b = +bud[2].replace(/,/g, '');
+    if (undone) return `Put the budget back to $${bud[1]} a day`;
+    return `${b >= a ? 'Raised' : 'Lowered'} the budget from $${bud[1]} to $${bud[2]} a day`;
+  }
+  const onoff = t.match(/^turn (on|off)\s+(campaign|ad set|adset|ad)\b/i);
+  if (onoff) {
+    const noun = KIND_NOUN[onoff[2].toLowerCase()] || onoff[2];
+    const on = onoff[1].toLowerCase() === 'on';
+    return undone ? `Turned the ${noun} back ${on ? 'off' : 'on'}` : `Turned ${on ? 'on' : 'off'} the ${noun}`;
+  }
+  t = t.replace(/\s*"[^"]*"/g, '').replace(/:\s*(on|off)\s+to\s+(on|off)\s*$/i, '').replace(/\s{2,}/g, ' ').replace(/:\s*$/, '').trim();
+  t = plainStatus(t);
+  return undone ? 'Undid: ' + t.charAt(0).toLowerCase() + t.slice(1) : t;
+}
 function changesCard(S) {
   const { d, team } = S;
   const all = changeSplit(d.ch.rows || []).all;
@@ -517,7 +557,7 @@ function changesCard(S) {
   c.append(h('ol', { class: 'rp7-chl' }, mine.slice(0, 8).map(r => h('li', null,
     h('span', { class: 'rp7-chd num' }, when(r.at)),
     h('span', { class: 'rp7-chm', 'aria-hidden': 'true' }, svgNode(sourceLogo(r.objectType && /google/i.test(r.objectType) ? 'google' : 'meta', 16))),
-    h('div', { class: 'rp7-cht' }, h('b', null, plainStatus(r.summary || r.category || 'Change')), h('span', { class: 'rp7-mini' }, [r.objectName, team ? r.actor : 'Our team'].filter(Boolean).join(' · ')), r.clientWhy ? h('span', { class: 'rp7-why' }, r.clientWhy) : null)))));
+    h('div', { class: 'rp7-cht' }, h('b', null, plainChange(r.summary || r.category || 'Change')), h('span', { class: 'rp7-mini' }, [r.objectName, team ? r.actor : 'Our team'].filter(Boolean).join(' · ')), r.clientWhy ? h('span', { class: 'rp7-why' }, r.clientWhy) : null)))));
   if (team && mine.length > 8) c.append(h('a', { class: 'rp7-more-l', href: `#/brand/${encodeURIComponent(d.b.slug)}/changes/index` }, `See all ${mine.length} team changes`, ic('chevron-right')));
   return c;
 }

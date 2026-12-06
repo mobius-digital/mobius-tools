@@ -114,7 +114,7 @@ await ok('website, new look: the Store question, the sentence, one tile row, pag
   assert.ok(root, 'the new page draws');
   const kids = root.children.filter(c => c.nodeType === 1);
   assert.equal(kids[0].className, 'st7-ask');
-  assert.match(text(kids[0]), /^Is the shop selling, and what is selling\?$/);
+  assert.match(text(kids[0]), /^Which pages turn visits into orders\?$/);
   assert.equal(kids[1].className, 'st7-say');
   assert.equal(text(kids[1]), MD.websiteSentence(d.funnel, { pct: v => numText(v, 'pct') }));
   assert.equal(byCls(root, 'st7-tiles').length, 1, 'one row of tiles');
@@ -127,7 +127,7 @@ await ok('website, new look: the Store question, the sentence, one tile row, pag
   assert.deepEqual(conv, [...conv].sort((a, b) => b - a), 'ranked by conversion');
   assert.ok(cards.some(c => /st7-detail/.test(c.className)), 'the open page beside the list');
   assert.equal(cards.filter(c => /^Conversion by (day|device)/.test(text(c))).length, 0, 'devices and days moved to Funnel');
-  assert.match(text(root), /is on Funnel\./);
+  assert.doesNotMatch(text(root), /is on Funnel\./, 'no stray pointer line under the page');
   assert.equal(pickers(root).filter(n => n.attrs['aria-label'] === 'Website view').length, 0, 'no view picker');
   assert.deepEqual(W7.convertible([{ sessions: 5, conversion: 0.5 }, { sessions: 900, conversion: 0.02 }, { sessions: 400, conversion: 0.04 }]).map(r => r.sessions), [400, 900], 'a page needs enough visits to rank');
 });
@@ -171,12 +171,14 @@ await ok('funnel page: the biggest drop in words, the kit funnel with a table vi
   const root = byCls(el, 'st7')[0];
   assert.ok(root);
   if (d.funnel.state === 'ok') {
-    assert.match(text(root), /^Is the shop selling, and what is selling\?Where visits drop/);
+    assert.match(text(root), /^Where do visitors drop before they buy\?Where visits drop/);
     const cards = byCls(root, 'l7-card');
     assert.match(text(cards[0]), /^Where visits drop/);
-    assert.ok(/st7-w12/.test(cards[0].className), 'the funnel opens the page, wide');
-    assert.equal(byCls(root, 'l7-fun').length, 1, 'the kit funnel');
-    assert.match(text(cards[0]), /Fix this firstAbout \d[\d,]* orders/, 'the biggest leak named beside it');
+    assert.ok(/st7-w8/.test(cards[0].className), 'the funnel opens the page, wide');
+    assert.equal(byCls(root, 'st7-nf').length, 1, 'a narrowing funnel');
+    assert.equal(byCls(cards[0], 'st7-nf-drop big').length + byCls(cards[0], 'big').length >= 1, true, 'the biggest drop marked');
+    assert.match(text(cards[1]), /^Fix this first.*About \d[\d,]* orders/, 'the biggest leak in its own card beside it, not nested');
+    assert.ok(/st7-fix/.test(cards[1].className), 'the ember card');
     assert.ok(cards.some(c => /^The steps by device/.test(text(c))), 'steps by device');
     assert.ok(cards.some(c => /^The steps by landing page/.test(text(c))), 'steps by landing page');
     assert.ok(cards.some(c => /^Conversion by source/.test(text(c))), 'conversion by source');
@@ -192,12 +194,11 @@ await ok('products, new look: the Store question, what moved (more, less, runnin
   const { el, d } = await draw(products, true);
   const root = byCls(el, 'st7')[0];
   assert.ok(root);
-  assert.match(text(byCls(root, 'st7-ask')[0]), /^Is the shop selling, and what is selling\?$/);
+  assert.match(text(byCls(root, 'st7-ask')[0]), /^What sells, what is rising, and what is running out\?$/);
   assert.equal(byCls(root, 'st7-tiles').length, 0, 'no tile row: the page opens on what moved');
   const cards = byCls(root, 'l7-card');
-  assert.match(text(cards[0]), /^Selling more/);
-  assert.match(text(cards[1]), /^Selling less/);
-  if (d.stock.state === 'ok') assert.match(text(cards[2]), /^Running out/);
+  assert.match(text(cards[0]), /^What moved.*Selling more.*Selling less/, 'more and less in one card');
+  if (d.stock.state === 'ok') { assert.match(text(cards[1]), /^Running out/); assert.match(text(cards[1]), /Turn off its ads/, 'an out of stock product with ad spend can turn its ads off'); }
   const all = cards.find(c => /^Every product/.test(text(c)));
   assert.ok(all && byCls(all, 'l7-t').length + all.all(n => n.tagName === 'TABLE').length >= 1, 'every product in a table');
   assert.equal(pickers(root).filter(n => /tbl-chooser|tbl-views/.test(n.className)).length, 0, 'no column picker');

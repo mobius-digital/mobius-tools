@@ -53,6 +53,7 @@ import { numText } from '../../kit/number.js';
 import { grainFor } from '../../kit/grain.js';
 import { CSS } from './styles.js';
 import { isV7 } from '../../look.js';
+import { sampleThumb } from '../creative/ww/sample.js';
 
 /* the frozen copy's name: sent, or the draft that will be sent */
 const asSent = d => (d.sent ? 'Report as sent' : 'Report draft');
@@ -149,7 +150,8 @@ export function reportPage(kind) {
       /* thumbnails for the ads that spent most (the ad creative read, GET); an ad without one keeps the placeholder */
       if (adList && adList.rows && adList.rows.length) {
         const top = adList.rows.slice().sort((x, y) => (y.spend || 0) - (x.spend || 0)).slice(0, 12).map(a => a.id);
-        const cre = await adCreatives(top).catch(() => new Map());
+        /* sample: the fictional ad pictures the other sample pages use, never colored placeholders */
+        const cre = isSample() ? new Map(top.map((id, i) => [id, sampleThumb({ id }, i)])) : await adCreatives(top).catch(() => new Map());
         if (cre.size) adList.rows = adList.rows.map(a => (cre.has(a.id) && cre.get(a.id).thumb ? { ...a, thumb: cre.get(a.id).thumb } : a));
       }
       const adGoal = await goalFor(b, 'cpa', { platform: 'meta' }).catch(() => null);

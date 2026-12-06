@@ -18,7 +18,10 @@ import { numText } from '../../kit/number.js';
 import { root, mark, winText, okN } from './ads7.js';
 
 const whenOf = o => [o.date ? pointName(o.date) : null, clockOf(o.time)].filter(Boolean).join(', ');
-const COLOR = { meta: 'var(--meta)', google: 'var(--google)', tiktok: 'var(--tiktok-c)', klaviyo: 'var(--email)', attentive: 'var(--email)' };
+/* one tone per source, so the split bar never shows two neighbors alike (12-06 review): Attentive is a rose beside Klaviyo's
+   violet; the unpaid sources step from light to dark slate */
+const COLOR = { meta: 'var(--meta)', google: 'var(--google)', tiktok: 'var(--tiktok-c)', snapchat: '#EAB308', pinterest: '#E11D48', klaviyo: 'var(--email)', attentive: '#DB2777',
+  shop_app: '#0EA5E9', postpilot: '#94A3B8', other_app: '#CBD5E1', organic: 'var(--direct)', none: '#475569' };
 const itemsOf = o => o.channels.map(c => ({ mark: c.logo ? mark(c.logo) : null, label: c.label, on: o.credited.includes(c.id) }));
 
 export function renderOrders7(el, ctx, d) {
@@ -50,8 +53,8 @@ export function renderOrders7(el, ctx, d) {
     const top = list[0];
     answer.textContent = 'Of the newest ' + all + ' orders, ' + top.label + ' got credit for the most: ' + top.n + (top.n === 1 ? ' order' : ' orders') + ', ' + money(top.sales) + '. ' +
       (paidN === all ? 'Every one came from an ad.' : paidN === 0 ? 'None came from an ad click.' : (all - paidN) + ' had no ad click (email, organic and the like).');
-    split.replaceChildren(stackBar({ label: 'Sales by who got the credit', fmt: money,
-      parts: list.map(x => ({ label: x.label + ' (' + x.n + ')', value: x.sales, color: COLOR[x.id] || (x.paid ? 'var(--muted)' : 'var(--line-strong)') })) }));
+    split.replaceChildren(stackBar({ label: 'Share of sales, by who got the credit', fmt: money,
+      parts: list.map(x => ({ label: x.label + ', ' + x.n + (x.n === 1 ? ' order' : ' orders'), value: x.sales, color: COLOR[x.id] || (x.paid ? 'var(--muted)' : 'var(--line-strong)') })) }));
   };
   const creditCell = (v, r) => {
     const ch = creditOf(r);
@@ -68,17 +71,21 @@ export function renderOrders7(el, ctx, d) {
         text: S.q ? 'Search takes the order number as Shopify shows it, or its Shopify order id.' : S.channel || S.who ? 'Try another channel, or Everyone.' : '' }));
       more.replaceChildren(); count.textContent = ''; return;
     }
+    /* ember on the biggest order on screen: the one to open first */
+    const big = S.orders.reduce((x, o) => (okN(o.total) && +o.total > x ? +o.total : x), 0);
+    const totalCell = v => (big > 0 && okN(v) && +v === big ? h('span', { class: 'l7-hotn', title: 'The biggest order shown' }, money(v)) : money(v));
     body.replaceChildren(table7({ rows: S.orders.map(o => ({ ...o, when: whenOf(o) })), onRow: open,
       cols: [
-        { key: 'label', label: 'Order', sort: false, title: r => r.label },
-        { key: 'credit', label: 'Got the credit', sort: false, fmt: creditCell, keep: true },
-        { key: 'total', label: 'Total', num: true, sort: false, fmt: money, keep: true },
+        { key: 'label', label: 'Order', sort: false, title: r => r.label,
+          fmt: (v, r) => h('span', { class: 'l7-nm-t' }, h('span', { class: 'l7-nm-l' }, v), h('small', { class: 'l7-ph' }, [r.when, r.who || null].filter(Boolean).join(' · '))) },
+        { key: 'credit', label: 'Got the credit', sort: false, fmt: creditCell, cls: 'row2' },
+        { key: 'total', label: 'Total', num: true, sort: false, fmt: totalCell, keep: true },
         { key: 'when', label: 'When', sort: false },
         { key: 'who', label: 'Customer', sort: false, fmt: v => v || 'Not known' },
         { key: 'channels', label: 'Every channel it touched', sort: false, fmt: (v, r) => logoRow({ items: itemsOf(r) }), drop: true }] }));
-    count.textContent = S.orders.length + (S.next ? '+ orders' : S.orders.length === 1 ? ' order' : ' orders');
+    count.textContent = S.next ? 'Newest ' + S.orders.length + ' shown' : S.orders.length + (S.orders.length === 1 ? ' order' : ' orders');
     if (S.next) {
-      const b = h('button', { type: 'button', class: 'l7-btn quiet', disabled: S.busy ? '' : null, 'aria-busy': S.busy ? 'true' : null }, S.busy ? 'Loading' : 'Show more');
+      const b = h('button', { type: 'button', class: 'l7-btn', disabled: S.busy ? '' : null, 'aria-busy': S.busy ? 'true' : null }, S.busy ? 'Loading' : 'Show more');
       b.addEventListener('click', loadMore);
       more.replaceChildren(b);
     } else more.replaceChildren();

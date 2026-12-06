@@ -49,7 +49,7 @@ export function compareOptions(win) {
   const today = win && win.preset === 'today';
   return [
     { value: 'none', label: 'No compare' },
-    { value: 'previous', label: today ? 'Same hours yesterday' : 'Previous period' },
+    { value: 'previous', label: today ? 'Same hours yesterday' : 'The period before' },
     { value: 'week', label: today ? 'Same hours last week' : 'A week back' },
     { value: 'year', label: 'Previous year' },
   ];

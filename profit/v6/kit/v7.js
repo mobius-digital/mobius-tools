@@ -116,7 +116,7 @@ export const well = (cls, ...kids) => h('div', { class: 'l7-well' + (cls ? ' ' +
 /** good | bad | null, with its words. Color is never the only signal: the icon and the words say it too. */
 export function stateChip(tone, text) {
   // an arrow and a word, never color alone: the arrow follows the direction the words say, else the tone
-  const t = String(text || ''), dirIc = /^(up|above)/i.test(t) ? 'arrow-up' : /^(down|under|below)/i.test(t) ? 'arrow-down' : tone === 'good' ? 'arrow-up' : tone === 'bad' ? 'arrow-down' : null;
+  const t = text && typeof text === 'object' ? text.textContent : String(text || ''), dirIc = /^(up|above)/i.test(t) ? 'arrow-up' : /^(down|under|below)/i.test(t) ? 'arrow-down' : tone === 'good' ? 'arrow-up' : tone === 'bad' ? 'arrow-down' : null;
   return h('span', { class: 'l7-state' + (tone ? ' ' + tone : '') }, dirIc ? ic(dirIc) : null, text);
 }
 export const btn = (label, { kind = '', onClick, aria, icon, disabled } = {}) => {
@@ -235,7 +235,10 @@ export function barChart({ points = [], axis = v => String(v), legend = null, be
     const c = colEls[i]; c.classList.add('hot');
     const r = c.querySelector('.l7-bw').getBoundingClientRect(), cr = c.getBoundingClientRect();
     const p = points[i];
-    showTip(cr.left + cr.width / 2, Math.min(r.top, cr.bottom - 8), p.tip || { t: p.label, v: String(p.value) });
+    /* the Best flag sits on top of its bar: the tooltip goes above the flag, never over it */
+    const fl = c.querySelector('.l7-flag'), ftop = fl ? fl.getBoundingClientRect().top - 4 : Infinity;
+    const tp = p.tip || { t: p.label, v: String(p.value) };
+    showTip(cr.left + cr.width / 2, Math.min(r.top, ftop, cr.bottom - 8), i === bi && bestLabel && n <= 40 ? { ...tp, t: (tp.t ? tp.t + ', ' : '') + bestLabel.toLowerCase() } : tp);
   };
   const at = x => { const r = cols.getBoundingClientRect(); return Math.max(0, Math.min(n - 1, Math.floor(((x - r.left) / r.width) * n))); };
   cols.addEventListener('pointermove', e => { if (e.pointerType === 'mouse' || e.buttons) setHot(at(e.clientX)); });
@@ -313,10 +316,13 @@ export function stackBars({ series = [], points = [], axis = v => String(v), onP
 /* ---------- the hero line ---------- */
 /** cur / prev: [{ label, value, tip }] (prev may be shorter or empty). Draws the area, the line, the dashed last
     period and a crosshair that follows the pointer or the finger. */
-export function heroLine({ cur = [], prev = [], legend = ['This period', 'Last period'], from = '', to = '', fmt = v => String(v), axis } = {}) {
+export function heroLine({ cur = [], prev = [], legend = ['This period', 'Last period'], from = '', to = '', fmt = v => String(v), axis, tight = false } = {}) {
   const n = cur.length;
-  const top = niceTop(Math.max(...cur.map(p => +p.value || 0), ...prev.map(p => +p.value || 0), 0)); // the data's own top (a 2% rate draws to 2.5%, not 100%); all zero draws to 1 // a round top, so the three axis lines read as round numbers
-  const X = i => (n <= 1 ? 50 : (i / (n - 1)) * 100), Y = v => 100 - ((+v || 0) / top) * 100;
+  const vals = [...cur, ...prev].map(p => +p.value).filter(v => isFinite(v));
+  /* tight: a rate that sits in a narrow band (2.4% to 2.7%) draws on its own band, not from zero; the axis says where it starts */
+  let lo = 0, top = niceTop(Math.max(...cur.map(p => +p.value || 0), ...prev.map(p => +p.value || 0), 0));
+  if (tight && vals.length > 1) { const mn = Math.min(...vals), mx = Math.max(...vals), pad = Math.max((mx - mn) * 0.6, mx * 0.04); lo = Math.max(0, mn - pad); top = mx + pad; } // the data's own top (a 2% rate draws to 2.5%, not 100%); all zero draws to 1 // a round top, so the three axis lines read as round numbers
+  const X = i => (n <= 1 ? 50 : (i / (n - 1)) * 100), Y = v => 100 - (((+v || 0) - lo) / ((top - lo) || 1)) * 100;
   const path = arr => arr.map((p, i) => (i ? 'L' : 'M') + X(i).toFixed(2) + ' ' + Y(p.value).toFixed(2)).join(' ');
   const svg = `<svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">${n > 1 ? `<path class="sa" d="${path(cur)} L100 100 L0 100 Z"/>` : ''}${prev.length > 1 ? `<path class="sp" d="${path(prev.slice(0, n))}"/>` : ''}${n > 1 ? `<path class="sl" d="${path(cur)}"/>` : ''}</svg>`;
   const box = h('div', { class: 'l7-hsv', tabindex: '0', role: 'img', 'aria-label': legend[0] + ' by day' });
@@ -324,7 +330,7 @@ export function heroLine({ cur = [], prev = [], legend = ['This period', 'Last p
   const xl = h('i', { class: 'xl' }), xd = h('i', { class: 'xd' });
   const ax = axis || fmt;
   // quiet y-axis: three lines (0, half, top) with their values, like the bar charts
-  const grid = h('div', { class: 'l7-hgrid', 'aria-hidden': 'true' }, [1, 0.5, 0].map(f => h('i', { class: f === 0 ? 'base' : '', style: `top:${(100 - f * 100).toFixed(1)}%` }, h('span', null, ax(top * f)))));
+  const grid = h('div', { class: 'l7-hgrid', 'aria-hidden': 'true' }, [1, 0.5, 0].map(f => h('i', { class: f === 0 ? 'base' : '', style: `top:${(100 - f * 100).toFixed(1)}%` }, h('span', null, ax(lo + (top - lo) * f)))));
   box.prepend(grid);
   box.append(xl, xd);
   let k = -1;
@@ -569,7 +575,7 @@ export function seg({ items = [], value, onChange, label = 'Choose' } = {}) {
 export function tabs7({ items = [], value, onChange, label = 'Sections' } = {}) {
   const wrap = h('div', { class: 'l7-tabs', role: 'tablist', 'aria-label': label });
   const line = h('i', { class: 'l7-tabs-l', 'aria-hidden': 'true' });
-  const btns = items.map(it => { const id = typeof it === 'string' ? it : it.id; return h('button', { type: 'button', role: 'tab', 'data-id': id }, typeof it === 'string' ? it : it.label, it.count != null ? h('em', null, String(it.count)) : null); });
+  const btns = items.map(it => { const id = typeof it === 'string' ? it : it.id; return h('button', { type: 'button', role: 'tab', 'data-id': id, title: typeof it === 'string' ? null : it.title || null }, typeof it === 'string' ? it : it.label, it.count != null ? h('em', null, String(it.count)) : null); });
   const place = (still) => { const b = btns.find(x => x.dataset.id === value) || btns[0]; if (!b) return; if (still) line.style.transition = 'none'; line.style.width = b.offsetWidth + 'px'; line.style.transform = `translateX(${b.offsetLeft}px)`; if (still) requestAnimationFrame(() => (line.style.transition = '')); };
   const pick = (id, fire = true) => { value = id; btns.forEach(b => { const on = b.dataset.id === id; b.setAttribute('aria-selected', String(on)); b.tabIndex = on ? 0 : -1; }); place(false); fire && onChange && onChange(id); };
   btns.forEach(b => b.addEventListener('click', () => pick(b.dataset.id)));
@@ -601,11 +607,11 @@ export function table7({ cols = [], rows = [], total = null, sortKey, sortDir = 
       return th;
     })));
     tbody.replaceChildren(...(sorted.length ? sorted.map(r => {
-      const tr = h('tr', { class: onRow ? 'go' : '', tabindex: onRow ? '0' : null }, cols.map((c, i) => i === 0 ? (v0 => h('th', { scope: 'row', title: typeof v0 === 'string' ? v0 : c.title ? c.title(r) : r.name != null ? String(r.name) : null }, h('span', null, v0)))(cell(c, r)) : h('td', { class: (c.num ? 'n' : '') + (c.keep ? ' keep' : '') + (c.drop ? ' drop' : ''), 'data-label': c.label }, cell(c, r))));
+      const tr = h('tr', { class: onRow ? 'go' : '', tabindex: onRow ? '0' : null }, cols.map((c, i) => i === 0 ? (v0 => h('th', { scope: 'row', title: typeof v0 === 'string' ? v0 : c.title ? c.title(r) : r.name != null ? String(r.name) : null }, h('span', null, v0)))(cell(c, r)) : h('td', { class: (c.num ? 'n' : '') + (c.keep ? ' keep' : '') + (c.drop ? ' drop' : '') + (c.cls ? ' ' + c.cls : ''), 'data-label': c.label }, cell(c, r))));
       if (onRow) { tr.addEventListener('click', () => onRow(r, tr)); tr.addEventListener('keydown', e => { if (e.key === 'Enter') onRow(r, tr); }); }
       return tr;
     }) : [h('tr', null, h('td', { colspan: String(cols.length), class: 'l7-tbl-empty' }, empty))]));
-    if (tfoot) tfoot.replaceChildren(h('tr', null, cols.map((c, i) => i === 0 ? h('th', { scope: 'row' }, total[c.key] ?? 'Total') : h('td', { class: (c.num ? 'n' : '') + (c.keep ? ' keep' : '') + (c.drop ? ' drop' : ''), 'data-label': c.label }, total[c.key] == null ? '' : cell(c, total)))));
+    if (tfoot) tfoot.replaceChildren(h('tr', null, cols.map((c, i) => i === 0 ? h('th', { scope: 'row' }, total[c.key] ?? 'Total') : h('td', { class: (c.num ? 'n' : '') + (c.keep ? ' keep' : '') + (c.drop ? ' drop' : '') + (c.cls ? ' ' + c.cls : ''), 'data-label': c.label }, total[c.key] == null ? '' : cell(c, total)))));
   };
   draw();
   if (caption) table.append(h('caption', null, caption));
@@ -1261,6 +1267,14 @@ function dockPass() {
     if (!head || head.querySelector('.l7-view-sw')) return;
     head.append(sw); el.classList.add('docked');
   });
+  /* sideways scrollers (cohort table, wide tables) fade at the edge that has more, so a cut column reads as "scroll", not "broken" */
+  document.querySelectorAll('main .l7-cohw:not([data-fade]), main .l7-tbl:not([data-fade])').forEach(el => {
+    el.dataset.fade = '1';
+    const upd = () => { const max = el.scrollWidth - el.clientWidth; el.classList.toggle('fade-r', max > 2 && el.scrollLeft < max - 2); el.classList.toggle('fade-l', max > 2 && el.scrollLeft > 2); };
+    el.addEventListener('scroll', upd, { passive: true });
+    if (typeof ResizeObserver !== 'undefined') new ResizeObserver(upd).observe(el);
+    upd();
+  });
   const wins = pageWins();
   /* tiles in one row: labels share one height, so the numbers sit on one line even when a label wraps */
   const rows = new Map();
@@ -1271,8 +1285,8 @@ function dockPass() {
     const top = Math.round(t.getBoundingClientRect().top / 4); (m.get(top) || m.set(top, []).get(top)).push(l);
   });
   rows.forEach(m => m.forEach(ls => { if (ls.length < 2) return; const hMax = Math.max(...ls.map(l => l.getBoundingClientRect().height)); ls.forEach(l => { l.style.minHeight = hMax + 'px'; }); }));
-  /* a row of 3+ tiles that all come from one source names it once, on the first tile */
-  rows.forEach(m => m.forEach(ls => { const ss = ls.map(l => { const b = l.querySelector(':scope > .l7-src'); return b ? b.className : ''; }); const same = ls.length >= 3 && !!ss[0] && ss.every(s => s === ss[0]); ls.forEach((l, i) => l.classList.toggle('src-same', same && i > 0)); }));
+  /* a group of 3+ tiles that all come from one source names it once, on the first tile, at every width */
+  rows.forEach(m => { const ls = [...m.values()].flat(); const ss = ls.map(l => { const b = l.querySelector(':scope > .l7-src'); return b ? b.className : ''; }); const same = ls.length >= 3 && !!ss[0] && ss.every(s => s === ss[0]); ls.forEach((l, i) => l.classList.toggle('src-same', same && i > 0)); });
   /* the same words twice on one page say nothing new: the first card keeps its pill, later ones drop it */
   const seenW = new Set();
   document.querySelectorAll('main .l7-card-h > .l7-win, main .l7-hero .l7-card-h .l7-win').forEach(w => {
@@ -1298,9 +1312,26 @@ export function channelLines({ series = [], labels = [], fmt = v => String(v), a
   const n = labels.length, ax = axis || fmt;
   const top = niceTop(Math.max(1, ...series.flatMap(s => s.values.map(v => +v || 0))));
   const X = i => (n <= 1 ? 50 : (i / (n - 1)) * 100), Y = v => 100 - ((+v || 0) / top) * 100;
-  const svg = `<svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">${series.map(s => `<path class="ml" stroke="${s.color}" d="${s.values.map((v, i) => (i ? 'L' : 'M') + X(i).toFixed(2) + ' ' + Y(v).toFixed(2)).join(' ')}"/>`).join('')}</svg>`;
-  const box = h('div', { class: 'l7-hsv l7-mlv', tabindex: '0', role: 'img', 'aria-label': label + ': ' + series.map(s => s.label + ' ' + fmt(s.values.reduce((a, v) => a + (+v || 0), 0))).join(', '), html: svg });
+  /* the main series (the first, or any with area: true) gets a soft fill that fades to the base; every line ends on a
+     dot with its last value beside it in the right gutter, nudged apart so two labels never touch (dataviz: direct
+     labels beat a legend lookup) */
+  const gid = 'mlg' + Math.random().toString(36).slice(2, 8);
+  const d = s => s.values.map((v, i) => (i ? 'L' : 'M') + X(i).toFixed(2) + ' ' + Y(v).toFixed(2)).join(' ');
+  const areas = series.map((s, j) => ((s.area ?? j === 0) && n > 1 ? `<linearGradient id="${gid}${j}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:${s.color};stop-opacity:.16"/><stop offset="1" style="stop-color:${s.color};stop-opacity:0"/></linearGradient><path class="ma" fill="url(#${gid}${j})" d="${d(s)} L100 100 L0 100 Z"/>` : '')).join('');
+  const svg = `<svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">${areas}${series.map(s => `<path class="ml" stroke="${s.color}" d="${d(s)}"/>`).join('')}</svg>`;
+  const box = h('div', { class: 'l7-hsv l7-mlv' + (n > 1 ? ' has-end' : ''), tabindex: '0', role: 'img', 'aria-label': label + ': ' + series.map(s => s.label + ' ' + fmt(s.values.reduce((a, v) => a + (+v || 0), 0))).join(', '), html: svg });
   box.prepend(h('div', { class: 'l7-hgrid', 'aria-hidden': 'true' }, [1, 0.5, 0].map(f => h('i', { class: f === 0 ? 'base' : '', style: `top:${(100 - f * 100).toFixed(1)}%` }, h('span', null, ax(top * f))))));
+  if (n > 1) {
+    const plotH = Math.max(80, height - 64), gap = (18 / plotH) * 100;
+    const ends = series.map((s, j) => ({ j, y: Y(s.values[n - 1]) })).sort((p, q) => p.y - q.y);
+    ends.forEach((e, i) => { e.ly = i ? Math.max(e.y, ends[i - 1].ly + gap) : e.y; });
+    const over = ends.length ? ends[ends.length - 1].ly - 100 : 0; if (over > 0) ends.forEach(e => { e.ly -= over; });
+    ends.forEach(({ j, y, ly }) => {
+      const s = series[j];
+      box.append(h('i', { class: 'mend', 'aria-hidden': 'true', style: `top:${y.toFixed(2)}%;background:${s.color}` }),
+        h('b', { class: 'mlast', 'aria-hidden': 'true', style: `top:${ly.toFixed(2)}%;color:${s.color}` }, ax(+s.values[n - 1] || 0)));
+    });
+  }
   const xl = h('i', { class: 'xl' }); box.append(xl);
   const dots = series.map(s => { const d = h('i', { class: 'xd md', style: `background:${s.color}` }); box.append(d); return d; });
   let k = -1;
@@ -1320,7 +1351,7 @@ export function channelLines({ series = [], labels = [], fmt = v => String(v), a
   box.addEventListener('blur', () => show(-1));
   box.addEventListener('keydown', e => { if (e.key === 'ArrowRight') { show(Math.min(n - 1, k + 1)); e.preventDefault(); } else if (e.key === 'ArrowLeft') { show(Math.max(0, k < 0 ? n - 1 : k - 1)); e.preventDefault(); } else if (e.key === 'Escape') show(-1); });
   const key = h('div', { class: 'l7-key' }, series.map(s => h('span', null, h('i', { style: `background:${s.color}` }), s.label)));
-  const wrap = h('div', { class: 'l7-linec l7-mline', style: `height:${height}px` }, key, box, h('div', { class: 'l7-hsx', 'aria-hidden': 'true' }, h('span', null, labels[0] || ''), h('span', null, labels[n - 1] || '')));
+  const wrap = h('div', { class: 'l7-linec l7-mline', style: `height:${height}px` }, key, box, h('div', { class: 'l7-hsx', 'aria-hidden': 'true' }, (n <= 2 ? [0, n - 1] : [...new Set([0, 1, 2, 3, 4, 5, 6].map(t => Math.round(t * (n - 1) / 6)))]).map(i => h('span', null, labels[i] || ''))));
   return wrap;
 }
 
@@ -1429,7 +1460,7 @@ export function paceLine({ days = [], run = [], plan = null, proj = null, goal =
 /* ---------- bars above and below a zero line (profit by day) ---------- */
 /** points: [{ label, value, tip: { t, v, s } }]. Gains rise from the zero line in ink, losses hang below it in red;
     the zero line sits where the data puts it. axis(v) -> short y label. */
-export function posNegBars({ points = [], axis = v => String(v), height = 240, labelEvery, label = 'By day' } = {}) {
+export function posNegBars({ points = [], axis = v => String(v), height = 240, labelEvery, label = 'By day', legend = null } = {}) {
   const n = points.length;
   const vals = points.map(p => (okN(p.value) ? +p.value : 0));
   const hi = niceTop(Math.max(0, ...vals)), lo = niceTop(Math.max(0, ...vals.map(v => -v)));
@@ -1440,9 +1471,10 @@ export function posNegBars({ points = [], axis = v => String(v), height = 240, l
     h('i', { style: 'top:0' }, h('span', null, axis(Math.max(...vals) > 0 ? hi : 0))),
     h('i', { class: 'z', style: `top:${zero.toFixed(2)}%` }, h('span', null, axis(0))),
     Math.min(...vals) < 0 ? h('i', { style: 'top:100%' }, h('span', null, axis(-lo))) : null);
+  const top = Math.max(...vals), bestAt = top > 0 ? vals.indexOf(top) : -1;
   const bars = points.map((p, i) => {
     const v = vals[i], hp = Math.abs(v) / span * 100;
-    const b = h('button', { type: 'button', role: 'listitem', class: 'l7-pn-c' + (v < 0 ? ' neg' : ''), 'aria-label': p.tip ? [p.tip.t, p.tip.v, p.tip.s].filter(Boolean).join(', ') : p.label },
+    const b = h('button', { type: 'button', role: 'listitem', class: 'l7-pn-c' + (v < 0 ? ' neg' : i === bestAt ? ' best' : ''), 'aria-label': p.tip ? [p.tip.t, p.tip.v, p.tip.s].filter(Boolean).join(', ') : p.label },
       okN(p.value) ? h('span', { class: 'l7-pn-b', style: v < 0 ? `top:${zero.toFixed(2)}%;height:${hp.toFixed(2)}%` : `bottom:${(100 - zero).toFixed(2)}%;height:${hp.toFixed(2)}%` }) : null);
     const on = () => { const r = b.getBoundingClientRect(); showTip(r.left + r.width / 2, r.top + r.height * zero / 100, p.tip || { t: p.label, v: String(p.value) }); };
     b.addEventListener('pointerenter', on); b.addEventListener('focus', on);
@@ -1451,7 +1483,11 @@ export function posNegBars({ points = [], axis = v => String(v), height = 240, l
   });
   plot.append(...bars);
   const every = labelEvery || (n <= 10 ? 1 : n <= 16 ? 2 : Math.ceil(n / 8));
-  return h('div', { class: 'l7-pnw' }, h('div', { class: 'l7-pn-box' }, grid, plot),
+  /* legend: [plain bar, best bar, losing bar] words; a swatch only for a kind of bar the chart actually draws */
+  const key = legend ? h('div', { class: 'l7-legend l7-pn-key' }, [legend[0] ? h('span', null, h('i', { class: 'pn' }), legend[0]) : null,
+    legend[1] && bestAt >= 0 ? h('span', null, h('i', { class: 'sb' }), legend[1]) : null,
+    legend[2] && vals.some(v => v < 0) ? h('span', null, h('i', { class: 'ng' }), legend[2]) : null].filter(Boolean)) : null;
+  return h('div', { class: 'l7-pnw' }, key, h('div', { class: 'l7-pn-box' }, grid, plot),
     h('div', { class: 'l7-xl', 'aria-hidden': 'true', style: `grid-template-columns:repeat(${n},minmax(0,1fr))` }, points.map((p, i) => h('span', null, i % every === 0 || i === n - 1 ? p.label : ''))));
 }
 
