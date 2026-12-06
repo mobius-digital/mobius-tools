@@ -290,10 +290,13 @@ export function stackBars({ series = [], points = [], axis = v => String(v), onP
 /* ---------- the hero line ---------- */
 /** cur / prev: [{ label, value, tip }] (prev may be shorter or empty). Draws the area, the line, the dashed last
     period and a crosshair that follows the pointer or the finger. */
-export function heroLine({ cur = [], prev = [], legend = ['This period', 'Last period'], from = '', to = '', fmt = v => String(v), axis } = {}) {
+export function heroLine({ cur = [], prev = [], legend = ['This period', 'Last period'], from = '', to = '', fmt = v => String(v), axis, tight = false } = {}) {
   const n = cur.length;
-  const top = niceTop(Math.max(...cur.map(p => +p.value || 0), ...prev.map(p => +p.value || 0), 0)); // the data's own top (a 2% rate draws to 2.5%, not 100%); all zero draws to 1 // a round top, so the three axis lines read as round numbers
-  const X = i => (n <= 1 ? 50 : (i / (n - 1)) * 100), Y = v => 100 - ((+v || 0) / top) * 100;
+  const vals = [...cur, ...prev].map(p => +p.value).filter(v => isFinite(v));
+  /* tight: a rate that sits in a narrow band (2.4% to 2.7%) draws on its own band, not from zero; the axis says where it starts */
+  let lo = 0, top = niceTop(Math.max(...cur.map(p => +p.value || 0), ...prev.map(p => +p.value || 0), 0));
+  if (tight && vals.length > 1) { const mn = Math.min(...vals), mx = Math.max(...vals), pad = Math.max((mx - mn) * 0.6, mx * 0.04); lo = Math.max(0, mn - pad); top = mx + pad; } // the data's own top (a 2% rate draws to 2.5%, not 100%); all zero draws to 1 // a round top, so the three axis lines read as round numbers
+  const X = i => (n <= 1 ? 50 : (i / (n - 1)) * 100), Y = v => 100 - (((+v || 0) - lo) / ((top - lo) || 1)) * 100;
   const path = arr => arr.map((p, i) => (i ? 'L' : 'M') + X(i).toFixed(2) + ' ' + Y(p.value).toFixed(2)).join(' ');
   const svg = `<svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">${n > 1 ? `<path class="sa" d="${path(cur)} L100 100 L0 100 Z"/>` : ''}${prev.length > 1 ? `<path class="sp" d="${path(prev.slice(0, n))}"/>` : ''}${n > 1 ? `<path class="sl" d="${path(cur)}"/>` : ''}</svg>`;
   const box = h('div', { class: 'l7-hsv', tabindex: '0', role: 'img', 'aria-label': legend[0] + ' by day' });
@@ -301,7 +304,7 @@ export function heroLine({ cur = [], prev = [], legend = ['This period', 'Last p
   const xl = h('i', { class: 'xl' }), xd = h('i', { class: 'xd' });
   const ax = axis || fmt;
   // quiet y-axis: three lines (0, half, top) with their values, like the bar charts
-  const grid = h('div', { class: 'l7-hgrid', 'aria-hidden': 'true' }, [1, 0.5, 0].map(f => h('i', { class: f === 0 ? 'base' : '', style: `top:${(100 - f * 100).toFixed(1)}%` }, h('span', null, ax(top * f)))));
+  const grid = h('div', { class: 'l7-hgrid', 'aria-hidden': 'true' }, [1, 0.5, 0].map(f => h('i', { class: f === 0 ? 'base' : '', style: `top:${(100 - f * 100).toFixed(1)}%` }, h('span', null, ax(lo + (top - lo) * f)))));
   box.prepend(grid);
   box.append(xl, xd);
   let k = -1;

@@ -16,7 +16,7 @@ import { card, tile, rankBars, lineChart, table7, withTable, stateBox, stateChip
 import { withModel } from '../../sources.js';
 import { drillRead, pageCard } from './reads.js';
 import { pageName, pageKind, websiteSentence, pageUrl } from './model.js';
-import { okN, money, count, pct, ratio, srcKey, changeChip } from './v7parts.js';
+import { okN, money, count, pct, ratio, srcKey, cmpWords } from './v7parts.js';
 import { addStore7Css, storeAsk } from './style7.js';
 
 const visits = v => (okN(v) ? count(v) : 'No visits');
@@ -30,7 +30,8 @@ export function websiteTiles(ctx, f) {
   const s = st('sessions'), c = st('carts'), o = st('orders');
   const cmp = ctx.compare && ctx.compare !== 'none' && f.hasPrev;
   const src = srcKey(f.source) || (f.via === 'pixel' ? 'tw' : 'google');
-  const sub = (d, extra) => (cmp && okN(d) ? changeChip(d, ctx.compare) : extra ? h('div', { class: 'l7-wn' }, extra) : null);
+  /* a change is plain signed text (pills are for goal state only) */
+  const sub = (d, extra) => (cmp && okN(d) ? h('div', { class: 'l7-wn st7-delta' }, (d > 0 ? '+' : d < 0 ? '−' : '') + Math.abs(Math.round(d * 100)) + '% ' + cmpWords(ctx.compare)) : extra ? h('div', { class: 'l7-wn' }, extra) : null);
   return [
     tile({ label: 'Sessions', value: s && s.value, fmt: count, src, sub: sub(s && s.change) }),
     tile({ label: 'Conversion rate', value: o && o.rate, fmt: pct, src, sub: sub(o && o.rateChange, 'Orders per session') }),
@@ -105,7 +106,7 @@ export function convertible(rows) {
 function pagesBlock(ctx, d) {
   const L = d.landing;
   if (!L.rows.length) {
-    const e = card({ title: 'Which pages convert', win: ctx.win.dates, cls: 'st7-w12' });
+    const e = card({ title: 'Which pages convert', cls: 'st7-w12' });
     e.append(stateBox(L.state === 'error' ? { kind: 'error', title: 'Landing pages did not load', text: [L.gaNote, L.adsNote].filter(Boolean).join('. ') }
       : { kind: 'empty', title: L.gaNote || 'No landing pages in these dates', text: L.stateNote || 'Pick a longer range at the top.' }));
     return [e];
@@ -125,7 +126,7 @@ function pagesBlock(ctx, d) {
   };
   const best = ranked[0], worst = ranked[ranked.length - 1];
   const answer = best ? best.name + ' converts best, at ' + pct(best.conversion) + (okN(avg) ? ' against ' + pct(avg) + ' for the site' : '') + (worst && worst !== best ? '; ' + worst.name + ' converts least, at ' + pct(worst.conversion) + '.' : '.') : 'No page has enough visits to judge yet.';
-  const c = card({ title: 'Which pages convert', win: ctx.win.dates + ' · pages with 1% of visits or more', answer, cls: 'st7-w7' });
+  const c = card({ title: 'Which pages convert', win: 'Pages with 1% of visits or more', answer, cls: 'st7-w7' });
   const list = ranked.length ? rankBars({ label: 'Landing pages by conversion', onPick: (x, btn) => show(x.r, btn), rows: ranked.map(r => ({ r, label: r.name, sub: count(r.sessions) + ' sessions · ' + (okN(r.orders) ? count(r.orders) : '0') + ' orders' + (okN(r.adSpend) ? ' · Meta ' + money(r.adSpend) : ''),
     value: r.conversion, valueText: pct(r.conversion), chip: okN(avg) && avg > 0 ? (r.conversion >= avg * 1.15 ? stateChip('good', 'Above site') : r.conversion <= avg * 0.85 ? stateChip('bad', 'Below site') : null) : null,
     tip: { t: r.name, v: pct(r.conversion) + ' conversion', s: [count(r.sessions) + ' sessions', okN(r.adSpend) ? 'Meta ' + money(r.adSpend) : null, 'Press to open'].filter(Boolean).join(' · ') } })) }) : h('div');
@@ -158,9 +159,8 @@ export function renderWebsiteV7(el, ctx, d) {
     page.append(rise(h('div', { class: 'st7-tiles', style: '--n:' + t.length }, t), 0));
     if (f.via === 'pixel') page.append(h('p', { class: 'st7-note' }, f.source.note + '.'));
   } else page.append(stateBox(f.state === 'error' ? { kind: 'error', title: 'Visits did not load', text: f.stateNote } : { kind: 'empty', title: 'No visits read', text: f.stateNote }));
-  const grid = h('div', { class: 'st7-grid' });
+  const grid = h('div', { class: 'st7-grid stretch st7-web' });
   pagesBlock(ctx, d).forEach(x => grid.append(x));
   page.append(grid);
-  page.append(h('p', { class: 'st7-goto' }, 'Where visits drop by device, page and source is on ', h('a', { href: '#/brand/' + encodeURIComponent(ctx.brand.id) + '/store/funnel' }, 'Funnel'), '.'));
   el.append(page);
 }

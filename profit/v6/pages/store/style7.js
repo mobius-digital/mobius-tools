@@ -41,21 +41,57 @@ const CSS = `
 .st7-detail { position: sticky; top: 16px; }
 .st7-detail .st7-sheet { padding: 0 12px 4px; }
 .st7 .l7-rank-r.on { background: color-mix(in oklab, var(--ember, #F26411) 9%, transparent); border-radius: 10px; }
-/* Funnel: the funnel beside the leak */
-.st7-fun { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: 24px; align-items: start; }
-.st7-leak { padding: 16px; border-radius: 14px; border: 1px solid var(--line); background: var(--surface-2, transparent); }
-.st7-leak h3 { margin: 0 0 6px; font-size: 13px; font-weight: 600; color: var(--muted); }
-.st7-leak p { margin: 0; font-size: 15px; line-height: 1.5; color: var(--ink); }
-.st7-leak .st7-big { display: block; font-size: 28px; font-weight: 700; margin: 4px 0 8px; font-variant-numeric: tabular-nums; }
+/* Funnel: a real narrowing funnel (bars centered, as wide as their share of the first step), the drop between steps */
+.st7-nf { list-style: none; margin: 4px 0 0; padding: 0 12px; display: flex; flex-direction: column; }
+.st7-nf-step { display: grid; grid-template-columns: minmax(140px, 200px) minmax(0, 1fr); gap: 16px; align-items: center; min-height: 56px; }
+.st7-nf-l { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.st7-nf-l span { font-size: 13px; color: var(--ink-2); }
+.st7-nf-l b { font-size: 20px; font-weight: 650; font-variant-numeric: tabular-nums; color: var(--ink); }
+.st7-nf-l small { font-size: 12px; color: var(--muted); }
+.st7-nf-t { display: flex; justify-content: center; height: 32px; }
+.st7-nf-t i { display: block; height: 100%; border-radius: 8px; background: color-mix(in oklab, var(--ink) 62%, var(--surface)); transition: width .4s cubic-bezier(.2,.8,.2,1); }
+.st7-nf-drop { display: flex; align-items: center; gap: 10px; margin-left: min(216px, 30%); padding: 6px 0 6px 14px; border-left: 2px dashed var(--line); font-size: 13px; color: var(--muted); }
+.st7-nf-drop.big { border-left: 3px solid var(--ember, #F26411); color: var(--ink); font-weight: 600; font-size: 15px; padding-top: 10px; padding-bottom: 10px; }
+.st7-nf-drop b { font-size: 12px; font-weight: 600; padding: 2px 8px; border-radius: 999px; color: var(--ember-ink, var(--ink)); background: color-mix(in oklab, var(--ember, #F26411) 16%, transparent); }
+/* Fix this first: the page's ember moment, its own card */
+.st7 .st7-fix { border-color: color-mix(in oklab, var(--ember, #F26411) 55%, var(--line)); box-shadow: 0 0 0 1px color-mix(in oklab, var(--ember, #F26411) 18%, transparent), 0 10px 32px -18px color-mix(in oklab, var(--ember, #F26411) 55%, transparent); align-self: start; }
+.st7 .st7-fix > :not(.l7-card-h) { margin-left: 12px; margin-right: 12px; }
+.st7 .st7-fix > p { margin-left: 0; margin-right: 0; }
+.st7 .st7-fix-k { display: block; font-size: 13px; font-weight: 600; color: var(--ink-2); margin-top: 4px; }
+.st7 .st7-fix-n { display: block; font-size: 34px; line-height: 1.1; font-weight: 700; margin: 6px 0 12px; font-variant-numeric: tabular-nums; color: var(--ink); }
+.st7 .st7-fix-p { font-size: 15px; line-height: 1.5; color: var(--ink); max-width: 46ch; }
+.st7 button.st7-link { all: unset; display: inline-flex; align-items: center; min-height: 44px; margin-top: 8px; font-size: 14px; font-weight: 600; color: var(--ink); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.st7 button.st7-link:focus-visible { outline: 2px solid var(--ember, #F26411); outline-offset: 2px; border-radius: 4px; }
+/* Conversion by day: the line alone, no filled area on a 0 to 3% axis */
+.st7-cday .l7-hsv .sa { display: none; }
+/* Website: plain signed change under a tile; the list and the open page share one height */
+.st7 .st7-delta { font-variant-numeric: tabular-nums; color: var(--ink-2); }
+.st7-web > .l7-card { display: flex; flex-direction: column; }
+@media (max-width: 1000px) { .st7-web > .st7-detail { display: none; } }
+.st7-web > .l7-card > .st7-note:last-child { margin-top: auto; padding-top: 12px; }
+/* Products: Turn off the ads of a product with no stock */
+.st7-pause { margin: 0 0 16px; padding: 14px 16px; border-radius: 12px; border: 1px solid color-mix(in oklab, var(--ember, #F26411) 45%, var(--line)); background: color-mix(in oklab, var(--ember, #F26411) 6%, transparent); }
+.st7-pause p { font-size: 14px; line-height: 1.5; color: var(--ink); }
+.st7-pause-a { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-top: 10px; }
+.st7-pause-q { font-size: 14px; color: var(--ink-2); }
+.st7-low li { display: flex; flex-direction: column; align-items: flex-start; }
+.st7-low li > .l7-btn { margin: 0 0 10px 4px; }
+/* Products: What moved, two lists in one card */
+.st7-mv2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; }
+.st7-mvh h3 { margin: 0 0 4px; font-size: 13px; font-weight: 600; color: var(--muted); }
+.st7-mvbar { grid-column: 1 / -1; position: relative; height: 4px; border-radius: 2px; background: color-mix(in oklab, var(--ink) 8%, transparent); margin-top: 6px; }
+.st7-mvbar i { position: absolute; inset: 0 auto 0 0; border-radius: 2px; background: color-mix(in oklab, var(--ink) 55%, var(--surface)); }
+.st7-mvbar em { position: absolute; top: -3px; width: 2px; height: 10px; margin-left: -1px; background: var(--muted); }
 /* Products: a mover's line */
 .st7-mv { list-style: none; margin: 0; padding: 0; }
 .st7-mv li + li { border-top: 1px solid var(--line); }
-.st7-mv button { all: unset; box-sizing: border-box; width: 100%; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 12px; padding: 10px 4px; min-height: 44px; cursor: pointer; border: 1px solid transparent; border-radius: 10px; }
-.st7-mv button:hover { background: color-mix(in oklab, var(--ink) 4%, transparent); }
-.st7-mv button:focus-visible { outline: 2px solid var(--ember, #F26411); outline-offset: 2px; }
+.st7-mv li > button:not(.l7-btn) { all: unset; box-sizing: border-box; width: 100%; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 12px; padding: 10px 4px; min-height: 44px; cursor: pointer; border: 1px solid transparent; border-radius: 10px; }
+.st7-mv li > button:not(.l7-btn):hover { background: color-mix(in oklab, var(--ink) 4%, transparent); }
+.st7-mv li > button:not(.l7-btn):focus-visible { outline: 2px solid var(--ember, #F26411); outline-offset: 2px; }
 .st7-mv b { font-size: 14px; font-weight: 600; color: var(--ink); }
 .st7-mv small { grid-column: 1; font-size: 12px; color: var(--muted); }
 .st7-mv .l7-state { grid-row: 1 / span 2; grid-column: 2; align-self: center; }
+.st7 .st7-who .l7-splits > div + div { margin-top: 16px; }
 /* chips and tile labels wrap instead of clipping or widening the page (tablet and phone) */
 .st7 .l7-tile .l7-state, .st7 .l7-hstat .l7-state { white-space: normal; max-width: 100%; }
 .st7 .l7-tile .l7-lbl > span:first-child { white-space: normal; overflow: visible; text-overflow: clip; }
@@ -71,14 +107,17 @@ const CSS = `
   .st7 .l7-tbl td::before { content: attr(data-label); font-size: 12px; color: var(--muted); }
 }
 @media (min-width: 1001px) and (max-width: 1180px) { .st7 .l7-tbl thead th, .st7 .l7-tbl td { white-space: normal; padding: 0 8px; line-height: 1.3; } .st7 .l7-tbl thead th { height: auto; padding-top: 8px; padding-bottom: 8px; vertical-align: bottom; } .st7 .l7-tbl tbody th { max-width: 180px; padding: 0 8px; } }
-/* Products movers stay two across on tablet; Running out takes the row under them */
-@media (min-width: 600px) and (max-width: 1000px) { .st7-grid.keep2 > [class*='st7-w'] { grid-column: span 6; } .st7-grid.keep2 > :nth-child(3):last-child { grid-column: span 12; } }
-@media (max-width: 1000px) { .st7-grid > [class*='st7-w'] { grid-column: span 12; } .st7-fun { grid-template-columns: minmax(0, 1fr); } .st7-detail { display: none; } .st7-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } .st7 .l7-hstats { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 1000px) { .st7-grid > [class*='st7-w'] { grid-column: span 12; } .st7-detail { display: none; } .st7-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } .st7 .l7-hstats { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 767px) {
   .st7-pair { grid-template-columns: minmax(0, 1fr); }
   .st7-tiles { gap: 8px; }
   .st7-tiles > :last-child:nth-child(odd) { grid-column: 1 / -1; }
   .st7-prev { grid-template-columns: minmax(0, 1fr); }
+  .st7-mv2 { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+  .st7-nf-step { grid-template-columns: minmax(0, 1fr); gap: 6px; min-height: 0; padding: 6px 0; }
+  .st7-nf-t { height: 28px; }
+  .st7-nf-drop { margin-left: 8px; }
+
   .st7-say { margin: 0 12px 12px; }
   .st7 .l7-hstat .l7-state { font-size: 12px; align-items: flex-start; padding: 4px 8px 4px 6px; line-height: 1.35; }
   .st7 .l7-hstat .l7-state .ic { width: 14px; height: 14px; margin-top: 1px; flex: none; }

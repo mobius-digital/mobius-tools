@@ -16,7 +16,7 @@
    beyond shares of a whole and sums over sums per bucket. */
 
 import { h } from '../../kit/v7-dom.js';
-import { card, fig, heroPanel, heroLine, barChart, stackBar, table7, withTable, stateBox, tile, stateChip, rise } from '../../kit/v7.js';
+import { card, fig, heroPanel, barChart, splitRows, table7, withTable, stateBox, tile, rise } from '../../kit/v7.js';
 import { addsUp } from '../../kit/layout.js';
 import { scopeOf } from '../../metrics.js';
 import { salesSentence, splitParts } from './model.js';
@@ -32,23 +32,17 @@ const hourTick = n => (n === 0 ? '12a' : n < 12 ? n + 'a' : n === 12 ? '12p' : n
 /* ---------- the hero: the number, the sentence, the line, the one tile row ---------- */
 function hero(ctx, d) {
   const win = ctx.win, s = d.sales, kind = ctx.compare;
-  const cw = s.compare && s.compare.window ? s.compare.window : null;
   const say = salesSentence(d, win, { money, count });
   const head = h('div', { class: 'l7-card-h' }, h('h2', null, 'Store sales'), h('span', { class: 'l7-win' }, win.dates));
   const big = h('div', { class: 'l7-hero-n' }, fig(s.value, money, { cls: 'l7-hn', label: 'Store sales' }), changeChip(s.compare && s.compare.deltaPct, kind));
   const sayEl = say ? h('p', { class: 'st7-say' }, say) : null;
-  let line = null;
-  const cur = (s.series || []).map(p => ({ label: dow(p.date) + ', ' + md(p.date), value: p.value }));
-  const prev = (s.compareSeries || []).map(p => ({ label: md(p.date), value: p.value }));
-  if (cur.length > 1) line = h('div', { class: 'l7-hero-line' }, heroLine({ cur, prev, fmt: money, axis: short, from: md(win.from), to: md(win.to),
-    legend: [win.dates, cw ? cw.dates : ''] }));
   const mer = d.mer || {};
   const scoped = scopeOf(s).id !== 'all' && Array.isArray(s.channelsIncluded) && s.channelsIncluded.length > 0;
-  const merTile = tile({ label: scoped ? 'MER incl. ' + s.channelsIncluded.join(' and ') : 'Store MER', value: okN(mer.value) ? mer.value : null, fmt: ratio, src: null, cls: 'l7-hstat',
+  const merTile = tile({ label: scoped ? 'MER incl. ' + s.channelsIncluded.join(' and ') : 'Store MER', value: okN(mer.value) ? mer.value : null, fmt: ratio, src: srcKey(s.source) || 'shopify', cls: 'l7-hstat',
     sub: h('div', { class: 'l7-wn' }, okN(d.spend && d.spend.value) ? 'On ' + money(d.spend.value) + ' of ad spend' : 'Ad spend not in yet'),
     onClick: () => openMetric({ ...mer, label: 'Store MER', format: 'ratio' }, win, { extra: [['Store sales', money(s.value)], ['Ad spend, every platform', money(d.spend && d.spend.value)]], text: 'Online store sales over all ad spend.' }) });
   const stats = h('div', { class: 'l7-hstats' }, metricTile(d.orders, win, { kind, cls: 'l7-hstat' }), metricTile(d.aov, win, { kind, cls: 'l7-hstat' }), metricTile(d.nc, win, { kind, cls: 'l7-hstat' }), merTile);
-  return heroPanel({ label: 'Store sales, ' + win.dates, kids: [head, big, sayEl, line, stats, h('p', { class: 'st7-scope' }, 'Store sales: ' + scopeOf(s).label)] });
+  return heroPanel({ label: 'Store sales, ' + win.dates, kids: [head, big, sayEl, stats, h('p', { class: 'st7-scope' }, 'Store sales: ' + scopeOf(s).label)] });
 }
 
 /* ---------- Store sales by day (week, month): bars against the period before, the table view is the day table ---------- */
@@ -57,7 +51,7 @@ function byDayCard(ctx, d) {
   const g = grainOf(win.days);
   const S = seriesAt(s, g, win);
   if (!S.bk.length) {
-    const c = card({ title: 'Store sales by ' + grainWord(g), win: win.dates });
+    const c = card({ title: 'Store sales by ' + grainWord(g) });
     c.append(stateBox({ kind: s.state === 'error' ? 'error' : 'empty', title: s.state === 'error' ? 'Store sales did not load' : 'No days in yet', text: s.stateNote || 'Nothing was read for these dates.' }));
     return c;
   }
@@ -71,7 +65,7 @@ function byDayCard(ctx, d) {
   const answer = bi >= 0 ? `${g === 'day' ? 'Best day' : g === 'week' ? 'Best week' : 'Best month'}: ${bucketName(S.bk[bi], g)}, ${money(points[bi].value)}.` : null;
   const legend = [h('span', null, h('i', { class: 'sw' }), win.dates), S.cb && S.bk.length <= 14 ? h('span', null, h('i', { class: 'ds' }), cwName) : null, h('span', null, h('i', { class: 'sb' }), g === 'day' ? 'Best day' : 'Best ' + g)];
   const chart = barChart({ points, axis: short, legend, bestLabel: g === 'day' ? 'Best day' : 'Best ' + g, height: isPhone() ? 220 : 280 });
-  const c = card({ title: 'Store sales by ' + grainWord(g), win: win.dates, answer, cls: 'st7-main' });
+  const c = card({ title: 'Store sales by ' + grainWord(g), answer, cls: 'st7-main' });
   c.append(withTable(chart, daysTable(ctx, d, g, S)));
   if (s.seriesNote) c.append(h('p', { class: 'st7-note' }, s.seriesNote + '.'));
   return c;
@@ -101,14 +95,19 @@ function daysTable(ctx, d, g, S) {
   ], rows, total, caption: check.ok ? 'The total row equals the tiles.' : 'The rows do not add up to the total for ' + check.off.map(o => ({ sales: 'store sales', orders: 'orders', newCustomers: 'new customers', spend: 'ad spend' }[o.key])).join(' and ') + (t.spendNote ? ': ' + t.spendNote : '') + '.' };
 }
 
-/* ---------- who bought and where ---------- */
-function splitCard(title, win, parts, fmt, label, answer) {
-  const P = splitParts(parts);
-  if (!P.length) return null;
-  const sum = P.reduce((a, p) => a + p.value, 0);
-  const c = card({ title, win: win.dates, answer, cls: 'st7-half' });
-  c.append(withTable(stackBar({ parts: P.map(p => ({ label: p.label, value: p.value, color: p.color, tip: { t: p.label, v: fmt(p.value), s: Math.round(p.share * 100) + '% of ' + label } })), fmt, label }),
-    { cols: [{ key: 'label', label: 'Part', sort: false }, { key: 'value', label: 'Amount', num: true, fmt, keep: true }, { key: 'share', label: 'Share', num: true, fmt: pct, keep: true }], rows: P.map(p => ({ label: p.label, value: p.value, share: p.share })), total: { label: 'Total', value: sum, share: 1 } }));
+/* ---------- who bought and where: one card, the splits as rows (DESIGN 5i: a card never holds just two numbers) ---------- */
+function whoCard(win, nrParts, chParts) {
+  const NR = splitParts(nrParts), CH = splitParts(chParts);
+  if (!NR.length && !CH.length) return null;
+  const newP = NR.find(p => p.id === 'new'), top = CH.length ? [...CH].sort((a, b) => b.value - a.value)[0] : null;
+  const says = [newP ? Math.round(newP.share * 100) + '% of orders came from new customers.' : null,
+    top && CH.length > 1 ? top.label + ' took ' + Math.round(top.share * 100) + '% of sales.' : null].filter(Boolean).join(' ');
+  const c = card({ title: CH.length > 1 ? 'Who bought, and where' : 'Who bought: new or returning', answer: says || null, cls: 'st7-who' });
+  const tip = (p, fmt, label) => ({ label: p.label, value: p.value, color: p.color, tip: { t: p.label, v: fmt(p.value), s: Math.round(p.share * 100) + '% of ' + label } });
+  const rows = [NR.length ? { title: 'New or returning, by orders', parts: NR.map(p => tip(p, count, 'orders')), fmt: count, label: 'Orders by new or returning' } : null,
+    CH.length > 1 ? { title: 'Where it sold, by sales', parts: CH.map(p => tip(p, money, 'sales')), fmt: money, label: 'Sales by channel' } : null].filter(Boolean);
+  const tRows = [...NR.map(p => ({ part: p.label, kind: 'Orders', value: count(p.value), share: p.share })), ...(CH.length > 1 ? CH.map(p => ({ part: p.label, kind: 'Sales', value: money(p.value), share: p.share })) : [])];
+  c.append(withTable(splitRows(rows), { cols: [{ key: 'part', label: 'Part', sort: false }, { key: 'kind', label: 'Of', sort: false }, { key: 'value', label: 'Amount', num: true, keep: true, sort: false }, { key: 'share', label: 'Share', num: true, fmt: pct, keep: true, sort: false }], rows: tRows }, { label: 'Who bought' }));
   return c;
 }
 
@@ -144,7 +143,7 @@ function hoursCard(ctx, d) {
 /* ---------- the sales breakdown ---------- */
 function walkCard(ctx, d) {
   const w = d.walk, s = d.sales;
-  const c = card({ title: 'From gross sales to store sales', win: ctx.win.dates });
+  const c = card({ title: 'From gross sales to store sales' });
   if (!w || w.state !== 'ok' || !w.rows.length) { c.append(stateBox({ kind: w && w.state === 'error' ? 'error' : 'empty', title: 'No breakdown for these dates', text: (w && w.stateNote) || 'The store read sent no gross sales.' })); return c; }
   const ruleOk = w.equalsStoreSales && okN(s.value) && Math.abs(w.total - s.value) < 0.01;
   const hasPrev = w.rows.some(r => okN(r.prev));
@@ -173,11 +172,8 @@ export function renderSalesV7(el, ctx, d) {
   page.append(rise(hero(ctx, d), 0));
   const br = d.orders && d.orders.breakdown && Array.isArray(d.orders.breakdown.rows) ? d.orders.breakdown.rows.filter(r => r.id === 'new' || r.id === 'returning') : [];
   const nrParts = br.map(r => ({ id: r.id, label: r.id === 'new' ? 'New customers' : 'Returning customers', value: r.value, color: r.id === 'new' ? 'color-mix(in oklab, var(--ink) 72%, var(--surface))' : 'color-mix(in oklab, var(--ink) 30%, var(--surface))' }));
-  const newP = splitParts(nrParts).find(p => p.id === 'new');
-  const nr = splitCard('Who bought: new or returning', win, nrParts, count, 'orders', newP ? Math.round(newP.share * 100) + '% of orders came from new customers.' : null);
   const chParts = d.channels && d.channels.show ? d.channels.rows.map(r => ({ id: r.id, label: r.label, value: r.sales, color: r.id === 'amazon' ? 'var(--amz, var(--amazon))' : r.id === 'tiktok' ? 'var(--tts)' : 'var(--direct)' })) : [];
-  const ch = splitCard('Where it sold', win, chParts, money, 'sales', null);
-  const split = [nr, ch].filter(Boolean);
+  const split = [whoCard(win, nrParts, chParts)].filter(Boolean);
   const day = win.days > 1 ? byDayCard(ctx, d) : null;
   const long = win.days >= 30;
   const grid = h('div', { class: 'st7-grid' });
