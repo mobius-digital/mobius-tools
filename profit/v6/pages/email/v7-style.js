@@ -14,6 +14,8 @@ export const EM7_CSS = `
 .em7-grid > * { min-width: 0; }
 .em7-w12 { grid-column: span 12; } .em7-w8 { grid-column: span 8; } .em7-w7 { grid-column: span 7; } .em7-w6 { grid-column: span 6; } .em7-w5 { grid-column: span 5; } .em7-w4 { grid-column: span 4; }
 @media (max-width: 1000px) { .em7-grid > [class*='em7-w'] { grid-column: span 12; } .em7 .em7-krow { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+/* two tiles a row on a phone: the label wraps instead of hiding under the source badge */
+@media (max-width: 767px) { .em7 .l7-tile .l7-lbl { align-items: flex-start; } .em7 .l7-tile .l7-lbl > span:first-child { white-space: normal; overflow: visible; text-overflow: clip; } }
 .em7-note { display: flex; gap: 8px; align-items: flex-start; margin: 12px 0 0; font-size: 12px; line-height: 1.5; color: var(--muted); max-width: 72ch; }
 .em7-note .ic { width: 14px; height: 14px; flex: none; margin-top: 2px; }
 .em7-note.warn { color: var(--ink-2); }
