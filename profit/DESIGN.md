@@ -243,6 +243,20 @@ A card that looks gray is correct when it holds no goal state, no AI and no seri
 - Check at 1280x720, 1536x864, 1920, 768, 390 and 320.
 - The phone is the triage view: today's number, Locus AI moves, alerts first.
 
+## 5i. Every page has its own shape (Cole, 2026-12-06)
+
+The system is shared (faces, colour, parts, motion). The layout is not. Cole: "the best apps in the world don't set every page up the same." **[Locus: Cole 12-06]**
+
+- Before any page is built, write its one question and its one job: what the reader decides here, and what they DO here. A page that only shows data and lets you do nothing must say why. If a page cannot name its question, merge it into the page that can.
+- No default template. The glow hero is only for a page whose answer is one number moving over time (Home, Store). Ads opens on the work: the tree of campaigns, ad sets and ads. A list page opens on the list. A funnel page opens on the funnel.
+- **Card size = how much the data holds, never how important it feels.**
+  - Tile: one number, plus a delta and maybe a sparkline. Several tiles sit in one row. Orders and AOV are tiles.
+  - Card: one chart or one short list, paired two or three across.
+  - Wide: only for something that needs the width, like a daily chart over 30+ points, a table with 5+ columns, or the ads tree.
+  - A full-width section holding one or two numbers is a bug.
+- A page with one card is not a page. Either give it the depth that earns the page (a funnel broken down by source, device and landing page, step drop-off by day) or fold it into its parent.
+- Where the reader would act, let them act on the page: pause or resume, a budget, a filter or a drill-down. Every write goes through Locus `meta_write`, with undo in the Change Log. Triple Whale's Ads view and Ads Manager are the bar.
+
 ## 6. Motion
 
 | Token | Value | Job | Source |
