@@ -15,6 +15,7 @@
 import { workers, token, preview, seeAsMarked } from './config.js';
 import { ApiError, isSample, resetCache } from './data.js';
 import { session, viewOnly } from './session.js';
+import { ONE_SHOT, partSize, sendParts, cancelError, cancelled } from './uploadparts.js';
 
 const W = (worker, method, path) => Object.freeze({ worker, method, path });
 export const WRITES = Object.freeze({
@@ -54,6 +55,14 @@ export const WRITES = Object.freeze({
   'prod.commentdelete': W('ah', 'POST', '/api/production/comment/delete'),
   'prod.mentionsseen': W('ah', 'POST', '/api/production/mentions/seen'),
   'prod.upload': W('ah', 'POST', '/api/production/upload'),
+  /* A file over 20 MB (uploadparts.js ONE_SHOT) goes up in parts, 2026-12-06: prod.upload opens an R2 multipart upload
+     (?id&kind&name&ad&type&size -> { key, uploadId }), sends each part (?id&key&uploadId&n, the bytes as the body),
+     makes it whole ({ id, key, uploadId, parts, name, type, size, kind, ad, log } -> the same file row a small upload
+     gets) and drops it on a cancel or a failure ({ id, key, uploadId }). Only prod.upload sends these four (PARTS). */
+  'prod.upstart': W('ah', 'POST', '/api/production/upload/start'),
+  'prod.uppart': W('ah', 'PUT', '/api/production/upload/part'),
+  'prod.upfinish': W('ah', 'POST', '/api/production/upload/finish'),
+  'prod.upabort': W('ah', 'POST', '/api/production/upload/abort'),
   'launch.prep': W('ah', 'POST', '/api/launch/batch-prep'),
   'launch.preview': W('ah', 'POST', '/api/launch/batch-preview'),
   'launch.create': W('ah', 'POST', '/api/launch/batch-create'),
@@ -127,6 +136,8 @@ export const WRITES = Object.freeze({
 /* Writes whose body is a file, not JSON: body = { file: Blob, query: { ... } }. The query rides in the address (the
    upload route reads it there), the file is sent as it is with its own type. A body with no file is refused here. */
 const RAW = Object.freeze(new Set(['prod.upload']));
+/* The four steps of a parts upload: sent by prod.upload alone, never by name from a page. */
+const PARTS = Object.freeze(new Set(['prod.upstart', 'prod.uppart', 'prod.upfinish', 'prod.upabort']));
 
 /* What a view only teammate may still send (account-health worker.js VIEWER_MAY, by name). */
 const VIEWER_NAMES = new Set(['me.prefs', 'me.delivery', 'notices.done', 'auth.google', 'auth.link', 'auth.redeem', 'auth.code', 'auth.verify']);
@@ -170,6 +181,7 @@ export async function write(name, body = {}) {
     return j;
   }
   if (isSample()) return { ok: true, sample: true };
+  if (PARTS.has(name)) throw new ApiError('Send the file through prod.upload', 0);
   if (RAW.has(name)) return sendRaw(name, spec, body);
   const url = workers()[spec.worker] + pathOf(spec, body);
   let sent = body == null ? {} : body;
@@ -188,23 +200,100 @@ export async function write(name, body = {}) {
   return j;
 }
 
-/* A file write (RAW): the same door, holds and answers as write(), the file as the body. */
+/* A file write (RAW): the same door, holds and answers as write(), the file as the body. Options beside file and query:
+   onProgress({ sent, total }) as the bytes go up, and signal (an AbortSignal) to cancel. A file over ONE_SHOT goes in
+   parts (sendInParts); a cancel throws ApiError('Upload cancelled.', 0) with cancelled: true. */
+const unauthorized = status => { if (status === 401 && hasWin) window.dispatchEvent(new CustomEvent('lx:unauthorized')); };
+const report = (fn, sent, total) => { if (fn) { try { fn({ sent, total }); } catch { /* the screen's problem */ } } };
+function cancelOut(e) {
+  if (!cancelled(e)) return e;
+  const out = new ApiError('Upload cancelled.', 0);
+  out.cancelled = true;
+  return out;
+}
 async function sendRaw(name, spec, body) {
   const file = body && body.file;
   if (!file || typeof file !== 'object' || typeof file.size !== 'number') throw new ApiError('Pick a file first', 0);
+  const onProgress = typeof body.onProgress === 'function' ? body.onProgress : null;
+  const signal = body.signal || undefined;
+  if (signal && signal.aborted) throw cancelOut(cancelError());
+  if (name === 'prod.upload' && file.size > ONE_SHOT) {
+    const j = await sendInParts(file, body.query || {}, { onProgress, signal });
+    after(name);
+    return j;
+  }
   const q = new URLSearchParams();
   for (const [k, v] of Object.entries((body && body.query) || {})) if (v != null && v !== '') q.set(k, String(v));
   const url = workers()[spec.worker] + spec.path + (String(q) ? '?' + q : '');
-  const res = await fetch(url, {
-    method: spec.method,
-    headers: { Authorization: 'Bearer ' + token(), 'Content-Type': file.type || 'application/octet-stream' },
-    body: file,
-  });
+  report(onProgress, 0, file.size);
+  let res;
+  try {
+    res = await fetch(url, {
+      method: spec.method,
+      headers: { Authorization: 'Bearer ' + token(), 'Content-Type': file.type || 'application/octet-stream' },
+      body: file,
+      ...(signal ? { signal } : {}),
+    });
+  } catch (e) { throw cancelOut(e); }
   const j = await res.json().catch(() => ({}));
   if (!res.ok) {
-    if (res.status === 401 && hasWin) window.dispatchEvent(new CustomEvent('lx:unauthorized'));
+    unauthorized(res.status);
     throw new ApiError((j && j.error) || 'HTTP ' + res.status, res.status, j);
   }
+  report(onProgress, file.size, file.size);
   after(name);
   return j;
+}
+
+/* One step of a parts upload: a PARTS name, the query in the address, a JSON body or the part's bytes. Throws ApiError
+   (status 0 when the connection dropped, so the part is tried again). */
+async function step(name, { query = {}, json = null, bytes = null, signal } = {}) {
+  const spec = WRITES[name];
+  const q = new URLSearchParams();
+  for (const [k, v] of Object.entries(query)) if (v != null && v !== '') q.set(k, String(v));
+  const url = workers()[spec.worker] + spec.path + (String(q) ? '?' + q : '');
+  let res;
+  try {
+    res = await fetch(url, {
+      method: spec.method,
+      headers: { Authorization: 'Bearer ' + token(), 'Content-Type': bytes ? 'application/octet-stream' : 'application/json' },
+      body: bytes || JSON.stringify(json || {}),
+      ...(signal ? { signal } : {}),
+    });
+  } catch (e) {
+    if (cancelled(e)) throw e;
+    throw new ApiError('The connection dropped. Try again.', 0);
+  }
+  const j = await res.json().catch(() => ({}));
+  if (!res.ok || (j && j.error)) {
+    unauthorized(res.status);
+    throw new ApiError((j && j.error) || 'HTTP ' + res.status, res.ok ? 200 : res.status, j);
+  }
+  return j;
+}
+
+/* A big file: open, send the parts (four at a time, each retried), make it whole. A cancel or a failure after the
+   upload opened drops it on the worker (best effort) so R2 keeps no stray parts. Once every part is up the finish is
+   not cancelled (the file is whole on the worker by then; the screen hides Cancel at 100%). */
+async function sendInParts(file, query, { onProgress, signal }) {
+  const type = file.type || '';
+  const base = { id: query.id, kind: query.kind, name: query.name, ad: query.ad };
+  let st;
+  try { st = await step('prod.upstart', { query: { ...base, type, size: file.size }, signal }); }
+  catch (e) { throw cancelOut(e); }
+  if (!st || !st.key || !st.uploadId) throw new ApiError('The upload could not start. Try again.', 0, st);
+  const ids = { id: query.id, key: st.key, uploadId: st.uploadId };
+  const drop = () => step('prod.upabort', { json: ids }).catch(() => {});
+  try {
+    const parts = await sendParts({
+      size: file.size, part: partSize(file.size), signal,
+      onProgress: p => report(onProgress, p.sent, p.total),
+      send: (p, sig) => step('prod.uppart', { query: { ...ids, n: p.n }, bytes: file.slice(p.start, p.end), signal: sig }),
+    });
+    if (signal && signal.aborted) throw cancelError();
+    return await step('prod.upfinish', { json: { ...ids, parts, name: query.name || file.name || '', type, size: file.size, kind: query.kind, ad: query.ad, log: query.log } });
+  } catch (e) {
+    await drop();
+    throw cancelOut(e);
+  }
 }
