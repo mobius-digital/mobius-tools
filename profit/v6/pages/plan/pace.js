@@ -24,6 +24,8 @@ import { refresh } from '../../router.js';
 import { loadPace } from './reads.js';
 import { monthName, monthFrom, shiftMonth, span, dayName, settingsHref, isClientView } from './model.js';
 import { style, hashQuery, setParams, watchMonth, stopWatch } from './style.js';
+import { isV7 } from '../../look.js';
+import { renderPaceV7 } from './pace7.js';
 
 const money = v => (v == null ? NONE : numText(v, 'money'));
 const ratio = v => (v == null ? NONE : numText(v, 'ratio'));
@@ -135,6 +137,8 @@ function render(el, ctx, d) {
   const P = d.pace, name = monthName(d.month);
   const client = isClientView({ session: ctx.session, query: hashQuery(), sample: isSample() }) || clientView();
   ctx.setHead({ title: 'Pace', ownPeriod: { label: name, reason: 'The plan goes by month' }, asOf: d.sales.asOf });
+  /* the new look: its own page on the v7 kit (pace7.js), the goal set where it is read */
+  if (isV7()) { el.replaceChildren(); renderPaceV7(el, d, { client }); return; }
   const head = h('p', { class: 'pl-head' }, stepper(d.month, d.today),
     h('span', null, d.current ? h('b', null, `Day ${P.dayN} of ${P.dim}`) : h('b', null, 'Final'), d.current ? `, ${P.left} left, today so far included` : ''),
     h('span', null, 'Store sales: ' + sourceText(d.sales)));

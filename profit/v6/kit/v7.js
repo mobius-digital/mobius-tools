@@ -1,7 +1,7 @@
 /* The v7 shared parts (profit/DESIGN.md, locked 2026-12-05). Every page rebuilt on the new look takes its parts
    from here, so a card, a chart tooltip or the AI card looks and moves the same everywhere. Styles: v7-system.css
    (section 3). How to use each part: kit/V7-PARTS.md.
-     fig(value, fmt)            a number that counts up once when it comes into view
+     fig(value, fmt)            a number at display size, printed final from the first paint (lands with a short rise)
      card / tile / well         the three surfaces (card > tile or well; never a card in a card)
      stateChip(tone, text)      Good / Under goal / neutral pill
      heroPanel({...})           the glow panel with grain and the frosted glass (once per page)
@@ -48,48 +48,39 @@ function modeFrom(node, el) {
 
 /* ---------- arrival ---------- */
 let IO = null;
-const seen = new WeakSet();
 const COUNTED = new Set(); // a figure counts up once per session: a redraw of the same number lands at once
-/** Rise once when it comes into view (and add .in, which grows bars, gauges and figures inside). */
+/** Arrival. A chart is drawn at its full size from the first paint (a full-page shot, a print or a slow scroll never
+    sees an empty chart, audit 2026-12-05). Only a chart that is on screen when it is first drawn is armed (.arm: bars at
+    zero) and grows in as .in lands; one below the fold gets .in at once and is simply there when you reach it. */
 export function rise(el, delay = 0) {
   if (!el) return el;
   el.classList.add('l7-rise');
   el.style.setProperty('--d', delay);
-  if (reduced() || typeof IntersectionObserver === 'undefined') { el.classList.add('in'); return el; }
-  if (!IO) IO = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add('in'); IO.unobserve(e.target); e.target.dispatchEvent(new CustomEvent('l7:in')); } }), { rootMargin: '0px 0px -8% 0px' });
-  IO.observe(el);
+  if (reduced() || typeof IntersectionObserver === 'undefined' || typeof requestAnimationFrame === 'undefined') { el.classList.add('in'); return el; }
+  let tries = 0;
+  const check = () => {
+    if (!el.isConnected) { if (++tries < 20) return requestAnimationFrame(check); el.classList.add('in'); return; }
+    const r = el.getBoundingClientRect(), vh = innerHeight || 800;
+    if (r.height > 0 && r.top < vh * 0.92 && r.bottom > 0 && !document.hidden) {
+      el.classList.add('arm');
+      if (!IO) IO = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add('in'); IO.unobserve(e.target); e.target.dispatchEvent(new CustomEvent('l7:in')); } }), { rootMargin: '0px 0px -8% 0px' });
+      requestAnimationFrame(() => IO.observe(el));
+    } else { el.classList.add('in'); el.dispatchEvent(new CustomEvent('l7:in')); }
+  };
+  requestAnimationFrame(check);
   return el;
 }
 
 /* ---------- figures ---------- */
-/** A number at display size. fmt(value) -> text. Counts up from zero once, the first time it is seen; later values land at once. */
+/** A number at display size. fmt(value) -> text. The final figure is printed from the first paint and never counts up
+    from zero (a loading or half-counted state must never read 0 or a wrong number, audit 2026-12-05); it lands with a
+    short rise the first time it is drawn. */
 export function fig(value, fmt, { cls = '', label } = {}) {
-  const el = h('span', { class: 'l7-num ' + cls, 'aria-label': label || null });
   const final = okN(value) ? fmt(+value) : fmt(null);
-  el.textContent = final;
   const key = (label || '') + '|' + final;
-  if (!okN(value) || reduced() || COUNTED.has(key)) return el;
-  COUNTED.add(key);
-  const v = +value;
-  /* start at zero, not at the final figure: showing the final and then dropping to zero reads as a second count */
-  el.textContent = fmt(0);
-  if (!label) el.setAttribute('aria-label', final);
-  const run = () => {
-    if (seen.has(el)) return; seen.add(el);
-    const t0 = performance.now(), dur = 1300;
-    const step = t => {
-      /* a frame stamp can be a hair before t0: clamp, or the count passes through a negative */
-      const k = Math.max(0, Math.min(1, (t - t0) / dur)), e = 1 - Math.pow(1 - k, 3);
-      el.textContent = k < 1 ? fmt(v * e) : final;
-      if (k >= 1 && !label) el.removeAttribute('aria-label');
-      if (k < 1) requestAnimationFrame(step);
-    };
-    requestAnimationFrame(step);
-  };
-  if (typeof IntersectionObserver === 'undefined') return el;
-  const io = new IntersectionObserver(es => { if (es.some(e => e.isIntersecting)) { io.disconnect(); run(); } });
-  requestAnimationFrame(() => io.observe(el));
-  return el;
+  const land = okN(value) && !reduced() && !COUNTED.has(key);
+  if (land) COUNTED.add(key);
+  return h('span', { class: 'l7-num ' + cls + (land ? ' l7-land' : ''), 'aria-label': label || null }, final);
 }
 
 /* ---------- surfaces ---------- */
@@ -157,6 +148,23 @@ export function niceTop(v) {
 }
 /** Bars. points: [{ label, sub, value, prev, next, tip: {t, v, s} }]. axis(v) -> short y label ($5K).
     best: ember on the highest real bar with a flag. inWell: drawn in a well. onPick(i, point, anchorEl). */
+/** x labels that never run together: shows every Nth label (at least `base`), N grown until the longest label fits its
+    share of the width; the last label always shows and the one before it steps aside if they would touch. */
+function fitLabels(xl, points, base = 1) {
+  const n = points.length, spans = [...xl.children];
+  const longest = Math.max(1, ...points.map(p => Math.max(String(p.label || '').length, String(p.sub || '').length)));
+  const apply = () => {
+    const w = xl.clientWidth || 0;
+    const colW = w > 0 ? w / n : 1e9, need = longest * 6.6 + 10;
+    const every = Math.max(base, Math.ceil(need / colW));
+    let lastShown = -1;
+    spans.forEach((sp, i) => { const on = i % every === 0; sp.style.visibility = on ? '' : 'hidden'; if (on) lastShown = i; });
+    if (n > 1) { if (lastShown !== n - 1 && n - 1 - lastShown < every) spans[lastShown].style.visibility = 'hidden'; spans[n - 1].style.visibility = ''; }
+  };
+  apply();
+  if (typeof ResizeObserver !== 'undefined') new ResizeObserver(apply).observe(xl);
+}
+
 export function barChart({ points = [], axis = v => String(v), legend = null, best = true, bestLabel = 'Best day', bestAt = null, inWell = false, onPick, height, labelEvery, goal = null } = {}) {
   const n = points.length;
   const vals = points.map(p => (okN(p.value) ? +p.value : 0)), prevs = points.map(p => (okN(p.prev) ? +p.prev : 0));
@@ -189,8 +197,10 @@ export function barChart({ points = [], axis = v => String(v), legend = null, be
   if (goalEl) plot.append(goalEl);
   wrap.append(plot);
   const every = labelEvery || (n <= 10 ? 1 : n <= 16 ? 2 : Math.ceil(n / 8));
-  wrap.append(h('div', { class: 'l7-xl', 'aria-hidden': 'true', style: `grid-template-columns:repeat(${n},minmax(0,1fr))` },
-    points.map((p, i) => h('span', null, i % every === 0 || i === n - 1 ? [i === bi ? h('b', null, p.label) : p.label, p.sub ? h('small', null, p.sub) : null] : ''))));
+  const xl = h('div', { class: 'l7-xl', 'aria-hidden': 'true', style: `grid-template-columns:repeat(${n},minmax(0,1fr))` },
+    points.map((p, i) => h('span', null, [i === bi ? h('b', null, p.label) : p.label, p.sub ? h('small', null, p.sub) : null])));
+  fitLabels(xl, points, every);
+  wrap.append(xl);
   /* hover: brighten the one, dim the rest, tooltip beside it; touch: scrub with the finger */
   let hot = -1;
   const setHot = i => {
@@ -705,6 +715,11 @@ export function stackBar({ parts = [], fmt = v => String(v), label = 'Split' } =
   const key = h('div', { class: 'l7-key' }, parts.map(p => h('span', null, h('i', { style: `background:${p.color}` }), p.label, h('b', null, Math.round(((+p.value || 0) / sum) * 100) + '%'))));
   return h('div', { class: 'l7-splitw' }, well('l7-split-well', bar), key);
 }
+/** splitRows([{ title, parts, fmt, label }]): several splits (new vs returning, where it sold...) as rows in ONE card,
+    so a card never holds just two numbers (DESIGN 5i). Each row is a titled stackBar. */
+export function splitRows(rows = []) {
+  return h('div', { class: 'l7-splits' }, rows.filter(Boolean).map(r => h('div', null, r.title ? h('h3', null, r.title) : null, stackBar({ parts: r.parts || [], fmt: r.fmt, label: r.label || r.title || 'Split' }))));
+}
 /** A donut for a part of a whole (five slices at most; more is a table). parts as for stackBar, center: { v, l }. */
 export function donut({ parts = [], fmt = v => String(v), center, label = 'Share' } = {}) {
   const sum = parts.reduce((a, p) => a + (+p.value || 0), 0) || 1;
@@ -1200,8 +1215,55 @@ export function withTable(chart, table, { label = 'Show as' } = {}) {
     if (v === 'Table') { if (!tbl) { const cols = table.cols.some(c => c.keep) ? table.cols : (() => { let k = 0; return table.cols.map(c => (c.num && k++ < 2 ? { ...c, keep: true } : c)); })(); tbl = table7({ density: 'compact', ...table, cols }); } box.replaceChildren(tbl); } else box.replaceChildren(chart);
   } });
   box.append(chart);
+  startDock();
   return h('div', { class: 'l7-withtbl' }, h('div', { class: 'l7-view-sw' }, sw), box);
 }
+
+/* ---------- the frame pass (audit 2026-12-05) ----------
+   One pass, run after anything is drawn, so every page gets it without asking:
+   - the Chart / Table switch moves into its card's head row (right side), never a row of its own;
+   - a card's window pill hides when it says the same as the date chip in the top bar (the shell writes that chip's
+     words on <html data-page-win="label|dates">); a card covering other dates keeps its pill. */
+let DOCK = null, DOCK_Q = false;
+const pageWins = () => String(document.documentElement.dataset.pageWin || '').split('|').map(t => t.trim().toLowerCase()).filter(Boolean);
+function dockPass() {
+  DOCK_Q = false;
+  document.querySelectorAll('.l7-withtbl:not([data-dock])').forEach(el => {
+    el.dataset.dock = '1';
+    const sw = el.querySelector(':scope > .l7-view-sw'), card = el.parentElement && el.parentElement.closest('.l7-card, .l7-hero');
+    if (!sw || !card || el.closest('.l7-sheet, .mp-root, .l7-withtbl .l7-withtbl')) return;
+    if (card.querySelector('.l7-withtbl') !== el) return; // one switch per head: the first chart's
+    const head = card.querySelector(':scope > .l7-card-h');
+    if (!head || head.querySelector('.l7-view-sw')) return;
+    head.append(sw); el.classList.add('docked');
+  });
+  const wins = pageWins();
+  /* tiles in one row: labels share one height, so the numbers sit on one line even when a label wraps */
+  const rows = new Map();
+  document.querySelectorAll('main .l7-tile > .l7-lbl').forEach(l => { l.style.minHeight = ''; });
+  document.querySelectorAll('main .l7-tile > .l7-lbl').forEach(l => {
+    const t = l.parentElement; if (!t.offsetParent) return;
+    const k = t.parentElement; let m = rows.get(k); if (!m) rows.set(k, m = new Map());
+    const top = Math.round(t.getBoundingClientRect().top / 4); (m.get(top) || m.set(top, []).get(top)).push(l);
+  });
+  rows.forEach(m => m.forEach(ls => { if (ls.length < 2) return; const hMax = Math.max(...ls.map(l => l.getBoundingClientRect().height)); ls.forEach(l => { l.style.minHeight = hMax + 'px'; }); }));
+  /* the same words twice on one page say nothing new: the first card keeps its pill, later ones drop it */
+  const seenW = new Set();
+  document.querySelectorAll('main .l7-card-h > .l7-win, main .l7-hero .l7-card-h .l7-win').forEach(w => {
+    const t = w.textContent.trim().toLowerCase();
+    w.classList.toggle('l7-same', (!!wins.length && wins.includes(t)) || seenW.has(t));
+    seenW.add(t);
+  });
+}
+function queueDock() { if (DOCK_Q) return; DOCK_Q = true; requestAnimationFrame(dockPass); }
+export function startDock() {
+  if (DOCK || typeof MutationObserver === 'undefined' || typeof document === 'undefined') return;
+  DOCK = new MutationObserver(queueDock);
+  DOCK.observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ['data-page-win'] });
+  addEventListener('resize', queueDock, { passive: true });
+  queueDock();
+}
+startDock();
 
 /* ---------- several lines, one per channel ---------- */
 /** One line per channel, colored by the channel (never by rank), one y-axis, a legend, one crosshair whose tooltip
@@ -1295,6 +1357,78 @@ export function stateParam() { try { const v = new URLSearchParams(location.sear
 /** draw(): the card body. states: { empty: node, ... }. With ?state=X in the address the card shows that state instead. */
 export function byState(draw, states = {}) { const s = stateParam(); return s && states[s] ? (typeof states[s] === 'function' ? states[s]() : states[s]) : draw(); }
 
+/* ---------- the month pace line (Plan > Pace) ---------- */
+/** The whole month on one line: run (the running total, null after the last day read), plan (the even pace to the
+    goal, dashed), proj (where the month lands, dotted from the last day read), goal (a level mark at the right). Drawn in
+    the hero's ink like heroLine; a crosshair follows the pointer or the finger and names the day.
+    days: ['2026-12-01', ...]; tip(i) -> { t, v, s } for the day under the pointer. */
+export function paceLine({ days = [], run = [], plan = null, proj = null, goal = null, fmt = v => String(v), axis, legend = [], tip, from = '', to = '' } = {}) {
+  const n = days.length;
+  const vals = [...run, ...(plan || []), ...(proj || []), goal].filter(v => v != null && isFinite(+v)).map(Number);
+  const top = niceTop(Math.max(0, ...vals));
+  const X = i => (n <= 1 ? 50 : (i / (n - 1)) * 100), Y = v => 100 - ((+v || 0) / top) * 100;
+  const seg = arr => { let d = '', on = false; (arr || []).forEach((v, i) => { if (v == null) { on = false; return; } d += (on ? 'L' : 'M') + X(i).toFixed(2) + ' ' + Y(v).toFixed(2) + ' '; on = true; }); return d.trim(); };
+  const last = run.reduce((a, v, i) => (v != null ? i : a), -1);
+  const area = last > 0 ? `${seg(run.slice(0, last + 1))} L${X(last).toFixed(2)} 100 L0 100 Z` : '';
+  const svg = `<svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">${area ? `<path class="sa" d="${area}"/>` : ''}${plan ? `<path class="sp" d="${seg(plan)}"/>` : ''}${proj ? `<path class="sj" d="${seg(proj)}"/>` : ''}${goal != null ? `<path class="sg" d="M0 ${Y(goal).toFixed(2)} L100 ${Y(goal).toFixed(2)}"/>` : ''}${last > 0 ? `<path class="sl" d="${seg(run)}"/>` : ''}</svg>`;
+  const box = h('div', { class: 'l7-hsv l7-pace', tabindex: '0', role: 'img', 'aria-label': legend[0] || 'Running total by day' });
+  box.innerHTML = svg;
+  const ax = axis || fmt;
+  box.prepend(h('div', { class: 'l7-hgrid', 'aria-hidden': 'true' }, [1, 0.5, 0].map(f => h('i', { class: f === 0 ? 'base' : '', style: `top:${(100 - f * 100).toFixed(1)}%` }, h('span', null, ax(top * f))))));
+  if (last >= 0 && last < n - 1) box.append(h('i', { class: 'l7-today', style: `left:${X(last).toFixed(2)}%`, 'aria-hidden': 'true' }));
+  const xl = h('i', { class: 'xl' }), xd = h('i', { class: 'xd' });
+  box.append(xl, xd);
+  let k = -1;
+  const yAt = i => (run[i] != null ? run[i] : proj && proj[i] != null ? proj[i] : plan ? plan[i] : 0);
+  const show = i => {
+    if (i < 0 || !n) { box.classList.remove('on'); hideTip(); k = -1; return; }
+    k = i;
+    const r = box.getBoundingClientRect(), x = (X(i) / 100) * r.width, y = (Y(yAt(i)) / 100) * r.height;
+    xl.style.transform = `translateX(${x}px)`; xd.style.transform = `translate(${x}px, ${y}px)`;
+    box.classList.add('on');
+    showTip(r.left + x, r.top + y, tip ? tip(i) : { t: days[i], v: fmt(yAt(i)) });
+  };
+  const at = cx => { const r = box.getBoundingClientRect(); return Math.round(Math.max(0, Math.min(1, (cx - r.left) / r.width)) * (n - 1)); };
+  box.addEventListener('pointermove', e => show(at(e.clientX)));
+  box.addEventListener('pointerdown', e => show(at(e.clientX)));
+  box.addEventListener('pointerleave', () => show(-1));
+  box.addEventListener('blur', () => show(-1));
+  box.addEventListener('keydown', e => { if (e.key === 'ArrowRight') { show(Math.min(n - 1, k + 1)); e.preventDefault(); } else if (e.key === 'ArrowLeft') { show(Math.max(0, k < 0 ? last : k - 1)); e.preventDefault(); } else if (e.key === 'Escape') show(-1); });
+  const keys = ['', 'k2', 'k3', 'k4'];
+  return h('div', { class: 'l7-hspark' },
+    legend.length ? h('div', { class: 'l7-hsl', 'aria-hidden': 'true' }, legend.map((t, i) => (t ? h('span', null, h('i', { class: keys[i] || '' }), t) : null))) : null,
+    box, h('div', { class: 'l7-hsx', 'aria-hidden': 'true' }, h('span', null, from), h('span', null, to)));
+}
+
+/* ---------- bars above and below a zero line (profit by day) ---------- */
+/** points: [{ label, value, tip: { t, v, s } }]. Gains rise from the zero line in ink, losses hang below it in red;
+    the zero line sits where the data puts it. axis(v) -> short y label. */
+export function posNegBars({ points = [], axis = v => String(v), height = 240, labelEvery, label = 'By day' } = {}) {
+  const n = points.length;
+  const vals = points.map(p => (okN(p.value) ? +p.value : 0));
+  const hi = niceTop(Math.max(0, ...vals)), lo = niceTop(Math.max(0, ...vals.map(v => -v)));
+  const span = (Math.max(...vals) > 0 ? hi : 0) + (Math.min(...vals) < 0 ? lo : 0) || 1;
+  const zero = (Math.max(...vals) > 0 ? hi : 0) / span * 100;   // % from the top
+  const plot = h('div', { class: 'l7-pn', role: 'list', 'aria-label': label, style: `height:${height}px;--z:${zero.toFixed(2)}%;grid-template-columns:repeat(${n},minmax(0,1fr))` });
+  const grid = h('div', { class: 'l7-pn-g', 'aria-hidden': 'true' },
+    h('i', { style: 'top:0' }, h('span', null, axis(Math.max(...vals) > 0 ? hi : 0))),
+    h('i', { class: 'z', style: `top:${zero.toFixed(2)}%` }, h('span', null, axis(0))),
+    Math.min(...vals) < 0 ? h('i', { style: 'top:100%' }, h('span', null, axis(-lo))) : null);
+  const bars = points.map((p, i) => {
+    const v = vals[i], hp = Math.abs(v) / span * 100;
+    const b = h('button', { type: 'button', role: 'listitem', class: 'l7-pn-c' + (v < 0 ? ' neg' : ''), 'aria-label': p.tip ? [p.tip.t, p.tip.v, p.tip.s].filter(Boolean).join(', ') : p.label },
+      okN(p.value) ? h('span', { class: 'l7-pn-b', style: v < 0 ? `top:${zero.toFixed(2)}%;height:${hp.toFixed(2)}%` : `bottom:${(100 - zero).toFixed(2)}%;height:${hp.toFixed(2)}%` }) : null);
+    const on = () => { const r = b.getBoundingClientRect(); showTip(r.left + r.width / 2, r.top + r.height * zero / 100, p.tip || { t: p.label, v: String(p.value) }); };
+    b.addEventListener('pointerenter', on); b.addEventListener('focus', on);
+    b.addEventListener('pointerleave', hideTip); b.addEventListener('blur', hideTip);
+    return b;
+  });
+  plot.append(...bars);
+  const every = labelEvery || (n <= 10 ? 1 : n <= 16 ? 2 : Math.ceil(n / 8));
+  return h('div', { class: 'l7-pnw' }, h('div', { class: 'l7-pn-box' }, grid, plot),
+    h('div', { class: 'l7-xl', 'aria-hidden': 'true', style: `grid-template-columns:repeat(${n},minmax(0,1fr))` }, points.map((p, i) => h('span', null, i % every === 0 || i === n - 1 ? p.label : ''))));
+}
+
 /** keepFocus(box): call before a control row is redrawn; call what it returns after, and keyboard focus goes back to
     the control of the same name (a chip, a sort button), never to the top of the page. */
 export function keepFocus(box) {
@@ -1309,7 +1443,8 @@ export function keepFocus(box) {
     (which platforms, which source). Not a card: a page says what it is for before the first card. src: a node (a source
     badge or two) after the words. */
 export function pageAsk({ q, a, src = null } = {}) {
-  return h('div', { class: 'l7-ask' }, h('b', null, q), a ? h('span', null, a) : null, src ? h('span', { class: 'l7-ask-src' }, src) : null);
+  /* the question only: the explainer line under it was the build brief printed on the page (audit 2026-12-05) */
+  return h('div', { class: 'l7-ask' }, h('b', null, q), src ? h('span', { class: 'l7-ask-src' }, src) : null);
 }
 
 /* ---------- ad tiles and the ad wall (creative is visual: the picture leads) ---------- */
@@ -1322,7 +1457,7 @@ export function adTile({ ad = {}, state = null, stats = [], set = null, onOpen, 
   const vid = ad.mediaType === 'video' || ad.video === true;
   const fmt = vid ? 'Video' : ad.mediaType === 'carousel' ? 'Carousel' : 'Image';
   const pic = ad.thumb ? h('img', { src: ad.thumb, alt: '', loading: 'lazy', decoding: 'async' })
-    : h('span', { class: 'l7-ad-none' }, ic(vid ? 'play' : 'image'), h('span', { class: 'l7-ad-none-n' }, fmt), h('small', null, 'Picture loads from Meta'));
+    : h('span', { class: 'l7-ad-none l7-nopic' }, h('span', null, fmt), h('b', null, ad.headline || ad.title || ad.name || 'No picture from Meta yet'));
   /* one even grid: every card is the same 4:5 box. A video carries a play mark and its length (when Meta gave one);
      an image carries nothing, so the mark means one thing. */
   const secs = okN(ad.duration) && +ad.duration > 0 ? Math.round(+ad.duration) : null;
