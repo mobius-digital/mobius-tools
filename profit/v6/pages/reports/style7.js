@@ -31,8 +31,8 @@ a.rp7-step:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 .rp7-st.good { color: var(--good); background: color-mix(in oklab, var(--good) 12%, transparent); }
 .rp7-st.warn { color: var(--ink); background: color-mix(in oklab, var(--ember) 16%, transparent); }
 .rp7 .rp7-lbl, .rp7-lbl { margin: 36px 12px 4px; font-size: var(--t1); font-weight: 600; color: var(--ink-2); position: relative; }
-.rp7-big { padding: 0 12px; }
-.rp7-say { position: relative; z-index: 1; margin: 16px 12px 12px; padding: 8px 12px; margin-left: 0; border-radius: var(--r2); background: color-mix(in oklab, var(--surface) 72%, transparent); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); max-width: 64ch; font-size: 15px; line-height: 1.5; color: var(--ink-2); text-wrap: pretty; }
+.rp7-big { padding: 0 12px 14px; align-items: center; }
+.rp7-say { position: relative; z-index: 1; margin: 6px 12px 12px; padding: 8px 12px; margin-left: 0; border-radius: var(--r2); background: color-mix(in oklab, var(--surface) 72%, transparent); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); max-width: 64ch; font-size: 15px; line-height: 1.5; color: var(--ink-2); text-wrap: pretty; }
 .rp7-bars { position: relative; margin: 4px 12px 8px; }
 .rp7 .l7-col.up .l7-prev { border: 0; border-top: 2px dashed color-mix(in oklab, var(--ink) 72%, transparent); border-radius: 0; }
 .rp7 .l7-prev { border-color: color-mix(in oklab, var(--ink) 55%, transparent); }

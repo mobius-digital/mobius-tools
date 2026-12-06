@@ -53,8 +53,8 @@ export function renderOrders7(el, ctx, d) {
     const top = list[0];
     answer.textContent = 'Of the newest ' + all + ' orders, ' + top.label + ' got credit for the most: ' + top.n + (top.n === 1 ? ' order' : ' orders') + ', ' + money(top.sales) + '. ' +
       (paidN === all ? 'Every one came from an ad.' : paidN === 0 ? 'None came from an ad click.' : (all - paidN) + ' had no ad click (email, organic and the like).');
-    split.replaceChildren(stackBar({ label: 'Sales by who got the credit', fmt: money,
-      parts: list.map(x => ({ label: x.label + ' (' + x.n + ')', value: x.sales, color: COLOR[x.id] || (x.paid ? 'var(--muted)' : 'var(--line-strong)') })) }));
+    split.replaceChildren(stackBar({ label: 'Share of sales, by who got the credit', fmt: money,
+      parts: list.map(x => ({ label: x.label + ', ' + x.n + (x.n === 1 ? ' order' : ' orders'), value: x.sales, color: COLOR[x.id] || (x.paid ? 'var(--muted)' : 'var(--line-strong)') })) }));
   };
   const creditCell = (v, r) => {
     const ch = creditOf(r);
