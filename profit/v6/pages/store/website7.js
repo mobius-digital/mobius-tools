@@ -125,7 +125,7 @@ function pagesBlock(ctx, d) {
     detail.replaceChildren(h('div', { class: 'l7-card-h' }, h('h2', null, r.name), h('span', { class: 'l7-win' }, pageKind(r.page))), body);
   };
   const best = ranked[0], worst = ranked[ranked.length - 1];
-  const answer = best ? best.name + ' converts best, at ' + pct(best.conversion) + (okN(avg) ? ' against ' + pct(avg) + ' for the site' : '') + (worst && worst !== best ? '; ' + worst.name + ' converts least, at ' + pct(worst.conversion) + '.' : '.') : 'No page has enough visits to judge yet.';
+  const answer = best ? best.name + ' converts best, at ' + pct(best.conversion) + (okN(avg) ? ' against ' + pct(avg) + ' for the site' : '') + (worst && worst !== best ? '. ' + worst.name + ' converts least, at ' + pct(worst.conversion) + '.' : '.') : 'No page has enough visits to judge yet.';
   const c = card({ title: 'Landing page conversion', win: 'Pages with 1% of visits or more', answer, cls: 'st7-w7' });
   const list = ranked.length ? rankBars({ label: 'Landing pages by conversion', onPick: (x, btn) => show(x.r, btn), rows: ranked.map(r => ({ r, label: r.name, sub: count(r.sessions) + ' sessions · ' + (okN(r.orders) ? count(r.orders) : '0') + ' orders' + (okN(r.adSpend) ? ' · Meta ' + money(r.adSpend) : ''),
     value: r.conversion, valueText: pct(r.conversion), chip: okN(avg) && avg > 0 ? (r.conversion >= avg * 1.15 ? stateChip('good', 'Above site') : r.conversion <= avg * 0.85 ? stateChip('bad', 'Below site') : null) : null,
@@ -136,7 +136,7 @@ function pagesBlock(ctx, d) {
   c.append(withTable(list, { cols, rows, sortKey: 'sessions', onRow: r => openPage7(ctx, d, r) }));
   const notes = [(wideNow() ? '' : 'Press a page to see its picture, its days and the ads sending people there. ') + 'The table view lists every page, ' + rows.length + ' in all.'];
   if (L.adsState === 'error') notes.push(L.adsNote + '. Pages show their Analytics numbers only.');
-  else if (okN(L.unreadSpend) && L.unreadSpend > 0) notes.push(money(L.unreadSpend) + ' of Meta spend is on ads whose link was not read' + (L.unread ? ` (${L.unread} ad${L.unread === 1 ? '' : 's'})` : '') + '.');
+  else if (okN(L.unreadSpend) && L.unreadSpend > 0) notes.push(money(L.unreadSpend) + ' of Meta spend is on ads whose link did not load' + (L.unread ? ` (${L.unread} ad${L.unread === 1 ? '' : 's'})` : '') + '.');
   c.append(h('p', { class: 'st7-note' }, notes.join(' ')));
   if (best) setTimeout(() => { const first = list.querySelector('.l7-rank-r'); if (wideNow()) show(best, first); }, 0);
   else detail.append(h('p', { class: 'st7-note' }, 'Press a page to see it here.'));
@@ -158,7 +158,7 @@ export function renderWebsiteV7(el, ctx, d) {
     const t = websiteTiles(ctx, f);
     page.append(rise(h('div', { class: 'st7-tiles', style: '--n:' + t.length }, t), 0));
     if (f.via === 'pixel') page.append(h('p', { class: 'st7-note' }, f.source.note + '.'));
-  } else page.append(stateBox(f.state === 'error' ? { kind: 'error', title: 'Visits did not load', text: f.stateNote } : { kind: 'empty', title: 'No visits read', text: f.stateNote }));
+  } else page.append(stateBox(f.state === 'error' ? { kind: 'error', title: 'Visits did not load', text: f.stateNote } : { kind: 'empty', title: 'No visits yet', text: f.stateNote }));
   const grid = h('div', { class: 'st7-grid stretch st7-web' });
   pagesBlock(ctx, d).forEach(x => grid.append(x));
   page.append(grid);

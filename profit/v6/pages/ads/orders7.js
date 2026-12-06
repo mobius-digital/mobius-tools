@@ -52,7 +52,7 @@ export function renderOrders7(el, ctx, d) {
     if (!all) { answer.textContent = 'No orders to read in these dates.'; split.replaceChildren(); return; }
     const top = list[0];
     answer.textContent = 'Of the newest ' + all + ' orders, ' + top.label + ' got credit for the most: ' + top.n + (top.n === 1 ? ' order' : ' orders') + ', ' + money(top.sales) + '. ' +
-      (paidN === all ? 'Every one came from an ad.' : paidN === 0 ? 'None came from an ad click.' : (all - paidN) + ' had no ad click (email, organic and the like).');
+      (paidN === all ? 'Every one came from an ad.' : paidN === 0 ? 'None came from an ad click.' : (all - paidN) + ' had no ad click (email, organic and so on).');
     split.replaceChildren(stackBar({ label: 'Share of sales, by who got the credit', fmt: money,
       parts: list.map(x => ({ label: x.label + ', ' + x.n + (x.n === 1 ? ' order' : ' orders'), value: x.sales, color: COLOR[x.id] || (x.paid ? 'var(--muted)' : 'var(--line-strong)') })) }));
   };
@@ -68,7 +68,7 @@ export function renderOrders7(el, ctx, d) {
     if (note) { body.replaceChildren(stateBox({ kind: 'error', title: 'Orders did not load', text: String(note) })); more.replaceChildren(); count.textContent = ''; return; }
     if (!S.orders.length) {
       body.replaceChildren(stateBox({ kind: S.q || S.channel || S.who ? 'filtered' : 'empty', title: S.q ? 'No order ' + S.q.replace(/^#?/, '#') + ' for ' + brand.name : S.channel || S.who ? 'No orders match' : 'No orders from ' + win.dates,
-        text: S.q ? 'Search takes the order number as Shopify shows it, or its Shopify order id.' : S.channel || S.who ? 'Try another channel, or Everyone.' : '' }));
+        text: S.q ? 'Search by Shopify order number or order id.' : S.channel || S.who ? 'Try another channel, or Everyone.' : '' }));
       more.replaceChildren(); count.textContent = ''; return;
     }
     /* ember on the biggest order on screen: the one to open first */
@@ -171,11 +171,11 @@ export function pathBody(p, money, mName, thumbs = {}) {
       body: [what, s.landing ? h('p', null, 'Landed on ', h('code', null, s.landing)) : null] };
   });
   steps.push({ end: true, title: 'Bought ' + money(ord.total), when: whenOf(ord),
-    body: [h('p', null, ord.products ? ord.products + (ord.products === 1 ? ' product' : ' products') + ' in the cart' : 'Products not read'), ord.landing ? h('p', null, 'Visit started on ', h('code', null, ord.landing)) : null] });
+    body: [h('p', null, ord.products ? ord.products + (ord.products === 1 ? ' product' : ' products') + ' in the cart' : 'Products did not load'), ord.landing ? h('p', null, 'Visit started on ', h('code', null, ord.landing)) : null] });
   return [
-    h('p', { class: 'l7-ans' }, sub + '. ' + clicks + (clicks === 1 ? ' ad click' : ' ad clicks') + ' before buying; credit under ' + mName + '.'),
+    h('p', { class: 'l7-ans' }, sub + '. ' + clicks + (clicks === 1 ? ' ad click' : ' ad clicks') + ' before buying. Credit under ' + mName + '.'),
     pathList({ steps }),
-    h('p', { class: 'l7-note' }, [p.note, 'Days are the store’s calendar days; two clicks on the same day are in no set order.',
+    h('p', { class: 'l7-note' }, [p.note, 'Days are the store’s calendar days. Two clicks on the same day show in no set order.',
       ord.hasNumber ? null : 'Shown by its Shopify order id: the store has not sent its order number yet.', p.capped ? 'Only the first 60 clicks are shown.' : null].filter(Boolean).join(' ')),
   ];
 }

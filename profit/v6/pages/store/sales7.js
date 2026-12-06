@@ -52,7 +52,7 @@ function byDayCard(ctx, d) {
   const S = seriesAt(s, g, win);
   if (!S.bk.length) {
     const c = card({ title: 'Store sales by ' + grainWord(g) });
-    c.append(stateBox({ kind: s.state === 'error' ? 'error' : 'empty', title: s.state === 'error' ? 'Store sales did not load' : 'No days in yet', text: s.stateNote || 'Nothing was read for these dates.' }));
+    c.append(stateBox({ kind: s.state === 'error' ? 'error' : 'empty', title: s.state === 'error' ? 'Store sales did not load' : 'No days in yet', text: s.stateNote || 'Nothing came in for these dates.' }));
     return c;
   }
   const cwName = S.cw ? S.cw.dates : null;
@@ -144,7 +144,7 @@ function hoursCard(ctx, d) {
 function walkCard(ctx, d) {
   const w = d.walk, s = d.sales;
   const c = card({ title: 'Gross to store sales' });
-  if (!w || w.state !== 'ok' || !w.rows.length) { c.append(stateBox({ kind: w && w.state === 'error' ? 'error' : 'empty', title: 'No breakdown for these dates', text: (w && w.stateNote) || 'The store read sent no gross sales.' })); return c; }
+  if (!w || w.state !== 'ok' || !w.rows.length) { c.append(stateBox({ kind: w && w.state === 'error' ? 'error' : 'empty', title: 'No breakdown for these dates', text: (w && w.stateNote) || 'The store sent no gross sales.' })); return c; }
   const ruleOk = w.equalsStoreSales && okN(s.value) && Math.abs(w.total - s.value) < 0.01;
   const hasPrev = w.rows.some(r => okN(r.prev));
   const disc = w.rows.find(r => r.id === 'discounts'), ref = w.rows.find(r => r.id === 'returns');

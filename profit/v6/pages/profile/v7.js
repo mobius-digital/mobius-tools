@@ -232,7 +232,7 @@ function kindsCard(m) {
 
 /* ---------- On this device ---------- */
 function deviceCard(ctx) {
-  const c = card({ title: TITLES.device, answer: 'How ' + APP_NAME + ' looks and reads for you here. Saved in this browser only; another computer or phone keeps its own.', cls: 'pf7-device' });
+  const c = card({ title: TITLES.device, answer: 'How ' + APP_NAME + ' looks and reads for you here. Saved in this browser only. Another computer or phone keeps its own.', cls: 'pf7-device' });
   const row = (title, note, control) => h('div', { class: 'pf7-row' }, h('div', { class: 'pf7-rl' }, h('b', null, title), note), h('div', { class: 'pf7-rc' }, control));
   const noteEl = text => h('small', null, text);
   const themeNote = noteEl('');

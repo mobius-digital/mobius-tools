@@ -53,7 +53,7 @@ function openClient(r, today) {
     h('p', { class: 'ag7-lab' }, 'Open asks'),
     h('p', null, r.us || r.client ? [r.us ? many(r.us, 'ask waits', 'asks wait') + ' on us' : null, r.client ? many(r.client, 'ask waits', 'asks wait') + ' on them' : null].filter(Boolean).join(', ') + '.' : 'Nothing open.'),
     h('p', { class: 'ag7-lab' }, 'Waiting on a yes'),
-    h('p', null, r.waiting == null ? 'Not read just now.' : r.waiting ? many(r.waiting, 'row waits', 'rows wait') + ' in Approvals.' : 'Nothing waits in Approvals.'),
+    h('p', null, r.waiting == null ? 'Did not load.' : r.waiting ? many(r.waiting, 'row waits', 'rows wait') + ' in Approvals.' : 'Nothing waits in Approvals.'),
     h('div', { class: 'l7-sh-acts wrap' }, r.waiting ? linkBtn('Clear ' + r.waiting + ' in Approvals', r.waitingHref, 'yes') : null, linkBtn('Open the brand', r.homeHref)));
   body.querySelectorAll('a').forEach(a => a.addEventListener('click', shut));
   sh = sheet7({ title: r.name, body });

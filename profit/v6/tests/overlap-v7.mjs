@@ -151,7 +151,7 @@ await ok('paths drawn: only paths across more than one channel (single channels 
 await ok('the claim answers in orders: claimed, real, and the extra claims (never called orders)', () => {
   const ov = M.overlapFrom(P, mctx);
   const twice = ov.claimed - ov.real;
-  const s = `The channels claim ${ov.claimed.toLocaleString('en-US')} orders; there were ${ov.real.toLocaleString('en-US')}. That is ${twice.toLocaleString('en-US')} extra claims (${Math.round(twice / ov.real * 100)}% over the real count): the same orders counted again by a second channel.`;
+  const s = `The channels claim ${ov.claimed.toLocaleString('en-US')} orders, but there were ${ov.real.toLocaleString('en-US')}. That is ${twice.toLocaleString('en-US')} extra claims (${Math.round(twice / ov.real * 100)}% over the real count): the same orders counted again by a second channel.`;
   const { el } = draw('v7');
   assert.equal(el.all(n => n.has('l7-ans')).map(n => n.textContent).find(x => x === s), s);
 });

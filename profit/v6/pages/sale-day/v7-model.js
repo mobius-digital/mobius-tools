@@ -28,7 +28,7 @@ export function answer({ mer, goal, be, hold = null, pace = null, call = null, s
     parts.push(okNum(be) && sm < be ? `${w}, under the ${merText(be)} break-even.` : okNum(goal) && sm >= goal ? `${w}, over the ${merText(goal)} goal.`
       : `${w}, over ${okNum(be) ? `the ${merText(be)} break-even` : 'break-even'} but under ${okNum(goal) ? `the ${merText(goal)} goal` : 'the goal'}.`);
   }
-  if (!okNum(mer)) parts.push(`Store MER is not read ${when} yet.`);
+  if (!okNum(mer)) parts.push(`No store MER ${when} yet.`);
   else {
     const m = merText(mer);
     const lines = [okNum(goal) ? `the ${merText(goal)} goal` : null, okNum(be) ? `the ${merText(be)} break-even` : null].filter(Boolean);

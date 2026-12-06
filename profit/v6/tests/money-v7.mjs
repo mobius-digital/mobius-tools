@@ -83,10 +83,10 @@ await ok('the answer line: how many make money, the worst, who is left out, who 
   const bill = billingRows([{ id: 'brand_copper_kettle_pets', name: 'Copper Kettle Pets' }], { brand_copper_kettle_pets: { state: 'ok', data: { known: true, billing: { status: 'past_due', amount: 250000 } } } });
   const line = M.answerLine(e, bill);
   /* every client is counted: four clients on the chart, four in the sentence */
-  assert.match(line, /^2 of 4 clients make money this month; 2 cannot be told yet \(Copper Kettle Pets needs team time, Fairway Supply needs a retainer\)\./);
+  assert.match(line, /^2 of 4 clients make money this month. 2 can’t be judged yet \(Copper Kettle Pets needs team time, Fairway Supply needs a retainer\)\./);
   assert.match(line, /Copper Kettle Pets is past due\./);
   const loss = econ(); loss.rows = loss.rows.map(r => (r.brand === 'brand_harbor_and_pine' ? { ...r, team_cost: 4240, margin: -1264.8 } : r));
-  assert.match(M.answerLine(loss), /^1 of 4 clients make money this month; Harbor & Pine costs us \$1,265 more than it pays; 2 cannot be told yet/);
+  assert.match(M.answerLine(loss), /^1 of 4 clients make money this month. Harbor & Pine costs us \$1,265 more than it pays. 2 can’t be judged yet/);
   const down = econ(); down.ledger = { ok: false, error: 'timeout' };
   assert.match(M.answerLine(down), /^Could not read the Ledger/);
   assert.equal(M.leftLine([{ name: 'A', needs: ['retainer'] }, { name: 'B', needs: ['retainer'] }, { name: 'C', needs: ['team time'] }]), 'A needs a retainer, B needs a retainer, C needs team time');

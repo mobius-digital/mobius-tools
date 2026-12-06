@@ -72,7 +72,7 @@ export function platformHero({ name, logo, win, cmpName, sales, spend, roasV, go
   const prevS = (sales.compareSeries || []).map(p => ({ label: md(p.date), value: p.value }));
   const line = h('div', { class: 'l7-hero-line' }, curS.length > 1
     ? heroLine({ cur: curS, prev: cmpName ? prevS : [], fmt: money, axis: short, from: md(win.from), to: md(win.to), legend: [winText(win), cmpName ? 'The ' + cmpName : ''] })
-    : h('p', { class: 'l7-hero-one' }, win.days === 1 ? 'One day: there is no line to draw. Pick a longer range for the day by day.' : 'No day by day for these dates yet.'));
+    : h('p', { class: 'l7-hero-one' }, win.days === 1 ? 'One day has no line to draw. Pick a longer range.' : 'No day by day for these dates yet.'));
   const credit = 'Credit: ' + creditBy(model);
   const src = creditSrc(model, platform);
   const stat = (label, v, fmt, sub, s, pop) => tile({ label, value: v, fmt, src: s, sub: sub ? h('div', { class: 'l7-wn' }, sub) : null, cls: 'l7-hstat', onClick: () => onOpen(pop) });
@@ -106,7 +106,7 @@ export function platformTiles({ name, platform, spend, sales, roasV, goal, order
   const rBars = short ? dayBars(days.map(d => ({ ...d, roas: div(d.sales, d.spend) })), 'roas', ratio, name + ' ROAS') : null;
   const cMeter = okN(cpaV) && okN(goalCpa) ? goalMeter(+cpaV, +goalCpa, money) : null;
   const roasSub = okN(goal) && okN(roasV) ? (+roasV >= +goal ? 'On goal ' : 'Under goal ') + ratio(goal) : okN(goal) ? 'Goal ' + ratio(goal) : 'No ' + name + ' goal set';
-  const cpaSub = (okN(orders) ? count(orders) + (+orders === 1 ? ' order' : ' orders') : 'Orders not read') + (okN(goalCpa) && okN(cpaV) ? ', ' + (+cpaV <= +goalCpa ? 'on goal ' : 'over goal ') + money(goalCpa) : '');
+  const cpaSub = (okN(orders) ? count(orders) + (+orders === 1 ? ' order' : ' orders') : 'Orders did not load') + (okN(goalCpa) && okN(cpaV) ? ', ' + (+cpaV <= +goalCpa ? 'on goal ' : 'over goal ') + money(goalCpa) : '');
   return h('div', { class: 'l7-quad', role: 'group', 'aria-label': name + ' totals' },
     t('Ad spend', spend.value, money, name + '’s own count', platform, 'spend', spend.state === 'error', bars),
     t('Sales', sales.value, money, credit, src, 'sales', sales.state === 'error', sBars),
@@ -156,7 +156,7 @@ export function spendCard({ name, rows, win, cur, model, prevSpend = null }) {
   const prev = prevSpend ? bucket(prevSpend, g, ['spend']) : [];
   const word = grainWord(g);
   const best = b.reduce((x, r) => (okN(r.spend) && (!x || r.spend > x.spend) ? r : x), null);
-  const c = card({ title: name + ' spend by ' + word, win: winText(win), answer: best ? 'Most went out ' + (g === 'day' ? 'on ' + dow(best.from) + ', ' + md(best.from) : 'in the ' + bucketLabel(best, g).toLowerCase().replace(/^week/, 'week')) + ': ' + money(best.spend) + '.' : 'No ' + name + ' spend in these dates.' });
+  const c = card({ title: name + ' spend by ' + word, win: winText(win), answer: best ? 'Most spend went out ' + (g === 'day' ? 'on ' + dow(best.from) + ', ' + md(best.from) : 'in the ' + bucketLabel(best, g).toLowerCase().replace(/^week/, 'week')) + ': ' + money(best.spend) + '.' : 'No ' + name + ' spend in these dates.' });
   if (!b.length) { c.append(stateBox({ kind: 'empty', title: 'No ' + name + ' spend from ' + win.dates })); return c; }
   const points = b.map((r, i) => ({ label: g === 'day' ? md(r.from) : bucketLabel(r, g).replace('Week of ', ''), value: r.spend, prev: prev[i] ? prev[i].spend : null,
     tip: { t: bucketLabel(r, g), v: money(r.spend) + ' spent', s: 'Sales ' + money(r.sales) + ', ROAS ' + ratio(div(r.sales, r.spend)) } }));

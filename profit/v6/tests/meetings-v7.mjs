@@ -89,7 +89,7 @@ await ok('Past rows: what Finish filed, still open by the same words, length fro
   /* the line covers every meeting listed and agrees with the rows: a row with open work makes it say so */
   assert.equal(pastAnswer(rows, d => d), '4 meetings, 3 tasks and 1 client ask filed, 1 still open.');
   assert.equal(pastAnswer(rows.filter(r => r.id !== 'monday:2026-11-23'), d => d), '3 meetings, 1 task filed, none still open.');
-  assert.equal(pastAnswer([{ type: 'call', filed: { tasks: 2, asks: 0, total: 2 }, open: null }]), '1 meeting, 2 tasks filed, still open not read.');
+  assert.equal(pastAnswer([{ type: 'call', filed: { tasks: 2, asks: 0, total: 2 }, open: null }]), '1 meeting, 2 tasks filed, open tasks did not load.');
   assert.equal(pastAnswer([{ type: 'call', filed: null, open: null }]), '1 meeting, nothing filed yet.');
   assert.match(pastAnswer([]), /No finished meeting yet/);
 });

@@ -226,7 +226,7 @@ function platformCard(d) {
   const c = card({ title: 'Ad spend by platform', win: monthName(d.month) + ' so far', answer: rows.length ? `${rows[0].label} took ${Math.round(rows[0].value / tot * 100)}% of ${money(tot)}.` : null });
   if (!rows.length) { c.append(stateBox({ kind: 'empty', title: 'No ad spend this month yet' })); return c; }
   c.append(rankBars({ rows: rows.map(r => ({ label: r.label, value: r.value, valueText: money(r.value), sub: Math.round(r.value / tot * 100) + '% of ad spend' })), label: 'Ad spend by platform' }));
-  c.append(h('p', { class: 'pl7-note' }, 'No budget per platform is stored, so each shows its spend and share.'));
+  c.append(h('p', { class: 'pl7-note' }, 'No budget set per platform, so each shows its spend and share.'));
   return c;
 }
 
@@ -252,6 +252,6 @@ export function renderPaceV7(el, d, { client = false } = {}) {
   put(pastCard(d), 7);
   put(platformCard(d), 5);
   page.append(grid);
-  if (d.forecastError && !client) page.append(h('p', { class: 'pl7-note' }, 'The forecast did not load (' + d.forecastError + '), so the estimate carries the pace so far.'));
+  if (d.forecastError && !client) page.append(h('p', { class: 'pl7-note' }, 'The forecast did not load (' + d.forecastError + '), so the estimate uses the pace so far.'));
   el.append(page);
 }

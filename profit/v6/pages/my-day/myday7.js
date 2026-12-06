@@ -79,7 +79,7 @@ export function renderMyDay7(el, ctx, d, o) {
   /* Needs you, one section per brand */
   const groups = byBrand(own);
   const needs = card({ title: team ? 'Needs you, by brand' : 'Waiting on you', cls: 'md7-needs', head: h('span', { class: 'rw7-count' + (own.length ? ' hot' : '') }, String(own.length)) });
-  if (!groups.length) needs.append(stateBox({ kind: 'empty', title: 'Nothing needs you today', text: bell.error ? 'Only what could be read is shown.' : 'New asks show here and on the bell.' }));
+  if (!groups.length) needs.append(stateBox({ kind: 'empty', title: 'Nothing needs you today', text: bell.error ? 'Only what loaded is shown.' : 'New asks show here and on the bell.' }));
   else groups.forEach(({ brand, none, rows }, i) => needs.append(h('section', { class: 'md7-brand' },
     h('header', { class: 'md7-bh' }, h('h3', { class: none ? 'none' : '' }, brand), h('span', null, rows.length + (rows.length === 1 ? ' thing' : ' things'))),
     h('ul', { class: 'rw7-list' }, rows.map((r, j) => rowOf(r, { hideBrand: !none, lead: i === 0 && j === 0 }))))));
@@ -90,7 +90,7 @@ export function renderMyDay7(el, ctx, d, o) {
     c.append(rows.length ? h('ul', { class: 'rw7-list' }, rows.map(r => rowOf(r))) : h('p', { class: 'rw7-none' }, empty));
     return c;
   };
-  const agencyCard = team ? listCard('Waiting across the agency', agency, failed ? 'Nothing found in what could be read. ' + failed : 'Nothing is waiting on the team.', 'md7-agency') : null;
+  const agencyCard = team ? listCard('Waiting across the agency', agency, failed ? 'Nothing found in what loaded. ' + failed : 'Nothing is waiting on the team.', 'md7-agency') : null;
   if (agencyCard && failed && agency.length) agencyCard.append(h('p', { class: 'rw7-none' }, failed));
   const week = team ? listCard('Later this week', weekRows(bell), 'Nothing else is due this week.', 'md7-week') : null;
 

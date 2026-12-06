@@ -74,7 +74,7 @@ export function renderChannels7(el, ctx, d) {
   const best = rows.filter(r => r.kind === 'paid' && okN(r.roas)).sort((a, b) => b.roas - a.roas)[0];
   const top = rows.slice().sort((a, b) => (b.twSales || 0) - (a.twSales || 0))[0];
   const tc = card({ title: 'Every source', win: winText(win),
-    answer: (top && top.twSales ? top.label + ' got credit for the most sales, ' + money(top.twSales) + '.' : '') + (best ? ' ' + (best.id === (top && top.id) ? 'It also' : best.label) + ' returned the most per ad dollar, ' + ratio(best.roas) + ' ROAS.' : '') });
+    answer: (top && top.twSales ? top.label + ' got credit for the most sales, ' + money(top.twSales) + '.' : '') + (best ? ' ' + (best.id === (top && top.id) ? 'It also' : best.label) + ' had the best ROAS, ' + ratio(best.roas) + '.' : '') });
   const tot = t.total ? { ...t.total, name: 'Total', platformPurchases: t.total.platformPurchases } : null;
   tc.append(table7({ rows, total: tot, sortKey: 'twSales',
     onRow: r => openRow(r, ctx, win, money),
@@ -83,7 +83,7 @@ export function renderChannels7(el, ctx, d) {
       { key: 'spend', label: 'Spend', num: true, fmt: m('spend', money) },
       { key: 'twSales', label: 'Sales', num: true, fmt: m('twSales', money), keep: true },
       { key: 'twPurchases', label: 'Orders', num: true, fmt: m('twPurchases', count) },
-      { key: 'roas', label: 'ROAS', num: true, fmt: m('roas', v => (best && v === best.roas ? h('span', { class: 'l7-hotn', title: 'The best return per ad dollar' }, ratio(v)) : ratio(v))), keep: true },
+      { key: 'roas', label: 'ROAS', num: true, fmt: m('roas', v => (best && v === best.roas ? h('span', { class: 'l7-hotn', title: 'The best ROAS' }, ratio(v)) : ratio(v))), keep: true },
       { key: 'cpa', label: 'CPA', num: true, fmt: m('cpa', money) },
       { key: 'aov', label: 'AOV', num: true, fmt: m('aov', money) },
       { key: 'platformPurchases', label: 'Orders, platform says', num: true, fmt: (v, r) => says(r) },
@@ -96,8 +96,8 @@ export function renderChannels7(el, ctx, d) {
 
 function cutNote(cut) {
   if (!cut) return null;
-  if (!cut.from) return 'No unpaid sources for these dates: Triple Whale’s order touches are not read this far back yet.';
-  return 'Unpaid sources from ' + pointName(cut.from) + (cut.why === 'days' ? ' (92 days at most).' : ', the first day Triple Whale’s order touches are read.');
+  if (!cut.from) return 'No unpaid sources for these dates. Triple Whale’s order touches don’t go back this far yet.';
+  return 'Unpaid sources from ' + pointName(cut.from) + (cut.why === 'days' ? ' (92 days at most).' : ', the first day Triple Whale has order touches for.');
 }
 
 /** A row opens where its detail lives. */

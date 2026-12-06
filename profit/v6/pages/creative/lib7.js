@@ -126,8 +126,8 @@ function page(el, ctx, first, alive) {
     const d = p.data;
     if (!photoCount() && !(d.items || []).length) {
       const linked = (d.sources && d.sources.length) || (link() && link().url);
-      bodyEl.replaceChildren(stateBox({ kind: 'empty', title: linked ? 'The folder is being read' : 'No photo folder is connected',
-        text: linked ? 'Photos show here once they are read, a few at a time each hour.' : write ? "Add the brand's photo folder in Brand settings. Every photo in it is read and tagged once." : 'Share your photo folder with the team and they connect it here.' }));
+      bodyEl.replaceChildren(stateBox({ kind: 'empty', title: linked ? 'Reading the folder' : 'No photo folder is connected',
+        text: linked ? 'Photos show here as they get tagged, a few each hour.' : write ? "Add the brand's photo folder in Brand settings. Each photo gets tagged once." : 'Share your photo folder with the team and they connect it here.' }));
       return;
     }
     const q = search7({ value: st.q, label: 'Search the photos', placeholder: 'Search: man in a polo, buckle close up', onInput: v => { st.q = v; refilter(); } });
