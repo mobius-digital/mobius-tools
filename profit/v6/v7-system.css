@@ -1703,7 +1703,7 @@ html[data-motion="reduced"] .l7-num.l7-land, html.still .l7-num.l7-land { animat
 .l7-tile > .l7-lbl { min-height: 22px; display: flex; align-items: center; gap: 8px; }
 .l7-tile > .l7-lbl:has(.l7-src) { justify-content: space-between; }
 /* a tile inside a card is a plain stat with a hairline, never a box in a box (DESIGN 5i; hero tiles excepted) */
-.l7-card .l7-tile:not(.l7-hstat) { background: none; box-shadow: none; border-radius: 0; padding: 12px 12px 12px 0; border-top: 1px solid var(--line); }
+.l7-card .l7-tile:not(.l7-hstat) { background: none; box-shadow: none; border-radius: 0; padding: 12px; border-top: 1px solid var(--line); }
 .l7-card button.l7-tile:not(.l7-hstat):hover { background: color-mix(in oklab, var(--ink) 4%, transparent); }
 /* source badges on a phone: the short name (TW, Meta, Shopify), never a bare dot */
 @media (max-width: 767px) {
@@ -1744,3 +1744,12 @@ html[data-motion="reduced"] .l7-num.l7-land, html.still .l7-num.l7-land { animat
 /* a table's caption is for screen readers: the card title above already says what it is */
 .l7-tbl caption { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; padding: 0; }
 @media (max-width: 767px) { :root[data-look="v7"] .rbtn .badge { right: 0; } }
+/* full-rubric review (12-06): a phone card head = title on its own row, then the window pill left and the Chart /
+   Table switch right on ONE row; tile labels wrap above a source badge instead of squeezing to a word a line */
+@media (max-width: 767px) {
+  .l7-card-h > .l7-win { margin-left: 0; }
+  .l7-card-h > .l7-view-sw, .l7-card-h > .l7-win:not(.l7-same) ~ .l7-view-sw { margin-left: auto; }
+  .l7-card-h:has(> .l7-view-sw) > h2 { flex-basis: 100%; }
+  .l7-tile > .l7-lbl { flex-wrap: wrap; align-items: flex-start; row-gap: 4px; }
+  .l7-tile > .l7-lbl > span:first-child { flex: 1 1 9ch; white-space: normal; overflow: visible; text-overflow: clip; }
+}
