@@ -144,7 +144,7 @@ export async function fixture(name) {
    read (store sales today = the sum of the hours), and every total is the sum of those days, scaled from the week by
    the same factor (ratios are left alone: both parts scale together). A fixture's own `_windows` block wins. Sample
    only; the worker never sees this. */
-const SCALE_FIXTURES = /^(client|overview|hub-store|hub-paid-(all|meta|google)|hub-sources|google-ads|hub-creative)$/;
+const SCALE_FIXTURES = /^(client(?:-[a-z-]+)?|overview|hub-store|hub-paid-(all|meta|google)|hub-sources|google-ads|hub-creative)$/;
 const RATIO_KEYS = /^(mer|amer|aov|new_aov|cac|roas|cpa|ctr|cpm|cpc|frequency|hook|hold|conversion|cvr|rate|share|pct|margin|ncpa|cpl|target_cpa|target_roas|budget|age|hour|span|days|daily_budget|min_spend|cap)$|_(rate|pct|share|roas|cpa|ctr|mer)$/;
 const SKIP_KEYS = new Set(['goals', 'goal', 'goals_list', 'goals_saved', 'plan', 'hours', 'account', 'tags', '_windows', 'window', 'prev_window', 'mtd']);
 const dayList = (from, to) => { const out = []; for (let d = from; d && d <= to && out.length < 400; d = nextDayISO(d)) out.push(d); return out; };
@@ -323,6 +323,9 @@ async function sampleAnswerRaw(path, worker = 'profit', { now = Date.now() } = {
   const live = war && war.live && Array.isArray(war.live.hours) ? war.live.hours.reduce((t, h) => t + (+h.sales || 0), 0) : null;
   const plan = samplePlan({ from: f.from, to: f.to, week: client.rows || [], liveSales: live, today: sampleToday((client.account && client.account.tz) || 'America/Chicago', now) });
   const moved = applySamplePlan(out, plan, f.name);
+  /* the overview keeps each brand's numbers in accounts[].window, a key the scaler skips (elsewhere `window` is the
+     dates only): scale it here so the all-brands total for today is today, not the fixture week */
+  if (f.name === 'overview' && plan && moved && Array.isArray(moved.accounts)) moved.accounts = moved.accounts.map(a => (a && a.window ? { ...a, window: scaleObj(a.window, plan.total, 'window') } : a));
   /* one day of the store read: its hours, so the hourly chart and the day total agree. Today is the live read's hours;
      a closed day takes the live morning's shape mirrored through the evening, scaled to that day's sales and spend. */
   if (f.name === 'client' && plan && plan.n === 1 && moved && Array.isArray(moved.rows) && moved.rows[0] && war && war.live && Array.isArray(war.live.hours)) {

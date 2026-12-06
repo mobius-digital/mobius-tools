@@ -4,7 +4,7 @@ import { addStyles } from '../../kit.js';
 
 const CSS = `
 .l7.ag7 { display: flex; flex-direction: column; gap: var(--gap); min-width: 0; padding-top: 8px; }
-.ag7 .l7-ask { margin: 0 12px; }
+.ag7 .l7-ask { margin: 0; }  /* the question on the page title's edge */
 
 /* tiles: one row, they wrap to 3 then 2 across; a tile that filters shows it is on with the ember ring */
 .ag7-tiles { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 12px; }
@@ -20,8 +20,9 @@ const CSS = `
 .ag7-mer li.nodata .l7-rank-t::after { display: none; }
 .ag7-mer li.nodata .l7-rank-v { color: var(--muted); font-weight: 500; }
 .ag7-mer .l7-rank-t::after { content: ''; position: absolute; top: -3px; bottom: -3px; left: var(--goal-at, 100%); border-left: 2px dashed var(--ink-2); opacity: .55; pointer-events: none; }
-.ag7-mer li.under .l7-rank-t i { background: color-mix(in oklab, var(--bad) 70%, var(--surface)); }
-.ag7-mer li.at .l7-rank-t i { background: linear-gradient(90deg, var(--ember-hi), var(--ember-lo)); }
+.ag7-mer li.under .l7-rank-t i { background: var(--bad); }  /* the brand in trouble is the strongest bar */
+.ag7-mer li.at .l7-rank-t i { background: linear-gradient(90deg, color-mix(in oklab, var(--ink) 30%, var(--surface)), color-mix(in oklab, var(--ink) 19%, var(--surface))); }  /* at goal needs nothing: neutral */
+.ag7-nosync { margin: 4px 12px 0; font-size: var(--t1); color: var(--muted); }
 .ag7-mer li.nogoal .l7-rank-t::after { display: none; }
 .ag7-dash { color: var(--muted); }
 .ag7-ph { display: none !important; }
@@ -30,10 +31,11 @@ const CSS = `
 .ag7 .l7-tbl { max-height: none; }
 @container (min-width: 601px) { .ag7 .l7-tbl tbody th, .ag7 .l7-tbl tbody td { height: 60px; padding-top: 8px; padding-bottom: 8px; } }
 @container (max-width: 600px) { .ag7-ph { display: block !important; } }
-.ag7-grid.stretch { align-items: stretch; }
-.ag7-grid.stretch > .ag7-col > .l7-card:last-child { flex: 1; }
 /* creative review: the cards themselves, small and 4:5 */
-.ag7-thumbs { display: flex; gap: 8px; margin-top: 4px; }
+.ag7-thumbs { display: flex; gap: 8px; }
+.ag7-row.has-lead { grid-template-columns: 56px minmax(0, 1fr) auto; }
+@media (max-width: 760px) { .ag7-row.has-lead { grid-template-columns: 56px minmax(0, 1fr); } .ag7-row.has-lead > .ag7-acts { grid-column: 2; } }
+.ag7-acts .l7-btn { white-space: nowrap; }
 .ag7-thumbs .b7-thumb { position: relative; width: 56px; aspect-ratio: 4 / 5; border-radius: 8px; overflow: hidden; display: grid; place-items: center; background: var(--surface-2); color: var(--muted); box-shadow: inset 0 0 0 1px var(--line); }
 .ag7-thumbs .b7-thumb img { width: 100%; height: 100%; object-fit: cover; }
 .ag7-thumbs .pr-art { padding: 4px; font: 700 9px/1.15 var(--sans); color: #fff; text-align: center; }
@@ -82,7 +84,7 @@ const CSS = `
 .ag7-brand i { width: 8px; height: 8px; border-radius: 50%; background: var(--dot, var(--muted)); flex: none; }
 .ag7-brand span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ag7-type::before, .ag7-age::before { content: ''; display: inline-block; width: 3px; height: 3px; border-radius: 50%; background: currentColor; opacity: .6; margin-right: 10px; vertical-align: middle; }
-.ag7-age.old { color: var(--ember-lo); font-weight: 600; }
+.ag7-age.old { color: var(--ink); font-weight: 600; }  /* ember never marks a status (DESIGN 9.1) */
 .ag7-acts { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 8px; }
 .ag7-acts .l7-btn { height: 36px; padding: 0 14px; }
 a.l7-btn { text-decoration: none; display: inline-flex; align-items: center; justify-content: center; }
@@ -131,13 +133,21 @@ a.l7-btn { text-decoration: none; display: inline-flex; align-items: center; jus
 .ag7-steps { display: flex; flex-wrap: wrap; gap: 6px; }
 .ag7-step { display: inline-flex; align-items: center; gap: 4px; height: 26px; padding: 0 10px; border-radius: var(--r-pill); font-size: var(--t1); font-weight: 600; background: color-mix(in oklab, var(--ink) 6%, transparent); color: var(--muted); }
 .ag7-step.done { background: var(--good-bg); color: var(--good); }
-/* setup as one stepped line: done steps ember, joined by a rule */
-.ag7-steps.line { gap: 0; align-items: center; }
-.ag7-steps.line .ag7-step { background: none; padding: 0; height: 24px; color: var(--muted); }
-.ag7-steps.line .ag7-step::before { content: ''; width: 10px; height: 10px; border-radius: 50%; border: 2px solid var(--line-strong); margin-right: 6px; flex: none; }
+/* setup as a five-step track: a dot per step on one rule, the label under it; done = a green check, partly done = a half dot */
+.ag7-steps.line { display: grid; grid-template-columns: repeat(var(--n, 5), minmax(0, 1fr)); gap: 0; align-items: start; width: 100%; max-width: 520px; }
+.ag7-steps.line .ag7-sep { display: none; }
+.ag7-steps.line .ag7-step { position: relative; display: flex; flex-direction: column; align-items: center; gap: 4px; height: auto; padding: 0 2px; background: none; color: var(--muted); font-weight: 600; text-align: center; line-height: 1.2; }
+.ag7-steps.line .ag7-step::before { content: ''; position: absolute; top: 8px; left: -50%; width: 100%; height: 2px; background: var(--line); z-index: 0; }
+.ag7-steps.line .ag7-step:first-child::before { content: none; }
+.ag7-steps.line .ag7-step.done::before, .ag7-steps.line .ag7-step.half::before { background: color-mix(in oklab, var(--good) 55%, var(--line)); }
+.ag7-steps.line .ag7-dot { position: relative; z-index: 1; width: 18px; height: 18px; border-radius: 50%; display: grid; place-items: center; background: var(--surface); box-shadow: inset 0 0 0 2px var(--line-strong); color: #fff; }
 .ag7-steps.line .ag7-step.done { color: var(--ink); }
-.ag7-steps.line .ag7-step.done::before { background: var(--ember); border-color: var(--ember); }
-.ag7-steps.line .ag7-step .ic { display: none; }
+.ag7-steps.line .ag7-step.done .ag7-dot { background: var(--good); box-shadow: none; }
+.ag7-steps.line .ag7-step.half .ag7-dot { background: linear-gradient(90deg, var(--good) 50%, var(--surface) 50%); box-shadow: inset 0 0 0 2px var(--good); }
+.ag7-steps.line .ag7-dot .ic { display: block; width: 11px; height: 11px; }
+.ag7-steps.line .ag7-step > .ic { display: none; }
+.ag7-steps.line .ag7-lbl { font-size: var(--t1); overflow-wrap: anywhere; }
+.ag7-step .ic { display: none; }
 .ag7-steps.line .ag7-step + .ag7-step::after { content: none; }
 .ag7-steps.line .ag7-sep { width: 18px; height: 2px; margin: 0 6px; background: var(--line); border-radius: 1px; }
 .ag7-steps.line .ag7-sep.done { background: var(--ember); }

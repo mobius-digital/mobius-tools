@@ -54,12 +54,14 @@ export function renderAllBrandsV7(el, ctx, d) {
   const warn = [];
   if (d.failed && d.failed.length) warn.push('Not read just now: ' + d.failed.join(', ') + '. Those counts show 0.');
   const missing = unread(rows);
-  if (missing.length) warn.push(missing.join(', ') + (missing.length === 1 ? ' is' : ' are') + ' still syncing, so the totals above can be more than the rows below add up to.');
+  if (missing.length) warn.push(missing.join(', ') + (missing.length === 1 ? ' is' : ' are') + ' not synced yet, so the totals can be more than the rows add up to.');
 
   const grid = h('div', { class: 'ag7-grid' });
   /* Store MER against goal: the whole width, furthest under first. The bar is MER as a share of the goal, so the
      dashed tick at 100% is the goal itself; under goal is tinted, at goal is ember. A brand with no goal shows its MER. */
-  const withGoal = rows.map(r => ({ r, pct: r.mer != null && r.goal ? r.mer / r.goal.value : null }))
+  /* a brand with no MER yet is not a bar: the not synced ones fold into one line under the chart (card sized by its data) */
+  const noMer = rows.filter(r => r.mer == null);
+  const withGoal = rows.filter(r => r.mer != null).map(r => ({ r, pct: r.goal ? r.mer / r.goal.value : null }))
     .sort((a, b) => (a.r.mer == null) - (b.r.mer == null) || (a.pct == null) - (b.pct == null) || (a.pct ?? 0) - (b.pct ?? 0) || String(a.r.name).localeCompare(String(b.r.name)));
   const mc = card({ title: 'Store MER against goal', win: wk, cls: 'ag7-mer', answer: under.length ? 'Furthest under first. The dashed line is each brand’s goal.' : 'Every brand with a goal is at or over it.' });
   if (withGoal.length) {
@@ -73,12 +75,13 @@ export function renderAllBrandsV7(el, ctx, d) {
     [...list.children].forEach((li, i) => { const p = withGoal[i].pct; li.classList.add(withGoal[i].r.mer == null ? 'nodata' : p == null ? 'nogoal' : p >= 1 ? 'at' : 'under'); });
     mc.append(list);
   } else mc.append(stateBox({ kind: 'empty', title: 'No MER yet', text: 'No brand has a 7 day Store MER to show.' }));
+  if (withGoal.length && noMer.length) mc.append(h('p', { class: 'ag7-nosync' }, many(noMer.length, 'brand', 'brands') + ' not synced yet: ' + noMer.map(r => r.name).join(', ') + '.'));
   /* the chart answers the question, so it leads; the totals sit under it */
   page.insertBefore(rise(mc, 0), page.childNodes[tilesAt] || null);
   page.insertBefore(rise(tiles, 0), mc.nextSibling);
 
   /* Every brand: the wide table, worst first (the model's order); a row opens the brand's Home */
-  const tc = card({ title: 'Every brand', win: wk, cls: 'ag7-w12', answer: 'Order: not connected, under goal, still syncing or no goal, then at goal. Store MER is store sales over all ad spend.' });
+  const tc = card({ title: 'Every brand', win: wk, cls: 'ag7-w12', answer: 'Store MER is store sales over all ad spend.' });
   const num = m => (ok(m) ? +m.value : null);
   const link = (n, href, word) => h('a', { class: 'ag7-link' + (n ? '' : ' zero'), href, 'aria-label': n + ' ' + word, onclick: e => e.stopPropagation() }, String(n));
   if (warn.length) tc.append(h('p', { class: 'ag7-warn in', role: 'status' }, warn.join(' ')));

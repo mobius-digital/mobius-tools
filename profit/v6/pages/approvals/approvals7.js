@@ -165,11 +165,12 @@ function otherRow(r, colorOf, act) {
   const cards = r.kind === 'review' ? reviewCards(r.act_id) : [];
   const go = r.kind === 'review' && cards.length && act ? btn('Review ' + cards.length, { onClick: () => reviewSheet(r, cards) })
     : h('a', { class: 'l7-btn', href: r.btn.href }, h('span', null, r.btn.label));
-  return h('div', { class: 'ag7-row' },
+  /* creative review: the first card is a 56px lead on the left, so the row keeps the height of every other row */
+  const lead = r.kind === 'review' && cards.length ? h('div', { class: 'ag7-thumbs' }, thumb({ src: cards[0].thumb || null, art: cards[0].art || null, video: cards[0].format === 'Video', alt: cards[0].title || '' })) : null;
+  return h('div', { class: 'ag7-row' + (lead ? ' has-lead' : '') }, lead,
     h('div', { class: 'ag7-what' },
       h('div', { class: 'ag7-top' }, brandTag(r.brand || (r.act_id ? '' : 'Across brands'), colorOf(r.act_id)), h('span', { class: 'ag7-type' }, KW[r.kind] || r.kind), r.since ? age(r.since) : null),
-      h('b', null, r.title), r.kind === 'review' && cards.length ? h('small', null, cards.map(c => '#' + (c.num || c.id) + (c.title ? ' ' + c.title : '')).join(', ')) : r.sub ? h('small', null, r.sub) : null,
-      r.kind === 'review' && cards.length ? h('div', { class: 'ag7-thumbs' }, cards.slice(0, 4).map(c => thumb({ src: c.thumb || null, art: c.art || null, video: c.format === 'Video', alt: c.title || '' }))) : null),
+      h('b', null, r.title), r.kind === 'review' && cards.length ? h('small', null, cards.map(c => '#' + (c.num || c.id) + (c.title ? ' ' + c.title : '')).join(', ')) : r.sub ? h('small', null, r.sub) : null),
     h('div', { class: 'ag7-acts' }, go));
 }
 

@@ -29,15 +29,14 @@ const linkBtn = (label, href, kind = '') => h('a', { class: 'l7-btn' + (kind ? '
 function steps(o) {
   if (!o) return null;
   const sp = o.sign_pay || {}, c = o.connect || {}, b = o.brief || {}, a = o.assets || {};
-  const st = (done, text) => h('span', { class: 'ag7-step' + (done ? ' done' : '') }, done ? ic('check') : null, text);
+  /* done = all of it, half = some of it (Connected 1 of 3), so a partly done step never reads as untouched */
+  const st = (done, text, half) => h('span', { class: 'ag7-step' + (done ? ' done' : half ? ' half' : ''), role: 'listitem', 'aria-label': text + (done ? ', done' : half ? ', partly done' : ', not yet') },
+    h('i', { class: 'ag7-dot', 'aria-hidden': 'true' }, done ? ic('check') : null), h('span', { class: 'ag7-lbl' }, text));
   const list = [sp.used !== false ? st(!!sp.signed, 'Signed') : null, sp.used !== false ? st(!!sp.paid, 'Paid') : null,
-    c.total ? st(c.done >= c.total, 'Connected ' + (c.done || 0) + ' of ' + c.total) : null,
-    b.total ? st(b.answered >= b.total, 'Brief ' + (b.answered || 0) + ' of ' + b.total) : null,
+    c.total ? st(c.done >= c.total, 'Connected ' + (c.done || 0) + ' of ' + c.total, c.done > 0) : null,
+    b.total ? st(b.answered >= b.total, 'Brief ' + (b.answered || 0) + ' of ' + b.total, b.answered > 0) : null,
     st(!!a.linked, 'Assets in')].filter(Boolean);
-  /* one stepped line: a dot per step (ember when done) joined by a short rule, ember up to the last done step */
-  const kids = [];
-  list.forEach((el, i) => { if (i) kids.push(h('i', { class: 'ag7-sep' + (el.classList.contains('done') && list[i - 1].classList.contains('done') ? ' done' : ''), 'aria-hidden': 'true' })); el.setAttribute('role', 'listitem'); el.setAttribute('aria-label', el.textContent + (el.classList.contains('done') ? ', done' : ', not yet')); kids.push(el); });
-  return h('div', { class: 'ag7-steps line', role: 'list', 'aria-label': 'Setup steps' }, kids);
+  return h('div', { class: 'ag7-steps line', role: 'list', 'aria-label': 'Setup steps', style: '--n:' + list.length }, list);
 }
 
 function openClient(r, today) {
@@ -73,7 +72,7 @@ export function renderClientsV7(el, ctx, d) {
     c.never ? many(c.never, 'login has', 'logins have') + ' never signed in' : null, noLogin.length ? many(noLogin.length, 'client has', 'clients have') + ' no login' : null].filter(Boolean);
   page.append(pageAsk({ q: 'Is every client set up and looked after?', a: bits.length ? bits.join(', ').replace(/^./, s => s.toUpperCase()) + '.' : 'Yes. Every client is set up, signed in and nothing waits on us.' }));
 
-  const grid = h('div', { class: 'ag7-grid stretch' });
+  const grid = h('div', { class: 'ag7-grid' });
   /* asks: on us first, oldest first (the model's order), then on them */
   const ac = card({ title: 'Open asks', id: 'ag7-asks', answer: m.requests.length ? 'On us first, then on the client. Oldest first. Answer opens the thread.' : null });
     const askRow = r => h('div', { class: 'ag7-row' },
@@ -103,8 +102,9 @@ export function renderClientsV7(el, ctx, d) {
   grid.append(ac, side);
 
   /* Every client: setting up and waiting on us first (the model's order); a row opens the client's sheet */
+  const seats = m.rows.reduce((t, r) => t + r.people.length, 0);
   const newBtn = h('a', { class: 'l7-btn ag7-headbtn', href: NEW_CLIENT_HREF, title: 'Opens New client in v5' }, h('span', null, 'New client'), ic('arrow'));
-  const tc = card({ title: 'Every client', head: newBtn, cls: 'ag7-w12', answer: many(c.running, 'client', 'clients') + ' running' + (c.paused ? ' (' + c.paused + ' paused, not listed)' : '') + ', ' + many(c.logins, 'client login') + ', ' + c.recent + ' looked this week. Setting up and waiting on us first; tap a client for who can sign in.' });
+  const tc = card({ title: 'Every client', head: newBtn, cls: 'ag7-w12', answer: many(c.running, 'client', 'clients') + ' running' + (c.paused ? ' (' + c.paused + ' paused, not listed)' : '') + ', ' + many(c.logins, 'person', 'people') + ' can sign in' + (seats > c.logins ? ' (' + seats + ' logins: ' + (seats - c.logins === 1 ? 'one person is' : (seats - c.logins) + ' people are') + ' on more than one client)' : '') + ', ' + c.recent + ' looked this week. Setting up and waiting on us first; tap a client for who can sign in.' });
   const asks = r => (r.us ? h('span', { class: 'ag7-chip us' }, r.us + ' on us') : r.client ? h('span', { class: 'ag7-chip' }, r.client + ' on them') : h('span', { class: 'ag7-chip none' }, 'None'));
   tc.append(table7({
     cols: [
