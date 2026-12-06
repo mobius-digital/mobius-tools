@@ -474,7 +474,8 @@ export function tabs7({ items = [], value, onChange, label = 'Sections' } = {}) 
 /* ---------- table ---------- */
 /** A real table. cols: [{ key, label, num, fmt(v, row), sort: false }]. rows: objects. total: an object for the
     totals row (or null). onRow(row) makes rows open something (Enter works too). Density: 'comfy' 44px or 'compact' 32px.
-    On a phone each row stacks: the first column, then the columns marked keep (the two that matter). */
+    On a phone, or in any box under 600px (a sheet), each row stacks: the first column, then the columns marked keep (the two that matter).
+    Columns marked drop leave when the box is under 860px, so a table never scrolls sideways at tablet width. */
 export function table7({ cols = [], rows = [], total = null, sortKey, sortDir = 'desc', onRow, caption, density = 'comfy', empty = 'Nothing to show.' } = {}) {
   let key = sortKey || null, dir = sortDir;
   const wrap = h('div', { class: 'l7-tbl' + (density === 'compact' ? ' compact' : '') });
@@ -486,16 +487,16 @@ export function table7({ cols = [], rows = [], total = null, sortKey, sortDir = 
     thead.replaceChildren(h('tr', null, cols.map(c => {
       const s = key === c.key ? (dir === 'asc' ? 'ascending' : 'descending') : 'none';
       const inner = c.sort === false ? c.label : h('button', { type: 'button', class: 'l7-th' }, h('span', null, c.label), ic(key === c.key ? (dir === 'asc' ? 'arrow-up' : 'arrow-down') : 'sort', 'si'));
-      const th = h('th', { scope: 'col', class: c.num ? 'n' : '', 'aria-sort': c.sort === false ? null : s }, inner);
+      const th = h('th', { scope: 'col', class: (c.num ? 'n' : '') + (c.drop ? ' drop' : ''), 'aria-sort': c.sort === false ? null : s }, inner);
       if (c.sort !== false) th.firstChild.addEventListener('click', () => { if (key === c.key) dir = dir === 'asc' ? 'desc' : 'asc'; else { key = c.key; dir = c.num ? 'desc' : 'asc'; } draw(); });
       return th;
     })));
     tbody.replaceChildren(...(sorted.length ? sorted.map(r => {
-      const tr = h('tr', { class: onRow ? 'go' : '', tabindex: onRow ? '0' : null }, cols.map((c, i) => i === 0 ? h('th', { scope: 'row', title: String(cell(c, r)) }, h('span', null, cell(c, r))) : h('td', { class: (c.num ? 'n' : '') + (c.keep ? ' keep' : ''), 'data-label': c.label }, cell(c, r))));
+      const tr = h('tr', { class: onRow ? 'go' : '', tabindex: onRow ? '0' : null }, cols.map((c, i) => i === 0 ? h('th', { scope: 'row', title: String(cell(c, r)) }, h('span', null, cell(c, r))) : h('td', { class: (c.num ? 'n' : '') + (c.keep ? ' keep' : '') + (c.drop ? ' drop' : ''), 'data-label': c.label }, cell(c, r))));
       if (onRow) { tr.addEventListener('click', () => onRow(r, tr)); tr.addEventListener('keydown', e => { if (e.key === 'Enter') onRow(r, tr); }); }
       return tr;
     }) : [h('tr', null, h('td', { colspan: String(cols.length), class: 'l7-tbl-empty' }, empty))]));
-    if (tfoot) tfoot.replaceChildren(h('tr', null, cols.map((c, i) => i === 0 ? h('th', { scope: 'row' }, total[c.key] ?? 'Total') : h('td', { class: (c.num ? 'n' : '') + (c.keep ? ' keep' : ''), 'data-label': c.label }, total[c.key] == null ? '' : cell(c, total)))));
+    if (tfoot) tfoot.replaceChildren(h('tr', null, cols.map((c, i) => i === 0 ? h('th', { scope: 'row' }, total[c.key] ?? 'Total') : h('td', { class: (c.num ? 'n' : '') + (c.keep ? ' keep' : '') + (c.drop ? ' drop' : ''), 'data-label': c.label }, total[c.key] == null ? '' : cell(c, total)))));
   };
   draw();
   if (caption) table.append(h('caption', null, caption));
@@ -1007,7 +1008,8 @@ export function adSetRow({ set = {}, ads = [], more = null } = {}) {
     h('div', { class: 'l7-ss-grid' }, (set.stats || []).map(stat)),
     set.note ? h('p', { class: 'l7-sr-note' }, set.note) : null);
   const adEl = a => {
-    const pic = a.thumb ? h('img', { src: a.thumb, alt: '', loading: 'lazy', decoding: 'async' }) : h('span', { class: 'l7-ad-none' }, h('span', null, 'No picture yet'));
+    /* no picture: the slot names the ad and its format, so the empty frame still tells ads apart */
+    const pic = a.thumb ? h('img', { src: a.thumb, alt: '', loading: 'lazy', decoding: 'async' }) : h('span', { class: 'l7-ad-none' }, ic(a.video ? 'play' : 'image'), h('span', { class: 'l7-ad-none-n' }, a.name || 'Ad'), h('small', null, 'No picture yet'));
     const share = a.share != null && isFinite(a.share) ? Math.max(0, Math.min(1, a.share)) : null;
     return h('li', null, h(a.onClick ? 'button' : 'div', { type: a.onClick ? 'button' : null, class: 'l7-ad', onclick: a.onClick || null, 'aria-label': a.onClick ? 'Open ' + (a.name || 'the ad') : null },
       h('span', { class: 'l7-ad-pic' }, pic, a.video ? h('span', { class: 'l7-ad-vid' }, 'Video') : null, a.tag ? h('span', { class: 'l7-ad-tag' }, a.tag) : null),
@@ -1018,7 +1020,20 @@ export function adSetRow({ set = {}, ads = [], more = null } = {}) {
   };
   const list = h('ul', { class: 'l7-sr-ads', 'aria-label': 'Ads in ' + (set.name || 'this set') }, ads.map(adEl),
     more ? h('li', null, h('button', { type: 'button', class: 'l7-ad l7-ad-more', onclick: more.onClick || null }, h('span', null, more.text))) : null);
-  return h('article', { class: 'l7-tile l7-setrow' }, score, ads.length || more ? list : h('p', { class: 'l7-empty' }, 'No ads spent in this set.'));
+  const row = h('article', { class: 'l7-tile l7-setrow' }, score, ads.length || more ? list : h('p', { class: 'l7-empty' }, 'No ads spent in this set.'));
+  /* the set's own move: point at an ad and the scorecard shows how much of the set it carries, its siblings step back */
+  const peek = h('p', { class: 'l7-sr-peek', 'aria-hidden': 'true' }, h('span', { class: 'l7-sr-peek-bar' }, h('i')), h('span', { class: 'l7-sr-peek-t' }));
+  score.append(peek);
+  const on = (li, a) => {
+    const sh = a.share != null && isFinite(a.share) ? Math.max(0, Math.min(1, a.share)) : null;
+    if (sh == null) return;
+    row.classList.add('peek'); [...list.children].forEach(x => x.classList.toggle('on', x === li));
+    peek.querySelector('i').style.width = (sh * 100).toFixed(1) + '%';
+    peek.querySelector('.l7-sr-peek-t').textContent = (a.name || 'This ad') + ' carries ' + Math.round(sh * 100) + '% of this set';
+  };
+  const off = () => { row.classList.remove('peek'); [...list.children].forEach(x => x.classList.remove('on')); };
+  [...list.children].forEach((li, i) => { const a = ads[i]; if (!a) return; li.addEventListener('pointerenter', () => on(li, a)); li.addEventListener('focusin', () => on(li, a)); li.addEventListener('pointerleave', off); li.addEventListener('focusout', off); });
+  return row;
 }
 
 /** statGrid([{ label, value, src, sub }]): numbers on a flat grid with hairlines, for inside a sheet or a card, so a
