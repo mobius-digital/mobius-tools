@@ -32,7 +32,7 @@ const CSS = `
 .cu7-pick { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 0 0 14px; }
 .cu7-pick label { font-size: 12px; color: var(--muted); }
 /* what to offer next */
-.cu7-ideas { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.cu7-ideas { list-style: none; margin: 0; padding: 0 12px; display: grid; gap: 10px; }
 .cu7-ideas { gap: 0; }
 .cu7-ideas li { padding: 12px 0; border-top: 1px solid var(--line); }
 .cu7-ideas li:first-child { border-top: 0; padding-top: 4px; }
