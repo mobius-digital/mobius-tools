@@ -1553,6 +1553,7 @@ button.l7-ad:focus-visible, button.l7-sr-score:focus-visible { outline: 2px soli
 .l7-pn-b { position: absolute; left: 12%; right: 12%; border-radius: 3px; background: linear-gradient(180deg, color-mix(in oklab, var(--ink) 30%, transparent), color-mix(in oklab, var(--ink) 19%, transparent)); box-shadow: inset 0 1px 0 var(--hl2); transform-origin: 50% var(--z); transition: filter var(--d-fast) var(--ease-out); }
 .l7-pn-c.neg .l7-pn-b { background: var(--bad); box-shadow: none; }
 .l7-pn-key { padding-left: 0; margin-bottom: 12px; }
+.l7-pn-key .sb { background: linear-gradient(180deg, var(--ember-hi), var(--ember-lo)); }
 .l7-legend .pn { width: 12px; height: 12px; border-radius: 3px; background: color-mix(in oklab, var(--ink) 26%, transparent); }
 .l7-legend .ng { width: 12px; height: 12px; border-radius: 3px; background: var(--bad); }
 /* the shared bar look (DESIGN 5g): neutral gradient, ember on the best day, red below the line */

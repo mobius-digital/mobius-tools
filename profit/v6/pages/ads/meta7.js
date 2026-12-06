@@ -325,7 +325,7 @@ class Meta7 {
     const camps = rows.length;
     this.countEl.textContent = filtering
       ? (hits ? hits + (hits === 1 ? ' row matches' : ' rows match') + (this.f.q.trim() ? ' "' + this.f.q.trim() + '"' : '') + '.' : '')
-      : camps + (camps === 1 ? ' campaign is on or spent money' : ' campaigns are on or spent money') + ' in these dates. Press a row to open it' + (this.controls ? ', the switch to turn it on or off, a budget to change it.' : '.');
+      : camps + (camps === 1 ? ' campaign is on or spent money' : ' campaigns are on or spent money') + ' in these dates. Open a row for its ad sets and ads.';
     this.callChip.querySelector('em')?.remove();
     let nCalls = 0; if (this.calls && !this.callsOff) { const walk = l => (l || []).forEach(x => { if (this.callOf(x)) nCalls++; walk(x.children); }); walk(this.rows); }
     this.callChip.hidden = this.callsOff; this.allCalls.hidden = this.callsOff;
@@ -392,7 +392,7 @@ class Meta7 {
   budgetCellOf(r) {
     if (!r || r._gap || r._total || r.level === 'ad') return '';
     const row = r._r, camp = r._c;
-    if (r.level === 'adset' && camp && +camp.budget > 0) return h('span', { class: 'l7-wn', title: 'This ad set spends from its campaign’s budget' }, 'Campaign');
+    if (r.level === 'adset' && camp && +camp.budget > 0) return h('span', { class: 'l7-wn', title: 'This ad set spends from its campaign’s budget' }, 'Set on the campaign');
     if (!(+row.budget > 0)) return r.level === 'campaign' ? h('span', { class: 'l7-wn', title: 'Each ad set has its own budget' }, 'Ad sets') : '';
     if (!this.controls || !carriesBudget(row, camp)) return money(row.budget);
     return budgetCell({ value: +row.budget, cur: this.b.currency, whole: true, name: r.name, check: amt => metaBudgetCheck(this.wo, row, amt) });

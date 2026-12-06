@@ -6,9 +6,9 @@ import { h } from '../../kit/v7-dom.js';
 const CSS = `
 .l7.pl7 { display: flex; flex-direction: column; gap: var(--gap); min-width: 0; padding-top: 8px; }
 .pl7-ask { margin: 0 12px 4px; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; }
-.pl7-ask b { font-size: 16px; font-weight: 600; color: var(--ink); }
-.pl7-ask span { font-size: 15px; color: var(--ink-2); }
-.l7 .pl7-say { margin: 0 12px 16px;  /* the hero's content inset: same x as its title */ max-width: 64ch; font-size: 15px; line-height: 1.5; color: var(--hero-ink, var(--ink)); }  /* full ink: the sentence sits on the glow */
+.pl7-ask b { font-size: var(--t3); font-weight: 600; color: var(--ink); }
+.pl7-ask span { font-size: var(--t2); color: var(--ink-2); }
+.l7 .pl7-say { margin: 0 12px 16px;  /* the hero's content inset: same x as its title */ max-width: 64ch; font-size: var(--t2); line-height: 1.5; color: var(--hero-ink, var(--ink)); }  /* full ink: the sentence sits on the glow */
 .pl7-say b { color: var(--hero-ink, var(--ink)); font-weight: 600; }
 .pl7-note { margin: 12px 0 0; font-size: 12px; line-height: 1.5; color: var(--muted); }
 .pl7-grid { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: var(--gap); align-items: start; min-width: 0; }
@@ -62,7 +62,7 @@ const CSS = `
 .pl7-kv { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: 16px; }
 .pl7-kv div { padding: 10px 12px; border-radius: var(--r2, 10px); border: 1px solid var(--line); }
 .pl7-kv small { display: block; font-size: var(--t1); color: var(--muted); font-weight: 500; }
-.pl7-kv b { font-size: 20px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.pl7-kv b { font-size: var(--t3); font-weight: 600; font-variant-numeric: tabular-nums; }
 .pl7-kv b.hot { color: var(--ember-ink, var(--ember)); }
 /* Calendar: the content month */
 .pl7-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-bottom: 12px; }
@@ -82,9 +82,9 @@ const CSS = `
 .pl7-day.today { box-shadow: inset 0 0 0 2px var(--ink); }  /* one today style with Email > Calendar: an ink ring, ember is the sales color */
 .pl7-day.drop { background: color-mix(in oklab, var(--ember) 10%, transparent); }
 .pl7-dh { display: flex; align-items: center; justify-content: space-between; gap: 4px; min-height: 26px; }
-.pl7-n { font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--ink); }
+.pl7-n { font-size: var(--t1); font-weight: 600; font-variant-numeric: tabular-nums; color: var(--ink); }
 .pl7-day.today .pl7-n { color: var(--ink); }
-.pl7-tdy { font-size: 11px; font-weight: 600; color: var(--ink); margin-left: 6px; }
+.pl7-tdy { font-size: var(--t1); font-weight: 600; color: var(--ink); margin-left: 6px; }
 .pl7-add { all: unset; box-sizing: border-box; width: 26px; height: 26px; border-radius: 8px; display: inline-grid; place-items: center; color: var(--muted); cursor: pointer; opacity: 0; transition: opacity var(--d-fast) var(--ease-out), background var(--d-fast) var(--ease-out); }
 .pl7-day:hover .pl7-add, .pl7-add:focus-visible { opacity: 1; }
 .pl7-add:hover { background: color-mix(in oklab, var(--ink) 7%, transparent); color: var(--ink); }
@@ -103,7 +103,7 @@ const CSS = `
 .pl7-more { all: unset; cursor: pointer; font-size: 12px; font-weight: 600; color: var(--muted); padding: 2px 6px; border-radius: 6px; }
 .pl7-more:hover { color: var(--ink); }
 .pl7-more:focus-visible { outline: 2px solid var(--ember); outline-offset: 1px; }
-.pl7-sale { font-size: 11px; color: var(--muted); margin-top: auto; font-variant-numeric: tabular-nums; }
+.pl7-sale { font-size: var(--t1); color: var(--muted); margin-top: auto; font-variant-numeric: tabular-nums; }
 .pl7 { --ly-sales: var(--ember); --ly-launches: #7A5AF8; --ly-sends: #1F7AE0; --ly-social: #C2338A; --ly-ads: #1A8A6E; }
 :root[data-theme="dark"] .pl7, .l7-sheet .pl7-sh { --ly-sales: var(--ember); --ly-launches: #A992FF; --ly-sends: #6AB0FF; --ly-social: #F07BC0; --ly-ads: #4CC9A5; }
 .pl7-up { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
@@ -111,13 +111,13 @@ const CSS = `
 .pl7-up button { all: unset; box-sizing: border-box; width: 100%; display: grid; grid-template-columns: 4.5rem minmax(0, 1fr) auto; gap: 2px 12px; align-items: center; padding: 10px 4px; min-height: 48px; cursor: pointer; border-radius: 10px; }
 .pl7-up button:hover { background: color-mix(in oklab, var(--ink) 4%, transparent); }
 .pl7-up button:focus-visible { outline: 2px solid var(--ember); outline-offset: 2px; }
-.pl7-up .d { font-size: 13px; font-weight: 600; color: var(--ink); font-variant-numeric: tabular-nums; }
+.pl7-up .d { font-size: var(--t1); font-weight: 600; color: var(--ink); font-variant-numeric: tabular-nums; }
 .pl7-up .d small { display: block; font-size: 12px; font-weight: 500; color: var(--muted); }
 .pl7-up .t { min-width: 0; font-size: 14px; color: var(--ink); border-left: 3px solid var(--c, var(--ink)); padding-left: 10px; }
 .pl7-up .t b { display: block; font-weight: 600; overflow-wrap: anywhere; }  /* the whole title on a phone, two lines when it needs them */
 .pl7-up .t small { font-size: 12px; color: var(--muted); }
 /* Coming up runs the card width: two columns of days at desktop, so it never leaves an empty column beside it */
-@media (min-width: 1100px) { .pl7-next .pl7-up { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 24px; } .pl7-next .pl7-up li + li { border-top: 0; } .pl7-next .pl7-up li { border-bottom: 1px solid var(--line); } }
+@media (min-width: 1100px) { .pl7-next .pl7-up { display: block; columns: 2; column-gap: 24px; } .pl7-next .pl7-up li { break-inside: avoid; border-top: 0; border-bottom: 1px solid var(--line); } }
 /* phone: the status chip moves under the title, so the title keeps the row's width */
 @media (max-width: 600px) { .pl7-up button { grid-template-columns: 4.5rem minmax(0, 1fr); } .pl7-up button > .l7-state, .pl7-up button > :last-child:not(.t):not(.d) { grid-column: 2; justify-self: start; } }
 .pl7-sh { display: flex; flex-direction: column; gap: 16px; }
@@ -129,7 +129,7 @@ const CSS = `
 .pl7-figs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
 .pl7-figs div { padding: 10px; border-radius: 10px; border: 1px solid var(--line); }
 .pl7-figs small { display: block; font-size: var(--t1); color: var(--muted); }
-.pl7-figs b { font-size: 16px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.pl7-figs b { font-size: var(--t3); font-weight: 600; font-variant-numeric: tabular-nums; }
 .pl7-pnh .l7-pn-g i { border-top-color: color-mix(in oklab, var(--hero-ink, var(--ink)) 14%, transparent); }
 .pl7-pnh .l7-pn-g i.z { border-top-color: color-mix(in oklab, var(--hero-ink, var(--ink)) 45%, transparent); }
 .pl7-pnh .l7-pn-g span, .pl7-pnh .l7-xl { color: var(--hero-ink-2, var(--muted)); }
@@ -185,3 +185,7 @@ const CSS = `
 export const addPlan7Css = () => addStyles('plan-v7', CSS);
 /** The question every Plan page answers, then this page's own part of it. */
 export const planAsk = (q, part) => h('p', { class: 'pl7-ask' }, h('b', null, q), part ? h('span', null, part) : null);
+
+/* tablet and phone, dark: the glow can drift under the sentence, so the words sit on a soft ground (4.5:1 always) */
+@media (max-width: 1099px) { :root[data-theme="dark"] .pl7 .l7-hero .pl7-say { background: color-mix(in oklab, var(--glow-ground, #0A0C10) 72%, transparent); border-radius: 12px; padding: 8px 12px; margin-inline: 4px; } }
+.pl7 .l7-chip-n { display: inline-flex; align-items: center; height: 26px; padding: 0 10px; border-radius: 999px; font-size: var(--t1); font-weight: 600; color: var(--ink-2); background: color-mix(in oklab, var(--ink) 6%, transparent); }

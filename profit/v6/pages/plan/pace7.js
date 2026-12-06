@@ -142,7 +142,7 @@ function goalCard(d, client, onSaved) {
       const D = GOAL_FIELDS.find(f => f.id === derive);
       if (calc) calc.textContent = S[derive] == null ? 'Type the other two' : D.fmt === 'ratio' ? ratio(S[derive]) : money(S[derive]);
       const R = goalReach(S, G.ctx);
-      reach.replaceChildren(...(R ? [stateChip(R.tone, R.word === 'achievable' ? 'Within reach' : R.word === 'stretch' ? 'A stretch' : 'Out of reach'), h('span', null, R.text)] : []));
+      reach.replaceChildren(...(R ? [stateChip(R.word === 'achievable' ? null : R.tone, R.word === 'achievable' ? 'Within reach' : R.word === 'stretch' ? 'A stretch' : 'Out of reach'), h('span', null, R.text)] : []));
       why.textContent = S.ok ? (G.planned ? '' : `Nothing is set for ${name} yet. Saving makes this the goal every page reads.`) : S.why || '';
       saveBtn.disabled = !S.ok;
     };
@@ -168,7 +168,7 @@ function goalCard(d, client, onSaved) {
     };
     fieldsFor();
     body.replaceChildren(
-      G.planned ? h('p', { class: 'pl7-typed' }, stateChip('good', 'Typed for ' + name), ' Change two numbers and save to move it.')
+      G.planned ? h('p', { class: 'pl7-typed' }, h('span', { class: 'l7-chip-n' }, 'Typed for ' + name), ' Change two numbers and save to move it.')
         : h('p', { class: 'pl7-typed' }, stateChip('bad', 'No goal set for ' + name), G.basis ? ` Starting from last full month's ${money(G.basis.sales)}.` : ''),
       out, reach, h('div', { class: 'pl7-act' }, saveBtn, why));
   };
