@@ -1056,7 +1056,7 @@ th[aria-sort="ascending"] .si, th[aria-sort="descending"] .si { opacity: 1; }
 /* ---------- source badges, the metric picker, card sizes, cohort table, chart axes (Cole 12-05 notes) ---------- */
 .l7-lbl:has(.l7-src) { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .l7-lbl > span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.l7-src { display: inline-flex; align-items: center; gap: 5px; flex: none; height: 22px; padding: 0 8px; border-radius: var(--pill); border: 1px solid color-mix(in oklab, var(--ink) 12%, transparent); font-size: 11px; font-weight: 600; color: var(--ink-2); white-space: nowrap; background: var(--surface); }
+.l7-src { display: inline-flex; align-items: center; gap: 5px; flex: none; height: 22px; padding: 0 8px; border-radius: var(--pill); border: 1px solid color-mix(in oklab, var(--ink) 12%, transparent); font-size: var(--t1); font-weight: 600; color: var(--ink-2); white-space: nowrap; background: var(--surface); }
 .l7-src-s { display: none; }
 .l7-src i { width: 7px; height: 7px; border-radius: 50%; background: var(--direct); }
 .l7-src.s-meta i { background: var(--meta); } .l7-src.s-google i { background: var(--google); } .l7-src.s-klaviyo i { background: var(--email); }
@@ -1244,3 +1244,6 @@ button.l7-ad:focus-visible, button.l7-sr-score:focus-visible { outline: 2px soli
 .l7-sh-foot { margin-top: 24px; display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; }
 .l7-sh-foot p { margin: 0; font-size: var(--t1); color: var(--ink-2); }
 @media (max-width: 520px) { .l7-sh-top { grid-template-columns: 96px minmax(0, 1fr); } .l7-sh-top .l7-ad-pic { width: 96px; } }
+
+/* Body copy on the v7 Meta page and kit sheets sits on the scale (14px), not the old app's 13px. */
+.l7-meta, .l7-sheet { font-size: var(--t2); }
