@@ -83,7 +83,7 @@ export function renderGoogle7(el, ctx, d) {
   if (spend.state === 'error') page.append(stateBox({ kind: 'error', title: 'Google spend did not load', text: String(spend.stateNote || '').slice(0, 160), action: 'Retry', onAction: () => location.reload() }));
 
   /* the tabbed card */
-  const TABS = [{ id: 'campaigns', label: 'Campaigns', count: rows.length }, { id: 'terms', label: 'Search terms' }, { id: 'pmax', label: 'Performance Max' }, { id: 'ads', label: 'Ads' }, { id: 'changes', label: 'Changes' }];
+  const TABS = [{ id: 'campaigns', label: 'Campaigns', count: rows.length }, { id: 'terms', label: 'Search terms' }, { id: 'pmax', label: 'PMax', title: 'Performance Max' }, { id: 'ads', label: 'Ads' }, { id: 'changes', label: 'Changes' }];
   let tab = TABS.some(x => x.id === pageNow().tab) ? pageNow().tab : 'campaigns';
   const body = h('div', { role: 'tabpanel' });
   const draw = () => {

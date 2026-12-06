@@ -30,9 +30,9 @@ a.rp7-step:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 .rp7-st .ic { width: 13px; height: 13px; }
 .rp7-st.good { color: var(--good); background: color-mix(in oklab, var(--good) 12%, transparent); }
 .rp7-st.warn { color: var(--ink); background: color-mix(in oklab, var(--ember) 16%, transparent); }
-.rp7-lbl { margin: 28px 12px 0; font-size: var(--t1); font-weight: 600; color: var(--ink-2); position: relative; }
+.rp7 .rp7-lbl, .rp7-lbl { margin: 36px 12px 4px; font-size: var(--t1); font-weight: 600; color: var(--ink-2); position: relative; }
 .rp7-big { padding: 0 12px; }
-.rp7-say { position: relative; margin: 0 12px 12px; max-width: 64ch; font-size: 15px; line-height: 1.5; color: var(--ink-2); text-wrap: pretty; }
+.rp7-say { position: relative; z-index: 1; margin: 16px 12px 12px; padding: 8px 12px; margin-left: 0; border-radius: var(--r2); background: color-mix(in oklab, var(--surface) 72%, transparent); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); max-width: 64ch; font-size: 15px; line-height: 1.5; color: var(--ink-2); text-wrap: pretty; }
 .rp7-bars { position: relative; margin: 4px 12px 8px; }
 .rp7 .l7-col.up .l7-prev { border: 0; border-top: 2px dashed color-mix(in oklab, var(--ink) 72%, transparent); border-radius: 0; }
 .rp7 .l7-prev { border-color: color-mix(in oklab, var(--ink) 55%, transparent); }
@@ -122,7 +122,8 @@ a.rp7-step:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 .rp7-store .rp7-note { padding: 0 12px; }
 
 /* best ads */
-.rp7-adg { list-style: none; margin: 0; padding: 0 12px; display: grid; grid-template-columns: repeat(auto-fill, minmax(168px, 1fr)); gap: 16px; }
+.rp7-adg { list-style: none; margin: 0; padding: 0 12px; display: grid; grid-template-columns: repeat(var(--n, 4), minmax(0, 1fr)); gap: 16px; }
+@media (max-width: 1099px) { .rp7-adg { grid-template-columns: repeat(var(--n2, 2), minmax(0, 1fr)); } }
 .rp7-ad { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
 .rp7-th { display: block; position: relative; aspect-ratio: 4 / 5; border-radius: var(--r3); overflow: hidden; background: var(--surface-2); border: 1px solid var(--line); padding: 0; width: 100%; }
 .rp7-th img { width: 100%; height: 100%; object-fit: cover; display: block; }
@@ -131,7 +132,7 @@ a.rp7-step:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 .rp7-noimg small { font-size: var(--t1); font-weight: 500; line-height: 1.3; max-width: 16ch; }
 .rp7-noimg .ic { width: 22px; height: 22px; }
 .rp7-adb { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
-.rp7-adn { font-size: var(--t2); font-weight: 600; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rp7-adn { font-size: var(--t2); font-weight: 600; line-height: 1.35; color: var(--ink); overflow: hidden; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
 .rp7-adb dl { margin: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(64px, 1fr)); gap: 6px 10px; }
 .rp7-adb dl div { display: flex; flex-direction: column; min-width: 0; }
 .rp7-adb dt { font-size: 11px; color: var(--muted); }
@@ -165,9 +166,12 @@ a.rp7-step:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
   .rp7-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .rp7-chl li { grid-template-columns: 64px 18px minmax(0, 1fr); gap: 8px; }
   .rp7-adg { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+  .rp7 .l7-tbl tbody th > span, .rp7 .l7-tbl tbody td { white-space: normal; overflow-wrap: anywhere; text-overflow: clip; }
+  .rp7 .rp7-lng { display: none; }
   .rp7-btns .l7-btn.yes { flex: 1 1 100%; }
   .rp7-pname { font-size: 22px; }
   .rp7-hact { margin-left: 0; flex-basis: 100%; flex-wrap: wrap; }
+  .rp7-hact { flex-wrap: nowrap; } .rp7-hact button { padding: 0 12px !important; } .rp7-hact button > span:not(.ic) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
   .rp7-hact .shr-btn.page { padding: 0 12px; } .rp7-hact .shr-btn.page > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 }
 `;

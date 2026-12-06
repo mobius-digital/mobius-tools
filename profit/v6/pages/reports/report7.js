@@ -52,9 +52,9 @@ const pctTxt = x => (okN(x) ? (x * 100).toFixed(x < 0.1 ? 2 : 1) + '%' : 'No dat
 function change(cur, prev, unit, { better = 'up' } = {}) {
   if (!okN(cur) || !okN(prev) || !prev) return null;
   const d = cur / prev - 1;
-  if (Math.abs(d) < 0.005) return stateChip(null, 'Flat on the ' + unit + ' before');
+  if (Math.abs(d) < 0.005) return stateChip(null, h('span', null, 'Flat', h('span', { class: 'rp7-lng' }, ' on the ' + unit + ' before')));
   const good = better === 'down' ? d < 0 : d > 0;
-  return stateChip(good ? 'good' : 'bad', (d > 0 ? 'Up ' : 'Down ') + Math.abs(Math.round(d * 100)) + '% on the ' + unit + ' before');
+  return stateChip(good ? 'good' : 'bad', h('span', null, (d > 0 ? 'Up ' : 'Down ') + Math.abs(Math.round(d * 100)) + '%', h('span', { class: 'rp7-lng' }, ' on the ' + unit + ' before')));
 }
 
 /** renderReport7(root, ctx, d, { team, kind, layoutButton, shareButton, refresh, sample }): appends the page and sets the head. */
@@ -492,7 +492,7 @@ function adsCard(S) {
       text: st.state === 'error' ? (team ? plainNote(st.stateNote, 'the ads') || 'Try again in a moment.' : '') : meta && meta.value >= 50 ? `Meta spent ${money(meta.value)} in these dates, but no ads came back.` : 'Nothing spent $50 or more in these dates.' }));
     return c;
   }
-  const grid = h('ul', { class: 'rp7-adg' });
+  const grid = h('ul', { class: 'rp7-adg', style: `--n:${Math.min(4, list.length) || 1};--n2:${list.length === 1 ? 1 : 2}` });
   for (const a of list) {
     /* no picture in the row: a marked slot that says so (never a bare empty frame); the creative read fills it after paint */
     const pic = a.thumb ? h('img', { src: a.thumb, alt: '', loading: 'lazy', referrerpolicy: 'no-referrer' })

@@ -57,7 +57,7 @@ export function renderChannels7(el, ctx, d) {
     const series = cs.series.map(s => ({ label: s.label, color: s.color, values: s[k] }));
     const tbl = { cols: [{ key: 'k', label: cs.g === 'day' ? 'Day' : cs.g === 'week' ? 'Week' : 'Month', sort: false }, ...cs.series.map((s, j) => ({ key: 's' + j, label: s.label, num: true, fmt: money }))],
       rows: cs.full.map((l, i) => Object.fromEntries([['k', l], ...cs.series.map((s, j) => ['s' + j, s[k][i]])])) };
-    slot.replaceChildren(withTable(channelLines({ series, labels: cs.labels, fmt: money, axis: short, label: (k === 'sales' ? 'Sales' : 'Spend') + ' by channel' }), tbl));
+    slot.replaceChildren(withTable(channelLines({ series, labels: cs.labels, fmt: money, axis: short, label: (k === 'sales' ? 'Sales' : 'Spend') + ' by channel', height: 210 }), tbl));
     if (title) title.textContent = (k === 'sales' ? 'Ad sales' : 'Ad spend') + ' by channel, by ' + grainWord(cs.g);
     if (answer) answer.textContent = answerFor(k);
   };

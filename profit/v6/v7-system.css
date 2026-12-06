@@ -1056,6 +1056,9 @@ th[aria-sort="ascending"] .si, th[aria-sort="descending"] .si { opacity: 1; }
 .l7-mline { gap: 8px; }
 .l7-mline .l7-key { margin: 0 0 12px; }
 .l7-mlv .ml { fill: none; stroke-width: 2; vector-effect: non-scaling-stroke; stroke-linejoin: round; stroke-linecap: round; }
+.l7-mlv .ma { opacity: .10; stroke: none; }
+.l7-mline .l7-hsx span { white-space: nowrap; }
+@media (max-width: 767px) { .l7-mline .l7-hsx span:nth-child(even) { display: none; } }
 .l7-mlv .xd.md { width: 10px; height: 10px; left: -5px; top: -5px; }
 .l7-form { display: flex; flex-direction: column; gap: 16px; }
 .l7-form > p { color: var(--ink-2); }
@@ -1309,6 +1312,16 @@ th[aria-sort="ascending"] .si, th[aria-sort="descending"] .si { opacity: 1; }
 .l7-tbars { display: flex; align-items: flex-end; gap: 3px; height: 28px; margin-top: 10px; }
 .l7-tbars i { flex: 1 1 0; min-width: 3px; max-width: 18px; border-radius: 3px 3px 1px 1px; background: color-mix(in oklab, var(--ink) 20%, transparent); }
 .l7-tbars i.hot { background: linear-gradient(180deg, var(--ember-hi), var(--ember-lo)); }
+/* CPA against its goal inside the CPA tile: neutral fill, the goal as a tick, the fill turns bad only when over */
+.l7-tmeter { position: relative; display: block; height: 8px; margin-top: 20px; border-radius: var(--pill); background: color-mix(in oklab, var(--ink) 10%, transparent); }
+.l7-tmeter .f { position: absolute; inset: 0 auto 0 0; border-radius: var(--pill); background: color-mix(in oklab, var(--ink) 34%, transparent); }
+.l7-tmeter.over .f { background: var(--bad); }
+.l7-tmeter .g { position: absolute; top: -5px; bottom: -5px; width: 2px; border-radius: 1px; background: var(--ink); transform: translateX(-1px); }
+/* a sub line that only a phone needs (the columns it repeats are hidden there) */
+.l7-ph { display: none; }
+@media (max-width: 767px) { .l7-tbl .l7-ph { display: block; } }
+@container (max-width: 600px) { .l7-tbl .l7-ph { display: block; } }
+@media (max-width: 767px) { .l7-ads7 .l7-tabs { gap: 0; } .l7-ads7 .l7-tabs button { padding: 0 10px; } }
 /* one ember number in a table: the best row (All channels ROAS, the biggest order) */
 .l7-hotn { display: inline-flex; align-items: center; gap: 6px; font-weight: 700; color: var(--brand-ink); }
 .l7-hotn::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: var(--ember); box-shadow: 0 0 0 3px color-mix(in oklab, var(--ember) 22%, transparent); }

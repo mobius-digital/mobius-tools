@@ -105,7 +105,7 @@ export const well = (cls, ...kids) => h('div', { class: 'l7-well' + (cls ? ' ' +
 /** good | bad | null, with its words. Color is never the only signal: the icon and the words say it too. */
 export function stateChip(tone, text) {
   // an arrow and a word, never color alone: the arrow follows the direction the words say, else the tone
-  const t = String(text || ''), dirIc = /^(up|above)/i.test(t) ? 'arrow-up' : /^(down|under|below)/i.test(t) ? 'arrow-down' : tone === 'good' ? 'arrow-up' : tone === 'bad' ? 'arrow-down' : null;
+  const t = text && typeof text === 'object' ? text.textContent : String(text || ''), dirIc = /^(up|above)/i.test(t) ? 'arrow-up' : /^(down|under|below)/i.test(t) ? 'arrow-down' : tone === 'good' ? 'arrow-up' : tone === 'bad' ? 'arrow-down' : null;
   return h('span', { class: 'l7-state' + (tone ? ' ' + tone : '') }, dirIc ? ic(dirIc) : null, text);
 }
 export const btn = (label, { kind = '', onClick, aria, icon, disabled } = {}) => {
@@ -545,7 +545,7 @@ export function seg({ items = [], value, onChange, label = 'Choose' } = {}) {
 export function tabs7({ items = [], value, onChange, label = 'Sections' } = {}) {
   const wrap = h('div', { class: 'l7-tabs', role: 'tablist', 'aria-label': label });
   const line = h('i', { class: 'l7-tabs-l', 'aria-hidden': 'true' });
-  const btns = items.map(it => { const id = typeof it === 'string' ? it : it.id; return h('button', { type: 'button', role: 'tab', 'data-id': id }, typeof it === 'string' ? it : it.label, it.count != null ? h('em', null, String(it.count)) : null); });
+  const btns = items.map(it => { const id = typeof it === 'string' ? it : it.id; return h('button', { type: 'button', role: 'tab', 'data-id': id, title: typeof it === 'string' ? null : it.title || null }, typeof it === 'string' ? it : it.label, it.count != null ? h('em', null, String(it.count)) : null); });
   const place = (still) => { const b = btns.find(x => x.dataset.id === value) || btns[0]; if (!b) return; if (still) line.style.transition = 'none'; line.style.width = b.offsetWidth + 'px'; line.style.transform = `translateX(${b.offsetLeft}px)`; if (still) requestAnimationFrame(() => (line.style.transition = '')); };
   const pick = (id, fire = true) => { value = id; btns.forEach(b => { const on = b.dataset.id === id; b.setAttribute('aria-selected', String(on)); b.tabIndex = on ? 0 : -1; }); place(false); fire && onChange && onChange(id); };
   btns.forEach(b => b.addEventListener('click', () => pick(b.dataset.id)));
@@ -1272,7 +1272,7 @@ export function channelLines({ series = [], labels = [], fmt = v => String(v), a
   const n = labels.length, ax = axis || fmt;
   const top = niceTop(Math.max(1, ...series.flatMap(s => s.values.map(v => +v || 0))));
   const X = i => (n <= 1 ? 50 : (i / (n - 1)) * 100), Y = v => 100 - ((+v || 0) / top) * 100;
-  const svg = `<svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">${series.map(s => `<path class="ml" stroke="${s.color}" d="${s.values.map((v, i) => (i ? 'L' : 'M') + X(i).toFixed(2) + ' ' + Y(v).toFixed(2)).join(' ')}"/>`).join('')}</svg>`;
+  const svg = `<svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">${series.map(s => `${series.length <= 4 ? `<path class="ma" fill="${s.color}" d="M0 100 ${s.values.map((v, i) => 'L' + X(i).toFixed(2) + ' ' + Y(v).toFixed(2)).join(' ')} L100 100Z"/>` : ''}<path class="ml" stroke="${s.color}" d="${s.values.map((v, i) => (i ? 'L' : 'M') + X(i).toFixed(2) + ' ' + Y(v).toFixed(2)).join(' ')}"/>`).join('')}</svg>`;
   const box = h('div', { class: 'l7-hsv l7-mlv', tabindex: '0', role: 'img', 'aria-label': label + ': ' + series.map(s => s.label + ' ' + fmt(s.values.reduce((a, v) => a + (+v || 0), 0))).join(', '), html: svg });
   box.prepend(h('div', { class: 'l7-hgrid', 'aria-hidden': 'true' }, [1, 0.5, 0].map(f => h('i', { class: f === 0 ? 'base' : '', style: `top:${(100 - f * 100).toFixed(1)}%` }, h('span', null, ax(top * f))))));
   const xl = h('i', { class: 'xl' }); box.append(xl);
@@ -1294,7 +1294,7 @@ export function channelLines({ series = [], labels = [], fmt = v => String(v), a
   box.addEventListener('blur', () => show(-1));
   box.addEventListener('keydown', e => { if (e.key === 'ArrowRight') { show(Math.min(n - 1, k + 1)); e.preventDefault(); } else if (e.key === 'ArrowLeft') { show(Math.max(0, k < 0 ? n - 1 : k - 1)); e.preventDefault(); } else if (e.key === 'Escape') show(-1); });
   const key = h('div', { class: 'l7-key' }, series.map(s => h('span', null, h('i', { style: `background:${s.color}` }), s.label)));
-  const wrap = h('div', { class: 'l7-linec l7-mline', style: `height:${height}px` }, key, box, h('div', { class: 'l7-hsx', 'aria-hidden': 'true' }, h('span', null, labels[0] || ''), h('span', null, labels[n - 1] || '')));
+  const wrap = h('div', { class: 'l7-linec l7-mline', style: `height:${height}px` }, key, box, h('div', { class: 'l7-hsx', 'aria-hidden': 'true' }, (n <= 2 ? [0, n - 1] : [...new Set([0, 1, 2, 3, 4, 5, 6].map(t => Math.round(t * (n - 1) / 6)))]).map(i => h('span', null, labels[i] || ''))));
   return wrap;
 }
 

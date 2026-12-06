@@ -18,7 +18,10 @@ import { numText } from '../../kit/number.js';
 import { root, mark, winText, okN } from './ads7.js';
 
 const whenOf = o => [o.date ? pointName(o.date) : null, clockOf(o.time)].filter(Boolean).join(', ');
-const COLOR = { meta: 'var(--meta)', google: 'var(--google)', tiktok: 'var(--tiktok-c)', klaviyo: 'var(--email)', attentive: 'var(--email)' };
+/* one tone per source, so the split bar never shows two neighbors alike (12-06 review): Attentive is a rose beside Klaviyo's
+   violet; the unpaid sources step from light to dark slate */
+const COLOR = { meta: 'var(--meta)', google: 'var(--google)', tiktok: 'var(--tiktok-c)', snapchat: '#EAB308', pinterest: '#E11D48', klaviyo: 'var(--email)', attentive: '#DB2777',
+  shop_app: '#0EA5E9', postpilot: '#94A3B8', other_app: '#CBD5E1', organic: 'var(--direct)', none: '#475569' };
 const itemsOf = o => o.channels.map(c => ({ mark: c.logo ? mark(c.logo) : null, label: c.label, on: o.credited.includes(c.id) }));
 
 export function renderOrders7(el, ctx, d) {
@@ -73,7 +76,8 @@ export function renderOrders7(el, ctx, d) {
     const totalCell = v => (big > 0 && okN(v) && +v === big ? h('span', { class: 'l7-hotn', title: 'The biggest order shown' }, money(v)) : money(v));
     body.replaceChildren(table7({ rows: S.orders.map(o => ({ ...o, when: whenOf(o) })), onRow: open,
       cols: [
-        { key: 'label', label: 'Order', sort: false, title: r => r.label },
+        { key: 'label', label: 'Order', sort: false, title: r => r.label,
+          fmt: (v, r) => h('span', { class: 'l7-nm-t' }, h('span', { class: 'l7-nm-l' }, v), h('small', { class: 'l7-ph' }, [r.when, r.who || null].filter(Boolean).join(' · '))) },
         { key: 'credit', label: 'Got the credit', sort: false, fmt: creditCell, cls: 'row2' },
         { key: 'total', label: 'Total', num: true, sort: false, fmt: totalCell, keep: true },
         { key: 'when', label: 'When', sort: false },
