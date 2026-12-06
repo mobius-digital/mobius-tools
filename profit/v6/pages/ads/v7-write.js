@@ -72,11 +72,11 @@ export async function metaBudgetCheck(o, row, amount) {
   if (plan.error) return { error: plan.error };
   const lines = [];
   const ch = E.changeOf(from, amount);
-  if (plan.big || ch.big) lines.push({ tone: 'bad', text: E.bigText(plan.change != null ? plan.change : ch.change) + ' The house line is 50% a step.' });
+  if (plan.big || ch.big) lines.push({ tone: 'bad', text: E.bigText(plan.change != null ? plan.change : ch.change) + ' Our rule is 50% at a time.' });
   lines.push(...E.warnings({ level: row.level, ...tree }, { action: 'budget', dir: amount > from ? 'up' : 'down' }, o.goal, o.goalCost));
   const today = E.todayOf(live, holder, { sample, tree, win: o.win });
   const stop = today.state !== 'unknown' ? E.cutStopsToday(from, amount, today.spent, cur) : null;
-  if (stop) lines.push({ tone: stop.tone, text: stop.text + (today.state === 'sample' ? ' (Sample: a stand in for today’s spend.)' : todayReadText(today.at, o.brand.tz)) });
+  if (stop) lines.push({ tone: stop.tone, text: stop.text + (today.state === 'sample' ? ' (Sample: stands in for today’s spend.)' : todayReadText(today.at, o.brand.tz)) });
   else if (amount < from && today.state === 'unknown') lines.push({ tone: 'warn', text: E.TODAY_UNKNOWN });
   const min = E.minWarning(holder, amount, live, cur);
   if (min) lines.push({ tone: 'bad', text: min });
@@ -94,7 +94,7 @@ export async function metaBudgetCheck(o, row, amount) {
 const gTry = async (name, body) => { try { return await send(name, body); } catch (e) { return { ...((e && e.body) || {}), error: errOf(e) }; } };
 const gWords = t => String(t || 'Google Ads did not answer.');
 /** Google's campaign read has no spend for today, so a cut cannot be checked against it: say so instead. */
-export const GOOGLE_TODAY_UNKNOWN = 'Today’s spend on this campaign is not read here, so a budget under what it already spent today is not caught before the change.';
+export const GOOGLE_TODAY_UNKNOWN = 'Today’s spend on this campaign isn’t known here, so a budget below what it already spent today won’t be caught first.';
 /** Undo from the toast: a logged write (xw_) through meta.undo (the Change Log marks it undone and asks first when the
     campaign moved since); one with no log id, the same write back. */
 async function gUndo(o, row, r, before) {

@@ -230,7 +230,7 @@ async function goalsSection(S) {
   const { brand, P } = S;
   const [br, rr] = await Promise.all([brandsRead(), rulesRead(brand.id)]);
   const rec = (br.data && (br.data.brands || []).find(b => b.id === brand.id)) || brand;
-  if (rr.error && !rr.data) throw new Error('The rules read did not answer: ' + errText(rr.error));
+  if (rr.error && !rr.data) throw new Error('The ad rules did not load: ' + errText(rr.error));
   const before = goalSheet(rec, (rr.data && (rr.data.rules || rr.data)) || {});
   const after = { ...before };
   const touched = new Set();
@@ -459,10 +459,10 @@ async function connectionsSection(S) {
   const tz = brand.tz || DEFAULT_TZ;
   const okN = rows.filter(reading).length;
   const c = card({ title: 'Connections', win: rows.length + (rows.length === 1 ? ' source' : ' sources'),
-    answer: rows.length ? (okN === rows.length ? 'Every source is reading.' + (rows.some(r => r.state === 'scopes') ? ' Shopify asks for one more permission; its row says how.' : '') : `${okN} of ${rows.length} are reading. The rows that need a look come first and say what to do.`) : 'No sources yet.' });
+    answer: rows.length ? (okN === rows.length ? 'Every source is reading.' + (rows.some(r => r.state === 'scopes') ? ' Shopify asks for one more permission. Its row says how.' : '') : `${okN} of ${rows.length} are reading. The rows that need a look come first and say what to do.`) : 'No sources yet.' });
   const order = [...rows].sort((a, b) => (a.tone === 'good') - (b.tone === 'good'));
   const word = r => (r.tone === 'good' ? pill('good', 'check', r.label) : r.tone === 'bad' ? pill('bad', 'alert', r.label) : pill(null, r.tone === 'warn' ? 'alert' : 'plug', r.label));
-  put(c, cr.error && !cr.data ? note('The Shopify read did not answer: ' + errText(cr.error), true) : null,
+  put(c, cr.error && !cr.data ? note('Shopify did not respond: ' + errText(cr.error), true) : null,
     rows.length ? h('ul', { class: 'st7-cons' }, order.map(r => h('li', { class: r.tone === 'good' ? '' : 'look' },
       h('span', { class: 'st7-cn' }, h('span', { class: 'st7-logo' }, logo(r.logo || r.id)), h('span', { class: 'st7-lt' }, h('b', null, r.name), r.note && !(r.missing && r.missing.length) ? h('small', null, r.note) : null)),
       h('span', { class: 'st7-cs' }, word(r)),

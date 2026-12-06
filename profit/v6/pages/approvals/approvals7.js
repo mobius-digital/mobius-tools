@@ -91,7 +91,7 @@ function draw() {
   if (kind === 'messages') seg.append(btn('Messages only, show everything', { kind: 'quiet', icon: 'close', onClick: () => { setQ({ kind: 'all' }); draw(); } }));
   if (brand) seg.append(btn((brandObj ? brandObj.name : brand) + ', show every brand', { kind: 'quiet', icon: 'close', onClick: () => { setQ({ brand: null }); draw(); } }));
   page.append(rise(seg, 0));
-  if (m.failed.length) page.append(h('p', { class: 'ag7-warn', role: 'status' }, 'Not read just now, so left out: ' + m.failed.join(', ') + '.'));
+  if (m.failed.length) page.append(h('p', { class: 'ag7-warn', role: 'status' }, 'Did not load, so left out: ' + m.failed.join(', ') + '.'));
 
   const showMsgs = kind === 'all' || kind === 'messages' || kind === 'daily' || kind === 'reports' || kind === 'held';
   const held = others.filter(r => r.kind === 'held' && noticeOf(r));
@@ -103,7 +103,7 @@ function draw() {
     P.ready = batch.length > 1 ? ready : [];
     const head = batch.length > 1 ? btn('Send all ' + batch.length, { kind: 'yes', icon: 'send', onClick: () => sendAll(batch) }) : null;
     if (head) head.classList.add('ag7-headbtn');
-    const rc = card({ title: 'Ready to send', head, cls: 'ag7-w12', answer: ready.length ? (batch.length > 1 ? 'Send all lists them first, then sends them one after another.' : null) : null });
+    const rc = card({ title: 'Ready to send', head, cls: 'ag7-w12', answer: ready.length ? (batch.length > 1 ? 'Send all shows the list first, then sends them one by one.' : null) : null });
     rc.append(ready.length ? h('div', { class: 'ag7-rows' }, ready.map(i => sendRow(i, m, act, colorOf))) : stateBox({ kind: 'empty', title: 'Nothing ready', text: reads.length || check.length || held.length ? 'What is left needs a summary or a check first.' : 'Every daily update and report is sent or marked Do not send.' }));
     if (kind !== 'held') grid.append(rc);  /* held messages never sit in Ready to send */
     /* then the two that need a person first, each the whole width: a queue reads top to bottom (side by side left a
@@ -111,14 +111,14 @@ function draw() {
     const two = [];
     if (reads.length) { const c = card({ title: 'Needs a summary first', answer: 'A report goes to the client only with an approved summary. Write it here.' }); c.append(h('div', { class: 'ag7-rows' }, reads.map(i => readRow(i, m, act, colorOf)))); two.push(c); }
     if (check.length || held.length) {
-      const c = card({ title: 'Needs a check', answer: 'Held numbers, failed sends, brands with no client channel, and client messages held for your read.' });
+      const c = card({ title: 'Needs a check', answer: 'Held numbers, failed sends, brands with no client channel, and client messages held for you to read.' });
       c.append(h('div', { class: 'ag7-rows' }, check.map(i => sendRow(i, m, act, colorOf)), held.map(r => heldRow(r, act, colorOf))));
       two.push(c);
     }
     two.forEach(c => { c.classList.add('ag7-w12'); grid.append(c); });
   }
   if (elsewhere.length) {
-    const c = card({ title: 'Creative and asks', answer: 'Review opens each card here. The rest open the page where they are done.', cls: 'ag7-w12' });
+    const c = card({ title: 'Creative and asks', answer: 'Review opens each card here. The rest open their own page.', cls: 'ag7-w12' });
     c.append(h('div', { class: 'ag7-rows' }, elsewhere.map(r => otherRow(r, colorOf, act))));
     grid.append(c);
   } else if (!showMsgs || !grid.children.length) {
@@ -289,7 +289,7 @@ function sendSheet(i, done) {
       if (txt.post) lines.push(h('p', { class: 'ag7-lab' }, 'What the client gets'), post(txt.post));
       else lines.push(h('p', { class: 'ag7-note' }, 'The post opens with the summary, then the numbers, the platforms and a link to the full report. It is built when it sends.'));
       if (txt.summary && !txt.post) lines.push(h('p', { class: 'ag7-lab' }, 'Summary'), post(txt.summary));
-      lines.push(h('p', { class: 'ag7-note' }, 'Once sent, the report is frozen for good.'));
+      lines.push(h('p', { class: 'ag7-note' }, 'Once sent, the report can’t change.'));
     }
     const empty1 = i.kind === 'brief' && !String(txt.text || '').trim();
     const sendB = btn('Send it now', { kind: 'yes', icon: 'send', disabled: empty1 });
@@ -338,7 +338,7 @@ function sendAll(list) {
     back.disabled = false;
     const l = back.querySelector('span'); if (l) l.textContent = 'Close';
     if (!bad.length) { sh.close(); toast7({ text: 'Sent ' + many(ok, 'message') }); return; }
-    msg.replaceChildren(h('p', { class: 'ag7-err' }, 'Sent ' + ok + ' of ' + list.length + '. Not sent: ' + bad.map(i => (i.brand || '') + ', ' + titleOf(i)).join('; ') + '. They stay in Ready to send.'));
+    msg.replaceChildren(h('p', { class: 'ag7-err' }, 'Sent ' + ok + ' of ' + list.length + '. Not sent: ' + bad.map(i => (i.brand || '') + ', ' + titleOf(i)).join('. ') + '. They stay in Ready to send.'));
   });
 }
 
@@ -351,7 +351,7 @@ function editSheet(i, done) {
     let txt;
     try { txt = await readBrief(i); }
     catch (e) { return fill(body, h('p', { class: 'ag7-err' }, 'Could not read it: ' + errText(e)), h('div', { class: 'l7-sh-acts' }, btn('Close', { onClick: close }))); }
-    if (txt.sent) return fill(body, h('p', null, 'This one was already sent, so it is a record of what the client got.'), post(txt.text));
+    if (txt.sent) return fill(body, h('p', null, 'Already sent. This is what the client got.'), post(txt.text));
     if (txt.editable === false) return fill(body, h('p', null, 'This brand has no client channel, so there is no client post to edit.'), h('div', { class: 'l7-sh-acts' }, btn('Close', { onClick: close })));
     const ta = h('textarea', { class: 'ag7-ta', 'aria-label': 'The client post', rows: '9' });
     ta.value = txt.text || '';

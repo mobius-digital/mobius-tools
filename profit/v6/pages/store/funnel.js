@@ -195,7 +195,7 @@ export function renderFunnel7(el, ctx, f, ga = null) {
   const page = h('div', { class: 'l7 st7' });
   page.append(storeAsk('funnel'));
   if (f.state !== 'ok' || !f.steps.length) {
-    page.append(stateBox(f.state === 'error' ? { kind: 'error', title: 'Visits did not load', text: f.stateNote } : { kind: 'empty', title: 'No visits read', text: f.stateNote || 'Google Analytics is not connected for this brand.' }));
+    page.append(stateBox(f.state === 'error' ? { kind: 'error', title: 'Visits did not load', text: f.stateNote } : { kind: 'empty', title: 'No visits yet', text: f.stateNote || 'Google Analytics is not connected for this brand.' }));
     el.append(page); return;
   }
   const steps = f.steps.filter(s => okN(s.value));

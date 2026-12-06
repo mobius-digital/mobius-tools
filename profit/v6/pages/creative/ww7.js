@@ -64,7 +64,7 @@ const winText = w => (!w ? '' : w.forToday ? 'Yesterday' : !w.label || w.label =
 const plural = (n, one, many) => n + ' ' + (n === 1 ? one : many || one + 's');
 /* Wearing out is a watch state, not a verdict: neutral. Red is for under goal only (audit 2026-12-06). */
 const TONE = { meeting: 'good', under: 'bad', early: null, fading: null };
-const WORDS = { meeting: 'Meeting goal', under: 'Under goal', early: 'Too early to judge', fading: 'Wearing out' };
+const WORDS = { meeting: 'Meeting goal', under: 'Under goal', early: 'Too early to judge', fading: 'Fatigued' };
 
 /** A number against its goal: an arrow and a word with the color, never color alone. */
 function goalCell(text, tone, low) {
@@ -176,12 +176,12 @@ class Page {
     const parts = split ? split.parts : [];
     metricPop({ title: 'Spend vs goal', value: total ? money(total) : '-', win: winText(this.win),
       rows: parts.map(p => ({ label: STATE_LABEL[p.id] || p.label, value: money(p.spend) + ' · ' + (p.pct != null ? p.pct + '%' : '-') + ' · ' + plural(p.n, 'ad') })),
-      text: hasGoal(this.goals) ? 'Goal: ' + goalWords(this.goals) + '. An ad is too early under 3 days live or under 2x the goal cost per sale spent.' : 'Set a Meta goal in Brand settings to judge the ads.' });
+      text: hasGoal(this.goals) ? 'Goal: ' + goalWords(this.goals) + '. An ad is too early until it has 3 days live and 2x the goal CPA spent.' : 'Set a Meta goal in Brand settings to judge the ads.' });
   }
   weeksPop(wk) {
     metricPop({ title: 'New ads by week', value: wk.length ? String(wk.reduce((s, x) => s + x.launched, 0)) : '-', win: 'Last 12 weeks',
       rows: wk.slice().reverse().map(x => ({ label: 'Week of ' + md(x.date), value: plural(x.launched, 'new ad') + (x.fresh != null ? ' · ' + pct(x.fresh) + ' of spend on new ads' : '') })),
-      text: 'An ad is new for its first 14 days. Meta needs new ads to keep finding people; a week with none shows up here first.' });
+      text: 'An ad is new for its first 14 days. Meta needs new ads to keep finding people. A week with none shows here first.' });
   }
 
   /* ---------- 2. the wall ---------- */
@@ -223,7 +223,7 @@ class Page {
     this.wallMore.replaceChildren(list.length > shown.length ? btn('Show all ' + list.length + ' ads', { onClick: () => { this.st.all = true; this.drawWall(); } }) : null);
     this.fillPictures(shown);
   }
-  bestLine(a) { if (!a) return ''; return this.goals.measure === 'roas' ? 'returns ' + ratio(a.roas) + ' on ' + money(a.spend) + '.' : 'gets a sale for ' + cents(a.cpa) + ' on ' + money(a.spend) + '.'; }
+  bestLine(a) { if (!a) return ''; return this.goals.measure === 'roas' ? 'returns ' + ratio(a.roas) + ' on ' + money(a.spend) + '.' : 'has a ' + cents(a.cpa) + ' CPA on ' + money(a.spend) + '.'; }
   keepAddress() {
     try { const u = new URL(location.href); const v = [...this.st.states].join(','); v ? u.searchParams.set('show', v) : u.searchParams.delete('show'); history.replaceState(history.state, '', u); } catch {}
   }
@@ -286,19 +286,19 @@ class Page {
         { label: 'Spend', value: money(a.spend) },
         { label: 'Sales', value: a.obj === 'leads' ? 'Lead ad' : money(a.revenue) },
         { label: 'ROAS', value: goalCell(ratio(a.roas), toneOf(a.roas, g.roas, false), false) },
-        { label: 'Cost per sale', value: goalCell(cents(a.cpa), toneOf(a.cpa, g.cpa, true), true), sub: okN(a.platformPurchases) ? 'Meta claims ' + count(a.platformPurchases) + ' sales' : null },
+        { label: 'CPA', value: goalCell(cents(a.cpa), toneOf(a.cpa, g.cpa, true), true), sub: okN(a.platformPurchases) ? 'Meta claims ' + count(a.platformPurchases) + ' sales' : null },
         { label: 'CTR (link)', value: pct(a.ctr, 2) },
         { label: 'Frequency', value: okN(a.frequency) ? (+a.frequency).toFixed(2) : 'No data' }]),
-      h('p', { class: 'l7-ww-src' }, 'Spend, CTR, frequency: Meta. Sales, ROAS, cost per sale: ' + this.credit() + '.'),
+      h('p', { class: 'l7-ww-src' }, 'Spend, CTR, frequency: Meta. Sales, ROAS, CPA: ' + this.credit() + '.'),
       /* the deeper read is a link in the body, so the pinned footer keeps to its two actions on one row (audit 2026-12-06) */
       h('button', { type: 'button', class: 'l7-ww-deep', onClick: () => openAdPanel({ ad: a, adset: a.adsetId ? { id: a.adsetId, name: set.name || a.adsetName, spend: setSpend, roas: setNums.roas, cpa: setNums.cpa, purchases: set.purchases } : null, campaign: a.campaign ? { name: a.campaign } : null, siblings: sibs, goal: g.roas, goalCost: g.cpa, brand: this.b, win: this.win, model: this.model, onOpen: x => this.openAd(x) }) }, 'Days, placements and orders', ic('arrow'))));
     const row = this.st.watch && this.st.watch.find(r => r.ad.id === a.id);
-    const tired = row && row.state !== 'failed' ? h('p', { class: 'l7-ww-tired' }, ic(row.state === 'fading' ? 'alert' : 'info'), verdict(row, g).text || 'Not wearing out: CTR held over the last 7 days.') : null;
+    const tired = row && row.state !== 'failed' ? h('p', { class: 'l7-ww-tired' }, ic(row.state === 'fading' ? 'alert' : 'info'), verdict(row, g).text || 'Not fatigued: CTR held over the last 7 days.') : null;
     const share = this.shareOf(a);
     const setSec = a.adsetId ? h('section', { class: 'l7-shs' }, h('h3', null, 'Its ad set'), h('p', { class: 'l7-wn' }, 'Meta runs the set as one funnel: read the set before the ad.'),
       adSetRow({ set: { name: set.name || a.adsetName || 'Ad set', state: this.setState(setNums),
-        stats: [{ label: 'Spend', value: money(setSpend) }, { label: 'ROAS', value: goalCell(ratio(setNums.roas), toneOf(setNums.roas, g.roas, false), false) }, { label: 'Cost per sale', value: goalCell(cents(setNums.cpa), toneOf(setNums.cpa, g.cpa, true), true) }],
-        note: share != null ? 'This ad took ' + Math.round(share * 100) + '% of the set’s spend' + (share >= 0.6 && sibs.length > 1 ? ': it opens the funnel for the others, so replace it with a new version rather than turn it off.' : '.') : null },
+        stats: [{ label: 'Spend', value: money(setSpend) }, { label: 'ROAS', value: goalCell(ratio(setNums.roas), toneOf(setNums.roas, g.roas, false), false) }, { label: 'CPA', value: goalCell(cents(setNums.cpa), toneOf(setNums.cpa, g.cpa, true), true) }],
+        note: share != null ? 'This ad took ' + Math.round(share * 100) + '% of the set’s spend' + (share >= 0.6 && sibs.length > 1 ? ': it opens the funnel for the others. Replace it with a new version, don’t turn it off.' : '.') : null },
       ads: sibs.slice(0, 6).map(x => ({ name: x.name, thumb: x.thumb, video: x.mediaType === 'video', share: this.shareOf(x), tag: x.id === a.id ? 'This ad' : null,
         stats: [{ label: 'Spend', value: money(x.spend) }, { label: 'ROAS', value: goalCell(ratio(x.roas), toneOf(x.roas, g.roas, false), false) }], onClick: x.id === a.id ? null : () => this.openAd(x) })),
       more: sibs.length > 6 ? { text: 'and ' + (sibs.length - 6) + ' more in Ads', onClick: () => this.goAds() } : null })) : null;
@@ -373,7 +373,7 @@ class Page {
     const paint = paintLater(rows => { this.st.watch = rows; this.st.fading = new Set(rows.filter(r => r.state === 'fading').map(r => r.ad.id)); },
       () => { if (this.alive()) { this.drawWatch(); this.drawTiles(); if (!document.querySelector('.l7-ww .playing')) this.drawWall(); } });
     watchFor(this.b, this.ads, { to: today, fresh: this.fresh, alive: this.alive, onRows: paint }).then(rows => { if (this.alive()) paint(rows); },
-      () => { if (this.alive()) { this.watchBody.replaceChildren(stateBox({ kind: 'error', title: 'The days did not load', text: 'No ad is called wearing out until they do.', action: 'Try again', onAction: this.refresh })); } });
+      () => { if (this.alive()) { this.watchBody.replaceChildren(stateBox({ kind: 'error', title: 'The days did not load', text: 'No ad is called fatigued until they load.', action: 'Try again', onAction: this.refresh })); } });
   }
   drawWatch() {
     const rows = this.st.watch || [];
@@ -381,8 +381,8 @@ class Page {
     const list = sortWatch(rows.filter(r => r.state === 'fading' || r.state === 'close'), 'drop');
     this.watchAns.textContent = !s.watched ? 'No ad spent $50 or more, so none is checked.'
       : !s.done ? 'Checked ' + (s.read + s.failed) + ' of ' + s.watched + ' ads so far.'
-      : s.fading ? plural(s.fading, 'ad is', 'ads are') + ' wearing out, holding ' + pct(s.share) + ' of spend. Make new versions; keep the ones still above goal running.'
-      : 'None of the ' + s.judged + ' ads checked is wearing out.' + (s.close ? ' ' + plural(s.close, 'ad is', 'ads are') + ' slipping.' : '');
+      : s.fading ? plural(s.fading, 'ad is', 'ads are') + ' fatigued, holding ' + pct(s.share) + ' of spend. Make new versions, and keep the ones still above goal running.'
+      : 'None of the ' + s.judged + ' ads checked is fatigued.' + (s.close ? ' ' + plural(s.close, 'ad is', 'ads are') + ' slipping.' : '');
     if (!list.length) { this.watchBody.replaceChildren(s.done ? h('p', { class: 'l7-note' }, [s.few ? s.few + ' without enough recent days' : null, s.failed ? s.failed + ' not read' : null].filter(Boolean).join(', ') || 'CTR held on every ad checked.') : skeleton7('rows', { n: 3 })); return; }
     const chg = v => (okN(v) ? (v >= 0 ? 'Up ' : 'Down ') + Math.round(Math.abs(v) * 100) + '%' : 'No data');
     const two = (x, y, f) => (okN(x) && okN(y) ? f(x) + ' → ' + f(y) : 'No data');
@@ -407,14 +407,14 @@ class Page {
     const shown = all ? trs : trs.slice(0, 6);
     /* a phone: one row per ad (picture, name, one line of numbers), the small New version button at its right; the row opens
        the ad, the button makes the new version (never a button in a button) */
-    const stack = h('ul', { class: 'l7-ww-stack', 'aria-label': 'Ads wearing out' }, ...shown.map(r => h('li', { class: 'l7-ww-sli' },
+    const stack = h('ul', { class: 'l7-ww-stack', 'aria-label': 'Fatigued ads' }, ...shown.map(r => h('li', { class: 'l7-ww-sli' },
       h('button', { type: 'button', class: 'l7-ww-srow', onClick: () => this.openAd(r._a) },
         h('span', { class: 'l7-ww-adc' }, r.thumb ? h('img', { src: r.thumb, alt: '', loading: 'lazy' }) : h('span', { class: 'l7-ww-ph', 'aria-hidden': 'true' }, ic('image')),
           h('span', { class: 'l7-ww-sname' }, h('span', { class: 'l7-ww-adn', title: r.name }, r.name),
             h('small', null, 'CTR ' + chg(r.read.ctr).toLowerCase() + ' · ' + money(r.spend))))),
       h('div', { class: 'l7-ww-sdo' }, doBtn(r)))));
     const more = all ? null : h('div', { class: 'l7-ww-more' }, btn('Show all ' + trs.length, { kind: 'quiet', onClick: () => { this.st.watchAll = true; this.drawWatch(); } }));
-    this.watchBody.replaceChildren(h('div', { class: 'l7-ww-wtbl' }, table7({ cols, rows: shown, density: 'comfy', caption: 'Ads wearing out', onRow: r => this.openAd(r._a) })), stack, more);
+    this.watchBody.replaceChildren(h('div', { class: 'l7-ww-wtbl' }, table7({ cols, rows: shown, density: 'comfy', caption: 'Fatigued ads', onRow: r => this.openAd(r._a) })), stack, more);
   }
 
   /* ---------- 4. what wins, when ads tire ---------- */
@@ -426,7 +426,7 @@ class Page {
       const g = groupOf(this.st.group);
       const rows = groupRows(this.data[g.rollup]).filter(r => r.key !== 'Untagged' || rowsHave(this.data[g.rollup]));
       const best = rows.filter(r => !r.small && okN(r.roas)).sort((a, b) => b.roas - a.roas)[0];
-      ans.textContent = !rows.length ? 'No ' + g.label.toLowerCase() + ' tags in this read.' : best ? groupName(g, best.key) + ' returns the most: ' + ratio(best.roas) + ' ROAS on ' + pct(best.spendShare) + ' of spend.' : 'No ' + g.label.toLowerCase() + ' has 30 sales yet, so none is called a winner.';
+      ans.textContent = !rows.length ? 'No ' + g.label.toLowerCase() + ' tags on these ads.' : best ? groupName(g, best.key) + ' returns the most: ' + ratio(best.roas) + ' ROAS on ' + pct(best.spendShare) + ' of spend.' : 'No ' + g.label.toLowerCase() + ' has 30 sales yet, so none is called a winner.';
       const top = rows.slice(0, 8);
       const chart = () => rankBars({ best: false, label: 'ROAS by ' + g.label.toLowerCase(), rows: top.map(r => ({ label: groupName(g, r.key), sub: plural(r.ads, 'ad') + ' · ' + pct(r.spendShare) + ' of spend, ' + pct(r.salesShare) + ' of sales', value: r.roas || 0, valueText: ratio(r.roas), chip: r.small ? stateChip(null, 'Small sample') : null })) });
       /* the Chart / Table switch every chart carries (DESIGN 5g); the table is the same rows, one column per number */
@@ -453,7 +453,7 @@ class Page {
     const cols = tireColumns(this.data.fatigue);
     const cross = crossesAt(cols, this.goals.cpa);
     const c = card({ title: 'CPA by ad age', cls: 'l7-ww-tire' });
-    c.append(h('p', { class: 'l7-ans' }, !cols.some(x => x.value != null) ? 'Not enough sales by age to say.' : cross ? 'Cost per sale crosses the ' + cents(this.goals.cpa) + ' goal in ' + cross.toLowerCase() + '. Have new versions ready before then.' : okN(this.goals.cpa) ? 'No age with enough sales is over the ' + cents(this.goals.cpa) + ' goal.' : 'No cost per sale goal, so no crossing point.'));
+    c.append(h('p', { class: 'l7-ans' }, !cols.some(x => x.value != null) ? 'Not enough sales by age to say.' : cross ? 'CPA crosses the ' + cents(this.goals.cpa) + ' goal in ' + cross.toLowerCase() + '. Have new versions ready before then.' : okN(this.goals.cpa) ? 'No age with enough sales is over the ' + cents(this.goals.cpa) + ' goal.' : 'No CPA goal, so no crossing point.'));
     if (cols.some(x => x.value != null)) {
       /* the goal line (the brand's goal cost per sale) across the plot; the ages over it are tinted, and say so in words */
       const goal = okN(this.goals.cpa) && +this.goals.cpa > 0 ? +this.goals.cpa : null;
@@ -461,9 +461,9 @@ class Page {
       const chart = barChart({ points: cols.map(x => ({ label: x.label, value: x.value || 0, tip: { t: x.label, v: cents(x.value), s: plural(x.ads, 'ad') + ', ' + money(x.spend) + (x.small ? ', small sample' : '') + (over(x) ? ', over the goal' : '') } })),
         axis: v => '$' + Math.round(v), best: false, inWell: true, height: 220, goal: goal != null ? { value: goal, label: 'Goal ' + cents(goal) } : null });
       chart.querySelectorAll('.l7-col').forEach((el, i) => { if (over(cols[i])) el.classList.add('over'); });
-      const table = { caption: 'Cost per sale by ad age', cols: [
+      const table = { caption: 'CPA by ad age', cols: [
         { key: 'age', label: 'Ad age', keep: true, sort: false },
-        { key: 'cpa', label: 'Cost per sale', num: true, keep: true, fmt: (v, r) => (r.over ? goalCell(cents(v), 'bad', true) : cents(v)) },
+        { key: 'cpa', label: 'CPA', num: true, keep: true, fmt: (v, r) => (r.over ? goalCell(cents(v), 'bad', true) : cents(v)) },
         { key: 'ads', label: 'Ads', num: true, keep: true, fmt: v => count(v) },
         { key: 'spend', label: 'Spend', num: true, keep: true, fmt: v => money(v) }],
         rows: cols.map((x, i) => ({ id: 'a' + i, age: x.label + (x.small ? ' (small sample)' : ''), cpa: okN(x.value) ? +x.value : null, ads: x.ads, spend: x.spend, over: over(x) })) };

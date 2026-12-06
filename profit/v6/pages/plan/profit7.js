@@ -81,7 +81,7 @@ function whereCard(d) {
       h('span', { class: 'p' }, okN(r.pct) ? (r.kind !== 'cost' && r.pct < 0 ? '−' : '') + pct(Math.abs(r.pct)) : ''));
   }));
   c.append(list);
-  c.append(h('p', { class: 'pl7-note' }, S.addsUp ? 'Store sales minus every line is net profit' + (okN(T.net) ? '.' : ' (profit after ads, with no fixed costs set).') : 'Some lines do not add up to the cent; the server totals are shown.'));
+  c.append(h('p', { class: 'pl7-note' }, S.addsUp ? 'Store sales minus every line is net profit' + (okN(T.net) ? '.' : ' (profit after ads, with no fixed costs set).') : 'Some lines are off by a few cents. The server totals are shown.'));
   return c;
 }
 

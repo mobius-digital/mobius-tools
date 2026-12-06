@@ -79,7 +79,7 @@ export function renderGoogle7(el, ctx, d) {
   /* DESIGN.md 5i: Google opens on its campaigns. One tile row, then the campaigns card (on/off and budget in the
      rows), then spend by day and the campaign type table under it. */
   page.append(byState(() => platformTiles({ name: G, platform: 'google', spend, sales, roasV: ro.value, goal, orders, cpaV: cp.value, goalCpa, cur, model, days, onOpen: k => popFor(k, hv) }),
-  { error: stateBox({ kind: 'error', title: 'Google did not load', text: 'The Google Ads read did not answer.', action: 'Retry', onAction: () => location.reload() }) }));
+  { error: stateBox({ kind: 'error', title: 'Google did not load', text: 'Google Ads did not respond. Try again in a minute.', action: 'Retry', onAction: () => location.reload() }) }));
   if (spend.state === 'error') page.append(stateBox({ kind: 'error', title: 'Google spend did not load', text: String(spend.stateNote || '').slice(0, 160), action: 'Retry', onAction: () => location.reload() }));
 
   /* the tabbed card */
@@ -105,7 +105,7 @@ export function renderGoogle7(el, ctx, d) {
   const tc = card({ title: 'ROAS by campaign type', win: winText(win),
     answer: types.length ? typeAnswer(types, money) : camps.state === 'ok' ? 'No campaign spent in these dates.' : 'Campaigns did not load.' });
   if (types.length) {
-    tc.append(table7({ sortKey: 'spend', caption: 'Google by campaign type. Spend is Google’s own; Sales, Orders, ROAS and CPA are ' + creditBy(model) + '.',
+    tc.append(table7({ sortKey: 'spend', caption: 'Google by campaign type. Spend is Google’s own. Sales, Orders, ROAS and CPA are ' + creditBy(model) + '.',
       cols: [
         { key: 'name', label: 'Campaign type', fmt: (v, r) => h('span', { class: 'l7-nm-t' }, h('span', { class: 'l7-nm-l' }, v), h('small', null, r.campaigns + (r.campaigns === 1 ? ' campaign' : ' campaigns'))), title: r => r.name },
         { key: 'spend', label: 'Spend', num: true, fmt: money, keep: true },
@@ -124,7 +124,7 @@ function typeAnswer(types, money) {
   const paid = types.filter(t => okN(t.roas));
   if (!paid.length) return types[0].name + ' took the most: ' + money(types[0].spend) + '.';
   const best = paid.reduce((a, b) => (b.roas > a.roas ? b : a));
-  return types[0].name + ' took the most, ' + money(types[0].spend) + '. ' + (best.name === types[0].name ? 'It also returned the most per dollar, ' : best.name + ' returned the most per dollar, ') + ratio(best.roas) + ' ROAS.';
+  return types[0].name + ' took the most, ' + money(types[0].spend) + '. ' + (best.name === types[0].name ? 'It also had the best ROAS, ' : best.name + ' had the best ROAS, ') + ratio(best.roas) + '.';
 }
 
 /** A ROAS number with its goal word: "under goal" says it in words and an arrow, never color alone. */
@@ -216,11 +216,11 @@ async function termsTab({ brand, win, cur, rows: campRows }) {
         { key: 'value', label: 'Sales, Google says', num: true, fmt: money }] }));
   };
   const share = v => (okN(v) ? ' ' + Math.round(v * 100) + '%' : '');
-  const answer = 'Terms that got a sale took ' + money(sp.sold.spend) + share(sp.sold.share) + '; terms with no sale took ' + money(sp.none.spend) + share(sp.none.share) + (sp.hidden && sp.hidden.spend > 0 ? '; Google kept ' + money(sp.hidden.spend) + share(sp.hidden.share) + ' back from the report.' : '.');
+  const answer = 'Terms that got a sale took ' + money(sp.sold.spend) + share(sp.sold.share) + '. Terms with no sale took ' + money(sp.none.spend) + share(sp.none.share) + (sp.hidden && sp.hidden.spend > 0 ? '. Google kept ' + money(sp.hidden.spend) + share(sp.hidden.share) + ' back from the report.' : '.');
   draw();
   return h('div', null, h('p', { class: 'l7-ans' }, answer),
     h('div', { class: 'l7-bar7' }, seg({ label: 'Which terms', value: filter, items: [{ id: 'all', label: 'All ' + rows.length }, { id: 'sold', label: 'Got a sale' }, { id: 'none', label: 'No sale' }], onChange: v => { filter = v; draw(); } })),
-    tbox, h('p', { class: 'l7-note' }, 'Orders and sales per search term are Google’s own count: no read credits a search term by Triple Whale.'));
+    tbox, h('p', { class: 'l7-note' }, 'Orders and sales per search term are Google’s own count. Triple Whale does not credit search terms.'));
 }
 
 /* ---------- Performance Max and Ads (one read) ---------- */
@@ -238,7 +238,7 @@ async function pmaxTab({ brand, win, cur }) {
     { key: 'clicks', label: 'Clicks', num: true, fmt: count },
     { key: 'conversions', label: 'Orders, Google says', num: true, fmt: count, keep: true },
     { key: 'value', label: 'Sales, Google says', num: true, fmt: money }] }),
-  h('p', { class: 'l7-note' }, 'Google’s own count per asset group; Triple Whale credits the campaign, in the Campaigns tab.'));
+  h('p', { class: 'l7-note' }, 'Google’s own count per asset group. Triple Whale credits the campaign, in the Campaigns tab.'));
 }
 async function adsTab({ brand, win, cur }) {
   const money = moneyOf(cur);
@@ -257,7 +257,7 @@ async function adsTab({ brand, win, cur }) {
     { key: 'clicks', label: 'Clicks', num: true, fmt: count },
     { key: 'conversions', label: 'Orders, Google says', num: true, fmt: count, keep: true },
     { key: 'value', label: 'Sales, Google says', num: true, fmt: money }] }),
-  h('p', { class: 'l7-note' }, 'Google’s own count per ad. Results per headline are not read yet.'));
+  h('p', { class: 'l7-note' }, 'Google’s own count per ad. Results per headline aren’t in yet.'));
 }
 
 /* ---------- Changes ---------- */
@@ -272,5 +272,5 @@ async function changesTab({ brand, win }) {
     { key: 'when', label: 'When', sort: false, keep: true },
     { key: 'who', label: 'Who', keep: true },
     { key: 'where', label: 'Campaign' }] }),
-  r.truncated || r.rows.length > 100 ? h('p', { class: 'l7-note' }, 'The newest changes Google sent; the list was cut short.') : null);
+  r.truncated || r.rows.length > 100 ? h('p', { class: 'l7-note' }, 'The newest changes Google sent. The list was cut short.') : null);
 }

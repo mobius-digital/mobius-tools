@@ -109,7 +109,7 @@ await ok('the timeline labels every stretch with its dates; an Off stretch says 
   assert.match(text(rows.find(r => text(r).includes('Nov 1 to Nov 3'))), /\$300(\.00)? spent/);
   assert.equal(node.byClass('v7-mk').length, 1, 'the change is marked');
   const noLog = V.onOffTimeline({ segments: V.onOffSegments(DAYS), changes: [], logRead: false });
-  assert.match(text(noLog), /Change Log did not answer/);
+  assert.match(text(noLog), /Change Log did not load/);
   assert.match(text(V.onOffTimeline({ segments: V.onOffSegments(DAYS), changes: [] })), /No spend/, 'an unexplained Off stretch still says No spend');
   const noCat = V.onOffTimeline({ segments: V.onOffSegments(DAYS), changes: [{ at: '2026-11-03T22:00:00Z', actor: 'Cole', summary: 'Turn off ad "X": ACTIVE \u2192 PAUSED' }] });
   assert.doesNotMatch(text(noCat), /by Cole/, 'a row with no category names nobody');

@@ -95,7 +95,7 @@ export function runPast7(root, ctx) {
     rows = pastRows7(list, { detail: details, recordings: rec.meetings, clocks, open: open.state === 'ok' ? open.items : null });
     notes = [hist.state === 'error' ? 'Could not read the past calls. ' + (hist.stateNote || '') : '', rec.state === 'error' ? 'Could not read the recordings. ' + (rec.stateNote || '') : '',
       ids.length && details.size < ids.length ? plural(ids.length - details.size, 'call') + ' did not open, so what they filed is not counted.' : '',
-      open.state !== 'ok' ? 'Could not read Tasks, so nothing says what is still open.' : ''].filter(Boolean);
+      open.state !== 'ok' ? 'Tasks did not load, so open tasks are not shown.' : ''].filter(Boolean);
     draw();
     const want = query().get('call');
     if (want) { const r = rows.find(x => x.id === want); if (r) openSheet(r); }

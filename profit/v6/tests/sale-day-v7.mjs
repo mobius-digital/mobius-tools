@@ -73,7 +73,7 @@ await ok('answer: the MER against goal and break-even, the pace, and the check-i
   assert.match(VM.answer({ mer: 1.5, goal: 2.6, be: 2.0, tz: 'UTC' }), /under the 2\.00x break-even/);
   assert.match(VM.answer({ mer: 2.4, goal: 2.6, be: 2.0, hold: 2.3, tz: 'UTC' }), /over the 2\.00x break-even but under the 2\.60x goal, in the hold zone/);
   assert.match(VM.answer({ mer: 3, goal: 2.6, be: 2, call: { asOf: '2026-11-28T14:41:00Z', label: 'Hold', expired: true }, tz: 'America/Chicago' }), /out of date: wait for the next one/);
-  assert.match(VM.answer({ mer: null, tz: 'UTC' }), /not read today yet/);
+  assert.match(VM.answer({ mer: null, tz: 'UTC' }), /No store MER today yet/);
 });
 await ok('ladder: break-even, hold and goal on one scale; a hold line outside break-even..goal is dropped', () => {
   const sb = { rows: [], live: null, max: 3.2, goal: 2.6, breakEven: 2.0 };

@@ -154,7 +154,7 @@ export function renderProductsV7(el, ctx, d, { rows: base }) {
     grid.append(x);
   } else {
     const x = card({ title: 'Top movers', answer: null }); x.className += ' ' + ('st7-w' + (feed ? 8 : 12));
-    x.append(h('p', { class: 'st7-note' }, 'The products for ' + prevName + ' did not load, so rising and fading cannot be named.'));
+    x.append(h('p', { class: 'st7-note' }, 'The products for ' + prevName + ' did not load, so risers and fallers can’t be named.'));
     grid.append(x);
   }
   if (feed) {

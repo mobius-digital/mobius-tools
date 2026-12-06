@@ -116,7 +116,7 @@ export function renderMeta7(el, ctx, d) {
 
 /* the status filter: what the tree shows */
 export const STATUS = [
-  { value: 'active', label: 'On, or spent in these dates', note: 'Switched on, or spent money in these dates' },
+  { value: 'active', label: 'On, or spent in these dates', note: 'On, or had spend in these dates' },
   { value: 'on', label: 'On', note: 'Switched on in Meta' },
   { value: 'off', label: 'Off', note: 'Switched off in Meta' },
   { value: 'all', label: 'Everything', note: 'Every row, spend or not' },
@@ -221,8 +221,8 @@ class Meta7 {
     let a = null;
     if (ok && okN(g)) {
       const yes = ro.value >= g;
-      a = (yes ? 'Yes: ' : 'Not yet: ') + ratio(ro.value) + ' back on every dollar against a ' + ratio(g) + ' goal' + (okN(cp.value) && okN(gc) ? ', ' + cents(cp.value) + ' a sale against ' + cents(gc) + '.' : '.');
-    } else if (ok) a = ratio(ro.value) + ' back on every dollar. No goal set for Meta yet.';
+      a = (yes ? 'Yes: ' : 'Not yet: ') + ratio(ro.value) + ' ROAS against a ' + ratio(g) + ' goal' + (okN(cp.value) && okN(gc) ? ', ' + cents(cp.value) + ' CPA against ' + cents(gc) + '.' : '.');
+    } else if (ok) a = ratio(ro.value) + ' ROAS. No Meta goal set yet.';
     return h('div', { class: 'l7-ask l7-ask-meta' }, h('b', null, 'Is Meta paying back?'), a ? h('span', { class: 'l7-ask-a' }, a) : null);
   }
 
@@ -338,14 +338,14 @@ class Meta7 {
     const camps = rows.length;
     this.countEl.textContent = filtering
       ? (hits ? hits + (hits === 1 ? ' row matches' : ' rows match') + (this.f.q.trim() ? ' "' + this.f.q.trim() + '"' : '') + '.' : '')
-      : camps + (camps === 1 ? ' campaign is on or spent money' : ' campaigns are on or spent money') + ' in these dates. Open a row for its ad sets and ads.';
+      : camps + (camps === 1 ? ' campaign is on or had spend' : ' campaigns are on or had spend') + ' in these dates. Open one for its ad sets and ads.';
     this.callChip.querySelector('em')?.remove();
     let nCalls = 0; if (this.calls && !this.callsOff) { const walk = l => (l || []).forEach(x => { if (this.callOf(x)) nCalls++; walk(x.children); }); walk(this.rows); }
     this.callChip.hidden = this.callsOff; this.allCalls.hidden = this.callsOff;
     if (nCalls) this.callChip.append(h('em', null, String(nCalls)));
     if (!rows.length) {
       if (filtering) return stateBox({ kind: 'filtered', title: this.f.q.trim() ? 'Nothing matches "' + this.f.q.trim() + '"' : 'Nothing matches these filters', text: 'Try another name, or show everything.', action: 'Clear filters', onAction: () => this.clearFilters() });
-      return stateBox({ kind: 'empty', title: 'No campaigns', text: 'No Meta campaign is on or spent in ' + winText(this.rowsWin) + '.' });
+      return stateBox({ kind: 'empty', title: 'No campaigns', text: 'No Meta campaign is on or had spend in ' + winText(this.rowsWin) + '.' });
     }
     /* the sales the attribution could not tie to one campaign get their own line, so the rows add up to the total */
     const t = this.total || {};
@@ -575,7 +575,7 @@ class Meta7 {
     const sib = s ? (s.children || []).filter(x => okN(x.spend) && +x.spend > 0).sort((x, y) => (+y.spend || 0) - (+x.spend || 0)) : [];
     const setSec = s ? this.sec('Its ad set', 'Meta runs the set as one funnel: read it first', adSetRow({
       set: { name: s.name, state: setState(s, this), stats: [{ label: 'Spend', value: money(s.spend), src: 'meta' }, { label: 'ROAS', value: goalCell(ratio(s.roasShown), toneOf(s.roasShown, this.goal, false), false) }],
-        note: okN(ad.share) ? 'This ad took ' + Math.round(ad.share * 100) + '% of the set’s spend' + (ad.share >= 0.6 && sib.length > 1 ? ': it is the set’s anchor, so replace it rather than turn it off.' : '.') : null, onClick: () => this.openSet(s) },
+        note: okN(ad.share) ? 'This ad took ' + Math.round(ad.share * 100) + '% of the set’s spend' + (ad.share >= 0.6 && sib.length > 1 ? ': it’s the set’s anchor. Replace it, don’t turn it off.' : '.') : null, onClick: () => this.openSet(s) },
       ads: sib.slice(0, 6).map(x => ({ name: x.name, thumb: x.thumb || (this.crs.get(x.id) || {}).thumb || null, video: x.mediaType === 'video', share: x.share, tag: x.id === ad.id ? 'This ad' : null,
         stats: [{ label: 'Spend', value: money(x.spend) }, { label: 'ROAS', value: goalCell(ratio(x.roasShown), toneOf(x.roasShown, this.goal, false), false) }], onClick: x.id === ad.id ? null : () => this.openAd(x, s, fromSet) })) })) : null;
     const steps = [['Impressions', ad.impressions], ['Link clicks', ad.clicks], ['Adds to cart', ad.atc], ['Checkouts', ad.checkouts], ['Orders', ad.purchases]].filter(x => okN(x[1]));

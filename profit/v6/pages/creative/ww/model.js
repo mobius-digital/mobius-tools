@@ -224,7 +224,7 @@ export function groupRows(rows = []) {
 /* ---------- the wall ---------- */
 export const SORTS = [
   { value: 'spend', label: 'Spend' }, { value: 'purchases', label: 'Sales' }, { value: 'roas', label: 'ROAS' },
-  { value: 'cpa', label: 'Cost per sale' }, { value: 'ctr', label: 'CTR' }, { value: 'age', label: 'Newest' },
+  { value: 'cpa', label: 'CPA' }, { value: 'ctr', label: 'CTR' }, { value: 'age', label: 'Newest' },
 ];
 /** Sort a copy: cost per sale and age low first, the rest high first; no value last. */
 export function sortAds(ads, by = 'spend') {
@@ -262,9 +262,9 @@ export function modelFor(modelId, brand) {
 /** -> { text, logo } */
 export function sourceLine(modelId) {
   const m = modelOf(modelId);
-  if (m.lc) return { text: 'Sales, ROAS and cost per sale: ' + m.label + '. Spend, CTR, hook and hold: Meta.', logo: 'app' };
-  if (!pixelModel(m)) return { text: 'Sales, ROAS and cost per sale: ' + modelLabel('platform', 'meta') + '’s own count. Spend, CTR, hook and hold: Meta.', logo: 'meta' };
-  return { text: 'Sales, ROAS and cost per sale: Triple Whale, ' + (NAMED[m.id] || m.label.toLowerCase()) + '. Spend, CTR, hook and hold: Meta.', logo: 'triple_whale' };
+  if (m.lc) return { text: 'Sales, ROAS and CPA: ' + m.label + '. Spend, CTR, hook and hold: Meta.', logo: 'app' };
+  if (!pixelModel(m)) return { text: 'Sales, ROAS and CPA: ' + modelLabel('platform', 'meta') + '’s own count. Spend, CTR, hook and hold: Meta.', logo: 'meta' };
+  return { text: 'Sales, ROAS and CPA: Triple Whale, ' + (NAMED[m.id] || m.label.toLowerCase()) + '. Spend, CTR, hook and hold: Meta.', logo: 'triple_whale' };
 }
 
 /* ---------- the two column charts ---------- */

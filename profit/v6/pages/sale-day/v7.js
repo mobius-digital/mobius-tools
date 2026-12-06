@@ -62,7 +62,7 @@ export function saleDayV7(root, ctx, b, { open, redraw } = {}) {
   const hold = b.war && b.war.ladder ? b.war.ladder.hold : null;
   const L = ladder({ sb, hold }); sb.since = since;
   /* one name for the window, everywhere on the page: "Since the 8:41am check-in" (model.js names the hour, shared with the old look) */
-  if (L.live && sb.since) { L.live.label = `Since the ${sb.since.checkIn} check-in`; L.live.sub = `Since the ${sb.since.checkIn} check-in: ${sb.since.orders == null ? 'orders not read' : sb.since.orders + (sb.since.orders === 1 ? ' order' : ' orders')}, ${usd(sb.since.spend)} spend`; }
+  if (L.live && sb.since) { L.live.label = `Since the ${sb.since.checkIn} check-in`; L.live.sub = `Since the ${sb.since.checkIn} check-in: ${sb.since.orders == null ? 'orders did not load' : sb.since.orders + (sb.since.orders === 1 ? ' order' : ' orders')}, ${usd(sb.since.spend)} spend`; }
   zoneRows(L, b.breakEven && b.breakEven.value, hold, b.goal && b.goal.value);
   const dp = SD.dayPlanFor(b.war, b.day, b.today);
   const nowMs = b.now ?? Date.now();
@@ -169,7 +169,7 @@ function callCard({ b, ctx, tz }) {
   const slug = encodeURIComponent(ctx.brand.slug || '');
   const foot = h('div', { class: 'sd7-foot' });
   if (c.handsOff) foot.append(note('Hands off this brand: the check-in reads it, nobody moves its budgets here.'));
-  else if (c.expired) foot.append(note('This check-in is out of date (the next one is due, or a budget changed since). Its moves wait for the next read.'));
+  else if (c.expired) foot.append(note('This check-in is out of date (the next one is due, or a budget changed since). Its moves wait for the next check-in.'));
   else {
     foot.append(h('a', { class: 'l7-btn yes sd7-approve', href: approveHref(ctx.brand.id, b.moves && b.moves.slot), target: '_blank', rel: 'noopener' }, ic('check'), h('span', null, moves.length ? 'Approve in the War Room' : 'Open the check-in')));
   }
@@ -243,7 +243,7 @@ function paceCard({ b, st, sp, pp, dp, dayWords, spendHot }) {
     h('p', { class: 'sd7-pb-t' }, p ? p.text : 'No day goal in the sale plan.'));
   el.append(bar('Sales against the day goal', sp, 'Plan by now', sp && okN(sp.ahead) ? sp.ahead >= 0 : null),
     bar('Ad spend against the day budget', pp, 'Share of the day gone', spendHot || overBudget ? false : null));
-  if (spendHot) el.append(h('p', { class: 'sd7-pb-t sd7-hot-t' }, `Spend is ${usd(pp.value - pp.tick)} ahead of plan while the money is not paying.`));
+  if (spendHot) el.append(h('p', { class: 'sd7-pb-t sd7-hot-t' }, `Spend is ${usd(pp.value - pp.tick)} ahead of plan while MER is weak.`));
   el.append(note(b.isToday ? 'The tick is where the plan says we should be by now.' : 'The whole day against its goal and budget.'));
   return el;
 }

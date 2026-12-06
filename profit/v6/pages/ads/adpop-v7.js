@@ -238,7 +238,7 @@ export function onOffTimeline({ segments = [], changes = [], tz, cur, logRead = 
     h('i', { 'aria-hidden': 'true' }), h('b', null, stateWord(x)), h('span', { class: 'v7-segd' }, rangeText(x.from, x.to)),
     h('span', { class: 'v7-segn' }, daysWord(x.days)),
     h('span', { class: 'v7-segv' }, x.state === 'on' ? numText(x.spend, 'money', { cur }) + ' spent' : why(x) || 'No spend'))));
-  const note = !logRead ? 'The Change Log did not answer, so changes are not marked.' : marks.length ? null : 'No changes logged for this ad.';
+  const note = !logRead ? 'The Change Log did not load, so changes are not marked.' : marks.length ? null : 'No changes logged for this ad.';
   return h('div', { class: 'v7-tl' }, track, rail, axis, marks.length ? detail : null, list, note ? h('p', { class: 'v7-note' }, note) : null);
 }
 

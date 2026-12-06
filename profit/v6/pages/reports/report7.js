@@ -314,7 +314,7 @@ function linkBtns(S, m, acts, say) {
       if (!url) throw new Error('The link did not come back. Try again.');
       const abs = new URL(url, location.href).href;
       if (preview) window.open(abs, '_blank', 'noopener');
-      else { await navigator.clipboard.writeText(abs); toast(m.sent ? 'Client link copied' : 'Client link copied. It opens their newest sent report; this one shows there once it is sent.', { tone: 'good' }); }
+      else { await navigator.clipboard.writeText(abs); toast(m.sent ? 'Client link copied' : 'Client link copied. It opens their newest sent report. This one shows there once it is sent.', { tone: 'good' }); }
     } catch (e) { say(e); }
   };
   return [btn('Preview what the client sees', { icon: 'external', kind: 'quiet', disabled: !m.controls.preview, onClick: () => open(true) }),
@@ -469,7 +469,7 @@ function storeCard(S) {
   const fun = !d.useFrozen && d.funnel && d.funnel.state === 'ok' ? d.funnel : null;
   const prevOf = m => (m && m.compare && okN(m.compare.value) ? m.compare.value : null);
   const c = card({ title: 'Store', win: d.win.dates, cls: 'rp7-store',
-    answer: okN(d.ord.value) && okN(d.avg.value) ? `${count(d.ord.value)} orders at ${cents(d.avg.value)} each${ret && okN(ret.share) ? '; ' + Math.round(ret.share * 100) + '% came from returning customers' : ''}.` : null });
+    answer: okN(d.ord.value) && okN(d.avg.value) ? `${count(d.ord.value)} orders at ${cents(d.avg.value)} AOV${ret && okN(ret.share) ? '. ' + Math.round(ret.share * 100) + '% came from returning customers' : ''}.` : null });
   c.dataset.k = 'store_strip';
   const row = (label, val, sub) => h('div', null, h('dt', null, label), h('dd', null, h('b', { class: 'num' }, val), sub ? h('span', { class: 'rp7-mini' }, sub) : null));
   const pv = (m, f) => (prevOf(m) != null ? 'Before ' + f(prevOf(m)) : null);

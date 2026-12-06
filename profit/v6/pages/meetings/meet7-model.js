@@ -130,6 +130,6 @@ export function pastAnswer(rows = [], day = d => d) { // eslint-disable-line no-
   }
   const what = [tasks ? plural(tasks, 'task') : '', asks ? plural(asks, 'client ask') : ''].filter(Boolean).join(' and ');
   if (!what) return `${n}, nothing filed yet.`;
-  const tail = open ? `${open} still open` : unread ? 'still open not read' : 'none still open';
+  const tail = open ? `${open} still open` : unread ? 'open tasks did not load' : 'none still open';
   return `${n}, ${what} filed, ${tail}.`;
 }

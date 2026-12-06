@@ -445,7 +445,7 @@ export class Home7 {
     el.append(this.slot(async () => {
       const w90 = windowFor(this.b, { preset: '90d' });
       const [c, cost] = await Promise.all([customersFor(this.b, w90), costFor(this.b).catch(() => null)]);
-      if (!c.answer) return h('p', { class: 'l7-empty' }, c.stateNote || 'Customers are not read for this brand yet.');
+      if (!c.answer) return h('p', { class: 'l7-empty' }, c.stateNote || 'No customer data for this brand yet.');
       const v = M.valueTilesFrom(c.answer, cost, { brand: this.b, win: w90 });
       const curve = M.ltvCurveFrom(c.answer, cost, { brand: this.b, win: w90 });
       const gap = M.gapBinsFrom(c.answer, { brand: this.b, win: w90 });
