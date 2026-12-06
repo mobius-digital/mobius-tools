@@ -453,7 +453,7 @@ function drawTop() {
   S.slot = h('div', { class: 'top-slot' }, S.head.actions || null);
   const desk = h('div', { class: 'top-desk' }, brandButton(), h('span', { class: 'tsep', 'aria-hidden': 'true' }), S.ctlRow, h('span', { class: 'sp' }),
     isV7() ? null : syncChip(false), r.top || client ? null : modeSwitch(), client ? null : lookButton(), isV7() ? refreshButton(false) : null, askButton(), themeButton(), S.slot);
-  const phoneRow = h('div', { class: 'top-phone' }, brandButton(), h('span', { class: 'sp' }), S.head.phoneAction || null, isV7() ? refreshButton(true) : null, isV7() ? modeButton() : null, askButton(), themeButton(), bellButton(), meButton());
+  const phoneRow = h('div', { class: 'top-phone' }, brandButton(), h('span', { class: 'sp' }), S.head.phoneAction || null, isV7() ? refreshButton(true) : null, askButton(), themeButton(), bellButton(), meButton());
   const chip = h('button', { type: 'button', class: 'pchip', 'aria-haspopup': 'dialog' }, ic('calendar'), h('span', { class: 'pc-t' }, 'Dates and attribution'), ic('chevron'));
   chip.addEventListener('click', () => phoneControls());
   S.chipText = chip.querySelector('.pc-t');
