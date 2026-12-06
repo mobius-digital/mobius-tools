@@ -68,7 +68,10 @@ function hero(d, P) {
     legend: ['Store sales so far', P.planLine ? 'Even pace to the goal' : '', P.projectionLine ? 'Where it lands, about' : '', okN(goal) ? 'Goal ' + money(goal) : ''],
     tip: i => { const run = P.running[i].value, pl = P.planLine ? P.planLine[i].value : null, pj = P.projectionLine ? P.projectionLine[i].value : null;
       return { t: dow(days[i]) + ', ' + dayName(days[i]), v: okN(run) ? money(run) + ' so far' : okN(pj) ? 'About ' + money(pj) : 'Not yet', s: okN(pl) ? 'Even pace ' + money(pl) : null }; } });
-  const lineBox = h('div', { class: 'l7-hero-line' }, line);
+  /* the table view of the hero chart (DESIGN 5d): each day, sales so far, even pace and the landing estimate */
+  const lineBox = h('div', { class: 'l7-hero-line' }, withTable(line, { cols: [{ key: 'd', label: 'Day', sort: false }, { key: 'run', label: 'Sales so far', num: true, keep: true, fmt: v => (okN(v) ? money(v) : '') },
+      { key: 'pl', label: 'Even pace', num: true, fmt: v => (okN(v) ? money(v) : '') }, { key: 'pj', label: 'Where it lands', num: true, keep: true, fmt: v => (okN(v) ? money(v) : '') }],
+    rows: P.running.map((p, i) => ({ d: dow(p.date) + ', ' + dayName(p.date), run: p.value, pl: P.planLine ? P.planLine[i].value : null, pj: P.projectionLine ? P.projectionLine[i].value : null })) }));
   /* the four tiles: a month in progress against the goal pro-rated to the days gone */
   const T = Object.fromEntries(P.tiles.map(t => [t.key, t]));
   const budgetToDate = d.current ? proRate(P.plan && P.plan.spend, P.dayN, P.dim) : P.plan && P.plan.spend;
@@ -110,7 +113,7 @@ function goalCard(d, client, onSaved) {
     const out = h('div', { class: 'pl7-gf' });
     const reach = h('p', { class: 'pl7-reach', 'aria-live': 'polite' });
     const why = h('p', { class: 'pl7-note', role: 'status' });
-    const saveBtn = btn(G.planned ? 'Save ' + name + "'s goal" : 'Set ' + name + "'s goal", { kind: 'primary', onClick: () => save() });
+    const saveBtn = btn(G.planned ? 'Save ' + name + "'s goal" : 'Set ' + name + "'s goal", { kind: 'yes', onClick: () => save() });
     const fieldsFor = () => {
       const S = goalSet(vals, derive);
       out.replaceChildren(...GOAL_FIELDS.map(f => {
@@ -139,7 +142,7 @@ function goalCard(d, client, onSaved) {
       const D = GOAL_FIELDS.find(f => f.id === derive);
       if (calc) calc.textContent = S[derive] == null ? 'Type the other two' : D.fmt === 'ratio' ? ratio(S[derive]) : money(S[derive]);
       const R = goalReach(S, G.ctx);
-      reach.replaceChildren(...(R ? [stateChip(R.tone, R.word === 'achievable' ? 'Within reach' : R.word === 'stretch' ? 'A stretch' : 'Out of reach'), h('span', null, R.text)] : []));
+      reach.replaceChildren(...(R ? [stateChip(R.word === 'achievable' ? null : R.tone, R.word === 'achievable' ? 'Within reach' : R.word === 'stretch' ? 'A stretch' : 'Out of reach'), h('span', null, R.text)] : []));
       why.textContent = S.ok ? (G.planned ? '' : `Nothing is set for ${name} yet. Saving makes this the goal every page reads.`) : S.why || '';
       saveBtn.disabled = !S.ok;
     };
@@ -165,7 +168,7 @@ function goalCard(d, client, onSaved) {
     };
     fieldsFor();
     body.replaceChildren(
-      G.planned ? h('p', { class: 'pl7-typed' }, stateChip('good', 'Typed for ' + name), ' Change two numbers and save to move it.')
+      G.planned ? h('p', { class: 'pl7-typed' }, h('span', { class: 'l7-chip-n' }, 'Typed for ' + name), ' Change two numbers and save to move it.')
         : h('p', { class: 'pl7-typed' }, stateChip('bad', 'No goal set for ' + name), G.basis ? ` Starting from last full month's ${money(G.basis.sales)}.` : ''),
       out, reach, h('div', { class: 'pl7-act' }, saveBtn, why));
   };

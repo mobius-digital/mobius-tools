@@ -1455,7 +1455,7 @@ export function paceLine({ days = [], run = [], plan = null, proj = null, goal =
 /* ---------- bars above and below a zero line (profit by day) ---------- */
 /** points: [{ label, value, tip: { t, v, s } }]. Gains rise from the zero line in ink, losses hang below it in red;
     the zero line sits where the data puts it. axis(v) -> short y label. */
-export function posNegBars({ points = [], axis = v => String(v), height = 240, labelEvery, label = 'By day' } = {}) {
+export function posNegBars({ points = [], axis = v => String(v), height = 240, labelEvery, label = 'By day', legend = null } = {}) {
   const n = points.length;
   const vals = points.map(p => (okN(p.value) ? +p.value : 0));
   const hi = niceTop(Math.max(0, ...vals)), lo = niceTop(Math.max(0, ...vals.map(v => -v)));
@@ -1466,9 +1466,10 @@ export function posNegBars({ points = [], axis = v => String(v), height = 240, l
     h('i', { style: 'top:0' }, h('span', null, axis(Math.max(...vals) > 0 ? hi : 0))),
     h('i', { class: 'z', style: `top:${zero.toFixed(2)}%` }, h('span', null, axis(0))),
     Math.min(...vals) < 0 ? h('i', { style: 'top:100%' }, h('span', null, axis(-lo))) : null);
+  const top = Math.max(...vals), bestAt = top > 0 ? vals.indexOf(top) : -1;
   const bars = points.map((p, i) => {
     const v = vals[i], hp = Math.abs(v) / span * 100;
-    const b = h('button', { type: 'button', role: 'listitem', class: 'l7-pn-c' + (v < 0 ? ' neg' : ''), 'aria-label': p.tip ? [p.tip.t, p.tip.v, p.tip.s].filter(Boolean).join(', ') : p.label },
+    const b = h('button', { type: 'button', role: 'listitem', class: 'l7-pn-c' + (v < 0 ? ' neg' : i === bestAt ? ' best' : ''), 'aria-label': p.tip ? [p.tip.t, p.tip.v, p.tip.s].filter(Boolean).join(', ') : p.label },
       okN(p.value) ? h('span', { class: 'l7-pn-b', style: v < 0 ? `top:${zero.toFixed(2)}%;height:${hp.toFixed(2)}%` : `bottom:${(100 - zero).toFixed(2)}%;height:${hp.toFixed(2)}%` }) : null);
     const on = () => { const r = b.getBoundingClientRect(); showTip(r.left + r.width / 2, r.top + r.height * zero / 100, p.tip || { t: p.label, v: String(p.value) }); };
     b.addEventListener('pointerenter', on); b.addEventListener('focus', on);
@@ -1477,7 +1478,11 @@ export function posNegBars({ points = [], axis = v => String(v), height = 240, l
   });
   plot.append(...bars);
   const every = labelEvery || (n <= 10 ? 1 : n <= 16 ? 2 : Math.ceil(n / 8));
-  return h('div', { class: 'l7-pnw' }, h('div', { class: 'l7-pn-box' }, grid, plot),
+  /* legend: [plain bar, best bar, losing bar] words; a swatch only for a kind of bar the chart actually draws */
+  const key = legend ? h('div', { class: 'l7-legend l7-pn-key' }, [legend[0] ? h('span', null, h('i', { class: 'pn' }), legend[0]) : null,
+    legend[1] && bestAt >= 0 ? h('span', null, h('i', { class: 'sb' }), legend[1]) : null,
+    legend[2] && vals.some(v => v < 0) ? h('span', null, h('i', { class: 'ng' }), legend[2]) : null].filter(Boolean)) : null;
+  return h('div', { class: 'l7-pnw' }, key, h('div', { class: 'l7-pn-box' }, grid, plot),
     h('div', { class: 'l7-xl', 'aria-hidden': 'true', style: `grid-template-columns:repeat(${n},minmax(0,1fr))` }, points.map((p, i) => h('span', null, i % every === 0 || i === n - 1 ? p.label : ''))));
 }
 

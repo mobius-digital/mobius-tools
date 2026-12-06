@@ -43,6 +43,8 @@ export function linkFor(key, brand, oldId) {
   return BUILT.has(key) ? `#/brand/${slugOf(brand)}/${line}/${tab}` : `../?open=${oldId}&act=${encodeURIComponent((brand && brand.id) || 'all')}`;
 }
 export const settingsHref = brand => linkFor('settings/index', brand, 'settings');
+/** The costs section of Brand settings (the Fixed costs Edit and the cost check's Fix land there, not on Goals). */
+export const costsHref = brand => { const u = settingsHref(brand); return u + (u.includes('?') ? '&' : '?') + 's=costs'; };
 export const changesHref = brand => linkFor('changes/index', brand, 'changes');
 export const paceHref = brand => linkFor('plan/pace', brand, 'month');
 /** Adding or moving a date stays in the current app (all nine Plan pages are read only). */

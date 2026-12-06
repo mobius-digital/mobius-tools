@@ -1,5 +1,5 @@
 // node tests/email-v7.mjs (from profit/v6). Email / SMS in the new look (pages/email/v7.js, v7-model.js, calendar.js):
-// the send calendar places each send on its day in the STORE's time zone (never Klaviyo's account zone), Sunday first,
+// the send calendar places each send on its day in the STORE's time zone (never Klaviyo's account zone), Monday first,
 // with scheduled sends; the email shows in a sandboxed frame with no scripts; the page is built from kit/v7.js parts
 // (one tile row, the store with the email part stacked inside it, pairs, charts before tables, email in --email, never
 // ember on the series); the menu line reads "Email / SMS" with a
@@ -88,12 +88,12 @@ await ok('calendar: a send sits on its day in the store time zone, not Klaviyo\'
   assert.equal(late.send_local, '2026-11-01T23:30');
   assert.equal(late.message_id, 'late_m', 'the message id rides along for the email preview');
 });
-await ok('calendar: Sunday first, whole weeks, the month marked, today marked, scheduled sends on their day, the total is Klaviyo\'s count', () => {
+await ok('calendar: Monday first, whole weeks, the month marked, today marked, scheduled sends on their day, the total is Klaviyo\'s count', () => {
   const cal = VM.calendarModel({ camps: CAMPS, tz: 'America/Chicago', month: '2026-11', today: '2026-11-20' });
   assert.equal(cal.label, 'November 2026');
   assert.ok(cal.weeks.every(w => w.length === 7));
-  assert.equal(cal.weeks[0][0].date, '2026-11-01', 'Nov 1 2026 is a Sunday');
-  assert.equal(cal.weeks[cal.weeks.length - 1][6].date, '2026-12-05');
+  assert.equal(cal.weeks[0][0].date, '2026-10-26', 'Nov 1 2026 is a Sunday, so its week starts Monday Oct 26');
+  assert.equal(cal.weeks[cal.weeks.length - 1][6].date, '2026-12-06');
   assert.equal(cal.weeks.flat().filter(c => c.inMonth).length, 30);
   assert.deepEqual(cal.weeks.flat().filter(c => c.today).map(c => c.date), ['2026-11-20']);
   assert.deepEqual(cal.weeks.flat().filter(c => c.upcoming.length).map(c => c.date), ['2026-11-28']);
@@ -101,7 +101,7 @@ await ok('calendar: Sunday first, whole weeks, the month marked, today marked, s
   assert.equal(cal.total, 500, '420 + 80, never Triple Whale');
   assert.equal(cal.first, '2026-10'); assert.equal(cal.last, '2026-11');
   const dec = VM.calendarModel({ camps: CAMPS, tz: 'America/Chicago', month: '2026-12', today: '2026-11-20' });
-  assert.equal(dec.weeks[0][0].date, '2026-11-29');
+  assert.equal(dec.weeks[0][0].date, '2026-11-30');
   assert.equal(dec.count, 0); assert.equal(dec.total, null, 'no sends is no figure, not $0');
   assert.equal(VM.addMonths('2026-12', 1), '2027-01'); assert.equal(VM.addMonths('2026-01', -1), '2025-12');
 });
