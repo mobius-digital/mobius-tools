@@ -12,7 +12,7 @@
                 (metrics.js repeatDaysFrom, from gap_by_order.by_day), the most common day in ember
      next       pick a first product: what the ones who came back bought new in their 2nd order (rankBars), beside
                 What to offer next (nextOfferIdeasFrom), which copies text for the email team and sends nothing
-     cohorts    sales per customer by first-order month, month 1 to 12 (kit cohortTable, dollars)
+     cohorts    the cohort triangle: first order month rows (oldest first) by months since, kit cohortTable, ember
      counted    How this is counted, a fold
    Every card names its window. Every number comes from metrics.js shapers; nothing here works one out beyond shares. */
 
@@ -36,7 +36,7 @@ const people = n => count(n) + (+n === 1 ? ' person' : ' people');
 /* ---------- worth vs cost ---------- */
 function worthCard(ctx, d, t, curve, histWin, costWin) {
   const j = d.answer.journey;
-  const c = card({ title: 'Worth vs cost to win', win: histWin, answer: ltvSentence(curve) || null });
+  const c = card({ title: 'What a new customer is worth vs what they cost', win: histWin, answer: ltvSentence(curve) || null });
   const r = t.ratio.value;
   const state = okN(r) ? stateChip(r >= 1 ? 'good' : 'bad', r >= 1 ? 'Pays back their cost within 90 days' : 'Not paid back within 90 days') : h('p', { class: 'cu7-note' }, t.ratio.stateNote || 'Waiting on the cost to win.');
   const figBox = h('div', { class: 'cu7-fig' },
@@ -51,7 +51,8 @@ function worthCard(ctx, d, t, curve, histWin, costWin) {
   curve.points.forEach(p => pts.push(p));
   const points = pts.map(p => ({ label: p.days === 0 ? '1st order' : 'Day ' + p.days, value: p.ltv,
     tip: { t: p.days === 0 ? 'The first order' : 'By day ' + p.days, v: money(p.ltv) + ' per customer', s: p.customers != null ? count(p.customers) + ' customers old enough' + (p.low ? ', thin' : '') : 'Average first order' } }));
-  const chart = barChart({ points, axis: short, best: false, height: 220, goal: okN(curve.cost) ? { value: curve.cost, label: 'Cost to win ' + money(curve.cost) } : null });
+  const d90 = pts.findIndex(p => p.days === 90);
+  const chart = barChart({ points, axis: short, best: false, bestAt: d90 >= 0 ? d90 : null, bestLabel: '90 days', height: 220, goal: okN(curve.cost) ? { value: curve.cost, label: 'Cost to win ' + money(curve.cost) } : null });
   const table = { caption: 'Sales per customer by days since the first order', cols: [
     { key: 'label', label: 'Since the first order' }, { key: 'ltv', label: 'Sales per customer', num: true, fmt: money },
     { key: 'customers', label: 'Customers counted', num: true, fmt: v => (v == null ? 'All' : count(v)) }, { key: 'repeat', label: 'Ordered again', num: true, fmt: v => (v == null ? '' : pct(v)) }],
@@ -81,7 +82,7 @@ function timingCard(ctx, d, histWin) {
   const orders = (j.gap_by_order || []).map(g => +g.order).filter(n => n >= 2 && n <= 4).sort();
   if (!orders.length) return null;
   const st = { order: orders[0], grain: typeof matchMedia === 'function' && matchMedia('(max-width: 600px)').matches ? 'week' : 'day' };   /* 60 day bars are hairlines on a phone */
-  const c = card({ title: 'When they come back', win: histWin });
+  const c = card({ title: 'How long until they order again', win: histWin });
   const say = h('p', { class: 'cu7-say' }), body = h('div'), note = h('p', { class: 'cu7-note' });
   const draw = () => {
     const tm = M.repeatDaysFrom(d.answer, { win: ctx.win }, st);
@@ -99,7 +100,10 @@ function timingCard(ctx, d, histWin) {
     say.textContent = line[0].toUpperCase() + line.slice(1);
     const points = shown.map(p => ({ label: st.grain === 'week' ? String(p.from / 7 + 1) : String(p.from), value: p.value,
       tip: { t: st.grain === 'week' ? p.label + ' after ' + before : p.from === 0 ? 'Same day as ' + before : p.label + ' after ' + before, v: people(p.value), s: pct(p.value / tm.total) + ' of ' + nth(st.order) + ' orders' } }));
-    const chart = barChart({ points, axis: v => String(Math.round(v)), best: st.grain === 'week' || !tm.byDay, bestLabel: 'Busiest week', height: 200, labelEvery: st.grain === 'week' ? 4 : 7 });
+    /* day view: mark the busiest day inside the busiest week, so the orange bar and the headline agree */
+    let dayAt = null;
+    if (st.grain !== 'week' && tm.byDay && wTop && wTop.to != null) { for (let i = wTop.from; i <= Math.min(wTop.to, points.length - 1); i++) if (dayAt == null || points[i].value > points[dayAt].value) dayAt = i; }
+    const chart = barChart({ points, axis: v => String(Math.round(v)), best: st.grain === 'week' || !tm.byDay, bestAt: dayAt, bestLabel: st.grain === 'week' || !tm.byDay ? 'Busiest week' : 'Busiest day', height: 200, labelEvery: st.grain === 'week' ? 4 : 7 });
     body.replaceChildren(withTable(chart, { caption: nth(st.order) + ' orders by time since ' + before, cols: [{ key: 'label', label: st.grain === 'week' ? 'Weeks after' : 'Days after' }, { key: 'value', label: 'People', num: true, fmt: count }, { key: 'share', label: 'Share', num: true, fmt: pct }],
       rows: tm.points.map(p => ({ label: p.label, value: p.value, share: p.value / tm.total })) }, { label: 'Repeat timing as' }));
     note.textContent = (st.grain === 'day' ? 'Days after ' + before + ', 0 to 59. ' : 'Weeks after ' + before + ', 1 to 26. ') + count(tm.total) + ' people placed a ' + nth(st.order) + ' order' +
@@ -119,7 +123,7 @@ function nextCard(ctx, d, histWin) {
   const pj0 = M.productJourneyFrom(d.answer, mctx, { by: 'product' });
   if (pj0.state !== 'ok') return null;
   const st = { by: 'product', key: pj0.rows[0].key };
-  const c = card({ title: 'What first-time buyers buy next', win: histWin });
+  const c = card({ title: 'What they buy on their second order', win: histWin });
   const pickBox = h('div', { class: 'cu7-pick' }), say = h('p', { class: 'cu7-say' }), body = h('div');
   const draw = () => {
     const pj = M.productJourneyFrom(d.answer, mctx, { by: st.by });
@@ -147,7 +151,7 @@ function nextCard(ctx, d, histWin) {
 /* ---------- what to offer next ---------- */
 function ideasCard(ctx, d, histWin) {
   const ideas = M.nextOfferIdeasFrom(d.answer, { win: ctx.win });
-  const c = card({ title: 'What to offer next', win: histWin, answer: 'Suggestions built only from the numbers on this page. Nothing is sent or scheduled.' });
+  const c = card({ title: 'What to email them next', win: histWin, answer: 'Suggestions built only from the numbers on this page. Nothing is sent or scheduled.' });
   if (!ideas.ideas.length) { c.append(stateBox({ title: 'Nothing stands out yet', text: 'A suggestion needs at least ' + MIN_BACK + ' repeat buyers behind it.' })); return c; }
   const items = ideas.ideas.map(ideaText);
   c.append(h('ol', { class: 'cu7-ideas' }, items.map(i => h('li', null, i.kind ? h('em', null, i.kind) : null, h('b', null, i.title), h('small', null, i.why)))));
@@ -158,19 +162,24 @@ function ideasCard(ctx, d, histWin) {
   return c;
 }
 
-/* ---------- sales per customer by first-order month ---------- */
-const COH_COLS = [[0, 'Month 1'], [1, 'Month 2'], [2, 'Month 3'], [5, 'Month 6'], [11, 'Month 12']];
+/* ---------- the cohort triangle: what each month's new customers have spent since ---------- */
+/* The standard cohort triangle: one row per first order month, oldest at the top; columns are months since the first
+   order (0 = their first 30 days), so the filled cells step down to the right as the newer months have had less time.
+   ltv_by_month[i] = sales per customer within 30 x (i + 1) days of the first order. Shaded on the ember ramp. */
 function cohortCard(ctx, d, histWin) {
   const j = d.answer.journey;
-  const list = (j.cohorts || []).filter(c => Array.isArray(c.ltv_by_month)).slice(-12).reverse();
+  const list = (j.cohorts || []).filter(c => Array.isArray(c.ltv_by_month)).slice(-12);
   if (!list.length) return null;
-  const c = card({ title: 'Sales per customer by first order month', win: histWin, answer: 'Each row is the customers whose first order fell in that month: what they spent in total by the end of each month since. A blank cell: too new to say.' });
-  /* a column no cohort has reached yet (month 12 on a young store) is left off rather than drawn empty */
-  const cols = COH_COLS.filter(([i]) => list.some(x => okN(x.ltv_by_month[i])));
-  const cohorts = list.map(x => ({ label: monthName(x.month) + (x.uncertain ? ' (early)' : ''), size: x.customers, cac: x.cac, cells: cols.map(([i]) => (okN(x.ltv_by_month[i]) ? +x.ltv_by_month[i] : null)) }));
-  c.append(cohortTable({ cohorts, cols: cols.map(x => x[1]), label: 'Sales per customer by first order month', fmtSize: count, fmt: v => short(v), shadeFirst: true,
-    tip: (row, i, v) => ({ t: row.label + ', ' + cols[i][1].toLowerCase(), v: money(v) + ' per customer', s: okN(row.cac) ? 'Cost to win that month ' + money(row.cac) + ' (' + ratio(v / row.cac) + ')' : count(row.size) + ' customers' }) }));
-  if (list.some(x => x.uncertain)) c.append(h('p', { class: 'cu7-note' }, 'Early: the first 60 days of history, where a "first" order could be someone\'s second. Left out of every average.'));
+  const c = card({ title: "What each month's new customers have spent since", win: histWin,
+    answer: 'Each row is the people whose first order fell in that month. Read across to see what they had spent in total, per person, 0, 1, 2 and more months later. Newer months have had less time, so their rows are shorter.' });
+  const n = Math.max(0, ...list.map(x => x.ltv_by_month.reduce((m, v, i) => (okN(v) ? i + 1 : m), 0)));
+  if (!n) return null;
+  const idx = Array.from({ length: n }, (_, i) => i);
+  const cohorts = list.map(x => ({ label: monthName(x.month) + (x.uncertain ? ' (early)' : ''), size: x.customers, cac: x.cac, cells: idx.map(i => (okN(x.ltv_by_month[i]) ? +x.ltv_by_month[i] : null)) }));
+  c.append(h('p', { class: 'cu7-cohk' }, 'Months since the first order'));
+  c.append(cohortTable({ cohorts, cols: idx.map(String), label: "Sales per customer by first order month and months since", fmtSize: count, fmt: v => short(v), shadeFirst: true,
+    tip: (row, i, v) => ({ t: row.label + ', ' + (i === 0 ? 'first 30 days' : i + (i === 1 ? ' month' : ' months') + ' later'), v: money(v) + ' per customer', s: okN(row.cac) ? 'Cost to win that month ' + money(row.cac) + ' (' + ratio(v / row.cac) + ')' : count(row.size) + ' customers' }) }));
+  c.append(h('p', { class: 'cu7-note' }, 'Month 0 is the first 30 days, first order included. A blank cell: too new to say.' + (list.some(x => x.uncertain) ? ' Early: the first 60 days of history, where a "first" order could be someone’s second. Left out of every average.' : '')));
   return c;
 }
 
@@ -189,7 +198,7 @@ export function renderV7(el, ctx, d) {
   const grid = h('div', { class: 'cu7-grid' });
   const put = (node, w) => { if (node) { node.classList.add('cu7-w' + w); grid.append(node); } };
   put(rise(worthCard(ctx, d, t, curve, histWin, costWin), 0), 12);
-  const range = card({ title: 'This range', win: ctx.win.dates });
+  const range = card({ title: 'New customers in these dates', win: ctx.win.dates });
   range.append(rangeTiles(ctx, d));
   put(range, 12);
   put(timingCard(ctx, d, histWin), 12);

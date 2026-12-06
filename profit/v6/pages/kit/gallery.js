@@ -5,6 +5,7 @@
 import { h, ic } from '../../kit/v7-dom.js';
 import { APP_NAME, AI_NAME } from '../../config.js';
 import * as K from '../../kit/v7.js';
+import { sourceLogo } from '../../icons.js';
 import * as D from './data.js';
 
 /* ---------- numbers ---------- */
@@ -201,6 +202,14 @@ section('combo', 'Combinations (UpSet)', 'Which things happen together, when the
     .map(([members, v]) => ({ members, value: v, valueText: num(v) + ' orders', sub: Math.round((v / 4870) * 100) + '% of orders' }));
   const c = K.card({ title: 'Which ad channels reached the same buyers', win: 'Last 30 days', answer: '800 orders clicked ads on more than one channel. Example numbers.' });
   c.append(K.withTable(K.comboBars({ sets, rows, label: 'Orders by the ad channels they clicked', onPick: () => {} }), { cols: [{ key: 'name', label: 'Channels', sort: false }, { key: 'value', label: 'Orders', num: true, fmt: num }], rows: rows.map(r => ({ ...r, name: r.members.join(' and ') })) }));
+  return c;
+});
+section('combologo', 'Combinations with logos', 'The same combinations for ad channels, in logo mode: give every set a logo (icons.js sourceLogo) and each row leads with the logos joined by "+" and the names. Rows with hl are ember (here: more than one channel). Example numbers.', () => {
+  const sets = [['meta', 'Meta'], ['google', 'Google'], ['tiktok', 'TikTok']].map(([id, label]) => ({ id, label, logo: sourceLogo(id, 16) }));
+  const rows = [[['meta', 'google'], 600], [['meta', 'tiktok'], 110], [['google', 'tiktok'], 50], [['meta', 'google', 'tiktok'], 40], [['meta'], 2460], [['google'], 1390], [['tiktok'], 220]]
+    .map(([members, v]) => ({ members, hl: members.length > 1, name: members.length > 1 ? members.map(m => m[0].toUpperCase() + m.slice(1)).join(' + ') : members[0][0].toUpperCase() + members[0].slice(1) + ' only', value: v, valueText: num(v), sub: Math.round((v / 4870) * 100) + '%' }));
+  const c = K.card({ title: 'Buyers who clicked more than one channel', win: 'Last 30 days', answer: '800 orders came from buyers who clicked two or more channels. Example numbers.' });
+  c.append(K.comboBars({ sets, rows, label: 'Orders by the channels the buyer clicked', onPick: () => {} }));
   return c;
 });
 section('goalbars', 'Bars against a goal line', 'A dashed ink line across the bars for a goal or a cost (cost to win a customer, a target). Its words sit at the right end. Never a color on the bars. Example numbers.', () => {

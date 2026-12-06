@@ -82,7 +82,7 @@ const draw = name => {
 await ok('new look: the claim, then the channel combinations (UpSet, kit comboBars), then the paths; no Venn', () => {
   const { el, text } = draw('v7');
   const titles = el.all(n => n.tagName === 'H2').map(n => n.textContent);
-  assert.deepEqual(titles, ['Orders and what the channels claim', 'Which channels reached the same orders', 'Which channel came first', 'Each channel on its own']);
+  assert.deepEqual(titles, ['Sales the ad channels take credit for', 'Buyers who clicked more than one channel', 'Which channel buyers clicked first', 'Orders each channel touched']);
   assert.equal(el.all(n => n.has('l7-combow')).length, 1, 'one combinations chart');
   assert.doesNotMatch(text, /cv-vbox|cv-vchip/, 'no Venn');
   assert.match(read('pages/customers/overlap7.js'), /comboBars/);
@@ -109,7 +109,7 @@ await ok('new look: no heat grid, no order source column, no ribbon, no "How to 
 await ok('the old look is unchanged: tiles, the ribbon with its order source column, the heat grid, How to read this', () => {
   const { text } = draw('v6');
   for (const s of ['Double counted orders', 'Top customer paths', 'order source', 'Channel overlap', 'Share of the row channel', 'How to read this']) assert.ok(text.includes(s), 'old look keeps: ' + s);
-  assert.doesNotMatch(text, /Which channel came first/);
+  assert.doesNotMatch(text, /Which channel buyers clicked first/);
 });
 
 await ok('the attribution line stays Triple Whale linear (all clicks), in both looks', () => {

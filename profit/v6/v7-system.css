@@ -1470,5 +1470,14 @@ button.l7-ad:focus-visible, button.l7-sr-score:focus-visible { outline: 2px soli
   .l7-combo-r .l7-rank-t { grid-column: 1 / -1; grid-row: 2; }
   .l7-combo-r { padding: 8px 6px; }
 }
+/* logo mode: logos + names lead each row */
+.l7-combo.logos .l7-combo-r { grid-template-columns: minmax(200px, 30%) minmax(0, 1fr) minmax(96px, auto); }
+.l7-combo-lead { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.l7-combo-lead b { font-size: var(--t2); font-weight: 600; color: var(--ink); min-width: 0; }
+.l7-combo-icos { display: inline-flex; align-items: center; gap: 4px; flex: none; }
+.l7-combo-icos > i { font-style: normal; font-size: var(--t1); font-weight: 700; color: var(--muted); }
+.l7-combo-ico { display: inline-grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: var(--surface); box-shadow: 0 0 0 1px var(--line); }
+.l7-combo-ico svg { width: 16px; height: 16px; }
+@media (max-width: 600px) { .l7-combo.logos .l7-combo-r { grid-template-columns: minmax(0, 1fr) auto; } }
 @media (prefers-reduced-motion: reduce) { .l7-combo-r.go:active { transform: none; } }
 @media (forced-colors: active) { .l7-combo-d.on { background: CanvasText; } .l7-goal { border-top-color: CanvasText; } }

@@ -156,11 +156,12 @@ export function niceTop(v) {
 }
 /** Bars. points: [{ label, sub, value, prev, next, tip: {t, v, s} }]. axis(v) -> short y label ($5K).
     best: ember on the highest real bar with a flag. inWell: drawn in a well. onPick(i, point, anchorEl). */
-export function barChart({ points = [], axis = v => String(v), legend = null, best = true, bestLabel = 'Best day', inWell = false, onPick, height, labelEvery, goal = null } = {}) {
+export function barChart({ points = [], axis = v => String(v), legend = null, best = true, bestLabel = 'Best day', bestAt = null, inWell = false, onPick, height, labelEvery, goal = null } = {}) {
   const n = points.length;
   const vals = points.map(p => (okN(p.value) ? +p.value : 0)), prevs = points.map(p => (okN(p.prev) ? +p.prev : 0));
   const top = niceTop(Math.max(...vals, ...(n <= 14 ? prevs : [0]), goal && okN(goal.value) ? +goal.value * 1.08 : 0, 0));
-  const bi = best ? vals.reduce((bI, v, i) => (!points[i].next && v > (vals[bI] ?? -1) ? i : bI), -1) : -1;
+  /* bestAt: the bar the page is talking about (day 90 on a value curve), marked in ember instead of the tallest */
+  const bi = Number.isInteger(bestAt) && bestAt >= 0 && bestAt < n ? bestAt : best ? vals.reduce((bI, v, i) => (!points[i].next && v > (vals[bI] ?? -1) ? i : bI), -1) : -1;
   const wrap = h('div', { class: 'l7-bars' + (inWell ? ' in-well' : '') });
   if (legend) wrap.append(h('div', { class: 'l7-legend' }, legend));
   const plot = h('div', { class: 'l7-plot' });
@@ -729,18 +730,26 @@ export function cohortTable({ cohorts = [], cols = [], label = 'Cohorts', fmtSiz
     rest; never a lift. On a phone the dots stay on the left and the bar drops under them. */
 export function comboBars({ sets = [], rows = [], onPick, label = 'Combinations', best = true } = {}) {
   const top = Math.max(0, ...rows.map(r => (okN(r.value) ? +r.value : 0))) || 1;
-  const head = h('div', { class: 'l7-combo-h', 'aria-hidden': 'true', style: `--k:${sets.length}` },
+  /* logo mode: every set carries a logo (an SVG string, icons.js sourceLogo). Each row then leads with the logos of
+     its members joined by "+" and their names, which reads at a glance; no dot matrix, no rotated header. */
+  const logos = sets.length > 0 && sets.every(s => s.logo);
+  const hasHl = rows.some(r => r.hl != null);
+  const head = logos ? null : h('div', { class: 'l7-combo-h', 'aria-hidden': 'true', style: `--k:${sets.length}` },
     h('span', { class: 'l7-combo-dots' }, sets.map(s => h('span', { class: 'l7-combo-sl' }, s.label))), h('span'), h('span'));
-  const list = h('ol', { class: 'l7-combo', 'aria-label': label, style: `--k:${sets.length}` });
+  const list = h('ol', { class: 'l7-combo' + (logos ? ' logos' : ''), 'aria-label': label, style: `--k:${sets.length}` });
+  const logoOf = s => { const sp = h('span', { class: 'l7-combo-ico', 'aria-hidden': 'true' }); sp.innerHTML = s.logo; return sp; };
   rows.forEach((r, i) => {
     const on = new Set(r.members || []);
     const idx = sets.map((s, k) => (on.has(s.id) ? k : -1)).filter(k => k >= 0);
     const w = okN(r.value) && +r.value > 0 ? Math.max(1.5, (+r.value / top) * 100) : 0;
     const name = sets.filter(s => on.has(s.id)).map(s => s.label).join(' and ');
-    const dots = h('span', { class: 'l7-combo-dots', 'aria-hidden': 'true' },
-      idx.length > 1 ? h('i', { class: 'l7-combo-j', style: `--a:${idx[0]};--b:${idx[idx.length - 1]}` }) : null,
-      sets.map(s => h('span', { class: 'l7-combo-d' + (on.has(s.id) ? ' on' : ''), style: on.has(s.id) && s.color ? `--c:${s.color}` : null })));
-    const inner = [dots, well('l7-rank-t', h('i', { class: i === 0 && best ? 'best' : '', style: `width:${w.toFixed(2)}%` })),
+    const dots = logos
+      ? h('span', { class: 'l7-combo-lead' }, h('span', { class: 'l7-combo-icos' }, sets.filter(s => on.has(s.id)).flatMap((s, k) => (k ? [h('i', { 'aria-hidden': 'true' }, '+'), logoOf(s)] : [logoOf(s)]))), h('b', null, r.name || name))
+      : h('span', { class: 'l7-combo-dots', 'aria-hidden': 'true' },
+        idx.length > 1 ? h('i', { class: 'l7-combo-j', style: `--a:${idx[0]};--b:${idx[idx.length - 1]}` }) : null,
+        sets.map(s => h('span', { class: 'l7-combo-d' + (on.has(s.id) ? ' on' : ''), style: on.has(s.id) && s.color ? `--c:${s.color}` : null })));
+    const lit = hasHl ? !!r.hl : i === 0 && best;
+    const inner = [dots, well('l7-rank-t', h('i', { class: lit ? 'best' : '', style: `width:${w.toFixed(2)}%` })),
       h('span', { class: 'l7-rank-v' }, h('span', null, r.valueText != null ? r.valueText : String(r.value ?? '')), r.sub ? h('small', null, r.sub) : null)];
     const aria = (name || 'None') + ', ' + (r.valueText != null ? r.valueText : r.value) + (r.sub ? ', ' + r.sub : '');
     const el = onPick ? h('button', { type: 'button', class: 'l7-combo-r go', 'aria-label': aria }, ...inner) : h('div', { class: 'l7-combo-r', tabindex: '0', 'aria-label': aria }, ...inner);
@@ -750,7 +759,7 @@ export function comboBars({ sets = [], rows = [], onPick, label = 'Combinations'
     if (onPick) el.addEventListener('click', () => { hideTip(); onPick(r, el); });
     list.append(h('li', null, el));
   });
-  return h('div', { class: 'l7-combow' }, head, list);
+  return h('div', { class: 'l7-combow' + (logos ? ' logos' : '') }, head, list);
 }
 /** A step line: a value that changes in jumps and holds (a daily budget, a goal, a price). points: [{ label, value }]. */
 export function stepChart({ points = [], fmt = v => String(v), axis, label = 'Steps', from, to } = {}) {

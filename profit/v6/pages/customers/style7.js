@@ -14,11 +14,12 @@ const CSS = `
 .cu7-grid.stretch { align-items: stretch; }
 .cu7-tiles { display: grid; grid-template-columns: repeat(var(--n, 4), minmax(0, 1fr)); gap: 12px; }
 .cu7-say { margin: 0 0 16px; max-width: 64ch; font-size: 15px; line-height: 1.5; color: var(--ink-2); }
+.cu7-cohk { margin: 0 0 4px; text-align: right; font-size: 12px; font-weight: 600; color: var(--muted); }
 .cu7-note { margin: 12px 0 0; max-width: 72ch; font-size: 12px; line-height: 1.5; color: var(--muted); }
 /* worth vs cost: the answer figure and its two parts beside the chart */
 .cu7-worth { display: grid; grid-template-columns: minmax(220px, 4fr) minmax(0, 8fr); gap: 24px; align-items: start; }
 .cu7-fig { display: flex; flex-direction: column; gap: 10px; }
-.cu7-fig .cu7-big { font-size: 44px; line-height: 1; }
+.cu7-fig .cu7-big { font-size: 44px; line-height: 1; color: var(--ember); }
 .cu7-fig .l7-state { align-self: flex-start; white-space: normal; }
 .cu7-parts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 6px; }
 .cu7-parts > div { display: flex; flex-direction: column; gap: 2px; }
@@ -68,7 +69,7 @@ export const addCu7Css = () => addStyles('customers-pages-v7', CSS);
 
 /** The page's one question and this tab's part of it (DESIGN.md 5i: every page names its question). */
 const PART = {
-  value: 'Is a new customer worth more than they cost to win, and when and how do they come back?',
-  overlap: 'Which ad channels reach the same buyers, and how many orders do they count twice?',
+  value: 'Do new customers pay back what it costs to win them, and when do they buy again?',
+  overlap: 'Which ad channels share the same buyers, and how much do they double count?',
 };
 export const cuAsk = tab => h('div', { class: 'cu7-ask' }, h('b', null, PART[tab] || ''));
