@@ -52,6 +52,16 @@ const goalCell = (text, tone, low) => (!tone ? text : h('span', { class: 'l7-gc 
 function creditBy(id) { const m = modelOf(id); if (m && m.lc) return m.label; return m && m.tw ? 'Triple Whale ' + String(m.label).toLowerCase() : modelLabel(id, 'meta'); }
 
 /** The goal read on one number: 'good' | 'bad' | null. lowerBetter for a cost. */
+/** The change log's API words in plain English: "ACTIVE to PAUSED" reads "turned off", no double colons. */
+function plainChange(t) {
+  let x = String(t);
+  const turn = /^Turn (off|on) /i.test(x);
+  x = x.replace(/:\s*(ACTIVE|PAUSED) to (ACTIVE|PAUSED)\s*$/i, (m, a, b) => (turn ? '' : ', turned ' + (b.toUpperCase() === 'PAUSED' ? 'off' : 'on')))
+    .replace(/^Turn (off|on) /i, (m, w) => 'Turned ' + w.toLowerCase() + ' ')
+    .replace(/^Undone:\s*([^:]+):\s*/i, (m, what) => 'Undid the ' + what.trim().toLowerCase() + ' change on ');
+  return x;
+}
+
 function toneOf(v, goal, lowerBetter) {
   if (!okN(v) || !okN(goal)) return null;
   return lowerBetter ? (+v <= +goal ? 'good' : 'bad') : (+v >= +goal ? 'good' : 'bad');
@@ -180,7 +190,7 @@ class Meta7 {
       stat('Sales', salesOk ? sales.value : null, money, 'tw', 'sales'),
       stat('Orders', t.purchases, count, 'tw', 'orders'),
       stat('CPM', t.cpm, cents, 'meta', 'cpm'),
-      stat('CTR (link)', t.ctr, pct, 'meta', 'ctr'));
+      stat('CTR', t.ctr, pct, 'meta', 'ctr'));
     const g = h('div', { class: 'l7-glass-slot' }), chips = h('div', { class: 'l7-gchips' });
     this.drawGlass(g, chips, 'roas');
     return heroPanel({ label: 'Meta spend and sales, ' + winText(w), kids: [head, big, ans, line, stats], glass: g, chips });
@@ -255,7 +265,7 @@ class Meta7 {
         /* Data only: one line, the hero takes the row, and the call filter leaves */
         this.el.querySelector('.l7-meta')?.classList.add('l7-dataonly');
         this.el.querySelectorAll('.l7-sets [role="radio"], .l7-sets button').forEach(x => { if (x.textContent.trim() === 'Has a call') x.hidden = true; });
-        slot.replaceChildren(card({ ai: true, cls: 'l7-aic', title: h('span', { class: 'l7-ai-mark' }, h('span', { class: 'l7-ring', 'aria-hidden': 'true' }), AI_NAME), answer: 'Suggestions are off. Switch the top bar to Suggestions to see today’s Meta calls.' }));
+        slot.replaceChildren(card({ ai: true, cls: 'l7-aic', title: h('span', { class: 'l7-ai-mark' }, h('span', { class: 'l7-ring', 'aria-hidden': 'true' }), AI_NAME), answer: 'Suggestions are off. Turn on Suggestions (top bar, or Dates and attribution on a phone) to see today’s Meta calls.' }));
         this.markCalls();
         return;
       }
@@ -292,7 +302,7 @@ class Meta7 {
     if (this.sort === 'ROAS') list.sort((a, b) => (+b.roasShown || -1) - (+a.roasShown || -1));
     else if (this.sort === 'Has a call') { list = list.filter(callOn); if (!list.length) return [stateBox({ kind: 'filtered', title: 'No ad set has a call today', text: 'Every ad set is inside its rules or still in its wait window.' })]; }
     else list.sort((a, b) => (+b.spend || 0) - (+a.spend || 0));
-    const shown = this.showAll ? list : list.slice(0, 6);
+    const shown = this.showAll ? list : list.slice(0, matchMedia('(max-width: 767px)').matches ? 3 : 6);
     const out = shown.map(s => this.setRow(s));
     if (list.length > shown.length) out.push(h('div', { class: 'l7-more-row' }, btn('Show all ' + list.length + ' ad sets', { onClick: () => { this.showAll = true; this.drawSets(); } })));
     return out;
@@ -312,7 +322,7 @@ class Meta7 {
       set: { name: s.name, sub: s.campaign.name + (deliveryOf(s.status) ? ' · ' + deliveryOf(s.status) : ''), state: st, call: call && call.label ? [h('b', null, AI_NAME + ' suggests: '), call.label] : null, note: notes.join(' '),
         onClick: () => this.openSet(s),
         stats: [{ label: 'Spend', value: money(s.spend), src: 'meta' }, { label: 'Sales', value: s.lead ? 'Lead ads' : money(s.revenue), src: 'tw' },
-          { label: 'ROAS', value: s.lead ? 'Lead ads' : goalCell(ratio(s.roasShown), toneOf(s.roasShown, this.goal, false), false) }, { label: 'CPA', value: s.lead ? 'Lead ads' : goalCell(cents(s.cpaShown), toneOf(s.cpaShown, this.goalCost, true), true) }] },
+          { label: 'ROAS', value: s.lead ? 'Not judged' : goalCell(ratio(s.roasShown), toneOf(s.roasShown, this.goal, false), false) }, { label: 'CPA', value: s.lead ? 'Not judged' : goalCell(cents(s.cpaShown), toneOf(s.cpaShown, this.goalCost, true), true) }] },
       ads: ads.slice(0, showN).map(a => {
         const c = this.calls && this.calls.get(String(a.id));
         a = s.lead ? { ...a, lead: true } : a;
@@ -490,7 +500,7 @@ class Meta7 {
       { key: 'delivery', label: 'Delivery', drop: true },
       { key: 'spend', label: 'Spend', num: true, keep: true, fmt: (v, r) => (r && r._gap ? 'No spend' : money(v)) }, { key: 'sales', label: 'Sales', num: true, fmt: leadOr(money) },
       { key: 'roas', label: 'ROAS', num: true, keep: true, fmt: (v, r) => (r && r._gap ? '' : r && r.lead ? 'Lead ads' : goalCell(ratio(v), r && r.name !== 'Total' ? toneOf(v, this.goal, false) : null, false)) },
-      { key: 'cpa', label: 'CPA', num: true, fmt: (v, r) => (r && r._gap ? '' : r && r.lead ? 'Lead ads' : goalCell(cents(v), r && r.name !== 'Total' ? toneOf(v, this.goalCost, true) : null, true)) },
+      { key: 'cpa', label: 'CPA', num: true, fmt: (v, r) => (r && r._gap ? '' : r && r.lead ? '' : goalCell(cents(v), r && r.name !== 'Total' ? toneOf(v, this.goalCost, true) : null, true)) },
       { key: 'orders', label: 'Orders', num: true, fmt: count, drop: true }, { key: 'ctr', label: 'CTR', num: true, fmt: pct, drop: true }, { key: 'cpm', label: 'CPM', num: true, fmt: cents, drop: true },
     ];
     return table7({ cols, rows, total, sortKey: 'spend', sortDir: 'desc', caption: 'Meta ' + LEVEL_HEAD[this.level].toLowerCase() + '. Spend, CTR and CPM: Meta. Sales, ROAS, CPA and orders: ' + this.credit + '.' + leadNote,
@@ -524,7 +534,7 @@ class Meta7 {
     if (team.length) {
       el.append(h('ol', { class: 'l7-chg-l' }, team.slice(0, 8).map(r => h('li', null,
         h('time', { datetime: r.at, title: r.at ? new Date(r.at).toLocaleString('en-US') : '' }, relTime(r.at)),
-        h('span', { class: 'l7-chg-w' }, h('b', null, r.summary || r.objectName || 'Change'), h('span', { class: 'l7-wn' }, (r.actor || 'Team') + (r.clientWhy || r.reason ? ' · ' + (r.clientWhy || r.reason) : '')))))));
+        h('span', { class: 'l7-chg-w' }, h('b', null, plainChange(r.summary || r.objectName || 'Change')), h('span', { class: 'l7-wn' }, (r.actor || 'Team') + (r.clientWhy || r.reason ? ' · ' + (r.clientWhy || r.reason) : '')))))));
       if (team.length > 8) el.append(h('p', { class: 'l7-note' }, 'And ' + (team.length - 8) + ' more in Changes.'));
     }
     return el;

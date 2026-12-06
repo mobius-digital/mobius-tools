@@ -77,7 +77,8 @@ export function fig(value, fmt, { cls = '', label } = {}) {
     if (seen.has(el)) return; seen.add(el);
     const t0 = performance.now(), dur = 1300;
     const step = t => {
-      const k = Math.min(1, (t - t0) / dur), e = 1 - Math.pow(1 - k, 3);
+      /* a frame stamp can be a hair before t0: clamp, or the count passes through a negative */
+      const k = Math.max(0, Math.min(1, (t - t0) / dur)), e = 1 - Math.pow(1 - k, 3);
       el.textContent = k < 1 ? fmt(v * e) : final;
       if (k >= 1 && !label) el.removeAttribute('aria-label');
       if (k < 1) requestAnimationFrame(step);
@@ -1008,11 +1009,11 @@ export function adSetRow({ set = {}, ads = [], more = null } = {}) {
     h('div', { class: 'l7-ss-grid' }, (set.stats || []).map(stat)),
     set.note ? h('p', { class: 'l7-sr-note' }, set.note) : null);
   const adEl = a => {
-    /* no picture: the slot names the ad and its format, so the empty frame still tells ads apart */
-    const pic = a.thumb ? h('img', { src: a.thumb, alt: '', loading: 'lazy', decoding: 'async' }) : h('span', { class: 'l7-ad-none' }, ic(a.video ? 'play' : 'image'), h('span', { class: 'l7-ad-none-n' }, a.name || 'Ad'), h('small', null, 'No picture yet'));
+    /* no picture: the slot shows the format large (the name is printed under it), so the frame still says something */
+    const pic = a.thumb ? h('img', { src: a.thumb, alt: '', loading: 'lazy', decoding: 'async' }) : h('span', { class: 'l7-ad-none' }, ic(a.video ? 'play' : 'image'), h('span', { class: 'l7-ad-none-n' }, a.video ? 'Video' : 'Image'), h('small', null, 'Picture loads from Meta'));
     const share = a.share != null && isFinite(a.share) ? Math.max(0, Math.min(1, a.share)) : null;
     return h('li', null, h(a.onClick ? 'button' : 'div', { type: a.onClick ? 'button' : null, class: 'l7-ad', onclick: a.onClick || null, 'aria-label': a.onClick ? 'Open ' + (a.name || 'the ad') : null },
-      h('span', { class: 'l7-ad-pic' }, pic, a.video ? h('span', { class: 'l7-ad-vid' }, 'Video') : null, a.tag ? h('span', { class: 'l7-ad-tag' }, a.tag) : null),
+      h('span', { class: 'l7-ad-pic' }, pic, a.video && a.thumb ? h('span', { class: 'l7-ad-vid' }, 'Video') : null, a.tag ? h('span', { class: 'l7-ad-tag' }, a.tag) : null),
       h('span', { class: 'l7-ad-n', title: a.name || '' }, a.name || 'Ad'),
       h('span', { class: 'l7-ad-st' }, (a.stats || []).map(s => h('span', null, h('small', null, s.label), h('b', { class: 'l7-num' + (s.tone ? ' l7-t-' + s.tone : '') }, s.value)))),
       share != null ? h('span', { class: 'l7-ad-share', role: 'img', 'aria-label': Math.round(share * 100) + '% of the set’s spend' }, h('i', { style: `width:${(share * 100).toFixed(1)}%` }), h('small', null, Math.round(share * 100) + '% of set spend')) : null,
