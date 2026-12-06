@@ -235,7 +235,8 @@ export function barChart({ points = [], axis = v => String(v), legend = null, be
     const c = colEls[i]; c.classList.add('hot');
     const r = c.querySelector('.l7-bw').getBoundingClientRect(), cr = c.getBoundingClientRect();
     const p = points[i];
-    showTip(cr.left + cr.width / 2, Math.min(r.top, cr.bottom - 8), p.tip || { t: p.label, v: String(p.value) });
+    const tp = p.tip || { t: p.label, v: String(p.value) };
+    showTip(cr.left + cr.width / 2, Math.min(r.top, cr.bottom - 8), i === bi && bestLabel && n <= 40 ? { ...tp, t: (tp.t ? tp.t + ', ' : '') + bestLabel.toLowerCase() } : tp);
   };
   const at = x => { const r = cols.getBoundingClientRect(); return Math.max(0, Math.min(n - 1, Math.floor(((x - r.left) / r.width) * n))); };
   cols.addEventListener('pointermove', e => { if (e.pointerType === 'mouse' || e.buttons) setHot(at(e.clientX)); });
@@ -1261,6 +1262,14 @@ function dockPass() {
     if (!head || head.querySelector('.l7-view-sw')) return;
     head.append(sw); el.classList.add('docked');
   });
+  /* sideways scrollers (cohort table, wide tables) fade at the edge that has more, so a cut column reads as "scroll", not "broken" */
+  document.querySelectorAll('main .l7-cohw:not([data-fade]), main .l7-tbl:not([data-fade])').forEach(el => {
+    el.dataset.fade = '1';
+    const upd = () => { const max = el.scrollWidth - el.clientWidth; el.classList.toggle('fade-r', max > 2 && el.scrollLeft < max - 2); el.classList.toggle('fade-l', max > 2 && el.scrollLeft > 2); };
+    el.addEventListener('scroll', upd, { passive: true });
+    if (typeof ResizeObserver !== 'undefined') new ResizeObserver(upd).observe(el);
+    upd();
+  });
   const wins = pageWins();
   /* tiles in one row: labels share one height, so the numbers sit on one line even when a label wraps */
   const rows = new Map();
@@ -1271,8 +1280,8 @@ function dockPass() {
     const top = Math.round(t.getBoundingClientRect().top / 4); (m.get(top) || m.set(top, []).get(top)).push(l);
   });
   rows.forEach(m => m.forEach(ls => { if (ls.length < 2) return; const hMax = Math.max(...ls.map(l => l.getBoundingClientRect().height)); ls.forEach(l => { l.style.minHeight = hMax + 'px'; }); }));
-  /* a row of 3+ tiles that all come from one source names it once, on the first tile */
-  rows.forEach(m => m.forEach(ls => { const ss = ls.map(l => { const b = l.querySelector(':scope > .l7-src'); return b ? b.className : ''; }); const same = ls.length >= 3 && !!ss[0] && ss.every(s => s === ss[0]); ls.forEach((l, i) => l.classList.toggle('src-same', same && i > 0)); }));
+  /* a group of 3+ tiles that all come from one source names it once, on the first tile, at every width */
+  rows.forEach(m => { const ls = [...m.values()].flat(); const ss = ls.map(l => { const b = l.querySelector(':scope > .l7-src'); return b ? b.className : ''; }); const same = ls.length >= 3 && !!ss[0] && ss.every(s => s === ss[0]); ls.forEach((l, i) => l.classList.toggle('src-same', same && i > 0)); });
   /* the same words twice on one page say nothing new: the first card keeps its pill, later ones drop it */
   const seenW = new Set();
   document.querySelectorAll('main .l7-card-h > .l7-win, main .l7-hero .l7-card-h .l7-win').forEach(w => {
@@ -1298,9 +1307,26 @@ export function channelLines({ series = [], labels = [], fmt = v => String(v), a
   const n = labels.length, ax = axis || fmt;
   const top = niceTop(Math.max(1, ...series.flatMap(s => s.values.map(v => +v || 0))));
   const X = i => (n <= 1 ? 50 : (i / (n - 1)) * 100), Y = v => 100 - ((+v || 0) / top) * 100;
-  const svg = `<svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">${series.map(s => `${series.length <= 4 ? `<path class="ma" fill="${s.color}" d="M0 100 ${s.values.map((v, i) => 'L' + X(i).toFixed(2) + ' ' + Y(v).toFixed(2)).join(' ')} L100 100Z"/>` : ''}<path class="ml" stroke="${s.color}" d="${s.values.map((v, i) => (i ? 'L' : 'M') + X(i).toFixed(2) + ' ' + Y(v).toFixed(2)).join(' ')}"/>`).join('')}</svg>`;
-  const box = h('div', { class: 'l7-hsv l7-mlv', tabindex: '0', role: 'img', 'aria-label': label + ': ' + series.map(s => s.label + ' ' + fmt(s.values.reduce((a, v) => a + (+v || 0), 0))).join(', '), html: svg });
+  /* the main series (the first, or any with area: true) gets a soft fill that fades to the base; every line ends on a
+     dot with its last value beside it in the right gutter, nudged apart so two labels never touch (dataviz: direct
+     labels beat a legend lookup) */
+  const gid = 'mlg' + Math.random().toString(36).slice(2, 8);
+  const d = s => s.values.map((v, i) => (i ? 'L' : 'M') + X(i).toFixed(2) + ' ' + Y(v).toFixed(2)).join(' ');
+  const areas = series.map((s, j) => ((s.area ?? j === 0) && n > 1 ? `<linearGradient id="${gid}${j}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:${s.color};stop-opacity:.16"/><stop offset="1" style="stop-color:${s.color};stop-opacity:0"/></linearGradient><path class="ma" fill="url(#${gid}${j})" d="${d(s)} L100 100 L0 100 Z"/>` : '')).join('');
+  const svg = `<svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">${areas}${series.map(s => `<path class="ml" stroke="${s.color}" d="${d(s)}"/>`).join('')}</svg>`;
+  const box = h('div', { class: 'l7-hsv l7-mlv' + (n > 1 ? ' has-end' : ''), tabindex: '0', role: 'img', 'aria-label': label + ': ' + series.map(s => s.label + ' ' + fmt(s.values.reduce((a, v) => a + (+v || 0), 0))).join(', '), html: svg });
   box.prepend(h('div', { class: 'l7-hgrid', 'aria-hidden': 'true' }, [1, 0.5, 0].map(f => h('i', { class: f === 0 ? 'base' : '', style: `top:${(100 - f * 100).toFixed(1)}%` }, h('span', null, ax(top * f))))));
+  if (n > 1) {
+    const plotH = Math.max(80, height - 64), gap = (18 / plotH) * 100;
+    const ends = series.map((s, j) => ({ j, y: Y(s.values[n - 1]) })).sort((p, q) => p.y - q.y);
+    ends.forEach((e, i) => { e.ly = i ? Math.max(e.y, ends[i - 1].ly + gap) : e.y; });
+    const over = ends.length ? ends[ends.length - 1].ly - 100 : 0; if (over > 0) ends.forEach(e => { e.ly -= over; });
+    ends.forEach(({ j, y, ly }) => {
+      const s = series[j];
+      box.append(h('i', { class: 'mend', 'aria-hidden': 'true', style: `top:${y.toFixed(2)}%;background:${s.color}` }),
+        h('b', { class: 'mlast', 'aria-hidden': 'true', style: `top:${ly.toFixed(2)}%;color:${s.color}` }, ax(+s.values[n - 1] || 0)));
+    });
+  }
   const xl = h('i', { class: 'xl' }); box.append(xl);
   const dots = series.map(s => { const d = h('i', { class: 'xd md', style: `background:${s.color}` }); box.append(d); return d; });
   let k = -1;

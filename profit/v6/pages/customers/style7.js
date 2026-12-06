@@ -20,12 +20,13 @@ const CSS = `
 .cu7-worth, .cu7-ctl, .cu7-pick, .cu7-ideas, .cu7-acts { padding-left: 12px; padding-right: 12px; }
 .cu7-worth { display: grid; grid-template-columns: minmax(220px, 4fr) minmax(0, 8fr); gap: 24px; align-items: start; }
 .cu7-fig { display: flex; flex-direction: column; gap: 10px; }
-.cu7-fig .cu7-big { font-size: 44px; line-height: 1; color: var(--ember); }
+.cu7-fig .cu7-big { font-size: clamp(52px, 3.2vw + 18px, 68px); font-weight: 800; letter-spacing: -.045em; line-height: .95; color: var(--ember); }
+.cu7-fig { align-self: center; }
 .cu7-fig .l7-state { align-self: flex-start; white-space: normal; }
 .cu7-parts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 6px; }
 .cu7-parts > div { display: flex; flex-direction: column; gap: 2px; }
 .cu7-parts span { font-size: 12px; color: var(--muted); }
-.cu7-parts b { font-size: 18px; font-weight: 650; color: var(--ink); font-variant-numeric: tabular-nums; }
+.cu7-parts b { font-family: var(--display); font-size: 22px; font-weight: 750; letter-spacing: -.02em; color: var(--ink); font-variant-numeric: tabular-nums; }
 /* the controls row above a chart: a switch and chips, wrapping */
 .cu7-ctl { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 0 0 12px; }
 .cu7-ctl .cu7-lbl { font-size: 12px; color: var(--muted); }

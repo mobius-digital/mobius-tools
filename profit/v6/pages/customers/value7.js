@@ -44,13 +44,13 @@ function worthCard(ctx, d, t, curve, histWin, costWin) {
     fig(okN(r) ? r : null, v => (okN(v) ? (+v).toFixed(2) + 'x' : 'Not in yet'), { cls: 'cu7-big', label: 'LTV over cost, ' + ratio(r) }),
     state,
     h('div', { class: 'cu7-parts' },
-      h('div', null, h('span', null, '90-day LTV'), h('b', null, money(t.ltv.value)), h('span', null, t.ltv.customers != null ? count(t.ltv.customers) + ' customers old enough' : '')),
+      h('div', null, h('span', null, '90-day LTV'), h('b', null, money(t.ltv.value)), h('span', null, t.ltv.customers != null ? count(t.ltv.customers) + ' customers 90+ days in' : '')),
       h('div', null, h('span', null, 'Cost to win one'), h('b', null, money(t.cost.value)), h('span', null, costWin))));
   const pts = [];
   if (okN(j.first_aov)) pts.push({ label: 'First order', days: 0, ltv: +j.first_aov, customers: null, low: false });
   curve.points.forEach(p => pts.push(p));
   const points = pts.map(p => ({ label: p.days === 0 ? '1st order' : 'Day ' + p.days, value: p.ltv,
-    tip: { t: p.days === 0 ? 'The first order' : 'By day ' + p.days, v: money(p.ltv) + ' per customer', s: p.customers != null ? count(p.customers) + ' customers old enough' + (p.low ? ', thin' : '') : 'Average first order' } }));
+    tip: { t: p.days === 0 ? 'The first order' : 'By day ' + p.days, v: money(p.ltv) + ' per customer', s: p.customers != null ? count(p.customers) + ' customers that far in' + (p.low ? ', thin' : '') : 'Average first order' } }));
   const d90 = pts.findIndex(p => p.days === 90);
   const chart = barChart({ points, axis: short, best: false, bestAt: d90 >= 0 ? d90 : null, bestLabel: '90 days', height: 220, goal: okN(curve.cost) ? { value: curve.cost, label: 'Cost to win ' + money(curve.cost) } : null });
   const table = { caption: 'Sales per customer by days since the first order', cols: [
