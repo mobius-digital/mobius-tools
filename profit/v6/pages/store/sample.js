@@ -70,10 +70,12 @@ export function sampleWebsite(storeRow) {
   const days = (storeRow.series || []).map(d => ({ date: d.date, sessions: d.sessions, addToCarts: round(d.sessions * cartRate), checkouts: round(d.sessions * cartRate * 0.63), ecommercePurchases: d.orders, purchases: d.orders, purchaseRevenue: d.revenue, revenue: d.revenue }));
   const landing = PAGES.map(p => ({ page: p.page, pageTitle: p.title, sessions: round(c.sessions * p.s), engagementRate: p.e, addToCarts: round(c.carts * p.o * 3.2), atcSessions: round(c.carts * p.o * 1.05), checkouts: round(c.carts * p.o * 0.63), checkoutSessions: round(c.carts * p.o * 0.5),
     ecommercePurchases: round(c.orders * p.o), purchaseRevenue: round(c.revenue * p.o), prev: prev ? { sessions: round(prev.sessions * p.s) } : null }));
-  const devices = [['mobile', 0.71, 0.82], ['desktop', 0.26, 1.45], ['tablet', 0.03, 0.9]].map(([device, s, k]) => ({ device, sessions: round(c.sessions * s), addToCarts: round(c.carts * s * 3.1), atcSessions: round(c.carts * s), ecommercePurchases: round(c.orders * s * k) }));
+  /* checkout share of carts per device: mobile drops more at checkout (the leak the Funnel page names) */
+  const devices = [['mobile', 0.71, 0.82, 0.58], ['desktop', 0.26, 1.45, 0.74], ['tablet', 0.03, 0.9, 0.6]].map(([device, s, k, ck]) => ({ device, sessions: round(c.sessions * s), addToCarts: round(c.carts * s * 3.1), atcSessions: round(c.carts * s), checkoutSessions: round(c.carts * s * ck), ecommercePurchases: round(c.orders * s * k) }));
+  const channels = [['Paid Social', 0.46, 0.7], ['Organic Search', 0.17, 1.3], ['Direct', 0.14, 1.6], ['Email', 0.09, 2.4], ['Paid Search', 0.08, 1.1], ['Organic Social', 0.06, 0.45]].map(([group, s, k]) => ({ group, sessions: round(c.sessions * s), addToCarts: round(c.carts * s * k * 3.1), ecommercePurchases: round(c.orders * s * k), prev: prev ? { sessions: round(prev.sessions * s) } : null }));
   const n = days.length, ks = prev && c.sessions ? prev.sessions / c.sessions : null, ko = prev && c.orders ? prev.ecommercePurchases / c.orders : null;
   const prev_days = ks ? days.map(d => ({ date: plus(d.date, -n), sessions: round(d.sessions * ks), ecommercePurchases: round(d.ecommercePurchases * ko), purchases: round(d.ecommercePurchases * ko) })) : [];
-  return { property: 'sample', cur, prev, days, prev_days, landing, devices, channels: [] };
+  return { property: 'sample', cur, prev, days, prev_days, landing, devices, channels };
 }
 
 /** /api/ad-creatives for hub-creative.json's ads: where each one sends people. Two links were not read. */
