@@ -246,7 +246,7 @@ await ok('words: the context line, a chart as text lines', () => {
 
 await ok('pages/ask sends only its two names, through write.js, and never sets innerHTML', () => {
   const files = fs.readdirSync(ASK_DIR).filter(f => f.endsWith('.js'));
-  assert.deepEqual(files.sort(), ['model.js', 'panel.js', 'reads.js', 'sample.js', 'styles.js']);
+  assert.deepEqual(files.sort(), ['ask7.js', 'model.js', 'panel.js', 'reads.js', 'sample.js', 'styles.js']);
   for (const f of files) {
     const s = fs.readFileSync(path.join(ASK_DIR, f), 'utf8');
     assert.ok(!/innerHTML|outerHTML|insertAdjacentHTML/.test(s), f + ' sets HTML');

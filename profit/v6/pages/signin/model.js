@@ -216,3 +216,6 @@ export function keysWatcher(d) {
     return kind;
   };
 }
+
+/** The sign in page's one line (the card; the new look's glow panel says it beside the card on a wide screen). */
+export const LEDE = 'Your store, your ads and what to do next.';
