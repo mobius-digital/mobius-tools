@@ -180,9 +180,10 @@ const CSS = `
   .pl7 .l7-hero .l7-hspark .l7-hsv { min-height: 140px; }
 }
 @media (min-width: 1024px) { .pl7-mo + .pl7-phone { display: none; } }
-/* tablet and phone, dark: the glow can drift under the sentence, so the words sit on a soft ground (4.5:1 always) */
-@media (max-width: 1099px) { :root[data-theme="dark"] .pl7 .l7-hero .pl7-say { background: color-mix(in oklab, var(--glow-ground, #0A0C10) 72%, transparent); border-radius: 12px; padding: 8px 12px; margin-inline: 4px; } }
-@media (max-width: 1099px) and (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .pl7 .l7-hero .pl7-say { background: color-mix(in oklab, var(--glow-ground, #0A0C10) 72%, transparent); border-radius: 12px; padding: 8px 12px; margin-inline: 4px; } }
+/* the glow stays behind the headline: a hero's table view sits on an opaque inset that scrolls (8 rows or so), and
+   the profit bars sit on a light well so the best-day ember bar and the neutral bars read true, not muddy */
+.pl7 .l7-hero .l7-view > .l7-tbl { --hero-ink: var(--ink); --hero-ink-2: var(--muted); max-height: 320px; overflow: auto; background: var(--surface); color: var(--ink); border-radius: 12px; box-shadow: 0 0 0 1px var(--line); }
+.pl7 .l7-hero .pl7-pnh .l7-view { --hero-ink: var(--ink); --hero-ink-2: var(--muted); background: color-mix(in oklab, var(--surface) 88%, transparent); border-radius: 12px; padding: 12px 12px 8px; }
 .pl7 .l7-chip-n { display: inline-flex; align-items: center; height: 26px; padding: 0 10px; border-radius: 999px; font-size: var(--t1); font-weight: 600; color: var(--ink-2); background: color-mix(in oklab, var(--ink) 6%, transparent); }
 `;
 
