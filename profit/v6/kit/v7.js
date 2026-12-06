@@ -81,7 +81,15 @@ export function fig(value, fmt, { cls = '', label } = {}) {
   const key = (label || '') + '|' + final;
   const land = okN(value) && !reduced() && !COUNTED.has(key);
   if (land) COUNTED.add(key);
-  return h('span', { class: 'l7-num ' + cls + (land ? ' l7-land' : ''), 'aria-label': label || null }, final);
+  return h('span', { class: 'l7-num ' + cls + (land ? ' l7-land' : ''), 'aria-label': label || null }, ...unitize(final));
+}
+/** '$1,234' -> currency mark + digits; '1.86x' / '40%' / '$12.4K' -> digits + unit; anything else stays one string.
+    The text reads the same (textContent is unchanged); only the marks are drawn smaller. */
+const UNIT_RX = /^([+\u2212-]?)([$\u20ac\u00a3]?)(\d[\d,]*(?:\.\d+)?)(x|%|[KMB])?$/;
+export function unitize(s) {
+  const m = typeof s === 'string' ? UNIT_RX.exec(s) : null;
+  if (!m || (!m[2] && !m[4])) return [s];
+  return [m[1] ? h('span', { class: 'sg' }, m[1]) : null, m[2] ? h('span', { class: 'cur' }, m[2]) : null, m[3], m[4] ? h('span', { class: 'u' }, m[4]) : null].filter(x => x != null);
 }
 
 /* ---------- surfaces ---------- */
@@ -101,7 +109,7 @@ const LOGO_ID = { tw: 'triple_whale', tts: 'tiktok' };
 const srcMark = src => { const id = LOGO_ID[src] || src; const t = document.createElement('template'); t.innerHTML = sourceLogo(id, 14); return t.content.firstChild; };
 export const srcBadge = src => (src ? h('span', { class: 'l7-src s-' + src, title: 'From ' + (SOURCES[src] || src) }, h('i', { 'aria-hidden': 'true' }), srcMark(src), h('span', { class: 'l7-src-l' }, SOURCES[src] || src), h('span', { class: 'l7-src-s', 'aria-hidden': 'true' }, SOURCE_SHORT[src] || SOURCES[src] || src)) : null);
 export function tile({ label, value, fmt, text, win, sub, onClick, cls = '', aria, src } = {}) {
-  const kids = [h('div', { class: 'l7-lbl' }, h('span', null, label), srcBadge(src)), text != null ? h('span', { class: 'l7-num' }, text) : fig(value, fmt), sub || null, win ? h('div', { class: 'l7-wn' }, win) : null];
+  const kids = [h('div', { class: 'l7-lbl' }, h('span', null, label), srcBadge(src)), text != null ? h('span', { class: 'l7-num' }, ...unitize(text)) : fig(value, fmt), sub || null, win ? h('div', { class: 'l7-wn' }, win) : null];
   return onClick ? h('button', { type: 'button', class: 'l7-tile ' + cls, 'aria-label': aria || null, onclick: onClick }, ...kids) : h('div', { class: 'l7-tile ' + cls }, ...kids);
 }
 export const well = (cls, ...kids) => h('div', { class: 'l7-well' + (cls ? ' ' + cls : '') }, ...kids);
@@ -204,7 +212,8 @@ export function barChart({ points = [], axis = v => String(v), legend = null, be
   /* a goal line (cost to win, a target): dashed ink across the plot with its words at the right end; above it reads
      as over the line. Never color: the bars keep their own look. */
   const goalEl = goal && okN(goal.value) && top > 0 ? h('div', { class: 'l7-goal', style: `bottom:${((+goal.value / top) * 100).toFixed(2)}%`, 'aria-hidden': 'true' }, h('span', null, goal.label || axis(+goal.value))) : null;
-  plot.append(grid, cols);
+  const lvl = h('div', { class: 'l7-lvl', 'aria-hidden': 'true' });
+  plot.append(grid, cols, lvl);
   if (goalEl) plot.append(goalEl);
   wrap.append(plot);
   const every = labelEvery || (n <= 10 ? 1 : n <= 16 ? 2 : Math.ceil(n / 8));
@@ -219,7 +228,10 @@ export function barChart({ points = [], axis = v => String(v), legend = null, be
     if (hot >= 0) colEls[hot].classList.remove('hot');
     hot = i;
     cols.classList.toggle('hov', i >= 0);
+    plot.classList.toggle('lvl-on', i >= 0 && vals[i] > 0);
     if (i < 0) return hideTip();
+    plot.style.setProperty('--lvl', (top > 0 ? (vals[i] / top) * 100 : 0).toFixed(2) + '%');
+    colEls.forEach((x, j) => x.classList.toggle('over', j !== i && vals[j] > vals[i]));
     const c = colEls[i]; c.classList.add('hot');
     const r = c.querySelector('.l7-bw').getBoundingClientRect(), cr = c.getBoundingClientRect();
     const p = points[i];
@@ -488,12 +500,13 @@ export function cardLibrary({ groups = [], onAdd, onRemove, title = 'Add a card'
 /* ---------- the AI card ---------- */
 /** moves: [{ id, title, reason, worth, worthTone ('cut' for a saving), thumb, kind, onYes, onNo, onWhy }].
     read: what it read ("Read today's Triple Whale sales and Meta spend"). head: the headline node. */
-export function aiCard({ moves = [], read, head, none = 'Nothing to change right now. It checks again with the next read.', onAllDone } = {}) {
+export function aiCard({ moves = [], read, head, none = 'Nothing to change right now. It checks again with the next read.', onAllDone, pips: showPips = true } = {}) {
   const el = card({ ai: true, cls: 'l7-aic', title: h('span', { class: 'l7-ai-mark' }, h('span', { class: 'l7-ring', 'aria-hidden': 'true' }), AI_NAME) });
   el.append(h('p', { class: 'l7-ai-read' }, 'Suggested by ' + AI_NAME + (read ? '. ' + read : '')));
   if (!moves.length) { el.append(h('p', { class: 'l7-ai-none' }, none)); return el; }
   const pips = h('div', { class: 'l7-pips', 'aria-hidden': 'true' }, moves.map(() => h('i')));
-  el.append(h('div', { class: 'l7-ai-head' }, head, pips));
+  /* pips: false when no move can be done from here (read-only sources), so the progress row would never fill */
+  el.append(h('div', { class: 'l7-ai-head' }, head, showPips ? pips : null));
   let done = 0;
   const list = h('div', { class: 'l7-moves' });
   moves.forEach((m, i) => {
@@ -1258,6 +1271,8 @@ function dockPass() {
     const top = Math.round(t.getBoundingClientRect().top / 4); (m.get(top) || m.set(top, []).get(top)).push(l);
   });
   rows.forEach(m => m.forEach(ls => { if (ls.length < 2) return; const hMax = Math.max(...ls.map(l => l.getBoundingClientRect().height)); ls.forEach(l => { l.style.minHeight = hMax + 'px'; }); }));
+  /* a row of 3+ tiles that all come from one source names it once, on the first tile */
+  rows.forEach(m => m.forEach(ls => { const ss = ls.map(l => { const b = l.querySelector(':scope > .l7-src'); return b ? b.className : ''; }); const same = ls.length >= 3 && !!ss[0] && ss.every(s => s === ss[0]); ls.forEach((l, i) => l.classList.toggle('src-same', same && i > 0)); }));
   /* the same words twice on one page say nothing new: the first card keeps its pill, later ones drop it */
   const seenW = new Set();
   document.querySelectorAll('main .l7-card-h > .l7-win, main .l7-hero .l7-card-h .l7-win').forEach(w => {
