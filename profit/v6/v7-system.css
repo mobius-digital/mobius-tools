@@ -910,6 +910,9 @@ th[aria-sort="ascending"] .si, th[aria-sort="descending"] .si { opacity: 1; }
 :root[data-look="v7"] .l7-nil { color: var(--muted); font-weight: var(--w-body, 400); font-size: var(--t1); }
 /* no sparkles in v7 (DESIGN: the AI mark is the ring). The chip and the Ask button are shared with v6, so v7 swaps the mark here. */
 :root[data-look="v7"] .v7-look .ic { display: none; }
+/* v7.css hides the chip's word under 1100px and v7 hides its icon, which left an empty pill: keep the word */
+:root[data-look="v7"] .top .v7-look span { display: inline; }
+:root[data-look="v7"] .top .v7-look { width: auto; flex: none; white-space: nowrap; }
 :root[data-look="v7"] .ask-btn .ic { display: none; }
 :root[data-look="v7"] .ask-btn::before { content: ''; width: 14px; height: 14px; border-radius: 50%; border: 2.5px solid var(--ember); box-sizing: border-box; }
 :root[data-look="v7"] .v7-scope-list .menu-i small { display: block; margin-top: 2px; }
@@ -1151,7 +1154,7 @@ button.l7-sr-score:active { transform: scale(.985); }
 .l7-sr-call { font-size: var(--t1); line-height: 1.45; color: var(--ink); text-wrap: pretty; }
 .l7-sr-note { font-size: var(--t1); color: var(--ink-2); line-height: 1.45; text-wrap: pretty; }
 .l7-sr-ads { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(132px, 164px)); gap: 12px; }
-.l7-ad { display: grid; gap: 6px; width: 100%; padding: 6px; border: 1px solid transparent; border-radius: var(--r3); background: none; text-align: left; color: inherit; transition: background var(--d-fast) var(--ease-out), transform var(--d-press) var(--ease-out); }
+.l7-ad { position: relative; display: grid; gap: 6px; width: 100%; padding: 6px; border: 1px solid transparent; border-radius: var(--r3); background: none; text-align: left; color: inherit; transition: background var(--d-fast) var(--ease-out), transform var(--d-press) var(--ease-out); }
 @media (hover: hover) { button.l7-ad:hover { background: color-mix(in oklab, var(--ink) 5%, transparent); } }
 button.l7-ad:active { transform: scale(.97); }
 button.l7-ad:focus-visible, button.l7-sr-score:focus-visible { outline: 2px solid var(--ember); outline-offset: 2px; }
@@ -1219,3 +1222,25 @@ button.l7-ad:focus-visible, button.l7-sr-score:focus-visible { outline: 2px soli
 /* under 1000px: one row of numbers in the hero (sales, orders) beside the two glass chips; CPM and CTR stay in the table */
 @media (max-width: 999px) { .l7-meta .l7-hstat:nth-child(n+3) { display: none; } .l7-meta .l7-hstats { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 767px) { .l7-setrow .l7-ss b.l7-num { font-size: var(--t2); } }
+
+/* ---------- 3f. statGrid and the sheet sections (Ads > Meta sheets) ---------- */
+.l7-sgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(116px, 1fr)); gap: 0 16px; margin: 0; }
+.l7-sgrid > div { padding: 12px 0; border-top: 1px solid var(--line); min-width: 0; }
+.l7-sgrid dt { display: flex; align-items: center; justify-content: space-between; gap: 6px; font-size: var(--t1); color: var(--ink-2); }
+.l7-sgrid dd { margin: 4px 0 0; }
+.l7-sgrid dd.l7-num { font-size: var(--t3); font-weight: 700; font-variant-numeric: tabular-nums; }
+.l7-sgrid .l7-sg-sub { font-size: var(--t1); color: var(--ink-2); }
+.l7-sgrid .l7-src .l7-src-l { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.l7-sgrid .l7-src .l7-src-s { display: inline; }
+.l7-sgrid .l7-src { padding: 0 6px; }
+.l7-shs { margin-top: 24px; display: grid; gap: 12px; }
+.l7-shs > h3 { font-family: var(--display); font-size: var(--t2); font-weight: 700; display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.l7-shs > h3 small { font-family: var(--body, inherit); font-size: var(--t1); font-weight: 500; color: var(--ink-2); }
+.l7-sh-top { display: grid; grid-template-columns: 132px minmax(0, 1fr); gap: 16px; align-items: start; margin-top: 8px; }
+.l7-sh-top .l7-ad-pic { width: 132px; }
+.l7-sh-tags { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.l7-sh-tags a { font-size: var(--t1); color: var(--ink-2); overflow-wrap: anywhere; }
+.l7-sh-b .l7-setrow { padding: 0; box-shadow: none; background: none; border: 0; }
+.l7-sh-foot { margin-top: 24px; display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; }
+.l7-sh-foot p { margin: 0; font-size: var(--t1); color: var(--ink-2); }
+@media (max-width: 520px) { .l7-sh-top { grid-template-columns: 96px minmax(0, 1fr); } .l7-sh-top .l7-ad-pic { width: 96px; } }

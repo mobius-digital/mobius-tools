@@ -261,6 +261,14 @@ section('setrow', 'Ad set with its ads', 'The ad set first: its scorecard on the
   return card;
 }, { stack: true });
 
+/* ---------- 8a2. stat grid (inside a sheet) ---------- */
+section('statgrid', 'Numbers in a sheet', 'The figures for one ad, set or campaign inside a side sheet. Every label names its source; a goal cell carries an arrow and a word. A second line under a value says what the other source claims. Two columns on any width, never a card inside a card.', () => {
+  const gc = (v, good, low) => { const up = good !== !!low; return h('span', { class: 'l7-gc l7-t-' + (good ? 'good' : 'bad') }, ic(up ? 'arrow-up' : 'arrow-down'), v, h('span', { class: 'l7-sr' }, good ? (low ? ', under goal' : ', above goal') : (low ? ', over goal' : ', under goal'))); };
+  const card = K.card({ title: 'Holiday | Broad', win: 'Last 7 days' });
+  card.append(K.statGrid([{ label: 'Spend', value: '$6,140', src: 'meta' }, { label: 'Sales', value: '$17,820', src: 'tw' }, { label: 'ROAS', value: gc('2.90x', true), src: 'tw' }, { label: 'CPA', value: gc('$41.20', true, true), src: 'tw' }, { label: 'Orders', value: '149', src: 'tw', sub: 'Meta claims 171' }, { label: 'Active ads', value: '4 of 50', src: 'meta' }]));
+  return card;
+});
+
 /* ---------- 8b. forms ---------- */
 section('forms', 'Form fields', 'The label above, never a placeholder as the label. Checked when you leave the field, never while you type. 16px on a phone. A field you cannot use says why.', () => {
   const goal = K.field({ label: 'Goal ROAS', type: 'number', value: '2.5', step: 0.1, min: 0, hint: 'Online store sales per dollar of ad spend.', validate: v => (v === '' ? 'Type a goal ROAS.' : !(+v > 0) ? 'Use a number above 0, like 2.5.' : +v > 20 ? 'That is higher than any brand runs. Check it.' : '') });

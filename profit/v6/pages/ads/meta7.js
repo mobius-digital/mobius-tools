@@ -21,12 +21,12 @@ import { modelLabel, modelOf, pixelModel } from '../../sources.js';
 import { foldChanges, foldSame } from '../../metrics.js';
 import { callsFor } from '../../calls.js';
 import { isSample } from '../../data.js';
-import { fig, card, tile, stateChip, btn, heroPanel, glass, aiCard, menu, sheet7, seg, table7, withTable, channelLines, adSetRow, stateBox, relTime, rise, metricPop, byState } from '../../kit/v7.js';
+import { fig, card, tile, stateChip, btn, heroPanel, glass, aiCard, menu, sheet7, seg, table7, withTable, channelLines, adSetRow, stateBox, relTime, rise, metricPop, byState, statGrid, funnel, skeleton7 } from '../../kit/v7.js';
 import { bucketFor, bucketSeries } from '../home/v7.js';
 import { deliveryOf, derive, withShares, chartDays, salesSpendDays } from './model.js';
 import { openAdPanel } from './detail.js';
-import { openRowPanel } from './rowpanel.js';
-import { adCreatives } from './reads.js';
+import { adCreatives, adDaysAll } from './reads.js';
+import { callFor } from '../../calls.js';
 
 /* ---------- formats (the one number rule: $1,000 and up without cents, ratios 2 decimals) ---------- */
 const okN = v => v != null && v !== '' && isFinite(+v);
@@ -327,12 +327,118 @@ class Meta7 {
   markCalls() { if (this.drawSets && this.el.isConnected) this.drawSets(); }
 
   findSet(adId) { for (const s of this.sets) if ((s.children || []).some(a => a.id === adId)) return s; return null; }
+
+  /* ---------- the sheets: an ad, an ad set, a campaign (kit sheet7, ad set first) ---------- */
+  sec(title, sub, ...kids) { return h('section', { class: 'l7-shs' }, h('h3', null, title, sub ? h('small', null, sub) : null), ...kids); }
+
+  /** Spend and sales by day for one ad or a set of ads (their top 25 by spend), chart or table. */
+  daysSec(ids, { lead = false, part = null } = {}) {
+    const body = h('div', null, skeleton7('line'));
+    const sec = this.sec(lead ? 'Spend by day' : 'Spend and sales by day', winText(this.rowsWin), body);
+    if (!ids.length) { body.replaceChildren(h('p', { class: 'l7-wn' }, 'No ads spent in ' + winText(this.rowsWin) + '.')); return sec; }
+    adDaysAll(this.b, ids.join(','), (modelOf(this.d.model) || {}).send || 'lastPlatformClick').then(r => {
+      const w = this.rowsWin;
+      const days = r && r.state === 'ok' ? r.days.filter(d => d.date >= w.from && d.date <= w.to) : null;
+      if (!days) return body.replaceChildren(stateBox({ kind: 'error', title: 'The days did not load', text: (r && r.stateNote) || 'Meta or ' + this.credit + ' did not answer.' }));
+      if (!days.length) return body.replaceChildren(h('p', { class: 'l7-wn' }, 'No days with spend in ' + winText(w) + '.'));
+      const labels = days.map(d => md(d.date));
+      const series = [{ label: 'Spend (Meta)', color: 'var(--meta)', values: days.map(d => d.spend) }];
+      if (!lead) series.unshift({ label: 'Sales (' + this.credit + ')', color: 'var(--ember)', values: days.map(d => d.revenue) });
+      const sum = k => days.reduce((a, d) => a + (+d[k] || 0), 0);
+      const chart = days.length > 1 ? channelLines({ label: 'Spend and sales by day', labels, fmt: money, axis: short, height: 180, series }) : h('p', { class: 'l7-wn' }, 'One day: ' + money(days[0].spend) + ' spent' + (lead ? '.' : ', ' + money(days[0].revenue) + ' in sales.'));
+      body.replaceChildren(withTable(chart, {
+        cols: [{ key: 'd', label: 'Day', keep: true, sort: false }, { key: 'spend', label: 'Spend', num: true, keep: true, fmt: money }].concat(lead ? [] : [{ key: 'sales', label: 'Sales', num: true, keep: true, fmt: money }, { key: 'orders', label: 'Orders', num: true, fmt: count }]),
+        rows: days.slice().reverse().map(d => ({ d: md(d.date) + (d.pending ? ', sales not synced yet' : ''), spend: d.spend, sales: d.revenue, orders: d.purchases })),
+        total: { d: 'Total', spend: sum('spend'), sales: sum('revenue'), orders: sum('purchases') },
+      }, { label: 'Show the days as' }), ...(part ? [h('p', { class: 'l7-wn' }, part)] : []));
+    }, e => body.replaceChildren(stateBox({ kind: 'error', title: 'The days did not load', text: String((e && e.message) || e) })));
+    return sec;
+  }
+
+  /** The suggestion for one object (when the brand shows suggestions), else where it stands against goal. */
+  callSec(level, id, fallback) {
+    const body = h('div', null, h('p', { class: 'l7-wn' }, fallback));
+    const sec = this.sec('Suggestion', AI_NAME, body);
+    callFor(this.b, level, id).then(c => {
+      if (!c) return;
+      // The call's own facts are left out: they come from the rule run, not this window, so they can disagree with the numbers above.
+      body.replaceChildren(...[h('p', null, stateChip(c.kind === 'scale' || c.kind === 'raise' ? 'good' : c.kind === 'cut' || c.kind === 'trim' ? 'bad' : null, c.label)),
+        c.reason ? h('p', null, c.reason) : null,
+        h('p', { class: 'l7-wn' }, 'Against goal: ' + fallback)].filter(Boolean));
+    }).catch(() => {});
+    return sec;
+  }
+
+  goalWords(r) {
+    const st = setState(r, this);
+    const g = okN(this.goal) ? 'Goal ROAS ' + ratio(this.goal) + (okN(this.goalCost) ? ', CPA ' + cents(this.goalCost) : '') : okN(this.goalCost) ? 'Goal CPA ' + cents(this.goalCost) : 'No goal set for ' + this.b.name;
+    return st.text + '. ' + g + '.';
+  }
+
+  numbers(r, { extra = [] } = {}) {
+    return statGrid([
+      { label: 'Spend', value: money(r.spend), src: 'meta' },
+      { label: 'Sales', value: r.lead ? 'Lead ads' : money(r.revenue), src: 'tw' },
+      r.lead ? { label: 'Leads', value: count(r.leads), src: 'meta' } : { label: 'ROAS', value: goalCell(ratio(r.roasShown ?? r.roas), toneOf(r.roasShown ?? r.roas, this.goal, false), false), src: 'tw' },
+      r.lead ? { label: 'Cost per lead', value: cents(r.cpl), src: 'meta' } : { label: 'CPA', value: goalCell(cents(r.cpaShown ?? r.cpa), toneOf(r.cpaShown ?? r.cpa, this.goalCost, true), true), src: 'tw' },
+      { label: 'Orders', value: count(r.purchases), src: 'tw', sub: okN(r.platformPurchases) ? 'Meta claims ' + count(r.platformPurchases) : null },
+      ...extra]);
+  }
+
   openAd(a, s = this.findSet(a.id)) {
     const ad = (s && (s.children || []).find(x => x.id === a.id)) || a;
-    openAdPanel({ ad, adset: s, campaign: s && s.campaign, siblings: s ? s.children : [], goal: this.goal, goalCost: this.goalCost, brand: this.b, win: this.rowsWin, model: this.d.model, onOpen: r => this.openAd(r) });
+    const cr = this.crs.get(ad.id) || {};
+    const thumb = ad.thumb || cr.thumb || null;
+    const fmt = ad.mediaType === 'video' ? 'Video' : ad.mediaType === 'carousel' ? 'Carousel' : 'Static';
+    const del = deliveryOf(ad.status);
+    const link = ad.landingUrl || (ad.creative && ad.creative.link) || null;
+    const days = okN(ad.age) ? Math.round(ad.age) : null;
+    const top = h('div', { class: 'l7-sh-top' },
+      h('span', { class: 'l7-ad-pic' }, thumb ? h('img', { src: thumb, alt: 'The ad ' + (ad.name || '') }) : h('span', { class: 'l7-ad-none' }, h('span', null, fmt + ', no picture yet'))),
+      h('div', { class: 'l7-shs', style: 'margin:0' },
+        h('div', { class: 'l7-sh-tags' }, del ? stateChip(null, del) : null, stateChip(null, fmt), days != null ? stateChip(null, days + (days === 1 ? ' day live' : ' days live')) : null),
+        s ? h('p', { class: 'l7-wn' }, 'In ' + s.name + (s.campaign ? ', ' + s.campaign.name : '')) : null,
+        link ? h('a', { href: link, target: '_blank', rel: 'noopener noreferrer' }, link.replace(/^https?:\/\//, '').replace(/\/$/, '')) : null));
+    const nums = this.sec('Numbers', winText(this.rowsWin) + ', sales by ' + this.credit, this.numbers(ad, { extra: [
+      { label: 'CTR (link)', value: pct(ad.ctr), src: 'meta' }, { label: 'CPM', value: cents(ad.cpm), src: 'meta' },
+      { label: 'Frequency', value: okN(ad.frequency) ? (+ad.frequency).toFixed(2) : 'No data', src: 'meta' }] }));
+    const sib = s ? (s.children || []).filter(x => okN(x.spend) && +x.spend > 0).sort((x, y) => (+y.spend || 0) - (+x.spend || 0)) : [];
+    const setSec = s ? this.sec('Its ad set', 'Meta runs the set as one funnel: read it first', adSetRow({
+      set: { name: s.name, state: setState(s, this), stats: [{ label: 'Spend', value: money(s.spend), src: 'meta' }, { label: 'ROAS', value: goalCell(ratio(s.roasShown), toneOf(s.roasShown, this.goal, false), false) }],
+        note: okN(ad.share) ? 'This ad took ' + Math.round(ad.share * 100) + '% of the set’s spend' + (ad.share >= 0.6 && sib.length > 1 ? ': it is the set’s anchor, so replace it rather than turn it off.' : '.') : null, onClick: () => this.openSet(s) },
+      ads: sib.slice(0, 6).map(x => ({ name: x.name, thumb: x.thumb || (this.crs.get(x.id) || {}).thumb || null, video: x.mediaType === 'video', share: x.share, tag: x.id === ad.id ? 'This ad' : null,
+        stats: [{ label: 'Spend', value: money(x.spend) }, { label: 'ROAS', value: goalCell(ratio(x.roasShown), toneOf(x.roasShown, this.goal, false), false) }], onClick: x.id === ad.id ? null : () => this.openAd(x, s) })) })) : null;
+    const steps = [['Impressions', ad.impressions], ['Link clicks', ad.clicks], ['Adds to cart', ad.atc], ['Checkouts', ad.checkouts], ['Orders', ad.purchases]].filter(x => okN(x[1]));
+    const fun = steps.length >= 3 && +steps[0][1] > 0 ? this.sec('From view to order', 'Meta delivery, ' + this.credit + ' orders', funnel({ steps: steps.map(([label, value]) => ({ label, value: +value })), fmt: count })) : null;
+    const foot = h('div', { class: 'l7-sh-foot' }, h('p', null, 'Read only. Turning an ad off or changing a budget happens through the calls or in the live app.'),
+      btn('Placements, retention and orders', { onClick: () => openAdPanel({ ad, adset: s, campaign: s && s.campaign, siblings: s ? s.children : [], goal: this.goal, goalCost: this.goalCost, brand: this.b, win: this.rowsWin, model: this.d.model, onOpen: r => this.openAd(r) }) }));
+    sheet7({ title: ad.name || 'Ad', wide: true, body: h('div', null, top, nums, setSec, this.callSec('ad', ad.id, this.goalWords(ad)), this.daysSec([String(ad.id)], { lead: !!ad.lead }), fun, foot) });
   }
-  openSet(s) { openRowPanel({ row: s, campaign: s.campaign, brand: this.b, win: this.rowsWin, model: this.d.model, goal: this.goal, goalCost: this.goalCost, onOpenAd: r => this.openAd(r) }); }
-  openCampaign(c) { openRowPanel({ row: c, campaign: c, brand: this.b, win: this.rowsWin, model: this.d.model, goal: this.goal, goalCost: this.goalCost, onOpenAd: r => this.openAd(r) }); }
+
+  /** An ad set or a campaign: its numbers, the call, its days, and what is inside it (ads by share of spend). */
+  openRow(r) {
+    const isSet = r.level === 'adset';
+    const kids = (r.children || []).filter(x => okN(x.spend) && +x.spend > 0).sort((x, y) => (+y.spend || 0) - (+x.spend || 0));
+    const all = isSet ? (r.children || []) : (r.children || []).flatMap(x => x.children || []);
+    const top = all.filter(x => okN(x.spend)).sort((x, y) => (+y.spend || 0) - (+x.spend || 0));
+    const ids = top.slice(0, 25).map(x => String(x.id));
+    const tot = top.reduce((a, x) => a + (+x.spend || 0), 0), got = top.slice(0, 25).reduce((a, x) => a + (+x.spend || 0), 0);
+    const part = top.length > 25 && tot > 0 ? 'Its top 25 of ' + top.length + ' ads by spend, ' + Math.round((got / tot) * 100) + '% of its spend.' : null;
+    const active = isSet ? (r.children || []).filter(a => LIVE.has(deliveryOf(a.status))).length : null;
+    const head = h('div', { class: 'l7-sh-tags', style: 'margin-top:8px' }, stateChip(setState(r, this).tone, setState(r, this).text), deliveryOf(r.status) ? stateChip(null, deliveryOf(r.status)) : null,
+      isSet && r.campaign ? h('span', { class: 'l7-wn' }, 'In ' + r.campaign.name) : null);
+    const nums = this.sec('Numbers', winText(this.rowsWin) + ', sales by ' + this.credit, this.numbers(r, { extra: [
+      { label: 'Daily budget', value: +r.budget > 0 ? money(r.budget) : isSet ? 'Set by its campaign' : 'Set by its ad sets', src: 'meta' },
+      isSet ? { label: 'Active ads', value: active + ' of ' + CAP, src: 'meta', sub: active >= CAP - 5 ? 'Near Meta’s limit' : null } : { label: 'Ad sets', value: count((r.children || []).length) }] }));
+    const cols = [{ key: 'name', label: isSet ? 'Ad' : 'Ad set', keep: true }, { key: 'share', label: 'Share of spend', num: true, keep: true, fmt: v => (okN(v) ? Math.round(v * 100) + '%' : 'No data') },
+      { key: 'spend', label: 'Spend', num: true, fmt: money }, { key: 'roas', label: 'ROAS', num: true, keep: true, fmt: (v, row) => (row.lead ? 'Lead ads' : goalCell(ratio(v), toneOf(v, this.goal, false), false)) }, { key: 'cpa', label: 'CPA', num: true, fmt: (v, row) => (row.lead ? 'Lead ads' : goalCell(cents(v), toneOf(v, this.goalCost, true), true)) }];
+    const rows = kids.map(x => ({ id: x.id, name: x.name || (isSet ? 'Ad' : 'Ad set'), share: div(x.spend, r.spend), spend: num(x.spend), roas: num(x.roasShown ?? x.roas), cpa: num(x.cpaShown ?? x.cpa), lead: !!x.lead, _r: x }));
+    const inside = rows.length ? this.sec(isSet ? 'Its ads' : 'Its ad sets', 'Biggest share of spend first', table7({ density: 'compact', cols, rows, onRow: row => (isSet ? this.openAd(row._r, r) : this.openRow({ ...row._r, campaign: r })) })) : null;
+    sheet7({ title: r.name || (isSet ? 'Ad set' : 'Campaign'), wide: true, body: h('div', null, head, nums, this.callSec(isSet ? 'adset' : 'campaign', r.id, this.goalWords(r)), inside, this.daysSec(ids, { lead: !!r.lead, part }),
+      h('div', { class: 'l7-sh-foot' }, h('p', null, 'Read only. Budget and on or off changes happen through the calls or in the live app.'))) });
+  }
+  openSet(s) { this.openRow({ ...s, level: 'adset' }); }
+  openCampaign(c) { this.openRow({ ...c, level: 'campaign' }); }
 
   /* ---------- 3. the table ---------- */
   tableCard() {

@@ -1021,6 +1021,14 @@ export function adSetRow({ set = {}, ads = [], more = null } = {}) {
   return h('article', { class: 'l7-tile l7-setrow' }, score, ads.length || more ? list : h('p', { class: 'l7-empty' }, 'No ads spent in this set.'));
 }
 
+/** statGrid([{ label, value, src, sub }]): numbers on a flat grid with hairlines, for inside a sheet or a card, so a
+    surface never holds tiles in tiles. value may be a node (a goal cell). src adds the source badge. */
+export function statGrid(items = []) {
+  return h('dl', { class: 'l7-sgrid' }, items.filter(Boolean).map(s => h('div', null,
+    h('dt', null, h('span', null, s.label), s.src ? srcBadge(s.src) : null),
+    h('dd', { class: 'l7-num' }, s.value), s.sub ? h('dd', { class: 'l7-sg-sub' }, s.sub) : null)));
+}
+
 /* ---------- states by address ---------- */
 export const STATES =['empty', 'filtered', 'loading', 'stale', 'error', 'noaccess'];
 /** The state a card should show for review (?state=empty), or null. */
