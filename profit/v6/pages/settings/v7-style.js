@@ -1,7 +1,7 @@
 /* Brand settings on v7 (pages/settings/v7.js): only the page-level rules the kit does not carry. Every rule sits under
    .l7.st7 (the page) or .st7-ask7 / .st7-form (its sheets, which also carry .l7); tokens from v7-system.css only.
    Ember goes on the primary actions (save, add a cost, install), the active tab and the measure the calls judge on.
-   Type: six sizes only (12 / 14 / 16 phone inputs / 18 / 28 / the question), weights 500 against 700. */
+   Type: six sizes only (12 / 14 / 16 phone inputs / 18 / 20 rule words / 24 tile numbers / the question at 28), weights 500 against 700. */
 
 import { addStyles } from '../../kit.js';
 
@@ -21,7 +21,7 @@ export const ST7_CSS = `
 /* one row of tiles that fit their words; each opens its section */
 .st7-krow { display: grid; grid-template-columns: repeat(auto-fit, minmax(176px, 1fr)); gap: 12px; }
 .st7-krow .l7-skel { grid-column: 1 / -1; }
-/* five tiles: always one row (five columns, or the scroll strip under 900px) */
+/* five tiles: always one row (five columns, or the scroll strip under 600px) */
 .st7-krow[data-n="5"] { grid-template-columns: repeat(5, minmax(0, 1fr)); }
 /* the browser's own surfaces carry the page color */
 .l7.st7 ::selection, .l7-sheet .st7-form ::selection { background: color-mix(in oklab, var(--ember) 26%, transparent); color: var(--ink); }
@@ -45,6 +45,10 @@ export const ST7_CSS = `
 .st7-grid { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: var(--gap); align-items: start; min-width: 0; }
 .st7-grid > * { min-width: 0; }
 .st7-w12 { grid-column: span 12; } .st7-w7 { grid-column: span 7; } .st7-w6 { grid-column: span 6; } .st7-w5 { grid-column: span 5; }
+.st7-grid.fill { align-items: stretch; }
+.st7-fill { display: flex; flex-direction: column; }
+.st7-fill .st7-links { margin-top: auto; }
+@media (max-width: 1000px) { .st7-grid.fill { align-items: start; } }
 .st7-col { display: flex; flex-direction: column; gap: var(--gap); min-width: 0; }
 @media (max-width: 1180px) and (min-width: 1001px) { .st7-fields.three { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 1000px) { .st7-grid > [class*='st7-w'] { grid-column: span 12; } }
@@ -87,12 +91,12 @@ export const ST7_CSS = `
 .st7-rhead { display: grid; gap: 4px; }
 .st7-rh { margin: 0; font-family: var(--display); font-size: var(--t3); font-weight: 700; color: var(--ink); }
 .st7-rules { padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
-.st7-rule { margin: 0; padding: 16px 20px; font-size: var(--t3); font-weight: 500; line-height: 2.1; color: var(--ink-2); border-radius: var(--r2); background: var(--tile); box-shadow: var(--sh-tile); text-wrap: pretty; }
-.st7-rule > b { display: block; margin-bottom: 4px; font-family: var(--display); font-size: var(--t4); line-height: 1.1; letter-spacing: -.02em; color: var(--ink); font-weight: 700; }
+.st7-rule { margin: 0; padding: 16px 20px; font-size: var(--t3); font-weight: 500; line-height: 1.6; color: var(--ink-2); border-radius: var(--r2); background: var(--tile); box-shadow: var(--sh-tile); text-wrap: pretty; }
+.st7-rule > b { display: block; margin-bottom: 8px; font-family: var(--display); font-size: 20px; line-height: 1.2; letter-spacing: -.02em; color: var(--ink); font-weight: 700; }
 .st7-rule > b::after { content: ''; display: block; width: 24px; height: 3px; margin-top: 8px; border-radius: 2px; background: var(--ember); }
 .st7-nw { white-space: nowrap; }
 @media (max-width: 1000px) { .st7-rules { grid-template-columns: minmax(0, 1fr); } }
-.st7-nb { display: inline-flex; align-items: center; gap: 4px; height: 40px; padding: 0 12px; margin: 0 2px; vertical-align: middle; border-radius: var(--pill); cursor: text;
+.st7-nb { display: inline-flex; align-items: center; gap: 4px; height: 40px; padding: 0 12px; margin: 4px 2px; vertical-align: middle; border-radius: var(--pill); cursor: text;
   border: 1px solid color-mix(in oklab, var(--ink) 14%, transparent); background: var(--surface); line-height: 1; }
 .st7-nb i { font-style: normal; font-size: var(--t2); font-weight: 500; color: var(--muted); }
 .l7.st7 .st7-ni { border: 0; background: none; padding: 0; height: 100%; min-width: 0; font: 700 var(--t3) var(--sans); color: var(--ink); font-variant-numeric: tabular-nums; text-align: right; outline: none; width: 56px; }
@@ -172,10 +176,16 @@ export const ST7_CSS = `
 
 /* hands off */
 .st7-ho { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px 24px; padding: 4px 12px 16px; }
-.st7-big { font-family: var(--display); font-size: var(--t4) !important; font-weight: 700; letter-spacing: -.02em; line-height: 1.1; }
+.st7-big { font-family: var(--display); font-size: 24px !important; font-weight: 700; letter-spacing: -.02em; line-height: 1.1; }
 
 /* the switch (role=switch): flat track, a knob that slides; ember when on */
-.st7-swl { display: flex; align-items: center; justify-content: space-between; gap: 16px; cursor: pointer; }
+.st7-swl { display: flex; align-items: center; justify-content: space-between; gap: 16px; cursor: pointer; min-height: 44px; }
+.st7-ph { display: none; }
+@media (max-width: 600px) {
+  .st7-ho .st7-swl { flex: 1 1 100%; }
+  .l7.st7 #st7-fixed .l7-win { display: none; }
+  .st7-ph { display: inline; }
+}
 .st7-swl > span { display: grid; gap: 2px; }
 .st7-swl b { font-size: var(--t2); font-weight: 700; color: var(--ink); }
 .st7-swl small { font-size: var(--t1); color: var(--muted); }
@@ -215,9 +225,16 @@ export const ST7_CSS = `
 .st7-form .st7-err { margin: 0; }
 
 /* the phone bar sits at the bottom edge: the save bar stays above it */
-@media (max-width: 767px) { .st7-save.dirty { bottom: calc(136px + env(safe-area-inset-bottom, 0px)); } }
-/* tiles under 900px: one compact row that scrolls sideways (never 3 + 2), so settings show on the first screen */
-@media (max-width: 900px) {
+@media (max-width: 767px) { .st7-save.dirty { bottom: calc(88px + env(safe-area-inset-bottom, 0px)); } }
+/* tiles: five across from 600px; under 600px one compact row that scrolls sideways, so settings show on the first screen */
+@media (max-width: 900px) and (min-width: 600px) {
+  .st7-krow { gap: 8px; }
+  .st7-krow[data-n="5"] { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+  .st7-krow[data-n="4"] { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .st7-krow > .l7-tile { padding: 12px; }
+  .st7 .st7-krow .l7-num { font-size: var(--t3); }
+}
+@media (max-width: 599px) {
   .st7-krow, .st7-krow[data-n] { display: flex; gap: 8px; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; margin-bottom: -10px; padding: 2px 2px 12px; }
   .st7-krow::-webkit-scrollbar { display: none; }
   .st7-krow > .l7-tile, .st7-krow[data-n] > .l7-tile { flex: 0 0 auto; width: 168px; padding: 12px; scroll-snap-align: start; align-self: stretch; display: flex; flex-direction: column; justify-content: flex-start; }
@@ -241,7 +258,8 @@ export const ST7_CSS = `
   .st7-save .sp { display: none; }
   .st7-count { flex-basis: 100%; }
   .st7-save .l7-btn.yes { flex: 1; }
-  .st7-rule { line-height: 2.4; padding: 14px 16px; }
+  .st7-rule { padding: 14px 16px; }
+  .st7-nb { min-width: 44px; justify-content: center; }
   .l7.st7 .st7-ni { font-size: 16px; }
 }
 @media (prefers-reduced-motion: reduce) { .st7-sw, .st7-sw i { transition: none; } }

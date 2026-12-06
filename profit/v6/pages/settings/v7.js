@@ -43,7 +43,9 @@ export const MEASURE_KEY = { cpa: 'target_cpa', roas: 'target_roas', ncpa: 'goal
 const measureLabel = m => (GOAL_METRICS.find(x => x.id === m) || GOAL_METRICS[0]).label;
 /* the measure inside a sentence: 'cost per sale', 'ROAS' */
 const measureWords = m => (m === 'roas' ? 'ROAS' : measureLabel(m).toLowerCase());
-const logo = id => svgNode(sourceLogo(id, 20));
+/* Klaviyo's flag mark, the glyph the old look already draws (profit/index.html #b-klaviyo); Triple Whale has no mark in the app yet */
+const KLAVIYO = '<svg class="src-logo" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><title>Klaviyo</title><path fill="var(--ink)" d="M2 4.5h20l-5.2 7.5L22 19.5H2z"/></svg>';
+const logo = id => svgNode(id === 'klaviyo' ? KLAVIYO : sourceLogo(id, 20));
 const stamp = (iso, tz = DEFAULT_TZ) => { try { return new Date(iso).toLocaleString('en-US', { timeZone: tz, month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }); } catch { return ''; } };
 const query = () => new URLSearchParams(String(location.hash).split('?')[1] || '');
 function setParam(k, v) {
@@ -188,7 +190,7 @@ async function summary(S, say, krow, go) {
     const shop = cr && cr.data ? (cr.data.clients || []).find(c => c.act_id === brand.id) || null : null;
     const rows = connectionRows(rec, shop, { plain: true });
     const okN = rows.filter(reading).length, badRow = rows.find(r => !reading(r)), askRow = rows.find(r => r.state === 'scopes');
-    tiles.push(tile({ label: 'Sources connected', text: rows.length ? okN + ' of ' + rows.length : 'None', sub: h('span', { class: 'st7-tsub' }, badRow ? badRow.name + ' needs a look' : askRow ? 'Shopify asks for one more permission' : 'All reading'), onClick: () => go('connections'), aria: 'Sources connected: open Connections' }));
+    tiles.push(tile({ label: 'Sources connected', text: rows.length ? okN + ' of ' + rows.length : 'None', sub: h('span', { class: 'st7-tsub' }, badRow ? badRow.name + ' needs a look' : askRow ? '1 needs a step' : 'All reading'), onClick: () => go('connections'), aria: 'Sources connected: open Connections' }));
     if (badRow) parts.push(`${okN} of ${rows.length} sources are connected; ${badRow.name} needs a look.`);
     else if (rows.length) parts.push(`All ${rows.length} sources are connected.` + (askRow ? ' Shopify reads orders and asks its store owner to open the app once for one more permission.' : ''));
     const row0 = ac && ac.data && (ac.data.accounts || []).find(a => a.act_id === brand.id);
@@ -303,7 +305,7 @@ async function goalsSection(S) {
 
   /* What every page shows now: the resolver's own answers */
   const reads = h('div', { class: 'st7-reads' }, skeleton7('rows', { n: 4 }));
-  const showCard = card({ title: 'What every page shows now', answer: 'The goal Home, Ads and the call list read for ' + brand.name + ' right now. Month and sale goals are set on their own plans.' });
+  const showCard = card({ cls: 'st7-fill', title: 'What every page shows now', answer: 'The goal Home, Ads and the call list read for ' + brand.name + ' right now. Month and sale goals are set on their own plans.' });
   put(showCard, reads, h('div', { class: 'st7-links' },
     h('a', { class: 'l7-btn', href: pageHref(brand, 'home') }, h('span', null, 'Open Home')), h('a', { class: 'l7-btn', href: pageHref(brand, 'ads', 'meta') }, h('span', null, 'Open Ads on Meta'))));
   drawReads(S, reads);
@@ -329,12 +331,12 @@ async function goalsSection(S) {
   }
   paint();
   /* the goal beside what every page reads, then the rule sentences full width as the centerpiece */
-  const grid = h('div', { class: 'st7-grid' }, span(7, aimCard), span(5, showCard));
+  const grid = h('div', { class: 'st7-grid fill' }, span(7, aimCard), span(5, showCard));
   return h('div', { class: 'st7-sec' }, grid, rulesCard,
     ro ? lock('Goals and ad rules are read only here. ' + why) : h('div', { class: 'st7-save' }, count, h('span', { class: 'sp' }), failEl, undoBtn, saveBtn));
 }
 
-const RUNG = { sale: 'The sale plan', month: 'The monthly plan', platform: 'Platform goal, set here', brand: 'Brand goal, set here', none: 'Nothing set' };
+const RUNG = { sale: 'The sale plan', month: 'The monthly plan', platform: 'Set here for this platform', brand: 'Set here for the brand', none: '' };
 async function drawReads(S, box) {
   const b = session().brands.find(x => x.id === S.brand.id) || S.brand;
   const rows = await Promise.all([
@@ -344,8 +346,10 @@ async function drawReads(S, box) {
   /* the number alone on the right; which goal it is ('December goal') goes in the small line under the name */
   box.replaceChildren(h('ul', { class: 'st7-list' }, rows.map(([k, g]) => {
     const sp = g && g.value != null ? splitGoal(g.name) : null;
-    const where = g ? [sp && sp.label, RUNG[g.rung] && (sp && sp.label ? RUNG[g.rung].toLowerCase() : RUNG[g.rung])].filter(Boolean).join(', ') : 'Did not load';
-    return h('li', null, h('span', { class: 'st7-lt' }, h('b', null, k), h('small', null, where)),
+    /* a plan's goal names itself ('December goal, the monthly plan'); a goal set here says only where it was set */
+    const plan = g && (g.rung === 'sale' || g.rung === 'month');
+    const where = !g ? 'Did not load' : !sp ? '' : plan ? [sp.label, RUNG[g.rung].toLowerCase()].filter(Boolean).join(', ') : RUNG[g.rung] || sp.label;
+    return h('li', null, h('span', { class: 'st7-lt' }, h('b', null, k), where ? h('small', null, where) : null),
       h('span', { class: 'st7-lv' + (sp ? '' : ' none') }, sp ? sp.value : g ? 'Not set' : 'Not loaded'));
   })));
 }
@@ -381,7 +385,7 @@ async function costsSection(S) {
 
   const fx = fixedTotal(items);
   const fixedCard = card({ id: 'st7-fixed', title: 'Fixed costs', win: items.length + ' of ' + MAX_LINES + ' lines',
-    answer: items.length ? [fx.monthly ? money(fx.monthly) + ' a month' : null, fx.pct.length ? fx.pct.join(' and ') : null, fx.other ? fx.other + (fx.other === 1 ? ' other line' : ' other lines') : null].filter(Boolean).join(', plus ') + ' comes off profit.' : 'Rent, software and team costs that profit takes off each month.',
+    answer: h('span', null, items.length ? [fx.monthly ? money(fx.monthly) + ' a month' : null, fx.pct.length ? fx.pct.join(' and ') : null, fx.other ? fx.other + (fx.other === 1 ? ' other line' : ' other lines') : null].filter(Boolean).join(', plus ') + ' comes off profit.' : 'Rent, software and team costs that profit takes off each month.', h('span', { class: 'st7-ph' }, ' ' + items.length + ' of ' + MAX_LINES + ' lines used.')),
     head: P.team ? btn('Add a cost', { icon: 'plus', kind: 'yes', disabled: items.length >= MAX_LINES, onClick: () => costSheet(null, run) }) : null });
   const acts = x => h('span', { class: 'st7-ra' }, btn('Edit', { kind: 'quiet', aria: 'Edit ' + x.name, onClick: () => costSheet(x, run) }), btn('Remove', { kind: 'quiet', aria: 'Remove ' + x.name, onClick: () => remove(x) }));
   const cols = [
