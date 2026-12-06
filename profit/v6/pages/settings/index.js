@@ -27,6 +27,7 @@ import { sectionsFor, sectionFor, GOAL_METRICS, NAMES, PLATFORM_KEYS, goalSheet,
 import { brandsRead, accountsRead, rulesRead, expensesRead, connectionsRead, storeRead, attrRead, saveGoals, saveHandsOff, saveExpenses, saveStore, saveAttr } from './reads.js';
 import { sampleWrite } from './sample.js';
 import { CSS } from './styles.js';
+import { renderV7 } from './v7.js';
 
 const query = () => new URLSearchParams(String(location.hash).split('?')[1] || '');
 function setParam(k, v) {
@@ -48,6 +49,7 @@ export default {
   render(root, ctx) {
     addStyles('st6-css', CSS);
     if (isSample()) setWriter(sampleWrite);
+    if (isV7()) { STOP = renderV7(root, ctx); return; }
     const brand = ctx.brand;
     if (!brand) { root.append(empty({ title: 'Pick a brand', text: 'Brand settings are kept per brand.', icon: 'gear' })); return; }
     let stopped = false;

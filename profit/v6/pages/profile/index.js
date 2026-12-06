@@ -22,6 +22,8 @@ import { delivery, automations, prefs, savedColumns, deleteColumns, tableName } 
 import { isSample, settingNow, saveSetting } from '../../data.js';
 import { sampleApply } from './sample.js';
 import { css } from './style.js';
+import { isV7 } from '../../look.js';
+import { profileV7 } from './v7.js';
 
 const DEVICE = 'Saved on this device.';
 const CHAN_SHORT = { in_app: 'In ' + APP_NAME, slack_dm: 'Slack', email: 'Email', push: 'Phone' };
@@ -201,6 +203,7 @@ function deliveryCard(d, ctx, { preview, client, power, morning: morning0 = null
 }
 
 function draw(el, ctx, d) {
+  if (isV7()) { profileV7(el, ctx, d); return; }
   css();
   const s = session(), me = s.me || {};
   const client = s.role === 'client';

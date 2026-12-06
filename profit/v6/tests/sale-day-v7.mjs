@@ -1,0 +1,181 @@
+// node tests/sale-day-v7.mjs (from profit/v6). Sale day in the new look (pages/sale-day/v7.js, v7-model.js, v7-style.js):
+// one question with the answer under it; break-even, hold and goal on one ladder; the check-in's call with its moves
+// and an Approve that only LINKS to the War Room check-in (the page writes nothing, never auto-scales); no call card
+// for a client or on a past day; an expired or hands-off call has no Approve; the old look is unchanged.
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { useFixtures, ok, done, NL } from './_fixtures.mjs';
+
+/* a tiny DOM, enough for h(), svgNode() and the shared tooltip wiring (the adpop-v7 test's) */
+class El {
+  constructor(tag) { this.tagName = String(tag).toUpperCase(); this.attrs = {}; this.children = []; this.style = { setProperty: (k, v) => { this.style[k] = v; } }; this.dataset = {}; this.listeners = {}; this.parent = null;
+    const cls = new Set(); this.classList = { add: c => { cls.add(c); this.attrs.class = ((this.attrs.class || '') + ' ' + c).trim(); }, remove: c => cls.delete(c), toggle: (c, on) => ((on === undefined ? !cls.has(c) : on) ? cls.add(c) : cls.delete(c)), contains: c => cls.has(c) || (this.attrs.class || '').split(' ').includes(c) }; }
+  setAttribute(k, v) { this.attrs[k] = String(v); }
+  getAttribute(k) { return k in this.attrs ? this.attrs[k] : null; }
+  hasAttribute(k) { return k in this.attrs; }
+  removeAttribute(k) { delete this.attrs[k]; }
+  append(...k) { k.forEach(c => { if (c && c.nodeType === 1) c.parent = this; }); this.children.push(...k.filter(c => c != null)); }
+  prepend(...k) { this.children.unshift(...k); }
+  replaceChildren(...k) { this.children = []; this.append(...k); }
+  after(...k) { const p = this.parent; if (!p) return; const i = p.children.indexOf(this); k.forEach(c => { if (c && c.nodeType === 1) c.parent = p; }); p.children.splice(i + 1, 0, ...k); }
+  remove() { if (this.parent) this.parent.children = this.parent.children.filter(c => c !== this); this.parent = null; }
+  get isConnected() { return true; }
+  addEventListener(t, f) { (this.listeners[t] = this.listeners[t] || []).push(f); }
+  async fire(t, e = {}) { for (const f of (this.listeners[t] || []).slice()) await f({ stopPropagation() {}, preventDefault() {}, target: this, currentTarget: this, ...e }); }
+  focus() {} matches() { return false; } getBoundingClientRect() { return { left: 0, top: 0, width: 680, height: 240 }; }
+  get clientWidth() { return 680; }
+  get nodeType() { return 1; }
+  get firstChild() { return this.children[0] || null; }
+  set innerHTML(v) { this._html = String(v); }
+  get innerHTML() { return this._html || ''; }
+  get content() { const e = new El('svg'); e._html = this._html; return { firstChild: e }; }
+  set textContent(v) { this.children = [{ nodeType: 3, text: String(v) }]; }
+  get textContent() { return this.children.map(c => (c && c.nodeType === 1 ? c.textContent : c ? c.text || '' : '')).join(''); }
+  get className() { return this.attrs.class || ''; }
+  set className(v) { this.attrs.class = v; }
+  all(fn) { const out = []; const walk = n => n.children.forEach(c => { if (c && c.nodeType === 1) { if (fn(c)) out.push(c); walk(c); } }); walk(this); return out; }
+  byClass(c) { return this.all(x => x.className.split(' ').includes(c)); }
+  querySelector(sel) { return sel.startsWith('.') ? this.byClass(sel.slice(1))[0] || null : this.all(c => c.tagName === sel.toUpperCase())[0] || null; }
+  querySelectorAll(sel) { return sel.startsWith('.') ? this.byClass(sel.slice(1)) : this.all(c => c.tagName === sel.toUpperCase()); }
+  closest() { return null; }
+}
+globalThis.document = { createElement: t => new El(t), createElementNS: (ns, t) => new El(t), createTextNode: t => ({ nodeType: 3, text: String(t) }), getElementById: () => null, body: new El('body'), head: new El('head'), documentElement: new El('html'), addEventListener() {}, removeEventListener() {}, contains: () => true, activeElement: null };
+globalThis.requestAnimationFrame = f => setTimeout(f, 0);
+globalThis.innerWidth = 1440; globalThis.innerHeight = 900; globalThis.addEventListener = () => {}; globalThis.removeEventListener = () => {};
+
+await useFixtures();
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const DIR = path.join(ROOT, 'pages', 'sale-day');
+const src = f => fs.readFileSync(path.join(DIR, f), 'utf8');
+const strip = s => s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
+const { session } = await import('../session.js');
+const VM = await import('../pages/sale-day/v7-model.js');
+const V = await import('../pages/sale-day/v7.js');
+const SD = await import('../pages/sale-day/model.js');
+const { sampleBundle } = await import('../pages/sale-day/sample.js');
+const brand = { ...session().brands.find(b => b.id === NL), tz: 'America/Chicago' };
+const look = () => { globalThis.location = { search: '?v7=1', hash: '#/', pathname: '/', href: 'http://x/?v7=1' }; };
+const draw = (b, role = 'owner') => {
+  const root = new El('div');
+  V.saleDayV7(root, { brand, setHead() {}, session: { role, asClient: false } }, b, { open() {}, redraw() {} });
+  return root;
+};
+const h2s = root => root.all(c => c.tagName === 'H2').map(c => c.textContent);
+const links = root => root.all(c => c.tagName === 'A');
+const live = (o = {}) => sampleBundle({ brand, team: true, ...o });
+
+/* ---------- the pure parts ---------- */
+await ok('answer: the MER against goal and break-even, the pace, and the check-in in one sentence', () => {
+  const s = VM.answer({ mer: 3.62, goal: 2.6, be: 2.0, pace: { ahead: 1185, tick: 0.5 }, call: { asOf: '2026-11-28T14:41:00Z', label: 'Raises allowed' }, tz: 'America/Chicago' });
+  assert.equal(s, 'Store MER is 3.62x today, over the 2.60x goal and the 2.00x break-even. Sales are $1,185 ahead of plan by now. The 8:41am check-in says raises allowed.');
+  assert.match(VM.answer({ mer: 1.5, goal: 2.6, be: 2.0, tz: 'UTC' }), /under the 2\.00x break-even/);
+  assert.match(VM.answer({ mer: 2.4, goal: 2.6, be: 2.0, hold: 2.3, tz: 'UTC' }), /over the 2\.00x break-even but under the 2\.60x goal, in the hold zone/);
+  assert.match(VM.answer({ mer: 3, goal: 2.6, be: 2, call: { asOf: '2026-11-28T14:41:00Z', label: 'Hold', expired: true }, tz: 'America/Chicago' }), /out of date: wait for the next one/);
+  assert.match(VM.answer({ mer: null, tz: 'UTC' }), /not read today yet/);
+});
+await ok('ladder: break-even, hold and goal on one scale; a hold line outside break-even..goal is dropped', () => {
+  const sb = { rows: [], live: null, max: 3.2, goal: 2.6, breakEven: 2.0 };
+  const L = VM.ladder({ sb, hold: 2.3 });
+  assert.deepEqual(L.marks.map(m => m.id), ['be', 'hold', 'goal']);
+  assert.equal(L.max, 4);
+  assert.deepEqual(VM.ladder({ sb, hold: 2.9 }).marks.map(m => m.id), ['be', 'goal']);
+  assert.deepEqual(VM.ladder({ sb: { ...sb, goal: null }, hold: null }).marks.map(m => m.id), ['be']);
+});
+await ok('hourPoints: one bar per hour through the last hour with data, running MER in the tooltip', () => {
+  const p = VM.hourPoints({ sales: [100, 0, 250, null, null], spend: [40, 10, 60] }, [2.5, null, 2.9]);
+  assert.equal(p.length, 3);
+  assert.deepEqual(p.map(x => x.label), ['12am', '1am', '2am']);
+  assert.match(p[2].tip.s, /running MER 2\.90x/);
+  assert.deepEqual(VM.hourPoints(null), []);
+});
+await ok('moveList: raises first, then cuts, then holds; approveHref is the War Room check-in link', () => {
+  const m = VM.moveList([{ objectName: 'h', kind: 'hold', action: null }, { objectName: 'c', kind: 'cut', action: {} }, { objectName: 'r', kind: 'raise', action: {} }, { kind: 'raise' }]);
+  assert.deepEqual(m.map(x => x.objectName), ['r', 'c', 'h']);
+  assert.equal(VM.approveHref('act_1', '2026-11-28T08'), '../?open=warlive&act=all&standing=2026-11-28T08&brand=act_1');
+  assert.equal(VM.callTone({ kind: 'raise' }), 'good');
+  assert.equal(VM.callTone({ kind: 'cut', expired: true }), null);
+});
+
+/* ---------- the page ---------- */
+await ok('team, sale day live: the question, the tile row, the call beside the ladder, then hours, pace, days, channels, ads', () => {
+  look();
+  const b = live();
+  assert.ok(b.call && b.moves, 'the sample has a check-in with moves');
+  const root = draw(b);
+  const t = h2s(root);
+  assert.equal(t[0], V.ASK);
+  for (const want of ['Raise, hold or cut?', 'Are we over break-even?', 'How today is building, hour by hour', 'Are we on pace for the day goal?', 'What changed today', 'Each sale day against its goal', "Where today's sales came from", 'Top ads today'])
+    assert.ok(t.includes(want), 'missing ' + want + ' in ' + JSON.stringify(t));
+  assert.ok(t.indexOf('Raise, hold or cut?') < t.indexOf('How today is building, hour by hour'), 'the call sits above the chart');
+  assert.equal(root.byClass('l7-krow').length, 1, 'one tile row');
+  assert.ok(root.byClass('sd7-say')[0].textContent.startsWith('Store MER is'), 'the answer line');
+  const ap = links(root).filter(a => /sd7-approve/.test(a.className));
+  assert.equal(ap.length, 1, 'one Approve');
+  assert.match(ap[0].getAttribute('href'), /^\.\.\/\?open=warlive&act=all&standing=/);
+  assert.match(ap[0].textContent, /Approve in the War Room/);
+  assert.match(root.textContent, /Nothing changes until someone approves/);
+  assert.match(root.textContent, /Raise 25%: \$7,500\/day to \$9,375\/day/);
+});
+await ok('a client sees the numbers but no call, no moves and no Approve', () => {
+  look();
+  const root = draw(live({ team: false }), 'client');
+  const t = h2s(root);
+  assert.ok(!t.includes('Raise, hold or cut?'));
+  assert.ok(t.includes('Are we over break-even?'));
+  assert.equal(links(root).filter(a => /sd7-approve/.test(a.className)).length, 0);
+  assert.ok(!/check-in says/.test(root.byClass('sd7-say')[0].textContent));
+});
+await ok('an expired or hands-off check-in loses its Approve', () => {
+  look();
+  for (const k of ['expired', 'handsOff']) {
+    const b = live();
+    b.call = { ...b.call, [k]: true };
+    const root = draw(b);
+    assert.ok(h2s(root).includes('Raise, hold or cut?'), k);
+    assert.equal(links(root).filter(a => /sd7-approve/.test(a.className)).length, 0, k + ': no Approve');
+  }
+});
+await ok('a past day of the sale: no call card, titles name that day', () => {
+  look();
+  const b0 = live();
+  const root = draw(sampleBundle({ brand, team: true, day: b0.sale.start }));
+  const t = h2s(root);
+  assert.ok(!t.includes('Raise, hold or cut?'));
+  assert.ok(t.some(x => /^Where sales came from on /.test(x)), JSON.stringify(t));
+});
+await ok('after the sale: the question becomes "Did the sale pay off?" and the days come first', () => {
+  look();
+  const root = draw(sampleBundle({ brand, team: true, variant: 'after' }));
+  const t = h2s(root);
+  assert.equal(t[0], V.ASK_AFTER);
+  assert.equal(t[1], 'The sale, day by day');
+});
+await ok('no sale planned: an empty state, never a blank page', () => {
+  look();
+  const root = draw({ none: true });
+  assert.match(root.textContent, /No sale in the plan/);
+});
+
+/* ---------- the rules ---------- */
+await ok('wiring: the new look only behind isV7(), before the old draw; the check-in moves are read for the new look only', () => {
+  const idx = src('index.js');
+  assert.match(idx, /if \(isV7\(\)\) \{ saleDayV7\(root, ctx, b, /);
+  assert.match(idx, /moves: isV7\(\)/);
+});
+await ok('the page writes nothing: no write.js, no fetch, no POST; Approve is a link', () => {
+  for (const f of ['v7.js', 'v7-model.js', 'v7-style.js']) {
+    const c = strip(src(f));
+    assert.ok(!/write\.js|fetch\(|method:\s*'POST'|\bpost\(/.test(c), f);
+  }
+});
+await ok('styles: every rule scoped under .l7.sd7, tokens only, no em dashes, ember only as the accent', async () => {
+  const css = (await import('../pages/sale-day/v7-style.js')).SD7_CSS.replace(/\/\*[\s\S]*?\*\//g, '');
+  const sels = css.replace(/@media[^{]*\{/g, '').split('}').map(b => b.split('{')[0].trim()).filter(Boolean);
+  assert.ok(sels.every(s => s.split(',').every(x => /^\.l7\.sd7\b/.test(x.trim()))), 'unscoped: ' + sels.filter(s => !s.split(',').every(x => /^\.l7\.sd7\b/.test(x.trim()))).slice(0, 3).join(' | '));
+  assert.ok(!/#[0-9a-f]{3,8}\b/i.test(css), 'no raw hex colors');
+  for (const f of ['v7.js', 'v7-model.js', 'v7-style.js', 'reads.js', 'sample.js', 'index.js']) assert.ok(!/\u2014/.test(src(f)), 'em dash in ' + f);
+});
+
+done('sale-day-v7');

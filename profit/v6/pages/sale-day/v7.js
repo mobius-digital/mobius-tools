@@ -1,0 +1,303 @@
+/* Sale day on the v7 design system (profit/DESIGN.md 5i, kit/V7-PARTS.md). Drawn when html[data-look="v7"] is on;
+   the old look never reaches this file. The reads (reads.js) and the numbers (model.js) are the old look's, so the two
+   looks cannot disagree. Page plan: side-session-notes page-plan-sale-day.md.
+
+   The one question: is today's sale paying off, and should we raise, hold or cut?
+   What you do here: read store MER against break-even, hold and goal (the War Room ladder), read the check-in's call
+   and its campaign moves, and Approve them in the War Room check-in (the one approval step, with its Change Log and
+   undo). The app never raises or cuts a budget on its own, and this page sends nothing.
+
+   Top to bottom (live): the question and its answer with the sale strip (day pips open a finished day), one tile row,
+   Raise, hold or cut? beside Are we over break-even?, How today is building hour by hour, Are we on pace? beside What
+   changed today, The sale day by day, Where today's sales came from, Top ads today. A client never sees the call card
+   or the since check-in row. After the sale the day table comes second. */
+
+import { h, ic } from '../../kit/v7-dom.js';
+import { addStyles } from '../../kit.js';
+import { card, tile, btn, stateChip, stateBox, barChart, table7, withTable, metricPop, statGrid, stackBar, adTile, adWall } from '../../kit/v7.js';
+import { headSource, headAsOf, SHELF } from '../../heads.js';
+import { fmtValue } from '../../fmt.js';
+import * as M from '../../metrics.js';
+import * as SD from './model.js';
+import { answer, ladder, hourPoints, moveList, approveHref, callTone } from './v7-model.js';
+import { SD7_CSS } from './v7-style.js';
+import { APP_NAME } from '../../config.js';
+
+export const ASK = "Is today's sale paying off, and should we raise, hold or cut?";
+export const ASK_AFTER = 'Did the sale pay off?';
+export function styles() { addStyles('sd7-css', SD7_CSS); }
+
+/* ---------- formats ---------- */
+const okN = v => v != null && v !== '' && isFinite(+v);
+const usd = v => (okN(v) ? fmtValue(Math.round(+v), 'money') : 'No data');
+const val = (m, f) => (m && okN(m.value) ? fmtValue(+m.value, f || m.format) : 'No data');
+const SRC = { shopify: 'shopify', triple_whale: 'tw', meta: 'meta', google: 'google', klaviyo: 'klaviyo' };
+const srcOf = m => (m && m.source && SRC[m.source.id]) || null;
+const pctOf = (v, max) => (max > 0 && okN(v) ? Math.max(0, Math.min(100, (+v / max) * 100)) : 0);
+const isPhone = () => { try { return matchMedia('(max-width: 600px)').matches; } catch { return false; } };
+const CH_COLOR = { meta: 'var(--meta)', google: 'var(--google)', email: 'var(--email)', amazon: 'var(--amz)', tiktok: 'var(--tts)', direct: 'var(--direct)' };
+const grid = (...kids) => h('div', { class: 'sd7-grid' }, ...kids.filter(Boolean));
+const w = (n, el) => { if (el) el.classList.add('sd7-w' + n); return el; };
+const note = text => (text ? h('p', { class: 'sd7-note' }, text) : null);
+
+/** The page. b: the bundle (reads.js); open(date) shows a sale day; redraw(fresh) reads again. */
+export function saleDayV7(root, ctx, b, { open, redraw } = {}) {
+  styles();
+  const brand = ctx.brand, tz = brand.tz;
+  const at = b.asOf || (b.isToday && b.hours && b.hours.asOf) || null;
+  const src = [headSource({ id: 'triple_whale', name: 'Sale day reads', asOf: at, shelf: SHELF.live })];
+  ctx.setHead({ asOf: headAsOf(src), sources: src });
+  if (b.none) {
+    root.replaceChildren(page(ask(ASK, null), stateBox({ kind: 'empty', title: 'No sale in the plan', text: "Sale day reads a brand's sale against its plan by the hour. This brand has no sale planned yet. Plan one on Plan > Calendar." })));
+    return;
+  }
+  const st = SD.dayOf(b.sale, b.today);
+  const team = !!(b.team ?? (ctx.session && ctx.session.role !== 'client' && !ctx.session.asClient));
+  const dayWords = b.isToday ? 'Today' : SD.dayName(b.day);
+  const before = st.state === 'before';
+  const sb = SD.scoreboard({ day: b.dayM.mer, sale: b.saleM.mer, since: sinceOf(b, team, tz), goal: b.goal && b.goal.value, breakEven: b.breakEven && b.breakEven.value, isToday: b.isToday, dayLabel: dayWords, team, before });
+  const hold = b.war && b.war.ladder ? b.war.ladder.hold : null;
+  const L = ladder({ sb, hold });
+  const dp = SD.dayPlanFor(b.war, b.day, b.today);
+  const share = b.isToday ? SD.dayShare(Date.now(), tz) : null;
+  const sp = before ? null : SD.salesPace({ sales: b.dayM.sales.value, goal: dp.goal, planNow: dp.planNow });
+  const pp = before ? null : SD.spendPace({ spend: b.dayM.spend.value, budget: dp.budget, dayShare: share });
+  const showCall = team && b.isToday && st.state === 'live';
+  const say = answer({ mer: b.dayM.mer.value, goal: b.goal && b.goal.value, be: b.breakEven && b.breakEven.value, hold, pace: sp, call: showCall ? b.call : null, tz, state: st.state, isToday: b.isToday, dayWords });
+  const C = { b, ctx, st, team, dayWords, L, sp, pp, dp, share, open, tz };
+
+  const head = ask(st.state === 'after' ? ASK_AFTER : ASK, say, strip(C));
+  const tiles = tileRow(C);
+  const pair1 = showCall ? grid(w(7, callCard(C)), w(5, ladderCard(C))) : grid(w(6, ladderCard(C)), w(6, paceCard(C)));
+  const hours = hoursCard(C);
+  const pair2 = showCall ? grid(w(6, paceCard(C)), w(6, changesCard(C, true))) : grid(w(12, changesCard(C)));
+  const days = daysCard(C), chans = channelsCard(C), ads = adsCard(C);
+  const order = st.state === 'after' ? [head, days, tiles, pair1, hours, chans, pair2, ads] : [head, tiles, pair1, hours, pair2, days, chans, ads];
+  root.replaceChildren(page(...order));
+}
+
+const page = (...kids) => h('div', { class: 'l7 sd7' }, ...kids.filter(Boolean));
+const ask = (q, say, extra) => h('div', { class: 'sd7-ask' }, h('h2', { class: 'sd7-q' }, q), say ? h('p', { class: 'sd7-say' }, say) : null, extra || null);
+
+/** Since the last check-in (team, today, a check-in made today and not expired): the old look's rule. */
+function sinceOf(b, team, tz) {
+  return team && b.isToday && SD.checkInToday(b.call, b.today, tz) && b.war.live && b.war.live.date === b.today
+    ? SD.sinceWindow(b.war.live.hours, Date.parse(b.call.asOf), tz) : null;
+}
+
+/* ---------- the sale strip ---------- */
+function strip({ b, st, ctx, open, tz }) {
+  const name = SD.saleName(b.war, b.day);
+  const pips = SD.pips(b.sale, b.today, b.day).map(p => {
+    const label = `Day ${p.n}, ${p.label}${p.state === 'today' ? ', today' : p.state === 'future' ? ', not started' : ''}`;
+    const el = h('button', { type: 'button', class: 'sd7-pip ' + p.state + (p.on ? ' on' : ''), 'aria-pressed': String(p.on), 'aria-label': label, title: p.label, disabled: p.state === 'future' ? '' : null }, String(p.n));
+    if (p.state !== 'future') el.addEventListener('click', () => open && open(p.date));
+    return el;
+  });
+  const back = !b.isToday && st.state === 'live' ? btn('Back to today', { icon: 'back', onClick: () => open && open(b.today) }) : null;
+  return h('div', { class: 'sd7-strip' },
+    h('span', { class: 'sd7-sale' }, ic('flame'), h('b', null, name), h('span', null, st.label)),
+    pips.length ? h('div', { class: 'sd7-pips', role: 'group', 'aria-label': 'Sale days' }, pips) : null,
+    back,
+    !b.isToday ? h('span', { class: 'sd7-meta' }, 'Showing ', h('b', null, SD.dayName(b.day))) : null,
+    st.state !== 'after' ? h('span', { class: 'sd7-meta', title: 'Brand time' }, ic('clock'), SD.clock(Date.now(), tz) + ' brand time') : null,
+    h('span', { class: 'sd7-meta' }, 'Credited sales: ' + SD.attrWords(ctx.attribution)));
+}
+
+/* ---------- one tile row ---------- */
+function tileRow({ b, sp, pp, dp, dayWords }) {
+  const D = b.dayM, win = dayWords + (b.isToday ? ' so far' : '');
+  const pop = (title, m, rows, text) => () => metricPop({ title, value: val(m), win, rows: rows.filter(Boolean), text: text || (m && m.stateNote) || null });
+  const paceChip = sp && okN(sp.ahead) ? stateChip(sp.ahead >= 0 ? 'good' : 'bad', (sp.ahead >= 0 ? 'Ahead ' : 'Behind ') + usd(Math.abs(sp.ahead))) : null;
+  const sub = node => (node ? h('div', { class: 'sd7-tsub' }, node) : null);
+  const spendWord = pp && okN(pp.value) && okN(dp.budget) && dp.budget > 0 ? Math.round((pp.value / dp.budget) * 100) + '% of the day budget' : null;
+  const scope = M.scopeOf(D.sales).label;
+  return h('div', { class: 'l7-krow sd7-krow' },
+    tile({ label: 'Store sales', value: D.sales.value, fmt: v => usd(v), src: srcOf(D.sales), win, sub: sub(paceChip),
+      onClick: pop('Store sales', D.sales, [['Scope', scope], sp ? ['Day goal', usd(sp.max)] : null, sp && okN(sp.tick) ? ['Plan by now', usd(sp.tick)] : null], 'Store sales are the store\'s own orders less tax. ' + (sp ? sp.text : '')) }),
+    tile({ label: 'Ad spend', value: D.spend.value, fmt: v => usd(v), win, sub: sub(spendWord ? h('span', { class: 'sd7-quiet' }, spendWord) : null),
+      onClick: pop('Ad spend', D.spend, ((D.spend.breakdown && D.spend.breakdown.rows) || []).filter(r => !r.negative).map(r => [r.label, usd(r.value)]), 'Spend is each platform\'s own. ' + (pp ? pp.text : '')) }),
+    tile({ label: 'Orders', value: D.orders.value, fmt: v => fmtValue(v, 'count'), src: srcOf(D.orders), win, onClick: pop('Orders', D.orders, [['AOV', val(D.aov)]]) }),
+    tile({ label: 'AOV', value: D.aov.value, fmt: v => fmtValue(v, 'money_precise'), src: srcOf(D.aov), win, onClick: pop('AOV', D.aov, [['Orders', val(D.orders)], ['Store sales', val(D.sales)]]) }),
+    tile({ label: 'CAC', value: D.cac.value, fmt: v => fmtValue(v, 'money_precise'), win, sub: sub(okN(D.newCustomers.value) ? h('span', { class: 'sd7-quiet' }, fmtValue(D.newCustomers.value, 'count') + ' new customers') : null),
+      onClick: pop('CAC', D.cac, [['New customers', val(D.newCustomers)], ['Ad spend', val(D.spend)]], 'Cost to get a new customer: all ad spend over new customers.') }),
+    tile({ label: 'New customer MER', value: D.ncMer.value, fmt: v => SD.merText(v), src: 'tw', win, onClick: pop('New customer MER', D.ncMer, [['New customers', val(D.newCustomers)]], 'New customer sales over all ad spend.') }));
+}
+
+/* ---------- Raise, hold or cut? (team, today) ---------- */
+function callCard({ b, ctx, tz }) {
+  const c = b.call;
+  const el = card({ title: 'Raise, hold or cut?', win: c && c.asOf ? 'Check-in ' + SD.clock(Date.parse(c.asOf), tz) : 'Today', cls: 'sd7-call' });
+  if (!c) {
+    el.append(stateBox({ kind: 'empty', title: 'No check-in yet today', text: 'The first check-in runs at 8am Central, then every few hours. The ladder beside this reads live.' }));
+    return el;
+  }
+  const tone = callTone(c);
+  const next = c.expiresAt ? SD.clock(Date.parse(c.expiresAt), tz) : null;
+  el.append(h('div', { class: 'sd7-verdict' },
+    h('span', { class: 'sd7-word' + (tone ? ' ' + tone : '') }, tone ? ic(tone === 'good' ? 'arrow-up' : 'arrow-down') : null, c.expired ? 'Old read' : c.label || 'Hold'),
+    h('span', { class: 'sd7-quiet' }, c.expired ? 'Wait for the next check-in' : next ? 'Next check-in ' + next : '')));
+  if (c.reason) el.append(h('p', { class: 'sd7-reason' }, c.reason));
+  if (c.facts && c.facts.length) el.append(statGrid(c.facts.map(f => ({ label: f.label, value: f.value }))));
+  const list = moveList(b.moves && b.moves.calls);
+  const moves = list.filter(x => x.action && !x.expired && !x.handsOff);
+  if (list.length) {
+    el.append(h('h3', { class: 'sd7-h3' }, moves.length ? `${moves.length} ${moves.length === 1 ? 'move waits' : 'moves wait'} on your approval` : 'Campaigns in this check-in'),
+      h('ul', { class: 'sd7-moves' }, list.map(x => {
+        const t = x.action ? callTone(x) : null;
+        return h('li', { class: x.action ? 'mv' : 'hold' },
+          h('span', { class: 'sd7-mv-n' }, h('b', { title: x.objectName }, x.objectName), h('small', null, x.reason || '')),
+          h('span', { class: 'sd7-mv-a' }, x.action ? stateChip(t, x.action.summary || x.label) : h('span', { class: 'sd7-quiet' }, x.label || 'Hold')));
+      })));
+  }
+  const slug = encodeURIComponent(ctx.brand.slug || '');
+  const foot = h('div', { class: 'sd7-foot' });
+  if (c.handsOff) foot.append(note('Hands off this brand: the check-in reads it, nobody moves its budgets here.'));
+  else if (c.expired) foot.append(note('This check-in is out of date (the next one is due, or a budget changed since). Its moves wait for the next read.'));
+  else {
+    foot.append(h('a', { class: 'l7-btn yes sd7-approve', href: approveHref(ctx.brand.id, b.moves && b.moves.slot), target: '_blank', rel: 'noopener' }, ic('check'), h('span', null, moves.length ? 'Approve in the War Room' : 'Open the check-in')));
+  }
+  foot.append(h('a', { class: 'l7-btn', href: `#/brand/${slug}/ads/meta` }, h('span', null, 'Open Ads')));
+  el.append(foot, note('Nothing changes until someone approves. ' + APP_NAME + ' never raises or cuts a budget on its own; each move is logged in Changes with undo.'));
+  return el;
+}
+
+/* ---------- Are we over break-even? (the ladder) ---------- */
+function ladderCard({ b, L, ctx }) {
+  const scope = M.scopeOf(b.dayM.mer).label;
+  const el = card({ title: 'Are we over break-even?', win: 'Store MER', cls: 'sd7-lad' });
+  const P = v => pctOf(v, L.max) + '%';
+  const tone = r => (r.status === 'Over goal' ? 'good' : r.status === 'Under break-even' ? 'bad' : null);
+  const row = r => h('div', { class: 'sd7-lrow' + (r.thick ? ' thick' : '') },
+    h('div', { class: 'sd7-ll' }, h('b', null, r.label)),
+    h('div', { class: 'sd7-lt' },
+      h('div', { class: 'sd7-track' },
+        r.tooFew || r.value == null ? h('span', { class: 'sd7-few' }, r.tooFew ? 'Too few orders yet' : r.stateNote || 'No data')
+          : h('i', { class: 'sd7-fill' + (tone(r) ? ' ' + tone(r) : ''), style: `width:${P(r.value)}` }),
+        L.marks.map(m => h('i', { class: 'sd7-tk ' + m.id, style: `left:${P(m.value)}`, 'aria-hidden': 'true' })))),
+    h('div', { class: 'sd7-lv' }, h('b', { class: 'l7-num' }, r.value == null ? '' : SD.merText(r.value)), r.status ? stateChip(tone(r), r.status) : null),
+    r.sub ? h('small', { class: 'sd7-lsub' }, r.sub) : null);
+  if (L.marks.length) el.append(h('div', { class: 'sd7-marks', 'aria-hidden': 'true' }, h('span'), h('div', { class: 'sd7-mk-row' }, L.marks.map((m, i) => h('span', { class: 'sd7-mk ' + m.id + (pctOf(m.value, L.max) > 78 ? ' left' : ''), style: `left:${P(m.value)};--row:${L.marks.length - 1 - i}` }, `${m.label} ${SD.merText(m.value)}`))), h('span')));
+  el.append(h('div', { class: 'sd7-ladder', role: 'list', 'aria-label': 'Store MER against ' + L.marks.map(m => `${m.label.toLowerCase()} ${SD.merText(m.value)}`).join(', ') }, L.rows.map(r => { const x = row(r); x.setAttribute('role', 'listitem'); return x; })));
+  if (L.live) el.append(h('div', { class: 'sd7-ladder sd7-live', role: 'list', 'aria-label': 'Triple Whale live since the check-in, every channel, not store MER' }, (x => { x.setAttribute('role', 'listitem'); return x; })(row(L.live))));
+  el.append(h('div', { class: 'sd7-axis', 'aria-hidden': 'true' }, h('span'), h('div', null, h('span', null, '0x'), h('span', null, SD.merText(L.max))), h('span')));
+  const slug = encodeURIComponent((ctx.brand && ctx.brand.slug) || '');
+  el.append(note(`MER = store sales over all ad spend, ${scope.toLowerCase()}. Under break-even the sale loses money on its ads; between the hold line and the goal, hold; over the goal, raises are allowed.`));
+  if (!L.marks.some(m => m.id === 'goal')) el.append(h('p', { class: 'sd7-note' }, 'No MER goal set for this brand. ', h('a', { href: `#/brand/${slug}/settings/index` }, 'Set a goal')));
+  return el;
+}
+
+/* ---------- How today is building ---------- */
+function hoursCard({ b, dayWords }) {
+  const d = b.hours || {};
+  const el = card({ title: b.isToday ? 'How today is building, hour by hour' : 'How ' + dayWords + ' built, hour by hour', win: (d.source && d.source.name) || 'Triple Whale', cls: 'sd7-hours' });
+  if (!Array.isArray(d.sales)) { el.append(stateBox({ kind: d.state === 'error' ? 'error' : 'empty', title: d.state === 'error' ? 'Hours did not load' : 'No hours for this day', text: d.stateNote || 'Hourly sales are kept only for some past days. The day table below has the whole day.' })); return el; }
+  const mer = d.mer ? M.rebaseMer(d.mer, b.dayM.mer.value).mer : null;
+  const pts = hourPoints(d, mer);
+  if (!pts.length) { el.append(stateBox({ kind: 'empty', title: 'No sales yet', text: 'The first hour with a sale shows here.' })); return el; }
+  const best = pts.reduce((a, p) => (p.value > a.value ? p : a), pts[0]);
+  const lastM = [...pts].reverse().find(p => p.mer != null);
+  el.querySelector('.l7-card-h').after(h('p', { class: 'l7-ans' }, `Best hour so far: ${best.tip.t}, ${usd(best.value)}.` + (lastM ? ` Running store MER ${SD.merText(lastM.mer)} at ${lastM.label}.` : '')));
+  const chart = barChart({ points: pts.map(p => ({ label: p.label, value: p.value, tip: p.tip })), axis: v => (v >= 1000 ? '$' + Math.round(v / 100) / 10 + 'K' : '$' + Math.round(v)), bestLabel: 'Best hour', height: isPhone() ? 180 : 240, labelEvery: isPhone() ? 6 : 3 });
+  el.append(withTable(chart, { cols: [{ key: 'label', label: 'Hour', keep: true }, { key: 'sales', label: 'Store sales', num: true, keep: true, fmt: usd }, { key: 'spend', label: 'Ad spend', num: true, fmt: usd }, { key: 'mer', label: 'Running MER', num: true, keep: true, fmt: v => (v == null ? '' : SD.merText(v)) }], rows: pts }));
+  el.append(note('Bars: store sales in each hour, brand time. Running MER is store sales so far over ad spend so far, matched to the day\'s store MER.'));
+  return el;
+}
+
+/* ---------- Are we on pace? ---------- */
+function paceCard({ b, st, sp, pp, dayWords }) {
+  const el = card({ title: 'Are we on pace for the day goal?', win: dayWords + (b.isToday ? ' so far' : ''), cls: 'sd7-pace' });
+  if (st.state === 'before') { el.append(stateBox({ kind: 'empty', title: `The sale starts ${SD.monthDay(b.sale.start)}`, text: 'Pace against the day goals starts then.' })); return el; }
+  const bar = (title, p, tickWord, ahead) => h('div', { class: 'sd7-pb' },
+    h('div', { class: 'sd7-pb-h' }, h('span', null, title), p ? h('b', { class: 'l7-num' }, usd(p.value)) : null),
+    p ? h('div', { class: 'sd7-track big' },
+      h('i', { class: 'sd7-fill' + (ahead == null ? '' : ahead ? ' good' : ' bad'), style: `width:${pctOf(p.value, p.max)}%` }),
+      okN(p.tick) ? h('i', { class: 'sd7-tk now', style: `left:${pctOf(p.tick, p.max)}%`, title: tickWord }) : null) : null,
+    h('p', { class: 'sd7-pb-t' }, p ? p.text : 'No day goal in the sale plan.'));
+  el.append(bar('Sales against the day goal', sp, 'Plan by now', sp && okN(sp.ahead) ? sp.ahead >= 0 : null),
+    bar('Ad spend against the day budget', pp, 'Share of the day gone', null));
+  el.append(note(b.isToday ? 'The tick on each bar is where the plan says we should be by now. Budgets move only through the check-in.' : 'A closed day: the whole day against its goal and budget.'));
+  return el;
+}
+
+/* ---------- What changed today ---------- */
+function changesCard({ b, ctx, tz, dayWords }, paired = false) {
+  const el = card({ title: b.isToday ? 'What changed today' : 'What changed on ' + dayWords, win: paired ? 'The 6 newest' : 'The 8 newest', cls: 'sd7-chg' });
+  const n = paired ? 6 : 8;
+  const rows = SD.recentChanges(b.changes && b.changes.rows, n);
+  if (b.changes && b.changes.state === 'error') el.append(stateBox({ kind: 'error', title: 'Changes did not load', text: b.changes.stateNote || 'Try again.' }));
+  else if (!rows.length) el.append(stateBox({ kind: 'empty', title: 'No changes on this day', text: 'Budget, ad and email changes show here as they happen.' }));
+  else el.append(h('ol', { class: 'sd7-chl' }, rows.map(r => h('li', null, h('time', { datetime: r.at }, SD.clock(Date.parse(r.at), tz)), h('span', { class: 'sd7-chs' }, h('span', null, M.wholeMoney(r.summary)), r.actor ? h('small', null, r.actor) : null)))));
+  el.append(h('div', { class: 'sd7-foot' }, h('a', { class: 'l7-btn', href: `#/brand/${encodeURIComponent(ctx.brand.slug || '')}/changes/index` }, h('span', null, 'All changes'), ic('chevron-right'))));
+  return el;
+}
+
+/* ---------- The sale, day by day ---------- */
+function daysCard({ b, st, open }) {
+  const T = SD.dayTable({ plan: b.war.plan, sales: b.saleM.sales.series, spend: b.saleM.spend.series, today: b.today, sale: b.sale });
+  const goalNote = b.goal && okN(b.goal.value) ? `MER goal ${SD.merText(b.goal.value)}` : 'No MER goal set';
+  const el = card({ title: st.state === 'after' ? 'The sale, day by day' : 'Each sale day against its goal', win: `${SD.monthDay(b.sale.start)} to ${SD.monthDay(b.sale.end)}`, cls: 'sd7-days',
+    answer: T.total.gapDays ? `Finished days are ${T.total.gap >= 0 ? usd(T.total.gap) + ' over' : usd(-T.total.gap) + ' under'} their goals at ${SD.merText(T.total.mer)} MER so far. ${goalNote}.` : `No finished sale day yet. ${goalNote}.` });
+  const gapCell = (v, r) => (v == null || r.future ? '' : r.today ? h('span', { class: 'sd7-quiet' }, (v >= 0 ? '+' : '-') + usd(Math.abs(v)) + ' so far') : stateChip(v >= 0 ? 'good' : 'bad', (v >= 0 ? 'Up ' : 'Down ') + usd(Math.abs(v))));
+  const rows = T.rows.map(r => ({ ...r, name: r.label + (r.today ? ', today' : '') }));
+  el.append(table7({ cols: [
+    { key: 'name', label: 'Day', keep: true, sort: false, fmt: (v, r) => (r.date === b.day ? v + ' (showing)' : v) },
+    { key: 'goal', label: 'Goal', num: true, sort: false, fmt: usd },
+    { key: 'actual', label: 'Actual', num: true, sort: false, keep: true, fmt: (v, r) => (r.future ? '' : usd(v)) },
+    { key: 'gap', label: 'Gap', num: true, sort: false, keep: true, fmt: gapCell },
+    { key: 'spend', label: 'Spend', num: true, sort: false, fmt: (v, r) => (r.future ? '' : usd(v)) },
+    { key: 'mer', label: 'MER', num: true, sort: false, fmt: (v, r) => (r.future ? '' : SD.merText(v)) },
+  ], rows, onRow: r => { if (!r.future && open) open(r.date); },
+  total: { name: 'Total', goal: T.total.goal, actual: T.total.actual, gap: T.total.gap, spend: T.total.spend, mer: T.total.mer, future: false, today: false } }));
+  el.append(note((T.total.gapDays ? `Total gap counts the ${T.total.gapDays} finished ${T.total.gapDays === 1 ? 'day' : 'days'} only${T.rows.some(r => r.today) ? ', not today so far' : ''}. ` : '') + 'Open a day to read it.' + (b.saleM.spend.seriesNote ? ' ' + b.saleM.spend.seriesNote + '.' : '')));
+  return el;
+}
+
+/* ---------- Where today's sales came from ---------- */
+function channelsCard({ b, ctx, dayWords }) {
+  const spend = b.dayM.spend, store = b.dayM.sales, nc = b.dayM.newCustomers;
+  const spendRows = spend.breakdown ? spend.breakdown.rows.filter(r => !r.negative).map(r => ({ id: r.id, label: r.label, value: r.value })) : [];
+  const storeOff = store.state === 'not_connected' || store.state === 'error';
+  const NAME = { meta: 'Meta', google: 'Google', tiktok: 'TikTok' };
+  const fails = Array.isArray(b.spendFails) && b.spendFails.length ? b.spendFails : (spend.missing || []).map(id => NAME[id] || id);
+  const t = M.sourceRows({ spend: spendRows, credit: storeOff ? [] : (b.credit && b.credit.rows) || [], store: storeOff ? null : store.value, newCustomers: storeOff ? null : nc.value, outside: ['amazon'] });
+  const el = card({ title: b.isToday ? "Where today's sales came from" : 'Where sales came from on ' + dayWords, win: SD.attrWords(ctx.attribution), cls: 'sd7-ch',
+    answer: t.rows.length && okN(t.total.sales) ? `${usd(t.total.sales)} in store sales on ${usd(t.total.spend)} of ad spend. The rows add up to the store.` : null });
+  if (!t.rows.length) { el.append(stateBox({ kind: 'empty', title: 'No spend and no sales on this day' })); return el; }
+  const slug = encodeURIComponent(ctx.brand.slug || '');
+  const parts = t.rows.filter(r => !r.outside && okN(r.sales) && r.sales > 0).map(r => ({ label: r.label, value: r.sales, color: CH_COLOR[r.id] || 'var(--direct)' }));
+  if (parts.length > 1 && parts.length <= 6) el.append(stackBar({ parts, fmt: usd, label: 'Share of store sales' }));
+  el.append(table7({ cols: [
+    { key: 'label', label: 'Channel', keep: true },
+    { key: 'spend', label: 'Ad spend', num: true, fmt: v => (v == null ? '' : usd(v)) },
+    { key: 'sales', label: 'Credited sales', num: true, keep: true, fmt: v => (v == null ? '' : usd(v)) },
+    { key: 'salesShare', label: 'Share of store', num: true, fmt: v => (v == null ? '' : Math.round(v * 100) + '%') },
+    { key: 'roas', label: 'ROAS', num: true, keep: true, fmt: v => (v == null ? '' : SD.merText(v)) },
+  ], rows: t.rows.map(r => ({ ...r, name: r.label })), sortKey: null,
+  onRow: r => { if (['meta', 'google', 'tiktok', 'amazon'].includes(r.id)) location.hash = `#/brand/${slug}/ads/${r.id}`; },
+  total: { label: 'Store', spend: t.total.spend, sales: t.total.sales, salesShare: null, roas: null } }));
+  const notes = [];
+  if (t.over) notes.push(`Platforms claim ${usd(t.credited)}, the store sold ${usd(t.total.sales)}: ${usd(t.over)} is claimed by more than one platform.`);
+  if (fails.length) notes.push(`${fails.join(' and ')} spend did not load.`);
+  if (store.state === 'error') notes.push('Store sales did not load, so there is no remainder row.');
+  if (!b.credit || b.credit.state === 'error') notes.push('Credited sales did not load' + (b.credit && b.credit.stateNote ? ': ' + b.credit.stateNote : '') + '.');
+  if (b.credit && b.credit.pending) notes.push('Today is still being credited.');
+  notes.push('ROAS is credited sales over the channel\'s own spend. Store sales: ' + M.scopeOf(store).label.toLowerCase() + '.');
+  el.append(note(notes.join(' ')));
+  return el;
+}
+
+/* ---------- Top ads today ---------- */
+function adsCard({ b, ctx, dayWords }) {
+  const A = b.ads || {};
+  const list = SD.topAds(A.rows || [], 5);
+  const el = card({ title: b.isToday ? 'Top ads today' : 'Top ads on ' + dayWords, win: 'By credited sales', cls: 'sd7-ads' });
+  if (A.state === 'error') { el.append(stateBox({ kind: 'error', title: 'Ads did not load', text: A.stateNote || 'Try again.' })); return el; }
+  if (!list.length) { el.append(stateBox({ kind: 'empty', title: 'No ad has a credited sale yet', text: 'The first ad with a sale shows here.' })); return el; }
+  const slug = encodeURIComponent(ctx.brand.slug || '');
+  el.append(adWall(list.map((a, i) => adTile({ ad: { name: a.name, thumb: a.thumb, mediaType: a.mediaType }, best: i === 0,
+    stats: [{ label: 'Credited sales', value: usd(a.revenue) }, { label: 'ROAS', value: okN(a.roas) ? SD.merText(a.roas) : 'No data' }],
+    set: a.adsetName ? { name: a.adsetName } : null, onOpen: () => { location.hash = `#/brand/${slug}/ads/meta`; } })), { label: 'Top ads' }));
+  el.append(note('Credited sales: ' + SD.attrWords(ctx.attribution) + '. Spend: Meta.'));
+  return el;
+}

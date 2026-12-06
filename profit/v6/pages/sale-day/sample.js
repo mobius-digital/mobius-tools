@@ -156,9 +156,27 @@ export function sampleBundle({ brand, day, variant = 'live', team = true, now = 
   if (team && isToday) {
     const mins = minutesIn(now, tz);
     const atMs = mins >= 600 ? now - (mins - 521) * 60e3 : now - 100 * 60e3;
-    const c = { asOf: new Date(atMs).toISOString(), label: 'Hold', expired: false };
+    /* the shape calls.warRoomCall answers (kind, label, reason, facts, the next check-in) */
+    const c = { id: 'war:brand_northlake_golf', kind: 'raise', label: 'Raises allowed', tone: 'good', asOf: new Date(atMs).toISOString(), expiresAt: new Date(atMs + 6 * 3600e3).toISOString(), expired: false, handsOff: false,
+      reason: 'Store MER is over the 2.60x goal today and since the last check-in, so raises are allowed and cuts are held.', rule: 'Store light: the now decides',
+      facts: [{ label: 'Store MER today', value: r2(D.sales / D.spend).toFixed(2) + 'x', tone: 'good' }] };
     call = checkInToday(c, today, tz) ? c : null;
   }
-  return { war, sale, today, day: shown, isToday, dayM, saleM, hours, credit, changes, ads: { rows: ads, state: 'ok', stateNote: null, asOf }, call,
+  /* the check-in's campaign calls (calls.callFor -> warCampaignCall), the new look's moves */
+  const camp = (id, name, kind, label, reason, action) => ({ id: 'war:brand_northlake_golf:' + id, level: 'campaign', objectId: id, objectName: name, kind, label, tone: kind === 'raise' ? 'good' : kind === 'cut' ? 'bad' : 'quiet', reason, origin: 'war_room', expired: false, handsOff: false, facts: [], action });
+  const moves = call ? { slot: today + 'T' + String(hourIn(Date.parse(call.asOf), tz)).padStart(2, '0'), calls: [
+    camp('cmp_nl_bfcm', 'BFCM 2026', 'raise', 'Raise 25%', 'ROAS 3.1x today and 3.4x since the check-in, over the 2.50x line.', { kind: 'raise', summary: 'Raise 25%: $7,500/day to $9,375/day', before: 7500, after: 9375 }),
+    camp('cmp_nl_ever', 'Evergreen | CBO', 'raise', 'Raise 25%', 'ROAS 2.9x today, over the 2.50x line, with room under the Meta limit.', { kind: 'raise', summary: 'Raise 25%: $700/day to $875/day', before: 700, after: 875 }),
+    camp('cmp_nl_lead', 'Giveaway | Leads', 'hold', 'Hold', 'A leads campaign: judged on cost per lead, not ROAS.', null),
+  ] } : null;
+  /* dev only: &data=worst in the address puts realistic worst-case names on the moves, ads and changes (break-ui) */
+  if (typeof location !== 'undefined' && /[?&]data=worst/.test(String(location.hash) + String(location.search))) {
+    const LONG = 'BFCM 2026 | Advantage+ Shopping | New people, buyers excluded (Purchase 180d) | US + CA | Creator videos B';
+    if (moves) { moves.calls[0].objectName = LONG; moves.calls[1].objectName = 'Evergreen|CBO|AllProducts|Broad|Advantage+Audience|Purchase|7dClick1dView'; moves.calls[0].action.summary = 'Raise 25%: $12,480/day to $15,600/day'; }
+    if (ads[0]) ads[0].name = 'BFCM-2026_UGC_JessicaMontgomery-Fitzgerald_Hook3_RealisticReaction_4x5_v12_FINAL';
+    if (ads[0]) ads[0].adsetName = LONG;
+    if (changes.rows[0]) changes.rows[0].summary = 'Budget: campaign "' + LONG + '" budget $12,480.00/day to $15,600.00/day (+25%)';
+  }
+  return { war, sale, today, day: shown, isToday, dayM, saleM, hours, credit, changes, ads: { rows: ads, state: 'ok', stateNote: null, asOf }, call, moves,
     goal: { value: 2.6, name: 'Sale goal 2.60x', rung: 'sale' }, breakEven: { value: 2.0, name: 'Break-even 2.00x' }, spendFails: [], asOf };
 }
