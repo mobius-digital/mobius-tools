@@ -38,11 +38,13 @@ page session builds from the same parts instead of drawing its own. Everything s
 | `well(cls, ...kids)` | The sunk surface for a chart or a stack bar. Sunk is only for wells; buttons are flat. |
 | `stateChip(tone, text)` | `'good'`, `'bad'` or null. Always words plus an icon, never color alone. |
 | `btn(label, { kind, icon, onClick })` | Flat pill button: one fill, 1px border, press darkens and scales to .97. `kind: 'yes'` is the ember primary, `'ico'` is a 44px round icon button. |
-| `fig(value, fmt)` | A display number that counts up once when it comes into view. |
+| `fig(value, fmt)` | A display number, printed final from the first paint (never counts up from 0: a loading state must never read 0); lands once with a short rise. |
 | `rise(el, i)` | The element rises once when it comes into view; adds `.in`, which grows bars and gauges inside. |
 | `heroPanel({ kids, glass, chips })` | The glow panel (once per page): drifting ember lobes, grain, light or Charcoal recipe. |
 | `glass({ switcher, value, ok, fill, ticks })` | The frosted glass pinned 8px outside the hero corner: one metric the person picks, with goal and break-even ticks. Under 1000px the page shows `.l7-gchips` instead. |
 | `heroLine({ cur, prev, fmt, from, to, legend })` | This period against the last, scrub (pointer, finger, arrow keys) for a crosshair and the tooltip. |
+| `paceLine({ days, run, plan, proj, goal, fmt, axis, legend, tip, from, to })` | A month on the hero: the running total so far, the even pace to the goal, where it lands, the goal line and a today marker; scrub for a crosshair. Plan > Pace. |
+| `posNegBars({ points, axis, height, labelEvery, label })` | Bars above and below a zero line (a loss day goes red below it). Each bar is a button with a tooltip. Plan > Profit. |
 | `barChart({ points, axis, legend, inWell, onPick, height, goal })` | Bars that brighten and never lift; others dim on hover; ember on the best with a flag; dashed outline for the period before (14 bars or fewer); quiet y-axis with 3 lines; touch scrub; a click pins the bar and calls `onPick`. `points[i].next` draws a dashed future bar. `goal: { value, label }` draws a dashed ink goal line (cost to win, a target) with its words at the right end (gallery #goalbars). `bestAt: i` marks bar i in ember (the bar the page talks about, e.g. day 90) instead of the tallest. |
 | `stackBars({ series, points, axis, onPick, height, labelEvery, label })` | Columns split into parts by series (`series` = [{ id, label, color }], bottom first; `points[i].parts` = { id: number }): a channel and its parts, e.g. email inside store sales. Colored by series, never by rank, so no ember best bar; key above; same hover, scrub, focus and table view as `barChart`; without `onPick` the columns read only. |
 | `showTip(x, y, { t, v, s })` / `hideTip()` | The one chart tooltip, beside the point, instant. Use it for any custom chart. |
@@ -82,10 +84,11 @@ page session builds from the same parts instead of drawing its own. Everything s
 | `field({ label, type, value, hint, options, disabled, why, validate })` | A form field (DESIGN 5f): label above, hint, error under it with `role=alert`, checked when the field is left, `select` uses `select7`, `date` opens the calendar, `number` takes typing and arrow keys (no wheel, no drag), disabled says why. 16px on a phone. |
 | `adSetRow({ set, ads, more })` | The ad set first (DESIGN, ad set rule): `set` = { name, sub, state {tone, text}, stats [{label, src, value, tone}], call (a node: the suggested move, its own line), note, onClick } as the scorecard; `ads` = [{ name, thumb, video, tag, share (0 to 1 of the set's spend), stats [{label, value}], call (a node), onClick }] as 4:5 picture cards; `more` = { text, onClick }. A value may be a node (use `.l7-gc` with a `.l7-sr` word for a goal cell with an arrow). One column under 900px; ads scroll sideways on a phone. Stack rows in `.l7-rows`; put two cards side by side with `.l7-pair`. |
 | `statGrid(items)` | The figures for one object inside a sheet: `items` = [{ label, value (string or node), src (a source key for srcBadge), sub (a second line, e.g. what the other source claims) }] as a `dl.l7-sgrid`, two columns. Use `.l7-gc` cells for goal colors. Gallery #statgrid. |
-| `pageAsk({ q, a, src })` | A page's one question (DESIGN 5i) in bold, then what it covers in plain words (which platforms, which source); `src` = badge nodes after it. Not a card: the line a page opens on. Gallery #adwall. |
+| `pageAsk({ q, src })` | A page's one question (DESIGN 5i) in bold; `src` = badge nodes after it. The old `a` explainer line is no longer drawn (audit 12-05: it was the build brief printed on the page). Not a card. Gallery #adwall. |
 | `adTile({ ad, state, stats, set, onOpen, play })` | One ad as a picture card: `ad` = { name, thumb, mediaType 'video'\|'image'\|'carousel' } (4:5 picture, never stretched; no picture says it loads from Meta); `state` = { tone, text } in words; `stats` = up to 3 [{ label, value (string or node) }]; `set` = { name, share 0 to 1 } (the ad set first: which set, how much of it this ad carries, as a bar and words); `play(ad, done)` returns a playing frame (kit/admedia.js videoPlayer) so a video plays in place from its play mark; the whole card calls `onOpen(ad)`. Gallery #adwall. |
 | `adWall(tiles, { label })` | `adTile`s in a grid of as many 200px cards as fit (two on a phone), `role=list`. Show whole rows first (columns x 2) and a Show all button. Gallery #adwall. |
-| `withTable(chart, { cols, rows, total })` | The Chart / Table switch every chart carries (DESIGN 5g). The table is a compact `table7`, built only when asked for. |
+| `withTable(chart, { cols, rows, total })` | The Chart / Table switch every chart carries (DESIGN 5g). The table is a compact `table7`, built only when asked for, never clipped in a nested scroll. Inside a card the switch docks itself into the card head (right side); do not move it by hand. |
+| `splitRows([{ title, parts, fmt }])` | Several splits as titled rows in ONE card (new vs returning, where it sold), so no card holds just two numbers (DESIGN 5i). |
 | `channelLines({ series, labels, fmt, axis })` | One line per channel (Meta, Google, Email, Amazon `--amz`, TikTok Shop `--tts`), one y-axis, a legend, one crosshair naming every channel. |
 | `STATES` / `stateParam()` / `byState(draw, states)` | `?state=empty` (filtered, loading, stale, error, noaccess) in the address makes a card show that state, for review. |
 
@@ -115,3 +118,15 @@ Press = scale(.97) in 100ms (rows .985). Hover brightens, never lifts. Menus and
 .95, 180ms in and 126ms out; sheets 260 / 182. Cards are visible in their first paint; only bars and gauges grow in, once.
 Reduced motion keeps press as a tint and lands numbers final; reduced transparency makes the glass solid; the glass never
 tilts.
+
+## Frame pass (audit 2026-12-05): what every page gets without asking
+- The Chart / Table switch docks into its card's head row. One per head (the card's first chart).
+- A card's window pill hides when it repeats the top bar's date chip (shell writes `<html data-page-win>`) or a pill already shown higher on the page. Pass `win` only when a card covers other dates.
+- Charts paint at full size from the first frame. Only a chart on screen when drawn grows in (`.arm` then `.in`).
+- x labels thin themselves to the width (`fitLabels`); the last label always shows.
+- Tiles: label, number, sub line top-aligned; labels in one row share one height. A tile inside a card is drawn flat (a hairline stat), never a box in a box. Hero tiles excepted.
+- Source badges on a phone show the short name (TW, Meta, Shopify), never a bare dot.
+- An ad with no picture shows its own words on a toned panel (`.l7-nopic`).
+- Text blocks that sit straight in a card (`p`, footnotes) take the card head's 12px inset.
+- Table captions are for screen readers only; the card title says what the table is.
+- Send a note lives in the rail foot, the profile menu and the top of the phone More sheet; never floating.

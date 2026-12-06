@@ -58,7 +58,7 @@ a.rp7-step:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 .rp7-w12 { grid-column: span 12; } .rp7-w7 { grid-column: span 7; } .rp7-w5 { grid-column: span 5; }
 .rp7-col { display: flex; flex-direction: column; gap: var(--gap); min-width: 0; }
 
-/* How we read it: the one place the brand color leads a card (an ember rule, the send button) */
+/* Summary: the one place the brand color leads a card (an ember rule, the send button) */
 .rp7-readc { box-shadow: inset 0 3px 0 var(--ember), var(--sh-card, none); }
 .rp7-read { padding: 0 12px 4px; max-width: 68ch; }
 .rp7-read p { margin: 0 0 12px; font-size: 16px; line-height: 1.6; color: var(--ink); text-wrap: pretty; }

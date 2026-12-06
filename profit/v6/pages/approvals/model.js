@@ -97,7 +97,7 @@ export const POSTED_LINE = 'Posted to the team channel. Use Do not send to clear
 export function statusOf(i) {
   if (i.posted) return { tone: 'quiet', text: 'Posted to the team channel' };
   if (i.status === 'error') return { tone: 'bad', text: 'Send failed' };
-  if (i.kind === 'report' && !readApproved(i.read)) return { tone: 'warn', text: i.read && i.read.status === 'drafted' ? 'Read needs approval' : 'Needs how we read it' };
+  if (i.kind === 'report' && !readApproved(i.read)) return { tone: 'warn', text: i.read && i.read.status === 'drafted' ? 'Summary needs approval' : 'Needs a summary' };
   if (i.hold) return { tone: 'warn', text: 'Check the numbers' };
   if (i.none) return { tone: 'quiet', text: 'No client channel' };
   return { tone: 'warn', text: 'Waiting' };

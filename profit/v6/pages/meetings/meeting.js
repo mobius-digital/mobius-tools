@@ -490,7 +490,7 @@ function controller(root, ctx, kind) {
         tile(f.mer, 'store_mer', { goal: merGoal, foot: merGoal && merGoal.value != null ? merGoal.name : 'No goal set' }),
         tile(f.nc, 'new_customers', { foot: 'Report as sent' }),
         tile(f.ncCost, 'cac', { goal: cacGoal, foot: cacGoal && cacGoal.value != null ? cacGoal.name : 'Ad spend / new customers' })),
-        r.summary ? h('div', { class: 'mt-read' }, h('b', null, 'How we read it. '), r.summary) : null);
+        r.summary ? h('div', { class: 'mt-read' }, h('b', null, 'Summary. '), r.summary) : null);
     });
 
     const platBlock = later({ title: 'By platform', source: 'Spend: each platform · Sales: Triple Whale last platform click' }, x.rep, r => {

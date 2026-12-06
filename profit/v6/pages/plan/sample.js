@@ -27,8 +27,14 @@ export function sampleForecast(act, { mtd, last7, plan, day } = {}) {
 
 const HIST = [[1.0, 1.0], [0.92, 0.9], [0.71, 0.74], [0.64, 0.66], [0.6, 0.62], [0.66, 0.66], [0.58, 0.61], [0.55, 0.57]];
 /** /api/plan?act&month: planned (a goal typed for that month), the goals and the past months. */
-export function samplePlanAnswer(act, month) {
-  const planned = act !== SS;
+/* Goals saved on Plan in the sample world (PUT /api/plan sends nothing there): kept for the tab's life so a save shows. */
+const SAVED = new Map();
+export function sampleSaveGoals(act, month, g) { SAVED.set(act + '|' + month, { sales: +g.sales, spend: g.spend != null ? +g.spend : null, amer: g.amer != null ? +g.amer : null, derive: g.derive || 'mer' }); }
+export function samplePlanAnswer(act, month, today = null) {
+  const cur = today ? today.slice(0, 7) : month;
+  const saved = SAVED.get(act + '|' + month) || null;
+  /* the current month is planned for two of the three brands; a month ahead only once somebody saves it */
+  const planned = !!saved || (act !== SS && month <= cur);
   const base = act === CK ? { sales: 48000, spend: 24000 } : act === SS ? { sales: 120000, spend: 36000 } : { sales: 380000, spend: 105000 };
   /* the live shape: 8 months ENDING at the month asked (that one partial), an empty month as { month, empty: true } */
   let m = month;
@@ -37,7 +43,17 @@ export function samplePlanAnswer(act, month) {
   const history = [row(month, 0.03, 0.03, true)];
   for (const [s, p] of HIST.slice(0, 6)) { m = prevMonth(m); history.push(row(m, s, p, false)); }
   m = prevMonth(m); history.push({ month: m, empty: true });
-  return { account: { act_id: act }, month, status: 'current', planned, goals: planned ? { ...base } : null, history };
+  const status = month < cur ? 'past' : month === cur ? 'current' : 'future';
+  const goals = saved ? { sales: saved.sales, spend: saved.spend, amer: saved.amer } : planned ? { ...base, amer: r2(base.sales / base.spend) } : null;
+  /* what the data says (the worker's ctx): returning orders a day and acquisition MER from the last 28 days, the
+     revenue basis from the last complete month */
+  const last = history.find(r => !r.partial && !r.empty);
+  const ctx = { days_in_month: monthLen(month), returning_per_day: r2(base.sales * 0.31 / 30), amer: act === CK ? 1.42 : act === SS ? 2.18 : 2.46, margin: 0.515,
+    measured: { returning_per_day: r2(base.sales * 0.31 / 30), amer: act === CK ? 1.42 : act === SS ? 2.18 : 2.46, margin: 0.515 }, overrides: {},
+    sources: { trailing_days: 28, trailing_from: null, trailing_to: null, margin_month: last ? last.month : null, basis_month: last ? last.month : null } };
+  return { account: { act_id: act }, month, status, planned, goals, history, ctx,
+    basis: last ? { sales: last.sales, label: last.month + ' actual', month: last.month } : null,
+    plan: saved ? { assumptions_json: JSON.stringify({ derive: saved.derive }) } : null, current_month: cur };
 }
 
 /** /api/season?act: the dated phases (notes on the Pace chart, the sale band on the month grid). */
@@ -70,14 +86,19 @@ export function sampleCalendar(act, today, { lite = false } = {}) {
   const LBL = { drop: 'Drop or launch', sale: 'Sale or offer', adpush: 'Ad push' };
   const out = items.map(e => ({ ...e, kind_label: LBL[e.kind], steps: lite ? [] : steps(e), editable: e.src === 'cal' }));
   const brands = [{ id: act, name: act === NL ? 'Northlake Golf' : act === CK ? 'Copper Kettle Pets' : 'Summit Sticks', channel: 'C0SAMPLE01', team: { strat: 'Maya', buyer: 'Dev' } }];
-  if (lite) return { today, from: d(-60), to: d(150), brands: brands.map(b => ({ id: b.id, name: b.name })), items: out, emails: [], social: [] };
+  const social = act === SS ? [] : [
+    { id: 'sp1', act, day: d(-3), hm: '09:30', status: 'posted', caption: 'Black Friday is on: buy one wedge, get one free', plats: ['instagram', 'facebook'] },
+    { id: 'sp2', act, day: d(1), hm: '12:00', status: 'scheduled', caption: 'Three new Winter Wedge finishes land Friday', plats: ['instagram', 'tiktok'] },
+    { id: 'sp3', act, day: d(6), hm: '18:00', status: 'scheduled', caption: 'Gift guide: the five clubs golfers asked for', plats: ['instagram'] },
+  ];
+  if (lite) return { today, from: d(-60), to: d(150), brands: brands.map(b => ({ id: b.id, name: b.name })), items: out, emails: [], social };
   const emails = act === SS ? [] : [
     { act, date: d(-2), name: 'Black Friday last call', channel: 'email' },
     { act, date: d(0), name: 'Cyber week is live', channel: 'email' },
     { act, date: d(0), name: 'Cyber week: 25% off putters', channel: 'sms' },
   ];
   const planned = act === SS ? [] : [{ act, date: d(2), time: '10:00', channel: 'email', name: 'Cyber week ends tomorrow', audience: 'Engaged 90 days', status: 'build', source: null }];
-  return { today, from: d(-60), to: d(150), brands, items: out, emails, planned, social: [] };
+  return { today, from: d(-60), to: d(150), brands, items: out, emails, planned, social };
 }
 
 /** The cost check per brand (/api/overview accounts[].cost_health). Copper Kettle Pets fails it. */

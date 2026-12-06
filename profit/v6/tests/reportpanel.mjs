@@ -62,8 +62,8 @@ await ok('a person saying no sends nothing; the confirm names the client channel
 await ok('send errors print the server\'s words (an approve that sent nothing answers ok: false)', async () => {
   const r = recorder({ ok: false, approved: true, error: 'no client channel set for this brand - pick one in Settings' });
   await assert.rejects(makeActions({ ...KEY, send: r.send, confirm: yes }).approveSend('A good week.'), e => /no client channel set/.test(e.message));
-  const gate = recorder(async () => { throw new Error('Write and approve how we read it first'); });
-  await assert.rejects(makeActions({ ...KEY, send: gate.send, confirm: yes }).approve('x'), e => e.message === 'Write and approve how we read it first');
+  const gate = recorder(async () => { throw new Error('Write and approve the summary first'); });
+  await assert.rejects(makeActions({ ...KEY, send: gate.send, confirm: yes }).approve('x'), e => e.message === 'Write and approve the summary first');
 });
 
 await ok('WRITES-3: Triple Whale days missing offers Make it anyway, which resends with force: true; no sends nothing more', async () => {

@@ -68,12 +68,12 @@ function rangeTiles(ctx, d) {
   const newOrders = okN(hd.new_orders) ? +hd.new_orders : okN(w.orders) ? +w.orders - (+w.returning_orders || 0) : null;
   const retShare = okN(w.revenue) && +w.revenue > 0 ? (+w.returning_revenue || 0) / +w.revenue : null;
   const pop = (title, value, rows, text) => () => metricPop({ title, value, win: win.dates, rows: [...rows, ['From', 'Triple Whale orders']], text });
-  const one = (label, value, fmt, rows, text) => tile({ label, value, fmt, win: win.dates, src: 'tw', onClick: pop(label, fmt(value), rows, text), aria: label + ', ' + fmt(value) + ', ' + win.dates + '. Open the details' });
+  const one = (label, value, fmt, rows, text) => tile({ label, value, fmt, src: 'tw', onClick: pop(label, fmt(value), rows, text), aria: label + ', ' + fmt(value) + ', ' + win.dates + '. Open the details' });
   return h('div', { class: 'cu7-tiles', style: '--n:4', role: 'group', 'aria-label': 'This range, ' + win.dates },
     one('New customers', newOrders, count, [['Orders in the range', count(w.orders)], ['From returning customers', count(w.returning_orders)]], 'First orders in the range: people who never bought before it opened.'),
     one('New customer AOV', hd.new_aov, money, [], 'The average first order in the range: new customer sales over new customer orders.'),
     one('Cost per new customer', hd.cac, money, [], 'Ad spend in the range over new customers in the range. The worth card uses the last 90 days.'),
-    one('Sales from returning customers', retShare, pct, [['Sales in the range', money(w.revenue)], ['From returning customers', money(w.returning_revenue)]], 'Share of sales from people who bought before the range opened. This counts orders, not people: one shopper buying three times counts three times.'));
+    one('Returning share', retShare, pct, [['Sales in the range', money(w.revenue)], ['From returning customers', money(w.returning_revenue)]], 'Share of sales from people who bought before the range opened. This counts orders, not people: one shopper buying three times counts three times.'));
 }
 
 /* ---------- when they come back ---------- */
