@@ -58,8 +58,8 @@ export default {
     const page = h('div', { class: 'st6' });
     const body = h('div', { class: 'st6-body' });
     /* a client and See as client get Goals and Costs only: Connections, Store source and Hands off are the agency's */
-    const list = sectionsFor(session());
-    let cur = sectionFor(query().get('s'), session());
+    const list = sectionsFor(session(), 'v6');
+    let cur = sectionFor(query().get('s'), session(), 'v6');
     const bar = tabs(list.map(s => ({ id: s.id, label: s.label })), cur, id => { cur = id; setParam('s', id); draw(); }, { label: 'Settings sections', controls: 'st6-panel' });
     body.id = 'st6-panel';
     page.append(bar, body);

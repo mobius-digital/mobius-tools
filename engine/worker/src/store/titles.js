@@ -56,7 +56,7 @@ export async function giftIds(ctx, acct) {
 /** Names, prices, types and the gift list from ONE read of the kept copy (review 2026-12-02: the customer journey reads
  *  store.productNames once). Names follow productTitles' rule: an old copy hands the request to the old worker. */
 export async function productCatalog(ctx, acct) {
-  const empty = { titles: {}, prices: {}, types: {}, statuses: {}, gifts: new Set() };
+  const empty = { titles: {}, prices: {}, types: {}, statuses: {}, gifts: new Set(), categories: null };
   if (!acct.tw_shop) return empty;
   const rows = await ctx.db.all('store.productNames', { act: acct.act_id });
   const value = key => (rows.find(r => r.key === `${key}:${acct.act_id}`) || {}).value;
@@ -68,5 +68,7 @@ export async function productCatalog(ctx, acct) {
   /* statuses (2026-12-02): the store status the old worker keeps beside the names, { id: 'active' | 'archived' | 'draft' };
      {} on an older copy, then only the name says a product is retired (productflow isRetired); no status reads as sold */
   return { titles: { ...(cache.map || {}), ...manual }, prices: { ...(cache.prices || {}) }, types: { ...(cache.types || {}) },
-    statuses: { ...(cache.status || {}) }, gifts: new Set((Array.isArray(g) ? g : []).map(String)) };
+    statuses: { ...(cache.status || {}) }, gifts: new Set((Array.isArray(g) ? g : []).map(String)),
+    /* the brand's own categories (account-health categories.js, productCategories:<brand>), null when none are set */
+    categories: safeJson(value('productCategories'), null) };
 }

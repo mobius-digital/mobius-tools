@@ -87,6 +87,9 @@ export const WRITES = Object.freeze({
   'expenses.save': W('profit', 'PUT', '/api/expenses'),
   'store.source': W('profit', 'PUT', '/api/store-source'),
   'attr.save': W('profit', 'PUT', '/api/attr-source'),
+  /* Brand settings > Categories (account-health categories.js, team only): the Shopify collections picked as product
+     categories and custom ones, { act, collections: [id], custom: [{ name, products: [id] }] }; both empty clears them */
+  'categories.save': W('ah', 'PUT', '/api/product-categories'),
   'read.approve': W('ah', 'POST', '/api/report-read/approve'),
   'report.send': W('ah', 'POST', '/api/report-send'),
   'meetings.pull': W('ah', 'POST', '/api/meetings/pull'),
