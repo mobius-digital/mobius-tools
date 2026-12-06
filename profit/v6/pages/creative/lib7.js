@@ -16,7 +16,7 @@
    writes stay in the tab; the sample photos show local product pictures (pages/_sample/ads). */
 
 import { h, ic } from '../../kit/v7-dom.js';
-import { card, tile, btn, sheet7, chip, tabs7, search7, field, stateBox, skeleton7, pageAsk, toast7 } from '../../kit/v7.js';
+import { keepFocus, card, tile, btn, sheet7, chip, tabs7, search7, field, stateBox, skeleton7, pageAsk, toast7 } from '../../kit/v7.js';
 import { addStyles } from '../../kit.js';
 import { workers, APP_NAME } from '../../config.js';
 import { isSample, settingNow, saveSetting } from '../../data.js';
@@ -148,9 +148,11 @@ function page(el, ctx, first, alive) {
     } }));
     const waiting = chip('Waiting for tags', { on: st.waiting, onClick: () => { st.waiting = !st.waiting; drawFilters(); drawGrid(); } });
     const sets = settingChips(d.settings).map(x => chip(x.label, { on: st.setting === x.id, count: x.n, onClick: () => { st.setting = st.setting === x.id ? '' : x.id; drawFilters(); refilter(); } }));
+    const back = keepFocus(filtersEl);
     filtersEl.replaceChildren(
       h('div', { class: 'l7-lib-row', role: 'group', 'aria-label': 'People' }, h('span', { class: 'l7-lib-k' }, 'Show'), ...people, waiting),
       sets.length ? h('div', { class: 'l7-lib-row', role: 'group', 'aria-label': 'Setting' }, h('span', { class: 'l7-lib-k' }, 'Setting'), ...sets) : null);
+    back();
   }
   async function readGrid({ fresh = false } = {}) {
     const my = ++gridTicket;
@@ -184,11 +186,21 @@ function page(el, ctx, first, alive) {
       badge ? h('span', { class: 'l7-lib-badge' }, badge) : null);
     const img = pic.querySelector('img');
     if (img) img.addEventListener('error', () => img.replaceWith(ic('image')), { once: true });
-    const b = h('button', { type: 'button', class: 'l7-lib-tile', role: 'listitem', 'aria-label': x.descr || x.name || 'Photo' }, pic,
+    const b = h('button', { type: 'button', class: 'l7-lib-tile', 'aria-label': x.descr || x.name || 'Photo' }, pic,
       h('span', { class: 'l7-lib-t' }, x.descr || x.name || 'Photo'),
       h('span', { class: 'l7-lib-m' }, x.status === 'new' ? 'Not tagged yet' : [x.setting, x.shot].filter(Boolean).join(', ') || 'No tags'));
     b.addEventListener('click', () => openPhoto(x, i));
-    return b;
+    return h('div', { role: 'listitem' }, b);
+  }
+  /* the sheet's actions: open the file where it lives (a Drive file opens on its own page), or the whole folder */
+  function photoActs(x, src) {
+    const l = link();
+    const drive = x.file_id && x.source !== STUDIO && (!l || l.kind !== 'frame') && /^[\w-]{10,}$/.test(String(x.file_id)) ? 'https://drive.google.com/file/d/' + x.file_id + '/view' : null;
+    const fileHref = safeHref(drive || src || '');
+    const folderHref = l && safeHref(l.url);
+    if (!fileHref && !folderHref) return null;
+    const a = (href, icon, text) => h('a', { class: 'l7-btn quiet', href, target: '_blank', rel: 'noopener noreferrer' }, ic(icon), h('span', null, text));
+    return h('div', { class: 'l7-lib-acts l7-lib-shacts' }, fileHref ? a(fileHref, 'external', drive ? 'Open in Drive' : 'Open the full photo') : null, folderHref ? a(folderHref, 'external', 'Open the folder') : null);
   }
   function openPhoto(x, i) {
     const src = srcOf(x, i);
@@ -206,6 +218,7 @@ function page(el, ctx, first, alive) {
         x.status === 'new' ? h('p', { class: 'l7-lib-n' }, 'Waiting for tags. New photos are tagged a few at a time each hour.') : null,
         tags.length ? h('div', { class: 'l7-lib-tags' }, tags.map(t => h('span', null, t))) : null,
         h('dl', { class: 'l7-lib-dl' }, facts.map(([k, v]) => [h('dt', null, k), h('dd', null, String(v))])),
+        photoActs(x, src),
         h('p', { class: 'l7-lib-n' }, APP_NAME + ' does not record yet which ads used this photo.')));
     openSheet(x.file_id, x.descr || x.name || 'Photo', body);
   }
@@ -239,13 +252,13 @@ function page(el, ctx, first, alive) {
   }
   function refTile(it) {
     const f = refFace(it);
-    const b = h('button', { type: 'button', class: 'l7-lib-tile' + (it.id === S().newId ? ' new' : ''), role: 'listitem', 'aria-label': f.title },
+    const b = h('button', { type: 'button', class: 'l7-lib-tile' + (it.id === S().newId ? ' new' : ''), 'aria-label': f.title },
       refPic(it),
       h('span', { class: 'l7-lib-t' }, f.title),
       it.note ? h('span', { class: 'l7-lib-note' }, it.note) : null,
       h('span', { class: 'l7-lib-m' }, savedBy(it.by) + (it.at ? ', ' + dayLabel(it.at) : '')));
     b.addEventListener('click', () => openRef(it));
-    return b;
+    return h('div', { role: 'listitem' }, b);
   }
   function openRef(it) {
     const f = refFace(it);

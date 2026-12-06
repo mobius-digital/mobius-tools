@@ -20,6 +20,7 @@ import { VIEWS, VIEW_KEY, viewFrom, statusOf, canDrop, moveWithRollback, listGro
   FORMATS, checkNewCard, newCardWrites, shortDay, canDragWith } from './board7-model.js';
 import { openPanel, thumb, face, moveMenu } from './panel7.js';
 import { BOARD7_CSS } from './board7-css.js';
+import { keepFocus } from '../../kit/v7.js';
 import { drawMentions, mentionCount } from './mentions7.js';
 
 const MINE = 'production.mine';
@@ -123,11 +124,13 @@ export function teamBoard7(root, ctx, data, { reread: readBoard, alive = () => t
       brandsRow = h('div', { class: 'b7-chips b7-brands', role: 'group', 'aria-label': 'Brand' }, bc('Every brand', null),
         ...[...by.entries()].sort((a, b) => a[1].name.localeCompare(b[1].name)).map(([id, x]) => bc(x.name, id, x.n)));
     }
+    const back = keepFocus(barEl);
     swap(barEl, views, chips, brandsRow, h('span', { class: 'sp' }),
       w.total ? h('span', { class: 'b7-week' }, 'This week ', h('b', null, `${w.done} of ${w.total} ready`)) : null,
       /* a brand's board points to the team's board for every brand (Agency > Production), opened on this brand */
       !every ? h('a', { class: 'b7-chip b7-every', href: '#/agency/all/production/index?brand=' + encodeURIComponent(act) }, ic('grid'), 'Every brand’s board') : null,
       write ? button('New card', { kind: 'primary', icon: 'plus', onClick: () => newCard() }) : null);
+    back();
   }
 
   /* ---------- Board ---------- */
@@ -135,12 +138,12 @@ export function teamBoard7(root, ctx, data, { reread: readBoard, alive = () => t
     const chip = dueChip(c, today);
     const more = h('button', { type: 'button', class: 'b7-icon b7-more', 'aria-label': 'Move card ' + c.num, 'aria-haspopup': 'menu', 'aria-expanded': 'false' }, ic('more'));
     const el = h('div', { class: 'b7-card' + (c._moving ? ' moving' : ''), tabindex: '0', role: 'button', draggable: dragOK ? 'true' : 'false', dataset: { card: c.id },
-      'aria-label': `Card ${c.num}, ${c.title}, ${statusOf(c).label}${c.assignee ? ', ' + c.assignee : ''}${chip ? ', ' + chip.text : ''}`,
+      'aria-label': `Card ${c.num}, ${c.title}${every && c.brand ? ', ' + c.brand : ''}, ${statusOf(c).label}${c.assignee ? ', ' + c.assignee : ''}${chip ? ', ' + chip.text : ''}`,
       'aria-keyshortcuts': write ? 'M' : null },
       (c.thumb || (c.art && c.art.kind === 'ad')) ? thumb({ src: c.thumb, art: c.art, video: c.format === 'Video' || c.format === 'UGC' }) : null,
       h('div', { class: 'b7-title' }, c.title || 'Untitled card'),
       c.needs_client && c.board !== 'live' ? h('span', { class: 'b7-flag' }, ic('clock'), 'With the client') : null,
-      h('div', { class: 'b7-meta' }, h('span', { class: 'num' }, '#' + c.num), every && !st.brand && c.brand ? h('span', { class: 'b7-bn' }, c.brand) : c.format ? h('span', null, c.format) : null,
+      h('div', { class: 'b7-meta' }, h('span', { class: 'num' }, '#' + c.num), every && !st.brand && c.brand ? h('span', { class: 'b7-bn', title: c.brand }, c.brand) : c.format ? h('span', null, c.format) : null,
         c.open_notes ? h('span', { class: 'b7-notes', title: c.open_notes + ' open notes', 'aria-label': c.open_notes + ' open notes' }, ic('edit'), String(c.open_notes)) : null,
         h('span', { class: 'sp' }), chip ? h('span', { class: 'b7-due ' + chip.tone }, chip.text) : null, face(c.assignee, photos, 22)),
       write ? more : null);

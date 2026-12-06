@@ -36,7 +36,7 @@ ${R} .b7-week b { color: var(--ink); font-weight: 600; }
 
 /* ---------- Board ---------- */
 ${R} .b7-board { display: flex; gap: 12px; overflow-x: auto; padding-bottom: 12px; scroll-snap-type: x proximity; scrollbar-width: thin; scrollbar-color: var(--line-strong) transparent; align-items: flex-start; }
-${R} .b7-col { flex: 1 1 0; min-width: 236px; max-width: 340px; display: flex; flex-direction: column; min-width: 0; max-height: calc(100dvh - 230px); border-radius: 14px; background: var(--bg-sunk); scroll-snap-align: start; transition: box-shadow 140ms ease, background-color 140ms ease; }
+${R} .b7-col { flex: 1 1 0; min-width: 236px; max-width: 340px; display: flex; flex-direction: column; max-height: calc(100dvh - 230px); border-radius: 14px; background: var(--bg-sunk); scroll-snap-align: start; transition: box-shadow 140ms ease, background-color 140ms ease; }
 ${R} .b7-col.drop { background: var(--selected); box-shadow: inset 0 0 0 2px var(--ember-500); }
 ${R} .b7-col-h { display: flex; align-items: center; gap: 8px; height: 44px; padding: 4px 10px 0 14px; font-size: var(--fs-13); font-weight: 600; color: var(--ink); }
 ${R} .b7-col-h .n { color: var(--muted); font-weight: 500; font-variant-numeric: tabular-nums; }

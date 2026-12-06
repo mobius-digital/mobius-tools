@@ -309,9 +309,12 @@ export function menu(anchor, { title, note, items = [], multi = false } = {}) {
 let SHEET = null, SCRIM = null, LAST_FOCUS = null;
 function closeSheet() {
   if (!SHEET || !SHEET.classList.contains('on')) return;
+  SHEET.querySelectorAll('video').forEach(v => { try { v.pause(); } catch {} });
   SHEET.classList.remove('on'); document.documentElement.classList.remove('l7-sheets-open');
   SHEET.style.transform = '';
-  LAST_FOCUS && LAST_FOCUS.focus && LAST_FOCUS.focus();
+  /* the opener may have been redrawn while the sheet was open: then the page's heading takes focus */
+  if (LAST_FOCUS && LAST_FOCUS.isConnected && LAST_FOCUS.focus) LAST_FOCUS.focus();
+  else { const t = document.querySelector('main h1, h1, main'); if (t) { if (!t.hasAttribute('tabindex')) t.setAttribute('tabindex', '-1'); t.focus({ preventScroll: true }); } }
   SHEET._onClose && SHEET._onClose();
   document.dispatchEvent(new CustomEvent('l7:sheet-closed'));
 }
@@ -1159,6 +1162,15 @@ export function stateParam() { try { const v = new URLSearchParams(location.sear
 /** draw(): the card body. states: { empty: node, ... }. With ?state=X in the address the card shows that state instead. */
 export function byState(draw, states = {}) { const s = stateParam(); return s && states[s] ? (typeof states[s] === 'function' ? states[s]() : states[s]) : draw(); }
 
+/** keepFocus(box): call before a control row is redrawn; call what it returns after, and keyboard focus goes back to
+    the control of the same name (a chip, a sort button), never to the top of the page. */
+export function keepFocus(box) {
+  const a = document.activeElement;
+  if (!box || !a || !box.contains(a)) return () => {};
+  const key = a.getAttribute('aria-label') || a.textContent;
+  return () => { const n = [...box.querySelectorAll('button')].find(b => (b.getAttribute('aria-label') || b.textContent) === key); if (n) n.focus({ preventScroll: true }); };
+}
+
 /* ---------- a page's one question (DESIGN 5i) ---------- */
 /** pageAsk({ q, a, src }): the line a page opens on: the question it answers in bold, then what it covers in plain words
     (which platforms, which source). Not a card: a page says what it is for before the first card. src: a node (a source
@@ -1197,7 +1209,7 @@ export function adTile({ ad = {}, state = null, stats = [], set = null, onOpen, 
     h('div', { class: 'l7-at-body' },
       h('h3', { class: 'l7-ad-n', title: ad.name || '' }, ad.name || 'Ad'),
       state ? stateChip(state.tone, state.text) : null,
-      stats.length ? h('div', { class: 'l7-ad-st' }, stats.slice(0, 3).map(s => h('span', null, h('small', null, s.label), h('b', { class: 'l7-num' }, s.value)))) : null,
+      stats.length ? h('div', { class: 'l7-ad-st' }, stats.slice(0, 2).map(s => h('span', null, h('small', null, s.label), h('b', { class: 'l7-num' }, s.value)))) : null,
       set ? h('p', { class: 'l7-at-set' }, share != null ? h('span', { class: 'l7-at-bar', 'aria-hidden': 'true' }, h('i', { style: `width:${(share * 100).toFixed(1)}%` })) : null,
         h('span', null, share != null ? Math.round(share * 100) + '% of ' : 'In ', h('b', null, set.name || 'its ad set'))) : null),
     open);

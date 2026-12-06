@@ -17,11 +17,11 @@ export const LIB7_CSS = `
 .l7-lib-grid.refs { grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); }
 .l7-lib-grid > .l7-sbox { grid-column: 1 / -1; }
 .l7-lib-tile { display: grid; gap: 4px; width: 100%; margin: 0; padding: 0; text-align: left; font: inherit; color: inherit; background: none; border: 0; cursor: pointer; border-radius: 12px; }
-.l7-lib-tile:focus-visible { outline: 2px solid var(--focus); outline-offset: 3px; }
+.l7-lib-tile:focus-visible { outline: none; } .l7-lib-tile:focus-visible .l7-lib-pic { box-shadow: var(--focus); }
 .l7-lib-pic { position: relative; display: grid; place-items: center; width: 100%; overflow: hidden; border-radius: 10px; background: var(--sunk); color: var(--muted); transition: transform .18s var(--ease-out), box-shadow .18s var(--ease-out); }
 .l7-lib-pic.ref { aspect-ratio: 4 / 5; }
 .l7-lib-pic img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
-.l7-lib-tile:hover .l7-lib-pic { transform: translateY(-2px); box-shadow: 0 8px 24px rgba(0,0,0,.14); }
+@media (hover: hover) { .l7-lib-tile:hover .l7-lib-pic { transform: translateY(-2px); box-shadow: var(--sh-2); } }
 .l7-lib-tile:active .l7-lib-pic { transform: scale(.98); transition-duration: .08s; }
 .l7-lib-badge { position: absolute; left: 8px; top: 8px; padding: 3px 8px; border-radius: 999px; font-size: 11px; font-weight: 600; color: #fff; background: rgba(0,0,0,.62); backdrop-filter: blur(6px); }
 .l7-lib-t { font-size: 13px; font-weight: 600; line-height: 1.35; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
@@ -48,6 +48,7 @@ export const LIB7_CSS = `
 .l7-lib-notebox h3 { margin: 0; font-size: 13px; }
 .l7-lib-notebox p { margin: 0; }
 .l7-lib-ta { width: 100%; min-height: 84px; resize: vertical; font: inherit; }
+.l7-lib-shacts { margin-left: 0; }
 .l7-lib-add { display: grid; gap: 16px; max-width: 520px; }
 @media (max-width: 767px) {
   .l7-lib-grid, .l7-lib-grid.refs { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px 12px; }
@@ -56,4 +57,7 @@ export const LIB7_CSS = `
   .l7-lib-acts { width: 100%; margin-left: 0; }
 }
 @media (prefers-reduced-motion: reduce) { .l7-lib-pic { transition: none; } .l7-lib-tile:hover .l7-lib-pic, .l7-lib-tile:active .l7-lib-pic { transform: none; } }
+.l7-lib .l7-krow .l7-lbl > span:first-child { white-space: normal; overflow: visible; text-overflow: clip; }
+.l7-lib .l7-krow .l7-lbl:has(.l7-src) { align-items: flex-start; }
+@media (min-width: 768px) and (max-width: 1099px) { .l7-lib .l7-krow { grid-template-columns: repeat(2, minmax(0, 1fr)); } .l7-lib .l7-krow .l7-tile:last-child:nth-child(odd) { grid-column: 1 / -1; } }
 `;
