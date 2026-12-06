@@ -634,6 +634,73 @@ th[aria-sort="ascending"] .si, th[aria-sort="descending"] .si { opacity: 1; }
   .l7-tbl td.keep { display: flex; flex-direction: column; align-items: flex-end; font-weight: 600; color: var(--ink); }
   .l7-tbl td.keep::before { content: attr(data-label); font-size: var(--t1); font-weight: 500; color: var(--muted); }
 }
+/* tree table (treeTable7): campaigns > ad sets > ads in one table, children indented under a disclosure button */
+.l7-tree { max-height: none; }
+.l7-tree tbody th { max-width: 420px; min-width: 240px; }
+.l7-tree tbody th span.l7-tname, .l7-tree tfoot th span.l7-tname { display: flex; align-items: center; gap: 6px; padding-left: calc(var(--d, 0) * 22px); overflow: visible; white-space: normal; }
+.l7-tree span.l7-tlab { display: flex; align-items: center; gap: 8px; min-width: 0; flex: 1 1 auto; overflow: hidden; }
+.l7-tree span.l7-tlab > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: block; }
+.l7-tdisc { flex: none; display: inline-grid; place-items: center; width: 28px; height: 28px; margin-left: -6px; padding: 0; border: 1px solid transparent; border-radius: var(--r1); background: none; color: var(--muted); cursor: pointer; }
+.l7-tdisc.none { cursor: default; }
+.l7-tdisc svg { width: 16px; height: 16px; transition: transform var(--d-fast) var(--ease-out); }
+.l7-tdisc[aria-expanded="true"] svg { transform: rotate(90deg); }
+@media (hover: hover) { .l7-tdisc:not(.none):hover { background: var(--surface-2); color: var(--ink); } }
+.l7-tdisc:focus-visible, .l7-topen:focus-visible, .l7-tree tr:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+.l7-topen { flex: none; display: inline-grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 1px solid transparent; border-radius: var(--r1); background: none; color: var(--muted); cursor: pointer; opacity: 0; transition: opacity var(--d-fast) var(--ease-out); }
+.l7-topen svg { width: 15px; height: 15px; }
+.l7-tree tr:hover .l7-topen, .l7-tree tr:focus-within .l7-topen, .l7-topen:focus-visible { opacity: 1; }
+@media (hover: none) { .l7-topen { opacity: 1; } }
+@media (hover: hover) { .l7-topen:hover { background: var(--surface-2); color: var(--ink); } }
+.l7-tree tbody tr.d0 > * { font-weight: 600; }
+.l7-tree tbody tr.d1 > th, .l7-tree tbody tr.d2 > th { font-weight: 500; }
+.l7-tree tbody tr.d1 > *, .l7-tree tbody tr.d2 > * { background: color-mix(in oklab, var(--surface-2) 45%, var(--surface)); }
+.l7-tree tbody tr.d2 > * { background: color-mix(in oklab, var(--surface-2) 75%, var(--surface)); }
+.l7-tree tr.open > * { border-bottom-color: transparent; }
+.l7-tree td.ctl, .l7-tree th.ctl { width: 44px; padding-right: 0; }
+.l7-tthumb { flex: none; width: 28px; height: 35px; border-radius: 6px; object-fit: cover; background: var(--surface-3); display: inline-grid; place-items: center; color: var(--muted); }
+.l7-tthumb svg { width: 14px; height: 14px; }
+@media (max-width: 767px) {
+  /* stacked: one line per row; depth shades the row, not a cell */
+  .l7-tree tr { grid-template-columns: auto minmax(0, 1fr) auto auto; }
+  .l7-tree tbody th { min-width: 0; max-width: none; }
+  .l7-tree tbody th span.l7-tname { padding-left: calc(var(--d, 0) * 14px); }
+  .l7-tree td.ctl { width: auto; }
+  .l7-tree td.ctl::before { content: none; }
+  .l7-tree tbody tr.d1, .l7-tree tbody tr.d2 { background: color-mix(in oklab, var(--surface-2) 45%, var(--surface)); }
+  .l7-tree tbody tr.d2 { background: color-mix(in oklab, var(--surface-2) 75%, var(--surface)); }
+  .l7-tree tbody tr.d1 > *, .l7-tree tbody tr.d2 > * { background: none; }
+}
+@container (max-width: 600px) {
+  /* stacked: one line per row; depth shades the row, not a cell */
+  .l7-tree tr { grid-template-columns: auto minmax(0, 1fr) auto auto; }
+  .l7-tree tbody th { min-width: 0; max-width: none; }
+  .l7-tree tbody th span.l7-tname { padding-left: calc(var(--d, 0) * 14px); }
+  .l7-tree td.ctl { width: auto; }
+  .l7-tree td.ctl::before { content: none; }
+  .l7-tree tbody tr.d1, .l7-tree tbody tr.d2 { background: color-mix(in oklab, var(--surface-2) 45%, var(--surface)); }
+  .l7-tree tbody tr.d2 { background: color-mix(in oklab, var(--surface-2) 75%, var(--surface)); }
+  .l7-tree tbody tr.d1 > *, .l7-tree tbody tr.d2 > * { background: none; }
+}
+/* a narrow card (a phone): the name gets the whole first line, the kept numbers sit under it */
+@container (max-width: 460px) {
+  .l7-tree tr { grid-template-columns: auto minmax(0, 1fr) auto; row-gap: 6px; }
+  .l7-tree tbody th, .l7-tree tfoot th { grid-column: 2 / -1; grid-row: 1; }
+  .l7-tree td.ctl { grid-row: 1 / span 2; align-self: start; }
+  .l7-tree td.keep:not(.ctl) { grid-row: 2; }
+  .l7-tree span.l7-tlab > span { white-space: normal; overflow-wrap: anywhere; }
+}
+/* search box (search7) */
+.l7-search { position: relative; display: flex; align-items: center; flex: 1 1 260px; max-width: 420px; min-width: 0; height: 40px; border: 1px solid transparent; border-radius: var(--pill); background: var(--sunk); box-shadow: var(--sh-sunk); }
+.l7-search-m { position: absolute; left: 14px; width: 16px; height: 16px; color: var(--muted); pointer-events: none; }
+.l7-search-i { flex: 1; min-width: 0; height: 100%; padding: 0 36px 0 38px; border: 0; background: none; color: var(--ink); font: 500 var(--t2) var(--sans); border-radius: var(--pill); }
+.l7-search-i::placeholder { color: var(--muted); }
+.l7-search-i::-webkit-search-cancel-button { display: none; }
+.l7-search:focus-within { outline: 2px solid var(--focus); outline-offset: 2px; }
+.l7-search-i:focus { outline: none; }
+.l7-search-x { position: absolute; right: 6px; display: inline-grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 1px solid transparent; border-radius: 50%; background: none; color: var(--muted); cursor: pointer; }
+.l7-search-x svg { width: 14px; height: 14px; }
+@media (hover: hover) { .l7-search-x:hover { background: var(--surface-2); color: var(--ink); } }
+@media (max-width: 767px) { .l7-search-i { font-size: 16px; } .l7-search { max-width: none; flex-basis: 100%; } }
 /* the line in a card: the hero line drawn in card ink */
 .l7-linec { --hero-ink: var(--ink); --hero-ink-2: var(--muted); --glow-ground: var(--surface); display: flex; flex-direction: column; height: 240px; padding: 0 12px 12px; }
 .l7-linec .l7-hspark { margin: 0; }
@@ -1305,3 +1372,41 @@ button.l7-ad:focus-visible, button.l7-sr-score:focus-visible { outline: 2px soli
 .l7-sh-top .l7-ad-none { padding: 12px; }
 /* the same gap under the hero row as between every other card */
 .l7-meta > .l7-top + .l7-rows { margin-top: var(--gap); }
+
+/* ---------- 3g. Ads > Meta, the tree page (DESIGN 5i: opens on the work) ---------- */
+.l7-meta2 { display: flex; flex-direction: column; gap: var(--gap); }
+/* one row of tiles (a tile holds one number): the page's only KPI row */
+.l7-krow { display: grid; grid-template-columns: repeat(auto-fit, minmax(168px, 1fr)); gap: var(--gap); }
+.l7-krow .l7-tile { text-align: left; font: inherit; color: inherit; border: 1px solid transparent; cursor: pointer; }
+.l7-krow .l7-tile:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.l7-tsub { display: flex; align-items: center; gap: 4px; margin-top: 6px; font-size: var(--t1); font-weight: 600; }
+.l7-tsub svg { width: 14px; height: 14px; }
+.l7-tsub.l7-t-good { color: var(--good); } .l7-tsub.l7-t-bad { color: var(--bad); }
+/* the tree's tool row: search, the status pick, Has a call, the calls list */
+.l7-tbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 0 12px 4px; }
+.l7-tbar-l { display: inline-flex; align-items: center; gap: 8px; font-size: var(--t1); font-weight: 600; color: var(--muted); }
+.l7-tbar-sp { flex: 1 1 0; }
+.l7-tcount { margin: 4px 12px 8px; font-size: var(--t1); color: var(--muted); min-height: 1.4em; }
+.l7-tree-b { padding: 0 4px 4px; }
+.l7-tree-c .l7-tbl caption { caption-side: bottom; padding: 10px 12px 4px; }
+/* on or off for someone who cannot write: a dot and the word for a screen reader */
+.l7-tdot { display: inline-block; width: 8px; height: 8px; margin-left: 11px; border-radius: 50%; background: var(--line-strong); }
+.l7-tdot.on { background: var(--good); }
+/* today's call in its column: the AI ring and the move; tone carries a color only beside the word */
+.l7-callp { display: inline-flex; align-items: center; gap: 6px; min-height: 30px; padding: 0 12px 0 8px; border: 1px solid var(--line); border-radius: var(--pill); background: var(--surface); color: var(--ink); font: 600 var(--t1) var(--sans); cursor: pointer; white-space: nowrap; }
+.l7-callp .l7-ring { width: 12px; height: 12px; border-width: 3px; }
+.l7-callp.l7-t-bad { color: var(--bad); } .l7-callp.l7-t-good { color: var(--good); }
+@media (hover: hover) { .l7-callp:hover { background: var(--surface-2); border-color: var(--line-strong); } }
+.l7-callp:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+@media (max-width: 767px) {
+  .l7-krow { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .l7-krow .l7-tile:last-child:nth-child(odd) { grid-column: 1 / -1; }
+  .l7-tbar .l7-tbar-sp { display: none; }
+}
+/* a tile in a narrow row shows the short source name (TW), as on a phone, so the label never cuts */
+.l7-krow .l7-tile { container-type: inline-size; }
+@container (max-width: 210px) {
+  .l7-src { padding: 0 6px; }
+  .l7-src .l7-src-l { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .l7-src .l7-src-s { display: inline; }
+}

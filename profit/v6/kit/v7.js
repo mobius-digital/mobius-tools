@@ -506,6 +506,84 @@ export function table7({ cols = [], rows = [], total = null, sortKey, sortDir = 
   return wrap;
 }
 
+/** A search box: the magnifier, the field (16px on a phone, so it never zooms) and a clear button once there is text.
+    onInput(value) runs as the person types, 150ms after the last key. Escape clears. -> { el, input, set(v) } */
+export function search7({ value = '', label = 'Search', placeholder = '', onInput } = {}) {
+  const input = h('input', { type: 'search', class: 'l7-search-i', value, placeholder, 'aria-label': label, autocomplete: 'off', spellcheck: 'false' });
+  const clear = h('button', { type: 'button', class: 'l7-search-x', 'aria-label': 'Clear the search', hidden: value ? null : '' }, ic('close'));
+  const el = h('div', { class: 'l7-search' }, ic('search', 'l7-search-m'), input, clear);
+  let t = null;
+  const fire = () => { clear.hidden = !input.value; clearTimeout(t); t = setTimeout(() => onInput && onInput(input.value), 150); };
+  input.addEventListener('input', fire);
+  input.addEventListener('keydown', e => { if (e.key === 'Escape' && input.value) { e.preventDefault(); input.value = ''; fire(); } });
+  clear.addEventListener('click', () => { input.value = ''; fire(); input.focus(); });
+  return { el, input, set: v => { input.value = v || ''; clear.hidden = !input.value; } };
+}
+
+/** A tree table: campaigns > ad sets > ads, the way Ads Manager and Triple Whale's Ads view read. One real <table>;
+    each row that has children carries a disclosure button (aria-expanded) and opens in place, its children indented
+    under it. cols as for table7, plus: name: true (the tree column, a row header with the button), ctl: true (a narrow
+    control column: a switch; no header word, never sorted, kept when rows stack). rows: [{ id, children, ...values }].
+    open: ids open at first; onToggle(id, isOpen) hears every open and close (the page keeps it in the address).
+    onRow(row) runs on a row with no children, and from the open button (info) on a parent; a click elsewhere on a
+    parent opens or closes it. Sorting sorts each level inside its parent. kids(row) names the children for the
+    button's label ("ad sets"). Same stacking and drop rules as table7. */
+export function treeTable7({ cols = [], rows = [], total = null, sortKey, sortDir = 'desc', open = [], onToggle, onRow, kids = () => 'rows', caption, density = 'comfy', empty = 'Nothing to show.' } = {}) {
+  let key = sortKey || null, dir = sortDir;
+  const opened = new Set((open || []).map(String));
+  const wrap = h('div', { class: 'l7-tbl l7-tree' + (density === 'compact' ? ' compact' : '') });
+  const table = h('table');
+  const thead = h('thead'), tbody = h('tbody'), tfoot = total ? h('tfoot') : null;
+  const nameAt = Math.max(0, cols.findIndex(c => c.name));
+  const cell = (c, r) => { const v = r[c.key]; return c.fmt ? c.fmt(v, r) : v == null ? '' : String(v); };
+  const sortList = list => (key ? [...list].sort((a, b) => { const x = a[key], y = b[key]; const k = typeof x === 'number' && typeof y === 'number' ? x - y : x == null && y != null ? -1 : y == null && x != null ? 1 : String(x ?? '').localeCompare(String(y ?? '')); return dir === 'asc' ? k : -k; }) : list);
+  const cls = c => (c.num ? 'n' : '') + (c.keep || c.ctl ? ' keep' : '') + (c.drop ? ' drop' : '') + (c.ctl ? ' ctl' : '');
+  const toggle = (r, focus) => { const id = String(r.id); const now = !opened.has(id); if (now) opened.add(id); else opened.delete(id); draw(); onToggle && onToggle(id, now); if (focus) { const b = tbody.querySelector('[data-tid="' + CSS.escape(id) + '"]'); b && b.focus(); } };
+  const rowEl = (r, depth) => {
+    const has = !!(r.children && r.children.length), isOpen = has && opened.has(String(r.id));
+    const tr = h('tr', { class: 'd' + Math.min(depth, 3) + (has ? ' par' : '') + (onRow || has ? ' go' : '') + (isOpen ? ' open' : ''), tabindex: onRow || has ? '0' : null, 'data-depth': String(depth) },
+      cols.map((c, i) => {
+        if (i !== nameAt) return h('td', { class: cls(c), 'data-label': c.ctl ? null : c.label }, cell(c, r));
+        const word = has ? (isOpen ? 'Hide ' : 'Show ') + kids(r) + ' in ' + (r[c.key] || '') : null;
+        const disc = has ? h('button', { type: 'button', class: 'l7-tdisc', 'aria-expanded': String(isOpen), 'aria-label': word, title: word, 'data-tid': String(r.id) }, ic('chevron-right')) : h('span', { class: 'l7-tdisc none', 'aria-hidden': 'true' });
+        if (has) disc.addEventListener('click', e => { e.stopPropagation(); toggle(r, true); });
+        const go = has && onRow ? h('button', { type: 'button', class: 'l7-topen', 'aria-label': 'Open ' + (r[c.key] || ''), title: 'Open the scorecard' }, ic('info')) : null;
+        if (go) go.addEventListener('click', e => { e.stopPropagation(); onRow(r, tr); });
+        const label = cell(c, r);
+        return h('th', { scope: 'row', title: typeof label === 'string' ? label : String(r[c.key] ?? '') }, h('span', { class: 'l7-tname', style: '--d:' + depth }, disc, h('span', { class: 'l7-tlab' }, label), go));
+      }));
+    tr.addEventListener('click', e => { if (e.target.closest('button, a, input, [role="switch"]')) return; if (has) toggle(r, false); else if (onRow) onRow(r, tr); });
+    tr.addEventListener('keydown', e => {
+      if (e.target !== tr) return;
+      if (e.key === 'Enter') { e.preventDefault(); if (has) toggle(r, false); else if (onRow) onRow(r, tr); }
+      else if (has && e.key === 'ArrowRight' && !isOpen) { e.preventDefault(); toggle(r, false); }
+      else if (has && e.key === 'ArrowLeft' && isOpen) { e.preventDefault(); toggle(r, false); }
+    });
+    return [tr, ...(isOpen ? sortList(r.children).flatMap(k => rowEl(k, depth + 1)) : [])];
+  };
+  function draw() {
+    const keep = document.activeElement && tbody.contains(document.activeElement) ? document.activeElement.closest('tr') : null;
+    const keepAt = keep ? [...tbody.children].indexOf(keep) : -1;
+    thead.replaceChildren(h('tr', null, cols.map(c => {
+      if (c.ctl) return h('th', { scope: 'col', class: cls(c) }, h('span', { class: 'l7-sr' }, c.label || 'On or off'));
+      const s = key === c.key ? (dir === 'asc' ? 'ascending' : 'descending') : 'none';
+      const inner = c.sort === false ? c.label : h('button', { type: 'button', class: 'l7-th' }, h('span', null, c.label), ic(key === c.key ? (dir === 'asc' ? 'arrow-up' : 'arrow-down') : 'sort', 'si'));
+      const th = h('th', { scope: 'col', class: cls(c), 'aria-sort': c.sort === false ? null : s }, inner);
+      if (c.sort !== false) th.firstChild.addEventListener('click', () => { if (key === c.key) dir = dir === 'asc' ? 'desc' : 'asc'; else { key = c.key; dir = c.num ? 'desc' : 'asc'; } draw(); });
+      return th;
+    })));
+    const list = sortList(rows).flatMap(r => rowEl(r, 0));
+    tbody.replaceChildren(...(list.length ? list : [h('tr', null, h('td', { colspan: String(cols.length), class: 'l7-tbl-empty' }, empty))]));
+    if (tfoot) tfoot.replaceChildren(h('tr', null, cols.map((c, i) => i === nameAt ? h('th', { scope: 'row' }, h('span', { class: 'l7-tname', style: '--d:0' }, h('span', { class: 'l7-tdisc none', 'aria-hidden': 'true' }), h('span', { class: 'l7-tlab' }, total[c.key] ?? 'Total'))) : h('td', { class: cls(c), 'data-label': c.ctl ? null : c.label }, total[c.key] == null || c.ctl ? '' : cell(c, total)))));
+    if (keepAt >= 0 && tbody.children[keepAt] && !tbody.contains(document.activeElement)) tbody.children[keepAt].focus({ preventScroll: true });
+  }
+  draw();
+  if (caption) table.append(h('caption', null, caption));
+  table.append(thead, tbody); if (tfoot) table.append(tfoot);
+  wrap.append(table);
+  return { el: wrap, redraw: draw, opened: () => [...opened] };
+}
+
 /* ---------- more charts, all on the one tooltip ---------- */
 const tipAt = (el, parts) => { const r = el.getBoundingClientRect(); showTip(r.left + r.width / 2, r.top, parts); };
 function hoverTip(el, parts) {

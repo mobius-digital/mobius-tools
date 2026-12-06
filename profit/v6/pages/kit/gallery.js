@@ -101,6 +101,24 @@ section('table', 'Tables', 'A real table: sortable headers, numbers right, total
   return c;
 });
 
+section('treetable', 'Tree table and search', 'Campaigns, ad sets and ads in one table, like Ads Manager. A disclosure opens a row; the info button opens its sheet. Each level sorts inside its parent, ArrowRight opens, ArrowLeft closes. Search by name keeps the match and the rows above it. Fictional rows.', () => {
+  const ad = (id, name, spend, roas) => ({ id, name, spend, roas });
+  const rows = [
+    { id: 'c1', name: 'Winter sale', spend: 4200, roas: 2.8, children: [
+      { id: 's1', name: 'Winter sale | New people', spend: 3100, roas: 2.4, children: [ad('a1', 'Snow hat | Video', 1900, 2.1), ad('a2', 'Snow hat | Still', 1200, 2.9)] },
+      { id: 's2', name: 'Winter sale | Past buyers', spend: 1100, roas: 3.9, children: [ad('a3', 'Gift box | Still', 1100, 3.9)] }] },
+    { id: 'c2', name: 'Evergreen', spend: 2600, roas: 2.2, children: [{ id: 's3', name: 'Everyone', spend: 2600, roas: 2.2, children: [ad('a4', 'Founder story | Video', 2600, 2.2)] }] }];
+  const match = (list, q) => list.reduce((out, r) => { const kids = match(r.children || [], q); if (r.name.toLowerCase().includes(q) || kids.length) out.push({ ...r, children: r.name.toLowerCase().includes(q) ? r.children : kids }); return out; }, []);
+  const c = K.card({ title: 'Campaigns, ad sets and ads', win: 'Last 7 days', answer: 'Spend is the platform's own; ROAS is Triple Whale last platform click.' });
+  const cols = [{ key: 'name', label: 'Name', name: true }, { key: 'spend', label: 'Spend', num: true, keep: true, fmt: money }, { key: 'roas', label: 'ROAS', num: true, keep: true, fmt: x2 }];
+  const host = h('div');
+  const draw = q => { const list = q ? match(rows, q.toLowerCase()) : rows; host.replaceChildren(K.treeTable7({ cols, rows: list, sortKey: 'spend', open: q ? ['c1', 'c2', 's1', 's2', 's3'] : ['c1'], onRow: r => K.metricPop({ title: r.name, value: x2(r.roas), win: 'Last 7 days', rows: [['Spend', money(r.spend)]] }), empty: 'Nothing matches "' + q + '".' }).el); };
+  const find = K.search7({ label: 'Search by name', placeholder: 'Search by name, like Winter', onInput: v => draw(v.trim()) });
+  draw('');
+  c.append(h('div', { class: 'l7-tbar' }, find.el), host);
+  return c;
+});
+
 /* what a card shows for ?state=... (the address opens a state for review) */
 const STATE_BODIES = {
   empty: () => K.stateBox({ kind: 'empty', title: 'No sales in this window', text: 'The store is connected; nothing was sold in these 30 days.' }),

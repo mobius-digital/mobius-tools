@@ -1,32 +1,39 @@
-/* Ads > Meta on the v7 design system (profit/DESIGN.md, locked 2026-12-05), behind the look switch (look.js isV7,
-   ?v7=1). The old look never loads this file: meta.js asks isV7() first. Same reads as the old page (meta-view.js
-   loadMeta), so both looks print the same numbers.
-   Top to bottom:
-     1. The glow hero: Meta spend against the sales Triple Whale credits (the picked model, last click by default),
-        by day (week past 60 days), Chart / Table; the glass holds ROAS or CPA against the goal; one tile row inside
-        the hero (sales, orders, CPM, CTR). The AI card beside it: today's Meta calls with Yes / Not now / Why
-        (pages/ads/act.js, the same Meta check and decision log as everywhere).
-     2. Ad sets and their ads: every ad set as a scorecard with its ads as thumbnail cards beside it (the ad set first
-        rule: an ad is never read without its set), each ad's share of the set's spend, the call on it, active ads
-        against Meta's 50 per set, and Meta's own order count against Triple Whale's.
-     3. Campaigns, ad sets and ads: one sortable table, a totals row, stacked rows on a phone.
-     4. Paired: does Meta's count match Triple Whale (by campaign), and what changed on the account.
+/* Ads > Meta on the v7 design system (profit/DESIGN.md), behind the look switch (look.js isV7, ?v7=1). The old look
+   never loads this file: meta.js asks isV7() first. Same reads as the old page (meta-view.js loadMeta).
+   The page's question: which campaigns, ad sets and ads are earning, and what do I change? Its job: change them here.
+   DESIGN 5i: Ads opens on the work, not a hero. Top to bottom:
+     1. One row of tiles: Meta spend, credited sales, ROAS and CPA against the goal, orders (each opens its pop-up).
+     2. The tree (wide card): campaigns > ad sets > ads, like Ads Manager or Triple Whale's Ads view. Search by name, a
+        status filter, "Has a call" and the calls list; the date range is the top bar's; the filters live in the address.
+        Every row has its on or off switch, and the row that holds the budget (a CBO campaign or an ABO ad set) edits it
+        in place. Writes go through write.js meta.check then meta.write (v7-write.js, the same door as the buyer list and
+        the Change sheet): the row moves at once and goes back if Meta refuses, a step over 50% asks first, and a toast
+        offers Undo (24 hours in the Change Log). The info button on a campaign or ad set opens its scorecard (ad set
+        first: its ads as picture cards); an ad opens its own sheet. Today's AI call sits in its own column.
+     3. Paired cards: spend against credited sales by day (Chart / Table), and what changed on the account.
    Attribution: every sales, ROAS, CPA and order figure is the picked model (Triple Whale unless the brand has none);
-   spend and delivery are Meta's own. Writes only from the AI card. */
+   spend, budget and delivery are Meta's own. Sample mode writes to the sample writer only (nothing is sent). */
 
 import { h, ic } from '../../kit/v7-dom.js';
 import { AI_NAME } from '../../config.js';
 import { numText } from '../../kit/number.js';
 import { modelLabel, modelOf, pixelModel } from '../../sources.js';
 import { foldChanges, foldSame } from '../../metrics.js';
-import { callsFor } from '../../calls.js';
+import { callsFor, callFor } from '../../calls.js';
 import { isSample } from '../../data.js';
-import { fig, card, tile, stateChip, btn, heroPanel, glass, aiCard, menu, sheet7, seg, table7, withTable, channelLines, adSetRow, stateBox, relTime, rise, metricPop, byState, statGrid, funnel, skeleton7 } from '../../kit/v7.js';
+import { setWriter } from '../../write.js';
+import { queryNow } from '../../kit/query.js';
+import { card, tile, stateChip, btn, sheet7, table7, withTable, channelLines, adSetRow, stateBox, relTime, rise, metricPop, statGrid, funnel, skeleton7, treeTable7, search7, select7, chip } from '../../kit/v7.js';
 import { bucketFor, bucketSeries } from '../home/v7.js';
 import { deliveryOf, derive, withShares, chartDays, salesSpendDays } from './model.js';
 import { openAdPanel } from './detail.js';
 import { adCreatives, adDaysAll } from './reads.js';
-import { callFor } from '../../calls.js';
+import { onOff, budgetCell, platformCount } from './v7-table.js';
+import { metaSwitch, metaBudgetCheck } from './v7-write.js';
+import { carriesBudget, switchState, controlsFor } from './v7-model.js';
+import { applyEdit } from './edit-model.js';
+import { openEdit } from './edit.js';
+import { sampleWrite, sampleObjects } from './write-sample.js';
 
 /* ---------- formats (the one number rule: $1,000 and up without cents, ratios 2 decimals) ---------- */
 const okN = v => v != null && v !== '' && isFinite(+v);
@@ -85,7 +92,7 @@ export function setsOf(campaigns = []) {
 }
 
 export function renderMeta7(el, ctx, d) {
-  const brand = ctx.brand, win = ctx.win;
+  const brand = ctx.brand;
   if (d.notConnected) {
     const c = card({ title: 'Meta is not connected for ' + brand.name });
     c.append(stateBox({ kind: 'noaccess', title: 'Meta is not connected', text: 'Connect the ad account in Settings to see spend, sales, ROAS and every ad here.' }));
@@ -93,6 +100,52 @@ export function renderMeta7(el, ctx, d) {
     return;
   }
   new Meta7(el, ctx, d).draw();
+}
+
+/* the status filter: what the tree shows */
+export const STATUS = [
+  { value: 'active', label: 'On or spent', note: 'Switched on, or spent in the range' },
+  { value: 'on', label: 'On', note: 'Switched on in Meta' },
+  { value: 'off', label: 'Off', note: 'Switched off in Meta' },
+  { value: 'all', label: 'Everything', note: 'Every row, spend or not' },
+];
+const KIDS = { campaign: 'ad sets', adset: 'ads' };
+
+/** The page's filters in the address (#/...?q=bfcm&st=on&calls=1), so a shared link opens the same cut. */
+export function parseFilters(qs) { const q = new URLSearchParams(String(qs || '')); return { q: q.get('q') || '', st: STATUS.some(s => s.value === q.get('st')) ? q.get('st') : 'active', calls: q.get('calls') === '1' }; }
+export function filterQuery(f, keep = '') {
+  const q = new URLSearchParams(String(keep || ''));
+  const put = (k, v) => (v ? q.set(k, v) : q.delete(k));
+  put('q', String(f.q || '').trim()); put('st', f.st === 'active' ? '' : f.st); put('calls', f.calls ? '1' : '');
+  return q.toString();
+}
+function writeQuery(f) {
+  try {
+    const [path] = String(location.hash || '#/').split('?');
+    const next = filterQuery(f, queryNow());
+    history.replaceState(history.state, '', location.pathname + location.search + path + (next ? '?' + next : ''));
+  } catch {}
+}
+
+/** Filter a tree of nodes ({ id, name, on, spend, call, children }). The status filter applies to every row; a name
+    match keeps the row and everything under it (still status filtered) and the rows above it; "Has a call" keeps the
+    rows with a call and the rows above them. -> { rows, hits, open (ids of rows to open so a match shows) } */
+export function filterTree(nodes, { q = '', st = 'active', calls = false } = {}) {
+  const needle = String(q).trim().toLowerCase();
+  const open = new Set();
+  let hits = 0;
+  const okSt = n => (st === 'all' ? true : st === 'on' ? !!n.on : st === 'off' ? !n.on : !!n.on || (n.spend != null && n.spend > 0));
+  const walk = (list, inMatch) => list.map(n => {
+    const named = !needle || inMatch || String(n.name || '').toLowerCase().includes(needle);
+    const self = named && (!calls || !!n.call) && okSt(n);
+    const kids = n.children ? walk(n.children, inMatch || (!!needle && String(n.name || '').toLowerCase().includes(needle))).filter(Boolean) : [];
+    if (!self && !kids.length) return null;
+    const via = kids.some(k => k._hit || k._via);
+    if (via && (needle || calls)) open.add(String(n.id));
+    if (self) hits++;
+    return { ...n, children: kids.length ? kids : undefined, _hit: !!(self && (needle || calls)), _via: via };
+  }).filter(Boolean);
+  return { rows: walk(nodes, false), hits, open };
 }
 
 class Meta7 {
@@ -122,9 +175,13 @@ class Meta7 {
     this.total = rowsTree.total ? derive(rowsTree.total) : null;
     this.sets = setsOf(this.rows);
     this.calls = null;
-    this.sort = 'spend';
-    this.showAll = false;
-    this.level = 'campaign';
+    this.callsOff = false;
+    this.f = parseFilters(queryNow());
+    this.opened = null;
+    this.controls = controlsFor(ctx.session, this.b, { failed: !(rowsTree.campaigns || []).length });
+    /* what the switch and the budget cell hand v7-write.js: the rows (the ad set first read), the goal, and how the page moves after a write */
+    const opts = { brand: this.b, rows: this.rows, win: this.rowsWin, model: d.model, goal: this.goal, goalCost: this.goalCost, onDone: e => this.moved(e), onUndo: e => this.moved(e) };
+    this.wo = { ...opts, editOpts: opts };
   }
 
   head() {
@@ -136,218 +193,257 @@ class Meta7 {
 
   draw() {
     this.head();
-    const root = h('div', { class: 'l7 l7-meta' });
-    root.append(h('div', { class: 'l7-top' }, rise(this.hero(), 0), rise(this.ai(), 1)));
-    const rows = h('div', { class: 'l7-rows' });
-    rows.append(this.setsCard(), this.tableCard(), h('div', { class: 'l7-pair' }, this.matchCard(), this.changesCard()));
-    root.append(rows);
+    /* sample mode: switches, budgets, Yes and Undo run against the sample writer (nothing is sent); meta.js cleanup puts the door back */
+    if (isSample()) { setWriter(sampleWrite); sampleObjects(this.rows); }
+    const root = h('div', { class: 'l7 l7-meta l7-meta2' });
+    root.append(rise(this.kpis(), 0), rise(this.treeCard(), 1), h('div', { class: 'l7-pair' }, this.chartCard(), this.changesCard()));
     this.el.replaceChildren(root);
-    this.fillThumbs();
+    this.loadCalls();
   }
 
-  /* ---------- 1. the hero ---------- */
-  days() {
-    const { spend, sales, paid, tree } = this.d;
-    const tPaid = (paid && paid.series) || [];
-    const leadSpend = !!(spend.breakdown && spend.breakdown.rows.some(r => r.id === 'lead_ads' && r.value > 0));
-    const days = chartDays({ spend: spend.series || [], sales: sales.series || [], salesSpend: salesSpendDays(tPaid, tree.campaigns || []), leadSpend });
-    const n = days.length, grain = bucketFor(n);
-    /* ROAS per row is sales over SALES campaign spend (lead campaigns sell nothing), the same rule as the hero's ROAS */
-    if (grain === 'day') return { grain, leadSpend, rows: days.map(x => ({ from: x.date, to: x.date, spend: x.spend, base: x.salesSpend, sales: x.sales })) };
-    const B = k => bucketSeries(days.map(x => ({ date: x.date, value: x[k] })), grain);
-    const sp = B('spend'), sa = B('sales'), ba = B('salesSpend');
-    return { grain, leadSpend, rows: sp.map((p, i) => ({ from: p.from, to: p.to, spend: p.value, base: ba[i] ? ba[i].value : null, sales: sa[i] ? sa[i].value : null })) };
-  }
-
-  hero() {
-    const { spend, sales, ro, tree } = this.d, w = this.win;
-    const t = tree.total || {};
-    const cmp = spend.compare && okN(spend.compare.deltaPct) ? spend.compare : null;
-    const cmpWord = this.ctx.compare === 'year' ? 'vs last year' : this.ctx.compare === 'week' ? 'vs a week back' : 'vs the period before';
-    const head = h('div', { class: 'l7-card-h' }, h('h2', null, 'Meta spend against the sales it brought'), h('span', { class: 'l7-win' }, winText(w)));
-    const big = h('div', { class: 'l7-hero-n' },
-      h('div', { class: 'l7-hn-w' }, h('span', { class: 'l7-hn-l' }, 'Spent on Meta'), fig(spend.value, money, { cls: 'l7-hn' })),
-      cmp ? stateChip(null, (cmp.deltaPct >= 0 ? 'Up ' : 'Down ') + Math.abs(Math.round(cmp.deltaPct * 100)) + '% ' + cmpWord) : null);
+  /* ---------- 1. one row of tiles ---------- */
+  kpis() {
+    const { spend, sales, ro, cp, tree } = this.d, t = tree.total || {};
     const salesOk = sales.state !== 'error' && okN(sales.value);
-    const ans = h('p', { class: 'l7-hero-ans' }, salesOk
-      ? [h('b', null, money(sales.value)), ' in sales credited to Meta by ' + this.credit + (okN(ro.value) ? ', a ' + ratio(ro.value) + ' ROAS' : '') + '.']
-      : 'Sales from ' + this.credit + ' did not load. Spend is Meta’s own.');
-    const line = h('div', { class: 'l7-hero-line' });
-    const { grain, rows, leadSpend } = this.days();
-    if (rows.length > 1) {
-      const labels = rows.map(r => (grain === 'day' ? md(r.from) : 'Week of ' + md(r.from)));
-      const chart = channelLines({ label: 'Meta spend and credited sales by ' + grain, labels, fmt: money, axis: short, height: 220,
-        series: [{ label: 'Sales (' + this.credit + ')', color: 'var(--ember)', values: rows.map(r => r.sales) }, { label: 'Spend (Meta)', color: 'var(--meta)', values: rows.map(r => r.spend) }] });
-      line.append(withTable(chart, {
-        cols: [{ key: 'd', label: grain === 'day' ? 'Day' : 'Week', keep: true, sort: false }, { key: 'spend', label: 'Spend', num: true, keep: true, fmt: money }, { key: 'sales', label: 'Sales', num: true, keep: true, fmt: money }, { key: 'roas', label: leadSpend ? 'ROAS, sales campaigns' : 'ROAS', num: true, fmt: ratio }],
-        rows: rows.map((r, i) => ({ d: labels[i], spend: r.spend, sales: r.sales, roas: div(r.sales, r.base) })),
-        /* the total is the hero's own numbers, so the two views never disagree */
-        total: { d: 'Total', spend: okN(spend.value) ? +spend.value : rows.reduce((a, r) => a + (+r.spend || 0), 0), sales: salesOk ? +sales.value : null, roas: salesOk && okN(ro.value) ? +ro.value : null },
-      }, { label: 'Show spend and sales as' }));
-    } else line.append(h('p', { class: 'l7-hero-one' }, w.partial ? 'Today so far. The day by day line needs two days or more.' : 'One day: pick a longer range for the day by day line.'));
-    const stat = (label, v, fmt, src, key) => tile({ label, value: v, fmt, src, cls: 'l7-hstat', onClick: () => this.pop(key) });
-    const stats = h('div', { class: 'l7-hstats' },
-      stat('Sales', salesOk ? sales.value : null, money, 'tw', 'sales'),
-      stat('Orders', t.purchases, count, 'tw', 'orders'),
-      stat('CPM', t.cpm, cents, 'meta', 'cpm'),
-      stat('CTR', t.ctr, pct, 'meta', 'ctr'));
-    const g = h('div', { class: 'l7-glass-slot' }), chips = h('div', { class: 'l7-gchips' });
-    this.drawGlass(g, chips, 'roas');
-    return heroPanel({ label: 'Meta spend and sales, ' + winText(w), kids: [head, big, ans, line, stats], glass: g, chips });
+    const cmp = spend.compare && okN(spend.compare.deltaPct) ? spend.compare : null;
+    const goalSub = (v, g, low) => {
+      const tone = toneOf(v, g, low);
+      if (!tone) return okN(v) && !okN(g) ? h('div', { class: 'l7-wn' }, 'No goal set') : null;
+      const good = tone === 'good';
+      return h('div', { class: 'l7-tsub l7-t-' + tone }, ic(good !== low ? 'arrow-up' : 'arrow-down'), (low ? (good ? 'Under ' : 'Over ') : (good ? 'Above ' : 'Under ')) + (this.gw === 'Meta goal' ? 'Meta goal' : 'brand goal') + ' ' + (low ? cents(g) : ratio(g)));
+    };
+    return h('div', { class: 'l7-krow', role: 'group', 'aria-label': 'Meta, ' + winText(this.win) },
+      tile({ label: 'Spend', value: spend.value, fmt: money, src: 'meta', onClick: () => this.pop('spend'), sub: cmp ? h('div', { class: 'l7-wn' }, (cmp.deltaPct >= 0 ? 'Up ' : 'Down ') + Math.abs(Math.round(cmp.deltaPct * 100)) + '% on the period before') : null }),
+      tile({ label: 'Sales', value: salesOk ? sales.value : null, fmt: money, src: 'tw', onClick: () => this.pop('sales') }),
+      tile({ label: 'ROAS', value: salesOk ? ro.value : null, fmt: ratio, src: 'tw', onClick: () => this.pop('roas'), sub: goalSub(ro.value, this.goal, false) }),
+      tile({ label: 'CPA', value: salesOk ? cp.value : null, fmt: cents, src: 'tw', onClick: () => this.pop('cpa'), sub: goalSub(cp.value, this.goalCost, true) }),
+      tile({ label: 'Orders', value: t.purchases, fmt: count, src: 'tw', onClick: () => this.pop('orders') }));
   }
 
-  drawGlass(slot, chips, pick) {
-    const { ro, cp, sales } = this.d;
-    const bad = sales.state === 'error';
-    const opts = [{ id: 'roas', label: 'ROAS', v: bad ? null : ro.value, fmt: ratio, goal: this.goal, low: false }, { id: 'cpa', label: 'CPA', v: bad ? null : cp.value, fmt: cents, goal: this.goalCost, low: true }];
-    const o = opts.find(x => x.id === pick) || opts[0];
-    const sw = h('button', { type: 'button', class: 'l7-gsw', 'aria-haspopup': 'menu', 'aria-expanded': 'false' }, h('span', null, o.label + ', ' + this.credit), ic('chevron'));
-    sw.addEventListener('click', () => menu(sw, { title: 'Show in the glass', items: opts.map(x => ({ label: x.label, note: x.id === 'roas' ? 'Credited sales over Meta spend' : 'Meta spend over credited orders', checked: x.id === o.id, onPick: () => this.drawGlass(slot, chips, x.id) })) }));
-    let ok = null, fill = null; const ticks = [];
-    if (okN(o.v) && okN(o.goal)) {
-      const top = Math.max(+o.v, o.goal) * 1.3;
-      fill = (+o.v / top) * 100;
-      ticks.push({ kind: 'goal', at: (o.goal / top) * 100, label: this.gw + ' ' + o.fmt(o.goal) });
-      const good = toneOf(o.v, o.goal, o.low) === 'good';
-      ok = h('span', { class: 'l7-ok' }, ic(good ? 'arrow-up' : 'arrow-down'), o.low ? (good ? 'Under goal' : 'Over goal') : (good ? 'On goal' : 'Under goal'));
-    } else if (okN(o.v)) ok = h('span', { class: 'l7-ok' }, 'No goal set');
-    slot.replaceChildren(glass({ switcher: sw, value: fig(o.v, o.fmt), ok, fill, ticks }));
-    chips.replaceChildren(...opts.map(x => {
-      const tone = toneOf(x.v, x.goal, x.low);
-      const c = h('button', { type: 'button', class: 'l7-gchip' + (x.id === o.id ? ' on' : '') }, h('span', { class: 'l7-sheen', 'aria-hidden': 'true' }), h('span', { class: 'gl-t' }, x.label), h('b', null, x.fmt(x.v)),
-        tone ? h('em', null, ic((tone === 'good') !== x.low ? 'arrow-up' : 'arrow-down'), tone === 'good' ? (x.low ? 'Under goal' : 'On goal') : (x.low ? 'Over goal' : 'Under goal')) : null);
-      c.addEventListener('click', () => this.pop(x.id));
-      return c;
-    }));
-  }
-
-  /** The metric pop-up behind every number in the hero. */
+  /** The metric pop-up behind every tile. */
   pop(key) {
     const { spend, sales, ro, cp, tree } = this.d, t = tree.total || {}, w = winText(this.win);
     const src = 'Spend and delivery: Meta. Sales and orders: ' + this.credit + '.';
     const P = {
+      spend: { title: 'Spent on Meta', value: money(spend.value), rows: [{ label: 'CPM', value: cents(t.cpm) }, { label: 'CTR (link)', value: pct(t.ctr) }, { label: 'Impressions', value: count(t.impressions) }], text: 'Meta’s own spend. ' + src },
       sales: { title: 'Sales credited to Meta', value: money(sales.value), rows: [{ label: 'Spend', value: money(spend.value) }, { label: 'ROAS', value: ratio(ro.value) }, { label: 'Meta’s own sales count', value: money(t.platformRevenue) }], text: 'Sales ' + this.credit + ' credits to Meta ads. ' + src },
       orders: { title: 'Orders credited to Meta', value: count(t.purchases), rows: [{ label: 'CPA', value: cents(cp.value) }, { label: 'Orders Meta claims', value: count(t.platformPurchases) }], text: 'Orders ' + this.credit + ' credits to Meta ads. Meta’s own count is beside it, for reference only.' },
-      cpm: { title: 'CPM', value: cents(t.cpm), rows: [{ label: 'Impressions', value: count(t.impressions) }, { label: 'Spend', value: money(spend.value) }], text: 'What Meta charged for a thousand impressions. Meta’s own figure.' },
-      ctr: { title: 'CTR (link)', value: pct(t.ctr), rows: [{ label: 'Link clicks', value: count(t.clicks) }, { label: 'Cost per click', value: cents(t.cpc) }], text: 'Link clicks over impressions, Meta’s own count. Outbound CTR is not connected yet.' },
       roas: { title: 'ROAS', value: ratio(ro.value), rows: [{ label: this.gw + ', ROAS', value: this.goal ? ratio(this.goal) : 'No goal set' }, { label: 'Sales', value: money(sales.value) }, { label: 'Spend', value: money(spend.value) }], text: 'Sales ' + this.credit + ' credits to Meta over Meta spend.' },
       cpa: { title: 'CPA', value: cents(cp.value), rows: [{ label: this.gw + ', CPA', value: this.goalCost ? cents(this.goalCost) : 'No goal set' }, { label: 'Orders', value: count(t.purchases) }, { label: 'Spend', value: money(spend.value) }], text: 'Meta spend over the orders ' + this.credit + ' credits.' },
     }[key];
     if (P) metricPop({ ...P, win: w });
   }
 
-  /* ---------- the AI card: today's Meta calls ---------- */
-  ai() {
-    const slot = h('div', { class: 'l7-ai-slot' }, card({ ai: true, cls: 'l7-aic', title: h('span', { class: 'l7-ai-mark' }, h('span', { class: 'l7-ring', 'aria-hidden': 'true' }), AI_NAME) }));
-    slot.firstChild.append(h('div', { class: 'l7-skel', style: 'height:280px;margin:0 12px 12px', 'aria-hidden': 'true' }));
-    (async () => {
-      const act = await import('./act.js');
-      const AM = await import('./act-model.js');
-      const res = await callsFor(this.b).catch(() => ({ calls: [] }));
-      this.calls = new Map((res.calls || []).filter(c => c.objectId && (c.platform || 'meta') === 'meta').map(c => [String(c.objectId), c]));
-      const open = (res.calls || []).filter(c => (c.platform || 'meta') === 'meta' && c.action && !c.expired && !c.decided && AM.decidable(c));
-      const order = { cut: 0, scale: 1, raise: 1, trim: 2, refresh: 3 };
-      const moves = open.sort((a, b) => (order[a.kind] ?? 9) - (order[b.kind] ?? 9)).slice(0, 3).map(c => {
-        const raw = c.raw || {}, cr = this.crs.get(String(c.objectId));
-        return {
-          id: c.id, title: [c.label, c.objectName].filter(Boolean).join(': '), reason: c.reason,
-          kind: c.level === 'ad' ? 'Ad' : c.level === 'adset' ? 'Ad set' : c.level === 'campaign' ? 'Campaign' : '',
-          thumb: (cr && cr.thumb) || raw.thumb || raw.image || null,
-          canAct: act.mayWrite(c),
-          onYes: done => act.sayYes(c, r => done(r ? 'Done' : false)),
-          onNo: done => act.sayNo(c, r => done(!!r)),
-          onWhy: () => sheet7({ title: 'Why this move', body: h('div', { class: 'l7-why' }, h('p', null, c.reason || ''), (c.facts || []).length ? h('div', { class: 'l7-kv' }, c.facts.map(f => h('div', null, h('span', null, f.label), h('b', null, String(f.value))))) : null, h('p', { class: 'l7-wn' }, 'Suggested by ' + AI_NAME + ' from the ad rules for ' + this.b.name + '. Attribution: ' + this.credit + '.')) }),
-        };
-      });
-      const more = open.length - moves.length;
-      const head = moves.length ? h('div', null, h('p', null, open.length === 1 ? '1 call for today' : open.length + ' calls for today')) : null;
-      if (res.mode === 'data') {
-        /* Data only: one line, the hero takes the row, and the call filter leaves */
-        this.el.querySelector('.l7-meta')?.classList.add('l7-dataonly');
-        this.el.querySelectorAll('.l7-sets [role="radio"], .l7-sets button').forEach(x => { if (x.textContent.trim() === 'Has a call') x.hidden = true; });
-        slot.replaceChildren(card({ ai: true, cls: 'l7-aic', title: h('span', { class: 'l7-ai-mark' }, h('span', { class: 'l7-ring', 'aria-hidden': 'true' }), AI_NAME), answer: 'Suggestions are off. Turn on Suggestions (top bar, or Dates and attribution on a phone) to see today’s Meta calls.' }));
-        this.markCalls();
-        return;
-      }
-      const ai = aiCard({ moves, head, read: 'Today’s Meta ad calls for ' + this.b.name + ', ' + this.credit,
-        none: res.mode === 'data' ? 'Suggestions are off for this brand. Switch the top bar to Suggestions to see today’s calls here.' : 'No calls right now. Every ad set is inside its rules or still in its wait window.' });
-      if (more > 0 || open.length) ai.append(h('div', { class: 'l7-ai-more' }, btn(more > 0 ? 'See all ' + open.length + ' calls' : 'Open the calls list', { onClick: () => import('./suggest.js').then(S => S.openSuggest(this.ctx, {})) })));
-      slot.replaceChildren(ai);
-      this.markCalls();
-    })().catch(() => slot.replaceChildren(aiCard({ moves: [], none: AI_NAME + ' could not read today’s calls just now. Try Refresh.' })));
-    return slot;
+  /* ---------- 2. the tree ---------- */
+  /** Today's AI calls by the object they move; the tree draws them in their own column. */
+  loadCalls() {
+    callsFor(this.b).then(res => {
+      this.callsOff = res.mode === 'data';
+      this.calls = new Map((res.calls || []).filter(c => c.objectId && (c.platform || 'meta') === 'meta' && !c.expired && !c.decided).map(c => [String(c.objectId), c]));
+      if (this.el.isConnected) this.redrawTree();
+    }).catch(() => { this.calls = new Map(); if (this.el.isConnected) this.redrawTree(); });
   }
+  callOf(r) { return (r && this.calls && !this.callsOff && this.calls.get(String(r.id))) || null; }
 
-  /* ---------- 2. ad sets and their ads ---------- */
-  setsCard() {
-    const n = this.sets.filter(s => okN(s.spend) && +s.spend > 0).length;
-    const top = this.sets.slice().sort((a, b) => (+b.spend || 0) - (+a.spend || 0))[0];
-    const answer = !n ? null : top && okN(top.share) ? [h('b', null, top.name), ' took ' + Math.round((top.spend / (this.total && this.total.spend || top.spend)) * 100) + '% of spend. Each ad sits beside its set: Meta runs a set as one funnel, so read the set first.'] : null;
-    const el = card({ title: 'Ad sets and their ads', win: this.yest ? 'Yesterday' : winText(this.rowsWin), answer, cls: 'l7-sets' });
-    if (this.yest) el.append(h('p', { class: 'l7-note' }, 'Ads sync each night, so today shows yesterday’s ads. The hero above is today.'));
-    const body = h('div', { class: 'l7-sets-b' });
-    const sorter = seg({ label: 'Sort ad sets by', items: ['Spend', 'ROAS', 'Has a call'], value: 'Spend', onChange: v => { this.sort = v; this.showAll = false; drawBody(); } });
-    el.querySelector('.l7-card-h').insertBefore(sorter, el.querySelector('.l7-card-h .l7-win'));
-    const drawBody = () => body.replaceChildren(...byState(() => this.setRows(), { empty: () => [stateBox({ kind: 'empty', title: 'No ad sets spent', text: 'No Meta ad set spent in ' + winText(this.rowsWin) + '.' })], error: () => [stateBox({ kind: 'error', title: 'The ad list did not load', text: 'Meta or ' + this.credit + ' did not answer.', action: 'Retry', onAction: () => location.reload() })] }));
-    this.drawSets = drawBody;
-    drawBody();
-    el.append(body);
+  treeCard() {
+    const el = card({ title: 'Campaigns, ad sets and ads', win: this.yest ? 'Yesterday' : winText(this.rowsWin), cls: 'l7-tree-c' });
+    if (this.yest) el.append(h('p', { class: 'l7-note' }, 'Ads sync each night, so today shows yesterday’s campaigns. The tiles above are today.'));
+    const bar = h('div', { class: 'l7-tbar', role: 'search', 'aria-label': 'Filter campaigns, ad sets and ads' });
+    this.find = search7({ value: this.f.q, label: 'Search campaigns, ad sets and ads by name', placeholder: 'Search by name, like BFCM', onInput: v => { this.f.q = v; writeQuery(this.f); this.redrawTree(true); } });
+    this.stSel = select7({ value: this.f.st, label: 'Show', options: STATUS, onChange: v => { this.f.st = v; writeQuery(this.f); this.redrawTree(true); } });
+    this.callChip = chip('Has a call', { on: this.f.calls, icon: 'ai', onClick: b => { this.f.calls = b.getAttribute('aria-pressed') === 'true'; writeQuery(this.f); this.redrawTree(true); } });
+    const allCalls = btn('All calls', { kind: 'quiet', icon: 'ai', onClick: () => import('./suggest.js').then(S => S.openSuggest(this.ctx, {})) });
+    this.allCalls = allCalls;
+    bar.append(this.find.el, h('span', { class: 'l7-tbar-l' }, h('span', { 'aria-hidden': 'true' }, 'Show'), this.stSel.el), this.callChip, h('span', { class: 'l7-tbar-sp' }), allCalls);
+    this.countEl = h('p', { class: 'l7-tcount', 'aria-live': 'polite' });
+    this.treeBody = h('div', { class: 'l7-tree-b' });
+    el.append(bar, this.countEl, this.treeBody);
+    this.redrawTree();
     return el;
   }
+  redrawTree(filtering = false) { if (filtering) this.autoOpen = true; if (this.treeBody) this.treeBody.replaceChildren(this.tree()); }
 
-  setRows() {
-    let list = this.sets.filter(s => okN(s.spend) && +s.spend > 0);
-    if (!list.length) return [stateBox({ kind: 'empty', title: 'No ad sets spent', text: 'No Meta ad set spent in ' + winText(this.rowsWin) + '.' })];
-    const callOn = s => !!(this.calls && (this.calls.get(String(s.id)) || s.ads.some(a => this.calls.get(String(a.id)))));
-    if (this.sort === 'ROAS') list.sort((a, b) => (+b.roasShown || -1) - (+a.roasShown || -1));
-    else if (this.sort === 'Has a call') { list = list.filter(callOn); if (!list.length) return [stateBox({ kind: 'filtered', title: 'No ad set has a call today', text: 'Every ad set is inside its rules or still in its wait window.' })]; }
-    else list.sort((a, b) => (+b.spend || 0) - (+a.spend || 0));
-    const shown = this.showAll ? list : list.slice(0, matchMedia('(max-width: 767px)').matches ? 3 : 6);
-    const out = shown.map(s => this.setRow(s));
-    if (list.length > shown.length) out.push(h('div', { class: 'l7-more-row' }, btn('Show all ' + list.length + ' ad sets', { onClick: () => { this.showAll = true; this.drawSets(); } })));
-    return out;
+  /** One tree node from a Meta row, with the values the columns read. */
+  node(r, campaign = null) {
+    const lead = !!r.lead;
+    const n = { id: String(r.id), level: r.level, _r: r, _c: campaign, name: r.name || 'Unnamed', delivery: deliveryOf(r.status) || '', lead, on: switchState(r.status).on,
+      budget: num(r.budget), spend: num(r.spend), sales: lead ? null : num(r.revenue), roas: lead ? null : num(r.roasShown ?? r.roas), cpa: lead ? null : num(r.cpaShown ?? r.cpa),
+      orders: num(r.purchases), metaOrders: num(r.platformPurchases), ctr: num(r.ctr), cpm: num(r.cpm), call: this.callOf(r) ? 1 : 0 };
+    if (r.children && r.children.length) n.children = r.children.map(k => this.node(k, r.level === 'campaign' ? r : campaign));
+    return n;
   }
 
-  setRow(s) {
-    const st = setState(s, this);
-    const active = (s.children || []).filter(a => LIVE.has(deliveryOf(a.status))).length;
-    const gap = pixelModel(this.model) && okN(s.platformPurchases) && okN(s.purchases) ? { meta: +s.platformPurchases, ours: +s.purchases } : null;
-    const notes = [];
-    if (s.children && s.children.length) notes.push(active + ' of Meta’s ' + CAP + ' active ad slots in use' + (active >= CAP - 5 ? ', near the limit' : '') + '.');
-    if (gap && (gap.meta || gap.ours)) notes.push('Meta claims ' + count(gap.meta) + (gap.meta === 1 ? ' order' : ' orders') + ', ' + this.credit + ' credits ' + count(gap.ours) + '.');
-    const call = this.calls && this.calls.get(String(s.id));
-    const ads = s.ads.filter(a => okN(a.spend) && +a.spend > 0);
-    const showN = 5;
-    return adSetRow({
-      set: { name: s.name, sub: s.campaign.name + (deliveryOf(s.status) ? ' · ' + deliveryOf(s.status) : ''), state: st, call: call && call.label ? [h('b', null, AI_NAME + ' suggests: '), call.label] : null, note: notes.join(' '),
-        onClick: () => this.openSet(s),
-        stats: [{ label: 'Spend', value: money(s.spend), src: 'meta' }, { label: 'Sales', value: s.lead ? 'Lead ads' : money(s.revenue), src: 'tw' },
-          { label: 'ROAS', value: s.lead ? 'Not judged' : goalCell(ratio(s.roasShown), toneOf(s.roasShown, this.goal, false), false) }, { label: 'CPA', value: s.lead ? 'Not judged' : goalCell(cents(s.cpaShown), toneOf(s.cpaShown, this.goalCost, true), true) }] },
-      ads: ads.slice(0, showN).map(a => {
-        const c = this.calls && this.calls.get(String(a.id));
-        a = s.lead ? { ...a, lead: true } : a;
-        return { id: a.id, name: a.name, thumb: a.thumb || (this.crs.get(a.id) || {}).thumb || null, video: a.mediaType === 'video', share: a.share,
-          tag: okN(a.share) && a.share >= 0.6 && ads.length > 1 ? 'Anchor' : null,
-          stats: [{ label: 'Spend', value: money(a.spend) }, { label: 'ROAS', value: s.lead ? 'Lead' : goalCell(ratio(a.roasShown), toneOf(a.roasShown, this.goal, false), false) }],
-          call: c && c.label ? AI_NAME + ': ' + c.label : null, onClick: () => this.openAd(a, s) };
-      }),
-      more: ads.length > showN ? { text: 'and ' + (ads.length - showN) + ' more ads', onClick: () => this.openSet(s) } : null,
-    });
+  clearFilters() {
+    this.f = { q: '', st: 'active', calls: false };
+    writeQuery(this.f);
+    const inp = this.find && this.find.input; if (inp) inp.value = '';
+    this.callChip.setAttribute('aria-pressed', 'false');
+    this.stSel.set('active');
+    this.redrawTree();
   }
 
-  /** The ads' pictures fill in behind the first paint (the creative read answers 10 new covers a call). */
-  fillThumbs() {
+  tree() {
+    const { rows, hits, open } = filterTree(this.rows.map(r => this.node(r)), this.f);
+    const filtering = !!(this.f.q.trim() || this.f.calls || this.f.st !== 'active');
+    if (!this.opened) {
+      /* first paint: the campaign with the most spend open, so the tree shows its depth */
+      const top = rows.slice().sort((a, b) => (b.spend || 0) - (a.spend || 0))[0];
+      this.opened = new Set(top && top.children ? [top.id] : []);
+      if (filtering) this.autoOpen = true;
+    }
+    if (this.autoOpen) { open.forEach(id => this.opened.add(id)); this.autoOpen = false; }
+    const camps = rows.length;
+    this.countEl.textContent = filtering
+      ? (hits ? hits + (hits === 1 ? ' row matches' : ' rows match') + (this.f.q.trim() ? ' "' + this.f.q.trim() + '"' : '') + '.' : '')
+      : camps + (camps === 1 ? ' campaign on or spent' : ' campaigns on or spent') + '. Press a row to open it' + (this.controls ? ', the switch to turn it on or off, a budget to change it.' : '.');
+    this.callChip.querySelector('em')?.remove();
+    let nCalls = 0; if (this.calls && !this.callsOff) { const walk = l => (l || []).forEach(x => { if (this.callOf(x)) nCalls++; walk(x.children); }); walk(this.rows); }
+    this.callChip.hidden = this.callsOff; this.allCalls.hidden = this.callsOff;
+    if (nCalls) this.callChip.append(h('em', null, String(nCalls)));
+    if (!rows.length) {
+      if (filtering) return stateBox({ kind: 'filtered', title: this.f.q.trim() ? 'Nothing matches "' + this.f.q.trim() + '"' : 'Nothing matches these filters', text: 'Try another name, or show everything.', action: 'Clear filters', onAction: () => this.clearFilters() });
+      return stateBox({ kind: 'empty', title: 'No campaigns', text: 'No Meta campaign is on or spent in ' + winText(this.rowsWin) + '.' });
+    }
+    /* the sales the attribution could not tie to one campaign get their own line, so the rows add up to the total */
+    const t = this.total || {};
+    const sumOf = k => this.rows.reduce((a, r) => a + (okN(r[k]) && !r.lead ? +r[k] : 0), 0);
+    const gapSales = okN(t.revenue) ? +t.revenue - sumOf('revenue') : 0;
+    const gapOrders = okN(t.purchases) ? +t.purchases - this.rows.reduce((a, r) => a + (okN(r.purchases) ? +r.purchases : 0), 0) : 0;
+    if (!filtering && (gapSales >= 1 || gapOrders >= 1)) rows.push({ id: '_gap', level: 'gap', _gap: true, name: 'Not tied to one campaign', delivery: '', spend: null, sales: gapSales >= 1 ? gapSales : null, orders: gapOrders >= 1 ? gapOrders : null, _r: {} });
+    const { ro, cp } = this.d, same = !this.yest;
+    const total = filtering ? null : { name: 'Total', spend: num(t.spend), sales: num(t.revenue), roas: same && okN(ro.value) ? +ro.value : div(t.revenue, t.spend), cpa: same && okN(cp.value) ? +cp.value : div(t.spend, t.purchases), orders: num(t.purchases), metaOrders: num(t.platformPurchases), ctr: num(t.ctr), cpm: num(t.cpm), _total: true };
+    const pix = pixelModel(this.model);
+    const leadOr = f => (v, r) => (r && r.lead ? 'Lead ads' : f(v));
+    const cols = [
+      { key: 'on', label: 'On or off', ctl: true, sort: false, fmt: (v, r) => this.switchCell(r) },
+      { key: 'name', label: 'Name', name: true, fmt: (v, r) => this.nameCell(r) },
+      { key: 'delivery', label: 'Delivery', drop: true },
+      { key: 'budget', label: 'Daily budget', num: true, drop: true, fmt: (v, r) => this.budgetCellOf(r) },
+      { key: 'spend', label: 'Spend', num: true, keep: true, fmt: (v, r) => (r && r._gap ? 'No spend' : money(v)) },
+      { key: 'sales', label: 'Sales', num: true, fmt: leadOr(money) },
+      { key: 'roas', label: 'ROAS', num: true, keep: true, fmt: (v, r) => (r && r._gap ? '' : r && r.lead ? 'Lead ads' : goalCell(ratio(v), r && !r._total ? toneOf(v, this.goal, false) : null, false)) },
+      { key: 'cpa', label: 'CPA', num: true, fmt: (v, r) => (r && (r._gap || r.lead) ? '' : goalCell(cents(v), r && !r._total ? toneOf(v, this.goalCost, true) : null, true)) },
+      { key: 'orders', label: 'Orders', num: true, drop: true, fmt: (v, r) => (pix && r && okN(r.metaOrders) && !r._gap ? platformCount(count(v), { platform: 'Meta', count: r.metaOrders, countText: count(r.metaOrders), mainText: count(v) + ' orders', credited: this.credit }) : count(v)) },
+      { key: 'cpm', label: 'CPM', num: true, drop: true, fmt: (v, r) => (r && r._gap ? '' : cents(v)) },
+    ];
+    if (!this.callsOff) cols.push({ key: 'call', label: AI_NAME, sort: false, drop: true, fmt: (v, r) => this.callCell(r) });
+    const leadNote = this.rows.some(r => r.lead && +r.spend > 0) ? ' Total ROAS and CPA count sales campaigns only.' : '';
+    const tt = treeTable7({ cols, rows, total, sortKey: 'spend', sortDir: 'desc', open: [...this.opened], kids: r => KIDS[r.level] || 'rows',
+      caption: 'Spend, budget, delivery and CPM: Meta. Sales, ROAS, CPA and orders: ' + this.credit + '.' + leadNote,
+      onToggle: (id, isOpen) => { if (isOpen) { this.opened.add(id); this.thumbsFor(id); } else this.opened.delete(id); },
+      onRow: r => {
+        if (r._gap) return;
+        if (r.level === 'ad') this.openAd(r._r, this.findSet(r._r.id));
+        else if (r.level === 'adset') this.openSet(this.sets.find(s => String(s.id) === r.id) || { ...r._r, campaign: r._c });
+        else this.openCampaign(r._r);
+      } });
+    this.opened.forEach(id => this.thumbsFor(id));
+    return tt.el;
+  }
+
+  /* ---------- the cells ---------- */
+  switchCell(r) {
+    if (!r || r._gap || r._total) return '';
+    const s = switchState(r._r.status);
+    if (!this.controls || !s.can) return h('span', { class: 'l7-tdot' + (s.on ? ' on' : ''), title: s.on ? 'On' : 'Off' }, h('span', { class: 'l7-sr' }, s.on ? 'On' : 'Off'));
+    return onOff({ on: s.on, name: r.name, level: r.level === 'adset' ? 'ad set' : r.level, onToggle: () => metaSwitch(this.wo, r._r) });
+  }
+  nameCell(r) {
+    if (!r || r._gap) return h('span', { class: 'l7-wn' }, r ? r.name : '');
+    if (r._total) return h('span', null, 'Total');
+    if (r.level !== 'ad') return h('span', null, r.name);
+    const thumb = r._r.thumb || (this.crs.get(r._r.id) || {}).thumb || null;
+    return [thumb ? h('img', { class: 'l7-tthumb', src: thumb, alt: '', loading: 'lazy' }) : h('span', { class: 'l7-tthumb', 'aria-hidden': 'true' }, ic(r._r.mediaType === 'video' ? 'play' : 'image')), h('span', null, r.name)];
+  }
+  budgetCellOf(r) {
+    if (!r || r._gap || r._total || r.level === 'ad') return '';
+    const row = r._r, camp = r._c;
+    if (r.level === 'adset' && camp && +camp.budget > 0) return h('span', { class: 'l7-wn', title: 'This ad set spends from its campaign’s budget' }, 'Campaign');
+    if (!(+row.budget > 0)) return r.level === 'campaign' ? h('span', { class: 'l7-wn', title: 'Each ad set has its own budget' }, 'Ad sets') : '';
+    if (!this.controls || !carriesBudget(row, camp)) return money(row.budget);
+    return budgetCell({ value: +row.budget, cur: this.b.currency, whole: true, name: r.name, check: amt => metaBudgetCheck(this.wo, row, amt) });
+  }
+  callCell(r) {
+    const c = r && r._r && this.callOf(r._r);
+    if (!c) return '';
+    const tone = c.kind === 'scale' || c.kind === 'raise' ? 'good' : c.kind === 'cut' || c.kind === 'trim' ? 'bad' : '';
+    const b = h('button', { type: 'button', class: 'l7-callp' + (tone ? ' l7-t-' + tone : ''), 'aria-label': AI_NAME + ' suggests ' + c.label + ' on ' + r.name + '. Open it' }, h('span', { class: 'l7-ring', 'aria-hidden': 'true' }), h('span', null, c.label));
+    b.addEventListener('click', e => { e.stopPropagation(); this.openCall(c, r); });
+    return b;
+  }
+
+  /** A call from its column: the move, why, and Yes / Not now (act.js, the same check and decision log as the calls list). */
+  async openCall(c, r) {
+    const act = await import('./act.js');
+    const AM = await import('./act-model.js');
+    const can = act.mayWrite(c) && AM.decidable(c);
+    let sh = null;
+    const after = res => {
+      if (!res) return;
+      if (res.decision === 'yes' && c.raw && (c.raw.do === 'pause' || c.raw.do === 'resume')) applyEdit(this.rows, { level: r.level, id: r.id, status: c.raw.do === 'pause' ? 'PAUSED' : 'ACTIVE' });
+      if (res.decision) this.calls.delete(String(c.objectId));
+      this.redrawTree();
+      if (sh && sh.close) sh.close();
+    };
+    const tone = c.kind === 'scale' || c.kind === 'raise' ? 'good' : c.kind === 'cut' || c.kind === 'trim' ? 'bad' : null;
+    const body = h('div', { class: 'l7-why' },
+      h('p', null, stateChip(tone, c.label)),
+      c.reason ? h('p', null, c.reason) : null,
+      h('p', { class: 'l7-wn' }, 'Suggested by ' + AI_NAME + ' from the ad rules for ' + this.b.name + '. Attribution: ' + this.credit + '. Against goal: ' + this.goalWords(r._r)),
+      can ? h('div', { class: 'l7-sh-acts' }, btn('Yes, do it', { kind: 'yes', onClick: () => act.sayYes(c, after) }), btn('Not now', { onClick: () => act.sayNo(c, after) }))
+        : h('p', { class: 'l7-wn' }, 'Only the team can act on a call.'));
+    sh = sheet7({ title: c.objectName || r.name, body });
+  }
+
+  /** After a write or its undo: the new value on the rows, the tree redrawn with the same rows open. */
+  moved(e) {
+    if (!e) return;
+    applyEdit(this.rows, e);
+    this.redrawTree();
+  }
+
+  /** The ads' pictures for an open ad set fill in behind the paint (the creative read answers 10 new covers a call). */
+  thumbsFor(id) {
     if (isSample()) return;
-    const ids = this.sets.flatMap(s => s.ads.slice(0, 5).map(a => a.id)).filter(id => !(this.crs.get(id) || {}).thumb);
+    const s = this.sets.find(x => String(x.id) === String(id));
+    if (!s || (this.asked && this.asked.has(id))) return;
+    const ids = s.ads.slice(0, 20).map(a => a.id).filter(x => !(this.crs.get(x) || {}).thumb);
     if (!ids.length) return;
-    adCreatives(ids, { fill: true }).then(m => {
-      let got = 0; m.forEach((v, k) => { if (v && v.thumb) { this.crs.set(k, v); got++; } });
-      if (got && this.drawSets && this.el.isConnected) this.drawSets();
-    }).catch(() => {});
+    (this.asked = this.asked || new Set()).add(id);
+    adCreatives(ids, { fill: true }).then(m => { let got = 0; m.forEach((v, k) => { if (v && v.thumb) { this.crs.set(k, v); got++; } }); if (got && this.el.isConnected) this.redrawTree(); }).catch(() => {});
   }
-  markCalls() { if (this.drawSets && this.el.isConnected) this.drawSets(); }
 
-  findSet(adId) { for (const s of this.sets) if ((s.children || []).some(a => a.id === adId)) return s; return null; }
+  findSet(adId) { for (const s of this.sets) if ((s.children || []).some(a => String(a.id) === String(adId))) return s; return null; }
+
+  /* ---------- 3. paired cards ---------- */
+  days() {
+    const { spend, sales, paid, tree } = this.d;
+    const tPaid = (paid && paid.series) || [];
+    const leadSpend = !!(spend.breakdown && spend.breakdown.rows.some(r => r.id === 'lead_ads' && r.value > 0));
+    const days = chartDays({ spend: spend.series || [], sales: sales.series || [], salesSpend: salesSpendDays(tPaid, tree.campaigns || []), leadSpend });
+    const n = days.length, grain = bucketFor(n);
+    if (grain === 'day') return { grain, leadSpend, rows: days.map(x => ({ from: x.date, to: x.date, spend: x.spend, base: x.salesSpend, sales: x.sales })) };
+    const B = k => bucketSeries(days.map(x => ({ date: x.date, value: x[k] })), grain);
+    const sp = B('spend'), sa = B('sales'), ba = B('salesSpend');
+    return { grain, leadSpend, rows: sp.map((p, i) => ({ from: p.from, to: p.to, spend: p.value, base: ba[i] ? ba[i].value : null, sales: sa[i] ? sa[i].value : null })) };
+  }
+
+  chartCard() {
+    const { spend, sales, ro } = this.d, w = this.win;
+    const salesOk = sales.state !== 'error' && okN(sales.value);
+    const el = card({ title: 'Spend against credited sales', win: winText(w), cls: 'l7-ss' });
+    const { grain, rows, leadSpend } = this.days();
+    if (rows.length < 2) { el.append(h('p', { class: 'l7-note' }, w.partial ? 'Today so far. The day by day line needs two days or more.' : 'One day: pick a longer range for the day by day line.')); return el; }
+    const labels = rows.map(r => (grain === 'day' ? md(r.from) : 'Week of ' + md(r.from)));
+    const chart = channelLines({ label: 'Meta spend and credited sales by ' + grain, labels, fmt: money, axis: short, height: 200,
+      series: [{ label: 'Sales (' + this.credit + ')', color: 'var(--ember)', values: rows.map(r => r.sales) }, { label: 'Spend (Meta)', color: 'var(--meta)', values: rows.map(r => r.spend) }] });
+    el.append(withTable(chart, {
+      cols: [{ key: 'd', label: grain === 'day' ? 'Day' : 'Week', keep: true, sort: false }, { key: 'spend', label: 'Spend', num: true, keep: true, fmt: money }, { key: 'sales', label: 'Sales', num: true, keep: true, fmt: money }, { key: 'roas', label: leadSpend ? 'ROAS, sales campaigns' : 'ROAS', num: true, fmt: ratio }],
+      rows: rows.map((r, i) => ({ d: labels[i], spend: r.spend, sales: r.sales, roas: div(r.sales, r.base) })),
+      total: { d: 'Total', spend: okN(spend.value) ? +spend.value : rows.reduce((a, r) => a + (+r.spend || 0), 0), sales: salesOk ? +sales.value : null, roas: salesOk && okN(ro.value) ? +ro.value : null },
+    }, { label: 'Show spend and sales as' }));
+    return el;
+  }
 
   /* ---------- the sheets: an ad, an ad set, a campaign (kit sheet7, ad set first) ---------- */
   sec(title, sub, ...kids) { return h('section', { class: 'l7-shs' }, h('h3', null, title, sub ? h('small', null, sub) : null), ...kids); }
@@ -431,7 +527,7 @@ class Meta7 {
         stats: [{ label: 'Spend', value: money(x.spend) }, { label: 'ROAS', value: goalCell(ratio(x.roasShown), toneOf(x.roasShown, this.goal, false), false) }], onClick: x.id === ad.id ? null : () => this.openAd(x, s, fromSet) })) })) : null;
     const steps = [['Impressions', ad.impressions], ['Link clicks', ad.clicks], ['Adds to cart', ad.atc], ['Checkouts', ad.checkouts], ['Orders', ad.purchases]].filter(x => okN(x[1]));
     const fun = steps.length >= 3 && +steps[0][1] > 0 ? this.sec('From view to order', 'Meta delivery, ' + this.credit + ' orders', funnel({ steps: steps.map(([label, value]) => ({ label, value: +value })), fmt: count })) : null;
-    const foot = h('div', { class: 'l7-sh-foot' }, h('p', null, 'Read only. Turning an ad off or changing a budget happens through the calls or in the live app.'),
+    const foot = h('div', { class: 'l7-sh-foot' }, this.controls ? btn('Turn on or off, or change its budget', { kind: 'yes', icon: 'edit', onClick: () => openEdit({ ...this.wo.editOpts, row: this.rowById(ad.id, 'ad') || ad, start: 'status' }) }) : null,
       btn('Placements, retention and orders', { onClick: () => openAdPanel({ ad, adset: s, campaign: s && s.campaign, siblings: s ? s.children : [], goal: this.goal, goalCost: this.goalCost, brand: this.b, win: this.rowsWin, model: this.d.model, onOpen: r => this.openAd(r) }) }));
     const back = fromSet && s ? h('button', { type: 'button', class: 'l7-sh-back', onclick: () => this.openSet(s) }, ic('chevron-left'), 'Back to ' + s.name) : null;
     sheet7({ title: ad.name || 'Ad', wide: true, body: h('div', null, back, top, nums, setSec, this.callSec('ad', ad.id, this.goalWords(ad)), this.daysSec([String(ad.id)], { lead: !!ad.lead }), fun, foot) });
@@ -455,76 +551,22 @@ class Meta7 {
     const cols = [{ key: 'name', label: isSet ? 'Ad' : 'Ad set', keep: true }, { key: 'share', label: 'Share of spend', num: true, keep: true, fmt: v => (okN(v) ? Math.round(v * 100) + '%' : 'No data') },
       { key: 'spend', label: 'Spend', num: true, fmt: money }, { key: 'roas', label: 'ROAS', num: true, keep: true, fmt: (v, row) => (row.lead ? 'Lead ads' : goalCell(ratio(v), toneOf(v, this.goal, false), false)) }, { key: 'cpa', label: 'CPA', num: true, fmt: (v, row) => (row.lead ? 'Lead ads' : goalCell(cents(v), toneOf(v, this.goalCost, true), true)) }];
     const rows = kids.map(x => ({ id: x.id, name: x.name || (isSet ? 'Ad' : 'Ad set'), share: div(x.spend, r.spend), spend: num(x.spend), roas: num(x.roasShown ?? x.roas), cpa: num(x.cpaShown ?? x.cpa), lead: !!x.lead, _r: x }));
-    const inside = rows.length ? this.sec(isSet ? 'Its ads' : 'Its ad sets', 'Biggest share of spend first', table7({ density: 'compact', cols, rows, onRow: row => (isSet ? this.openAd(row._r, r, true) : this.openRow({ ...row._r, campaign: r })) })) : null;
+    const inside = !rows.length ? null : isSet ? this.sec('Its ads', 'Biggest share of spend first. Meta runs the set as one funnel', adSetRow({
+      set: { name: r.name, state: setState(r, this), stats: [{ label: 'Spend', value: money(r.spend), src: 'meta' }, { label: 'ROAS', value: r.lead ? 'Not judged' : goalCell(ratio(r.roasShown ?? r.roas), toneOf(r.roasShown ?? r.roas, this.goal, false), false) }],
+        note: active != null ? active + ' of Meta’s ' + CAP + ' active ad slots in use.' : null },
+      ads: kids.slice(0, 8).map(a => ({ id: a.id, name: a.name, thumb: a.thumb || (this.crs.get(a.id) || {}).thumb || null, video: a.mediaType === 'video', share: div(a.spend, r.spend),
+        tag: div(a.spend, r.spend) >= 0.6 && kids.length > 1 ? 'Anchor' : null,
+        stats: [{ label: 'Spend', value: money(a.spend) }, { label: 'ROAS', value: r.lead ? 'Lead' : goalCell(ratio(a.roasShown), toneOf(a.roasShown, this.goal, false), false) }],
+        call: this.callOf(a) ? AI_NAME + ': ' + this.callOf(a).label : null, onClick: () => this.openAd(a, r, true) })),
+      more: kids.length > 8 ? { text: 'and ' + (kids.length - 8) + ' more ads in the tree', onClick: () => sheet7.close && sheet7.close() } : null }))
+      : this.sec('Its ad sets', 'Biggest share of spend first', table7({ density: 'compact', cols, rows, onRow: row => this.openRow({ ...row._r, campaign: r }) }));
     sheet7({ title: r.name || (isSet ? 'Ad set' : 'Campaign'), wide: true, body: h('div', null, head, nums, this.callSec(isSet ? 'adset' : 'campaign', r.id, this.goalWords(r)), inside, this.daysSec(ids, { lead: !!r.lead, part }),
-      h('div', { class: 'l7-sh-foot' }, h('p', null, 'Read only. Budget and on or off changes happen through the calls or in the live app.'))) });
+      this.controls ? h('div', { class: 'l7-sh-foot' }, btn(carriesBudget(r, isSet ? r.campaign : null) ? 'Change its budget, or turn it on or off' : 'Turn it on or off', { kind: 'yes', icon: 'edit', onClick: () => openEdit({ ...this.wo.editOpts, row: this.rowById(r.id, r.level) || r, start: carriesBudget(r, isSet ? r.campaign : null) ? 'budget' : 'status' }) })) : null) });
   }
   openSet(s) { this.openRow({ ...s, level: 'adset' }); }
   openCampaign(c) { this.openRow({ ...c, level: 'campaign' }); }
 
-  /* ---------- 3. the table ---------- */
-  tableCard() {
-    const el = card({ title: 'Campaigns, ad sets and ads', win: this.yest ? 'Yesterday' : winText(this.rowsWin), cls: 'l7-camps' });
-    const body = h('div', { class: 'l7-tbl-b' });
-    const names = { campaign: 'Campaigns', adset: 'Ad sets', ad: 'Ads' };
-    const lv = seg({ label: 'Show', items: Object.values(names), value: names[this.level], onChange: v => { this.level = Object.keys(names).find(k => names[k] === v); draw(); } });
-    el.querySelector('.l7-card-h').insertBefore(lv, el.querySelector('.l7-card-h .l7-win'));
-    const draw = () => body.replaceChildren(this.table());
-    draw();
-    el.append(body);
-    return el;
-  }
-
-  table() {
-    const list = this.level === 'campaign' ? this.rows : this.level === 'adset' ? this.sets : this.sets.flatMap(s => s.ads.map(a => ({ ...a, _set: s })));
-    const rows = list.filter(r => okN(r.spend) && +r.spend > 0).map(r => ({
-      _r: r, name: r.name || 'Unnamed', parent: this.level === 'adset' ? r.campaign.name : this.level === 'ad' ? r._set.name : '',
-      delivery: deliveryOf(r.status) || '', lead: !!r.lead,
-      spend: +r.spend, sales: r.lead ? null : num(r.revenue), roas: r.lead ? null : num(r.roasShown), cpa: r.lead ? null : num(r.cpaShown),
-      orders: num(r.purchases), ctr: num(r.ctr), cpm: num(r.cpm),
-    }));
-    if (!rows.length) return stateBox({ kind: 'empty', title: 'Nothing spent', text: 'No Meta ' + LEVEL_ONE[this.level] + ' spent in ' + winText(this.rowsWin) + '.' });
-    const t = this.total || {};
-    /* the total is the account's; sales the attribution could not tie to one row get their own line, so the rows add up */
-    const sumOf = k => list.reduce((a, r) => a + (okN(r[k]) && !r.lead ? +r[k] : 0), 0);
-    const gapSales = okN(t.revenue) ? +t.revenue - sumOf('revenue') : 0, gapOrders = okN(t.purchases) ? +t.purchases - list.reduce((a, r) => a + (okN(r.purchases) ? +r.purchases : 0), 0) : 0;
-    if (gapSales >= 1 || gapOrders >= 1) rows.push({ _r: null, _gap: true, name: 'Not tied to one ' + LEVEL_ONE[this.level], parent: '', delivery: '', lead: false, spend: null, sales: gapSales >= 1 ? gapSales : null, roas: null, cpa: null, orders: gapOrders >= 1 ? gapOrders : null, ctr: null, cpm: null });
-    /* the total's ROAS and CPA are the hero's (sales campaigns only when lead ads ran), never revenue over all spend */
-    const { ro, cp } = this.d, same = !this.yest;
-    const total = { name: 'Total', spend: num(t.spend), sales: num(t.revenue), roas: same && okN(ro.value) ? +ro.value : div(t.revenue, t.spend), cpa: same && okN(cp.value) ? +cp.value : div(t.spend, t.purchases), orders: num(t.purchases), ctr: num(t.ctr), cpm: num(t.cpm) };
-    const leadNote = this.rows.some(r => r.lead && +r.spend > 0) ? ' Total ROAS and CPA count sales campaigns only.' : '';
-    const leadOr = f => (v, r) => (r && r.lead ? 'Lead ads' : f(v));
-    const cols = [
-      { key: 'name', label: LEVEL_HEAD[this.level], keep: true },
-      ...(this.level === 'campaign' ? [] : [{ key: 'parent', label: this.level === 'adset' ? 'Campaign' : 'Ad set', drop: true }]),
-      { key: 'delivery', label: 'Delivery', drop: true },
-      { key: 'spend', label: 'Spend', num: true, keep: true, fmt: (v, r) => (r && r._gap ? 'No spend' : money(v)) }, { key: 'sales', label: 'Sales', num: true, fmt: leadOr(money) },
-      { key: 'roas', label: 'ROAS', num: true, keep: true, fmt: (v, r) => (r && r._gap ? '' : r && r.lead ? 'Lead ads' : goalCell(ratio(v), r && r.name !== 'Total' ? toneOf(v, this.goal, false) : null, false)) },
-      { key: 'cpa', label: 'CPA', num: true, fmt: (v, r) => (r && r._gap ? '' : r && r.lead ? '' : goalCell(cents(v), r && r.name !== 'Total' ? toneOf(v, this.goalCost, true) : null, true)) },
-      { key: 'orders', label: 'Orders', num: true, fmt: count, drop: true }, { key: 'ctr', label: 'CTR', num: true, fmt: pct, drop: true }, { key: 'cpm', label: 'CPM', num: true, fmt: cents, drop: true },
-    ];
-    return table7({ cols, rows, total, sortKey: 'spend', sortDir: 'desc', caption: 'Meta ' + LEVEL_HEAD[this.level].toLowerCase() + '. Spend, CTR and CPM: Meta. Sales, ROAS, CPA and orders: ' + this.credit + '.' + leadNote,
-      onRow: row => { const r = row._r; if (!r) return; if (this.level === 'ad') this.openAd(r, r._set); else if (this.level === 'adset') this.openSet(r); else this.openCampaign(r); } });
-  }
-
-  /* ---------- 4. paired cards ---------- */
-  matchCard() {
-    const t = this.total || {};
-    const pix = pixelModel(this.model);
-    const gap = div(t.platformPurchases, t.purchases);
-    const answer = !pix ? 'This page reads Meta’s own count, so there is nothing to compare.'
-      : gap != null ? ['Meta claims ', h('b', null, ratio(gap)), ' the orders ' + this.credit + ' credits. Decisions use ' + this.credit + '; Meta’s count is a second opinion.']
-      : 'No orders to compare yet.';
-    const el = card({ title: 'Does Meta’s count match Triple Whale?', win: this.yest ? 'Yesterday' : winText(this.rowsWin), answer, cls: 'l7-match' });
-    if (!pix) return el;
-    const rows = this.rows.filter(c => okN(c.spend) && +c.spend > 0 && (okN(c.platformPurchases) || okN(c.purchases))).sort((a, b) => (+b.spend || 0) - (+a.spend || 0)).slice(0, 8)
-      .map(c => ({ name: c.name || 'Unnamed', meta: num(c.platformPurchases), tw: num(c.purchases), gap: div(c.platformPurchases, c.purchases) }));
-    const gapText = (v, r) => (v != null ? ratio(v) : r && +r.meta > 0 ? 'No sales' : '');
-    el.append(rows.length ? table7({ density: 'compact', cols: [{ key: 'name', label: 'Campaign', keep: true }, { key: 'meta', label: 'Meta claims', num: true, keep: true, fmt: count }, { key: 'tw', label: 'Triple Whale', num: true, keep: true, fmt: count }, { key: 'gap', label: 'Gap', num: true, fmt: gapText }], rows,
-      total: { name: 'Total', meta: num(t.platformPurchases), tw: num(t.purchases), gap }, sortKey: 'meta', caption: 'Orders by campaign, Meta’s own count against ' + this.credit })
-      : stateBox({ kind: 'empty', title: 'No orders yet', text: 'No campaign has orders in this window.' }));
-    return el;
-  }
+  rowById(id, level) { let hit = null; const walk = l => (l || []).forEach(x => { if (!hit && String(x.id) === String(id) && x.level === level) hit = x; walk(x.children); }); walk(this.rows); return hit; }
 
   changesCard() {
     const d = this.d;
