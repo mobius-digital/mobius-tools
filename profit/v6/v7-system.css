@@ -1502,6 +1502,12 @@ button.l7-ad:focus-visible, button.l7-sr-score:focus-visible { outline: 2px soli
 
 /* ---------- ranked bars (Store pages, 12-05): a name, a bar in a well, the value; ember on the top row ---------- */
 .l7-rank { list-style: none; margin: 0; padding: 0 12px 8px; display: flex; flex-direction: column; gap: 2px; }
+/* one shared value column for every row: a row with a chip must not shorten its own bar track (bars stay comparable) */
+@media (min-width: 601px) {
+  .l7-rank { display: grid; grid-template-columns: minmax(120px, 30%) minmax(0, 1fr) minmax(72px, auto); column-gap: 16px; }
+  .l7-rank > li { grid-column: 1 / -1; display: grid; grid-template-columns: subgrid; }
+  .l7-rank > li > .l7-rank-r { grid-column: 1 / -1; grid-template-columns: subgrid; }
+}
 .l7-rank-r { width: 100%; display: grid; grid-template-columns: minmax(120px, 30%) minmax(0, 1fr) minmax(72px, auto); align-items: center; gap: 16px;
   min-height: 48px; padding: 6px 10px; margin: 0; border: 1px solid transparent; border-radius: var(--r3); background: transparent; font: inherit; color: inherit; text-align: left;
   transition: background-color var(--d-fast) ease, opacity var(--d-fast) ease, transform var(--d-press) var(--ease-out); }
