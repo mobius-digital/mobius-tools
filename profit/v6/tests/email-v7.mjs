@@ -1,8 +1,8 @@
 // node tests/email-v7.mjs (from profit/v6). Email / SMS in the new look (pages/email/v7.js, v7-model.js, calendar.js):
-// the send calendar places each send on its day in the STORE's time zone (never Klaviyo's account zone), Sunday first,
+// the send calendar places each send on its day in the STORE's time zone (never Klaviyo's account zone), Monday first,
 // with scheduled sends; the email shows in a sandboxed frame with no scripts; the page is built from kit/v7.js parts
-// (one tile row, the store with the email part stacked inside it, pairs, charts before tables, email in --email, never
-// ember on the series); the menu line reads "Email / SMS" with a
+// (the answer first, one tile row, the store with the email part stacked inside it, the AI card, one card for both
+// splits, charts before tables, email in --email, never ember on the series); the menu line reads "Email / SMS" with a
 // Calendar tab in the new look only; the old look is unchanged (its label, tabs, titles and draw path).
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -88,12 +88,13 @@ await ok('calendar: a send sits on its day in the store time zone, not Klaviyo\'
   assert.equal(late.send_local, '2026-11-01T23:30');
   assert.equal(late.message_id, 'late_m', 'the message id rides along for the email preview');
 });
-await ok('calendar: Sunday first, whole weeks, the month marked, today marked, scheduled sends on their day, the total is Klaviyo\'s count', () => {
+await ok('calendar: Monday first, whole weeks, the month marked, today marked, scheduled sends on their day, the total is Klaviyo\'s count', () => {
   const cal = VM.calendarModel({ camps: CAMPS, tz: 'America/Chicago', month: '2026-11', today: '2026-11-20' });
   assert.equal(cal.label, 'November 2026');
   assert.ok(cal.weeks.every(w => w.length === 7));
-  assert.equal(cal.weeks[0][0].date, '2026-11-01', 'Nov 1 2026 is a Sunday');
-  assert.equal(cal.weeks[cal.weeks.length - 1][6].date, '2026-12-05');
+  assert.equal(cal.weeks[0][0].date, '2026-10-26', 'Nov 1 2026 is a Sunday, so its week starts Monday Oct 26');
+  assert.ok(cal.weeks.flat().every((c, i) => new Date(c.date + 'T12:00:00Z').getUTCDay() === [1, 2, 3, 4, 5, 6, 0][i % 7]), 'every week runs Monday to Sunday');
+  assert.equal(cal.weeks[cal.weeks.length - 1][6].date, '2026-12-06');
   assert.equal(cal.weeks.flat().filter(c => c.inMonth).length, 30);
   assert.deepEqual(cal.weeks.flat().filter(c => c.today).map(c => c.date), ['2026-11-20']);
   assert.deepEqual(cal.weeks.flat().filter(c => c.upcoming.length).map(c => c.date), ['2026-11-28']);
@@ -101,7 +102,7 @@ await ok('calendar: Sunday first, whole weeks, the month marked, today marked, s
   assert.equal(cal.total, 500, '420 + 80, never Triple Whale');
   assert.equal(cal.first, '2026-10'); assert.equal(cal.last, '2026-11');
   const dec = VM.calendarModel({ camps: CAMPS, tz: 'America/Chicago', month: '2026-12', today: '2026-11-20' });
-  assert.equal(dec.weeks[0][0].date, '2026-11-29');
+  assert.equal(dec.weeks[0][0].date, '2026-11-30');
   assert.equal(dec.count, 0); assert.equal(dec.total, null, 'no sends is no figure, not $0');
   assert.equal(VM.addMonths('2026-12', 1), '2027-01'); assert.equal(VM.addMonths('2026-01', -1), '2025-12');
 });
@@ -141,28 +142,55 @@ await ok('the email is read from Klaviyo with the message id (what=message&kind=
 const kids = n => n.children.filter(c => c && c.nodeType === 1);
 const has = (n, c) => n.byClass(c).length > 0 || n.className.split(' ').includes(c);
 const hubOf = () => ({ cur: { email: 1000, campaigns: 600, flows: 400, revenue: 8000 }, series: ['2026-11-21', '2026-11-22', '2026-11-23'].map((date, i) => ({ date, campaigns: 200 + i, flows: 100, email: 300 + i })) });
-await ok('Overview: the question and sentence, one tile row, the store with the email part stacked inside, then pairs', async () => {
+await ok('Overview: the answer first (question small), two tiles, the store with the email part inside, then pairs', async () => {
   look(true);
   const win = { from: '2026-11-21', to: '2026-11-23', dates: 'Nov 21 to 23', days: 3 };
   const m = overviewModel({ hub: hubOf(), cmp: null, daily: { error: 'x' }, ov: { error: 'x' }, win });
   const root = new El('div');
   const camps = { ...campaignsModel({ camps: CAMPS, hub: null, win: { from: '2026-11-01', to: '2026-11-30' }, tz: 'America/Chicago', today: '2026-11-20' }) };
   camps.all = camps.sent;
-  const flows = flowsModel({ flows: [{ id: 'a', name: 'Cart', status: 'live', revenue: 100 }, { id: 'b', name: 'Welcome', status: 'live', revenue: 300 }] });
+  const flows = flowsModel({ flows: [{ id: 'a', name: 'Cart', status: 'live', revenue: 100 }, { id: 'b', name: 'Welcome', status: 'live', revenue: 300 }, { id: 'w', name: 'Win back, 120 days', status: 'manual', revenue: 0 }] });
   V.overviewV7(root, { brand: brand(NL), win }, { model: m, cw: null, today: '2026-11-20', camps, flows, store: { series: [{ date: '2026-11-21', value: 3000 }, { date: '2026-11-22', value: 2500 }], state: 'ok' } });
   const page = kids(root)[0], parts = kids(page);
   assert.ok(has(page, 'em7') && has(page, 'l7'));
-  assert.equal(parts[0].className, 'em7-ask');
-  assert.match(parts[0].byClass('em7-say')[0].textContent, /^Email and SMS brought in \$1,0\d\d, 1[23]\.\d% of store sales\./);
-  assert.ok(has(parts[1], 'l7-krow') && parts[1].byClass('l7-tile').length === 4, 'one tile row of four');
+  assert.equal(parts[0].className, 'em7-top');
+  const ans = parts[0].byClass('em7-ans')[0];
+  assert.equal(kids(ans)[0].className, 'l7-ask', 'the question is the small page line');
+  assert.equal(ans.byClass('l7-ask')[0].textContent, V.ASK);
+  assert.ok(has(kids(ans)[1], 'em7-big') && /^\$1,0\d\d$/.test(ans.byClass('em7-big-n')[0].byClass('l7-num')[0].textContent), 'the sales number is the first big thing');
+  assert.match(ans.byClass('em7-say')[0].textContent, /^Campaigns made 60% of it\./, 'the sentence carries on from the number, never repeats it (the share is the tile)');
+  assert.ok(parts[0].byClass('l7-krow').length === 1 && parts[0].byClass('l7-tile').length === 2, 'one tile row of two');
   assert.equal(page.byClass('l7-krow').length, 1, 'never a second tile row');
-  assert.ok(has(parts[2], 'em7-main') && parts[2].byClass('l7-stkw').length === 1, 'the store with the email part stacked inside it');
-  const stk = parts[2].byClass('l7-stk');
+  assert.ok(!/Campaigns \/ flows/.test(page.textContent), 'no tile that repeats the split card');
+  assert.ok(has(parts[1], 'em7-main') && parts[1].byClass('l7-stkw').length === 1, 'the store with the email part stacked inside it');
+  const stk = parts[1].byClass('l7-stk');
   assert.ok(stk.some(e => /var\(--email\)/.test(e.style.background || e.getAttribute('style') || '')), 'email is the --email series');
   assert.ok(!/ember|--data\b/.test(JSON.stringify(stk.map(e => e.style))), 'never ember on the series');
-  assert.ok(parts.slice(3).every(p => has(p, 'em7-grid')), 'pairs after the main chart');
+  assert.ok(parts.slice(2).every(p => has(p, 'em7-grid')), 'pairs after the main chart');
+  /* the AI card: ember rim, "Suggested by", what it read, the clash with what is scheduled named */
+  const ai = parts[2].byClass('l7-aic')[0];
+  assert.ok(ai && has(ai, 'l7-ai'), 'What to send next is the AI card');
+  assert.match(ai.textContent, /Suggested by .+ AI\. Read Klaviyo sends/);
+  assert.match(ai.textContent, /What to send next/);
+  assert.match(ai.textContent, /Switch on Win back/);
+  assert.ok(!ai.byClass('yes').length, 'Klaviyo is read only: no Yes button');
+  /* one card for both splits, email purple and the second part gray, never ember */
+  const split = parts[3].byClass('l7-card')[0];
+  assert.equal(split.querySelector('h2').textContent, 'Campaigns or flows, email or SMS');
+  assert.equal(split.byClass('l7-splits').length, 1, 'the kit splitRows');
+  const segs = split.byClass('l7-split-s').map(e => e.getAttribute('style'));
+  assert.ok(segs.length && segs.every(x => /var\(--email\)|var\(--em7-rest\)/.test(x)) && !segs.some(x => /ember/.test(x)), 'purple and gray, never ember');
   const titles = page.byClass('l7-card').map(c => (c.querySelector('h2') || { textContent: '' }).textContent);
-  for (const t of ['Campaigns or flows: which sold more', 'Email or SMS: which sold more', 'The campaigns that sold the most', 'The flows that sell the most', 'What to send next', 'Best times to send']) assert.ok(titles.includes(t), t);
+  for (const t of ['Campaigns or flows, email or SMS', 'The campaigns that sold the most', 'The flows that sell the most', 'Scheduled, and the core flows', 'Best times to send']) assert.ok(titles.includes(t), t);
+  assert.ok(!titles.some(t => /Email or SMS: which/.test(t)), 'no second split card');
+  /* the core flows: a two-column list, every row opens in Klaviyo, Win back included */
+  const core = page.byClass('em7-core')[0];
+  assert.equal(core.children.length, 5);
+  assert.ok(core.children.every(li => li.byClass('em7-open').length === 1), 'Open in Klaviyo on every core row');
+  assert.match(core.children.find(li => /Win back/.test(li.textContent)).byClass('em7-open')[0].getAttribute('href'), /klaviyo\.com\/flow\/w\/edit/);
+  /* cards on the page range carry no date pill (the chip bar says it); a 90-day card does */
+  const pills = page.byClass('l7-win').map(e => e.textContent);
+  assert.ok(!pills.includes('Nov 21 to 23'), 'no pill repeats the chip bar');
   assert.match(page.textContent, /not when people bought/, 'the send-time view says it is send time');
   unlook();
 });
@@ -174,14 +202,21 @@ await ok('Campaigns: sales per send on top, every send as a table below; Flows: 
   V.campaignsV7(root, { brand: brand(NL), win }, { model: cm });
   const cp = kids(kids(root)[0]);
   const ci = cp.findIndex(p => has(p, 'l7-bars')), ti = cp.map((p, i) => [p, i]).filter(([p]) => p.byClass('l7-tbl').length || p.querySelector('table')).map(([, i]) => i).pop();
-  assert.ok(ci === 1 && ti > ci, 'the chart leads, the table follows');
+  assert.ok(ci === 0 && ti > ci, 'the chart opens the tab (no question line), the table follows');
   assert.deepEqual(VM.sendSeries(cm.sent).map(r => r.id), ['late', 'txt'], 'oldest first');
   const fm = flowsModel({ flows: [{ id: 'a', name: 'Cart', status: 'live', revenue: 100 }, { id: 'b', name: 'Welcome', status: 'live', revenue: 300 }, { id: 'c', name: 'Win back', status: 'manual', revenue: 0 }] });
   const fr = new El('div');
   V.flowsV7(fr, { brand: brand(NL) }, { model: fm });
   const fp = kids(kids(fr)[0]);
-  assert.ok(fp[1].byClass('l7-rank').length === 1, 'ranked bars first');
-  assert.ok(fp[fp.length - 1].querySelector('table') || fp[fp.length - 1].byClass('l7-tbl').length, 'the table last');
+  assert.equal(fp.length, 1, 'one row: the table beside the core flows, no question line');
+  const [tbl, core] = fp[0].byClass('l7-card');
+  assert.equal(tbl.querySelector('h2').textContent, 'What each flow sold');
+  assert.ok(tbl.querySelector('table'), 'the table holds every flow');
+  assert.ok(!fp[0].byClass('l7-rank').length, 'no separate bar card: the bars are inside the table');
+  const ib = tbl.byClass('em7-ib');
+  assert.equal(ib.length, 2, 'an inline bar for each flow that sold');
+  assert.equal(tbl.byClass('best').length, 1, 'ember on the top seller only');
+  assert.equal(core.querySelector('h2').textContent, 'The five flows every store needs');
   const fb = VM.flowBars(fm.rows);
   assert.deepEqual(fb.bars.map(b => b.name), ['Welcome', 'Cart']); assert.equal(fb.idle, 1); assert.equal(fb.bars[0].share, 0.75);
   unlook();
@@ -194,6 +229,24 @@ await ok('when our sends sold: average Klaviyo sales per send by weekday and tim
   assert.equal(s.cells[1][0], 50, 'Tuesday morning');
   assert.equal(s.cells[2][0], null, 'a send not read is not a zero');
   assert.equal(s.sends, 3); assert.deepEqual([s.best.ri, s.best.ci, s.best.n], [4, 3, 2]);
+  assert.equal(s.filled.length, 2, 'two filled day and time cells');
+});
+await ok('best times to send: thin data ranks the times that sent; a spread of sends gets the weekday by time grid', () => {
+  look(true);
+  const thin = [{ send_local: '2026-11-06T17:00', sales: 4000 }, { send_local: '2026-11-13T17:00', sales: 4700 }, { send_local: '2026-11-08T17:00', sales: 900 }];
+  const r1 = new El('div');
+  V.campaignsV7(r1, { brand: brand(NL), win: { dates: 'Nov' } }, { model: { ...campaignsModel({ camps: CAMPS, hub: null, win: { from: '2026-11-01', to: '2026-11-30' }, tz: 'America/Chicago', today: '2026-11-20' }) }, all: thin });
+  const w1 = r1.byClass('l7-card').find(c => /Best times/.test(c.querySelector('h2').textContent));
+  assert.ok(has(w1, 'em7-thin') && w1.byClass('l7-rank').length === 1 && !w1.byClass('l7-heat').length, 'a ranked list, no grid');
+  assert.match(w1.textContent, /Fri evening/); assert.match(w1.textContent, /\$4,350 a send/);
+  const wide = [];
+  for (let d = 2; d <= 13; d++) wide.push({ send_local: '2026-11-' + String(d).padStart(2, '0') + 'T' + ['08', '12', '15', '18', '22'][d % 5] + ':00', sales: 100 * d });
+  assert.ok(V.sendSlots(wide).filled.length >= V.SPREAD_MIN);
+  const r2 = new El('div');
+  V.campaignsV7(r2, { brand: brand(NL), win: { dates: 'Nov' } }, { model: { ...campaignsModel({ camps: CAMPS, hub: null, win: { from: '2026-11-01', to: '2026-11-30' }, tz: 'America/Chicago', today: '2026-11-20' }) }, all: wide });
+  const w2 = r2.byClass('l7-card').find(c => /Best times/.test(c.querySelector('h2').textContent));
+  assert.ok(!has(w2, 'em7-thin') && !w2.byClass('l7-rank').length, 'the grid for a brand with spread');
+  unlook();
 });
 await ok('store days: the share is email over store sales that day; a day with no store read has no share', () => {
   const rows = VM.storeDays([{ date: 'a', total: 100 }, { date: 'b', total: 50 }], [{ date: 'a', value: 400 }]);
@@ -212,8 +265,8 @@ await ok('campaigns against flows on a live-shaped answer (Lucky): Triple Whale 
   const root = new El('div');
   V.overviewV7(root, { brand: brand(NL), win }, { model: m, cw: null, store: { series: [], state: 'ok' } });
   const split = kids(kids(root)[0])[3].byClass('l7-card')[0];
-  assert.equal(split.querySelector('h2').textContent, 'Campaigns or flows: which sold more');
-  assert.ok(split.byClass('l7-split').length === 1, 'the split draws from Klaviyo');
+  assert.equal(split.querySelector('h2').textContent, 'Campaigns or flows, email or SMS');
+  assert.ok(split.byClass('l7-split').length === 2, 'both splits draw from Klaviyo, in one card');
   assert.ok(!/Not split/.test(split.textContent), 'no Not split');
   /* no split by day anywhere: never a row of zeros */
   const none = overviewModel({ hub, cmp: null, daily: { ...daily, days: [] }, ov: null, win });
@@ -283,6 +336,13 @@ await ok('the old look is unchanged: "Email and SMS", three tabs, its own titles
   assert.equal((code.match(/var\(--email\)/g) || []).length, 1, 'purple only as the channel series (C.email)');
   assert.ok(!/--email/.test(css.replace(/\/\*[\s\S]*?\*\//g, '')), 'no purple chrome in the page styles');
   assert.ok(!/--data\b/.test(code + css), 'no old data color');
+  /* audit 12-06: plain words, no pale ember second series, no side stripes, the calendar Monday first with an ember today */
+  for (const f of fs.readdirSync(DIR).filter(x => x.endsWith('.js'))) assert.ok(!/pulling its weight/i.test(src(f)), f + ' never says "pulling its weight"');
+  assert.ok(!/em7-soft|em7-q\b|em7-ask\b/.test(code + css), 'no pale ember, no big question line');
+  assert.ok(!/inset 3px 0 0/.test(css), 'no side stripe');
+  assert.match(css, /\.em7-day\.today \{ box-shadow: inset 0 0 0 2px var\(--ember\); \}/);
+  assert.match(code, /\['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'\]/);
+  assert.ok(!/\b(card|tile)\(\{[^}]*win: W\b/.test(code), 'no card or tile pill that repeats the chip bar (the pop-ups keep it)');
 });
 
 done('email-v7');

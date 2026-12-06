@@ -71,11 +71,16 @@ const SENT = [
   ['c11', 'Black Friday starts Thursday', '2026-11-21', 'email', 21840, 0.468, 0.0102, 702, 10, 0.0027, 'Doors open Thursday at 6pm. Here is the deal, and how to be first in.'],
   ['c12', 'Thursday reminder (text)', '2026-11-21', 'sms', 4124, null, 0.048, 188, 3, 0.0015, 'Northlake: Black Friday opens Thursday 6pm. Reply STOP to opt out.'],
 ];
+/* Every Northlake send goes out at 5pm Central, so "Best times to send" has too few day and time cells for a grid and
+   ranks them instead. ?sends=spread in the address spreads the same sends over the day (UTC times, Central = UTC-6)
+   so the weekday by time grid can be reviewed in the sample world too. */
+const SPREAD = ['13:00', '16:30', '01:00', '19:00', '14:00', '17:00', '23:30', '02:00', '16:00', '15:00', '00:30', '18:00'];
+const spread = () => { try { return new URLSearchParams(globalThis.location ? globalThis.location.search : '').get('sends') === 'spread'; } catch { return false; } };
 function campaigns(act) {
-  const f = factor(act), k = shift();
+  const f = factor(act), k = shift(), wide = spread();
   return { timezone: 'America/Chicago', campaigns: SENT.map(([id, name, sent, channel, rec, open, click, sales, orders, unsub, preview]) => {
     const d = moved(sent, k), rcp = Math.round(rec * f);
-    return { id, message_id: id + 'm', channel, name, subject: name, preview, status: 'Sent', sent: d, /* Klaviyo answers in UTC: 5pm Central is 23:00 UTC */ send_time: d + 'T' + (channel === 'sms' ? '23:05' : '23:00') + ':00+00:00',
+    return { id, message_id: id + 'm', channel, name, subject: name, preview, status: 'Sent', sent: d, /* Klaviyo answers in UTC: 5pm Central is 23:00 UTC */ send_time: d + 'T' + (wide ? SPREAD[SENT.findIndex(x => x[0] === id)] : channel === 'sms' ? '23:05' : '23:00') + ':00+00:00',
       audiences: { included: channel === 'sms' ? ['list_text'] : ['list_news', 'seg_engaged'], excluded: ['seg_unengaged'] },
       recipients: rcp, delivered: Math.round(rcp * 0.991), open_rate: open, click_rate: click, conversions: Math.round(orders * SCALE * f), conversion_value: r2(sales * SCALE * f),
       conversion_rate: rcp ? Math.round(orders * SCALE * f) / rcp : null, unsubscribe_rate: unsub };
