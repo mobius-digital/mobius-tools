@@ -36,6 +36,9 @@ export async function salesRead(brand, win, { compare = 'none', v7 = false } = {
   if (oneDay) {
     const cw = compare && compare !== 'none' ? compareWindow(win, compare) : null;
     [hours, cmpHours] = await Promise.all([M.dayHours(brand, win.to), cw ? M.dayHours(brand, cw.to) : Promise.resolve(null)]);
+  } else if (v7) {
+    /* v7 "When people buy": the range's last day by the hour (hours are kept per day, never summed over a range) */
+    hours = await M.dayHours(brand, win.to).catch(() => null);
   }
   return { sales, orders, aov, nc, disc, refunds, spend, mer, walk, days, channels, goal, hours, cmpHours };
 }
@@ -111,6 +114,31 @@ export async function websiteRead(brand, win, { model } = {}) {
   const funnel = M.websiteFunnelFrom({ ga, gaNote, storeFunnel: sf }, { brand, win, asOf, visits: true });
   const landing = M.landingRowsFrom({ ga, gaNote, creative: ads.rows, adsState: ads.state, adsNote: ads.stateNote, links, model }, { brand, win, asOf, visits: true });
   return { ga, gaNote, funnel, landing, adsState: ads.state, adsNote: ads.stateNote };
+}
+
+/** A page's picture and title (worker /api/page-card reads its og:image: stores refuse to be framed). Sample: none.
+    -> { url, title, image, site } | null */
+export async function pageCard(url) {
+  if (!url || isSample()) return null;
+  const r = await load(`/api/page-card?url=${enc(url)}`, 'profit', { maxAge: 24 * 3600e3 });
+  return r.data && !r.data.error ? r.data : null;
+}
+
+/** Store > Funnel: the visits funnel only (Analytics, else the Triple Whale pixel), no landing pages or ads. */
+export async function funnelRead(brand, win) {
+  const act = brand.id;
+  const pw = compareWindow(win, 'previous');
+  let ga = null, gaNote = null, asOf = null;
+  if (isSample()) {
+    const s = await load(`/api/hub/store?act=${enc(act)}&from=${win.from}&to=${win.to}`, 'profit', { maxAge: 5 * 60e3 });
+    const row = s.data && Array.isArray(s.data.brands) ? s.data.brands.find(x => x.act_id === act) || null : null;
+    ga = sampleWebsite(row); asOf = iso(s.asOf);
+  } else {
+    const r = await load(`/api/google/website?act=${enc(act)}&from=${win.from}&to=${win.to}&pfrom=${pw.from}&pto=${pw.to}`, 'ah', { maxAge: 30 * 60e3 });
+    ga = r.data; gaNote = errNote(r); asOf = iso(r.asOf);
+  }
+  const sf = await M.storeFunnel(brand, win);
+  return { funnel: M.websiteFunnelFrom({ ga, gaNote, storeFunnel: sf }, { brand, win, asOf, visits: true }) };
 }
 
 /** One landing page by day (the sheet). -> { days: [{ date, sessions, orders }] } or null */

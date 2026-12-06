@@ -61,6 +61,8 @@ const { salesRead } = await import('../pages/store/reads.js');
 const website = (await import('../pages/store/website.js')).default;
 const products = (await import('../pages/store/products.js')).default;
 const W7 = await import('../pages/store/website7.js');
+const funnelPage = (await import('../pages/store/funnel.js')).default;
+const FN = await import('../pages/store/funnel.js');
 const { tipState, hideTip } = await import('../kit/hovertip.js');
 const { numText } = await import('../kit.js');
 const nl = () => session().brands.find(b => b.id === NL);
@@ -104,78 +106,80 @@ async function draw(pg, v7, compare) {
 }
 const pickers = el => el.all(n => /\b(seg|segmented|tbl-chooser|tbl-views|chooser|views)\b/.test(n.className) || n.attrs['aria-label'] === 'Website view');
 
-await ok('website, new look: the sentence first, a labeled funnel with "Last period" in the legend and tooltip, no pickers', async () => {
+await ok('website, new look: the sentence, one tile row, by-day and devices with table views, landing pages, no funnel', async () => {
   const { el, d } = await draw(website, true);
   assert.equal(isV7(), true);
-  const root = byCls(el, 'sw7')[0];
+  const root = byCls(el, 'st7')[0];
   assert.ok(root, 'the new page draws');
   const kids = root.children.filter(c => c.nodeType === 1);
   assert.equal(kids[0].className, 'st7-say');
   assert.equal(text(kids[0]), MD.websiteSentence(d.funnel, { pct: v => numText(v, 'pct') }));
   assert.match(text(kids[0]), /of visits leave before adding to cart/);
-  const fun = byCls(root, 'st7-card').find(c => /^Conversion funnel/.test(text(c)));
-  assert.ok(fun, 'the funnel card');
-  assert.match(text(byCls(fun, 'sw7-lg')[0]), /This period.*Last period/, 'the legend names the gray bar');
-  const rows = byCls(fun, 'sw7-row');
-  assert.equal(rows.length, d.funnel.steps.length, 'one row per step');
-  d.funnel.steps.forEach((s, i) => assert.match(text(rows[i]), new RegExp('^' + s.label), 'each step labeled: ' + s.label));
-  assert.ok(byCls(fun, 'sw7-gh').length === rows.length, 'a last period bar under each step');
-  await rows[1].fire('pointerenter', { pointerType: 'mouse' });
-  const tip = text(tipState().el);
-  assert.match(tip, /This period/);
-  assert.match(tip, /Last period/);
-  hideTip();
-  assert.equal(pickers(root).length, 0, 'no view or column picker');
-  assert.ok(byCls(root, 'st7-card').some(c => /^Conversion by device/.test(text(c))), 'devices as bars');
-  assert.ok(byCls(root, 'st7-card').some(c => /^Top landing pages/.test(text(c))), 'landing pages as a chart before the table');
-  assert.doesNotMatch(text(root), /dashed tick/, 'no unexplained line');
+  assert.equal(byCls(root, 'st7-tiles').length, 1, 'one row of tiles');
+  assert.equal(byCls(byCls(root, 'st7-tiles')[0], 'l7-tile').length, 4);
+  const cards = byCls(root, 'l7-card');
+  assert.ok(cards.some(c => /^Conversion by day/.test(text(c))), 'conversion by day');
+  assert.ok(cards.some(c => /^Conversion by device/.test(text(c))), 'devices');
+  assert.ok(cards.some(c => /^Where visits land/.test(text(c))), 'landing pages');
+  for (const c of cards.filter(c => /^Conversion by/.test(text(c)))) assert.equal(byCls(c, 'l7-withtbl').length, 1, 'every chart has a table view');
+  assert.equal(cards.filter(c => /funnel/i.test(text(c.children[0] || {}))).length, 0, 'the funnel moved to its own page');
+  assert.match(text(root), /Where visits drop before buying is on Funnel/);
+  assert.equal(pickers(root).filter(n => n.attrs['aria-label'] === 'Website view').length, 0, 'no view picker');
 });
 
-await ok('website, new look: compare off shows no last period bar and no legend', async () => {
-  const { el } = await draw(website, true, 'none');
-  const fun = byCls(el, 'st7-card').find(c => /^Conversion funnel/.test(text(c)));
-  assert.equal(byCls(fun, 'sw7-gh').length, 0);
-  assert.equal(byCls(fun, 'sw7-lg').length, 0);
-});
-
-await ok('landing preview: a row opens the page itself as a link (stores refuse framing), never an iframe', async () => {
+await ok('landing preview: a row opens the page (a link and the page picture), never an iframe', async () => {
   const { d, ctx } = await draw(website, true);
-  assert.equal(MD.LANDING_PREVIEW, 'link');
   const L = d.landing, r = L.rows.find(x => !x.outside);
   assert.equal(MD.pageUrl({ site: 'https://luckygolf.com' }, { page: '/pages/cyber-week' }), 'https://luckygolf.com/pages/cyber-week');
   assert.equal(MD.pageUrl({ site: 'https://luckygolf.com/' }, { page: '/' }), 'https://luckygolf.com/');
   assert.equal(MD.pageUrl({ site: 'https://luckygolf.com' }, { page: 'shop.app/x', outside: true }), 'https://shop.app/x');
   assert.equal(MD.pageUrl({ site: null }, { page: '/x' }), null, 'no address known: no link');
   const before = document.body.children.length;
-  const { url } = W7.openPageV7(ctx, d, r);
+  const { url } = W7.openPage7(ctx, d, r);
   assert.equal(url, MD.pageUrl(L, r));
-  assert.ok(url, 'the sample store has an address');
   const added = document.body.children.slice(before).filter(n => n && n.nodeType === 1);
   const all = fn => added.flatMap(n => (fn(n) ? [n] : []).concat(n.all(fn)));
-  const links = all(n => n.tagName === 'A' && /sw7-open/.test(n.className));
   if (url) {
+    const links = all(n => n.tagName === 'A' && /st7-link/.test(n.className));
     assert.equal(links.length, 1, 'one Open the page link');
     assert.equal(links[0].attrs.href, url);
     assert.equal(links[0].attrs.target, '_blank');
     assert.match(links[0].attrs.rel, /noopener/);
-    assert.match(text(links[0]), /^Open the page/);
   }
   assert.equal(all(n => n.tagName === 'IFRAME').length, 0, 'no frame: the store sends X-Frame-Options DENY');
   assert.doesNotMatch(src('pages/store/website7.js'), /<iframe|'iframe'/);
+  assert.match(src('../worker/src/worker.js'), /\/api\/page-card/, 'the worker reads the page picture');
 });
 
-await ok('products, new look: the sentence, top products as bars with stock chips, a compact table, no pickers', async () => {
-  const { el, d } = await draw(products, true);
-  const root = byCls(el, 'sw7')[0];
+await ok('funnel page: the biggest drop in words, the kit funnel with a table view, agency view asks for a brand', async () => {
+  const st = [{ id: 'sessions', label: 'Sessions', value: 1000, rate: 1 }, { id: 'carts', label: 'Add to cart', value: 380, rate: 0.38 }, { id: 'checkouts', label: 'Checkout', value: 60, rate: 0.06 }, { id: 'orders', label: 'Orders', value: 20, rate: 0.02 }];
+  assert.deepEqual(FN.biggestDrop(st), { i: 2, rate: 60 / 380 });
+  assert.equal(FN.funnelSentence(st), 'The biggest drop is add to cart to checkout: 84% go no further. 2.0% of sessions end in an order.');
+  assert.equal(FN.funnelSentence([st[0]]), null);
+  const { el, d } = await draw(funnelPage, true);
+  const root = byCls(el, 'st7')[0];
   assert.ok(root);
-  const kids = root.children.filter(c => c.nodeType === 1);
-  assert.equal(kids[0].className, 'st7-say');
-  const cards = byCls(root, 'st7-card');
-  assert.match(text(cards[0]), /^Top products by sales/, 'the chart before the table');
-  assert.match(text(cards[1]), /^Every product/);
-  assert.ok(byCls(cards[0], 'sw7-row').length >= 1);
-  if (d.stock.state === 'ok') assert.ok(byCls(cards[0], 'sw7-chip').length >= 1, 'stock chips on the bars');
-  assert.equal(pickers(root).length, 0, 'no view or column picker');
+  if (d.funnel.state === 'ok') {
+    assert.match(text(root), /^Where visits drop/);
+    assert.equal(byCls(root, 'l7-fun').length, 1, 'the kit funnel');
+    assert.equal(byCls(root, 'l7-withtbl').length, 1, 'with a table view');
+  }
+  const ag = new El('div');
+  funnelPage.render(ag, { brand: null, win: WEEK(), compare: 'none', setHead() {} }, { agency: true });
+  assert.match(text(ag), /Pick a brand/);
+});
+
+await ok('products, new look: one tile row, top products as ranked bars with a table of every product, no pickers', async () => {
+  const { el, d } = await draw(products, true);
+  const root = byCls(el, 'st7')[0];
+  assert.ok(root);
+  assert.equal(byCls(root, 'st7-tiles').length, 1, 'one row of tiles');
+  const cards = byCls(root, 'l7-card');
+  assert.match(text(cards[0]), /^What sold most/);
+  assert.ok(byCls(cards[0], 'l7-rank-r').length >= 1, 'ranked bars');
+  assert.equal(byCls(cards[0], 'l7-withtbl').length, 1, 'with a table view');
+  if (d.stock.state === 'ok') assert.ok(byCls(cards[0], 'l7-state').length >= 1, 'stock words on the bars');
+  assert.equal(pickers(root).filter(n => /tbl-chooser|tbl-views/.test(n.className)).length, 0, 'no column picker');
   assert.equal(byCls(root, 'st-bands').length, 0, 'no band strip');
 });
 
@@ -188,14 +192,14 @@ await ok('the old look is unchanged: Website keeps its view picker, Products its
   const p = await draw(products, false);
   assert.equal(byCls(p.el, 'sw7').length, 0);
   assert.equal(byCls(p.el, 'st-bands').length, 1);
-  assert.match(src('pages/store/website.js'), /if \(isV7\(\)\) \{ renderWebsiteV7\(el, ctx, d, \{ tiles: \(\) => tiles\(ctx, f\) \}\); return; \}/);
+  assert.match(src('pages/store/website.js'), /if \(isV7\(\)\) \{ renderWebsiteV7\(el, ctx, d\); return; \}/);
   assert.match(src('pages/store/products.js'), /if \(isV7\(\)\) \{ renderProductsV7\(/);
   assert.match(src('pages/store/website.js'), /dashed tick: previous period/, 'the old funnel label as it was');
 });
 
 await ok('no em or en dashes in the new files', () => {
   const dash = new RegExp(String.fromCharCode(0x2014) + '|' + String.fromCharCode(0x2013));
-  for (const f of ['pages/store/website7.js', 'pages/store/products7.js', 'pages/store/model.js', 'tests/storeweb-v7.mjs']) assert.doesNotMatch(src(f), dash, f);
+  for (const f of ['pages/store/website7.js', 'pages/store/products7.js', 'pages/store/funnel.js', 'pages/store/model.js', 'tests/storeweb-v7.mjs']) assert.doesNotMatch(src(f), dash, f);
 });
 
 done('storeweb-v7.mjs');

@@ -1,240 +1,213 @@
-/* Store > Sales, the new look (look.js isV7; Cole's Dec 1 walkthrough: "decent but unclear what to look at; sales-by-day
-   table weird"). Drawn by sales.js render() when html[data-look="v7"] is on; the old look never runs a line of it.
-   Benchmark: Triple Whale's Summary and its sales pop-up (the number, the change, then the period against the one before).
+/* Store > Sales on the v7 design system (profit/DESIGN.md, kit/V7-PARTS.md). Drawn by sales.js render() when
+   html[data-look="v7"] is on; the old look never runs a line of it. Cole's Dec 1 walk: "decent but unclear what to look
+   at; sales-by-day table weird". Benchmark: Triple Whale's Summary and its sales pop-up.
 
-   Top to bottom, and nothing else:
-     sentence   what to look at, in one plain sentence from the tiles' own changes (model.js salesSentence)
-     numbers    Store sales, Orders, AOV, New customers, each with its change
-     chart      store sales by day (week or month on a long range) against the compare period, the shared tooltip
-                (kit/hovertip.js chartHover through metric/v7.js columnsChart); one day draws by the hour as before
-     parts      orders and AOV (store sales = orders x AOV) as two lines against the compare period; new and returning
-                orders as one split bar; the sales channels as a split bar when Amazon or TikTok Shop sold
-     walk       the sales breakdown, unchanged (the Refunds row and its "N cancelled orders ($X) not counted" line)
-     days       the day table, folded under "Show the days"
-   Every number comes from salesRead (metrics.js); nothing here works one out beyond shares of a whole. */
+   Top to bottom:
+     hero      Store sales (the one big number, its change), the plain sentence (model.js salesSentence), the line
+               against the compare period, and the one tile row: Orders, AOV, New customers, Store MER
+     by day    Store sales as bars by day (week or month on a long range), the period before as a dashed outline.
+               Its table view IS the day table (orders, AOV, new customers, ad spend, MER), with a total row that equals
+               the tiles (layout.js addsUp says so when it does not)
+     parts     Orders and AOV as two lines against the compare period, side by side (store sales = orders x AOV)
+     who       new and returning orders as one split bar; the sales channels as one when Amazon or TikTok Shop sold
+     hours     When people buy: sales by hour as bars, the busiest hour in ember (one day: that day; a range: its last day)
+     walk      the sales breakdown, gross sales to store sales, checked against the tile (the Refunds row carries the
+               cancelled orders line)
+   Every chart carries its table view. Every number comes from salesRead (metrics.js); nothing here works one out
+   beyond shares of a whole and sums over sums per bucket. */
 
-import { h, addStyles, numText, dataTable, errorState, grainFor, grainLabel, grainToggle, bucketize, bucketRatio, bucketTick } from '../../kit.js';
-import { block } from '../../kit/blocks.js';
+import { h } from '../../kit/v7-dom.js';
+import { card, fig, heroPanel, heroLine, barChart, lineChart, stackBar, table7, withTable, stateBox, tile, stateChip, rise } from '../../kit/v7.js';
 import { addsUp } from '../../kit/layout.js';
-import { pointName } from '../../kit/ember.js';
-import { tipTitle, deltaPct, deltaText, markHover } from '../../kit/hovertip.js';
-import { settingNow, saveSetting } from '../../data.js';
 import { scopeOf } from '../../metrics.js';
-import { columnsChart, linesChart, V7_CSS } from '../metric/v7.js';
 import { salesSentence, splitParts } from './model.js';
+import { okN, money, cents, count, pct, ratio, short, shortCount, metricTile, changeChip, cmpWords, grainOf, grainWord, seriesAt, ratioAt, bucketName, bucketTick, isPhone, srcKey, openMetric } from './v7parts.js';
+import { addStore7Css } from './style7.js';
 
-const okN = v => v != null && v !== '' && isFinite(+v);
-const isPhone = () => typeof matchMedia === 'function' && matchMedia('(max-width: 600px)').matches;
+const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const md = d => (d ? MON[+d.slice(5, 7) - 1] + ' ' + +d.slice(8, 10) : '');
+const dow = d => ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][new Date(d + 'T12:00:00Z').getUTCDay()];
+const hourName = n => (n === 0 ? '12 AM' : n < 12 ? n + ' AM' : n === 12 ? '12 PM' : n - 12 + ' PM');
+const hourTick = n => (n === 0 ? '12a' : n < 12 ? n + 'a' : n === 12 ? '12p' : n - 12 + 'p');
 
-/** The day table folded under "Show the days" (closed). d.days: salesByDay; its total row is the tiles. */
-export function daysFold(ctx, d) {
-  const t = d.days, cur = ctx.brand.currency;
-  if (!t || !t.rows || !t.rows.length) return null;
-  const rows = t.rows.map(r => ({ ...r, id: r.date, name: pointName(r.date) }));
-  const check = addsUp(rows, t.total, ['sales', 'orders', 'newCustomers', 'spend']);
-  const columns = [
-    { id: 'name', label: 'Day', format: 'text', pinned: true, value: r => r.date, cell: r => r.name },
-    { id: 'sales', label: 'Store sales', format: 'money' },
-    { id: 'orders', label: 'Orders', format: 'count' },
-    { id: 'aov', label: 'AOV', format: 'money_precise' },
-    { id: 'newCustomers', label: 'New customers', format: 'count' },
-    { id: 'spend', label: 'Ad spend', format: 'money' },
-    { id: 'mer', label: 'Store MER', format: 'ratio' },
-  ];
-  const tb = dataTable({ id: 'store.sales.days', label: 'Sales by day', columns, rows, total: { ...t.total, name: 'Total' }, currency: cur, sort: { by: 'name', dir: 'desc' }, chooser: false, views: false });
-  const off = check.off.map(o => ({ sales: 'store sales', orders: 'orders', newCustomers: 'new customers', spend: 'ad spend' }[o.key]));
-  return h('details', { class: 'st7-fold' },
-    h('summary', null, h('span', null, 'Show the days'), h('small', null, rows.length + (rows.length === 1 ? ' day' : ' days'))),
-    h('div', { class: 'st7-days' }, tb.el,
-      !check.ok ? h('p', { class: 'st7-note' }, 'The days do not add up to the total for ' + off.join(' and ') + (t.spendNote ? ': ' + t.spendNote : '') + '.') : null));
+/* ---------- the hero: the number, the sentence, the line, the one tile row ---------- */
+function hero(ctx, d) {
+  const win = ctx.win, s = d.sales, kind = ctx.compare;
+  const cw = s.compare && s.compare.window ? s.compare.window : null;
+  const say = salesSentence(d, win, { money, count });
+  const head = h('div', { class: 'l7-card-h' }, h('h2', null, 'Store sales'), h('span', { class: 'l7-win' }, win.dates));
+  const big = h('div', { class: 'l7-hero-n' }, fig(s.value, money, { cls: 'l7-hn', label: 'Store sales' }), changeChip(s.compare && s.compare.deltaPct, kind));
+  const sayEl = say ? h('p', { class: 'st7-say' }, say) : null;
+  let line = null;
+  const cur = (s.series || []).map(p => ({ label: dow(p.date) + ', ' + md(p.date), value: p.value }));
+  const prev = (s.compareSeries || []).map(p => ({ label: md(p.date), value: p.value }));
+  if (cur.length > 1) line = h('div', { class: 'l7-hero-line' }, heroLine({ cur, prev, fmt: money, axis: short, from: md(win.from), to: md(win.to),
+    legend: [win.dates, cw ? cw.dates : ''] }));
+  const mer = d.mer || {};
+  const scoped = scopeOf(s).id !== 'all' && Array.isArray(s.channelsIncluded) && s.channelsIncluded.length > 0;
+  const merTile = tile({ label: scoped ? 'MER incl. ' + s.channelsIncluded.join(' and ') : 'Store MER', value: okN(mer.value) ? mer.value : null, fmt: ratio, src: null, cls: 'l7-hstat',
+    sub: h('div', { class: 'l7-wn' }, okN(d.spend && d.spend.value) ? 'On ' + money(d.spend.value) + ' of ad spend' : 'Ad spend not in yet'),
+    onClick: () => openMetric({ ...mer, label: 'Store MER', format: 'ratio' }, win, { extra: [['Store sales', money(s.value)], ['Ad spend, every platform', money(d.spend && d.spend.value)]], text: 'Online store sales over all ad spend.' }) });
+  const stats = h('div', { class: 'l7-hstats' }, metricTile(d.orders, win, { kind, cls: 'l7-hstat' }), metricTile(d.aov, win, { kind, cls: 'l7-hstat' }), metricTile(d.nc, win, { kind, cls: 'l7-hstat' }), merTile);
+  return heroPanel({ label: 'Store sales, ' + win.dates, kids: [head, big, sayEl, line, stats, h('p', { class: 'st7-scope' }, 'Store sales: ' + scopeOf(s).label)] });
 }
 
-/** One split bar: the parts of one whole side by side, the share on each, a row per part under it. */
-export function splitBar(parts, { format = 'count', cur, label } = {}) {
+/* ---------- Store sales by day (week, month): bars against the period before, the table view is the day table ---------- */
+function byDayCard(ctx, d) {
+  const win = ctx.win, s = d.sales;
+  const g = grainOf(win.days);
+  const S = seriesAt(s, g, win);
+  if (!S.bk.length) {
+    const c = card({ title: 'Store sales by ' + grainWord(g), win: win.dates });
+    c.append(stateBox({ kind: s.state === 'error' ? 'error' : 'empty', title: s.state === 'error' ? 'Store sales did not load' : 'No days in yet', text: s.stateNote || 'Nothing was read for these dates.' }));
+    return c;
+  }
+  const cwName = S.cw ? S.cw.dates : null;
+  const points = S.bk.map((b, i) => {
+    const pv = S.cb && S.cb[i] ? S.cb[i].value : null;
+    return { label: g === 'day' ? md(b.key) : bucketTick(b, g), sub: g === 'day' && S.bk.length <= 10 ? dow(b.key) : null, value: b.value, prev: pv,
+      tip: { t: bucketName(b, g), v: money(b.value), s: okN(pv) ? (cwName ? 'Before ' : '') + money(pv) + (okN(b.value) && pv ? ', ' + (b.value >= pv ? 'up ' : 'down ') + Math.abs(Math.round((b.value / pv - 1) * 100)) + '%' : '') : null } };
+  });
+  const bi = points.reduce((a, p, i) => (okN(p.value) && (a < 0 || p.value > points[a].value) ? i : a), -1);
+  const answer = bi >= 0 ? `${g === 'day' ? 'Best day' : g === 'week' ? 'Best week' : 'Best month'}: ${bucketName(S.bk[bi], g)}, ${money(points[bi].value)}.` : null;
+  const legend = [h('span', null, h('i', { class: 'sw' }), win.dates), S.cb && S.bk.length <= 14 ? h('span', null, h('i', { class: 'ds' }), cwName) : null, h('span', null, h('i', { class: 'sb' }), g === 'day' ? 'Best day' : 'Best ' + g)];
+  const chart = barChart({ points, axis: short, legend, bestLabel: g === 'day' ? 'Best day' : 'Best ' + g, height: isPhone() ? 220 : 280 });
+  const c = card({ title: 'Store sales by ' + grainWord(g), win: win.dates, answer, cls: 'st7-main' });
+  c.append(withTable(chart, daysTable(ctx, d, g, S)));
+  if (s.seriesNote) c.append(h('p', { class: 'st7-note' }, s.seriesNote + '.'));
+  return c;
+}
+
+/** The day table behind the chart: a row per bucket, sums over sums, the total row = the tiles. */
+function daysTable(ctx, d, g, S) {
+  const t = d.days;
+  const sumBy = (rows, k) => rows.reduce((a, r) => a + (okN(r[k]) ? +r[k] : 0), 0);
+  const dayRows = t && t.rows ? t.rows : [];
+  const rows = S.bk.map(b => {
+    const inB = dayRows.filter(r => r.date >= b.from && r.date <= b.to);
+    const sales = okN(b.value) ? b.value : sumBy(inB, 'sales'), orders = sumBy(inB, 'orders'), spend = sumBy(inB, 'spend');
+    return { name: bucketName(b, g), key: b.key, sales, orders, aov: orders ? sales / orders : null, nc: sumBy(inB, 'newCustomers'), spend: inB.some(r => okN(r.spend)) ? spend : null, mer: spend > 0 ? sales / spend : null };
+  });
+  const tot = t && t.total ? t.total : {};
+  const check = t && t.rows ? addsUp(t.rows, t.total, ['sales', 'orders', 'newCustomers', 'spend']) : { ok: true, off: [] };
+  const total = { name: check.ok ? 'Total' : 'Total (see note)', sales: tot.sales, orders: tot.orders, aov: tot.aov, nc: tot.newCustomers, spend: tot.spend, mer: tot.mer };
+  return { cols: [
+    { key: 'name', label: g === 'day' ? 'Day' : g === 'week' ? 'Week' : 'Month', sort: false },
+    { key: 'sales', label: 'Store sales', num: true, fmt: money, keep: true },
+    { key: 'orders', label: 'Orders', num: true, fmt: count, keep: true },
+    { key: 'aov', label: 'AOV', num: true, fmt: cents },
+    { key: 'nc', label: 'New customers', num: true, fmt: count },
+    { key: 'spend', label: 'Ad spend', num: true, fmt: money },
+    { key: 'mer', label: 'MER', num: true, fmt: ratio },
+  ], rows, total, caption: check.ok ? 'The total row equals the tiles.' : 'The rows do not add up to the total for ' + check.off.map(o => ({ sales: 'store sales', orders: 'orders', newCustomers: 'new customers', spend: 'ad spend' }[o.key])).join(' and ') + (t.spendNote ? ': ' + t.spendNote : '') + '.' };
+}
+
+/* ---------- Orders and AOV, side by side ---------- */
+function partCard(ctx, m, B, fmt, axis, title) {
+  if (!B.bk.length || !B.bk.some(b => okN(b.value))) return null;
+  const g = grainOf(ctx.win.days);
+  const cur = B.bk.map(b => ({ label: bucketName(b, g), value: okN(b.value) ? +b.value : null }));
+  const prev = B.cb ? B.bk.map((_, i) => ({ label: B.cb[i] ? bucketName(B.cb[i], g) : '', value: B.cb[i] && okN(B.cb[i].value) ? +B.cb[i].value : null })) : [];
+  const c = card({ title, win: ctx.win.dates, cls: 'st7-half' });
+  c.append(h('div', { class: 'st7-fig' }, fig(m.value, fmt, { cls: 'st7-figN', label: m.label }), changeChip(m.compare && m.compare.deltaPct, ctx.compare)));
+  const chart = lineChart({ cur, prev: prev.some(p => okN(p.value)) ? prev : [], fmt, axis, from: cur[0] ? cur[0].label : '', to: cur.length ? cur[cur.length - 1].label : '', legend: [ctx.win.dates, B.cw ? B.cw.dates : ''] });
+  c.append(withTable(chart, { cols: [{ key: 'label', label: grainWord(g) === 'day' ? 'Day' : 'Bucket', sort: false }, { key: 'value', label: m.label, num: true, fmt, keep: true }, B.cb ? { key: 'prev', label: B.cw.dates, num: true, fmt } : null].filter(Boolean),
+    rows: cur.map((p, i) => ({ label: p.label, value: p.value, prev: prev[i] ? prev[i].value : null })) }));
+  return c;
+}
+
+/* ---------- who bought and where ---------- */
+function splitCard(title, win, parts, fmt, label, answer) {
   const P = splitParts(parts);
   if (!P.length) return null;
-  const val = v => numText(v, format, { cur });
-  const pct = s => Math.round(s * 100) + '%';
-  const bar = h('div', { class: 'st7-split', role: 'img', 'aria-label': (label ? label + ': ' : '') + P.map(p => p.label + ' ' + pct(p.share)).join(', ') },
-    P.map((p, i) => {
-      const seg = h('div', { class: 'st7-sp k' + i, style: { flexGrow: String(p.value) } }, p.share >= 0.12 ? h('span', null, pct(p.share)) : null);
-      markHover(seg, () => ({ title: p.label, rows: [{ name: format === 'count' ? 'Orders' : 'Sales', value: val(p.value), sw: 'none' }, { name: 'Share', value: pct(p.share), sw: 'none' }] }));
-      return seg;
-    }));
-  const list = h('ul', { class: 'st7-sl' }, P.map((p, i) => h('li', null, h('i', { class: 'k' + i, 'aria-hidden': 'true' }), h('span', null, p.label), h('b', { class: 'num' }, val(p.value)), h('small', { class: 'num' }, pct(p.share)))));
-  return h('div', { class: 'st7-splitbox' }, bar, list);
+  const sum = P.reduce((a, p) => a + p.value, 0);
+  const c = card({ title, win: win.dates, answer, cls: 'st7-half' });
+  c.append(withTable(stackBar({ parts: P.map(p => ({ label: p.label, value: p.value, color: p.color, tip: { t: p.label, v: fmt(p.value), s: Math.round(p.share * 100) + '% of ' + label } })), fmt, label }),
+    { cols: [{ key: 'label', label: 'Part', sort: false }, { key: 'value', label: 'Amount', num: true, fmt, keep: true }, { key: 'share', label: 'Share', num: true, fmt: pct, keep: true }], rows: P.map(p => ({ label: p.label, value: p.value, share: p.share })), total: { label: 'Total', value: sum, share: 1 } }));
+  return c;
 }
 
-function card(title, when, ...kids) {
-  return h('section', { class: 'st7-card' }, h('header', { class: 'st7-h' }, h('h2', null, title), when ? h('span', { class: 'st7-when' }, when) : null), ...kids);
+/* ---------- When people buy: sales by hour ---------- */
+function hoursCard(ctx, d) {
+  const day = d.hours;
+  const one = ctx.win.days === 1;
+  const date = day && day.date;
+  const title = 'When people buy';
+  if (!day || !Array.isArray(day.sales) || !day.sales.some(v => okN(v) && v > 0)) {
+    const c = card({ title, win: date ? dow(date) + ', ' + md(date) : ctx.win.dates });
+    c.append(stateBox({ kind: 'empty', title: 'No sales by hour for ' + (date ? md(date) : 'this day'), text: (day && day.stateNote) || 'Hourly sales are kept for each day once it has synced.' }));
+    return c;
+  }
+  const spend = Array.isArray(day.spend) ? day.spend : [];
+  const points = day.sales.map((v, i) => ({ label: hourTick(i), value: okN(v) ? v : null, next: day.today && day.now != null && i > day.now,
+    tip: { t: hourName(i) + ' to ' + hourName((i + 1) % 24), v: okN(v) ? money(v) : 'No sales', s: okN(spend[i]) ? 'Ad spend ' + money(spend[i]) : null } }));
+  const real = points.filter(p => okN(p.value) && !p.next);
+  const bi = points.reduce((a, p, i) => (!p.next && okN(p.value) && (a < 0 || p.value > points[a].value) ? i : a), -1);
+  const total = real.reduce((a, p) => a + p.value, 0);
+  const am = points.slice(0, 12).reduce((a, p) => a + (okN(p.value) && !p.next ? p.value : 0), 0);
+  const answer = bi >= 0 ? `Busiest hour: ${hourName(bi)} to ${hourName((bi + 1) % 24)}, ${money(points[bi].value)}. ${Math.round((1 - am / (total || 1)) * 100)}% of the day's sales came after noon.` : null;
+  const winText = (day.today ? 'Today so far, ' : dow(date) + ', ') + md(date) + (one ? '' : ' (the last day of the range)') + ', store time';
+  const c = card({ title, win: winText, answer });
+  const legend = [h('span', null, h('i', { class: 'sw' }), 'Sales in the hour'), h('span', null, h('i', { class: 'sb' }), 'Busiest hour')];
+  const chart = barChart({ points, axis: short, legend, bestLabel: isPhone() ? '' : 'Busiest', height: isPhone() ? 200 : 240, labelEvery: isPhone() ? 4 : 3 });
+  c.append(withTable(chart, { cols: [{ key: 'h', label: 'Hour', sort: false }, { key: 'v', label: 'Store sales', num: true, fmt: money, keep: true }, { key: 's', label: 'Ad spend', num: true, fmt: money, keep: true }],
+    rows: points.map((p, i) => ({ h: hourName(i), v: p.next ? null : p.value, s: okN(spend[i]) ? spend[i] : null })), total: { h: 'Total', v: total, s: spend.reduce((a, v) => a + (okN(v) ? +v : 0), 0) || null } }));
+  if (!one) c.append(h('p', { class: 'st7-note' }, 'Pick one day at the top to see any other day by the hour.'));
+  return c;
 }
 
-/* one headline number for a small chart: the number, its change against the compare period */
-function headline(m, cmpWord) {
-  const c = m && m.compare && okN(m.compare.deltaPct) ? m.compare.deltaPct : null;
-  const tone = c == null || Math.abs(c) < 0.005 ? '' : c > 0 ? ' up' : ' down';
-  return h('div', { class: 'st7-hl' }, h('span', { class: 'st7-hl-l' }, m.label),
-    h('b', { class: 'num' }, okN(m.value) ? numText(+m.value, m.format, { cur: m.currency }) : 'Not in yet'),
-    c != null ? h('span', { class: 'st7-chg' + tone }, deltaText(c) + (cmpWord ? ' ' + cmpWord : '')) : null);
+/* ---------- the sales breakdown ---------- */
+function walkCard(ctx, d) {
+  const w = d.walk, s = d.sales;
+  const c = card({ title: 'From gross sales to store sales', win: ctx.win.dates });
+  if (!w || w.state !== 'ok' || !w.rows.length) { c.append(stateBox({ kind: w && w.state === 'error' ? 'error' : 'empty', title: 'No breakdown for these dates', text: (w && w.stateNote) || 'The store read sent no gross sales.' })); return c; }
+  const ruleOk = w.equalsStoreSales && okN(s.value) && Math.abs(w.total - s.value) < 0.01;
+  const hasPrev = w.rows.some(r => okN(r.prev));
+  const disc = w.rows.find(r => r.id === 'discounts'), ref = w.rows.find(r => r.id === 'returns');
+  c.append(h('p', { class: 'l7-ans' }, `${money(w.rows[0].value)} gross, less ${disc ? pct(disc.pctOfGross) : '0%'} in discounts and ${ref ? pct(ref.pctOfGross) : '0%'} in refunds, is ${money(w.total)} in store sales.`));
+  const rows = w.rows.map(r => ({ label: (r.id === 'gross' ? '' : r.sign < 0 ? 'Less ' : 'Plus ') + r.label.toLowerCase().replace(/^gross/, 'Gross'), value: (r.sign < 0 ? -1 : 1) * (r.value || 0), share: r.pctOfGross, prev: okN(r.prev) ? (r.sign < 0 ? -1 : 1) * r.prev : null, note: r.note || null }));
+  rows.forEach(r => { r.label = r.label.charAt(0).toUpperCase() + r.label.slice(1); });
+  const signed = v => (okN(v) ? (v < 0 ? '−' : '') + money(Math.abs(v)) : '');
+  const cols = [{ key: 'label', label: 'Line', sort: false }, { key: 'value', label: 'Amount', num: true, fmt: signed, keep: true, sort: false }, { key: 'share', label: 'Of gross', num: true, fmt: v => (okN(v) ? pct(v) : ''), keep: true, sort: false },
+    hasPrev ? { key: 'prev', label: 'Before', num: true, fmt: signed, sort: false } : null].filter(Boolean);
+  c.append(table7({ cols, rows, total: { label: 'Store sales', value: w.total, share: w.totalPctOfGross, prev: hasPrev ? w.prevTotal : null }, density: 'compact' }));
+  const notes = [ruleOk ? 'Equals the Store sales number above.' : 'Off from the Store sales number above by ' + money(Math.abs((w.total || 0) - (s.value || 0))) + '.',
+    ...w.rows.filter(r => r.note).map(r => r.note), 'Store sales: ' + w.includes, w.compareNote].filter(Boolean).map(t => String(t).replace(/\.?\s*$/, '.'));
+  c.append(h('p', { class: 'st7-note' + (ruleOk ? '' : ' off') }, notes.join(' ')));
+  return c;
 }
 
-/* the series at a grain: buckets of this period, the compare buckets slot by slot */
-function seriesAt(m, g, win, cw) {
-  const bk = bucketize(m.series || [], g, { from: win.from, to: win.to });
-  const cb = cw && m.compareSeries ? bucketize(m.compareSeries, g, { from: cw.from, to: cw.to }) : null;
-  return { bk, cb };
-}
-const tipFor = ({ bk, cb, g, name, cmpName, format, cur }) => (i, v, pv) => ({
-  title: tipTitle(bk[i] && bk[i].key, g) + (bk[i] && bk[i].full === false ? ` (${bk[i].days} days)` : ''),
-  lines: [{ cls: 'cur', label: name, value: okN(v) ? numText(v, format, { cur }) : 'No data' },
-    cb && cb[i] ? { cls: 'cmp', label: cmpName + ', ' + tipTitle(cb[i].key, g), value: okN(pv) ? numText(pv, format, { cur }) : 'No data' } : null].filter(Boolean),
-  note: okN(v) && okN(pv) && deltaPct(v, pv) != null ? deltaText(deltaPct(v, pv)) + ' against ' + cmpName.toLowerCase() : null });
+/** Online store sales by day from the AOV and orders series (both the online store's). */
+const onlineSales = (aov, orders) => { const o = new Map((orders || []).map(p => [p.date || p.label, p.value])); return (aov || []).map(p => { const n = o.get(p.date || p.label); return { date: p.date || p.label, value: okN(p.value) && okN(n) ? +p.value * +n : null }; }); };
 
-/** renderSalesV7(el, ctx, d, parts): appends the page. parts: { tileFor, walkBlock, hourChart, sampleCharts } from sales.js
-    (the old look's own pieces, shared so both looks print the same tiles and the same walk). */
-export function renderSalesV7(el, ctx, d, { tileFor, walkBlock, hourChart, sampleCharts }) {
-  addStyles('mx-v7-styles', V7_CSS);
-  addStyles('st7-styles', CSS);
-  const win = ctx.win, cur = ctx.brand.currency, s = d.sales;
-  const cw = s.compare && s.compare.window ? s.compare.window : null;
-  const cmpWord = cw ? 'vs ' + cw.dates : null;
-  const cmpName = cw ? (cw.kind === 'year' ? 'Last year' : cw.kind === 'week' ? 'A week back' : 'Before') : null;
-  const page = h('div', { class: 'st st7' });
-
-  /* 1. the sentence, then the headline numbers */
-  const say = salesSentence(d, win, { money: v => numText(v, 'money', { cur }), count: v => numText(v, 'count') });
-  if (say) page.append(h('p', { class: 'st7-say' }, say));
-  page.append(h('div', { class: 'st-tiles', style: { '--tc': '4' } }, [tileFor(s, { cmpWord }), tileFor(d.orders, { cmpWord }), tileFor(d.aov, { cmpWord }), tileFor(d.nc, { cmpWord })]),
-    h('p', { class: 'st-scope' }, 'Store sales: ' + scopeOf(s).label));
-
-  /* 2. the main chart, and the orders and AOV lines at the same grain */
-  if (win.days === 1) {
-    page.append(hourChart());
-  } else {
-    const main = h('div'), pair = h('div', { class: 'st7-pair' });
-    const segBox = h('div', { class: 'st7-seg' });
-    const when = h('span', { class: 'st7-when' });
-    const draw = () => {
-      const info = grainFor(win, settingNow('store:sales:grain', null));
-      const g = info.grain;
-      const S = seriesAt(s, g, win, cw);
-      when.textContent = win.dates + ' · ' + grainLabel(g);
-      segBox.replaceChildren(...[grainToggle({ info, onChange: id => { saveSetting('store:sales:grain', id); draw(); } })].filter(Boolean));
-      if (!S.bk.length) { main.replaceChildren(errorState({ title: 'Store sales did not load', text: s.stateNote || 'Nothing was read for these dates.' })); pair.replaceChildren(); return; }
-      const curV = S.bk.map(b => (okN(b.value) ? +b.value : null));
-      const prevV = S.cb ? S.bk.map((_, i) => (S.cb[i] && okN(S.cb[i].value) ? +S.cb[i].value : null)) : null;
-      const labels = S.bk.map(b => bucketTick(b, g));
-      main.replaceChildren(...[
-        h('div', { class: 'st7-lg' }, h('span', null, h('i', { class: 'sw bar' }), win.dates), prevV ? h('span', null, h('i', { class: 'sw cmpc' }), cw.dates) : null),
-        columnsChart({ cur: curV, prev: prevV, labels, format: 'money', height: isPhone() ? 220 : 300, names: { cur: 'Store sales', prev: cw ? cw.dates : null },
-          tipTitle: tipFor({ bk: S.bk, cb: S.cb, g, name: 'Store sales', cmpName: cmpName || 'Before', format: 'money', cur }) }),
-        s.seriesNote ? h('p', { class: 'st7-note' }, s.seriesNote + '.') : null].filter(Boolean));
-      /* orders (a count by bucket) and AOV (sales over orders per bucket, never a mean of daily AOVs) */
-      const o = d.orders;
-      const O = seriesAt(o, g, win, cw);
-      const A = bucketRatio(s.series || [], o.series || [], g, { from: win.from, to: win.to });
-      const AC = cw && s.compareSeries && o.compareSeries ? bucketRatio(s.compareSeries, o.compareSeries, g, { from: cw.from, to: cw.to }) : null;
-      const line = (m, bk, cb, format) => {
-        if (!bk.length || !bk.some(b => okN(b.value))) return null;
-        const v = bk.map(b => (okN(b.value) ? +b.value : null));
-        const p = cb ? bk.map((_, i) => (cb[i] && okN(cb[i].value) ? +cb[i].value : null)) : null;
-        const pp = p && p.some(okN) ? p : null;
-        return h('div', { class: 'st7-mini' }, headline(m, null),
-          h('div', { class: 'st7-lg' }, h('span', null, h('i', { class: 'sw ln' }), win.dates), pp && cw ? h('span', null, h('i', { class: 'sw dsh' }), cw.dates) : null),
-          linesChart({ cur: v, prev: pp, labels: bk.map(b => bucketTick(b, g)), format, height: 170, fill: false, fit: format !== 'count', names: { cur: m.label, prev: cw ? cw.dates : null },
-            tipTitle: tipFor({ bk, cb, g, name: m.label, cmpName: cmpName || 'Before', format, cur }) }));
-      };
-      pair.replaceChildren(...[line(o, O.bk, O.cb, 'count'), line(d.aov, A, AC, 'money_precise')].filter(Boolean));
-    };
-    draw();
-    page.append(card('Store sales ' + (cw ? 'against ' + (cw.kind === 'year' ? 'last year' : cw.kind === 'week' ? 'a week back' : 'the period before') : 'by day'), null, h('div', { class: 'st7-row' }, when, segBox), main));
-    /* orders and AOV are the online store's: the equation only holds when Store sales is the online store alone */
+/** renderSalesV7(el, ctx, d): appends the page. */
+export function renderSalesV7(el, ctx, d) {
+  addStore7Css();
+  const win = ctx.win, s = d.sales;
+  const page = h('div', { class: 'l7 st7' });
+  page.append(rise(hero(ctx, d), 0));
+  const rows = h('div', { class: 'l7-rows' });
+  if (win.days > 1) rows.append(byDayCard(ctx, d));
+  /* orders and AOV are the online store's: the equation holds only when Store sales is the online store alone */
+  if (win.days > 1) {
+    const g = grainOf(win.days);
+    /* with Amazon or TikTok Shop inside Store sales, orders and AOV stay the online store's: the AOV buckets then
+       weigh each day's AOV by its orders (online sales = AOV x orders), never Store sales over online orders */
     const mixed = Array.isArray(s.channelsIncluded) && s.channelsIncluded.length > 0;
-    const pairCard = card('Orders and AOV', mixed ? 'Online store only' : 'Store sales = orders × AOV', pair);
-    if (pair.children.length) page.append(pairCard);
+    const online = mixed ? { ...s, series: onlineSales(d.aov.series, d.orders.series), compareSeries: d.aov.compareSeries && d.orders.compareSeries ? onlineSales(d.aov.compareSeries, d.orders.compareSeries) : null } : s;
+    const o = partCard(ctx, d.orders, seriesAt(d.orders, g, win), count, shortCount, mixed ? 'Orders, online store only' : 'Orders');
+    const a = partCard(ctx, d.aov, ratioAt(online, d.orders, g, win), cents, short, mixed ? 'AOV, online store only' : 'AOV');
+    [o, a].filter(Boolean).forEach(x => rows.append(x));
   }
-
-  /* 3. who bought and where: new and returning orders, and the channels when Amazon or TikTok Shop sold */
-  const br = d.orders && d.orders.breakdown && Array.isArray(d.orders.breakdown.rows) ? d.orders.breakdown.rows : null;
-  const nr = br ? splitBar(br.filter(r => r.id === 'new' || r.id === 'returning').map(r => ({ id: r.id, label: r.id === 'new' ? 'New customers' : 'Returning customers', value: r.value })), { format: 'count', label: 'Orders by new and returning customers' }) : null;
-  const ch = d.channels && d.channels.show ? splitBar(d.channels.rows.map(r => ({ id: r.id, label: r.label, value: r.sales })), { format: 'money', cur, label: 'Sales by channel' }) : null;
-  if (nr || ch) {
-    const newShare = nr ? splitParts(br.filter(r => r.id === 'new' || r.id === 'returning').map(r => ({ id: r.id, value: r.value }))).find(p => p.id === 'new') : null;
-    page.append(h('div', { class: 'st7-two' + (nr && ch ? '' : ' one') },
-      nr ? card('New and returning orders', win.dates, newShare ? h('p', { class: 'st7-lead' }, Math.round(newShare.share * 100) + '% of orders came from new customers.') : null, nr) : null,
-      ch ? card('Sales by channel', win.dates, ch) : null));
-  }
-
-  /* 4. the sales breakdown as it is (the Refunds row and its cancelled orders line), 5. the days folded */
-  const walk = walkBlock();
-  if (walk) page.append(walk);
-  const fold = daysFold(ctx, d);
-  if (fold) page.append(fold);
-  const [heat, hist] = sampleCharts();
-  page.append(...[heat, hist].filter(Boolean));
+  const br = d.orders && d.orders.breakdown && Array.isArray(d.orders.breakdown.rows) ? d.orders.breakdown.rows.filter(r => r.id === 'new' || r.id === 'returning') : [];
+  const nrParts = br.map(r => ({ id: r.id, label: r.id === 'new' ? 'New customers' : 'Returning customers', value: r.value, color: r.id === 'new' ? 'color-mix(in oklab, var(--ink) 72%, var(--surface))' : 'color-mix(in oklab, var(--ink) 30%, var(--surface))' }));
+  const newP = splitParts(nrParts).find(p => p.id === 'new');
+  const nr = splitCard('Who bought: new or returning', win, nrParts, count, 'orders', newP ? Math.round(newP.share * 100) + '% of orders came from new customers.' : null);
+  const chParts = d.channels && d.channels.show ? d.channels.rows.map(r => ({ id: r.id, label: r.label, value: r.sales, color: r.id === 'amazon' ? 'var(--amz, var(--amazon))' : r.id === 'tiktok' ? 'var(--tts)' : 'var(--direct)' })) : [];
+  const ch = splitCard('Where it sold', win, chParts, money, 'sales', null);
+  if (nr || ch) rows.append(h('div', { class: 'st7-pair' + (nr && ch ? '' : ' one') }, nr, ch));
+  rows.append(hoursCard(ctx, d));
+  rows.append(walkCard(ctx, d));
+  page.append(rows);
   el.append(page);
 }
-
-const V = ':root[data-look="v7"] .st7';
-const CSS = `
-${V} { gap: 20px; }
-${V} > * { min-width: 0; }
-${V} .st7-say { margin: 4px 0 0; max-width: 62ch; font-family: 'Bricolage Grotesque', inherit; font-size: 23px; line-height: 1.32; font-weight: 500; letter-spacing: -.012em; color: var(--ink); text-wrap: pretty; }
-${V} .st-scope { margin: -10px 0 0; }
-${V} .st7-card { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; padding: 20px 24px; border-radius: var(--r-card); background: var(--surface); box-shadow: var(--sh-1); min-width: 0; }
-${V} .st7-card > * { min-width: 0; }
-${V} .st7-h { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 14px; }
-${V} .st7-h h2 { margin: 0; font-size: 16px; font-weight: 650; color: var(--ink); letter-spacing: -.005em; }
-${V} .st7-when { font-size: 12.5px; color: var(--muted); }
-${V} .st7-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: -8px; }
-${V} .st7-seg:empty { display: none; }
-${V} .st7-lg { display: flex; flex-wrap: wrap; gap: 8px 18px; margin-bottom: 6px; font-size: 12px; color: var(--muted); }
-${V} .st7-lg span { display: inline-flex; align-items: center; gap: 6px; }
-${V} .st7-lg .sw { display: inline-block; width: 10px; height: 10px; border-radius: 3px; }
-${V} .st7-lg .sw.bar { background: var(--data); }
-${V} .st7-lg .sw.cmpc { background: var(--v7-cmp); width: 5px; }
-${V} .st7-lg .sw.ln { height: 0; width: 14px; border-radius: 0; border-top: 2.25px solid var(--data); }
-${V} .st7-lg .sw.dsh { height: 0; width: 14px; border-radius: 0; border-top: 2px dashed var(--v7-cmp); }
-${V} .st7-note { margin: 0; font-size: 12px; color: var(--muted); }
-${V} .st7-lead { margin: 0; font-size: 15px; line-height: 1.45; font-weight: 600; color: var(--ink); }
-${V} .st7-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 28px; }
-${V} .st7-mini { display: grid; gap: 8px; min-width: 0; }
-${V} .st7-hl { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 10px; }
-${V} .st7-hl-l { width: 100%; font-size: 12.5px; color: var(--muted); font-weight: 500; }
-${V} .st7-hl b { font-family: 'Bricolage Grotesque', inherit; font-size: 24px; line-height: 1.1; font-weight: 600; letter-spacing: -.01em; color: var(--ink); font-variant-numeric: tabular-nums; }
-${V} .st7-chg { font-size: 12.5px; color: var(--ink-2); font-variant-numeric: tabular-nums; }
-${V} .st7-chg.up { color: var(--good, var(--ink-2)); }
-${V} .st7-chg.down { color: var(--bad, var(--ink-2)); }
-${V} .st7-two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; }
-${V} .st7-two.one { grid-template-columns: minmax(0, 1fr); }
-${V} .st7-splitbox { display: grid; gap: 14px; }
-${V} .st7-split { display: flex; gap: 2px; height: 40px; }
-${V} .st7-sp { flex-basis: 0; min-width: 6px; display: flex; align-items: center; padding: 0 12px; border-radius: 6px; font-size: 13px; font-weight: 650; font-variant-numeric: tabular-nums; color: #1D1915; overflow: hidden; white-space: nowrap; transition: opacity 120ms ease; }
-${V} .st7-split:hover .st7-sp:not(:hover) { opacity: .7; }
-${V} .k0 { background: var(--data); }
-${V} .k1 { background: var(--data-2); }
-${V} .k2 { background: var(--v7-cmp); }
-${V} .st7-sl { display: grid; gap: 2px; margin: 0; padding: 0; list-style: none; }
-${V} .st7-sl li { display: grid; grid-template-columns: 10px minmax(0, 1fr) auto 44px; align-items: center; gap: 10px; min-height: 30px; font-size: 13px; color: var(--ink-2); border-bottom: 1px solid var(--line); }
-${V} .st7-sl li:last-child { border-bottom: 0; }
-${V} .st7-sl i { width: 10px; height: 10px; border-radius: 3px; }
-${V} .st7-sl b { font-weight: 600; color: var(--ink); text-align: right; font-variant-numeric: tabular-nums; }
-${V} .st7-sl small { font-size: 12px; color: var(--muted); text-align: right; font-variant-numeric: tabular-nums; }
-${V} .st7-fold { border-radius: var(--r-card); background: var(--surface); box-shadow: var(--sh-1); padding: 0 20px; }
-${V} .st7-fold > summary { display: flex; align-items: center; gap: 8px; min-height: 48px; cursor: pointer; list-style: none; font-size: 13.5px; font-weight: 600; color: var(--ink); border-radius: 6px; }
-${V} .st7-fold > summary::-webkit-details-marker { display: none; }
-${V} .st7-fold > summary::before { content: ''; width: 7px; height: 7px; margin: 0 4px 0 2px; border-right: 1.5px solid var(--muted); border-bottom: 1.5px solid var(--muted); transform: rotate(-45deg); transition: transform 160ms var(--ease-out, ease-out); }
-${V} .st7-fold[open] > summary::before { transform: rotate(45deg); }
-${V} .st7-fold > summary small { font-weight: 400; font-size: 12px; color: var(--muted); }
-${V} .st7-fold > summary:focus-visible { outline: none; box-shadow: var(--focus); }
-${V} .st7-days { display: grid; gap: 8px; padding: 0 0 16px; min-width: 0; overflow-x: auto; }
-@media (max-width: 900px) { ${V} .st7-pair, ${V} .st7-two { grid-template-columns: minmax(0, 1fr); } }
-@media (max-width: 600px) {
-  ${V} .st7-say { font-size: 19px; }
-  ${V} .st7-card { padding: 16px; }
-  ${V} .st7-fold { padding: 0 14px; }
-}
-@media (prefers-reduced-motion: reduce) { ${V} .st7-fold > summary::before, ${V} .st7-sp { transition: none; } }
-`;
-/* shared with the other Store pages in the new look (website7.js, products7.js) */
-export { CSS as ST7_CSS };

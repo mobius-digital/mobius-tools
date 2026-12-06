@@ -109,7 +109,8 @@ await ok('the sentence: with Amazon or TikTok Shop included, only the headline (
   assert.equal(salesSentence({ sales, orders: m(200, 0.1), aov: m(60, 0.01), nc: m(80, 0.2) }, W7), 'Sales are up 12% on the week before.');
   assert.equal(salesSentence({ sales: m(10000, 0.004, { channelsIncluded: ['TikTok Shop'] }), orders: m(220, 0.08), aov: m(45, -0.077) }, W7), 'Sales are flat on the week before.');
   assert.equal(salesSentence({ sales: m(12345, undefined, { channelsIncluded: ['Amazon'] }), orders: m(210, undefined), aov: m(58.79, undefined) }, W7), 'Store sales were $12,345.');
-  assert.match(src('pages/store/sales7.js'), /card\('Orders and AOV', mixed \? 'Online store only' : 'Store sales = orders × AOV'/, 'the equation label goes when it is not true');
+  assert.match(src('pages/store/sales7.js'), /mixed \? 'AOV, online store only' : 'AOV'/, 'orders and AOV say they are the online store when other channels are in');
+  assert.match(src('pages/store/sales7.js'), /ratioAt\(online, d\.orders/, 'AOV never divides Store sales by online orders');
 });
 await ok('the sentence names the compare period plainly', () => {
   assert.equal(compareWords({ days: 7 }, { kind: 'previous' }), 'the week before');
@@ -167,35 +168,26 @@ async function draw(v7) {
   return { el, d, win };
 }
 
-await ok('the new look: sentence, numbers, chart against the period before, parts, walk, the days folded', async () => {
+await ok('the new look: hero with the sentence, by-day chart with a table view, orders and AOV, split, hours, walk', async () => {
   const { el, d, win } = await draw(true);
   assert.equal(isV7(), true);
   const root = byCls(el, 'st7')[0];
   assert.ok(root, 'the new page draws');
-  const kids = root.children.filter(c => c.nodeType === 1);
-  assert.equal(kids[0].className, 'st7-say', 'the sentence comes first');
-  assert.equal(text(kids[0]), salesSentence(d, win), 'the sentence from the same numbers (a change carries no dollar figure)');
-  assert.match(text(kids[0]), /^Sales are (up|down|flat)/);
-  assert.equal(byCls(kids[1], 'ht').length || kids[1].children.length, 4, 'four headline numbers');
-  /* the chart: this period and the period before, by day */
-  const cards = byCls(root, 'st7-card');
-  assert.match(text(cards[0]), /^Store sales against the period before/);
-  assert.match(text(cards[1]), /Orders and AOV/);
-  assert.equal(byCls(cards[1], 'st7-mini').length, 2, 'orders and AOV side by side');
-  assert.ok(byCls(root, 'st7-split').length >= 1, 'new and returning as a split bar');
+  const hero = byCls(root, 'l7-hero')[0];
+  assert.ok(hero, 'the hero panel comes first');
+  assert.equal(text(byCls(hero, 'st7-say')[0]), salesSentence(d, win), 'the sentence from the same numbers');
+  assert.match(text(byCls(hero, 'st7-say')[0]), /^Sales are (up|down|flat)/);
+  assert.equal(byCls(hero, 'l7-hstat').length, 4, 'one row of four numbers under the headline');
+  const cards = byCls(root, 'l7-card');
+  assert.match(text(cards[0]), /^Store sales by day/);
+  assert.ok(byCls(cards[0], 'l7-withtbl').length === 1, 'the chart has a table view');
+  assert.ok(cards.some(c => /^Orders/.test(text(c))) && cards.some(c => /^AOV/.test(text(c))), 'orders and AOV side by side');
+  assert.ok(byCls(root, 'st7-pair').length >= 1);
   assert.match(text(root), /% of orders came from new customers\./);
-  /* the walk keeps its Refunds row and its cancelled orders line as it is */
-  assert.match(text(root), /Sales breakdown/);
+  assert.match(text(root), /When people buy/);
+  assert.match(text(root), /From gross sales to store sales/);
   assert.match(text(root), /3 cancelled orders \(\$289\) not counted/);
-  /* the day table, folded and closed, last on the page before any sample chart */
-  const fold = byCls(root, 'st7-fold');
-  assert.equal(fold.length, 1);
-  assert.equal(fold[0].tagName, 'DETAILS');
-  assert.equal(fold[0].hasAttribute('open'), false, 'closed until asked');
-  assert.match(text(fold[0].children[0]), /^Show the days7 days$/);
-  assert.ok(byCls(fold[0], 'st7-days')[0].children.length >= 1, 'the table sits inside the fold');
-  assert.equal(root.all(n => n.tagName === 'SECTION' && /Sales by day/.test(text(n.children[0] || {}))).length, 0, 'no open day table');
-  /* no help footer and no not-connected line in the new look */
+  assert.equal(byCls(root, 'l7-hero').length, 1, 'one hero panel on the page');
   assert.doesNotMatch(text(root), /with \?sample=1|not connected yet/);
 });
 
@@ -214,16 +206,16 @@ await ok('the old look is unchanged: six tiles, the open day table, no new-look 
   assert.match(src('pages/store/reads.js'), /M\.orders\(brand, win, \{ \.\.\.o, breakdown: !!v7 \}\)/, 'the old look reads orders as before');
 });
 
-await ok('every new-look rule sits behind html[data-look="v7"] .st7; no dashes in the new code', () => {
-  const s7 = src('pages/store/sales7.js');
-  const css = s7.slice(s7.indexOf('const CSS = `') + 13, s7.lastIndexOf('`')).replace(/\$\{V\}/g, ':root[data-look="v7"] .st7').replace(/\/\*[\s\S]*?\*\//g, '');
+await ok('every store v7 rule sits under .st7 (style7.js); no dashes in the new code', () => {
+  const st = src('pages/store/style7.js');
+  const css = st.slice(st.indexOf('const CSS = `') + 13, st.lastIndexOf('`')).replace(/\/\*[\s\S]*?\*\//g, '');
   const sels = [];
   css.replace(/([^{}]+)\{[^{}]*\}/g, (_, sel) => { sels.push(sel.trim()); return ''; });
   const flat = sels.map(x => x.replace(/^@media[^{]*/, '').trim()).filter(Boolean);
-  assert.ok(flat.length > 20);
-  for (const sel of flat) for (const one of sel.split(',')) assert.match(one.trim(), /^:root\[data-look="v7"\] \.st7/, one);
+  assert.ok(flat.length > 15);
+  for (const sel of flat) for (const one of sel.split(',')) assert.match(one.trim(), /^(\.l7\.st7|\.st7|\.l7-sheet \.st7)/, one);
   const dash = new RegExp(String.fromCharCode(0x2014) + '|' + String.fromCharCode(0x2013));
-  for (const f of ['pages/store/sales7.js', 'pages/store/model.js', 'tests/storesales-v7.mjs']) assert.doesNotMatch(src(f), dash, f);
+  for (const f of ['pages/store/sales7.js', 'pages/store/style7.js', 'pages/store/v7parts.js', 'pages/store/model.js', 'tests/storesales-v7.mjs']) assert.doesNotMatch(src(f), dash, f);
 });
 
 done('storesales-v7.mjs');

@@ -62,7 +62,7 @@ export default {
       feed && stock.spendOnLow != null ? tile('spend_low', 'Meta spend on low stock', stock.spendOnLow, 'money', 'Last 30 days, fixed', 'meta') : null,
     ].filter(Boolean);
     /* the new look: one layout with no view or column pickers (products7.js), sharing this look's tiles and pop-up */
-    if (isV7()) { renderProductsV7(el, ctx, d, { rows, tiles, open: r => openProduct(ctx, r, stock) }); return; }
+    if (isV7()) { renderProductsV7(el, ctx, d, { rows }); return; }
     const columns = productColumns({ stock: feed, ads: adsOk }).map(c => {
       if (c.id === 'share') return { ...c, cell: (r, o) => (r.share == null ? '' : h('span', { class: 'cbar' }, h('span', { class: 'num' }, numText(r.share, 'pct')), hbar({ value: r.share, max: 1, height: 4 }))) };
       if (c.id === 'daysLeft') return { ...c, cell: r => (r.stock == null ? '' : r.daysLeft == null ? 'Not selling' : h('span', { class: 'st-days' }, h('span', { class: 'num' }, numText(r.daysLeft, 'count')),
