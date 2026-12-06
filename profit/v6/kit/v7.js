@@ -156,11 +156,12 @@ export function niceTop(v) {
 }
 /** Bars. points: [{ label, sub, value, prev, next, tip: {t, v, s} }]. axis(v) -> short y label ($5K).
     best: ember on the highest real bar with a flag. inWell: drawn in a well. onPick(i, point, anchorEl). */
-export function barChart({ points = [], axis = v => String(v), legend = null, best = true, bestLabel = 'Best day', inWell = false, onPick, height, labelEvery } = {}) {
+export function barChart({ points = [], axis = v => String(v), legend = null, best = true, bestLabel = 'Best day', bestAt = null, inWell = false, onPick, height, labelEvery, goal = null } = {}) {
   const n = points.length;
   const vals = points.map(p => (okN(p.value) ? +p.value : 0)), prevs = points.map(p => (okN(p.prev) ? +p.prev : 0));
-  const top = niceTop(Math.max(...vals, ...(n <= 14 ? prevs : [0]), 0));
-  const bi = best ? vals.reduce((bI, v, i) => (!points[i].next && v > (vals[bI] ?? -1) ? i : bI), -1) : -1;
+  const top = niceTop(Math.max(...vals, ...(n <= 14 ? prevs : [0]), goal && okN(goal.value) ? +goal.value * 1.08 : 0, 0));
+  /* bestAt: the bar the page is talking about (day 90 on a value curve), marked in ember instead of the tallest */
+  const bi = Number.isInteger(bestAt) && bestAt >= 0 && bestAt < n ? bestAt : best ? vals.reduce((bI, v, i) => (!points[i].next && v > (vals[bI] ?? -1) ? i : bI), -1) : -1;
   const wrap = h('div', { class: 'l7-bars' + (inWell ? ' in-well' : '') });
   if (legend) wrap.append(h('div', { class: 'l7-legend' }, legend));
   const plot = h('div', { class: 'l7-plot' });
@@ -180,7 +181,11 @@ export function barChart({ points = [], axis = v => String(v), legend = null, be
     return c;
   });
   cols.append(...colEls);
+  /* a goal line (cost to win, a target): dashed ink across the plot with its words at the right end; above it reads
+     as over the line. Never color: the bars keep their own look. */
+  const goalEl = goal && okN(goal.value) && top > 0 ? h('div', { class: 'l7-goal', style: `bottom:${((+goal.value / top) * 100).toFixed(2)}%`, 'aria-hidden': 'true' }, h('span', null, goal.label || axis(+goal.value))) : null;
   plot.append(grid, cols);
+  if (goalEl) plot.append(goalEl);
   wrap.append(plot);
   const every = labelEvery || (n <= 10 ? 1 : n <= 16 ? 2 : Math.ceil(n / 8));
   wrap.append(h('div', { class: 'l7-xl', 'aria-hidden': 'true', style: `grid-template-columns:repeat(${n},minmax(0,1fr))` },
@@ -739,13 +744,53 @@ export function metricPicker({ platforms = [], value, onPick, title = 'Pick a me
 
 /** A cohort table: customers grouped by the month they first bought, and the share still buying N months later.
     Cells are shaded by value (one hue, never a rainbow) and always carry the number. cohorts: [{ label, size, cells: [0..1] }]. */
-export function cohortTable({ cohorts = [], cols = [], label = 'Cohorts', fmtSize = v => String(v) } = {}) {
-  const max = Math.max(0.0001, ...cohorts.flatMap(c => c.cells.slice(1).filter(v => v != null)));
+export function cohortTable({ cohorts = [], cols = [], label = 'Cohorts', fmtSize = v => String(v), fmt = v => Math.round(v * 100) + '%', shadeFirst = false, tip } = {}) {
+  const shaded = c => (shadeFirst ? c.cells : c.cells.slice(1)).filter(v => v != null);
+  const max = Math.max(0.0001, ...cohorts.flatMap(shaded));
+  const min = shadeFirst ? Math.min(...cohorts.flatMap(shaded)) : 0;
   const t = h('table', { class: 'l7-coh' }, h('caption', { class: 'l7-sr' }, label),
     h('thead', null, h('tr', null, h('th', { scope: 'col' }, 'First order'), h('th', { scope: 'col', class: 'n' }, 'Customers'), cols.map(c => h('th', { scope: 'col', class: 'n' }, c)))),
     h('tbody', null, cohorts.map(c => h('tr', null, h('th', { scope: 'row' }, c.label), h('td', { class: 'n sz' }, fmtSize(c.size)),
-      cols.map((col, i) => { const v = c.cells[i]; if (v == null) return h('td', { class: 'n nil' }, ''); const a = i === 0 ? 0 : Math.round((v / max) * 70); return h('td', { class: 'n', style: `--a:${a}%` }, Math.round(v * 100) + '%'); })))));
+      cols.map((col, i) => { const v = c.cells[i]; if (v == null) return h('td', { class: 'n nil' }, ''); const a = i === 0 && !shadeFirst ? 0 : Math.round(((v - min) / Math.max(1e-9, max - min)) * 70); const td = h('td', { class: 'n', style: `--a:${a}%`, tabindex: tip ? '0' : null }, fmt(v)); if (tip) hoverTip(td, () => tip(c, i, v)); return td; })))));
   return h('div', { class: 'l7-cohw' }, t);
+}
+/** Combinations (an UpSet chart): which sets of things happen together, for more than three sets where a Venn stops
+    reading. sets: [{ id, label, color }] (the columns of dots, colored by series); rows: [{ members: [id], value,
+    valueText, sub, tip }] biggest first. Each row: a dot per set (filled when the row holds it, joined by a line), a bar
+    in a well as long as its value, the value. onPick(row, el) makes rows buttons. Hover brightens the row and dims the
+    rest; never a lift. On a phone the dots stay on the left and the bar drops under them. */
+export function comboBars({ sets = [], rows = [], onPick, label = 'Combinations', best = true } = {}) {
+  const top = Math.max(0, ...rows.map(r => (okN(r.value) ? +r.value : 0))) || 1;
+  /* logo mode: every set carries a logo (an SVG string, icons.js sourceLogo). Each row then leads with the logos of
+     its members joined by "+" and their names, which reads at a glance; no dot matrix, no rotated header. */
+  const logos = sets.length > 0 && sets.every(s => s.logo);
+  const hasHl = rows.some(r => r.hl != null);
+  const head = logos ? null : h('div', { class: 'l7-combo-h', 'aria-hidden': 'true', style: `--k:${sets.length}` },
+    h('span', { class: 'l7-combo-dots' }, sets.map(s => h('span', { class: 'l7-combo-sl' }, s.label))), h('span'), h('span'));
+  const list = h('ol', { class: 'l7-combo' + (logos ? ' logos' : ''), 'aria-label': label, style: `--k:${sets.length}` });
+  const logoOf = s => { const sp = h('span', { class: 'l7-combo-ico', 'aria-hidden': 'true' }); sp.innerHTML = s.logo; return sp; };
+  rows.forEach((r, i) => {
+    const on = new Set(r.members || []);
+    const idx = sets.map((s, k) => (on.has(s.id) ? k : -1)).filter(k => k >= 0);
+    const w = okN(r.value) && +r.value > 0 ? Math.max(1.5, (+r.value / top) * 100) : 0;
+    const name = sets.filter(s => on.has(s.id)).map(s => s.label).join(' and ');
+    const dots = logos
+      ? h('span', { class: 'l7-combo-lead' }, h('span', { class: 'l7-combo-icos' }, sets.filter(s => on.has(s.id)).flatMap((s, k) => (k ? [h('i', { 'aria-hidden': 'true' }, '+'), logoOf(s)] : [logoOf(s)]))), h('b', null, r.name || name))
+      : h('span', { class: 'l7-combo-dots', 'aria-hidden': 'true' },
+        idx.length > 1 ? h('i', { class: 'l7-combo-j', style: `--a:${idx[0]};--b:${idx[idx.length - 1]}` }) : null,
+        sets.map(s => h('span', { class: 'l7-combo-d' + (on.has(s.id) ? ' on' : ''), style: on.has(s.id) && s.color ? `--c:${s.color}` : null })));
+    const lit = hasHl ? !!r.hl : i === 0 && best;
+    const inner = [dots, well('l7-rank-t', h('i', { class: lit ? 'best' : '', style: `width:${w.toFixed(2)}%` })),
+      h('span', { class: 'l7-rank-v' }, h('span', null, r.valueText != null ? r.valueText : String(r.value ?? '')), r.sub ? h('small', null, r.sub) : null)];
+    const aria = (name || 'None') + ', ' + (r.valueText != null ? r.valueText : r.value) + (r.sub ? ', ' + r.sub : '');
+    const el = onPick ? h('button', { type: 'button', class: 'l7-combo-r go', 'aria-label': aria }, ...inner) : h('div', { class: 'l7-combo-r', tabindex: '0', 'aria-label': aria }, ...inner);
+    hoverTip(el, r.tip || { t: name, v: r.valueText != null ? r.valueText : String(r.value), s: r.sub || null });
+    el.addEventListener('pointerenter', () => list.classList.add('hov'));
+    el.addEventListener('pointerleave', () => list.classList.remove('hov'));
+    if (onPick) el.addEventListener('click', () => { hideTip(); onPick(r, el); });
+    list.append(h('li', null, el));
+  });
+  return h('div', { class: 'l7-combow' + (logos ? ' logos' : '') }, head, list);
 }
 /** A step line: a value that changes in jumps and holds (a daily budget, a goal, a price). points: [{ label, value }]. */
 export function stepChart({ points = [], fmt = v => String(v), axis, label = 'Steps', from, to } = {}) {
