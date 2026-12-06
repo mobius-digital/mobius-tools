@@ -341,6 +341,21 @@ section('setrow', 'Ad set with its ads', 'The ad set first: its scorecard on the
   return card;
 }, { stack: true });
 
+/* ---------- 8a1. a page's question, ad tiles and the ad wall (v7-creative, 2026-12-05) ---------- */
+section('adwall', 'A page’s question, ad tiles, the ad wall', 'A page opens on its one question and says what it covers (which platforms, which source) before the first card. Creative is visual: the ad wall leads with the real pictures, a video plays in place from its play mark, the card says its goal state in words and how much of its ad set it carries. The whole card opens the ad’s sheet.', () => {
+  const gc = (v, good) => h('span', { class: 'l7-gc l7-t-' + (good ? 'good' : 'bad') }, ic(good ? 'arrow-up' : 'arrow-down'), v);
+  const pic = n => 'pages/_sample/ads/ad-' + String(n).padStart(2, '0') + '.jpg';
+  const card = K.card({ title: 'The ads, biggest spend first', win: 'Last 7 days', answer: '2 of 4 ads meet the goal.' });
+  card.append(K.adWall([
+    K.adTile({ ad: { name: 'Gift guide | Video', thumb: pic(1), mediaType: 'video' }, state: { tone: 'good', text: 'Meeting goal' }, stats: [{ label: 'Spend', value: '$4,175' }, { label: 'ROAS', value: gc('2.61x', true) }], set: { name: 'Holiday | Broad', share: 0.68 } }),
+    K.adTile({ ad: { name: 'Bundle | Static', thumb: pic(5), mediaType: 'image' }, state: { tone: 'good', text: 'Meeting goal' }, stats: [{ label: 'Spend', value: '$1,289' }, { label: 'ROAS', value: gc('3.80x', true) }], set: { name: 'Holiday | Broad', share: 0.21 } }),
+    K.adTile({ ad: { name: 'Founder story | UGC', thumb: pic(9), mediaType: 'video' }, state: { tone: 'bad', text: 'Under goal' }, stats: [{ label: 'Spend', value: '$676' }, { label: 'ROAS', value: gc('1.40x', false) }], set: { name: 'Holiday | Broad', share: 0.11 } }),
+    K.adTile({ ad: { name: 'Spin test | Static', mediaType: 'image' }, state: { tone: null, text: 'Too early to judge' }, stats: [{ label: 'Spend', value: '$42' }], set: { name: 'Wedges | Retarget', share: 1 } }),
+  ], { label: 'Ads' }));
+  return h('div', { class: 'l7', style: { display: 'grid', gap: '16px' } },
+    K.pageAsk({ q: 'Which ads are making money, and which are wearing out?', a: 'Meta ads only. Sales by Triple Whale, spend and clicks by Meta.', src: [K.srcBadge('meta'), K.srcBadge('tw')] }), card);
+}, { stack: true });
+
 /* ---------- 8a2. stat grid (inside a sheet) ---------- */
 section('statgrid', 'Numbers in a sheet', 'The figures for one ad, set or campaign inside a side sheet. Every label names its source; a goal cell carries an arrow and a word. A second line under a value says what the other source claims. Two columns on any width, never a card inside a card.', () => {
   const gc = (v, good, low) => { const up = good !== !!low; return h('span', { class: 'l7-gc l7-t-' + (good ? 'good' : 'bad') }, ic(up ? 'arrow-up' : 'arrow-down'), v, h('span', { class: 'l7-sr' }, good ? (low ? ', under goal' : ', above goal') : (low ? ', over goal' : ', under goal'))); };

@@ -232,6 +232,18 @@
       ],
       "port": 8774,
       "autoPort": false
+    },
+    {
+      "name": "creative-sample",
+      "runtimeExecutable": "python",
+      "runtimeArgs": [
+        "-m",
+        "http.server",
+        "8777",
+        "--directory",
+        "profit"
+      ],
+      "port": 8777
     }
   ]
 }
