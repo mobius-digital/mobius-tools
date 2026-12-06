@@ -157,10 +157,9 @@ export default {
     const s = d.sales;
     ctx.setHead({ title: 'Sales', asOf: s.asOf, sources: [{ id: s.source ? s.source.id : 'shopify', name: s.source ? s.source.name : 'Shopify', asOf: s.asOf ? Date.parse(s.asOf) : null, state: s.state === 'error' ? 'error' : 'ok' }] });
     if (s.state === 'not_connected') { el.append(empty({ title: 'The store is not connected', text: 'Connect Shopify or Triple Whale in Brand settings to see store sales.', icon: 'plug' })); return; }
-    /* the new look: its own page (sales7.js), sharing this look's tiles, walk and hour chart */
+    /* the new look: its own page on the v7 kit (sales7.js) */
     if (isV7()) {
-      renderSalesV7(el, ctx, d, { tileFor, walkBlock: () => gateChart('store-sales-sales-breakdown', () => walkBlock(ctx, d)),
-        hourChart: () => gateChart('store-sales-store-sales-and-store-mer', () => chartBlock(ctx, d)), sampleCharts: () => sampleCharts(ctx) });
+      renderSalesV7(el, ctx, d);
       return;
     }
     const cmpWord = s.compare && s.compare.window ? 'vs ' + s.compare.window.dates : null;

@@ -737,7 +737,7 @@ th[aria-sort="ascending"] .si, th[aria-sort="descending"] .si { opacity: 1; }
 .l7-fun li { border-radius: var(--r3); outline-offset: 4px; }
 .l7-fun-h { display: flex; justify-content: space-between; gap: 12px; font-size: var(--t2); color: var(--ink-2); margin-bottom: 6px; }
 .l7-fun-h b { color: var(--ink); font-variant-numeric: tabular-nums; }
-.l7-fun-t { height: 16px; padding: 3px; border-radius: var(--pill); }
+.l7-fun-t { height: 22px; padding: 3px; border-radius: var(--pill); }
 .l7-fun-t i { display: block; height: 100%; border-radius: var(--pill); background: linear-gradient(90deg, color-mix(in oklab, var(--ink) 28%, var(--sunk)), color-mix(in oklab, var(--ink) 40%, var(--sunk))); }
 .l7-fun-r { display: flex; align-items: center; gap: 8px; font-size: var(--t1); color: var(--muted); margin-top: 6px; }
 .l7-fun-r em { font-style: normal; font-weight: 600; color: var(--ink-2); padding: 2px 8px; border-radius: var(--pill); background: color-mix(in oklab, var(--ink) 8%, transparent); }
@@ -1416,3 +1416,26 @@ button.l7-ad:focus-visible, button.l7-sr-score:focus-visible { outline: 2px soli
 .l7-spsl .l7-card-h .l7-view-sw { margin-left: auto; }
 .l7-spsl .l7-card-h .l7-win { margin-left: 0; }
 @media (max-width: 767px) { .l7-spsl .l7-linec { height: 260px !important; } }
+
+/* ---------- ranked bars (Store pages, 12-05): a name, a bar in a well, the value; ember on the top row ---------- */
+.l7-rank { list-style: none; margin: 0; padding: 0 12px 8px; display: flex; flex-direction: column; gap: 2px; }
+.l7-rank-r { width: 100%; display: grid; grid-template-columns: minmax(120px, 30%) minmax(0, 1fr) minmax(72px, auto); align-items: center; gap: 16px;
+  min-height: 48px; padding: 6px 10px; margin: 0; border: 1px solid transparent; border-radius: var(--r3); background: transparent; font: inherit; color: inherit; text-align: left;
+  transition: background-color var(--d-fast) ease, opacity var(--d-fast) ease, transform var(--d-press) var(--ease-out); }
+.l7-rank-r.go { cursor: pointer; }
+.l7-rank-r:hover, .l7-rank-r:focus-visible { background: color-mix(in oklab, var(--ink) 5%, transparent); }
+.l7-rank.hov .l7-rank-r:not(:hover) { opacity: .62; }
+.l7-rank-r.go:active { transform: scale(.985); }
+.l7-rank-l { display: grid; min-width: 0; gap: 1px; }
+.l7-rank-l b { font-size: var(--t2); font-weight: 600; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.l7-rank-l small { font-size: var(--t1); color: var(--muted); overflow-wrap: anywhere; }
+.l7-rank-t { height: 18px; padding: 3px; border-radius: var(--pill); }
+.l7-rank-t i { display: block; height: 100%; border-radius: var(--pill); background: linear-gradient(90deg, color-mix(in oklab, var(--ink) 22%, var(--sunk)), color-mix(in oklab, var(--ink) 34%, var(--sunk))); box-shadow: inset 0 1px 0 var(--hl2); }
+.l7-rank-t i.best { background: linear-gradient(90deg, var(--ember-hi), var(--ember-lo)); box-shadow: 0 4px 14px -6px color-mix(in oklab, var(--ember) 55%, transparent); }
+.l7-rank-v { display: inline-flex; align-items: center; justify-content: flex-end; gap: 8px; font-family: 'Bricolage Grotesque', var(--font, system-ui); font-size: var(--t2); font-weight: 700; color: var(--ink); font-variant-numeric: tabular-nums; white-space: nowrap; }
+@media (max-width: 600px) {
+  .l7-rank { padding: 0 4px 6px; }
+  .l7-rank-r { grid-template-columns: minmax(0, 1fr) auto; gap: 4px 10px; }
+  .l7-rank-t { grid-column: 1 / -1; grid-row: 2; }
+}
+@media (prefers-reduced-motion: reduce) { .l7-rank-r { transition: background-color var(--d-fast) ease; } .l7-rank-r.go:active { transform: none; } }

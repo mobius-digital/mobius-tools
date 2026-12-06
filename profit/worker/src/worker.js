@@ -39,7 +39,7 @@ import { compare, compareAll } from './attrcompare.js';
 import { handleScenario } from './scenario.js';
 import { handleDashboard, liveLayout } from './dashboard.js';
 import { clientLayout } from '../../v6/kit/blocks-catalog.js';
-import { handleInspo } from './inspo.js';
+import { handleInspo, readLink } from './inspo.js';
 import { snapshotPublic, handleSnapshot } from './snapshot.js';
 import { clientPagePublic, handleClientPage } from './clientpage.js';
 import { handleHub, isGift, giftIds } from './hub.js';
@@ -3587,6 +3587,24 @@ export default {
       if (path === '/api/inspo') {
         const ir = await handleInspo({ path, request, env, url, json, email: await sessionEmail(env, request), accountsFor: () => accountsFor(false) });
         if (ir) return ir;
+      }
+      /* The landing page preview (Store > Website v7, 2026-12-05): stores refuse to be framed, so the page sheet shows
+         the page's own title and share picture (og:image), read here. GET only, team only, https on a public host,
+         cached a day. Nothing is stored. */
+      if (path === '/api/page-card' && request.method === 'GET') {
+        if (clientScope(request)) return json({ error: 'Not for this link.' }, 403);
+        let u;
+        try { u = new URL(url.searchParams.get('url') || ''); } catch { return json({ error: 'That is not a link.' }, 400); }
+        const host = u.hostname.toLowerCase();
+        if (u.protocol !== 'https:' || !host.includes('.') || /^[\d.]+$/.test(host) || host.includes(':') || /(^|\.)(localhost|local|internal|workers\.dev)$/.test(host))
+          return json({ error: 'Only a public https page can be previewed.' }, 400);
+        const ck = new Request('https://page-card.locus/' + encodeURIComponent(u.href));
+        const hit = await caches.default.match(ck).catch(() => null);
+        if (hit) return json(await hit.json());
+        const meta = await readLink(u.href);
+        const out = { url: u.href, title: meta.title || '', image: meta.image || '', site: meta.site || host };
+        await caches.default.put(ck, new Response(JSON.stringify(out), { headers: { 'content-type': 'application/json', 'cache-control': 'max-age=86400' } })).catch(() => {});
+        return json(out);
       }
       /* Saved dashboards (the hub, 2026-10-07). Routes live in dashboard.js. */
       /* Report layouts (2026-12-01, the v6 report builder): PUT /api/report-layout, team only (dashboard.js). The handler

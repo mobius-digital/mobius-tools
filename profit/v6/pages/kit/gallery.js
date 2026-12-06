@@ -188,6 +188,13 @@ section('funnel', 'Funnel', 'Each bar is its share of the first step; the step r
   c.append(K.withTable(K.funnel({ steps: D.FUNNEL, fmt: num }), { cols: [{ key: 'label', label: 'Step', sort: false }, { key: 'value', label: 'People', num: true, fmt: num }, { key: 'r', label: 'Of the step before', num: true, fmt: v => (v == null ? 'Start' : v.toFixed(1) + '%') }], rows: D.FUNNEL.map((s, i) => ({ ...s, r: i ? (s.value / D.FUNNEL[i - 1].value) * 100 : null })) }));
   return c;
 });
+section('rank', 'Ranked bars', 'For names too long to sit under a column (products, pages, devices): a row per item, longest first, ember on the top row. Hover dims the rest a step, a press opens the item. Phone: the bar drops under the name.', () => {
+  const rows = [['Carver 02 Black', 41, 9214], ['Stryker Wedge', 28, 6105], ['Eclipse Mallet', 19, 4880], ['Lucky Rope Hat', 52, 1734], ['Gold Ball Marker', 37, 612]]
+    .map(([label, n, v]) => ({ label, sub: n + ' orders', value: v, valueText: money(v), tip: { t: label, v: money(v), s: n + ' orders' } }));
+  const c = K.card({ title: 'What sold most', win: 'Last 30 days', answer: 'Carver 02 Black made the most, ' + money(9214) + '.' });
+  c.append(K.withTable(K.rankBars({ rows, label: 'Products by sales', onPick: () => {} }), { cols: [{ key: 'label', label: 'Product' }, { key: 'value', label: 'Sales', num: true, fmt: money }], rows }));
+  return c;
+});
 section('heat', 'Heatmap: when people buy', 'Weekday down the side, time of day across the top. Three steps plus gray: calm, busy, peak, with the legend under it. A cell with no data is a dashed ring, never a fourth color.', () => {
   // the weekday shape from the last 8 weeks of sales, the hour shape from the hourly read; real cells come from order times
   const wk = Array.from({ length: 7 }, () => []);

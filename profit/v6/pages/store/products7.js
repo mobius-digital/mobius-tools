@@ -1,65 +1,153 @@
-/* Store > Products, the new look (look.js isV7; Cole's Dec 1 walkthrough: "unclear purpose ... views/columns pickers
-   weird"). Drawn by products.js render() when html[data-look="v7"] is on; the old look never runs a line of it.
+/* Store > Products on the v7 design system (profit/DESIGN.md, kit/V7-PARTS.md). Drawn by products.js render() when
+   html[data-look="v7"] is on; the old look never runs a line of it. Cole's Dec 1 walk: "unclear purpose ... views and
+   columns pickers weird". This page answers three things: what sold, what will run out, where the Meta money went.
 
-   One layout, no view or column pickers, top to bottom:
-     sentence   what the top product carries and what is running out (model.js productsSentence)
-     numbers    the old look's tiles
-     chart      the top products by sales as bars, each with its stock chip; a bar opens the product's pop-up
-     table      a compact table: product, sales, orders, stock, days left, Meta spend (last 30 days)
-   Every number comes from productsRead (metrics.js) through model.js productTable; nothing is worked out here. */
+   Top to bottom:
+     moved     Selling more, Selling less (against the period before; both reads are the top products) and Running
+               out (only with a stock feed), three short lists across
+     every     every product in one wide table: sales, change, orders, share, stock, days left, Meta spend 30 days
+     sheet     a product opens its pop-up: the numbers, sizes and colors, the Meta ads behind it
+   Numbers: productsRead (metrics.js) through model.js productTable; nothing is worked out here. */
 
-import { h, addStyles, numText, dataTable, ic } from '../../kit.js';
-import { emptyWord } from '../../kit/channels.js';
-import { V7_CSS } from '../metric/v7.js';
-import { ST7_CSS } from './sales7.js';
-import { barRows, SW7_CSS } from './website7.js';
+import { h } from '../../kit/v7-dom.js';
+import { card, table7, stateBox, stateChip, sheet7, well, rise, skeleton7 } from '../../kit/v7.js';
 import { productsSentence, statusOf } from './model.js';
+import { productAds } from './reads.js';
+import { modelLabel } from '../../sources.js';
+import { okN, money, count, pct, ratio } from './v7parts.js';
+import { addStore7Css, storeAsk } from './style7.js';
 
-const okN = v => v != null && v !== '' && isFinite(+v);
-const TOP = 10;
+const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const md = d => (d ? MON[+d.slice(5, 7) - 1] + ' ' + +d.slice(8, 10) : '');
 
-/** A stock chip: the word and its icon, never color alone. */
-export const stockChip = status => { const x = statusOf(status); return h('span', { class: 'sw7-chip ' + x.tone }, ic(x.icon), x.word); };
+/** The stock word as a pill: words and an arrow, never color alone. Out is the only red one (it is lost sales). */
+export function stockChip(r) {
+  if (!r || !r.stock) return null;
+  const x = statusOf(r.status);
+  const days = okN(r.daysLeft) ? ', ' + count(r.daysLeft) + (r.daysLeft === 1 ? ' day left' : ' days left') : '';
+  return stateChip(r.status === 'out' ? 'bad' : null, x.word + (r.status === 'low' ? days : ''));
+}
+const daysText = r => (r.stock == null ? 'Not in the feed' : okN(r.daysLeft) ? count(r.daysLeft) : 'Not selling');
+const spendText = r => (okN(r.adSpend30) && +r.adSpend30 > 0 ? money(r.adSpend30) : 'No spend');
 
-function card(title, when, ...kids) {
-  return h('section', { class: 'st7-card' }, h('header', { class: 'st7-h' }, h('h2', null, title), when ? h('span', { class: 'st7-when' }, when) : null), ...kids);
+/** A product's pop-up: its numbers, sizes and colors, and the Meta ads behind it. */
+export function openProduct7(ctx, r, stock) {
+  const s = r.stock, win = ctx.win;
+  const kv = [
+    ['Sales, ' + win.dates, okN(r.sales) ? money(r.sales) : 'No sales'],
+    ['Orders', okN(r.orders) ? count(r.orders) : 'No orders'],
+    okN(r.share) ? ['Share of product sales', pct(r.share)] : null,
+    ['Stock', s ? statusOf(s.status).word : stock.stateNote || 'No stock feed connected'],
+    s ? ['On hand', count(s.onHand)] : null,
+    s ? ['Days left', s.daysLeft == null ? 'Not selling' : count(s.daysLeft)] : null,
+    s ? ['Next restock', s.restock ? md(s.restock) + (s.incoming ? ' (' + count(s.incoming) + ' units)' : '') : 'None placed'] : null,
+    okN(r.adSpend30) ? ['Meta spend, last 30 days', money(r.adSpend30)] : null,
+  ].filter(Boolean);
+  const adsBox = h('div', { class: 'st7-ads' });
+  const body = h('div', { class: 'st7-sheet' },
+    well('l7-kv', kv.map(([k, v]) => h('div', null, h('span', null, k), h('b', null, v)))),
+    s && s.variants && s.variants.length ? h('h3', { class: 'st7-h3' }, 'Sizes and colors') : null,
+    s && s.variants && s.variants.length ? table7({ density: 'compact', cols: [{ key: 'name', label: 'Size or color' }, { key: 'onHand', label: 'On hand', num: true, fmt: count, keep: true }, { key: 'daysLeft', label: 'Days left', num: true, fmt: v => (okN(v) ? count(v) : 'Not selling'), keep: true }],
+      rows: s.variants.map(v => ({ name: v.title, onHand: v.onHand, daysLeft: v.daysLeft })), sortKey: 'onHand', sortDir: 'asc' }) : null,
+    h('h3', { class: 'st7-h3' }, 'Meta ads selling it, last 30 days'), adsBox);
+  sheet7({ title: r.title, body, wide: true });
+  const t = setTimeout(() => adsBox.replaceChildren(skeleton7('rows', { n: 3 })), 300);
+  productAds(ctx.brand, win, r.adIds).then(list => {
+    clearTimeout(t);
+    if (!list.length) { adsBox.replaceChildren(h('p', { class: 'st7-note' }, r.adIds && r.adIds.length ? 'These ads did not spend in the dates picked.' : 'No Meta ad led to an order of this product in the last 30 days.')); return; }
+    const roasLabel = 'ROAS, ' + modelLabel(ctx.attribution, 'meta');
+    adsBox.replaceChildren(table7({ density: 'compact', cols: [{ key: 'name', label: 'Ad' }, { key: 'spend', label: 'Spend', num: true, fmt: money, keep: true }, { key: 'roas', label: roasLabel, num: true, fmt: v => (okN(v) ? ratio(v) : 'No sales'), keep: true }],
+      rows: list.map(a => ({ name: a.name, spend: a.spend, roas: a.roas })), sortKey: 'spend' }));
+  }).catch(() => { clearTimeout(t); adsBox.replaceChildren(stateBox({ kind: 'error', title: 'The ads did not load', text: 'Open the product again to retry.' })); });
 }
 
-/** renderProductsV7(el, ctx, d, { rows, tiles, open }): rows from model.js productTable, tiles the old look's, open(row) its pop-up. */
-export function renderProductsV7(el, ctx, d, { rows, tiles, open }) {
-  addStyles('mx-v7-styles', V7_CSS);
-  addStyles('st7-styles', ST7_CSS);
-  addStyles('sw7-styles', SW7_CSS);
-  const { products, stock, spend } = d, cur = ctx.brand.currency;
+/** Each product's change against the period before (both reads are the top products by sales; a product in only one
+    read is New or Out of the top, never a 100% move). -> rows with prevSales, change, moved: 'new' | 'gone' | null */
+export function productMoves(rows, prevRows) {
+  const prev = new Map((prevRows || []).map(r => [String(r.id), r]));
+  const out = rows.map(r => {
+    const p = prev.get(String(r.id));
+    const prevSales = p && okN(p.sales) ? +p.sales : null;
+    const change = okN(r.sales) && prevSales > 0 ? +r.sales / prevSales - 1 : null;
+    return { ...r, prevSales, change, moved: prevRows && !p && okN(r.sales) && +r.sales > 0 ? 'new' : null };
+  });
+  const seen = new Set(rows.map(r => String(r.id)));
+  const gone = (prevRows || []).filter(p => !seen.has(String(p.id)) && okN(p.sales) && +p.sales > 0).map(p => ({ id: p.id, title: p.title, prevSales: +p.sales, moved: 'gone' }));
+  return { rows: out, gone };
+}
+
+const moveChip = (r, words) => (r.moved === 'new' ? stateChip(null, 'New in the top') : okN(r.change) ? stateChip(r.change >= 0 ? 'good' : 'bad', (r.change >= 0 ? 'Up ' : 'Down ') + Math.abs(Math.round(r.change * 100)) + '%') : null);
+
+/** A short list of products that moved: name, now and before, the change as a chip (arrow + word, never color alone). */
+function moverCard(title, answer, list, open, empty) {
+  const c = card({ title, answer });
+  if (!list.length) { c.append(h('p', { class: 'st7-note' }, empty)); return c; }
+  c.append(h('ul', { class: 'st7-mv' }, list.map(r => h('li', null, h('button', { type: 'button', onclick: () => open(r), 'aria-label': r.title + (okN(r.change) ? ', ' + (r.change >= 0 ? 'up ' : 'down ') + Math.abs(Math.round(r.change * 100)) + '%' : '') },
+    h('b', null, r.title), h('small', null, (okN(r.sales) ? money(r.sales) : 'No sales') + (okN(r.prevSales) ? ', was ' + money(r.prevSales) : '')), moveChip(r))))));
+  return c;
+}
+
+/** renderProductsV7(el, ctx, d, { rows }): rows from model.js productTable. Shape (DESIGN.md 5i): no hero and no tile row.
+    The page opens on what moved, three short lists across (Selling more, Selling less, Running out), then every product
+    as one wide table (it has 5+ columns). Each product opens its sheet. */
+export function renderProductsV7(el, ctx, d, { rows: base }) {
+  addStore7Css();
+  const { products, stock, spend } = d, win = ctx.win;
   const feed = stock.state === 'ok', adsOk = spend.state === 'ok';
-  const page = h('div', { class: 'st st7 sw7' });
-  const say = productsSentence(products, feed ? stock : null, { money: v => numText(v, 'money', { cur }), pct: v => numText(v, 'pct') });
+  const M = productMoves(base, d.prevProducts ? d.prevProducts.rows : null);
+  const rows = M.rows.map(r => ({ ...r, statusWord: r.stock ? statusOf(r.status).word : '' }));
+  const open = r => { const full = rows.find(x => String(x.id) === String(r.id)); if (full) openProduct7(ctx, full, stock); };
+  const page = h('div', { class: 'l7 st7' });
+  page.append(storeAsk('products'));
+  const say = productsSentence(products, feed ? stock : null, { money, pct });
   if (say) page.append(h('p', { class: 'st7-say' }, say));
-  page.append(h('div', { class: 'st-tiles', style: { '--tc': String(tiles.length) } }, tiles));
+  const L = stock.lowDays;
+  const prevName = d.prevWin && d.prevWin.dates ? d.prevWin.dates : 'the period before';
 
-  const sold = rows.filter(r => okN(r.sales) && +r.sales > 0).slice(0, TOP);
-  if (sold.length) {
-    const chart = barRows(sold.map(r => ({ label: r.title, sub: (okN(r.orders) ? numText(r.orders, 'count') + (+r.orders === 1 ? ' order' : ' orders') : '') + (okN(r.share) ? ' · ' + numText(r.share, 'pct') + ' of sales' : ''),
-      value: r.sales, valueText: numText(r.sales, 'money', { cur }), chip: feed && r.stock ? stockChip(r.status) : null, r, aria: 'Open ' + r.title })),
-    { label: 'Top products by sales', onRow: x => open(x.r),
-      tip: x => ({ title: x.r.title, rows: [{ name: 'Sales', value: numText(x.r.sales, 'money', { cur }), sw: 'bar' }, { name: 'Orders', value: okN(x.r.orders) ? numText(x.r.orders, 'count') : 'No data', sw: 'none' },
-        feed && x.r.stock ? { name: 'Stock', value: statusOf(x.r.status).word + (okN(x.r.daysLeft) ? ', ' + numText(x.r.daysLeft, 'count') + ' days left' : ''), sw: 'none' } : null,
-        adsOk ? { name: 'Meta spend, last 30 days', value: okN(x.r.adSpend30) && +x.r.adSpend30 > 0 ? numText(x.r.adSpend30, 'money', { cur }) : 'No spend', sw: 'none' } : null].filter(Boolean),
-        notes: ['Click to see sizes and ads'] }) });
-    page.append(card('Top products by sales', ctx.win.dates + ' · click a product to open it', chart));
+  /* what moved */
+  const grid = h('div', { class: 'st7-grid stretch keep2' });
+  const cmp = !!d.prevProducts;
+  const up = rows.filter(r => r.moved === 'new' || (okN(r.change) && r.change >= 0.05)).sort((a, b) => ((b.sales || 0) - (b.prevSales || 0)) - ((a.sales || 0) - (a.prevSales || 0))).slice(0, 5);
+  const down = [...rows.filter(r => okN(r.change) && r.change <= -0.05), ...M.gone].sort((a, b) => ((a.sales || 0) - (a.prevSales || 0)) - ((b.sales || 0) - (b.prevSales || 0))).slice(0, 5);
+  const w = feed ? 4 : 6;
+  const gain = up.reduce((t, r) => t + ((r.sales || 0) - (r.prevSales || 0)), 0), loss = down.reduce((t, r) => t + ((r.prevSales || 0) - (r.sales || 0)), 0);
+  if (cmp) {
+    const u = moverCard('Selling more', up.length ? up[0].title + (up[0].moved === 'new' ? ' is new in the top products.' : ' leads, up ' + Math.round(up[0].change * 100) + '% against ' + prevName + '.') : null, up, open, 'Nothing sold 5% more than ' + prevName + '.');
+    const dn = moverCard('Selling less', down.length ? (down[0].moved === 'gone' ? down[0].title + ' dropped out of the top products.' : down[0].title + ' fell most, down ' + Math.abs(Math.round(down[0].change * 100)) + '%.') : null, down.map(r => (r.moved === 'gone' ? { ...r, sales: null } : r)), open, 'Nothing sold 5% less than ' + prevName + '.');
+    if (up.length || down.length) { const n = h('p', { class: 'st7-note' }, 'Against ' + prevName + ': ' + money(gain) + ' more from the risers, ' + money(loss) + ' less from the fallers.'); (up.length ? u : dn).append(n); }
+    [u, dn].forEach(x => { x.className += ' ' + ('st7-w' + w); grid.append(x); });
+  } else {
+    const x = card({ title: 'What moved', answer: null }); x.className += ' ' + ('st7-w' + (feed ? 8 : 12));
+    x.append(h('p', { class: 'st7-note' }, 'The products for ' + prevName + ' did not load, so rising and fading cannot be named.'));
+    grid.append(x);
   }
+  if (feed) {
+    const low = rows.filter(r => r.stock && (r.status === 'low' || r.status === 'out')).sort((a, b) => (a.status === 'out' ? -1 : 0) - (b.status === 'out' ? -1 : 0) || (a.daysLeft ?? 1e9) - (b.daysLeft ?? 1e9));
+    const lc = card({ title: 'Running out', answer: low.length ? `${low.length} ${low.length === 1 ? 'product is' : 'products are'} low or out` + (okN(stock.spendOnLow) && stock.spendOnLow > 0 ? `, with ${money(stock.spendOnLow)} of Meta spend on them in the last 30 days.` : '.') : 'Nothing is low on stock.' });
+    lc.className += ' ' + ('st7-w4');
+    if (low.length) lc.append(h('ul', { class: 'st7-mv' }, low.slice(0, 5).map(r => h('li', null, h('button', { type: 'button', onclick: () => open(r), 'aria-label': r.title + ', ' + statusOf(r.status).word },
+      h('b', null, r.title), h('small', null, (r.status === 'out' ? 'No stock' : count(r.daysLeft) + ' days left') + (adsOk && okN(r.adSpend30) && r.adSpend30 > 0 ? ' · Meta ' + money(r.adSpend30) + ' in 30 days' : '')), stockChip(r))))));
+    lc.append(h('p', { class: 'st7-note' }, 'Low is under ' + L + ' days of stock at the current pace.'));
+    grid.append(lc);
+  }
+  page.append(rise(grid, 0));
 
-  const columns = [
-    { id: 'title', label: 'Product', format: 'text', pinned: true },
-    { id: 'sales', label: 'Sales', format: 'money', cell: r => (okN(r.sales) ? numText(r.sales, 'money', { cur }) : emptyWord('sales', { sales: r.sales })) },
-    { id: 'orders', label: 'Orders', format: 'count', cell: r => (okN(r.orders) ? numText(r.orders, 'count') : 'No orders') },
-    ...(feed ? [
-      { id: 'statusWord', label: 'Stock', format: 'text', sortable: false, cell: r => (r.stock ? stockChip(r.status) : 'Not in the feed') },
-      { id: 'daysLeft', label: 'Days left', format: 'count', cell: r => (r.stock == null ? 'Not in the feed' : okN(r.daysLeft) ? numText(r.daysLeft, 'count') : 'Not selling') },
-    ] : []),
-    ...(adsOk ? [{ id: 'adSpend30', label: 'Meta spend, 30 days', format: 'money', cell: r => (okN(r.adSpend30) && +r.adSpend30 > 0 ? numText(r.adSpend30, 'money', { cur }) : emptyWord('spend', { spend: r.adSpend30 }) || 'No spend') }] : []),
-  ];
-  const table = dataTable({ id: 'store.products.v7', label: 'Products', columns, rows, currency: cur, sort: { by: 'sales', dir: 'desc' }, chooser: false, views: false, onRow: open });
-  page.append(card('Every product', ctx.win.dates + ' · ' + rows.length + ' products' + (feed ? '' : ' · ' + (stock.stateNote || 'No stock feed connected')), h('div', { class: 'st7-days' }, table.el)));
+  /* every product */
+  const c = card({ title: 'Every product', win: win.dates + (cmp ? ' against ' + prevName : ''), cls: 'st7-main' });
+  const tableCols = [
+    { key: 'title', label: 'Product' },
+    { key: 'sales', label: 'Sales', num: true, fmt: v => (okN(v) ? money(v) : 'No sales'), keep: true },
+    cmp ? { key: 'change', label: 'Change', num: true, fmt: (v, r) => (r.moved === 'new' ? 'New' : okN(v) ? (v >= 0 ? '↑ ' : '↓ ') + Math.abs(Math.round(v * 100)) + '%' : ''), keep: true } : null,
+    { key: 'orders', label: 'Orders', num: true, fmt: v => (okN(v) ? count(v) : 'No orders') },
+    { key: 'share', label: 'Share', num: true, fmt: v => (okN(v) ? pct(v) : '') },
+    feed ? { key: 'statusWord', label: 'Stock', fmt: (v, r) => (r.stock ? statusOf(r.status).word : 'Not in the feed') } : null,
+    feed ? { key: 'daysLeft', label: 'Days left', num: true, fmt: (v, r) => daysText(r) } : null,
+    adsOk ? { key: 'adSpend30', label: 'Meta spend, 30 days', num: true, fmt: (v, r) => spendText(r) } : null,
+  ].filter(Boolean);
+  if (rows.some(r => okN(r.sales) && +r.sales > 0)) c.append(table7({ cols: tableCols, rows, sortKey: 'sales', onRow: open }));
+  else c.append(stateBox({ kind: 'empty', title: 'No product sold in these dates', text: products.stateNote || 'Pick a longer range at the top.' }));
+  const about = products.note ? String(products.note).replace(/^About:\s*/i, '').replace(/\.$/, '') : '';
+  c.append(h('p', { class: 'st7-note' }, ['Sales from Triple Whale orders.', about ? about.charAt(0).toUpperCase() + about.slice(1) + '.' : null, feed ? null : 'Stock: ' + (stock.stateNote || 'no stock feed connected') + '.'].filter(Boolean).join(' ')));
+  page.append(c);
   el.append(page);
 }

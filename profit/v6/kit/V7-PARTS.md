@@ -60,6 +60,7 @@ page session builds from the same parts instead of drawing its own. Everything s
 | `stackBar({ parts, fmt, label })` | One total split in parts, colored by channel (`--meta`, `--email`, `--direct`...), legend under it. |
 | `donut({ parts, fmt, center })` | Share of a total, five slices or fewer, the total in the middle. |
 | `funnel({ steps, fmt })` | Each step as a share of the first, the step rate under it, the biggest drop named in words. |
+| `rankBars({ rows, best, onPick, label })` | Ranked rows for long names (products, pages, devices): name and sub, a bar in a well, the value and an optional chip; ember on the top row; hover dims the rest; `onPick(row, el)` makes rows buttons. The bar drops under the name on a phone. |
 | `heatmap({ rows, cols, cells, fmt, tip, xTitle, yTitle, colLabel })` | Calm grey, busy ember 40%, peak ember, a dashed ring for no data, legend under it. Axis titles and `colLabel(c, i)` (return '' to skip a label). Never scrolls sideways. |
 | `cohortTable({ cohorts, cols, label, fmtSize })` | Customers grouped by first month, each later month shaded by its share. |
 | `stepChart({ points, fmt, axis, label, from, to })` | A value that changes in jumps (budgets, prices). |
