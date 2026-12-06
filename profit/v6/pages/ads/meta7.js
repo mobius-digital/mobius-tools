@@ -447,17 +447,20 @@ class Meta7 {
   chartCard() {
     const { spend, sales, ro } = this.d, w = this.win;
     const salesOk = sales.state !== 'error' && okN(sales.value);
-    const el = card({ title: 'Spend against credited sales', win: winText(w), cls: 'l7-ss' });
+    const el = card({ title: 'Spend against credited sales', win: winText(w), cls: 'l7-spsl' });
     const { grain, rows, leadSpend } = this.days();
     if (rows.length < 2) { el.append(h('p', { class: 'l7-note' }, w.partial ? 'Today so far. The day by day line needs two days or more.' : 'One day: pick a longer range for the day by day line.')); return el; }
     const labels = rows.map(r => (grain === 'day' ? md(r.from) : 'Week of ' + md(r.from)));
-    const chart = channelLines({ label: 'Meta spend and credited sales by ' + grain, labels, fmt: money, axis: short, height: 200,
+    const chart = channelLines({ label: 'Meta spend and credited sales by ' + grain, labels, fmt: money, axis: short, height: 290,
       series: [{ label: 'Sales (' + this.credit + ')', color: 'var(--ember)', values: rows.map(r => r.sales) }, { label: 'Spend (Meta)', color: 'var(--meta)', values: rows.map(r => r.spend) }] });
     el.append(withTable(chart, {
       cols: [{ key: 'd', label: grain === 'day' ? 'Day' : 'Week', keep: true, sort: false }, { key: 'spend', label: 'Spend', num: true, keep: true, fmt: money }, { key: 'sales', label: 'Sales', num: true, keep: true, fmt: money }, { key: 'roas', label: leadSpend ? 'ROAS, sales campaigns' : 'ROAS', num: true, fmt: ratio }],
       rows: rows.map((r, i) => ({ d: labels[i], spend: r.spend, sales: r.sales, roas: div(r.sales, r.base) })),
       total: { d: 'Total', spend: okN(spend.value) ? +spend.value : rows.reduce((a, r) => a + (+r.spend || 0), 0), sales: salesOk ? +sales.value : null, roas: salesOk && okN(ro.value) ? +ro.value : null },
     }, { label: 'Show spend and sales as' }));
+    /* the Chart / Table switch sits in the card's head, so the chart starts right under the title */
+    const sw = el.querySelector('.l7-view-sw'), head = el.querySelector('.l7-card-h');
+    if (sw && head) head.insertBefore(sw, head.querySelector('.l7-win'));
     return el;
   }
 

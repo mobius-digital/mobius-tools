@@ -1412,3 +1412,7 @@ button.l7-ad:focus-visible, button.l7-sr-score:focus-visible { outline: 2px soli
 }
 /* tiles in a row line up at the top whether or not they carry a sub line */
 .l7-krow .l7-tile { align-content: start; justify-content: stretch; }
+/* Meta: spend against credited sales. The Chart / Table switch lives in the head beside the window pill. */
+.l7-spsl .l7-card-h .l7-view-sw { margin-left: auto; }
+.l7-spsl .l7-card-h .l7-win { margin-left: 0; }
+@media (max-width: 767px) { .l7-spsl .l7-linec { height: 260px !important; } }
