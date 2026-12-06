@@ -208,11 +208,22 @@ class Meta7 {
     /* sample mode: switches, budgets, Yes and Undo run against the sample writer (nothing is sent); meta.js cleanup puts the door back */
     if (isSample()) { setWriter(sampleWrite); sampleObjects(this.rows); }
     const root = h('div', { class: 'l7 l7-meta l7-meta2' });
-    /* the page's one question (DESIGN 5i); no glow hero: the tree stays the main block */
-    root.append(pageAsk({ q: 'Which Meta campaigns, ad sets and ads are making money, and what should change?' }),
-      rise(this.kpis(), 0), rise(this.treeCard(), 1), h('div', { class: 'l7-pair' }, this.chartCard(), this.changesCard()));
+    root.append(this.ask(), rise(this.kpis(), 0), rise(this.treeCard(), 1), h('div', { class: 'l7-pair' }, this.chartCard(), this.changesCard()));
     this.el.replaceChildren(root);
     this.loadCalls();
+  }
+
+  /* ---------- 0. the page question and its answer in one line (ROAS against the goal, then cost a sale) ---------- */
+  ask() {
+    const { sales, ro, cp } = this.d;
+    const ok = sales.state !== 'error' && okN(ro.value);
+    const g = this.goal, gc = this.goalCost;
+    let a = null;
+    if (ok && okN(g)) {
+      const yes = ro.value >= g;
+      a = (yes ? 'Yes: ' : 'Not yet: ') + ratio(ro.value) + ' back on every dollar against a ' + ratio(g) + ' goal' + (okN(cp.value) && okN(gc) ? ', ' + cents(cp.value) + ' a sale against ' + cents(gc) + '.' : '.');
+    } else if (ok) a = ratio(ro.value) + ' back on every dollar. No goal set for Meta yet.';
+    return h('div', { class: 'l7-ask l7-ask-meta' }, h('b', null, 'Is Meta paying back?'), a ? h('span', { class: 'l7-ask-a' }, a) : null);
   }
 
   /* ---------- 1. one row of tiles ---------- */
@@ -475,7 +486,7 @@ class Meta7 {
     if (rows.length < 2) { el.append(h('p', { class: 'l7-note' }, w.partial ? 'Today so far. The day by day line needs two days or more.' : 'One day: pick a longer range for the day by day line.')); return el; }
     const labels = rows.map(r => (grain === 'day' ? md(r.from) : 'Week of ' + md(r.from)));
     const chart = channelLines({ label: 'Meta spend and credited sales by ' + grain, labels, fmt: money, axis: short, height: 290,
-      series: [{ label: 'Sales (' + this.credit + ')', color: 'var(--ember)', values: rows.map(r => r.sales) }, { label: 'Spend (Meta)', color: 'var(--meta)', values: rows.map(r => r.spend) }] });
+      series: [{ label: 'Sales (' + this.credit + ')', color: 'var(--ember)', values: rows.map(r => r.sales) }, { label: 'Spend (Meta)', color: 'var(--ink-2)', values: rows.map(r => r.spend) }] });
     el.append(withTable(chart, {
       cols: [{ key: 'd', label: grain === 'day' ? 'Day' : 'Week', keep: true, sort: false }, { key: 'spend', label: 'Spend', num: true, keep: true, fmt: money }, { key: 'sales', label: 'Sales', num: true, keep: true, fmt: money }, { key: 'roas', label: leadSpend ? 'ROAS, sales campaigns' : 'ROAS', num: true, fmt: ratio }],
       rows: rows.map((r, i) => ({ d: labels[i], spend: r.spend, sales: r.sales, roas: div(r.sales, r.base) })),
