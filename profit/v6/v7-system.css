@@ -19,19 +19,20 @@
   --ease-out: cubic-bezier(.2,.8,.2,1); --ease-slide: cubic-bezier(.22,.9,.26,1); --spring: cubic-bezier(.3,1,.5,1); --spring-throw: cubic-bezier(.3,1.25,.5,1);
   --d-press: 100ms; --d-fast: 180ms; --d-fast-out: 126ms; --d-sheet: 260ms; --d-sheet-out: 182ms; --d-land: 260ms; --d-grow: 900ms; --d-count: 1300ms; --d-roll: 700ms;
   --sh-bar: 0 8px 24px -8px color-mix(in oklab, var(--ember) 50%, transparent);
-  --sh-card: inset 1px 1px 0 var(--hl), inset -1px -1px 0 var(--lo), 2px 3px 6px var(--shade-s), 16px 26px 52px -20px var(--shade);
+  --sh-card: 0 0 0 1px var(--ring), inset 0 1px 0 var(--hl), inset 0 -1px 0 var(--lo), 0 1px 2px var(--shade-s), 0 4px 10px -2px var(--amb), 12px 26px 56px -22px var(--shade);
   --sh-card-up: var(--sh-card);
-  --sh-tile: inset 1px 1px 0 var(--hl2), inset -1px -1px 0 var(--lo), 1px 2px 3px var(--shade-s), 8px 12px 24px -12px var(--shade);
+  --sh-tile: 0 0 0 1px var(--ring), inset 0 1px 0 var(--hl2), inset 0 -1px 0 var(--lo), 0 1px 2px var(--shade-s), 6px 12px 26px -14px var(--shade);
   --sh-tile-up: var(--sh-tile);
   --sh-sunk: inset 2px 2px 5px var(--sunk-sh), inset -1px -1px 0 var(--sunk-hl);
 
   /* light [Plotline] */
   color-scheme: light;
   --ground-a: #FBF9F6; --ground-b: #F2EFEB;
-  --surface-b: #FFFFFF; --tile-a: #FAF8F5; --tile-b: #FAF8F5; --sunk: #F1EEEA;
+  --surface-b: #FCFAF7; --tile-a: #FBF9F6; --tile-b: #F6F3EF; --sunk: #F1EEEA;
   --glow-ground: #FFF6EF; --hero-ink: #1B1A1A; --hero-ink-2: #57524F;
   --hl: #FFFFFF; --hl2: #FFFFFF; --lo: rgba(60,50,40,.05); --shade: rgba(50,40,32,.20); --shade-s: rgba(50,40,32,.07);
   --sunk-sh: rgba(50,40,32,.12); --sunk-hl: rgba(255,255,255,.9);
+  --ring: rgba(60,45,30,.075); --sheen: rgba(255,255,255,0); --amb: rgba(60,44,30,.05);
   --act-bg: #1B1A1A; --act-ink: #FFFFFF; --w-body: 400;
   --glass-bg: color-mix(in oklab, var(--ember) 10%, #FFFFFF); --glass-wash: 20%; --g1: .46; --g2: .24; --g3: .34;
   --btn-a: #FFFFFF; --btn-b: #F5F2EE; --c1: .7; --c2: .4; --gc-tint: rgba(255,255,255,.22); --gc-rim: rgba(255,255,255,.55); --gc-top: rgba(255,255,255,.95);
@@ -39,7 +40,7 @@
   /* the v6 names, mapped (light) */
   --bg: var(--ground-a); --bg-sunk: var(--sunk); --surface: #FFFFFF; --surface-2: var(--tile-a); --surface-3: var(--sunk); --rail: transparent;
   --ink: #1B1A1A; --ink-2: #474443; --muted: #6B6765; --faint: #6B6765;
-  --line: rgba(30,25,20,.10); --line-strong: rgba(30,25,20,.16); --hi: #FFFFFF;
+  --line: rgba(30,25,20,.10); --line-strong: rgba(30,25,20,.46); --hi: #FFFFFF;
   --row-hover: #F6F3EF; --selected: color-mix(in oklab, var(--ember) 8%, #FFFFFF);
   --scrim: rgba(22,20,18,.4); --glass: rgba(255,255,255,.78);
   --tip-bg: #FFFFFF; --tip-fg: #1B1A1A; --tip-muted: #6B6765;
@@ -57,16 +58,17 @@
   :root[data-look="v7"]:not([data-theme="light"]) {
     color-scheme: dark;
     --ground-a: #101216; --ground-b: #0A0C0F;
-    --surface-b: #14161B; --tile-a: #252931; --tile-b: #1C1F26; --sunk: #0C0E12;
+    --surface-b: #16191E; --tile-a: #262A33; --tile-b: #1E2129; --sunk: #0C0E12;
     --glow-ground: #0A0C10; --hero-ink: #FFFFFF; --hero-ink-2: rgba(235,240,255,.74);
     --hl: rgba(220,230,255,.10); --hl2: rgba(220,230,255,.14); --lo: rgba(0,0,0,.5); --shade: rgba(0,0,0,.6); --shade-s: rgba(0,0,0,.3);
     --sunk-sh: rgba(0,0,0,.65); --sunk-hl: rgba(220,230,255,.06);
+    --ring: rgba(220,230,255,.075); --sheen: rgba(220,230,255,.05); --amb: rgba(0,0,0,.35);
     --act-bg: rgba(220,230,255,.16); --act-ink: #FFFFFF; --w-body: 500;
     --glass-bg: color-mix(in oklab, var(--ember) 72%, #FFD884); --glass-wash: 38%; --g1: .27; --g2: .10; --g3: .17;
     --btn-a: #343945; --btn-b: #292D37; --c1: .13; --c2: .03; --gc-tint: rgba(10,12,16,.44); --gc-rim: rgba(255,255,255,.14); --gc-top: rgba(255,255,255,.24);
-    --surface: #1A1D23; --surface-2: #22262E; --surface-3: #0C0E12;
+    --surface: #1C2027; --surface-2: #232730; --surface-3: #0C0E12;
     --ink: #F2F4F8; --ink-2: #C3C8D2; --muted: #9097A5; --faint: #9097A5;
-    --line: rgba(220,230,255,.09); --line-strong: rgba(220,230,255,.15); --hi: rgba(220,230,255,.10);
+    --line: rgba(220,230,255,.09); --line-strong: rgba(220,230,255,.40); --hi: rgba(220,230,255,.10);
     --row-hover: #20242B; --selected: color-mix(in oklab, var(--ember) 14%, #1A1D23);
     --scrim: rgba(0,0,0,.6); --glass: rgba(26,29,35,.8);
     --tip-bg: #252931; --tip-fg: #F2F4F8; --tip-muted: #9097A5;
@@ -77,16 +79,17 @@
 :root[data-look="v7"][data-theme="dark"] {
   color-scheme: dark;
   --ground-a: #101216; --ground-b: #0A0C0F;
-  --surface-b: #14161B; --tile-a: #252931; --tile-b: #1C1F26; --sunk: #0C0E12;
+  --surface-b: #16191E; --tile-a: #262A33; --tile-b: #1E2129; --sunk: #0C0E12;
   --glow-ground: #0A0C10; --hero-ink: #FFFFFF; --hero-ink-2: rgba(235,240,255,.74);
   --hl: rgba(220,230,255,.10); --hl2: rgba(220,230,255,.14); --lo: rgba(0,0,0,.5); --shade: rgba(0,0,0,.6); --shade-s: rgba(0,0,0,.3);
   --sunk-sh: rgba(0,0,0,.65); --sunk-hl: rgba(220,230,255,.06);
+    --ring: rgba(220,230,255,.075); --sheen: rgba(220,230,255,.05); --amb: rgba(0,0,0,.35);
   --act-bg: rgba(220,230,255,.16); --act-ink: #FFFFFF; --w-body: 500;
   --glass-bg: color-mix(in oklab, var(--ember) 72%, #FFD884); --glass-wash: 38%; --g1: .27; --g2: .10; --g3: .17;
   --btn-a: #343945; --btn-b: #292D37; --c1: .13; --c2: .03; --gc-tint: rgba(10,12,16,.44); --gc-rim: rgba(255,255,255,.14); --gc-top: rgba(255,255,255,.24);
-  --surface: #1A1D23; --surface-2: #22262E; --surface-3: #0C0E12;
+  --surface: #1C2027; --surface-2: #232730; --surface-3: #0C0E12;
   --ink: #F2F4F8; --ink-2: #C3C8D2; --muted: #9097A5; --faint: #9097A5;
-  --line: rgba(220,230,255,.09); --line-strong: rgba(220,230,255,.15); --hi: rgba(220,230,255,.10);
+  --line: rgba(220,230,255,.09); --line-strong: rgba(220,230,255,.40); --hi: rgba(220,230,255,.10);
   --row-hover: #20242B; --selected: color-mix(in oklab, var(--ember) 14%, #1A1D23);
   --scrim: rgba(0,0,0,.6); --glass: rgba(26,29,35,.8);
   --tip-bg: #252931; --tip-fg: #F2F4F8; --tip-muted: #9097A5;
@@ -231,7 +234,7 @@
 .l7-ch { display: block; height: 1em; line-height: 1; white-space: pre; }
 
 /* card, tile, well: three kinds of surface, never a card inside a card */
-.l7-card { position: relative; border-radius: var(--r1); padding: 12px; background: linear-gradient(180deg, var(--surface), var(--surface-b)); box-shadow: var(--sh-card); display: flex; flex-direction: column; min-width: 0; }
+.l7-card { position: relative; border-radius: var(--r1); padding: 12px; background: linear-gradient(180deg, var(--sheen), transparent 96px), linear-gradient(180deg, var(--surface), var(--surface-b)); box-shadow: var(--sh-card); display: flex; flex-direction: column; min-width: 0; }
 .l7-card-h { display: flex; align-items: center; gap: 8px 10px; padding: 10px 12px 12px; flex-wrap: wrap; }
 .l7-card-h h2 { font-family: var(--display); font-size: var(--t3); font-weight: 700; letter-spacing: -.01em; line-height: 1.2; text-wrap: balance; }
 .l7-win { font-size: var(--t1); font-weight: 500; padding: 5px 10px; border-radius: var(--pill); color: var(--ink-2); background: color-mix(in oklab, var(--ink) 7%, transparent); white-space: nowrap; }
@@ -399,7 +402,7 @@ button.l7-tile:active { transform: scale(.985); }
 /* ---------- bars: neutral with a light top edge, ember on the best one; brighten, never lift; quiet y-axis ---------- */
 .l7-bars { --bar-ground: var(--surface); position: relative; padding: 0 12px 12px; }
 .l7-bars.in-well { --bar-ground: var(--sunk); }
-.l7-bars { --bar: linear-gradient(180deg, color-mix(in oklab, var(--ink) 30%, var(--bar-ground)), color-mix(in oklab, var(--ink) 19%, var(--bar-ground)));
+.l7-bars { --bar-tone: color-mix(in oklab, var(--ink) 90%, var(--ember)); --bar: linear-gradient(180deg, color-mix(in oklab, var(--bar-tone) 25%, var(--bar-ground)), color-mix(in oklab, var(--bar-tone) 15%, var(--bar-ground)));
   --bar-hot: linear-gradient(180deg, color-mix(in oklab, var(--ink) 64%, var(--bar-ground)), color-mix(in oklab, var(--ink) 48%, var(--bar-ground)));
   --bar-best: linear-gradient(180deg, var(--ember-hi), var(--ember-lo)); --bar-edge: inset 0 1px 0 var(--hl2); }
 .l7-legend { display: flex; gap: 16px; flex-wrap: wrap; font-size: var(--t1); color: var(--muted); font-weight: 500; padding-left: 48px; margin-bottom: 28px; }
@@ -480,7 +483,7 @@ button.l7-tile:active { transform: scale(.985); }
 .l7-hsv.on .xl { opacity: .5; } .l7-hsv.on .xd { opacity: 1; }
 .l7-hsv svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
 .l7-hsv .sa { fill: color-mix(in oklab, var(--hero-ink) 7%, transparent); }
-.l7-hsv .sl { fill: none; stroke: var(--hero-ink); stroke-width: 2; vector-effect: non-scaling-stroke; stroke-linejoin: round; stroke-linecap: round; }
+.l7-hsv .sl { fill: none; stroke: var(--hero-ink); stroke-width: 2.5; vector-effect: non-scaling-stroke; stroke-linejoin: round; stroke-linecap: round; }
 .l7-hsv .sp { fill: none; stroke: var(--hero-ink); opacity: .4; stroke-width: 1.5; stroke-dasharray: 4 4; vector-effect: non-scaling-stroke; }
 .l7-hsx { display: flex; justify-content: space-between; font-size: var(--t1); font-weight: 500; color: var(--hero-ink-2); margin-top: 8px; }
 
@@ -813,10 +816,11 @@ th[aria-sort="ascending"] .si, th[aria-sort="descending"] .si { opacity: 1; }
 :root[data-look="v7"] .l7-light {  /* light [Plotline] */
   color-scheme: light;
   --ground-a: #FBF9F6; --ground-b: #F2EFEB;
-  --surface-b: #FFFFFF; --tile-a: #FAF8F5; --tile-b: #FAF8F5; --sunk: #F1EEEA;
+  --surface-b: #FCFAF7; --tile-a: #FBF9F6; --tile-b: #F6F3EF; --sunk: #F1EEEA;
   --glow-ground: #FFF6EF; --hero-ink: #1B1A1A; --hero-ink-2: #57524F;
   --hl: #FFFFFF; --hl2: #FFFFFF; --lo: rgba(60,50,40,.05); --shade: rgba(50,40,32,.20); --shade-s: rgba(50,40,32,.07);
   --sunk-sh: rgba(50,40,32,.12); --sunk-hl: rgba(255,255,255,.9);
+  --ring: rgba(60,45,30,.075); --sheen: rgba(255,255,255,0); --amb: rgba(60,44,30,.05);
   --act-bg: #1B1A1A; --act-ink: #FFFFFF; --w-body: 400;
   --glass-bg: color-mix(in oklab, var(--ember) 10%, #FFFFFF); --glass-wash: 20%; --g1: .46; --g2: .24; --g3: .34;
   --btn-a: #FFFFFF; --btn-b: #F5F2EE; --c1: .7; --c2: .4; --gc-tint: rgba(255,255,255,.22); --gc-rim: rgba(255,255,255,.55); --gc-top: rgba(255,255,255,.95);
@@ -824,7 +828,7 @@ th[aria-sort="ascending"] .si, th[aria-sort="descending"] .si { opacity: 1; }
   /* the v6 names, mapped (light) */
   --bg: var(--ground-a); --bg-sunk: var(--sunk); --surface: #FFFFFF; --surface-2: var(--tile-a); --surface-3: var(--sunk); --rail: transparent;
   --ink: #1B1A1A; --ink-2: #474443; --muted: #6B6765; --faint: #6B6765;
-  --line: rgba(30,25,20,.10); --line-strong: rgba(30,25,20,.16); --hi: #FFFFFF;
+  --line: rgba(30,25,20,.10); --line-strong: rgba(30,25,20,.46); --hi: #FFFFFF;
   --row-hover: #F6F3EF; --selected: color-mix(in oklab, var(--ember) 8%, #FFFFFF);
   --scrim: rgba(22,20,18,.4); --glass: rgba(255,255,255,.78);
   --tip-bg: #FFFFFF; --tip-fg: #1B1A1A; --tip-muted: #6B6765;
@@ -841,16 +845,17 @@ th[aria-sort="ascending"] .si, th[aria-sort="descending"] .si { opacity: 1; }
 :root[data-look="v7"] .l7-dark {
   color-scheme: dark;
   --ground-a: #101216; --ground-b: #0A0C0F;
-  --surface-b: #14161B; --tile-a: #252931; --tile-b: #1C1F26; --sunk: #0C0E12;
+  --surface-b: #16191E; --tile-a: #262A33; --tile-b: #1E2129; --sunk: #0C0E12;
   --glow-ground: #0A0C10; --hero-ink: #FFFFFF; --hero-ink-2: rgba(235,240,255,.74);
   --hl: rgba(220,230,255,.10); --hl2: rgba(220,230,255,.14); --lo: rgba(0,0,0,.5); --shade: rgba(0,0,0,.6); --shade-s: rgba(0,0,0,.3);
   --sunk-sh: rgba(0,0,0,.65); --sunk-hl: rgba(220,230,255,.06);
+    --ring: rgba(220,230,255,.075); --sheen: rgba(220,230,255,.05); --amb: rgba(0,0,0,.35);
   --act-bg: rgba(220,230,255,.16); --act-ink: #FFFFFF; --w-body: 500;
   --glass-bg: color-mix(in oklab, var(--ember) 72%, #FFD884); --glass-wash: 38%; --g1: .27; --g2: .10; --g3: .17;
   --btn-a: #343945; --btn-b: #292D37; --c1: .13; --c2: .03; --gc-tint: rgba(10,12,16,.44); --gc-rim: rgba(255,255,255,.14); --gc-top: rgba(255,255,255,.24);
-  --surface: #1A1D23; --surface-2: #22262E; --surface-3: #0C0E12;
+  --surface: #1C2027; --surface-2: #232730; --surface-3: #0C0E12;
   --ink: #F2F4F8; --ink-2: #C3C8D2; --muted: #9097A5; --faint: #9097A5;
-  --line: rgba(220,230,255,.09); --line-strong: rgba(220,230,255,.15); --hi: rgba(220,230,255,.10);
+  --line: rgba(220,230,255,.09); --line-strong: rgba(220,230,255,.40); --hi: rgba(220,230,255,.10);
   --row-hover: #20242B; --selected: color-mix(in oklab, var(--ember) 14%, #1A1D23);
   --scrim: rgba(0,0,0,.6); --glass: rgba(26,29,35,.8);
   --tip-bg: #252931; --tip-fg: #F2F4F8; --tip-muted: #9097A5;
@@ -859,9 +864,9 @@ th[aria-sort="ascending"] .si, th[aria-sort="descending"] .si { opacity: 1; }
 }
 :root[data-look="v7"] :is(.l7-light, .l7-dark) {  /* shadows are built from the mode's own light and shade, so they are declared again here (a var() inside a custom property resolves where it is declared) */
   --sh-bar: 0 8px 24px -8px color-mix(in oklab, var(--ember) 50%, transparent);
-  --sh-card: inset 1px 1px 0 var(--hl), inset -1px -1px 0 var(--lo), 2px 3px 6px var(--shade-s), 16px 26px 52px -20px var(--shade);
+  --sh-card: 0 0 0 1px var(--ring), inset 0 1px 0 var(--hl), inset 0 -1px 0 var(--lo), 0 1px 2px var(--shade-s), 0 4px 10px -2px var(--amb), 12px 26px 56px -22px var(--shade);
   --sh-card-up: var(--sh-card);
-  --sh-tile: inset 1px 1px 0 var(--hl2), inset -1px -1px 0 var(--lo), 1px 2px 3px var(--shade-s), 8px 12px 24px -12px var(--shade);
+  --sh-tile: 0 0 0 1px var(--ring), inset 0 1px 0 var(--hl2), inset 0 -1px 0 var(--lo), 0 1px 2px var(--shade-s), 6px 12px 26px -14px var(--shade);
   --sh-tile-up: var(--sh-tile);
   --sh-sunk: inset 2px 2px 5px var(--sunk-sh), inset -1px -1px 0 var(--sunk-hl);
 }
@@ -891,7 +896,7 @@ th[aria-sort="ascending"] .si, th[aria-sort="descending"] .si { opacity: 1; }
 
 /* 5h: everything with an edge carries a transparent 1px border, so Windows High Contrast draws it */
 :root[data-look="v7"] { scrollbar-gutter: stable; }
-.l7 :is(.l7-card, .l7-tile, .l7-well, .l7-btn, .l7-chip, .l7-glass, .l7-gchip, input, select, textarea), .l7-menu, .l7-sheet, .l7-tip { border: 1px solid transparent; }
+.l7 :is(.l7-card, .l7-tile, .l7-well, .l7-btn, .l7-chip, .l7-glass, .l7-gchip), .l7-menu, .l7-sheet, .l7-tip { border: 1px solid transparent; }
 @media (forced-colors: active) { .l7-bar, .l7-sbar b { forced-color-adjust: none; } }
 
 /* ======================= 4. Home (pages/home/v7.js) ======================= */
@@ -908,7 +913,7 @@ th[aria-sort="ascending"] .si, th[aria-sort="descending"] .si { opacity: 1; }
 .l7-hero-one { margin: auto 12px; color: var(--hero-ink-2); }
 .l7-hstats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
 .l7-hstat { background: color-mix(in oklab, var(--surface) 82%, transparent); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); padding: 14px; }
-.l7-hstat .l7-num { font-size: var(--t3); font-weight: 700; margin-top: 6px; }
+.l7-hstat .l7-num { font-size: var(--t4); font-weight: 750; margin-top: 8px; }
 .l7-hstat .l7-lbl { color: var(--ink-2); font-size: var(--t1); font-weight: 600; }
 @media (max-width: 1000px) { .l7-top { grid-template-columns: minmax(0, 1fr); } .l7-hero .l7-card-h { padding-right: 12px; } }
 @media (max-width: 767px) { .l7-hstats { grid-template-columns: repeat(2, minmax(0, 1fr)); } .l7-hero-n { padding-bottom: 12px; min-height: 0; } .l7-hero-line { min-height: 110px; } .l7 { --gap: 16px; } }
@@ -1332,8 +1337,8 @@ button.l7-ad:focus-visible, button.l7-sr-score:focus-visible { outline: 2px soli
 .l7-ad-none svg { width: 40px; height: 40px; color: var(--meta); opacity: .85; }
 .l7-ad-none small { font-size: var(--t1); }
 .l7-ad-none-n { font-size: var(--t3); font-weight: 700; font-family: var(--display); color: var(--ink); }
-.l7-ad-vid, .l7-ad-tag { position: absolute; top: 6px; font-size: var(--t1); font-weight: 600; padding: 3px 8px; border-radius: var(--pill); background: color-mix(in oklab, #000 62%, transparent); color: #fff; }
-.l7-ad-vid { left: 6px; } .l7-ad-tag { right: 6px; }
+.l7-ad-vid, .l7-ad-tag { position: absolute; top: 8px; font-size: var(--t1); font-weight: 600; padding: 3px 8px; border-radius: var(--pill); background: color-mix(in oklab, #000 62%, transparent); color: #fff; }
+.l7-ad-vid { top: auto; bottom: 8px; left: 8px; } .l7-ad-tag { right: 8px; }
 .l7-ad-len { top: auto; bottom: 8px; left: 8px; display: inline-flex; align-items: center; gap: 4px; font-variant-numeric: tabular-nums; }
 .l7-ad-len svg { width: 12px; height: 12px; fill: #fff; stroke: #fff; }
 .l7-ad-n { font-size: var(--t2); font-weight: 600; color: var(--ink); overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow-wrap: anywhere; min-width: 0; line-height: 1.3; min-height: 2.6em; }
@@ -1753,3 +1758,78 @@ html[data-motion="reduced"] .l7-num.l7-land, html.still .l7-num.l7-land { animat
   .l7-tile > .l7-lbl { flex-wrap: wrap; align-items: flex-start; row-gap: 4px; }
   .l7-tile > .l7-lbl > span:first-child { flex: 1 1 9ch; white-space: normal; overflow: visible; text-overflow: clip; }
 }
+
+/* form fields: a visible 3:1 edge (WCAG 1.4.11), ember ring on focus; checkboxes, radios and ranges draw their own */
+.l7 :is(input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]):not([type=hidden]), select, textarea) { border: 1px solid var(--line-strong); border-radius: var(--r3); background: var(--surface); color: var(--ink); }
+.l7 :is(input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]), select, textarea):focus-visible { outline: 2px solid var(--ember, #EA5A14); outline-offset: 1px; border-color: transparent; }
+/* source badges carry the source's own logo in place of a colored dot */
+.l7-src .src-logo { width: 14px; height: 14px; flex: none; }
+.l7-src:has(.src-logo) > i { display: none; }
+
+
+/* ======================= 4. finish pass (2026-12-06) =======================
+   Reviews kept landing at 3 on finish, craft, depth and signature on every page, so these live in the kit, not in pages.
+   Depth lives in the tokens above (ring, sheen, ambient shadow). Here: type, figures, marks, states. */
+
+/* the page title is the biggest words on the page (DESIGN: t5 Bricolage 800), never the size of a card title */
+:root[data-look="v7"] .phead-title { font-family: var(--display); font-size: clamp(30px, 1.25vw + 20px, 40px); line-height: 1.05; font-weight: 800; letter-spacing: -.032em; color: var(--ink); }
+:root[data-look="v7"] .phead-area { font-size: var(--t1); font-weight: 600; color: var(--muted); letter-spacing: .01em; }
+
+/* figures: optical size on, tracking tightens as the number grows; a unit (x, %, K) at 55% and a currency mark
+   raised at 62%, so the digits carry the weight (DESIGN: "3.62 + x at 55%") */
+.l7-num { font-optical-sizing: auto; font-feature-settings: 'tnum' 1, 'lnum' 1; letter-spacing: -.02em; }
+.l7-glass .l7-num, .l7-ai-head .l7-num, .l7-sh-b > .l7-num, .l7-mpop > .l7-num { letter-spacing: -.035em; }
+.l7-hn { letter-spacing: -.045em; }
+.l7-num .u { font-size: max(.55em, 12px); font-weight: 700; letter-spacing: 0; margin-left: .05em; opacity: .72; }
+.l7-num .cur { font-size: max(.6em, 12px); font-weight: 700; letter-spacing: 0; vertical-align: .34em; margin-right: .04em; opacity: .72; }
+.l7-num .sg { margin-right: .02em; }
+.l7-tile .l7-num { font-weight: 750; }
+
+/* card titles: one step tighter, quieter answer lines under them */
+.l7-card-h h2 { letter-spacing: -.018em; }
+.l7-ans { color: var(--ink-2); line-height: 1.5; }
+
+/* bars: rounded caps on wide bars, a bright lip along the top of every neutral bar */
+.l7-cols:not(.thin):not(.mid) .l7-bar:not(.l7-stkb) { border-radius: 7px 7px 2px 2px; }
+.l7-cols.mid .l7-bar:not(.l7-stkb) { border-radius: 4px 4px 1px 1px; }
+.l7-bars { --bar-edge: inset 0 1.5px 0 color-mix(in oklab, var(--hl2) 90%, transparent), inset 0 0 0 1px color-mix(in oklab, var(--ink) 4%, transparent); }
+
+/* the chart signature: point at a bar and a level line runs across the plot at its height; bars that reach past it
+   keep their weight, the ones under it step back (the bar you point at is the measure for the rest) */
+.l7-lvl { position: absolute; left: 0; right: 0; bottom: var(--lvl, 0%); height: 0; border-top: 1.5px solid var(--ink); opacity: 0; pointer-events: none; z-index: 2;
+  transition: bottom 220ms var(--ease-out), opacity 140ms ease; }
+.l7-plot.lvl-on .l7-lvl { opacity: .55; }
+.l7-cols.hov .l7-col:not(.hot):not(.sel):not(.over) .l7-bw { opacity: .38; }
+.l7-cols.hov .l7-col.over:not(.hot):not(.sel) .l7-bw { opacity: .9; }
+.l7-cols.hov .l7-col.best:not(.hot):not(.sel):not(.over) .l7-bw { opacity: .55; }
+.l7-bw { transition: opacity 160ms ease; }
+html[data-motion="reduced"] .l7-lvl, html.still .l7-lvl { transition: opacity 140ms ease; }
+
+/* rows answer the pointer: a warm wash and an ember lip on the row you are on (interaction, never a status) */
+@media (hover: hover) and (pointer: fine) {
+  :root[data-look="v7"] .l7 .tbl tbody tr:not(.muted) > td { transition: background-color 120ms ease; }
+  :root[data-look="v7"] .l7 .tbl tbody tr:not(.muted):hover > td { background: var(--row-hover); }
+  :root[data-look="v7"] .l7 .tbl tbody tr:not(.muted):hover > td:first-child, .l7-tbl tr.go:hover > :first-child { box-shadow: inset 2px 0 0 var(--ember); }
+}
+
+/* press: every pressable surface gives the same small answer under the finger */
+.l7-card button.l7-tile:active, .l7-col:active { transition-duration: var(--d-press); }
+
+/* hero glass tiles: the change reads as colored words with its arrow, not a pale pill smudged on the glass */
+.l7-hstat .l7-state { background: none; padding: 0; margin-top: 6px; }
+.l7-hstat .l7-state.good, .l7-hstat .l7-state.bad { font-weight: 650; }
+/* the same source badge on every tile of a row says it once, on the first tile */
+.l7-lbl.src-same > .l7-src { display: none; }
+/* the War Room strip is a quiet pill row on the page, not a flat band */
+:root[data-look="v7"] .mstrip { border: 0; border-radius: var(--pill); background: color-mix(in oklab, var(--surface) 70%, transparent); box-shadow: 0 0 0 1px var(--ring); padding: 6px 8px 6px 20px; min-height: 44px; }
+/* the scrollbar belongs to the page: its track is the ground, its thumb a quiet line */
+:root[data-look="v7"] { scrollbar-color: color-mix(in oklab, var(--ink) 24%, transparent) var(--ground-b); }
+
+/* kit fixes asked by Email (2026-12-06): ranked rows keep their text on the card inset with the hover wash reaching past it;
+   a quiet button in an action row is an outline pill the same height as its neighbours; a key sits on the inset, in a card or under a heatmap */
+.l7-rank { padding: 0 2px 8px; }
+.l7-acts .l7-btn.quiet { flex: none; height: 36px; padding: 0 14px; margin: 0; border: 1px solid var(--line-strong); border-radius: var(--pill); background: none; box-shadow: none; color: var(--ink); }
+@media (hover: hover) and (pointer: fine) { .l7-acts .l7-btn.quiet:hover { background: var(--row-hover); } }
+.l7-acts { flex-wrap: wrap; }
+.l7-card > .l7-key { padding-left: 12px; padding-right: 12px; }
+.l7-heatw > .l7-key { padding-left: 0; padding-right: 0; }

@@ -101,7 +101,9 @@ export const BRAND_MARKS = {
 };
 /* Brands Simple Icons does not carry: a neutral chip with letters, named in full. Listed in ICONS.md as
    "needs official file" until the company's own SVG is in the repo. */
-const CHIPS = { triple_whale: ['TW', 'Triple Whale'], klaviyo: ['K', 'Klaviyo'], attentive: ['A', 'Attentive'] };
+const CHIPS = { klaviyo: ['K', 'Klaviyo'], attentive: ['A', 'Attentive'] };
+/* Triple Whale: a plain whale-tail glyph in the neutral chip, drawn here (not the company's artwork), named in full */
+const TW_GLYPH = '<title>Triple Whale</title>' + '<rect x=".75" y=".75" width="22.5" height="22.5" rx="6" fill="var(--surface-2)" stroke="var(--line-strong)" stroke-width="1.5"/>' + '<path d="M12 18.5v-5.2M12 13.3c-1.2-2.6-3.6-4-6.3-3.8.5 2.6 2.8 4.3 6.3 3.8Zm0 0c1.2-2.6 3.6-4 6.3-3.8-.5 2.6-2.8 4.3-6.3 3.8Z" fill="var(--ink-2)" stroke="var(--ink-2)" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round"/>';
 
 /* Black marks (TikTok, X) take the ink color so they read in dark mode. Snapchat's yellow sits on its own tile with
    the ghost in black, so it reads on a light page. */
@@ -131,7 +133,7 @@ const LOGO = {
   snapchat: () => markBody('snapchat'),
   youtube: () => markBody('youtube'),
   x: () => markBody('x'),
-  triple_whale: () => chipBody(...CHIPS.triple_whale),
+  triple_whale: () => TW_GLYPH,
   klaviyo: () => chipBody(...CHIPS.klaviyo),
   attentive: () => chipBody(...CHIPS.attentive),
   /* the app: worked out here; our own ember tile with the L */
