@@ -26,8 +26,9 @@ import { money } from '../../fmt.js';
 import { localDate } from '../../window.js';
 import { headSource, headAsOf, SHELF } from '../../heads.js';
 import { canSeeMoney, MONTH_RE, monthOptions, monthName, strip, trust, marginTable, billingRows, upcoming, statusOf } from './model.js';
-import { moneyRead, economicsFor, billingBrands, thisMonth, oldestAsOf } from './reads.js';
+import { moneyRead, economicsFor, billingBrands, thisMonth, oldestAsOf, localToday } from './reads.js';
 import { MONEY7_CSS } from './money7-css.js';
+import { isSample } from '../../data.js';
 
 export const OLD_HREF = '../?open=economics&act=all';
 const usd = v => (v == null ? '' : money(v));
@@ -180,7 +181,8 @@ export function renderMoney7(el, ctx) {
   const st = { month: MONTH_RE.test(q.get('month') || '') ? q.get('month') : thisMonth(), econ: null, asOf: null, err: null, answers: {}, run: 0, opened: false };
   const fresh0 = FRESH_NEXT; FRESH_NEXT = false;
   const brands = billingBrands(ctx.session);
-  const today = localDate('America/Chicago');
+  /* the sample world builds its invoice dates from this browser's own day, so the page counts from the same day */
+  const today = isSample() ? localToday() : localDate('America/Chicago');
 
   const askEl = h('div'), pickEl = h('div', { class: 'l7-mn-pick' }), trustEl = h('div', { class: 'l7-mn-trust' }), tilesEl = h('div', { class: 'l7-krow l7-mn-tiles' });
   const cliCard = card({ title: 'Margin per client', cls: 'l7-mn-cli', id: 'mn-clients' });
@@ -212,7 +214,7 @@ export function renderMoney7(el, ctx) {
     if (st.err) { tilesEl.replaceChildren(stateBox({ kind: 'error', title: 'Could not read agency money', text: st.err, action: 'Try again', onAction: () => readEcon({ fresh: true }) })); return; }
     const up = upcoming(bill(), today, 30), reading = bill().some(r => r.state === 'loading');
     const nextTile = reading ? tile({ label: 'Next 30 days billed', text: 'Reading', sub: h('div', { class: 'l7-wn' }, 'From Stripe'), cls: 'l7-mn-st' })
-      : tile({ label: 'Next 30 days billed', value: up.total, fmt: money, sub: h('div', { class: 'l7-wn' }, up.list.length + (up.list.length === 1 ? ' invoice' : ' invoices') + ', from Stripe'), win: 'Next 30 days', onClick: () => {
+      : tile({ label: 'Next 30 days billed', value: up.total, fmt: money, sub: h('div', { class: 'l7-wn' }, up.list.length + (up.list.length === 1 ? ' invoice' : ' invoices') + ', from Stripe'), onClick: () => {
         metricPop({ title: 'Next 30 days billed', value: money(up.total), win: 'Invoices dated ' + day(today) + ' to the next 30 days', rows: [...up.list.map(x => [day(x.date) + ', ' + x.name, money(x.amount)]), ['Monthly retainers (MRR)', money(up.mrr)]],
           text: 'From each linked Stripe subscription\'s next invoice. MRR counts active, trial and past due retainers.', actions: [btn('Go to money coming in', { onClick: () => { document.querySelector('.l7-sheet .l7-x')?.click(); goTo('mn-in')(); } })] });
       } });
@@ -249,8 +251,6 @@ export function renderMoney7(el, ctx) {
     if (st.err) { cliCard.hidden = true; return; }
     cliCard.hidden = false;
     const ans = cliCard.querySelector('.l7-ans'); if (ans) ans.remove();
-    const winEl = cliCard.querySelector('.l7-win'); if (winEl) winEl.remove();
-    cliCard.querySelector('.l7-card-h').append(h('span', { class: 'l7-win' }, win()));
     if (!st.econ) { cliBody.replaceChildren(skeleton7('rows', { n: 5 })); return; }
     const j = judgeRows(st.econ), m = j;
     if (!j.rows.length) { cliBody.replaceChildren(stateBox({ kind: 'empty', title: 'Nothing this month', text: 'No client paid, had work done or used AI in ' + monthName(st.econ.month || st.month) + '.' })); return; }
@@ -337,7 +337,8 @@ export function renderMoney7(el, ctx) {
     if (!reading) inBody.before(h('p', { class: 'l7-ans' }, money(up.total) + ' due in the next 30 days. Monthly retainers ' + money(up.mrr) + ' from ' + linked.length + ' of ' + rows.length + ' brands.'));
     const byNext = linked.slice().sort((x, y) => String(x.next ? x.next.date : '9').localeCompare(String(y.next ? y.next.date : '9')) || x.name.localeCompare(y.name));
     const cols = [
-      { key: 'name', label: 'Client', sort: false, fmt: (v, r) => h('span', { class: 'l7-mn-cn' }, v, r.customer && r.customer !== v ? h('small', null, r.customer) : null) },
+      /* a past due row is marked (a red rule at its start, CSS), not only its status chip */
+      { key: 'name', label: 'Client', sort: false, fmt: (v, r) => h('span', { class: 'l7-mn-cn' + (r.status === 'past_due' || r.status === 'unpaid' ? ' late' : '') }, v, r.customer && r.customer !== v ? h('small', null, r.customer) : null) },
       { key: 'next_date', label: 'Next invoice', keep: true, sort: false, fmt: (v, r) => (r.next ? h('span', { class: 'l7-mn-nx' }, h('b', null, money(r.next.amount)), h('small', null, day(r.next.date))) : nil('No invoice coming')) },
       { key: 'retainer', label: 'Retainer', num: true, drop: true, sort: false, fmt: (v, r) => (v == null ? nil('Not set') : money(v) + (r.interval && r.interval !== 'month' ? ' a ' + r.interval : ' a month')) },
       { key: 'billing_day', label: 'Billing day', drop: true, sort: false, fmt: v => (v ? ord(v) : nil('Not set')) },

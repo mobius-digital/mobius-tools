@@ -26,16 +26,17 @@ export const TEAM7_CSS = `
 .t7-fill.over { background: var(--grad-bar); }
 .t7-late { position: absolute; left: 0; bottom: -7px; height: 3px; border-radius: 2px; background: var(--bad); }
 .t7-line { position: absolute; top: -4px; bottom: -4px; width: 2px; margin-left: -1px; border-radius: 1px; background: var(--ink); }
-.t7-nums { text-align: right; font-variant-numeric: proportional-nums; line-height: 1.3; }
+.t7-nums { text-align: right; font-variant-numeric: proportional-nums; font-feature-settings: 'cv11', 'pnum'; line-height: 1.3; }
 .t7-nums b { display: block; font-size: 15px; color: var(--ink); }
 .t7-nums small { font-size: 12px; color: var(--muted); }
 .t7-nums small.bad { color: var(--bad); font-weight: 600; }
 /* the page's one large figure: the busiest person's open count */
-.t7-row.top { min-height: 96px; }
-.t7-nums.big b { font-size: 48px; line-height: 1; font-weight: 700; letter-spacing: -.03em; margin-bottom: 4px; }
+.t7-row.hot { min-height: 96px; }
+/* proportional figures on the big numeral: the font's default tnum set 11 as "1 1" */
+.t7-nums.big b { font-size: 48px; line-height: 1; font-weight: 700; letter-spacing: -.02em; margin-bottom: 4px; font-variant-numeric: proportional-nums; font-feature-settings: 'cv11', 'pnum'; }
 .t7-nums.big small { display: block; }
 .t7-st { justify-self: start; }
-.t7-st .l7-state { font-size: 12px; padding: 4px 10px 4px 7px; }
+.t7-st .l7-state { font-size: 12px; padding: 4px 10px 4px 7px; font-variant-numeric: proportional-nums; font-feature-settings: 'cv11', 'pnum'; }
 .t7-cards { font-size: 13px; color: var(--ink-2); line-height: 1.35; }
 .t7-cards small { display: block; font-size: 12px; color: var(--muted); }
 .t7-cmt { position: relative; z-index: 1; display: flex; width: fit-content; align-items: center; gap: 4px; margin-top: 3px; padding: 4px 10px 4px 8px; border: 0; border-radius: var(--pill); font: inherit; font-size: 12px; font-weight: 600; color: var(--ink-2); background: color-mix(in oklab, var(--ink) 7%, transparent); cursor: pointer; white-space: nowrap; transition: background-color var(--d-fast) var(--ease-out), transform var(--d-press) var(--ease-out); }
@@ -74,8 +75,11 @@ a.t7-item:active, button.t7-item:active { transform: scale(.985); background: va
 .t7-more { padding: 4px 12px 12px; }
 .t7-cnt { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 600; color: var(--ink-2); padding: 3px 9px; border-radius: var(--pill); background: color-mix(in oklab, var(--ink) 7%, transparent); white-space: nowrap; }
 .t7-cnt .ic { width: 13px; height: 13px; }
-.t7-ci .t7-it small + small { margin-top: -1px; }
-.t7-ci .l7-state { font-size: 12px; padding: 4px 10px 4px 7px; }
+.t7-cirow { display: grid; grid-template-columns: repeat(auto-fill, minmax(124px, 1fr)); gap: 8px; padding: 0 4px 4px; margin: 0; list-style: none; }
+.t7-ci-i { display: grid; gap: 6px; align-content: start; justify-items: start; height: 100%; padding: 12px; border-radius: var(--r3); background: color-mix(in oklab, var(--ink) 4%, transparent); }
+.t7-ci-i b { font-size: 14px; font-weight: 600; color: var(--ink); overflow-wrap: anywhere; }
+.t7-ci-i small { font-size: 12px; color: var(--muted); line-height: 1.4; overflow-wrap: anywhere; }
+.t7-ci .l7-state { font-size: 12px; padding: 4px 10px 4px 7px; white-space: normal; }
 
 /* the person sheet */
 .t7-sh { display: grid; gap: 20px; }
@@ -95,7 +99,7 @@ a.t7-item:active, button.t7-item:active { transform: scale(.985); background: va
 .t7-ext .ic { width: 13px; height: 13px; }
 
 /* the pair at the foot: No owner + Today's check-in */
-.t7-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--gap); align-items: start; }
+.t7-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--gap); align-items: stretch; }
 
 @media (max-width: 1100px) {
   .t7-cols { display: none; }

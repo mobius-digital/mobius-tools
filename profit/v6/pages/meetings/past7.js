@@ -116,26 +116,40 @@ export function runPast7(root, ctx) {
     };
     paintChips();
     const cols = [
-      { key: 'sortName', label: 'Meeting', fmt: (v, r) => h('span', { class: 'mt7p-name' + (r.id === newestOpen ? ' newest' : '') }, h('b', null, r.label), h('small', { class: r.firstLine ? null : 'none', title: r.firstLine || null }, r.firstLine || r.subWord)), title: r => r.label + (r.firstLine ? ': ' + r.firstLine : '') },
+      { key: 'sortName', label: 'Meeting', fmt: (v, r) => h('span', { class: 'mt7p-name' + (r.open > 0 ? ' work' : '') }, h('b', null, r.label), h('small', { class: r.firstLine ? null : 'none', title: r.firstLine || null }, r.firstLine || r.subWord)), title: r => r.label + (r.firstLine ? ': ' + r.firstLine : '') },
       { key: 'date', label: 'Date', fmt: v => (v ? dayWord(v) : 'No date'), keep: true },
       { key: 'who', label: 'Finished by', fmt: (v, r) => (r.type === 'call' ? (v ? firstName(v) : 'Not kept') : (r.with || []).length ? 'With ' + r.with.join(', ') : 'Recording'), drop: true },
       { key: 'minutes', label: 'Length', num: true, fmt: v => (v == null ? 'Not kept' : v + ' min'), drop: true },
       { key: 'filedN', label: 'Filed', num: true, fmt: (v, r) => (r.type === 'recording' && !r.filed ? (r.status === 'new' ? 'Not filed yet' : 'Nothing filed') : filedWords(r.filed)), keep: true },
-      { key: 'openN', label: 'Still open', num: true, keep: true, fmt: (v, r) => (r.open == null ? (r.type === 'recording' ? '' : 'Not read') : r.open ? h('span', { class: 'mt7p-open warn' }, ic('clock'), r.open + ' open') : h('span', { class: 'mt7p-open' }, ic('check'), 'All done')) },
+      { key: 'openN', label: 'Still open', num: true, keep: true, fmt: (v, r) => (r.open == null ? (r.type === 'recording' ? h('span', { class: 'mt7p-dash', 'aria-label': 'Not tracked for a recording' }, '-') : 'Not read') : r.open ? h('span', { class: 'mt7p-open warn' }, ic('clock'), r.open + ' open') : h('span', { class: 'mt7p-open' }, ic('check'), 'All done')) },
     ];
     /* under each name: the first line it decided (the type is already in the name), else "Nothing filed yet";
        a recording keeps its kind (its title is free text) */
     const tableRows = shown.map(r => ({ ...r, label: labelOf(r), firstLine: r.type === 'call' ? firstDecided(r) : '',
       subWord: r.type === 'recording' ? 'Recording' + (r.kind === 'monday' ? ', team' : r.kind === 'client' ? ', client' : '') : 'Nothing filed yet',
       sortName: labelOf(r), filedN: r.filed ? r.filed.total : -1, openN: r.open == null ? -1 : r.open }));
-    /* the page's one ember moment: the newest meeting that still has open items */
-    const newestOpen = (tableRows.filter(r => r.open > 0).sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')))[0] || {}).id;
     const list = card({ title: 'Past meetings', win: 'Last 30 calls, 60 days of recordings', cls: 'mt7p-list' });
-    list.append(chips, ...notes.map(n => h('p', { class: 'mt7p-err', role: 'status' }, ic('alert'), h('span', null, n))),
+    /* the page's answer (pageAsk shows the question only): every meeting listed, so it agrees with the rows */
+    list.append(h('p', { class: 'mt7p-ans', role: 'status' }, pastAnswer(rows, dayWord)), latestBlock(), chips, ...notes.map(n => h('p', { class: 'mt7p-err', role: 'status' }, ic('alert'), h('span', null, n))),
       rows.length ? (tableRows.length ? table7({ cols, rows: tableRows, sortKey: 'date', sortDir: 'desc', onRow: r => openSheet(r), caption: plural(tableRows.length, 'meeting') + ', newest first. A row opens what it decided.' })
         : stateBox({ kind: 'filtered', title: 'No meeting matches', text: 'Nothing here for these filters.', action: 'Show all', onAction: () => pick({ type: 'all', brand: '' }) }))
         : stateBox({ kind: 'empty', title: 'No past meetings yet', text: 'A meeting shows here once it is finished.' }));
     swap(pageAsk({ q: 'What did our meetings decide?', a: pastAnswer(rows, dayWord) }), list);
+    /* the newest filed call's decisions, the first three lines, with a way into its sheet */
+    function latestBlock() {
+      const r = rows.filter(x => x.type === 'call' && x.filed && x.filed.total).sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')))[0];
+      const call = r && details.get(r.id);
+      if (!call) return null;
+      const client = call.kind === 'client';
+      const fromResult = Object.fromEntries(((call.result && call.result.brands) || []).filter(x => x && x.brand_id && x.name).map(x => [x.brand_id, x.name]));
+      const lines = typedLines(call.state, client ? 'client' : 'team', { ...fromResult, ...names }, dayWord).flatMap(g => g.rows.flatMap(row => row.lines.map(l => (client ? l : g.name + ': ' + l))));
+      if (!lines.length) return null;
+      return h('section', { class: 'mt7p-last', 'aria-label': 'What the last filed meeting decided' },
+        h('div', { class: 'mt7p-last-h' }, h('b', null, 'Latest decisions: ' + labelOf(r)),
+          h('small', null, [r.date ? dayWord(r.date) : '', filedWords(r.filed), r.open ? r.open + ' still open' : r.open === 0 ? 'all done' : ''].filter(Boolean).join(', ')),
+          btn('Open it', { kind: 'quiet', icon: 'chevron-right', onClick: () => openSheet(r) })),
+        h('ul', null, lines.slice(0, 3).map(l => h('li', null, l)), lines.length > 3 ? h('li', { class: 'mt7p-dash' }, 'and ' + plural(lines.length - 3, 'more line')) : null));
+    }
     function pick(next) {
       if ('type' in next) { type = next.type; setParam('type', type === 'all' ? '' : type); }
       if ('brand' in next) { brand = next.brand; setParam('brand', brand); }

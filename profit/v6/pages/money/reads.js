@@ -12,9 +12,11 @@ import { isSample } from '../../data.js';
 import { load, enc } from '../../reads.js';
 import { localDate } from '../../window.js';
 import { canSeeMoney, MONTH_RE } from './model.js';
-import { sampleEconomics, sampleBilling } from './sample.js';
+import { sampleEconomics, sampleBilling, localToday } from './sample.js';
 
 const TZ = 'America/Chicago';
+/* today from this browser's own date parts (the sample world's invoice dates are built from it) */
+export { localToday };
 const wait = ms => new Promise(r => setTimeout(r, ms));
 export const thisMonth = (now = Date.now()) => localDate(TZ, now).slice(0, 7);
 /* fresh: &fresh=1 asks the worker to read the Ledger and Asana again (it keeps them 1 hour and 30 minutes) */
@@ -42,7 +44,7 @@ export const BILLING_MAX_AGE = 30 * 60e3;
 /** -> { state: 'ok'|'error', data, error, asOf } (never throws). A kept answer older than 30 minutes is read again
     fresh once (the session cache would otherwise paint a copy up to 6 hours old). */
 export async function billingFor(act, { fresh = false, now = Date.now() } = {}) {
-  if (isSample()) { await wait(40); return { state: 'ok', data: sampleBilling(act, localDate(TZ, now)), error: null, asOf: Date.now() - 4 * 60e3 }; }
+  if (isSample()) { await wait(40); return { state: 'ok', data: sampleBilling(act, localToday(now)), error: null, asOf: Date.now() - 4 * 60e3 }; }
   let r = await load(billingPath(act), 'ah', { maxAge: BILLING_MAX_AGE, fresh });
   if (!fresh && r.data && r.asOf && Date.now() - r.asOf > BILLING_MAX_AGE) r = await load(billingPath(act), 'ah', { maxAge: BILLING_MAX_AGE, fresh: true });
   if (!r.data) return { state: 'error', data: null, error: said(r.error), asOf: null };

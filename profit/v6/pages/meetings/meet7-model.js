@@ -116,12 +116,20 @@ export function filterRows7(rows = [], { type = 'all', brand = '' } = {}) {
     return true;
   });
 }
-/** The answer line for Past: "Last team meeting, Mon Nov 23: 7 decisions, 2 still open." day(date) -> words. */
-export function pastAnswer(rows = [], day = d => d) {
-  const last = rows.find(r => r.type === 'call');
-  if (!last) return 'No finished meeting yet. A meeting shows here once it is finished.';
-  const what = last.kind === 'client' ? 'Last client call' : 'Last team meeting';
-  if (!last.filed) return `${what}, ${day(last.date)}.`;
-  const n = last.filed.total;
-  return `${what}, ${day(last.date)}: ${plural(n, 'decision')} filed` + (last.open != null && n ? (last.open ? `, ${last.open} still open.` : ', none still open.') : '.');
+/** The answer line for Past, over every meeting listed, so it agrees with the rows:
+    "5 meetings, 7 tasks and 3 client asks filed, 1 still open." Any row with open work makes the line say so. A row
+    whose Tasks were not read is never counted as done. day is kept for the old call shape. */
+export function pastAnswer(rows = [], day = d => d) { // eslint-disable-line no-unused-vars
+  if (!rows.length) return 'No finished meeting yet. A meeting shows here once it is finished.';
+  const n = plural(rows.length, 'meeting');
+  let tasks = 0, asks = 0, open = 0, unread = 0;
+  for (const r of rows) {
+    if (r.filed) { tasks += r.filed.tasks || 0; asks += r.filed.asks || 0; }
+    if (r.open > 0) open += r.open;
+    else if (r.type === 'call' && r.filed && r.filed.total && r.open == null) unread++;
+  }
+  const what = [tasks ? plural(tasks, 'task') : '', asks ? plural(asks, 'client ask') : ''].filter(Boolean).join(' and ');
+  if (!what) return `${n}, nothing filed yet.`;
+  const tail = open ? `${open} still open` : unread ? 'still open not read' : 'none still open';
+  return `${n}, ${what} filed, ${tail}.`;
 }

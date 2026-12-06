@@ -47,6 +47,13 @@ ${S} .mt7-ck-step { font-size: var(--t1); color: var(--muted); font-variant-nume
 ${S} .mt7-ck-step.long { color: var(--ink); font-weight: 600; }
 ${S} .mt7-ck-row .mt7-ck-min { flex: none; width: auto; min-width: 112px; }
 ${S} .mt7-ck-reset[hidden] { display: none; }
+/* wide: the clock's controls share one line with the step time, so the head card has no empty well under the title */
+@media (min-width: 1100px) {
+  ${S} .mt7-top-r { grid-template-columns: minmax(0, 1fr) minmax(320px, 620px); align-items: center; } ${S} .mt7-top { gap: 16px; } ${S} .mt7-top-r:has(.mt7-where .mt7-count) .mt7-clock { margin-top: 0; }
+  ${S} .mt7-clock { grid-template-columns: minmax(0, 1fr) auto auto auto; gap: 8px; align-items: center; }
+  ${S} .mt7-ck-top { grid-column: 1; grid-row: 1; } ${S} .mt7-ck-row { display: contents; } ${S} .mt7-ck-row .sp { display: none; }
+  ${S} .mt7-ck-row > :not(.mt7-ck-step) { grid-row: 1; } ${S} .mt7-ck-bar { grid-column: 1 / -1; grid-row: 2; } ${S} .mt7-ck-row .mt7-ck-step { grid-column: 1 / -1; grid-row: 3; }
+}
 
 /* the steps: one row, done steps checked, the current step in ember */
 ${S} .mt-pills { display: block; overflow: visible; padding: 0; min-width: 0; }
@@ -106,6 +113,11 @@ ${S} .mt-sb tbody tr:focus-visible { outline: none; box-shadow: var(--focus); }
 ${S} .mt-sb tbody tr:active > * { background: var(--row-hover); }
 ${S} .mt-sb .under { color: var(--bad); }
 ${S} .mt-sb small { font-size: var(--t1); }
+/* the scoreboard card: the v7 card (no inset rim), room under the last row, and the title on the 28px card padding */
+${S} .eb.eb-flush:has(.mt-sb) { background: linear-gradient(180deg, var(--surface), var(--surface-b)); box-shadow: var(--sh-card); border: 0; padding-bottom: 14px; }
+${S} .eb.eb-flush:has(.mt-sb) > .eb-h { padding: 24px 28px 12px; }
+@media (min-width: 1100px) { ${S} .mt-sb tr > :first-child { padding-left: 28px; } ${S} .mt-sb tr > :last-child { padding-right: 28px; } }
+@media (max-width: 767px) { ${S} .eb.eb-flush:has(.mt-sb) > .eb-h { padding: 16px 16px 12px; } }
 
 /* a long block folded closed (meeting.js folds them when the screen is narrow): a card with its count, at any width */
 ${S} .mt-fold { background: linear-gradient(180deg, var(--surface), var(--surface-b)); border-radius: var(--r2); box-shadow: var(--sh-card); min-width: 0; }
@@ -205,8 +217,18 @@ ${S} .mt-fin li { font-size: var(--t2); }
 .mt7p-name small { font-size: var(--t1); font-weight: 500; color: var(--ink-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .mt7p-name small.none { color: var(--muted); }
 .mt7p .l7-tbl tbody th { max-width: 420px; padding-block: 10px; }
-/* the one ember moment: the newest meeting that still has open items */
-.mt7p .l7-tbl tbody tr:has(.mt7p-name.newest) > th { box-shadow: inset 3px 0 0 var(--ember); }
+/* the ember bar sits on every row with open work (the answer line counts the same rows) */
+.mt7p .l7-tbl tbody tr:has(.mt7p-name.work) > th { box-shadow: inset 3px 0 0 var(--ember); }
+.mt7p-ans { margin: -4px 0 16px; font-size: var(--t2); line-height: 1.5; color: var(--ink-2); max-width: 80ch; }
+/* the newest filed meeting's decisions, inline above the table */
+.mt7p-last { display: grid; gap: 8px; margin: 0 0 16px; padding: 14px 16px; border-radius: var(--r2); background: linear-gradient(180deg, var(--tile-a), var(--tile-b)); box-shadow: var(--sh-tile); min-width: 0; }
+.mt7p-last-h { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
+.mt7p-last-h b { font-size: var(--t2); font-weight: 700; color: var(--ink); }
+.mt7p-last-h small { font-size: var(--t1); color: var(--muted); }
+.mt7p-last-h .l7-btn { margin-left: auto; }
+.mt7p-last ul { margin: 0; padding-left: 1.1em; display: grid; gap: 4px; font-size: var(--t2); color: var(--ink); }
+.mt7p-last li { overflow-wrap: anywhere; }
+.mt7p-dash { color: var(--muted); }
 .mt7p .l7-tbl tbody th > span { white-space: normal; }
 .mt7p-open { display: inline-flex; align-items: center; gap: 4px; }
 .mt7p-open .ic { width: 14px; height: 14px; }
@@ -239,11 +261,13 @@ ${S} .mt-fin li { font-size: var(--t2); }
 /* every meeting shows: the kit caps a table box at 520px with an inner scroll, which hid the last row with no cue */
 .mt7p-list .l7-tbl { max-height: none; overflow: visible; }
 /* phone: the meeting name gets its own line (stacked rows squeezed it to "Team ..."), date and filed under it */
-@media (max-width: 599px) { .mt7p-list tbody tr { grid-template-columns: minmax(0, 1fr) auto auto !important; } .mt7p-list tbody tr > :first-child { grid-column: 1 / -1; } .mt7p-name b { white-space: normal; }
-  .mt7p-list tbody tr > td.keep:nth-child(2) { align-items: flex-start; } .mt7p .l7-tbl tbody tr:has(.mt7p-name.newest) > th { box-shadow: none; } .mt7p .l7-tbl tbody tr:has(.mt7p-name.newest) { box-shadow: inset 3px 0 0 var(--ember); } }
+@media (max-width: 599px) { .mt7p-list tbody tr { grid-template-columns: auto minmax(0, 1fr) 76px !important; } .mt7p-list tbody tr > :first-child { grid-column: 1 / -1; } .mt7p-name b { white-space: normal; }
+  .mt7p-list tbody tr > td.keep:nth-child(2) { align-items: flex-start; } .mt7p .l7-tbl tbody tr:has(.mt7p-name.work) > th { box-shadow: none; } .mt7p .l7-tbl tbody tr:has(.mt7p-name.work) { box-shadow: inset 3px 0 0 var(--ember); } }
 /* the list's own box under 600px (a tablet card too): name on its own line, then Date, Filed and Still open on one */
-@container (max-width: 600px) { .mt7p-list .l7-tbl tbody tr { grid-template-columns: minmax(0, 1fr) auto auto !important; } .mt7p-list .l7-tbl tbody tr > :first-child { grid-column: 1 / -1; }
+@container (max-width: 600px) { .mt7p-list .l7-tbl tbody tr { grid-template-columns: auto minmax(0, 1fr) 76px !important; } .mt7p-list .l7-tbl tbody tr > :first-child { grid-column: 1 / -1; }
   .mt7p-list .l7-tbl tbody tr > td.keep:nth-child(2) { align-items: flex-start; } .mt7p-list .mt7p-name b { white-space: normal; }
-  .mt7p .l7-tbl tbody tr:has(.mt7p-name.newest) > th { box-shadow: none; } .mt7p .l7-tbl tbody tr:has(.mt7p-name.newest) { box-shadow: inset 3px 0 0 var(--ember); } }
-@media (max-width: 767px) { .l7.mt7p { --gap: 16px; } .mt7p-chips { flex-wrap: nowrap; overflow-x: auto; margin-left: -4px; margin-right: -4px; padding: 2px 4px; scrollbar-width: none; } .mt7p-chips::-webkit-scrollbar { display: none; } .mt7p-chips > * { flex: none; } }
+  .mt7p .l7-tbl tbody tr:has(.mt7p-name.work) > th { box-shadow: none; } .mt7p .l7-tbl tbody tr:has(.mt7p-name.work) { box-shadow: inset 3px 0 0 var(--ember); } }
+@media (max-width: 767px) { .l7.mt7p { --gap: 16px; } .mt7p-chips { flex-wrap: nowrap; overflow-x: auto; margin-left: -4px; margin-right: -4px; padding: 2px 4px; scrollbar-width: none; } .mt7p-chips::-webkit-scrollbar { display: none; } .mt7p-chips > * { flex: none; }
+  .mt7p-list .l7-tbl tbody td.keep { min-width: 0; white-space: normal; text-align: right; }
+  .mt7p-chips { -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 32px), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 32px), transparent); padding-right: 28px; } }
 `;

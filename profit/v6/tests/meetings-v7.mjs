@@ -86,8 +86,11 @@ await ok('Past rows: what Finish filed, still open by the same words, length fro
   assert.deepEqual(filterRows7(rows, { type: 'client' }).map(r => r.id), ['client:b:2026-11-26']);
   assert.deepEqual(filterRows7(rows, { type: 'recording' }).map(r => r.id), ['m9']);
   assert.deepEqual(filterRows7(rows, { brand: 'a' }).map(r => r.id), ['monday:2026-11-23'], 'a team meeting matches each brand it covered');
-  assert.equal(pastAnswer(rows, d => d), 'Last client call, 2026-11-26: 0 decisions filed.');
-  assert.equal(pastAnswer(rows.slice(1), d => d), 'Last team meeting, 2026-11-23: 3 decisions filed, 1 still open.');
+  /* the line covers every meeting listed and agrees with the rows: a row with open work makes it say so */
+  assert.equal(pastAnswer(rows, d => d), '4 meetings, 3 tasks and 1 client ask filed, 1 still open.');
+  assert.equal(pastAnswer(rows.filter(r => r.id !== 'monday:2026-11-23'), d => d), '3 meetings, 1 task filed, none still open.');
+  assert.equal(pastAnswer([{ type: 'call', filed: { tasks: 2, asks: 0, total: 2 }, open: null }]), '1 meeting, 2 tasks filed, still open not read.');
+  assert.equal(pastAnswer([{ type: 'call', filed: null, open: null }]), '1 meeting, nothing filed yet.');
   assert.match(pastAnswer([]), /No finished meeting yet/);
 });
 await ok('handoffs: v6 never loads a v7 file; the call screen keeps its writes, the 4s poll and Finish', () => {
@@ -125,7 +128,7 @@ await ok('review fixes: scoreboard stacks under 1100px, decided blocks cap near 
   assert.match(p7, /key: 'openN'[^\n]*keep: true/, 'Still open stays on the phone');
   assert.match(p7, /class: 'mt7p-open warn' \}, ic\('clock'\)/);
   assert.match(p7, /'Nothing filed yet'/); assert.match(p7, /function firstDecided/);
-  assert.match(css, /tr:has\(\.mt7p-name\.newest\)[^\n]*var\(--ember\)/, 'one ember moment');
+  assert.match(css, /tr:has\(\.mt7p-name\.work\)[^\n]*var\(--ember\)/, 'ember on the rows with open work');
   assert.match(css, /\.mt7p \.l7-tbl tbody th \{[^}]*padding-block: 10px/);
   assert.match(css, /@media \(max-width: 599px\) \{ \.mt7p-list tbody tr/, 'the phone name line stays');
 });

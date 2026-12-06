@@ -11,6 +11,7 @@ export const MONEY7_CSS = `
 @media (max-width: 1099px) { .l7 .l7-mn-head, .l7-mn-head { display: none; } .l7-mn-pick { display: block; } .l7-mn-pick .l7-dd { min-width: 168px; } }
 .l7-mn-head .l7-dd { min-width: 168px; }
 .l7-mn-tiles { grid-auto-rows: 1fr; }
+@media (max-width: 760px) { .l7-mn-tiles { grid-auto-rows: auto; align-content: start; } .l7-mn-tiles > .l7-tile { align-content: start; } }
 @media (min-width: 761px) { .l7-mn-tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 .l7-mn-st .l7-num { font-family: var(--sans, inherit); font-size: var(--t3); line-height: 1.25; white-space: normal; letter-spacing: 0; }
 .l7-mn-pct, .l7-mn-tiles .l7-wn { margin-top: 6px; font-size: var(--t1); color: var(--ink-2); }
@@ -45,6 +46,12 @@ export const MONEY7_CSS = `
   .l7-mn-intbl tbody td.keep { white-space: normal; min-width: 0; }
   .l7-mn-intbl .l7-mn-sts { justify-content: flex-end; }
 }
+/* collapsed (a card under 600px wide, 600 to 767 on screen): fixed columns so every row's invoice and status line up */
+@container (max-width: 600px) { .l7-mn-intbl .l7-tbl tbody tr { grid-template-columns: minmax(0, 1fr) 112px 200px; } }
+/* the past due row: a red rule at its start */
+.l7-mn-intbl tbody tr:has(.l7-mn-cn.late) > th { box-shadow: inset 3px 0 0 var(--bad); }
+.l7-mn-intbl tbody tr:has(.l7-mn-cn.late) > * { background: color-mix(in oklab, var(--bad) 5%, transparent); }
+@container (max-width: 600px) { .l7-mn-intbl tbody tr:has(.l7-mn-cn.late) { box-shadow: inset 3px 0 0 var(--bad); background: color-mix(in oklab, var(--bad) 5%, transparent); } .l7-mn-intbl tbody tr:has(.l7-mn-cn.late) > th, .l7-mn-intbl tbody tr:has(.l7-mn-cn.late) > td { box-shadow: none; background: none; } }
 .l7-mn-nx small { font-size: var(--t1); color: var(--muted); font-weight: 500; }
 .l7-mn-sts { display: inline-flex; flex-wrap: wrap; gap: 6px; }
 .l7-mn-totline { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; padding: 12px 4px 0; border-top: 1px solid var(--line); font-size: var(--t2); color: var(--ink-2); }

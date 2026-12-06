@@ -33,6 +33,8 @@ const wd = d => WD[new Date(d + 'T12:00:00Z').getUTCDay()];
 const STAGE = { brief: 'Brief', making: 'Making', review: 'In review', ready: 'Ready', scheduled: 'Scheduled' };
 /* no person mark: a person is a name (DESIGN.md; initials avatars are banned and no team photos are synced) */
 const chipOf = st => h('span', { class: 'l7-state' + (st.tone ? ' ' + st.tone : '') }, ic(st.icon), st.text);
+/* a row says late once, in its state: "Over the line, 3 late" or "3 late" (the numbers column carries only the count) */
+const rowState = (st, late) => (st.text === 'Late' && late ? { ...st, text: late + ' late' } : st);
 const dueTag = t => (t.late ? h('span', { class: 't7-due bad' }, ic('alert'), 'Late, due ' + shortDay(t.due)) : t.due ? h('span', { class: 't7-due' }, ic('clock'), wd(t.due) + ' ' + shortDay(t.due)) : null);
 const comments = n => (n === 1 ? '1 open comment' : n + ' open comments');
 
@@ -101,7 +103,7 @@ function page(el, ctx, d, boardAns, ment) {
   if (!ci) ciCard.append(stateBox({ kind: 'error', title: "Today's check-in did not answer", text: 'Plans posted from My day or Slack show here on the next read.' }));
   else if (ci.weekend) ciCard.append(stateBox({ kind: 'empty', title: 'Weekend, no check-in', text: 'The daily check-in runs Monday to Friday.' }));
   else if (!ci.rows.length) ciCard.append(stateBox({ kind: 'empty', title: 'No one is on the check-in list yet', text: 'People are added to the daily check-in in Agency settings.' }));
-  else ciCard.append(h('ul', { class: 't7-list', 'aria-label': "Today's check-in" }, ci.rows.map(r => h('li', null, checkinRow(r)))));
+  else ciCard.append(h('ul', { class: 't7-cirow', 'aria-label': "Today's check-in" }, ci.rows.map(r => h('li', null, checkinRow(r)))));
 
   const root = h('div', { class: 'l7 t7' },
     pageAsk({ q: 'Who has too much this week?', a: answerLine(m, j, m.busy) }),
@@ -141,14 +143,16 @@ function personRow(p, m, cardsOk, top, onOpen) {
     : h('span', { class: 't7-cards' }, p.nCards ? plural(p.nCards, 'card') : 'No cards',
       p.notes ? h('button', { type: 'button', class: 't7-cmt', 'aria-label': `${comments(p.notes)} on ${p.name}'s cards. Open them.`, onclick: e => { e.stopPropagation(); onOpen('comments'); } }, ic('edit'), comments(p.notes))
         : h('small', null, 'No open comments'));
-  const said = `${p.name}${p.role ? ', ' + p.role : ''}: ${plural(L.n, 'open task')}${L.late ? ', ' + L.late + ' late' : ''}, ${p.state.text}` + (cardsOk ? `, ${plural(p.nCards, 'card')}` : '') + '. Open their week.';
+  const st = rowState(p.state, L.late);
+  const said = `${p.name}${p.role ? ', ' + p.role : ''}: ${plural(L.n, 'open task')}, ${st.text}` + (cardsOk ? `, ${plural(p.nCards, 'card')}` : '') + '. Open their week.';
   const nums = top
-    ? h('span', { class: 't7-nums big' }, h('b', null, String(L.n)), h('small', null, L.n === 1 ? 'open task' : 'open tasks'), L.late ? h('small', { class: 'bad' }, L.late + ' late') : null)
-    : h('span', { class: 't7-nums' }, h('b', null, plural(L.n, 'task')), L.late ? h('small', { class: 'bad' }, L.late + ' late') : h('small', null, 'none late'));
-  return h('div', { role: 'listitem', class: 't7-row' + (top ? ' top' : '') },
+    ? h('span', { class: 't7-nums big' }, h('b', null, String(L.n)), h('small', null, L.n === 1 ? 'open task' : 'open tasks'))
+    : h('span', { class: 't7-nums' }, h('b', null, plural(L.n, 'task')));
+  /* the hot row is .hot, never .top (.top is the app's sticky top bar and brought its padding along) */
+  return h('div', { role: 'listitem', class: 't7-row' + (top ? ' hot' : '') },
     h('span', { class: 't7-who' }, h('button', { type: 'button', class: 't7-open', 'aria-label': said, onclick: () => onOpen(null) }, h('span', { class: 't7-nm', title: p.name }, p.name)), h('span', { class: 't7-role' }, p.role || (p.asana ? 'On the team' : 'Production only'))),
     bar, nums,
-    h('span', { class: 't7-st' }, chipOf(p.state)),
+    h('span', { class: 't7-st' }, chipOf(st)),
     cardsLine);
 }
 
@@ -174,14 +178,18 @@ function taskRow(t) {
   return url ? h('a', { class: 't7-item', href: url, target: '_blank', rel: 'noopener noreferrer', 'aria-label': t.name + ', open in Asana' }, ...kids) : h('div', { class: 't7-item' }, ...kids);
 }
 
+/* the check-in is a row of states: each person, their state in words, and one short line (what they plan, or why not) */
 function checkinRow(r) {
   const tone = r.state === 'plan' ? 'good' : '';
   const icon = r.state === 'plan' ? 'check' : r.state === 'out' ? 'moon' : 'clock';
-  return h('div', { class: 't7-item' },
-    h('span', { class: 't7-it' }, h('b', null, r.name),
-      r.items.length ? r.items.map(x => h('small', null, x)) : h('small', null, r.state === 'out' ? 'Out today' : 'Nothing posted yet'),
-      r.more ? h('small', null, 'and ' + r.more + ' more') : null, r.wrap || r.need ? h('small', null, r.wrap || 'Needs: ' + r.need) : null),
-    h('span', { class: 't7-side' }, h('span', { class: 'l7-state' + (tone ? ' ' + tone : '') }, ic(icon), r.label)));
+  const n = r.items.length + (r.more || 0);
+  /* the state already says out or not yet; the line only adds what it cannot (what is planned, the wrap-up, a need) */
+  const line = [r.state === 'plan' ? (n ? plural(n, 'thing') + ' planned' : '') : '', r.wrap || (r.need ? 'Needs ' + r.need : '')].filter(Boolean).join('; ');
+  const full = r.items.length ? r.items.join(', ') + (r.more ? ', and ' + r.more + ' more' : '') : '';
+  return h('div', { class: 't7-ci-i', title: full || null },
+    h('b', null, r.name),
+    h('span', { class: 'l7-state' + (tone ? ' ' + tone : '') }, ic(icon), r.label),
+    line ? h('small', null, line) : null);
 }
 
 function personSheet(p, m, j, show) {
