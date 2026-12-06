@@ -12,6 +12,7 @@
  *   GET  /api/production?act=<brand|all>   {cards, live, brands, team, synced_at}
  *   POST /api/production/move   {id, to}    to = brief | making | review | ready | live; Asana follows (no Slack line since 2026-10-13)
  *   POST /api/production/brief  {act, text, owner, due}  the next numbered brief in Asana + its card (meetings.js makeBrief)
+ *   GET  /api/production/files?act=<brand>  every finished file on the brand's cards, newest first (prodfiles.js; a client: its own brand)
  * Production v2 (2026-10-14, prodwork.js): the card's sheet (brief, notes, files), approve / ask for changes, the
  * client's own Production (GET /api/production for a client = Needs you + Coming up), the Asana mirror switch.
  */
@@ -20,6 +21,7 @@ import { makeBrief, asanaUserFor } from './meetings.js';
 import { ROSTER } from './actions.js';
 import { ensureWork, mirrorOn, workRoutes, clientBoard, fileUrl, templateHtml, saveCard, normBrief } from './prodwork.js';
 import { autoRoutes, pauseOf, ensureAuto } from './boardauto.js';
+import { listBrandFiles } from './prodfiles.js';
 
 /* 2026-11-11 (the board runs itself, boardauto.js): Scheduled and Off are Meta's columns after Ready. */
 export const COLUMNS = ['brief', 'making', 'review', 'ready', 'scheduled', 'live', 'off'];
@@ -164,6 +166,8 @@ export async function handleProduction(request, env, url, path, json, d) {
       }
       return json(await listBoard(env, dd, { act: url.searchParams.get('act') || 'all' }));
     }
+    /* Creative > Library "Made by us" (2026-12-06, prodfiles.js): every finished file on one brand's cards. A client reads its own brand. */
+    if (path === '/api/production/files' && request.method === 'GET') return json(await listBrandFiles(env, dd, url.origin, { act: url.searchParams.get('act'), limit: url.searchParams.get('limit'), scope }));
     const work = await workRoutes(request, env, url, path, json, dd, who, scope);
     if (work) return work;
     if (scope) return json({ error: 'The team\'s part of Production.' }, 403);

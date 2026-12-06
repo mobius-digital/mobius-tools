@@ -301,5 +301,35 @@ await ok('sample mode with no writer sends nothing', async () => {
   assert.deepEqual(await send('inspo.save', { act: NL, url: 'https://ads.example.com/z', note: '' }), { ok: true, sample: true });
 });
 
+await ok('Made by us: every file on the brand\'s cards, newest first, its card, who and Meta in words; search over the names', async () => {
+  const { madeFor } = await import('../pages/creative/lib/reads.js');
+  const { sampleMade } = await import('../pages/creative/lib/sample.js');
+  const { madeAt, metaWord, madeMatches, cardHref, MADE_CAP, STAGE_WORD } = await import('../pages/creative/lib/model.js');
+  resetSample();
+  const r = await madeFor(NL);
+  assert.equal(r.error, null);
+  const f = r.data.files;
+  assert.ok(f.length >= 12, 'the sample has files on several cards');
+  assert.ok(f.every((x, i) => i === 0 || String(f[i - 1].created_at) >= String(x.created_at)), 'newest first');
+  assert.ok(f.some(x => x.video) && f.some(x => x.meta && x.meta.state === 'on') && f.some(x => x.from_frame), 'videos, live ads and a Frame import');
+  assert.deepEqual(sampleMade(CK).files, [], 'another sample brand has none');
+  assert.equal((await madeFor(CK)).data.files.length, 0);
+  assert.equal(madeAt('2026-12-05 14:10:00'), '2026-12-05T14:10:00Z', 'D1 time is UTC');
+  assert.equal(madeAt('2026-12-05T14:10:00Z'), '2026-12-05T14:10:00Z');
+  assert.deepEqual([metaWord({ state: 'on' }), metaWord({ state: 'paused' }), metaWord({ state: 'in' }), metaWord(null)], ['Live in Meta', 'Paused in Meta', 'In Meta', null]);
+  const x = { name: 'Northlake_434-1_4x5_v2.jpg', num: '434', title: 'Holiday sale images', ad: '434-1', by: 'Casey Brooks' };
+  assert.equal(madeMatches(x, ''), true);
+  assert.equal(madeMatches(x, '#434 holiday'), true);
+  assert.equal(madeMatches(x, 'casey 4x5'), true);
+  assert.equal(madeMatches(x, 'gift'), false);
+  assert.equal(cardHref('northlake-golf', 'card_434'), '#/brand/northlake-golf/creative/production?card=card_434');
+  assert.equal(MADE_CAP, 400);
+  assert.equal(STAGE_WORD.scheduled, 'Scheduled');
+  const s = noComments(src('lib7.js'));
+  assert.match(s, /id: 'made', label: 'Made by us'/, 'the tab');
+  assert.match(s, /madeFor\(act, \{ fresh \}\)/, 'read beside the rest, through reads.js');
+  assert.ok(!/\bfetch\b/.test(s), 'no fetch');
+});
+
 setWriter(null);
 done('library');

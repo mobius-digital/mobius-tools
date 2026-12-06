@@ -4,9 +4,13 @@
 
    The page's question: what do we have to make the next ad with?
    Top to bottom (card size follows the data):
-     1. The question line, which says what the library is: photos from the brand's folder and ads the team saved to copy.
-     2. The pictures (no count tiles: the tabs and chips already carry the counts, audit 2026-12-06) (wide): Photos | Reference ads as tabs with counts, the folder link and Add in the card head.
+     1. The question line, which says what the library holds: the brand's photos, everything we made, and ads to copy.
+     2. The pictures (no count tiles: the tabs and chips already carry the counts, audit 2026-12-06) (wide): Photos | Made by us |
+        Reference ads as tabs with counts, the folder link and Add in the card head.
         Photos: search (sent to the server), People and Setting chips, a grid that keeps each photo's own shape.
+        Made by us (Cole 12-01: "not everything they uploaded"): every image and video uploaded to the brand's Production
+        cards, newest first, with its card, column, who uploaded it and when, and Live in Meta when it went in; a search
+        over the names; its sheet shows the file big with a link to the card in Production.
         Reference ads: the saved ads, newest first, each with its note.
         A picture opens its sheet: the photo big with its tags and where it came from, or the reference with its
         note (editable for the team). ?item=<id> reopens it on reload.
@@ -23,11 +27,11 @@ import { num } from '../../fmt.js';
 import { headSource, headAsOf, SHELF } from '../../heads.js';
 import { canWrite } from './model.js';
 import { query, setParam, said } from './sheet.js';
-import { assetsFor, inspoFor, linkFor, send, why } from './lib/reads.js';
+import { assetsFor, inspoFor, linkFor, madeFor, send, why } from './lib/reads.js';
 import { sampleWrite } from './lib/sample.js';
 import { sampleWrite as sampleProdWrite } from './sample.js';
 import { openNewCard } from './newcard7.js';
-import { PEOPLE, STUDIO, PHOTO_CAP, REF_CAP, countRow, capLine, settingChips, photoSrc, refFace, savedBy, linkProblem, dayLabel, peopleStart, hasLooks, createFlow, safeHref } from './lib/model.js';
+import { PEOPLE, STUDIO, PHOTO_CAP, REF_CAP, MADE_CAP, STAGE_WORD, countRow, capLine, settingChips, photoSrc, refFace, savedBy, linkProblem, dayLabel, peopleStart, hasLooks, createFlow, safeHref, madeAt, metaWord, madeMatches, cardHref } from './lib/model.js';
 import { LIB7_CSS } from './lib7-css.js';
 
 const PEOPLE_KEY = 'library.people';
@@ -35,8 +39,8 @@ let ALIVE = false, TICKET = 0;
 const plural = (n, one, many) => num(n) + ' ' + (n === 1 ? one : many || one + 's');
 
 async function readAll(act, { fresh = false } = {}) {
-  const [photos, refs, link] = await Promise.all([assetsFor(act, {}, { fresh }), inspoFor(act, { fresh }), linkFor(act).catch(() => null)]);
-  return { photos, refs, link };
+  const [photos, refs, link, made] = await Promise.all([assetsFor(act, {}, { fresh }), inspoFor(act, { fresh }), linkFor(act).catch(() => null), madeFor(act, { fresh })]);
+  return { photos, refs, link, made };
 }
 
 export function renderLibrary7(el, ctx) { run(el, ctx); }
@@ -49,7 +53,7 @@ function run(el, ctx) {
   const alive = () => my === TICKET && ALIVE;
   /* the sample world sends nothing: library writes to its sample writer, a new card to the production one */
   if (isSample()) setWriter((name, body, spec) => (String(name).startsWith('prod.') ? sampleProdWrite(name, body, spec) : sampleWrite(name, body, spec)));
-  if (!ctx.brand) { el.replaceChildren(h('div', { class: 'l7' }, stateBox({ kind: 'empty', title: 'Pick a brand', text: "The library shows one brand's photos and saved ads. Pick a brand at the top." }))); return; }
+  if (!ctx.brand) { el.replaceChildren(h('div', { class: 'l7' }, stateBox({ kind: 'empty', title: 'Pick a brand', text: "The library shows one brand's photos, the ads we made and saved ads. Pick a brand at the top." }))); return; }
   el.replaceChildren(h('div', { class: 'l7 l7-lib' }, skeleton7('tiles', { n: 8 })));
   readAll(ctx.brand.id, { fresh: true }).then(d => { if (alive()) page(el, ctx, d, alive); },
     e => { if (alive()) el.replaceChildren(h('div', { class: 'l7' }, stateBox({ kind: 'error', title: 'The library did not load', text: why(e), action: 'Try again', onAction: () => run(el, ctx) }))); });
@@ -60,12 +64,15 @@ const sampleSrc = i => 'pages/_sample/ads/ad-' + String((i % 24) + 1).padStart(2
 
 function page(el, ctx, first, alive) {
   const act = ctx.brand.id, write = canWrite(ctx.session), base = workers().ah;
-  const F = createFlow({ act, first, view: query().get('v') === 'refs' ? 'refs' : 'photos', readAll: o => readAll(act, o), readRefs: async o => {
+  /* Made by us is read beside the rest and kept here: createFlow knows photos and references only */
+  let made = first.made, lastMade = first.made;
+  const VIEWS = ['photos', 'made', 'refs'];
+  const F = createFlow({ act, first, view: VIEWS.includes(query().get('v')) ? query().get('v') : 'photos', readAll: async o => { const d = await readAll(act, o); lastMade = d.made; return d; }, readRefs: async o => {
     const r = await inspoFor(act, o);
     if (r.error) throw new Error('Saved, but the list could not be read again: ' + r.error);
     return r.data;
   }, send });
-  const st = { q: '', people: peopleStart(settingNow(PEOPLE_KEY, 'all'), first.photos && first.photos.data), setting: '', waiting: false };
+  const st = { mq: '', q: '', people: peopleStart(settingNow(PEOPLE_KEY, 'all'), first.photos && first.photos.data), setting: '', waiting: false };
   let grid = first.photos, gridTicket = 0, timer = null;
   const S = () => F.state;
   const srcOf = (x, i) => photoSrc(base, act, x) || (isSample() ? sampleSrc(i) : null);
@@ -82,22 +89,26 @@ function page(el, ctx, first, alive) {
   const photos = () => S().photos, refs = () => S().refs, link = () => S().link;
   const photoCount = () => (photos().data ? countRow(photos().data)[0].value : null);
   const refCount = () => (refs().data ? (refs().data.items || []).length : null);
+  const madeCount = () => (made && made.data ? (+made.data.total || (made.data.files || []).length) : null);
 
   function head() {
     const p = photos();
     if (p.data || p.error) {
       const l = link();
       const src = [headSource({ id: 'library', name: l && l.label ? l.label + ' (photo folder)' : 'Photo folder', asOf: p.data && p.data.synced_at, error: p.error || null, shelf: SHELF.hourly })];
+      if (made && (made.data || made.error)) src.push(headSource({ id: 'library-made', name: 'Production cards', asOf: made.asOf || null, error: made.error || null, shelf: SHELF.hourly }));
       ctx.setHead({ asOf: headAsOf(src), sources: src });
     }
   }
 
   function setView(v) {
     if (S().view === v) return;
-    S().view = v; setParam('v', v === 'refs' ? 'refs' : null); drawTabs(); drawBody();
+    S().view = v; setParam('v', v === 'photos' ? null : v); drawTabs(); drawBody();
   }
   function drawTabs() {
-    const items = [{ id: 'photos', label: 'Photos', count: photoCount() == null ? null : num(photoCount()) }, { id: 'refs', label: 'Reference ads', count: refCount() == null ? null : num(refCount()) }];
+    const items = [{ id: 'photos', label: 'Photos', count: photoCount() == null ? null : num(photoCount()) },
+      { id: 'made', label: 'Made by us', count: madeCount() == null ? null : num(madeCount()) },
+      { id: 'refs', label: 'Reference ads', count: refCount() == null ? null : num(refCount()) }];
     tabsHost.replaceChildren(tabs7({ items, value: S().view, label: 'Library views', onChange: v => setView(v) }));
     const l = link();
     headActs.replaceChildren(
@@ -105,7 +116,7 @@ function page(el, ctx, first, alive) {
       write ? btn('Add a reference ad', { kind: 'yes', icon: 'plus', onClick: openAdd }) : null);
   }
 
-  function drawBody() { return S().view === 'refs' ? drawRefs() : drawPhotos(); }
+  function drawBody() { return S().view === 'refs' ? drawRefs() : S().view === 'made' ? drawMade() : drawPhotos(); }
 
   /* ---------- Photos ---------- */
   let filtersEl = null, gridEl = null, nEl = null, capEl = null;
@@ -229,6 +240,96 @@ function page(el, ctx, first, alive) {
     openSheet(x.file_id, x.descr || x.name || 'Photo', body);
   }
 
+  /* ---------- Made by us ---------- */
+  let madeGrid = null, madeN = null;
+  function drawMade() {
+    if (!made || !made.data) { bodyEl.replaceChildren(stateBox({ kind: 'error', title: 'Could not read the files', text: (made && made.error) || 'Check the connection and try again.', action: 'Try again', onAction: reread })); return; }
+    const all = made.data.files || [];
+    if (!all.length) {
+      bodyEl.replaceChildren(stateBox({ kind: 'empty', title: 'Nothing uploaded to a card yet', text: 'Every image and video the team uploads to this brand’s Production cards shows here, newest first.' }));
+      return;
+    }
+    const q = search7({ value: st.mq, label: 'Search what we made', placeholder: 'Search: 434, gift, Jordan', onInput: v => { st.mq = v; drawMadeGrid(); } });
+    madeN = h('p', { class: 'l7-lib-n', role: 'status' });
+    madeGrid = h('div', { class: 'l7-lib-grid made', role: 'list', 'aria-label': 'Made by us' });
+    const total = +made.data.total || all.length;
+    const cap = total > all.length ? 'Showing the newest ' + num(all.length) + ' of ' + num(total) : capLine(all.length, MADE_CAP);
+    bodyEl.replaceChildren(h('div', { class: 'l7-lib-tools' }, q.el, madeN), madeGrid, cap ? h('p', { class: 'l7-lib-n' }, cap) : null);
+    drawMadeGrid();
+  }
+  function drawMadeGrid() {
+    if (!madeGrid || !made || !made.data) return;
+    const all = made.data.files || [];
+    const items = all.filter(x => madeMatches(x, st.mq));
+    madeN.textContent = st.mq ? plural(items.length, 'file') + ' match' : plural(items.length, 'file') + ' on Production cards, newest first';
+    if (!items.length) { madeGrid.replaceChildren(stateBox({ kind: 'filtered', title: 'No file matches', text: 'Try a card number, a word from its title or who made it.' })); return; }
+    const seen = lazyVideos();
+    madeGrid.replaceChildren(...items.map(x => madeTile(x, seen)));
+  }
+  /* a video has no picture of its own: its first frame is read only once the tile is near the screen */
+  const firstFrame = v => { if (!v.getAttribute('src') && v.dataset.src) v.src = v.dataset.src; };
+  function lazyVideos() {
+    if (typeof IntersectionObserver === 'undefined') return firstFrame;
+    const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { io.unobserve(e.target); firstFrame(e.target); } }), { rootMargin: '300px' });
+    return v => io.observe(v);
+  }
+  const fileTitle = x => '#' + x.num + ' ' + (x.title || 'Untitled card');
+  const whoMade = x => (x.from_frame ? 'From Frame' : x.by || 'The team');
+  function madePic(x, seen, big = false) {
+    const box = h('span', { class: 'l7-lib-pic' + (big ? ' big' : ''), style: x.art && x.art.bg ? 'background:' + x.art.bg : null });
+    const mark = () => ic(x.video ? 'video' : 'image');
+    if (x.thumb) {
+      const img = h('img', { src: x.thumb, alt: '', loading: 'lazy', decoding: 'async', referrerpolicy: 'no-referrer' });
+      img.addEventListener('error', () => img.replaceWith(mark()), { once: true });
+      box.append(img);
+    } else if (x.video && x.url) {
+      const v = h('video', { muted: '', playsinline: '', preload: 'metadata', 'aria-hidden': 'true', tabindex: '-1', 'data-src': x.url + '#t=0.1' });
+      v.muted = true;
+      v.addEventListener('error', () => v.replaceWith(mark()), { once: true });
+      box.append(v);
+      (seen || firstFrame)(v);
+    } else box.append(mark());
+    if (x.video) box.append(h('span', { class: 'l7-lib-play', 'aria-hidden': 'true' }, ic('play')));
+    const word = metaWord(x.meta);
+    if (word && !big) box.append(h('span', { class: 'l7-lib-badge' + (x.meta.state === 'on' ? ' on' : '') }, word));
+    return box;
+  }
+  function madeTile(x, seen) {
+    const b = h('button', { type: 'button', class: 'l7-lib-tile', 'aria-label': fileTitle(x) + ', ad ' + (x.ad || x.name) },
+      madePic(x, seen),
+      h('span', { class: 'l7-lib-t' }, fileTitle(x)),
+      h('span', { class: 'l7-lib-m' }, [x.ad ? 'Ad ' + x.ad : x.name, x.version > 1 ? 'v' + x.version : null, STAGE_WORD[x.board] || null].filter(Boolean).join(' · ')),
+      h('span', { class: 'l7-lib-m' }, whoMade(x) + ', ' + dayLabel(madeAt(x.created_at))));
+    b.addEventListener('click', () => openMade(x));
+    return h('div', { role: 'listitem' }, b);
+  }
+  function openMade(x) {
+    const word = metaWord(x.meta);
+    const facts = [
+      ['Card', fileTitle(x)], ['Ad', x.ad], ['Version', x.version ? 'v' + x.version : ''], ['Column', STAGE_WORD[x.board] || ''],
+      ['In Meta', word ? word + (x.meta.ad_name ? ', as ' + x.meta.ad_name : '') : 'Not loaded'],
+      [x.from_frame ? 'Came in' : 'Uploaded by', whoMade(x)], ['Uploaded', dayLabel(madeAt(x.created_at))],
+      ['File', x.name], ['Size', x.size ? (x.size / 1e6).toFixed(1) + ' MB' : ''],
+    ].filter(f => f[1]);
+    const full = safeHref(x.url), down = safeHref(x.download);
+    let shown;
+    if (x.video && full) shown = h('video', { src: full, controls: '', playsinline: '', preload: 'metadata', class: 'l7-lib-vid' });
+    else if (!x.video && safeHref(x.view || x.thumb)) {
+      shown = h('img', { src: safeHref(x.view || x.thumb), alt: fileTitle(x), referrerpolicy: 'no-referrer' });
+      shown.addEventListener('error', () => shown.replaceWith(ic('image')), { once: true });
+    } else shown = madePic(x, null, true);
+    const a = (href, icon, text, quiet = true) => h('a', { class: 'l7-btn' + (quiet ? ' quiet' : ''), href, target: href.startsWith('#') ? null : '_blank', rel: href.startsWith('#') ? null : 'noopener noreferrer' }, ic(icon), h('span', null, text));
+    const body = h('div', { class: 'l7-lib-sh made' },
+      h('div', { class: 'l7-lib-shpic' + (x.video ? ' tall' : '') }, shown),
+      h('div', { class: 'l7-lib-shfacts' },
+        h('div', { class: 'l7-lib-acts l7-lib-shacts' },
+          a(cardHref(ctx.route && ctx.route.brand, x.card_id), 'arrow', 'Open the card', false),
+          full ? a(full, 'external', x.video ? 'Open the video' : 'Open the full file') : null,
+          down ? a(down, 'arrow-down', 'Download') : null),
+        h('dl', { class: 'l7-lib-dl' }, facts.map(([k, v]) => [h('dt', null, k), h('dd', null, String(v))]))));
+    openSheet(x.id, x.ad ? 'Ad ' + x.ad : fileTitle(x), body);
+  }
+
   /* ---------- Reference ads ---------- */
   function drawRefs() {
     const r = refs();
@@ -334,13 +435,14 @@ function page(el, ctx, first, alive) {
   async function reread() {
     try { await F.reread(); } catch (e) { if (alive()) toast7({ text: 'Could not read the library again: ' + why(e) }); return; }
     if (!alive()) return;
+    made = lastMade;
     if (filtered()) await readGrid({ fresh: true }); else { gridTicket++; grid = photos(); }
     if (alive()) { head(); drawTabs(); drawBody(); }
   }
 
   head();
   el.replaceChildren(h('div', { class: 'l7 l7-lib' },
-    pageAsk({ q: 'Photos and reference ads', a: 'Photos from the brand’s folder, tagged by what is in them, and ads the team saved to copy from. Open one to see where it came from.' }),
+    pageAsk({ q: 'Photos, our ads and reference ads', a: 'Photos from the brand’s folder, every file we made for the brand, and ads the team saved to copy from. Open one to see where it came from.' }),
     libCard));
   drawTabs(); drawBody();
   if (st.people !== 'all') refilter({ fresh: true });
@@ -348,6 +450,7 @@ function page(el, ctx, first, alive) {
   if (want) {
     const pi = S().view === 'photos' && photos().data ? (photos().data.items || []).findIndex(x => x.file_id === want) : -1;
     const r = S().view === 'refs' && refs().data && (refs().data.items || []).find(x => x.id === want);
-    if (pi >= 0) openPhoto(photos().data.items[pi], pi); else if (r) openRef(r); else setParam('item', null);
+    const m = S().view === 'made' && made && made.data && (made.data.files || []).find(x => x.id === want);
+    if (pi >= 0) openPhoto(photos().data.items[pi], pi); else if (r) openRef(r); else if (m) openMade(m); else setParam('item', null);
   }
 }
