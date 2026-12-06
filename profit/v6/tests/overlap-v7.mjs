@@ -1,6 +1,7 @@
 // node tests/overlap-v7.mjs (from profit/v6). Customers > Channel overlap in the new look (Cole, Dec 1: "Wants Venn
 // diagrams"; the heat grid, the order source column and "How to read this" were unclear), the old look unchanged:
-//   1. (12-06) the Venn is gone: the channel combinations are an UpSet chart (kit comboBars), then the paths;
+//   1. (12-06, Cole asked again) the top three channels as a Venn first (kit venn, counts in every region), the same
+//      regions as ranked bars beside it; the UpSet combinations (kit comboBars) only with four or more channels;
 //   2. no heat grid and no order source column in the new look; the old look keeps both;
 //   3. the most common paths: ranked by orders, shares of every order with an ad click (adding to 100% with the rest),
 //      the chain in click order ending at the order, the sales on each path;
@@ -79,13 +80,49 @@ const draw = name => {
   return { el, heads, text: dump(el) };
 };
 
-await ok('new look: the claim, then the channel combinations (UpSet, kit comboBars), then the paths; no Venn', () => {
-  const { el, text } = draw('v7');
+await ok('new look: the claim, then the Venn of the top three channels, then the paths; no UpSet with three channels', () => {
+  const { el } = draw('v7');
   const titles = el.all(n => n.tagName === 'H2').map(n => n.textContent);
-  assert.deepEqual(titles, ['Claimed vs real orders', 'Multi-channel buyers', 'Click paths', 'Orders by channel']);
-  assert.equal(el.all(n => n.has('l7-combow')).length, 1, 'one combinations chart');
-  assert.doesNotMatch(text, /cv-vbox|cv-vchip/, 'no Venn');
-  assert.match(read('pages/customers/overlap7.js'), /comboBars/);
+  assert.deepEqual(titles, ['Claimed vs real orders', 'Shared buyers', 'Click paths', 'Orders by channel']);
+  assert.equal(el.all(n => n.has('l7-venn')).length, 1, 'one Venn');
+  assert.equal(el.all(n => n.has('l7-combow')).length, 0, 'three channels: the Venn holds them all');
+  assert.match(read('pages/customers/overlap7.js'), /venn\(\{ sets/);
+});
+
+await ok('Venn regions: the top three channels by orders touched, each order once, adding up to every order drawn', async () => {
+  const { vennRegions } = await import('../pages/customers/overlap7.js');
+  const vr = vennRegions(P);
+  assert.deepEqual(vr.channels, ['Meta', 'Google', 'TikTok']);
+  assert.equal(vr.outside, 0);
+  assert.equal(vr.regions.reduce((t, r) => t + r.orders, 0), P.orders);
+  const get = (...m) => vr.regions.find(r => r.members.length === m.length && m.every(c => r.members.includes(c))).orders;
+  assert.equal(get('Meta'), 2460); assert.equal(get('Meta', 'Google'), 600); assert.equal(get('Meta', 'Google', 'TikTok'), 40);
+});
+
+await ok('Venn: every region carries its count, inside or in a callout; the ranked list beside it has every region', () => {
+  const { el } = draw('v7');
+  const v = el.all(n => n.has('l7-venn'))[0];
+  const label = v.attrs['aria-label'];
+  for (const s of ['Meta only 2,460', 'Google only 1,390', 'TikTok only 220', 'Meta + Google 600', 'All three 40']) assert.ok(label.includes(s), s);
+  const card = el.all(n => n.has('cu7-venn'))[0];
+  assert.equal(card.all(n => n.has('l7-rank-r')).length, 7, 'seven regions listed');
+});
+
+await ok('four or more channels: the Venn keeps the top three, the combination bars follow below it', async () => {
+  const P4 = structuredClone(P);
+  P4.channels = [...P4.channels, 'Pinterest'];
+  P4.sets = [...P4.sets, { set: ['Pinterest'], orders: 90, revenue: 7000 }, { set: ['Meta', 'Pinterest'], orders: 30, revenue: 2600 }];
+  P4.orders += 120;
+  look('v7');
+  const el = new El('div');
+  page.render(el, { brand, win: WIN, setHead: () => {} }, { paths: P4, asOf: Date.parse('2026-11-28T10:00:00Z'), range: null });
+  look('v6');
+  const titles = el.all(n => n.tagName === 'H2').map(n => n.textContent);
+  assert.deepEqual(titles.slice(0, 3), ['Claimed vs real orders', 'Shared buyers', 'Multi-channel buyers']);
+  const { vennRegions } = await import('../pages/customers/overlap7.js');
+  const vr = vennRegions(P4);
+  assert.equal(vr.outside, 90, 'Pinterest alone is not drawn');
+  assert.ok(vr.regions.find(r => r.members.length === 1 && r.members[0] === 'Meta').orders === 2460 + 30, 'Meta and Pinterest reads as Meta only among the three');
 });
 
 await ok('combinations: each order once by the set of channels it clicked, biggest first, from paths.sets as read', () => {
@@ -137,7 +174,7 @@ await ok('paths: ranked by orders, shares of every order with an ad click, the r
 
 await ok('paths drawn: only paths across more than one channel (single channels are rows in the combinations), the chain in click order', () => {
   const { el } = draw('v7');
-  const list = el.all(n => n.has('l7-rank'))[0];
+  const list = el.all(n => n.has('l7-rank') && n.attrs['aria-label'] === 'Paths across more than one channel')[0];
   const rows = list.all(n => n.has('l7-rank-r'));
   const multi = pathRanking(P, mctx, 50).rows.filter(r => r.chain.length > 1);
   assert.equal(rows.length, Math.min(8, multi.length));

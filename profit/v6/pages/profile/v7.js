@@ -301,6 +301,12 @@ const skel = title => { const c = card({ title }); c.append(skeleton7('rows', { 
 const grid = (...kids) => h('div', { class: 'pf7-grid' }, ...kids.filter(Boolean));
 const w = (n, el) => { el.classList.add('pf7-w' + n); return el; };
 
+/* the team's per-area picks (Production, Tasks, Calendar) live on Notifications > Settings; the link keeps the view */
+function areasLink() {
+  const [view, brand] = String((typeof location !== 'undefined' && location.hash) || '').split('?')[0].replace(/^#\/?/, '').split('/');
+  const href = '#/' + [view === 'brand' ? 'brand' : 'agency', (view === 'brand' && brand) || 'all', 'notifications', 'settings'].join('/');
+  return h('a', { class: 'pf7-areas', href }, ic('bell'), h('span', null, h('b', null, 'Production, tasks and calendar'), h('small', null, 'Pick what reaches you from each, in the app or on Slack')), ic('chevron-right'));
+}
 export function profileV7(root, ctx, d) {
   styles();
   const s = session(), me = s.me || {};
@@ -334,7 +340,7 @@ export function profileV7(root, ctx, d) {
   const device = deviceCard(ctx), cols = columnsCard({ preview });
 
   root.replaceChildren(h('div', { class: 'l7 pf7' },
-    h('div', { class: 'pf7-ask' }, h('h2', { class: 'pf7-q' }, ASK), say, who),
+    h('div', { class: 'pf7-ask' }, h('h2', { class: 'pf7-q' }, ASK), say, who, client || preview ? null : areasLink()),
     reach,
     /* a desk: the kinds table left, the device and saved columns right. A phone (side folds open): device, kinds, columns */
     kinds ? grid(w(7, kinds), w(5, h('div', { class: 'pf7-side' }, device, cols))) : grid(w(7, device), w(5, cols))));

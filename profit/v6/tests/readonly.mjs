@@ -115,6 +115,7 @@ const ALLOWED = {
   'read.save': { worker: 'ah', method: 'PUT', path: '/api/report-read' },
   'me.delivery':  { worker: 'ah', method: 'PUT',  path: '/api/me/delivery' },
   'me.prefs':     { worker: 'ah', method: 'PUT',  path: '/api/me/prefs' },
+  'me.areas':     { worker: 'ah', method: 'PUT',  path: '/api/me/notify-areas' },
   'notices.done': { worker: 'ah', method: 'POST', path: '/api/notices/done' },
   'mywork.done':  { worker: 'ah', method: 'PUT',  path: '/api/mywork/done' },
   'mywork.plan':  { worker: 'ah', method: 'POST', path: '/api/mywork/plan' },

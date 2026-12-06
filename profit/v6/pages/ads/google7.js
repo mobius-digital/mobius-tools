@@ -9,7 +9,7 @@
    POST /api/google/write, pause, resume and budget; a shared budget is not offered). Everything else is read only. */
 
 import { h, ic } from '../../kit.js';
-import { card, table7, tabs7, seg, field, stateBox, stateChip, metricPop, skeleton7, staleTag, byState } from '../../kit/v7.js';
+import { card, table7, tabs7, seg, field, stateBox, stateChip, metricPop, skeleton7, byState } from '../../kit/v7.js';
 import { isSample } from '../../data.js';
 import { setWriter } from '../../write.js';
 import { googleRows, typeRowOf, termRows, searchSplit, deliveryOf, matches } from './model.js';
@@ -91,7 +91,7 @@ export function renderGoogle7(el, ctx, d) {
     const v = { campaigns: () => campaignsTab({ rows, ctl, brand, cur, goal, win, model, spend, tree, onChange: draw }), terms: () => termsTab({ brand, win, cur, rows }), pmax: () => pmaxTab({ brand, win, cur }), ads: () => adsTab({ brand, win, cur }), changes: () => changesTab({ brand, win }) }[tab];
     Promise.resolve(v()).then(n => body.replaceChildren(n), e => body.replaceChildren(stateBox({ kind: 'error', title: 'This tab did not load', text: String((e && e.message) || e), action: 'Retry', onAction: draw })));
   };
-  const tabsCard = card({ title: 'Google Ads', win: winText(win), head: camps.asOf ? staleTag(camps.asOf) : null });
+  const tabsCard = card({ title: 'Google Ads', win: winText(win) });
   tabsCard.append(h('div', { class: 'l7-bar7' }, tabs7({ items: TABS, value: tab, label: 'Google views', onChange: id => { tab = id; setPage({ tab: id === 'campaigns' ? null : id }); draw(); } })), body);
   page.append(tabsCard);
   draw();
