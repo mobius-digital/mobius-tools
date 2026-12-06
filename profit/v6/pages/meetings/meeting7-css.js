@@ -212,5 +212,7 @@ ${S} .mt-fin li { font-size: var(--t2); }
 .mt7s-pull input { width: 20px; height: 20px; margin-top: 2px; accent-color: var(--ink); }
 .mt7s-pull small { display: block; font-size: var(--t1); color: var(--muted); }
 .mt7s a:focus-visible, .mt7s input:focus-visible { outline: none; box-shadow: var(--focus); border-radius: 6px; }
+/* phone: the meeting name gets its own line (stacked rows squeezed it to "Team ..."), date and filed under it */
+@media (max-width: 599px) { .mt7p-list tbody tr { grid-template-columns: minmax(0, 1fr) auto !important; } .mt7p-list tbody tr > :first-child { grid-column: 1 / -1; } .mt7p-name b { white-space: normal; } }
 @media (max-width: 767px) { .l7.mt7p { --gap: 16px; } .mt7p-chips { flex-wrap: nowrap; overflow-x: auto; margin-left: -4px; margin-right: -4px; padding: 2px 4px; scrollbar-width: none; } .mt7p-chips::-webkit-scrollbar { display: none; } .mt7p-chips > * { flex: none; } }
 `;
