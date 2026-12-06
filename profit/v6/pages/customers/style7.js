@@ -27,11 +27,24 @@ const CSS = `
 .cu7-parts > div { display: flex; flex-direction: column; gap: 2px; }
 .cu7-parts span { font-size: 12px; color: var(--muted); }
 .cu7-parts b { font-family: var(--display); font-size: 22px; font-weight: 750; letter-spacing: -.02em; color: var(--ink); font-variant-numeric: tabular-nums; }
+/* the one hero card: the answer gets a warm wash from the figure's corner and sits a plane higher than its neighbours */
+.cu7-hero { isolation: isolate; overflow: hidden; box-shadow: var(--sh-card), 0 30px 70px -34px color-mix(in oklab, var(--ember) 45%, transparent); }
+.cu7-hero::before { content: ''; position: absolute; inset: 0; z-index: -1; pointer-events: none; border-radius: inherit;
+  background: radial-gradient(70% 90% at 0% 100%, color-mix(in oklab, var(--ember) 16%, transparent), transparent 70%), radial-gradient(40% 60% at 12% 60%, color-mix(in oklab, var(--ember) 9%, transparent), transparent 75%); }
+.cu7-hero .cu7-note { margin-top: 10px; }
+/* cohort grid: every month column the same width, so the triangle reads as a grid */
+.cu7 .l7-coh { table-layout: fixed; }
+.cu7 .l7-coh thead th:first-child { width: 128px; } .cu7 .l7-coh thead th:nth-child(2) { width: 96px; }
+@media (max-width: 767px) { .cu7 .l7-coh { width: max(100%, 760px); } }
+/* Chart / Table switch: a 44px hit area on touch, the 28px pill stays */
+@media (pointer: coarse), (max-width: 767px) { .cu7 .l7-view-sw button { position: relative; } .cu7 .l7-view-sw button::after { content: ''; position: absolute; inset: -8px -2px; } }
 /* the controls row above a chart: a switch and chips, wrapping */
 .cu7-ctl { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 0 0 12px; }
 .cu7-ctl .cu7-lbl { font-size: 12px; color: var(--muted); }
 .cu7-pick { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 0 0 14px; }
-.cu7-pick label { font-size: 12px; color: var(--muted); }
+.cu7-pick { align-items: flex-end; }
+.cu7-field { display: flex; flex-direction: column; gap: 6px; }
+.cu7-pick label { font-size: 12px; font-weight: 600; color: var(--muted); }
 /* what to offer next */
 .cu7-ideas { list-style: none; margin: 0; padding: 0 12px; display: grid; gap: 10px; }
 .cu7-ideas { gap: 0; }
@@ -42,8 +55,12 @@ const CSS = `
 .cu7-ideas em { display: inline-block; margin-bottom: 4px; font-style: normal; font-size: 11.5px; font-weight: 600; letter-spacing: .02em; color: var(--muted); }
 .cu7-acts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
 /* how this is counted: a fold, not a card */
-.cu7-fold { margin: 4px 12px 0; font-size: 13px; color: var(--ink-2); }
-.cu7-fold summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; font-weight: 600; color: var(--ink); }
+.cu7-fold { font-size: 13px; color: var(--ink-2); padding: 4px 24px; }
+.cu7-fold summary { cursor: pointer; min-height: 48px; display: flex; align-items: center; gap: 10px; font-weight: 600; color: var(--ink); list-style: none; }
+.cu7-fold summary::-webkit-details-marker { display: none; }
+.cu7-fold summary::before { content: ''; width: 7px; height: 7px; border-right: 2px solid var(--muted); border-bottom: 2px solid var(--muted); transform: rotate(-45deg); transition: transform .18s cubic-bezier(.23,1,.32,1); }
+.cu7-fold[open] summary::before { transform: rotate(45deg); }
+.cu7-fold ul { padding-bottom: 12px; }
 .cu7-fold summary:focus-visible { outline: 2px solid var(--ember, #F26411); outline-offset: 2px; border-radius: 6px; }
 .cu7-fold ul { margin: 0 0 8px; padding-left: 18px; display: grid; gap: 6px; max-width: 80ch; line-height: 1.5; }
 /* overlap: the channel chips in a path */

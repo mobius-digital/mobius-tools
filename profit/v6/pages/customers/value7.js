@@ -57,8 +57,9 @@ function worthCard(ctx, d, t, curve, histWin, costWin) {
     { key: 'label', label: 'Since the first order' }, { key: 'ltv', label: 'Sales per customer', num: true, fmt: money },
     { key: 'customers', label: 'Customers counted', num: true, fmt: v => (v == null ? 'All' : count(v)) }, { key: 'repeat', label: 'Ordered again', num: true, fmt: v => (v == null ? '' : pct(v)) }],
     rows: pts.map(p => ({ label: p.days === 0 ? 'First order' : p.days + ' days', ltv: p.ltv, customers: p.customers, repeat: p.repeat })) };
-  c.append(h('div', { class: 'cu7-worth' }, figBox, h('div', null, withTable(chart, table, { label: 'Sales per customer as' }))));
-  c.append(h('p', { class: 'cu7-note' }, 'Bars: what a customer spent in total by that day, first order included, among customers old enough to have reached it. The line: ad spend over new customers, ' + costWin + '.'));
+  c.classList.add('cu7-hero');
+  c.append(h('div', { class: 'cu7-worth' }, figBox, h('div', null, withTable(chart, table, { label: 'Sales per customer as' }),
+    h('p', { class: 'cu7-note' }, 'Bars: what a customer spent in total by that day, first order included, among customers old enough to have reached it. The line: ad spend over new customers, ' + costWin + '.'))));
   return c;
 }
 
@@ -81,7 +82,7 @@ function timingCard(ctx, d, histWin) {
   const j = d.answer.journey;
   const orders = (j.gap_by_order || []).map(g => +g.order).filter(n => n >= 2 && n <= 4).sort();
   if (!orders.length) return null;
-  const st = { order: orders[0], grain: typeof matchMedia === 'function' && matchMedia('(max-width: 600px)').matches ? 'week' : 'day' };   /* 60 day bars are hairlines on a phone */
+  const st = { order: orders[0], grain: 'week' };   /* weeks first on every screen: 26 bars read at a glance, 60 day bars are hairlines */
   const c = card({ title: 'How long until they order again', win: histWin });
   const say = h('p', { class: 'cu7-say' }), body = h('div'), note = h('p', { class: 'cu7-note' });
   const draw = () => {
@@ -110,7 +111,7 @@ function timingCard(ctx, d, histWin) {
       (tail && tail.value ? '; ' + people(tail.value) + ' (' + pct(tail.value / tm.total) + ') came back later than the chart shows (in the table).' : '.') + (tm.byDay ? '' : ' Day by day shows after the next customer data update; these are 15 day steps.');
   };
   c.append(h('div', { class: 'cu7-ctl' },
-    seg({ items: [{ id: 'day', label: 'Days' }, { id: 'week', label: 'Weeks' }], value: st.grain, label: 'Show by', onChange: v => { st.grain = v; draw(); } }),
+    seg({ items: [{ id: 'week', label: 'Weeks' }, { id: 'day', label: 'Days' }], value: st.grain, label: 'Show by', onChange: v => { st.grain = v; draw(); } }),
     orders.length > 1 ? seg({ items: orders.map(n => ({ id: String(n), label: nth(n) + ' order' })), value: String(st.order), label: 'Which order', onChange: v => { st.order = +v; draw(); } }) : null),
     say, body, note);
   draw();
@@ -132,8 +133,8 @@ function nextCard(ctx, d, histWin) {
     const label = st.by === 'category' ? 'First order had' : 'First product';
     pickBox.replaceChildren(
       pj0.hasCategories ? seg({ items: [{ id: 'product', label: 'Products' }, { id: 'category', label: 'Categories' }], value: st.by, label: 'Group by', onChange: v => { st.by = v; st.key = null; draw(); } }) : null,
-      h('label', { for: 'cu7-first' }, label),
-      select7({ id: 'cu7-first', value: row.key, label, options: pj.rows.map(r => ({ value: r.key, label: r.name, note: count(r.customers) + ' first-time buyers' + (r.cameBack != null ? ', ' + count(r.cameBack) + ' came back' : '') })), onChange: v => { st.key = v; draw(); } }).el);
+      h('div', { class: 'cu7-field' }, h('label', { for: 'cu7-first' }, label),
+      select7({ id: 'cu7-first', value: row.key, label, options: pj.rows.map(r => ({ value: r.key, label: r.name, note: count(r.customers) + ' first-time buyers' + (r.cameBack != null ? ', ' + count(r.cameBack) + ' came back' : '') })), onChange: v => { st.key = v; draw(); } }).el));
     say.textContent = journeySentence(row, st.by);
     const next = row.next.slice(0, 5);
     body.replaceChildren(next.length && !(row.cameBack != null && row.cameBack < MIN_BACK)
@@ -209,6 +210,6 @@ export function renderV7(el, ctx, d) {
   const lines = [...countedLines(d.answer),
     'Repeat rate counts customers with 2 or more orders. The share of sales from returning customers counts orders, not people.',
     'Cost to win: ad spend on every platform over new customers. The worth card uses the last 90 days; the tile row uses the range.'];
-  page.append(h('details', { class: 'cu7-fold' }, h('summary', null, 'How this is counted'), h('ul', null, lines.map(l => h('li', null, l)))));
+  put(h('details', { class: 'cu7-fold l7-card' }, h('summary', null, 'How this is counted'), h('ul', null, lines.map(l => h('li', null, l)))), 12);
   el.append(page);
 }
