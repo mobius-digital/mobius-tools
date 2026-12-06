@@ -316,6 +316,8 @@ export function sheet7({ title, body, wide = false, onClose } = {}) {
     document.body.append(SCRIM, SHEET);
     SCRIM.addEventListener('click', closeSheet);
     document.addEventListener('keydown', e => { if (e.key === 'Escape' && SHEET.classList.contains('on')) closeSheet(); });
+    /* a sheet belongs to its page: leaving the page closes it */
+    addEventListener('hashchange', () => { if (SHEET.classList.contains('on')) closeSheet(); });
   }
   LAST_FOCUS = document.activeElement;
   const grab = h('button', { type: 'button', class: 'l7-grab', 'aria-label': 'Close' }, h('i'), h('i'));
