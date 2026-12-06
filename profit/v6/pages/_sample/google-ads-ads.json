@@ -1,0 +1,85 @@
+{
+ "act_id": "brand_northlake_golf",
+ "ads": [
+  {
+   "name": "Brand RSA 1",
+   "type": "RESPONSIVE_SEARCH_AD",
+   "campaign": "Brand Search",
+   "ad_group": "Brand",
+   "headlines": [
+    {
+     "text": "Northlake Golf, Official Site"
+    },
+    {
+     "text": "Milled Wedges, Free Fitting"
+    },
+    {
+     "text": "Shop the Black Friday Deals"
+    }
+   ],
+   "strength": "EXCELLENT",
+   "spend": 980,
+   "clicks": 540,
+   "conversions": 58,
+   "value": 5050
+  },
+  {
+   "name": "Brand RSA 2",
+   "type": "RESPONSIVE_SEARCH_AD",
+   "campaign": "Brand Search",
+   "ad_group": "Brand",
+   "headlines": [
+    {
+     "text": "Wedges Built in Michigan"
+    },
+    {
+     "text": "30 Day Play Guarantee"
+    }
+   ],
+   "strength": "GOOD",
+   "spend": 220,
+   "clicks": 120,
+   "conversions": 12,
+   "value": 1050
+  },
+  {
+   "name": "Wedges RSA",
+   "type": "RESPONSIVE_SEARCH_AD",
+   "campaign": "Search | Wedges",
+   "ad_group": "Wedges",
+   "headlines": [
+    {
+     "text": "Spin That Stops on a Dime"
+    },
+    {
+     "text": "Milled Face Wedges"
+    }
+   ],
+   "strength": "AVERAGE",
+   "spend": 0,
+   "clicks": 0,
+   "conversions": 0,
+   "value": 0
+  }
+ ],
+ "asset_groups": [
+  {
+   "name": "Holiday gifts",
+   "campaign": "PMax | All products",
+   "strength": "GOOD",
+   "spend": 1650,
+   "clicks": 610,
+   "conversions": 31,
+   "value": 2650
+  },
+  {
+   "name": "Wedges",
+   "campaign": "PMax | All products",
+   "strength": "EXCELLENT",
+   "spend": 1150,
+   "clicks": 420,
+   "conversions": 24,
+   "value": 2140
+  }
+ ]
+}

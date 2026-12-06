@@ -18,15 +18,21 @@ const PEOPLE = [
   person(['2026-01-06', ['towel']], ['2026-03-01', ['protect']]),         // second order only a gift: came back, nothing next
   person(['2025-12-20', ['glove'], 0], ['2026-01-07', ['towel'], 0]),     // only $0 orders (creator samples): out
 ];
+ok('a 2nd order whose carts carried the 1st order over counts only the new products', () => {
+  const f = P.productFlow([person(['2026-01-01', ['wedge']], ['2026-01-20', ['wedge', 'glove']]), person(['2026-01-02', ['wedge']], ['2026-01-25', ['wedge']])], { isGift: () => false });
+  const w = f.products.find(p => p.id === 'wedge');
+  assert.equal(w.came_back, 2);
+  assert.deepEqual(w.next.map(x => [x.id, x.customers, x.same]), [['glove', 1, false]]);
+});
 const opts = { isGift: id => id === 'protect', typeOf: id => ({ wedge: 'WEDGES', glove: 'Glove', towel: 'Towel' })[id] };
 
-ok('products: customers, came back, median days, next ranked, the same product flagged', () => {
+ok('products: customers, came back, median days, next ranked, only what is new in the 2nd order', () => {
   const f = P.productFlow(PEOPLE, opts);
   const w = f.products.find(p => p.id === 'wedge');
   assert.equal(w.customers, 4);
   assert.equal(w.came_back, 3);
   assert.equal(w.median_days, 30);                              // 30, 40, 10
-  assert.deepEqual(w.next.map(x => [x.id, x.customers, x.median_days, x.same]), [['glove', 2, 35, false], ['towel', 1, 40, false], ['wedge', 1, 10, true]]);
+  assert.deepEqual(w.next.map(x => [x.id, x.customers, x.median_days, x.same]), [['glove', 2, 35, false], ['towel', 1, 40, false]]);
   assert.equal(w.category, 'Wedges');
   const t = f.products.find(p => p.id === 'towel');
   assert.deepEqual([t.customers, t.came_back, t.next.length], [1, 1, 0]);
@@ -42,7 +48,7 @@ ok('$0 orders are dropped first: a free sample is never a first order, a $0 repl
 ok('categories: by store product type, an untyped product reads No category, none typed means no category view', () => {
   const f = P.productFlow(PEOPLE, opts);
   assert.deepEqual(f.categories[0].name, 'Wedges');
-  assert.deepEqual(f.categories[0].next.map(x => x.name), ['Glove', 'Towel', 'Wedges']);
+  assert.deepEqual(f.categories[0].next.map(x => x.name), ['Glove', 'Towel']);
   assert.deepEqual(P.productFlow(PEOPLE, { isGift: opts.isGift }).categories, []);
   const g = P.productFlow([person(['2026-01-01', ['wedge']], ['2026-01-05', ['mystery']])], opts);
   assert.equal(g.categories[0].next[0].name, P.NO_CATEGORY);

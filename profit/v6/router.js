@@ -18,6 +18,7 @@ import { attribution } from './sources.js';
 import { modeFor } from './modes.js';
 import { afterShow } from './prefetch.js';
 import { stopAdMedia } from './kit/admedia.js';
+import { isV7 } from './look.js';
 
 let SHELL = null;          // shell.js, or null (then a plain frame)
 let current = null, currentCtx = null, currentFrame = null, ticket = 0, mod = null;
@@ -196,7 +197,9 @@ async function showPage(route, { soft = false } = {}) {
   const my = ++ticket, t0 = Date.now();
   if (mod && mod.cleanup) { try { mod.cleanup(); } catch {} }
   mod = null;
-  const line = lineOf(route.line, brandBySlug(route.brand)), tabDef = line.tabs.find(t => t.id === route.tab) || line.tabs[0];
+  const line = lineOf(route.line, brandBySlug(route.brand)), tabDef = line.tabs.find(t => t.id === route.tab)
+    /* v7: an Ads platform the brand has not connected opens its own page (the not-connected state), as normalise() promises */
+    || (isV7() && line.id === 'ads' && AD_PLATFORMS.find(p => p.id === route.tab)) || line.tabs[0];
   let m, failed = null;
   try { m = await importPage(line.id, tabDef.id); } catch (e) { m = null; failed = e; }
   if (my !== ticket) return;
