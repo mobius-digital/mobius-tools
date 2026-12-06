@@ -213,7 +213,7 @@ await ok('every store v7 rule sits under .st7 (style7.js); no dashes in the new 
   css.replace(/([^{}]+)\{[^{}]*\}/g, (_, sel) => { sels.push(sel.trim()); return ''; });
   const flat = sels.map(x => x.replace(/^@media[^{]*/, '').trim()).filter(Boolean);
   assert.ok(flat.length > 15);
-  for (const sel of flat) for (const one of sel.split(',')) assert.match(one.trim(), /^(\.l7\.st7|\.st7)/, one);
+  for (const sel of flat) for (const one of sel.split(',')) assert.match(one.trim(), /^(\.l7\.st7|\.st7|\.l7-sheet \.st7)/, one);
   const dash = new RegExp(String.fromCharCode(0x2014) + '|' + String.fromCharCode(0x2013));
   for (const f of ['pages/store/sales7.js', 'pages/store/style7.js', 'pages/store/v7parts.js', 'pages/store/model.js', 'tests/storesales-v7.mjs']) assert.doesNotMatch(src(f), dash, f);
 });

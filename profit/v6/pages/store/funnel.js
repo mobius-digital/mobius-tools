@@ -52,7 +52,7 @@ export function renderFunnel7(el, ctx, f) {
       cmp ? { key: 'prevRate', label: 'Of sessions, period before', num: true, fmt: v => (okN(v) ? pct(v) : '') } : null].filter(Boolean), rows }));
   if (cmp) {
     const o = steps.find(s => s.id === 'orders');
-    if (o && okN(o.rate) && okN(o.prevRate)) c.append(h('p', { class: 'st7-note' }, 'Conversion ' + pct(o.rate) + ' ' + cmpWords(ctx.compare) + ' at ' + pct(o.prevRate) + '.'));
+    if (o && okN(o.rate) && okN(o.prevRate)) c.append(h('p', { class: 'st7-note' }, 'Conversion ' + pct(o.rate) + ', against ' + pct(o.prevRate) + ' ' + cmpWords(ctx.compare).replace(/^vs /, '') + '.'));
   }
   if (f.via === 'pixel') c.append(h('p', { class: 'st7-note' }, (f.source && f.source.note ? f.source.note : 'Google Analytics is not connected, so visits come from the Triple Whale pixel') + '.'));
   else c.append(h('p', { class: 'st7-note' }, 'Each step counts sessions that reached it, so every bar is a share of the first.'));

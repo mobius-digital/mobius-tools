@@ -117,7 +117,14 @@ export const btn = (label, { kind = '', onClick, aria, icon, disabled } = {}) =>
 
 /* ---------- the one chart tooltip ---------- */
 let TIP = null;
-function tipEl() { if (!TIP) { TIP = h('div', { class: 'l7-tip', role: 'status', 'aria-live': 'polite' }); document.body.append(TIP); } return TIP; }
+function tipEl() {
+  if (!TIP) {
+    TIP = h('div', { class: 'l7-tip', role: 'status', 'aria-live': 'polite' }); document.body.append(TIP);
+    /* a tooltip never outlives its page or a scroll (the pointer may not move after a route change) */
+    addEventListener('hashchange', hideTip); addEventListener('scroll', hideTip, { passive: true, capture: true });
+  }
+  return TIP;
+}
 /** Show the tooltip beside a point (x, y in viewport px). parts: { t: title, v: value, s: sub }. */
 export function showTip(x, y, { t, v, s } = {}) {
   const el = tipEl();
@@ -208,7 +215,7 @@ export function barChart({ points = [], axis = v => String(v), legend = null, be
     period and a crosshair that follows the pointer or the finger. */
 export function heroLine({ cur = [], prev = [], legend = ['This period', 'Last period'], from = '', to = '', fmt = v => String(v), axis } = {}) {
   const n = cur.length;
-  const top = niceTop(Math.max(...cur.map(p => +p.value || 0), ...prev.map(p => +p.value || 0), 1)); // a round top, so the three axis lines read as round numbers
+  const top = niceTop(Math.max(...cur.map(p => +p.value || 0), ...prev.map(p => +p.value || 0), 0)); // the data's own top (a 2% rate draws to 2.5%, not 100%); all zero draws to 1 // a round top, so the three axis lines read as round numbers
   const X = i => (n <= 1 ? 50 : (i / (n - 1)) * 100), Y = v => 100 - ((+v || 0) / top) * 100;
   const path = arr => arr.map((p, i) => (i ? 'L' : 'M') + X(i).toFixed(2) + ' ' + Y(p.value).toFixed(2)).join(' ');
   const svg = `<svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">${n > 1 ? `<path class="sa" d="${path(cur)} L100 100 L0 100 Z"/>` : ''}${prev.length > 1 ? `<path class="sp" d="${path(prev.slice(0, n))}"/>` : ''}${n > 1 ? `<path class="sl" d="${path(cur)}"/>` : ''}</svg>`;

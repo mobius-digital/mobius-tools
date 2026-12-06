@@ -22,6 +22,8 @@ import { bucketRatio, bucketize } from '../../kit/grain.js';
 import { addStore7Css } from './style7.js';
 
 const visits = v => (okN(v) ? count(v) : 'No visits');
+const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const dayName = d => (d && /^\d{4}-\d\d-\d\d/.test(d) ? MON[+d.slice(5, 7) - 1] + ' ' + +d.slice(8, 10) : d || '');
 const rateTxt = v => (okN(v) ? pct(v) : 'No visits');
 
 /** The four tiles. Changes show only with the compare on and a period before to read. */
@@ -75,7 +77,8 @@ function devicesCard(ctx, f) {
 /** The page's preview: its picture and title from the worker (stores refuse to be framed), or the address alone. */
 function previewBox(ctx, url, r) {
   const box = h('div', { class: 'st7-prev' });
-  const text = (title, site) => h('div', null, h('h4', null, title || pageName(r)), h('p', null, url || r.page), site ? h('p', null, site) : null,
+  /* the sheet's own title is the page name: the preview names the page only when the store calls it something else */
+  const text = (title, site) => h('div', null, title && title.trim().toLowerCase() !== pageName(r).trim().toLowerCase() ? h('h4', null, title) : null, h('p', null, url || r.page), site ? h('p', null, site) : null,
     url ? h('a', { class: 'st7-link', href: url, target: '_blank', rel: 'noopener noreferrer' }, 'Open the page') : h('p', null, 'The store address is not known yet, so the page cannot open from here.'));
   box.style.gridTemplateColumns = 'minmax(0, 1fr)';
   box.append(text());
@@ -112,9 +115,9 @@ export function openPage7(ctx, d, r) {
     clearTimeout(t);
     const days = (x && x.days) || [];
     if (days.length < 2) { daysBox.replaceChildren(h('p', { class: 'st7-note' }, r.gaPage ? 'No day by day numbers for this page in these dates.' : 'This page is not in the Google Analytics landing pages for these dates.')); return; }
-    const cur = days.map(p => ({ label: p.date, value: okN(p.sessions) ? +p.sessions : null }));
+    const cur = days.map(p => ({ label: dayName(p.date), value: okN(p.sessions) ? +p.sessions : null }));
     daysBox.replaceChildren(withTable(lineChart({ cur, prev: [], fmt: count, axis: count, from: cur[0].label, to: cur[cur.length - 1].label, legend: ['Sessions', ''] }),
-      { cols: [{ key: 'date', label: 'Day', sort: false }, { key: 'sessions', label: 'Sessions', num: true, fmt: visits, keep: true }, { key: 'orders', label: 'Orders', num: true, fmt: count, keep: true }], rows: days }));
+      { cols: [{ key: 'date', label: 'Day', sort: false, fmt: dayName }, { key: 'sessions', label: 'Sessions', num: true, fmt: visits, keep: true }, { key: 'orders', label: 'Orders', num: true, fmt: count, keep: true }], rows: days }));
   }).catch(() => { clearTimeout(t); daysBox.replaceChildren(stateBox({ kind: 'error', title: 'The days did not load', text: 'Open the page again to retry.' })); });
   return { url };
 }

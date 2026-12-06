@@ -149,7 +149,7 @@ function hoursCard(ctx, d) {
   const winText = (day.today ? 'Today so far, ' : dow(date) + ', ') + md(date) + (one ? '' : ' (the last day of the range)') + ', store time';
   const c = card({ title, win: winText, answer });
   const legend = [h('span', null, h('i', { class: 'sw' }), 'Sales in the hour'), h('span', null, h('i', { class: 'sb' }), 'Busiest hour')];
-  const chart = barChart({ points, axis: short, legend, bestLabel: 'Busiest', height: isPhone() ? 200 : 240, labelEvery: isPhone() ? 4 : 2 });
+  const chart = barChart({ points, axis: short, legend, bestLabel: 'Busiest', height: isPhone() ? 200 : 240, labelEvery: isPhone() ? 4 : 3 });
   c.append(withTable(chart, { cols: [{ key: 'h', label: 'Hour', sort: false }, { key: 'v', label: 'Store sales', num: true, fmt: money, keep: true }, { key: 's', label: 'Ad spend', num: true, fmt: money, keep: true }],
     rows: points.map((p, i) => ({ h: hourName(i), v: p.next ? null : p.value, s: okN(spend[i]) ? spend[i] : null })), total: { h: 'Total', v: total, s: spend.reduce((a, v) => a + (okN(v) ? +v : 0), 0) || null } }));
   if (!one) c.append(h('p', { class: 'st7-note' }, 'Pick one day at the top to see any other day by the hour.'));
@@ -172,8 +172,8 @@ function walkCard(ctx, d) {
     hasPrev ? { key: 'prev', label: 'Before', num: true, fmt: signed, sort: false } : null].filter(Boolean);
   c.append(table7({ cols, rows, total: { label: 'Store sales', value: w.total, share: w.totalPctOfGross, prev: hasPrev ? w.prevTotal : null }, density: 'compact' }));
   const notes = [ruleOk ? 'Equals the Store sales number above.' : 'Off from the Store sales number above by ' + money(Math.abs((w.total || 0) - (s.value || 0))) + '.',
-    ...w.rows.filter(r => r.note).map(r => r.note), 'Store sales: ' + w.includes, w.compareNote].filter(Boolean);
-  c.append(h('p', { class: 'st7-note' + (ruleOk ? '' : ' off') }, notes.join(' ').replace(/\.?$/, '.')));
+    ...w.rows.filter(r => r.note).map(r => r.note), 'Store sales: ' + w.includes, w.compareNote].filter(Boolean).map(t => String(t).replace(/\.?\s*$/, '.'));
+  c.append(h('p', { class: 'st7-note' + (ruleOk ? '' : ' off') }, notes.join(' ')));
   return c;
 }
 
@@ -197,7 +197,7 @@ export function renderSalesV7(el, ctx, d) {
     const online = mixed ? { ...s, series: onlineSales(d.aov.series, d.orders.series), compareSeries: d.aov.compareSeries && d.orders.compareSeries ? onlineSales(d.aov.compareSeries, d.orders.compareSeries) : null } : s;
     const o = partCard(ctx, d.orders, seriesAt(d.orders, g, win), count, shortCount, mixed ? 'Orders, online store only' : 'Orders');
     const a = partCard(ctx, d.aov, ratioAt(online, d.orders, g, win), cents, short, mixed ? 'AOV, online store only' : 'AOV');
-    if (o || a) rows.append(h('div', { class: 'st7-pair' + (o && a ? '' : ' one') }, o, a));
+    [o, a].filter(Boolean).forEach(x => rows.append(x));
   }
   const br = d.orders && d.orders.breakdown && Array.isArray(d.orders.breakdown.rows) ? d.orders.breakdown.rows.filter(r => r.id === 'new' || r.id === 'returning') : [];
   const nrParts = br.map(r => ({ id: r.id, label: r.id === 'new' ? 'New customers' : 'Returning customers', value: r.value, color: r.id === 'new' ? 'color-mix(in oklab, var(--ink) 72%, var(--surface))' : 'color-mix(in oklab, var(--ink) 30%, var(--surface))' }));

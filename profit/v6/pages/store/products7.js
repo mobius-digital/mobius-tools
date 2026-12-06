@@ -43,7 +43,7 @@ export function openProduct7(ctx, r, stock) {
     ['Stock', s ? statusOf(s.status).word : stock.stateNote || 'No stock feed connected'],
     s ? ['On hand', count(s.onHand)] : null,
     s ? ['Days left', s.daysLeft == null ? 'Not selling' : count(s.daysLeft)] : null,
-    s ? ['Next restock', s.restock ? md(s.restock) + (s.incoming ? ', ' + count(s.incoming) + ' units' : '') : 'None placed'] : null,
+    s ? ['Next restock', s.restock ? md(s.restock) + (s.incoming ? ' (' + count(s.incoming) + ' units)' : '') : 'None placed'] : null,
     okN(r.adSpend30) ? ['Meta spend, last 30 days', money(r.adSpend30)] : null,
   ].filter(Boolean);
   const adsBox = h('div', { class: 'st7-ads' });
@@ -76,7 +76,7 @@ export function renderProductsV7(el, ctx, d, { rows: base }) {
 
   /* the one tile row */
   const tiles = [
-    tile({ label: 'Products with a sale', value: products.sold, fmt: count, src: 'tw', sub: h('div', { class: 'l7-wn' }, 'Of the top ' + products.rows.length + ' in the store read') }),
+    tile({ label: 'Products with a sale', value: products.sold, fmt: count, src: 'tw', sub: h('div', { class: 'l7-wn' }, 'Out of ' + products.rows.length + ' products read') }),
     tile({ label: 'Top product share', value: top ? top.share : null, fmt: pct, src: 'tw', sub: h('div', { class: 'l7-wn' }, top ? top.title : 'No sales yet'),
       onClick: top ? () => { const r = rows.find(x => x.title === top.title); if (r) open(r); } : null, aria: top ? 'Top product share, ' + pct(top.share) + ', ' + top.title + '. Open it' : null }),
     feed ? tile({ label: 'Low or out', value: stock.lowOrOut, fmt: count, src: 'shopify', sub: h('div', { class: 'l7-wn' }, `${stock.out} out, ${stock.low} under ${L} days left`) }) : null,
@@ -88,7 +88,7 @@ export function renderProductsV7(el, ctx, d, { rows: base }) {
   /* what sold most */
   const say = productsSentence(products, feed ? stock : null, { money, pct });
   const sold = rows.filter(r => okN(r.sales) && +r.sales > 0).slice(0, TOP);
-  const c = card({ title: 'What sold most', win: win.dates + ' · ' + (products.note || 'Triple Whale orders'), answer: say, cls: 'st7-main' });
+  const c = card({ title: 'What sold most', win: win.dates, answer: say, cls: 'st7-main' });
   const tableCols = [
     { key: 'title', label: 'Product' },
     { key: 'sales', label: 'Sales', num: true, fmt: v => (okN(v) ? money(v) : 'No sales'), keep: true },
@@ -105,7 +105,7 @@ export function renderProductsV7(el, ctx, d, { rows: base }) {
       tip: { t: r.title, v: money(r.sales), s: [okN(r.orders) ? count(r.orders) + ' orders' : null, adsOk ? 'Meta ' + spendText(r) + ' in 30 days' : null, 'Press to open'].filter(Boolean).join(' · ') } })) });
     c.append(withTable(bars, { cols: tableCols, rows, sortKey: 'sales', onRow: open }));
   } else c.append(stateBox({ kind: 'empty', title: 'No product sold in these dates', text: products.stateNote || 'Pick a longer range at the top.' }));
-  if (!feed) c.append(h('p', { class: 'st7-note' }, 'Stock: ' + (stock.stateNote || 'no stock feed connected') + '.'));
+  c.append(h('p', { class: 'st7-note' }, ['Sales from Triple Whale orders' + (products.note ? ' (' + String(products.note).replace(/^About:\s*/i, '').replace(/\.$/, '') + ')' : '') + '.', feed ? null : 'Stock: ' + (stock.stateNote || 'no stock feed connected') + '.'].filter(Boolean).join(' ')));
   cards.append(c);
 
   /* what runs out first */
@@ -117,7 +117,6 @@ export function renderProductsV7(el, ctx, d, { rows: base }) {
       { key: 'title', label: 'Product' },
       { key: 'statusWord', label: 'Stock', fmt: (v, r) => statusOf(r.status).word, keep: true },
       { key: 'daysLeft', label: 'Days left', num: true, fmt: (v, r) => daysText(r), keep: true },
-      { key: 'restock', label: 'Next restock', fmt: (v, r) => (r.restock ? md(r.restock) + (r.incoming ? ', ' + count(r.incoming) : '') : 'None placed') },
       adsOk ? { key: 'adSpend30', label: 'Meta spend, 30 days', num: true, fmt: (v, r) => spendText(r) } : null].filter(Boolean), rows: low }));
     cards.append(lc);
   }
