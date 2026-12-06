@@ -105,7 +105,8 @@ export function renderProductsV7(el, ctx, d, { rows: base }) {
       tip: { t: r.title, v: money(r.sales), s: [okN(r.orders) ? count(r.orders) + ' orders' : null, adsOk ? 'Meta ' + spendText(r) + ' in 30 days' : null, 'Press to open'].filter(Boolean).join(' · ') } })) });
     c.append(withTable(bars, { cols: tableCols, rows, sortKey: 'sales', onRow: open }));
   } else c.append(stateBox({ kind: 'empty', title: 'No product sold in these dates', text: products.stateNote || 'Pick a longer range at the top.' }));
-  c.append(h('p', { class: 'st7-note' }, ['Sales from Triple Whale orders' + (products.note ? ' (' + String(products.note).replace(/^About:\s*/i, '').replace(/\.$/, '') + ')' : '') + '.', feed ? null : 'Stock: ' + (stock.stateNote || 'no stock feed connected') + '.'].filter(Boolean).join(' ')));
+  const about = products.note ? String(products.note).replace(/^About:\s*/i, '').replace(/\.$/, '') : '';
+  c.append(h('p', { class: 'st7-note' }, ['Sales from Triple Whale orders.', about ? about.charAt(0).toUpperCase() + about.slice(1) + '.' : null, feed ? null : 'Stock: ' + (stock.stateNote || 'no stock feed connected') + '.'].filter(Boolean).join(' ')));
   cards.append(c);
 
   /* what runs out first */
