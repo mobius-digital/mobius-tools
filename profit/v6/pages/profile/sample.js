@@ -1,5 +1,6 @@
 /* Profile in the sample world: the answers of GET /api/me/delivery (the team list and the client list, the same
-   catalogs as v5's sample), GET /api/me/prefs and GET /api/automations, kept in this tab so a tap reads back.
+   catalogs as v5's sample), GET /api/me/prefs and GET /api/automations, kept in this tab
+   (sessionStorage, like the Notes sample) so a tap reads back and a reload keeps it; nothing leaves the browser.
    sampleApply(name, body) is the sample side of me.delivery and me.prefs. Every name is invented. */
 
 import { APP_NAME } from '../../config.js';
@@ -13,8 +14,11 @@ const CLIENT_NOTIFY = {"preset": "urgent_brief", "channels": {"slack_dm": false,
 const fill = cat => JSON.parse(JSON.stringify(cat).split('@@INAPP@@').join(IN_APP));
 const copy = v => JSON.parse(JSON.stringify(v));
 
+const KEY = 'lx6_sample_profile';
+const load = () => { try { const v = JSON.parse(sessionStorage.getItem(KEY) || 'null'); return v && v.team && v.client && v.prefs ? v : null; } catch { return null; } };
+const keep = () => { try { sessionStorage.setItem(KEY, JSON.stringify(S)); } catch {} };
 let S = null;
-const state = () => S || (S = {
+const state = () => S || (S = load()) || (S = {
   team: { ok: true, email: 'sam@example.com', notify: copy(TEAM_NOTIFY), catalog: fill(TEAM_CATALOG) },
   client: { ok: true, email: 'pat@example.com', notify: copy(CLIENT_NOTIFY), catalog: fill(CLIENT_CATALOG), brands: [{ id: 'brand_northlake_golf', name: 'Northlake Golf' }] },
   prefs: { morning_dm: true, nudge: {}, home_tiles: [] },
@@ -23,6 +27,7 @@ const state = () => S || (S = {
 /** Tests: start again. offPreset: true serves a catalog that lists a real Off preset (PR 387). */
 export function resetProfileSample({ offPreset = false } = {}) {
   S = null;
+  try { sessionStorage.removeItem(KEY); } catch {}
   if (offPreset) for (const k of ['team', 'client']) state()[k].catalog.presets.splice(3, 0, { id: 'off', name: 'Off', sub: 'Nothing leaves the app.' });
   return state();
 }
@@ -34,7 +39,7 @@ export const sampleAutomations = () => copy(state().automations);
 /** The sample side of a write. -> the answer the worker would give. */
 export function sampleApply(name, body = {}, { client = false } = {}) {
   const st = state();
-  if (name === 'me.prefs') { Object.assign(st.prefs, body.morning_dm != null ? { morning_dm: !!body.morning_dm } : {}); return { ok: true, prefs: copy(st.prefs) }; }
+  if (name === 'me.prefs') { Object.assign(st.prefs, body.morning_dm != null ? { morning_dm: !!body.morning_dm } : {}); keep(); return { ok: true, prefs: copy(st.prefs) }; }
   if (name === 'me.delivery') {
     const d = st[client ? 'client' : 'team'], types = d.catalog.types, n = (body && body.notify) || {};
     let cur = normalNotify(d.notify, types);
@@ -43,6 +48,7 @@ export function sampleApply(name, body = {}, { client = false } = {}) {
     if (n.channels) cur = applyChannels(cur, types, n.channels);
     if (n.preset === 'custom' && n.types) cur = { preset: 'custom', channels: cur.channels, types: { ...cur.types, ...n.types } };
     d.notify = cur;
+    keep();
     return { ok: true, notify: copy(cur), catalog: copy(d.catalog) };
   }
   return { ok: true, sample: true };

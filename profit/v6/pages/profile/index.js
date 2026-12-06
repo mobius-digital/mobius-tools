@@ -229,7 +229,7 @@ export default {
     const [dl, au, pr] = await Promise.all([delivery({ preview, client, brandId: (ctx.brand || s.brands[0] || {}).id }), client || preview ? { data: null } : automations(), client || preview ? { data: null } : prefs()]);
     /* the morning line DM: remembered so Off can bring it back (v5 profile/settings.js:59-60) */
     const morning = pr.data && pr.data.prefs ? !!pr.data.prefs.morning_dm : null;
-    return { delivery: dl.data ? { ...dl.data, preview } : null, error: dl.error, power: au.data ? au.data.power : null, morning };
+    return { delivery: dl.data ? { ...dl.data, preview } : null, error: dl.error, power: au.data ? au.data.power : null, canPower: au.data ? !!au.data.can_power : null, morning };
   },
   render: draw,
 };
