@@ -14,6 +14,11 @@ const CSS = `
 
 /* All brands: the MER bars; the goal is a dashed tick at 100% of goal; under goal tinted, at goal ember */
 .ag7-mer .l7-rank-t { position: relative; }
+@media (min-width: 601px) { .ag7-mer .l7-rank-r { grid-template-columns: minmax(160px, 220px) minmax(0, 1fr) auto; } }
+.ag7-mer .l7-rank-l b { white-space: normal; }
+.ag7-warn.in { margin: 0 12px 12px; }
+.ag7-mer li.nodata .l7-rank-t::after { display: none; }
+.ag7-mer li.nodata .l7-rank-v { color: var(--muted); font-weight: 500; }
 .ag7-mer .l7-rank-t::after { content: ''; position: absolute; top: -3px; bottom: -3px; left: var(--goal-at, 100%); border-left: 2px dashed var(--ink-2); opacity: .55; pointer-events: none; }
 .ag7-mer li.under .l7-rank-t i { background: color-mix(in oklab, var(--bad) 70%, var(--surface)); }
 .ag7-mer li.at .l7-rank-t i { background: linear-gradient(90deg, var(--ember-hi), var(--ember-lo)); }
@@ -39,6 +44,7 @@ const CSS = `
 .ag7-kt.on { box-shadow: 0 0 0 2px var(--ember) inset; }
 .ag7-kt.on .l7-lbl span { color: var(--ink); }
 @media (max-width: 1100px) { .ag7-tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 900px) { .ag7-tiles.four { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 560px) { .ag7-tiles, .ag7-tiles.four { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 
 .ag7-seg { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 12px; }
@@ -61,6 +67,7 @@ const CSS = `
 
 /* a list of rows: what it is on the left, the buttons on the right, on the same line */
 .ag7-rows { display: flex; flex-direction: column; margin-top: 4px; padding: 0 12px; container-type: inline-size; }
+.ag7-rows.two > .ag7-row { align-items: start; }
 .ag7-rows.two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 32px; }
 @media (max-width: 980px) { .ag7-rows.two { grid-template-columns: minmax(0, 1fr); } }
 .ag7-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 8px 16px; padding: 16px 0; border-top: 1px solid var(--line); }
@@ -124,6 +131,16 @@ a.l7-btn { text-decoration: none; display: inline-flex; align-items: center; jus
 .ag7-steps { display: flex; flex-wrap: wrap; gap: 6px; }
 .ag7-step { display: inline-flex; align-items: center; gap: 4px; height: 26px; padding: 0 10px; border-radius: var(--r-pill); font-size: var(--t1); font-weight: 600; background: color-mix(in oklab, var(--ink) 6%, transparent); color: var(--muted); }
 .ag7-step.done { background: var(--good-bg); color: var(--good); }
+/* setup as one stepped line: done steps ember, joined by a rule */
+.ag7-steps.line { gap: 0; align-items: center; }
+.ag7-steps.line .ag7-step { background: none; padding: 0; height: 24px; color: var(--muted); }
+.ag7-steps.line .ag7-step::before { content: ''; width: 10px; height: 10px; border-radius: 50%; border: 2px solid var(--line-strong); margin-right: 6px; flex: none; }
+.ag7-steps.line .ag7-step.done { color: var(--ink); }
+.ag7-steps.line .ag7-step.done::before { background: var(--ember); border-color: var(--ember); }
+.ag7-steps.line .ag7-step .ic { display: none; }
+.ag7-steps.line .ag7-step + .ag7-step::after { content: none; }
+.ag7-steps.line .ag7-sep { width: 18px; height: 2px; margin: 0 6px; background: var(--line); border-radius: 1px; }
+.ag7-steps.line .ag7-sep.done { background: var(--ember); }
 .ag7-step .ic { width: 13px; height: 13px; }
 .ag7-people { display: flex; flex-direction: column; padding: 0 12px; }
 .ag7-sheet .ag7-people { padding: 0; }

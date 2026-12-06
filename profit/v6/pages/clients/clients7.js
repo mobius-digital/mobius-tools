@@ -30,11 +30,14 @@ function steps(o) {
   if (!o) return null;
   const sp = o.sign_pay || {}, c = o.connect || {}, b = o.brief || {}, a = o.assets || {};
   const st = (done, text) => h('span', { class: 'ag7-step' + (done ? ' done' : '') }, done ? ic('check') : null, text);
-  return h('div', { class: 'ag7-steps', role: 'list', 'aria-label': 'Setup steps' },
-    sp.used !== false ? st(!!sp.signed, sp.signed ? 'Signed' : 'Not signed') : null, sp.used !== false ? st(!!sp.paid, sp.paid ? 'Paid' : 'Not paid') : null,
+  const list = [sp.used !== false ? st(!!sp.signed, 'Signed') : null, sp.used !== false ? st(!!sp.paid, 'Paid') : null,
     c.total ? st(c.done >= c.total, 'Connected ' + (c.done || 0) + ' of ' + c.total) : null,
     b.total ? st(b.answered >= b.total, 'Brief ' + (b.answered || 0) + ' of ' + b.total) : null,
-    st(!!a.linked, a.linked ? 'Assets in' : 'No assets yet'));
+    st(!!a.linked, 'Assets in')].filter(Boolean);
+  /* one stepped line: a dot per step (ember when done) joined by a short rule, ember up to the last done step */
+  const kids = [];
+  list.forEach((el, i) => { if (i) kids.push(h('i', { class: 'ag7-sep' + (el.classList.contains('done') && list[i - 1].classList.contains('done') ? ' done' : ''), 'aria-hidden': 'true' })); el.setAttribute('role', 'listitem'); el.setAttribute('aria-label', el.textContent + (el.classList.contains('done') ? ', done' : ', not yet')); kids.push(el); });
+  return h('div', { class: 'ag7-steps line', role: 'list', 'aria-label': 'Setup steps' }, kids);
 }
 
 function openClient(r, today) {

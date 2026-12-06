@@ -55,23 +55,22 @@ export function renderAllBrandsV7(el, ctx, d) {
   if (d.failed && d.failed.length) warn.push('Not read just now: ' + d.failed.join(', ') + '. Those counts show 0.');
   const missing = unread(rows);
   if (missing.length) warn.push(missing.join(', ') + (missing.length === 1 ? ' is' : ' are') + ' still syncing, so the totals above can be more than the rows below add up to.');
-  if (warn.length) page.append(h('p', { class: 'ag7-warn', role: 'status' }, warn.join(' ')));
 
   const grid = h('div', { class: 'ag7-grid' });
   /* Store MER against goal: the whole width, furthest under first. The bar is MER as a share of the goal, so the
      dashed tick at 100% is the goal itself; under goal is tinted, at goal is ember. A brand with no goal shows its MER. */
-  const withGoal = rows.filter(r => r.mer != null).map(r => ({ r, pct: r.goal ? r.mer / r.goal.value : null }))
-    .sort((a, b) => (a.pct == null) - (b.pct == null) || (a.pct ?? 0) - (b.pct ?? 0) || String(a.r.name).localeCompare(String(b.r.name)));
+  const withGoal = rows.map(r => ({ r, pct: r.mer != null && r.goal ? r.mer / r.goal.value : null }))
+    .sort((a, b) => (a.r.mer == null) - (b.r.mer == null) || (a.pct == null) - (b.pct == null) || (a.pct ?? 0) - (b.pct ?? 0) || String(a.r.name).localeCompare(String(b.r.name)));
   const mc = card({ title: 'Store MER against goal', win: wk, cls: 'ag7-mer', answer: under.length ? 'Furthest under first. The dashed line is each brand’s goal.' : 'Every brand with a goal is at or over it.' });
   if (withGoal.length) {
     const top = Math.max(100, ...withGoal.map(w => (w.pct != null ? w.pct * 100 : 0)));
     const list = rankBars({ best: false, label: 'Store MER against goal', rows: withGoal.map(({ r, pct }) => ({
-      label: r.name, sub: r.goal ? 'goal ' + x(r.goal.value) : 'No goal set', value: pct != null ? Math.round(pct * 100) : null, valueText: x(r.mer),
+      label: r.name, sub: r.goal ? 'goal ' + x(r.goal.value) : 'No goal set', value: pct != null ? Math.round(pct * 100) : null, valueText: r.mer != null ? x(r.mer) : 'Not synced',
       chip: pct == null ? null : stateChip(pct >= 1 ? 'good' : 'bad', pct >= 1 ? 'At goal' : 'Under ' + Math.round((1 - pct) * 100) + '%'),
-      tip: { t: r.name, v: 'Store MER ' + x(r.mer), s: r.goal ? 'Goal ' + x(r.goal.value) + (pct != null ? ', ' + Math.round(pct * 100) + '% of it' : '') : 'No goal set' } })),
+      tip: { t: r.name, v: r.mer != null ? 'Store MER ' + x(r.mer) : 'Store not synced yet', s: r.goal ? 'Goal ' + x(r.goal.value) + (pct != null ? ', ' + Math.round(pct * 100) + '% of it' : '') : 'No goal set' } })),
       onPick: row => { const r = withGoal.find(w => w.r.name === row.label); if (r) go(r.r.href); } });
     list.style.setProperty('--goal-at', (100 / top * 100).toFixed(2) + '%');
-    [...list.children].forEach((li, i) => { const p = withGoal[i].pct; li.classList.add(p == null ? 'nogoal' : p >= 1 ? 'at' : 'under'); });
+    [...list.children].forEach((li, i) => { const p = withGoal[i].pct; li.classList.add(withGoal[i].r.mer == null ? 'nodata' : p == null ? 'nogoal' : p >= 1 ? 'at' : 'under'); });
     mc.append(list);
   } else mc.append(stateBox({ kind: 'empty', title: 'No MER yet', text: 'No brand has a 7 day Store MER to show.' }));
   /* the chart answers the question, so it leads; the totals sit under it */
@@ -82,6 +81,7 @@ export function renderAllBrandsV7(el, ctx, d) {
   const tc = card({ title: 'Every brand', win: wk, cls: 'ag7-w12', answer: 'Order: not connected, under goal, still syncing or no goal, then at goal. Store MER is store sales over all ad spend.' });
   const num = m => (ok(m) ? +m.value : null);
   const link = (n, href, word) => h('a', { class: 'ag7-link' + (n ? '' : ' zero'), href, 'aria-label': n + ' ' + word, onclick: e => e.stopPropagation() }, String(n));
+  if (warn.length) tc.append(h('p', { class: 'ag7-warn in', role: 'status' }, warn.join(' ')));
   tc.append(table7({
     cols: [
       { key: 'name', label: 'Brand', fmt: (v, r) => h('span', null, h('span', { class: 'ag7-name' }, h('i', { style: r.color ? `--dot:${r.color}` : null, 'aria-hidden': 'true' }), h('span', null, v)), h('span', { class: 'ag7-sub' }, r.handsOff ? 'Hands off' : ''), r.status && r.status.text ? h('span', { class: 'ag7-sub ag7-ph' }, r.status.id === 'pending' ? 'Not synced' : r.status.id === 'met' ? 'At goal' : r.status.text) : null) },
