@@ -340,7 +340,7 @@ function page(el, ctx, first, alive) {
 
   head();
   el.replaceChildren(h('div', { class: 'l7 l7-lib' },
-    pageAsk({ q: 'Photos and ads to make the next ad from', a: 'Photos from the brand’s folder, tagged by what is in them, and ads the team saved to copy from. Open one to see where it came from.' }),
+    pageAsk({ q: 'Photos and reference ads', a: 'Photos from the brand’s folder, tagged by what is in them, and ads the team saved to copy from. Open one to see where it came from.' }),
     libCard));
   drawTabs(); drawBody();
   if (st.people !== 'all') refilter({ fresh: true });

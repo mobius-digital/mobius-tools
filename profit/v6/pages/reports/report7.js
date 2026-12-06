@@ -375,7 +375,7 @@ function planCard(S) {
   c.dataset.k = 'plan';
   if (!tw.length && !need.length) { c.append(h('p', { class: 'l7-ans' }, 'The plan lands here after the call, one step per line.')); return c; }
   if (tw.length) c.append(h('ol', { class: 'rp7-steps' }, tw.map(x => h('li', null, x))));
-  if (need.length) c.append(h('h3', { class: 'rp7-h3' }, 'We need from you'), h('ul', { class: 'rp7-need' }, need.map(x => h('li', null, x))));
+  if (need.length) c.append(h('h3', { class: 'rp7-h3' }, 'What we need from you'), h('ul', { class: 'rp7-need' }, need.map(x => h('li', null, x))));
   return c;
 }
 
@@ -394,7 +394,7 @@ function channelsCard(S) {
   const hasNc = rows.some(r => r.nc != null && !r.remainder);
   const top = rows.filter(r => !r.remainder && okN(r.sales)).sort((a, b) => b.sales - a.sales)[0];
   const answer = top && okN(d.store.value) && d.store.value > 0 ? `${top.name} got credit for the most: ${money(top.sales)}, ${Math.round(top.sales / d.store.value * 100)}% of store sales${okN(top.roas) ? ', at ' + ratio(top.roas) + ' ROAS' : ''}.` : null;
-  const c = card({ title: 'Which channels brought the sales', win: d.win.dates, answer, cls: 'rp7-ch' });
+  const c = card({ title: 'Sales by channel', win: d.win.dates, answer, cls: 'rp7-ch' });
   c.dataset.k = 'by_platform';
   const cols = [
     { key: 'name', label: 'Channel', sort: false, fmt: (v, r) => nameCell({ mark: mark(r.id), color: mark(r.id) ? null : r.remainder ? 'var(--line-strong)' : 'var(--muted)', label: v, sub: r.outside ? 'Not in store sales' : null }) },
@@ -468,7 +468,7 @@ function storeCard(S) {
   const ret = nb ? nb.find(r => r.id === 'returning') : null;
   const fun = !d.useFrozen && d.funnel && d.funnel.state === 'ok' ? d.funnel : null;
   const prevOf = m => (m && m.compare && okN(m.compare.value) ? m.compare.value : null);
-  const c = card({ title: 'The store', win: d.win.dates, cls: 'rp7-store',
+  const c = card({ title: 'Store', win: d.win.dates, cls: 'rp7-store',
     answer: okN(d.ord.value) && okN(d.avg.value) ? `${count(d.ord.value)} orders at ${cents(d.avg.value)} each${ret && okN(ret.share) ? '; ' + Math.round(ret.share * 100) + '% came from returning customers' : ''}.` : null });
   c.dataset.k = 'store_strip';
   const row = (label, val, sub) => h('div', null, h('dt', null, label), h('dd', null, h('b', { class: 'num' }, val), sub ? h('span', { class: 'rp7-mini' }, sub) : null));
@@ -491,7 +491,7 @@ function adsCard(S) {
   const useCpa = d.adGoal && okN(d.adGoal.value);
   const goal = useCpa ? d.adGoal : d.adRoasGoal;
   const top = list[0];
-  const c = card({ title: 'The ads that did the work', win: d.win.dates, cls: 'rp7-ads',
+  const c = card({ title: 'Top ads', win: d.win.dates, cls: 'rp7-ads',
     answer: top ? `${list.length} Meta ${list.length === 1 ? 'ad' : 'ads'} took the most spend. The top one spent ${money(top.spend)}${okN(top.purchases) ? ' for ' + count(top.purchases) + ' sales' : ''}.` : null });
   c.dataset.k = 'best_ads';
   if (!list.length) {

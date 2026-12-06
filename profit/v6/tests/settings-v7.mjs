@@ -89,8 +89,8 @@ await ok('Shopify scopes are named in plain words, no scope id', () => {
   assert.equal(V.scopeText('read_weird'), 'read_weird', 'an unknown scope shows as is, never invented words');
 });
 
-const TITLES = ['What we aim for', 'When we wait, scale and cut', 'What every page shows now', 'Where each cost comes from', 'Fixed costs', 'Is every source connected?',
-  'Where store sales come from', 'Who gets credit for a sale', 'Are ad calls on for this brand?', 'Who can change what'];
+const TITLES = ['Goals', 'Ad call rules', 'Goals in use', 'Cost sources', 'Fixed costs', 'Connections',
+  'Store source', 'Attribution', 'Ad calls', 'Who can edit'];
 await ok('every card title is a plain sentence in the page source', () => {
   const s = src('v7.js');
   /* the rules heading sits on the page ground (no card), so it is an h3 rather than a card title */
@@ -116,7 +116,7 @@ await ok('render: the question, one tile row, the section tabs, then the goals c
   assert.equal(root.byClass('st7-krow').length, 1, 'one tile row');
   assert.ok(root.byClass('st7-say')[0].textContent.length > 10, 'an answer sentence under the question');
   const all = texts(root).join(' | ');
-  for (const t of ['What we aim for', 'When we wait, scale and cut', 'What every page shows now']) assert.ok(all.includes(t), 'goals card: ' + t);
+  for (const t of ['Goals', 'Ad call rules', 'Goals in use']) assert.ok(all.includes(t), 'goals card: ' + t);
   assert.ok(!/\bnull\b|undefined|NaN/.test(root.byClass('st7')[0].textContent), 'no null, undefined or NaN on screen');
   stop();
   delete globalThis.location;

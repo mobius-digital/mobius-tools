@@ -60,7 +60,7 @@ export function renderAllBrandsV7(el, ctx, d) {
   const noMer = rows.filter(r => r.mer == null);
   const withGoal = rows.filter(r => r.mer != null).map(r => ({ r, pct: r.goal ? r.mer / r.goal.value : null }))
     .sort((a, b) => (a.r.mer == null) - (b.r.mer == null) || (a.pct == null) - (b.pct == null) || (a.pct ?? 0) - (b.pct ?? 0) || String(a.r.name).localeCompare(String(b.r.name)));
-  const mc = card({ title: 'Store MER against goal', win: wk, cls: 'ag7-mer ag7-w7', answer: under.length ? 'Furthest under first. The dashed line is each brand’s goal.' : 'Every brand with a goal is at or over it.' });
+  const mc = card({ title: 'Store MER vs goal', win: wk, cls: 'ag7-mer ag7-w7', answer: under.length ? 'Furthest under first. The dashed line is each brand’s goal.' : 'Every brand with a goal is at or over it.' });
   if (withGoal.length) {
     const top = Math.max(100, ...withGoal.map(w => (w.pct != null ? w.pct * 100 : 0)));
     const list = rankBars({ best: false, label: 'Store MER against goal', rows: withGoal.map(({ r, pct }) => ({

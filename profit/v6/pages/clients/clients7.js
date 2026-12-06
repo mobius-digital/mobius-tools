@@ -98,7 +98,7 @@ export function renderClientsV7(el, ctx, d) {
       h('div', { class: 'ag7-acts' }, linkBtn('Open the brand', r.homeHref)))),
     ...noLogin.map(r => h('div', { class: 'ag7-row' }, h('div', { class: 'ag7-what' }, h('b', null, r.name), h('small', null, 'No client login yet')),
       h('div', { class: 'ag7-acts' }, linkBtn('Invite', INVITE_HREF)))))
-    : stateBox({ kind: 'empty', title: 'Everyone looks in', text: 'Every client login signed in within two weeks.' }));
+    : stateBox({ kind: 'empty', title: 'Everyone signed in', text: 'Every client login signed in within two weeks.' }));
   side.append(qc);
   ac.classList.add('ag7-w7'); side.classList.add('ag7-w5');
   grid.append(ac, side);

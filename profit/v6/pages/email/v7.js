@@ -217,7 +217,7 @@ function splitCard(ctx, d, camps) {
   const words = [];
   if (sp) words.push(sp.flows >= sp.campaigns ? 'Flows made ' + pct(sp.flows / (sp.campaigns + sp.flows), 0) + ', without anyone sending.' : 'Campaigns made ' + pct(sp.campaigns / (sp.campaigns + sp.flows), 0) + ', so sales lean on the sends.');
   if (chOk) words.push(sms.sales > 0 ? 'Texts made ' + pct(sms.sales / chTot, 0) + ', ' + money(sms.sales) + '.' : 'No text sales in these dates.');
-  const c = card({ title: 'Campaigns or flows, email or SMS', answer: words.join(' ') || null });
+  const c = card({ title: 'Campaigns vs flows', answer: words.join(' ') || null });
   if (!sp && !chOk) {
     c.append(m.klaviyo.error ? notConnected(m.klaviyo, 'where the sales came from') : stateBox({ kind: 'empty', title: 'Not split', text: 'Neither Triple Whale nor Klaviyo split these dates into campaigns and flows, or email and SMS.' }));
     return c;
@@ -251,7 +251,7 @@ function splitCard(ctx, d, camps) {
 }
 
 function bestSends(ctx, camps) {
-  const c = card({ title: 'The campaigns that sold the most', cls: 'em7-rk' });
+  const c = card({ title: 'Top campaigns', cls: 'em7-rk' });
   if (!camps) return null;
   if (camps.error) { c.append(notConnected(camps, 'sends')); return c; }
   const read = camps.sent.filter(r => !r.notRead && ok(r.sales)).sort((a, b) => b.sales - a.sales);
@@ -268,7 +268,7 @@ function bestSends(ctx, camps) {
 }
 
 function earningFlows(flows) {
-  const c = card({ title: 'The flows that sell the most', win: "Klaviyo's last 90 days", cls: 'em7-rk' });
+  const c = card({ title: 'Top flows', win: "Klaviyo's last 90 days", cls: 'em7-rk' });
   if (!flows) return null;
   if (flows.error) { c.append(notConnected(flows, 'flows')); return c; }
   const fb = flowBars(flows.rows);
@@ -347,7 +347,7 @@ function nextCard(ctx, d, camps, flows) {
 function scheduledCard(d, camps, flows) {
   if (!camps && !flows) return null;
   const up = camps && !camps.error ? camps.upcoming || [] : [];
-  const c = card({ title: 'What is coming up', answer: camps && !camps.error ? (up.length ? up.length + (up.length === 1 ? ' send is' : ' sends are') + ' scheduled or in draft.' : 'Nothing is scheduled.') : null });
+  const c = card({ title: 'Coming up', answer: camps && !camps.error ? (up.length ? up.length + (up.length === 1 ? ' send is' : ' sends are') + ' scheduled or in draft.' : 'Nothing is scheduled.') : null });
   if (camps && camps.error) c.append(notConnected(camps, 'scheduled sends'));
   else if (camps) c.append(up.length ? upRows(up.slice(0, 4)) : h('p', { class: 'em7-quiet' }, 'The calendar shows what went out and when.'));
   if (flows && !flows.error) {
@@ -407,7 +407,7 @@ export function flowsV7(root, ctx, d) {
      a pill; core flows carry a mark */
   const top = fb.bars.length ? fb.bars[0].sales : 0;
   const bar = (v, r) => inlineBar(v, top, r.id === fb.bars[0].id);
-  const every = card({ title: 'What each flow sold', win: "Klaviyo's last 90 days", cls: 'em7-main', answer: fb.bars.length ? money(fb.total) + ' from ' + fb.bars.length + (fb.bars.length === 1 ? ' flow' : ' flows') + '. ' + fb.bars[0].name + ' made ' + pct(fb.bars[0].share, 0) + ' of it.' + (fb.idle ? ' ' + fb.idle + (fb.idle === 1 ? ' flow' : ' flows') + ' made no sales.' : '') : null });
+  const every = card({ title: 'Sales by flow', win: "Klaviyo's last 90 days", cls: 'em7-main', answer: fb.bars.length ? money(fb.total) + ' from ' + fb.bars.length + (fb.bars.length === 1 ? ' flow' : ' flows') + '. ' + fb.bars[0].name + ' made ' + pct(fb.bars[0].share, 0) + ' of it.' + (fb.idle ? ' ' + fb.idle + (fb.idle === 1 ? ' flow' : ' flows') + ' made no sales.' : '') : null });
   /* the five flows every store needs are a mark in the table, not a second list */
   const coreIds = new Map(m.core.filter(x => x.flow).map(x => [x.flow.id, x.label]));
   const nameCol = (v, r) => (coreIds.has(r.id) ? h('span', { class: 'em7-fname' }, h('span', null, v), h('span', { class: 'em7-tag core', title: 'One of the five flows every store needs: ' + coreIds.get(r.id) }, 'Core')) : v);

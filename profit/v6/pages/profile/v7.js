@@ -29,7 +29,7 @@ import { saveAccount, saveOff, saveChannel, saveMorning, channelsBeforeOff } fro
 import { PF7_CSS } from './v7-style.js';
 
 export const ASK = 'How should ' + APP_NAME + ' reach you?';
-export const TITLES = { reach: 'Outside ' + APP_NAME, reachClient: 'Outside ' + APP_NAME + ', for the client', kinds: 'What each alert sends', device: 'On this device', cols: 'Your saved columns' };
+export const TITLES = { reach: 'Alert channels', reachClient: 'Client alert channels', kinds: 'Alert types', device: 'On this device', cols: 'Saved columns' };
 export function styles() { addStyles('pf7-css', PF7_CSS); }
 
 const GROUPS = ['urgent', 'needs_me', 'brief'];

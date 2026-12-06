@@ -143,7 +143,7 @@ function tileRow({ b, sp, pp, dp, dayWords, spendHot }) {
 /* ---------- Raise, hold or cut? (team, today) ---------- */
 function callCard({ b, ctx, tz }) {
   const c = b.call;
-  const el = card({ title: 'Raise, hold or cut?', win: c && c.asOf ? 'Check-in ' + SD.clock(Date.parse(c.asOf), tz) : 'Today', cls: 'sd7-call' });
+  const el = card({ title: 'Budget call', win: c && c.asOf ? 'Check-in ' + SD.clock(Date.parse(c.asOf), tz) : 'Today', cls: 'sd7-call' });
   if (!c) {
     el.append(stateBox({ kind: 'empty', title: 'No check-in yet today', text: 'The first check-in runs at 8am Central, then every few hours. The ladder beside this reads live.' }));
     return el;
@@ -180,7 +180,7 @@ function callCard({ b, ctx, tz }) {
 
 /* ---------- Are we over break-even? (the ladder) ---------- */
 function ladderCard({ b, L, ctx }) {
-  const el = card({ title: 'Are we over break-even?', win: 'Store MER', cls: 'sd7-lad' });
+  const el = card({ title: 'MER vs break-even', win: 'Store MER', cls: 'sd7-lad' });
   const P = v => pctOf(v, L.max) + '%';
   const tone = r => (r.status === 'Over goal' ? 'good' : r.status === 'Under break-even' ? 'bad' : null); /* red under break-even, ink in the hold zone */
   const row = (r, sub = true) => h('div', { class: 'sd7-lrow' + (r.thick ? ' thick' : '') },
@@ -210,7 +210,7 @@ function ladderCard({ b, L, ctx }) {
 /* ---------- How today is building ---------- */
 function hoursCard({ b, dayWords }) {
   const d = b.hours || {};
-  const el = card({ title: b.isToday ? 'How today is building, hour by hour' : 'How ' + dayWords + ' built, hour by hour', win: (d.source && d.source.name) || 'Triple Whale', cls: 'sd7-hours' });
+  const el = card({ title: b.isToday ? 'Sales by hour' : 'Sales by hour, ' + dayWords, win: (d.source && d.source.name) || 'Triple Whale', cls: 'sd7-hours' });
   if (!Array.isArray(d.sales)) { el.append(stateBox({ kind: d.state === 'error' ? 'error' : 'empty', title: d.state === 'error' ? 'Hours did not load' : 'No hours for this day', text: d.stateNote || 'Hourly sales are kept only for some past days. The day table below has the whole day.' })); return el; }
   const mer = d.mer ? M.rebaseMer(d.mer, b.dayM.mer.value).mer : null;
   const pts = hourPoints(d, mer);
@@ -231,7 +231,7 @@ function hoursCard({ b, dayWords }) {
 
 /* ---------- Are we on pace? ---------- */
 function paceCard({ b, st, sp, pp, dp, dayWords, spendHot }) {
-  const el = card({ title: 'Are we on pace for the day goal?', win: dayWords + (b.isToday ? ' so far' : ''), cls: 'sd7-pace' });
+  const el = card({ title: 'Day goal pace', win: dayWords + (b.isToday ? ' so far' : ''), cls: 'sd7-pace' });
   if (st.state === 'before') { el.append(stateBox({ kind: 'empty', title: `The sale starts ${SD.monthDay(b.sale.start)}`, text: 'Pace against the day goals starts then.' })); return el; }
   /* a closed day that spent past its budget (the bar would run over 100%) warns too */
   const overBudget = !b.isToday && pp && okN(pp.value) && okN(dp.budget) && dp.budget > 0 && pp.value > dp.budget;
@@ -250,7 +250,7 @@ function paceCard({ b, st, sp, pp, dp, dayWords, spendHot }) {
 
 /* ---------- What changed today ---------- */
 function changesCard({ b, ctx, tz, dayWords }, paired = false) {
-  const el = card({ title: b.isToday ? 'What changed today' : 'What changed on ' + dayWords, win: paired ? 'The 6 newest' : 'The 8 newest', cls: 'sd7-chg' });
+  const el = card({ title: b.isToday ? "Today's changes" : 'Changes, ' + dayWords, win: paired ? 'The 6 newest' : 'The 8 newest', cls: 'sd7-chg' });
   const n = paired ? 6 : 8;
   const rows = SD.recentChanges(b.changes && b.changes.rows, n);
   if (b.changes && b.changes.state === 'error') el.append(stateBox({ kind: 'error', title: 'Changes did not load', text: b.changes.stateNote || 'Try again.' }));
@@ -264,7 +264,7 @@ function changesCard({ b, ctx, tz, dayWords }, paired = false) {
 function daysCard({ b, st, open }) {
   const T = SD.dayTable({ plan: b.war.plan, sales: b.saleM.sales.series, spend: b.saleM.spend.series, today: b.today, sale: b.sale });
   const goalNote = b.goal && okN(b.goal.value) ? `MER goal ${SD.merText(b.goal.value)}` : 'No MER goal set';
-  const el = card({ title: st.state === 'after' ? 'The sale, day by day' : 'Each sale day against its goal', win: `${SD.monthDay(b.sale.start)} to ${SD.monthDay(b.sale.end)}`, cls: 'sd7-days',
+  const el = card({ title: st.state === 'after' ? 'Sale by day' : 'Sale days vs goal', win: `${SD.monthDay(b.sale.start)} to ${SD.monthDay(b.sale.end)}`, cls: 'sd7-days',
     answer: T.total.gapDays ? `Finished days are ${T.total.gap >= 0 ? usd(T.total.gap) + ' over' : usd(-T.total.gap) + ' under'} their goals at ${SD.merText(T.total.mer)} MER so far. ${goalNote}.` : `No finished sale day yet. ${goalNote}.` });
   /* today's gap: the number, then "so far" on its own line, so a narrow cell never runs into MER */
   const gapCell = (v, r) => (v == null || r.future ? '' : r.today ? h('span', { class: 'sd7-quiet sd7-sofar' }, h('span', null, (v >= 0 ? '+' : '−') + usd(Math.abs(v))), h('small', null, 'so far')) : gapChip(v));
@@ -304,7 +304,7 @@ function channelsCard({ b, ctx, dayWords }) {
   const NAME = { meta: 'Meta', google: 'Google', tiktok: 'TikTok' };
   const fails = Array.isArray(b.spendFails) && b.spendFails.length ? b.spendFails : (spend.missing || []).map(id => NAME[id] || id);
   const t = M.sourceRows({ spend: spendRows, credit: storeOff ? [] : (b.credit && b.credit.rows) || [], store: storeOff ? null : store.value, newCustomers: storeOff ? null : nc.value, outside: ['amazon'] });
-  const el = card({ title: b.isToday ? "Where today's sales came from" : 'Where sales came from on ' + dayWords, win: SD.attrWords(ctx.attribution), cls: 'sd7-ch',
+  const el = card({ title: b.isToday ? "Sales by channel today" : 'Sales by channel, ' + dayWords, win: SD.attrWords(ctx.attribution), cls: 'sd7-ch',
     answer: t.rows.length && okN(t.total.sales) ? `${usd(t.total.sales)} in store sales on ${usd(t.total.spend)} of ad spend. The rows add up to the store.` : null });
   if (!t.rows.length) { el.append(stateBox({ kind: 'empty', title: 'No spend and no sales on this day' })); return el; }
   const slug = encodeURIComponent(ctx.brand.slug || '');

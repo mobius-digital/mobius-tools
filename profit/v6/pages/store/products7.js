@@ -81,7 +81,7 @@ export function openProduct7(ctx, r, stock, { toAds = false } = {}) {
     s && s.variants && s.variants.length ? h('h3', { class: 'st7-h3' }, 'Sizes and colors') : null,
     s && s.variants && s.variants.length ? table7({ density: 'compact', cols: [{ key: 'name', label: 'Size or color' }, { key: 'onHand', label: 'On hand', num: true, fmt: count, keep: true }, { key: 'daysLeft', label: 'Days left', num: true, fmt: v => (okN(v) ? count(v) : 'Not selling'), keep: true }],
       rows: s.variants.map(v => ({ name: v.title, onHand: v.onHand, daysLeft: v.daysLeft })), sortKey: 'onHand', sortDir: 'asc' }) : null,
-    h('h3', { class: 'st7-h3' }, 'Meta ads selling it, last 30 days'), adsBox);
+    h('h3', { class: 'st7-h3' }, 'Meta ads, last 30 days'), adsBox);
   sheet7({ title: r.title, body, wide: true });
   if (toAds) setTimeout(() => adsBox.previousElementSibling && adsBox.previousElementSibling.scrollIntoView({ block: 'start' }), 60);
   const t = setTimeout(() => adsBox.replaceChildren(skeleton7('rows', { n: 3 })), 300);
@@ -147,19 +147,19 @@ export function renderProductsV7(el, ctx, d, { rows: base }) {
     const gain = up.reduce((t, r) => t + ((r.sales || 0) - (r.prevSales || 0)), 0), loss = down.reduce((t, r) => t + ((r.prevSales || 0) - (r.sales || 0)), 0);
   if (cmp) {
     const head = up.length ? up[0].title + (up[0].moved === 'new' ? ' is new in the top products.' : ' leads, up ' + Math.round(up[0].change * 100) + '% against ' + prevName + '.') : down.length ? (down[0].moved === 'gone' ? down[0].title + ' dropped out of the top products.' : down[0].title + ' fell most, down ' + Math.abs(Math.round(down[0].change * 100)) + '%.') : null;
-    const x = card({ title: 'What moved', answer: head, cls: 'st7-w' + (feed ? 8 : 12) });
+    const x = card({ title: 'Top movers', answer: head, cls: 'st7-w' + (feed ? 8 : 12) });
     const half = (t, list, empty) => h('div', { class: 'st7-mvh' }, h('h3', null, t), list.length ? moverList(list, open) : h('p', { class: 'st7-note' }, empty));
     x.append(h('div', { class: 'st7-mv2' }, half('Selling more', up, 'Nothing sold 5% more than ' + prevName + '.'), half('Selling less', down.map(r => (r.moved === 'gone' ? { ...r, sales: null } : r)), 'Nothing sold 5% less than ' + prevName + '.')));
     if (up.length || down.length) x.append(h('p', { class: 'st7-note' }, 'Against ' + prevName + ': ' + money(gain) + ' more from the risers, ' + money(loss) + ' less from the fallers.'));
     grid.append(x);
   } else {
-    const x = card({ title: 'What moved', answer: null }); x.className += ' ' + ('st7-w' + (feed ? 8 : 12));
+    const x = card({ title: 'Top movers', answer: null }); x.className += ' ' + ('st7-w' + (feed ? 8 : 12));
     x.append(h('p', { class: 'st7-note' }, 'The products for ' + prevName + ' did not load, so rising and fading cannot be named.'));
     grid.append(x);
   }
   if (feed) {
     const low = rows.filter(r => r.stock && (r.status === 'low' || r.status === 'out')).sort((a, b) => (a.status === 'out' ? -1 : 0) - (b.status === 'out' ? -1 : 0) || (a.daysLeft ?? 1e9) - (b.daysLeft ?? 1e9));
-    const lc = card({ title: 'Running out', answer: low.length ? `${low.length} ${low.length === 1 ? 'product is' : 'products are'} low or out` + (okN(stock.spendOnLow) && stock.spendOnLow > 0 ? `, with ${money(stock.spendOnLow)} of Meta spend on them in the last 30 days.` : '.') : 'Nothing is low on stock.' });
+    const lc = card({ title: 'Low stock', answer: low.length ? `${low.length} ${low.length === 1 ? 'product is' : 'products are'} low or out` + (okN(stock.spendOnLow) && stock.spendOnLow > 0 ? `, with ${money(stock.spendOnLow)} of Meta spend on them in the last 30 days.` : '.') : 'Nothing is low on stock.' });
     lc.className += ' ' + ('st7-w4');
     const spending = r => adsOk && r.status === 'out' && okN(r.adSpend30) && r.adSpend30 > 0 && r.adIds && r.adIds.length;
     if (low.length) lc.append(h('ul', { class: 'st7-mv st7-low' }, low.slice(0, 5).map(r => h('li', null, h('button', { type: 'button', onclick: () => open(r), 'aria-label': r.title + ', ' + statusOf(r.status).word },
