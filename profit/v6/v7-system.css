@@ -1523,6 +1523,28 @@ button.l7-ad:focus-visible, button.l7-sr-score:focus-visible { outline: 2px soli
 }
 @media (prefers-reduced-motion: reduce) { .l7-rank-r { transition: background-color var(--d-fast) ease; } .l7-rank-r.go:active { transform: none; } }
 
+/* ---------- paceLine and posNegBars (Plan, 2026-12-06) ---------- */
+.l7-pace .sj { fill: none; stroke: var(--hero-ink); opacity: .7; stroke-width: 2; stroke-dasharray: 1 5; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+.l7-pace .sg { fill: none; stroke: var(--ember); stroke-width: 1.5; vector-effect: non-scaling-stroke; }
+.l7-pace .l7-today { position: absolute; top: 0; bottom: 0; width: 0; border-left: 1px dashed color-mix(in oklab, var(--hero-ink) 35%, transparent); pointer-events: none; }
+.l7-hsl .k3 { border-top: 2px dotted var(--hero-ink); opacity: .8; }
+.l7-hsl .k4 { border-top: 2px solid var(--ember); }
+.l7-pnw { min-width: 0; }
+.l7-pn-box { position: relative; margin-left: 48px; }
+.l7-pn { position: relative; display: grid; gap: 2px; align-items: stretch; }
+.l7-pn-g { position: absolute; inset: 0; pointer-events: none; }
+.l7-pn-g i { position: absolute; left: 0; right: 0; border-top: 1px solid var(--line); }
+.l7-pn-g i.z { border-top-color: color-mix(in oklab, var(--ink) 40%, transparent); }
+.l7-pn-g span { position: absolute; right: calc(100% + 8px); top: -8px; font-size: var(--t1); font-weight: 500; color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.l7-pn-c { all: unset; position: relative; cursor: pointer; min-width: 0; border-radius: 4px; }
+.l7-pn-c:focus-visible { outline: 2px solid var(--ember); outline-offset: 2px; }
+.l7-pn-b { position: absolute; left: 12%; right: 12%; border-radius: 3px; background: color-mix(in oklab, var(--ink) 70%, var(--surface)); transform-origin: 50% var(--z); transition: filter var(--d-fast) var(--ease-out); }
+.l7-pn-c.neg .l7-pn-b { background: var(--bad); }
+.l7-pn:hover .l7-pn-c:not(:hover) .l7-pn-b { filter: opacity(.45); }
+.l7-pnw .l7-xl { margin-left: 48px; }
+@media (max-width: 767px) { .l7-pn-box, .l7-pnw .l7-xl { margin-left: 42px; } }
+.l7-pnw .l7-xl > span:last-child { align-items: flex-end; }
+.l7-pnw .l7-xl > span:first-child { align-items: flex-start; }
 /* ---------- a page's one question (pageAsk) ---------- */
 .l7-ask { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; margin: 0 0 4px; font-size: var(--t2); color: var(--ink-2); line-height: 1.45; }
 .l7-ask > b { font-family: var(--display); font-size: var(--t3); font-weight: 700; color: var(--ink); letter-spacing: -.01em; }

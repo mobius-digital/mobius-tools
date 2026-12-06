@@ -1357,6 +1357,78 @@ export function stateParam() { try { const v = new URLSearchParams(location.sear
 /** draw(): the card body. states: { empty: node, ... }. With ?state=X in the address the card shows that state instead. */
 export function byState(draw, states = {}) { const s = stateParam(); return s && states[s] ? (typeof states[s] === 'function' ? states[s]() : states[s]) : draw(); }
 
+/* ---------- the month pace line (Plan > Pace) ---------- */
+/** The whole month on one line: run (the running total, null after the last day read), plan (the even pace to the
+    goal, dashed), proj (where the month lands, dotted from the last day read), goal (a level mark at the right). Drawn in
+    the hero's ink like heroLine; a crosshair follows the pointer or the finger and names the day.
+    days: ['2026-12-01', ...]; tip(i) -> { t, v, s } for the day under the pointer. */
+export function paceLine({ days = [], run = [], plan = null, proj = null, goal = null, fmt = v => String(v), axis, legend = [], tip, from = '', to = '' } = {}) {
+  const n = days.length;
+  const vals = [...run, ...(plan || []), ...(proj || []), goal].filter(v => v != null && isFinite(+v)).map(Number);
+  const top = niceTop(Math.max(0, ...vals));
+  const X = i => (n <= 1 ? 50 : (i / (n - 1)) * 100), Y = v => 100 - ((+v || 0) / top) * 100;
+  const seg = arr => { let d = '', on = false; (arr || []).forEach((v, i) => { if (v == null) { on = false; return; } d += (on ? 'L' : 'M') + X(i).toFixed(2) + ' ' + Y(v).toFixed(2) + ' '; on = true; }); return d.trim(); };
+  const last = run.reduce((a, v, i) => (v != null ? i : a), -1);
+  const area = last > 0 ? `${seg(run.slice(0, last + 1))} L${X(last).toFixed(2)} 100 L0 100 Z` : '';
+  const svg = `<svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">${area ? `<path class="sa" d="${area}"/>` : ''}${plan ? `<path class="sp" d="${seg(plan)}"/>` : ''}${proj ? `<path class="sj" d="${seg(proj)}"/>` : ''}${goal != null ? `<path class="sg" d="M0 ${Y(goal).toFixed(2)} L100 ${Y(goal).toFixed(2)}"/>` : ''}${last > 0 ? `<path class="sl" d="${seg(run)}"/>` : ''}</svg>`;
+  const box = h('div', { class: 'l7-hsv l7-pace', tabindex: '0', role: 'img', 'aria-label': legend[0] || 'Running total by day' });
+  box.innerHTML = svg;
+  const ax = axis || fmt;
+  box.prepend(h('div', { class: 'l7-hgrid', 'aria-hidden': 'true' }, [1, 0.5, 0].map(f => h('i', { class: f === 0 ? 'base' : '', style: `top:${(100 - f * 100).toFixed(1)}%` }, h('span', null, ax(top * f))))));
+  if (last >= 0 && last < n - 1) box.append(h('i', { class: 'l7-today', style: `left:${X(last).toFixed(2)}%`, 'aria-hidden': 'true' }));
+  const xl = h('i', { class: 'xl' }), xd = h('i', { class: 'xd' });
+  box.append(xl, xd);
+  let k = -1;
+  const yAt = i => (run[i] != null ? run[i] : proj && proj[i] != null ? proj[i] : plan ? plan[i] : 0);
+  const show = i => {
+    if (i < 0 || !n) { box.classList.remove('on'); hideTip(); k = -1; return; }
+    k = i;
+    const r = box.getBoundingClientRect(), x = (X(i) / 100) * r.width, y = (Y(yAt(i)) / 100) * r.height;
+    xl.style.transform = `translateX(${x}px)`; xd.style.transform = `translate(${x}px, ${y}px)`;
+    box.classList.add('on');
+    showTip(r.left + x, r.top + y, tip ? tip(i) : { t: days[i], v: fmt(yAt(i)) });
+  };
+  const at = cx => { const r = box.getBoundingClientRect(); return Math.round(Math.max(0, Math.min(1, (cx - r.left) / r.width)) * (n - 1)); };
+  box.addEventListener('pointermove', e => show(at(e.clientX)));
+  box.addEventListener('pointerdown', e => show(at(e.clientX)));
+  box.addEventListener('pointerleave', () => show(-1));
+  box.addEventListener('blur', () => show(-1));
+  box.addEventListener('keydown', e => { if (e.key === 'ArrowRight') { show(Math.min(n - 1, k + 1)); e.preventDefault(); } else if (e.key === 'ArrowLeft') { show(Math.max(0, k < 0 ? last : k - 1)); e.preventDefault(); } else if (e.key === 'Escape') show(-1); });
+  const keys = ['', 'k2', 'k3', 'k4'];
+  return h('div', { class: 'l7-hspark' },
+    legend.length ? h('div', { class: 'l7-hsl', 'aria-hidden': 'true' }, legend.map((t, i) => (t ? h('span', null, h('i', { class: keys[i] || '' }), t) : null))) : null,
+    box, h('div', { class: 'l7-hsx', 'aria-hidden': 'true' }, h('span', null, from), h('span', null, to)));
+}
+
+/* ---------- bars above and below a zero line (profit by day) ---------- */
+/** points: [{ label, value, tip: { t, v, s } }]. Gains rise from the zero line in ink, losses hang below it in red;
+    the zero line sits where the data puts it. axis(v) -> short y label. */
+export function posNegBars({ points = [], axis = v => String(v), height = 240, labelEvery, label = 'By day' } = {}) {
+  const n = points.length;
+  const vals = points.map(p => (okN(p.value) ? +p.value : 0));
+  const hi = niceTop(Math.max(0, ...vals)), lo = niceTop(Math.max(0, ...vals.map(v => -v)));
+  const span = (Math.max(...vals) > 0 ? hi : 0) + (Math.min(...vals) < 0 ? lo : 0) || 1;
+  const zero = (Math.max(...vals) > 0 ? hi : 0) / span * 100;   // % from the top
+  const plot = h('div', { class: 'l7-pn', role: 'list', 'aria-label': label, style: `height:${height}px;--z:${zero.toFixed(2)}%;grid-template-columns:repeat(${n},minmax(0,1fr))` });
+  const grid = h('div', { class: 'l7-pn-g', 'aria-hidden': 'true' },
+    h('i', { style: 'top:0' }, h('span', null, axis(Math.max(...vals) > 0 ? hi : 0))),
+    h('i', { class: 'z', style: `top:${zero.toFixed(2)}%` }, h('span', null, axis(0))),
+    Math.min(...vals) < 0 ? h('i', { style: 'top:100%' }, h('span', null, axis(-lo))) : null);
+  const bars = points.map((p, i) => {
+    const v = vals[i], hp = Math.abs(v) / span * 100;
+    const b = h('button', { type: 'button', role: 'listitem', class: 'l7-pn-c' + (v < 0 ? ' neg' : ''), 'aria-label': p.tip ? [p.tip.t, p.tip.v, p.tip.s].filter(Boolean).join(', ') : p.label },
+      okN(p.value) ? h('span', { class: 'l7-pn-b', style: v < 0 ? `top:${zero.toFixed(2)}%;height:${hp.toFixed(2)}%` : `bottom:${(100 - zero).toFixed(2)}%;height:${hp.toFixed(2)}%` }) : null);
+    const on = () => { const r = b.getBoundingClientRect(); showTip(r.left + r.width / 2, r.top + r.height * zero / 100, p.tip || { t: p.label, v: String(p.value) }); };
+    b.addEventListener('pointerenter', on); b.addEventListener('focus', on);
+    b.addEventListener('pointerleave', hideTip); b.addEventListener('blur', hideTip);
+    return b;
+  });
+  plot.append(...bars);
+  const every = labelEvery || (n <= 10 ? 1 : n <= 16 ? 2 : Math.ceil(n / 8));
+  return h('div', { class: 'l7-pnw' }, h('div', { class: 'l7-pn-box' }, grid, plot),
+    h('div', { class: 'l7-xl', 'aria-hidden': 'true', style: `grid-template-columns:repeat(${n},minmax(0,1fr))` }, points.map((p, i) => h('span', null, i % every === 0 || i === n - 1 ? p.label : ''))));
+}
+
 /** keepFocus(box): call before a control row is redrawn; call what it returns after, and keyboard focus goes back to
     the control of the same name (a chip, a sort button), never to the top of the page. */
 export function keepFocus(box) {

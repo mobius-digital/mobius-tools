@@ -20,6 +20,8 @@ import { loadCalendar, dayNumbers } from './reads.js';
 import { monthName, monthFrom, monthDates, shiftMonth, span, dayName, LAYERS, layerOf, layersFrom, viewFrom, eventsByDay, liveAndNext, filterLayers,
   workDue, STATUS, statusWord, endOf, changesHref, editCalendarHref, isClientView } from './model.js';
 import { style, hashQuery, setParams, watchMonth, stopWatch } from './style.js';
+import { isV7 } from '../../look.js';
+import { renderCalendarV7 } from './calendar7.js';
 
 const money = (v, cur) => (v == null ? NONE : numText(v, 'money', { cur }));
 const fig = (m, cur) => (m && m.value != null && m.state !== 'error' ? numText(m.value, m.format, { cur }) : (m && m.state === 'not_connected' ? 'Not connected' : NONE));
@@ -139,6 +141,8 @@ function render(el, ctx, d) {
   ctx.setHead({ title: 'Calendar', ownPeriod: { label: monthName(d.month), reason: 'The calendar goes by month' } });
   if (d.error && !d.cal.items.length) return put(el, errorState({ title: 'The calendar did not answer', text: d.error, onRetry: () => refresh() }));
   const q = hashQuery();
+  /* the new look: the content calendar on the v7 kit (calendar7.js), dates added and moved right on the month */
+  if (isV7()) { el.replaceChildren(); renderCalendarV7(el, d, { client, query: q }); return; }
   const head = h('div', { class: 'pl-tools' }, stepper(d.month, d.today), h('span', { class: 'sp' }),
     client ? null : button('Add or move a date', { href: editCalendarHref(d.brand), icon: 'calendar', kind: 'secondary', size: 'sm' }));
   put(el, h('div', { class: 'pl' }, head, liveStrip(d, client), monthBlock(d, client, viewFrom(q), layersFrom(q)), offersBlock(d),
@@ -152,7 +156,7 @@ export default {
     if (!ctx.brand) return null;
     const today = localDate(ctx.brand.tz);
     const client = isClientView({ session: ctx.session, query: hashQuery(), sample: isSample() }) || clientView();
-    return loadCalendar(ctx.brand, monthFrom(hashQuery(), today, { back: 2, ahead: 4 }), { client });
+    return loadCalendar(ctx.brand, monthFrom(hashQuery(), today, { back: 2, ahead: 4 }), { client, content: isV7() });
   },
   cleanup() { stopWatch(); if (OPEN_SHEET) { try { OPEN_SHEET.close(true); } catch {} OPEN_SHEET = null; } },
   render(el, ctx, d) {

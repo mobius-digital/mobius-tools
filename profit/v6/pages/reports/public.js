@@ -150,7 +150,7 @@ export function renderPublic(root, v) {
   const chart = dayChart(v.days, v.cur);
   /* every section this page can print, by catalog key; anything else in an order prints nothing */
   const SECTIONS = {
-    read: () => h('section', { class: 'pr-read' }, lab('How we read it'), v.read.length ? h('div', { class: 'pr-read-t' }, v.read.map(x => (x ? h('p', null, x) : null))) : h('p', { class: 'pr-quiet' }, 'Our read of this period is on its way.')),
+    read: () => h('section', { class: 'pr-read' }, lab('Summary'), v.read.length ? h('div', { class: 'pr-read-t' }, v.read.map(x => (x ? h('p', null, x) : null))) : h('p', { class: 'pr-quiet' }, 'Our summary of this period is on its way.')),
     numbers: () => h('section', null, lab('The numbers'), tiles, v.noCompare ? h('p', { class: 'pr-note' }, v.noCompare) : null),
     by_platform: () => v.platforms.length ? h('section', null, lab('By platform'), h('div', { class: 'pr-tw' }, h('table', { class: 'pr-t' },
       h('thead', null, h('tr', null, h('th', { scope: 'col' }, 'Platform'), h('th', { scope: 'col', class: 'n' }, 'Spend'), h('th', { scope: 'col', class: 'n' }, 'Sales'), h('th', { scope: 'col', class: 'n' }, 'ROAS'))),

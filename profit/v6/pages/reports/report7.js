@@ -3,13 +3,13 @@
    report draws the numbers it was sent with, a draft the numbers that will be sent, live numbers only with no report.
 
    One question: how did this week (or month) go, and what do we tell the client?
-   One job: the team writes "How we read it", approves and sends it right where it is read (panel.js makeActions,
+   One job: the team writes the Summary, approves and sends it right where it is read (panel.js makeActions,
    the same named writes as the old team panel). A client and "See as client" read the same page with no controls.
 
    Top to bottom:
      hero         period stepper and state, Store sales with its change, the plain sentence, bars by day against the
                   period before, the one tile row (Ad spend, Store MER, New customers, Cost per new customer), frozen line
-     read         How we read it: the approved text; for the team, the editor and Approve and send
+     read         Summary: the approved text; for the team, the editor and Approve and send
      beside it    Month pace (weekly), This week and We need from you (the lines the call put on the report)
      wide         Sales by channel: spend, credited sales, ROAS, new customers, share; adds up to the store
      pairs        Day by day (chart and its table) / The store; Best ads / What we changed
@@ -217,7 +217,7 @@ function frozenLine(S) {
   return h('p', { class: 'rp7-frz' }, lock ? ic('lock') : ic('info'), h('span', null, text + ' ' + scope + '.'));
 }
 
-/* ---------- How we read it: read here, approve and send here ---------- */
+/* ---------- Summary: read here, approve and send here ---------- */
 const readText = d => (d.sent && d.frozenRead ? d.frozenRead.summary || null : null);
 function readBody(text) {
   const blocks = String(text).split(/\n\s*\n|\n/).map(x => x.trim()).filter(Boolean);
@@ -225,7 +225,7 @@ function readBody(text) {
 }
 function readCard(S) {
   const { d, team } = S;
-  const c = card({ title: 'How we read it', cls: 'rp7-readc', head: d.sent ? h('span', { class: 'rp7-mini' }, 'As approved and sent') : null });
+  const c = card({ title: 'Summary', cls: 'rp7-readc', head: d.sent ? h('span', { class: 'rp7-mini' }, 'As approved and sent') : null });
   c.dataset.k = 'read';
   const text = readText(d);
   if (!team) {
@@ -260,7 +260,7 @@ function teamRead(S, sentText) {
     m.scope.warn ? h('span', { class: 'rp7-warn' }, ic('alert'), m.scope.warn) : null);
 
   if (!m.made) {
-    add(box, status, h('p', { class: 'l7-ans' }, 'No report for these dates yet, so these are live numbers. Make it to freeze the numbers and draft the read.'),
+    add(box, status, h('p', { class: 'l7-ans' }, 'No report for these dates yet, so these are live numbers. Make it to freeze the numbers and draft the summary.'),
       h('div', { class: 'rp7-btns' }, b('Make the report', 'refresh', true, run(() => acts.make(), j => { const w = madeWords(j); if (w) toast(w, { tone: 'bad' }); }), 'yes')), err);
     return box;
   }
@@ -289,11 +289,11 @@ function teamRead(S, sentText) {
     h('ul', null, m.points.points.map(x => h('li', null, x.line, x.why ? h('small', null, ' ' + x.why) : null))),
     m.points.questions.length ? h('p', { class: 'rp7-mini' }, 'To settle: ' + m.points.questions.join(' ')) : null) : null;
   add(box, status, pts,
-    h('div', { class: 'l7-field rp7-f' }, h('label', { for: 'rp7-read' }, h('span', null, 'The read the client gets'), countEl), ta,
+    h('div', { class: 'l7-field rp7-f' }, h('label', { for: 'rp7-read' }, h('span', null, 'The summary the client gets'), countEl), ta,
       h('div', { class: 'rp7-btns' }, send, b('Save', 'check', m.controls.save, run(() => acts.save(ta.value))), b('Approve only', null, m.controls.approve, run(() => acts.approve(ta.value)), 'quiet'))),
     h('details', { class: 'rp7-more' }, h('summary', null, 'Draft it from notes, and more'),
       h('div', { class: 'l7-field rp7-f' }, h('label', { for: 'rp7-notes' }, 'Notes for the draft'), notes,
-        h('div', { class: 'rp7-btns' }, b('Draft the read', 'ai', m.controls.draft, run(() => acts.draft(notes.value))), h('span', { class: 'rp7-mini' }, AI_NOTE))),
+        h('div', { class: 'rp7-btns' }, b('Draft the summary', 'ai', m.controls.draft, run(() => acts.draft(notes.value))), h('span', { class: 'rp7-mini' }, AI_NOTE))),
       h('div', { class: 'rp7-btns' }, b('Do not send', 'close', m.controls.skip, run(() => acts.skip()), 'quiet'),
         b('Regenerate the numbers', 'refresh', m.controls.regenerate, run(() => acts.regenerate(), j => { const w = madeWords(j); if (w) toast(w, { tone: 'bad' }); }), 'quiet'))),
     h('div', { class: 'rp7-btns rp7-links' }, linkBtns(S, m, acts, say)), err);
