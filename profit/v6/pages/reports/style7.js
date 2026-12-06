@@ -31,7 +31,7 @@ a.rp7-step:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 .rp7-st.good { color: var(--good); background: color-mix(in oklab, var(--good) 12%, transparent); }
 .rp7-st.warn { color: var(--ink); background: color-mix(in oklab, var(--ember) 16%, transparent); }
 .rp7-lbl { margin: 28px 12px 0; font-size: var(--t1); font-weight: 600; color: var(--ink-2); position: relative; }
-.rp7-big { padding-right: 12px; }
+.rp7-big { padding: 0 12px; }
 .rp7-say { position: relative; margin: 0 12px 12px; max-width: 64ch; font-size: 15px; line-height: 1.5; color: var(--ink-2); text-wrap: pretty; }
 .rp7-bars { position: relative; margin: 4px 12px 8px; }
 .rp7 .l7-col.up .l7-prev { border: 0; border-top: 2px dashed color-mix(in oklab, var(--ink) 72%, transparent); border-radius: 0; }
@@ -63,8 +63,8 @@ a.rp7-step:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 .rp7-w12 { grid-column: span 12; } .rp7-w7 { grid-column: span 7; } .rp7-w5 { grid-column: span 5; }
 .rp7-col { display: flex; flex-direction: column; gap: var(--gap); min-width: 0; }
 
-/* Summary: the one place the brand color leads a card (an ember rule, the send button) */
-.rp7-readc { box-shadow: inset 0 3px 0 var(--ember), var(--sh-card, none); }
+/* Summary: the send button carries the brand color; the card itself stays neutral (12-06 review: one ember) */
+.rp7-readc { box-shadow: var(--sh-card, none); }
 .rp7-read { padding: 0 12px 4px; max-width: 68ch; }
 .rp7-read p { margin: 0 0 12px; font-size: 16px; line-height: 1.6; color: var(--ink); text-wrap: pretty; }
 .rp7-read h3 { margin: 16px 0 6px; font-size: 14px; font-weight: 600; color: var(--ink-2); }
@@ -106,7 +106,7 @@ a.rp7-step:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 
 /* the plan */
 .rp7-steps, .rp7-need { margin: 0; padding: 0 12px 0 32px; display: flex; flex-direction: column; gap: 8px; font-size: 15px; line-height: 1.5; color: var(--ink); }
-.rp7-steps li::marker { color: var(--ember); font-weight: 700; }
+.rp7-steps li::marker { color: var(--ink-2); font-weight: 700; }
 .l7-card.rp7-plan h3.rp7-h3 { margin: 20px 0 8px; padding: 0 12px; }
 
 /* channels and days */

@@ -180,7 +180,10 @@ function bars(S) {
       tip: { t: dow(x.date) + ', ' + md(x.date), v: money(x.value), s: okN(pv) ? 'Same day before ' + money(pv) : null } };
   });
   const legend = [h('span', null, h('i', { class: 'sw' }), d.win.dates), pd && s.length <= 14 ? h('span', null, h('i', { class: 'ds' }), datesLabel(d.prevP.from, d.prevP.to) + (pd.live ? ' (live)' : '')) : null, h('span', null, h('i', { class: 'sb' }), 'Best day')];
-  return h('div', { class: 'rp7-bars' }, barChart({ points, axis: short, legend, height: isPhone() ? 180 : 200, labelEvery: monthly ? (isPhone() ? 7 : 3) : 1 }));
+  /* the same days as a table (Chart / Table), so every number on the chart can be read exactly */
+  const tbl = { cols: [{ key: 'day', label: 'Day', sort: false }, { key: 'sales', label: 'Store sales', num: true, fmt: money, keep: true }, ...(pd ? [{ key: 'prev', label: 'Same day before', num: true, fmt: v => (okN(v) ? money(v) : ''), keep: true }] : [])],
+    rows: s.map((x, i) => ({ day: dow(x.date) + ', ' + md(x.date), sales: x.value, prev: pd && pd.series[i] ? pd.series[i].value : null })) };
+  return h('div', { class: 'rp7-bars' }, withTable(barChart({ points, axis: short, legend, height: isPhone() ? 180 : 200, labelEvery: monthly ? (isPhone() ? 7 : 3) : 1 }), tbl));
 }
 function tiles(S) {
   const { d } = S;

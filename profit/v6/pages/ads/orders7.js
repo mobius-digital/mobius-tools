@@ -81,7 +81,7 @@ export function renderOrders7(el, ctx, d) {
         { key: 'channels', label: 'Every channel it touched', sort: false, fmt: (v, r) => logoRow({ items: itemsOf(r) }), drop: true }] }));
     count.textContent = S.next ? 'Newest ' + S.orders.length + ' shown' : S.orders.length + (S.orders.length === 1 ? ' order' : ' orders');
     if (S.next) {
-      const b = h('button', { type: 'button', class: 'l7-btn quiet', disabled: S.busy ? '' : null, 'aria-busy': S.busy ? 'true' : null }, S.busy ? 'Loading' : 'Show more');
+      const b = h('button', { type: 'button', class: 'l7-btn', disabled: S.busy ? '' : null, 'aria-busy': S.busy ? 'true' : null }, S.busy ? 'Loading' : 'Show more');
       b.addEventListener('click', loadMore);
       more.replaceChildren(b);
     } else more.replaceChildren();
