@@ -17,6 +17,7 @@ import { goalFor } from '../../goals.js';
 import { compareWindow, localDate } from '../../window.js';
 import { sampleSupplyBrands, sampleSupplyState, sampleStockAds, sampleStoreProducts, sampleWebsite, sampleAdLinks, sampleDrill } from './sample.js';
 
+const okN = v => v != null && v !== '' && isFinite(+v);
 const errNote = r => (r && r.error ? String(r.error.message || r.error) : null);
 const iso = t => (t ? new Date(t).toISOString() : null);
 
@@ -48,8 +49,12 @@ export async function salesRead(brand, win, { compare = 'none', v7 = false } = {
 export async function productsRead(brand, win) {
   const act = brand.id;
   const lowDays = +settingNow(`brand:${act}.stock_low_days`, 30) || 30;
-  let products = await M.productRows(brand, win);
+  const pw = compareWindow(win, 'previous');
+  let [products, prevProducts] = await Promise.all([M.productRows(brand, win), M.productRows(brand, pw).catch(() => null)]);
   if (isSample() && !products.rows.length && sampleStoreProducts(act)) products = M.productRowsFrom(sampleStoreProducts(act), { brand, win, asOf: Date.now() - 4 * 60e3 });
+  /* sample: the fixture week scales every product by the same factor, so the period before is given each product's own
+     drift (a pure function of its id) to show a real Rising and Fading */
+  if (isSample() && products.rows.length) prevProducts = { ...products, rows: products.rows.map(r => { const k = [...r.id].reduce((a, c) => a + c.charCodeAt(0), 0) % 7; const f = [0.62, 1.38, 0.88, 1.21, 0.71, 1.05, 1.5][k]; return { ...r, sales: okN(r.sales) ? Math.round(r.sales * f) : r.sales, orders: okN(r.orders) ? Math.round(r.orders * f) : r.orders }; }) };
   let brands = null, state = null, stockads = null, stockErr = null, adsErr = null, asOf = null;
   if (isSample()) {
     const today = localDate(brand.tz);
@@ -69,7 +74,7 @@ export async function productsRead(brand, win) {
   }
   const spend = M.productSpendFrom(stockads, { win, error: adsErr });
   const stock = M.stockRowsFrom({ brands, state, stockads, products, error: stockErr }, { win, asOf, lowDays });
-  return { products, stock, spend };
+  return { products, prevProducts: prevProducts && prevProducts.state === 'ok' ? prevProducts : null, prevWin: pw, stock, spend };
 }
 
 /** The Meta ads behind a product's row (names and numbers from the ads read, the ids from stockads). */
@@ -138,7 +143,7 @@ export async function funnelRead(brand, win) {
     ga = r.data; gaNote = errNote(r); asOf = iso(r.asOf);
   }
   const sf = await M.storeFunnel(brand, win);
-  return { funnel: M.websiteFunnelFrom({ ga, gaNote, storeFunnel: sf }, { brand, win, asOf, visits: true }) };
+  return { ga: ga && !ga.error ? ga : null, funnel: M.websiteFunnelFrom({ ga, gaNote, storeFunnel: sf }, { brand, win, asOf, visits: true }) };
 }
 
 /** One landing page by day (the sheet). -> { days: [{ date, sessions, orders }] } or null */

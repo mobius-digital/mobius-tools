@@ -1,25 +1,23 @@
 /* Store > Website on the v7 design system (profit/DESIGN.md, kit/V7-PARTS.md). Drawn by website.js render() when
    html[data-look="v7"] is on; the old look never runs a line of it. Cole's Dec 1 walk: "unclear purpose. Funnel line on
    bars unexplained. Wants to view the landing page itself. Views/columns pickers weird." The funnel moved to its own
-   page (Store > Funnel, Cole 12-04); this page answers "where do visits land, and which pages sell".
+   page (Store > Funnel, Cole 12-04); this page answers "which pages turn visits into orders".
 
    Top to bottom:
      tiles     the one tile row: sessions, conversion, add to cart rate, orders (Google Analytics, else the pixel)
-     by day    conversion by day (bucketed by the range: day, week, month) against the period before, with a table
-     devices   conversion by device as ranked bars, with a table
-     pages     the landing pages as ranked bars by sessions, with every page in the table view; a page opens its sheet:
-               the page's picture and title (worker /api/page-card reads its og:image, since stores refuse a frame),
-               "Open the page", its numbers, sessions by day, and the Meta ads pointing at it
+     pages     Which pages convert: pages with enough visits ranked by conversion (above or below the site as a chip),
+               every page in the table view; the pressed page opens beside the list on desktop (a sheet on tablet and
+               phone): its picture and title (worker /api/page-card reads its og:image, stores refuse a frame), "Open the
+               page", its numbers, sessions by day, and the Meta ads pointing at it. Devices and by-day are on Funnel.
    Numbers: websiteRead (metrics.js); nothing is worked out here beyond buckets. */
 
 import { h } from '../../kit/v7-dom.js';
-import { card, tile, rankBars, lineChart, table7, withTable, stateBox, sheet7, well, rise, skeleton7 } from '../../kit/v7.js';
+import { card, tile, rankBars, lineChart, table7, withTable, stateBox, stateChip, sheet7, well, rise, skeleton7 } from '../../kit/v7.js';
 import { withModel } from '../../sources.js';
 import { drillRead, pageCard } from './reads.js';
 import { pageName, pageKind, websiteSentence, pageUrl } from './model.js';
-import { okN, money, count, pct, ratio, srcKey, changeChip, grainOf, grainWord, bucketName } from './v7parts.js';
-import { bucketRatio, bucketize } from '../../kit/grain.js';
-import { addStore7Css } from './style7.js';
+import { okN, money, count, pct, ratio, srcKey, changeChip } from './v7parts.js';
+import { addStore7Css, storeAsk } from './style7.js';
 
 const visits = v => (okN(v) ? count(v) : 'No visits');
 const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -41,39 +39,6 @@ export function websiteTiles(ctx, f) {
   ];
 }
 
-function byDayCard(ctx, f) {
-  if (!f.days || f.days.length < 2) return null;
-  const win = ctx.win, g = grainOf(win.days);
-  const pts = k => p => ({ date: p.date, value: p[k] });
-  const bk = bucketRatio(f.days.map(pts('orders')), f.days.map(pts('sessions')), g, { from: win.from, to: win.to });
-  const sess = bucketize(f.days.map(pts('sessions')), g, { from: win.from, to: win.to });
-  const prevOk = ctx.compare && ctx.compare !== 'none' && f.prevDays && f.prevDays.length;
-  const pb = prevOk ? bucketRatio(f.prevDays.map(pts('orders')), f.prevDays.map(pts('sessions')), g, { from: f.prevDays[0].date, to: f.prevDays[f.prevDays.length - 1].date }) : null;
-  const cur = bk.map(b => ({ label: bucketName(b, g), value: okN(b.value) ? +b.value : null }));
-  const prev = pb ? bk.map((_, i) => ({ label: pb[i] ? bucketName(pb[i], g) : '', value: pb[i] && okN(pb[i].value) ? +pb[i].value : null })) : [];
-  const best = cur.reduce((a, p, i) => (okN(p.value) && (a < 0 || p.value > cur[a].value) ? i : a), -1);
-  const c = card({ title: 'Conversion by ' + grainWord(g), win: win.dates + ' · orders per session',
-    answer: best >= 0 ? 'Best ' + grainWord(g) + ': ' + cur[best].label + ' at ' + pct(cur[best].value) + '.' : null });
-  const chart = lineChart({ cur, prev: prev.some(p => okN(p.value)) ? prev : [], fmt: pct, axis: pct, from: cur[0].label, to: cur[cur.length - 1].label, legend: [win.dates, prev.length ? 'Period before' : ''] });
-  c.append(withTable(chart, { cols: [{ key: 'label', label: g === 'day' ? 'Day' : g === 'week' ? 'Week' : 'Month', sort: false },
-    { key: 'sessions', label: 'Sessions', num: true, fmt: visits }, { key: 'orders', label: 'Orders', num: true, fmt: count }, { key: 'value', label: 'Conversion', num: true, fmt: rateTxt, keep: true },
-    prev.length ? { key: 'prev', label: 'Period before', num: true, fmt: rateTxt } : null].filter(Boolean),
-    rows: bk.map((b, i) => ({ label: cur[i].label, sessions: sess[i] ? sess[i].value : null, orders: b.num, value: b.value, prev: prev[i] ? prev[i].value : null })) }));
-  return c;
-}
-
-function devicesCard(ctx, f) {
-  const list = (f.devices || []).filter(d => okN(d.sessions)).sort((a, b) => (b.sessions || 0) - (a.sessions || 0));
-  if (!list.length) return null;
-  const byConv = [...list].filter(d => okN(d.conversion)).sort((a, b) => b.conversion - a.conversion);
-  const c = card({ title: 'Conversion by device', win: ctx.win.dates, answer: byConv[0] ? byConv[0].label + ' converts best, at ' + pct(byConv[0].conversion) + (byConv.length > 1 ? '; ' + byConv[byConv.length - 1].label.toLowerCase() + ' at ' + pct(byConv[byConv.length - 1].conversion) : '') + '.' : null });
-  const bars = rankBars({ label: 'Conversion by device', rows: byConv.map(d => ({ label: d.label, sub: count(d.sessions) + ' sessions · ' + (okN(d.orders) ? count(d.orders) : '0') + ' orders',
-    value: d.conversion, valueText: pct(d.conversion), tip: { t: d.label, v: pct(d.conversion) + ' conversion', s: count(d.sessions) + ' sessions · add to cart ' + rateTxt(d.atcRate) } })) });
-  c.append(withTable(bars, { cols: [{ key: 'label', label: 'Device' }, { key: 'sessions', label: 'Sessions', num: true, fmt: visits, keep: true }, { key: 'orders', label: 'Orders', num: true, fmt: count },
-    { key: 'conversion', label: 'Conversion', num: true, fmt: rateTxt, keep: true }, { key: 'atcRate', label: 'Add to cart rate', num: true, fmt: rateTxt }], rows: list, sortKey: 'sessions' }));
-  return c;
-}
-
 /** The page's preview: its picture and title from the worker (stores refuse to be framed), or the address alone. */
 function previewBox(ctx, url, r) {
   const box = h('div', { class: 'st7-prev' });
@@ -93,8 +58,9 @@ function previewBox(ctx, url, r) {
   return box;
 }
 
-/** A landing page's sheet: the page itself first, then its numbers, its days and the ads pointing at it. */
-export function openPage7(ctx, d, r) {
+/** A landing page's numbers: the page itself first, then its numbers, its days and the ads pointing at it. Used by the
+    open-page panel beside the list (desktop) and by the sheet (tablet and phone). */
+function pageBody(ctx, d, r) {
   const L = d.landing, url = pageUrl(L, r), roasLabel = withModel('ROAS', L.model, 'meta');
   const kv = [
     ['Sessions', visits(r.sessions)], ['Conversion', rateTxt(r.conversion)], ['Add to cart rate', rateTxt(r.atcRate)], ['Bounce', rateTxt(r.bounce)],
@@ -109,7 +75,6 @@ export function openPage7(ctx, d, r) {
     h('h3', { class: 'st7-h3' }, r.ads.length ? 'Meta ads pointing here (' + r.ads.length + ')' : 'No Meta ad points here'),
     r.ads.length ? table7({ density: 'compact', sortKey: 'spend', cols: [{ key: 'name', label: 'Ad' }, { key: 'spend', label: 'Spend', num: true, fmt: money, keep: true },
       { key: 'roas', label: roasLabel, num: true, fmt: v => (okN(v) ? ratio(v) : 'No sales'), keep: true }], rows: r.ads }) : null);
-  sheet7({ title: pageName(r), body, wide: true });
   const t = setTimeout(() => daysBox.replaceChildren(skeleton7('line')), 300);
   drillRead(ctx.brand, ctx.win, d.ga, r).then(x => {
     clearTimeout(t);
@@ -119,51 +84,83 @@ export function openPage7(ctx, d, r) {
     daysBox.replaceChildren(withTable(lineChart({ cur, prev: [], fmt: count, axis: count, from: cur[0].label, to: cur[cur.length - 1].label, legend: ['Sessions', ''] }),
       { cols: [{ key: 'date', label: 'Day', sort: false, fmt: dayName }, { key: 'sessions', label: 'Sessions', num: true, fmt: visits, keep: true }, { key: 'orders', label: 'Orders', num: true, fmt: count, keep: true }], rows: days }));
   }).catch(() => { clearTimeout(t); daysBox.replaceChildren(stateBox({ kind: 'error', title: 'The days did not load', text: 'Open the page again to retry.' })); });
+  return { body, url };
+}
+
+/** A landing page's sheet (tablet and phone, or from a table row). */
+export function openPage7(ctx, d, r) {
+  const { body, url } = pageBody(ctx, d, r);
+  sheet7({ title: pageName(r), body, wide: true });
   return { url };
 }
 
-function pagesCard(ctx, d) {
+/** Pages with enough visits to judge: at least 1% of sessions (and 20), so one lucky visit does not top the list. */
+export function convertible(rows) {
+  const tot = rows.reduce((t, r) => t + (okN(r.sessions) ? +r.sessions : 0), 0);
+  const min = Math.max(20, tot * 0.01);
+  return rows.filter(r => okN(r.sessions) && r.sessions >= min && okN(r.conversion)).sort((a, b) => b.conversion - a.conversion || b.sessions - a.sessions);
+}
+
+/** Which pages convert: the pages ranked by conversion (enough visits only), the open page beside the list on desktop. */
+function pagesBlock(ctx, d) {
   const L = d.landing;
   if (!L.rows.length) {
-    const e = card({ title: 'Where visits land', win: ctx.win.dates });
+    const e = card({ title: 'Which pages convert', win: ctx.win.dates, cls: 'st7-w12' });
     e.append(stateBox(L.state === 'error' ? { kind: 'error', title: 'Landing pages did not load', text: [L.gaNote, L.adsNote].filter(Boolean).join('. ') }
       : { kind: 'empty', title: L.gaNote || 'No landing pages in these dates', text: L.stateNote || 'Pick a longer range at the top.' }));
-    return e;
+    return [e];
   }
-  const open = r => openPage7(ctx, d, r);
   const roasLabel = withModel('ROAS', L.model, 'meta');
   const rows = L.rows.map(r => ({ ...r, name: pageName(r) }));
-  const top = rows.filter(r => okN(r.sessions)).sort((a, b) => b.sessions - a.sessions).slice(0, 8);
-  const lead = top[0];
-  const c = card({ title: 'Where visits land', win: ctx.win.dates + ' · ' + rows.length + ' pages · press a page to see it',
-    answer: lead ? lead.name + ' takes the most visits' + (okN(lead.conversion) ? ' and converts at ' + pct(lead.conversion) : '') + '.' : null });
-  const bars = top.length ? rankBars({ label: 'Landing pages by sessions', onPick: x => open(x.r), rows: top.map(r => ({ r, label: r.name, sub: pageKind(r.page) + ' · ' + rateTxt(r.conversion) + ' conversion',
-    value: r.sessions, valueText: count(r.sessions), tip: { t: r.name, v: count(r.sessions) + ' sessions', s: [rateTxt(r.conversion) + ' conversion', okN(r.adSpend) ? 'Meta ' + money(r.adSpend) : null, 'Press to open'].filter(Boolean).join(' · ') } })) }) : null;
+  const ranked = convertible(rows).slice(0, 10);
+  const avg = d.funnel && d.funnel.steps ? (d.funnel.steps.find(s => s.id === 'orders') || {}).rate : null;
+  const wideNow = () => !window.matchMedia || window.matchMedia('(min-width: 1001px)').matches;
+  const detail = card({ title: 'The page', cls: 'st7-w5 st7-detail' });
+  const show = (r, btn) => {
+    if (!wideNow()) { openPage7(ctx, d, r); return; }
+    list.querySelectorAll('.l7-rank-r.on').forEach(x => x.classList.remove('on'));
+    if (btn) btn.classList.add('on');
+    const { body } = pageBody(ctx, d, r);
+    detail.replaceChildren(h('div', { class: 'l7-card-h' }, h('h2', null, r.name), h('span', { class: 'l7-win' }, pageKind(r.page))), body);
+  };
+  const best = ranked[0], worst = ranked[ranked.length - 1];
+  const answer = best ? best.name + ' converts best, at ' + pct(best.conversion) + (okN(avg) ? ' against ' + pct(avg) + ' for the site' : '') + (worst && worst !== best ? '; ' + worst.name + ' converts least, at ' + pct(worst.conversion) + '.' : '.') : 'No page has enough visits to judge yet.';
+  const c = card({ title: 'Which pages convert', win: ctx.win.dates + ' · pages with 1% of visits or more', answer, cls: 'st7-w7' });
+  const list = ranked.length ? rankBars({ label: 'Landing pages by conversion', onPick: (x, btn) => show(x.r, btn), rows: ranked.map(r => ({ r, label: r.name, sub: count(r.sessions) + ' sessions · ' + (okN(r.orders) ? count(r.orders) : '0') + ' orders' + (okN(r.adSpend) ? ' · Meta ' + money(r.adSpend) : ''),
+    value: r.conversion, valueText: pct(r.conversion), chip: okN(avg) && avg > 0 ? (r.conversion >= avg * 1.15 ? stateChip('good', 'Above site') : r.conversion <= avg * 0.85 ? stateChip('bad', 'Below site') : null) : null,
+    tip: { t: r.name, v: pct(r.conversion) + ' conversion', s: [count(r.sessions) + ' sessions', okN(r.adSpend) ? 'Meta ' + money(r.adSpend) : null, 'Press to open'].filter(Boolean).join(' · ') } })) }) : h('div');
   const cols = [{ key: 'name', label: 'Page' }, { key: 'sessions', label: 'Sessions', num: true, fmt: visits, keep: true }, { key: 'conversion', label: 'Conversion', num: true, fmt: rateTxt, keep: true },
     { key: 'atcRate', label: 'Add to cart rate', num: true, fmt: rateTxt }, { key: 'adSpend', label: 'Meta spend', num: true, fmt: v => (okN(v) ? money(v) : L.adsState === 'error' ? 'Did not load' : 'No spend') },
     { key: 'roas', label: roasLabel, num: true, fmt: (v, r) => (okN(v) ? ratio(v) : okN(r.adSpend) ? 'No sales' : '') }];
-  c.append(bars ? withTable(bars, { cols, rows, sortKey: 'sessions', onRow: open }) : table7({ density: 'compact', cols, rows, sortKey: 'adSpend', onRow: open }));
-  if (L.adsState === 'error') c.append(h('p', { class: 'st7-note' }, L.adsNote + '. Pages show their Analytics numbers only.'));
-  else if (okN(L.unreadSpend) && L.unreadSpend > 0) c.append(h('p', { class: 'st7-note' }, money(L.unreadSpend) + ' of Meta spend is on ads whose link was not read' + (L.unread ? ` (${L.unread} ad${L.unread === 1 ? '' : 's'})` : '') + '.'));
-  return c;
+  c.append(withTable(list, { cols, rows, sortKey: 'sessions', onRow: r => openPage7(ctx, d, r) }));
+  const notes = ['The table view lists every page, ' + rows.length + ' in all.'];
+  if (L.adsState === 'error') notes.push(L.adsNote + '. Pages show their Analytics numbers only.');
+  else if (okN(L.unreadSpend) && L.unreadSpend > 0) notes.push(money(L.unreadSpend) + ' of Meta spend is on ads whose link was not read' + (L.unread ? ` (${L.unread} ad${L.unread === 1 ? '' : 's'})` : '') + '.');
+  c.append(h('p', { class: 'st7-note' }, notes.join(' ')));
+  if (best) setTimeout(() => { const first = list.querySelector('.l7-rank-r'); if (wideNow()) show(best, first); }, 0);
+  else detail.append(h('p', { class: 'st7-note' }, 'Press a page to see it here.'));
+  return [c, detail];
 }
 
-/** renderWebsiteV7(el, ctx, d): the whole page. */
+/** renderWebsiteV7(el, ctx, d): the whole page. Shape (DESIGN.md 5i): a list page with the open item beside it. The one
+    tile row (sessions, conversion, add to cart rate, orders), then the pages ranked by conversion on the left and the
+    page you pressed on the right: its picture, its numbers, its days and the Meta ads sending people there. Devices and
+    conversion by day live on Funnel. */
 export function renderWebsiteV7(el, ctx, d) {
   addStore7Css();
   const f = d.funnel;
   const page = h('div', { class: 'l7 st7' });
+  page.append(storeAsk('website'));
   const say = websiteSentence(f, { pct });
   if (say) page.append(h('p', { class: 'st7-say' }, say));
-  const cards = h('div', { class: 'l7-rows' });
   if (f.state === 'ok') {
     const t = websiteTiles(ctx, f);
     page.append(rise(h('div', { class: 'st7-tiles', style: '--n:' + t.length }, t), 0));
     if (f.via === 'pixel') page.append(h('p', { class: 'st7-note' }, f.source.note + '.'));
-    page.append(h('p', { class: 'st7-goto' }, 'Where visits drop before buying is on ', h('a', { href: '#/brand/' + encodeURIComponent(ctx.brand.id) + '/store/funnel' }, 'Funnel'), '.'));
-    [byDayCard(ctx, f), devicesCard(ctx, f)].filter(Boolean).forEach(x => cards.append(x));
-  } else cards.append(stateBox(f.state === 'error' ? { kind: 'error', title: 'Visits did not load', text: f.stateNote } : { kind: 'empty', title: 'No visits read', text: f.stateNote }));
-  cards.append(pagesCard(ctx, d));
-  page.append(cards);
+  } else page.append(stateBox(f.state === 'error' ? { kind: 'error', title: 'Visits did not load', text: f.stateNote } : { kind: 'empty', title: 'No visits read', text: f.stateNote }));
+  const grid = h('div', { class: 'st7-grid' });
+  pagesBlock(ctx, d).forEach(x => grid.append(x));
+  page.append(grid);
+  page.append(h('p', { class: 'st7-goto' }, 'Where visits drop by device, page and source is on ', h('a', { href: '#/brand/' + encodeURIComponent(ctx.brand.id) + '/store/funnel' }, 'Funnel'), '.'));
   el.append(page);
 }

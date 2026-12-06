@@ -8,7 +8,6 @@
      by day    Store sales as bars by day (week or month on a long range), the period before as a dashed outline.
                Its table view IS the day table (orders, AOV, new customers, ad spend, MER), with a total row that equals
                the tiles (layout.js addsUp says so when it does not)
-     parts     Orders and AOV as two lines against the compare period, side by side (store sales = orders x AOV)
      who       new and returning orders as one split bar; the sales channels as one when Amazon or TikTok Shop sold
      hours     When people buy: sales by hour as bars, the busiest hour in ember (one day: that day; a range: its last day)
      walk      the sales breakdown, gross sales to store sales, checked against the tile (the Refunds row carries the
@@ -17,12 +16,12 @@
    beyond shares of a whole and sums over sums per bucket. */
 
 import { h } from '../../kit/v7-dom.js';
-import { card, fig, heroPanel, heroLine, barChart, lineChart, stackBar, table7, withTable, stateBox, tile, stateChip, rise } from '../../kit/v7.js';
+import { card, fig, heroPanel, heroLine, barChart, stackBar, table7, withTable, stateBox, tile, stateChip, rise } from '../../kit/v7.js';
 import { addsUp } from '../../kit/layout.js';
 import { scopeOf } from '../../metrics.js';
 import { salesSentence, splitParts } from './model.js';
-import { okN, money, cents, count, pct, ratio, short, shortCount, metricTile, changeChip, cmpWords, grainOf, grainWord, seriesAt, ratioAt, bucketName, bucketTick, isPhone, srcKey, openMetric } from './v7parts.js';
-import { addStore7Css } from './style7.js';
+import { okN, money, cents, count, pct, ratio, short, metricTile, changeChip, cmpWords, grainOf, grainWord, seriesAt, bucketName, bucketTick, isPhone, srcKey, openMetric } from './v7parts.js';
+import { addStore7Css, storeAsk } from './style7.js';
 
 const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const md = d => (d ? MON[+d.slice(5, 7) - 1] + ' ' + +d.slice(8, 10) : '');
@@ -102,20 +101,6 @@ function daysTable(ctx, d, g, S) {
   ], rows, total, caption: check.ok ? 'The total row equals the tiles.' : 'The rows do not add up to the total for ' + check.off.map(o => ({ sales: 'store sales', orders: 'orders', newCustomers: 'new customers', spend: 'ad spend' }[o.key])).join(' and ') + (t.spendNote ? ': ' + t.spendNote : '') + '.' };
 }
 
-/* ---------- Orders and AOV, side by side ---------- */
-function partCard(ctx, m, B, fmt, axis, title) {
-  if (!B.bk.length || !B.bk.some(b => okN(b.value))) return null;
-  const g = grainOf(ctx.win.days);
-  const cur = B.bk.map(b => ({ label: bucketName(b, g), value: okN(b.value) ? +b.value : null }));
-  const prev = B.cb ? B.bk.map((_, i) => ({ label: B.cb[i] ? bucketName(B.cb[i], g) : '', value: B.cb[i] && okN(B.cb[i].value) ? +B.cb[i].value : null })) : [];
-  const c = card({ title, win: ctx.win.dates, cls: 'st7-half' });
-  c.append(h('div', { class: 'st7-fig' }, fig(m.value, fmt, { cls: 'st7-figN', label: m.label }), changeChip(m.compare && m.compare.deltaPct, ctx.compare)));
-  const chart = lineChart({ cur, prev: prev.some(p => okN(p.value)) ? prev : [], fmt, axis, from: cur[0] ? cur[0].label : '', to: cur.length ? cur[cur.length - 1].label : '', legend: [ctx.win.dates, B.cw ? B.cw.dates : ''] });
-  c.append(withTable(chart, { cols: [{ key: 'label', label: grainWord(g) === 'day' ? 'Day' : 'Bucket', sort: false }, { key: 'value', label: m.label, num: true, fmt, keep: true }, B.cb ? { key: 'prev', label: B.cw.dates, num: true, fmt } : null].filter(Boolean),
-    rows: cur.map((p, i) => ({ label: p.label, value: p.value, prev: prev[i] ? prev[i].value : null })) }));
-  return c;
-}
-
 /* ---------- who bought and where ---------- */
 function splitCard(title, win, parts, fmt, label, answer) {
   const P = splitParts(parts);
@@ -177,37 +162,36 @@ function walkCard(ctx, d) {
   return c;
 }
 
-/** Online store sales by day from the AOV and orders series (both the online store's). */
-const onlineSales = (aov, orders) => { const o = new Map((orders || []).map(p => [p.date || p.label, p.value])); return (aov || []).map(p => { const n = o.get(p.date || p.label); return { date: p.date || p.label, value: okN(p.value) && okN(n) ? +p.value * +n : null }; }); };
-
-/** renderSalesV7(el, ctx, d): appends the page. */
+/** renderSalesV7(el, ctx, d): appends the page. Shape (DESIGN.md 5i): the glow hero holds the number, the line and the one
+    tile row (Orders, AOV, New customers, Store MER); below it cards sized by their data. The day chart goes full width only
+    with 30+ points; otherwise it pairs with When people buy, and the who-bought split pairs with the sales breakdown. */
 export function renderSalesV7(el, ctx, d) {
   addStore7Css();
-  const win = ctx.win, s = d.sales;
+  const win = ctx.win;
   const page = h('div', { class: 'l7 st7' });
+  page.append(storeAsk('sales'));
   page.append(rise(hero(ctx, d), 0));
-  const rows = h('div', { class: 'l7-rows' });
-  if (win.days > 1) rows.append(byDayCard(ctx, d));
-  /* orders and AOV are the online store's: the equation holds only when Store sales is the online store alone */
-  if (win.days > 1) {
-    const g = grainOf(win.days);
-    /* with Amazon or TikTok Shop inside Store sales, orders and AOV stay the online store's: the AOV buckets then
-       weigh each day's AOV by its orders (online sales = AOV x orders), never Store sales over online orders */
-    const mixed = Array.isArray(s.channelsIncluded) && s.channelsIncluded.length > 0;
-    const online = mixed ? { ...s, series: onlineSales(d.aov.series, d.orders.series), compareSeries: d.aov.compareSeries && d.orders.compareSeries ? onlineSales(d.aov.compareSeries, d.orders.compareSeries) : null } : s;
-    const o = partCard(ctx, d.orders, seriesAt(d.orders, g, win), count, shortCount, mixed ? 'Orders, online store only' : 'Orders');
-    const a = partCard(ctx, d.aov, ratioAt(online, d.orders, g, win), cents, short, mixed ? 'AOV, online store only' : 'AOV');
-    [o, a].filter(Boolean).forEach(x => rows.append(x));
-  }
   const br = d.orders && d.orders.breakdown && Array.isArray(d.orders.breakdown.rows) ? d.orders.breakdown.rows.filter(r => r.id === 'new' || r.id === 'returning') : [];
   const nrParts = br.map(r => ({ id: r.id, label: r.id === 'new' ? 'New customers' : 'Returning customers', value: r.value, color: r.id === 'new' ? 'color-mix(in oklab, var(--ink) 72%, var(--surface))' : 'color-mix(in oklab, var(--ink) 30%, var(--surface))' }));
   const newP = splitParts(nrParts).find(p => p.id === 'new');
   const nr = splitCard('Who bought: new or returning', win, nrParts, count, 'orders', newP ? Math.round(newP.share * 100) + '% of orders came from new customers.' : null);
   const chParts = d.channels && d.channels.show ? d.channels.rows.map(r => ({ id: r.id, label: r.label, value: r.sales, color: r.id === 'amazon' ? 'var(--amz, var(--amazon))' : r.id === 'tiktok' ? 'var(--tts)' : 'var(--direct)' })) : [];
   const ch = splitCard('Where it sold', win, chParts, money, 'sales', null);
-  if (nr || ch) rows.append(h('div', { class: 'st7-pair' + (nr && ch ? '' : ' one') }, nr, ch));
-  rows.append(hoursCard(ctx, d));
-  rows.append(walkCard(ctx, d));
-  page.append(rows);
+  const split = [nr, ch].filter(Boolean);
+  const day = win.days > 1 ? byDayCard(ctx, d) : null;
+  const long = win.days >= 30;
+  const grid = h('div', { class: 'st7-grid' });
+  const put = (node, w) => { if (node) { node.className += ' ' + ('st7-w' + w); grid.append(node); } };
+  const col = (w, ...kids) => { const k = kids.filter(Boolean); if (!k.length) return null; const c = h('div', { class: 'st7-col st7-w' + w }, ...k); grid.append(c); return c; };
+  if (long) {
+    put(day, 12);
+    put(hoursCard(ctx, d), 7);
+    col(5, ...split, walkCard(ctx, d));
+  } else {
+    if (day) { put(day, 7); put(hoursCard(ctx, d), 5); } else put(hoursCard(ctx, d), 7);
+    if (day) { col(5, ...split); put(walkCard(ctx, d), split.length ? 7 : 12); }
+    else col(5, ...split, walkCard(ctx, d));
+  }
+  page.append(grid);
   el.append(page);
 }

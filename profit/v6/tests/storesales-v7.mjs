@@ -109,8 +109,6 @@ await ok('the sentence: with Amazon or TikTok Shop included, only the headline (
   assert.equal(salesSentence({ sales, orders: m(200, 0.1), aov: m(60, 0.01), nc: m(80, 0.2) }, W7), 'Sales are up 12% on the week before.');
   assert.equal(salesSentence({ sales: m(10000, 0.004, { channelsIncluded: ['TikTok Shop'] }), orders: m(220, 0.08), aov: m(45, -0.077) }, W7), 'Sales are flat on the week before.');
   assert.equal(salesSentence({ sales: m(12345, undefined, { channelsIncluded: ['Amazon'] }), orders: m(210, undefined), aov: m(58.79, undefined) }, W7), 'Store sales were $12,345.');
-  assert.match(src('pages/store/sales7.js'), /mixed \? 'AOV, online store only' : 'AOV'/, 'orders and AOV say they are the online store when other channels are in');
-  assert.match(src('pages/store/sales7.js'), /ratioAt\(online, d\.orders/, 'AOV never divides Store sales by online orders');
 });
 await ok('the sentence names the compare period plainly', () => {
   assert.equal(compareWords({ days: 7 }, { kind: 'previous' }), 'the week before');
@@ -168,11 +166,12 @@ async function draw(v7) {
   return { el, d, win };
 }
 
-await ok('the new look: hero with the sentence, by-day chart with a table view, orders and AOV, split, hours, walk', async () => {
+await ok('the new look: the Store question, hero with the sentence and one tile row, cards sized by their data, no Orders or AOV section', async () => {
   const { el, d, win } = await draw(true);
   assert.equal(isV7(), true);
   const root = byCls(el, 'st7')[0];
   assert.ok(root, 'the new page draws');
+  assert.match(text(byCls(root, 'st7-ask')[0]), /^Is the shop selling, and what is selling\?Sales: /, 'the Store question first');
   const hero = byCls(root, 'l7-hero')[0];
   assert.ok(hero, 'the hero panel comes first');
   assert.equal(text(byCls(hero, 'st7-say')[0]), salesSentence(d, win), 'the sentence from the same numbers');
@@ -181,8 +180,9 @@ await ok('the new look: hero with the sentence, by-day chart with a table view, 
   const cards = byCls(root, 'l7-card');
   assert.match(text(cards[0]), /^Store sales by day/);
   assert.ok(byCls(cards[0], 'l7-withtbl').length === 1, 'the chart has a table view');
-  assert.ok(cards.some(c => /^Orders/.test(text(c))) && cards.some(c => /^AOV/.test(text(c))), 'orders and AOV side by side');
-  assert.ok(byCls(root, 'st7-pair').length >= 1);
+  assert.equal(cards.filter(c => /^(Orders|AOV)/.test(text(c))).length, 0, 'orders and AOV are tiles, never sections');
+  assert.ok(/st7-w7/.test(cards[0].className), 'a week of days is a card (7 of 12), not full width');
+  assert.equal(byCls(root, 'st7-w12').length, 0, 'nothing full width on a 7 day range');
   assert.match(text(root), /% of orders came from new customers\./);
   assert.match(text(root), /When people buy/);
   assert.match(text(root), /From gross sales to store sales/);
