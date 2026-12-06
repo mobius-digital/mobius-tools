@@ -163,6 +163,17 @@ section('bars', 'Bars by day, week and month', 'The bucket follows the range and
   const mo = K.card({ title: 'Sales by month', win: 'Oct 6 to Dec 4' }); const mos = months(); mo.append(K.withTable(K.barChart({ points: mos, axis: short, bestLabel: 'Best month', onPick: pick, height: 200 }), tbl(mos, 'Month')));
   return h('div', { class: 'kx-col' }, day, wk, mo);
 });
+section('stack', 'Stacked bars', 'One column per day split into parts by series: a channel and its parts (email inside store sales, campaigns over flows), colored by the series and never by rank, 2px between parts, a key above. No ember best bar here: color already says which part it is. Same hover, scrub and table view as the other bars.', () => {
+  const n = 14, store = last(D.SALES, n), em = last(D.EMAIL, n);
+  const points = store.map((v, i) => { const d = dateAt(N - n + i), e = Math.min(em[i], v); return { label: md(d), sub: n <= 10 ? dow(d) : null, parts: { email: e, rest: v - e },
+    tip: { t: dow(d) + ', ' + md(d), v: 'Email and SMS ' + money(e), s: 'Store ' + money(v) + ', ' + (v ? Math.round((e / v) * 100) : 0) + '% from email and SMS' } }; });
+  const series = [{ id: 'email', label: 'Email and SMS', color: 'var(--email)' }, { id: 'rest', label: 'Rest of store sales', color: 'color-mix(in oklab, var(--ink) 16%, var(--surface))' }];
+  const c = K.card({ title: 'How much of the store email made', win: 'Last 14 days', answer: Math.round((sum(em) / sum(store)) * 100) + '% of store sales came from email and SMS.' });
+  c.append(K.withTable(K.stackBars({ series, points, axis: short, height: 220, label: 'Email and SMS inside store sales by day' }),
+    { cols: [{ key: 'd', label: 'Day', keep: true }, { key: 's', label: 'Store sales', num: true, fmt: money }, { key: 'e', label: 'Email and SMS', num: true, fmt: money, keep: true }],
+      rows: points.map(p => ({ d: p.label, s: p.parts.email + p.parts.rest, e: p.parts.email })) }));
+  return c;
+});
 section('hours', 'Hourly bars', 'Today so far by hour, in a well. Hours not yet run are dashed.', () => {
   const c = K.card({ title: 'Dec 4 by hour', win: 'Central time', answer: money(sum(D.HOUR_SALES)) + ' in store sales on ' + money(sum(D.HOUR_SPEND)) + ' of ad spend, MER ' + x2(sum(D.HOUR_SALES) / sum(D.HOUR_SPEND)) + '.' });
   const hr = i => (i % 12 || 12) + (i < 12 ? 'a' : 'p');

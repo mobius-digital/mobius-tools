@@ -44,6 +44,7 @@ page session builds from the same parts instead of drawing its own. Everything s
 | `glass({ switcher, value, ok, fill, ticks })` | The frosted glass pinned 8px outside the hero corner: one metric the person picks, with goal and break-even ticks. Under 1000px the page shows `.l7-gchips` instead. |
 | `heroLine({ cur, prev, fmt, from, to, legend })` | This period against the last, scrub (pointer, finger, arrow keys) for a crosshair and the tooltip. |
 | `barChart({ points, axis, legend, inWell, onPick, height })` | Bars that brighten and never lift; others dim on hover; ember on the best with a flag; dashed outline for the period before (14 bars or fewer); quiet y-axis with 3 lines; touch scrub; a click pins the bar and calls `onPick`. `points[i].next` draws a dashed future bar. |
+| `stackBars({ series, points, axis, onPick, height, labelEvery, label })` | Columns split into parts by series (`series` = [{ id, label, color }], bottom first; `points[i].parts` = { id: number }): a channel and its parts, e.g. email inside store sales. Colored by series, never by rank, so no ember best bar; key above; same hover, scrub, focus and table view as `barChart`; without `onPick` the columns read only. |
 | `showTip(x, y, { t, v, s })` / `hideTip()` | The one chart tooltip, beside the point, instant. Use it for any custom chart. |
 | `niceTop(v)` | A round axis top above the highest value. |
 | `menu(anchor, { title, note, items })` | One popover pick list (`menuitemradio`, checked mark, `soon` pill). |

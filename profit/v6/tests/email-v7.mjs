@@ -1,7 +1,8 @@
 // node tests/email-v7.mjs (from profit/v6). Email / SMS in the new look (pages/email/v7.js, v7-model.js, calendar.js):
 // the send calendar places each send on its day in the STORE's time zone (never Klaviyo's account zone), Sunday first,
-// with scheduled sends; the email shows in a sandboxed frame with no scripts; every tab draws its chart before its
-// table and the Overview's tables fold under the charts (drawn on first open); the menu line reads "Email / SMS" with a
+// with scheduled sends; the email shows in a sandboxed frame with no scripts; the page is built from kit/v7.js parts
+// (one tile row, the store with the email part stacked inside it, pairs, charts before tables, email in --email, never
+// ember on the series); the menu line reads "Email / SMS" with a
 // Calendar tab in the new look only; the old look is unchanged (its label, tabs, titles and draw path).
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -27,6 +28,7 @@ class El {
   focus() {} matches() { return false; } getBoundingClientRect() { return { left: 0, top: 0, width: 680, height: 240 }; }
   get clientWidth() { return 680; }
   get nodeType() { return 1; }
+  get firstChild() { return this.children[0] || null; }
   set innerHTML(v) { this._html = String(v); }
   get innerHTML() { return this._html || ''; }
   get content() { const e = new El('svg'); e._html = this._html; return { firstChild: e }; }
@@ -135,50 +137,63 @@ await ok('the email is read from Klaviyo with the message id (what=message&kind=
   assert.equal(t.data.channel, 'sms'); assert.ok(t.data.text && !t.data.html);
 });
 
-/* ---------- charts before tables ---------- */
+/* ---------- the page: kit parts, charts before tables ---------- */
 const kids = n => n.children.filter(c => c && c.nodeType === 1);
-const isChart = n => n.byClass('v7c').length > 0;
-const isTable = n => /tbl-stub|eb-flush/.test(n.className) || n.byClass('tbl-stub').length > 0 || n.tagName === 'TABLE';
+const has = (n, c) => n.byClass(c).length > 0 || n.className.split(' ').includes(c);
 const hubOf = () => ({ cur: { email: 1000, campaigns: 600, flows: 400, revenue: 8000 }, series: ['2026-11-21', '2026-11-22', '2026-11-23'].map((date, i) => ({ date, campaigns: 200 + i, flows: 100, email: 300 + i })) });
-await ok('Overview: the sentence, then two charts, then the tables folded (drawn only when opened)', async () => {
+await ok('Overview: the question and sentence, one tile row, the store with the email part stacked inside, then pairs', async () => {
   look(true);
   const win = { from: '2026-11-21', to: '2026-11-23', dates: 'Nov 21 to 23', days: 3 };
   const m = overviewModel({ hub: hubOf(), cmp: null, daily: { error: 'x' }, ov: { error: 'x' }, win });
-  const root = new El('div'); let built = 0;
-  const stub = () => { built++; return h0('section', 'tbl-stub'); };
-  const h0 = (t, c) => { const e = new El(t); e.className = c; return e; };
-  V.overviewV7(root, { brand: brand(NL), win }, { model: m, cw: null, store: { series: [{ date: '2026-11-21', value: 3000 }, { date: '2026-11-22', value: 2500 }], state: 'ok' } },
-    { windowWords: () => 'Nov 21 to 23', twoReads: stub, channels: stub, growth: stub });
+  const root = new El('div');
+  const camps = { ...campaignsModel({ camps: CAMPS, hub: null, win: { from: '2026-11-01', to: '2026-11-30' }, tz: 'America/Chicago', today: '2026-11-20' }) };
+  camps.all = camps.sent;
+  const flows = flowsModel({ flows: [{ id: 'a', name: 'Cart', status: 'live', revenue: 100 }, { id: 'b', name: 'Welcome', status: 'live', revenue: 300 }] });
+  V.overviewV7(root, { brand: brand(NL), win }, { model: m, cw: null, today: '2026-11-20', camps, flows, store: { series: [{ date: '2026-11-21', value: 3000 }, { date: '2026-11-22', value: 2500 }], state: 'ok' } });
   const page = kids(root)[0], parts = kids(page);
-  assert.equal(parts[0].className, 'emv-say');
-  assert.match(parts[0].textContent, /^Email and SMS brought in \$1,0\d\d, 1[23]\.\d% of store sales\./);
-  assert.ok(isChart(parts[1]) && isChart(parts[2]), 'two charts first');
-  assert.equal(parts[3].tagName, 'DETAILS'); assert.equal(parts.length, 4);
-  assert.equal(built, 0, 'no table is drawn before the fold opens');
-  parts[3].open = true; await parts[3].fire('toggle');
-  assert.equal(built, 3, 'the two reads, email against SMS and list growth, under the charts');
+  assert.ok(has(page, 'em7') && has(page, 'l7'));
+  assert.equal(parts[0].className, 'em7-ask');
+  assert.match(parts[0].byClass('em7-say')[0].textContent, /^Email and SMS brought in \$1,0\d\d, 1[23]\.\d% of store sales\./);
+  assert.ok(has(parts[1], 'l7-krow') && parts[1].byClass('l7-tile').length === 4, 'one tile row of four');
+  assert.equal(page.byClass('l7-krow').length, 1, 'never a second tile row');
+  assert.ok(has(parts[2], 'em7-main') && parts[2].byClass('l7-stkw').length === 1, 'the store with the email part stacked inside it');
+  const stk = parts[2].byClass('l7-stk');
+  assert.ok(stk.some(e => /var\(--email\)/.test(e.style.background || e.getAttribute('style') || '')), 'email is the --email series');
+  assert.ok(!/ember|--data\b/.test(JSON.stringify(stk.map(e => e.style))), 'never ember on the series');
+  assert.ok(parts.slice(3).every(p => has(p, 'em7-grid')), 'pairs after the main chart');
+  const titles = page.byClass('l7-card').map(c => (c.querySelector('h2') || { textContent: '' }).textContent);
+  for (const t of ['Campaigns against flows', 'Email against SMS', 'Best sends', 'Flows that earn', 'What to send next', 'When our sends sold']) assert.ok(titles.includes(t), t);
+  assert.match(page.textContent, /not when people bought/, 'the send-time view says it is send time');
   unlook();
 });
-await ok('Campaigns: revenue per send on top, the compact table below; Flows: sorted bars on top, the table below', () => {
+await ok('Campaigns: sales per send on top, every send as a table below; Flows: ranked bars on top, the table below', () => {
   look(true);
   const win = { from: '2026-11-01', to: '2026-11-30', dates: 'Nov' };
   const cm = campaignsModel({ camps: CAMPS, hub: null, win, tz: 'America/Chicago', today: '2026-11-20' });
   const root = new El('div');
-  const stubT = cls => () => { const e = new El('section'); e.className = cls; return e; };
-  V.campaignsV7(root, { brand: brand(NL), win }, { model: cm }, { windowWords: () => 'Nov', coming: stubT('coming'), table: stubT('tbl-stub') });
+  V.campaignsV7(root, { brand: brand(NL), win }, { model: cm });
   const cp = kids(kids(root)[0]);
-  const ci = cp.findIndex(isChart), ti = cp.findIndex(isTable);
-  assert.ok(ci === 0 && ti > ci, 'the chart leads, the table follows');
+  const ci = cp.findIndex(p => has(p, 'l7-bars')), ti = cp.map((p, i) => [p, i]).filter(([p]) => p.byClass('l7-tbl').length || p.querySelector('table')).map(([, i]) => i).pop();
+  assert.ok(ci === 1 && ti > ci, 'the chart leads, the table follows');
   assert.deepEqual(VM.sendSeries(cm.sent).map(r => r.id), ['late', 'txt'], 'oldest first');
   const fm = flowsModel({ flows: [{ id: 'a', name: 'Cart', status: 'live', revenue: 100 }, { id: 'b', name: 'Welcome', status: 'live', revenue: 300 }, { id: 'c', name: 'Win back', status: 'manual', revenue: 0 }] });
-  const fr = new El('div'); let tableAt = -1;
-  V.flowsV7(fr, { brand: brand(NL) }, { model: fm }, { flowTable: box => { box.className = 'tbl-stub'; } });
+  const fr = new El('div');
+  V.flowsV7(fr, { brand: brand(NL) }, { model: fm });
   const fp = kids(kids(fr)[0]);
-  tableAt = fp.findIndex(isTable);
-  assert.ok(fp[0].byClass('emv-fb').length === 1 && tableAt > 0, 'bars first, the table last');
+  assert.ok(fp[1].byClass('l7-rank').length === 1, 'ranked bars first');
+  assert.ok(fp[fp.length - 1].querySelector('table') || fp[fp.length - 1].byClass('l7-tbl').length, 'the table last');
   const fb = VM.flowBars(fm.rows);
   assert.deepEqual(fb.bars.map(b => b.name), ['Welcome', 'Cart']); assert.equal(fb.idle, 1); assert.equal(fb.bars[0].share, 0.75);
   unlook();
+});
+await ok('when our sends sold: average Klaviyo sales per send by weekday and time of day, in the store zone', () => {
+  const sent = [{ send_local: '2026-11-06T18:00', sales: 100 }, { send_local: '2026-11-13T19:30', sales: 300 }, { send_local: '2026-11-10T09:00', sales: 50 }, { send_local: '2026-11-11T09:00', sales: null, notRead: true }];
+  const s = V.sendSlots(sent);
+  assert.equal(s.rows[0], 'Mon');
+  assert.equal(s.cells[4][3], 200, 'Friday evening: two sends, 200 on average');
+  assert.equal(s.cells[1][0], 50, 'Tuesday morning');
+  assert.equal(s.cells[2][0], null, 'a send not read is not a zero');
+  assert.equal(s.sends, 3); assert.deepEqual([s.best.ri, s.best.ci, s.best.n], [4, 3, 2]);
 });
 await ok('store days: the share is email over store sales that day; a day with no store read has no share', () => {
   const rows = VM.storeDays([{ date: 'a', total: 100 }, { date: 'b', total: 50 }], [{ date: 'a', value: 400 }]);
@@ -195,18 +210,15 @@ await ok('campaigns against flows on a live-shaped answer (Lucky): Triple Whale 
   const rows = VM.splitDays(m);
   assert.deepEqual(rows, [{ date: '2026-11-21', campaigns: 200, flows: 90, total: 290 }, { date: '2026-11-22', campaigns: 0, flows: 0, total: 0 }, { date: '2026-11-23', campaigns: 0, flows: 250, total: 250 }], 'Klaviyo days on the window, a day Klaviyo left out is 0');
   const root = new El('div');
-  const stub = () => new El('section');
-  V.overviewV7(root, { brand: brand(NL), win }, { model: m, cw: null, store: { series: [], state: 'ok' } }, { windowWords: () => 'Nov', twoReads: stub, channels: stub, growth: stub });
-  const two = kids(kids(root)[0])[2];
-  assert.ok(isChart(two), 'the split chart draws from Klaviyo');
-  assert.ok(!/Not split/.test(two.textContent), 'no hatched Not split days');
-  /* no split by day anywhere: no chart, never a row of zeros */
+  V.overviewV7(root, { brand: brand(NL), win }, { model: m, cw: null, store: { series: [], state: 'ok' } });
+  const split = kids(kids(root)[0])[3].byClass('l7-card')[0];
+  assert.equal(split.querySelector('h2').textContent, 'Campaigns against flows');
+  assert.ok(split.byClass('l7-split').length === 1, 'the split draws from Klaviyo');
+  assert.ok(!/Not split/.test(split.textContent), 'no Not split');
+  /* no split by day anywhere: never a row of zeros */
   const none = overviewModel({ hub, cmp: null, daily: { ...daily, days: [] }, ov: null, win });
   none.split = { campaigns: 1, flows: 1, by: 'klaviyo', note: 'x' };
   assert.equal(VM.splitDays(none), null);
-  const r2 = new El('div');
-  V.overviewV7(r2, { brand: brand(NL), win }, { model: none, cw: null, store: null }, { windowWords: () => 'Nov', twoReads: stub, channels: stub, growth: stub });
-  assert.ok(!isChart(kids(kids(r2)[0])[2]), 'the chart is dropped');
   unlook();
 });
 await ok('the email\'s links: template tags and relative links are inert, images only from http(s) or data', () => {
@@ -256,14 +268,17 @@ await ok('the old look is unchanged: "Email and SMS", three tabs, its own titles
     assert.equal(typeof p.title === 'function' ? p.title() : p.title, 'Email and SMS', f);
   }
   /* each page hands off to the new look only behind isV7(), before any old-look drawing */
-  assert.match(src('overview.js'), /if \(isV7\(\)\) \{ overviewV7\(root, ctx, d, /);
+  assert.match(src('overview.js'), /if \(isV7\(\)\) \{\s+overviewV7\(root, ctx, d, /);
   assert.match(src('campaigns.js'), /if \(isV7\(\)\) \{\s+campaignsV7\(/);
   assert.match(src('flows.js'), /if \(isV7\(\)\) \{ flowsV7\(/);
-  assert.match(src('overview.js'), /isV7\(\) \? Promise\.all\(\[readOverview\(ctx, \{ fresh \}\), storeDaysFor\(ctx, fresh\)\]\)/, 'the store read is the new look only');
+  assert.match(src('overview.js'), /isV7\(\) \? Promise\.all\(\[readOverview\(ctx, \{ fresh \}\), storeDaysFor\(ctx, fresh\), sendsAndFlows\(ctx, fresh\)\]\)/, 'the store, sends and flows reads are the new look only');
   /* the v7 styles sit under their own classes */
-  const css = (await import('../pages/email/v7-style.js')).EMV_CSS;
+  const css = (await import('../pages/email/v7-style.js')).EM7_CSS;
   const sels = css.replace(/\/\*[\s\S]*?\*\//g, '').replace(/@media[^{]*\{/g, '').split('}').map(b => b.split('{')[0].trim()).filter(Boolean);
-  assert.ok(sels.every(s => s.split(',').every(x => /\.emv|\.v7c|^:root/.test(x.trim()) || /^\s*$/.test(x))), 'every rule is .emv-scoped');
+  assert.ok(sels.every(s => s.split(',').every(x => /\.em7|^:root/.test(x.trim()) || /^\s*$/.test(x))), 'every rule is .em7-scoped');
+  /* only kit parts: the page imports no old-look chart or kit part */
+  assert.ok(!/from '\.\.\/metric\/v7\.js'|import \{[^}]*\b(block|dataTable|sheet)\b[^}]*\} from '\.\.\/\.\.\/kit\.js'/.test(src('v7.js')));
+  assert.ok(!/--ember|--data\b/.test(strip(src('v7.js')) + css), 'no ember or old data color on the email series');
 });
 
 done('email-v7');
