@@ -2,7 +2,7 @@
    figure here comes from the same reads and models as the old look (model.js); nothing is made up and nothing is
    added across the two reads of Klaviyo's credit.
 
-     calendarModel   the send calendar: a month grid (Monday first) with each campaign on its send day in the STORE's
+     calendarModel   the send calendar: a month grid (Monday first, DESIGN 5f) with each campaign on its send day in the STORE's
                      time zone (brand.tz), its Klaviyo count, and the scheduled sends still to go out
      storeDays       email and SMS sales by day (through Triple Whale) against store sales by day, with the share
      sendSeries      revenue per send over time (Klaviyo's count per send, oldest first)
@@ -37,7 +37,7 @@ export const shortDay = d => (ISO.test(String(d || '')) ? MON[+d.slice(5, 7) - 1
 /* ---------- the send calendar ---------- */
 /** The month grid. camps: the what=campaigns answer; tz: the STORE's time zone (the brand's), which places each send
     on its day, never Klaviyo's account zone; month: 'YYYY-MM'; today: the store's today.
-    -> { month, label, weeks: [[{ date, day, inMonth, today, sends, upcoming }]], total, count, error, noKey, reason,
+    -> { month, label, weeks: [[{ date, day, inMonth, today, sends, upcoming }]], undated (drafts with no send time), total, count, error, noKey, reason,
          covered, coverFrom, first, last } */
 export function calendarModel({ camps, tz = 'America/Chicago', month, today = null }) {
   const win = monthWin(month);
@@ -52,7 +52,8 @@ export function calendarModel({ camps, tz = 'America/Chicago', month, today = nu
     if (!upDay.has(d)) upDay.set(d, []); upDay.get(d).push(u);
   }
   for (const list of byDay.values()) list.sort((a, b) => String(a.send_local || '').localeCompare(String(b.send_local || '')));
-  const mon = date => (dow(date) + 6) % 7;   /* Monday first, the same week as Plan > Calendar (DESIGN 5f) */
+  /* weeks start Monday (DESIGN 5f), the same as Plan > Calendar and the date picker */
+  const mon = date => (dow(date) + 6) % 7;
   const start = addDays(win.from, -mon(win.from)), end = addDays(win.to, 6 - mon(win.to));
   const weeks = [];
   for (let d = start; d <= end; d = addDays(d, 7)) {
@@ -70,7 +71,7 @@ export function calendarModel({ camps, tz = 'America/Chicago', month, today = nu
   const all = camps && !camps.error ? (camps.campaigns || []).map(x => x.send_time || x.sent).filter(Boolean).map(s => String(s).slice(0, 10)) : [];
   const span = dates.concat(all, today ? [today] : []).sort();
   return {
-    month, label: monthLabel(month), weeks, total, count: m.sent.length, upcomingCount: [...upDay.values()].reduce((t, l) => t + l.length, 0),
+    month, label: monthLabel(month), weeks, undated: m.upcoming.filter(u => !u.send_local), total, count: m.sent.length, upcomingCount: [...upDay.values()].reduce((t, l) => t + l.length, 0),
     error: m.error, noKey: m.noKey, reason: m.reason, covered: m.covered, coverFrom: m.coverFrom, coverWhy: m.coverWhy,
     first: span.length ? monthOf(span[0]) : month, last: span.length ? monthOf(span[span.length - 1]) : month,
   };
@@ -119,7 +120,7 @@ export function headline(m, rows, { usd, cmpWord = null } = {}) {
     parts.push(fs >= 50 ? 'Flows made ' + fs + '% of it.' : 'Campaigns made ' + (100 - fs) + '% of it.');
   }
   const best = (rows || []).filter(r => ok(r.email)).sort((a, b) => b.email - a.email)[0];
-  if (best && best.email > 0 && rows.length > 2) parts.push('Look at ' + shortDay(best.date) + ', the biggest day at ' + usd(best.email) + '.');
+  if (best && best.email > 0 && rows.length > 2) parts.push('The biggest day was ' + shortDay(best.date) + ', at ' + usd(best.email) + '.');
   return parts.join(' ');
 }
 
