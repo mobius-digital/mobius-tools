@@ -70,12 +70,16 @@ export function fig(value, fmt, { cls = '', label } = {}) {
   if (!okN(value) || reduced() || COUNTED.has(key)) return el;
   COUNTED.add(key);
   const v = +value;
+  /* start at zero, not at the final figure: showing the final and then dropping to zero reads as a second count */
+  el.textContent = fmt(0);
+  if (!label) el.setAttribute('aria-label', final);
   const run = () => {
     if (seen.has(el)) return; seen.add(el);
     const t0 = performance.now(), dur = 1300;
     const step = t => {
       const k = Math.min(1, (t - t0) / dur), e = 1 - Math.pow(1 - k, 3);
       el.textContent = k < 1 ? fmt(v * e) : final;
+      if (k >= 1 && !label) el.removeAttribute('aria-label');
       if (k < 1) requestAnimationFrame(step);
     };
     requestAnimationFrame(step);
@@ -97,7 +101,9 @@ export function card({ title, win, answer, cls = '', ai = false, head = null, id
 /** A tile: label, number, window. onClick makes it a button (everything with a number is touchable). */
 /** Where a number comes from, as a small badge: 'shopify', 'meta', 'google', 'tw' (Triple Whale), 'klaviyo', 'amazon', 'tts'. */
 export const SOURCES = { shopify: 'Shopify', meta: 'Meta', google: 'Google', tw: 'Triple Whale', klaviyo: 'Klaviyo', amazon: 'Amazon', tts: 'TikTok Shop' };
-export const srcBadge = src => (src ? h('span', { class: 'l7-src s-' + src, title: 'From ' + (SOURCES[src] || src) }, h('i', { 'aria-hidden': 'true' }), SOURCES[src] || src) : null);
+/* the short word a phone shows, so the source is never color alone */
+export const SOURCE_SHORT = { tw: 'TW', tts: 'TikTok', klaviyo: 'Klaviyo', shopify: 'Shopify', amazon: 'Amazon' };
+export const srcBadge = src => (src ? h('span', { class: 'l7-src s-' + src, title: 'From ' + (SOURCES[src] || src) }, h('i', { 'aria-hidden': 'true' }), h('span', { class: 'l7-src-l' }, SOURCES[src] || src), h('span', { class: 'l7-src-s', 'aria-hidden': 'true' }, SOURCE_SHORT[src] || SOURCES[src] || src)) : null);
 export function tile({ label, value, fmt, text, win, sub, onClick, cls = '', aria, src } = {}) {
   const kids = [h('div', { class: 'l7-lbl' }, h('span', null, label), srcBadge(src)), text != null ? h('span', { class: 'l7-num' }, text) : fig(value, fmt), sub || null, win ? h('div', { class: 'l7-wn' }, win) : null];
   return onClick ? h('button', { type: 'button', class: 'l7-tile ' + cls, 'aria-label': aria || null, onclick: onClick }, ...kids) : h('div', { class: 'l7-tile ' + cls }, ...kids);
@@ -997,6 +1003,7 @@ export function adSetRow({ set = {}, ads = [], more = null } = {}) {
   const head = h('div', { class: 'l7-sr-h' }, h('h3', null, set.name || 'Ad set'), set.sub ? h('p', { class: 'l7-wn' }, set.sub) : null);
   const score = h(set.onClick ? 'button' : 'div', { type: set.onClick ? 'button' : null, class: 'l7-sr-score', onclick: set.onClick || null, 'aria-label': set.onClick ? 'Open ' + (set.name || 'the ad set') : null },
     head, set.state ? stateChip(set.state.tone, set.state.text) : null,
+    set.call ? h('p', { class: 'l7-sr-call' }, set.call) : null,
     h('div', { class: 'l7-ss-grid' }, (set.stats || []).map(stat)),
     set.note ? h('p', { class: 'l7-sr-note' }, set.note) : null);
   const adEl = a => {

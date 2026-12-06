@@ -140,9 +140,11 @@ class Meta7 {
     const leadSpend = !!(spend.breakdown && spend.breakdown.rows.some(r => r.id === 'lead_ads' && r.value > 0));
     const days = chartDays({ spend: spend.series || [], sales: sales.series || [], salesSpend: salesSpendDays(tPaid, tree.campaigns || []), leadSpend });
     const n = days.length, grain = bucketFor(n);
-    if (grain === 'day') return { grain, rows: days.map(x => ({ from: x.date, to: x.date, spend: x.spend, sales: x.sales })) };
-    const sp = bucketSeries(days.map(x => ({ date: x.date, value: x.spend })), grain), sa = bucketSeries(days.map(x => ({ date: x.date, value: x.sales })), grain);
-    return { grain, rows: sp.map((p, i) => ({ from: p.from, to: p.to, spend: p.value, sales: sa[i] ? sa[i].value : null })) };
+    /* ROAS per row is sales over SALES campaign spend (lead campaigns sell nothing), the same rule as the hero's ROAS */
+    if (grain === 'day') return { grain, leadSpend, rows: days.map(x => ({ from: x.date, to: x.date, spend: x.spend, base: x.salesSpend, sales: x.sales })) };
+    const B = k => bucketSeries(days.map(x => ({ date: x.date, value: x[k] })), grain);
+    const sp = B('spend'), sa = B('sales'), ba = B('salesSpend');
+    return { grain, leadSpend, rows: sp.map((p, i) => ({ from: p.from, to: p.to, spend: p.value, base: ba[i] ? ba[i].value : null, sales: sa[i] ? sa[i].value : null })) };
   }
 
   hero() {
@@ -159,15 +161,16 @@ class Meta7 {
       ? [h('b', null, money(sales.value)), ' in sales credited to Meta by ' + this.credit + (okN(ro.value) ? ', a ' + ratio(ro.value) + ' ROAS' : '') + '.']
       : 'Sales from ' + this.credit + ' did not load. Spend is Meta’s own.');
     const line = h('div', { class: 'l7-hero-line' });
-    const { grain, rows } = this.days();
+    const { grain, rows, leadSpend } = this.days();
     if (rows.length > 1) {
       const labels = rows.map(r => (grain === 'day' ? md(r.from) : 'Week of ' + md(r.from)));
       const chart = channelLines({ label: 'Meta spend and credited sales by ' + grain, labels, fmt: money, axis: short, height: 220,
         series: [{ label: 'Sales (' + this.credit + ')', color: 'var(--ember)', values: rows.map(r => r.sales) }, { label: 'Spend (Meta)', color: 'var(--meta)', values: rows.map(r => r.spend) }] });
       line.append(withTable(chart, {
-        cols: [{ key: 'd', label: grain === 'day' ? 'Day' : 'Week', keep: true, sort: false }, { key: 'spend', label: 'Spend', num: true, keep: true, fmt: money }, { key: 'sales', label: 'Sales', num: true, keep: true, fmt: money }, { key: 'roas', label: 'ROAS', num: true, fmt: ratio }],
-        rows: rows.map((r, i) => ({ d: labels[i], spend: r.spend, sales: r.sales, roas: div(r.sales, r.spend) })),
-        total: { d: 'Total', spend: rows.reduce((a, r) => a + (+r.spend || 0), 0), sales: rows.reduce((a, r) => a + (+r.sales || 0), 0), roas: div(rows.reduce((a, r) => a + (+r.sales || 0), 0), rows.reduce((a, r) => a + (+r.spend || 0), 0)) },
+        cols: [{ key: 'd', label: grain === 'day' ? 'Day' : 'Week', keep: true, sort: false }, { key: 'spend', label: 'Spend', num: true, keep: true, fmt: money }, { key: 'sales', label: 'Sales', num: true, keep: true, fmt: money }, { key: 'roas', label: leadSpend ? 'ROAS, sales campaigns' : 'ROAS', num: true, fmt: ratio }],
+        rows: rows.map((r, i) => ({ d: labels[i], spend: r.spend, sales: r.sales, roas: div(r.sales, r.base) })),
+        /* the total is the hero's own numbers, so the two views never disagree */
+        total: { d: 'Total', spend: okN(spend.value) ? +spend.value : rows.reduce((a, r) => a + (+r.spend || 0), 0), sales: salesOk ? +sales.value : null, roas: salesOk && okN(ro.value) ? +ro.value : null },
       }, { label: 'Show spend and sales as' }));
     } else line.append(h('p', { class: 'l7-hero-one' }, w.partial ? 'Today so far. The day by day line needs two days or more.' : 'One day: pick a longer range for the day by day line.'));
     const stat = (label, v, fmt, src, key) => tile({ label, value: v, fmt, src, cls: 'l7-hstat', onClick: () => this.pop(key) });
@@ -199,7 +202,8 @@ class Meta7 {
     slot.replaceChildren(glass({ switcher: sw, value: fig(o.v, o.fmt), ok, fill, ticks }));
     chips.replaceChildren(...opts.map(x => {
       const tone = toneOf(x.v, x.goal, x.low);
-      const c = h('button', { type: 'button', class: 'l7-gchip' + (x.id === o.id ? ' on' : '') }, h('span', { class: 'l7-sheen', 'aria-hidden': 'true' }), h('span', { class: 'gl-t' }, x.label + (tone ? (tone === 'good' ? ', on goal' : x.low ? ', over goal' : ', under goal') : '')), h('b', null, x.fmt(x.v)));
+      const c = h('button', { type: 'button', class: 'l7-gchip' + (x.id === o.id ? ' on' : '') }, h('span', { class: 'l7-sheen', 'aria-hidden': 'true' }), h('span', { class: 'gl-t' }, x.label), h('b', null, x.fmt(x.v)),
+        tone ? h('em', null, ic((tone === 'good') !== x.low ? 'arrow-up' : 'arrow-down'), tone === 'good' ? (x.low ? 'Under goal' : 'On goal') : (x.low ? 'Over goal' : 'Under goal')) : null);
       c.addEventListener('click', () => this.pop(x.id));
       return c;
     }));
@@ -287,15 +291,15 @@ class Meta7 {
   setRow(s) {
     const st = setState(s, this);
     const active = (s.children || []).filter(a => LIVE.has(deliveryOf(a.status))).length;
-    const gap = pixelModel(this.model) && okN(s.platformPurchases) && okN(s.purchases) ? { meta: +s.platformPurchases, tw: +s.purchases } : null;
+    const gap = pixelModel(this.model) && okN(s.platformPurchases) && okN(s.purchases) ? { meta: +s.platformPurchases, ours: +s.purchases } : null;
     const notes = [];
     if (s.children && s.children.length) notes.push(active + ' of Meta’s ' + CAP + ' active ad slots in use' + (active >= CAP - 5 ? ', near the limit' : '') + '.');
-    if (gap && (gap.meta || gap.tw)) notes.push('Meta claims ' + count(gap.meta) + (gap.meta === 1 ? ' order' : ' orders') + ', ' + this.credit + ' credits ' + count(gap.tw) + '.');
+    if (gap && (gap.meta || gap.ours)) notes.push('Meta claims ' + count(gap.meta) + (gap.meta === 1 ? ' order' : ' orders') + ', ' + this.credit + ' credits ' + count(gap.ours) + '.');
     const call = this.calls && this.calls.get(String(s.id));
     const ads = s.ads.filter(a => okN(a.spend) && +a.spend > 0);
     const showN = 5;
     return adSetRow({
-      set: { name: s.name, sub: s.campaign.name + (deliveryOf(s.status) ? ' · ' + deliveryOf(s.status) : ''), state: call && call.label ? { tone: st.tone, text: st.text + ' · ' + call.label } : st, note: notes.join(' '),
+      set: { name: s.name, sub: s.campaign.name + (deliveryOf(s.status) ? ' · ' + deliveryOf(s.status) : ''), state: st, call: call && call.label ? [h('b', null, AI_NAME + ' suggests: '), call.label] : null, note: notes.join(' '),
         onClick: () => this.openSet(s),
         stats: [{ label: 'Spend', value: money(s.spend), src: 'meta' }, { label: 'Sales', value: s.lead ? 'Lead ads' : money(s.revenue), src: 'tw' },
           { label: 'ROAS', value: s.lead ? 'Lead ads' : goalCell(ratio(s.roasShown), toneOf(s.roasShown, this.goal, false), false) }, { label: 'CPA', value: s.lead ? 'Lead ads' : goalCell(cents(s.cpaShown), toneOf(s.cpaShown, this.goalCost, true), true) }] },
@@ -384,7 +388,7 @@ class Meta7 {
     const rows = this.rows.filter(c => okN(c.spend) && +c.spend > 0 && (okN(c.platformPurchases) || okN(c.purchases))).sort((a, b) => (+b.spend || 0) - (+a.spend || 0)).slice(0, 8)
       .map(c => ({ name: c.name || 'Unnamed', meta: num(c.platformPurchases), tw: num(c.purchases), gap: div(c.platformPurchases, c.purchases) }));
     const gapText = (v, r) => (v != null ? ratio(v) : r && +r.meta > 0 ? 'No sales' : '');
-    el.append(rows.length ? table7({ density: 'compact', cols: [{ key: 'name', label: 'Campaign', keep: true }, { key: 'meta', label: 'Meta claims', num: true, keep: true, fmt: count }, { key: 'tw', label: 'Triple Whale', num: true, keep: true, fmt: count }, { key: 'gap', label: 'Gap', num: true, keep: true, fmt: gapText }], rows,
+    el.append(rows.length ? table7({ density: 'compact', cols: [{ key: 'name', label: 'Campaign', keep: true }, { key: 'meta', label: 'Meta claims', num: true, keep: true, fmt: count }, { key: 'tw', label: 'Triple Whale', num: true, keep: true, fmt: count }, { key: 'gap', label: 'Gap', num: true, fmt: gapText }], rows,
       total: { name: 'Total', meta: num(t.platformPurchases), tw: num(t.purchases), gap }, sortKey: 'meta', caption: 'Orders by campaign, Meta’s own count against ' + this.credit })
       : stateBox({ kind: 'empty', title: 'No orders yet', text: 'No campaign has orders in this window.' }));
     return el;
