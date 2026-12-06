@@ -1,0 +1,34 @@
+{
+ "act_id": "brand_northlake_golf",
+ "changes": [
+  {
+   "at": "2026-11-27T14:05:00Z",
+   "summary": "Budget 140 -> 171 a day",
+   "who": "sam@example.com",
+   "campaign": "Brand Search",
+   "via": "Google Ads web"
+  },
+  {
+   "at": "2026-11-26T09:30:00Z",
+   "summary": "Added 12 negative keywords",
+   "who": "sam@example.com",
+   "campaign": "PMax | All products",
+   "via": "Google Ads web"
+  },
+  {
+   "at": "2026-11-24T18:10:00Z",
+   "summary": "Paused campaign",
+   "who": "jo@example.com",
+   "campaign": "Search | Wedges",
+   "via": "Google Ads API"
+  },
+  {
+   "at": "2026-11-22T11:00:00Z",
+   "summary": "New asset group: Holiday gifts",
+   "who": "sam@example.com",
+   "campaign": "PMax | All products",
+   "via": "Google Ads web"
+  }
+ ],
+ "truncated": false
+}

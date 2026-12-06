@@ -618,6 +618,7 @@ th[aria-sort="ascending"] .si, th[aria-sort="descending"] .si { opacity: 1; }
   .l7-tbl td { display: none; }
   .l7-tbl td.keep { display: flex; flex-direction: column; align-items: flex-end; font-weight: 600; color: var(--ink); }
   .l7-tbl td.keep::before { content: attr(data-label); font-size: var(--t1); font-weight: 500; color: var(--muted); }
+  .l7-tbl td.keep .l7-nm { flex-direction: column; align-items: flex-end; gap: 2px; } /* a number with its word chip stacks on a phone */
 }
 /* the line in a card: the hero line drawn in card ink */
 .l7-linec { --hero-ink: var(--ink); --hero-ink-2: var(--muted); --glow-ground: var(--surface); display: flex; flex-direction: column; height: 240px; padding: 0 12px 12px; }
@@ -1145,6 +1146,7 @@ th[aria-sort="ascending"] .si, th[aria-sort="descending"] .si { opacity: 1; }
 .l7-tbl tbody th .l7-nm { display: inline-flex; overflow: visible; }
 .l7-tbl tbody th .l7-nm-m { display: inline-grid; overflow: visible; }
 .l7-tbl tbody th .l7-nm-t { display: grid; overflow: visible; white-space: normal; min-width: 140px; }
+@media (max-width: 767px) { .l7-tbl tbody th .l7-nm-t { min-width: 0; } }
 .l7-tbl tbody th .l7-nm-d { display: inline-block; }
 .l7-tbl td .l7-nm { justify-content: flex-end; }
 .l7-lr { display: inline-flex; align-items: center; gap: 4px; flex-wrap: wrap; }

@@ -1,8 +1,7 @@
 /* Ads > Google on the v7 design system (DESIGN.md, 2026-12-05). The old look keeps google-view.js; google.js picks.
-   Top to bottom: the hero (Google sales credited by the picked model, the line against the period before, Ad spend /
-   Orders / CPA / ROAS as the one tile row, the ROAS glass against the Google goal), Google spend by day (chart and
-   table), Google by campaign type (table), then one card with tabs: Campaigns | Search terms | Performance Max | Ads |
-   Changes (the tab rides in the address).
+   DESIGN.md 5i (Cole 12-06): the page opens on the work. Top to bottom: one tile row (Ad spend, Sales, ROAS, CPA),
+   the Google Ads card with tabs Campaigns | Search terms | Performance Max | Ads | Changes (the tab rides in the
+   address; Campaigns carries on/off and budget), Google spend by day (chart and table), Google by campaign type.
    DATA FIX (walk page: "Google tables are Google's own count"): campaign and type rows now carry Triple Whale's credit
    per campaign (metrics.js adsTable, the same read as the tiles), with Google's own count beside it as "Google says".
    Search terms, asset groups and ads have no Triple Whale credit in any read, so they show Google's count, named.
@@ -15,12 +14,12 @@ import { isSample } from '../../data.js';
 import { setWriter } from '../../write.js';
 import { googleRows, typeRowOf, termRows, searchSplit, deliveryOf, matches } from './model.js';
 import { googleTerms, googleAds, googleChanges } from './reads.js';
-import { pageNow, setPage, pageCompare } from './shared.js';
+import { pageNow, setPage } from './shared.js';
 import { sampleWrite, sampleGoogle } from './write-sample.js';
 import { v7Styles, onOff, budgetCell } from './v7-table.js';
 import { switchState, controlsFor, googleBudgetOk, budgetText } from './v7-model.js';
 import { googleSwitch, googleBudgetCheck } from './v7-write.js';
-import { root, platformHero, popFor, spendCard, notYetCard, dayRows, moneyOf, ratio, count, pct, div, okN, creditBy, md, winText } from './ads7.js';
+import { root, platformTiles, popFor, spendCard, notYetCard, dayRows, moneyOf, ratio, count, pct, div, okN, creditBy, md, winText } from './ads7.js';
 
 const G = 'Google';
 const lc = s => String(s || '').trim().toLowerCase();
@@ -66,8 +65,6 @@ export function renderGoogle7(el, ctx, d) {
   const goal = ro.goal && okN(ro.goal.value) ? +ro.goal.value : null;
   const goalCpa = cp.goal && okN(cp.goal.value) ? +cp.goal.value : null;
   const orders = tree && tree.total ? tree.total.purchases : null;
-  const pc = pageCompare(ctx, G);
-  const cmpName = pc.today ? null : pc.word ? pc.word.replace(/^vs /, '') : null;
   const rows = withCredit(googleRows(camps.rows), tree);
   const ctl = controlsFor(ctx.session, brand);
   if (isSample()) { setWriter(sampleWrite); sampleGoogle(rows); }
@@ -78,10 +75,25 @@ export function renderGoogle7(el, ctx, d) {
 
   const platformSays = { orders: (tree && tree.total && tree.total.platformPurchases) ?? rows.reduce((s, r) => s + (+r.gOrders || 0), 0), roas: div(rows.reduce((s, r) => s + (+r.gSales || 0), 0), spend.value) };
   const hv = { name: G, win, cur, spend: spend.value, sales: sales.value, orders, cpaV: cp.value, roasV: ro.value, goal, goalCpa, model, platformSays };
-  page.append(byState(() => platformHero({ name: G, logo: 'google', win, cmpName, sales: { ...sales, compareSeries: (sales.compareSeries && sales.compareSeries.length ? sales.compareSeries : d.cmpSeries) || [] },
-    spend, roasV: ro.value, goal, orders, cpaV: cp.value, goalCpa, cur, model, platform: 'google', onOpen: k => popFor(k, hv) }),
+  /* DESIGN.md 5i: Google opens on its campaigns. One tile row, then the campaigns card (on/off and budget in the
+     rows), then spend by day and the campaign type table under it. */
+  page.append(byState(() => platformTiles({ name: G, platform: 'google', spend, sales, roasV: ro.value, goal, orders, cpaV: cp.value, goalCpa, cur, model, onOpen: k => popFor(k, hv) }),
   { error: stateBox({ kind: 'error', title: 'Google did not load', text: 'The Google Ads read did not answer.', action: 'Retry', onAction: () => location.reload() }) }));
   if (spend.state === 'error') page.append(stateBox({ kind: 'error', title: 'Google spend did not load', text: String(spend.stateNote || '').slice(0, 160), action: 'Retry', onAction: () => location.reload() }));
+
+  /* the tabbed card */
+  const TABS = [{ id: 'campaigns', label: 'Campaigns', count: rows.length }, { id: 'terms', label: 'Search terms' }, { id: 'pmax', label: 'Performance Max' }, { id: 'ads', label: 'Ads' }, { id: 'changes', label: 'Changes' }];
+  let tab = TABS.some(x => x.id === pageNow().tab) ? pageNow().tab : 'campaigns';
+  const body = h('div', { role: 'tabpanel' });
+  const draw = () => {
+    body.replaceChildren(skeleton7('rows'));
+    const v = { campaigns: () => campaignsTab({ rows, ctl, brand, cur, goal, win, model, spend, tree, onChange: draw }), terms: () => termsTab({ brand, win, cur, rows }), pmax: () => pmaxTab({ brand, win, cur }), ads: () => adsTab({ brand, win, cur }), changes: () => changesTab({ brand, win }) }[tab];
+    Promise.resolve(v()).then(n => body.replaceChildren(n), e => body.replaceChildren(stateBox({ kind: 'error', title: 'This tab did not load', text: String((e && e.message) || e), action: 'Retry', onAction: draw })));
+  };
+  const tabsCard = card({ title: 'Google Ads', win: winText(win), head: camps.asOf ? staleTag(camps.asOf) : null });
+  tabsCard.append(h('div', { class: 'l7-bar7' }, tabs7({ items: TABS, value: tab, label: 'Google views', onChange: id => { tab = id; setPage({ tab: id === 'campaigns' ? null : id }); draw(); } })), body);
+  page.append(tabsCard);
+  draw();
 
   page.append(spendCard({ name: G, rows: dayRows(spend.series, sales.series), win, cur, model }));
 
@@ -103,20 +115,6 @@ export function renderGoogle7(el, ctx, d) {
       rows: types }));
   } else tc.append(stateBox({ kind: camps.state === 'ok' ? 'empty' : 'error', title: camps.state === 'ok' ? 'No campaigns spent from ' + win.dates : 'Campaigns did not load', text: camps.state === 'ok' ? null : String(camps.stateNote || '') }));
   page.append(tc);
-
-  /* the tabbed card */
-  const TABS = [{ id: 'campaigns', label: 'Campaigns', count: rows.length }, { id: 'terms', label: 'Search terms' }, { id: 'pmax', label: 'Performance Max' }, { id: 'ads', label: 'Ads' }, { id: 'changes', label: 'Changes' }];
-  let tab = TABS.some(x => x.id === pageNow().tab) ? pageNow().tab : 'campaigns';
-  const body = h('div', { role: 'tabpanel' });
-  const draw = () => {
-    body.replaceChildren(skeleton7('rows'));
-    const v = { campaigns: () => campaignsTab({ rows, ctl, brand, cur, goal, win, model, spend, tree, onChange: draw }), terms: () => termsTab({ brand, win, cur, rows }), pmax: () => pmaxTab({ brand, win, cur }), ads: () => adsTab({ brand, win, cur }), changes: () => changesTab({ brand, win }) }[tab];
-    Promise.resolve(v()).then(n => body.replaceChildren(n), e => body.replaceChildren(stateBox({ kind: 'error', title: 'This tab did not load', text: String((e && e.message) || e), action: 'Retry', onAction: draw })));
-  };
-  const tabsCard = card({ title: 'Google Ads', win: winText(win), head: camps.asOf ? staleTag(camps.asOf) : null });
-  tabsCard.append(h('div', { class: 'l7-bar7' }, tabs7({ items: TABS, value: tab, label: 'Google views', onChange: id => { tab = id; setPage({ tab: id === 'campaigns' ? null : id }); draw(); } })), body);
-  page.append(tabsCard);
-  draw();
 
   page.append(notYetCard('Not read from Google yet', ['Bid strategy, Learning or Limited status and impression share per campaign', 'Keywords with match type, max CPC and quality score', 'Where Performance Max spends (Search, Shopping, Display, YouTube) and its products', 'Asset labels (Best, Good, Low) and results per headline', 'Merchant Center feed issues']));
 }

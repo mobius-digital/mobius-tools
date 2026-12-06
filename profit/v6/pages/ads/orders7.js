@@ -28,7 +28,7 @@ export function renderOrders7(el, ctx, d) {
 
   const S = { q: '', channel: null, who: null, orders: first.orders.slice(), next: first.next, busy: false };
   const c = card({ title: 'Orders and the clicks before them', win: winText(win),
-    answer: 'Newest first. The logos are every channel an order touched, first click first; the ringed one got the credit under ' + mName + '. Open an order to see its full path.' });
+    answer: 'Newest first. Open an order to see every click before it.' });
   const body = h('div'), more = h('div', { class: 'l7-bar7' }), count = h('span', { class: 'l7-count', 'aria-live': 'polite' });
   const open = o => openPath(o, ctx, money, mName);
 
@@ -80,7 +80,7 @@ export function renderOrders7(el, ctx, d) {
   const who = seg({ label: 'Customers', value: 'all', items: [{ id: 'all', label: 'Everyone' }, { id: 'new', label: 'New' }, { id: 'returning', label: 'Returning' }],
     onChange: v => { S.who = v === 'all' ? null : v; reload(); } });
   c.append(h('div', { class: 'l7-bar7' }, find.el, chan.el, who, count), body, more,
-    h('p', { class: 'l7-note' }, ['Ad clicks come from Triple Whale. Email, SMS, Shop app and organic are the order’s own last source, shown last.',
+    h('p', { class: 'l7-note' }, ['Channels touched: first click first; the ringed one got the credit under ' + mName + '. Ad clicks come from Triple Whale. Email, SMS, Shop app and organic are the order’s own last source, shown last.',
       first.cut ? 'Orders from the last ' + first.cut.days + ' days of the range.' : null, 'No customer names or emails are shown.'].filter(Boolean).join(' ')));
   page.append(c);
   draw(first.state === 'ok' ? null : first.stateNote || 'No answer');

@@ -94,11 +94,26 @@ export function platformHero({ name, logo, win, cmpName, sales, spend, roasV, go
   return heroPanel({ label: name + ' sales, ' + winText(win), kids: [head, big, line, stats], glass: g });
 }
 
+/** The page's one tile row (DESIGN.md 5i: a platform page opens on its campaigns, not a hero): Ad spend, Sales, ROAS,
+    CPA as four tiles in a .l7-quad (2 across under 1000px). Each opens its metric pop-up. */
+export function platformTiles({ name, platform, spend, sales, roasV, goal, orders, cpaV, goalCpa, cur, model, onOpen }) {
+  const money = moneyOf(cur), src = creditSrc(model, platform), credit = creditBy(model);
+  const t = (label, v, fmt, sub, s, pop, err) => tile({ label, value: v, fmt, text: err ? 'No data' : null, src: s, sub: h('div', { class: 'l7-wn' }, sub), onClick: () => onOpen(pop) });
+  const roasSub = okN(goal) && okN(roasV) ? (+roasV >= +goal ? 'On goal ' : 'Under goal ') + ratio(goal) : okN(goal) ? 'Goal ' + ratio(goal) : 'No ' + name + ' goal set';
+  const cpaSub = (okN(orders) ? count(orders) + (+orders === 1 ? ' order' : ' orders') : 'Orders not read') + (okN(goalCpa) && okN(cpaV) ? ', ' + (+cpaV <= +goalCpa ? 'on goal ' : 'over goal ') + money(goalCpa) : '');
+  return h('div', { class: 'l7-quad', role: 'group', 'aria-label': name + ' totals' },
+    t('Ad spend', spend.value, money, name + '’s own count', platform, 'spend', spend.state === 'error'),
+    t('Sales', sales.value, money, credit, src, 'sales', sales.state === 'error'),
+    t('ROAS', roasV, ratio, roasSub, src, 'roas'),
+    t('CPA', cpaV, money, cpaSub, src, 'cpa'));
+}
+
 /** The metric pop-up for a hero tile: the number, its window, what it is made of, where it comes from. */
 export function popFor(key, { name, win, cur, spend, sales, orders, cpaV, roasV, goal, goalCpa, model, platformSays }) {
   const money = moneyOf(cur), credit = creditBy(model);
   const P = {
     spend: { title: name + ' ad spend', value: money(spend), rows: [['Source', name + ', its own count']], text: 'What ' + name + ' charged for these dates.' },
+    sales: { title: name + ' sales', value: money(sales), rows: [['Credit', credit]], text: 'Sales ' + credit + ' gives to ' + name + ' ads.' },
     orders: { title: name + ' orders', value: count(orders), rows: [['Credit', credit], ...(platformSays && okN(platformSays.orders) ? [[name + ' says', count(platformSays.orders)]] : [])], text: 'Orders ' + credit + ' gives to ' + name + ' ads.' },
     cpa: { title: name + ' CPA', value: money(cpaV), rows: [['Ad spend', money(spend)], ['Orders', count(orders)], ['Goal', okN(goalCpa) ? money(goalCpa) : 'No goal set']], text: 'Ad spend over the orders ' + credit + ' credits.' },
     roas: { title: name + ' ROAS', value: ratio(roasV), rows: [['Sales', money(sales)], ['Ad spend', money(spend)], ['Goal', okN(goal) ? ratio(goal) : 'No goal set'], ...(platformSays && okN(platformSays.roas) ? [[name + ' says', ratio(platformSays.roas)]] : [])], text: 'Sales ' + credit + ' credits, over ' + name + ' ad spend.' },
