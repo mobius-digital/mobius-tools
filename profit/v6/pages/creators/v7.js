@@ -111,11 +111,11 @@ function drawPeople(body, ctx, st) {
     tile({ label: 'Own ad sets', text: String(t.own), src: 'meta', sub: h('div', { class: 'l7-wn' }, plural(t.pool, 'creator', 'creators') + ' in the pool') }));
 
   const boardCard = card({ title: 'Creators', win: win + (b.source === 'campaign' ? ' · creator campaign' : ' · Trybe'), cls: 'cr7-w8',
-    answer: 'A set holds eight videos; the line on each ladder is three live.' });
+    answer: 'A set holds eight videos. The line on each ladder is three live.' });
   const grid = h('div', { class: 'cr7-board' });
   const thumbsBy = trybeThumbs(st.view);
   for (const r of b.rows) {
-    const tag = r.kind === 'own' ? h('span', { class: 'cr7-chip own' }, 'Own ad set') : r.kind === 'unmatched' ? h('span', { class: 'cr7-chip' }, 'Name not read') : r.live >= LADDER_LINE - 1 && r.live < LADDER_LINE ? h('span', { class: 'cr7-chip warm' }, 'Close to their own set') : h('span', { class: 'cr7-chip' }, 'In the pool');
+    const tag = r.kind === 'own' ? h('span', { class: 'cr7-chip own' }, 'Own ad set') : r.kind === 'unmatched' ? h('span', { class: 'cr7-chip' }, 'Name not matched') : r.live >= LADDER_LINE - 1 && r.live < LADDER_LINE ? h('span', { class: 'cr7-chip warm' }, 'Close to their own set') : h('span', { class: 'cr7-chip' }, 'In the pool');
     const shots = r.ads.length ? r.ads.slice(0, 4).map((id, i) => { const p = pic(r.name, null, { size: 's' }); p.dataset.ad = id; return playable(p, { id, name: r.name + ', video ' + (i + 1) }); })
       : (thumbsBy.get(r.key) || []).slice(0, 4).map(v => pic(r.name, v.thumb, { size: 's', art: v.art }));
     const more = Math.max(0, (r.ads.length || (thumbsBy.get(r.key) || []).length) - 4);
@@ -128,8 +128,8 @@ function drawPeople(body, ctx, st) {
       r.verdict ? h('p', { class: 'cr7-note' }, cap(r.verdict) + '.') : r.budget ? h('p', { class: 'cr7-note' }, money(r.budget) + ' a day') : null));
   }
   boardCard.append(withTable(grid, { cols: [{ key: 'name', label: 'Creator' }, { key: 'state', label: 'Where' }, { key: 'live', label: 'Live', num: true, fmt: count, keep: true },
-    { key: 'spend', label: 'Spend', num: true, fmt: money, keep: true }, { key: 'sales', label: 'Sales', num: true, fmt: count }, { key: 'cpa', label: 'Cost per sale', num: true, fmt: v => (okN(v) ? money2(v) : 'No sales') }],
-    rows: b.rows.map(r => ({ name: r.name, state: r.kind === 'own' ? 'Own ad set' : r.kind === 'unmatched' ? 'Name not read' : 'In the pool', live: r.live, spend: r.spend, sales: r.sales, cpa: r.cpa })), sortKey: 'spend' }, { chartLabel: 'Cards' }));
+    { key: 'spend', label: 'Spend', num: true, fmt: money, keep: true }, { key: 'sales', label: 'Sales', num: true, fmt: count }, { key: 'cpa', label: 'CPA', num: true, fmt: v => (okN(v) ? money2(v) : 'No sales') }],
+    rows: b.rows.map(r => ({ name: r.name, state: r.kind === 'own' ? 'Own ad set' : r.kind === 'unmatched' ? 'Name not matched' : 'In the pool', live: r.live, spend: r.spend, sales: r.sales, cpa: r.cpa })), sortKey: 'spend' }, { chartLabel: 'Cards' }));
 
   const g2 = h('div', { class: 'cr7-grid' });
   const sug = suggestCard(st);
@@ -194,10 +194,10 @@ function drawVideos(body, ctx, st) {
     }));
     const tbl = { cols: [{ key: 'creator', label: 'Creator' }, { key: 'name', label: 'Video' }, { key: 'set', label: 'Ad set' },
       { key: 'spend', label: 'Spend', num: true, fmt: money, keep: true }, { key: 'orders', label: 'Sales', num: true, fmt: count, keep: true },
-      { key: 'cpa', label: 'Cost per sale', num: true, fmt: v => (okN(v) ? money2(v) : 'No sales') }, { key: 'roas', label: 'ROAS', num: true, fmt: v => (okN(v) ? (+v).toFixed(2) + 'x' : 'No sales') }],
+      { key: 'cpa', label: 'CPA', num: true, fmt: v => (okN(v) ? money2(v) : 'No sales') }, { key: 'roas', label: 'ROAS', num: true, fmt: v => (okN(v) ? (+v).toFixed(2) + 'x' : 'No sales') }],
       rows, sortKey: 'spend' };
     const c = card({ title: 'Live as ads', win: 'last ' + days + ' days · ranked by spend', cls: waiting.length ? 'cr7-w8' : 'cr7-w12',
-      answer: 'Spend is Meta. Sales and cost per sale are Triple Whale, last platform click.' + (g ? ' A video is too early to judge until it spends twice the ' + money(g) + ' goal.' : '') });
+      answer: 'Spend is Meta. Sales and CPA are Triple Whale, last platform click.' + (g ? ' A video is too early to judge until it spends twice the ' + money(g) + ' goal.' : '') });
     c.append(withTable(gal, tbl, { chartLabel: 'Cards' }));
     c.append(h('p', { class: 'cr7-foot' }, (rows.length > 24 ? 'Showing 24 of ' + count(rows.length) + ' (the table has all). All ' : 'All ') + count(rows.length) + ': ' + money(t.spend) + ' spent, ' + plural(t.orders, 'sale', 'sales') + (t.cpa != null ? ', ' + money2(t.cpa) + ' a sale.' : '.')));
     grid.append(c);
@@ -223,7 +223,7 @@ function drawReview(body, ctx, st) {
   const items = (st.review.items || []).filter(x => reviewState(x.id, st.act) !== 'done');
   const groups = byCreator(items, st.today);
   const oldest = Math.max(0, ...groups.flatMap(g => g.items.map(i => i.days || 0)));
-  const say = items.length ? plural(items.length, 'video waits', 'videos wait') + ' from ' + plural(groups.length, 'creator', 'creators') + (oldest ? '; the oldest has waited ' + plural(oldest, 'day', 'days') + '.' : '.') : 'Nothing is waiting for a review.';
+  const say = items.length ? plural(items.length, 'video waits', 'videos wait') + ' from ' + plural(groups.length, 'creator', 'creators') + (oldest ? '. The oldest has waited ' + plural(oldest, 'day', 'days') + '.' : '.') : 'Nothing is waiting for a review.';
   const grid = h('div', { class: 'cr7-grid' });
   const main = card({ title: 'Waiting for a yes', win: 'oldest first', cls: 'cr7-w8' });
   if (!items.length) main.append(stateBox({ kind: 'empty', title: 'All caught up', text: 'New creator videos show here as they come in from Trybe.' }));
@@ -236,7 +236,7 @@ function drawReview(body, ctx, st) {
       return b;
     })));
   grid.append(main);
-  const bar = card({ title: 'Approval rules', cls: 'cr7-w4 cr7-bar', answer: 'Approving pays the creator and puts real ad money behind the video.' });
+  const bar = card({ title: 'Approval rules', cls: 'cr7-w4 cr7-bar', answer: 'Approving pays the creator and puts ad spend behind the video.' });
   bar.append(h('ul', null, BAR.map(x => h('li', null, ic('check'), h('span', null, x)))), h('p', { class: 'cr7-foot' }, 'Missing one? Send it back with a note, never a decline.'));
   grid.append(bar);
   body.replaceChildren(head('review', say), grid);

@@ -146,7 +146,7 @@ function topRow(ctx, d, say, cmpWord) {
   const salesPop = () => metricPop({ title: 'Email and SMS sales', value: money(s.lead), win: W, rows: [
     ['Read through Triple Whale', money(s.lead)], ['Read from Klaviyo', ok(s.second) ? money(s.second) : 'Not read'],
     ['Timing difference', s.diff != null ? money(s.diff) : DIFF_WHY[s.why] || 'Not shown'], ok(s.prev) ? ['Before' + (d.cw && d.cw.dates ? ', ' + d.cw.dates : ''), money(s.prev)] : null].filter(Boolean),
-    text: 'Both are Klaviyo’s own placed order credit for email and SMS, read two ways. They are never added. The big number is the Triple Whale read.' });
+    text: 'Both are Klaviyo’s own credit for email and SMS orders, read two ways. They are never added together. The big number is the Triple Whale read.' });
   /* the sentence carries on from the number: its first sentence (the sales, the share, the change) is already the
      big number, the chip and the share tile, so only what follows it is said */
   const rest = ok(s.lead) ? say.split(/\.\s+/).slice(1).join('. ').trim() : say; /* a decimal point is never followed by a space */
@@ -162,7 +162,7 @@ function topRow(ctx, d, say, cmpWord) {
     rest ? h('p', { class: 'em7-say' }, rest) : null);
   return h('div', { class: 'em7-top' }, answer,
     h('div', { class: 'l7-krow em7-krow' },
-      tile({ label: 'Share of store sales', value: ok(sh.value) ? sh.value : null, fmt: v => pct(v), sub: h('div', { class: 'l7-wn' }, ok(sh.revenue) ? 'Of ' + money(sh.revenue) + ' in store sales' : 'Store sales not read'), onClick: sharePop }),
+      tile({ label: 'Share of store sales', value: ok(sh.value) ? sh.value : null, fmt: v => pct(v), sub: h('div', { class: 'l7-wn' }, ok(sh.revenue) ? 'Of ' + money(sh.revenue) + ' in store sales' : 'Store sales did not load'), onClick: sharePop }),
       tile({ label: 'Email list growth', text: L.net != null ? (L.net >= 0 ? '+' : '') + count(L.net) : 'Not read', src: 'klaviyo', sub: L.net != null ? h('div', { class: 'l7-wn' }, count(L.joined) + ' joined, ' + count(L.left) + ' left') : null, onClick: listPop })));
 }
 
@@ -195,7 +195,7 @@ function storeCard(ctx, d, rows) {
     return { label: grain === 'day' ? shortDay(r.date).replace(/^\w+ /, '') : shortDay(r.date), sub: grain === 'day' && (r === B.rows[0] || r.date.slice(8) === '01') ? MON[+r.date.slice(5, 7) - 1] : null,
       parts: { email: inside, rest: st != null ? Math.max(0, st - inside) : 0 },
       tip: { t: grain === 'day' ? DOW[dowOf(r.date)] + ', ' + shortDay(r.date) : 'Week of ' + shortDay(r.date) + (r.days < 7 ? ', ' + r.days + ' days' : ''), v: 'Email and SMS ' + money(r.email),
-        s: st != null ? 'Store ' + money(st) + (ok(r.share) ? ', ' + pct(r.share) + ' from email and SMS' : '') : 'Store sales not read' } };
+        s: st != null ? 'Store ' + money(st) + (ok(r.share) ? ', ' + pct(r.share) + ' from email and SMS' : '') : 'Store sales did not load' } };
   });
   const series = [{ id: 'email', label: "Email and SMS, Klaviyo's credit", color: C.email }, { id: 'rest', label: 'Rest of store sales', color: C.rest }];
   const split = grain === 'day' ? splitDays(m) : null, sMap = new Map((split || []).map(r => [r.date, r]));
@@ -204,7 +204,7 @@ function storeCard(ctx, d, rows) {
     rows: B.rows.map(r => ({ ...r, campaigns: sMap.has(r.date) ? sMap.get(r.date).campaigns : null, flows: sMap.has(r.date) ? sMap.get(r.date).flows : null })) };
   const c = card({ title, answer, cls: 'em7-main' });
   c.append(withTable(stackBars({ series, points, axis: short, height: isPhone() ? 200 : 260, label: 'Store sales by ' + grain + ', email and SMS in purple' }), table));
-  if (d.store && d.store.state === 'error') put(c, note('Store sales by day were not read: ' + (d.store.stateNote || 'the store read failed') + '. The email part still shows.', true));
+  if (d.store && d.store.state === 'error') put(c, note('Store sales by day did not load: ' + (d.store.stateNote || 'the store read failed') + '. The email part still shows.', true));
   return c;
 }
 
@@ -330,7 +330,7 @@ function nextCard(ctx, d, camps, flows) {
     const gap = flows.core.filter(x => !x.flow || x.flow.status !== 'live').sort((a, b) => !!b.flow - !!a.flow)[0];
     if (gap) moves.push({ id: 'flow', kind: 'Flow', title: (gap.flow ? 'Switch on ' : 'Build a ') + gap.label + (gap.flow ? '' : ' flow'),
       reason: gap.flow ? gap.flow.name + ' is ' + (gap.flow.status === 'manual' ? 'switched off' : 'a draft') + '. A live flow sells every day without a send.' : 'There is no ' + gap.label.toLowerCase() + ' flow. A live flow sells every day without a send.', canAct: false, open: [gap.flow ? 'Open in Klaviyo' : 'Build in Klaviyo', gap.flow ? klaviyoFlow(gap.flow.id) : 'https://www.klaviyo.com/flows'],
-      onWhy: () => metricPop({ title: gap.label, value: gap.flow ? (gap.flow.status === 'manual' ? 'Off' : 'Draft') : 'Missing', text: 'One of the five flows every store needs. Switch it on or build it in Klaviyo; nothing here changes Klaviyo.', actions: [extLink('Open in Klaviyo', gap.flow ? klaviyoFlow(gap.flow.id) : 'https://www.klaviyo.com/flows')] }) });
+      onWhy: () => metricPop({ title: gap.label, value: gap.flow ? (gap.flow.status === 'manual' ? 'Off' : 'Draft') : 'Missing', text: 'One of the five flows every store needs. Switch it on or build it in Klaviyo. Nothing here changes Klaviyo.', actions: [extLink('Open in Klaviyo', gap.flow ? klaviyoFlow(gap.flow.id) : 'https://www.klaviyo.com/flows')] }) });
   }
   const head = moves.length ? h('div', null, h('p', { class: 'em7-aihead' }, 'What to send next')) : null;
   const el = aiCard({ moves: moves.slice(0, 3), head, read: reads.length ? 'Read ' + reads.join(' and ') + '. Changes are made in Klaviyo.' : null,

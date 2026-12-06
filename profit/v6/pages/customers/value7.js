@@ -108,7 +108,7 @@ function timingCard(ctx, d, histWin) {
     body.replaceChildren(withTable(chart, { caption: nth(st.order) + ' orders by time since ' + before, cols: [{ key: 'label', label: st.grain === 'week' ? 'Weeks after' : 'Days after' }, { key: 'value', label: 'People', num: true, fmt: count }, { key: 'share', label: 'Share', num: true, fmt: pct }],
       rows: tm.points.map(p => ({ label: p.label, value: p.value, share: p.value / tm.total })) }, { label: 'Repeat timing as' }));
     note.textContent = (st.grain === 'day' ? 'Days after ' + before + ', 0 to 59. ' : 'Weeks after ' + before + ', 1 to 26. ') + count(tm.total) + ' people placed a ' + nth(st.order) + ' order' +
-      (tail && tail.value ? '; ' + people(tail.value) + ' (' + pct(tail.value / tm.total) + ') came back later than the chart shows (in the table).' : '.') + (tm.byDay ? '' : ' Day by day shows after the next customer data update; these are 15 day steps.');
+      (tail && tail.value ? '. ' + people(tail.value) + ' (' + pct(tail.value / tm.total) + ') came back later than the chart shows (in the table).' : '.') + (tm.byDay ? '' : ' Day by day shows after the next customer data update. These are 15 day steps.');
   };
   c.append(h('div', { class: 'cu7-ctl' },
     seg({ items: [{ id: 'week', label: 'Weeks' }, { id: 'day', label: 'Days' }], value: st.grain, label: 'Show by', onChange: v => { st.grain = v; draw(); } }),
@@ -144,7 +144,7 @@ function nextCard(ctx, d, histWin) {
       : stateBox({ title: 'Too few came back to say', text: row.cameBack != null ? count(row.cameBack) + ' of ' + count(row.customers) + ' came back. It needs ' + MIN_BACK + '.' : 'Needs more repeat buyers.' }));
   };
   c.append(pickBox, say, body,
-    h('p', { class: 'cu7-note' }, 'Only products new in the 2nd order count. Buying the very same product again cannot be read from Triple Whale carts (it needs Shopify order lines). Gifts and add-ons under $5 are left out. Shares are of the people who came back and can add past 100%.'));
+    h('p', { class: 'cu7-note' }, 'Only products new in the 2nd order count. Triple Whale carts can’t show a repeat of the same product (that needs Shopify order lines). Gifts and add-ons under $5 are left out. Shares are of people who came back, so they can add past 100%.'));
   draw();
   return c;
 }
@@ -172,7 +172,7 @@ function cohortCard(ctx, d, histWin) {
   const list = (j.cohorts || []).filter(c => Array.isArray(c.ltv_by_month)).slice(-12);
   if (!list.length) return null;
   const c = card({ title: "Value by first order month", win: histWin,
-    answer: 'Each row is the people whose first order fell in that month. Read across to see what they had spent in total, per person, 0, 1, 2 and more months later. Newer months have had less time, so their rows are shorter.' });
+    answer: 'Each row is the customers whose first order fell in that month. Read across for what each had spent in total 0, 1, 2 and more months later. Newer months have had less time, so their rows are shorter.' });
   const n = Math.max(0, ...list.map(x => x.ltv_by_month.reduce((m, v, i) => (okN(v) ? i + 1 : m), 0)));
   if (!n) return null;
   const idx = Array.from({ length: n }, (_, i) => i);
@@ -209,7 +209,7 @@ export function renderV7(el, ctx, d) {
   page.append(grid);
   const lines = [...countedLines(d.answer),
     'Repeat rate counts customers with 2 or more orders. The share of sales from returning customers counts orders, not people.',
-    'Cost to win: ad spend on every platform over new customers. The worth card uses the last 90 days; the tile row uses the range.'];
+    'Cost to win: ad spend on every platform over new customers. The worth card uses the last 90 days. The tile row uses the range.'];
   put(h('details', { class: 'cu7-fold l7-card' }, h('summary', null, 'How this is counted'), h('ul', null, lines.map(l => h('li', null, l)))), 12);
   el.append(page);
 }

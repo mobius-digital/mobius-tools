@@ -225,7 +225,7 @@ await ok('a budget over 50% comes back big for the confirm, and nothing is writt
   const { o } = opts();
   const r = await W.metaBudgetCheck(o, SET, 200);
   assert.equal(r.big, true);
-  assert.ok(r.lines.some(l => /50% a step/.test(l.text)));
+  assert.ok(r.lines.some(l => /50% at a time/.test(l.text)));
   assert.deepEqual(seen.map(x => x.name), ['meta.check']);
   assert.equal(await r.commit(), true);
   const w = seen.find(x => x.name === 'meta.write').body;

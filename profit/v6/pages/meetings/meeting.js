@@ -355,7 +355,7 @@ function controller(root, ctx, kind) {
         C.saveErr = C.refused = 'Not saved: ' + (e.message || 'the server refused it');
         again = true;
       } else {
-        C.saveErr = 'Not saved. Your typing is kept in this tab; retrying.';
+        C.saveErr = 'Not saved. Your typing is kept in this tab. Trying again.';
         C.retry = setTimeout(flush, RETRY_MS);
       }
     } finally {
@@ -566,7 +566,7 @@ function controller(root, ctx, kind) {
             g != null ? h('dd', { class: 'mt7-fig-s' + (miss ? ' bad' : '') }, miss ? ic('alert') : null, (miss ? (lower ? 'Over goal ' : 'Under goal ') : 'Goal ') + numText(g, m.format, { cur: x.b.currency })) : null);
         };
         swap(body, h('dl', { class: 'mt7-figs' }, fig(f.store, 'store_sales'), fig(f.spend, 'ad_spend'), fig(f.mer, 'store_mer', merGoal), fig(f.nc, 'new_customers'), fig(f.ncCost, 'cac', cacGoal)),
-          r.summary ? h('div', { class: 'mt-read' }, h('b', null, 'How we read it. '), r.summary) : null);
+          r.summary ? h('div', { class: 'mt-read' }, h('b', null, 'Summary. '), r.summary) : null);
         return;
       }
       swap(body, h('div', { class: 'mt-tiles' },

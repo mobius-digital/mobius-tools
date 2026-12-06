@@ -123,7 +123,7 @@ export function renderOverlapV7(page, ctx, P, ov, when) {
   const put = (node, w) => { if (node) { node.classList.add('cu7-w' + w); grid.append(node); } };
   const twice = okN(ov.claimed) && okN(ov.real) ? Math.max(0, ov.claimed - ov.real) : null;
   const claim = card({ title: 'Claimed vs real orders', win: when,
-    answer: twice ? `The channels claim ${count(ov.claimed)} orders; there were ${count(ov.real)}. That is ${count(twice)} extra claims (${pctText(twice / ov.real)} over the real count): the same orders counted again by a second channel.` : 'No order is claimed by more than one channel.' });
+    answer: twice ? `The channels claim ${count(ov.claimed)} orders, but there were ${count(ov.real)}. That is ${count(twice)} extra claims (${pctText(twice / ov.real)} over the real count): the same orders counted again by a second channel.` : 'No order is claimed by more than one channel.' });
   claim.append(claimTiles(ov, when, P));
   put(claim, 12);
   put(comboCard(P, when), 12);

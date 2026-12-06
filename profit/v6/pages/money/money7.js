@@ -109,13 +109,13 @@ export function answerLine(econ, bill = []) {
   if (!clients.length) return 'No client paid, had work done or used AI in ' + monthName(econ.month) + '.' + lateText;
   const told = clients.filter(r => !r.needs.length && r.margin != null);
   const n = j.left.length;
-  const leftText = n ? n + ' cannot be told yet (' + leftLine(j.left) + ')' : '';
-  if (!told.length) return 'No client margin can be worked out yet; ' + leftText + '.' + lateText;
+  const leftText = n ? n + ' can’t be judged yet (' + leftLine(j.left) + ')' : '';
+  if (!told.length) return 'No client margin can be worked out yet. ' + leftText + '.' + lateText;
   const making = told.filter(r => r.margin > 0).length;
   const worst = worstFirst(told)[0];
   const lead = making + ' of ' + clients.length + (clients.length === 1 ? ' client makes' : ' clients make') + ' money ' + (econ.current ? 'this month' : 'in ' + monthName(econ.month).split(' ')[0]);
-  const lose = worst && worst.margin < 0 ? '; ' + worst.name + ' costs us ' + money(-worst.margin) + ' more than it pays' : '';
-  return lead + lose + (leftText ? '; ' + leftText : '') + '.' + lateText;
+  const lose = worst && worst.margin < 0 ? '. ' + worst.name + ' costs us ' + money(-worst.margin) + ' more than it pays' : '';
+  return lead + lose + (leftText ? '. ' + leftText : '') + '.' + lateText;
 }
 /** One scale for every bar: the biggest of money in and cost across the judged rows is the full track (0..100). */
 export function barScale(rows) {
@@ -145,7 +145,7 @@ function marginBars({ rows, label, onPick }) {
     let kids;
     if (!known) {
       const need = r.needs && r.needs.length ? needsText(r) : r.revenue == null ? 'Could not read the Ledger' : 'Not worked out';
-      kids = [name, h('span', { class: 'l7-mn-need' }, ic('info'), h('span', null, need + (r.needs && r.needs.length ? '; left out of the total' : '')))];
+      kids = [name, h('span', { class: 'l7-mn-need' }, ic('info'), h('span', null, need + (r.needs && r.needs.length ? ', left out of the total' : '')))];
     } else {
       const inW = sc.w(r.revenue), costW = sc.w(cost);
       const bar = neg
@@ -226,10 +226,10 @@ export function renderMoney7(el, ctx) {
     const j = judgeRows(e), jt = j.total;
     const leftRows = j.left.map(r => [r.name + ' (left out)', needsText(r)]);
     const marginTile = jt.margin == null
-      ? tile({ label: 'Margin', text: s.ledger ? 'Could not read the Ledger' : 'Needs inputs', cls: 'l7-mn-hot l7-mn-st', onClick: () => metricPop({ title: 'Margin', value: s.ledger ? 'Could not read the Ledger' : 'Needs inputs', win: w, rows: leftRows, text: s.ledger ? 'The Ledger did not answer: ' + s.ledger + '. Try Refresh at the top.' : 'No client has a retainer, team time and tools all read, so no margin is worked out. Left out: ' + leftLine(j.left) + '.', actions: [costsLink()] }) })
+      ? tile({ label: 'Margin', text: s.ledger ? 'Could not read the Ledger' : 'Needs inputs', cls: 'l7-mn-hot l7-mn-st', onClick: () => metricPop({ title: 'Margin', value: s.ledger ? 'Could not read the Ledger' : 'Needs inputs', win: w, rows: leftRows, text: s.ledger ? 'The Ledger did not answer: ' + s.ledger + '. Try Refresh at the top.' : 'No client has its retainer, team time and tools all in, so no margin yet. Left out: ' + leftLine(j.left) + '.', actions: [costsLink()] }) })
       : tile({ label: 'Margin', value: jt.margin, fmt: money, sub: h('div', { class: 'l7-mn-pct' }, pctText(jt.margin_pct) + ' of money in' + (j.left.length ? ', ' + j.left.length + ' left out' : '')), cls: 'l7-mn-hot', onClick: () => metricPop({ title: 'Margin', value: money(jt.margin) + ', ' + pctText(jt.margin_pct), win: w,
         rows: [['Money in (counted clients)', money(jt.revenue)], ['Less team cost (estimate)', '-' + money(jt.team_cost)], ['Less AI cost', '-' + money(jt.ai_cost, { cents: jt.ai_cost < 1000 })], ['Kept', money(jt.margin)], ...leftRows],
-        text: 'Money in less the team time and AI each client took. Team cost is an estimate from Asana time. A client is counted only when its retainer, team time and tools are all read.' + (j.left.length ? ' Left out: ' + leftLine(j.left) + '.' : ''), actions: [toClients] }) });
+        text: 'Money in less the team time and AI each client took. Team cost is an estimate from Asana time. A client counts only when its retainer, team time and tools are all in.' + (j.left.length ? ' Left out: ' + leftLine(j.left) + '.' : ''), actions: [toClients] }) });
     const inTile = s.money_in == null
       ? tile({ label: 'Money in', text: s.moneyInText, cls: 'l7-mn-st', onClick: () => metricPop({ title: 'Money in', value: s.moneyInText, win: w, text: 'The Ledger did not answer: ' + s.ledger + '.' }) })
       : tile({ label: 'Money in', value: s.money_in, fmt: money, sub: h('div', { class: 'l7-wn' }, 'Paid, from the Ledger'), onClick: () => metricPop({ title: 'Money in', value: money(s.money_in), win: w,
@@ -256,7 +256,7 @@ export function renderMoney7(el, ctx) {
     if (!j.rows.length) { cliBody.replaceChildren(stateBox({ kind: 'empty', title: 'Nothing this month', text: 'No client paid, had work done or used AI in ' + monthName(st.econ.month || st.month) + '.' })); return; }
     const rows = [...worstFirst(j.rows.filter(r => !r.unassigned)), ...j.rows.filter(r => r.unassigned)];
     const losses = rows.filter(r => !r.unassigned && r.margin != null && r.margin < 0);
-    cliBody.before(h('p', { class: 'l7-ans' }, (losses.length ? losses.map(r => r.name + ' loses ' + money(-r.margin)).join('; ') + '.' : rows.some(r => !r.unassigned && r.margin != null) ? 'Every counted client pays more than it costs.' : 'No client margin is worked out yet.') + ' Worst first; a row opens the client.'));
+    cliBody.before(h('p', { class: 'l7-ans' }, (losses.length ? losses.map(r => r.name + ' loses ' + money(-r.margin)).join('. ') + '.' : rows.some(r => !r.unassigned && r.margin != null) ? 'Every counted client pays more than it costs.' : 'No client margin is worked out yet.') + ' Worst first. Open a row for the client.'));
     const kept = (v, r) => (r.needs && r.needs.length ? h('span', { class: 'l7-mn-q' }, needsText(r)) : v == null ? h('span', { class: 'l7-mn-q' }, r.revenue == null ? 'Could not read' : '-') : v < 0 ? h('span', { class: 'l7-mn-kv neg' }, money(v), word('bad', 'alert', 'Loss')) : money(v));
     const cols = [
       { key: 'name', label: 'Client', fmt: (v, r) => (r.isTotal ? 'Total' : h('span', { class: 'l7-mn-cn' + (r.unassigned ? ' un' : '') }, v, r.unassigned ? h('small', null, 'Agency AI runs') : r.needs.length ? h('small', null, 'Left out of the total') : null)) },

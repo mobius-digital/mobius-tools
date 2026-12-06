@@ -55,7 +55,7 @@ function run(el, ctx, d) {
   Promise.all([boardFor('all').catch(() => ({ data: null, state: 'error' })), mentionsFor()]).then(([board, ment]) => {
     if (!alive()) return;
     try { page(el, ctx, d, board, ment); }
-    catch (e) { el.replaceChildren(h('div', { class: 'l7 t7' }, stateBox({ kind: 'error', title: 'Team did not draw', text: (e && e.message) || 'Try again in a minute.', action: 'Try again', onAction: () => run(el, ctx, d) }))); }
+    catch (e) { el.replaceChildren(h('div', { class: 'l7 t7' }, stateBox({ kind: 'error', title: 'Team did not load', text: (e && e.message) || 'Try again in a minute.', action: 'Try again', onAction: () => run(el, ctx, d) }))); }
   });
 }
 
@@ -87,7 +87,7 @@ function page(el, ctx, d, boardAns, ment) {
   const meName = (ctx.session && ctx.session.me && ctx.session.me.name) || '';
   const mentCard = card({ title: 'Comments for you', win: ment && ment.unread ? ment.unread + ' new' : null });
   const mlist = (ment && ment.mentions) || [];
-  if (ment == null) mentCard.append(stateBox({ kind: 'error', title: 'Your comments could not be read', text: 'Production did not answer. They show here on the next read.' }));
+  if (ment == null) mentCard.append(stateBox({ kind: 'error', title: 'Your comments did not load', text: 'Production did not answer. They show here on the next refresh.' }));
   else if (!mlist.length) mentCard.append(stateBox({ kind: 'empty', title: 'No comments for you', text: 'When someone writes @' + (ment.person || firstName(meName) || 'your name') + ' on a card, it shows here.' }));
   else mentCard.append(...folded(mlist, 6, x => mentionRow(x), 'comments'));
 
@@ -100,7 +100,7 @@ function page(el, ctx, d, boardAns, ment) {
   if (loose.length) noCard.append(h('h3', { class: 't7-sub' }, 'Open comments, no owner'), h('ul', { class: 't7-list', 'aria-label': 'Cards with open comments and no owner' }, loose.map(c => h('li', null, cardRow(c)))));
   const ci = m.checkin;
   const ciCard = card({ title: "Today's check-in", win: ci && !ci.weekend ? `${ci.counts.plan || 0} in, ${ci.counts.out || 0} out, ${ci.counts.none || 0} not yet` : null, cls: 't7-ci' });
-  if (!ci) ciCard.append(stateBox({ kind: 'error', title: "Today's check-in did not answer", text: 'Plans posted from My day or Slack show here on the next read.' }));
+  if (!ci) ciCard.append(stateBox({ kind: 'error', title: "Today's check-in did not load", text: 'Plans posted from My day or Slack show here on the next refresh.' }));
   else if (ci.weekend) ciCard.append(stateBox({ kind: 'empty', title: 'Weekend, no check-in', text: 'The daily check-in runs Monday to Friday.' }));
   else if (!ci.rows.length) ciCard.append(stateBox({ kind: 'empty', title: 'No one is on the check-in list yet', text: 'People are added to the daily check-in in Agency settings.' }));
   else ciCard.append(h('ul', { class: 't7-cirow', 'aria-label': "Today's check-in" }, ci.rows.map(r => h('li', null, checkinRow(r)))));
@@ -184,7 +184,7 @@ function checkinRow(r) {
   const icon = r.state === 'plan' ? 'check' : r.state === 'out' ? 'moon' : 'clock';
   const n = r.items.length + (r.more || 0);
   /* the state already says out or not yet; the line only adds what it cannot (what is planned, the wrap-up, a need) */
-  const line = [r.state === 'plan' ? (n ? plural(n, 'thing') + ' planned' : '') : '', r.wrap || (r.need ? 'Needs ' + r.need : '')].filter(Boolean).join('; ');
+  const line = [r.state === 'plan' ? (n ? plural(n, 'thing') + ' planned' : '') : '', r.wrap || (r.need ? 'Needs ' + r.need : '')].filter(Boolean).join('. ');
   const full = r.items.length ? r.items.join(', ') + (r.more ? ', and ' + r.more + ' more' : '') : '';
   return h('div', { class: 't7-ci-i', title: full || null },
     h('b', null, r.name),
@@ -209,7 +209,7 @@ function personSheet(p, m, j, show) {
       p.cards.length > withNotes.length ? h('div', null, h('h3', { class: 't7-sub' }, 'Other production cards'), h('ul', { class: 't7-list' }, p.cards.filter(c => !(c.open_notes > 0)).map(c => h('li', null, cardRow(c))))) : null)
     : h('div', null, h('h3', null, 'Production cards'), p.cards.length ? h('ul', { class: 't7-list' }, p.cards.map(c => h('li', null, cardRow(c)))) : h('p', { class: 't7-sh-note' }, j.cardsOk ? 'No cards in production.' : 'Production did not answer.'));
   if (show === 'comments') body.append(cardsSec, asanaSec); else body.append(asanaSec, cardsSec);
-  body.append(h('p', { class: 't7-sh-note' }, 'A full week is ' + m.busy + ' tasks. Tasks come from Asana and cards from Production; change them there.'));
+  body.append(h('p', { class: 't7-sh-note' }, 'A full week is ' + m.busy + ' tasks. Tasks come from Asana and cards from Production. Change them there.'));
   const sh = sheet7({ title: p.name + ', this week', body, onClose: () => { if (query().get('person') === p.key) { setParam('person', null); setParam('show', null); } SHEET = null; } });
   const lead = show === 'comments' && body.querySelector('.t7-focus');
   if (lead) setTimeout(() => { lead.scrollIntoView({ block: 'start' }); lead.focus({ preventScroll: true }); }, 280);

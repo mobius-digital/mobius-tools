@@ -14,7 +14,7 @@ import { root, platformTiles, popFor, spendCard, wantsSpendCard, dayRows, moneyO
 const T = 'TikTok';
 const lc = s => String(s || '').trim().toLowerCase();
 /** TikTok's status words as people say them. */
-const onWord = st => (/ENABLE|ACTIVE|DELIVERY_OK/i.test(String(st || '')) ? 'On' : st ? 'Off' : 'Status not read');
+const onWord = st => (/ENABLE|ACTIVE|DELIVERY_OK/i.test(String(st || '')) ? 'On' : st ? 'Off' : 'Status unknown');
 const n0 = v => (v == null || v === '' || !isFinite(+v) ? null : +v);
 
 /** TikTok's campaign rows with Triple Whale's credit joined on (id, then name). Pure. */
@@ -60,7 +60,7 @@ export function renderTiktok7(el, ctx, d) {
   const best = rows.filter(r => okN(r.roas) && r.spend > 0).sort((a, b) => b.roas - a.roas)[0];
   const top = rows.slice().sort((a, b) => (b.spend || 0) - (a.spend || 0))[0];
   const c = card({ title: 'ROAS by campaign', win: winText(win),
-    answer: !rows.length ? (camps.state === 'ok' ? 'No TikTok campaign spent in these dates.' : 'Campaigns did not load.') : top.name + ' took the most, ' + money(top.spend) + '.' + (best ? ' ' + (best.id === top.id ? 'It also' : best.name) + ' returned the most per dollar, ' + ratio(best.roas) + ' ROAS.' : '') });
+    answer: !rows.length ? (camps.state === 'ok' ? 'No TikTok campaign spent in these dates.' : 'Campaigns did not load.') : top.name + ' took the most, ' + money(top.spend) + '.' + (best ? ' ' + (best.id === top.id ? 'It also' : best.name) + ' had the best ROAS, ' + ratio(best.roas) + '.' : '') });
   if (camps.state !== 'ok') c.append(stateBox({ kind: 'error', title: 'TikTok campaigns did not load', text: String(camps.stateNote || '') }));
   else if (!rows.length) c.append(stateBox({ kind: 'empty', title: 'No TikTok campaigns spent from ' + win.dates }));
   else {
@@ -79,12 +79,12 @@ export function renderTiktok7(el, ctx, d) {
         { key: 'tOrders', label: 'Orders, TikTok says', num: true, fmt: count },
         { key: 'ctr', label: 'CTR', num: true, fmt: pct },
         { key: 'cpm', label: 'CPM', num: true, fmt: money }] }),
-    h('p', { class: 'l7-note' }, 'Spend, CTR and CPM are TikTok’s own. Sales, Orders, ROAS and CPA: ' + creditBy(model) + '. Orders, TikTok says: TikTok’s own count of completed payments. Turning a campaign on or off and its budget are changed in TikTok Ads Manager: there is no TikTok write here yet.'));
+    h('p', { class: 'l7-note' }, 'Spend, CTR and CPM are TikTok’s own. Sales, Orders, ROAS and CPA: ' + creditBy(model) + '. Orders, TikTok says: TikTok’s own count of completed payments. Turn campaigns on or off and change budgets in TikTok Ads Manager. That can’t be done here yet.'));
   }
   page.append(c);
   if (goal == null && goalCpa == null) {
     const slug = encodeURIComponent(brand.slug || brand.id);
-    c.append(h('p', { class: 'l7-note' }, 'No TikTok goal is set, so ROAS and CPA carry no goal read. ', h('a', { class: 'l7-quiet-a', href: '#/brand/' + slug + '/settings/index' }, 'Set a TikTok goal')));
+    c.append(h('p', { class: 'l7-note' }, 'No TikTok goal set, so ROAS and CPA aren’t judged against one. ', h('a', { class: 'l7-quiet-a', href: '#/brand/' + slug + '/settings/index' }, 'Set a TikTok goal')));
   }
   /* spend by day: a card only past 14 bars; a short range draws its days inside the Ad spend tile */
   if (wantsSpendCard(win, days)) page.append(spendCard({ name: T, rows: days, win, cur, model }));

@@ -39,10 +39,10 @@ export function renderAllBrandsV7(el, ctx, d) {
 
   /* the answer: the brands that need someone, by name */
   const names = l => l.slice(0, 3).map(r => r.name).join(', ') + (l.length > 3 ? ' and ' + (l.length - 3) + ' more' : '');
-  const bits = [off.length ? names(off) + (off.length === 1 ? ' is not read' : ' are not read') : null,
+  const bits = [off.length ? names(off) + ' did not load' : null,
     under.length ? names(under) + (under.length === 1 ? ' is' : ' are') + ' under the MER goal' : null,
     waiting.length ? many(waiting.reduce((s, r) => s + r.waiting, 0), 'row waits', 'rows wait') + ' on a yes' : null].filter(Boolean);
-  page.append(pageAsk({ q: 'Which brand needs me today?', a: bits.length ? bits.join('; ') + '.' : 'Every brand is at or over its goal and nothing waits on a yes.' }));
+  page.append(pageAsk({ q: 'Which brand needs me today?', a: bits.length ? bits.join('. ') + '.' : 'Every brand is at or over its goal and nothing waits on a yes.' }));
 
   const src = m => !m ? 'Not read' : m.state !== 'ok' && m.state !== 'partial_day' && m.stateNote ? m.stateNote : [m.source && m.source.name, m.asOf ? 'as of ' + relativeTime(m.asOf) : null].filter(Boolean).join(', ');
   const tiles = h('div', { class: 'ag7-tiles three' },
@@ -51,7 +51,7 @@ export function renderAllBrandsV7(el, ctx, d) {
     tile({ label: 'MER, 7 days', text: figText(T.mer), win: under.length ? many(under.length, 'brand under goal', 'brands under goal') : 'No brand under goal' }));
   const tilesAt = page.childNodes.length;  // the tiles go under the chart (below)
   const warn = [];
-  if (d.failed && d.failed.length) warn.push('Not read just now: ' + d.failed.join(', ') + '. Those counts show 0.');
+  if (d.failed && d.failed.length) warn.push('Did not load: ' + d.failed.join(', ') + '. Those counts show 0.');
 
   const grid = h('div', { class: 'ag7-grid' });
   /* Store MER against goal: the whole width, furthest under first. The bar is MER as a share of the goal, so the
@@ -106,7 +106,7 @@ export function renderAllBrandsV7(el, ctx, d) {
     total: { name: 'All brands', today: num(T.today), week: num(T.week), spend: num(T.spend), mer: num(T.mer), waiting: d.waitingTotal, changes: d.changesTotal, metrics: { today: T.today, week: T.week, spend: T.spend, mer: T.mer }, status: { tone: 'quiet', text: '' }, color: null, waitingHref: approvalsHref(''), changesHref: changesHref() },
     onRow: r => go(r.href),
   }));
-  if (folded.length) tc.append(h('p', { class: 'ag7-nosync' }, many(folded.length, 'brand', 'brands') + ' not synced yet, so the totals can be more than the rows add up to: ',
+  if (folded.length) tc.append(h('p', { class: 'ag7-nosync' }, many(folded.length, 'brand', 'brands') + ' not synced yet, so the totals can run higher than the rows: ',
     ...folded.flatMap((r, i) => [i ? ', ' : '', h('a', { class: 'ag7-link', href: r.href }, r.name)]), '.'));
   grid.append(tc);
   page.append(rise(grid, 1));
