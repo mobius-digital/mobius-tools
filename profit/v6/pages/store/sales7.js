@@ -134,7 +134,7 @@ function hoursCard(ctx, d) {
   const winText = (day.today ? 'Today so far, ' : dow(date) + ', ') + md(date) + (one ? '' : ' (the last day of the range)') + ', store time';
   const c = card({ title, win: winText, answer });
   const legend = [h('span', null, h('i', { class: 'sw' }), 'Sales in the hour'), h('span', null, h('i', { class: 'sb' }), 'Busiest hour')];
-  const chart = barChart({ points, axis: short, legend, bestLabel: isPhone() ? '' : 'Busiest', height: isPhone() ? 200 : 240, labelEvery: isPhone() ? 4 : 3 });
+  const chart = barChart({ points, axis: short, legend, bestLabel: '', height: isPhone() ? 200 : 240, labelEvery: isPhone() ? 4 : 3 });
   c.append(withTable(chart, { cols: [{ key: 'h', label: 'Hour', sort: false }, { key: 'v', label: 'Store sales', num: true, fmt: money, keep: true }, { key: 's', label: 'Ad spend', num: true, fmt: money, keep: true }],
     rows: points.map((p, i) => ({ h: hourName(i), v: p.next ? null : p.value, s: okN(spend[i]) ? spend[i] : null })), total: { h: 'Total', v: total, s: spend.reduce((a, v) => a + (okN(v) ? +v : 0), 0) || null } }));
   if (!one) c.append(h('p', { class: 'st7-note' }, 'Pick one day at the top to see any other day by the hour.'));

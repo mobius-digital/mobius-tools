@@ -59,6 +59,20 @@ const CSS = `
 /* chips and tile labels wrap instead of clipping or widening the page (tablet and phone) */
 .st7 .l7-tile .l7-state, .st7 .l7-hstat .l7-state { white-space: normal; max-width: 100%; }
 .st7 .l7-tile .l7-lbl > span:first-child { white-space: normal; overflow: visible; text-overflow: clip; }
+/* review 12-05: kv well needs air around it in the open-page panel */
+.st7-detail .l7-kv { margin: 0 0 4px; } .st7-h3.gap { margin-top: 24px; }
+/* tablet: Store tables wrap their headers and cells instead of scrolling sideways */
+@media (min-width: 768px) and (max-width: 1000px) {
+  .st7 .l7-tbl thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .st7 .l7-tbl tr { display: grid; grid-template-columns: repeat(auto-fit, minmax(72px, 1fr)); gap: 6px 12px; padding: 12px; border-bottom: 1px solid var(--line); }
+  .st7 .l7-tbl tbody th, .st7 .l7-tbl tbody td, .st7 .l7-tbl tfoot th, .st7 .l7-tbl tfoot td { height: auto; padding: 0; border: 0; position: static; }
+  .st7 .l7-tbl tbody th, .st7 .l7-tbl tfoot th { grid-column: 1 / -1; max-width: none; }
+  .st7 .l7-tbl td, .st7 .l7-tbl td.n { display: flex; flex-direction: column; align-items: flex-start; justify-content: space-between; text-align: left; white-space: normal; color: var(--ink); }
+  .st7 .l7-tbl td::before { content: attr(data-label); font-size: 12px; color: var(--muted); }
+}
+@media (min-width: 1001px) and (max-width: 1180px) { .st7 .l7-tbl thead th, .st7 .l7-tbl td { white-space: normal; padding: 0 8px; line-height: 1.3; } .st7 .l7-tbl thead th { height: auto; padding-top: 8px; padding-bottom: 8px; vertical-align: bottom; } .st7 .l7-tbl tbody th { max-width: 180px; padding: 0 8px; } }
+/* Products movers stay two across on tablet; Running out takes the row under them */
+@media (min-width: 600px) and (max-width: 1000px) { .st7-grid.keep2 > [class*='st7-w'] { grid-column: span 6; } .st7-grid.keep2 > :nth-child(3):last-child { grid-column: span 12; } }
 @media (max-width: 1000px) { .st7-grid > [class*='st7-w'] { grid-column: span 12; } .st7-fun { grid-template-columns: minmax(0, 1fr); } .st7-detail { display: none; } .st7-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } .st7 .l7-hstats { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 767px) {
   .st7-pair { grid-template-columns: minmax(0, 1fr); }
@@ -66,6 +80,8 @@ const CSS = `
   .st7-tiles > :last-child:nth-child(odd) { grid-column: 1 / -1; }
   .st7-prev { grid-template-columns: minmax(0, 1fr); }
   .st7-say { margin: 0 4px 12px; }
+  .st7 .l7-hstat .l7-state { font-size: 12px; align-items: flex-start; padding: 4px 8px 4px 6px; line-height: 1.35; }
+  .st7 .l7-hstat .l7-state .ic { width: 14px; height: 14px; margin-top: 1px; flex: none; }
 }
 `;
 export const addStore7Css = () => addStyles('store-pages-v7', CSS);

@@ -71,7 +71,7 @@ function pageBody(ctx, d, r) {
   const daysBox = h('div', null);
   const body = h('div', { class: 'st7-sheet' }, previewBox(ctx, url, r),
     h('h3', { class: 'st7-h3' }, 'Its numbers, ' + ctx.win.dates), well('l7-kv', kv.map(([k, v]) => h('div', null, h('span', null, k), h('b', null, v)))),
-    h('h3', { class: 'st7-h3' }, 'Sessions by day'), daysBox,
+    h('h3', { class: 'st7-h3 gap' }, 'Sessions by day'), daysBox,
     h('h3', { class: 'st7-h3' }, r.ads.length ? 'Meta ads pointing here (' + r.ads.length + ')' : 'No Meta ad points here'),
     r.ads.length ? table7({ density: 'compact', sortKey: 'spend', cols: [{ key: 'name', label: 'Ad' }, { key: 'spend', label: 'Spend', num: true, fmt: money, keep: true },
       { key: 'roas', label: roasLabel, num: true, fmt: v => (okN(v) ? ratio(v) : 'No sales'), keep: true }], rows: r.ads }) : null);

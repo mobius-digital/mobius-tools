@@ -173,10 +173,10 @@ export function renderFunnel7(el, ctx, f, ga = null) {
   const leak = biggestLeak(site, segs);
   const grid = h('div', { class: 'st7-grid' });
   grid.append(rise(funnelCard(ctx, f, steps, leak), 0));
-  if (segs.devices.length) { const c = card({ title: 'The steps by device', win: ctx.win.dates, cls: 'st7-w12', answer: leak && leak.kind === 'device' ? leakSentence(leak) : null }); c.append(stepTable(segs.devices, { label: 'Device', leak })); grid.append(c); }
+  if (segs.devices.length) { const c = card({ title: 'The steps by device', win: ctx.win.dates, cls: 'st7-w12', answer: 'Each step as a share of the step before it.' + (leak && leak.kind === 'device' ? ' The row marked biggest leak is the one to fix first.' : '') }); c.append(stepTable(segs.devices, { label: 'Device', leak })); grid.append(c); }
   if (segs.pages.length) {
     const top = segs.pages.slice(0, 10);
-    const c = card({ title: 'The steps by landing page', win: ctx.win.dates + ' · top ' + top.length + ' by sessions', cls: 'st7-w12', answer: leak && leak.kind === 'page' ? leakSentence(leak) : null });
+    const c = card({ title: 'The steps by landing page', win: ctx.win.dates + ' · top ' + top.length + ' by sessions', cls: 'st7-w12', answer: 'Each step as a share of the step before it.' + (leak && leak.kind === 'page' ? ' The row marked biggest leak is the one to fix first.' : '') });
     c.append(stepTable(top, { label: 'Landing page', leak }));
     c.append(h('p', { class: 'st7-goto' }, 'See each page and the ads sending people to it on ', h('a', { href: '#/brand/' + encodeURIComponent(ctx.brand.id) + '/store/website' }, 'Website'), '.'));
     grid.append(c);

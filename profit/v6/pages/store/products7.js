@@ -105,7 +105,7 @@ export function renderProductsV7(el, ctx, d, { rows: base }) {
   const prevName = d.prevWin && d.prevWin.dates ? d.prevWin.dates : 'the period before';
 
   /* what moved */
-  const grid = h('div', { class: 'st7-grid stretch' });
+  const grid = h('div', { class: 'st7-grid stretch keep2' });
   const cmp = !!d.prevProducts;
   const up = rows.filter(r => r.moved === 'new' || (okN(r.change) && r.change >= 0.05)).sort((a, b) => ((b.sales || 0) - (b.prevSales || 0)) - ((a.sales || 0) - (a.prevSales || 0))).slice(0, 5);
   const down = [...rows.filter(r => okN(r.change) && r.change <= -0.05), ...M.gone].sort((a, b) => ((a.sales || 0) - (a.prevSales || 0)) - ((b.sales || 0) - (b.prevSales || 0))).slice(0, 5);
