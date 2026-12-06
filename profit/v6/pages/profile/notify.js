@@ -138,3 +138,26 @@ export function offWrites(catalog) {
   const delivery = hasOffPreset(catalog) ? { notify: { preset: 'off' } } : { notify: { channels: { ...OFF_CHANNELS } } };
   return [{ name: 'me.delivery', body: delivery }, { name: 'me.prefs', body: { morning_dm: false } }];
 }
+
+/* ---- Leaving Off by picking a preset (2026-12-06). applyPreset keeps the channels as they are, which is right for the
+   worker (it applies a body's channels first, then its preset) but made Off a trap on the page: after Off every
+   channel is off, so a preset picked there filled every cell with nothing and looked like a dead tap. pickPreset is
+   the page's tap: while Off it turns back on the channels that were on before Off (kept on this device by the
+   page), else Slack DM, and the body carries those channels with the preset so the worker lands in the same place.
+   applyPreset itself is unchanged (sample.js plays the worker with it). ---- */
+export const DEFAULT_ON = Object.freeze({ slack_dm: true, email: false, push: false });
+/** -> { next, body } for a preset tap. restore = the channels that were on before Off (null = Slack DM). */
+export function pickPreset(notify, catalog, presetId, restore = null) {
+  const cur = normalNotify(notify, catalog);
+  if (!isOff(cur) || presetId === 'custom') return { next: applyPreset(cur, catalog, presetId), body: presetBody(presetId) };
+  const back = cleanChannels(restore);
+  const channels = CHANNELS.some(c => back[c]) ? back : { ...DEFAULT_ON };
+  const next = applyPreset({ ...cur, channels }, catalog, presetId);
+  return { next, body: { notify: { preset: presetId, channels: { ...next.channels } } } };
+}
+/** Does this state send the morning brief? (The preset holds it, or a custom list has its cell on, and not Off.) */
+export function briefOn(notify, typeId = 'morning_brief') {
+  if (!notify || isOff(notify)) return false;
+  if (notify.preset === 'custom') return CHANNELS.some(c => cellOn(notify, typeId, c));
+  return notify.preset === 'urgent_brief' || notify.preset === 'everything';
+}

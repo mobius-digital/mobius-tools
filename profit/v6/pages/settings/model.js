@@ -259,7 +259,7 @@ export function connectionRows(brand, shop, { plain = false } = {}) {
 
 /* ---------- store source ---------- */
 export const STORE_MODES = Object.freeze([
-  { id: 'auto', label: 'Automatic', hint: 'Shopify once it covers the window, else Triple Whale.' },
+  { id: 'auto', label: 'Automatic', hint: 'Shopify once it holds every order in the dates a page reads (Shopify keeps 60 days without the extra permission), else Triple Whale.' },
   { id: 'tw', label: 'Triple Whale', hint: 'Always Triple Whale.' },
   { id: 'shopify', label: 'Shopify', hint: 'Always Shopify. A day Shopify lacks shows as missing everywhere, client reports too.' },
 ]);

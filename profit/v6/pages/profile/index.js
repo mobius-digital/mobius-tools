@@ -17,11 +17,13 @@ import { THEMES, themePick, setTheme } from '../../theme.js';
 import { pickerModels, attribution, setAttribution } from '../../sources.js';
 import { APP_NAME } from '../../config.js';
 import { bellWrite } from '../../bell.js';
-import { normalNotify, applyPreset, applyChannels, applyCell, cellOn, isCustom, isClientCatalog, groupTitle, brandLine, copyNotes, isOff, applyOff, offWrites, presetBody, channelBody, cellBody, leavesOff } from './notify.js';
+import { normalNotify, applyPreset, applyChannels, applyCell, cellOn, isCustom, isClientCatalog, groupTitle, brandLine, copyNotes, isOff, applyOff, offWrites, presetBody, channelBody, cellBody, leavesOff, pickPreset } from './notify.js';
 import { delivery, automations, prefs, savedColumns, deleteColumns, tableName } from './reads.js';
 import { isSample, settingNow, saveSetting } from '../../data.js';
 import { sampleApply } from './sample.js';
 import { css } from './style.js';
+import { isV7 } from '../../look.js';
+import { profileV7 } from './v7.js';
 
 const DEVICE = 'Saved on this device.';
 const CHAN_SHORT = { in_app: 'In ' + APP_NAME, slack_dm: 'Slack', email: 'Email', push: 'Phone' };
@@ -36,11 +38,16 @@ export async function saveAccount(name, body, { client = false } = {}) {
 /* Off switches the morning line DM off too (notify.js offWrites). Whether it was on is kept on this device, so
    leaving Off (turning an outside channel back on) switches it on again; the switch on the card shows it either way. */
 export const MORNING_KEY = 'profile.morningBeforeOff';
+/* The channels that were on before Off, kept on this device, so picking a preset after Off turns them back on
+   (notify.js pickPreset; Slack DM when nothing was kept). */
+export const CHANNELS_KEY = 'profile.channelsBeforeOff';
+export const channelsBeforeOff = () => settingNow(CHANNELS_KEY, null);
 const why = e => (e && e.message) || 'no answer';
 /** Off: me.delivery, then me.prefs { morning_dm: false }. A failed first write throws (nothing changed). A failed
     second write is the true state, said in words: { ...answer, partial }. -> the delivery answer plus morning_dm. */
-export async function saveOff(catalog, { client = false, morning = null } = {}) {
+export async function saveOff(catalog, { client = false, morning = null, channels = null } = {}) {
   const [del, pref] = offWrites(catalog);
+  if (channels && Object.values(channels).some(Boolean)) saveSetting(CHANNELS_KEY, { ...channels });
   const r = await saveAccount(del.name, del.body, { client });
   if (morning === true) saveSetting(MORNING_KEY, true);
   try { await saveAccount(pref.name, pref.body, { client }); return { ...(r || {}), morning_dm: false }; }
@@ -137,8 +144,8 @@ function deliveryCard(d, ctx, { preview, client, power, morning: morning0 = null
     const presets = (cat.presets || []).filter(p => p.id !== 'custom' && p.id !== 'off');
     const presetBox = h('div', { class: 'pf-presets', role: 'group', 'aria-label': 'How you hear' },
       presets.map(p => h('button', { type: 'button', class: 'pf-preset', 'aria-pressed': String(!off && st.preset === p.id),
-        onClick: () => { if (off || st.preset !== p.id) save(applyPreset(st, types, p.id), send(presetBody(p.id))); } }, h('b', null, p.name), p.sub ? h('span', null, p.sub) : null)),
-      h('button', { type: 'button', class: 'pf-preset', 'aria-pressed': String(off), onClick: () => { const m = morning; if (!off) save(applyOff(st, types), () => saveOff(cat, { client, morning: m })); } },
+        onClick: () => { if (off || st.preset !== p.id) { const pk = pickPreset(st, types, p.id, channelsBeforeOff()); save(pk.next, send(pk.body)); } } }, h('b', null, p.name), p.sub ? h('span', null, p.sub) : null)),
+      h('button', { type: 'button', class: 'pf-preset', 'aria-pressed': String(off), onClick: () => { const m = morning; if (!off) { const ch = st.channels; save(applyOff(st, types), () => saveOff(cat, { client, morning: m, channels: ch })); } } },
         h('b', null, 'Off'), h('span', null, 'Nothing leaves ' + APP_NAME + '. Everything still shows in the bell.')),
       isCustom(st) && !off ? h('div', { class: 'pf-preset custom', 'aria-pressed': 'true', role: 'status' }, h('b', null, 'Custom'), h('span', null, 'You changed one below. Pick a preset to reset.')) : null);
     const notes = [];
@@ -201,6 +208,7 @@ function deliveryCard(d, ctx, { preview, client, power, morning: morning0 = null
 }
 
 function draw(el, ctx, d) {
+  if (isV7()) { profileV7(el, ctx, d); return; }
   css();
   const s = session(), me = s.me || {};
   const client = s.role === 'client';
@@ -221,7 +229,7 @@ export default {
     const [dl, au, pr] = await Promise.all([delivery({ preview, client, brandId: (ctx.brand || s.brands[0] || {}).id }), client || preview ? { data: null } : automations(), client || preview ? { data: null } : prefs()]);
     /* the morning line DM: remembered so Off can bring it back (v5 profile/settings.js:59-60) */
     const morning = pr.data && pr.data.prefs ? !!pr.data.prefs.morning_dm : null;
-    return { delivery: dl.data ? { ...dl.data, preview } : null, error: dl.error, power: au.data ? au.data.power : null, morning };
+    return { delivery: dl.data ? { ...dl.data, preview } : null, error: dl.error, power: au.data ? au.data.power : null, canPower: au.data ? !!au.data.can_power : null, morning };
   },
   render: draw,
 };

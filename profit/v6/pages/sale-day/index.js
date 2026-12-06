@@ -18,6 +18,7 @@ import * as M from '../../metrics.js';
 import { bundle, isTeam } from './reads.js';
 import * as SD from './model.js';
 import { CSS } from './styles.js';
+import { saleDayV7 } from './v7.js';
 
 let TICKET = 0, ALIVE = false, OFF = null, LAST = null, FRESH = false;
 const query = () => new URLSearchParams(String(location.hash).split('?')[1] || '');
@@ -56,7 +57,7 @@ export default {
     FRESH = false;
     /* redraw(true): the Refresh button, a new read of everything */
     const redraw = f => { FRESH = !!f; this.render(el, ctx); };
-    bundle(ctx, { day: q.get('day'), variant, fresh }).then(b => { if (my === TICKET && ALIVE) draw(root, ctx, b, { redraw }); },
+    bundle(ctx, { day: q.get('day'), variant, fresh, moves: isV7() }).then(b => { if (my === TICKET && ALIVE) draw(root, ctx, b, { redraw }); },
       e => { if (my === TICKET && ALIVE) swap(root, errorState({ title: 'Could not load Sale day', text: (e && e.message) || 'Check the connection and try again.', onRetry: () => this.render(el, ctx) })); });
   },
   cleanup() {
@@ -67,6 +68,7 @@ export default {
 };
 
 function draw(root, ctx, b, { redraw }) {
+  if (isV7()) { saleDayV7(root, ctx, b, { open: d => { setDay(d === b.today ? null : d); redraw(); }, redraw }); return; }
   const brand = ctx.brand, tz = brand.tz;
   if (b.none) {
     swap(root, empty({ title: 'No sale in the plan', text: "Sale day shows a brand's sale against its plan by the hour. This brand has no sale planned yet.", icon: 'flame' }));
