@@ -61,6 +61,14 @@ export default {
       return new Response(null, { status: 302, headers: { Location: to + url.search, 'Cache-Control': REVALIDATE } });
     }
 
+    // The live build, for the v6 router's new-build check (profit/v6/router.js reloadForNewBuild). A module, so the app
+    // reads it with import() and keeps its network calls in data.js, engine.js and write.js. Never cached.
+    if (path === '/_build.js') {
+      return new Response(`export const build = ${JSON.stringify(build)};
+`, {
+        headers: { 'Content-Type': 'text/javascript; charset=utf-8', 'Cache-Control': 'no-store', 'X-Locus-Build': build } });
+    }
+
     // 3. Versioned files.
     const m = path.match(VERSIONED);
     if (m) {
