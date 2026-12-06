@@ -131,6 +131,15 @@ export const WRITES = Object.freeze({
   'cal.end': W('ah', 'POST', '/api/calendar/end'),
   'cal.cancel': W('ah', 'DELETE', '/api/calendar/event?id=:id'),
   'cal.restore': W('ah', 'POST', '/api/calendar/restore'),
+  /* Agency > Automations in the new look (account-health automations.js, the team): save one sentence (a new one, a
+     template switched on, or a change; the worker cleans it and writes its name), remove one, the owner's workspace
+     switch { on }, a dry run that writes and sends nothing, and the builder (one plain sentence -> a draft the person
+     checks; the worker never saves it). */
+  'auto.save': W('ah', 'PUT', '/api/automations'),
+  'auto.delete': W('ah', 'DELETE', '/api/automations?id=:id'),
+  'auto.power': W('ah', 'POST', '/api/automations/power'),
+  'auto.test': W('ah', 'POST', '/api/automations/test'),
+  'auto.draft': W('ah', 'POST', '/api/automations/draft'),
 });
 
 /* Writes whose body is a file, not JSON: body = { file: Blob, query: { ... } }. The query rides in the address (the
@@ -147,7 +156,7 @@ const VIEWER_HOLD = 'Your account has view-only access, so this cannot be change
 let WRITER = null;
 /* writes that change no number any read shows: the call's own boxes (read fresh, never from a saved copy) and the
    task parse (writes nothing). Every other write empties the read cache. */
-const KEEP_CACHE = new Set(['calls.state', 'calls.parse', 'meta.check', 'google.check', 'notes.send', 'ask.send', 'adtags.check']);
+const KEEP_CACHE = new Set(['calls.state', 'calls.parse', 'meta.check', 'google.check', 'notes.send', 'ask.send', 'adtags.check', 'auto.test', 'auto.draft']);
 const after = name => { if (!KEEP_CACHE.has(name)) resetCache(); };
 /** Tests and sample pages: fn(name, body, spec) -> answer. null puts the real door back. */
 export function setWriter(fn) { WRITER = typeof fn === 'function' ? fn : null; }

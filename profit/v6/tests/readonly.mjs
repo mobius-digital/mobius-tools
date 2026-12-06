@@ -154,6 +154,11 @@ const ALLOWED = {
   'cal.end': { worker: 'ah', method: 'POST', path: '/api/calendar/end' },
   'cal.cancel': { worker: 'ah', method: 'DELETE', path: '/api/calendar/event?id=:id' },
   'cal.restore': { worker: 'ah', method: 'POST', path: '/api/calendar/restore' },
+  'auto.save': { worker: 'ah', method: 'PUT', path: '/api/automations' },
+  'auto.delete': { worker: 'ah', method: 'DELETE', path: '/api/automations?id=:id' },
+  'auto.power': { worker: 'ah', method: 'POST', path: '/api/automations/power' },
+  'auto.test': { worker: 'ah', method: 'POST', path: '/api/automations/test' },
+  'auto.draft': { worker: 'ah', method: 'POST', path: '/api/automations/draft' },
 };
 await ok('WRITES is exactly the reviewed list and frozen', () => {
   assert.deepEqual(JSON.parse(JSON.stringify(WRITES)), ALLOWED);
