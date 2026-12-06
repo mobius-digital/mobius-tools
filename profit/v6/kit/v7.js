@@ -8,6 +8,7 @@
      heroLine({...})            this period over the last, scrub for a crosshair and the tooltip
      aiCard({...})              the AI card: ember rim, "Suggested by <AI name>", reason, worth, Yes / Not now / Why
      barChart({...})            bars that brighten and never lift, quiet y-axis, ember best bar, scrub, pin
+     stackBars({...})           stacked columns by series (a channel and its parts), same look and scrub as barChart
      showTip / hideTip          the one chart tooltip
      menu(anchor, {...})        one popover pick list
      sheet7({...})              side panel on a desk, bottom sheet on a phone (grabber, rubber band, flick)
@@ -222,6 +223,60 @@ export function barChart({ points = [], axis = v => String(v), legend = null, be
   return rise(wrap); // the chart grows itself when it comes into view, whatever holds it
 }
 
+/** Stacked columns: one column per day (or send), split into parts colored by series (a channel and its parts, never
+    by rank). series: [{ id, label, color }] bottom first; points: [{ label, sub, parts: { id: number }, tip: { t, v, s } }].
+    Same look and touch as barChart: quiet y-axis, 2px gap between parts, hover brightens one column and dims the rest,
+    scrub with a finger, a click calls onPick(i, point, el). No best bar in ember: color here says which part it is. */
+export function stackBars({ series = [], points = [], axis = v => String(v), onPick, height, labelEvery, label = 'Stacked bars' } = {}) {
+  const n = points.length;
+  const tot = points.map(p => series.reduce((a, s) => a + (okN(p.parts && p.parts[s.id]) ? Math.max(0, +p.parts[s.id]) : 0), 0));
+  const top = niceTop(Math.max(0, ...tot));
+  const wrap = h('div', { class: 'l7-bars l7-stkw' });
+  wrap.append(h('div', { class: 'l7-key l7-stk-key' }, series.map(s => h('span', null, h('i', { style: `background:${s.color}` }), s.label))));
+  const plot = h('div', { class: 'l7-plot' });
+  if (height) plot.style.height = height + 'px';
+  const grid = h('div', { class: 'l7-grid', 'aria-hidden': 'true' },
+    [0, .5, 1].map(f => h('div', { class: 'l7-gl' + (f === 0 ? ' base' : ''), style: `bottom:${f * 100}%` }, h('span', null, axis(top * f)))));
+  const cols = h('div', { class: 'l7-cols' + (n > 45 ? ' thin' : n > 20 ? ' mid' : ''), role: 'list', 'aria-label': label, style: `grid-template-columns:repeat(${n},minmax(0,1fr))` });
+  const colEls = points.map((p, i) => {
+    const hpct = top > 0 ? (tot[i] / top) * 100 : 0;
+    const segs = series.map(s => { const v = okN(p.parts && p.parts[s.id]) ? Math.max(0, +p.parts[s.id]) : 0; return v > 0 ? h('span', { class: 'l7-stk', style: `flex:${v} 1 0;background:${s.color}` }) : null; }).filter(Boolean);
+    return h('button', { type: 'button', role: 'listitem', class: 'l7-col', style: `--h:${hpct.toFixed(2)}%;--i:${Math.min(i, 30)}`,
+      'aria-label': p.tip ? [p.tip.t, p.tip.v, p.tip.s].filter(Boolean).join(', ') : p.label },
+      h('span', { class: 'l7-bw' }, h('span', { class: 'l7-bar l7-stkb' }, ...segs)));
+  });
+  cols.append(...colEls);
+  plot.append(grid, cols);
+  wrap.append(plot);
+  const every = labelEvery || (n <= 10 ? 1 : n <= 16 ? 2 : Math.ceil(n / 8));
+  wrap.append(h('div', { class: 'l7-xl', 'aria-hidden': 'true', style: `grid-template-columns:repeat(${n},minmax(0,1fr))` },
+    points.map((p, i) => h('span', null, i % every === 0 || i === n - 1 ? [p.label, p.sub ? h('small', null, p.sub) : null] : ''))));
+  let hot = -1;
+  const setHot = i => {
+    if (i === hot) return;
+    if (hot >= 0) colEls[hot].classList.remove('hot');
+    hot = i;
+    cols.classList.toggle('hov', i >= 0);
+    if (i < 0) return hideTip();
+    const c = colEls[i]; c.classList.add('hot');
+    const r = c.querySelector('.l7-bw').getBoundingClientRect(), cr = c.getBoundingClientRect();
+    showTip(cr.left + cr.width / 2, Math.min(r.top, cr.bottom - 8), points[i].tip || { t: points[i].label });
+  };
+  const at = x => { const r = cols.getBoundingClientRect(); return Math.max(0, Math.min(n - 1, Math.floor(((x - r.left) / r.width) * n))); };
+  cols.addEventListener('pointermove', e => { if (e.pointerType === 'mouse' || e.buttons) setHot(at(e.clientX)); });
+  cols.addEventListener('pointerdown', e => { if (e.pointerType !== 'mouse') setHot(at(e.clientX)); });
+  cols.addEventListener('pointerleave', () => setHot(-1));
+  cols.addEventListener('pointercancel', () => setHot(-1));
+  addEventListener('scroll', () => { if (hot >= 0) setHot(-1); }, { passive: true });
+  colEls.forEach((c, i) => {
+    c.addEventListener('focus', () => setHot(i));
+    c.addEventListener('blur', () => setHot(-1));
+    if (onPick) c.addEventListener('click', () => { hideTip(); onPick(i, points[i], c); });
+    else c.classList.add('ro');
+  });
+  return rise(wrap);
+}
+
 /* ---------- the hero line ---------- */
 /** cur / prev: [{ label, value, tip }] (prev may be shorter or empty). Draws the area, the line, the dashed last
     period and a crosshair that follows the pointer or the finger. */
@@ -315,9 +370,12 @@ let SHEET = null, SCRIM = null, LAST_FOCUS = null;
 const pathOf = hash => String(hash || '').split('?')[0];
 function closeSheet() {
   if (!SHEET || !SHEET.classList.contains('on')) return;
+  SHEET.querySelectorAll('video').forEach(v => { try { v.pause(); } catch {} });
   SHEET.classList.remove('on'); document.documentElement.classList.remove('l7-sheets-open');
   SHEET.style.transform = '';
-  LAST_FOCUS && LAST_FOCUS.focus && LAST_FOCUS.focus();
+  /* the opener may have been redrawn while the sheet was open: then the page's heading takes focus */
+  if (LAST_FOCUS && LAST_FOCUS.isConnected && LAST_FOCUS.focus) LAST_FOCUS.focus();
+  else { const t = document.querySelector('main h1, h1, main'); if (t) { if (!t.hasAttribute('tabindex')) t.setAttribute('tabindex', '-1'); t.focus({ preventScroll: true }); } }
   SHEET._onClose && SHEET._onClose();
   document.dispatchEvent(new CustomEvent('l7:sheet-closed'));
 }
@@ -509,7 +567,7 @@ export function table7({ cols = [], rows = [], total = null, sortKey, sortDir = 
       return th;
     })));
     tbody.replaceChildren(...(sorted.length ? sorted.map(r => {
-      const tr = h('tr', { class: onRow ? 'go' : '', tabindex: onRow ? '0' : null }, cols.map((c, i) => i === 0 ? (v0 => h('th', { scope: 'row', title: typeof v0 === 'string' ? v0 : c.title ? c.title(r) : null }, h('span', null, v0)))(cell(c, r)) : h('td', { class: (c.num ? 'n' : '') + (c.keep ? ' keep' : '') + (c.drop ? ' drop' : ''), 'data-label': c.label }, cell(c, r))));
+      const tr = h('tr', { class: onRow ? 'go' : '', tabindex: onRow ? '0' : null }, cols.map((c, i) => i === 0 ? (v0 => h('th', { scope: 'row', title: typeof v0 === 'string' ? v0 : c.title ? c.title(r) : r.name != null ? String(r.name) : null }, h('span', null, v0)))(cell(c, r)) : h('td', { class: (c.num ? 'n' : '') + (c.keep ? ' keep' : '') + (c.drop ? ' drop' : ''), 'data-label': c.label }, cell(c, r))));
       if (onRow) { tr.addEventListener('click', () => onRow(r, tr)); tr.addEventListener('keydown', e => { if (e.key === 'Enter') onRow(r, tr); }); }
       return tr;
     }) : [h('tr', null, h('td', { colspan: String(cols.length), class: 'l7-tbl-empty' }, empty))]));
@@ -697,8 +755,10 @@ export function rankBars({ rows = [], best = true, onPick, label = 'Ranked' } = 
   return list;
 }
 /** A heatmap: three steps plus grey (calm, busy at ember 40%, peak at ember). A missing cell is a dashed ring.
-    rows / cols: labels; cells[r][c]: a number or null; tip(r, c, v) -> { t, v, s }. */
-export function heatmap({ rows = [], cols = [], cells = [], fmt = v => String(v), tip, label = 'Heatmap', xTitle, yTitle, colLabel } = {}) {
+    rows / cols: labels; cells[r][c]: a number or null; tip(r, c, v) -> { t, v, s }.
+    key: the four legend words, low to high then the gap (default Calm, Busy, Peak, No data); keyTitle names what they
+    measure ("Sales per send:"). Say what the steps measure whenever the page can. */
+export function heatmap({ rows = [], cols = [], cells = [], fmt = v => String(v), tip, label = 'Heatmap', xTitle, yTitle, colLabel, key: words = ['Calm', 'Busy', 'Peak', 'No data'], keyTitle } = {}) {
   const vals = cells.flat().filter(v => v != null).sort((a, b) => a - b);
   const q = f => vals[Math.min(vals.length - 1, Math.floor(f * vals.length))] ?? 0;
   const busy = q(.6), peak = q(.9);
@@ -714,7 +774,7 @@ export function heatmap({ rows = [], cols = [], cells = [], fmt = v => String(v)
       grid.append(b);
     });
   });
-  const key = h('div', { class: 'l7-key' }, h('span', null, h('i', { class: 'hk calm' }), 'Calm'), h('span', null, h('i', { class: 'hk busy' }), 'Busy'), h('span', null, h('i', { class: 'hk peak' }), 'Peak'), h('span', null, h('i', { class: 'hk gap' }), 'No data'));
+  const key = h('div', { class: 'l7-key' }, keyTitle ? h('b', { class: 'l7-key-t' }, keyTitle) : null, ...['calm', 'busy', 'peak', 'gap'].map((k, i) => h('span', null, h('i', { class: 'hk ' + k }), words[i])));
   return h('div', { class: 'l7-heatw' + (yTitle ? ' has-y' : '') }, yTitle ? h('div', { class: 'l7-ax-y', 'aria-hidden': 'true' }, yTitle) : null, grid, xTitle ? h('div', { class: 'l7-ax-x', 'aria-hidden': 'true' }, xTitle) : null, key);
 }
 /** Pick any metric from any connected platform for a pinned tile. platforms: [{ id (a SOURCES key), connected,
@@ -1305,4 +1365,68 @@ export function posNegBars({ points = [], axis = v => String(v), height = 240, l
   const every = labelEvery || (n <= 10 ? 1 : n <= 16 ? 2 : Math.ceil(n / 8));
   return h('div', { class: 'l7-pnw' }, h('div', { class: 'l7-pn-box' }, grid, plot),
     h('div', { class: 'l7-xl', 'aria-hidden': 'true', style: `grid-template-columns:repeat(${n},minmax(0,1fr))` }, points.map((p, i) => h('span', null, i % every === 0 || i === n - 1 ? p.label : ''))));
+}
+
+/** keepFocus(box): call before a control row is redrawn; call what it returns after, and keyboard focus goes back to
+    the control of the same name (a chip, a sort button), never to the top of the page. */
+export function keepFocus(box) {
+  const a = document.activeElement;
+  if (!box || !a || !box.contains(a)) return () => {};
+  const key = a.getAttribute('aria-label') || a.textContent;
+  return () => { const n = [...box.querySelectorAll('button')].find(b => (b.getAttribute('aria-label') || b.textContent) === key); if (n) n.focus({ preventScroll: true }); };
+}
+
+/* ---------- a page's one question (DESIGN 5i) ---------- */
+/** pageAsk({ q, a, src }): the line a page opens on: the question it answers in bold, then what it covers in plain words
+    (which platforms, which source). Not a card: a page says what it is for before the first card. src: a node (a source
+    badge or two) after the words. */
+export function pageAsk({ q, a, src = null } = {}) {
+  return h('div', { class: 'l7-ask' }, h('b', null, q), a ? h('span', null, a) : null, src ? h('span', { class: 'l7-ask-src' }, src) : null);
+}
+
+/* ---------- ad tiles and the ad wall (creative is visual: the picture leads) ---------- */
+/** adTile({ ad, state, stats, set, onOpen, play }): one ad as a picture card. The picture is the ad's own (4:5, never
+    stretched); a video carries the play mark and plays in place when the mark is pressed (play(ad) returns the playing
+    frame and calls back when it stops), so the card itself still opens the ad's sheet. state: { tone, text } (words, an
+    icon, never color alone). stats: [{ label, value (string or node) }], two at most. set: { name, share } (ad set first:
+    which set it sits in and how much of that set it carries). */
+export function adTile({ ad = {}, state = null, stats = [], set = null, onOpen, play, best = false } = {}) {
+  const vid = ad.mediaType === 'video' || ad.video === true;
+  const fmt = vid ? 'Video' : ad.mediaType === 'carousel' ? 'Carousel' : 'Image';
+  const pic = ad.thumb ? h('img', { src: ad.thumb, alt: '', loading: 'lazy', decoding: 'async' })
+    : h('span', { class: 'l7-ad-none' }, ic(vid ? 'play' : 'image'), h('span', { class: 'l7-ad-none-n' }, fmt), h('small', null, 'Picture loads from Meta'));
+  /* one even grid: every card is the same 4:5 box. A video carries a play mark and its length (when Meta gave one);
+     an image carries nothing, so the mark means one thing. */
+  const secs = okN(ad.duration) && +ad.duration > 0 ? Math.round(+ad.duration) : null;
+  const len = secs != null ? Math.floor(secs / 60) + ':' + String(secs % 60).padStart(2, '0') : null;
+  const mark = vid ? h('span', { class: 'l7-ad-vid l7-ad-len', 'aria-label': len ? 'Video, ' + len : 'Video' }, ic('play'), h('span', null, len || 'Video'))
+    : ad.mediaType === 'carousel' ? h('span', { class: 'l7-ad-vid' }, 'Carousel') : null;
+  const box = h('span', { class: 'l7-ad-pic' }, pic, mark, best ? h('span', { class: 'l7-ad-tag l7-ad-best' }, ic('flame'), h('span', null, 'Best ad')) : null);
+  const open = h('button', { type: 'button', class: 'l7-at-open', 'aria-label': 'Open ' + (ad.name || 'the ad'), onclick: () => onOpen && onOpen(ad) });
+  let playBtn = null;
+  if (vid && play) {
+    playBtn = h('button', { type: 'button', class: 'l7-at-play', 'aria-label': 'Play ' + (ad.name || 'the video') }, ic('play'));
+    playBtn.addEventListener('click', e => {
+      e.stopPropagation();
+      if (box.classList.contains('playing')) return;
+      box.classList.add('playing');
+      const frame = play(ad, () => { box.classList.remove('playing'); frame.remove(); try { playBtn.focus({ preventScroll: true }); } catch {} });
+      box.append(frame);
+    });
+  }
+  const share = set && okN(set.share) ? Math.max(0, Math.min(1, +set.share)) : null;
+  return h('article', { class: 'l7-at' + (state && state.tone ? ' t-' + state.tone : '') + (best ? ' best' : '') },
+    h('div', { class: 'l7-at-media' }, box, playBtn),
+    h('div', { class: 'l7-at-body' },
+      h('h3', { class: 'l7-ad-n', title: ad.name || '' }, ad.name || 'Ad'),
+      state ? stateChip(state.tone, state.text) : null,
+      stats.length ? h('div', { class: 'l7-ad-st' }, stats.slice(0, 2).map(s => h('span', null, h('small', null, s.label), h('b', { class: 'l7-num' }, s.value)))) : null,
+      set ? h('p', { class: 'l7-at-set' }, share != null ? h('span', { class: 'l7-at-bar', 'aria-hidden': 'true' }, h('i', { style: `width:${(share * 100).toFixed(1)}%` })) : null,
+        h('span', null, share != null ? Math.round(share * 100) + '% of ' : 'In ', h('b', null, set.name || 'its ad set'))) : null),
+    open);
+}
+/** adWall(tiles, { label }): picture cards in a grid that fits as many 200px cards as the card holds (two on a phone).
+    tiles: adTile nodes. */
+export function adWall(tiles = [], { label = 'Ads' } = {}) {
+  return h('div', { class: 'l7-adwall', role: 'list', 'aria-label': label }, tiles.map(t => { t.setAttribute('role', 'listitem'); return t; }));
 }

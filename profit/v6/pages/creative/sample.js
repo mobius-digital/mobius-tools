@@ -50,6 +50,12 @@ function world() {
     row({ id: 'card_428', num: '428', title: 'Gifting video', board: 'live', format: 'Video', assignee: 'Jordan Lee', due: d(-4), since: d(-3), versions: 3, art: ART.green }),
     row({ id: 'card_373', num: '373', title: 'Lifestyle, on the course', board: 'live', format: 'Static', assignee: 'Jordan Lee', due: '', since: d(-20), art: ART.slate }),
     row({ id: 'card_418', num: '418', title: 'Early sale, 43 ads', board: 'off', format: 'Static', assignee: 'Jordan Lee', due: '', off_on: d(-6) }),
+    /* other brands, so the Agency board (act 'all') has more than one brand */
+    row({ act_id: 'brand_summit_sticks', brand: 'Summit Sticks', id: 'card_212', num: '212', title: 'Stick bundle, holiday', board: 'making', format: 'Static', assignee: 'Casey Brooks', due: d(1), art: ART.slate }),
+    row({ act_id: 'brand_summit_sticks', brand: 'Summit Sticks', id: 'card_214', num: '214', title: 'Coach tips video', board: 'review', format: 'Video', assignee: 'Riley Chen', due: d(-1), late: true, art: ART.green }),
+    row({ act_id: 'brand_summit_sticks', brand: 'Summit Sticks', id: 'card_209', num: '209', title: 'Gift card statics', board: 'ready', format: 'Static', assignee: 'Jordan Lee', due: d(2), art: ART.gift }),
+    row({ act_id: 'brand_harbor_and_pine', brand: 'Harbor & Pine', id: 'card_88', num: '88', title: 'Winter candles, UGC', board: 'brief', format: 'UGC', assignee: 'Sam Rivera', due: d(5), art: ART.warm }),
+    row({ act_id: 'brand_harbor_and_pine', brand: 'Harbor & Pine', id: 'card_86', num: '86', title: 'Gift set carousel', board: 'live', format: 'Carousel', assignee: 'Jordan Lee', due: '', since: d(-5), art: ART.cm }),
   ];
   const brief = (offer, head, text) => ({ v: 2, format: 'Static', sizes: ['Feed 4:5', 'Story 9:16'],
     html: `<p><strong>Idea:</strong> The Ridge belt as the gift a golfer actually wears.</p><p><strong>Offer:</strong> ${offer}</p><p><strong>Must show:</strong> The real belt and buckle, the Northlake logo.</p>` +
@@ -138,7 +144,7 @@ function settle(id) {
 /** GET /api/production?act= in the sample world. A client gets only its two lists, as the worker answers. */
 export function sampleBoard(act, { client = false } = {}) {
   const w = world();
-  const cards = w.cards.filter(c => c.act_id === act);
+  const cards = w.cards.filter(c => act === 'all' || c.act_id === act);
   if (!client) return copy({ cards, today: w.today, synced_at: new Date(Date.now() - 4 * 60e3).toISOString(), team: ['Sam Rivera', 'Riley Chen', 'Casey Brooks', 'Jordan Lee', 'Avery'] });
   const pick = c => ({ id: c.id, num: c.num, title: c.title, format: c.format, thumb: c.thumb, art: c.art, launch_on: c.launch_on });
   return copy({ client: true, today: w.today,
