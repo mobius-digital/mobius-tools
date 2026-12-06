@@ -23,7 +23,7 @@ import { callsFor, callFor } from '../../calls.js';
 import { isSample } from '../../data.js';
 import { setWriter } from '../../write.js';
 import { queryNow } from '../../kit/query.js';
-import { card, tile, stateChip, btn, sheet7, table7, withTable, channelLines, adSetRow, stateBox, relTime, rise, metricPop, statGrid, funnel, skeleton7, treeTable7, search7, select7, chip, pageAsk } from '../../kit/v7.js';
+import { card, tile, stateChip, btn, sheet7, table7, withTable, channelLines, adSetRow, stateBox, relTime, rise, metricPop, statGrid, funnel, skeleton7, treeTable7, search7, select7, chip } from '../../kit/v7.js';
 import { bucketFor, bucketSeries } from '../home/v7.js';
 import { deliveryOf, derive, withShares, chartDays, salesSpendDays } from './model.js';
 import { openAdPanel } from './detail.js';
