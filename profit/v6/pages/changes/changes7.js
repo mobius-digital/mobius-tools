@@ -40,7 +40,7 @@ function delta(what, top) {
   const a = +m[1].replace(/,/g, ''), b = +m[3].replace(/,/g, '');
   if (!(a > 0)) return null;
   const pct = Math.round((b / a - 1) * 100), up = b >= a, unit = m[2] || m[4] ? '/day' : '';
-  const big = Math.max(a, b, top || 0), lo = Math.round(Math.min(a, b) / big * 100), hi = Math.round(Math.max(a, b) / big * 100);
+  const big = Math.max(a, b, top || 0), hi = Math.max(24, Math.round(Math.max(a, b) / big * 100)), lo = Math.min(hi - 10, Math.round(Math.min(a, b) / big * 100));
   return h('div', { class: 'cg7-delta' + (up ? ' up' : ' down'), role: 'img', 'aria-label': 'From $' + m[1] + unit + ' to $' + m[3] + unit + ', ' + (up ? 'up ' : 'down ') + Math.abs(pct) + '%' },
     h('span', { class: 'cg7-dv' }, '$' + m[1]),
     h('span', { class: 'cg7-dbar', 'aria-hidden': 'true' }, h('i', { style: 'width:' + Math.max(4, up ? lo : hi) + '%' }), h('b', { style: 'width:' + Math.max(4, up ? hi : lo) + '%' })),
@@ -71,10 +71,10 @@ export function renderChanges7(el, ctx, d, o) {
   const pick = id => () => { kind = id; key = false; shown = 60; drawBar(); draw(); list.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); };
   const tiles = h('div', { class: 'cg7-tiles' }, ...[
     tile({ label: d.client ? 'Changes made for you' : 'Changes', text: String(c.total), onClick: pick('all'), sub: h('div', { class: 'l7-wn' }, agency ? `across ${c.brands} brand${c.brands === 1 ? '' : 's'}` : d.client ? 'with the reason' : `${c.matters} that matter`) }),
-    tile({ label: 'Budgets moved', text: String(c.budget), onClick: c.budget ? pick('budget') : null, sub: h('div', { class: 'l7-wn' }, c.budget ? 'Show them' : 'None') }),
-    tile({ label: 'Turned off', text: String(c.off), onClick: c.off ? pick('off') : null, sub: h('div', { class: 'l7-wn' }, c.off ? 'Show them' : 'None') }),
-    tile({ label: 'New ads and sets', text: String(c.fresh), onClick: c.fresh ? pick('new') : null, sub: h('div', { class: 'l7-wn' }, c.fresh ? 'Show them' : 'None') }),
-    d.client ? null : tile({ label: 'No reason written', text: String(noWhy), cls: noWhy ? 'cg7-warn' : '', onClick: noWhy ? pick('nowhy') : null, sub: h('div', { class: 'l7-wn' }, noWhy ? 'Show them' : 'Every change has a why') })].filter(Boolean));
+    tile({ label: 'Budgets', text: String(c.budget), onClick: c.budget ? pick('budget') : null, sub: h('div', { class: 'l7-wn' }, 'raised or lowered') }),
+    tile({ label: 'Turned off', text: String(c.off), onClick: c.off ? pick('off') : null, sub: h('div', { class: 'l7-wn' }, 'ads and sets') }),
+    tile({ label: 'New', text: String(c.fresh), onClick: c.fresh ? pick('new') : null, sub: h('div', { class: 'l7-wn' }, 'ads and sets') }),
+    d.client ? null : tile({ label: 'No reason', text: String(noWhy), cls: noWhy ? 'cg7-warn' : '', onClick: noWhy ? pick('nowhy') : null, sub: h('div', { class: 'l7-wn' }, noWhy ? 'missing a why' : 'every change has one') })].filter(Boolean));
 
   const bar = h('div', { class: 'cg7-bar' });
   const list = h('section', { class: 'l7-card cg7-list', 'aria-label': 'Every change, newest first' });
@@ -157,15 +157,15 @@ function css() {
 .cg7-plat { display: inline-grid; place-items: center; width: 20px; height: 20px; flex: none; margin-top: 1px; }
 .cg7-delta { display: inline-flex; align-items: center; gap: 10px; font: 600 var(--t2) var(--sans); font-variant-numeric: tabular-nums; color: var(--ink-2); }
 .cg7-dv { color: var(--muted); } .cg7-dv.to { color: var(--ink); }
-.cg7-dbar { position: relative; width: clamp(140px, 22vw, 260px); height: 8px; border-radius: 4px; background: var(--surface-2); overflow: hidden; }
+.cg7-dbar { position: relative; width: clamp(160px, 32vw, 420px); height: 8px; border-radius: 4px; background: var(--surface-2); overflow: hidden; }
 .cg7-dbar i, .cg7-dbar b { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 4px; }
 .cg7-dbar b { background: color-mix(in oklab, var(--ink) 22%, transparent); }
-.cg7-delta.up .cg7-dbar b { background: color-mix(in oklab, var(--ember) 30%, transparent); }
+.cg7-delta.up .cg7-dbar b { background: color-mix(in oklab, var(--ink) 22%, transparent); }
 .cg7-delta.up .cg7-dbar i { background: var(--ink-2); z-index: 1; }
 .cg7-delta.down .cg7-dbar i { background: color-mix(in oklab, var(--ink) 22%, transparent); }
 .cg7-delta.down .cg7-dbar b { background: var(--ink-2); z-index: 1; }
 .cg7-dp { padding: 2px 8px; border-radius: var(--pill); background: var(--surface-2); color: var(--ink-2); }
-.cg7-delta.up .cg7-dp { background: color-mix(in oklab, var(--ember) 16%, var(--surface)); color: var(--ember); }
+.cg7-delta.up .cg7-dp { color: var(--ink); }
 .cg7-on { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font-size: var(--t1); color: var(--muted); }
 .cg7-kind, .cg7-brand { display: inline-flex; align-items: center; height: 22px; padding: 0 8px; border-radius: var(--pill); background: var(--surface-2); color: var(--ink-2); font-weight: 600; }
 .cg7-brand { color: var(--ink); }
@@ -188,7 +188,7 @@ function css() {
 .cg7-foot { margin: 0 12px; font-size: var(--t1); color: var(--muted); }
 @media (max-width: 1100px) { .cg7-tiles { gap: 8px; } .cg7-tiles .l7-tile { padding: 12px; } .cg7-tiles .l7-lbl { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } }
 @media (max-width: 767px) {
-  .cg7-tiles { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; margin: 0 -16px; padding: 2px 16px 6px; scrollbar-width: none; }
+  .cg7-tiles { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; margin: 0; padding: 2px 0 6px; scrollbar-width: none; }
   .cg7-tiles::-webkit-scrollbar { display: none; }
   .cg7-tiles > * { flex: 0 0 auto; width: 136px; scroll-snap-align: start; }
   .cg7-tiles { -webkit-mask-image: linear-gradient(90deg, #000 85%, transparent); mask-image: linear-gradient(90deg, #000 85%, transparent); }
