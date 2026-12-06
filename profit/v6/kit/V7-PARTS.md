@@ -43,6 +43,8 @@ page session builds from the same parts instead of drawing its own. Everything s
 | `heroPanel({ kids, glass, chips })` | The glow panel (once per page): drifting ember lobes, grain, light or Charcoal recipe. |
 | `glass({ switcher, value, ok, fill, ticks })` | The frosted glass pinned 8px outside the hero corner: one metric the person picks, with goal and break-even ticks. Under 1000px the page shows `.l7-gchips` instead. |
 | `heroLine({ cur, prev, fmt, from, to, legend })` | This period against the last, scrub (pointer, finger, arrow keys) for a crosshair and the tooltip. |
+| `paceLine({ days, run, plan, proj, goal, fmt, axis, legend, tip, from, to })` | A month on the hero: the running total so far, the even pace to the goal, where it lands, the goal line and a today marker; scrub for a crosshair. Plan > Pace. |
+| `posNegBars({ points, axis, height, labelEvery, label })` | Bars above and below a zero line (a loss day goes red below it). Each bar is a button with a tooltip. Plan > Profit. |
 | `barChart({ points, axis, legend, inWell, onPick, height })` | Bars that brighten and never lift; others dim on hover; ember on the best with a flag; dashed outline for the period before (14 bars or fewer); quiet y-axis with 3 lines; touch scrub; a click pins the bar and calls `onPick`. `points[i].next` draws a dashed future bar. |
 | `showTip(x, y, { t, v, s })` / `hideTip()` | The one chart tooltip, beside the point, instant. Use it for any custom chart. |
 | `niceTop(v)` | A round axis top above the highest value. |
