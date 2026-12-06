@@ -101,6 +101,27 @@ section('table', 'Tables', 'A real table: sortable headers, numbers right, total
   return c;
 });
 
+section('paths', 'Names, channel rows and click paths', 'A name cell carries the platform mark (a color dot here) and a quiet line under it. A logo row shows every channel an order touched, first click first; the one that got the credit has an ink ring and says so on hover and to a screen reader. A path lists the touches oldest first and ends on the order. Example orders, not a real store.', () => {
+  const c = K.card({ title: 'Orders and the clicks before them', win: 'Last 7 days', answer: 'Open an order to see its path. The ring is the credited channel under Last click.' });
+  const ch = (label, on) => ({ label, on });
+  const rows = [
+    { id: 'a', order: '#1042', when: 'Dec 4, 9:12pm', src: K.nameCell({ color: 'var(--meta)', label: 'Spring wedges, broad', sub: 'Paid ads' }), path: [ch('Meta'), ch('Google', true)], total: 212 },
+    { id: 'b', order: '#1041', when: 'Dec 4, 6:40pm', src: K.nameCell({ color: 'var(--email)', label: 'Weekend email', sub: 'No paid click' }), path: [ch('Meta', true), ch('Klaviyo')], total: 96.5 },
+    { id: 'c', order: '#1039', when: 'Dec 3, 11:02am', src: K.nameCell({ color: 'var(--tiktok-c)', label: 'Creators, US', sub: 'Paid ads' }), path: [ch('TikTok', true)], total: 148 },
+  ];
+  const steps = [
+    { title: 'Meta', when: '3 days before', body: [h('p', null, 'Holiday › Broad › Gift guide video')] },
+    { title: 'Google', when: 'Same day', flag: 'Credited: Last click', body: [h('p', null, 'Brand search'), h('p', null, 'Landed on ', h('code', null, '/products/wedge-56'))] },
+    { end: true, title: 'Bought $212.00', when: 'Dec 4, 9:12pm', body: [h('p', null, '2 products in the cart')] },
+  ];
+  c.append(K.table7({ rows, onRow: () => K.sheet7({ title: '#1042', body: K.pathList({ steps }) }),
+    cols: [{ key: 'order', label: 'Order', sort: false }, { key: 'when', label: 'When', sort: false }, { key: 'src', label: 'Last campaign', sort: false, fmt: v => v },
+      { key: 'path', label: 'Channels touched', sort: false, keep: true, fmt: v => K.logoRow({ items: v }) }, { key: 'total', label: 'Total', num: true, sort: false, keep: true, fmt: v => '$' + v.toFixed(2) }] }),
+    K.well('', K.pathList({ steps })),
+    h('p', { class: 'l7-note' }, 'Sources: ', K.srcBadge('meta'), ' ', K.srcBadge('google'), ' ', K.srcBadge('tiktok'), ' ', K.srcBadge('tw')));
+  return c;
+});
+
 section('treetable', 'Tree table and search', 'Campaigns, ad sets and ads in one table, like Ads Manager. A disclosure opens a row; the info button opens its sheet. Each level sorts inside its parent, ArrowRight opens, ArrowLeft closes. Search by name keeps the match and the rows above it. Fictional rows.', () => {
   const ad = (id, name, spend, roas) => ({ id, name, spend, roas });
   const rows = [
@@ -109,7 +130,7 @@ section('treetable', 'Tree table and search', 'Campaigns, ad sets and ads in one
       { id: 's2', name: 'Winter sale | Past buyers', spend: 1100, roas: 3.9, children: [ad('a3', 'Gift box | Still', 1100, 3.9)] }] },
     { id: 'c2', name: 'Evergreen', spend: 2600, roas: 2.2, children: [{ id: 's3', name: 'Everyone', spend: 2600, roas: 2.2, children: [ad('a4', 'Founder story | Video', 2600, 2.2)] }] }];
   const match = (list, q) => list.reduce((out, r) => { const kids = match(r.children || [], q); if (r.name.toLowerCase().includes(q) || kids.length) out.push({ ...r, children: r.name.toLowerCase().includes(q) ? r.children : kids }); return out; }, []);
-  const c = K.card({ title: 'Campaigns, ad sets and ads', win: 'Last 7 days', answer: 'Spend is the platform's own; ROAS is Triple Whale last platform click.' });
+  const c = K.card({ title: 'Campaigns, ad sets and ads', win: 'Last 7 days', answer: 'Spend is the platform’s own; ROAS is Triple Whale last platform click.' });
   const cols = [{ key: 'name', label: 'Name', name: true }, { key: 'spend', label: 'Spend', num: true, keep: true, fmt: money }, { key: 'roas', label: 'ROAS', num: true, keep: true, fmt: x2 }];
   const host = h('div');
   const draw = q => { const list = q ? match(rows, q.toLowerCase()) : rows; host.replaceChildren(K.treeTable7({ cols, rows: list, sortKey: 'spend', open: q ? ['c1', 'c2', 's1', 's2', 's3'] : ['c1'], onRow: r => K.metricPop({ title: r.name, value: x2(r.roas), win: 'Last 7 days', rows: [['Spend', money(r.spend)]] }), empty: 'Nothing matches "' + q + '".' }).el); };

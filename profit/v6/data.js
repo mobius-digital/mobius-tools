@@ -33,7 +33,7 @@ export const ROUTE_FIXTURES = [
   { worker: 'profit', path: '/api/overview', fixture: 'overview', byAct: true },
   { worker: 'profit', path: '/api/client', fixture: 'client', byAct: true, variants: { brand_copper_kettle_pets: 'client-copper-kettle' } },
   { worker: 'profit', path: '/api/hub/store', fixture: 'hub-store', byAct: true },
-  { worker: 'profit', path: '/api/hub/paid', fixture: q => 'hub-paid-' + (q.get('platform') || 'all'), byAct: true, known: ['hub-paid-all', 'hub-paid-meta', 'hub-paid-google'] },
+  { worker: 'profit', path: '/api/hub/paid', fixture: q => 'hub-paid-' + (q.get('platform') || 'all'), byAct: true, known: ['hub-paid-all', 'hub-paid-meta', 'hub-paid-google', 'hub-paid-tiktok'] },
   { worker: 'profit', path: '/api/hub/creative', fixture: 'hub-creative', byAct: true },
   { worker: 'profit', path: '/api/hub/ad-days', fixture: 'ad-days', byAct: true },
   { worker: 'profit', path: '/api/hub/ad-days-each', fixture: 'ad-days-each', byAct: true },
@@ -48,6 +48,10 @@ export const ROUTE_FIXTURES = [
   { worker: 'ah', path: '/api/standing', fixture: 'standing', byAct: true },
   { worker: 'ah', path: '/api/activities', fixture: 'activities', byAct: true },
   { worker: 'ah', path: '/api/google/ads', fixture: 'google-ads', byAct: true },
+  { worker: 'ah', path: '/api/google/ads-terms', fixture: 'google-ads-terms', byAct: true },
+  { worker: 'ah', path: '/api/google/ads-ads', fixture: 'google-ads-ads', byAct: true },
+  { worker: 'ah', path: '/api/google/ads-changes', fixture: 'google-ads-changes', byAct: true },
+  { worker: 'ah', path: '/api/tiktok/report', fixture: 'tiktok-report', byAct: true },
   { worker: 'engine', path: '/v1/metrics/definitions', fixture: 'definitions' },
 ];
 

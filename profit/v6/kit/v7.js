@@ -101,7 +101,7 @@ export function card({ title, win, answer, cls = '', ai = false, head = null, id
 }
 /** A tile: label, number, window. onClick makes it a button (everything with a number is touchable). */
 /** Where a number comes from, as a small badge: 'shopify', 'meta', 'google', 'tw' (Triple Whale), 'klaviyo', 'amazon', 'tts'. */
-export const SOURCES = { shopify: 'Shopify', meta: 'Meta', google: 'Google', tw: 'Triple Whale', klaviyo: 'Klaviyo', amazon: 'Amazon', tts: 'TikTok Shop' };
+export const SOURCES = { shopify: 'Shopify', meta: 'Meta', google: 'Google', tiktok: 'TikTok', tw: 'Triple Whale', klaviyo: 'Klaviyo', amazon: 'Amazon', tts: 'TikTok Shop' };
 /* the short word a phone shows, so the source is never color alone */
 export const SOURCE_SHORT = { tw: 'TW', tts: 'TikTok', klaviyo: 'Klaviyo', shopify: 'Shopify', amazon: 'Amazon' };
 export const srcBadge = src => (src ? h('span', { class: 'l7-src s-' + src, title: 'From ' + (SOURCES[src] || src) }, h('i', { 'aria-hidden': 'true' }), h('span', { class: 'l7-src-l' }, SOURCES[src] || src), h('span', { class: 'l7-src-s', 'aria-hidden': 'true' }, SOURCE_SHORT[src] || SOURCES[src] || src)) : null);
@@ -307,6 +307,7 @@ export function menu(anchor, { title, note, items = [], multi = false } = {}) {
 
 /* ---------- sheet ---------- */
 let SHEET = null, SCRIM = null, LAST_FOCUS = null;
+const pathOf = hash => String(hash || '').split('?')[0];
 function closeSheet() {
   if (!SHEET || !SHEET.classList.contains('on')) return;
   SHEET.classList.remove('on'); document.documentElement.classList.remove('l7-sheets-open');
@@ -323,9 +324,10 @@ export function sheet7({ title, body, wide = false, onClose } = {}) {
     document.body.append(SCRIM, SHEET);
     SCRIM.addEventListener('click', closeSheet);
     document.addEventListener('keydown', e => { if (e.key === 'Escape' && SHEET.classList.contains('on')) closeSheet(); });
-    /* a sheet belongs to its page: leaving the page closes it */
-    addEventListener('hashchange', () => { if (SHEET.classList.contains('on')) closeSheet(); });
+    /* the page under it changed (the path, not only ?panel=): the sheet belongs to the old page, so it closes */
+    addEventListener('hashchange', () => { if (SHEET.classList.contains('on') && pathOf(location.hash) !== SHEET._page) closeSheet(); });
   }
+  SHEET._page = pathOf(location.hash);
   LAST_FOCUS = document.activeElement;
   const grab = h('button', { type: 'button', class: 'l7-grab', 'aria-label': 'Close' }, h('i'), h('i'));
   const x = h('button', { type: 'button', class: 'l7-x', 'aria-label': 'Close' }, ic('close'));
@@ -502,7 +504,7 @@ export function table7({ cols = [], rows = [], total = null, sortKey, sortDir = 
       return th;
     })));
     tbody.replaceChildren(...(sorted.length ? sorted.map(r => {
-      const tr = h('tr', { class: onRow ? 'go' : '', tabindex: onRow ? '0' : null }, cols.map((c, i) => i === 0 ? h('th', { scope: 'row', title: String(cell(c, r)) }, h('span', null, cell(c, r))) : h('td', { class: (c.num ? 'n' : '') + (c.keep ? ' keep' : '') + (c.drop ? ' drop' : ''), 'data-label': c.label }, cell(c, r))));
+      const tr = h('tr', { class: onRow ? 'go' : '', tabindex: onRow ? '0' : null }, cols.map((c, i) => i === 0 ? (v0 => h('th', { scope: 'row', title: typeof v0 === 'string' ? v0 : c.title ? c.title(r) : null }, h('span', null, v0)))(cell(c, r)) : h('td', { class: (c.num ? 'n' : '') + (c.keep ? ' keep' : '') + (c.drop ? ' drop' : ''), 'data-label': c.label }, cell(c, r))));
       if (onRow) { tr.addEventListener('click', () => onRow(r, tr)); tr.addEventListener('keydown', e => { if (e.key === 'Enter') onRow(r, tr); }); }
       return tr;
     }) : [h('tr', null, h('td', { colspan: String(cols.length), class: 'l7-tbl-empty' }, empty))]));
@@ -513,6 +515,35 @@ export function table7({ cols = [], rows = [], total = null, sortKey, sortDir = 
   table.append(thead, tbody); if (tfoot) table.append(tfoot);
   wrap.append(table);
   return wrap;
+}
+
+/* ---------- names, logo rows and paths (Ads pages, 12-05) ---------- */
+/** A name cell: the platform's real mark (an svg node) or a channel dot, the name, a quiet line under it. */
+export function nameCell({ mark = null, color, label, sub } = {}) {
+  const m = mark ? h('span', { class: 'l7-nm-m', 'aria-hidden': 'true' }, mark) : color ? h('span', { class: 'l7-nm-d', 'aria-hidden': 'true', style: `background:${color}` }) : null;
+  return h('span', { class: 'l7-nm' }, m, h('span', { class: 'l7-nm-t' }, h('span', { class: 'l7-nm-l', title: label }, label), sub ? h('small', null, sub) : null));
+}
+/** The channels an order touched, in order, an arrow between; the one that got the credit carries the ink ring
+    (a ring and the words in its label, never color alone). items: [{ mark, label, on }]. */
+export function logoRow({ items = [], none = 'No touches' } = {}) {
+  const box = h('span', { class: 'l7-lr' });
+  if (!items.length) { box.append(h('span', { class: 'l7-lr-none' }, none)); return box; }
+  items.forEach((it, i) => {
+    if (i) box.append(h('i', { class: 'l7-lr-a', 'aria-hidden': 'true' }));
+    const el = h('span', { class: 'l7-lr-i' + (it.on ? ' on' : ''), role: 'img', tabindex: '-1', 'aria-label': it.label + (it.on ? ', got the credit' : '') }, it.mark || h('b', null, String(it.label || '?').slice(0, 1)));
+    hoverTip(el, { t: it.label, v: it.on ? 'Got the credit' : 'Touched' });
+    box.append(el);
+  });
+  return box;
+}
+/** A path in time, oldest first: one step per touch, the last one the result. steps: [{ mark, title, when, flag,
+    body: [nodes], end }]. A flagged step (the credited touch) carries an ink ring and its words. */
+export function pathList({ steps = [], label = 'Path, oldest first' } = {}) {
+  return h('ol', { class: 'l7-path', 'aria-label': label }, steps.map(s => h('li', { class: 'l7-pst' + (s.flag ? ' on' : '') + (s.end ? ' end' : '') },
+    h('span', { class: 'l7-pst-m', 'aria-hidden': 'true' }, s.mark || ic(s.end ? 'store' : 'link')),
+    h('div', { class: 'l7-pst-b' },
+      h('div', { class: 'l7-pst-h' }, h('b', null, s.title), s.when ? h('span', null, s.when) : null, s.flag ? h('span', { class: 'l7-pst-f' }, ic('check'), s.flag) : null),
+      ...(s.body || []).filter(Boolean)))));
 }
 
 /** A search box: the magnifier, the field (16px on a phone, so it never zooms) and a clear button once there is text.

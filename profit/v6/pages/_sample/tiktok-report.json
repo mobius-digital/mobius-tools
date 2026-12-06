@@ -1,0 +1,103 @@
+{
+ "act_id": "brand_fairway_supply",
+ "from": "2026-11-21",
+ "to": "2026-11-27",
+ "days": [
+  {
+   "date": "2026-11-21",
+   "spend": 466,
+   "clicks": 517,
+   "impressions": 51733
+  },
+  {
+   "date": "2026-11-22",
+   "spend": 504,
+   "clicks": 560,
+   "impressions": 56044
+  },
+  {
+   "date": "2026-11-23",
+   "spend": 543,
+   "clicks": 604,
+   "impressions": 60356
+  },
+  {
+   "date": "2026-11-24",
+   "spend": 504,
+   "clicks": 560,
+   "impressions": 56044
+  },
+  {
+   "date": "2026-11-25",
+   "spend": 582,
+   "clicks": 647,
+   "impressions": 64667
+  },
+  {
+   "date": "2026-11-26",
+   "spend": 660,
+   "clicks": 733,
+   "impressions": 73289
+  },
+  {
+   "date": "2026-11-27",
+   "spend": 621,
+   "clicks": 690,
+   "impressions": 68978
+  }
+ ],
+ "campaigns": [
+  {
+   "campaign_id": "1790001",
+   "name": "Spark | Creator swings",
+   "status": "ENABLE",
+   "budget": 271,
+   "spend": 1900,
+   "impressions": 211111,
+   "clicks": 1309,
+   "ctr": 0.62,
+   "cpm": 9.0,
+   "complete_payment": 41,
+   "complete_payment_roas": 3.4
+  },
+  {
+   "campaign_id": "1790002",
+   "name": "Smart+ | Wedges",
+   "status": "ENABLE",
+   "budget": 186,
+   "spend": 1300,
+   "impressions": 144444,
+   "clicks": 794,
+   "ctr": 0.55,
+   "cpm": 9.0,
+   "complete_payment": 22,
+   "complete_payment_roas": 2.6
+  },
+  {
+   "campaign_id": "1790003",
+   "name": "Retarget | Site visitors",
+   "status": "ENABLE",
+   "budget": 60,
+   "spend": 420,
+   "impressions": 46667,
+   "clicks": 425,
+   "ctr": 0.91,
+   "cpm": 9.0,
+   "complete_payment": 12,
+   "complete_payment_roas": 4.1
+  },
+  {
+   "campaign_id": "1790004",
+   "name": "Test | New hooks",
+   "status": "DISABLE",
+   "budget": 37,
+   "spend": 260,
+   "impressions": 28889,
+   "clicks": 139,
+   "ctr": 0.48,
+   "cpm": 9.0,
+   "complete_payment": 2,
+   "complete_payment_roas": 0.9
+  }
+ ]
+}
