@@ -63,19 +63,27 @@ const SENT = [
   ['c7', 'One for the course, one for dinner', '2026-11-05', 'email', 21455, 0.366, 0.0055, 771, 11, 0.0019, 'Two belts, two jobs. The pair our customers buy most.'],
   ['c3', 'Gift a belt without the waist size', '2026-11-08', 'email', 21620, 0.371, 0.0064, 648, 9, 0.0027, 'Our belts cut to fit at home, so you never have to ask for a size.'],
   ['c8', 'The belt battle is almost over', '2026-11-11', 'email', 21588, 0.224, 0.009, 528, 7, 0.0026, 'Your votes are in. See which color won before the sale ends.'],
-  ['c9', 'Friday list: what is coming', '2026-11-13', 'email', 21660, 0.455, 0.0131, 958, 13, 0.0022, 'Black Friday plans, new ball markers and a restock date.'],
+  ['c9', 'Friday list: what is coming', '2026-11-13', 'email', 21660, 0.455, 0.0131, 958, 13, 0.0022, 'Holiday plans, new ball markers and a restock date.'],
   ['c4', 'Last weekend of the early sale', '2026-11-14', 'email', 21710, 0.398, 0.0093, 1186, 17, 0.0022, 'Second belt half off ends Sunday night. Here are the colors still in stock.'],
   ['c5', 'Ends tonight: second belt half off', '2026-11-15', 'email', 21744, 0.431, 0.0118, 1094, 15, 0.0023, 'A few hours left on the early sale.'],
   ['c6', 'Ends tonight (text)', '2026-11-15', 'sms', 4088, null, 0.061, 412, 6, 0.0016, 'Northlake: second belt half off ends at midnight. Shop now.'],
   ['c10', 'Ball markers are back', '2026-11-19', 'email', 21802, 0.342, 0.0048, 436, 6, 0.0023, 'The brass set sold out in October. It is back, with a new magnet.'],
-  ['c11', 'Black Friday starts Thursday', '2026-11-21', 'email', 21840, 0.468, 0.0102, 702, 10, 0.0027, 'Doors open Thursday at 6pm. Here is the deal, and how to be first in.'],
-  ['c12', 'Thursday reminder (text)', '2026-11-21', 'sms', 4124, null, 0.048, 188, 3, 0.0015, 'Northlake: Black Friday opens Thursday 6pm. Reply STOP to opt out.'],
+  ['c11', 'The gift sale opens Thursday', '2026-11-21', 'email', 21840, 0.468, 0.0102, 702, 10, 0.0027, 'Doors open Thursday at 6pm. Here is the deal, and how to be first in.'],
+  ['c12', 'Thursday reminder (text)', '2026-11-21', 'sms', 4124, null, 0.048, 188, 3, 0.0015, 'Northlake: the gift sale opens Thursday 6pm. Reply STOP to opt out.'],
 ];
+/* Every Northlake send goes out at 5pm Central, so "Best times to send" has too few day and time cells for a grid and
+   ranks them instead. ?sends=spread in the address spreads the same sends over the day so the weekday by time grid
+   can be reviewed in the sample world too. The times are store time (Central, UTC-6) on the SAME day as the normal
+   sample, so the dates match; a late evening send is the next day in UTC. The send names never name a date, because
+   the sample moves every send so the last one lands two days ago. */
+const SPREAD = ['07:00', '10:30', '19:00', '13:00', '08:00', '11:00', '17:30', '20:00', '10:00', '09:00', '18:30', '12:00'];
+const utcOf = (d, local) => { const [hh, mm] = local.split(':').map(Number), u = hh + 6; return (u >= 24 ? addDays(d, 1) : d) + 'T' + String(u % 24).padStart(2, '0') + ':' + String(mm).padStart(2, '0'); };
+const spread = () => { try { return new URLSearchParams(globalThis.location ? globalThis.location.search : '').get('sends') === 'spread'; } catch { return false; } };
 function campaigns(act) {
-  const f = factor(act), k = shift();
+  const f = factor(act), k = shift(), wide = spread();
   return { timezone: 'America/Chicago', campaigns: SENT.map(([id, name, sent, channel, rec, open, click, sales, orders, unsub, preview]) => {
     const d = moved(sent, k), rcp = Math.round(rec * f);
-    return { id, message_id: id + 'm', channel, name, subject: name, preview, status: 'Sent', sent: d, /* Klaviyo answers in UTC: 5pm Central is 23:00 UTC */ send_time: d + 'T' + (channel === 'sms' ? '23:05' : '23:00') + ':00+00:00',
+    return { id, message_id: id + 'm', channel, name, subject: name, preview, status: 'Sent', sent: d, /* Klaviyo answers in UTC: 5pm Central is 23:00 UTC */ send_time: (wide ? utcOf(d, SPREAD[SENT.findIndex(x => x[0] === id)]) : d + 'T' + (channel === 'sms' ? '23:05' : '23:00')) + ':00+00:00',
       audiences: { included: channel === 'sms' ? ['list_text'] : ['list_news', 'seg_engaged'], excluded: ['seg_unengaged'] },
       recipients: rcp, delivered: Math.round(rcp * 0.991), open_rate: open, click_rate: click, conversions: Math.round(orders * SCALE * f), conversion_value: r2(sales * SCALE * f),
       conversion_rate: rcp ? Math.round(orders * SCALE * f) / rcp : null, unsubscribe_rate: unsub };
@@ -122,6 +130,29 @@ function overview(act) {
     biggest_lists: [['Newsletter', 21840], ['Customers', 9216], ['Black Friday early access', 6412], ['Text club', 4124], ['Giveaway entrants', 3980]].map(([name, p]) => ({ name, profiles: Math.round(p * k) })) };
 }
 
+/* what=message: the sample world's email, drawn from the send's own subject and preview (a sample page, not a real
+   design). A text send answers its text. */
+const escS = t => String(t == null ? '' : t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+function message(id) {
+  const row = SENT.find(x => x[0] === id || x[0] + 'm' === id);
+  if (!row) return { error: 'That campaign has no message.' };
+  const [cid, name, , channel, , , , , , , preview] = row;
+  const o = { kind: 'campaign', id: cid + 'm', channel, name, subject: name, preview, from_label: 'Northlake Golf', from_email: 'hello@example.com' };
+  if (channel === 'sms') { o.text = preview; return o; }
+  const btn = 'display:inline-block;padding:14px 28px;background:#1f3d2b;color:#fff;text-decoration:none;border-radius:4px;font:600 15px Georgia,serif';
+  o.html = '<!doctype html><html><head><meta charset="utf-8"><title>' + escS(name) + '</title></head>'
+    + '<body style="margin:0;background:#efebe4;font-family:Georgia,serif;color:#1d1d1b">'
+    + '<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="center" style="padding:24px 12px">'
+    + '<table role="presentation" width="600" cellpadding="0" cellspacing="0" style="max-width:600px;width:100%;background:#fff">'
+    + '<tr><td style="padding:22px;text-align:center;letter-spacing:.3em;font:700 13px Arial,sans-serif;border-bottom:1px solid #e5e0d8">NORTHLAKE GOLF</td></tr>'
+    + '<tr><td style="background:#1f3d2b;height:260px;text-align:center;color:#f4efe6;font:700 34px Georgia,serif;padding:0 40px">' + escS(name) + '</td></tr>'
+    + '<tr><td style="padding:32px 40px 8px;font-size:17px;line-height:1.55">' + escS(preview) + '</td></tr>'
+    + '<tr><td style="padding:16px 40px 36px;text-align:center"><a href="https://example.com" style="' + btn + '">Shop the belts</a></td></tr>'
+    + '<tr><td style="padding:18px 40px;background:#f7f4ef;font:12px Arial,sans-serif;color:#6b665e;text-align:center">Sample email for the sample brand. Unsubscribe</td></tr>'
+    + '</table></td></tr></table></body></html>';
+  return o;
+}
+
 /** The answer for one path, as the worker would give it (a Klaviyo "no key" is HTTP 200 with { error }). */
 export function sampleGet(path) {
   const [p, qs] = String(path).split('?');
@@ -138,6 +169,7 @@ export function sampleGet(path) {
     if (what === 'campaigns') return campaigns(act);
     if (what === 'flows_report') return flowsReport(act);
     if (what === 'flow') return flow(act, q.get('id'));
+    if (what === 'message') return message(q.get('id'));
     return overview(act);
   }
   throw new Error('No sample answer for ' + p);

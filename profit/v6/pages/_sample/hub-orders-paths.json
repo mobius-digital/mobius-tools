@@ -1,0 +1,636 @@
+{
+ "act_id": "brand_northlake_golf",
+ "from": "2026-11-21",
+ "to": "2026-11-27",
+ "cut": null,
+ "model": "lastPlatformClick",
+ "model_label": "Triple Whale pixel",
+ "orders": [
+  {
+   "order_id": "7471100062517",
+   "name": "#4809",
+   "date": "2026-11-27",
+   "time": "2026-11-27T22:04:00-06:00",
+   "total": 101.5,
+   "products": 1,
+   "new": true,
+   "channels": [
+    "meta"
+   ],
+   "clicks": 1,
+   "credited": [
+    "meta"
+   ]
+  },
+  {
+   "order_id": "7471100062504",
+   "name": "#4808",
+   "date": "2026-11-27",
+   "time": "2026-11-27T19:21:00-06:00",
+   "total": 212,
+   "products": 3,
+   "new": false,
+   "channels": [
+    "meta",
+    "google"
+   ],
+   "clicks": 2,
+   "credited": [
+    "google"
+   ]
+  },
+  {
+   "order_id": "7471100062491",
+   "name": "#4807",
+   "date": "2026-11-27",
+   "time": "2026-11-27T16:38:00-06:00",
+   "total": 96,
+   "products": 1,
+   "new": true,
+   "channels": [
+    "google"
+   ],
+   "clicks": 1,
+   "credited": [
+    "google"
+   ]
+  },
+  {
+   "order_id": "7471100062478",
+   "name": "#4806",
+   "date": "2026-11-27",
+   "time": "2026-11-27T13:55:00-06:00",
+   "total": 212,
+   "products": 2,
+   "new": true,
+   "channels": [
+    "meta",
+    "klaviyo"
+   ],
+   "clicks": 1,
+   "credited": [
+    "klaviyo"
+   ]
+  },
+  {
+   "order_id": "7471100062452",
+   "name": "#4804",
+   "date": "2026-11-27",
+   "time": "2026-11-27T10:12:00-06:00",
+   "total": 64,
+   "products": 2,
+   "new": false,
+   "channels": [
+    "organic"
+   ],
+   "clicks": 0,
+   "credited": [
+    "organic"
+   ]
+  },
+  {
+   "order_id": "7471100062439",
+   "name": "#4803",
+   "date": "2026-11-27",
+   "time": "2026-11-27T07:29:00-06:00",
+   "total": 267,
+   "products": 2,
+   "new": true,
+   "channels": [
+    "meta",
+    "google"
+   ],
+   "clicks": 3,
+   "credited": [
+    "google"
+   ]
+  },
+  {
+   "order_id": "7471100062413",
+   "name": "#4801",
+   "date": "2026-11-26",
+   "time": "2026-11-26T22:04:00-06:00",
+   "total": 96,
+   "products": 3,
+   "new": true,
+   "channels": [
+    "tiktok",
+    "meta"
+   ],
+   "clicks": 2,
+   "credited": [
+    "meta"
+   ]
+  },
+  {
+   "order_id": "7471100062400",
+   "name": "#4800",
+   "date": "2026-11-26",
+   "time": "2026-11-26T19:21:00-06:00",
+   "total": 76.5,
+   "products": 1,
+   "new": false,
+   "channels": [
+    "klaviyo"
+   ],
+   "clicks": 0,
+   "credited": [
+    "klaviyo"
+   ]
+  },
+  {
+   "order_id": "7471100062374",
+   "name": null,
+   "date": "2026-11-26",
+   "time": null,
+   "total": 194.6,
+   "products": 2,
+   "new": true,
+   "channels": [
+    "google",
+    "meta"
+   ],
+   "clicks": 2,
+   "credited": [
+    "meta"
+   ]
+  },
+  {
+   "order_id": "7471100062335",
+   "name": "#4795",
+   "date": "2026-11-26",
+   "time": "2026-11-26T13:55:00-06:00",
+   "total": 279.5,
+   "products": 3,
+   "new": true,
+   "channels": [
+    "snapchat"
+   ],
+   "clicks": 1,
+   "credited": [
+    "snapchat"
+   ]
+  },
+  {
+   "order_id": "7471100062322",
+   "name": "#4794",
+   "date": "2026-11-26",
+   "time": "2026-11-26T10:12:00-06:00",
+   "total": 130.5,
+   "products": 3,
+   "new": null,
+   "channels": [
+    "meta"
+   ],
+   "clicks": 1,
+   "credited": [
+    "meta"
+   ]
+  },
+  {
+   "order_id": "7471100062270",
+   "name": "#4790",
+   "date": "2026-11-25",
+   "time": "2026-11-25T22:04:00-06:00",
+   "total": 129,
+   "products": 3,
+   "new": true,
+   "channels": [
+    "attentive"
+   ],
+   "clicks": 0,
+   "credited": [
+    "attentive"
+   ]
+  },
+  {
+   "order_id": "7471100062244",
+   "name": "#4788",
+   "date": "2026-11-25",
+   "time": "2026-11-25T19:21:00-06:00",
+   "total": 267,
+   "products": 3,
+   "new": true,
+   "channels": [
+    "shop_app"
+   ],
+   "clicks": 0,
+   "credited": [
+    "shop_app"
+   ]
+  },
+  {
+   "order_id": "7471100062218",
+   "name": "#4786",
+   "date": "2026-11-25",
+   "time": "2026-11-25T16:38:00-06:00",
+   "total": 118,
+   "products": 1,
+   "new": false,
+   "channels": [
+    "meta",
+    "google",
+    "klaviyo"
+   ],
+   "clicks": 2,
+   "credited": [
+    "klaviyo"
+   ]
+  },
+  {
+   "order_id": "7471100062166",
+   "name": "#4782",
+   "date": "2026-11-25",
+   "time": "2026-11-25T13:55:00-06:00",
+   "total": 216.99,
+   "products": 1,
+   "new": true,
+   "channels": [
+    "other_app"
+   ],
+   "clicks": 0,
+   "credited": [
+    "other_app"
+   ]
+  },
+  {
+   "order_id": "7471100062127",
+   "name": "#4779",
+   "date": "2026-11-25",
+   "time": "2026-11-25T10:12:00-06:00",
+   "total": 153.99,
+   "products": 1,
+   "new": true,
+   "channels": [
+    "google"
+   ],
+   "clicks": 1,
+   "credited": [
+    "google"
+   ]
+  },
+  {
+   "order_id": "7471100062114",
+   "name": "#4778",
+   "date": "2026-11-25",
+   "time": "2026-11-25T07:29:00-06:00",
+   "total": 89,
+   "products": 1,
+   "new": false,
+   "channels": [
+    "meta"
+   ],
+   "clicks": 1,
+   "credited": [
+    "meta"
+   ]
+  },
+  {
+   "order_id": "7471100062075",
+   "name": null,
+   "date": "2026-11-24",
+   "time": null,
+   "total": 54,
+   "products": 1,
+   "new": true,
+   "channels": [
+    "meta",
+    "google"
+   ],
+   "clicks": 2,
+   "credited": [
+    "google"
+   ]
+  },
+  {
+   "order_id": "7471100062062",
+   "name": "#4774",
+   "date": "2026-11-24",
+   "time": "2026-11-24T19:21:00-06:00",
+   "total": 194.6,
+   "products": 3,
+   "new": true,
+   "channels": [
+    "google"
+   ],
+   "clicks": 1,
+   "credited": [
+    "google"
+   ]
+  },
+  {
+   "order_id": "7471100062010",
+   "name": "#4770",
+   "date": "2026-11-24",
+   "time": "2026-11-24T16:38:00-06:00",
+   "total": 149,
+   "products": 3,
+   "new": false,
+   "channels": [
+    "meta",
+    "klaviyo"
+   ],
+   "clicks": 1,
+   "credited": [
+    "klaviyo"
+   ]
+  },
+  {
+   "order_id": "7471100061997",
+   "name": "#4769",
+   "date": "2026-11-24",
+   "time": "2026-11-24T13:55:00-06:00",
+   "total": 129,
+   "products": 1,
+   "new": true,
+   "channels": [
+    "organic"
+   ],
+   "clicks": 0,
+   "credited": [
+    "organic"
+   ]
+  },
+  {
+   "order_id": "7471100061971",
+   "name": "#4767",
+   "date": "2026-11-24",
+   "time": "2026-11-24T10:12:00-06:00",
+   "total": 212,
+   "products": 2,
+   "new": null,
+   "channels": [
+    "meta",
+    "google"
+   ],
+   "clicks": 3,
+   "credited": [
+    "google"
+   ]
+  },
+  {
+   "order_id": "7471100061958",
+   "name": "#4766",
+   "date": "2026-11-23",
+   "time": "2026-11-23T22:04:00-06:00",
+   "total": 76.5,
+   "products": 1,
+   "new": false,
+   "channels": [
+    "tiktok",
+    "meta"
+   ],
+   "clicks": 2,
+   "credited": [
+    "meta"
+   ]
+  },
+  {
+   "order_id": "7471100061919",
+   "name": "#4763",
+   "date": "2026-11-23",
+   "time": "2026-11-23T19:21:00-06:00",
+   "total": 182.1,
+   "products": 1,
+   "new": true,
+   "channels": [
+    "klaviyo"
+   ],
+   "clicks": 0,
+   "credited": [
+    "klaviyo"
+   ]
+  },
+  {
+   "order_id": "7471100061880",
+   "name": "#4760",
+   "date": "2026-11-23",
+   "time": "2026-11-23T16:38:00-06:00",
+   "total": 89,
+   "products": 2,
+   "new": true,
+   "channels": [
+    "google",
+    "meta"
+   ],
+   "clicks": 2,
+   "credited": [
+    "meta"
+   ]
+  },
+  {
+   "order_id": "7471100061841",
+   "name": "#4757",
+   "date": "2026-11-23",
+   "time": "2026-11-23T13:55:00-06:00",
+   "total": 96,
+   "products": 3,
+   "new": false,
+   "channels": [
+    "snapchat"
+   ],
+   "clicks": 1,
+   "credited": [
+    "snapchat"
+   ]
+  },
+  {
+   "order_id": "7471100061815",
+   "name": null,
+   "date": "2026-11-23",
+   "time": null,
+   "total": 224.5,
+   "products": 2,
+   "new": true,
+   "channels": [
+    "meta"
+   ],
+   "clicks": 1,
+   "credited": [
+    "meta"
+   ]
+  },
+  {
+   "order_id": "7471100061763",
+   "name": "#4751",
+   "date": "2026-11-23",
+   "time": "2026-11-23T07:29:00-06:00",
+   "total": 118,
+   "products": 2,
+   "new": true,
+   "channels": [
+    "attentive"
+   ],
+   "clicks": 0,
+   "credited": [
+    "attentive"
+   ]
+  },
+  {
+   "order_id": "7471100061724",
+   "name": "#4748",
+   "date": "2026-11-22",
+   "time": "2026-11-22T22:04:00-06:00",
+   "total": 129,
+   "products": 1,
+   "new": false,
+   "channels": [
+    "shop_app"
+   ],
+   "clicks": 0,
+   "credited": [
+    "shop_app"
+   ]
+  },
+  {
+   "order_id": "7471100061698",
+   "name": "#4746",
+   "date": "2026-11-22",
+   "time": "2026-11-22T19:21:00-06:00",
+   "total": 182.1,
+   "products": 3,
+   "new": true,
+   "channels": [
+    "meta",
+    "google",
+    "klaviyo"
+   ],
+   "clicks": 2,
+   "credited": [
+    "klaviyo"
+   ]
+  },
+  {
+   "order_id": "7471100061685",
+   "name": "#4745",
+   "date": "2026-11-22",
+   "time": "2026-11-22T16:38:00-06:00",
+   "total": 76.5,
+   "products": 1,
+   "new": true,
+   "channels": [
+    "other_app"
+   ],
+   "clicks": 0,
+   "credited": [
+    "other_app"
+   ]
+  },
+  {
+   "order_id": "7471100061659",
+   "name": "#4743",
+   "date": "2026-11-22",
+   "time": "2026-11-22T13:55:00-06:00",
+   "total": 153.99,
+   "products": 3,
+   "new": false,
+   "channels": [
+    "google"
+   ],
+   "clicks": 1,
+   "credited": [
+    "google"
+   ]
+  },
+  {
+   "order_id": "7471100061646",
+   "name": "#4742",
+   "date": "2026-11-22",
+   "time": "2026-11-22T10:12:00-06:00",
+   "total": 89,
+   "products": 1,
+   "new": null,
+   "channels": [
+    "meta"
+   ],
+   "clicks": 1,
+   "credited": [
+    "meta"
+   ]
+  },
+  {
+   "order_id": "7471100061594",
+   "name": "#4738",
+   "date": "2026-11-21",
+   "time": "2026-11-21T22:04:00-06:00",
+   "total": 129,
+   "products": 3,
+   "new": true,
+   "channels": [
+    "meta",
+    "google"
+   ],
+   "clicks": 2,
+   "credited": [
+    "google"
+   ]
+  },
+  {
+   "order_id": "7471100061568",
+   "name": "#4736",
+   "date": "2026-11-21",
+   "time": "2026-11-21T19:21:00-06:00",
+   "total": 58.99,
+   "products": 1,
+   "new": false,
+   "channels": [
+    "google"
+   ],
+   "clicks": 1,
+   "credited": [
+    "google"
+   ]
+  },
+  {
+   "order_id": "7471100061529",
+   "name": null,
+   "date": "2026-11-21",
+   "time": null,
+   "total": 130.5,
+   "products": 2,
+   "new": true,
+   "channels": [
+    "meta",
+    "klaviyo"
+   ],
+   "clicks": 1,
+   "credited": [
+    "klaviyo"
+   ]
+  },
+  {
+   "order_id": "7471100061477",
+   "name": "#4729",
+   "date": "2026-11-21",
+   "time": "2026-11-21T13:55:00-06:00",
+   "total": 279.5,
+   "products": 1,
+   "new": true,
+   "channels": [
+    "organic"
+   ],
+   "clicks": 0,
+   "credited": [
+    "organic"
+   ]
+  },
+  {
+   "order_id": "7471100061451",
+   "name": "#4727",
+   "date": "2026-11-21",
+   "time": "2026-11-21T10:12:00-06:00",
+   "total": 212,
+   "products": 1,
+   "new": false,
+   "channels": [
+    "meta",
+    "google"
+   ],
+   "clicks": 3,
+   "credited": [
+    "google"
+   ]
+  }
+ ],
+ "next": null
+}

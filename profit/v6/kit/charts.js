@@ -10,6 +10,8 @@ import { fmtValue, NONE } from '../fmt.js';
 import { reduced } from '../motion.js';
 import { barNode, stackBar, stepMarkup } from './bar.js';
 import { monotonePath } from './curve.js';
+import { isV7 } from '../look.js';
+import { chartHover, deltaPct } from './hovertip.js';
 
 const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const DOW = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
@@ -138,7 +140,15 @@ function drawMarks(svg, f, marks, series, height) {
   svg.append(g);
 }
 /* Hover and keyboard readout over n points. rows(i) returns tooltip lines. */
-function wireHover(box, getF, n, rows, onIndex) {
+function wireHover(box, getF, n, rows, onIndex, model, yOf) {
+  /* the new look: the one shared box (kit/hovertip.js), its guide and dot; model(i) is the structured readout */
+  if (isV7() && model) {
+    box.tabIndex = 0;
+    return chartHover(box, box, { n, start: n - 1, onMove: onIndex, content: model,
+      xPx: i => { const f = getF(); return f ? f.X(i) : 0; },
+      yPx: i => { const f = getF(); const y = f && yOf ? yOf(i, f) : null; return y == null || !isFinite(y) ? null : y; },
+      plotPx: () => { const f = getF(); return f ? [f.top, f.top + f.ih] : [0, 1]; } });
+  }
   let idx = -1;
   const show = (i, svgRect) => {
     const f = getF(); if (!f || i < 0) return;
@@ -205,8 +215,24 @@ export function barChart({ series = [], compareSeries, format = 'money', goal, h
     return f.svg;
   }, summaryOf(name, series, fmtF));
   wireHover(box, () => F, series.length, i => [h('b', { class: 'tip-h' }, pointLabel(series[i], { long: true })), tipRow('brand', name, fmtF(v[i])), cv.length ? tipRow('cmp', compareName + (compareSeries[i] ? ' (' + pointLabel(compareSeries[i]) + ')' : ''), fmtF(cv[i])) : null, markAt(marks, series[i])].filter(Boolean),
-    i => { bars.forEach((b, j) => b && b.classList.toggle('dim', i >= 0 && j !== i)); hl = i; });
+    i => { bars.forEach((b, j) => b && b.classList.toggle('dim', i >= 0 && j !== i)); hl = i; },
+    i => ({ title: pointTitle(series[i]), rows: [
+      { name, value: fmtF(v[i]), sw: 'bar', delta: cv.length && ok(cv[i]) && ok(v[i]) ? deltaPct(v[i], cv[i]) : null },
+      cv.length && ok(cv[i]) ? { name: compareName + (compareSeries[i] ? ' (' + pointLabel(compareSeries[i]) + ')' : ''), value: fmtF(cv[i]), sw: 'dash' } : null],
+      notes: [markText(marks, series[i])] }),
+    (i, f) => (ok(v[i]) ? f.Y(Math.max(0, v[i])) : null));
   return box;
+}
+const markText = (marks, p) => { const m = (marks || []).find(m => (m.date && p && m.date === p.date) || (m.hour != null && p && m.hour === p.hour)); return m ? m.label : null; };
+/* the new look's tooltip title: 'Nov 27 (Fri)' for a day, '3pm' for an hour, the label as given otherwise */
+function pointTitle(p) {
+  if (!p) return '';
+  if (p.label) return p.label;
+  if (p.hour != null) return hourLabel(p.hour);
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(p.date || '');
+  if (!m) return String(p.date ?? '');
+  const d = new Date(+m[1], +m[2] - 1, +m[3]);
+  return MON[d.getMonth()] + ' ' + d.getDate() + ' (' + DOW[d.getDay()] + ')';
 }
 function markAt(marks, p) {
   const m = (marks || []).find(m => (m.date && p && m.date === p.date) || (m.hour != null && p && m.hour === p.hour));
@@ -258,9 +284,16 @@ export function lineChart({ series = [], compareSeries, format = 'money', goal, 
     markAt(marks, series[i])].filter(Boolean),
   i => {
     const f = F; if (!f || !dot) return;
+    if (isV7()) return; /* the shared guide and dot draw instead */
     const place = (c, x, Y) => { if (i >= 0 && ok(x)) { c.setAttribute('cx', f.X(i)); c.setAttribute('cy', Y(x)); c.removeAttribute('visibility'); } else c.setAttribute('visibility', 'hidden'); };
     place(dot, v[i], f.Y); place(dotc, cv[i], f.Y); if (dot2) place(dot2, sv[i], dot2._R);
-  });
+  },
+  i => ({ title: pointTitle(series[i]), rows: [
+    { name, value: fmtF(v[i]), sw: 'line', delta: cv.length && ok(cv[i]) && ok(v[i]) ? deltaPct(v[i], cv[i]) : null },
+    second ? { name: second.name || 'Second', value: fmtRF(sv[i]), sw: 'line2' } : null,
+    cv.length && ok(cv[i]) ? { name: compareName + (compareSeries[i] ? ' (' + pointLabel(compareSeries[i]) + ')' : ''), value: fmtF(cv[i]), sw: 'dash' } : null],
+    notes: [markText(marks, series[i])] }),
+  (i, f) => (ok(v[i]) ? f.Y(v[i]) : null));
   return box;
 }
 

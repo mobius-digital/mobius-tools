@@ -175,6 +175,34 @@ export function webCovered(rows, from, to, { tz = 'UTC' } = {}) {
   return true;
 }
 
+/* Cancelled orders left out of sales and refunds (shopsync.js CANCELLED ORDERS), read only by the store hub. */
+export const CANCEL_SHOP_COLS = 'day, cancelled_orders, cancelled_sales, web_cancelled_orders, web_cancelled_sales';
+
+/** The cancelled orders of [from, to]: { orders, sales, web: { orders, sales } | null } summed over the days, or null
+    when any day is missing its count (a ShopifyQL-money day, where cancelled orders are in the money, or a day not
+    read again since the columns came). A part count is never shown as the window's. web is null the same way. */
+export function cancelledRoll(rows, from, to) {
+  if (!from || !to || from > to) return null;
+  const by = Object.fromEntries((rows || []).map(r => [r.day, r]));
+  let o = 0, s = 0, wo = 0, ws = 0, web = true;
+  for (let d = from; d <= to; d = addDay(d, 1)) {
+    const r = by[d];
+    if (!r || r.cancelled_orders == null || r.cancelled_sales == null) return null;
+    o += +r.cancelled_orders; s += +r.cancelled_sales;
+    if (r.web_cancelled_orders == null || r.web_cancelled_sales == null) web = false;
+    else { wo += +r.web_cancelled_orders; ws += +r.web_cancelled_sales; }
+  }
+  const r2 = n => Math.round(n * 100) / 100;
+  return { orders: o, sales: r2(s), web: web ? { orders: wo, sales: r2(ws) } : null };
+}
+
+/** p_shop_daily's cancelled columns for one brand and [from, to]. A table without the columns yet reads as no rows. */
+export async function readCancelled(env, act, from, to) {
+  const { results } = await env.DB.prepare(`SELECT ${CANCEL_SHOP_COLS} FROM p_shop_daily WHERE act_id = ?1 AND day BETWEEN ?2 AND ?3`)
+    .bind(act, from, to).all().catch(() => ({ results: [] }));
+  return results || [];
+}
+
 /** The share of a day's whole-store sales the online store made, 0..1 (1 when the whole store sold nothing). */
 export function webShare(r) {
   const all = +r?.total_sales, web = +r?.web_total_sales;
@@ -318,4 +346,64 @@ export async function storeDaily(env, acct, from, to, opts = {}) {
   }
   /* scope: 'web' when opts.web was asked and the online store split covered it (webStep), else 'all'. */
   return { ...storeTag(d), mode: d.mode, scope: d.scope || 'all', days };
+}
+
+/* ---------- the online store split on a /api/client answer (2026-12-01, numbers audit NUM-1 and NUM-9) ----------
+   Cole: Store sales, orders, AOV, new customers and Store MER are the ONLINE STORE (Shopify orders whose sourceName
+   is 'web'), never Amazon, TikTok Shop or Whatnot orders a sync app writes into Shopify. /api/client keeps `sales`,
+   `orders` and the rest as every channel (v5, the brief and the plan read them) and sends the online store figure of
+   each beside it as `web_<key>` on every row, the totals, the month so far and every hour. v6 (metrics.js storeRead)
+   swaps them in. A closed day's split is Shopify's own (overlayWeb, costs scaled by the web share of the day);
+   today's live row and the hours of a day are the live figure scaled by the online store's share (web_est). The
+   engine copy (engine/worker/src/metrics/storesource.js) holds the same pure helpers. */
+export const WEB_ROW_KEYS = ['sales', 'total_sales', 'tax', 'net_sales', 'ship_rev', 'orders', 'new_orders', 'new_rev', 'ret_rev',
+  'cogs', 'ship_cost', 'handling', 'fees', 'gross_profit', 'mer', 'amer', 'cm', 'margin', 'new_share'];
+export const WEB_TOTAL_KEYS = [...WEB_ROW_KEYS, 'aov', 'new_aov', 'cac'];
+
+/** Copy the online store figures of `web` onto `row` as web_<key> (mutates and returns row). est = an estimate. */
+export function withWeb(row, web, keys = WEB_ROW_KEYS, est = false) {
+  if (!row || !web) return row;
+  for (const k of keys) row['web_' + k] = web[k] ?? null;
+  if (est) row.web_est = true;
+  return row;
+}
+
+/** A row read back with its online store figures in place of the whole store's (for totals over web rows). */
+export function webView(row, keys = WEB_ROW_KEYS) {
+  const o = { ...row };
+  for (const k of keys) if (('web_' + k) in row) o[k] = row['web_' + k];
+  return o;
+}
+
+/** The online store estimate of a live row (today): the row scaled by the online store's share of Shopify's own
+    figures for the same day so far (shopRow, a p_shop_daily row with its web split). Null when there is no split. */
+export function webEstimate(row, shopRow) {
+  if (!row || !shopRow || shopRow.web_total_sales == null) return null;
+  const k = webShare(shopRow);
+  const part = (a, b) => (+b > 0 && Number.isFinite(+a) ? Math.min(1, Math.max(0, +a / +b)) : k);
+  const ko = part(shopRow.web_orders, shopRow.orders), kn = part(shopRow.web_new_orders, shopRow.new_orders);
+  const m = (v, f) => (v == null ? null : v * f);
+  const sales = m(row.sales, k), gp = m(row.gross_profit, k), newRev = m(row.new_rev, k), spend = row.spend;
+  return {
+    sales, total_sales: m(row.total_sales, k), tax: m(row.tax, k), net_sales: m(row.net_sales, k), ship_rev: m(row.ship_rev, k),
+    orders: row.orders == null ? null : Math.round(row.orders * ko), new_orders: row.new_orders == null ? null : Math.round(row.new_orders * kn),
+    new_rev: newRev, ret_rev: m(row.ret_rev, k), cogs: m(row.cogs, k), ship_cost: m(row.ship_cost, k), handling: m(row.handling, k),
+    fees: m(row.fees, k), gross_profit: gp, new_share: row.new_share ?? null,
+    mer: spend ? sales / spend : null, amer: newRev != null && spend ? newRev / spend : null,
+    cm: gp != null && spend != null ? gp - spend : null, margin: sales > 0 && gp != null ? gp / sales : null,
+  };
+}
+
+/** The hours of a day with the online store figure on each (the day's web share of sales), marked as an estimate. */
+export function webHours(hours, row) {
+  if (!Array.isArray(hours) || !row || row.web_sales == null) return hours;
+  const k = row.sales > 0 ? Math.min(1, Math.max(0, row.web_sales / row.sales)) : 1;
+  /* the hours of a closed day are its measured online store total spread by the hourly shape: marked an estimate only
+     when the day itself is one (today), so Yesterday never reads "today estimated" (review round 2) */
+  return hours.map(h => ({ ...h, web_sales: h.sales == null ? null : h.sales * k, ...(row.web_est ? { web_est: true } : {}) }));
+}
+
+/** The first of `starts` from which every day to `to` has its online store split (webCovered), or null. */
+export function webStart(rows, starts, to, tz = 'UTC') {
+  return starts.find(f => f && f <= to && webCovered(rows, f, to, { tz })) || null;
 }

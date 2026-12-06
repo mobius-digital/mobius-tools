@@ -3,6 +3,7 @@ export const CSS = `
 .st6 { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--sp-4); grid-column: 1 / -1; width: 100%; min-width: 0; }
 .st6 .muted { color: var(--muted); }
 .st6-body, .st6-stack { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--sp-4); min-width: 0; }
+#st6-fixed { scroll-margin-top: 96px; }
 .st6-ro { display: flex; align-items: center; gap: var(--sp-2); margin: 0; font-size: var(--fs-13); color: var(--muted); }
 .st6-ro .ic { width: 14px; height: 14px; }
 .st6-rows { display: grid; min-width: 0; }

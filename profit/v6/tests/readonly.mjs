@@ -12,7 +12,9 @@ import { workers } from '../config.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const walk = d => fs.readdirSync(d, { withFileTypes: true }).flatMap(e => (e.isDirectory() ? walk(path.join(d, e.name)) : [path.join(d, e.name)]));
-const code = walk(ROOT).filter(f => /\.(m?js|html)$/.test(f));
+/* tools/ holds publish-time build scripts the app never loads (tools/stamp.mjs writes into the published page a GET of
+   build.json, the new-build check of PR 474): not app code, so the scan leaves them out */
+const code = walk(ROOT).filter(f => /\.(m?js|html)$/.test(f) && !path.relative(ROOT, f).replace(/\\/g, '/').startsWith('tools/'));
 /* this file names what it looks for; it is the one file left out of the text checks */
 const others = code.filter(f => !f.replace(/\\/g, '/').endsWith('/tests/readonly.mjs'));
 const rel = f => path.relative(ROOT, f).replace(/\\/g, '/');
@@ -93,6 +95,16 @@ const ALLOWED = {
   'prod.comment': { worker: 'ah', method: 'POST', path: '/api/production/comment' },
   'prod.send': { worker: 'ah', method: 'POST', path: '/api/production/send' },
   'prod.share': { worker: 'ah', method: 'POST', path: '/api/production/share' },
+  'prod.create': { worker: 'ah', method: 'POST', path: '/api/production/brief' },
+  'prod.save': { worker: 'ah', method: 'POST', path: '/api/production/save' },
+  'prod.commentedit': { worker: 'ah', method: 'POST', path: '/api/production/comment/edit' },
+  'prod.commentdelete': { worker: 'ah', method: 'POST', path: '/api/production/comment/delete' },
+  'prod.mentionsseen': { worker: 'ah', method: 'POST', path: '/api/production/mentions/seen' },
+  'prod.upload': { worker: 'ah', method: 'POST', path: '/api/production/upload' },
+  'prod.upstart': { worker: 'ah', method: 'POST', path: '/api/production/upload/start' },
+  'prod.uppart': { worker: 'ah', method: 'PUT', path: '/api/production/upload/part' },
+  'prod.upfinish': { worker: 'ah', method: 'POST', path: '/api/production/upload/finish' },
+  'prod.upabort': { worker: 'ah', method: 'POST', path: '/api/production/upload/abort' },
   'launch.prep': { worker: 'ah', method: 'POST', path: '/api/launch/batch-prep' },
   'launch.preview': { worker: 'ah', method: 'POST', path: '/api/launch/batch-preview' },
   'launch.create': { worker: 'ah', method: 'POST', path: '/api/launch/batch-create' },
@@ -120,13 +132,11 @@ const ALLOWED = {
   'meetings.keep': { worker: 'ah', method: 'POST', path: '/api/meetings/keep' },
   'report.skip': { worker: 'ah', method: 'POST', path: '/api/report-skip' },
   'report.link': { worker: 'ah', method: 'POST', path: '/api/report-link' },
-  'points.write': { worker: 'ah', method: 'POST', path: '/api/report-read/points' },
   'layout.save': { worker: 'profit', method: 'PUT', path: '/api/dashboard' },
   'layout.use': { worker: 'profit', method: 'PUT', path: '/api/report-layout' },
   'brief.send':     { worker: 'ah', method: 'POST', path: '/api/brief-send' },
   'brief.skip':     { worker: 'ah', method: 'POST', path: '/api/brief-skip' },
   'brief.post':     { worker: 'ah', method: 'PUT',  path: '/api/brief-client-post' },
-  'report.summary': { worker: 'ah', method: 'PUT',  path: '/api/report-summary' },
   'ask.send':  { worker: 'ah', method: 'POST', path: '/api/ask' },
   'ask.apply': { worker: 'ah', method: 'POST', path: '/api/ask/apply' },
   'notes.send': { worker: 'ah', method: 'POST', path: '/api/notes' },
@@ -134,7 +144,21 @@ const ALLOWED = {
   'adtags.check': { worker: 'ah', method: 'POST', path: '/api/adtags/apply' },
   'adtags.apply': { worker: 'ah', method: 'POST', path: '/api/adtags/apply' },
   'google.suffix': { worker: 'ah', method: 'POST', path: '/api/google/write' },
+  'google.check': { worker: 'ah', method: 'POST', path: '/api/google/write' },
+  'google.write': { worker: 'ah', method: 'POST', path: '/api/google/write' },
   'pixel.set': { worker: 'profit', method: 'POST', path: '/api/shopify/pixel' },
+  'clients.preview': { worker: 'ah', method: 'POST', path: '/api/clients/preview' },
+  'plan.save': { worker: 'profit', method: 'PUT', path: '/api/plan' },
+  'cal.save': { worker: 'ah', method: 'POST', path: '/api/calendar/event' },
+  'cal.move': { worker: 'ah', method: 'POST', path: '/api/calendar/move' },
+  'cal.end': { worker: 'ah', method: 'POST', path: '/api/calendar/end' },
+  'cal.cancel': { worker: 'ah', method: 'DELETE', path: '/api/calendar/event?id=:id' },
+  'cal.restore': { worker: 'ah', method: 'POST', path: '/api/calendar/restore' },
+  'auto.save': { worker: 'ah', method: 'PUT', path: '/api/automations' },
+  'auto.delete': { worker: 'ah', method: 'DELETE', path: '/api/automations?id=:id' },
+  'auto.power': { worker: 'ah', method: 'POST', path: '/api/automations/power' },
+  'auto.test': { worker: 'ah', method: 'POST', path: '/api/automations/test' },
+  'auto.draft': { worker: 'ah', method: 'POST', path: '/api/automations/draft' },
 };
 await ok('WRITES is exactly the reviewed list and frozen', () => {
   assert.deepEqual(JSON.parse(JSON.stringify(WRITES)), ALLOWED);
@@ -154,18 +178,67 @@ await ok('a name off the list is refused before any request', async () => {
   }
   assert.deepEqual(seen, []);
 });
+await ok('a view only teammate sends only its own prefs, bell and sign in; See as client (a client preview) sends nothing', async () => {
+  const { setSession } = await import('../session.js');
+  const sent = [];
+  setWriter((name, body) => { sent.push(name); return { ok: true }; });
+  setSession({ me: { email: 'viewer@example.com', role: 'team', access: 'viewer' } });
+  for (const name of ['notes.send', 'meta.write', 'brand.save', 'report.send', 'mywork.plan', 'prod.decide']) {
+    await assert.rejects(write(name, {}), e => e instanceof ApiError && e.status === 403 && /view-only/.test(e.message), name);
+  }
+  for (const name of ['me.prefs', 'me.delivery', 'notices.done']) await write(name, {});
+  assert.deepEqual(sent, ['me.prefs', 'me.delivery', 'notices.done']);
+  setSession({ me: { email: 'avery@example.com', role: 'team' } });
+  await write('notes.send', {});
+  assert.deepEqual(sent.slice(-1), ['notes.send'], 'a teammate who can change things is not held');
+  /* a client preview in this tab: every name is held, even the ones a client may send */
+  const store = new Map();
+  globalThis.sessionStorage = { getItem: k => (store.has(k) ? store.get(k) : null), setItem: (k, v) => store.set(k, String(v)), removeItem: k => store.delete(k) };
+  const { LS6, preview } = await import('../config.js');
+  store.set(LS6.preview, JSON.stringify({ token: 'mds.client', email: 'client@example.com', name: 'Client', exp: Date.now() + 3600e3 }));
+  assert.equal(preview().email, 'client@example.com');
+  for (const name of ['prod.decide', 'notes.send', 'me.prefs']) await assert.rejects(write(name, {}), e => e instanceof ApiError && e.status === 403 && /See as client/.test(e.message), name);
+  assert.deepEqual(sent.slice(-1), ['notes.send'], 'nothing more was sent');
+  store.set(LS6.preview, JSON.stringify({ token: 'mds.client', email: 'client@example.com', exp: Date.now() - 1 }));
+  assert.equal(preview(), null, 'a preview past its time is no preview');
+  store.clear();
+  delete globalThis.sessionStorage;
+  setWriter(null);
+});
 await ok('every request write() makes goes to the ah or profit worker, never the engine', async () => {
   setWriter(null);
   setReader(null);
   const seen = [];
   globalThis.fetch = async (url, init = {}) => { seen.push({ url: String(url), init }); return { ok: true, status: 200, json: async () => ({ ok: true }) }; };
-  for (const name of Object.keys(ALLOWED)) await write(name, { act: 'brand_northlake_golf' });
+  /* prod.upload sends a file (its body is the file, the query in the address) */
+  const FILE_WRITES = new Set(['prod.upload']);
+  /* the four steps of a parts upload are sent by prod.upload alone (tests/uploadparts.mjs); by name they are refused */
+  const PART_STEPS = new Set(['prod.upstart', 'prod.uppart', 'prod.upfinish', 'prod.upabort']);
+  for (const name of PART_STEPS) await assert.rejects(write(name, { act: 'brand_northlake_golf' }), e => e instanceof ApiError && e.status === 0, name);
+  assert.equal(seen.length, 0, 'nothing sent for a step by name');
+  for (const name of Object.keys(ALLOWED).filter(n => !PART_STEPS.has(n))) await write(name, FILE_WRITES.has(name) ? { file: new Blob(['x'], { type: 'image/png' }), query: { id: 'card_1', kind: 'version', name: 'a.png' } } : { act: 'brand_northlake_golf' });
   const w = workers();
-  assert.equal(seen.length, Object.keys(ALLOWED).length);
+  assert.equal(seen.length, Object.keys(ALLOWED).length - PART_STEPS.size);
   for (const s of seen) {
     assert.ok(s.url.startsWith(w.ah + '/') || s.url.startsWith(w.profit + '/'), s.url);
     assert.ok(!s.url.startsWith(w.engine), s.url + ' is not the engine');
   }
+  globalThis.fetch = async () => { throw new Error('no network in tests'); };
+});
+await ok('a file write sends the file as the body with its type, the query in the address, and refuses a body with no file', async () => {
+  setWriter(null);
+  const seen = [];
+  globalThis.fetch = async (url, init = {}) => { seen.push({ url: String(url), init }); return { ok: true, status: 200, json: async () => ({ ok: true, file: { version: 2 } }) }; };
+  const file = new Blob(['PNG'], { type: 'image/png' });
+  const j = await write('prod.upload', { file, query: { id: 'card_434', kind: 'version', name: 'a b.png', ad: '434-1', log: '1', empty: '' } });
+  assert.equal(j.file.version, 2);
+  assert.equal(seen.length, 1);
+  assert.equal(seen[0].url, workers().ah + '/api/production/upload?id=card_434&kind=version&name=a+b.png&ad=434-1&log=1');
+  assert.equal(seen[0].init.body, file, 'the file itself, not JSON');
+  assert.equal(seen[0].init.headers['Content-Type'], 'image/png');
+  assert.match(seen[0].init.headers.Authorization, /^Bearer /);
+  await assert.rejects(write('prod.upload', { query: { id: 'x' } }), e => e instanceof ApiError && e.status === 0 && /Pick a file/.test(e.message));
+  assert.equal(seen.length, 1, 'nothing sent without a file');
   globalThis.fetch = async () => { throw new Error('no network in tests'); };
 });
 await ok('no XMLHttpRequest, sendBeacon or WebSocket', () => {

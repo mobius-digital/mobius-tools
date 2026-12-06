@@ -13,8 +13,8 @@
   "margin_pct": null,
   "window": {
     "days": 5,
-    "from": "2026-11-20",
-    "to": "2026-11-24"
+    "from": "2026-11-15",
+    "to": "2026-11-19"
   },
   "headline": {
     "cac": 25,
@@ -69,10 +69,10 @@
   "journey": {
     "have": true,
     "history": {
-      "from": "2026-05-09",
-      "to": "2026-11-22",
+      "from": "2026-05-04",
+      "to": "2026-11-17",
       "days": 198,
-      "reliable_from": "2026-07-08",
+      "reliable_from": "2026-07-03",
       "complete": false
     },
     "customers": 3,
@@ -85,13 +85,259 @@
     "repeat_rate_ever": 0.5,
     "days_to_second": 20,
     "gap_buckets": [
-      { "from": 0, "to": 7, "customers": 0 },
-      { "from": 8, "to": 30, "customers": 1 },
-      { "from": 31, "to": 60, "customers": 0 },
-      { "from": 61, "to": 90, "customers": 0 },
-      { "from": 91, "to": 180, "customers": 0 },
-      { "from": 181, "to": 365, "customers": 0 },
-      { "from": 366, "to": null, "customers": 0 }
+      {
+        "from": 0,
+        "to": 7,
+        "customers": 0
+      },
+      {
+        "from": 8,
+        "to": 30,
+        "customers": 1
+      },
+      {
+        "from": 31,
+        "to": 60,
+        "customers": 0
+      },
+      {
+        "from": 61,
+        "to": 90,
+        "customers": 0
+      },
+      {
+        "from": 91,
+        "to": 180,
+        "customers": 0
+      },
+      {
+        "from": 181,
+        "to": 365,
+        "customers": 0
+      },
+      {
+        "from": 366,
+        "to": null,
+        "customers": 0
+      }
+    ],
+    "gap_by_order": [
+      {
+        "order": 2,
+        "customers": 1,
+        "median_days": 20,
+        "buckets": [
+          {
+            "from": 0,
+            "to": 14,
+            "customers": 0
+          },
+          {
+            "from": 15,
+            "to": 29,
+            "customers": 1
+          },
+          {
+            "from": 30,
+            "to": 44,
+            "customers": 0
+          },
+          {
+            "from": 45,
+            "to": 59,
+            "customers": 0
+          },
+          {
+            "from": 60,
+            "to": 74,
+            "customers": 0
+          },
+          {
+            "from": 75,
+            "to": 89,
+            "customers": 0
+          },
+          {
+            "from": 90,
+            "to": 104,
+            "customers": 0
+          },
+          {
+            "from": 105,
+            "to": 119,
+            "customers": 0
+          },
+          {
+            "from": 120,
+            "to": 134,
+            "customers": 0
+          },
+          {
+            "from": 135,
+            "to": 149,
+            "customers": 0
+          },
+          {
+            "from": 150,
+            "to": 164,
+            "customers": 0
+          },
+          {
+            "from": 165,
+            "to": 179,
+            "customers": 0
+          },
+          {
+            "from": 180,
+            "to": null,
+            "customers": 0
+          }
+        ]
+      },
+      {
+        "order": 3,
+        "customers": 1,
+        "median_days": 77,
+        "buckets": [
+          {
+            "from": 0,
+            "to": 14,
+            "customers": 0
+          },
+          {
+            "from": 15,
+            "to": 29,
+            "customers": 0
+          },
+          {
+            "from": 30,
+            "to": 44,
+            "customers": 0
+          },
+          {
+            "from": 45,
+            "to": 59,
+            "customers": 0
+          },
+          {
+            "from": 60,
+            "to": 74,
+            "customers": 0
+          },
+          {
+            "from": 75,
+            "to": 89,
+            "customers": 1
+          },
+          {
+            "from": 90,
+            "to": 104,
+            "customers": 0
+          },
+          {
+            "from": 105,
+            "to": 119,
+            "customers": 0
+          },
+          {
+            "from": 120,
+            "to": 134,
+            "customers": 0
+          },
+          {
+            "from": 135,
+            "to": 149,
+            "customers": 0
+          },
+          {
+            "from": 150,
+            "to": 164,
+            "customers": 0
+          },
+          {
+            "from": 165,
+            "to": 179,
+            "customers": 0
+          },
+          {
+            "from": 180,
+            "to": null,
+            "customers": 0
+          }
+        ]
+      },
+      {
+        "order": 4,
+        "customers": 0,
+        "median_days": null,
+        "buckets": [
+          {
+            "from": 0,
+            "to": 14,
+            "customers": 0
+          },
+          {
+            "from": 15,
+            "to": 29,
+            "customers": 0
+          },
+          {
+            "from": 30,
+            "to": 44,
+            "customers": 0
+          },
+          {
+            "from": 45,
+            "to": 59,
+            "customers": 0
+          },
+          {
+            "from": 60,
+            "to": 74,
+            "customers": 0
+          },
+          {
+            "from": 75,
+            "to": 89,
+            "customers": 0
+          },
+          {
+            "from": 90,
+            "to": 104,
+            "customers": 0
+          },
+          {
+            "from": 105,
+            "to": 119,
+            "customers": 0
+          },
+          {
+            "from": 120,
+            "to": 134,
+            "customers": 0
+          },
+          {
+            "from": 135,
+            "to": 149,
+            "customers": 0
+          },
+          {
+            "from": 150,
+            "to": 164,
+            "customers": 0
+          },
+          {
+            "from": 165,
+            "to": 179,
+            "customers": 0
+          },
+          {
+            "from": 180,
+            "to": null,
+            "customers": 0
+          }
+        ]
+      }
     ],
     "orders_per_customer_365": null,
     "curve": [
@@ -142,7 +388,21 @@
         "cac": null,
         "ltv_cac_90": null,
         "ltv_cac_365": null,
-        "age_days": 205
+        "age_days": 200,
+        "ltv_by_month": [
+          40,
+          40,
+          40,
+          40,
+          40,
+          40,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ]
       },
       {
         "month": "2026-08",
@@ -158,7 +418,21 @@
         "cac": null,
         "ltv_cac_90": null,
         "ltv_cac_365": null,
-        "age_days": 113
+        "age_days": 108,
+        "ltv_by_month": [
+          140,
+          140,
+          140,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ]
       },
       {
         "month": "2026-11",
@@ -174,11 +448,64 @@
         "cac": 25,
         "ltv_cac_90": null,
         "ltv_cac_365": null,
-        "age_days": 21
+        "age_days": 16,
+        "ltv_by_month": [
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ]
       }
     ],
     "products": {
       "coverage": 1,
+      "flow": {
+        "min_price": 5,
+        "products": [
+          {
+            "id": "p1",
+            "category": "Kites",
+            "customers": 1,
+            "came_back": 1,
+            "median_days": 20,
+            "next": [
+              {
+                "id": "p3",
+                "category": null,
+                "customers": 1,
+                "median_days": 20,
+                "same": false,
+                "name": "Old Kite"
+              }
+            ],
+            "name": "Red Kite"
+          }
+        ],
+        "categories": [
+          {
+            "name": "Kites",
+            "customers": 1,
+            "came_back": 1,
+            "median_days": 20,
+            "next": [
+              {
+                "name": "No category",
+                "customers": 1,
+                "median_days": 20,
+                "same": false
+              }
+            ]
+          }
+        ]
+      },
       "first": [
         {
           "id": "p2",
@@ -244,8 +571,8 @@
       ]
     },
     "window": {
-      "from": "2026-11-20",
-      "to": "2026-11-24",
+      "from": "2026-11-15",
+      "to": "2026-11-19",
       "orders": 2,
       "returning_orders": 1,
       "returning_share": 0.5,

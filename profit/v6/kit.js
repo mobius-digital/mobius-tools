@@ -7,6 +7,8 @@ import { modelLabel, sourceTip } from './sources.js';
 import { HOVER } from './motion.js';
 import { pct, fmtValue, relativeTime, NONE } from './fmt.js';
 import { CATALOG } from './defs.js';
+import { isV7 } from './look.js';
+import { markHover } from './kit/hovertip.js';
 
 export * from './kit/overlay.js';
 export * from './kit/charts.js';
@@ -111,8 +113,11 @@ function hideTip(now) {
   clearTimeout(TIP.closeT);
   now ? go() : (TIP.closeT = setTimeout(go, HOVER.close));
 }
-/** tooltip(node, 'text' | Node | () => content, { delay }): hover or focus shows it after 350ms. */
-export function tooltip(node, content, { delay = HOVER.open } = {}) {
+/** tooltip(node, 'text' | Node | () => content, { delay, chart }): hover or focus shows it after 350ms. A chart mark
+    (delay 0, or chart: true) in the new look uses the one chart box instead (kit/hovertip.js markHover): no delay,
+    beside the mark, gone on leave, scroll, blur, a tab switch or Escape. The old look keeps this bubble. */
+export function tooltip(node, content, { delay = HOVER.open, chart = false } = {}) {
+  if ((chart || delay === 0) && isV7()) return markHover(node, content);
   const open = () => {
     if (TIP.keyHeld || Date.now() - TIP.scrolling < 150) return;
     clearTimeout(TIP.closeT); clearTimeout(TIP.openT);
@@ -218,7 +223,8 @@ export const metricModel = m => (m && m.attribution ? modelName(m.attribution, p
 export function sourceLine(metric, { now = Date.now() } = {}) {
   if (!metric) return null;
   const w = metric.window;
-  const parts = [w && w.label, metricModel(metric), metric.asOf && relativeTime(metric.asOf, now)].filter(Boolean);
+  /* the new look prints no read time in a block (the top Refresh carries it) */
+  const parts = [w && w.label, metricModel(metric), !isV7() && metric.asOf && relativeTime(metric.asOf, now)].filter(Boolean);
   return h('span', { class: 'srcline' + (metric.state === 'stale' ? ' stale' : '') }, sourceBadge(metric.source, { size: 12 }), h('span', null, parts.join(' · ')));
 }
 

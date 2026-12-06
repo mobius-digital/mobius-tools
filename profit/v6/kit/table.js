@@ -23,9 +23,22 @@ const save = (k, v) => { try { saveSetting(k, v); } catch {} };
 /** attributionPicker({ value, models: [{ id, label, logo, use, disabled, note }], onChange }): logo plus model name.
     Pass sources.js pickerModels(platform, brand) for the rule 4 names; a row with no read is disabled and its note
     says why ("Not connected"). */
-export function attributionPicker({ value, models = [], onChange, size = 'md' } = {}) {
+export function attributionPicker({ value, models = [], onChange, size = 'md', help = false } = {}) {
   return select({ value, label: 'Attribution', showLabel: false, size, onChange,
-    options: models.map(m => ({ value: m.id, label: m.label, logo: m.logo, note: m.disabled && m.note ? m.note : m.use, disabled: m.disabled })) });
+    options: models.map(m => ({ value: m.id, label: m.label, logo: m.logo, note: m.disabled && m.note ? m.note : m.use, disabled: m.disabled, help: m.help || null })),
+    /* help (the new look): what the row under the pointer or the arrow keys is best for, when to use it, its window */
+    help: help ? modelHelpNode : null });
+}
+/** The picker's help panel for one option or picker row (sources.js MODEL_HELP through pickerModels); the phone
+    sheet draws the same node. */
+export function modelHelpNode(o) {
+  const x = o && o.help;
+  if (!x) return null;
+  return h('div', { class: 'mh' }, h('b', { class: 'mh-t' }, o.label),
+    x.best ? h('p', null, h('span', null, 'Best for'), x.best) : null,
+    x.when ? h('p', null, h('span', null, 'Use when'), x.when) : null,
+    x.window ? h('p', null, h('span', null, 'Window'), x.window) : null,
+    o.disabled && o.note ? h('p', { class: 'mh-n' }, o.note) : null);
 }
 
 /** columnChooser({ columns, shown, presets, onChange, tableId }): a toolbar button opening a two-pane popover.
@@ -102,6 +115,8 @@ export function dataTable(spec) {
   const zf = spec.zeroFlag;
   const zeroTest = !zf ? null : typeof zf === 'string' ? (r => r && r[zf] != null && +r[zf] === 0 && !(r.children && r.children.length)) : typeof zf.test === 'function' ? zf.test : typeof zf.key === 'string' ? (r => r && r[zf.key] != null && +r[zf.key] === 0) : null;
   const zeroLabel = (zf && zf.label) || 'No results';
+  /* the name's hover tip only when the name is cut off on screen; a name shown in full gets no tip (Cole, Dec 1: hover on Google campaigns felt odd) */
+  const cut = el => [el, ...el.querySelectorAll('*')].some(n => n.scrollWidth > n.clientWidth + 1 || n.scrollHeight > n.clientHeight + 1);
   const ROW = () => compareOn ? 40 : dense ? 32 : 40;
 
   const visCols = () => [...pinned, ...shown.map(x => cols.find(c => c.id === x)).filter(Boolean)];
@@ -170,7 +185,7 @@ export function dataTable(spec) {
   };
   const thumbBtn = r => {
     if (r.thumb === undefined && !r.mediaType) return null;
-    const b = h('button', { type: 'button', class: 'tthumb' + (r.mediaType === 'video' ? ' ad-pth' : ''), 'aria-label': (r.mediaType === 'video' ? 'Play the video for ' : 'View the media for ') + r.name },
+    const b = h('button', { type: 'button', class: 'tthumb' + (r.mediaType === 'video' ? ' ad-pth' : ''), dataset: r.level === 'ad' && r.id != null ? { adid: String(r.id) } : undefined, 'aria-label': (r.mediaType === 'video' ? 'Play the video for ' : 'View the media for ') + r.name },
       r.thumb ? h('img', { src: r.thumb, alt: '', width: 24, height: 24, loading: 'lazy' }) : ic(r.mediaType === 'video' ? 'video' : 'image'));
     if (r.mediaType === 'video') b.append(h('span', { class: 'ad-play sm', 'aria-hidden': 'true' }, ic('play')));
     /* a video plays over the page (kit/admedia.js); a still opens the lightbox */
@@ -213,7 +228,9 @@ export function dataTable(spec) {
     slice.forEach((it, ri) => {
       const { r, depth, k, has } = it;
       const zero = zeroTest && zeroTest(r);
-      const tr = h('tr', { class: `lvl${depth}${r.muted ? ' muted' : ''}${zero ? ' zero' : ''}`, 'aria-level': rows.some(x => x.children) ? String(depth + 1) : null, 'aria-expanded': has ? String(open.has(k)) : null, dataset: { k } });
+      /* rowClass(row): an extra class per row (the v7 tables: a paused row is quiet); none unless the page asks */
+      const extra = spec.rowClass ? spec.rowClass(r) : '';
+      const tr = h('tr', { class: `lvl${depth}${r.muted ? ' muted' : ''}${zero ? ' zero' : ''}${extra ? ' ' + extra : ''}`, 'aria-level': rows.some(x => x.children) ? String(depth + 1) : null, 'aria-expanded': has ? String(open.has(k)) : null, dataset: { k } });
       vc.forEach((c, ci) => {
         const right = c.align === 'right' || (c.format && c.format !== 'text' && !c.cell);
         if (ci === 0) {
@@ -221,7 +238,7 @@ export function dataTable(spec) {
           tog.addEventListener && has && tog.addEventListener('click', e => { e.stopPropagation(); toggle(k); });
           const name = cellOf(c, r, depth, it);
           const nm = h('span', { class: spec.wrapNames ? 'wrap2' : 'trunc' }, name);
-          tr.append(h('th', { scope: 'row', class: 'stick' + (spec.wrapNames ? ' wraps' : ''), style: { '--d': depth } }, h('span', { class: 'cell-n' }, tog, thumbBtn(r), r.name ? tooltip(nm, r.name) : nm,
+          tr.append(h('th', { scope: 'row', class: 'stick' + (spec.wrapNames ? ' wraps' : ''), style: { '--d': depth } }, h('span', { class: 'cell-n' }, tog, thumbBtn(r), r.name ? tooltip(nm, () => (cut(nm) ? r.name : null)) : nm,
             zero ? h('span', { class: 'zflag', 'aria-label': zeroLabel }, zeroLabel) : null)));
         } else {
           const v = c.value ? c.value(r) : r[c.id];

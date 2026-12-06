@@ -11,7 +11,7 @@ import { localDate, addDays, daysBetween } from '../../window.js';
 import * as M from '../../metrics.js';
 import { bucketize, bucketRatio, bucketLabel } from '../../kit/grain.js';
 /* Moved into metrics.js (the one place a number is worked out); re-exported so the page and tests keep their imports. */
-export { hoursArray, runningMer, sameHours, sourceRows, monthPace, connected, dayHours, liveSource, rebaseMer, lastPoint, cumulative, compareDay, sameHoursChange, adsDecision, paceScale, goalStatus, foldChanges, creditBySource, isNoise, wholeMoney, beforeAfter, foldSame } from '../../metrics.js';
+export { hoursArray, runningMer, sameHours, sourceRows, monthPace, connected, dayHours, liveSource, rebaseMer, lastPoint, cumulative, compareDay, sameHoursChange, adsDecision, paceScale, goalStatus, foldChanges, creditBySource, isNoise, wholeMoney, beforeAfter, foldSame, NC_OVERLAP_NOTE } from '../../metrics.js';
 import { hoursArray, runningMer, sameHours, sourceRows, monthPace, connected, dayHours, liveSource, rebaseMer, lastPoint, cumulative, compareDay, sameHoursChange, adsDecision, paceScale, goalStatus, foldChanges } from '../../metrics.js';
 
 const r2 = n => (n == null ? null : Math.round(n * 100) / 100);

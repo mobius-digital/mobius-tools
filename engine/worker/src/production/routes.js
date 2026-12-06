@@ -47,6 +47,13 @@ export const routes = [
     doc: 'One card: its brief, files, versions, notes and comments. A client may open only a card of its own brand.',
     source: fwd('ah', `${AH}prodwork.js`, 'file links are signed with a key on the old side, a first open reads the brief from the task tool, and it asks the video service whether a conversion is ready') },
 
+  { method: 'GET', path: '/ah/api/production/files',
+    access: { team: true, client: true, brand: 'need' },
+    input: { query: { act: 'brand?', limit: 'string?' } },
+    handler: 'forward',
+    doc: 'Every finished file uploaded to the production cards of one brand, newest first: its card, who uploaded it and when, and whether it went into the ad account.',
+    source: fwd('ah', `${AH}prodfiles.js`, 'each file link is signed with a key on the old side, and the ad account status comes from the launch records the old worker keeps') },
+
   { method: 'GET', path: '/ah/api/production/photos',
     access: { team: true, client: false, brand: 'none' },
     input: null,
@@ -82,7 +89,31 @@ export const routes = [
     doc: 'The footage library of one brand. No old route exists yet, so the old answer is passed through as it is.',
     source: fwd('pw', 'profit/worker/src/worker.js', 'no old route exists: the old answer is passed through as it is') },
 
+  { method: 'GET', path: '/ah/api/production/mentions',
+    access: { team: true, client: true, brand: 'opt' },
+    input: { query: { act: 'brand?' } },
+    handler: 'forward',
+    doc: 'The comments that mention the signed in person by first name, newest first, each marked read or unread. A client sees only its own brand\'s cards on the stages its own production list shows.',
+    source: fwd('ah', `${AH}prodwork.js`, 'the name matcher and the team list are kept in old code, and a client\'s name comes from the client logins kept there') },
+
   /* ---- forwarded writes ---- */
+  { method: 'POST', path: '/ah/api/production/comment/edit',
+    access: { team: true, client: true, brand: 'none', own: [{ in: 'body', key: 'comment_id', table: 'p_work_comment' }] },
+    input: null,
+    handler: 'forward',
+    doc: 'Change the words of a comment. Only the person who wrote it may; the comment is stamped as edited.',
+    source: fwd('ah', `${AH}prodwork.js`, 'a write that does more than rows: the copy in the task tool is changed too, with a key on the old side') },
+
+  { method: 'POST', path: '/ah/api/production/mentions/seen',
+    access: { team: true, client: true, brand: 'none' },
+    input: null,
+    handler: 'forward',
+    doc: 'Mark every mention up to now as read for the signed in person.',
+    source: fwd('ah', `${AH}prodwork.js`, 'the read stamp sits in the settings table, one key per person, which the old side owns') },
+
+  /* POST /ah/api/production/upload has NO row on purpose: an unlisted path is piped untouched, so a file of up to 95 MB
+     streams through; a forward row would read the whole body into memory first. */
+
   { method: 'POST', path: '/ah/api/actions',
     access: { team: true, client: false, brand: 'opt' },
     input: null,

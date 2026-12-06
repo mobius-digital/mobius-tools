@@ -2,7 +2,8 @@
    bottom sheet on a phone that follows the finger (drag the handle down to close, flick to close). Back, Escape,
    the close button and the scrim close it. It is link addressable: opening writes ?panel=<key> into the hash, a
    link with ?panel=<key> opens it on load (call openFromAddress), and Back closes it.
-     openPanel({ key, title, sub, source, tabs: [{ id, label }], tab, render(body, { tab, key, setTitle }), onClose, width })
+     openPanel({ key, title, sub, source, tabs: [{ id, label }], tab, render(body, { tab, key, setTitle }), onClose, width, more })
+       more: false leaves out the new look's ⋯ in the head (a pop-up that draws its own, like the metric pop-up)
        -> { el, body, close(), setTab(id), setTitle(t, sub) }
      openFromAddress(fnForKey)   on a page load: if ?panel= is set, calls fnForKey(key) to open the right panel
      closePanel()               closes the open one */
@@ -10,6 +11,8 @@
 import { h, ic, nextId } from '../kit.js';
 import { setQuery, crossNow, crossToQuery, queryNow } from './query.js';
 import { reduced } from '../motion.js';
+import { isV7 } from '../look.js';
+import { popupMore } from './more.js';
 
 let OPEN = null;
 const phone = () => innerWidth < 768;
@@ -23,12 +26,17 @@ export function openPanel(o = {}) {
   /* focus lands on the title (not the close button), so a mouse open shows no ring and a reader hears the name */
   const title = h('h2', { class: 'mp-title', id: tid, tabindex: '-1' }, o.title || '');
   const sub = h('p', { class: 'mp-sub' }, [o.sub, o.source].filter(Boolean).join(' · '));
-  const closeBtn = h('button', { type: 'button', class: 'rbtn mp-x', 'aria-label': 'Close' }, ic('close'));
+  const v7 = isV7();
+  const closeBtn = h('button', { type: 'button', class: v7 ? 'l7-x mp-x' : 'rbtn mp-x', 'aria-label': 'Close' }, ic('close'));
   const tabs = (o.tabs || []).length ? h('div', { class: 'mp-tabs', role: 'tablist', 'aria-label': 'Views' }) : null;
   const body = h('div', { class: 'mp-b', role: tabs ? 'tabpanel' : null, tabindex: '-1' });
   const handle = side === 'bottom' ? h('div', { class: 'mp-handle', 'aria-hidden': 'true' }, h('i')) : null;
-  const panel = h('div', { class: 'mp mp-' + side, role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': tid, style: o.width && side === 'right' ? { width: o.width + 'px' } : null },
-    handle, h('header', { class: 'mp-h' }, h('div', { class: 'mp-ht' }, title, sub), closeBtn), tabs, body);
+  /* the new look: one quiet ⋯ in the head (Copy link, Download CSV, Copy as a picture) instead of a footer of buttons */
+  const more = isV7() && o.more !== false ? popupMore({ target: () => body, title: () => title.textContent, sub: () => sub.textContent, link: !!o.key }) : null;
+  /* the new look: the same shell wears the kit sheet (sheet7): floating, rounded, its own close, and it closes when
+     the page under it changes (frame pass 12-05) */
+  const panel = h('div', { class: 'mp mp-' + side + (v7 ? ' mp7' : ''), role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': tid, style: o.width && side === 'right' ? { width: o.width + 'px' } : null },
+    handle, h('header', { class: 'mp-h' }, h('div', { class: 'mp-ht' }, title, sub), more, closeBtn), tabs, body);
   const scrim = h('div', { class: 'mp-scrim' });
   const root = h('div', { class: 'mp-root' }, scrim, panel);
   document.body.append(root);
@@ -50,15 +58,19 @@ export function openPanel(o = {}) {
     const [path] = String(location.hash || '#/').split('?'); const q = crossToQuery({ panel: o.key }, queryNow());
     try { history.pushState({ lxPanel: o.key }, '', location.pathname + location.search + path + '?' + q); pushed = true; } catch { setQuery({ panel: o.key }); }
   }
+  const pagePath = hash => String(hash || '').split('?')[0];
+  const startPath = pagePath(location.hash);
   const onPop = () => { if (OPEN === api) api.close({ fromBack: true }); };
   addEventListener('popstate', onPop);
+  const onHash = () => { if (v7 && OPEN === api && pagePath(location.hash) !== startPath) api.close({ fromBack: true }); };
+  addEventListener('hashchange', onHash);
   const onKey = e => {
     if (e.key === 'Escape') { e.preventDefault(); api.close(); }
     else if (e.key === 'Tab') { const f = [...panel.querySelectorAll(FOCUSABLE)].filter(x => x.offsetParent); if (!f.length) return; const a = f[0], z = f[f.length - 1]; if (e.shiftKey && document.activeElement === a) { e.preventDefault(); z.focus(); } else if (!e.shiftKey && document.activeElement === z) { e.preventDefault(); a.focus(); } }
   };
   root.addEventListener('keydown', onKey);
   /* a backstop: Escape still closes when focus has fallen out of the panel (a redraw removed the focused node) */
-  const onDocKey = e => { if (e.key === 'Escape' && OPEN === api && !root.contains(document.activeElement)) { e.preventDefault(); api.close(); } };
+  const onDocKey = e => { if (e.key === 'Escape' && OPEN === api && !root.contains(document.activeElement) && !(e.target && e.target.closest && e.target.closest('.pop'))) { e.preventDefault(); api.close(); } };
   document.addEventListener('keydown', onDocKey);
   closeBtn.addEventListener('click', () => api.close());
   scrim.addEventListener('click', () => api.close());
@@ -86,7 +98,7 @@ export function openPanel(o = {}) {
     close({ silent, keepAddress, fromBack } = {}) {
       if (OPEN !== api) return;
       OPEN = null;
-      removeEventListener('popstate', onPop); document.removeEventListener('keydown', onDocKey);
+      removeEventListener('popstate', onPop); removeEventListener('hashchange', onHash); document.removeEventListener('keydown', onDocKey);
       document.documentElement.classList.remove('scroll-lock');
       if (!keepAddress && !fromBack) { if (pushed && history.state && history.state.lxPanel) { try { history.back(); } catch { setQuery({ panel: null }); } } else setQuery({ panel: null }); }
       const done = () => root.remove();

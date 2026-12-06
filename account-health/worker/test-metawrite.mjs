@@ -63,6 +63,7 @@ const pick = (o, fields) => {
   return out;
 };
 const EDGE_LV = { campaigns: 'campaign', adsets: 'adset', ads: 'ad' };
+const insightsAsked = [];
 async function graph(url, init = {}) {
   const u = new URL(url);
   const p = u.pathname.replace('/v23.0/', '');
@@ -99,6 +100,7 @@ async function graph(url, init = {}) {
     }
     return J({ data: rows.map(o => pick(o, q.fields)) });
   }
+  if ((m = p.match(/^(\w+)\/insights$/))) { insightsAsked.push({ id: m[1], q }); return m[1] === '2300011' ? J({ data: [{ spend: '812.40', date_start: '2026-12-01', date_stop: '2026-12-01' }] }) : m[1] === '2300002' ? J({ data: [] }) : J({ error: { message: 'Insights unavailable' } }, 400); }
   if ((m = p.match(/^(\w+)\/ads$/))) return J({ data: Object.values(objs).filter(o => o._lv === 'ad' && o.adset_id === m[1]).map(o => pick(o, q.fields)) });
   const o = objs[p];
   if (!o) return J({ error: { message: `Unsupported get request. Object with ID '${p}' does not exist` } }, 400);
@@ -370,12 +372,50 @@ await check('Locus screen writes (POST /api/meta/write): dry shows before and af
   assert.match(line.actor, /in Locus/); assert.equal(line.event_type, 'locus_write');
   const other = await mw.locusUndo(env, d, { act: 'brand_dartee', write: r.write }, COLE);
   assert.match(other.error, /another brand/);
+  db.exec(`CREATE TABLE IF NOT EXISTS p_buyer_decision (brand TEXT, object TEXT, action TEXT, day TEXT, decision TEXT, note TEXT, line TEXT, name TEXT, write_id TEXT, by TEXT, at TEXT, PRIMARY KEY (brand, object, action, day))`);
+  db.prepare(`INSERT INTO p_buyer_decision (brand, object, action, day, decision, write_id, at) VALUES ('brand_lucky', '2300011', 'scale', '2026-12-01', 'yes', ?, 'now')`).run(r.write);
   const u = await mw.locusUndo(env, d, { act: 'brand_lucky', write: r.write }, COLE);
   assert.ok(!u.error, u.error); assert.equal(objs['2300011'].daily_budget, dry.before.daily_budget);
+  /* WRITES-13: the Yes made with that write comes off on the server */
+  assert.equal(db.prepare(`SELECT COUNT(*) AS n FROM p_buyer_decision WHERE write_id = ?`).get(r.write).n, 0);
+  /* WRITES-2: changed again since (a hand change in Ads Manager): undo refuses with need 'changed', force puts it back */
+  const before2 = objs['2300011'].daily_budget;
+  const dry2 = await mw.locusWrite(env, d, { act: 'brand_lucky', kind: 'budget', level: 'adset', object: '2300011', amount: 300, dry: true }, COLE);
+  const r2 = await mw.locusWrite(env, d, { act: 'brand_lucky', kind: 'budget', level: 'adset', object: '2300011', amount: 300, expect: dry2.before }, COLE);
+  assert.ok(!r2.error, r2.error);
+  objs['2300011'].daily_budget = '55500';   // someone moved it by hand
+  const held = await mw.locusUndo(env, d, { act: 'brand_lucky', write: r2.write }, COLE);
+  assert.equal(held.need, 'changed'); assert.match(held.error, /changed this again since/); assert.equal(objs['2300011'].daily_budget, '55500', 'nothing written');
+  const forced = await mw.locusUndo(env, d, { act: 'brand_lucky', write: r2.write, force: true }, COLE);
+  assert.ok(!forced.error, forced.error); assert.equal(objs['2300011'].daily_budget, before2);
+  /* WRITES-13 re-check: a Yes that made two writes (budget, then pause) comes off only once both are undone */
+  objs['2300098'] = { ...objs['2300011'], id: '2300098', name: '498 | UGC', status: 'ACTIVE', effective_status: 'ACTIVE', daily_budget: '20000' };
+  const d1 = await mw.locusWrite(env, d, { act: 'brand_lucky', kind: 'budget', level: 'adset', object: '2300098', amount: 250, dry: true }, COLE);
+  const w1 = await mw.locusWrite(env, d, { act: 'brand_lucky', kind: 'budget', level: 'adset', object: '2300098', amount: 250, expect: d1.before }, COLE);
+  const w2 = await mw.locusWrite(env, d, { act: 'brand_lucky', kind: 'pause', level: 'adset', object: '2300098', expect: { status: 'ACTIVE' } }, COLE);
+  assert.ok(w1.write && w2.write, JSON.stringify([w1, w2]));
+  db.prepare(`INSERT INTO p_buyer_decision (brand, object, action, day, decision, write_id, at) VALUES ('brand_lucky', '2300098', 'cut', '2026-12-01', 'yes', ?, 'now')`).run(w1.write);
+  const yesLeft = () => db.prepare(`SELECT COUNT(*) AS n FROM p_buyer_decision WHERE object = '2300098'`).get().n;
+  assert.ok(!(await mw.locusUndo(env, d, { act: 'brand_lucky', write: w2.write }, COLE)).error);
+  assert.equal(yesLeft(), 1, 'only the pause is undone: the Yes stands');
+  assert.ok(!(await mw.locusUndo(env, d, { act: 'brand_lucky', write: w1.write }, COLE)).error);
+  assert.equal(yesLeft(), 0, 'both undone: the Yes comes off');
   const ro = await mw.locusWrite(env, d, { act: 'brand_dartee', kind: 'pause', level: 'adset', object: '2300031', dry: true }, COLE);
   assert.match(ro.error, /can only read/);
   const live = await mw.metaLive(env, d, 'brand_lucky');
   assert.equal(live.can, true); assert.equal(live.adsets['2300011'].campaign, '2300002');
+  assert.equal(live.today, undefined, 'no today read unless asked');
+});
+
+await check('GET /api/meta/live?today=: today\'s spend live from Meta (insights, date_preset today), only this brand\'s objects, at most two', async () => {
+  insightsAsked.length = 0;
+  const live = await mw.metaLive(env, d, 'brand_lucky', { campaign: '2300002', today: '2300011,2300002,9999999,2300012' });
+  assert.equal(live.today['2300011'].spend, 812.4); assert.equal(live.today['2300011'].level, 'adset'); assert.ok(Date.parse(live.today['2300011'].at));
+  assert.equal(live.today['2300002'].spend, 0, 'no row = no delivery today = 0'); assert.equal(live.today['2300002'].level, 'campaign');
+  assert.deepEqual(insightsAsked.map(x => x.id), ['2300011', '2300002'], 'two ids at most');
+  assert.equal(insightsAsked[0].q.date_preset, 'today'); assert.equal(insightsAsked[0].q.fields, 'spend');
+  const other = await mw.metaLive(env, d, 'brand_lucky', { today: '2300031' });
+  assert.match(other.today['2300031'].error, /Not one of this brand/, 'another brand\'s object is never read');
 });
 
 /* ---------------- 2026-10-31: the turn-on guard, write names, drops and sales ---------------- */

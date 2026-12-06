@@ -223,6 +223,7 @@ CREATE TABLE IF NOT EXISTS tw_orders (
   PRIMARY KEY (act_id, order_id)
 );
 CREATE INDEX IF NOT EXISTS tw_orders_cust ON tw_orders (act_id, customer_id, date);
+CREATE INDEX IF NOT EXISTS tw_orders_act_date ON tw_orders (act_id, date);   -- v7 Ads > Orders, the list by brand and day
 
 -- Brands and their connections (2026-10-08, the brand-first rebuild; src/brands.js, which also
 -- creates these at runtime). A brand has its own permanent id; Meta, Triple Whale, Shopify, Google,

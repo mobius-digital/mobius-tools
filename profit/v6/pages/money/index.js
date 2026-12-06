@@ -16,6 +16,8 @@
 
 import { h, put, swap, ic, addStyles, tabs, pill, statusDot } from '../../kit.js';
 import { empty, skeleton, errorState, staleStamp } from '../../kit/states.js';
+import { isV7 } from '../../look.js';
+import { headSource, headAsOf, SHELF } from '../../heads.js';
 import { sheet, select } from '../../kit/overlay.js';
 import { money, relativeTime } from '../../fmt.js';
 import { APP_NAME } from '../../config.js';
@@ -44,12 +46,14 @@ const cell = (v, text, { neg = false, label = 'Not available' } = {}) => (v == n
   ? h('td', { class: 'nil', 'aria-label': label }, '-')
   : h('td', { class: neg && v < 0 ? 'neg' : null }, text));
 
-let TICKET = 0, ALIVE = false, SHEET = null, UNLISTEN = null;
+let TICKET = 0, ALIVE = false, SHEET = null, UNLISTEN = null, V7MOD = null;
 
 export default {
   title: 'Money',
   controls: ['mode'],
   render(el, ctx) {
+    /* the new look has its own page (money7.js, which keeps the owner guard before any read); the old look below is unchanged */
+    if (isV7()) { ++TICKET; ALIVE = false; import('./money7.js').then(M => { V7MOD = M; M.renderMoney7(el, ctx); }); return; }
     addStyles('mn-css', CSS); abStyle();
     const my = ++TICKET;
     ALIVE = true;
@@ -94,6 +98,8 @@ export default {
       const opts = monthOptions(st.econ, st.month);
       const pick = select({ value: st.month, options: opts.length ? opts : [{ value: st.month, label: monthName(st.month) }], label: 'Month', onChange: v => { st.month = v; setParam('month', v === thisMonth() ? null : v); run(); } });
       const bar = tabs(TABS, st.tab, id => { st.tab = id; setParam('tab', id === TABS[0].id ? null : id); drawPanel(); if (id === 'billing' && !Object.keys(st.answers).length) run(); }, { label: 'Money sections', controls: 'mn-panel' });
+      /* the new look: no stamp (staleStamp draws nothing); the oldest read goes to the top bar's one Refresh */
+      if (isV7()) { const failed = Object.values(st.answers || {}).some(a => a && a.state === 'error'); const src = [headSource({ id: 'money', name: 'Stripe, Ledger and costs', asOf: oldestAsOf(st.answers) || st.asOf, error: failed ? 'failed' : null, shelf: SHELF.hourly })]; ctx.setHead({ title: 'Money', asOf: headAsOf(src), sources: src }); }
       swap(topEl, pick, bar, h('span', { class: 'sp' }), staleStamp({ asOf: st.asOf, busy: st.busy, onRefresh: () => { st.answers = {}; run({ fresh: true }); } }));
     }
 
@@ -208,7 +214,7 @@ export default {
         ]);
       const reading = rows.some(r => r.state === 'loading');
       const table = h('section', { class: 'ab-card' }, h('header', null, h('h3', null, 'Retainers'), h('p', null, 'From Stripe. A dash means no subscription is linked to the brand.'),
-        (t => (t ? h('p', { class: 'mn-stamp' }, 'Oldest read ' + relativeTime(t)) : null))(oldestAsOf(st.answers))),
+        (t => (t && !isV7() ? h('p', { class: 'mn-stamp' }, 'Oldest read ' + relativeTime(t)) : null))(oldestAsOf(st.answers))),
         brands.length ? h('div', { class: 'ab-scroll' }, h('table', { class: 'ab-t mn-t', 'aria-label': 'Retainers' }, h('thead', null, head), h('tbody', null, rows.map(row))))
           : h('div', { style: { padding: '0 20px 16px' } }, empty({ title: 'No brands', text: 'There are no brands on this account yet.', icon: 'wallet' })),
         h('div', { class: 'mn-foot' }, h('span', null, rows.filter(r => r.state === 'ok').length + ' of ' + rows.length + ' linked'), h('span', { class: 'sp' }), oldLink('Move a billing day in the current ' + APP_NAME)));
@@ -238,6 +244,7 @@ export default {
   cleanup() {
     ALIVE = false;
     TICKET++;
+    if (V7MOD) V7MOD.cleanupMoney7();
     if (UNLISTEN) { UNLISTEN(); UNLISTEN = null; }
     if (SHEET) { try { SHEET.close(true); } catch {} SHEET = null; }
   },

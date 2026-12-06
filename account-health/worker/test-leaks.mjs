@@ -34,9 +34,12 @@ db.exec(`CREATE TABLE IF NOT EXISTS tw_ad_attr (act_id TEXT, date TEXT, ad_id TE
 db.exec(`CREATE TABLE IF NOT EXISTS ad_creative (ad_id TEXT PRIMARY KEY, json TEXT, fetched_at TEXT)`);
 db.exec(`INSERT INTO ads (act_id, ad_id, name, adset_id) VALUES ('act_77', 'ad1', 'Broad ad', 'as1'), ('act_77', 'ad2', 'Other ad', 'as2')`);
 db.exec(`INSERT INTO ad_creative (ad_id, json, fetched_at) VALUES ('ad1', '{"link":"https://test.com/products/a?utm=x"}', '2026-10-12')`);
-for (let i = 0; i < 7; i++) { run(`INSERT INTO ad_daily (act_id, ad_id, date, spend, impressions, link_clicks, reach) VALUES ('act_77', 'ad1', date('2026-10-12', ?1), 100, 10000, 250, 6000)`, `-${i} day`); run(`INSERT INTO ad_daily (act_id, ad_id, date, spend, impressions, link_clicks, reach) VALUES ('act_77', 'ad2', date('2026-10-12', ?1), 50, 10000, 80, 7000)`, `-${i} day`); }
-db.exec(`INSERT INTO tw_ad_attr VALUES ('brand_x', '2026-10-10', 'ad1', 'fullFirstClick', 1400, 7, 'meta'), ('brand_x', '2026-10-10', 'ad1', 'lastPlatformClick', 700, 2, 'meta'), ('brand_x', '2026-10-01', 'g', 'lastPlatformClick', 1500, 10, 'google')`);
 const YDAY = new Date(Date.now() - 864e5).toISOString().slice(0, 10);   // the leak window always ends yesterday
+/* Meta and Triple Whale rows sit in the week before yesterday (they were pinned to Oct 12, 2026, the day this was written,
+   and aged out of the leak window a week later). */
+const DAY = n => new Date(Date.parse(YDAY + 'T12:00:00Z') - n * 864e5).toISOString().slice(0, 10);
+for (let i = 0; i < 7; i++) { run(`INSERT INTO ad_daily (act_id, ad_id, date, spend, impressions, link_clicks, reach) VALUES ('act_77', 'ad1', date(?2, ?1), 100, 10000, 250, 6000)`, `-${i} day`, YDAY); run(`INSERT INTO ad_daily (act_id, ad_id, date, spend, impressions, link_clicks, reach) VALUES ('act_77', 'ad2', date(?2, ?1), 50, 10000, 80, 7000)`, `-${i} day`, YDAY); }
+db.exec(`INSERT INTO tw_ad_attr VALUES ('brand_x', '${DAY(2)}', 'ad1', 'fullFirstClick', 1400, 7, 'meta'), ('brand_x', '${DAY(2)}', 'ad1', 'lastPlatformClick', 700, 2, 'meta'), ('brand_x', '${DAY(11)}', 'g', 'lastPlatformClick', 1500, 10, 'google')`);
 for (let i = 0; i < 30; i++) run(`INSERT INTO tw_daily (act_id, date, metric, value) VALUES ('brand_x', date(?2, ?1), 'totalOrders', 10)`, `-${i} day`, YDAY);
 
 /* ---------- the mocked outside world ---------- */

@@ -3,8 +3,9 @@
  * daily caps, the Supply proxy for a brand's own stock changes, and the auth changes in both workers. Drives the REAL account-health and profit
  * workers in node against an in-memory SQLite (node:sqlite), the profit worker's AUTH binding wired to the
  * account-health worker exactly as in production (no SESSION_SECRET on profit), Google and Gmail mocked.
- *   node test-clients.mjs      (from account-health/worker)
+ *   node test-clients.mjs      (from account-health/worker; it loads ./stubwasm.mjs itself, so src/standingimg.js's .wasm import works in node)
  */
+import './stubwasm.mjs';
 import { DatabaseSync } from 'node:sqlite';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -134,6 +135,63 @@ await check('/api/me says who: client (with brands, every old switch reading on)
   assert.equal((await ah(OWNER, 'GET', '/api/me')).j.role, 'owner');
 });
 
+await check('/api/me says access: viewer for a view only teammate (2026-12-01 audit, ISO-2), and nothing for team, owner or a client', async () => {
+  const VIEWER = mint('radhesh@go-mobius-digital.com');
+  setSetting('userRoles', { 'radhesh@go-mobius-digital.com': 'viewer' });
+  const v = await ah(VIEWER, 'GET', '/api/me');
+  assert.equal(v.status, 200); assert.equal(v.j.role, 'team'); assert.equal(v.j.access, 'viewer');
+  for (const t of [TEAM, OWNER, CLIENT]) assert.ok(!('access' in (await ah(t, 'GET', '/api/me')).j));
+  assert.equal((await ah(VIEWER, 'POST', '/api/notes', { text: 'x' })).status, 403, 'the server still refuses its writes');
+  setSetting('userRoles', {});
+});
+
+await check('client goals in v6 (Cole 2026-11-26): its own brand.save and rules.save, in the bodies v6 sends, land in the Change Log as the client; another brand is refused', async () => {
+  const log = () => db.prepare(`SELECT actor, event_type, act_id, summary FROM activities WHERE event_type = 'client_change' ORDER BY rowid DESC LIMIT 1`).get();
+  const n0 = db.prepare(`SELECT COUNT(*) n FROM activities WHERE event_type = 'client_change'`).get().n;
+  /* brand.save: PUT /api/accounts/<brand> { act, target_roas } (pages/settings/model.js goalWrites) */
+  const own = await ah(CLIENT, 'PUT', '/api/accounts/brand_alpha', { act: 'brand_alpha', target_roas: 3.1 });
+  assert.equal(own.status, 200, JSON.stringify(own.j));
+  let row = log();
+  assert.ok(row && /\(client\)$/.test(row.actor) && /Nick|nick@alpha\.com/.test(row.actor), JSON.stringify(row));
+  assert.match(row.summary, /changed/);
+  assert.equal((await ah(CLIENT, 'PUT', '/api/accounts/brand_beta', { act: 'brand_beta', target_roas: 9 })).status, 403, 'another brand by path');
+  assert.equal((await ah(CLIENT, 'PUT', '/api/accounts/brand_alpha', { act: 'brand_beta', target_roas: 9 })).status, 403, 'another brand in the body');
+  assert.equal((await ah(CLIENT, 'PUT', '/api/accounts/brand_alpha', { id: 'brand_alpha', target_roas: 3 })).status, 403, 'an id key is not a brand field (why v6 sends act)');
+  assert.equal((await ah(CLIENT, 'PUT', '/api/accounts/brand_alpha', { act: 'brand_alpha', slack_channel: 'C0X' })).status, 403, 'only the goal fields');
+  /* rules.save: PUT /api/brand/rules { act, rules } on the profit worker */
+  const rules = await pf(CLIENT, 'PUT', '/api/brand/rules', { act: 'brand_alpha', rules: { cr_min_days: 4 } });
+  assert.equal(rules.status, 200, JSON.stringify(rules.j));
+  row = log();
+  assert.ok(row && /\(client\)$/.test(row.actor), JSON.stringify(row));
+  assert.equal((await pf(CLIENT, 'PUT', '/api/brand/rules', { act: 'brand_beta', rules: { cr_min_days: 9 } })).status, 403);
+  assert.equal((await pf(CLIENT, 'PUT', '/api/brand/rules?act=brand_alpha', { act: 'brand_beta', rules: { cr_min_days: 9 } })).status, 403);
+  assert.equal(db.prepare(`SELECT COUNT(*) n FROM activities WHERE event_type = 'client_change'`).get().n, n0 + 2, 'one Change Log row per saved change, none for a refused one');
+  assert.notEqual(db.prepare(`SELECT target_roas FROM brands WHERE id = 'brand_beta'`).get()?.target_roas, 9, 'beta untouched');
+});
+
+await check('See as client (2026-12-01 recheck): the preview session lasts two hours, reads, never writes on either worker, and does not stamp the client as seen', async () => {
+  const p = await ah(OWNER, 'POST', '/api/clients/preview', { email: 'nick@alpha.com' });
+  assert.equal(p.status, 200, JSON.stringify(p.j)); assert.equal(p.j.preview, true);
+  assert.ok(p.j.exp > Date.now() && p.j.exp <= Date.now() + 2 * 3600e3 + 5e3, 'two hours, not thirty days');
+  assert.equal((await ah(TEAM, 'POST', '/api/clients/preview', { email: 'nick@alpha.com' })).status, 403, 'the owner only');
+  const PV = p.j.token;
+  const users = getSetting('clientUsers'); const seenBefore = users['nick@alpha.com'].last_seen || null;
+  delete users['nick@alpha.com'].last_seen; setSetting('clientUsers', users);
+  const me = await ah(PV, 'GET', '/api/me');
+  assert.equal(me.status, 200); assert.equal(me.j.role, 'client'); assert.equal(me.j.preview, true);
+  assert.ok(!getSetting('clientUsers')['nick@alpha.com'].last_seen, 'a preview is not the client opening Locus');
+  assert.equal((await ah(PV, 'GET', '/api/accounts')).status, 200, 'it reads');
+  assert.notEqual((await pf(PV, 'GET', '/api/brand?act=brand_alpha')).status, 403, 'it reads on the profit worker');
+  for (const [w, m, path, body] of [['ah', 'POST', '/api/notes', { act: 'brand_alpha', text: 'x', page: '#/' }], ['ah', 'PUT', '/api/clients/me', { name: 'x' }],
+    ['pf', 'PUT', '/api/brand/rules', { act: 'brand_alpha', rules: {} }], ['ah', 'POST', '/api/production/decide', { act: 'brand_alpha', id: 'x', decision: 'approve' }]]) {
+    const r = await call(w, PV, m, path, body);
+    assert.equal(r.status, 403, `${m} ${path}: ${JSON.stringify(r.j)}`); assert.match(r.j.error, /See as client only looks/);
+  }
+  /* the client's own login is untouched by it */
+  assert.equal((await ah(CLIENT, 'GET', '/api/me')).j.preview, undefined);
+  if (seenBefore) { const u = getSetting('clientUsers'); u['nick@alpha.com'].last_seen = seenBefore; setSetting('clientUsers', u); }
+});
+
 /* 2026-11-05 audit: EVERY rule that names a brand refuses another brand's id, in the query and in the body, before any
    handler runs (half the rules had no line of their own). One sweep over CLIENT_RULES, so a new rule is covered too. */
 await check('every brand-scoped client rule refuses another brand (query and body)', async () => {
@@ -156,6 +214,30 @@ await check('brand/tag takes only the brand\'s own ads; social follows ride the 
   assert.equal((await pf(CLIENT, 'POST', '/api/brand/tag', { act: 'brand_alpha', ad_id: '9002' })).status, 403, 'single ad_id too');
   assert.ok(passed(await ran('pf', CLIENT, 'POST', '/api/brand/tag', { act: 'brand_alpha', ad_ids: ['9001'] })), 'own ad');
   assert.ok(CLIENT_RULES.find(r => r.m === 'POST' && r.p === '/api/social/follow').cap, 'follow is capped');
+});
+
+await check('v6 Brand settings (2026-12-01): a client reads its own Shopify connection and store source, never another brand or a store that matched no brand', async () => {
+  db.exec(`INSERT INTO p_shopify (shop, act_id, access_token, scopes) VALUES ('alpha-golf.myshopify.com', 'brand_alpha', 'shpat_alpha', 'read_orders'),
+    ('beta-socks.myshopify.com', 'brand_beta', 'shpat_beta', 'read_orders'), ('stray-store.myshopify.com', NULL, 'shpat_stray', 'read_orders')`);
+  try {
+    const team = await pf(OWNER, 'GET', '/api/connections');
+    assert.equal(team.status, 200, JSON.stringify(team.j));
+    assert.deepEqual(team.j.clients.map(c => c.act_id).sort(), ['brand_alpha', 'brand_beta']);
+    assert.equal(team.j.unmatched.length, 1, 'the team still sees the store that matched no brand');
+    const c = await pf(CLIENT, 'GET', '/api/connections');
+    assert.equal(c.status, 200, JSON.stringify(c.j));
+    assert.deepEqual(c.j.clients.map(x => x.act_id), ['brand_alpha']);
+    assert.equal(c.j.clients[0].status, 'connected');
+    assert.deepEqual(c.j.unmatched, []);
+    const text = JSON.stringify(c.j);
+    for (const leak of ['beta-socks', 'stray-store', 'shpat_']) assert.ok(!text.includes(leak), leak + ' reached the client');
+    const own = await pf(CLIENT, 'GET', '/api/store-source?act=brand_alpha&days=30');
+    assert.equal(own.status, 200, JSON.stringify(own.j));
+    assert.equal(own.j.act, 'brand_alpha');
+    for (const other of ['brand_beta', 'act_222', 'all']) assert.equal((await pf(CLIENT, 'GET', `/api/store-source?act=${other}&days=30`)).status, 403, other);
+    assert.equal((await pf(CLIENT, 'GET', '/api/store-source')).status, 403, 'no brand named');
+    assert.equal((await pf(CLIENT, 'PUT', '/api/store-source', { act: 'brand_alpha', mode: 'shopify' })).status, 403, 'the setting stays the owner');
+  } finally { db.exec(`DELETE FROM p_shopify`); }
 });
 
 /* THE BRAND EDITION: every page a single brand has answers a client for its own brand. */
@@ -212,7 +294,7 @@ await check('the agency edition stays the agency\'s: every agency-only route is 
     ['ah', 'PUT', '/api/onboard/budget', { act: 'brand_alpha', amount: 1 }], ['ah', 'POST', '/api/onboard/billing', { act: 'brand_alpha', release: 'in_1' }], ['pf', 'GET', '/api/brief-note?act=brand_alpha'], ['ah', 'GET', '/api/calendar/client-preview'], ['ah', 'GET', '/api/smoke'], ['ah', 'GET', '/api/meta-access'],
     ['ah', 'GET', '/api/google/ads-accounts'], ['ah', 'GET', '/api/tiktok/status'], ['ah', 'GET', '/api/atria/status'], ['ah', 'GET', '/api/frame/status'], ['pf', 'GET', '/api/slack-channels'],
     ['ah', 'GET', '/api/share/slack?act=brand_alpha'], ['pf', 'GET', '/api/hub/command?act=all'], ['pf', 'GET', '/api/hub/command?act=brand_alpha'], ['pf', 'GET', '/api/amb/overview'],
-    ['pf', 'GET', '/api/brand/overview'], ['pf', 'GET', '/api/connections'], ['ah', 'GET', '/api/slack-identity'],
+    ['pf', 'GET', '/api/brand/overview'], ['ah', 'GET', '/api/slack-identity'], ['pf', 'PUT', '/api/store-source', { act: 'brand_alpha', mode: 'tw' }],
     ['ah', 'PUT', '/api/settings', { briefHour: 3 }], ['ah', 'PUT', '/api/team', { email: 'x@y.com' }], ['ah', 'POST', '/api/clients/invite', { emails: ['a@b.com'], brands: ['brand_alpha'] }],
     ['ah', 'POST', '/api/clients/remove', { email: 'nick@alpha.com' }], ['ah', 'POST', '/api/report-send', { act: 'brand_alpha' }], ['pf', 'POST', '/api/brief-send', { act: 'brand_alpha' }],
     ['pf', 'POST', '/api/brief-draft', { act: 'brand_alpha' }], ['pf', 'PUT', '/api/brief-text', { act: 'brand_alpha', text: 'x' }], ['pf', 'POST', '/api/report-generate', { act: 'brand_alpha' }],
@@ -273,7 +355,52 @@ await check('writes: a client changes its own brand through the team\'s routes, 
   assert.equal((await ah(CLIENT, 'POST', '/api/meta/write', { act: 'brand_beta', kind: 'pause', object: '1' })).status, 403);
   assert.equal((await ah(CLIENT, 'POST', '/api/klaviyo/write', { act: 'brand_beta' })).status, 403);
   assert.equal((await ah(CLIENT, 'POST', '/api/google/write', { act: 'brand_beta' })).status, 403);
-  assert.ok(passed(await ran('ah', CLIENT, 'POST', '/api/meta/write', { act: 'brand_alpha', kind: 'pause', object: '1' })), 'its own brand reaches the propose step');
+  /* 2026-12-01 (WRITES-8): a real Meta write is the team's even on the client's own brand; a dry run still reaches the propose step */
+  assert.equal((await ah(CLIENT, 'POST', '/api/meta/write', { act: 'brand_alpha', kind: 'pause', object: '1' })).status, 403);
+  assert.ok(passed(await ran('ah', CLIENT, 'POST', '/api/meta/write', { act: 'brand_alpha', kind: 'pause', object: '1', dry: true })), 'its own brand\'s dry run reaches the propose step');
+});
+
+await check('WRITES-8 (Cole 2026-12-01): no client login writes to Meta or Google at the server, full access included; reads and approvals still work', async () => {
+  const BG = await import('./src/brandguard.js');
+  const MW = { act: 'brand_alpha', kind: 'pause', level: 'ad', object: '9001', reason: 'test' };
+  const writes = [
+    ['meta.write', 'POST', '/api/meta/write', { ...MW, expect: { status: 'ACTIVE' } }],
+    ['meta.undo', 'POST', '/api/meta/undo', { act: 'brand_alpha', write: 'mw_x' }],
+    ['launch.create', 'POST', '/api/launch/create', { act: 'brand_alpha', studio_ad: 'x', adset: '1' }],
+    ['launch prep (uploads a video)', 'POST', '/api/launch/prep', { act: 'brand_alpha', studio_ad: 'x' }],
+    ['launch preview (uploads a video)', 'POST', '/api/launch/preview', { act: 'brand_alpha', studio_ad: 'x', adset: '1' }],
+    ['buyer.decision', 'POST', '/api/buyer-list/decision', { act: 'brand_alpha', object: '9001', action: 'cut', decision: 'yes' }],
+    ['buyer.decide', 'POST', '/api/buyer-list/decide', { act: 'brand_alpha', id: 'x', decision: 'mine' }],
+    ['adtags.apply', 'POST', '/api/adtags/apply', { act: 'brand_alpha', platform: 'meta', ids: ['9001'], dry: false }],
+    ['google.suffix', 'POST', '/api/google/write', { act: 'brand_alpha', kind: 'url_suffix', dry: false, expect: { final_url_suffix: '' } }],
+    ['google campaign', 'POST', '/api/google/write', { act: 'brand_alpha', kind: 'pause', object: '1' }],
+    ['leaks.apply', 'POST', '/api/leaks/apply', { act: 'brand_alpha', id: 'x' }],
+    ['leaks.undo', 'POST', '/api/leaks/undo', { act: 'brand_alpha', id: 'x' }],
+  ];
+  for (const [name, m, p, body] of writes) {
+    const r = await ah(CLIENT, m, p, body);
+    assert.equal(r.status, 403, name);
+    assert.equal(r.j.error, BG.CLIENT_AD_WRITE_NO, name + ' says the team makes the change');
+  }
+  /* dry: true opens only the two routes that honor it; the rest ignore dry and would write, so they stay shut */
+  for (const [name, m, p, body] of writes.filter(([, , p]) => !['/api/meta/write', '/api/google/write'].includes(p))) {
+    const r = await ah(CLIENT, m, p, { ...body, dry: true });
+    assert.equal(r.status, 403, name + ' with dry: true');
+    assert.equal(r.j.error, BG.CLIENT_AD_WRITE_NO, name + ' with dry: true');
+  }
+  /* the batch load routes are not client routes at all */
+  assert.equal((await ah(CLIENT, 'POST', '/api/launch/batch-create', { act: 'brand_alpha', card_id: 'x', adset: '1', ads: [] })).status, 403);
+  /* reads, dry runs and approvals still open for the same full access client */
+  for (const [m, p, body] of [['GET', '/api/buyer-list?act=brand_alpha'], ['GET', '/api/meta/live?act=brand_alpha'],
+    ['POST', '/api/meta/write', { ...MW, dry: true }], ['GET', '/api/activities?act=brand_alpha'],
+    ['POST', '/api/production/decide', { id: 'nope', ok: true }], ['POST', '/api/buyer-list/state', { act: 'brand_alpha', object: '9001', action: 'cut', status: 'done', name: 'x' }]]) {
+    const r = await ran('ah', CLIENT, m, p, body);
+    assert.ok(passed(r), `${m} ${p} still opens: ${JSON.stringify(r.j).slice(0, 160)}`);
+    assert.notEqual(r.j && r.j.error, BG.CLIENT_AD_WRITE_NO, `${m} ${p}`);
+  }
+  /* the team is not touched by this rule */
+  const team = await ran('ah', TEAM, 'POST', '/api/meta/write', MW);
+  assert.notEqual(team.j && team.j.error, BG.CLIENT_AD_WRITE_NO);
 });
 
 await check('the scrub: Slack channel ids, report config and the team\'s notes never reach a client; costs and margins now do', async () => {
@@ -511,6 +638,36 @@ await check('profit worker now SEES who is asking: a limited teammate is held to
   setSetting('userBrands', {});
 });
 
+await check('v6 writes audit (2026-12-01): WRITES-10 a limited teammate is brand-checked on PUT /api/accounts/<brand>; WRITES-5 a real Google URL suffix write is the owner\'s', async () => {
+  setSetting('userBrands', { 'ahsan@go-mobius-digital.com': ['brand_beta'] });
+  const other = await ah(TEAM, 'PUT', '/api/accounts/brand_alpha', { target_cpa: 41 });
+  assert.equal(other.status, 403); assert.match(other.j.error, /do not have access/);
+  for (const p of ['/api/accounts/brand_alpha/', '/api/accounts/brand_alpha//', '/api/accounts/%zz']) {
+    const r = await ah(TEAM, 'PUT', p, { target_cpa: 41 });
+    assert.equal(r.status, 403, p + ' is refused, not let through or thrown');
+  }
+  const own = await ran('ah', TEAM, 'PUT', '/api/accounts/brand_beta', { target_cpa: 41 });
+  assert.ok(passed(own), JSON.stringify(own));
+  setSetting('userBrands', {});
+  const team = await ah(TEAM, 'POST', '/api/google/write', { act: 'brand_alpha', kind: 'url_suffix', dry: false, expect: { final_url_suffix: '' } });
+  assert.equal(team.status, 403); assert.match(team.j.error, /Only the owner/);
+  const dry = await ran('ah', TEAM, 'POST', '/api/google/write', { act: 'brand_alpha', kind: 'url_suffix', dry: true });
+  assert.ok(!/Only the owner/.test(JSON.stringify(dry.j)), 'a dry run is still the team\'s');
+  const owner = await ran('ah', OWNER, 'POST', '/api/google/write', { act: 'brand_alpha', kind: 'url_suffix', dry: false, expect: { final_url_suffix: '' } });
+  assert.ok(!/Only the owner/.test(JSON.stringify(owner.j)), JSON.stringify(owner.j));
+});
+
+await check('WRITES-21 (2026-12-01): hands off is the owner\'s switch at the server; a teammate\'s goals save that keeps it passes', async () => {
+  db.exec(`UPDATE brands SET goals_json = '{"mer":2.5}' WHERE id = 'brand_beta'`);
+  const t = await ah(TEAM, 'PUT', '/api/accounts/brand_beta', { goals: { mer: 2.5, hands_off: true } });
+  assert.equal(t.status, 403); assert.match(t.j.error, /Only the owner/);
+  const keep = await ran('ah', TEAM, 'PUT', '/api/accounts/brand_beta', { goals: { mer: 2.6 } });
+  assert.ok(passed(keep) && !/Only the owner/.test(JSON.stringify(keep.j)), JSON.stringify(keep.j));
+  const o = await ran('ah', OWNER, 'PUT', '/api/accounts/brand_beta', { goals: { mer: 2.6, hands_off: true } });
+  assert.ok(passed(o) && !/Only the owner/.test(JSON.stringify(o.j)), JSON.stringify(o.j));
+  db.exec(`UPDATE brands SET goals_json = '{}' WHERE id = 'brand_beta'`);
+});
+
 await check('inviting: owner only, Mobius emails refused, the email goes only on approval, no switches, remove works', async () => {
   assert.equal((await ah(TEAM, 'GET', '/api/clients')).status, 200, 'the team can see the list');
   assert.equal((await ah(TEAM, 'POST', '/api/clients/invite', { emails: 'x@y.com', brands: ['brand_alpha'] })).status, 403, 'only Cole invites');
@@ -572,7 +729,8 @@ await check('invite links (2026-11-06): any Google account claims an invite once
 
 await check('the 2026-10-27 audit: act_id alone is written back as act (no fall-through to every brand), an upload-typed body is refused off the upload routes, Creators / Today\'s calls / Social routes a client opens answer', async () => {
   /* act_id only: the calendar used to answer every brand's dates (its handler reads `act`). */
-  const cal = await ah(CLIENT, 'GET', '/api/calendar?act_id=brand_alpha');
+  /* A fixed window: the fixture dates are in Nov 2026 and the default window (today - 21 days) would age them out. */
+  const cal = await ah(CLIENT, 'GET', '/api/calendar?act_id=brand_alpha&from=2026-10-01&to=2026-12-31');
   assert.equal(cal.status, 200, JSON.stringify(cal.j));
   const items = cal.j.items || cal.j.events || [];
   assert.ok(items.some(e => e.name === 'Alpha drop'), 'its own date is there');
@@ -1268,6 +1426,54 @@ await check('sign-in links point at Locus v6, onboarding stays on v5 (2026-12-01
   const { LOCUS_URL, ONBOARD_URL } = await import('./src/clients.js');
   assert.ok(LOCUS_URL.endsWith('/profit/v6/'), LOCUS_URL);
   assert.ok(ONBOARD_URL.endsWith('/profit/v5/'), ONBOARD_URL);
+});
+
+/* ---------------- the 2026-12-01 isolation audit (ISO-3, ISO-5, ISO-9, ISO-12) ---------------- */
+await check('ISO-5: /api/accounts gives a client no meta_available (the agency\'s unclaimed ad accounts, any id prefix); the owner keeps it', async () => {
+  db.exec(`INSERT OR IGNORE INTO accounts (act_id, name) VALUES ('demo_harborline', 'Harborline Supply'), ('act_999', 'Unclaimed Co')`);
+  const own = await ah(OWNER, 'GET', '/api/accounts');
+  assert.equal(own.status, 200, JSON.stringify(own.j));
+  assert.ok((own.j.meta_available || []).some(a => a.act_id === 'demo_harborline'), 'the owner still sees the unclaimed list');
+  const c = await ah(CLIENT, 'GET', '/api/accounts');
+  assert.equal(c.status, 200, JSON.stringify(c.j));
+  assert.ok(!('meta_available' in c.j), 'a client got meta_available');
+  assert.ok(!('lastDiscover' in c.j));
+  assert.ok(!JSON.stringify(c.j).includes('Harborline') && !JSON.stringify(c.j).includes('Unclaimed Co'), 'another account name reached a client');
+  db.exec(`DELETE FROM accounts WHERE act_id IN ('demo_harborline', 'act_999')`);
+});
+
+await check('ISO-3: a client reads ad pictures only with its brand named, and v6 metrics.js names it', async () => {
+  const bare = await ah(CLIENT, 'GET', '/api/ad-creatives?ads=9001');
+  assert.equal(bare.status, 403, 'the rule needs a brand'); assert.match(bare.j.error, /Pick your brand/);
+  assert.ok(passed(await ran('ah', CLIENT, 'GET', '/api/ad-creatives?ads=9001&act=brand_alpha')), 'its own ad with its brand');
+  assert.equal((await ah(CLIENT, 'GET', '/api/ad-creatives?ads=9002&act=brand_alpha')).status, 403, 'another brand\'s ad under its own brand');
+  const line = fs.readFileSync(path.join(root, 'profit', 'v6', 'metrics.js'), 'utf8').split('\n').find(l => l.includes('/api/ad-creatives?ads='));
+  assert.ok(line && /&act=\$\{enc\(session\(\)\.brand\.id\)\}/.test(line), 'v6 adCreatives sends &act=<brand id>');
+});
+
+await check('ISO-9: a failed read of the client list is a 503 for a non-team login, never "not a client"; team and owner are not held', async () => {
+  /* The same DB with the clientUsers read failing the way D1 does when it is overloaded. */
+  const failing = { ...DB, prepare(sql) { const st = DB.prepare(sql); const bind = st.bind.bind(st); st.bind = (...a) => { bind(...a); if (/FROM settings WHERE key/.test(sql) && a[0] === 'clientUsers') st.first = async () => { throw new Error('D1 DB is overloaded'); }; return st; }; return st; } };
+  const env = { ...ahEnv, DB: failing };
+  const get = async (tok, p) => { const r = await AH.fetch(new Request('https://ah.test' + p, { headers: { Authorization: 'Bearer ' + tok } }), env, ctx); let j = null; try { j = await r.json(); } catch {} return { status: r.status, j }; };
+  const c = await get(CLIENT, '/api/accounts');
+  assert.equal(c.status, 503, JSON.stringify(c.j)); assert.match(c.j.error, /could not check your access/);
+  assert.equal((await get(CLIENT, '/api/brands')).status, 503);
+  assert.equal((await get(OWNER, '/api/accounts')).status, 200, 'the owner never reads the client list');
+  assert.notEqual((await get(TEAM, '/api/accounts')).status, 503, 'a teammate on the domain never reads the client list');
+  const { brandsFor } = await import('./src/brandguard.js');
+  const only = await brandsFor(env, 'nick@alpha.com');
+  assert.ok(only instanceof Set && only.size === 0, 'brandsFor answers no brands, never null (= every brand)');
+  assert.equal((await ah(CLIENT, 'GET', '/api/accounts')).status, 200, 'the same login works when the read works');
+});
+
+await check('ISO-12: the engine\'s client lists match brandguard.js (Get started hold, setup, look and approve)', async () => {
+  const bg = await import('./src/brandguard.js');
+  const src = fs.readFileSync(path.join(root, 'engine', 'worker', 'src', 'platform', 'access.js'), 'utf8');
+  const setOf = name => { const m = new RegExp(`const ${name} = new Set\\(\\[([\\s\\S]*?)\\]\\)`).exec(src); assert.ok(m, name); return [...m[1].matchAll(/'([^']+)'/g)].map(x => x[1]).sort(); };
+  assert.deepEqual(setOf('SETUP_MAY'), [...bg.SETUP_MAY].sort(), 'SETUP_MAY');
+  assert.deepEqual(setOf('READONLY_CLIENT_MAY'), [...bg.READONLY_CLIENT_MAY].sort(), 'READONLY_CLIENT_MAY');
+  assert.deepEqual(setOf('ONB_MAY'), bg.CLIENT_RULES.filter(r => r.onb && r.p).map(r => `${r.m} ${r.p}`).sort(), 'ONB_MAY = the onb: true rules');
 });
 
 globalThis.fetch = realFetch;

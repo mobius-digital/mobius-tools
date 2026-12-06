@@ -30,6 +30,23 @@ export const said = text => (text ? text + ' ' : '') + (isSample() ? 'Sample: no
 
 /* the address after '?' in the hash, kept with replaceState (the router does not redraw for it) */
 export const query = () => new URLSearchParams(String(location.hash).split('?')[1] || '');
+
+/** WRITES-15: the Approve all toast from the worker's answer ({ count, all_approved, moved }), never fixed text. */
+export function approveAllWords(x) {
+  const n = x && x.count ? x.count : 0;
+  const head = n === 1 ? '1 ad approved.' : n ? n + ' ads approved.' : 'Approved.';
+  if (x && x.moved) return head + ' The card moved to Ready.';
+  if (x && x.all_approved) return head + ' Every ad on the card is approved.';
+  return head + ' Some ads still wait, so the card stays in Review.';
+}
+/** WRITES-16: the worker saves a note and tells the people named after it answers ({ later: true }), so the toast
+    says what will happen when the note names someone, and what did happen when the answer lists them. */
+export function commentWords(x, text = '') {
+  if (x && x.mentions && x.mentions.length) return 'Note added. The people named were told in Slack.';
+  if (x && x.later && /@\w/.test(String(text))) return 'Note added. The people named get a Slack message.';
+  return 'Note added.';
+}
+
 export function setParam(k, v) {
   const [path, q] = String(location.hash || '#/').split('?');
   const p = new URLSearchParams(q || '');
@@ -167,8 +184,8 @@ export function openCard(ctx, card, { act, today, team = [], canWrite = false, o
         await run(sendB, 'prod.send', { id, what }, 'Sent. It is waiting on the client.');
       } });
     const allB = c.board === 'review' && waiting > 1 ? button('Approve all ' + waiting, { kind: 'primary', icon: 'check', onClick: async () => {
-      if (!(await confirm({ title: 'Approve all ' + waiting + ' ads?', text: (c.needs_client ? 'It is waiting on the client. Approving here answers for them. ' : '') + 'Every ad still waiting is approved and the card moves to Ready.', yes: 'Approve all' }))) return;
-      await run(allB, 'prod.decide', { id, all: true }, 'Every ad is approved. The card moved to Ready.');
+      if (!(await confirm({ title: 'Approve all ' + waiting + ' ads?', text: (c.needs_client ? 'It is waiting on the client. Approving here answers for them. ' : '') + 'Every ad still waiting is approved. Once every ad on the card is approved, it moves to Ready.', yes: 'Approve all' }))) return;
+      await run(allB, 'prod.decide', { id, all: true }, approveAllWords);
     } }) : null;
     /* one Load at a time: a second press (or a double click) while the Load step is up does nothing */
     const loadB = c.board === 'ready' ? button('Load into Meta', { kind: 'primary', icon: 'meta', onClick: () => {
@@ -208,7 +225,7 @@ export function openCard(ctx, card, { act, today, team = [], canWrite = false, o
         const text = ta.value.trim();
         if (!text) { ta.focus(); toast('Write the note first.'); return; }
         state.note = '';
-        const r = await run(post, 'prod.comment', { id: card.id, body: text }, x => (x && x.mentions && x.mentions.length ? 'Note added. The people named were told in Slack.' : 'Note added.'));
+        const r = await run(post, 'prod.comment', { id: card.id, body: text }, x => commentWords(x, text));
         if (!r) { state.note = text; paint(); }
       } });
       add = h('div', { class: 'ps-add' }, ta, h('div', { class: 'ps-acts' }, post));

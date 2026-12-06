@@ -48,11 +48,13 @@ const ICON = {
   carousel: p('M7 5h10v14H7zM3 7v10M21 7v10'),
   link: p('M10 14a4 4 0 0 0 5.66 0l3-3a4 4 0 0 0-5.66-5.66l-1 1M14 10a4 4 0 0 0-5.66 0l-3 3a4 4 0 0 0 5.66 5.66l1-1'),
   external: p('M14 4h6v6M20 4l-9 9M18 14v6H4V6h6'),
+  copy: p('M9 9h11v11H9zM5 15H4V4h11v1'),
   info: '<circle cx="12" cy="12" r="9"/>' + p('M12 11v6M12 7.5v.5'),
   alert: p('M12 3l10 18H2zM12 10v5M12 18v.5'),
   lock: p('M7 11V8a5 5 0 0 1 10 0v3M5 11h14v9H5z'),
   plug: p('M9 3v5M15 3v5M6 8h12v3a6 6 0 0 1-12 0zM12 17v4'),
   clock: '<circle cx="12" cy="12" r="9"/>' + p('M12 7v5l3 2'),
+  pin: '<path d="M15 4l5 5-3 1-3.5 3.5L13 18l-7-7 4.5-.5L14 7z"/><path d="M9 15l-4.5 4.5"/>',
   drag: '<circle cx="9" cy="6" r="1.3"/><circle cx="15" cy="6" r="1.3"/><circle cx="9" cy="12" r="1.3"/><circle cx="15" cy="12" r="1.3"/><circle cx="9" cy="18" r="1.3"/><circle cx="15" cy="18" r="1.3"/>',
   sun: '<circle cx="12" cy="12" r="4"/>' + p('M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4'),
   moon: p('M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5z'),
@@ -99,7 +101,9 @@ export const BRAND_MARKS = {
 };
 /* Brands Simple Icons does not carry: a neutral chip with letters, named in full. Listed in ICONS.md as
    "needs official file" until the company's own SVG is in the repo. */
-const CHIPS = { triple_whale: ['TW', 'Triple Whale'], klaviyo: ['K', 'Klaviyo'], attentive: ['A', 'Attentive'] };
+const CHIPS = { klaviyo: ['K', 'Klaviyo'], attentive: ['A', 'Attentive'] };
+/* Triple Whale: a plain whale-tail glyph in the neutral chip, drawn here (not the company's artwork), named in full */
+const TW_GLYPH = '<title>Triple Whale</title>' + '<rect x=".75" y=".75" width="22.5" height="22.5" rx="6" fill="var(--surface-2)" stroke="var(--line-strong)" stroke-width="1.5"/>' + '<path d="M12 18.5v-5.2M12 13.3c-1.2-2.6-3.6-4-6.3-3.8.5 2.6 2.8 4.3 6.3 3.8Zm0 0c1.2-2.6 3.6-4 6.3-3.8-.5 2.6-2.8 4.3-6.3 3.8Z" fill="var(--ink-2)" stroke="var(--ink-2)" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round"/>';
 
 /* Black marks (TikTok, X) take the ink color so they read in dark mode. Snapchat's yellow sits on its own tile with
    the ghost in black, so it reads on a light page. */
@@ -129,7 +133,7 @@ const LOGO = {
   snapchat: () => markBody('snapchat'),
   youtube: () => markBody('youtube'),
   x: () => markBody('x'),
-  triple_whale: () => chipBody(...CHIPS.triple_whale),
+  triple_whale: () => TW_GLYPH,
   klaviyo: () => chipBody(...CHIPS.klaviyo),
   attentive: () => chipBody(...CHIPS.attentive),
   /* the app: worked out here; our own ember tile with the L */

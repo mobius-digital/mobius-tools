@@ -8,6 +8,7 @@
    Finish sends v6: true: nothing is posted to Slack and no model is called.
    The page has no load(): it loads inside render, so a newer saved read (lx:fresh) never redraws a call mid typing. */
 
+import { fixedLine } from '../../sources.js';
 import { h, ic, pill, addStyles, svgNode, swap } from '../../kit.js';
 import { block } from '../../kit/blocks.js';
 import { kpiTile } from '../../kit/tile.js';
@@ -23,15 +24,23 @@ import { goalFor } from '../../goals.js';
 import { localDate, windowFor, DEFAULT_TZ } from '../../window.js';
 import { datesLabel, NONE } from '../../fmt.js';
 import { sourceLogo } from '../../icons.js';
-import { session, brandBySlug } from '../../session.js';
+import { session, brandBySlug, can } from '../../session.js';
 import { isSample, settingNow, saveSetting } from '../../data.js';
 import { write, setWriter } from '../../write.js';
 import { bestAds, platformRows } from '../reports/model.js';
+import { generateReport, madeWords } from '../reports/panel.js';
 import { openCall, pollCall, tasksFor, boardFor, reportFor } from './reads.js';
 import { sampleWrite } from './sample.js';
 import { steps as stepList, stepAt, slugOf, BOXES, brandPath, topPath, textOp, rowOp, removeOp, boxKey, newRid, applyLocal, mergeRemote,
   finishPreview, clientBand, dueBy, taskCounts, boardColumns, queueAdd, afterSend, cleanLine, clockState, clockDefault, CLOCK_MINUTES, pager } from './model.js';
 import { CSS } from './styles.js';
+/* the v7 look (isV7, ?v7=1): a CSS layer, the clock and stepper, the figures line. Behavior is the same code below. */
+import { isV7 } from '../../look.js';
+import { pageAsk } from '../../kit/v7.js';
+import { MEET7_CSS } from './meeting7-css.js';
+import { clock7, stepper7 } from './clock7.js';
+import { answerLine, clock7State } from './meet7-model.js';
+import { typedLines } from './model.js';
 
 const POLL_MS = 4000, TEXT_MS = 600, RETRY_MS = 3000, CLAIM_MS = 2 * 60e3;
 const FROZEN_MODEL = 'tw_pixel';
@@ -62,13 +71,21 @@ const keepParked = (id, ops) => { try { if (ops && ops.length) sessionStorage.se
 const keep = (id, ops) => { try { if (ops && ops.length) sessionStorage.setItem(KEEP(id), JSON.stringify(ops)); else sessionStorage.removeItem(KEEP(id)); } catch {} };
 
 /** The page module for one kind of call ('team' | 'client'). */
+
+/** WRITES-26: the call's status after Reopen is the worker's answer (a Finish still running stays 'finishing'), never
+    assumed 'live'. An answer with no status (sample mode) is 'live'. */
+export const reopenedStatus = j => (j && typeof j.status === 'string' && j.status ? j.status : 'live');
+
 export function meetingPage(kind) {
   let C = null;
   return {
     title: kind === 'client' ? 'Client call' : 'Team meeting',
     controls: [],
+    /* the v7 attribution line: the call's numbers are Triple Whale, last platform click (FROZEN_MODEL) */
+    attrLine: fixedLine(FROZEN_MODEL),
     render(root, ctx) {
       addStyles('mt-css', CSS);
+      if (isV7()) addStyles('mt7-css', MEET7_CSS);
       C = controller(root, ctx, kind);
       C.start();
     },
@@ -83,7 +100,11 @@ function controller(root, ctx, kind) {
     paints: new Map(), cache: new Map(), act: null, today: localDate(DEFAULT_TZ), lastSaved: null, saveErr: null,
     parked: [], single: 0, saveSeq: 0, next: null,
   };
-  const page = h('div', { class: 'mt' });
+  const v7 = isV7();
+  const page = h('div', { class: 'mt' + (v7 ? ' l7 mt7' : '') });
+  /* v7 only: the head card (where we are + the clock, then the steps) and this call's decisions so far */
+  const whereEl = h('div', { class: 'mt7-where' }), decidedEl = h('section', { class: 'mt7-decided', 'aria-labelledby': 'mt7-dec-h' });
+  let answerEl = null;
   const headEl = h('div', { class: 'mt-head' }), pillsEl = h('nav', { class: 'mt-pills', 'aria-label': 'Steps' }), stepEl = h('div', { class: 'mt-step' }), footEl = h('div', { class: 'mt-foot mt-pager' });
   const clockSlot = h('div', { class: 'mt-clock-slot' });
   const saveEl = h('span', { class: 'mt-save', role: 'status', 'aria-live': 'polite' });
@@ -93,11 +114,15 @@ function controller(root, ctx, kind) {
   const finishing = () => !!(C.call && C.call.status === 'finishing');
   const staleFinish = () => finishing() && !C.finishingHere && Date.now() - Date.parse(C.call.updated_at || 0) > CLAIM_MS;
   const isClient = kind === 'client';
+  /* the report state chip: Reports says "Read drafted" (its read is drafted); in a meeting it reads as the report */
+  const chipWord = t => (v7 && t === 'Read drafted' ? 'Report drafted' : t);
 
   /* ---------- start ---------- */
   C.start = async () => {
     ctx.setHead({ title: isClient ? 'Client call' : 'Team meeting' });
     if (role === 'client') { root.append(empty({ title: 'The team\'s page', text: 'Meetings are run by the team.', icon: 'lock' })); return; }
+    /* a view only teammate: every box and button here writes (calls.state on each keystroke), so it gets the note */
+    if (!can(ctx.session)) { root.append(empty({ title: 'View only', text: 'Your login can look, not change things, and a meeting is all changes. Ask an admin on your team.', icon: 'lock' })); return; }
     if (isSample()) setWriter(sampleWrite);
     root.append(page);
     page.append(skeleton('tile', 4));
@@ -124,7 +149,8 @@ function controller(root, ctx, kind) {
     }
     C.steps = stepList(isClient ? 'client' : 'team', C.brands, C.act);
     C.step = stepAt(C.steps, query().get('step'));
-    swap(page, headEl, pillsEl, clockSlot, stepEl, footEl);
+    if (v7) swap(page, headEl, h('section', { class: 'mt7-top', 'aria-label': 'Where we are' }, h('div', { class: 'mt7-top-r' }, whereEl, clockSlot), pillsEl), stepEl, decidedEl, footEl);
+    else swap(page, headEl, pillsEl, clockSlot, stepEl, footEl);
     drawHead(); drawPills(); drawStep(); drawFoot();
     if (C.pending.length) flush();
     C.poll = setInterval(tick, POLL_MS);
@@ -136,6 +162,7 @@ function controller(root, ctx, kind) {
     /* typing still in its debounce is sent (or kept in this tab), never dropped */
     if (!C.stopped) fireTimers();
     C.stopped = true;
+    if (C.stepRO) C.stepRO.disconnect();
     clearInterval(C.poll); clearInterval(C.clockTimer); clearTimeout(C.retry);
     if (C.next) C.next.stop();
     document.removeEventListener('visibilitychange', onVis);
@@ -166,6 +193,18 @@ function controller(root, ctx, kind) {
     const present = h('button', { type: 'button', class: 'btn secondary sm mt-present-b', 'aria-pressed': String(document.body.classList.contains('mt-present')) }, ic('external'), 'Present');
     present.addEventListener('click', () => { const on = document.body.classList.toggle('mt-present'); present.setAttribute('aria-pressed', String(on)); present.lastChild.textContent = on ? 'End present' : 'Present'; });
     const b = isClient ? C.brands.find(x => x.act_id === C.act) : null;
+    if (v7) {
+      const ask = pageAsk({ q: 'Where are we in this meeting, and what did it decide?', a: ' ' });
+      answerEl = ask.querySelector('span');
+      swap(headEl, ask,
+        h('div', { class: 'mt7-meta' }, h('span', { class: 'mt-week' }, (isClient ? 'Client call, ' + (b ? b.name : '') + ', ' : 'Team meeting, ') + 'week of ' + weekLabel()),
+          finishing() ? pill('warn', staleFinish() ? 'Finish cut off' : 'Finishing') : null,
+          finished() ? pill('good', 'Finished ' + clock(C.call.finished_at) + (isClient ? '' : ' by ' + firstName(C.call.finished_by))) : null,
+          h('span', { class: 'sp' }), saveEl, present),
+        h('p', { class: 'mt-model' }, 'Numbers from each brand\'s weekly report as it will be sent. Spend from each platform. Sales credited by Triple Whale last platform click.'));
+      paintSave(); paintAnswer();
+      return;
+    }
     swap(headEl, 
       h('h1', { class: 'mt-title' + (isClient ? '' : ' mt-dup') }, isClient ? 'Client call, ' + (b ? b.name : '') : 'Team meeting'),
       h('span', { class: 'mt-week' }, weekLabel()),
@@ -180,27 +219,55 @@ function controller(root, ctx, kind) {
     saveEl.className = 'mt-save';
     saveEl.textContent = C.saving || C.pending.length || C.typing.size ? 'Saving' : C.lastSaved ? 'Saved ' + clock(C.lastSaved) : '';
   }
+  /* v7: the answer line under the question, from the step and the clock */
+  function paintAnswer() {
+    if (!v7 || !answerEl || !C.call) return;
+    const v = settingNow('meet.clock:' + C.call.id, null);
+    const made = finished() ? (pv => (pv.nothing ? '' : pv.rows.map(r => r.name + ': ' + (isClient ? clientWords(r.asks, r.tasks) : r.text)).concat(pv.agency ? ['Agency: ' + pv.agency.text] : []).join('. ')))(finishPreview(C.state, isClient ? 'client' : 'team', C.brands, C.act)) : '';
+    answerEl.textContent = answerLine({ list: C.steps, currentId: C.step && C.step.id, clock: finished() ? null : clock7State(v && typeof v === 'object' ? v : { min: clockDefault(isClient ? 'client' : 'team') }, { steps: C.steps.length }), finished: finished(), made });
+  }
   function drawPills() {
-    swap(pillsEl, ...C.steps.map(s => {
+    if (v7) {
+      const st = stepper7(C.steps, C.step && C.step.id, { finished: finished(), onGo: go });
+      swap(pillsEl, st.list);
+      swap(whereEl, h('span', { class: 'mt7-count' }, finished() ? 'Finished, ' + C.steps.length + ' steps' : st.count), h('h2', { class: 'mt7-now' }, C.step ? C.step.label : ''),
+        C.step && C.step.kind === 'brand' && !isClient && C.step.strat ? h('span', { class: 'mt7-strat' }, 'Strategist ' + C.step.strat) : null);
+    } else swap(pillsEl, ...C.steps.map(s => {
       const b = h('button', { type: 'button', class: 'mt-pill', 'aria-current': s === C.step ? 'step' : null }, s.kind === 'finish' && finished() ? ic('check') : null, s.label);
       b.addEventListener('click', () => go(s));
       return b;
     }));
+    if (v7 && C.clock && C.clock.noteStep && C.step) C.clock.noteStep(C.step.id);
     /* the pill row scrolls sideways on a narrow screen: keep the current step in view (the row only, never the page) */
     const on = pillsEl.querySelector('[aria-current="step"]');
-    if (on && pillsEl.isConnected) {
+    /* v7: the row that scrolls is the list inside the nav; its edges fade where more steps sit out of view */
+    const row = v7 ? pillsEl.querySelector('.mt7-steps') : pillsEl;
+    if (on && row && pillsEl.isConnected) {
       try {
-        const pr = pillsEl.getBoundingClientRect(), r = on.getBoundingClientRect(), pad = 16;
-        if (r.left < pr.left + pad) pillsEl.scrollLeft += r.left - pr.left - pad;
-        else if (r.right > pr.right - pad) pillsEl.scrollLeft += r.right - pr.right + pad;
+        const pr = row.getBoundingClientRect(), r = on.getBoundingClientRect(), pad = v7 ? 48 : 16;
+        if (r.left < pr.left + pad) row.scrollLeft += r.left - pr.left - pad;
+        else if (r.right > pr.right - pad) row.scrollLeft += r.right - pr.right + pad;
       } catch {}
+    }
+    if (v7 && row) {
+      const fade = () => { const max = row.scrollWidth - row.clientWidth; row.classList.toggle('fade-l', row.scrollLeft > 2); row.classList.toggle('fade-r', max - row.scrollLeft > 2); };
+      row.addEventListener('scroll', fade, { passive: true });
+      if (C.stepRO) C.stepRO.disconnect();
+      if (typeof ResizeObserver !== 'undefined') (C.stepRO = new ResizeObserver(fade)).observe(row);
+      fade();
     }
     drawClock();
   }
   /* the clock: hidden on a finished call */
   function drawClock() {
+    if (finished()) paintAnswer();
     if (finished()) { C.clock = null; swap(clockSlot); return; }
-    if (!C.clock) C.clock = clockBar(C.call, isClient ? 'client' : 'team', C.steps.length);
+    if (!C.clock) {
+      if (v7) {
+        const k = clock7(C.call, isClient ? 'client' : 'team', C.steps.length, { stepId: () => C.step && C.step.id, hasNext: () => C.steps.indexOf(C.step) < C.steps.length - 1, onPaint: () => paintAnswer() });
+        C.clock = k;
+      } else C.clock = clockBar(C.call, isClient ? 'client' : 'team', C.steps.length);
+    }
     if (C.clock.el.parentNode !== clockSlot) swap(clockSlot, C.clock.el);
     C.clock.paint();
   }
@@ -210,7 +277,19 @@ function controller(root, ctx, kind) {
     drawPills(); drawStep(); drawFoot();
     try { window.scrollTo(0, 0); } catch {}
   }
+  /* v7: what this call has decided so far, read only, from the typed state (team notes never shown) */
+  function drawDecided() {
+    if (!v7) return;
+    const names = Object.fromEntries(C.brands.map(b => [b.act_id, b.name]));
+    const groups = typedLines(C.state, isClient ? 'client' : 'team', names, dayWord);
+    const n = groups.reduce((a, g) => a + g.rows.reduce((x, r) => x + r.lines.length, 0), 0);
+    swap(decidedEl, h('div', { class: 'mt7-dec-h' }, h('h2', { id: 'mt7-dec-h' }, finished() ? 'Decisions' : 'Decided so far'), h('span', { class: 'l7-win' }, n ? n + (n === 1 ? ' line' : ' lines') : 'Nothing yet')),
+      groups.length ? h('div', { class: 'mt7-dec-g' }, groups.map(g => h('div', { class: 'mt7-dec-b' }, isClient ? null : h('h3', null, g.name),
+        h('dl', null, g.rows.map(row => [h('dt', null, row.label), h('dd', null, row.lines.length > 1 ? h('ul', null, row.lines.map(l => h('li', null, l))) : row.lines[0])]).flat()))))
+        : h('p', { class: 'mt7-dec-none' }, 'Lines typed in the band under each step gather here as the call goes.'));
+  }
   function drawFoot() {
+    drawDecided(); paintAnswer();
     const i = C.steps.indexOf(C.step);
     const back = h('button', { type: 'button', class: 'btn ghost', disabled: i <= 0 }, ic('back'), 'Back');
     back.addEventListener('click', () => go(C.steps[i - 1]));
@@ -276,7 +355,7 @@ function controller(root, ctx, kind) {
         C.saveErr = C.refused = 'Not saved: ' + (e.message || 'the server refused it');
         again = true;
       } else {
-        C.saveErr = 'Not saved. Your typing is kept in this tab; retrying.';
+        C.saveErr = 'Not saved. Your typing is kept in this tab. Trying again.';
         C.retry = setTimeout(flush, RETRY_MS);
       }
     } finally {
@@ -371,12 +450,12 @@ function controller(root, ctx, kind) {
   }
   function band(act) {
     if (isClient) {
-      return h('section', { class: 'mt-band', 'aria-labelledby': 'mt-band-h' }, h('h2', { id: 'mt-band-h' }, 'Typed on this call'),
+      return h('section', { class: 'mt-band', 'aria-labelledby': 'mt-band-h' }, h('h2', { id: 'mt-band-h' }, 'Call notes'),
         h('div', { class: 'mt-band-g' },
           textBox(topPath('news'), BOXES.news, { rows: 3 }),
           h('div', { class: 'mt-box' }, listBox(topPath('asks'), BOXES.casks, { act, owner: false }), listBox(topPath('promised'), BOXES.promised, { act, parse: false, owner: false }))));
     }
-    return h('section', { class: 'mt-band', 'aria-labelledby': 'mt-band-h' }, h('h2', { id: 'mt-band-h' }, 'Typed on this call'),
+    return h('section', { class: 'mt-band', 'aria-labelledby': 'mt-band-h' }, h('h2', { id: 'mt-band-h' }, 'Call notes'),
       h('div', { class: 'mt-band-g' },
         h('div', { class: 'mt-box' }, textBox(brandPath(act, 'client'), BOXES.client, { rows: 3 }), textBox(brandPath(act, 'plan'), BOXES.plan, { rows: 3 })),
         h('div', { class: 'mt-box' }, listBox(brandPath(act, 'jobs'), BOXES.jobs, { act, parse: true }), listBox(brandPath(act, 'asks'), BOXES.asks, { act, owner: false }))),
@@ -446,11 +525,16 @@ function controller(root, ctx, kind) {
       if (C.stopped) return;
       const [merGoal, cacGoal] = await x.goals;
       if (r.read === 'none') {
-        head.append(isClient ? null : pill('quiet', 'Report not made yet'));
+        if (!isClient) head.append(pill('quiet', 'Report not made yet'));
         const make = !isClient ? h('button', { type: 'button', class: 'btn primary sm' }, 'Make it') : null;
         if (make) make.addEventListener('click', async () => {
           make.disabled = true; make.textContent = 'Making';
-          try { await write('report.generate', { act: s.act, period: 'weekly', start: r.p.from }); C.cache.delete(s.act); if (C.step === s) drawStep(); }
+          try {
+            const j = await generateReport(write, { act: s.act, period: 'weekly', start: r.p.from }, confirm);
+            if (j && j.cancelled) { make.disabled = false; make.textContent = 'Make it'; return; }
+            const w = madeWords(j); if (w) toast(w, { tone: 'bad' });
+            C.cache.delete(s.act); if (C.step === s) drawStep();
+          }
           catch (e) { make.disabled = false; make.textContent = 'Make it'; toast(e.message || 'Could not make the report', { tone: 'bad' }); }
         });
         swap(body, h('div', { class: 'mt-none' }, h('p', null, isClient ? 'Your weekly report comes after our Monday call.' : 'Report not made yet for ' + datesLabel(r.p.from, r.p.to) + '.'), make));
@@ -458,9 +542,10 @@ function controller(root, ctx, kind) {
       }
       if (r.read === 'error') { swap(body, errLine('Could not read the weekly report.', r.note)); return; }
       const f = r.frozen;
-      head.append(isClient ? null : pill(r.state.tone, r.state.text),
+      /* native append prints a null as the word: a client call skips the report state pill */
+      head.append(...[isClient ? null : pill(r.state.tone, chipWord(r.state.text)),
         h('span', { class: 'mt-note' }, 'Numbers as they will be sent' + (r.generatedAt ? ', made ' + stamp(r.generatedAt, x.b.tz) : '')),
-        h('span', { class: 'mt-note' }, title('store_sales') + ': ' + r.scope));
+        h('span', { class: 'mt-note' }, title('store_sales') + ': ' + r.scope)].filter(Boolean));
       const prevWord = 'Previous week';
       const tile = (m, key, { goal, foot } = {}) => {
         const prev = m.compare && m.compare.value != null ? m.compare.value : null;
@@ -468,13 +553,29 @@ function controller(root, ctx, kind) {
           change: prev ? m.value / prev - 1 : null, changeLabel: 'vs previous week', goal: goal && goal.value != null ? goal.value : null,
           cmp: prev != null ? `${prevWord} ${numText(prev, m.format, { cur: x.b.currency })}` : 'No earlier week', trendKind: 'none', foot: foot || '' });
       };
+      if (v7) {
+        /* v7: no KPI tiles (page plan, the clock is the head); the week's five figures as one line */
+        const fig = (m, key, goal) => {
+          const prev = m.compare && m.compare.value != null ? m.compare.value : null;
+          const ch = prev ? m.value / prev - 1 : null;
+          const g = goal && goal.value != null ? goal.value : null;
+          const lower = key === 'cac';
+          const miss = g != null && m.value != null && (lower ? m.value > g : m.value < g);
+          return h('div', null, h('dt', null, title(key)), h('dd', { class: 'mt7-fig-v' }, m.value == null ? NONE : numText(m.value, m.format, { cur: x.b.currency })),
+            h('dd', { class: 'mt7-fig-s' }, ch == null ? 'No earlier week' : (ch >= 0 ? 'Up ' : 'Down ') + Math.round(Math.abs(ch) * 100) + '% vs previous week'),
+            g != null ? h('dd', { class: 'mt7-fig-s' + (miss ? ' bad' : '') }, miss ? ic('alert') : null, (miss ? (lower ? 'Over goal ' : 'Under goal ') : 'Goal ') + numText(g, m.format, { cur: x.b.currency })) : null);
+        };
+        swap(body, h('dl', { class: 'mt7-figs' }, fig(f.store, 'store_sales'), fig(f.spend, 'ad_spend'), fig(f.mer, 'store_mer', merGoal), fig(f.nc, 'new_customers'), fig(f.ncCost, 'cac', cacGoal)),
+          r.summary ? h('div', { class: 'mt-read' }, h('b', null, 'Summary. '), r.summary) : null);
+        return;
+      }
       swap(body, h('div', { class: 'mt-tiles' },
         tile(f.store, 'store_sales', { foot: r.scope }),
         tile(f.spend, 'ad_spend', { foot: 'Each platform' }),
         tile(f.mer, 'store_mer', { goal: merGoal, foot: merGoal && merGoal.value != null ? merGoal.name : 'No goal set' }),
         tile(f.nc, 'new_customers', { foot: 'Report as sent' }),
         tile(f.ncCost, 'cac', { goal: cacGoal, foot: cacGoal && cacGoal.value != null ? cacGoal.name : 'Ad spend / new customers' })),
-        r.summary ? h('div', { class: 'mt-read' }, h('b', null, 'How we read it. '), r.summary) : null);
+        r.summary ? h('div', { class: 'mt-read' }, h('b', null, 'Summary. '), r.summary) : null);
     });
 
     const platBlock = later({ title: 'By platform', source: 'Spend: each platform · Sales: Triple Whale last platform click' }, x.rep, r => {
@@ -518,7 +619,7 @@ function controller(root, ctx, kind) {
       return h('div', { class: 'mt-ads' }, list.map(a => adCard(a, { metrics: ['spend', 'purchases', 'roas'], mode: 'data', detail: {} })));
     });
     const tasksBlock = isClient ? null : later({ title: 'Last week\'s tasks', source: 'Tasks, open and due by today' }, x.tasks, t => tasksList(t, x.today));
-    const boardBlock = later({ title: 'Being made', source: 'Production' }, x.board, bd => {
+    const boardBlock = later({ title: 'In production', source: 'Production' }, x.board, bd => {
       if (bd.state === 'error') return errLine('Could not read Production.', isClient ? null : bd.stateNote);
       const cols = boardColumns(bd.cards);
       if (!cols.some(c => c.cards.length)) return h('p', { class: 'muted' }, 'Nothing in Production for this brand.');
@@ -582,10 +683,10 @@ function controller(root, ctx, kind) {
           const ch = f && f.store.compare && f.store.compare.value ? f.store.value / f.store.compare.value - 1 : null;
           const under = f && merGoal && merGoal.value != null && f.mer.value != null && f.mer.value < merGoal.value;
           const vals = f ? [money(f.store.value), ch == null ? NONE : (ch >= 0 ? 'Up ' : 'Down ') + Math.round(Math.abs(ch) * 100) + '%', money(f.spend.value),
-            h('span', { class: under ? 'under' : null }, ratio(f.mer.value), merGoal && merGoal.value != null ? h('small', null, 'goal ' + ratio(merGoal.value)) : h('small', null, 'no goal')), count(f.nc.value), money(f.ncCost.value)]
+            h('span', { class: under ? 'under' : null }, ratio(f.mer.value), merGoal && merGoal.value != null ? h('small', null, (v7 && under ? 'under goal ' : 'goal ') + ratio(merGoal.value)) : h('small', null, 'no goal')), count(f.nc.value), money(f.ncCost.value)]
             : [r.read === 'none' ? 'Not made yet' : 'Not read', '', '', '', '', ''];
           vals.push(t.state === 'error' ? NONE : tc.open + (tc.late ? `, ${tc.late} late` : ''));
-          vals.push(pill(r.state ? r.state.tone : 'quiet', r.state ? r.state.text : 'Not read'));
+          vals.push(pill(r.state ? r.state.tone : 'quiet', r.state ? chipWord(r.state.text) : 'Not read'));
           vals.forEach((v, i) => cells[i].replaceChildren(v));
         });
         return tr;
@@ -597,7 +698,7 @@ function controller(root, ctx, kind) {
   function agencyStep() {
     const t = tasksFor('', C.today);
     swap(stepEl, later({ title: 'Agency tasks due', source: 'Tasks with no brand' }, t, v => tasksList(v, C.today, { agency: true })),
-      h('section', { class: 'mt-band' }, h('h2', null, 'Typed on this call'), listBox(topPath('agency'), BOXES.agency, { act: '', parse: true })));
+      h('section', { class: 'mt-band' }, h('h2', null, 'Call notes'), listBox(topPath('agency'), BOXES.agency, { act: '', parse: true })));
   }
 
   function finishStep() {
@@ -606,7 +707,7 @@ function controller(root, ctx, kind) {
       const reopen = staleFinish() ? h('button', { type: 'button', class: 'btn secondary' }, ic('undo'), 'Reopen') : null;
       if (reopen) reopen.addEventListener('click', async () => {
         reopen.disabled = true;
-        try { await write('calls.reopen', { id: C.call.id }); C.call = { ...C.call, status: 'live' }; replayParked(); drawHead(); drawPills(); drawStep(); drawFoot(); }
+        try { const j = await write('calls.reopen', { id: C.call.id }); C.call = { ...C.call, status: reopenedStatus(j) }; replayParked(); drawHead(); drawPills(); drawStep(); drawFoot(); }
         catch (e) { reopen.disabled = false; toast(e.message || 'Could not reopen', { tone: 'bad' }); }
       });
       swap(stepEl, block({ title: 'Finish', range: reopen ? 'The last Finish was cut off' : 'Finishing the call', share: false },
@@ -640,7 +741,7 @@ function controller(root, ctx, kind) {
     const reopen = h('button', { type: 'button', class: 'btn secondary' }, ic('undo'), 'Reopen');
     reopen.addEventListener('click', async () => {
       reopen.disabled = true;
-      try { await write('calls.reopen', { id: C.call.id }); C.call = { ...C.call, status: 'live', finished_at: null, finished_by: null }; replayParked(); drawHead(); drawPills(); drawStep(); drawFoot(); }
+      try { const j = await write('calls.reopen', { id: C.call.id }); const st = reopenedStatus(j); C.call = { ...C.call, status: st, ...(st === 'live' ? { finished_at: null, finished_by: null } : {}) }; replayParked(); drawHead(); drawPills(); drawStep(); drawFoot(); }
       catch (e) { reopen.disabled = false; toast(e.message || 'Could not reopen', { tone: 'bad' }); }
     });
     swap(stepEl, finishedBlock(C.call, { client: isClient, brandOf, actions: [reopen] }));

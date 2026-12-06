@@ -15,7 +15,9 @@ async function renderCloseV6() {
   let rep; try { await loadTxns(); rep = await api('/api/report?month=' + mo); } catch (e) { if (!stale(my)) m.innerHTML = errorCard(e, 'renderCloseV6()'); return; }
   if (stale(my)) return;
   const closed = moState(mo) === 'closed', t = S.txns || [], service = ED.id === 'service';
-  const expected = t.filter(x => x.expected === 1);
+  /* No placeholder rows (Cole, 2026-12-02): who hasn't paid for this month is
+     worked out from the client list against the real payments filed under it. */
+  const unpaid = service ? (S.boot.clients || []).filter(c => c.active && clientMonthly(c) > 0 && !t.some(x => x.type === 'in' && x.vendor === c.name)) : [];
   const review = t.filter(x => x.status === 'review' && !x.expected);
   const noRcpt = t.filter(x => x.type === 'out' && !x.expected && !x.receipt_key && !x.receipt_skip);
   const sales = t.filter(x => x.type === 'in' && !x.expected), hasFee = t.some(x => x.type === 'fee');
@@ -28,14 +30,14 @@ async function renderCloseV6() {
   const item = (state, title, sub, go) => `<div class="cli ${state}"><div class="ic">${state === 'ok' ? icon('check', 13) : state === 'warn' ? '!' : 'i'}</div><div><b>${title}</b><p>${sub}</p></div>${go && state !== 'ok' ? `<span class="go" onclick="${go}">Fix ›</span>` : ''}</div>`;
   const checks = [
     item(sales.length ? 'ok' : 'warn', `${word('revenue')} is in`, sales.length ? `${fmt$(rep.report.revenue)} across ${plural(sales.length, 'payment')}.` : `No confirmed money-in rows yet. ${service ? 'Add the client payments for this month.' : 'Add what came in this month.'}`, `S.filter='in';show('txns')`),
-    service ? item(expected.length ? 'warn' : 'ok', 'Client payments confirmed', expected.length ? `${plural(expected.length, 'expected payment')} still waiting. Confirm each landed, or remove the ones that did not.` : 'Every expected payment was confirmed.', `S.filter='expected';show('txns')`) : '',
+    service ? item(unpaid.length ? 'info' : 'ok', 'Every client paid', unpaid.length ? `No payment filed for ${moName(mo)} yet from ${unpaid.map(c => esc(c.name)).join(', ')}. If one landed in another month, open it and set Counts in to ${moName(mo)}.` : `Every active client has a payment for ${moName(mo)}.`, `S.filter='in';show('txns')`) : '',
     item(unbilled.length ? 'info' : 'ok', 'Recurring bills all arrived', unbilled.length ? `${unbilled.length} did not bill this month: ${unbilled.slice(0, 5).map(v => esc(v.name)).join(', ')}${unbilled.length > 5 ? '...' : ''}. Fine if cancelled, or the bank may name it differently. Nothing is counted either way.` : 'Every recurring vendor billed as usual.'),
     item(review.length ? 'warn' : 'ok', 'Everything categorized', review.length ? `${plural(review.length, 'row')} still ${review.length === 1 ? 'needs' : 'need'} a category.` : 'Every row has a category.', `S.filter='review';show('txns')`),
     service ? item(hasFee ? 'ok' : 'info', 'Stripe fees in', hasFee ? `${fmt$(rep.report.fees)}, the exact figure from Stripe.` : 'No Stripe fees recorded for this month yet. They arrive with the nightly sync.', `SET.sec='banks';show('settings')`) : '',
     item(dupes.length ? 'warn' : 'ok', 'Nothing counted twice', dupes.length ? `${plural(dupes.length, 'typed-in row')} ${dupes.length === 1 ? 'matches' : 'match'} a bank line for the same amount: ${dupes.slice(0, 3).map(d => esc(d.vendor)).join(', ')}${dupes.length > 3 ? '...' : ''}. Delete the one that is not from the bank.` : 'No row appears twice; every bank line is counted once.', `S.q='';S.filter='all';show('txns')`),
     item(noRcpt.length ? 'info' : 'ok', 'Receipts attached', noRcpt.length ? `${plural(noRcpt.length, 'expense')} missing a receipt. Fine to close; the ${word('pack')} lists them.` : 'Every expense carries its receipt.', `show('receipts')`),
   ].join('');
-  const warn = (review.length ? 1 : 0) + (dupes.length ? 1 : 0) + (!sales.length ? 1 : 0) + (service && expected.length ? 1 : 0);
+  const warn = (review.length ? 1 : 0) + (dupes.length ? 1 : 0) + (!sales.length ? 1 : 0) + 0;
   const lead = closed ? `<b>Closed.</b> Amounts and dates are frozen; categories, notes and receipts can still change.`
     : warn ? `<b>${plural(warn, 'thing')} to clear</b> before this month is ready. Closing takes a photo of the numbers so a late bank line or a re-dated receipt can never move a statement you already sent.`
     : `<b>Ready to close.</b> Closing takes a photo of the numbers so a late bank line or a re-dated receipt can never move a statement you already sent.`;
@@ -46,7 +48,7 @@ async function renderCloseV6() {
         <div class="clx">${checks}</div>
         <div class="stack">
           ${card('This month so far', '', lnRow(word('revenue'), '', money0(rep.report.revenue || 0)) + (service ? lnRow('Stripe fees', 'taken automatically', money0(rep.report.fees || 0)) : '') + lnRow(word('spend'), '', money0(rep.report.expenses || 0)) + lnRow(word('net'), '', money0(rep.report.net || 0), rep.report.net < 0 ? 'bad' : 'good') + lnRow('Rows', `${t.filter(x => !x.expected).length} in the month`, '') + `<p class="note">Closing freezes amounts and dates. A late receipt for a closed month can still be attached; only new or re-dated money rows are refused.</p>`)}
-          ${card('When', '', `<div class="steps"><div><b>Around the 5th</b>Once the bank feed for the month is complete.</div><div><b>Receipts are not required</b>Missing ones are just listed in the ${word('pack')}.</div><div><b>Changed your mind</b>Reopen from this page; the month unlocks until you close it again.</div></div>`)}
+          ${card('When', '', `<div class="steps"><div><b>On the 2nd</b>Once the end-of-month payments and bank lines are in.</div><div><b>Receipts are not required</b>Missing ones are just listed in the ${word('pack')}.</div><div><b>Changed your mind</b>Reopen from this page; the month unlocks until you close it again.</div></div>`)}
         </div>
       </div>
       <div class="msg" id="clMsg"></div>
@@ -97,24 +99,25 @@ async function renderInvoices() {
   m.innerHTML = pageHead('Invoices and Stripe', `What landed in ${moName(mo)}, what is still expected, and the Stripe feed.`) + skPage({ tiles: 4, chart: false });
   try { await loadTxns(); } catch (e) { if (!stale(my)) m.innerHTML = errorCard(e, 'renderInvoices()'); return; }
   if (stale(my)) return;
-  const t = S.txns || [], inTx = t.filter(x => x.type === 'in' && !x.expected), expected = t.filter(x => x.expected === 1), fees = t.filter(x => x.type === 'fee');
+  const t = S.txns || [], inTx = t.filter(x => x.type === 'in' && !x.expected), fees = t.filter(x => x.type === 'fee');
+  const expected = (S.boot.clients || []).filter(c => c.active && clientMonthly(c) > 0 && !inTx.some(x => x.vendor === c.name)).map(c => ({ vendor: c.name, amount: clientMonthly(c) }));
   const byClient = {}; for (const x of inTx) (byClient[x.vendor] ||= []).push(x);
   const groups = Object.entries(byClient).map(([k, rows]) => ({ k, rows, sum: sumOf(rows, 'amount'), stripe: rows.some(r => r.source === 'stripe') })).sort((a, b) => b.sum - a.sum);
   const got = sumOf(inTx, 'amount'), waiting = sumOf(expected, 'amount'), feeTotal = sumOf(fees, 'amount');
   const stripeN = inTx.filter(x => x.source === 'stripe').length;
-  const lead = `<b>${money0(got)}</b> came in from ${plural(groups.length, 'client')} in ${moName(mo)}${stripeN ? `, ${stripeN} of ${inTx.length} payments through Stripe` : ''}.${expected.length ? ` <b>${money0(waiting)}</b> is still expected from ${plural(expected.length, 'client')}.` : ' Nothing is still expected.'}${feeTotal ? ` Stripe kept <b>${money0(feeTotal)}</b> in fees.` : ''}`;
+  const lead = `<b>${money0(got)}</b> came in from ${plural(groups.length, 'client')} in ${moName(mo)}${stripeN ? `, ${stripeN} of ${inTx.length} payments through Stripe` : ''}.${expected.length ? ` <b>${money0(waiting)}</b> has no payment filed yet, from ${plural(expected.length, 'client')}.` : ' Every client has paid.'}${feeTotal ? ` Stripe kept <b>${money0(feeTotal)}</b> in fees.` : ''}`;
   m.innerHTML = pageHead('Invoices and Stripe', lead, `<button class="btn primary" onclick="addModal({type:'in'})" ${moState(mo) === 'closed' ? 'disabled' : ''}>${icon('plus')} Record a payment</button>`) + `
     <div class="v2">
       <div class="tiles">
         ${tile({ label: `Collected, ${moShort(mo)}`, value: money0(got), sub: `${plural(inTx.length, 'payment')} from ${plural(groups.length, 'client')}` })}
-        ${tile({ label: 'Still expected', value: money0(waiting), tone: expected.length ? 'warn' : '', sub: expected.length ? `${plural(expected.length, 'payment')} not landed yet` : 'every expected payment landed', go: "S.filter='expected';show('txns')", goTitle: 'Open in Transactions' })}
+        ${tile({ label: 'Not paid yet', value: money0(waiting), tone: expected.length ? 'warn' : '', sub: expected.length ? `${plural(expected.length, 'client')} with no payment for ${moShort(mo)}` : 'every client paid', go: "show('retainers')", goTitle: 'Open Retainers' })}
         ${tile({ label: 'Stripe fees', value: money0(feeTotal), sub: fees.length ? `${plural(fees.length, 'fee row')}, the exact figures from Stripe` : 'none recorded yet this month' })}
         ${tile({ label: 'Stripe', value: `<span style="font-size:17px">${S.boot.stripeConfigured ? 'Connected' : 'Not connected'}</span>`, sub: S.boot.stripeConfigured ? 'charges, refunds and fees sync every night' : 'the key goes on the worker' })}
       </div>
       <div class="two">
         ${card(`Paid in ${moName(mo)}`, 'Every money-in row this month, grouped by client. Click a client to see the rows.', groups.length ? groups.map(g => lnRow(esc(g.k) + (g.stripe ? ' <span class="src">stripe</span>' : ''), g.rows.map(r => `${fmtDate(r.date)} ${fmt$(r.amount)}`).join(', '), money0(g.sum)).replace('class="ln"', `class="ln click" onclick="S.q=${JSON.stringify(g.k).replace(/"/g, '&quot;')};S.filter='in';show('txns')"`)).join('') : empty('inbox', `Nothing has landed in ${moName(mo)} yet.`))}
         <div class="stack">
-          ${card('Still expected', 'Pre-created from the client list. Confirm each when it lands, or remove the ones that will not.', expected.length ? expected.map(r => lnRow(esc(r.vendor), `expected ${fmtDate(r.date)}`, money0(r.amount), 'warn')).join('') + `<div class="row" style="margin-top:12px"><button class="btn" onclick="S.filter='expected';show('txns')">Confirm in Transactions</button></div>` : '<p class="hint">Nothing waiting.</p>')}
+          ${card('Not paid yet', `Active clients with no payment filed under ${moName(mo)}. A payment that landed in another month counts here once its row says Counts in ${moName(mo)}.`, expected.length ? expected.map(r => lnRow(esc(r.vendor), 'retainer on file', money0(r.amount), 'warn')).join('') : '<p class="hint">Every client paid.</p>')}
           ${card('Stripe', S.boot.stripeConfigured ? 'Charges, refunds and exact fees sync every night, re-pulling the last 10 days so late data corrects itself. A payment from a new Stripe customer lands in review once; name the client and it matches forever.' : 'Not connected. Paste a restricted key into the worker and push it.', S.boot.stripeConfigured ? `<div class="row"><button class="btn" onclick="stripeSyncNow(this)">${icon('refresh')} Sync the last 60 days</button><span class="msg" id="ssMsg"></span></div>` : '')}
         </div>
       </div>

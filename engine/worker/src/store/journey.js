@@ -9,12 +9,27 @@ import { cpa, pct, safeDiv } from '../numbers/defs.js';
 import { safeJson } from '../platform/text.js';
 import { dayIn, addDays, monthOf, dayDiff } from '../platform/time.js';
 import { soft, pivotOf } from './shared.js';
-import { productTitles } from './titles.js';
+import { swallowed } from '../platform/log.js';
+import { productCatalog, isGift } from './titles.js';
+import { productFlow, nameFlow, retiredMark } from './productflow.js';
 
 const HORIZONS = [30, 60, 90, 180, 365];
 /* Days from first to second order, binned (v6 Customers > Value, 2026-12-01). Same lines in profit/worker/src/worker.js. */
 const GAP_BINS = [[0, 7], [8, 30], [31, 60], [61, 90], [91, 180], [181, 365], [366, null]];
 const gapBuckets = repeaters => GAP_BINS.map(([from, to]) => ({ from, to, customers: repeaters.filter(c => c.gap >= from && (to == null || c.gap <= to)).length }));
+
+/* Repeat timing by order number (Wellcopy style): for the 2nd, 3rd and 4th order, the days since the order before it,
+   in the same bins, with the median. Additive: gap_buckets above stays the 2nd order. */
+/* equal 15 day bins to 180, then 180+, so the bars can be drawn at equal width honestly */
+const ORDER_BINS = [...Array.from({ length: 12 }, (_, i) => [i * 15, i * 15 + 14]), [180, null]];
+const gapByOrder = people => [2, 3, 4].map(n => {
+  const g = people.filter(c => c.orders.length >= n).map(c => dayDiff(c.orders[n - 2].date, c.orders[n - 1].date));
+  /* by_day (2026-12-06, v7 Customers "by day and by week"): people by days since the order before, slot i = i days,
+     the last slot (365) holds 365 or more, so the page can draw days or weeks without a second read */
+  const byDay = new Array(366).fill(0);
+  for (const d of g) byDay[Math.max(0, Math.min(365, d))]++;
+  return { order: n, customers: g.length, median_days: median(g), buckets: ORDER_BINS.map(([from, to]) => ({ from, to, customers: g.filter(d => d >= from && (to == null || d <= to)).length })), by_day: byDay };
+});
 const NO_ORDERS = 'No order history from Triple Whale yet. It fills in overnight once the brand has a Triple Whale shop.';
 
 const avg = a => (a.length ? a.reduce((x, y) => x + y, 0) / a.length : null);
@@ -72,6 +87,14 @@ async function cacByMonth(ctx, acct, histFrom) {
 }
 
 /* One row per first order month. */
+/* Cumulative sales per customer by month since the first order (month k = the first 30k days), for the cohort
+   grid. A month is null until every customer in the cohort is that old. Additive (v7 Customers). */
+const ltvByMonth = (cs, histTo) => Array.from({ length: 12 }, (_, i) => {
+  const d = 30 * (i + 1);
+  if (!cs.length || cs.some(c => dayDiff(c.first, histTo) < d)) return null;
+  return cs.reduce((a, c) => a + c.orders.filter(o => dayDiff(c.first, o.date) <= d).reduce((t, o) => t + o.total, 0), 0) / cs.length;
+});
+
 function cohortsOf(people, cacOf, histTo) {
   const byMonth = {};
   for (const c of people) (byMonth[monthOf(c.first)] ??= []).push(c);
@@ -88,7 +111,7 @@ function cohortsOf(people, cacOf, histTo) {
       repeat_rate: cs.length ? pct(back, cs.length) : null, orders: cs.reduce((a, c) => a + c.n, 0), revenue: rev,
       ltv_now: cs.length ? safeDiv(rev, cs.length) : null, ltv_90: ltv90, ltv_365: ltv365, cac,
       ltv_cac_90: ltv90 != null && cac ? safeDiv(ltv90, cac) : null, ltv_cac_365: ltv365 != null && cac ? safeDiv(ltv365, cac) : null,
-      age_days: dayDiff(`${ym}-01`, histTo) };
+      age_days: dayDiff(`${ym}-01`, histTo), ltv_by_month: ltvByMonth(cs, histTo) };
   });
 }
 
@@ -122,18 +145,29 @@ async function productsOf(ctx, acct, certain) {
   const firstTop = top(firstCount, 8), nextTop = top(nextCount, 8);
   const ids = [...new Set([...firstTop.map(x => x[0]), ...nextTop.map(x => x[0]),
     ...firstTop.flatMap(([f]) => top(nextBy[f] || {}, 3).map(x => x[0]))])];
-  const titles = await soft(productTitles(ctx, acct, ids), {}, 'product names could not be read, ids are shown instead');
+  /* one read of the kept product copy: names, prices, types and gifts (an old copy goes to the old worker, as before) */
+  const cat = ids.length ? await soft(productCatalog(ctx, acct), null, 'product names could not be read, ids are shown instead') : null;
+  const titles = cat ? cat.titles : {};
   const name = id => titles[id] || `Retired product (${id})`;
+  const statuses = cat && cat.statuses ? cat.statuses : {};
+  const sold = id => retiredMark(id, titles[id], statuses);
   const withProducts = certain.filter(c => c.orders[0].products.length).length;
   const backIn90 = id => {
     const m = certain.filter(c => c.orders[0].products.includes(id) && c.at[90] != null);
     return m.length >= 10 ? m.filter(c => c.repeatAt[90]).length / m.length : null;
   };
-  return { coverage: certain.length ? pct(withProducts, certain.length) : null,
-    first: firstTop.map(([id, n]) => ({ id, name: name(id), customers: n, share: withProducts ? pct(n, withProducts) : null,
-      then: top(nextBy[id] || {}, 3).map(([id2, n2]) => ({ id: id2, name: name(id2), customers: n2 })),
+  /* first product -> second order, by product and category, gifts left out (additive, v7 Customers). Extra: a failure
+     here leaves the flow out and the rest of the journey answers, like the old worker. */
+  let flow;
+  try {
+    const { prices = {}, types = {}, gifts = new Set() } = cat || {};
+    flow = nameFlow(productFlow(certain, { isGift: id => isGift(id, prices[id], gifts), typeOf: id => types[id] }), titles, statuses);
+  } catch (e) { swallowed('the product flow could not be built, the rest of the journey answers', e); flow = undefined; }
+  return { coverage: certain.length ? pct(withProducts, certain.length) : null, flow,
+    first: firstTop.map(([id, n]) => ({ id, name: name(id), ...sold(id), customers: n, share: withProducts ? pct(n, withProducts) : null,
+      then: top(nextBy[id] || {}, 3).map(([id2, n2]) => ({ id: id2, name: name(id2), ...sold(id2), customers: n2 })),
       repeat_rate: backIn90(id) })),
-    next: nextTop.map(([id, n]) => ({ id, name: name(id), customers: n })) };
+    next: nextTop.map(([id, n]) => ({ id, name: name(id), ...sold(id), customers: n })) };
 }
 
 /* The tracker's many source names, grouped into what a strategist decides on. */
@@ -191,7 +225,7 @@ export async function customerJourney(ctx, acct, winFrom, winTo) {
     customers: people.length, certain_customers: certain.length, guest_orders: guestOrders, guest_revenue: guestRev, orders: rows.length,
     first_aov: avg(certain.map(c => c.orders[0].total)), returning_aov: avg(repeatOrders.map(o => o.total)),
     repeat_rate_ever: certain.length ? pct(repeaters.length, certain.length) : null,
-    days_to_second: median(repeaters.map(c => c.gap)), gap_buckets: gapBuckets(repeaters),
+    days_to_second: median(repeaters.map(c => c.gap)), gap_buckets: gapBuckets(repeaters), gap_by_order: gapByOrder(certain),
     orders_per_customer_365: year.length ? avg(year.map(c => c.orders.filter(o => dayDiff(c.first, o.date) <= 365).length)) : null,
     curve, ltv_cac: lc365 ? { horizon: 365, ...lc365 } : lc90 ? { horizon: 90, ...lc90 } : null,
     cohorts: cohorts.slice(-14), products: await productsOf(ctx, acct, certain),

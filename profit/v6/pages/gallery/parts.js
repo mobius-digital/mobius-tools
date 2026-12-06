@@ -5,6 +5,8 @@
 
 import { monotonePath } from '../../kit/curve.js';
 import { h, svgNode, tooltip } from '../../kit.js';
+import { isV7 } from '../../look.js';
+import { chartHover } from '../../kit/hovertip.js';
 import { numText } from '../../kit/number.js';
 import { fmtValue } from '../../fmt.js';
 import { niceStep, pointName, legendItem, sourceColor } from '../../kit/ember.js';
@@ -27,6 +29,16 @@ export const hourName = i => ((i % 12) || 12) + (i < 12 ? 'a' : 'p');
 
 /* one tooltip per chart: marks carry data-i; hover a mark, or focus the chart and use Left / Right */
 function wireMarks(wrap, svg, n, html, { xAt } = {}) {
+  /* the new look: the one shared box (kit/hovertip.js); the guide and dot sit on the mark under the pointer */
+  if (isV7()) {
+    const mark = i => svg.querySelector(`[data-i="${i}"]`);
+    return chartHover(wrap, svg, { n, start: 0, content: i => html(i),
+      ...(xAt ? { xAt } : { pickOnly: true,
+        xPx: (i, r) => { const el = mark(i); if (!el) return r.width / 2; const b = el.getBoundingClientRect(); return b.left - r.left + b.width / 2; },
+        yPx: (i, r) => { const el = mark(i); return el ? el.getBoundingClientRect().top - r.top : null; } }),
+      pick: e => { const t = e.target.closest && e.target.closest('[data-i]'); return t ? +t.dataset.i : null; },
+      onMove: i => { svg.querySelectorAll('.gx-on').forEach(e => e.classList.remove('gx-on')); if (i >= 0) svg.querySelectorAll(`[data-i="${i}"]`).forEach(e => e.classList.add('gx-on')); } });
+  }
   const tip = h('div', { class: 'chtip', role: 'status', 'aria-live': 'polite' });
   wrap.append(tip);
   let at = -1;

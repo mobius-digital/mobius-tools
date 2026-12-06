@@ -27,7 +27,8 @@ img { display: block; max-width: 100%; }
 .sr { position: absolute; left: 0; top: 0; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
 .trunc { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 .ic { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
-.src-logo { flex: none; display: block; border-radius: var(--r-chip); }
+/* never rounded or clipped: a mark that runs to its box edge (Google Analytics, Meta) shows in full (Cole, Dec 1) */
+.src-logo { flex: none; display: block; overflow: visible; }
 .mark .mark-pt { fill: var(--ink); }
 :focus { outline: none; }
 :focus-visible { outline: 2px solid var(--ember-500); outline-offset: 2px; border-radius: var(--r-chip); }
@@ -611,6 +612,9 @@ button.mcard:active { transform: scale(.985); }
 .rbtn { position: relative; width: 38px; height: 38px; border-radius: 12px; display: grid; place-items: center; color: var(--ink-2); background: none; border: 0; }
 @media (hover: hover) { .rbtn:hover { background: var(--surface-2); color: var(--ink); } }
 .rbtn .ic { width: 20px; height: 20px; }
+/* Ask keeps the app's orange (v5 had it; Cole, Dec 1): the spark on the ember gradient */
+.rbtn.ask-btn .ic { width: 28px; height: 28px; padding: 6px; box-sizing: border-box; border-radius: 50%; background: var(--grad); color: var(--on-brand); box-shadow: var(--sh-ember, none); }
+@media (hover: hover) { .rbtn.ask-btn:hover { background: none; } .rbtn.ask-btn:hover .ic { filter: brightness(1.06); } }
 .rbtn .badge { position: absolute; top: 3px; right: 1px; min-width: 16px; height: 16px; padding: 0 4px; border-radius: var(--r-pill); background: var(--grad); color: var(--on-brand); font-size: 10px; line-height: 16px; font-weight: 700; text-align: center; box-shadow: 0 0 0 2px var(--rail); }
 .me-btn { width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; padding: 0; border: 0; background: var(--surface-3); color: var(--ink-2); font-size: 12px; font-weight: 600; box-shadow: inset 0 0 0 1px var(--line-strong); }
 @media (hover: hover) { .me-btn:hover { color: var(--ink); box-shadow: inset 0 0 0 1px var(--ember-500); } }
@@ -645,6 +649,10 @@ button.mcard:active { transform: scale(.985); }
 .ctlrow { display: contents; }
 .viewing { display: flex; align-items: center; gap: var(--sp-2); max-width: var(--content-max); width: 100%; margin: var(--sp-2) auto 0; padding: 0 var(--pad-page); font-size: var(--fs-12); color: var(--muted); }
 .viewing:empty { display: none; }
+/* See as client (seeas.js): who the page is seen as, and the way back, over every page */
+.as-bar { display: flex; align-items: center; flex-wrap: wrap; gap: var(--sp-2); padding: var(--sp-2) var(--pad-page); background: var(--warn-bg); color: var(--warn); font-size: var(--fs-13); }
+.as-bar span { flex: 1 1 220px; min-width: 0; }
+.as-bar-slot[hidden] { display: none; }
 
 .page { width: 100%; max-width: var(--content-max); margin: 0 auto; padding: var(--sp-5) var(--pad-page) var(--sp-10); display: grid; gap: var(--sp-5); align-content: start; }
 .phead:empty { display: none; }
@@ -776,3 +784,5 @@ button.mcard:active { transform: scale(.985); }
 /* a cell that carries a compare line (value, share bar, "prev $X") gets room to breathe (audit: cramped 40px rows) */
 .tbl.cmp tbody td:has(> .cell-cmp) { padding-top: 10px; padding-bottom: 10px; }
 .tbl.cmp tbody td > .cell-cmp { margin-top: 3px; }
+/* the agency view's door back to a brand: the brand's initials where the icon sits */
+.rail-door .bm, .more-door .bm { width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; font-size: 9px; font-weight: 700; color: #F4F1EA; background: linear-gradient(140deg, #3B5A47, #1E3328); box-shadow: inset 0 0 0 1px rgba(255,255,255,.12); }

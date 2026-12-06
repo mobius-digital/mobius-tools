@@ -8,7 +8,7 @@ import { h, ic, pill, addStyles, swap } from '../../kit.js';
 import { block } from '../../kit/blocks.js';
 import { empty, skeleton } from '../../kit/states.js';
 import { toast } from '../../kit/overlay.js';
-import { session, brandBySlug } from '../../session.js';
+import { session, brandBySlug, can } from '../../session.js';
 import { isSample, ApiError } from '../../data.js';
 import { write, setWriter } from '../../write.js';
 import { historyFor, recordingsFor, pollCall } from './reads.js';
@@ -16,6 +16,7 @@ import { sampleWrite, SAMPLE_BRANDS } from './sample.js';
 import { pastList, typedLines, keepBody, minutes } from './model.js';
 import { finishedBlock, stamp, firstName, dayWord } from './meeting.js';
 import { CSS } from './styles.js';
+import { isV7 } from '../../look.js';
 
 const query = () => new URLSearchParams(String(location.hash).split('?')[1] || '');
 const base = () => String(location.hash || '#/agency/all/meetings/past').split('?')[0];
@@ -41,8 +42,10 @@ export default {
   title: 'Past meetings',
   controls: [],
   render(root, ctx) {
-    addStyles('mt-css', CSS);
     if (STOP) STOP();
+    /* the new look has its own page (past7.js, same reads and writes); the old look below is unchanged */
+    if (isV7()) { let stop = null, gone = false; STOP = () => { gone = true; if (stop) stop(); }; import('./past7.js').then(M => { if (!gone) stop = M.runPast7(root, ctx); }); return; }
+    addStyles('mt-css', CSS);
     STOP = run(root, ctx);
   },
   cleanup() { if (STOP) STOP(); STOP = null; },
@@ -85,9 +88,10 @@ function run(root, ctx) {
   function recordingRow(row) {
     const made = row.made ? [row.made.tasks ? plural(row.made.tasks, 'task') : '', row.made.asks ? plural(row.made.asks, 'ask') : ''].filter(Boolean).join(', ') : '';
     const sub = ['Recording', dayWord(row.date), minutes(row.duration), row.with.length ? 'with ' + row.with.join(', ') : '', made ? 'made ' + made : row.status === 'new' ? 'not filed yet' : ''].filter(Boolean).join(' · ');
-    const btn = h('button', { type: 'button', class: 'btn secondary sm' }, ic('plus'), 'Pull tasks');
+    /* Pull tasks writes (meetings.pull, meetings.keep): no button for a view only teammate */
+    const btn = can(ctx.session) ? h('button', { type: 'button', class: 'btn secondary sm' }, ic('plus'), 'Pull tasks') : null;
     const li = h('li', null, h('div', { class: 'mt-past-row' }, h('span', { class: 'mt-past-t' }, row.title), h('span', { class: 'mt-past-s' }, sub), h('span', { class: 'mt-past-r' }, btn)));
-    btn.addEventListener('click', () => pull(row, li, btn));
+    if (btn) btn.addEventListener('click', () => pull(row, li, btn));
     return li;
   }
 

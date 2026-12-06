@@ -17,8 +17,8 @@
  * Every operation goes to Google twice: once with validateOnly in the proposal (so a refusal shows on the card,
  * never at Apply), once for real. Undo replays the stored inverse operations.
  */
-import { adsCustomer, adsQuery, adsMutate, adsError, adsDropCache, adsCampaignWrite, adsAccountSuffix } from './google.js';
-import { recordWrite, registerUndo, doneNote, brandOf } from './extwrite.js';
+import { adsCustomer, adsQuery, adsMutate, adsError, adsDropCache, adsCampaignWrite, adsAccountSuffix, adsCampaignNow } from './google.js';
+import { recordWrite, registerUndo, doneNote, brandOf, ensureExt, undoActions } from './extwrite.js';
 
 const P = 'google';
 const clip = (s, n) => String(s ?? '').slice(0, n);
@@ -324,10 +324,70 @@ registerUndo(P, async (env, d, row, u) => {
     const w = await adsCampaignWrite(env, row.brand, { kind: 'budget', object: u.budget.campaign, amount: u.budget.amount });
     return w.error ? { error: w.error } : { ok: true, note: `Undone: ${row.summary}.` };
   }
+  /* a campaign switched from a Locus table (googleLocusWrite): the same write back to its old status */
+  if (u.status) {
+    const w = await adsCampaignWrite(env, row.brand, { kind: String(u.status.to).toUpperCase() === 'PAUSED' ? 'pause' : 'resume', object: u.status.campaign });
+    return w.error ? { error: w.error } : { ok: true, note: `Undone: ${row.summary}.` };
+  }
   try { await adsMutate(env, u.cid, u.service, u.ops); } catch (e) { return { error: `Google Ads refused the undo: ${adsError(e)}` }; }
   await adsDropCache(env, row.brand);
   return { ok: true, note: `Undone: ${row.summary}.` };
 });
+
+/* ---------------- C. the same campaign writes from a Locus screen (2026-12-02) ----------------
+   POST /api/google/write {act, kind: pause|resume|budget, object, amount, expect, client_why, reason} from the campaign
+   tables (v6 and the new look). Before this it wrote to Google and logged nothing on our side. Now a real write keeps
+   the extwrite.js record, the same as Meta's metawrite.js locusWrite: one p_ext_write row (before, after, the undo),
+   one Change Log line as the person (event google_write, GOOGLE_CAMPAIGN, the campaign id and name), and the client
+   line (client_why) for Ads > Updates. A dry run or a validate only call writes nothing here, as before. */
+export async function googleLocusWrite(env, act, b, ctx) {
+  const r = await adsCampaignWrite(env, act, b);
+  if (!r || !r.ok || r.dry || r.validated) return r;
+  const object = String(b.object || '').replace(/\D/g, '');
+  const budget = b.kind === 'budget';
+  const undo = budget ? { budget: { campaign: object, amount: r.before.budget } } : { status: { campaign: object, to: r.before.status } };
+  const category = budget ? 'budget' : b.kind === 'pause' ? 'campaign_paused' : 'campaign_relaunched';
+  let id;
+  try {
+    id = await recordWrite(env, { platform: P, brand: act, object, name: r.name, action: budget ? 'google_budget' : 'google_status', before: r.before, after: r.after, undo,
+      summary: r.summary, reason: clip(b.reason || 'Changed by hand in Locus', 300), category, objectType: 'GOOGLE_CAMPAIGN',
+      clientWhy: b.client_why ? clip(b.client_why, 600) : null, ctx: { ...ctx, via: 'locus' } });
+  } catch (e) { return { ...r, warn: `Done in Google Ads, but the Change Log line was not saved: ${e.message}` }; }
+  return { ...r, write: id, note: doneNote(`${r.summary}.`, id) };
+}
+/** A Google write the Change Log may undo: a campaign budget or a campaign on/off, on a numeric campaign id. */
+export const undoableGoogle = w => !!w && w.platform === P && /^google_(budget|status)$/.test(String(w.action || '')) && /^\d+$/.test(String(w.object || ''));
+/** Undo from the Change Log or the toast (POST /api/meta/undo with an xw_ id, worker.js): the write must be this
+ *  brand's Google change and under 24 hours old (undo_change's own checks). A campaign changed again since (in Google
+ *  Ads or by another change) is not touched: { error, need: 'changed' }, and force: true puts the old value back
+ *  anyway, the same answer as metawrite.js locusUndo. */
+export async function googleLocusUndo(env, d, b, ctx) {
+  await ensureExt(env);
+  const w = await env.DB.prepare(`SELECT * FROM p_ext_write WHERE id = ?1`).bind(String(b.write || '')).first();
+  if (!w) return { error: 'Nothing to undo by that id.' };
+  if (w.platform !== P) return { error: 'Only Google and Meta changes can be undone from here.' };
+  if (b.act && w.brand !== b.act) return { error: 'That change belongs to another brand.' };
+  /* review 2026-12-02: only a campaign's budget or on/off can come back from here, the writes that can be checked
+     against the live campaign first. Keywords, negatives, ad text, targets, renames, ad group / keyword status and the
+     owner's URL suffix are undone by the Strategist (undo_change) or by hand. */
+  if (!undoableGoogle(w)) return { error: 'Only a Google campaign budget or on/off change can be undone here. Ask the Strategist (undo_change) or change it back in Google Ads.' };
+  const u = undoActions(d)[0];
+  const c = { ...ctx, via: 'locus' };
+  const p = await u.propose(env, { write: w.id, reason: 'Undone in Locus' }, null, c);
+  if (p.error) return { error: p.error };
+  if (!b.force) {
+    let after = {}; try { after = JSON.parse(w.after || '{}') || {}; } catch {}
+    /* fails closed: no live read, no undo (force still puts the old value back) */
+    const now = await adsCampaignNow(env, w.brand, w.object).catch(() => null);
+    if (!now) return { error: 'Could not read the campaign from Google; try again.' };
+    const moved = (after.status && now.status !== after.status) || (after.budget != null && now.budget != null && Math.abs(now.budget - after.budget) >= 0.005);
+    if (moved) return { error: 'Someone changed this again since your write (in Google Ads or another change), so nothing was undone. Undo anyway puts back the value from before your write and overwrites that later change.', need: 'changed', object: w.object, level: 'campaign' };
+  }
+  const r = await u.apply(env, p.patch, null, c);
+  if (r.error) return { error: r.error };
+  const J = v => { try { return v ? JSON.parse(v) : null; } catch { return null; } };
+  return { ok: true, note: r.note, object: w.object, level: 'campaign', platform: 'google', before: J(w.before), after: J(w.after) };
+}
 
 export function googleActions(d) {
   return [statusAction(d), budgetAction(d), targetAction(d), renameAction(d), keywordsAction(d), keywordBidAction(d), negativeAction(d), adTextAction(d)];

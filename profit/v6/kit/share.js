@@ -11,6 +11,7 @@ import { h, ic } from '../kit.js';
 import { popover, toast } from './overlay.js';
 import { hiCanvas, copyCanvas, downloadCanvas, downloadPdf, fontsReady } from './export.js';
 import { APP_NAME } from '../config.js';
+import { isV7 } from '../look.js';
 
 export const CAPTURE_LIB = 'https://cdn.jsdelivr.net/npm/html-to-image@1.11.11/dist/html-to-image.js';
 let LIB = null;
@@ -95,7 +96,7 @@ export async function capturePage({ skip = '.sheet-host, .note-fab, .toasts, .ti
     function returning the element (for a section drawn later). range / source may be functions too. */
 export function shareButton(o = {}) {
   const label = o.label || 'Share ' + (o.title || 'this section');
-  const b = h('button', { type: 'button', class: 'shr-btn' + (o.page ? ' page' : ''), 'aria-haspopup': 'menu', 'aria-expanded': 'false', 'aria-label': label }, ic('send'), o.page ? h('span', null, 'Share') : null);
+  const b = h('button', { type: 'button', class: 'shr-btn' + (o.page ? ' page' : ''), 'aria-haspopup': 'menu', 'aria-expanded': 'false', 'aria-label': label }, ic(isV7() && !o.page ? 'more' : 'send'), o.page ? h('span', null, 'Share') : null);
   let pop = null;
   const val = v => (typeof v === 'function' ? v() : v);
   const run = async kind => {

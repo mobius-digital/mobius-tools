@@ -17,16 +17,27 @@ function range(piv, from, to) {
     blended: s('blendedAds'), revenue: (s('netSales') ?? 0) - (s('totalNetTaxes') ?? 0), nc: s('newCustomersOrders') };
 }
 
+/* The platform's own delivery and count on a paid row (2026-12-02, v7 Ads > All channels). Same as hub.js delivery. */
+export const delivery = c => ({ impressions: c?.impressions ?? null, clicks: c?.clicks ?? null, platform_purchases: c?.platform_purchases ?? null });
+
 function platformRow(id, label, p, nc) {
   return { id, label, spend: p.cur.spend, revenue: p.cur.revenue, purchases: p.cur.purchases, platform_revenue: p.cur.platform_revenue,
-    prev_revenue: p.prev?.revenue ?? null, prev_spend: p.prev?.spend ?? null, nc: nc || 0 };
+    prev_revenue: p.prev?.revenue ?? null, prev_spend: p.prev?.spend ?? null, nc: nc || 0, ...delivery(p.cur) };
 }
 
-function rowsOf(meta, g, t, cur, prev, fresh) {
+/** A paid row read only through the tracker (Pinterest, Snapchat; 2026-12-02). Same as old hub.js twRow. */
+export function twRow(id, label, p, nc, fallback = {}) {
+  if (!p || !p.cur) return { id, label, spend: fallback.spend ?? null, revenue: null, purchases: null, platform_revenue: null, prev_revenue: null,
+    prev_spend: fallback.prev_spend ?? null, nc: nc || 0, count_source: 'tw' };
+  return { id, label, spend: p.cur.spend, revenue: p.cur.revenue, purchases: p.cur.purchases, platform_revenue: null, prev_revenue: p.prev?.revenue ?? null,
+    prev_spend: p.prev?.spend ?? null, nc: nc || 0, impressions: p.cur.impressions ?? null, clicks: p.cur.clicks ?? null, platform_purchases: null, count_source: 'tw' };
+}
+
+function rowsOf(meta, g, t, cur, prev, fresh, more = {}) {
   const rows = [
     platformRow('meta', 'Meta', meta, fresh.meta), platformRow('google', 'Google', g, fresh.google), platformRow('tiktok', 'TikTok', t, fresh.tiktok),
-    { id: 'pinterest', label: 'Pinterest', spend: cur.pin, revenue: null, purchases: null, platform_revenue: null, prev_revenue: null,
-      prev_spend: prev?.pin ?? null, nc: fresh.pinterest || 0 },
+    twRow('pinterest', 'Pinterest', more.pinterest, fresh.pinterest, { spend: cur.pin, prev_spend: prev?.pin ?? null }),
+    twRow('snapchat', 'Snapchat', more.snapchat, fresh.snapchat),
     { id: 'amazon', label: 'Amazon ads', spend: cur.amzSpend, revenue: cur.amzRev, purchases: null, platform_revenue: null,
       prev_revenue: prev?.amzRev ?? null, prev_spend: prev?.amzSpend ?? null, nc: 0 },
     { id: 'email', label: 'Email and SMS', spend: null, revenue: cur.email, purchases: null, platform_revenue: null,
@@ -74,11 +85,11 @@ function seriesOf(w, piv, meta, g, t) {
 }
 
 /** One brand's All channels answer. `fresh` = new customer orders per source. */
-export function channelRows(brand, w, meta, g, t, piv, fresh) {
+export function channelRows(brand, w, meta, g, t, piv, fresh, more = {}) {
   const cur = range(piv, w.from, w.to), prev = w.pf ? range(piv, w.pf, w.pt) : null;
   const { series, prev_series } = seriesOf(w, piv, meta, g, t);
   return { act_id: brand.act_id, name: brand.name, currency: brand.currency, revenue: cur.revenue, blended_spend: cur.blended,
     prev_revenue: prev ? prev.revenue : null, prev_blended: prev ? prev.blended : null, new_orders: cur.nc,
-    rows: rowsOf(meta, g, t, cur, prev, fresh), series, prev_series,
+    rows: rowsOf(meta, g, t, cur, prev, fresh, more), series, prev_series,
     paid: paidTotal(meta.cur, g.cur, t.cur), prev_paid: w.pf ? paidTotal(meta.prev, g.prev, t.prev) : null };
 }

@@ -1,15 +1,8 @@
 # locus-track: the public events intake for the Locus web pixel (own tracking PR 2, 2026-12-01).
 # Holds no Shopify, Meta or Slack secret and no logged-in route. See src/worker.js.
 #
-# NOT DEPLOYABLE YET. The resources below do not exist until Cole (or the parent) makes them. While any line here
-# still says TODO-CREATE, .github/workflows/deploy-workers.yml SKIPS this folder instead of failing the deploy.
-#   npx wrangler d1 create locus-track            -> paste its id into database_id below
-#   npx wrangler d1 create locus-track-test       -> paste its id into preview_database_id below
-#   npx wrangler queues create locus-track-events
-#   npx wrangler queues create locus-track-dlq
-#   npx wrangler r2 bucket create locus-track-raw
-#   npx wrangler r2 bucket lifecycle add locus-track-raw raw-30d raw/ --expire-days 30
-#   npx wrangler d1 execute locus-track --remote --file=schema.sql   (optional: the worker creates the tables itself)
+# Resources made 2026-12-01 (D1 locus-track + locus-track-test, queues locus-track-events + locus-track-dlq,
+# R2 locus-track-raw with lifecycle rule raw-30d: raw/ expires after 30 days). Still set by hand after the first deploy:
 #   npx wrangler secret put HASH_KEY               (any long random string; keys the email hashes, flag only)
 name = "locus-track"
 main = "src/worker.js"
@@ -29,8 +22,8 @@ invocation_logs = false
 [[d1_databases]]
 binding = "PX"
 database_name = "locus-track"
-database_id = "TODO-CREATE-locus-track"
-preview_database_id = "TODO-CREATE-locus-track-test"
+database_id = "45df2812-93dd-40ab-b559-7b215d3f9bbd"
+preview_database_id = "3a24f977-9a88-4853-b276-1426ff68a20a"
 
 # SHARED database, same ids as profit/worker/wrangler.toml and account-health: read p_lc_shop (ingest keys) and
 # lc_redact_queue, write p_lc_shop status columns. Dev binds the schema-only test copy mobius-locus-test.
@@ -58,6 +51,7 @@ dead_letter_queue = "locus-track-dlq"
 
 # Every 15 minutes: privacy deletions, status and the daily purge (src/redact.js), then the order join of recent orders
 # (src/join.js, own tracking PR 3). Daily 11:15 UTC: the order join of the last 35 days (DAILY_CRON in src/worker.js).
-# Each join is followed by the lc: attribution models over the same days (src/models.js, own tracking PR 4).
+# Each join is followed by the lc: attribution models over the same days (src/models.js, own tracking PR 4). The daily
+# side by side runs at 11:30 UTC on its own line: lc_coverage and the gate summary lcGate:<brand> (src/compare.js, PR 5).
 [triggers]
-crons = ["*/15 * * * *", "15 11 * * *"]
+crons = ["*/15 * * * *", "15 11 * * *", "30 11 * * *"]

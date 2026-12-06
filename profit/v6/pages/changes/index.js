@@ -17,6 +17,7 @@ import { afterUndo } from '../ads/suggest.js';
 import { changesFor } from './reads.js';
 import { dayGroups, filterRows, counts, catWord, longDay, nameOf, KINDS, stamp } from './model.js';
 import { changesStyles } from './style.js';
+import { isV7 } from '../../look.js';
 
 const isClient = () => { const s = session(); return s.role === 'client' || !!s.asClient; };
 const APP_TAIL = new RegExp('\\s+in\\s+' + APP_NAME + '$', 'i');
@@ -38,7 +39,7 @@ function openChange(r, d, ctx, redraw) {
       kv('Why', r.why || (d.client ? '' : h('span', { class: 'cg-quiet' }, 'No reason written yet'))),
       !d.client && r.clientWhy && r.clientWhy !== r.why ? kv('Client reads', r.clientWhy) : null,
       r.write && !d.client ? kv('Write id', r.write) : null,
-      r.undone && !d.client ? kv('Undo', 'This change was undone. Meta has the old value back.') : null,
+      r.undone && !d.client ? kv('Undo', 'This change was undone. ' + (r.platform === 'google' ? 'Google' : 'Meta') + ' has the old value back.') : null,
     ].filter(Boolean)),
     undoable ? button('Undo this change', { kind: 'primary', icon: 'undo', onClick: () => { sh.close(); undo(r, ctx, redraw); } }) : null) });
   return sh;
@@ -90,8 +91,9 @@ export default {
     changesStyles();
     const agency = !ctx.brand;
     const label = (ctx.win && ctx.win.dates) || '';
-    ctx.setHead({ title: 'Changes', sub: agency ? 'Every brand' : null, asOf: d.asOf, area: 'Changes',
+    ctx.setHead({ title: 'Changes', sub: agency ? 'Every brand' : null, asOf: d.asOf, area: isV7() ? null : 'Changes',
       sources: [{ id: 'meta', name: d.client ? 'Changes we made' : 'Meta change log', asOf: d.asOf ? Date.parse(d.asOf) : null, state: d.state === 'error' ? 'error' : 'ok' }] });
+    if (isV7() && d.state !== 'error') { const at = location.hash.split('?')[0]; import('./changes7.js').then(V => { if (location.hash.split('?')[0] !== at || !el.isConnected) return; V.renderChanges7(el, ctx, d, { openChange, undo, whoText, brandOf }); }); return; }
     if (d.state === 'error') { el.append(errorState({ title: 'The change list did not answer', text: d.stateNote || 'Nothing was read. Try again in a minute.' })); return; }
     const all = d.rows || [];
     const keyRows = all.filter(r => r.matters);

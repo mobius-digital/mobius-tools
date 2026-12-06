@@ -4,13 +4,19 @@
      boardFor(act, { client, fresh })   GET /api/production?act=   (a client login gets needs and coming)
      cardFor(id)                        GET /api/production/card?id=   (always a new read)
      photosFor()                        GET /api/production/photos  (team only; a failure is fine)
+     mentionsFor()                      GET /api/production/mentions?act=all  (the new look: the comments that @mention
+                                        me on every brand I can see, unread marked; null when it cannot be read)
      send(name, body)                   write.js write(name), but an answer of HTTP 200 with { error } throws the
-                                        server's words too (several of these routes refuse that way) */
+                                        server's words too (several of these routes refuse that way)
+     uploadVersion(id, file, ad, { onProgress, signal })
+                                        Update in the new look: prod.upload, the file as the body, the next version of
+                                        that ad, written on the card's history (log=1). Over 20 MB write.js sends it in
+                                        parts; onProgress({ sent, total }) as it goes, signal cancels it. */
 
 import { read, isSample, ApiError } from '../../data.js';
 import { load, enc } from '../../reads.js';
 import { write } from '../../write.js';
-import { sampleBoard, sampleCard } from './sample.js';
+import { sampleBoard, sampleCard, sampleMentions } from './sample.js';
 
 const wait = ms => new Promise(r => setTimeout(r, ms));
 
@@ -41,3 +47,16 @@ export async function send(name, body) {
 }
 /** The server's words for a refusal, plain. */
 export const why = e => String((e && e.message) || 'That did not save. Try again.').replace(/^HTTP 403$/, 'You can look here but not change things.');
+/** The comments that @mention the signed-in person, every brand they can see. Never a failure: null. */
+export async function mentionsFor() {
+  if (isSample()) { await wait(30); return sampleMentions(); }
+  try { return await read('/api/production/mentions?act=all', { worker: 'ah', fresh: true, maxAge: 0 }); }
+  catch { return null; }
+}
+/** Update: a new version of one ad on the card (ad '' = the file name decides, as the current app does). */
+export function uploadVersion(id, file, ad = '', { onProgress, signal } = {}) {
+  const body = { file, query: { id, kind: 'version', name: (file && file.name) || '', ad: ad || '', log: '1' } };
+  if (onProgress) body.onProgress = onProgress;
+  if (signal) body.signal = signal;
+  return send('prod.upload', body);
+}

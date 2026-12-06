@@ -3,7 +3,8 @@
 // from account-health/worker/src/worker.js (listAccounts, metaAvailable, GET /api/accounts, PUT /api/accounts/<id>)
 // from account-health/worker/src/brandguard.js (noDiscover, noDocSecrets)
 // from profit/worker/src/brand.js (mustAccount, GET /api/brand, GET /api/brand/rules)
-import { fail } from '../platform/errors.js';
+import { fail, isEngineError } from '../platform/errors.js';
+import { swallowed } from '../platform/log.js';
 import { safeJson, isPlainObject } from '../platform/text.js';
 import { rulesFor } from './rules.js';
 import { brandPage, pageReads } from './research.js';
@@ -26,15 +27,28 @@ export async function listBrands(ctx) {
     const { config_json, ...rest } = c;
     (by[c.brand_id] || (by[c.brand_id] = [])).push({ ...rest, config: safeJson(config_json, {}) });
   }
-  return { brands: brands.map(b => ({ ...b, connections: by[b.id] || [] })), kinds: KINDS };
+  const lcFrom = Object.fromEntries((await lcFirstDays(ctx)).map(r => [r.act_id, r.d]));
+  const mode = Object.fromEntries((await ctx.db.all('brands.attrSources', {})).map(r => [String(r.key).slice('attrSource:'.length), r.value === 'locus' ? 'locus' : 'tw']));
+  return { brands: brands.map(b => ({ ...b, connections: by[b.id] || [], lc_from: lcFrom[b.id] || null, attr_source: mode[b.id] || 'tw' })), kinds: KINDS };
+}
+
+/* lc_from (own tracking PR 5): the first day of an order the Locus order join tied to a visit, one index seek per brand.
+   The table is made by the order join's first run; before that the old route reads none, and so does this. */
+async function lcFirstDays(ctx) {
+  try { return await ctx.db.all('brands.lcFrom', {}); } catch (e) {
+    if (isEngineError(e)) throw e;
+    swallowed('lc_order is not there before the first order join, which the old route reads as none', e);
+    return [];
+  }
 }
 
 /** GET /ah/api/accounts: the brands in the old row shape, the ad accounts no brand has yet, and when the
- *  last scan for ad accounts ran. A client never gets the scan stamp (the old noDiscover pass). */
+ *  last scan for ad accounts ran. A client gets neither the scan stamp nor the unclaimed ad accounts (the old
+ *  noDiscover pass): that list is the agency's (2026-12-01 audit, ISO-5). */
 export async function listAccounts(ctx) {
   const [rows, free] = await ctx.db.batch([['brands.accountRows'], ['brands.metaAvailable']]);
   const accounts = rows.map(a => ({ ...a, budgets: safeJson(a.budgets_json, {}), goals: safeJson(a.goals_json, {}) }));
-  if (isClient(ctx)) return { accounts, meta_available: free };
+  if (isClient(ctx)) return { accounts };
   return { accounts, meta_available: free, lastDiscover: await ctx.settings.getJson('lastDiscover', null) };
 }
 

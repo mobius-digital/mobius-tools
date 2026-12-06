@@ -17,11 +17,12 @@ export function split(bell) {
 }
 export const weekRows = bell => ((bell && bell.watching) || []).filter(r => r.item);
 
-/** -> { name, body } | null. A task with no link of its own is ticked on the task (actions.done); a new client setup
-    line is ticked on My work (mywork.done, its onb: key). Slack asks and cards open where they are answered. */
+/** -> { name, body } | null. A task is ticked on the task (actions.done), link or not: the worker gives every task a
+    link (its own page), so a link never means "answered somewhere else". A new client setup line is ticked on My work
+    (mywork.done, its onb: key). Slack asks and cards open where they are answered. */
 export function tickOf(it) {
   if (!it) return null;
-  if (it.source === 'task' && it.ref && !it.link) return { name: 'actions.done', body: { id: it.ref, done: true } };
+  if (it.source === 'task' && it.ref) return { name: 'actions.done', body: { id: it.ref, done: true } };
   if (it.source === 'onboard' && it.id) return { name: 'mywork.done', body: { key: it.id, done: true } };
   return null;
 }

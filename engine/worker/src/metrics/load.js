@@ -75,6 +75,10 @@ export async function loadShop(ctx, acts, from, to) {
   return out;
 }
 
+/** The online store split of one brand's Shopify days (2026-12-01, NUM-1), softly: a database before the web
+ *  columns reads as no split. Returns [day rows]. */
+export const loadShopWeb = (ctx, act, from, to) => softAll(ctx, 'metrics.shopWebDays', { acts: [act], from, to });
+
 /** Tracker rows and ad platform spend per day for some brands over one window.
  *  Returns { piv: { brand: { metric: { date: value } } }, meta: { brand: { date: { date, spend } } } }. */
 export async function loadDays(ctx, acts, from, to) {

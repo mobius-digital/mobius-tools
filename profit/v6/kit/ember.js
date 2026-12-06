@@ -16,6 +16,7 @@
    Sources are told apart by logo or name, never by bar color. */
 
 import { h, svgNode, nextId, tooltip, srcIcon } from '../kit.js';
+import { isV7 } from '../look.js';
 import { fmtValue } from '../fmt.js';
 import { numText } from './number.js';
 import { bucketLabel, bucketTick } from './grain.js';
@@ -24,6 +25,7 @@ import { BAR, barRect, columnMarkup, stepMarkup, stackBar, barSwatch } from './b
 import { monotonePath } from './curve.js';
 import { sourceLogo } from '../icons.js';
 import { storeSalesBars } from './storesales.js';
+import { chartHover, withWeekday, deltaPct } from './hovertip.js';
 
 const r1 = n => Math.round(n * 10) / 10;
 const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -110,7 +112,10 @@ export function dotValue(maxHour) {
 }
 
 /* one tooltip per chart: hover a column, or focus the chart and use Left and Right */
-function wireTip(wrap, svg, { n, xAt, html, start = n - 1, onMove }) {
+/* the new look (look.js isV7): the one shared tooltip (kit/hovertip.js) with its guide, dot and glide. rows(i) gives
+   the structured readout; without it the .t1 / .t2 / .t3 html is read as one. yAt / plot place the dot and guide. */
+function wireTip(wrap, svg, { n, xAt, html, start = n - 1, onMove, rows, yAt, plot, name, sw, pick, pickOnly }) {
+  if (isV7()) return chartHover(wrap, svg, { n, xAt, yAt, plot, start, onMove, pick, pickOnly, content: i => (rows ? rows(i) : html(i)), legacy: { name, sw } });
   const tip = h('div', { class: 'chtip', role: 'status', 'aria-live': 'polite' });
   wrap.append(tip);
   let at = -1;
@@ -251,11 +256,12 @@ export function hourlyMarkup(o = {}, uid = 'hc0') {
   for (let i = 0; i < 24; i += 3) if (nowH < 0 || Math.abs(i - nowH) >= 2) s += `<text class="ch-ax" x="${r1(cx(i))}" y="${H - 6}" text-anchor="middle">${hourTick(i)}</text>`;
   if (nowH >= 0) s += `<text class="ch-ax hc-now" x="${r1(cx(nowH))}" y="${H - 6}" text-anchor="middle">Now</text>`;
   s += '</svg>';
-  return { svg: s, hours, last, mer, promo, dots, nowH, cx, W, unit };
+  return { svg: s, hours, last, mer, promo, dots, nowH, cx, W, unit, H, padT, base, yOf };
 }
 export function hourlyChart(o = {}) {
-  const { svg: markup, hours, last, mer, promo, dots, nowH, cx, W, unit } = hourlyMarkup(o, nextId('hc'));
-  let showMer = promo || o.showMer !== false, showLast = promo || o.showLast !== false;
+  const { svg: markup, hours, last, mer, promo, dots, nowH, cx, W, unit, H, padT, base, yOf } = hourlyMarkup(o, nextId('hc'));
+  /* v7: one axis only (dataviz), so no Store MER line on a right axis; MER has its own tile and pop-up */
+  let showMer = !isV7() && (promo || o.showMer !== false), showLast = promo || o.showLast !== false;
   const svg = svgNode(markup);
   const wrap = h('div', { class: 'chwrap hc', tabindex: '0', 'aria-label': (o.title || 'Sales by hour') + '. Use the arrow keys to read each hour.' }, svg);
   const apply = () => { svg.classList.toggle('no-mer', !showMer); svg.classList.toggle('no-last', !showLast); };
@@ -269,11 +275,19 @@ export function hourlyChart(o = {}) {
       if (mer && mer[i] != null) lines.push(`<span>Running MER</span><b>${rx(mer[i])}</b>`);
       return `<div class="t1">${hourName(i)}${i === nowH ? ' so far' : ''}</div><div class="t2">${v == null ? 'Not yet' : esc(fmt(v, o.format === 'money' || !o.format ? 'money_precise' : o.format))}</div><div class="t3">${lines.join('')}</div>`;
     },
+    rows: i => {
+      const v = hours[i], lv = last && last[i] != null ? last[i] : null;
+      return { title: hourName(i) + (i === nowH ? ' so far' : ''), rows: [
+        { name: o.dayLabel || 'Today', value: v == null ? 'Not yet' : fmt(v, o.format === 'money' || !o.format ? 'money_precise' : o.format), sw: 'bar', delta: v != null && lv != null ? deltaPct(v, lv) : null },
+        lv != null ? { name: o.lastLabel || 'Last week', value: fmt(lv, o.format), sw: 'dash' } : null,
+        showMer && mer && mer[i] != null ? { name: 'Running MER', value: rx(mer[i]), sw: 'line' } : null] };
+    },
+    yAt: i => (yOf(hours[i]) == null ? null : yOf(hours[i]) / H), plot: [padT / H, base / H],
     onMove: i => { svg.querySelectorAll('.hc-col.on').forEach(c => c.classList.remove('on')); if (i >= 0) svg.querySelector(`.hc-col[data-i="${i}"]`)?.classList.add('on'); svg.classList.toggle('focus', i >= 0); } });
   const legend = h('div', { class: 'ch-legend', role: 'group', 'aria-label': 'Chart lines' },
     dots ? legendItem('dot', `${o.dayLabel || 'Today'}, 1 dot = ${fmtValue(unit, o.format || 'money')}`) : legendItem('sq bar', o.dayLabel || 'Today'),
     last ? legendItem('step', 'Dashed: ' + (o.lastLabel || 'Last week'), promo ? null : { on: showLast, onChange: v => { showLast = v; apply(); o.onToggle && o.onToggle({ mer: showMer, last: showLast }); } }) : null,
-    mer ? legendItem('line', 'Store MER (right axis)', promo ? null : { on: showMer, onChange: v => { showMer = v; apply(); o.onToggle && o.onToggle({ mer: showMer, last: showLast }); } }) : null,
+    mer && !isV7() ? legendItem('line', 'Store MER (right axis)', promo ? null : { on: showMer, onChange: v => { showMer = v; apply(); o.onToggle && o.onToggle({ mer: showMer, last: showLast }); } }) : null,
     mer && o.goal ? legendItem('goal', `Store MER goal ${rx(o.goal)}`) : null,
     mer && o.breakEven ? legendItem('be', `Break-even ${rx(o.breakEven)}`) : null);
   const el = h('div', { class: 'hcbox' + (promo ? ' promo' : '') }, legend, wrap);
@@ -321,7 +335,20 @@ export function lineArea(o = {}) {
   const svg = svgNode(s);
   const wrap = h('div', { class: 'chwrap', tabindex: '0', 'aria-label': (o.title || 'Line chart') + '. Use the arrow keys to read each point.' }, svg);
   const cur = svg.querySelector('.la-cur'), dot = svg.querySelector('.la-dot');
-  wireTip(wrap, svg, { n, xAt: i => X(i) / W, html: i => {
+  const isoOf = p => (p && (p.date || p.key || p.label)) || '';
+  wireTip(wrap, svg, { n, xAt: i => X(i) / W,
+    yAt: i => (S[i] && S[i].value != null ? Y(S[i].value) / H : null), plot: [padT / H, (H - padB) / H],
+    rows: i => {
+      const p = S[i] || {}, c = C && C[i];
+      const src = S[i] || c || (E[0] && E[0].series[i]) || {};
+      const first = o.tipLabel ? o.tipLabel(src, i) : pointName(src.label || src.date);
+      const cl = c && (c.label || c.date) && (c.label || c.date) !== (p.label || p.date) ? ' (' + pointName(c.label || c.date) + ')' : '';
+      return { title: withWeekday(first, isoOf(src)), rows: [
+        { name: o.seriesLabel || (c ? 'This period' : o.title || 'Value'), value: p.value == null ? 'Not yet' : fmt(p.value, o.format), sw: 'line', delta: c && c.value != null && p.value != null ? deltaPct(p.value, c.value) : null },
+        c && c.value != null ? { name: (o.compareLabel || 'Compare') + cl, value: fmt(c.value, o.format), sw: 'dash' } : null,
+        ...E.map(x => (x.series[i] && x.series[i].value != null ? { name: x.label || 'Estimate', value: fmt(x.series[i].value, o.format), sw: 'dash' } : null))] };
+    },
+    html: i => {
     const p = S[i] || {}, c = C && C[i];
     const ex = E.map(x => (x.series[i] && x.series[i].value != null ? `<span>${esc(x.label || 'Estimate')}</span><b>${esc(fmt(x.series[i].value, o.format))}</b>` : '')).join('');
     const src = S[i] || c || (E[0] && E[0].series[i]) || {};
@@ -329,6 +356,7 @@ export function lineArea(o = {}) {
     const cl = c && (c.label || c.date) && (c.label || c.date) !== (p.label || p.date) ? ', ' + esc(pointName(c.label || c.date)) : '';
     return `<div class="t1">${esc(first)}</div><div class="t2">${p.value == null ? 'Not yet' : esc(fmt(p.value, o.format))}</div>${c || ex ? `<div class="t3">${c ? `<span>${esc(o.compareLabel || 'Compare')}${cl}</span><b>${esc(fmt(c.value, o.format))}</b>` : ''}${ex}</div>` : ''}`;
   }, onMove: i => {
+    if (isV7()) return; /* the shared guide and dot draw instead */
     if (i < 0) { cur.style.opacity = 0; dot.style.opacity = 0; return; }
     cur.setAttribute('x1', X(i)); cur.setAttribute('x2', X(i)); cur.style.opacity = 1;
     const v = S[i] && S[i].value; if (v != null) { dot.setAttribute('cx', X(i)); dot.setAttribute('cy', Y(v)); dot.style.opacity = 1; } else dot.style.opacity = 0;
@@ -390,7 +418,17 @@ export function barsChart(o = {}) {
   s += '</svg>';
   const svg = svgNode(s);
   const wrap = h('div', { class: 'chwrap', tabindex: '0', 'aria-label': (o.title || 'Bar chart') + '. Use the arrow keys to read each bar.' }, svg);
-  wireTip(wrap, svg, { n: S.length, xAt: i => (pL + i * (bw + gap) + bw / 2) / W, html: i => {
+  wireTip(wrap, svg, { n: S.length, xAt: i => (pL + i * (bw + gap) + bw / 2) / W,
+    yAt: i => (S[i] && S[i].value != null ? Y(Math.max(0, S[i].value)) / H : null), plot: [padT / H, base / H],
+    rows: i => {
+      const p = S[i], first = o.tipLabel ? o.tipLabel(p, i) : pointName(p.label || p.date);
+      const co = CO && CO[i];
+      const cl = (co && co.label ? ' (' + co.label + ')' : '') + (co && co.partial ? ' (partial)' : '');
+      return { title: withWeekday(first, p.date || p.key || p.label), rows: [
+        { name: o.seriesLabel || (C ? 'This period' : o.title || 'Value'), value: p.value == null ? 'Not yet' : fmt(p.value, o.format), sw: p.value != null && p.value < 0 ? 'part' : 'bar', delta: C && C[i] != null && p.value != null ? deltaPct(p.value, C[i]) : null },
+        C && C[i] != null ? { name: (o.compareLabel || 'Compare') + cl, value: fmt(C[i], o.format), sw: 'dash' } : null] };
+    },
+    html: i => {
     const p = S[i], first = o.tipLabel ? o.tipLabel(p, i) : pointName(p.label || p.date);
     const co = CO && CO[i];
     const cl = (co && co.label ? ', ' + co.label : '') + (co && co.partial ? ' (partial)' : '');
@@ -401,6 +439,19 @@ export function barsChart(o = {}) {
   if (o.legend === false || (!C && !o.compareLoading)) return wrap;
   return h('div', { class: 'labox' }, h('div', { class: 'ch-legend' }, legendItem('sq bar', o.seriesLabel || 'This period'),
     C ? legendItem('step', 'Dashed: ' + (o.compareLabel || 'Compare')) : h('span', { class: 'lg-i lg-wait' }, (o.compareLabel || 'Compare') + ', reading')), wrap);
+}
+
+/** sparkFit(draw, w0): in the new look a tile's spark is drawn at its real width (a tile stretched to fill its row,
+    kit/layout.js evenSpans, carries its line edge to edge, never a 280-wide drawing centered in the space). draw(width)
+    returns the spark; the old look gets draw(w0) as before. */
+export function sparkFit(draw, w0 = 280) {
+  const first = draw(w0);
+  if (!isV7() || typeof ResizeObserver !== 'function') return first;
+  const box = h('div', { class: 'ht-spk' }, first);
+  let w = w0;
+  const ro = new ResizeObserver(() => { if (!box.isConnected) return; const nw = Math.round(box.clientWidth); if (nw > 0 && Math.abs(nw - w) > 2) { w = nw; box.replaceChildren(draw(nw)); } });
+  ro.observe(box);
+  return box;
 }
 
 /** spark(values, { ghost, goal, goalLabel, width, height, label, labels, format, ghostLabel }): a tiny line with an end
@@ -415,7 +466,22 @@ export function spark(values, o = {}) {
   const X = i => (n < 2 ? 0 : (i / (n - 1)) * W), Y = x => H - 4 - ((x - lo) / (hi - lo || 1)) * (H - 10);
   const live = Array.isArray(o.labels);
   let s = `<svg viewBox="0 0 ${W} ${H}" class="spk" ${o.label ? `role="img" aria-label="${esc(o.label)}"` : 'aria-hidden="true"'}>`;
-  if (o.goal != null) s += `<line class="spk-goal" x1="0" x2="${W}" y1="${r1(Y(o.goal))}" y2="${r1(Y(o.goal))}"/>${o.goalLabel ? `<text class="spk-gt" x="0" y="${r1(Y(o.goal)) - 4}">${esc(o.goalLabel)}</text>` : ''}`;
+  if (o.goal != null) {
+    const gy = Y(o.goal);
+    /* the name sits above the line at the left; in the new look it steps to the side (above or below, left or right
+       end) the trend line stays out of, so it never reads through the line */
+    let gx = 0, ga = 'start', ty = gy - 4;
+    if (o.goalLabel && isV7()) {
+      const ys = raw.map((x, i) => (x == null ? null : [X(i), Y(x)])).filter(Boolean);
+      const reach = String(o.goalLabel).length * 5.4 + 6;
+      const near = l => ys.filter(p => (l ? p[0] <= reach : p[0] >= W - reach)).map(p => p[1]);
+      const ends = l => { const a = near(l); const k = l ? ys.slice(0, 2) : ys.slice(-2); return a.concat(k.map(p => p[1])); };
+      const clear = (l, up) => { const v = ends(l); const lo = Math.min(...v), hi = Math.max(...v); return up ? hi < gy - 12 || lo > gy - 1 : hi < gy + 1 || lo > gy + 12; };
+      const pick = [[true, true], [true, false], [false, true], [false, false]].find(([l, up]) => clear(l, up));
+      if (pick) { gx = pick[0] ? 0 : W; ga = pick[0] ? 'start' : 'end'; ty = pick[1] ? gy - 4 : gy + 10; }
+    }
+    s += `<line class="spk-goal" x1="0" x2="${W}" y1="${r1(gy)}" y2="${r1(gy)}"/>${o.goalLabel ? `<text class="spk-gt" x="${gx}" y="${r1(ty)}" text-anchor="${ga}">${esc(o.goalLabel)}</text>` : ''}`;
+  }
   if (o.breakEven != null) s += `<line class="spk-goal spk-be" x1="0" x2="${W}" y1="${r1(Y(o.breakEven))}" y2="${r1(Y(o.breakEven))}"/>`;
   if (o.ghost) s += `<path class="la-ghost" d="${smooth(o.ghost.map((x, i) => (x == null ? null : [X(i), Y(x)])).filter(Boolean), 0.16)}"/>`;
   const pts = raw.map((x, i) => (x == null ? null : [X(i), Y(x)])).filter(Boolean);
@@ -425,8 +491,12 @@ export function spark(values, o = {}) {
   if (!live) return svg;
   const wrap = h('div', { class: 'chwrap spkw', tabindex: '0', 'aria-label': (o.label || 'Trend') + '. Use the arrow keys to read each point.' }, svg);
   const dot = svg.querySelector('.la-dot');
-  wireTip(wrap, svg, { n, xAt: i => X(i) / W, html: i => `<div class="t1">${esc(pointName(o.labels[i]))}</div><div class="t2">${raw[i] == null ? 'No data' : esc(fmt(raw[i], o.format || 'count'))}</div>${o.ghost && o.ghost[i] != null ? `<div class="t3"><span>${esc(o.ghostLabel || 'Compare')}</span><b>${esc(fmt(o.ghost[i], o.format || 'count'))}</b></div>` : ''}`,
-    onMove: i => { if (i < 0 || raw[i] == null) { dot.style.opacity = 0; return; } dot.setAttribute('cx', X(i)); dot.setAttribute('cy', Y(raw[i])); dot.style.opacity = 1; } });
+  wireTip(wrap, svg, { n, xAt: i => X(i) / W, yAt: i => (raw[i] == null ? null : Y(raw[i]) / H),
+    rows: i => ({ title: withWeekday(pointName(o.labels[i]), o.labels[i]), rows: [
+      { name: o.seriesLabel || String(o.label || 'Value').split(',')[0], value: raw[i] == null ? 'No data' : fmt(raw[i], o.format || 'count'), sw: 'line', delta: o.ghost && o.ghost[i] != null && raw[i] != null ? deltaPct(raw[i], o.ghost[i]) : null },
+      o.ghost && o.ghost[i] != null ? { name: o.ghostLabel || 'Compare', value: fmt(o.ghost[i], o.format || 'count'), sw: 'dash' } : null] }),
+    html: i => `<div class="t1">${esc(pointName(o.labels[i]))}</div><div class="t2">${raw[i] == null ? 'No data' : esc(fmt(raw[i], o.format || 'count'))}</div>${o.ghost && o.ghost[i] != null ? `<div class="t3"><span>${esc(o.ghostLabel || 'Compare')}</span><b>${esc(fmt(o.ghost[i], o.format || 'count'))}</b></div>` : ''}`,
+    onMove: i => { if (isV7()) return; if (i < 0 || raw[i] == null) { dot.style.opacity = 0; return; } dot.setAttribute('cx', X(i)); dot.setAttribute('cy', Y(raw[i])); dot.style.opacity = 1; } });
   return wrap;
 }
 
@@ -481,7 +551,7 @@ export function bullet(o = {}) {
   /* hover and keyboard focus read the exact numbers (the kit tooltip) */
   node.setAttribute('tabindex', '0');
   tooltip(node, () => [h('b', null, (o.label || 'Value') + ' ' + fmt(o.value, f)), o.goal != null ? h('span', null, 'Goal ' + fmt(o.goal, f)) : null, o.breakEven != null ? h('span', null, 'Break-even ' + fmt(o.breakEven, f)) : null,
-    status === 'under' ? h('span', null, 'Under goal') : status === 'met' ? h('span', null, 'At or over goal') : null].filter(Boolean));
+    status === 'under' ? h('span', null, 'Under goal') : status === 'met' ? h('span', null, 'At or over goal') : null].filter(Boolean), { chart: true });
   return node;
 }
 /** miniBullet({ value, goal, better, width }): the table cell bullet, 52 x 10, the goal as a tick. Decorative (the

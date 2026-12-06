@@ -126,7 +126,17 @@ export async function listBrands(env, { includePaused = true } = {}) {
   const conns = (await env.DB.prepare(`SELECT id, brand_id, kind, external_id, label, is_primary, status, config_json, last_sync, last_error, source FROM connections ORDER BY kind, is_primary DESC`).all()).results || [];
   const by = {};
   for (const c of conns) (by[c.brand_id] ||= []).push({ ...c, config: safeJson(c.config_json, {}), config_json: undefined });
-  return brands.map(b => ({ ...b, connections: by[b.id] || [] }));
+  /* Own tracking PR 5. lc_from: the first day of an order the Locus order join tied to a visit; the v6 model picker
+     offers the Locus rows only for a brand that has one. One index seek per brand on lc_order (act_id, day): a grouped
+     MIN would walk every order of every brand on each of this function's many callers. No table before the first join
+     reads as none. attr_source: the brand's attribution switch ('tw' or 'locus'); a client view shows the Locus rows only
+     for a 'locus' brand. */
+  const lc = (await env.DB.prepare(`SELECT b.id AS act_id, (SELECT MIN(l.day) FROM lc_order l WHERE l.act_id = b.id AND l.join_via <> 'none') AS d FROM brands b`)
+    .all().catch(() => ({ results: [] }))).results || [];
+  const lcFrom = Object.fromEntries(lc.map(r => [r.act_id, r.d]));
+  const src = (await env.DB.prepare(`SELECT key, value FROM settings WHERE key LIKE 'attrSource:%'`).all().catch(() => ({ results: [] }))).results || [];
+  const mode = Object.fromEntries(src.map(r => [String(r.key).slice('attrSource:'.length), r.value === 'locus' ? 'locus' : 'tw']));
+  return brands.map(b => ({ ...b, connections: by[b.id] || [], lc_from: lcFrom[b.id] || null, attr_source: mode[b.id] || 'tw' }));
 }
 
 /** Attach an outside account to a brand by hand (source 'locus', so the mirror leaves it alone). */

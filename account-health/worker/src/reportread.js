@@ -107,7 +107,7 @@ export function shapeRead(row) {
 
 /** The approved read, or null. sendReport refuses without it. */
 export const approvedRead = row => (row && row.status === 'approved' && String(row.read_text || '').trim()) ? String(row.read_text).trim() : null;
-export const GATE_ERROR = 'Write and approve how we read it first';
+export const GATE_ERROR = 'Write and approve the summary first';
 
 const COLS = ['points_json', 'points_at', 'team_view', 'team_source', 'meeting_id', 'draft', 'draft_at', 'read_text', 'status', 'approved_by', 'approved_at', 'edited_at'];
 async function upsert(env, act, period, start, fields) {
@@ -174,7 +174,7 @@ Return ONLY a JSON object, no prose around it:
 ${RULES_NUMBERS}
 American English. No em dashes or en dashes: use a comma, a colon or a period.`;
 
-const READ_SYSTEM = `You write "How we read it", the first thing a client's CEO reads at the top of their weekly or monthly report from Mobius Digital, their ads agency. It is the agency's view of the period, top to bottom.
+const READ_SYSTEM = `You write the "Summary", the first thing a client's CEO reads at the top of their weekly or monthly report from Mobius Digital, their ads agency. It is the agency's view of the period, top to bottom.
 Write 3 to 6 short sentences, or up to 5 short lines. Order: the headline verdict first (a good, mixed or bad period, and why in a few words), then what drove it, then what we are doing next and why.
 THE TEAM'S VIEW WINS. When the team's notes from the call are given, they are the team's read: follow them, keep their conclusions and their plan, never contradict them. You only write them up. Without team notes, lean on the talking points' proposed read.
 Client-facing rules: say "we" and "you". No team member names, no internal ad codes or ad names with numbers (describe an ad by what it shows), no agency fees or costs of ours, never mention AI, no headers, no bullets, no markdown, no greeting or sign-off. Plain words a business owner reads once at speed. Name a number only when the sentence needs it, at most two per sentence, money with its currency symbol.
@@ -184,7 +184,7 @@ Never mention another brand. American English. No em dashes or en dashes: use a 
 /** Strip what the client must never see from a model's text. */
 export function cleanRead(text) {
   let t = String(text || '').replace(/\r/g, '');
-  t = t.replace(/^\s*#+\s*/gm, '').replace(/\*\*?([^*\n]+)\*\*?/g, '$1').replace(/^\s*how we read it:?\s*$/gim, '');
+  t = t.replace(/^\s*#+\s*/gm, '').replace(/\*\*?([^*\n]+)\*\*?/g, '$1').replace(/^\s*(how we read it|summary):?\s*$/gim, '');
   t = noDash(t).replace(/[ \t]+/g, ' ').replace(/\n{3,}/g, '\n\n').trim();
   return t.slice(0, MAX_READ);
 }
@@ -233,7 +233,7 @@ export async function reportDrafted(env, d, acct, period, start, data, { steer }
 export async function draftRead(env, d, acct, period, start, { notes, source = 'typed', meeting_id = null, steer } = {}) {
   const rep = await env.DB.prepare(`SELECT status, data_json FROM reports WHERE act_id = ?1 AND period = ?2 AND period_start = ?3`).bind(acct.act_id, period, start).first();
   if (!rep) throw Object.assign(new Error('no report generated for that period yet'), { status: 404 });
-  if (rep.status === 'sent') throw Object.assign(new Error('this report was already sent, so how we read it is frozen'), { status: 409 });
+  if (rep.status === 'sent') throw Object.assign(new Error('this report was already sent, so the summary is frozen'), { status: 409 });
   const data = safe(rep.data_json, null);
   if (!data) throw Object.assign(new Error('this report has no data - regenerate it first'), { status: 400 });
   let row = await readRow(env, acct.act_id, period, start);
@@ -250,7 +250,7 @@ export async function draftRead(env, d, acct, period, start, { notes, source = '
       + (pts ? `Talking points the team prepared (team only, for context):\n${JSON.stringify(pts)}\n\n` : 'No talking points were written.\n\n')
       + (view ? `THE TEAM'S VIEW (${row.team_source === 'meeting' ? 'notes from the call' : 'notes the team added'}). Follow it; it is their read:\n${view}\n\n` : 'No notes from the team: lean on the proposed read in the talking points.\n\n')
       + (steer ? `Direction for this version (follow it, but never invent a number): ${String(steer).slice(0, 1000)}\n\n` : '')
-      + 'Write "How we read it" now: the text only.' });
+      + 'Write the Summary now: the text only.' });
   const draft = cleanRead(text);
   if (!draft) throw new Error('the read came back empty');
   const out = await upsert(env, acct.act_id, period, start, { draft, draft_at: now(), status: 'drafted', read_text: null, approved_by: null, approved_at: null, edited_at: null });
@@ -263,7 +263,7 @@ const clearSummary = (env, act, period, start) => env.DB.prepare(`UPDATE reports
 /** A person's edit, kept as the draft (an approved read drops back to drafted until approved again). */
 export async function saveEdit(env, act, period, start, text) {
   const t = cleanEdit(text);
-  if (!t) throw Object.assign(new Error('How we read it cannot be empty.'), { status: 400 });
+  if (!t) throw Object.assign(new Error('The summary cannot be empty.'), { status: 400 });
   const out = await upsert(env, act, period, start, { draft: t, draft_at: now(), status: 'drafted', read_text: null, approved_by: null, approved_at: null, edited_at: now() });
   await clearSummary(env, act, period, start);
   return out;
@@ -275,7 +275,7 @@ const cleanEdit = text => noDash(String(text ?? '').replace(/\r/g, '')).trim().s
 export async function approveRead(env, act, period, start, text, who) {
   const prior = await readRow(env, act, period, start);
   const t = cleanEdit(text != null && String(text).trim() ? text : (prior?.draft || ''));
-  if (!t) throw Object.assign(new Error('Write how we read it before approving it.'), { status: 400 });
+  if (!t) throw Object.assign(new Error('Write the summary before approving it.'), { status: 400 });
   const row = await upsert(env, act, period, start, { draft: t, read_text: t, status: 'approved', approved_by: who || null, approved_at: now() });
   await env.DB.prepare(`UPDATE reports SET summary = ?4 WHERE act_id = ?1 AND period = ?2 AND period_start = ?3 AND status <> 'sent'`).bind(act, period, start, t).run();
   return row;
@@ -302,7 +302,7 @@ export async function handleReportRead(request, env, path, url, d) {
     return json({ ...shapeRead(await readRow(env, acct.act_id, period, start)), report_status: rep?.status || null, link: readLink(acct.act_id) });
   }
   if (!rep) return json({ error: 'no report generated for that period yet' }, 404);
-  if (rep.status === 'sent') return json({ error: 'This report was already sent, so how we read it is frozen.' }, 409);
+  if (rep.status === 'sent') return json({ error: 'This report was already sent, so the summary is frozen.' }, 409);
   const sync = () => d.slackSyncReport ? d.slackSyncReport(env, acct, period, start).catch(() => {}) : null;
   const out = async (row, extra = {}) => { await sync(); return json({ ok: true, ...shapeRead(row), report_status: rep.status, ...extra }); };
   try {

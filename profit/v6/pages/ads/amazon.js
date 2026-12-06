@@ -5,6 +5,8 @@ import { adsStyles } from './style.js';
 export default {
   title: 'Ads',
   controls: ['range', 'compare', 'attribution', 'mode'],
+  /* Amazon shows ad spend only (no read carries Amazon sales yet): no attribution line (shell.js drawAttr) */
+  attrLine: false,
   async load(ctx) { adsStyles(); if (!ctx.brand) return { noBrand: true }; return loadAmazon(ctx); },
   render(el, ctx, d) {
     adsStyles();

@@ -18,6 +18,9 @@
  *   GET /api/hub/orders?act=&model=&ad=|adset=|campaign=|platform=&days|from&to
  *   GET /api/hub/customer?act=&customer=
  *   GET /api/hub/paths?act=&from&to   the paid ad clicks behind each order: overlap, paths, flow (paths.js, v6 Customers)
+ *   GET /api/hub/sources?act=&from&to[&source=]   sales no ad platform was credited with, by source (unpaid.js, v7 Ads > All channels)
+ *   GET /api/hub/orders-paths?act=&from&to[&limit&cursor&channel&who&q]   the newest orders, the channels each touched (orderpaths.js, v7 Ads > Orders)
+ *   GET /api/hub/order-path?act=&order=[&model=]   one order's click path, oldest first, the credited touch marked
  *   GET /api/hub/live?act=           today so far, live from Triple Whale (the top-bar chip; also /api/hub/today?live=1)
  *   GET /api/hub/today?act=          the media buyer's list: ad set calls over the last 7 days of attribution
  *   GET /api/hub/yesterday?act=      a verdict per brand per day for 14 days, and the detail behind the last one
@@ -28,11 +31,15 @@
  *   GET /api/hub/command?act=all      the agency command center: why each brand needs attention (team only)
  */
 import { metaOf } from './brandids.js';
+import { eachAsk, adDaysEach } from './addayseach.js';
 import { rulesFor, goalOf, LEAD_CPL } from './brand.js';
-import { storeSwitchMany, markSource, sourceOf, storeTag, SHOP_METRICS } from './storesource.js';
+import { storeSwitchMany, markSource, sourceOf, storeTag, SHOP_METRICS, readShop, webCovered, overlayShopify, cancelledRoll, readCancelled } from './storesource.js';
 import { memo } from './memo.js';
 import { ALL_MODELS, isLocusModel, attrLabel, touchModel, sideModels, attrModeOf, modelFor, oneBrandAsked } from './attrsource.js';
 import { pathsFrom, topAds, trimRows, pathsWindow, pathsKey, PATHS_CAP_ROWS } from './paths.js';
+import { unpaidFrom, listFrom, sourcesWindow, sourceKey, UNPAID_SQL, UNPAID_LIST_SQL, FIRST_TOUCH_SQL } from './unpaid.js';
+import * as OP from './orderpaths.js';
+import { ensureShopOrders } from './shoporders.js';
 /* Speed (2026-10-26): the buyer's list is built once for a page that asks for /api/hub/kept and /api/hub/today at the
    same moment (in-flight calls share, then 20 seconds), and the Agency view's command answer is kept 3 minutes. Keys
    are the exact brand list asked for, and a write clears both (memo.js). The answers are unchanged. */
@@ -100,6 +107,12 @@ export async function handleHub(ctx) {
       if (!ids.length) return json({ error: 'ads is required' }, 400);
       return json({ ...base, ...(await adDays(env, accts[0], ids, model)) });
     }
+    if (path === '/api/hub/ad-days-each') {
+      if (act === 'all' || accts.length !== 1) return json({ error: 'act is required' }, 400);
+      const a = accts[0]; const ask = eachAsk(url.searchParams, ctx.localDate(a.tz));
+      if (ask.error) return json({ error: ask.error }, 400);
+      return json({ ...base, ...(await adDaysEach(env, a, ask)) });
+    }
     if (path === '/api/hub/store') return json({ ...base, window: w0, brands: await storeMany(env, ctx, accts, w0) });
     if (path === '/api/hub/email') return json({ ...base, window: w0, brands: await emailMany(env, ctx, accts, w0) });
     if (path === '/api/hub/drill') return json({ ...base, window: w0, brands: await drillMany(env, ctx, accts, w0, model) });
@@ -113,6 +126,47 @@ export async function handleHub(ctx) {
       const pw = pathsWindow(w, ctx.addDays);
       const ans = await memo(pathsKey(a.act_id, pw.from, pw.to), 600e3, () => pathsFor(env, a, pw.from, pw.to));
       return json({ ...ans, cut: pw.cut });
+    }
+    /* v7 Ads > All channels (2026-12-02): the unpaid rows. One brand, last platform click only (unpaid.js). Memo keyed like paths. */
+    if (path === '/api/hub/sources') {
+      if (act === 'all' || accts.length !== 1) return json({ error: 'act is required' }, 400);
+      const a = accts[0];
+      const first = await memo(`sources-first|${a.act_id}`, 600e3, () => env.DB.prepare(FIRST_TOUCH_SQL).bind(a.act_id).first().then(r => (r && r.d) || null));
+      const sw = sourcesWindow(win(a), ctx.addDays, first);
+      const one = url.searchParams.get('source');
+      if (one != null) {
+        const k = sourceKey(one);
+        if (sw.empty) return json({ act_id: a.act_id, from: sw.from, to: sw.to, cut: sw.cut, source: k, list: [] });
+        try {
+          const list = await memo(`sources-list|${a.act_id}|${sw.from}|${sw.to}|${k}`, 600e3, async () => listFrom((await env.DB.prepare(UNPAID_LIST_SQL).bind(a.act_id, sw.from, sw.to, k).all()).results));
+          return json({ act_id: a.act_id, from: sw.from, to: sw.to, cut: sw.cut, source: k, list });
+        } catch (e) { return json({ error: 'Could not load orders: ' + (e?.message || e) }, 500); }
+      }
+      if (sw.empty) return json({ ...unpaidFrom([], { act_id: a.act_id, from: sw.from, to: sw.to }), cut: sw.cut });
+      const ans = await memo(`sources|${a.act_id}|${sw.from}|${sw.to}`, 600e3, async () => {
+        const { results } = await env.DB.prepare(UNPAID_SQL).bind(a.act_id, sw.from, sw.to).all();
+        return unpaidFrom(results, { act_id: a.act_id, from: sw.from, to: sw.to });
+      });
+      return json({ ...ans, cut: sw.cut });
+    }
+    /* v7 Ads > Orders (2026-12-02): each order with its click path. One brand; no customer id, name or email (orderpaths.js). */
+    if (path === '/api/hub/orders-paths') {
+      if (act === 'all' || accts.length !== 1) return json({ error: 'act is required' }, 400);
+      const a = accts[0]; const ow = OP.ordersWindow(win(a), ctx.addDays); const ask = OP.askOf(url.searchParams);
+      const m = touchModel(model);
+      try {
+        const ans = await memo(`orders-paths|${a.act_id}|${ow.from}|${ow.to}|${m}|${JSON.stringify(ask)}`, 300e3, () => ordersPathsFor(env, a, ow, ask, m));
+        return json({ act_id: a.act_id, from: ow.from, to: ow.to, cut: ow.cut, model: m, model_label: MODEL_LABEL[model] || null, ...ans });
+      } catch (e) { return json({ error: 'Could not load orders: ' + (e?.message || e) }, 500); }
+    }
+    if (path === '/api/hub/order-path') {
+      if (act === 'all' || accts.length !== 1) return json({ error: 'act is required' }, 400);
+      const id = OP.cleanOrder(url.searchParams.get('order'));
+      if (!id) return json({ error: 'order is required' }, 400);
+      try {
+        const ans = await orderPathFor(env, accts[0], id, touchModel(model));
+        return ans ? json({ act_id: accts[0].act_id, model_label: MODEL_LABEL[model] || null, ...ans }) : json({ error: 'No such order' }, 404);
+      } catch (e) { return json({ error: 'Could not load the order: ' + (e?.message || e) }, 500); }
     }
     if (path === '/api/hub/customer') return json(await customerFor(env, accts[0], url.searchParams.get('customer') || ''));
     if (path === '/api/hub/find') {
@@ -809,7 +863,8 @@ async function twPivotMany(env, acts, from, to, ids) {
 async function attrMany(env, acts, from, to, model, platform) {
   const out = Object.fromEntries(acts.map(a => [a, {}]));
   if (model === 'platform') return out;
-  const plat = platform === 'meta' ? `(platform = 'meta' OR platform IS NULL)` : `platform = '${platform}'`;
+  /* Snapchat (2026-12-02): Triple Whale files its touches under the raw source ('snapchat-ads'), so it is a prefix */
+  const plat = platform === 'meta' ? `(platform = 'meta' OR platform IS NULL)` : platform === 'snapchat' ? `platform LIKE 'snapchat%'` : `platform = '${platform}'`;
   const { results } = await env.DB.prepare(`SELECT act_id, date, SUM(revenue) rev, SUM(orders) ord FROM tw_ad_attr WHERE act_id IN (${inList(acts.length, 4)}) AND model = ?1 AND date BETWEEN ?2 AND ?3 AND ${plat} GROUP BY act_id, date`)
     .bind(model, from, to, ...acts).all();
   for (const r of results || []) out[r.act_id][r.date] = { rev: r.rev || 0, ord: r.ord || 0 };
@@ -980,7 +1035,33 @@ async function metaBrand(env, a, w, model, detail) {
   const { results: changes } = await env.DB.prepare(`SELECT substr(event_time,1,10) date, category, summary, actor, object_name FROM activities WHERE act_id IN ${metaOf(1)} AND substr(event_time,1,10) BETWEEN ?2 AND ?3
     AND category IN ('budget','new_campaign','campaign_paused','campaign_relaunched','bid_strategy','new_creative','new_adset','manual') ORDER BY event_time DESC LIMIT 60`).bind(act, w.from, w.to).all().catch(() => ({ results: [] }));
   out.changes = changes || [];
+  /* Meta's own account total by day (daily_insights, synced through the day) beside the ad rows (NUM-2, NUM-11). */
+  const { results: acctDays } = await env.DB.prepare(`SELECT date, SUM(spend) spend, MAX(synced_at) synced_at FROM daily_insights WHERE act_id IN ${metaOf(1)} AND date BETWEEN ?2 AND ?3 GROUP BY date`)
+    .bind(act, w.from, w.to).all().catch(() => ({ results: [] }));
+  out.meta_account = metaAccountCheck(out.series, acctDays || [], w.today ? addDaysISO(w.today, -3) : null);
   return out;
+}
+
+/* NUMBERS AUDIT NUM-2 and NUM-11 (2026-12-01). The ad rows (ad_daily) of the last closed day are pulled by the nightly
+   walk at 03:30 UTC, before the brands' day ends (9:30pm Central), so until the next pull they stop short of what the
+   account spent; Meta's own account total by day (daily_insights) is synced through the day and is right. This puts the
+   two side by side: { spend, days: { date: spend }, synced_at, short_days }, short_days = the days whose ad rows are
+   short of the account total by more than $1 and 0.5%. v6 shows the account total for those days and says the
+   campaign rows are still syncing; synced_at (the last Meta sync of the window, UTC) is the as-of, so a stale read
+   says stale. The engine copy is engine/worker/src/ads/metamath.js metaAccountCheck. */
+const addDaysISO = (d, n) => { const t = new Date(d + 'T12:00:00Z'); t.setUTCDate(t.getUTCDate() + n); return t.toISOString().slice(0, 10); };
+export function metaAccountCheck(series, acctRows, since = null) {
+  if (!acctRows || !acctRows.length) return null;
+  const days = {}; let spend = 0, at = null;
+  for (const r of acctRows) {
+    days[r.date] = num(r.spend); spend += num(r.spend);
+    if (r.synced_at && (!at || String(r.synced_at) > at)) at = String(r.synced_at);
+  }
+  const ad = {};
+  for (const d of series || []) ad[d.date] = num(d.spend);
+  /* only the days the sync still re-pulls (since = 3 days before today): an older day is final (review 2026-12-01) */
+  const short_days = Object.keys(days).filter(d => (!since || d >= since) && days[d] - (ad[d] || 0) > Math.max(1, 0.005 * days[d])).sort();
+  return { spend, days, synced_at: at, short_days };
 }
 
 /* THE AD GOAL ON THE META SCREENS (2026-10-22, Cole: "I changed it to ROAS but nothing changed"). goals.cpa / goals.roas
@@ -1053,20 +1134,45 @@ async function allChannelsMany(env, ctx, accts, w, model) {
   const acts = accts.map(a => a.act_id);
   const lo = w.pf && w.pf < w.from ? w.pf : w.from;
   const meta = await metaMany(env, accts, w, model, ctx);
-  const ids = [...new Set([...Object.values(TW_PLAT.google).flat(), ...Object.values(TW_PLAT.tiktok).flat(), 'pinterestSpend', 'pinterestAdsSpend', 'pi_adCost', 'amazonAds', 'amazonAdsConversionValue', 'klaviyoPlacedOrderSales', 'totalKlaviyoPlacedOrderTotalPriceCampaigns', 'totalKlaviyoPlacedOrderTotalPriceFlows', 'blendedAds', 'netSales', 'totalNetTaxes', 'newCustomersOrders', 'fb_ads_spend'])];
+  const ids = [...new Set([...Object.values(TW_PLAT.google).flat(), ...Object.values(TW_PLAT.tiktok).flat(), ...Object.values(TW_PLAT.pinterest).flat(), ...Object.values(TW_PLAT.snapchat).flat(), 'amazonAds', 'amazonAdsConversionValue', 'klaviyoPlacedOrderSales', 'totalKlaviyoPlacedOrderTotalPriceCampaigns', 'totalKlaviyoPlacedOrderTotalPriceFlows', 'blendedAds', 'netSales', 'totalNetTaxes', 'newCustomersOrders', 'fb_ads_spend'])];
   const pivs = await twPivotMany(env, acts, lo, w.to, ids);
   const m = platCredit(model, ctx);
   const atG = await attrMany(env, acts, lo, w.to, m, 'google');
   const atT = await attrMany(env, acts, lo, w.to, m, 'tiktok');
+  const atP = await attrMany(env, acts, lo, w.to, m, 'pinterest');
+  const atS = await attrMany(env, acts, lo, w.to, m, 'snapchat');
   const { results: nc } = await env.DB.prepare(`SELECT o.act_id, o.source, COUNT(*) n FROM tw_orders o WHERE o.act_id IN (${inList(acts.length, 3)}) AND o.date BETWEEN ?1 AND ?2 AND o.customer_id IS NOT NULL
     AND NOT EXISTS (SELECT 1 FROM tw_orders p WHERE p.act_id = o.act_id AND p.customer_id = o.customer_id AND p.date < o.date) GROUP BY o.act_id, o.source`).bind(w.from, w.to, ...acts).all().catch(() => ({ results: [] }));
   const ncBy = {}; for (const r of nc || []) (ncBy[r.act_id] ??= {})[r.source] = r.n;
+  /* NUM-5 (2026-12-01): tw_orders.source holds ONE platform per order (the first credited touch), but a click model
+     credits every platform on the order, as Triple Whale's own new customer count does. A paid platform's new
+     customers are the new customers' orders it is credited with under lastPlatformClick (tw_order_touch). */
+  const { results: ncT } = await env.DB.prepare(`SELECT t.act_id, t.platform source, COUNT(DISTINCT t.order_id) n FROM tw_order_touch t JOIN tw_orders o ON o.act_id = t.act_id AND o.order_id = t.order_id
+    WHERE t.act_id IN (${inList(acts.length, 3)}) AND t.model = 'lastPlatformClick' AND t.date BETWEEN ?1 AND ?2 AND o.customer_id IS NOT NULL
+    AND NOT EXISTS (SELECT 1 FROM tw_orders p WHERE p.act_id = o.act_id AND p.customer_id = o.customer_id AND p.date < o.date) GROUP BY t.act_id, t.platform`).bind(w.from, w.to, ...acts).all().catch(() => ({ results: [] }));
+  mergePaidNc(ncBy, ncT || []);
   return accts.map((a, i) => {
     const piv = pivs[a.act_id] || {};
     const g = twPlatformFrom(ctx, a, w, model, TW_PLAT.google, piv, atG[a.act_id] || {});
     const t = twPlatformFrom(ctx, a, w, model, TW_PLAT.tiktok, piv, atT[a.act_id] || {});
-    return channelRows(ctx, a, w, meta[i], g, t, piv, ncBy[a.act_id] || {});
+    const more = { pinterest: twOnlyFrom(ctx, a, w, model, TW_PLAT.pinterest, piv, atP[a.act_id] || {}), snapchat: twOnlyFrom(ctx, a, w, model, TW_PLAT.snapchat, piv, atS[a.act_id] || {}) };
+    return channelRows(ctx, a, w, meta[i], g, t, piv, ncBy[a.act_id] || {}, more);
   });
+}
+/** The paid platforms' new customers from the touch counts (NUM-5), in place of the one-source-per-order counts;
+    email and organic keep tw_orders.source. Mutates and returns ncBy ({ brand: { source: n } }). The engine copy is
+    engine/worker/src/ads/channels.js mergePaidNc. */
+export const PAID_NC = ['meta', 'google', 'tiktok', 'pinterest', 'snapchat'];
+export function mergePaidNc(ncBy, touchRows) {
+  const merged = {};
+  for (const r of touchRows) {
+    const k = /^snapchat/.test(String(r.source || '')) ? 'snapchat' : r.source;
+    if (!PAID_NC.includes(k)) continue;
+    const key = r.act_id + '|' + k;
+    merged[key] = (merged[key] || 0) + (+r.n || 0);
+    (ncBy[r.act_id] ??= {})[k] = merged[key];
+  }
+  return ncBy;
 }
 async function storeMany(env, ctx, accts, w) {
   const acts = accts.map(a => a.act_id);
@@ -1084,10 +1190,23 @@ async function emailMany(env, ctx, accts, w) {
 }
 
 /* ---------- Paid > Google / TikTok (through Triple Whale's platform rows) ---------- */
-const TW_PLAT = {
+export const TW_PLAT = {
   google: { spend: ['ga_adCost'], impr: ['totalGoogleAdsImpressions'], clicks: ['totalGoogleAdsClicks'], roas: ['ga_ROAS'], cpa: ['googleAllCpa'] },
   tiktok: { spend: ['tiktok_spend', 'tiktokAdsSpend', 'tk_adCost'], impr: ['tiktokImpressions'], ctr: ['tiktokCtr'], roas: ['tiktok_complete_payment_roas'], purchases: ['tiktokPurchases'], cpm: ['averageTiktokCpm'] },
+  /* Paid rows with no platform API in Locus (2026-12-02, v7 Ads > All channels): spend, impressions and clicks as Triple
+     Whale carries them (tw_daily), the credit from Triple Whale (tw_ad_attr). No platform count: Triple Whale's only. */
+  pinterest: { spend: ['pinterestSpend', 'pinterestAdsSpend', 'pi_adCost'], impr: ['pinterestImpressions'], clicks: ['pinterestClicks'] },
+  snapchat: { spend: ['totalSnapchatSpend', 'snapchatSpend', 'snapchatAdsSpend', 'sc_adCost'], impr: ['snapchatImpressions'], clicks: ['snapchat_swipes', 'snapchatClicks'] },
 };
+/** A platform read only through Triple Whale (Pinterest, Snapchat): twPlatformFrom, with impressions and clicks null when
+    Triple Whale sends none for the window (a dash with a why on the page, never a 0). Same in the engine (ads/channels.js). */
+export function twOnlyFrom(ctx, a, w, model, P, piv, byDate) {
+  const out = twPlatformFrom(ctx, a, w, model, P, piv, byDate);
+  const seen = (ids, from, to) => (ids || []).some(id => Object.keys(piv[id] || {}).some(d => d >= from && d <= to && piv[id][d] != null));
+  const fix = (m, from, to) => { if (!m) return m; if (!seen(P.impr, from, to)) m.impressions = null; if (!seen(P.clicks, from, to)) m.clicks = null; return m; };
+  fix(out.cur, w.from, w.to); if (w.pf) fix(out.prev, w.pf, w.pt);
+  return out;
+}
 function twPlatformFrom(ctx, a, w, model, P, piv, byDate) {
   const pick = (key, d) => { for (const id of P[key] || []) { const v = piv[id]?.[d]; if (v != null) return v; } return null; };
   const day = d => {
@@ -1118,7 +1237,18 @@ function twPlatformFrom(ctx, a, w, model, P, piv, byDate) {
 }
 
 /* ---------- Paid > All channels ---------- */
-function channelRows(ctx, a, w, meta, g, t, piv, ncBy) {
+/** A paid row read only through Triple Whale (Pinterest, Snapchat; 2026-12-02): spend, impressions and clicks as Triple
+    Whale carries them, Triple Whale's credit, count_source 'tw' (no platform count). p: twOnlyFrom's answer or null
+    (then the old spend only Pinterest row, fallback { spend, prev_spend }). Same in engine/worker/src/ads/allchannels.js. */
+export function twRow(id, label, p, nc, fallback = {}) {
+  if (!p || !p.cur) return { id, label, spend: fallback.spend ?? null, revenue: null, purchases: null, platform_revenue: null, prev_revenue: null, prev_spend: fallback.prev_spend ?? null, nc: nc || 0, count_source: 'tw' };
+  return { id, label, spend: p.cur.spend, revenue: p.cur.revenue, purchases: p.cur.purchases, platform_revenue: null, prev_revenue: p.prev?.revenue ?? null, prev_spend: p.prev?.spend ?? null,
+    nc: nc || 0, impressions: p.cur.impressions ?? null, clicks: p.cur.clicks ?? null, platform_purchases: null, count_source: 'tw' };
+}
+/** The platform's own delivery and count on a paid row (2026-12-02, v7 Ads > All channels: CPM, CPC and the platform's
+    purchases beside Triple Whale's). Additive keys; the engine copy is engine/worker/src/ads/allchannels.js delivery. */
+export const delivery = c => ({ impressions: c?.impressions ?? null, clicks: c?.clicks ?? null, platform_purchases: c?.platform_purchases ?? null });
+function channelRows(ctx, a, w, meta, g, t, piv, ncBy, more = {}) {
   const rng = (from, to) => ({
     pin: sumM(piv, 'pinterestSpend', from, to) ?? sumM(piv, 'pinterestAdsSpend', from, to) ?? sumM(piv, 'pi_adCost', from, to),
     amzSpend: sumM(piv, 'amazonAds', from, to), amzRev: sumM(piv, 'amazonAdsConversionValue', from, to),
@@ -1127,10 +1257,11 @@ function channelRows(ctx, a, w, meta, g, t, piv, ncBy) {
   });
   const cr = rng(w.from, w.to), pr = w.pf ? rng(w.pf, w.pt) : null;
   const rows = [
-    { id: 'meta', label: 'Meta', spend: meta.cur.spend, revenue: meta.cur.revenue, purchases: meta.cur.purchases, platform_revenue: meta.cur.platform_revenue, prev_revenue: meta.prev?.revenue ?? null, prev_spend: meta.prev?.spend ?? null, nc: ncBy.meta || 0 },
-    { id: 'google', label: 'Google', spend: g.cur.spend, revenue: g.cur.revenue, purchases: g.cur.purchases, platform_revenue: g.cur.platform_revenue, prev_revenue: g.prev?.revenue ?? null, prev_spend: g.prev?.spend ?? null, nc: ncBy.google || 0 },
-    { id: 'tiktok', label: 'TikTok', spend: t.cur.spend, revenue: t.cur.revenue, purchases: t.cur.purchases, platform_revenue: t.cur.platform_revenue, prev_revenue: t.prev?.revenue ?? null, prev_spend: t.prev?.spend ?? null, nc: ncBy.tiktok || 0 },
-    { id: 'pinterest', label: 'Pinterest', spend: cr.pin, revenue: null, purchases: null, platform_revenue: null, prev_revenue: null, prev_spend: pr?.pin ?? null, nc: ncBy.pinterest || 0 },
+    { id: 'meta', label: 'Meta', spend: meta.cur.spend, revenue: meta.cur.revenue, purchases: meta.cur.purchases, platform_revenue: meta.cur.platform_revenue, prev_revenue: meta.prev?.revenue ?? null, prev_spend: meta.prev?.spend ?? null, nc: ncBy.meta || 0, ...delivery(meta.cur) },
+    { id: 'google', label: 'Google', spend: g.cur.spend, revenue: g.cur.revenue, purchases: g.cur.purchases, platform_revenue: g.cur.platform_revenue, prev_revenue: g.prev?.revenue ?? null, prev_spend: g.prev?.spend ?? null, nc: ncBy.google || 0, ...delivery(g.cur) },
+    { id: 'tiktok', label: 'TikTok', spend: t.cur.spend, revenue: t.cur.revenue, purchases: t.cur.purchases, platform_revenue: t.cur.platform_revenue, prev_revenue: t.prev?.revenue ?? null, prev_spend: t.prev?.spend ?? null, nc: ncBy.tiktok || 0, ...delivery(t.cur) },
+    twRow('pinterest', 'Pinterest', more.pinterest, ncBy.pinterest, { spend: cr.pin, prev_spend: pr?.pin ?? null }),
+    twRow('snapchat', 'Snapchat', more.snapchat, ncBy.snapchat),
     { id: 'amazon', label: 'Amazon ads', spend: cr.amzSpend, revenue: cr.amzRev, purchases: null, platform_revenue: null, prev_revenue: pr?.amzRev ?? null, prev_spend: pr?.amzSpend ?? null, nc: 0 },
     { id: 'email', label: 'Email and SMS', spend: null, revenue: cr.email, purchases: null, platform_revenue: null, prev_revenue: pr?.email ?? null, prev_spend: null, campaigns: cr.camp, flows: cr.flows, nc: ncBy.klaviyo || 0 },
   ].filter(r => (r.spend || 0) > 0 || (r.revenue || 0) > 0);
@@ -1324,9 +1455,58 @@ async function storeBrand(env, ctx, a, w, piv) {
   for (const o of ords || []) { let p = []; try { p = JSON.parse(o.products_json); } catch {} for (const id of p.slice(0, 3)) { const b = pc[id] ||= { id, orders: 0, revenue: 0 }; b.orders++; b.revenue += num(o.total) / Math.max(1, Math.min(3, p.length)); } }
   const top = Object.values(pc).sort((x, y) => y.orders - x.orders).slice(0, 12);
   const titles = await ctx.productTitles(a, top.map(t => t.id)).catch(() => ({}));
-  return { act_id: a.act_id, name: a.name, currency: a.currency, cur, prev, series, prev_series, products: top.map(t => ({ ...t, title: titles[t.id] || `Product ${t.id}` })), product_orders: (ords || []).length,
+  const prices = ctx.productPrices ? await ctx.productPrices(a, top.map(t => t.id)).catch(() => ({})) : {};
+  const gifts = await giftIds(env, a.act_id);
+  /* The online store's own gross, discounts, refunds and shipping beside the whole store's (NUM-7): store sales are the
+     online store (v6), so its breakdown must be too. Grunk's other channels carry full price lines at near 100% off
+     (Nov 26: whole store gross $27,835 against $6,618 on the online store). */
+  /* The window before gets its own (review 2026-12-01): a compare is online store against online store, never against
+     every channel. Today counts with Shopify's own online store figures so far (synced hourly). */
+  if (sourceOf(piv)?.source === 'shopify') {
+    cur.web = await webRoll(env, ctx, a, w.from, w.to).catch(() => null);
+    if (prev && w.pf) prev.web = await webRoll(env, ctx, a, w.pf, w.pt).catch(() => null);
+    /* Cancelled orders left out of sales and refunds (shopsync.js CANCELLED ORDERS), for the line under Refunds on
+       Store > Sales: { orders, sales } on the whole store and on the online store, absent when a day has no count. */
+    const cx = cancelledRoll(await readCancelled(env, a.act_id, w.from, w.to), w.from, w.to);
+    if (cx) {
+      cur.cancelled = { orders: cx.orders, sales: cx.sales };
+      if (cur.web && cx.web) cur.web.cancelled = cx.web;
+    }
+  }
+  return { act_id: a.act_id, name: a.name, currency: a.currency, cur, prev, series, prev_series,
+    products: top.map(t => { const title = titles[t.id] || `Product ${t.id}`, price = prices[t.id] ?? null;
+      return { ...t, title, price, gift: isGift(t.id, price, gifts) }; }),
+    product_orders: (ords || []).length, product_rows_max: 12,
     /* Where the store numbers came from (storesource.js). What sells first stays Triple Whale's order list. */
     ...storeTag(sourceOf(piv)) };
+}
+
+/* NUM-8 (2026-12-01): a free gift or an add-on in the cart is not what sells. Bonk's top row was the free "Hole Out
+   Divot Tool" (92% of its price discounted), Grunk's the $3.30 "Free Unlimited Return" protection line. Flagged by id
+   in settings productGifts:<brand> (a JSON list), or by a near $0 price (under $5: an add-on, a protection line, a $0
+   gift product). Never by title: a real "Gift Set" or "Sugar Free" product is a product (review 2026-12-01). */
+export const GIFT_PRICE_UNDER = 5;
+export const isGift = (id, price, gifts) => (!!gifts && gifts.has(String(id))) || (price != null && Number.isFinite(+price) && +price < GIFT_PRICE_UNDER);
+export async function giftIds(env, act) {
+  const r = await env.DB.prepare(`SELECT value FROM settings WHERE key = ?1`).bind(`productGifts:${act}`).first().catch(() => null);
+  try { const v = JSON.parse(r?.value || '[]'); return new Set((Array.isArray(v) ? v : []).map(String)); } catch { return new Set(); }
+}
+/** Every closed day of [from, to] has its online store split (written after the day ended), and today, when the
+    window holds it, has a split so far (Shopify's online store figures, synced hourly). */
+export function webWindowOk(rows, from, to, today, addDays, tz = 'UTC') {
+  const closedTo = to < today ? to : addDays(today, -1);
+  if (from <= closedTo && !webCovered(rows, from, closedTo, { tz })) return false;
+  if (to >= today && !(rows || []).some(r => r.day === today && r.web_total_sales != null)) return false;
+  return true;
+}
+/** The store roll of [from, to] on the online store's own Shopify figures, or null when a day has no split. */
+async function webRoll(env, ctx, a, from, to) {
+  const shop = await readShop(env, [a], from, to, { web: true });
+  const rows = shop.rows[a.act_id] || [];
+  if (!webWindowOk(rows, from, to, ctx.localDate(a.tz), ctx.addDays, a.tz || 'UTC')) return null;
+  const piv = overlayShopify({}, rows, from, to, { web: true });
+  const r = storeRoll(piv, from, to, ctx.addDays);
+  return { gross: r.gross, discounts: r.discounts, returns: r.returns, shipping: r.shipping, taxes: r.taxes, revenue: r.revenue, orders: r.orders };
 }
 
 /* ---------- Email ---------- */
@@ -1339,6 +1519,14 @@ function emailFrom(ctx, a, w, piv) {
 }
 
 /* ---------- Drill: the orders behind a cell, and one customer's journey ---------- */
+/* Locus credits a click with no ad id to cmp:<campaign id> (Performance Max) or plat:<platform>: name those in words. */
+const PLAT_NAME = { meta: 'Meta', google: 'Google', tiktok: 'TikTok', pinterest: 'Pinterest', snapchat: 'Snapchat', bing: 'Microsoft' };
+export function adKeyName(id) {
+  const s = String(id ?? '');
+  if (s.startsWith('cmp:')) return `Campaign ${s.slice(4)}, no ad id`;
+  if (s.startsWith('plat:')) return `${PLAT_NAME[s.slice(5)] || s.slice(5)} click, no ad id`;
+  return s;
+}
 async function ordersFor(env, a, w, model, url) {
   const m = touchModel(model);
   const ad = url.searchParams.get('ad'), adset = url.searchParams.get('adset'), campaign = url.searchParams.get('campaign'), platform = url.searchParams.get('platform');
@@ -1347,14 +1535,30 @@ async function ordersFor(env, a, w, model, url) {
   else if (adset) { filter = `AND t.ad_id IN (SELECT ad_id FROM ads WHERE adset_id = ?5 AND act_id IN (SELECT external_id FROM connections WHERE brand_id = ?1 AND kind = 'meta'))`; bind.push(adset); }
   else if (campaign) { filter = `AND t.ad_id IN (SELECT ad_id FROM ads WHERE campaign_id = ?5 AND act_id IN (SELECT external_id FROM connections WHERE brand_id = ?1 AND kind = 'meta'))`; bind.push(campaign); }
   else if (platform) { filter = 'AND t.platform = ?5'; bind.push(platform); }
-  const { results } = await env.DB.prepare(`SELECT t.order_id, t.date, t.ad_id, t.weight, t.click_date, o.total, o.customer_id, o.products_json, x.name ad_name,
+  /* A Locus model's orders are the store's own (p_shop_orders, from the order webhooks): tw_orders holds only the
+     orders Triple Whale synced. The order lookup uses p_shop_orders_act_order (act_id, order_id). New customer: no
+     earlier paying order of that customer in the same store (p_shop_orders_customer_idx), the prior count only:
+     lc_order.new_customer's base is not checked against a known first order yet. */
+  const from = isLocusModel(m)
+    ? `SELECT t.order_id, t.date, t.ad_id, t.weight, t.click_date, o.total, o.customer_id, NULL products_json, x.name ad_name,
+      (SELECT COUNT(*) FROM p_shop_orders p WHERE p.shop = o.shop AND p.customer_id = o.customer_id AND p.created_at < o.created_at
+         AND COALESCE(p.test, 0) = 0 AND p.total > 0) prior
+    FROM tw_order_touch t LEFT JOIN p_shop_orders o ON o.act_id = t.act_id AND o.order_id = t.order_id LEFT JOIN ads x ON x.ad_id = t.ad_id`
+    : `SELECT t.order_id, t.date, t.ad_id, t.weight, t.click_date, o.total, o.customer_id, o.products_json, x.name ad_name,
       (SELECT COUNT(*) FROM tw_orders p WHERE p.act_id = o.act_id AND p.customer_id = o.customer_id AND p.date < o.date) prior
-    FROM tw_order_touch t LEFT JOIN tw_orders o ON o.act_id = t.act_id AND o.order_id = t.order_id LEFT JOIN ads x ON x.ad_id = t.ad_id
+    FROM tw_order_touch t LEFT JOIN tw_orders o ON o.act_id = t.act_id AND o.order_id = t.order_id LEFT JOIN ads x ON x.ad_id = t.ad_id`;
+  const { results } = await env.DB.prepare(`${from}
     WHERE t.act_id = ?1 AND t.model = ?2 AND t.date BETWEEN ?3 AND ?4 ${filter} ORDER BY t.date DESC LIMIT 300`).bind(...bind).all().catch(e => ({ results: [], error: e.message }));
   const byOrder = {};
-  for (const r of results || []) { const o = byOrder[r.order_id] ||= { order_id: r.order_id, date: r.date, total: num(r.total), customer_id: r.customer_id, new: r.customer_id ? !r.prior : null, ads: [], click_date: r.click_date }; o.ads.push(r.ad_name || r.ad_id); }
+  for (const r of results || []) { const o = byOrder[r.order_id] ||= { order_id: r.order_id, date: r.date, total: num(r.total), customer_id: r.customer_id, new: r.customer_id ? !r.prior : null, ads: [], click_date: r.click_date }; o.ads.push(r.ad_name || adKeyName(r.ad_id)); }
   const list = Object.values(byOrder);
-  return { model_used: m, note: m !== model ? `Orders are listed under ${MODEL_LABEL[m]}; ${MODEL_LABEL[model]} keeps no per-order list.` : null, orders: list,
+  const notes = [m !== model ? `Orders are listed under ${MODEL_LABEL[m]}; ${MODEL_LABEL[model]} keeps no per-order list.` : null];
+  if (isLocusModel(m)) {
+    /* p_shop_orders reaches back only to the order webhooks or the backfill start, so a buyer from before then reads new */
+    const first = await env.DB.prepare(`SELECT MIN(created_at) AS d FROM p_shop_orders WHERE act_id = ?1`).bind(a.act_id).first().catch(() => null);
+    notes.push(`New customer is judged only against store orders since ${first?.d ? String(first.d).slice(0, 10) : 'the store sync began'}; a repeat buyer from before then reads as new.`);
+  }
+  return { model_used: m, note: notes.filter(Boolean).join(' ') || null, orders: list,
     total: list.reduce((s, o) => s + o.total, 0), new_customers: list.filter(o => o.new).length };
 }
 /* Customer paths: one read of the touches (linearAll = every paid click on the journey) joined to the orders, the
@@ -1376,6 +1580,47 @@ async function pathsFor(env, a, from, to) {
     for (const r of results || []) if (r.name) adNames[r.ad_id] = r.name;
   }
   return pathsFrom(rows, { act_id: a.act_id, from, to, capped, topAds: top, adNames, storeOrders: store ? store.n : null });
+}
+/* v7 Ads > Orders: a page of orders with the channels each touched. Three reads: the page (tw_orders, keyset on day and
+   order id, index tw_orders_act_date), its touches (tw_order_touch, linearAll and the model), its order numbers
+   (p_shop_orders). A store with no order webhooks yet reads the Shopify order id instead of the number. */
+async function ordersPathsFor(env, a, ow, ask, model) {
+  await OP.ensureOrdersIndex(env);
+  await ensureShopOrders(env).catch(() => {});
+  const run = names => { const q = OP.listSql(ask, { names }); return env.DB.prepare(q.sql).bind(a.act_id, ow.from, ow.to, ...q.binds).all().then(r => r.results || []); };
+  const rows = await run(true).catch(() => run(false));
+  const ids = rows.slice(0, ask.limit).map(r => r.order_id);
+  const [touches, names] = ids.length ? await Promise.all([
+    env.DB.prepare(OP.touchesSql(ids.length)).bind(a.act_id, model, ...ids).all().then(r => r.results || []),
+    env.DB.prepare(OP.namesSql(ids.length)).bind(a.act_id, ...ids).all().then(r => r.results || [], () => []),
+  ]) : [[], []];
+  return OP.listFrom(rows, touches, names, { limit: ask.limit, model });
+}
+/* One order's click path: the order, every touch it has (all Triple Whale models), the Meta names, the store's order row
+   and Locus's own pixel touches when they exist. */
+async function orderPathFor(env, a, asked, model) {
+  await ensureShopOrders(env).catch(() => {});
+  let o = await env.DB.prepare(OP.ORDER_SQL).bind(a.act_id, asked).first();
+  if (!o) {
+    const byName = await env.DB.prepare(OP.ORDER_BY_NAME_SQL).bind(a.act_id, '#' + asked, asked).first().catch(() => null);
+    if (byName) o = await env.DB.prepare(OP.ORDER_SQL).bind(a.act_id, byName.order_id).first();
+  }
+  if (!o) return null;
+  const [touches, shop, lc] = await Promise.all([
+    env.DB.prepare(OP.ORDER_TOUCHES_SQL).bind(a.act_id, o.order_id).all().then(r => r.results || []),
+    env.DB.prepare(OP.ORDER_SHOP_SQL).bind(a.act_id, o.order_id).first().catch(() => null),
+    env.DB.prepare(OP.ORDER_LC_SQL).bind(a.act_id, o.order_id).all().then(r => r.results || [], () => []),
+  ]);
+  const adIds = [...new Set(touches.map(t => String(t.ad_id || '')).filter(x => /^\d{5,25}$/.test(x)))].slice(0, 90);
+  const names = { ads: {}, adsets: {}, campaigns: {} };
+  if (adIds.length) {
+    const { results } = await env.DB.prepare(`SELECT ad_id, name, adset_id, campaign_id FROM ads WHERE act_id IN ${metaOf(1)} AND ad_id IN (${adIds.map((_, i) => `?${i + 2}`).join(',')})`).bind(a.act_id, ...adIds).all().catch(() => ({ results: [] }));
+    for (const r of results || []) names.ads[r.ad_id] = { name: r.name, adset_id: r.adset_id, campaign_id: r.campaign_id };
+    const sets = [...new Set(Object.values(names.ads).map(x => x.adset_id).filter(Boolean))].slice(0, 90), camps = [...new Set(Object.values(names.ads).map(x => x.campaign_id).filter(Boolean))].slice(0, 90);
+    if (sets.length) for (const r of (await env.DB.prepare(`SELECT adset_id, name FROM meta_adsets WHERE act_id IN ${metaOf(1)} AND adset_id IN (${sets.map((_, i) => `?${i + 2}`).join(',')})`).bind(a.act_id, ...sets).all().catch(() => ({ results: [] }))).results || []) names.adsets[r.adset_id] = r.name;
+    if (camps.length) for (const r of (await env.DB.prepare(`SELECT campaign_id, name FROM meta_campaigns WHERE act_id IN ${metaOf(1)} AND campaign_id IN (${camps.map((_, i) => `?${i + 2}`).join(',')})`).bind(a.act_id, ...camps).all().catch(() => ({ results: [] }))).results || []) names.campaigns[r.campaign_id] = r.name;
+  }
+  return OP.pathFrom(o, touches, { names, shop, lc, model });
 }
 async function customerFor(env, a, customer) {
   if (!customer) return { error: 'customer required' };

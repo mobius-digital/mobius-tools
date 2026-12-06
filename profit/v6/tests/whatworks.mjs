@@ -133,7 +133,7 @@ await ok('second review: zero-sale ads with no spend floor are Too early; redraw
   assert.match(src, /if \(playing\(\)\) \{ setTimeout\(paint/, 'a late thumbnail never redraws under a playing video');
   assert.match(src, /WAIT = setInterval\([\s\S]*?!panelOpen\(\) && !playing\(\)\) \{ stopWait\(\); run\(/, 'a skipped lx:fresh redraws when the sheet closes');
   assert.match(src, /KEEP = \{ key: keepKey, st, thumbs \}/);
-  assert.match(src, /if \(st\.fadeRows\) \{ drawFadeTile\(\); drawFading\(\); \}/, 'the last fading rows stay until the new ones land');
+  assert.match(src, /if \(st\.fadeRows \|\| st\.watchRows\) \{ drawFadeTile\(\); drawFading\(\); \}/, 'the last fading rows stay until the new ones land');
 });
 await ok('same rounding in the headline and key, 400+ at the cap, the weekly basis for new ads, lead ads out of a group filter', () => {
   const s = stateSplit([{ spend: 333, age: 10, cpa: 20 }, { spend: 333, age: 10, cpa: 90 }, { spend: 334, age: 1, cpa: 20 }], G);
@@ -185,7 +185,7 @@ await ok('the model goes to the read; one request for the creative path; the pla
   calls.length = 0; resetCache();
   await creativeFor(brand(), WIN, 'platform');
   assert.match(calls.find(c => c.includes('/api/hub/creative')), /model=platform/);
-  assert.deepEqual(sourceLine('tw_pixel'), { text: 'Sales, ROAS and cost per sale: Triple Whale, last platform click. Spend, CTR, hook and hold: Meta.', logo: 'triple_whale' });
+  assert.deepEqual(sourceLine('tw_pixel'), { text: 'Sales, ROAS and CPA: Triple Whale, last platform click. Spend, CTR, hook and hold: Meta.', logo: 'triple_whale' });
   assert.match(sourceLine('tw_first').text, /Triple Whale, first click/);
   const p = sourceLine('platform');
   assert.equal(p.logo, 'meta');

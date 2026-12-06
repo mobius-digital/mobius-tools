@@ -14,6 +14,8 @@
 
 import { localDate } from './window.js';
 import { saleOn } from './goals.js';
+import { LS6 } from './config.js';
+import { isV7 } from './look.js';
 
 const t = (id, label, logo) => ({ id, label, logo: logo || null });
 const L = (id, label, icon, who, text, tabs = [t('index', label)], extra = {}) => ({ id, label, icon, who, text, tabs, ...extra });
@@ -46,18 +48,26 @@ const AGENCY = [
   L('all-brands', 'All brands', 'grid', 'team', 'Today for every brand side by side: store sales, ad spend and MER against goal.', [t('index', 'All brands')], { view: 'agency' }),
   L('meetings', 'Meetings', 'calendar', 'team', 'The Monday team meeting brand by brand, and a client meeting for one brand: the weekly report as it will be sent, what we changed, what is being made, and what the meeting decided.',
     [t('team', 'Team meeting'), t('client', 'Client call'), t('past', 'Past meetings')], { view: 'agency' }),
+  /* the new look only (v7-creative, 2026-12-05): the production board for every brand. It is the team's work queue,
+     not a brand's numbers, so it lives with the agency lines; Creative > Production stays per brand. */
+  L('production', 'Production', 'board', 'team', 'Every brand’s ad production in one board: what is being made, what waits for review, what is late. Filter by brand or to your own cards.', [t('index', 'Production')], { view: 'agency', v7: true }),
   L('team', 'Team', 'users', 'team', 'Who runs which brand and what is open with each person.', [t('index', 'Team')], { view: 'agency' }),
   L('money', 'Money', 'wallet', 'owner', 'Retainers, fees and margin per client.', [t('index', 'Money')], { view: 'agency' }),
   L('clients', 'Clients', 'board', 'team', 'Every client, their logins, asks and what is waiting to send.', [t('index', 'Clients')], { view: 'agency' }),
   L('approvals', 'Approvals', 'check', 'team', 'Everything waiting for a yes across brands, one row each.', [t('index', 'Approvals')], { view: 'agency' }),
+  /* the new look only (2026-12-06): what runs on its own. The library of ready-made automations, your own written as
+     one sentence, the builder that drafts one from plain words, the owner's workspace switch and the run log
+     (account-health automations.js; a client login is refused there too). */
+  L('automations', 'Automations', 'bolt', 'team', 'What runs on its own: ready-made automations to switch on, your own written as one sentence, a builder that drafts one from plain words, and what each one did.', [t('index', 'Automations')], { view: 'agency', v7: true }),
   L('notes', 'Notes', 'edit', 'team', 'Every note sent from the app by the team and clients, by page, with its status. The 9pm fix run takes the new ones.', [t('index', 'Notes')], { view: 'agency' }),
-  L('tracking', 'Tracking', 'target', 'team', 'Our own tracking: is every live ad tagged so a sale can be tied to it, is our visit pixel on, and how many web orders were tied to the clicks before them.', [t('index', 'Tags'), t('pixel', 'Pixel'), t('coverage', 'Coverage')], { view: 'agency' }),
+  L('tracking', 'Tracking', 'target', 'team', 'Our own tracking: is every live ad tagged so a sale can be tied to it, is our visit pixel on, how many web orders were tied to the clicks before them, and how our own numbers compare with Triple Whale.', [t('index', 'Tags'), t('pixel', 'Pixel'), t('coverage', 'Coverage'), t('compare', 'Side by side')], { view: 'agency' }),
 ];
 /* the preview's own pages, the owner only */
 const PREVIEW = { group: 'Preview', lines: [
   L('data', 'Data', 'grid', 'owner', 'Every metric as a plain table, with its source, window and as-of.'),
   L('design', 'Design', 'sparkle', 'owner', 'The visual sheet.'),
   L('gallery', 'Gallery', 'chart', 'owner', 'Every chart the app uses, by page.'),
+  L('kit', 'v7 parts', 'grid', 'owner', 'Every v7 shared part in light and Charcoal, on real numbers.'),
 ] };
 /* lines that open by address (the top bar, the account menu) but sit in no menu group */
 const HIDDEN = [
@@ -72,7 +82,7 @@ const HIDDEN = [
    opens only when that flag is exactly true; v6 never writes a flag. */
 let FEATURES = {};
 export function setFeatures(f) { FEATURES = f && typeof f === 'object' ? f : {}; }
-const featOn = l => !l.feature || FEATURES[l.feature] === true;
+const featOn = l => (!l.feature || FEATURES[l.feature] === true) && (!l.v7 || isV7());
 /* Creators: the team and owner only, behind the creatorProgram switch, after Creative */
 const CREATORS = L('creators', 'Creators', 'video', 'team', 'Creator videos waiting for a yes, the approved videos running as ads with their results, and where each creator sits on the ladder.',
   [t('review', 'To review'), t('videos', 'Videos'), t('people', 'People')], { feature: 'creatorProgram' });
@@ -104,12 +114,25 @@ export async function checkPeak(brand, now = Date.now()) {
 export function setPeak(brandId, on, day) { PEAK.set(brandId, { on: !!on, day }); }
 
 /* ---------- the menu ---------- */
+/* The new look only (look.js): "All channels" leads Ads, one table of every source (pages/ads/channels.js). The old look
+   keeps its four platform tabs, unchanged. */
+export const ALL_CHANNELS_TAB = t('channels', 'All channels');
+/* The new look only (2026-12-02): "Orders", each order with its click path (pages/ads/orders.js), beside All channels. */
+export const ORDERS_TAB = t('orders', 'Orders');
 const tabsFor = (line, brand) => {
-  if (line.id !== 'ads' || !brand || !Array.isArray(brand.connections)) return line.tabs;
+  if (line.id !== 'ads') return line.tabs;
+  const lead = isV7() ? [ALL_CHANNELS_TAB, ORDERS_TAB] : [];
+  if (!brand || !Array.isArray(brand.connections)) return [...lead, ...line.tabs];
   const on = line.tabs.filter(x => brand.connections.includes(x.id));
-  return on.length ? on : line.tabs;
+  return [...lead, ...(on.length ? on : line.tabs)];
 };
-const shape = (l, brand) => ({ ...l, tabs: tabsFor(l, brand), count: null });
+/* The new look only (Cole, Dec 1: "One menu line 'Email / SMS'"): the line reads Email / SMS and gains the send
+   Calendar after Overview. The old look keeps "Email and SMS" and its three tabs, unchanged. */
+export const EMAIL_V7 = { label: 'Email / SMS', tabs: [t('overview', 'Overview'), t('calendar', 'Calendar'), t('campaigns', 'Campaigns'), t('flows', 'Flows')] };
+/* The new look only (Cole, Dec 4: "funnel should be its own page"): Store gains Funnel after Website. The old look keeps
+   Sales, Products and Website, its funnel inside Website, unchanged. */
+export const STORE_V7 = { tabs: [t('sales', 'Sales'), t('products', 'Products'), t('website', 'Website'), t('funnel', 'Funnel')] };
+const shape = (l, brand) => (l.id === 'email' && isV7() ? { ...l, ...EMAIL_V7, count: null } : l.id === 'store' && isV7() ? { ...l, ...STORE_V7, count: null } : { ...l, tabs: tabsFor(l, brand), count: null });
 
 /** The menu for a view and a role. Everyone gets the same brand menu; the team and owner add the agency group. */
 export function menuFor(view, role, { brand, now } = {}) {
@@ -121,6 +144,38 @@ export function menuFor(view, role, { brand, now } = {}) {
     .map(g => ({ group: g.group, lines: g.lines.filter(l => canSee(l.who, role) && featOn(l)).map(l => shape(l, brand)) }))
     .filter(g => g.lines.length);
 }
+/** The brand areas the rail and the phone tab bar show, for any view. In the agency view they stay, opening the
+    brand opened last (else the first brand), so a brand line like Customers never drops out of the menu.
+    -> { brand, lines } */
+export function areasFor(view, role, { brand, brands = [], last, now } = {}) {
+  const list = Array.isArray(brands) ? brands : [];
+  const b = brand || (last && list.find(x => x.slug === last || x.id === last)) || list[0] || null;
+  const g = menuFor('brand', role, { brand: b, now }).find(x => !x.group);
+  return { brand: b, lines: g ? g.lines : [] };
+}
+/** The last brand opened, kept under its own key (LS6.brand): the last route (LS6.last) holds an agency address
+    once an agency page is open, so it cannot say which brand to go back to after a reload. */
+const storeOf = s => s || (typeof localStorage !== 'undefined' ? localStorage : null);
+export function rememberBrand(route, store) {
+  const s = storeOf(store);
+  if (!s || !route || route.top || route.view !== 'brand' || !route.brand || route.brand === 'all') return;
+  try { s.setItem(LS6.brand, route.brand); } catch {}
+}
+export function rememberedBrand(store) {
+  const s = storeOf(store);
+  try { return (s && s.getItem(LS6.brand)) || null; } catch { return null; }
+}
+/** The phone tab bar in the agency view: these four agency lines, then More. */
+export const PHONE_AGENCY_TABS = ['all-brands', 'approvals', 'meetings', 'team'];
+/** How the rail shows the agency lines. In a brand view: ONE link, "Agency", that opens All brands as a normal page
+    (never a popover over the page). In the agency view: every agency line as its own rail link, so the rail is the
+    agency menu. A client gets none. -> { mode: 'link', href, label } | { mode: 'lines', lines } | null */
+export function agencyRail(view, role, { brand, now } = {}) {
+  const g = menuFor(view, role, { brand, now }).find(x => x.group === 'Agency');
+  if (!g || !g.lines.length) return null;
+  if (view === 'agency') return { mode: 'lines', lines: g.lines };
+  return { mode: 'link', href: '#/agency/all/' + g.lines[0].id, label: 'Agency' };
+}
 /** A line by id, from any menu (the router uses it; who can open it is checked there). */
 export function lineOf(id, brand) {
   for (const l of [SALE_DAY, ...AREAS, ...AGENCY, ...PREVIEW.lines, ...HIDDEN]) if (l.id === id) return shape(l, brand);
@@ -131,7 +186,7 @@ export const canOpen = (line, role) => !!line && canSee(line.who, role) && featO
     (a link to it still opens on a day it is not pinned, and shows the sale's last numbers). */
 export const HIDDEN_IDS = [...HIDDEN.map(l => l.id), SALE_DAY.id, 'changes'];
 /** The top routes, with no view or brand: #/design, #/data and #/gallery. */
-export const TOP = ['design', 'data', 'gallery'];
+export const TOP = ['design', 'data', 'gallery', 'kit'];
 
 /* ---------- ad accounts ---------- */
 /** The ad accounts a brand has on a platform: brand.accounts[platform] = [{ id, name }]. The Ads head shows a

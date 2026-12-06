@@ -2,7 +2,7 @@
 
 Made by `node engine/worker/tools/gen-lists.mjs`. Do not edit by hand.
 
-137 routes: 66 answered by the engine (ported), 71 forwarded to the old engine.
+143 routes: 66 answered by the engine (ported), 77 forwarded to the old engine.
 
 ## platform
 
@@ -103,6 +103,8 @@ Made by `node engine/worker/tools/gen-lists.mjs`. Do not edit by hand.
 | GET | `/pw/api/ad-creatives` | team, client | need | forwarded | The picture, video and landing page of the named ads (the profit address of the same route). |
 | GET | `/pw/api/attr-source` | team | need | ported | Where one brand's attributed numbers come from: Triple Whale or Locus tracking, the first day with Locus rows and 14 days of order coverage. |
 | PUT | `/pw/api/attr-source` | owner | opt | forwarded | Set a brand's attribution source (tw or locus). Owner only; locus waits on the brand's tracking checks unless forced. |
+| GET | `/pw/api/attr/compare-all` | team | opt | forwarded | Locus tracking against Triple Whale, one line per brand: orders both ways, order coverage and the cutover checks. |
+| GET | `/pw/api/attr/compare` | team | need | forwarded | Locus tracking against Triple Whale for one brand: per platform, the top 20 Meta ads by spend, order coverage, per day and the cutover checks. |
 | GET | `/pw/api/hub/command` | team | opt | forwarded | The agency view: why each brand needs attention. Team only. |
 | GET | `/pw/api/hub/creative` | team, client | need | ported | Every Meta ad of one brand with spend in the window, judged inside its ad set, with rollups by format, angle and type. |
 | GET | `/pw/api/hub/paid` | team, client | need | ported | Spend, delivery and credited sales per brand for Meta, Google, TikTok or all channels, with the window before. |
@@ -117,6 +119,10 @@ Made by `node engine/worker/tools/gen-lists.mjs`. Do not edit by hand.
 | GET | `/ah/api/calendar` | team, client | need | forwarded | The marketing calendar of one brand or all brands between two days: dates, countdown steps, emails, planned sends and social posts. |
 | GET | `/ah/api/mywork` | team | none | forwarded | The work list of one person: tasks, cards, chat asks and plan lines, with their notes and saved items. |
 | GET | `/ah/api/production/card` | team, client | none | forwarded | One card: its brief, files, versions, notes and comments. A client may open only a card of its own brand. |
+| POST | `/ah/api/production/comment/edit` | team, client | none | forwarded | Change the words of a comment. Only the person who wrote it may; the comment is stamped as edited. |
+| GET | `/ah/api/production/files` | team, client | need | forwarded | Every finished file uploaded to the production cards of one brand, newest first: its card, who uploaded it and when, and whether it went into the ad account. |
+| POST | `/ah/api/production/mentions/seen` | team, client | none | forwarded | Mark every mention up to now as read for the signed in person. |
+| GET | `/ah/api/production/mentions` | team, client | opt | forwarded | The comments that mention the signed in person by first name, newest first, each marked read or unread. A client sees only its own brand's cards on the stages its own production list shows. |
 | GET | `/ah/api/production/photos` | team | none | forwarded | The photo of each person on the team, by name, for the faces on cards. |
 | GET | `/ah/api/production` | team, client | need | forwarded | The production board: every open card of a brand or of all brands. A client gets its own Needs you and Coming up lists. |
 | GET | `/ah/api/requests` | team, client | need | ported | Requests and approvals of one brand or of every brand: each item, its thread, what it points at, and how many wait on each side. |

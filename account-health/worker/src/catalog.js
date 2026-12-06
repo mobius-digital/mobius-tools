@@ -116,7 +116,7 @@ export const CATALOG = [
     channel: 'client channel', who: 'The client', kind: 'client_recap', status: 'keep', onRenderer: false,
     when: 'When a client call is finished and the recap is ticked to post.',
     why: 'Everyone leaves the call with the same list of decisions and asks.',
-    where: ['callscreen.js:finishCall'],
+    where: ['callscreen.js:finishTyped'],
     example: () => hm({ title: `${B2} · Call recap, Nov 24`, lines: ['Gift guide ads go live Dec 1', 'You send the new product photos by Friday', 'We test a bundle offer next week'] }) }),
   E('client_outage', CLIENT, 'Platform outage note to clients', {
     channel: 'client channel', who: 'Every client channel', kind: 'client_outage', status: 'move', audit: 'a30', onRenderer: true,
@@ -388,7 +388,7 @@ export const CATALOG = [
     channel: 'Slack DM', who: 'Cole', kind: 'approval_ask', status: 'keep', audit: 'a36', onRenderer: false,
     when: 'After each check-in, one draft per client with a thread preview. Through Dec 4.',
     why: 'Cole sends the client check-in updates from one place.',
-    where: ['standing.js:offerClientUpdate', 'standing.js:postBatch', 'standing.js:threadPreview', 'standing.js:saveBatch'],
+    where: ['standing.js:offerClientUpdate', 'standing.js:postBatch', 'standing.js:threadPreview', 'standing.js:showBatch'],
     example: () => hm({ title: 'Client updates: 3 ready', lines: [B1, B2, B3], buttons: [{ label: 'Send all', action_id: 'sample_sendall', style: 'primary', value: 'sample' }] }) }),
   E('approve_receipt', ADS, '"Approved, live in Meta" receipt', {
     channel: 'Slack DM', who: 'Cole', kind: null, fixedFrom: 'locus', fromNote: 'Always Locus (War Room code)', status: 'off after Dec 2', audit: 'a38', onRenderer: false,
@@ -513,6 +513,18 @@ export const CATALOG = [
     why: 'The per person morning brief replaces it.',
     where: ['morning.js:morningTick', 'morning.js:handleMorning@/api/me/morning'],
     example: () => hm({ title: 'Your brands this morning', lines: [`${B1}: $3,240 yesterday, 2.70x`, `${B2}: $1,100 yesterday, 2.10x`], source: 'Triple Whale' }) }),
+  E('cole_morning', TEAM, "Cole's morning DM", {
+    channel: 'Slack DM', who: 'Cole', kind: 'team_notice', status: 'keep', onRenderer: false,
+    when: 'Every day at 5am Central; also when Cole taps Send now on the owner route.',
+    why: "Since the Black Friday check-ins ended, this is Cole's one look at yesterday vs plan for every brand.",
+    where: ['colemorning.js:coleMorningTick', 'colemorning.js:handleColeMorning@/api/cole-morning/send'],
+    example: () => hm({ title: 'Yesterday: $24,800 online, 2.40x MER', summary: '2 of 6 brands behind plan.', lines: [`${B1}: $3,240 online, 2.70x, on track`, `${B2}: $1,100 online, 1.90x, behind by $2,400`], source: 'Shopify' }) }),
+  E('notes_night', TEAM, "Tonight's notes list", {
+    channel: 'Slack DM', who: 'Cole', kind: null, fixedFrom: 'locus', fromNote: 'Always Locus notes', status: 'keep', onRenderer: false,
+    when: 'Once a night at 9pm Central when notes came in that day; sent again once if Slack was down.',
+    why: 'Every note the team sent during the day lands in one grouped list for the night fix run.',
+    where: ['notes.js:buildNight', 'notes.js:notesNightTick'],
+    example: () => hm({ title: 'Notes tonight: 3', lines: ['Home: the spend tile reads $0 on Mondays', 'Reports: the week compare is off by a day', 'Settings: the cost sheet will not save'] }) }),
   E('automation_dm', TEAM, 'Automation message', {
     channel: 'Slack DM', who: 'The person an automation rule is for', kind: 'team_notice', status: 'keep', audit: 'a41', onRenderer: false,
     when: 'When a switched on automation fires and the person picked Slack (none are on yet).',
@@ -709,7 +721,7 @@ export const TRANSPORTS = [
   'lane.js:lanePost', 'morningcard.js:teamPost', 'morning.js:dmPerson',
   'mail.js:sendMail', 'mail.js:sendProductMail', 'clients.js:sendMail', 'contract.js:sendMail', 'newclient.js:sendMail', 'onboard.js:sendMail',
   'alerts.js:postTo', 'requests.js:tellTeam', 'automations.js:slackDm', 'trybe.js:dcHookSay', 'trybe.js:dcHookPost',
-  'worker.js:slackUpdate', 'profit/discord.js:hookPost',
+  'worker.js:slackUpdate', 'profit/discord.js:hookPost', 'worker.js:notesDeps',
 ];
 /* The function names the scanner treats as a send (besides the raw sends below). */
 export const SEND_CALLS = ['slackPost', 'sendMail', 'sendMailAs', 'sendProductMail', 'postAs', 'lanePost', 'dmPerson', 'teamPost', 'postTo', 'tellTeam', 'slackDm', 'strategistSay', 'dcHookSay', 'dcHookPost', 'hookPost', 'slackUpdate'];

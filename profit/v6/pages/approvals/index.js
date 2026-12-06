@@ -18,6 +18,8 @@ import { sender, slackParts, pressOnce, editOnce, skipOnce } from './send.js';
 import { loadApprovals, readBrief, readReport, channelName } from './reads.js';
 import { sampleWrite } from './sample.js';
 import { style } from './style.js';
+import { isV7 } from '../../look.js';
+import { renderApprovalsV7, redrawApprovalsV7 } from './approvals7.js';
 
 const query = () => new URLSearchParams(String(location.hash).split('?')[1] || '');
 function setQ(patch) {
@@ -152,8 +154,8 @@ function sendSheet(i, done) {
     if (i.kind === 'brief') lines.push(h('p', { class: 'ap-lab' }, 'What the client gets'), post(txt.text || ''), h('p', { class: 'ap-note' }, 'The full numbers go in one reply under it.' + (txt.edited ? ' This post was edited by hand.' : '')));
     else {
       if (txt.post) lines.push(h('p', { class: 'ap-lab' }, 'What the client gets'), post(txt.post));
-      else lines.push(h('p', { class: 'ap-note' }, 'The post opens with how we read it, then the numbers, the platforms and a link to the full report. It is built when it sends.'));
-      if (txt.summary && !txt.post) lines.push(h('p', { class: 'ap-lab' }, 'How we read it'), post(txt.summary));
+      else lines.push(h('p', { class: 'ap-note' }, 'The post opens with the summary, then the numbers, the platforms and a link to the full report. It is built when it sends.'));
+      if (txt.summary && !txt.post) lines.push(h('p', { class: 'ap-lab' }, 'Summary'), post(txt.summary));
       lines.push(h('p', { class: 'ap-note' }, 'Once sent, the report is frozen for good.'));
     }
     const empty1 = i.kind === 'brief' && !String(txt.text || '').trim();
@@ -253,6 +255,14 @@ export default {
     style();
     ctx.setHead({ title: 'Approvals' });
     if (!d || d.refused) return put(el, empty({ title: 'The team\'s page', text: 'Approvals are for the team.', icon: 'lock' }));
+    if (isV7()) {
+      el.replaceChildren();
+      const off = renderApprovalsV7(el, ctx, d);
+      const onQ7 = () => redrawApprovalsV7();
+      window.addEventListener('lx:query', onQ7);
+      PAGE = { off: () => { window.removeEventListener('lx:query', onQ7); off(); } };
+      return;
+    }
     PAGE = { el, ctx, answers: d.answers, today: d.today };
     const onQ = () => draw();
     window.addEventListener('lx:query', onQ);

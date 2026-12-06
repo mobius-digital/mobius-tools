@@ -9,11 +9,11 @@
      itemBody / nextExpenses        a fixed cost line as PUT /api/expenses takes it; the whole list with one change,
                                     refused over 60 lines
      connectionRows(brand, shop)    one row per source: /api/brands connections, Shopify from /api/connections
-     perms(session)                 who may save what: the owner all, the team goals and costs, a client nothing
+     perms(session, brand)          who may save what: the owner all, the team goals and costs, a client its own goals
      costSources(sources)           "Where each cost comes from", from GET /api/expenses sources */
 
 import { numText } from '../../kit/number.js';
-import { HANDS_OFF_DEFAULT } from '../../session.js';
+import { HANDS_OFF_DEFAULT, can, viewOnly } from '../../session.js';
 import { APP_NAME, OWN_ATTR_MODE } from '../../config.js';
 
 export const SECTIONS = Object.freeze([
@@ -139,7 +139,9 @@ export function goalWrites(id, before, after) {
   const bad = badChanges(list);
   if (bad.length) throw new Error(bad.join(' '));
   const out = [];
-  for (const c of list.filter(x => x.where === 'brand')) out.push(['brand.save', { id, [c.key]: isSet(c.to) ? +c.to : '' }]);
+  /* act, not id: write.js puts it in the path all the same, and a client login may send only the brand fields plus
+     act (brandguard BRAND_FIELDS); an id key would be refused for a client */
+  for (const c of list.filter(x => x.where === 'brand')) out.push(['brand.save', { act: id, [c.key]: isSet(c.to) ? +c.to : '' }]);
   const rules = {};
   for (const c of list.filter(x => x.where === 'rules')) rules[c.key] = c.key === 'goal_metric' ? c.to : isSet(c.to) ? +c.to : 0;
   if (Object.keys(rules).length) out.push(['rules.save', { act: id, rules }]);
@@ -217,6 +219,12 @@ export function costSources(s) {
 /* ---------- connections ---------- */
 const KIND_NAME = { shopify: 'Shopify', triple_whale: 'Triple Whale', meta: 'Meta', google: 'Google', google_ads: 'Google', tiktok: 'TikTok', tiktok_ads: 'TikTok', amazon: 'Amazon', klaviyo: 'Klaviyo', pinterest: 'Pinterest' };
 const KIND_SOURCE = { google_ads: 'google', tiktok_ads: 'tiktok' };
+/* The new look (2026-12-02): proper names and the nearest logo for sources the old list showed as raw ids (gsc, ga4,
+   asana). An unknown id is shown title-cased, never raw. */
+const KIND_FULL = { ...KIND_NAME, google: 'Google Ads', google_ads: 'Google Ads', ga4: 'Google Analytics', gsc: 'Google Search Console', asana: 'Asana', drive: 'Google Drive',
+  frame: 'Frame.io', air: 'Air', slack: 'Slack', attentive: 'Attentive', snapchat: 'Snapchat', postscript: 'Postscript', gorgias: 'Gorgias', recharge: 'Recharge', youtube: 'YouTube' };
+const KIND_LOGO = { ga4: 'google_analytics', gsc: 'google' };
+const titleCase = id => String(id).replace(/[_-]+/g, ' ').replace(/(^|\s)([a-z])/g, (m, sp, ch) => sp + ch.toUpperCase());
 /** Shopify's state from one /api/connections client row: connected, scopes, reauth, removed or none. */
 export function shopifyState(c) {
   if (!c) return { state: 'none', tone: 'quiet', label: 'Not connected', note: 'Install the app in Shopify to read store sales from Shopify.' };
@@ -228,7 +236,7 @@ export function shopifyState(c) {
   return { state: 'none', tone: 'quiet', label: 'Not connected', missing: [], note: 'Install the app in Shopify to read store sales from Shopify.' };
 }
 /** One row per source: { id, name, tone, label, note, missing, lastSync, error, days, install } */
-export function connectionRows(brand, shop) {
+export function connectionRows(brand, shop, { plain = false } = {}) {
   const list = (brand && Array.isArray(brand.connections) ? brand.connections : []).map(c => (typeof c === 'string' ? { kind: c } : c)).filter(c => c && c.kind);
   const rows = [];
   const seen = new Set();
@@ -238,12 +246,12 @@ export function connectionRows(brand, shop) {
     seen.add(id);
     const st = String(c.status || 'connected').toLowerCase();
     const bad = st === 'disconnected' || st === 'error' || !!c.last_error;
-    rows.push({ id, name: KIND_NAME[c.kind] || c.kind, tone: st === 'disconnected' ? 'bad' : bad ? 'warn' : 'good', label: st === 'disconnected' ? 'Not connected' : bad ? 'Needs a look' : 'Connected',
+    rows.push({ id, logo: plain ? KIND_LOGO[id] || id : id, name: plain ? KIND_FULL[c.kind] || titleCase(c.kind) : KIND_NAME[c.kind] || c.kind, tone: st === 'disconnected' ? 'bad' : bad ? 'warn' : 'good', label: st === 'disconnected' ? 'Not connected' : bad ? 'Needs a look' : 'Connected',
       note: c.label || null, missing: [], lastSync: c.last_sync || null, error: c.last_error || null, days: null, install: null });
   }
   const s = shopifyState(shop);
   const hadShop = list.some(c => c.kind === 'shopify');
-  rows.unshift({ id: 'shopify', name: 'Shopify', tone: s.tone, label: s.label, note: s.note || (shop && shop.shop) || (hadShop ? 'Read through Triple Whale' : null), missing: s.missing || [], state: s.state,
+  rows.unshift({ id: 'shopify', logo: 'shopify', name: 'Shopify', tone: s.tone, label: s.label, note: s.note || (shop && shop.shop) || (hadShop ? 'Read through Triple Whale' : null), missing: s.missing || [], state: s.state,
     lastSync: shop ? shop.orders_sync_at || shop.last_sync_at || null : null, error: shop ? shop.orders_error || null : null, days: shop ? +shop.orders_days || 0 : null,
     install: shop && s.state !== 'connected' ? shop.install_url || null : null });
   return rows;
@@ -251,7 +259,7 @@ export function connectionRows(brand, shop) {
 
 /* ---------- store source ---------- */
 export const STORE_MODES = Object.freeze([
-  { id: 'auto', label: 'Automatic', hint: 'Shopify once it covers the window, else Triple Whale.' },
+  { id: 'auto', label: 'Automatic', hint: 'Shopify once it holds every order in the dates a page reads (Shopify keeps 60 days without the extra permission), else Triple Whale.' },
   { id: 'tw', label: 'Triple Whale', hint: 'Always Triple Whale.' },
   { id: 'shopify', label: 'Shopify', hint: 'Always Shopify. A day Shopify lacks shows as missing everywhere, client reports too.' },
 ]);
@@ -276,12 +284,29 @@ export function attrView(a) {
 
 /** The team only (review 8): a client and See as client never get the block. Its read is team only, and it names
     Triple Whale, which stays off client screens. */
-export const attrVisible = P => !!(P && P.save);
+export const attrVisible = P => !!(P && P.team);
 
 /* ---------- who may save what ---------- */
-/** session -> { save, owner }. A client and See as client save nothing; only the owner gets the store source and hands off. */
-export function perms(s) {
-  const role = s && s.role;
-  if (!s || role === 'client' || s.asClient) return { save: false, owner: false };
-  return { save: true, owner: role === 'owner' };
+/** (session, brand) -> { save, team, owner }.
+    save: Goals and ad rules. The team (session.js can), and a real client login on its own brand (Cole, 2026-11-26:
+    clients change their own goals and ad rules; the server already lets them and logs it in the Change Log as the
+    client). Never See as client (the flag or a preview), a view only or look and approve login, or a hands off brand.
+    team: Costs and the attribution block, the team only. owner: the store source and hands off. */
+export function perms(s, brand = null) {
+  return { save: can(s) || clientMayEditGoals(s, brand), team: can(s), owner: can(s, 'owner') };
 }
+/** A real client login changing its own brand's goals and ad rules (see perms). */
+export function clientMayEditGoals(s, brand) {
+  if (!s || s.role !== 'client' || s.realRole !== 'client' || s.asClient || s.preview) return false;
+  const me = s.me || {};
+  if (viewOnly(s) || (me.client && (me.client.readOnly === true || me.client.hq === true))) return false;
+  if (!brand || !brand.id || brand.handsOff) return false;
+  return (s.brands || []).some(b => b && b.id === brand.id);
+}
+/* The sections a client and See as client get (2026-12-01 audit, ISO-4): Connections, Store source and Hands off are
+   the agency's (their reads are team only, so they would only fail). */
+const CLIENT_SECTIONS = Object.freeze(['goals', 'costs']);
+/** The sections this person sees, in order. */
+export const sectionsFor = s => (s && (s.role === 'client' || s.asClient) ? SECTIONS.filter(x => CLIENT_SECTIONS.includes(x.id)) : SECTIONS);
+/** The section to open: the asked one when this person has it, else the first. */
+export const sectionFor = (id, s) => { const list = sectionsFor(s); return list.some(x => x.id === id) ? id : list[0].id; };

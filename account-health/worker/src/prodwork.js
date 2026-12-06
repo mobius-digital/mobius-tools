@@ -61,7 +61,7 @@ let ensured = false;
 export async function ensureWork(env) {
   if (ensured) return;
   /* one read says whether every column is there (2026-10-14, Cole: opening a card felt slow); the ALTERs run only when it is not */
-  const probe = await env.DB.prepare(`SELECT (SELECT share_token FROM p_br_batch LIMIT 1) a, (SELECT parent_id FROM p_work_comment LIMIT 1) b, (SELECT ad FROM p_work_file LIMIT 1) c, (SELECT board_at FROM p_br_batch LIMIT 1) d`).first().then(() => true).catch(() => false);
+  const probe = await env.DB.prepare(`SELECT (SELECT share_token FROM p_br_batch LIMIT 1) a, (SELECT parent_id FROM p_work_comment LIMIT 1) b, (SELECT ad FROM p_work_file LIMIT 1) c, (SELECT board_at FROM p_br_batch LIMIT 1) d, (SELECT edited_at FROM p_work_comment LIMIT 1) e`).first().then(() => true).catch(() => false);
   if (probe) { ensured = true; return; }
   await ensureBoard(env);
   for (const c of ['brief_json TEXT', 'brief_at TEXT', 'brief_hash TEXT', 'launch_on TEXT', 'needs_client TEXT', 'client_sent_at TEXT', 'client_due TEXT', 'approved_by TEXT', 'approved_at TEXT', 'share_token TEXT'])
@@ -75,6 +75,8 @@ export async function ensureWork(env) {
   await env.DB.prepare(`CREATE INDEX IF NOT EXISTS p_work_file_batch ON p_work_file (batch_id, kind, version)`).run().catch(() => {});
   await env.DB.prepare(`ALTER TABLE p_work_file ADD COLUMN ad TEXT`).run().catch(() => {});   // 2026-10-14: which ad of the test a version belongs to (48-3)
   await env.DB.prepare(`ALTER TABLE p_work_comment ADD COLUMN parent_id TEXT`).run().catch(() => {});   // 2026-10-14: a reply to a note
+  /* 2026-12-02 (v7 production routes): a comment edited by its author, and one deleted while replies hang under it */
+  for (const c of ['edited_at TEXT', 'edited_by TEXT', 'deleted_at TEXT']) await env.DB.prepare(`ALTER TABLE p_work_comment ADD COLUMN ${c}`).run().catch(() => {});
   ensured = true;
 }
 
@@ -719,9 +721,15 @@ async function filesOf(env, origin, ids) {
 
 /** The client sees the team as "Mobius", and its own people by name. */
 const shownName = (c, client) => !client ? (c.author_name || nameOfEmail(c.author_email)) : (c.author_role === 'team' ? 'Mobius' : (c.author_name || 'You'));
+/* Decisions and history lines stay as they were written: never edited, never deleted. */
+const FIXED_KINDS = ['approval', 'change_request', 'reopen', 'system'];
+/** True when `who` wrote this comment (its stored email, any case). A review-link guest has no email: never. */
+export const isAuthor = (c, who) => !!who && !!c && !!c.author_email && String(c.author_email).toLowerCase() === String(who).toLowerCase();
+export const DELETED_WORDS = 'Comment deleted.';
 function commentOut(c, client, me) {
-  const mine = !!me && !!c.author_email && String(c.author_email).toLowerCase() === String(me).toLowerCase();
-  return { id: c.id, who: shownName(c, client), role: c.author_role, mine, can_delete: !!me && !['approval', 'change_request', 'reopen', 'system'].includes(c.kind) && (mine || (!client && String(me).toLowerCase() === OWNER_EMAIL)), body: c.body, kind: c.kind, file_id: c.file_id || null, shape: safe(c.shape_json, null), at: c.at_sec == null ? null : +c.at_sec,
+  const mine = isAuthor(c, me), gone = !!c.deleted_at;
+  return { id: c.id, who: shownName(c, client), role: c.author_role, mine, can_delete: !gone && !!me && !FIXED_KINDS.includes(c.kind) && (mine || (!client && String(me).toLowerCase() === OWNER_EMAIL)),
+    can_edit: !gone && mine && !FIXED_KINDS.includes(c.kind), edited_at: c.edited_at || null, deleted: gone, body: gone ? DELETED_WORDS : c.body, kind: c.kind, file_id: c.file_id || null, shape: safe(c.shape_json, null), at: c.at_sec == null ? null : +c.at_sec,
     fixed: !!c.fixed_at, fixed_by: client ? null : c.fixed_by || null, created_at: c.created_at, from_asana: !!c.asana_story_gid && /^asana:/.test(c.id), parent_id: c.parent_id || null };
 }
 
@@ -758,7 +766,7 @@ export function adsOf(files, comments, opts = {}) {
     const calls = comments.filter(c => c.file_id === top.id && ['approval', 'change_request', 'reopen'].includes(c.kind));
     const last = calls[calls.length - 1];
     const status = !last || last.kind === 'reopen' ? 'review' : last.kind === 'approval' ? 'approved' : 'changes';
-    const notes = comments.filter(c => ids.has(c.file_id) && !c.parent_id && ['note', 'change_request'].includes(c.kind));
+    const notes = comments.filter(c => ids.has(c.file_id) && !c.parent_id && !c.deleted && !c.deleted_at && ['note', 'change_request'].includes(c.kind));   // a deleted note is never open
     return { ad, file_id: top.id, version: top.version, versions: mine.length, status, by: last && status !== 'review' ? last.who : null, at: last && status !== 'review' ? last.created_at : null,
       open: notes.filter(c => !c.fixed).length, notes: notes.length, created_at: top.created_at,
       ...(cards ? { carousel: true, cards: cards.map(c => ({ file_id: c.f.id, k: c.k, version: c.f.version })) } : {}) };
@@ -906,12 +914,10 @@ async function notifyComment(env, d, r, { id, text, kind, fileId, at, name, role
   const label = `${r.num ? `#${r.num} ` : ''}"${clean(r.title, 60)}"`;
   /* @Name: a Slack DM to that person, never a channel post. */
   /* 2026-11-26 (move lines): the tagged person's My day shows it (movelines.js comments); jobOn:cardCommentDm = 'off' stops the DM. */
-  const named = (await jobOn(env, 'cardCommentDm')) ? [...new Set([...text.matchAll(/@([A-Za-z][A-Za-z'-]{1,20})/g)].map(m => m[1].toLowerCase()))] : [];
+  const named = (await jobOn(env, 'cardCommentDm')) ? mentionedPeople(text) : [];
   let brandRow;
   const brandOf = async () => (brandRow !== undefined ? brandRow : (brandRow = d.listBrands ? (await d.listBrands(env).catch(() => [])).find(b => b.act_id === r.act_id) || null : null));
-  for (const n of named) {
-    const p = ROSTER.find(x => x.name.toLowerCase() === n || (x.name.length >= 4 && n.startsWith(x.name.toLowerCase())));
-    if (!p) continue;
+  for (const p of named) {
     /* 2026-11-09 (the lane format, lane.js): an ask in the DM, the card one tap away. */
     const m = laneBlocks({ lane: 'CREATIVE', brand: (await brandOf())?.name || 'Agency', who: p.name, ask: `Answer ${pEsc(name)} on ${pEsc(label)}`, why: `"${pEsc(clean(text, 300))}"`, buttons: [{ label: 'Open the card', url: cardUrl(r.id) }] });
     const sent = await dm(env, d, p.name, m.text, m.blocks);
@@ -936,6 +942,17 @@ async function notifyComment(env, d, r, { id, text, kind, fileId, at, name, role
         out.slack = true;
       } catch { /* the comment is saved */ }
     }
+  }
+  return out;
+}
+/** The @First name matcher (the Slack DM above and the Mentions list read the same): each @word in the text, matched to
+ *  a person by first name, or by a longer word that starts with a name of 4+ letters ("@Coles"). Each person once. */
+export function mentionedPeople(text, people = ROSTER) {
+  const words = [...new Set([...String(text || '').matchAll(/(?<![\w.+-])@([A-Za-z][A-Za-z'-]{1,20})/g)].map(m => m[1].toLowerCase()))];   // not inside an email (x@cole.com)
+  const out = [];
+  for (const n of words) {
+    const p = people.find(x => x && x.name && (x.name.toLowerCase() === n || (x.name.length >= 4 && n.startsWith(x.name.toLowerCase()))));
+    if (p && !out.includes(p)) out.push(p);
   }
   return out;
 }
@@ -967,8 +984,8 @@ async function dm(env, d, name, text, blocks) {
 /** Delete a comment or note: its author, or the owner. Replies go with it; the Asana copy is removed after. */
 export async function deleteComment(env, d, body, who, scope) {
   await ensureWork(env);
-  const c = await env.DB.prepare(`SELECT id, batch_id, act_id, author_email, kind, asana_story_gid FROM p_work_comment WHERE id = ?1`).bind(String(body.comment_id || '')).first();
-  if (!c) throw err(404, 'That comment is already gone.');
+  const c = await env.DB.prepare(`SELECT id, batch_id, act_id, author_email, kind, asana_story_gid, deleted_at FROM p_work_comment WHERE id = ?1`).bind(String(body.comment_id || '')).first();
+  if (!c || c.deleted_at) throw err(404, 'That comment is already gone.');
   const r = await rowOf(env, c.batch_id);
   mustOwn(scope, r);
   if (['approval', 'change_request', 'reopen', 'system'].includes(c.kind)) throw err(400, 'A decision stays in the history. Use Change to reopen the ad instead.');
@@ -976,13 +993,97 @@ export async function deleteComment(env, d, body, who, scope) {
   const mine = !!c.author_email && String(c.author_email).toLowerCase() === me;
   if (!mine && (scope || me !== OWNER_EMAIL)) throw err(403, 'Only the person who wrote it can delete it.');
   const kids = (await env.DB.prepare(`SELECT id, asana_story_gid FROM p_work_comment WHERE parent_id = ?1`).bind(c.id).all()).results || [];
-  await env.DB.prepare(`DELETE FROM p_work_comment WHERE id = ?1 OR parent_id = ?1`).bind(c.id).run();
-  const stories = [c, ...kids].map(x => x.asana_story_gid).filter(g => g && !/^asana:/.test(g));
+  /* soft (the new look, 2026-12-02): with replies under it the comment stays as a "Comment deleted." placeholder so the
+     replies keep their thread; with none it goes, and a history line on the card says who removed it */
+  const soft = body.soft === true && kids.length > 0;
+  if (soft) await env.DB.prepare(`UPDATE p_work_comment SET body = '', deleted_at = datetime('now'), edited_by = ?2 WHERE id = ?1`).bind(c.id, scope ? 'Client' : nameOfEmail(who)).run();
+  else await env.DB.prepare(`DELETE FROM p_work_comment WHERE id = ?1 OR parent_id = ?1`).bind(c.id).run();
+  if (body.soft === true) await addComment(env, d, { id: r.id, body: `Comment deleted by ${scope ? 'the client' : nameOfEmail(who)}${soft ? ' (its replies stay)' : ''}.`, kind: 'system' }, who, null, { quiet: true }).catch(() => {});
+  const stories = (soft ? [c] : [c, ...kids]).map(x => x.asana_story_gid).filter(g => g && !/^asana:/.test(g));
   if (stories.length && d && d.asana) {
     const gone = Promise.all(stories.map(g => d.asana(env, `/stories/${g}`, { method: 'DELETE' }).catch(() => null)));
     if (d.waitUntil) d.waitUntil(gone); else await gone;
   }
-  return { ok: true, deleted: 1 + kids.length };
+  return soft ? { ok: true, deleted: 1, soft: true } : { ok: true, deleted: 1 + kids.length };
+}
+
+/** Edit your own comment (2026-12-02, the new look): the author only (not even the owner), never a decision or a history
+ *  line. The new text is stamped edited_at / edited_by (the card shows "edited"); the Asana copy follows (mirror on). */
+export async function editComment(env, d, body, who, scope) {
+  await ensureWork(env);
+  const c = await env.DB.prepare(`SELECT id, batch_id, author_email, author_name, kind, body, asana_story_gid, deleted_at FROM p_work_comment WHERE id = ?1`).bind(String(body.comment_id || '')).first();
+  if (!c || c.deleted_at) throw err(404, 'That comment is gone.');
+  const r = await rowOf(env, c.batch_id);
+  mustOwn(scope, r);
+  if (FIXED_KINDS.includes(c.kind)) throw err(400, 'A decision stays as it was written.');
+  if (!isAuthor(c, who)) throw err(403, 'Only the person who wrote it can change it.');
+  const text = keep(body.body, 4000);
+  if (!text) throw err(400, 'Write the comment, or delete it.');
+  if (text === c.body) return { ok: true, id: c.id, unchanged: true };
+  await env.DB.prepare(`UPDATE p_work_comment SET body = ?2, edited_at = datetime('now'), edited_by = ?3 WHERE id = ?1`).bind(c.id, text, scope ? (c.author_name || 'Client') : nameOfEmail(who)).run();
+  /* a history line that never quotes the old words: clients read the history too */
+  await addComment(env, d, { id: r.id, body: `Comment edited by ${scope ? (c.author_name || 'the client') : nameOfEmail(who)}.`, kind: 'system' }, who, null, { quiet: true }).catch(() => {});
+  if (c.asana_story_gid && !/^asana:/.test(c.id) && !scope && d && d.asana && await mirrorOn(env)) {
+    const p = d.asana(env, `/stories/${c.asana_story_gid}`, { method: 'PUT', body: { text: `From Locus, ${c.author_name || nameOfEmail(who)}: ${text}` } }).catch(() => null);
+    if (d.waitUntil) d.waitUntil(p); else await p;
+  }
+  const row = await env.DB.prepare(`SELECT edited_at FROM p_work_comment WHERE id = ?1`).bind(c.id).first();
+  return { ok: true, id: c.id, edited_at: row ? row.edited_at : null };
+}
+
+/* ---------------- mentions of me (2026-12-02, the new look) ---------------- */
+const CLIENT_SEES = new Set(['brief', 'making', 'review', 'ready', 'live']);   // the stages the client's own Production shows
+/** The client isolation filter for one mentions row: a card of one of its own brands, on a stage its own Production
+ *  shows (never Scheduled, Off or archived: those are the team's), and a comment that is not deleted. */
+export function clientSees(row, ids) {
+  const list = ids instanceof Set ? ids : new Set(ids || []);
+  if (!row || !list.has(row.act_id) || row.deleted_at) return false;
+  if (row.board_stage === 'done' || row.stage === 'done') return false;
+  return CLIENT_SEES.has(row.board_stage || boardOf(row.asana_section, row.stage));
+}
+const stamp = s => String(s || '').replace('T', ' ').slice(0, 19);
+/* one settings key per person (prodMentionSeen:<email>), so two people opening Mentions at once never race on a map */
+const seenKey = email => `prodMentionSeen:${String(email || '').toLowerCase()}`;
+/** The comments that @mention the signed-in person, newest first, on cards they may see (the same matcher as the
+ *  Slack DM). unread = newer than the last time they opened Mentions (one stamp per person in settings). A client is
+ *  matched by its own first name, on its own brands' cards that clientSees() lets through, with the team as "Mobius". */
+export async function listMentions(env, d, { act = 'all', who, scope } = {}) {
+  await ensureWork(env);
+  const client = !!scope;
+  const email = String(who || '').toLowerCase();
+  const person = client ? { name: firstName((scope && scope.name) || '') } : ROSTER.find(x => x.email && x.email === email) || null;
+  const seenAt = email ? (await getJson(env, seenKey(email), null)) : null;
+  const base = { person: person ? person.name || null : null, mentions: [], unread: 0, seen_at: seenAt };
+  if (!person || !person.name || !email) return base;
+  const brands = d && d.listBrands ? await d.listBrands(env) : [];
+  let ids = client ? scopeIds(scope) : brands.map(b => b.act_id);
+  if (act && act !== 'all') ids = ids.filter(x => x === act);
+  if (!ids.length) return base;
+  const rows = [];
+  for (let i = 0; i < ids.length; i += 80) {
+    const part = ids.slice(i, i + 80);
+    const got = (await env.DB.prepare(`SELECT c.id, c.batch_id, c.act_id, c.author_email, c.author_name, c.author_role, c.body, c.kind, c.file_id, c.parent_id, c.created_at, c.edited_at, c.deleted_at,
+        b.num, b.title, b.board_stage, b.asana_section, b.stage
+      FROM p_work_comment c JOIN p_br_batch b ON b.id = c.batch_id
+      WHERE c.act_id IN (${part.map((_, j) => `?${j + 2}`).join(', ')}) AND c.deleted_at IS NULL AND c.kind != 'system' AND c.body LIKE ?1
+      ORDER BY c.created_at DESC LIMIT 300`).bind(`%@${person.name}%`, ...part).all()).results || [];
+    rows.push(...got);
+  }
+  const hits = rows.filter(c => !isAuthor(c, email) && mentionedPeople(c.body, [person]).length > 0 && (!client || clientSees(c, ids)))
+    .sort((a, b) => stamp(b.created_at).localeCompare(stamp(a.created_at))).slice(0, 200);
+  const brandName = id => (brands.find(b => b.act_id === id) || {}).name || id;
+  const mentions = hits.map(c => ({ id: c.id, card_id: c.batch_id, act_id: c.act_id, brand: brandName(c.act_id), num: c.num, title: c.title || '', who: shownName(c, client),
+    body: clean(c.body, 400), kind: c.kind, file_id: c.file_id || null, parent_id: c.parent_id || null, created_at: c.created_at, edited: !!c.edited_at,
+    unread: !seenAt || stamp(c.created_at) > stamp(seenAt) }));
+  return { ...base, mentions, unread: mentions.filter(m => m.unread).length };
+}
+/** Mentions opened: everything up to now reads as seen for this person. */
+export async function markMentionsSeen(env, who) {
+  const email = String(who || '').toLowerCase();
+  if (!/@/.test(email)) throw err(400, 'Sign in first.');
+  const at = new Date().toISOString().replace('T', ' ').slice(0, 19);
+  await putJson(env, seenKey(email), at);
+  return { ok: true, seen_at: at };
 }
 
 /** Tick a note as fixed (the team), or untick it. */
@@ -1121,8 +1222,18 @@ const fileMime = (mime, name) => {
   return m;
 };
 /** The file row once the bytes are in R2: version per ad, the card to Review, Stream for a MOV. */
-async function fileRow(env, d, origin, r, { id, key, kind, name, mime, size }, who) {
-  const ad = kind === 'version' ? adOf(name, r.num) : null;
+/** An ad picked in the app ("48-3"), or '' (then the file name decides, as before). The Locus MCP sends it too. */
+export const adPick = v => (/^\d{1,4}-\d{1,2}$/.test(String(v || '').trim()) ? String(v).trim() : '');
+/** The picked ad, checked against the card before any bytes are stored: '' when none was picked; an ad numbered for
+ *  another card ("12-1" on card 48) is refused. */
+export function adFor(r, v) {
+  const ad = adPick(v);
+  if (!ad) return '';
+  if (String(parseInt(ad, 10)) !== String(parseInt(r.num, 10) || '')) throw err(400, `Ad ${ad} belongs to another card. Pick an ad of card ${r.num}.`);
+  return ad;
+}
+async function fileRow(env, d, origin, r, { id, key, kind, name, mime, size, ad: picked = '', log = false }, who) {
+  const ad = kind === 'version' ? (adFor(r, picked) || adOf(name, r.num)) : null;
   let version = null;
   if (kind === 'version') version = ((await env.DB.prepare(`SELECT MAX(version) AS v FROM p_work_file WHERE batch_id = ?1 AND kind = 'version' AND COALESCE(ad, '') = ?2`).bind(r.id, ad || '').first())?.v || 0) + 1;
   await env.DB.prepare(`INSERT INTO p_work_file (id, batch_id, act_id, kind, version, ad, r2_key, name, mime, size, by_email, by_name) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12)`)
@@ -1136,6 +1247,8 @@ async function fileRow(env, d, origin, r, { id, key, kind, name, mime, size }, w
       const p = tellHandoff(env, { brand_id: r.act_id, to: 'reviewer', card_id: r.id, title: `Card ${r.num} "${clean(r.title, 60)}" has new ads to review`, body: name });
       if (d.waitUntil) d.waitUntil(p); else await p;
     }
+    /* the new look's Update (log=1): a history line on the card, as a deleted version gets one */
+    if (log) await addComment(env, d, { id: r.id, body: `Uploaded v${version}${ad ? ` of ${ad}` : ''} (${name}).`, kind: 'system' }, who, null, { quiet: true }).catch(() => {});
     await convert(env, origin, id, mime, name).catch(e => console.log('convert: ' + e.message));
     /* Frame in step (framesync.js): the older version of this ad leaves the concept folder, the new one is there */
     if (ad) { const fp = frameLater(env, d, r.id, [ad], { origin }); if (fp) await fp; }
@@ -1152,6 +1265,7 @@ export async function uploadFile(request, env, d, url, who) {
   const r = await rowOf(env, url.searchParams.get('id'));
   if (!env.MEDIA) throw err(500, 'The file store is not connected on the worker.');
   const kind = kindOf(url.searchParams.get('kind'));
+  if (kind === 'version') adFor(r, url.searchParams.get('ad'));   // refused before the file is stored
   const mime = fileMime(request.headers.get('Content-Type'), url.searchParams.get('name'));
   if (!/^(image|video)\//.test(mime)) throw err(400, 'Upload an image or a video.');
   const len = +request.headers.get('Content-Length') || 0;
@@ -1161,13 +1275,14 @@ export async function uploadFile(request, env, d, url, who) {
   const key = fileKey(r, id, name);
   const put = await env.MEDIA.put(key, request.body, { httpMetadata: { contentType: mime } });
   const size = put && put.size || len || 0;
-  return fileRow(env, d, new URL(request.url).origin, r, { id, key, kind, name, mime, size }, who);
+  return fileRow(env, d, new URL(request.url).origin, r, { id, key, kind, name, mime, size, ad: url.searchParams.get('ad'), log: url.searchParams.get('log') === '1' }, who);
 }
 /** POST /api/production/upload/start?id=&kind=&name=&type=&size= : opens an R2 multipart upload. No size limit. */
 export async function uploadStart(env, url) {
   const r = await rowOf(env, url.searchParams.get('id'));
   if (!env.MEDIA || !env.MEDIA.createMultipartUpload) throw err(500, 'The file store is not connected on the worker.');
   const kind = kindOf(url.searchParams.get('kind'));
+  if (kind === 'version') adFor(r, url.searchParams.get('ad'));
   const mime = fileMime(url.searchParams.get('type'), url.searchParams.get('name'));
   if (!/^(image|video)\//.test(mime)) throw err(400, 'Upload an image or a video.');
   const name = fileName(url.searchParams.get('name'), kind, mime);
@@ -1198,7 +1313,18 @@ export async function uploadFinish(env, d, origin, body, who) {
   const id = (/\/([a-f0-9]{16})-[^/]*$/.exec(key) || [])[1] || rid();
   const mp = env.MEDIA.resumeMultipartUpload(key, uploadId);
   const obj = await mp.complete(parts);
-  return fileRow(env, d, origin, r, { id, key, kind, name, mime, size: (obj && obj.size) || +body.size || 0 }, who);
+  return fileRow(env, d, origin, r, { id, key, kind, name, mime, size: (obj && obj.size) || +body.size || 0, ad: body.ad, log: body.log === true || body.log === '1' }, who);
+}
+
+/** POST /api/production/upload/abort {id, key, uploadId}: a cancelled or failed parts upload. R2 drops the parts sent so
+ *  far (otherwise they are kept, and billed, until R2 cleans them up days later). An upload already gone is fine. */
+export async function uploadAbort(env, body) {
+  const r = await rowOf(env, body.id);
+  const key = String(body.key || ''), uploadId = String(body.uploadId || '');
+  if (!key.startsWith(`work/${r.act_id}/${r.id}/`) || !uploadId) throw err(400, 'That upload does not belong to this card.');
+  if (!env.MEDIA || !env.MEDIA.resumeMultipartUpload) throw err(500, 'The file store is not connected on the worker.');
+  try { await env.MEDIA.resumeMultipartUpload(key, uploadId).abort(); } catch { /* finished, aborted already or expired */ }
+  return { ok: true, aborted: true };
 }
 
 /* A video a browser cannot play (ProRes, some MOVs): Cloudflare Stream makes an MP4 when it is switched on
@@ -1404,7 +1530,7 @@ export async function deleteFile(env, d, body, who, scope) {
 /* ================================================================================================================ */
 /*  ROUTES (called from production.js handleProduction)                                                              */
 /* ================================================================================================================ */
-const WORK_PATHS = new Set(['card', 'comment', 'comment/delete', 'file/delete', 'decide', 'save', 'ai', 'send', 'fixed', 'upload', 'upload/start', 'upload/part', 'upload/finish', 'template', 'share', 'photos', 'mirror'].map(p => `/api/production/${p}`));
+const WORK_PATHS = new Set(['card', 'comment', 'comment/delete', 'comment/edit', 'mentions', 'mentions/seen', 'file/delete', 'decide', 'save', 'ai', 'send', 'fixed', 'upload', 'upload/start', 'upload/part', 'upload/finish', 'upload/abort', 'template', 'share', 'photos', 'mirror'].map(p => `/api/production/${p}`));
 export async function workRoutes(request, env, url, path, json, d, who, scope) {
   if (!WORK_PATHS.has(path)) return null;   // before the body is read: move and brief read it themselves
   const origin = url.origin;
@@ -1417,6 +1543,10 @@ export async function workRoutes(request, env, url, path, json, d, who, scope) {
   }
   if (path === '/api/production/comment' && request.method === 'POST') return json({ ok: true, ...(await addComment(env, d, body, who, scope ? { ...scope, name: scope.name || await clientName(env, who) } : null)) });
   if (path === '/api/production/comment/delete' && request.method === 'POST') return json(await deleteComment(env, d, body, who, scope));
+  /* 2026-12-02 (the new look): edit your own comment; the comments that @mention you, and the "opened" stamp */
+  if (path === '/api/production/comment/edit' && request.method === 'POST') return json(await editComment(env, d, body, scope ? scope.email || who : who, scope));
+  if (path === '/api/production/mentions' && request.method === 'GET') return json(await listMentions(env, d, { act: url.searchParams.get('act') || 'all', who: scope ? scope.email || who : who, scope: scope ? { ...scope, name: scope.name || await clientName(env, scope.email || who) } : null }));
+  if (path === '/api/production/mentions/seen' && request.method === 'POST') return json(await markMentionsSeen(env, scope ? scope.email || who : who));
   if (path === '/api/production/file/delete' && request.method === 'POST') return json(await deleteFile(env, d, body, who, scope));
   if (path === '/api/production/decide' && request.method === 'POST') {
     const sc = scope ? { ...scope, name: scope.name || await clientName(env, who) } : null;
@@ -1437,6 +1567,7 @@ export async function workRoutes(request, env, url, path, json, d, who, scope) {
   if (path === '/api/production/upload/start' && request.method === 'POST') return json(await uploadStart(env, url));
   if (path === '/api/production/upload/part' && request.method === 'PUT') return json(await uploadPart(request, env, url));
   if (path === '/api/production/upload/finish' && request.method === 'POST') return json(await uploadFinish(env, d, origin, body, who));
+  if (path === '/api/production/upload/abort' && request.method === 'POST') return json(await uploadAbort(env, body));
   if (path === '/api/production/template' && request.method === 'GET') { const r = await rowOf(env, url.searchParams.get('id')); return json({ html: templateHtml(url.searchParams.get('kind') || 'new', url.searchParams.get('format') || 'Static', r.num) }); }
   if (path === '/api/production/share' && request.method === 'POST') return json(await shareLink(env, body));
   if (path === '/api/production/photos' && request.method === 'GET') return json({ photos: await teamPhotos(env, d) });

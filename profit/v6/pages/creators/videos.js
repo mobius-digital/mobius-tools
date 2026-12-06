@@ -3,10 +3,15 @@
    totals row, and "Early" on a video still under its wait window (less than 2x the goal cost per sale spent).
    Reads and the shared head: page.js. No load(). */
 
+import { fixedLine } from '../../sources.js';
 import { h, swap, empty, pill } from '../../kit.js';
 import { money, num, x } from '../../fmt.js';
+import { renderCreatorsV7, cleanupCreatorsV7 } from './v7.js';
 import { mount, cleanup, pic, src } from './page.js';
 import { videoRow, totals } from './model.js';
+import { isV7 } from '../../look.js';
+/* the page's how-to line at the bottom: the old look only (Cole, Dec 1: no "how to use this page" text in the new look) */
+const helpFoot = (...kids) => (isV7() ? null : h('p', { class: 'cr-foot' }, ...kids));
 
 function band(st) {
   const q = (st.view.queue || []).filter(v => !v.state || v.state === 'not_launched');
@@ -18,7 +23,7 @@ function band(st) {
     q.map(v => h('div', { class: 'cr-band-row' }, pic(v, { wide: true }),
       h('div', { class: 'b' }, h('b', null, v.creator + (v.product ? ', ' + v.product : '')), h('span', null, v.line || v.angle || '')),
       pill(v.days >= 3 ? 'warn' : 'quiet', ago(v.days)))),
-    h('p', { class: 'cr-foot' }, 'Videos are loaded into Meta from ', h('a', { href: prod }, 'Creative, Production'), '.'));
+    helpFoot('Videos are loaded into Meta from ', h('a', { href: prod }, 'Creative, Production'), '.'));
 }
 
 function drawVideos(body, ctx, st) {
@@ -46,13 +51,15 @@ function drawVideos(body, ctx, st) {
     h('section', { class: 'cr-group', 'aria-label': 'Live creator videos' },
       h('h2', { class: 'cr-h' }, 'Running as ads', h('span', null, 'last ' + days + ' days')),
       h('div', { class: 'cr-wrap' }, table),
-      h('p', { class: 'cr-foot' }, 'Spend and ads on are Meta\'s count. Sales, cost per sale and ROAS are Triple Whale, last platform click. ' +
+      helpFoot('Spend and ads on are Meta\'s count. Sales, cost per sale and ROAS are Triple Whale, last platform click. ' +
         (st.goal ? '"Early" means the video has spent less than twice the goal cost per sale (' + money(st.goal) + ') in the last ' + days + ' days, so it is too soon to judge. The other half of the wait rule, 3 days live, is not checked here.' : 'Set a goal cost per sale in Brand settings to mark videos that are too early to judge.'))));
 }
 
 export default {
   title: 'Creators',
   controls: [],
-  render(el, ctx) { mount(el, ctx, 'videos', drawVideos); },
-  cleanup,
+  /* the v7 attribution line: sales, cost per sale and ROAS are Triple Whale, last platform click */
+  attrLine: fixedLine('tw_pixel'),
+  render(el, ctx) { if (isV7()) { renderCreatorsV7(el, ctx, 'videos'); return; } mount(el, ctx, 'videos', drawVideos); },
+  cleanup() { cleanupCreatorsV7(); cleanup(); },
 };

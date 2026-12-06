@@ -120,6 +120,16 @@ test('a client with a read only login cannot write', async () => {
   assert.equal((await call(env, 'PUT', `/pw/api/probe/item?act=${NORTH}`, { token, body: { id: 'n1', title: 'x' }, keep: true })).status, 403);
 });
 
+test('the owner\'s See as client session (old /api/me preview: true) reads its brand and writes nothing', async () => {
+  const env = makeEnv({ ...opts, old: { 'GET /api/me': () => ({ email: 'pv@northkites.test', role: 'client', master: false, preview: true,
+    client: { name: 'Seen As', brands: [{ id: NORTH, name: 'North Kites', access: {} }] } }) } });
+  const token = 'tok_preview_client';
+  env.DB.insert('settings', [{ key: 'clientUsers', value: JSON.stringify({ 'pv@northkites.test': { brands: [NORTH] } }) }]);
+  assert.equal((await call(env, 'GET', `/pw/api/probe/one?act=${NORTH}`, { token, keep: true })).status, 200);
+  assert.equal((await call(env, 'PUT', `/pw/api/probe/item?act=${NORTH}`, { token, body: { id: 'n1', title: 'x' }, keep: true })).status, 403);
+  assert.equal((await call(env, 'PUT', `/ah/api/probe/brand/${NORTH}`, { token, body: { name: 'x' }, keep: true })).status, 403);
+});
+
 test('a client whose last brand was removed opens nothing', async () => {
   const r = await call(env0(), 'GET', '/pw/api/probe/many', { token: asCaller('client', { brands: [] }) });
   assert.equal(r.status, 401);

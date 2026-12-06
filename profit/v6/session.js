@@ -1,12 +1,15 @@
 /* The one state object: who is signed in, their role, their brands, the brand on screen.
-   session() -> { me, role, brands, brand, asClient, counts, features }
+   session() -> { me, role, brands, brand, asClient, preview, counts, features }
    role: 'owner' | 'team' | 'client'. brand: the brand on screen, or null in the agency view.
+   preview: { email, name } while the owner sees v6 as one client login (config.js preview), else null.
+   can(session, what) is THE rights check every page uses before it draws a button that writes.
    brands: [{ id, slug, name, color, tz, currency, status, handsOff, connections: [sourceId] }] */
 
 import { settingNow } from './data.js';
 import { DEFAULT_TZ } from './window.js';
+import { OWN_ATTR_MODE } from './config.js';
 
-let S = { me: null, role: 'team', realRole: 'team', brands: [], brand: null, asClient: false, counts: {}, features: {} };
+let S = { me: null, role: 'team', realRole: 'team', brands: [], brand: null, asClient: false, preview: null, counts: {}, features: {} };
 const FNS = new Set();
 
 export const slugOf = name => String(name || '').toLowerCase().replace(/&/g, 'and').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'brand';
@@ -49,20 +52,43 @@ export function brandOf(b) {
     /* ad accounts per platform, { meta: [{ id, name }] }, when the record carries them (the Ads account picker) */
     accounts: b.accounts && typeof b.accounts === 'object' ? b.accounts : null,
     target_roas: b.target_roas ?? null, target_cpa: b.target_cpa ?? null, client_channel: b.client_channel ?? null,
+    /* the first day of a joined web order in our own tracking (/api/brands lc_from, own tracking PR 5): the model picker
+       offers our own model rows only when it is set */
+    lc_from: b.lc_from || null,
+    /* the brand's attribution switch (/api/brands attr_source): a client view shows our rows only when it is on our own tracking */
+    attrSource: (b.attr_source ?? b.attrSource) === OWN_ATTR_MODE ? OWN_ATTR_MODE : 'tw',
   };
 }
 
 export function session() { return S; }
+
+const low = v => String(v == null ? '' : v).toLowerCase();
+/** A view only teammate: /api/me says access: 'viewer' (older answers and fixtures: role viewer, viewer, read_only). */
+export function viewOnly(s = S) {
+  const me = (s && s.me) || {};
+  return low(me.access) === 'viewer' || low(me.role) === 'viewer' || me.viewer === true || me.read_only === true || me.viewOnly === true;
+}
+/** May this person press a button that changes something? (2026-12-01 audit, ISO-2: one check instead of five copies.)
+    what: 'write' (default) = the team and the owner; 'owner' = the owner only.
+    Never a client, See as client (the flag or a client preview) or a view only teammate. The server refuses them too;
+    this only keeps the button off their screen. */
+export function can(s = S, what = 'write') {
+  if (!s || s.asClient || s.preview || s.role === 'client') return false;
+  if (s.role !== 'owner' && s.role !== 'team') return false;
+  if (viewOnly(s)) return false;
+  return what === 'owner' ? s.role === 'owner' : true;
+}
 /** Replace part of the state. me.role decides the role ('owner', 'client', else 'team'); "See as client" makes it 'client'. */
 export function setSession(next = {}) {
   const me = next.me !== undefined ? next.me : S.me;
   const realRole = me ? (me.role === 'owner' ? 'owner' : me.role === 'client' ? 'client' : 'team') : S.realRole;
-  const asClient = next.asClient !== undefined ? !!next.asClient : S.asClient;
+  const preview = next.preview !== undefined ? (next.preview || null) : S.preview;
+  const asClient = preview ? true : next.asClient !== undefined ? !!next.asClient : S.asClient;
   const brands = next.brands ? next.brands.filter(Boolean).map(brandOf) : S.brands;
   let brand = next.brand !== undefined ? next.brand : S.brand;
   if (brand && typeof brand === 'string') brand = brands.find(b => b.id === brand || b.slug === brand) || null;
   if (brand && !brands.some(b => b.id === brand.id)) brand = null;
-  S = { ...S, ...next, me, realRole, role: asClient && realRole !== 'client' ? 'client' : realRole, asClient, brands, brand };
+  S = { ...S, ...next, me, realRole, role: asClient && realRole !== 'client' ? 'client' : realRole, asClient, preview, brands, brand };
   FNS.forEach(fn => { try { fn(S); } catch {} });
   if (typeof window !== 'undefined' && window.dispatchEvent) { try { window.dispatchEvent(new CustomEvent('lx:session', { detail: S })); } catch {} }
   return S;

@@ -12,12 +12,13 @@
 
 import { APP_NAME, LS6, SAMPLE } from './config.js';
 import { session, setSession, brandBySlug } from './session.js';
-import { lineOf, canOpen, menuFor, TOP, HIDDEN_IDS, AD_PLATFORMS } from './menu.js';
+import { lineOf, canOpen, menuFor, TOP, HIDDEN_IDS, AD_PLATFORMS, rememberBrand } from './menu.js';
 import { windowFor, choice } from './window.js';
 import { attribution } from './sources.js';
 import { modeFor } from './modes.js';
 import { afterShow } from './prefetch.js';
 import { stopAdMedia } from './kit/admedia.js';
+import { isV7 } from './look.js';
 
 let SHELL = null;          // shell.js, or null (then a plain frame)
 let current = null, currentCtx = null, currentFrame = null, ticket = 0, mod = null;
@@ -43,7 +44,8 @@ export function normalise(r) {
   let brand = r.brand && r.brand !== 'all' ? brandBySlug(r.brand) : null;
   if (r.top) {
     const line = lineOf(r.top);
-    if (canOpen(line, role) || (SAMPLE && (r.top === 'design' || r.top === 'gallery'))) return { top: r.top, view: 'brand', brand: brand ? brand.slug : null, line: r.top, tab: 'index' };
+    /* the sample world opens the design sheet and the gallery for the team; never for a client (they say "All brands") */
+    if (canOpen(line, role) || (SAMPLE && role !== 'client' && (r.top === 'design' || r.top === 'gallery') || (SAMPLE && role !== 'client' && r.top === 'kit'))) return { top: r.top, view: 'brand', brand: brand ? brand.slug : null, line: r.top, tab: 'index' };
   }
   /* an agency line (All brands, Team, Money, Clients, Approvals) always opens the agency view */
   const asked = lineOf(r.line, brand);
@@ -79,8 +81,10 @@ export const BUILT = new Set([
   'store/sales',
   'store/products',
   'store/website',
+  'store/funnel',
   'design/index',
   'gallery/index',
+  'kit/index',
   'data/index',
   'creative/what-works',
   'my-day/index',
@@ -91,10 +95,13 @@ export const BUILT = new Set([
   'reports/monthly',
   'reports/recaps',
   'email/overview',
+  'email/calendar',
   'email/campaigns',
   'email/flows',
   'customers/value',
   'customers/overlap',
+  'ads/channels',
+  'ads/orders',
   'ads/meta',
   'ads/google',
   'ads/tiktok',
@@ -118,16 +125,21 @@ export const BUILT = new Set([
   'plan/calendar',
 ]);
 
+let importer = key => import(`./pages/${key}.js`);
+/** A test door: swap how a page module is imported (and forget the ones kept). */
+export function _setImporter(fn) { importer = fn; MODS.clear(); }
+
 function importPage(line, tab) {
   const key = line + '/' + tab;
   if (!BUILT.has(key)) return Promise.resolve(null);
-  if (!MODS.has(key)) MODS.set(key, import(`./pages/${line}/${tab}.js`).then(m => m.default || null, e => {
-    console.warn('No page module at pages/' + key + '.js', e && e.message);
-    // Forget the failure so a retry can work (SPEED-3), and when the app was loaded from an older deploy
-    // (/_v/<build>/ answers 404 for an old build), reload once so the whole app comes from the new one.
+  /* a failed import (a dropped connection, a deploy mid visit) is not kept: the next visit or Try again imports again.
+     When the app was loaded from an older deploy (/_v/<build>/ answers 404 for an old build), reload once so the whole
+     app comes from the new one (SPEED-3, mobiuslocus.com). */
+  if (!MODS.has(key)) MODS.set(key, importer(key).then(m => m.default || null, e => {
     MODS.delete(key);
+    console.warn('The page module pages/' + key + '.js did not load', e && e.message);
     reloadForNewBuild();
-    return null;
+    throw Object.assign(new Error('This page did not load. Check the connection and try again.'), { importFailed: true });
   }));
   return MODS.get(key);
 }
@@ -150,9 +162,12 @@ BUILT.add('meetings/past');
 BUILT.add('settings/index');
 
 BUILT.add('creative/production');
+BUILT.add('production/index');
+BUILT.add('automations/index');
 BUILT.add('tracking/index');
 BUILT.add('tracking/pixel');
 BUILT.add('tracking/coverage');
+BUILT.add('tracking/compare');
 
 /* ---------- the plain frame, when shell.js is not there ---------- */
 function plainFrame(el) {
@@ -166,7 +181,7 @@ function plainFrame(el) {
   } };
 }
 /* Lines with no v6 page yet open the matching page of the current app (?open=<id>&act=<brand id|all>). */
-const OLD = { 'sale-day/index': 'warlive', 'creative/what-works': 'tests', 'creative/production': 'production', 'creative/library': 'library', 'store/sales': 'store', 'store/products': 'stock', 'store/website': 'website', 'customers/value': 'customers', 'customers/overlap': 'customers', 'customers/repeat': 'customers', 'plan/pace': 'month', 'plan/profit': 'profit', 'plan/calendar': 'calendar', 'changes/index': 'changes', 'all-brands/index': 'morning', 'team/index': 'workload', 'money/index': 'economics', 'clients/index': 'settings', 'approvals/index': 'buyer', 'my-day/index': 'mywork', 'settings/index': 'settings' };
+const OLD = { 'sale-day/index': 'warlive', 'creative/what-works': 'tests', 'creative/production': 'production', 'creative/library': 'library', 'store/sales': 'store', 'store/products': 'stock', 'store/website': 'website', 'store/funnel': 'website', 'customers/value': 'customers', 'customers/overlap': 'customers', 'customers/repeat': 'customers', 'plan/pace': 'month', 'plan/profit': 'profit', 'plan/calendar': 'calendar', 'changes/index': 'changes', 'all-brands/index': 'morning', 'team/index': 'workload', 'money/index': 'economics', 'clients/index': 'settings', 'approvals/index': 'buyer', 'my-day/index': 'mywork', 'settings/index': 'settings' };
 function oldLink(line, tab, brand) {
   const id = OLD[line.id + '/' + tab.id] || OLD[line.id + '/index'];
   const a = document.createElement('a'); a.className = 'btn primary';
@@ -202,11 +217,14 @@ async function showPage(route, { soft = false } = {}) {
   const my = ++ticket, t0 = Date.now();
   if (mod && mod.cleanup) { try { mod.cleanup(); } catch {} }
   mod = null;
-  const line = lineOf(route.line, brandBySlug(route.brand)), tabDef = line.tabs.find(t => t.id === route.tab) || line.tabs[0];
-  const m = await importPage(line.id, tabDef.id);
+  const line = lineOf(route.line, brandBySlug(route.brand)), tabDef = line.tabs.find(t => t.id === route.tab)
+    /* v7: an Ads platform the brand has not connected opens its own page (the not-connected state), as normalise() promises */
+    || (isV7() && line.id === 'ads' && AD_PLATFORMS.find(p => p.id === route.tab)) || line.tabs[0];
+  let m, failed = null;
+  try { m = await importPage(line.id, tabDef.id); } catch (e) { m = null; failed = e; }
   if (my !== ticket) return;
   const controls = (m && m.controls) || [];
-  const frame = SHELL ? SHELL.frame(route, { line, tab: tabDef, controls: controls.filter(c => c !== 'mode') }) : plainFrame(document.getElementById('app'));
+  const frame = SHELL ? SHELL.frame(route, { line, tab: tabDef, controls: controls.filter(c => c !== 'mode'), attr: m && m.attrLine !== undefined ? m.attrLine : null }) : plainFrame(document.getElementById('app'));
   const ctx = ctxFor(route, frame);
   currentCtx = ctx; currentFrame = frame;
   const title = (m && (typeof m.title === 'function' ? m.title(ctx) : m.title)) || line.label;
@@ -215,6 +233,10 @@ async function showPage(route, { soft = false } = {}) {
   const el = frame.body;
   const S = await states();
   if (my !== ticket) return;
+  if (failed) {
+    el.replaceChildren(S ? S.errorState({ title: 'Could not open ' + line.label, text: failed.message, onRetry: () => show(route, { soft: true }) }) : textNode(failed.message));
+    return;
+  }
   if (!m) {
     el.replaceChildren(S ? S.empty({ title: line.label, text: line.text, icon: line.icon, action: oldLink(line, tabDef, ctx.brand) }) : textNode(line.text));
     if (!soft) scrollTop();
@@ -222,6 +244,7 @@ async function showPage(route, { soft = false } = {}) {
   }
   mod = m;
   try { localStorage.setItem(LS6.last, href(route)); } catch {}
+  rememberBrand(route);
   if (m.load) {
     el.replaceChildren(S ? S.skeleton('tile', 6) : textNode(''));
     let data;
@@ -289,13 +312,21 @@ function holdUntilFocusOut(el) {
 const textNode = t => { const p = document.createElement('p'); p.textContent = t || ''; return p; };
 function scrollTop() { try { window.scrollTo(0, 0); } catch {} }
 
+/* An address this person may not open was typed or followed: say so instead of quietly opening another page. */
+function sayRefused(raw, route) {
+  let text = null;
+  if (raw.brand && raw.brand !== 'all' && !raw.top && !brandBySlug(raw.brand) && route.brand && route.brand !== 'all') {
+    text = `No brand "${String(raw.brand).slice(0, 40)}" on your account. Showing ${(brandBySlug(route.brand) || {}).name || route.brand}.`;
+  } else if (!raw.top && raw.view === 'agency' && route.view !== 'agency') {
+    text = 'That page is not open to your login. Showing your brand.';
+  }
+  if (text) import('./kit/overlay.js').then(O => O.toast(text, { tone: 'warn', ms: 6000 })).catch(() => {});
+}
+
 function onHash() {
   const raw = parse(location.hash);
   const route = normalise(raw);
-  /* a brand in the address that this person does not have: say so instead of quietly opening another brand */
-  if (raw.brand && raw.brand !== 'all' && !raw.top && !brandBySlug(raw.brand) && route.brand && route.brand !== 'all') {
-    import('./kit/overlay.js').then(O => O.toast(`No brand "${String(raw.brand).slice(0, 40)}" on your account. Showing ${(brandBySlug(route.brand) || {}).name || route.brand}.`, { tone: 'warn', ms: 6000 })).catch(() => {});
-  }
+  sayRefused(raw, route);
   /* a page's own state rides after '?' in the hash (breakdown, compare, an open panel): kept on a valid route */
   const q = String(location.hash).split('?')[1];
   const want = href(route), full = want + (q ? '?' + q : '');
@@ -315,7 +346,16 @@ function sameQueryOnly() { const q = String(location.hash).split('?')[1] || ''; 
 /** Start routing. shell: the shell.js module, or null for the plain frame. */
 export function start(shell) {
   SHELL = shell || null;
-  window.addEventListener('hashchange', () => { if (current && href(normalise(parse(location.hash))) === href(current) && sameQueryOnly()) return; onHash(); });
+  window.addEventListener('hashchange', () => {
+    const raw = parse(location.hash);
+    if (current && href(normalise(raw)) === href(current)) {
+      /* a refused address that lands on the page already open (2026-12-01 audit, ISO-8): the bar must not keep it */
+      const typed = String(location.hash).split('?')[0], q = String(location.hash).split('?')[1];
+      if (typed !== href(current)) { history.replaceState(null, '', href(current) + (q ? '?' + q : '')); sayRefused(raw, current); }
+      if (sameQueryOnly()) return;
+    }
+    onHash();
+  });
   window.addEventListener('lx:range', e => { if (current && mod && ((mod.controls || []).includes('range') || (mod.controls || []).includes('compare'))) show(current, { soft: true }); });
   window.addEventListener('lx:attribution', rerun('attribution'));
   window.addEventListener('lx:mode', rerun('mode'));

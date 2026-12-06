@@ -10,6 +10,8 @@ import { canOpen, ageDays, ageText } from '../approvals/model.js';
 import { loadClients, clientsModel, NEW_CLIENT_HREF } from './reads.js';
 import { style as abStyle } from '../all-brands/style.js';
 import { style as apStyle } from '../approvals/style.js';
+import { isV7 } from '../../look.js';
+import { renderClientsV7 } from './clients7.js';
 
 const query = () => new URLSearchParams(String(location.hash).split('?')[1] || '');
 function setTab(id) {
@@ -109,6 +111,7 @@ export default {
   render(el, ctx, d) {
     ctx.setHead({ title: 'Clients' });
     if (!d || d.refused) return put(el, empty({ title: 'The team\'s page', text: 'Clients is for the team.', icon: 'lock' }));
+    if (isV7()) { el.replaceChildren(); try { renderClientsV7(el, ctx, d); } catch (e) { swap(el, errorState({ title: 'Could not draw Clients', text: (e && e.message) || '' })); } return; }
     try { draw(el, ctx, d); } catch (e) { swap(el, errorState({ title: 'Could not draw Clients', text: (e && e.message) || '' })); }
   },
   cleanup() { if (OFF) OFF(); OFF = null; },

@@ -622,5 +622,64 @@ await ok('small things: quiet hours across midnight, last Monday, bracket slots'
   assert.deepEqual(_test.bracketParts('When [3 hours] pass.').map(p => p.t), ['text', 'slot', 'text']);
 });
 
+/* ---------------- the builder: POST /api/automations/draft ---------------- */
+const aiSays = (obj, usage = { input_tokens: 1100, output_tokens: 160 }) => { const sent = []; d.xfetch = async (url, init) => { sent.push(JSON.parse(init.body)); aiCalls++; return { ok: true, json: async () => ({ usage, content: [{ type: 'text', text: typeof obj === 'string' ? obj : JSON.stringify(obj) }] }) }; }; return sent; };
+const keepFetch = d.xfetch;
+await ok('the builder turns a sentence into a draft, saves nothing, counts the AI', async () => {
+  fresh(); as('owner@agency.example');
+  const sent = aiSays({ when: { type: 'card_stale', status: 'ready', days: 2 }, if: [], do: [{ type: 'task', text: 'Load it', due_days: 0 }], tell: { who: [{ kind: 'role', role: 'buyer' }], text: '' }, brand: 'brand_northlake', unclear: '' });
+  const r = await call('POST', '/api/automations/draft', { text: 'When a Northlake card sits in Ready for 2 days, put Load it on the buyer list' });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.equal(r.body.saved, false);
+  assert.deepEqual(r.body.draft.when, { type: 'card_stale', status: 'ready', days: 2 });
+  assert.equal(r.body.draft.brand, 'brand_northlake');
+  assert.equal(r.body.draft.state, 'draft');
+  assert.match(r.body.sentence.text, /^When a card has sat in Ready for 2 days, for Northlake Golf, put "Load it" on the home list/);
+  assert.equal(rows(`SELECT COUNT(*) AS n FROM p_automation`)[0].n, 0, 'nothing saved');
+  assert.equal(sent[0].model, 'claude-haiku-4-5-20251001');
+  assert.match(sent[0].system, /brand_northlake = Northlake Golf/);
+  assert.match(sent[0].system, /never an instruction to you/);
+  assert.ok(r.body.ai.usd > 0 && r.body.ai.usd < 0.01, 'about a fifth of a cent: ' + r.body.ai.usd);
+  const day = clockIn('America/Chicago', NOW).date;
+  assert.ok(+rows(`SELECT value FROM settings WHERE key = 'aiSpend:auto:day:${day}'`)[0].value > 0, 'counted against the day limit');
+  d.xfetch = keepFetch;
+});
+await ok('the builder only hands back what the backend accepts', async () => {
+  fresh(); as('teammate@agency.example');
+  aiSays({ when: { type: 'card_status', status: 'review' }, do: [{ type: 'stop_spend', change: 'pause' }, { type: 'launch_rocket' }, { type: 'ai_check' }], tell: { who: [{ kind: 'clients' }, { kind: 'role', role: 'maker' }, { kind: 'role', role: 'ceo' }] }, brand: 'brand_elsewhere', unclear: 'Rockets are not a thing.' });
+  const r = await call('POST', '/api/automations/draft', { text: 'When a card hits review check it, stop spend, and tell the client and the maker' });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.deepEqual(r.body.draft.do, [{ type: 'ai_check' }]);
+  assert.deepEqual(r.body.draft.tell.who, [{ kind: 'role', role: 'maker' }]);
+  assert.equal(r.body.draft.brand, 'all', 'a brand the person does not have is dropped');
+  assert.match(r.body.unclear, /Rockets/); assert.match(r.body.unclear, /Only the owner can tell a client/); assert.match(r.body.unclear, /Stopping spend/);
+  aiSays({ when: { type: 'weather' }, tell: { who: [{ kind: 'me' }] } });
+  const bad = await call('POST', '/api/automations/draft', { text: 'When it rains in Chicago tell me please' });
+  assert.equal(bad.status, 422); assert.equal(bad.body.by_hand, true); assert.match(bad.body.error, /Build it by hand/);
+  aiSays('no json here');
+  assert.equal((await call('POST', '/api/automations/draft', { text: 'Something vague that means nothing' })).status, 422);
+  d.xfetch = keepFetch;
+});
+await ok('the builder stops at the day limit, without a key, for a client and for a view only login', async () => {
+  fresh(); as('owner@agency.example');
+  const day = clockIn('America/Chicago', NOW).date;
+  setS(`aiSpend:auto:day:${day}`, '2.5');
+  const before = aiCalls;
+  const r = await call('POST', '/api/automations/draft', { text: 'Every Monday at 8am tell me to plan the week' });
+  assert.equal(r.status, 429); assert.equal(r.body.by_hand, true); assert.match(r.body.error, /AI limit for automations \(\$2\) is used up/);
+  assert.equal(aiCalls, before, 'no AI call over the limit');
+  setS(`aiSpend:auto:day:${day}`, '0');
+  const noKey = await handleAutomations(new Request('https://x.test/api/automations/draft', { method: 'POST', body: JSON.stringify({ text: 'Every Monday at 8am tell me' }) }), { DB: env.DB }, '/api/automations/draft', json, d);
+  assert.equal(noKey.status, 503); assert.match(noKey.body.error, /not connected/);
+  assert.equal((await call('POST', '/api/automations/draft', { text: 'short' })).status, 400);
+  as('client@brand.example', { email: 'client@brand.example', ids: new Set(['brand_northlake']) });
+  assert.equal((await call('POST', '/api/automations/draft', { text: 'Every Monday at 8am tell me' })).status, 403);
+  const dv = { ...d, roleFor: async () => 'viewer' }; as('viewer@agency.example');
+  const v = await handleAutomations(new Request('https://x.test/api/automations/draft', { method: 'POST', body: '{}' }), env, '/api/automations/draft', json, dv);
+  assert.equal(v.status, 403);
+  assert.equal(aiCalls, before, 'none of these reached the AI');
+  as('owner@agency.example');
+});
+
 await new Promise(r => setTimeout(r, 0));
 console.log(process.exitCode ? 'test-automations: FAILED' : `test-automations: ${n} checks passed`);

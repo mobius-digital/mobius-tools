@@ -8,25 +8,28 @@
 
 import { h, swap, addStyles, skeleton, errorState, staleStamp, block, dataTable, statusDot, toast } from '../../kit.js';
 import { money } from '../../fmt.js';
-import { klaviyoFor, oldest } from './reads.js';
-import { flowsModel, flowMessages, ok } from './model.js';
+import { klaviyoFor, oldest, headSources } from './reads.js';
+import { flowsModel, flowMessages, ok, FLOWS_ATTR } from './model.js';
 import { footLine, klaviyoState, usd, rate, notReadLine } from './sheet.js';
 import { CSS } from './styles.js';
+import { isV7 } from '../../look.js';
+import { flowsV7, MENU_LABEL } from './v7.js';
 
 let TICKET = 0, ALIVE = false;
 export const LAST_90 = "Flows are read on Klaviyo's last 90 days";
 
 export async function readFlows(ctx, { fresh = false } = {}) {
   const rep = await klaviyoFor(ctx.brand, 'flows_report', { fresh });
-  return { asOf: oldest([rep]), model: flowsModel(rep.error ? { error: rep.error } : rep.data) };
+  return { asOf: oldest([rep]), sources: headSources([{ id: 'klaviyo', name: 'Klaviyo', reads: [rep] }]), model: flowsModel(rep.error ? { error: rep.error } : rep.data) };
 }
 
 export const flowStatus = s => (s === 'live' ? statusDot('good', 'Live') : s === 'manual' ? statusDot('warn', 'Switched off') : s === 'draft' ? statusDot('off', 'Draft') : statusDot('off', s ? String(s) : 'Not read'));
 const channelWords = ch => (ch && ch.length ? ch.map(c => (c === 'sms' ? 'Text' : 'Email')).join(' and ') : 'No sends');
 
 export default {
-  title: 'Email and SMS',
+  title: () => (isV7() ? MENU_LABEL : 'Email and SMS'),
   controls: [],
+  attrLine: FLOWS_ATTR,
   render(el, ctx) {
     addStyles('em-css', CSS);
     ctx.setHead({ ownModel: true });
@@ -42,8 +45,11 @@ export default {
 };
 
 function draw(root, ctx, d, refresh, my) {
+  /* the reads go to the top bar in the new look only (its Refresh dot); the old look keeps its own stamp and no chip */
+  ctx.setHead({ ownModel: true, ...(isV7() ? { asOf: d.asOf, sources: d.sources } : {}) });
   const m = d.model;
-  const top = h('div', { class: 'em-top' }, h('span', null, h('b', null, LAST_90), '.'), h('span', { class: 'sp' }), staleStamp({ asOf: d.asOf, onRefresh: refresh }));
+  if (isV7()) { flowsV7(root, ctx, d, { flowTable: box => flowTable(box, ctx, m.rows, my) }); return; }
+  const top = h('div', { class: 'em-top' }, h('span', null, h('b', null, LAST_90), '.'), h('span', { class: 'sp' }), (isV7() ? null : staleStamp({ asOf: d.asOf, onRefresh: refresh })));
   if (m.error) { swap(root, top, block({ title: 'Flows', range: 'Last 90 days', source: 'Klaviyo', share: false }, klaviyoState(ctx.brand, m, 'Flows')), footLine()); return; }
   const tableBox = h('div');
   swap(root, top, notReadLine(m.reason), core(m), block({ title: 'Every flow', range: "Last 90 days · Klaviyo's count · tap a flow for its messages", source: 'Klaviyo', share: false, flush: true }, tableBox),

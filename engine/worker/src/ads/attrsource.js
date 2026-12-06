@@ -22,7 +22,7 @@ export async function attrSourceGet(ctx) {
   const today = dayIn(brand.tz, ctx.now);
   const from = addDays(today, -14), to = addDays(today, -1);
   const mode = attrMode((await ctx.db.one('ads.attrSource', {}))?.value);
-  const gate = gatePasses((await ctx.db.one('ads.lcGate', {}))?.value);
+  const gate = gatePasses((await ctx.db.one('ads.lcGate', {}))?.value, ctx.now.getTime());
   const first = await soft(ctx.db.one('ads.lcFirstDay', { act }));
   const cov = await soft(ctx.db.one('ads.lcCoverage', { act, from, to }));
   const orders = Number(cov?.orders) || 0, touched = Number(cov?.touched) || 0;

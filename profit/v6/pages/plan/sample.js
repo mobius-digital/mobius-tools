@@ -27,8 +27,14 @@ export function sampleForecast(act, { mtd, last7, plan, day } = {}) {
 
 const HIST = [[1.0, 1.0], [0.92, 0.9], [0.71, 0.74], [0.64, 0.66], [0.6, 0.62], [0.66, 0.66], [0.58, 0.61], [0.55, 0.57]];
 /** /api/plan?act&month: planned (a goal typed for that month), the goals and the past months. */
-export function samplePlanAnswer(act, month) {
-  const planned = act !== SS;
+/* Goals saved on Plan in the sample world (PUT /api/plan sends nothing there): kept for the tab's life so a save shows. */
+const SAVED = new Map();
+export function sampleSaveGoals(act, month, g) { SAVED.set(act + '|' + month, { sales: +g.sales, spend: g.spend != null ? +g.spend : null, amer: g.amer != null ? +g.amer : null, derive: g.derive || 'mer' }); }
+export function samplePlanAnswer(act, month, today = null) {
+  const cur = today ? today.slice(0, 7) : month;
+  const saved = SAVED.get(act + '|' + month) || null;
+  /* the current month is planned for two of the three brands; a month ahead only once somebody saves it */
+  const planned = !!saved || (act !== SS && month <= cur);
   const base = act === CK ? { sales: 48000, spend: 24000 } : act === SS ? { sales: 120000, spend: 36000 } : { sales: 380000, spend: 105000 };
   /* the live shape: 8 months ENDING at the month asked (that one partial), an empty month as { month, empty: true } */
   let m = month;
@@ -37,7 +43,17 @@ export function samplePlanAnswer(act, month) {
   const history = [row(month, 0.03, 0.03, true)];
   for (const [s, p] of HIST.slice(0, 6)) { m = prevMonth(m); history.push(row(m, s, p, false)); }
   m = prevMonth(m); history.push({ month: m, empty: true });
-  return { account: { act_id: act }, month, status: 'current', planned, goals: planned ? { ...base } : null, history };
+  const status = month < cur ? 'past' : month === cur ? 'current' : 'future';
+  const goals = saved ? { sales: saved.sales, spend: saved.spend, amer: saved.amer } : planned ? { ...base, amer: r2(base.sales / base.spend) } : null;
+  /* what the data says (the worker's ctx): returning orders a day and acquisition MER from the last 28 days, the
+     revenue basis from the last complete month */
+  const last = history.find(r => !r.partial && !r.empty);
+  const ctx = { days_in_month: monthLen(month), returning_per_day: r2(base.sales * 0.31 / 30), amer: act === CK ? 1.42 : act === SS ? 2.18 : 2.46, margin: 0.515,
+    measured: { returning_per_day: r2(base.sales * 0.31 / 30), amer: act === CK ? 1.42 : act === SS ? 2.18 : 2.46, margin: 0.515 }, overrides: {},
+    sources: { trailing_days: 28, trailing_from: null, trailing_to: null, margin_month: last ? last.month : null, basis_month: last ? last.month : null } };
+  return { account: { act_id: act }, month, status, planned, goals, history, ctx,
+    basis: last ? { sales: last.sales, label: last.month + ' actual', month: last.month } : null,
+    plan: saved ? { assumptions_json: JSON.stringify({ derive: saved.derive }) } : null, current_month: cur };
 }
 
 /** /api/season?act: the dated phases (notes on the Pace chart, the sale band on the month grid). */
@@ -70,14 +86,19 @@ export function sampleCalendar(act, today, { lite = false } = {}) {
   const LBL = { drop: 'Drop or launch', sale: 'Sale or offer', adpush: 'Ad push' };
   const out = items.map(e => ({ ...e, kind_label: LBL[e.kind], steps: lite ? [] : steps(e), editable: e.src === 'cal' }));
   const brands = [{ id: act, name: act === NL ? 'Northlake Golf' : act === CK ? 'Copper Kettle Pets' : 'Summit Sticks', channel: 'C0SAMPLE01', team: { strat: 'Maya', buyer: 'Dev' } }];
-  if (lite) return { today, from: d(-60), to: d(150), brands: brands.map(b => ({ id: b.id, name: b.name })), items: out, emails: [], social: [] };
+  const social = act === SS ? [] : [
+    { id: 'sp1', act, day: d(-3), hm: '09:30', status: 'posted', caption: 'Black Friday is on: buy one wedge, get one free', plats: ['instagram', 'facebook'] },
+    { id: 'sp2', act, day: d(1), hm: '12:00', status: 'scheduled', caption: 'Three new Winter Wedge finishes land Friday', plats: ['instagram', 'tiktok'] },
+    { id: 'sp3', act, day: d(6), hm: '18:00', status: 'scheduled', caption: 'Gift guide: the five clubs golfers asked for', plats: ['instagram'] },
+  ];
+  if (lite) return { today, from: d(-60), to: d(150), brands: brands.map(b => ({ id: b.id, name: b.name })), items: out, emails: [], social };
   const emails = act === SS ? [] : [
     { act, date: d(-2), name: 'Black Friday last call', channel: 'email' },
     { act, date: d(0), name: 'Cyber week is live', channel: 'email' },
     { act, date: d(0), name: 'Cyber week: 25% off putters', channel: 'sms' },
   ];
   const planned = act === SS ? [] : [{ act, date: d(2), time: '10:00', channel: 'email', name: 'Cyber week ends tomorrow', audience: 'Engaged 90 days', status: 'build', source: null }];
-  return { today, from: d(-60), to: d(150), brands, items: out, emails, planned, social: [] };
+  return { today, from: d(-60), to: d(150), brands, items: out, emails, planned, social };
 }
 
 /** The cost check per brand (/api/overview accounts[].cost_health). Copper Kettle Pets fails it. */
@@ -88,8 +109,11 @@ export function sampleCostHealth(act) {
 
 /** The cost fields /api/client carries live, worked from the answer's own sales and spend, by day; the totals are
     the sum of the days. spendRows: the Ad spend metric's days ({ date, value }), so the store read's spend is the
-    platforms' (Home's) number and no gap note shows in the sample. */
-export function withSampleCosts(answer, { spendRows = null, spendTotal = null, act = NL } = {}) {
+    platforms' (Home's) number and no gap note shows in the sample.
+    costs (sample only, from ?costs= in the address, sampleCostsFlag): 'nofixed' = no fixed cost lines (Net profit shows
+    profit after ads, before fixed costs); 'nocogs' = no product cost and no fixed costs (the worker's gross profit then
+    leaves product cost out). */
+export function withSampleCosts(answer, { spendRows = null, spendTotal = null, act = NL, costs = null } = {}) {
   if (!answer || !Array.isArray(answer.rows)) return answer;
   /* the days of the Ad spend metric, scaled so they add up to its value (its custom and hub rows have no days) */
   const rs = spendRows ? spendRows.reduce((a, p) => a + (ok(p.value) ? +p.value : 0), 0) : 0;
@@ -104,7 +128,7 @@ export function withSampleCosts(answer, { spendRows = null, spendTotal = null, a
     if (!ok(r.sales)) return r;
     const s = +r.sales, spend = sp && ok(sp.get(r.date)) ? +sp.get(r.date) : +r.spend || 0;
     /* one day in seven carries a stock write-down, so the sample has a day that lost money after ads */
-    const cogs = r2(s * (+String(r.date).slice(8, 10) % 7 === 3 ? 0.7 : 0.34)), ship = r2(s * 0.07), handling = r2((+r.orders || 0) * 1.2), fees = r2(s * 0.029);
+    const cogs = costs === 'nocogs' ? 0 : r2(s * (+String(r.date).slice(8, 10) % 7 === 3 ? 0.7 : 0.34)), ship = r2(s * 0.07), handling = r2((+r.orders || 0) * 1.2), fees = r2(s * 0.029);
     const gp = r2(s - cogs - ship - handling - fees);
     return { ...r, spend, cogs, ship_cost: ship, handling, fees, gross_profit: gp, cm: r2(gp - spend) };
   });
@@ -112,10 +136,18 @@ export function withSampleCosts(answer, { spendRows = null, spendTotal = null, a
   const t = { ...(answer.totals || {}) };
   for (const k of ['sales', 'spend', 'cogs', 'ship_cost', 'handling', 'fees', 'gross_profit', 'cm']) t[k] = sum(k);
   const days = rows.length || 1;
-  const fixed = act === NL ? { total: r2(days * 230), items: [
+  const fixed = act === NL && costs !== 'nofixed' && costs !== 'nocogs' ? { total: r2(days * 230), items: [
     { id: 1, name: 'Warehouse rent', category: 'rent', kind: 'monthly', rate: 4800, amount: r2(days * 160) },
     { id: 2, name: 'Software', category: 'software', kind: 'monthly', rate: 2100, amount: r2(days * 70) }], ad_total: 0, ad_items: [] } : { total: 0, items: [], ad_total: 0, ad_items: [] };
-  return { ...answer, rows, totals: t, fixed, margin_pct: null };
+  /* the costs are worked from the rows' own sales, so on an online store only read they are already the online store's
+     (the worker's web_costs 'scaled'); without it Profit holds every figure back in the sample world */
+  return { ...answer, rows, totals: t, fixed, margin_pct: null, ...(answer.scope && answer.scope.webOnly ? { web_costs: 'scaled' } : {}) };
+}
+
+/** The sample world's cost case from the address (?sample=1&costs=nofixed or nocogs), to show the Net profit tile's
+    states; null everywhere else (node, the real app). */
+export function sampleCostsFlag() {
+  try { const v = new URLSearchParams(location.search).get('costs'); return v === 'nofixed' || v === 'nocogs' ? v : null; } catch { return null; }
 }
 
 /** /api/customers?act&months=3: the headline the first order block reads. Copper Kettle Pets has no Triple Whale. */

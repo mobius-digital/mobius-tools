@@ -58,3 +58,146 @@ export function productTable(products, stock, spend = null) {
   ((stock && stock.rows) || []).forEach(s => { if (!seen.has(s.id)) rows.push(productRow(null, s, spend)); });
   return rows;
 }
+
+/* ---------- Store > Sales, the new look (sales7.js): the sentence at the top ----------
+   Cole, Dec 1: "decent but unclear what to look at". One plain sentence says what moved, built only from the
+   tiles' own numbers (each Metric's compare.deltaPct from metrics.js); a number that did not come in is left out,
+   never guessed. Under 2% either way reads as flat. */
+export const FLAT = 0.02;
+const fin = v => v != null && v !== '' && isFinite(+v);
+
+/** A change as words: { dir: 'up' | 'down' | 'flat', pct (whole percent), abs } or null when it did not come in. */
+export function moveOf(d) {
+  if (!fin(d)) return null;
+  const abs = Math.abs(+d);
+  return { dir: abs < FLAT ? 'flat' : +d > 0 ? 'up' : 'down', pct: Math.round(abs * 100), abs };
+}
+const signed = m => (m.dir === 'up' ? '+' : '−') + m.pct + '%';
+
+/** What the compare period is called in the sentence. win: the page window; cw: the compare window (window.js). */
+export function compareWords(win, cw) {
+  const n = win && win.days;
+  const kind = cw && cw.kind;
+  if (kind === 'previous') return cw.sameHours ? 'the same hours yesterday' : n === 1 ? 'the day before' : n === 7 ? 'the week before' : n ? `the previous ${n} days` : 'the period before';
+  if (kind === 'week') return cw.sameHours ? 'the same hours last week' : n === 1 ? 'the same day last week' : 'the same days a week earlier';
+  if (kind === 'year') return cw.sameHours ? 'the same hours last year' : n === 1 ? 'the same day last year' : 'the same days last year';
+  return 'the compare period';
+}
+
+/** The sentence. d: salesRead's answer ({ sales, orders, aov, nc } Metrics); win: the page window.
+    -> a string, or null when the store is not connected. */
+export function salesSentence(d, win, { money = v => '$' + Math.round(v).toLocaleString('en-US'), count = v => Math.round(v).toLocaleString('en-US') } = {}) {
+  const s = d && d.sales;
+  if (!s || s.state === 'not_connected') return null;
+  if (!fin(s.value)) return s.state === 'error' ? 'Store sales did not load for these dates.' : 'No store sales have come in for these dates yet.';
+  const late = s.state === 'pending' ? ' Not every day has synced yet.' : '';
+  /* the Include switch put Amazon or TikTok Shop into Store sales, but orders and AOV stay the online store's: say only
+     the headline then, never which part drove it */
+  const mixed = Array.isArray(s.channelsIncluded) && s.channelsIncluded.length > 0;
+  const o = mixed ? null : d.orders, a = mixed ? null : d.aov, n = mixed ? null : d.nc;
+  const c = s.compare;
+  const mv = c ? moveOf(c.deltaPct) : null;
+  if (!mv) {
+    const parts = ['Store sales were ' + money(+s.value)];
+    if (o && fin(o.value)) parts.push(' from ' + count(+o.value) + (+o.value === 1 ? ' order' : ' orders'));
+    if (a && fin(a.value)) parts.push(', an AOV of ' + money(+a.value));
+    return parts.join('') + '.' + late;
+  }
+  const when = compareWords(win, c.window);
+  const head = mv.dir === 'flat' ? `Sales are flat on ${when}` : `Sales are ${mv.dir} ${mv.pct}% on ${when}`;
+  const om = o && o.compare ? moveOf(o.compare.deltaPct) : null;
+  const am = a && a.compare ? moveOf(a.compare.deltaPct) : null;
+  const nm = n && n.compare ? moveOf(n.compare.deltaPct) : null;
+  if (!om || !am) return head + '.' + late;
+  const more = up => (up ? 'more' : 'fewer');
+  if (mv.dir === 'flat') {
+    if (om.dir !== 'flat' && am.dir !== 'flat' && om.dir !== am.dir) return `${head}: ${more(om.dir === 'up')} orders (${signed(om)}) and a ${am.dir === 'up' ? 'higher' : 'lower'} AOV (${signed(am)}) evened out.` + late;
+    return head + '.' + late;
+  }
+  const same = m => m.dir === mv.dir;
+  const driver = same(om) && (!same(am) || om.abs >= am.abs) ? 'orders' : same(am) ? 'aov' : null;
+  if (!driver) return head + '.' + late;
+  const up = mv.dir === 'up';
+  let by, other;
+  if (driver === 'orders') {
+    by = `${more(up)} orders (${signed(om)})` + (nm && same(nm) ? ` and ${more(up)} new customers (${signed(nm)})` : '');
+    other = am.dir === 'flat' ? 'AOV is flat' : `AOV is ${am.dir} ${am.pct}%`;
+  } else {
+    by = `a ${up ? 'higher' : 'lower'} AOV (${signed(am)})`;
+    other = om.dir === 'flat' ? 'orders are flat' : `orders are ${om.dir} ${om.pct}%`;
+  }
+  return `${head}, driven by ${by}; ${other}.` + late;
+}
+
+/** A split of one whole into parts for a split bar: [{ id, label, value }] -> [{ ...part, share }] with the shares
+    over the parts' own sum (so they always make 100%), parts with no value left out; [] when nothing came in. */
+export function splitParts(parts) {
+  const ok = (parts || []).filter(p => p && fin(p.value) && +p.value > 0);
+  const total = ok.reduce((t, p) => t + +p.value, 0);
+  return total > 0 ? ok.map(p => ({ ...p, value: +p.value, share: +p.value / total })) : [];
+}
+
+/* ---------- Store > Website and Store > Products, the new look (website7.js, products7.js) ----------
+   Cole, Dec 1: "unclear purpose". Each page opens with one sentence that says what it is for and what stands out,
+   built only from the numbers the page already prints (metrics.websiteFunnelFrom steps and devices; the products and
+   stock reads). A number that did not come in is left out, never guessed. */
+const pctW = v => Math.round(v * 100) + '%';
+const cap = s => (s ? s.charAt(0).toUpperCase() + s.slice(1) : s);
+
+/** One device's conversion against another's as words: "half the rate of", "a third of the rate of", "62% of the rate of". */
+export function rateWords(r) {
+  if (!fin(r) || r <= 0) return null;
+  if (r >= 0.42 && r <= 0.58) return 'half the rate of';
+  if (r >= 0.29 && r < 0.38) return 'a third of the rate of';
+  if (r >= 0.22 && r < 0.29) return 'a quarter of the rate of';
+  if (r >= 0.62 && r <= 0.72) return 'two thirds of the rate of';
+  return pctW(r) + ' of the rate of';
+}
+
+/** Website: where visits drop, and how phones convert against computers. f: metrics.websiteFunnelFrom. -> string | null */
+export function websiteSentence(f, { pct: pctW = v => Math.round(v * 100) + '%' } = {}) {
+  if (!f || f.state !== 'ok' || !f.steps || !f.steps.length) return null;
+  const st = id => f.steps.find(s => s.id === id) || null;
+  const c = st('carts'), o = st('orders');
+  const parts = [];
+  if (c && fin(c.rate)) parts.push(pctW(1 - c.rate) + ' of visits leave before adding to cart');
+  else if (o && fin(o.rate)) parts.push(pctW(o.rate) + ' of visits end in an order');
+  const dv = id => (f.devices || []).find(d => String(d.id).toLowerCase() === id) || null;
+  const m = dv('mobile'), d = dv('desktop');
+  if (m && d && fin(m.conversion) && fin(d.conversion) && +d.conversion > 0 && +m.conversion > 0) {
+    const r = m.conversion / d.conversion;
+    if (Math.abs(r - 1) <= 0.1) parts.push('mobile and desktop convert at about the same rate');
+    else if (r < 1) parts.push('mobile converts at ' + rateWords(r) + ' desktop');
+    else parts.push('desktop converts at ' + rateWords(1 / r) + ' mobile');
+  } else if (c && o && fin(o.rate) && parts.length) parts.push(pctW(o.rate) + ' end in an order');
+  return parts.length ? cap(parts.join('; ')) + '.' : null;
+}
+
+/** Products: how much the top product carries, and what is running out. -> string | null */
+export function productsSentence(products, stock, { money = v => '$' + Math.round(v).toLocaleString('en-US'), pct: pctW = v => Math.round(v * 100) + '%' } = {}) {
+  if (!products || !products.rows || !products.rows.length) return null;
+  const parts = [];
+  const top = products.top;
+  if (top && top.title && fin(top.share)) parts.push(top.title + ' makes ' + pctW(top.share) + ' of sales');
+  if (stock && stock.state === 'ok' && fin(stock.lowOrOut)) {
+    const n = +stock.lowOrOut;
+    if (n > 0) parts.push(n + (n === 1 ? ' product is' : ' products are') + ' low or out of stock'
+      + (fin(stock.spendOnLow) && +stock.spendOnLow > 0 ? ', with ' + money(+stock.spendOnLow) + ' of Meta spend on ' + (n === 1 ? 'it' : 'them') + ' in the last 30 days' : ''));
+    else parts.push('nothing is low on stock');
+  }
+  return parts.length ? cap(parts.join('; ')) + '.' : null;
+}
+
+/* The landing page preview (checked live 2026-12-02): Shopify stores send X-Frame-Options: DENY and CSP
+   frame-ancestors 'none' (luckygolf.com, grunkdolfer.com), so a frame shows a blank box, and no screenshot route or
+   browser rendering binding exists in account-health or profit/worker. The pop-up opens the page in a new tab. */
+export const LANDING_PREVIEW = 'link';
+
+/** A landing row's full address: the store's own host (the one most ad links point at) plus the path; another site's
+    row already carries its host. -> url string | null when the store's address is not known. */
+export function pageUrl(L, r) {
+  if (!r || !r.page) return null;
+  if (r.outside) return 'https://' + String(r.page).replace(/^\/+/, '');
+  const site = L && L.site ? String(L.site).replace(/\/+$/, '') : null;
+  return site ? site + (String(r.page).startsWith('/') ? r.page : '/' + r.page) : null;
+}

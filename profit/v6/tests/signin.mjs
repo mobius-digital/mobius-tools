@@ -148,7 +148,7 @@ await ok('a 401 on auth.redeem shows the server words and does not open the "ran
   /* app.js marks the sign in as under way before the redeem, and the listener asks showsRanOut */
   const app = src('app.js');
   assert.match(app, /if \(once\) \{\s+signinUp = true;[^}]*?await redeemLink\(once\)/);
-  assert.match(app, /lx:unauthorized', \(\) => \{ if \(!SAMPLE && showsRanOut\(\{ signinUp \}\)\)/);
+  assert.match(app, /lx:unauthorized', \(\) => \{ if \(!SAMPLE && showsRanOut\(\{ signinUp \}\)\) checkAuth\(\); \}\)/);
 });
 
 await ok('the sign in page and model write only through write.js names', () => {
@@ -185,15 +185,16 @@ await ok('dropStale drops an older own key next to a different shared one, once'
   assert.equal(ls.getItem(LS.tok), null);
   assert.equal(ls.getItem(LS.shared), 'same', 'the shared session stays');
   assert.equal(dropStale(ls), false, 'only once');
-  /* app.js: a 401 on /api/me tries dropStale before the "ran out" page */
+  /* app.js: /api/me goes through readMeOnce (dropStale, then one more ask, in place) before the "ran out" page */
   const app = src('app.js');
-  assert.match(app, /status === 401\) \{\s+[^\n]*\n\s+if \(dropStale\(\)\) \{ location\.reload\(\); return; \}\s+return showSignin\(RAN_OUT\);/);
+  assert.match(app, /me = await readMeOnce\(readMe\);[\s\S]*?if \(e && e\.status === 401\) return showSignin\(RAN_OUT\);/);
+  assert.ok(!/location\.reload\(\)/.test(app.slice(app.indexOf('async function boot'), app.indexOf('function gate()'))), 'boot never reloads');
 });
 
 await ok('boot never draws the app over the sign in page', () => {
   const app = src('app.js');
   assert.ok(app.includes("read('/api/me', { worker: 'ah', fresh: true })"), '/api/me is read fresh');
-  const me = app.indexOf("read('/api/me'"), afterMe = app.indexOf('if (signinShown) return;', me);
+  const me = app.indexOf('me = await readMeOnce(readMe)'), afterMe = app.indexOf('if (signinShown) return;', me);
   const gateAt = app.indexOf("if (gateFor(me) !== 'in') return gate();");
   assert.ok(afterMe > me && afterMe < gateAt, 'checked right after /api/me');
   const mount = app.indexOf('shell.mount(');
@@ -206,6 +207,12 @@ await ok('the invite page offers the emailed sign-in link the invite email names
   const page = src('pages/signin/index.js');
   assert.ok(page.includes("button('Email me a sign-in link'"), 'the button the invite email names');
   assert.ok(page.includes('emailLink({ invite: inv.token })'), 'sent for the invite, not a typed email');
+});
+
+await ok('WRITES-26: a second code ask inside a minute ({ wait: true }) says nothing new was sent', async () => {
+  const { codeWords } = await import('../pages/signin/index.js');
+  assert.match(codeWords({ ok: true, to: 'n***@example.com', wait: true }), /less than a minute ago\. Use that one/);
+  assert.match(codeWords({ ok: true, to: 'n***@example.com' }), /^We sent a 6 digit code to n\*\*\*@example\.com\./);
 });
 
 done('signin');

@@ -39,7 +39,8 @@ async function clientCaller(env, me, counters) {
   const read_only = row.readOnly === true || (hq && c.readOnly === true);
   return { kind: 'client', email, name: c.name || '', view_only: read_only, brand_ids,
     ids: await expandIds(env, brand_ids, counters),
-    client: { name: c.name || null, hq, read_only, ...setupOf(c, brand_ids) }, via: 'session', me };
+    /* preview: the owner's See as client session (the old /api/me says preview: true): it reads, it never writes */
+    client: { name: c.name || null, hq, read_only, ...(me.preview === true ? { preview: true } : {}), ...setupOf(c, brand_ids) }, via: 'session', me };
 }
 
 /* The Get started hold (2026-11-26): the old side's /api/me already says which brands of this login are still being

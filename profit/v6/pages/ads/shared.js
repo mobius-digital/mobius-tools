@@ -6,6 +6,7 @@ import { block, notConnected, missingText, clientView } from '../../kit.js';
 import { fmtValue, relativeTime, NONE } from '../../fmt.js';
 import { sourceLogo } from '../../icons.js';
 import { pageQuery, parsePageQuery } from './model.js';
+import { isV7 } from '../../look.js';
 
 /* the source icon (kit.js srcIcon): focusable, with its where-from tooltip */
 export const logo = (id, size = 13, key) => (id ? srcIcon(id, { size, key }) : null);
@@ -75,7 +76,7 @@ export const goalUnder = (g, format, cur) => (g == null ? null : 'Goal ' + numTe
     yet folds into ONE chip, "N checks not read yet", on desktop and phone alike; hover or focus lists them. */
 export function healthLine(items, right) {
   /* a check no read serves yet ("not connected yet") is team only and says so plainly (kit/blocks.js missingText) */
-  items = items.filter(i => !(i.value && /not connected yet/i.test(i.value) && clientView()))
+  items = items.filter(i => i && !(i.value && /not connected yet/i.test(i.value) && clientView()))
     .map(i => (i.value && /^not connected yet$/i.test(i.value) ? { ...i, value: (t => t.charAt(0).toLowerCase() + t.slice(1))(missingText('not connected yet').text.replace(/\.$/, '')) } : i));
   const order = items.slice().sort((a, b) => (a.tone === 'bad' ? -1 : 0) - (b.tone === 'bad' ? -1 : 0));
   const unread = order.filter(i => i.tone === 'unread');
@@ -88,11 +89,15 @@ export function healthLine(items, right) {
   }
   /* an item with a tip (a failed read's note) keeps one phrase on the line and the note on hover and focus */
   const item = i => { const el = h('span', { class: 'hi ' + (i.tone || ''), tabindex: i.tip ? '0' : null }, i.icon ? ic(i.icon) : null, h('span', null, i.label), i.value != null ? h('b', null, i.value) : null); if (i.tip) tooltip(el, i.tip); return el; };
+  /* nothing left to say (the new look drops the read times): no empty bar */
+  if (!shown.length && !chip && !right) return null;
   return h('div', { class: 'ads-health', role: 'status', 'aria-label': 'Account health' }, shown.map(item), chip, h('span', { class: 'sp' }), right || null);
 }
 /** A read's failure note made safe for one line: never raw server text (JSON, HTML), never longer than a phrase. */
 export const shortNote = n => { const t = String(n || '').trim(); if (!t || /^[{[<]/.test(t) || t.length > 90) return 'the read failed'; return t; };
-export const syncedItem = (name, asOf) => ({ label: name + ' read', value: asOf ? relativeTime(asOf) : 'not yet', tone: asOf ? 'ok' : 'unread', icon: asOf ? 'check' : 'clock' });
+/* The new look (Cole, Dec 1): no read time in a block. The page gives its reads to setHead({ asOf, sources }), so the
+   one Refresh at the top shows when a source is behind; the health line keeps a read that has not answered yet, and what is not connected or failed. */
+export const syncedItem = (name, asOf) => (isV7() && asOf ? null : { label: name + ' read', value: asOf ? relativeTime(asOf) : 'not yet', tone: asOf ? 'ok' : 'unread', icon: asOf ? 'check' : 'clock' });
 
 /* ---------- a platform with no connection ---------- */
 export function platformEmpty({ name, id, brandName, holds = [], why }) {
