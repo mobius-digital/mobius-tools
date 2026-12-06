@@ -107,4 +107,13 @@ export const routes = [
   forward('POST', '/ah/api/tiktok/start', `${AH}/tiktok.js`,
     'Start the TikTok ads sign in. Answers with the address to open.',
     'starts an ad platform sign in with a key held on the old side', teamOnly),
+
+  /* Brand settings > Categories (2026-12-06): Shopify collections and custom categories that Customers > Value groups by */
+  forward('GET', '/ah/api/product-categories', `${AH}/categories.js`,
+    'The product categories of one brand (Shopify collections picked as categories, and custom ones). With store=1, the collections and products of the store to pick from.',
+    'reads the Shopify store of the brand with an app token held on the old side', { team: true, client: false, brand: 'need' }),
+
+  forward('PUT', '/ah/api/product-categories', `${AH}/categories.js`,
+    'Save the product categories of one brand: the products of the picked collections are read from the store first. An empty body clears them.',
+    'reads the Shopify store of the brand with an app token held on the old side before it saves', { team: true, client: false, brand: 'need' }),
 ];

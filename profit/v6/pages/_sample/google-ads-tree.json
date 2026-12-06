@@ -1,0 +1,174 @@
+{
+  "act_id": "brand_northlake_golf",
+  "customer": "1112223333",
+  "groups": [
+    {
+      "id": "61001",
+      "campaign_id": "20240001",
+      "name": "Brand",
+      "status": "ENABLED",
+      "type": "search standard",
+      "spend": 1050,
+      "impressions": 52000,
+      "clicks": 580,
+      "conversions": 63,
+      "value": 5600
+    },
+    {
+      "id": "61002",
+      "campaign_id": "20240001",
+      "name": "Brand misspellings",
+      "status": "ENABLED",
+      "type": "search standard",
+      "spend": 150,
+      "impressions": 8000,
+      "clicks": 80,
+      "conversions": 9,
+      "value": 800
+    },
+    {
+      "id": "61003",
+      "campaign_id": "20240003",
+      "name": "Wedges",
+      "status": "ENABLED",
+      "type": "shopping product ads",
+      "spend": 520,
+      "impressions": 34000,
+      "clicks": 450,
+      "conversions": 18,
+      "value": 1600
+    },
+    {
+      "id": "61004",
+      "campaign_id": "20240003",
+      "name": "Putters",
+      "status": "PAUSED",
+      "type": "shopping product ads",
+      "spend": 280,
+      "impressions": 19333,
+      "clicks": 243,
+      "conversions": 8,
+      "value": 700
+    }
+  ],
+  "ads": [
+    {
+      "id": "71001",
+      "campaign_id": "20240001",
+      "group_id": "61001",
+      "type": "responsive search ad",
+      "name": "",
+      "status": "ENABLED",
+      "strength": "excellent",
+      "headlines": [
+        "Northlake Golf, Official Site",
+        "Milled Wedges, Free Fitting",
+        "Shop the Black Friday Deals"
+      ],
+      "spend": 800,
+      "impressions": 40000,
+      "clicks": 440,
+      "conversions": 50,
+      "value": 4400
+    },
+    {
+      "id": "71002",
+      "campaign_id": "20240001",
+      "group_id": "61001",
+      "type": "responsive search ad",
+      "name": "",
+      "status": "ENABLED",
+      "strength": "good",
+      "headlines": [
+        "Wedges Built in Michigan",
+        "30 Day Play Guarantee"
+      ],
+      "spend": 250,
+      "impressions": 12000,
+      "clicks": 140,
+      "conversions": 13,
+      "value": 1200
+    },
+    {
+      "id": "71003",
+      "campaign_id": "20240001",
+      "group_id": "61002",
+      "type": "responsive search ad",
+      "name": "",
+      "status": "PAUSED",
+      "strength": "average",
+      "headlines": [
+        "Northlake Golf Wedges"
+      ],
+      "spend": 150,
+      "impressions": 8000,
+      "clicks": 80,
+      "conversions": 9,
+      "value": 800
+    },
+    {
+      "id": "71004",
+      "campaign_id": "20240003",
+      "group_id": "61003",
+      "type": "shopping product ad",
+      "name": "",
+      "status": "ENABLED",
+      "strength": null,
+      "headlines": [],
+      "spend": 520,
+      "impressions": 34000,
+      "clicks": 450,
+      "conversions": 18,
+      "value": 1600
+    },
+    {
+      "id": "71005",
+      "campaign_id": "20240003",
+      "group_id": "61004",
+      "type": "shopping product ad",
+      "name": "",
+      "status": "PAUSED",
+      "strength": null,
+      "headlines": [],
+      "spend": 280,
+      "impressions": 19333,
+      "clicks": 243,
+      "conversions": 8,
+      "value": 700
+    }
+  ],
+  "asset_groups": [
+    {
+      "id": "81001",
+      "campaign_id": "20240002",
+      "name": "Holiday gifts",
+      "status": "ENABLED",
+      "strength": "good",
+      "spend": 1650,
+      "impressions": 118000,
+      "clicks": 1410,
+      "conversions": 63,
+      "value": 5600
+    },
+    {
+      "id": "81002",
+      "campaign_id": "20240002",
+      "name": "Wedges",
+      "status": "ENABLED",
+      "strength": "excellent",
+      "spend": 1150,
+      "impressions": 82000,
+      "clicks": 990,
+      "conversions": 49,
+      "value": 4300
+    }
+  ],
+  "groups_error": null,
+  "ads_error": null,
+  "asset_groups_error": null,
+  "cut": {
+    "groups": false,
+    "ads": false,
+    "asset_groups": false
+  }
+}

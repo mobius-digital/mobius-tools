@@ -39,6 +39,35 @@ const MODES = ['auto', 'tw', 'shopify'];
 const LABEL = { auto: 'Shopify, online store and every channel', tw: 'Triple Whale', shopify: 'Shopify' };
 const ATTR = ['tw', OWN_ATTR_MODE];
 
+/* Brand settings > Categories: Northlake's store (collections and products, invented) and the set it starts with */
+const SHOP = {
+  [NL]: {
+    collections: [{ id: '4101', title: 'Wedges', handle: 'wedges', count: 3 }, { id: '4102', title: 'Gloves', handle: 'gloves', count: 1 }, { id: '4103', title: 'Towels', handle: 'towels', count: 1 },
+      { id: '4104', title: 'Head covers', handle: 'head-covers', count: 1 }, { id: '4105', title: 'Best sellers', handle: 'best-sellers', count: 4 }, { id: '4106', title: 'Holiday gifts', handle: 'holiday-gifts', count: 5 }],
+    products: [{ id: 'p_nl_w56', title: 'Tour Wedge 56', type: 'Wedge' }, { id: 'p_nl_w60', title: 'Tour Wedge 60', type: 'Wedge' }, { id: 'p_nl_w52', title: 'Classic Wedge 52', type: 'Wedge' },
+      { id: 'p_nl_glove', title: 'Range Glove', type: 'Glove' }, { id: 'p_nl_towel', title: 'Cart Towel', type: 'Towel' }, { id: 'p_nl_mark', title: 'Ball Marker Set', type: 'Accessory' },
+      { id: 'p_nl_cover', title: 'Club Cover', type: 'Head cover' }],
+    members: { 4101: ['p_nl_w56', 'p_nl_w60', 'p_nl_w52'], 4102: ['p_nl_glove'], 4103: ['p_nl_towel'], 4104: ['p_nl_cover'], 4105: ['p_nl_w56', 'p_nl_w60', 'p_nl_glove', 'p_nl_towel'], 4106: ['p_nl_w56', 'p_nl_glove', 'p_nl_towel', 'p_nl_mark', 'p_nl_cover'] },
+  },
+};
+/* the worker's resolve (account-health categories.js resolveSet): custom first, then collections in the order sent */
+function resolveSample(act, body) {
+  const shop = SHOP[act] || { collections: [], members: {} };
+  const taken = new Set(body.custom.map(c => c.name.toLowerCase()));
+  const categories = body.custom.map(c => ({ name: c.name, from: 'custom', products: c.products.slice() }));
+  const collections = [], missing = [];
+  for (const id of body.collections) {
+    const c = shop.collections.find(x => x.id === String(id));
+    if (!c) { missing.push(String(id)); continue; }
+    collections.push({ id: c.id, title: c.title, handle: c.handle });
+    let name = c.title; if (taken.has(name.toLowerCase())) name += ' (collection)'; taken.add(name.toLowerCase());
+    categories.push({ name, from: 'collection', id: c.id, products: (shop.members[c.id] || []).slice() });
+  }
+  return { v: 1, collections, custom: body.custom.map(c => ({ name: c.name, products: c.products.slice() })), categories, missing, resolved_at: '2026-12-01T15:20:00Z', by: 'sample' };
+}
+const CATS0 = { [NL]: resolveSample(NL, { collections: ['4101', '4102', '4103', '4104'], custom: [{ name: 'Accessories', products: ['p_nl_mark'] }] }) };
+const catSummary = set => { const c = (set && set.categories) || []; return { on: c.length > 0, count: c.length, collections: c.filter(x => x.from === 'collection').length, custom: c.filter(x => x.from === 'custom').length, products: new Set(c.flatMap(x => x.products)).size, missing: (set && set.missing) || [] }; };
+
 /* when each connected source last read, beside the plain connection list other pages read (connections stays a list
    of ids): every source a few minutes apart on the morning of Dec 1 */
 const lastReads = b => Object.fromEntries((Array.isArray(b.connections) ? b.connections : []).filter(k => typeof k === 'string' && k !== 'shopify')
@@ -51,7 +80,7 @@ async function world() {
   const b = await fixture('brands');
   W = {
     brands: copy(b.brands || []).map(x => ({ ...x, goals_json: JSON.stringify(GOALS[x.id] || {}), last_reads: lastReads(x) })),
-    rules: new Map(), expenses: copy(EXPENSES), nextId: 100, store: { ...STORE }, attr: {}, overlay: false,
+    rules: new Map(), expenses: copy(EXPENSES), nextId: 100, store: { ...STORE }, attr: {}, overlay: false, cats: copy(CATS0),
   };
   return W;
 }
@@ -76,9 +105,14 @@ export async function sampleGet(path) {
   if (p === '/api/store-source') { const mode = w.store[act] || 'auto'; return { act, mode, modes: MODES.slice(), store_source: mode === 'tw' ? 'triple_whale' : 'shopify', store_label: LABEL[mode], days: [] }; }
   if (p === '/api/attr-source') return { act, mode: w.attr[act] || 'tw', modes: ATTR.slice(), lc_from: null, gate: false,
     coverage_14d: { from: null, to: null, orders: 0, touched: 0, paid: 0, share: null } };
+  if (p === '/api/product-categories') {
+    const set = w.cats[act] ? copy(w.cats[act]) : null;
+    const shop = SHOP[act];
+    return { act, set, summary: catSummary(set), ...(q.get('store') === '1' ? (shop ? { store: { source: 'admin', collections: copy(shop.collections), products: copy(shop.products) } } : { store_error: 'This brand has no Shopify store connected, so its collections cannot be read.' }) : {}) };
+  }
   return null;
 }
-const OWN = new Set(['/api/accounts', '/api/expenses', '/api/connections', '/api/store-source', '/api/attr-source']);
+const OWN = new Set(['/api/product-categories', '/api/accounts', '/api/expenses', '/api/connections', '/api/store-source', '/api/attr-source']);
 /** True when the sample answer for this path lives here (no fixture in pages/_sample/). */
 export const sampleOwns = path => OWN.has(String(path).split('?')[0]);
 
@@ -136,6 +170,15 @@ export async function sampleWrite(name, body = {}) {
     w.attr[body.act] = body.mode;
     cover(w);
     return { ok: true, act: body.act, mode: body.mode, sample: true };
+  }
+  if (name === 'categories.save') {
+    const custom = (body.custom || []).map(c => ({ name: String(c.name || '').trim(), products: (c.products || []).map(String) }));
+    for (const c of custom) { if (!c.name) throw bad('Every custom category needs a name.'); if (!c.products.length) throw bad('"' + c.name + '" has no products. Pick at least one, or take the category out.'); }
+    const collections = (body.collections || []).map(String);
+    if (!collections.length && !custom.length) { delete w.cats[body.act]; return { ok: true, act: body.act, set: null, summary: catSummary(null), sample: true }; }
+    if (collections.length && !SHOP[body.act]) throw bad('The store did not answer, so nothing was saved: this brand has no Shopify store connected.', 502);
+    w.cats[body.act] = resolveSample(body.act, { collections, custom });
+    return { ok: true, act: body.act, set: copy(w.cats[body.act]), summary: catSummary(w.cats[body.act]), sample: true };
   }
   return { ok: true, sample: true };
 }

@@ -88,7 +88,8 @@ export function sampleCustomers(act = NL, from = '2026-11-21', to = '2026-11-27'
           then: then.map(([k, m]) => ({ id: PRODUCTS[k].id, name: PRODUCTS[k].name, ...mark(k), customers: m })), repeat_rate: rr })),
         next: [[1, 182], [3, 159], [0, 120]].map(([k, m]) => ({ id: PRODUCTS[k].id, name: PRODUCTS[k].name, customers: m })),
         /* the product flow (worker productflow.js): first product -> second order, gifts out, days between */
-        flow: { min_price: 5,
+        /* category_source: 'brand' = the categories set in Brand settings > Categories (the sample's collections), 'type' = product type */
+        flow: { min_price: 5, category_source: 'brand',
           products: FLOW.map(([i, n, back, med, next]) => ({ id: PRODUCTS[i].id, name: PRODUCTS[i].name, ...mark(i), category: CATS[i], customers: n, came_back: back, median_days: med,
             next: next.filter(([k]) => k !== i).map(([k, m, d]) => ({ id: PRODUCTS[k].id, name: PRODUCTS[k].name, ...mark(k), category: CATS[k], customers: m, median_days: d, same: false })) })),
           categories: CAT_FLOW.map(([name, n, back, med, next]) => ({ name, customers: n, came_back: back, median_days: med,

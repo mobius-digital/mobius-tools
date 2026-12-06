@@ -67,6 +67,8 @@ export const routes = [
     'The ad calls of today from the ad rules, with the ads behind each.'),
   forwarded('/ah/api/google/ads', AH, LIVE_AD_PLATFORM, 'Google Ads campaigns and days, as Google counts them.'),
   forwarded('/ah/api/google/ads-ads', AH, LIVE_AD_PLATFORM, 'Google Ads ads and asset groups, top by spend.'),
+  forwarded('/ah/api/google/ads-tree', AH, LIVE_AD_PLATFORM, 'Google Ads ad groups, ads and Performance Max asset groups with spend, by campaign. Team only.',
+    { team: true, client: false, brand: 'need' }),
   forwarded('/ah/api/google/ads-terms', AH, LIVE_AD_PLATFORM, 'Google Ads search terms, top by spend.'),
   forwarded('/ah/api/google/ads-changes', AH, LIVE_AD_PLATFORM, 'The change history Google keeps for one brand, last 30 days.'),
   forwarded('/ah/api/leaks', AH, 'reads ad platforms live and may call a model', 'The leak finder: wasted spend on Google and TikTok, with fixes.'),

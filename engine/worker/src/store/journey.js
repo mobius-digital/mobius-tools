@@ -11,7 +11,7 @@ import { dayIn, addDays, monthOf, dayDiff } from '../platform/time.js';
 import { soft, pivotOf } from './shared.js';
 import { swallowed } from '../platform/log.js';
 import { productCatalog, isGift } from './titles.js';
-import { productFlow, nameFlow, retiredMark } from './productflow.js';
+import { productFlow, nameFlow, retiredMark, categoryLookup } from './productflow.js';
 
 const HORIZONS = [30, 60, 90, 180, 365];
 /* Days from first to second order, binned (v6 Customers > Value, 2026-12-01). Same lines in profit/worker/src/worker.js. */
@@ -160,8 +160,11 @@ async function productsOf(ctx, acct, certain) {
      here leaves the flow out and the rest of the journey answers, like the old worker. */
   let flow;
   try {
-    const { prices = {}, types = {}, gifts = new Set() } = cat || {};
-    flow = nameFlow(productFlow(certain, { isGift: id => isGift(id, prices[id], gifts), typeOf: id => types[id] }), titles, statuses);
+    const { prices = {}, types = {}, gifts = new Set(), categories = null } = cat || {};
+    /* the brand's own categories (Brand settings > Categories) when it set any, else the store's product type */
+    const own = categoryLookup(categories);
+    flow = nameFlow(productFlow(certain, { isGift: id => isGift(id, prices[id], gifts), typeOf: own || (id => types[id]) }), titles, statuses);
+    flow.category_source = own ? 'brand' : 'type';
   } catch (e) { swallowed('the product flow could not be built, the rest of the journey answers', e); flow = undefined; }
   return { coverage: certain.length ? pct(withProducts, certain.length) : null, flow,
     first: firstTop.map(([id, n]) => ({ id, name: name(id), ...sold(id), customers: n, share: withProducts ? pct(n, withProducts) : null,
