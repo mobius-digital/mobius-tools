@@ -123,3 +123,88 @@ export function totals(rows = []) {
   const t = rows.reduce((s, r) => ({ spend: s.spend + r.spend, orders: s.orders + r.orders, revenue: s.revenue + r.revenue, ads: s.ads + r.ads, on: s.on + r.on }), { spend: 0, orders: 0, revenue: 0, ads: 0, on: 0 });
   return { ...t, cpa: t.orders > 0 ? t.spend / t.orders : null, roas: t.spend > 0 ? t.revenue / t.spend : null };
 }
+
+/* ---------- the new look (v7): one creator board for every brand, Trybe or not ---------- */
+const keyOf = s => String(s || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+const r2 = v => Math.round((+v || 0) * 100) / 100;
+
+/** The creator board. From the creator campaign (moves, 7 days, Triple Whale) when there is one: each creator set is a
+    row ('own'), each creator with live ads in the pool is a row ('pool'), ads matched to no creator are one row
+    ('unmatched'). Without a campaign read, from Trybe's creator list (30 days). Approved Trybe videos not loaded yet
+    are the outlined squares. Own sets first by spend, then the pool by live videos (closest to their own set first).
+    -> { rows, days, source: 'campaign'|'trybe'|null, pool } */
+export function board({ moves = null, view = null, goal = null } = {}) {
+  const waitingBy = new Map();
+  for (const q of (view && view.queue) || []) if (q.state === 'not_launched') waitingBy.set(keyOf(q.creator), (waitingBy.get(keyOf(q.creator)) || 0) + 1);
+  const g = n(goal) > 0 ? n(goal) : null;
+  const tone = (spend, sales) => (!g || !(spend > 0) ? null : sales > 0 && spend / sales <= g ? 'good' : sales > 0 || spend >= 2 * g ? 'bad' : null);
+  if (moves && moves.campaign) {
+    const ads = moves.live_ads || [];
+    const pool = moves.pool ? String(moves.pool.id) : null;
+    const rows = [];
+    const seen = new Set();
+    for (const s of moves.sets || []) {
+      const k = keyOf(s.creator); seen.add(k);
+      const mine = ads.filter(a => String(a.adset) === String(s.id));
+      rows.push({ key: k, name: s.creator, kind: 'own', setName: s.name, live: n(s.live) || 0, waiting: waitingBy.get(k) || 0, spend: r2(s.s7), sales: n(s.o7) || 0,
+        cpa: n(s.cpa), budget: n(s.budget), verdict: s.verdict && s.verdict !== 'ok' ? s.verdict : null, beats: !!s.beats, tone: tone(+s.s7, +s.o7), ads: mine.map(a => a.id) });
+    }
+    const byPool = new Map();
+    for (const a of ads) {
+      if (String(a.adset) !== pool) continue;
+      const k = a.creator ? keyOf(a.creator) : '';
+      const r = byPool.get(k) || { key: k, name: a.creator || 'Not matched to a creator', kind: a.creator ? 'pool' : 'unmatched', setName: moves.pool.name, live: 0, spend: 0, sales: 0, ads: [] };
+      r.live += 1; r.spend = r2(r.spend + (+a.s7 || 0)); r.sales += +a.o7 || 0; r.ads.push(a.id); byPool.set(k, r);
+    }
+    for (const r of byPool.values()) rows.push({ ...r, waiting: waitingBy.get(r.key) || 0, cpa: r.sales > 0 ? r2(r.spend / r.sales) : null, budget: null, verdict: null, beats: false, tone: tone(r.spend, r.sales) });
+    for (const [k, w] of waitingBy) if (!seen.has(k) && !byPool.has(k)) {
+      const q = ((view && view.queue) || []).find(x => keyOf(x.creator) === k);
+      rows.push({ key: k, name: q ? q.creator : 'Creator', kind: 'pool', setName: null, live: 0, waiting: w, spend: 0, sales: 0, cpa: null, budget: null, verdict: null, beats: false, tone: null, ads: [] });
+    }
+    const rank = r => (r.kind === 'own' ? 0 : r.kind === 'pool' ? 1 : 2);
+    rows.sort((a, b) => rank(a) - rank(b) || (a.kind === 'own' ? b.spend - a.spend : b.live - a.live || b.spend - a.spend) || a.name.localeCompare(b.name));
+    return { rows: rows.map(r => ({ ...r, ladder: ladder({ live: r.live, waiting: r.waiting }) })), days: 7, source: 'campaign', pool: moves.pool || null };
+  }
+  if (view && view.has_key && (view.creators || []).length) {
+    const rows = view.creators.map(c => {
+      const lc = ladderCounts(c, view);
+      const own = (view.live || []).some(v => (v.creator_id != null ? v.creator_id === c.creator_id : v.creator === c.name) && /^(creator|ace)\s*\|/i.test(String(v.adset || '')));
+      return { key: keyOf(c.name), name: c.name || 'Creator', kind: own ? 'own' : 'pool', setName: null, live: lc.live, waiting: lc.waiting, spend: n(c.spend) || 0, sales: n(c.orders) || 0,
+        cpa: n(c.cpa), budget: null, verdict: null, beats: false, tone: tone(+c.spend, +c.orders), ads: [], ladder: ladder(lc) };
+    }).sort((a, b) => (a.kind === b.kind ? b.spend - a.spend : a.kind === 'own' ? -1 : 1));
+    return { rows, days: n(view.account && view.account.days) || 30, source: 'trybe', pool: null };
+  }
+  return { rows: [], days: 7, source: null, pool: null };
+}
+
+/** The board's totals: spend, sales, cost per sale (from the sums), own sets and creators in the pool. */
+export function boardTotals(rows = []) {
+  const spend = r2(rows.reduce((s, r) => s + (+r.spend || 0), 0)), sales = rows.reduce((s, r) => s + (+r.sales || 0), 0);
+  return { spend, sales, cpa: sales > 0 ? r2(spend / sales) : null, own: rows.filter(r => r.kind === 'own').length, pool: rows.filter(r => r.kind === 'pool').length,
+    next: rows.filter(r => r.kind === 'pool' && r.live + r.waiting >= LADDER_LINE - 1 && r.live < LADDER_LINE) };
+}
+
+/** One sentence: who carries the program, and who is closest to their own set. */
+export function boardSentence(b, goal = null) {
+  const rows = (b && b.rows) || [];
+  if (!rows.length) return '';
+  const fm = v => '$' + Math.round(v).toLocaleString('en-US');
+  const top = [...rows].filter(r => r.kind !== 'unmatched').sort((a, c) => c.spend - a.spend)[0];
+  const t = boardTotals(rows);
+  const parts = [];
+  if (top && top.spend > 0) parts.push(top.name + ' leads with ' + fm(top.spend) + ' spent and ' + top.sales + (top.sales === 1 ? ' sale' : ' sales') + (top.cpa != null ? ' at ' + fm(top.cpa) + ' each' : '') + '.');
+  const nx = t.next[0];
+  if (nx) { const more = LADDER_LINE - nx.live; parts.push(nx.name + ' is ' + more + (more === 1 ? ' live video' : ' live videos') + ' from their own ad set.'); }
+  else if (t.own) parts.push(t.own + (t.own === 1 ? ' creator has' : ' creators have') + ' their own ad set.');
+  if (n(goal) > 0 && t.cpa != null) parts.push('All creators: ' + fm(t.cpa) + ' a sale against the ' + fm(goal) + ' goal.');
+  return parts.join(' ');
+}
+
+/** The words and tone for a Locus suggestion kind. */
+export const MOVE = Object.freeze({
+  graduate: { word: 'Own ad set', tone: 'ember' }, raise: { word: 'More budget', tone: 'good' }, keep: { word: 'Keep', tone: null },
+  demote: { word: 'Back to the pool', tone: 'bad' }, pause: { word: 'Pause the set', tone: 'bad' }, load: { word: 'Load', tone: null }, replace: { word: 'Swap in', tone: null },
+});
+const ORDER = ['graduate', 'load', 'replace', 'raise', 'demote', 'pause', 'keep'];
+/** The suggestions in the order to act: new sets and loads first, keeps last. */
+export const movesInOrder = (list = []) => [...list].sort((a, b) => ORDER.indexOf(a.kind) - ORDER.indexOf(b.kind));

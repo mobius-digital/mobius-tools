@@ -12,7 +12,7 @@ import { read, isSample, ApiError } from '../../data.js';
 import { load, enc } from '../../reads.js';
 import { write } from '../../write.js';
 import { reviewBody } from './model.js';
-import { sampleView, sampleReview, sampleVideo } from './sample.js';
+import { sampleView, sampleReview, sampleVideo, sampleMoves } from './sample.js';
 
 const wait = ms => new Promise(r => setTimeout(r, ms));
 const words = e => String((e && e.message) || e || 'Could not read the creator program');
@@ -39,6 +39,20 @@ export async function reviewFor(act, { fresh = false } = {}) {
   forgetBack(act, r.data, fresh ? started : asOf);
   return { data: r.data, state: 'ok', stateNote: null };
 }
+/** The creator campaign as the graduate engine sees it (GET /api/trybe/creator-moves, team only, read only): the
+    creator sets, the pool, the live creator ads (7 days, Triple Whale) and what Locus suggests. Works with or without
+    Trybe (Lucky runs its own creator app). A stored plan from before the sets were sent is planned again once.
+    -> { data, state, stateNote }; data is null when the brand has no creator campaign id or the read failed. */
+export async function movesFor(act, { fresh = false } = {}) {
+  if (isSample()) { await wait(50); const d = sampleMoves(act); return { data: d.campaign ? d : null, state: 'ok', stateNote: d.campaign ? null : d.note }; }
+  const path = '/api/trybe/creator-moves?act=' + enc(act);
+  let r = await load(path, 'ah', { maxAge: 10 * 60e3, fresh });
+  if (r.data && r.data.campaign && !Array.isArray(r.data.sets)) r = await load(path + '&fresh=1', 'ah', { maxAge: 10 * 60e3, fresh: true });
+  if (!r.data) return { data: null, state: 'error', stateNote: r.error ? words(r.error) : 'Could not read the creator campaign' };
+  if (!r.data.campaign) return { data: null, state: 'ok', stateNote: r.data.note || r.data.error || null };
+  return { data: r.data, state: 'ok', stateNote: r.data.error || null };
+}
+
 /** The program and, when the brand has a key, the videos waiting. A brand with no key never asks for the review. */
 export async function readAll(act, { fresh = false } = {}) {
   const v = await viewFor(act, { fresh });

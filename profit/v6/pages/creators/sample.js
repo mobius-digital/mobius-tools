@@ -110,5 +110,38 @@ export async function sampleWrite(name, b = {}) {
   }
   return { ok: true, sample: true };
 }
+/* GET /api/trybe/creator-moves: Northlake runs Trybe and a creator campaign; Copper Kettle Pets runs a creator
+   campaign with no Trybe (the way Lucky runs its own creator app). Every other sample brand has no campaign. */
+const CK = 'brand_copper_kettle_pets';
+const ad = (id, creator, set, setName, s7, o7, extra = {}) => ({ id, name: (creator ? creator.replace(/ /g, '') + ' | ' : 'Video ') + id.slice(-3), adset: set, set_name: setName, creator, s7, o7, v7: Math.round(o7 * 84), s60: s7 * 5, o60: o7 * 5, age: 9, past_wait: true, beating: o7 > 0 && s7 / o7 <= 40, ...extra });
+export function sampleMoves(act) {
+  if (act === NL) {
+    const P = 'set_nl_pool', M = 'set_nl_maya';
+    return copy({ act, mode: 'suggest', goal: 40, cbo: false, campaign: { id: 'cmp_nl', name: '[MD] ABO | Creator Campaign', status: 'ACTIVE' }, pool: { id: P, name: 'Creator Pool', live: 3 },
+      sets: [{ id: M, name: 'Creator | Maya Torres', creator: 'Maya Torres', live: 4, budget: 15, s7: 186.4, o7: 6, v7: 512, cpa: 31.07, beats: true, under_days: 0, verdict: 'ok' }],
+      live_ads: [ad('ad_nl_101', 'Maya Torres', M, 'Creator | Maya Torres', 92.1, 3), ad('ad_nl_102', 'Maya Torres', M, 'Creator | Maya Torres', 54.3, 2), ad('ad_nl_103', 'Maya Torres', M, 'Creator | Maya Torres', 28, 1), ad('ad_nl_104', 'Maya Torres', M, 'Creator | Maya Torres', 12, 0),
+        ad('ad_nl_201', 'Devin Park', P, 'Creator Pool', 71.5, 2), ad('ad_nl_202', 'Devin Park', P, 'Creator Pool', 22.4, 0), ad('ad_nl_301', 'Hannah Price', P, 'Creator Pool', 9.8, 0)],
+      suggestions: [
+        { id: 'raise:' + M, kind: 'raise', creator: 'Maya Torres', reason: '6 sales at $31.07 each in 7 days, goal $40. +20%: $15 to $18 a day.', set_id: M, set_name: 'Creator | Maya Torres', budget_from: 15, budget_to: 18 },
+        { id: 'load:q1', kind: 'load', creator: 'Hannah Price', reason: 'Approved 5 days ago, not live in the creator campaign. Into the pool (2 of 3 for their own set).', set_id: P, set_name: 'Creator Pool' }],
+      builds: [], notes: [], at: new Date(Date.now() - 3 * 3600e3).toISOString() });
+  }
+  if (act === CK) {
+    const P = 'set_ck_pool', J = 'set_ck_jess', O = 'set_ck_omar';
+    return copy({ act, mode: 'suggest', goal: 28, cbo: false, campaign: { id: 'cmp_ck', name: '[MD] ABO | Creator Campaign', status: 'ACTIVE' }, pool: { id: P, name: 'Creator Pool', live: 5 },
+      sets: [{ id: J, name: 'Creator | Jess Rowan', creator: 'Jess Rowan', live: 5, budget: 20, s7: 241.6, o7: 11, v7: 690, cpa: 21.96, beats: true, under_days: 0, verdict: 'ok' },
+        { id: O, name: 'Creator | Omar Haddad', creator: 'Omar Haddad', live: 2, budget: 15, s7: 98.2, o7: 2, v7: 96, cpa: 49.1, beats: false, under_days: 5, verdict: 'under 3, day 5 of 7' }],
+      live_ads: [ad('ad_ck_101', 'Jess Rowan', J, 'Creator | Jess Rowan', 88.3, 5), ad('ad_ck_102', 'Jess Rowan', J, 'Creator | Jess Rowan', 61, 3), ad('ad_ck_103', 'Jess Rowan', J, 'Creator | Jess Rowan', 44.2, 2), ad('ad_ck_104', 'Jess Rowan', J, 'Creator | Jess Rowan', 30.1, 1), ad('ad_ck_105', 'Jess Rowan', J, 'Creator | Jess Rowan', 18, 0),
+        ad('ad_ck_201', 'Omar Haddad', O, 'Creator | Omar Haddad', 62.5, 1), ad('ad_ck_202', 'Omar Haddad', O, 'Creator | Omar Haddad', 35.7, 1),
+        ad('ad_ck_301', 'Priya Nair', P, 'Creator Pool', 52.4, 3), ad('ad_ck_302', 'Priya Nair', P, 'Creator Pool', 33.9, 1), ad('ad_ck_303', 'Priya Nair', P, 'Creator Pool', 20.2, 1),
+        ad('ad_ck_401', 'Ben Cole', P, 'Creator Pool', 26.8, 0), ad('ad_ck_501', null, P, 'Creator Pool', 14.1, 0)],
+      suggestions: [
+        { id: 'graduate:priya', kind: 'graduate', creator: 'Priya Nair', reason: 'Priya Nair has 3 approved videos live at once in the pool.', set_id: null, set_name: 'Creator | Priya Nair', budget: 15 },
+        { id: 'raise:' + J, kind: 'raise', creator: 'Jess Rowan', reason: '11 sales at $21.96 each in 7 days, goal $28. +20%: $20 to $24 a day.', set_id: J, set_name: 'Creator | Jess Rowan', budget_from: 20, budget_to: 24 }],
+      builds: [], notes: [], at: new Date(Date.now() - 2 * 3600e3).toISOString() });
+  }
+  return { act, suggestions: [], note: 'No creator campaign id set for this brand.' };
+}
+
 /** A clean world (tests). */
 export function resetSample() { W = null; }

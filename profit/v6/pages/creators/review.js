@@ -4,6 +4,8 @@
    Reads and the shared head: page.js. No load(): the page reads inside render. */
 
 import { h, swap, empty, pill } from '../../kit.js';
+import { isV7 } from '../../look.js';
+import { renderCreatorsV7, cleanupCreatorsV7 } from './v7.js';
 import { mount, cleanup, pic } from './page.js';
 import { byCreator, waitWords } from './model.js';
 import { query, setParam } from './sheet.js';
@@ -38,6 +40,6 @@ function drawReview(body, ctx, st) {
 export default {
   title: 'Creators',
   controls: [],
-  render(el, ctx) { mount(el, ctx, 'review', drawReview); },
-  cleanup,
+  render(el, ctx) { if (isV7()) { renderCreatorsV7(el, ctx, 'review'); return; } mount(el, ctx, 'review', drawReview); },
+  cleanup() { cleanupCreatorsV7(); cleanup(); },
 };
