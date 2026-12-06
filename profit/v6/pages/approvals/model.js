@@ -89,6 +89,15 @@ export function sendItems({ briefs, reports, holds, rawBrands, sampleChannels, p
   }
   return items;
 }
+/** The v7 card a message row sits in: 'read' (a report with no approved read), 'check' (held numbers, no client
+    channel, posted to the team) or 'ready'. */
+export function laneOf(i) {
+  if (i.kind === 'report' && !readApproved(i.read)) return 'read';
+  if (i.hold || i.none || i.posted || i.status === 'error') return 'check';
+  return 'ready';
+}
+/** What Send all sends: the ready rows only, never one that needs a second look. */
+export const batchOf = items => items.filter(i => laneOf(i) === 'ready');
 /** Do not send is offered on a brief draft or failed send, and on a report draft when the server can skip one. */
 export const canSkip = (i, canSkipReports = true) => (i.kind === 'brief' ? isWaiting(i) : i.status === 'draft' && canSkipReports !== false);
 
@@ -139,7 +148,7 @@ export function otherRows({ calls, board, requests, notices } = {}, brands = [],
     for (const [id, o] of by) {
       const slug = slugFor(brands, id);
       rows.push({ id: 'suggestions|' + id, kind: 'suggestions', group: 'suggestions', act_id: id, brand: nameIn(brands, id, o.brand), n: o.n, since: null,
-        title: many(o.n, 'ad suggestion') + ' waiting on Yes or No', sub: 'Meta', btn: { label: 'Open Suggestions', href: '#/brand/' + enc(slug) + '/ads/meta?sg=side&sgmode=rules', primary: true } });
+        title: many(o.n, 'ad suggestion') + ' waiting on Yes or No', sub: 'On the Meta page, each with its reason', btn: { label: 'Open suggestions', href: '#/brand/' + enc(slug) + '/ads/meta?sg=side&sgmode=rules', primary: true } });
     }
   } else failed.push('ad suggestions');
   /* creative: Review cards that wait on the team, and Ready to load cards, per brand */
@@ -160,7 +169,7 @@ export function otherRows({ calls, board, requests, notices } = {}, brands = [],
     for (const [id, o] of ready) {
       const slug = slugFor(brands, id);
       rows.push({ id: 'load|' + id, kind: 'load', group: 'creative', act_id: id, brand: nameIn(brands, id, o.brand), n: o.n, since: o.oldest,
-        title: many(o.n, 'approved card') + ' ready to load into Meta', sub: 'Load ads', btn: { label: 'Load ads', href: linkFor('ads/load', { slug, v6: '#/brand/' + enc(slug) + '/ads/load', v5: '#/brand/<slug>/meta/load-ads' }) } });
+        title: many(o.n, 'approved card') + ' ready to load into Meta', sub: 'Approved in Production', btn: { label: 'Load ads', href: linkFor('ads/load', { slug, v6: '#/brand/' + enc(slug) + '/ads/load', v5: '#/brand/<slug>/meta/load-ads' }) } });
     }
   } else failed.push('creative');
   /* client asks that sit with the team (v5 bell.js: a request open, or an approval sent back with changes) */
@@ -207,11 +216,15 @@ export function summary(items, rows) {
     { id: 'asks', label: 'Client asks', value: n('asks'), kind: 'asks' },
   ];
 }
+/* the finer filters the v7 chips use: one chip, one kind (Messages is the three of them together) */
+export const SUBKINDS = ['daily', 'reports', 'held'];
+export const isKind = k => KINDS.some(x => x.id === k) || SUBKINDS.includes(k);
 const brandIdOf = (brands, slug) => { const b = (brands || []).find(x => x.slug === slug || x.id === slug); return b ? b.id : slug; };
 /** Everything as one list of entries, filtered by kind and brand (a slug or an id). */
 export function entries({ items = [], rows = [] }, { kind = 'all', brand = null, brands = [] } = {}) {
   const id = brand ? brandIdOf(brands, brand) : null;
-  const want = e => (kind === 'all' || (e.type === 'send' ? kind === 'messages' : e.group === kind))
+  const sub = e => (kind === 'daily' ? e.type === 'send' && e.kind === 'brief' : kind === 'reports' ? e.type === 'send' && e.kind === 'report' : e.type === 'row' && e.kind === 'held');
+  const want = e => (kind === 'all' || (SUBKINDS.includes(kind) ? sub(e) : e.type === 'send' ? kind === 'messages' : e.group === kind))
     /* a client asks row that spans brands has no brand: it counts once on the agency total and is not under a brand */
     && (!id || e.act_id === id);
   return [
