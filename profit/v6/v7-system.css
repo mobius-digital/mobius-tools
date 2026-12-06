@@ -441,6 +441,16 @@ button.l7-tile:active { transform: scale(.985); }
 .l7-xl { display: grid; margin: 10px 0 0 48px; font-size: var(--t1); color: var(--muted); font-weight: 500; }
 .l7-xl span { display: flex; flex-direction: column; align-items: center; white-space: nowrap; min-width: 0; }
 .l7-xl b { color: var(--ink); font-weight: 600; }
+/* stackBars: a column split into parts by series (kit/v7.js stackBars). 2px between parts, the top part rounded. */
+.l7-stkw .l7-stk-key { padding: 0 0 0 48px; margin-bottom: 20px; }
+.l7-bar.l7-stkb { display: flex; flex-direction: column-reverse; gap: 2px; background: none; box-shadow: none; border-radius: 0; }
+.l7-stk { display: block; min-height: 1px; border-radius: 0; transition: filter var(--d-fast) ease; }
+.l7-stk:last-child { border-radius: 4px 4px 0 0; }
+.l7-cols.thin .l7-stk:last-child { border-radius: 3px 3px 0 0; }
+.l7-col.hot .l7-stkb, .l7-col.sel .l7-stkb { background: none; }
+.l7-col.hot .l7-stk { filter: brightness(1.12) saturate(1.05); }
+.l7-col.ro { cursor: default; }
+.l7-col.ro:active { transform: none; }
 .l7-pop { position: absolute; z-index: 8; top: -12px; left: 0; width: 316px; border-radius: var(--r2); padding: 8px; color: var(--ink); background: linear-gradient(180deg, var(--surface), var(--surface-b)); box-shadow: var(--sh-card);
   opacity: 0; visibility: hidden; pointer-events: none; transform: scale(.95); transition: opacity var(--d-fast-out) ease, transform var(--d-fast-out) var(--ease-out), visibility 0s linear var(--d-fast-out); }
 .l7-pop.on { opacity: 1; visibility: visible; pointer-events: auto; transform: none; transition: opacity 80ms ease, transform var(--d-fast) var(--ease-out); }
@@ -450,6 +460,7 @@ button.l7-tile:active { transform: scale(.985); }
   .l7-plot { height: 220px; margin-left: 42px; }
   .l7-gl span { left: -38px; }
   .l7-xl { margin-left: 42px; }
+  .l7-stkw .l7-stk-key { padding-left: 20px; }
   .l7-pop { display: none; }
 }
 
@@ -711,6 +722,7 @@ th[aria-sort="ascending"] .si, th[aria-sort="descending"] .si { opacity: 1; }
 /* channel key, split bar, donut */
 .l7-key { display: flex; flex-wrap: wrap; gap: 8px 16px; font-size: var(--t1); font-weight: 500; color: var(--ink-2); padding: 12px 4px 0; }
 .l7-key span, .l7-key button { display: inline-flex; align-items: center; gap: 6px; }
+.l7-key-t { font-weight: 600; color: var(--ink); }
 .l7-key i { width: 10px; height: 10px; border-radius: var(--pill); flex: none; }
 .l7-key b { color: var(--ink); font-weight: 600; font-variant-numeric: tabular-nums; }
 .l7-key.col { flex-direction: column; flex-wrap: nowrap; gap: 4px; padding: 0; min-width: 0; }

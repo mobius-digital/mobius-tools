@@ -217,6 +217,21 @@
       ],
       "port": 8770,
       "autoPort": false
+    },
+    {
+      "name": "locus-email",
+      "runtimeExecutable": "python",
+      "runtimeArgs": [
+        "-m",
+        "http.server",
+        "8774",
+        "--bind",
+        "127.0.0.1",
+        "--directory",
+        "profit"
+      ],
+      "port": 8774,
+      "autoPort": false
     }
   ]
 }

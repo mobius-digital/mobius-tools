@@ -8,6 +8,7 @@
      heroLine({...})            this period over the last, scrub for a crosshair and the tooltip
      aiCard({...})              the AI card: ember rim, "Suggested by <AI name>", reason, worth, Yes / Not now / Why
      barChart({...})            bars that brighten and never lift, quiet y-axis, ember best bar, scrub, pin
+     stackBars({...})           stacked columns by series (a channel and its parts), same look and scrub as barChart
      showTip / hideTip          the one chart tooltip
      menu(anchor, {...})        one popover pick list
      sheet7({...})              side panel on a desk, bottom sheet on a phone (grabber, rubber band, flick)
@@ -220,6 +221,60 @@ export function barChart({ points = [], axis = v => String(v), legend = null, be
     });
   });
   return rise(wrap); // the chart grows itself when it comes into view, whatever holds it
+}
+
+/** Stacked columns: one column per day (or send), split into parts colored by series (a channel and its parts, never
+    by rank). series: [{ id, label, color }] bottom first; points: [{ label, sub, parts: { id: number }, tip: { t, v, s } }].
+    Same look and touch as barChart: quiet y-axis, 2px gap between parts, hover brightens one column and dims the rest,
+    scrub with a finger, a click calls onPick(i, point, el). No best bar in ember: color here says which part it is. */
+export function stackBars({ series = [], points = [], axis = v => String(v), onPick, height, labelEvery, label = 'Stacked bars' } = {}) {
+  const n = points.length;
+  const tot = points.map(p => series.reduce((a, s) => a + (okN(p.parts && p.parts[s.id]) ? Math.max(0, +p.parts[s.id]) : 0), 0));
+  const top = niceTop(Math.max(0, ...tot));
+  const wrap = h('div', { class: 'l7-bars l7-stkw' });
+  wrap.append(h('div', { class: 'l7-key l7-stk-key' }, series.map(s => h('span', null, h('i', { style: `background:${s.color}` }), s.label))));
+  const plot = h('div', { class: 'l7-plot' });
+  if (height) plot.style.height = height + 'px';
+  const grid = h('div', { class: 'l7-grid', 'aria-hidden': 'true' },
+    [0, .5, 1].map(f => h('div', { class: 'l7-gl' + (f === 0 ? ' base' : ''), style: `bottom:${f * 100}%` }, h('span', null, axis(top * f)))));
+  const cols = h('div', { class: 'l7-cols' + (n > 45 ? ' thin' : n > 20 ? ' mid' : ''), role: 'list', 'aria-label': label, style: `grid-template-columns:repeat(${n},minmax(0,1fr))` });
+  const colEls = points.map((p, i) => {
+    const hpct = top > 0 ? (tot[i] / top) * 100 : 0;
+    const segs = series.map(s => { const v = okN(p.parts && p.parts[s.id]) ? Math.max(0, +p.parts[s.id]) : 0; return v > 0 ? h('span', { class: 'l7-stk', style: `flex:${v} 1 0;background:${s.color}` }) : null; }).filter(Boolean);
+    return h('button', { type: 'button', role: 'listitem', class: 'l7-col', style: `--h:${hpct.toFixed(2)}%;--i:${Math.min(i, 30)}`,
+      'aria-label': p.tip ? [p.tip.t, p.tip.v, p.tip.s].filter(Boolean).join(', ') : p.label },
+      h('span', { class: 'l7-bw' }, h('span', { class: 'l7-bar l7-stkb' }, ...segs)));
+  });
+  cols.append(...colEls);
+  plot.append(grid, cols);
+  wrap.append(plot);
+  const every = labelEvery || (n <= 10 ? 1 : n <= 16 ? 2 : Math.ceil(n / 8));
+  wrap.append(h('div', { class: 'l7-xl', 'aria-hidden': 'true', style: `grid-template-columns:repeat(${n},minmax(0,1fr))` },
+    points.map((p, i) => h('span', null, i % every === 0 || i === n - 1 ? [p.label, p.sub ? h('small', null, p.sub) : null] : ''))));
+  let hot = -1;
+  const setHot = i => {
+    if (i === hot) return;
+    if (hot >= 0) colEls[hot].classList.remove('hot');
+    hot = i;
+    cols.classList.toggle('hov', i >= 0);
+    if (i < 0) return hideTip();
+    const c = colEls[i]; c.classList.add('hot');
+    const r = c.querySelector('.l7-bw').getBoundingClientRect(), cr = c.getBoundingClientRect();
+    showTip(cr.left + cr.width / 2, Math.min(r.top, cr.bottom - 8), points[i].tip || { t: points[i].label });
+  };
+  const at = x => { const r = cols.getBoundingClientRect(); return Math.max(0, Math.min(n - 1, Math.floor(((x - r.left) / r.width) * n))); };
+  cols.addEventListener('pointermove', e => { if (e.pointerType === 'mouse' || e.buttons) setHot(at(e.clientX)); });
+  cols.addEventListener('pointerdown', e => { if (e.pointerType !== 'mouse') setHot(at(e.clientX)); });
+  cols.addEventListener('pointerleave', () => setHot(-1));
+  cols.addEventListener('pointercancel', () => setHot(-1));
+  addEventListener('scroll', () => { if (hot >= 0) setHot(-1); }, { passive: true });
+  colEls.forEach((c, i) => {
+    c.addEventListener('focus', () => setHot(i));
+    c.addEventListener('blur', () => setHot(-1));
+    if (onPick) c.addEventListener('click', () => { hideTip(); onPick(i, points[i], c); });
+    else c.classList.add('ro');
+  });
+  return rise(wrap);
 }
 
 /* ---------- the hero line ---------- */
@@ -697,8 +752,10 @@ export function rankBars({ rows = [], best = true, onPick, label = 'Ranked' } = 
   return list;
 }
 /** A heatmap: three steps plus grey (calm, busy at ember 40%, peak at ember). A missing cell is a dashed ring.
-    rows / cols: labels; cells[r][c]: a number or null; tip(r, c, v) -> { t, v, s }. */
-export function heatmap({ rows = [], cols = [], cells = [], fmt = v => String(v), tip, label = 'Heatmap', xTitle, yTitle, colLabel } = {}) {
+    rows / cols: labels; cells[r][c]: a number or null; tip(r, c, v) -> { t, v, s }.
+    key: the four legend words, low to high then the gap (default Calm, Busy, Peak, No data); keyTitle names what they
+    measure ("Sales per send:"). Say what the steps measure whenever the page can. */
+export function heatmap({ rows = [], cols = [], cells = [], fmt = v => String(v), tip, label = 'Heatmap', xTitle, yTitle, colLabel, key: words = ['Calm', 'Busy', 'Peak', 'No data'], keyTitle } = {}) {
   const vals = cells.flat().filter(v => v != null).sort((a, b) => a - b);
   const q = f => vals[Math.min(vals.length - 1, Math.floor(f * vals.length))] ?? 0;
   const busy = q(.6), peak = q(.9);
@@ -714,7 +771,7 @@ export function heatmap({ rows = [], cols = [], cells = [], fmt = v => String(v)
       grid.append(b);
     });
   });
-  const key = h('div', { class: 'l7-key' }, h('span', null, h('i', { class: 'hk calm' }), 'Calm'), h('span', null, h('i', { class: 'hk busy' }), 'Busy'), h('span', null, h('i', { class: 'hk peak' }), 'Peak'), h('span', null, h('i', { class: 'hk gap' }), 'No data'));
+  const key = h('div', { class: 'l7-key' }, keyTitle ? h('b', { class: 'l7-key-t' }, keyTitle) : null, ...['calm', 'busy', 'peak', 'gap'].map((k, i) => h('span', null, h('i', { class: 'hk ' + k }), words[i])));
   return h('div', { class: 'l7-heatw' + (yTitle ? ' has-y' : '') }, yTitle ? h('div', { class: 'l7-ax-y', 'aria-hidden': 'true' }, yTitle) : null, grid, xTitle ? h('div', { class: 'l7-ax-x', 'aria-hidden': 'true' }, xTitle) : null, key);
 }
 /** Pick any metric from any connected platform for a pinned tile. platforms: [{ id (a SOURCES key), connected,
