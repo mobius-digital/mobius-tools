@@ -87,7 +87,7 @@ export function renderAllBrandsV7(el, ctx, d) {
   /* Every brand: the wide table, worst first (the model's order); a row opens the brand's Home */
   const tc = card({ title: 'Every brand', win: wk, cls: 'ag7-w12', answer: 'Store MER is store sales over all ad spend.' });
   const num = m => (ok(m) ? +m.value : null);
-  const link = (n, href, word) => h('a', { class: 'ag7-link' + (n ? '' : ' zero'), href, 'aria-label': n + ' ' + word, onclick: e => e.stopPropagation() }, String(n));
+  const link = (n, href, word) => h('a', { class: 'ag7-link ag7-cnt' + (n ? '' : ' zero'), href, 'aria-label': n + ' ' + word, onclick: e => e.stopPropagation() }, String(n));
   if (warn.length) tc.append(h('p', { class: 'ag7-warn in', role: 'status' }, warn.join(' ')));
   const folded = rows.filter(r => r.mer == null && !r.waiting && !r.changes);
   const shown = rows.filter(r => !folded.includes(r)).sort((a, b) => (b.waiting || 0) - (a.waiting || 0) || (a.mer == null) - (b.mer == null) || a.status.rank - b.status.rank);

@@ -49,7 +49,9 @@ const CSS = `
 :root[data-theme="dark"] .ag7 .l7-btn.solid { background: var(--chipon-bg, #F2F3F5); color: var(--chipon-ink, #15171C); border-color: var(--chipon-bg, #F2F3F5); }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .ag7 .l7-btn.solid { background: var(--chipon-bg, #F2F3F5); color: var(--chipon-ink, #15171C); border-color: var(--chipon-bg, #F2F3F5); } }
 /* phone: a row's buttons share one line, equal widths, so "Do not send" never wraps alone */
-@media (max-width: 560px) { .ag7-row .ag7-acts:has(> .l7-btn + .l7-btn) { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); width: 100%; } .ag7-row .ag7-acts .l7-btn { justify-content: center; padding-inline: 8px; } }
+@media (max-width: 560px) { .ag7-row .ag7-acts:has(> .l7-btn + .l7-btn) { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); width: 100%; } .ag7-row .ag7-acts .l7-btn { justify-content: center; padding-inline: 8px; }
+  /* three buttons do not fit as equal thirds ("Send to the client" spilled out): each takes its own width, the row wraps */
+  .ag7-row .ag7-acts:has(> .l7-btn + .l7-btn + .l7-btn) { display: flex; flex-wrap: wrap; } .ag7-row .ag7-acts:has(> .l7-btn + .l7-btn + .l7-btn) > .l7-btn { flex: 1 1 auto; min-width: 0; } }
 .ag7-thumbs .b7-thumb { position: relative; width: 56px; aspect-ratio: 4 / 5; border-radius: 8px; overflow: hidden; display: grid; place-items: center; background: var(--surface-2); color: var(--muted); box-shadow: inset 0 0 0 1px var(--line); }
 .ag7-thumbs .b7-thumb img { width: 100%; height: 100%; object-fit: cover; }
 .ag7-thumbs .pr-art { padding: 4px; font-size: 0; }  /* a 56px placeholder carries no words (under the 12px floor) */
@@ -144,6 +146,10 @@ a.l7-btn { text-decoration: none; display: inline-flex; align-items: center; jus
 .ag7-sub { display: block; font-size: var(--t1); color: var(--muted); font-weight: 400; margin-top: 2px; white-space: normal; }
 .ag7-link { color: var(--ink); font-weight: 600; text-decoration: underline; text-decoration-color: var(--line-strong); text-underline-offset: 3px; }
 .ag7-link.zero { color: var(--muted); font-weight: 400; text-decoration: none; }
+/* a count that links (All brands, Clients): a 24px target at least, 44px on a phone */
+.ag7-cnt { display: inline-flex; align-items: center; justify-content: center; min-width: 24px; min-height: 24px; padding: 0 4px; border-radius: 6px; box-sizing: border-box; }
+.ag7-cnt:focus-visible { outline: 2px solid var(--ember); outline-offset: 1px; }
+@media (max-width: 640px), (pointer: coarse) { .ag7-cnt { min-width: 44px; min-height: 44px; } }
 .ag7-steps { display: flex; flex-wrap: wrap; gap: 6px; }
 .ag7-step { display: inline-flex; align-items: center; gap: 4px; height: 26px; padding: 0 10px; border-radius: var(--r-pill); font-size: var(--t1); font-weight: 600; background: color-mix(in oklab, var(--ink) 6%, transparent); color: var(--muted); }
 .ag7-step.done { background: var(--good-bg); color: var(--good); }
@@ -161,7 +167,7 @@ a.l7-btn { text-decoration: none; display: inline-flex; align-items: center; jus
 .ag7-steps.line .ag7-dot .ic { display: block; width: 11px; height: 11px; }
 .ag7-steps.line .ag7-step > .ic { display: none; }
 .ag7-steps.line .ag7-lbl { font-size: var(--t1); overflow-wrap: normal; }
-.ag7-steps.line .ag7-lbl small { display: block; font-size: var(--t1); font-weight: 500; color: var(--muted); }
+.ag7-steps.line .ag7-lbl small { display: block; white-space: nowrap; font-size: var(--t1); font-weight: 500; color: var(--muted); }
 .ag7-step .ic { display: none; }
 .ag7-steps.line .ag7-step + .ag7-step::after { content: none; }
 .ag7-steps.line .ag7-sep { width: 18px; height: 2px; margin: 0 6px; background: var(--line); border-radius: 1px; }

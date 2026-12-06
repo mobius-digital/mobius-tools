@@ -17,7 +17,7 @@ import { h } from '../../kit/v7-dom.js';
 import { card, btn, sheet7, toast7, stateBox, stateChip, pageAsk, rise } from '../../kit/v7.js';
 import { confirm as confirmBox } from '../../kit/overlay.js';
 import { session } from '../../session.js';
-import { approvalsModel, canAct, canSkip, KINDS, TYPE, typeOf, titleOf, nameOf, statusOf, subOf, ageDays, ageText, readApproved, POSTED_LINE, laneOf, batchOf } from './model.js';
+import { approvalsModel, canAct, canSkip, isKind, TYPE, typeOf, titleOf, nameOf, statusOf, subOf, ageDays, ageText, readApproved, POSTED_LINE, laneOf, batchOf } from './model.js';
 import { sender, slackParts, pressOnce, editOnce, skipOnce } from './send.js';
 import { readBrief, readReport, readStatus, channelName } from './reads.js';
 import { makeActions, MAX_READ, AI_NOTE } from '../reports/panel.js';
@@ -61,7 +61,7 @@ function draw() {
   const s = session();
   const brands = s.brands || [];
   const q = query();
-  const kind = KINDS.some(k => k.id === q.get('kind')) ? q.get('kind') : 'all';
+  const kind = isKind(q.get('kind')) ? q.get('kind') : 'all';
   const brand = q.get('brand') || null;
   const m = approvalsModel({ ...answers, posted: P.posted }, { brands, today, kind, brand });
   const act = canAct(s);
@@ -81,16 +81,19 @@ function draw() {
 
   /* the kinds as one filter row (a list page opens on the list, so no count tiles): tap one, tap again for everything */
   const seg = h('div', { class: 'ag7-seg', role: 'group', 'aria-label': 'Show only one kind' }, m.summary.map(c => {
-    const on = kind === c.kind && kind !== 'all';
+    /* each chip is its own filter (daily updates, reports and held messages are three, not one Messages) */
+    const on = kind === c.id;
     const b = h('button', { type: 'button', class: 'ag7-segb' + (on ? ' on' : '') + (c.value ? '' : ' zero'), 'aria-pressed': String(on),
-      onclick: () => { setQ({ kind: on ? 'all' : c.kind }); draw(); } }, h('span', null, c.label), h('b', null, String(c.value)));
+      onclick: () => { setQ({ kind: on ? 'all' : c.id }); draw(); } }, h('span', null, c.label), h('b', null, String(c.value)));
     return b;
   }));
+  /* the bell's link (?kind=messages) shows all three message kinds: say so, with a way back to everything */
+  if (kind === 'messages') seg.append(btn('Messages only, show everything', { kind: 'quiet', icon: 'close', onClick: () => { setQ({ kind: 'all' }); draw(); } }));
   if (brand) seg.append(btn((brandObj ? brandObj.name : brand) + ', show every brand', { kind: 'quiet', icon: 'close', onClick: () => { setQ({ brand: null }); draw(); } }));
   page.append(rise(seg, 0));
   if (m.failed.length) page.append(h('p', { class: 'ag7-warn', role: 'status' }, 'Not read just now, so left out: ' + m.failed.join(', ') + '.'));
 
-  const showMsgs = kind === 'all' || kind === 'messages';
+  const showMsgs = kind === 'all' || kind === 'messages' || kind === 'daily' || kind === 'reports' || kind === 'held';
   const held = others.filter(r => r.kind === 'held' && noticeOf(r));
   const elsewhere = others.filter(r => !held.includes(r));
   const grid = h('div', { class: 'ag7-grid' });
@@ -102,7 +105,7 @@ function draw() {
     if (head) head.classList.add('ag7-headbtn');
     const rc = card({ title: 'Ready to send', head, cls: 'ag7-w12', answer: ready.length ? (batch.length > 1 ? 'Send all lists them first, then sends them one after another.' : null) : null });
     rc.append(ready.length ? h('div', { class: 'ag7-rows' }, ready.map(i => sendRow(i, m, act, colorOf))) : stateBox({ kind: 'empty', title: 'Nothing ready', text: reads.length || check.length || held.length ? 'What is left needs a summary or a check first.' : 'Every daily update and report is sent or marked Do not send.' }));
-    grid.append(rc);
+    if (kind !== 'held') grid.append(rc);  /* held messages never sit in Ready to send */
     /* then the two that need a person first, each the whole width: a queue reads top to bottom (side by side left a
        hole beside the shorter one) */
     const two = [];
@@ -118,7 +121,7 @@ function draw() {
     const c = card({ title: 'Creative and asks', answer: 'Review opens each card here. The rest open the page where they are done.', cls: 'ag7-w12' });
     c.append(h('div', { class: 'ag7-rows' }, elsewhere.map(r => otherRow(r, colorOf, act))));
     grid.append(c);
-  } else if (!showMsgs) {
+  } else if (!showMsgs || !grid.children.length) {
     grid.append(h('div', { class: 'ag7-w12' }, stateBox({ kind: 'filtered', title: 'Nothing of this kind', text: 'Nothing here waits for a yes.' })));
   }
   page.append(rise(grid, 1));

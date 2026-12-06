@@ -26,12 +26,14 @@ const many = (n, one, more) => n + ' ' + (n === 1 ? one : more || one + 's');
 const seen = (p, today) => { const d = String(p.last_seen || p.last_sign_in || '').slice(0, 10); return d ? 'seen ' + ageText(ageDays(d, today)) + (d === today ? '' : ' ago') : 'never signed in'; };
 const linkBtn = (label, href, kind = '') => h('a', { class: 'l7-btn' + (kind ? ' ' + kind : ''), href }, h('span', null, label));
 
+/* "Connected 2 of 4": the word, then the count as one piece under it (splitting at every number put "4" on its own line) */
+const lblParts = text => { const m = String(text).match(/^(.*?) (\d.*)$/); return m ? [m[1], h('small', null, m[2])] : [String(text)]; };
 function steps(o) {
   if (!o) return null;
   const sp = o.sign_pay || {}, c = o.connect || {}, b = o.brief || {}, a = o.assets || {};
   /* done = all of it, half = some of it (Connected 1 of 3), so a partly done step never reads as untouched */
   const st = (done, text, half) => h('span', { class: 'ag7-step' + (done ? ' done' : half ? ' half' : ''), role: 'listitem', 'aria-label': text + (done ? ', done' : half ? ', partly done' : ', not yet') },
-    h('i', { class: 'ag7-dot', 'aria-hidden': 'true' }, done ? ic('check') : null), h('span', { class: 'ag7-lbl' }, ...String(text).split(/ (?=\d)/).map((t, k) => (k ? h('small', null, t) : t))));
+    h('i', { class: 'ag7-dot', 'aria-hidden': 'true' }, done ? ic('check') : null), h('span', { class: 'ag7-lbl' }, ...lblParts(text)));
   const list = [sp.used !== false ? st(!!sp.signed, 'Signed') : null, sp.used !== false ? st(!!sp.paid, 'Paid') : null,
     c.total ? st(c.done >= c.total, 'Connected ' + (c.done || 0) + ' of ' + c.total, c.done > 0) : null,
     b.total ? st(b.answered >= b.total, 'Brief ' + (b.answered || 0) + ' of ' + b.total, b.answered > 0) : null,
@@ -112,7 +114,7 @@ export function renderClientsV7(el, ctx, d) {
       { key: 'logins', label: 'Logins', num: true },
       { key: 'lastSeen', label: 'Last sign-in', fmt: (v, r) => r.lastText, drop: true },
       { key: 'open', label: 'Open asks', num: true, keep: true, fmt: (v, r) => asks(r) },
-      { key: 'waiting', label: 'To send', num: true, fmt: (v, r) => (v == null ? 'Not read' : h('a', { class: 'ag7-link' + (v ? '' : ' zero'), href: r.waitingHref, onclick: e => e.stopPropagation(), 'aria-label': v + ' waiting in Approvals' }, String(v))) },
+      { key: 'waiting', label: 'To send', num: true, fmt: (v, r) => (v == null ? 'Not read' : h('a', { class: 'ag7-link ag7-cnt' + (v ? '' : ' zero'), href: r.waitingHref, onclick: e => e.stopPropagation(), 'aria-label': v + ' waiting in Approvals' }, String(v))) },
       ...(m.money ? [{ key: 'retainer', label: 'Retainer', num: true, fmt: v => (v == null ? '' : numText(v, 'money')) }] : []),
     ],
     rows: m.rows.map(r => ({ ...r, logins: r.people.length, open: r.us * 10 + r.client })),
