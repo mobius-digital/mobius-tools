@@ -1,9 +1,11 @@
 /* Email / SMS on v7 (pages/email/v7.js): only the page-level rules the kit does not carry. Every rule sits under .em7
    or the send and flow sheets' own classes; tokens from v7-system.css only. Email data is purple, set from v7.js (C);
-   the second part of a split is the neutral gray --em7-rest; ember is the best bar, the AI card and today. */
+   the second part of a split is the neutral gray --em7-rest (campaigns against flows is the gray pair --em7-ink and
+   --em7-rest, so purple means email only); ember is the best bar, the AI card and today's ring. */
 
 export const EM7_CSS = `
-.l7.em7 { --em7-rest: color-mix(in oklab, var(--ink) 22%, var(--surface));
+.l7.em7 { --em7-rest: color-mix(in oklab, var(--ink) 22%, var(--surface)); --em7-ink: color-mix(in oklab, var(--ink) 58%, var(--surface));
+  --em7-busy: color-mix(in oklab, var(--ember) 40%, var(--surface)); --em7-bad: color-mix(in oklab, var(--bad) 72%, var(--ink));
   display: flex; flex-direction: column; gap: var(--gap); min-width: 0; padding-top: 8px; }
 .em7 > * { min-width: 0; }
 .em7-top { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 420px); gap: var(--gap); align-items: end; }
@@ -51,29 +53,73 @@ export const EM7_CSS = `
   color: var(--ink); background: var(--sunk); }
 .em7 .l7-rank-l b, .em7 .l7-rank-l small { overflow-wrap: anywhere; }
 
+/* the heatmap's middle step: in Charcoal a pale ember turns brown, so it mixes toward the light gray instead */
+:root[data-theme="dark"] .l7.em7 { --em7-busy: color-mix(in oklab, var(--ember) 60%, var(--muted)); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .l7.em7 { --em7-busy: color-mix(in oklab, var(--ember) 60%, var(--muted)); } }
+.em7 .hc.busy, .em7 .hk.busy { background: var(--em7-busy); }
+/* heatmap column words: the long word, or the short one on a phone */
+.em7 .em7-hs { display: none; }
+@media (max-width: 600px) { .em7 .em7-hl { display: none; } .em7 .em7-hs { display: inline; } .em7 .l7-heat .hx { word-spacing: normal; } }
+/* text on the red tint reads 4.5:1 in light (a step darker than the kit's red) */
+.em7 .l7-state.bad { color: var(--em7-bad); }
+
+/* ranked rows sit on the card's 12px inset: the row's own 10px padding is pulled back out (kit follow-up) */
+.em7 .l7-rank { padding-left: 12px; padding-right: 12px; }
+.em7 .l7-rank-r { margin-left: -10px; margin-right: -10px; width: calc(100% + 20px); }
+/* top campaigns, top flows, best times: a long name wraps to two lines; the line under it stays one */
+.em7 .em7-rk .l7-rank-l b { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; line-height: 1.3; }
+.em7 .em7-rk .l7-rank-l small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; overflow-wrap: normal; }
+@media (min-width: 601px) { .em7 .em7-rk .l7-rank-r { grid-template-columns: minmax(0, 1.4fr) minmax(64px, 1fr) auto; } }
+/* the AI card: its own height (no stretched moves), and Why on the same left edge as the reason */
+.em7-grid > .em7-next { align-self: start; }
+.em7-next .l7-moves, .em7-next .l7-move { flex: none; }
+.em7-next .l7-acts .l7-btn.quiet { margin-left: -12px; }
+/* Flows: Core is a mark on the flow's name */
+.em7 .em7-fname { display: flex; align-items: center; gap: 8px; overflow: visible; min-width: 0; }
+.em7 .em7-fname > span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.em7 .em7-fname .em7-tag { display: inline-flex; flex: none; margin-left: 0; }
+@media (max-width: 600px) { .em7 .em7-ftbl .l7-tbl tbody th > span, .em7 .em7-ftbl .em7-fname > span:first-child { white-space: normal; overflow: visible; overflow-wrap: anywhere; } }
+/* Flows table: a real table down to a 600px screen; the stacked rows start under it (the kit stacks under a 768
+   screen or a 600px box). Between 600 and 1000 it keeps Flow, Status, Sales and Per person sent; wider, Clicked still waits in the flow's sheet. */
+@media (min-width: 601px) and (max-width: 1000px) { .em7 .em7-ftbl .em7-ib { grid-template-columns: auto 44px; gap: 8px; } .em7 .em7-ftbl .l7-tbl thead th, .em7 .em7-ftbl .l7-tbl tbody th, .em7 .em7-ftbl .l7-tbl tbody td { padding: 0 8px !important; } .em7 .em7-ftbl .l7-tbl tr > :nth-child(4), .em7 .em7-ftbl .l7-tbl tr > :nth-child(5), .em7 .em7-ftbl .l7-tbl tr > :nth-child(6) { display: none; } }
+@media (min-width: 1001px) { .em7 .em7-ftbl .l7-tbl tr > :nth-child(5) { display: none; } .em7 .em7-ftbl .l7-tbl thead th, .em7 .em7-ftbl .l7-tbl tbody th, .em7 .em7-ftbl .l7-tbl tbody td { padding: 0 10px !important; } }
+@media (min-width: 601px) {
+  .em7 .em7-ftbl .l7-tbl thead { position: static; width: auto; height: auto; overflow: visible; clip: auto; }
+  .em7 .em7-ftbl .l7-tbl tr { display: table-row; padding: 0; border-bottom: 0; }
+  .em7 .em7-ftbl .l7-tbl tbody th, .em7 .em7-ftbl .l7-tbl tbody td:not(:nth-child(4)):not(:nth-child(5)):not(:nth-child(6)) { display: table-cell; }
+  .em7 .em7-ftbl .l7-tbl tbody th, .em7 .em7-ftbl .l7-tbl tbody td { position: static; height: 44px; padding: 0 12px; border-bottom: 1px solid var(--line); }
+  .em7 .em7-ftbl .l7-tbl td.keep { display: table-cell; font-weight: 400; color: var(--ink-2); }
+  .em7 .em7-ftbl .l7-tbl td.keep::before { content: none; }
+}
+/* the gap card beside the Flows table: each core flow that is not live, with its Klaviyo link */
+.em7 .l7-card > .em7-gaps { margin-left: 12px; margin-right: 12px; }
+.em7-gaps { list-style: none; padding: 0; display: grid; }
+.em7-gaps li { display: grid; gap: 8px; justify-items: start; padding: 12px 0; border-top: 1px solid var(--line); }
+.em7-gaps li:first-child { border-top: 0; }
+.em7-gaps b { font-size: 14px; color: var(--ink); }
+.em7-gaps small { font-size: 12px; color: var(--muted); }
+/* phone: 44px targets for this page's tabs (only while Email / SMS is on screen); the Chart / Table switch keeps the kit halo */
+@media (max-width: 767px) { body:has(.em7) .ptabs .ptab { min-height: 44px; } }
+
 /* lists: scheduled sends, core flows */
 .em7-list { list-style: none; margin: 0; padding: 0; display: grid; }
-.em7-list li { display: grid; grid-template-columns: 148px minmax(0, 1fr) 40px; gap: 12px; align-items: center; min-height: 52px; padding: 6px 0; border-top: 1px solid var(--line); }
+.em7-list li { display: grid; grid-template-columns: 148px minmax(0, 1fr) 44px; gap: 12px; align-items: center; min-height: 52px; padding: 6px 0; border-top: 1px solid var(--line); }
 .em7-list li:first-child { border-top: 0; }
 .em7-when { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
 .em7-what { display: grid; min-width: 0; }
 .em7-what b { font-size: 14px; font-weight: 600; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .em7-what small { font-size: 12px; color: var(--muted); }
-.em7-open { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 999px; color: var(--ink-2); }
+.em7-open { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 999px; color: var(--ink-2); }
 .em7-open:hover { background: var(--row-hover); color: var(--ink); }
 .em7-open:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 .em7-open .ic { width: 16px; height: 16px; }
 .em7-core { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 24px; }
-.em7-core li { display: grid; grid-template-columns: minmax(0, 1fr) auto 40px; align-items: center; gap: 8px; min-height: 48px; border-top: 1px solid var(--line); font-size: 14px; color: var(--ink); }
+.em7-core li { display: grid; grid-template-columns: minmax(0, 1fr) auto 44px; align-items: center; gap: 8px; min-height: 48px; border-top: 1px solid var(--line); font-size: 14px; color: var(--ink); }
 .em7-core li:nth-child(-n+2) { border-top: 0; }
 .em7-cn { display: grid; min-width: 0; }
 .em7-core .l7-state { justify-self: end; white-space: nowrap; }
-.em7-core.big { grid-template-columns: minmax(0, 1fr); }
-.em7-core.big li { min-height: 56px; }
-.em7-core.big li:nth-child(2) { border-top: 1px solid var(--line); }
-.em7-core.big small { font-size: 12px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 @media (max-width: 600px) { .em7-core { grid-template-columns: minmax(0, 1fr); } .em7-core li:nth-child(2) { border-top: 1px solid var(--line); } }
-@media (max-width: 767px) { .em7-list li { grid-template-columns: minmax(0, 1fr) 40px; } .em7-when { grid-column: 1 / -1; } }
+@media (max-width: 767px) { .em7-list li { grid-template-columns: minmax(0, 1fr) 44px; } .em7-when { grid-column: 1 / -1; } }
 
 /* calendar */
 .em7-mnav { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
@@ -86,8 +132,8 @@ export const EM7_CSS = `
 .em7-day.today { box-shadow: inset 0 0 0 2px var(--ember); }
 .em7-dn { display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; color: var(--ink-2); font-variant-numeric: tabular-nums; }
 .em7-dn .wd { display: none; }
-.em7-today { font-size: 11px; font-weight: 600; color: var(--ember-ink, var(--ember)); }
-.em7-day.today .dd { color: var(--ember-ink, var(--ember)); }
+.em7-today { font-size: 11px; font-weight: 600; color: var(--ink); }
+.em7-day.today .dd { color: var(--ink); }
 .em7-chip { display: grid; gap: 2px; width: 100%; padding: 6px 8px; border: 1px solid var(--line); border-radius: 8px; text-align: left; font: inherit; color: var(--ink); cursor: pointer; text-decoration: none;
   background: var(--surface-b, var(--surface)); min-width: 0; transition: transform var(--d-press) var(--ease-out), background-color var(--d-fast) var(--ease-out); }
 .em7-chip.up { background: none; border-style: dashed; border-color: var(--muted); }
@@ -131,7 +177,7 @@ export const EM7_CSS = `
 .em7-side .l7-sgrid, .em7-flow .l7-sgrid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 @media (max-width: 767px) {
   .em7-send { grid-template-columns: minmax(0, 1fr); }
-  .em7-side { position: static; }
+  .em7-side { position: static; order: -1; }
   .em7-bar { display: none; }
   .em7-frame { height: 64vh; min-height: 360px; }
 }
