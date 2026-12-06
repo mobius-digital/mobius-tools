@@ -134,7 +134,7 @@ function importPage(line, tab) {
   if (!BUILT.has(key)) return Promise.resolve(null);
   /* a failed import (a dropped connection, a deploy mid visit) is not kept: the next visit or Try again imports again.
      When the app was loaded from an older deploy (/_v/<build>/ answers 404 for an old build), reload once so the whole
-     app comes from the new one (SPEED-3, mobiuslocus.com). */
+     app comes from the new one (SPEED-3). */
   if (!MODS.has(key)) MODS.set(key, importer(key).then(m => m.default || null, e => {
     MODS.delete(key);
     console.warn('The page module pages/' + key + '.js did not load', e && e.message);
@@ -144,15 +144,16 @@ function importPage(line, tab) {
   return MODS.get(key);
 }
 /* Reload only when the server now answers with a DIFFERENT build than the one this app was loaded from: a network blip
-   or a broken page module never reloads, and a failed check does nothing. */
+   or a broken page module never reloads, and a failed check does nothing. The live build is read from /_build.js (the
+   Cloudflare site answers it, never kept), imported so no network call lives outside data.js, engine.js and write.js.
+   Off /_v/ (GitHub Pages, local runs, tests) this does nothing. */
 async function reloadForNewBuild() {
   try {
     const mine = (String(import.meta.url).match(/\/_v\/([A-Za-z0-9]+)\//) || [])[1];
     if (!mine) return;
     const k = 'lx6_build_reload', last = +sessionStorage.getItem(k) || 0;
     if (Date.now() - last < 60e3) return;
-    const r = await fetch(location.pathname, { method: 'HEAD', cache: 'no-store' });
-    const live = r.ok ? r.headers.get('X-Locus-Build') : '';
+    const live = (await import(`/_build.js?t=${Date.now()}`)).build;
     if (!live || live === mine) return;
     sessionStorage.setItem(k, String(Date.now()));
     location.reload();
