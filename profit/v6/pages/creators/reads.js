@@ -40,7 +40,7 @@ export async function reviewFor(act, { fresh = false } = {}) {
   return { data: r.data, state: 'ok', stateNote: null };
 }
 /** The creator campaign as the graduate engine sees it (GET /api/trybe/creator-moves, team only, read only): the
-    creator sets, the pool, the live creator ads (7 days, Triple Whale) and what Locus suggests. Works with or without
+    creator sets, the pool, the live creator ads (7 days, Triple Whale) and what the app suggests. Works with or without
     Trybe (Lucky runs its own creator app). A stored plan from before the sets were sent is planned again once.
     -> { data, state, stateNote }; data is null when the brand has no creator campaign id or the read failed. */
 export async function movesFor(act, { fresh = false } = {}) {

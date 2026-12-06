@@ -2,7 +2,7 @@
    more?" Each tab answers its part in its own shape (DESIGN.md 5i):
      People     who carries the program and who earns their own ad set: tiles, the creator board (one card per
                 creator: the ladder, their live videos as real thumbnails, 7 day spend and cost per sale against the
-                goal), and what Locus suggests beside it. Locus only suggests (the creator graduate SOP): a move is
+                goal), and what the app suggests beside it. The app only suggests (the creator graduate SOP): a move is
                 made in the buying review on a yes, so the card says that instead of a button.
      Videos     which creator videos are selling: approved and waiting to load (3 days is the SOP's limit), then
                 every live creator video as a 9:16 card ranked by spend, with a table view.
@@ -14,6 +14,7 @@
    Reads: reads.js readAll + movesFor; thumbnails: metrics.js adCreatives (filled in after paint). */
 
 import { h, ic } from '../../kit/v7-dom.js';
+import { APP_NAME } from '../../config.js';
 import { card, tile, stateBox, table7, withTable, rise, skeleton7, srcBadge } from '../../kit/v7.js';
 import { addStyles } from '../../kit.js';
 import { playAd } from '../../kit/admedia.js';
@@ -144,7 +145,7 @@ function trybeThumbs(view) {
   for (const v of (view && view.live) || []) { const k = String(v.creator || '').toLowerCase().replace(/[^a-z0-9]/g, ''); if (!m.has(k)) m.set(k, []); m.get(k).push(v); }
   return m;
 }
-/** What Locus suggests (team only). null when there is nothing to say and no plan was read. */
+/** What the app suggests (team only). null when there is nothing to say and no plan was read. */
 function suggestCard(st) {
   if (!st.canWrite || !st.moves || modeFor(st.act) === 'data') return null;
   const list = movesInOrder(st.moves.suggestions || []);
@@ -157,7 +158,7 @@ function suggestCard(st) {
     return h('li', null, h('div', { class: 'cr7-mv-h' }, h('span', { class: 'cr7-chip' + (k.tone ? ' ' + k.tone : '') }, k.word), h('b', null, m.creator || '')),
       h('p', null, m.reason || ''), m.set_name ? h('small', null, m.set_name) : null);
   })));
-  c.append(h('p', { class: 'cr7-foot' }, 'Locus only suggests. A move is made in the buying review once you say yes.'));
+  c.append(h('p', { class: 'cr7-foot' }, APP_NAME + ' only suggests. A move is made in the buying review once you say yes.'));
   return c;
 }
 
@@ -248,7 +249,7 @@ function drawReview(body, ctx, st) {
 function noProgram(ctx, st) {
   const why = st.movesNote && /campaign id/i.test(st.movesNote) ? 'Set the creator campaign in Ads > Trybe > Creator sets and every creator shows here, with or without Trybe.'
     : 'Creators show here once the brand runs a creator campaign in Meta ("[MD] ABO | Creator Campaign") or a Trybe program with its key in Brand settings.';
-  return h('div', { class: 'l7 cr7' }, head(st.tab === 'review' && !(st.view && st.view.has_key) ? 'people' : st.tab), stateBox({ kind: 'empty', title: ctx.brand.name + ' has no creator program in Locus yet', text: why }));
+  return h('div', { class: 'l7 cr7' }, head(st.tab === 'review' && !(st.view && st.view.has_key) ? 'people' : st.tab), stateBox({ kind: 'empty', title: ctx.brand.name + ' has no creator program in ' + APP_NAME + ' yet', text: why }));
 }
 
 /* ================================================================ mount ================================================================ */

@@ -23,7 +23,7 @@ assert.ok(Math.abs(t.spend - spend) < 0.01, 'totals add up');
 assert.equal(t.own, 2);
 const say = boardSentence(b, ck.goal);
 assert.match(say, /Jess Rowan leads/);
-assert.ok(!/—/.test(say), 'no em dash');
+assert.ok(!new RegExp(String.fromCharCode(0x2014)).test(say), 'no em dash');
 
 // Moves: suggestions only, in order, each with a plain label.
 const mv = movesInOrder(ck.suggestions || ck.moves || []);

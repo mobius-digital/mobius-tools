@@ -200,7 +200,7 @@ export function boardSentence(b, goal = null) {
   return parts.join(' ');
 }
 
-/** The words and tone for a Locus suggestion kind. */
+/** The words and tone for a suggestion kind. */
 export const MOVE = Object.freeze({
   graduate: { word: 'Own ad set', tone: 'ember' }, raise: { word: 'More budget', tone: 'good' }, keep: { word: 'Keep', tone: null },
   demote: { word: 'Back to the pool', tone: 'bad' }, pause: { word: 'Pause the set', tone: 'bad' }, load: { word: 'Load', tone: null }, replace: { word: 'Swap in', tone: null },
